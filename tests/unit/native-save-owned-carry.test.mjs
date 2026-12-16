@@ -754,6 +754,65 @@ describe('immediate native Save uses only the exact accepted main-session restor
     return { ...h, source, writes };
   }
 
+  it.each(['retry', 'autosave', 'identity', 'visit', 'owner', 'changed-draft', 'foreign-target', 'foreign-proof'])(
+    'Klirens po scaleniu wymaga odrębnej próby zapisu tej samej odpiętej wizyty (%s)', async cause => {
+      const target = 'fictional-target', next = '00000000-0000-4000-8000-000000000003';
+      const h = restored({ prepare(value, source) {
+        value.win.crypto = { randomUUID: () => next };
+        loadBrowserScript('vilda_visit_context.js', value.win);
+        value.win.__VILDA_HOME_GABINET_PREVIEW__ = true;
+        source.visit = { version: 1, patientId: PID, visitId: '00000000-0000-4000-8000-000000000001',
+          origin: 'explicit', clinicalDateISO: '2026-06-17', createdAtISO: '2026-06-17T10:00:00.000Z' };
+        source._vildaClcrSource = { iv: 'test-iv', data: 'test-data' };
+        value.vault.decryptPayloadForCurrentUser = vi.fn(async () => ({
+          purpose: 'clcr-first-visit-v1', source: { snapshotId: 'test-source', contentDigest: 'test-content', profileRevisionId: 'test-revision' },
+          visit: { ...source.visit, patientId: cause === 'foreign-proof' ? target : PID },
+        }));
+      } });
+      await vi.advanceTimersByTimeAsync(5);
+      h.win.lastLoadedData = clone(h.source);
+      const save = h.vault.savePatient.getMockImplementation();
+      h.vault.savePatient.mockRejectedValueOnce(Object.assign(new Error('Fictional merge'), {
+        code: 'PATIENT_DELETED', patientId: PID, mergedIntoPatientId: target, mergedIntoSameIdentity: cause !== 'foreign-target',
+      }));
+      h.fields.get('height').value = '162';
+      expect((await h.save()).saved).toBe(false);
+      expect(h.snapshots()).toEqual([]);
+      if (cause === 'foreign-proof') {
+        expect(h.vault.savePatient).not.toHaveBeenCalled();
+        expect(h.storage.get('vildaCurrentPatientId')).toBe(PID);
+        return;
+      }
+      expect(h.vault.savePatient.mock.calls[0][1].firstVisit).toMatchObject({ patientId: PID, visitId: h.source.visit.visitId });
+      expect(h.storage.has('vildaCurrentPatientId')).toBe(false);
+      if (cause === 'autosave') expect(h.write()).toBe(true);
+      if (cause === 'identity') h.fields.get('name').value = 'Fikcyjna Inna Osoba';
+      if (cause === 'owner') h.changeAccount();
+      if (cause === 'visit') h.win.VildaVisitContext.load({ visit: { ...h.source.visit, patientId: null } });
+      if (cause === 'changed-draft') h.replaceMain({ ...h.main(), _vildaClcrSource: { iv: 'different', data: 'proof' } });
+      if (cause !== 'retry' && cause !== 'autosave') {
+        expect((await h.save())?.saved).not.toBe(true);
+        expect(h.vault.savePatient).toHaveBeenCalledTimes(1);
+        expect(h.snapshots()).toEqual([]);
+        return;
+      }
+      h.vault.savePatient.mockImplementationOnce(async (payload, options) => {
+        expect(options.firstVisit.isCurrent()).toBe(true);
+        payload.visit.patientId = target;
+        return save(payload, options);
+      });
+      expect(await h.save()).toMatchObject({ saved: true, patientId: target });
+      expect(h.vault.savePatient.mock.calls[1][1]).toMatchObject({ patientId: target, dolaczPoScaleniu: PID });
+      expect(h.vault.savePatient.mock.calls[1][1].firstVisit).toMatchObject({
+        patientId: target, visitId: next, clcrMerge: { patientId: PID, mergedIntoPatientId: target },
+      });
+      expect(h.snapshots()).toHaveLength(1);
+      expect(h.snapshots()[0]).toMatchObject({ visit: { patientId: target, visitId: next }, user: { height: 162 } });
+      expect(h.snapshots()[0]).not.toHaveProperty('_vildaClcrSource');
+      expect(h.write()).toBe(true);
+      expect(h.main()).not.toHaveProperty('_vildaClcrSource');
+    });
+
   it.each(['visit', 'patient', 'conflicting'])('never restores a draft for another patient on reload (%s)', async kind => {
     const h = restored({ prepare(value, source) {
       value.win.VildaDymek = { pokaz: vi.fn() };

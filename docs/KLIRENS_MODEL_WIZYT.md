@@ -36,6 +36,23 @@ Test `tests/e2e/klirens-podglad-pacjent.spec.mjs` sprawdza wcześniejsze
 wizyty A i B, ponowny zapis po odświeżeniu oraz odmowę po zmianie profilu B.
 Wzory, jednostki i interpretacja wyniku klirensu pozostają bez zmian.
 
+### Ponowienie po scaleniu dwóch kart tej samej osoby
+
+Jeśli w innym oknie scalono kartę X z Y, pierwsza próba zapisu formularza X
+kończy się odmową. Sejf wiąże odmowę z przeniesioną wersją X, tożsamością
+pacjenta i wersją profilu Y. Przeglądarka zachowuje wprowadzone zmiany.
+
+Dopiero ponowne użycie „Zapisz zmiany” może dodać wizytę do Y. Wymaga
+tego samego formularza, odłączonej wizyty i potwierdzenia poprzedniej odmowy.
+Pod blokadą Y sejf sprawdza przeniesioną wersję i profil. Przy zapisie
+ponownie sprawdza stan kartoteki w transakcji. Zmiana profilu, inna osoba
+lub kolejne scalenie zatrzymują zapis. Po udanym zapisie sesja wskazuje na Y.
+
+W teście `scalanie-sekcje-bez-danych.spec.mjs` poprawiona jednostka Scr
+trafia do właściwej karty. Druga próba weryfikuje zachowanie poprawionego
+wzrostu 104 cm i odpowiadającego mu wyniku eGFR 96. Osobny przypadek
+sprawdza odmowę po zmianie profilu Y pomiędzy kliknięciami.
+
 ## Architektura zapisu
 
 Zapis wizyty to standardowa **notatka pacjenta** (`patientNote`) z kategorią `wynik-klirens`. Klirens jest jedynym modułem korzystającym z datowanych notatek jako „arkusza przepływu" (parametr × wizyta); pozostałe kalkulatory zapisują tablice punktów w payloadzie snapshotu (np. `ghTherapyPoints`).

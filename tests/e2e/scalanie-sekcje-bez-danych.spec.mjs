@@ -200,7 +200,7 @@ async function otworzFormularzWizyty(karta, x, y, sesjaX) {
   return start;
 }
 
-async function ponowZapisWizytyNaStarcie(karta, start, y) {
+async function odmowaPoScaleniu(karta, start, y) {
   const przed = await start.evaluate(id => window.VildaVault.getPatient(id), y);
   expect(przed.snapshots).toHaveLength(3);
   const zapisz = karta.locator('aside .chrome-menu-save');
@@ -209,14 +209,27 @@ async function ponowZapisWizytyNaStarcie(karta, start, y) {
   await zapisz.press('Enter');
   await expect(karta.locator('#vildaSaveFeedback')).toContainText('tego pacjenta scalono z kartą „Testowy Jan”');
   expect(await start.evaluate(id => window.VildaVault.getPatient(id), y)).toEqual(przed);
+  return zapisz;
+}
+
+async function ponowZapisWizytyNaStarcie(karta, start, y) {
+  const zapisz = await odmowaPoScaleniu(karta, start, y);
   await zapisz.press('Enter');
   await expect(karta.locator('#vildaSaveFeedback')).toHaveAttribute('data-state', 'saved');
   await expect.poll(() => start.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots.length, y),
     { message: 'ponowienie dopisało wersję do Y' }).toBe(4);
+  await expect.poll(() => start.evaluate(async id => {
+    const main = window.VildaPersistence.readMainSession();
+    const saved = (await window.VildaVault.getPatient(id)).snapshots[0].payload;
+    return { selected: sessionStorage.getItem('vildaCurrentPatientId'), patient: main.visit?.patientId,
+      sameVisit: main.visit?.visitId === saved.visit?.visitId, source: !!main._vildaClcrSource || !!saved._vildaClcrSource };
+  }, y)).toEqual({ selected: y, patient: y, sameVisit: true, source: false });
 }
 
 test.describe('P-SCALANIE-SEKCJE — kalkulator klirensu: ponowienie zapisu po scaleniu', () => {
-  test('poprawiona jednostka Scr w formularzu starej karty trafia do karty docelowej przy ponowieniu (U1)', async ({ page, context }) => {
+  for (const changed of [false, true]) test(changed
+    ? 'po zmianie profilu Y między odmową a ponowieniem żadna karta nie dostaje wyniku'
+    : 'poprawiona jednostka Scr w formularzu starej karty trafia do karty docelowej przy ponowieniu (U1)', async ({ page, context }) => {
     test.setTimeout(180_000);
     await przygotujKarte(page);
     await page.goto('/kalkulator-klirens.html', { waitUntil: 'load' });
@@ -284,6 +297,31 @@ test.describe('P-SCALANIE-SEKCJE — kalkulator klirensu: ponowienie zapisu po s
     expect((await page.evaluate(async (id) => (await window.VildaVault.getPatient(id)).snapshots[0].payload.clcr, y)).inputs.ScrUnit,
       'kontrola: głowa Y po scaleniu').toBe('umol');
 
+    if (changed) {
+      const retry = await odmowaPoScaleniu(A, start, y);
+      const before = await page.evaluate(async patientId => {
+        const vault = window.VildaVault, { profile } = await vault.getPatient(patientId);
+        const data = structuredClone(profile.data);
+        data.user.firstName = 'FikcyjnaZmiana';
+        await vault.savePatientProfile({ patientId, expectedRevisionId: profile.revisionId, data });
+        return vault.getPatient(patientId);
+      }, y);
+      expect(before.profile.data.user.firstName).toBe('FikcyjnaZmiana');
+      await retry.press('Enter');
+      await expect(A.locator('#vildaSaveFeedback')).toContainText('Kartoteka zmieniła się');
+      expect(await page.evaluate(id => window.VildaVault.getPatient(id), y)).toEqual(before);
+      expect(await page.evaluate(async () => (await window.VildaVault.listPatients()).map(p => p.patientId))).toEqual([y]);
+      const state = await start.evaluate(() => {
+        const base = window.VildaPersistence.readMainSession();
+        const form = window.VildaDataImportExport.captureCurrentUserDataReadOnly({ base });
+        // The rejected chart is no longer active. Only the detached draft
+        // may carry its result, never a calculator session for another card.
+        return { unit: base?.clcr?.inputs?.ScrUnit, carried: form.clcr?.inputs?.ScrUnit,
+          active: sessionStorage.getItem('vildaCurrentPatientId'), renal: window.VildaPersistence.readClcrSession()?.inputs?.ScrUnit ?? null };
+      });
+      expect(state).toEqual({ unit: 'mg/dl', carried: 'mg/dl', active: null, renal: null });
+      return;
+    }
     await ponowZapisWizytyNaStarcie(A, start, y);
     const wynik = await A.evaluate(async (id) => {
       const V = window.VildaVault;
