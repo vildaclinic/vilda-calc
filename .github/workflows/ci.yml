@@ -160,7 +160,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.unit.outputs.chromium_matrix) }}
-    timeout-minutes: 60
+    timeout-minutes: 80
     steps:
       - name: Pobierz repozytorium
         uses: actions/checkout@v4
@@ -200,14 +200,25 @@ jobs:
             opcje+=(--baza="$BAZA_E2E")
           fi
           node tests/scripts/odlamki-e2e.mjs --odlamek=${{ matrix.shard }}/${{ strategy.job-total }} --zapisz="$RUNNER_TEMP/odlamek-e2e.txt" "${opcje[@]}"
+      # Limit całego przebiegu kończy Playwright przed limitem joba. Dzięki temu raport
+      # zawiera także przerwane testy i zostaje czas na wysłanie artefaktu.
       - name: Uruchom testy Playwright
-        run: npm run test:e2e -- --test-list="$RUNNER_TEMP/odlamek-e2e.txt"
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: wyniki-e2e.json
+          PLAYWRIGHT_HTML_OPEN: never
+        run: npm run test:e2e -- --test-list="$RUNNER_TEMP/odlamek-e2e.txt" --global-timeout=3900000 --reporter=line,html,json
+      - name: Sprawdź zapis raportu
+        if: always()
+        run: test -s wyniki-e2e.json && test -s playwright-report/index.html
       - name: Zachowaj raport Playwright
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report-${{ matrix.shard }}
-          path: playwright-report/
+          path: |
+            playwright-report/
+            wyniki-e2e.json
+          if-no-files-found: error
           retention-days: 14
 
   lab_chart_webkit:
@@ -220,7 +231,7 @@ jobs:
     container: *playwright_container
     defaults: *playwright_defaults
     if: github.event_name != 'push'
-    timeout-minutes: 50
+    timeout-minutes: 65
     steps:
       - name: Pobierz repozytorium
         uses: actions/checkout@v4
@@ -236,6 +247,8 @@ jobs:
       - *playwright_image_check
       - name: Sprawdź narysowane punkty i otwieranie zapisów
         env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: wyniki-e2e.json
+          PLAYWRIGHT_HTML_OPEN: never
           PELNY_E2E: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/audyt' || inputs.pelny_e2e)) }}
           BAZA_E2E: ${{ github.event_name == 'pull_request' && 'HEAD^1' || format('origin/{0}', inputs.baza_pr || 'audyt') }}
         run: |
@@ -243,7 +256,10 @@ jobs:
             export BAZA_WEBKIT_PR="$BAZA_E2E"
           fi
           node tests/scripts/odlamki-e2e.mjs --webkit --odlamek=${{ matrix.shard }}/${{ strategy.job-total }} --zapisz="$RUNNER_TEMP/odlamek-webkit.txt"
-          npm run test:e2e -- --config playwright.lab-chart-webkit.config.mjs --test-list="$RUNNER_TEMP/odlamek-webkit.txt"
+          npm run test:e2e -- --config playwright.lab-chart-webkit.config.mjs --test-list="$RUNNER_TEMP/odlamek-webkit.txt" --global-timeout=3000000 --reporter=line,html,json
+      - name: Sprawdź zapis raportu
+        if: always()
+        run: test -s wyniki-e2e.json && test -s playwright-report/index.html
       - name: Zachowaj raport geometrii
         if: always()
         uses: actions/upload-artifact@v4
@@ -251,7 +267,9 @@ jobs:
           name: playwright-report-lab-chart-webkit-${{ matrix.shard }}
           path: |
             playwright-report/
+            wyniki-e2e.json
             test-results/
+          if-no-files-found: error
           retention-days: 14
 
   browser-summary:

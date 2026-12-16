@@ -5964,6 +5964,37 @@ Znacznik wersji formularza powstaje w `vilda_home_encounter.js` (`draftForSessio
 Po `npm run podbij-wersje` odtwórz pakiet interfejsu wizyty poleceniem
 `node tools/build-visit-ui-precache.mjs --write`.
 
+### Odtwarzanie szkicu bez otwartej karty (2026-12-16)
+
+Przy pierwszym odtworzeniu formularz może już zawierać dane ze wspólnych pól.
+W `vilda_data_import_export.js` funkcja `restoreKeptFormVisit` sprawdza wtedy
+bieżące konto, sesję, aktywny panel i niezmienioną kopię. Wyłącznie w powłoce
+`sameKeptVisitForm` uwzględnia brak kontrolek dostępnych na drugiej stronie
+i ich wartości domyślne. Porównanie odbywa się na kopiach. Dane osoby, pomiary,
+samodzielne wpisy w historii i punkty leczenia nadal muszą się zgadzać.
+Po edycji przed odtworzeniem nie wolno w ten sposób przejąć identyfikatora wizyty.
+
+Przed pierwszym zapisem `prepareNativeSaveCarry` sprawdza, czy pozostała dokładnie
+ta sama kopia. Jeśli `canContinueDraft` odrzuci zapis z aktywnego formularza
+zalogowanej osoby, `oe` zgłasza niepotwierdzony zapis powłoce. W DocPro monitor GH
+pozostaje tylko do odczytu. Edycję przy przełączaniu stron sprawdzają testy
+starszego trybu. Test `powloka-szkic-bez-karty.spec.mjs` sprawdza zwykły tryb
+po odświeżeniu Startu i obie kartoteki kontrolne.
+
+### Podpowiedź w DocPro i starsza wizyta bez wersji (2026-12-17)
+
+Przy ponownym odtworzeniu pól w aktywnej ramce powłoki `vilda_persist_runtime.js`
+sprawdza w `Pp_currentLegacyComparison`, czy starszy zapis bez pola `version`
+jest dokładnie tą kopią, którą edytor ma już w pamięci. Sejf musi być otwarty,
+panel uprawniony do zapisu, a kartoteka i identyfikator wizyty wyznaczonej przez
+sejf (`legacy-inferred`) zgodne w formularzu i kopii roboczej. Wtedy `Oe`
+zachowuje dane do porównania. Bez nich kolejny autozapis tracił powiązanie
+z wizytą i blokował przejście na Start. Nie zmieniamy formatu danych ani
+zasad odmowy zapisu obcej kopii. Test `powloka-docpro-stara-wizyta.spec.mjs`
+wybiera osobę z podpowiedzi i sprawdza poprawny powrót oraz odmowę po
+podmianie szkicu. Źródłem jest plik publikowany, wersje ustala
+`npm run podbij-wersje`.
+
 ## Terminarz i Dokumenty (2026-12-15)
 
 Źródłem są publikowane pliki. W `vilda_terminarz.js` funkcje `TzReadRecipients` i
