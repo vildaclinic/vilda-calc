@@ -47198,7 +47198,7 @@ i pojawia się podpowiedź dawek z istniejącej tabeli ChPL.
 **Wdrożenie.** Od razu przy wydaniu; sejf bez zmian. **Cofnięcie** = rewert PR: dawka znów dokładnie jak wpisana,
 bez podpowiedzi.
 
-## Leczenie otyłości — monitor DocPro: BMI-SDS dziewczynki po wczytaniu pacjentki (M6, SW 1.1.794, `obesity_therapy_monitor.js` 34, 2026-12-16)
+## Leczenie otyłości — monitor DocPro: BMI-SDS dziewczynki po wczytaniu pacjentki (M6, SW 1.1.795, `obesity_therapy_monitor.js` 34, 2026-12-16)
 
 **Podstawa.** Osobliwość M6 zamrożona w siatkach testów monitora (PR #1295). Decyzja właściciela z 2026-12-16:
 „poprawić, najpierw” (`docs/OTYLOSC_DO_KARTY_PLAN.md`, sekcja „Osobliwości zamrożone w siatkach”). Akceptacja kliniczna

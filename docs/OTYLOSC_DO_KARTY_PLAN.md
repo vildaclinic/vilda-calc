@@ -1276,7 +1276,7 @@ Monitor:
 | M3 | 99,95 pokazane jako „100”; tygodnie cyklu raz z ułamkiem, raz bez | poprawić | przy przenoszeniu do Karty (etap 7) |
 | M4 | punkt bez wzrostu pokazuje stare zapisane BMI i wzrost „0” | poprawić: „—” zamiast 0 i bez starego BMI | osobny PR |
 | M5 | wzrost w tabeli zaokrąglony do pełnych cm | poprawić: 0,1 cm | przy przenoszeniu do Karty (etap 7) |
-| M6 | u dziewczynki bez wpisów w dzienniku BMI-SDS liczone jak dla chłopca po wczytaniu pacjentki („Odtwórz zapis”, „Nowy pomiar”); w formularzu tabela nie przeliczała się po zmianie płci (w obie strony) | poprawić — zrobione w PR #1314 (SW 1.1.794, `obesity_therapy_monitor.js` 34, wpis w ALGORITHMS, wzorce odtworzone); otwarte: pacjent bez płci — monitor „—”, Karta zakłada „F”, warianty (a)/(b)/(c) w PR #1314 | najpierw (zrobione) |
+| M6 | u dziewczynki bez wpisów w dzienniku BMI-SDS liczone jak dla chłopca po wczytaniu pacjentki („Odtwórz zapis”, „Nowy pomiar”); w formularzu tabela nie przeliczała się po zmianie płci (w obie strony) | poprawić — zrobione w PR #1314 (SW 1.1.795, `obesity_therapy_monitor.js` 34, wpis w ALGORITHMS, wzorce odtworzone); otwarte: pacjent bez płci — monitor „—”, Karta zakłada „F”, warianty (a)/(b)/(c) w PR #1314 | najpierw (zrobione) |
 | M7 | baner „Zapis wymaga uporządkowania” i `obesityTherapyMonitorSetPoints` zmieniają listę z pominięciem dziennika (U6) | poprawić | etap 1 |
 | M8 | zmiana daty nie przelicza wieku; wiek „13,5” lat i „14” miesięcy bez normalizacji | poprawić: wiek z daty urodzenia i daty wpisu | osobny PR |
 | M9 | po dodaniu punktu czyszczą się masa, wzrost i data, a wiek, lek i dawka zostają | zostawić (DocPro wygaszany) | — |
