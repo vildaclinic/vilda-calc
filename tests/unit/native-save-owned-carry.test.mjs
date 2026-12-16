@@ -1235,6 +1235,150 @@ describe('immediate native Save uses only the exact accepted main-session restor
     } });
   }
 
+  describe('P14b — przyjęcie pomiaru z bazy przy zwykłym zapisie ze Startu', () => {
+    const visit = { version: 1, patientId: PID, visitId: '00000000-0000-4000-8000-000000000001',
+      origin: 'explicit', clinicalDateISO: '2026-06-17', createdAtISO: '2026-06-17T10:00:00.000Z' };
+    const otherVisit = '00000000-0000-4000-8000-000000000002';
+    const added = { uid: 'fictional-p14b', ageMonths: 90, height: 118, weight: 26, dateISO: '2020-12-17' };
+
+    async function ordinarySave({ section = 'growthBasic', mounted = true, afterWrite } = {}) {
+      const h = restoredStart({ prepare(value, source) {
+        value.win.crypto = { randomUUID: () => otherVisit };
+        loadBrowserScript('vilda_visit_context.js', value.win);
+        value.win.__VILDA_HOME_GABINET_PREVIEW__ = true;
+        source.visit = clone(visit);
+      } });
+      await vi.advanceTimersByTimeAsync(5);
+      h.win.lastLoadedData = clone(h.source);
+      h.fields.get('weight').value = '48';
+      const basic = section === 'growthBasic', model = basic ? 'basicGrowthData' : 'advancedGrowthData';
+      const row = value => {
+        const height = h.field('height', value);
+        return { height, setAttribute() {}, querySelector: selector => selector === '.adv-height' ? height : null };
+      };
+      const rows = h.source[section].data.measurements.map(item => row(item.height));
+      if (mounted) {
+        const table = { querySelectorAll: selector => {
+          if (selector.startsWith('.measure-row[')) return []; // No therapy rows in this visit.
+          return selector.startsWith('.measure-row') ? rows : rows.map(item => item.height);
+        } };
+        h.fields.set(basic ? 'basicGrowthMeasurements' : 'advMeasurements', table);
+        h.win.vildaAppClearHtml = node => { if (node === table) rows.length = 0; };
+      }
+      h.win.addAdvMeasurementRow = () => rows.push(row(''));
+      h.win.vildaRehydrateBasicGrowthFromState = vi.fn(({ data }) => {
+        rows.splice(0, rows.length, ...data.measurements.map(item => row(item.height)));
+      });
+      const save = h.vault.savePatient.getMockImplementation();
+      // Real savePatient amends the submitted payload before sealing it.
+      // The next Save uses the ordinary mock, exposing its exact P14 options.
+      h.vault.savePatient.mockImplementationOnce(async (payload, options) => {
+        payload[section].data.measurements.unshift(clone(added));
+        const result = await save(payload, options);
+        afterWrite?.(h, rows);
+        return Object.assign(result, { przyjeteZBazy: [{ gdzie: section, pomiar: clone(added) }] });
+      });
+      return { h, rows, model };
+    }
+
+    it.each(['growthBasic', 'advanced'])('odtwarza %s, a potem respektuje usunięcie pomiaru', async section => {
+      const { h, rows, model } = await ordinarySave({ section });
+      // The advanced editor normalizes age and optional columns during load.
+      const original = clone(h.win[model].measurements), expected = [added, ...original];
+      expect(original).toMatchObject(h.source[section].data.measurements);
+      expect(await h.save()).toMatchObject({ saved: true, patientId: PID, referenceVerified: true });
+      expect(h.vault.savePatient.mock.calls[0][1]).not.toHaveProperty('dolaczPoScaleniu');
+      expect(h.snapshots()[0]).toMatchObject({ visit, user: { weight: 48 }, [section]: { data: { measurements: expected } } });
+      expect(rows.map(item => item.height.value)).toEqual(expected.map(item => String(item.height)));
+      expect(h.win[model].measurements).toEqual(expected);
+      for (const copy of [h.win.lastLoadedData, h.current(), h.main()]) {
+        expect(copy).toMatchObject({ visit, user: { weight: 48 }, [section]: { data: { measurements: expected } } });
+        expect(copy.intake.history).toEqual(h.source.intake.history);
+      }
+      rows.shift();
+      h.win[model].measurements.shift();
+      expect(await h.save()).toMatchObject({ saved: true, patientId: PID, referenceVerified: true });
+      expect(h.vault.savePatient.mock.calls[1][1].przyjeteZBazy.wiersze).toEqual([]);
+      expect(h.snapshots()[1][section].data.measurements).toEqual(original);
+      expect(h.write()).toBe(true);
+      expect(h.main()[section].data.measurements).toEqual(original);
+    });
+
+    it('zachowuje niezamontowaną historię podstawową po ponownym autozapisie i zapisie', async () => {
+      const { h } = await ordinarySave({ mounted: false });
+      const expected = { customVersion: 7, measurements: [added, ...h.source.growthBasic.data.measurements] };
+      expect(await h.save()).toMatchObject({ saved: true, patientId: PID, referenceVerified: true });
+      expect(h.win.vildaRehydrateBasicGrowthFromState).not.toHaveBeenCalled();
+      expect(h.main().growthBasic.data).toEqual(expected);
+      h.fields.get('weight').value = '49';
+      expect(h.write()).toBe(true);
+      expect(h.main().growthBasic.data).toEqual(expected);
+      expect(await h.save()).toMatchObject({ saved: true, patientId: PID, referenceVerified: true });
+      expect(h.snapshots()[1]).toMatchObject({ visit, user: { weight: 49 }, growthBasic: { data: expected } });
+      expect(h.vault.savePatient.mock.calls[1][1].przyjeteZBazy.wiersze).toEqual([]);
+    });
+
+    it.each([true, false])('po błędzie zapisu szkicu blokuje nadpisanie historii i zachowuje bazę porównania (tabela zamontowana: %s)', async mounted => {
+      const { h } = await ordinarySave({ mounted });
+      const initial = h.main();
+      // Only the first draft write fails. A retry in the same editor would
+      // otherwise accept the old draft as proof that the added row was deleted.
+      h.writes.mockImplementationOnce(() => false);
+      const receipt = await h.save();
+      expect(h.snapshots()[0].growthBasic.data.measurements).toEqual([added, ...initial.growthBasic.data.measurements]);
+      expect(h.writes).toHaveBeenCalledTimes(1);
+      expect(receipt).toMatchObject({ saved: true, patientId: PID, referenceVerified: false });
+      expect(h.win.lastLoadedData).toEqual(h.source);
+      expect(h.api.getSaveReadiness().ready).toBe(false);
+      expect(h.write()).toBe(false);
+      expect((await h.save())?.saved).not.toBe(true);
+      expect(h.main()).toEqual(initial);
+      expect(h.vault.savePatient).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['edycja pola', 'brak potwierdzenia', 'obca karta', 'obca wizyta', 'zmiana konta', 'zmiana karty', 'zmiana wizyty'])(
+      'chroni formularz i kopię roboczą po zapisie (%s)', async cause => {
+        const { h, rows } = await ordinarySave({ afterWrite(value, table) {
+          if (cause === 'edycja pola') table[0].height.value = '131';
+          if (cause === 'zmiana konta') value.changeAccount();
+          if (cause === 'zmiana karty') value.storage.set('vildaCurrentPatientId', 'fictional-other-patient');
+          if (cause === 'zmiana wizyty') value.win.VildaVisitContext.load({ visit: { ...visit, visitId: otherVisit } });
+        } });
+        const snapshot = h.vault.getCommittedSavePayload;
+        h.vault.getCommittedSavePayload = result => {
+          if (cause === 'brak potwierdzenia') return null;
+          const value = snapshot(result);
+          if (cause === 'obca karta') value.visit.patientId = 'fictional-other-patient';
+          if (cause === 'obca wizyta') value.visit.visitId = otherVisit;
+          return value;
+        };
+        const initial = h.main(), input = rows[0].height;
+        const receipt = await h.save();
+        expect(h.snapshots()[0].growthBasic.data.measurements).toContainEqual(added);
+        expect(h.win.vildaRehydrateBasicGrowthFromState).not.toHaveBeenCalled();
+        expect(rows[0].height).toBe(input);
+        expect(input.value).toBe(cause === 'edycja pola' ? '131' : '130');
+        expect(h.win.basicGrowthData.measurements).toEqual(h.source.growthBasic.data.measurements);
+        expect(h.win.lastLoadedData).toEqual(h.source);
+        expect(h.main()).toEqual(initial);
+        if (cause === 'zmiana konta' || cause === 'zmiana karty') {
+          expect(receipt.saved).toBe(false);
+          return;
+        }
+        if (cause === 'zmiana wizyty') {
+          expect(receipt.referenceVerified).not.toBe(true);
+          expect(h.win.VildaVisitContext.capture(null, { patientId: PID, readOnly: true })?.visitId).toBe(otherVisit);
+          return;
+        }
+        expect(receipt).toMatchObject({ saved: true, referenceVerified: false });
+        expect(h.win.VildaVisitContext.capture(null, { patientId: PID, readOnly: true })).toMatchObject(visit);
+        expect(h.api.getSaveReadiness().ready).toBe(false);
+        expect(h.write()).toBe(false);
+        expect((await h.save())?.saved).not.toBe(true);
+        expect(h.vault.savePatient).toHaveBeenCalledTimes(1);
+      });
+  });
+
   it.each(['newer-clcr', 'legacy-history'])('Start saves actual accepted %s with unmounted selections before its first main write', async kind => {
     const newer = { version: 2, inputs: { fictionalResult: '' } };
     const h = restoredStart({ prepare(value, source) {

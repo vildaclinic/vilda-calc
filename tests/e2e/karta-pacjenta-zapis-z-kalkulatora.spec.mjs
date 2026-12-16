@@ -26,7 +26,7 @@ async function otworzZKontem(page) {
   });
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
-  await page.evaluate(
+  const { userId } = await page.evaluate(
     async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }),
     HASLO,
   );
@@ -36,6 +36,7 @@ async function otworzZKontem(page) {
     () => !document.documentElement.classList.contains('vilda-auth-locked'),
   );
   await page.waitForFunction(() => Boolean(window.VildaAuthUI));
+  return userId;
 }
 
 // Rezolwer rejestruje się przy starcie vilda_auth_ui.js — bez niego sejf po cichu scala
@@ -66,8 +67,8 @@ const REKORD = {
   },
 };
 
-// Zakłada pacjenta i wczytuje go do formularza tą samą drogą, którą idzie przycisk
-// „Wczytaj" — czyli przez applyLoadedData, które ustawia window.lastLoadedData.
+// Kopia bez identyfikatora karty ustawia window.lastLoadedData. Mimo zgodności
+// nazwiska lekarz musi jawnie wskazać pacjenta przy pierwszym zapisie.
 // Pola wieku, wzrostu i masy wypełniamy jak lekarz, bo bez nich przycisk zapisu
 // pozostaje wyszarzony.
 async function zalozIWczytaj(page) {
@@ -88,23 +89,106 @@ async function zalozIWczytaj(page) {
 const zapisz = (page) => page.locator('#saveDataBtnSidebar');
 
 // Drugie urządzenie dokłada pomiar w 80. miesiącu.
-const drugieUrzadzenie = (page, patientId) => page.evaluate(async ({ id, rekord }) => {
+const drugieUrzadzenie = (page, patientId, ageYears = 6.67) => page.evaluate(async ({ id, rekord, wiek }) => {
   const kopia = JSON.parse(JSON.stringify(rekord));
-  kopia.growthBasic.data.measurements.push({ ageMonths: 80, ageYears: 6.67, height: 118, weight: 22 });
+  kopia.growthBasic.data.measurements.push({ ageMonths: 80, ageYears: wiek, height: 118, weight: 22 });
   const wynik = await window.VildaVault.savePatient(kopia, { patientId: id, dedup: false });
   return wynik.snapshotId;
-}, { id: patientId, rekord: REKORD });
+}, { id: patientId, rekord: REKORD, wiek: ageYears });
 
 const glowa = (page, patientId) => page.evaluate(async (id) => {
   const rekord = await window.VildaVault.getPatient(id);
   const g = rekord.snapshots[0];
   return {
+    pacjenci: (await window.VildaVault.listPatients()).map(p => p.patientId),
     snapshotId: g.snapshotId,
     liczbaWersji: rekord.snapshots.length,
+    pomiary: g.payload.growthBasic?.data?.measurements,
     wieki: (((g.payload.growthBasic || {}).data || {}).measurements || [])
       .map((r) => r.ageMonths).sort((a, b) => a - b),
   };
 }, patientId);
+
+async function zapiszZWyboremPacjenta(page, patientId, konflikt = true) {
+  const przed = await glowa(page, patientId);
+  expect(przed.pacjenci).toEqual([patientId]);
+  await zapisz(page).click();
+  const wybor = page.getByRole('alertdialog', { name: 'Który to pacjent?' });
+  await expect(wybor).toBeVisible();
+  expect(await glowa(page, patientId)).toEqual(przed);
+  await wybor.getByRole('button', { name: /^Testowy Jan/u }).click();
+  await expect(wybor).toHaveCount(0);
+  if (konflikt) {
+    await expect(page.getByRole('alertdialog', { name: TYTUL })).toBeVisible();
+    expect(await glowa(page, patientId), 'wybór pacjenta nie rozstrzyga konfliktu pomiarów').toEqual(przed);
+  }
+}
+
+async function sprawdzHistorie(page, patientId, liczbaWersji) {
+  const pomiary = [[60, 105, 17], [66, 108, 18], [80, 118, 22]];
+  await expect.poll(() => page.evaluate(async id => {
+    const api = window.VildaDataImportExport;
+    const decyzja = window.VildaSaveStatusIndicator?.getCurrentDecision();
+    if (!decyzja?.ready || !api?.getSaveReadiness().ready || window.__vildaPersistRestoring) return null;
+    const sesja = window.VildaPersistence.readMainSession();
+    const formularz = api.captureCurrentUserDataReadOnly({ base: sesja });
+    const { snapshots } = await window.VildaVault.getPatient(id);
+    const zapis = snapshots[0].payload;
+    const historia = dane => dane?.growthBasic?.data?.measurements?.map(p => [p.ageMonths, p.height, p.weight]);
+    const pola = [...document.querySelectorAll('#basicGrowthMeasurements .measure-row')]
+      .map(row => ['.bg-age-years', '.bg-age-months', '.bg-height', '.bg-weight'].map(s => row.querySelector(s).value))
+      .filter(values => values.some(Boolean));
+    return {
+      pacjent: sessionStorage.getItem('vildaCurrentPatientId'), wlasciciel: window.VildaPanelPacjent.wlasciciel(),
+      taSamaWizyta: !!zapis.visit?.visitId && [sesja, formularz, zapis].every(dane =>
+        dane?.visit?.patientId === id && dane.visit.visitId === zapis.visit.visitId),
+      status: decyzja.state, wskaznik: window.VildaSaveStatusIndicator.getState(), liczbaWersji: snapshots.length,
+      sesja: historia(sesja), formularz: historia(formularz), zapis: historia(zapis), pola,
+    };
+  }, patientId), { timeout: 20_000, message: 'Przyjęte pomiary w tabeli, sesji i zapisanej wizycie pacjenta' }).toEqual({
+    pacjent: patientId, wlasciciel: patientId, taSamaWizyta: true, status: 'saved', wskaznik: 'saved', liczbaWersji,
+    sesja: pomiary, formularz: pomiary, zapis: pomiary,
+    pola: [['5', '0', '105', '17'], ['5', '6', '108', '18'], ['6', '8', '118', '22']],
+  });
+}
+
+async function wpiszDaneWizyty(page) {
+  await page.fill('#age', '7');
+  await page.fill('#ageMonths', '0');
+  await page.fill('#height', '120');
+  await page.fill('#weight', '23');
+  await expect(zapisz(page)).toBeEnabled();
+}
+
+async function wczytajZListy(page, patientId) {
+  await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady()
+    && window.VildaSaveStatusIndicator?.getCurrentDecision().ready);
+  await page.locator('#patientsListBtnSidebar').click();
+  await page.locator(`.pt-row[data-patient-id="${patientId}"] .pt-row-open`).click();
+  await page.getByRole('button', { name: 'Wczytaj tego pacjenta', exact: true }).click();
+  await page.locator('#vildaLcmNew').click();
+  await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
+  await page.waitForFunction(id => sessionStorage.getItem('vildaCurrentPatientId') === id, patientId);
+  await expect(page.locator('#height')).toHaveValue('');
+  await expect(page.locator('#weight')).toHaveValue('');
+  await wpiszDaneWizyty(page);
+}
+
+async function przyjmijOdswiezIZapisz(page, patientId) {
+  const modal = page.getByRole('alertdialog', { name: TYTUL });
+  await modal.getByRole('button', { name: 'Przyjmij dane z bazy' }).click();
+  await expect(modal).toHaveCount(0);
+  await sprawdzHistorie(page, patientId, 3);
+  await page.reload({ waitUntil: 'load' });
+  await sprawdzHistorie(page, patientId, 3);
+  await page.fill('#weight', '24');
+  await zapisz(page).click();
+  await sprawdzHistorie(page, patientId, 4);
+  await expect(modal).toHaveCount(0);
+  expect((await glowa(page, patientId)).pacjenci).toEqual([patientId]);
+  expect(await page.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots[0].payload.user.weight,
+    patientId)).toBe(24);
+}
 
 test.describe('P14b — „Zapisz dane" pyta, zanim skasuje cudzy pomiar', () => {
   test('modal wymienia obcy pomiar, a „Przyjmij dane z bazy" go zachowuje', async ({ page }) => {
@@ -113,7 +197,7 @@ test.describe('P14b — „Zapisz dane" pyta, zanim skasuje cudzy pomiar', () =>
     const { patientId } = await zalozIWczytaj(page);
     await drugieUrzadzenie(page, patientId);
 
-    await zapisz(page).click();
+    await zapiszZWyboremPacjenta(page, patientId);
 
     const modal = page.getByRole('alertdialog', { name: TYTUL });
     await expect(modal).toBeVisible();
@@ -129,6 +213,13 @@ test.describe('P14b — „Zapisz dane" pyta, zanim skasuje cudzy pomiar', () =>
     await expect.poll(async () => (await glowa(page, patientId)).liczbaWersji).toBe(3);
     const po = await glowa(page, patientId);
     expect(po.wieki, 'pomiar z drugiego urządzenia został w bieżącej wersji').toContain(80);
+    // Starszy rekord zawiera zaokrąglone lata. Sejf zachowuje wartość źródłową,
+    // choć formularz odtwarza lata z miesięcy i otrzymuje 80 / 12.
+    expect(po.pomiary).toContainEqual({ ageMonths: 80, ageYears: 6.67, height: 118, weight: 22 });
+    await expect(page.locator('#basicGrowthMeasurements .measure-row .bg-height').nth(2)).toHaveValue('118');
+    await expect.poll(() => page.evaluate(() => window.VildaPersistence.readMainSession()
+      ?.growthBasic?.data?.measurements?.map(p => [p.ageMonths, p.height, p.weight])))
+      .toEqual([[60, 105, 17], [66, 108, 18], [80, 118, 22]]);
   });
 
   test('„Anuluj zapis" nie rusza rekordu', async ({ page }) => {
@@ -137,7 +228,7 @@ test.describe('P14b — „Zapisz dane" pyta, zanim skasuje cudzy pomiar', () =>
     const { patientId } = await zalozIWczytaj(page);
     const przed = await drugieUrzadzenie(page, patientId);
 
-    await zapisz(page).click();
+    await zapiszZWyboremPacjenta(page, patientId);
     const modal = page.getByRole('alertdialog', { name: TYTUL });
     await expect(modal).toBeVisible();
     await modal.getByRole('button', { name: 'Anuluj zapis' }).click();
@@ -159,7 +250,7 @@ test.describe('P14b — „Zapisz dane" pyta, zanim skasuje cudzy pomiar', () =>
     const { patientId } = await zalozIWczytaj(page);
     await drugieUrzadzenie(page, patientId);
 
-    await zapisz(page).click();
+    await zapiszZWyboremPacjenta(page, patientId);
     const modal = page.getByRole('alertdialog', { name: TYTUL });
     await expect(modal).toBeVisible();
     await modal.getByRole('button', { name: 'Przyjmij dane z bazy' }).click();
@@ -179,9 +270,57 @@ test.describe('P14b — „Zapisz dane" pyta, zanim skasuje cudzy pomiar', () =>
     await otworzZKontem(page);
     const { patientId } = await zalozIWczytaj(page);
 
-    await zapisz(page).click();
+    await zapiszZWyboremPacjenta(page, patientId, false);
 
     await expect.poll(async () => (await glowa(page, patientId)).liczbaWersji).toBe(2);
     await expect(page.getByRole('alertdialog', { name: TYTUL })).toHaveCount(0);
+  });
+
+  test('pusty formularz przyjmuje całą historię wybranego pacjenta również po F5 i kolejnym zapisie', async ({ page }) => {
+    test.setTimeout(120_000);
+    await otworzZKontem(page);
+    const { patientId } = await page.evaluate(r => window.VildaVault.savePatient(r, { dedup: false }), REKORD);
+    await page.fill('#lastName', REKORD.user.lastName);
+    await page.fill('#firstName', REKORD.user.firstName);
+    await wpiszDaneWizyty(page);
+    await drugieUrzadzenie(page, patientId, 80 / 12);
+    await zapiszZWyboremPacjenta(page, patientId);
+    await expect(page.getByRole('alertdialog', { name: TYTUL }).locator('.vilda-auth-conflict-list li')).toHaveCount(3);
+    await przyjmijOdswiezIZapisz(page, patientId);
+  });
+
+  test('dwie karty przeglądarki zachowują przyjęty pomiar po F5 i kolejnym zapisie', async ({ page, context }) => {
+    test.setTimeout(150_000);
+    const userId = await otworzZKontem(page);
+    const rekord = { ...REKORD, user: { ...REKORD.user, height: 108, weight: 18 } };
+    const { patientId } = await page.evaluate(r => window.VildaVault.savePatient(r, { dedup: false }), rekord);
+    await wczytajZListy(page, patientId);
+
+    const druga = await context.newPage();
+    await druga.goto('/index.html', { waitUntil: 'load' });
+    await druga.evaluate(({ id, pw }) => window.VildaVault.unlockUser(id, pw), { id: userId, pw: HASLO });
+    await druga.reload({ waitUntil: 'load' });
+    await wczytajZListy(druga, patientId);
+    if (!await druga.locator('#growthCalculationsForm').isVisible()) await druga.locator('#toggleGrowthCalculations').click();
+    await druga.getByRole('button', { name: 'Dodaj kolejny pomiar' }).click();
+    const wiersz = druga.locator('#basicGrowthMeasurements .measure-row').last();
+    await wiersz.locator('.bg-age-years').fill('6');
+    await wiersz.locator('.bg-age-months').fill('8');
+    await wiersz.locator('.bg-height').fill('118');
+    await wiersz.locator('.bg-weight').fill('22');
+    await wiersz.locator('.bg-weight').blur();
+    await zapisz(druga).click();
+    await sprawdzHistorie(druga, patientId, 2);
+
+    await page.bringToFront();
+    const przed = await glowa(page, patientId);
+    await zapisz(page).click();
+    const modal = page.getByRole('alertdialog', { name: TYTUL });
+    await expect(modal).toBeVisible();
+    const zmiany = modal.locator('.vilda-auth-conflict-list li');
+    await expect(zmiany).toHaveCount(1);
+    await expect(zmiany).toContainText('6 lat 8 mies., wzrost 118 cm, masa 22 kg');
+    expect(await glowa(page, patientId)).toEqual(przed);
+    await przyjmijOdswiezIZapisz(page, patientId);
   });
 });
