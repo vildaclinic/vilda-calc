@@ -57,16 +57,21 @@ test('siatka monitora (dziennik leczenia) daje wynik ze wzorca: zapis wpisów, �
 // Kontrola dodatnia: celowe zmiany monitora (dokładny, jednoznaczny fragment pliku podmieniony w odpowiedzi serwera)
 // i przypadki, które muszą je wykryć. Poprawka wpisu od pacjentki zachowuje źródło masy z poprzedniej wersji (Dzdane) —
 // po podmianie (źródło zawsze z monitora: „gabinet”) projekcja dziennika różni się od wzorca. Zapasowy odczyt listy
-// z sejfu (O) — bez niego pusta lista zapisana przez inną ramkę karty zostaje pusta.
+// z sejfu (O) — bez niego pusta lista zapisana przez inną ramkę karty zostaje pusta. Przerysowanie tabeli po zmianie
+// płci w formularzu głównym (M6) — bez nasłuchu na #sex BMI-SDS dziewczynki po „Odtwórz zapis” zostaje policzone jak
+// dla chłopca (+2,22 zamiast +2,41).
 const MUTACJE = [
   { nazwa: 'źródło masy w poprawce wpisu (Dzdane): zawsze „gabinet”', wzor: 'weightSource: pw || "gabinet"', zamiana: 'weightSource: "gabinet"',
     przypadek: 'G | poprawka i usunięcie wpisu od pacjentki (źródła masy i wzrostu, komentarz)' },
   { nazwa: 'zapasowy odczyt listy z sejfu (O) wyłączony', wzor: 'function O(){try{if((window.obesityTherapyPoints||[]).length)return;',
     zamiana: 'function O(){try{if(!0)return;',
     przypadek: 'G | inna ramka karty zapisuje pustą listę (zdarzenie storage): lista wraca z zapisu ostatniej z dwóch wizyt w sejfie' },
+  { nazwa: 'M6: tabela nie przerysowuje się po zmianie płci w formularzu głównym',
+    wzor: 'Cs&&Cs.addEventListener("change",function(){try{var v=String(Cs.value||"").toUpperCase(),Ci=["obesityDate","obesityHeight"].filter(function(Cid){var Ce=c(Cid);return Ce&&Ce.getAttribute("aria-invalid")==="true"});g=v==="M"||v==="F"?v:"";l();Ci.forEach(function(Cid){var Ce=c(Cid);Ce&&Ce.setAttribute("aria-invalid","true")})}catch(Ct){d(Ct)}})',
+    zamiana: 'void 0', przypadek: 'G | płeć „K” w zapisie sejfu: formularz główny dostaje „F”; BMI-SDS po „Odtwórz zapis” i po dodaniu punktu' },
 ];
 
-test('kontrola siatki: zmiana zapisu źródła masy w dzienniku albo zapasowego odczytu listy z sejfu zmienia wynik', async ({ browser }) => {
+test('kontrola siatki: zmiana zapisu źródła masy w dzienniku, zapasowego odczytu listy z sejfu albo przerysowania tabeli po zmianie płci (M6) zmienia wynik', async ({ browser }) => {
   test.skip(ZAPISZ, 'Przy zapisie wzorca nie ma z czym porównać.');
   const wzorzec = wczytajWzorzec(PLIK_WZORCA_DZIENNIKA);
   const wszystkie = new Map(przypadkiDziennika().map((p) => [p.id, p]));
