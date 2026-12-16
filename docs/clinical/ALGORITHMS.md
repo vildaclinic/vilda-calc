@@ -47202,7 +47202,7 @@ bez podpowiedzi.
 
 **Podstawa.** Osobliwość M6 zamrożona w siatkach testów monitora (PR #1295). Decyzja właściciela z 2026-12-16:
 „poprawić, najpierw” (`docs/OTYLOSC_DO_KARTY_PLAN.md`, sekcja „Osobliwości zamrożone w siatkach”). Akceptacja kliniczna
-zmiany — w PR #1314.
+zmiany: właściciel, 2026-12-16 (PR #1314).
 
 **Źródło i siatka — bez zmian.** BMI-SDS punktu liczy `VildaBmi.policz` (`ut`, droga z P-BMI-3) na siatce wybranej w
 DocPro (przełącznik „Źródło danych”, domyślnie OLAF — Kułaga i wsp., Eur J Pediatr 2011; reguła siatek wg P-BMI-1). Ta
@@ -47254,27 +47254,28 @@ sprawdzone jednorazowo, bez testu regresyjnego.
 | formularz: chłopiec, lista: Włączenie 10.03.2026, 13 l. 0 mies., 92 kg / 165 cm; Kontynuacja 09.06.2026, 13 l. 3 mies., 88,5 kg / 166 cm; Kontynuacja 08.09.2026, 13 l. 6 mies., 86,2 kg bez wzrostu (BMI-SDS „—”). Nowa Kontynuacja (13 l. 8 mies., 85,4 kg / 167 cm) bez daty — komunikat i czerwone pole „Data”; potem „Kobieta” | BMI-SDS bez zmian (+2,41 / +2,30 / —), pole „Data” oznaczone | +2,65 / +2,50 / —, pole „Data” nadal oznaczone, komunikat bez zmian | siatka formularza |
 | zapis bez płci („Nie podano”), „Odtwórz zapis” albo „Nowy pomiar”, także po pacjentce wczytanej wcześniej w tej samej karcie | +2,22 / +1,94 | „—” / „—” | siatka dziennika |
 
-**Do decyzji właściciela — pacjent bez płci.** Pacjent zapisany z płcią „Nie podano” (opcja pola „Płeć” w Gabinecie;
-także pacjent spoza bazy bez płci przeniesiony do bazy, `promoteExternalToBase`). W zwykłym wejściu DocPro formularz
-dostaje wtedy pustą płeć (przełączniki `__VILDA_HOME_*_PREVIEW__` są w nim włączone). Przed zmianą tabela monitora
-pokazywała BMI-SDS liczone jak dla chłopca (+2,22 / +1,94; przy wpisach w dzienniku „—”). Po zmianie zawsze „—” / „—”:
-monitor bez płci nie liczy BMI-SDS i nie bierze płci poprzedniego pacjenta karty. Karta pacjenta liczy tego samego
-pacjenta jak dziewczynkę (`vilda_bmi.js`: płeć inna niż „M” → „F”): w przykładzie BMI-SDS +2,41 / +2,05. Z tak
-policzonych wartości bierze też ΔBMI-SDS dla ramienia z-score kryterium ChPL Saxendy (6–17 lat); kryterium Wegovy 12–17
-lat, czyli leku z przykładu, liczy tylko zmianę BMI w %. Monitor i Karta pokazują więc różne wartości — przed zmianą
-chłopięce wobec dziewczęcych, po zmianie „—” wobec dziewczęcych. Do wyboru:
-- (a) monitor zostaje przy „—”, a Karta osobnym PR przestaje zakładać płeć żeńską — **rekomendacja**. Skutek dla
+**Pacjent bez płci — decyzja właściciela z 2026-12-16: wariant (a).** Pacjent zapisany z płcią „Nie podano” (opcja pola
+„Płeć” w Gabinecie; także pacjent spoza bazy bez płci przeniesiony do bazy, `promoteExternalToBase`). W zwykłym wejściu
+DocPro formularz dostaje wtedy pustą płeć (przełączniki `__VILDA_HOME_*_PREVIEW__` są w nim włączone). Przed zmianą
+tabela monitora pokazywała BMI-SDS liczone jak dla chłopca (+2,22 / +1,94; przy wpisach w dzienniku „—”). Po zmianie
+zawsze „—” / „—”: monitor bez płci nie liczy BMI-SDS i nie bierze płci poprzedniego pacjenta karty. Karta pacjenta liczy
+tego samego pacjenta jak dziewczynkę (`vilda_bmi.js`: płeć inna niż „M” → „F”): w przykładzie BMI-SDS +2,41 / +2,05. Z
+tak policzonych wartości bierze też ΔBMI-SDS dla ramienia z-score kryterium ChPL Saxendy (6–17 lat); kryterium Wegovy
+12–17 lat, czyli leku z przykładu, liczy tylko zmianę BMI w %. Monitor i Karta pokazują więc różne wartości — przed
+zmianą chłopięce wobec dziewczęcych, po zmianie „—” wobec dziewczęcych. Rozważone warianty:
+- (a) monitor zostaje przy „—”, a Karta osobnym PR przestaje zakładać płeć żeńską — **przyjęty**. Skutek dla
   Karty: BMI-SDS „—” i brak ΔBMI-SDS dla ramienia z-score Saxendy, więc u pacjenta bez płci ze zmniejszeniem BMI poniżej
   progu werdykt Saxendy może zmienić się z „ocena kliniczna” na „należy przerwać”. To osobna zmiana kliniczna do
   akceptacji w tamtym PR;
 - (b) monitor zostaje przy „—”, Karta bez zmian;
 - (c) monitor liczy jak Karta, czyli jak dla dziewczynki (zmiana tego PR przed scaleniem).
 
-Uzasadnienie rekomendacji: BMI-SDS zależy od płci, a bez niej błąd ma nawet przeciwny znak na OLAF i WHO (OLAF zaniża
+Uzasadnienie wyboru: BMI-SDS zależy od płci, a bez niej błąd ma nawet przeciwny znak na OLAF i WHO (OLAF zaniża
 wartość dziewczynki liczonej jak chłopiec, WHO zawyża), więc aplikacja nie powinna płci zgadywać.
 
 **Nie sprawdzono.**
-- Monitor leczenia GH (`gh_therapy_monitor.js`) — czy ma ten sam wzorzec; potrzebna osobna analiza.
+- Monitor leczenia GH (`gh_therapy_monitor.js`) — czy ma ten sam wzorzec; osobne zadanie (decyzja właściciela z
+  2026-12-16, plan „Zadania poza planem”).
 - Wczytanie inną drogą niż „Wczytaj tego pacjenta” (import pliku, historia wersji, skok z Karty) — z kodu tej samej
   funkcji `applyLoadedData`, bez próby.
 - Płeć ustawiana bez zdarzenia `change`: reset formularza (płeć „M” przed narysowaniem listy; `change` przychodzi potem
@@ -47305,7 +47306,7 @@ BMI-SDS dziewczynki o ok. 0,10–0,25, Palczewska o ok. 0,33–0,43, a WHO zawy�
 zamiast +2,75). Kategoria BMI („Otyłość”) i
 werdykty wg ChPL się nie zmieniają — monitor ich z tej liczby nie liczy. Po wczytaniu chłopca bez zmian. W trybie
 formularza tabela przelicza się po każdej zmianie płci, w obie strony: lista narysowana przy „Kobieta” po wyborze
-„Mężczyzna” pokazuje teraz wartości chłopięce. Pacjent bez płci: „—” (zob. „Do decyzji właściciela”). BMI-SDS monitora
+„Mężczyzna” pokazuje teraz wartości chłopięce. Pacjent bez płci: „—” (zob. „Pacjent bez płci”). BMI-SDS monitora
 jest tylko wyświetlane: nie trafia do sejfu, dziennika, Karty pacjenta ani kryteriów ChPL.
 
 **Wdrożenie.** Od razu przy wydaniu; sejf bez zmian. **Cofnięcie** = rewert PR.
