@@ -38637,6 +38637,19 @@ Nie zmienia się sposób obliczania ani interpretacji wyników. Nie ma migracji 
   oraz ponowienie przejścia po zmianie masy. Sprawdzają obie historie w sejfie. Zasady obliczeń,
   wyniki dla tych samych danych i interpretacje kliniczne pozostają bez zmian.
 
+### Szybka ścieżka i rozpoczęte badania (16.12.2026)
+
+- W Szybkiej ścieżce wybór imiennika urodzonego 15.03.2016 przy wpisanej
+  dacie 16.03.2016 jest zablokowany. Widoczne są obie daty. Nowa kartoteka zachowuje
+  datę 16.03.2016, poprzednia pozostaje bez zmian. Testy `home-rapid-visit-save.test.mjs`
+  i `home-gabinet-rapid.spec.mjs` sprawdzają też zgodne daty i zapis przy braku daty.
+- Korekta tej samej wizyty pozostawia pola badań do kontroli i blokuje zapis
+  z wcześniejszej wersji. W `szybka-sciezka-wyniki-badan.spec.mjs` po zmianie wzrostu
+  ze 108 na 109 cm pozostają TSH 5,12 w pakiecie w tle i 4,38 w pojedynczym badaniu.
+  Żaden wynik nie trafia do karty. Po wyczyszczeniu i ponownym wpisaniu można zapisać
+  wynik do poprawionej wizyty. Pierwszy pakiet Tarczyca po Szybkiej ścieżce zapisuje TSH,
+  fT3 i fT4 z dotychczasowym powiązaniem. Wzory, normy i interpretacje pozostają bez zmian.
+
 ### Powrót do wyników w Jednostkach lab. i Klirensie (15.12.2026)
 
 - Powłoka pozwala zostawić rozpoczęte badania w tle. Zmiana pacjenta, otwarcie lub zakończenie
@@ -38720,6 +38733,47 @@ Nie zmienia się sposób obliczania ani interpretacji wyników. Nie ma migracji 
   formularza. Zmiana osoby, sesji lub otwartej wersji unieważnia odbiór.
   Po odświeżeniu strony starszy szkic bez potwierdzenia treści wymaga ponownego
   otwarcia wizyty. Wzory, normy, jednostki, daty badań i interpretacje pozostają bez zmian.
+
+### Kalkulatory po korekcie tej samej wizyty (P-KALKULATORY-KOREKTA, 15.12.2026)
+
+Steroidy, HOMA-IR i Cukrzyca sprawdzają także treść danych, z których korzysta otwarty
+kalkulator. Wybór osoby nadal wymaga zgodności konta, kartoteki i wizyty. Po zmianie
+wyboru dotychczasowe obliczenie traci ważność. Powrót do tego samego panelu, odtworzenie
+strony i zmiana sesji w innej ramce tej samej karty przeglądarki pozwalają odczytać
+poprawione wartości również dla pomiaru anonimowego.
+
+- Steroidy rozróżniają pochodzenie masy i wzrostu osobno. Po korekcie odświeżają pola
+  automatyczne i ponownie przeliczają zachowane dawki. HOMA-IR odświeża grupę, wiek,
+  płeć i etap dojrzewania, zachowując wpisane w panelu stężenia i jednostkę glukozy.
+  Usunięcie kwalifikowanej oceny usuwa też automatyczny etap. Usunięcie wieku dziecka
+  nie przełącza pozostawionych stężeń na interpretację dla dorosłych.
+- Jeśli pole z wizyty zastąpiono lokalną wartością, korekta danych źródłowych wstrzymuje
+  prezentację wyniku. Dotyczy to również tabeli, wykresu i interpretacji. Użytkownik może
+  porównać obie wersje, przyjąć dane z wizyty lub potwierdzić własne. Osobny wybór dotyczy
+  każdej kolejnej korekty. Zmiana dawki lub stężenia ani powrót do poprzedniego pomiaru
+  nie oznaczają potwierdzenia.
+- Po F5 Steroidy odtwarzają pochodzenie pól i oczekujący wybór z tego samego szkicu
+  w sesji karty. W starszej wersji 2 pochodzenie było nieznane, więc rozbieżne pola
+  wymagają sprawdzenia. HOMA-IR i formularz bieżącej dawki w Cukrzycy nadal nie utrwalają
+  stężeń i wyniku po przeładowaniu.
+- W Cukrzycy zmiana masy odświeża istniejący komunikat przy hipoglikemii. Brak masy
+  przywraca dotychczasowy wariant ogólny. Aplikacja nie uruchamia obliczania dawki
+  i nie nadpisuje przelicznika ani insulinowrażliwości.
+
+**Wpływ kliniczny.** Po poprawieniu danych wynik lub interpretacja mogą się zmienić.
+Wzory, populacje, kwalifikacja G/Th (P-POKWITANIE-KONSUMENCI), progi, jednostki,
+zaokrąglenia i zalecenia dla tych samych wejść pozostają bez zmian. Testy dotyczą
+aktualności danych. Nie stanowią walidacji medycznej. Kalkulatory nie zapisują korekt
+w kartotece i nie zmieniają historii wizyt.
+
+Testy w `tests/e2e/kalkulatory-korekta-wizyty.spec.mjs` uruchamiają produkcyjne funkcje
+obliczeniowe i sprawdzają zapisy wizyt na fikcyjnych danych.
+
+| Przypadek | Przed korektą | Po korekcie |
+|---|---|---|
+| Steroidy, 23 mg hydrokortyzonu, ten sam preparat docelowy | 46 kg i 158 cm, 0,500 mg/kg | 37 kg i 147 cm, 0,622 mg/kg również po F5 |
+| HOMA-IR, chłopiec 13 lat, glukoza 90 mg/dL i insulina 12 w jednostce formularza | G1, 2,66, wynik podwyższony | G5, 2,66, interpretacja według dotychczasowych progów dorosłych |
+| Cukrzyca, glikemia przed posiłkiem 63 mg/dl | 46 kg, komunikat z 14 g | 37 kg, komunikat z 11 g, po usunięciu masy 10–20 g |
 
 ### Właściciel danych
 
@@ -56483,6 +56537,59 @@ ręczne wpisy w wieku 120 miesięcy oraz bieżący pomiar w wieku 156 miesięcy
 (158 cm i 46 kg). Dwa wpisy w tym samym wieku nie tworzą dodatkowego okresu.
 W tym przypadku przed poprawką i po niej kalkulator pokazuje jeden okres
 1096 dni, przyrost masy 12 kg i szacowane spożycie 2221 kcal/d przy PAL 1,6.
+
+
+### Rozbieżne korekty i pierwszy zapis wizyty (2026-12-16)
+
+Po rozpoznaniu niezależnych zmian tej samej wersji wizyty oba zapisy są
+zachowane. Użytkownik porównuje je w Gabinecie i potwierdza treść formularza.
+Do czasu decyzji nie wolno przenosić spornej podstawy do nowej wizyty ani do
+Szybkiej ścieżki. Przy pierwszym zapisie sejf sprawdza też, czy profil pacjenta
+pozostał aktualny i czy wizyta o wybranym identyfikatorze nie trafiła do kosza.
+Szczegóły i ograniczenia starszych zapisów opisuje `docs/PATIENT_VISITS.md`.
+Przed równoległą pracą należy zaktualizować oba urządzenia.
+
+Próby `tests/e2e/wizyta-korekty-offline*.spec.mjs` sprawdzają, że po zmianach
+masy do 41 kg na jednym urządzeniu i wzrostu do 147 cm na drugim anulowanie
+zostawia obie propozycje, a dopiero potwierdzenie zapisuje 41 kg i 147 cm.
+W historii pozostają oba wcześniejsze warianty. Druga kartoteka nie zmienia się.
+Próby `tests/e2e/menu-zapis-wizyty.spec.mjs` obejmują wznowienie i odmowę po
+zmianie profilu, a `tests/unit/durable-visits-vault.test.mjs` także próbę
+zapisu po usunięciu wizyty. Zmienia się wybór danych wejściowych i możliwość
+zatwierdzenia zapisu. Wzory, jednostki, normy, progi i reguły dawkowania
+pozostają bez zmian.
+
+
+### Wybór pojedynczego pomiaru w Historii (2026-12-15)
+
+Karta pacjenta pokazuje osobno ręczne pomiary o różnych identyfikatorach
+lub dniach, nawet jeśli mają identyczne wartości. Zapisany dzień pomiaru
+pochodzi z właściwego wiersza lub z `user.measuredAtISO` dla bieżącego
+pomiaru. Dzień wizyty i czas zapisu mają osobne znaczenie.
+
+Przykład na danych fikcyjnych z 18 i 24 lutego 2026 roku. Obie obserwacje
+mają po 142 cm i 34 kg w wieku 120 miesięcy. Korekta wzrostu pierwszej
+do 143 cm pozostawia 142 cm i 34 kg w drugiej. Usunięcie tylko pierwszej
+pozostawia drugą w historii. Próba wskazania obu za pomocą samych liczb
+kończy się odmową. Podobnie działa ochrona w przypadku zmiany zapisu
+wizyty po otwarciu okna korekty.
+
+Korekta po odtworzeniu formularza może być nowsza niż dane z odtworzenia.
+W ukrytym DocPro po poprawie 172 cm na 172,5 cm data pomiaru pozostaje
+17 czerwca, choć formularz otwarto 10 lipca. Odświeżenie bazy po zapisie
+w Karcie poświadcza pomiar dla tej samej osoby, wizyty, wersji i sesji.
+Ponowna zmiana wzrostu albo masy w formularzu wyłącza użycie daty korekty.
+Data konsultacji pozostaje osobnym polem. Przypadki obejmują
+`tests/unit/visit-dates-reload.test.mjs` i próbę P-ODTWORZ-WIEK-4
+w `tests/e2e/odtworzenie-wiek-pomiaru.spec.mjs`.
+
+Sejf nadal wyznacza punkty do obliczeń przez `_extractSnapshotMeasurements`.
+Odrębne wpisy na osi czasu powstają po obliczeniu tempa, BMI i obserwacji.
+Siatki oraz analiza w Karcie korzystają z wcześniejszego zestawu punktów
+(`clinicalMeasurements`). Zmiana dotyczy wyboru wpisu do poprawy albo
+usunięcia. Wzory, normy, jednostki i zasady obliczeń pozostają bez zmian.
+Próby opisują `tests/unit/historia-pojedynczego-pomiaru.test.mjs`
+i `tests/e2e/karta-pojedynczy-pomiar.spec.mjs`.
 
 
 ### Zamknięcie okna Startu nie cofa nowszych wpisów powłoki (2026-12-04)

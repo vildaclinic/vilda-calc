@@ -779,10 +779,10 @@ function rememberRestoredVisitReference(owner,before,adapter){
   if(!before?.patientId||!owner.nativeAppliedPayloadJSON||mainSessionRestoreOwner!==owner||Z()!==adapter)return;
   const scope={...before,generation:before.generation+1,applySequence:before.applySequence+1};
   if(!saveReceiptScopeCurrent(scope))return;
-  const {name,visit,user,clinical,perinatal,puberty,birth,advanced}=JSON.parse(owner.nativeAppliedPayloadJSON);
+  const {name,visit,user,clinical,perinatal,puberty,birth,advanced,_vildaVisitDraft}=JSON.parse(owner.nativeAppliedPayloadJSON);
   if(visit?.patientId!==scope.patientId||!visit.visitId)return;
   const {testicularVolume,familyDelayedPuberty,growthExclusion}=advanced||{};
-  const reference={name,visit,user,clinical,perinatal,puberty,birth,advanced:{testicularVolume,familyDelayedPuberty,growthExclusion}};
+  const reference={name,visit,user,clinical,perinatal,puberty,birth,_vildaVisitDraft,advanced:{testicularVolume,familyDelayedPuberty,growthExclusion}};
   restoredVisitReference={scope,visitId:visit.visitId,json:JSON.stringify(reference),applied:owner.nativeAppliedPayloadJSON};
 }
 function getRestoredVisitReference(patientId){
@@ -797,7 +797,12 @@ function getRestoredVisitReference(patientId){
 function restoredLabVisitDraft(patientId,visitId){
   const ref=restoredVisitReference;
   if(!ref||ref.visitId!==visitId||!getRestoredVisitReference(patientId))return null;
-  return () => restoredVisitReference===ref&&getRestoredVisitReference(patientId)?JSON.parse(ref.applied):null;
+  return () => {
+    if(restoredVisitReference!==ref||!getRestoredVisitReference(patientId))return null;
+    const payload=JSON.parse(ref.applied);
+    delete payload._vildaVisitDraft;
+    return payload;
+  };
 }
 function nativeSaveCarryCurrent(witness,scope,adapter){
   return !!(witness&&witness===nativeSaveCarryWitness&&witness.adapter===adapter
@@ -1286,6 +1291,7 @@ function visitArchiveKey(payload){
   delete content._pinned;
   delete content._pinnedState;
   delete content._contentAtISO;
+  delete content._visitCorrection;
   // P-ZAKONCZ-WIZYTE-ODCISK: the advanced growth fingerprint is a derived
   // marker of its inputs, as in keptVisitFormFacts. A recalculation after the
   // save (the visit gains its measurement date) must not count as a change.
@@ -1321,6 +1327,7 @@ function captureVisitArchiveSubmission(patientId,visitId,menuTicket){
   const key=visitArchiveKey(submitted);
   const archive={
     isCurrent(){const live=capture();return !!live&&visitArchiveKey(live)===key},
+    correctionPreview(){return JSON.parse(JSON.stringify(submitted))},
     sameSubmission(previous){return !!previous&&previous.matches(submitted)},
     showsDoctorResultsFor(previous){
       return !!previous&&submitted.zscore?.resultsMode===true&&
@@ -1416,8 +1423,21 @@ if(r.__VILDA_HOME_GABINET_PREVIEW__===true&&r.MutationObserver){
   if(doc.readyState==="loading")doc.addEventListener("DOMContentLoaded",watchActionContext,{once:true});
   else if(doc.body)watchActionContext();
 }
+// A restored encounter must not fall through to the independent calculator
+// while the office or its encrypted intent is still being opened.
+function unavailableEncounterAction(){
+  if(r.__VILDA_HOME_GABINET_PREVIEW__!==true||!restoredVisitReference)return null;
+  const patientId=mainSessionPatientId();
+  if(!patientId||restoredVisitReference.scope.patientId!==patientId)return null;
+  try{
+    if(!getRestoredVisitReference(patientId)?._vildaVisitDraft&&
+       r.sessionStorage.getItem("vildaHomeHistoricalEdit")!=="1"&&!r.VildaUiIntents?.peek?.("open-encounter"))return null;
+  }catch(_){ /* A storage error does not transfer a restored visit to a different writer. */ }
+  return {label:"Zapisz wizytę",visitId:null,patientId,
+    reason:"Wróć do Gabinetu i sprawdź wersję wizyty przed zapisem."};
+}
 function getWorkingVisitSaveAction(){
-  if(!usesHomeVisitForm())return null;
+  if(!usesHomeVisitForm())return unavailableEncounterAction();
   const home=r.VildaHomeGabinet;
   if(home?.isRapidIntake?.())return {label:"Zapisz pacjenta",patientId:null,visitId:null,
     reason:home.hasRapidDraft()?null:"Uzupełnij formularz Szybkiej ścieżki, aby zapisać pacjenta."};
@@ -1549,7 +1569,7 @@ function qe(e){
 const t=captureSaveFeedbackOptions(e);
 const writer=t[MENU_VISIT_WRITER]||homeVisitWriter();
 const labSubmission=t.documentSubmissionCurrent&&r.VildaHomeEncounter?.ownsLabDraft?.(t.collectUserData);
-const visitAction=(usesHomeVisitForm()||labSubmission||t[MENU_VISIT_WRITER])&&homeVisitAction(writer);
+const visitAction=usesHomeVisitForm()||labSubmission||t[MENU_VISIT_WRITER]?homeVisitAction(writer):unavailableEncounterAction();
 const homeEncounter=visitAction&&(r.VildaHomeEncounter||writer?.encounter);
 function ownsVisit(){
   if(t.documentSubmissionCurrent&&!t.documentSubmissionCurrent())return false;
@@ -1558,7 +1578,6 @@ function ownsVisit(){
     homeEncounter.state(visitAction.patientId).visitId===visitAction.visitId);
 }
 if(!ownsVisit()){O(Bkotw(),visitAction.reason,t,{ton:"uwaga"});return null}
-const sameVisit=homeEncounter&&homeEncounter.captureReceipt?.(visitAction.patientId,visitAction.visitId);
 t.__vildaSaveFeedbackRetry=function(){return ownsVisit()?saveFormAction(e):null};
 const entryReadiness=getSaveReadiness(EXPLICIT_SAVE_READINESS);
 if(!entryReadiness.ready){O(Bkotw(),saveReadinessMessage(entryReadiness.reason),t,{ton:entryReadiness.reason==="vault-unavailable"?"blad":"uwaga"});return null}
@@ -1586,11 +1605,13 @@ if(!collectedReadiness.ready||saveReceiptScope&&!saveReceiptScopeCurrent(saveRec
 if(t.__vildaSaveFeedbackScope&&savePayloadKey!==null&&BsaveInFlight&&BsaveInFlight.payloadKey===savePayloadKey&&(!BsaveInFlight.scope||saveReceiptScopeCurrent(BsaveInFlight.scope))&&BsaveFeedbackCurrent(BsaveInFlight.options))return BsaveInFlight.promise;
 let visitEdit;
 try{
-  visitEdit=homeEncounter&&homeEncounter.revisionTarget(a);
+  visitEdit=homeEncounter&&homeEncounter.revisionTarget(a,t.correctionReview);
   if(visitEdit&&writer){const original=visitEdit;visitEdit={...original,isCurrent:()=>writer.isCurrent()&&original.isCurrent()}}
 }
 catch(error){O(o,error.message,t,{ton:"uwaga"});return null}
 const Bb=Bbraki(a).filter(function(field){return !homeEncounter||!homeEncounter.optionalField(a,field.id,r.document)});if(Bb.length)return O(o,Bkomunikat(Bb),t,{ton:"blad",pola:Bb}),Bwskaz(Bb),null;const n=r.VildaVault;if(r.VildaGuestMode===!0)return O(o,"Zaloguj si\u0119, aby zapisywa\u0107 dane pacjent\xF3w.",t,{ton:"uwaga"}),null;if(!n||typeof n.isUnlocked!="function")return O(o,"Brak modu\u0142u zapisu \u2014 od\u015Bwie\u017C stron\u0119.",t,{ton:"blad"}),null;if(!n.isUnlocked())return O(o,"Zaloguj si\u0119, aby zapisa\u0107 dane pacjent\xF3w.",t,{ton:"uwaga"}),null;try{et(a)}catch(s){typeof globalThis<"u"&&typeof globalThis.vildaLogSwallowedCatch=="function"&&globalThis.vildaLogSwallowedCatch("vilda_data_import_export",s,{module:"saveUserData:k1v2-strip"})}if(t.__vildaSaveFeedbackScope)O(o,"Zapisywanie danych…",t,{ton:"info",pending:!0});
+const sameVisit=homeEncounter&&homeEncounter.captureReceipt?.(visitAction.patientId,visitAction.visitId,
+  !labSubmission&&!t[MENU_VISIT_WRITER]);
 if(homeEncounter&&(typeof sameVisit!=="function"||typeof r.VildaVault.visitContentDigest!=="function"||
     writer&&typeof writer.receiptCurrent!=="function")){
   O(o,"Nie zapisano wizyty. Na stronie są różne wersje aplikacji. Sprawdź niezapisane zmiany przed odświeżeniem strony.",t,{ton:"uwaga"});
@@ -1609,7 +1630,7 @@ var Bb0={};
 // TRESC wczytana do formularza. Sejf porownuje ja z glowa rekordu i pyta tylko wtedy,
 // gdy w bazie siedzi pomiar, ktorego nie bylo ani w tej kopii, ani w zapisie.
 try{r.lastLoadedData&&typeof r.lastLoadedData=="object"&&(Bb0=r.lastLoadedData)}catch(Bb1){l("vilda_data_import_export:saveUserData:baseline",Bb1)}
-var Be3=BdupId(a,r),Be4={baselinePayload:Bb0,przyjeteZBazy:{patientId:Bb4,wiersze:Bb5},/* P-ZAPISY-DWIE-KARTY: zapis tego pacjenta trwa w innej karcie (albo panelu powloki) - sejf czeka na niego najwyzej 30 s */onLockWait:function(){if(saveReceiptScope&&!saveReceiptScopeCurrent(saveReceiptScope))return;O(o,"Czekam \u2014 ten pacjent jest zapisywany w innej karcie",t,{ton:"uwaga"})}};/* P-ZAPIS-USUNIETEJ (A13): ponowienie po odmowie (ta sama baza formularza) — do karty docelowej scalenia z dopisaniem jej wierszy, bez pytania; po usunieciu albo przy nieznanym celu bez id odrzuconej karty; przy innej tozsamosci karty docelowej bez zapisu. Wersja z wlasnego ostatniego zapisu pomaga sejfowi wskazac karte docelowa. */var Bzu_k=Bzu_odm&&Bzu_odm.lld===r.lastLoadedData?Bzu_odm:null;if(Bzu_k){if(Bzu_k.y&&!Bzu_k.tenSam)throw Bzu_k.blad;Bzu_k.y?(Be3=Bzu_k.y,Be4.dolaczPoScaleniu=Bzu_k.x):Be3===Bzu_k.x&&(Be3=null)}try{var Bzu_w=r.__vildaOstatniWlasnyZapis;Be3&&Bzu_w&&Bzu_w.patientId===Be3&&typeof Bzu_w.snapshotId=="string"&&Bzu_w.snapshotId&&(Be4.znaneWersje=[Bzu_w.snapshotId])}catch(Bzu_x){}Be3&&(Be4.patientId=Be3);/* P-BRAMA-MIESIAC: pierwszy zapis nowej wizyty Gabinetu podaje sejfowi wersje (snapshotId, rev, updatedAtISO), z ktorej otwarto formularz. Sejf pomija porownanie tresci P14 tylko wtedy, gdy glowa rekordu jest wciaz dokladnie ta wersja (ten sam snapshotId, rev i chwila zmiany updatedAtISO). */try{var Bgz_zr=!visitEdit&&homeEncounter&&typeof homeEncounter.sourceVersion=="function"?homeEncounter.sourceVersion(a):null;Be3&&Bgz_zr&&Bgz_zr.patientId===Be3&&(Be4.zrodloWizyty={snapshotId:Bgz_zr.snapshotId,rev:Bgz_zr.rev,updatedAtISO:Bgz_zr.updatedAtISO,contentDigest:Bgz_zr.contentDigest})}catch(Bgz_x){l("vilda_data_import_export:saveUserData:sourceVersion",Bgz_x)}try{
+var Be3=BdupId(a,r),Be4={baselinePayload:Bb0,przyjeteZBazy:{patientId:Bb4,wiersze:Bb5},/* P-ZAPISY-DWIE-KARTY: zapis tego pacjenta trwa w innej karcie (albo panelu powloki) - sejf czeka na niego najwyzej 30 s */onLockWait:function(){if(saveReceiptScope&&!saveReceiptScopeCurrent(saveReceiptScope))return;O(o,"Czekam \u2014 ten pacjent jest zapisywany w innej karcie",t,{ton:"uwaga"})}};/* P-ZAPIS-USUNIETEJ (A13): ponowienie po odmowie (ta sama baza formularza) — do karty docelowej scalenia z dopisaniem jej wierszy, bez pytania; po usunieciu albo przy nieznanym celu bez id odrzuconej karty; przy innej tozsamosci karty docelowej bez zapisu. Wersja z wlasnego ostatniego zapisu pomaga sejfowi wskazac karte docelowa. */var Bzu_k=Bzu_odm&&Bzu_odm.lld===r.lastLoadedData?Bzu_odm:null;if(Bzu_k){if(Bzu_k.y&&!Bzu_k.tenSam)throw Bzu_k.blad;Bzu_k.y?(Be3=Bzu_k.y,Be4.dolaczPoScaleniu=Bzu_k.x):Be3===Bzu_k.x&&(Be3=null)}try{var Bzu_w=r.__vildaOstatniWlasnyZapis;Be3&&Bzu_w&&Bzu_w.patientId===Be3&&typeof Bzu_w.snapshotId=="string"&&Bzu_w.snapshotId&&(Be4.znaneWersje=[Bzu_w.snapshotId])}catch(Bzu_x){}Be3&&(Be4.patientId=Be3);/* P-BRAMA-MIESIAC: pierwszy zapis nowej wizyty Gabinetu podaje sejfowi wersje (snapshotId, rev, updatedAtISO), z ktorej otwarto formularz. Sejf pomija porownanie tresci P14 tylko wtedy, gdy glowa rekordu jest wciaz dokladnie ta wersja (ten sam snapshotId, rev i chwila zmiany updatedAtISO). */try{var Bgz_zr=!visitEdit&&homeEncounter&&typeof homeEncounter.sourceVersion=="function"?homeEncounter.sourceVersion(a):null;Be3&&Bgz_zr&&Bgz_zr.patientId===Be3&&(Be4.zrodloWizyty={snapshotId:Bgz_zr.snapshotId,rev:Bgz_zr.rev,updatedAtISO:Bgz_zr.updatedAtISO,contentDigest:Bgz_zr.contentDigest,profileRevisionId:Bgz_zr.profileRevisionId})}catch(Bgz_x){l("vilda_data_import_export:saveUserData:sourceVersion",Bgz_x)}try{
 if(visitAction&&(!ownsVisit()||Be3!==visitAction.patientId||a.visit?.patientId!==Be3||a.visit.visitId!==visitAction.visitId))throw new Error("Kontekst zapisywanej wizyty uległ zmianie.");
 if(visitEdit&&(!visitEdit.isCurrent()||visitEdit.patientId!==Be3))throw new Error("Kontekst edytowanej wizyty uległ zmianie.");
 // Unbound data (including an imported JSON file) must never be attached to a
@@ -1628,6 +1649,7 @@ if(sameVisit&&!visitEdit){
   if(!Be4.zrodloWizyty||!sameVisit()||!ownsVisit())throw new Error("Otwórz ponownie kartę pacjenta przed zapisaniem nowej wizyty.");
   Be4.firstVisit={patientId:visitAction.patientId,visitId:visitAction.visitId,isCurrent:()=>sameVisit()&&ownsVisit()};
 }
+if(visitEdit?.resolveVisitConflict&&!t.correctionReview.matches(a))throw new Error("Formularz zmienił się. Porównaj korekty ponownie.");
 const write=visitEdit?n.updateSnapshotPayload(Be3,visitEdit.snapshotId,a,{expectedVisit:visitEdit,onLockWait:Be4.onLockWait}):n.savePatient(a,Be4);
 return Promise.resolve(write).catch(function(error){submittedSaveFailure={error:error,patientId:Be3};throw error})}catch(error){submittedSaveFailure={error:error,patientId:Be3};throw error}}).then(function(s){
 try{
@@ -1691,6 +1713,13 @@ const d=s&&s.header&&s.header.name?s.header.name:a.name,Bz5=s&&s.collision&&s.co
 }else{
   O(o,h,t,{ton:Bs3,success:!!(s&&s.patientId),patientId:s&&s.patientId||null,patientName:d,kiedy:s&&s.savedAtISO?new Date(s.savedAtISO):new Date()});
   if(saveReceipt.referenceVerified){adoptAcceptedPatientLoadAfterOwnSave(saveReceiptScope,s);adoptNativeSaveCarryAfterOwnSave(saveReceiptScope,s);rememberOwnSaveBlankAge(saveBlankAgeStart,saveReceiptScope,s,JSON.parse(committedSaveWitness.payloadJSON));}
+  // Publish the new generation immediately, even when the last keystroke's
+  // autosave has already run. Hidden menu and Lab sources must never write.
+  if(nativeSave&&homeEncounter?.draftForSession&&saveReceipt.referenceVerified&&
+     saveReceiptScopeCurrent(saveReceiptScope,s)&&mainSessionWriteAuthorityCurrent(saveWriterAuthority)){
+    try{oe({force:true},saveWriterAuthority)}
+    catch(_){markUnconfirmedMainSessionWrite(saveWriterAuthority)}
+  }
 }
 }finally{committedVisitPublication=null}
 }).catch(function(s){saveReceipt={saved:false,reason:"not-confirmed"};if(saveReceiptScope&&!saveReceiptScopeCurrent(saveReceiptScope))return;/* P-SESJA-ZAPISU: zapis przerwany blokada sejfu albo zmiana konta nalezal do poprzedniej sesji — bez komunikatu i bez czerwonego wskaznika. */if(s&&s.code==="SESSION_CHANGED"){l("vilda_data_import_export:saveUserData:session-changed",s);return}if(s&&s.code==="VISIT_REVISION_CHANGED"){saveReceipt.reason="visit-revision-changed";BsaveNotifyFailed(t,s.message);O(o,s.message,t,{ton:"uwaga"});return}if(s&&s.code==="SAVE_NOT_READY"){saveReceipt.reason="not-ready";BsaveNotifyFailed(t,s.message);O(o,s.message,t,{ton:"uwaga"});return}if(s&&s.vildaSaveAborted===!0){O(o,"Zapis anulowany \u2014 nic nie zmieniono.",t,{ton:"info"});return}/* P-ZAPISY-DWIE-KARTY: po 30 s czekania na zapis w innej karcie sejf niczego nie zapisal; formularz zostaje, chip przechodzi w blad. *//* P-ZAPIS-USUNIETEJ (A13): sejf odmowil zapisu do karty usunietej albo scalonej. Nic nie zapisano; formularz i baza zostaja. Okno przestaje celowac w te karte (klucze czyszczone tylko, gdy wskazuja wlasnie ja). Pamietamy odmowe dla tej samej bazy formularza: nastepny „Zapisz dane” trafi do karty docelowej scalenia (gdy tozsamosc sie zgadza), do zwyklego dopasowania (karta usunieta albo nieznany cel) albo nie zapisze nic (inna tozsamosc karty docelowej). */if(s&&s.code==="PATIENT_DELETED"){const saveFailureCurrent=BsaveFeedbackCurrent(t);const rejectedCarry=nativeSave?captureOwnRejectedSaveCarry(s,submittedSaveFailure,saveReceiptScope,saveWriterAuthority):null;Bzu_odm={x:s.patientId||null,y:s.mergedIntoPatientId||null,tenSam:s.mergedIntoSameIdentity===!0,lld:r.lastLoadedData,blad:s};
@@ -2165,6 +2194,8 @@ function mergeMainSessionOwnedFields(target,source,previous,previousWriter,scope
   // The live encounter owns this metadata, even on partial pages. An older
   // draft must never refill a cleared visit or combine two visit identities.
   if(r.VildaVisitContext)delete incoming.visit;
+  // Browser-only metadata. Do not copy it into an archive or a comparison.
+  delete incoming._vildaVisitDraft;
   // A live model can explicitly discard a pending result. A partial page
   // without that model may carry only this exact encounter's existing result.
   if(!ownsGhVisit(visitGhRecord,target.visit)&&sameIdentifiedVisit(target.visit,source.visit)&&
@@ -2511,6 +2542,15 @@ if(!mainSessionWriteAuthorityCurrent(authority)||acceptedWrite&&!acceptedPatient
 if(nativeMainFence&&!nativeMainCarryFenceCurrent(nativeMainFence,saveScope,i)){
   markUnconfirmedMainSessionWrite(authority);return false;
 }
+if(n.visit?.patientId&&r.__VILDA_HOME_GABINET_PREVIEW__===true){
+  const encounter=r.VildaHomeEncounter||homeVisitWriter()?.encounter;
+  const marker=encounter?.draftForSession?.(n.visit,!!acceptedWrite);
+  // A partial page or a restoring editor can retain the generation it
+  // received, never invent the generation of a more recent vault receipt.
+  const prior=!marker&&!acceptedWrite&&nativeMainFence?.payloadJSON&&JSON.parse(nativeMainFence.payloadJSON);
+  const retained=prior&&sameIdentifiedVisit(n.visit,prior.visit)&&prior._vildaVisitDraft;
+  if(marker||retained)n._vildaVisitDraft=marker||retained;
+}
 const w=writeMainDraft(i,n,authority,!acceptedWrite,saveScope);
 if(w&&acceptedWrite&&acceptedPatientLoadContextCurrent(acceptedOperation,true)){
   acceptedOperation.writtenJSON=JSON.stringify(n);
@@ -2846,6 +2886,15 @@ function Fe(e){
       mainSessionOwnerConflict=true;
       outcome={ready:false,reason:"main-session-owner-conflict"};
       warnMainSession(mainSessionConflictMessage);
+      return false;
+    }
+    // A warm pane also goes through this reader on the way back from a
+    // tool. Never re-label an older copy as the open editor's next autosave.
+    const encounter=r.VildaHomeEncounter||homeVisitWriter()?.encounter;
+    if(encounter?.acceptsSessionDraft?.(i)===false){
+      mainSessionOwnerConflict=true;
+      outcome={ready:false,reason:"main-session-owner-conflict"};
+      warnMainSession("Kopia robocza pochodzi z innej wersji wizyty. Porównaj dane z historią i otwórz aktualny zapis.");
       return false;
     }
     mainSessionOwnerConflict=false;

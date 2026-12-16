@@ -59,7 +59,7 @@ function productionBinding(device, row) {
 }
 function trash(vault, row) {
   return vault.moveVisitToTrash(row.patientId, row.visitId,
-    { snapshotId: row.snapshotId, revision: row.rev, isCurrent: () => true });
+    { snapshotId: row.snapshotId, revision: row.rev, contentDigest: vault.visitContentDigest(row.payload), isCurrent: () => true });
 }
 const diagnosis = () => ({ name: 'Fikcyjne rozpoznanie dokumentacyjne', code: 'I10', status: 'active', dateISO: DAY });
 const episode = (changes = {}) => ({ title: 'Fikcyjny epizod dokumentacyjny', method: 'other', status: 'active', startDateISO: DAY, ...changes });

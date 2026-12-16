@@ -187,6 +187,42 @@ describe('retencja stawia nagrobki bez treści', () => {
     expect((await A.exportSyncPayload()).snapshotTombstones.map((n) => n.snapshotId)).not.toContain(przypieta);
   });
 
+  it('konflikt z identyczną rewizją i datą powstały po odczycie planu nie trafia do retencji', async () => {
+    sztucznyZegar();
+    const A = await urzadzenie(), B = await urzadzenie();
+    const { patientId, snapshotId } = await A.savePatient(ZOFIA, {dedup:false});
+    przesunZegar(GODZINA);
+    await A.savePatient(ZOFIA, {patientId, dedup:false});
+    await B.mergeSyncPayload(await A.exportSyncPayload());
+    przesunZegar(GODZINA);
+    const correct = (vault, fields) => vault.updateSnapshotPayload(patientId, snapshotId,
+      {...ZOFIA, user:{...ZOFIA.user, ...fields}}, {preserveSavedAt:true});
+    await correct(A, {weight:41});
+    await correct(B, {height:147});
+    const remote = await B.exportSyncPayload();
+    const store = adaptery.get(A), original = store.listSnapshotsForUser;
+    let first = true;
+    store.listSnapshotsForUser = async function (...args) {
+      const reading = await original.apply(this, args);
+      if (first) {
+        first = false;
+        await A.mergeSyncPayload(remote);
+      }
+      return reading;
+    };
+    ustawZegar(DZIEN_PRZYCIECIA);
+    try {
+      const result = await A.pruneSnapshotsForPatient(patientId, {cap:1, recentHours:0});
+      expect(result.prunedCount).toBe(0);
+    } finally { store.listSnapshotsForUser = original; }
+    const [head] = await A.getPatientVisits(patientId);
+    expect(head.earlierCorrections).toHaveLength(1);
+    const {payload} = head.earlierCorrections[0];
+    const copies = [payload, ...payload._visitCorrection.alternatives.map(item => item.payload)];
+    expect(copies.map(item => [item.user.weight, item.user.height]).sort()).toEqual([[26,147],[41,128]]);
+    expect((await A.exportSyncPayload()).snapshotTombstones.map(row => row.snapshotId)).not.toContain(snapshotId);
+  });
+
   it('gdy między planem a usunięciem zniknęła wersja, którą plan zostawia, retencja nic nie usuwa', async () => {
     sztucznyZegar();
     const A = await urzadzenie();
@@ -468,7 +504,8 @@ describe('strażniki źródła', () => {
 
   it('plan poza blokadą; sprawdzenie planu, nagrobki i usuwanie pod blokadą pacjenta, nagrobki przed usunięciem', () => {
     expect(blok).toContain("return Ap('pat:' + patientId, async function () {");
-    expect(blok.indexOf('await ct(patientId)'), 'odczyt wszystkich wersji przed blokadą').toBeLessThan(blok.indexOf("return Ap('pat:'"));
+    expect(blok.indexOf('await ct(patientId,')).toBeGreaterThan(0);
+    expect(blok.indexOf('await ct(patientId,'), 'odczyt wszystkich wersji przed blokadą').toBeLessThan(blok.indexOf("return Ap('pat:'"));
     expect(blok.indexOf('!bezZmian(s)'), 'sprawdzenie planu pod blokadą').toBeGreaterThan(blok.indexOf("return Ap('pat:'"));
     expect(blok.indexOf('await Bkz_zmienListe(nagrobki, [])')).toBeGreaterThan(0);
     // Pod blokadą — wariant usuwania bez blokady (P-BLOKADA-ZAPISU-WERSJI: Web Locks nie są wielobieżne), od

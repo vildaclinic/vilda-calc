@@ -106,7 +106,7 @@ describe('P-POZNIEJSZA-POPRAWKA: wersja tej samej karty — wygrywa późniejsza
     });
   }
 
-  it('T1b A: dwie poprawki masy (27 kg, rev 2); B później jedna poprawka wzrostu (127 cm, rev 1): 127/24 i rev 2 na obu po jednej wymianie — poprawki A giną (LWW całej wersji)', async () => {
+  it('T1b A: dwie poprawki masy (27 kg, rev 2); B później jedna poprawka wzrostu (127 cm, rev 1): 127/24 i rev 2 na obu po jednej wymianie — równoległa korekta A zostaje do oceny', async () => {
     sztucznyZegar();
     const { P: B, K: A, pid, sid } = await dwaUrzadzenia();
     await popraw(A, pid, sid, { weight: 25 });
@@ -117,6 +117,7 @@ describe('P-POZNIEJSZA-POPRAWKA: wersja tej samej karty — wygrywa późniejsza
     for (const [nazwa, v] of [['A', A], ['B', B]]) {
       const w = await wersja(v, pid, sid);
       expect({ tresc: tresc(w), rev: w.rev }, nazwa).toEqual({ tresc: '127/24', rev: 2 });
+      expect(w.payload._visitCorrection.alternatives.map(tresc), nazwa).toEqual(['125/27']);
     }
   });
 

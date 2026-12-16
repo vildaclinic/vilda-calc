@@ -179,6 +179,14 @@ import { deliverDirectDelta, sealTestEvent } from '../support/bound-legacy-event
 // zastępuje dwie transakcje jedną, która również sprawdza nagrobek. Porównanie 176 kroków po nagraniu
 // potwierdza zgodność pozostałych pól, w tym całych wariantów „chmura” i „jednorazowo” oraz opis i bazaVault.
 
+// Równoległe korekty wizyty. Nagranie w czterech wariantach zmienia wyłącznie 12 liczników Web Crypto.
+// „Poprawka w miejscu” dodaje jeden skrót SHA-256 podstawy korekty (VisitCorrectionId).
+// „Eksport i scalenie własnego eksportu” oraz „delta karty” dodają po trzy odszyfrowania przy remisie
+// rewizji i czasu. Dwa dotyczą poprawionego zapisu. Bvisit_sync potwierdza tożsamość wizyty,
+// Bgw_scal porównuje treść i kopie korekt. Trzecie to Bgw_scal dla wersji z drugiej karty po scaleniu
+// pacjentów. Ma rewizję 1 bez informacji o podstawie, więc odbiorca sprawdza, czy chroni już
+// lokalny konflikt albo rozstrzygnięcie. Pozostałe pola wszystkich 176 kroków są identyczne.
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';

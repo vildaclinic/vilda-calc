@@ -10,7 +10,7 @@ var readyStatusScope=null,pausedStatusEdit=null,pausedStatusTimer=null,sharedSta
 var decisionOwnerGeneration=0,decisionScopes=new WeakMap();
 // A save is acknowledged by its committed snapshot, never by a later form flush.
 // This selector contains no patient payload and is useful only in its own DIX scope.
-var committedStatusSelector=null;
+var committedStatusSelector=null,confirmingSaveOwner=null;
 // Szybka ścieżka zapisuje wizytę, nie wybierając pacjenta w formularzu. Jej potwierdzony
 // zapis jest bazą porównania tylko dla odczytu formularza sprzed zapisu, tylko dla tego
 // samego właściciela i tylko dopóki Gabinet pokazuje to samo pokwitowanie.
@@ -459,7 +459,10 @@ function observeSharedStatusPatient(id){
     if(id===publication.patientId)publication.observedPatientId=id;
     else if(id!==publication.observedPatientId){decisionOwnerBoundary();invalidateStatusPublication();}
   }
-  if(readyStatusScope&&readyStatusScope.patientId!==id){decisionOwnerBoundary();invalidateStatusPublication();}
+  // The committed form may still be waiting for DOB after the publication timer.
+  if(readyStatusScope&&readyStatusScope.patientId!==id||!publication&&confirmingSaveOwner&&committedStatusSelector.patientId!==id){
+    decisionOwnerBoundary();invalidateStatusPublication();
+  }
 }
 function sharedStatusStorageChanged(event){
   var key=event&&event.key;
@@ -528,7 +531,7 @@ function obsoleteImport(detail){
   return Number.isSafeInteger(sequence)&&sequence>0&&
     (sequence<=confirmedApplySequence||sequence!==currentApplySequence());
 }
-function invalidateStatusPublication(){statusGeneration+=1;statusPublicationScope=null;readyStatusScope=null;clearPausedStatusEdit()}
+function invalidateStatusPublication(){statusGeneration+=1;statusPublicationScope=null;confirmingSaveOwner=null;readyStatusScope=null;clearPausedStatusEdit()}
 function publishStatusLater(callback,expectedPatientId,kind){
   var generation=statusGeneration,sequence=currentApplySequence();
   var publication={generation:generation,sequence:sequence,patientId:expectedPatientId,observedPatientId:statusPatientId(),kind:kind||"load"};
@@ -593,6 +596,10 @@ function normalizeStatusVaultMetadata(value){
   var core=value&&value.core;
   if(!core||typeof core!=="object"||Array.isArray(core))return;
   delete core._pinned;delete core._pinnedState;delete core._contentAtISO;
+  // Wersję kopii roboczej sprawdza VildaHomeEncounter. Przy porównaniu
+  // treści ze stanem formularza pomijamy znacznik tej kopii.
+  delete core._vildaVisitDraft;
+  delete core._visitCorrection;
 }
 // vilda_bone_age.js empty()/normaliseContext(): pusty model nie oznacza
 // badania. Żadnych obserwacji, innych wersji ani rozszerzeń nie pomijamy.
@@ -1218,7 +1225,12 @@ function _(){var e=n.VildaPersistence;try{if(e&&typeof e.readMainSession==="func
   var sessionOnly=vault?.isCloudOnlyMode?.()||vault?.isEphemeralMode?.()?true:
     typeof vault?.isCloudOnlyMode==="function"&&typeof vault?.isEphemeralMode==="function"?false:null;
   var rapid=!patient&&s===i.SAVED&&rapidSavedReference(decisionOwner())!==null;
-  return {draft:!!(patient&&visit?.mode==="new"&&visit.visitId&&!visit.snapshotId),hasRecord:!!(patient&&(visit?.snapshotId||l))||rapid,sessionOnly:sessionOnly};
+  var presentation={draft:!!(patient&&visit?.mode==="new"&&visit.visitId&&!visit.snapshotId),hasRecord:!!(patient&&(visit?.snapshotId||l))||rapid,sessionOnly:sessionOnly};
+  // Between commit and comparison only the original owner may show progress.
+  // Never publish the saved reference early, even when the form is unchanged.
+  if(s===i.SAVING) presentation.confirmingSave=confirmingSaveOwner
+    ? currentSaveConfirmation() : n.VildaDataImportExport?.isSaveUserDataPending?.();
+  return presentation;
 }
 function H(state){
   if(state===i.SAVED){
@@ -1279,9 +1291,12 @@ function V(){decisionOwnerBoundary();invalidateStatusPublication(),D=!0,j()}func
   if(savedPatient&&savedPatient!==statusPatientId())return;
   scheduleSharedStatusReconcile();
 }
+function currentSaveConfirmation(){
+  try{return sameDecisionOwner(confirmingSaveOwner,decisionOwner(),committedStatusSelector.patientId)}catch{return false}
+}
 function publishCommittedStatus(detail,witness){
-  var fingerprint;
-  try{fingerprint=committedStatusFingerprint(witness.payload)}catch{return}
+  var fingerprint,owner;
+  try{fingerprint=committedStatusFingerprint(witness.payload);owner=decisionOwner()}catch{return}
   if(fingerprint===null)return;
   invalidateStatusPublication();confirmApplySequence(detail,true);
   committedStatusSelector={patientId:witness.patientId,snapshotId:witness.snapshotId,applySequence:witness.applySequence};
@@ -1289,13 +1304,17 @@ function publishCommittedStatus(detail,witness){
   if(o){clearTimeout(o);o=null}
   f=fingerprint;p=false;I();
   var scope=captureStatusScope(),started=Date.now();
+  confirmingSaveOwner=owner;
   publishStatusLater(function finish(){
     if(scope.generation!==statusGeneration||scope.applySequence!==currentApplySequence()||witness.patientId!==statusPatientId()||f!==fingerprint)return;
+    if(!currentSaveConfirmation())return;
     var decision=readCurrentDecision(true);
     if(!decision.ready){
       if(Date.now()-started<8000){n.setTimeout(finish,100);return}
+      confirmingSaveOwner=null;
       h="Dane zapisano, ale bieżący formularz nie jest gotowy do porównania.";c(i.ERROR);return;
     }
+    confirmingSaveOwner=null;
     p=decision.state===i.DIRTY;I();markStatusReferenceReady();c(decision.state);
   },witness.patientId,"save");
 }

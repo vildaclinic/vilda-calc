@@ -60,7 +60,7 @@ test('a staged plan creates a visit document on the ordinary encrypted account a
         if (performance.now() >= deadline) throw new Error('The staged operation did not enter the portable-plan queue');
         await new Promise(resolve => { setTimeout(resolve, 10); });
       }
-      await vault.moveVisitToTrash(patientId, visit.visitId, { snapshotId: visit.snapshotId, revision: visit.rev, isCurrent: () => true });
+      await vault.moveVisitToTrash(patientId, visit.visitId, { snapshotId: visit.snapshotId, revision: visit.rev, contentDigest: await vault.visitContentDigest(visit.payload), isCurrent: () => true });
     } finally { release(); await holding; }
     const secondOutcome = await pending;
     return { expected: binding.visitContext, saved: recorded.saved, child: child.visitContext, role: child.careContext.role,

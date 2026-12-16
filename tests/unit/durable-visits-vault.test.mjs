@@ -554,6 +554,9 @@ describe('durable encrypted visit identity', () => {
     await mergeAuthored(vault, { patients: [], snapshotTombstones: [marker] });
     const stored = (await adapter.getUserMeta(vault.getCurrentUser().userId)).snapshotTombstones.find(row => row.snapshotId === first.snapshotId);
     expect(await readers.get(vault).openVisitIdentity(stored.patientId, stored.snapshotId, stored.visitCipher)).toEqual({ version: 1, visitId: metadata.visitId });
+    expect(await vault.listTrashedVisits(first.patientId)).toEqual([]);
+    expect(await vault.isVisitIdInTrash(first.patientId, metadata.visitId)).toBe(true);
+    expect(await vault.isVisitIdInTrash(first.patientId, visit().visitId)).toBe(false);
     marker.visitIdentity = { version: 2, visitId: metadata.visitId };
     await expect(mergeAuthored(vault, { patients: [], snapshotTombstones: [marker] })).rejects.toMatchObject({ code: 'INVALID_VISIT_IDENTITY' });
   });
@@ -637,7 +640,7 @@ describe('durable encrypted visit identity', () => {
     const row = (await vault.getPatientVisits(patientId)).find(item => item.visitId === target.visitId);
     win.__VILDA_HOME_GABINET_PREVIEW__ = true;
     const { trashId } = await vault.moveVisitToTrash(patientId, target.visitId, {
-      snapshotId: row.snapshotId, revision: row.rev, isCurrent: () => true,
+      snapshotId: row.snapshotId, revision: row.rev, contentDigest: vault.visitContentDigest(row.payload), isCurrent: () => true,
     });
     expect((await vault.getPatientVisits(patientId)).map(item => item.visitId)).toEqual([sameDay.visitId]);
     expect(await readDocuments()).toEqual(original);
@@ -663,7 +666,7 @@ describe('durable encrypted visit identity', () => {
     });
     const [row] = await sender.vault.getPatientVisits(patientId);
     await sender.vault.moveVisitToTrash(patientId, row.visitId, {
-      snapshotId: row.snapshotId, revision: row.rev, isCurrent: () => true,
+      snapshotId: row.snapshotId, revision: row.rev, contentDigest: sender.vault.visitContentDigest(row.payload), isCurrent: () => true,
     });
     await recipient.vault.mergeSyncPayload(copy(await sender.vault.exportSyncPayload()));
     for (const { vault } of [sender, recipient]) {
@@ -705,6 +708,30 @@ describe('conditional native visit commits', () => {
     expect((await vault.getPatientVisits(patientId)).find(row => row.visitId === draft.visitId))
       .toMatchObject({ snapshotId: first.snapshotId, revisionCount: 1, payload: { user: { height: 144 } } });
     expect(signals).toHaveLength(1);
+  });
+
+  it('does not reuse the ID of a saved draft in the bin and still permits its restoration', async () => {
+    clock();
+    const { vault } = await device();
+    const { patientId } = await save(vault, visit());
+    const source = await vault.getLatestSnapshot(patientId);
+    const draft = { ...visit('2026-02-01'), patientId };
+    const options = await draftOptions(vault, patientId, source);
+    next('2026-02-01T10:00:00Z');
+    const first = await vault.savePatient(payload(copy(draft), 144), copy(options));
+    const row = (await vault.getPatientVisits(patientId)).find(item => item.visitId === draft.visitId);
+    next('2026-02-01T10:01:00Z');
+    await vault.moveVisitToTrash(patientId, draft.visitId, {snapshotId:first.snapshotId, revision:row.rev, contentDigest:vault.visitContentDigest(row.payload), isCurrent:()=>true});
+    const [group] = await vault.listTrashedVisits(patientId);
+    expect(group.visitId).toBe(draft.visitId);
+    expect(await vault.isVisitIdInTrash(patientId, draft.visitId)).toBe(true);
+    expect((await vault.getPatientVisits(patientId)).map(item => item.snapshotId)).toEqual([source.snapshotId]);
+    next('2026-02-01T10:02:00Z');
+    await expect(vault.savePatient(payload(copy(draft), 155), copy(options))).rejects.toMatchObject({code:'VISIT_REVISION_CHANGED'});
+    expect(await vault.listTrashedVisits(patientId)).toEqual([group]);
+    await vault.restoreTrashedVisit(patientId, draft.visitId, {trashId:group.trashId, isCurrent:()=>true});
+    expect((await vault.getPatientVisits(patientId)).find(item => item.visitId === draft.visitId))
+      .toMatchObject({snapshotId:first.snapshotId,revisionCount:1,payload:{user:{height:144}}});
   });
 
   it('checks that the new visit is still open when committing its first snapshot and header', async () => {
@@ -813,7 +840,7 @@ describe('conditional native visit commits', () => {
     expect(signals).toHaveLength(1);
   });
 
-  it('rejects a stale edit after another device wins with the same revision; reopening permits a correction', async () => {
+  it('rejects a stale edit after a same-revision conflict and commits a correction only after reviewing both copies', async () => {
     clock();
     const { vault } = await device(), peer = (await device()).vault;
     const { patientId, snapshotId } = await save(vault, visit(), undefined, 158);
@@ -838,7 +865,14 @@ describe('conditional native visit commits', () => {
     expect(signals).toHaveLength(0);
     const corrected = copy(winner.payload);
     corrected.user.weight = 50;
-    await vault.updateSnapshotPayload(patientId, snapshotId, corrected, {expectedVisit:await version(vault,winner)});
+    expect(winner.payload._visitCorrection.alternatives).toMatchObject([{payload:{user:{height:159}}}]);
+    const fresh = await version(vault,winner);
+    await expect(vault.updateSnapshotPayload(patientId, snapshotId, corrected, {expectedVisit:fresh}))
+      .rejects.toMatchObject({code:'VISIT_CORRECTION_CONFLICT'});
+    expect(await read()).toEqual(winner);
+    expect(signals).toHaveLength(0);
+    await vault.updateSnapshotPayload(patientId, snapshotId, corrected, {expectedVisit:{...fresh, resolveVisitConflict:true}});
+    expect((await read()).payload._visitCorrection.history.map(item => item.payload.user.height)).toEqual([160,159]);
     expect(await read()).toMatchObject({snapshotId, rev:winner.rev + 1, payload:{user:{height:160,weight:50}}});
     expect(signals).toHaveLength(1);
   });

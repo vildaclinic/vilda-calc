@@ -1,5 +1,5 @@
 import { devices, expect, test } from '@playwright/test';
-import { loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { holdRealSaveReturn, prepareDocProUserFlow } from '../support/clear-current-state-fixture.mjs';
 import { prepareGabinet } from '../support/gabinet-patient-fixture.mjs';
@@ -100,7 +100,8 @@ test('Ctrl+S z Notatnika po przejściu przez Terminarz zapisuje edycję dokładn
   await expect.poll(encounter).toMatchObject({ visitId, mode: 'edit', revision: rev + 1, busy: false });
 });
 
-test('potwierdzenie z Notatnika po przejściu do Terminarza pozwala poprawić tę samą wizytę', async ({ page }) => {
+async function resumeAfterConfirmation(page, viaDocPro) {
+  if (viaDocPro) test.setTimeout(240_000);
   const { frame, ids, rows, encounter, visitId, before } = await begin(page, 'restore');
   const { snapshotId, rev } = before.a[0];
   const save = page.locator('#saveDataBtnSidebar');
@@ -113,6 +114,10 @@ test('potwierdzenie z Notatnika po przejściu do Terminarza pozwala poprawić t�
   await save.click();
   await frame.waitForFunction(() => window.__clearSaveProbe.pending);
   try {
+    if (viaDocPro) {
+      const docpro = await navigate(page, 'docpro.html', 'DocPro');
+      await expect(docpro.locator('#weight')).toHaveValue('50');
+    }
     await navigate(page, 'terminarz.html', 'Terminarz');
     expect((await rows()).a[0]).toMatchObject({
       patientId: ids.a, snapshotId, visitId, rev: rev + 1, payload: { user: { weight: 50 } },
@@ -121,7 +126,7 @@ test('potwierdzenie z Notatnika po przejściu do Terminarza pozwala poprawić t�
   } finally {
     await frame.evaluate(() => window.__clearSaveProbe.release());
   }
-  await expect.poll(encounter).toMatchObject({ visitId, mode: 'edit', revision: rev + 1, busy: false });
+  await expect.poll(encounter, {timeout: 30_000}).toMatchObject({ visitId, mode: 'edit', revision: rev + 1, busy: false });
   await expect(page).toHaveURL(/#\/terminarz$/);
   await page.locator('aside.sidebar-v2 [data-menu-visit-return]').click();
   await expect(frame.locator('#weight')).toHaveValue('50');
@@ -129,14 +134,19 @@ test('potwierdzenie z Notatnika po przejściu do Terminarza pozwala poprawić t�
   await frame.locator('#weight').blur();
   await expect(status).toHaveAttribute('data-save-state', 'dirty');
   await save.click();
-  await expect.poll(encounter).toMatchObject({ visitId, mode: 'edit', revision: rev + 2, busy: false });
+  await expect.poll(encounter, {timeout: 30_000}).toMatchObject({ visitId, mode: 'edit', revision: rev + 2, busy: false });
   const after = await rows();
   expect(after.a).toHaveLength(1);
   expect(after.a[0]).toMatchObject({
     patientId: ids.a, snapshotId, visitId, rev: rev + 2, payload: { user: { weight: 55 } },
   });
   expect(after.b).toEqual(before.b);
-});
+}
+
+test('potwierdzenie z Notatnika po przejściu do Terminarza pozwala poprawić tę samą wizytę',
+  async ({page}) => resumeAfterConfirmation(page, false));
+test('potwierdzenie z Notatnika po przejściu przez DocPro do Terminarza pozwala poprawić tę samą wizytę',
+  async ({page}) => resumeAfterConfirmation(page, true));
 
 test('DocPro → Steroidy — korekta masy zachowuje datę starszej wizyty i pomiaru', async ({ page }) => {
   const { ids, rows, encounter, visitId, before } = await begin(page, 'historical');
@@ -287,3 +297,53 @@ test('zmiana pacjenta między wyświetleniem aktywnego przycisku i kliknięciem 
   expect(await rows()).toEqual(before);
   await expect(page).toHaveURL(/#\/terminarz$/);
 });
+
+for (const changed of [false, true]) {
+  test(changed
+    ? 'pierwszy zapis z menu odmawia po korekcie profilu na innej karcie'
+    : 'pierwszy zapis z menu po F5 korzysta z potwierdzonej wersji kartoteki', async ({ page }) => {
+    const { frame, ids, visitId, before } = await begin(page, 'new');
+    await frame.locator('#height').fill('161');
+    await frame.locator('#weight').fill('49');
+    await frame.locator('#weight').blur();
+    const status = page.locator('aside.sidebar-v2 [data-menu-save-status]');
+    await expect(status).toHaveAttribute('data-save-state', 'dirty');
+    if (changed) {
+      // The vault is shared with the host. A profile correction does not
+      // advance the snapshot on which the unsaved visit is based.
+      await page.evaluate(async patientId => {
+        const vault = window.VildaVault;
+        const { profile } = await vault.getPatient(patientId);
+        const data = structuredClone(profile.data);
+        data.user.firstName = 'Adam';
+        await vault.savePatientProfile({ patientId, expectedRevisionId:profile.revisionId, data });
+      }, ids.a);
+    } else {
+      await expect.poll(() => frame.evaluate(() => window.VildaPersistence.readMainSession()?.user?.weight)).toBe(49);
+      await page.reload({ waitUntil:'load' });
+    }
+    const start = await shellFrame(page);
+    if (!changed) await readyForPatient(start);
+    const encounter = () => start.evaluate(id => window.VildaHomeEncounter.state(id), ids.a);
+    await expect.poll(encounter).toMatchObject({ visitId, mode:'new', busy:false });
+    await expect(status).toHaveAttribute('data-save-state', 'dirty');
+    const save = page.locator('#saveDataBtnSidebar');
+    await save.click();
+    if (changed) {
+      await expect(status).toContainText('Błąd zapisu', {timeout: 15_000});
+      expect(await start.evaluate(async id => (await window.VildaVault.getPatient(id)).profile.data.user.firstName, ids.a)).toBe('Adam');
+    } else {
+      await expect.poll(encounter, {timeout: 15_000}).toMatchObject({ visitId, busy:false, snapshotId:expect.any(String) });
+    }
+    const after = await start.evaluate(async ids => ({
+      a: await window.VildaVault.getPatientVisits(ids.a),
+      b: await window.VildaVault.getPatientVisits(ids.b),
+    }), ids);
+    expect(after.b).toEqual(before.b);
+    expect(after.a.filter(row => row.visitId !== visitId)).toEqual(before.a);
+    if (changed) expect(after.a).toEqual(before.a);
+    else expect(after.a.filter(row => row.visitId === visitId)).toMatchObject([
+      { patientId:ids.a, rev:0, payload: {user:{firstName:'Antoni', height:161, weight:49}} },
+    ]);
+  });
+}

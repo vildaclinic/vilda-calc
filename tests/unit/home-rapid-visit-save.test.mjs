@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
 const source = readFileSync(new URL('../../vilda_home_encounter.js', import.meta.url), 'utf8');
@@ -8,7 +9,7 @@ function storage() {
   return {getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, String(value)),
     removeItem: key => data.delete(key), key: index => [...data.keys()][index] ?? null, get length() { return data.size; }};
 }
-async function device() {
+async function device(sharedAccount = false) {
   const doc = {addEventListener() {}, removeEventListener() {}, hidden:false, getElementById: key => key === 'sex' ? {value:fieldSex} : null};
   const win = {crypto:globalThis.crypto, TextEncoder, TextDecoder, btoa, atob, localStorage:storage(), sessionStorage:storage(),
     setTimeout, clearTimeout, addEventListener() {}, removeEventListener() {}, document:doc, __VILDA_HOME_GABINET_PREVIEW__:true};
@@ -16,7 +17,8 @@ async function device() {
   win.localStorage.setItem('vildaRetention','0');
   for (const script of ['vilda_crypto.js','vilda_retention.js','vilda_vault.js','vilda_visit_context.js','vilda_ds_source.js','vilda_home_visit_comparison_model.js','vilda_bone_age.js']) loadBrowserScript(script, win);
   const vault = win.VildaVault, adapter = vault.createInMemoryAdapter(); vault.setStorageAdapter(adapter);
-  await vault.createUser('Fictional#Visits!2026Aa', {label:'Fictional rapid intake',iterations:10000});
+  const create = sharedAccount ? profilTegoSamegoKonta.bind(null, win) : vault.createUser.bind(vault);
+  await create('Fictional#Visits!2026Aa', {label:'Fictional rapid intake',iterations:10000});
   let fieldSex = '';
   const draft = {name:'Testowa Osoba',user:{firstName:'Osoba',lastName:'Testowa',age:12,ageMonths:1,height:145,weight:35,sex:'M'},
     advanced:{motherHeight:170},plan:{palFactor:1.6}};
@@ -51,6 +53,82 @@ describe('Szybka ścieżka — zapis w sejfie', () => {
     expect(await d.vault.listPatients()).toEqual([]);
     const saved = await d.save(active);
     expect(await d.vault.getPatientVisits(saved.patientId)).toMatchObject([{visitId:active.visit.visitId}]);
+  });
+
+  it('stops copying facts from disputed visits and checks again inside the vault', async () => {
+    const d = await device(true), peer = await device(true);
+    const {patientId} = await d.save(d.begin());
+    const [base] = await d.vault.getPatientVisits(patientId);
+    const {snapshotId, visitId} = base;
+    await peer.vault.mergeSyncPayload(await d.vault.exportSyncPayload());
+    const edit = async (vault, row, patch, resolveVisitConflict = false) => {
+      const expectedVisit = {patientId, snapshotId, visitId, revision:row.rev, isCurrent:() => true,
+        contentDigest:await vault.visitContentDigest(row.payload), resolveVisitConflict};
+      const payload = structuredClone(row.payload);
+      Object.assign(payload.user, patch);
+      await vault.updateSnapshotPayload(patientId, snapshotId, payload, {expectedVisit});
+    };
+    await edit(d.vault, base, {weight:41});
+    await edit(peer.vault, base, {height:147});
+    const save = d.vault.savePatient.bind(d.vault);
+    const saveSpy = vi.spyOn(d.vault, 'savePatient').mockImplementationOnce(async (...args) => {
+      await d.vault.mergeSyncPayload(await peer.vault.exportSyncPayload());
+      return save(...args);
+    });
+    const attach = () => d.save({...d.begin('2026-11-24'), choice:{patientId}});
+    // A real merge after copying the source, before entering the vault.
+    await expect(attach()).rejects.toMatchObject({code:'VISIT_CORRECTION_CONFLICT'});
+    const [conflict] = await d.vault.getPatientVisits(patientId);
+    expect(conflict.payload._visitCorrection.alternatives).toHaveLength(1);
+    const history = vi.spyOn(d.win.VildaDataImportExport, '_ensureCurrentMeasurementInHistory');
+    await expect(attach()).rejects.toThrow('Konflikt korekt wizyty');
+    expect(history).not.toHaveBeenCalled();
+    expect(saveSpy).toHaveBeenCalledTimes(1);
+    expect(await d.vault.getPatientVisits(patientId)).toEqual([conflict]);
+    await edit(d.vault, conflict, {weight:41, height:147}, true);
+    expect(await attach()).toMatchObject({status:'saved', patientId});
+    expect(await d.vault.getPatientVisits(patientId)).toHaveLength(2);
+  });
+
+  it('archives the previous measurement on a separate draft and verifies the unchanged source when adding a visit', async () => {
+    const d = await device();
+    d.draft.advanced.data = {measurements:[]};
+    d.draft.growthBasic = {data:{measurements:[]}};
+    const {patientId} = await d.save(d.begin());
+    const [original] = await d.vault.getPatientVisits(patientId);
+    const before = structuredClone(original);
+    const observation = {ageMonths:145, height:145, weight:35};
+    // The native history helper can append to arrays inside the previous form.
+    d.win.VildaDataImportExport._ensureCurrentMeasurementInHistory = previous => {
+      for (const key of ['advanced', 'growthBasic']) previous[key].data.measurements.push({...observation});
+    };
+    vi.spyOn(d.vault, 'getPatientVisits').mockResolvedValueOnce([original]);
+    d.draft.user.weight = 36;
+    const receipt = await d.save({...d.begin('2026-11-23'), choice:{patientId}});
+    expect(receipt).toMatchObject({status:'saved', patientId});
+    expect(original).toEqual(before);
+    const rows = await d.vault.getPatientVisits(patientId);
+    expect(rows).toHaveLength(2);
+    expect(rows.find(row => row.snapshotId === original.snapshotId)).toEqual(before);
+    const added = rows.find(row => row.snapshotId === receipt.snapshotId);
+    expect(added.visitId).not.toBe(original.visitId);
+    expect(added.payload).toMatchObject({user:{weight:36}, advanced:{data:{measurements:[observation]}},
+      growthBasic:{data:{measurements:[observation]}}});
+  });
+
+  it('rejects a same-revision change of the source at the native rapid intake commit', async () => {
+    const d = await device(), {patientId} = await d.save(d.begin());
+    const [row] = await d.vault.getPatientVisits(patientId);
+    const commit = d.adapter.commitRapidVisitForUser.bind(d.adapter);
+    vi.spyOn(d.adapter, 'commitRapidVisitForUser').mockImplementationOnce(async (account, change) => {
+      const head = await d.adapter.getSnapshotForUser(account, row.snapshotId);
+      const altered = {...head, payloadCipher:{...head.payloadCipher, data:head.payloadCipher.data + 'A'}};
+      await d.adapter.putSnapshotForUser(account, altered);
+      try { return await commit(account, change); }
+      finally { await d.adapter.putSnapshotForUser(account, head); }
+    });
+    await expect(d.save({...d.begin(), choice:{patientId}})).rejects.toThrow('Dane ostatniej wizyty zmieniły się');
+    expect(await d.vault.getPatientVisits(patientId)).toEqual([row]);
   });
 
   it('checks that the selected chart still receives the active draft at the atomic write', async () => {
@@ -121,10 +199,14 @@ describe('Szybka ścieżka — zapis w sejfie', () => {
     // 21.10.2014 gives the same 12 years 1 month on 22.11.2026, so only the dates differ.
     d.draft.user.dobISO = '2014-10-21';
     const input = d.begin(), select = {patientId:created.patientId};
-    expect(await d.save(input)).toMatchObject({status:'choose',
-      candidates:[{patientId:created.patientId, dobISO:'2014-10-22', age:12, ageMonths:1, mismatch:true}]});
-    expect(await d.save({...input, choice:select})).toMatchObject({status:'mismatch', candidate:{dobISO:'2014-10-22'}});
-    expect(await d.vault.getPatientVisits(created.patientId)).toHaveLength(1);
+    const blocked = {status:'choose', candidates:[{patientId:created.patientId, dobISO:'2014-10-22',
+      enteredDobISO:'2014-10-21', age:12, ageMonths:1, mismatch:true, conflict:'data urodzenia'}]};
+    const before = await d.vault.getPatient(created.patientId);
+    expect(await d.save(input)).toMatchObject(blocked);
+    // Nawet bez pośrednictwa okna wyboru nie można powtórzyć dawnego przypisania.
+    expect(await d.save({...input, choice:select})).toMatchObject(blocked);
+    expect(await d.vault.getPatientVisits(created.patientId)).toEqual([first]);
+    expect(await d.vault.getPatient(created.patientId)).toEqual(before);
 
     d.draft.user.dobISO = '2014-10-22';
     expect(await d.save({...input, choice:select})).toMatchObject({status:'saved', patientId:created.patientId});
