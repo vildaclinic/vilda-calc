@@ -4,7 +4,7 @@ import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { saveVisit } from '../support/visit-identity-fixture.mjs';
 import { createFictionalAccount, createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { prepareGabinet as prepare, choosePatient } from '../support/gabinet-patient-fixture.mjs';
-import { expectWorkingVisit, openPatientPopover, runCardAction } from '../support/gabinet-visit-navigation.mjs';
+import { finishDocProVisit, expectWorkingVisit, openPatientPopover, runCardAction } from '../support/gabinet-visit-navigation.mjs';
 import { readStoredRecentVisitIndex } from '../support/gabinet-indeks-wizyt.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' } });
@@ -2489,7 +2489,7 @@ test('mobile DocPro saves its own changed form into the open visit', async ({ pa
   const checkpoint = await state();
   await expect(page).toHaveURL(/#\/docpro$/);
   await expect(docpro.locator('#weight')).toBeEditable();
-  await docpro.getByRole('button', { name: 'Zakończ wizytę', exact: true }).click();
+  await finishDocProVisit(docpro);
   await expect.poll(state, { timeout: 30_000 }).toMatchObject({
     mode: 'browse', visitId, snapshotId: checkpoint.snapshotId, revision: checkpoint.revision, busy: false,
   });
@@ -2533,7 +2533,7 @@ test('DocPro corrects the chosen historical visit and returns to that same visit
   await expect(docpro.locator('#weight')).toBeEditable();
   await Promise.all([
     expect(frame.locator('#vildaDymek')).toContainText('Zapisano korektę wizyty z 17.06.2026', { timeout: 30_000 }),
-    docpro.getByRole('button', { name: 'Zakończ wizytę', exact: true }).click(),
+    finishDocProVisit(docpro),
   ]);
   await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible({ timeout: 15_000 });
   await expect(frame.locator('#vhomeGabinetOverviewTab')).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });

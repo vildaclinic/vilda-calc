@@ -31,10 +31,12 @@ function harness() {
   const top = documentWith([frameOf(card), frameOf(other), crossOrigin, frameOf(null), frameOf(card)]);
   const chip = { setAttribute: vi.fn() };
   top.getElementById = (id) => id === 'vildaPatientChip' ? chip : null;
-  const popover = { hidden: false, classList: { remove: vi.fn() } };
+  const actions = { _docproFinish: { visitId: 'fikcyjna-wizyta' } };
+  const popover = { hidden: false, classList: { remove: vi.fn() },
+    querySelector: selector => selector === '[data-vsp-actions]' ? actions : null };
   const api = new Function('o', 'Ch_refreshSaveState', `var O=false,h=null;${popoverSource}
     return { watch: Ch_watchOutside, close: te, open(node) { h = node; O = true; Ch_watchOutside(); }, isOpen: () => O };`)(top, vi.fn());
-  return { api, top, card, nested, other, chip, popover };
+  return { api, top, card, nested, other, chip, popover, actions };
 }
 
 describe('Okienko pacjenta: dotknięcie treści panelu zamyka okienko (P-OKIENKO-POZA)', () => {
@@ -53,6 +55,7 @@ describe('Okienko pacjenta: dotknięcie treści panelu zamyka okienko (P-OKIENKO
     h.api.open(h.popover);
     h.nested.fire('pointerdown');
     expect(h.api.isOpen()).toBe(false);
+    expect(h.actions._docproFinish).toBeNull();
     expect(h.popover.classList.remove).toHaveBeenCalledWith('is-visible');
     expect(h.chip.setAttribute).toHaveBeenCalledWith('aria-expanded', 'false');
     for (const doc of [h.card, h.nested, h.other]) expect(doc.count('pointerdown')).toBe(0);
