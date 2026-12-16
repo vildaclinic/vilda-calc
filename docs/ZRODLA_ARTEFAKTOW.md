@@ -5974,6 +5974,15 @@ i ich wartości domyślne. Porównanie odbywa się na kopiach. Dane osoby, pomia
 samodzielne wpisy w historii i punkty leczenia nadal muszą się zgadzać.
 Po edycji przed odtworzeniem nie wolno w ten sposób przejąć identyfikatora wizyty.
 
+Dla planu automatycznego bez własnego celu DocPro sprawdza najpierw obie
+wartości PAL. Jeśli w zapisie widnieje `light`, funkcja porównująca sprawdza
+w `energyBuildPlanReductionState`, czy Start miał ten poziom jako rekomendowany
+albo jedyny dostępny. Używa trybu podglądu bez zmian w interfejsie i zapisie.
+Nie zmienia obliczeń ani zaleceń. Przejście przez menu i powrót z tym samym
+identyfikatorem wizyty sprawdza `powloka-powrot-bez-animacji.spec.mjs`.
+Po zmianie tego fragmentu aktualizujemy też wzorzec w
+`tools/apply_restore_result_batching.mjs` i sprawdzamy go z opcją `--check`.
+
 Przed pierwszym zapisem `prepareNativeSaveCarry` sprawdza, czy pozostała dokładnie
 ta sama kopia. Jeśli `canContinueDraft` odrzuci zapis z aktywnego formularza
 zalogowanej osoby, `oe` zgłasza niepotwierdzony zapis powłoce. W DocPro monitor GH

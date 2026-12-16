@@ -214,6 +214,53 @@ describe('native startup of an unassigned visit with a populated form', () => {
     },
   );
 
+  it.each(['same', 'only choice', 'manual diet', 'manual PAL', 'other goal', 'different PAL', 'different intake',
+    'different model', 'not recommended', 'missing model', 'other weight', 'other patient', 'account', 'writer', 'replaced'])(
+    'continues a hidden light plan only for the same verified automatic selection (%s)', async cause => {
+      const h = anonymousShell();
+      h.inputs.get('age').value = '9';
+      h.inputs.set('customGoalKg', { id: 'customGoalKg', value: '', tagName: 'INPUT' });
+      h.inputs.get('height').value = '135';
+      h.inputs.get('weight').value = '40';
+      const stored = { ...h.api.captureCurrentUserDataReadOnly(), visit: h.visit };
+      Object.assign(stored.plan, {
+        palFactor: cause === 'different PAL' ? 1.8 : 1.6, palWybrany: cause === 'manual PAL',
+        dietLevel: 'light', dietaWybrana: cause === 'manual diet', customGoalKg: cause === 'other goal' ? 37 : null,
+      });
+      stored.intake.pal = cause === 'different intake' ? '1.8' : '1.6';
+      if (cause === 'other weight') stored.user.weight = 41;
+      if (cause === 'other patient') stored.visit.patientId = ID_Y;
+      h.win.energyDefaultPlanPal = () => 1.6;
+      h.win.energyNormalizePal = () => ({ pal: 1.6 });
+      if (cause !== 'missing model') h.win.energyBuildPlanReductionState = vi.fn(() => {
+        if (cause === 'account') h.switchAccount();
+        if (cause === 'writer') h.host.VildaShell.isSessionWriterCurrent = () => false;
+        if (cause === 'replaced') h.setSession({ ...stored, visit: { ...h.visit, visitId: 'c1e2aea8-7e35-49be-b691-beda603793dc' } });
+        if (cause === 'only choice') return { diets: [{ key: 'light' }] };
+        if (cause === 'different model') return { diets: [{ key: 'moderate' }] };
+        return { diets: [{ key: 'moderate' }, { key: 'light', zalecana: cause !== 'not recommended' }] };
+      });
+      h.setSession(stored);
+      await h.finishBoot();
+      const accepted = cause === 'same' || cause === 'only choice';
+      expect(h.readVisit()).toEqual(accepted ? h.visit : null);
+      expect(h.initialApply).not.toHaveBeenCalled();
+      expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
+      if (accepted) {
+        expect(h.win.energyBuildPlanReductionState).toHaveBeenCalledWith(expect.objectContaining({
+          ageYears: 9, ageMonthsOpt: 0, sex: 'M', weightKg: 40, heightCm: 135, palInput: 1.6,
+          history: stored.intake.history, intakeKcalPerDay: stored.intake.estKcalPerDay,
+          renderRisk: false, customGoalKg: null, growthEnded: false,
+        }));
+        h.inputs.get('weight').value = '41';
+        expect(h.api.saveMainSessionNow({ force: true })).toBe(true);
+        expect(h.persistence.readMainSession()).toMatchObject({
+          visit: h.visit, user: { weight: 41 }, plan: stored.plan, intake: { pal: '1.6' },
+        });
+      }
+    },
+  );
+
   it.each(['current', 'replaced'])('the first write after retaining a shell draft requires the original visit (%s)', async cause => {
     const h = anonymousShell();
     h.inputs.set('intakePal', { id: 'intakePal', value: '1.6', tagName: 'SELECT' });

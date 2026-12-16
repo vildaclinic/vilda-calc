@@ -33,6 +33,7 @@ async function ramka(page, tytul) {
 async function otworzPowloke(page) {
   await page.addInitScript(() => {
     try {
+      window.localStorage.setItem('analyticsConsent', 'denied');
       window.localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
     } catch (_) { /* brak storage — pomiń */ }
   });
@@ -43,7 +44,17 @@ async function otworzPowloke(page) {
   start = await ramka(page, 'Start');
   await start.waitForFunction(() => window.VildaVault.isUnlocked() && typeof window.update === 'function'
     && !document.documentElement.classList.contains('vilda-auth-locked'), null, { timeout: 30000 });
+  await czekajNaSzkic(start);
   return start;
+}
+
+async function czekajNaSzkic(frame) {
+  await frame.waitForFunction(() => window.VildaDataImportExport?.getSaveReadiness().ready
+    && window.VildaSaveStatusIndicator?.getCurrentDecision().ready
+    && window.parent.VildaShell.captureSessionWriter(window)
+    && !window.VildaDataImportExport.isMainSessionRestorePending()
+    && !window.VildaPersistence.isAutosaveSuppressed(), null, { timeout: 30000 });
+  await frame.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
 }
 
 // Chłopiec 9 lat, 135 cm, 40 kg: wyniki karty „Centyle i BMI” i przyciski z #metabolicSummarySection (tryb profesjonalny).
@@ -125,6 +136,53 @@ const odczytajWstawienia = (fr) => fr.evaluate(() => window.__wstawienia.lista);
 
 const bezRuchu = (tr) => !tr || tr === 'none' || tr === 'matrix(1, 0, 0, 1, 0, 0)';
 
+for (const { typ, age, weight, height, bmi } of [
+  { typ: 'opcja rekomendowana', age: 9, weight: 40, height: 135, bmi: '21,9' },
+  { typ: 'jedyna opcja', age: 48, weight: 53, height: 145, bmi: '25,2' },
+]) test(`Start → DocPro → Start zachowuje szkic bez otwartej karty i automatyczny plan (${typ})`, async ({ page }) => {
+  test.setTimeout(150_000);
+  const start = await otworzPowloke(page);
+  await start.locator('#sex').selectOption('M');
+  for (const [id, value] of Object.entries({ age, ageMonths: 0, weight, height })) {
+    await start.locator('#' + id).fill(String(value));
+  }
+  await start.locator('#height').blur();
+  await expect(start.locator('#bmiResult .result-number')).toHaveText(bmi, { timeout: 15000 });
+
+  const szkic = frame => frame.evaluate(() => {
+    const api = window.VildaDataImportExport;
+    const saved = window.VildaPersistence.readMainSession();
+    const current = api.captureCurrentUserDataReadOnly();
+    return {
+      account: window.VildaVault.getCurrentUser().userId,
+      patient: sessionStorage.getItem('vildaCurrentPatientId'),
+      pending: api.hasUnconfirmedMainSessionWrite(),
+      visit: current?.visit, user: current?.user, savedVisit: saved?.visit, savedUser: saved?.user, plan: saved?.plan,
+    };
+  });
+  const user = { sex: 'M', age, ageMonths: 0, height, weight };
+  const draft = { patientId: null, visitId: expect.any(String), origin: 'explicit' };
+  await expect.poll(() => szkic(start), { timeout: 15000 }).toMatchObject({
+    account: expect.any(String), patient: null, pending: false, visit: draft, savedVisit: draft, user, savedUser: user,
+    plan: { dietLevel: 'light', dietaWybrana: false, customGoalKg: null, palWybrany: false },
+  });
+  const before = await szkic(start);
+  expect(before.visit).toEqual(before.savedVisit);
+  await page.locator('a.sidebar-link[href="docpro.html"]').click();
+  await expect(page).toHaveURL(/#\/docpro$/);
+  const docpro = await ramka(page, 'DocPro');
+  await czekajNaSzkic(docpro);
+  await expect.poll(() => szkic(docpro)).toEqual(before);
+
+  await page.locator('a.sidebar-link[href="index.html"]').click();
+  await expect(page).toHaveURL(/#\/start$/);
+  await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
+  await czekajNaSzkic(start);
+  await expect.poll(() => szkic(start)).toEqual(before);
+  await expect(start.locator('#dietLevel')).toHaveValue('light');
+  await expect(start.locator('#bmiResult .result-number')).toHaveText(bmi);
+});
+
 test('powrót na Start po zmianie panelu: karta „Centyle i BMI” i przyciski podsumowania nie wjeżdżają od nowa, BMI nie odlicza się od zera', async ({ page }) => {
   test.setTimeout(150_000);
   const start = await otworzPowloke(page);
@@ -132,15 +190,18 @@ test('powrót na Start po zmianie panelu: karta „Centyle i BMI” i przyciski 
 
   await page.evaluate(() => window.VildaShell.navigate('docpro'));
   const docpro = await ramka(page, 'DocPro');
-  await docpro.waitForFunction(() => window.VildaVault.isUnlocked(), null, { timeout: 30000 });
-  await page.waitForTimeout(1500);
+  await czekajNaSzkic(docpro);
 
   await wlaczStraznikaWstawien(start);
   await wlaczProbnik(start);
-  await page.evaluate(() => window.VildaShell.navigate('start'));
-  const liczbyWOknie = await start.evaluate(() => window.vildaShouldAnimateNumbers());
-  // Odtworzenie sesji i przeliczenie wyników po powrocie trwają kilkadziesiąt–kilkaset ms; patrzymy przez 1,4 s.
-  await page.waitForTimeout(1400);
+  const liczbyWOknie = await page.evaluate(() => {
+    window.VildaShell.navigate('start');
+    return document.querySelector('iframe.app-pane[title="Start"]').contentWindow.vildaShouldAnimateNumbers();
+  });
+  await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
+  // Obserwuj całe okno powrotu, łącznie z pierwszą klatką po zdjęciu klasy.
+  await start.waitForFunction(() => window.__probnik.klasa
+    && !document.documentElement.classList.contains('vilda-panel-powrot'), null, { timeout: 10000 });
   const P = await zatrzymajProbnik(start);
 
   for (const id of SLEDZONE) {

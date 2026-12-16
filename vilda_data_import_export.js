@@ -3138,6 +3138,23 @@ function sameKeptVisitForm(visible,persisted,shell){
         if(!Number.isFinite(intake))return false;
         current.plan.palFactor=pal;
         current.intake.pal=intake.toFixed(1);
+        // Start may select "light" as the recommendation or the only
+        // available option. Confirm it with the plan UI's read-only model.
+        if(!f("dietLevel")&&current.plan.dietLevel===null&&saved.plan.dietLevel==="light"
+          &&current.plan.palWybrany===false&&current.plan.dietaWybrana===false
+          &&saved.plan.dietaWybrana===false&&empty("plan","customGoalKg")
+          &&Number.isFinite(age)&&Number.isFinite(months)&&["M","F"].includes(user.sex)
+          &&Number.isFinite(user.weight)&&user.weight>0&&Number.isFinite(user.height)&&user.height>0){
+          const model=r.energyBuildPlanReductionState?.({
+            ageYears:age,ageMonthsOpt:months,sex:user.sex,weightKg:user.weight,heightCm:user.height,
+            palInput:pal,history:de(persisted.intake.history),intakeKcalPerDay:persisted.intake.estKcalPerDay,
+            renderRisk:false,customGoalKg:null,growthEnded:false
+          });
+          if(Array.isArray(model?.diets)){
+            const choice=model.diets.length===1?model.diets[0]:model.diets.find(item=>item?.zalecana===true);
+            if(choice?.key===saved.plan.dietLevel)current.plan.dietLevel=choice.key;
+          }
+        }
       }
     }
   }
