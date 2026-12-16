@@ -48,6 +48,14 @@ Pod blokadą Y sejf sprawdza przeniesioną wersję i profil. Przy zapisie
 ponownie sprawdza stan kartoteki w transakcji. Zmiana profilu, inna osoba
 lub kolejne scalenie zatrzymują zapis. Po udanym zapisie sesja wskazuje na Y.
 
+Jeżeli sejf dołączył pomiary z Y, aplikacja odtwarza je z potwierdzonego
+zapisu w odpowiednich tabelach. Robi to przed utrwaleniem stanu formularza.
+Wcześniej przeglądarka pamiętała te wiersze tylko do przeładowania strony.
+Po F5 kolejny zapis mógł usunąć je z bieżącej wersji. Teraz test porównuje
+tabelę, formularz, kopię roboczą i kartę przed F5, po nim i po kolejnym zapisie.
+Jeśli aplikacja nie potwierdzi zapisu lub nie odtworzy wierszy w aktywnym
+formularzu, użytkownik musi ponownie wczytać kartę przed dalszym zapisem.
+
 W teście `scalanie-sekcje-bez-danych.spec.mjs` poprawiona jednostka Scr
 trafia do właściwej karty. Druga próba weryfikuje zachowanie poprawionego
 wzrostu 104 cm i odpowiadającego mu wyniku eGFR 96. Osobny przypadek

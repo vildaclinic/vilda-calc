@@ -720,6 +720,19 @@ describe('DocPro — powtórzenie bieżącego pomiaru w nowej wizycie tego sameg
     expect(h.api.getReferenceFingerprint()).toBe(reference);
   });
 
+  it.each([['2024-02-29', 'saved'], ['2026-03-29', 'saved'], ['2026-10-25', 'saved'],
+    ['2026-02-29', 'dirty'], ['2026-04-31', 'dirty'], ['2026-13-01', 'dirty']])(
+    'przy porównaniu kopii sprawdza poprawność dnia pomiaru %s', (dateISO, expected) => {
+      const initial = measurement();
+      initial.user.measuredAtISO = dateISO;
+      const h = environment({ loaded: true, initial });
+      const form = measurement({ ...mirror, dateISO });
+      form.user.measuredAtISO = dateISO;
+      h.setForm(form);
+      expect(h.api.getCurrentDecision().state).toBe(expected);
+      expect(h.writes).not.toHaveBeenCalled();
+    });
+
   it('odróżnia kopię od osobnego pomiaru, zmiany daty, komentarza, konfliktu lub innej wizyty', () => {
     const h = environment({ loaded: true, initial: measurement() });
     for (const change of [{ uid: 'manual-1' }, { uid: undefined }, { dateISO: '2026-06-16' },

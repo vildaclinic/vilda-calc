@@ -105,8 +105,10 @@ function withoutCurrentMeasurementMirror(current,reference,patientId){
     const {age,ageMonths=0,height,weight,measuredAtISO:day}=core.user;
     if(!Number.isInteger(age)||age<0||!Number.isInteger(ageMonths)||ageMonths<0||ageMonths>11||
        !Number.isFinite(height)||height<=0||
-       !Number.isFinite(weight)||weight<=0||!/^\d{4}-\d{2}-\d{2}$/.test(day)||
-       new Date(day+"T00:00:00Z").toISOString().slice(0,10)!==day)return current;
+       !Number.isFinite(weight)||weight<=0||typeof day!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(day))return current;
+    // Validate the literal calendar date, independently of the device time zone.
+    const [year,month,date]=day.split("-").map(Number),parsed=new Date(day+"T12:00:00.000Z");
+    if(parsed.getUTCFullYear()!==year||parsed.getUTCMonth()+1!==month||parsed.getUTCDate()!==date)return current;
     const months=age*12+ageMonths;
     let uid;
     for(const table of [core.advanced,core.growthBasic]){

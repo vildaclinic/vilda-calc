@@ -1101,6 +1101,46 @@ let visitGhRecord=null;
 function sameIdentifiedVisit(left,right){
   return !!left?.visitId&&!!left.patientId&&left.visitId===right?.visitId&&left.patientId===right.patientId;
 }
+// A13 can add history from Y that was never present on X. The in-memory
+// list of accepted rows is lost on reload. Publish the confirmed rows in
+// the editors before persisting their comparison base and autosaving.
+function mergeHistoryState(){
+  const inputs=id=>Array.from(f(id)?.querySelectorAll?.("input,select,textarea")||[],
+    field=>[field.value,field.checked]);
+  return JSON.stringify([r.basicGrowthData?.measurements,r.advancedGrowthData?.measurements,
+    inputs("basicGrowthMeasurements"),inputs("advMeasurements")]);
+}
+function restoreAcceptedMergeHistory(retry,result,scope,authority){
+  const receipt=committedSaveWitness;
+  const current=()=>receipt&&receipt===committedSaveWitness&&receipt.scope===scope&&
+    receipt.patientId===result.patientId&&receipt.snapshotId===result.snapshotId&&
+    saveReceiptScopeCurrent(scope,result)&&mainSessionWriteAuthorityCurrent(authority);
+  if(!current()||mergeHistoryState()!==retry.history)return false;
+  const saved=JSON.parse(receipt.payloadJSON);
+  if(saved.visit?.patientId!==result.patientId||saved.visit.visitId!==retry.visitId)return false;
+  const target=new Set(result.przyjeteZBazy.map(item=>item.gdzie));
+  const owner=beginGrowthHistoryRestore(saved);
+  let restored;
+  try{
+    for(const section of target){
+      if(!current()||!["advanced","growthBasic"].includes(section))return false;
+      const rows=saved[section]?.data?.measurements;
+      if(!Array.isArray(rows))return false;
+      const basic=section==="growthBasic",name=basic?"basicGrowthData":"advancedGrowthData";
+      const data={...r[name],measurements:de(rows)};
+      r[name]=data;
+      const table=f(basic?"basicGrowthMeasurements":"advMeasurements");
+      if(table){
+        if(basic)r.vildaRehydrateBasicGrowthFromState({data,skipRecalc:true});
+        else Ne({advancedGrowthData:data,skipRecalc:true,skipPairing:true});
+        const manual=table.querySelectorAll('.measure-row:not([data-gh-sync="true"])');
+        if(!rows.length||manual.length!==rows.filter(row=>!row.ghSync).length)return false;
+      }
+      if(!current()||JSON.stringify(r[name]?.measurements)!==JSON.stringify(rows))return false;
+    }
+  }finally{restored=commitGrowthHistoryRestore(owner)}
+  return restored&&current();
+}
 function ownsGhVisit(record,visit){
   return !!record&&sameIdentifiedVisit(record.visit,visit)&&record.vault===r.VildaVault&&
     record.owner===r.VildaVault?.getCurrentUser?.()?.userId&&r.VildaVault?.isUnlocked?.();
@@ -1696,6 +1736,7 @@ if(nativeSave&&(!mainSessionWriteAuthorityCurrent(saveWriterAuthority)||!prepare
   O(o,"Nie można potwierdzić wszystkich danych tej wizyty. Wczytaj pacjenta ponownie przed zapisem.",t,{ton:"uwaga"});return null;
 }
 const savePayloadKey=BsavePayloadKey(a);
+const submittedMergeHistory=nativeSave&&Bzu_odm?.clcrMerge?mergeHistoryState():null;
 const collectedReadiness=getSaveReadiness(EXPLICIT_SAVE_READINESS);
 if(!collectedReadiness.ready||saveReceiptScope&&!saveReceiptScopeCurrent(saveReceiptScope)){O(o,saveReadinessMessage(collectedReadiness.reason||"owner-unavailable"),t,{ton:"uwaga"});return null}
 if(t.__vildaSaveFeedbackScope&&savePayloadKey!==null&&BsaveInFlight&&BsaveInFlight.payloadKey===savePayloadKey&&(!BsaveInFlight.scope||saveReceiptScopeCurrent(BsaveInFlight.scope))&&BsaveFeedbackCurrent(BsaveInFlight.options))return BsaveInFlight.promise;
@@ -1748,7 +1789,9 @@ if(nativeSave&&!homeEncounter&&nativeSaveCarryFence.payloadJSON){
   // odpięcia z A13, tej samej kopii oraz zgodności tożsamości w sejfie.
   if(Bzu_k?.clcrMerge){
     const visitId=Bzu_k.detachedVisitId;
+    const history=submittedMergeHistory;
     const isCurrent=()=>Bzu_odm===Bzu_k&&Bzu_k.lld===r.lastLoadedData&&
+      mergeHistoryState()===history&&
       mainSessionWriteAuthorityCurrent(saveWriterAuthority)&&
       nativeMainCarryFenceCurrent(nativeSaveCarryFence,saveReceiptScope,nativeSaveCarryFence.adapter)&&
       r.VildaVisitContext.capture(null,{patientId:null,readOnly:true})?.visitId===visitId;
@@ -1757,7 +1800,7 @@ if(nativeSave&&!homeEncounter&&nativeSaveCarryFence.payloadJSON){
        (prior?._vildaClcrSource&&(Bzu_k.clcrWitness!==nativeSaveCarryFence.witness||prior.visit?.patientId!==Bzu_k.x))||
        !isCurrent())throw new Error("Sprawdź otwartą wizytę w Gabinecie.");
     Be4.firstVisit={patientId:Be3,visitId,isCurrent,clcrMerge:Bzu_k.blad};
-    clcrRetry=true;
+    clcrRetry={visitId,history};
   }else if(prior?._vildaClcrSource&&!committedClcrVisit(a.visit)){
     if(!sameIdentifiedVisit(a.visit,prior.visit))throw new Error("Sprawdź otwartą wizytę w Gabinecie.");
     await bindFirstClcrSave(prior._vildaClcrSource,a.visit,saveReceiptScope,saveWriterAuthority,Be4);
@@ -1795,8 +1838,26 @@ if(s&&s.patientId&&saveReceiptScopeCurrent(saveReceiptScope,s)){
     }
   }
   if(nativeSave&&saveReceipt.referenceVerified)continueNativeWriterAfterOwnSave(saveReceiptScope,s,saveWriterAuthority,nativeSaveCarryFence);
+  if(clcrRetry&&s.przyjeteZBazy?.length){
+    let restored=false;
+    try{restored=saveReceipt.referenceVerified&&restoreAcceptedMergeHistory(clcrRetry,s,saveReceiptScope,saveWriterAuthority)}
+    catch(error){l("vilda_data_import_export:accepted-merge-history",error)}
+    if(!restored){
+      // Announce the committed ID but never let the partial form publish a
+      // draft or replace the comparison base until a fresh load or Clear.
+      saveReceipt.referenceVerified=false;
+      if(!saveReceiptScopeCurrent(saveReceiptScope,s)||!mainSessionWriteAuthorityCurrent(saveWriterAuthority)||
+         latestCommittedSaveSequence!==operationSequence)return;
+      committedSaveWitness=null;
+      mainSessionOwnerConflict=true;
+    }
+  }
 }
 Bzu_odm=null;
+// Accepted rows are now editable. The legacy fallback for absent rows must
+// not silently resurrect one when the user explicitly deletes it later.
+if(clcrRetry){Bb4=null;Bb5=[]}
+else{
 // Kontrola koncowa. Wiersze, ktore lekarz przyjal z bazy, trafily do rekordu, ale nie
 // do formularza — formularz pokazuje stan sprzed przyjecia. Zapamietujemy je, zeby
 // kolejny „Zapisz" w tej samej wizycie ani nie pytal o to samo drugi raz, ani nie
@@ -1804,6 +1865,8 @@ Bzu_odm=null;
 // z pacjentem, wiec wczytanie innego rekordu unieważnia ja sama z siebie.
 try{if(s&&Array.isArray(s.przyjeteZBazy)&&s.przyjeteZBazy.length){s.patientId!==Bb4&&(Bb4=s.patientId,Bb5=[]);s.przyjeteZBazy.forEach(function(Bb7){const Bb8=Bb7&&Bb7.gdzie?Bb7.gdzie+"|"+String(Bb7.pomiar&&Bb7.pomiar.ageMonths):"";Bb8&&!Bb5.some(function(Bb9){return Bb9.gdzie+"|"+String(Bb9.pomiar&&Bb9.pomiar.ageMonths)===Bb8})&&Bb5.push(Bb7)})}}catch(Bb3){l("vilda_data_import_export:saveUserData:pamiec-przyjetych",Bb3)}
 
+}
+if(!clcrRetry||saveReceipt.referenceVerified){
 // P-ODSWIEZENIE (zgloszenie wlasciciela 2026-09-15), czesc 1: po WLASNYM zapisie linia bazowa
 // (`lastLoadedData`) zostawala rekordem Z CHWILI WCZYTANIA. Nastepny „Zapisz" porownywal ja
 // z glowa rekordu i pomiar, ktory lekarz sam dopisal w poprzednim zapisie, uchodzil za
@@ -1822,6 +1885,7 @@ try{if(s&&Array.isArray(s.przyjeteZBazy)&&s.przyjeteZBazy.length){s.patientId!==
 // Rejestr: docs/clinical/ALGORITHMS.md, P-ZAPIS-PRZED-ODTWORZENIEM.
 try{if(s&&s.patientId){Ke=!0;cancelPendingMainSessionRestore();cancelMainSessionRestoreFinalizer();r.lastLoadedData=JSON.parse(JSON.stringify(a));/* P-FORMULARZ-BEZ-KARTY: zapisany plik jest juz karta, nie niezaleznym plikiem (wyjatek kwalifikatora „bez karty” i przycisk odtworzenia pliku wygasaja). */homeFileRestorePresentation(false);settleInitialMainSessionRestore(true,"superseded-save");BpotwierdzStanPoZapisie();r.__vildaOstatniWlasnyZapis={patientId:s.patientId,snapshotId:s.snapshotId||null,kiedy:Date.now()};try{typeof r.vildaPersistFlushNow=="function"&&r.vildaPersistFlushNow({force:!0})}catch(Bo1){l("vilda_data_import_export:saveUserData:baza-flush",Bo1)}}}catch(Bo0){l("vilda_data_import_export:saveUserData:baza-po-zapisie",Bo0)}
 
+}
 // P-TOZSAMOSC-PYTAJ (2026-09-14): ostrzezenie o imienniku nalezy sie TYLKO wtedy, gdy
 // o zalozeniu nowego pacjenta zdecydowal automat. Gdy lekarz sam wybral w oknie „Ktory to
 // pacjent?", przypominanie mu o tym jest strofowaniem, nie informacja — wiec meldujemy zapis

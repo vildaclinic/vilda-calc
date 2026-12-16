@@ -226,6 +226,35 @@ async function ponowZapisWizytyNaStarcie(karta, start, y) {
   }, y)).toEqual({ selected: y, patient: y, sameVisit: true, source: false });
 }
 
+async function sprawdzHistoriePoScaleniu(start, y, liczbaWersji) {
+  const pomiary = [[48, 100, 16], [54, 104, 17]];
+  await expect.poll(() => start.evaluate(async id => {
+    const api = window.VildaDataImportExport;
+    const decyzja = window.VildaSaveStatusIndicator?.getCurrentDecision();
+    if (!decyzja?.ready || !api?.getSaveReadiness().ready || window.__vildaPersistRestoring) return null;
+    const sesja = window.VildaPersistence.readMainSession();
+    const formularz = api.captureCurrentUserDataReadOnly({ base: sesja });
+    const { snapshots } = await window.VildaVault.getPatient(id);
+    const zapis = snapshots[0].payload;
+    const historia = dane => dane?.growthBasic?.data?.measurements?.map(p => [p.ageMonths, p.height, p.weight]);
+    const pola = [...document.querySelectorAll('#basicGrowthMeasurements .measure-row')]
+      .map(row => ['.bg-age-years', '.bg-age-months', '.bg-height', '.bg-weight'].map(s => row.querySelector(s).value))
+      .filter(values => values.some(Boolean));
+    return {
+      pacjent: sessionStorage.getItem('vildaCurrentPatientId'), wlasciciel: window.VildaPanelPacjent.wlasciciel(),
+      taSamaWizyta: !!zapis.visit?.visitId && [sesja, formularz, zapis].every(dane =>
+        dane?.visit?.patientId === id && dane.visit.visitId === zapis.visit.visitId),
+      status: decyzja.state, wskaznik: window.VildaSaveStatusIndicator.getState(), liczbaWersji: snapshots.length,
+      sesja: historia(sesja), formularz: historia(formularz), zapis: historia(zapis), pola,
+      jednostka: zapis.clcr?.inputs?.ScrUnit,
+    };
+  }, y), { timeout: 20_000, message: 'Oba pomiary X i Y są w tabeli, sesji i zapisanej wizycie Y' }).toEqual({
+    pacjent: y, wlasciciel: y, taSamaWizyta: true, status: 'saved', wskaznik: 'saved', liczbaWersji,
+    sesja: pomiary, formularz: pomiary, zapis: pomiary, jednostka: 'mg/dl',
+    pola: [['4', '0', '100', '16'], ['4', '6', '104', '17']],
+  });
+}
+
 test.describe('P-SCALANIE-SEKCJE — kalkulator klirensu: ponowienie zapisu po scaleniu', () => {
   for (const changed of [false, true]) test(changed
     ? 'po zmianie profilu Y między odmową a ponowieniem żadna karta nie dostaje wyniku'
@@ -329,6 +358,17 @@ test.describe('P-SCALANIE-SEKCJE — kalkulator klirensu: ponowienie zapisu po s
       return { Scr: c.inputs.Scr, ScrUnit: c.inputs.ScrUnit, karty: (await V.listPatients()).length };
     }, y);
     expect(wynik, 'głowa Y po ponowieniu: poprawiona jednostka').toEqual({ Scr: '0.9', ScrUnit: 'mg/dl', karty: 1 });
+    // Po F5 nie ma już w pamięci listy pomiarów przejętych przez sejf przy scaleniu.
+    // Kolejny zapis z pustej tabeli usuwałby oba wiersze z najnowszej wersji Y.
+    await sprawdzHistoriePoScaleniu(start, y, 4);
+    await A.reload({ waitUntil: 'load' });
+    const poF5 = await shellFrame(A, 'Start');
+    await sprawdzHistoriePoScaleniu(poF5, y, 4);
+    const zapisz = A.locator('aside .chrome-menu-save');
+    await expect(zapisz).toBeEnabled();
+    await zapisz.press('Enter');
+    await expect(A.locator('#vildaSaveFeedback')).toHaveAttribute('data-state', 'saved');
+    await sprawdzHistoriePoScaleniu(poF5, y, 5);
   });
 });
 
