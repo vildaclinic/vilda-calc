@@ -77,11 +77,13 @@ for (const mobile of [false, true]) {
       const { frame, ids } = await prepareGabinet(page);
       await page.evaluate(() => document.fonts.ready);
       const shortcut = page.locator('[data-header-menu-save]');
-      if (mobile) await expect(shortcut).toBeVisible();
-      else await expect(shortcut).toBeHidden();
+      await expect(shortcut).toBeDisabled();
+      await expect(shortcut).toBeHidden();
       const empty = await measureMenu(page, 'Wybierz pacjenta');
 
       await openPatientOverview(frame, ids.a);
+      await expect(shortcut).toBeVisible({ visible: mobile });
+      await expect(shortcut).toBeDisabled();
       expect(await measureMenu(page, /Antoni/)).toEqual(empty);
 
       const { id, name, birthday } = await frame.evaluate(async () => {

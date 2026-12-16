@@ -27,8 +27,11 @@ const POMOC = `Użycie: node tests/scripts/odlamki-e2e.mjs <tryb>
                   i sprawdza, że Playwright z tą listą widzi dokładnie te pliki i tyle testów
   --macierz       wypisuje pełną macierz Chromium CI lub dobiera jej rozmiar do planu z --baza
   --plan[=<n>]    pokazuje podział na n odłamków (domyślnie 3): pliki, testy, szacowany czas
-  --baza=<ref>    w trybie --odlamek lub --plan wybiera podstawowe E2E i pliki testowe zmienione
-                  między bazą PR-a a HEAD; bez tej opcji wybiera pełny zestaw
+  --baza=<ref>    w trybie --odlamek lub --plan wybiera podstawowe E2E, pliki testowe zmienione
+                  między bazą PR-a a HEAD oraz scenariusze zależne od zmienionych plików: siatkę
+                  kalkulatora GH, siatki i scenariusze otyłości (docpro.html liczy się dla nich
+                  tylko przy zmianie poza numerami ?v=) i scenariusze migracji zapisu — reguły w
+                  tests/support/odlamki-e2e.mjs; bez tej opcji wybiera pełny zestaw
   --webkit        używa katalogu testów z konfiguracji WebKit, jego czasów i jednego workera
   --czasy-z=<raport.json>[,<raport2.json>...]
                   odświeża tabelę wybranej przeglądarki z raportów JSON pełnego zestawu, np.:
@@ -88,7 +91,10 @@ function listaPlaywrighta(dodatkowe = []) {
   }
 }
 
-const min = (s) => `${Math.floor(s / 60)} min ${String(Math.round(s % 60)).padStart(2, '0')} s`;
+const min = (s) => {
+  const c = Math.round(s);
+  return `${Math.floor(c / 60)} min ${String(c % 60).padStart(2, '0')} s`;
+};
 
 function wybranePliki() {
   const pliki = plikiZRaportu(listaPlaywrighta());

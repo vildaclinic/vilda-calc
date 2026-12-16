@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PLIKI as PLIKI_KALKULATORA_GH } from './gh-kalkulator-siatka.mjs';
+import { PLIKI as PLIKI_MONITORA_OTYLOSCI } from './otylosc-monitor-siatka.mjs';
+import { PLIKI as PLIKI_ZALECEN_OTYLOSCI } from './otylosc-zalecenia-siatka.mjs';
 
 // E2E-ODŁAMKI (zlecenie właściciela 2026-10-08: „lepszy podział testów między odłamki”).
 //
@@ -15,7 +17,10 @@ import { PLIKI as PLIKI_KALKULATORA_GH } from './gh-kalkulator-siatka.mjs';
 // a każdy wolny worker bierze następny plik (Dispatcher, fullyParallel: false). Czas odłamka to
 // więc nie suma / 4, tylko wynik tej kolejki — długi plik na końcu kolejki wydłuża ogon.
 // podziel() zaczyna od LPT po sumach i poprawia przydział, dopóki maleje najdłuższy
-// ZASYMULOWANY czas odłamka.
+// ZASYMULOWANY czas odłamka. Siatki (PLIKI_CIEZKIE) obciążają do 4 rdzeni runnera, więc planer
+// zachowawczo liczy je tak, jakby zajmowały wszystkie workery: w modelu czekają na wszystkie
+// workery i zajmują je wszystkie, a podziel() rozkłada je równo po odłamkach i ich nie przenosi
+// (opis przy PLIKI_CIEZKIE).
 //
 // Czasy plików: tests/fixtures/czasy-e2e.json (sekundy na plik, wszystkie projekty razem).
 // Plik bez pomiaru (nowy) dostaje szacunek: liczba testów × mediana sekund na test.
@@ -78,6 +83,144 @@ export const SIATKA_KALKULATORA_GH = Object.freeze({
     'tests/fixtures/gh-kalkulator-wzorzec.json']),
 });
 
+// P-OTYLOSC-DO-KARTY, etap 0 (docs/OTYLOSC_DO_KARTY_PLAN.md — plan w szkicu PR #1288): PR, który zmienia kod leczenia
+// otyłości albo jego otoczenie, uruchamia scenariusze otyłości. Żaden plik PODSTAWOWE_E2E otyłości nie dotyczy.
+// Trzy reguły:
+// - SIATKA_ZALECEN_OTYLOSCI (siatka „Zaleceń”) i SIATKI_MONITORA_OTYLOSCI (siatki monitora w formularzu i w dzienniku
+//   leczenia) idą, jak siatka GH, gdy PR zmienia plik z listy PLIKI pomocnika siatki (pliki, które liczą albo
+//   rozstrzygają jej wynik), docpro.html, pomocnik albo wzorzec. Siatka „Zaleceń” liczy na stronie minimalnej złożonej
+//   z plików PLIKI (skrypty i wycinek docpro.html); od innych skryptów strony zależy tylko jej test porównania z pełnym
+//   docpro.html. Siatki monitora działają na pełnym docpro.html (ok. 220 skryptów), a PLIKI to wybrane z nich: monitor
+//   i moduły, z których korzysta, formularz (app.js), sejf (vilda_vault.js) i odtworzenie zapisu
+//   (vilda_data_import_export.js, custom-fixes.js). Błąd strony z innego skryptu docpro.html też czerwieni siatki
+//   monitora, ale takiego PR-a reguła nie wybiera — wykrywa go nocna regresja albo pelny_e2e. Właściciel przyjął to
+//   2026-12-16, z naprawą nocnej regresji jako pilnym zadaniem (jak pominięcie vilda_auth_ui.js niżej).
+// - SCENARIUSZE_OTYLOSCI (trzy siatki i wybrane scenariusze monitora DocPro, „Zaleceń”, Karty otyłości z dziennikiem
+//   i skoku Karta → monitor) idą, gdy PR zmienia kod otyłości (obesity_therapy_monitor.js, obesity_therapy.js,
+//   obesity_response_criteria.js, vilda_cykle_leczenia.js) albo docpro.html. Wspólne pliki aplikacji z PLIKI siatek
+//   tej grupy nie uruchamiają: sam sejf zmienia się w 14,2% i 20,8% commitów audyt (od 2026-12-01 i od 2026-11-01),
+//   a wspólne pliki sprawdza lista podstawowa i nocna regresja.
+// Częstość na commitach audyt (pierwszy rodzic, do 404d8c1d; od 2026-12-01: 155 commitów, od 2026-11-01: 371): siatki
+// monitora idą w 30,3% i 39,6% commitów (bez vilda_data_import_export.js i custom-fixes.js byłoby 23,2% i 33,2%), cała
+// grupa w 9,7% i 12,4%, siatka „Zaleceń” w 9,7% i 10,0%.
+// docpro.html liczy się w regułach otyłości tylko przy zmianie poza numerami ?v= (dokumentyBezWersji). Plik dodany albo
+// usunięty to zmiana; zniknięcie albo pojawienie się ?v= przy pliku też. docpro.html zmienia się w ok. 70% PR-ów do
+// audyt, prawie zawsze przez samo podbicie ?v=, a to idzie razem ze zmianą ładowanego pliku, którą reguła i tak widzi
+// po nazwie. Serwer testów podaje plik po ścieżce bez ?v=, a service worker jest w tych scenariuszach zablokowany (poza
+// otylosc-skok-lifetime, który go włącza), więc sam numer w praktyce nie zmienia ich wyniku. Siatka GH liczy docpro.html
+// w całości, jak dotąd.
+// Poza źródłami: vilda_auth_ui.js (karta otyłości w klasycznej Karcie, także tryb dziennika siatki monitora)
+// i vilda_patient_treatment_ui.js (rejestr leczeń). Rozstrzygnięcie wykonawcy przyjęte przez właściciela
+// 2026-12-16: oba pliki zmieniają się często (vilda_auth_ui.js w 15,5% i 24,8% commitów audyt od 2026-12-01 i od
+// 2026-11-01; z nim siatki monitora szłyby w 40,6% i 52,6% commitów), a scenariusz zmieniony razem z nimi i tak wchodzi
+// do PR-a jako zmieniony plik. Skutek: PR, który zmienia tylko vilda_auth_ui.js, nie uruchomi siatki monitora w trybie
+// dziennika, choć jej wynik od niego zależy.
+// Poza scenariuszami (lista z powodami dla plików z „otylo”/„obesity” w nazwie: POZA_REGULA w
+// tests/unit/odlamki-e2e.test.mjs):
+// - chwiejne albo czerwone w nocnej regresji: kursy-otylosci-cykle, home-workspace-b1-obesity-point,
+//   powloka-moduly-przejecie (z otyłością wiąże się 1 z 4 testów: punkty i podpowiedź leku w monitorze po przejęciu
+//   innego pacjenta; test epikryzy czerwony w nocach od 2026-12-04, a od #1290 czerwone lokalnie wszystkie 4 testy —
+//   dopisać do grupy, gdy będzie zielony na audyt);
+// - konsumenci dziennika, którzy sprawdzają inne moduły (strona główna, siatki centylowe Karty, postępy, trajektoria,
+//   werdykty, porównanie): otylosc-siatki, postepy-*, trajektoria-dziennik, werdykt-*, porownanie-*, a ponad 150 s
+//   na plik także home-workspace-patient-b1 i home-workspace-native-diary-lifetime. Wyjątek: otylosc-strona (strona
+//   główna z pomiarami od pacjenta, 135 s w tabeli czasów) jest w grupie decyzją właściciela z 2026-12-16;
+// - bez kodu otyłości w wyniku: docpro-blokada-przed-odtworzeniem (blokada wizyty z vilda_docpro_visit_guard.js,
+//   wspólna dla GH, otyłości i bisfosfonianów), farmakoterapia-modul (osobny silnik vilda_farmakoterapia.js), Karta
+//   leczenia — zakładki, paski i wybór rodzaju (karta-leczenie, karta-leczenie-etap3, home-leczenie-*: vilda_auth_ui.js
+//   i vilda_patient_treatment_ui.js spoza źródeł) — i jej warianty na telefon (karta-leczenie-*-mobile,
+//   status-dziennik-mobile: układ, nie wynik), dieta-dziecko-otylosc (index.html).
+// Reguły nie zastępują pełnej regresji: nocna regresja Chromium i pelny_e2e przed scaleniem zostają.
+export const POZA_ZRODLAMI_OTYLOSCI = Object.freeze(['vilda_auth_ui.js', 'vilda_patient_treatment_ui.js']);
+const zrodlaOtylosci = (...listy) => Object.freeze([...new Set(listy.flat())]
+  .filter((plik) => !POZA_ZRODLAMI_OTYLOSCI.includes(plik)));
+
+export const SIATKA_ZALECEN_OTYLOSCI = Object.freeze({
+  plik: 'otylosc-zalecenia-siatka.spec.mjs',
+  zrodla: zrodlaOtylosci(PLIKI_ZALECEN_OTYLOSCI, 'docpro.html', 'tests/support/otylosc-zalecenia-siatka.mjs',
+    'tests/fixtures/otylosc-zalecenia-wzorzec.json'),
+  dokumentyBezWersji: Object.freeze(['docpro.html']),
+});
+
+export const SIATKI_MONITORA_OTYLOSCI = Object.freeze({
+  pliki: Object.freeze(['otylosc-monitor-siatka.spec.mjs', 'otylosc-monitor-dziennik-siatka.spec.mjs']),
+  zrodla: zrodlaOtylosci(PLIKI_MONITORA_OTYLOSCI, 'docpro.html', 'tests/support/otylosc-monitor-siatka.mjs',
+    'tests/fixtures/otylosc-monitor-wzorzec.json', 'tests/fixtures/otylosc-monitor-dziennik-wzorzec.json'),
+  dokumentyBezWersji: Object.freeze(['docpro.html']),
+});
+
+// Pliki ciężkie dla planera: siatki zamrażające. Każda otwiera 4 konteksty przeglądarki naraz (4 równoległych
+// pracowników), czyli obciąża do 4 rdzeni runnera odłamka (4 vCPU). Model kolejki liczył każdy plik jako
+// jednego workera, więc siatka obok trzech innych plików nic w nim nie kosztowała. Przebieg 49673376148 (PR #1295,
+// 1e68424b): po wpisaniu czasów siatek otyłości do tabeli poprawa przydziału zebrała wszystkie trzy w jednym odłamku
+// z home-gabinet-overview, pwa-pierwsza-wizyta, pwa-strony-offline i save-commit-reference. Odłamek trwał 19,2 min
+// przy szacunku 8 min 40 s; tyle trwał sam home-gabinet-overview, który w trzech wcześniejszych przebiegach
+// (49643481296, 49660764689, 49670318680), w odłamku bez siatek, trwał 11,6–12,2 min. Siatki monitora i „Zaleceń”
+// trwały 13,5 i 12,5 min wobec 7,5–9,8 i 6,3–8,4 min w tych przebiegach, gdzie trzy siatki też szły w jednym
+// odłamku, ale tylko z lżejszymi plikami (odłamek 8,6–11,5 min). Dlatego: (1) w modelu kolejki (czasKolejki,
+// symulujOdlamek, podziel) plik ciężki czeka, aż zwolnią się wszystkie workery, i zajmuje je wszystkie na swój czas;
+// (2) podziel() rozkłada siatki najpierw i osobno, od najdłuższej: każdą do odłamka z najmniejszą liczbą siatek, a
+// przy remisie z najmniejszą sumą czasów, więc na odłamek przypada najwyżej ceil(liczba siatek / liczba odłamków)
+// siatek; (3) poprawa przydziału siatek nie przenosi i nie zamienia. Reguła (1) to świadomie zachowawcze górne
+// oszacowanie: plik obok siatki w praktyce dzieli z nią rdzenie zamiast czekać, więc model zawyża czas odłamka z kilkoma
+// siatkami (dla przydziału z przebiegu 49673376148 liczy 29,4 min wobec zmierzonych 19,2 min). Wystarcza to, żeby planer
+// nie stawiał siatek obok siebie ani obok długich plików. Reguła nie naprawia tabeli czasów: home-gabinet-overview
+// i home-gabinet-rapid mają w niej 405 i 90,4 s, a na CI trwają ok. 12 min i 4–6 min (6 min w odłamku z overview).
+export const PLIKI_CIEZKIE = Object.freeze([SIATKA_KALKULATORA_GH.plik, ...SIATKI_MONITORA_OTYLOSCI.pliki,
+  SIATKA_ZALECEN_OTYLOSCI.plik]);
+
+export const SCENARIUSZE_OTYLOSCI = Object.freeze({
+  pliki: Object.freeze([
+    // Siatki zamrażające (etap 3, krok 1): monitor w formularzu i w dzienniku leczenia, „Zalecenia”.
+    ...SIATKI_MONITORA_OTYLOSCI.pliki, SIATKA_ZALECEN_OTYLOSCI.plik,
+    // Monitor DocPro i „Zalecenia”.
+    'otylosc-cykle-rata-1.spec.mjs', 'otylosc-cykle-rata-2.spec.mjs', 'otylosc-cykle-rata-4.spec.mjs',
+    'otylosc-cykle-rata-4-modul.spec.mjs', 'otylosc-edycja-punktu.spec.mjs', 'otylosc-dziennik-monitor.spec.mjs',
+    'otylosc-dawka.spec.mjs', 'otylosc-wzrost-etap-1.spec.mjs', 'otylosc-wzrost-etap-1-mobile.spec.mjs',
+    'otylosc-kryteria-chpl.spec.mjs', 'karta-otylosc-bez-punktu-wlaczenia.spec.mjs', 'home-docpro-readonly.spec.mjs',
+    // Zapasowy odczyt punktów z sejfu w monitorze po „Wyczyść” na Start (poprawka w obesity_therapy_monitor.js, #553).
+    'wyczysc-punkty-terapii.spec.mjs',
+    // Karta otyłości i dziennik leczenia; okno oceny ChPL od dawki podtrzymującej (obesity_response_criteria.js).
+    'otylosc-dziennik-karta.spec.mjs', 'otylosc-dziennik-karta-mobile.spec.mjs', 'karta-otylosc-cykle-rata-3.spec.mjs',
+    'karta-otylosc-cykle-rata-4.spec.mjs', 'karta-leczenie-etap2.spec.mjs', 'status-dziennik.spec.mjs',
+    'kotwica-okna-chpl.spec.mjs',
+    // Strona główna z pomiarami od pacjenta — konsument dziennika (decyzja właściciela 2026-12-16).
+    'otylosc-strona.spec.mjs',
+    // Skok Karta → monitor DocPro.
+    'otylosc-skok-docpro.spec.mjs', 'otylosc-skok-lifetime.spec.mjs',
+  ]),
+  zrodla: zrodlaOtylosci('obesity_therapy_monitor.js', 'obesity_therapy.js', 'obesity_response_criteria.js',
+    'vilda_cykle_leczenia.js', 'docpro.html'),
+  dokumentyBezWersji: Object.freeze(['docpro.html']),
+});
+
+// Zapas na wzrost docpro.html (dziś ok. 236 kB; domyślny limit execFileSync to 1 MiB).
+const BUFOR_TRESCI_PLIKU = 16 * 1024 * 1024;
+
+/**
+ * Czy plik różni się między bazą a HEAD czymś więcej niż numerami wersji `?v=<cyfry>`. Porównanie zamienia sam numer na
+ * pusty (`?v=`), a nie usuwa całego `?v=`: podbicie numeru nie jest zmianą, ale zniknięcie albo pojawienie się `?v=`
+ * przy pliku — jest (siatka „Zaleceń” sprawdza postać `obesity_therapy.js?v=<cyfry>`). Plik dodany albo usunięty to
+ * zmiana; błąd odczytu (np. przekroczony bufor) też liczy się jako zmiana, żeby reguła raczej uruchomiła scenariusze, niż
+ * je po cichu pominęła.
+ */
+export function zmianaPozaWersjami(plik, baza, katalogRepozytorium = korzen) {
+  const git = (args) => execFileSync('git', args, {
+    cwd: katalogRepozytorium, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: BUFOR_TRESCI_PLIKU
+  });
+  const commit = git(['rev-parse', '--verify', '--end-of-options', `${baza}^{commit}`]).trim();
+  const bezWersji = (rewizja) => {
+    try {
+      return git(['show', `${rewizja}:${plik}`]).replace(/\?v=\d+/g, '?v=');
+    } catch {
+      return null;
+    }
+  };
+  const przed = bezWersji(commit);
+  const po = bezWersji('HEAD');
+  return przed === null || po === null || przed !== po;
+}
+
 /** Pliki spec wybierane przez zmianę kodu lub wspólnego pomocnika, który sprawdzają. */
 export function zaleznePlikiE2E(baza, katalogRepozytorium = korzen) {
   const git = (args) => execFileSync('git', args, {
@@ -90,7 +233,18 @@ export function zaleznePlikiE2E(baza, katalogRepozytorium = korzen) {
   if (zmienione.includes('vilda_patient_record_history.js') || zmienione.includes('tests/support/cold-upgrade-record-proof.mjs')) {
     zalezne.push('navigation-performance-offline.spec.mjs', 'docpro-prognoza-offline.spec.mjs', 'header-patient-status-offline.spec.mjs');
   }
-  return zalezne;
+  // Reguły otyłości: dokument z dokumentyBezWersji liczy się tylko przy zmianie poza numerami ?v= (porównanie raz na plik).
+  const pozaWersjami = new Map();
+  const wyzwala = (regula) => zmienione.some((plik) => {
+    if (!regula.zrodla.includes(plik)) return false;
+    if (!regula.dokumentyBezWersji.includes(plik)) return true;
+    if (!pozaWersjami.has(plik)) pozaWersjami.set(plik, zmianaPozaWersjami(plik, commit, katalogRepozytorium));
+    return pozaWersjami.get(plik);
+  });
+  if (wyzwala(SIATKA_ZALECEN_OTYLOSCI)) zalezne.push(SIATKA_ZALECEN_OTYLOSCI.plik);
+  if (wyzwala(SIATKI_MONITORA_OTYLOSCI)) zalezne.push(...SIATKI_MONITORA_OTYLOSCI.pliki);
+  if (wyzwala(SCENARIUSZE_OTYLOSCI)) zalezne.push(...SCENARIUSZE_OTYLOSCI.pliki);
+  return [...new Set(zalezne)];
 }
 
 /** Stałe scenariusze, pliki testowe dodane lub zmienione względem bazy PR-a i testy zmienionego kodu. */
@@ -204,30 +358,32 @@ export function szacujCzasy(pliki, czasy) {
 /**
  * Czas kolejki odłamka w modelu Dispatchera Playwrighta: pliki w kolejności `poz` (lista musi
  * być już tak posortowana), każdy kolejny plik bierze worker, który najwcześniej się zwolni
- * (przy remisie — o najniższym numerze). `pomin` i `dodaj` liczą wariant bez jednego pliku
- * albo z jednym dodatkowym, bez kopiowania listy.
+ * (przy remisie — o najniższym numerze). Plik ciężki (`ciezki` — zbiór nazw) czeka, aż zwolnią
+ * się wszystkie workery, i zajmuje je wszystkie na swój czas. `pomin` i `dodaj` liczą wariant
+ * bez jednego pliku albo z jednym dodatkowym, bez kopiowania listy.
  */
-function czasKolejki(lista, workery, pomin = null, dodaj = null) {
+function czasKolejki(lista, workery, pomin = null, dodaj = null, ciezki = new Set()) {
   const wolny = new Array(Math.max(1, workery)).fill(0);
-  const wez = (sekundy) => {
+  const wez = (p) => {
+    if (ciezki.has(p.plik)) { wolny.fill(Math.max(...wolny) + p.sekundy); return; }
     let i = 0;
     for (let k = 1; k < wolny.length; k += 1) if (wolny[k] < wolny[i]) i = k;
-    wolny[i] += sekundy;
+    wolny[i] += p.sekundy;
   };
   let wstawiony = !dodaj;
   for (const p of lista) {
-    if (!wstawiony && dodaj.poz < p.poz) { wez(dodaj.sekundy); wstawiony = true; }
-    if (p !== pomin) wez(p.sekundy);
+    if (!wstawiony && dodaj.poz < p.poz) { wez(dodaj); wstawiony = true; }
+    if (p !== pomin) wez(p);
   }
-  if (!wstawiony) wez(dodaj.sekundy);
+  if (!wstawiony) wez(dodaj);
   return Math.max(...wolny);
 }
 
 const wgPoz = (a, b) => a.poz - b.poz;
 
-/** Czas odłamka (kolejka workerów Playwrighta) dla plików w dowolnej kolejności tablicy. */
-export function symulujOdlamek(pliki, workery = WORKERY_NA_ODLAMEK) {
-  return czasKolejki([...pliki].sort(wgPoz), workery);
+/** Czas odłamka (kolejka workerów Playwrighta, pliki ciężkie jak w podziel()) dla plików w dowolnej kolejności. */
+export function symulujOdlamek(pliki, workery = WORKERY_NA_ODLAMEK, ciezkie = PLIKI_CIEZKIE) {
+  return czasKolejki([...pliki].sort(wgPoz), workery, null, null, new Set(ciezkie));
 }
 
 // Porównanie przydziałów: najpierw najdłuższy odłamek, potem kolejne (malejąco) — tak, żeby
@@ -248,7 +404,7 @@ const klucz = (czasyOdlamkow) => [...czasyOdlamkow].sort((x, y) => y - x);
  * (limit to liczba kroków, nigdy czas zegara). Zwraca tablicę
  * { pliki (w kolejności Playwrighta), testy, suma, czas (zasymulowany) }.
  */
-export function podziel(pliki, { odlamki, workery = WORKERY_NA_ODLAMEK, maksKrokow = 300 } = {}) {
+export function podziel(pliki, { odlamki, workery = WORKERY_NA_ODLAMEK, maksKrokow = 300, ciezkie = PLIKI_CIEZKIE } = {}) {
   if (!Number.isInteger(odlamki) || odlamki < 1) throw new Error(`liczba odłamków musi być dodatnią liczbą całkowitą, jest ${odlamki}`);
   const nazwy = new Set();
   for (const p of pliki) {
@@ -258,18 +414,31 @@ export function podziel(pliki, { odlamki, workery = WORKERY_NA_ODLAMEK, maksKrok
     if (!Number.isFinite(p.poz)) throw new Error(`plik ${p.plik} nie ma pozycji w kolejce Playwrighta`);
   }
 
-  // 1) LPT: od najdłuższego pliku, każdy do odłamka o najmniejszej sumie (remis: mniej plików,
-  //    potem niższy numer — tak pliki o zerowym czasie też rozchodzą się po odłamkach).
+  // Pliki ciężkie (siatki, PLIKI_CIEZKIE) rozchodzą się w kroku 1 i zostają tam, gdzie trafiły.
+  const ciezki = new Set(ciezkie);
+  const jestCiezki = (p) => ciezki.has(p.plik);
+  const ciezkieW = new Array(odlamki).fill(0);
+
+  // 1) LPT: najpierw pliki ciężkie, potem pozostałe; w każdej grupie od najdłuższego pliku. Plik ciężki idzie do
+  //    odłamka z najmniejszą liczbą plików ciężkich, pozostałe pliki pomijają to kryterium. Dalej: najmniejsza suma
+  //    (remis: mniej plików, potem niższy numer — tak pliki o zerowym czasie też rozchodzą się po odłamkach).
   let grupy = Array.from({ length: odlamki }, () => []);
   const sumy = new Array(odlamki).fill(0);
-  const wgCzasu = [...pliki].sort((a, b) => b.sekundy - a.sekundy || (a.plik < b.plik ? -1 : a.plik > b.plik ? 1 : 0));
+  const wgCzasu = [...pliki].sort((a, b) => jestCiezki(b) - jestCiezki(a) || b.sekundy - a.sekundy
+    || (a.plik < b.plik ? -1 : a.plik > b.plik ? 1 : 0));
   for (const p of wgCzasu) {
+    const ciezkiP = jestCiezki(p);
     let i = 0;
     for (let k = 1; k < odlamki; k += 1) {
+      if (ciezkiP && ciezkieW[k] !== ciezkieW[i]) {
+        if (ciezkieW[k] < ciezkieW[i]) i = k;
+        continue;
+      }
       if (sumy[k] < sumy[i] - EPS || (Math.abs(sumy[k] - sumy[i]) <= EPS && grupy[k].length < grupy[i].length)) i = k;
     }
     grupy[i].push(p);
     sumy[i] += p.sekundy;
+    if (ciezkiP) ciezkieW[i] += 1;
   }
   grupy = grupy.map((g) => g.sort(wgPoz));
 
@@ -279,7 +448,9 @@ export function podziel(pliki, { odlamki, workery = WORKERY_NA_ODLAMEK, maksKrok
   // dostają nowe tablice przed push/sort. WeakMap wiąże więc prefiksy z jednym
   // niezmiennym obrazem grupy tylko w tym wywołaniu podziel().
   const prefiksy = new WeakMap();
-  const wez = (wolny, sekundy) => {
+  // Plik ciężki: jak w czasKolejki — czeka na wszystkie workery i zajmuje je wszystkie.
+  const wez = (wolny, p) => {
+    if (jestCiezki(p)) { wolny.fill(Math.max(...wolny) + p.sekundy); return; }
     let i = 0;
     if (wolny.length === 4) {
       // CI ma cztery workery. Trzy porównania bez pętli zachowują
@@ -290,7 +461,7 @@ export function podziel(pliki, { odlamki, workery = WORKERY_NA_ODLAMEK, maksKrok
     } else {
       for (let k = 1; k < wolny.length; k += 1) if (wolny[k] < wolny[i]) i = k;
     }
-    wolny[i] += sekundy;
+    wolny[i] += p.sekundy;
   };
   const liczCzas = (lista, pomin = null, dodaj = null) => {
     let zapis = prefiksy.get(lista);
@@ -299,7 +470,7 @@ export function podziel(pliki, { odlamki, workery = WORKERY_NA_ODLAMEK, maksKrok
       const stany = [wolny.slice()], pozycje = new Map();
       lista.forEach((p, i) => {
         pozycje.set(p, i);
-        wez(wolny, p.sekundy);
+        wez(wolny, p);
         stany.push(wolny.slice());
       });
       zapis = { stany, pozycje };
@@ -321,16 +492,21 @@ export function podziel(pliki, { odlamki, workery = WORKERY_NA_ODLAMEK, maksKrok
     let wstawiony = !dodaj;
     for (let i = od; i < lista.length; i += 1) {
       const p = lista[i];
-      if (!wstawiony && dodaj.poz < p.poz) { wez(wolny, dodaj.sekundy); wstawiony = true; }
-      if (p !== pomin) wez(wolny, p.sekundy);
+      if (!wstawiony && dodaj.poz < p.poz) { wez(wolny, dodaj); wstawiony = true; }
+      if (p !== pomin) wez(wolny, p);
     }
-    if (!wstawiony) wez(wolny, dodaj.sekundy);
+    if (!wstawiony) wez(wolny, dodaj);
     return Math.max(...wolny);
   };
 
   // 2) Poprawa wg zasymulowanego czasu: przeniesienie pliku z najdłuższego odłamka albo zamiana
   //    pary plików — pierwsza zmiana, która skraca przydział (porównanie `lepszy`). Każdy krok
-  //    ściśle poprawia przydział, więc pętla się kończy; `maksKrokow` to tylko bezpiecznik.
+  //    ściśle poprawia przydział, więc pętla się kończy, ale `maksKrokow` (domyślnie 300) może ją
+  //    uciąć wcześniej: dla pełnego zestawu na 12 odłamków poprawa zbiega się dopiero po ok. 2500
+  //    krokach (pomiar 2026-12-16: najdłuższy odłamek 1356 s po 300 krokach, ok. 1110 s po
+  //    zbieżności). Limit to liczba kroków, nie czas zegara, więc podział zostaje deterministyczny.
+  //    Pliki ciężkie nie są przenoszone ani zamieniane (zostają tam, gdzie postawił je krok 1),
+  //    ale ich koszt w modelu kolejki (wszystkie workery) widać przy przenoszeniu innych plików.
   const czasy = grupy.map((g) => liczCzas(g));
   for (let krok = 0; krok < maksKrokow; krok += 1) {
     const obecny = klucz(czasy);
@@ -338,6 +514,7 @@ export function podziel(pliki, { odlamki, workery = WORKERY_NA_ODLAMEK, maksKrok
     for (let k = 1; k < odlamki; k += 1) if (czasy[k] > czasy[zrodlo] + EPS) zrodlo = k;
     let zmiana = null;
     szukaj: for (const a of grupy[zrodlo]) {
+      if (jestCiezki(a)) continue;
       const bezA = odlamki > 1 && grupy[zrodlo].length > 1 ? liczCzas(grupy[zrodlo], a) : null;
       for (let cel = 0; cel < odlamki; cel += 1) {
         if (cel === zrodlo) continue;
@@ -350,6 +527,7 @@ export function podziel(pliki, { odlamki, workery = WORKERY_NA_ODLAMEK, maksKrok
           if (lepszy(klucz(proba), obecny)) { zmiana = { a, b: null, cel, proba }; break szukaj; }
         }
         for (const b of grupy[cel]) {
+          if (jestCiezki(b)) continue;
           const czasZrodla = liczCzas(grupy[zrodlo], a, b);
           // Sama grupa źródłowa przekracza obecne maksimum, więc żaden
           // wynik celu nie poprawi klucza. Remisy nadal trzeba sprawdzić:
