@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { loadPatient, renewFictionalPlan, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { prepareDobRestoreGate } from '../support/dob-restore-gate.mjs';
 import { odrzucZgodeAnalityki } from '../support/atrapa-synchronizacji.mjs';
 
@@ -870,16 +871,60 @@ test('P-ODTWORZ-WIEK-3: powłoka — poprawka w Karcie na Start dochodzi do DocP
   // Stan DocPro PO ustaleniu się (4 s), nie pierwsza chwilowa wartość.
   await page.evaluate(() => window.VildaShell.navigate('docpro'));
   await page.waitForTimeout(4000);
-  expect(await docpro.evaluate(() => [
-    document.getElementById('height').value, document.getElementById('age').value, document.getElementById('ageMonths').value,
-  ]), 'dotąd DocPro: 172 i 16/11 (wiek na dziś)').toEqual(['172.5', '16', '10']);
-  expect(await docpro.evaluate(() => document.getElementById('dobNote').textContent)).toContain('Pomiar z 17-06-2026');
-  expect(await docpro.evaluate(() => { const u = window.collectUserData().user; return [u.height, u.age, u.ageMonths, u.measuredAtISO]; }))
-    .toEqual([172.5, 16, 10, '2026-06-17']);
+  const bezCofnieciaKorekty = async () => {
+    expect(await docpro.evaluate(() => [
+      document.getElementById('height').value, document.getElementById('age').value, document.getElementById('ageMonths').value,
+    ]), 'dotąd DocPro: 172 i 16/11 (wiek na dziś)').toEqual(['172.5', '16', '10']);
+    expect(await docpro.evaluate(() => document.getElementById('dobNote').textContent)).toContain('Pomiar z 17-06-2026');
+    expect(await docpro.evaluate(() => { const u = window.collectUserData().user; return [u.height, u.age, u.ageMonths, u.measuredAtISO]; }))
+      .toEqual([172.5, 16, 10, '2026-06-17']);
+  };
+  await bezCofnieciaKorekty();
+  // W klasycznej karcie korekta już została zapisana. Samo odtworzenie
+  // pomiaru na koncie FREE nie daje prawa do zapisu wizyty z DocPro.
+  const wizyty = () => docpro.evaluate(id => window.VildaVault.getPatientVisits(id), pid);
+  const poKorekcie = await wizyty();
+  expect(poKorekcie).toHaveLength(1);
+  expect(poKorekcie[0].payload.user).toMatchObject({ height: 172.5, age: 16, ageMonths: 10, measuredAtISO: '2026-06-17' });
+  await expect(docpro.locator('html')).toHaveAttribute('data-docpro-visit-mode', 'browse');
+  expect(await docpro.evaluate(() => ({
+    plan: window.VildaProAccess.getDisplayState(),
+    zapis: !!window.parent.VildaShell.captureHomeVisitWriter(window)?.isCurrent(),
+    odmowa: !!window.VildaDataImportExport.getHomeVisitSaveAction()?.reason,
+  }))).toEqual({ plan: 'free', zapis: false, odmowa: true });
+  expect(await docpro.evaluate(async () => Boolean(await window.saveUserData()))).toBe(false);
+  expect(await wizyty()).toEqual(poKorekcie);
+  await page.evaluate(() => window.VildaShell.navigate('start'));
+  await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
+  expect(await start.evaluate(() => [document.getElementById('height').value, document.getElementById('ageMonths').value])).toEqual(['172.5', '10']);
+
+  // Zapis wymaga uprawnień PRO i jawnego otwarcia tej samej, już
+  // skorygowanej wizyty do edycji. DocPro nadal jest tą samą ramką.
+  await renewFictionalPlan(page);
+  await useSavedFixturePlan(start, docpro);
+  await start.waitForFunction(() => window.VildaHomeGabinet?.isAvailable());
+  await loadPatient(start, pid, 'restore');
+  await page.evaluate(() => window.VildaShell.navigate('docpro'));
+  await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible();
+  const potwierdzenie = docpro.locator('#professionalConfirmBtn');
+  if (await potwierdzenie.isVisible()) await potwierdzenie.click();
+  await expect(docpro.locator('html')).toHaveAttribute('data-docpro-visit-mode', 'edit', { timeout: 20_000 });
+  await expect.poll(() => docpro.evaluate(() => {
+    const akcja = window.VildaDataImportExport.getHomeVisitSaveAction();
+    return {
+      pacjent: akcja?.patientId, wizyta: akcja?.visitId, przyczyna: akcja?.reason,
+      zapis: window.parent.VildaShell.captureHomeVisitWriter(window)?.isCurrent(),
+    };
+  }), { timeout: 20_000 }).toEqual({ pacjent: pid, wizyta: poKorekcie[0].visitId, przyczyna: null, zapis: true });
+  await bezCofnieciaKorekty();
   expect(await docpro.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
   await page.waitForTimeout(1500);
   expect(await docpro.evaluate(async (id) => { const u = (await window.VildaVault.getPatient(id)).snapshots[0].payload.user; return [u.height, u.age, u.ageMonths, u.measuredAtISO]; }, pid),
     'dotąd zapis z DocPro: [172, 16, 11, "2026-07-10"] — poprawka cofnięta').toEqual([172.5, 16, 10, '2026-06-17']);
+
+  const poZapisie = await wizyty();
+  expect(poZapisie).toHaveLength(1);
+  expect(poZapisie[0].visitId).toBe(poKorekcie[0].visitId);
 
   // Powrót na Start niczego nie cofa (dotąd Start też wracał do 172 i 16/11).
   await page.evaluate(() => window.VildaShell.navigate('start'));

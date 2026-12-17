@@ -171,7 +171,7 @@ async function wpiszUA(ctx, { program = true } = {}) {
 async function powloka(page, opcje) {
   const { frame: start, ids } = await createFictionalVault(page,
     { shell: true, waitForAccountReadyBeforeReload: true }, pacjenci(opcje));
-  await useSavedFixturePlan(start);
+  await useSavedFixturePlan(page, start);
   return { start, ids };
 }
 
@@ -334,7 +334,9 @@ test('K6 ten sam pacjent: wartości wpisane w kalkulatorze GH i otwarta karta wr
   await expect(page).toHaveURL(/#\/docpro$/);
   const doc = await shellFrame(page, 'DocPro');
   await docproGotowe(doc, ids.a, MASA_A);
-  // Tryb edycji wraca, gdy powłoka doładuje w tle panel Start z otwartą wizytą — na wolnej maszynie trwa to dłużej niż domyślny limit asercji.
+  // Po F5 każdy dokument potwierdza PRO osobno. DocPro robi to w docproGotowe,
+  // a wznowienie edycji wymaga też powłoki i ukrytego Startu z otwartą wizytą.
+  await useSavedFixturePlan(page, await shellFrame(page));
   await expect(doc.locator('html')).toHaveAttribute('data-docpro-visit-mode', 'edit', { timeout: 60_000 });
   await expect(doc.locator('#therProg'), 'karta GH tego samego pacjenta wraca otwarta po F5').toBeVisible();
   expect(await otwarteKarty(doc), 'układ tego samego pacjenta wraca po F5').toContain('ghIgfTherapyCard');
