@@ -372,7 +372,9 @@ historii ma osobny limit pogłębienia o 2046 kroków. Pobieranie kończy się o
 po udowodnieniu pochodzenia. W dniu 2026-12-17 odległość od publikacji #1098
 do `audyt` osiągnęła poprzedni limit 254 kroków po pierwszym rodzicu. Sprawdzanie
 PR wymagało już dłuższej historii. Skrypt nie żąda pełnego klonu ani nie używa
-`--unshallow`. Brak dowodu po wyczerpaniu limitu zatrzymuje CI. Późniejszy krok wersji pozostaje bez dostępu do sieci.
+`--unshallow`. Jedno pobranie przez `git fetch` ma limit 90 s, polecenia lokalne 20 s.
+Brak dowodu po wyczerpaniu limitu zatrzymuje CI. Późniejszy krok wersji pozostaje
+bez dostępu do sieci.
 
 Poza zakresem skryptu (wypisuje je jako „Do decyzji”):
 

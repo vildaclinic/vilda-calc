@@ -8,7 +8,9 @@ import { readPublishedPrecachePin, verifyPublishedPrecacheHistory } from '../sup
 // as soon as ancestry is proved, with a separate bounded budget for each tip.
 const DEEPEN_STEPS = [2, 4, 8, 16, 32, 64, 128, 256, 512, 1024];
 function git(katalog, args) {
-  return execFileSync('git', args, { cwd: katalog, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 20_000 }).trim();
+  // A single deepening fetch can take more than 20 s on a busy runner.
+  const timeout = args[0] === 'fetch' ? 90_000 : 20_000;
+  return execFileSync('git', args, { cwd: katalog, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout }).trim();
 }
 
 export function preparePublishedPrecacheHistory({ katalog = process.cwd() } = {}) {
