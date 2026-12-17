@@ -1,362 +1,233 @@
 import { expect, test } from '@playwright/test';
+import { naDrugimProfilu } from '../support/synchronizacja-profili.mjs';
 
-// P-SYNC-WLASCICIEL — właściciel wersji w scalaniu synchronizacji na prawdziwym IndexedDB i prawdziwych Web Locks.
-//
-// Testy jednostkowe (tests/unit/sync-wlasciciel-wersji.test.mjs) idą na magazynie w pamięci. Tu ta sama droga
-// (mergeSyncPayload) w przeglądarce, z adapterem IndexedDB (odczyt wersji po kluczu, getSnapshotForUser) i fazą
-// przeniesień pod dwiema blokadami Web Locks:
-//   1. „Scal pacjentów” X → Y, potem ładunek drugiego urządzenia, które o scaleniu nie wie i zapisało x3 w X:
-//      X wraca tylko z x3, x1 i x2 zostają pod Y (tam nowsza rewizja). Na kodzie sprzed zmiany: X 3/3, Y licznik 5
-//      przy 3 wersjach;
-//   2. ładunek z poprawioną x1 (nowsza rewizja) pod X: x1 przechodzi spod Y pod X z poprawioną treścią, liczniki obu
-//      kart = liczba ich wersji. Na kodzie sprzed zmiany licznik Y zostawał 5 przy 4 wersjach.
-// Drugi test: delty na żywo po „Scal pacjentów” X → Y na innym urządzeniu — delta karty Y (wersje X w nowszej rewizji,
-// bez nagrobków), potem osobno delta nagrobka X. Ostatnia wersja X przechodzi pod Y, a pusta X znika (usunięcie
-// karty w IndexedDB kasuje wersje po indeksie karty — przeniesiona wersja jest już pod Y). Na 88f558c: Y 4/4, x2
-// usunięta razem z X.
-// Trzeci test (uwaga przeglądu końcowego do 4270ca1): przypięta wersja X i delta nagrobka z kartą Y — opis niżej.
-// Czwarty test (uwagi recenzentów do dd21d11): łańcuch „Scal pacjentów” X → Y → Z i poprawka x1 z drugiego urządzenia.
-// Piąty test (przegląd końcowy do 69e41d1): ten sam łańcuch i poprawka bieżącego pomiaru X (głowy) z nową chwilą zapisu,
-// jak okno „Edytuj pomiar” — bieżącą wersją Z zostaje głowa scalenia.
-// Przedostatni test (uwaga Codex P1 do #689): „zabierz” w dwóch kartach przeglądarki — opis przy teście.
-// Ostatni test (uwagi recenzentów do tej poprawki, P-SYNC-WLASCICIEL-2): „Scal pacjentów” Y → Z w drugiej karcie
-// między decyzją „zabierz” a fazą przeniesień — opis przy teście.
-//
-// Własne, fikcyjne konto sejfu w efemerycznym profilu przeglądarki; dane wyłącznie FIKCYJNE.
+// P-SYNC-WLASCICIEL. Wspólny punkt wyjścia to stan IndexedDB. Potem dwa
+// fikcyjne profile wykonują własne zapisy. Po eksporcie nie podmieniamy
+// kart ani wersji w podpisanym ładunku, z wyjątkiem jawnych prób odmowy.
 test.use({ serviceWorkers: 'block' });
 
 const HASLO = 'E2e#SyncWlasciciel!26aa';
 
-async function otworzSejf(page) {
+async function otworzSejf(page, userId) {
+  await page.route('https://**', route => route.abort());
   await page.addInitScript(() => {
-    try {
-      window.localStorage.setItem('vilda-terms-accepted-v1',
-        JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
-    } catch (_) { /* brak storage — pomiń */ }
+    localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
+    localStorage.setItem('vilda-sync-enabled-v1', 'false');
+    localStorage.setItem('vildaRetention', '0');
   });
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
-  await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
+  await page.evaluate(({ id, pw }) => id
+    ? window.VildaVault.unlockUser(id, pw)
+    : window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), { id: userId, pw: HASLO });
   await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
-  await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
-  await page.waitForTimeout(1200); // kaskady odtwarzania po starcie strony
+  await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady()
+    && !document.documentElement.classList.contains('vilda-auth-locked'));
+  expect(await page.evaluate(() => typeof navigator.locks?.request)).toBe('function');
 }
 
-test('scalanie synchronizacji nie zabiera wersji spod innej karty bez porównania (IndexedDB, Web Locks)', async ({ page }) => {
+// X, Y i Z to duplikaty Jana. W jest osobną, niezmienną kartą kontrolną.
+async function przygotuj(page) {
   await otworzSejf(page);
-  const wynik = await page.evaluate(async () => {
+  return page.evaluate(async () => {
     const V = window.VildaVault;
-    const czekaj = (ms) => new Promise((r) => { setTimeout(r, ms); });
-    const pomiar = (m) => ({ uid: `m-${m}`, ageMonths: m, ageYears: m / 12, height: 90 + m / 2, weight: 12 + m / 6 });
-    const rekord = (wieki) => ({
-      name: 'Testowy Jan',
-      user: { lastName: 'Testowy', firstName: 'Jan', sex: 'M', age: 5, ageMonths: 6, height: 110, weight: 19 },
-      advanced: { data: { measurements: wieki.map(pomiar) } },
+    const rekord = (wieki, imie = 'Jan') => ({
+      name: 'Testowy ' + imie,
+      user: { lastName: 'Testowy', firstName: imie, sex: 'M', age: 5, ageMonths: 6, height: 110, weight: 19 },
+      advanced: { data: { measurements: wieki.map(m => ({
+        uid: 'm-' + m, ageMonths: m, ageYears: m / 12, height: 90 + m / 2, weight: 12 + m / 6,
+      })) } },
     });
-    const zapisz = (wieki, patientId) => V.savePatient(rekord(wieki), patientId ? { patientId, dedup: false } : { dedup: false });
-    const kopia = (x) => JSON.parse(JSON.stringify(x));
-    const x = await zapisz([60]); await czekaj(5); const x2 = await zapisz([60, 66], x.patientId);
-    await czekaj(5);
-    const y = await zapisz([60]); await czekaj(5); await zapisz([60, 66], y.patientId);
-    const X = x.patientId, Y = y.patientId, x1 = x.snapshotId;
-    const p0 = kopia(await V.exportSyncPayload());
-    await czekaj(5);
-    await V.mergePatients(X, Y);
-    await czekaj(5);
-    const stan = async () => {
-      const lista = await V.listPatients(), o = {};
-      for (const [nazwa, id] of [['X', X], ['Y', Y]]) {
-        const e = lista.find((p) => p.patientId === id);
-        const p = e ? await V.getPatient(id) : null;
-        o[nazwa] = e ? { licznik: e.snapshotCount, wersje: p.snapshots.map((s) => s.snapshotId).sort() } : null;
-      }
-      return o;
+    const dwieWersje = async m => {
+      const first = await V.savePatient(rekord([m]), { dedup: false });
+      const second = await V.savePatient(rekord([m, m + 6]), { patientId: first.patientId, dedup: false });
+      return [first.patientId, first.snapshotId, second.snapshotId];
     };
-    // 1. Ładunek drugiego urządzenia: stan sprzed scalenia + nowa wersja x3 w X (nagrobek X przegrywa).
-    const teraz = new Date().toISOString();
-    const lad1 = kopia(p0);
-    const kartaX = lad1.patients.find((p) => p.patientId === X);
-    const x3 = `e2e-x3-${Math.random().toString(36).slice(2)}`;
-    kartaX.snapshots.push({ snapshotId: x3, savedAtISO: teraz, rev: 0, updatedAtISO: null, payload: rekord([60, 66, 72]) });
-    kartaX.lastSavedAtISO = teraz;
-    kartaX.snapshotCount = 3;
-    await V.mergeSyncPayload(lad1);
-    const po1 = await stan();
-    // 2. Ładunek z poprawioną x1 (rev 5) pod X — nowszy rekord przenosi x1 spod Y.
-    await czekaj(5);
-    const lad2 = kopia(await V.exportSyncPayload());
-    const kY = lad2.patients.find((p) => p.patientId === Y), kX = lad2.patients.find((p) => p.patientId === X);
-    const s1 = kY.snapshots.find((s) => s.snapshotId === x1);
-    kY.snapshots = kY.snapshots.filter((s) => s.snapshotId !== x1);
-    kX.snapshots.push(Object.assign({}, s1, { rev: 5, updatedAtISO: new Date().toISOString(), payload: rekord([61]) }));
-    await V.mergeSyncPayload(lad2);
-    const po2 = await stan();
-    const wx1 = (await V.getPatient(X)).snapshots.find((s) => s.snapshotId === x1);
-    return {
-      X, Y, x1, x2: x2.snapshotId, x3, po1, po2,
-      x1Wieki: wx1 ? wx1.payload.advanced.data.measurements.map((m) => m.ageMonths) : null,
-      locks: Boolean(navigator.locks && typeof navigator.locks.request === 'function'),
-    };
+    const [X, x1, x2] = await dwieWersje(60);
+    const [Y, y1, y2] = await dwieWersje(72);
+    const [Z, z1, z2] = await dwieWersje(84);
+    const { patientId: W } = await V.savePatient(rekord([49], 'Wanda'), { dedup: false });
+    return { X, x1, x2, Y, y1, y2, Z, z1, z2, W, userId: V.getCurrentUser().userId };
   });
+}
 
-  expect(wynik.locks, 'prawdziwe Web Locks').toBe(true);
-  expect(wynik.po1.X).toEqual({ licznik: 1, wersje: [wynik.x3] });
-  expect(wynik.po1.Y.licznik).toBe(5);
-  expect(wynik.po1.Y.wersje).toHaveLength(5);
-  expect(wynik.po1.Y.wersje).toEqual(expect.arrayContaining([wynik.x1, wynik.x2]));
-
-  expect(wynik.po2.X).toEqual({ licznik: 2, wersje: [wynik.x1, wynik.x3].sort() });
-  expect(wynik.po2.Y.licznik).toBe(4);
-  expect(wynik.po2.Y.wersje).toHaveLength(4);
-  expect(wynik.po2.Y.wersje).not.toContain(wynik.x1);
-  expect(wynik.x1Wieki, 'treść poprawki z ładunku').toEqual([61]);
+const stan = page => page.evaluate(async () => {
+  const V = window.VildaVault, karty = {};
+  for (const { patientId, snapshotCount } of await V.listPatients({ strict: true })) {
+    const { snapshots } = await V.getPatient(patientId);
+    karty[patientId] = {
+      licznik: snapshotCount,
+      wersje: snapshots.map(s => s.snapshotId).sort(),
+      pierwsza: snapshots[0].snapshotId,
+      glowa: (await V.getLatestSnapshot(patientId)).snapshotId,
+      historia: Object.fromEntries(snapshots.map(s => [s.snapshotId, {
+        imie: s.payload.user.firstName, data: s.savedAtISO, rev: s.rev || 0,
+        przypieta: Boolean(s.payload._pinned),
+        pomiary: s.payload.advanced.data.measurements.map(m => [m.ageMonths, m.height]),
+      }])),
+    };
+  }
+  return karty;
 });
+
+function sprawdzWersje(karta, wersje) {
+  expect(karta.licznik).toBe(wersje.length);
+  expect(karta.wersje).toHaveLength(wersje.length);
+  expect(karta.wersje).toEqual([...wersje].sort());
+  for (const w of Object.values(karta.historia)) expect(w.imie).toBe('Jan');
+}
+
+const scal = (page, z, doId) => page.evaluate(async ([a, b]) =>
+  (await window.VildaVault.mergePatients(a, b)).snapshotId, [z, doId]);
+
+const eksport = page => page.evaluate(() => window.VildaVault.exportSyncPayload());
+const zastosuj = (page, dane) => page.evaluate(p => window.VildaVault.mergeSyncPayload(p), dane);
+
+async function delta(page, id, nagrobek = false) {
+  const d = await page.evaluate(async ({ id, nagrobek }) => {
+    const V = window.VildaVault;
+    const pakiet = nagrobek ? await V.buildTombstoneDelta(id) : await V.buildPatientDelta(id);
+    const tresc = await V.decryptPayloadForCurrentUser(pakiet.iv, pakiet.data);
+    return { pakiet, tresc };
+  }, { id, nagrobek });
+  expect(d.tresc.patientRecordProof).toMatchObject({ version: 1, kind: 'delta' });
+  return d;
+}
+
+const przyjmij = (page, { pakiet }) => page.evaluate(async packet => {
+  const V = window.VildaVault, { slotId } = await V.getSyncMaterial();
+  return V.applyEncryptedDelta(packet, { slotId, epoch: 0, eid: packet.eid });
+}, pakiet);
+
+const popraw = (page, id, wersja, pomiary) => page.evaluate(async ({ id, wersja, pomiary }) => {
+  const V = window.VildaVault;
+  const { snapshots } = await V.getPatient(id);
+  const { payload } = snapshots.find(s => s.snapshotId === wersja);
+  payload.advanced.data.measurements = pomiary.map(([m, h]) =>
+    ({ uid: 'm-' + m, ageMonths: m, ageYears: m / 12, height: h, weight: 12 + m / 6 }));
+  await V.updateSnapshotPayload(id, wersja, payload, { preserveSavedAt: false });
+}, { id, wersja, pomiary });
+
+test('scalanie synchronizacji nie zabiera wersji spod innej karty bez porównania (IndexedDB, Web Locks)', async ({ page }) => {
+  const { X, Y, W, x1, x2, y1, y2 } = await przygotuj(page);
+  const przed = await stan(page);
+  await naDrugimProfilu(page, HASLO, async drugi => {
+    expect(await stan(drugi)).toEqual(przed);
+    const ym = await scal(page, X, Y);
+    const polaczone = await stan(page);
+    expect(polaczone[X]).toBeUndefined();
+    const x3 = await drugi.evaluate(async id => {
+      const V = window.VildaVault;
+      const { payload } = await V.getLatestSnapshot(id);
+      payload.advanced.data.measurements.push({ uid: 'm-72', ageMonths: 72, ageYears: 6, height: 126, weight: 24 });
+      return (await V.savePatient(payload, { patientId: id, dedup: false })).snapshotId;
+    }, X);
+    const dane = await eksport(drugi);
+    expect(dane.patientRecordProof.kind).toBe('full');
+    for (const kod of ['PATIENT_RECORD_INVALID', 'PATIENT_RECORD_UPDATE_REQUIRED']) {
+      const proba = structuredClone(dane);
+      if (kod === 'PATIENT_RECORD_INVALID') proba.patients.find(p => p.patientId === X).snapshots[0].payload.user.weight = 37;
+      else delete proba.patientRecordProof;
+      const odmowa = await page.evaluate(p => window.VildaVault.mergeSyncPayload(p).then(() => null, e => e.code), proba);
+      expect(odmowa).toBe(kod);
+      expect(await stan(page)).toEqual(polaczone);
+    }
+    await zastosuj(page, dane);
+    const po1 = await stan(page);
+    sprawdzWersje(po1[X], [x3]);
+    sprawdzWersje(po1[Y], [x1, x2, y1, y2, ym]);
+    expect(po1[W]).toEqual(przed[W]);
+
+    // Pięć faktycznych korekt podnosi rewizję, ale nie datę przypisania.
+    // Nowsza treść trafia do x1 w Y, a wcześniejszy właściciel jej nie przejmuje.
+    for (const m of [62, 63, 64, 65, 61]) await popraw(drugi, X, x1, [[m, 90 + m / 2]]);
+    expect((await stan(drugi))[X].historia[x1].rev).toBe(5);
+    for (const [od, doProfilu] of [[drugi, page], [page, drugi], [drugi, page]]) {
+      await zastosuj(doProfilu, await eksport(od));
+      const po2 = await stan(doProfilu);
+      sprawdzWersje(po2[X], [x3]);
+      sprawdzWersje(po2[Y], [x1, x2, y1, y2, ym]);
+      expect(po2[Y].historia[x1].pomiary).toEqual([[61, 120.5]]);
+      expect(po2[Y].historia[x1].data).toBe(przed[X].historia[x1].data);
+      expect(po2[W]).toEqual(przed[W]);
+    }
+  });
+});
+
+async function przeslijScalenie(page, przypnij) {
+  const { X, Y, Z, W, x1, x2, y1, y2 } = await przygotuj(page);
+  const przed = await stan(page);
+  const { ym, karta, nagrobek } = await naDrugimProfilu(page, HASLO, async drugi => {
+    const ym = await scal(drugi, X, Y);
+    return { ym, karta: await delta(drugi, Y), nagrobek: await delta(drugi, X, true) };
+  });
+  if (przypnij) await page.evaluate(({ X, x2 }) => window.VildaVault.setSnapshotPinned(X, x2, true), { X, x2 });
+  expect(karta.tresc.patients.map(p => p.patientId)).toEqual([Y]);
+  expect(nagrobek.tresc.patients.map(p => p.patientId)).toEqual([Y]);
+  expect(nagrobek.tresc.tombstones.map(t => t.patientId)).toEqual([X]);
+  // Obydwie delty zawierają kartę Y, po której X staje się pusta.
+  // W obu kolejnościach X znika dokładnie raz, a ponowienie nie może
+  // usunąć ani zmienić przypisania którejkolwiek wersji.
+  const sprawdzKolejnosc = async (odbiorca, pierwsza, druga) => {
+    for (const [pakiet, usuniete] of [[pierwsza, 1], [druga, 0]]) {
+      const wynik = await przyjmij(odbiorca, pakiet);
+      expect(wynik.deletedPatientCount).toBe(usuniete);
+      const po = await stan(odbiorca);
+      expect(po[X]).toBeUndefined();
+      sprawdzWersje(po[Y], [x1, x2, y1, y2, ym]);
+      expect(po[Y].historia[x2].przypieta).toBe(przypnij);
+      expect(po[W]).toEqual(przed[W]);
+      expect(po[Z]).toEqual(przed[Z]);
+      const wKoszu = await odbiorca.evaluate(async id =>
+        (await window.VildaVault.listTrashedSnapshots()).some(s => s.snapshotId === id), x2);
+      expect(wKoszu).toBe(false);
+    }
+  };
+  await naDrugimProfilu(page, HASLO, drugi => sprawdzKolejnosc(drugi, nagrobek, karta));
+  await sprawdzKolejnosc(page, karta, nagrobek);
+}
 
 test('delta karty celu „Scal pacjentów”, potem osobna delta nagrobka: żadna wersja scalonej karty nie ginie (IndexedDB)', async ({ page }) => {
-  await otworzSejf(page);
-  const wynik = await page.evaluate(async () => {
-    const V = window.VildaVault;
-    const czekaj = (ms) => new Promise((r) => { setTimeout(r, ms); });
-    const pomiar = (m) => ({ uid: `m-${m}`, ageMonths: m, ageYears: m / 12, height: 90 + m / 2, weight: 12 + m / 6 });
-    const rekord = (wieki) => ({
-      name: 'Testowy Jan',
-      user: { lastName: 'Testowy', firstName: 'Jan', sex: 'M', age: 5, ageMonths: 6, height: 110, weight: 19 },
-      advanced: { data: { measurements: wieki.map(pomiar) } },
-    });
-    const zapisz = (wieki, patientId) => V.savePatient(rekord(wieki), patientId ? { patientId, dedup: false } : { dedup: false });
-    const kopia = (x) => JSON.parse(JSON.stringify(x));
-    const x = await zapisz([60]); await czekaj(5); const x2 = await zapisz([60, 66], x.patientId);
-    await czekaj(5);
-    const y = await zapisz([60]); await czekaj(5); await zapisz([60, 66], y.patientId);
-    const X = x.patientId, Y = y.patientId;
-    const p0 = kopia(await V.exportSyncPayload());
-    await czekaj(5);
-    // Delta karty Y z urządzenia, które zrobiło „Scal pacjentów” X → Y: wersje X pod Y w rewizji podbitej przy scaleniu,
-    // nowa wersja ym, bez nagrobków (jak buildPatientDelta).
-    const teraz = new Date().toISOString();
-    const kX = p0.patients.find((p) => p.patientId === X), kY = kopia(p0.patients.find((p) => p.patientId === Y));
-    kX.snapshots.forEach((s) => { kY.snapshots.push(Object.assign({}, s, { rev: (s.rev || 0) + 1 })); });
-    const ym = `e2e-ym-${Math.random().toString(36).slice(2)}`;
-    kY.snapshots.push({ snapshotId: ym, savedAtISO: teraz, rev: 0, updatedAtISO: null, payload: rekord([60, 66]) });
-    kY.lastSavedAtISO = teraz;
-    kY.snapshotCount = kY.snapshots.length;
-    await V.mergeSyncPayload({ schemaVersion: p0.schemaVersion, patients: [kY], tombstones: [] });
-    await czekaj(5);
-    // Potem osobna delta nagrobka X (jak buildTombstoneDelta).
-    await V.mergeSyncPayload({ schemaVersion: p0.schemaVersion, patients: [], tombstones: [{ patientId: X, deletedAtISO: new Date().toISOString() }] });
-    const lista = await V.listPatients();
-    const eY = lista.find((p) => p.patientId === Y);
-    const pY = await V.getPatient(Y);
-    return {
-      x1: x.snapshotId, x2: x2.snapshotId, ym,
-      jestX: lista.some((p) => p.patientId === X),
-      licznikY: eY ? eY.snapshotCount : null,
-      wersjeY: pY ? pY.snapshots.map((s) => s.snapshotId) : [],
-    };
-  });
-
-  expect(wynik.jestX, 'karta X znika (nagrobek)').toBe(false);
-  expect(wynik.wersjeY).toHaveLength(5);
-  expect(wynik.wersjeY).toEqual(expect.arrayContaining([wynik.x1, wynik.x2, wynik.ym]));
-  expect(wynik.licznikY).toBe(5);
+  await przeslijScalenie(page, false);
 });
 
-// Uwaga przeglądu końcowego do 4270ca1: na tym urządzeniu (B) przypięcie najnowszej wersji x2 karty X — zwykła
-// operacja historii wersji, bez zmiany chwili zapisu karty — a w tym czasie na A „Scal pacjentów” X → Y. B dostaje
-// deltę karty Y, potem deltę nagrobka X. Od tej zmiany delta nagrobka z urządzenia scalającego niesie też kartę Y
-// (buildTombstoneDelta): X jest wtedy w zbiorze N, a przypięta x2 przechodzi pod Y z przypięciem. Na 4270ca1 (delta
-// nagrobka bez karty) x2 zostawała przy X i znikała razem z nią — wersjeY 4, x2 ani w Y, ani w koszu. Na końcu ta sama
-// strona wykonuje prawdziwe „Scal pacjentów” P → Q na IndexedDB i sprawdza, że jej delta nagrobka P niesie kartę Q.
 test('przypięta x2 w X, delta Y, potem delta nagrobka X z kartą Y: x2 pod Y z przypięciem; nadawca dołącza kartę celu (IndexedDB)', async ({ page }) => {
-  await otworzSejf(page);
-  const wynik = await page.evaluate(async () => {
-    const V = window.VildaVault;
-    const czekaj = (ms) => new Promise((r) => { setTimeout(r, ms); });
-    const pomiar = (m) => ({ uid: `m-${m}`, ageMonths: m, ageYears: m / 12, height: 90 + m / 2, weight: 12 + m / 6 });
-    const rekord = (wieki) => ({
-      name: 'Testowy Jan',
-      user: { lastName: 'Testowy', firstName: 'Jan', sex: 'M', age: 5, ageMonths: 6, height: 110, weight: 19 },
-      advanced: { data: { measurements: wieki.map(pomiar) } },
-    });
-    const zapisz = (wieki, patientId) => V.savePatient(rekord(wieki), patientId ? { patientId, dedup: false } : { dedup: false });
-    const kopia = (x) => JSON.parse(JSON.stringify(x));
-    const x = await zapisz([60]); await czekaj(5); const x2 = await zapisz([60, 66], x.patientId);
-    await czekaj(5);
-    const y = await zapisz([60]); await czekaj(5); await zapisz([60, 66], y.patientId);
-    const X = x.patientId, Y = y.patientId;
-    const p0 = kopia(await V.exportSyncPayload());
-    await czekaj(5);
-    await V.setSnapshotPinned(X, x2.snapshotId, true);
-    await czekaj(5);
-    // Delty urządzenia A po „Scal pacjentów” X → Y: karta Y (wersje X w rewizji podbitej przy scaleniu, nowa ym), potem
-    // nagrobek X razem z kartą Y (jak buildTombstoneDelta po scaleniu).
-    const teraz = new Date().toISOString();
-    const kX = p0.patients.find((p) => p.patientId === X), kY = kopia(p0.patients.find((p) => p.patientId === Y));
-    kX.snapshots.forEach((s) => { kY.snapshots.push(Object.assign({}, s, { rev: (s.rev || 0) + 1 })); });
-    const ym = `e2e-ym-${Math.random().toString(36).slice(2)}`;
-    kY.snapshots.push({ snapshotId: ym, savedAtISO: teraz, rev: 0, updatedAtISO: null, payload: rekord([60, 66]) });
-    kY.lastSavedAtISO = teraz;
-    kY.snapshotCount = kY.snapshots.length;
-    await V.mergeSyncPayload({ schemaVersion: p0.schemaVersion, patients: [kopia(kY)], tombstones: [] });
-    await czekaj(5);
-    const r2 = await V.mergeSyncPayload({ schemaVersion: p0.schemaVersion, patients: [kopia(kY)], tombstones: [{ patientId: X, deletedAtISO: new Date().toISOString() }] });
-    const lista = await V.listPatients();
-    const pY = await V.getPatient(Y);
-    const sx2 = pY ? pY.snapshots.find((s) => s.snapshotId === x2.snapshotId) : null;
-    const kosz = await V.listTrashedSnapshots();
-    // Nadawca: prawdziwe „Scal pacjentów” P → Q i delta nagrobka P.
-    const pp = await zapisz([48]); await czekaj(5);
-    const qq = await zapisz([50]);
-    await V.mergePatients(pp.patientId, qq.patientId);
-    const z = await V.buildTombstoneDelta(pp.patientId);
-    const d = await V.decryptPayloadForCurrentUser(z.iv, z.data);
-    return {
-      jestX: lista.some((p) => p.patientId === X),
-      wersjeY: pY ? pY.snapshots.map((s) => s.snapshotId) : [],
-      licznikY: (lista.find((p) => p.patientId === Y) || {}).snapshotCount,
-      x2wY: Boolean(sx2), x2Przypieta: Boolean(sx2 && sx2.payload && sx2.payload._pinned),
-      x2wKoszu: kosz.some((e) => e.snapshotId === x2.snapshotId),
-      x1: x.snapshotId, ym, deletedPatientCount: r2.deletedPatientCount,
-      deltaNagrobka: { karty: d.patients.map((p) => p.patientId), nagrobki: d.tombstones.map((t) => t.patientId), Q: qq.patientId, P: pp.patientId },
-    };
-  });
-
-  expect(wynik.jestX, 'karta X znika (nagrobek)').toBe(false);
-  expect(wynik.wersjeY).toHaveLength(5);
-  expect(wynik.wersjeY).toEqual(expect.arrayContaining([wynik.x1, wynik.ym]));
-  expect(wynik.x2wY, 'przypięta x2 pod Y').toBe(true);
-  expect(wynik.x2Przypieta, 'przypięcie z tego urządzenia zachowane').toBe(true);
-  expect(wynik.x2wKoszu).toBe(false);
-  expect(wynik.licznikY).toBe(5);
-  expect(wynik.deletedPatientCount).toBe(1);
-  expect(wynik.deltaNagrobka.karty).toEqual([wynik.deltaNagrobka.Q]);
-  expect(wynik.deltaNagrobka.nagrobki).toEqual([wynik.deltaNagrobka.P]);
+  await przeslijScalenie(page, true);
 });
 
-// Uwagi recenzentów do dd21d11: „Scal pacjentów” X → Y, potem Y → Z na tym urządzeniu (x1 pod Z z rev 2, treść bez
-// zmian), a z drugiego urządzenia, które o scaleniach nie wiedziało, przychodzi karta X z poprawioną x1 (rev 1, nowa
-// chwila zapisu, późniejsza chwila zmiany). Rekord x1 pod Z jest nowszy (rev 2), więc x1 zostaje pod Z, ale jego treść
-// jest starsza: faza przeniesień, pod blokadami Web Locks obu kart, wpisuje do x1 pod Z poprawkę z ładunku (decyzja
-// „treść”, Bsw_poprawTresc; odczyt wersji po kluczu w IndexedDB). Na dd21d11 x1 zostawał z 60 mies. (poprawka ginęła).
-// Przegląd końcowy do 69e41d1: x1 z chwilą zapisu poprawki (późniejszą niż głowa scalenia) stawała się bieżącą wersją
-// Z; teraz chwila zapisu x1 pod Z bez zmian (Z wygrała przypisanie), bieżąca wersja Z = głowa scalenia.
+async function sprawdzKorekte(page, biezacy) {
+  const { X, Y, Z, W, x1, x2, y1, y2, z1, z2 } = await przygotuj(page);
+  const przed = await stan(page);
+  const wersja = biezacy ? x2 : x1;
+  const zmiana = biezacy ? [[60, 120], [66, 124]] : [[61, 120.5]];
+  await naDrugimProfilu(page, HASLO, async drugi => {
+    const ym = await scal(page, X, Y);
+    const zm = await scal(page, Y, Z);
+    const glowa = (await stan(page))[Z].historia[zm];
+    expect(glowa.pomiary).toEqual([[60, 120], [66, 123], [72, 126], [78, 129], [84, 132], [90, 135]]);
+    await popraw(drugi, X, wersja, zmiana);
+    const wynik = await przyjmij(page, await delta(drugi, X));
+    const po = await stan(page);
+    expect(wynik.addedPatientCount).toBe(0);
+    expect(po[X]).toBeUndefined();
+    expect(po[Y]).toBeUndefined();
+    sprawdzWersje(po[Z], [x1, x2, y1, y2, ym, z1, z2, zm]);
+    expect(po[Z].historia[wersja].pomiary).toEqual(zmiana);
+    expect(po[Z].historia[wersja].rev).toBe(2);
+    expect(po[Z].historia[wersja].data).toBe(przed[X].historia[wersja].data);
+    expect(po[Z].glowa).toBe(zm);
+    expect(po[Z].pierwsza).toBe(zm);
+    expect(po[Z].historia[zm]).toEqual(glowa);
+    expect(po[W]).toEqual(przed[W]);
+  });
+}
+
 test('łańcuch „Scal pacjentów” X → Y → Z, poprawka x1 w X z drugiego urządzenia: x1 pod Z z poprawką (IndexedDB)', async ({ page }) => {
-  await otworzSejf(page);
-  const wynik = await page.evaluate(async () => {
-    const V = window.VildaVault;
-    const czekaj = (ms) => new Promise((r) => { setTimeout(r, ms); });
-    const pomiar = (m) => ({ uid: `m-${m}`, ageMonths: m, ageYears: m / 12, height: 90 + m / 2, weight: 12 + m / 6 });
-    const rekord = (wieki) => ({
-      name: 'Testowy Jan',
-      user: { lastName: 'Testowy', firstName: 'Jan', sex: 'M', age: 5, ageMonths: 6, height: 110, weight: 19 },
-      advanced: { data: { measurements: wieki.map(pomiar) } },
-    });
-    const zapisz = (wieki, patientId) => V.savePatient(rekord(wieki), patientId ? { patientId, dedup: false } : { dedup: false });
-    const kopia = (x) => JSON.parse(JSON.stringify(x));
-    const karta = async () => { const a = await zapisz([60]); await czekaj(5); await zapisz([60, 66], a.patientId); await czekaj(5); return a; };
-    const x = await karta(), y = await karta(), z = await karta();
-    const X = x.patientId, Y = y.patientId, Z = z.patientId, x1 = x.snapshotId;
-    const p0 = kopia(await V.exportSyncPayload());
-    await V.mergePatients(X, Y);
-    await czekaj(5);
-    const zm = (await V.mergePatients(Y, Z)).snapshotId;
-    const x1Przed = (await V.getPatient(Z)).snapshots.find((s) => s.snapshotId === x1);
-    await czekaj(5);
-    // Delta karty X z drugiego urządzenia: x1 poprawiona (61 mies.) z nową chwilą zapisu.
-    const teraz = new Date().toISOString();
-    const kX = kopia(p0.patients.find((p) => p.patientId === X));
-    kX.snapshots = kX.snapshots.map((s) => (s.snapshotId === x1
-      ? Object.assign({}, s, { rev: 1, updatedAtISO: teraz, savedAtISO: teraz, payload: rekord([61]) }) : s));
-    kX.lastSavedAtISO = teraz;
-    const wynikScalania = await V.mergeSyncPayload({ schemaVersion: p0.schemaVersion, patients: [kX], tombstones: [] });
-    const lista = await V.listPatients();
-    const pZ = await V.getPatient(Z);
-    const s1 = pZ.snapshots.find((s) => s.snapshotId === x1);
-    return {
-      jestX: lista.some((p) => p.patientId === X),
-      licznikZ: (lista.find((p) => p.patientId === Z) || {}).snapshotCount,
-      wersjeZ: pZ.snapshots.length,
-      x1Wieki: s1 ? s1.payload.advanced.data.measurements.map((m) => m.ageMonths) : null,
-      x1Rev: s1 ? s1.rev : null,
-      x1ZapisBezZmian: Boolean(s1 && s1.savedAtISO === x1Przed.savedAtISO),
-      glowaZ: pZ.snapshots[0].snapshotId === zm && (await V.getLatestSnapshot(Z)).snapshotId === zm,
-      dodaneKarty: wynikScalania.addedPatientCount,
-      locks: Boolean(navigator.locks && typeof navigator.locks.request === 'function'),
-    };
-  });
-
-  expect(wynik.locks, 'prawdziwe Web Locks').toBe(true);
-  expect(wynik.jestX, 'karta X nie wraca (x1 zostaje pod Z — nowszy rekord)').toBe(false);
-  expect(wynik.x1Wieki, 'treść poprawki z drugiego urządzenia').toEqual([61]);
-  expect(wynik.x1Rev, 'rev wyższa z dwóch').toBe(2);
-  expect(wynik.x1ZapisBezZmian, 'chwila zapisu x1 pod Z (miejsce w historii) bez zmian').toBe(true);
-  expect(wynik.glowaZ, 'bieżąca wersja Z = głowa scalenia').toBe(true);
-  // Z: z1, z2, zm + wersje Y po pierwszym scaleniu (y1, y2, x1, x2, ym)
-  expect(wynik.wersjeZ).toBe(8);
-  expect(wynik.licznikZ).toBe(8);
-  expect(wynik.dodaneKarty).toBe(0);
+  await sprawdzKorekte(page, false);
 });
 
-// Przegląd końcowy do 69e41d1 (waga wysoka): trzy duplikaty X [60, 66], Y [72, 78], Z [84, 90]; „Scal pacjentów”
-// X → Y, potem Y → Z — głowa Z ma 6 pomiarów. Z drugiego urządzenia, które o scaleniach nie wiedziało, przychodzi karta
-// X z poprawionym bieżącym pomiarem (głowa x2: 66 mies. 123 → 124 cm, rev 1, nowa chwila zapisu — jak okno „Edytuj
-// pomiar”). x2 zostaje pod Z (rekord pod Z nowszy: rev 2), przyjmuje treść poprawki (decyzja „treść”, faza przeniesień
-// pod blokadami Web Locks), ale nie jej chwilę zapisu. Na 69e41d1 x2 stawała się bieżącą wersją Z („60:120,66:124” —
-// bez pomiarów Y i Z).
 test('łańcuch „Scal pacjentów” X → Y → Z, poprawka bieżącego pomiaru X z drugiego urządzenia: bieżąca wersja Z = głowa scalenia (IndexedDB)', async ({ page }) => {
-  await otworzSejf(page);
-  const wynik = await page.evaluate(async () => {
-    const V = window.VildaVault;
-    const czekaj = (ms) => new Promise((r) => { setTimeout(r, ms); });
-    const pomiar = (m) => ({ uid: `m-${m}`, ageMonths: m, ageYears: m / 12, height: 90 + m / 2, weight: 12 + m / 6 });
-    const rekord = (wieki) => ({
-      name: 'Testowy Jan',
-      user: { lastName: 'Testowy', firstName: 'Jan', sex: 'M', age: 5, ageMonths: 6, height: 110, weight: 19 },
-      advanced: { data: { measurements: wieki.map(pomiar) } },
-    });
-    const zapisz = (wieki, patientId) => V.savePatient(rekord(wieki), patientId ? { patientId, dedup: false } : { dedup: false });
-    const kopia = (x) => JSON.parse(JSON.stringify(x));
-    const karta = async (a, b) => {
-      const p = await zapisz([a]); await czekaj(5);
-      const q = await zapisz([a, b], p.patientId); await czekaj(5);
-      return { id: p.patientId, glowa: q.snapshotId };
-    };
-    const pomiary = (s) => s.payload.advanced.data.measurements.map((m) => `${m.ageMonths}:${m.height}`).join(',');
-    const x = await karta(60, 66), y = await karta(72, 78), z = await karta(84, 90);
-    const p0 = kopia(await V.exportSyncPayload());
-    const x2Zapis = p0.patients.find((p) => p.patientId === x.id).snapshots.find((s) => s.snapshotId === x.glowa).savedAtISO;
-    await V.mergePatients(x.id, y.id); await czekaj(5);
-    const zm = (await V.mergePatients(y.id, z.id)).snapshotId; await czekaj(5);
-    const przed = await V.getLatestSnapshot(z.id);
-    const teraz = new Date().toISOString();
-    const kX = kopia(p0.patients.find((p) => p.patientId === x.id));
-    kX.snapshots = kX.snapshots.map((s) => {
-      if (s.snapshotId !== x.glowa) return s;
-      const pl = kopia(s.payload);
-      pl.advanced.data.measurements[1].height = 124;
-      return Object.assign({}, s, { rev: 1, updatedAtISO: teraz, savedAtISO: teraz, payload: pl });
-    });
-    kX.lastSavedAtISO = teraz;
-    const wynikScalania = await V.mergeSyncPayload({ schemaVersion: p0.schemaVersion, patients: [kX], tombstones: [] });
-    const po = await V.getLatestSnapshot(z.id);
-    const pZ = await V.getPatient(z.id);
-    const x2 = pZ.snapshots.find((s) => s.snapshotId === x.glowa);
-    return {
-      przed: pomiary(przed), po: pomiary(po), glowaPoToZm: po.snapshotId === zm, pierwszaToZm: pZ.snapshots[0].snapshotId === zm,
-      x2: x2 ? pomiary(x2) : null, x2ZapisBezZmian: Boolean(x2 && x2.savedAtISO === x2Zapis),
-      jestX: (await V.listPatients()).some((p) => p.patientId === x.id), dodaneKarty: wynikScalania.addedPatientCount,
-    };
-  });
-
-  expect(wynik.przed).toBe('60:120,66:123,72:126,78:129,84:132,90:135');
-  expect(wynik.po, 'bieżące pomiary Z bez zmian').toBe(wynik.przed);
-  expect(wynik.glowaPoToZm, 'getLatestSnapshot(Z) = głowa scalenia').toBe(true);
-  expect(wynik.pierwszaToZm, 'getPatient(Z).snapshots[0] = głowa scalenia').toBe(true);
-  expect(wynik.x2, 'x2 pod Z z poprawką z drugiego urządzenia').toBe('60:120,66:124');
-  expect(wynik.x2ZapisBezZmian, 'chwila zapisu x2 — miejsce w historii sprzed scaleń').toBe(true);
-  expect(wynik.jestX).toBe(false);
-  expect(wynik.dodaneKarty).toBe(0);
+  await sprawdzKorekte(page, true);
 });
 
 // Uwaga recenzji gałęzi 44ba49f7 (U2): po „Scal pacjentów” X → Y integracja wysyła prawie jednocześnie dwie delty przez
@@ -440,245 +311,117 @@ test('„Scal pacjentów” z deltą Y 30–60 tys. znaków: serwer dostaje i de
   expect(ladunki.filter((l) => !l.nagrobki.length && l.karty.includes(wynik.Y)), 'delta karty Y doszła do serwera').toHaveLength(1);
 });
 
-// Uwaga Codex P1 do #689: wersja spod karty z wygrywającym nagrobkiem („zabierz”) w dwóch kartach przeglądarki,
-// na prawdziwym IndexedDB i prawdziwych Web Locks. Karta B poprawia x1 w X (updateSnapshotPayload, blokada
-// `vilda-save-pat:X`) i stoi między odczytem x1 a zapisem — wstrzymana na szyfrowaniu treści (VildaCrypto.encryptString
-// tej karty), więc trzyma blokadę X. Karta A scala ładunek urządzenia, które zrobiło „Scal pacjentów” X → Y: Y z x1 i x2
-// w rewizji podbitej przy scaleniu, nowa ym i nagrobek X późniejszy niż ostatni zapis X (X w zbiorze N). Dotąd A
-// przenosiła x1 pod Y od razu, pod samą blokadą Y; poprawka B zapisywała x1 z powrotem pod X, a usunięcie X kasowało
-// ją razem z kartą (IndexedDB usuwa wersje po indeksie karty): Y licznik 5 przy 4 wersjach, x1 nigdzie. Teraz A
-// przenosi x1 w fazie przeniesień, pod blokadami X i Y, na świeżym odczycie — x1 pod Y z poprawką (61).
-// [CZERWONY na 32b6557: x1 pod Y już w trakcie poprawki B, na końcu x1 nigdzie, Y 5/4]. Dane FIKCYJNE.
+// PR #689. Dwa dokumenty jednego profilu, dodatkowo niezależne urządzenie
+// nadawcy. Bramki synchronizujemy z Web Locks, a nie z nazwą szyfratora.
+async function dwieKarty(page, context) {
+  const dane = await przygotuj(page);
+  const { X, Y, userId } = dane;
+  const przed = await stan(page);
+  const { ym, ladunek } = await naDrugimProfilu(page, HASLO, async drugi => {
+    const ym = await scal(drugi, X, Y);
+    return { ym, ladunek: (await delta(drugi, X, true)).tresc };
+  });
+  expect(ladunek.tombstones.map(row => row.patientId)).toEqual([X]);
+  expect(ladunek.patients.map(row => row.patientId)).toEqual([Y]);
+  const b = await context.newPage();
+  await otworzSejf(b, userId);
+  expect(await stan(b)).toEqual(przed);
+  return { ...dane, b, ym, ladunek, przed };
+}
+
+async function rozpocznijScalanie(page, ladunek, przedPrzeniesieniem) {
+  // Podczas przenoszenia z X do Y najpierw wykonywany jest krok Y.
+  // W drugim teście kolejna próba zdobycia blokady X lub Y zatrzyma
+  // synchronizację przed fazą przeniesień, już po zwolnieniu blokady Y.
+  await page.evaluate(({ dane, zatrzymaj }) => {
+    const X = 'vilda-save-pat:' + dane.tombstones[0].patientId;
+    const Y = 'vilda-save-pat:' + dane.patients[0].patientId;
+    const locks = navigator.locks, request = locks.request.bind(locks);
+    let krokY = false, gotowe;
+    const punkt = new Promise(resolve => { gotowe = resolve; });
+    if (zatrzymaj) {
+      const pauza = new Promise(resolve => { window.__wznow = resolve; });
+      locks.request = async (name, ...args) => {
+        if (krokY && (name === X || name === Y)) {
+          locks.request = request;
+          gotowe();
+          await pauza;
+        }
+        if (name === Y) krokY = true;
+        return request(name, ...args);
+      };
+    }
+    const opcje = zatrzymaj ? {} : { onLockWait: () => { window.__czeka = true; gotowe(); } };
+    window.__sync = window.VildaVault.mergeSyncPayload(dane, opcje);
+    // Odmowa lub zbyt wczesne zakończenie ma od razu trafić do testu.
+    return Promise.race([punkt, window.__sync.then(() => { throw Error('Scalanie nie czekało na blokadę'); })]);
+  }, { dane: ladunek, zatrzymaj: przedPrzeniesieniem });
+}
+
 test('„zabierz” czeka na poprawkę x1 w drugiej karcie (blokada X): x1 pod Y z poprawką, nic nie ginie (IndexedDB, Web Locks, dwie karty)', async ({ page, context }) => {
   test.setTimeout(90_000);
-  await page.addInitScript(() => {
-    try {
-      window.localStorage.setItem('vilda-terms-accepted-v1',
-        JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
-    } catch (_) { /* brak storage — pomiń */ }
-  });
-  await page.goto('/index.html', { waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault));
-  const { userId } = await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
-  await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
-  await page.waitForTimeout(1200);
-
-  const dane = await page.evaluate(async () => {
+  const { b, ladunek, przed, X, x1, x2, Y, y1, y2, ym, Z, W } = await dwieKarty(page, context);
+  await b.evaluate(async ({ X, x1 }) => {
     const V = window.VildaVault;
-    const czekaj = (ms) => new Promise((r) => { setTimeout(r, ms); });
-    const pomiar = (m) => ({ uid: `m-${m}`, ageMonths: m, ageYears: m / 12, height: 90 + m / 2, weight: 12 + m / 6 });
-    const rekord = (wieki) => ({
-      name: 'Testowy Jan',
-      user: { lastName: 'Testowy', firstName: 'Jan', sex: 'M', age: 5, ageMonths: 6, height: 110, weight: 19 },
-      advanced: { data: { measurements: wieki.map(pomiar) } },
-    });
-    const zapisz = (wieki, patientId) => V.savePatient(rekord(wieki), patientId ? { patientId, dedup: false } : { dedup: false });
-    const kopia = (x) => JSON.parse(JSON.stringify(x));
-    const x = await zapisz([60]); await czekaj(5); const x2 = await zapisz([60, 66], x.patientId);
-    await czekaj(5);
-    const y = await zapisz([60]); await czekaj(5); await zapisz([60, 66], y.patientId);
-    const X = x.patientId, Y = y.patientId;
-    const p0 = kopia(await V.exportSyncPayload());
-    await czekaj(5);
-    // Ładunek urządzenia po „Scal pacjentów” X → Y: wersje X pod Y (rev + 1), nowa głowa ym, nagrobek X.
-    const teraz = new Date().toISOString();
-    const kX = p0.patients.find((p) => p.patientId === X), kY = kopia(p0.patients.find((p) => p.patientId === Y));
-    kX.snapshots.forEach((s) => { kY.snapshots.push(Object.assign({}, s, { rev: (s.rev || 0) + 1 })); });
-    const ym = `e2e-ym-${Math.random().toString(36).slice(2)}`;
-    kY.snapshots.push({ snapshotId: ym, savedAtISO: teraz, rev: 0, updatedAtISO: null, payload: rekord([60, 66]) });
-    kY.lastSavedAtISO = teraz;
-    kY.snapshotCount = kY.snapshots.length;
-    window.__ladunek = { schemaVersion: p0.schemaVersion, patients: [kY], tombstones: [{ patientId: X, deletedAtISO: teraz }] };
-    return { X, Y, x1: x.snapshotId, x2: x2.snapshotId, ym };
-  });
-
-  // Karta B: to samo konto, poprawka x1 w X wstrzymana po odczycie x1 (na szyfrowaniu treści), z blokadą X.
-  const b = await context.newPage();
-  await b.addInitScript(() => {
-    try {
-      window.localStorage.setItem('vilda-terms-accepted-v1',
-        JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
-    } catch (_) { /* brak storage — pomiń */ }
-  });
-  await b.goto('/index.html', { waitUntil: 'load' });
-  await b.waitForFunction(() => Boolean(window.VildaVault));
-  await b.evaluate(async (a) => window.VildaVault.unlockUser(a.userId, a.pw), { userId, pw: HASLO });
-  await b.reload({ waitUntil: 'load' });
-  await b.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
-  await b.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
-  await b.waitForTimeout(1200);
-  await b.evaluate(({ X, x1 }) => {
-    const C = window.VildaCrypto, oryg = C.encryptString;
-    let uzbrojona = true, pusc = null;
-    const zwolnienie = new Promise((r) => { pusc = r; });
-    window.__wstrzymana = false;
-    window.__pusc = pusc;
-    C.encryptString = async function (...a) {
-      if (uzbrojona) { uzbrojona = false; window.__wstrzymana = true; await zwolnienie; }
-      return oryg.apply(this, a);
+    const { payload } = (await V.getPatient(X)).snapshots.find(s => s.snapshotId === x1);
+    payload.advanced.data.measurements = [{ uid: 'm-61', ageMonths: 61, ageYears: 61 / 12, height: 120.5, weight: 12 + 61 / 6 }];
+    const locks = navigator.locks, request = locks.request.bind(locks);
+    let gotowe;
+    const punkt = new Promise(resolve => { gotowe = resolve; });
+    const pauza = new Promise(resolve => { window.__wznow = resolve; });
+    locks.request = (name, ...args) => {
+      if (name !== 'vilda-save-pat:' + X) return request(name, ...args);
+      locks.request = request;
+      const wykonaj = args.pop();
+      return request(name, ...args, async lock => {
+        if (!lock) throw Error('Brak blokady X');
+        gotowe();
+        await pauza;
+        return wykonaj(lock);
+      });
     };
-    const pomiar = (m) => ({ uid: `m-${m}`, ageMonths: m, ageYears: m / 12, height: 90 + m / 2, weight: 12 + m / 6 });
-    window.__poprawka = window.VildaVault.updateSnapshotPayload(X, x1, {
-      name: 'Testowy Jan',
-      user: { lastName: 'Testowy', firstName: 'Jan', sex: 'M', age: 5, ageMonths: 6, height: 110, weight: 19 },
-      advanced: { data: { measurements: [pomiar(61)] } },
-    }, { preserveSavedAt: true }).then(() => 'zapisana', (e) => (e && (e.code || e.message)) || 'blad');
-  }, dane);
-  await b.waitForFunction(() => window.__wstrzymana === true);
-
-  // Karta A: scalanie ładunku, aż zgłosi czekanie na blokadę (karta B trzyma X).
-  const przed = await page.evaluate(async ({ X, Y, x1 }) => {
-    const V = window.VildaVault;
-    const zajeta = (await navigator.locks.query()).held.some((l) => l.name === `vilda-save-pat:${X}`);
-    window.__czeka = false;
-    window.__sync = V.mergeSyncPayload(window.__ladunek, { onLockWait: () => { window.__czeka = true; } })
-      .then((w) => ({ ok: true, dodane: w.addedSnapshotCount, usunieteKarty: w.deletedPatientCount }), (e) => ({ ok: false, blad: String(e && e.message) }));
-    const koniec = Date.now() + 10_000;
-    while (!window.__czeka && Date.now() < koniec) await new Promise((r) => { setTimeout(r, 20); });
-    const pY = await V.getPatient(Y);
-    return { zajeta, czeka: window.__czeka, x1PodY: Boolean(pY && pY.snapshots.some((s) => s.snapshotId === x1)) };
-  }, dane);
-  const poprawka = await b.evaluate(async () => { window.__pusc(); return window.__poprawka; });
-  const po = await page.evaluate(async ({ X, Y, x1 }) => {
-    const V = window.VildaVault;
-    const sync = await window.__sync;
-    const lista = await V.listPatients();
-    const eY = lista.find((p) => p.patientId === Y);
-    const pY = await V.getPatient(Y);
-    const s1 = pY ? pY.snapshots.find((s) => s.snapshotId === x1) : null;
-    const ladunek = await V.exportSyncPayload();
-    return {
-      sync, jestX: lista.some((p) => p.patientId === X), licznikY: eY ? eY.snapshotCount : null,
-      wersjeY: pY ? pY.snapshots.map((s) => s.snapshotId) : [],
-      x1Wieki: s1 ? s1.payload.advanced.data.measurements.map((m) => m.ageMonths) : null,
-      nagrobekX: (ladunek.tombstones || []).some((t) => t.patientId === X),
-    };
-  }, dane);
-
-  expect(przed.zajeta, 'karta B trzyma prawdziwą blokadę Web Locks karty X').toBe(true);
-  expect(przed.czeka, 'scalanie zgłasza czekanie na blokadę X').toBe(true);
-  expect(przed.x1PodY, 'x1 nie przechodzi pod Y, dopóki karta B trzyma blokadę X').toBe(false);
-  expect(poprawka).toBe('zapisana');
-  expect(po.sync).toEqual({ ok: true, dodane: 3, usunieteKarty: 1 });
-  expect(po.jestX, 'karta X znika (nagrobek)').toBe(false);
-  expect(po.nagrobekX).toBe(true);
-  expect(po.wersjeY).toHaveLength(5);
-  expect(po.wersjeY).toEqual(expect.arrayContaining([dane.x1, dane.x2, dane.ym]));
-  expect(po.licznikY).toBe(5);
-  expect(po.x1Wieki, 'x1 pod Y z poprawką z karty B').toEqual([61]);
+    window.__poprawka = V.updateSnapshotPayload(X, x1, payload, { preserveSavedAt: true });
+    return Promise.race([punkt, window.__poprawka.then(() => { throw Error('Zapis ominął blokadę X'); })]);
+  }, { X, x1 });
+  try {
+    expect(await page.evaluate(async id => (await navigator.locks.query()).held
+      .some(lock => lock.name === 'vilda-save-pat:' + id), X)).toBe(true);
+    await rozpocznijScalanie(page, ladunek, false);
+    expect(await page.evaluate(() => window.__czeka)).toBe(true);
+    const przeniesiona = await page.evaluate(async ({ Y, x1 }) =>
+      (await window.VildaVault.getPatient(Y)).snapshots.some(s => s.snapshotId === x1), { Y, x1 });
+    expect(przeniesiona, 'x1 pozostaje w X do czasu zapisu poprawki').toBe(false);
+  } finally {
+    await b.evaluate(async () => { window.__wznow(); await window.__poprawka; });
+  }
+  expect(await page.evaluate(() => window.__sync)).toMatchObject({ addedSnapshotCount: 3, deletedPatientCount: 1 });
+  const po = await stan(page);
+  expect(await stan(b)).toEqual(po);
+  expect(po[X]).toBeUndefined();
+  expect((await eksport(page)).tombstones.map(t => t.patientId)).toContain(X);
+  sprawdzWersje(po[Y], [x1, x2, y1, y2, ym]);
+  expect(po[Y].historia[x1].pomiary).toEqual([[61, 120.5]]);
+  expect(po[Z]).toEqual(przed[Z]);
+  expect(po[W]).toEqual(przed[W]);
 });
 
-// P-SYNC-WLASCICIEL-2 (uwagi recenzentów do poprawki uwagi Codex P1): „Scal pacjentów” Y → Z w drugiej karcie
-// przeglądarki między decyzją „zabierz” a fazą przeniesień, na prawdziwym IndexedDB i prawdziwych Web Locks. Karta A
-// scala ładunek urządzenia, które zrobiło „Scal pacjentów” X → Y: Y z x1 i x2 (rev + 1) i nową ym, potem karta W (Wanda),
-// nagrobek X. Decyzja „zabierz” dla x1 i x2 zapada w kroku Y; scalanie stoi na szyfrowaniu karty W (po kroku Y, przed
-// fazą), a karta B robi wtedy „Scal pacjentów” Y → Z. Na pierwszej wersji poprawki (57dd05a) faza widziała nagrobek Y,
-// zostawiała x1 i x2 pod X, a usunięcie X kasowało je razem z kartą: Z 6/6, x1 i x2 nigdzie. Teraz idą za wersjami Y
-// pod Z, jak na 32b6557 (tam leżały już pod Y i „Scal pacjentów” zabierało je razem z Y). [CZERWONY na 57dd05a]
-// Dane FIKCYJNE.
 test('„Scal pacjentów” Y → Z w drugiej karcie w trakcie synchronizacji z „zabierz”: x1 i x2 pod Z, nic nie ginie (IndexedDB, Web Locks, dwie karty)', async ({ page, context }) => {
   test.setTimeout(90_000);
-  const regulamin = () => {
-    try {
-      window.localStorage.setItem('vilda-terms-accepted-v1',
-        JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
-    } catch (_) { /* brak storage — pomiń */ }
-  };
-  await page.addInitScript(regulamin);
-  await page.goto('/index.html', { waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault));
-  const { userId } = await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
-  await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
-  await page.waitForTimeout(1200);
-
-  const dane = await page.evaluate(async () => {
-    const V = window.VildaVault;
-    const czekaj = (ms) => new Promise((r) => { setTimeout(r, ms); });
-    const pomiar = (m) => ({ uid: `m-${m}`, ageMonths: m, ageYears: m / 12, height: 90 + m / 2, weight: 12 + m / 6 });
-    const rekord = (imie, wieki) => ({
-      name: `Testowy ${imie}`,
-      user: { lastName: 'Testowy', firstName: imie, sex: 'M', age: 5, ageMonths: 6, height: 110, weight: 19 },
-      advanced: { data: { measurements: wieki.map(pomiar) } },
-    });
-    const zapisz = (imie, wieki, patientId) => V.savePatient(rekord(imie, wieki), patientId ? { patientId, dedup: false } : { dedup: false });
-    const kopia = (x) => JSON.parse(JSON.stringify(x));
-    const x = await zapisz('Jan', [60]); await czekaj(5); const x2 = await zapisz('Jan', [60, 66], x.patientId); await czekaj(5);
-    const y = await zapisz('Jan', [60]); await czekaj(5); await zapisz('Jan', [60, 66], y.patientId); await czekaj(5);
-    const z = await zapisz('Jan', [61]); await czekaj(5); await zapisz('Jan', [61, 67], z.patientId); await czekaj(5);
-    const w = await zapisz('Wanda', [50]); await czekaj(5);
-    const X = x.patientId, Y = y.patientId, Z = z.patientId, W = w.patientId;
-    const p0 = kopia(await V.exportSyncPayload());
-    await czekaj(5);
-    // Ładunek urządzenia po „Scal pacjentów” X → Y: Y z wersjami X (rev + 1) i nową głową ym, karta W, nagrobek X.
-    const teraz = new Date().toISOString();
-    const kX = p0.patients.find((p) => p.patientId === X);
-    const kY = kopia(p0.patients.find((p) => p.patientId === Y)), kW = kopia(p0.patients.find((p) => p.patientId === W));
-    kX.snapshots.forEach((s) => { kY.snapshots.push(Object.assign({}, s, { rev: (s.rev || 0) + 1 })); });
-    const ym = `e2e-ym-${Math.random().toString(36).slice(2)}`;
-    kY.snapshots.push({ snapshotId: ym, savedAtISO: teraz, rev: 0, updatedAtISO: null, payload: rekord('Jan', [60, 66]) });
-    kY.lastSavedAtISO = teraz;
-    kY.snapshotCount = kY.snapshots.length;
-    window.__ladunek = { schemaVersion: p0.schemaVersion, patients: [kY, kW], tombstones: [{ patientId: X, deletedAtISO: teraz }] };
-    return { X, Y, Z, W, x1: x.snapshotId, x2: x2.snapshotId, ym };
-  });
-
-  // Karta A: scalanie ładunku wstrzymane na szyfrowaniu karty W (po kroku Y w pętli, przed fazą przeniesień).
-  await page.evaluate(() => {
-    const C = window.VildaCrypto, oryg = C.encryptString;
-    let uzbrojona = true, pusc = null;
-    const zwolnienie = new Promise((r) => { pusc = r; });
-    window.__wstrzymana = false;
-    window.__pusc = pusc;
-    C.encryptString = async function (...a) {
-      if (uzbrojona && a.some((q) => typeof q === 'string' && q.includes('Wanda'))) {
-        uzbrojona = false;
-        window.__wstrzymana = true;
-        await zwolnienie;
-      }
-      return oryg.apply(this, a);
-    };
-    window.__sync = window.VildaVault.mergeSyncPayload(window.__ladunek)
-      .then((w) => ({ ok: true, dodane: w.addedSnapshotCount, usunieteKarty: w.deletedPatientCount }), (e) => ({ ok: false, blad: String(e && e.message) }));
-  });
-  await page.waitForFunction(() => window.__wstrzymana === true);
-
-  // Karta B: to samo konto, „Scal pacjentów” Y → Z.
-  const b = await context.newPage();
-  await b.addInitScript(regulamin);
-  await b.goto('/index.html', { waitUntil: 'load' });
-  await b.waitForFunction(() => Boolean(window.VildaVault));
-  await b.evaluate(async (a) => window.VildaVault.unlockUser(a.userId, a.pw), { userId, pw: HASLO });
-  await b.reload({ waitUntil: 'load' });
-  await b.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
-  await b.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
-  await b.waitForTimeout(800);
-  const scal = await b.evaluate(async ({ Y, Z }) => window.VildaVault.mergePatients(Y, Z)
-    .then(() => 'ok', (e) => (e && (e.code || e.message)) || 'blad'), dane);
-  await page.evaluate(() => { window.__pusc(); });
-
-  const po = await page.evaluate(async ({ X, Y, Z }) => {
-    const V = window.VildaVault;
-    const sync = await window.__sync;
-    const lista = await V.listPatients();
-    const eZ = lista.find((p) => p.patientId === Z);
-    const pZ = await V.getPatient(Z);
-    const ladunek = await V.exportSyncPayload();
-    return {
-      sync, jestX: lista.some((p) => p.patientId === X), jestY: lista.some((p) => p.patientId === Y),
-      licznikZ: eZ ? eZ.snapshotCount : null, wersjeZ: pZ ? pZ.snapshots.map((s) => s.snapshotId) : [],
-      nagrobki: (ladunek.tombstones || []).map((t) => t.patientId),
-    };
-  }, dane);
-
-  expect(scal).toBe('ok');
-  expect(po.sync).toEqual({ ok: true, dodane: 3, usunieteKarty: 1 });
-  expect([po.jestX, po.jestY], 'X i Y znikają').toEqual([false, false]);
-  expect(po.nagrobki).toEqual(expect.arrayContaining([dane.X, dane.Y]));
-  expect(po.wersjeZ, 'x1 i x2 idą za wersjami Y pod Z').toEqual(expect.arrayContaining([dane.x1, dane.x2, dane.ym]));
-  expect(po.wersjeZ).toHaveLength(8);
-  expect(po.licznikZ).toBe(8);
+  const { b, ladunek, przed, X, x1, x2, Y, y1, y2, ym, Z, z1, z2, W } = await dwieKarty(page, context);
+  await rozpocznijScalanie(page, ladunek, true);
+  let zm;
+  try {
+    zm = await scal(b, Y, Z);
+    expect(zm).toBeTruthy();
+  } finally {
+    await page.evaluate(() => window.__wznow());
+  }
+  expect(await page.evaluate(() => window.__sync)).toMatchObject({ addedSnapshotCount: 3, deletedPatientCount: 1 });
+  const po = await stan(page);
+  expect(await stan(b)).toEqual(po);
+  expect([po[X], po[Y]]).toEqual([undefined, undefined]);
+  expect((await eksport(page)).tombstones.map(t => t.patientId)).toEqual(expect.arrayContaining([X, Y]));
+  sprawdzWersje(po[Z], [x1, x2, y1, y2, ym, z1, z2, zm]);
+  expect(po[Z].historia[x1].pomiary).toEqual([[60, 120]]);
+  expect(po[W]).toEqual(przed[W]);
 });

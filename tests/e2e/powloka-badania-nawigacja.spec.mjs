@@ -1,6 +1,6 @@
+import { loadPatient } from '../support/centile-live-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaBadania, otworzSejf, sekcjaBadan, wybierzBadanie, zapiszHistorie } from '../support/lab-historia-dane.mjs';
-import { wczytajPacjenta } from '../support/lab-pakiet-dane.mjs';
 
 // LAB-HISTORIA PR4: nawigacja karta ↔ przelicznik w prawdziwej powłoce (app.html) na prawdziwym sejfie.
 // Karta badania w zakładce „Badania” otwiera przelicznik z tym badaniem (?badanie=, decyzje 6.15 i 6.23);
@@ -31,7 +31,8 @@ async function powlokaZKarta(page) {
   }
   // P-BADANIA-WEJSCIE: odnośniki zakładki przenoszą do przelicznika od razu tylko w karcie pacjentki wczytanej
   // do formularza; drogę z wczytaniem pacjenta sprawdza badania-wczytaj-i-dodaj.spec.mjs.
-  await wczytajPacjenta(start, patientId);
+  await loadPatient(start, patientId, 'restore');
+  expect(await start.evaluate(() => window.VildaPersistence.readMainSession()?.visit?.patientId)).toBe(patientId);
   // Karta od razu na zakładce „Badania” (P-POWLOKA-KARTA-ZAKLADKA, PR3).
   await page.evaluate((pid) => window.VildaShell.openPatientCardInStart(pid, { activeTab: 'lab' }), patientId);
   await expect(start.locator('.vilda-patient-tab[data-tab="lab"]')).toHaveClass(/active/);
@@ -72,11 +73,7 @@ test('pasek „Poprzednie wyniki” → karta pacjenta na zakładce „Badania�
   await page.evaluate(() => window.VildaShell.navigate('lab'));
   const lab = await ramka(page, 'Jednostki laboratoryjne');
   await lab.waitForFunction(() => window.VildaVault?.isUnlocked() && Boolean(window.VildaLabHistoryStrip));
-  await lab.evaluate((pid) => {
-    sessionStorage.setItem('vildaCurrentPatientId', pid);
-    window.VildaPersistence.writeShared({ name: 'Fikcyjna Badaniowa', sex: 'F', age: 12, ageMonths: 3 }, { force: true });
-    document.dispatchEvent(new CustomEvent('vilda:patient-loaded', { detail: { patientId: pid } }));
-  }, patientId);
+  expect(await lab.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(patientId);
   await wybierzBadanie(lab, 'tsh', 'TSH');
   await lab.locator('#labUnit').selectOption('mIU/L');
   await lab.locator('#labValue').fill('0,38');

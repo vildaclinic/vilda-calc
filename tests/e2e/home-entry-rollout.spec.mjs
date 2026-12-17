@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, FICTIONAL_VAULT_PASSWORD, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
-import { homeRolloutServer } from '../support/home-rollout-server.mjs';
+import { homeRolloutServer, storedCharts } from '../support/home-rollout-server.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 
@@ -68,24 +68,6 @@ async function records(owner, ids) {
     const patient = await window.VildaVault.getPatient(id);
     return patient.snapshots.map(({ snapshotId, payload }) => ({ snapshotId, payload }));
   })), ids);
-}
-
-// The old release can no longer read the upgraded vault (PR #1198). Compare
-// its exact stored chart bytes across the rollback without downgrading the DB.
-async function storedCharts(page, userId) {
-  return page.evaluate(async id => {
-    const read = request => new Promise((resolve, reject) => {
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    const db = await read(indexedDB.open('vilda_user_' + id));
-    try {
-      const stores = ['patients', 'snapshots'];
-      const tx = db.transaction(stores, 'readonly');
-      const [patients, snapshots] = await Promise.all(stores.map(store => read(tx.objectStore(store).getAll())));
-      return { version: db.version, patients, snapshots };
-    } finally { db.close(); }
-  }, userId);
 }
 
 test('published PR1 → accepted Gabinet → offline → accepted rollback keeps both saved patients', async ({ browser }) => {

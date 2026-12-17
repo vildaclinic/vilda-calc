@@ -610,13 +610,22 @@ test('another device moving step evidence to another patient with a lower revisi
       for (const body of ['Fikcyjna pierwsza poprawka na tym urządzeniu.', 'Fikcyjna druga poprawka na tym urządzeniu.'])
         await window.VildaVault.savePatientNote({ patientId, id, title: 'Fikcyjna wcześniejsza notatka', body, category: 'observation' });
     }, { patientId: ids.a, id: ids.note });
-    // Later, the other device moves its copy to the second patient with a new text: revision 2, a later content.
-    await other.evaluate(async ({ patientId, id }) => {
-      await window.VildaVault.savePatientNote({ patientId, id, title: 'Fikcyjna wcześniejsza notatka',
-        body: 'Fikcyjna treść przeniesiona na innym urządzeniu.', category: 'observation' });
-    }, { patientId: ids.b, id: ids.note });
+    // The current editor rejects a cross-patient move before publishing.
+    const original = await other.evaluate(id => window.VildaVault.getPatientNote(id), ids.note);
+    const change = patientId => other.evaluate(({ patientId, id }) =>
+      window.VildaVault.savePatientNote({ patientId, id, title: 'Fikcyjna wcześniejsza notatka',
+        body: 'Fikcyjna treść przeniesiona na innym urządzeniu.', category: 'observation' })
+        .then(() => null, error => error.code), { patientId, id: ids.note });
+    expect(await change(ids.b)).toBe('NOTE_OWNER_MISMATCH');
+    expect(await other.evaluate(id => window.VildaVault.getPatientNote(id), ids.note)).toEqual(original);
+
+    // Reproduce a faulty older sender without changing the note in either
+    // profile. Only its synthetic transport copy has the wrong owner.
+    expect(await change(ids.a)).toBeNull();
     const incoming = await other.evaluate(() => window.VildaVault.exportSyncPayload());
     const carried = incoming.patientNotes.find(note => note.id === ids.note);
+    expect(carried).toMatchObject({ patientId: ids.a, rev: 2 });
+    carried.patientId = ids.b;
     const evidence = await page.evaluate(async ({ ids, planId, day }) => {
       const vault = window.VildaVault, source = await vault.getPatientNote(ids.note), current = await vault.getCarePlan(planId);
       const recorded = await vault.mutateStagedCarePlan({ action: 'recordFact', operationId: crypto.randomUUID(),

@@ -289,7 +289,7 @@ describe('podziel — siatki (PLIKI_CIEZKIE) w osobnych odłamkach', () => {
     expect(new Set([MONITOR, ZALECENIA, GH].map((n) => gdzie(odlamki, n))).size).toBe(3);
   });
 
-  it.each([1, 2, 3, 6, 12])('%i odłamków: każdy ma najwyżej ceil(siatki / odłamki) siatek', (n) => {
+  it.each([1, 2, 3, 6, 12, 16])('%i odłamków: każdy ma najwyżej ceil(siatki / odłamki) siatek', (n) => {
     const wejscie = [...PRZEBIEG_49673376148, plik(GH, 300, PRZEBIEG_49673376148.length)];
     const odlamki = podziel(wejscie, { odlamki: n });
     sprawdzPodzial(wejscie, odlamki);
@@ -876,6 +876,18 @@ describe('CI dzieli e2e tym podziałem', () => {
     expect(browser).toMatch(/npm run test:e2e -- --test-list=/);
   });
 
+  it.each([['Chromium', browser], ['WebKit', webkit]])('%s kończy Playwright przed limitem joba i zachowuje oba raporty także po błędzie', (_, job) => {
+    const limitJoba = Number(job.match(/timeout-minutes: (\d+)/)[1]) * 60_000;
+    const limitTestow = Number(job.match(/--global-timeout=(\d+)/)[1]);
+    expect(limitJoba - limitTestow).toBeGreaterThanOrEqual(10 * 60_000);
+    expect(job).toContain('--reporter=line,html,json');
+    expect(job).toContain('PLAYWRIGHT_JSON_OUTPUT_NAME: wyniki-e2e.json');
+    expect(job).toContain('test -s wyniki-e2e.json && test -s playwright-report/index.html');
+    expect(job).toContain('if: always()\n        uses: actions/upload-artifact@');
+    expect(job).toContain('playwright-report/\n            wyniki-e2e.json');
+    expect(job).toContain('if-no-files-found: error');
+  });
+
   it('wyznacza macierz w jobie z zainstalowanymi zależnościami i przekazuje tę samą bazę do odłamków', () => {
     expect(ci).toContain('node tests/scripts/odlamki-e2e.mjs --macierz "${opcje[@]}"');
     expect(ci).toContain('chromium_matrix: ${{ steps.przydzial.outputs.macierz }}');
@@ -896,9 +908,9 @@ describe('rozmiar macierzy Chromium', () => {
     expect(liczbaOdlamkowPR([plik('dlugi.spec.mjs', 1500, 0)])).toBe(3);
   });
 
-  it('na pełny przebieg planuje dwanaście odłamków bez selekcji PR', () => {
+  it('na pełny przebieg planuje szesnaście odłamków bez selekcji PR', () => {
     const wynik = execFileSync(process.execPath, ['tests/scripts/odlamki-e2e.mjs', '--macierz'], { cwd: korzen, encoding: 'utf8' });
-    expect(JSON.parse(wynik)).toEqual({ shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], pelny: [true] });
+    expect(JSON.parse(wynik)).toEqual({ shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16], pelny: [true] });
   });
 });
 
@@ -906,7 +918,7 @@ describe('skrypt z prawdziwym Playwrightem', () => {
   // Pierwszy odłamek dla konfiguracji PR, pełnej i dodatkowego podziału przez CLI: liczy podział z `playwright test --list`, zapisuje listę i sam
   // sprawdza, że Playwright z `--test-list` widzi dokładnie te pliki. Łapie np. aktualizację
   // Playwrighta, która zmieni rozumienie ścieżek w liście — wtedy odłamek dostałby 0 testów.
-  it.each([[3, false], [4, false], [8, false], [12, false], [2, true]])('Playwright rozpoznaje całą listę 1/%i (WebKit=%s)', (n, webkit) => {
+  it.each([[3, false], [4, false], [8, false], [12, false], [16, false], [2, true]])('Playwright rozpoznaje całą listę 1/%i (WebKit=%s)', (n, webkit) => {
     const katalog = fs.mkdtempSync(path.join(os.tmpdir(), 'odlamki-test-'));
     try {
       const lista = path.join(katalog, 'odlamek.txt');

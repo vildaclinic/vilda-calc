@@ -21,9 +21,11 @@
  * Znacznik „pierwsze pobranie w toku” (localStorage, osobno dla każdego konta) powstaje przed pierwszym
  * zapytaniem i znika po udanym pobraniu albo po celowym wyłączeniu synchronizacji. Dopóki jest, start
  * synchronizacji po odblokowaniu (vilda_sync_integration.js) oddaje sterowanie temu modułowi (przejmujeStart),
- * więc przeładowanie w trakcie i następne logowanie wznawiają pobieranie z oknem — sonda by tego nie wykryła,
- * bo slot jest rejestrowany przed pobraniem bloba. „Pobierz później” pamięta tylko ta karta (sessionStorage):
+ * więc przeładowanie w trakcie i następne logowanie wznawiają pobieranie z oknem niezależnie od stanu sondy.
+ * „Pobierz później” pamięta tylko ta karta (sessionStorage):
  * przeładowanie pokazuje przypomnienie, a nowe logowanie (blokada sejfu czyści wybór) znowu pobiera.
+ * Wyłączenie synchronizacji po „Pobierz później” zapamiętujemy dla tego konta na tym
+ * urządzeniu. Nie oznacza ono, że dane pobrano ani że serwer potwierdził wersję kopii.
  *
  * Pytanie z etapu 1 zostaje tam, gdzie decyzja należy do użytkownika: „Obcy komputer” (bez zmian), urządzenie,
  * na którym synchronizację celowo wyłączono w Ustawieniach (vilda-sync-enabled-v1 = "false"), i przeglądarka
@@ -61,6 +63,7 @@
   var KLUCZ_SYNCHRONIZACJI = "vilda-sync-enabled-v1";
   // localStorage, + ":" + userId — pierwsze pobranie zaczęte i jeszcze nieudane.
   var KLUCZ_ZNACZNIKA = "vilda-new-device-download-v1";
+  var KLUCZ_WYLACZENIA = "vilda-new-device-dismissed-v1";
   // sessionStorage — „Pobierz później” w tej karcie.
   var KLUCZ_POZNIEJ = "vilda-new-device-download-later-v1";
   var ID_OKNA = "vilda-restore-overlay";
@@ -213,7 +216,7 @@
   }
 
   // Ten sam przyrostek konta co vilda-sync-last-error-v1 w integracji.
-  function kluczZnacznika() {
+  function kluczZnacznika(prefiks) {
     var s = sejf();
     var u;
     try {
@@ -221,7 +224,7 @@
     } catch (e) {
       u = null;
     }
-    return u && u.userId ? KLUCZ_ZNACZNIKA + ":" + String(u.userId).slice(0, 64) : null;
+    return u && u.userId ? (prefiks || KLUCZ_ZNACZNIKA) + ":" + String(u.userId).slice(0, 64) : null;
   }
 
   function czytajZnacznik() {
@@ -248,6 +251,17 @@
 
   function usunZnacznik() {
     var klucz = kluczZnacznika();
+    if (klucz) usun(lokalny(), klucz);
+  }
+
+  function wylaczonoPrzyPierwszymPobraniu() {
+    var klucz = kluczZnacznika(KLUCZ_WYLACZENIA);
+    return !!klucz && czytaj(lokalny(), klucz) === "1";
+  }
+
+  function naWlaczenieSynchronizacji() {
+    if (!synchronizacjaWlaczona()) return;
+    var klucz = kluczZnacznika(KLUCZ_WYLACZENIA);
     if (klucz) usun(lokalny(), klucz);
   }
 
@@ -947,30 +961,37 @@
     var szczegoly = (e && e.detail) || {};
     gdyDom(function () {
       if (pobieranieTrwa || pobieranieEtap1) return;
+      // Sonda mogła zakończyć się już po wyłączeniu w innej karcie.
+      if (prywatny() && synchronizacjaWylaczonaCelowo() && wylaczonoPrzyPierwszymPobraniu()) return;
       dane = { lastModified: szczegoly.lastModified || null };
       if (!prywatny() || synchronizacjaWylaczonaCelowo()) {
         otworz("pytanie", widokPytania);
         return;
       }
+      var sesja = proba;
       jedyneKonto().then(function (jedyne) {
-        if (pobieranieTrwa || pobieranieEtap1 || !odblokowany()) return;
-        if (jedyne) rozpocznijPobieranie();
+        // Podczas odczytu listy kont można zmienić sesję lub wyłączyć synchronizację.
+        if (sesja !== proba || pobieranieTrwa || pobieranieEtap1 || !prywatny()) return;
+        if (synchronizacjaWylaczonaCelowo() && wylaczonoPrzyPierwszymPobraniu()) return;
+        if (jedyne && !synchronizacjaWylaczonaCelowo()) rozpocznijPobieranie();
         else otworz("pytanie", widokPytania);
       });
     });
   }
 
   // Wołane przez vilda_sync_integration.js ~600 ms po odblokowaniu, zanim integracja zacznie sondować albo
-  // pobierać. true — start należy do modułu (czeka pierwsze pobranie tego konta); false — integracja jak dotąd.
+  // pobierać. Moduł przejmuje także start po odłożeniu i wyłączeniu, aby pominąć sondę.
   function przejmujeStart() {
-    if (!aktywny || !odblokowany()) return false;
+    if (!aktywny || !prywatny()) return false;
     var znacznik = czytajZnacznik();
-    if (!znacznik || !prywatny()) return false;
     if (synchronizacjaWylaczonaCelowo()) {
-      // Wyłączona celowo (np. w innej karcie, gdy ta była zamknięta) — decyzja użytkownika wygrywa.
-      usunZnacznik();
-      return false;
+      // Także po zmianie w innej karcie, gdy ten dokument był zamknięty.
+      // Zwykłe „false” bez wcześniejszego pobrania nadal wymaga pytania.
+      if (znacznik) naWylaczenieSynchronizacji();
+      return wylaczonoPrzyPierwszymPobraniu();
     }
+    naWlaczenieSynchronizacji();
+    if (!znacznik) return false;
     dane = { lastModified: znacznik.lastModified || null };
     try {
       gdyDom(function () {
@@ -1005,6 +1026,10 @@
   // Synchronizacja wyłączona w Ustawieniach (ta strona albo ramka powłoki / inna karta przez storage).
   function naWylaczenieSynchronizacji() {
     if (!synchronizacjaWylaczonaCelowo()) return;
+    if (prywatny() && odlozono() && czytajZnacznik()) {
+      var klucz = kluczZnacznika(KLUCZ_WYLACZENIA);
+      if (klucz) zapisz(lokalny(), klucz, "1");
+    }
     usunZnacznik();
     usun(sesyjny(), KLUCZ_POZNIEJ);
     ukryjPrzypomnienie();
@@ -1013,8 +1038,9 @@
 
   function naZmianeMagazynu(e) {
     if (!e || !e.key) return;
-    if (e.key === KLUCZ_SYNCHRONIZACJI && e.newValue === "false") {
-      naWylaczenieSynchronizacji();
+    if (e.key === KLUCZ_SYNCHRONIZACJI) {
+      if (e.newValue === "false") naWylaczenieSynchronizacji();
+      if (e.newValue === "true") naWlaczenieSynchronizacji();
       return;
     }
     // Inna karta skończyła pierwsze pobranie tego konta.
@@ -1057,6 +1083,7 @@
     d.addEventListener(ZDARZENIE_SCALANIA, naPostepScalania);
     d.addEventListener(ZDARZENIE_STANU_SYNCHRONIZACJI, function (e) {
       if (e && e.detail && e.detail.state === "disabled") naWylaczenieSynchronizacji();
+      if (e && e.detail && e.detail.state === "idle") naWlaczenieSynchronizacji();
     });
     if (typeof w.addEventListener === "function") w.addEventListener("storage", naZmianeMagazynu);
     if (!podepnij()) {

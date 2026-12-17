@@ -1,3 +1,4 @@
+import { wczytajPacjenta } from '../support/lab-pakiet-dane.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { openSavedAssessment } from '../support/lab-saved-assessment.mjs';
 import { quickSelect as select, quickFill as fill, expectAutomaticReference } from '../support/lab-puberty-quick.mjs';
@@ -81,15 +82,12 @@ async function createPatient(page) {
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && Boolean(window.VildaAuthUI && window.VildaLabPubertyRuntime)
     && !document.documentElement.classList.contains('vilda-auth-locked'));
-  return page.evaluate(async () => {
-    const saved = await window.VildaVault.savePatient({
-      name: 'Fikcyjna LHFSH UI', user: { name: 'Fikcyjna LHFSH UI', sex: 'F', age: 7, ageMonths: 0, height: 122, weight: 24 },
-    }, { dedup: false });
-    window._vildaCurrentPatientId = saved.patientId;
-    window.VildaPersistence.writeShared({ name: 'Fikcyjna LHFSH UI', sex: 'F', age: 7, ageMonths: 0 }, { force: true });
-    document.dispatchEvent(new CustomEvent('vilda:patient-loaded', { detail: { patientId: saved.patientId } }));
-    return saved.patientId;
-  });
+  const user = { name: 'Fikcyjna LHFSH UI', sex: 'F', age: 7, ageMonths: 0, height: 122, weight: 24 };
+  const id = await page.evaluate(async user => (await window.VildaVault.savePatient({
+    name: user.name, user,
+  }, { dedup: false })).patientId, user);
+  await wczytajPacjenta(page, id, user);
+  return id;
 }
 
 test('unknown context has no adult fallback and a completed patient context selects a source automatically', async ({ page }) => {

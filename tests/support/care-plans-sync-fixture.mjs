@@ -39,16 +39,24 @@ async function fictionalBilling() {
   };
 }
 
-export function fictionalCareCloud({ preserveSyncPreference = false } = {}) {
+export function fictionalCareCloud({ preserveSyncPreference = false, onRegistered } = {}) {
   const cloud = { blob: null, etag: 'none', revision: 0, deltas: [], requests: [], pendingUploads: 0 };
   const billing = fictionalBilling();
   let gate = null, release = null, identity = null;
   cloud.pauseUploads = () => { gate = new Promise(resolve => { release = resolve; }); };
   cloud.resumeUploads = () => { const done = release; gate = null; release = null; if (done) done(); };
+  // Only a committed registration can seed another service's identity lookup.
+  // Never publish the token itself or refresh the registration on later writes.
+  const register = (slot, hash) => {
+    identity = { slot, hash };
+    onRegistered?.(slot, hash);
+  };
   const upload = body => { cloud.blob = body; cloud.etag = (++cloud.revision).toString(16).padStart(32,'0'); };
   cloud.attach = async context => {
     const provider = await billing;
     await provider.attach(context);
+    // No clinical account enrollment is needed for these fictional devices.
+    await context.route('https://vilda-sync.maciej-4b9.workers.dev/**', route => route.abort());
     await context.route(`${WORKER}/**`, async route => {
       const request = route.request(), method = request.method();
       if (method === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
@@ -76,8 +84,9 @@ export function fictionalCareCloud({ preserveSyncPreference = false } = {}) {
           const body = request.postDataBuffer(), next = fictionalSnapshotCommit(url,body,current());
           if (!next) return json(412,{});
           const initial = !cloud.blob;
-          cloud.head = next; identity = {slot,hash:tokenHash};
+          cloud.head = next;
           cloud.blob = body; cloud.revision = next.revision; cloud.etag = next.etag;
+          if (!identity) register(slot, tokenHash);
           return json(initial ? 201 : 200,{etag:cloud.etag});
         } finally { cloud.pendingUploads--; }
       }
@@ -85,8 +94,9 @@ export function fictionalCareCloud({ preserveSyncPreference = false } = {}) {
         if (cloud.blob) return json(409, {});
         const hash = headers['x-auth-token-hash'];
         if (!/^[a-f0-9]{64}$/.test(hash || '')) return json(400,{});
-        identity = {slot,hash};
-        upload(request.postDataBuffer()); return json(201, { etag: cloud.etag });
+        upload(request.postDataBuffer());
+        register(slot, hash);
+        return json(201, { etag: cloud.etag });
       }
       if (endpoint === 'status') return json(cloud.blob ? 200 : 404,
         { etag: cloud.etag, size: cloud.blob?.length || 0 });
@@ -182,7 +192,7 @@ async function openDevice(page, code) {
   await page.waitForFunction(() => Boolean(window.VildaCarePlans?.mount));
 }
 
-export async function careSyncPair({ page, context, browser, baseURL, mobileTimezoneId = 'Europe/Warsaw' }) {
+export async function careSyncPair({ page, context, browser, baseURL, mobileTimezoneId = 'Europe/Warsaw', beforeFirstPull }) {
   const cloud = fictionalCareCloud();
   const mobileContext = await browser.newContext({ ...devices['iPhone 15 Pro'], baseURL,
     locale: 'pl-PL', timezoneId: mobileTimezoneId, serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -197,6 +207,7 @@ export async function careSyncPair({ page, context, browser, baseURL, mobileTime
     const phone = await mobileContext.newPage(); await openDevice(phone, code);
     const slots = await Promise.all([page, phone].map(device => device.evaluate(async () => (await window.VildaVault.getSyncMaterial()).slotId)));
     expect(slots[0]).toBe(slots[1]);
+    if (beforeFirstPull) await beforeFirstPull({desktop: page, phone, patientId, cloud, password: PASSWORD});
     await phone.evaluate(() => window.VildaSync.syncPull());
     // A sync-code import creates local credential metadata. The first shared
     // blob adopts the original account metadata and shows this native notice.
