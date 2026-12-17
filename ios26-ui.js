@@ -60,6 +60,25 @@ try{window.scrollTo(0,Math.min(1,current.max||0))}catch(t){typeof globalThis<"u"
         }
       }
 
+      #sw-update-confirmation {
+        position: fixed;
+        top: calc(env(safe-area-inset-top, 0px) + 12px);
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 2147483000;
+        box-sizing: border-box;
+        width: max-content;
+        max-width: calc(100% - 24px);
+        overflow-wrap: anywhere;
+        pointer-events: none;
+        background: #095e5c;
+        color: white;
+        border-radius: 12px;
+        padding: 12px 16px;
+        font-size: 14px;
+        box-shadow: 0 6px 24px #00283024;
+      }
+
       #sw-update-banner {
         box-sizing: border-box;
         flex-wrap: wrap;
@@ -416,10 +435,10 @@ async function confirmUpdateVersion() {
   if (!controller || !validUpdateVersion(expected)) return;
   const current = await askUpdateWorker(controller, 'VILDA_WERSJA');
   if (current !== expected || controller !== navigator.serviceWorker.controller) return;
+  Pn();
   const notice = document.createElement('div');
   notice.id = 'sw-update-confirmation';
   notice.setAttribute('role', 'status');
-  notice.style.cssText = 'position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;transform:translateX(-50%);z-index:2147483000;box-sizing:border-box;width:max-content;max-width:calc(100% - 24px);overflow-wrap:anywhere;pointer-events:none;background:#095e5c;color:white;border-radius:12px;padding:12px 16px;font-size:14px;box-shadow:0 6px 24px #00283024';
   document.body.appendChild(notice);
   notice.textContent = 'Zaktualizowano aplikację do wersji ' + current;
   setTimeout(() => notice.remove(), 8000);
