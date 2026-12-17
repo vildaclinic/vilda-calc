@@ -247,7 +247,7 @@
   }
 
   function apply(draft, isCurrent) {
-    if (!isCurrent()) return false;
+    if (!isCurrent() || typeof w.update !== 'function') return false;
     const pal = byId('intakePal');
     if (!pal || !Array.from(pal.options).some(option => option.value === draft.pal)) return false;
     const plan = planRows(draft, nativeRows());
@@ -286,6 +286,10 @@
     if (palChanged) pal.dispatchEvent(event('change'));
     if (!isCurrent()) return false;
     w.calcEstimatedIntake();
+    if (!isCurrent()) return false;
+    // The plan reads the history and energy estimate published by the intake
+    // calculation. Reassess the goal before the user can reopen the plan.
+    w.update();
     if (!isCurrent()) return false;
     w.vildaPersistScheduleSave();
     w.VildaDataImportExport.scheduleMainSessionSave();
