@@ -932,7 +932,9 @@
       return [row.dateISO ? row.dateISO.split('-').reverse().join('.') : 'Bez daty',
         (age ? age + (age === 1 ? ' rok ' : age < 5 ? ' lata ' : ' lat ') : '') + m + ' mies.',
         Number.isFinite(row.height) && row.height.toLocaleString('pl-PL') + ' cm',
-        Number.isFinite(row.weight) && row.weight.toLocaleString('pl-PL') + ' kg'].filter(Boolean).join(' · ');
+        Number.isFinite(row.weight) && row.weight.toLocaleString('pl-PL') + ' kg',
+        Number.isFinite(row.boneAgeYears) && 'Wiek kostny (lata) ' + row.boneAgeYears.toLocaleString('pl-PL')
+      ].filter(Boolean).join(' · ');
     };
     try {
       const review = await encounter.prepareGrowthReview(id,visible);

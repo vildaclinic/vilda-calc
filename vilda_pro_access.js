@@ -453,7 +453,7 @@ function installGrowthMode(w, expires) {
   if (!doc || w.VildaGrowthMode) return;
   const guest = {};
   let selected = 'pending', owner = null, view = null, previous = null;
-  let expiryTimer = null;
+  let expiryTimer = null, warningTimer = null, awaitingOwner = null;
 
   function account() {
     try {
@@ -502,6 +502,13 @@ function installGrowthMode(w, expires) {
     old.script.remove();
   }
 
+  function attachFreeForm(marker, form) {
+    marker.after(form);
+    // On phones the initial layout has already moved the other cards out
+    // of the hidden desktop column. Include this late card in the same pass.
+    w.repositionSingleColumnResults?.(true);
+  }
+
   function mount(marker) {
     const src = marker.dataset.src;
     if (!/^growth-basic-module\.js\?v=\d+$/.test(src)) return;
@@ -516,7 +523,7 @@ function installGrowthMode(w, expires) {
         return;
       }
       const form = marker.content.firstElementChild.cloneNode(true);
-      marker.after(form);
+      attachFreeForm(marker, form);
       item.form = form;
       selected = 'free';
       try {
@@ -537,8 +544,29 @@ function installGrowthMode(w, expires) {
     doc.head.appendChild(script);
   }
 
+  function updatePlanWarning(who, next) {
+    // Match the eight-second grace period of the DocPro gate. A delayed
+    // check must never activate Free or authorize a write to an older draft.
+    const waiting = next === 'pending' && who && !w.VildaProAccess?.isRenewing?.() ? who : null;
+    if (waiting === awaitingOwner) return;
+    if (warningTimer) w.clearTimeout(warningTimer);
+    awaitingOwner = waiting;
+    if (!waiting) return;
+    warningTimer = w.setTimeout(() => {
+      warningTimer = null;
+      if (account() !== waiting || plan(waiting) !== 'pending' || w.VildaProAccess?.isRenewing?.()) return;
+      if (doc.hidden || w.frameElement?.closest?.('[hidden]')) {
+        awaitingOwner = null;
+        return;
+      }
+      w.VildaDymek?.pokaz?.('Nie udało się potwierdzić planu konta. Sprawdź połączenie z internetem i odśwież stronę, aby wczytać historię wzrastania.',
+        {ton:'info', czas:12000});
+    }, 8000);
+  }
+
   function refresh() {
     const who = account(), next = plan(who);
+    updatePlanWarning(who, next);
     if (owner !== who || next === 'pro') {
       selected = 'pending';
       unmount();
@@ -552,7 +580,7 @@ function installGrowthMode(w, expires) {
       view.form.remove();
       view.paused = true;
     } else if (marker && view?.paused) {
-      marker.after(view.form);
+      attachFreeForm(marker, view.form);
       view.paused = false;
     }
     selected = marker && !view?.form ? 'pending' : next;

@@ -27,11 +27,13 @@
     const advanced = syncId && w._findAdvRowBySyncId?.(syncId);
     // A legacy positional syncId can temporarily refer to a different manual
     // measurement. Only the native twin or a confirmed matching point owns GH.
-    const ghTwin = advanced && w.VildaAdvancedGrowth?.matchesAdvancedIntakeMeasurement?.(advanced, node) ? advanced : null;
+    const uid = node.dataset.measurementUid || null;
+    const dateISO = node.dataset.measurementDate || null;
+    const ghTwin = !uid && !dateISO && advanced && w.VildaAdvancedGrowth?.matchesAdvancedIntakeMeasurement?.(advanced, node) ? advanced : null;
     const ghId = node.getAttribute('data-gh-id') || ghTwin?.getAttribute('data-gh-id') || null;
     const gh = !!ghId || node.getAttribute('data-gh-sync') === 'true' || ghTwin?.getAttribute('data-gh-sync') === 'true';
     const values = Object.fromEntries(fields.map(([key, className]) => [key, fieldControl(node, className).value]));
-    return { id: rowIds.get(node), locked, gh, ghId, syncId, values };
+    return { id: rowIds.get(node), locked, gh, ghId, uid, dateISO, syncId, values };
   }
 
   function read() {
@@ -231,7 +233,7 @@
         continue;
       }
       const original = originals.get(row.id);
-      if (!original || keep.has(row.id)) return null;
+      if (!original || keep.has(row.id) || original.row.uid !== row.uid || original.row.dateISO !== row.dateISO) return null;
       keep.add(row.id);
       if (sameValues(row.values, original.row.values)) continue;
       if (original.row.locked || original.row.gh || !complete(row.values)) return null;
@@ -269,6 +271,11 @@
       if (!isCurrent() || !node.isConnected) return false;
       const live = copyRow(node);
       if (live.locked || live.gh) return false;
+      if (!live.uid && w.VildaGrowthMode?.pro()) {
+        const uid = w.VildaDataImportExport.newMeasurementUid?.();
+        if (!uid) return false;
+        node.dataset.measurementUid = uid;
+      }
       fields.forEach(([key, className]) => { fieldControl(node, className).value = values[key]; });
     }
     if (!isCurrent()) return false;

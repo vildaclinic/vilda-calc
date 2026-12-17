@@ -324,13 +324,15 @@ describe('P-SESJA-ZAPISU: strażnik źródła sejfu (vilda_vault.js)', () => {
 
   it('S3: zwykły zapis, Szybka ścieżka i import starego formatu sprawdzają sesję przed i po zapisie', () => {
     const rdzen = wytnijFunkcje(src, 'Bpz_zapisWSesji');
-    const znacznik = PILNUJ + 'const commitLegacy=n[legacyPatientImportCommit];\nconst stage=n.rapidVisit||commitLegacy?null:VisitStage(w,Bcommit_scope,n.firstVisit);';
+    const tryb = 'GrowthCheck(growthMode);';
+    const znacznik = PILNUJ + 'const commitLegacy=n[legacyPatientImportCommit];\n' + tryb +
+      'const stage=n.rapidVisit||commitLegacy?null:VisitStage(w,Bcommit_scope,n.firstVisit,growthMode);';
     expect(rdzen).toContain(PILNUJ + '\nVisitPair(stage,u,openedHeader,null,originals);');
     const zapisWersji = 'if(!n.rapidVisit&&!commitLegacy)await I().putSnapshotForUser(b,PatientClinicalWriteValue(b,w));';
     const start = rdzen.indexOf(znacznik);
     expect(start).toBeGreaterThan(-1);
     expect(rdzen.slice(start + znacznik.length).trimStart().startsWith(zapisWersji + PILNUJ)).toBe(true);
-    const warunek = PILNUJ + 'if(commitLegacy){';
+    const warunek = PILNUJ + tryb + 'if(commitLegacy){';
     const poczatek = rdzen.indexOf(warunek);
     expect(poczatek).toBeGreaterThan(-1);
     const startImportu = poczatek + warunek.length - 1;
@@ -342,7 +344,7 @@ describe('P-SESJA-ZAPISU: strażnik źródła sejfu (vilda_vault.js)', () => {
     const koniec = domknijKlamre(rdzen, otwarcie);
     const transakcja = rdzen.slice(otwarcie + 1, koniec);
     expect(wszystkie(transakcja, /\bawait\b/)).toHaveLength(1);
-    expect(transakcja.trimEnd()).toMatch(/await adapter\.commitRapidVisitForUser\(b,PatientClinicalWriteValue\(b,\{[^{}]*assertCurrent:n\.rapidVisit\.assertCurrent\}\)\);$/);
+    expect(transakcja.trimEnd()).toMatch(/await adapter\.commitRapidVisitForUser\(b,PatientClinicalWriteValue\(b,\{[^{}]*assertCurrent:\(\)=>\{GrowthCheck\(growthMode\);n\.rapidVisit\.assertCurrent\(\)\}\}\)\);$/);
     expect(rdzen.slice(koniec + 1)).toMatch(/^else await I\(\)\.putPatientForUser\(b,PatientClinicalWriteValue\(b,u\)\);Bpz_pilnuj\(Bpz_s\);/);
     const importer = wytnijFunkcje(src, 'fs');
     expect(importer).toMatch(/function assertCurrent\(\)\s*\{\s*Bpz_pilnuj\(session\);\s*if\(I\(\)!==adapter \|\| b!==account\)throw Bpz_przerwany\(\);/);

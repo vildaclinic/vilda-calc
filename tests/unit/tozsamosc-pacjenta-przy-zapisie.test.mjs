@@ -150,7 +150,7 @@ it('podczas wczytania ustala tę samą nazwę w powiązanych polach, zachowując
     name: 'Kalina Fikcyjna', firstName: 'Fikcyjna', lastName: 'Kalina',
     advName: 'Kalina Fikcyjna', basicGrowthName: 'Odrębna etykieta testowa',
   }).map(([id, value]) => [id, { value }]));
-  const apply = new Function('f', restore + '\nreturn restoreExplicitNameParts;')(id => fields[id]);
+  const apply = new Function('f', 'freeGrowth', restore + '\nreturn restoreExplicitNameParts;')(id => fields[id], () => true);
   apply({ name: 'Kalina Fikcyjna', user: { firstName: 'Kalina', lastName: 'Fikcyjna' } }, true);
   expect(fields.name.value).toBe('Fikcyjna Kalina');
   expect(fields.firstName.value).toBe('Kalina');

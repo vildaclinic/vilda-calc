@@ -114,18 +114,29 @@ describe('PRO — rozdzielenie źródeł historii wzrastania', () => {
     expect(win.open).not.toHaveBeenCalled();
   });
 
-  it('drukuje siatkę Free bez odczytu ani nadpisania tabeli PRO', async () => {
-    const {win} = harness('free');
+  it.each([
+    ['free', {freeGrowthData: basic}, false],
+    ['pro', {}, true],
+    ['pro', {external: true, ageMonths: 72, height: 110, weight: 20, sex: 'F', adv: pro}, false],
+  ])('druk siatki %s z opcjami %j otrzymuje właściwą decyzję o dzienniku', async (mode, options, diary) => {
+    const {win, access} = harness(mode);
     const proAccess = vi.fn();
-    Object.defineProperty(win, 'advancedGrowthData', {get: proAccess, set: proAccess});
+    if (mode === 'free') Object.defineProperty(win, 'advancedGrowthData', {get: proAccess, set: proAccess});
     win.collectAllAgesMonths = vi.fn(() => ({minAll: 60, maxAll: 72}));
     win.getOlafCentilePdfPageCount = () => 1;
     win.buildCentilePageCanvas = vi.fn(() => ({toDataURL: () => 'image'}));
     win.jspdf = {jsPDF: class { addImage() {} output() {return 'pdf';} }};
-    const request = {source: 'OLAF', freeGrowthData: basic, isCurrent: () => true, returnBlob: true};
+    const request = {source: 'OLAF', ...options, isCurrent: () => true, returnBlob: true};
     expect(await win.generateCentileChart(request)).toBe('pdf');
-    expect(win.buildCentilePageCanvas.mock.calls[0][0].growthData).toBe(basic);
-    expect(win.collectAllAgesMonths).toHaveBeenCalledWith(72, basic);
-    expect(proAccess).not.toHaveBeenCalled();
+    const page = win.buildCentilePageCanvas.mock.calls[0][0];
+    expect(page.pomiaryDziennika).toBe(diary);
+    expect(win.collectAllAgesMonths).toHaveBeenCalledWith(72, mode === 'free' ? basic : pro);
+    if (mode === 'free') {
+      expect(page.growthData).toBe(basic);
+      expect(proAccess).not.toHaveBeenCalled();
+    } else {
+      expect(win.advancedGrowthData).toBe(pro);
+      expect(access).not.toHaveBeenCalled();
+    }
   });
 });

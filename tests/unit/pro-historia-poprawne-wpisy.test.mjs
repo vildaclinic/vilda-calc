@@ -7,6 +7,9 @@ async function policy() {
   return d.win.VildaGrowthHistory;
 }
 const old = {ageYears:10,ageMonths:120,height:141,weight:33};
+// The previous application saved Fp() from the input controls before
+// removing therapy mirrors from advanced.data.measurements.
+const fingerprint = 'F~13~6~158~75~~165~180~~~~OLAF~{"version":1,"current":null,"last":null}~120/141.00/33.00/~{"etap":null,"etapRodzaj":"Th","wiekEtapuMies":null,"dataEtapuISO":null,"etapZrodlo":null,"etapNieaktualny":false,"etapPominiety":null,"etapOcena":{"kind":"Th","stage":null,"observation":null,"ageMonths":null,"observedAtISO":null,"source":null,"current":false,"usableForGrowth":false,"status":"absent","reason":"absent"},"assessmentContext":{"status":"absent","assessment":null,"legacy":null,"mode":null,"patientId":null,"visit":null,"visitContext":{"sex":"F","measuredAtISO":"2026-12-17","ageMonths":162}},"wiekStartuLat":null,"wiekMenarcheLat":null,"wzrostPrzyMenarcheCm":null,"wiekKostnyPrzyMenarcheLat":null,"gnrhaStatus":"","gnrhaStartLat":null,"gnrhaStopLat":null,"kowd":"","jadra":"","sprzecznosci":[]}';
 function automatic() {
   // Layout produced by the pre-UID client b401713f on a fictional card.
   const last = {ageMonths:162,height:158,weight:75};
@@ -14,7 +17,7 @@ function automatic() {
     tempo:{wersja:'1',rodzaj:'ostatni-odcinek',gapM:42,cmPerYear:4.857142857142857,
       para:{od:{ageMonths:120,height:141},do:{ageMonths:162,height:158}}}};
   return {user:{age:13,ageMonths:6,sex:'F',height:158,weight:75,measuredAtISO:'2026-12-17'},
-    advanced:{data:{...context,measurements:[{...old,domIndex:0}],calculationFingerprint:'F~13~6~158~75~120/141.00/33.00/'}},
+    advanced:{data:{...context,measurements:[{...old,domIndex:0}],calculationFingerprint:fingerprint}},
     growthBasic:{data:{...context,measurements:[{...old}]}},intake:{history:[{...old},last]}};
 }
 
@@ -47,6 +50,22 @@ describe('Poprawne wcześniejsze wpisy nie wymagają potwierdzania', () => {
     source.advanced.data.measurements.push({...sample});
     expect(api.review(source)).toHaveLength(1);
   });
+  it('w mieszanej historii pyta wyłącznie o jeden niepewny wpis i nie zmienia pozostałych pomiarów',async () => {
+    const api = await policy(), source = automatic();
+    const correct = Array.from({length:40}, (_,i) => ({
+      uid:'m-confirmed-'+i,ageMonths:62+i,height:117+i/2,weight:22+i/4
+    }));
+    source.advanced.data.measurements = [...correct,{...old}];
+    source.growthBasic.data.measurements = [{...old},...correct.map(row => ({...row})).reverse()];
+    const pending = api.review(source);
+    expect(pending).toHaveLength(1);
+    expect(pending[0].source.ageMonths).toBe(120);
+    expect(pending[0].candidates.map(item => item.index)).toEqual([correct.length]);
+    const saved = api.resolve(source,[{action:'one',target:correct.length}]);
+    expect(saved.advanced.data.measurements.slice(0,-1)).toEqual(correct);
+    expect(saved.advanced.data.measurements).toHaveLength(41);
+    expect(api.review(saved)).toEqual([]);
+  });
   it('sprzecznych identyfikatorów i powtarzających się liczb bez pochodzenia nie uznaje za dowód',async () => {
     const api = await policy(),source = automatic();
     delete source.user.height;
@@ -56,6 +75,93 @@ describe('Poprawne wcześniejsze wpisy nie wymagają potwierdzania', () => {
     source.growthBasic.data.measurements = [{...sample,uid:'second'}];
     expect(api.review(source)).toHaveLength(1);
   });
+  it('kolejność w tabeli PRO może być odwrotna do porządku wieku w tabeli podstawowej',async () => {
+    const api=await policy(),source=automatic();
+    const earlier={ageYears:9,ageMonths:108,height:135,weight:30};
+    source.advanced.data.measurements.push({...earlier,domIndex:1});
+    source.advanced.data.calculationFingerprint=fingerprint.replace('33.00/~','33.00/|108/135.00/30.00/~');
+    source.growthBasic.data.measurements.unshift(earlier);
+    source.intake.history.unshift(earlier);
+    const original=JSON.stringify(source);
+    expect(api.review(source)).toEqual([]);
+    expect(JSON.stringify(source)).toBe(original);
+    source.advanced.data.measurements.reverse();
+    expect(api.review(source)).toEqual([]);
+    source.advanced.data.measurements[0].domIndex=0;
+    expect(api.review(source)).not.toHaveLength(0);
+  });
+
+  it('wymaga odcisku kompletnych obserwacji i spójnego pomiaru bieżącego',async () => {
+    const api=await policy();
+    for(const value of [true,'stary',fingerprint.replace('141.00','140.00'),fingerprint.replace('~158~','~159~'),
+      fingerprint.replace('33.00/~','33.00/|108/135.00/30.00/~')]){
+      const source=automatic();
+      source.advanced.data.calculationFingerprint=value;
+      expect(api.review(source)).toHaveLength(1);
+    }
+    const source=automatic();
+    source.intake.history[0].height=140;
+    expect(api.review(source)).toHaveLength(1);
+  });
+
+  it('rozpoznaje potwierdzony punkt GH, usunięty przez dawny kolektor tylko z PRO',async () => {
+    const api=await policy(),source=automatic();
+    // GH stores whole years and remaining months. Both other tables store
+    // total months. Basic did not copy the monitor ID.
+    source.ghTherapyPoints=[{id:'fikcja-gh-1',ageYears:9,ageMonths:3,height:136,weight:29,boneAge:8.5}];
+    source.advanced.data.calculationFingerprint=fingerprint.replace('33.00/~','33.00/|111/136.00/29.00/8.50~');
+    const mirror={ageMonths:111,ageYears:9.25,height:136,weight:29};
+    source.growthBasic.data.measurements.unshift(mirror);
+    source.intake.history.unshift(mirror);
+    const view=api.clinical(source);
+    expect(api.review(source)).toEqual([]);
+    expect(view.advanced.data.measurements).toHaveLength(1);
+    expect(view.ghTherapyPoints).toEqual(source.ghTherapyPoints);
+    expect(view).not.toHaveProperty('growthHistoryReviewRequired');
+    const previous={...old,uid:'m-archive-fikcja',dateISO:'2023-06-17'};
+    source.advanced.data.measurements=[{...previous}];
+    source.growthBasic.data.measurements[1]={...previous};
+    expect(api.review(source)).toEqual([]);
+    source.growthBasic.data.measurements[1].uid='inny-pomiar';
+    expect(api.review(source)).not.toHaveLength(0);
+    source.growthBasic.data.measurements[1].uid=previous.uid;
+    source.ghTherapyPoints[0].weight=31;
+    expect(api.review(source)).not.toHaveLength(0);
+    source.ghTherapyPoints[0].weight=29;
+    source.advanced.data.measurements.push({...mirror,domIndex:1});
+    expect(api.review(source)).not.toHaveLength(0);
+  });
+
+  it('sam monitor GH wystarcza do odtworzenia serii z odcisku, ale nie może przejąć odrębnego wpisu',async () => {
+    const api=await policy(),source=automatic();
+    source.advanced.data.measurements=[];
+    source.ghTherapyPoints=[{id:'fikcja-gh-2',ageYears:10,ageMonths:0,height:141,weight:33,boneAge:null}];
+    expect(api.review(source)).toEqual([]);
+    source.growthBasic.data.measurements[0].uid='niezależny';
+    expect(api.review(source)).toHaveLength(1);
+    delete source.growthBasic.data.measurements[0].uid;
+    source.growthBasic.data.measurements[0].dateISO='2023-06-17';
+    expect(api.review(source)).toHaveLength(1);
+  });
+
+  it('nie ukrywa innego wieku kostnego w kopii. Jawny import zachowuje szczegóły obu obserwacji',async () => {
+    const api=await policy(),source=automatic();
+    const common={...old,uid:'obserwacja',dateISO:'2023-06-17'};
+    source.advanced.data.measurements=[{...common,boneAgeYears:9.5}];
+    source.growthBasic.data.measurements=[{...common,boneAgeYears:10.25}];
+    const [item]=api.review(source);
+    expect(item).toMatchObject({source:{boneAgeYears:10.25},candidates:[{index:0,point:{boneAgeYears:9.5},same:false}]});
+    expect(()=>api.resolve(source,[{action:'one',target:0}])).toThrow();
+    const saved=api.resolve(source,[{action:'both',target:null}]);
+    expect(saved.advanced.data.measurements.map(row=>row.boneAgeYears)).toEqual([9.5,10.25]);
+    delete source.advanced.data.measurements[0].boneAgeYears;
+    expect(api.review(source)).toHaveLength(1);
+    source.advanced.data.measurements[0].boneAgeYears=10.25;
+    expect(api.review(source)).toEqual([]);
+    delete source.growthBasic.data.measurements[0].boneAgeYears;
+    expect(api.review(source)).toEqual([]);
+  });
+
   it('izolacja formularza nie zagląda do podstawowego kalkulatora ani jego stanu pomocniczego',async () => {
     const api = await policy();
     const fail = () => { throw new Error('Niedozwolony odczyt Free'); };

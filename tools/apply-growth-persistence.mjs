@@ -59,6 +59,19 @@ function confirmManualMeasurementDay(uid) {
   if (typeof uid==="string" && uid) correctedHistory?.dates.delete(uid);
 }
 `);
+  // The account check may leave Start with only its empty PAL option.
+  // Populate it against the restored age before recalculation can replace
+  // an explicit choice carried by Klirens with the automatic value.
+  once('const wyb=vildaPalZapisuWybrany(p);r.__vildaPlanPalTouched=wyb;',
+    `const wyb=vildaPalZapisuWybrany(p);
+if(wyb&&el?.value===""&&typeof r.energyPopulatePlanPalSelect==="function"){
+  const age=r.document.getElementById("age")?.value;
+  const months=r.document.getElementById("ageMonths")?.value;
+  if(age!=null&&age!==""&&Number.isFinite(Number(age)))r.energyPopulatePlanPalSelect(el,{
+    ageYears:Number(age),ageMonthsOpt:Number(months||0),value:Number(p.palFactor)
+  });
+}
+r.__vildaPlanPalTouched=wyb;`);
   once('normalizeAgeMonthsValue:ze,manualMeasurementMetadata,','normalizeAgeMonthsValue:ze,newMeasurementUid,confirmManualMeasurementDay,manualMeasurementMetadata,');
   once('if (typeof source?.archiveFields === "string") return source.archiveFields;',
     'if (source?.archiveFields === null || typeof source?.archiveFields === "string") return source.archiveFields;');

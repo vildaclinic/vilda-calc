@@ -1141,8 +1141,10 @@ test('independent histories: native Add creates only its own editable pair and d
     expect(added.intake.filter(row => row.ageMonths === 150)).toEqual(INDEPENDENT_INTAKE_HISTORY);
     expect(added.advanced.filter(row => row.ageMonths !== ageMonths)).toEqual(before.advanced);
     expect(added.advanced.filter(row => row.ageMonths === ageMonths)).toHaveLength(1);
+    const {uid} = added.advanced.find(row => row.ageMonths === ageMonths);
+    expect(uid).toMatch(/^m-.+$/);
     expect(added.intake.filter(row => row.ageMonths === ageMonths)).toEqual([
-      { ageMonths, ageYears: years + 0.5, height: 139.5, weight: 31.2 },
+      { ageMonths, ageYears: years + 0.5, height: 139.5, weight: 31.2, uid },
     ]);
     const removal = await openIntakeEditor(page);
     const same = await intakeRowAt(removal.draft, years);

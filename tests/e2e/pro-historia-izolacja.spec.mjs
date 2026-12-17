@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createFictionalAccount, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalAccount, fictionalPatient, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { wybierzZakladkeKarty, czekajNaHistorie } from '../support/karta-czekanie.mjs';
 import { otworzPomiaryWzrostu } from '../support/gabinet-gh-wzrost.mjs';
@@ -50,8 +50,11 @@ test('Jeden ręczny pomiar bez daty i bez bieżącej antropometrii. Dwa pobrania
   await button(dialog,'Zastosuj dane').click();
   await expect(dialog).toBeHidden();
   await checkIsolation(frame);
+  await expect.poll(() => frame.evaluate(() => window.VildaSession.getPatient()?.name)).toContain('Maria');
   await page.locator('aside.sidebar-v2 a[href="przelicznik-jednostek.html"]').click();
   const lab = await shellFrame(page,'Jednostki laboratoryjne');
+  await useSavedFixturePlan(lab);
+  await expect.poll(() => lab.evaluate(() => window.VildaSession.getPatient()?.name)).toContain('Maria');
   await lab.locator('#labModePackage').click();
   for (const [date,tsh,ft3,ft4] of [['2026-09-11','2,5','5','15'],['2026-12-17','2,6','5,2','15,5']]) {
     await lab.locator('#labPkgDate').fill(date);

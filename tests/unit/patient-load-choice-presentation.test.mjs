@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
+import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
 // Run the production sidebar, including its identity listener and visit chooser.
 // The DOM adapter discovers button IDs in the real modal markup; no chooser or
@@ -22,7 +23,7 @@ function eventTarget() {
   };
 }
 
-function environment({ controls = true, visible = true, presentation = true, ticketAccepted = true, dix = true, homeSave = false } = {}) {
+function environment({ mode = 'pro', controls = true, visible = true, presentation = true, ticketAccepted = true, dix = true, homeSave = false } = {}) {
   const order = [], timers = [], store = new Map(), ticket = Object.freeze({});
   let wrapped = false;
   function node(tagName = 'div', id = '') {
@@ -64,15 +65,21 @@ function environment({ controls = true, visible = true, presentation = true, tic
     field.addEventListener('change', () => order.push(`${id}:change`));
     document.body.appendChild(field);
   }
-  const payload = { name: 'Fikcyjna Pacjentka Wyboru', user: { weight: 46, height: 158, dobISO: '2013-01-01' },
-    advanced: { data: { measurements: [] } }, growthBasic: { data: { measurements: [] } } };
-  const row = { ageMonths: 156, weight: 46, height: 158 };
+  const growthMode = { pro: () => mode === 'pro', free: () => mode === 'free', pending: () => false };
+  const editor = growthMode.free() ? 'growthBasic' : 'advanced';
+  const payload = { name: 'Fikcyjna Pacjentka Wyboru', visit: { patientId: PATIENT, visitId: 'fictional-previous' },
+    user: { age: 13, ageMonths: 0, weight: 46, height: 158, dobISO: '2013-01-01', measuredAtISO: '2026-01-01' },
+    [editor]: { data: { measurements: [] } } };
+  const row = { ageYears: 13, ageMonths: 156, weight: 46, height: 158, dateISO: '2026-01-01',
+    uid: growthMode.free() ? 'm-archive-fictional-uuid' : 'm-visit-fictional-previous' };
+  const native = loadBrowserScript('vilda_data_import_export.js', {
+    VildaGrowthMode: growthMode, crypto: { randomUUID: () => 'fictional-uuid' },
+  }).VildaDataImportExport;
   const api = {
     getApplyLoadedDataSequence: () => SEQUENCE,
     _ensureCurrentMeasurementInHistory: vi.fn(value => {
       order.push('archive');
-      value.advanced.data.measurements.push({ ...row });
-      value.growthBasic.data.measurements.push({ ...row });
+      native._ensureCurrentMeasurementInHistory(value);
     }),
     _reimportGhTherapyPoints: vi.fn(() => order.push('gh')),
   };
@@ -89,7 +96,7 @@ function environment({ controls = true, visible = true, presentation = true, tic
     runPatientLoadChoiceRestorePresentation: runRestore,
   });
   const originalConfirm = vi.fn(() => false);
-  const win = { ...eventTarget(), document, lastLoadedData: payload, confirm: originalConfirm, __VILDA_HOME_GABINET_PREVIEW__: homeSave,
+  const win = { ...eventTarget(), document, VildaGrowthMode: growthMode, lastLoadedData: payload, confirm: originalConfirm, __VILDA_HOME_GABINET_PREVIEW__: homeSave,
     sessionStorage: { getItem: key => store.get(key) ?? null,
       setItem: (key, value) => store.set(key, String(value)), removeItem: key => store.delete(key) },
     VildaSession: { isLoggedIn: () => true },
@@ -226,22 +233,36 @@ describe('actual native visit chooser presentation lifecycle', () => {
     expect(h.restored).toEqual([]);
   });
 
-  it('finishes New only after exact loaded-payload archiving, age update and the existing choice event', () => {
-    const h = environment(); h.open();
-    const earlierBasic = { ageMonths: 140, height: 151, weight: 42 };
-    h.payload.growthBasic.data.measurements.push(earlierBasic);
+  it.each(['pro', 'free'])('finishes New only after exact loaded-payload archiving, age update and the existing choice event (%s)', mode => {
+    const h = environment({ mode }); h.open();
+    const free = mode === 'free', editor = free ? 'growthBasic' : 'advanced';
+    const earlier = { uid: 'm-earlier', ageMonths: 140, height: 151, weight: 42, dateISO: '2024-09-01' };
+    h.payload[editor].data.measurements.push(earlier);
     const basicEditor = [];
-    h.win.vildaRehydrateBasicGrowthFromState = vi.fn(() => basicEditor.push(...h.win.basicGrowthData.measurements));
+    h.win.vildaRehydrateBasicGrowthFromState = vi.fn(() => {
+      h.order.push('rehydrate');
+      basicEditor.push(...h.win.basicGrowthData.measurements);
+    });
     h.restore.style.display = 'inline-block'; // a late replay while the choice is open
     h.click('vildaLcmNew');
     expect(h.restore.style.display).toBe('none');
     expect(h.api._ensureCurrentMeasurementInHistory).toHaveBeenCalledExactlyOnceWith(h.payload);
-    expect(h.win.advancedGrowthData.measurements).toEqual([h.row]);
-    expect(h.win.basicGrowthData.measurements).toEqual([earlierBasic, h.row]);
-    expect(h.win.vildaRehydrateBasicGrowthFromState).toHaveBeenCalledExactlyOnceWith({ skipRecalc: true });
-    expect(basicEditor).toEqual([earlierBasic, h.row]);
-    expect(h.win.advancedGrowthData.measurements[0]).not.toBe(h.payload.advanced.data.measurements[0]);
-    expect(h.win.basicGrowthData.measurements[0]).not.toBe(h.payload.growthBasic.data.measurements[0]);
+    expect(h.api._ensureCurrentMeasurementInHistory.mock.calls[0][0]).toBe(h.payload);
+    const active = free ? h.win.basicGrowthData : h.win.advancedGrowthData;
+    expect(active.measurements).toEqual([earlier, h.row]);
+    expect(h.payload[editor].data.measurements).toEqual([earlier, h.row]);
+    expect(active.measurements[0]).not.toBe(h.payload[editor].data.measurements[0]);
+    expect(active.measurements[1]).not.toBe(h.payload[editor].data.measurements[1]);
+    expect(h.payload).not.toHaveProperty(free ? 'advanced' : 'growthBasic');
+    expect(h.win).not.toHaveProperty(free ? 'advancedGrowthData' : 'basicGrowthData');
+    if (free) {
+      expect(h.win.vildaRehydrateBasicGrowthFromState).toHaveBeenCalledExactlyOnceWith({ skipRecalc: true });
+      expect(basicEditor).toEqual([earlier, h.row]);
+      expect(h.win.vildaRehydrateAdvancedFromState).not.toHaveBeenCalled();
+    } else {
+      expect(h.win.vildaRehydrateAdvancedFromState).toHaveBeenCalledExactlyOnceWith({ advancedGrowthData: active });
+      expect(h.win.vildaRehydrateBasicGrowthFromState).not.toHaveBeenCalled();
+    }
     expect(h.document.getElementById('age').value).toBe('13');
     expect(h.document.getElementById('ageMonths').value).toBe('9');
     expect(h.store.get('vildaLoadChoiceV1')).toBe('new');

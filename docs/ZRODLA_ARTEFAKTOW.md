@@ -2,6 +2,27 @@
 
 Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii `vilda-calc` (`audyt`, `main` i 73 gałęzie) oraz prywatnych repozytoriów właściciela dostępnych przez GitHub (P-ZRODLA, polecenie właściciela 2026-09-29).
 
+## Pomiary wzrastania w PRO i Free (17.12.2026)
+
+Baza zmian to `audyt` w wersji `6804f26edec18a84560f7e923c4e5d96747df40f`.
+Nowe funkcje interfejsu są w plikach wykonywanych przez aplikację.
+Przy odtwarzaniu zmian w skompresowanych fragmentach użyj
+`node tools/apply-growth-consumers.mjs --write` i
+`node tools/apply-growth-persistence.mjs --write`. Bez opcji zapisu oba
+programy sprawdzają wynik. `node tools/growth-runtime-delta.mjs` porównuje
+starsze fragmenty kodu obliczeń z bazą. Funkcja `applyProGrowthAuth`
+z `tools/apply-pro-growth-auth.mjs` działa na bazowej wersji AuthUI przed
+podniesieniem numerów zasobów. Pełną różnicę po nadaniu wersji utrwala
+`node tools/clinical-audit-auth-delta.mjs --write`.
+
+Źródła zmian w sejfie to `tools/pro-measurement-history-vault.fragment.txt`,
+`tools/pro-growth-history.fragment.txt` i `tools/pro-growth-vault.fragment.txt`.
+`node tools/pro-measurement-history-vault-delta.mjs --write` składa na bazie
+obie warstwy w kolejności stosowanej przez łańcuch odtwarzania sejfu.
+Uruchomienie bez opcji zapisu weryfikuje odwracalność. Po zmianie sejfu
+zaktualizuj oba skróty w manifeście przestrzeni klinicznej, a po nadaniu
+wersji zasobów odbuduj też pakiet interfejsu wizyty.
+
 ## Uprawnienia edytora szablonów Notatnika
 
 Czytelne źródło kontroli zapisu, przypięcia i usunięcia szablonu oraz punkty

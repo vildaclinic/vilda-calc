@@ -483,7 +483,7 @@ describe('PRO persistence uses the clinical view only', () => {
     source.zscore = { resultsMode: false };
     Object.defineProperty(source, 'growthBasic', { enumerable: true, get: () => forbidden('growthBasic') });
     for (const key of ['basicGrowthData', 'calculateBasicGrowth', 'vildaRehydrateBasicGrowthFromState']) {
-      Object.defineProperty(h.win, key, { get: () => forbidden(key), set: () => forbidden(key) });
+      Object.defineProperty(h.win, key, { get: () => forbidden(key), set: () => { forbidden(key); } });
     }
     const lookup = h.win.document.getElementById;
     h.win.document.getElementById = id => /^(?:growthBasic|basicGrowth)/i.test(id) ? forbidden(id) : lookup(id);

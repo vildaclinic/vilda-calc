@@ -4,11 +4,17 @@ import { describe, expect, it } from 'vitest';
 import { applyClcrMergeRetryDelta, restoreClcrMergeRetryBaseline } from '../../tools/clcr-merge-retry-vault-delta.mjs';
 import { applyFirstVisitDelta, restoreFirstVisitBaseline } from '../../tools/visit-first-owner-delta.mjs';
 import { applyMeasurementHistoryDelta, restoreMeasurementHistoryBaseline } from '../../tools/measurement-history-vault-delta.mjs';
+import { restoreProGrowthVaultBaseline } from '../../tools/pro-growth-vault-delta.mjs';
 
 const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
 const digest = value => createHash('sha256').update(value).digest('hex');
 const vault = read('vilda_vault.js');
 const fragment = read('tools/clcr-merge-retry-vault.fragment.txt');
+// The projected clinical payload identifies the full, sealed revision. Only
+// the digest provider in the ClCr retry path changes at the growth boundary.
+const originalDigest = 'contentDigest:await CareMvpValueDigest(moved.payload)';
+const projectedDigest = 'contentDigest:await GrowthDigest(moved.payload)';
+const deployedFragment = fragment.replace(originalDigest, projectedDigest);
 const manifest = JSON.parse(read('runtime/clinical-workspace-v1/manifest.json'));
 
 describe('ClCr retry after a patient merge preserves the first-visit vault boundary', () => {
@@ -16,7 +22,9 @@ describe('ClCr retry after a patient merge preserves the first-visit vault bound
     const base = restoreClcrMergeRetryBaseline(vault);
     expect(digest(base)).toBe('7d61814d2ef27f4e0dc42064d98a1e0407e13753fa82bb14facd450c6d2d3e64');
     expect(digest(vault)).toBe(manifest.publicVaultSHA256);
-    expect(vault.split(fragment)).toHaveLength(2);
+    expect(fragment.split(originalDigest)).toHaveLength(2);
+    expect(restoreProGrowthVaultBaseline(vault).split(fragment)).toHaveLength(2);
+    expect(vault.split(deployedFragment)).toHaveLength(2);
     expect(base).not.toContain('async function rememberClcrMerge(');
     expect(restoreClcrMergeRetryBaseline(base)).toBe(base);
     expect(applyClcrMergeRetryDelta(base)).toBe(vault);
@@ -35,7 +43,8 @@ describe('ClCr retry after a patient merge preserves the first-visit vault bound
     const base = restoreClcrMergeRetryBaseline(vault);
     expect(() => applyClcrMergeRetryDelta(base + '\n')).toThrow();
     for (const altered of [
-      vault.replace(fragment, ''),
+      vault.replace(deployedFragment, ''),
+      vault.replace(deployedFragment, fragment),
       vault.replace('clcrMerge?.source||n.zrodloWizyty', 'n.zrodloWizyty'),
       vault.replace('FirstVisitFence(snapshots, rows, lists);', ''),
       vault + '\n',

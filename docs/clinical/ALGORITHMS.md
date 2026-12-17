@@ -56997,8 +56997,10 @@ dniu, wieku i wymiarach w obu źródłach. Sprzeczne identyfikatory wykluczają
 takie powiązanie. Puste wiersze pomijamy. Zgodnie z decyzją właściciela
 poprawne wpisy nie wymagają potwierdzania ani dopisywania brakującej daty.
 Rozpoznajemy też starszą automatyczną kopię całej serii bez dat i identyfikatorów,
-gdy zgadzają się kolejność i treść obu list, bieżące wymiary, wiek i tempo,
-istnieje zapis przeliczenia oraz potwierdzenie serii w wywiadzie żywieniowym.
+gdy zgadzają się treść obu list, bieżące wymiary, wiek i tempo, zapis
+przeliczenia odpowiada całej serii i potwierdza ją wywiad żywieniowy.
+Starszy kalkulator sortował po wieku. Uwzględniamy to przy porównaniu
+z kolejnością pól w formularzu. Rozbieżny wiek kostny wyklucza zgodność.
 Sam zgodny wiek, wzrost i masa nie dowodzą, że wpisy są kopiami.
 Przy wątpliwościach wstrzymujemy
 zależne obliczenia i zmianę historii do decyzji lekarza w otwartej wizycie.

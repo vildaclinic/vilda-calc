@@ -1,5 +1,5 @@
 import { expect, test as base } from '@playwright/test';
-import { createFictionalVault, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
 import { startPwaUpdateServer } from '../support/pwa-update-server.mjs';
 
@@ -32,11 +32,19 @@ test('aktualizacja PWA czeka na zamknięcie karty pacjenta także w drugim oknie
   await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 120_000 });
   const { frame, ids } = await createFictionalVault(page, { shell: true, pro: true, waitForAccountReadyBeforeReload: true });
   const before = await records(frame, ids);
+  // window.open nie dziedziczy skryptów page.addInitScript. Powłoka
+  // i jej panele wczytywane w tle muszą znać tę samą fikcyjną licencję.
+  await context.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.VildaProAccess) window.useFictionalPlan(window.VildaProAccess);
+    }, { once: true });
+  });
   const [other] = await Promise.all([
     page.waitForEvent('popup'),
     page.evaluate(() => { window.open('/app.html#/start', '_blank'); }),
   ]);
   await readyForPatient(await shellFrame(other));
+  await useSavedFixturePlan(other);
   for (const host of [page, other]) {
     const dismiss = host.locator('#ww-tab-guard-dismiss');
     if (await dismiss.isVisible()) await dismiss.click();

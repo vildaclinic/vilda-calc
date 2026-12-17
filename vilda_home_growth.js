@@ -610,10 +610,11 @@
       grid.replaceChildren();
       ['Pn','Wt','Śr','Cz','Pt','So','Nd'].forEach(function (s) { grid.appendChild(el('span', '', s)); });
       var days = new Date(year, month, 0).getDate();
+      var firstWeekday = new Date(year, month - 1, 1).getDay() || 7;
+      for (var blank = 1; blank < firstWeekday; blank++) grid.appendChild(el('span'));
       for (let day = 1; day <= days; day++) {
         const iso = prefix + '-' + twoDigits(day);
         var cell = button(String(day), dayLabel(iso), function () { choose(iso); });
-        if (day === 1) cell.style.gridColumnStart = String(new Date(year, month - 1, 1).getDay() || 7);
         cell.dataset.growthDay = iso;
         cell.disabled = iso < bounds.first || iso > bounds.last;
         cell.setAttribute('aria-pressed', String(row.dateISO === iso));

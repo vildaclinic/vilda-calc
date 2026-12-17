@@ -1,0 +1,18 @@
+{
+  "vilda_crypto.js": {
+    "baseSHA256": "3a087140212d0c223ae332898dc9b28984a8ee4d54e6b2e2f0f1ddffd97a93ce",
+    "integratedSHA256": "478fe67409b9fa7344bca210ed72d13cdaf9b0ccc79a3bb7fd06ab9854e57a47",
+    "changes": [
+      {
+        "offset": 10467,
+        "before": "  for(const rows of [form?.advanced?.measurements,form?.growthBasic?.data?.measurements,form?.ghTherapyPoints,\n",
+        "after": "  for(const rows of [form?.advanced?.measurements,form?.advanced?.data?.measurements,form?.growthBasic?.data?.measurements,form?.ghTherapyPoints,\n"
+      },
+      {
+        "offset": 11326,
+        "before": "  for(const row of payload?.snapshots||[])if(row?.payload)checkPatientFormData(row.payload);\n",
+        "after": "  for(const row of payload?.snapshots||[]){\n    const form=row?.payload;\n    if(!form)continue;\n    const archive=form._visitCorrection?.growth;\n    if(archive?.version!==1||!Array.isArray(archive.originals)){\n      checkPatientFormData(form);\n      continue;\n    }\n    // The full card budget includes all evidence. Each archived form and the\n    // current one have separate form budgets, even in a single sealed record.\n    const {growth,...lineage}=form._visitCorrection;\n    checkPatientFormData({...form,_visitCorrection:lineage});\n    for(const entry of archive.originals)checkPatientFormData(entry?.original);\n  }\n"
+      }
+    ]
+  }
+}

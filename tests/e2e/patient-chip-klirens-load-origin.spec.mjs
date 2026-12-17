@@ -1,6 +1,6 @@
 import { expectVaultUnchanged } from '../support/pro-history-upgrade.mjs';
 import { expect, test as base } from '@playwright/test';
-import { createFictionalVault, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 import { withHomeDeployment } from '../support/home-rollout-server.mjs';
 import { expectPatientChipStatus, expectWorkingVisit, openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
@@ -16,6 +16,9 @@ test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', actionTimeout: 15_0
 test.setTimeout(240_000);
 
 async function settled(owner) {
+  // Powłoka może odtworzyć panel w osobnym dokumencie, który potrzebuje
+  // własnego potwierdzenia fikcyjnego konta PRO przed odczytem jego danych.
+  await useSavedFixturePlan(owner);
   await owner.waitForFunction(() => window.VildaVault?.isUnlocked()
     && window.VildaAuthUI?.isBootReady?.()
     && typeof window.collectUserData === 'function'

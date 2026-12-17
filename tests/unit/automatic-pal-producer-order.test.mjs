@@ -76,6 +76,20 @@ describe('automatic PAL is produced before intake consumes the control', () => {
     expect(h.win.__vildaPlanPalTouched).toBe(true);
   });
 
+  it('restores a manual PAL from the renal form when the age-specific options have not mounted yet', () => {
+    const h = fixture({ values: { age: '13', ageMonths: '6', weight: '', height: '' } });
+    h.pal.innerHTML = '<option value="">nie dotyczy</option>';
+    h.pal.value = '1.8';
+    expect(h.pal.value).toBe('');
+    const dix = source('vilda_data_import_export.js');
+    const restore = new Function('r', `${funkcjaZ(dix, 'vildaPalZapisuWybrany')}\n${funkcjaZ(dix, 'vildaPalPoWczytaniu')}\nreturn vildaPalPoWczytaniu;`)(h.win);
+    restore(h.pal, { palFactor: 1.8, palWybrany: true });
+    h.prepare();
+    expect(h.pal.value).toBe('1.8');
+    expect(h.win.__vildaPlanPalTouched).toBe(true);
+    expect(h.win.__vildaPlanPalDefault).toBeNull();
+  });
+
   it.each([false, true])('respects importer metadata when a restored value equals the default (manual=%s)', manual => {
     const h = fixture({ initialPal: '1.6' });
     const dix = source('vilda_data_import_export.js');

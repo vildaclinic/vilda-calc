@@ -28,7 +28,7 @@ function fixture({start=true, pro=false}={}) {
     createElement:()=>({remove:vi.fn()}), head:{appendChild:node=>scripts.push(node)},
   });
   const win = Object.assign(new EventTarget(), {
-    document:doc, crypto, atob, btoa,
+    document:doc, crypto, atob, btoa, repositionSingleColumnResults:vi.fn(),
     setTimeout:vi.fn(()=>42), clearTimeout:vi.fn(),
     localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},
     VildaAuthUI:{isGuestMode:()=>state.guest,isBootReady:()=>state.ready},
@@ -66,6 +66,7 @@ describe('Wybór źródła historii wzrastania', () => {
     expect(api.free()).toBe(false);
     expect(scripts).toEqual([]);
     expect(forms).toEqual([]);
+    expect(win.repositionSingleColumnResults).not.toHaveBeenCalled();
     expect(win.fetch).not.toHaveBeenCalled();
     expect(win).not.toHaveProperty('basicGrowthData');
   });
@@ -136,6 +137,7 @@ describe('Wybór źródła historii wzrastania', () => {
     win.VildaProAccess.clearEntitlementToken();
     expect(api.free()).toBe(true);
     expect(forms[1]).toBe(forms[0]);
+    expect(win.repositionSingleColumnResults.mock.calls).toEqual([[true],[true]]);
     expect(win.basicGrowthData).toBe(original);
     expect(scripts).toHaveLength(1);
   });
@@ -153,6 +155,51 @@ describe('Wybór źródła historii wzrastania', () => {
     win.VildaProAccess.clearEntitlementToken();
     expect(api.free()).toBe(true);
     expect(scripts).toEqual([]);
+  });
+
+  it('pokazuje wskazówkę po przedłużonej weryfikacji bez przełączenia na Free', async () => {
+    const {win,api,boot,key,store,scripts}=fixture();
+    win.VildaDymek={pokaz:vi.fn()};
+    store.set(key,'invalid');
+    boot();
+    await win.VildaProAccess.ensureEntitled();
+    expect(win.VildaDymek.pokaz).not.toHaveBeenCalled();
+    const [warn]=win.setTimeout.mock.calls.find(([,delay])=>delay===8000);
+    warn();
+    expect(win.VildaDymek.pokaz).toHaveBeenCalledOnce();
+    expect(api.pending()).toBe(true);
+    expect(scripts).toEqual([]);
+    win.VildaProAccess.clearEntitlementToken();
+    expect(scripts).toHaveLength(1);
+    warn();
+    expect(win.VildaDymek.pokaz).toHaveBeenCalledOnce();
+  });
+
+  it('zachowuje identyfikator i datę w lustrze spożycia, a niezależnego pomiaru o tych samych wartościach nie zmienia', () => {
+    const win={VildaGrowthMode:{pro:()=>true}, document:{}};
+    const row=(values,dataset={})=>({
+      dataset, getAttribute:()=>null,
+      querySelector:selector=>values[selector]??={value:''},
+    });
+    const data={'.adv-age-years':{value:'11'},'.adv-age-months':{value:'1'},
+      '.adv-height':{value:'143'},'.adv-weight':{value:'39'}};
+    const source=row(data,{measurementUid:'m-source',measurementDate:'2026-09-10'}), mirror=row({});
+    loadBrowserScript('vilda_advanced_growth.js',win);
+    const copy=win.VildaAdvancedGrowth.syncAdvancedIntakeAdvancedRowToHistoryRow;
+    expect(copy(source,{targetRow:mirror,skipPairing:true})).toBe(true);
+    expect(mirror.dataset).toEqual(source.dataset);
+    win.vildaIntakeObservationMetadata=new Function('window',funkcjaZ(appSrc,'vildaIntakeObservationMetadata') +
+      ';return vildaIntakeObservationMetadata;')(win);
+    loadBrowserScript('vilda_estimated_intake.js',win);
+    const [read]=win.VildaEstimatedIntake.readIntakeRows({document:{querySelectorAll:()=>[mirror]}});
+    expect(read).toMatchObject({uid:'m-source',dateISO:'2026-09-10',height:143,weight:39});
+    mirror.dataset.measurementUid='m-independent';
+    expect(copy(source,{targetRow:mirror,skipPairing:true})).toBe(false);
+    expect(mirror.dataset.measurementUid).toBe('m-independent');
+    mirror.dataset.ghId='fictional-gh-1';
+    expect(win.vildaIntakeObservationMetadata(mirror).ghId).toBe('fictional-gh-1');
+    mirror.dataset.locked='true';
+    expect(win.vildaIntakeObservationMetadata(mirror)).toEqual({});
   });
 
   it('wstrzymuje zależne wyniki i pozostawia metadane rzeczywistego pomiaru do przeglądu', () => {

@@ -36,7 +36,10 @@ v.VildaGrowthHistory = (() => {
     Number.isFinite(row?.ageYears) ? Math.round(row.ageYears * 12) : null;
   const therapy = row => !!(row?.ghId || row?.ghSync);
   const equal = (a,b) => (a.height ?? null) === (b.height ?? null) && (a.weight ?? null) === (b.weight ?? null) &&
-    month(a) === month(b) && (a.dateISO || null) === (b.dateISO || null);
+    month(a) === month(b) && (a.dateISO || null) === (b.dateISO || null) &&
+    // The basic mirror often omitted bone age. When it carried an actual
+    // value the professional record must account for it as well.
+    (a.boneAgeYears == null || a.boneAgeYears === b.boneAgeYears);
   const compatible = (a,b) => (!id(a) || !id(b) || id(a) === id(b)) &&
     therapy(a) === therapy(b) &&
     ['ghId','visitId','snapshotId'].every(k => !a[k] || a[k] === b[k]);
@@ -51,43 +54,113 @@ v.VildaGrowthHistory = (() => {
   function safe(row) {
     if (!record(row) || month(row) === null || month(row) < 0 ||
         (row.height == null && row.weight == null) ||
-        [row.height,row.weight].some(n => n != null && (!Number.isFinite(n) || n <= 0))) return false;
-    if (row.dateISO && (!/^\d{4}-\d{2}-\d{2}$/.test(row.dateISO) ||
-        !Number.isFinite(Date.parse(row.dateISO)) ||
-        new Date(row.dateISO).toISOString().slice(0,10) !== row.dateISO)) return false;
+        [row.height,row.weight,row.boneAgeYears].some(n => n != null && (!Number.isFinite(n) || n <= 0))) return false;
+    if (row.dateISO) {
+      if (typeof row.dateISO !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(row.dateISO)) return false;
+      const [year,monthNumber,day] = row.dateISO.split('-').map(Number);
+      if (!year || !monthNumber || monthNumber > 12 || !day ||
+          day > new Date(Date.UTC(year,monthNumber,0)).getUTCDate()) return false;
+    }
     return true;
   }
   function point(row) {
     if (!safe(row)) return null;
     const result = {ageMonths:month(row),ageYears:month(row)/12,height:row.height ?? null,weight:row.weight ?? null};
     if (row.dateISO) result.dateISO = row.dateISO;
+    if (row.boneAgeYears != null) result.boneAgeYears = row.boneAgeYears;
     return result;
   }
-  // The pre-UID automatic writer produced two complete, aligned tables
-  // plus the same series in intake, a calculation fingerprint and the
-  // same recorded velocity for the confirmed current measurement. Recognise
-  // this specific form, never extrapolate from a subset of matching rows.
+  // The pre-UID writer recorded Fp() from the input controls before the
+  // collector removed GH mirrors. The signature is ordered by DOM position,
+  // while Basic sorted by age and Advanced could retain either order.
   function oldAutomaticCopy(payload,advanced,source) {
     const a = payload?.advanced?.data, b = payload?.growthBasic?.data;
     const u = payload?.user, intake = payload?.intake?.history;
-    if (!source.length || advanced.length !== source.length || !Array.isArray(intake) ||
+    if (!source.length || !Array.isArray(intake) ||
         !u?.measuredAtISO || !Number.isFinite(u.age) || !Number.isFinite(u.height) || !Number.isFinite(u.weight) ||
-        !a?.calculationFingerprint || !a.name || !a.sex || !b || !a.tempo?.para ||
+        typeof a?.calculationFingerprint !== 'string' || !a.name || !a.sex || !b || !a.tempo?.para ||
         !Number.isFinite(a.tempo.cmPerYear) || JSON.stringify(a.tempo) !== JSON.stringify(b.tempo) ||
         ['name','sex','currentHeight','currentWeight','currentAgeMonths'].some(k => a[k] !== b[k]) ||
         a.sex !== u.sex || a.currentHeight !== u.height || a.currentWeight !== u.weight ||
         a.currentAgeMonths !== u.age*12+(u.ageMonths||0)) return false;
-    const ages = new Set([a.currentAgeMonths]);
-    const observed = r => intake.filter(p => month(p) === month(r) && p?.height === r.height && p?.weight === r.weight).length === 1;
+    const fields = a.calculationFingerprint.split('~',15);
+    const number = value => /^\d+(?:[.,]\d+)?$/.test(value) ? Number(value.replace(',','.')) : null;
+    if (fields.length !== 15 || fields[0] !== u.sex || number(fields[1]) !== u.age ||
+        number(fields[2] || '0') !== (u.ageMonths || 0) || number(fields[3]) !== u.height ||
+        number(fields[4]) !== u.weight) return false;
+    const signatures = fields[13].split('|');
+    if (signatures.length !== source.length) return false;
+    const observations = new Map(), duplicates = new Set();
+    for (const row of intake) {
+      const age = month(row);
+      if (observations.has(age)) duplicates.add(age);
+      observations.set(age,row);
+    }
+    const observed = row => {
+      const age = month(row), other = observations.get(age);
+      return !!other && !duplicates.has(age) && other.height === row.height && other.weight === row.weight;
+    };
     if (!observed({ageMonths:a.currentAgeMonths,height:u.height,weight:u.weight})) return false;
-    return source.every((row,i) => {
-      const peer = advanced[i];
-      if (!safe(row) || !safe(peer) || !equal(row,peer) || !compatible(row,peer) || ages.has(month(row)) ||
-          row.dateISO || row.uid || peer.uid || therapy(row) || row.visitId || row.snapshotId ||
-          peer.domIndex !== i || !observed(row)) return false;
-      ages.add(month(row));
+    const rows = new Map(), positions = new Set(), manualIds = new Set(), ids = new Set();
+    function add(row) {
+      const age = month(row);
+      if (!safe(row) || row.visitId || row.snapshotId ||
+          age === a.currentAgeMonths || rows.has(age) || !observed(row)) return false;
+      rows.set(age,row);
       return true;
-    });
+    }
+    for (const row of advanced) {
+      if (therapy(row) || !add(row)) return false;
+      if (id(row)) {
+        if (manualIds.has(row.uid)) return false;
+        manualIds.add(row.uid);
+      }
+      // preserveMeasurementFields() could omit generated DOM positions
+      // when carrying a previously identified or dated visit forward.
+      if (row.domIndex == null) {
+        if (!id(row) && !row.dateISO) return false;
+      } else {
+        if (!Number.isSafeInteger(row.domIndex) || row.domIndex < 0 || positions.has(row.domIndex)) return false;
+        positions.add(row.domIndex);
+      }
+    }
+    // The old GH bridge used whole years plus remaining months and boneAge.
+    // Accept a missing mirror in Advanced only for the full, unique series
+    // corroborated by the monitor, Fp(), intake and the calculated context.
+    const points = payload.ghTherapyPoints ?? [];
+    if (!Array.isArray(points)) return false;
+    for (const gh of points) {
+      if (!gh?.id || ids.has(gh.id) || !Number.isSafeInteger(gh.ageYears) || gh.ageYears < 0 ||
+          !Number.isInteger(gh.ageMonths) || gh.ageMonths < 0 || gh.ageMonths > 11 ||
+          !add({ageMonths:gh.ageYears*12+gh.ageMonths,height:gh.height,weight:gh.weight,boneAgeYears:gh.boneAge})) return false;
+      ids.add(gh.id);
+    }
+    if (rows.size !== source.length) return false;
+    const {od,do:today} = a.tempo.para;
+    if (!od || !today || !rows.has(od.ageMonths) || rows.get(od.ageMonths).height !== od.height ||
+        today.ageMonths !== a.currentAgeMonths || today.height !== u.height) return false;
+    const fixed = n => Number.isFinite(n) ? n.toFixed(2) : '';
+    const signed = new Map();
+    for (const [age,row] of rows) {
+      signed.set([age,fixed(row.height),fixed(row.weight),fixed(row.boneAgeYears)].join('/'),row);
+    }
+    let previous = -1;
+    for (const key of signatures) {
+      const row = signed.get(key);
+      if (!row) return false;
+      signed.delete(key);
+      if (row.domIndex != null) {
+        if (row.domIndex <= previous) return false;
+        previous = row.domIndex;
+      }
+    }
+    for (const row of source) {
+      const peer = rows.get(month(row));
+      if (!peer || !safe(row) || !equal(row,peer) || !compatible(row,peer) ||
+          id(row) !== id(peer) || therapy(row) || row.visitId || row.snapshotId) return false;
+      rows.delete(month(row));
+    }
+    return rows.size === 0;
   }
   // Only an unambiguous linked observation can be projected automatically.
   // Age and coordinates can suggest rows for the doctor to compare, never a
@@ -117,7 +190,7 @@ v.VildaGrowthHistory = (() => {
       if (safe(r)) index(byMonth,month(r),n);
     });
     for (const row of source) {
-      if (row == null && Array.isArray(old) || record(row) && !therapy(row) && !id(row) &&
+      if (row == null && Array.isArray(old) || record(row) && !therapy(row) && !id(row) && row.boneAgeYears == null &&
           [row.height,row.weight].every(n => n == null || n === '')) continue;
       const linked = id(row) ? byId.get(row.uid) || [] : [];
       const other = advanced[linked[0]];
