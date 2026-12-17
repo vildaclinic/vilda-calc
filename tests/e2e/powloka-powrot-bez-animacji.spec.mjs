@@ -1,3 +1,4 @@
+import { test as nativeTimersTest } from '@playwright/test';
 import { expect, test } from '../support/test-czas.mjs';
 
 // P-PANEL-POWROT (zgłoszenie właściciela 2026-10-12): „karta »Centyle i BMI« oraz przyciski »Podsumowanie wyników«
@@ -366,3 +367,64 @@ test('zdjęcie klasy trybu powrotu nie wznawia animacji: dłuższa jednorazowa a
   });
   expect(stan, 'po oknie próbka jest w stanie końcowym, bez trwającej animacji').toEqual({ opacity: '1', trwajace: [] });
 });
+
+// Rodzaj rzeczywistej nawigacji po F5 jest częścią dowodu. Zegar testowy
+// w test-czas.mjs nie udostępnia PerformanceNavigationTiming.
+for (const odswiez of [false, true]) nativeTimersTest(
+  'DocPro FREE nie przejmuje szkicu i pozwala opuścić niezmieniony baner ' +
+    (odswiez ? 'po F5 z ręcznym PAL spożycia' : 'po szybkim wpisaniu pomiarów na Starcie'),
+  async ({ page }) => {
+    nativeTimersTest.setTimeout(120_000);
+    const start = await otworzPowloke(page);
+    const user = odswiez
+      ? { sex: 'M', age: 9, ageMonths: 0, weight: 40, height: 135 }
+      : { sex: 'F', age: 1, ageMonths: 3, weight: 10, height: 78 };
+    // Jeden obrót pętli zdarzeń. Wariant drugiej siatki w pochodnym
+    // wyniku Startu powoduje odmowę przejęcia szkicu w nowym dokumencie.
+    await wpisz(start, user);
+    if (odswiez) await start.locator('#intakePal').selectOption('1.8');
+    else await expect(start.locator('#sourceWho')).toBeChecked({ timeout: 15000 });
+    const sesja = frame => frame.evaluate(() => window.VildaPersistence.readMainSession());
+    await expect.poll(() => sesja(start), { timeout: 15000 }).toMatchObject({
+      visit: { visitId: expect.any(String), patientId: null, origin: 'explicit' }, user,
+      ...(odswiez ? { intake: { pal: '1.8' }, plan: { palFactor: 1.6 } } : {}),
+    });
+    const przed = await sesja(start);
+    await page.locator('a.sidebar-link[href="docpro.html"]').click();
+    await expect(page).toHaveURL(/#\/docpro$/);
+    let docpro = await ramka(page, 'DocPro');
+    await czekajNaSzkic(docpro);
+    if (odswiez) {
+      await page.reload({ waitUntil: 'load' });
+      docpro = await ramka(page, 'DocPro');
+      await czekajNaSzkic(docpro);
+      expect(await page.evaluate(() => performance.getEntriesByType('navigation')[0].type)).toBe('reload');
+    }
+    await expect(docpro.locator('#proGateBanner')).toBeVisible();
+    await expect(docpro.locator('#calcForm')).toBeHidden();
+    const zastany = await sesja(docpro);
+    // Powłoka wymusza zapis po wybraniu DocPro. Sam wybór siatki
+    // kończy się czasem już po ostatnim zaplanowanym zapisie pól.
+    if (!odswiez) expect(zastany.zscore.dataSource).toBe('WHO');
+    expect(zastany.visit).toEqual(przed.visit);
+    expect(await docpro.evaluate(() => {
+      const api = window.VildaDataImportExport;
+      return {
+        save: api.saveMainSessionNow({ force: true }),
+        visit: api.captureCurrentUserDataReadOnly().visit ?? null,
+        warning: api.hasUnconfirmedMainSessionWrite(),
+      };
+    })).toEqual({ save: false, visit: null, warning: false });
+    expect(await sesja(docpro)).toEqual(zastany);
+    await page.locator('a.sidebar-link[href="index.html"]').click();
+    await expect(page).toHaveURL(/#\/start$/);
+    const powrot = await ramka(page, 'Start');
+    await czekajNaSzkic(powrot);
+    await expect.poll(() => powrot.evaluate(() => {
+      const data = window.VildaDataImportExport.captureCurrentUserDataReadOnly();
+      return { visit: data.visit, user: data.user, pal: data.intake.pal, patient: sessionStorage.getItem('vildaCurrentPatientId') };
+    })).toEqual({ visit: przed.visit, user: przed.user, pal: przed.intake.pal, patient: null });
+    expect((await sesja(powrot)).visit).toEqual(przed.visit);
+    expect(await powrot.evaluate(async () => (await window.VildaVault.listPatients()).length)).toBe(0);
+  },
+);

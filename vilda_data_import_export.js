@@ -420,7 +420,7 @@ const BsavePendingOperations=new Set();
 let saveScopeGeneration=0,saveClearDepth=0,saveRestoreDepth=0,saveOperationSequence=0,latestCommittedSaveSequence=0;
 let committedSaveWitness=null,automaticMainSessionPalProof=null,nativeSaveCarryWitness=null,restoredVisitReference=null;
 let anonymousClcrRestore=null,correctedHistory=null;
-function invalidateSaveScope(){anonymousClcrRestore=null;correctedHistory=null;restoredVisitReference=null;nativeSaveCarryWitness=null;saveScopeGeneration+=1;ownSaveBlankAgeWitness=null;committedSaveWitness=null;automaticMainSessionPalProof=null}
+function invalidateSaveScope(){discardLockedDocProRead();anonymousClcrRestore=null;correctedHistory=null;restoredVisitReference=null;nativeSaveCarryWitness=null;saveScopeGeneration+=1;ownSaveBlankAgeWitness=null;committedSaveWitness=null;automaticMainSessionPalProof=null}
 // A native explicit Save may supersede a not-yet-started startup snapshot,
 // provided its existing collector/carry checks confirm the complete payload.
 // Public observers must wait for that startup producer before calling it ready.
@@ -2796,8 +2796,108 @@ function writeMainDraft(adapter,payload,authority,verify,scope){
     }
   }
 }
+// A locked DocPro page can display only its subscription banner. If startup
+// refused to adopt an anonymous encounter, do not manufacture one on exit.
+// This proof is for a no-op only. It cannot grant a restore or write.
+let lockedDocProRead=null;
+function discardLockedDocProRead(){
+  const read=lockedDocProRead;
+  lockedDocProRead=null;
+  read?.observer?.disconnect();
+}
+function onlyDocProBanner(read){
+  const root=r.document.documentElement,access=r.VildaProAccess;
+  return access===read.access&&access.hasAccess()===false&&access.getDisplayState()==="free"
+    &&root.classList.contains("vilda-pro-inactive")&&!root.classList.contains("vilda-pro-active")
+    &&!root.classList.contains("vilda-pro-pending")&&read.banner===f("proGateBanner")
+    &&read.container===r.document.querySelector(".main-content > .container")&&read.form===f("calcForm")
+    &&read.form.parentElement===read.container&&r.getComputedStyle(read.container).display==="none"
+    &&r.getComputedStyle(read.banner).display==="flex"&&read.banner.getClientRects().length>0;
+}
+function touchedDocProGate(records){
+  return records.some(record=>record.target!==r.document.documentElement
+    ||!record.oldValue?.split(/\s+/).includes("vilda-pro-inactive")
+    ||/(?:^|\s)vilda-pro-(active|pending)(?:\s|$)/.test(record.oldValue));
+}
+// Restoring an absent puberty assessment changes only its technical
+// mode in the calculation key. Keep all facts including the full key,
+// allowing that one transition only after the actual producer reports it.
+function noteEmptyAssessmentRestore(read){
+  const before=JSON.parse(read.basis),data=before.advanced?.data;
+  const absent='"assessmentContext":{"status":"absent","assessment":null,"legacy":null,"mode":null,"patientId":null,"visit":null,';
+  if(typeof data?.calculationFingerprint!=="string"||!data.calculationFingerprint.includes(absent))return;
+  data.calculationFingerprint=data.calculationFingerprint.replace(absent,absent.replace('"mode":null','"mode":"restored"'));
+  read.restoredBasis=JSON.stringify(before);
+}
+function lockedDocProOwner(read){
+  const {source,host}=read;
+  if(!host)return source.shell.confirmsStartDraft(r,source.payloadJSON)===true;
+  if(host!==source.parent.VildaVault||!host.isUnlocked()||host.getCurrentUser()?.userId!==source.scope.ownerId)return false;
+  host.assertSyncOperationSession(read.hostToken);
+  return true;
+}
+function lockedDocProCurrent(read,options){
+  try{
+    const {source,basis,storage,context}=read;
+    if(!nativeRestoreCarrySourceCurrent(source)||read.edited||failedMainSessionWrite||nativeSaveCarryWitness
+      ||pendingAcceptedPatientLoad||saveClearDepth||saveRestoreDepth||mainSessionOwnerConflict||Bwczytany0()
+      ||r.VildaVisitContext!==context||context.capture(null,{patientId:null,readOnly:true})
+      ||r.sessionStorage.getItem("vildaCurrentPatientId")!==null||storage!==source.adapter.getStorage("session")
+      ||!onlyDocProBanner(read)||!lockedDocProOwner(read)
+      ||JSON.stringify(source.adapter.readMainSession({strict:true}))!==source.payloadJSON)return false;
+    const current=currentMainRestoreFormBasis(options);
+    return current!==null&&(current===basis||current===read.restoredBasis)
+      &&explicitMainRestoreCurrent(source,options,current)&&lockedDocProOwner(read)
+      &&!read.edited&&!failedMainSessionWrite&&onlyDocProBanner(read)
+      &&!touchedDocProGate(read.observer.takeRecords())&&nativeRestoreCarrySourceCurrent(source);
+  }catch{return false}
+}
+function rememberLockedDocPro(source,options,basis,context,storage,current,saved){
+  if(!source.shell||source.activation?.route!=="docpro"||!source.authority.scoped||source.scope.patientId!==null
+    ||!source.scope.ownerId||!context.forMeasurement(saved,{historical:true})||current.patientId||saved.patientId
+    ||!compatibleMainSessionIdentity(current,saved,true)||current.name!==saved.name
+    ||current.zscore?.dataSource!==saved.zscore?.dataSource||!current.user||JSON.stringify(current.user)!==JSON.stringify(saved.user)
+    ||!f("proGateBanner")||!f("calcForm"))return;
+  const read={source,basis,context,storage,access:r.VildaProAccess,banner:f("proGateBanner"),
+    container:r.document.querySelector(".main-content > .container"),form:f("calcForm")};
+  if(!onlyDocProBanner(read))return;
+  if(source.shell.confirmsStartDraft(r,source.payloadJSON)!==true){
+    // A hard reload retires the old Start writer. Permit a read-only exit
+    // only for the missing intake selector, never for differing results.
+    if(source.parent.performance.getEntriesByType("navigation")[0]?.type!=="reload"||source.activation.epoch!==1
+      ||typeof saved.intake?.pal!=="string"||!Number.isFinite(saved.plan?.palFactor))return;
+    const user=current.user,months=user.ageMonths??0,age=(user.age??0)+months/12;
+    const intake=r.energyNormalizePal?.(age,months,saved.plan.palFactor,"clinical")?.pal;
+    const chosen=r.energyNormalizePal?.(age,months,Number(saved.intake.pal),"clinical")?.pal;
+    if(!Number.isFinite(intake)||!Number.isFinite(chosen)||chosen.toFixed(1)!==saved.intake.pal
+      ||!sameKeptVisitForm(current,{...saved,intake:{...saved.intake,pal:intake.toFixed(1)}},source.shell))return;
+    read.host=source.parent.VildaVault;
+    read.hostToken=read.host.captureSyncOperationSession();
+  }
+  read.observer=new r.MutationObserver(records=>{
+    if(read!==lockedDocProRead)return;
+    if(r.frameElement?.hidden){discardLockedDocProRead();return}
+    try{if(touchedDocProGate(records)||!onlyDocProBanner(read))read.edited=true}
+    catch{read.edited=true}
+  });
+  try{
+    read.observer.observe(r.document.documentElement,{attributes:true,attributeFilter:["class"],attributeOldValue:true});
+    read.observer.observe(read.container,{attributes:true,attributeFilter:["class","style","hidden"]});
+    read.observer.observe(read.banner,{attributes:true,attributeFilter:["class","style","hidden"]});
+    read.observer.observe(r.frameElement,{attributes:true,attributeFilter:["hidden"]});
+    if(!initialMainSessionFormEdited&&!initialMainSessionRestoreResult&&lockedDocProCurrent(read,options)){
+      source.scope.vault.onLock(discardLockedDocProRead);
+      lockedDocProRead=read;
+    }
+  }finally{if(read!==lockedDocProRead)read.observer.disconnect()}
+}
 function oe(e,scheduledAuthority,origin,acceptedOperation){if(pendingAcceptedPatientLoad&&acceptedOperation!==pendingAcceptedPatientLoad)return!1;const t=pe(e),a=!!(t&&t.force),authority=scheduledAuthority===undefined?captureMainSessionWriteAuthority():scheduledAuthority;if(!mainSessionWriteAuthorityCurrent(authority))return!1;if(Gp_r(t)||Gp_k(t)||!a&&Be(t))return!1;
 if(mainSessionOwnerConflict&&origin!==ACCEPTED_LOAD_MAIN_WRITE)return false;
+if(lockedDocProRead&&origin!==ACCEPTED_LOAD_MAIN_WRITE){
+  const read=lockedDocProRead;
+  if(!lockedDocProCurrent(read,t)||read!==lockedDocProRead)markUnconfirmedMainSessionWrite(authority);
+  return false;
+}
 if(!ge(t)){
   // This document could previously save a working copy. A now unavailable
   // session store cannot be treated as an intentional no-op on a blank page.
@@ -3176,8 +3276,11 @@ function restoreKeptFormVisit(source,options,basis,visitContext,storage){
     if(!basis||!visitContext||initialMainSessionRestoreResult||initialMainSessionFormEdited
       ||pendingAcceptedPatientLoad||saveClearDepth||Bwczytany0()||!nativeRestoreCarrySourceCurrent(source))return;
     const saved=JSON.parse(source.payloadJSON),current=JSON.parse(basis);
-    if(saved?.visit?.patientId!==null||saved.visit.origin!=="explicit"||current.visit
-      ||(!sameKeptVisitForm(current,saved,source.shell)&&!keptRenalVisitMatches(current,saved,source)))return;
+    if(saved?.visit?.patientId!==null||saved.visit.origin!=="explicit"||current.visit)return;
+    if(!sameKeptVisitForm(current,saved,source.shell)&&!keptRenalVisitMatches(current,saved,source)){
+      rememberLockedDocPro(source,options,basis,visitContext,storage,current,saved);
+      return;
+    }
     if(source.adapter.getStorage("session")!==storage||!explicitMainRestoreCurrent(source,options,basis)
       ||r.VildaVisitContext!==visitContext||initialMainSessionRestoreResult||initialMainSessionFormEdited
       ||pendingAcceptedPatientLoad||saveClearDepth||Bwczytany0()
@@ -3333,6 +3436,7 @@ function restoreHomeStartupBirth(payload,source,options){
 function Fe(e){
   const t=pe(e),explicit=arguments[1]===true;
   if(Ke)return!1;
+  discardLockedDocProRead();
   initialMainSessionRestoreAttempted=true;
   // A newer explicit restore owns even an empty/error outcome. The older
   // finalizer cannot remain queued while this attempt reads its current input.
@@ -3383,7 +3487,8 @@ function Fe(e){
       /* P-POKWITANIE-KONTRAKT: shared fields may restore before the full guest session.
        * Only the never-initialized hidden carrier may recover; other fields stay put. */
       restoreKeptFormVisit(carrySource,t,localBasis,visitContext,visitStorage);
-      if(r.VildaPubertyAssessmentState)r.VildaPubertyAssessmentState.restoreSessionIfUninitialized(i);
+      if(r.VildaPubertyAssessmentState?.restoreSessionIfUninitialized(i)===true&&lockedDocProRead)
+        noteEmptyAssessmentRestore(lockedDocProRead);
       restoreHomeStartupBirth(i,carrySource,t);
       outcome={ready:true,reason:"kept-form"};return!1;
     }
@@ -3431,6 +3536,7 @@ const authority=captureMainSessionWriteAuthority();if(!authority||t&&t.isSession
   if(!a||typeof a.addEventListener!=="function"){settleInitialMainSessionRestore(false,"missing-document");return!1}
   try{
     ["input","change"].forEach(i=>{a.addEventListener(i,s=>{
+      if(lockedDocProRead&&s.isTrusted)lockedDocProRead.edited=true;
       if(!initialMainSessionRestoreResult&&s.isTrusted&&s.target?.matches?.("input, select, textarea")){
         initialMainSessionFormEdited=true;
         rememberInitialMeasurementEdit(s.target);

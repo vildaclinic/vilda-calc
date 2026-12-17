@@ -495,6 +495,111 @@ describe('native startup of an unassigned visit with a populated form', () => {
     },
   );
 
+  function lockedDocPro() {
+    const h = anonymousShell();
+    // A later native collector must never mint the same test UUID as the saved visit.
+    h.win.crypto.randomUUID.mockReturnValue('7a2ce124-836a-4697-90fc-d1fcc9868344');
+    const activation = { route: 'docpro', epoch: 2 };
+    const shell = h.host.VildaShell;
+    shell.captureSessionWriter = () => activation;
+    shell.isSessionWriterCurrent = token => token === activation;
+    const state = { pro: false, access: 'free', exposed: false };
+    h.win.VildaProAccess = { hasAccess: () => state.pro, getDisplayState: () => state.access };
+    h.doc.documentElement.classList.contains = name => name === 'vilda-pro-inactive';
+    const container = {};
+    const banner = { getClientRects: () => [1] };
+    h.inputs.set('proGateBanner', banner);
+    h.inputs.set('calcForm', { parentElement: container });
+    const query = h.doc.querySelector;
+    h.doc.querySelector = selector => selector === '.main-content > .container' ? container : query(selector);
+    h.win.getComputedStyle = el => ({ display: el === banner ? 'flex' : state.exposed ? 'block' : 'none' });
+    h.win.MutationObserver.prototype.takeRecords = () => [];
+    const session = clone(h.session);
+    session.advanced.data = { currentHeight: 158, measurements: [], calculationFingerprint: 'first' };
+    h.setSession(session);
+    shell.confirmsStartDraft = vi.fn((frame, payload) => frame === h.win && payload === JSON.stringify(session));
+    return { ...h, session, shell, state, activation };
+  }
+
+  it('leaves a locked DocPro banner without adopting, creating or writing the incompatible anonymous visit', async () => {
+    const h = lockedDocPro();
+    await h.finishBoot();
+    expect(h.readVisit()).toBeNull();
+    for (const force of [false, true]) {
+      expect(h.api.saveMainSessionNow({ force })).toBe(false);
+      expect(h.api.hasUnconfirmedMainSessionWrite()).toBe(false);
+      expect(h.readVisit()).toBeNull();
+      expect(h.persistence.readMainSession()).toEqual(h.session);
+    }
+    expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
+    expect(h.win.crypto.randomUUID).not.toHaveBeenCalled();
+  });
+
+  it.each(['previous', 'payload', 'UUID', 'timestamp', 'reader', 'form', 'edited', 'visible', 'pending', 'plan', 'interrupted'])(
+    'cannot park a locked DocPro form when the proof changes (%s)', async reason => {
+      const h = lockedDocPro();
+      await h.finishBoot();
+      const session = clone(h.session);
+      if (reason === 'previous') h.shell.confirmsStartDraft.mockReturnValue(false);
+      if (reason === 'payload') session.advanced.data.measurements.push({ ageMonths: 12, height: 78 });
+      if (reason === 'UUID') session.visit.visitId = '7a2ce124-836a-4697-90fc-d1fcc9868314';
+      if (reason === 'timestamp') session.timestampISO = '2026-10-15T10:22:34.000Z';
+      if (reason === 'reader') h.persistence.readMainSession.mockImplementationOnce(() => { throw Error('synthetic read failure'); });
+      if (reason === 'form') h.inputs.get('height').value = '159';
+      if (reason === 'edited') h.doc.dispatchEvent({ type: 'input', isTrusted: true, target: h.inputs.get('height') });
+      if (reason === 'visible') h.state.exposed = true;
+      if (reason === 'pending') h.state.access = 'unknown';
+      if (reason === 'plan') h.state.pro = true;
+      if (reason === 'interrupted') h.win.MutationObserver.prototype.takeRecords = () => [{ oldValue: 'vilda-pro-active' }];
+      h.setSession(session);
+
+      expect(h.api.saveMainSessionNow({ force: true })).toBe(false);
+      expect(h.api.hasUnconfirmedMainSessionWrite()).toBe(true);
+      expect(h.readVisit()).toBeNull();
+      expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
+      expect(h.win.crypto.randomUUID).not.toHaveBeenCalled();
+      // Recovery of the original fields cannot clear a recorded failure.
+      h.setSession(h.session);
+      h.inputs.get('height').value = '158';
+      h.api.saveMainSessionNow({ force: true });
+      expect(h.api.hasUnconfirmedMainSessionWrite()).toBe(true);
+    },
+  );
+
+  it.each(['same', 'navigation', 'activation', 'result', 'new owner', 'replaced vault', 'previous event', 'other patient'])(
+    'the first DocPro activation after a real reload can decline a hidden PAL write only with the unmodified proof (%s)', async reason => {
+      const h = lockedDocPro();
+      h.host.VildaVault = h.vault;
+      h.host.performance = { getEntriesByType: () => [{ type: reason === 'navigation' ? 'navigate' : 'reload' }] };
+      h.activation.epoch = reason === 'activation' ? 2 : 1;
+      h.shell.confirmsStartDraft.mockReturnValue(false);
+      h.win.energyDefaultPlanPal = () => 1.6;
+      h.win.energyNormalizePal = (_age, _months, pal) => ({ pal });
+      const saved = { ...h.api.captureCurrentUserDataReadOnly(), visit: h.visit };
+      saved.plan.palFactor = 1.6;
+      saved.intake.pal = '1.8';
+      if (reason === 'result') saved.advanced.data = h.session.advanced.data;
+      if (reason === 'other patient') saved.user.firstName = 'Fikcyjna zmiana';
+      h.setSession(saved);
+      if (reason === 'previous event') {
+        h.api.initMainSessionPersistence(h.options);
+        h.doc.dispatchEvent({ type: 'change', isTrusted: true, target: { matches: () => true } });
+      }
+      await h.finishBoot();
+      if (reason === 'new owner') h.switchAccount();
+      if (reason === 'replaced vault') h.host.VildaVault = { ...h.vault };
+
+      expect(h.api.saveMainSessionNow({ force: true })).toBe(false);
+      expect(h.api.hasUnconfirmedMainSessionWrite()).toBe(reason !== 'same');
+      if (reason === 'same') {
+        expect(h.readVisit()).toBeNull();
+        expect(h.win.crypto.randomUUID).not.toHaveBeenCalled();
+      }
+      expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
+      expect(h.persistence.readMainSession()).toEqual(saved);
+    },
+  );
+
   it.each(['current', 'replaced'])('the first write after retaining a shell draft requires the original visit (%s)', async cause => {
     const h = anonymousShell();
     h.inputs.set('intakePal', { id: 'intakePal', value: '1.6', tagName: 'SELECT' });
