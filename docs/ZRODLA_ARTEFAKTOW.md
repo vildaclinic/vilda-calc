@@ -6352,3 +6352,11 @@ W `vilda_advanced_growth.js` źródłem są bezpośrednio czytelne funkcje `calc
 i miesięcy, a ostatnia czyta wybrane źródło z istniejącego odcisku obliczeń `Fp`.
 Bez generatora, zmiany kolejności skryptów i modyfikacji danych referencyjnych.
 Testy w `tests/unit/siatki-zmiana-wieku.test.mjs` i `tests/e2e/siatki-zmiana-wieku.spec.mjs`.
+
+### Kontrola spójności wzrostu przed zapisem (2026-12-17)
+
+Bezpośrednie źródło stanowią funkcje `growthSourceConflict`, `prepareWorkingGrowthSource`
+i `guardFirstVisitGrowth` w `vilda_data_import_export.js` oraz wywołania w `vilda_home_encounter.js`.
+Korzystają z istniejącego modelu obliczeń i warunku aktualności wizyty sprawdzanego
+przed zapisem. Nie wymagają generatora ani przebudowy sejfu. Test integracji z sejfem
+w `tests/unit/patient-profile-vault.test.mjs` sprawdza kolejność kontroli po ochronie historii.
