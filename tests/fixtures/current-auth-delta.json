@@ -1,6 +1,6 @@
 {
   "baseSHA256": "acc666b0348ff4f405f4466aacad3f555ce2b10c47db30d5ccf424b0a9077241",
-  "integratedSHA256": "665873e1b81f8d1446a17eea1fb4215749ae398d0ec6618df3d72b636cc6e53f",
+  "integratedSHA256": "de800c6adacdeefbdf51a5c30620431e2c02592f2c9dd6e61d6f2874190fbbb3",
   "changes": [
     {
       "offset": 2607,
@@ -173,6 +173,11 @@
       "after": "// P-PRZYPOMNIENIA-STAN: the reader lists patients skipped by this read on the\n  // returned array. A patient card names only its own unreadable record; the\n  // account-wide view names all of them.\n  var shown = homeGroups || groups, unreadable = shown && Array.isArray(shown.unreadablePatientIds) ? shown.unreadablePatientIds : [];\n  if (typeof view.setUnreadablePatients === 'function') view.setUnreadablePatients(homeContext\n    ? unreadable.filter(function (id) { return id === homeContext.patientId; }).length : unreadable.length);\n  view.setGroups(shown);\n  // A partial due count must not replace the bell's last complete count or ask\n  // other documents to recount; their strict bell read would fail again.\n  if (!(groups && Array.isArray(groups.unreadablePatientIds) && groups.unreadablePatientIds.length))"
     },
     {
+      "offset": 319519,
+      "before": "",
+      "after": "  if (remB22Full?.homeContext?.waitForRenewal?.()) return null;\n"
+    },
+    {
       "offset": 321257,
       "before": "",
       "after": "  var unreadablePatients = 0, unreadableMessage = null;\n"
@@ -188,14 +193,24 @@
       "after": "&& !unreadableOnly "
     },
     {
-      "offset": 330231,
-      "before": "vault.listPatientNotesDueByDate('9999-12-31T23:59:59.999Z'",
-      "after": "RemHomeDue(vault, HomeRemindersContext.patientId"
+      "offset": 330164,
+      "before": "function HomeRemindersReadGroups() { return HomeRemindersContext ? vault.listPatientNotesDueByDate('9999-12-31T23:59:59.999Z'",
+      "after": "// Only delay delivery of an already started request, including a failure.\n  // The receiving controller still checks alive(), ticket and form identity.\n  function HomeRemindersResult(request) {\n    return HomeRemindersContext?.waitForRenewal\n      ? Promise.resolve(request).finally(HomeRemindersContext.waitForRenewal) : request;\n  }\n  function HomeRemindersReadGroups() { return HomeRemindersContext ? RemHomeDue(vault, HomeRemindersContext.patientId"
     },
     {
       "offset": 333663,
       "before": "",
       "after": "  function unreadableNotice() {\n    // One reusable status node, so a repeated render is not a new announcement.\n    if (!unreadableMessage) { unreadableMessage = make('p', 'vb22-error'); unreadableMessage.setAttribute('role', 'status'); }\n    unreadableMessage.setAttribute('data-reminders-unreadable', String(unreadablePatients));\n    unreadableMessage.textContent = remUnreadableText(unreadablePatients);\n    return unreadableMessage;\n  }\n"
+    },
+    {
+      "offset": 352722,
+      "before": "",
+      "after": "    // A previous confirmation can expire while this outer account panel\n    // remains open. Its disposed plans must never receive the next action.\n    if (careView?.isMounted?.() === false) { careView.destroy(); careView = null; }\n"
+    },
+    {
+      "offset": 353037,
+      "before": "",
+      "after": "waitForRenewal: HomeRemindersContext?.source?.waitForRenewal, "
     },
     {
       "offset": 366984,
@@ -208,9 +223,29 @@
       "after": " && !(state.tab === 'active' && !state.rows.length && unreadablePatients)"
     },
     {
+      "offset": 377403,
+      "before": "",
+      "after": "\n      if (HomeRemindersContext) await HomeRemindersContext.waitForRenewal?.();\n     "
+    },
+    {
+      "offset": 378785,
+      "before": "",
+      "after": "    if (HomeRemindersContext) await HomeRemindersContext.waitForRenewal?.();\n"
+    },
+    {
+      "offset": 381440,
+      "before": "",
+      "after": " || HomeRemindersContext && !alive()"
+    },
+    {
       "offset": 381626,
       "before": "i.__VILDA_HOME_GABINET_PREVIEW__ !== true",
       "after": "!homePatientRoute()"
+    },
+    {
+      "offset": 388965,
+      "before": "vault.saveReminderOutcome(request,outcomeBinding); if (!alive()",
+      "after": "HomeRemindersResult(vault.saveReminderOutcome(request,outcomeBinding));\n        if (!alive() || outcomeRoot !== dialog"
     },
     {
       "offset": 394004,
@@ -218,9 +253,49 @@
       "after": "    /* P-PRZYPOMNIENIA-KARTA: w oknie z Karty pacjent jest znany od razu, wiec jego plany czytaja sie rownolegle z\n       naglowkiem. Ten sam odczyt (listCarePlans tego pacjenta); wynik bierze tylko pierwszy wybor tego pacjenta. */\n    var carePrefetch = HomeRemindersContext && typeof vault.listCarePlans === 'function'\n      ? { patientId: HomeRemindersContext.patientId, promise: vault.listCarePlans({ patientId: HomeRemindersContext.patientId }) } : null;\n    if (carePrefetch) carePrefetch.promise.catch(function () {});\n"
     },
     {
+      "offset": 396632,
+      "before": "vault.listPatients(",
+      "after": "HomeRemindersResult(vault.listPatients()"
+    },
+    {
       "offset": 399806,
-      "before": "plans = await vault.listCarePlans({ patientId: patientId })",
-      "after": "request = carePrefetch && carePrefetch.patientId === patientId ? carePrefetch.promise : vault.listCarePlans({ patientId: patientId });\n        carePrefetch = null;\n        var plans = await request"
+      "before": "plans = await vault.listCarePlans({ patientId: patientId }",
+      "after": "request = carePrefetch && carePrefetch.patientId === patientId ? carePrefetch.promise : vault.listCarePlans({ patientId: patientId });\n        carePrefetch = null;\n        var plans = await HomeRemindersResult(request"
+    },
+    {
+      "offset": 403062,
+      "before": "",
+      "after": "HomeRemindersResult("
+    },
+    {
+      "offset": 403990,
+      "before": ";\n          if (!a",
+      "after": ");\n          if (!pickerA"
+    },
+    {
+      "offset": 404574,
+      "before": "Context.source.ensureRecorded();\n          if (!a",
+      "after": "Result(HomeRemindersContext.source.ensureRecorded());\n          if (!pickerA"
+    },
+    {
+      "offset": 404800,
+      "before": "vault.savePatientNoteOnce({ reminderContext: { version: 1, kind: 'reminder' },\n          ...(visit ? { visitContext: visit, clinicalDateISO: visit.clinicalDateISO } : {}), id: noteId, patientId: chosenPatient.patientId, title: title.value, category: category.value, dueDateISO: date.value, dueTime: time.value || null, body: (!eventFields.hidden && eventDate.value ? 'Ustalony termin badania / wizyty: ' + remB22Date(eventDate.value) + (eventTime.value ? ' · ' + eventTime.value : '') + '\\n\\n' : '') + body.value }, HomeRemindersContext ? { isCurrent: HomeRemindersCurrent, requireActiveVisit: !!visit } : undefined);\n        if (!alive()) return; if (!result.saved) throw new Error('Nie zapisano przypomnienia. Otwórz aktualny zapis pacjenta.');\n        var savedNote = await vault.getPatientNote(noteId); if (!a",
+      "after": "HomeRemindersResult(vault.savePatientNoteOnce({ reminderContext: { version: 1, kind: 'reminder' },\n          ...(visit ? { visitContext: visit, clinicalDateISO: visit.clinicalDateISO } : {}), id: noteId, patientId: chosenPatient.patientId, title: title.value, category: category.value, dueDateISO: date.value, dueTime: time.value || null, body: (!eventFields.hidden && eventDate.value ? 'Ustalony termin badania / wizyty: ' + remB22Date(eventDate.value) + (eventTime.value ? ' · ' + eventTime.value : '') + '\\n\\n' : '') + body.value }, HomeRemindersContext ? { isCurrent: HomeRemindersCurrent, requireActiveVisit: !!visit } : undefined));\n        if (!pickerAlive()) return; if (!result.saved) throw new Error('Nie zapisano przypomnienia. Otwórz aktualny zapis pacjenta.');\n        var savedNote = await HomeRemindersResult(vault.getPatientNote(noteId)); if (!pickerA"
+    },
+    {
+      "offset": 406396,
+      "before": "var notes = typeof vault.listReminderHistory === 'function' ? await vault.listReminderHistory() : await vault.listPatientNotesInRange('0001-01-01', '9999-12-31T23:59:59.999Z');",
+      "after": "try {\n      var notes = typeof vault.listReminderHistory === 'function' ? await vault.listReminderHistory() : await vault.listPatientNotesInRange('0001-01-01', '9999-12-31T23:59:59.999Z');\n    } finally { if (HomeRemindersContext) await HomeRemindersContext.waitForRenewal?.(); }"
+    },
+    {
+      "offset": 408375,
+      "before": "adGroups(",
+      "after": "sult(HomeRemindersReadGroups()"
+    },
+    {
+      "offset": 408644,
+      "before": "vault.getPatientNote(state.detached.n.id",
+      "after": "HomeRemindersResult(vault.getPatientNote(state.detached.n.id)"
     },
     {
       "offset": 411867,
@@ -228,9 +303,24 @@
       "after": "    setUnreadablePatients: function (count) { if (!alive()) return; unreadablePatients = count > 0 ? count : 0; },\n"
     },
     {
+      "offset": 413254,
+      "before": "",
+      "after": "      if (HomeRemindersContext && !alive()) return;\n"
+    },
+    {
+      "offset": 419240,
+      "before": "",
+      "after": "    waitForRenewal: typeof supplied.waitForRenewal === 'function' ? supplied.waitForRenewal : null,\n"
+    },
+    {
       "offset": 421972,
       "before": "return host.id !== 'remindersInline' ||",
       "after": "if (host.id !== 'remindersInline') return true;\n  // A standalone patient close lands in the office before its workspace mounts.\n  // Only the patient overview may later claim this inline reminders host.\n  if (i.__VILDA_HOME_GABINET_PREVIEW__ === true && !i.frameElement && i.location?.hash === '#gabinet'\n    && !HomeRemindersInlineEnabled(host)) return false;\n  return"
+    },
+    {
+      "offset": 422162,
+      "before": "",
+      "after": "  if (HomeRemindersContexts?.get(host)?.waitForRenewal?.()) return;\n"
     },
     {
       "offset": 423252,
@@ -239,8 +329,13 @@
     },
     {
       "offset": 427927,
-      "before": "vault.listPatientNotesDueByDate('9999-12-31T23:59:59.999Z'",
-      "after": "RemHomeDue(vault, homeContext.patientId"
+      "before": "vault.listPatientNotesDueByDate('9999-12-31T23:59:59.999Z') : await vault.listPatientNotesDueByDate",
+      "after": "RemHomeDue(vault, homeContext.patientId) : await vault.listPatientNotesDueByDate();\n    if (homeContext) await homeContext.waitForRenewal?."
+    },
+    {
+      "offset": 429213,
+      "before": "",
+      "after": "    if (homeContext) await homeContext.waitForRenewal?.();\n"
     },
     {
       "offset": 429820,
@@ -260,12 +355,12 @@
     {
       "offset": 446656,
       "before": "if (!current()) return;\n  var homeGroups;\n  if (homeContext) {\n    try { homeGroups = await owner.vault.listPatientNotesDueByDate('9999-12-31T23:59:59.999Z'); }\n    catch (error) { if (current()) { Ot('readHomeRemindersInline', error); remInlineError(t); } return; }",
-      "after": "try {\n    if (typeof source.createCalendarReader === 'function') {\n      // P-PRZYPOMNIENIA-STAN: an unreadable patient header leaves the other\n      // patients' reminders and is reported on the returned rows.\n      reader = source.createCalendarReader({ isCurrent: current, reportUnreadablePatients: true });\n      source = reader;\n    }\n    n = await readDue();"
+      "after": "try {\n    if (typeof source.createCalendarReader === 'function') {\n      // P-PRZYPOMNIENIA-STAN: an unreadable patient header leaves the other\n      // patients' reminders and is reported on the returned rows.\n      reader = source.createCalendarReader({ isCurrent: current, reportUnreadablePatients: true });\n      source = reader;\n    }\n    n = await readDue();\n    if (homeContext?.waitForRenewal) await homeContext.waitForRenewal();"
     },
     {
       "offset": 446951,
       "before": "",
-      "after": "    if (homeContext) {\n      phase = 'readHomeRemindersInline';\n      homeGroups = await readDue('9999-12-31T23:59:59.999Z');\n      if (!current()) return;\n    }\n  } catch (error) {\n    if (current()) { Ot(phase, error); remInlineError(t); }\n    return;\n  } finally {\n    if (reader) reader.dispose();\n"
+      "after": "    if (homeContext) {\n      phase = 'readHomeRemindersInline';\n      homeGroups = await readDue('9999-12-31T23:59:59.999Z');\n      if (homeContext.waitForRenewal) await homeContext.waitForRenewal();\n      if (!current()) return;\n    }\n  } catch (error) {\n    if (current()) { Ot(phase, error); remInlineError(t); }\n    return;\n  } finally {\n    if (reader) reader.dispose();\n"
     },
     {
       "offset": 447044,
@@ -413,6 +508,11 @@
       "after": "okna=[i];\n  try{var top=i.top;if(top&&top!==i){okna.push(top);for(var k=0;k<top.frames.length;k+=1)okna.indexOf(top.frames[k])<0&&okna.push(top.frames[k])}}catch{}\n  okna.forEach(function(o){try{var api=o&&o.VildaPatientTreatment;if(api&&typeof api.showGhPoint==\"function\")api.showGhPoint(t,String(a))}catch{}});\n  se(t,null,null,{activeTab:\"leczenie\",widokGh:\"punkty\",ghPointId:String(a)});"
     },
     {
+      "offset": 646505,
+      "before": "",
+      "after": "function HomePatientWaitForRenewal(){return HomePatientPresentation?.waitForRenewal?.() || null}\n"
+    },
+    {
       "offset": 650468,
       "before": "",
       "after": "\n// The result controller owns its save acknowledgement. A background notes read may\n// retain it only for this mounted chart and an outcome still confirmed by its vault.\nif(HomeInline && r?._homeInlineRender && !HomeInlineFocus && !r.labFocusNoteId &&\n   HomeInline.selected === 'lab' && r.activeTab === 'lab' && HomeInline.labView &&\n   HomeInline.shell.firstElementChild === HomeInline.renderedCard) {\n  if(HomeInline.labView.confirmsDescription?.(GdNotatki) && HomeInline.labRecordFingerprint !== null &&\n     HomeInline.labRecordFingerprint === GdOdciskKarty(l,[])) {\n    HomeInline.refreshOtherTabs = 'lab';\n    await HomeInline.labView.refresh();\n    return;\n  }\n}\n// Keep the current reading position across equivalent background reads.\nif(HomeInline && r?._homeInlineRender && HomeInline.selected === r.activeTab &&\n   !HomeInlineFocus && !r.carePlanId && GdOdcisk !== null && HomeInline.notesFingerprint === GdOdcisk &&\n   HomeInline.shell.firstElementChild === HomeInline.renderedCard) {\n  if(r.activeTab === 'notes' || r.activeTab === 'care' && HomeInline.careView) {\n    HomeInline.refreshOtherTabs = HomeInline.refreshOtherTabs === 'care' ? 'care' : true;\n    // Plans have a separate store. The mounted controller rereads it while\n    // retaining the selection and validating the referenced record.\n    if(r.activeTab === 'care') await HomeInline.careView.refresh();\n    return;\n  }\n}\n/* P-PLANY-ODCZYT: przy otwartej zakladce Plany zmiana samego planu opieki (notatka care-plan i notatki nalezace do\n   planu, np. jego przypomnienia: careContext.planId) nie przebudowuje calej karty. Rekord i pozostale notatki sa bez\n   zmian. Widok planow odswieza sie sam na te same zdarzenia sejfu (observeVault -> scheduleRefresh w\n   vilda_care_plans.js); drugie odswiezenie stad przerwaloby jego trwajacy odczyt. Inne zakladki (Notatki pokazuja\n   projekcje planow, Przypomnienia ich kroki) przebuduja sie przy przejsciu: refreshOtherTabs 'care'. */\nif(HomeInline && r?._homeInlineRender && HomeInline.selected === 'care' && r.activeTab === 'care' && HomeInline.careView &&\n   !HomeInlineFocus && !r.carePlanId && HomeInline.shell.firstElementChild === HomeInline.renderedCard &&\n   HomeInline.otherNotesFingerprint != null && HomeInline.otherNotesFingerprint === GdOdciskBezPlanow(l,GdNotatki)) {\n  HomeInline.refreshOtherTabs = 'care';\n  return;\n}\n"
@@ -448,9 +548,19 @@
       "after": "async function(Yt){\n  if(!patientLoadCurrent(patientLoad))return;\n  if(patientLoad.token?.prepareMeasurement&&!await patientLoad.token.prepareMeasurement(Yt))return;\n  if(!patientLoadCurrent(patientLoad))return;\n  "
     },
     {
-      "offset": 699434,
+      "offset": 698684,
+      "before": "onDialog:HomePatientRequested?HomePatientDialog:void 0,isCurrent:HomePatientRequested?HomePatientIsCurrent:void 0,focusNoteId:WbWskazany,deleteNote:function(WbZ){return CareDeleteCheckedNote(WbZ&&WbZ.note,t,null,function(){return GdLabHost.isConnected&&remReadCurrent(CareReadOwner)})},openEditor:async function(GdO){GdO=GdO||{};await HomePatientOpenNote({patientId:t,note:GdO.note||null,template:GdO.template,anchor:GdO.anchor,onSaved:function(){typeof GdO.onSaved==\"function\"&&GdO.onSaved()}});if(GdO.anchor===\"date\")try{var GdData=i.document.querySelector(\".b3-clinical-date\");GdData&&GdData.offsetParent!==null&&GdData.focus()}catch{}},openReminders:function(GdLista){Mr(GdLista,{})},onChanged:function(){ue?da():Ae=!1},loadPatient:BdLabWczytaj})",
+      "after": "waitForRenewal:HomePatientRequested?HomePatientWaitForRenewal:void 0,onDialog:HomePatientRequested?HomePatientDialog:void 0,isCurrent:HomePatientRequested?HomePatientIsCurrent:void 0,focusNoteId:WbWskazany,deleteNote:function(WbZ){return CareDeleteCheckedNote(WbZ&&WbZ.note,t,null,function(){return GdLabHost.isConnected&&remReadCurrent(CareReadOwner)})},openEditor:async function(GdO){GdO=GdO||{};await HomePatientOpenNote({patientId:t,note:GdO.note||null,template:GdO.template,anchor:GdO.anchor,onSaved:function(){typeof GdO.onSaved==\"function\"&&GdO.onSaved()}});if(GdO.anchor===\"date\")try{var GdData=i.document.querySelector(\".b3-clinical-date\");GdData&&GdData.offsetParent!==null&&GdData.focus()}catch{}},openReminders:function(GdLista){Mr(GdLista,{})},onChanged:function(){ue?da():Ae=!1},loadPatient:BdLabWczytaj});if(HomeInline && HomePatientLabView) {\n    HomeInline.labView=HomePatientLabView;\n    HomeInline.labRecordFingerprint=GdOdciskKarty(l,[]);\n  }\n"
+    },
+    {
+      "offset": 700021,
       "before": "",
-      "after": ";if(HomeInline && HomePatientLabView) {\n    HomeInline.labView=HomePatientLabView;\n    HomeInline.labRecordFingerprint=GdOdciskKarty(l,[]);\n  }\n"
+      "after": "  if(CarePatientView?.isMounted?.() === false){CarePatientView.destroy();CarePatientView=null}\n"
+    },
+    {
+      "offset": 700175,
+      "before": "",
+      "after": "waitForRenewal:HomePatientRequested?HomePatientWaitForRenewal:void 0,"
     },
     {
       "offset": 702372,

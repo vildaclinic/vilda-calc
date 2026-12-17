@@ -34,7 +34,45 @@
       stageId: null, stepId: null, templateId: null, baseToken: null, operationId: null, privacyRequired: false,
       reviewedText: null, stale: false, pending: null, uncertain: false, confirmation: null, issues: [], transfer: null, adaptationAuthor: '', adaptationChanges: '', adaptationVersion: '', limitedToLocal: false, syncInfo: '',
       applicationCapability: null, application: null };
-    function current() { var user = vault.getCurrentUser && vault.getCurrentUser(); return !destroyed && host.isConnected && vault.isUnlocked() && user && user.userId === ownerId && (!options.isCurrent || options.isCurrent()); }
+    var renewal = null;
+    function mounted() {
+      var user = vault.getCurrentUser && vault.getCurrentUser();
+      return !destroyed && host.isConnected && root.isConnected && vault.isUnlocked() && user && user.userId === ownerId;
+    }
+    function current() {
+      return mounted() && !renewal && !win.VildaProAccess?.isRenewing?.() && (!options.isCurrent || options.isCurrent());
+    }
+    // A card or reminder can also be waiting on its parent document. Only
+    // that owner can confirm the original patient and visit after renewal.
+    function waitForRenewal() {
+      if (renewal || !mounted()) return renewal;
+      var access = win.VildaProAccess;
+      var owner = options.waitForRenewal?.();
+      if (renewal || !owner && (options.waitForRenewal || !access?.isRenewing?.())) return renewal;
+      var view = host.tagName === 'DIALOG' ? host : root;
+      var resume = view.inert ? null : access.pauseView(view);
+      function finish(granted) {
+        renewal = null;
+        if (!granted || !current()) { destroy(); return false; }
+        if (resume) resume();
+        return true;
+      }
+      // A local check can synchronously publish the renewal event.
+      var check = owner || Promise.resolve().then(function () { return access.waitForRenewal(); });
+      renewal = check.then(finish, function () { return finish(false); });
+      return renewal;
+    }
+    function inspectOwner() {
+      if (!mounted() || !waitForRenewal() && !current()) destroy();
+    }
+    // Delay the response, including an error. Never issue the request again.
+    async function afterRenewal(result) {
+      try { return await result; }
+      finally {
+        var pending = waitForRenewal();
+        if (pending) await pending;
+      }
+    }
     function node(tag, className, text) { var element = doc.createElement(tag); if (className) element.className = className; if (text != null) element.textContent = text; return element; }
     function clear(element) { while (element.firstChild) element.removeChild(element.firstChild); }
     function button(text, className, fn, label) { var element = node('button', className, text); element.type = 'button'; if (label) element.setAttribute('aria-label', label); if (fn) element.addEventListener('click', function () { if (current() && !state.busy && !element.disabled) fn(); }); return element; }
@@ -163,7 +201,7 @@
           row.appendChild(text); row.appendChild(actions); cards.appendChild(row);
         });
       }
-      search.addEventListener('input', function () { state.query = search.value; draw(); }); draw();
+      search.addEventListener('input', function () { if (!current()) return; state.query = search.value; draw(); }); draw();
       var capability = capabilityText(); if (capability) help(workspace, capability);
       if (state.loaded && !canApply() && state.items.some(function (item) { return item.status === 'active'; })) applicationAvailability(workspace);
     }
@@ -210,7 +248,7 @@
       if (state.confirmation) { state.stale = true; return; }
       var ticket = ++sequence; state.loading = true; state.catalogReadable = false; state.error = null; if (!state.loaded) render();
       try {
-        var capability = await vault.getCarePlanTemplateCapability();
+        var capability = await afterRenewal(vault.getCarePlanTemplateCapability());
         if (!current() || ticket !== sequence) return;
         var syncError = null, local = capability && capability.persistence === 'private-local'; state.capability = capability;
         state.limitedToLocal = !!(local && !capability.syncAvailable); state.syncInfo = '';
@@ -219,7 +257,7 @@
         if (capability && capability.syncAvailable) {
           try {
             if (!win.VildaSync || typeof win.VildaSync.syncTemplateLibrary !== 'function') throw new Error('Nie można teraz sprawdzić synchronizacji biblioteki. Odśwież aplikację.');
-            var sync = await win.VildaSync.syncTemplateLibrary();
+            var sync = await afterRenewal(win.VildaSync.syncTemplateLibrary());
             if (sync && sync.state === 'disabled' && local) { state.limitedToLocal = true; state.syncInfo = 'Synchronizacja jest wyłączona. Widzisz bibliotekę tego urządzenia.'; }
             else if (!sync || sync.state === 'disabled') throw new Error('Nie można teraz odczytać zdalnej biblioteki. Spróbuj ponownie.');
             else if (sync.state === 'pending' || sync.pending) { if (local) { state.limitedToLocal = true; state.syncInfo = 'Synchronizacja oczekuje na potwierdzenie. Widzisz bibliotekę tego urządzenia.'; } else throw new Error('Synchronizacja biblioteki oczekuje na potwierdzenie. Spróbuj ponownie.'); }
@@ -228,7 +266,7 @@
         if (!current() || ticket !== sequence) return;
         if (syncError && !local) throw syncError;
         var service = applicationService();
-        var values = await Promise.all([vault.getCarePlanTemplateCapability(), vault.listCarePlanTemplates({ archived: 'all' }), service ? Promise.resolve().then(function () { return service.getCapability(); }).catch(function () { return { available: false }; }) : null]);
+        var values = await afterRenewal(Promise.all([vault.getCarePlanTemplateCapability(), vault.listCarePlanTemplates({ archived: 'all' }), service ? Promise.resolve().then(function () { return service.getCapability(); }).catch(function () { return { available: false }; }) : null]));
         if (!current() || ticket !== sequence) return;
         state.capability = values[0]; state.applicationCapability = values[2]; if (!Array.isArray(values[1])) throw new Error('Nie można odczytać listy szablonów.'); state.items = values[1]; state.loaded = true; state.catalogReadable = !!(values[0] && values[0].readable === true && ['private-local', 'remote-ack'].includes(values[0].persistence)); state.stale = false; if (syncError) fail(syncError);
       } catch (error) { if (current() && ticket === sequence) fail(error); }
@@ -282,7 +320,7 @@
         phase: 'patient', query: '', definition: null, token: null, selectedSteps: new Set(), dirty: false, pending: null, returnContext: back, scrollTop: 0 };
       state.draft = null; state.dirty = false; state.application = application; state.view = 'application'; state.error = null; state.feedback = ''; busy(true); render();
       try {
-        var values = await Promise.all([service.getCapability(), vault.getCarePlanTemplate(template.templateId), service.listPatients()]);
+        var values = await afterRenewal(Promise.all([service.getCapability(), vault.getCarePlanTemplate(template.templateId), service.listPatients()]));
         if (!applicationCurrent(application, ticket)) return;
         state.applicationCapability = values[0];
         if (!canApply()) throw new Error(applicationUnavailable());
@@ -386,7 +424,7 @@
       if (application.definition && application.token) { application.phase = 'review'; render(); return; }
       var ticket = ++sequence; busy(true); state.error = null; render();
       try {
-        var prepared = await service.prepare({ patientId: application.patient.patientId, templateId: application.templateId, revisionId: application.expectedRevisionId });
+        var prepared = await afterRenewal(service.prepare({ patientId: application.patient.patientId, templateId: application.templateId, revisionId: application.expectedRevisionId }));
         if (!applicationCurrent(application, ticket)) return;
         if (!prepared || !prepared.token || !model.validateDefinition(prepared.definition).valid) throw new Error('Nie udało się przygotować planu. Wróć do szablonu i spróbuj ponownie.');
         application.token = prepared.token; application.definition = clone(prepared.definition); application.selectedSteps = new Set(application.definition.steps.filter(function (step) { return step.includedByDefault; }).map(function (step) { return step.id; })); application.phase = 'review';
@@ -429,7 +467,7 @@
       var request = application.pending; if (!request) return;
       var ticket = ++sequence; busy(true); state.error = null; render();
       try {
-        var result = await service.commit(request, application.visitBinding);
+        var result = await afterRenewal(service.commit(request, application.visitBinding));
         if (!applicationCurrent(application, ticket)) return;
         if (applicationSaved(application, result)) return;
         if (result && result.saved === false && result.outcome !== 'unknown' && (result.conflict || result.reason)) {
@@ -448,7 +486,7 @@
       var application = state.application, service = applicationService(); if (!application || !application.pending || !service || state.busy) return;
       var request = application.pending, ticket = ++sequence; busy(true); state.error = null; render();
       try {
-        var outcome = await service.getOutcome({ operationId: request.operationId, token: request.token, patientId: request.patientId });
+        var outcome = await afterRenewal(service.getOutcome({ operationId: request.operationId, token: request.token, patientId: request.patientId }));
         if (!applicationCurrent(application, ticket) || application.pending !== request) return;
         if (outcome && outcome.state === 'saved' && applicationSaved(application, Object.assign({}, outcome, { saved: true }))) return;
         if (outcome && outcome.state === 'not-saved') { application.pending = null; state.feedback = 'Potwierdzono, że plan nie został utworzony. Możesz poprawić formularz i ponowić zapis.'; }
@@ -464,7 +502,7 @@
     async function readTemplate(templateId, revisionId) {
       if (!current() || state.busy) return; var ticket = ++sequence; busy(true); state.error = null;
       try {
-        var selected = await vault.getCarePlanTemplate(templateId, revisionId ? { revisionId: revisionId } : {});
+        var selected = await afterRenewal(vault.getCarePlanTemplate(templateId, revisionId ? { revisionId: revisionId } : {}));
         if (!current() || ticket !== sequence) return;
         if (!selected) throw new Error('Ten szablon jest niedostępny. Odśwież bibliotekę.');
         state.selected = selected; state.historical = !!revisionId; state.view = selected.status === 'conflict' && !revisionId ? 'resolve' : 'detail'; state.resolveHead = ''; state.resolveArchive = '';
@@ -481,7 +519,7 @@
       if (!current() || state.busy || state.pending || state.uncertain || !canSave()) return;
       var ticket = ++sequence, selected = null; busy(true); state.error = null; state.feedback = ''; render();
       try {
-        var value = await vault.getCarePlanTemplate(templateId, {});
+        var value = await afterRenewal(vault.getCarePlanTemplate(templateId, {}));
         if (!current() || ticket !== sequence) return;
         if (!value || value.templateId !== templateId) throw new Error('Nie można potwierdzić bieżącej wersji tego szablonu. Odśwież bibliotekę.');
         if (!canChangeAvailability(value) || value.status !== (archived ? 'active' : 'archived')) {
@@ -502,7 +540,7 @@
     }
     async function readRevisions(templateId) {
       if (!current() || state.busy) return; var ticket = ++sequence; busy(true); state.error = null;
-      try { var revisions = await vault.listCarePlanTemplateRevisions(templateId); if (!current() || ticket !== sequence) return; if (!Array.isArray(revisions)) throw new Error('Nie można odczytać wersji szablonu.'); state.revisions = revisions; state.view = 'history'; }
+      try { var revisions = await afterRenewal(vault.listCarePlanTemplateRevisions(templateId)); if (!current() || ticket !== sequence) return; if (!Array.isArray(revisions)) throw new Error('Nie można odczytać wersji szablonu.'); state.revisions = revisions; state.view = 'history'; }
       catch (error) { if (current() && ticket === sequence) fail(error); }
       finally { if (current() && ticket === sequence) { busy(false); render(); headerTitle.focus({ preventScroll: true }); } }
     }
@@ -531,7 +569,7 @@
     async function copyFromPlan(planId) {
       if (!current() || state.busy) return; var ticket = ++sequence; busy(true); state.error = null;
       try {
-        var source = await vault.getCarePlanTemplateDraftFromPlan(planId);
+        var source = await afterRenewal(vault.getCarePlanTemplateDraftFromPlan(planId));
         if (!current() || ticket !== sequence) return;
         if (!source || !source.definition || source.requiresPrivacyReview !== true) throw new Error('Nie można przygotować układu tego planu.');
         busy(false); beginDraft({ ok: true, definition: source.definition }, { privacy: true, dirty: true });
@@ -665,6 +703,7 @@
       pane.appendChild(button(state.confirmation.confirmLabel || 'Potwierdź', 'vcp-primary', function () { var confirm = state.confirmation.confirm; state.confirmation = null; confirm(); })); workspace.appendChild(pane);
     }
     function abandonThen(fn) {
+      if (!current()) return;
       if (state.pending) { fail(new Error('Najpierw sprawdź wynik wcześniejszego zapisu.')); render(); return; }
       if (state.draft && state.dirty) ask('Odrzucić niezapisane zmiany?', 'Nowy szkic zastąpi edytowany formularz. Możesz wrócić do niego bez utraty wpisanej treści.', fn);
       else fn();
@@ -701,7 +740,7 @@
       var pending = retry ? state.pending : { kind: kind, request: clone(request), transferMode: state.transfer && state.transfer.kind === 'import' ? 'import' : state.transfer && state.transfer.kind === 'export' ? 'export-metadata' : null }, ticket = ++sequence;
       if (!pending) return; state.pending = pending; state.error = null; busy(true); render();
       try {
-        var result = await vault[pending.kind === 'save' ? 'saveCarePlanTemplateRevision' : pending.kind === 'archive' ? 'setCarePlanTemplateArchived' : 'resolveCarePlanTemplateConflict'](clone(pending.request));
+        var result = await afterRenewal(vault[pending.kind === 'save' ? 'saveCarePlanTemplateRevision' : pending.kind === 'archive' ? 'setCarePlanTemplateArchived' : 'resolveCarePlanTemplateConflict'](clone(pending.request)));
         if (!current() || ticket !== sequence || state.pending !== pending) return;
         if (result && result.saved === true) { saved(result, pending); busy(false); render(); headerTitle.focus({ preventScroll: true }); await refresh(); }
         else if (result && (result.conflict || result.reason === 'conflict')) {
@@ -717,7 +756,7 @@
     async function checkOutcome() {
       if (!current() || state.busy || !state.pending) return; var pending = state.pending, ticket = ++sequence; busy(true); state.error = null; render();
       try {
-        var outcome = await vault.getCarePlanTemplateOperation({ templateId: pending.request.templateId, operationId: pending.request.operationId });
+        var outcome = await afterRenewal(vault.getCarePlanTemplateOperation({ templateId: pending.request.templateId, operationId: pending.request.operationId }));
         if (!current() || ticket !== sequence || state.pending !== pending) return;
         if (outcome && outcome.state === 'committed' && outcome.result && outcome.result.saved === true) { saved(outcome.result, pending); busy(false); render(); headerTitle.focus({ preventScroll: true }); await refresh(); }
         else state.feedback = outcome && outcome.state === 'pending' ? pending.kind === 'archive' ? 'Zmiana dostępności szablonu nadal oczekuje na potwierdzenie.' : 'Zapis nadal oczekuje na potwierdzenie. Formularz pozostaje zachowany.' : 'Wynik zapisu nie jest jeszcze potwierdzony. Możesz ponowić tę samą próbę.';
@@ -765,7 +804,7 @@
       if (!current() || state.busy || state.pending || state.application || !transferService()) return;
       var back = navigationContext(), ticket = ++sequence; busy(true); state.error = null; state.feedback = ''; render();
       try {
-        var selected = await vault.getCarePlanTemplate(templateId);
+        var selected = await afterRenewal(vault.getCarePlanTemplate(templateId));
         if (!current() || ticket !== sequence) return;
         if (!selected || selected.status !== 'active' || selected.readOnly || !model.validateDefinition(selected.definition).valid) throw new Error('Nie można teraz wyeksportować tej wersji szablonu. Sprawdź jej podgląd.');
         state.transfer = { kind: 'export', selected: selected, definition: clone(selected.definition), returnContext: back,
@@ -837,17 +876,17 @@
       state.transfer = data; state.view = 'transfer'; state.error = null; state.feedback = ''; busy(true); render();
       try {
         if (!file || !Number.isSafeInteger(file.size) || file.size < 1 || file.size > service.MAX_BYTES) throw new Error('Plik szablonu przekracza obsługiwany rozmiar lub jest pusty.');
-        var text = await file.text();
+        var text = await afterRenewal(file.text());
         if (!current() || ticket !== sequence || state.transfer !== data) return;
-        var parsed = await service.parse(text);
+        var parsed = await afterRenewal(service.parse(text));
         if (!current() || ticket !== sequence || state.transfer !== data) return;
         if (!parsed || !parsed.ok) throw transferFailure(parsed);
         var stageIds = Object.create(null), stepIds = Object.create(null);
         parsed.definition.stages.forEach(function (stage) { stageIds[stage.id] = id(); }); parsed.definition.steps.forEach(function (step) { stepIds[step.id] = id(); });
-        var prepared = await service.prepareImport(parsed.definition, { stageIds: stageIds, stepIds: stepIds });
+        var prepared = await afterRenewal(service.prepareImport(parsed.definition, { stageIds: stageIds, stepIds: stepIds }));
         if (!current() || ticket !== sequence || state.transfer !== data) return;
         if (!prepared || !prepared.ok) throw transferFailure(prepared);
-        var items = await vault.listCarePlanTemplates({ archived: 'all' });
+        var items = await afterRenewal(vault.listCarePlanTemplates({ archived: 'all' }));
         if (!current() || ticket !== sequence || state.transfer !== data) return;
         if (!Array.isArray(items)) throw new Error('Nie można sprawdzić istniejących szablonów. Spróbuj ponownie.');
         // The list DTO already contains verified definitions. Do not decrypt
@@ -885,7 +924,7 @@
       if (!current() || state.busy || state.pending || !data || data.kind !== 'export' || data.phase !== 'review' || !data.rights || !data.privacy || !service) return;
       var ticket = ++sequence; busy(true); state.error = null; render();
       try {
-        var exported = await service.serialize(data.definition);
+        var exported = await afterRenewal(service.serialize(data.definition));
         if (!current() || ticket !== sequence || state.transfer !== data) return;
         if (!exported || !exported.ok) throw transferFailure(exported);
         if (!win.Blob || !win.URL || typeof win.URL.createObjectURL !== 'function') throw new Error('Ta przeglądarka nie może teraz pobrać pliku szablonu.');
@@ -955,28 +994,48 @@
       Array.from(actions.querySelectorAll('button')).forEach(function (item) { if (state.busy) item.disabled = true; }); footer.appendChild(actions);
     }
     function requestClose() {
-      if (state.busy) return;
+      if (!current() || state.busy) return;
       if (state.confirmation) { cancelConfirmation(); return; }
       var application = state.application;
       if (application && (application.pending || application.dirty)) ask('Zamknąć bibliotekę?', application.pending ? 'Nie potwierdzono jeszcze utworzenia planu. Możesz pozostać i sprawdzić wynik tej samej próby.' : 'Niezapisane dopasowanie planu pacjenta zostanie odrzucone. Szablon pozostanie bez zmian.', destroy);
       else if (state.draft && state.dirty || state.pending) ask('Zamknąć bibliotekę?', state.pending ? 'Nie potwierdzono jeszcze wyniku zapisu. Wpisana treść zostanie zamknięta; możesz najpierw sprawdzić wynik.' : 'Niezapisane zmiany w szkicu zostaną odrzucone.', destroy);
       else destroy();
     }
-    function changed() { if (!current()) return; if (state.application || state.transfer || state.view === 'wizard' || state.confirmation || state.busy || state.pending) { state.stale = true; return; } if (timer) win.clearTimeout(timer); timer = win.setTimeout(function () { timer = null; refresh(); }, 80); }
+    function changed() {
+      if (!mounted()) return;
+      if (state.application || state.transfer || state.view === 'wizard' || state.confirmation || state.busy || state.pending) {
+        state.stale = true; return;
+      }
+      if (timer) win.clearTimeout(timer);
+      timer = win.setTimeout(async function () {
+        timer = null;
+        var pending = waitForRenewal();
+        if (pending) await pending;
+        if (current()) refresh();
+      }, 80);
+    }
     function destroy() {
       if (destroyed) return; destroyed = true; sequence += 1; if (timer) win.clearTimeout(timer); if (lifecycle) lifecycle.disconnect();
       unsubscribe.forEach(function (fn) { if (typeof fn === 'function') fn(); }); doc.removeEventListener('vilda:sync-merged', changed);
+      doc.removeEventListener('vildaProRenewalChanged', inspectOwner);
       objectURLs.forEach(function (url) { if (win.URL) win.URL.revokeObjectURL(url); }); objectURLs.clear();
       state.draft = null; state.pending = null; state.application = null; state.applicationCapability = null; state.transfer = null; state.items = []; state.selected = null; state.revisions = []; state.reviewedText = null; fields.clear(); root.remove();
       if (options.onBusy) options.onBusy(false, false); if (options.onClose) options.onClose();
     }
+    // Also cover native edits and the default checkbox toggle before the
+    // storage notification reaches this document and makes the dialog inert.
+    function guard(event) {
+      if (!current()) { event.preventDefault(); event.stopImmediatePropagation(); }
+    }
+    ['click', 'beforeinput', 'keydown'].forEach(function (name) { root.addEventListener(name, guard, true); });
     unsubscribe.push(observe(vault, changed, destroy)); doc.addEventListener('vilda:sync-merged', changed);
-    if (typeof win.MutationObserver === 'function') { lifecycle = new win.MutationObserver(function () { if (!current()) destroy(); }); lifecycle.observe(doc.body, { childList: true, subtree: true }); }
+    doc.addEventListener('vildaProRenewalChanged', inspectOwner);
+    if (typeof win.MutationObserver === 'function') { lifecycle = new win.MutationObserver(inspectOwner); lifecycle.observe(doc.body, { childList: true, subtree: true }); }
     var controller = { refresh: refresh, destroy: destroy, requestClose: requestClose, create: function () { abandonThen(beginNew); }, copyFromPlan: copyFromPlan, open: readTemplate, exportTemplate: beginExport, importTemplate: importTemplate,
       isEditing: function () { return !!state.draft || !!state.application || !!state.transfer || state.busy; }, getNavigationContext: navigationContext, restoreNavigationContext: restoreNavigation,
       getContext: function () { return { view: state.view, templateId: state.templateId, wizardStep: state.wizardStep }; } };
     if (options.onBusy) options.onBusy(false, true); render();
-    Promise.resolve(refresh()).then(function () { if (!current()) return; if (options.sourcePlanId) return copyFromPlan(options.sourcePlanId); if (options.navigationContext) return restoreNavigation(options.navigationContext); }); return controller;
+    afterRenewal(refresh()).then(function () { if (!current()) return; if (options.sourcePlanId) return copyFromPlan(options.sourcePlanId); if (options.navigationContext) return restoreNavigation(options.navigationContext); }); return controller;
   }
   function open(options) {
     options = options || {}; var doc = win.document, origin = doc.activeElement, dialog = doc.createElement('dialog'); dialog.className = 'vcp vct-dialog';
