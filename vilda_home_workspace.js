@@ -321,10 +321,12 @@
   }
   function closePuberty(force, restoreFocus, fromHistory) {
     if (!pubertyDialog || !pubertyDialog.open) return;
+    if (!force && pubertyDraft?.guard?.pending()) return false;
     if (!force && pubertyDraft && pubertyDraft.dirty && !w.confirm('Odrzucić niezapisane zmiany danych pokwitaniowych?')) return false;
     var draft = pubertyDraft;
     pubertyDraft = null;
     if (draft) {
+      draft.guard?.dispose();
       w.clearInterval(draft.timer);
       if (draft.editor) draft.editor.destroy();
     }
@@ -347,7 +349,7 @@
     // Temporary controls never reach document-level autosave/activity listeners.
     // Handle their input here before stopping the event's native propagation.
     event.stopImmediatePropagation();
-    if (!pubertyDraft || pubertyDraft.readOnly) return;
+    if (!pubertyDraft || pubertyDraft.readOnly || pubertyDraft.guard?.pending()) return;
     if (event.target.hasAttribute('data-puberty-select-axis')) {
       if (event.type === 'change') pubertyDraft.editor.handleSelect(event);
       return;
@@ -361,6 +363,7 @@
     showDraftConflicts();
   }
   function applyPuberty() {
+    if (pubertyDraft?.guard?.pending()) return;
     if (!pubertyDraft || !samePubertyOwner()) { closePuberty(true); return; }
     var draft = pubertyDraft;
     if (draft.readOnly) return;
@@ -523,7 +526,12 @@
     pubertyDraft.historyToken = 'puberty-' + Date.now();
     w.history.pushState(Object.assign({}, w.history.state, { vildaHomeDialog: pubertyDraft.historyToken }), '', w.location.href);
     byId('tannerToggleBtn').setAttribute('aria-expanded', 'true');
-    pubertyDraft.timer = w.setInterval(function () { if (!samePubertyOwner()) closePuberty(true); }, 250);
+    var item = pubertyDraft;
+    item.guard = w.VildaProAccess?.guardView?.(pubertyDialog, {
+      isCurrent: function () { return pubertyDraft === item && samePubertyOwner(); },
+      onInvalid: function () { if (pubertyDraft === item) closePuberty(true); }
+    });
+    item.timer = w.setInterval(function () { if (!item.guard?.pending() && !samePubertyOwner()) closePuberty(true); }, 250);
     var first = editor.querySelector('[data-puberty-select-axis]');
     if (first && !first.disabled) first.focus({ preventScroll: true });
     else pubertyDialog.querySelector('.vhome-dialog-close').focus({ preventScroll: true });
@@ -695,6 +703,7 @@
     oldActions.classList.add('vhome-empty-action-home');
     card.appendChild(content);
     d.dispatchEvent(new w.CustomEvent('vilda:home-workspace-ready'));
+    d.addEventListener('vildaProRenewalChanged', function () { if (!w.VildaProAccess.isRenewing()) schedule(); });
 
     ['input', 'change', 'vilda:data-applied', 'vilda:dob-restored', 'vilda:user-state-cleared',
       'vilda:session-changed', 'vilda:professional-summary-updated', 'vilda:state-restored',

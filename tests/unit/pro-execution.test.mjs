@@ -39,6 +39,65 @@ function browser(localStorage=storage(),lockedAtBoot=false){
 }
 function epicrisis(win){new Function('self',source('vilda_epicrisis.js'))(win);return ()=>win.VildaEpicrisis.generate({sex:'F',ageYears:10},{diagnosis:'iss'});}
 
+describe('guardView dla jednego otwarcia okna',()=>{
+  async function editor(){
+    const {state,win,access,cache}=browser(),key=cache(state.user);
+    win.localStorage.setItem(key,await grant());
+    expect(await access.ensureEntitled()).toBe(true);
+    const style={opacity:'0.8',getPropertyPriority:()=>'',setProperty(name,value){this[name]=value;}};
+    const element=Object.assign(new EventTarget(),{style,inert:false,isConnected:true,ownerDocument:win.document,contains:()=>false});
+    const listeners={isCurrent:vi.fn(()=>true),onInvalid:vi.fn(),onResume:vi.fn()};
+    const guard=access.guardView(element,listeners);
+    const gate=Promise.withResolvers();
+    win.VildaVault.getEntitlementSlotId=()=>gate.promise;
+    win.localStorage.setItem(key,await grant());
+    return {element,listeners,guard,access,gate,win};
+  }
+  it('chroni przed zdarzeniem storage i nie odtwarza kliknięcia',async()=>{
+    const {element,listeners,guard,gate,access}=await editor();
+    const click=()=>element.dispatchEvent(new Event('click',{cancelable:true}));
+    expect(click()).toBe(false);
+    const pending=guard.pending();
+    expect(pending).toBe(guard.pending());
+    expect(element.inert).toBe(true);
+    expect(element.style.opacity).toBe('0');
+    expect(access.hasAccess()).toBe(false);
+    gate.resolve(billingSlot);
+    await expect(pending).resolves.toBe(true);
+    expect(element.inert).toBe(false);
+    expect(element.style.opacity).toBe('0.8');
+    expect(listeners.onResume).toHaveBeenCalledOnce();
+    expect(listeners.onInvalid).not.toHaveBeenCalled();
+    expect(click()).toBe(true);
+    guard.dispose();
+  });
+  it('odrzuca oczekujące okno po utracie właściciela lub uprawnienia',async()=>{
+    for(const sameOwner of [true,false]){
+      const {element,listeners,guard,gate,access}=await editor();
+      const verified=access.ensureEntitled();
+      expect(element.inert).toBe(true);
+      listeners.isCurrent.mockReturnValue(sameOwner);
+      const pending=guard.pending();
+      gate.resolve(sameOwner?otherSlot:billingSlot);
+      await expect(pending).resolves.toBe(false);
+      expect(await verified).toBe(!sameOwner);
+      expect(listeners.onInvalid).toHaveBeenCalledOnce();
+      expect(listeners.onResume).not.toHaveBeenCalled();
+    }
+  });
+  it('zwalnia oczekujących po zamknięciu i nie wznawia kolejnego okna',async()=>{
+    const {element,listeners,guard,gate,access}=await editor();
+    const pending=guard.pending(),verified=access.ensureEntitled();
+    guard.dispose();
+    await expect(pending).resolves.toBe(false);
+    expect(element.inert).toBe(false);
+    gate.resolve(billingSlot);
+    expect(await verified).toBe(true);
+    expect(listeners.onInvalid).not.toHaveBeenCalled();
+    expect(listeners.onResume).not.toHaveBeenCalled();
+  });
+});
+
 describe('waitForRenewal w tej samej sesji sejfu',()=>{
   // Sprawdzaj oczekujących bez odblokowywania starego odczytu ani odmierzania czasu.
   const nextTurn=promise=>Promise.race([promise,new Promise(resolve=>{setImmediate(()=>resolve('pending'));})]);
