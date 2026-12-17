@@ -613,20 +613,26 @@
     const current = () => registration === item && account === access() && (!embedded || shell?.getCurrentRoute() === 'start');
     render();
     w.scrollTo(0, 0);
-    async function waitForRenewal() {
-      while (w.VildaProAccess?.isRenewing?.()) {
-        if (registration !== item) return;
-        await w.VildaProAccess.ensureEntitled();
-      }
-    }
     if (!w.VildaICD10Picker) await w.VildaAuthUI.loadICD10Picker?.();
-    if (w.VildaProAccess?.isRenewing?.()) await waitForRenewal();
-    if (!current()) {
+    const renewed = !w.VildaProAccess?.isRenewing?.() || await w.VildaProAccess.waitForRenewal();
+    if (!renewed || !current()) {
       if (registration === item) { clearRegistration(true); schedule(); }
       return false;
     }
     item.dispose = w.VildaAuthUI.showGabinetNewPatient({
-      host: registrationHost.querySelector('[data-registration-form]'), isCurrent: current, waitForRenewal,
+      host: registrationHost.querySelector('[data-registration-form]'), isCurrent: current,
+      async waitForRenewal() {
+        if (await w.VildaProAccess.waitForRenewal()) return true;
+        // A later proof can be valid by the next render even though this
+        // form's session expired. Never leave a committed submission busy.
+        if (registration === item) {
+          const explain = current();
+          clearRegistration(true);
+          if (explain) showMessage('Przerwano rejestrację. Sprawdź na liście pacjentów, czy kartoteka i rozpoznanie zostały zapisane.');
+          schedule();
+        }
+        return false;
+      },
       onPatient(id) { clearRegistration(); render(); openPatient(id); },
       onReturn() { closeRegistration(); }
     });
