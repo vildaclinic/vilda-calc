@@ -1,3 +1,4 @@
+import { observeOwnerTimers, waitForOwnerTimers } from '../support/home-session-writes.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, fictionalPatient, loadPatient, shellFrame, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { prepareGabinet, choosePatient, showRestoredAnalysis, startAnonymousMeasurement } from '../support/gabinet-patient-fixture.mjs';
@@ -15,6 +16,7 @@ async function open(page, { shell = false, perinatal = PERINATAL, birth = null }
   const fixture = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload: true });
   const payload = { ...fictionalPatient(), birth, perinatal };
   const id = await fixture.frame.evaluate(async value => (await window.VildaVault.savePatient(value, { dedup: false })).patientId, payload);
+  await observeOwnerTimers(fixture.frame);
   await loadPatient(fixture.frame, id, 'restore');
   await fixture.frame.waitForFunction(() => !window.__vildaPersistRestoring && !window.__vildaLustroWpis
     && !window.VildaDataImportExport.isMainSessionRestorePending() && !window.VildaDobAge.restorePending());
@@ -22,6 +24,7 @@ async function open(page, { shell = false, perinatal = PERINATAL, birth = null }
   if (perinatal) await fixture.frame.waitForFunction(() => window.VildaPerinatalSource.zKartyPacjenta()?.weight === '1650');
   await fixture.frame.evaluate(() => window.update());
   await fixture.frame.evaluate(() => window.VildaDataImportExport.saveMainSessionNow());
+  await waitForOwnerTimers(fixture.frame);
   return { ...fixture, id, payload };
 }
 async function snapshot(frame) {
