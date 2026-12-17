@@ -897,14 +897,16 @@
     if (!active(patientId) || working.mode === 'browse' || working.visitId !== visitId) return undefined;
     return working.bisphos ? {...working.bisphos} : null;
   }
-  function saved(patientId, snapshotId, visitId, revision, payload, menuTicket) {
+  function saved(patientId, snapshotId, visitId, revision, payload, menuTicket, committedDigest) {
     if (!active(patientId) || !snapshotId || working.visitId !== visitId) return;
     if (payload?.visit?.visitId === visitId && payload.visit.patientId === patientId) {
       working.bisphos = payload.bisphos || null;
       working.archivedIntake = JSON.stringify(payload.intake?.history ?? null);
     }
+    // Only the vault that wrote this version has the proof for its projected
+    // payload. DocPro can be in a different frame from this encounter.
     working.contentDigest = payload?.visit?.visitId === visitId && payload.visit.patientId === patientId
-      ? working.vault.visitContentDigest(payload).catch(() => null) : Promise.resolve(null);
+      ? committedDigest ?? working.vault.visitContentDigest(payload).catch(() => null) : Promise.resolve(null);
     working.draftId = working.nextDraftId || draftId();
     working.nextDraftId = null;
     working.visitConflict = hasVisitConflict({payload});

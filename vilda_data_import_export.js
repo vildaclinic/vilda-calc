@@ -2067,7 +2067,11 @@ if(s&&s.patientId&&saveReceiptScopeCurrent(saveReceiptScope,s)){
         if(visitGhRecord.saved||visitGhRecord.result)notifyVisitGhCalculation();
       }
       a.visit=visit;
-      if(homeEncounter)homeEncounter.saved(s.patientId,s.snapshotId,visit.visitId,s.visitRevision,committedSaveWitness.committedSource,writer?.menuTicket);
+      if(homeEncounter){
+        const source = committedSaveWitness.committedSource;
+        const digest = saveReceiptScope.vault.visitContentDigest?.(source).catch(() => null);
+        homeEncounter.saved(s.patientId,s.snapshotId,visit.visitId,s.visitRevision,source,writer?.menuTicket,digest);
+      }
     }
   }
   if(nativeSave&&saveReceipt.referenceVerified)continueNativeWriterAfterOwnSave(saveReceiptScope,s,saveWriterAuthority,nativeSaveCarryFence);

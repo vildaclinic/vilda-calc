@@ -120,7 +120,11 @@ function ce(e,t){const a=t&&typeof t=="object"?t:{},o=Ae(a.currentBasics),`);
     'if(!current()||section!=="advanced"&&!(freeGrowth()&&section==="growthBasic"))return false;');
   once('for(const section of accepted.sections){','for(const section of accepted.sections){\n    if(section==="growthBasic"&&!freeGrowth())return false;');
   once('sourcePatientId:scope.patientId,payloadJSON:payloadJSON});','sourcePatientId:scope.patientId,payloadJSON:payloadJSON,committedSource:payload});');
-  once('visit.visitId,s.visitRevision,committed,writer?.menuTicket);','visit.visitId,s.visitRevision,committedSaveWitness.committedSource,writer?.menuTicket);');
+  once('if(homeEncounter)homeEncounter.saved(s.patientId,s.snapshotId,visit.visitId,s.visitRevision,committed,writer?.menuTicket);',`if(homeEncounter){
+        const source = committedSaveWitness.committedSource;
+        const digest = saveReceiptScope.vault.visitContentDigest?.(source).catch(() => null);
+        homeEncounter.saved(s.patientId,s.snapshotId,visit.visitId,s.visitRevision,source,writer?.menuTicket,digest);
+      }`);
   once('const savePayloadKey=BsavePayloadKey(a);',`if(!acceptsGrowthWrite(a)){
   O(o,"Nie można potwierdzić źródła pomiarów. Otwórz ponownie właściwą wizytę.",t,{ton:"uwaga"});return null;
 }
