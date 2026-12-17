@@ -27,6 +27,14 @@ async function noEditor(page) {
   for (const frame of page.frames()) await expect(frame.locator('.vilda-patient-note-editor-overlay, #tzNewTermOverlay, .tz-pop')).toHaveCount(0);
 }
 
+// These standalone returns load a new index document. Do not spend the
+// Search assertion budget on navigation and unlocking the source account.
+async function waitForStandaloneStart(page) {
+  await page.waitForURL(/\/index\.html(?:[?#]|$)/, { waitUntil: 'load', timeout: 30_000 });
+  await page.waitForFunction(() => window.VildaSearchNavigation && window.VildaAuthUI?.isBootReady() && window.VildaVault?.isUnlocked()
+    && !document.documentElement.classList.contains('vilda-auth-locked'), null, { timeout: 30_000 });
+}
+
 async function findSearch(page) {
   let found;
   await expect.poll(async () => {
@@ -148,6 +156,7 @@ for (const [profile, settings] of profiles) test.describe(profile, () => {
       expect(await fingerprint(page, created.ids.a)).toBe(saved);
       if (exit === 'button') await page.getByRole('button', { name: RETURN_TO_SEARCH, exact: true }).click();
       else await page.goBack();
+      await waitForStandaloneStart(page);
       ({ search } = await restoredSearch(page, before));
       expect(await page.evaluate(() => window.__searchCalendarDocumentId)).not.toBe(documentId);
       expect(await fingerprint(page, created.ids.a)).toBe(saved);
@@ -314,6 +323,7 @@ for (const [profile, settings] of profiles) test.describe(profile, () => {
     await noEditor(page);
     expect(await fingerprint(page, created.ids.a)).toBe(changedFingerprint);
     await page.getByRole('button', { name: RETURN_TO_SEARCH, exact: true }).click();
+    await waitForStandaloneStart(page);
     const restored = await findSearch(page);
     await expect(restored.search.getByRole('searchbox', { name: GLOBAL_QUERY, exact: true })).toHaveValue(before.query);
     await expect(restored.search.getByRole('combobox', { name: 'Daty wpisów', exact: true })).toHaveValue(before.time);
