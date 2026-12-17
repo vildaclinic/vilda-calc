@@ -613,13 +613,20 @@
     const current = () => registration === item && account === access() && (!embedded || shell?.getCurrentRoute() === 'start');
     render();
     w.scrollTo(0, 0);
+    async function waitForRenewal() {
+      while (w.VildaProAccess?.isRenewing?.()) {
+        if (registration !== item) return;
+        await w.VildaProAccess.ensureEntitled();
+      }
+    }
     if (!w.VildaICD10Picker) await w.VildaAuthUI.loadICD10Picker?.();
+    if (w.VildaProAccess?.isRenewing?.()) await waitForRenewal();
     if (!current()) {
       if (registration === item) { clearRegistration(true); schedule(); }
       return false;
     }
     item.dispose = w.VildaAuthUI.showGabinetNewPatient({
-      host: registrationHost.querySelector('[data-registration-form]'), isCurrent: current,
+      host: registrationHost.querySelector('[data-registration-form]'), isCurrent: current, waitForRenewal,
       onPatient(id) { clearRegistration(); render(); openPatient(id); },
       onReturn() { closeRegistration(); }
     });
