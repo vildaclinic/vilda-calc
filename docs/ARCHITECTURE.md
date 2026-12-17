@@ -1142,7 +1142,44 @@ dat w istniejących szkicach w tle.
 Sprawdzają to m.in. `pwa-update-patient.spec.mjs`, `patient-status-pwa-update.spec.mjs`,
 `visit-dates-reload.spec.mjs`, `baner-aktualizacji-bramka.spec.mjs` i `home-entry-rollout.spec.mjs`.
 
-**Linia „Wersja aplikacji” w Ustawieniach (P-WERSJA-APLIKACJI, E2-PR1w; decyzja właściciela 4 z 2026-10-29 i decyzje z 2026-11-02, SW 1.1.439).** Ostatni akapit `.settings-content` w `ustawienia.html` (`#settingsAppVersion`, po strefie niebezpiecznej, poza akordeonami i kłódką; widoczny także dla gościa i w ramce powłoki) pokazuje wersję service workera, który naprawdę obsługuje stronę. Czytnik `window.VildaWersjaAplikacji` (`odczytaj`, `tekst`, `odswiez`) to blok dopisany na końcu istniejącego `inline_ustawienia_07.js` (ASCII, między znacznikami `/* P-WERSJA-APLIKACJI … */` i `/* /P-WERSJA-APLIKACJI */`, dostęp do okna tylko przez parametr `w`), a nie nowy plik: każdy nowy plik w pamięci offline to dodatkowe żądanie instalacji SW ponad limit 600 (`tests/unit/sw-precache-stron.test.mjs`), a nowe `?v=` istniejącego pliku wypiera poprzednie (P-SW-PRECACHE), więc liczba żądań zostaje 600. O bieżący numer czytnik pyta wyłącznie `navigator.serviceWorker.controller` (nie `registration.active`) wiadomością `{type:'VILDA_WERSJA'}` z portem `MessageChannel` (bez kontrolera: „nieustalona”; brak odpowiedzi w 2 s: „starsza wersja (numer nieznany)”); tą samą wiadomością osobno pyta `registration.waiting` („ · gotowa aktualizacja X”, przy milczeniu sam dopisek), a przy `registration.installing` dopisuje „ · pobieranie aktualizacji…”; SW odpowiada w nasłuchu `message` (gałąź po `SKIP_WAITING`, bez `skipWaiting`) własną stałą `SW_VERSION`. Odczyt przy starcie, `controllerchange`, `ready`, `updatefound`, `statechange` i powrocie do widocznej karty. Strona nie trzyma kopii numeru, nie czyta nazw pamięci offline, niczego nie zapisuje i nie wysyła żądań. W SW nie wolno dopisać drugiego tekstu `const SW_VERSION = '…';` (serwery testowe i `podbij-wersje` podmieniają pierwsze trafienie). Strażniki: `tests/unit/wersja-aplikacji.test.mjs`, `tests/e2e/wersja-aplikacji.spec.mjs`, `tests/e2e/wersja-aplikacji-mobile.spec.mjs`; wzorce zrzutów Ustawień (`tests/visual`) odświeża workflow „Wygląd”. Opis w `docs/clinical/ALGORITHMS.md`, wpis P-WERSJA-APLIKACJI.
+**Wykrywanie aktualizacji przy logowaniu (2026-12-17).** Powłoka sprawdza istniejącą
+rejestrację kontrolera także przez `navigator.serviceWorker.ready`. Przy podpinaniu
+nasłuchu sprawdza `registration.installing` i `registration.waiting`. Zdarzenie
+`updatefound` mogło wystąpić jeszcze w poprzednim dokumencie lub przed zakończeniem
+`register()`. Nasłuch dodany w trakcie instalacji nadal odbierze zmianę stanu.
+Ponowne podpięcie tej samej rejestracji lub tego samego workera nie powiela banera.
+Pierwsza instalacja bez kontrolera nadal nie wymusza przeładowania.
+
+W Ustawieniach „pobrana aktualizacja” w wierszu wersji oznacza obecność workera
+oczekującego na aktywację. „Jest gotowa” w sekcji aktualizacji pojawia się po
+potwierdzeniu gotowości przez powłokę, która obsługuje kliknięcie. W trakcie
+wczytywania lub sprawdzania okien sekcja informuje o oczekiwaniu. Przy blokadzie
+pokazuje przyczynę, w tym brak odpowiedzi okna w przewidzianym czasie, jeśli
+worker obsługuje tę informację. Brak odpowiedzi nie daje zgody na aktywację.
+Zakończenie kontroli nie uruchamia aktualizacji bez kliknięcia.
+
+Jeśli aktywny kontroler jeszcze nie obsługuje sprawdzania okien, po przekroczeniu
+czasu oczekiwania strona może zapytać pobranego workera. Jego potwierdzenie obejmuje
+wszystkie okna aplikacji w tym samym zakresie. Jawna odmowa kończy kontrolę bez
+odpytywania drugiego workera. Ustawienia odróżniają niepotwierdzoną gotowość okien
+od braku odpowiedzi samego mechanizmu aktualizacji.
+
+### Potwierdzenie aktywacji w kilku oknach
+
+Zwykła kontrola gotowości do wyświetlenia banera (`VILDA_UPDATE_CHECK`) nadal wymaga jednej odpowiedzi z każdego okna. Po kliknięciu „Aktualizuj” oczekujący service worker przy `SKIP_WAITING` pyta wszystkie pozostałe okna dwukrotnie. Każde pytanie ma własny kanał odpowiedzi i zachowuje dotychczasowy format `VILDA_UPDATE_IDLE` → `true` lub `false`. Dzięki temu karta otwarta w oknie A po udzieleniu pierwszej zgody, w trakcie czekania na odpowiedź B, wstrzymuje aktywację. Nowe okno wykryte pomiędzy pytaniami lub w ostatniej kontroli listy okien, odpowiedź inna niż `true`, brak odpowiedzi i błąd komunikacji także wstrzymują aktywację. Po zakończeniu pracy można spróbować ponownie. Nie ma blokady interakcji ani wymuszonej aktywacji.
+
+Okno odpowiada odmownie od razu, gdy trwa praca. Przed wysłaniem zgody oczekującemu
+workerowi ponownie sprawdza stan po zakończeniu bieżącego zdarzenia. W ten sposób
+uwzględnia otwarcie karty rozpoczęte w trakcie obsługi zapytania. Do tego krótkiego
+odroczenia używa lokalnego kanału wiadomości, który nie wymaga odświeżenia ekranu.
+
+Na pierwszą rundę odpowiedzi przypada do 1800 ms. Powtórzenie i końcowa kontrola okien mieszczą się razem w 1000 ms. Worker sprawdza jeszcze raz termin bezpośrednio przed wywołaniem `skipWaiting()`. Na obie rundy i sprawdzenie okien łącznie przypada do 3000 ms, krócej niż 3500 ms oczekiwania strony. Aktualna strona dołącza czas wysłania żądania według `performance.timeOrigin + performance.now()`. Dla starszych stron bez tego pola czas biegnie od odbioru wiadomości przez worker. Starsza strona bez obsługi pytania o gotowość zablokuje aktualizację do zamknięcia okna po zapisaniu pracy. Między oknami nie są przesyłane identyfikatory ani dane pacjentów.
+
+Aktywacja i przeładowanie strony są oddzielnymi decyzjami. Przeglądarka nie zapewnia atomowej blokady wszystkich okien. Jeżeli praca rozpocznie się już po ostatniej odpowiedzi danego okna, worker może przejąć kontrolę. Obsługa `controllerchange` oraz awaryjne odświeżenie ponownie sprawdzają lokalny stan tuż przed przeładowaniem. Wykrycie pracy lub brak pewności o jej stanie pozostawia zajęte okno z dotychczasowym dokumentem. Już zainstalowanego starszego workera nie można zmienić wstecz.
+
+Nowy klient może dołączyć `reportTimeout: true` do prośby o sprawdzenie okien lub o aktywację. Gdy zabraknie odpowiedzi lub wyczerpie się czas na aktywację, worker zwraca `allowed: false` z dodatkowym `timedOut: true`. Aplikacja wyjaśnia wtedy, że okna nie potwierdziły gotowości na czas. Jawna odmowa w tej samej rundzie ma pierwszeństwo. Odpowiedź dla starszego klienta pozostaje bez dodatkowego pola. Również przy braku wsparcia dla nowej informacji klient respektuje każdą odmowę. Odświeżanie statusu nie ponawia `SKIP_WAITING`.
+
+**Linia „Wersja aplikacji” w Ustawieniach (P-WERSJA-APLIKACJI, E2-PR1w; decyzja właściciela 4 z 2026-10-29 i decyzje z 2026-11-02, SW 1.1.439).** Ostatni akapit `.settings-content` w `ustawienia.html` (`#settingsAppVersion`, po strefie niebezpiecznej, poza akordeonami i kłódką; widoczny także dla gościa i w ramce powłoki) pokazuje wersję service workera, który naprawdę obsługuje stronę. Czytnik `window.VildaWersjaAplikacji` (`odczytaj`, `tekst`, `odswiez`) to blok dopisany na końcu istniejącego `inline_ustawienia_07.js` (ASCII, między znacznikami `/* P-WERSJA-APLIKACJI … */` i `/* /P-WERSJA-APLIKACJI */`, dostęp do okna tylko przez parametr `w`), a nie nowy plik: każdy nowy plik w pamięci offline to dodatkowe żądanie instalacji SW ponad limit 600 (`tests/unit/sw-precache-stron.test.mjs`), a nowe `?v=` istniejącego pliku wypiera poprzednie (P-SW-PRECACHE), więc liczba żądań zostaje 600. O bieżący numer czytnik pyta wyłącznie `navigator.serviceWorker.controller` (nie `registration.active`) wiadomością `{type:'VILDA_WERSJA'}` z portem `MessageChannel` (bez kontrolera: „nieustalona”; brak odpowiedzi w 2 s: „starsza wersja (numer nieznany)”); tą samą wiadomością osobno pyta `registration.waiting` („ · pobrana aktualizacja X”, przy milczeniu sam dopisek), a przy `registration.installing` dopisuje „ · pobieranie aktualizacji…”; SW odpowiada w nasłuchu `message` (gałąź po `SKIP_WAITING`, bez `skipWaiting`) własną stałą `SW_VERSION`. Odczyt przy starcie, `controllerchange`, `ready`, `updatefound`, `statechange` i powrocie do widocznej karty. Strona nie trzyma kopii numeru, nie czyta nazw pamięci offline, niczego nie zapisuje i nie wysyła żądań. W SW nie wolno dopisać drugiego tekstu `const SW_VERSION = '…';` (serwery testowe i `podbij-wersje` podmieniają pierwsze trafienie). Strażniki: `tests/unit/wersja-aplikacji.test.mjs`, `tests/e2e/wersja-aplikacji.spec.mjs`, `tests/e2e/wersja-aplikacji-mobile.spec.mjs`; wzorce zrzutów Ustawień (`tests/visual`) odświeża workflow „Wygląd”. Opis w `docs/clinical/ALGORITHMS.md`, wpis P-WERSJA-APLIKACJI.
 
 ## Testy i CI
 

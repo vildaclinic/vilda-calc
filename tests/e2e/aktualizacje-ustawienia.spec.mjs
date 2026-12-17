@@ -104,6 +104,8 @@ test('(1) ustawienia.html: aktualna → nowa wersja gotowa → blokada przy logo
   // Blokada jak przy banerze: ekran logowania (powód „logowanie”) → przycisk nieaktywny z wyjaśnieniem.
   await page.evaluate(() => document.documentElement.classList.add('vilda-auth-locked'));
   await expect(s.status).toHaveAttribute('data-stan', 'wstrzymana', { timeout: 5_000 });
+  await expect(s.tytul).toHaveText(`Aktualizacja ${v2} wstrzymana`);
+  await expect(page.locator('#settingsAppVersionValue')).toHaveText(`${v1} · pobrana aktualizacja ${v2}`);
   await expect(s.opis).toHaveText('Zaktualizujesz ją po zalogowaniu.');
   await expect(s.zastosuj).toBeDisabled();
   await page.evaluate(() => document.documentElement.classList.remove('vilda-auth-locked'));

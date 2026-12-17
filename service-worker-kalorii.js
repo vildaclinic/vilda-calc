@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.818';
+const SW_VERSION = '1.1.819';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -834,6 +834,7 @@ const CORE_SHELL_URLS = [
   '/inline_ustawienia_07.js?v=8',
   '/inline_ustawienia_07.js?v=9',
   '/inline_ustawienia_07.js?v=10',
+  '/inline_ustawienia_07.js?v=11',
 
   '/sidebar.css',
   '/vilda_chrome.css',
@@ -3334,6 +3335,7 @@ const CORE_SHELL_URLS = [
   '/vilda_gh_therapy_resource_audit.js?v=41',
   '/vilda_gh_therapy_resource_audit.js?v=42',
   '/vilda_gh_therapy_resource_audit.js?v=43',
+  '/vilda_gh_therapy_resource_audit.js?v=44',
   '/vilda_app_helpers.js',
   '/vilda_app_helpers.js?v=2',
   '/vilda_app_helpers.js?v=3',
@@ -3809,6 +3811,7 @@ const CORE_SHELL_URLS = [
   '/ios26-ui.js?v=51',
   '/ios26-ui.js?v=52',
   '/ios26-ui.js?v=53',
+  '/ios26-ui.js?v=54',
   '/tutorial.js?v=6',
   '/tutorial.js?v=7',
   '/tutorial.js?v=8',
@@ -9752,10 +9755,10 @@ async function updateWindows() {
   });
 }
 
-function updateWindowReady(client) {
+function updateWindowReady(client, timeoutMs) {
   return new Promise(resolve => {
     const channel = new MessageChannel();
-    const timeout = setTimeout(() => finish(false), 1800);
+    const timeout = setTimeout(() => finish(null), timeoutMs);
     function finish(ready) {
       clearTimeout(timeout);
       channel.port1.close();
@@ -9771,17 +9774,45 @@ function updateWindowReady(client) {
   });
 }
 
-async function checkUpdateWindows(activate) {
+// A refusal (false) takes priority over a missed deadline (null). Neither
+// authorizes activation. Only a literal true from every window can do that.
+async function confirmUpdateWindows(windows, deadline) {
+  const timeout = Math.min(1800, deadline - performance.now());
+  if (timeout <= 0) return null;
+  const ready = await Promise.all(windows.map(client => updateWindowReady(client, timeout)));
+  if (ready.includes(false)) return false;
+  return ready.every(answer => answer === true) && performance.now() < deadline ? true : null;
+}
+
+async function remainingUpdateWindows(previous) {
+  const ids = new Set(previous.map(client => client.id));
+  const current = await updateWindows();
+  return current.some(client => !ids.has(client.id)) ? null : current;
+}
+
+async function checkUpdateWindows(activate, requestedAt) {
   try {
+    // The page gives up after 3500 ms. Include message delivery in our budget
+    // when the page supplies a timestamp. Older pages only send the type.
+    const now = performance.now();
+    const sent = Number.isFinite(requestedAt) && Number.isFinite(performance.timeOrigin)
+      ? requestedAt - performance.timeOrigin : now;
+    const deadline = activate ? Math.min(now, sent) + 3000 : Infinity;
     const windows = await updateWindows();
-    const ready = await Promise.all(windows.map(updateWindowReady));
-    if (!ready.every(Boolean)) return false;
-    if (activate) {
-      // A new document might have opened while a background tab was answering.
-      const ids = new Set(windows.map(client => client.id));
-      if ((await updateWindows()).some(client => !ids.has(client.id))) return false;
-      await self.skipWaiting();
-    }
+    const initial = await confirmUpdateWindows(windows, deadline);
+    if (initial !== true || !activate) return initial;
+
+    // An early respondent may have opened a patient while another window
+    // was still answering. Reconfirm all remaining windows, including that
+    // first respondent. A new window or a late final census cancels the attempt.
+    const remaining = await remainingUpdateWindows(windows);
+    if (!remaining) return false;
+    const expires = Math.min(deadline, performance.now() + 1000);
+    const confirmed = await confirmUpdateWindows(remaining, expires);
+    if (confirmed !== true) return confirmed;
+    if (!await remainingUpdateWindows(remaining)) return false;
+    if (performance.now() >= expires) return null;
+    await self.skipWaiting();
     return true;
   } catch {
     return false;
@@ -9793,8 +9824,10 @@ self.addEventListener('message', (event) => {
   // jawna kontrola odrzuca każdą inną wartość, gdyby przeglądarka ją podała.
   if (event.origin && event.origin !== self.location.origin) return;
   if (event?.data?.type === 'SKIP_WAITING' || event?.data?.type === 'VILDA_UPDATE_CHECK') {
-    event.waitUntil(checkUpdateWindows(event.data.type === 'SKIP_WAITING').then(allowed => {
-      event.ports?.[0]?.postMessage({ type: 'VILDA_UPDATE_RESULT', allowed });
+    event.waitUntil(checkUpdateWindows(event.data.type === 'SKIP_WAITING', event.data.requestedAt).then(result => {
+      const response = { type: 'VILDA_UPDATE_RESULT', allowed: result === true };
+      if (event.data.reportTimeout && result === null) response.timedOut = true;
+      event.ports?.[0]?.postMessage(response);
     }));
   } else if (event?.data?.type === 'VILDA_WERSJA' && event.ports && event.ports[0]) {
     // P-WERSJA-APLIKACJI: Ustawienia pokazują wersję SW, który obsługuje to urządzenie (strona nie ma kopii numeru).
