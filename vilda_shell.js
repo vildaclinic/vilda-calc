@@ -1176,7 +1176,12 @@ function Sm_captureVisitWriter(win){
         win.VildaSaveStatusIndicator===status&&Ss_patientId()===id&&encounter.canSave(id)&&
         encounter.state(id).visitId===visitId&&visit?.patientId===id&&visit.visitId===visitId;
     }
-    function isCurrent(){return Dpd_current(source)&&receiptCurrent()}
+    function isCurrent(){
+      // The three documents confirm the replacement independently. Never
+      // confer edit authority on the strength of the first one to finish.
+      return Dpd_current(source)&&receiptCurrent()&&
+        [a,home,win].every(view=>view.VildaProAccess?.hasAccess?.()===true);
+    }
     // A just-submitted native save can still be publishing the sidebar state.
     // Only this pane's committed receipt and unchanged form cover that interval.
     function showSavedHistory(receipt,submitted,savedRow,archiveCurrent,matchesSaved){
@@ -1575,6 +1580,8 @@ function Sm_captureActiveHomeDocumentationBinding(patientId){
 function Sm_refreshDocproVisitAccess(){
   try{l.docpro?.frame?.contentWindow?.VildaDocproVisitGuard?.refresh()}catch{}
 }
+o.addEventListener("vildaProRenewalChanged",Sm_refreshDocproVisitAccess);
+o.addEventListener("vildaProAccessChanged",Sm_refreshDocproVisitAccess);
 function st(){
   Sm_refreshDocproVisitAccess();
   Dpd_mirror();
@@ -1730,7 +1737,8 @@ function Sm_bind(entry){
     }
   });
   ["vilda:home-encounter-changed","vilda:auth-boot-settled","vilda:session-changed",
-    "vilda:patient-loaded","vilda:user-state-cleared","vilda:main-session-restored"].forEach(function(type){
+    "vilda:patient-loaded","vilda:user-state-cleared","vilda:main-session-restored",
+    "vildaProRenewalChanged","vildaProAccessChanged"].forEach(function(type){
     doc.addEventListener(type,Sm_refreshDocproVisitAccess,true);
   });
   ["input","change","vilda:patient-loaded","vilda:patient-cleared","vilda:user-state-cleared","vildaProAccessChanged"].forEach(function(type){doc.addEventListener(type,Sm_dirty,true)});

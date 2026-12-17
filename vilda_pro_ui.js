@@ -16,6 +16,15 @@ timer||(timer=setTimeout(function(){timer=0;stan()==="unknown"&&(poddano=!0,c("f
 timer&&(clearTimeout(timer),timer=0);i.remove("vilda-pro-pending");
 if(t==="pro")poddano=!1,i.add("vilda-pro-active"),i.remove("vilda-pro-inactive");else{i.add("vilda-pro-inactive"),i.remove("vilda-pro-active");try{e.document&&e.document.dispatchEvent(new CustomEvent("vilda:pro-gate-active",{bubbles:!1}))}catch{}}}catch{}}
 function n(){var t;try{t=stan()}catch{t="free"}c(t)}
-function d(){n();try{e.document.addEventListener("vildaProAccessChanged",n)}catch{}try{e.document.addEventListener("vilda:session-changed",n)}catch{}}
+// A session notification can paint the loading state during renewal.
+// A confirmed PRO-to-PRO replacement emits no plan-change notification.
+function d(){
+  n();
+  e.document.addEventListener("vildaProAccessChanged",n);
+  e.document.addEventListener("vilda:session-changed",n);
+  if(maLadowanie())e.document.addEventListener("vildaProRenewalChanged",function(){
+    if(!e.VildaProAccess?.isRenewing?.())n();
+  });
+}
 try{e.document&&(e.document.readyState==="loading"?e.document.addEventListener("DOMContentLoaded",d,{once:!0}):d())}catch{}
 e.VildaProUi={__vildaProUi:!0,refresh:n}})(typeof window<"u"?window:this);
