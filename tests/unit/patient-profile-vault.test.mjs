@@ -90,6 +90,61 @@ async function reviseVisit({vault, patientId}, snapshotId, fields) {
 }
 
 describe('immutable patient profiles through the real encrypted vault', () => {
+  it.each([
+    ['OLAF', 3, 95, 16, '2026-11-03'],
+    ['WHO', 2, 86, 12, '2025-11-04'],
+  ])('refuses a first visit if history recovery replaces its %s result with another grid or measurement', async (grid, age, height, weight, day) => {
+    const d = await device({ seed: false }), { win, vault } = d;
+    const before = {
+      version: 1, name: 'Fikcyjny Pomiar', user: { firstName: 'Pomiar', lastName: 'Fikcyjny', sex: 'M',
+        age, ageMonths: 0, height, weight, measuredAtISO: day },
+      zscore: { dataSource: 'WHO' },
+      advanced: { motherHeight: 165, data: { currentAgeMonths: age * 12, currentHeight: height, measurements: [],
+        calculationFingerprint: `M~${age}~0~${height}~${weight}~~165~~~~~WHO~{}~~{}` } },
+    };
+    d.patientId = (await vault.savePatient(before, { dedup: false })).patientId;
+    const { visit, options } = await firstVisit(d);
+    const previous = await vault.getPatientVisits(d.patientId);
+    const messages = [];
+    Object.assign(win.document, { readyState: 'loading', getElementById: () => null, querySelector: () => null,
+      querySelectorAll: () => [], dispatchEvent() {} });
+    Object.assign(win, {
+      location: { pathname: '/index.html' }, lastLoadedData: clone(options.baselinePayload),
+      VildaHomeGabinet: { isAvailable: () => true },
+      VildaHomeEncounter: {
+        canSave: id => id === d.patientId, state: () => ({ visitId: visit.visitId, busy: true }),
+        captureReceipt: () => () => true, revisionTarget: () => null, optionalField: () => false,
+        sourceVersion: () => ({ ...options.zrodloWizyty, patientId: d.patientId }),
+      },
+      VildaStatusBar: { pokaz: message => { messages.push(message); return true; }, wyczysc() {} },
+    });
+    win.sessionStorage.setItem('vildaCurrentPatientId', d.patientId);
+    loadBrowserScript('vilda_advanced_growth.js', win);
+    loadBrowserScript('vilda_data_import_export.js', win);
+    const api = win.VildaDataImportExport;
+    // The previous observation and parental height were removed in this new form.
+    const draft = { version: 1, name: before.name, visit, zscore: { dataSource: grid },
+      user: { ...before.user, age: 3, height: 95, weight: 16, measuredAtISO: visit.clinicalDateISO },
+      advanced: { data: { currentAgeMonths: 36, currentHeight: 95, measurements: [],
+        calculationFingerprint: `M~3~0~95~16~~~~~~~${grid}~{}~~{}` } } };
+    const save = () => api.saveUserDataWithReceipt({ collectUserData: () => clone(draft) });
+    expect(await save()).toMatchObject({ saved: false });
+    expect(await vault.getPatientVisits(d.patientId)).toEqual(previous);
+    expect(messages).toContainEqual(expect.objectContaining({ ton: 'blad', tekst: expect.stringContaining('Wróć do wizyty') }));
+    // Reinsert the actual previous observation, then retry the same visit.
+    const restored = clone(options.baselinePayload);
+    api._ensureCurrentMeasurementInHistory(restored);
+    draft.advanced.data.measurements = restored.advanced.data.measurements;
+    draft.advanced.data.calculationFingerprint = `M~3~0~95~16~~~~~~~${grid}~{}~${age*12}/${height}.00/${weight}.00/~{}`;
+    expect(await save()).toMatchObject({ saved: true, patientId: d.patientId });
+    const after = await vault.getPatientVisits(d.patientId);
+    expect(after).toHaveLength(2);
+    expect(after.find(row => row.visitId === visit.visitId)?.payload).toMatchObject({
+      zscore: { dataSource: grid }, advanced: { motherHeight: 165, data: draft.advanced.data },
+    });
+    expect(after.find(row => row.visitId === previous[0].visitId)).toEqual(previous[0]);
+  });
+
   it.each(['unchanged','changed','conflict','race'])('validates the profile at first visit commit (%s)', async mode => {
     const a = await device({paired:true});
     const {vault, patientId} = a;

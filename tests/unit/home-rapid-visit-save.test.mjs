@@ -40,6 +40,17 @@ describe('Szybka ścieżka — zapis w sejfie', () => {
     expect(row.payload.user).not.toHaveProperty('dobISO');
     expect((await d.vault.listPatients())[0].snapshotCount).toBe(1);
   });
+  it('refuses a conflicting growth source before the first save and allows a clean retry', async () => {
+    const d = await device(), input = d.begin();
+    const prepare = vi.fn().mockReturnValueOnce('Sprawdź wybraną siatkę.');
+    d.win.VildaDataImportExport.prepareWorkingGrowthSource = prepare;
+    await expect(d.save(input)).rejects.toThrow('Sprawdź wybraną siatkę.');
+    expect(await d.vault.listPatients()).toEqual([]);
+    const receipt = await d.save(input);
+    expect(prepare).toHaveBeenCalledTimes(2);
+    expect(await d.vault.getPatientVisits(receipt.patientId)).toHaveLength(1);
+  });
+
   it('stops a first save if a different anonymous visit replaces the form during directory lookup', async () => {
     const d = await device(), initial = d.begin();
     const list = d.vault.listPatientDirectory.bind(d.vault);
