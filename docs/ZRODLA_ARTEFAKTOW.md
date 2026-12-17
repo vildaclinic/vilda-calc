@@ -6357,6 +6357,15 @@ Przeliczenie w `refreshGrowthSource` pomija synchronizację wierszy i wywołanie
 `refreshEstimatedIntakeVisibility`, tak samo jak odtworzenie modelu przed zapisem.
 Test `tests/e2e/cel-wlasny.spec.mjs` dodatkowo potwierdza zachowanie historii masy.
 
+Po wyczyszczeniu formularza dopasowanie pustego modelu do źródła wykonuje
+również gałąź bez wieku w `updateGrowthDataSourceControls`. Obsługa
+`restoreKeptFormVisit` w `vilda_data_import_export.js` i jej fragment
+w `tools/apply_restore_result_batching.mjs` zachowują pierwszeństwo
+potwierdzonego odczytu na ekranie subskrypcji. Kod `confirmedLockedStartDraftExit`
+oraz `Sw_invalidate` w `vilda_shell.js` to bezpośrednio wykonywane źródła.
+Testy w `tests/e2e/powloka-powrot-bez-animacji.spec.mjs` i w scenariuszach
+`lab-session-reset` na komputerze i telefonie.
+
 ### Kontrola spójności wzrostu przed zapisem (2026-12-17)
 
 Bezpośrednie źródło stanowią funkcje `growthSourceConflict`, `prepareWorkingGrowthSource`

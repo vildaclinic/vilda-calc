@@ -51,6 +51,20 @@ describe('Wspólna siatka w formularzu i obliczeniach zaawansowanych', () => {
     expect(refreshIntake).not.toHaveBeenCalled();
   });
 
+  it('po wyczyszczeniu wieku uzgadnia pusty model z przywróconą siatką, bez zapisu', () => {
+    const { api, elements, win, choices } = form('WHO');
+    elements.dataToggleContainer.style = {};
+    win.advancedGrowthData = { calculationFingerprint: 'M~~~~~~~~~~~WHO~~~' };
+    const state = api.updateGrowthDataSourceControls(null, { age: 0 });
+    expect(state.action).toBe('empty-age-default-olaf');
+    expect(choices).toEqual([['OLAF', 'OLAF']]);
+    expect(win.vildaPersistScheduleSave).not.toHaveBeenCalled();
+    const manual = form('WHO');
+    manual.elements.dataToggleContainer.dataset = { manual: '1', preferredSource: 'WHO' };
+    manual.sync({ hasAgeSourceInput: false });
+    expect(manual.choices).toEqual([]);
+  });
+
   it('pozostawia ważny wybór ręczny i przywraca go po powrocie do właściwego wieku', () => {
     const { sync, elements, choices } = form('OLAF');
     elements.dataToggleContainer.dataset = { manual: '1', preferredSource: 'OLAF' };
