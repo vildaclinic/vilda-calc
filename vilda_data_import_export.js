@@ -2835,6 +2835,11 @@ function lockedDocProOwner(read){
   if(!host)return source.shell.confirmsStartDraft(r,source.payloadJSON)===true;
   if(host!==source.parent.VildaVault||!host.isUnlocked()||host.getCurrentUser()?.userId!==source.scope.ownerId)return false;
   host.assertSyncOperationSession(read.hostToken);
+  // The main draft has no renal section. Fence an orphan or a failed
+  // read through exit. The normal reader alone maps parse errors to null.
+  try{
+    if(source.adapter.readClcrSession({fieldsOnly:true})!==null||source.adapter.readClcrSession()!==null)read.renalConflict=true;
+  }catch{read.renalConflict=true}
   return true;
 }
 function lockedDocProCurrent(read,options){
@@ -2870,7 +2875,7 @@ function rememberLockedDocPro(source,options,basis,context,storage,current,saved
     const user=current.user,months=user.ageMonths??0,age=(user.age??0)+months/12;
     const intake=r.energyNormalizePal?.(age,months,saved.plan.palFactor,"clinical")?.pal;
     const chosen=r.energyNormalizePal?.(age,months,Number(saved.intake.pal),"clinical")?.pal;
-    if(!Number.isFinite(intake)||!Number.isFinite(chosen)||chosen.toFixed(1)!==saved.intake.pal
+    if(current.clcr!==null||saved.clcr!==null||!Number.isFinite(intake)||!Number.isFinite(chosen)||chosen.toFixed(1)!==saved.intake.pal
       ||!sameKeptVisitForm(current,{...saved,intake:{...saved.intake,pal:intake.toFixed(1)}},source.shell))return;
     read.host=source.parent.VildaVault;
     read.hostToken=read.host.captureSyncOperationSession();
@@ -2896,7 +2901,7 @@ function oe(e,scheduledAuthority,origin,acceptedOperation){if(pendingAcceptedPat
 if(mainSessionOwnerConflict&&origin!==ACCEPTED_LOAD_MAIN_WRITE)return false;
 if(lockedDocProRead&&origin!==ACCEPTED_LOAD_MAIN_WRITE){
   const read=lockedDocProRead;
-  if(!lockedDocProCurrent(read,t)||read!==lockedDocProRead)markUnconfirmedMainSessionWrite(authority);
+  if(!lockedDocProCurrent(read,t)||read.renalConflict||read!==lockedDocProRead)markUnconfirmedMainSessionWrite(authority);
   return false;
 }
 if(!ge(t)){

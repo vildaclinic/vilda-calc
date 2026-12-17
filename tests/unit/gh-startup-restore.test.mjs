@@ -636,6 +636,40 @@ describe('native startup of an unassigned visit with a populated form', () => {
     },
   );
 
+  it.each(['orphan', 'late', 'missing later', 'read error', 'late error', 'late second read'])(
+    'a locked DocPro reload with a renal draft must refuse exit before creating or writing an anonymous visit (%s)', async reason => {
+      const h = lockedDocPro();
+      h.host.VildaVault = h.vault;
+      h.host.performance = { getEntriesByType: () => [{ type: 'reload' }] };
+      h.activation.epoch = 1;
+      h.shell.confirmsStartDraft.mockReturnValue(false);
+      h.win.energyDefaultPlanPal = () => 1.6;
+      h.win.energyNormalizePal = (_age, _months, pal) => ({ pal });
+      const saved = { ...h.api.captureCurrentUserDataReadOnly(), visit: h.visit };
+      saved.plan.palFactor = 1.6;
+      saved.intake.pal = '1.8';
+      const renal = { version: 2, inputs: { Scr: '0.7' }, savedAtISO: '2026-10-31T11:30:00Z' };
+      let separate = ['orphan', 'missing later'].includes(reason) ? clone(renal) : null;
+      let settled = false;
+      h.persistence.readClcrSession = options => {
+        if (options?.fieldsOnly && (reason === 'read error' || (settled && reason === 'late error'))) throw new Error('Fikcyjny błąd odczytu');
+        if (settled && reason === 'late second read' && !options?.fieldsOnly) return clone(renal);
+        return clone(separate);
+      };
+      h.setSession(saved);
+      await h.finishBoot();
+      settled = true;
+      if (reason === 'late') separate = clone(renal);
+      if (reason === 'missing later') separate = null;
+      expect(h.api.saveMainSessionNow({ force: true })).toBe(false);
+      expect(h.api.hasUnconfirmedMainSessionWrite()).toBe(true);
+      expect(h.readVisit()).toBeNull();
+      expect(h.win.crypto.randomUUID).not.toHaveBeenCalled();
+      expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
+      expect(h.persistence.readMainSession()).toEqual(saved);
+    },
+  );
+
   it.each(['current', 'replaced'])('the first write after retaining a shell draft requires the original visit (%s)', async cause => {
     const h = anonymousShell();
     h.inputs.set('intakePal', { id: 'intakePal', value: '1.6', tagName: 'SELECT' });
