@@ -16455,6 +16455,8 @@ Stąd kumulacja: pierwszy błąd tworzył warunki dla wszystkich następnych. Da
 
 **Gabinet, PR 2.** Po wznowieniu korekty historycznej wizyty aplikacja odświeża wiek dopiero z potwierdzonym kontekstem jej pomiaru. Przykład kontrolny obejmuje chłopca urodzonego 17.06.2013 i pomiar z 17.06.2026. Po poprawieniu 158 cm na 159 cm i F5 wiek pomiaru wynosi 13 lat i 0 miesięcy. W listopadzie wiek w nowej wizycie wynosi 13 lat i 5 miesięcy. Źródłem jest zapisana data pomiaru oraz dotychczasowa reguła P-ODTWORZ-WIEK.
 
+**Widoczność przy odświeżeniu korekty (P-START-BEZ-FORMULARZA).** Przy wznawianiu historycznej edycji formularz pozostaje zasłonięty do zakończenia odtworzenia sesji i sprawdzenia wizyty. Wcześniej przez kilka klatek mógł pokazać wiek obliczony na dziś. Znacznik edycji w karcie przeglądarki służy tu tylko do wyboru ekranu ładowania. Uprawnienia do zapisu, datę pomiaru i wiek nadal ustalają dotychczasowe moduły. Zwolnienie osłony obsługuje także odmowę, brak modułu, wyczyszczenie sesji i awaryjny limit 45 s po załadowaniu strony z uwzględnieniem blokady logowania. Test `patient-refresh-status.spec.mjs` kontroluje widoczny wiek, tożsamość wizyty, jej wersję i wartości w sejfie na obu szerokościach ekranu.
+
 
 **Zgłoszenie.** Pacjent z zapisaną datą urodzenia, wczytany przez „Odtwórz zapis": pod polem daty „Z kartoteki. Wiek na dzień dzisiejszej wizyty: 16 lat 11 mies.. Zmiana daty w Karcie Pacjenta.", w polach wieku 16 lat 11 mies., choć wizyta była w wieku 16 lat 10 mies. Karta Pacjenta tego samego pacjenta poprawnie: „Dane z wieku 16 lat 10 mies. (aktualnie pacjent ma 16 lat 11 mies.)". Centyle formularza głównego nie zgadzały się z Kartą.
 

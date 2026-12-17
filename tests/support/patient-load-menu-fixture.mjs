@@ -20,7 +20,8 @@ export async function installPatientLoadMenuProbe(page) {
           || Number(style.opacity) === 0) visible = false;
       }
       return {
-        visible, text: node.textContent.trim().replace(/\s+/g, ' '),
+        visible, text: node.innerText.trim().replace(/\s+/g, ' '),
+        header: node.id === 'vildaHeaderSaveStatus', ariaLabel: node.getAttribute('aria-label'),
         state: node.getAttribute('data-save-state'), hidden: node.hidden,
         busy: node.getAttribute('aria-busy'), ariaDisabled: node.getAttribute('aria-disabled'),
         nativeDisabled: node.disabled === true,

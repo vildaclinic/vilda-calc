@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { openAnonymousForm } from './gabinet-visit-navigation.mjs';
 import { createFictionalAccount, fictionalPatient, loadPatient } from './centile-live-fixture.mjs';
 import { createWorkspacePatient } from './gabinet-patient-fixture.mjs';
 import { openPatientDocuments, selectDocumentSection } from './patient-documents-ui.mjs';
@@ -238,17 +239,21 @@ export async function nowyGabinet(page, dotyk) {
 }
 
 // Klasyczny kalkulator (gość): „Podsumowanie wyników”, „Kopiuj zalecenia energetyczne” i epikryza.
+async function daneKalkulatora(page) {
+  await page.locator('#sex').selectOption('M');
+  await page.locator('#age').fill('12');
+  await page.locator('#height').fill('150');
+  await page.locator('#weight').fill('62');
+  await page.locator('#weight').blur();
+}
+
 export async function klasycznyKalkulator(page, dotyk) {
   await page.addInitScript(ZGODA);
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.getByRole('button', { name: 'Korzystaj bez logowania', exact: true }).click();
   await page.waitForFunction(() => Boolean(window.VildaEpicrisisUI));
   await czekajNaOdtworzenieSesji(page);
-  await page.locator('#sex').selectOption('M');
-  await page.locator('#age').fill('12');
-  await page.locator('#height').fill('150');
-  await page.locator('#weight').fill('62');
-  await page.locator('#weight').blur();
+  await daneKalkulatora(page);
   await trybProWynikow(page);
   await sprawdzWzorzec(page, dotyk);
   await sprawdzPrzycisk(page, page, page.locator('#metabolicSummaryBtn'), 'kalkulator: „Podsumowanie wyników”');
@@ -258,7 +263,23 @@ export async function klasycznyKalkulator(page, dotyk) {
   await page.locator('#generateEnergyDietBtn').click();
   await sprawdzPrzycisk(page, page, page.locator('[data-diet-copy-result="energy"]'), 'kalkulator: „Kopiuj zalecenia energetyczne”');
 
-  await page.evaluate(() => window.VildaEpicrisisUI.show());
+  let komunikat;
+  page.once('dialog', async dialog => {
+    komunikat = dialog.message();
+    await dialog.dismiss();
+  });
+  expect(await page.evaluate(() => window.VildaEpicrisisUI.show())).toBe(false);
+  expect(komunikat).toMatch(/wymaga potwierdzonego planu PRO/);
+  await expect(page.getByRole('dialog', { name: 'Generator epikryzy' })).toHaveCount(0);
+}
+
+export async function epikryzaPro(page, dotyk) {
+  await createFictionalAccount(page, { pro: true, waitForAccountReadyBeforeReload: true });
+  await openAnonymousForm(page);
+  await daneKalkulatora(page);
+  await sprawdzWzorzec(page, dotyk);
+  expect(await page.evaluate(() => window.VildaEpicrisisUI.show())).toBe(true);
+  await expect(page.getByRole('dialog', { name: 'Generator epikryzy' })).toBeVisible();
   const generuj = page.getByRole('button', { name: /Generuj epikryz/ });
   for (let krok = 0; krok < 12 && !await generuj.isVisible(); krok++) {
     await page.getByRole('button', { name: 'Dalej →' }).click();

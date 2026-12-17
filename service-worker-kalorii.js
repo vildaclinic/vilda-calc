@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.807';
+const SW_VERSION = '1.1.808';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -6668,6 +6668,7 @@ const OPTIONAL_ASSETS = [
   '/inline_index_00.css?v=3',
   '/inline_index_00.css?v=4',
   '/inline_index_00.css?v=5',
+  '/inline_index_00.css?v=6',
   '/inline_index_01.css?v=1',
   '/inline_instrukcja_00.css?v=1',
   '/inline_kalkulator_klirens_00.css?v=1',

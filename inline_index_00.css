@@ -105,9 +105,11 @@ html.vilda-auth-locked body > *:not(#vilda-auth-ui-root):not(.vilda-logout-overl
    .main-content (logowanie, regulamin, pobieranie danych) malują się jak dotąd.
    W ramce powłoki zostaje napis „Ładowanie…” jak w .app-shell-skeleton (vilda_shell.css), w tym samym miejscu
    ramki, więc po zdarzeniu load nie ma pustej klatki. \000141 to „Ł”. */
+html.vhome-resuming .main-content:not([data-vhome-screen]),
 html.vhome-booting .main-content:not([data-vhome-screen]) {
   visibility: hidden !important;
 }
+html.vilda-embedded.vhome-resuming:not(.vilda-auth-locked) .main-content:not([data-vhome-screen])::before,
 html.vilda-embedded.vhome-booting:not(.vilda-auth-locked) .main-content:not([data-vhome-screen])::before {
   content: "\000141adowanie\2026";
   visibility: visible;

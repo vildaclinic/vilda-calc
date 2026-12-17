@@ -34,6 +34,11 @@ function preparedRefreshCase(width, state) {
       const ids = Object.values(fixture.ids);
       const records = await owner.evaluate(values => Promise.all(values.map(id => window.VildaVault.getPatient(id))), ids);
       const before = await captureRefreshPatient(owner);
+      if (state !== 'empty') {
+        expect(before.encounter).toMatchObject({ mode: 'edit', busy: false, visitId: expect.any(String),
+          sourceSnapshotId: expect.any(String), sourceMeasurementDate: '2026-06-17' });
+        expect(before.user).toMatchObject({ age: 13, ageMonths: 0, measuredAtISO: '2026-06-17' });
+      }
       expect(before.decision).toMatchObject({ ready: true, state: state === 'empty' ? 'hidden' : state });
       await page.evaluate(() => sessionStorage.setItem('e2e-patient-refresh-probe', '1'));
       await use({ fixture, before, ids, records, networkProblems, pageErrors });
@@ -64,13 +69,22 @@ for (const width of [1440, 390]) {
               : 'aside.sidebar-v2 .sidebar-inner [data-menu-save-status]');
             return status && !status.hidden && status.getAttribute('data-save-state') === state;
           }, { width, state }, { polling: 100 });
+          // The menu can finish before the encrypted historical visit is
+          // reopened. Keep sampling every paint until the encounter has
+          // settled. Compare identity, measurements and age separately below.
+          await owner.waitForFunction(() => {
+            const visit = window.VildaVisitContext.homeEncounterState();
+            return visit?.busy === false && !window.VildaDobAge.restorePending();
+          }, null, { polling: 100 });
         }
         await page.evaluate(() => new Promise(resolve => { requestAnimationFrame(() => requestAnimationFrame(resolve)); }));
         samples = await page.evaluate(() => window.__patientRefreshProbe.stop());
         await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
         after = await captureRefreshPatient(owner);
+        expect(await owner.evaluate(() => document.documentElement.classList.contains('vhome-resuming'))).toBe(false);
         expect(after.patientId).toBe(before.patientId);
         expect(after.reference).toBe(before.reference);
+        expect(after.encounter).toEqual(before.encounter);
         expect(after.user).toEqual(before.user);
         expect(after.fields).toEqual(before.fields);
         expect(after.readiness.ready).toBe(true);
@@ -87,6 +101,9 @@ for (const width of [1440, 390]) {
           const check = (field, actual, expected) => {
             if (actual !== expected) mismatches.push({ frame: index, field, actual, expected });
           };
+          if (state !== 'empty' && frame.owner?.visibleMonths != null) {
+            check('age at measurement', frame.owner.visibleMonths, before.fields.ageMonths);
+          }
           const overflow = frame.scrollWidth - frame.viewportWidth;
           if (!(overflow <= 1)) mismatches.push({ frame: index, field: 'overflow', actual: overflow, maximum: 1 });
           const status = frame.controls[width < 992 ? 'header:status' : 'desktop:status'];
@@ -105,6 +122,7 @@ for (const width of [1440, 390]) {
               check('terminal state already reached', reachedFinal, false);
               check('status.state', status.state, 'loading');
               check('status.text', status.text, 'Wczytywanie…');
+              if (status.header) check('status.ariaLabel', status.ariaLabel, 'Wczytywanie…');
               check('status.busy', status.busy, 'true');
               check('status.ariaDisabled', status.ariaDisabled, 'true');
               loading += 1;
