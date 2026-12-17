@@ -18,7 +18,7 @@ const CORS = {
 // server's public verification key is substituted, also for the older desktop.
 const productionProPin = readFileSync(new URL('../../vilda_pro_access.js', import.meta.url), 'utf8')
   .match(/const PUBLIC_KEY='([^']+)'/)[1];
-async function fictionalBilling() {
+async function fictionalBilling(independentDocuments) {
   const key = await webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
   const pin = Buffer.from(await webcrypto.subtle.exportKey('raw', key.publicKey)).toString('base64url');
   return {
@@ -27,7 +27,11 @@ async function fictionalBilling() {
         const response = await route.fetch();
         const script = await response.text();
         expect(script.split(productionProPin), 'one verifier key in the local client').toHaveLength(2);
-        await route.fulfill({ response, body: script.replace(productionProPin, pin) });
+        // Simulate a peer from before coordinated renewal. Only the public
+        // method is missing. Each document still verifies the signed grant.
+        let body = script.replace(productionProPin, pin);
+        if (independentDocuments) body += '\n;delete window.VildaProAccess.prepareReplacement;\n';
+        await route.fulfill({ response, body });
       });
     },
     async grant(slotId) {
@@ -39,9 +43,9 @@ async function fictionalBilling() {
   };
 }
 
-export function fictionalCareCloud({ preserveSyncPreference = false, onRegistered } = {}) {
+export function fictionalCareCloud({ preserveSyncPreference = false, onRegistered, independentDocuments = false } = {}) {
   const cloud = { blob: null, etag: 'none', revision: 0, deltas: [], requests: [], pendingUploads: 0 };
-  const billing = fictionalBilling();
+  const billing = fictionalBilling(independentDocuments);
   let gate = null, release = null, identity = null;
   cloud.pauseUploads = () => { gate = new Promise(resolve => { release = resolve; }); };
   cloud.resumeUploads = () => { const done = release; gate = null; release = null; if (done) done(); };

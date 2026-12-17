@@ -29,7 +29,7 @@ async function renew(issuer, verifier) {
 
 test('Przypomnienia zachowują szkic i przyjmują odpowiedź zapisu jeden raz po odnowieniu PRO', async ({ page }) => {
   test.setTimeout(150_000);
-  await fictionalCareCloud().attach(page.context());
+  await fictionalCareCloud({ independentDocuments: true }).attach(page.context());
   const { frame, ids } = await createFictionalVault(page, {
     shell: true, pro: false, waitForAccountReadyBeforeReload: true,
   });

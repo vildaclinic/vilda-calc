@@ -10,7 +10,7 @@ const dialog = 'dialog.vcp-dialog[open]';
 
 async function setup(page) {
   test.setTimeout(120_000);
-  await fictionalCareCloud().attach(page.context());
+  await fictionalCareCloud({ independentDocuments: true }).attach(page.context());
   const { frame, ids } = await createFictionalVault(page, {
     shell: true, pro: false, waitForAccountReadyBeforeReload: true,
   });

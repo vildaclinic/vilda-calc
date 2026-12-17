@@ -6,7 +6,7 @@ import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 test.setTimeout(150_000);
 
 async function setup(page) {
-  await fictionalCareCloud().attach(page.context());
+  await fictionalCareCloud({ independentDocuments: true }).attach(page.context());
   const { frame, ids } = await createFictionalVault(page, {
     shell: true, pro: false, waitForAccountReadyBeforeReload: true,
   });

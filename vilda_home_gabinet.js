@@ -6,7 +6,7 @@
   const d = w.document;
   let root, main, header, entryHeader, landing, overview, analysis, picker, historyHost, historyView;
   let account = null, screen = 'start', target = null, section = 'antro';
-  let resumeHeader = null;
+  let resumeHeader = null, accessStatus;
   let resumedPatient = null, directoryReturn = null;
   let sequence = 0, selecting = false, frame = 0, pendingNote = null, pendingOfficeRecord = null;
   let rapid = null, rapidHeader, rapidDiagnosisField, entryView = 'launch';
@@ -340,7 +340,9 @@
     schedule();
   }
   function detach(force) {
-    return !w.VildaHomePatient?.isInlineOpen?.() || w.VildaHomePatient.closeInline(force) !== false;
+    const detached = !w.VildaHomePatient?.isInlineOpen?.() || w.VildaHomePatient.closeInline(force) !== false;
+    if (detached) showAccessStatus(false);
+    return detached;
   }
   function dismissHistory() {
     if (!historyView) return;
@@ -431,11 +433,24 @@
     }
     if (view !== previous) d.dispatchEvent(new w.CustomEvent('vilda:home-screen-changed'));
   }
+  function showAccessStatus(show) {
+    if (!accessStatus || accessStatus.hidden === !show) return;
+    accessStatus.hidden = !show;
+    accessStatus.textContent = show ? 'Sprawdzam dostęp do karty…' : '';
+  }
   function waitingForProof() {
-    if (!account || !w.VildaProAccess?.isRenewing?.()) return false;
+    if (!account || !w.VildaProAccess?.isRenewing?.()) {
+      showAccessStatus(false);
+      return false;
+    }
     // The patient header lives outside the native card. Keep it covered
     // until render has checked the account and selected patient again.
     if (header && !header.hidden && !resumeHeader) resumeHeader = w.VildaProAccess.pauseView(header);
+    // Only the covered patient overview needs a placeholder. Other screens
+    // (including Analysis) keep their own visible content while the header waits.
+    showAccessStatus(Boolean(resumeHeader && !header.hidden && main.dataset.vhomeScreen === 'overview'
+      && !overview.hidden && target && target === selected()
+      && overview.querySelector('.vhome-native-patient-card[inert]')?.dataset.homePatientId === target));
     return true;
   }
   function render() {
@@ -1499,6 +1514,11 @@
       '<h1 id="gbRegistrationTitle">Dodaj pacjenta</h1></div><div data-registration-form></div></section>' +
       '<dialog id="gbRapidMatches" aria-labelledby="gbRapidMatchTitle"></dialog><div class="vhome-gabinet-message" role="status"></div><div id="vhomePatientOverview" hidden></div><section id="vhomeVisitHistory" hidden></section>';
     header = root.querySelector('#vhomeGabinetHeader');
+    accessStatus = d.createElement('div');
+    accessStatus.id = 'vhomeGabinetAccessStatus';
+    accessStatus.setAttribute('role', 'status');
+    accessStatus.hidden = true;
+    root.appendChild(accessStatus);
     workspaceHeader.append(entryHeader, header);
     analysis.before(workspaceHeader, root);
     // P-NAGLOWKI-TELEFON-A (decyzja właściciela 2026-12-12): a phone pins only the patient

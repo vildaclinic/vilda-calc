@@ -1296,8 +1296,8 @@
   "sha256": "9ac6d28b26b80f703bc7783fa56d18fe2b6c87aae71d62748152968d9a4462a1"
  },
  "vilda_chrome.js": {
-  "v": 443,
-  "sha256": "381221005ac6e49b50cd6fd864491cdf956b41ee66114509c568f19c31a3357d"
+  "v": 444,
+  "sha256": "ab5af9b306464b7d44a737206a41c6622f42504b75988c38493618c34fc4b94d"
  },
  "vilda_clear_recovery.js": {
   "v": 1,
@@ -1348,8 +1348,8 @@
   "sha256": "98753593c1e4cc595c40b28feef0bf6c80b682d8c01ab887dae82b15c0e47065"
  },
  "vilda_docpro_visit_guard.js": {
-  "v": 9,
-  "sha256": "640c9a772103522a82bbf86b662ee2bba42d8112c4061d38cf4d644c90ed9cb2"
+  "v": 10,
+  "sha256": "cabef52097610bbb53966705ebccd8bebcb600c040509f5ea7c853eddf189433"
  },
  "vilda_down_syndrome.js": {
   "v": 6,
@@ -1616,12 +1616,12 @@
   "sha256": "571ce7de4e7ccefb59016a6ed3ea05fca4a8b8d9191ecc72e15d41f1120b0f3b"
  },
  "vilda_home_gabinet.css": {
-  "v": 25,
-  "sha256": "d2730ae9e456af4ec4580ecc5e06a648605688d864a95a82ccf578641ab01ccf"
+  "v": 26,
+  "sha256": "3afd24a633fc2409875058b4f630f7f50210f199e617867dd50d9df2ec76c9eb"
  },
  "vilda_home_gabinet.js": {
-  "v": 58,
-  "sha256": "e82d9677d30ea3aa7ea47dae6138d0b5c732b952841cdb493359544a7b97f612"
+  "v": 59,
+  "sha256": "194b0e4d113aa91d38d1233f790f6d3b473806d9e366893cd33e02d351d1e488"
  },
  "vilda_home_gabinet_quick.js": {
   "v": 1,
@@ -2108,8 +2108,8 @@
   "sha256": "559ffb49ad808e5d06f5044a9612eb24ebd9c0ceb48ef9c45b4c03b5e310b811"
  },
  "vilda_pro_access.js": {
-  "v": 16,
-  "sha256": "38cb062c6182b3c3e5afed66bbf2bea934d440d587bbb073a4496e7e5940bee7"
+  "v": 17,
+  "sha256": "d3ef9d559a285cad2600dd06547dcb5f5580ab5cec1d024d6bd977fba556a2e1"
  },
  "vilda_pro_ui.js": {
   "v": 5,
@@ -2232,8 +2232,8 @@
   "sha256": "59dfe0d72f1c56950e8bfa44036bd1d02bf6a6aea16ce6e77a2644921e1e45cf"
  },
  "vilda_session_bridge.js": {
-  "v": 342,
-  "sha256": "17d0ca9a18840b0242c4cd763e8d4e533235297471491b09b109fad65193f7f3"
+  "v": 343,
+  "sha256": "07d12b561e88ef4127d6c74fe6ee9e50cf798452a02831453549275bf3a64281"
  },
  "vilda_sga_birth_results.css": {
   "v": 1,

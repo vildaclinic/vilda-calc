@@ -6,7 +6,7 @@ async function setup(page) {
   test.setTimeout(180_000);
   const context = page.context();
   await context.route(url => url.hostname !== '127.0.0.1', route => route.abort());
-  await fictionalCareCloud().attach(context);
+  await fictionalCareCloud({ independentDocuments: true }).attach(context);
   const { frame, ids } = await createFictionalVault(page, {
     shell: true, pro: false, waitForAccountReadyBeforeReload: true,
   });

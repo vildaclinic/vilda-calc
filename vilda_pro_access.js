@@ -272,14 +272,94 @@ function ensureEntitled(expectedSlot){
   return task.done.then(ok=>ok && T() && (expectedSlot==null || expectedSlot===confirmed.slot));
 }
 function serverAllowed(){try{return r.VildaSyncIntegration?.serverContactAllowed?.()!==false;}catch{return false;}}
+// Only the shell and its own same-origin panes participate. No bearer,
+// patient data or pending decision leaves this group of documents.
+function shellWindow(){
+  try{
+    if(r.VildaShell)return r;
+    if(r.frameElement?.matches('#appPanes > iframe.app-pane') && r.parent.VildaShell)return r.parent;
+  }catch{ /* Standalone or foreign embed. */ }
+  return null;
+}
+// Verify in the recipient's own session before the shared storage write.
+// The returned closure does not grant anything until it sees the exact
+// replacement in storage. It can only advance this one unexpired proof.
+async function prepareReplacement(user,previous,next){
+  const before=confirmed;
+  if(!T() || before.owner.user!==user || before.token!==previous || previous===next)return;
+  const scope=before.owner,revision=scope.revision;
+  const slot=await localSlot(scope.vault);
+  if(slot!==before.slot || !current(scope) || !await verifierReady())return;
+  const result=await verifyToken(next,slot);
+  if(!result.valid)return;
+  const until=expiry(result.payload);
+  return function accept(){
+    if(confirmed!==before || !current(scope) || scope.revision!==revision ||
+       before.until<=Date.now() || until<=Date.now() || readToken(user)!==next)return;
+    checking=null;denied=null;
+    confirmed={owner:scope,token:next,slot,until};
+    emit();
+  };
+}
+async function preparePanes(user,previous,next,until){
+  const shell=shellWindow(),ready=[];
+  if(!shell || !previous || next===previous)return ready;
+  // Leave time to publish before either proof expires. A short remaining
+  // lifetime must not be consumed waiting for a background tab.
+  const deadline=Math.min(until,confirmed?.token===previous?confirmed.until:until)-250;
+  if(deadline<=Date.now())return ready;
+  const jobs=[];
+  function prepare(peer){
+    try{
+      if(!peer || peer===r || !peer.VildaProAccess?.prepareReplacement ||
+         peer.VildaVault?.getCurrentUser()?.userId!==user)return;
+      jobs.push(Promise.resolve(peer.VildaProAccess.prepareReplacement(user,previous,next))
+        .then(accept=>{if(typeof accept==='function')ready.push(accept);},()=>{}));
+    }catch{ /* A navigating pane will independently handle the storage event. */ }
+  }
+  prepare(shell);
+  for(const frame of shell.document.querySelectorAll('#appPanes > iframe.app-pane'))prepare(frame.contentWindow);
+  if(jobs.length){
+    // A suspended pane must not hold up the whole application. Slow or old
+    // readers retain their fail-closed storage path, including draft protection.
+    let timeout;
+    try{
+      const delay=Math.max(0,Math.min(3000,deadline-Date.now()));
+      await Promise.race([Promise.all(jobs),new Promise(resolve=>{timeout=r.setTimeout(resolve,delay);})]);
+    }finally{r.clearTimeout(timeout);}
+  }
+  return ready;
+}
+// Focus, visibility and background timers fire independently in each frame.
+// Coalesce only scheduled requests for a proof already verified on both sides.
+// A cold session, a manual request or a different account remains independent.
+function scheduleForPane(user,token,delay,requestedAt){
+  if(!r.VildaShell || !serverAllowed() || !T() || confirmed.owner.user!==user || confirmed.token!==token)return false;
+  // A deferred startup timer may fire after the shell has already fetched
+  // this grant. Do not convert that stale request into another timer.
+  if(!lastFetch || lastFetch<requestedAt)schedule(delay);
+  return true;
+}
+function delegated(delay,requestedAt){
+  const shell=shellWindow();
+  if(!shell || shell===r || !T() || !serverAllowed())return false;
+  try{
+    if(shell.VildaProAccess?.scheduleForPane?.(owner.user,confirmed.token,delay,requestedAt)){
+      lastFetch=Date.now();
+      return true;
+    }
+  }catch{ /* Shell was replaced. */ }
+  return false;
+}
 function schedule(delay){
-  const scope=activeSession();if(!scope || timer || fetching)return;
+  const scope=activeSession(),requestedAt=Date.now();
+  if(!scope || timer || fetching || delegated(delay,requestedAt))return;
   try{
     timer=r.setTimeout(()=>{
       timer=null;
       if(!serverAllowed() || scope.user!==session() || scope.vault!==r.VildaVault)return;
       if(!current(scope))ensureEntitled();
-      refreshEntitlement().catch(()=>{});
+      if(!delegated(0,requestedAt))refreshEntitlement().catch(()=>{});
     },Math.max(delay,lastFetch+60000-Date.now()));
   }catch{}
 }
@@ -316,9 +396,15 @@ async function fetchPlan(scope,job){
     const verified=await verifyToken(data.token,material.slotId);
     if(!unchanged())return unknown;
     if(!verified.valid){clearToken(user,verified.reason==='exp');return unknown;}
-    if(!writeToken(user,data.token))return unknown;
+    const until=expiry(verified.payload);
+    const recipients=await preparePanes(user,job.token,data.token,until);
+    if(!unchanged() || until<=Date.now() || !writeToken(user,data.token))return unknown;
     checking=null;denied=null;
-    confirmed={owner:scope,token:data.token,slot:material.slotId,until:expiry(verified.payload)};
+    confirmed={owner:scope,token:data.token,slot:material.slotId,until};
+    // Same task as setItem, before rendering or storage notifications.
+    for(const accept of recipients){
+      try{accept();}catch{ /* The regular verification path remains available. */ }
+    }
     p(true);emit();return {ok:true,plan:'pro'};
   }catch{return unknown;}
 }
@@ -334,7 +420,8 @@ function display(){
 }
 M();
 r.VildaProAccess={__vildaProAccess:true,hasAccess:T,getSnapshot:$,hasCurrentPlanHint,setPlan:z,invalidateCache:q,proDisplayHint:N,getDisplayState:display,
-  isRenewing,waitForRenewal,pauseView,guardView,ensureEntitled,refreshEntitlement,verifyToken,storeEntitlementToken(token){
+  isRenewing,waitForRenewal,pauseView,guardView,ensureEntitled,refreshEntitlement,verifyToken,
+  prepareReplacement,scheduleForPane,storeEntitlementToken(token){
     const scope=activeSession();if(!scope)return;
     if(!token || typeof token!=='string'){clearToken(scope.user,false);return;}
     if(token!==readToken(scope.user)){scope.revision++;denied=null;writeToken(scope.user,token);}

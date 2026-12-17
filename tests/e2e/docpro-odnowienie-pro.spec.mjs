@@ -5,7 +5,7 @@ import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 
 async function openMonitor(page, mode) {
-  await fictionalCareCloud().attach(page.context());
+  await fictionalCareCloud({ independentDocuments: true }).attach(page.context());
   const a = fictionalPatient({ firstName: 'TestMonitora', weight: 77, age: 13, height: 159 });
   a.ghTherapyPoints = [{
     id: 'fikcyjny-start', type: 'start', ageYears: 9, ageMonths: 3, weight: 26, height: 130,
