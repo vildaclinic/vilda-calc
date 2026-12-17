@@ -1,7 +1,7 @@
 {
   "vilda_sync.js": {
     "baseSHA256": "40085a55f741630d651b6ed4972c0613bf78c43ccc6ebf53b644e593e2f8d37e",
-    "integratedSHA256": "9ad859571464f568e4cc8f2c4fc9cd70e632a2775001d1f1e0e798047a31f02b",
+    "integratedSHA256": "b60b300adb7afaea221018e859ba51e3d6514cc2cb307d9b391a048d8a8d15c5",
     "changes": [
       {
         "offset": 24251,
@@ -14,14 +14,14 @@
         "after": "  if (operation === 'pull') session = backgroundPullSession(session, current);\n  var slotId,observe=operation==='pull'"
       },
       {
-        "offset": 55746,
-        "before": "    PatientClinicalRequireLegacy(\"sync-pull\");\n    check = check || LegacySyncSession();",
-        "after": "    PatientClinicalRequireLegacy(\"sync-pull\");\n    check = backgroundPullSession(check || LegacySyncSession(), options?.automaticPullCurrent);"
-      },
-      {
         "offset": 130675,
         "before": "var secure = EpochOperation('pull');",
         "after": "var secure = EpochOperation('pull', undefined, t?.automaticPullCurrent);"
+      },
+      {
+        "offset": 130849,
+        "before": "  var p = Y(t);",
+        "after": "  // Only a scheduled read supplies an extra constraint. Pass it through\n  // the audited reader's existing session argument, including its lock wait.\n  var check;\n  if (typeof t?.automaticPullCurrent === 'function') {\n    try {\n      PatientClinicalRequireLegacy('sync-pull');\n      check = backgroundPullSession(LegacySyncSession(), t.automaticPullCurrent);\n    } catch (error) { return Promise.reject(error); }\n  }\n  var p = Y(t, check);"
       },
       {
         "offset": 174439,

@@ -689,7 +689,7 @@ function CareSyncReplayDone(ticket, succeeded) {
 function Y(options, check, slotId) {
   try {
     PatientClinicalRequireLegacy("sync-pull");
-    check = backgroundPullSession(check || LegacySyncSession(), options?.automaticPullCurrent);
+    check = check || LegacySyncSession();
     check();
   } catch (error) { return Promise.reject(error); }
   async function pull() {
@@ -1987,7 +1987,16 @@ function Bdz_syncPull(t) {
     var secure = EpochOperation('pull', undefined, t?.automaticPullCurrent);
     return t && t.czekajNaDrenaz === true ? secure.then(function (value) { return Object.assign({},value,{drain:null}); }) : secure;
   }
-  var p = Y(t);
+  // Only a scheduled read supplies an extra constraint. Pass it through
+  // the audited reader's existing session argument, including its lock wait.
+  var check;
+  if (typeof t?.automaticPullCurrent === 'function') {
+    try {
+      PatientClinicalRequireLegacy('sync-pull');
+      check = backgroundPullSession(LegacySyncSession(), t.automaticPullCurrent);
+    } catch (error) { return Promise.reject(error); }
+  }
+  var p = Y(t, check);
   if (!(t && t.czekajNaDrenaz === !0)) return p;
   return p.then(function (w) {
     var d = w && typeof w == 'object' ? Bdz_wyniki.get(w) : null;
