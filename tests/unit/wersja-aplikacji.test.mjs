@@ -13,24 +13,24 @@
 //   W2b serviceWorker bez getRegistration, z kontrolerem → „nieustalona”, kontroler niepytany.
 //   W3  kontroler odpowiada → numer; bez kontrolera, z registration.active → „nieustalona”, active nie pytany.
 //   W4  kontroler milczy 2 s → „starsza wersja (numer nieznany)” (przed limitem dalej „sprawdzam…”).
-//   W5  oczekujący odpowiada → „X · gotowa aktualizacja Y”.   W5b kontroler milczy, oczekujący odpowiada.
+//   W5  oczekujący odpowiada → „X · pobrana aktualizacja Y”.   W5b kontroler milczy, oczekujący odpowiada.
 //   W6  installing bez oczekującego → „X · pobieranie aktualizacji…”.  W7 tylko installing, bez kontrolera.
 //   W8  controllerchange → nowy odczyt.                        W9  nowszy odczyt wygrywa (pokolenie).
 //   W10 odpowiedź spoza wzoru → jak brak odpowiedzi.           W10b wersje testowe z sufiksem przyjęte.
 //   W11 obca pamięć, caches/storage/fetch nietknięte.          W12 tylko textContent, zapis tylko przy zmianie.
-//   W13 oczekujący milczy → „X · gotowa aktualizacja” bez numeru; porty zamknięte po odpowiedzi i po limicie.
+//   W13 oczekujący milczy → „X · pobrana aktualizacja” bez numeru; porty zamknięte po odpowiedzi i po limicie.
 //   W14 przejścia: updatefound (pobieranie…) → statechange installed (gotowa Y) → controllerchange (Y).
 //   W14b visibilitychange (widoczna) → odczyt.                 W14c instalacja nieudana (redundant) → bez dopisku.
 //   W14d pierwsza wizyta, pierwsza instalacja nieudana bez ready i controllerchange → „nieustalona” od razu;
 //        kolejne odczyty w trakcie instalacji nie mnożą nasłuchu statechange.
-//   W14e statechange w trakcie pytania wolnego kontrolera → po odpowiedzi „gotowa aktualizacja” (nasłuch przed pytaniem).
+//   W14e statechange w trakcie pytania wolnego kontrolera → po odpowiedzi „pobrana aktualizacja” (nasłuch przed pytaniem).
 //   W14f to samo z milczącym kontrolerem (stary SW, pierwsze wydanie) i pełnym oknem 2 s.
 //   W15 tekst() — tabela stanów; API zamrożone.                W16 brak MessageChannel → „nieustalona”.
 //   W17 getRegistration() odrzuca → bez kontrolera „nieustalona”, z kontrolerem numer.
 //   W18 pierwsza wizyta: bez rejestracji „nieustalona”, po ready i przejęciu (claim) numer.
 //   W19 visibilitychange przy ukrytej stronie → bez pytania.  W20 zegar limitu wyczyszczony po odpowiedzi.
 //   W21 okno bez document/navigator (jak w powloka-ustawienia-konto) → bez wyjątku, bez timerów.
-//   W22 installing i waiting naraz → tylko „gotowa aktualizacja”.
+//   W22 installing i waiting naraz → tylko „pobrana aktualizacja”.
 //   W24 rzucający getter navigator.serviceWorker → „nieustalona”, bez wyjątku, visibilitychange dalej działa.
 //   W23 gość: kłódka chowa strefę niebezpieczną, linia zostaje (czytnik nie dotyka stylów).
 //   SW1 VILDA_WERSJA z portem → {type, wersja = SW_VERSION z pliku}. SW2 SKIP_WAITING bez zmian; nieznany typ bez
@@ -205,21 +205,21 @@ describe('E2-PR1w P-WERSJA-APLIKACJI: czytnik wersji (blok w inline_ustawienia_0
     expect(o.el.textContent).toBe('starsza wersja (numer nieznany)');
   });
 
-  it('W5: oczekujący odpowiada — „1.1.436 · gotowa aktualizacja 1.1.437”', async () => {
+  it('W5: oczekujący odpowiada — „1.1.436 · pobrana aktualizacja 1.1.437”', async () => {
     const k = worker('1.1.436');
     const o = okno({ rejestracja: rejestracja({ active: k, waiting: worker('1.1.437') }), controller: k });
     const api = zaladuj(o);
-    expect(await api.odswiez()).toBe('1.1.436 · gotowa aktualizacja 1.1.437');
+    expect(await api.odswiez()).toBe('1.1.436 · pobrana aktualizacja 1.1.437');
   });
 
-  it('W5b: kontroler milczy, oczekujący odpowiada — „starsza wersja (numer nieznany) · gotowa aktualizacja …”', async () => {
+  it('W5b: kontroler milczy, oczekujący odpowiada — „starsza wersja (numer nieznany) · pobrana aktualizacja …”', async () => {
     vi.useFakeTimers();
     const k = worker(undefined);
     const o = okno({ rejestracja: rejestracja({ active: k, waiting: worker('1.1.437') }), controller: k });
     const api = zaladuj(o);
     const p = api.odswiez();
     await vi.advanceTimersByTimeAsync(LIMIT_MS);
-    expect(await p).toBe('starsza wersja (numer nieznany) · gotowa aktualizacja 1.1.437');
+    expect(await p).toBe('starsza wersja (numer nieznany) · pobrana aktualizacja 1.1.437');
   });
 
   it('W6: installing bez oczekującego — „1.1.436 · pobieranie aktualizacji…” (instalowany nie jest pytany)', async () => {
@@ -243,7 +243,7 @@ describe('E2-PR1w P-WERSJA-APLIKACJI: czytnik wersji (blok w inline_ustawienia_0
     const o = okno({ rejestracja: reg, controller: k });
     zaladuj(o);
     await tury(20);
-    expect(o.el.textContent).toBe('1.1.436 · gotowa aktualizacja 1.1.437');
+    expect(o.el.textContent).toBe('1.1.436 · pobrana aktualizacja 1.1.437');
     reg.active = reg.waiting;
     reg.waiting = null;
     o.stan.controller = reg.active;
@@ -310,19 +310,19 @@ describe('E2-PR1w P-WERSJA-APLIKACJI: czytnik wersji (blok w inline_ustawienia_0
     expect(o.el.zapisy).toBe(1);
   });
 
-  it('W13: oczekujący milczy — „1.1.436 · gotowa aktualizacja” bez numeru; port1.close po odpowiedzi i po limicie', async () => {
+  it('W13: oczekujący milczy — „1.1.436 · pobrana aktualizacja” bez numeru; port1.close po odpowiedzi i po limicie', async () => {
     vi.useFakeTimers();
     const k = worker('1.1.436');
     const o = okno({ rejestracja: rejestracja({ active: k, waiting: worker(undefined) }), controller: k });
     const api = zaladuj(o);
     await vi.advanceTimersByTimeAsync(LIMIT_MS);
-    expect(o.el.textContent).toBe('1.1.436 · gotowa aktualizacja');
+    expect(o.el.textContent).toBe('1.1.436 · pobrana aktualizacja');
     const kanaly = o.dziennik.filter((x) => x === 'kanal').length;
     expect(kanaly).toBeGreaterThanOrEqual(2);
     expect(o.dziennik.filter((x) => x === 'close').length).toBe(kanaly);
     const p = api.odswiez();
     await vi.advanceTimersByTimeAsync(LIMIT_MS);
-    expect(await p).toBe('1.1.436 · gotowa aktualizacja');
+    expect(await p).toBe('1.1.436 · pobrana aktualizacja');
     expect(o.dziennik.filter((x) => x === 'close').length).toBe(o.dziennik.filter((x) => x === 'kanal').length);
   });
 
@@ -344,7 +344,7 @@ describe('E2-PR1w P-WERSJA-APLIKACJI: czytnik wersji (blok w inline_ustawienia_0
     reg.waiting = nowy;
     nowy.dispatchEvent(new Event('statechange'));
     await tury(20);
-    expect(o.el.textContent).toBe('1.1.436 · gotowa aktualizacja 1.1.437');
+    expect(o.el.textContent).toBe('1.1.436 · pobrana aktualizacja 1.1.437');
     // „Aktualizuj” → waiting aktywowany → controllerchange.
     reg.waiting = null;
     reg.active = nowy;
@@ -364,7 +364,7 @@ describe('E2-PR1w P-WERSJA-APLIKACJI: czytnik wersji (blok w inline_ustawienia_0
     reg.waiting = worker('1.1.437');
     o.win.document.dispatchEvent(new Event('visibilitychange'));
     await tury(20);
-    expect(o.el.textContent).toBe('1.1.436 · gotowa aktualizacja 1.1.437');
+    expect(o.el.textContent).toBe('1.1.436 · pobrana aktualizacja 1.1.437');
   });
 
   it('W14c: instalacja nieudana (installing → redundant) — dopisek znika', async () => {
@@ -407,8 +407,8 @@ describe('E2-PR1w P-WERSJA-APLIKACJI: czytnik wersji (blok w inline_ustawienia_0
     const api = zaladuj(o);
     const t = api.tekst;
     expect(t({ stan: 'ok', aktywna: '1.1.436', oczekujaca: null, czeka: false, instalacja: false })).toBe('1.1.436');
-    expect(t({ stan: 'ok', aktywna: '1.1.436', oczekujaca: '1.1.437', czeka: true, instalacja: true })).toBe('1.1.436 · gotowa aktualizacja 1.1.437');
-    expect(t({ stan: 'ok', aktywna: '1.1.436', oczekujaca: null, czeka: true, instalacja: false })).toBe('1.1.436 · gotowa aktualizacja');
+    expect(t({ stan: 'ok', aktywna: '1.1.436', oczekujaca: '1.1.437', czeka: true, instalacja: true })).toBe('1.1.436 · pobrana aktualizacja 1.1.437');
+    expect(t({ stan: 'ok', aktywna: '1.1.436', oczekujaca: null, czeka: true, instalacja: false })).toBe('1.1.436 · pobrana aktualizacja');
     expect(t({ stan: 'ok', aktywna: '1.1.436', oczekujaca: null, czeka: false, instalacja: true })).toBe('1.1.436 · pobieranie aktualizacji…');
     expect(t({ stan: 'starsza', aktywna: null, oczekujaca: null, czeka: false, instalacja: false })).toBe('starsza wersja (numer nieznany)');
     expect(t({ stan: 'starsza', aktywna: null, oczekujaca: null, czeka: false, instalacja: true })).toBe('starsza wersja (numer nieznany) · pobieranie aktualizacji…');
@@ -473,7 +473,7 @@ describe('E2-PR1w P-WERSJA-APLIKACJI: czytnik wersji (blok w inline_ustawienia_0
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('W14e: statechange w trakcie pytania wolnego kontrolera (installing → installed) — po odpowiedzi „gotowa aktualizacja”', async () => {
+  it('W14e: statechange w trakcie pytania wolnego kontrolera (installing → installed) — po odpowiedzi „pobrana aktualizacja”', async () => {
     // Nasłuch statechange musi powstać przed pytaniem workerów, nie po nim: inaczej zmiana stanu w trakcie pytania
     // (do 2 s, np. stary SW przy pierwszym wydaniu) zostawia linię bez dopisku do następnego zdarzenia.
     const zwloka = [];
@@ -489,9 +489,9 @@ describe('E2-PR1w P-WERSJA-APLIKACJI: czytnik wersji (blok w inline_ustawienia_0
     await tury(10);
     while (zwloka.length) zwloka.shift()();
     await tury(20);
-    expect(o.el.textContent).toBe('1.1.436 · gotowa aktualizacja 1.1.437');
+    expect(o.el.textContent).toBe('1.1.436 · pobrana aktualizacja 1.1.437');
   });
-  it('W14f: pierwsze wydanie — kontroler milczy (stary SW), instalacja kończy się w oknie 2 s — „starsza … · gotowa aktualizacja …”', async () => {
+  it('W14f: pierwsze wydanie — kontroler milczy (stary SW), instalacja kończy się w oknie 2 s — „starsza … · pobrana aktualizacja …”', async () => {
     vi.useFakeTimers();
     const k = worker(undefined);
     const x = worker('1.1.437');
@@ -503,7 +503,7 @@ describe('E2-PR1w P-WERSJA-APLIKACJI: czytnik wersji (blok w inline_ustawienia_0
     reg.installing = null; reg.waiting = x;
     x.dispatchEvent(new Event('statechange'));
     await vi.advanceTimersByTimeAsync(3000);
-    expect(o.el.textContent).toBe('starsza wersja (numer nieznany) · gotowa aktualizacja 1.1.437');
+    expect(o.el.textContent).toBe('starsza wersja (numer nieznany) · pobrana aktualizacja 1.1.437');
   });
   it('W21: okno bez document i navigator (jak w powloka-ustawienia-konto) — plik bez wyjątku i bez timerów', () => {
     const timery = [];
@@ -537,11 +537,11 @@ describe('E2-PR1w P-WERSJA-APLIKACJI: czytnik wersji (blok w inline_ustawienia_0
     await tury(20);
     expect(o.el.textContent).toBe('nieustalona');
   });
-  it('W22: installing i waiting naraz — tylko „gotowa aktualizacja” (pierwszeństwo oczekującego)', async () => {
+  it('W22: installing i waiting naraz — tylko „pobrana aktualizacja” (pierwszeństwo oczekującego)', async () => {
     const k = worker('1.1.436');
     const o = okno({ rejestracja: rejestracja({ active: k, waiting: worker('1.1.437'), installing: worker('1.1.438') }), controller: k });
     const api = zaladuj(o);
-    expect(await api.odswiez()).toBe('1.1.436 · gotowa aktualizacja 1.1.437');
+    expect(await api.odswiez()).toBe('1.1.436 · pobrana aktualizacja 1.1.437');
   });
 
   it('W23: gość — kłódka z tego samego pliku chowa strefę niebezpieczną, linia wersji zostaje i dostaje tekst', async () => {
@@ -629,6 +629,67 @@ describe('E2-PR1w P-WERSJA-APLIKACJI: service worker odpowiada swoją SW_VERSION
       expect(self.skipWaiting).toHaveBeenCalledTimes(mode === 'all ready' ? 1 : 0);
     });
 
+  it.each([
+    ['stara strona, wolna pierwsza odpowiedź', true, 2],
+    ['karta otwarta po odpowiedzi pierwszego okna', false, 2],
+    ['nowe okno podczas powtórki', false, 2],
+    ['brak ponownej odpowiedzi', false, 2, true],
+    ['spóźniona odpowiedź na powtórkę', false, 2, true],
+    ['spóźniona końcowa lista okien', false, 2, true],
+    ['opóźnione dostarczenie żądania', false, 1, true],
+    ['żądanie po czasie', false, 0, true],
+    ['zwykła kontrola gotowości', true, 1],
+  ])('SW wymaga świeżej zgody przed aktywacją (%s)', async (mode, allowed, rounds, timedOut) => {
+    const { self, wiadomosc } = uruchomSW();
+    const p = port();
+    let now = 5000;
+    let list = 0;
+    let busy = false;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    try {
+      const makeWindow = id => ({
+        id, url: 'https://vilda.test/app.html',
+        postMessage: vi.fn((_, [reply]) => {
+          if (id === 2 && list === 1) {
+            // Drugie okno odpowiada, kiedy pierwsza odpowiedź jest już nieaktualna.
+            if (mode === 'karta otwarta po odpowiedzi pierwszego okna') busy = true;
+            now += 1650;
+          }
+          if (id === 2 && list === 2) {
+            if (mode === 'brak ponownej odpowiedzi') return;
+            if (mode === 'spóźniona odpowiedź na powtórkę') now += 1200;
+          }
+          reply.postMessage(!(busy && id === 1));
+        }),
+      });
+      const windows = [makeWindow(1), makeWindow(2)];
+      self.clients.matchAll = async () => {
+        list++;
+        if (list === 3 && mode === 'nowe okno podczas powtórki') return [...windows, makeWindow(3)];
+        if (list === 3 && mode === 'spóźniona końcowa lista okien') now += 1200;
+        return windows;
+      };
+      const check = mode === 'zwykła kontrola gotowości';
+      const data = { type: check ? 'VILDA_UPDATE_CHECK' : 'SKIP_WAITING' };
+      if (mode !== 'stara strona, wolna pierwsza odpowiedź') data.reportTimeout = true;
+      if (mode === 'żądanie po czasie') data.requestedAt = performance.timeOrigin + now - 3600;
+      if (mode === 'opóźnione dostarczenie żądania') data.requestedAt = performance.timeOrigin + now - 1600;
+      let completed;
+      wiadomosc({ data, ports: [p], waitUntil(promise) { completed = promise; } });
+      await completed;
+      const expected = {type: 'VILDA_UPDATE_RESULT', allowed};
+      if (timedOut) expected.timedOut = true;
+      expect(p.wyslane).toEqual([expected]);
+      expect(self.skipWaiting).toHaveBeenCalledTimes(allowed && !check ? 1 : 0);
+      for (const win of windows) {
+        expect(win.postMessage).toHaveBeenCalledTimes(rounds);
+        for (const [message] of win.postMessage.mock.calls) expect(message).toEqual({ type: 'VILDA_UPDATE_IDLE' });
+      }
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it('SW3: pytanie o wersję nie aktywuje oczekującego SW (bez skipWaiting)', () => {
     const { self, wiadomosc } = uruchomSW();
     const p = port();
@@ -643,8 +704,8 @@ describe('E2-PR1w P-WERSJA-APLIKACJI: service worker odpowiada swoją SW_VERSION
     const oczekujacy = prawdziwyWorker(uruchomSW(ZRODLO_SW.replace(/const SW_VERSION = '[^']+';/, `const SW_VERSION = '${nastepny}';`)));
     const o = okno({ rejestracja: rejestracja({ active: kontroler, waiting: oczekujacy }), controller: kontroler });
     const api = zaladuj(o);
-    expect(await api.odswiez()).toBe(`${WERSJA_SW} · gotowa aktualizacja ${nastepny}`);
-    expect(o.el.textContent).toBe(`${WERSJA_SW} · gotowa aktualizacja ${nastepny}`);
+    expect(await api.odswiez()).toBe(`${WERSJA_SW} · pobrana aktualizacja ${nastepny}`);
+    expect(o.el.textContent).toBe(`${WERSJA_SW} · pobrana aktualizacja ${nastepny}`);
   });
 
   it('SW5: pierwsze wydanie — kontroler bez gałęzi VILDA_WERSJA (jak SW sprzed zmiany), oczekujący nowy', async () => {
@@ -657,7 +718,7 @@ describe('E2-PR1w P-WERSJA-APLIKACJI: service worker odpowiada swoją SW_VERSION
     const api = zaladuj(o);
     const p = api.odswiez();
     await vi.advanceTimersByTimeAsync(LIMIT_MS);
-    expect(await p).toBe(`starsza wersja (numer nieznany) · gotowa aktualizacja ${WERSJA_SW}`);
+    expect(await p).toBe(`starsza wersja (numer nieznany) · pobrana aktualizacja ${WERSJA_SW}`);
     expect(stary.pytania).toBeGreaterThan(0);
   });
 });

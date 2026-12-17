@@ -134,7 +134,9 @@ describe('Aktualizacja wymaga zakończenia pracy w całej karcie', () => {
     expect(pending(shell())).toBe(true);
     const background = view();
     background.document.readyState = 'loading';
-    expect(pending(shell(view(), background))).toBe(true);
+    const work = {};
+    expect(pending(shell(view(), background), work)).toBe(true);
+    expect(work.reason).toBe('wczytywanie');
     background.document.readyState = 'complete';
     background.document.elements.set('labPackageCard', {});
     expect(pending(shell(view(), background))).toBe(true);
@@ -188,6 +190,20 @@ describe('Ponowienie aktualizacji i potwierdzenie wersji', () => {
     expect(worker.postMessage.mock.calls.map(([m]) => m.type)).toEqual(['VILDA_UPDATE_CHECK', 'VILDA_UPDATE_CHECK']);
   });
 
+  it.each(['VILDA_UPDATE_CHECK', 'SKIP_WAITING'])(
+    'przekroczenie czasu przy kliknięciu (%s) wyjaśnia problem i nie ponawia aktywacji', async stage => {
+      const { tick, api, prompt, worker } = waitingUpdate();
+      await tick();
+      worker.postMessage.mockImplementation(({ type, reportTimeout }, [port]) => {
+        port.postMessage({ type: 'VILDA_UPDATE_RESULT', allowed: type !== stage, timedOut: reportTimeout && type === stage });
+      });
+      expect(await api.requestAppUpdate(prompt.registration)).toBe(false);
+      expect(api.updateRetryMessage()).toContain('na czas');
+      await tick();
+      const activations = worker.postMessage.mock.calls.filter(([m]) => m.type === 'SKIP_WAITING');
+      expect(activations).toHaveLength(stage === 'SKIP_WAITING' ? 1 : 0);
+    });
+
   it('odmowa usuwa znacznik, a podwójne kliknięcie nie uruchamia kolejnej próby', async () => {
     const { host, tick, api, prompt, worker } = waitingUpdate();
     await tick();
@@ -205,6 +221,7 @@ describe('Ponowienie aktualizacji i potwierdzenie wersji', () => {
     expect(removeItem).toHaveBeenCalledExactlyOnceWith('vilda:pendingUpdateVersion');
     await tick();
     expect(api.updateRetryMessage()).toContain('gotowości wszystkich okien');
+    expect(api.updateRetryMessage()).not.toContain('na czas');
     expect(worker.postMessage.mock.calls.filter(([m]) => m.type === 'SKIP_WAITING')).toHaveLength(1);
   });
 
@@ -259,7 +276,7 @@ describe('Aktualizacja przy ukrytym DocPro po zamknięciu pacjenta', () => {
     await tick();
     expect(stale).toHaveBeenCalledOnce();
     expect(discard).toHaveBeenCalledExactlyOnceWith(frame);
-    expect(worker.postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'VILDA_UPDATE_CHECK' }, [expect.any(MessagePort)]);
+    expect(worker.postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'VILDA_UPDATE_CHECK', reportTimeout: true }, [expect.any(MessagePort)]);
     expect(prompt.ready).toBe(true);
     expect(api.updateBannerGateReasons()).toEqual([]);
   });
@@ -276,7 +293,7 @@ describe('Aktualizacja przy ukrytym DocPro po zamknięciu pacjenta', () => {
     expect(calculatorStale).toHaveBeenCalledOnce();
     expect(discard).toHaveBeenCalledTimes(2);
     expect(discard).toHaveBeenNthCalledWith(2, calculatorFrame);
-    expect(worker.postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'VILDA_UPDATE_CHECK' }, [expect.any(MessagePort)]);
+    expect(worker.postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'VILDA_UPDATE_CHECK', reportTimeout: true }, [expect.any(MessagePort)]);
     expect(state.updateBannerDeferReasons).toEqual([]);
     expect(prompt.ready).toBe(true);
   });
@@ -345,11 +362,100 @@ describe('Aktualizacja przy ukrytym DocPro po zamknięciu pacjenta', () => {
     expect(state.updateBannerDeferReasons).toEqual(['praca']);
   });
 
+  it('odróżnia sprawdzanie okien od przekroczenia czasu odpowiedzi i ponawia kontrolę', async () => {
+    const { tick, worker, api, prompt } = waitingUpdate();
+    const update = tick();
+    expect(api.updateBannerGateReasons(true)).toEqual(['sprawdzanie-okien']);
+    await update;
+    worker.postMessage.mockImplementationOnce((message, [port]) => port.postMessage({
+      type: 'VILDA_UPDATE_RESULT', allowed: false, timedOut: true,
+    }));
+    await tick();
+    expect(prompt.ready).toBe(false);
+    expect(api.updateBannerGateReasons(true)).toEqual(['limit-czasu']);
+    await tick();
+    expect(prompt.ready).toBe(true);
+    expect(api.updateBannerGateReasons(true)).toEqual([]);
+    prompt.registration.waiting = null;
+    expect(api.updateBannerGateReasons(true)).toEqual(['niegotowa']);
+  });
+
+  it('starszy kontroler może milczeć, ale aktualizacja wymaga potwierdzenia przez oczekującego workera', async () => {
+    vi.useFakeTimers();
+    try {
+      const { tick, worker, api, prompt } = waitingUpdate();
+      const active = { postMessage: vi.fn() };
+      prompt.registration.active = active;
+      worker.postMessage.mockImplementationOnce(() => {});
+      const check = tick();
+      await vi.advanceTimersByTimeAsync(7000);
+      await check;
+      expect(active.postMessage).toHaveBeenCalledOnce();
+      expect(worker.postMessage).toHaveBeenCalledOnce();
+      expect(prompt.ready).toBe(false);
+      expect(api.updateBannerGateReasons(true)).toEqual(['brak-odpowiedzi']);
+      await tick();
+      expect(prompt.ready).toBe(true);
+      expect(active.postMessage).toHaveBeenCalledOnce();
+      expect(worker.postMessage).toHaveBeenCalledTimes(2);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('jawnej odmowy aktywnego kontrolera nie zastępuje odpowiedzią oczekującego workera', async () => {
+    const { tick, worker, api, prompt } = waitingUpdate();
+    prompt.registration.active = {
+      postMessage(message, [port]) { port.postMessage({ type: 'VILDA_UPDATE_RESULT', allowed: false }); },
+    };
+    await tick();
+    expect(worker.postMessage).not.toHaveBeenCalled();
+    expect(api.updateBannerGateReasons(true)).toEqual(['inne-okno']);
+  });
+
   it('po usunięciu ramki respektuje odmowę workera', async () => {
     const { tick, worker, prompt, state } = waitingUpdate();
     worker.postMessage.mockImplementation((message, [port]) => port.postMessage({ type: 'VILDA_UPDATE_RESULT', allowed: false }));
     await tick();
     expect(prompt.ready).toBe(false);
     expect(state.updateBannerDeferReasons).toEqual(['inne-okno']);
+  });
+});
+
+describe('Rejestracja aktualizacji przy otwieraniu aplikacji', () => {
+  function observe(controller) {
+    const state = {
+      updatefoundRegistrations: new WeakSet(), statechangeWorkers: new WeakSet(),
+      updatefoundListenerCount: 0, statechangeListenerCount: 0,
+    };
+    const installed = vi.fn();
+    const helpers = source.slice(source.indexOf('function Se('), source.indexOf('function D()'));
+    const setup = source.slice(source.indexOf('function On('), source.indexOf('// P-PWA-PACJENT:'));
+    const register = runInNewContext(helpers + setup + '\nOn', {
+      D: () => state, Mt: (registration, worker) => { if (worker) installed(worker); },
+      navigator: { serviceWorker: { controller } },
+    });
+    const worker = Object.assign(new EventTarget(), { state: 'installing' });
+    const registration = Object.assign(new EventTarget(), { installing: worker, waiting: null });
+    register(registration);
+    return { installed, worker, registration, register, state };
+  }
+
+  it('śledzi już trwającą instalację dokładnie raz, nawet jeśli nastąpi też updatefound', () => {
+    const { installed, worker, registration, register, state } = observe({});
+    expect(state.statechangeListenerCount).toBe(1);
+    register(registration);
+    registration.dispatchEvent(new Event('updatefound'));
+    worker.state = 'installed';
+    registration.waiting = worker;
+    worker.dispatchEvent(new Event('statechange'));
+    expect(installed).toHaveBeenCalledExactlyOnceWith(worker);
+    expect(state.updatefoundListenerCount).toBe(1);
+    expect(state.statechangeListenerCount).toBe(1);
+  });
+
+  it('pierwsza instalacja bez kontrolera nie ogłasza aktualizacji', () => {
+    const { installed, worker } = observe(null);
+    worker.state = 'installed';
+    worker.dispatchEvent(new Event('statechange'));
+    expect(installed).not.toHaveBeenCalled();
   });
 });

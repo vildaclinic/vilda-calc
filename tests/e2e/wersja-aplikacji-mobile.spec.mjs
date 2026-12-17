@@ -30,8 +30,8 @@ test('telefon, gość: linia „Wersja aplikacji: nieustalona” na dole Ustawie
   expect(await uklad(page)).toEqual(OK);
   // Najdłuższy zaakceptowany tekst i długa wersja testowa mieszczą się w szerokości (zawijają się zamiast poszerzać stronę).
   for (const tekst of [
-    'starsza wersja (numer nieznany) · gotowa aktualizacja 1.1.437',
-    `1.1.436-status-e2e-${'9'.repeat(40)} · gotowa aktualizacja 1.1.437-status-e2e-${'8'.repeat(40)}`,
+    'starsza wersja (numer nieznany) · pobrana aktualizacja 1.1.437',
+    `1.1.436-status-e2e-${'9'.repeat(40)} · pobrana aktualizacja 1.1.437-status-e2e-${'8'.repeat(40)}`,
   ]) {
     await page.evaluate((t) => { document.getElementById('settingsAppVersionValue').textContent = t; }, tekst);
     expect(await uklad(page), tekst).toEqual(OK);
