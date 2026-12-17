@@ -478,8 +478,7 @@ html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-detail > :is([data-f
 html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-detail > :is(.vpt-note, .vpt-course) { margin: 0; }
 html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-timeline > li { padding-block: var(--space-12px); }
 
-/* Only typography and touch targets change in the embedded native monitors.
- * Their result colors, reference bands, warnings and chart geometry stay native. */
+/* Embedded monitors keep their result colors, reference bands, warnings and chart geometry. */
 html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-legacy :is(.vilda-ko-k, .vilda-ko-sub, .vilda-pd-tile-l, .vilda-pd-tile-s, .vilda-pd-odn, .vilda-pd-nota) {
   font-size: 14px;
   font-weight: 500;
@@ -501,6 +500,48 @@ html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-legacy :is(.vilda-ko
 html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-legacy :is(.vilda-ko-seg, .vilda-kg-seg) button {
   min-height: 44px !important;
   font-size: 14px !important;
+}
+
+/* GH, wariant 2. Pierwsza sekcja „Analizy” to „Wzrastanie”. Kolejne siatki
+ * (preparaty, prognozy) oraz kafle innych terapii zachowują własne style. */
+.vhome-treatment.vpt-compact :is(.vilda-kg-widok--przeglad, .vilda-kg-widok--analiza) {
+  container: gh-results / inline-size;
+}
+@container gh-results (max-width: 680px) {
+  .vhome-treatment .vilda-kg-widok--przeglad .vilda-ko-kafelki {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container gh-results (max-width: 480px) {
+  /* Do krawędzi „Przeglądu”, bez dodatkowego wcięcia panelu „Analizy”. */
+  html.vilda-home-workspace .vhome-treatment.vpt-compact .vilda-kg-widok--analiza .vilda-gha-sec:first-child,
+  html.vilda-home-workspace .vhome-treatment.vpt-compact .vilda-kg-widok--analiza .vilda-gha-sec:first-child + .vilda-gha-grid {
+    margin-inline: calc(-1 * var(--space-16px));
+  }
+  .vhome-treatment .vilda-kg-widok--analiza .vilda-gha-sec:first-child + .vilda-gha-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.vhome-treatment.vpt-compact .vilda-kg-widok--przeglad .vilda-ko-kafel,
+.vhome-treatment.vpt-compact .vilda-kg-widok--analiza .vilda-gha-sec:first-child + .vilda-gha-grid > .vilda-gha-tile {
+  min-width: 0;
+  padding-inline: clamp(12px, 4cqi, 15px) clamp(7px, 3cqi, 12px);
+  border-color: #abd7d3;
+  background: #eaf7f5;
+  box-shadow: inset 4px 0 0 #008c8b;
+  overflow-wrap: anywhere;
+  /* Wyrównaj wyniki w rzędzie, nawet gdy jedna z nazw zajmuje dwa wiersze. */
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 3;
+  row-gap: 0;
+}
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vilda-kg-widok--przeglad .vilda-ko-kafel .vilda-ko-k,
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vilda-kg-widok--analiza .vilda-gha-sec:first-child + .vilda-gha-grid .vilda-gha-k {
+  color: #1b5257;
+  font-size: clamp(13px, 4cqi, 14px);
+  font-weight: 600;
+  text-wrap: balance;
 }
 
 html.vilda-home-workspace .vhome-treatment-editor.vpt-compact .vhome-dialog-heading { padding: var(--space-16px) var(--vpt-window-inset); }

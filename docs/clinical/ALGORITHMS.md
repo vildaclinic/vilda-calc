@@ -12895,7 +12895,9 @@ Pięć zgłoszeń z pierwszego użycia modułu przy pacjencie. Cztery to usterki
 
 Monitor terapii GH pokazywał tempo wzrastania w cm/rok **bez żadnego odniesienia** — kolumna „Tempo (cm/rok)" i „Śr. tempo" w tabeli segmentów, i nic poza tym. Załącznik **B.64** podaje jedną twardą liczbę, w kryteriach **wyłączenia** z programu: *„niezadowalający efekt leczenia definiowany jako przyrost wysokości ciała świadczeniobiorcy leczonego hormonem wzrostu **poniżej 2 cm/rok**"*. Nowy czytelny moduł `vilda_gh_response_b64.js` zestawia zmierzone tempo z tą liczbą i dokłada jedno zdanie pod tabelą metryk.
 
-**To jest kryterium programu, nie ocena kliniczna.** O wyłączeniu decyduje Zespół Koordynacyjny ds. Stosowania Hormonu Wzrostu — i każde zdanie to mówi wprost. Strażnik pilnuje, żeby tekst nigdy nie orzekał, że pacjenta należy wyłączyć.
+**To jest kryterium programu, nie ocena kliniczna.** Decyzja o wyłączeniu należy do Zespołu Koordynacyjnego ds. Stosowania Hormonu Wzrostu. Aplikacja nie orzeka o wyłączeniu pacjenta.
+
+**2026-12-17, wariant 2 wybrany przez właściciela.** W karcie leczenia GH kafle „Przeglądu” i „Wzrastania” w „Analizie” mają miętowe tło, turkusowy pasek i ciemniejsze etykiety. Właściciel zlecił skrócenie komunikatu B.64 w obu zakładkach. Wspólny tekst karty i monitora GH w DocPro kończy się słowami „To kryterium programu, nie ocena kliniczna.” Dotyczy to również komunikatu o zbyt krótkim okresie obserwacji. Obliczenia, próg, zasady stosowania kryterium i kolory wyników pozostają bez zmian.
 
 - **Żadnego nowego progu.** 2 cm/rok pochodzi dosłownie z załącznika. Drugi próg użyty w module — **180 dni** — też jest z załącznika: to przewidziany w nim odstęp monitorowania. Służy **wyłącznie** do oznaczenia, że tempo policzono z krótszego okresu, niż sam program zakłada; **nie zmienia oceny** względem 2 cm/rok.
 - **Granica jest ostra i przetestowana:** „poniżej 2 cm/rok" znaczy `< 2`, więc **2,0 cm/rok nie jest poniżej progu**. Tempo ujemne (błąd pomiaru) jest poniżej.

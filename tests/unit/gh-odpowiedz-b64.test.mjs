@@ -78,7 +78,8 @@ describe('Okno obserwacji', () => {
     expect(w.tekst).toMatch(/policzono z 4 mies\., czyli krócej niż 180 dni/);
     expect(w.tekst).toMatch(/kryterium 2 cm\/rok nie zostało zastosowane/);
     expect(w.tekst).not.toMatch(/niezadowalający/);
-    expect(w.tekst).toMatch(/Zespół Koordynacyjny/);
+    expect(w.tekst).toMatch(/To kryterium programu, nie ocena kliniczna\.$/);
+    expect(w.tekst).not.toContain('Zespół Koordynacyjny');
   });
 
   it('kontrola pozytywna: równo pół roku i dłużej to już nie jest krótkie okno — werdykt pada, z odstępem w zdaniu', () => {
@@ -97,11 +98,11 @@ describe('Okno obserwacji', () => {
 });
 
 describe('Ton: kryterium programu, nie ocena kliniczna', () => {
-  it('każde zdanie niesie zastrzeżenie i wskazuje, kto decyduje', () => {
+  it('każde zdanie kończy się krótkim zastrzeżeniem o kryterium programu', () => {
     [1.6, 5.2, 2].forEach((v) => {
       const t = B.ocen({ tempoCmRok: v, oknoLat: 1 }).tekst;
-      expect(t).toMatch(/kryterium programu, nie ocena kliniczna/);
-      expect(t).toMatch(/Zespół Koordynacyjny/);
+      expect(t).toMatch(/To kryterium programu, nie ocena kliniczna\.$/);
+      expect(t).not.toContain('Zespół Koordynacyjny');
     });
   });
 
