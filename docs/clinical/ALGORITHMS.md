@@ -47521,7 +47521,7 @@ Jak to zrobiono w kodzie:
 
 **Wdrożenie.** Od razu przy wydaniu; sejf bez zmian. **Cofnięcie** = rewert PR.
 
-## Leczenie otyłości — „Zalecenia”: teksty wg ChPL, część 2 (Z20–Z27, SW 1.1.812, `obesity_therapy.js` 15, 2026-12-17)
+## Leczenie otyłości — „Zalecenia”: teksty wg ChPL, część 2 (Z20–Z27, SW 1.1.813, `obesity_therapy.js` 15, 2026-12-17)
 
 **Podstawa.** Ustalenia Z20–Z27 z przeglądu PR #1321 (plan `docs/OTYLOSC_DO_KARTY_PLAN.md`, tabela Z; wpis wyżej, „Nowe
 ustalenia spoza tabeli Z”). Decyzja właściciela z 2026-12-16: Z20–Z27 według propozycji z planu, jednym małym PR po
