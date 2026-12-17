@@ -244,6 +244,17 @@
     } catch (_) { return null; }
   }
 
+  // The hidden Start document can attest its last anonymous draft.
+  // This check does not grant write access to either pane.
+  function previousAnonymousDraftSource(ticket) {
+    try {
+      if (!ticket || !writeTickets.has(ticket) || !ticket.shell || ticket.shell !== writeShell() ||
+          ticket.generation !== writeGeneration || ticket.sequence !== applySequence() || !accountCurrent(ticket.account) ||
+          ticket.patientId !== null || w.sessionStorage.getItem(KLUCZ) !== null || stan.znany !== null || ocen() || !w.frameElement?.hidden) return null;
+      return ticket.source;
+    } catch (_) { return null; }
+  }
+
   function isWriteAuthorityCurrent(ticket) {
     try {
       if (!ticket || !writeTickets.has(ticket) || ocen() || ticket.generation !== writeGeneration ||
@@ -396,6 +407,7 @@
     completeOwnSaveAuthority: completeOwnSaveAuthority,
     captureWriteAuthority: captureWriteAuthority,
     isWriteAuthorityCurrent: isWriteAuthorityCurrent,
+    previousAnonymousDraftSource: previousAnonymousDraftSource,
     isWriteAuthorityCurrentAfterSessionApply: isWriteAuthorityCurrentAfterSessionApply,
     canWriteSession: canWriteSession,
     /* true: w innej ramce tej karty wczytano innego pacjenta, a ten dokument trzyma poprzedniego. */

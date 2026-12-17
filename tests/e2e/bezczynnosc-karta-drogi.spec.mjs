@@ -66,7 +66,14 @@ test('panel HOMA-IR otwarty w sesji: po „Wyloguj się” jego znacznik pacjent
   await page.evaluate(() => window.VildaShell.navigate('homa'));
   const homa = await shellFrame(page, 'HOMA-IR');
   await homa.waitForFunction(() => window.VildaVault.isUnlocked() && document.getElementById('glucose'));
-  // Punkt wyjścia: panel zapamiętał w pamięci karty, dla kogo są jego pola.
+  await homa.locator('#glucose').fill('90');
+  await homa.locator('#insulin').fill('12');
+  await expect(homa.locator('#glucose')).toHaveValue('90');
+  await expect(homa.locator('#insulin')).toHaveValue('12');
+  // Aktualny HOMA trzyma właściciela w pamięci dokumentu. Odtwarzamy
+  // pozostałość starszej wersji, którą nadal musi usuwać wylogowanie.
+  expect(await page.evaluate(key => sessionStorage.getItem(key), HOMA_REF)).toBeNull();
+  await page.evaluate(([key, id]) => sessionStorage.setItem(key, id), [HOMA_REF, patientId]);
   await expect.poll(() => page.evaluate(key => sessionStorage.getItem(key), HOMA_REF)).toBeTruthy();
   await watchTabLocks(page, { patientId }); // sam dziennik blokad, bez skracania limitu
   await page.locator('button.chrome-menu-logout:visible').first().click();
@@ -78,6 +85,10 @@ test('panel HOMA-IR otwarty w sesji: po „Wyloguj się” jego znacznik pacjent
   expect(await page.evaluate(key => sessionStorage.getItem(key), HOMA_REF)).toBe('');
   await signIn(page);
   await expectNoPatientAfterSignIn(page, patientId);
+  await page.evaluate(() => window.VildaShell.navigate('homa'));
+  const empty = await shellFrame(page, 'HOMA-IR');
+  await expect(empty.locator('#glucose')).toHaveValue('');
+  await expect(empty.locator('#insulin')).toHaveValue('');
 });
 
 // Między blokadą zaczętą w panelu a przeładowaniem powłoki mija chwila; przewinięcie tego panelu jej nie zmienia.

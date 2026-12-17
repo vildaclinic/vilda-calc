@@ -5964,6 +5964,73 @@ Znacznik wersji formularza powstaje w `vilda_home_encounter.js` (`draftForSessio
 Po `npm run podbij-wersje` odtwórz pakiet interfejsu wizyty poleceniem
 `node tools/build-visit-ui-precache.mjs --write`.
 
+### Odtwarzanie szkicu bez otwartej karty (2026-12-16)
+
+Przy pierwszym odtworzeniu formularz może już zawierać dane ze wspólnych pól.
+W `vilda_data_import_export.js` funkcja `restoreKeptFormVisit` sprawdza wtedy
+bieżące konto, sesję, aktywny panel i niezmienioną kopię. Wyłącznie w powłoce
+`sameKeptVisitForm` uwzględnia brak kontrolek dostępnych na drugiej stronie
+i ich wartości domyślne. Porównanie odbywa się na kopiach. Dane osoby, pomiary,
+samodzielne wpisy w historii i punkty leczenia nadal muszą się zgadzać.
+Po edycji przed odtworzeniem nie wolno w ten sposób przejąć identyfikatora wizyty.
+
+Dla planu automatycznego bez własnego celu DocPro sprawdza najpierw obie
+wartości PAL. Jeśli w zapisie widnieje `light`, funkcja porównująca sprawdza
+w `energyBuildPlanReductionState`, czy Start miał ten poziom jako rekomendowany
+albo jedyny dostępny. Używa trybu podglądu bez zmian w interfejsie i zapisie.
+Nie zmienia obliczeń ani zaleceń. Przejście przez menu i powrót z tym samym
+identyfikatorem wizyty sprawdza `powloka-powrot-bez-animacji.spec.mjs`.
+Po zmianie tego fragmentu aktualizujemy też wzorzec w
+`tools/apply_restore_result_batching.mjs` i sprawdzamy go z opcją `--check`.
+
+Przy osobno wybranym PAL spożycia formularz DocPro nie ma pola
+`intakePal`. Dla szkicu bez kartoteki porównanie uwzględnia ten wybór
+dopiero po potwierdzeniu całego zapisu Startu. W `vilda_shell.js`
+`Sw_invalidate` pamięta rodzaj formularza klinicznego i licznik jego
+poprzedniej aktywacji. Przejście przez Notatnik lub Jednostki lab.
+zachowuje obie informacje. `Sw_confirmsStartDraft` sprawdza dla DocPro
+źródło ze Startu. `Sw_confirmsRenalDraft` sprawdza dla Klirensu poprzedni
+Start lub DocPro. Jeśli w kopii jest sekcja Klirensu, a DocPro nie ma
+jej w formularzu, `Sw_confirmsDocproDraft` sprawdza poprzedni Start
+lub Klirens. Wszystkie trzy funkcje przez `Sw_confirmsDraft` sprawdzają
+oba dokumenty w tej samej powłoce, ich aktywacje i konto.
+W `vilda_data_import_export.js` funkcje `confirmedDraftSource` i
+`confirmedDraftFields` porównują zapis, jego ponowny odczyt, identyfikator
+wizyty i pola poprzedniej strony. DocPro porównuje też kopię uzupełnioną
+o pola, których nie ma w swoim formularzu. Jeśli zapis zawiera sekcję
+`clcr`, wymagana jest identyczna kopia w osobnej sesji Klirensu.
+`keptRenalFieldsMatch` służy zarówno do porównania przy otwieraniu
+Klirensu, jak i do potwierdzenia jego zapisu po przejściu do DocPro.
+Porównanie nowego odczytu pól pomija wyłącznie czas utworzenia tej
+kopii. Oba zapisy muszą mieć zgodną całą treść wraz z czasem.
+W `vilda_panel_pacjent.js`
+`previousAnonymousDraftSource` potwierdza pochodzenie zapisu bez nadania
+ukrytej stronie prawa do zapisu. Po odświeżeniu DocPro brak poprzedniego
+dokumentu wyklucza takie potwierdzenie. Wspólne pola bez identyfikatora
+wizyty nie wystarczą. Ochronę sprawdzają `gh-startup-restore.test.mjs`
+i `shell-session-writer-handoff.test.mjs`.
+
+Przed pierwszym zapisem `prepareNativeSaveCarry` sprawdza, czy pozostała dokładnie
+ta sama kopia. Jeśli `canContinueDraft` odrzuci zapis z aktywnego formularza
+zalogowanej osoby, `oe` zgłasza niepotwierdzony zapis powłoce. W DocPro monitor GH
+pozostaje tylko do odczytu. Edycję przy przełączaniu stron sprawdzają testy
+starszego trybu. Test `powloka-szkic-bez-karty.spec.mjs` sprawdza zwykły tryb
+po odświeżeniu Startu i obie kartoteki kontrolne.
+
+### Podpowiedź w DocPro i starsza wizyta bez wersji (2026-12-17)
+
+Przy ponownym odtworzeniu pól w aktywnej ramce powłoki `vilda_persist_runtime.js`
+sprawdza w `Pp_currentLegacyComparison`, czy starszy zapis bez pola `version`
+jest dokładnie tą kopią, którą edytor ma już w pamięci. Sejf musi być otwarty,
+panel uprawniony do zapisu, a kartoteka i identyfikator wizyty wyznaczonej przez
+sejf (`legacy-inferred`) zgodne w formularzu i kopii roboczej. Wtedy `Oe`
+zachowuje dane do porównania. Bez nich kolejny autozapis tracił powiązanie
+z wizytą i blokował przejście na Start. Nie zmieniamy formatu danych ani
+zasad odmowy zapisu obcej kopii. Test `powloka-docpro-stara-wizyta.spec.mjs`
+wybiera osobę z podpowiedzi i sprawdza poprawny powrót oraz odmowę po
+podmianie szkicu. Źródłem jest plik publikowany, wersje ustala
+`npm run podbij-wersje`.
+
 ## Terminarz i Dokumenty (2026-12-15)
 
 Źródłem są publikowane pliki. W `vilda_terminarz.js` funkcje `TzReadRecipients` i
@@ -6214,3 +6281,39 @@ z zapisem wizyty oraz kartoteki. Sprawdza SHA-256 przed zmianą i po niej.
 a uruchomienie bez `--write` sprawdza wynik bez zapisu. Po przebudowie wykonaj
 `node tools/update-clinical-workspace-base.mjs --write` i
 `node tools/check_clinical_workspace_boundary.mjs`.
+
+### Pierwszy zapis DocPro po potwierdzeniu kopii Klirensu
+
+W `vilda_data_import_export.js` zachowaj sprawdzenie `renalJSON` w `oe`
+i `nativeMainCarryFenceCurrent`. Przy pierwszym zapisie formularza DocPro
+z potwierdzoną niepustą sekcją Klirensu (`accepted-kept-visit`) jej treść,
+łącznie z czasem, musi pozostać zgodna w głównej i osobnej kopii oraz
+w przygotowanym zapisie. Odrzucenie nie zmienia żadnej kopii. Aktywny
+Klirens nadal może zmienić lub wyczyścić własne pola. Przy rozpoznawaniu
+pustego formularza nowego Klirensu uwzględnij automatyczny wiersz
+powierzchni ciała także u dorosłych. Wiersz wyniku badania, nowy kontekst
+próbki lub obce dane wykluczają tę ścieżkę.
+
+### Zablokowany ekran DocPro bez aktywnego planu PRO
+
+W tym samym pliku `rememberLockedDocPro` i `lockedDocProCurrent` sprawdzają
+ciągłość blokady, zgodność konta, niezmieniony formularz oraz oryginalny
+zapis bez kartoteki. Po potwierdzeniu można opuścić sam ekran subskrypcji.
+Ta ścieżka nie zapisuje danych, nie nadaje identyfikatora wizyty i nie
+uznaje rozbieżnych wyników za równoważne. Utrata potwierdzenia lub edycja
+wyklucza wyjście tą drogą. Kontrolują to `gh-startup-restore.test.mjs`
+oraz `powloka-powrot-bez-animacji.spec.mjs`. Po zmianach odtwórz dokładny
+fragment w `tools/apply_restore_result_batching.mjs` i uruchom kontrolę
+z opcją `--check`.
+
+### Ponowne sprawdzenie formularza bez karty po zwolnieniu oceny
+
+W `vilda_save_status_indicator.js` odtwórz rozszerzenie istniejącego nasłuchu
+`vilda:puberty-assessment-changed`. Zdarzenie `edit` nadal oznacza edycję.
+Po `clear` wywołaj `scheduleSharedStatusReconcile()` tylko dla widocznego
+formularza, który spełnia warunki `unboundRecordForm(i.NEW_PATIENT)`.
+Pierwszy odczyt po usunięciu karty może wyprzedzić odłączenie oceny poprzedniej
+osoby. Ponowny odczyt stosuje zwykłe kontrole właściciela i aktualnego
+formularza. Nie wywołuje zapisu wizyty ani przypisania osoby. Sprawdzają to
+`tests/unit/save-status-current-decision.test.mjs` i
+`tests/e2e/home-gabinet-formularz-bez-karty.spec.mjs`.

@@ -1,3 +1,4 @@
+import { observeOwnerTimers, waitForOwnerTimers } from '../support/home-session-writes.mjs';
 import { showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { expect, test } from '@playwright/test';
@@ -9,6 +10,7 @@ test.setTimeout(180_000);
 async function open(page, { shell = false } = {}) {
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
   const fixture = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload: true });
+  await observeOwnerTimers(fixture.frame);
   await loadPatient(fixture.frame, fixture.ids.a, 'restore');
   await fixture.frame.waitForFunction(() => !window.__vildaPersistRestoring && !window.__vildaLustroWpis
     && !window.VildaDataImportExport.isMainSessionRestorePending() && !window.VildaDobAge.restorePending());
@@ -50,6 +52,7 @@ test('homepage puberty: cancel is pure, both axes apply while the advanced volum
     return saved?.puberty?.gnrhaStatus === 'zakonczone'
       && saved.advanced?.data?.calculationFingerprint?.includes('"gnrhaStatus":"zakonczone"');
   });
+  await waitForOwnerTimers(frame);
   const before = await snapshot(frame);
   const shortcut = frame.locator('#tannerToggleBtn');
   await expect(shortcut).toHaveClass(/vhome-input-shortcut/);
