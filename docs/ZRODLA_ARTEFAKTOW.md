@@ -6282,6 +6282,30 @@ a uruchomienie bez `--write` sprawdza wynik bez zapisu. Po przebudowie wykonaj
 `node tools/update-clinical-workspace-base.mjs --write` i
 `node tools/check_clinical_workspace_boundary.mjs`.
 
+### Pierwszy zapis DocPro po potwierdzeniu kopii Klirensu
+
+W `vilda_data_import_export.js` zachowaj sprawdzenie `renalJSON` w `oe`
+i `nativeMainCarryFenceCurrent`. Przy pierwszym zapisie formularza DocPro
+z potwierdzoną niepustą sekcją Klirensu (`accepted-kept-visit`) jej treść,
+łącznie z czasem, musi pozostać zgodna w głównej i osobnej kopii oraz
+w przygotowanym zapisie. Odrzucenie nie zmienia żadnej kopii. Aktywny
+Klirens nadal może zmienić lub wyczyścić własne pola. Przy rozpoznawaniu
+pustego formularza nowego Klirensu uwzględnij automatyczny wiersz
+powierzchni ciała także u dorosłych. Wiersz wyniku badania, nowy kontekst
+próbki lub obce dane wykluczają tę ścieżkę.
+
+### Zablokowany ekran DocPro bez aktywnego planu PRO
+
+W tym samym pliku `rememberLockedDocPro` i `lockedDocProCurrent` sprawdzają
+ciągłość blokady, zgodność konta, niezmieniony formularz oraz oryginalny
+zapis bez kartoteki. Po potwierdzeniu można opuścić sam ekran subskrypcji.
+Ta ścieżka nie zapisuje danych, nie nadaje identyfikatora wizyty i nie
+uznaje rozbieżnych wyników za równoważne. Utrata potwierdzenia lub edycja
+wyklucza wyjście tą drogą. Kontrolują to `gh-startup-restore.test.mjs`
+oraz `powloka-powrot-bez-animacji.spec.mjs`. Po zmianach odtwórz dokładny
+fragment w `tools/apply_restore_result_batching.mjs` i uruchom kontrolę
+z opcją `--check`.
+
 ### Ponowne sprawdzenie formularza bez karty po zwolnieniu oceny
 
 W `vilda_save_status_indicator.js` odtwórz rozszerzenie istniejącego nasłuchu

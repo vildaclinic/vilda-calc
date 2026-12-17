@@ -1057,6 +1057,7 @@ function nativeMainCarryFenceCurrent(fence,scope,adapter){
   try{
     if(fence.adapter!==adapter||Z()!==adapter||!saveReceiptScopeCurrent(scope)||fence.witness&&!nativeSaveCarryCurrent(fence.witness,scope,adapter))return false;
     const unchanged=JSON.stringify(adapter.readMainSession())===fence.payloadJSON;
+    if(fence.renalJSON&&JSON.stringify(adapter.readClcrSession())!==fence.renalJSON)return false;
     return unchanged&&Z()===adapter&&saveReceiptScopeCurrent(scope)&&(!fence.witness||nativeSaveCarryCurrent(fence.witness,scope,adapter));
   }catch(_){return false}
 }
@@ -2931,6 +2932,11 @@ if(!f("intakePal")&&typeof i.readMainSession==="function"){
       if(!draftAccountCurrent(witness,saveScope,i)||witness.scope.patientId!==saveScope.patientId||
         JSON.stringify(previous)!==witness.payloadJSON){markUnconfirmedMainSessionWrite(authority);return false;}
       nativeMainFence={adapter:i,witness:null,payloadJSON:witness.payloadJSON};
+      // A fresh DocPro pane retained this anonymous visit on the strength
+      // of two identical records. Its first autosave must not silently
+      // replace the specimen if only the dedicated session has changed.
+      if(witness.kind==="accepted-kept-visit"&&previous?.clcr!=null&&!f("clcrForm"))
+        nativeMainFence.renalJSON=JSON.stringify(previous.clcr);
     }
     if(!canContinueDraft(n,previous,mainSessionPatientId(),nativeMainFence?witness:null)){
       // A partial page may already contain an edit that exists only here.
@@ -2947,7 +2953,8 @@ if(acceptedWrite&&acceptedOperation.renalSwitch)n.clcr=de(acceptedOperation.rena
 else preserveCurrentClcrInMainSession(n,i);
 if(!acceptedWrite&&!carryAcceptedHistory(n,authority))return false;
 if(!mainSessionWriteAuthorityCurrent(authority)||acceptedWrite&&!acceptedPatientLoadContextCurrent(acceptedOperation,true))return!1;
-if(nativeMainFence&&!nativeMainCarryFenceCurrent(nativeMainFence,saveScope,i)){
+if(nativeMainFence&&(!nativeMainCarryFenceCurrent(nativeMainFence,saveScope,i)
+  ||nativeMainFence.renalJSON&&JSON.stringify(n.clcr)!==nativeMainFence.renalJSON)){
   markUnconfirmedMainSessionWrite(authority);return false;
 }
 if(n.visit?.patientId&&r.__VILDA_HOME_GABINET_PREVIEW__===true){

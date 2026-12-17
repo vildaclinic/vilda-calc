@@ -459,6 +459,42 @@ describe('native startup of an unassigned visit with a populated form', () => {
     },
   );
 
+  it.each(['same', 'other result', 'other timestamp', 'removed', 'failed read', 'late switch'])(
+    'DocPro rechecks the separate renal copy before its first draft write (%s)', async cause => {
+      const h = anonymousShell('docpro');
+      const draft = clone(h.session);
+      h.win.energyDefaultPlanPal = () => 1.6;
+      h.win.energyNormalizePal = (age, months, value) => ({ pal: value });
+      draft.intake.pal = '1.6';
+      draft.plan.palFactor = 1.6;
+      draft.clcr = { version: 2, inputs: { Scr: '0.7' }, savedAtISO: '2026-10-31T11:30:00Z' };
+      const original = clone(draft.clcr);
+      h.host.VildaShell.confirmsDocproDraft = (win, payload) => win === h.win && payload === JSON.stringify(draft);
+      h.persistence.readClcrSession = () => clone(original);
+      h.setSession(draft);
+      await h.finishBoot();
+      expect(h.readVisit()).toEqual(h.visit);
+      expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
+      let reads = 0;
+      h.persistence.readClcrSession = () => {
+        if (cause === 'failed read') throw new Error('Test odczytu Klirensu');
+        if (cause === 'removed') return null;
+        if (cause === 'other timestamp') return { ...original, savedAtISO: '2026-10-31T11:32:00Z' };
+        if (cause === 'other result' || (cause === 'late switch' && ++reads > 2)) {
+          return { ...original, inputs: { Scr: '1.7' } };
+        }
+        return clone(original);
+      };
+      h.inputs.get('height').value = '159';
+      expect(h.api.saveMainSessionNow({ force: true })).toBe(cause === 'same');
+      expect(h.api.hasUnconfirmedMainSessionWrite()).toBe(cause !== 'same');
+      if (cause !== 'same') expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
+      expect(h.persistence.readMainSession()).toMatchObject({
+        visit: h.visit, user: { height: cause === 'same' ? 159 : 158 }, clcr: original,
+      });
+    },
+  );
+
   it.each(['same', 'changed control', 'new property', 'changed time', 'other visit', 'changed session'])(
     'the previous Klirens writer must still match both stored copies and all live fields (%s)', async cause => {
       const h = anonymousShell('klirens');
