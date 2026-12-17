@@ -367,11 +367,14 @@ niezgodny SHA256 lub nieudowodnione pochodzenie kończą się błędem, bez zapa
 w postaci URL z bieżącej gałęzi. CI nadal zaczyna od `fetch-depth: 2`.
 Przed `npm test` krok `prepare-published-precache-history.mjs` pobiera wyłącznie
 brakujący przypięty commit lub referencję publikacji i w razie potrzeby pogłębia
-dowód przodka w siedmiu ograniczonych rundach 2, 4, 8, 16, 32, 64 i 128 commitów (łącznie
-do 254) dla każdej z dwóch historii. Rundy 64 i 128 doszły 2026-12-02, gdy pin opublikowanej
-historii (#1098) znalazł się 62 commity (po pierwszym rodzicu) pod `audyt`, czyli na granicy
-poprzedniego limitu, i każdy PR kończył się tym błędem. Nie żąda pełnej historii ani nie używa `--unshallow`; brak dowodu po limicie zatrzymuje
-CI. Późniejszy krok wersji pozostaje bez dostępu do sieci.
+historię w rundach o 2, 4, 8, 16, 32, 64, 128, 256, 512 i 1024 kroki. Każda z dwóch
+historii ma osobny limit pogłębienia o 2046 kroków. Pobieranie kończy się od razu
+po udowodnieniu pochodzenia. W dniu 2026-12-17 odległość od publikacji #1098
+do `audyt` osiągnęła poprzedni limit 254 kroków po pierwszym rodzicu. Sprawdzanie
+PR wymagało już dłuższej historii. Skrypt nie żąda pełnego klonu ani nie używa
+`--unshallow`. Jedno pobranie przez `git fetch` ma limit 90 s, polecenia lokalne 20 s.
+Brak dowodu po wyczerpaniu limitu zatrzymuje CI. Późniejszy krok wersji pozostaje
+bez dostępu do sieci.
 
 Poza zakresem skryptu (wypisuje je jako „Do decyzji”):
 
