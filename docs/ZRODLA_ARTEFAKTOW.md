@@ -6344,3 +6344,11 @@ Próba regresji po błędzie HTTP 503 odkłada pobieranie, wznawia je powrotem
 do okna, zatrzymuje odpowiedź na status albo zaszyfrowaną kopię i wyłącza
 synchronizację w ramce. Po zwolnieniu odpowiedzi sejf pozostaje pusty.
 Test sprawdza też zwolnienie blokady pobierania i tożsamość użytkownika.
+
+### Spójność siatki przy zmianie wieku (2026-12-17)
+
+W `vilda_advanced_growth.js` źródłem są bezpośrednio czytelne funkcje `calculateForAgeInput`,
+`wt`, `refreshGrowthSource` i `calculationSourceConflict`. Pierwsza obsługuje pola lat
+i miesięcy, a ostatnia czyta wybrane źródło z istniejącego odcisku obliczeń `Fp`.
+Bez generatora, zmiany kolejności skryptów i modyfikacji danych referencyjnych.
+Testy w `tests/unit/siatki-zmiana-wieku.test.mjs` i `tests/e2e/siatki-zmiana-wieku.spec.mjs`.

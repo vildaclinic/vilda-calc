@@ -15436,6 +15436,26 @@ Otwarte (poza planem): precyzja mediany OLAF BMI do 0,1 kg/m² (audyt, znalezisk
 
 *Strażnicy:* `tests/unit/tozsamosc-po-wczytaniu.test.mjs` (14) — reguła blokady na atrapie DOM (bez bazy wolne; baza zgodna → readOnly/disabled/notka; kolejność i wielkość liter bez znaczenia; inne dziecko → bez blokady; zdejmuje tylko własną blokadę; nasłuchy; strona bez pól), identyczność panelu i skryptu na obu stronach, wpisy w SW i rejestrze zależności, kotwice w plikach zminifikowanych (baza po odtworzeniu, brak przycisku przy odtworzeniu sesji, `isTrusted`, wybór „restore" na starcie). `tests/e2e/tozsamosc-po-wczytaniu.spec.mjs` (3) — blokada po wczytaniu na index, po F5 i na docpro (także wczytanie wprost na docpro), brak flagi edycji i przycisku po „Nowy pomiar" + F5, etap Tannera w panelu docpro z rekordu; „Odtwórz zapis" z bazą po F5 i na docpro, bez przycisku, zapis do tego samego pacjenta; blokada po pierwszym zapisie i zdjęcie po „Wyczyść". `tests/e2e/docpro-dziedziczy-pokwitanie.spec.mjs` przepisany: panel jest, rekord wypełnia pola, źródłem etapu jest pole. **Zmierzona czerwień** (skrypt diagnostyczny przed zmianą): nazwisko/imię `readOnly=false` po wczytaniu na obu stronach; flaga edycji `true` po samym F5; po „Odtwórz zapis" baza `null`, data na docpro i po F5 `readOnly=false`, przycisk widoczny i martwy; docpro bez `#tannerStage`.
 
+### P-SIATKI-ZMIANA-WIEKU — spójność siatki po wpisaniu wieku (2026-12-17)
+
+Właściciel zaakceptował naprawę w ramach planu trzech PR po analizie przypadków syntetycznych.
+Przy szybkiej zmianie lat lub miesięcy dane zaawansowane mogły pochodzić z poprzedniej siatki,
+mimo że formularz pokazywał już właściwą. Zmieniało to m.in. hSDS w modelu Bluma i centyl
+w profilu Bayleya–Pinneau zapisywanym z wizytą. Teraz wybór siatki poprzedza obliczenia.
+Zmiana trybu wyników przelicza istniejący model przy potwierdzonym konflikcie źródeł.
+Pozostaje ważny wybór ręczny. Wiek i dopuszczalność wyboru ustalają dotychczasowe funkcje.
+
+Obowiązują źródła, ograniczenia i reguły zastępcze P-SDS-1 i P-SDS-2 poniżej
+(WHO 2006, OLAF i Palczewska). Populacja dziecięca, wiek w miesiącach, wzrost w cm,
+masa w kg. Bez zmiany wzorów, tabel, progów, precyzji i interpretacji.
+Wcześniej zapisane wizyty pozostają bez zmian. Testy zgodności z silnikiem nie stanowią walidacji klinicznej.
+
+Przypadki syntetyczne w `tests/e2e/siatki-zmiana-wieku.spec.mjs`, sprawdzane na ekranie
+i w zapisanej wizycie, bez daty urodzenia i bez ręcznego wymuszenia siatki
+
+- Dziewczynka, 15 mies., 78 cm, 10 kg → wyniki podstawowe WHO, centyl 57,1. Wyniki profesjonalne Palczewska, centyl 40,8.
+- Chłopiec, zmiana 3 → 2 → 3 lata, 95 cm, 16 kg → po powrocie do 3 lat OLAF, centyl 25,0 i hSDS −0,67 w obu trybach.
+
 ### P-SDS-5 — sprzątanie i strażnik: koniec zapasowych kopii wzoru dla wzrostu, martwe pliki usunięte, wzór LMS tylko z jawnym powodem (SW 1.0.954, 2026-09-15)
 
 Ostatni etap planu z P-SDS-1. Po etapach 1–4 SDS wzrostu liczy wyłącznie `vilda_sds_wzrostu.js`; ten etap usuwa ścieżki „zapasowe bez silnika", które od etapu 1 były martwe na każdej stronie z `app.js`, a bez strażnika mogłyby po cichu odżyć.
