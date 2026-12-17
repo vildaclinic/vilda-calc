@@ -33,7 +33,7 @@ export async function clickSave(page) {
   }
 }
 
-export async function saveVisit(page, frame, patientId, { sameAgeHistoryConflict = false, expectUnchanged = false } = {}) {
+export async function saveVisit(page, frame, patientId, { sameAgeHistoryConflict = false, expectUnchanged = false, beforeFinish = null } = {}) {
   const before = await patientRecord(frame, patientId);
   const active = await frame.evaluate(id => {
     const home = window.VildaHomeGabinet || window.parent?.document.querySelector('iframe.app-pane[title="Start"]')?.contentWindow?.VildaHomeGabinet;
@@ -43,6 +43,7 @@ export async function saveVisit(page, frame, patientId, { sameAgeHistoryConflict
     return { ...state, separateFinish: typeof encounter.finish === 'function' };
   }, patientId);
   if (active) expect(['new', 'edit']).toContain(active.mode);
+  if (beforeFinish) expect(active?.separateFinish).toBe(true);
   if (expectUnchanged) expect(active?.snapshotId).toBeTruthy();
   await clickSave(page);
   if (sameAgeHistoryConflict) {
@@ -68,6 +69,7 @@ export async function saveVisit(page, frame, patientId, { sameAgeHistoryConflict
       }, patientId), { timeout: 30_000 }).toMatchObject({
         mode: active.mode, visitId: active.visitId, revision, busy: false,
       });
+      if (beforeFinish) await beforeFinish({ page, frame, patientId, visitId: active.visitId, revision });
       if (new URL(frame.url()).pathname.endsWith('/docpro.html')) await finishDocProVisit(frame);
       else await frame.getByRole('button', { name: 'Zakończ wizytę', exact: true }).click();
     }
