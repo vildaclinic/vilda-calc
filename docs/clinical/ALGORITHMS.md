@@ -47527,10 +47527,11 @@ Jak to zrobiono w kodzie:
 ustalenia spoza tabeli Z”). Decyzja właściciela z 2026-12-16: Z20–Z27 według propozycji z planu, jednym małym PR po
 scaleniu #1321; dokładne brzmienia akceptuje w tym PR, na tabeli przypadków. Akceptacja kliniczna dokładnych brzmień:
 właściciel, 2026-12-17, w PR #1343 („Akceptuję brzmienia”) — brzmienia Z20–Z27 z tabeli przypadków w PR, w tym Z26 z
-dopiskiem „, od 10 lat” i „(ChPL, pkt 4.2)” względem propozycji z planu. Pytanie dotyczyło brzmień, nie miejsca. Do
-decyzji właściciela: zdanie Z26 także w ramce „Kwalifikacja / uwagi wg ChPL”, czyli od razu po wyborze Mounjaro poniżej
-18 lat, także przed potwierdzeniem stosowania poza ChPL i po odmowie (propozycja z planu, przyjęta 2026-12-16,
-wymieniała tylko „Informacje dodatkowe”; zob. „Ograniczenia”). Z27 w ramce odpowiada propozycji (uwaga kwalifikacyjna).
+dopiskiem „, od 10 lat” i „(ChPL, pkt 4.2)” względem propozycji z planu. Pytanie dotyczyło brzmień, nie miejsca; o
+miejscu właściciel zdecydował osobno, tego samego dnia w PR #1343 („Z26 także w ramce”): zdanie Z26 pokazuje się także w
+ramce „Kwalifikacja / uwagi wg ChPL”, czyli od razu po wyborze Mounjaro poniżej 18 lat, także przed potwierdzeniem
+stosowania poza ChPL i po odmowie (propozycja z planu, przyjęta 2026-12-16, wymieniała tylko „Informacje dodatkowe”;
+zob. „Ograniczenia”). Z27 w ramce odpowiada propozycji (uwaga kwalifikacyjna).
 
 **Źródła.** Te same ChPL z EMA co we wpisie wyżej (Wegovy 26.10.2026, Saxenda 31.07.2025, Mysimba 07.10.2026, Mounjaro
 21.09.2026; pobrane 2026-12-16; polska wersja językowa, u Mysimby także ulotka z tego samego pliku). Dokumentów nie
@@ -47571,7 +47572,7 @@ Mounjaro i Mysimba są zawsze poza ChPL, a bez potwierdzenia sekcja jest ukryta)
 - Z26: tabela dawkowania i „Zalecenia” Mounjaro poniżej 18 lat (po potwierdzeniu stosowania poza ChPL) dalej podają
   dorosłe dawki do 15 mg — zmienia się tylko zdanie dla lekarza, w ramce „Kwalifikacja / uwagi wg ChPL” i w
   „Informacjach dodatkowych”. Propozycja w planie wymieniała „Informacje dodatkowe”; ramka wynika z umieszczenia zdania
-  w funkcji kwalifikacji.
+  w funkcji kwalifikacji; właściciel przyjął ją 2026-12-17.
 - Okno „Zaleceń” w DocPro sprawdzono siatką w Chromium; wydruku i schowka na telefonie nie sprawdzano.
 
 **Testy.** Dane wyłącznie fikcyjne.

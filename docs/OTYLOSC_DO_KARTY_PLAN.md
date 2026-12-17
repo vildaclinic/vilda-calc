@@ -1,12 +1,11 @@
 # Leczenie otyłości w Karcie pacjenta — plan przeniesienia z DocPro (P-OTYLOSC-DO-KARTY)
 
-Stan na 2026-12-17: **decyzje właściciela przyjęte 2026-12-15 i 2026-12-16, akceptacja kliniczna brzmień Z20–Z27 z
-2026-12-17 (PR #1343); otwarte: DO2 (d), DO9 (a) i miejsce zdania Z26 w ramce „Kwalifikacja / uwagi wg ChPL” (PR #1343,
-tabela Z). Żaden etap zmieniający aplikację nie jest rozpoczęty, a ten dokument niczego w aplikacji nie zmienia.** Z
-etapu 0 wykonano wpisy R-11–R-15 w liście rozbieżności EDM, pytanie prawne w instrukcji EDM § 5, zapis decyzji z
-2026-12-15 i 2026-12-16 (instrukcja EDM § 2 pkt 28 i 29) oraz regułę CI dla otyłości — weszła z PR #1295, scalonym do
-`audyt` 2026-12-16, razem z testami zamrażającymi z kroku 1 etapu 3. Plan powstał na wzór `docs/GH_DO_KARTY_PLAN.md`
-(P-GH-DO-KARTY) i rozwija jego etap 6 w części o otyłości.
+Stan na 2026-12-17: **decyzje właściciela przyjęte 2026-12-15 i 2026-12-16, akceptacja kliniczna brzmień Z20–Z27 i
+miejsca zdania Z26 z 2026-12-17 (PR #1343); otwarte: DO2 (d) i DO9 (a). Żaden etap zmieniający aplikację nie jest
+rozpoczęty, a ten dokument niczego w aplikacji nie zmienia.** Z etapu 0 wykonano wpisy R-11–R-15 w liście rozbieżności
+EDM, pytanie prawne w instrukcji EDM § 5, zapis decyzji z 2026-12-15 i 2026-12-16 (instrukcja EDM § 2 pkt 28 i 29) oraz
+regułę CI dla otyłości — weszła z PR #1295, scalonym do `audyt` 2026-12-16, razem z testami zamrażającymi z kroku 1
+etapu 3. Plan powstał na wzór `docs/GH_DO_KARTY_PLAN.md` (P-GH-DO-KARTY) i rozwija jego etap 6 w części o otyłości.
 
 2026-12-15 właściciel przyjął według propozycji: DO1 (magazyn danych — M1), DO12 (kolejność prac), DO13 (kolejność
 wpisów z jednego dnia — wariant A; akceptacja kliniczna samej reguły przy PR etapu 1) i DO14 (a) (raport stanu danych).
@@ -16,8 +15,8 @@ a). Tego samego dnia, w drugiej rundzie pytań, przyjął według propozycji Z10
 samego dnia, w trzeciej rundzie, przyjął według propozycji dopisane w przeglądzie PR #1321: DO17 (wariant b) i Z20–Z27,
 a w PR #1321 zaakceptował klinicznie brzmienia Z1–Z3, Z5 i Z10–Z19 oraz zdanie Z10 dla Mysimby poniżej 18 lat bez progu
 5% („Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie.”; Z10, Z27). Dnia 2026-12-17, w
-PR #1343, zaakceptował klinicznie brzmienia Z20–Z27; miejsce zdania Z26 w ramce „Kwalifikacja / uwagi wg ChPL” czeka na
-jego decyzję (tabela Z). Otwarte: DO2 (d) i DO9 (a).
+PR #1343, zaakceptował klinicznie brzmienia Z20–Z27; tego dnia przyjął też, że zdanie Z26 pokazuje się także w ramce
+„Kwalifikacja / uwagi wg ChPL” (tabela Z). Otwarte: DO2 (d) i DO9 (a).
 
 Analizę i pomiary wykonano na `039e277f` (`audyt` z 2026-12-15, PWA 1.1.765). Późniejsze `c8da23f6` (#1287) i
 `404d8c1d` (#1289) nie zmieniają plików otyłości. #1289 zmienia zapis wizyty (tożsamość wizyty przy zapisie;
@@ -1289,7 +1288,7 @@ pkt 4.1 i 4.2 potwierdzają Z11 i Z14, a zmieniają opis Z17; znalazła też Z18
 | Z23 | Mysimba, pominięta dawka: brak „Pominiętej dawki nie przyjmować” z ulotki | przyjęte 2026-12-16 według propozycji (ustalone w przeglądzie PR #1321, stan sprzed tego PR): brzmienie z ChPL pkt 4.2 i ulotki | PR #1343 (zrobione 2026-12-17) |
 | Z24 | Saxenda u dzieci i młodzieży: punkt o „diecie z deficytem kalorycznym”; ChPL mówi u nich o zdrowym sposobie odżywiania | przyjęte 2026-12-16 według propozycji (ustalone w przeglądzie PR #1321, stan sprzed tego PR): brzmienie z ChPL dla dzieci i młodzieży | PR #1343 (zrobione 2026-12-17) |
 | Z25 | Saxenda, „Informacje dodatkowe”: „Zwiększanie dawki zwykle co tydzień (0,6 mg → 3,0 mg).” ChPL pkt 4.2: „o 0,6 mg na dobę w odstępach wynoszących co najmniej tydzień” — tydzień to minimum; ulotka pkt 3 (dorośli): „…zazwyczaj co tydzień…”, a tabela 3 w pkt 4.2 podaje po 1 tygodniu na krok, więc obecny tekst idzie za ulotką i tabelą 3, a od zdania pkt 4.2 różni się tym, że nie mówi o minimum | przyjęte 2026-12-16 według propozycji (ustalone w przeglądzie PR #1321, stan sprzed tego PR): „Zwiększanie dawki o 0,6 mg w odstępach co najmniej tygodniowych (0,6 mg → 3,0 mg) (ChPL, pkt 4.2).” | PR #1343 (zrobione 2026-12-17) |
-| Z26 | Mounjaro poniżej 18 lat, po potwierdzeniu stosowania poza ChPL: „Zalecenia” podają dorosłe maksimum 15 mg. ChPL pkt 4.2: w kontroli masy ciała poniżej 18 lat nie określono bezpieczeństwa ani skuteczności; jedyne dawkowanie poniżej 18 lat (cukrzyca typu 2, od 10 lat) to maks. 10 mg, z ostrożnością przy 10 mg u dzieci <60 kg | przyjęte 2026-12-16 według propozycji (ustalone w przeglądzie PR #1321, stan sprzed tego PR): zdanie w „Informacjach dodatkowych” poniżej 18 lat: „Poniżej 18 lat ChPL podaje dawkowanie tylko w cukrzycy typu 2: maks. 10 mg (ostrożnie przy 10 mg u dzieci <60 kg).” | PR #1343 (zrobione 2026-12-17; w PR brzmienie z dopiskiem „, od 10 lat” i „(ChPL, pkt 4.2)”, zaakceptowane przez właściciela 2026-12-17; zdanie pokazuje się także w ramce „Kwalifikacja / uwagi wg ChPL”, od razu po wyborze leku, także przed potwierdzeniem stosowania poza ChPL i po odmowie — to miejsce do decyzji właściciela) |
+| Z26 | Mounjaro poniżej 18 lat, po potwierdzeniu stosowania poza ChPL: „Zalecenia” podają dorosłe maksimum 15 mg. ChPL pkt 4.2: w kontroli masy ciała poniżej 18 lat nie określono bezpieczeństwa ani skuteczności; jedyne dawkowanie poniżej 18 lat (cukrzyca typu 2, od 10 lat) to maks. 10 mg, z ostrożnością przy 10 mg u dzieci <60 kg | przyjęte 2026-12-16 według propozycji (ustalone w przeglądzie PR #1321, stan sprzed tego PR): zdanie w „Informacjach dodatkowych” poniżej 18 lat: „Poniżej 18 lat ChPL podaje dawkowanie tylko w cukrzycy typu 2: maks. 10 mg (ostrożnie przy 10 mg u dzieci <60 kg).” | PR #1343 (zrobione 2026-12-17; w PR brzmienie z dopiskiem „, od 10 lat” i „(ChPL, pkt 4.2)”, zaakceptowane przez właściciela 2026-12-17; zdanie pokazuje się także w ramce „Kwalifikacja / uwagi wg ChPL”, od razu po wyborze leku, także przed potwierdzeniem stosowania poza ChPL i po odmowie — to miejsce właściciel przyjął 2026-12-17) |
 | Z27 | Mysimba poniżej 18 lat: uwaga kwalifikacyjna „Mysimba nie jest zarejestrowana do stosowania < 18 r.ż. (wg ChPL).” jest słabsza niż ChPL pkt 4.2 („…nie należy stosować u dzieci i młodzieży w wieku poniżej 18 lat”; pkt 4.4: większe ryzyko zachowań samobójczych przy lekach przeciwdepresyjnych poniżej 25 lat); po potwierdzeniu stosowania poza ChPL „Zalecenia” zawierały w pierwszej wersji PR #1321 zdanie Z10 grupy dorosłych (próg 5% i odstawienie) | uwaga kwalifikacyjna (stan sprzed PR #1321) — przyjęte 2026-12-16 według propozycji: „Mysimba: ChPL — nie należy stosować poniżej 18 lat (pkt 4.2).”; zdanie Z10 poniżej 18 lat — rozstrzygnięte 2026-12-16 w PR #1321: „Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie.”, bez progu 5% (ChPL nie podaje kryterium poniżej 18 lat; przed PR stało tu dla każdego wieku „Po około 16 tygodniach leczenia należy ocenić skuteczność terapii.”) — zrobione w PR #1321 | uwaga — PR #1343 (zrobione 2026-12-17); zdanie Z10 — PR #1321 (zrobione) |
 
 Monitor:
