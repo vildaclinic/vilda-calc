@@ -346,7 +346,7 @@ describe('Z17 — Saxenda 12–17 lat: „Z-score BMI"', () => {
   });
 });
 
-// Z20–Z27 — tabela przypadków (propozycje przyjęte przez właściciela 2026-12-16; dokładne brzmienia do akceptacji w PR).
+// Z20–Z27 — tabela przypadków (propozycje przyjęte przez właściciela 2026-12-16; brzmienia zaakceptowane 2026-12-17).
 // Każdy wiersz: przypadek, gdzie szukać (Zalecenia = tekst do skopiowania, info = „Informacje dodatkowe”,
 // kwalifikacja = ramka „Kwalifikacja / uwagi wg ChPL”), zdanie, które MA być, i zdanie, którego NIE MA być.
 const Z_NOWE = {
