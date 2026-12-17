@@ -166,13 +166,68 @@ function waitingUpdate(background = view()) {
   const prompt = { worker, registration: { waiting: worker }, ready: false, quietSince: 0 };
   let onMessage;
   const navigator = { serviceWorker: { addEventListener(type, fn) { if (type === 'message') onMessage = fn; } } };
-  const lifecycle = source.slice(source.indexOf('// BEGIN VILDA UPDATE WORK'), source.indexOf('updateLifecycle.requestAppUpdate = async function'));
-  const tick = runInNewContext(lifecycle + '\nupdatePrompt = prompt; () => updatePromptTick(prompt)', {
+  const lifecycle = source.slice(source.indexOf('// BEGIN VILDA UPDATE WORK'), source.indexOf('function Mt(registration, worker, reason)'));
+  const { tick, confirm } = runInNewContext(lifecycle + '\nupdatePrompt = prompt; ({ tick: () => updatePromptTick(prompt), confirm: confirmUpdateVersion })', {
     window: host, document: host.document, navigator, MessageChannel, setTimeout, clearTimeout, clearInterval,
     D: () => state, prompt,
   });
-  return { host, docpro, frame, background, stale, discard, api, onMessage, prompt, worker, tick, state };
+  return { host, docpro, frame, background, stale, discard, api, onMessage, prompt, worker, tick, state, confirm, navigator };
 }
+
+describe('Ponowienie aktualizacji i potwierdzenie wersji', () => {
+  it('chwilowa blokada w momencie kliknięcia zachowuje powód i wymaga ponownego kliknięcia', async () => {
+    const { host, tick, api, prompt, worker } = waitingUpdate();
+    await tick();
+    host.VildaSyncIntegration = { isStartupSyncInProgress: () => true };
+    const attempt = api.requestAppUpdate(prompt.registration);
+    delete host.VildaSyncIntegration;
+    expect(await attempt).toBe(false);
+    await tick();
+    expect(api.updateRetryMessage()).toContain('synchronizacja');
+    expect(prompt.ready).toBe(true);
+    expect(worker.postMessage.mock.calls.map(([m]) => m.type)).toEqual(['VILDA_UPDATE_CHECK', 'VILDA_UPDATE_CHECK']);
+  });
+
+  it('odmowa usuwa znacznik, a podwójne kliknięcie nie uruchamia kolejnej próby', async () => {
+    const { host, tick, api, prompt, worker } = waitingUpdate();
+    await tick();
+    prompt.current = '1.0.0';
+    prompt.next = '1.0.1';
+    const setItem = vi.fn(), removeItem = vi.fn();
+    Object.assign(host.sessionStorage, { setItem, removeItem });
+    worker.postMessage.mockImplementation(({ type }, [port]) => {
+      port.postMessage({ type: 'VILDA_UPDATE_RESULT', allowed: type !== 'SKIP_WAITING' });
+    });
+    const first = api.requestAppUpdate(prompt.registration);
+    expect(await api.requestAppUpdate(prompt.registration)).toBe(false);
+    expect(await first).toBe(false);
+    expect(setItem).toHaveBeenCalledExactlyOnceWith('vilda:pendingUpdateVersion', '1.0.1');
+    expect(removeItem).toHaveBeenCalledExactlyOnceWith('vilda:pendingUpdateVersion');
+    await tick();
+    expect(api.updateRetryMessage()).toContain('gotowości wszystkich okien');
+    expect(worker.postMessage.mock.calls.filter(([m]) => m.type === 'SKIP_WAITING')).toHaveLength(1);
+  });
+
+  it.each(['stara wersja', 'zmiana kontrolera', 'niepoprawna odpowiedź'])(
+    'brak fałszywego potwierdzenia po wczytaniu (%s)', async mode => {
+      const { host, confirm, navigator } = waitingUpdate();
+      const removeItem = vi.fn();
+      host.sessionStorage = { getItem: () => '1.0.1', removeItem };
+      host.document.createElement = vi.fn();
+      navigator.serviceWorker.controller = {
+        postMessage({ type }, [port]) {
+          if (mode === 'zmiana kontrolera') navigator.serviceWorker.controller = {};
+          port.postMessage({
+            type: mode === 'niepoprawna odpowiedź' ? 'VILDA_UPDATE_RESULT' : type,
+            wersja: mode === 'stara wersja' ? '1.0.0' : '1.0.1',
+          });
+        },
+      };
+      await confirm();
+      expect(removeItem).toHaveBeenCalledExactlyOnceWith('vilda:pendingUpdateVersion');
+      expect(host.document.createElement).not.toHaveBeenCalled();
+    });
+});
 
 function waitingUpdateWithClearance(unsaved) {
   const calculator = form();

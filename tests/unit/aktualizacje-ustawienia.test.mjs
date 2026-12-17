@@ -166,7 +166,7 @@ const widok = (o) => ({
   wersja: o.el.appUpdateVersion.textContent, chip: o.el.appUpdateChip.ukryty ? null : o.el.appUpdateChip.textContent,
   ton: o.el.appUpdateChip.getAttribute('data-ton'), ikona: ikona(o),
   sprawdz: o.el.appUpdateCheckBtn.ukryty ? null : { tekst: o.el.appUpdateCheckBtn.textContent, aktywny: !o.el.appUpdateCheckBtn.disabled },
-  zastosuj: o.el.appUpdateApplyBtn.ukryty ? null : { aktywny: !o.el.appUpdateApplyBtn.disabled },
+  zastosuj: o.el.appUpdateApplyBtn.ukryty ? null : { tekst: o.el.appUpdateApplyBtn.textContent, aktywny: !o.el.appUpdateApplyBtn.disabled },
 });
 async function start(o) {
   const api = zaladuj(o);
@@ -230,7 +230,7 @@ describe('P-AKTUALIZACJE-USTAWIENIA: sekcja „Aktualizacje aplikacji”', () =>
     expect(widok(o)).toEqual({
       stan: 'gotowa', tytul: 'Nowa wersja 1.0.1 jest gotowa', wersja: '1.0.0', chip: 'Nowa wersja', ton: 'nowa', ikona: ['nowa'],
       opis: 'Aplikacja uruchomi się ponownie, tak jak po „Aktualizuj” w banerze. Trwa to kilka sekund.',
-      sprawdz: null, zastosuj: { aktywny: true },
+      sprawdz: null, zastosuj: { tekst: 'Zaktualizuj teraz', aktywny: true },
     });
     expect(nowy.wiadomosci).not.toContain('SKIP_WAITING');
   });
@@ -468,6 +468,21 @@ describe('P-AKTUALIZACJE-USTAWIENIA: sekcja „Aktualizacje aplikacji”', () =>
     expect(widok(o)).toMatchObject({ stan: 'wstrzymana', zastosuj: { aktywny: false } });
   });
 
+  it('Ustawienia zauważają odmowę z banera między kolejnymi sprawdzeniami gotowości', async () => {
+    vi.useFakeTimers();
+    const o = okno({ reg: rejestracja({ waiting: worker('1.0.1') }) });
+    await start(o);
+    const lc = o.win.VildaServiceWorkerClientLifecycle;
+    expect(widok(o).zastosuj.tekst).toBe('Zaktualizuj teraz');
+    lc.updateRetryMessage = () => 'Sprawdź otwarte okna.';
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(widok(o).zastosuj.tekst).toBe('Spróbuj ponownie');
+    lc.updateRetryMessage = () => '';
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(widok(o).zastosuj.tekst).toBe('Zaktualizuj teraz');
+    expect(lc.requestAppUpdate).not.toHaveBeenCalled();
+  });
+
   it('odmowa innego okna i opóźniona kontrola po controllerchange chronią rozpoczętą pracę', async () => {
     vi.useFakeTimers();
     const czeka = worker('1.0.1');
@@ -482,8 +497,15 @@ describe('P-AKTUALIZACJE-USTAWIENIA: sekcja „Aktualizacje aplikacji”', () =>
     await tury();
     expect(widok(o)).toMatchObject({ stan: 'wstrzymana', zastosuj: { aktywny: false } });
     expect(czeka.wiadomosci).not.toContain('SKIP_WAITING');
+    lc.updateRetryMessage = () => 'Sprawdź pozostałe okna aplikacji.';
     lc.updateBannerGateReasons = () => [];
     await vi.advanceTimersByTimeAsync(1000);
+    expect(widok(o)).toMatchObject({
+      stan: 'gotowa', tytul: 'Aktualizacja wstrzymana', wersja: '1.0.0',
+      opis: 'Nowa wersja 1.0.1 jest gotowa. Sprawdź pozostałe okna aplikacji.',
+      zastosuj: { tekst: 'Spróbuj ponownie', aktywny: true },
+    });
+    expect(lc.requestAppUpdate).toHaveBeenCalledTimes(1);
     o.el.appUpdateApplyBtn.click();
     await tury();
     o.serviceWorker.dispatchEvent(new Event('controllerchange'));
