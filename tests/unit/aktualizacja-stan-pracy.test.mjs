@@ -271,6 +271,22 @@ describe('Aktualizacja przy ukrytym DocPro po zamknięciu pacjenta', () => {
     expect(discard).not.toHaveBeenCalled();
   });
 
+  it('potwierdzenie instalacji obejmuje otwarcie karty w trakcie obsługi zapytania', async () => {
+    const { tick, api, onMessage, worker, background } = waitingUpdate();
+    await tick();
+    expect(api.canReloadForUpdate()).toBe(true);
+    const ask = () => new Promise(resolve => {
+      onMessage({
+        source: worker, data: { type: 'VILDA_UPDATE_IDLE' }, ports: [{ postMessage: resolve }],
+      });
+    });
+    expect(await ask()).toBe(true);
+    const response = ask();
+    background._vildaCurrentPatientId = 'fikcyjna-B';
+    expect(await response).toBe(false);
+    expect(background._vildaCurrentPatientId).toBe('fikcyjna-B');
+  });
+
   it('tylko takt oczekującej aktualizacji usuwa stare DocPro i pyta workera o wszystkie okna', async () => {
     const { tick, prompt, stale, discard, frame, worker, api } = waitingUpdate();
     await tick();

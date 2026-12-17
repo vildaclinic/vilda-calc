@@ -1168,6 +1168,11 @@ od braku odpowiedzi samego mechanizmu aktualizacji.
 
 Zwykła kontrola gotowości do wyświetlenia banera (`VILDA_UPDATE_CHECK`) nadal wymaga jednej odpowiedzi z każdego okna. Po kliknięciu „Aktualizuj” oczekujący service worker przy `SKIP_WAITING` pyta wszystkie pozostałe okna dwukrotnie. Każde pytanie ma własny kanał odpowiedzi i zachowuje dotychczasowy format `VILDA_UPDATE_IDLE` → `true` lub `false`. Dzięki temu karta otwarta w oknie A po udzieleniu pierwszej zgody, w trakcie czekania na odpowiedź B, wstrzymuje aktywację. Nowe okno wykryte pomiędzy pytaniami lub w ostatniej kontroli listy okien, odpowiedź inna niż `true`, brak odpowiedzi i błąd komunikacji także wstrzymują aktywację. Po zakończeniu pracy można spróbować ponownie. Nie ma blokady interakcji ani wymuszonej aktywacji.
 
+Okno odpowiada odmownie od razu, gdy trwa praca. Przed wysłaniem zgody oczekującemu
+workerowi ponownie sprawdza stan po zakończeniu bieżącego zdarzenia. W ten sposób
+uwzględnia otwarcie karty rozpoczęte w trakcie obsługi zapytania. Do tego krótkiego
+odroczenia używa lokalnego kanału wiadomości, który nie wymaga odświeżenia ekranu.
+
 Na pierwszą rundę odpowiedzi przypada do 1800 ms. Powtórzenie i końcowa kontrola okien mieszczą się razem w 1000 ms. Worker sprawdza jeszcze raz termin bezpośrednio przed wywołaniem `skipWaiting()`. Na obie rundy i sprawdzenie okien łącznie przypada do 3000 ms, krócej niż 3500 ms oczekiwania strony. Aktualna strona dołącza czas wysłania żądania według `performance.timeOrigin + performance.now()`. Dla starszych stron bez tego pola czas biegnie od odbioru wiadomości przez worker. Starsza strona bez obsługi pytania o gotowość zablokuje aktualizację do zamknięcia okna po zapisaniu pracy. Między oknami nie są przesyłane identyfikatory ani dane pacjentów.
 
 Aktywacja i przeładowanie strony są oddzielnymi decyzjami. Przeglądarka nie zapewnia atomowej blokady wszystkich okien. Jeżeli praca rozpocznie się już po ostatniej odpowiedzi danego okna, worker może przejąć kontrolę. Obsługa `controllerchange` oraz awaryjne odświeżenie ponownie sprawdzają lokalny stan tuż przed przeładowaniem. Wykrycie pracy lub brak pewności o jej stanie pozostawia zajęte okno z dotychczasowym dokumentem. Już zainstalowanego starszego workera nie można zmienić wstecz.

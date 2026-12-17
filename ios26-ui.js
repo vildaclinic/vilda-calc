@@ -393,7 +393,21 @@ if (window.top === window) {
   try {
     navigator.serviceWorker?.addEventListener('message', event => {
       if (event.data?.type !== 'VILDA_UPDATE_IDLE' || !event.ports?.[0]) return;
-      event.ports[0].postMessage(updateLifecycle.canReloadForUpdate());
+      const reply = event.ports[0];
+      const ready = updateLifecycle.canReloadForUpdate();
+      if (!ready || event.source?.state !== 'installed') {
+        reply.postMessage(ready);
+        return;
+      }
+      // A pane may start opening a chart during this event. Check again in
+      // the next task, without waiting on timers throttled in background tabs.
+      const turn = new MessageChannel();
+      turn.port1.onmessage = () => {
+        turn.port1.close();
+        turn.port2.close();
+        reply.postMessage(updateLifecycle.canReloadForUpdate());
+      };
+      turn.port2.postMessage(null);
     });
     // The existing controller may already have a pending update even when
     // register() runs late or fails to refresh the script offline.
