@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
-// „Zalecenia" leczenia otyłości — poprawki tekstów wg ChPL (Z1–Z3, Z5, Z10–Z19), 2026-12-16,
-// decyzje właściciela z 2026-12-16 (plan `docs/OTYLOSC_DO_KARTY_PLAN.md`, tabela Z).
+// „Zalecenia" leczenia otyłości — poprawki tekstów wg ChPL (Z1–Z3, Z5, Z10–Z19), 2026-12-16, oraz Z20–Z27,
+// 2026-12-17; decyzje właściciela z 2026-12-16 (plan `docs/OTYLOSC_DO_KARTY_PLAN.md`, tabela Z).
 // Źródło: ChPL z EMA (EPAR), wersje dokumentów: Wegovy 26.10.2026, Saxenda 31.07.2025,
 // Mysimba 07.10.2026, Mounjaro 21.09.2026 — pobrane 2026-12-16 (szczegóły w ALGORITHMS).
 //
@@ -159,7 +159,7 @@ describe('Z10 + Z17 — Mysimba: ocena po 16 tygodniach i raz w roku, z modułu 
       'Mysimba (naltrekson/bupropion) – lek należy przyjmować:',
       'Dawka początkowa to 1 tabletka rano przez 1 tydzień.',
       'Dawkę należy stopniowo zwiększać w ciągu 4 tygodni do dawki docelowej 2 tabletki rano i 2 tabletki wieczorem (maks. 4 tabletki/dobę) wg następującego schematu:',
-      'Jeśli pominięto dawkę: nie należy stosować dawki podwójnej; przyjąć następną dawkę o zwykłej porze.',
+      'Jeśli pominięto dawkę: pominiętej dawki nie przyjmować, a kolejną dawkę przyjąć o zwykłej porze. Nie należy stosować dawki podwójnej w celu uzupełnienia pominiętej dawki.',
       'Terapię należy traktować jako uzupełnienie leczenia choroby otyłościowej obok diety z deficytem kalorycznym oraz zwiększonej aktywności fizycznej.',
     ]);
   });
@@ -275,8 +275,10 @@ describe('Z13, Z14 — tempo zwiększania dawki w informacjach dodatkowych', () 
     expect(zalecenia('wegovyDorosly').infoList).toContain('Zwiększanie dawki co 4 tygodnie.');
   });
 
-  it('Saxenda: zwykle co tydzień', () => {
-    expect(zalecenia('saxendaDorosly').infoList).toContain('Zwiększanie dawki zwykle co tydzień (0,6 mg → 3,0 mg).');
+  it('Saxenda: co najmniej co tydzień (Z25)', () => {
+    expect(zalecenia('saxendaDorosly').infoList).toContain(
+      'Zwiększanie dawki o 0,6 mg w odstępach co najmniej tygodniowych (0,6 mg → 3,0 mg) (ChPL, pkt 4.2).',
+    );
   });
 });
 
@@ -341,5 +343,97 @@ describe('Z17 — Saxenda 12–17 lat: „Z-score BMI"', () => {
     expect(zalecenia('saxendaMlodziez').infoList.join('\n')).toContain(
       'Młodzież 12–17 lat: leczenie należy przerwać i poddać ocenie, jeśli nie stwierdzono zmniejszenia BMI lub Z-score BMI o co najmniej 4%',
     );
+  });
+});
+
+// Z20–Z27 — tabela przypadków (propozycje przyjęte przez właściciela 2026-12-16; dokładne brzmienia do akceptacji w PR).
+// Każdy wiersz: przypadek, gdzie szukać (Zalecenia = tekst do skopiowania, info = „Informacje dodatkowe”,
+// kwalifikacja = ramka „Kwalifikacja / uwagi wg ChPL”), zdanie, które MA być, i zdanie, którego NIE MA być.
+const Z_NOWE = {
+  Z20: 'Nie stosować równocześnie z innymi agonistami receptora GLP‑1.',
+  Z21_SAX: 'miejsce wstrzyknięcia należy zawsze zmieniać.',
+  Z21_MOU: 'miejsce wstrzyknięcia każdej dawki należy zmieniać rotacyjnie; warto wybrać stały dzień tygodnia.',
+  Z21_WEG: 'miejsce wstrzyknięcia można zmieniać; warto wybrać stały dzień tygodnia.',
+  Z22: 'Uwaga: BMI <27 kg/m² – poza wskazaniem ChPL.',
+  Z23: 'Jeśli pominięto dawkę: pominiętej dawki nie przyjmować, a kolejną dawkę przyjąć o zwykłej porze. Nie należy stosować dawki podwójnej w celu uzupełnienia pominiętej dawki.',
+  Z24_DZ: 'Terapię należy traktować jako uzupełnienie leczenia choroby otyłościowej obok zdrowego sposobu odżywiania oraz zwiększonego wysiłku fizycznego.',
+  Z24_DOR: 'Terapię należy traktować jako uzupełnienie leczenia choroby otyłościowej obok diety z deficytem kalorycznym oraz zwiększonej aktywności fizycznej.',
+  Z25: 'Zwiększanie dawki o 0,6 mg w odstępach co najmniej tygodniowych (0,6 mg → 3,0 mg) (ChPL, pkt 4.2).',
+  Z26: 'Poniżej 18 lat ChPL podaje dawkowanie tylko w cukrzycy typu 2: maks. 10 mg (ostrożnie przy 10 mg u dzieci <60 kg).',
+  Z27: 'Mysimba: ChPL — nie należy stosować poniżej 18 lat (pkt 4.2).',
+};
+
+// BMI <27 kg/m² u dorosłego (masa 70 kg, wzrost 170 cm → BMI 24,2) dla każdej substancji.
+Object.assign(PRZYPADKI, {
+  wegovyBmi24: ['semaglutide', 'wegovy', 40, 70, 170],
+  saxendaBmi24: ['liraglutide', 'saxenda', 40, 70, 170],
+  mysimbaBmi24: ['naltrexone_bupropion', 'mysimba', 40, 70, 170],
+  mounjaroBmi24: ['tirzepatide', 'mounjaro', 40, 70, 170],
+  mounjaro17: ['tirzepatide', 'mounjaro', 17, 80, 170],
+  mounjaro18: ['tirzepatide', 'mounjaro', 18, 80, 170],
+  mounjaroBezWieku: ['tirzepatide', 'mounjaro', null, null, null],
+});
+
+const ZALECENIA = (r) => r.plainText;
+const INFO = (r) => r.infoList.join('\n');
+// Numer punktu zależy od tego, czy jest punkt o stosowaniu poza ChPL — porównujemy treść punktów bez numerów.
+const PUNKTY = (r) => punkty(r).map((l) => l.replace(/^\d+\. /, '')).join('\n');
+const OSTATNI_PUNKT = (r) => punkty(r).slice(-1)[0].replace(/^\d+\. /, '');
+
+describe('Z20–Z27 — tabela przypadków', () => {
+  it.each([
+    // [Z, przypadek, gdzie, MA być (null = nic), NIE MA być (null = nic), opcje]
+    ['Z20', 'mounjaroDorosly', INFO, null, Z_NOWE.Z20],
+    ['Z20', 'mounjaroMlodziez', INFO, null, Z_NOWE.Z20],
+    ['Z20 — Wegovy bez zmian (jest w ChPL)', 'wegovyDorosly', INFO, Z_NOWE.Z20, null],
+    ['Z20 — Saxenda bez zmian (jest w ChPL)', 'saxendaDorosly', INFO, Z_NOWE.Z20, null],
+    ['Z21', 'saxendaDorosly', ZALECENIA, `•\t${Z_NOWE.Z21_SAX}`, 'miejsce wstrzyknięcia można zmieniać'],
+    ['Z21', 'saxendaDziecko', ZALECENIA, `•\t${Z_NOWE.Z21_SAX}`, 'miejsce wstrzyknięcia można zmieniać'],
+    ['Z21', 'mounjaroDorosly', ZALECENIA, `•\t${Z_NOWE.Z21_MOU}`, 'miejsce wstrzyknięcia można zmieniać'],
+    ['Z21 — Wegovy bez zmian (ChPL: „można zmieniać”)', 'wegovyDorosly', ZALECENIA, `•\t${Z_NOWE.Z21_WEG}`, null],
+    ['Z22', 'wegovyBmi24', INFO, Z_NOWE.Z22, 'szczególnych przesłanek'],
+    ['Z22', 'saxendaBmi24', INFO, Z_NOWE.Z22, 'szczególnych przesłanek'],
+    ['Z22', 'mysimbaBmi24', INFO, Z_NOWE.Z22, 'szczególnych przesłanek'],
+    ['Z22', 'mounjaroBmi24', INFO, Z_NOWE.Z22, 'szczególnych przesłanek'],
+    ['Z23', 'mysimbaDorosly', PUNKTY, Z_NOWE.Z23, 'przyjąć następną dawkę'],
+    ['Z23 — tabela dawkowania w oknie', 'mysimbaDorosly', (r) => r.dosingHtml, 'pominiętej dawki nie przyjmować', null],
+    ['Z24', 'saxendaDziecko', OSTATNI_PUNKT, Z_NOWE.Z24_DZ, 'deficytem kalorycznym'],
+    ['Z24', 'saxendaMlodziez', OSTATNI_PUNKT, Z_NOWE.Z24_DZ, 'deficytem kalorycznym'],
+    ['Z24', 'saxenda17', OSTATNI_PUNKT, Z_NOWE.Z24_DZ, 'deficytem kalorycznym'],
+    ['Z24 — dorosły bez zmian', 'saxenda18', OSTATNI_PUNKT, Z_NOWE.Z24_DOR, 'zdrowego sposobu odżywiania'],
+    ['Z24 — wiek nieznany jak u dorosłego', 'saxendaBezWieku', OSTATNI_PUNKT, Z_NOWE.Z24_DOR, 'zdrowego sposobu odżywiania'],
+    ['Z24 — Wegovy 12–17 bez zmian (ChPL: dieta o obniżonej wartości kalorycznej)', 'wegovyMlodziez', ZALECENIA, Z_NOWE.Z24_DOR, 'zdrowego sposobu odżywiania'],
+    ['Z24 — Mounjaro poniżej 18 bez zmian', 'mounjaroMlodziez', ZALECENIA, Z_NOWE.Z24_DOR, 'zdrowego sposobu odżywiania'],
+    ['Z24 — Mysimba poniżej 18 bez zmian', 'mysimba15', ZALECENIA, Z_NOWE.Z24_DOR, 'zdrowego sposobu odżywiania'],
+    ['Z25', 'saxendaDorosly', INFO, Z_NOWE.Z25, 'zwykle co tydzień'],
+    ['Z25', 'saxendaDziecko', INFO, Z_NOWE.Z25, 'zwykle co tydzień'],
+    ['Z26', 'mounjaroMlodziez', INFO, Z_NOWE.Z26, null],
+    ['Z26', 'mounjaro17', INFO, Z_NOWE.Z26, null],
+    ['Z26 — od 18 lat nie ma', 'mounjaro18', INFO, null, Z_NOWE.Z26],
+    ['Z26 — wiek nieznany nie ma', 'mounjaroBezWieku', INFO, null, Z_NOWE.Z26],
+    ['Z26 — dorosły nie ma', 'mounjaroDorosly', INFO, null, Z_NOWE.Z26],
+    ['Z27', 'mysimba15', INFO, Z_NOWE.Z27, 'nie jest zarejestrowana'],
+    ['Z27', 'mysimba17', INFO, Z_NOWE.Z27, 'nie jest zarejestrowana'],
+    ['Z27 — od 18 lat nie ma', 'mysimba18', INFO, null, Z_NOWE.Z27],
+  ])('%s: %s', (_z, nazwa, gdzie, ma, nieMa) => {
+    for (const opcje of [{ offLabel: false }, { offLabel: true }]) {
+      const tekst = gdzie(zalecenia(nazwa, API, opcje));
+      if (ma) expect(tekst, `${nazwa} ${JSON.stringify(opcje)}`).toContain(ma);
+      if (nieMa) expect(tekst, `${nazwa} ${JSON.stringify(opcje)}`).not.toContain(nieMa);
+    }
+  });
+
+  it('Z26 i Z27 są też w ramce „Kwalifikacja / uwagi wg ChPL” (ta sama funkcja kwalifikacji)', () => {
+    expect(API.C.tirzepatide.eligibility({ ageYears: 15, bmi: 30 })).toEqual([
+      'Tirzepatyd (Mounjaro) nie jest zarejestrowany do leczenia otyłości < 18 r.ż. (ChPL, pkt 4.1).',
+      Z_NOWE.Z26,
+    ]);
+    expect(API.C.naltrexone_bupropion.eligibility({ ageYears: 15, bmi: 30 })).toEqual([Z_NOWE.Z27]);
+  });
+
+  it('Z22: BMI 27–29,9 i ≥30 bez uwagi o BMI <27', () => {
+    for (const [sub, bmi] of [['semaglutide', 28], ['liraglutide', 31], ['naltrexone_bupropion', 28], ['tirzepatide', 31]]) {
+      expect(API.C[sub].eligibility({ ageYears: 40, bmi }).join('\n'), `${sub} ${bmi}`).not.toContain('BMI <27');
+    }
   });
 });
