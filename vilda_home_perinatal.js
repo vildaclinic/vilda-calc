@@ -118,9 +118,10 @@
   function schedule() { if (!refreshFrame) refreshFrame = w.requestAnimationFrame(refresh); }
   function close(force, restoreFocus, fromHistory) {
     if (!dialog || !dialog.open) return true;
+    if (!force && draft?.guard?.pending()) return false;
     if (!force && draft && draft.dirty && !w.confirm('Odrzucić niezapisane zmiany danych okołoporodowych?')) return false;
     var previous = draft; draft = null;
-    if (previous) { w.clearInterval(previous.timer); w.clearTimeout(previous.previewTimer); }
+    if (previous) { previous.guard?.dispose(); w.clearInterval(previous.timer); w.clearTimeout(previous.previewTimer); }
     dialog.close(); dialog.removeAttribute('aria-modal'); dialog.querySelector('.vhome-dialog-body').replaceChildren();
     button.setAttribute('aria-expanded', 'false');
     if (!fromHistory && previous && w.history.state && w.history.state.vildaHomeDialog === previous.historyToken) w.history.back();
@@ -128,7 +129,9 @@
     return true;
   }
   function showPreview() {
+    if (draft?.guard?.pending()) { draft.previewPending = true; return; }
     if (!draft || !stillOwned()) { close(true); return; }
+    draft.previewPending = false;
     var result = evaluation(draft.values, draft.base.birth), host = dialog.querySelector('[data-home-birth-results]');
     var message = dialog.querySelector('[data-home-birth-status]');
     message.dataset.birthStatus = result.status;
@@ -144,6 +147,7 @@
   function captureInput(event) {
     if (!dialog || !dialog.open || !dialog.contains(event.target)) return;
     event.stopImmediatePropagation();
+    if (draft?.guard?.pending()) return;
     if (!draft || !stillOwned()) { close(true); return; }
     if (draft.base.readOnly) return;
     var target = event.target, field = target.getAttribute('data-home-birth-field');
@@ -156,6 +160,7 @@
     draft.dirty = true; w.clearTimeout(draft.previewTimer); draft.previewTimer = w.setTimeout(showPreview, 220);
   }
   function apply() {
+    if (draft?.guard?.pending()) return;
     if (!stillOwned()) { close(true); return; }
     if (draft.base.readOnly) return;
     var current = draft, base = current.base, values = clone(current.values), view = evaluation(values, base.birth).view;
@@ -167,6 +172,7 @@
     if (saved) { next.hasComputed = true; next.assessment = saved; }
     // This is the same canonical carry used by the native main-form collector.
     // The independent perinatal record is never silently overwritten here.
+    if (current.guard?.pending()) return;
     if (!stillOwned()) { close(true); return; }
     var changed = JSON.stringify(next) !== JSON.stringify(base.birth);
     if (changed) {
@@ -220,6 +226,8 @@
     owner.copyButton.disabled = true;
     try {
       var record = await owner.vault.getPatient(owner.base.patientId);
+      var waiting = owner.guard?.pending();
+      if (waiting && !await waiting) return;
       if (request !== owner.profileRequest || !canCopyProfile(owner)) return;
       var profile = record?.profile, available = ['ready', 'legacy'].includes(profile?.status)
         && w.VildaPerinatalSource.naKarte(profile.data?.perinatal, owner.base.sex);
@@ -292,7 +300,16 @@
     w.VildaHomeWorkspace.fitDialog(dialog); dialog.setAttribute('aria-modal', 'true'); dialog.showModal();
     w.history.pushState(Object.assign({}, w.history.state, { vildaHomeDialog: draft.historyToken }), '', w.location.href);
     button.setAttribute('aria-expanded', 'true');
-    draft.timer = w.setInterval(function () { if (!stillOwned()) close(true); }, 250);
+    var item = draft;
+    item.guard = w.VildaProAccess?.guardView?.(dialog, {
+      isCurrent: function () { return draft === item && stillOwned(); },
+      onInvalid: function () { if (draft === item) close(true); },
+      onResume: function () {
+        if (item.previewPending) showPreview();
+        if (item.profilePending) { item.profilePending = false; readProfile(item, false); }
+      }
+    });
+    item.timer = w.setInterval(function () { if (!item.guard?.pending() && !stillOwned()) close(true); }, 250);
     showPreview();
     dialog.querySelector(base.readOnly ? '.vhome-dialog-close' : '[data-home-birth-field]').focus({ preventScroll: true });
     return true;
@@ -304,6 +321,7 @@
     status = w.VildaHomeWorkspace.decorateShortcut(button, 'okołoporodowe', 'vhomePerinatalStatus');
     button.setAttribute('aria-controls', 'vhomePerinatalDialog'); button.addEventListener('click', open); host.appendChild(button);
     w.addEventListener('input', captureInput, true); w.addEventListener('change', captureInput, true);
+    d.addEventListener('vildaProRenewalChanged', function () { if (!w.VildaProAccess.isRenewing()) schedule(); });
     ['input', 'change', 'vilda:data-applied', 'vilda:patient-loaded', 'vilda:user-state-cleared', 'vilda:session-changed',
       'vilda:auth-boot-settled', 'vilda:auth-hidden', 'vilda:main-session-restored', 'vilda:persist-restored', 'vildaProAccessChanged',
       'vilda:initial-main-session-restore-settled', 'vilda:state-restored', 'vilda:professional-summary-updated']
@@ -311,6 +329,7 @@
     d.addEventListener('vilda:patient-profile-changed', function (event) {
       if (draft?.copyButton && event.detail?.patientId === draft.base.patientId) {
         draft.profileRequest++; draft.copyButton.hidden = true; draft.copyMessage.textContent = '';
+        if (draft.guard?.pending()) { draft.profilePending = true; return; }
         readProfile(draft, false);
       }
     });

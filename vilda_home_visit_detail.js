@@ -226,13 +226,14 @@
     const returnTo = options.opener || d.activeElement;
     const history = w.VildaHomeDialogHistory?.create({
       isOpen: () => !closed && dialog.open,
-      requestClose: () => { close(); return true; }
+      requestClose: () => { if (!current()) return false; close(); return true; }
     });
     const row = () => options.rows[index];
 
     function close(restoreFocus = true) {
       if (closed) return;
       closed = true;
+      guard?.dispose();
       active = null;
       w.cancelAnimationFrame(frame);
       w.removeEventListener('resize', resize);
@@ -250,7 +251,7 @@
     }
 
     function current() {
-      if (closed) return false;
+      if (closed || guard?.pending()) return false;
       if (!options.isCurrent || options.isCurrent()) return true;
       close(false);
       return false;
@@ -467,6 +468,10 @@
     dialog.addEventListener('close', () => close());
     active = { close, refresh };
     d.body.append(dialog);
+    const guard = w.VildaProAccess?.guardView?.(dialog, {
+      isCurrent: () => !closed && dialog.open && (!options.isCurrent || options.isCurrent()),
+      onInvalid: () => close(false), onResume: resize
+    });
     render();
     if (closed) return null;
     w.VildaHomeWorkspace?.fitDialog?.(dialog);
