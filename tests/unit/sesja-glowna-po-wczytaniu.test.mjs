@@ -211,7 +211,17 @@ describe('P-POWLOKA-PANELE — sesja główna po wczytaniu nie czeka na zdarzeni
     expect(ie).toContain('r.addEventListener("pagehide",()=>oe(Object.assign({},t,{force:!0})),{capture:!0})');
     // strażnicy zapisu: odtwarzanie w toku, sesja jeszcze nieodtworzona, pauza tylko dla zwykłego zapisu
     expect(ie).toContain('function oe(e,scheduledAuthority,origin,acceptedOperation){if(pendingAcceptedPatientLoad&&acceptedOperation!==pendingAcceptedPatientLoad)return!1;const t=pe(e),a=!!(t&&t.force),authority=scheduledAuthority===undefined?captureMainSessionWriteAuthority():scheduledAuthority;if(!mainSessionWriteAuthorityCurrent(authority))return!1;if(Gp_r(t)||Gp_k(t)||!a&&Be(t))return!1;');
-    expect(ie).toContain('if(mainSessionOwnerConflict&&origin!==ACCEPTED_LOAD_MAIN_WRITE)return false;\nif(!ge(t)){');
+    // Pomiędzy sprawdzeniem właściciela a dostępnością zapisu znajduje się
+    // wyłącznie odmowa zapisu z zablokowanego ekranu DocPro FREE.
+    expect(ie).toContain([
+      'if(mainSessionOwnerConflict&&origin!==ACCEPTED_LOAD_MAIN_WRITE)return false;',
+      'if(lockedDocProRead&&origin!==ACCEPTED_LOAD_MAIN_WRITE){',
+      '  const read=lockedDocProRead;',
+      '  if(!lockedDocProCurrent(read,t)||read.renalConflict||read!==lockedDocProRead)markUnconfirmedMainSessionWrite(authority);',
+      '  return false;',
+      '}',
+      'if(!ge(t)){',
+    ].join('\n'));
     expect(ie).toContain('function Gp_k(e){if(Ke)return!1;');
     expect(ie).toContain('if(!Re(n))return a?!1:(re(t),!1);');
     // Bez ponawiania w pauzie; dodatkowo kolejka zachowuje zakres autora z chwili input/change.
