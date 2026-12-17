@@ -5990,13 +5990,19 @@ dopiero po potwierdzeniu całego zapisu Startu. W `vilda_shell.js`
 poprzedniej aktywacji. Przejście przez Notatnik lub Jednostki lab.
 zachowuje obie informacje. `Sw_confirmsStartDraft` sprawdza dla DocPro
 źródło ze Startu. `Sw_confirmsRenalDraft` sprawdza dla Klirensu poprzedni
-Start lub DocPro. Obie funkcje przez `Sw_confirmsDraft` sprawdzają oba
-dokumenty w tej samej powłoce, ich aktywacje i konto.
+Start lub DocPro. Jeśli w kopii jest sekcja Klirensu, a DocPro nie ma
+jej w formularzu, `Sw_confirmsDocproDraft` sprawdza poprzedni Start
+lub Klirens. Wszystkie trzy funkcje przez `Sw_confirmsDraft` sprawdzają
+oba dokumenty w tej samej powłoce, ich aktywacje i konto.
 W `vilda_data_import_export.js` funkcje `confirmedDraftSource` i
 `confirmedDraftFields` porównują zapis, jego ponowny odczyt, identyfikator
 wizyty i pola poprzedniej strony. DocPro porównuje też kopię uzupełnioną
 o pola, których nie ma w swoim formularzu. Jeśli zapis zawiera sekcję
 `clcr`, wymagana jest identyczna kopia w osobnej sesji Klirensu.
+`keptRenalFieldsMatch` służy zarówno do porównania przy otwieraniu
+Klirensu, jak i do potwierdzenia jego zapisu po przejściu do DocPro.
+Porównanie nowego odczytu pól pomija wyłącznie czas utworzenia tej
+kopii. Oba zapisy muszą mieć zgodną całą treść wraz z czasem.
 W `vilda_panel_pacjent.js`
 `previousAnonymousDraftSource` potwierdza pochodzenie zapisu bez nadania
 ukrytej stronie prawa do zapisu. Po odświeżeniu DocPro brak poprzedniego

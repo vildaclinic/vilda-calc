@@ -323,9 +323,10 @@ describe('shell authorizes the actual restored document on handoff', () => {
     },
   );
 
-  for (const source of ['start', 'docpro']) it.each(['direct', 'via notes', 'different patient', 'different doctor',
+  for (const [source, destination] of [['start', 'klirens'], ['docpro', 'klirens'], ['start', 'docpro'], ['klirens', 'docpro']])
+    it.each(['direct', 'via notes', 'different patient', 'different doctor',
     'different key', 'different document', 'stale', 'wrong target', 'copied ticket'])(
-    'Klirens checks the last confirmed %s draft (' + source + ')', cause => {
+    destination + ' checks the last confirmed ' + source + ' draft (%s)', cause => {
       let epoch = 0, patient = null;
       const vault = (userId = 'fictional-doctor') => ({
         isUnlocked: () => true,
@@ -337,7 +338,7 @@ describe('shell authorizes the actual restored document on handoff', () => {
         win.VildaVault = vault();
         win.sessionStorage = { getItem: key => key === 'vildaCurrentPatientId' ? patient : null };
       });
-      if (source === 'start') p.shell.navigate('start');
+      if (source !== 'docpro') p.shell.navigate(source);
       const from = p.load(source).contentWindow;
       from.VildaVault = vault();
       const ticket = p.shell.captureSessionWriter(from);
@@ -349,16 +350,19 @@ describe('shell authorizes the actual restored document on handoff', () => {
         },
       };
       if (cause === 'via notes') p.shell.navigate('notatki');
-      if (cause === 'stale') p.shell.navigate(source === 'start' ? 'docpro' : 'start');
-      p.shell.navigate('klirens');
-      const target = p.load('klirens').contentWindow;
+      if (cause === 'stale') p.shell.navigate(['docpro', 'start', 'klirens'].find(route => route !== source && route !== destination));
+      p.shell.navigate(destination);
+      const target = p.load(destination).contentWindow;
       target.VildaVault = vault(cause === 'different doctor' ? 'second-doctor' : 'fictional-doctor');
       if (cause === 'different patient') patient = 'fictional-patient';
       if (cause === 'different document') p.replaceDocument(source);
       const receiver = cause === 'wrong target' ? from : target;
-      expect(p.shell.confirmsStartDraft(receiver, 'fictional-draft')).toBe(false);
-      expect(p.shell.confirmsRenalDraft(receiver, 'fictional-draft')).toBe(cause === 'direct' || cause === 'via notes');
+      const valid = cause === 'direct' || cause === 'via notes';
+      expect(p.shell.confirmsStartDraft(receiver, 'fictional-draft')).toBe(valid && source === 'start' && destination === 'docpro');
+      expect(p.shell.confirmsRenalDraft(receiver, 'fictional-draft')).toBe(valid && destination === 'klirens');
+      expect(p.shell.confirmsDocproDraft(receiver, 'fictional-draft')).toBe(valid && destination === 'docpro');
       expect(p.shell.confirmsRenalDraft(receiver, 'other-draft')).toBe(false);
+      expect(p.shell.confirmsDocproDraft(receiver, 'other-draft')).toBe(false);
       expect(p.shell.isSessionWriterCurrent(ticket, from)).toBe(false);
     },
   );

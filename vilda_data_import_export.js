@@ -897,6 +897,14 @@ function restoredLabVisitDraft(patientId,visitId){
 function confirmedDraftFields(route,saved,adapter,shell){
   const live=Ee(Ce,CURRENT_USER_READONLY_CAPTURE);
   if(JSON.stringify(live.visit)!==JSON.stringify(saved.visit))return false;
+  if(route==="klirens"){
+    if(!isRenalDraftForm(live,saved)||!live.clcr||!saved.clcr)return false;
+    // Only the fresh read has a new timestamp. The two stored copies,
+    // including their original timestamps, must remain byte-for-byte equal.
+    const current=de(live);
+    delete current.clcr.savedAtISO;
+    return keptRenalFieldsMatch(current,saved,adapter);
+  }
   if(saved.clcr!=null){
     const renal=adapter.readClcrSession();
     if(!renal||JSON.stringify(renal)!==JSON.stringify(saved.clcr))return false;
@@ -3108,11 +3116,16 @@ function keptRenalSpecimenMatches(visible,saved,adapter){
   }
   return true;
 }
+function isRenalDraftForm(current,saved){
+  return !!(f("clcrForm")&&!f("advMeasurements")&&!f("advBoneAge")&&!f("intakePal")
+    &&compatibleMainSessionIdentity(current,saved,true)&&saved.visit.visitId);
+}
 function keptRenalVisitMatches(current,saved,source){
-  if(!source.shell||!f("clcrForm")||f("advMeasurements")||f("advBoneAge")||f("intakePal")
-    ||!compatibleMainSessionIdentity(current,saved,true)||!saved.visit.visitId
-    ||source.shell.confirmsRenalDraft?.(r,source.payloadJSON)!==true
-    ||!keptRenalSpecimenMatches(current,saved,source.adapter))return false;
+  return !!(source.shell&&isRenalDraftForm(current,saved)&&source.shell.confirmsRenalDraft?.(r,source.payloadJSON)===true
+    &&keptRenalFieldsMatch(current,saved,source.adapter));
+}
+function keptRenalFieldsMatch(current,saved,adapter){
+  if(!keptRenalSpecimenMatches(current,saved,adapter))return false;
   const live=keptVisitFormFacts(current),base=keptVisitFormFacts(saved);
   delete live.clcr;delete base.clcr;
   // Use exactly the projection that a subsequent save will use. Check
@@ -3210,6 +3223,14 @@ function sameKeptVisitForm(visible,persisted,shell){
   // controls. Compare only the known empty/default pairs on the detached
   // copies. Patient identity, measurements, histories and points stay exact.
   if(shell){
+    // DocPro has no renal form. Confirm the previous writer and the
+    // separate specimen against the exact same saved draft before comparing.
+    const renal=current.clcr===null&&saved.clcr!=null&&!f("clcrForm")&&!f("intakePal");
+    if(renal){
+      if(typeof saved.clcr!=="object"||Array.isArray(saved.clcr)
+        ||shell.confirmsDocproDraft?.(r,JSON.stringify(persisted))!==true)return false;
+      current.clcr=saved.clcr;
+    }
     function defaultControl(section,key,id,value){
       const live=current[section],stored=saved[section];
       if(!live||!stored)return;
@@ -3255,7 +3276,7 @@ function sameKeptVisitForm(visible,persisted,shell){
         if(current.intake.pal!==saved.intake.pal&&typeof saved.intake.pal==="string"){
           const chosen=r.energyNormalizePal?.(age,months,Number(saved.intake.pal),"clinical")?.pal;
           if(Number.isFinite(chosen)&&chosen.toFixed(1)===saved.intake.pal
-            &&shell.confirmsStartDraft?.(r,JSON.stringify(persisted))===true)current.intake.pal=saved.intake.pal;
+            &&(renal||shell.confirmsStartDraft?.(r,JSON.stringify(persisted))===true))current.intake.pal=saved.intake.pal;
         }
         // Start may select "light" as the recommendation or the only
         // available option. Confirm it with the plan UI's read-only model.
@@ -3276,6 +3297,8 @@ function sameKeptVisitForm(visible,persisted,shell){
         }
       }
     }
+    // Re-read the independent session after the plan model has settled.
+    if(renal&&JSON.stringify(Z().readClcrSession())!==JSON.stringify(saved.clcr))return false;
   }
   return JSON.stringify(current)===JSON.stringify(saved);
 }

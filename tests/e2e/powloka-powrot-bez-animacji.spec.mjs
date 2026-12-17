@@ -194,14 +194,26 @@ for (const { typ, age, weight, height, bmi, spozycie, przezLab } of [
   await expect(start.locator('#bmiResult .result-number')).toHaveText(bmi);
 });
 
-for (const { typ, age, height, weight, przezDocpro, edycja, nazwisko, intake } of [
+for (const { typ, age, height, weight, przezDocpro, powrotPrzezDocpro, edycja, nazwisko, intake } of [
   { typ: 'dziecko, odrębny PAL', age: 9, height: 135, weight: 40, intake: '1.8' },
   { typ: 'dorosły, edycja kreatyniny', age: 32, height: 180, weight: 72, edycja: true },
   { typ: 'dziecko po DocPro', age: 9, height: 135, weight: 40, przezDocpro: true },
   { typ: 'dane osoby w jednym polu Klirensu', age: 9, height: 135, weight: 40, nazwisko: 'PróbaTestowa' },
   { typ: 'niepełne pomiary', age: 9, weight: 40 },
+  { typ: 'powrót przez świeży DocPro, odrębny PAL', age: 9, height: 135, weight: 40, intake: '1.8', powrotPrzezDocpro: true },
+  { typ: 'powrót przez świeży DocPro, kreatynina', age: 32, height: 180, weight: 72, edycja: true, powrotPrzezDocpro: true },
 ]) test(`Klirens zachowuje wizytę ze Startu bez aktywnej karty (${typ})`, async ({ page }) => {
   test.setTimeout(120_000);
+  // Wczytany w tle panel ma osobną ścieżkę odtworzenia. Opóźniamy tylko
+  // odpowiedź dokumentu, aby sprawdzić pierwsze uruchomienie po Klirensie.
+  let otworzDocpro;
+  if (powrotPrzezDocpro) {
+    const aktywny = new Promise(resolve => { otworzDocpro = resolve; });
+    await page.route(/\/docpro\.html(?:\?.*)?$/, async route => {
+      await aktywny;
+      await route.continue();
+    });
+  }
   const start = await otworzPowloke(page);
   if (nazwisko) await start.locator('#lastName').fill(nazwisko);
   await start.locator('#sex').selectOption('M');
@@ -247,6 +259,19 @@ for (const { typ, age, height, weight, przezDocpro, edycja, nazwisko, intake } o
     await klirens.locator('#Scr').fill('1');
     await klirens.locator('#Scr').blur();
     await expect.poll(() => klirens.evaluate(() => window.VildaPersistence.readClcrSession()?.inputs?.Scr)).toBe('1');
+  }
+  if (powrotPrzezDocpro) {
+    await page.locator('a.sidebar-link[href="docpro.html"]').click();
+    await expect(page).toHaveURL(/#\/docpro$/);
+    otworzDocpro();
+    const docpro = await ramka(page, 'DocPro');
+    await czekajNaSzkic(docpro);
+    expect(await docpro.evaluate(() => window.VildaDataImportExport.getInitialMainSessionRestoreState().reason)).toBe('kept-form');
+    await expect.poll(() => stan(docpro)).toEqual(przed);
+    expect(await docpro.evaluate(() => [
+      window.VildaPersistence.readMainSession()?.clcr?.inputs?.Scr,
+      window.VildaPersistence.readClcrSession()?.inputs?.Scr,
+    ])).toEqual(edycja ? ['1', '1'] : ['', '']);
   }
   await page.locator('a.sidebar-link[href="index.html"]').click();
   await expect(page).toHaveURL(/#\/start$/);

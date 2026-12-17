@@ -425,6 +425,76 @@ describe('native startup of an unassigned visit with a populated form', () => {
     },
   );
 
+  it.each(['same', 'manual intake', 'no proof', 'different weight', 'different account', 'changed result', 'new time',
+    'missing', 'error', 'extra field', 'changed draft', 'late renal edit'])(
+    'DocPro requires the same confirmed renal draft before retaining its visit (%s)', async cause => {
+      const h = anonymousShell('docpro');
+      const draft = clone(h.session);
+      h.win.energyDefaultPlanPal = () => 1.6;
+      h.win.energyNormalizePal = (age, months, value) => ({ pal: value });
+      draft.intake.pal = cause === 'manual intake' ? '1.8' : '1.6';
+      draft.plan.palFactor = 1.6;
+      draft.clcr = { version: 2, inputs: { Scr: '0.7' }, savedAtISO: '2026-10-31T11:30:00Z' };
+      const renal = clone(draft.clcr);
+      if (cause === 'late renal edit') h.win.energyDefaultPlanPal = () => { renal.inputs.Scr = '0.99'; return 1.6; };
+      if (cause === 'different weight') h.inputs.get('weight').value = '48';
+      if (cause === 'changed result') renal.inputs.Scr = '1';
+      if (cause === 'new time') renal.savedAtISO = '2026-10-31T11:32:00Z';
+      if (cause === 'extra field') renal.inputs.additional = '1';
+      h.persistence.readClcrSession = () => {
+        if (cause === 'error') throw new Error('Fikcyjny błąd odczytu');
+        return cause === 'missing' ? null : clone(renal);
+      };
+      h.host.VildaShell.confirmsDocproDraft = (win, payload) => {
+        if (cause === 'different account') h.switchAccount();
+        if (cause === 'changed draft') h.setSession({ ...draft, clcr: null });
+        return cause !== 'no proof' && win === h.win && payload === JSON.stringify(draft);
+      };
+      h.setSession(draft);
+      await h.finishBoot();
+      expect(h.readVisit()).toEqual(cause === 'same' || cause === 'manual intake' ? h.visit : null);
+      expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
+      expect(h.initialApply).not.toHaveBeenCalled();
+      expect(h.win.crypto.randomUUID).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['same', 'changed control', 'new property', 'changed time', 'other visit', 'changed session'])(
+    'the previous Klirens writer must still match both stored copies and all live fields (%s)', async cause => {
+      const h = anonymousShell('klirens');
+      const shell = h.host.VildaShell;
+      const ticket = shell.captureSessionWriter(h.win);
+      const draft = clone(h.session);
+      draft.plan.palFactor = 1.6;
+      draft.intake.pal = '1.8';
+      draft.clcr = { version: 2, inputs: { Scr: '0.7' }, savedAtISO: '2026-10-31T11:30:00Z' };
+      const live = { ...clone(draft.clcr), savedAtISO: '2026-10-31T11:31:00Z' };
+      const separate = clone(draft.clcr);
+      h.inputs.set('clcrForm', {});
+      h.win.VildaClcrSessionRuntime = { captureCurrentSessionReadOnly: () => clone(live) };
+      h.persistence.readClcrSession = () => clone(separate);
+      shell.confirmsRenalDraft = () => true;
+      h.setSession(draft);
+      await h.finishBoot();
+      expect(h.readVisit()).toEqual(h.visit);
+      expect(h.api.saveMainSessionNow({ force: true })).toBe(true);
+      const stored = h.persistence.readMainSession();
+      expect(stored).toMatchObject({ visit: h.visit, clcr: draft.clcr });
+      h.frame.hidden = true;
+      shell.captureSessionWriter = () => null;
+      shell.isSessionWriterCurrent = () => false;
+      if (cause === 'changed control') live.inputs.Scr = '1.7';
+      if (cause === 'new property') live.inputs.additional = '1';
+      if (cause === 'changed time') separate.savedAtISO = live.savedAtISO;
+      if (cause === 'other visit') h.context.load({ visit: { ...h.visit, visitId: 'c1e2aea8-7e35-49be-b691-beda603793dc' } });
+      if (cause === 'changed session') h.setSession({ ...stored, clcr: null });
+      h.persistence.writeMainSession.mockClear();
+      expect(h.api.confirmedDraftSource(JSON.stringify(stored), 'fictional-account')).toBe(cause === 'same' ? ticket : null);
+      expect(h.win.VildaPanelPacjent.canWriteSession()).toBe(false);
+      expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
+    },
+  );
+
   it.each(['current', 'replaced'])('the first write after retaining a shell draft requires the original visit (%s)', async cause => {
     const h = anonymousShell();
     h.inputs.set('intakePal', { id: 'intakePal', value: '1.6', tagName: 'SELECT' });
