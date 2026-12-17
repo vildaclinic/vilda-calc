@@ -154,6 +154,7 @@ describe('Siatka kafelków (vilda_auth_ui.css)', () => {
     expect(blok).toContain('grid-auto-rows: 1fr');
     expect(blok).not.toContain('auto-fit');
     expect(css.match(/\.vilda-patient-stats-grid>\.vilda-patient-stat \{\s*min-height: 124px\s*\}/g),
-      'jedna minimalna wysokość dla komputera i telefonu').toHaveLength(1);
+      'wspólna bazowa wysokość kafelków').toHaveLength(1);
+    expect(css).toMatch(/@media\(max-width:420px\)\s*\{\s*\.vilda-patient-stats-grid>\.vilda-patient-stat \{\s*min-height: max\(144px,9rem\)/);
   });
 });

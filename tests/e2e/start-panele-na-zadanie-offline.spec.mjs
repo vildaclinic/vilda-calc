@@ -20,7 +20,7 @@ function embeddedDocument(request, origin) {
   return url.origin === origin && url.searchParams.get('embedded') === '1' ? url.pathname : null;
 }
 
-test('Start nie pobiera paneli w tle, Terminarz i Jednostki po raz pierwszy działają offline', async ({ page, context, deployment }) => {
+test('Oszczędzanie danych: Start nie pobiera paneli w tle, Terminarz i Jednostki po raz pierwszy działają offline', async ({ page, context, deployment }) => {
   test.setTimeout(120_000);
   const origin = new URL(deployment.url).origin;
   await page.goto('/tests/fixtures/service-worker-runner.html');
@@ -34,9 +34,18 @@ test('Start nie pobiera paneli w tle, Terminarz i Jednostki po raz pierwszy dzia
     const document = embeddedDocument(request, origin);
     if (document) documents.push(document);
   });
+  // Zwykły Start celowo przygotowuje Lab po 2,5 s bezczynności (#1206).
+  // Sprawdzamy pierwsze otwarcie offline bez wstępnego wczytania ramek.
+  // Zwykłą sieć obejmują powloka-{lab,docpro}-bezczynny-start-mobile.
+  await page.addInitScript(() => {
+    if (window === window.top) {
+      Object.defineProperty(navigator.connection, 'saveData', { configurable: true, value: true });
+    }
+  });
   const start = await createFictionalAccount(page, { shell: true, waitForAccountReadyBeforeReload: true });
   await expect.poll(() => page.evaluate(() => new URL(navigator.serviceWorker.controller.scriptURL).pathname))
     .toBe('/service-worker-kalorii.js');
+  expect(await page.evaluate(() => navigator.connection.saveData)).toBe(true);
   // Let a speculative slot queued by Start's load run before checking requests.
   await page.evaluate(() => new Promise(resolve => {
     requestIdleCallback(() => { resolve(); }, { timeout: 6500 });

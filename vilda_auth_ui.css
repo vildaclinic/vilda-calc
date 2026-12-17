@@ -1474,6 +1474,23 @@ select.vilda-auth-input {
   }
 }
 
+/* W dwóch wąskich kolumnach opis tempa potrzebuje dodatkowej linii.
+   Daj obu sekcjom to samo minimum, bez obcinania dłuższych opisów. */
+@media(max-width:420px) {
+  .vilda-patient-stats-grid>.vilda-patient-stat {
+    min-height: max(144px,9rem);
+    padding-inline: var(--space-8px);
+    overflow-wrap: anywhere
+  }
+}
+
+@media(max-width:350px) {
+  /* W najmniejszej kolumnie także wartość z jednostką zajmuje dwa wiersze. */
+  .vilda-patient-stats-grid>.vilda-patient-stat {
+    min-height: max(164px,9rem)
+  }
+}
+
 @media(max-width:520px) {
   .vilda-auth-overlay {
     padding: 32px var(--space-18px) 28px

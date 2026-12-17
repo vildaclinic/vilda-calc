@@ -136,13 +136,14 @@ function scenariuszeKonta() {
       await bramka;
       await route.continue();
     });
-    const klik = kliknijKonto(page, false, true);
     try {
+      // Limit na żądanie dotyczy czasu po kliknięciu, bez otwierania
+      // szuflady telefonu. Odpowiedź nadal czeka na zwolnienie bramki.
+      await kliknijKonto(page, false, true);
       await expect.poll(() => odczytSettings,
         { message: 'odpowiedź dokumentu Ustawień oczekuje, gdy menu wysyła cel konta' }).toBe(true);
     }
     finally { zwolnij(); }
-    await klik;
     await expect(page).toHaveURL(/\/app\.html#\/ustawienia$/);
     await sekcjaKonta(await ramka(page, 'Ustawienia'));
     await nawigacja(page, 'homa-ir.html');

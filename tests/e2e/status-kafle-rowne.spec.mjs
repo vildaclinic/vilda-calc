@@ -154,12 +154,24 @@ test.describe('Status Karty pacjenta — kafelki jednego rozmiaru (telefon)', ()
 
   test('dwie kolumny, kafelki obu sekcji tej samej szerokości i wysokości', async ({ page }) => {
     await otworzKarte(page);
-    const sekcje = await wymiary(page);
-    const { wszystkie, szerokosci, wysokosci } = jedenRozmiar(sekcje);
-    expect(await liczbaKolumn(page)).toEqual([2, 2]);
-    expect(szerokosci, `jedna szerokość: ${JSON.stringify(wszystkie)}`).toHaveLength(1);
-    expect(wysokosci, `jedna wysokość: ${JSON.stringify(wszystkie)}`).toHaveLength(1);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-      'bez przewijania w bok').toBe(true);
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [390, 320, 360, 430]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const scale of [100, 125]) {
+        await page.evaluate(percent => { document.documentElement.style.fontSize = percent + '%'; }, scale);
+        const sekcje = await wymiary(page);
+        const { wszystkie, szerokosci, wysokosci } = jedenRozmiar(sekcje);
+        const opis = width + ' px, ' + scale + '%';
+        expect(await liczbaKolumn(page), opis).toEqual([2, 2]);
+        expect(szerokosci, opis + ' jedna szerokość ' + JSON.stringify(wszystkie)).toHaveLength(1);
+        expect(wysokosci, opis + ' jedna wysokość ' + JSON.stringify(wszystkie)).toHaveLength(1);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+          opis + ' bez przewijania w bok').toBe(true);
+        const tiles = page.locator('.vilda-patient-stats-grid:visible > .vilda-patient-stat');
+        expect(await tiles.evaluateAll(elements => elements.every(el =>
+          el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)),
+        opis + ' tekst mieści się w kafelkach').toBe(true);
+      }
+    }
   });
 });

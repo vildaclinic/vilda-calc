@@ -36,11 +36,11 @@ function projectDock(nodes, initiallyHidden = false) {
   return classes.has('vilda-pane-modal-open');
 }
 
-function overlay({ preview = false, parent = null, bottom = 844, height = bottom, tagName, open, css = {} } = {}) {
+function overlay({ preview = false, parent = null, bottom = 844, height = bottom, width = 390, id, tagName, open, css = {} } = {}) {
   return {
-    tagName, open,
+    id, tagName, open,
     css: { position: 'fixed', display: 'block', visibility: 'visible', opacity: '1', ...css },
-    getBoundingClientRect: () => ({ width: 390, height, bottom }),
+    getBoundingClientRect: () => ({ width, height, bottom }),
     closest: selector => selector === '.vilda-lab-point-preview' && (preview || parent?.closest(selector)) ? {} : null,
   };
 }
@@ -67,6 +67,13 @@ describe('P-MODALE: readonly result preview keeps shell navigation available', (
 describe('P-MODALE: powłoka chowa dock, gdy modal z iframe\'a sięga pod dock', () => {
   it('hides the dock for an open native dialog in a clipped iframe, also during its first transparent animation frame', () => {
     expect(projectDock([overlay({ height: 220, tagName: 'DIALOG', open: true, css: { opacity: '0' } })])).toBe(true);
+  });
+  it('hides the dock during the first narrow frame of full lab details, but not after closing', () => {
+    const details = { tagName: 'DIALOG', id: 'labResultDetailsDialog', width: 310, open: true };
+    expect(projectDock([overlay({ ...details, css: { opacity: '0' } })])).toBe(true);
+    expect(projectDock([overlay({ ...details, open: false })], true)).toBe(false);
+    expect(projectDock([overlay({ ...details, css: { display: 'none' } })], true)).toBe(false);
+    expect(projectDock([overlay({ ...details, id: 'small-dialog' })])).toBe(false);
   });
   it('keeps the dock for a closed native dialog or a small non-modal panel', () => {
     expect(projectDock([overlay({ height: 220, tagName: 'DIALOG', open: false })])).toBe(false);
