@@ -1,5 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { EMPTY, GH, LINE, MANY, MENU, MENU_BUTTON, ONE, ROOT, SWITCHER, openTreatment, switchTabs } from '../support/leczenie-wariant-a.mjs';
+import { EMPTY, GH, LINE, MANY, MENU, MENU_BUTTON, ONE, ROOT, SWITCHER, expectGhTiles, openTreatment, switchTabs } from '../support/leczenie-wariant-a.mjs';
 
 // P-LECZENIE-WARIANT-A na telefonie (plansza „Telefon A”): chip rozpoznania bez daty i „⋯” w jednym wierszu,
 // przełącznik leczeń w jednym przewijanym rzędzie, menu w granicach ekranu, kafel GH na pierwszym ekranie.
@@ -25,6 +25,8 @@ test('telefon, jedno rozpoznanie i rhGH: chip bez daty i „⋯” w jednym wier
   const iframe = await page.locator('iframe.app-pane:not([hidden])').boundingBox().catch(() => null);
   const top = (await frame.locator(GH).boundingBox()).y + (iframe ? iframe.y : 0);
   expect(top).toBeLessThan(page.viewportSize().height - 150);
+  await expectGhTiles(frame, true);
+  expect(await noSideScroll(frame)).toBe(true);
 });
 
 test('telefon, kilka leczeń: przełącznik w jednym rzędzie, menu „⋯” w granicach ekranu', async ({ page }) => {

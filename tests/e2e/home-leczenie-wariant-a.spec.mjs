@@ -1,7 +1,7 @@
 import { expect, test } from '../support/test-czas.mjs';
 import {
   DETAIL, EMPTY, GH, LINE, MANY, MENU, MENU_BUTTON, NATIVE, OBESITY_ONLY, ONE, ROOT, SWITCHER, TWO_CLOSED,
-  controlsAbove, ghTab, menuItems, openTreatment, showCardTab, switchTabs,
+  controlsAbove, expectGhTiles, ghTab, menuItems, openTreatment, showCardTab, switchTabs,
 } from '../support/leczenie-wariant-a.mjs';
 
 // P-LECZENIE-WARIANT-A (makieta „Wariant A”, wybór właściciela 2026-12-10): zakładka „Leczenie” Karty pacjenta w Gabinecie.
@@ -35,6 +35,7 @@ test('jedno rozpoznanie i rhGH: linia rozpoznania z „⋯”, bez kafli „Prze
   expect(await controlsAbove(frame, GH)).toEqual(['Rozpoznanie E23.0 — Niedoczynność przysadki, 19.10.2026 — szczegóły', 'Działania: rozpoznania i leczenie']);
   const gap = await frame.evaluate(({ ROOT, GH }) => document.querySelector(GH).getBoundingClientRect().top - document.querySelector(ROOT).getBoundingClientRect().top, { ROOT, GH });
   expect(gap).toBeLessThan(110);
+  await expectGhTiles(frame, false);
 });
 
 test('menu „⋯”: pozycje, klawiatura, Escape i klik obok; chip i pozycja menu otwierają okno rozpoznania', async ({ page }) => {

@@ -30,8 +30,7 @@
   var PROG_CM_ROK = 2;        // B.64, kryteria wylaczenia
   var OKNO_PROGRAMU_LAT = 0.5; // B.64, monitorowanie co 180 dni
 
-  var ZASTRZEZENIE = 'To kryterium programu, nie ocena kliniczna; o wyłączeniu decyduje '
-    + 'Zespół Koordynacyjny ds. Stosowania Hormonu Wzrostu.';
+  var ZASTRZEZENIE = 'To kryterium programu, nie ocena kliniczna.';
 
   function num(x) {
     var v = typeof x === 'string' ? parseFloat(String(x).replace(',', '.')) : x;
