@@ -50,6 +50,28 @@ async function setup() {
     setHead:value => { head=value; },blob:() => bytes,head:() => head};
 }
 describe('verified full-state transport',() => {
+  it.each([false,true])('rejects a late V4 read after sync is disabled, then permits an explicit download (poll %s)',async poll=>{
+    const d=await setup();
+    const head=await d.publish(1,['remote']);
+    let enabled=true;
+    const fetch=d.window.fetch;
+    d.window.fetch=async (...args)=>{
+      const result=await fetch(...args);
+      if (new URL(args[0]).pathname.endsWith('/blob')) enabled=false;
+      return result;
+    };
+    const options={automaticPullCurrent:()=>enabled};
+    if (poll) options.personalEpochPoll=()=>true;
+    await expect(d.sync.syncPull(options)).rejects.toMatchObject({code:'SESSION_CHANGED'});
+    expect(enabled).toBe(false);
+    expect(d.vault.mergeSyncPayload).not.toHaveBeenCalled();
+    expect(d.saved().applied).toBeNull();
+    expect(d.local()).toEqual(['local']);
+    await expect(d.sync.syncPull()).resolves.toMatchObject({action:'merged'});
+    expect(d.saved().applied).toEqual({...head,recoveryRecipients:[]});
+    expect(d.local()).toEqual(['local','remote']);
+  });
+
   it('pairs overlapping publications with their own outcome before either can acquire the Web Lock',async()=>{
     vi.useFakeTimers();
     try {

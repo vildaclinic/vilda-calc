@@ -360,3 +360,59 @@ test('inne konto w tej przeglądarce: pytanie z etapu 1 zamiast samego pobierani
   }, [pierwszy, HASLO]);
   expect(kartyPierwszego).toEqual({ userId: pierwszy, karty: [] });
 });
+
+for (const etap of ['status', 'blob']) {
+  test(`wyłączenie w trakcie pobierania w tle zatrzymuje synchronizację po odpowiedzi /${etap}`, async ({ page, context }) => {
+    await zaakceptujRegulamin(context);
+    const opcje = { statusBloba: 503 };
+    const { zadania, userId } = await kontoZDanymiWChmurze(page, context, opcje);
+    await przeladuj(page);
+    await expect(naglowek(page, 'Nie udało się pobrać danych')).toBeVisible({ timeout: 15_000 });
+    await okno(page).getByRole('button', { name: 'Pobierz później' }).click();
+    await expect(przypomnienie(page)).toBeVisible();
+    expect(await przelacznik(page)).toBe('true');
+
+    // Powrót do okna uruchamia normalne pobranie w tle. Zatrzymujemy na serwerze
+    // odpowiedź na żądanie wysłane jeszcze przy włączonej synchronizacji.
+    const odpowiedz = zawor();
+    let oczekuje = false;
+    await page.route(`**/slots/*/${etap}`, async route => {
+      if (route.request().method() === 'GET') {
+        oczekuje = true;
+        await odpowiedz.czekaj();
+      }
+      await route.fallback();
+    });
+    const blokadaPobrania = () => page.evaluate(async () => {
+      const { held, pending } = await navigator.locks.query();
+      return [...held, ...pending].some(lock => lock.name.startsWith('vilda-legacy-full:'));
+    });
+    const przed = bloby(zadania);
+    try {
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await expect.poll(() => oczekuje, { timeout: 15_000 }).toBe(true);
+      expect(await blokadaPobrania()).toBe(true);
+      const panel = page.frames().find(f => f !== page.mainFrame() && /embedded=1/.test(f.url()));
+      expect(panel).toBeTruthy();
+      await panel.evaluate(k => localStorage.setItem(k, 'false'), PRZELACZNIK);
+      await expect(przypomnienie(page)).toBeHidden();
+      expect(await znaczniki(page)).toBe(0);
+      expect(await przelacznik(page)).toBe('false');
+      opcje.statusBloba = null;
+    } finally {
+      odpowiedz.otworz();
+    }
+
+    // Atrapa rejestruje żądanie po route.fallback(). Wariant /blob ma więc
+    // jeden dodatkowy GET sprzed wyłączenia. Odpowiedź zawiera prawdziwą
+    // zaszyfrowaną kopię trzech fikcyjnych kart, których nie wolno już scalić.
+    await expect.poll(blokadaPobrania, { timeout: 15_000 }).toBe(false);
+    expect(bloby(zadania)).toBe(przed + (etap === 'blob' ? 1 : 0));
+    expect(await czekajaceNaPierwsze(page)).toBe(0);
+    expect(await page.evaluate(() => window.VildaVault.getCurrentUser().userId)).toBe(userId);
+    expect(await page.evaluate(() => window.VildaVault.listPatients())).toEqual([]);
+    expect(await przelacznik(page)).toBe('false');
+    await expect(okno(page)).toBeHidden();
+    await expect(przypomnienie(page)).toBeHidden();
+  });
+}

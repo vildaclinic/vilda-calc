@@ -548,7 +548,10 @@ describe('vilda_sync_integration.js: pullForNewDevice — bez równoległego pob
     tlo.resolve({ action: 'merged' });
     await vi.advanceTimersByTimeAsync(300);
     expect(syncPull, 'po nim — własne pobranie').toHaveBeenCalledTimes(2);
-    expect(syncPull.mock.calls[0], 'pobranie w tle — zwykłe').toEqual([]);
+    expect(syncPull.mock.calls[0], 'pobranie w tle sprawdza aktualność zgody').toEqual([
+      { automaticPullCurrent: expect.any(Function) },
+    ]);
+    expect(syncPull.mock.calls[0][0].automaticPullCurrent()).toBe(true);
     expect(syncPull.mock.calls[1], 'pierwsze pobranie prosi vilda_sync.js o wyłączność').toEqual([{ pierwszePobranie: true }]);
 
     await vi.advanceTimersByTimeAsync(25_000);
