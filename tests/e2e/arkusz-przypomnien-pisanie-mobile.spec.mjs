@@ -88,13 +88,10 @@ const stanPola = (start) => start.evaluate(() => ({
   nazwisko: document.getElementById('lastName').value
 }));
 
-async function dotknijNazwiska(page, start) {
-  const p = await start.evaluate(() => {
-    const r = document.getElementById('lastName').getBoundingClientRect();
-    const f = window.frameElement.getBoundingClientRect();
-    return { x: Math.round(f.left + r.left + r.width / 2), y: Math.round(f.top + r.top + r.height / 2) };
-  });
-  await page.touchscreen.tap(p.x, p.y);
+async function dotknijNazwiska(start) {
+  // Po odblokowaniu sejfu formularz ma już wymiary, ale Start może go
+  // jeszcze zasłaniać. Dotykamy widocznego pola we właściwej ramce.
+  await start.locator('#lastName').tap();
   await expect.poll(() => start.evaluate(() => document.activeElement && document.activeElement.id)).toBe('lastName');
 }
 
@@ -107,7 +104,7 @@ test('pierwsze uruchomienie dnia: arkusz nie otwiera się po pisaniu; dzwonek ot
     && typeof f.contentWindow?.VildaAuthUI?.maybeShowReminders === 'function' && f.contentWindow?.VildaVault?.isUnlocked()), null, { timeout: 30000 });
   await page.evaluate(() => window.VildaShell.navigate('start'));
   await expect(page.locator('iframe.app-pane[title="Terminarz"][hidden]')).toBeAttached();
-  await dotknijNazwiska(page, start);
+  await dotknijNazwiska(start);
   await page.keyboard.type('Fik');
   await expect.poll(async () => (await stanPola(start)).lista).toBe('block');
   // Arkusz próbuje wejść w trakcie pisania — przed zmianą wchodził od razu.
@@ -139,7 +136,7 @@ test('pierwsze uruchomienie dnia: arkusz nie otwiera się po pisaniu; dzwonek ot
 test('arkusz otwarty w trakcie pisania (dzwoneczek, wywołanie wymuszone) zamyka podpowiedź i zdejmuje fokus z pola', async ({ page }) => {
   test.setTimeout(150_000);
   const start = await przygotuj(page);
-  await dotknijNazwiska(page, start);
+  await dotknijNazwiska(start);
   await page.keyboard.type('Fik');
   await expect.poll(async () => (await stanPola(start)).lista).toBe('block');
 

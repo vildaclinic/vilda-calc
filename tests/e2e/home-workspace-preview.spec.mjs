@@ -265,13 +265,19 @@ test('preview workspace: native nodes, calculations, history, clipboard and guar
   await expect(history).toBeHidden();
   expect(await page.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.a)).toEqual(saved);
   expect(await collect(page)).toEqual(before);
-  await page.locator('#metabolicSummaryBtn').click();
+  // At 390px the WebKit driver can keep scrolling between pointerdown
+  // and pointerup after History. Bring the button into view before each
+  // real click. Verify that one click produces exactly one clipboard write.
+  const copySummary = page.locator('#metabolicSummaryBtn');
+  await copySummary.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await copySummary.click();
   await expect.poll(() => page.evaluate(() => window.__homeCopiedSummaries.length)).toBe(1);
   const copied = await page.evaluate(() => window.__homeCopiedSummaries[0]);
   expect(copied).toContain('BMI:');
   await page.getByRole('tab', { name: 'Siatka centylowa', exact: true }).click();
   await expect(page.locator('#vildaSummaryChartPanel svg.vilda-centile-live-preview')).toBeVisible();
-  await page.locator('#metabolicSummaryBtn').click();
+  await copySummary.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await copySummary.click();
   await expect.poll(() => page.evaluate(() => window.__homeCopiedSummaries.length)).toBe(2);
   expect(await page.evaluate(() => window.__homeCopiedSummaries[1])).toBe(copied);
   expect(await collect(page)).toEqual(before);
