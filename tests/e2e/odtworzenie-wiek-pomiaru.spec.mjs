@@ -338,6 +338,7 @@ test('ponowny zapis odtworzonej wizyty w tym samym miesiącu nie przesuwa doby p
   const pid = await zapiszPacjenta(page, { lastName: 'Fikcyjna', firstName: 'Testowa', sex: 'F', dobInput: '01-06-2026', height: '51', weight: '3.6' });
   const wizyta = await stan(page, pomiar);
   expect([wizyta.tygodnie, wizyta.dokladny.days]).toEqual(['1', 10]);
+  expect(wizyta.centyle).toBe('Waga: 54 centyl Wzrost: 58 centyl');
 
   await page.evaluate(() => window.clearAllData());
   await page.clock.setSystemTime(new Date('2026-06-26T10:00:00Z'));
@@ -355,7 +356,16 @@ test('ponowny zapis odtworzonej wizyty w tym samym miesiącu nie przesuwa doby p
   expect(await page.evaluate(() => [window.lastLoadedData.user.measuredAtISO, window.lastLoadedData.user.ageWeeks])).toEqual(['2026-06-11', 1]);
 
   await page.reload({ waitUntil: 'load' });
-  await gotowa(page);
+  // Free montuje formularz po odblokowaniu. Samo pojawienie się wieku
+  // nie oznacza jeszcze, że zakończyło się odtwarzanie całej wizyty.
+  await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaGrowthMode?.free()
+    && !document.documentElement.classList.contains('vilda-auth-locked')
+    && typeof window.saveUserData === 'function' && window.VildaDobAge && window.VildaDataImportExport);
+  expect(await page.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled()))
+    .toMatchObject({ ready: true });
+  await page.waitForFunction(() => !window.VildaDobAge.restorePending() &&
+    window.VildaSaveStatusIndicator.getCurrentDecision().ready);
+  await expect(page.locator('#results')).toContainText('Wzrost: 58 centyl');
   expect(await stan(page, pomiar)).toMatchObject({ tygodnie: '1', dokladny: wizyta.dokladny, centyle: wizyta.centyle });
 
   // Kolejna wizyta w karcie: ten sam zapis odtworzony jeszcze raz
