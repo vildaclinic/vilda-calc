@@ -211,6 +211,13 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     przed scaleniem. Najpierw potwierdź nową wersję dla tego samego konta i sesji.
     Przerwij pobieranie przy niezgodności danych lub zmianie konta. Nie powtarzaj
     zapisu ani scalania.
+32. **Siatka wzrostu przy zapisie (2026-12-17).** Gdy wybrane źródło różni się
+    od źródła w rozpoznanym zapisie wejść obliczenia, odśwież wynik w formularzu
+    tej samej osoby i wizyty. Jeżeli nie można potwierdzić zgodności, wstrzymaj
+    zapis. Nie utożsamiaj źródła wybranego z siatką zastępczą dla danego wieku.
+    Przy pierwszym zapisie nowej wizyty sprawdź też, czy ochrona historii nie
+    podmieniła bieżących obliczeń na obliczenia dla innej siatki lub pomiaru.
+    Odczyt dawnej wizyty nie zmienia jej treści ani wersji w sejfie.
 
 ## 3. Reguły do brania pod uwagę
 

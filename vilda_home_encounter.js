@@ -1166,7 +1166,7 @@
       if (!menu && api.getSaveReadiness().ready) {
         const pending = {};
         if (api.prepareWorkingVisitIntake(patientId, scope.visitId, pending) === false) {
-          let message = 'Nie udało się potwierdzić historii pomiarów. Sprawdź dane wizyty i zapisz ponownie.';
+          let message = pending.message || 'Nie udało się potwierdzić historii pomiarów. Sprawdź dane wizyty i zapisz ponownie.';
           if (pending.current) {
             const problem = await waitForDocProMeasurements(source, pending, currentWriter);
             if (!currentWriter()) return false;
@@ -1470,6 +1470,8 @@
   function read(visit) {
     const form = w.VildaDataImportExport;
     if (!form.getSaveReadiness().ready) throw new Error('Poczekaj na zakończenie wczytywania formularza.');
+    const problem = form.prepareWorkingGrowthSource?.();
+    if (problem) throw new Error(problem);
     const payload = form.captureCurrentUserDataReadOnly();
     const imported = form.isCurrentAnonymousFile?.() === true;
     // A typed birth date belongs to this intake; one loaded from a chart does not.

@@ -102,6 +102,89 @@ describe('DocPro autosave and explicit Save share one confirmed working visit', 
     return { h, source };
   }
 
+  function growthForm() {
+    const { h, source } = openVisit();
+    const radio = { value: 'OLAF', checked: true };
+    const fingerprint = grid => `M~13~0~158~49~~165~180~~~~${grid}~{}~144/151.00/41.00/~{}`;
+    loadBrowserScript('vilda_advanced_growth.js', h.win);
+    h.fields.set('advMeasurements', h.field('advMeasurements'));
+    h.win.document.querySelector = selector => selector === 'input[name="dataSource"]:checked' ? radio : null;
+    h.win.document.querySelectorAll = selector => selector === 'input[name="dataSource"]' ? [radio] : [];
+    h.win.advancedGrowthData = { ...clone(source.advanced.data), calculationFingerprint: fingerprint('WHO') };
+    h.win.VildaAdvancedGrowth = { ...h.win.VildaAdvancedGrowth, advGrowthPredictionsMatchCurrentInput: () => true };
+    h.win.calculateGrowthAdvanced = vi.fn(() => { h.win.advancedGrowthData.calculationFingerprint = fingerprint('OLAF'); });
+    return { h, source, radio, fingerprint };
+  }
+
+  it.each(['patient', 'session', 'visit', 'source'])('blocks the draft when the %s changes during re-evaluation', key => {
+    const { h, radio } = growthForm();
+    const before = h.main();
+    const calculate = h.win.calculateGrowthAdvanced;
+    h.win.calculateGrowthAdvanced = () => {
+      calculate();
+      if (key === 'patient') h.storage.set('vildaCurrentPatientId', otherPatient);
+      if (key === 'session') h.rotateSession();
+      if (key === 'visit') h.win.VildaVisitContext.beginNew({ patientId: PID, clinicalDateISO: '2026-06-17' });
+      if (key === 'source') radio.value = 'WHO';
+    };
+    expect(h.write()).toBe(false);
+    expect(calculate).toHaveBeenCalledOnce();
+    expect(h.main()).toEqual(before);
+    expect(h.snapshots()).toEqual([]);
+  });
+
+  it('does not recalculate for another patient or another visit when leaving for a different pane', () => {
+    const { h, source } = growthForm();
+    expect(h.api.prepareWorkingVisitIntake(otherPatient, source.visit.visitId)).toBe(false);
+    expect(h.api.captureLabVisitDraft(PID, otherVisit)).toBeNull();
+    expect(h.win.calculateGrowthAdvanced).not.toHaveBeenCalled();
+    expect(h.snapshots()).toEqual([]);
+  });
+
+  it('rejects a conflicting detached submission instead of recalculating it from the visible pane', async () => {
+    const { h } = growthForm();
+    const payload = h.api.captureCurrentUserDataReadOnly();
+    expect(payload.zscore.dataSource).toBe('OLAF');
+    expect(payload.advanced.data.calculationFingerprint).toContain('~WHO~');
+    await h.api.saveUserDataWithReceipt({ collectUserData: () => payload });
+    expect(h.win.calculateGrowthAdvanced).not.toHaveBeenCalled();
+    expect(h.vault.savePatient).not.toHaveBeenCalled();
+  });
+
+  it('carries an untouched historical block through a calculator without the growth editor', async () => {
+    const source = record();
+    source.zscore = { dataSource: 'OLAF' };
+    source.advanced.data.calculationFingerprint = 'M~13~0~158~46~~165~180~~~~WHO~{}~144/151.00/41.00/~{}';
+    const h = environment(source);
+    // The old application already wrote this exact visit, including the measurements.
+    expect(h.write()).toBe(true);
+    expect(h.main().user).toMatchObject({ height: 158, weight: 46 });
+    loadBrowserScript('vilda_advanced_growth.js', h.win);
+    h.win.calculateGrowthAdvanced = vi.fn();
+    const initial = h.main().advanced.data;
+    expect(initial).toMatchObject(source.advanced.data);
+    expect(h.write()).toBe(true);
+    expect(h.main().advanced.data).toEqual(initial);
+    expect(h.main().zscore.dataSource).toBe('OLAF');
+    expect(await h.save()).toMatchObject({ saved: true });
+    expect(h.snapshots()[0].advanced.data).toEqual(initial);
+    h.fields.get('height').value = '155';
+    expect(h.write()).toBe(false);
+    expect(await h.save()).toMatchObject({ saved: false });
+    expect(h.snapshots()).toHaveLength(1);
+    expect(h.win.calculateGrowthAdvanced).not.toHaveBeenCalled();
+  });
+
+  it('keeps a legacy or medically substituted source without recalculating or rejecting the draft', () => {
+    const { h, fingerprint } = growthForm();
+    for (const value of [undefined, 'legacy', fingerprint('OLAF')]) {
+      Object.assign(h.win.advancedGrowthData, { calculationFingerprint: value, adultHeightLMS: { siatka: 'PALCZEWSKA' } });
+      expect(h.write()).toBe(true);
+      expect(h.main().advanced.data.adultHeightLMS.siatka).toBe('PALCZEWSKA');
+    }
+    expect(h.win.calculateGrowthAdvanced).not.toHaveBeenCalled();
+  });
+
   it('keeps hidden data and an edited weight together for the original patient and visit', async () => {
     const { h, source } = openVisit();
     expect(h.write()).toBe(true);

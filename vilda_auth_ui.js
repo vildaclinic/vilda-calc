@@ -7861,8 +7861,9 @@ function SearchCurrent(){return GdMoznaWyswietlic(SearchRead)&&remReadCurrent(Se
     error.textContent = '';
     try {
       await picker.persistDiagnosis(pendingDiagnosis);
-      if (home.current()) home.finish(pendingDiagnosis.patientId);
+      home.finish(pendingDiagnosis.patientId);
     } catch {
+      if (i.VildaProAccess?.isRenewing?.()) await home.waitForRenewal();
       if (!home.current()) return;
       typeLine.inert = grid.inert = true;
       submit.textContent = 'Ponów zapis rozpoznania';
@@ -7887,12 +7888,16 @@ function SearchCurrent(){return GdMoznaWyswietlic(SearchRead)&&remReadCurrent(Se
         const dateISO = [now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
         const bytes = i.crypto.getRandomValues(new Uint8Array(16));
         const id = 'tmt-' + Array.from(bytes,byte => byte.toString(16).padStart(2,'0')).join('');
+        // The patient may already be committed when access is rechecked.
+        // Resume only the diagnosis, with the original identity and date.
         const saved = await vault.savePatient(patient,{dedup:false});
+        if (i.VildaProAccess?.isRenewing?.()) await home.waitForRenewal();
         if (!home.current()) return;
         if (!saved?.patientId) throw new Error('Nie potwierdzono utworzenia kartoteki.');
         pendingDiagnosis = {vault,patientId:saved.patientId,diagnosis:selection,id,dateISO,isCurrent:home.current};
         await savePendingDiagnosis();
       } catch {
+        if (i.VildaProAccess?.isRenewing?.()) await home.waitForRenewal();
         if (!home.current()) return;
         error.textContent = 'Nie udało się dodać pacjenta. Spróbuj ponownie.';
         submit.disabled = false;
@@ -7958,12 +7963,13 @@ function showGabinetNewPatient(options) {
   function current() {
     return active && root?.isConnected && remReadCurrent(owner) && i.VildaProAccess?.hasAccess() && (!options.isCurrent || options.isCurrent());
   }
-  function finish(id) {
+  async function finish(id) {
+    if (i.VildaProAccess?.isRenewing?.()) await options.waitForRenewal();
     if (!current()) return;
     if (id) options.onPatient?.(id);
     else options.onReturn?.();
   }
-  const home = {current,finish,host};
+  const home = {current,finish,host,waitForRenewal:options.waitForRenewal};
   root = ss({homeRegistration:home},null,'base');
   if (!root) return false;
   function cleanup() {
@@ -7989,7 +7995,17 @@ jn();var l=n==="ext"?"ext":"base";function d(st,rt){var vt=e("input",Object.assi
       et.preventDefault();(et.shiftKey?last:first)?.focus();
     }
   }
-}vt.addEventListener("mousedown",function(et){if(et.target===vt){if(home)home.closeDuplicate?.();else{dt();H.disabled=!1}}});var Y=e("div",{style:"background:#fff;border-radius:18px;max-width:440px;width:100%;padding:20px;box-shadow:0 24px 60px rgba(0,30,40,.3);max-height:85vh;overflow:auto;"});Y.appendChild(e("h3",{text:"Ten pacjent mo\u017Ce ju\u017C by\u0107 w bazie",style:"margin:0 0 6px;font-size:1.05rem;color:#0f2b33;"})),Y.appendChild(e("p",{text:"W bazie jest ju\u017C pacjent o tym nazwisku. Otw\xF3rz istniej\u0105cego albo utw\xF3rz nowego.",style:"margin:0 0 14px;font-size:.86rem;color:#5b6672;line-height:1.5;"})),st.forEach(function(et){var xt=[];et.dobISO?xt.push("ur. "+(typeof r.formatDobForDisplay=="function"?r.formatDobForDisplay(et.dobISO):et.dobISO)):et.age!=null&&xt.push(et.age+" "+wiekLataMianownik(et.age)),et.sex==="M"?xt.push("ch\u0142opiec"):et.sex==="K"&&xt.push("dziewczynka"),Y.appendChild(e("button",{class:"ve-btn ve-btn-primary",type:"button",style:"width:100%;text-align:left;margin-bottom:8px;",html:"Otw\xF3rz: "+Xa(et.name||"")+(xt.length?'<span style="display:block;font-weight:500;font-size:.74rem;opacity:.92;margin-top:2px;">w bazie \xB7 '+Xa(xt.join(" \xB7 "))+"</span>":""),onclick:function(){dt(),openFromForm(et.patientId)}}))}),Y.appendChild(e("div",{style:"display:flex;gap:8px;margin-top:6px;"},[e("button",{class:"ve-btn ve-btn-ghost",type:"button",text:"Utw\xF3rz nowego",style:"flex:1;",onclick:function(){dt(),rt()}}),e("button",{class:"ve-btn ve-btn-ghost",type:"button",text:"Anuluj",style:"flex:0 0 auto;",onclick:function(){if(home)home.closeDuplicate?.();else{dt();H.disabled=!1}}})])),vt.appendChild(Y),i.document.body.appendChild(vt);try{i.document.addEventListener("keydown",q,!0)}catch{}Gs_x=Gs_przyBlokadzie(function(){dt(),H.disabled=!1});if(home){vt.setAttribute("role","dialog");vt.setAttribute("aria-modal","true");vt.setAttribute("aria-label","Ten pacjent może już być w bazie");home.closeDuplicate=function(){dt();H.disabled=false;if(home.current()){H.form.inert=false;H.focus()}return true};vt.querySelector("button:last-child")?.focus()}}function X(){var st=K();if(!st){W.textContent="Uzupe\u0142nij poprawn\u0105 pe\u0142n\u0105 dat\u0119 urodzenia (DD-MM-RRRR).",w.focus(),H.disabled=!1;return}var rt=(u.value||"").trim(),vt=(h.value||"").trim(),dt=[rt,vt].filter(function(E){return E}).join(" "),q={dobISO:st,sex:v||""};vt&&(q.firstName=vt),rt&&(q.lastName=rt);var Y={name:dt,user:q,timestampISO:new Date().toISOString()},et={},xt=p(z.value);xt!=null&&(et.motherHeight=xt);var St=p(I.value);St!=null&&(et.fatherHeight=St),Object.keys(et).length&&(Y.advanced=et);var Wt={},G=(S.value||"").trim();G&&(Wt.note=G.slice(0,2e3));var nt=(D.value||"").trim();nt&&(Wt.name=nt.slice(0,120));var j=(M.value||"").trim();j&&(Wt.phone=j.slice(0,40)),Object.keys(Wt).length&&(Y.guardian=Wt);H.disabled=!0;if(home?.saveWithDiagnosis?.(Y,r))return;Promise.resolve(r.savePatient(Y,{dedup:!1})).then(function(E){E&&E.patientId?openFromForm(E.patientId):returnFromForm()}).catch(function(E){H.disabled=!1,Z.textContent="Nie uda\u0142o si\u0119 doda\u0107: "+(E&&E.message?E.message:E)})}function lt(){var st=(u.value||"").trim(),rt=(h.value||"").trim(),vt={lastName:st,firstName:rt,sex:v,birthYear:F.value||"",contact:b.value||""};H.disabled=!0,Promise.resolve(r.saveExternalPatient(vt)).then(returnFromForm).catch(function(dt){H.disabled=!1,Z.textContent="Nie uda\u0142o si\u0119 doda\u0107: "+(dt&&dt.message?dt.message:dt)})}function ft(){if(!home||home.current())l==="base"?X():lt()}H.addEventListener("click",function(){if(home&&(!home.current()||home.closeDuplicate))return;if(home?.retryDiagnosis?.())return;var st=(u.value||"").trim(),rt=(h.value||"").trim();if(!st&&!rt){if(home)u.setAttribute("aria-invalid","true");Z.textContent=home?"Wpisz nazwisko lub imię pacjenta.":"Podaj nazwisko.";u.focus();return}if(l==="base"){var vt=K();if(!vt){if(home)w.setAttribute("aria-invalid","true");W.textContent="Uzupe\u0142nij poprawn\u0105 pe\u0142n\u0105 dat\u0119 urodzenia (DD-MM-RRRR).",w.focus();return}}Z.textContent="";var dt=[st,rt].filter(function(q){return q}).join(" ");/* P-SESJA-ZAPISU (przeglad 2, N4): blokada sejfu w czasie wyszukania imiennikow — bez okna duplikatu i bez zapisu (przycisk odblokowany); nowa sesja zaczyna od nowego ekranu. */var Gs_blok=!1,Gs_wyp=Gs_przyBlokadzie(function(){Gs_blok=!0});H.disabled=!0,Promise.resolve(r.findSameNamePatients(dt)).then(function(q){Gs_wyp(),H.disabled=!1;if(Gs_blok||home&&!home.current())return;q&&q.length?A(q,ft):ft()}).catch(function(){Gs_wyp(),H.disabled=!1;if(Gs_blok||home&&!home.current())return;ft()})});if(home){
+}vt.addEventListener("mousedown",function(et){if(et.target===vt){if(home)home.closeDuplicate?.();else{dt();H.disabled=!1}}});var Y=e("div",{style:"background:#fff;border-radius:18px;max-width:440px;width:100%;padding:20px;box-shadow:0 24px 60px rgba(0,30,40,.3);max-height:85vh;overflow:auto;"});Y.appendChild(e("h3",{text:"Ten pacjent mo\u017Ce ju\u017C by\u0107 w bazie",style:"margin:0 0 6px;font-size:1.05rem;color:#0f2b33;"})),Y.appendChild(e("p",{text:"W bazie jest ju\u017C pacjent o tym nazwisku. Otw\xF3rz istniej\u0105cego albo utw\xF3rz nowego.",style:"margin:0 0 14px;font-size:.86rem;color:#5b6672;line-height:1.5;"})),st.forEach(function(et){var xt=[];et.dobISO?xt.push("ur. "+(typeof r.formatDobForDisplay=="function"?r.formatDobForDisplay(et.dobISO):et.dobISO)):et.age!=null&&xt.push(et.age+" "+wiekLataMianownik(et.age)),et.sex==="M"?xt.push("ch\u0142opiec"):et.sex==="K"&&xt.push("dziewczynka"),Y.appendChild(e("button",{class:"ve-btn ve-btn-primary",type:"button",style:"width:100%;text-align:left;margin-bottom:8px;",html:"Otw\xF3rz: "+Xa(et.name||"")+(xt.length?'<span style="display:block;font-weight:500;font-size:.74rem;opacity:.92;margin-top:2px;">w bazie \xB7 '+Xa(xt.join(" \xB7 "))+"</span>":""),onclick:function(){dt(),openFromForm(et.patientId)}}))}),Y.appendChild(e("div",{style:"display:flex;gap:8px;margin-top:6px;"},[e("button",{class:"ve-btn ve-btn-ghost",type:"button",text:"Utw\xF3rz nowego",style:"flex:1;",onclick:function(){dt(),rt()}}),e("button",{class:"ve-btn ve-btn-ghost",type:"button",text:"Anuluj",style:"flex:0 0 auto;",onclick:function(){if(home)home.closeDuplicate?.();else{dt();H.disabled=!1}}})])),vt.appendChild(Y),i.document.body.appendChild(vt);try{i.document.addEventListener("keydown",q,!0)}catch{}Gs_x=Gs_przyBlokadzie(function(){dt(),H.disabled=!1});if(home){vt.setAttribute("role","dialog");vt.setAttribute("aria-modal","true");vt.setAttribute("aria-label","Ten pacjent może już być w bazie");home.closeDuplicate=function(){dt();H.disabled=false;if(home.current()){H.form.inert=false;H.focus()}return true};vt.querySelector("button:last-child")?.focus()}}function X(){var st=K();if(!st){W.textContent="Uzupe\u0142nij poprawn\u0105 pe\u0142n\u0105 dat\u0119 urodzenia (DD-MM-RRRR).",w.focus(),H.disabled=!1;return}var rt=(u.value||"").trim(),vt=(h.value||"").trim(),dt=[rt,vt].filter(function(E){return E}).join(" "),q={dobISO:st,sex:v||""};vt&&(q.firstName=vt),rt&&(q.lastName=rt);var Y={name:dt,user:q,timestampISO:new Date().toISOString()},et={},xt=p(z.value);xt!=null&&(et.motherHeight=xt);var St=p(I.value);St!=null&&(et.fatherHeight=St),Object.keys(et).length&&(Y.advanced=et);var Wt={},G=(S.value||"").trim();G&&(Wt.note=G.slice(0,2e3));var nt=(D.value||"").trim();nt&&(Wt.name=nt.slice(0,120));var j=(M.value||"").trim();j&&(Wt.phone=j.slice(0,40)),Object.keys(Wt).length&&(Y.guardian=Wt);H.disabled=!0;if(home?.saveWithDiagnosis?.(Y,r))return;Promise.resolve(r.savePatient(Y,{dedup:!1})).then(function(E){E&&E.patientId?openFromForm(E.patientId):returnFromForm()}).catch(function(E){H.disabled=!1,Z.textContent="Nie uda\u0142o si\u0119 doda\u0107: "+(E&&E.message?E.message:E)})}function lt(){var st=(u.value||"").trim(),rt=(h.value||"").trim(),vt={lastName:st,firstName:rt,sex:v,birthYear:F.value||"",contact:b.value||""};H.disabled=!0,Promise.resolve(r.saveExternalPatient(vt)).then(returnFromForm).catch(function(dt){H.disabled=!1,Z.textContent="Nie uda\u0142o si\u0119 doda\u0107: "+(dt&&dt.message?dt.message:dt)})}function ft(){if(!home||home.current())l==="base"?X():lt()}H.addEventListener("click",function(){if(home&&(!home.current()||home.closeDuplicate))return;if(home?.retryDiagnosis?.())return;var st=(u.value||"").trim(),rt=(h.value||"").trim();if(!st&&!rt){if(home)u.setAttribute("aria-invalid","true");Z.textContent=home?"Wpisz nazwisko lub imię pacjenta.":"Podaj nazwisko.";u.focus();return}if(l==="base"){var vt=K();if(!vt){if(home)w.setAttribute("aria-invalid","true");W.textContent="Uzupe\u0142nij poprawn\u0105 pe\u0142n\u0105 dat\u0119 urodzenia (DD-MM-RRRR).",w.focus();return}}Z.textContent="";var dt=[st,rt].filter(function(q){return q}).join(" ");/* P-SESJA-ZAPISU (przeglad 2, N4): blokada sejfu w czasie wyszukania imiennikow — bez okna duplikatu i bez zapisu (przycisk odblokowany); nowa sesja zaczyna od nowego ekranu. */var Gs_blok=!1,Gs_wyp=Gs_przyBlokadzie(function(){Gs_blok=!0});H.disabled=!0;
+  async function afterLookup(matches) {
+    if (home && i.VildaProAccess?.isRenewing?.()) await home.waitForRenewal();
+    Gs_wyp();
+    H.disabled = false;
+    if (Gs_blok || (home && !home.current())) return;
+    if (matches?.length) A(matches, ft);
+    else ft();
+  }
+  Promise.resolve(r.findSameNamePatients(dt)).then(afterLookup, () => afterLookup(null));
+});if(home){
   const inline=homeRegistrationForm(home,{last:u,first:h,male:m,female:y,base:ut,external:wt,dob:w,dobError:W,year:F,guardian:D,phone:M,guardianNote:S,contact:b,mother:z,father:I,cancel:V,submit:H,error:Z,
     getSex:()=>v==='K'?'F':v,
     setSex(sex){setRegistrationSex(sex==='F'?'K':sex);}

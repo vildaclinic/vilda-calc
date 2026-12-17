@@ -15436,6 +15436,46 @@ Otwarte (poza planem): precyzja mediany OLAF BMI do 0,1 kg/m² (audyt, znalezisk
 
 *Strażnicy:* `tests/unit/tozsamosc-po-wczytaniu.test.mjs` (14) — reguła blokady na atrapie DOM (bez bazy wolne; baza zgodna → readOnly/disabled/notka; kolejność i wielkość liter bez znaczenia; inne dziecko → bez blokady; zdejmuje tylko własną blokadę; nasłuchy; strona bez pól), identyczność panelu i skryptu na obu stronach, wpisy w SW i rejestrze zależności, kotwice w plikach zminifikowanych (baza po odtworzeniu, brak przycisku przy odtworzeniu sesji, `isTrusted`, wybór „restore" na starcie). `tests/e2e/tozsamosc-po-wczytaniu.spec.mjs` (3) — blokada po wczytaniu na index, po F5 i na docpro (także wczytanie wprost na docpro), brak flagi edycji i przycisku po „Nowy pomiar" + F5, etap Tannera w panelu docpro z rekordu; „Odtwórz zapis" z bazą po F5 i na docpro, bez przycisku, zapis do tego samego pacjenta; blokada po pierwszym zapisie i zdjęcie po „Wyczyść". `tests/e2e/docpro-dziedziczy-pokwitanie.spec.mjs` przepisany: panel jest, rekord wypełnia pola, źródłem etapu jest pole. **Zmierzona czerwień** (skrypt diagnostyczny przed zmianą): nazwisko/imię `readOnly=false` po wczytaniu na obu stronach; flaga edycji `true` po samym F5; po „Odtwórz zapis" baza `null`, data na docpro i po F5 `readOnly=false`, przycisk widoczny i martwy; docpro bez `#tannerStage`.
 
+### P-SIATKI-ZMIANA-WIEKU — spójność siatki po wpisaniu wieku (2026-12-17)
+
+Właściciel zaakceptował naprawę w ramach planu trzech PR po analizie przypadków syntetycznych.
+Przy szybkiej zmianie lat lub miesięcy dane zaawansowane mogły pochodzić z poprzedniej siatki,
+mimo że formularz pokazywał już właściwą. Zmieniało to m.in. hSDS w modelu Bluma i centyl
+w profilu Bayleya–Pinneau zapisywanym z wizytą. Teraz wybór siatki poprzedza obliczenia.
+Zmiana trybu wyników przelicza istniejący model przy potwierdzonym konflikcie źródeł.
+Pozostaje ważny wybór ręczny. Wiek i dopuszczalność wyboru ustalają dotychczasowe funkcje.
+
+Obowiązują źródła, ograniczenia i reguły zastępcze P-SDS-1 i P-SDS-2 poniżej
+(WHO 2006, OLAF i Palczewska). Populacja dziecięca, wiek w miesiącach, wzrost w cm,
+masa w kg. Bez zmiany wzorów, tabel, progów, precyzji i interpretacji.
+Wcześniej zapisane wizyty pozostają bez zmian. Testy zgodności z silnikiem nie stanowią walidacji klinicznej.
+
+Przypadki syntetyczne w `tests/e2e/siatki-zmiana-wieku.spec.mjs`, sprawdzane na ekranie
+i w zapisanej wizycie, bez daty urodzenia i bez ręcznego wymuszenia siatki
+
+- Dziewczynka, 15 mies., 78 cm, 10 kg → wyniki podstawowe WHO, centyl 57,1. Wyniki profesjonalne Palczewska, centyl 40,8.
+- Chłopiec, zmiana 3 → 2 → 3 lata, 95 cm, 16 kg → po powrocie do 3 lat OLAF, centyl 25,0 i hSDS −0,67 w obu trybach.
+
+### P-SIATKA-ZAPIS — zgodność siatki wzrostu przed zapisem wizyty i szkicu (2026-12-17)
+
+Właściciel zaakceptował kontrolę zapisu w planie trzech PR po analizie przypadków syntetycznych.
+
+**Zakres i wpływ kliniczny.** Po szybkim wpisaniu pomiarów zaawansowany model wzrostu mógł zachować wyniki poprzedniej siatki. Do karty mogły razem trafić wybór OLAF oraz wynik obliczony dla WHO. Zmiana zabezpiecza zapis wyników pochodnych. Wzory, tablice, wybór domyślny i ręczny, zaokrąglenia, wskazania oraz zasady doboru siatek zastępczych pozostają bez zmian.
+
+**Zasada.** Przed utrwaleniem kopiujemy wynik z formularza tej samej osoby i wizyty. Jeżeli źródło zapamiętane w rozpoznanym `advanced.data.calculationFingerprint` jest inne niż wybrane `zscore.dataSource`, edytor z uprawnieniem do zapisu jednokrotnie przelicza bieżący wynik. Po przeliczeniu sprawdza aktualność obliczenia oraz tożsamość sesji, pacjenta i wizyty. Jeżeli nie może ich potwierdzić, przerywa zapis. Dotyczy to szkicu, zapisu wizyty z formularza lub menu, Szybkiej ścieżki i przygotowania szkicu dla Jednostek lab. Zamknięta kopia przekazana do zapisu z innego panelu nie pobiera nowych danych z widocznego formularza. Odczyt stanu zapisu nie wywołuje obliczeń.
+
+**Pierwszy zapis z otwartej karty.** Dotychczasowa ochrona historii może zastąpić cały blok obliczeń poprzednim blokiem, gdy usunięto wszystkie pomiary i brakuje wzrostu rodziców oraz wieku kostnego. Sejf sprawdza aktualność nowej wizyty również po scaleniu i przed rozpoczęciem zapisu do bazy. W tym miejscu walidator formularza wstrzymuje zapis, jeśli podmieniony model wskazuje na inną siatkę lub ma inne, znane w obu modelach wiek w miesiącach, wzrost lub masę. Uzupełnienie brakującej informacji o rodzicu przy zachowaniu modelu nie uruchamia blokady. Klirens nie przelicza wzrastania i może zachować ten sam historyczny blok z potwierdzonego szkicu przy niezmienionym pomiarze.
+
+**Postępowanie po odmowie.** Bieżące wartości pozostają w otwartej wizycie. W Gabinecie można odczytać poprzedni pomiar w podglądzie „Historia wizyt” i wrócić do „Analizy”. W sekcji „Pomiary i obliczenia” przycisk „+ Dodaj pomiar” pozwala odtworzyć sprawdzoną obserwację. Trzeba wpisać wyłącznie potwierdzone dane, zastosować je i ponowić zapis. Nie należy dodawać fikcyjnych wartości w celu odblokowania zapisu.
+
+**Ograniczenia.** Kontrola dotyczy rozpoznanej sprzeczności wyboru siatki. Inna referencja dla dorosłych lub siatka zastępcza dla danego wieku nie świadczy o takiej sprzeczności. Nie wnioskujemy o źródle z samego wyniku, z braku oznaczenia w starszych danych ani z niepełnych pól pomiaru. Kontrola nie uzupełnia brakującego modelu obliczeń w starym rekordzie. Nie zmieniamy postępowania dla populacji specjalnych, w tym zespołu Downa. Otwarta dawna wizyta lub szkic odtworzony po F5 korzysta z bieżącego przeliczenia formularza. Nie ma migracji ani automatycznej korekty zapisanych wizyt. Treść, identyfikator i numer wersji w sejfie pozostają bez zmian do jawnie zleconego zapisu.
+
+**Przykład syntetyczny.** Chłopiec, 36 miesięcy, 95 cm, 16 kg, wybrana siatka OLAF. Poprzedni wynik WHO wynosi około −0,292293 SDS. Oczekiwany wynik po przeliczeniu w formularzu i zapisaniu to −0,674764 SDS według siatki OLAF (w tym wieku dane OLA). Historyczny pomiar z 24. miesiąca życia, 85 cm i 13 kg, pozostaje w historii pomiarów. Awaria przeliczenia oznacza brak nowego zapisu i zachowanie wcześniejszego szkicu. Sprawdzają to `tests/e2e/zapis-zrodlo-wzrostu.spec.mjs`, `tests/unit/native-save-owned-carry.test.mjs`, `tests/unit/home-rapid-visit-save.test.mjs`, `tests/unit/patient-profile-vault.test.mjs` i `tests/e2e/siatki-zapis-po-usunieciu-pomiarow.spec.mjs` z użyciem produkcyjnych funkcji. Próba techniczna nie stanowi ponownej walidacji norm medycznych.
+
+**Odniesienia.** Wykorzystano dotychczasowe źródła z P-SDS. Dla przykładu i zakresu dziecięcego są to Kułaga Z i wsp., *Polish 2012 growth references for preschool children*, Eur J Pediatr 2013, 172(6), 753–761, [DOI 10.1007/s00431-013-1954-2](https://doi.org/10.1007/s00431-013-1954-2) oraz WHO Multicentre Growth Reference Study Group, *WHO Child Growth Standards based on length/height, weight and age*, Acta Paediatr Suppl 2006, 450, 76–85, [DOI 10.1111/j.1651-2227.2006.tb02378.x](https://doi.org/10.1111/j.1651-2227.2006.tb02378.x). Polskie dane OLA/OLAF obejmują w aplikacji 36–216 miesięcy, a standard WHO 2006 obejmuje 0–60 miesięcy. Dla starszych dzieci i siatek Palczewskiej obowiązują dotychczasowe źródła, zakresy i ograniczenia P-SDS.
+
+**Dokumentacja medyczna (EDM).** Zmiana warunków zapisu szkicu i wizyty opisana w § 2 pkt 32 `EDM_AGENT_GUIDE.md`. Bez nowej drogi poprawiania lub usuwania danych, zmian dat, retencji, udostępniania, eksportu i synchronizacji. Nie powstaje nowa rozbieżność EDM.
+
 ### P-SDS-5 — sprzątanie i strażnik: koniec zapasowych kopii wzoru dla wzrostu, martwe pliki usunięte, wzór LMS tylko z jawnym powodem (SW 1.0.954, 2026-09-15)
 
 Ostatni etap planu z P-SDS-1. Po etapach 1–4 SDS wzrostu liczy wyłącznie `vilda_sds_wzrostu.js`; ten etap usuwa ścieżki „zapasowe bez silnika", które od etapu 1 były martwe na każdej stronie z `app.js`, a bez strażnika mogłyby po cichu odżyć.
