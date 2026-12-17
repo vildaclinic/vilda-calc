@@ -246,6 +246,44 @@
   try{if(sessionStorage.getItem('VildaGuestMode')==='1')return;}catch(_){}
   var page=document.documentElement;
   page.classList.add('vhome-booting');
+  // Przy korekcie historycznej wiek z dnia pomiaru wraca dopiero po weryfikacji
+  // zaszyfrowanej wizyty. Flaga służy wyłącznie do zasłonięcia formularza.
+  var resuming=false;
+  try{resuming=sessionStorage.getItem('vildaHomeHistoricalEdit')==='1'&&!!sessionStorage.getItem('vildaCurrentPatientId');}catch(_){}
+  if(resuming){
+    page.classList.add('vhome-resuming');
+    var timeout;
+    function reveal(){
+      resuming=false;
+      page.classList.remove('vhome-resuming');
+      window.clearTimeout(timeout);
+      document.removeEventListener('vilda:home-encounter-changed',check);
+      document.removeEventListener('vilda:user-state-cleared',reveal);
+      window.removeEventListener('vilda:user-state-cleared',reveal);
+    }
+    function check(){
+      try{if(!window.VildaHomeEncounter.state().busy)reveal();}catch(_){reveal();}
+    }
+    document.addEventListener('vilda:user-state-cleared',reveal);
+    window.addEventListener('vilda:user-state-cleared',reveal);
+    window.addEventListener('load',function(){
+      if(!resuming)return;
+      if(!window.VildaHomeEncounter)return reveal();
+      // Limit awaryjny nie może minąć, gdy użytkownik dopiero się loguje.
+      function fallback(){
+        if(page.classList.contains('vilda-auth-locked'))timeout=window.setTimeout(fallback,45000);
+        else reveal();
+      }
+      timeout=window.setTimeout(fallback,45000);
+      try{
+        window.VildaDataImportExport.whenInitialMainSessionRestoreSettled().then(function(){
+          if(!resuming)return;
+          document.addEventListener('vilda:home-encounter-changed',check);
+          check();
+        },reveal);
+      }catch(_){reveal();}
+    },{once:true});
+  }
   function end(){page.classList.remove('vhome-booting');}
   window.addEventListener('load',function(){if(!document.getElementById('vhomeGabinet'))end();},{once:true});
   // Ekran logowania i tak zasłania stronę (vilda-auth-locked), więc limit czeka na jego zamknięcie.

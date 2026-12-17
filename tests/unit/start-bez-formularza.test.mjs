@@ -10,14 +10,25 @@ const css = readFileSync(new URL('inline_index_00.css', root), 'utf8');
 const marker = html.indexOf('<!-- P-START-BEZ-FORMULARZA');
 const script = html.slice(marker).match(/<script>([\s\S]*?)<\/script>/)[1];
 
-function run({ flag = true, guest = false, storageError = false, gabinet = false } = {}) {
+function run({ flag = true, guest = false, historical = false, selected = true, storageError = false, gabinet = false } = {}) {
   const classes = new Set(), listeners = {}, timers = [];
-  const window = {
-    __VILDA_HOME_GABINET_PREVIEW__: flag ? true : undefined,
-    addEventListener: (name, callback) => { listeners[name] = callback; },
-    setTimeout: (callback, delay) => { timers.push({ callback, delay }); },
+  const events = () => {
+    const callbacks = {};
+    return {
+      addEventListener(name, callback) { (callbacks[name] ??= new Set()).add(callback); },
+      removeEventListener(name, callback) { callbacks[name]?.delete(callback); },
+      emit(name) { callbacks[name]?.forEach(cb => cb()); },
+    };
   };
+  const window = {
+    ...events(),
+    __VILDA_HOME_GABINET_PREVIEW__: flag ? true : undefined,
+    setTimeout: (callback, delay) => timers.push({ callback, delay }),
+    clearTimeout: id => { if (id) timers[id - 1].cancelled = true; },
+  };
+  listeners.load = () => window.emit('load');
   const document = {
+    ...events(),
     documentElement: { classList: {
       add: name => classes.add(name), remove: name => classes.delete(name), contains: name => classes.has(name),
     } },
@@ -25,10 +36,12 @@ function run({ flag = true, guest = false, storageError = false, gabinet = false
   };
   const sessionStorage = { getItem: key => {
     if (storageError) throw new Error('blocked');
+    if (key === 'vildaHomeHistoricalEdit' && historical) return '1';
+    if (key === 'vildaCurrentPatientId' && selected) return 'test';
     return key === 'VildaGuestMode' && guest ? '1' : null;
   } };
   runInNewContext(script, { window, document, sessionStorage });
-  return { classes, listeners, timers };
+  return { classes, listeners, timers, window, document };
 }
 
 describe('P-START-BEZ-FORMULARZA: rozruch Startu z Gabinetem', () => {
@@ -70,5 +83,63 @@ describe('P-START-BEZ-FORMULARZA: rozruch Startu z Gabinetem', () => {
     page.classes.delete('vilda-auth-locked');
     page.timers.shift().callback();
     expect(page.classes.has('vhome-booting')).toBe(false);
+  });
+});
+
+describe('P-ODTWORZ-WIEK przy odświeżeniu korekty', () => {
+  const shield = 'vhome-resuming';
+  function restore(result, busy = true) {
+    const page = run({ historical: true });
+    page.window.VildaDataImportExport = { whenInitialMainSessionRestoreSettled: () => result };
+    page.window.VildaHomeEncounter = { state: () => ({ busy }) };
+    page.listeners.load();
+    return page;
+  }
+
+  it('chroni tylko formularz korekty z wybraną osobą', () => {
+    expect(css).toContain('html.vhome-resuming .main-content:not([data-vhome-screen])');
+    expect(run({ historical: true }).classes.has(shield)).toBe(true);
+    for (const opts of [{}, { guest: true, historical: true }, { selected: false, historical: true },
+      { storageError: true }, { flag: false, historical: true }]) {
+      expect(run(opts).classes.has(shield)).toBe(false);
+    }
+  });
+
+  it('czeka na zakończenie obu operacji, także gdy upłynął limit zwykłego Startu', async () => {
+    let finish;
+    const page = restore(new Promise(resolve => { finish = resolve; }));
+    page.timers.find(timer => timer.delay === 8000).callback();
+    page.document.emit('vilda:home-encounter-changed');
+    expect(page.classes.has(shield)).toBe(true);
+    finish({ ready: true });
+    await Promise.resolve();
+    expect(page.classes.has(shield)).toBe(true);
+    page.window.VildaHomeEncounter.state = () => ({ busy: false });
+    page.document.emit('vilda:home-encounter-changed');
+    expect(page.classes.has(shield)).toBe(false);
+    expect(page.timers.find(t => t.delay === 45000).cancelled).toBe(true);
+  });
+
+  it('kończy osłonę także po odmowie, wyjątku i braku modułu', async () => {
+    const missing = run({ historical: true });
+    missing.listeners.load();
+    const denied = restore(Promise.resolve({ ready: false }), false);
+    const failed = restore(Promise.reject(new Error('vault unavailable')));
+    await Promise.resolve();
+    for (const page of [missing, denied, failed]) expect(page.classes.has(shield)).toBe(false);
+  });
+
+  it('sprzątanie sesji i limit oczekiwania działają mimo zawieszonego modułu', () => {
+    for (const target of ['window', 'document', 'timeout']) {
+      const page = restore(new Promise(() => {}));
+      if (target === 'timeout') {
+        page.classes.add('vilda-auth-locked');
+        page.timers.at(-1).callback();
+        expect(page.classes.has(shield)).toBe(true);
+        page.classes.delete('vilda-auth-locked');
+        page.timers.at(-1).callback();
+      } else page[target].emit('vilda:user-state-cleared');
+      expect(page.classes.has(shield)).toBe(false);
+    }
   });
 });

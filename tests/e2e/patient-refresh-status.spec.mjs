@@ -81,6 +81,7 @@ for (const width of [1440, 390]) {
         samples = await page.evaluate(() => window.__patientRefreshProbe.stop());
         await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
         after = await captureRefreshPatient(owner);
+        expect(await owner.evaluate(() => document.documentElement.classList.contains('vhome-resuming'))).toBe(false);
         expect(after.patientId).toBe(before.patientId);
         expect(after.reference).toBe(before.reference);
         expect(after.encounter).toEqual(before.encounter);
@@ -100,6 +101,9 @@ for (const width of [1440, 390]) {
           const check = (field, actual, expected) => {
             if (actual !== expected) mismatches.push({ frame: index, field, actual, expected });
           };
+          if (state !== 'empty' && frame.owner?.visibleMonths != null) {
+            check('age at measurement', frame.owner.visibleMonths, before.fields.ageMonths);
+          }
           const overflow = frame.scrollWidth - frame.viewportWidth;
           if (!(overflow <= 1)) mismatches.push({ frame: index, field: 'overflow', actual: overflow, maximum: 1 });
           const status = frame.controls[width < 992 ? 'header:status' : 'desktop:status'];

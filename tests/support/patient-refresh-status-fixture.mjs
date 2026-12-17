@@ -62,9 +62,12 @@ export async function installPatientRefreshProbe(page) {
         }
       }
       controls['header:status'] = control(document.getElementById('vildaHeaderSaveStatus'), styles);
+      const months = owner?.document.getElementById('ageMonths');
+      const visibleMonths = months?.value && months.getClientRects().length &&
+        owner.getComputedStyle(months).visibility === 'visible' ? months.value : null;
       return { at: performance.timeOrigin + performance.now(), controls,
         viewportWidth: innerWidth, scrollWidth: document.documentElement.scrollWidth,
-        owner: owner ? { patientId: owner.sessionStorage.getItem('vildaCurrentPatientId'),
+        owner: owner ? { visibleMonths, patientId: owner.sessionStorage.getItem('vildaCurrentPatientId'),
           cached: owner.VildaSaveStatusIndicator?.getState?.(),
           ready: owner.VildaSaveStatusIndicator?.isReadyForSharedReference?.() } : null };
     }
