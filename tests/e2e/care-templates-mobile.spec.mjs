@@ -59,6 +59,8 @@ test('care templates mobile shell keeps a two-stage wizard usable, preserves foc
   await save.scrollIntoViewIfNeeded(); await expect(save).toBeInViewport();
   await save.click(); await expect(library.locator('.vct-library-list')).toBeVisible();
   await syncTemplates(page);
+  expect(created.cloud.requests.some(request => request.endpoint === 'snapshot-commit')).toBe(true);
+  expect(created.cloud.templateRequests.find(request => request.endpoint === 'template-library/state')?.status).toBe(200);
   const item = (await listTemplates(frame)).find(value => value.title === name);
   const stored = await getTemplate(frame, item.templateId);
   expect(stored.definition.stages.find(stage => stage.id === stored.definition.stageOrder[0]).stepIds).toEqual([secondId]);

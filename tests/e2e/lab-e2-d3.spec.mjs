@@ -1,3 +1,4 @@
+import { createFictionalVault, fictionalPatient, loadPatient as loadVisit } from '../support/centile-live-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // Independent fictional accounts/patients. D3 is a local fact about the current
@@ -385,12 +386,16 @@ test('E2 D3 stays read-only when a result is pinned and historical RI is replaye
 });
 
 test('E2 D3 reuses the main form inside the application shell without asking for the same age again', async ({ page }) => {
-  await prepare(page);
-  await page.goto('/app.html#/start', { waitUntil: 'load' });
-  const startHandle = await page.locator('iframe.app-pane[title="Start"]').elementHandle();
-  const start = await startHandle.contentFrame();
-  await start.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaPersistence && window.VildaDobAge
-    && typeof window.collectUserData === 'function' && !document.documentElement.classList.contains('vilda-auth-locked'));
+  await page.route(/^(?!http:\/\/127\.0\.0\.1:)/, route => route.abort());
+  // This scenario edits the age manually. A DOB would make the field read-only.
+  const patient = fictionalPatient({ age: 30, firstName: 'Klara', sex: 'F' });
+  delete patient.user.dobISO;
+  const { frame: start, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true }, {
+    a: patient, b: fictionalPatient({ age: 12 }),
+  });
+  await loadVisit(start, ids.a, 'restore');
+  await start.waitForFunction(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready && !window.__vildaPersistRestoring);
+  await expect(start.locator('#age')).toBeEditable();
   // The initial restore is queued before its active flags become true.
   const restored = await start.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
   expect(restored.ready).toBe(true);
@@ -411,6 +416,7 @@ test('E2 D3 reuses the main form inside the application shell without asking for
   await expect(labIframe).toBeVisible();
   const lab = await (await labIframe.elementHandle()).contentFrame();
   await ready(lab);
+  expect(await lab.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.a);
   await choose(lab);
   await expectSource(lab, 71.202);
   await expect(lab.locator('#labPatientText')).toContainText('40');

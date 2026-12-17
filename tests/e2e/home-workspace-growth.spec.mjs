@@ -1,3 +1,4 @@
+import { observeOwnerTimers, waitForOwnerTimers, expectNewCopy } from '../support/home-session-writes.mjs';
 import { createWorkspacePatient, showRestoredAnalysis, startAnonymousMeasurement } from '../support/gabinet-patient-fixture.mjs';
 import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { expect, test } from '@playwright/test';
@@ -15,6 +16,7 @@ async function setup(page, { shell = false, secondPatient = false, gh = false, p
   if (gh) payload.ghTherapyPoints = [{ ...ghStart }];
   const fixture = await createWorkspacePatient(page, payload, { shell, secondPatient });
   const { id } = fixture;
+  await observeOwnerTimers(fixture.frame);
   await loadPatient(fixture.frame, id, 'restore');
   await fixture.frame.waitForFunction(() => !window.__vildaPersistRestoring && !window.__vildaLustroWpis
     && !VildaDataImportExport.isMainSessionRestorePending() && !VildaDobAge.restorePending());
@@ -22,6 +24,7 @@ async function setup(page, { shell = false, secondPatient = false, gh = false, p
   await expect(fixture.frame.locator('#advTesticularVolume')).toHaveValue('4to6');
   await fixture.frame.evaluate(() => { calculateGrowthAdvanced(); vildaPersistFlushNow({ force: true }); });
   await fixture.frame.waitForFunction(() => VildaAdvancedGrowth.advGrowthPredictionsMatchCurrentInput());
+  await waitForOwnerTimers(fixture.frame);
   return fixture;
 }
 async function show(frame, tab = 'data') {
@@ -45,6 +48,11 @@ async function showClinical(dialog) {
 const field = (dialog, id) => dialog.locator(`[data-growth-field="${id}"]`);
 const apply = dialog => dialog.getByRole('button', { name: 'Zastosuj dane', exact: true });
 async function snapshot(frame) {
+  // Loading is only the first source of writes. Importing GH emits input on
+  // #advName, and changing the reference chart also queues a status check
+  // that persists the form. Compare after both queues drain, including after
+  // a preview, so a delayed write from the editor cannot escape this check.
+  await waitForOwnerTimers(frame);
   return frame.evaluate(() => {
     const payload = VildaDataImportExport.captureCurrentUserDataReadOnly(); delete payload.timestampISO;
     const session = VildaPersistence.readMainSession(); if (session) delete session.timestampISO;
@@ -1143,6 +1151,25 @@ test('home growth regression: clinical changes and native restore, choice or acc
   }
 });
 
+async function checkExplicitCopy(frame, before) {
+  expect(await frame.evaluate(() => {
+    vildaPersistFlushNow({ force: true });
+    return VildaDataImportExport.saveMainSessionNow();
+  })).toBe(true);
+  const written = await snapshot(frame);
+  expectNewCopy(before, written);
+  return written;
+}
+
+// The native #advReportAnon preference emits a bubbling change. It schedules a
+// real session write even though anonymisation is a device-only setting.
+// Separate that write from the test's own flush and check both generations.
+async function checkReportPreference(frame, before) {
+  const automatic = await snapshot(frame);
+  expectNewCopy(before, automatic);
+  return checkExplicitCopy(frame, automatic);
+}
+
 test('home growth: Epikryza and report anonymisation reuse the native report actors', async ({ page }) => {
   const { frame } = await setup(page, { shell: true });
   await frame.evaluate(() => { vildaPersistFlushNow({ force: true }); VildaDataImportExport.saveMainSessionNow(); });
@@ -1154,14 +1181,13 @@ test('home growth: Epikryza and report anonymisation reuse the native report act
   await expect(epicrisis).toBeEnabled();
   await expect(anon).not.toBeChecked();
   // The preference is the native device setting shared with the hidden report control.
+  expect(await snapshot(frame)).toEqual(before);
   await anon.check();
   await expect(frame.locator('#advReportAnon')).toBeChecked();
   expect(await frame.evaluate(() => localStorage.getItem('vilda-adv-report-anon-v1'))).toBe('1');
   expect(await frame.evaluate(() => VildaAdvancedGrowth.advGrowthResolveReportPatientName())).toBe('F.A.');
   await expect(documents.locator('[data-growth-document="report"]')).toBeEnabled();
-  // A device preference: patient data, main session and activity stay unchanged.
-  await frame.evaluate(() => { vildaPersistFlushNow({ force: true }); VildaDataImportExport.saveMainSessionNow(); });
-  expect(await snapshot(frame)).toEqual(before);
+  const written = await checkReportPreference(frame, before);
   // An unapplied draft blocks the generator exactly like the report.
   const mother = field(dialog, 'advMotherHeight'), original = await mother.inputValue();
   await mother.fill('171');
@@ -1175,8 +1201,8 @@ test('home growth: Epikryza and report anonymisation reuse the native report act
   await expect(overlay).toBeVisible();
   await overlay.getByRole('button', { name: 'Zamknij', exact: true }).click();
   await expect(overlay).toBeHidden();
-  await frame.evaluate(() => { vildaPersistFlushNow({ force: true }); VildaDataImportExport.saveMainSessionNow(); });
-  expect(await snapshot(frame)).toEqual(before);
+  expect(await snapshot(frame)).toEqual(written);
+  await checkExplicitCopy(frame, written);
   const reopened = await show(frame);
   const anonAgain = reopened.getByLabel('Anonimizuj raport wzrastania — tylko inicjały (np. „N.F.”)', { exact: true });
   await expect(anonAgain).toBeChecked();
@@ -1196,6 +1222,7 @@ test('home documents: Epikryza and report anonymisation sit beside the native gr
   const centerAnon = docs.locator('.vilda-patient-documents-home-center').getByLabel(label, { exact: true });
   await expect(centerAnon).toBeVisible();
   await expect(centerAnon).not.toBeChecked();
+  expect(await snapshot(frame)).toEqual(before);
   await centerAnon.check();
   await expect(frame.locator('#advReportAnon')).toBeChecked();
   expect(await frame.evaluate(() => localStorage.getItem('vilda-adv-report-anon-v1'))).toBe('1');
@@ -1210,8 +1237,7 @@ test('home documents: Epikryza and report anonymisation sit beside the native gr
   await expect(centerAnon).not.toBeChecked();
   await centerAnon.check();
   expect(await frame.evaluate(() => VildaAdvancedGrowth.advGrowthResolveReportPatientName())).toBe('F.A.');
-  await frame.evaluate(() => { vildaPersistFlushNow({ force: true }); VildaDataImportExport.saveMainSessionNow(); });
-  expect(await snapshot(frame)).toEqual(before);
+  await checkReportPreference(frame, before);
   // Epikryza closes the top-layer documents dialog before the native generator opens.
   await docs.locator('[data-patient-documents-epicrisis]').click();
   await expect(docs).toBeHidden();

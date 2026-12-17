@@ -1,6 +1,9 @@
+import { createWorkspacePatient } from '../support/gabinet-patient-fixture.mjs';
+import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
+import { loadPatient } from '../support/centile-live-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaBadania, otworzSejf, sekcjaBadan } from '../support/lab-historia-dane.mjs';
-import { kartaPakietu, wczytajPacjenta, wynikiBadan } from '../support/lab-pakiet-dane.mjs';
+import { kartaPakietu, wynikiBadan } from '../support/lab-pakiet-dane.mjs';
 
 // LAB-PAKIETY PR1 w prawdziwej powłoce (app.html) na prawdziwym, fikcyjnym sejfie: skrót „Wpisz pakiet: Tarczyca”
 // w zakładce „Badania” otwiera trasę przelicznika z pakietem (?pakiet=tarczyca doręcza powłoka), zapis trafia do karty
@@ -25,15 +28,38 @@ test('Badania → pakiet w przeliczniku → zapis → powrót do Badań, wszystk
     const consent = scope.locator('#consent-decline');
     if (await consent.isVisible()) await consent.click();
   }
-  await wczytajPacjenta(start, patientId);
+  await loadPatient(start, patientId, 'restore');
+  expect(await start.evaluate(() => window.VildaPersistence.readMainSession()?.visit?.patientId)).toBe(patientId);
+  await sprawdzPakiet(page, start, patientId, { gabinet: false });
+});
+
+test('Gabinet → Dodaj wyniki → Tarczyca → powrót do Badań tej samej osoby', async ({ page }) => {
+  await page.route(/^(?!http:\/\/127\.0\.0\.1:)/, route => route.abort());
+  const { frame, id, otherId } = await createWorkspacePatient(page, {
+    name: 'Fikcyjna Badaniowa',
+    user: { name: 'Fikcyjna Badaniowa', firstName: 'Badaniowa', lastName: 'Fikcyjna',
+      sex: 'F', age: 12, ageMonths: 3, height: 152, weight: 41 },
+  }, { shell: true, secondPatient: true });
+  await openPatientOverview(frame, id);
+  await sprawdzPakiet(page, frame, id, { gabinet: true });
+  expect(await wynikiBadan(frame, otherId)).toEqual([]);
+});
+
+async function sprawdzPakiet(page, start, patientId, { gabinet }) {
   await page.evaluate((pid) => window.VildaShell.openPatientCardInStart(pid, { activeTab: 'lab' }), patientId);
   await czekajNaBadania(start);
 
   const skrot = sekcjaBadan(start).locator('a.vilda-lab-hist-package');
   await expect(skrot).toHaveText('Wpisz pakiet: Tarczyca →');
-  await skrot.click();
+  if (gabinet) {
+    await expect(skrot).toBeHidden();
+    await sekcjaBadan(start).getByRole('link', { name: 'Dodaj wyniki', exact: true }).click();
+  } else await skrot.click();
   await expect(page).toHaveURL(/\/app\.html#\/lab/);
   const lab = await ramka(page, 'Jednostki laboratoryjne');
+  expect(await lab.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(patientId);
+  if (gabinet) await lab.locator('#labModePackage').click();
+  await expect(lab.locator('#labPkgSelect option:checked')).toHaveText('Tarczyca');
   await expect(lab.locator('#labModePackage')).toHaveAttribute('aria-selected', 'true');
   await expect(lab.locator('#labPkgValue-tsh')).toBeVisible();
   await expect(lab.locator('#labFormPane')).toBeHidden();
@@ -53,6 +79,7 @@ test('Badania → pakiet w przeliczniku → zapis → powrót do Badań, wszystk
   await expect(start.locator('.vilda-patient-tab[data-tab="lab"]')).toHaveClass(/active/);
   await czekajNaBadania(start);
   await expect(sekcjaBadan(start).locator('.vilda-lab-hist-result-row')).toHaveCount(2);
+  expect(await start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(patientId);
 
   // Karta badania (?badanie=) po pakiecie wraca do pojedynczego badania w tej samej ramce.
   await sekcjaBadan(start).getByRole('button', { name: 'Wykresy', exact: true }).click();
@@ -62,4 +89,4 @@ test('Badania → pakiet w przeliczniku → zapis → powrót do Badań, wszystk
   await expect(lab.locator('#labFormPane')).toBeVisible();
   await expect(lab.locator('#labPackageCard')).toBeHidden();
   await expect(lab.locator('#labSubstance')).toHaveValue('TSH (tyreotropina)');
-});
+}

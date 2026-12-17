@@ -1,3 +1,4 @@
+import { VAULT_RECORD_MODULES } from '../support/vault-record-modules.mjs';
 import { expect, test } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
@@ -11,7 +12,7 @@ const LOCATOR_NAMESPACE = 'patient-clinical-identity-locator';
 const MODULES = ['vilda_crypto.js', 'vilda_vault_protocol.js', 'vilda_clinical_crypto.js',
   'vilda_patient_identity_protocol.js', 'vilda_patient_identity_transport.js',
   'vilda_patient_checkpoint_store.js', 'vilda_patient_checkpoint.js', 'vilda_retention.js',
-  'vilda_care_plan_model.js', 'vilda_care_template_model.js', 'vilda_care_template_store.js', 'vilda_vault.js'];
+  'vilda_care_plan_model.js', 'vilda_care_template_model.js', 'vilda_care_template_store.js', ...VAULT_RECORD_MODULES];
 const deferred = () => {
   let resolve;
   const promise = new Promise(done => { resolve = done; });

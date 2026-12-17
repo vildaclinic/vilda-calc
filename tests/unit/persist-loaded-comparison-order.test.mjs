@@ -139,6 +139,50 @@ describe('P-CHIP-NAWIGACJA — loaded comparison survives restoration', () => {
     expect(h.win.lastLoadedData).toBeNull();
   });
 
+  it.each(['same', 'standalone', 'account locked', 'stale panel', 'other panel patient', 'other selected patient',
+    'other active visit', 'other draft visit', 'other draft patient', 'changed comparison', 'no local copy',
+    'explicit visit', 'unsupported format', 'conflicting owner'])(
+    'the same page can keep only its exact unversioned legacy comparison (%s)', reason => {
+      const h = harness();
+      const { win } = h;
+      const patientId = win.sessionStorage.getItem('vildaCurrentPatientId');
+      const other = 'fictional-other-patient';
+      const otherVisit = '00000000-0000-4000-8000-000000000002';
+      const visit = { version: 1, patientId, visitId: '00000000-0000-4000-8000-000000000001',
+        clinicalDateISO: '2026-06-17', createdAtISO: '2026-06-17T00:00:00.000Z',
+        origin: reason === 'explicit visit' ? 'explicit' : 'legacy-inferred', dateSource: 'savedAt' };
+      const loaded = { name: record.name, user: record.user, visit };
+      if (reason === 'unsupported format') loaded.version = 2;
+      if (reason === 'conflicting owner') loaded.patientId = other;
+      const draft = clone({ ...record, visit });
+      if (reason === 'other draft visit') draft.visit.visitId = otherVisit;
+      if (reason === 'other draft patient') draft.visit.patientId = other;
+      h.seed(loaded);
+      expect(win.VildaPersistence.writeMainSession(draft)).toBe(true);
+      win.lastLoadedData = reason === 'no local copy' ? null : clone(loaded);
+      if (reason === 'changed comparison') win.lastLoadedData.user.weight = 49;
+      if (reason === 'other selected patient') win.sessionStorage.setItem('vildaCurrentPatientId', other);
+      win.parent = reason === 'standalone' ? win : { VildaShell: {} };
+      const ticket = {};
+      Object.assign(win.VildaPanelPacjent, {
+        captureWriteAuthority: () => ticket,
+        isWriteAuthorityCurrent: candidate => candidate === ticket && reason !== 'stale panel',
+        wlasciciel: () => reason === 'other panel patient' ? other : patientId,
+      });
+      win.VildaVault = { isUnlocked: () => reason !== 'account locked', getCurrentUser: () => ({userId: 'test-owner'}) };
+      new Function('window', 'globalThis', source('vilda_visit_context.js'))(win, win);
+      win.VildaVisitContext.load({ visit: reason === 'other active visit' ? { ...visit, visitId: otherVisit } : visit });
+      win.vildaRehydrateAdvancedFromState = () => h.observations.push(win.lastLoadedData);
+
+      win.vildaPersistRestoreAll();
+
+      const expected = reason === 'same' ? loaded : null;
+      expect(h.observations).toEqual([expected]);
+      expect(win.lastLoadedData).toEqual(expected);
+      expect(win.VildaPersistence.readMainSession()).toEqual(draft);
+    },
+  );
+
   it('an explicit clear removes shared comparison and cannot resurrect it with force', () => {
     const h = harness();
     h.win.VildaPersistence.clearUserState({ includeSessions: true, source: 'fictional-test-clear', durationMs: 1000 });
