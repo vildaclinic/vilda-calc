@@ -2280,16 +2280,16 @@
   "sha256": "a786c51aa13d6702c1571e062f753820081ce710a82c55542d9adc0fc2120e67"
  },
  "vilda_sync.js": {
-  "v": 64,
-  "sha256": "40085a55f741630d651b6ed4972c0613bf78c43ccc6ebf53b644e593e2f8d37e"
+  "v": 65,
+  "sha256": "9ad859571464f568e4cc8f2c4fc9cd70e632a2775001d1f1e0e798047a31f02b"
  },
  "vilda_sync_epoch.js": {
   "v": 4,
   "sha256": "f1e103ad772141a98592bf392ad7f8dc0c35619147e9de0089f13c87bd31179a"
  },
  "vilda_sync_integration.js": {
-  "v": 65,
-  "sha256": "1d6df999e4b16de722f648b883ce2902aec84c5396bcd47e83619f0048eef3a2"
+  "v": 66,
+  "sha256": "de6e37df50f1ad78a29b3f83ecd6d4cd45dcc53be3e62a384d1209d56f6dc9c2"
  },
  "vilda_tab_guard.js": {
   "v": 5,
