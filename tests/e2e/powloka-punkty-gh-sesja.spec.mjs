@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { createFictionalAccount, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 
 // P-GH-SESJA-LISTA: punkty terapii GH w powłoce app.html nie giną przy przełączaniu paneli. Sesja główna na stronach
 // bez tabeli spożycia (DocPro, klirens) bierze listę punktów GH z pamięci modułu karty, gdy klucz istnieje. Te testy
@@ -11,7 +12,6 @@ import { expect, test } from '../support/test-czas.mjs';
 // DocPro w trybie edycji (droga cofnięcia 5a do etapu 5b); testy sprawdzają sesję i przejścia paneli, nie DocPro.
 test.use({ serviceWorkers: 'block', ghDocProTrybEdycji: true });
 
-const HASLO = 'E2e#PowlokaPunktyGh!26';
 const PO_PRZEJSCIU_MS = 2600; // panel docelowy odtwarza wspólny stan i sesję główną po przełączeniu
 
 async function ramka(page, tytul) {
@@ -54,17 +54,9 @@ const kopie = (fr) => fr.evaluate(() => {
 });
 
 async function otworzPowloke(page) {
-  await page.addInitScript(() => {
-    try {
-      window.localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
-    } catch (_) { /* brak storage — pomiń */ }
-  });
-  await page.goto('/app.html#/start', { waitUntil: 'load' });
-  let start = await ramka(page, 'Start');
-  await start.waitForFunction(() => Boolean(window.VildaVault));
-  await start.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
-  start = await ramka(page, 'Start');
+  // Plan PRO dotyczy konta lekarza. Szkic wizyty nadal nie ma przypisanej karty pacjenta.
+  const start = await createFictionalAccount(page, { shell: true, waitForAccountReadyBeforeReload: true });
+  await useSavedFixturePlan(page, start);
   await start.waitForFunction(() => window.VildaAuthUI?.isBootReady() && window.VildaVault?.isUnlocked()
     && window.VildaDataImportExport?.getInitialMainSessionRestoreState()?.ready
     && !window.VildaDataImportExport.isMainSessionRestorePending()
@@ -81,6 +73,8 @@ async function otworzPowloke(page) {
 // Nowy punkt „Włączenie leczenia” z bieżącej wizyty — prawdziwy monitor GH w DocPro (karta, program, preparat).
 async function dodajPunktWDocPro(docpro) {
   await docpro.waitForFunction(() => typeof window.ghAddTherapyPoint === 'function' && Boolean(window.vildaGhIgfPersistApi), null, { timeout: 30000 });
+  await useSavedFixturePlan(docpro);
+  await expect(docpro.locator('#proGateBanner')).toBeHidden();
   // The legacy edit path is exercised only after the actual session and guard are ready.
   await docpro.waitForFunction(() => !window.VildaDataImportExport.isMainSessionRestorePending()
     && window.VildaDocproVisitGuard && !window.VildaDocproVisitGuard.isReadOnly());
