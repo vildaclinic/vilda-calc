@@ -86,7 +86,14 @@ for (const mode of ['browse', 'edit']) {
       expect(await values()).toEqual(initial);
     };
     await checkView();
+    if (mode === 'edit') await doc.evaluate(() => {
+      window.previousWriter = window.parent.VildaShell.captureHomeVisitWriter(window);
+    });
     await duringRenewal(doc, [shell, start], async () => {
+      expect(await doc.evaluate(() => window.VildaDataImportExport.getHomeVisitSaveAction()?.reason)).toBeTruthy();
+      if (mode === 'edit') expect(await doc.evaluate(() => [
+        window.previousWriter.isCurrent(), window.previousWriter.receiptCurrent(),
+      ])).toEqual([false, true]);
       await doc.evaluate(() => { document.body.appendChild(document.createComment('zmiana poza formularzem')); });
       await dose.press('Control+a');
       await dose.press('1');

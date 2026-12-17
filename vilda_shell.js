@@ -1162,9 +1162,6 @@ function Sm_captureVisitWriter(win){
     var source=Dpd_source(),entry=l.start,frame=entry&&entry.frame,home=frame&&frame.contentWindow;
     if(a.__VILDA_HOME_GABINET_PREVIEW__!==true||!source||source.route!=="docpro"||source.win!==win||
         !entry.loaded||entry.stale||!frame.isConnected||!home||Gp5_obcy(home))return null;
-    // A fresh writer needs all three confirmations. A renewal alone must
-    // not discard a receipt from a save already submitted by the same owner.
-    if(![a,home,win].every(view=>view.VildaProAccess?.hasAccess?.()===true))return null;
     var encounter=home.VildaHomeEncounter,id=Ss_patientId(),api=win.VildaDataImportExport,status=win.VildaSaveStatusIndicator;
     if(!id||!encounter?.canSave(id)||!api||!status)return null;
     var visitId=encounter.state(id).visitId,hostOwner=Sp_account(a),sourceOwner=Sp_account(win),homeOwner=Sp_account(home);
@@ -1179,7 +1176,9 @@ function Sm_captureVisitWriter(win){
         win.VildaSaveStatusIndicator===status&&Ss_patientId()===id&&encounter.canSave(id)&&
         encounter.state(id).visitId===visitId&&visit?.patientId===id&&visit.visitId===visitId;
     }
-    function isCurrent(){return Dpd_current(source)&&receiptCurrent()}
+    // Acknowledging a committed revision cannot authorize the next write.
+    function ownsSubmission(){return Dpd_current(source)&&receiptCurrent()}
+    function isCurrent(){return ownsSubmission()&&[a,home,win].every(view=>view.VildaProAccess?.hasAccess?.()===true)}
     // A just-submitted native save can still be publishing the sidebar state.
     // Only this pane's committed receipt and unchanged form cover that interval.
     function showSavedHistory(receipt,submitted,savedRow,archiveCurrent,matchesSaved){
@@ -1200,7 +1199,7 @@ function Sm_captureVisitWriter(win){
       }
       return stillSubmitted()&&Sn_homePatient("card",id,{sourceWindow:win,savedRow:savedRow},stillSubmitted);
     }
-    return isCurrent()?{win,home,encounter,status,isCurrent,receiptCurrent,showSavedHistory}:null;
+    return isCurrent()?{win,home,encounter,status,isCurrent,receiptCurrent,ownsSubmission,showSavedHistory}:null;
   }catch{return null}
 }
 /* P-STALE-MENU: the visible editor alone can prepare a visit. Keep its
