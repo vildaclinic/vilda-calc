@@ -91,9 +91,9 @@ async function showChart(frame, source = 'DS', { dedicated = false } = {}) {
   await expect.poll(() => frame.evaluate(() => window.VildaCentileLivePanel.getState().source)).toBe(source);
 }
 
-async function nativeAgreement(frame, { dedicated = false } = {}) {
-  return frame.evaluate(async dedicated => {
-    const snapshot = await window.VildaCentileLiveData.getSnapshot(dedicated ? undefined : { mode: 'summary' });
+async function nativeAgreement(frame) {
+  return frame.evaluate(async () => {
+    const snapshot = await window.VildaCentileLiveData.getSnapshot(window.VildaSummaryTabs.getState());
     const native = window.VildaDsCentileModels.build({ sex: snapshot.sex, userAgeMonths: snapshot.ageMonths,
       userHeight: snapshot.currentHeight, userWeight: snapshot.currentWeight,
       growthData: { ...snapshot.advanced, measurements: snapshot.measurements,
@@ -111,7 +111,7 @@ async function nativeAgreement(frame, { dedicated = false } = {}) {
           nativeBounds: [nativeModel.minX, nativeModel.maxX], bounds: [model.plot.ageMin, model.plot.ageMax],
           curvesAgree: [3, 50, 97].every(centile => JSON.stringify(model.curves[centile]) === JSON.stringify(nativeModel.curves[centile])) };
       }) };
-  }, dedicated);
+  });
 }
 
 for (const [route, sex, source] of [['index', 'M', 'OLAF'], ['docpro', 'F', 'PALCZEWSKA']]) {
@@ -174,8 +174,8 @@ test('niemowlę DS: Nowy pomiar rysuje Zemel zgodnie z wiekiem poniżej 3 lat', 
   await frame.locator('#height').fill('80');
   await frame.locator('#weight').fill('10');
   await frame.locator('#weight').blur();
-  await showChart(frame, 'DS', { dedicated: true });
-  const agreement = await nativeAgreement(frame, { dedicated: true });
+  await showChart(frame, 'DS');
+  const agreement = await nativeAgreement(frame);
   expect(agreement).toMatchObject({ source: 'DS', population: 'DS', requested: 'PALCZEWSKA' });
   for (const row of agreement.rows) {
     expect(row.curvesAgree).toBe(true);

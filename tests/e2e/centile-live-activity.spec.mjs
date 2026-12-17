@@ -1,5 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { selectAnalysisChart, createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 
 // Rzeczywiste uwierzytelnianie, sejf i sesje powłoki oraz ramki, wyłącznie
 // fikcyjny pacjent. Spy przekazuje do oryginalnego recordActivity; nie zastępuje
@@ -12,6 +12,7 @@ const PLANE = '.vilda-centile-live-interaction:visible';
 const IDLE_MS = 10_000;
 
 async function readyPanel(frame, patientId) {
+  await selectAnalysisChart(frame);
   await expect.poll(() => frame.evaluate(() => window.VildaCentileLivePanel?.getState()), { timeout: 30_000 })
     .toMatchObject({ eligible: true, status: 'ready', patientId });
 }

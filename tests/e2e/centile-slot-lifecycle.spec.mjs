@@ -1,7 +1,7 @@
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { selectAnalysisChart, expectSingleMobileChart, createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { CLEAR_CALCULATION, CLOSE_PATIENT, clearFromMenu } from '../support/clear-current-state-fixture.mjs';
 import { openAnonymousForm } from '../support/gabinet-visit-navigation.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
@@ -90,6 +90,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function ready(owner, patientId) {
+  await selectAnalysisChart(owner);
   await expect.poll(() => owner.evaluate(() => window.VildaCentileLivePanel?.getState()), { timeout: 30_000 })
     .toMatchObject({ status: 'ready', eligible: true, patientId });
 }
@@ -241,6 +242,8 @@ test('SPA: próbnik od początku reloadu i powroty do Start oraz DocPro zachowuj
   await filledMeasurement(frame);
   await page.reload({ waitUntil: 'load' });
   const start = await shellFrame(page);
+  await readyForPatient(start);
+  await showRestoredAnalysis(start);
   await ready(start, ids.a);
   await assertNoReminderFlash(page, 'spa-przeladowanie-start.json', ids.a, { pending: true });
 
@@ -368,8 +371,12 @@ for (const [slotTest, previous, release] of [[test, false, 'Gabinet'], [previous
     await loadPatient(page, ids.a);
     await ready(page, ids.a);
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(page.locator(MOUNT)).toBeHidden();
-    await expect(page.locator(CARD)).toHaveCount(0);
+    if (previous) {
+      await expect(page.locator(MOUNT)).toBeHidden();
+      await expect(page.locator(CARD)).toHaveCount(0);
+    } else {
+      await expectSingleMobileChart(page);
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     expect(await page.evaluate(() => document.documentElement.classList.contains('vilda-centile-live-reserved'))).toBe(false);
     await resetProbe(page);
