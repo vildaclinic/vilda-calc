@@ -111,8 +111,8 @@
       "sha256": "3c9fd01e39a396b42ac41874d3f30855139c1d1837a221d3571f9975b57556e4"
     },
     {
-      "path": "vilda_home_patient_note_host.js?v=2",
-      "sha256": "7bf2f0f2f1665e816fc9eae39e2b260de5529b0a9a9bdee072a0b15997399817"
+      "path": "vilda_home_patient_note_host.js?v=3",
+      "sha256": "36e9b386a94da66b1f1b1b97d72e687d14326fd07f8495b35d3dd5796f95c6d6"
     },
     {
       "path": "vilda_home_patient_note_host.css?v=1",
@@ -127,8 +127,8 @@
       "sha256": "4d53f179f8ae5629b88b21f4682b768881ee395a69b295777ad37d0e3f398a36"
     },
     {
-      "path": "vilda_home_patient_native.js?v=34",
-      "sha256": "a99c056c4beb392b32f0d35396b14c8ef13f18d4b3baa3aa30bac58a33cc4e48"
+      "path": "vilda_home_patient_native.js?v=35",
+      "sha256": "5723ceec606237c69c1f823ff1723269d2efc5e703379ef46de86bba2064fc11"
     },
     {
       "path": "vilda_home_patient_native.css?v=16",
@@ -191,8 +191,8 @@
       "sha256": "27c1b3fa3d9d4b63e08d9689e01048d07993833a584f8051c28541d259bee591"
     },
     {
-      "path": "vilda_home_reminders_runtime.js?v=5",
-      "sha256": "b7b406d18613b8207ea56fb4e2a2e8f975f337c2b2523a967bf7655a874c469f"
+      "path": "vilda_home_reminders_runtime.js?v=6",
+      "sha256": "783fe746d6954ec5fd2fe7a125eadd123a8c0dfd7e4462a15755d888e8c5bd44"
     },
     {
       "path": "vilda_home_gabinet.css?v=25",
@@ -284,9 +284,9 @@
     }
   ],
   "pack": {
-    "path": "runtime/visit-ui-precache/precache-0f7a83e3edb1.json",
-    "sha256": "0f7a83e3edb171a8f35014d6124907e1ddc583eaa2452cd9982bd2dc20278c98",
-    "byteLength": 3643439
+    "path": "runtime/visit-ui-precache/precache-2e9175fba459.json",
+    "sha256": "2e9175fba4599963cf1d9c740655668011f58497b2ac19113525c77eff429b81",
+    "byteLength": 3649416
   },
   "historicalPacks": [
     {
@@ -943,6 +943,11 @@
       "path": "runtime/visit-ui-precache/precache-8979fbeccbe6.json",
       "sha256": "8979fbeccbe66b0a5e667fe25a25e7c82e91b0d3043c5bc70414098dae30d1ed",
       "byteLength": 3643037
+    },
+    {
+      "path": "runtime/visit-ui-precache/precache-0f7a83e3edb1.json",
+      "sha256": "0f7a83e3edb171a8f35014d6124907e1ddc583eaa2452cd9982bd2dc20278c98",
+      "byteLength": 3643439
     }
   ]
 }

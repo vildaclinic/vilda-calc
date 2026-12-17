@@ -202,11 +202,11 @@
       subscribed.push(vault);
       // Sejf nie ma wypisania z nasłuchu, więc jeden nasłuch na sejf rozdziela zdarzenia żywym zakładkom.
       if (typeof vault.onPatientNoteChanged === 'function') vault.onPatientNoteChanged(function (event) {
-        instances = instances.filter(function (instance) { return instance.alive(); });
+        instances = instances.filter(function (instance) { return instance.attached(); });
         instances.forEach(function (instance) { if (instance.vault === vault) instance.noteChanged(event); });
       });
       if (typeof vault.onLock === 'function') vault.onLock(function () {
-        instances = instances.filter(function (instance) { return instance.alive(); });
+        instances = instances.filter(function (instance) { return instance.attached(); });
         instances.forEach(function (instance) { if (instance.vault === vault) instance.locked(); });
       });
     }
@@ -240,7 +240,7 @@
       function button(parent, className, label, onClick) {
         var element = add(parent, 'button', className, label);
         element.type = 'button';
-        element.addEventListener('click', onClick);
+        element.addEventListener('click', function (event) { if (instance.alive()) onClick(event); });
         return element;
       }
       function formatNumber(value, precision) {
@@ -267,9 +267,18 @@
       clear(host);
       host.appendChild(section);
 
+      // Nasłuch zostaje przy zamontowanym widoku. Tylko aktualna karta może
+      // użyć danych lub wykonać akcję. Nie powtarzamy zakończonych operacji.
+      function attached() { return !state.destroyed && host.isConnected !== false && section.parentNode === host; }
+      function renewal() {
+        if (!attached()) return null;
+        if (options.waitForRenewal) return options.waitForRenewal();
+        return win?.VildaProAccess?.isRenewing?.() ? win.VildaProAccess.waitForRenewal() : null;
+      }
       var instance = {
         vault: vault,
-        alive: function () { return !state.destroyed && host.isConnected !== false && (!options.isCurrent || options.isCurrent() === true); },
+        attached: attached,
+        alive: function () { return attached() && !win?.VildaProAccess?.isRenewing?.() && (!options.isCurrent || options.isCurrent() === true); },
         noteChanged: function (event) {
           if (event && event.patientId && event.patientId !== patientId) return;
           schedule();
@@ -280,12 +289,12 @@
           message('vilda-lab-hist-locked', 'Sejf jest zablokowany. Odblokuj go, aby zobaczyć wyniki badań.');
         }
       };
-      instances = instances.filter(function (other) { return other.alive(); });
+      instances = instances.filter(function (other) { return other.attached(); });
       instances.push(instance);
       subscribe(vault);
       // Zdarzenie nie przenosi pomiarów; po zapisie/usunięciu ponownie czytamy
       // właściwego pacjenta. Między ramkami tę samą rolę ma istniejący ping sejfu.
-      function resultChanged(event) { if (instance.alive()) instance.noteChanged(event && event.detail); }
+      function resultChanged(event) { if (attached()) instance.noteChanged(event && event.detail); }
       doc.addEventListener('vilda:clcr-results-changed', resultChanged);
 
       function schedule() {
@@ -295,6 +304,13 @@
         if (!win) load();
       }
       function current(gen) { return gen === state.gen && instance.alive(); }
+      function changed() {
+        var waiting = renewal();
+        if (waiting) { waiting.then(function (valid) { if (valid) changed(); }); return; }
+        if (!instance.alive()) return;
+        schedule();
+        if (typeof options.onChanged === 'function') options.onChanged();
+      }
 
       function message(className, content, retry) {
         resetViewportReserve();
@@ -306,12 +322,14 @@
         section.classList.add('vilda-lab-hist-ready');
       }
 
-      function load() {
-        if (state.destroyed || host.isConnected === false) return Promise.resolve();
-        resetViewportReserve();
+      async function load() {
+        if (!attached()) return;
         initialPending = false;
-        closeLabDetails(false);
         var gen = ++state.gen;
+        var waiting = renewal();
+        if ((waiting && !await waiting) || !current(gen)) return;
+        resetViewportReserve();
+        closeLabDetails(false);
         section.setAttribute('aria-busy', 'true');
         if (!state.data) {
           clear(section);
@@ -319,33 +337,32 @@
         }
         if (!vault || typeof vault.listPatientLabSeries !== 'function' || !model || typeof model.buildHistoryView !== 'function') {
           message('vilda-lab-hist-error', 'Historia wyników nie jest dostępna — odśwież stronę.');
-          return Promise.resolve();
+          return;
         }
         if (typeof vault.isUnlocked === 'function' && !vault.isUnlocked()) {
           message('vilda-lab-hist-locked', 'Sejf jest zablokowany. Odblokuj go, aby zobaczyć wyniki badań.');
-          return Promise.resolve();
+          return;
         }
-        var reads = Promise.resolve().then(function () {
-          return Promise.all([
+        try {
+          var results = await Promise.all([
             vault.listPatientLabSeries(patientId),
             vault.listPatientNotesForPatient(patientId),
             typeof vault.listPatientTreatmentPeriods === 'function'
               ? Promise.resolve(vault.listPatientTreatmentPeriods(patientId)).catch(function () { return []; }) : [],
             waitForConverter(trend)
           ]);
-        }).then(function (results) {
-          if (!current(gen)) return results;
+          waiting = renewal();
+          if ((waiting && !await waiting) || !current(gen)) return;
           // Nie obciążamy zwykłej historii dodatkowymi modułami, dopóki pacjent
           // nie ma zapisanych obliczeń. Kolejne zdarzenie sejfu ponowi tę bramkę.
           var hasSavedCalculations = (Array.isArray(results[1]) ? results[1] : []).some(function (note) { return note && note.category === 'wynik-klirens'; });
-          return (hasSavedCalculations ? ensureRecordResources(options, doc, false) : Promise.resolve()).then(function () {
+          if (hasSavedCalculations) {
+            await ensureRecordResources(options, doc, false);
+            waiting = renewal();
+            if ((waiting && !await waiting) || !current(gen)) return;
             savedResults = options.clcrSavedResults || (win && win.ClcrSavedResults) || savedResults;
-            return results;
-          });
-        });
-        return reads.then(function (results) {
-          if (!current(gen)) return null;
-          if (typeof vault.isUnlocked === 'function' && !vault.isUnlocked()) { instance.locked(); return null; }
+          }
+          if (typeof vault.isUnlocked === 'function' && !vault.isUnlocked()) { instance.locked(); return; }
           var notesById = {};
           (Array.isArray(results[1]) ? results[1] : []).forEach(function (note) { if (note && note.id) notesById[note.id] = note; });
           var view = model.buildHistoryView(results[0], {
@@ -364,22 +381,21 @@
           draw();
           if (pendingFocus) focusRequested();
           if (view.pending.length && typeof vault.listPatientNotesDueByDate === 'function') {
-            return Promise.resolve(vault.listPatientNotesDueByDate()).then(function (list) {
-              if (!current(gen)) return;
-              state.reminders = Array.isArray(list) ? list : [];
-              paintReminders();
-            }, function () { /* bez listy przycisk zostaje ukryty */ });
+            var list = await Promise.resolve(vault.listPatientNotesDueByDate()).catch(function () { return []; });
+            waiting = renewal();
+            if ((waiting && !await waiting) || !current(gen)) return;
+            state.reminders = Array.isArray(list) ? list : [];
+            paintReminders();
           }
-          return null;
-        }).then(function () {
           if (!current(gen)) return;
           section.setAttribute('aria-busy', 'false');
           section.classList.add('vilda-lab-hist-ready');
-        }, function () {
-          if (!current(gen)) return;
+        } catch (_) {
+          waiting = renewal();
+          if ((waiting && !await waiting) || !current(gen)) return;
           state.data = null;
           message('vilda-lab-hist-error', 'Nie udało się wczytać wyników badań.', true);
-        });
+        }
       }
 
       function viewMode() {
@@ -481,9 +497,11 @@
       }
 
       function openNote(noteId) {
-        if (!noteId || !vault || typeof vault.getPatientNote !== 'function') return;
+        if (!instance.alive() || !noteId || !vault || typeof vault.getPatientNote !== 'function') return;
         var gen = state.gen;
-        Promise.resolve(vault.getPatientNote(noteId)).then(function (note) {
+        Promise.resolve(vault.getPatientNote(noteId)).then(async function (note) {
+          var waiting = renewal();
+          if (waiting && !await waiting) return;
           if (note && (!note.patientId || note.patientId === patientId) && current(gen) && !(typeof vault.isUnlocked === 'function' && !vault.isUnlocked())) openEditor({ note: note });
         }).catch(function () { /* wpis zniknął — odświeżenie pokaże stan sejfu */ });
       }
@@ -491,16 +509,18 @@
       // w Badaniach, a nie w Notatkach. Potwierdzenie, kontrola dostępu do wpisu i samo usunięcie należą do karty
       // (options.deleteNote — ta sama funkcja co „Usuń” w Notatkach); zakładka czyta wpis świeżo z sejfu.
       function removeNote(noteId, onCancelled) {
-        if (!noteId || !vault || typeof vault.getPatientNote !== 'function' || typeof options.deleteNote !== 'function') return;
+        if (!instance.alive() || !noteId || !vault || typeof vault.getPatientNote !== 'function' || typeof options.deleteNote !== 'function') return;
         var gen = state.gen;
-        Promise.resolve(vault.getPatientNote(noteId)).then(function (note) {
+        Promise.resolve(vault.getPatientNote(noteId)).then(async function (note) {
+          var waiting = renewal();
+          if (waiting && !await waiting) return;
           if (!note || (note.patientId && note.patientId !== patientId) || !current(gen) || (typeof vault.isUnlocked === 'function' && !vault.isUnlocked())) return false;
-          return options.deleteNote({ note: note });
-        }).then(function (deleted) {
+          var deleted = await options.deleteNote({ note: note });
+          waiting = renewal();
+          if (waiting && !await waiting) return;
           if (deleted !== true || !instance.alive()) { if (deleted !== true && typeof onCancelled === 'function' && instance.alive()) onCancelled(); return; }
           if (state.selected && state.selected.noteId === noteId) state.selected = null;
-          schedule();
-          if (typeof options.onChanged === 'function') options.onChanged();
+          changed();
         }).catch(function () { /* wpis zniknął albo karta odmówiła — odświeżenie pokaże stan sejfu */ });
       }
       // Wejście z linku do wyniku (Historia, wyszukiwarka, Przypomnienia, plan opieki): po pierwszym odczycie
@@ -523,12 +543,7 @@
       }
       function openEditor(request) {
         if (typeof options.openEditor !== 'function') return;
-        options.openEditor(Object.assign({}, request, {
-          onSaved: function () {
-            schedule();
-            if (typeof options.onChanged === 'function') options.onChanged();
-          }
-        }));
+        options.openEditor(Object.assign({}, request, { onSaved: changed }));
       }
       // „Wpisz wynik →” przy oczekującym wyniku: Jednostki lab. z tym wpisem. Wpis dopasowany do badania z listy
       // przelicznika (testKey albo dokładna nazwa po „Wynik: ”) otwiera od razu to badanie.
@@ -637,7 +652,7 @@
           if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
         } });
         var busy = false, op = operationId(), signature = null;
-        dialog.addEventListener('cancel', function (event) { event.preventDefault(); if (!busy) closeDescribe(true); });
+        dialog.addEventListener('cancel', function (event) { event.preventDefault(); if (!busy && instance.alive()) closeDescribe(true); });
         describeDialog = { host: overlay, dialog: dialog, shell: shell, releasePresentation: releasePresentation };
         function fail(message) { error.textContent = message; error.hidden = !message; }
         function setBusy(value) {
@@ -646,16 +661,19 @@
           save.textContent = value ? 'Zapisuję…' : 'Zapisz opis';
         }
         function userError(message) { var problem = new Error(message); problem.forUser = true; return problem; }
-        function submit() {
-          if (busy || typeof options.isCurrent === 'function' && !instance.alive()) return;
+        async function submit() {
+          if (busy || !instance.alive() || describeDialog?.dialog !== dialog) return;
           var value = text(area.value), day = date.value;
           if (!value) { fail('Wpisz opis otrzymanego wyniku.'); if (typeof area.focus === 'function') area.focus(); return; }
           if (!/^\d{4}-\d{2}-\d{2}$/.test(day || '')) { fail('Podaj datę otrzymania wyniku.'); return; }
           fail('');
           setBusy(true);
           var opened = describeDialog;
-          Promise.resolve(vault.getPatientNote(item.noteId)).then(function (note) {
-            if (typeof options.isCurrent === 'function' && (!instance.alive() || describeDialog !== opened)) return null;
+          function currentDialog() { return describeDialog === opened && dialog.isConnected !== false && !detailsHidden(); }
+          try {
+            var note = await vault.getPatientNote(item.noteId);
+            var waiting = renewal();
+            if ((waiting && !await waiting) || !currentDialog()) return;
             if (!stillPending(note)) throw userError('Ten oczekujący wynik zmienił się albo został już zamknięty. Zamknij okno i sprawdź go w Przypomnieniach.');
             // E3-PR0b2a: chwila zapisu obok rev - sejf porównuje ją z wersją pod blokadą notatki.
             // E3-PR0b2b: i sama wersja (baseNote) - ta sama widoczna wersja z nową chwilą zapisu nie jest konfliktem.
@@ -667,13 +685,14 @@
             if (signature && signature !== sig) op = operationId();
             signature = sig;
             request.operationId = op;
-            if (typeof options.isCurrent === 'function' && (!instance.alive() || describeDialog !== opened)) return null;
+            if (!currentDialog()) return;
+            if (visitBinding && !visitBinding.isCurrent()) throw userError('Nie można teraz potwierdzić otwartej wizyty. Otwórz formularz ponownie.');
             var outcomeBinding = visitBinding ? Object.freeze({visitContext:visitBinding.visitContext,
               isCurrent:function(){return instance.alive() && describeDialog === opened && visitBinding.isCurrent();},
               ensureRecorded:function(){return instance.alive() && describeDialog === opened ? visitBinding.ensureRecorded() : Promise.resolve(false);}}) : null;
-            return vault.saveReminderOutcome(request,outcomeBinding);
-          }).then(function (result) {
-            if (typeof options.isCurrent === 'function' && (!instance.alive() || describeDialog !== opened)) return;
+            var result = await vault.saveReminderOutcome(request,outcomeBinding);
+            waiting = renewal();
+            if ((waiting && !await waiting) || !currentDialog()) return;
             if (!result || result.saved !== true) {
               throw userError(result && (result.reason === 'conflict' || result.reason === 'already-closed')
                 ? 'Ten wpis zmienił się w innej karcie lub na innym urządzeniu. Zachowaj wpisany opis i sprawdź wpis w Przypomnieniach.'
@@ -682,14 +701,13 @@
             if (instance.alive()) state.notice = { kind: 'described', noteId: item.noteId,
               resultNoteId: result.resultNoteId, title: text(item.title) };
             if (describeDialog === opened) closeDescribe(true);
-            if (!instance.alive()) return;
-            schedule();
-            if (typeof options.onChanged === 'function') options.onChanged();
-          }).catch(function (problem) {
-            if (describeDialog !== opened || typeof options.isCurrent === 'function' && !instance.alive()) return;
+            changed();
+          } catch (problem) {
+            waiting = renewal();
+            if ((waiting && !await waiting) || !currentDialog()) return;
             setBusy(false);
             fail(problem && problem.forUser ? problem.message : 'Nie udało się zapisać opisu: ' + (problem && problem.message ? problem.message : problem));
-          });
+          }
         }
         watchDetails();
         shell.show(anchor || doc.activeElement);
@@ -738,6 +756,7 @@
       // (poza powłoką; w jej ramce odnośniki <a> obsługuje vilda_chrome.js, dlatego akcje pacjenta
       // niewczytanego są przyciskami).
       function goConverter(event, href) {
+        if (!instance.alive()) { if (event) event.preventDefault(); return; }
         if (isLoadedPatient()) { openConverter(event, href); return; }
         if (event && typeof event.preventDefault === 'function') event.preventDefault();
         if (canLoad()) options.loadPatient({ href: href || null });
@@ -944,20 +963,27 @@
           if (!callback) throw new Error('Szczegóły zapisanych obliczeń są niedostępne.');
           if (state.notice && state.notice.kind === 'clcr-resource-error') { state.notice = null; draw(); }
           watchDetails();
-          return Promise.resolve(callback({ patientId: patientId, noteId: record.noteId, record: record, vault: vault, anchor: anchor, context: section, onDialog: options.onDialog, isCurrent: function () { return instance.alive() && !detailsHidden(); }, onChanged: function () {
-            if (!instance.alive()) return;
-            schedule();
-            if (typeof options.onChanged === 'function') options.onChanged();
-          } })).then(function (controller) {
-            if (!current(gen) || request !== detailsRequest || detailsHidden()) { if (controller && controller.destroy) controller.destroy({ restoreFocus: false }); return; }
+          return Promise.resolve(callback({
+            patientId: patientId, noteId: record.noteId, record: record, vault: vault, anchor: anchor, context: section,
+            onDialog: options.onDialog, isCurrent: function () { return !detailsHidden(); }, onChanged: changed
+          })).then(async function (controller) {
+            var waiting = renewal();
+            if ((waiting && !await waiting) || !current(gen) || request !== detailsRequest || detailsHidden()) {
+              if (controller && controller.destroy) controller.destroy({ restoreFocus: false });
+              return;
+            }
             clcrDetails = controller || null;
           });
         }
         // Wstrzyknięty callback pozostaje synchroniczny; produkcyjna ścieżka
         // dociąga silniki dopiero przy otwieraniu szczegółów/edycji.
         if (typeof options.openClcrResult === 'function') { open(); return; }
-        ensureRecordResources(options, doc, true).then(open).catch(function (error) {
-          if (!current(gen) || request !== detailsRequest || detailsHidden()) return;
+        ensureRecordResources(options, doc, true).then(async function () {
+          var waiting = renewal();
+          if (!waiting || await waiting) return open();
+        }).catch(async function (error) {
+          var waiting = renewal();
+          if ((waiting && !await waiting) || !current(gen) || request !== detailsRequest || detailsHidden()) return;
           state.notice = { kind: 'clcr-resource-error', record: record, text: error && error.message || 'Nie udało się otworzyć szczegółów obliczenia.' };
           draw();
         });
@@ -1077,7 +1103,21 @@
       }
       function watchDetails() {
         if (detailsObserver || !win || typeof win.MutationObserver !== 'function') return;
-        detailsObserver = new win.MutationObserver(function () { if (detailsHidden()) closeAllDetails(false); });
+        // Karta i okno są celowo nieaktywne podczas sprawdzania podpisu.
+        // Po jej przywróceniu sprawdź ten sam widok, także bez kolejnej mutacji.
+        var waiting = null;
+        var observer = detailsObserver = new win.MutationObserver(inspect);
+        function inspect() {
+          if (observer !== detailsObserver || waiting) return;
+          waiting = renewal();
+          if (!waiting) { if (detailsHidden()) closeAllDetails(false); return; }
+          waiting.then(function (valid) {
+            waiting = null;
+            if (observer !== detailsObserver) return;
+            if (valid) inspect();
+            else closeAllDetails(false);
+          });
+        }
         detailsObserver.observe(doc.documentElement || doc.body, { childList: true, subtree: true, attributes: true,
           attributeFilter: ['hidden', 'inert', 'aria-hidden', 'class', 'style'] });
       }
@@ -1126,7 +1166,7 @@
           if (labDetails && labDetails.host === overlay) { labDetails = null; state.selected = null; }
           if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
         } });
-        dialog.addEventListener('cancel', function (event) { event.preventDefault(); closeResult(); });
+        dialog.addEventListener('cancel', function (event) { event.preventDefault(); if (instance.alive()) closeResult(); });
         labDetails = { host: overlay, dialog: dialog, shell: shell, body: body, actions: actions, layout: layout, title: title, kicker: kicker, close: close, anchor: null, releasePresentation: releasePresentation };
         return labDetails;
       }

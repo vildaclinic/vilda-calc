@@ -119,6 +119,20 @@
       return hold.ready;
     } catch (_) { return null; }
   }
+  // A nested editor may resume only after both the grant and the exact
+  // mounted chart have been checked. Disposal settles the chart wait too.
+  function waitForChild(view) {
+    var ready = view.renewal?.ready || waitForRenewal(view);
+    if (!ready) return null;
+    var grant = w.VildaProAccess.waitForRenewal();
+    return ready.then(function () { return current(view) && grant; });
+  }
+  function mountReminders(view) {
+    w.VildaHomeRemindersRuntime?.mountOverview?.(view.reminderSlot, view.patientId, {
+      isCurrent: function () { return current(view); },
+      waitForRenewal: function () { return waitForChild(view); }
+    });
+  }
   function inspectOwner(view) {
     if (!view?.mounted || view.disposed || current(view) || waitForRenewal(view)) return;
     var hold = view.renewal;
@@ -216,7 +230,7 @@
     var shadowed = view.reminderShadowed;
     view.reminderShadowed = false;
     if (shadowed && view.mounted && view.selected === 'reminders' && view.reminderSlot && current(view)) {
-      w.VildaHomeRemindersRuntime?.mountOverview?.(view.reminderSlot, view.patientId);
+      mountReminders(view);
     }
   }
   function destroy(view, keepRoot) {
@@ -356,7 +370,7 @@
     if (key === 'treatment') mountTreatment(view);
     if (key === 'reminders' && view.mounted && view.reminderSlot) {
       view.reminderShadowed = !!view.retiredRoot && d.getElementById('vhomePatientRemindersSlot') !== view.reminderSlot;
-      w.VildaHomeRemindersRuntime?.mountOverview?.(view.reminderSlot, view.patientId);
+      mountReminders(view);
     }
   }
   function choose(view, key) {
@@ -902,6 +916,7 @@
     return Object.freeze({
       actorLifetimeVersion: typeof w.VildaHomePatient?.captureOwner === 'function' ? 1 : 0,
       select: function (key) { select(view, key); },
+      waitForRenewal: function () { return waitForChild(view); },
       onDialog: function (target, metadata) { return nativeDialog(view, target, metadata); },
       openNote: function (request) {
         if (!current(view) || request?.patientId !== view.patientId) return false;

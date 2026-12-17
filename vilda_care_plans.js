@@ -38,16 +38,27 @@
       .then(function () { return templateAsset('vilda_care_template_transfer.js?v=1', function () { return !!win.VildaCareTemplateTransfer; }); })
       .then(function () { return Promise.all([
       templateAsset('vilda_care_templates.css?v=4', null, true),
-      templateAsset('vilda_care_templates.js?v=7', function () { return !!win.VildaCareTemplates; })
+      templateAsset('vilda_care_templates.js?v=8', function () { return !!win.VildaCareTemplates; })
     ]); }).catch(function (error) { templateUiPromise = null; throw error; });
     return templateUiPromise;
   }
   async function openTemplates(options) {
     options = options || {}; var vault = options.vault || win.VildaVault, owner = vault && vault.getCurrentUser && vault.getCurrentUser(), ownerId = owner && owner.userId, valid = true;
-    function current() { var user = vault && vault.getCurrentUser && vault.getCurrentUser(); return valid && vault && vault.isUnlocked() && ownerId && user && user.userId === ownerId && (!options.isCurrent || options.isCurrent()); }
+    function current() {
+      var user = vault && vault.getCurrentUser && vault.getCurrentUser();
+      return valid && vault && vault.isUnlocked() && ownerId && user && user.userId === ownerId
+        && !win.VildaProAccess?.isRenewing?.() && (!options.isCurrent || options.isCurrent());
+    }
     if (!current()) return null;
     var stop = observeVault(vault, function () {}, function () { valid = false; });
-    try { await ensureTemplateLibrary(); if (!current()) return null; return win.VildaCareTemplates.open(Object.assign({}, options, { vault: vault })); }
+    try {
+      await ensureTemplateLibrary();
+      var pending = options.waitForRenewal ? options.waitForRenewal()
+        : win.VildaProAccess?.isRenewing?.() ? win.VildaProAccess.waitForRenewal() : null;
+      if (pending && !await pending) return null;
+      if (!current()) return null;
+      return win.VildaCareTemplates.open(Object.assign({}, options, { vault: vault }));
+    }
     finally { stop(); }
   }
   // Legacy vault hooks do not return unsubscribe functions. Subscribe once per
@@ -392,7 +403,56 @@
     var record = null, recordNoteId = null, recordStepId = null, recordError = null, recordRemoved = false, recordSequence = 0, selectionSequence = 0, recordOrigin = null, initialRecord = options.noteId || null;
     var omissionSnapshot = null, omissionSequence = 0, historySnapshot = null, historySequence = 0, archivePlanId = null, archiveOrigin = null;
     var noteEntriesSnapshot = null, noteEntriesSequence = 0, noteRemovalSequence = 0;
-    function current() { var user = vault && vault.getCurrentUser && vault.getCurrentUser(); return !destroyed && host.isConnected && vault && vault.isUnlocked() && user && user.userId === accountId && (!options.isCurrent || options.isCurrent()); }
+    var renewal = null;
+    function mounted() {
+      var user = vault && vault.getCurrentUser && vault.getCurrentUser();
+      return !destroyed && host.isConnected && root.isConnected && vault && vault.isUnlocked() && user && user.userId === accountId;
+    }
+    function current() {
+      return mounted() && !renewal && !win.VildaProAccess?.isRenewing?.() && (!options.isCurrent || options.isCurrent());
+    }
+    // The patient card owns its mask, visit and dialogs. Outside the card
+    // we pause only this list and its own editor, never a new mount.
+    function waitForRenewal() {
+      if (renewal || !mounted()) return renewal;
+      var access = win.VildaProAccess;
+      var owner = options.waitForRenewal?.();
+      if (renewal) return renewal;
+      if (!owner && (options.waitForRenewal || !access?.isRenewing?.())) return null;
+      var resume = owner ? null : access.pauseView(root);
+      var resumeDialog = !owner && editor ? access.pauseView(editor.dialog) : null;
+      function finish(granted) {
+        renewal = null;
+        if (!granted || !current()) { destroy(); return false; }
+        if (resume) resume();
+        if (resumeDialog) resumeDialog();
+        return true;
+      }
+      // A local check can synchronously publish the start event.
+      var check = owner || Promise.resolve().then(function () { return access.waitForRenewal(); });
+      renewal = check.then(finish, function () { return finish(false); });
+      return renewal;
+    }
+    function inspectOwner() {
+      if (!current() && (!mounted() || !waitForRenewal())) destroy();
+    }
+    function guardActions(element) {
+      function guard(event) {
+        if (!current()) { event.preventDefault(); event.stopImmediatePropagation(); }
+      }
+      ['click', 'cancel', 'submit', 'beforeinput', 'input', 'change', 'keydown'].forEach(function (type) {
+        element.addEventListener(type, guard, true);
+      });
+    }
+    // Hold the answer (also a rejection), not the command. Each caller
+    // still checks its own editor, plan or read sequence after the wait.
+    async function afterRenewal(result) {
+      try { return await result; }
+      finally {
+        var pending = waitForRenewal();
+        if (pending) await pending;
+      }
+    }
     function node(tag, className, text) { var element = doc.createElement(tag); if (className) element.className = className; if (text != null) element.textContent = text; return element; }
     function clear(element) { while (element.firstChild) element.removeChild(element.firstChild); }
     function button(text, className, action) { var element = node('button', className, text); element.type = 'button'; if (action) element.addEventListener('click', action); return element; }
@@ -462,7 +522,7 @@
     }
     var detail = node('section', 'vcp-detail'); detail.setAttribute('aria-label', 'Szczegóły planu'); if (options.full) layout.appendChild(detail); root.appendChild(layout);
     if (remindersLayout) root.appendChild(feedback);
-    host.appendChild(root);
+    guardActions(root); host.appendChild(root);
     var filterLabels = [['all', 'Otwarte'], ['needs', 'Do działania'], ['waiting', 'Oczekuję'], ['closed', 'Zamknięte']];
     function matchFilter(plan, key) {
       if (key === 'needs') return needsAction(plan);
@@ -559,6 +619,7 @@
       if (!state.editing) renderDetail();
     }
     async function select(planId, noteId) {
+      if (!current()) return;
       var selection = ++selectionSequence; initialRecord = null;
       if (!state.loaded && current()) await refresh();
       if (!state.loaded || selection !== selectionSequence) return;
@@ -570,7 +631,7 @@
       state.selected = planId; if (closed(activePlan())) state.filter = 'closed'; state.detail = true; root.classList.add('vcp-show-detail'); render(); detail.scrollTop = 0;
       var back = detail.querySelector('.vcp-back');
       if (back && (patientOverview || mobile())) back.focus({ preventScroll: !patientOverview });
-      await Promise.all([loadOmissions(activePlan()), loadHistoryClassification(activePlan()), loadNoteEntries(activePlan())]);
+      await afterRenewal(Promise.all([loadOmissions(activePlan()), loadHistoryClassification(activePlan()), loadNoteEntries(activePlan())]));
       if (selection !== selectionSequence || !current() || state.selected !== planId) return;
       if (noteId) await openRecord(noteId);
     }
@@ -602,7 +663,7 @@
       if (staged(plan)) return;
       if (!plan || !current() || typeof vault.getCarePlanStepOmissions !== 'function' || !steps(plan).some(function (step) { return step.state === 'cancelled'; })) return;
       try {
-        var value = await vault.getCarePlanStepOmissions(plan.id);
+        var value = await afterRenewal(vault.getCarePlanStepOmissions(plan.id));
         if (!current() || ticket !== omissionSequence || state.selected !== plan.id || !activePlan() || activePlan().rev !== plan.rev) return;
         if (value && value.planId === plan.id && value.rev === plan.rev && value.omissions && typeof value.omissions === 'object' && !Array.isArray(value.omissions)) omissionSnapshot = value;
       } catch { /* A missing proof keeps the neutral cancelled label. */ }
@@ -616,7 +677,7 @@
     async function readNoteEntries(plan) {
       if (typeof vault.getCarePlanNoteEntries !== 'function' || !win.crypto || !win.crypto.subtle) return null;
       var logKey = historyLogKey(plan);
-      var result = await Promise.all([vault.getCarePlanNoteEntries(plan.id), win.crypto.subtle.digest('SHA-256', new TextEncoder().encode(logKey))]);
+      var result = await afterRenewal(Promise.all([vault.getCarePlanNoteEntries(plan.id), win.crypto.subtle.digest('SHA-256', new TextEncoder().encode(logKey))]));
       if (!current()) return null;
       var value = result[0], digest = Array.from(new Uint8Array(result[1])).map(function (byte) { return byte.toString(16).padStart(2, '0'); }).join('');
       if (!value || value.planId !== plan.id || value.patientId !== plan.patientId || !Number.isSafeInteger(value.rev) || value.rev < 0
@@ -668,7 +729,7 @@
         || !(Array.isArray(plan.log) ? plan.log : []).some(function (entry) { return entry && entry.resolution && recordId(entry.resolution.resolvedBy) && !entry.noteId && !entry.resultNoteId && !entry.calendarDetach; })) return;
       var logKey = historyLogKey(plan);
       try {
-        var original = await vault.getPatientNote(plan.id);
+        var original = await afterRenewal(vault.getPatientNote(plan.id));
         if (!current() || ticket !== historySequence || selection !== selectionSequence || state.selected !== plan.id
           || !activePlan() || activePlan().rev !== plan.rev || historyLogKey(activePlan()) !== logKey) return;
         if (!readablePlan(original, plan.patientId) || original.id !== plan.id || original.rev !== plan.rev || original.title !== plan.title
@@ -718,7 +779,7 @@
       if (recordRemoved) return;
       try {
         if (staged(plan)) {
-          var freshPlan = await vault.getCarePlan(planId);
+          var freshPlan = await afterRenewal(vault.getCarePlan(planId));
           if (!current() || ticket !== recordSequence || state.selected !== planId || recordNoteId !== noteId) return;
           var retainedPlans = freshPlan && freshPlan.patientId === patientId && freshPlan.id === planId && staged(freshPlan)
             ? [freshPlan].concat((freshPlan.nativeConflicts || []).map(function (version) { return version && version.record; })) : [];
@@ -732,7 +793,7 @@
             if (context.log.some(function (entry) { return entry.documentIds.includes(noteId); })) referenced = true;
           });
           if (!referenced) throw new Error('Ten dokument nie jest już powiązany z planem. Wróć do planu i odśwież widok.');
-          var stagedOriginal = await vault.getPatientNote(noteId);
+          var stagedOriginal = await afterRenewal(vault.getPatientNote(noteId));
           if (!current() || ticket !== recordSequence || state.selected !== planId || recordNoteId !== noteId) return;
           if (!stagedOriginal || stagedOriginal.id !== noteId || stagedOriginal.patientId !== patientId) throw new Error('Dokument jest niedostępny. Sprawdź dokumentację pacjenta.');
           if (captured.some(function (evidence) { return stagedEvidenceChanged(evidence, stagedOriginal); }))
@@ -748,14 +809,14 @@
           if (!noteState || !noteState.matches) throw new Error('Nie można potwierdzić aktualnego stanu wpisu. Wróć do planu i odśwież widok.');
         }
         var scopedResult = recordStepId && typeof vault.getCarePlanResultReference === 'function';
-        var reference = scopedResult ? await vault.getCarePlanResultReference({ planId: planId, stepId: recordStepId, noteId: noteId }) : null;
-        var original = scopedResult ? reference && reference.note : await vault.getPatientNote(noteId);
+        var reference = scopedResult ? await afterRenewal(vault.getCarePlanResultReference({ planId: planId, stepId: recordStepId, noteId: noteId })) : null;
+        var original = scopedResult ? reference && reference.note : await afterRenewal(vault.getPatientNote(noteId));
         if (!current() || ticket !== recordSequence || state.selected !== planId || recordNoteId !== noteId) return;
         var context = original && original.careContext;
         if (!original || original.id !== noteId || original.patientId !== patientId || scopedResult && !['current', 'review', 'history'].includes(reference.relation)
           || !scopedResult && (!context || context.version !== 1 || context.planId !== planId || !['result', 'note', 'calendar'].includes(context.role))) throw new Error('Ten wpis jest niedostępny lub nie należy już do tego planu. Sprawdź dokumentację pacjenta.');
         if (!scopedResult && context.role === 'calendar' && typeof vault.getCarePlanCalendarRelations === 'function') {
-          var parent = await vault.getPatientNote(planId);
+          var parent = await afterRenewal(vault.getPatientNote(planId));
           if (!current() || ticket !== recordSequence || state.selected !== planId || recordNoteId !== noteId) return;
           if (!parent || parent.id !== planId || !readablePlan(parent, patientId)) throw new Error('Ten wpis jest niedostępny lub nie należy już do tego planu. Sprawdź dokumentację pacjenta.');
           var relation = calendarRelation(calendarRelations(parent.careContext, parent.title, vault), original.id, context.stepId);
@@ -1163,6 +1224,8 @@
       content.appendChild(actions); item.appendChild(content); return item;
     }
     async function refresh() {
+      var pending = waitForRenewal();
+      if (pending) await pending;
       if (!current()) return;
       if (state.editing || state.busy) { state.stale = true; return; }
       if (typeof vault.listCarePlans !== 'function') { clear(list); errorBox(new Error('Odśwież aplikację, aby korzystać z planów opieki.'), list); return; }
@@ -1174,7 +1237,7 @@
         // wczytaniu, a w tle przy dodawaniu planu (create); kolejne odswiezenia listy planow uzywaja go ponownie.
         // Zmiana rekordu pacjenta przebudowuje karte, a z nia ten widok (vilda_auth_ui.js).
         var reusePatients = !!options.patientId && state.loaded;
-        var result = await Promise.all([vault.listCarePlans(options.patientId ? { patientId: options.patientId } : {}), reusePatients ? state.patients : vault.listPatients(), provider && typeof provider.getCapability === 'function' ? Promise.resolve().then(function () { return provider.getCapability(); }).catch(function () { return { available: false }; }) : null]);
+        var result = await afterRenewal(Promise.all([vault.listCarePlans(options.patientId ? { patientId: options.patientId } : {}), reusePatients ? state.patients : vault.listPatients(), provider && typeof provider.getCapability === 'function' ? Promise.resolve().then(function () { return provider.getCapability(); }).catch(function () { return { available: false }; }) : null]));
         if (!current() || ticket !== sequence) return;
         var nextPlans = Array.isArray(result[0]) ? result[0] : [], nextPatients = Array.isArray(result[1]) ? result[1] : [];
         function snapshot(plans, patients) { return JSON.stringify([plans.slice().sort(function (a, b) { return a.id.localeCompare(b.id); }), patients.map(function (entry) { return [entry.patientId, patientName(entry)]; }).sort()]); }
@@ -1190,7 +1253,7 @@
       } finally { if (ticket === sequence) state.loading = false; }
       if (current() && ticket === sequence) {
         if (changed) render();
-        await Promise.all([loadOmissions(activePlan()), loadHistoryClassification(activePlan()), loadNoteEntries(activePlan())]);
+        await afterRenewal(Promise.all([loadOmissions(activePlan()), loadHistoryClassification(activePlan()), loadNoteEntries(activePlan())]));
         if (!current() || ticket !== sequence) return;
         if (recordNoteId && activePlan()) await openRecord(recordNoteId, true, recordStepId);
         if (initialRecord) { var firstRecord = initialRecord; initialRecord = null; await openRecord(firstRecord); }
@@ -1243,9 +1306,9 @@
       var footer = node('footer', 'vcp-form-actions'), cancelButton = button('Anuluj', 'vcp-outline', cancel), saveButton = node('button', 'vcp-primary', saveLabel); saveButton.type = 'submit'; footer.appendChild(cancelButton); footer.appendChild(saveButton); form.appendChild(footer); dialog.appendChild(form);
       var model = { dialog: dialog, form: form, body: body, errors: errors, save: saveButton, cancel: cancel, plan: plan, operationId: operationId() };
       model.visitBinding = visitBinding;
-      editor = model; busy(false, true); doc.body.appendChild(dialog);
+      guardActions(dialog); editor = model; busy(false, true); doc.body.appendChild(dialog);
       function cancel() {
-        if (state.busy) return;
+        if (!current() || state.busy) return;
         if (model.releaseViewport) { model.releaseViewport(); model.releaseViewport = null; }
         if (typeof model.onDialogClose === 'function') { model.onDialogClose(); model.onDialogClose = null; }
         if (dialog.open) dialog.close(); dialog.remove(); if (editor === model) editor = null; busy(false, false); render();
@@ -1264,9 +1327,9 @@
         if (plan) { request.planId = plan.id; request.patientId = plan.patientId; request.baseRev = plan.rev; }
         setWorking(true);
         try {
-          var result = model.visitBinding
-            ? await vault.mutateCarePlan(request, model.visitBinding)
-            : await vault.mutateCarePlan(request);
+          var result = await afterRenewal(model.visitBinding
+            ? vault.mutateCarePlan(request, model.visitBinding)
+            : vault.mutateCarePlan(request));
           if (!current() || editor !== model) return;
           if (!result || !result.saved) throw new Error(result && (result.needsRefresh || result.reason === 'operation-outcome-expired') ? 'Nie można potwierdzić wyniku wcześniejszego zapisu. Zachowaj wpisaną treść, anuluj formularz i sprawdź aktualny plan przed ponownym zapisem.' : result && result.conflict ? 'Plan zmienił się w innej karcie lub na innym urządzeniu. Zachowaj wpisaną treść, anuluj formularz i otwórz go ponownie.' : result && result.reason === 'deleted' ? 'Ten plan lub jego wpis został usunięty. Anuluj formularz i odśwież listę.' : 'Nie udało się zapisać planu. Anuluj formularz i odśwież listę.');
           resetRecord();
@@ -1300,9 +1363,9 @@
       footer.appendChild(cancelButton); footer.appendChild(checkButton); footer.appendChild(saveButton); form.appendChild(footer); dialog.appendChild(form);
       var model = { dialog: dialog, form: form, body: body, errors: errors, save: saveButton, cancel: cancel, plan: plan, pending: null, uncertain: false, submitted: false };
       model.visitBinding = visitBinding;
-      editor = model; busy(false, true); doc.body.appendChild(dialog);
+      guardActions(dialog); editor = model; busy(false, true); doc.body.appendChild(dialog);
       function cancel() {
-        if (state.busy) return;
+        if (!current() || state.busy) return;
         if (model.uncertain) { clear(errors); errorBox(new Error('Najpierw sprawdź wynik zapisu. Ponowienie użyje tej samej operacji i nie utworzy drugiego wpisu.'), errors); return; }
         if (model.releaseViewport) model.releaseViewport(); if (model.onDialogClose) model.onDialogClose();
         if (dialog.open) dialog.close(); dialog.remove(); if (editor === model) editor = null; busy(false, false); render();
@@ -1319,7 +1382,7 @@
       function unknown(message) { model.uncertain = true; lockControls(false); clear(errors); errorBox(new Error(message || 'Nie udało się potwierdzić zapisu. Sprawdź jego wynik albo ponów tę samą operację.'), errors); }
       async function accept(result) {
         if (!result || result.saved !== true || result.planId !== plan.id || result.patientId !== plan.patientId) return false;
-        var saved = result.plan || await vault.getCarePlan(plan.id);
+        var saved = result.plan || await afterRenewal(vault.getCarePlan(plan.id));
         if (!current() || editor !== model) return true;
         if (!saved || saved.id !== plan.id || saved.patientId !== plan.patientId || !staged(saved)) throw new Error('Nie udało się potwierdzić zapisanego planu. Sprawdź wynik zapisu.');
         state.plans = state.plans.filter(function (entry) { return entry.id !== saved.id; }); state.plans.push(saved); state.selected = saved.id;
@@ -1330,7 +1393,7 @@
         if (!current() || editor !== model || state.busy || !model.pending || typeof vault.getStagedCarePlanOperation !== 'function') return;
         lockControls(true); clear(errors);
         try {
-          var outcome = await vault.getStagedCarePlanOperation({ operationId: model.pending.operationId, planId: plan.id, patientId: plan.patientId });
+          var outcome = await afterRenewal(vault.getStagedCarePlanOperation({ operationId: model.pending.operationId, planId: plan.id, patientId: plan.patientId }));
           if (!current() || editor !== model) return;
           if (outcome && outcome.state === 'saved' && await accept(Object.assign({}, outcome, { saved: true }))) return;
           if (outcome && outcome.state === 'not-saved') { model.uncertain = false; model.pending = null; lockControls(false); errorBox(new Error('Potwierdzono brak zapisu. Możesz poprawić treść lub zapisać ponownie.'), errors); }
@@ -1344,17 +1407,26 @@
         lockControls(true);
         try {
           if (!model.pending) {
-            var request = await submit(model); if (!current() || editor !== model) return;
+            var request = await submit(model);
+            // A linked document can be read asynchronously. If the check
+            // started before dispatch, unlock for a new, explicit submission.
+            if (!current() || editor !== model) {
+              var pending = waitForRenewal();
+              if (pending && await pending && current() && editor === model) lockControls(false);
+              return;
+            }
             if (!request) { lockControls(false); return; }
             model.pending = immutable(Object.assign({}, request, { operationId: operationId(), planId: plan.id, patientId: plan.patientId, expectedRevision: plan.rev }));
           }
           model.submitted = true;
-          var result = await vault.mutateStagedCarePlan(model.pending, model.visitBinding);
+          var result = await afterRenewal(vault.mutateStagedCarePlan(model.pending, model.visitBinding));
           if (!current() || editor !== model) return;
           if (await accept(result)) return;
           if (!result || result.saved === true || result.outcome === 'unknown' || result.outcome === 'pending') unknown(result && result.message);
           else { model.pending = null; model.uncertain = false; model.submitted = false; lockControls(false); errorBox(new Error(result.message || (result.conflict ? 'Plan zmienił się od otwarcia formularza. Zachowaj treść, anuluj i otwórz aktualny plan.' : 'Nie zapisano zmiany. Sprawdź dane i spróbuj ponownie.')), errors); }
         } catch (error) {
+          var check = waitForRenewal();
+          if (check) await check;
           if (!current() || editor !== model) return;
           if (error && error.outcome === 'not-saved') { model.pending = null; model.uncertain = false; model.submitted = false; lockControls(false); errorBox(error, errors); }
           else if (model.pending && model.submitted) unknown(error.userMessage || error.message);
@@ -1414,12 +1486,12 @@
       picker.addEventListener('change', async function () {
         if (!current() || editor !== form || state.busy) return;
         var id = picker.value, serial = ++ticket; selected = null; clear(preview); if (!id) return;
-        try { var original = await vault.getPatientNote(id); if (!current() || editor !== form || serial !== ticket) return;
+        try { var original = await afterRenewal(vault.getPatientNote(id)); if (!current() || editor !== form || serial !== ticket) return;
           if (!original || original.id !== id || original.patientId !== plan.patientId || !Number.isInteger(original.rev) || original.rev < 0 || original.category === 'care-plan') throw new Error('Dokument jest niedostępny. Wybierz go ponownie.');
           selected = original; preview.appendChild(node('h3', '', original.title || 'Dokument pacjenta')); originalContent(preview, original);
         } catch (error) { if (current() && editor === form && serial === ticket) errorBox(error, preview); }
       });
-      Promise.resolve().then(function () { return vault.listPatientNotesForPatient(plan.patientId); }).then(function (result) {
+      afterRenewal(Promise.resolve().then(function () { return vault.listPatientNotesForPatient(plan.patientId); })).then(function (result) {
         if (!current() || editor !== form) return; notes = (Array.isArray(result) ? result : []).filter(function (note) { return note.patientId === plan.patientId && recordId(note.id) && note.category !== 'care-plan' && !note.deleted; }); loading = false; draw();
       }).catch(function (error) { if (current() && editor === form) { loading = false; draw(); errorBox(error, preview); } }); draw();
       return { box: box, read: async function () {
@@ -1465,7 +1537,7 @@
       if (options.patientId) {
         // P-PLANY-ODCZYT: okno otwiera sie od razu; katalog do wyszukiwarki pacjentow odswieza sie w tle
         // (wyszukiwanie czyta state.patients przy kazdym wpisaniu).
-        Promise.resolve().then(function () { return vault.listPatients(); }).then(function (freshPatients) {
+        afterRenewal(Promise.resolve().then(function () { return vault.listPatients(); })).then(function (freshPatients) {
           if (!current() || !Array.isArray(freshPatients)) return;
           state.patients = freshPatients; state.names.clear(); freshPatients.forEach(function (patient) { state.names.set(patient.patientId, patientName(patient)); });
         }).catch(function () { /* Zostaje katalog z ostatniego pelnego odczytu. */ });
@@ -1676,7 +1748,7 @@
           var ticket = ++form.previewTicket; form.previewLoading = true; form.preview.hidden = false;
           form.preview.appendChild(node('p', 'vcp-help', 'Wczytywanie wyniku…')); form.sync();
           try {
-            var original = await vault.getCarePlanResultCandidate({ planId: plan.id, stepId: step.id, noteId: candidate.id, linkedRev: candidate.rev, linkedUpdatedAtISO: candidate.updatedAtISO });
+            var original = await afterRenewal(vault.getCarePlanResultCandidate({ planId: plan.id, stepId: step.id, noteId: candidate.id, linkedRev: candidate.rev, linkedUpdatedAtISO: candidate.updatedAtISO }));
             if (!current() || editor !== form || ticket !== form.previewTicket) return;
             if (!original || original.id !== candidate.id || original.patientId !== plan.patientId) throw new Error('Ten wynik jest niedostępny. Odśwież listę i wybierz go ponownie.');
             form.selected = original; clear(form.preview); form.preview.dataset.noteId = original.id;
@@ -1696,7 +1768,7 @@
           var ticket = ++form.listTicket; resetSelection(); form.options.value = ''; form.loading = true; form.render(); clear(form.errors);
           try {
             if (typeof vault.listCarePlanResultCandidates !== 'function' || typeof vault.getCarePlanResultCandidate !== 'function') throw new Error('Odśwież aplikację, aby podpiąć istniejący wynik.');
-            var notes = await vault.listCarePlanResultCandidates({ planId: plan.id, stepId: step.id });
+            var notes = await afterRenewal(vault.listCarePlanResultCandidates({ planId: plan.id, stepId: step.id }));
             if (!current() || editor !== form || ticket !== form.listTicket) return;
             form.notes = (Array.isArray(notes) ? notes : []).filter(function (note) { return note && recordId(note.id) && note.patientId === plan.patientId; });
           } catch (error) { if (current() && editor === form && ticket === form.listTicket) { form.notes = []; errorBox(error, form.errors); } }
@@ -1781,7 +1853,7 @@
         form.search.addEventListener('input', form.render); form.sync = form.render;
       }, 'Dołącz termin', function (form) { return { action: 'linkEvent', noteId: form.options.value, reminderDateISO: form.due.value || null }; });
       if (!model) return;
-      Promise.resolve(vault.listPatientNotesForPatient(plan.patientId)).then(function (notes) {
+      afterRenewal(Promise.resolve(vault.listPatientNotesForPatient(plan.patientId))).then(function (notes) {
         if (!current() || editor !== model) return;
         var used = new Set(state.plans.flatMap(function (entry) { return steps(entry).map(function (step) { return step.calendarNoteId; }); }).filter(Boolean));
         model.notes = (notes || []).filter(function (note) { return note && note.dueDateISO && !note.completedAtISO && !note.noShowAtISO && !used.has(note.id) && !(note.careContext && (note.careContext.planId || ['plan', 'step', 'decision'].includes(note.careContext.role))); }).sort(function (a, b) { return String(a.dueDateISO).localeCompare(String(b.dueDateISO)); }); model.render();
@@ -1793,14 +1865,16 @@
       busy(true, true);
       try {
         var application = typeof vault.getCarePlanApplicationProvider === 'function' ? vault.getCarePlanApplicationProvider() : null;
-        var view = await openTemplates({ vault: vault, sourcePlanId: sourcePlanId || null, patientId: options.patientId || null,
+        var view = await afterRenewal(openTemplates({ vault: vault, sourcePlanId: sourcePlanId || null, patientId: options.patientId || null,
           initialPatientId: settings.initialPatientId || null, navigationContext: settings.navigationContext || null, application: application, captureVisitBinding: options.captureVisitBinding, isCurrent: current, remindersLayout: remindersLayout,
-          onDialog: options.onDialog,
+          onDialog: options.onDialog, waitForRenewal: waitForRenewal,
           onBusy: function (working) { if (current()) busy(working, true); },
           onApplied: function (result, context) {
             Promise.resolve().then(async function () {
+              var pending = waitForRenewal();
+              if (pending) await pending;
               if (!current() || !result || result.saved !== true || !result.planId || options.patientId && result.patientId !== options.patientId) return;
-              var saved = result.plan || await vault.getCarePlan(result.planId);
+              var saved = result.plan || await afterRenewal(vault.getCarePlan(result.planId));
               if (!current() || !saved || saved.id !== result.planId || saved.patientId !== result.patientId) return;
               templateReturn = { planId: saved.id, context: context && context.returnContext || null };
               state.plans = state.plans.filter(function (plan) { return plan.id !== saved.id; }); state.plans.push(saved);
@@ -1808,11 +1882,11 @@
               state.filter = closed(saved) ? 'closed' : 'all'; setQuery(''); busy(false, false);
               // Preparing native storage in the library can change capability since this view mounted.
               await refresh(); if (current()) await select(saved.id);
-              if (options.onChange) options.onChange(result);
+              if (current() && options.onChange) options.onChange(result);
             }).catch(function () { if (current()) notify('Plan został zapisany. Odśwież listę planów, aby go otworzyć.'); });
           },
           onClose: function () { templateView = null; if (current()) { busy(false, false); render(); if (state.stale) refresh(); } }
-        });
+        }));
         if (!current()) { if (view) view.destroy(); return; }
         templateView = view; if (!view) busy(false, false);
       } catch (error) { if (current()) { busy(false, false); notify(error && error.message || 'Nie udało się otworzyć szablonów.'); } }
@@ -1821,6 +1895,7 @@
       if (destroyed) return; destroyed = true; sequence += 1; selectionSequence += 1; historySequence += 1; noteEntriesSequence += 1; noteRemovalSequence += 1; historySnapshot = null; noteEntriesSnapshot = null; archivePlanId = null; archiveOrigin = null; resetRecord(); syncVersionState.clear(); if (refreshTimer) win.clearTimeout(refreshTimer);
       if (templateView) { templateView.destroy(); templateView = null; }
       if (lifecycleObserver) lifecycleObserver.disconnect();
+      doc.removeEventListener('vildaProRenewalChanged', inspectOwner);
       if (editor) {
         if (editor.releaseViewport) editor.releaseViewport();
         if (typeof editor.onDialogClose === 'function') editor.onDialogClose();
@@ -1840,11 +1915,12 @@
     }
     unsubscribe.push(observeVault(vault, scheduleRefresh, destroy));
     doc.addEventListener('vilda:sync-merged', scheduleRefresh);
+    doc.addEventListener('vildaProRenewalChanged', inspectOwner);
     if (typeof win.MutationObserver === 'function' && doc.body) {
-      lifecycleObserver = new win.MutationObserver(function () { if (!current()) destroy(); });
+      lifecycleObserver = new win.MutationObserver(inspectOwner);
       lifecycleObserver.observe(doc.body, { childList: true, subtree: true });
     }
-    var controller = { refresh: refresh, refreshNavigation: refreshNavigation, destroy: destroy, create: create, select: select, openRecord: openRecord, openTemplates: openTemplateLibrary, isEditing: function () { return state.editing || state.busy; }, getSelected: function () { return state.selected; }, getContext: function () { return { planId: state.selected, noteId: recordNoteId || initialRecord, detail: state.detail }; } };
+    var controller = { isMounted: mounted, refresh: refresh, refreshNavigation: refreshNavigation, destroy: destroy, create: create, select: select, openRecord: openRecord, openTemplates: openTemplateLibrary, isEditing: function () { return state.editing || state.busy; }, getSelected: function () { return state.selected; }, getContext: function () { return { planId: state.selected, noteId: recordNoteId || initialRecord, detail: state.detail }; } };
     refresh(); return controller;
   }
   win.VildaCarePlans = { mount: mount, describeSummary: describeSummary, projectPatientNotes: projectPatientNotes, resolveNoteDestination: resolveNoteDestination, ensureTemplateLibrary: ensureTemplateLibrary, openTemplates: openTemplates };
