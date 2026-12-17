@@ -107,3 +107,32 @@ export function controlsAbove(frame, selector) {
 export const switchTabs = frame => frame.locator(`${SWITCHER} [role="tab"]`);
 export const menuItems = frame => frame.locator(`${MENU} [role="menuitem"]`);
 export const ghTab = (frame, name) => frame.locator(`${GH} .vilda-kg-seg [role="tab"]`, { hasText: name });
+
+/** Wariant 2 w karcie GH pacjenta ONE (bez pomiaru wieku kostnego). */
+export async function expectGhTiles(frame, mobile) {
+  const gh = frame.locator(GH);
+  for (const [tab, grid, count, columns] of [
+    ['Przegląd', '.vilda-ko-kafelki', 4, mobile ? 2 : 4],
+    ['Analiza', '.vilda-gha-grid', 5, mobile ? 2 : 3],
+  ]) {
+    await ghTab(frame, tab).click();
+    const tiles = gh.locator(grid).first().locator('.vilda-ko-kafel, .vilda-gha-tile');
+    await expect(tiles).toHaveCount(count);
+    await expect(tiles.first()).toBeVisible();
+    const layout = await tiles.evaluateAll(nodes => nodes.map(tile => ({
+      left: Math.round(tile.getBoundingClientRect().left),
+      valueTop: Math.round(tile.querySelector('.vilda-ko-v, .vilda-gha-v').getBoundingClientRect().top),
+      background: getComputedStyle(tile).backgroundColor,
+      stripe: getComputedStyle(tile).boxShadow,
+      weight: getComputedStyle(tile.querySelector('.vilda-ko-k, .vilda-gha-k')).fontWeight,
+      fits: tile.scrollWidth <= tile.clientWidth + 1,
+    })));
+    expect(new Set(layout.map(t => t.left)).size).toBe(columns);
+    expect(new Set(layout.map(t => t.valueTop)).size).toBe(Math.ceil(count / columns));
+    for (const tile of layout) {
+      expect(tile).toMatchObject({ background: 'rgb(234, 247, 245)', weight: '600', fits: true });
+      expect(tile.stripe).toContain('rgb(0, 140, 139)');
+      expect(tile.stripe).toContain('inset');
+    }
+  }
+}
