@@ -6344,3 +6344,11 @@ Próba regresji po błędzie HTTP 503 odkłada pobieranie, wznawia je powrotem
 do okna, zatrzymuje odpowiedź na status albo zaszyfrowaną kopię i wyłącza
 synchronizację w ramce. Po zwolnieniu odpowiedzi sejf pozostaje pusty.
 Test sprawdza też zwolnienie blokady pobierania i tożsamość użytkownika.
+
+### Kontrola spójności wzrostu przed zapisem (2026-12-17)
+
+Bezpośrednie źródło stanowią funkcje `growthSourceConflict`, `prepareWorkingGrowthSource`
+i `guardFirstVisitGrowth` w `vilda_data_import_export.js` oraz wywołania w `vilda_home_encounter.js`.
+Korzystają z istniejącego modelu obliczeń i warunku aktualności wizyty sprawdzanego
+przed zapisem. Nie wymagają generatora ani przebudowy sejfu. Test integracji z sejfem
+w `tests/unit/patient-profile-vault.test.mjs` sprawdza kolejność kontroli po ochronie historii.
