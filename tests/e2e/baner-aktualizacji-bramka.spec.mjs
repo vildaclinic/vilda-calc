@@ -258,17 +258,24 @@ test('zgoda jednego okna wygasa, jeśli otwarto kartę pacjenta przed odpowiedzi
   const przycisk = baner(page).locator('#sw-refresh');
   await expect(przycisk).toHaveText('Aktualizuj', { timeout: 30_000 });
   const start = await page.evaluate(() => {
-    // Nasłuch dopięty po produkcyjnym. Pierwsze okno właśnie odpowiedziało
-    // „tak”. Zmieniamy jego stan zanim worker dostanie zgodę drugiego okna.
+    // Nie zakładamy, że odebranie zapytania oznacza już wysłanie odpowiedzi.
+    // Obserwujemy pierwszy port aktywacji i przekazujemy faktyczną decyzję
+    // aplikacji. Dopiero po wysłaniu „tak” zmieniamy stan pierwszego okna.
     navigator.serviceWorker.addEventListener('message', event => {
       if (event.data?.type !== 'VILDA_UPDATE_IDLE' || event.source?.state !== 'installed') return;
       window.pytaniaPrzyAktywacji = (window.pytaniaPrzyAktywacji || 0) + 1;
       if (window.pytaniaPrzyAktywacji !== 1) return;
-      sessionStorage.setItem('vildaCurrentPatientId', 'fikcyjna-karta-w-trakcie-aktywacji');
-      const kanal = new BroadcastChannel('test-zmiana-przy-aktywacji');
-      kanal.postMessage(true);
-      kanal.close();
-    });
+      const port = event.ports[0];
+      const wyslij = port.postMessage.bind(port);
+      port.postMessage = odpowiedz => {
+        wyslij(odpowiedz);
+        if (odpowiedz !== true) return;
+        sessionStorage.setItem('vildaCurrentPatientId', 'fikcyjna-karta-w-trakcie-aktywacji');
+        const kanal = new BroadcastChannel('test-zmiana-przy-aktywacji');
+        kanal.postMessage(true);
+        kanal.close();
+      };
+    }, true);
     return performance.timeOrigin;
   });
   await przycisk.click();
