@@ -894,6 +894,7 @@
     var PATIENT_KEY = 'vildaCurrentPatientId';
     var REFRESH_DELAY_MS = 120;
     var VAULT_WAIT_MS = 5000;
+    var VISIT_RENEWING = 'Czekamy na potwierdzenie dostępu do wizyty. Wpisane wyniki pozostają w formularzu.';
     var VISIT_CHANGED = 'Kontekst wizyty się zmienił. Sprawdź pacjenta i wizytę, a następnie wyczyść pakiet i wpisz wyniki ponownie.';
     var GATES = {
       preparing: {
@@ -1122,6 +1123,9 @@
         // Samodzielna strona zapisuje bez pośrednictwa powłoki. W ramce
         // także zapis do samej karty wymaga aktualnego uprawnienia.
         return visitBinding ? visitBinding.isReady() : !pane;
+      }
+      function visitRenewing() {
+        return pane && w.parent?.VildaShell?.isLabVisitRenewing?.(w);
       }
       function reviewRequired() {
         return state.started && !state.busy && sameOwner() && !visitCurrent();
@@ -2006,7 +2010,7 @@
           : filled ? 'Zapisz ' + filled + ' ' + m.plural(filled, ['wynik', 'wyniki', 'wyników']) + ' do karty' : 'Zapisz wyniki do karty';
         var current = visitCurrent();
         parts.saveBtn.disabled = state.busy || !filled || invalid || !current;
-        if (!current && !state.busy) parts.saveSub.textContent = VISIT_CHANGED;
+        if (!current && !state.busy) parts.saveSub.textContent = visitRenewing() ? VISIT_RENEWING : VISIT_CHANGED;
       }
 
       // P-OCZEKUJACE-WYNIKI (decyzje właściciela 2026-11-15): Jednostki lab. otwarte z oczekującego wyniku w zakładce
@@ -2185,8 +2189,9 @@
         if (review) {
           parts.select.disabled = parts.create.disabled = parts.edit.disabled = true;
           parts.pickerNote.hidden = false;
-          parts.pickerNote.textContent = parts.saveSub.textContent = VISIT_CHANGED;
-          parts.resultsHint.textContent = 'Wstrzymano ocenę do sprawdzenia wizyty.';
+          var renewing = visitRenewing();
+          parts.pickerNote.textContent = parts.saveSub.textContent = renewing ? VISIT_RENEWING : VISIT_CHANGED;
+          parts.resultsHint.textContent = renewing ? 'Czekamy na potwierdzenie dostępu do wizyty.' : 'Wstrzymano ocenę do sprawdzenia wizyty.';
           parts.clinicalHost.hidden = parts.sources.hidden = parts.pendingSlot.hidden = true;
           parts.stageEditorBox.hidden = true;
           parts.saveBtn.disabled = parts.copy.disabled = true;

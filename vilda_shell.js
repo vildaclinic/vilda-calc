@@ -1298,6 +1298,11 @@ function Sm_isMenuSaving(win,patientId){
   return !!(Sm_saving&&Sm_saving.owner?.source.win===win&&Sm_saving.ticket.patientId===patientId&&
     Sm_receiptCurrent(Sm_saving.ticket));
 }
+// Podpowiedź dla pakietu, nigdy zgoda na zapis. Oryginalne powiązanie
+// nadal musi potwierdzić tę samą wizytę po zakończeniu kontroli.
+function Sm_labVisitRenewing(win){
+  return c==="lab"&&win===Gp_w("lab")&&Gp_w("start")?.VildaProAccess?.isRenewing?.()===true;
+}
 // Start may load Lab speculatively. Its initialization cannot represent an
 // unfinished measurement until the user has actually opened this pane.
 function Sm_labClearState(){
@@ -1704,10 +1709,16 @@ function Sm_bind(entry){
   doc.addEventListener("change",refreshMeasurement,true);
   // Zapis z menu aktualizuje wizytę w ukrytym Starcie. Lab sprawdza wtedy
   // własne powiązania, bez przekazywania danych pacjenta między formularzami.
-  doc.addEventListener("vilda:home-encounter-changed",function(){
+  function refreshLabVisit(){
     if(c==="lab"&&entry===l.start&&entry.frame.contentDocument===doc){
       l.lab?.frame.contentDocument?.dispatchEvent(new a.CustomEvent("vilda:lab-visit-changed"));
     }
+  }
+  doc.addEventListener("vilda:home-encounter-changed",refreshLabVisit);
+  // Zmiana podpisu w storage może chwilowo zablokować wynik. Po PRO → PRO
+  // nie ma zmiany planu, a lokalna kontrola w Lab może skończyć się wcześniej.
+  doc.addEventListener("vildaProRenewalChanged",function(){
+    if(entry===l.start&&!entry.frame.contentWindow?.VildaProAccess?.isRenewing?.())refreshLabVisit();
   });
   // Calendar and other independent editors are mounted under body. The
   // shortcut and pointer both recheck the modal before every operation.
@@ -2610,4 +2621,4 @@ function Ut(){
     b=null;Sn_homeReturn=null;Sn_forgetDirectory();
   }
   return b||null;
-}a.VildaShell={discardSavedPaneForUpdate:Su_discardSavedPane,getPatientContextToken:Sc_token,afterRapidClear:Ss_afterRapidClear,captureVisitReturn:Sn_captureVisitReturn,captureCardReturn:Sn_captureCardReturn,getLabClearState:Sm_labClearState,canReplaceLabOwner:Sm_canReplaceLabOwner,captureLabReturn:Sm_captureLabReturn,getHeaderPatient:Sn_headerPatient,captureHomeVisitWriter:Sm_captureVisitWriter,parkMenuVisit:Sm_parkMenuVisit,getMenuVisitState:Sm_menuVisitState,isMenuReceiptCurrent:Sm_receiptCurrent,isMenuSaveCurrent:function(ticket){return Sm_saving?.ticket===ticket&&Sm_visitCurrent(ticket)},isMenuSaving:Sm_isMenuSaving,canSaveMenuVisit:function(){return !!Sm_availableVisit()},captureDocumentationBinding:Sm_captureDocumentationBinding,captureActiveHomeDocumentationBinding:Sm_captureActiveHomeDocumentationBinding,getSidebarPresentation:Sm_presentation,isStartUnavailable:Sm_startUnavailable,canClearLockedSessionIdentity:Sw_identityCleanup,captureSessionWriter:Sw_capture,isSessionWriterCurrent:Sw_current,confirmsStartDraft:Sw_confirmsStartDraft,confirmsRenalDraft:Sw_confirmsRenalDraft,confirmsDocproDraft:Sw_confirmsDocproDraft,captureSessionWriterMessage:Sw_message,isSessionWriterMessageCurrent:Sw_messageCurrent,navigate:P,openStart:Sn_openStart,getCurrentRoute:function(){return c},returnFromSearchCalendar:Sn_returnFromSearchCalendar,reloadForAppUpdate:Su_reloadForAppUpdate,isAppUpdateReloadPending:Su_isAppUpdateReloadPending,isPatientDocumentsSourceCurrent:Dpd_isSourceCurrent,protokolPanelu:1,removeUserWaiting:Bkr_czekanieUsuwania,cancelPendingPaneFocus:Sn_cancelPaneFocus,show:w,reload:B,routes:d,claimHomeDirectory:Sn_claimHomeDirectory,hasHomePatientNavigation:Sn_hasHomeNavigation,hasOpenStartForm:Sn_startFormOpen,openHomePatient:function(id,options){return Sn_homePatient("card",id,options)},openPatientsInStart:xt,openPatientCardInStart:Ht,keyForHref:O,returnFromPatientCard:Ft,deferPatientCardReturn:Sn_deferPatientCardReturn,peekPatientReturnRoute:Ut,ensureAuthHistory:Sn_ensureAuthHistory,releaseAuthHistory:Sn_releaseAuthHistory,isAuthHistoryCurrent:Sn_isAuthHistoryCurrent}})(window);
+}a.VildaShell={discardSavedPaneForUpdate:Su_discardSavedPane,getPatientContextToken:Sc_token,afterRapidClear:Ss_afterRapidClear,captureVisitReturn:Sn_captureVisitReturn,captureCardReturn:Sn_captureCardReturn,getLabClearState:Sm_labClearState,isLabVisitRenewing:Sm_labVisitRenewing,canReplaceLabOwner:Sm_canReplaceLabOwner,captureLabReturn:Sm_captureLabReturn,getHeaderPatient:Sn_headerPatient,captureHomeVisitWriter:Sm_captureVisitWriter,parkMenuVisit:Sm_parkMenuVisit,getMenuVisitState:Sm_menuVisitState,isMenuReceiptCurrent:Sm_receiptCurrent,isMenuSaveCurrent:function(ticket){return Sm_saving?.ticket===ticket&&Sm_visitCurrent(ticket)},isMenuSaving:Sm_isMenuSaving,canSaveMenuVisit:function(){return !!Sm_availableVisit()},captureDocumentationBinding:Sm_captureDocumentationBinding,captureActiveHomeDocumentationBinding:Sm_captureActiveHomeDocumentationBinding,getSidebarPresentation:Sm_presentation,isStartUnavailable:Sm_startUnavailable,canClearLockedSessionIdentity:Sw_identityCleanup,captureSessionWriter:Sw_capture,isSessionWriterCurrent:Sw_current,confirmsStartDraft:Sw_confirmsStartDraft,confirmsRenalDraft:Sw_confirmsRenalDraft,confirmsDocproDraft:Sw_confirmsDocproDraft,captureSessionWriterMessage:Sw_message,isSessionWriterMessageCurrent:Sw_messageCurrent,navigate:P,openStart:Sn_openStart,getCurrentRoute:function(){return c},returnFromSearchCalendar:Sn_returnFromSearchCalendar,reloadForAppUpdate:Su_reloadForAppUpdate,isAppUpdateReloadPending:Su_isAppUpdateReloadPending,isPatientDocumentsSourceCurrent:Dpd_isSourceCurrent,protokolPanelu:1,removeUserWaiting:Bkr_czekanieUsuwania,cancelPendingPaneFocus:Sn_cancelPaneFocus,show:w,reload:B,routes:d,claimHomeDirectory:Sn_claimHomeDirectory,hasHomePatientNavigation:Sn_hasHomeNavigation,hasOpenStartForm:Sn_startFormOpen,openHomePatient:function(id,options){return Sn_homePatient("card",id,options)},openPatientsInStart:xt,openPatientCardInStart:Ht,keyForHref:O,returnFromPatientCard:Ft,deferPatientCardReturn:Sn_deferPatientCardReturn,peekPatientReturnRoute:Ut,ensureAuthHistory:Sn_ensureAuthHistory,releaseAuthHistory:Sn_releaseAuthHistory,isAuthHistoryCurrent:Sn_isAuthHistoryCurrent}})(window);

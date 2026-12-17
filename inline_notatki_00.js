@@ -57,7 +57,50 @@ function resetNotesPlanWait() {
   notesPlanTimer = null;
   notesPlanUnresolved = false;
 }
+// Podczas wymiany poprawnego podpisu nie uruchamiamy limitu pierwszego
+// odczytu. Zostawiamy otwarte okno i pola, a po sprawdzeniu odświeżamy
+// wyłącznie dostęp i odczyt. Zapis wymaga kolejnego kliknięcia.
+var notesRenewal = null;
+function waitingForNotesRenewal(reload = false) {
+  if (notesRenewal) {
+    if (reload) notesRenewal.reload = true;
+    return true;
+  }
+  const access = window.VildaProAccess, vault = p();
+  if (!u() || !access?.isRenewing?.()) return false;
+  let session;
+  try { session = vault.captureSyncOperationSession(); }
+  catch { w(); return true; }
+  const pending = notesRenewal = { reload: reload || !r.loaded || notesPlanTimer !== null || notesPlanUnresolved };
+  resetNotesPlanWait();
+  if (n("noteEditorOverlay").classList.contains("is-open")) {
+    n("noteEditorSave").disabled = true;
+    n("noteFieldTitle").readOnly = true;
+    n("noteFieldCategory").disabled = true;
+    n("noteFieldBody").readOnly = true;
+  }
+  function finish(granted) {
+    if (notesRenewal !== pending) return;
+    notesRenewal = null;
+    if (p() !== vault || !u()) { w(); return; }
+    try { vault.assertSyncOperationSession(session); }
+    catch { w(); return; }
+    // Nie przebudowuj listy przy każdym odnowieniu. Odczytaj ją, jeśli
+    // przerwano wczytywanie lub w tle pojawiła się zmiana.
+    if (granted && canEditNotes() && !pending.reload) refreshNoteEditorAccess();
+    else l();
+  }
+  access.waitForRenewal().then(finish, () => finish(false));
+  return true;
+}
+function guardNotesClick(event) {
+  // Podpis w pamięci współdzielonej może zmienić się przed zdarzeniem storage.
+  if (!waitingForNotesRenewal()) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}
 function notesPlanAllowsRead() {
+  if (waitingForNotesRenewal(true)) return false;
   const access = window.VildaProAccess;
   let free = false;
   try {
@@ -90,13 +133,14 @@ function notesPlanAllowsRead() {
 async function l() {
   if (notesAuthPending()) return;
   if (!u()) { w(); return; }
+  if (waitingForNotesRenewal(true)) return;
   const generation = ++notesReadGeneration;
   refreshNoteEditorAccess();
   if (!notesPlanAllowsRead()) return;
   if (!r.loaded) showNotesLoading();
   try {
     const notes = await p().listNotes();
-    if (generation !== notesReadGeneration) return;
+    if (generation !== notesReadGeneration || waitingForNotesRenewal(true)) return;
     r.notes = notes;
     r.loaded = true;
     r.error = null;
@@ -104,13 +148,14 @@ async function l() {
     h();
     refreshNotePreview();
   } catch (error) {
-    if (generation !== notesReadGeneration) return;
+    if (generation !== notesReadGeneration || waitingForNotesRenewal(true)) return;
     r.error = error || new Error("Nieznany błąd.");
     h();
   }
 }
 function Qn6(e){var t=n("notesToolbar");t&&(t.style.display=e?"":"none");var i=n("notesNewBtn");i&&(i.hidden=!e)}function L(){closeNotePreview(),Qn6(!1),g(!1),Qn2();if(n("notesContainer").innerHTML='<div class="notes-empty"><div class="notes-empty__icon">\u2B50</div><p class="notes-empty__title">Notatki to funkcja Vilda PRO</p><p class="notes-empty__desc">Tw\xF3rz w\u0142asn\u0105 bibliotek\u0119 szablon\xF3w (opisy bada\u0144, zalecenia) dost\u0119pn\u0105 z ka\u017Cdego urz\u0105dzenia po zalogowaniu. Aktywuj PRO, aby zacz\u0105\u0107.</p><div style="margin-top:1.1rem;"><a class="notes-btn-primary" style="text-decoration:none;" href="subskrypcja.html"><i data-lucide="zap"></i> Zobacz plan PRO</a></div></div>',window.lucide&&typeof window.lucide.createIcons=="function")try{window.lucide.createIcons()}catch{}}function w(){
   discardNoteEditor();
+  notesRenewal = null;
   ++notesReadGeneration;
   resetNotesPlanWait();
   r.notes = [];
@@ -186,6 +231,9 @@ function bindNotePreview() {
 function P(e){/* P-SCHOWEK-HIS-2: tekst do schowka bez znaków spoza Windows-1250 — HIS zamieniał je w „?" (vilda_schowek.js) */e=(function(x){var S=typeof window<"u"?window.VildaSchowek:null;return S&&typeof S.dlaSystemuSzpitalnego=="function"?S.dlaSystemuSzpitalnego(x):x})(e);return navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(e):new Promise(function(t,i){try{var o=document.createElement("textarea");o.value=e,o.style.position="fixed",o.style.opacity="0",document.body.appendChild(o),o.focus(),o.select(),document.execCommand("copy"),document.body.removeChild(o),t()}catch(a){i(a)}})}function j(e,t){var Qj1=String(e&&e.body||""),Qj0=Qj1.trim()?Qj1:String(e&&e.title||"").trim();if(!Qj0){Qn1("Ta notatka jest pusta \u2014 nie ma czego skopiowa\u0107.");return}Qn2(),P(Qj0).then(function(){if(t.classList.add("is-done"),t.innerHTML='<i data-lucide="check"></i> Skopiowano',window.lucide)try{window.lucide.createIcons()}catch{}setTimeout(function(){if(t.classList.remove("is-done"),t.innerHTML='<i data-lucide="copy"></i> Kopiuj',window.lucide)try{window.lucide.createIcons()}catch{}},1600)}).catch(function(o){Qn1(Qn0(o,"Nie uda\u0142o si\u0119 skopiowa\u0107 notatki"))})}async function x(e){var t=p();if(!u()){Qn1("Sejf jest zablokowany \u2014 zaloguj si\u0119, aby przypina\u0107 notatki.");return}if(!allowNoteChange())return;try{await t.saveNote({id:e.id,title:e.title,category:e.category,body:e.body,pinned:!e.pinned,order:e.order}),Qn2(),await l()}catch(i){Qn1(Qn0(i,e.pinned?"Nie uda\u0142o si\u0119 odpi\u0105\u0107 notatki":"Nie uda\u0142o si\u0119 przypi\u0105\u0107 notatki"))}}async function O(e){if(!u()){Qn1("Sejf jest zablokowany \u2014 zaloguj si\u0119, aby usuwa\u0107 notatki.");return}if(!allowNoteChange())return;if(window.confirm("Usun\u0105\u0107 notatk\u0119 \u201E"+(e.title||"bez tytu\u0142u")+'"? Tej operacji nie mo\u017Cna cofn\u0105\u0107.')){if(!allowNoteChange())return;var t=p();try{await t.removeNote(e.id),Qn2(),await l()}catch(i){Qn1(Qn0(i,"Nie uda\u0142o si\u0119 usun\u0105\u0107 notatki \u2014 zosta\u0142a na miejscu"))}}}function M(){function e(i){try{var o=i.document.getElementById("mobileBottomDock");if(!o)return 0;var a=o.getBoundingClientRect(),c=i.visualViewport&&i.visualViewport.height||i.innerHeight||0;if(!c||!a||!a.height)return 0;var s=Math.max(0,Math.round(c-a.top));return s>0&&s<c?s:0}catch{return 0}}var t=e(window);if(t)return t;try{if(window.parent&&window.parent!==window)return e(window.parent)}catch{}return 0}function b(){var e=n("noteEditorOverlay");e&&(e.style.bottom=M()+"px")}try{window.addEventListener("resize",b,{passive:!0})}catch{}function _(e){if(!allowNoteChange())return;r.editingId=e?e.id:null,n("noteEditorTitle").textContent=e?"Edytuj notatk\u0119":"Nowa notatka",n("noteFieldTitle").value=e&&e.title||"",n("noteFieldCategory").value=e?e.category||"wlasne":"badanie",n("noteFieldBody").value=e&&e.body||"";var t=n("noteEditorErr");t.classList.remove("is-shown"),t.textContent="",b(),n("noteEditorOverlay").classList.add("is-open"),refreshNoteEditorAccess(),setTimeout(b,600),setTimeout(function(){try{n("noteFieldTitle").focus()}catch{}},60)}var Qn8=!1,Qn9=null;function Qn7(){var e=n("noteEditorOverlay");if(e&&e.classList.contains("is-open")){Qn8=!0;return}if(!Qn9)Qn9=setTimeout(function(){Qn9=null,l()},250)}function y(){n("noteEditorOverlay").classList.remove("is-open"),r.editingId=null,Qn8&&(Qn8=!1,l())}async function A(){var e=p();if(!allowNoteChange())return;var t=n("noteFieldTitle").value||"",i=n("noteFieldCategory").value||"wlasne",o=n("noteFieldBody").value||"",a=n("noteEditorErr");if(!t.trim()&&!o.trim()){a.textContent="Podaj tytu\u0142 lub tre\u015B\u0107 notatki.",a.classList.add("is-shown");return}var c={title:t,category:i,body:o};if(r.editingId){c.id=r.editingId;var s=r.notes.filter(function(d){return d.id===r.editingId})[0];s&&(c.pinned=s.pinned,c.order=s.order)}try{var Qs0=await e.saveNote(c),Qs1=!!(r.editingId&&Qs0&&Qs0.isNew===!0);y(),Qs1&&(r.notice="Ta notatka by\u0142a w mi\u0119dzyczasie skasowana na innym urz\u0105dzeniu \u2014 zapis przywr\u00F3ci\u0142 j\u0105. Je\u015Bli mia\u0142a zosta\u0107 usuni\u0119ta, skasuj j\u0105 ponownie."),await l()}catch(d){a.textContent=d&&d.message?d.message:"Nie uda\u0142o si\u0119 zapisa\u0107 notatki.",a.classList.add("is-shown")}}function B(){bindNotePreview(),n("notesNewBtn").addEventListener("click",function(){u()&&E()&&_(null)}),n("notesPiiClose").addEventListener("click",z);var Qn4=n("notesAlertClose");Qn4&&Qn4.addEventListener("click",Qs2);n("noteEditorClose").addEventListener("click",y),n("noteEditorCancel").addEventListener("click",y),n("noteEditorSave").addEventListener("click",A),n("noteEditorOverlay").addEventListener("click",function(o){o.target===n("noteEditorOverlay")&&y()}),document.addEventListener("keydown",function(o){o.key==="Escape"&&n("noteEditorOverlay").classList.contains("is-open")&&y()});var e=n("notesSearch"),t=null;e.addEventListener("input",function(){clearTimeout(t),t=setTimeout(function(){r.query=e.value||"",h()},120)}),n("notesFilters").addEventListener("click",function(o){var a=o.target.closest(".notes-filter");a&&(r.filter=a.getAttribute("data-cat")||"all",Array.prototype.forEach.call(n("notesFilters").children,function(c){c.classList.toggle("is-active",c===a)}),h())});var i=p();i&&(typeof i.onUnlock=="function"&&i.onUnlock(function(){resetNotesPlanWait();l()}),typeof i.onLock=="function"&&i.onLock(w),typeof i.onNoteChanged=="function"&&i.onNoteChanged(function(){l()}));try{document.addEventListener("vilda:sync-merged",Qn7)}catch{}try{document.addEventListener("vildaProAccessChanged",function(){queueMicrotask(l)})}catch{}}function C() {
   try { document.body.classList.remove("js-loading"); } catch {}
   B();
+  document.addEventListener("vildaProRenewalChanged", () => waitingForNotesRenewal());
+  n("notesContainer").addEventListener("click", guardNotesClick, true);
+  n("noteEditorSave").addEventListener("click", guardNotesClick, true);
   g(false);
   if (notesAuthPending()) {
     showNotesLoading();

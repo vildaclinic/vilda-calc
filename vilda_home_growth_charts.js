@@ -27,11 +27,19 @@
         && point.node.check.checked === point.originalChecked && point.node.comment.value === point.originalText; }); } catch (_) { return false; }
   }
   function current(record) { return record === active && ownerCurrent(record); }
+  function ready(record) {
+    if (active !== record || record.guard?.pending()) return false;
+    if (current(record)) return true;
+    close(true);
+    return false;
+  }
   function dirty(record) { return values(record) !== record.initial; }
   function close(force, fromHistory) {
     var record = active; if (!record) return true;
+    if (!force && record.guard?.pending()) return false;
     if (!force && dirty(record) && !w.confirm('Odrzucić niezastosowane ustawienia i komentarze siatek?')) return false;
-    active = null; w.clearInterval(record.timer); record.dialog.close(); record.dialog.querySelector('.vhome-dialog-body').replaceChildren();
+    active = null; record.guard?.dispose(); w.clearInterval(record.timer);
+    record.dialog.close(); record.dialog.querySelector('.vhome-dialog-body').replaceChildren();
     record.dialog.querySelectorAll('[data-chart-heading]').forEach(function (node) { node.remove(); });
     if (!fromHistory && w.history.state?.vildaHomeDialog === record.historyToken) w.history.back();
     record.options.opener?.focus({ preventScroll: true }); return true;
@@ -74,12 +82,12 @@
     button.addEventListener('click', click); return button;
   }
   function showStage(record, stage) {
-    if (!current(record)) { close(true); return; }
+    if (!ready(record)) return;
     record.stage = record.exportOnly && (stage === 'creator' || stage === 'publication') ? 'choose' : stage; render(record);
     record.dialog.querySelector('[data-chart-back]')?.focus({ preventScroll: true });
   }
   function launchNative(record, id) {
-    if (!current(record)) { close(true); return false; }
+    if (!ready(record)) return false;
     var node = byId(id);
     if (record.exportOnly && (id === nativeId('creator') || id === nativeId('publication'))) return false;
     if (dirty(record) || !hasMeasurement() || !available(node)) return false;
@@ -89,13 +97,12 @@
     return true;
   }
   function changeMode(record, mode) {
-    if (!current(record)) { close(true); return; }
+    if (!ready(record)) return;
     if (canLaunch(mode, record)) { launchNative(record, nativeId(mode)); return; }
     showStage(record, mode);
   }
   async function generate(record, preset) {
-    if (active !== record) return;
-    if (!current(record)) { close(true); return; }
+    if (!ready(record)) return;
     if (dirty(record) || !hasMeasurement() || !presetAvailable(preset) || preset.source === 'PALCZEWSKA' && record.publication) return;
     var generator = preset.source === 'DS' ? w.VildaPublicationCreator?.generateDsChart :
       preset.source === 'PALCZEWSKA' ? w.generatePalczewskaCentileCharts : w.generateCentileChart;
@@ -146,7 +153,7 @@
     });
   }
   function apply(record) {
-    if (!current(record)) { close(true); return; }
+    if (!ready(record)) return;
     // Publication controls and point comments belong to the clinical working
     // copy. Browsing a saved visit only uses the native PDF request below;
     // its family and layout never dispatch to these canonical controls.
@@ -252,7 +259,7 @@
   }
   var layouts = [['portrait', '2 strony A4 · pion'], ['landscape', '1 strona A4 · poziom']];
   function useRegularPdf(record) {
-    if (!current(record)) { close(true); return; }
+    if (!ready(record)) return;
     if (!record.publication || typeof w.setPublicationChartsPreference !== 'function') return;
     if (!w.setPublicationChartsPreference(false)) {
       var status = record.dialog.querySelector('[data-chart-status]');
@@ -263,7 +270,7 @@
     // temporary render flag or an Apply of the saved visit's clinical data.
     record.publication = record.originalPublication = false;
     record.initial = values(record);
-    if (!current(record)) { close(true); return; }
+    if (!ready(record)) return;
     render(record);
     record.dialog.querySelector('[data-chart-preset^="pal-"]:enabled')?.focus({ preventScroll: true });
   }
@@ -310,7 +317,7 @@
     body.scrollTop = 0;
     if (record.stage !== 'choose' || record.options.onBack) {
       var back = action(record.stage === 'choose' ? '← Dokumenty pacjenta' : '← Wybór siatek', 'vhome-charts-back', function () {
-        if (dirty(record) && !w.confirm('Odrzucić niezastosowane ustawienia i komentarze siatek?')) return;
+        if (!ready(record) || dirty(record) && !w.confirm('Odrzucić niezastosowane ustawienia i komentarze siatek?')) return;
         if (record.stage !== 'choose') {
           record.layout = record.originalLayout; record.publication = record.originalPublication;
           record.points.forEach(function (point) { point.checked = point.originalChecked; point.text = point.originalText; });
@@ -371,7 +378,11 @@
     cachedDialog = dialog; record.dialog = dialog; record.initial = values(record); active = record; render(record);
     w.VildaHomeWorkspace.fitDialog(dialog); dialog.setAttribute('aria-modal', 'true'); dialog.showModal();
     w.history[options.replaceHistory ? 'replaceState' : 'pushState'](Object.assign({}, w.history.state, { vildaHomeDialog: record.historyToken }), '', w.location.href);
-    record.timer = w.setInterval(function () { if (!current(record)) close(true); }, 250);
+    record.guard = w.VildaProAccess?.guardView?.(dialog, {
+      isCurrent: function () { return current(record); },
+      onInvalid: function () { if (active === record) close(true); }
+    });
+    record.timer = w.setInterval(function () { ready(record); }, 250);
     dialog.querySelector('.vhome-dialog-close').focus({ preventScroll: true }); return true;
   }
   // Draft events do not reach canonical autosave or calculation listeners.
@@ -379,7 +390,7 @@
     w.addEventListener(name, function (event) {
       if (!active || !active.dialog.contains(event.target)) return;
       event.stopImmediatePropagation();
-      if (!current(active)) { close(true); return; }
+      if (!ready(active)) return;
       var change = draftChanges.get(event.target); if (change) change();
     }, true);
   });
