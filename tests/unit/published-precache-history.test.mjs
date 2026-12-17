@@ -254,19 +254,34 @@ describe('published precache provenance and official version planning', () => {
     expect(git('merge-base', '--is-ancestor', pin.commit, 'HEAD')).toBe('');
   });
 
-  it('proves a publication pin more than 62 first-parent commits below audyt (beyond the earlier 2+4+8+16+32 bound)', () => {
+  it.each([100, 280, 1100, 2100])('checks the bounded proof in a depth-two PR clone with %i published descendants', count => {
     const r = fixture(), { pin } = published(r);
     r.git('checkout', '-q', 'audyt');
     r.commit('record reviewed fictional publication pin');
-    for (let index = 0; index < 100; index++) r.git('commit', '-q', '--allow-empty', '-m', `published change ${index}`);
+    // Extend the real Git history without spawning one process per empty commit.
+    const tip = r.git('rev-parse', 'HEAD');
+    const commits = Array.from({ length: count }, (_, i) =>
+      'commit refs/heads/audyt\ncommitter Fixture <fixture@example.invalid> 1700000000 +0000\ndata 0\n\n'
+      + (i === 0 ? `from ${tip}\n` : '') + '\n');
+    execFileSync('git', ['fast-import', '--quiet'], { cwd: r.directory, env: ENV, input: commits.join('') });
+    expect(r.git('rev-list', '--count', `${tip}..HEAD`)).toBe(String(count));
+    const publishedHead = r.git('rev-parse', 'HEAD');
     r.git('checkout', '-q', 'agent/feature'); r.git('merge', '-q', '--ff-only', 'audyt');
     r.git('commit', '-q', '--allow-empty', '-m', 'candidate change');
     r.git('checkout', '-q', '-b', 'pr/merge', 'audyt'); r.git('merge', '-q', '--no-ff', '--no-edit', 'agent/feature');
     const clone = temporary('published-precache-deep-pin-');
     execFileSync('git', ['clone', '-q', '--depth=2', '--branch', 'pr/merge', `file://${r.directory}`, clone], { env: ENV, stdio: 'ignore' });
     const helper = spawnSync(process.execPath, [path.join(ROOT, 'tests/scripts/prepare-published-precache-history.mjs')], { cwd: clone, env: ENV, encoding: 'utf8' });
+    if (count > 2046) {
+      expect(helper.status, output(helper)).toBe(2);
+      expect(output(helper)).toContain('po ograniczonym pogłębieniu historii');
+      return;
+    }
     expect(helper.status, output(helper)).toBe(0);
-    expect(execFileSync('git', ['merge-base', '--is-ancestor', pin.commit, 'HEAD'], { cwd: clone, env: ENV, encoding: 'utf8' })).toBe('');
+    const git = (...args) => execFileSync('git', args, { cwd: clone, env: ENV, encoding: 'utf8' }).trim();
+    expect(git('rev-parse', 'origin/audyt')).toBe(publishedHead);
+    expect(git('merge-base', '--is-ancestor', pin.commit, 'origin/audyt')).toBe('');
+    expect(git('merge-base', '--is-ancestor', pin.commit, 'HEAD')).toBe('');
   });
 
   it('proves an older integration pin in a depth-two file-origin clone, then checks versions offline', () => {
