@@ -5,7 +5,7 @@ export async function installPatientRefreshProbe(page) {
     if (sessionStorage.getItem('e2e-patient-refresh-probe') !== '1') return;
     const boundaries = ['DOMContentLoaded', 'vilda:auth-loaded', 'vilda:auth-state-settled',
       'vilda:auth-boot-settled', 'vilda:session-changed', 'vilda:persist-restored',
-      'vilda:main-session-restored', 'vilda:intake-restore-readiness', 'vilda:dob-restored',
+      'vilda:main-session-restored', 'vilda:home-encounter-resumed', 'vilda:intake-restore-readiness', 'vilda:dob-restored',
       'vilda:patient-loaded', 'vilda:state-restored', 'vilda:patient-load-presentation'];
     const local = window.__patientRefreshEvents = [];
     function record(event) {
@@ -98,6 +98,12 @@ export async function installPatientRefreshProbe(page) {
 export async function captureRefreshPatient(owner) {
   return owner.evaluate(() => ({
     patientId: sessionStorage.getItem('vildaCurrentPatientId'),
+    encounter: (() => {
+      const visit = window.VildaVisitContext?.homeEncounterState?.();
+      if (!visit) return null;
+      const { mode, busy, visitId, sourceSnapshotId, sourceMeasurementDate } = visit;
+      return { mode, busy, visitId, sourceSnapshotId, sourceMeasurementDate };
+    })(),
     user: window.VildaDataImportExport.captureCurrentUserDataReadOnly().user,
     fields: Object.fromEntries(['lastName', 'firstName', 'height', 'weight', 'age', 'ageMonths', 'sex']
       .map(id => [id, document.getElementById(id)?.value])),
