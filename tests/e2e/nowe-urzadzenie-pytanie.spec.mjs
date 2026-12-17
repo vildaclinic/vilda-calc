@@ -80,6 +80,9 @@ test('app.html (powłoka PWA): pytanie pokazuje się w dokumencie powłoki, „P
   expect(await page.evaluate((k) => localStorage.getItem(k), PRZELACZNIK)).toBe('true');
   expect(await page.evaluate(() => sessionStorage.getItem('vilda-new-device-restore-shown-v1'))).toBe('1');
   expect(zadania, 'pobranie z chmury ruszyło').toContain('GET /v1/slots/<slot>/blob');
+  const wersja = zadania.indexOf('GET /v4/slots/<slot>/snapshot');
+  expect(wersja, 'potwierdzenie wersji przed pobraniem').toBeGreaterThanOrEqual(0);
+  expect(wersja).toBeLessThan(zadania.indexOf('GET /v1/slots/<slot>/blob'));
   await okno(page).getByRole('button', { name: 'Przejdź do aplikacji' }).click();
   await expect(okno(page)).toBeHidden();
   expect(await page.evaluate(() => window.VildaNoweUrzadzenie.czyAktywne())).toBe(false);
@@ -88,12 +91,14 @@ test('app.html (powłoka PWA): pytanie pokazuje się w dokumencie powłoki, „P
 test('po „Pobierz dane z serwera” przeładowanie w trakcie wznawia pobieranie z oknem, bez ponownego pytania', async ({ page, context }) => {
   await zaakceptujRegulamin(context);
   let pierwszy = true;
+  let zwolnij;
+  const wstrzymany = new Promise((resolve) => { zwolnij = resolve; });
   const zadania = await atrapaSynchronizacji(context, {
     // Pierwsze pobranie bloba „wisi” — w tym czasie karta się przeładowuje.
     wstrzymajBlob: async () => {
       if (!pierwszy) return;
       pierwszy = false;
-      await new Promise((r) => { setTimeout(r, 4000); });
+      await wstrzymany;
     },
   });
   await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
@@ -101,9 +106,12 @@ test('po „Pobierz dane z serwera” przeładowanie w trakcie wznawia pobierani
   await zalozKontoIZaloguj(page);
   await expect(okno(page)).toBeVisible({ timeout: 15_000 });
   await okno(page).getByRole('button', { name: 'Pobierz dane z serwera' }).click();
-  await expect.poll(() => zadania.filter((z) => z === 'GET /v1/slots/<slot>/blob').length).toBe(1);
-
-  await page.reload({ waitUntil: 'domcontentloaded' });
+  try {
+    await expect.poll(() => zadania.filter((z) => z === 'GET /v1/slots/<slot>/blob').length).toBe(1);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+  } finally {
+    zwolnij();
+  }
   await czekajNaOdtworzenieSesji(page);
   await expect.poll(() => zadania.filter((z) => z === 'GET /v1/slots/<slot>/blob').length, {
     message: 'po przeładowaniu pobieranie rusza samo',
