@@ -16,13 +16,36 @@ async function ramka(page, title) {
   return element.contentFrame();
 }
 
-async function centyleISchowek(frame) {
+async function kopiujWynikiFormularza(frame) {
+  // Klikamy rzeczywisty przycisk. Przechwytujemy dopiero zapis na granicy
+  // z systemem, aby równoległy test nie mógł podmienić zawartości schowka.
+  await frame.evaluate(() => {
+    window.__skopiowano = null;
+    navigator.clipboard.writeText = async (text) => { window.__skopiowano = text; };
+  });
+  const button = frame.locator('#metabolicSummaryBtn');
+  await expect(button).toBeVisible();
+  await button.click();
+  const text = await frame.evaluate(() => window.__skopiowano);
+  expect(text).toMatch(/Waga:[^\n]*33 centyl/);
+  expect(text).toMatch(/Wzrost:[^\n]*29 centyl/);
+}
+
+async function centyleISchowek(frame, kopiujFormularz) {
   await expect.poll(() => frame.evaluate(() => window.__vildaDobRestoreGate.pending())).toBeGreaterThan(0);
-  expect(await frame.evaluate(() => window.VildaDobAge.readExactAge())).toBeNull();
-  await expect(frame.locator('#results')).toContainText('Wzrost: 30 centyl');
-  await frame.evaluate(() => window.__vildaDobRestoreGate.release());
+  // Wiek i wynik należą już do pomiaru. Zapis czeka na zakończenie
+  // odroczonych zadań, także przy prawidłowym tekście w schowku.
+  expect(await frame.evaluate(() => window.VildaDataImportExport.getSaveReadiness()))
+    .toMatchObject({ ready: false, reason: 'dob-restore-pending' });
   await expect(frame.locator('#results')).toContainText('Wzrost: 29 centyl');
   await sprawdzWiekCentyleISchowek(frame);
+  if (kopiujFormularz) await kopiujWynikiFormularza(frame);
+  expect(await frame.evaluate(() => window.__vildaDobRestoreGate.release())).toBeGreaterThan(0);
+  await expect.poll(() => frame.evaluate(() => window.VildaDobAge.restorePending())).toBe(false);
+  await expect.poll(() => frame.evaluate(() => window.VildaDataImportExport.getSaveReadiness().ready)).toBe(true);
+  await expect(frame.locator('#results')).toContainText('Wzrost: 29 centyl');
+  await sprawdzWiekCentyleISchowek(frame);
+  if (kopiujFormularz) await kopiujWynikiFormularza(frame);
 }
 
 async function sprawdzWiekCentyleISchowek(frame) {
@@ -38,7 +61,7 @@ async function sprawdzWiekCentyleISchowek(frame) {
   expect(stan.exact).toMatchObject({ totalMonths: 203, days: 6208, exactMonths: 203.95893223819303 });
   expect(stan.fresh).toBeCloseTo(29.208191, 5);
   expect(stan.global).toBeCloseTo(stan.fresh, 8);
-  expect(stan.data).toMatchObject({ dobISO: '2009-07-20', age: 16, ageMonths: 11, measuredAtISO: '2026-07-19' });
+  expect(stan.data).toMatchObject({ dobISO: '2009-07-20', age: 16, ageMonths: 11, measuredAtISO: '2026-07-19', height: 174, weight: 62 });
 
   // Schowek Karty Pacjenta ma własną funkcję produkcyjną dla danych rekordu.
   // Porównujemy jej wyjście z widokiem bez kopiowania wzoru centylowego do testu.
@@ -51,7 +74,7 @@ async function sprawdzWiekCentyleISchowek(frame) {
   expect(copy.user).toEqual(stan.data);
 }
 
-async function odtworzZOpóźnieniem(frame, patientId) {
+async function odtworzZOpóźnieniem(frame, patientId, { kopiujFormularz = false } = {}) {
   // This scenario isolates delayed DOB acceptance after the initial session.
   const initial = await frame.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
   expect(initial.ready, 'initial main-session restore has completed successfully').toBe(true);
@@ -74,11 +97,13 @@ async function odtworzZOpóźnieniem(frame, patientId) {
   await expect(wybor).toBeVisible();
   await frame.locator('#vildaLcmRestore').click();
   await expect(frame.locator('#vildaLoadChoiceModal')).toHaveCount(0);
-  await centyleISchowek(frame);
+  await centyleISchowek(frame, kopiujFormularz);
   await expect.poll(() => frame.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('saved');
 }
 
-test('opóźnione DOB z rekordu: Start w powłoce pokazuje aktualne centyle zgodne ze schowkiem', async ({ page }) => {
+for (const profesjonalny of [false, true]) test(
+  'opóźnione DOB z rekordu: Start w powłoce pokazuje aktualne centyle zgodne ze schowkiem' +
+  (profesjonalny ? ' (wyniki profesjonalne)' : ''), async ({ page }) => {
   test.setTimeout(180_000);
   await page.addInitScript(prepareDobRestoreGate);
   await page.addInitScript(() => {
@@ -98,7 +123,11 @@ test('opóźnione DOB z rekordu: Start w powłoce pokazuje aktualne centyle zgod
   const prepared = await start.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
   expect(prepared.ready, 'initial session is ready before preparing the fictional visit').toBe(true);
   await start.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready, null, { polling: 100 });
-  await start.evaluate(() => {
+  await start.evaluate(pro => {
+    // Tryb profesjonalny jest częścią zapisu wizyty i udostępnia
+    // „Podsumowanie wyników” w klasycznym widoku Start.
+    const mode = document.getElementById('resultsModeToggle');
+    if (mode.checked !== pro) mode.click();
     const values = { lastName: 'Fikcyjny', firstName: 'Eksportowy', sex: 'M', dobInput: '20-07-2009', height: '174', weight: '62' };
     for (const [id, value] of Object.entries(values)) {
       const el = document.getElementById(id);
@@ -107,7 +136,7 @@ test('opóźnione DOB z rekordu: Start w powłoce pokazuje aktualne centyle zgod
       el.dispatchEvent(new Event('change', { bubbles: true }));
     }
     window.update();
-  });
+  }, profesjonalny);
   await expect(start.locator('#results')).toContainText('Wzrost: 29 centyl');
   expect(await start.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
   await expect.poll(() => start.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('saved');
@@ -124,7 +153,7 @@ test('opóźnione DOB z rekordu: Start w powłoce pokazuje aktualne centyle zgod
   expect(restored.ready, 'F5 main-session restore completed successfully').toBe(true);
   await start.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready, null, { polling: 100 });
   await expect.poll(() => start.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('saved');
-  await odtworzZOpóźnieniem(start, pid);
+  await odtworzZOpóźnieniem(start, pid, { kopiujFormularz: profesjonalny });
 });
 
 // Zapis w przeddzień urodzin, odtworzenie następnego dnia. Od początku
@@ -195,8 +224,8 @@ test('opóźnione DOB: DocPro w powłoce zachowuje centyle przekazane z wizyty w
 test('opóźnione DOB z rekordu: samodzielny DocPro aktualizuje centyle i tekst schowka', async ({ page }) => {
   test.setTimeout(180_000);
   const { pid } = await fikcyjnaWizytaPro(page, false);
-  // Klasyczne okno „Odtwórz zapis” i przejście 30 → 29 pozostają
-  // dostępne w samodzielnym DocPro bez wczytania sesji z ramki Start.
+  // Klasyczny wybór „Odtwórz zapis” w samodzielnym DocPro
+  // bez wczytania sesji z ramki Start.
   await page.goto('/docpro.html?standalone=1', { waitUntil: 'load' });
   await useSavedFixturePlan(page);
   await expect(page.locator('html')).toHaveClass(/vilda-pro-active/);

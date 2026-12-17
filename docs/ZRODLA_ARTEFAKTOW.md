@@ -6375,6 +6375,15 @@ oraz `Sw_invalidate` w `vilda_shell.js` to bezpośrednio wykonywane źródła.
 Testy w `tests/e2e/powloka-powrot-bez-animacji.spec.mjs` i w scenariuszach
 `lab-session-reset` na komputerze i telefonie.
 
+### Dokładny wiek przy pierwszym przeliczeniu odtworzonego pomiaru (2026-12-17)
+
+Bezpośrednie źródło stanowią `restorePendingRecordDob` i wywołanie
+w `restoreLoadedStateImmediately` po ustawieniu danych pacjenta
+w `vilda_data_import_export.js`. Korzystają z istniejących funkcji
+`vilda_dob_age.js`. Testy odtwarzania z opóźnioną datą w
+`odtworzenie-wiek-pomiaru.spec.mjs` i `dob-centyle-powloka.spec.mjs`
+sprawdzają stan przed i po zakończeniu opóźnionego odczytu.
+
 ### Kontrola spójności wzrostu przed zapisem (2026-12-17)
 
 Bezpośrednie źródło stanowią funkcje `growthSourceConflict`, `prepareWorkingGrowthSource`

@@ -16891,6 +16891,41 @@ Zmierzone przy okazji, bez zmian kodu: wskaźnik zapisu po poprawce w Karcie pok
 3. Panele-rodzeństwo w powłoce odświeżają bazę po zmianie w miejscu i wpisują dokładnie pola wpisane przez panel, w którym pracuje lekarz.
 4. Znacznik `promoted` w powiadomieniu sejfu o zmianie w miejscu (nowe pole powiadomienia, bez zmiany formatu rekordu).
 
+### P-ODTWORZ-WIEK — pierwszy wynik przy oczekiwaniu na datę urodzenia (2026-12-17)
+
+Właściciel zaakceptował ochronę pierwszego widocznego wyniku po „Odtwórz zapis”
+zarówno w oknie wyboru, jak i po zamknięciu go klawiszem Escape i skorzystaniu
+z osobnego przycisku. Przy opóźnieniu odczytu daty urodzenia formularz mógł
+przejściowo pokazać centyle dla ukończonego miesiąca. Miało to znaczenie
+kliniczne nawet przy wstrzymanym zapisie.
+
+Po potwierdzeniu odtworzenia i wpisaniu zapisanych pomiarów funkcja
+`restorePendingRecordDob` w `vilda_data_import_export.js` przekazuje datę z tego
+samego rekordu do `VildaDobAge.setFromSession` jeszcze przed przeliczeniem.
+Sprawdza m.in. bieżące konto, pacjenta, zgodność wizyty i pomiarów. Dotyczy
+pustego pola przy trwającym wczytywaniu. Nie zastępuje wpisanej daty.
+Zakończenie odczytu i odblokowanie zapisu nadal zależą od dotychczasowego
+potwierdzenia. Przy braku wiarygodnej daty obowiązują dotychczasowe zasady
+P-ODTWORZ-WIEK. Nie wprowadzono dodatkowego źródła wieku ani migracji wizyt.
+
+**Zakres i źródła.** Obliczenia zależne od wieku u dzieci i młodzieży zgodnie
+z DOB-AGE-4, P-SDS-1 i P-SDS-2. Wiek w dniach i miesiącach na dobę pomiaru,
+masa w kg, długość lub wzrost w cm. Dla próby niemowlęcej obowiązuje WHO
+Multicentre Growth Reference Study Group, *WHO Child Growth Standards:
+Length/height-for-age, weight-for-age, weight-for-length, weight-for-height
+and body mass index-for-age. Methods and development*, Geneva, WHO, 2006,
+[ISBN 92 4 154693 X](https://www.who.int/publications/i/item/924154693X).
+Bez zmian tablic, doboru siatki, interpolacji, progów i interpretacji.
+
+**Próby syntetyczne.** Dziewczynka urodzona 19.05.2026, pomiar 17.06.2026,
+4,2 kg i 53,5 cm. Już w chwili wyboru odtworzenia wiek wynosi 29 dni.
+Spodziewane centyle masy i długości to 54 i 51. Przed poprawką przy
+zatrzymanej obsłudze daty można było odczytać 97 i ponad 99. Dla chłopca
+urodzonego 20.07.2009 z pomiarem 174 cm i 62 kg z 19.07.2026 spodziewamy
+się 6208 dni i 29. centyla wzrostu przed zakończeniem oczekiwania i po nim.
+Sprawdzają to testy `odtworzenie-wiek-pomiaru.spec.mjs` i
+`dob-centyle-powloka.spec.mjs`. Są to testy regresji, nie walidacja kliniczna.
+
 ### DOB-AGE-4 — centyle niemowlęce liczone na dokładnym wieku, nie na wierszu ukończonego miesiąca (SW 1.0.927, 2026-09-14, decyzja właściciela)
 
 **Zgłoszenie.** Przy pracy nad datą urodzenia wyszedł defekt istniejący od dawna, niezależny od rat 1–3. Właściciel poprosił o poszukanie tablic WHO w rozdzielczości dziennej, „żeby tygodnie realnie zmieniały centyl"; po zmierzeniu skali problemu okazało się, że tablice dzienne nie są do tego potrzebne. Właściciel: „ruszaj".
