@@ -349,6 +349,27 @@ if(!ze(e,{skipDomCollect:true})){
 // Ta sama zwalidowana baza, której poniżej używa podsumowanie, musi poprzedzić
 // wpisy pól: ich input i rehydrate uruchamiają od razu wiek z daty urodzenia.
 const restoredComparison=Oe(a.loadedComparisonData)?j(a.loadedComparisonData)||a.loadedComparisonData:null;
+
+// Unlocking the account can resume this replay between DocPro's capture
+// and restore of SGA. Replaying stale controls would emit synthetic edits
+// that cancel the clinician's Reset or field clear in the dedicated module.
+// Leave its own validation and restore in charge, including on a slow boot.
+function Pp_sharedControls(view) {
+  if (!window.VildaDocproStatePersistence || !window.vildaSgaBirthPersistApi?.restoreUiState) return view;
+  const ui = A()?.readDocproUi?.();
+  const marker = ui?.moduleStates?.sgaBirthUi;
+  if (marker?.version !== 1 || !marker.ownerId || !ui.moduleStates.sgaBirth ||
+      marker.ownerId !== window.VildaVault?.getCurrentUser?.()?.userId ||
+      marker.patientId !== ui.patientId || ui.patientId !== window.sessionStorage.getItem("vildaCurrentPatientId")) return view;
+  const controls = { ...view };
+  for (const group of ["datasetById", "byId", "byName", "radio"]) {
+    const values = view[group];
+    if (!values || typeof values !== "object") continue;
+    controls[group] = Object.fromEntries(Object.entries(values).filter(([key]) => !key.startsWith("sgaBirth")));
+  }
+  return controls;
+}
+t=Pp_sharedControls(t);
 comparisonRestoreAttempted=true;
 try{window.lastLoadedData=restoredComparison;window.hasUserModifiedAfterLoad=!!(restoredComparison&&a.hasUserModifiedAfterLoad)}catch{}
 try{typeof window<"u"&&(window.__vildaSuspendAdvIntakeSync=!0,window.__vildaSuspendGrowthHistoryCrossSync=!0,window.__vildaPersistRestoring=!0,window.__vildaSuspendIntakeUserReset=!0)}catch(n){typeof globalThis<"u"&&typeof globalThis.vildaLogSwallowedCatch=="function"&&globalThis.vildaLogSwallowedCatch("app.js",n,{line:38473})}B=!0,Ke();try{{const n=t.datasetById&&typeof t.datasetById=="object"?t.datasetById:{};Object.keys(n).forEach(s=>{const c=document.getElementById(s);c&&it(c,n[s])});const i=t.byId&&typeof t.byId=="object"?t.byId:{};Object.keys(i).forEach(s=>{const c=document.getElementById(s);c&&Ge(c,i[s],o)});const l=t.radio&&typeof t.radio=="object"?t.radio:{};Object.keys(l).forEach(s=>{const c=l[s];if(c==null)return;let u=null;try{u=document.querySelectorAll('input[type="radio"][name="'+me(s)+'"]')}catch{u=null}!u||u.length===0||u.forEach(g=>{const y=g.value===String(c);g.checked!==y&&(g.checked=y,o.push(g))})});const r=t.byName&&typeof t.byName=="object"?t.byName:{};Object.keys(r).forEach(s=>{const c=document.getElementsByName(s);if(!c||!c.length)return;const u=r[s];if(Array.isArray(u))Array.from(c).forEach(g=>{if(!g||(g.type||"").toLowerCase()!=="checkbox")return;const y=u.includes(g.value||"on");g.checked!==y&&(g.checked=y,o.push(g))});else{const g=c[0];Ge(g,u,o)}});const d=Ae(a.advancedGrowthRowsUI);if(d.length&&typeof window.vildaRehydrateAdvancedRowsUI=="function")try{const s=window.vildaRehydrateAdvancedRowsUI;typeof s=="function"&&s(d)}catch(s){typeof globalThis<"u"&&typeof globalThis.vildaLogSwallowedCatch=="function"&&globalThis.vildaLogSwallowedCatch("app.js",s,{line:38548})}else if(a.advancedGrowthData&&typeof a.advancedGrowthData=="object"){try{window.advancedGrowthData=j(a.advancedGrowthData)||a.advancedGrowthData}catch(s){typeof globalThis<"u"&&typeof globalThis.vildaLogSwallowedCatch=="function"&&globalThis.vildaLogSwallowedCatch("app.js",s,{line:38550})}try{const s=window.vildaRehydrateAdvancedFromState;typeof s=="function"&&s()}catch(s){typeof globalThis<"u"&&typeof globalThis.vildaLogSwallowedCatch=="function"&&globalThis.vildaLogSwallowedCatch("app.js",s,{line:38554})}}if(Pp_free()&&a.basicGrowthData&&typeof a.basicGrowthData=="object"){try{window.basicGrowthData=j(a.basicGrowthData)||a.basicGrowthData}catch(s){typeof globalThis<"u"&&typeof globalThis.vildaLogSwallowedCatch=="function"&&globalThis.vildaLogSwallowedCatch("app.js",s,{line:38558})}try{const s=window.vildaRehydrateBasicGrowthFromState;typeof s=="function"&&s()}catch(s){typeof globalThis<"u"&&typeof globalThis.vildaLogSwallowedCatch=="function"&&globalThis.vildaLogSwallowedCatch("app.js",s,{line:38562})}}const f=Ee(),w=Me(a.intakeRowsUI,{currentBasics:f,omitLockedCurrent:!!f,omitCurrentDuplicate:!!f});if(w.length&&typeof window.intakeAddRow=="function")try{const s=document.getElementById("intakeMeasurements");if(s&&le(s),f)try{window.intakeAddRow({ageMonths:f.ageMonths,height:f.height,weight:f.weight})}catch{window.intakeAddRow()}w.forEach(c=>{try{window.intakeAddRow();const u=document.querySelectorAll("#intakeMeasurements .measure-row-intake"),g=u[u.length-1];if(!g||!c)return;const y=(K,ae)=>{const H=g.querySelector(K);H&&(H.value=ae==null?"":String(ae),o.push(H))},I=(K,ae)=>{const H=g.querySelector(K);H&&(H.disabled=!!ae)},pt=K=>{K?g.dataset.locked="true":delete g.dataset.locked};y(".intake-ageY",c.ageY),y(".intake-ageM",c.ageM),y(".intake-ht",c.ht),y(".intake-wt",c.wt),c.disabled&&typeof c.disabled=="object"&&(I(".intake-ageY",c.disabled.ageY),I(".intake-ageM",c.disabled.ageM),I(".intake-ht",c.disabled.ht),I(".intake-wt",c.disabled.wt));/* P-GH-TOZSAMOSC rata 2: lustro punktu terapii GH w tabeli spozycia wraca ze swoja tozsamoscia, zeby parowanie zlaczylo je z wierszem GH po identyfikatorze, a nie dorobilo z niego wiersza recznego. */

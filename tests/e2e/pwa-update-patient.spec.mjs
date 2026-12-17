@@ -2,6 +2,7 @@ import { expect, test as base } from '@playwright/test';
 import { createFictionalVault, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
 import { startPwaUpdateServer } from '../support/pwa-update-server.mjs';
+import { registerFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 
 const test = base.extend({
   // eslint-disable-next-line no-empty-pattern -- osobny serwer wdrożenia nie wymaga innych fixtures
@@ -12,6 +13,23 @@ const test = base.extend({
   baseURL: async ({ updateServer }, use) => use(updateServer.origin),
 });
 test.use({ serviceWorkers: 'allow', reducedMotion: 'reduce', actionTimeout: 45_000 });
+
+// Powłoka zastępuje dokumenty ramek, także w drugim oknie i w tle.
+// Ich pierwsze nasłuchiwanie DOMContentLoaded nie zawsze przeżywa tę zmianę.
+// Wybieramy dostawcę z fixture w chwili publikacji API. Sprawdzi on zapisany
+// plan odblokowanego konta także offline i nie zmieni zasobów service workera.
+test.beforeEach(async ({ context }) => {
+  await registerFictionalPlan(context);
+  await context.addInitScript(() => {
+    Object.defineProperty(window, 'VildaProAccess', {
+      configurable: true,
+      set(access) {
+        Object.defineProperty(window, 'VildaProAccess', { value: access, configurable: true, writable: true, enumerable: true });
+        window.useFictionalPlan(access);
+      },
+    });
+  });
+});
 
 const refresh = page => page.locator('#sw-update-banner #sw-refresh');
 const current = page => page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
@@ -32,13 +50,6 @@ test('aktualizacja PWA czeka na zamknięcie karty pacjenta także w drugim oknie
   await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 120_000 });
   const { frame, ids } = await createFictionalVault(page, { shell: true, pro: true, waitForAccountReadyBeforeReload: true });
   const before = await records(frame, ids);
-  // window.open nie dziedziczy skryptów page.addInitScript. Powłoka
-  // i jej panele wczytywane w tle muszą znać tę samą fikcyjną licencję.
-  await context.addInitScript(() => {
-    document.addEventListener('DOMContentLoaded', () => {
-      if (window.VildaProAccess) window.useFictionalPlan(window.VildaProAccess);
-    }, { once: true });
-  });
   const [other] = await Promise.all([
     page.waitForEvent('popup'),
     page.evaluate(() => { window.open('/app.html#/start', '_blank'); }),

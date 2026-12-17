@@ -202,6 +202,43 @@ describe('Wybór źródła historii wzrastania', () => {
     expect(win.vildaIntakeObservationMetadata(mirror)).toEqual({});
   });
 
+  it('pierwsza korekta starszego pomiaru aktualizuje wyłącznie jego własną kopię utworzoną podczas odtworzenia', () => {
+    const restore = {token:{}, presence:{advanced:true, intake:false}};
+    const win = {VildaGrowthMode:{pro:()=>true},document:{},vildaCurrentGrowthHistoryRestore:()=>restore};
+    loadBrowserScript('vilda_advanced_growth.js',win);
+    const {backfillAdvancedIntakeHistoryRowFromAdvancedRow:fill,
+      syncAdvancedIntakeAdvancedRowToHistoryRow:sync}=win.VildaAdvancedGrowth;
+    const row=(values={})=>({
+      dataset:{advIntakeSyncId:'pair-1'},getAttribute:()=>null,
+      querySelector:key=>values[key]??={value:''},
+    });
+    function restoreAndEdit() {
+      const source=row({'.adv-age-years':{value:'9'},'.adv-age-months':{value:'0'},
+        '.adv-height':{value:'128.6'},'.adv-weight':{value:'29.1'}});
+      const mirror=row();
+      expect(fill(source,mirror)).toBe(true);
+      expect(mirror.dataset.measurementUid).toBeUndefined();
+      expect(Number(mirror.querySelector('.intake-wt').value)).toBe(29.1);
+      source.dataset.measurementUid='m-edit';
+      source.querySelector('.adv-weight').value='20';
+      return {source,mirror};
+    }
+    const {source,mirror}=restoreAndEdit();
+    const independent=restoreAndEdit();
+    const copy=(source,targetRow)=>sync(source,{targetRow,skipPairing:true});
+    expect(copy(source,independent.mirror)).toBe(false);
+    expect(copy(source,mirror)).toBe(true);
+    expect(mirror.dataset.measurementUid).toBe('m-edit');
+    expect(Number(mirror.querySelector('.intake-wt').value)).toBe(20);
+    restore.token={};
+    expect(copy(independent.source,independent.mirror)).toBe(false);
+    expect(independent.mirror.dataset.measurementUid).toBeUndefined();
+    expect(Number(independent.mirror.querySelector('.intake-wt').value)).toBe(29.1);
+    restore.presence.intake=true;
+    const separate=restoreAndEdit();
+    expect(copy(separate.source,separate.mirror)).toBe(false);
+  });
+
   it('wstrzymuje zależne wyniki i pozostawia metadane rzeczywistego pomiaru do przeglądu', () => {
     const results={textContent:'stare tempo',style:{}};
     const win={document:{getElementById:key=>key==='advResults'?results:null,querySelectorAll:()=>[]},VildaGrowthHistory:{pending:()=>true},

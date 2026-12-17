@@ -658,6 +658,37 @@ describe('PRO and Free session boundaries', () => {
     expect(h.win.sessionStorage.getItem('sharedUserData')).not.toMatch(/growthBasic|basicGrowth/i);
   });
 
+  it.each(['reset', 'clear', 'legacy', 'other-patient', 'other-account'])(
+    'delayed shared restore leaves the matching DocPro SGA intent in charge (%s)', kind => {
+      const h = harness('pro'), adapter = h.win.VildaPersistence;
+      const patientId = h.win.sessionStorage.getItem('vildaCurrentPatientId');
+      const ownerId = h.win.VildaVault.getCurrentUser().userId;
+      const dispatchEvent = vi.fn();
+      h.fields.sgaBirthWeight = { ...h.fields.weight, id: 'sgaBirthWeight', value: '', dispatchEvent };
+      const marker = { version: 1, patientId, ownerId,
+        ...(kind === 'clear' ? { clearedFields: ['weight'] } : { prefillCleared: true }) };
+      if (kind === 'other-patient') marker.patientId = 'fictional-other-patient';
+      if (kind === 'other-account') marker.ownerId = 'fictional-other-owner';
+      const ui = { patientId: marker.patientId, moduleStates: { sgaBirth: { weight: '' },
+        ...(kind === 'legacy' ? {} : { sgaBirthUi: marker }) } };
+      h.win.VildaDocproStatePersistence = { isReady: () => false };
+      h.win.vildaSgaBirthPersistApi = { restoreUiState: vi.fn() };
+      expect(adapter.writeDocproUi(ui, { force: true })).toBe(true);
+      h.base._vildaPersist.byId.sgaBirthWeight = '1650';
+      h.seed(h.base);
+      h.fields.weight.value = '';
+      h.select('pending');
+      h.win.vildaPersistRestoreAll();
+      expect(h.fields.weight.value).toBe('');
+      h.select('pro');
+      expect(h.fields.weight.value).toBe('48');
+      const marked = kind === 'reset' || kind === 'clear';
+      expect(h.fields.sgaBirthWeight.value).toBe(marked ? '' : '1650');
+      expect(dispatchEvent).toHaveBeenCalledTimes(marked ? 0 : 2);
+      expect(adapter.readDocproUi()).toEqual(ui);
+      expect(h.win.vildaSgaBirthPersistApi.restoreUiState).not.toHaveBeenCalled();
+    });
+
   it.each(['pro', 'free'])('a pending renewal suspends %s writes and never resurrects an old queue', mode => {
     const h = harness(mode), p = h.win.VildaPersistence;
     expect(p.writeMainSession(sample)).toBe(true);

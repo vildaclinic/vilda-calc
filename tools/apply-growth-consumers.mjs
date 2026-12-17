@@ -64,8 +64,12 @@ patch('vilda_centile_chart_header.js', [
 patch('vilda_chrome.js', [
   ['function Ae(){for(var e=', ',t="",a=0;a<e.length',
    '["name","fullName",r.VildaGrowthMode?.free()?"basicGrowthName":"advName"]'],
-  ['function It(){if(!Z){Z=!0;var e=', ';e.forEach(function(t){var a=o.getElementById',
-   '["name","age","ageMonths","sex","fullName",r.VildaGrowthMode?.free()?"basicGrowthName":"advName"]']
+  ['function It(){if(!Z){Z=!0;', ';e.forEach(function(t){var a=o.getElementById',
+   `
+  // Standalone tools can finish loading the session before plan verification
+  // makes the shared name available. They have no patient fields to observe.
+  o.addEventListener("vilda:growth-mode-changed",C);
+  var e=["name","age","ageMonths","sex","fullName",r.VildaGrowthMode?.free()?"basicGrowthName":"advName"]`]
 ]);
 patch('custom-fixes.js', [
   ['U._ensureCurrentMeasurementInHistory(Z),', 'Z.advanced&&Z.advanced.data&&Array.isArray(Z.advanced.data.measurements)',

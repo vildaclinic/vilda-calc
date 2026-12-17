@@ -455,4 +455,26 @@ function restoreSharedStateImmediately(){
   }
   Pp_cancelWait();
   /* P-POWLOKA-ID`);
+  once('comparisonRestoreAttempted=true;',`
+// Unlocking the account can resume this replay between DocPro's capture
+// and restore of SGA. Replaying stale controls would emit synthetic edits
+// that cancel the clinician's Reset or field clear in the dedicated module.
+// Leave its own validation and restore in charge, including on a slow boot.
+function Pp_sharedControls(view) {
+  if (!window.VildaDocproStatePersistence || !window.vildaSgaBirthPersistApi?.restoreUiState) return view;
+  const ui = A()?.readDocproUi?.();
+  const marker = ui?.moduleStates?.sgaBirthUi;
+  if (marker?.version !== 1 || !marker.ownerId || !ui.moduleStates.sgaBirth ||
+      marker.ownerId !== window.VildaVault?.getCurrentUser?.()?.userId ||
+      marker.patientId !== ui.patientId || ui.patientId !== window.sessionStorage.getItem("vildaCurrentPatientId")) return view;
+  const controls = { ...view };
+  for (const group of ["datasetById", "byId", "byName", "radio"]) {
+    const values = view[group];
+    if (!values || typeof values !== "object") continue;
+    controls[group] = Object.fromEntries(Object.entries(values).filter(([key]) => !key.startsWith("sgaBirth")));
+  }
+  return controls;
+}
+t=Pp_sharedControls(t);
+comparisonRestoreAttempted=true;`);
 });

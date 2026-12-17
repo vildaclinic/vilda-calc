@@ -699,8 +699,15 @@ async function wejdzZPro(page) {
     } catch (_) { /* brak storage */ }
   });
   await page.goto(ADRES, { waitUntil: 'load' });
-  await czekaj(page, 'VildaVault', () => Boolean(window.VildaVault));
-  await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
+  await czekaj(page, 'VildaVault i VildaProAccess', () => Boolean(window.VildaVault && window.VildaProAccess));
+  await page.evaluate(async (pw) => {
+    await window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 });
+    // Plan musi należeć do nowego konta już przed przeładowaniem. W przeciwnym
+    // razie szybki start sejfu otworzy formularz Free przed DOMContentLoaded.
+    const access = window.useFictionalPlan(window.VildaProAccess);
+    access.setPlan('pro', '2099-12-31T23:59:59.000Z');
+    if (!access.hasAccess()) throw new Error('Brak fikcyjnego planu PRO po rejestracji');
+  }, HASLO);
   await page.reload({ waitUntil: 'load' });
   await czekaj(page, 'odblokowany sejf i VildaProAccess po przeładowaniu', () => Boolean(window.VildaVault)
     && window.VildaVault.isUnlocked() && Boolean(window.VildaProAccess));
@@ -716,6 +723,19 @@ async function wejdzZPro(page) {
   if (await potwierdzam.isVisible()) await potwierdzam.click();
   const bezAnalityki = page.getByRole('button', { name: 'Nie zgadzam się', exact: true });
   if (await bezAnalityki.isVisible()) await bezAnalityki.click();
+}
+
+// Strażnik wczytania odrzuca kliknięcie także przy pierwszym pacjencie, gdy
+// wciąż trwa odtwarzanie formularza. Sygnałem gotowości jest stan aplikacji,
+// niezależnie od czasu, jaki zajęło wyświetlenie Karty.
+async function wczytajZKarty(page, id) {
+  await page.evaluate((pid) => window.VildaAuthUI.showPatientCard(pid, (rekord) => { if (rekord) window.applyLoadedData(rekord); }, null), id);
+  await page.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
+  await czekaj(page, 'gotowość do wczytania z Karty', () => window.VildaGrowthMode.pro()
+    && window.VildaSaveStatusIndicator?.getCurrentDecision?.().ready === true
+    && !window.VildaDobAge?.restorePending?.() && !window.VildaPersistence.isAutosaveSuppressed()
+    && !window.VildaDataImportExport.isMainSessionRestorePending(), null, { polling: 100 });
+  await page.getByRole('button', { name: 'Wczytaj tego pacjenta' }).click();
 }
 
 // Zapisany pacjent z punktami w migawce wizyty, wpisy od pacjenta w dzienniku, „Wczytaj tego pacjenta” → „Odtwórz zapis”
@@ -754,8 +774,7 @@ async function otworzDziennik(page, p) {
   }, { pts: p.punkty, plec: p.plecZapisu || p.plec, odPacjenta: p.odPacjenta, konflikt: p.konflikt, pomiar: p.pomiar, starsza: p.starszaWizyta || null });
   if (p.poprzedni) await wczytajPoprzedniego(page, p.poprzedni);
   await obserwuj(page);
-  await page.evaluate((id) => window.VildaAuthUI.showPatientCard(id, (rekord) => { if (rekord) window.applyLoadedData(rekord); }, null), pid);
-  await page.getByRole('button', { name: 'Wczytaj tego pacjenta' }).click();
+  await wczytajZKarty(page, pid);
   // „Co chcesz zrobić?”: „Odtwórz zapis” albo „Nowy pomiar” — w obu listę punktów z zapisu ostatniej wizyty ustawia
   // applyLoadedData (zapasowy odczyt monitora, O, nie ma tu czego uzupełniać).
   await page.locator(p.wybor === 'nowy' ? '#vildaLcmNew' : '#vildaLcmRestore').click();
@@ -778,8 +797,7 @@ async function wczytajPoprzedniego(page, poprzedni) {
   const id = await page.evaluate(async ({ pts, plec }) => (await window.VildaVault.savePatient({ name: 'Testowa Poprzednia',
     user: { lastName: 'Testowa', firstName: 'Poprzednia', sex: plec, age: 13, ageMonths: 6, height: 162.9, weight: 75.2, dobISO: '2013-04-11' },
     obesityTherapyPoints: pts }, { dedup: false })).patientId, { pts: poprzedni.punkty, plec: poprzedni.plec });
-  await page.evaluate((pid) => window.VildaAuthUI.showPatientCard(pid, (rekord) => { if (rekord) window.applyLoadedData(rekord); }, null), id);
-  await page.getByRole('button', { name: 'Wczytaj tego pacjenta' }).click();
+  await wczytajZKarty(page, id);
   await page.locator('#vildaLcmRestore').click();
   await page.waitForSelector('#vildaLoadChoiceModal', { state: 'detached', timeout: 10000 }).catch(() => {});
   await czekaj(page, 'wczytanie poprzedniego pacjenta (_vildaCurrentPatientId)', (pid) => window._vildaCurrentPatientId === pid, id);

@@ -5460,13 +5460,7 @@
   // przepada. Zmiana szerokości w czasie odczytu (przebudujOkno pomija ją przy o.zapisywanie) — przebudowa po odczycie,
   // przed `dalej`.
   function poDanychOkna(o, dalej) {
-    // Otwarty formularz może być starszy od korekty lub usunięcia wizyty
-    // w innej karcie. Ponów odczyt tylko przy możliwym odpięciu GH.
-    // Dopisanie punktu nie odpina pomiaru, a konflikt z nowszą wersją
-    // tak jak dotąd rozstrzyga osobne okno zapisu wizyty.
-    if ((o.tryb === 'edycja' || o.tryb === 'laczenie') && o.K.kanal === 'wizyta' &&
-        o.dane?.stan === 'ok' && w.VildaGrowthMode?.pro() &&
-        o.dane.wizyty.some(row => row.visitId !== o.K.visitId && row.payload?.ghTherapyPoints?.length)) wczytajDaneOkna(o);
+    if (o.dane?.stan === 'ok' && wymagaOdczytuPomiaru(o)) wczytajDaneOkna(o);
     if (o.dane && o.dane.stan === 'ok') { dalej(); return; }
     var obietnica = o.dane && o.dane.stan === 'czeka' ? o.dane.obietnica : wczytajDaneOkna(o), dane = o.dane;
     // o.czekaNaDane: nic nie jest w drodze do sejfu — zamknięcie okna przez gospodarza w tej chwili nie jest przerwanym
@@ -5607,11 +5601,28 @@
     return usuwaKopie(plany);
   }
 
-  function zachowajPomiaryWizyt(o, dane, przed, po) {
-    if (!dane.startGotowy || !w.VildaGrowthMode?.pro()) return;
+  function odpinanePomiaryWizyt(o, przed, po) {
     const macierzyste = d.querySelectorAll('#advMeasurements .measure-row[data-measurement-uid]');
     const zajete = new Set(Array.from(macierzyste, row => row.dataset.measurementUid));
-    const pomiary = pomiaryPoOdpieciuGH(o.K, o.dane?.wizyty, przed, po, zajete);
+    return pomiaryPoOdpieciuGH(o.K, o.dane?.wizyty, przed, po, zajete);
+  }
+
+  // Zapis okna jest synchroniczny. Wyłącznie przed przywróceniem
+  // potwierdzonego pomiaru trzeba odczytać jego wizytę ponownie,
+  // bo mogła zostać poprawiona lub usunięta w drugiej karcie.
+  function wymagaOdczytuPomiaru(o) {
+    if (o.K.kanal !== 'wizyta' || !w.VildaGrowthMode?.pro() || !gotoweModuly()) return false;
+    if (o.tryb !== 'laczenie' && (o.tryb !== 'edycja' || !o.potwierdzenie && o.rodzajZapisu !== 'edycja')) return false;
+    if (!o.dane.wizyty.some(r => r.visitId !== o.K.visitId && r.payload?.ghTherapyPoints?.length)) return false;
+    const plan = o.tryb === 'laczenie' ? ocenLaczenieOkna(o)
+      : o.potwierdzenie && o.pasekRodzaj === 'kurs' ? ocenKursuOkna(o)
+      : ocenOperacji(o.L0, operacjaOkna(o, o.rodzajZapisu), 'wizyta');
+    return plan.ok && !plan.bezZmian && odpinanePomiaryWizyt(o, plan.przed || o.L0, plan.lista).length > 0;
+  }
+
+  function zachowajPomiaryWizyt(o, dane, przed, po) {
+    if (!dane.startGotowy || !w.VildaGrowthMode?.pro() || o.tryb === 'wsteczny') return;
+    const pomiary = odpinanePomiaryWizyt(o, przed, po);
     for (const wpis of pomiary) {
       const row = w.addAdvMeasurementRow({skipInitialRecalc:true});
       w.VildaDataImportExport.mountManualMeasurementMetadata(row, wpis);
