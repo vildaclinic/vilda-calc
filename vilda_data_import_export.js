@@ -892,6 +892,24 @@ function restoredLabVisitDraft(patientId,visitId){
     return payload;
   };
 }
+// The outgoing form must still match the original native write. Compare
+// detached captures only. DocPro has no PAL or diet controls of its own.
+function confirmedDraftFields(route,saved,adapter,shell){
+  const live=Ee(Ce,CURRENT_USER_READONLY_CAPTURE);
+  if(JSON.stringify(live.visit)!==JSON.stringify(saved.visit))return false;
+  if(saved.clcr!=null){
+    const renal=adapter.readClcrSession();
+    if(!renal||JSON.stringify(renal)!==JSON.stringify(saved.clcr))return false;
+    if(live.clcr===null)live.clcr=renal;
+  }
+  if(route==="start")return !!saved.intake?.pal&&f("intakePal")?.value===saved.intake.pal&&sameKeptVisitForm(live,saved,null);
+  if(route!=="docpro"||f("intakePal")||f("palFactor")||f("dietLevel"))return false;
+  const expected=de(saved);
+  expected.intake.pal=expected.plan.palFactor=expected.plan.dietLevel=null;
+  // Check raw facts before projecting fields absent on this page. The
+  // projection alone could conceal a change to a non-owning control.
+  return sameKeptVisitForm(live,expected,shell)&&sameKeptVisitForm(projectCurrentOwnedFields(de(live),saved),saved,null);
+}
 // Compare against the actual confirmed write, never an ambient snapshot.
 // Only the shell can validate the retired document and its successor.
 function confirmedDraftSource(payloadJSON,ownerId){
@@ -901,12 +919,14 @@ function confirmedDraftSource(payloadJSON,ownerId){
       ||!ownerId||scope.ownerId!==ownerId||scope.patientId!==null||!saveReceiptScopeCurrent(scope)
       ||!authority.scoped||authority.panel!==r.VildaPanelPacjent||failedMainSessionWrite||pendingAcceptedPatientLoad)return null;
     const saved=JSON.parse(payloadJSON),visit=r.VildaVisitContext.capture(null,{patientId:null,readOnly:true});
-    if(!visit?.visitId||visit.patientId!==null||visit.origin!=="explicit"||JSON.stringify(visit)!==JSON.stringify(saved.visit)
-      ||Bwczytany0()||!saved.intake?.pal||f("intakePal")?.value!==saved.intake.pal
-      ||!sameKeptVisitForm(Ee(Ce,CURRENT_USER_READONLY_CAPTURE),saved,null)
-      ||JSON.stringify(witness.adapter.readMainSession({strict:true}))!==payloadJSON)return null;
     const writer=authority.panel.previousAnonymousDraftSource(authority.ticket);
-    return nativeSaveCarryWitness===witness&&saveReceiptScopeCurrent(scope)&&!failedMainSessionWrite&&!pendingAcceptedPatientLoad?writer:null;
+    if(!writer||!visit?.visitId||visit.patientId!==null||visit.origin!=="explicit"||JSON.stringify(visit)!==JSON.stringify(saved.visit)
+      ||Bwczytany0()||!confirmedDraftFields(writer.route,saved,witness.adapter,authority.ticket.shell)
+      ||JSON.stringify(witness.adapter.readMainSession({strict:true}))!==payloadJSON)return null;
+    return nativeSaveCarryWitness===witness&&witness.adapter===Z()&&authority.panel===r.VildaPanelPacjent
+      &&saveReceiptScopeCurrent(scope)&&!failedMainSessionWrite&&!pendingAcceptedPatientLoad&&!Bwczytany0()
+      &&JSON.stringify(r.VildaVisitContext.capture(null,{patientId:null,readOnly:true}))===JSON.stringify(saved.visit)
+      &&authority.panel.previousAnonymousDraftSource(authority.ticket)===writer?writer:null;
   }catch{return null}
 }
 function nativeSaveCarryCurrent(witness,scope,adapter){

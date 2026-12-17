@@ -145,9 +145,9 @@ describe('native startup of an unassigned visit with a populated form', () => {
     expect(h.win.crypto.randomUUID).not.toHaveBeenCalled();
   });
 
-  function anonymousShell() {
+  function anonymousShell(route = 'start') {
     const h = anonymousVisitStartup('Fikcyjna Wizyta');
-    const activation = {};
+    const activation = { route };
     h.host.VildaShell = {
       captureSessionWriter: () => activation,
       isSessionWriterCurrent: token => token === activation,
@@ -290,6 +290,58 @@ describe('native startup of an unassigned visit with a populated form', () => {
       h.persistence.writeMainSession.mockClear();
       const owner = cause === 'owner' ? 'unrelated-user' : 'fictional-account';
       expect(h.api.confirmedDraftSource(JSON.stringify(stored), owner)).toBe(cause === 'same' ? writer : null);
+      expect(h.win.VildaPanelPacjent.canWriteSession()).toBe(false);
+      expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
+    },
+  );
+
+  for (const route of ['start', 'docpro']) it.each(['same', 'no renal section', 'other key', 'other visit', 'other account',
+    'other patient', 'other user data', 'other measurement', 'different result', 'different time', 'missing', 'read failed', 'replaced during read'])(
+    'the hidden ' + route + ' writer must match both the original record and any separate renal session (%s)', async cause => {
+      const h = anonymousShell(route);
+      const shell = h.host.VildaShell;
+      const writer = shell.captureSessionWriter(h.win);
+      if (route === 'start') h.inputs.set('intakePal', { id: 'intakePal', value: '1.8', tagName: 'SELECT' });
+      const saved = { ...h.api.captureCurrentUserDataReadOnly(), visit: h.visit };
+      if (route === 'docpro') {
+        h.win.energyDefaultPlanPal = () => 1.6;
+        h.win.energyNormalizePal = (age, months, value) => ({ pal: value });
+        shell.confirmsStartDraft = () => true;
+        saved.plan.palFactor = 1.6;
+        saved.intake.pal = '1.8';
+        saved.bp.population = 'healthy';
+        Object.assign(saved.adultVitals, { guideline: 'ESC', athlete: false, betaBlocker: false });
+        Object.assign(saved.respiratory, { state: 'awake', population: 'healthy' });
+      }
+      h.setSession(saved);
+      await h.finishBoot();
+      expect(h.readVisit()).toEqual(h.visit);
+      let renal = cause === 'no renal section' ? null
+        : { version: 2, inputs: { Scr: '0.7' }, savedAtISO: '2026-10-31T11:30:00Z' };
+      h.persistence.readClcrSession = () => clone(renal);
+      expect(h.api.saveMainSessionNow({ force: true })).toBe(true);
+      const stored = h.persistence.readMainSession();
+      expect(stored).toMatchObject({ visit: h.visit, intake: { pal: '1.8' }, clcr: renal });
+      h.frame.hidden = true;
+      shell.captureSessionWriter = () => null;
+      shell.isSessionWriterCurrent = () => false;
+      if (cause === 'other key') { h.lock(); h.setAuth(true, true); }
+      if (cause === 'other visit') h.context.load({ visit: { ...h.visit, visitId: 'c1e2aea8-7e35-49be-b691-beda603793dc' } });
+      if (cause === 'other account') h.switchAccount();
+      if (cause === 'other patient') h.ss.setItem('vildaCurrentPatientId', ID_Y);
+      if (cause === 'other user data') h.inputs.get('weight').value = '48';
+      if (cause === 'other measurement') h.inputs.get('advMotherHeight').value = '172';
+      if (cause === 'different result') renal.inputs.Scr = '1.7';
+      if (cause === 'different time') renal.savedAtISO = '2026-10-31T11:31:00Z';
+      if (cause === 'missing') renal = null;
+      if (cause === 'read failed') h.persistence.readClcrSession = () => { throw new Error('Fikcyjna awaria odczytu'); };
+      if (cause === 'replaced during read') h.persistence.readMainSession.mockImplementationOnce(() => {
+        h.context.load({ visit: { ...h.visit, visitId: 'c1e2aea8-7e35-49be-b691-beda603793dc' } });
+        return clone(stored);
+      });
+      h.persistence.writeMainSession.mockClear();
+      const source = h.api.confirmedDraftSource(JSON.stringify(stored), 'fictional-account');
+      expect(source).toBe(cause === 'same' || cause === 'no renal section' ? writer : null);
       expect(h.win.VildaPanelPacjent.canWriteSession()).toBe(false);
       expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
     },

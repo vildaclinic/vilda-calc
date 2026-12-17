@@ -323,6 +323,46 @@ describe('shell authorizes the actual restored document on handoff', () => {
     },
   );
 
+  for (const source of ['start', 'docpro']) it.each(['direct', 'via notes', 'different patient', 'different doctor',
+    'different key', 'different document', 'stale', 'wrong target', 'copied ticket'])(
+    'Klirens checks the last confirmed %s draft (' + source + ')', cause => {
+      let epoch = 0, patient = null;
+      const vault = (userId = 'fictional-doctor') => ({
+        isUnlocked: () => true,
+        getCurrentUser: () => ({ userId }),
+        captureSyncOperationSession: () => epoch,
+        assertSyncOperationSession: token => { if (token !== epoch) throw new Error('Changed key'); },
+      });
+      const p = powloka(null, win => {
+        win.VildaVault = vault();
+        win.sessionStorage = { getItem: key => key === 'vildaCurrentPatientId' ? patient : null };
+      });
+      if (source === 'start') p.shell.navigate('start');
+      const from = p.load(source).contentWindow;
+      from.VildaVault = vault();
+      const ticket = p.shell.captureSessionWriter(from);
+      from.VildaDataImportExport = {
+        confirmedDraftSource: (json, account) => {
+          if (cause === 'different key') epoch++;
+          if (json !== 'fictional-draft' || account !== 'fictional-doctor') return null;
+          return cause === 'copied ticket' ? { ...ticket } : ticket;
+        },
+      };
+      if (cause === 'via notes') p.shell.navigate('notatki');
+      if (cause === 'stale') p.shell.navigate(source === 'start' ? 'docpro' : 'start');
+      p.shell.navigate('klirens');
+      const target = p.load('klirens').contentWindow;
+      target.VildaVault = vault(cause === 'different doctor' ? 'second-doctor' : 'fictional-doctor');
+      if (cause === 'different patient') patient = 'fictional-patient';
+      if (cause === 'different document') p.replaceDocument(source);
+      const receiver = cause === 'wrong target' ? from : target;
+      expect(p.shell.confirmsStartDraft(receiver, 'fictional-draft')).toBe(false);
+      expect(p.shell.confirmsRenalDraft(receiver, 'fictional-draft')).toBe(cause === 'direct' || cause === 'via notes');
+      expect(p.shell.confirmsRenalDraft(receiver, 'other-draft')).toBe(false);
+      expect(p.shell.isSessionWriterCurrent(ticket, from)).toBe(false);
+    },
+  );
+
   it('rejects a queued mirror token from a prior host even when tab ID, patient and local counters coincide', () => {
     function host() {
       const p = powloka(), frame = p.load('docpro'), win = frame.contentWindow;

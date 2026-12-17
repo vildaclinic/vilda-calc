@@ -5986,12 +5986,18 @@ Po zmianie tego fragmentu aktualizujemy też wzorzec w
 Przy osobno wybranym PAL spożycia formularz DocPro nie ma pola
 `intakePal`. Dla szkicu bez kartoteki porównanie uwzględnia ten wybór
 dopiero po potwierdzeniu całego zapisu Startu. W `vilda_shell.js`
-`Sw_invalidate` zapamiętuje wyłącznie licznik poprzedniej aktywacji
-formularza klinicznego. Przejście przez Notatnik lub Jednostki lab.
-zachowuje licznik. `Sw_confirmsStartDraft` sprawdza oba dokumenty
-w tej samej powłoce, ich aktywacje i konto. W `vilda_data_import_export.js`
-`confirmedDraftSource` porównuje zapis, jego ponowny odczyt, identyfikator
-wizyty, pola Startu i bieżący PAL. W `vilda_panel_pacjent.js`
+`Sw_invalidate` pamięta rodzaj formularza klinicznego i licznik jego
+poprzedniej aktywacji. Przejście przez Notatnik lub Jednostki lab.
+zachowuje obie informacje. `Sw_confirmsStartDraft` sprawdza dla DocPro
+źródło ze Startu. `Sw_confirmsRenalDraft` sprawdza dla Klirensu poprzedni
+Start lub DocPro. Obie funkcje przez `Sw_confirmsDraft` sprawdzają oba
+dokumenty w tej samej powłoce, ich aktywacje i konto.
+W `vilda_data_import_export.js` funkcje `confirmedDraftSource` i
+`confirmedDraftFields` porównują zapis, jego ponowny odczyt, identyfikator
+wizyty i pola poprzedniej strony. DocPro porównuje też kopię uzupełnioną
+o pola, których nie ma w swoim formularzu. Jeśli zapis zawiera sekcję
+`clcr`, wymagana jest identyczna kopia w osobnej sesji Klirensu.
+W `vilda_panel_pacjent.js`
 `previousAnonymousDraftSource` potwierdza pochodzenie zapisu bez nadania
 ukrytej stronie prawa do zapisu. Po odświeżeniu DocPro brak poprzedniego
 dokumentu wyklucza takie potwierdzenie. Wspólne pola bez identyfikatora
