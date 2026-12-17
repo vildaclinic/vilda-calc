@@ -47436,7 +47436,8 @@ Jak to zrobiono w kodzie:
   2026-12-16: „Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie.”, bez progu (zob. „Jak
   to zrobiono”, Z10).
 - Nowe ustalenia spoza tabeli Z (bez zmian w tym PR; w planie Z20–Z27; propozycje z planu przyjęte przez właściciela
-  2026-12-16 — jeden mały PR z tekstami po scaleniu tego PR, z tabelą przypadków):
+  2026-12-16 — teksty wprowadzone 2026-12-17 w PR #1343 i tego dnia zaakceptowane przez właściciela, wpis niżej,
+  „część 2”):
   - Z20 — Mounjaro, „Informacje dodatkowe”: „Nie stosować równocześnie z innymi agonistami receptora GLP‑1.” — tego
     zdania nie ma w ChPL Mounjaro (u Wegovy i Saxendy jest, pod nagłówkiem dotyczącym cukrzycy typu 2);
   - Z21 — „miejsce wstrzyknięcia można zmieniać” — słabiej niż ChPL Saxendy („Należy zawsze zmieniać miejsca
@@ -47517,6 +47518,88 @@ Jak to zrobiono w kodzie:
 - Monitor DocPro: podpowiedź dawki Saxendy „Tydz. 5+ · dawka podtrzymująca” bez „(docelowa)”.
 - Bez zmian: progi, okna, kotwice, statusy werdyktów, wiersz 7,2 mg w tabeli dawkowania i w przyciskach dawek monitora,
   sejf, dziennik leczenia.
+
+**Wdrożenie.** Od razu przy wydaniu; sejf bez zmian. **Cofnięcie** = rewert PR.
+
+## Leczenie otyłości — „Zalecenia”: teksty wg ChPL, część 2 (Z20–Z27, SW 1.1.813, `obesity_therapy.js` 15, 2026-12-17)
+
+**Podstawa.** Ustalenia Z20–Z27 z przeglądu PR #1321 (plan `docs/OTYLOSC_DO_KARTY_PLAN.md`, tabela Z; wpis wyżej, „Nowe
+ustalenia spoza tabeli Z”). Decyzja właściciela z 2026-12-16: Z20–Z27 według propozycji z planu, jednym małym PR po
+scaleniu #1321; dokładne brzmienia akceptuje w tym PR, na tabeli przypadków. Akceptacja kliniczna dokładnych brzmień:
+właściciel, 2026-12-17, w PR #1343 („Akceptuję brzmienia”) — brzmienia Z20–Z27 z tabeli przypadków w PR, w tym Z26 z
+dopiskiem „, od 10 lat” i „(ChPL, pkt 4.2)” względem propozycji z planu. Pytanie dotyczyło brzmień, nie miejsca; o
+miejscu właściciel zdecydował osobno, tego samego dnia w PR #1343 („Z26 także w ramce”): zdanie Z26 pokazuje się także w
+ramce „Kwalifikacja / uwagi wg ChPL”, czyli od razu po wyborze Mounjaro poniżej 18 lat, także przed potwierdzeniem
+stosowania poza ChPL i po odmowie (propozycja z planu, przyjęta 2026-12-16, wymieniała tylko „Informacje dodatkowe”;
+zob. „Ograniczenia”). Z27 w ramce odpowiada propozycji (uwaga kwalifikacyjna).
+
+**Źródła.** Te same ChPL z EMA co we wpisie wyżej (Wegovy 26.10.2026, Saxenda 31.07.2025, Mysimba 07.10.2026, Mounjaro
+21.09.2026; pobrane 2026-12-16; polska wersja językowa, u Mysimby także ulotka z tego samego pliku). Dokumentów nie
+dołączono do repozytorium.
+
+**Problem i zmiana.** Dosłowne brzmienie ChPL lub ulotki (z dokładnością do wielkości liter) mają Z21 u Mounjaro
+(„Miejsce wstrzyknięcia każdej dawki należy zmieniać rotacyjnie”, pkt 4.2) i Z23 (ulotka Mysimby, pkt 3). Z24 bierze
+frazę ChPL z pkt 4.1 dla młodzieży i dzieci („uzupełnienie zdrowego sposobu odżywiania i zwiększonego wysiłku
+fizycznego”) do zdania o innej budowie, z „oraz” zamiast „i”. Z21 u Saxendy streszcza pkt 4.2 (zmieniony szyk, liczba
+pojedyncza). Streszczeniami z numerem punktu w zdaniu są Z25, Z26 i Z27.
+
+| Z | Lek, miejsce | Przed | Po | ChPL |
+|---|---|---|---|---|
+| Z20 | Mounjaro, „Informacje dodatkowe” | „Nie stosować równocześnie z innymi agonistami receptora GLP‑1.” | zdanie usunięte (u Wegovy i Saxendy zostaje — ich ChPL je mają) | Mounjaro — brak takiego zdania; Wegovy pkt 4.4 i Saxenda pkt 4.2, w obu pod nagłówkiem „Pacjenci z cukrzycą typu 2” |
+| Z21 | Saxenda, „Zalecenia” pkt 1 | „miejsce wstrzyknięcia można zmieniać.” | „miejsce wstrzyknięcia należy zawsze zmieniać.” | 4.2: „Należy zawsze zmieniać miejsca wstrzyknięć w celu zmniejszenia ryzyka wystąpienia złogów amyloidu w miejscu wstrzyknięcia” |
+| Z21 | Mounjaro, „Zalecenia” pkt 1 | „miejsce wstrzyknięcia można zmieniać; warto wybrać stały dzień tygodnia.” | „miejsce wstrzyknięcia każdej dawki należy zmieniać rotacyjnie; warto wybrać stały dzień tygodnia.” | 4.2 |
+| Z21 | Wegovy | „miejsce wstrzyknięcia można zmieniać; …” | bez zmian | 4.2: „Miejsce wstrzyknięcia można zmieniać.” |
+| Z22 | wszystkie leki, ramka „Kwalifikacja / uwagi wg ChPL” i „Informacje dodatkowe”, dorosły z BMI <27 | „Uwaga: BMI <27 kg/m² – poza wskazaniem ChPL (o ile brak szczególnych przesłanek).” | „Uwaga: BMI <27 kg/m² – poza wskazaniem ChPL.” | 4.1 |
+| Z23 | Mysimba, „Zalecenia” i tabela dawkowania („Postępowanie przy pominięciu dawki”) | „Jeśli pominięto dawkę: nie należy stosować dawki podwójnej; przyjąć następną dawkę o zwykłej porze.” | „Jeśli pominięto dawkę: pominiętej dawki nie przyjmować, a kolejną dawkę przyjąć o zwykłej porze. Nie należy stosować dawki podwójnej w celu uzupełnienia pominiętej dawki.” | ulotka pkt 3 (dosłownie); 4.2 („nie należy przyjmować dawki dodatkowej, a kolejną dawkę przyjąć o zwykłej porze”) |
+| Z24 | Saxenda poniżej 18 lat, „Zalecenia” — ostatni punkt | „Terapię należy traktować jako uzupełnienie leczenia choroby otyłościowej obok diety z deficytem kalorycznym oraz zwiększonej aktywności fizycznej.” | „Terapię należy traktować jako uzupełnienie leczenia choroby otyłościowej obok zdrowego sposobu odżywiania oraz zwiększonego wysiłku fizycznego.” Od 18 lat i przy nieznanym wieku — bez zmian | 4.1 (młodzież ≥12 lat i dzieci 6–<12 lat); u dorosłych 4.1: „wraz z dietą o obniżonej wartości kalorycznej i zwiększonym wysiłkiem fizycznym” |
+| Z25 | Saxenda, „Informacje dodatkowe” | „Zwiększanie dawki zwykle co tydzień (0,6 mg → 3,0 mg).” | „Zwiększanie dawki o 0,6 mg w odstępach co najmniej tygodniowych (0,6 mg → 3,0 mg) (ChPL, pkt 4.2).” | 4.2 (dorośli: „o 0,6 mg na dobę w odstępach wynoszących co najmniej tydzień”; młodzież i dzieci: „podobny harmonogram zwiększania dawki, jak dla osób dorosłych (patrz tabela 3)”) |
+| Z26 | Mounjaro poniżej 18 lat, ramka „Kwalifikacja / uwagi wg ChPL” i „Informacje dodatkowe” | — | nowe zdanie: „Poniżej 18 lat ChPL podaje dawkowanie tylko w cukrzycy typu 2, od 10 lat: maks. 10 mg (ostrożnie przy 10 mg u dzieci <60 kg) (ChPL, pkt 4.2).” Względem propozycji z planu dopisane „, od 10 lat” i „(ChPL, pkt 4.2)” (przegląd PR #1343: bez granicy wieku zdanie u dziecka poniżej 10 lat sugerowało dawkowanie, którego ChPL dla tego wieku nie podaje) | 4.2 („Dzieci i młodzież w wieku 10 lat i starsi (w leczeniu cukrzycy typu 2)… Maksymalna dawka wynosi 10 mg raz w tygodniu”; „…zaleca się ostrożność przy zwiększaniu dawki do 10 mg u dzieci o masie ciała <60 kg”) |
+| Z27 | Mysimba poniżej 18 lat, ramka „Kwalifikacja / uwagi wg ChPL” i „Informacje dodatkowe” | „Mysimba nie jest zarejestrowana do stosowania < 18 r.ż. (wg ChPL).” | „Mysimba: ChPL — nie należy stosować poniżej 18 lat (pkt 4.2).” | 4.2 („…skojarzenia naltrekson + bupropion nie należy stosować u dzieci i młodzieży w wieku poniżej 18 lat”) |
+
+**Jak to zrobiono.** Zmiany tylko w tekstach `obesity_therapy.js`. Z24 — punkt końcowy „Zaleceń” zależy od wieku tylko
+u Saxendy, tą samą regułą wieku co Z11 (poniżej 18 lat — brzmienie dla dzieci i młodzieży; od 18 lat i przy nieznanym
+wieku — dla dorosłych). U Wegovy, Mysimby i Mounjaro punkt bez zmian: ChPL Wegovy u młodzieży też mówi o „diecie o
+obniżonej wartości kalorycznej”, a Mysimba i Mounjaro nie mają wskazania w kontroli masy ciała poniżej 18 lat. Z26 i Z27
+są w funkcji kwalifikacji: w ramce „Kwalifikacja / uwagi wg ChPL” widać je od razu po wyborze leku, także przed
+potwierdzeniem stosowania poza ChPL i po odmowie; w „Informacjach dodatkowych” — po potwierdzeniu (poniżej 18 lat
+Mounjaro i Mysimba są zawsze poza ChPL, a bez potwierdzenia sekcja jest ukryta).
+
+**Ograniczenia.**
+- Z25: zdanie mówi o tempie z pkt 4.2 dla dorosłych; u dzieci i młodzieży ChPL odsyła do „podobnego harmonogramu” jak u
+  dorosłych (tabela 3: po 1 tygodniu na krok). Zdanie widać przy każdym wieku (Z6 — osobny PR).
+- Z24: poniżej 6 lat (Saxenda poza ChPL) pokazuje się brzmienie dla dzieci 6–<12 lat; ChPL nie ma brzmienia dla tego
+  wieku (pkt 4.2: bezpieczeństwa i skuteczności poniżej 6 lat nie określono).
+- Z26: tabela dawkowania i „Zalecenia” Mounjaro poniżej 18 lat (po potwierdzeniu stosowania poza ChPL) dalej podają
+  dorosłe dawki do 15 mg — zmienia się tylko zdanie dla lekarza, w ramce „Kwalifikacja / uwagi wg ChPL” i w
+  „Informacjach dodatkowych”. Propozycja w planie wymieniała „Informacje dodatkowe”; ramka wynika z umieszczenia zdania
+  w funkcji kwalifikacji; właściciel przyjął ją 2026-12-17.
+- Okno „Zaleceń” w DocPro sprawdzono siatką w Chromium; wydruku i schowka na telefonie nie sprawdzano.
+
+**Testy.** Dane wyłącznie fikcyjne.
+- `tests/unit/otylosc-zalecenia.test.mjs`: tabela przypadków Z20–Z27 na produkcyjnej funkcji „Zaleceń” (`me`), każdy
+  wiersz bez okna i po potwierdzeniu stosowania poza ChPL: zdanie, które ma być, i dawne zdanie, którego ma nie być;
+  przypadki kontrolne bez zmian (Z20 Wegovy i Saxenda, Z21 Wegovy, Z24 od 18 lat, przy nieznanym wieku, Wegovy 12–17
+  lat, Mounjaro i Mysimba poniżej 18 lat; Z26 od 18 lat i przy nieznanym wieku; Z27 od 18 lat); Z24 poniżej 6 lat; Z26 u
+  8-latka; Z26 i Z27 w funkcji kwalifikacji; Z22 tylko przy BMI <27. Zaktualizowane dwa wcześniejsze testy (Z23 w liście
+  punktów Mysimby bez modułu kryteriów; Z25 zamiast „zwykle co tydzień”).
+- Wzorzec siatki „Zaleceń” odtworzony: `tests/fixtures/otylosc-zalecenia-wzorzec.json` — 998 z 1350 przypadków (996 z
+  1340 głównych i 2 z 10 sekwencji) zmienia się wyłącznie w zdaniach Z20–Z27 (porównanie po rozwinięciu słownika
+  wzorca), 352 bez zmian. Wzorce monitora bez zmian (nie zawierają zmienianych zdań).
+- Kontrola mutacyjna: 21 mutacji, każda zaczerwienia testy jednostkowe — cofnięcie Z20, Z21 (Saxenda, Mounjaro), Z22
+  (każde z 4 miejsc osobno), Z23, Z24, Z25, Z26 i Z27; Z20 usunięte też u Saxendy; Z24 u każdego wieku, z granicą 17
+  zamiast 18, dla nieznanego wieku jak u dziecka, także u Wegovy, także u Mounjaro i Mysimby; Z26 w brzmieniu propozycji
+  z planu (bez „od 10 lat” i numeru punktu), tylko od 10 lat, także u dorosłych.
+
+**Wpływ kliniczny.**
+- Pacjent (skopiowane lub wydrukowane „Zalecenia”): Saxenda — miejsce wstrzyknięcia „należy zawsze zmieniać”, a poniżej
+  18 lat ostatni punkt mówi o zdrowym sposobie odżywiania i zwiększonym wysiłku fizycznym zamiast o diecie z deficytem
+  kalorycznym; Mounjaro — miejsce wstrzyknięcia każdej dawki zmieniać rotacyjnie; Mysimba — pominiętej dawki nie
+  przyjmować, kolejną o zwykłej porze, bez dawki podwójnej.
+- Lekarz w DocPro: Mounjaro bez zdania o innych agonistach GLP‑1; uwaga o BMI <27 bez „o ile brak szczególnych
+  przesłanek”; Saxenda — tempo zwiększania dawki „co najmniej” co tydzień; Mounjaro poniżej 18 lat — zdanie o dawkowaniu
+  z ChPL tylko w cukrzycy typu 2, od 10 lat (maks. 10 mg); Mysimba poniżej 18 lat — „nie należy stosować” zamiast „nie
+  jest zarejestrowana”.
+- Bez zmian: dawki, schematy dawkowania, progi, werdykty, monitor, Karta pacjenta, sejf, dziennik leczenia.
 
 **Wdrożenie.** Od razu przy wydaniu; sejf bez zmian. **Cofnięcie** = rewert PR.
 
