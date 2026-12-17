@@ -2563,7 +2563,7 @@ function restoreMainSessionClinicalFields(payload){
 // control defaults define emptiness; a lab value (including zero), neonatal
 // context, selected formula, recorded result or unknown extension retains its
 // independent specimen context. The BSA line is the form's automatic summary.
-function emptyClcrWorkingForm(renal) {
+function emptyClcrWorkingForm(renal, includeAdultSummary = false) {
   const object = value => value && typeof value === 'object' && !Array.isArray(value);
   const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
   const blank = value => value == null || value === '';
@@ -2609,12 +2609,15 @@ function emptyClcrWorkingForm(renal) {
     }
   }
   if (!object(renal.summary)) return false;
+  const automaticSummary = includeAdultSummary
+    ? /^Powierzchnia ciała \((?:Haycock|Du Bois)\) \d+(?:[.,]\d+)?\s*m²$/u
+    : /^Powierzchnia ciała \(Haycock\) \d+(?:[.,]\d+)?\s*m²$/u;
   for (const [key, values] of Object.entries(renal.summary)) {
     if (!['clcr', 'elec', 'stone', 'ktv'].includes(key) || !Array.isArray(values)) return false;
     if (key !== 'clcr' && values.length) return false;
     if (key === 'clcr' && (values.length > 1 || values.some(row => !object(row)
       || Object.keys(row).some(field => !['text', 'isOut'].includes(field)) || row.isOut !== false
-      || !/^Powierzchnia ciała \(Haycock\) \d+(?:[.,]\d+)?\s*m²$/u.test(row.text)))) return false;
+      || !automaticSummary.test(row.text)))) return false;
   }
   return true;
 }
@@ -3060,6 +3063,78 @@ function explicitMainRestoreCurrent(source,options,basis){
     return currentMainRestoreFormBasis(options)===basis&&nativeRestoreCarrySourceCurrent(source);
   }catch(_){return false}
 }
+// A new renal pane has its own (initially empty) specimen form. The
+// dedicated copy and the visible controls must both agree with the draft.
+// Compare detached copies only. No patient, visit or field is written here.
+function keptRenalSpecimenMatches(visible,saved,adapter){
+  const renal=visible.clcr;
+  if(!renal||typeof adapter?.readClcrSession!=="function")return false;
+  const fields=adapter.readClcrSession({fieldsOnly:true});
+  if(saved.clcr!=null){
+    if(!fields||JSON.stringify(adapter.readClcrSession())!==JSON.stringify(saved.clcr))return false;
+    const stored=de(saved.clcr);delete stored.savedAtISO;
+    return JSON.stringify(renal)===JSON.stringify(stored);
+  }
+  if(fields!==null||!emptyClcrWorkingForm(renal,true)||Object.keys(renal.preservedInputs).length)return false;
+  const name=visible.name||"",user=visible.user;
+  for(const key of ["fullName","name","age","ageMonths","sex","height","weight"]){
+    if(!Object.prototype.hasOwnProperty.call(renal.inputs,key))continue;
+    const expected=key==="name"||key==="fullName"?name:user[key];
+    // With whole years present the common age collector represents the
+    // unfilled optional month control as zero in both forms.
+    if(key==="ageMonths"&&renal.inputs[key]===""&&expected===0&&Number.isFinite(user.age)
+      &&saved.user?.age===user.age&&saved.user?.ageMonths===0)continue;
+    if(String(renal.inputs[key]??"").trim()!==String(expected??"").trim())return false;
+  }
+  return true;
+}
+function keptRenalVisitMatches(current,saved,source){
+  if(!source.shell||!f("clcrForm")||f("advMeasurements")||f("advBoneAge")||f("intakePal")
+    ||!compatibleMainSessionIdentity(current,saved,true)||!saved.visit.visitId
+    ||source.shell.confirmsRenalDraft?.(r,source.payloadJSON)!==true
+    ||!keptRenalSpecimenMatches(current,saved,source.adapter))return false;
+  const live=keptVisitFormFacts(current),base=keptVisitFormFacts(saved);
+  delete live.clcr;delete base.clcr;
+  // Use exactly the projection that a subsequent save will use. Check
+  // its changes against the raw renal form, not just the projected data.
+  const projected=projectCurrentOwnedFields(de(live),base);
+  if(JSON.stringify(projected)!==JSON.stringify(base))return false;
+  // The renal page exposes a single full name. Never infer identity
+  // from it. Its split representation may only come from the proven
+  // source and must compose exactly to the name already displayed.
+  if(!f("firstName")&&!f("lastName")&&live.name&&live.name===projected.name
+    &&[projected.user.lastName,projected.user.firstName].filter(Boolean).join(" ")===live.name){
+    for(const key of ["firstName","lastName"]){
+      if(live.user[key]==null){delete live.user[key];delete projected.user[key]}
+    }
+    if(live.advanced?.data?.name===""&&projected.advanced?.data?.name===live.name){
+      delete live.advanced.data.name;delete projected.advanced.data.name;
+    }
+  }
+  const blankFields=[
+    "advanced.boneAgeContext","advanced.data.boneAgeContext","advanced.data.reinehr",
+    "advanced.data.predictionProfile","intake.pal","plan.palFactor","plan.dietLevel",
+    "plan.customGoalKg","bp.population","adultVitals.guideline","adultVitals.athlete",
+    "adultVitals.betaBlocker","respiratory.state","respiratory.population",
+    "zscore.resultsMode","zscore.dataSource","bpDataToggle"
+  ];
+  // Only absent controls and placeholders for unavailable models can
+  // differ. Measurements, active results and all other facts stay exact.
+  for(const path of blankFields){
+    const keys=path.split("."),last=keys.pop();
+    const parent=(form)=>keys.reduce((node,key)=>node?.[key],form);
+    const left=parent(live),right=parent(projected);
+    if(left&&right&&left[last]==null){delete left[last];delete right[last]}
+  }
+  for(const key of ["bayleyPinneau","rwt"]){
+    const result=live.advanced?.data?.[key];
+    if(result?.available===false&&result.reason==="missing-dataset"&&result.profileModel==null
+      &&Object.keys(result).every(k=>["available","reason","message","profileModel"].includes(k))&&projected.advanced?.data){
+      delete live.advanced.data[key];delete projected.advanced.data[key];
+    }
+  }
+  return JSON.stringify(live)===JSON.stringify(projected);
+}
 // Shared state can hydrate the form before the main session gets its turn.
 // Carry the saved encounter only for that initial, still unedited form, with
 // the original native owner and the exact session read by this restore.
@@ -3069,7 +3144,7 @@ function restoreKeptFormVisit(source,options,basis,visitContext,storage){
       ||pendingAcceptedPatientLoad||saveClearDepth||Bwczytany0()||!nativeRestoreCarrySourceCurrent(source))return;
     const saved=JSON.parse(source.payloadJSON),current=JSON.parse(basis);
     if(saved?.visit?.patientId!==null||saved.visit.origin!=="explicit"||current.visit
-      ||!sameKeptVisitForm(current,saved,source.shell))return;
+      ||(!sameKeptVisitForm(current,saved,source.shell)&&!keptRenalVisitMatches(current,saved,source)))return;
     if(source.adapter.getStorage("session")!==storage||!explicitMainRestoreCurrent(source,options,basis)
       ||r.VildaVisitContext!==visitContext||initialMainSessionRestoreResult||initialMainSessionFormEdited
       ||pendingAcceptedPatientLoad||saveClearDepth||Bwczytany0()

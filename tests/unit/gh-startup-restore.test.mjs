@@ -325,6 +325,54 @@ describe('native startup of an unassigned visit with a populated form', () => {
     },
   );
 
+  it.each(['child', 'adult', 'confirmed result', 'reading error', 'unconfirmed', 'new session', 'account',
+    'person', 'measurement', 'specimen', 'extra result', 'source', 'history', 'changed after read', 'different visit'])(
+    'a fresh renal pane can only use an authenticated projection of its own draft (%s)', async cause => {
+      const h = anonymousShell();
+      if (cause === 'adult') h.inputs.get('age').value = '32';
+      const stored = { ...h.api.captureCurrentUserDataReadOnly(), visit: h.visit };
+      const renal = {
+        version: 2, currentVersion: 'basic', selectedFormula: '', preservedInputs: {},
+        inputs: { fullName: stored.name, age: h.inputs.get('age').value, weight: '46', height: '158', sex: 'M' },
+        summary: { clcr: [{ text: `Powierzchnia ciała (${cause === 'adult' ? 'Du Bois' : 'Haycock'}) 1.42\u202fm²`, isOut: false }] },
+        savedAtISO: '2026-11-04T10:21:11Z',
+      };
+      h.inputs.set('clcrForm', {});
+      h.win.VildaClcrSessionRuntime = { captureCurrentSessionReadOnly: () => clone(renal) };
+      Object.assign(stored.plan, { palFactor: 1.6 });
+      stored.intake.pal = '1.8';
+      if (cause === 'source') stored.user.sex = 'F';
+      if (cause === 'history') stored.advanced.data = { measurements: [{ height: 131 }] };
+      if (cause === 'measurement') h.inputs.get('height').value = '160';
+      if (cause === 'person') h.inputs.get('name').value = 'Inna osoba';
+      if (cause === 'specimen') renal.inputs.fullName = 'Inna osoba';
+      if (cause === 'extra result') renal.summary.clcr.push({ text: 'ACR', isOut: false });
+      if (cause === 'confirmed result' || cause === 'different visit') {
+        renal.inputs.Scr = '0.72';
+        stored.clcr = clone(renal);
+        stored.clcr.savedAtISO = '2026-11-04T09:11:10Z';
+      }
+      h.persistence.readClcrSession = () => {
+        if (cause === 'reading error') throw new Error('storage');
+        if (cause === 'different visit') return { ...stored.clcr, savedAtISO: '2026-11-03T12:00:00Z' };
+        return stored.clcr;
+      };
+      h.host.VildaShell.confirmsRenalDraft = (win, value) => {
+        if (cause === 'account') h.host.VildaShell.isSessionWriterCurrent = () => false;
+        if (cause === 'new session') h.setSession({ ...stored, name: 'Nowszy wpis' });
+        if (cause === 'changed after read') h.inputs.get('weight').value = '47';
+        return cause !== 'unconfirmed' && win === h.win && value === JSON.stringify(stored);
+      };
+      h.setSession(stored);
+      await h.finishBoot();
+      const accepted = ['child', 'adult', 'confirmed result'].includes(cause);
+      expect(h.readVisit()).toEqual(accepted ? h.visit : null);
+      expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
+      expect(h.initialApply).not.toHaveBeenCalled();
+      expect(h.win.crypto.randomUUID).not.toHaveBeenCalled();
+    },
+  );
+
   it.each(['current', 'replaced'])('the first write after retaining a shell draft requires the original visit (%s)', async cause => {
     const h = anonymousShell();
     h.inputs.set('intakePal', { id: 'intakePal', value: '1.6', tagName: 'SELECT' });

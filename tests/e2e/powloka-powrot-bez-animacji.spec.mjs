@@ -194,6 +194,72 @@ for (const { typ, age, weight, height, bmi, spozycie, przezLab } of [
   await expect(start.locator('#bmiResult .result-number')).toHaveText(bmi);
 });
 
+for (const { typ, age, height, weight, przezDocpro, edycja, nazwisko, intake } of [
+  { typ: 'dziecko, odrębny PAL', age: 9, height: 135, weight: 40, intake: '1.8' },
+  { typ: 'dorosły, edycja kreatyniny', age: 32, height: 180, weight: 72, edycja: true },
+  { typ: 'dziecko po DocPro', age: 9, height: 135, weight: 40, przezDocpro: true },
+  { typ: 'dane osoby w jednym polu Klirensu', age: 9, height: 135, weight: 40, nazwisko: 'PróbaTestowa' },
+  { typ: 'niepełne pomiary', age: 9, weight: 40 },
+]) test(`Klirens zachowuje wizytę ze Startu bez aktywnej karty (${typ})`, async ({ page }) => {
+  test.setTimeout(120_000);
+  const start = await otworzPowloke(page);
+  if (nazwisko) await start.locator('#lastName').fill(nazwisko);
+  await start.locator('#sex').selectOption('M');
+  const dane = { age, ...(height ? { ageMonths: 0, weight, height } : { weight }) };
+  for (const [id, value] of Object.entries(dane)) {
+    await start.locator('#' + id).fill(String(value));
+  }
+  if (height) await expect(start.locator('#bmiResult .result-number')).toBeVisible();
+  if (intake) await start.locator('#intakePal').selectOption(intake);
+  const stan = frame => frame.evaluate(() => {
+    const api = window.VildaDataImportExport;
+    const zapis = window.VildaPersistence.readMainSession();
+    return {
+      account: window.VildaVault.getCurrentUser().userId,
+      patient: sessionStorage.getItem('vildaCurrentPatientId'),
+      pending: api.hasUnconfirmedMainSessionWrite(),
+      active: api.captureCurrentUserDataReadOnly()?.visit, saved: zapis?.visit,
+      user: zapis?.user, intake: zapis?.intake?.pal, plan: zapis?.plan,
+    };
+  });
+  await expect.poll(() => stan(start), { timeout: 15000 }).toMatchObject({
+    account: expect.any(String), patient: null, pending: false,
+    saved: { patientId: null, visitId: expect.any(String), origin: 'explicit' },
+    user: { ...dane, sex: 'M', ...(nazwisko ? { lastName: nazwisko } : {}) },
+    intake: intake || expect.any(String), plan: { palFactor: expect.any(Number) },
+  });
+  const przed = await stan(start);
+  expect(przed.active).toEqual(przed.saved);
+  if (przezDocpro) {
+    await page.locator('a.sidebar-link[href="docpro.html"]').click();
+    const docpro = await ramka(page, 'DocPro');
+    await czekajNaSzkic(docpro);
+    await expect.poll(() => stan(docpro)).toEqual(przed);
+  }
+  await page.locator('[aria-controls="chrome-sidebar-calculators"]').click();
+  await page.locator('a.sidebar-link[href="kalkulator-klirens.html"]').click();
+  await expect(page).toHaveURL(/#\/klirens$/);
+  const klirens = await ramka(page, 'Kalkulator klirensu');
+  await czekajNaSzkic(klirens);
+  await expect.poll(() => stan(klirens)).toEqual(przed);
+  if (edycja) {
+    await klirens.locator('#formulaPicker').selectOption('egfr_cr_cys');
+    await klirens.locator('#Scr').fill('1');
+    await klirens.locator('#Scr').blur();
+    await expect.poll(() => klirens.evaluate(() => window.VildaPersistence.readClcrSession()?.inputs?.Scr)).toBe('1');
+  }
+  await page.locator('a.sidebar-link[href="index.html"]').click();
+  await expect(page).toHaveURL(/#\/start$/);
+  await czekajNaSzkic(start);
+  await expect.poll(() => stan(start)).toEqual(przed);
+  if (edycja) {
+    await expect.poll(() => start.evaluate(() => [
+      window.VildaPersistence.readMainSession()?.clcr?.inputs?.Scr,
+      window.VildaPersistence.readClcrSession()?.inputs?.Scr,
+    ])).toEqual(['1', '1']);
+  }
+});
+
 test('powrót na Start po zmianie panelu: karta „Centyle i BMI” i przyciski podsumowania nie wjeżdżają od nowa, BMI nie odlicza się od zera', async ({ page }) => {
   test.setTimeout(150_000);
   const start = await otworzPowloke(page);
