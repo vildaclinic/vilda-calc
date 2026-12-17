@@ -1461,3 +1461,17 @@ jest przy ukrytej karcie, aktualizacji, trybie oszczędzania danych, wolnym poł
 2G i w stanie offline. Kliknięcie Jednostek lab. w trakcie przygotowania korzysta
 z tej samej ramki; przy braku przygotowanej ramki działa zwykłe otwarcie. Nie
 zmienia to odtwarzania sesji, uprawnień zapisu, wyników ani konwersji jednostek.
+
+### Anonimowy szkic po uzgodnieniu siatki (2026-12-17)
+
+„Wyczyść” przywraca domyślną siatkę. Gdy ostatnie odświeżenie formularza
+ustawia ją po utworzeniu pustego modelu, ponowne obliczenie usuwa rozbieżność.
+Nie zmienia to warunków zapisu szkicu z pomiarami.
+
+DocPro FREE pokazujący jedynie baner subskrypcji nie przejmuje anonimowej wizyty
+potwierdzonej przez Start, również gdy na obu ekranach siatka już jest zgodna.
+Zachowuje tylko potwierdzenie niezmienionego odczytu. Przy bezpośrednim przejściu
+z tego banera do Klirensu powłoka zachowuje odniesienie do ostatniego wyjścia
+ze Startu, o ile wciąż potwierdza odczyt. Klirens ponownie sprawdza właściciela
+oraz dokładną treść szkicu. Sam baner nie dostaje uprawnień do zapisu.
+Zmiana dokumentu, konta, danych lub uprawnień unieważnia potwierdzenie.

@@ -38,6 +38,33 @@ describe('Wspólna siatka w formularzu i obliczeniach zaawansowanych', () => {
     expect(win.vildaPersistScheduleSave).not.toHaveBeenCalled();
   });
 
+  it('sama zmiana siatki nie nadpisuje tabeli pomiarów ani historii spożycia', () => {
+    const { win, sync } = form();
+    const writeRows = vi.fn(), refreshIntake = vi.fn();
+    win.calculateGrowthAdvanced.mockImplementation(options => {
+      (options.syncAdvancedGrowthRowsToBasic || writeRows)();
+      (options.refreshEstimatedIntakeVisibility || refreshIntake)({ recalcIfOpen: true });
+    });
+    sync({ proMode: true });
+    expect(win.calculateGrowthAdvanced).toHaveBeenCalledOnce();
+    expect(writeRows).not.toHaveBeenCalled();
+    expect(refreshIntake).not.toHaveBeenCalled();
+  });
+
+  it('po wyczyszczeniu wieku uzgadnia pusty model z przywróconą siatką, bez zapisu', () => {
+    const { api, elements, win, choices } = form('WHO');
+    elements.dataToggleContainer.style = {};
+    win.advancedGrowthData = { calculationFingerprint: 'M~~~~~~~~~~~WHO~~~' };
+    const state = api.updateGrowthDataSourceControls(null, { age: 0 });
+    expect(state.action).toBe('empty-age-default-olaf');
+    expect(choices).toEqual([['OLAF', 'OLAF']]);
+    expect(win.vildaPersistScheduleSave).not.toHaveBeenCalled();
+    const manual = form('WHO');
+    manual.elements.dataToggleContainer.dataset = { manual: '1', preferredSource: 'WHO' };
+    manual.sync({ hasAgeSourceInput: false });
+    expect(manual.choices).toEqual([]);
+  });
+
   it('pozostawia ważny wybór ręczny i przywraca go po powrocie do właściwego wieku', () => {
     const { sync, elements, choices } = form('OLAF');
     elements.dataToggleContainer.dataset = { manual: '1', preferredSource: 'OLAF' };
