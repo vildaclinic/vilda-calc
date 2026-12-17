@@ -992,16 +992,16 @@
   "sha256": "27d0824a285d3f62c67f4af7741eac870c6c6286c8c4c4944bce464165b9d301"
  },
  "inline_ustawienia_07.js": {
-  "v": 11,
-  "sha256": "36375160a6758cd9d56aa4871e84e5314d60ec83818a780d69936a1d7d9c55cd"
+  "v": 10,
+  "sha256": "98054d50005d8ab14644b6cf7f2e62e255ad9b2021cab402f316a1e7bb023fef"
  },
  "inter-font.css": {
   "v": 1,
   "sha256": "efb033c80f6d962e4b82b9b651a43962710c4f91c2302b0e89a2b61108a96b60"
  },
  "ios26-ui.js": {
-  "v": 54,
-  "sha256": "56dbb7ae94f4db4f607df17acadb723bf568fe0124bc2f73a3d25100bb61536c"
+  "v": 53,
+  "sha256": "1394b72a4e3664f0aa99b1550c8644511449869e830ced3ee13395b7b94d7e81"
  },
  "ios26-v2.css": {
   "v": 27,
@@ -1536,8 +1536,8 @@
   "sha256": "ff767f2616695db2bf01e3e39208508c2b50862dfc214ad89c2482d8b023db6c"
  },
  "vilda_gh_therapy_resource_audit.js": {
-  "v": 44,
-  "sha256": "7ba14c5adea8d50f181971b03fc37bb3d8775a26422a389910aa5e8ffc527851"
+  "v": 43,
+  "sha256": "05a0633c478bac663fbd11064a0fb04e9b9d2790b7d8998a6687b6350fcd9454"
  },
  "vilda_gh_wskazniki.js": {
   "v": 1,
