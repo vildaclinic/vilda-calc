@@ -24,7 +24,7 @@
     var api = w.VildaDataImportExport;
     return api && typeof api.getApplyLoadedDataSequence === 'function' ? api.getApplyLoadedDataSequence() : null;
   }
-  function actorCurrent(view) {
+  function sameOwner(view) {
     try {
       if (!view || w.VildaVault !== view.vault || !view.vault.isUnlocked()) return false;
       var user = view.vault.getCurrentUser();
@@ -33,11 +33,44 @@
       if (view.token != null) view.vault.assertSyncOperationSession(view.token);
       if (w.VildaPanelPacjent && (w.VildaPanelPacjent.nieaktualny()
         || typeof w.VildaPanelPacjent.wlasciciel === 'function' && w.VildaPanelPacjent.wlasciciel() !== view.patientId)) return false;
-      if (w.VildaProAccess && !w.VildaProAccess.hasAccess()) return false;
+      return true;
+    } catch (_) { return false; }
+  }
+  function actorCurrent(view) {
+    try {
+      if (!sameOwner(view) || view.hold || w.VildaProAccess && !w.VildaProAccess.hasAccess()) return false;
       return !view.caller.isCurrent || view.caller.isCurrent() === true;
     } catch (_) { return false; }
   }
   function current(view) { return !!(view && !view.disposed && active === view && actorCurrent(view)); }
+  // The dialog lives outside the patient card. It keeps its own focus and
+  // draft, but the caller still owns the original visit and form.
+  function waiting(view) {
+    if (!view || view !== active || view.disposed || !view.root?.isConnected ||
+        !dialog?.isConnected || !sameOwner(view)) return false;
+    if (view.hold) return true;
+    var access = w.VildaProAccess;
+    var ready = view.caller.waitForRenewal?.() || (access?.isRenewing?.() && access.waitForRenewal());
+    // A caller in the outer shell can start pausing its whole dialog group
+    // while resolving the wait above. Reuse its first mask on re-entry.
+    if (view.hold) return true;
+    if (!ready) return false;
+    var resume = view.hold = access.pauseView(dialog);
+    ready.then(function (allowed) {
+      if (view.disposed || view.hold !== resume) return;
+      if (!allowed) { finish(view, false); return; }
+      view.hold = null;
+      if (!current(view) || !view.root?.isConnected || !dialog.isConnected) {
+        resume(false); finish(view, false); return;
+      }
+      resume();
+      syncNativeClose(view);
+    });
+    return true;
+  }
+  function inspectOwner() {
+    if (active && !waiting(active) && !current(active)) finish(active, false);
+  }
   function wipeRoot(root) {
     if (!root) return;
     var fields = root.querySelectorAll('input,textarea,select'), nodes = Array.from(root.querySelectorAll('*'));
@@ -67,6 +100,7 @@
     if (!view || view.disposed) return;
     view.disposed = true; view.awaiting = false;
     if (view.observer) view.observer.disconnect();
+    if (view.hold) { view.hold(false); view.hold = null; }
     if (view.history) view.history.release();
     if (view.root) wipeRoot(view.root);
     view.root = null; view.sheet = null; view.nativeCancel = null; view.closeButton = null;
@@ -87,6 +121,7 @@
   }
   function requestClose(view) {
     if (!view || view.disposed) return true;
+    if (waiting(view)) return false;
     if (!current(view)) { finish(view, false); return true; }
     if (!view.root) { finish(view, true); return true; }
     var cancel = view.nativeCancel;
@@ -215,7 +250,7 @@
   function observe(view) {
     if (typeof w.MutationObserver !== 'function') return;
     view.observer = new w.MutationObserver(function () {
-      if (view.disposed) return;
+      if (view.disposed || waiting(view)) return;
       if (!current(view) || !dialog.isConnected) { finish(view, false); return; }
       if (view.root && !view.root.isConnected) {
         // ga() calls pending() synchronously before an async conflict reread.
@@ -248,7 +283,7 @@
     var view = { vault: vault, userId: user.userId, patientId: options.patientId, token: token,
       loadedSequence: loadedSequence(), disposed: false, awaiting: false, shown: false, root: null, sheet: null,
       observer: null, originalParent: null, nativeCancel: null, closeButton: null, savedNotified: false, history: null,
-      caller: { isCurrent: options.isCurrent, opener: options.opener || d.activeElement,
+      caller: { isCurrent: options.isCurrent, waitForRenewal: options.waitForRenewal, opener: options.opener || d.activeElement,
         onSaved: options.onSaved, onCancel: options.onCancel, openPlan: options.openPlan } };
     active = view;
     if (!current(view)) { finish(view, false); return false; }
@@ -282,6 +317,7 @@
       if (notify && typeof view.caller.onCancel === 'function') view.caller.onCancel();
     }
     var controller = { requestClose: function () { return requestClose(view); },
+      pauseForRenewal: function () { waiting(view); },
       destroy: function () { finish(view, false); }, isCurrent: function () { return current(view); },
       getRoot: function () { return view.root; }, getDialog: function () { return dialog; },
       historyHandled: true, ready: null };
@@ -303,7 +339,9 @@
     finish(active, false);
   }); });
   ['pointerdown', 'focusin', 'keydown'].forEach(function (name) {
-    d.addEventListener(name, function () { if (active && !actorCurrent(active)) finish(active, false); }, true);
+    d.addEventListener(name, inspectOwner, true);
   });
+  d.addEventListener('vildaProRenewalChanged', inspectOwner);
+  d.addEventListener('vildaProAccessChanged', inspectOwner);
   w.VildaHomePatientNoteHost = Object.freeze({ open: open });
 })(typeof window !== 'undefined' ? window : null);

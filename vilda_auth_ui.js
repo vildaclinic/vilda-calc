@@ -2025,6 +2025,7 @@ function remB22Inline(host, groups, homeGroups) {
 }
 function remB22Open(groups, options) {
   if (options && options.homeContext && (!HomeRemindersPresentationRequested(options) || !HomeRemindersContextCurrent(options.homeContext))) return null;
+  if (remB22Full?.homeContext?.waitForRenewal?.()) return null;
   al();
   if (remB22Full && remB22Full.homeContext && !remB22Full.alive()) remB22Full.close();
   if (remB22Full && remB22Full.alive()) {
@@ -2185,6 +2186,12 @@ function remB22Create(host, full, options) {
   function HomeRemindersOwnRow(row) { return !HomeRemindersContext || !!(row && row.g && row.g.patientId === HomeRemindersContext.patientId && !row.g.isActivity && !row.g.isExternal && HomeRemindersOwnNote(row.n)); }
   function HomeRemindersRows(groups) { return remB22Flat(groups).filter(HomeRemindersOwnRow); }
   function HomeRemindersCurrent() { return remReadCurrent(owner) && HomeRemindersContextCurrent(HomeRemindersContext); }
+  // Only delay delivery of an already started request, including a failure.
+  // The receiving controller still checks alive(), ticket and form identity.
+  function HomeRemindersResult(request) {
+    return HomeRemindersContext?.waitForRenewal
+      ? Promise.resolve(request).finally(HomeRemindersContext.waitForRenewal) : request;
+  }
   function HomeRemindersReadGroups() { return HomeRemindersContext ? RemHomeDue(vault, HomeRemindersContext.patientId) : vault.listPatientNotesDueByDate(); }
   function HomeRemindersOpenPatient(patientId, noteId) {
     if (!HomeRemindersContext) return false;
@@ -2509,10 +2516,13 @@ function remB22Create(host, full, options) {
   }
   function mountCare(planId, createNew, recordId) {
     if (!alive()) return;
+    // A previous confirmation can expire while this outer account panel
+    // remains open. Its disposed plans must never receive the next action.
+    if (careView?.isMounted?.() === false) { careView.destroy(); careView = null; }
     if (!careView) {
       var module = i.VildaCarePlans;
       if (!module || typeof module.mount !== 'function') { clear(careHost); careHost.appendChild(make('p', 'vb22-empty', 'Plany opieki są niedostępne. Odśwież aplikację.')); return; }
-      careView = module.mount(careHost, { full: full, vault: vault, patientId: HomeRemindersContext && HomeRemindersContext.patientId || null, planId: planId || null, noteId: recordId || null, showCreateButton: false, remindersLayout: true,
+      careView = module.mount(careHost, { full: full, vault: vault, waitForRenewal: HomeRemindersContext?.source?.waitForRenewal, patientId: HomeRemindersContext && HomeRemindersContext.patientId || null, planId: planId || null, noteId: recordId || null, showCreateButton: false, remindersLayout: true,
         captureVisitBinding: HomeRemindersContext ? function (patientId) {
           if (patientId !== HomeRemindersContext.patientId) return null;
           if (!HomeRemindersCurrent()) return {blocked:true};
@@ -2806,7 +2816,9 @@ function remB22Create(host, full, options) {
     if (state.editing) return;
     var ticket = ++sequence;
     try {
-      var note = await vault.getPatientNote(id); if (!alive() || ticket !== sequence || state.editing || !note || !HomeRemindersOwnNote(note)) return;
+      var note = await vault.getPatientNote(id);
+      if (HomeRemindersContext) await HomeRemindersContext.waitForRenewal?.();
+      if (!alive() || ticket !== sequence || state.editing || !note || !HomeRemindersOwnNote(note)) return;
       if (note.careContext && note.careContext.planId) { openCare(note.careContext.planId, note.id); return; }
       var nextTab = 'active', nextDetached = null;
       if (note.completedAtISO || note.noShowAtISO) {
@@ -2824,6 +2836,7 @@ function remB22Create(host, full, options) {
   async function loadDetached(note, ticket) {
     var day = remB22Day(note && note.dueDateISO); if (!day || !HomeRemindersOwnNote(note)) return null;
     var notes = await vault.listPatientNotesInRange(day, day + 'T23:59:59.999Z');
+    if (HomeRemindersContext) await HomeRemindersContext.waitForRenewal?.();
     if (!alive() || ticket !== sequence || state.editing) return null;
     var current = (notes || []).find(function (item) { return item.id === note.id && HomeRemindersOwnNote(item); });
     return current ? remA7DatedRow(current) : null;
@@ -2859,7 +2872,7 @@ function remB22Create(host, full, options) {
     if (restoreFocus && focus && focus.isConnected && focus.focus) focus.focus({ preventScroll: true });
   }
   function cancelOutcome() {
-    if (state.busy) return;
+    if (state.busy || HomeRemindersContext && !alive()) return;
     editing(false); dismissOutcome(true);
     if (state.stale) refresh();
   }
@@ -2936,7 +2949,8 @@ function remB22Create(host, full, options) {
         var outcomeBinding = outcomeVisit ? Object.freeze({visitContext:outcomeVisit.visitContext,
           isCurrent:function(){return alive() && outcomeRoot === dialog && outcomeVisit.isCurrent();},
           ensureRecorded:function(){return alive() && outcomeRoot === dialog ? outcomeVisit.ensureRecorded() : Promise.resolve(false);}}) : null;
-        var result = await vault.saveReminderOutcome(request,outcomeBinding); if (!alive()) return;
+        var result = await HomeRemindersResult(vault.saveReminderOutcome(request,outcomeBinding));
+        if (!alive() || outcomeRoot !== dialog) return;
         if (!result.saved) throw new Error(result.reason === 'conflict' || result.reason === 'already-closed' ? 'Ta sprawa zmieniła się w innej karcie lub na innym urządzeniu. Zachowaj wpisany opis i otwórz aktualny zapis.' : 'Nie zapisano zmian. Sprawa mogła zostać usunięta.');
         // The transaction is committed. Subsequent failures are read failures;
         // retain the current details/back navigation and offer only a read retry.
@@ -3014,7 +3028,7 @@ function remB22Create(host, full, options) {
       if (patientLoading || patientsReady || !pickerAlive()) return;
       patientLoading = true; clear(patientFeedback); renderPatients();
       try {
-        var patients = await vault.listPatients(); if (!pickerAlive()) return;
+        var patients = await HomeRemindersResult(vault.listPatients()); if (!pickerAlive()) return;
         patientHeaders = (patients || []).filter(function (record) { return record && typeof record.patientId === 'string' && record.patientId && (!HomeRemindersContext || record.patientId === HomeRemindersContext.patientId); }).map(function (record) {
           var header = record.header || {}, name = header.name || [header.lastName, header.firstName].filter(Boolean).join(' ') || 'Pacjent';
           return { patientId: record.patientId, name: name, meta: patientMetadata(record), searchKey: De(name + ' ' + (header.lastName || '') + ' ' + (header.firstName || '')) };
@@ -3042,7 +3056,7 @@ function remB22Create(host, full, options) {
       try {
         var request = carePrefetch && carePrefetch.patientId === patientId ? carePrefetch.promise : vault.listCarePlans({ patientId: patientId });
         carePrefetch = null;
-        var plans = await request;
+        var plans = await HomeRemindersResult(request);
         if (!pickerAlive() || ticket !== careChoicesTicket || !selectedPatient || selectedPatient.patientId !== patientId) return;
         careChoices = (plans || []).filter(CareLegacyReminderPlan);
         careChoices.forEach(function (plan) { var option = make('option', '', plan.title); option.value = plan.id; careChoice.appendChild(option); }); careChoiceLabel.hidden = !careChoices.length;
@@ -3071,23 +3085,23 @@ function remB22Create(host, full, options) {
       try {
         var chosenPlan = careChoices.find(function (plan) { return plan.id === careChoice.value; });
         if (chosenPlan) {
-          var careResult = await vault.mutateCarePlan({ planId: chosenPlan.id, patientId: chosenPatient.patientId, baseRev: chosenPlan.rev, operationId: noteId.slice('reminder-'.length), action: 'addStep',
+          var careResult = await HomeRemindersResult(vault.mutateCarePlan({ planId: chosenPlan.id, patientId: chosenPatient.patientId, baseRev: chosenPlan.rev, operationId: noteId.slice('reminder-'.length), action: 'addStep',
             step: { title: title.value.trim(), kind: category.value === 'wynik-badania' ? 'Oczekujący wynik' : category.value === 'reminder-exam' ? 'Badanie' : category.value === 'followup' ? 'Kontrola' : category.value === 'reminder-contact' ? 'Kontakt' : 'Przypomnienie',
-              state: category.value === 'wynik-badania' ? 'waiting' : 'pending', reminderDateISO: date.value, reminderTime: time.value || null, description: body.value.trim(), eventDateISO: !eventFields.hidden && eventDate.value || null, eventTime: !eventFields.hidden && eventTime.value || null } }, HomeRemindersContext && HomeRemindersContext.source && (HomeRemindersContext.source.blocked || HomeRemindersContext.source.visitContext) ? HomeRemindersContext.source : undefined);
-          if (!alive()) return;
+              state: category.value === 'wynik-badania' ? 'waiting' : 'pending', reminderDateISO: date.value, reminderTime: time.value || null, description: body.value.trim(), eventDateISO: !eventFields.hidden && eventDate.value || null, eventTime: !eventFields.hidden && eventTime.value || null } }, HomeRemindersContext && HomeRemindersContext.source && (HomeRemindersContext.source.blocked || HomeRemindersContext.source.visitContext) ? HomeRemindersContext.source : undefined));
+          if (!pickerAlive()) return;
           if (!careResult || !careResult.saved) throw new Error(careResult && careResult.conflict ? 'Plan zmienił się w międzyczasie. Zachowaj treść i otwórz formularz ponownie.' : 'Nie udało się dodać kroku do planu.');
           state.busy = false; editing(false); state.tab = 'plans'; render(); mountCare(chosenPlan.id); await refresh(); return;
         }
         var visit = HomeRemindersContext && HomeRemindersContext.source && HomeRemindersContext.source.visitContext;
         if (visit) {
-          var recorded = await HomeRemindersContext.source.ensureRecorded();
-          if (!alive() || !HomeRemindersCurrent()) return;
+          var recorded = await HomeRemindersResult(HomeRemindersContext.source.ensureRecorded());
+          if (!pickerAlive() || !HomeRemindersCurrent()) return;
           if (!recorded) throw new Error('Nie udało się zapisać wizyty. Spróbuj ponownie.');
         }
-        var result = await vault.savePatientNoteOnce({ reminderContext: { version: 1, kind: 'reminder' },
-          ...(visit ? { visitContext: visit, clinicalDateISO: visit.clinicalDateISO } : {}), id: noteId, patientId: chosenPatient.patientId, title: title.value, category: category.value, dueDateISO: date.value, dueTime: time.value || null, body: (!eventFields.hidden && eventDate.value ? 'Ustalony termin badania / wizyty: ' + remB22Date(eventDate.value) + (eventTime.value ? ' · ' + eventTime.value : '') + '\n\n' : '') + body.value }, HomeRemindersContext ? { isCurrent: HomeRemindersCurrent, requireActiveVisit: !!visit } : undefined);
-        if (!alive()) return; if (!result.saved) throw new Error('Nie zapisano przypomnienia. Otwórz aktualny zapis pacjenta.');
-        var savedNote = await vault.getPatientNote(noteId); if (!alive()) return;
+        var result = await HomeRemindersResult(vault.savePatientNoteOnce({ reminderContext: { version: 1, kind: 'reminder' },
+          ...(visit ? { visitContext: visit, clinicalDateISO: visit.clinicalDateISO } : {}), id: noteId, patientId: chosenPatient.patientId, title: title.value, category: category.value, dueDateISO: date.value, dueTime: time.value || null, body: (!eventFields.hidden && eventDate.value ? 'Ustalony termin badania / wizyty: ' + remB22Date(eventDate.value) + (eventTime.value ? ' · ' + eventTime.value : '') + '\n\n' : '') + body.value }, HomeRemindersContext ? { isCurrent: HomeRemindersCurrent, requireActiveVisit: !!visit } : undefined));
+        if (!pickerAlive()) return; if (!result.saved) throw new Error('Nie zapisano przypomnienia. Otwórz aktualny zapis pacjenta.');
+        var savedNote = await HomeRemindersResult(vault.getPatientNote(noteId)); if (!pickerAlive()) return;
         state.detached = savedNote ? { n: savedNote, name: chosenPatient.name, act: false, g: { patientId: savedNote.patientId } } : null;
         state.tab = 'active'; state.filter = 'all'; state.selected = noteId; editing(false); clear(detail); detail.appendChild(make('p', 'vb22-notice', 'Przypomnienie zapisane.')); state.busy = false; await refresh();
       } catch (error) { report(error, form); }
@@ -3097,7 +3111,9 @@ function remB22Create(host, full, options) {
   }
   async function loadHistory(ticket) {
     if (ticket == null) ticket = ++sequence;
-    var notes = typeof vault.listReminderHistory === 'function' ? await vault.listReminderHistory() : await vault.listPatientNotesInRange('0001-01-01', '9999-12-31T23:59:59.999Z');
+    try {
+      var notes = typeof vault.listReminderHistory === 'function' ? await vault.listReminderHistory() : await vault.listPatientNotesInRange('0001-01-01', '9999-12-31T23:59:59.999Z');
+    } finally { if (HomeRemindersContext) await HomeRemindersContext.waitForRenewal?.(); }
     if (!alive() || ticket !== sequence || state.editing) return false;
     state.history = (notes || []).filter(function (note) { return HomeRemindersOwnNote(note) && note.category !== 'absence' && (note.completedAtISO || note.noShowAtISO); }).map(remA7DatedRow); state.historyReady = true; state.historyLoading = false; HomeRemindersHistoryReadPhase = 'ready'; return true;
   }
@@ -3121,12 +3137,12 @@ function remB22Create(host, full, options) {
     var ticket = ++sequence;
     HomeRemindersReadPhase = 'loading'; if (state.tab === 'history') HomeRemindersHistoryReadPhase = 'loading'; HomeRemindersUpdate();
     try {
-      var groups = await HomeRemindersReadGroups();
+      var groups = await HomeRemindersResult(HomeRemindersReadGroups());
       if (!alive() || ticket !== sequence) return;
       if (state.editing || state.busy) { state.stale = true; return; }
       state.rows = HomeRemindersRows(groups); state.historyReady = false;
       if (state.detached) {
-        var detachedNote = await vault.getPatientNote(state.detached.n.id);
+        var detachedNote = await HomeRemindersResult(vault.getPatientNote(state.detached.n.id));
         if (!alive() || ticket !== sequence || state.editing) return;
         var nextDetached = null;
         if (detachedNote && HomeRemindersOwnNote(detachedNote) && !state.rows.some(function (row) { return row.n.id === detachedNote.id; })) {
@@ -3183,6 +3199,7 @@ function remB22Create(host, full, options) {
   if (full) {
     root.addEventListener('cancel', function (event) {
       event.preventDefault();
+      if (HomeRemindersContext && !alive()) return;
       if (state.tab === 'search' && searchView && searchView.handleEscape && searchView.handleEscape()) return;
       if (!state.editing && listContext && listContext.searchContext) { backToList(); return; }
       closed();
@@ -3285,6 +3302,7 @@ function HomeRemindersInlineContext(host, supplied) {
   var owner = remReadOwner(), retired = false, patientId = typeof supplied.patientId === 'string' ? supplied.patientId.trim() : '';
   var isCurrent = supplied.isCurrent, openPatient = supplied.openPatient, openNote = supplied.openNote, onDialog = supplied.onDialog;
   context = Object.freeze({ source: supplied, patientId: patientId,
+    waitForRenewal: typeof supplied.waitForRenewal === 'function' ? supplied.waitForRenewal : null,
     contextLabel: typeof supplied.contextLabel === 'string' ? supplied.contextLabel : '',
     showPatientName: supplied.showPatientName !== false,
     openPatient: typeof openPatient === 'function' ? openPatient : null,
@@ -3346,6 +3364,7 @@ function remInvalidateInline(host) {
   if (host) remInlineState(host).sequence += 1;
 }
 function remInlineHide(host) {
+  if (HomeRemindersContexts?.get(host)?.waitForRenewal?.()) return;
   remInvalidateInline(host);
   var oldView = typeof remB22Views !== 'undefined' && remB22Views.get(host);
   // A retained shell frame is temporarily invisible. Search owns deferring
@@ -3449,6 +3468,7 @@ async function tn(t) {
     if (forced) { try { wn(2500); } catch {} } else await wn(2500);
     if (sequence !== remMaybeReadSequence || !remReadCurrent(owner) || !searchReturnCurrent()) return false;
     var groups = homeContext ? await RemHomeDue(vault, homeContext.patientId) : await vault.listPatientNotesDueByDate();
+    if (homeContext) await homeContext.waitForRenewal?.();
     if (sequence !== remMaybeReadSequence || !remReadCurrent(owner) || !searchReturnCurrent()) return false;
     try { if (i.VildaChrome && typeof i.VildaChrome.refreshRemindersBtn === 'function') i.VildaChrome.refreshRemindersBtn(); } catch {}
     if ((!groups || !groups.length) && typeof remB22Open !== "function") return false;
@@ -3459,6 +3479,7 @@ async function tn(t) {
     Mr(groups, { onClose: function () { ol(day); }, noteId: t && t.noteId, history: t && t.history, newReminder: t && t.newReminder, carePlans: t && t.carePlans, planId: t && t.planId, careRecordId: t && t.careRecordId, newCarePlan: t && t.newCarePlan, globalSearch: t && t.globalSearch, searchContext: t && t.searchContext, homePresentation: t && t.homePresentation === true, homeContext: homeContext, homePosition: t && t.homePosition, contextLabel: t && t.contextLabel, showPatientName: t && t.showPatientName }); return true;
   } catch (error) {
     Ot('maybeShowReminders', error);
+    if (homeContext) await homeContext.waitForRenewal?.();
     if (forced && sequence === remMaybeReadSequence && remReadCurrent(owner) && searchReturnCurrent()) { if (homeContext) HomeRemindersShowReadFailure(t); else remShowReadError(); }
     return false;
   } finally {
@@ -3499,10 +3520,12 @@ async function tn(t) {
       source = reader;
     }
     n = await readDue();
+    if (homeContext?.waitForRenewal) await homeContext.waitForRenewal();
     if (!current()) return;
     if (homeContext) {
       phase = 'readHomeRemindersInline';
       homeGroups = await readDue('9999-12-31T23:59:59.999Z');
+      if (homeContext.waitForRenewal) await homeContext.waitForRenewal();
       if (!current()) return;
     }
   } catch (error) {
@@ -6046,6 +6069,7 @@ function HomeTab(route){if(!HomeInline)ia(route)}
 /* END HOME PATIENT INLINE ADAPTER */
 function HomePatientOpenNote(options){return HomePatientPresentation?HomePatientPresentation.openNote(options):ga(options)}
 function HomePatientDialog(target,metadata){return HomePatientPresentation?HomePatientPresentation.onDialog(target,metadata):null}
+function HomePatientWaitForRenewal(){return HomePatientPresentation?.waitForRenewal?.() || null}
 function HomePatientIsCurrent(){return !!(HomePatientPresentation&&HomePatientPresentation.actorLifetimeVersion===1&&HomePatientPresentation.isCurrent())}
 if(!o||!o.isUnlocked())return;if(r&&r.searchReturnToken){var SearchRequested=remSearchCurrentReturn(r.searchReturnToken);if(!SearchRequested||SearchRequested.patientId!==t)return}var SearchReturnToken=!HomeInline&&remSearchPatientReturn(t,!!(r&&(r._syncRefresh||r._navRestore)));// A return ticket belongs to its search results and exact document. Native
 // rerenders and explicit record editors keep their binding to the original card.
@@ -6345,7 +6369,7 @@ var BdLabWczytaj=typeof i.applyLoadedData=="function"?function(BdCel){
    wynikow badan. Render leniwy (GdLabOnce) jak Notatki i Historia; widok rysuje vilda_lab_history_tab.js.
    Edytor notatki (ga) otwiera sie z szablonem wyniku i data badania, a po zapisie odswieza Notatki,
    jesli byly juz narysowane (Historia narysuje sie od nowa przy nastepnym otwarciu). */
-var GdLabHost=e("div",{class:"vilda-patient-tab-content vilda-patient-tab-content--hidden vilda-patient-lab-section","data-tab":"lab"}),GdLabOnce=!1,HomePatientLabView=null;function GdLabRender(){if(HomePatientRequested&&HomePatientLabView){var HomePatientPreviousLab=HomePatientLabView;HomePatientLabView=null;if(typeof HomePatientPreviousLab.destroy==="function")try{HomePatientPreviousLab.destroy()}catch(error){Ot("home patient lab destroy",error)}}var GdModul=i.VildaLabHistoryTab;if(!GdModul||typeof GdModul.render!="function"){oe(GdLabHost),GdLabHost.appendChild(e("p",{class:"vilda-patient-empty-msg",text:"Zak\u0142adka Badania nie jest dost\u0119pna \u2014 od\u015Bwie\u017C stron\u0119."}));return}var WbWskazany=r&&r.labFocusNoteId||null;r&&(r.labFocusNoteId=null);try{HomePatientLabView=GdModul.render(GdLabHost,t,{onDialog:HomePatientRequested?HomePatientDialog:void 0,isCurrent:HomePatientRequested?HomePatientIsCurrent:void 0,focusNoteId:WbWskazany,deleteNote:function(WbZ){return CareDeleteCheckedNote(WbZ&&WbZ.note,t,null,function(){return GdLabHost.isConnected&&remReadCurrent(CareReadOwner)})},openEditor:async function(GdO){GdO=GdO||{};await HomePatientOpenNote({patientId:t,note:GdO.note||null,template:GdO.template,anchor:GdO.anchor,onSaved:function(){typeof GdO.onSaved=="function"&&GdO.onSaved()}});if(GdO.anchor==="date")try{var GdData=i.document.querySelector(".b3-clinical-date");GdData&&GdData.offsetParent!==null&&GdData.focus()}catch{}},openReminders:function(GdLista){Mr(GdLista,{})},onChanged:function(){ue?da():Ae=!1},loadPatient:BdLabWczytaj});if(HomeInline && HomePatientLabView) {
+var GdLabHost=e("div",{class:"vilda-patient-tab-content vilda-patient-tab-content--hidden vilda-patient-lab-section","data-tab":"lab"}),GdLabOnce=!1,HomePatientLabView=null;function GdLabRender(){if(HomePatientRequested&&HomePatientLabView){var HomePatientPreviousLab=HomePatientLabView;HomePatientLabView=null;if(typeof HomePatientPreviousLab.destroy==="function")try{HomePatientPreviousLab.destroy()}catch(error){Ot("home patient lab destroy",error)}}var GdModul=i.VildaLabHistoryTab;if(!GdModul||typeof GdModul.render!="function"){oe(GdLabHost),GdLabHost.appendChild(e("p",{class:"vilda-patient-empty-msg",text:"Zak\u0142adka Badania nie jest dost\u0119pna \u2014 od\u015Bwie\u017C stron\u0119."}));return}var WbWskazany=r&&r.labFocusNoteId||null;r&&(r.labFocusNoteId=null);try{HomePatientLabView=GdModul.render(GdLabHost,t,{waitForRenewal:HomePatientRequested?HomePatientWaitForRenewal:void 0,onDialog:HomePatientRequested?HomePatientDialog:void 0,isCurrent:HomePatientRequested?HomePatientIsCurrent:void 0,focusNoteId:WbWskazany,deleteNote:function(WbZ){return CareDeleteCheckedNote(WbZ&&WbZ.note,t,null,function(){return GdLabHost.isConnected&&remReadCurrent(CareReadOwner)})},openEditor:async function(GdO){GdO=GdO||{};await HomePatientOpenNote({patientId:t,note:GdO.note||null,template:GdO.template,anchor:GdO.anchor,onSaved:function(){typeof GdO.onSaved=="function"&&GdO.onSaved()}});if(GdO.anchor==="date")try{var GdData=i.document.querySelector(".b3-clinical-date");GdData&&GdData.offsetParent!==null&&GdData.focus()}catch{}},openReminders:function(GdLista){Mr(GdLista,{})},onChanged:function(){ue?da():Ae=!1},loadPatient:BdLabWczytaj});if(HomeInline && HomePatientLabView) {
     HomeInline.labView=HomePatientLabView;
     HomeInline.labRecordFingerprint=GdOdciskKarty(l,[]);
   }
@@ -6354,9 +6378,10 @@ var CarePatientHost=e("div",{class:"vilda-patient-tab-content vilda-patient-tab-
 function CarePatientRender(){
   var module=i.VildaCarePlans;
   if(!module||typeof module.mount!=="function"){oe(CarePatientHost);CarePatientHost.appendChild(e("p",{class:"vilda-patient-empty-msg",text:"Plany opieki są niedostępne. Odśwież aplikację."}));return}
+  if(CarePatientView?.isMounted?.() === false){CarePatientView.destroy();CarePatientView=null}
   if(CarePatientView){CarePatientView.refresh();return}
   if(carePatientMount)carePatientMount.destroy();
-  CarePatientView=module.mount(CarePatientHost,{full:true,patientId:t,vault:o,captureVisitBinding:HomeInline&&HomeInline.captureVisitBinding||
+  CarePatientView=module.mount(CarePatientHost,{waitForRenewal:HomePatientRequested?HomePatientWaitForRenewal:void 0,full:true,patientId:t,vault:o,captureVisitBinding:HomeInline&&HomeInline.captureVisitBinding||
   (HomePatientRequested&&i.__VILDA_HOME_GABINET_PREVIEW__===true?function(patientId){
     if(patientId!==t)return null;
     if(!HomePatientIsCurrent())return{blocked:true};
