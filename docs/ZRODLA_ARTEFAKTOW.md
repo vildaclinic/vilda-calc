@@ -4395,6 +4395,15 @@ korzysta z natywnego identyfikatora synchronizacji `ee` oraz porównania pomiaru
 Czytelne źródła edytorów to `vilda_home_growth.js` i `vilda_home_tools_intake.js`.
 Przebieg częściowego importu sprawdzają `gh-tozsamosc-parowanie.test.mjs` i `gh-tozsamosc-spozycie.spec.mjs`.
 
+### Odświeżenie celu po zmianie historii masy
+
+Bezpośrednimi źródłami są `vilda_home_tools_intake.js` (zatwierdzenie pomiarów
+i ponowne przeliczenie w bieżącej wizycie) i `vilda_home_diet.js` (odczyt
+dostępnego celu). Sprawdzenia w `home-workspace-diet.spec.mjs` oraz
+`home-workspace-intake.spec.mjs` korzystają z tych samych plików co Start.
+Po nadaniu wersji zasobów należy odtworzyć pakiet wizyt poleceniem
+`node tools/build-visit-ui-precache.mjs --write`.
+
 ### Historia wzrostu po wyborze „Nowy pomiar”
 
 W `custom-fixes.js` funkcja `newVisit` wywołuje `vildaRehydrateBasicGrowthFromState`

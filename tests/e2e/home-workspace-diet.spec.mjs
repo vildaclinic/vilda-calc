@@ -703,6 +703,91 @@ test('home diet: an eligible custom goal remains a draft until Apply and then us
   await expectOriginalNodes(frame);
 });
 
+test('home diet: applying weight history removes a previous custom deficit only when rapid weight loss blocks the goal', async ({ page }) => {
+  const patient = fictionalPatient({ firstName: 'Celina', age: 19, sex: 'F', height: 164, weight: 66 });
+  delete patient.user.dobISO;
+  delete patient.chartCreator;
+  patient.advanced.data.measurements = [];
+  const { frame, id } = await setup(page, { shell: true, patient });
+  const before = await snapshot(frame, id);
+  const plan = await show(frame);
+  await draft(plan, 'goal').selectOption('custom');
+  await draft(plan, 'customGoalKg').fill('62');
+  await apply(plan).click();
+  const goal = frame.locator('#customGoalKg');
+  await expect(goal).toHaveValue('62');
+  await close(plan);
+
+  const tile = frame.locator('[data-home-tool="intake"]');
+  const toggle = frame.locator('#vhomeOtherToolsToggle');
+  if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+  const tool = frame.locator('#vhomeToolDialog');
+  const intake = tool.frameLocator('iframe[data-home-tool-draft]');
+  const row = intake.getByRole('group', { name: 'Pomiar historyczny' }).last();
+  const applyHistory = tool.getByRole('button', { name: 'Zastosuj dane', exact: true });
+  const deficit = /[−-]\s*\d+\s*kcal\/d\s*·\s*cel własny/i;
+
+  // A stable measurement one month earlier must preserve the eligible target.
+  await tile.click();
+  await intake.getByRole('button', { name: 'Dodaj pomiar', exact: true }).click();
+  await row.getByLabel('Wiek · lata', { exact: true }).fill('18');
+  await row.getByLabel('Wiek · miesiące', { exact: true }).fill('11');
+  await row.getByLabel('Wzrost · cm', { exact: true }).fill('164');
+  await row.getByLabel('Masa · kg', { exact: true }).fill('66');
+  await applyHistory.click();
+  await expect(tool).toBeHidden();
+  await show(frame);
+  await expect(goal).toBeEnabled();
+  await expect(draft(plan, 'goal')).toHaveValue('custom');
+  await expect(plan.locator('#vhomeDietPlanSummary')).toContainText(/62(?:[,.]0)?\s*kg/);
+  await expect(plan.locator('#vhomeDietFields')).toContainText(deficit, { useInnerText: true });
+  await expectNativeReport(frame, await prepareReport(plan));
+  const eligible = await frame.evaluate(() => window.__homeDietPrepared.output.dane);
+  expect(eligible.strategia).toBe('cel-wlasny');
+  expect(eligible.energia.deficytKcal).toBeGreaterThan(0);
+  await close(plan);
+
+  // Now change that same history row to 70 → 66 kg. No manual recalculation.
+  await tile.click();
+  await expect(row.getByLabel('Masa · kg', { exact: true })).toHaveValue('66');
+  await row.getByLabel('Masa · kg', { exact: true }).fill('70');
+  await expect(intake.locator('.intake-alert')).toContainText('Gwałtowny spadek masy');
+  // Capture the first state available after Apply, before unrelated timers
+  // can refresh the old recommendation and mask the inconsistent result.
+  const atClose = await tool.evaluateHandle(dialog => {
+    const state = {};
+    const observer = new MutationObserver(() => {
+      if (dialog.open) return;
+      observer.disconnect();
+      state.disabled = document.getElementById('customGoalKg').disabled;
+      state.hint = document.getElementById('customGoalHint').textContent;
+      state.journey = Boolean(document.getElementById('bmiJourneyMount'));
+    });
+    observer.observe(dialog, { attributes: true, attributeFilter: ['open'] });
+    return state;
+  });
+  await applyHistory.click();
+  await expect(tool).toBeHidden();
+  await expect(frame.locator('#intakeResults .intake-alert')).toContainText('Gwałtowny spadek masy');
+  await show(frame);
+  expect.soft(await atClose.jsonValue()).toEqual({
+    disabled: true, hint: expect.stringContaining('szybka utrata masy ciała'), journey: false,
+  });
+  await atClose.dispose();
+  await expect(draft(plan, 'goal').locator('option[value="custom"]')).toHaveJSProperty('disabled', true);
+  await expect(goal).toHaveValue('62');
+  await expect(plan.locator('#vhomeDietFields')).toContainText('szybka utrata masy ciała', { useInnerText: true });
+  await expect(draft(plan, 'goal')).toHaveValue('maintain');
+  await expect(planEnergy(plan)).toContainText('Szacowane zapotrzebowanie');
+  await expect(plan.locator('#vhomeDietFields')).not.toContainText(deficit, { useInnerText: true });
+  await expect(plan.locator('#vhomeDietPlanSummary')).toBeHidden();
+  await expectNativeReport(frame, await prepareReport(plan));
+  expect(await frame.evaluate(() => window.__homeDietPrepared.output.dane)).toMatchObject({
+    strategia: 'utrzymanie', energia: { deficytKcal: 0, tempoKgTydz: 0, podazKcal: null, dietaKlucz: null },
+  });
+  expect((await snapshot(frame, id)).versions).toBe(before.versions);
+});
+
 test('home diet: a saved normal BMI in a growing child shows native maintenance read-only', async ({ page }) => {
   await watchClipboard(page);
   const { frame } = await prepareGabinet(page);

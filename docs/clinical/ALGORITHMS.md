@@ -42857,6 +42857,42 @@ SW 1.1.34 → **1.1.35**; `vilda_diet_plan_ui.js?v=21→22`, `vilda_bmi_journey.
 
 ## „Cel własny" dorosłego z BMI 23,0–24,9 (P-DIETA-CEL-WLASNY rata C, SW 1.1.33, 2026-09-21)
 
+### Historia masy w „Szacowanym spożyciu energii” a widok zaleceń (2026-12-17)
+
+Właściciel zaakceptował przywrócenie istniejącej blokady „Celu własnego” w widoku
+zaleceń po zastosowaniu historii masy. Zmiana ma znaczenie kliniczne. Wcześniej
+ostrzeżenie o szybkim spadku masy mogło współistnieć z wyświetlanym deficytem
+z poprzedniego planu. Wprowadzona masa docelowa pozostaje w formularzu.
+Podczas blokady nie jest aktywnym celem. Użytkownik widzi przyczynę ograniczenia.
+
+Po zatwierdzeniu narzędzia `vilda_home_tools_intake.js` wywołuje główne
+przeliczenie po opublikowaniu historii i oszacowania spożycia. Ponownie
+sprawdza tożsamość bieżącej wizyty przed zaplanowaniem zapisu sesji.
+`vilda_home_diet.js` pomija wyłączony wybór przy odczycie celu.
+Edycja samego szkicu narzędzia pozostaje odrębna od formularza wizyty.
+
+**Zakres i źródła.** Dla celu dorosłych obowiązuje opisana niżej reguła raty C
+z 2026-09-21 (od 19 lat, BMI od 23 do poniżej 25 kg/m²). Źródłem ograniczenia
+jest dotychczasowe `risk.any` z `vilda_anorexia_risk.js` w wersji 5 i reguła
+`energyCustomGoalAssess` w `vilda_diet_plan_ui.js`. Powiązane źródło dotyczące
+diety redukcyjnej w nadwadze i otyłości to Jensen MD i wsp., *2013 AHA/ACC/TOS
+Guideline for the Management of Overweight and Obesity in Adults*, Circulation
+2014, 129 (25 suppl 2), S102–S138,
+[DOI 10.1161/01.cir.0000437739.71477.ee](https://doi.org/10.1161/01.cir.0000437739.71477.ee).
+Przy prawidłowym BMI granice celu własnego i blokady są regułami aplikacji.
+Sygnał ryzyka wymaga oceny klinicznej. Progi, wzory, populacje i interpretacje
+pozostają bez zmian. Nie przeliczamy ani nie zapisujemy historii wizyt wstecz.
+
+**Próba syntetyczna.** Pacjentka w wieku 19 lat, 164 cm, 66 kg, wcześniej
+wybrany cel 62 kg. Pomiar w wieku 18 lat i 11 miesięcy wynoszący 66 kg
+pozostawia cel aktywny. Zmiana tego pomiaru na 70 kg i wybranie „Zastosuj dane”
+powodują blokadę już przy zamknięciu narzędzia. Dla tej pacjentki plan
+i przygotowane zalecenia pokazują utrzymanie masy bez poprzedniego deficytu
+w kcal/d. Test w `tests/e2e/home-workspace-diet.spec.mjs` sprawdza również liczbę
+zapisanych wersji karty. Wynik techniczny nie zastępuje walidacji klinicznej.
+
+### Reguła celu własnego (2026-09-21)
+
 **Status:** zmiana kliniczna — nowa strategia generatora zaleceń energetycznych (`cel-wlasny`), nowe pole
 wejściowe i nowy tryb karty „Droga do normy BMI". Decyzje właściciela 2026-09-21: cel własny dostępny od
 BMI **23,0** (wariant A — etykieta „górna norma" i plakietka „Do obserwacji" w raporcie pacjenta i Karcie
