@@ -96,6 +96,9 @@ for (const shell of [false, true]) {
       await expectStatus(page, owner, startStatus, 'po F5');
 
       if (shell) {
+        // Po F5 każdy dokument sprawdza uprawnienia osobno. Przywracamy
+        // dostawcę fikcyjnego PRO dopiero po sprawdzeniu statusu odtworzonej karty.
+        await useSavedFixturePlan(page, owner);
         await page.evaluate(() => window.VildaShell.navigate('docpro'));
         owner = await shellFrame(page, 'DocPro');
         await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible();
@@ -103,6 +106,7 @@ for (const shell of [false, true]) {
         await page.goto('/docpro.html', { waitUntil: 'load' });
       }
       await settled(owner);
+      if (shell) await useSavedFixturePlan(owner);
       await confirmProfessional(owner);
       // The shell shares the active visit writer with DocPro. The standalone
       // document displays the patient's saved chart without owning that visit.

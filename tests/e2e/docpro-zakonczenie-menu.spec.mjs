@@ -183,6 +183,8 @@ test('DocPro — pomiar bez lat, daty i identyfikatora po przyjęciu z bazy i F5
   start = await shellFrame(page);
   doc = await shellFrame(page, 'DocPro');
   await readyForPatient(doc);
+  // Po F5 zgoda na edycję wymaga fikcyjnego PRO także w powłoce i ukrytym Starcie.
+  await useSavedFixturePlan(page, start);
   await expect(doc.locator('html')).toHaveAttribute('data-docpro-visit-mode', 'edit', { timeout: 30_000 });
   await expectUnchanged();
   const weight = doc.locator('#weight');
