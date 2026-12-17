@@ -6353,6 +6353,10 @@ i miesięcy, a ostatnia czyta wybrane źródło z istniejącego odcisku oblicze�
 Bez generatora, zmiany kolejności skryptów i modyfikacji danych referencyjnych.
 Testy w `tests/unit/siatki-zmiana-wieku.test.mjs` i `tests/e2e/siatki-zmiana-wieku.spec.mjs`.
 
+Przeliczenie w `refreshGrowthSource` pomija synchronizację wierszy i wywołanie
+`refreshEstimatedIntakeVisibility`, tak samo jak odtworzenie modelu przed zapisem.
+Test `tests/e2e/cel-wlasny.spec.mjs` dodatkowo potwierdza zachowanie historii masy.
+
 ### Kontrola spójności wzrostu przed zapisem (2026-12-17)
 
 Bezpośrednie źródło stanowią funkcje `growthSourceConflict`, `prepareWorkingGrowthSource`

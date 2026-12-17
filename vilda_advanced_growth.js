@@ -55,7 +55,13 @@ function calculationSourceConflict(data, source) {
 function refreshGrowthSource(options, source) {
   if (options.beforeGrowthInput || i.__vildaPersistRestoring ||
       Ae(options) !== i.document || !calculationSourceConflict(i.advancedGrowthData, source)) return;
-  q("calculateGrowthAdvanced", [{ vildaPersistScheduleSave() {} }], "vilda_advanced_growth:source-refresh");
+  // Only rebuild the model. During a source switch the intake table may
+  // still show the previous measurement. Its normal update owns history.
+  q("calculateGrowthAdvanced", [{
+    vildaPersistScheduleSave() {},
+    syncAdvancedGrowthRowsToBasic() {},
+    refreshEstimatedIntakeVisibility() {},
+  }], "vilda_advanced_growth:source-refresh");
 }
 
 function wt(options) {
