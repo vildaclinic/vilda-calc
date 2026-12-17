@@ -81,6 +81,7 @@ try{window.scrollTo(0,Math.min(1,current.max||0))}catch(t){typeof globalThis<"u"
       #sw-update-banner .ww-sw-update-banner__message {
         flex: 1 1 14rem;
         min-width: 0;
+        overflow-wrap: anywhere;
         line-height: 1.35;
       }
 
@@ -98,12 +99,15 @@ try{window.scrollTo(0,Math.min(1,current.max||0))}catch(t){typeof globalThis<"u"
         gap: .5rem;
         flex: 0 0 auto;
         align-items: center;
+        margin-left: auto;
       }
 
       #sw-update-banner #sw-refresh {
         position: relative;
         isolation: isolate;
         overflow: visible;
+        white-space: normal;
+        min-width: 0;
       }
 
       #sw-update-banner #sw-refresh::after {
@@ -127,7 +131,10 @@ try{window.scrollTo(0,Math.min(1,current.max||0))}catch(t){typeof globalThis<"u"
 
         #sw-update-banner .ww-sw-update-banner__actions {
           width: 100%;
+          align-items: stretch;
         }
+
+        #sw-update-banner .ww-sw-update-banner__actions #sw-refresh { flex-grow: 1.6; }
 
         #sw-update-banner .ww-sw-update-banner__actions .btn {
           flex: 1 1 0;
@@ -161,7 +168,8 @@ try{window.scrollTo(0,Math.min(1,current.max||0))}catch(t){typeof globalThis<"u"
       <span class="ww-sw-update-banner__ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M5 21h14"/></svg></span>
       <span class="ww-sw-update-banner__message">
         <span class="ww-sw-update-banner__title"><strong>Dost\u0119pna nowa wersja aplikacji</strong></span>
-        <span class="ww-sw-update-banner__sub">Aplikacja dzia\u0142a najlepiej i najbezpieczniej w najnowszej wersji.</span>
+        <span class="ww-sw-update-banner__sub" data-update-versions></span>
+        <span class="ww-sw-update-banner__sub" data-update-explanation></span>
         ${d}
       </span>
       <div class="ww-sw-update-banner__actions">
@@ -189,7 +197,10 @@ try{window.scrollTo(0,Math.min(1,current.max||0))}catch(t){typeof globalThis<"u"
           if(!reloadForServiceWorkerUpdate("update-banner-watchdog"))o.reloadedAfterControllerChange=false;
         }
       };
-      setTimeout(b,2500);
+      setTimeout(() => {
+        // A slow activation must never reload the same cached page.
+        if (navigator.serviceWorker.controller === t.prompt.worker) b();
+      }, 2500);
     }),p?.addEventListener("click",()=>{if(o.updateBannerDismissClickCount+=1,!o.updateBannerActive){o.updateBannerDuplicateDismissClickCount+=1;return}if(o.updateBannerDismissHandledCount+=1,k("dismiss"),typeof i.remove=="function"&&i.remove(),typeof n=="function")try{n()}catch{}})}function Tt(){if(document.getElementById("ww-sw-update-indicator-styles"))return;const e=document.createElement("style");e.id="ww-sw-update-indicator-styles",e.textContent=`
       @keyframes wwUpdIndPulse { 0%{box-shadow:0 0 0 0 rgba(14,133,127,.30)} 70%{box-shadow:0 0 0 7px rgba(14,133,127,.04)} 100%{box-shadow:0 0 0 0 rgba(14,133,127,0)} }
       @keyframes wwUpdDotPulse { 0%,100%{ transform:scale(1); opacity:1; } 50%{ transform:scale(1.22); opacity:.78; } }
@@ -200,7 +211,7 @@ try{window.scrollTo(0,Math.min(1,current.max||0))}catch(t){typeof globalThis<"u"
       #sw-update-indicator svg{ width:19px !important; height:19px !important; flex:0 0 auto !important; display:block; }
       #sw-update-popover{ position:fixed; top:calc(env(safe-area-inset-top,0px) + .6rem + 44px); right:.75rem; width:270px; max-width:calc(100vw - 1.5rem); z-index:2147483000; background:#fff; border:0.5px solid #cfe2e5; border-radius:12px; box-shadow:0 12px 30px rgba(0,40,48,.18); padding:12px 13px; font-size:1rem; }
       #sw-update-popover .ww-upd-pop__t{ font-size:14px; font-weight:500; color:#0f2b33; }
-      #sw-update-popover .ww-upd-pop__s{ font-size:12.5px; color:#5b6672; margin-top:2px; line-height:1.4; }
+      #sw-update-popover .ww-upd-pop__s{ font-size:12.5px; color:#5b6672; margin-top:2px; line-height:1.4; overflow-wrap:anywhere; }
       #sw-update-popover .ww-upd-pop__notes{ margin-top:10px; font-size:12.5px; color:#5b6672; }
       #sw-update-popover .ww-upd-pop__notes>summary{ cursor:pointer; color:#00838d; font-weight:600; list-style:none; }
       #sw-update-popover .ww-upd-pop__notes>summary::-webkit-details-marker{ display:none; }
@@ -208,7 +219,7 @@ try{window.scrollTo(0,Math.min(1,current.max||0))}catch(t){typeof globalThis<"u"
       #sw-update-popover .ww-upd-pop__notes li{ margin:3px 0; }
       #sw-update-popover .ww-upd-pop__upd{ margin-top:10px; border:0; border-radius:8px; background:#0e857f !important; color:#fff !important; font-weight:500; font-size:13px; padding:8px 16px; cursor:pointer; -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
       @media (prefers-reduced-motion: reduce){ #sw-update-indicator, #sw-update-indicator .ww-upd-ind__dot{ animation:none; } }
-    `,document.head.appendChild(e)}function _t(){try{for(var e=document.querySelectorAll('header, [role="banner"], .app-header, .app-shell__header, .topbar, .vilda-header, .site-header'),t=0,n=0;n<e.length;n++){var o=e[n].getBoundingClientRect();o.top<=6&&o.height>0&&o.width>window.innerWidth*.5&&o.bottom>t&&(t=o.bottom)}if(t>0)return Math.round(t+8)}catch{}return 64}function Dn(e,t){const n=D();if(n.updateIndicatorOnReload=typeof e=="function"?e:n.updateIndicatorOnReload,n.updateIndicatorNotes=t&&Array.isArray(t.notes)?t.notes:n.updateIndicatorNotes||null,document.getElementById("sw-update-indicator")){n.updateIndicatorActive=!0;return}Tt();const o=document.createElement("button");o.id="sw-update-indicator",o.type="button",o.setAttribute("aria-label","Dost\u0119pna aktualizacja aplikacji \u2014 kliknij, aby zaktualizowa\u0107"),Z(o,'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#0e857f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M5 21h14"/></svg><span class="ww-upd-ind__dot"></span>',"ios26-ui:upd-ind"),document.body.appendChild(o);try{o.style.top=_t()+"px"}catch{}n.updateIndicatorReposBound||(n.updateIndicatorReposBound=!0,window.addEventListener("resize",function(){var d=document.getElementById("sw-update-indicator");if(d)try{d.style.top=_t()+"px"}catch{}})),n.updateIndicatorActive=!0;function r(){const d=document.getElementById("sw-update-popover");d&&typeof d.remove=="function"&&d.remove(),document.removeEventListener("click",i,!0)}function i(d){const c=document.getElementById("sw-update-popover");c&&!c.contains(d.target)&&d.target!==o&&!o.contains(d.target)&&r()}function l(d){return String(d).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}function a(){if(document.getElementById("sw-update-popover")){r();return}Tt();const d=Array.isArray(n.updateIndicatorNotes)?n.updateIndicatorNotes.filter(function(b){return typeof b=="string"&&b.trim()}):typeof Ze=="function"?Ze():null,c=d&&d.length?'<details class="ww-upd-pop__notes"><summary>Co nowego</summary><ul>'+d.map(function(b){return"<li>"+l(b)+"</li>"}).join("")+"</ul></details>":"",p=document.createElement("div");p.id="sw-update-popover",p.setAttribute("role","dialog"),p.setAttribute("aria-label","Dost\u0119pna nowa wersja aplikacji"),Z(p,'<div class="ww-upd-pop__t">Dost\u0119pna nowa wersja</div><div class="ww-upd-pop__s">Aplikacja dzia\u0142a najlepiej i najbezpieczniej w najnowszej wersji.</div>'+c+'<button id="sw-ind-refresh" type="button" class="ww-upd-pop__upd" aria-label="Zaktualizuj aplikacj\u0119 do najnowszej wersji">Aktualizuj</button>',"ios26-ui:upd-pop"),document.body.appendChild(p);try{var k=o.getBoundingClientRect();p.style.top=Math.round(k.bottom+8)+"px"}catch{}const w=p.querySelector("#sw-ind-refresh");w&&w.addEventListener("click",function(){w.setAttribute&&(w.setAttribute("aria-busy","true"),w.setAttribute("disabled","disabled"));const b=n.updateIndicatorOnReload;if(typeof b=="function")try{b()}catch{}}),setTimeout(function(){document.addEventListener("click",i,!0)},0)}n.removeUpdatePopover=r;o.addEventListener("click",function(d){d.stopPropagation(),a()})}const ie="8O-11k",ke="1.1.0";function Je(){return typeof WeakSet=="function"?new WeakSet:[]}function Se(e,t){return!e||!t?!1:typeof e.has=="function"?e.has(t):e.indexOf(t)!==-1}function Xe(e,t){!e||!t||Se(e,t)||(typeof e.add=="function"?e.add(t):e.push(t))}function D(){const e=window||{};return e.__vildaServiceWorkerClientLifecycle||(e.__vildaServiceWorkerClientLifecycle={step:ie,version:ke,registrationPromise:null,registrationAttempted:!1,registrationSucceeded:!1,registrationFailed:!1,registrationRequestCount:0,lastScope:null,lastError:null,updatefoundListenerCount:0,statechangeListenerCount:0,waitingPromptCount:0,skipWaitingMessageCount:0,updateBannerShowRequestCount:0,updateBannerShowCount:0,updateBannerDuplicateRequestCount:0,updateBannerRefreshClickCount:0,updateBannerRefreshHandledCount:0,updateBannerDuplicateRefreshClickCount:0,updateBannerRefreshPostedSkipWaiting:!1,updateBannerDismissClickCount:0,updateBannerDismissHandledCount:0,updateBannerDuplicateDismissClickCount:0,updateBannerRemoveCount:0,updateBannerActive:!1,updateBannerPendingReload:!1,updateBannerLastAction:null,updateBannerLastReason:null,controllerchangeListenerRegistered:!1,controllerchangeHandledCount:0,reloadedAfterControllerChange:!1,controllerchangeFirstClaimCount:0,controllerchangeHadControllerAtStart:null,updatefoundRegistrations:Je(),statechangeWorkers:Je(),promptedWorkers:Je()}),e.__vildaServiceWorkerClientLifecycle}function Ce(){const e=D();return{step:ie,version:ke,readOnly:!0,registeredServiceWorkerFromSnapshot:!1,postedSkipWaitingFromSnapshot:!1,reloadedPageFromSnapshot:!1,registrationAttempted:!!e.registrationAttempted,registrationSucceeded:!!e.registrationSucceeded,registrationFailed:!!e.registrationFailed,registrationRequestCount:e.registrationRequestCount||0,lastScope:e.lastScope||null,lastError:e.lastError||null,updatefoundListenerCount:e.updatefoundListenerCount||0,statechangeListenerCount:e.statechangeListenerCount||0,waitingPromptCount:e.waitingPromptCount||0,skipWaitingMessageCount:e.skipWaitingMessageCount||0,updateBannerShowRequestCount:e.updateBannerShowRequestCount||0,updateBannerShowCount:e.updateBannerShowCount||0,updateBannerDuplicateRequestCount:e.updateBannerDuplicateRequestCount||0,updateBannerRefreshClickCount:e.updateBannerRefreshClickCount||0,updateBannerRefreshHandledCount:e.updateBannerRefreshHandledCount||0,updateBannerDuplicateRefreshClickCount:e.updateBannerDuplicateRefreshClickCount||0,updateBannerRefreshPostedSkipWaiting:!!e.updateBannerRefreshPostedSkipWaiting,updateBannerDismissClickCount:e.updateBannerDismissClickCount||0,updateBannerDismissHandledCount:e.updateBannerDismissHandledCount||0,updateBannerDuplicateDismissClickCount:e.updateBannerDuplicateDismissClickCount||0,updateBannerRemoveCount:e.updateBannerRemoveCount||0,updateBannerActive:!!e.updateBannerActive,updateBannerPendingReload:!!e.updateBannerPendingReload,updateBannerLastAction:e.updateBannerLastAction||null,updateBannerLastReason:e.updateBannerLastReason||null,controllerchangeListenerRegistered:!!e.controllerchangeListenerRegistered,controllerchangeHandledCount:e.controllerchangeHandledCount||0,reloadedAfterControllerChange:!!e.reloadedAfterControllerChange,controllerchangeFirstClaimCount:e.controllerchangeFirstClaimCount||0,controllerchangeHadControllerAtStart:e.controllerchangeHadControllerAtStart==null?null:!!e.controllerchangeHadControllerAtStart,controllerchangeFirstClaimNoReloadGuard:!0,singletonRegistrationGuard:!0,duplicateUpdatefoundListenerGuard:!0,duplicateStatechangeListenerGuard:!0,duplicateWaitingPromptGuard:!0,controllerchangeReloadGuard:!0,updateBannerSingletonGuard:!0,updateBannerAccessibleAlert:!0,updateBannerButtonTypeGuard:!0,updateBannerAriaLabelGuard:!0,updateBannerRefreshSinglePostGuard:!0,updateBannerDismissNoSkipWaitingGuard:!0}}window.VildaServiceWorkerClientLifecycle=window.VildaServiceWorkerClientLifecycle||{},window.VildaServiceWorkerClientLifecycle.step=ie,window.VildaServiceWorkerClientLifecycle.version=ke,window.VildaServiceWorkerClientLifecycle.updateUxStep=ie,window.VildaServiceWorkerClientLifecycle.updateUxVersion=ke,window.VildaServiceWorkerClientLifecycle.getSnapshot=Ce,window.VildaServiceWorkerClientLifecycle.getUpdateUxSnapshot=Ce,window.vildaGetServiceWorkerClientLifecycleSnapshot=Ce,window.vildaGetServiceWorkerUpdateUxSnapshot=Ce;
+    `,document.head.appendChild(e)}function _t(){try{for(var e=document.querySelectorAll('header, [role="banner"], .app-header, .app-shell__header, .topbar, .vilda-header, .site-header'),t=0,n=0;n<e.length;n++){var o=e[n].getBoundingClientRect();o.top<=6&&o.height>0&&o.width>window.innerWidth*.5&&o.bottom>t&&(t=o.bottom)}if(t>0)return Math.round(t+8)}catch{}return 64}function Dn(e,t){const n=D();if(n.updateIndicatorOnReload=typeof e=="function"?e:n.updateIndicatorOnReload,n.updateIndicatorNotes=t&&Array.isArray(t.notes)?t.notes:n.updateIndicatorNotes||null,document.getElementById("sw-update-indicator")){n.updateIndicatorActive=!0;return}Tt();const o=document.createElement("button");o.id="sw-update-indicator",o.type="button",o.setAttribute("aria-label","Dost\u0119pna aktualizacja aplikacji \u2014 kliknij, aby zaktualizowa\u0107"),Z(o,'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#0e857f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M5 21h14"/></svg><span class="ww-upd-ind__dot"></span>',"ios26-ui:upd-ind"),document.body.appendChild(o);try{o.style.top=_t()+"px"}catch{}n.updateIndicatorReposBound||(n.updateIndicatorReposBound=!0,window.addEventListener("resize",function(){var d=document.getElementById("sw-update-indicator");if(d)try{d.style.top=_t()+"px"}catch{}})),n.updateIndicatorActive=!0;function r(){const d=document.getElementById("sw-update-popover");d&&typeof d.remove=="function"&&d.remove(),document.removeEventListener("click",i,!0)}function i(d){const c=document.getElementById("sw-update-popover");c&&!c.contains(d.target)&&d.target!==o&&!o.contains(d.target)&&r()}function l(d){return String(d).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}function a(){if(document.getElementById("sw-update-popover")){r();return}Tt();const d=Array.isArray(n.updateIndicatorNotes)?n.updateIndicatorNotes.filter(function(b){return typeof b=="string"&&b.trim()}):typeof Ze=="function"?Ze():null,c=d&&d.length?'<details class="ww-upd-pop__notes"><summary>Co nowego</summary><ul>'+d.map(function(b){return"<li>"+l(b)+"</li>"}).join("")+"</ul></details>":"",p=document.createElement("div");p.id="sw-update-popover",p.setAttribute("role","dialog"),p.setAttribute("aria-label","Dost\u0119pna nowa wersja aplikacji"),Z(p,'<div class="ww-upd-pop__t">Dost\u0119pna nowa wersja</div><div class="ww-upd-pop__s" data-update-versions></div><div class="ww-upd-pop__s" role="status" data-update-explanation></div>'+c+'<button id="sw-ind-refresh" type="button" class="ww-upd-pop__upd" aria-label="Zaktualizuj aplikacj\u0119 do najnowszej wersji">Aktualizuj</button>',"ios26-ui:upd-pop"),document.body.appendChild(p);try{var k=o.getBoundingClientRect();p.style.top=Math.round(k.bottom+8)+"px"}catch{}renderUpdateFeedback(t.prompt);const w=p.querySelector("#sw-ind-refresh");w&&w.addEventListener("click",function(){w.setAttribute&&(w.setAttribute("aria-busy","true"),w.setAttribute("disabled","disabled"));const b=n.updateIndicatorOnReload;if(typeof b=="function")try{b()}catch{}}),setTimeout(function(){document.addEventListener("click",i,!0)},0)}n.removeUpdatePopover=r;o.addEventListener("click",function(d){d.stopPropagation(),a()})}const ie="8O-11k",ke="1.1.0";function Je(){return typeof WeakSet=="function"?new WeakSet:[]}function Se(e,t){return!e||!t?!1:typeof e.has=="function"?e.has(t):e.indexOf(t)!==-1}function Xe(e,t){!e||!t||Se(e,t)||(typeof e.add=="function"?e.add(t):e.push(t))}function D(){const e=window||{};return e.__vildaServiceWorkerClientLifecycle||(e.__vildaServiceWorkerClientLifecycle={step:ie,version:ke,registrationPromise:null,registrationAttempted:!1,registrationSucceeded:!1,registrationFailed:!1,registrationRequestCount:0,lastScope:null,lastError:null,updatefoundListenerCount:0,statechangeListenerCount:0,waitingPromptCount:0,skipWaitingMessageCount:0,updateBannerShowRequestCount:0,updateBannerShowCount:0,updateBannerDuplicateRequestCount:0,updateBannerRefreshClickCount:0,updateBannerRefreshHandledCount:0,updateBannerDuplicateRefreshClickCount:0,updateBannerRefreshPostedSkipWaiting:!1,updateBannerDismissClickCount:0,updateBannerDismissHandledCount:0,updateBannerDuplicateDismissClickCount:0,updateBannerRemoveCount:0,updateBannerActive:!1,updateBannerPendingReload:!1,updateBannerLastAction:null,updateBannerLastReason:null,controllerchangeListenerRegistered:!1,controllerchangeHandledCount:0,reloadedAfterControllerChange:!1,controllerchangeFirstClaimCount:0,controllerchangeHadControllerAtStart:null,updatefoundRegistrations:Je(),statechangeWorkers:Je(),promptedWorkers:Je()}),e.__vildaServiceWorkerClientLifecycle}function Ce(){const e=D();return{step:ie,version:ke,readOnly:!0,registeredServiceWorkerFromSnapshot:!1,postedSkipWaitingFromSnapshot:!1,reloadedPageFromSnapshot:!1,registrationAttempted:!!e.registrationAttempted,registrationSucceeded:!!e.registrationSucceeded,registrationFailed:!!e.registrationFailed,registrationRequestCount:e.registrationRequestCount||0,lastScope:e.lastScope||null,lastError:e.lastError||null,updatefoundListenerCount:e.updatefoundListenerCount||0,statechangeListenerCount:e.statechangeListenerCount||0,waitingPromptCount:e.waitingPromptCount||0,skipWaitingMessageCount:e.skipWaitingMessageCount||0,updateBannerShowRequestCount:e.updateBannerShowRequestCount||0,updateBannerShowCount:e.updateBannerShowCount||0,updateBannerDuplicateRequestCount:e.updateBannerDuplicateRequestCount||0,updateBannerRefreshClickCount:e.updateBannerRefreshClickCount||0,updateBannerRefreshHandledCount:e.updateBannerRefreshHandledCount||0,updateBannerDuplicateRefreshClickCount:e.updateBannerDuplicateRefreshClickCount||0,updateBannerRefreshPostedSkipWaiting:!!e.updateBannerRefreshPostedSkipWaiting,updateBannerDismissClickCount:e.updateBannerDismissClickCount||0,updateBannerDismissHandledCount:e.updateBannerDismissHandledCount||0,updateBannerDuplicateDismissClickCount:e.updateBannerDuplicateDismissClickCount||0,updateBannerRemoveCount:e.updateBannerRemoveCount||0,updateBannerActive:!!e.updateBannerActive,updateBannerPendingReload:!!e.updateBannerPendingReload,updateBannerLastAction:e.updateBannerLastAction||null,updateBannerLastReason:e.updateBannerLastReason||null,controllerchangeListenerRegistered:!!e.controllerchangeListenerRegistered,controllerchangeHandledCount:e.controllerchangeHandledCount||0,reloadedAfterControllerChange:!!e.reloadedAfterControllerChange,controllerchangeFirstClaimCount:e.controllerchangeFirstClaimCount||0,controllerchangeHadControllerAtStart:e.controllerchangeHadControllerAtStart==null?null:!!e.controllerchangeHadControllerAtStart,controllerchangeFirstClaimNoReloadGuard:!0,singletonRegistrationGuard:!0,duplicateUpdatefoundListenerGuard:!0,duplicateStatechangeListenerGuard:!0,duplicateWaitingPromptGuard:!0,controllerchangeReloadGuard:!0,updateBannerSingletonGuard:!0,updateBannerAccessibleAlert:!0,updateBannerButtonTypeGuard:!0,updateBannerAriaLabelGuard:!0,updateBannerRefreshSinglePostGuard:!0,updateBannerDismissNoSkipWaitingGuard:!0}}window.VildaServiceWorkerClientLifecycle=window.VildaServiceWorkerClientLifecycle||{},window.VildaServiceWorkerClientLifecycle.step=ie,window.VildaServiceWorkerClientLifecycle.version=ke,window.VildaServiceWorkerClientLifecycle.updateUxStep=ie,window.VildaServiceWorkerClientLifecycle.updateUxVersion=ke,window.VildaServiceWorkerClientLifecycle.getSnapshot=Ce,window.VildaServiceWorkerClientLifecycle.getUpdateUxSnapshot=Ce,window.vildaGetServiceWorkerClientLifecycleSnapshot=Ce,window.vildaGetServiceWorkerUpdateUxSnapshot=Ce;
 // BEGIN VILDA UPDATE WORK
 // A saved card and a draft without a patient ID both belong to the current
 // tab. Inspect the live forms without saving, allocating a visit or asking
@@ -359,25 +370,105 @@ if (window.top === window) {
   } catch { /* An unavailable channel cannot authorize a worker. */ }
 }
 
+const updateReceiptKey = 'vilda:pendingUpdateVersion';
+const validUpdateVersion = value => typeof value === 'string' && /^[0-9A-Za-z][0-9A-Za-z.+_-]{0,63}$/.test(value);
 function askUpdateWorker(worker, type) {
+  const version = type === 'VILDA_WERSJA';
   return new Promise(resolve => {
     let channel, timer;
-    function finish(allowed) {
+    function finish(result) {
       clearTimeout(timer);
       channel?.port1.close();
-      resolve(allowed);
+      resolve(result);
     }
     try {
       channel = new MessageChannel();
-      timer = setTimeout(() => finish(null), 3500);
-      channel.port1.onmessage = event => finish(
-        event.data?.type === 'VILDA_UPDATE_RESULT' && event.data.allowed === true);
-      channel.port1.onmessageerror = () => finish(false);
+      timer = setTimeout(() => finish(null), version ? 2000 : 3500);
+      channel.port1.onmessage = ({ data }) => {
+        if (version) finish(data?.type === type && validUpdateVersion(data.wersja) ? data.wersja : null);
+        else finish(data?.type === 'VILDA_UPDATE_RESULT' && data.allowed === true);
+      };
+      channel.port1.onmessageerror = () => finish(version ? null : false);
       worker.postMessage({type}, [channel.port2]);
     } catch {
-      finish(false);
+      finish(version ? null : false);
     }
   });
+}
+
+// controllerchange can precede the reply to SKIP_WAITING. Only the next
+// document in this tab can confirm which version actually serves it.
+function markUpdateTarget(version) {
+  try {
+    if (version) window.sessionStorage.setItem(updateReceiptKey, version);
+    else window.sessionStorage.removeItem(updateReceiptKey);
+  } catch { /* Optional feedback must not affect the safety checks. */ }
+}
+
+async function confirmUpdateVersion() {
+  let expected;
+  try {
+    expected = window.sessionStorage.getItem(updateReceiptKey);
+    if (!expected) return;
+    window.sessionStorage.removeItem(updateReceiptKey);
+  } catch { return; }
+  const controller = navigator.serviceWorker?.controller;
+  if (!controller || !validUpdateVersion(expected)) return;
+  const current = await askUpdateWorker(controller, 'VILDA_WERSJA');
+  if (current !== expected || controller !== navigator.serviceWorker.controller) return;
+  const notice = document.createElement('div');
+  notice.id = 'sw-update-confirmation';
+  notice.setAttribute('role', 'status');
+  notice.style.cssText = 'position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;transform:translateX(-50%);z-index:2147483000;box-sizing:border-box;width:max-content;max-width:calc(100% - 24px);overflow-wrap:anywhere;pointer-events:none;background:#095e5c;color:white;border-radius:12px;padding:12px 16px;font-size:14px;box-shadow:0 6px 24px #00283024';
+  document.body.appendChild(notice);
+  notice.textContent = 'Zaktualizowano aplikację do wersji ' + current;
+  setTimeout(() => notice.remove(), 8000);
+}
+if (window.top === window) {
+  if (document.readyState === 'complete') confirmUpdateVersion();
+  else window.addEventListener('load', confirmUpdateVersion, { once: true });
+}
+
+async function readUpdateVersions(prompt) {
+  const controller = navigator.serviceWorker.controller;
+  const [current, next] = await Promise.all([
+    controller && askUpdateWorker(controller, 'VILDA_WERSJA'),
+    askUpdateWorker(prompt.worker, 'VILDA_WERSJA'),
+  ]);
+  if (prompt !== updatePrompt) return;
+  prompt.current = controller === navigator.serviceWorker.controller ? current : null;
+  prompt.next = next;
+  renderUpdateFeedback(prompt);
+}
+
+function updateFailureMessage(reason) {
+  if (reason === 'inne-okno') return 'Nie udało się potwierdzić gotowości wszystkich okien. Zapisz pracę i zamknij pozostałe karty oraz okna Vildy.';
+  if (reason === 'brak-odpowiedzi') return 'Aplikacja nie potwierdziła aktualizacji. Zapisz pracę, zamknij wszystkie okna Vildy i otwórz ją ponownie.';
+  if (reason === 'start-synchronizacji') return 'W chwili aktualizacji trwała synchronizacja. Poczekaj na jej zakończenie.';
+  if (reason === 'zapis' || reason === 'blad-zapisu') return 'Zapis danych nie był potwierdzony. Sprawdź, czy zmiany zostały zapisane.';
+  if (reason === 'praca') return 'Karta pacjenta była otwarta. Przed ponowieniem zapisz pracę i zamknij kartę pacjenta.';
+  return 'W tym oknie trwała praca lub aplikacja nie była jeszcze gotowa. Sprawdź zapis zmian i spróbuj ponownie.';
+}
+updateLifecycle.updateRetryMessage = () => updatePrompt?.failure || '';
+
+function renderUpdateFeedback(prompt) {
+  if (prompt !== updatePrompt || prompt.applying) return;
+  const versions = 'Obecna wersja ' + (prompt.current || 'nieznana') + ' · Pobrana wersja ' + (prompt.next || 'nieznana');
+  const panel = document.getElementById('sw-update-banner') || document.getElementById('sw-update-popover');
+  if (!panel) return;
+  panel.querySelector('[data-update-versions]').textContent = versions;
+  if (!prompt.failure) return;
+  const title = 'Aktualizacja wstrzymana';
+  panel.querySelector('.ww-sw-update-banner__title strong, .ww-upd-pop__t').textContent = title;
+  if (panel.id === 'sw-update-popover') panel.setAttribute('aria-label', title);
+  panel.querySelector('[data-update-explanation]').textContent = prompt.failure;
+  const retry = panel.querySelector('#sw-refresh, #sw-ind-refresh');
+  retry.classList.remove('ww-sw-refresh--pulse');
+  retry.textContent = 'Spróbuj ponownie';
+  retry.setAttribute('aria-label', 'Spróbuj ponownie zaktualizować aplikację');
+  retry.removeAttribute('aria-busy');
+  retry.disabled = !prompt.ready;
+  panel.querySelector('#sw-dismiss')?.removeAttribute('disabled');
 }
 
 async function checkUpdateReadiness(prompt) {
@@ -405,6 +496,7 @@ function hideUpdatePrompt() {
 function stopUpdatePrompt() {
   clearInterval(updatePrompt?.timer);
   updatePrompt = null;
+  D().updateBannerPendingReload = false;
   hideUpdatePrompt();
 }
 
@@ -432,11 +524,19 @@ async function updatePromptTick(prompt) {
     const ready = await checkUpdateReadiness(prompt);
     prompt.checking = false;
     if (prompt !== updatePrompt || prompt.applying) return;
-    if (!ready) reasons.push('inne-okno');
-    else reasons.push(...localUpdateReasons());
+    reasons = localUpdateReasons();
+    if (!ready && !reasons.length) reasons.push('inne-okno');
   }
   state.updateBannerDeferReasons = reasons;
+  const wasReady = prompt.ready;
   prompt.ready = !reasons.length;
+  // Keep the explanation in place while other windows are checked. Local
+  // work, login and sync still take priority over both update controls.
+  if (prompt.failure && (state.updateBannerActive || state.updateIndicatorActive) &&
+      (prompt.ready || reasons[0] === 'inne-okno')) {
+    if (wasReady !== prompt.ready) renderUpdateFeedback(prompt);
+    return;
+  }
   if (!prompt.ready) {
     prompt.quietSince = 0;
     hideUpdatePrompt();
@@ -445,37 +545,57 @@ async function updatePromptTick(prompt) {
   if (!prompt.quietSince) prompt.quietSince = Date.now();
   if (Date.now() - prompt.quietSince < 1500 || state.updateBannerActive || state.updateIndicatorActive) return;
   const apply = () => updateLifecycle.requestAppUpdate(prompt.registration, prompt.reason);
-  const options = { reason: prompt.reason, notes: Ze() };
+  const options = { reason: prompt.reason, notes: Ze(), prompt };
   const later = () => {
     prompt.later = true;
     Dn(apply, options);
   };
   if (prompt.later) later();
-  else zn(apply, options, later);
+  else {
+    zn(apply, options, later);
+    renderUpdateFeedback(prompt);
+  }
 }
 
 updateLifecycle.requestAppUpdate = async function(registration, reason) {
   const prompt = updatePrompt, worker = registration?.waiting, state = D();
   if (!prompt || prompt.applying || !worker || worker !== prompt.worker) return false;
   prompt.applying = true;
+  let blockedBy = 'inne-okno';
   try {
     // Re-check at click time, including after an asynchronous registration lookup.
-    if (!updateLifecycle.canReloadForUpdate() ||
-        !await checkUpdateReadiness(prompt) ||
-        updatePrompt !== prompt || registration.waiting !== worker ||
-        !updateLifecycle.canReloadForUpdate()) return false;
+    const local = localUpdateReasons();
+    if (local.length) {
+      blockedBy = local[0];
+      return false;
+    }
+    await prompt.versions;
+    if (updatePrompt !== prompt || registration.waiting !== worker ||
+        !await checkUpdateReadiness(prompt) || updatePrompt !== prompt ||
+        registration.waiting !== worker || !updateLifecycle.canReloadForUpdate()) return false;
     state.skipWaitingMessageCount += 1;
     state.lastSkipWaitingReason = reason;
-    const accepted = await askUpdateWorker(worker, 'SKIP_WAITING') === true;
-    if (accepted && prompt === updatePrompt) stopUpdatePrompt();
-    return accepted;
+    markUpdateTarget(prompt.next !== prompt.current ? prompt.next : null);
+    const accepted = await askUpdateWorker(worker, 'SKIP_WAITING');
+    if (prompt !== updatePrompt) return false;
+    if (accepted === true) {
+      stopUpdatePrompt();
+      return true;
+    }
+    markUpdateTarget(null);
+    if (accepted === null) blockedBy = 'brak-odpowiedzi';
+    return false;
   } finally {
     if (prompt === updatePrompt) {
       prompt.applying = false;
       prompt.ready = false;
       prompt.quietSince = 0;
       state.updateBannerPendingReload = false;
-      hideUpdatePrompt();
+      const local = localUpdateReasons();
+      prompt.failure = updateFailureMessage(local[0] || blockedBy);
+      state.updateBannerDeferReasons = local.length ? local : [blockedBy];
+      if (local.length) hideUpdatePrompt();
+      else renderUpdateFeedback(prompt);
     }
   }
 };
@@ -492,6 +612,7 @@ function Mt(registration, worker, reason) {
   stopUpdatePrompt();
   const prompt = {registration, worker, reason, ready: false, quietSince: 0};
   updatePrompt = prompt;
+  prompt.versions = readUpdateVersions(prompt);
   prompt.timer = setInterval(() => updatePromptTick(prompt), 1000);
   updatePromptTick(prompt);
 }

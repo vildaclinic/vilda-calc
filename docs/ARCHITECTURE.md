@@ -1107,6 +1107,23 @@ błąd odczytu lub nowe okno podczas sprawdzania wstrzymują aktywację. Strona 
 również przed kliknięciem, po odczycie rejestracji i przed przeładowaniem. Pierwsze
 przejęcie strony przez workera nadal nie wymusza przeładowania.
 
+**Odmowa po kliknięciu i potwierdzenie wersji (2026-12-17).** Główne okno pyta
+kontroler strony oraz oczekującego workera o ich własne numery przez `VILDA_WERSJA`.
+Po nieudanej próbie zachowuje przyczynę przy konkretnym oczekującym workerze.
+Baner, okienko po „Później” oraz Ustawienia udostępniają „Spróbuj ponownie”.
+Zegar może odblokować przycisk. Kolejne żądanie aktywacji wymaga kliknięcia
+i ponownego sprawdzenia wszystkich okien. W trakcie pracy w bieżącym oknie
+baner i ikona nadal znikają. Po zakończeniu pracy wracają z wyjaśnieniem.
+Odmowa workera nie ujawnia, które okno pracuje lub nie odpowiedziało.
+
+Przed wysłaniem `SKIP_WAITING` strona zapisuje w `sessionStorage` pod
+`vilda:pendingUpdateVersion` wyłącznie numer oczekiwanej wersji. Odpowiedź
+może dotrzeć po `controllerchange`. Odmowa lub przekroczenie czasu oczekiwania
+usuwa znacznik. Po ponownym wczytaniu główne okno zużywa go jeden raz i wyświetla
+potwierdzenie tylko po odczytaniu tego numeru z kontrolera obsługującego stronę.
+Brak dostępu do magazynu lub numeru pomija potwierdzenie. Zapasowe przeładowanie
+z banera wymaga przejęcia strony przez wybranego workera i ponownej kontroli pracy.
+
 Wcześniejszy klient nie potrafi potwierdzić zakończenia pracy. Jego własny zegar może nadal
 przeładować dokument po kliknięciu dawnego banera. Przy pierwszym przejściu po pobraniu
 aktualizacji należy zakończyć pracę i zamknąć wszystkie okna aplikacji. Po opuszczeniu
