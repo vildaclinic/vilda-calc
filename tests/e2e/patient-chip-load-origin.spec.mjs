@@ -291,6 +291,9 @@ test('stary zapis bez PAL: nowy pomiar z DocPro pozostaje szkicem po Start i F5'
 
   await page.evaluate(() => window.VildaShell.navigate('docpro'));
   let owner = await shellFrame(page, 'DocPro');
+  // The new DocPro frame must independently confirm the fictional plan
+  // before the account-scoped restore can consume its clinical session.
+  await useSavedFixturePlan(page, owner);
   await settled(owner);
   const professional = owner.locator('#professionalConfirmBtn');
   if (await professional.isVisible()) await professional.click();

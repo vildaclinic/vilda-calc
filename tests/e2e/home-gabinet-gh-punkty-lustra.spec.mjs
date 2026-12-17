@@ -34,6 +34,27 @@ const historia = (frame, id) => frame.evaluate(async patientId => {
 }, id);
 const wMiesiacu = (h, m) => ({ intake: h.intake.filter(r => r[0] === m), basic: h.basic });
 
+// Po odłączeniu punktu GH przechowany wpis PRO należy do konkretnej
+// wcześniejszej wizyty, także gdy bieżąca miała identyczny pomiar.
+async function sprawdzPomiarWizyty(frame, id, punktId, miesiace) {
+  const { zrodla, wpisy } = await frame.evaluate(async ({ id, punktId, miesiace }) => {
+    const wizyty = await window.VildaVault.getPatientVisits(id);
+    const obecna = window.VildaHomeVisitComparisonModel.latest(id, wizyty);
+    const zrodla = wizyty.filter(v => {
+      const { user, ghTherapyPoints } = v.payload;
+      return v.visitId !== obecna.visitId && user.age * 12 + user.ageMonths === miesiace &&
+        ghTherapyPoints.some(p => p.id === punktId && p.height === user.height && p.weight === user.weight);
+    }).map(({ visitId, payload: {user} }) => ({
+      uid: user.measurementUid || 'm-visit-' + visitId, dateISO: user.measuredAtISO, height: user.height, weight: user.weight
+    }));
+    const wpisy = obecna.payload.advanced.data.measurements.filter(r => r.ageMonths === miesiace)
+      .map(({uid, dateISO, height, weight}) => ({uid, dateISO, height, weight}));
+    return { zrodla, wpisy };
+  }, { id, punktId, miesiace });
+  expect(zrodla).toHaveLength(1);
+  expect(wpisy).toEqual(zrodla);
+}
+
 // Zapis i zakończenie otwartej wizyty („Zapisz zmiany” albo „Zakończ wizytę”, aż do „Tylko odczyt”); każde okno konfliktu
 // zapisu („Ktoś inny zmienił ten rekord…”) trafia do listy i kończy test porażką w miejscu wywołania.
 async function zakoncz(frame, id) {
@@ -252,6 +273,7 @@ for (const kanal of ['nowa', 'odczyt']) {
     await domknij(frame, id, kanal, `Usunięto punkt „Kontynuacja leczenia” (13 l. 0 mies.).${zakonczenie()}`);
     const h = await historia(frame, id);
     expect(h.points).not.toContain('fikc-lu-5');
+    await sprawdzPomiarWizyty(frame, id, 'fikc-lu-5', 156);
     expect(wMiesiacu(h, 156)).toEqual({ intake: [[156, 158, 46]], basic: false });
     expect(wpisyWieku(await osCzasu(frame), '13 lat')).toEqual({ pomiary: ['Wzrost 158 cm · Waga 46 kg'], leczenie: 0 });
   });
@@ -398,6 +420,7 @@ test('10 A (i), nowa: pomiar wcześniejszej wizyty scalony na liście historii z
   await domknij(frame, id, 'nowa', 'Usunięto punkt „Kontynuacja leczenia” (13 l. 5 mies.). Wskaźniki przeliczone.');
   const h = await historia(frame, id);
   expect(h.points).not.toContain('fikc-lu-pw');
+  await sprawdzPomiarWizyty(frame, id, 'fikc-lu-pw', 161);
   expect(h.basic).toBe(false);
   expect(h.advanced.filter(r => r[0] === 161)).toEqual([[161, 160.4, 47.6]]);
 });

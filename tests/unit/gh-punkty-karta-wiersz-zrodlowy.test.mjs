@@ -338,7 +338,7 @@ function zapisOkna({ ocena = { ok: true }, modul = true, usuwa = true } = {}) {
     w: { VildaSaveStatusIndicator: { notifyExternalChange: () => { kolejnosc.push('wskaznik'); } } },
   };
   const kontekst = vm.createContext(stuby);
-  uruchom(kontekst, KARTA, ['zapiszKanalemWizyty']);
+  uruchom(kontekst, KARTA, ['zachowajPomiaryWizyt', 'zapiszKanalemWizyty']);
   const zw = { wiersz: wiersz(), visitId: 'fikc-wizyta-d', odcisk: JSON.stringify(POMIAR) };
   const o = { K: { pid: 'fikc-pacjent-d', visitId: 'fikc-wizyta-d' }, dane: null, zWiersza: zw, zmiany: [], mostekDo: 0 };
   return { kontekst, kolejnosc, o, zw, punkt, dane, pomiarOkna, usun: stuby.usunWierszZrodlowy };

@@ -2315,6 +2315,55 @@
       && v.visitId === row.visitId;
   }
   function kopiaDanych(x) { return typeof structuredClone === 'function' ? structuredClone(x) : JSON.parse(JSON.stringify(x)); }
+  // „Nowy pomiar” nie dubluje pomiaru wizyty, który pokazuje już punkt GH.
+  // Kiedy punkt przestaje go pokazywać, archiwizujemy pomiar z tamtej wizyty.
+  // Źródłem jest zapis pacjenta z TYM punktem, nigdy sam punkt ani spożycie.
+  function pomiaryPoOdpieciuGH(K, wizyty, przed, po, zajete) {
+    const api = w.VildaDataImportExport;
+    if (!w.VildaGrowthMode?.pro() || !api?._ensureCurrentMeasurementInHistory || !Array.isArray(wizyty)) return [];
+    const odkryte = new Map();
+    for (const punkt of przed) {
+      const stary = pomiarPunktu(punkt);
+      if (!stary || pustePole(punkt.id) || po.some(p => tenSamPomiar(pomiarPunktu(p), stary.m, stary.h, stary.w))) continue;
+      if (punktyOId(przed, punkt.id).length === 1) odkryte.set(String(punkt.id), stary);
+    }
+    if (!odkryte.size) return [];
+    // getPatientVisits zwraca jedną obowiązującą wersję każdej wizyty.
+    // Nie rozstrzygamy konfliktu wersji ani dwóch źródeł tego samego UID.
+    const wynik = [], zrodla = new Map(), wizytyZId = new Set(), niepewne = new Set();
+    for (const row of wizyty) {
+      if (!wierszPacjenta(row, K.pid) || row.visitId === K.visitId) continue;
+      if (wizytyZId.has(row.visitId)) niepewne.add(row.visitId);
+      wizytyZId.add(row.visitId);
+      const uid = row.payload.user?.measurementUid || 'm-visit-' + row.visitId;
+      zrodla.set(uid, zrodla.has(uid) ? null : row);
+    }
+    for (const [uid, row] of zrodla) {
+      if (!row || niepewne.has(row.visitId) || zajete.has(uid) || row.deletedAtISO ||
+          !Number.isSafeInteger(row.rev) || row.rev < 0 || K.dataISO && row.clinicalDateISO > K.dataISO) continue;
+      const p = row.payload, u = p.user;
+      if (!u || p._visitTrashGroup || p._visitPatientIdentityOnly || p.growthHistoryReviewRequired ||
+          p._visitCorrection?.alternatives?.length || !Array.isArray(p.ghTherapyPoints)) continue;
+      const wspolne = p.ghTherapyPoints.filter(punkt => {
+        const stary = odkryte.get(String(punkt?.id));
+        return stary && punktyOId(p.ghTherapyPoints, punkt.id).length === 1 &&
+          tenSamPomiar(pomiarPunktu(punkt), stary.m, stary.h, stary.w);
+      });
+      if (!wspolne.length) continue;
+      // Te same kryteria co w „Nowym pomiarze”. Tylko pomiar pominięty
+      // ze względu na ten punkt może się pojawić po jego odłączeniu.
+      const archiwum = {visit: p.visit, user: u, ghTherapyPoints: wspolne,
+        advanced: {...p.advanced, data: {...p.advanced?.data, measurements: []}}};
+      api._ensureCurrentMeasurementInHistory(archiwum);
+      if (archiwum.advanced.data.measurements.length) continue;
+      archiwum.ghTherapyPoints = po;
+      api._ensureCurrentMeasurementInHistory(archiwum);
+      const wpis = archiwum.advanced.data.measurements[0];
+      if (!wpis || wpis.uid !== uid) continue;
+      wynik.push(wpis);
+    }
+    return wynik;
+  }
   // Kopie pomiaru punktu w ładunku poprawki (decyzja właściciela 2026-12-04, 10 A; kanał „poprawka”, w zbudujPoprawke):
   // payload.intake.history według planKopii — ta sama reguła co kanał „wizyta”
   // (lustraWizyty w części okna). zmiana: { rodzaj, przed — lista bazowa wiersza, po — lista po zmianie, punkt — dodany,
@@ -2395,6 +2444,15 @@
     catch (e) { return odmowaOkna('kopia', TEKSTY.poprawkaBlad); }
     payload = lustraPomiaru(payload, { rodzaj: op.rodzaj, przed: bazowa, po: ocena.lista, punkt: ocena.punkt,
       prawdziwy: pz ? prawdziwyPomiar(pz.stary, dane) : true });
+    const reczne = payload.advanced?.data?.measurements ?? [];
+    if (!Array.isArray(reczne)) return odmowaOkna('dane', TEKSTY.poprawkaBlad);
+    const brakujace = pomiaryPoOdpieciuGH({pid, visitId:row.visitId, dataISO:row.clinicalDateISO},
+      o.wizyty, bazowa, ocena.lista, new Set([payload.user?.measurementUid, ...reczne.map(r => r?.uid)]));
+    if (brakujace.length) {
+      payload.advanced ??= {};
+      payload.advanced.data ??= {};
+      payload.advanced.data.measurements = [...reczne, ...brakujace].sort((a, b) => a?.ageMonths - b?.ageMonths);
+    }
     return { ok: true, payload: payload, ocena: ocena };
   }
   // Kontekst danych reguł 10 A i 12 A z zapisanych wizyt pacjenta pid (kanał „poprawka”; kanał „wizyta” — daneKanaluWizyty
@@ -4393,6 +4451,7 @@
       odmowaPoNotatkach(o, proba, odmowaOkna('zapis', TEKSTY.polaczBladListy), pokaz);
       return;
     }
+    zachowajPomiaryWizyt(o, dane, L, r.lista);
     var zwloka = z.Z.importDoKarty();
     try {
       var S = w.VildaSaveStatusIndicator;
@@ -5401,6 +5460,13 @@
   // przepada. Zmiana szerokości w czasie odczytu (przebudujOkno pomija ją przy o.zapisywanie) — przebudowa po odczycie,
   // przed `dalej`.
   function poDanychOkna(o, dalej) {
+    // Otwarty formularz może być starszy od korekty lub usunięcia wizyty
+    // w innej karcie. Ponów odczyt tylko przy możliwym odpięciu GH.
+    // Dopisanie punktu nie odpina pomiaru, a konflikt z nowszą wersją
+    // tak jak dotąd rozstrzyga osobne okno zapisu wizyty.
+    if ((o.tryb === 'edycja' || o.tryb === 'laczenie') && o.K.kanal === 'wizyta' &&
+        o.dane?.stan === 'ok' && w.VildaGrowthMode?.pro() &&
+        o.dane.wizyty.some(row => row.visitId !== o.K.visitId && row.payload?.ghTherapyPoints?.length)) wczytajDaneOkna(o);
     if (o.dane && o.dane.stan === 'ok') { dalej(); return; }
     var obietnica = o.dane && o.dane.stan === 'czeka' ? o.dane.obietnica : wczytajDaneOkna(o), dane = o.dane;
     // o.czekaNaDane: nic nie jest w drodze do sejfu — zamknięcie okna przez gospodarza w tej chwili nie jest przerwanym
@@ -5539,6 +5605,27 @@
     });
     if (plany[1].length) planWMiejscu(start.intake, plany[1]);
     return usuwaKopie(plany);
+  }
+
+  function zachowajPomiaryWizyt(o, dane, przed, po) {
+    if (!dane.startGotowy || !w.VildaGrowthMode?.pro()) return;
+    const macierzyste = d.querySelectorAll('#advMeasurements .measure-row[data-measurement-uid]');
+    const zajete = new Set(Array.from(macierzyste, row => row.dataset.measurementUid));
+    const pomiary = pomiaryPoOdpieciuGH(o.K, o.dane?.wizyty, przed, po, zajete);
+    for (const wpis of pomiary) {
+      const row = w.addAdvMeasurementRow({skipInitialRecalc:true});
+      w.VildaDataImportExport.mountManualMeasurementMetadata(row, wpis);
+      const pola = {'.adv-age-years': Math.floor(wpis.ageMonths / 12), '.adv-age-months': wpis.ageMonths % 12,
+        '.adv-height': wpis.height, '.adv-weight': wpis.weight, '.adv-bone-age': wpis.boneAgeYears,
+        '.adv-arrow-comment': wpis.arrowComment};
+      for (const [selector, value] of Object.entries(pola)) {
+        const field = row.querySelector(selector);
+        if (field && value != null) field.value = String(value);
+      }
+      const arrow = row.querySelector('.adv-arrow-enable');
+      if (arrow) arrow.checked = !!wpis.arrowEnabled;
+    }
+    if (pomiary.length) w.calculateGrowthAdvanced();
   }
 
   // ---- poprawka D (decyzje właściciela 5A13 4–11, 2026-12-14; plansza 5A10): wiersz ręczny Startu po zapisie punktu ----
@@ -6150,6 +6237,7 @@
       odmowaPoNotatkach(o, proba, odmowaOkna('zapis', plan.tryb === 'polacz' ? TEKSTY.polaczBladListy : z.Z.TEKSTY.bladZapisu), pokaz);
       return;
     }
+    zachowajPomiaryWizyt(o, dane, L, r.lista);
     var zwloka = z.Z.importDoKarty();
     try {
       var S = w.VildaSaveStatusIndicator;
@@ -6249,6 +6337,7 @@
       o.zWiersza = null;
       try { usunWierszZrodlowy(zrodlowy, punkt, dane, op.pomiar); } catch (e) { /* wiersz zostaje — pomiar co najmniej raz */ }
     }
+    zachowajPomiaryWizyt(o, dane, L, r.lista);
     var zwloka = z.Z.importDoKarty();
     try {
       var S = w.VildaSaveStatusIndicator;

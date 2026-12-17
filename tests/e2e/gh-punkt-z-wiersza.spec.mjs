@@ -1197,7 +1197,10 @@ async function obcaWersjaRekordu(page, context, patientId) {
     const [konto] = await window.VildaVault.listUsers();
     await window.VildaVault.unlockUser(konto.userId, haslo);
   }, HASLO);
-  await karta.waitForFunction(() => window.VildaVault.isUnlocked());
+  // Taki sam lokalny plan jak w pierwszej karcie. Zmiana planu konta
+  // w obu kartach zamknęłaby edytor, zanim sprawdzimy konflikt danych.
+  await startGotowy(karta);
+  expect(await karta.evaluate(() => window.VildaGrowthMode.pro())).toBe(true);
   const obca = await karta.evaluate(async (id) => {
     const glowa = (await window.VildaVault.getPatient(id)).snapshots[0];
     const payload = structuredClone(glowa.payload);
@@ -1247,6 +1250,7 @@ for (const [opis, rozmiar, zmianaPoZapisie] of [
 
     // Zmiana rekordu w drugiej karcie, potem „Zapisz punkt”: punkt zapisany, zapis wizyty — okno konfliktu.
     await obcaWersjaRekordu(page, context, patientId);
+    await expect(okno).toBeVisible();
     const glowaPrzed = await glowaRekordu(page, patientId);
     expect(glowaPrzed).toEqual({ punkty: [P1.id, P2.id], karta: [[108, 128.6, 29.1], [90, 119, 22.5]] });
     await okno.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();

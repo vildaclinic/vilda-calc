@@ -63,13 +63,20 @@ test('produkcyjna logika service workera uruchamia stronę główną offline', a
     && typeof window.VildaVault.createPatientClinicalCheckpoint === 'function'
   ))).toBe(true);
   expect(await page.evaluate(() => window.VildaVault.selectPatientClinicalRoute().mode)).toBe('legacy');
-  const checkpoint = await page.evaluate(async () => {
+  const createdOnBoot = await page.evaluate(async () => {
     const database = 'clinical-authority-checkpoints-v1';
-    const createdOnBoot = (await indexedDB.databases()).some(entry => entry.name === database);
+    return (await indexedDB.databases()).some(entry => entry.name === database);
+  });
+  await page.evaluate(async () => {
     const vault = window.VildaVault;
     await vault.createUser('Fikcyjne#KontoOffline2026!', {
       iterations: 100000, label: 'Fikcyjny test odzyskiwania offline', deferServerContact: true
     });
+  });
+  await page.waitForFunction(() => window.VildaGrowthMode.free());
+  const checkpoint = await page.evaluate(async () => {
+    const database = 'clinical-authority-checkpoints-v1';
+    const vault = window.VildaVault;
     await vault.savePatient({ name: 'Fikcyjny pacjent odzyskiwania offline',
       user: { sex: 'F', age: 12, height: 150, weight: 40 } });
     const savedEvents = [];
@@ -78,10 +85,10 @@ test('produkcyjna logika service workera uruchamia stronę główną offline', a
     const receipt = await vault.createPatientClinicalCheckpoint('Fikcyjne#OdzyskiwanieOffline2026!', {
       id: 'fictional-offline-checkpoint'
     });
-    return { createdOnBoot, receipt, savedEvents, mode: vault.selectPatientClinicalRoute().mode,
+    return { receipt, savedEvents, mode: vault.selectPatientClinicalRoute().mode,
       retained: (await indexedDB.databases()).some(entry => entry.name === database) };
   });
-  expect(checkpoint.createdOnBoot).toBe(false);
+  expect(createdOnBoot).toBe(false);
   expect(checkpoint.receipt).toMatchObject({ id: 'fictional-offline-checkpoint',
     status: 'checkpoint-only', origin: 'legacy-unverified', authorityVerified: false, writeAvailable: false });
   expect(checkpoint.retained).toBe(true);

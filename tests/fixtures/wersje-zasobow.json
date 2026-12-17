@@ -1529,7 +1529,7 @@
  },
  "vilda_gh_punkty_karta.js": {
   "v": 22,
-  "sha256": "bee69067694eff7008b3263f42bce9b6fdf28aa29ca63e98d73f766257e58c47"
+  "sha256": "4821e0f545eb838a695874e9b1593001384a4a93e0f7be85dd40962fc024aef4"
  },
  "vilda_gh_response_b64.js": {
   "v": 4,
@@ -2069,7 +2069,7 @@
  },
  "vilda_persistence_adapter.js": {
   "v": 45,
-  "sha256": "dc8493778763071626914e99ef63e08bda80c9c401533c15df12d4978001d29c"
+  "sha256": "a86a32014d45cfacd80f0f9b1937b6c36ffd9f4ce582b2cb2b16caf03462d63b"
  },
  "vilda_phone_landscape.css": {
   "v": 2,
@@ -2217,7 +2217,7 @@
  },
  "vilda_save_status_indicator.js": {
   "v": 66,
-  "sha256": "480cc25fb3ff5f89b2bcc17855d54274511a8effeda343c33dd876831ef7c280"
+  "sha256": "971535f717b17d3e6455383226eddea2bf926728d1140d747650bd8dd937556c"
  },
  "vilda_schowek.js": {
   "v": 5,
@@ -2233,7 +2233,7 @@
  },
  "vilda_session_bridge.js": {
   "v": 344,
-  "sha256": "9f8ede8282194418fe0bcdbe88eff7faf8e9f63e909cf84a82f672a1345ba474"
+  "sha256": "1ecf4d43b37c5a6fc7e89b97b8396f2d67b0ec502cf4624ba28b8e55d50383e1"
  },
  "vilda_sga_birth_results.css": {
   "v": 1,
@@ -2341,7 +2341,7 @@
  },
  "vilda_vault.js": {
   "v": 325,
-  "sha256": "6c68f3b47d0a553b4dc60ea2bb9fc7da161d7eb3d9d7c0c56be37ce6ca96fe7c"
+  "sha256": "58c816aa03bd507f60f113dc910366def7ace8ebc99b7c0bd637f6a9419d8c04"
  },
  "vilda_vault_protocol.js": {
   "v": 1,

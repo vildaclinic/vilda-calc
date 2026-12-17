@@ -101,6 +101,58 @@ function edycja(lista, id, zmianyPomiaru) {
   return { rodzaj: 'edycja', id, odcisk: M.odciskPunktu(p), pomiar: M.pomiarZPol({ ...d, ...zmianyPomiaru }), wybor: d };
 }
 
+describe('PRO zachowuje ukryty przez punkt GH pomiar z wcześniejszej wizyty', () => {
+  const win = { ...okno, VildaGhPunktyKarta: undefined, setTimeout, clearTimeout, location: { pathname: '/index.html' },
+    document: { ...okno.document, querySelectorAll: () => [] }, localStorage: magazyn(), sessionStorage: magazyn(),
+    VildaGrowthMode: { free: () => false, pro: () => true, pending: () => false } };
+  win.window = win; win.self = win;
+  loadBrowserScript('vilda_data_import_export.js', win);
+  loadBrowserScript('vilda_gh_punkty_karta.js', win);
+  const model = win.VildaGhPunktyKarta.model;
+  const zbuduj = (aktualna, poprzednie, op = usuniecie(PUNKTY_A, 'fp-4')) => {
+    const r = model.zbudujPoprawke(aktualna, aktualna.patientId, op, { wizyty: [aktualna, ...poprzednie] });
+    expect(r.ok, r.komunikat || r.kod).toBe(true);
+    return r.payload.advanced.data.measurements;
+  };
+  async function wizyty() {
+    const { vault, pidA } = await dwochPacjentow();
+    const aktualna = await najnowsza(vault, pidA);
+    const zrodlo = (await vault.getPatientVisits(pidA)).find(r => r.visitId !== aktualna.visitId);
+    zrodlo.payload.ghTherapyPoints = kopia(PUNKTY_A);
+    zrodlo.payload.user.measurementUid = 'wczesniejszy-pomiar';
+    zrodlo.payload.user.measuredAtISO = '2026-05-30';
+    return { aktualna, zrodlo };
+  }
+  it('korekta GH przywraca identyfikator, datę i wartości użytkownika, ponowna zmiana nie nadpisuje poprawionego pomiaru', async () => {
+    const { aktualna, zrodlo } = await wizyty();
+    const oryginal = kopia(zrodlo);
+    const zmiana = edycja(PUNKTY_A, 'fp-4', { miesiace: '5', wzrost: '122,9' });
+    const historia = zbuduj(aktualna, [zrodlo], zmiana);
+    expect(historia).toHaveLength(2);
+    expect(historia[1]).toMatchObject({uid: 'wczesniejszy-pomiar', dateISO: '2026-05-30', ageMonths: 102, height: 122.6, weight: 24});
+    expect(zrodlo).toEqual(oryginal);
+    historia[1].height = 122.7;
+    aktualna.payload.advanced.data.measurements = historia;
+    expect(zbuduj(aktualna, [zrodlo])).toEqual(historia);
+  });
+  it('nie odtwarza wpisu z obcej, usuniętej lub zastąpionej wersji, z samych liczb ani z innego identyfikatora GH', async () => {
+    const { aktualna, zrodlo } = await wizyty();
+    const bezZmian = aktualna.payload.advanced.data.measurements;
+    const zmienione = kopia(zrodlo);
+    zmienione.rev++;
+    zmienione.payload.user.height = 123.5;
+    const innyPunkt = kopia(zrodlo);
+    innyPunkt.payload.ghTherapyPoints[3].id = 'inny-punkt';
+    const obcy = kopia(zrodlo);
+    obcy.payload.visit.patientId = 'inny-pacjent';
+    for (const poprzednie of [[], [obcy], [innyPunkt], [zmienione], [zrodlo, zmienione],
+      [{...zrodlo, rev: null}], [{...zrodlo, deletedAtISO: '2026-07-02T10:00:00Z'}],
+      [{...zrodlo, payload: {...zrodlo.payload, ghTherapyPoints: []}}]]) {
+      expect(zbuduj(aktualna, poprzednie)).toEqual(bezZmian);
+    }
+  });
+});
+
 describe('kanał „poprawka”: zbudujPoprawke + updateSnapshotPayload z expectedVisit na prawdziwym sejfie (dwóch fikcyjnych pacjentów)', () => {
   it('edycja punktu bez kopii pomiaru w historii: nowa rewizja tej samej wersji (bez nowej wersji), zmienia się wyłącznie ghTherapyPoints; pacjent B nietknięty', async () => {
     const { vault, pidA, pidB } = await dwochPacjentow();

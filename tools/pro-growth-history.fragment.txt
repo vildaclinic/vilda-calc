@@ -73,11 +73,11 @@ v.VildaGrowthHistory = (() => {
   // The pre-UID writer recorded Fp() from the input controls before the
   // collector removed GH mirrors. The signature is ordered by DOM position,
   // while Basic sorted by age and Advanced could retain either order.
-  function oldAutomaticCopy(payload,advanced,source) {
+  function verifiedSeries(payload,advanced,source) {
     const a = payload?.advanced?.data, b = payload?.growthBasic?.data;
     const u = payload?.user, intake = payload?.intake?.history;
     if (!source.length || !Array.isArray(intake) ||
-        !u?.measuredAtISO || !Number.isFinite(u.age) || !Number.isFinite(u.height) || !Number.isFinite(u.weight) ||
+        !u || !Number.isFinite(u.age) || !Number.isFinite(u.height) || !Number.isFinite(u.weight) ||
         typeof a?.calculationFingerprint !== 'string' || !a.name || !a.sex || !b || !a.tempo?.para ||
         !Number.isFinite(a.tempo.cmPerYear) || JSON.stringify(a.tempo) !== JSON.stringify(b.tempo) ||
         ['name','sex','currentHeight','currentWeight','currentAgeMonths'].some(k => a[k] !== b[k]) ||
@@ -154,13 +154,10 @@ v.VildaGrowthHistory = (() => {
         previous = row.domIndex;
       }
     }
-    for (const row of source) {
-      const peer = rows.get(month(row));
-      if (!peer || !safe(row) || !equal(row,peer) || !compatible(row,peer) ||
-          id(row) !== id(peer) || therapy(row) || row.visitId || row.snapshotId) return false;
-      rows.delete(month(row));
-    }
-    return rows.size === 0;
+    // Older visits could lack measuredAtISO even for a complete examination.
+    // The full calculated series was checked above. A difference in one
+    // mirrored value must not require confirming the remaining observations.
+    return rows;
   }
   // Only an unambiguous linked observation can be projected automatically.
   // Age and coordinates can suggest rows for the doctor to compare, never a
@@ -171,10 +168,11 @@ v.VildaGrowthHistory = (() => {
     if (old == null) return [];
     const source = Array.isArray(old) ? old : [null];
     const advanced = Array.isArray(history(payload)) ? history(payload) : [];
-    if (oldAutomaticCopy(payload,advanced,source)) return [];
+    const series = verifiedSeries(payload,advanced,source), occurrences = new Map();
     const items = [];
     const counts = new Map(), byId = new Map(), byMonth = new Map(), dayCount = new Map(), dayMatch = new Map();
     for (const r of source) {
+      if (series) occurrences.set(month(r),(occurrences.get(month(r))||0)+1);
       if (id(r)) counts.set(r.uid,(counts.get(r.uid)||0)+1);
       const key = proof(r);
       if (key) dayCount.set(key,(dayCount.get(key)||0)+1);
@@ -192,6 +190,10 @@ v.VildaGrowthHistory = (() => {
     for (const row of source) {
       if (row == null && Array.isArray(old) || record(row) && !therapy(row) && !id(row) && row.boneAgeYears == null &&
           [row.height,row.weight].every(n => n == null || n === '')) continue;
+      const peer = series && series.get(month(row));
+      if (peer && occurrences.get(month(row)) === 1 && safe(row) && equal(row,peer) && compatible(row,peer) &&
+          id(row) === id(peer) && (!id(row) || counts.get(row.uid) === 1) &&
+          !therapy(row) && !row.visitId && !row.snapshotId) continue;
       const linked = id(row) ? byId.get(row.uid) || [] : [];
       const other = advanced[linked[0]];
       if (linked.length === 1 && counts.get(row.uid) === 1 && safe(row) && safe(other) &&

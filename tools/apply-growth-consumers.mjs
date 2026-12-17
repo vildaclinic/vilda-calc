@@ -76,7 +76,19 @@ patch('custom-fixes.js', [
    'typeof window.vildaRehydrateAdvancedFromState=="function"', '!window.VildaGrowthMode?.free()&&']
 ]);
 patch('vilda_save_status_indicator.js', [
-  ['function ee(e){try{', '.forEach(function(t){e&&e[t]&&e[t].data', 'statusGrowthSections()'],
+  ['// Filter keys before any clone so an inactive editor is never consulted.\n', 'function statusGrowthSections() {',
+   `// Never replace the saved baseline with a partial projection while the
+// editor is unknown or the account has switched away from the held draft.
+function statusGrowthPending() {
+  return n.VildaGrowthMode?.pending?.() === true || n.VildaPersistence?.isGrowthSessionBlocked?.() === true;
+}
+// A Free form may still recalculate the shared advanced metadata. Compare
+// the actual inputs, never the derived calculation fingerprint or forecasts.
+function statusGrowthInputs() {
+  return n.VildaGrowthMode?.free() ? ["advanced","growthBasic"] : ["advanced"];
+}
+`],
+  ['function ee(e){try{', '.forEach(function(t){e&&e[t]&&e[t].data', 'statusGrowthInputs()'],
   ['function te(e){try{', 'normalizeStatusInputs(e);', 'if(e?.core)e.core=statusGrowthPayload(e.core);'],
   ['function P(e){if(!e||typeof e!="object")return e;var t;try{', '}catch{return e}return delete t.timestampISO',
    't=JSON.parse(JSON.stringify(statusGrowthPayload(e)))']

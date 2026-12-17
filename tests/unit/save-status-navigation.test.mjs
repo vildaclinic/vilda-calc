@@ -20,14 +20,14 @@ function fictionalPayload() {
   };
 }
 
-function environment({ initial = fictionalPayload(), legacyReference, free = false } = {}) {
+function environment({ initial = fictionalPayload(), legacyReference, free = false, growthMode } = {}) {
   const storage = new Map([['vildaCurrentPatientId', PATIENT]]);
   const listeners = {};
   let payload = clone(initial);
   let sequence = 1;
   if (legacyReference) storage.set('vilda-save-ref-v1', JSON.stringify(legacyReference));
   const win = {
-    VildaGrowthMode: {free: () => free},
+    VildaGrowthMode: growthMode || {free: () => free},
     setTimeout, clearTimeout, setInterval, clearInterval,
     console: { debug() {} }, addEventListener() {},
     document: {
@@ -84,6 +84,56 @@ beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-10-28T12:
 afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
 
 describe('P-CHIP-NAWIGACJA — porównanie wejść po odtworzeniu', () => {
+  it.each(['free', 'pro'])('F5 przed potwierdzeniem %s nie nadpisuje zapisanej historii pomiarów', plan => {
+    let active = 'pending';
+    const growthMode = { free: () => active === 'free', pro: () => active === 'pro', pending: () => active === 'pending' };
+    const initial = fictionalPayload();
+    const legacyReference = { fp: JSON.stringify({ core: initial }), dirty: false, savedAtISO: SAVED_AT };
+    const env = environment({ initial, legacyReference, growthMode });
+    const raw = env.storage.get('vilda-save-ref-v1');
+    const capture = vi.fn(() => env.payload);
+    env.win.VildaDataImportExport.captureCurrentUserDataReadOnly = capture;
+    env.win.VildaPersistence.readMainSession = () => env.payload;
+    env.win.collectUserData = () => env.payload;
+    const forbidden = vi.fn(() => { throw new Error('Dane Free nie są dostępne w PRO'); });
+    if (plan === 'pro') Object.defineProperty(env.payload, 'growthBasic', { get: forbidden, enumerable: true });
+
+    env.emit('vilda:auth-boot-settled');
+    vi.advanceTimersByTime(500);
+    expect(env.indicator.getCurrentDecision().ready).toBe(false);
+    expect(env.indicator.getReferenceFingerprint()).toBeNull();
+    expect(capture).not.toHaveBeenCalled();
+    expect(env.storage.get('vilda-save-ref-v1')).toBe(raw);
+
+    active = plan;
+    env.emit('vilda:growth-mode-changed', { mode: plan });
+    vi.advanceTimersByTime(250);
+    expect(env.indicator.getCurrentDecision()).toMatchObject({ ready: true, state: 'saved' });
+    expect(env.indicator.getState()).toBe('saved');
+    const core = JSON.parse(env.indicator.getReferenceFingerprint()).core;
+    if (plan === 'pro') expect(core).not.toHaveProperty('growthBasic');
+    else expect(core.growthBasic.data.measurements).toEqual([BASIC]);
+    expect(env.storage.get('vilda-save-ref-v1')).toBe(raw);
+    env.editWeight(48);
+    vi.advanceTimersByTime(500);
+    expect(env.indicator.getState()).toBe('dirty');
+    expect(forbidden).not.toHaveBeenCalled();
+  });
+
+  it('Free po F5 pomija odtworzony wynik obliczeń i wykrywa zmianę przyjętego pomiaru', () => {
+    const initial = fictionalPayload();
+    initial.advanced.data.calculationFingerprint = 'pierwotny';
+    const env = environment({ initial, free: true });
+    const before = env.indicator.getReferenceFingerprint();
+    env.payload.advanced.data.calculationFingerprint = 'przeliczony';
+    env.compare();
+    expect(env.indicator.getState()).toBe('saved');
+    expect(env.indicator.getReferenceFingerprint()).toBe(before);
+    env.payload.growthBasic.data.measurements[0].weight += 0.1;
+    env.compare();
+    expect(env.indicator.getState()).toBe('dirty');
+  });
+
   it('wyliczone spożycie i lustrzane pomiary nie zmieniają zapisanej referencji', () => {
     const env = environment();
     const reference = env.indicator.getReferenceFingerprint();

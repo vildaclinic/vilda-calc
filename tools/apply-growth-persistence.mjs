@@ -273,6 +273,10 @@ function aa(e,original=e){if(!e||typeof e!="object"||growthPending())return;`);
 });
 
 edit('vilda_session_bridge.js',once=>{
+  once('const session = w.VildaPersistence?.readMainSession?.();',
+    `if (typeof w.VildaPersistence?.blocksLegacyClinicalRoute === 'function')
+      return w.VildaPersistence.blocksLegacyClinicalRoute(id);
+    const session = w.VildaPersistence?.readMainSession?.();`);
   once('function p(){for(var e=["name","fullName","advName","basicGrowthName"]',
     'function p(){for(var e=["name","fullName","advName",...(n.VildaGrowthMode?.free()?["basicGrowthName"]:[])]');
 });
@@ -351,6 +355,18 @@ function F(e){const t=!(e&&e.ensurePersist===!1),r=growthDraft(y(f(),a.SHARED_US
   once('return N(f(),a.SHARED_USER_DATA,n)}','return writeGrowthDraft(f(),a.SHARED_USER_DATA,n)}');
   once('?!1:N("session",a.MAIN_SESSION,e)}','?!1:writeGrowthDraft("session",a.MAIN_SESSION,e)}');
   once('function Xe(e){const t=e||{},','function Xe(e){resetGrowthEditor();const t=e||{},');
+  const strictDraft = '// Przy weryfikacji pacjenta i usuwaniu starego pomiaru tylko rzeczywisty';
+  once(strictDraft, `// For a cold link, an explicitly unspecified sex must block the two
+// legacy editors even before plan verification. Return only the routing
+// decision for the selected chart, never its draft or permission to write.
+function blocksLegacyClinicalRoute(id){
+  if(!id||i.sessionStorage?.getItem("vildaCurrentPatientId")!==id)return false;
+  const draft=y("session",a.MAIN_SESSION,null);
+  if(!draft||draft.patientId&&draft.patientId!==id||draft.visit?.patientId&&draft.visit.patientId!==id)return false;
+  return (draft.visit?.patientId||draft.patientId)===id&&draft.user?.sex==="";
+}
+`+strictDraft);
+  once('clearMainSession:Se,readClcrSession:Ke,','blocksLegacyClinicalRoute,clearMainSession:Se,readClcrSession:Ke,');
   once('readMainSession:ke,writeMainSession:Fe,','isGrowthSessionBlocked,growthGeneration:()=>growthGeneration,readMainSession:ke,writeMainSession:Fe,');
   once('return options?.strict ? readSessionDraft(a.MAIN_SESSION) : y("session",a.MAIN_SESSION,null);',
     'return growthDraft(options?.strict ? readSessionDraft(a.MAIN_SESSION) : y("session",a.MAIN_SESSION,null));');

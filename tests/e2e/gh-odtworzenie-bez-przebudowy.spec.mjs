@@ -153,6 +153,10 @@ const tabela = (page) => page.evaluate(() => Array.from(
 // Licznik pełnych przeliczeń karty zaawansowanej i dodań wierszy jej historii. Wywołania
 // wewnętrzne (app.js, moduły kart) idą przez globalne nazwy, więc obudowa je widzi.
 async function wlaczLicznik(page, patientId = null) {
+  // Po poprzednim zapisie lub otwarciu karty custom-fixes rozsyła po
+  // 3,2 s „change” m.in. dla lat i miesięcy. Dokończ tamten cykl przed
+  // pomiarem. Od kliknięcia do końca odtwarzania liczymy wszystkie wywołania.
+  if (patientId) await page.clock.fastForward(3500);
   await page.evaluate(id => {
     window.__liczPrzebudowy = { przeliczenia: 0, wiersze: 0 };
     if (id) {
@@ -259,6 +263,7 @@ test.describe('Pacjentka leczona GH: wczytanie nie przebudowuje historii w kół
     const id = await page.evaluate(async () => (await window.VildaVault.listPatients())[0].patientId);
     const rekord = () => page.evaluate(id => window.VildaVault.getPatient(id), id);
     const original = (await rekord()).snapshots[0];
+    expect(original.payload, 'Żaden z 19 potwierdzonych pomiarów nie wymaga pytania').not.toHaveProperty('growthHistoryReviewRequired');
     expect(original.payload.advanced.data.measurements.map(row => row.ageMonths)).toEqual(RECZNE);
     expect(original.payload.ghTherapyPoints.map(row => row.id)).toEqual(PUNKTY_GH.map(row => row.id));
     await page.reload({ waitUntil: 'load' });

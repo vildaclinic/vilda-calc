@@ -56990,6 +56990,12 @@ nie uzupełniają nieznanej daty. Trwały identyfikator obserwacji pozostaje ten
 po zmianie dnia i wartości. Przy identycznych współrzędnych historia może mieć
 więcej pozycji niż punktów użytych do obliczeń.
 
+**Powiązanie z leczeniem GH.** Usunięcie lub zmiana punktu leczenia
+nie usuwa pomiaru z wcześniejszej wizyty, który był wyświetlany razem
+z tym punktem. Przywrócenie wymaga potwierdzenia tożsamości pacjenta,
+źródłowej wizyty, identyfikatora punktu i zgodności pomiaru z zapisem
+wizyty. Nie tworzymy obserwacji z samych wartości punktu GH.
+
 **Starsze dane.** Przegląd zgodności przed edycją porównuje pierwotne dane.
 Przy zgodnych danych uznajemy wiarygodny wspólny identyfikator pomiaru lub
 punktu GH oraz zachowujemy dotychczasowe jednoznaczne powiązanie po pełnym
@@ -56999,11 +57005,15 @@ poprawne wpisy nie wymagają potwierdzania ani dopisywania brakującej daty.
 Rozpoznajemy też starszą automatyczną kopię całej serii bez dat i identyfikatorów,
 gdy zgadzają się treść obu list, bieżące wymiary, wiek i tempo, zapis
 przeliczenia odpowiada całej serii i potwierdza ją wywiad żywieniowy.
+Brak dnia bieżącego badania w starszym formacie sam w sobie nie podważa
+takiego powiązania. Jeśli w jednej kopii różni się wartość, do sprawdzenia
+trafia tylko ten konkretny wpis. Pozostałe muszą być jednoznaczne i zgodne
+z potwierdzoną serią.
 Starszy kalkulator sortował po wieku. Uwzględniamy to przy porównaniu
 z kolejnością pól w formularzu. Rozbieżny wiek kostny wyklucza zgodność.
 Sam zgodny wiek, wzrost i masa nie dowodzą, że wpisy są kopiami.
-Przy wątpliwościach wstrzymujemy
-zależne obliczenia i zmianę historii do decyzji lekarza w otwartej wizycie.
+Przy wątpliwościach wstrzymujemy zależne obliczenia i zmianę historii
+do decyzji lekarza w otwartej wizycie.
 Pełny oryginał, wskazanie wersji źródłowej, decyzja i czas pozostają w tej
 samej zaszyfrowanej operacji co korekta. Odczyt nie zmienia kartoteki.
 
@@ -57017,6 +57027,8 @@ samej zaszyfrowanej operacji co korekta. Odczyt nie zmienia kartoteki.
 - Dwa anonimowe wiersze z tym samym wiekiem i wartościami → po zatwierdzeniu
   jednego albo dwóch pomiarów zostaje odpowiednio jeden lub dwa niezależne
   identyfikatory. Po ponownym otwarciu nie ma kolejnego pytania o tę wersję.
+- 40 jednoznacznych powiązań i jedna wątpliwa para → tylko jedna pozycja
+  do rozstrzygnięcia. Pozostałe pomiary zachowują wartości i identyfikatory.
 
 Testy produkcyjnych ścieżek obejmują `tests/e2e/pro-data-pomiaru-historycznego.spec.mjs`,
 `tests/e2e/pro-historia-izolacja.spec.mjs`, `tests/unit/pro-historia-zdarzenia.test.mjs`

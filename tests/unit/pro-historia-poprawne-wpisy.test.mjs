@@ -41,6 +41,22 @@ describe('Poprawne wcześniejsze wpisy nie wymagają potwierdzania', () => {
     expect(api.review(source)).toEqual([]);
     expect(api.clinical(source).advanced.data.measurements).toHaveLength(2);
   });
+  it('brak dnia badania w dawnym formacie nie wymaga potwierdzania całej serii przy jednej rozbieżności',async () => {
+    const api=await policy(),source=automatic();
+    delete source.user.measuredAtISO;
+    const earlier={ageYears:9,ageMonths:108,height:135,weight:30};
+    source.advanced.data.measurements.push({...earlier,domIndex:1});
+    source.advanced.data.calculationFingerprint=fingerprint.replace('33.00/~','33.00/|108/135.00/30.00/~')
+      .replace('"measuredAtISO":"2026-12-17"','"measuredAtISO":null');
+    source.growthBasic.data.measurements.unshift({...earlier});
+    source.intake.history.unshift(earlier);
+    expect(api.review(source)).toEqual([]);
+    source.growthBasic.data.measurements[0].weight=31;
+    expect(api.review(source)).toMatchObject([{source:{ageMonths:108,weight:31},candidates:[{index:1,same:false}]}]);
+    expect(api.clinical(source).advanced.data.measurements).toEqual([{...old,domIndex:0},{...earlier,domIndex:1}]);
+    source.growthBasic.data.measurements[0]={...old};
+    expect(api.review(source)).toHaveLength(2);
+  });
   it('zgodny stary pomiar bez masy z podanym dniem jest widoczny raz',async () => {
     const api = await policy(),source = automatic();
     const sample = {ageMonths:120,height:141,dateISO:'2023-06-17'};

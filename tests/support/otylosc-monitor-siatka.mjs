@@ -53,6 +53,7 @@
 // listę z gh-kalkulator-siatka.mjs), także w Vitest i w konfiguracji WebKit. Wzorce czyta się leniwie (wczytajWzorzec),
 // nigdy przy imporcie. Dane wyłącznie fikcyjne.
 import { readFileSync, writeFileSync } from 'node:fs';
+import { registerFictionalPlan } from './fictional-pro-fixture.mjs';
 
 const KORZEN = new URL('../../', import.meta.url);
 export const PLIK_WZORCA = new URL('../fixtures/otylosc-monitor-wzorzec.json', import.meta.url);
@@ -679,9 +680,20 @@ async function otworzFormularz(page, p) {
 // zgoda na regulamin, zapisany fikcyjny PWZ, moduł profesjonalny z dostępem PRO; okno „Moduł profesjonalny” i baner
 // analityki zamykane jak przez użytkownika.
 async function wejdzZPro(page) {
+  await registerFictionalPlan(page.context());
   await page.addInitScript(() => {
     // Tylko główna ramka: ramka z zapiszZRamki ma zapisać w storage wyłącznie listę punktów.
     if (window !== window.top) return;
+    // The scenario opens an existing PRO session. Establish the plan before
+    // restoring its draft, including the first load after registration.
+    const activate = () => {
+      if (!window.VildaVault?.isUnlocked() || !window.VildaProAccess) return;
+      window.useFictionalPlan(window.VildaProAccess);
+      window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
+    };
+    document.addEventListener('DOMContentLoaded', activate, { once: true });
+    document.addEventListener('vilda:session-changed', activate);
+    document.addEventListener('vilda:auth-boot-settled', activate, { once: true });
     try {
       window.localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
       // Fikcyjny numer z poprawną cyfrą kontrolną — jak PWZ lekarza zapisany po jego przyjęciu.
@@ -696,9 +708,8 @@ async function wejdzZPro(page) {
     && window.VildaVault.isUnlocked() && Boolean(window.VildaProAccess));
   await czekajNaMonitor(page);
   await czekaj(page, 'zdjęcie blokady logowania (vilda-auth-locked)', () => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekaj(page, 'potwierdzony plan PRO', () => window.VildaGrowthMode.pro());
   await page.evaluate(() => {
-    window.VildaProAccess.hasAccess = () => true;
-    document.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro' } }));
     const tryb = document.getElementById('resultsModeToggle');
     if (tryb && !tryb.checked) { tryb.checked = true; tryb.dispatchEvent(new Event('change', { bubbles: true })); }
   });

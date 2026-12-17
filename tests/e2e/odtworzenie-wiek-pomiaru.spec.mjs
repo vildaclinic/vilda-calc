@@ -990,10 +990,28 @@ test('P-ODTWORZ-WIEK-3: powłoka — poprawka w Karcie na Start dochodzi do DocP
   await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
   expect(await start.evaluate(() => [document.getElementById('height').value, document.getElementById('ageMonths').value])).toEqual(['172.5', '10']);
 
+  // Po zweryfikowaniu korekty w sejfie zamykamy formularz Free przyciskiem,
+  // który czyści też tę samą, ukrytą ramkę DocPro. Samo przejście na PRO nie
+  // może przenieść roboczych danych żadnej z ramek do płatnej wersji.
+  await start.waitForFunction(id => window.VildaPanelPacjent.wlasciciel() === id
+    && window.VildaSaveStatusIndicator.getCurrentDecision().ready, pid);
+  await start.locator('#clearAllDataBtn').click();
+  const potwierdzWyczyszczenie = start.getByRole('dialog', { name: 'Zapisać zmiany przed wyczyszczeniem?', exact: true });
+  await expect.poll(async () => await potwierdzWyczyszczenie.isVisible() || await start.locator('#height').inputValue() === '').toBe(true);
+  if (await potwierdzWyczyszczenie.isVisible()) {
+    await potwierdzWyczyszczenie.getByRole('button', { name: 'Odrzuć zmiany i wyczyść', exact: true }).click();
+    await expect(potwierdzWyczyszczenie).toHaveCount(0);
+  }
+  await expect(start.locator('#height')).toHaveValue('');
+  await expect(docpro.locator('#height')).toHaveValue('');
   // Zapis wymaga uprawnień PRO i jawnego otwarcia tej samej, już
   // skorygowanej wizyty do edycji. DocPro nadal jest tą samą ramką.
   await renewFictionalPlan(page);
   await useSavedFixturePlan(start, docpro);
+  for (const owner of [start, docpro]) {
+    await owner.waitForFunction(() => !window.VildaPersistence.isClearInProgress());
+    expect(await owner.evaluate(() => window.VildaPersistence.isGrowthSessionBlocked())).toBe(false);
+  }
   await start.waitForFunction(() => window.VildaHomeGabinet?.isAvailable());
   await loadPatient(start, pid, 'restore');
   await page.evaluate(() => window.VildaShell.navigate('docpro'));

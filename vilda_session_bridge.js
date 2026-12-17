@@ -82,6 +82,8 @@ var h=n.document;h&&(h.readyState==="loading"?h.addEventListener("DOMContentLoad
     const bound = record => (record?.visit?.patientId || record?.patientId) === id && !!record?.user;
     const loaded = source?.lastLoadedData;
     if (bound(loaded)) return loaded.user.sex === '';
+    if (typeof w.VildaPersistence?.blocksLegacyClinicalRoute === 'function')
+      return w.VildaPersistence.blocksLegacyClinicalRoute(id);
     const session = w.VildaPersistence?.readMainSession?.();
     return bound(session) && session.user.sex === '';
   }

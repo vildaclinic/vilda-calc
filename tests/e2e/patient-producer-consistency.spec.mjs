@@ -7,7 +7,7 @@ import { finishDocProVisit, openAnonymousForm, openPatientOverview, openVisitAna
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { otworzPomiaryWzrostu } from '../support/gabinet-gh-wzrost.mjs';
 import { saveVisit } from '../support/visit-identity-fixture.mjs';
-import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, loadPatient, readyForPatient, renewFictionalPlan, shellFrame } from '../support/centile-live-fixture.mjs';
 import { computeSga, reloadSavedSga, SGA_INPUT } from '../support/karta-pacjenta-sga.mjs';
 import { cancelNativeClear, lastCommit, observeRealSave, record, reference } from '../support/save-commit-reference-fixture.mjs';
 import { spawn } from 'node:child_process';
@@ -1184,15 +1184,13 @@ runner((legacy ? 'PR 1: ' : '') + 'Start and Reminders: returning from a real br
     .map(id => window.VildaVault.getPatient(id))), fixture.ids);
   await page.goto('/app.html#/start', { waitUntil: 'load' });
   const start = await shellFrame(page);
+  // A fresh Start frame must verify the synthetic plan before restoring the
+  // saved form. This helper leaves the saved results preference untouched.
+  await renewFictionalPlan(start);
+  if (!legacy) expect(await start.evaluate(() => window.VildaGrowthMode.pro())).toBe(true);
   await start.waitForFunction(() => window.VildaAuthUI?.isBootReady()
     && window.VildaDataImportExport?.getSaveReadiness().ready
     && !window.VildaDataImportExport.isMainSessionRestorePending());
-  // Grant only the isolated fixture's entitlement. The shared chart helper
-  // also changes resultsMode; this scenario keeps the saved preference exact.
-  await start.evaluate(() => {
-    window.useFictionalPlan(window.VildaProAccess);
-    window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
-  });
   await expect(start.locator('#height')).toHaveValue('158');
   await expect(start.locator('#weight')).toHaveValue('46');
   await expect(start.locator('#resultsModeToggle')).toBeChecked();

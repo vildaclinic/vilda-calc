@@ -603,6 +603,20 @@ describe('PRO and Free session boundaries', () => {
     { ageMonths: 133, uid: 'm-september', dateISO: '2026-09-11', height: 150 },
   ] } } };
 
+  it('guards a cold legacy route before plan verification without exposing either editor to the draft', () => {
+    const h = harness('pro'), p = h.win.VildaPersistence;
+    const id = h.win.sessionStorage.getItem('vildaCurrentPatientId');
+    expect(p.writeMainSession({ ...sample, visit: { patientId: id }, user: { sex: '' } })).toBe(true);
+    h.select('pending');
+    expect(p.readMainSession()).toBeNull();
+    expect(p.blocksLegacyClinicalRoute(id)).toBe(true);
+    expect(p.blocksLegacyClinicalRoute('foreign')).toBe(false);
+    h.win.sessionStorage.setItem('vildaCurrentPatientId', 'foreign');
+    expect(p.blocksLegacyClinicalRoute(id)).toBe(false);
+    expect(p.blocksLegacyClinicalRoute('foreign')).toBe(false);
+    expect(p.readMainSession()).toBeNull();
+  });
+
   it('projects both legacy drafts on read, without rewriting the source or reading Basic getters on write', () => {
     const h = harness('pro'), p = h.win.VildaPersistence;
     const dirty = { ...sample, growthBasic: { data: { measurements: [{ ageMonths: 133, height: 123 }] } },

@@ -237,6 +237,19 @@ test('new centile modules, annotated canvases and parent fullscreen survive a co
       if (url.origin === server.origin) responses.set(url.pathname + url.search, response.fromServiceWorker());
     });
     const { ids } = await test.step('cold-start index offline and create a purely fictional encrypted vault', () => createFictionalVault(page));
+    // Account registration starts in Free. Make a separate offline launch
+    // with an established PRO session before measuring PRO script requests.
+    const proOnly = () => page.evaluate(() => ({
+      pro: window.VildaGrowthMode.pro(),
+      module: typeof window.calculateBasicGrowth,
+      requests: performance.getEntriesByType('resource').filter(entry =>
+        new URL(entry.name).pathname.endsWith('/growth-basic-module.js')).length,
+    }));
+    expect(await proOnly()).toEqual({ pro: true, module: 'undefined', requests: 0 });
+    responses.clear();
+    await page.reload({ waitUntil: 'load' });
+    await readyForPatient(page);
+    expect(await proOnly()).toEqual({ pro: true, module: 'undefined', requests: 0 });
     const dsId = await page.evaluate(async record => {
       record.clinical = { downSyndrome: true };
       return (await window.VildaVault.savePatient(record, { dedup: false })).patientId;
