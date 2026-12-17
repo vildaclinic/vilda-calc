@@ -53,7 +53,6 @@
 // listę z gh-kalkulator-siatka.mjs), także w Vitest i w konfiguracji WebKit. Wzorce czyta się leniwie (wczytajWzorzec),
 // nigdy przy imporcie. Dane wyłącznie fikcyjne.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { registerFictionalPlan } from './fictional-pro-fixture.mjs';
 
 const KORZEN = new URL('../../', import.meta.url);
 export const PLIK_WZORCA = new URL('../fixtures/otylosc-monitor-wzorzec.json', import.meta.url);
@@ -680,7 +679,6 @@ async function otworzFormularz(page, p) {
 // zgoda na regulamin, zapisany fikcyjny PWZ, moduł profesjonalny z dostępem PRO; okno „Moduł profesjonalny” i baner
 // analityki zamykane jak przez użytkownika.
 async function wejdzZPro(page) {
-  await registerFictionalPlan(page.context());
   await page.addInitScript(() => {
     // Tylko główna ramka: ramka z zapiszZRamki ma zapisać w storage wyłącznie listę punktów.
     if (window !== window.top) return;
@@ -1057,7 +1055,7 @@ export async function wykonaj(page, p, stan = {}) {
 // trasy (kontrola dodatnia), `dosc(id, wynik)` kończy wcześniej (próba mutacyjna). Siatka zajmuje do `rownolegle`
 // rdzeni: w odłamku CI dzieli je z pozostałymi workerami Playwrighta, a czas z tabeli czasów E2E (suma czasów testów)
 // tego obciążenia nie oddaje.
-export async function wykonajWszystkie(browser, przypadki, { rownolegle = 4, przygotuj = null, dosc = null } = {}) {
+export async function wykonajWszystkie(browser, przypadki, { rownolegle = 4, przygotuj = null, dosc = null, przygotujPro } = {}) {
   const wyniki = new Map(), czasy = {}, bledy = [];
   let nastepny = 0, koniec = false, przerwano = false;
   async function pracownik() {
@@ -1069,6 +1067,9 @@ export async function wykonajWszystkie(browser, przypadki, { rownolegle = 4, prz
       const stan = { etap: 'kontekst' };
       let zegar = null;
       try {
+        // Konfigurację fikcyjnego konta dostarcza scenariusz przeglądarkowy.
+        // Planer odłamków wczytuje ten moduł w Node bez zależności od testów.
+        if (p.karta || p.tryb === 'dziennik') await przygotujPro(context);
         if (przygotuj) await przygotuj(context, p);
         const page = await context.newPage();
         page.on('pageerror', (e) => bledyStrony.push(String(e && e.message)));
