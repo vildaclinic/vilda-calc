@@ -358,7 +358,9 @@ function Sw_invalidate(target){
   // The preceding Start writer must still prove its exact draft to Klirens.
   // Never substitute a read-only subscription banner as a clinical writer.
   let readOnly=false;
-  if(c==="docpro"&&target==="klirens"&&Sw_lastClinicalExit?.route==="start"){
+  // A passive tool may be visited before Klirens. Document invalidation
+  // has no navigation target and must always discard the previous exit.
+  if(c==="docpro"&&target&&(target==="klirens"||!Ss_routes.includes(target))&&Sw_lastClinicalExit?.route==="start"){
     try{readOnly=Gp_w(c)?.VildaDataImportExport?.confirmedLockedStartDraftExit?.()===true}catch{}
   }
   if(!readOnly&&Ss_routes?.includes(c))Sw_lastClinicalExit={route:c,epoch:Sw_epoch};

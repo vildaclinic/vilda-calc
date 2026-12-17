@@ -213,11 +213,12 @@ for (const { typ, age, weight, height, bmi, spozycie, przezLab } of [
   await expect(start.locator('#bmiResult .result-number')).toHaveText(bmi);
 });
 
-for (const { typ, age, height, weight, przezDocpro, powrotPrzezDocpro, edycja, nazwisko, intake } of [
+for (const { typ, age, height, weight, przezDocpro, przezLab, powrotPrzezDocpro, edycja, nazwisko, intake } of [
   { typ: 'dziecko, odrębny PAL', age: 9, height: 135, weight: 40, intake: '1.8' },
   { typ: 'dorosły, edycja kreatyniny', age: 32, height: 180, weight: 72, edycja: true },
   { typ: 'dziecko po DocPro', age: 9, height: 135, weight: 40, przezDocpro: true },
   { typ: 'dziecko po DocPro FREE, odrębny PAL', age: 9, height: 135, weight: 40, intake: '1.8', przezDocpro: true },
+  { typ: 'DocPro FREE i Jednostki lab. przed pierwszym otwarciem, odrębny PAL', age: 9, height: 135, weight: 40, intake: '1.8', przezDocpro: true, przezLab: true },
   { typ: 'dane osoby w jednym polu Klirensu', age: 9, height: 135, weight: 40, nazwisko: 'PróbaTestowa' },
   { typ: 'niepełne pomiary', age: 9, weight: 40 },
   { typ: 'powrót przez świeży DocPro, odrębny PAL', age: 9, height: 135, weight: 40, intake: '1.8', powrotPrzezDocpro: true },
@@ -225,7 +226,15 @@ for (const { typ, age, height, weight, przezDocpro, powrotPrzezDocpro, edycja, n
 ]) test(`Klirens zachowuje wizytę ze Startu bez aktywnej karty (${typ})`, async ({ page }) => {
   test.setTimeout(120_000);
   // Wczytany w tle panel ma osobną ścieżkę odtworzenia. Opóźniamy tylko
-  // odpowiedź dokumentu, aby sprawdzić pierwsze uruchomienie po Klirensie.
+  // odpowiedź dokumentu, aby wymusić pierwsze uruchomienie po zmianie panelu.
+  let otworzKlirens;
+  if (przezLab) {
+    const aktywny = new Promise(resolve => { otworzKlirens = resolve; });
+    await page.route(/\/kalkulator-klirens\.html(?:\?.*)?$/, async route => {
+      await aktywny;
+      await route.continue();
+    });
+  }
   let otworzDocpro;
   if (powrotPrzezDocpro) {
     const aktywny = new Promise(resolve => { otworzDocpro = resolve; });
@@ -269,9 +278,15 @@ for (const { typ, age, height, weight, przezDocpro, powrotPrzezDocpro, edycja, n
     await sprawdzBanerDocpro(docpro);
     await expect.poll(() => stan(docpro)).toEqual({ ...przed, active: undefined });
   }
+  if (przezLab) {
+    await page.locator('a.sidebar-link[href="przelicznik-jednostek.html"]').click();
+    await expect(page).toHaveURL(/#\/lab$/);
+    await ramka(page, 'Jednostki laboratoryjne');
+  }
   await page.locator('[aria-controls="chrome-sidebar-calculators"]').click();
   await page.locator('a.sidebar-link[href="kalkulator-klirens.html"]').click();
   await expect(page).toHaveURL(/#\/klirens$/);
+  otworzKlirens?.();
   const klirens = await ramka(page, 'Kalkulator klirensu');
   await czekajNaSzkic(klirens);
   await expect.poll(() => stan(klirens)).toEqual(przed);
