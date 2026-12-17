@@ -1,6 +1,7 @@
 import { observeOwnerTimers, waitForOwnerTimers } from '../support/home-session-writes.mjs';
 import { expect, test } from '../support/test-czas.mjs';
-import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, loadPatient, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
+import { expectWorkingVisit } from '../support/gabinet-visit-navigation.mjs';
 import { prepareDocProUserFlow, readyClearPage } from '../support/clear-current-state-fixture.mjs';
 import { observeRealSave, saveByVisibleMenu } from '../support/save-commit-reference-fixture.mjs';
 
@@ -35,25 +36,6 @@ async function observeMainWrites(frame) {
   });
 }
 
-async function reloadAsNewVisit(frame, patientId) {
-  await frame.evaluate(id => window.VildaAuthUI.showPatientCard(id,
-    payload => window.applyLoadedData(payload), null), patientId);
-  await expect.poll(() => frame.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
-  await frame.getByRole('button', { name: 'Wczytaj tego pacjenta', exact: true }).click();
-  const choice = frame.locator('#vildaLoadChoiceModal');
-  const repeat = frame.getByRole('button', { name: 'Wczytaj ponownie', exact: true });
-  const discard = frame.getByRole('button', { name: 'Odrzuć zmiany i wczytaj', exact: true });
-  await expect(choice.or(repeat).or(discard)).toBeVisible();
-  if (await repeat.isVisible()) await repeat.click();
-  else if (await discard.isVisible()) await discard.click();
-  await expect(choice).toBeVisible();
-  await frame.locator('#vildaLcmNew').click();
-  await expect(choice).toHaveCount(0);
-  await readyClearPage(frame);
-  await expect(frame.locator('#height')).toHaveValue('');
-  await expect(frame.locator('#weight')).toHaveValue('');
-}
-
 const readModel = frame => frame.evaluate(() => {
   const live = window.VildaDataImportExport.captureCurrentUserDataReadOnly();
   // Export-capture time is produced by this read itself, not a clinical input.
@@ -75,12 +57,17 @@ test(`${driver}: hidden same-patient DocPro cannot replace a newer Start visit o
     status: 404, headers: { 'access-control-allow-origin': '*' }, body: '{}',
   }));
   await context.routeWebSocket(/wss?:\/\/(?:[^/]+\.workers\.dev|sync\.vildasync\.com)(?:\/|$)/, socket => socket.close());
-  const fixture = await createFictionalVault(page, { shell: true, pro: false });
+  // DocPro edits the visit opened in Gabinet. The shell and both panes
+  // must use the same test entitlement before switching patients or visits.
+  const fixture = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
+  await useSavedFixturePlan(page, fixture.frame);
+  await loadPatient(fixture.frame, fixture.ids.a, 'restore');
+  const previousVisit = await expectWorkingVisit(fixture.frame, fixture.ids.a, 'restore');
   await page.evaluate(() => window.VildaShell.navigate('docpro'));
   const docpro = await shellFrame(page, 'DocPro');
   await readyForPatient(docpro);
   await prepareDocProUserFlow(docpro);
-  await loadPatient(docpro, fixture.ids.a, 'restore');
+  await expect(docpro.locator('html')).toHaveAttribute('data-docpro-visit-mode', 'edit');
   await readyClearPage(docpro);
   await expect(docpro.locator('#height')).toHaveValue('158');
   await page.evaluate(() => window.VildaShell.navigate('start'));
@@ -88,7 +75,12 @@ test(`${driver}: hidden same-patient DocPro cannot replace a newer Start visit o
   await readyClearPage(start);
   await observeMainWrites(start);
   await observeMainWrites(docpro);
-  await reloadAsNewVisit(start, fixture.ids.a);
+  await loadPatient(start, fixture.ids.a, 'new');
+  const newVisit = await expectWorkingVisit(start, fixture.ids.a, 'new');
+  expect(newVisit).not.toBe(previousVisit);
+  await readyClearPage(start);
+  await expect(start.locator('#height')).toHaveValue('');
+  await expect(start.locator('#weight')).toHaveValue('');
   await start.locator('#height').fill('160');
   await start.locator('#weight').fill('48');
   await observeRealSave(start);
@@ -101,6 +93,8 @@ test(`${driver}: hidden same-patient DocPro cannot replace a newer Start visit o
   await test.info().attach('new-visit-and-hidden-old-visit', { contentType: 'application/json',
     body: JSON.stringify({ before, hidden }, null, 2) });
   const today = await start.evaluate(() => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`; });
+  expect(before.main.visit.visitId).toBe(newVisit);
+  expect(hidden.live.visit.visitId).toBe(previousVisit);
   expect(before.main.user.measuredAtISO).toBe(today);
   expect(before.main.advanced.data.measurements).toContainEqual(expect.objectContaining({ ageMonths: 156, height: 158, weight: 46 }));
   expect(hidden.hidden).toBe(true);

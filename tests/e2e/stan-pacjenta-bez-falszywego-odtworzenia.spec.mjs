@@ -1,3 +1,4 @@
+import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // Dane wyłącznie fikcyjne, własne konto w efemerycznym profilu przeglądarki.
@@ -157,20 +158,78 @@ test('nowy pacjent: własny pierwszy zapis, historia wzrostu, terapia GH i prze�
   expect(await start.evaluate(async () => (await window.VildaVault.listPatients()).length), 'zapisano pierwszą wizytę, bez poprzedniej').toBe(1);
 });
 
-test('„Odtwórz zapis”: edycja historii, cykl GH, przełączanie paneli i F5 nie przywracają ukrytych elementów', async ({ page }) => {
+const wizyty = (fr, pid) => fr.evaluate(id => window.VildaVault.getPatientVisits(id), pid);
+
+test('FREE po „Odtwórz zapis” odmawia zapisu zmian historii w DocPro i nie modyfikuje wizyty', async ({ page }) => {
   test.setTimeout(150_000);
   const start = await otworzPowloke(page);
   await wpisz(start, POMIAR);
   await edytujHistorie(start);
   await cyklTerapii(start);
-  await zapiszIWczytaj(start, 'restore');
+  const pid = await zapiszIWczytaj(start, 'restore');
+  await expect(start.locator('#height')).toHaveValue(POMIAR.height);
+  await bezOdtworzeniaIPorownania(start, 'bezpośrednio po „Odtwórz zapis”');
+  const przed = await wizyty(start, pid);
+  expect(przed).toHaveLength(1);
+
+  const docpro = await przejdz(page, 'docpro');
+  await expect(docpro.locator('#height')).toHaveValue(POMIAR.height);
+  await expect(docpro.locator('html')).toHaveAttribute('data-docpro-visit-mode', 'browse');
+  await expect(docpro.locator('#height')).toHaveJSProperty('readOnly', true);
+  // Nawet programowa zmiana pól w widoku tylko do odczytu nie może zapisać wizyty.
+  await edytujHistorie(docpro, '124.4');
+  expect(await docpro.evaluate(() => ({
+    plan: window.VildaProAccess.getDisplayState(),
+    dostep: window.VildaProAccess.hasAccess(),
+    pacjent: sessionStorage.getItem('vildaCurrentPatientId'),
+    zapis: !!window.parent.VildaShell.captureHomeVisitWriter(window)?.isCurrent(),
+    odmowa: !!window.VildaDataImportExport.getHomeVisitSaveAction()?.reason,
+  }))).toEqual({ plan: 'free', dostep: false, pacjent: pid, zapis: false, odmowa: true });
+  expect(await docpro.evaluate(async () => Boolean(await window.saveUserData()))).toBe(false);
+  expect(await wizyty(docpro, pid)).toEqual(przed);
+});
+
+test('PRO po „Odtwórz zapis”: edycja historii, cykl GH, przełączanie paneli i F5 nie przywracają ukrytych elementów', async ({ page }) => {
+  test.setTimeout(150_000);
+  const a = fictionalPatient({ firstName: POMIAR.firstName, sex: POMIAR.sex, age: 14, height: 148.5, weight: 50.5 });
+  delete a.user.dobISO;
+  a.advanced.data.measurements = [{ ageMonths: 132, height: 123.9, weight: 35 }];
+  a.ghTherapyPoints = [PUNKT_GH];
+  const { frame: start, ids } = await createFictionalVault(page, {
+    shell: true, pro: true, waitForAccountReadyBeforeReload: true,
+  }, { a, b: fictionalPatient({ firstName: 'PacjentKontrolny' }) });
+  const przed = await wizyty(start, ids.a);
+  const drugi = await wizyty(start, ids.b);
+  expect(przed).toHaveLength(1);
+  expect(przed[0].payload.advanced.data.measurements).toMatchObject([{ ageMonths: 132, height: 123.9, weight: 35 }]);
+  expect(drugi).toHaveLength(1);
+  await loadPatient(start, ids.a, 'restore');
   await expect(start.locator('#height')).toHaveValue(POMIAR.height);
   await bezOdtworzeniaIPorownania(start, 'bezpośrednio po „Odtwórz zapis”');
 
   const docpro = await przejdz(page, 'docpro');
+  await readyForPatient(docpro);
+  const potwierdzenie = docpro.locator('#professionalConfirmBtn');
+  if (await potwierdzenie.isVisible()) await potwierdzenie.click();
   await expect(docpro.locator('#height')).toHaveValue(POMIAR.height);
+  await expect(docpro.locator('html')).toHaveAttribute('data-docpro-visit-mode', 'edit', { timeout: 20_000 });
+  await expect(docpro.locator('#height')).toHaveJSProperty('readOnly', false);
+  await expect.poll(() => docpro.evaluate(() => {
+    const akcja = window.VildaDataImportExport.getHomeVisitSaveAction();
+    return {
+      pacjent: akcja?.patientId, wizyta: akcja?.visitId, przyczyna: akcja?.reason,
+      zapis: window.parent.VildaShell.captureHomeVisitWriter(window)?.isCurrent(),
+    };
+  }), { timeout: 20_000 }).toEqual({ pacjent: ids.a, wizyta: przed[0].visitId, przyczyna: null, zapis: true });
   await edytujHistorie(docpro, '124.4');
   expect(await docpro.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
+  const po = await wizyty(docpro, ids.a);
+  expect(po).toHaveLength(1);
+  expect(po[0]).toMatchObject({ visitId: przed[0].visitId, rev: przed[0].rev + 1 });
+  expect(po[0].payload.advanced.data.measurements.filter(row => row.ageMonths === 132)).toMatchObject([
+    { height: 124.4, weight: 35 },
+  ]);
+  expect(await wizyty(docpro, ids.b)).toEqual(drugi);
   await cyklTerapii(docpro);
   await bezOdtworzeniaIPorownania(docpro, 'odtworzony pacjent po edycji i odświeżeniu GH');
   await przejdz(page, 'start');
@@ -180,10 +239,14 @@ test('„Odtwórz zapis”: edycja historii, cykl GH, przełączanie paneli i F5
 
   await page.reload({ waitUntil: 'load' });
   const poF5 = await przejdz(page, 'docpro');
+  await useSavedFixturePlan(page, await ramka(page, 'Start'), poF5);
   await expect(poF5.locator('#height'), 'F5 odtwarza pomiar').toHaveValue(POMIAR.height);
   await cyklTerapii(poF5);
   await bezOdtworzeniaIPorownania(poF5, 'odtworzony pacjent po F5 i kolejnym odświeżeniu GH');
   expect(await poF5.evaluate(() => sessionStorage.getItem('vildaLoadChoiceV1'))).toBe('restore');
+  expect(await poF5.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.a);
+  expect(await wizyty(poF5, ids.a)).toEqual(po);
+  expect(await wizyty(poF5, ids.b)).toEqual(drugi);
 });
 
 test('kontrola: „Nowy pomiar” zachowuje porównanie z rzeczywistą poprzednią wizytą również po edycji i przełączeniu', async ({ page }) => {

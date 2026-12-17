@@ -1,7 +1,7 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { acceptPatientInForm, activeShellFrame as ramka } from '../support/accepted-patient-load.mjs';
-import { shellFrame } from '../support/centile-live-fixture.mjs';
-import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { renewFictionalPlan, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
+import { expectWorkingVisit, openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 
 // P-POWLOKA-OBCY (2026-10-06) — panel powłoki nie może po cichu przejąć innego pacjenta.
 //
@@ -143,21 +143,16 @@ async function wczytajZListy(page, ctx, nazwa, wybor) {
   await page.waitForTimeout(2000);
 }
 
-/* Wczytanie w panelu innym niż Start: lista pacjentów powłoki otwiera się zawsze w Start, więc tu ścieżka
-   source:"pick" z vilda_auth_ui.js (zatwierdzona operacja wczytania) i wybór wizyty w oknie „Co chcesz zrobić?”.
-   W powłoce z Gabinetem (bramka PRO na Start) wybór wizyty należy do Gabinetu: DocPro nie pyta „Co chcesz zrobić?”
-   i wczytuje pacjenta z pustymi polami wizyty (jak dawny skok GH) — wtedy `wybor` nie ma zastosowania. Zwraca, czy
-   wczytanie szło drogą Gabinetu. */
-async function wczytajWRamce(page, ctx, patientId, wybor) {
-  const zGabinetem = await ctx.evaluate(() => window.VildaDataImportExport.usesHomeVisitForm());
+/* Wczytanie przez zatwierdzoną operację source:"pick". Po przyjęciu identyfikatora
+   DocPro w powłoce pokazuje kartę także bez PRO. Wybór nowej wizyty należy do Startu,
+   a bez otwartej wizyty DocPro nie przyznaje prawa do edycji (#1346). */
+async function wczytajWRamce(page, ctx, patientId) {
+  const zGabinetem = await ctx.evaluate(() => window.parent.VildaShell.hasHomePatientNavigation());
   await acceptPatientInForm(ctx, patientId);
-  if (zGabinetem) {
-    await ctx.waitForFunction((pid) => window._vildaCurrentPatientId === pid, patientId, { timeout: 10000 });
-  } else {
-    await ctx.waitForSelector('#vildaLoadChoiceModal', { state: 'visible', timeout: 10000 });
-    await ctx.click(wybor === 'restore' ? '#vildaLcmRestore' : '#vildaLcmNew');
-    await ctx.waitForSelector('#vildaLoadChoiceModal', { state: 'detached', timeout: 10000 }).catch(() => {});
-  }
+  await ctx.waitForFunction((pid) => window._vildaCurrentPatientId === pid, patientId, { timeout: 10000 });
+  expect(await ctx.evaluate(() => window.VildaDataImportExport.usesHomeVisitForm())).toBe(true);
+  await expect(ctx.locator('html')).toHaveAttribute('data-docpro-visit-mode', 'browse', { timeout: 30000 });
+  await expect(ctx.locator('#vildaLoadChoiceModal')).toBeHidden();
   await page.waitForTimeout(2000);
   return zGabinetem;
 }
@@ -372,7 +367,7 @@ test.describe('panel powłoki z innym pacjentem', () => {
       await page.evaluate(() => window.VildaShell.navigate('docpro'));
       const docpro = await ramka(page, 'DocPro');
       await page.waitForTimeout(2000);
-      expect(await wczytajWRamce(page, docpro, ids.y, 'new'), 'powłoka z Gabinetem: wybór wizyty należy do Gabinetu').toBe(true);
+      expect(await wczytajWRamce(page, docpro, ids.y), 'powłoka z Gabinetem: wybór wizyty należy do Gabinetu').toBe(true);
       await expect(docpro.locator('#vildaLoadChoiceModal'), 'DocPro nie pyta „Co chcesz zrobić?”').toHaveCount(0);
       await expect(docpro.locator('#lastName'), 'DocPro wczytał Y').toHaveValue('Fikcyjna');
       expect(await docpro.evaluate(() => [window._vildaCurrentPatientId, window.VildaPanelPacjent.nieaktualny()]),
@@ -519,19 +514,27 @@ test.describe('panel powłoki z innym pacjentem', () => {
 
   test('kierunek odwrotny: DocPro z X w tle, Start wczytuje Y → DocPro i zapis z DocPro bez danych X', async ({ page }) => {
     const start = await powlokaZKontem(page);
+    // Tylko ten kierunek kończy się zapisem z DocPro. Wymaga PRO we wszystkich
+    // trzech dokumentach i nowej wizyty wybranej w Gabinecie.
+    await renewFictionalPlan(page);
+    await useSavedFixturePlan(start);
     const ids = await zalozPacjentow(start, 'nogh');
 
     await page.evaluate(() => window.VildaShell.navigate('docpro'));
     const docpro = await ramka(page, 'DocPro');
+    await useSavedFixturePlan(docpro);
     await page.waitForTimeout(2000);
-    await wczytajWRamce(page, docpro, ids.x, 'new');
+    await wczytajWRamce(page, docpro, ids.x);
     await expect(docpro.locator('#lastName')).toHaveValue('Fikcyjny');
     await oznacz(docpro, 'docpro-x');
 
     await page.locator('a.sidebar-link[href="index.html"]').click();
     const s = await ramka(page, 'Start');
     await page.waitForTimeout(1500);
-    await wczytajZListy(page, s, 'Fikcyjna Druga', 'new');
+    await useSavedFixturePlan(s);
+    await openPatientOverview(s, ids.y);
+    await openVisitAnalysis(s, 'new');
+    await expectWorkingVisit(s, ids.y, 'new');
     await expect(s.locator('#lastName')).toHaveValue('Fikcyjna');
     const przed = await rekordy(s, ids);
     await page.waitForTimeout(3000);
@@ -540,6 +543,8 @@ test.describe('panel powłoki z innym pacjentem', () => {
 
     await page.evaluate(() => window.VildaShell.navigate('docpro'));
     const d2 = await ramka(page, 'DocPro');
+    await useSavedFixturePlan(d2);
+    await expect(d2.locator('html')).toHaveAttribute('data-docpro-visit-mode', 'edit', { timeout: 30000 });
     await expect(d2.locator('#lastName'), 'DocPro pokazuje Y').toHaveValue('Fikcyjna', { timeout: 20000 });
     await page.waitForTimeout(2500);
     expect(await znacznik(d2), 'DocPro przeładowany przy pokazaniu').toBe(null);
@@ -570,9 +575,9 @@ test.describe('panel powłoki z innym pacjentem', () => {
       && window.VildaSaveStatusIndicator.getCurrentDecision().ready
       && !window.VildaDataImportExport.isMainSessionRestorePending(), null, { timeout: 30000 });
     await oznacz(docpro, 'rodzice-x-y');
-    await wczytajWRamce(page, docpro, ids.x, 'new');
+    await wczytajWRamce(page, docpro, ids.x);
     await expect(docpro.locator('#advMotherHeight')).toHaveValue('158');
-    await wczytajWRamce(page, docpro, ids.y, 'new');
+    await wczytajWRamce(page, docpro, ids.y);
     await expect(docpro.locator('#lastName')).toHaveValue('Fikcyjna');
     await page.waitForTimeout(3000); // odświeżenie paneli w tle (ping vilda:sharedLoadSeq → vildaPersistRestoreAll)
     const rodzice = await docpro.evaluate(() => [
@@ -666,7 +671,7 @@ test.describe('panel powłoki z innym pacjentem', () => {
     await page.evaluate(() => window.VildaShell.navigate('docpro'));
     const docpro = await ramka(page, 'DocPro');
     await page.waitForTimeout(2000);
-    await wczytajWRamce(page, docpro, ids.x, 'new');
+    await wczytajWRamce(page, docpro, ids.x);
     await oznacz(docpro, 'docpro-x');
 
     await page.locator('a.sidebar-link[href="index.html"]').click();
