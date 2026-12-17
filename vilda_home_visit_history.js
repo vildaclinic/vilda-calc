@@ -25,9 +25,31 @@
     const date = new Date(iso);
     return Number.isFinite(date.getTime()) ? date.toLocaleString('pl-PL', {dateStyle: 'short', timeStyle: 'short'}) : '';
   }
+  // The vault session is checked by guardView. Also pin this chart and the
+  // loaded revision, including when a confirmation lives outside History.
+  function renewalOwner(isCurrent) {
+    const form = w.lastLoadedData;
+    function context() {
+      const id = w.sessionStorage.getItem('vildaCurrentPatientId');
+      const visit = w.VildaHomeEncounter?.state(id);
+      return JSON.stringify([id, w.VildaDataImportExport?.getApplyLoadedDataSequence?.(),
+        visit?.mode, visit?.visitId, visit?.sourceSnapshotId, visit?.snapshotId, visit?.revision, visit?.date]);
+    }
+    const original = context();
+    return () => isCurrent() && w.lastLoadedData === form && context() === original;
+  }
+  // Wait for either outcome of a read or a previously issued command.
+  // Never invoke the command again. Callers still verify their own view.
+  async function afterRenewal(result, guard) {
+    try { return await result; }
+    finally {
+      const pending = guard?.pending();
+      if (pending) await pending;
+    }
+  }
   let activeDialog;
   function openDialog({id, title, applyLabel, opener, isCurrent, onClose, onApply}) {
-    if (activeDialog || !isCurrent()) return null;
+    if (activeDialog || w.VildaProAccess?.isRenewing?.() || !isCurrent()) return null;
     const doc = w.document;
     const dialog = doc.getElementById(id) || w.VildaHomeWorkspace.createDialog({
       id, titleId: id + 'Title', title, applyLabel: applyLabel || '',
@@ -41,10 +63,12 @@
     const listeners = lockListeners(w.VildaVault);
     const locked = () => close(false);
     const back = w.VildaHomeDialogHistory?.create({isOpen: () => dialog.open, requestClose: () => close()});
-    const timer = w.setInterval(() => { if (!dialog.open || !isCurrent()) close(false); }, 250);
+    const timer = w.setInterval(() => { if (!dialog.open || !guard?.pending() && !isCurrent()) close(false); }, 250);
     function close(focus = true) {
       if (activeDialog !== view) return true;
+      if (focus && guard?.pending()) return false;
       activeDialog = null;
+      guard?.dispose();
       listeners.delete(locked);
       w.clearInterval(timer);
       w.removeEventListener('pagehide', locked);
@@ -55,8 +79,10 @@
       onClose?.();
       return true;
     }
-    const view = {body, close, apply: onApply, isOpen: () => activeDialog === view && dialog.open && isCurrent()};
+    const live = () => activeDialog === view && dialog.open && isCurrent();
+    const view = {body, close, apply: onApply, pending: () => guard?.pending(), isOpen: () => !guard?.pending() && live()};
     activeDialog = view;
+    const guard = w.VildaProAccess?.guardView?.(dialog, {isCurrent: renewalOwner(live), onInvalid: locked});
     listeners.add(locked);
     w.addEventListener('pagehide', locked);
     w.VildaHomeWorkspace.fitDialog(dialog);
@@ -240,19 +266,21 @@
     let notesStatus = 'loading', monitoringStatus = 'loading', latestVisit = null;
     let documentRead = 0, monitoringRead = 0;
     function current() {
-      if (closed || !isCurrent() || w.VildaVault !== vault || !vault.isUnlocked()) return false;
+      if (closed || !host.isConnected || !isCurrent() || w.VildaVault !== vault || !vault.isUnlocked()) return false;
       try { vault.assertSyncOperationSession(token); return true; } catch (_) { return false; }
     }
     function check() {
+      if (closed || guard?.pending()) return false;
       if (current()) return true;
-      if (!closed) onBack(false);
+      onBack(false);
       return false;
     }
     const onLock = () => onBack(false);
+    const guard = w.VildaProAccess?.guardView?.(host, {isCurrent: renewalOwner(current), onInvalid: onLock});
     const scopeEvents = ['vilda:user-state-cleared', 'vilda:patient-loaded', 'vilda:session-changed'];
     const listeners = lockListeners(vault);
     listeners.add(onLock);
-    const back = w.VildaHomeDialogHistory?.create({isOpen: () => !closed, requestClose: () => onBack()});
+    const back = w.VildaHomeDialogHistory?.create({isOpen: () => !closed, requestClose: () => check() && onBack()});
     function escape(event) {
       if (event.key === 'Escape' && !detail && !doc.querySelector('dialog[open]') && check()) {
         event.preventDefault();
@@ -263,6 +291,7 @@
     function destroy() {
       if (closed) return;
       closed = true;
+      guard?.dispose();
       documentRead++; monitoringRead++;
       listeners.delete(onLock);
       bin?.close(false);
@@ -283,9 +312,9 @@
       if (!check()) return;
       const request = ++documentRead;
       notesStatus = 'loading';
-      const [documents, care] = await Promise.allSettled([
+      const [documents, care] = await afterRenewal(Promise.allSettled([
         vault.listPatientNotesForPatient(patientId), vault.listCarePlans({patientId})
-      ]);
+      ]), guard);
       if (!check() || request !== documentRead) return;
       notes = Array.isArray(documents.value) ? documents.value.filter(note => note?.patientId === patientId) : null;
       notesStatus = notes ? 'ready' : 'error';
@@ -296,7 +325,7 @@
       const request = ++monitoringRead;
       monitoringStatus = 'loading';
       try {
-        const saved = await vault.getPatientVisits(patientId);
+        const saved = await afterRenewal(vault.getPatientVisits(patientId), guard);
         if (!check()) return [];
         if (!Array.isArray(saved)) throw new Error('Invalid visit list');
         const visits = saved.filter(row => row?.patientId === patientId && row.visitId && row.payload);
@@ -358,7 +387,7 @@
       notice.setAttribute('role', 'status');
       view.body.append(element('h3', patientName), notice);
       try {
-        const groups = await vault.listTrashedVisits(patientId);
+        const groups = await afterRenewal(vault.listTrashedVisits(patientId), view);
         if (!view.isOpen()) return;
         const own = groups.filter(group => group.patientId === patientId);
         notice.textContent = issue || (own.length ? 'Każdą wizytę możesz przywrócić wraz z jej zapisanymi wersjami.' : 'Kosz wizyt tego pacjenta jest pusty.');
@@ -392,7 +421,8 @@
             view.close(false);
             let error = '';
             try {
-              if (await w.VildaHomeEncounter.restoreTrashedVisit(patientId, group, current)) return;
+              const stillOpen = () => !guard?.pending() && current();
+              if (await afterRenewal(w.VildaHomeEncounter.restoreTrashedVisit(patientId, group, stillOpen), guard)) return;
             } catch (_) { error = 'Nie udało się przywrócić wizyty. Sprawdź jej dostępność w koszu.'; }
             finally { restoring = false; }
             if (current()) openBin(opener, error);
@@ -427,6 +457,9 @@
       }
     }
     async function read() {
+      const pending = guard?.pending();
+      if (pending && !await pending) return;
+      if (!check()) return;
       host.setAttribute('aria-busy', 'true');
       message('Odczytywanie historii wizyt…');
       try {

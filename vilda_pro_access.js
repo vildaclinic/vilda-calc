@@ -84,7 +84,10 @@ async function waitForRenewal(){
 function pauseView(element){
   const doc=element.ownerDocument,style=element.style;
   const inert=element.inert,opacity=style.opacity,priority=style.getPropertyPriority('opacity');
-  const field=element.contains(doc.activeElement) ? doc.activeElement : null;
+  const active=element.contains(doc.activeElement) ? doc.activeElement : null;
+  // The tools dialog edits a draft in its own local frame.
+  const inner=active?.contentDocument;
+  const field=inner?.activeElement || active;
   const selection=field && typeof field.selectionStart==='number'
     ? [field.selectionStart,field.selectionEnd,field.selectionDirection] : null;
   style.setProperty('opacity','0','important');
@@ -96,12 +99,78 @@ function pauseView(element){
     style.setProperty('opacity',opacity,priority);
     element.inert=inert;
     if(restoreFocus && field)Promise.resolve().then(()=>{
-      if(!T() || !field.isConnected || !element.contains(field) || field.closest('[inert]') ||
-        (doc.activeElement!==doc.body && doc.activeElement!==field))return;
+      if(!T() || !field.isConnected || !element.contains(active) || active.closest('[inert]') ||
+        (doc.activeElement!==doc.body && doc.activeElement!==active))return;
+      if(inner && (active.contentDocument!==inner || field.closest('[inert]') ||
+        (inner.activeElement!==inner.body && inner.activeElement!==field)))return;
       field.focus({preventScroll:true});
-      if(selection && doc.activeElement===field)field.setSelectionRange(...selection);
+      if(selection && field.ownerDocument.activeElement===field)field.setSelectionRange(...selection);
     });
   };
+}
+// Attach to one lifetime of an already open editor. Its ownership checks
+// still decide whether the same draft can resume. Polling may see a change
+// before storage delivers the event, so both paths share the same wait.
+function guardView(element,{isCurrent,onInvalid,onResume}){
+  const doc=element.ownerDocument,scope=owner;
+  const events=['beforeinput','click','keydown','cancel','submit'];
+  let disposed=false,hold=null;
+  function dispose(){
+    if(disposed)return;
+    disposed=true;
+    doc.removeEventListener('vildaProRenewalChanged',inspect);
+    doc.removeEventListener('vildaProAccessChanged',inspect);
+    for(const name of events)element.removeEventListener(name,block,true);
+    if(hold){
+      hold.restore(false);
+      hold.finish(false);
+      hold=null;
+    }
+  }
+  function retire(){
+    if(disposed)return;
+    dispose();
+    onInvalid();
+  }
+  async function check(item){
+    try{
+      do{
+        const valid=await waitForRenewal();
+        if(disposed)return;
+        if(!valid || !current(scope))return retire();
+      }while(isRenewing());
+      if(!T() || !element.isConnected || !isCurrent())return retire();
+      if(disposed)return;
+      hold=null;
+      item.restore();
+      item.finish(true);
+      onResume?.();
+    }catch{retire();}
+  }
+  function pending(){
+    if(disposed)return null;
+    if(hold)return hold.ready;
+    if(!isRenewing())return null;
+    const item={restore:pauseView(element)};
+    item.ready=new Promise(resolve=>{item.finish=resolve;});
+    hold=item;
+    check(item);
+    return item.ready;
+  }
+  function inspect(){
+    if(!pending() && !r.VildaProAccess.hasAccess())retire();
+  }
+  function block(event){
+    if(!pending() && r.VildaProAccess.hasAccess())return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if(!hold)retire();
+  }
+  doc.addEventListener('vildaProRenewalChanged',inspect);
+  doc.addEventListener('vildaProAccessChanged',inspect);
+  for(const name of events)element.addEventListener(name,block,true);
+  pending();
+  return {pending,dispose};
 }
 function emit(){
   finishRenewal();
@@ -265,7 +334,7 @@ function display(){
 }
 M();
 r.VildaProAccess={__vildaProAccess:true,hasAccess:T,getSnapshot:$,hasCurrentPlanHint,setPlan:z,invalidateCache:q,proDisplayHint:N,getDisplayState:display,
-  isRenewing,waitForRenewal,pauseView,ensureEntitled,refreshEntitlement,verifyToken,storeEntitlementToken(token){
+  isRenewing,waitForRenewal,pauseView,guardView,ensureEntitled,refreshEntitlement,verifyToken,storeEntitlementToken(token){
     const scope=activeSession();if(!scope)return;
     if(!token || typeof token!=='string'){clearToken(scope.user,false);return;}
     if(token!==readToken(scope.user)){scope.revision++;denied=null;writeToken(scope.user,token);}

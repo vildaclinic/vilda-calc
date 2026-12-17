@@ -97,12 +97,13 @@
   function close(force) {
     const item = active;
     if (!item) return true;
-    if (!force && item.busy) return false;
+    if (!force && (item.busy || item.guard?.pending())) return false;
     if (!force && item.mode === 'visit' && dirty(item) && !w.confirm('Odrzucić zmiany w tym module?')) return false;
     active = null;
     w.clearInterval(item.timer);
     dialog.close();
     dialog.querySelector('.vhome-dialog-body').replaceChildren();
+    item.guard?.dispose();
     item.handle?.release();
     if (owned(item) && item.opener?.isConnected) item.opener.focus({ preventScroll: true });
     schedule();
@@ -166,12 +167,19 @@
     label.appendChild(control);
     return label;
   }
+  function canRender(item) {
+    if (active !== item) return false;
+    // The nutrition adapter can finish loading its tables while paused.
+    if (item.guard?.pending()) { item.refreshPending = true; return false; }
+    if (current(item)) return true;
+    close(true);
+    return false;
+  }
   function updateResult(item) {
-    if (active !== item) return;
-    if (!current(item)) { close(true); return; }
+    if (!canRender(item)) return;
     const view = item.view;
     const result = item.adapter.render(item.values, view);
-    if (!current(item)) { if (active === item) close(true); return; }
+    if (!canRender(item)) return;
     view.result.replaceChildren();
     if (result?.nodeType) view.result.appendChild(result);
     else if (typeof result?.html === 'string') {
@@ -237,7 +245,7 @@
   }
   async function apply() {
     const item = active;
-    if (!item) return;
+    if (!item || item.guard?.pending()) return;
     if (!current(item)) { close(true); return; }
     if (item.mode !== 'visit' || item.busy || !dirty(item)) return;
     if (!valid(item)) { item.view.error.textContent = 'Sprawdź dane pomiaru.'; return; }
@@ -246,15 +254,14 @@
     let applied = false;
     try { applied = await item.adapter.apply(item.values, () => active === item && owned(item) && editMode(item.id) === 'visit'); }
     catch (_) { /* Keep the current draft available when the native actor refuses. */ }
-    finally {
-      if (active === item) {
-        item.busy = false;
-        if (applied || !current(item)) close(true);
-        else {
-          item.view.error.textContent = 'Nie udało się zastosować danych. Sprawdź formularz.';
-          dialog.querySelector('.vhome-dialog-apply').disabled = false;
-        }
-      }
+    const wait = item.guard?.pending();
+    if (wait && !await wait) return;
+    if (active !== item) return;
+    item.busy = false;
+    if (applied || !current(item)) close(true);
+    else {
+      item.view.error.textContent = 'Nie udało się zastosować danych. Sprawdź formularz.';
+      dialog.querySelector('.vhome-dialog-apply').disabled = false;
     }
   }
   function mountDraft(item, title) {
@@ -333,11 +340,23 @@
       dialog.querySelector('.vhome-dialog-close').setAttribute('aria-label', 'Zamknij ' + title.toLowerCase());
       w.VildaHomeWorkspace.fitDialog(dialog);
       dialog.showModal();
+      item.guard = w.VildaProAccess?.guardView?.(dialog, {
+        isCurrent: () => current(item),
+        onInvalid: () => { if (active === item) close(true); },
+        onResume: () => {
+          if (!item.refreshPending) return;
+          item.refreshPending = false;
+          updateResult(item);
+        }
+      });
       mountDraft(item, title);
+      if (active !== item) return false;
       item.handle = w.VildaHomeDialogHistory.create({ group: item, isOpen: () => active === item,
         requestClose: () => close(false) });
       item.handle.enter();
-      item.timer = w.setInterval(() => { if (!item.busy && !current(item)) close(true); }, 250);
+      item.timer = w.setInterval(() => {
+        if (active === item && !item.busy && !item.guard?.pending() && !current(item)) close(true);
+      }, 250);
       updateResult(item);
       dialog.querySelector('.vhome-dialog-close').focus({ preventScroll: true });
       return true;
@@ -373,6 +392,10 @@
   }
   function refreshAdultCard(enabled, values) {
     if (!adultCard) return;
+    if (!enabled && w.VildaProAccess?.isRenewing?.()) {
+      adultCard.card.hidden = true;
+      return;
+    }
     const screen = adultCard.card.closest('[data-vhome-screen]')?.dataset.vhomeScreen;
     const id = w.sessionStorage.getItem('vildaCurrentPatientId');
     const encounter = id && w.VildaHomeEncounter?.state(id);
@@ -392,7 +415,9 @@
       const key = serialize([guard.identity, encounter, date]);
       if (!adultHistory || adultHistory.key !== key || !owned(adultHistory)) {
         const request = adultHistory = { key, owner: guard, pending: true };
-        guard.vault.getPatientVisits(id).then(visits => {
+        guard.vault.getPatientVisits(id).then(async visits => {
+          if (adultHistory !== request) return;
+          if (w.VildaProAccess?.isRenewing?.() && !await w.VildaProAccess.waitForRenewal()) return;
           if (adultHistory === request && owned(request)) request.data = adapter.previousAdultMeasurement(visits, {...encounter, date});
         }).catch(() => { request.failed = true; }).finally(() => {
           if (adultHistory === request) { request.pending = false; schedule(); }
@@ -412,7 +437,7 @@
   }
   function refresh() {
     frame = 0;
-    if (active && !active.busy && !current(active)) close(true);
+    if (active && !active.busy && !active.guard?.pending() && !current(active)) close(true);
     const enabled = ready();
     const deviceWidth = w.VildaHomeWorkspace.getDeviceViewportWidth();
     grid.dataset.columns = deviceWidth >= 1700 ? '4' : deviceWidth <= 600 ? '1' : '2';
@@ -526,10 +551,10 @@
       openDownSyndrome(trigger);
     }, true);
     ['input', 'change', 'vilda:data-applied', 'vilda:load-choice-applied', 'vilda:user-state-cleared', 'vilda:patient-loaded',
-      'vilda:main-session-restored', 'vilda:auth-boot-settled', 'vildaProAccessChanged', 'vilda:professional-summary-updated']
+      'vilda:main-session-restored', 'vilda:auth-boot-settled', 'vildaProRenewalChanged', 'vildaProAccessChanged', 'vilda:professional-summary-updated']
       .forEach(name => d.addEventListener(name, schedule));
     ['vilda:user-state-cleared', 'vilda:patient-loaded', 'vilda:auth-loaded'].forEach(name => {
-      d.addEventListener(name, () => { if (active && !owned(active)) close(true); });
+      d.addEventListener(name, () => { if (active && !active.guard?.pending() && !owned(active)) close(true); });
     });
     if (adultCard) {
       d.addEventListener('vilda:home-encounter-changed', schedule);
