@@ -1357,6 +1357,24 @@ Kontrakt zapisu, wersjonowanie, transport i relacje opisuje
 własne miejsce w Leczeniu i nie zastępują ostatniej zwykłej notatki na stronie
 głównej. Zamknięcie lub zmiana właściciela usuwa otwarte formularze i ich dane.
 
+### Odnowienie PRO przy otwartej karcie
+
+Powłoka i Start sprawdzają podpis niezależnie. Nowa wartość w pamięci przeglądarki
+może być widoczna przed zdarzeniem `storage`. Podczas sprawdzania następnego
+potwierdzenia `hasAccess()` blokuje działania. `isRenewing()` pozwala zachować
+zamaskowany, nieaktywny formularz tylko w sesji z dotychczasowym ważnym potwierdzeniem.
+Pierwsze logowanie, brak potwierdzenia i ogólny stan `unknown` nie wystarczają.
+`vildaProRenewalChanged` zawiadamia o weryfikacji i jej wyniku również wtedy, gdy
+plan pozostaje ten sam. `vildaProAccessChanged` nadal dotyczy zmiany dostępu.
+
+Generator, karta i jej edytory sprawdzają ponownie sesję, pacjenta i źródło danych
+przed odsłonięciem widoku. Utrata dostępu lub właściciela powoduje usunięcie
+formularza. Odczyt można ponowić, zapisu aplikacja nie powtarza. Pobranie DOCX
+przerwane w trakcie generowania pliku wymaga ponownego kliknięcia. Pusty kontener
+Przeglądu z aktualnym właścicielem wczytuje się ponownie na wybranej zakładce.
+Regresję sprawdzają `tests/unit/pro-execution.test.mjs` i
+`tests/e2e/karta-odnowienie-pro.spec.mjs`.
+
 ### Lokalny katalog ICD-10
 
 Wyszukiwanie kodu rozpoznania w Leczeniu ma odrębne warstwy:

@@ -6,6 +6,7 @@
   const d = w.document;
   let root, main, header, entryHeader, landing, overview, analysis, picker, historyHost, historyView;
   let account = null, screen = 'start', target = null, section = 'antro';
+  let resumeHeader = null;
   let resumedPatient = null, directoryReturn = null;
   let sequence = 0, selecting = false, frame = 0, pendingNote = null, pendingOfficeRecord = null;
   let rapid = null, rapidHeader, rapidDiagnosisField, entryView = 'launch';
@@ -430,9 +431,23 @@
     }
     if (view !== previous) d.dispatchEvent(new w.CustomEvent('vilda:home-screen-changed'));
   }
+  function waitingForProof() {
+    if (!account || !w.VildaProAccess?.isRenewing?.()) return false;
+    // The patient header lives outside the native card. Keep it covered
+    // until render has checked the account and selected patient again.
+    if (header && !header.hidden && !resumeHeader) resumeHeader = w.VildaProAccess.pauseView(header);
+    return true;
+  }
   function render() {
-    if (!root) return;
-    const nextAccount = access();
+    if (!root || waitingForProof()) return;
+    const previous = target;
+    renderAccount(access());
+    if (resumeHeader) {
+      resumeHeader(!header.hidden && previous === target && owns(target));
+      resumeHeader = null;
+    }
+  }
+  function renderAccount(nextAccount) {
     if (account !== nextAccount) {
       sequence++; selecting = false; pendingNote = pendingOfficeRecord = null; dismissHistory(); detach(true); clearRegistration(true); destroyPicker(); clearRapidUI(); entryView = w.location.hash === '#gabinet' && !w.frameElement ? 'office' : 'launch';
       clearDirectoryReturn(true); target = null; screen = 'start'; section = 'antro'; account = nextAccount;
@@ -1621,6 +1636,9 @@
     pendingPatientAction = null;
     if (action?.isCurrent()) w.VildaHomePatientNative.runInlineAction(action.key);
     schedule();
+  });
+  d.addEventListener('vildaProRenewalChanged', () => {
+    if (!waitingForProof()) schedule();
   });
   ['vilda:auth-boot-settled','vilda:auth-hidden','vilda:session-changed','vilda:auth-loaded','vildaProAccessChanged',
     'vilda:main-session-restored','vilda:initial-main-session-restore-settled','vilda:intake-restore-readiness','vilda:data-applied','vilda:home-patient-inline-ready',

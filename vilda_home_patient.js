@@ -236,8 +236,16 @@
   function closeInline(force) {
     if (!inline) return true;
     if (w.VildaHomePatientNative?.releaseInline?.(force) === false) return false;
-    var scope = inline; inline = null; scope.host.replaceChildren();
+    var scope = inline; inline = null; scope.observer?.disconnect(); scope.host.replaceChildren();
     return true;
+  }
+  // The host can outlive a disposed native view. Restore just an empty
+  // shell, using the existing owner, selected tab and guarded read path.
+  function recoverEmpty(scope) {
+    if (scope !== inline || scope.pending || scope.shell.childElementCount !== 0 ||
+        !scope.shell.isConnected || !ownsInline(scope, scope.patientId)) return;
+    scope.needsRead = true;
+    schedule();
   }
   function inlineIssue(scope) {
     if (!pageVisible() || !ownsInline(scope, scope.patientId)) return;
@@ -275,6 +283,9 @@
       if (!scope.readInterrupted && !scope.shell.querySelector('.vilda-auth-screen,button')) inlineIssue(scope);
     } catch (_) { if (!scope.readInterrupted) inlineIssue(scope); }
     finally {
+      // The proof may have changed before storage was delivered, leaving
+      // only the initial loading message rather than an empty shell.
+      if (inline === scope && !scope.readInterrupted && w.VildaProAccess?.isRenewing?.()) interruptRead();
       scope.pending = false;
       if (inline === scope && scope.needsRead) {
         // A hidden pane can interrupt an explicit note or plan destination.
@@ -306,6 +317,10 @@
       workspaceHeader: options.workspaceHeader === true,
       onClose: options.onClose, onAnalysis: options.onAnalysis, showError: function () { inlineIssue(this); } };
     var scope = inline;
+    if (typeof w.MutationObserver === 'function') {
+      scope.observer = new w.MutationObserver(function () { recoverEmpty(scope); });
+      scope.observer.observe(shell, { childList: true });
+    }
     scope.captureVisitBinding = function (patientId) {
       if (!ownsInline(scope, patientId)) return w.__VILDA_HOME_GABINET_PREVIEW__ === true ? {blocked:true} : null;
       return w.__VILDA_HOME_GABINET_PREVIEW__ === true ? documentationBinding(patientId) : w.VildaHomeEncounter?.captureBinding?.(patientId) || null;
@@ -793,6 +808,7 @@
   function refresh() {
     frame = 0; if (!started || !pageVisible()) return;
     subscribe(w.VildaVault);
+    if (active && w.VildaProAccess?.isRenewing?.()) return;
     var owner = ownerSnapshot(), key = JSON.stringify(owner);
     if (active && !current(active)) clearDecrypted(true);
     if (!owner) { renderPreview(); return; }
@@ -814,8 +830,25 @@
     else if (hiddenHome()) hiddenIdentity();
   }
   function checkOwner() {
+    if (active && w.VildaProAccess?.isRenewing?.()) return;
     if (active && !current(active)) clearDecrypted(true);
     schedule();
+  }
+  function renewalChanged() {
+    if (w.VildaProAccess.isRenewing()) {
+      if (card.hasAttribute('aria-busy')) refreshRequested = true;
+      interruptRead();
+      return;
+    }
+    if (inline) recoverEmpty(inline);
+    checkOwner();
+  }
+  function interruptRead() {
+    if (inline?.pending) {
+      inline.readInterrupted = true;
+      inline.readSeq = (inline.readSeq || 0) + 1;
+      inline.needsRead = true;
+    }
   }
   function storageChanged(event) {
     if (event.key !== 'vildaCurrentPatientId' && event.key !== null) return;
@@ -829,11 +862,7 @@
     // Retire in-flight reads without discarding a same-owner draft or dialog.
     readGeneration++; identityReadGeneration++; refreshRequested = true;
     if (hiddenHome()) hiddenIdentity();
-    if (inline?.pending) {
-      inline.readInterrupted = true;
-      inline.readSeq = (inline.readSeq || 0) + 1;
-      inline.needsRead = true;
-    }
+    interruptRead();
   }
   function unbindFrame() {
     shellParent?.removeEventListener('storage', storageChanged);
@@ -888,6 +917,7 @@
     }); });
     // Native Clear is dispatched on window, not always on document.
     w.addEventListener('vilda:user-state-cleared', function () { clearDecrypted(); schedule(); });
+    d.addEventListener('vildaProRenewalChanged', renewalChanged);
     ['vilda:auth-boot-settled', 'vilda:auth-hidden', 'vilda:main-session-restored', 'vilda:initial-main-session-restore-settled',
       'vilda:state-restored', 'vildaProAccessChanged', 'vilda:sync-merged', 'vilda:clcr-results-changed'].forEach(function (name) { d.addEventListener(name, requestRead); });
     d.addEventListener('vilda:patient-profile-changed', function (event) { refreshPresentation(event.detail?.patientId); });
