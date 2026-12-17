@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.821';
+const SW_VERSION = '1.1.822';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -5143,6 +5143,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_shell.js?v=123',
   '/vilda_shell.js?v=124',
   '/vilda_shell.js?v=125',
+  '/vilda_shell.js?v=126',
   '/vilda_shell.css',
   '/vilda_shell.css?v=1',
   '/vilda_shell.css?v=2',
@@ -5830,6 +5831,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_data_import_export.js?v=163',
   '/vilda_data_import_export.js?v=164',
   '/vilda_data_import_export.js?v=165',
+  '/vilda_data_import_export.js?v=166',
   '/vilda_baseline_pacjenta.js?v=1',
   '/vilda_baseline_pacjenta.js?v=2',
   '/vilda_baseline_pacjenta.js?v=3',
@@ -6453,6 +6455,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_advanced_growth.js?v=85',
   '/vilda_advanced_growth.js?v=86',
   '/vilda_advanced_growth.js?v=87',
+  '/vilda_advanced_growth.js?v=88',
   '/vilda_adv_history_collapse.js?v=1',
   '/vilda_adv_history_collapse.js?v=2',
   '/vilda_adv_history_collapse.js?v=3',
