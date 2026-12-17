@@ -6360,3 +6360,12 @@ i `guardFirstVisitGrowth` w `vilda_data_import_export.js` oraz wywołania w `vil
 Korzystają z istniejącego modelu obliczeń i warunku aktualności wizyty sprawdzanego
 przed zapisem. Nie wymagają generatora ani przebudowy sejfu. Test integracji z sejfem
 w `tests/unit/patient-profile-vault.test.mjs` sprawdza kolejność kontroli po ochronie historii.
+
+### Aktualizacja po logowaniu i zgoda okien (2026-12-17)
+
+Źródłami bez oddzielnego generatora są `ios26-ui.js` (obserwacja instalacji
+w `On`, sterowanie banerem i kontrola przeładowania), `inline_ustawienia_07.js`
+(stan przycisku i opis w Ustawieniach) oraz `service-worker-kalorii.js`
+(`checkUpdateWindows`, kontrola ważności odpowiedzi). Protokół i ograniczenia
+opisano w `docs/ARCHITECTURE.md`. Próby z rzeczywistym workerem są m.in. w
+`tests/e2e/pwa-update-login.spec.mjs` i `tests/e2e/baner-aktualizacji-bramka.spec.mjs`.

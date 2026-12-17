@@ -191,7 +191,7 @@ test('brak odpowiedzi drugiej karty wstrzymuje aktualizację bez pętli, a ponow
   await przycisk.click();
   await expect(baner(page)).toContainText('Aktualizacja wstrzymana', { timeout: 15_000 });
   expect(await druga.evaluate(() => window.pominietoOdpowiedz)).toBe(true);
-  await expect(baner(page)).toContainText('gotowości wszystkich okien');
+  await expect(baner(page)).toContainText('gotowości wszystkich okien na czas');
   await expect(baner(page)).toContainText('1.0.0-e2e');
   await expect(baner(page)).toContainText('5.0.0-e2e');
   await expect(przycisk).toHaveText('Spróbuj ponownie');
@@ -224,4 +224,75 @@ test('brak odpowiedzi drugiej karty wstrzymuje aktualizację bez pętli, a ponow
   // Daj aplikacji czas na asynchroniczny odczyt numeru od kontrolera.
   await page.waitForTimeout(2500);
   await expect(potwierdzenie).toHaveCount(0);
+});
+
+test('zgoda jednego okna wygasa, jeśli otwarto kartę pacjenta przed odpowiedzią drugiego', async ({ page, context }) => {
+  test.setTimeout(150_000);
+  await zaakceptujRegulamin(context);
+  await szybkiSw(context);
+  const druga = await context.newPage();
+  // Zatrzymaj tylko pierwszą odpowiedź na właściwą aktywację. Zwykłe
+  // odpytywanie przez kontrolera oraz końcowa kontrola działają bez zmian.
+  await druga.addInitScript(() => {
+    if (window !== window.top) return;
+    const kanal = new BroadcastChannel('test-zmiana-przy-aktywacji');
+    const otwarto = new Promise(resolve => { kanal.onmessage = resolve; });
+    navigator.serviceWorker.addEventListener('message', event => {
+      if (event.data?.type !== 'VILDA_UPDATE_IDLE' || event.source?.state !== 'installed' ||
+          window.wyslanoPoOtwarciu) return;
+      event.stopImmediatePropagation();
+      otwarto.then(() => {
+        kanal.close();
+        window.wyslanoPoOtwarciu = window.VildaServiceWorkerClientLifecycle.canReloadForUpdate();
+        event.ports[0].postMessage(window.wyslanoPoOtwarciu);
+      });
+    }, true);
+  });
+  await page.goto('/index.html');
+  await page.getByRole('button', { name: 'Korzystaj bez logowania', exact: true }).click();
+  await expect.poll(() => maKontrolera(page), { timeout: 60_000 }).toBe(true);
+  await druga.goto('/kontakt.html');
+  await expect.poll(() => maKontrolera(druga), { timeout: 60_000 }).toBe(true);
+  await page.bringToFront();
+  await wdrozNowaWersje(page, '6.0.0-e2e');
+  const przycisk = baner(page).locator('#sw-refresh');
+  await expect(przycisk).toHaveText('Aktualizuj', { timeout: 30_000 });
+  const start = await page.evaluate(() => {
+    // Nie zakładamy, że odebranie zapytania oznacza już wysłanie odpowiedzi.
+    // Obserwujemy pierwszy port aktywacji i przekazujemy faktyczną decyzję
+    // aplikacji. Dopiero po wysłaniu „tak” zmieniamy stan pierwszego okna.
+    navigator.serviceWorker.addEventListener('message', event => {
+      if (event.data?.type !== 'VILDA_UPDATE_IDLE' || event.source?.state !== 'installed') return;
+      window.pytaniaPrzyAktywacji = (window.pytaniaPrzyAktywacji || 0) + 1;
+      if (window.pytaniaPrzyAktywacji !== 1) return;
+      const port = event.ports[0];
+      const wyslij = port.postMessage.bind(port);
+      port.postMessage = odpowiedz => {
+        wyslij(odpowiedz);
+        if (odpowiedz !== true) return;
+        sessionStorage.setItem('vildaCurrentPatientId', 'fikcyjna-karta-w-trakcie-aktywacji');
+        const kanal = new BroadcastChannel('test-zmiana-przy-aktywacji');
+        kanal.postMessage(true);
+        kanal.close();
+      };
+    }, true);
+    return performance.timeOrigin;
+  });
+  await przycisk.click();
+  await expect.poll(() => page.evaluate(() => window.pytaniaPrzyAktywacji), { timeout: 10_000 }).toBe(2);
+  expect(await druga.evaluate(() => window.wyslanoPoOtwarciu)).toBe(true);
+  await expect.poll(() => stanBramki(page).then(s => s.powody)).toContain('praca');
+  expect(await page.evaluate(async () => ({
+    start: performance.timeOrigin, karta: sessionStorage.getItem('vildaCurrentPatientId'),
+    oczekuje: (await navigator.serviceWorker.getRegistration()).waiting?.state,
+    kontroler: navigator.serviceWorker.controller?.scriptURL,
+  }))).toEqual({start, karta: 'fikcyjna-karta-w-trakcie-aktywacji', oczekuje: 'installed',
+    kontroler: expect.stringContaining('?wersja=1.0.0-e2e')});
+
+  // Oba okna pozostają otwarte. Po zamknięciu karty można świadomie ponowić próbę.
+  await page.evaluate(() => sessionStorage.removeItem('vildaCurrentPatientId'));
+  await expect(przycisk).toBeEnabled({ timeout: 30_000 });
+  await Promise.all([page.waitForEvent('load', { timeout: 60_000 }), przycisk.click()]);
+  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.scriptURL))
+    .toContain('?wersja=6.0.0-e2e');
 });

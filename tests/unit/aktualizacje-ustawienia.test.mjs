@@ -381,7 +381,7 @@ describe('P-AKTUALIZACJE-USTAWIENIA: sekcja „Aktualizacje aplikacji”', () =>
     const czeka = worker('1.0.1');
     const o = okno({ reg: rejestracja({ waiting: czeka }), top });
     const api = await start(o);
-    expect(widok(o)).toMatchObject({ stan: 'wstrzymana', chip: 'Nowa wersja', ikona: ['pauza'], tytul: 'Nowa wersja 1.0.1 jest gotowa',
+    expect(widok(o)).toMatchObject({ stan: 'wstrzymana', chip: 'Nowa wersja', ikona: ['pauza'], tytul: 'Aktualizacja 1.0.1 wstrzymana',
       opis: 'Zaktualizujesz ją po zakończeniu synchronizacji. Ponowne uruchomienie teraz przerwałoby pobieranie danych.',
       sprawdz: null, zastosuj: { aktywny: false } });
     await api.zastosuj();
@@ -389,6 +389,18 @@ describe('P-AKTUALIZACJE-USTAWIENIA: sekcja „Aktualizacje aplikacji”', () =>
     powody = ['logowanie'];
     await vi.advanceTimersByTimeAsync(1000);
     expect(widok(o).opis).toBe('Zaktualizujesz ją po zalogowaniu.');
+    for (const [powod, opis] of [
+      ['wczytywanie', /Trwa wczytywanie/],
+      ['sprawdzanie-okien', /Sprawdzam/],
+      ['limit-czasu', /nie odpowiedziało na czas/],
+      ['brak-odpowiedzi', /Brak odpowiedzi podczas sprawdzania/],
+      ['inne-okno', /Sprawdź pozostałe karty/],
+    ]) {
+      powody = [powod];
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(widok(o)).toMatchObject({ stan: 'wstrzymana', opis: expect.stringMatching(opis), zastosuj: { aktywny: false } });
+      expect(widok(o).tytul).not.toContain('jest gotowa');
+    }
     powody = ['cos-nowego'];
     await vi.advanceTimersByTimeAsync(1000);
     expect(widok(o).opis).toBe('Zaktualizujesz ją, gdy skończy się trwająca operacja.');
@@ -502,7 +514,7 @@ describe('P-AKTUALIZACJE-USTAWIENIA: sekcja „Aktualizacje aplikacji”', () =>
     await vi.advanceTimersByTimeAsync(1000);
     expect(widok(o)).toMatchObject({
       stan: 'gotowa', tytul: 'Aktualizacja wstrzymana', wersja: '1.0.0',
-      opis: 'Nowa wersja 1.0.1 jest gotowa. Sprawdź pozostałe okna aplikacji.',
+      opis: 'Pobrano aktualizację 1.0.1. Sprawdź pozostałe okna aplikacji.',
       zastosuj: { tekst: 'Spróbuj ponownie', aktywny: true },
     });
     expect(lc.requestAppUpdate).toHaveBeenCalledTimes(1);
