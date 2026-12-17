@@ -1,0 +1,74 @@
+{
+  "vilda_sync.js": {
+    "baseSHA256": "40085a55f741630d651b6ed4972c0613bf78c43ccc6ebf53b644e593e2f8d37e",
+    "integratedSHA256": "9ad859571464f568e4cc8f2c4fc9cd70e632a2775001d1f1e0e798047a31f02b",
+    "changes": [
+      {
+        "offset": 24251,
+        "before": "async function EpochOperation(operation, canPoll) {",
+        "after": "// A background read must still be allowed after waiting for a lock, network\n// response or decryption. Keep the original vault and epoch checks intact.\nfunction backgroundPullSession(check, current) {\n  if (typeof current !== 'function') return check;\n  return function (ignoreEpoch) {\n    check(ignoreEpoch);\n    if (!current()) throw Bpw_przerwane();\n  };\n}\nasync function EpochOperation(operation, canPoll, current) {"
+      },
+      {
+        "offset": 24411,
+        "before": "  var slotId,observe=operation==='pull'",
+        "after": "  if (operation === 'pull') session = backgroundPullSession(session, current);\n  var slotId,observe=operation==='pull'"
+      },
+      {
+        "offset": 55746,
+        "before": "    PatientClinicalRequireLegacy(\"sync-pull\");\n    check = check || LegacySyncSession();",
+        "after": "    PatientClinicalRequireLegacy(\"sync-pull\");\n    check = backgroundPullSession(check || LegacySyncSession(), options?.automaticPullCurrent);"
+      },
+      {
+        "offset": 130675,
+        "before": "var secure = EpochOperation('pull');",
+        "after": "var secure = EpochOperation('pull', undefined, t?.automaticPullCurrent);"
+      },
+      {
+        "offset": 174439,
+        "before": "return EpochOperation('pull',options.personalEpochPoll);",
+        "after": "return EpochOperation('pull',options.personalEpochPoll,options.automaticPullCurrent);"
+      }
+    ]
+  },
+  "vilda_sync_integration.js": {
+    "baseSHA256": "1d6df999e4b16de722f648b883ce2902aec84c5396bcd47e83619f0048eef3a2",
+    "integratedSHA256": "de6e37df50f1ad78a29b3f83ecd6d4cd45dcc53be3e62a384d1209d56f6dc9c2",
+    "changes": [
+      {
+        "offset": 17997,
+        "before": "function mt(t){try{n.localStorage",
+        "after": "function mt(t){if(!t)backgroundPullGeneration++;try{n.localStorage"
+      },
+      {
+        "offset": 34993,
+        "before": "function pollEpochPatients(state) {",
+        "after": "// An off/on cycle must not revive a pending read. A private vault can\n// continue locally with sync off. Cloud-only and temporary vaults have\n// their own lifecycle, as do explicit downloads on a new device.\nvar backgroundPullGeneration = 0;\nfunction backgroundPull(sync, poll) {\n  try {\n    var vault = s();\n    var options = poll ? {personalEpochPoll:poll} : {};\n    if (vault.isEphemeralMode?.() || vault.isCloudOnlyMode?.()) {\n      return poll ? sync.syncPull(options) : sync.syncPull();\n    }\n    var generation = backgroundPullGeneration;\n    var current = DirectDeltaSession(vault);\n    options.automaticPullCurrent = function () {\n      return generation === backgroundPullGeneration && f() && writeSessionIsCurrent(current);\n    };\n    return sync.syncPull(options);\n  } catch (error) { return Promise.reject(error); }\n}\nfunction pollEpochPatients(state) {"
+      },
+      {
+        "offset": 35419,
+        "before": "return sync.syncPull({personalEpochPoll:function () { return epochCanPoll(state); }});",
+        "after": "return backgroundPull(sync,function () { return epochCanPoll(state); });"
+      },
+      {
+        "offset": 37198,
+        "before": "  n.addEventListener('storage',function (event) {",
+        "after": "  n.addEventListener('storage',function (event) {\n    if (event.key === x && event.newValue !== 'true' || event.key === null) backgroundPullGeneration++;"
+      },
+      {
+        "offset": 38114,
+        "before": "Promise.resolve(r.syncPull()).catch",
+        "after": "Promise.resolve(backgroundPull(r)).catch"
+      },
+      {
+        "offset": 38611,
+        "before": "Promise.resolve(r.syncPull()).catch",
+        "after": "Promise.resolve(backgroundPull(r)).catch"
+      },
+      {
+        "offset": 38981,
+        "before": "Promise.resolve(t.syncPull()).catch",
+        "after": "Promise.resolve(backgroundPull(t)).catch"
+      }
+    ]
+  }
+}

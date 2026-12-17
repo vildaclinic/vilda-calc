@@ -245,9 +245,19 @@ async function EpochLegacyRejected(url, origin) {
 function EpochRepair() {
   return u('Użyj aktualnego kodu odzyskiwania lub sparuj urządzenie ponownie.', 'REPAIR_REQUIRED');
 }
-async function EpochOperation(operation, canPoll) {
+// A background read must still be allowed after waiting for a lock, network
+// response or decryption. Keep the original vault and epoch checks intact.
+function backgroundPullSession(check, current) {
+  if (typeof current !== 'function') return check;
+  return function (ignoreEpoch) {
+    check(ignoreEpoch);
+    if (!current()) throw Bpw_przerwane();
+  };
+}
+async function EpochOperation(operation, canPoll, current) {
   PatientClinicalRequireLegacy('sync-' + operation);
   var vault = I(), session = LegacySyncSession(false);
+  if (operation === 'pull') session = backgroundPullSession(session, current);
   var slotId,observe=operation==='pull'&&o.VildaSyncIntegration?.beginPullDiagnostic?.(session);
   // The start is observable before the Web Lock. Keep each write paired with
   // its own outcome without adding session information to serialized events.
@@ -679,7 +689,7 @@ function CareSyncReplayDone(ticket, succeeded) {
 function Y(options, check, slotId) {
   try {
     PatientClinicalRequireLegacy("sync-pull");
-    check = check || LegacySyncSession();
+    check = backgroundPullSession(check || LegacySyncSession(), options?.automaticPullCurrent);
     check();
   } catch (error) { return Promise.reject(error); }
   async function pull() {
@@ -1974,7 +1984,7 @@ function Bdz_B(t, e, a, r) {
    CareSyncReplayDone wykonane) czeka na drenaz tego pobrania; kopia wyniku z polem drain (wynik legacy albo brak: null). */
 function Bdz_syncPull(t) {
   if (EpochRequired()) {
-    var secure = EpochOperation('pull');
+    var secure = EpochOperation('pull', undefined, t?.automaticPullCurrent);
     return t && t.czekajNaDrenaz === true ? secure.then(function (value) { return Object.assign({},value,{drain:null}); }) : secure;
   }
   var p = Y(t);
@@ -2620,7 +2630,7 @@ function TLibPullCycle ( options ) {
   if (typeof options?.personalEpochPoll === 'function') {
     return WorkspaceSyncPrepared('sync-pull').then(function (context) {
       WorkspaceSyncCheck(context.vault,context.owner,context.generation);
-      if (context.mode === 'legacy' && EpochRequired() && options.personalEpochPoll()) return EpochOperation('pull',options.personalEpochPoll);
+      if (context.mode === 'legacy' && EpochRequired() && options.personalEpochPoll()) return EpochOperation('pull',options.personalEpochPoll,options.automaticPullCurrent);
     });
   }
   TLibAutomatic(); return WorkspaceSyncDispatch("pull", true, function () { return Bdz_syncPull(options); });

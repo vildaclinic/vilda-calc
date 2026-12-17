@@ -36,6 +36,32 @@ describe('odbiór osobistej kartoteki V4',()=>{
   beforeEach(()=>{vi.useFakeTimers();vi.setSystemTime(start);});
   afterEach(()=>vi.useRealTimers());
 
+  it.each(['settings','storage','lock'])('po wyłączeniu nie wznawia dawnego odczytu (%s)',async source=>{
+    const f=fixture();
+    await advance(5000);
+    const old=f.receive.mock.calls[0][0].automaticPullCurrent;
+    expect(old()).toBe(true);
+    if(source==='settings'){
+      f.win.VildaSyncIntegration.setSyncEnabled(false);
+      expect(old()).toBe(false);
+      f.win.VildaSyncIntegration.setSyncEnabled(true);
+    } else if(source==='storage'){
+      const key='vilda-sync-enabled-v1';
+      f.store.set(key,'false');
+      expect(old()).toBe(false);
+      f.store.set(key,'true');
+      f.win.emit('storage',{key,newValue:'false'});
+      f.win.emit('storage',{key,newValue:'true'});
+    } else {
+      f.hooks.emit('lock');
+      f.hooks.emit('unlock');
+    }
+    expect(old()).toBe(false);
+    await advance(10000);
+    expect(f.receive.mock.calls.length).toBeGreaterThan(1);
+    expect(f.receive.mock.calls.at(-1)[0].automaticPullCurrent()).toBe(true);
+  });
+
   it.each(['local','cloud-only','ephemeral'])('co 5 s, po dwóch minutach bez czynności co 20 s (%s)',async mode=>{
     const f=fixture({mode});
     await advance(155000);

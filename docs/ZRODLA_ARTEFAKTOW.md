@@ -6317,3 +6317,29 @@ osoby. Ponowny odczyt stosuje zwykłe kontrole właściciela i aktualnego
 formularza. Nie wywołuje zapisu wizyty ani przypisania osoby. Sprawdzają to
 `tests/unit/save-status-current-decision.test.mjs` i
 `tests/e2e/home-gabinet-formularz-bez-karty.spec.mjs`.
+
+### Wyłączenie synchronizacji w trakcie odczytu w tle
+
+Warstwa `tests/fixtures/sync-disable-source-delta.json` odtwarza oba pliki
+od wydania `d98d8cbdcc94c811b263c7f7e9476ad7b1e7f68c`. Dla każdego pliku
+wejściem jest treść UTF-8 z `git show d98d8cbd:<plik>`. Funkcja `transformSource`
+z `tools/source-byte-delta.mjs` przyjmuje tę treść, kierunek `false` i wpis
+z warstwy. Kierunek `true` przywraca poprzednie wydanie. Oba kierunki
+sprawdza `tests/unit/sync-disable-source-delta.test.mjs`. Poprzednie warstwy
+i granicę fragmentu klinicznego nadal weryfikuje
+`node tools/check_clinical_workspace_sync_boundary.mjs`.
+
+W `vilda_sync_integration.js` pobranie w tle na komputerze prywatnym
+zapamiętuje sesję i numer generacji przełącznika. Wyłączenie z Ustawień
+lub innego okna unieważnia tę generację. Odczyt ponownie sprawdza też
+bieżącą wartość przełącznika, zanim zdarzenie storage dotrze do okna.
+W `vilda_sync.js` zabezpieczenie uzupełnia dotychczasową kontrolę sesji
+podczas odczytu pełnej kopii oraz w osobistym protokole V4.
+Nie zmienia ręcznego pobierania, pierwszego pobierania na nowym urządzeniu,
+trybu chmurowego, tymczasowego ani reguł wysyłki. Nie cofa operacji scalania,
+której wykonanie w sejfie już się rozpoczęło.
+
+Próba regresji po błędzie HTTP 503 odkłada pobieranie, wznawia je powrotem
+do okna, zatrzymuje odpowiedź na status albo zaszyfrowaną kopię i wyłącza
+synchronizację w ramce. Po zwolnieniu odpowiedzi sejf pozostaje pusty.
+Test sprawdza też zwolnienie blokady pobierania i tożsamość użytkownika.
