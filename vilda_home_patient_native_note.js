@@ -77,8 +77,24 @@
       try { if (typeof afterCleanup === 'function') afterCleanup(); }
       finally { notifyDisposed(reason); }
     }
+    // The native note is mounted outside the card. Only an existing editor
+    // may wait for its parent. Writes still require current(view).
+    function pauseForRenewal() {
+      if (active?.root?.isConnected && !active.resume) active.resume = w.VildaProAccess.pauseView(active.root);
+    }
+    function waiting(view) {
+      return view === active && view.root?.isConnected && ownerCurrent(view.owner) && options.waitForRenewal?.();
+    }
+    function resumeAfterRenewal() {
+      if (!active?.resume) return;
+      if (!current(active) || !active.root?.isConnected) { finish(active, 'owner-changed'); return; }
+      active.resume();
+      active.resume = null;
+      syncCloseButton(active);
+    }
     function requestCloseView(view) {
       if (!view || view.disposed) return true;
+      if (waiting(view)) return false;
       if (!current(view)) { finish(view, 'owner-changed'); return true; }
       if (!view.root) { finish(view, 'pending-cancelled'); return true; }
       var cancel = view.nativeCancel;
@@ -166,7 +182,7 @@
       if (typeof w.MutationObserver !== 'function') return;
       view.observer = new w.MutationObserver(function () {
         if (view.disposed) return;
-        if (!current(view)) { finish(view, 'owner-changed'); return; }
+        if (!current(view)) { if (!waiting(view)) finish(view, 'owner-changed'); return; }
         if (view.root && !view.root.isConnected && !view.awaiting) { finish(view, 'native-closed'); return; }
         if (view.root) syncCloseButton(view);
       });
@@ -234,9 +250,11 @@
     }
     return Object.freeze({
       open: open,
+      pauseForRenewal: pauseForRenewal,
+      resumeAfterRenewal: resumeAfterRenewal,
       destroy: function () { if (destroyed) return; destroyed = true; if (active) finish(active, 'destroyed'); },
       isEditing: function () {
-        if (active && !current(active)) finish(active, 'owner-changed');
+        if (active && !current(active) && !waiting(active)) finish(active, 'owner-changed');
         return !!(active && !active.disposed && (active.awaiting || active.root?.isConnected));
       },
       requestClose: function () { return requestCloseView(active); }

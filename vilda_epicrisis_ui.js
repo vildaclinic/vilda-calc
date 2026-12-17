@@ -20,13 +20,15 @@ function accountOf(win) {
     && !win.VildaGuestMode && !win.VildaAuthUI?.isGuestMode?.()
     && vault.getCurrentUser()?.userId === user && vault.assertSyncOperationSession(token) === true };
 }
-function formKey(id) {
-  const api = s.VildaDataImportExport, panel = s.VildaPanelPacjent;
+function formContext() {
   // The dialog itself covers the form. Ask Gabinet about the underlying
   // card, not the general selector for an unobstructed Save action.
-  const context = s.VildaHomeGabinet?.getVisibleFormContext?.();
+  return s.VildaHomeGabinet?.getVisibleFormContext?.();
+}
+function formKey(id) {
+  const api = s.VildaDataImportExport, panel = s.VildaPanelPacjent;
   if (patientId() !== id || panel?.nieaktualny() || panel && panel.wlasciciel() !== id
-      || context === 'preparing' || context === 'separate' || s.VildaSaveStatusIndicator?.getUnboundForm?.()
+      || s.VildaSaveStatusIndicator?.getUnboundForm?.()
       || s.__vildaPersistRestoring || s.__vildaLustroWpis || s.VildaPersistence?.isClearInProgress?.()
       || api && !api.getSaveReadiness().ready) return null;
 
@@ -39,7 +41,7 @@ function formKey(id) {
       || id && !visit && loaded?.visit?.visitId) return null;
   // An unassigned measurement can have no visit yet. Do not equate it with
   // another anonymous form, even when the displayed names happen to match.
-  return JSON.stringify([context, visit, loaded?.visit?.visitId, selected?.mode, selected?.snapshotId, selected?.revision,
+  return JSON.stringify([visit, loaded?.visit?.visitId, selected?.mode, selected?.snapshotId, selected?.revision,
     selected?.date, selected?.openedAtISO, api?.getApplyLoadedDataSequence(), s.VildaDobAge?.readMeasuredAtISO?.(),
     ...['firstName','lastName','sex','dobInput','age','ageMonths','ageWeeks','height','weight'].map(
       key => document.getElementById(key)?.value)]);
@@ -52,13 +54,17 @@ function captureForm() {
     const context = shell && shell.getPatientContextToken();
     // Only check the panel generation (including A -> B -> A). Never invoke
     // a save or acquire an editable consultation for a document preview.
-    const ticket = panel?.captureWriteAuthority(), key = formKey(id), loaded = s.lastLoadedData;
-    if (!account || host?.user !== account.user || !key || panel && !ticket) return null;
-    return () => account.current() && host.current()
+    const ticket = panel?.captureWriteAuthority(), screen = formContext(), key = formKey(id), loaded = s.lastLoadedData;
+    if (!account || host?.user !== account.user || !key || panel && !ticket
+        || screen === 'preparing' || screen === 'separate') return null;
+    const sameSource = () => account.current() && host.current()
       && (!shell || shell === s.parent.VildaShell && shell.isPatientDocumentsSourceCurrent(s)
         && context === shell.getPatientContextToken())
       && panel === s.VildaPanelPacjent && (!panel || panel.isWriteAuthorityCurrent(ticket))
       && loaded === s.lastLoadedData && key === formKey(id);
+    // Gabinet may report "preparing" while PRO is rechecked. Only the hidden
+    // dialog can wait for that check. Every action still needs the same screen.
+    return { sameSource, current: () => sameSource() && screen === formContext() };
   } catch (_) { return null; }
 }
 function currentWizard(control) {
@@ -67,7 +73,25 @@ function currentWizard(control) {
   // reopened wizard, even for the same person and visit.
   if (!item || control && !item.overlay.contains(control)) return false;
   try {
-    if (item.overlay.isConnected && epicrisisAccess() && item.current() && item === y) return true;
+    if (item.overlay.isConnected && epicrisisAccess() && item.form.current() && item === y) {
+      if (item.resume) {
+        const resume = item.resume;
+        item.resume = null;
+        resume();
+      }
+      return true;
+    }
+    if (item.overlay.isConnected && s.VildaProAccess?.isRenewing?.() === true && item.form.sameSource() && item === y) {
+      if (!item.resume) {
+        item.resume = s.VildaProAccess.pauseView(item.overlay);
+        // A pending export must not download automatically on renewal. Keep
+        // the edited result intact and let the doctor start a fresh request.
+        const button = item.download?.button;
+        item.download = null;
+        if (button) { button.textContent = 'Pobierz .docx'; button.disabled = false; }
+      }
+      return false;
+    }
   } catch (_) { /* Lost access to the original form. */ }
   if (item === y) ae();
   return false;
@@ -105,9 +129,9 @@ function restorePrefill() {
 }
 function openWizard() {
   if (y) return false;
-  const current = captureForm();
+  const form = captureForm();
   try {
-    if (current?.()) {
+    if (form?.current()) {
       if (prefill && (prefill.id !== patientId() || !prefill.account.current())) prefill = null;
       // In Gabinet, use the displayed visit, which may be an older
       // revision. Never substitute the newest visit from the vault.
@@ -118,7 +142,7 @@ function openWizard() {
         if (payload && (!payload.patientId || payload.patientId === id)
             && (!payload.visit?.patientId || payload.visit.patientId === id)) fillPrefill(seed, payload);
       }
-      y = { current, step: 1, pd: Te(), answers: {}, result: null, profile: 'growth',
+      y = { form, step: 1, pd: Te(), answers: {}, result: null, profile: 'growth',
         overflow: document.body.style.overflow };
       return seed;
     }
@@ -168,7 +192,7 @@ for (const type of ['vilda:explicit-form-load', 'vilda:state-restored', 'vilda:m
   document.addEventListener(type, closeWizard);
 }
 for (const type of ['vilda:patient-context-changed', 'vilda:home-encounter-changed', 'vilda:session-changed',
-  'vilda:auth-state-settled', 'vilda:unbound-form-changed', 'vildaProAccessChanged', 'visibilitychange']) {
+  'vilda:auth-state-settled', 'vilda:unbound-form-changed', 'vildaProAccessChanged', 'vildaProRenewalChanged', 'visibilitychange']) {
   document.addEventListener(type, checkWizard);
 }
 s.addEventListener('storage', checkWizard);
@@ -204,13 +228,48 @@ function We(complete) {
   s.document.head.appendChild(local);
 }
 function Ue(e){return(e||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}function Re(e){var t=(e||"").split(/\r?\n/),i=t.map(function(o){if(!o.trim())return'<w:p><w:pPr><w:spacing w:after="120"/></w:pPr></w:p>';var n=/^[A-ZŁŚŻŹĆŃÓĄĘ][A-ZŁŚŻŹĆŃÓĄĘ\s]{2,}:/.test(o),a=n?'<w:rPr><w:b/><w:sz w:val="22"/><w:lang w:val="pl-PL"/></w:rPr>':'<w:rPr><w:sz w:val="22"/><w:lang w:val="pl-PL"/></w:rPr>',l=n?'<w:pPr><w:spacing w:before="160" w:after="40"/></w:pPr>':'<w:pPr><w:spacing w:after="0" w:line="320" w:lineRule="auto"/></w:pPr>';return"<w:p>"+l+"<w:r>"+a+'<w:t xml:space="preserve">'+Ue(o)+"</w:t></w:r></w:p>"}).join("");return'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="280"/></w:pPr><w:r><w:rPr><w:b/><w:sz w:val="28"/><w:lang w:val="pl-PL"/></w:rPr><w:t>Epikryza</w:t></w:r></w:p>'+i+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1418" w:right="1134" w:bottom="1418" w:left="1701" w:header="709" w:footer="709" w:gutter="0"/></w:sectPr></w:body></w:document>'}
-function Ve(e,t){
-  We(function(i,o){
-    if (!currentWizard(t)) return;
-    if(i||!o){alert(`Nie uda\u0142o si\u0119 za\u0142adowa\u0107 biblioteki do generowania .docx.
-Sprawd\u017A po\u0142\u0105czenie z internetem lub skopiuj tekst r\u0119cznie.`),t.textContent="Pobierz .docx",t.disabled=!1;return}try{var n=new o;n.file("[Content_Types].xml",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'),n.file("_rels/.rels",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'),n.file("word/_rels/document.xml.rels",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>'),n.file("word/document.xml",Re(e)),n.generateAsync({type:"blob",mimeType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",compression:"DEFLATE",compressionOptions:{level:6}}).then(function(a){
-    if (!currentWizard(t)) return;
-    var l=function(){var q=new Date();return new Date(q.getTime()-q.getTimezoneOffset()*6e4).toISOString().slice(0,10)}(),v="epikryza_"+l+".docx",d=(s.URL||s.webkitURL).createObjectURL(a),m=s.document.createElement("a");m.href=d,m.download=v,s.document.body.appendChild(m),m.click(),setTimeout(function(){try{(s.URL||s.webkitURL).revokeObjectURL(d)}catch{}try{m.parentNode&&m.parentNode.removeChild(m)}catch{}},200),t.textContent="Pobrano \u2713",t.disabled=!1,setTimeout(function(){t.textContent="Pobierz .docx"},3e3)}).catch(function(a){if(!currentWizard(t))return;alert("B\u0142\u0105d eksportu: "+(a.message||String(a))),t.textContent="Pobierz .docx",t.disabled=!1})}catch(a){if(!currentWizard(t))return;alert("B\u0142\u0105d eksportu: "+(a.message||String(a))),t.textContent="Pobierz .docx",t.disabled=!1}})}
+function Ve(text, button) {
+  const request = y.download = { button };
+  const current = () => y?.download === request && currentWizard(button);
+  function failed(message) {
+    if (!current()) return;
+    button.textContent = 'Pobierz .docx';
+    button.disabled = false;
+    alert(message);
+  }
+  function download(blob) {
+    if (!current()) return;
+    const now = new Date();
+    const day = new Date(now.getTime() - now.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+    const url = (s.URL || s.webkitURL).createObjectURL(blob), link = s.document.createElement('a');
+    link.href = url;
+    link.download = 'epikryza_' + day + '.docx';
+    s.document.body.appendChild(link);
+    link.click();
+    setTimeout(function () {
+      try { (s.URL || s.webkitURL).revokeObjectURL(url); } catch (_) {}
+      link.remove();
+    }, 200);
+    button.textContent = 'Pobrano ✓';
+    button.disabled = false;
+    setTimeout(function () { if (y?.download === request) button.textContent = 'Pobierz .docx'; }, 3000);
+  }
+  We(async function (error, Zip) {
+    if (!current()) return;
+    if (error || !Zip) {
+      failed('Nie udało się załadować biblioteki do generowania .docx.\nSprawdź połączenie z internetem lub skopiuj tekst ręcznie.');
+      return;
+    }
+    try {
+      const zip = new Zip();
+      zip.file("[Content_Types].xml",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+      zip.file("_rels/.rels",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+      zip.file("word/_rels/document.xml.rels",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>');
+      zip.file("word/document.xml",Re(text));
+      download(await zip.generateAsync({type:"blob",mimeType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",compression:"DEFLATE",compressionOptions:{level:6}}));
+    } catch (reason) { failed('Błąd eksportu: ' + (reason?.message || String(reason))); }
+  });
+}
 function Ze(trigger){if(!currentWizard(trigger))return;var e=s.VildaEpicrisis;if(!e||typeof e.generate!="function"){je("Modu\u0142 VildaEpicrisis nie jest dost\u0119pny. Upewnij si\u0119, \u017Ce plik vilda_epicrisis.js jest za\u0142adowany.");return}var t=y.pd,i=Ke(),o;try{o=e.generate(t,i)}catch(w){if(!currentWizard(trigger))return;je("B\u0142\u0105d generowania: "+(w.message||String(w)));return}if(!currentWizard(trigger))return;y.result=o;var n=document.querySelector("#"+V+" [data-epi-body]"),a=document.getElementById("epi-footer");if(!(!n||!a)){n.innerHTML="",a.innerHTML="";var l=r("div",""),v=r("div","display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px;"),d=r("p","font-weight:700;font-size:1rem;color:"+f.primary+";margin:0;flex:1 1 auto;",null,"Wygenerowana epikryza"),m=r("div","display:flex;gap:8px;flex-shrink:0;align-items:center;"),u=r("button","white-space:nowrap;",{type:"button",class:"vilda-auth-btn vilda-copy-summary-btn"},"Kopiuj tekst")/* wspólny wygląd przycisków kopiujących podsumowania (vilda_chrome.css) */,g=r("button","background:"+ee+";color:#fff;border:none;border-radius:7px;padding:6px 14px;font-weight:600;font-size:0.85rem;cursor:pointer;",{type:"button"},"Pobierz .docx");p(m,u,g),p(v,d,m);var k=r("textarea","width:100%;height:340px;padding:14px;border:1px solid "+f.border+";border-radius:8px;font-size:0.88rem;line-height:1.7;resize:vertical;box-sizing:border-box;font-family:inherit;color:"+f.text+";background:#fdfdfd;outline:none;",{spellcheck:"false"});k.value=o.text,
 u.addEventListener("click",function(){var w=currentWizard(u)&&/* P-SCHOWEK-HIS-2: tekst do schowka bez znaków spoza Windows-1250 — HIS zamieniał je w „?" (vilda_schowek.js) */(function(x){var S=typeof window<"u"?window.VildaSchowek:null;return S&&typeof S.dlaSystemuSzpitalnego=="function"?S.dlaSystemuSzpitalnego(x):x})(k.value);if(!currentWizard(u))return;navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(w).then(function(){if(!currentWizard(u))return;u.textContent="Skopiowano \u2713",setTimeout(function(){u.textContent="Kopiuj tekst"},2e3)}):((function(){var Kv=k.value;k.value=w,k.select(),document.execCommand("copy"),k.value=Kv,k.select()})(),u.textContent="Skopiowano \u2713",setTimeout(function(){u.textContent="Kopiuj tekst"},2e3))}),
 g.addEventListener("click",function(){if(!currentWizard(g))return;g.textContent="Generuj\u0119\u2026",g.disabled=!0,Ve(k.value,g)});var S=r("p","font-size:0.8rem;color:"+f.muted+";margin:10px 0 0;",null,"Tekst mo\u017Cna edytowa\u0107 przed skopiowaniem lub pobraniem. Zmiany nie s\u0105 zapisywane w aplikacji.");p(l,v,k,S),n.appendChild(l);var b=r("button","background:transparent;color:"+f.muted+";border:1.5px solid "+f.border+";border-radius:8px;padding:9px 20px;font-weight:600;cursor:pointer;font-size:0.9rem;",{type:"button"},"Zamknij");b.addEventListener("click",ae);var h=r("button","background:"+ee+";color:#fff;border:none;border-radius:8px;padding:9px 22px;font-weight:700;cursor:pointer;font-size:0.9rem;",{type:"button"},"Generuj ponownie");

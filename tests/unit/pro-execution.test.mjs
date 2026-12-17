@@ -109,6 +109,61 @@ describe('potwierdzenie PRO w punkcie wykonania',()=>{
     expect(b.access.hasAccess()).toBe(false);const invalid=b.access.ensureEntitled();release(billingSlot);
     await expect(invalid).resolves.toBe(false);expect(b.plans).toEqual(['pro',null]);
   });
+  it('rozpoznaje zmianę przed storage i kończy pauzę tylko po zweryfikowaniu najnowszego podpisu',async()=>{
+    const {state,win,plans,access,cache}=browser(),key=cache(state.user);
+    const events=[];
+    win.document.addEventListener('vildaProRenewalChanged',()=>events.push([access.isRenewing(),access.hasAccess()]));
+    win.localStorage.setItem(key,await grant());
+    expect(access.isRenewing()).toBe(false);
+    expect(await access.ensureEntitled()).toBe(true);
+    const first=Promise.withResolvers(),last=Promise.withResolvers();
+    win.VildaVault.getEntitlementSlotId=vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(last.promise);
+    win.localStorage.setItem(key,await grant());
+    expect(access.hasAccess()).toBe(false);
+    expect(access.isRenewing()).toBe(true);
+    const stale=access.ensureEntitled();
+    win.localStorage.setItem(key,await grant());
+    const pending=access.ensureEntitled();
+    first.resolve(billingSlot);
+    expect(await stale).toBe(false);
+    expect(events).toEqual([[true,false],[true,false]]);
+    last.resolve(billingSlot);
+    expect(await pending).toBe(true);
+    expect(events.at(-1)).toEqual([false,true]);
+    expect(plans).toEqual(['pro']);
+  });
+  it.each(['lock','remove','slot','error'])('nie wznawia po przerwaniu odnowienia (%s)',async reason=>{
+    const {state,win,onLock,access,cache}=browser(),key=cache(state.user);
+    win.localStorage.setItem(key,await grant());
+    expect(await access.ensureEntitled()).toBe(true);
+    const gate=Promise.withResolvers(),events=[];
+    win.document.addEventListener('vildaProRenewalChanged',()=>events.push(access.isRenewing()));
+    win.VildaVault.getEntitlementSlotId=()=>gate.promise;
+    win.localStorage.setItem(key,await grant());
+    const pending=access.ensureEntitled();
+    expect(access.isRenewing()).toBe(true);
+    if(reason==='lock'){state.user=null;onLock.forEach(fn=>fn());}
+    if(reason==='remove'){win.localStorage.removeItem(key);win.dispatchEvent(Object.assign(new Event('storage'),{key}));}
+    if(reason==='error')gate.reject(new Error('slot'));
+    else gate.resolve(reason==='slot'?otherSlot:billingSlot);
+    expect(await pending).toBe(false);
+    expect(access.hasAccess()).toBe(false);
+    expect(events).toEqual([true,false]);
+  });
+  it('rozstrzyga też powrót do tego samego potwierdzenia przed dostarczeniem zdarzeń storage',async()=>{
+    const {state,win,access,cache}=browser(),key=cache(state.user),token=await grant();
+    win.localStorage.setItem(key,token);
+    expect(await access.ensureEntitled()).toBe(true);
+    const end=vi.fn();
+    win.document.addEventListener('vildaProRenewalChanged',end);
+    win.localStorage.setItem(key,await grant());
+    expect(access.isRenewing()).toBe(true);
+    win.localStorage.setItem(key,token);
+    win.dispatchEvent(Object.assign(new Event('storage'),{key}));
+    expect(end).toHaveBeenCalledTimes(1);
+    expect(access.hasAccess()).toBe(true);
+    expect(access.isRenewing()).toBe(false);
+  });
   it('jawne odświeżenie po zmianie tokenu w drugim oknie nie czeka na nieaktualne żądanie',async()=>{
     const {state,win,access,cache}=browser();const key=cache(state.user),first=await grant(),newer=await grant();
     win.localStorage.setItem(key,first);expect(await access.ensureEntitled()).toBe(true);

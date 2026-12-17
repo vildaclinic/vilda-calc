@@ -29,7 +29,51 @@ function activeSession(){
   }
   return owner;
 }
+// A storage write can be visible to observers before the storage event.
+// Only an unexpired, previously verified grant of this exact vault session
+// can pause a view. This signal never authorizes a read, write or export.
+let renewalObserved=false;
+function isRenewing(){
+  if(!confirmed || !current(confirmed.owner) || confirmed.until<=Date.now())return false;
+  const token=readToken(confirmed.owner.user);
+  if(!token || token===confirmed.token)return false;
+  renewalObserved=true;
+  return true;
+}
+function notifyRenewal(){
+  r.document?.dispatchEvent?.(new CustomEvent('vildaProRenewalChanged'));
+}
+function finishRenewal(){
+  if(!renewalObserved || isRenewing())return;
+  renewalObserved=false;
+  notifyRenewal();
+}
+// Keep the same DOM and draft only in memory. The owner calls resume after
+// validating the original patient/form, or resume(false) on a cleared node.
+function pauseView(element){
+  const doc=element.ownerDocument,style=element.style;
+  const inert=element.inert,opacity=style.opacity,priority=style.getPropertyPriority('opacity');
+  const field=element.contains(doc.activeElement) ? doc.activeElement : null;
+  const selection=field && typeof field.selectionStart==='number'
+    ? [field.selectionStart,field.selectionEnd,field.selectionDirection] : null;
+  style.setProperty('opacity','0','important');
+  element.inert=true;
+  let paused=true;
+  return function resume(restoreFocus=true){
+    if(!paused)return;
+    paused=false;
+    style.setProperty('opacity',opacity,priority);
+    element.inert=inert;
+    if(restoreFocus && field)Promise.resolve().then(()=>{
+      if(!T() || !field.isConnected || !element.contains(field) || field.closest('[inert]') ||
+        (doc.activeElement!==doc.body && doc.activeElement!==field))return;
+      field.focus({preventScroll:true});
+      if(selection && doc.activeElement===field)field.setSelectionRange(...selection);
+    });
+  };
+}
 function emit(){
+  finishRenewal();
   const state=display();if(state===lastDisplay)return;
   lastDisplay=state;
   try{r.document.dispatchEvent(new CustomEvent('vildaProAccessChanged',{detail:{state,plan:state==='pro'?'pro':null,validUntil:state==='pro'?new Date(confirmed.until).toISOString():null}}));}catch{}
@@ -92,11 +136,17 @@ async function localSlot(vault){
 }
 function ensureEntitled(expectedSlot){
   const scope=activeSession(),token=scope && readToken(scope.user);
-  if(!scope||!token){confirmed=null;emit();return Promise.resolve(false);}
-  if(T())return Promise.resolve(expectedSlot==null || expectedSlot===confirmed.slot);
+  if(!scope||!token){checking=null;confirmed=null;emit();return Promise.resolve(false);}
+  if(T()){
+    // Two writes can restore the original proof before either notification.
+    checking=null;finishRenewal();
+    return Promise.resolve(T() && (expectedSlot==null || expectedSlot===confirmed.slot));
+  }
   if(denied?.owner===scope && denied.token===token){emit();return Promise.resolve(false);}
-  if(!checking || checking.token!==token || checking.owner!==scope){
-    const task={owner:scope,token};checking=task;
+  let task=checking;
+  if(!task || task.token!==token || task.owner!==scope){
+    const renewing=isRenewing();
+    task={owner:scope,token};checking=task;
     // While a replacement is checked, hasAccess() already rejects the old proof.
     // Publish the actual result once, so renewing a valid grant leaves the UI open.
     task.done=(async()=>{
@@ -107,10 +157,19 @@ function ensureEntitled(expectedSlot){
         if(checking!==task||!current(scope)||readToken(scope.user)!==token)return false;
         if(!result.valid){confirmed=null;denied=result.reason==='exp'?{owner:scope,token}:null;emit();return false;}
         confirmed={owner:scope,token,slot,until:expiry(result.payload)};denied=null;emit();return T();
-      }catch{return false;}finally{if(checking===task)checking=null;}
+      }catch{return false;}finally{
+        if(checking===task){
+          checking=null;
+          // A failed slot read must not leave the UI suspended indefinitely.
+          if(renewing && confirmed && confirmed.token!==token && readToken(scope.user)===token){
+            confirmed=null;emit();
+          }else finishRenewal();
+        }
+      }
     })();
+    if(renewing)notifyRenewal();
   }
-  return checking.done.then(ok=>ok && T() && (expectedSlot==null || expectedSlot===confirmed.slot));
+  return task.done.then(ok=>ok && T() && (expectedSlot==null || expectedSlot===confirmed.slot));
 }
 function serverAllowed(){try{return r.VildaSyncIntegration?.serverContactAllowed?.()!==false;}catch{return false;}}
 function schedule(delay){
@@ -175,7 +234,7 @@ function display(){
 }
 M();
 r.VildaProAccess={__vildaProAccess:true,hasAccess:T,getSnapshot:$,hasCurrentPlanHint,setPlan:z,invalidateCache:q,proDisplayHint:N,getDisplayState:display,
-  ensureEntitled,refreshEntitlement,verifyToken,storeEntitlementToken(token){
+  isRenewing,pauseView,ensureEntitled,refreshEntitlement,verifyToken,storeEntitlementToken(token){
     const scope=activeSession();if(!scope)return;
     if(!token || typeof token!=='string'){clearToken(scope.user,false);return;}
     if(token!==readToken(scope.user)){scope.revision++;denied=null;writeToken(scope.user,token);}
