@@ -147,7 +147,7 @@ describe('P-DOCPRO-PRO-LADOWANIE: skrypt startowy DocPro', () => {
 });
 
 describe('P-DOCPRO-PRO-LADOWANIE: VildaProUi', () => {
-  it.each([500, 9500])('po sygnale sesji wraca z ładowania lub banera po %i ms', ms => {
+  it.each([500, 9500])('po sygnale sesji wraca z ładowania bez zmiany trybu po %i ms', ms => {
     const stan = { value: 'pro' }, w = okno();
     w.win.VildaProAccess = { ...dostep(stan), isRenewing: () => stan.value === 'unknown' };
     w.zaladujProUi();
@@ -156,10 +156,25 @@ describe('P-DOCPRO-PRO-LADOWANIE: VildaProUi', () => {
     expect(w.klasy()).toEqual(['vilda-pro-active']);
     w.zmiana('vilda:session-changed');
     w.clock.advance(ms);
-    expect(w.klasy()).toEqual([ms > 8000 ? 'vilda-pro-inactive' : 'vilda-pro-pending']);
+    expect(w.klasy()).toEqual(['vilda-pro-pending']);
+    expect(w.dispatched).not.toContain('vilda:pro-gate-active');
     stan.value = 'pro';
     w.zmiana('vildaProRenewalChanged');
     expect(w.klasy()).toEqual(['vilda-pro-active']);
+    expect(w.clock.pending).toBe(0);
+  });
+
+  it('cofnięcie dostępu w trakcie odnowienia nie czeka na limit ładowania', () => {
+    const stan = { value: 'pro' }, w = okno();
+    w.win.VildaProAccess = { ...dostep(stan), isRenewing: () => stan.value === 'unknown' };
+    w.zaladujProUi();
+    stan.value = 'unknown';
+    w.zmiana('vilda:session-changed');
+    w.clock.advance(9000);
+    stan.value = 'free';
+    w.zmiana('vildaProRenewalChanged');
+    expect(w.klasy()).toEqual(['vilda-pro-inactive']);
+    expect(w.dispatched).toContain('vilda:pro-gate-active');
     expect(w.clock.pending).toBe(0);
   });
 

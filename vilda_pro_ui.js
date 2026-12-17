@@ -12,7 +12,13 @@ try{if(typeof t.getDisplayState=="function"&&t.getDisplayState()==="unknown")ret
 function maLadowanie(){return!!(e.document&&e.document.getElementById("proGateLoading"))}
 function c(t){try{var i=klasy();if(!i)return;
 if(t==="unknown"&&!poddano&&maLadowanie()){i.add("vilda-pro-pending"),i.remove("vilda-pro-active","vilda-pro-inactive");
-timer||(timer=setTimeout(function(){timer=0;stan()==="unknown"&&(poddano=!0,c("free"))},LIMIT));return}
+timer||(timer=setTimeout(function(){
+  timer=0;
+  // Limit pierwszego wejścia nie może w trakcie odnowienia wyłączyć
+  // trybu profesjonalnego. Zawartość pozostaje zasłonięta do weryfikacji.
+  if(stan()==="unknown"&&!e.VildaProAccess?.isRenewing?.())poddano=!0;
+  n();
+},LIMIT));return}
 timer&&(clearTimeout(timer),timer=0);i.remove("vilda-pro-pending");
 if(t==="pro")poddano=!1,i.add("vilda-pro-active"),i.remove("vilda-pro-inactive");else{i.add("vilda-pro-inactive"),i.remove("vilda-pro-active");try{e.document&&e.document.dispatchEvent(new CustomEvent("vilda:pro-gate-active",{bubbles:!1}))}catch{}}}catch{}}
 function n(){var t;try{t=stan()}catch{t="free"}c(t)}
