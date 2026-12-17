@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {applyProMeasurementHistoryDelta, restoreProMeasurementHistoryBaseline} from './pro-measurement-history-vault-delta.mjs';
 
 const base = 'b582f7e6b07434ee791210f7424e75abd3defb1fbc230dfe7f883aa6d9f7cde0';
 const integrated = '523655d81498baae4af7273dec188518ec40ebaa5af47ab8e9979779685300ec';
@@ -50,9 +51,10 @@ function transform(source, reverse) {
   return source;
 }
 export function restoreVisitDobBaseline(source) {
+  source = restoreProMeasurementHistoryBaseline(source);
   return hash(source) === integrated ? transform(source, true) : source;
 }
-export function applyVisitDobDelta(source) { return transform(source, false); }
+export function applyVisitDobDelta(source) { return applyProMeasurementHistoryDelta(transform(source, false)); }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const vault = new URL('../vilda_vault.js', import.meta.url);

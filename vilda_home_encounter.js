@@ -274,6 +274,7 @@
       // would silently overwrite the clinician's edits.
       const model = w.VildaHomeVisitComparisonModel, basis = source || target;
       working = Object.assign(scope, {mode: value.mode, resumed: true, draftId:value.draftId, contentDigest:value.contentDigest, openedAtISO: value.openedAtISO || null,
+        growthReview: (target || source)?.payload?.growthHistoryReviewRequired === true,
         visitId: value.visitId, date: form.visit.clinicalDateISO, visitConflict:hasVisitConflict(target), profileRevisionId:value.profileRevisionId,
         dateCertain: !editing || !!model.clinicalDate(target), snapshotId: value.snapshotId, revision: value.revision,
         baseSnapshotId: value.sourceSnapshotId, baseRevision: value.sourceRevision, baseUpdatedAtISO: value.sourceUpdatedAtISO || null,
@@ -358,10 +359,9 @@
   }
   function inheritedIntakeRows(payload) {
     const advanced = payload?.advanced?.data?.measurements;
-    const basic = payload?.growthBasic?.data?.measurements;
-    if (!Array.isArray(advanced) || !advanced.length || basic != null && !Array.isArray(basic) ||
+    if (!Array.isArray(advanced) || !advanced.length ||
         payload.intake === null || Object.hasOwn(payload.intake || {}, 'history')) return null;
-    const rows = [...advanced, ...(basic || [])];
+    const rows = advanced.slice();
     const user = payload.user;
     if (Number.isFinite(user?.age) && Number.isFinite(user.height) && Number.isFinite(user.weight)) {
       rows.push({ageMonths:user.age * 12 + (user.ageMonths || 0), height:user.height, weight:user.weight});
@@ -396,6 +396,57 @@
       finishAfterSave: item === working && working.mode !== 'browse' && !!savingRun && !savingRun.finish &&
         saving === working && savingRun.scope === working && !finishWaiting && !loading && !restoringIntent && !trashChange,
       requiresLatest: !item.mode && selected() === patientId && w.sessionStorage.getItem(historicalFlag) === '1'};
+  }
+
+  function growthReviewPending(id) {
+    if (loading?.patientId === id && current(loading)) return !!loading.growthReview;
+    return active(id) && !!working.growthReview;
+  }
+  // The dialog owns no clinical payload. Its receipt pins the reviewed source
+  // and a second witness pins the live form until the conditional commit.
+  async function prepareGrowthReview(id, visible) {
+    const scope = working;
+    const stale = () => new Error('Zmieniono wizytę. Otwórz ponownie jej aktualny zapis w Historii wizyt.');
+    if (!active(id) || !scope.growthReview || !scope.snapshotId || scope.visitConflict ||
+        scope.mode === 'browse' || !mayLeaveLabResults()) throw stale();
+    const {snapshotId,visitId,revision,contentDigest,vault} = scope;
+    const currentVisit = () => working === scope && visible() && w.VildaGrowthMode?.pro() &&
+      scope.snapshotId === snapshotId && scope.visitId === visitId && scope.revision === revision &&
+      scope.contentDigest === contentDigest && !saving && !recording && !trashChange &&
+      !restoringIntent && canSave(id) && mayLeaveLabResults();
+    const allowed = () => !loading && currentVisit();
+    if (!allowed()) throw stale();
+    const review = await vault.getGrowthReview(id,snapshotId,{isCurrent:allowed});
+    const digest = await contentDigest;
+    if (!allowed() || !review?.items?.length || review.ref.snapshotId !== snapshotId ||
+        review.ref.revision !== revision || review.ref.visitId !== visitId ||
+        !digest || review.ref.contentDigest !== digest) throw stale();
+    return {items:review.items, current:allowed, async submit(choices) {
+      if (!allowed()) throw stale();
+      const live = w.VildaDataImportExport.captureVisitArchiveSubmission(id,visitId);
+      // The independent intake calculator can finish rendering a derived
+      // estimate after the edit opened. Compare every input, including PAL
+      // and the full history, and also require the native saved-state proof.
+      const original = scope.openedForm?.correctionPreview();
+      const currentForm = live?.correctionPreview();
+      if (original?.intake && currentForm?.intake) {
+        if (Object.hasOwn(original.intake,'estKcalPerDay')) currentForm.intake.estKcalPerDay = original.intake.estKcalPerDay;
+        else delete currentForm.intake.estKcalPerDay;
+      }
+      const decision = w.VildaSaveStatusIndicator?.getCurrentDecision?.();
+      if (!live || !decision?.ready || decision.state !== 'saved' || !scope.openedForm?.matches(currentForm)) {
+        throw new Error('Formularz zawiera zmiany. Przed rozstrzygnięciem porównaj je z zapisaną wizytą.');
+      }
+      const exact = () => allowed() && live.isCurrent();
+      const result = await vault.resolveGrowthHistory(id,review.ref,choices,{isCurrent:exact});
+      if (!exact()) return false;
+      const saved = (await vault.getPatientVisits(id)).find(item =>
+        item.snapshotId === snapshotId && item.visitId === visitId &&
+        item.rev === result?.visitRevision && !item.payload?.growthHistoryReviewRequired);
+      if (!saved || !exact() || hasVisitConflict(saved)) return false;
+      return loadVisit(id,'edit',saved,() => currentVisit() && live.isCurrent(),
+        () => current(scope) && selected() === id && w.VildaGrowthMode?.pro());
+    }};
   }
 
   // P-GABINET-OTWARCIE-KARTY: opening a chart applies the saved record twice
@@ -617,6 +668,11 @@
       }
       if (!row || (!identityOnly && (row.payload?.visit?.patientId !== patientId || row.payload.visit.visitId !== row.visitId))) return false;
       if (choice === 'new' && hasVisitConflict(row)) return rejectSource(transition);
+      if (choice === 'new' && row.payload?.growthHistoryReviewRequired) {
+        transition?.onCancel?.();
+        w.VildaDymek?.pokaz('Przed przeniesieniem pomiarów do kolejnej wizyty wybierz „Sprawdź pomiary” w poprzedniej wizycie.',{ton:'info',czas:6500});
+        return false;
+      }
       if (choice !== 'restore' && typeof scope.vault.visitContentDigest !== 'function') {
         w.VildaDymek?.pokaz('Odśwież aplikację przed rozpoczęciem edycji wizyty.', {ton:'info'});
         return false;
@@ -641,6 +697,7 @@
           dateSource:selected.visit.dateSource, payload:selected};
       }
       let payload = row.payload;
+      scope.growthReview = payload.growthHistoryReviewRequired === true;
       if (payload._visitCorrection) { payload = {...payload}; delete payload._visitCorrection; }
       if (choice === 'new') {
         const record = await scope.vault.getPatient(patientId);
@@ -840,17 +897,20 @@
     if (!active(patientId) || working.mode === 'browse' || working.visitId !== visitId) return undefined;
     return working.bisphos ? {...working.bisphos} : null;
   }
-  function saved(patientId, snapshotId, visitId, revision, payload, menuTicket) {
+  function saved(patientId, snapshotId, visitId, revision, payload, menuTicket, committedDigest) {
     if (!active(patientId) || !snapshotId || working.visitId !== visitId) return;
     if (payload?.visit?.visitId === visitId && payload.visit.patientId === patientId) {
       working.bisphos = payload.bisphos || null;
       working.archivedIntake = JSON.stringify(payload.intake?.history ?? null);
     }
+    // Only the vault that wrote this version has the proof for its projected
+    // payload. DocPro can be in a different frame from this encounter.
     working.contentDigest = payload?.visit?.visitId === visitId && payload.visit.patientId === patientId
-      ? working.vault.visitContentDigest(payload).catch(() => null) : Promise.resolve(null);
+      ? committedDigest ?? working.vault.visitContentDigest(payload).catch(() => null) : Promise.resolve(null);
     working.draftId = working.nextDraftId || draftId();
     working.nextDraftId = null;
     working.visitConflict = hasVisitConflict({payload});
+    working.growthReview = payload?.growthHistoryReviewRequired === true;
     working.snapshotId = snapshotId;
     delete working.labDraft;
     delete working.firstLabVersion;
@@ -1457,7 +1517,8 @@
   w.addEventListener('vilda:user-state-cleared', resetEncounter);
   d.addEventListener('vilda:user-state-cleared', resetEncounter);
   w.VildaHomeEncounter = Object.freeze({load, start, editDisplayedVisit, state, save, finish, automaticDoctorResultsShown, canSave, manualSaveReason, history, guardLeave, describeVisitSwitch, consumeChoice, optionalField, revisionTarget, sourceVersion, saved, getVisitBisphosBaseline, currentCorrectionMessage, prepareLabDraft, ownsLabDraft, hasResumedVisit, captureBinding, captureDocumentationBinding, ensureRecorded,
-    captureVisitTrash, restoreTrashedVisit, isIdentityOnly, profileDraft, inheritedIntakeForVisit, archivedIntakeForVisit, captureMenuSave, captureReceipt, captureLabVersion, draftForSession, acceptsSessionDraft});
+    captureVisitTrash, restoreTrashedVisit, isIdentityOnly, profileDraft, inheritedIntakeForVisit, archivedIntakeForVisit, captureMenuSave, captureReceipt, captureLabVersion, draftForSession, acceptsSessionDraft,
+    growthReviewPending, prepareGrowthReview});
 })(window, document);
 
 /* A blank rapid intake belongs to the open account and carries its own visit
@@ -1466,13 +1527,19 @@
   'use strict';
   if (w.__VILDA_HOME_GABINET_PREVIEW__ !== true) return;
   const drafts = new WeakMap();
+  function clinicalDraft(value) {
+    if (w.VildaGrowthHistory?.project) return w.VildaGrowthHistory.project(value);
+    return Object.fromEntries(Object.keys(value)
+      .filter(key => !/^(?:growthBasic|basicGrowth)/.test(key)).map(key => [key, value[key]]));
+  }
   function sexCode(value) { return value === 'K' ? 'F' : ['F', 'M'].includes(value) ? value : ''; }
   function read(visit) {
     const form = w.VildaDataImportExport;
     if (!form.getSaveReadiness().ready) throw new Error('Poczekaj na zakończenie wczytywania formularza.');
     const problem = form.prepareWorkingGrowthSource?.();
     if (problem) throw new Error(problem);
-    const payload = form.captureCurrentUserDataReadOnly();
+    const current = form.captureCurrentUserDataReadOnly();
+    const payload = clinicalDraft(current);
     const imported = form.isCurrentAnonymousFile?.() === true;
     // A typed birth date belongs to this intake; one loaded from a chart does not.
     const chartBirthDate = d.getElementById('dobInput')?.dataset.dobSource === 'record';
@@ -1569,10 +1636,9 @@
       payload.advanced.data.boneAgeContext = context;
       payload.advanced.data.boneAgeMonths = Math.round((context.current || context.last).years * 12);
     }
-    for (const key of ['advanced', 'growthBasic']) {
-      const prior = previous[key]?.data?.measurements;
-      if (!prior?.length) continue;
-      const section = payload[key] || (payload[key] = {}), data = section.data || (section.data = {});
+    const prior = previous.advanced?.data?.measurements;
+    if (prior?.length) {
+      const section = payload.advanced || (payload.advanced = {}), data = section.data || (section.data = {});
       const entered = Array.isArray(data.measurements) ? data.measurements : [];
       const age = row => Number.isFinite(row.ageMonths) ? row.ageMonths : Math.round(row.ageYears * 12);
       // One imported observation can account for at most one archived row.
@@ -1645,7 +1711,11 @@
       }
       // Archiving can mutate nested measurement arrays. Keep the encrypted
       // visit's JSON separate from the draft used to prepare the next visit.
-      const previous = w.VildaHomeEncounter.profileDraft(JSON.parse(JSON.stringify(prior)), profile.data);
+      if (prior?.growthHistoryReviewRequired === true) {
+        throw new Error('Najpierw sprawdź wcześniejsze pomiary w Gabinecie.');
+      }
+      const history = clinicalDraft(prior);
+      const previous = w.VildaHomeEncounter.profileDraft(JSON.parse(JSON.stringify(history)), profile.data);
       const updated = matches(vault, [{patientId:candidate.patientId,
         header:{...previous.user, name:previous.name, external:record.header?.external}}], payload)[0];
       if (!updated || candidate.dobISO !== updated.dobISO || candidate.sex !== updated.sex ||

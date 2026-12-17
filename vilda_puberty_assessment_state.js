@@ -311,7 +311,7 @@
     var expected = name([user.lastName, user.firstName].filter(function (part) {
       return typeof part === 'string' && part.trim();
     }).join(' ') || payload && payload.name);
-    var names = ['name', 'advName', 'basicGrowthName', 'fullName'].map(field).filter(Boolean);
+    var names = (w.VildaGrowthMode?.free() ? ['name', 'basicGrowthName', 'fullName'] : ['name', 'advName', 'fullName']).map(field).filter(Boolean);
     if (names.some(function (value) { return !expected || name(value) !== expected; })) return false;
     var dob = field('dobInput');
     if (dob) {

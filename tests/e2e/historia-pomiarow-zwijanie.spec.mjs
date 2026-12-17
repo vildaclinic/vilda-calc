@@ -435,9 +435,9 @@ for (const width of [390, 1440]) {
     expect(await analysis.innerText()).toBe(before);
     expect(await read()).toEqual(initial);
 
-    // A genuine edit of the source history is different: it must reach the
-    // advanced table and invalidate the open editor, without saving a visit.
-    const firstHeight = page.locator('#basicGrowthMeasurements .bg-height').first();
+    // Editing the underlying PRO history invalidates the open editor without saving a visit.
+    await expect(page.locator('#basicGrowthMeasurements')).toHaveCount(0);
+    const firstHeight = page.locator('#advMeasurements .adv-height').first();
     await expect(firstHeight).toHaveValue('101.5');
     await firstHeight.evaluate(field => {
       field.value = '102.5';

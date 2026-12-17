@@ -15,7 +15,7 @@ test.use({ serviceWorkers: 'block' });
 
 const HASLO = 'E2e#ProBezBanera!26aa';
 
-async function otworz(page) {
+async function otworz(page, pro = true) {
   await page.addInitScript(() => {
     try {
       window.localStorage.setItem('vilda-terms-accepted-v1',
@@ -31,6 +31,10 @@ async function otworz(page) {
   await page.waitForFunction(() => Boolean(window.VildaTempoWzrastania) && Boolean(window.VildaTrajectoryAnalysis)
     && window.VildaTrajectoryAnalysis.version === '34');
   await page.waitForFunction(() => Boolean(window.VildaProAccess));
+  if (!pro) {
+    await page.waitForFunction(() => window.VildaGrowthMode?.free() && typeof window.calculateBasicGrowth === 'function');
+    return;
+  }
   await page.evaluate(() => {
     window.VildaProAccess.hasAccess = () => true;
     document.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro' } }));
@@ -46,7 +50,7 @@ async function otworz(page) {
 // Dziewczynka 9 lat, 135 cm; rok wcześniej 131 cm → 4,0 cm/rok z 12 mies. przy normie 5–10 lat ≥5 cm/rok
 // (alarm tempa). Pozycja na siatce prawie bez zmian — bez flagi obniżenia, więc baner mógłby pochodzić
 // wyłącznie z tempa.
-async function policz(page) {
+async function daneBiezace(page) {
   await page.evaluate(() => {
     document.getElementById('age').value = '9';
     document.getElementById('sex').value = 'F';
@@ -54,6 +58,10 @@ async function policz(page) {
     document.getElementById('weight').value = '30';
     if (typeof window.update === 'function') window.update();
   });
+}
+
+async function policz(page) {
+  await daneBiezace(page);
   await page.waitForSelector('#toggleAdvancedGrowth[data-vilda-advanced-growth-toggle-attached="true"]', { state: 'attached' });
   await expect(page.locator('#toggleAdvancedGrowth')).toBeEnabled();
   if (!await page.locator('#advancedGrowthForm').isVisible()) await page.locator('#toggleAdvancedGrowth').click();
@@ -71,7 +79,10 @@ async function policz(page) {
     if (typeof window.calculateGrowthAdvanced === 'function') window.calculateGrowthAdvanced();
   });
   await page.waitForSelector('#advResults .vtap-tempo');
-  // Karta podstawowa: ten sam wiersz historii w jej własnych polach i własne przeliczenie.
+  await policzFree(page);
+}
+
+async function policzFree(page) {
   await page.evaluate(() => {
     if (!document.querySelector('#basicGrowthMeasurements .measure-row')
       && typeof window.addBasicGrowthMeasurementRow === 'function') window.addBasicGrowthMeasurementRow();
@@ -146,6 +157,16 @@ test.describe('Tryb PRO — karty wzrostowe bez banera tempa ze skierowaniem', (
   });
 });
 
+test('Free: karta podstawowa ostrzega o tempie poniżej normy', async ({ page }) => {
+  await otworz(page, false);
+  await daneBiezace(page);
+  await policzFree(page);
+  const zwykly = await odczyt(page);
+  expect(zwykly.podstawowa).toContain('4,0 cm/rok');
+  expect(zwykly.podstawowa).toContain('Tempo wzrastania poniżej normy dla wieku, wskazana konsultacja endokrynologiczna, umów wizytę');
+  expect(zwykly.ramkaPodstawowej).toBe('var(--danger)');
+});
+
 test('Gabinet pokazuje lekarzowi 4,0 cm/rok z oceną poniżej normy dla wieku', async ({ page }) => {
   test.setTimeout(240_000);
   await fixturePreferences(page);
@@ -169,4 +190,14 @@ test('Gabinet pokazuje lekarzowi 4,0 cm/rok z oceną poniżej normy dla wieku', 
   const visibleText = await analysis.innerText();
   expect(visibleText).not.toMatch(/umów wizytę|konsultacja endokrynologiczna/);
   expect(await page.evaluate(() => window.advancedGrowthTrajectory.velocity.alarm)).toBe(true);
+  await expect(page.locator('#basicGrowthMeasurements')).toHaveCount(0);
+  await page.evaluate(() => {
+    const mode = document.getElementById('resultsModeToggle');
+    mode.checked = false;
+    mode.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  // Gabinet restores the doctor's results view. Neither state can start Free.
+  await expect(page.locator('#resultsModeToggle')).toBeChecked();
+  await expect(page.locator('#basicGrowthMeasurements')).toHaveCount(0);
+  expect(await page.evaluate(() => window.VildaGrowthMode.pro() && typeof window.calculateBasicGrowth === 'undefined')).toBe(true);
 });

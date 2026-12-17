@@ -1011,7 +1011,7 @@ function Su_idleDocpro(win,patient){
 }
 function Su_docproHistory(win){
   // The editable histories also have rows that are not mounted as fields.
-  return JSON.stringify([win.basicGrowthData?.measurements,win.advancedGrowthData?.measurements,
+  return JSON.stringify([win.advancedGrowthData?.measurements,
     win.ghTherapyPoints,win.obesityTherapyPoints,win.bisphosTherapyPoints]);
 }
 function Su_formValues(doc){

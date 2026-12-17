@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { prepareGabinet as prepare, choosePatient } from '../support/gabinet-patient-fixture.mjs';
 
-// P-TEMPO-WIEK-KOSTNY (zlecenie właściciela 2026-12-01). Ocena tempa wzrastania podstawowego
+// P-TEMPO-WIEK-KOSTNY (zlecenie właściciela 2026-12-01). Ocena tempa wzrastania PRO
 // zależy od wieku kostnego wizyty. Zmiana wieku kostnego przelicza ją od razu, także w edycji
 // zapisanej wizyty z odtworzoną historią wzrastania, a „Zakończ wizytę” zapisuje ocenę zgodną
 // z wpisanym wiekiem kostnym. Wyłącznie fikcyjny sejf i prawdziwe przyciski Gabinetu.
@@ -9,7 +9,7 @@ test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', actionTimeout: 15_0
 test.setTimeout(240_000);
 
 // Lustro pól (custom-fixes.js) rozsyła zdarzenia change ok. 3,2 s po otwarciu wizyty i przy okazji
-// przelicza wzrastanie podstawowe. Scenariusz „po lustrze” czeka dłużej, żeby nie ono przeliczało.
+// przelicza wzrastanie PRO. Scenariusz „po lustrze” czeka dłużej, żeby nie ono przeliczało.
 const AFTER_MIRROR_MS = 4500;
 
 async function openGrowthData(frame) {
@@ -30,10 +30,10 @@ async function setBoneAge(frame, header, value) {
   await expect(dialog).toBeHidden();
 }
 
-async function basicTempo(frame) {
+async function activeTempo(frame) {
   return frame.evaluate(() => ({
     bone: document.getElementById('advBoneAge').value,
-    basic: window.basicGrowthData?.tempo?.normLabel ?? null,
+    basic: Object.hasOwn(window, 'basicGrowthData'), tempo: window.advancedGrowthData?.tempo?.normLabel ?? null,
   }));
 }
 
@@ -46,7 +46,7 @@ async function finishVisit(frame, header, patientId) {
 async function savedVisit(frame, patientId, visitId) {
   return frame.evaluate(async ({ id, visit }) => {
     const row = (await window.VildaVault.getPatientVisits(id)).find(item => item.visitId === visit);
-    return { bone: row?.payload?.advanced?.boneAgeYears ?? null, basic: row?.payload?.growthBasic?.data?.tempo?.normLabel ?? null };
+    return { bone: row?.payload?.advanced?.boneAgeYears ?? null, basic: Object.hasOwn(row.payload, 'growthBasic'), tempo: row.payload.advanced?.data?.tempo?.normLabel ?? null };
   }, { id: patientId, visit: visitId });
 }
 
@@ -59,9 +59,9 @@ async function savedVisitInEdit(page) {
   await frame.waitForFunction(id => window.VildaHomeEncounter.state(id).mode === 'new', ids.a, { timeout: 0 });
   const visitId = await frame.evaluate(id => window.VildaHomeEncounter.state(id).visitId, ids.a);
   await setBoneAge(frame, header, '11.5');
-  await expect.poll(() => basicTempo(frame)).toMatchObject({ basic: expect.stringContaining('11 lat 6 mies.') });
+  await expect.poll(() => activeTempo(frame)).toMatchObject({ basic: false, tempo: expect.stringContaining('11 lat 6 mies.') });
   await finishVisit(frame, header, ids.a);
-  expect((await savedVisit(frame, ids.a, visitId)).basic).toContain('11 lat 6 mies.');
+  expect(await savedVisit(frame, ids.a, visitId)).toMatchObject({basic: false, tempo: expect.stringContaining('11 lat 6 mies.')});
   await header.getByRole('button', { name: 'Opcje', exact: true }).click();
   await header.getByRole('button', { name: /^Edytuj wizytę z / }).click();
   await frame.waitForFunction(id => window.VildaHomeEncounter.state(id).mode === 'edit', ids.a, { timeout: 0 });
@@ -73,16 +73,16 @@ test('edycja po lustrze pól: nowy wiek kostny od razu w ocenie tempa i w zapisa
   await page.waitForTimeout(AFTER_MIRROR_MS);
   await setBoneAge(frame, header, '12');
   // Bez czekania na lustro: przeliczenie wynika ze zmiany wieku kostnego.
-  expect(await basicTempo(frame)).toMatchObject({ bone: '12', basic: expect.stringContaining('wieku kostnego 12 lat') });
+  expect(await activeTempo(frame)).toMatchObject({ bone: '12', basic: false, tempo: expect.stringContaining('wieku kostnego 12 lat') });
   await finishVisit(frame, header, patientId);
-  expect(await savedVisit(frame, patientId, visitId)).toMatchObject({ bone: 12, basic: expect.stringContaining('wieku kostnego 12 lat') });
+  expect(await savedVisit(frame, patientId, visitId)).toMatchObject({ bone: 12, basic: false, tempo: expect.stringContaining('wieku kostnego 12 lat') });
 });
 
 test('szybkie „Zakończ wizytę” zaraz po zmianie wieku kostnego kończy wizytę z aktualną oceną', async ({ page }) => {
   const { frame, header, patientId, visitId } = await savedVisitInEdit(page);
   await setBoneAge(frame, header, '12');
   await finishVisit(frame, header, patientId);
-  expect(await savedVisit(frame, patientId, visitId)).toMatchObject({ bone: 12, basic: expect.stringContaining('wieku kostnego 12 lat') });
+  expect(await savedVisit(frame, patientId, visitId)).toMatchObject({ bone: 12, basic: false, tempo: expect.stringContaining('wieku kostnego 12 lat') });
 });
 
 test('zmiana formularza w trakcie odczytu zapisu: wizyta zostaje otwarta z komunikatem, nie po cichu', async ({ page }) => {

@@ -88,9 +88,8 @@
 
   function historyLast(payload) {
     var advanced = payload && payload.advanced || {};
+    if (payload?.growthHistoryReviewRequired === true) return null;
     var rows = advanced.data && Array.isArray(advanced.data.measurements) ? advanced.data.measurements : [];
-    var basic = payload && payload.growthBasic;
-    if (basic && basic.data && Array.isArray(basic.data.measurements)) rows = rows.concat(basic.data.measurements);
     var last = null;
     rows.forEach(function (row) {
       if (!row) return;

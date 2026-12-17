@@ -90,9 +90,8 @@ export async function przygotujStatystyki(page, { proOnReload = true } = {}) {
     const osoby = [
       { klucz: 'a', lastName: 'Fikcyjna Statystyka', firstName: 'Ala', sex: 'F', dobISO: '2024-12-01', age: 1, ageMonths: 6, height: 82, weight: 11,
         extra: {
-          advanced: { motherHeight: 165, fatherHeight: 178 },
           birth: { weeks: '39', days: '0', weight: '3300', length: '53', head: '', sex: 'female' },
-          growthBasic: { data: { measurements: [
+          advanced: { motherHeight: 165, fatherHeight: 178, data: { measurements: [
             { ageMonths: 12, ageYears: 1, height: 75, weight: 9.5 },
             { ageMonths: 18, ageYears: 1.5, height: 82, weight: 11 },
           ] } },
@@ -101,7 +100,7 @@ export async function przygotujStatystyki(page, { proOnReload = true } = {}) {
         extra: { ghTherapyPoints: [{ id: 'gh-b-1', type: 'continue', ageYears: 4, ageMonths: 6, height: 106, weight: 17.5 }] } },
       { klucz: 'c', lastName: 'Fikcyjny Statystyk', firstName: 'Cezary', sex: 'M', dobISO: '2018-01-10', age: 8, ageMonths: 5, height: 130, weight: 27,
         extra: {
-          growthBasic: { data: { measurements: [
+          advanced: { data: { measurements: [
             { ageMonths: 60, ageYears: 5, height: 107.5, weight: 18 },
             { ageMonths: 101, ageYears: 8.4, height: 130, weight: 27 },
           ] } },

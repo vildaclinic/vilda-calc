@@ -86,6 +86,25 @@ function mount({ guest = false } = {}) {
 const zosia = { name: 'Zosia Fikcyjna', age: 7, ageMonths: 3, sex: 'F' };
 
 describe('P-MENU-CHIP-BEZ-ZMIAN: chip pacjenta nie zapisuje DOM bez zmiany', () => {
+  it('po ustaleniu planu odświeża nazwę z sesji także w kalkulatorze bez pól pacjenta', () => {
+    const chip = mount();
+    const doc = Object.assign(new EventTarget(), { getElementById: () => null });
+    // Wszystkie próby odczytu przy otwieraniu strony kończą się jeszcze
+    // przed potwierdzeniem dostępu do szkicu przez dynamiczny loader.
+    const subscribe = new Function('o', 'r', 'C', 'setTimeout',
+      `var Z=false;${slice('function It(){if(!Z){', 'var M=null;')}return It;`)(
+      doc, {}, chip.refresh, callback => callback(),
+    );
+    subscribe();
+    expect(chip.view().value).toBe('Brak');
+    chip.set(zosia);
+    doc.dispatchEvent(new Event('vilda:growth-mode-changed'));
+    expect(chip.view().value).toBe(zosia.name);
+    chip.set(null);
+    doc.dispatchEvent(new Event('vilda:growth-mode-changed'));
+    expect(chip.view().value).toBe('Brak');
+  });
+
   it('drugi raz z tym samym pacjentem nie zapisuje nic, a stan jest ten sam', () => {
     const chip = mount();
     chip.set(zosia);

@@ -141,6 +141,7 @@
 
   function context(allowPendingDob, mode) {
     try {
+      if (w.VildaGrowthMode?.pending?.() || w.VildaGrowthHistory?.pending?.()) return null;
       var vault = w.VildaVault, panel = w.VildaPanelPacjent, dob = w.VildaDobAge;
       var id = patientId(), route = activeRoute(), age = activeAge(), population = activePopulation();
       var api = w.VildaDataImportExport;
@@ -205,6 +206,7 @@
       if (!activeRoute()) return eligibility('ineligible', 'inactive-document');
       var id = patientId(), dob = w.VildaDobAge;
       observePatientIdentity(id);
+      if (w.VildaGrowthHistory?.pending()) return eligibility('ineligible', 'history-review');
       if (clearedDuringQuarantine()) return eligibility('ineligible', 'cleared');
       if (startupPending()) return eligibility('pending', 'startup');
       var auth = w.VildaAuthUI;
@@ -242,6 +244,7 @@
       if (!activeRoute()) return eligibility('ineligible', 'inactive-document');
       var id = patientId();
       observePatientIdentity(id);
+      if (w.VildaGrowthHistory?.pending()) return eligibility('ineligible', 'history-review');
       if (clearedDuringQuarantine()) return eligibility('ineligible', 'cleared');
       // An initial guest has never owned a chart. Guest form/DOB restoration
       // must not reserve a chart slot; this flag carries no patient data and
@@ -443,12 +446,13 @@
   function workingGrowth() {
     var effective = typeof w.getEffectiveCentileGrowthDataState === 'function'
       ? w.getEffectiveCentileGrowthDataState() : null;
-    if (effective && Array.isArray(effective.measurements)) return effective;
+    var free = w.VildaGrowthMode?.free() === true;
+    if (effective && (effective.sourceModule === 'basicGrowth') === free &&
+        Array.isArray(effective.measurements)) return effective;
     // The existing generator returns null for an empty basic history. An explicitly
     // present [] still means deletion, and must never resurrect rows from the vault.
-    if (w.advancedGrowthData && Array.isArray(w.advancedGrowthData.measurements)) return w.advancedGrowthData;
-    if (w.basicGrowthData && Array.isArray(w.basicGrowthData.measurements)) return w.basicGrowthData;
-    return null;
+    var editor = free ? w.basicGrowthData : w.advancedGrowthData;
+    return Array.isArray(editor?.measurements) ? editor : null;
   }
 
   function readTimeline(scope) {
@@ -494,10 +498,8 @@
     var growth = copy(workingGrowth());
     // A restore belongs to the payload applied to this form, never the latest vault head.
     if (!growth && loaded) {
-      var advancedHistory = loaded.advanced && loaded.advanced.data;
-      var basicHistory = loaded.growthBasic && loaded.growthBasic.data;
-      if (advancedHistory && Array.isArray(advancedHistory.measurements)) growth = copy(advancedHistory);
-      else if (basicHistory && Array.isArray(basicHistory.measurements)) growth = copy(basicHistory);
+      var history = w.VildaGrowthMode?.free() ? loaded.growthBasic?.data : loaded.advanced?.data;
+      if (Array.isArray(history?.measurements)) growth = copy(history);
     }
     var headerState = typeof w.getCentileChartHeaderNameState === 'function'
       ? w.getCentileChartHeaderNameState() : null;
@@ -729,7 +731,8 @@
   listen(d, 'click', function (event) {
     var target = event && event.target;
     if (target && typeof target.closest === 'function' && target.closest(
-      '#advAddMeasurementBtn, #basicGrowthAddMeasurementBtn, #advMeasurements button, #basicGrowthMeasurements button')) {
+      w.VildaGrowthMode?.free() ? '#basicGrowthAddMeasurementBtn, #basicGrowthMeasurements button' :
+        '#advAddMeasurementBtn, #advMeasurements button')) {
       invalidate('history-edit', false);
     }
   });
@@ -763,6 +766,7 @@
   listen(d, 'vilda:therapy-points-changed', function (event) {
     if (event && event.detail && event.detail.source === 'obesity-dziennik') invalidate('obesity-journal', false);
   });
+  listen(d, 'vilda:growth-mode-changed', function () { invalidate('growth-mode-changed', true); });
   ['vilda:auth-hidden', 'vilda:auth-state-settled', 'vilda:auth-boot-settled', 'vilda:sync-status-changed'].forEach(function (event) {
     listen(d, event, function () { invalidate(event, false, true); });
   });

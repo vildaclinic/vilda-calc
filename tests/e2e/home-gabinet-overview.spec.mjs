@@ -2726,6 +2726,7 @@ test('saved Gabinet measurements keep Growth and clinical tools read-only until 
   await expect(readonlyGrowth.locator('[data-growth-field="advMotherHeight"]')).toBeDisabled();
   await expect(readonlyGrowth.locator('[data-growth-history-field]').first()).toBeVisible();
   await expect(readonlyGrowth.locator('[data-growth-history-field]:enabled')).toHaveCount(0);
+  await expect(readonlyGrowth.locator('[data-growth-calendar]')).toHaveCount(0);
   await expect(readonlyGrowth.getByRole('button', { name: '+ Dodaj pomiar', exact: true })).toBeDisabled();
   await expect(readonlyGrowth.locator('.vhome-growth-remove:enabled')).toHaveCount(0);
   await expect(readonlyGrowth.locator('.vhome-dialog-apply')).toBeHidden();
@@ -2768,7 +2769,21 @@ test('saved Gabinet measurements keep Growth and clinical tools read-only until 
     const growth = await growthData();
     const bone = growth.locator('[data-growth-field="advBoneAge"]');
     await expect(bone).toBeEditable();
-    await expect(growth.locator('[data-growth-history-field]').first()).toBeEditable();
+    // Najnowszy pomiar pochodzi z poprzedniej wizyty. Jego wiek wynika
+    // z daty urodzenia i dnia pomiaru, który można zmienić w kalendarzu.
+    const dated = growth.locator('[data-growth-source-index]').first();
+    await expect(dated.getByRole('button', { name: 'Zmień datę pomiaru 17.06.2026', exact: true })).toBeEnabled();
+    for (const [index, value] of ['13', '0'].entries()) {
+      const age = dated.locator(`[data-growth-history-field="${index}"]`);
+      await expect(age).toHaveValue(value);
+      await expect(age).toHaveJSProperty('readOnly', true);
+    }
+    await expect(dated.locator('[data-growth-history-field="2"]')).toBeEditable();
+    await expect(dated.locator('[data-growth-history-field="3"]')).toBeEditable();
+    const manual = growth.locator('[data-growth-source-index]:has([data-growth-calendar][aria-label="Wybierz datę pomiaru"])');
+    await expect(manual).toHaveCount(4);
+    await expect(manual.first().locator('[data-growth-history-field="0"]')).toBeEditable();
+    await expect(manual.first().locator('[data-growth-history-field="1"]')).toBeEditable();
     await expect(growth.getByRole('button', { name: '+ Dodaj pomiar', exact: true })).toBeEnabled();
     await bone.fill(boneAge);
     await growth.locator('.vhome-dialog-apply').click();

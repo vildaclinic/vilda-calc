@@ -23,6 +23,7 @@
 // Dane wyłącznie fikcyjne.
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { registerFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import {
   PLIK_WZORCA, przypadkiFormularza, roznice, wczytajWzorzec, wersjaWDocPro, wykonajWszystkie, zapiszWzorzec,
 } from '../support/otylosc-monitor-siatka.mjs';
@@ -42,7 +43,7 @@ test.setTimeout(20 * 60_000);
 const bledyStron = (wyniki) => Object.entries(wyniki).filter(([, w]) => w.bledyStrony.length).map(([id, w]) => [id, w.bledyStrony]);
 
 test('siatka monitora (formularz) daje wynik ze wzorca: dodanie, poprawka, usunięcie, tabela cykli, baner, „Uzupełnij z formularza”', async ({ browser }) => {
-  const { wyniki } = await wykonajWszystkie(browser, przypadkiFormularza());
+  const { wyniki } = await wykonajWszystkie(browser, przypadkiFormularza(), { przygotujPro: registerFictionalPlan });
   expect(bledyStron(wyniki)).toEqual([]);
   if (ZAPISZ) {
     zapiszWzorzec(PLIK_WZORCA, OPIS, wyniki);
@@ -105,6 +106,7 @@ test('kontrola siatki: docpro.html ładuje prawdziwy monitor, a zmiana wzoru alb
     .map(({ m, id }, i) => ({ ...wszystkie.get(id), id: `${i} | ${m ? m.nazwa : 'bez zmiany'} | ${id}`, wzorcowy: id, mutacja: m }));
   const adresy = [], podmiany = [];
   const { wyniki } = await wykonajWszystkie(browser, pary, {
+    przygotujPro: registerFictionalPlan,
     przygotuj: (context, p) => context.route('**/' + MONITOR + '*', async (route) => {
       adresy.push(new URL(route.request().url()).pathname.slice(1) + new URL(route.request().url()).search);
       if (!p.mutacja) return route.fallback();

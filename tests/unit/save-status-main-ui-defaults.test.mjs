@@ -6,10 +6,11 @@ const base = () => ({ name: 'Fikcyjny Pacjent Domyślnych Kontrolek', user: { ag
 const defaults = () => ({ adultVitals: { guideline: 'ESC' }, bp: { population: 'healthy' },
   respiratory: { population: 'healthy', state: 'awake' } });
 
-function environment(initial) {
+function environment(initial, free = false) {
   let current = clone(initial);
   const storage = new Map([['vildaCurrentPatientId', 'fictional-main-ui-defaults']]);
   const win = {
+    VildaGrowthMode: {free: () => free},
     setTimeout, clearTimeout, setInterval, clearInterval, addEventListener() {}, console: { debug() {} },
     document: { readyState: 'complete', addEventListener() {}, getElementById: () => null },
     sessionStorage: { getItem: key => storage.get(key) ?? null,
@@ -349,7 +350,7 @@ describe('P-CHIP-NAWIGACJA — tylko zgodny z pozycją indeks DOM wiersza', () =
 
   it.each(['advanced', 'growthBasic'])('%s: dodanie zgodnych indeksów DOM nie jest edycją i nie zmienia sesji', section => {
     const original = { ...base(), [section]: { data: { measurements: rows() } } };
-    const env = environment(original);
+    const env = environment(original, section === 'growthBasic');
     const changed = { ...base(), [section]: { data: {
       measurements: rows().map((row, index) => ({ ...row, domIndex: index })),
     } } };
@@ -418,13 +419,14 @@ describe('P-CHIP-NAWIGACJA — tylko zgodny z pozycją indeks DOM wiersza', () =
     expect(env.indicator.getState()).toBe('dirty');
   });
 
-  it('wyczyszczenie basic pozostaje edycją również przy identycznej historii advanced', () => {
+  it('w PRO wyczyszczenie nieużywanego Basic nie jest edycją w wizytach z historią advanced', () => {
     const original = { ...base(), advanced: { data: { measurements: rows() } }, growthBasic: { data: { measurements: rows() } } };
     const env = environment(original);
     env.replace({ ...original, growthBasic: { data: { measurements: [] } } });
     env.indicator._debouncedOnFormChange({ isTrusted: true });
     vi.advanceTimersByTime(400);
-    expect(env.indicator.getState()).toBe('dirty');
+    expect(env.indicator.getState()).toBe('saved');
+    expect(JSON.parse(env.indicator.getReferenceFingerprint()).core).not.toHaveProperty('growthBasic');
     expect(env.current().growthBasic.data.measurements).toEqual([]);
   });
 });

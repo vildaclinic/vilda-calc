@@ -14,7 +14,8 @@ function storage() {
 
 // Real runtime, adapter, patient panel and shell. Only DOM and task timing are
 // controlled; the apply-sequence getter models completion of another visit.
-function harness() {
+const historyProjection = new Function('v', source('tools/pro-growth-history.fragment.txt'));
+function harness(mode = 'free') {
   const session = storage(), local = storage();
   session.setItem('vildaCurrentPatientId', 'fictional-persist-writer');
   const shell = powloka(null, host => { host.sessionStorage = session; host.localStorage = local; });
@@ -30,9 +31,11 @@ function harness() {
   Object.assign(document, { readyState: 'complete', getElementById: id => fields[id] || null,
     getElementsByName: () => [], querySelectorAll: () => [], removeEventListener() {} });
   Object.assign(win, { sessionStorage: session, localStorage: local, vildaAppOnReady() {},
+    VildaGrowthMode: { free: () => mode === 'free', pro: () => mode === 'pro', pending: () => mode === 'pending' },
     setTimeout, clearTimeout, frameElement: frame, Event, CustomEvent,
     VildaDataImportExport: { getApplyLoadedDataSequence: () => applySequence, anyDataEntered: () => true },
-    VildaVault: { isUnlocked: () => true }, removeEventListener() {} });
+    VildaVault: { isUnlocked: () => true, getCurrentUser: () => ({ userId: 'fictional-persist-owner' }) }, removeEventListener() {} });
+  historyProjection(win);
   win.window = win; win.top = win.parent;
   for (const file of ['vilda_panel_pacjent.js', 'vilda_persistence_adapter.js', 'vilda_persist_runtime.js']) {
     new Function('window', 'globalThis', 'document', 'setTimeout', 'clearTimeout', 'Event', 'CustomEvent', source(file))(
@@ -46,6 +49,7 @@ function harness() {
   seed(base);
   return { ...shell, win, frame, document, fields, base, seed,
     nextVisit() { applySequence += 1; },
+    select(plan) { mode = plan; document.dispatchEvent({ type: 'vilda:growth-mode-changed', detail: { mode } }); },
     edit(value, id = 'weight') { fields[id].value = value; document.dispatchEvent({ type: 'input', target: fields[id], isTrusted: true }); },
     read: () => win.VildaPersistence.readShared(),
   };
@@ -590,5 +594,131 @@ describe('queued shared state retains its document and visit authority', () => {
     h.edit('51'); vi.advanceTimersByTime(500);
     expect(h.read().weight).toBe('51');
     expect(h.read()._vildaPersist.byId.weight).toBe('51');
+  });
+});
+
+describe('PRO and Free session boundaries', () => {
+  const keys = ['vildaMainSessionV1', 'sharedUserData'];
+  const sample = { version: 1, name: 'Fikcyjna', user: { height: 151 }, advanced: { data: { measurements: [
+    { ageMonths: 133, uid: 'm-september', dateISO: '2026-09-11', height: 150 },
+  ] } } };
+
+  it('guards a cold legacy route before plan verification without exposing either editor to the draft', () => {
+    const h = harness('pro'), p = h.win.VildaPersistence;
+    const id = h.win.sessionStorage.getItem('vildaCurrentPatientId');
+    expect(p.writeMainSession({ ...sample, visit: { patientId: id }, user: { sex: '' } })).toBe(true);
+    h.select('pending');
+    expect(p.readMainSession()).toBeNull();
+    expect(p.blocksLegacyClinicalRoute(id)).toBe(true);
+    expect(p.blocksLegacyClinicalRoute('foreign')).toBe(false);
+    h.win.sessionStorage.setItem('vildaCurrentPatientId', 'foreign');
+    expect(p.blocksLegacyClinicalRoute(id)).toBe(false);
+    expect(p.blocksLegacyClinicalRoute('foreign')).toBe(false);
+    expect(p.readMainSession()).toBeNull();
+  });
+
+  it('projects both legacy drafts on read, without rewriting the source or reading Basic getters on write', () => {
+    const h = harness('pro'), p = h.win.VildaPersistence;
+    const dirty = { ...sample, growthBasic: { data: { measurements: [{ ageMonths: 133, height: 123 }] } },
+      basicGrowthData: {}, _vildaPersist: {
+        byId: { basicGrowthName: 'Niezależna', name: 'Fikcyjna' },
+        globals: { basicGrowthData: {}, loadedComparisonData: { ...sample, growthBasic: {} } },
+      } };
+    const raw = JSON.stringify(dirty);
+    keys.forEach(key => h.win.sessionStorage.setItem(key, raw));
+    for (const draft of [p.readMainSession(), p.readMainSession({ strict: true }), p.readShared({ ensurePersist: false })]) {
+      expect(draft).toEqual({ ...sample, _vildaPersist: { byId: { name: 'Fikcyjna' }, globals: { loadedComparisonData: sample } } });
+    }
+    const getter = vi.fn(() => { throw new Error('Free must stay idle'); });
+    Object.defineProperty(dirty, 'growthBasic', { get: getter, enumerable: true });
+    expect(p.writeMainSession(dirty)).toBe(false);
+    expect(p.writeShared(dirty, { force: true })).toBe(false);
+    expect(getter).not.toHaveBeenCalled();
+    keys.forEach(key => expect(h.win.sessionStorage.getItem(key)).toBe(raw));
+    expect(p.writeMainSession(sample)).toBe(true);
+    expect(p.readMainSession({ strict: true })).toEqual(sample);
+    expect(p.readMainSession()).not.toHaveProperty('_vildaGrowthPlan');
+    expect(p.writeShared(p.readShared(), { force: true })).toBe(true);
+    keys.forEach(key => expect(h.win.sessionStorage.getItem(key)).not.toMatch(/growthBasic|basicGrowth/i));
+  });
+
+  it('never accesses a Free form or its globals during a PRO edit, flush or restore', () => {
+    const h = harness('pro');
+    const forbidden = vi.fn(() => { throw new Error('Free calculator unavailable'); });
+    const lookup = h.document.getElementById;
+    h.document.getElementById = id => /^(?:growthBasic|basicGrowth)/i.test(id) ? forbidden(id) : lookup(id);
+    for (const name of ['calculateBasicGrowth', 'vildaRehydrateBasicGrowthFromState', 'basicGrowthData']) {
+      Object.defineProperty(h.win, name, { get: forbidden, set: forbidden });
+    }
+    h.win.vildaPersistRestoreAll();
+    h.edit('49');
+    h.win.vildaPersistFlushNow({ force: true });
+    expect(h.read().weight).toBe('49');
+    expect(forbidden).not.toHaveBeenCalled();
+    expect(h.win.sessionStorage.getItem('sharedUserData')).not.toMatch(/growthBasic|basicGrowth/i);
+  });
+
+  it.each(['reset', 'clear', 'legacy', 'other-patient', 'other-account'])(
+    'delayed shared restore leaves the matching DocPro SGA intent in charge (%s)', kind => {
+      const h = harness('pro'), adapter = h.win.VildaPersistence;
+      const patientId = h.win.sessionStorage.getItem('vildaCurrentPatientId');
+      const ownerId = h.win.VildaVault.getCurrentUser().userId;
+      const dispatchEvent = vi.fn();
+      h.fields.sgaBirthWeight = { ...h.fields.weight, id: 'sgaBirthWeight', value: '', dispatchEvent };
+      const marker = { version: 1, patientId, ownerId,
+        ...(kind === 'clear' ? { clearedFields: ['weight'] } : { prefillCleared: true }) };
+      if (kind === 'other-patient') marker.patientId = 'fictional-other-patient';
+      if (kind === 'other-account') marker.ownerId = 'fictional-other-owner';
+      const ui = { patientId: marker.patientId, moduleStates: { sgaBirth: { weight: '' },
+        ...(kind === 'legacy' ? {} : { sgaBirthUi: marker }) } };
+      h.win.VildaDocproStatePersistence = { isReady: () => false };
+      h.win.vildaSgaBirthPersistApi = { restoreUiState: vi.fn() };
+      expect(adapter.writeDocproUi(ui, { force: true })).toBe(true);
+      h.base._vildaPersist.byId.sgaBirthWeight = '1650';
+      h.seed(h.base);
+      h.fields.weight.value = '';
+      h.select('pending');
+      h.win.vildaPersistRestoreAll();
+      expect(h.fields.weight.value).toBe('');
+      h.select('pro');
+      expect(h.fields.weight.value).toBe('48');
+      const marked = kind === 'reset' || kind === 'clear';
+      expect(h.fields.sgaBirthWeight.value).toBe(marked ? '' : '1650');
+      expect(dispatchEvent).toHaveBeenCalledTimes(marked ? 0 : 2);
+      expect(adapter.readDocproUi()).toEqual(ui);
+      expect(h.win.vildaSgaBirthPersistApi.restoreUiState).not.toHaveBeenCalled();
+    });
+
+  it.each(['pro', 'free'])('a pending renewal suspends %s writes and never resurrects an old queue', mode => {
+    const h = harness(mode), p = h.win.VildaPersistence;
+    expect(p.writeMainSession(sample)).toBe(true);
+    const raw = keys.map(key => h.win.sessionStorage.getItem(key));
+    h.edit('49');
+    h.select('pending');
+    expect(p.writeMainSession({ ...sample, name: 'Inny' })).toBe(false);
+    expect(p.writeShared({ weight: '22' }, { force: true })).toBe(false);
+    h.select(mode);
+    vi.advanceTimersByTime(800);
+    expect(keys.map(key => h.win.sessionStorage.getItem(key))).toEqual(raw);
+    expect(p.readMainSession()).toEqual(sample);
+    expect(p.isGrowthSessionBlocked()).toBe(false);
+  });
+
+  it.each(['pro', 'free'])('a %s draft stays isolated across plan changes including a return to the original plan', mode => {
+    const h = harness(mode), p = h.win.VildaPersistence;
+    expect(p.writeMainSession(sample)).toBe(true);
+    const raw = keys.map(key => h.win.sessionStorage.getItem(key));
+    h.select(mode === 'free' ? 'pro' : 'free');
+    expect(p.isGrowthSessionBlocked()).toBe(true);
+    expect(p.readMainSession()).toBeNull();
+    expect(p.readShared({ ensurePersist: false })).toEqual({});
+    expect(p.writeMainSession(sample)).toBe(false);
+    h.select(mode);
+    h.win.vildaPersistFlushNow({ force: true });
+    expect(p.writeShared({ weight: '11' }, { force: true })).toBe(false);
+    expect(keys.map(key => h.win.sessionStorage.getItem(key))).toEqual(raw);
+    p.clearUserState({ durationMs: 0 });
+    expect(p.isGrowthSessionBlocked()).toBe(false);
+    expect(p.readMainSession()).toBeNull();
   });
 });

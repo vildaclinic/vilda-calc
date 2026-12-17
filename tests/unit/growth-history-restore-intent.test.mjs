@@ -50,19 +50,11 @@ function harness() {
     '_intkRows', '_intakeRowHasAnyData', '_rowHasAnyData', '_ensureAtLeastOneIntakeHistoryRow', '_pairAdvancedAndIntakeRowsByOrder']) {
     vm.runInContext(funkcjaZ(appSrc, name), context, { filename: `app.js:${name}` });
   }
-  // Real basic-growth synchronization entry points. The table writers are
-  // observable dependencies; their clinical calculation is outside this suite.
-  Object.assign(win, {
-    R: () => true, se: () => false, l: id => elements.get(id) || null,
-    ce: (_source, callback) => { callback(); return true; },
-    $: () => rows.basic, T: () => rows.advanced, Se: () => [], H() {}, B() {},
-    Me: vi.fn(), Ae: vi.fn(), z: vi.fn(), ve: () => true,
-    addAdvMeasurementRow() {}, calculateGrowthAdvanced: vi.fn(),
-  });
-  const basicSource = zrodlo('growth-basic-module.js');
-  for (const name of ['oe', 'M', 'I', 'basicHistoryWithTherapyRows', 'basicHistoryAlreadyDisplayed', 'J', 'K', 'Q']) {
-    vm.runInContext(funkcjaZ(basicSource, name), context);
-  }
+  // A PRO document has no loader for Free. Even a late script execution
+  // cannot install a synchronization hook or touch either table.
+  win.document.currentScript = {};
+  vm.runInContext(zrodlo('growth-basic-module.js'), context);
+  win.calculateGrowthAdvanced = vi.fn();
   let nextId = 0;
   Object.assign(win, {
     _advRows: () => rows.advanced, _getIntakeHistoryRows: () => rows.intake.filter(row => row.dataset.locked !== 'true'),
@@ -137,10 +129,10 @@ describe('accepted restoration is not a cross-history edit', () => {
     for (const phase of ['loading', 'committed']) {
       if (phase === 'committed') expect(h.commit(token)).toBe(true);
       expect(h.win._pairAdvancedAndIntakeRowsByOrder()).toMatchObject({ skipped: true });
-      expect(h.win.J()).toBe(false); expect(h.win.K()).toBe(false); expect(h.win.Q('advanced')).toBe(false);
+      expect(h.win.syncBasicGrowthRowsToAdvanced).toBeUndefined(); expect(h.win.syncAdvancedGrowthRowsToBasic).toBeUndefined(); expect(h.win.reconcileGrowthHistoryModules).toBeUndefined();
     }
     expect(h.win._pairAdvancedAndIntakeRowsByOrderUntracked).not.toHaveBeenCalled();
-    expect(h.win.Me).not.toHaveBeenCalled(); expect(h.win.Ae).not.toHaveBeenCalled();
+    expect(h.win.calculateBasicGrowth).toBeUndefined(); expect(h.win.basicGrowthData).toBeUndefined();
     expect(h.rows.advanced).toEqual([h.originalAdvanced]);
     expect(h.rows.basic).toEqual([h.originalBasic]); expect(h.rows.intake).toEqual([h.originalIntake]);
   });
@@ -148,9 +140,9 @@ describe('accepted restoration is not a cross-history edit', () => {
   it('keeps an explicitly empty independent history empty', () => {
     const h = harness(); h.rows.intake.length = 0; h.rows.basic.length = 0;
     const token = h.begin(); h.commit(token);
-    h.win._pairAdvancedAndIntakeRowsByOrder(); h.win.K();
+    h.win._pairAdvancedAndIntakeRowsByOrder(); expect(h.win.syncAdvancedGrowthRowsToBasic).toBeUndefined();
     expect(h.rows.intake).toEqual([]); expect(h.rows.basic).toEqual([]);
-    expect(h.win.Ae).not.toHaveBeenCalled();
+    expect(h.win.basicGrowthData).toBeUndefined();
   });
 
   it.each(['loading', 'committed'])('restores only the blank intake editor without clinical or pairing effects (%s)', phase => {
@@ -199,18 +191,19 @@ describe('accepted restoration is not a cross-history edit', () => {
     expect(h.win.VildaEstimatedIntake.readIntakeRows({ document: h.win.document })).toEqual([]);
   });
 
-  it('retains legacy derivation when the target history was absent', () => {
+  it('keeps legacy intake pairing without deriving a missing Free history', () => {
     const h = harness(), token = h.begin({ advanced: true, basic: false, intake: false }); h.commit(token);
-    h.win._pairAdvancedAndIntakeRowsByOrder(); h.win.K();
+    h.win._pairAdvancedAndIntakeRowsByOrder(); expect(h.win.syncAdvancedGrowthRowsToBasic).toBeUndefined();
     expect(h.win._pairAdvancedAndIntakeRowsByOrderUntracked).toHaveBeenCalledOnce();
-    expect(h.win.Ae).toHaveBeenCalledOnce();
+    expect(h.win.basicGrowthData).toBeUndefined();
+    expect(h.rows.advanced).toEqual([h.originalAdvanced]);
   });
 
   it('does not remove, combine or reorder duplicate-age observations or annotation metadata', () => {
     const h = harness();
     const second = h.add('advanced', ['10', '0', '141.1', '33', '9.2', 'Druga adnotacja'], { ghId: 'fictional-gh', ghSync: 'true' });
     const token = h.begin(); h.commit(token);
-    h.win._pairAdvancedAndIntakeRowsByOrder(); h.win.K();
+    h.win._pairAdvancedAndIntakeRowsByOrder(); expect(h.win.syncAdvancedGrowthRowsToBasic).toBeUndefined();
     expect(h.rows.advanced).toEqual([h.originalAdvanced, second]);
     expect(second.inputs[5].value).toBe('Druga adnotacja'); expect(second.dataset.ghId).toBe('fictional-gh');
   });
@@ -236,10 +229,10 @@ describe('accepted restoration is not a cross-history edit', () => {
   it('retains basic edits and explicit clear locally without replacing advanced rows', () => {
     const h = harness(), token = h.begin(); h.commit(token);
     h.originalBasic.inputs[2].value = '132';
-    expect(h.win.J()).toBe(false);
+    expect(h.win.syncBasicGrowthRowsToAdvanced).toBeUndefined();
     h.rows.basic.length = 0;
-    expect(h.win.J()).toBe(false);
-    expect(h.win.Me).not.toHaveBeenCalled();
+    expect(h.win.syncBasicGrowthRowsToAdvanced).toBeUndefined();
+    expect(h.win.calculateBasicGrowth).toBeUndefined();
     expect(h.rows.advanced).toEqual([h.originalAdvanced]);
   });
 
@@ -248,7 +241,7 @@ describe('accepted restoration is not a cross-history edit', () => {
     h.originalAdvanced.inputs[2].className += ' focused is-valid _glass-input';
     h.originalAdvanced.inputs[2].id = 'cosmetic-generated-id';
     expect(h.win._pairAdvancedAndIntakeRowsByOrder()).toMatchObject({ skipped: true });
-    expect(h.win.K()).toBe(false);
+    expect(h.win.syncAdvancedGrowthRowsToBasic).toBeUndefined();
   });
 
   it('adopts only a verified first own Save PID without reclassifying restored rows', () => {
@@ -310,7 +303,7 @@ describe('accepted restoration is not a cross-history edit', () => {
       patientId: h.scope.patient, applySequence: h.scope.apply })).toBe(false);
     expect(h.commit(token)).toBe(false);
     expect(h.win._pairAdvancedAndIntakeRowsByOrder()).toMatchObject({ skipped: true });
-    expect(h.win.K()).toBe(false);
+    expect(h.win.syncAdvancedGrowthRowsToBasic).toBeUndefined();
     const accepted = h.begin(); expect(h.commit(accepted)).toBe(true);
     h.originalAdvanced.inputs[2].value = '142';
     expect(h.win.vildaShouldPreserveRestoredGrowthSync('advanced', 'basic')).toBe(true);
@@ -426,35 +419,43 @@ describe('ponowny wybór trybu wyników przy mieszanej historii ręcznej i GH', 
       ghSync: i < 2, ghId: ['punkt-wlaczenia', 'punkt-kontynuacji'][i] || '',
       arrowEnabled: true, arrowComment: 'Adnotacja do pomiaru ' + i,
     }));
-    win.$ = () => basic;
-    win.T = win.Se = () => advanced;
+    win.advancedGrowthData = { measurements: advanced };
+    win.basicGrowthData = { measurements: basic };
+    win.CustomEvent = CustomEvent;
+    win.document.dispatchEvent = vi.fn();
+    win.dispatchEvent = vi.fn();
+    vm.runInContext(funkcjaZ(appSrc, 'dispatchResultsModeSyncEvent'), win);
+
     return { win, basic, advanced };
   }
 
   it('zachowuje oba wiersze ręczne, oba identyfikatory GH i adnotacje przy zgodnych pomiarach', () => {
     const { win, basic, advanced } = historia();
     const before = structuredClone(advanced);
-    expect(win.Q('basic')).toBe(true);
-    expect(win.Me).not.toHaveBeenCalled();
-    expect(win.calculateGrowthAdvanced).toHaveBeenCalledTimes(1);
+    win.dispatchResultsModeSyncEvent(true);
+    expect(win.document.dispatchEvent.mock.calls[0][0].detail.professional).toBe(true);
+    expect(win.calculateGrowthAdvanced).not.toHaveBeenCalled();
+    expect(win.syncBasicGrowthRowsToAdvanced).toBeUndefined();
     expect(advanced).toEqual(before);
-    // Jawna synchronizacja z karty podstawowej nadal uruchamia pełny zapis tabeli.
-    expect(win.J()).toBe(true);
-    expect(win.Me).toHaveBeenCalledWith(basic, advanced);
+    win.dispatchResultsModeSyncEvent(false);
+    expect(win.advancedGrowthData.measurements).toEqual(before);
+    expect(win.basicGrowthData.measurements).toBe(basic);
   });
 
-  it('uzupełnia tylko potwierdzony punkt obok identycznego ręcznego pomiaru z własną metryką', () => {
+  it('nie przekazuje do Free punktu GH obok identycznego ręcznego pomiaru z własną metryką', () => {
     const { win, basic, advanced } = historia();
     const manual = { ...basic[0], uid: 'pomiar-ręczny', dateISO: '2025-06-02', boneAgeYears: 7.5 };
     basic.splice(0, basic.length, manual);
     const point = advanced[2];
     advanced.splice(0, advanced.length, { ...point, ghSync: false, ghId: '' }, point, { ...point });
     win.VildaGhPunkty = { wczytaj: () => [{ id: point.ghId, ageYears: 8, ageMonths: 0, height: 122, weight: 25 }] };
-    win.O = vi.fn(row => basic.push(row));
-    expect(win.Q('basic')).toBe(true);
-    expect(basic).toEqual([manual, { ageMonths: 96, height: 122, weight: 25 }]);
-    expect(win.Q('basic')).toBe(true);
-    expect(win.O).toHaveBeenCalledTimes(1);
+    const before = structuredClone(advanced);
+    win.dispatchResultsModeSyncEvent(true);
+    expect(basic).toEqual([manual]);
+    win.dispatchResultsModeSyncEvent(false);
+    expect(basic).toEqual([manual]);
+    expect(advanced).toEqual(before);
+    expect(win.syncAdvancedGrowthRowsToBasic).toBeUndefined();
   });
 
   it('pomija usunięty punkt lub stare wartości pozostające w tabeli po zmianie źródła', () => {
@@ -462,9 +463,9 @@ describe('ponowny wybór trybu wyników przy mieszanej historii ręcznej i GH', 
     basic.splice(0, 2);
     const before = structuredClone(basic);
     win.VildaGhPunkty = { wczytaj: () => [{ id: advanced[2].ghId, ageYears: 8, ageMonths: 0, height: 123, weight: 25 }] };
-    win.O = vi.fn();
-    expect(win.Q('basic')).toBe(true);
-    expect(win.O).not.toHaveBeenCalled();
+    win.dispatchResultsModeSyncEvent(true);
+    expect(win.syncAdvancedGrowthRowsToBasic).toBeUndefined();
+    expect(win.basicGrowthData.measurements).toBe(basic);
     expect(basic).toEqual(before);
   });
 
@@ -480,10 +481,14 @@ describe('ponowny wybór trybu wyników przy mieszanej historii ręcznej i GH', 
     ['zmiana wieku kostnego', (basic) => { basic[2].boneAgeYears = 8.5; }],
     ['zmiana wzrostu', (basic) => { basic[2].height = 129; }],
     ['powtórzony identyfikator punktu GH', (_, advanced) => { advanced[3].ghId = advanced[2].ghId; }],
-  ])('uzgadnia pełne wiersze i ich metadane, gdy wystąpi %s', (_, mutate) => {
+  ])('zachowuje osobno oba źródła i metadane, gdy wystąpi %s', (_, mutate) => {
     const { win, basic, advanced } = historia();
     mutate(basic, advanced);
-    expect(win.Q('basic')).toBe(true);
-    expect(win.Me).toHaveBeenCalledWith(basic, advanced);
+    const before = structuredClone({basic, advanced});
+    win.dispatchResultsModeSyncEvent(true);
+    win.dispatchResultsModeSyncEvent(false);
+    expect(win.reconcileGrowthHistoryModules).toBeUndefined();
+    expect(win.advancedGrowthData.measurements).toEqual(before.advanced);
+    expect(win.basicGrowthData.measurements).toEqual(before.basic);
   });
 });

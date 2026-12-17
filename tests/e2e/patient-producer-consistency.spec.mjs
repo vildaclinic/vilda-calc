@@ -7,7 +7,7 @@ import { finishDocProVisit, openAnonymousForm, openPatientOverview, openVisitAna
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { otworzPomiaryWzrostu } from '../support/gabinet-gh-wzrost.mjs';
 import { saveVisit } from '../support/visit-identity-fixture.mjs';
-import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, loadPatient, readyForPatient, renewFictionalPlan, shellFrame } from '../support/centile-live-fixture.mjs';
 import { computeSga, reloadSavedSga, SGA_INPUT } from '../support/karta-pacjenta-sga.mjs';
 import { cancelNativeClear, lastCommit, observeRealSave, record, reference } from '../support/save-commit-reference-fixture.mjs';
 import { spawn } from 'node:child_process';
@@ -405,7 +405,7 @@ async function seedPal(owner, patientId, { pal = 1.8, manual = true, perinatal =
     if (standardResults) payload.zscore = { ...payload.zscore, resultsMode: false };
     if (histories) {
       payload.advanced.data.measurements = histories.advanced;
-      payload.growthBasic = { name: payload.name, data: { measurements: histories.basic } };
+      if (window.VildaGrowthMode.free()) payload.growthBasic = { name: payload.name, data: { measurements: histories.basic } };
       payload.intake.history = histories.intake;
     }
     if (perinatal) payload.perinatal = { ...(payload.perinatal || {}), birthHeadCircCm: 29 };
@@ -513,15 +513,13 @@ for (const profile of [
     const seeded = await seedPal(page, fixture.ids.a, { ...profile, independent: true });
     // Each archive has a distinct point. No generated advanced mirror can
     // accidentally stand in for a patient's independently entered history.
-    expect(seeded.growthBasic.data.measurements).toEqual(INDEPENDENT_BASIC_HISTORY);
+    expect(seeded).not.toHaveProperty('growthBasic');
     expect(seeded.intake.history).toEqual(INDEPENDENT_INTAKE_HISTORY);
     expect(seeded.advanced.data.measurements).toEqual(INDEPENDENT_ADVANCED_HISTORY);
     expect(seeded.user).toMatchObject({ age: 13, ageMonths: 0, height: 158, weight: 46 });
     // Native New measurement archives the previous committed visit once.
     // Its known fixture values supplement, rather than replace, either archive.
     const previousVisit = { ageMonths: 156, ageYears: 13, height: 158, weight: 46, dateISO: '2026-06-17' };
-    const expectedBasic = profile.choice === 'new'
-      ? [...seeded.growthBasic.data.measurements, previousVisit] : seeded.growthBasic.data.measurements;
     const expectedAdvanced = profile.choice === 'new'
       ? [...seeded.advanced.data.measurements, previousVisit]
       : seeded.advanced.data.measurements;
@@ -536,15 +534,14 @@ for (const profile of [
     expect(before.carried.plan.palFactor).toBe(profile.pal);
     expect(before.carried.intake.pal).toBe(String(profile.pal));
     if (profile.choice === 'new') {
-      // Both archive rows describe this one dated measurement. The encrypted
-      // record must retain the exact ID across both tables. Date-bearing
-      // rows omit the unedited control defaults and the generated DOM index.
-      const { uid } = before.carried.growthBasic.data.measurements.at(-1);
-      expect(uid).toMatch(/^m-archive-.+$/);
+      // A dated measurement belongs to the PRO archive and retains its exact ID.
+      const { uid } = before.carried.advanced.data.measurements.at(-1);
+      expect(uid).toMatch(/^m-visit-.+$/);
+      expect(uid).toBe(seeded.user.measurementUid || 'm-visit-' + seeded.visit.visitId);
       expect(seeded.user.measuredAtISO).toBe('2026-06-17');
       previousVisit.uid = uid;
     }
-    expect(before.carried.growthBasic.data.measurements).toEqual(expectedBasic);
+    expect(before.carried).not.toHaveProperty('growthBasic');
     expect(before.carried.intake.history).toEqual(seeded.intake.history);
     expect(before.carried.advanced.data.measurements).toEqual(expectedAdvanced);
     await observeRealSave(page);
@@ -552,12 +549,9 @@ for (const profile of [
     expect(committed.snapshot.payload.plan.palFactor).toBe(profile.pal);
     expect(committed.snapshot.payload.plan.palWybrany).toBe(before.carried.plan.palWybrany);
     expect(committed.snapshot.payload.intake.pal).toBe(String(profile.pal));
-    expect(committed.snapshot.payload.growthBasic.data.measurements).toEqual(expectedBasic);
+    expect(committed.snapshot.payload).not.toHaveProperty('growthBasic');
     expect(committed.snapshot.payload.intake.history).toEqual(seeded.intake.history);
     expect(committed.snapshot.payload.advanced.data.measurements).toEqual(expectedAdvanced);
-    expect(committed.snapshot.payload.growthBasic?.data?.measurements,
-      'the save and readonly model agree on history owned by the absent basic form')
-      .toEqual(before.carried.growthBasic?.data?.measurements);
     expect(committed.snapshot.payload.advanced.data.measurements,
       'the native history owner preserves the actual archived measurements')
       .toEqual(before.carried.advanced.data.measurements);
@@ -884,6 +878,7 @@ async function editFirstAdvancedHeight(page) {
 for (const action of ['edit advanced', 'clear basic']) {
   test(`independent histories: native ${action} preserves the other entered archives`, async ({ page }) => {
     const fixture = await createFictionalVault(page, { pro: action === 'edit advanced' });
+    if (action === 'clear basic') await page.waitForFunction(() => window.VildaGrowthMode?.free());
     await seedPal(page, fixture.ids.a, { independent: true });
     const records = await page.evaluate(async ids => Promise.all(Object.values(ids)
       .map(id => window.VildaVault.getPatient(id))), fixture.ids);
@@ -892,7 +887,7 @@ for (const action of ['edit advanced', 'clear basic']) {
     const before = await currentHistories(page), beforeReference = await reference(page);
     await test.info().attach('independent-histories-before-edit', { contentType: 'application/json', body: JSON.stringify(before, null, 2) });
     expect(before.advanced).toEqual(INDEPENDENT_ADVANCED_HISTORY);
-    expect(before.basic).toEqual(INDEPENDENT_BASIC_HISTORY);
+    expect(before.basic).toEqual(action === 'edit advanced' ? undefined : INDEPENDENT_BASIC_HISTORY);
     // The mounted intake editor may also represent today's locked current row.
     // The independently entered archive must still exist exactly as committed.
     expect(before.intake.filter(row => row.ageMonths === 150)).toEqual(INDEPENDENT_INTAKE_HISTORY);
@@ -918,8 +913,9 @@ for (const action of ['edit advanced', 'clear basic']) {
     await test.info().attach('independent-histories-after-edit', { contentType: 'application/json', body: JSON.stringify(after, null, 2) });
     expect(after.intake.filter(row => row.ageMonths === 150)).toEqual(INDEPENDENT_INTAKE_HISTORY);
     if (action === 'edit advanced') {
-      expect(after.basic.filter(row => row.ageMonths === 102)).toEqual(INDEPENDENT_BASIC_HISTORY);
-      expect(after.advanced).toEqual([{ ...before.advanced[0], height: 124.1 }, ...before.advanced.slice(1)]);
+      expect(after.basic).toBeUndefined();
+      expect(after.advanced).toEqual([{ ...before.advanced[0], height: 124.1, uid: expect.stringMatching(/^m-.+$/) },
+        ...before.advanced.slice(1)]);
     } else {
       expect(after.basic).toEqual([]);
       expect(after.advanced).toEqual(before.advanced);
@@ -930,7 +926,8 @@ for (const action of ['edit advanced', 'clear basic']) {
       .map(id => window.VildaVault.getPatient(id))), fixture.ids)).toEqual(records);
 
     const snapshot = await saveVisit(page, page, fixture.ids.a);
-    expect(snapshot.payload.growthBasic.data.measurements).toEqual(after.basic);
+    if (action === 'edit advanced') expect(snapshot.payload).not.toHaveProperty('growthBasic');
+    else expect(snapshot.payload.growthBasic.data.measurements).toEqual(after.basic);
     expect(snapshot.payload.advanced.data.measurements).toEqual(after.advanced);
     expect(snapshot.payload.intake.history).toEqual(after.intake);
   });
@@ -959,15 +956,23 @@ async function observeNativeReplay(page) {
   });
 }
 
-test('independent histories: identical measurements remain independent after F5 and a genuine advanced edit', async ({ page }) => {
+test('independent histories: a linked legacy copy stays outside PRO after F5 and a genuine advanced edit', async ({ page }) => {
   const fixture = await createFictionalVault(page);
   await seedPal(page, fixture.ids.a, { independent: true });
-  const independentEqual = [{ ageMonths: 84, ageYears: 7, height: 123.6, weight: 23.9 }];
-  await page.evaluate(async ({ id, basic }) => {
+  const uid = 'm-archive-fictional-84';
+  const advanced = structuredClone(INDEPENDENT_ADVANCED_HISTORY);
+  advanced[0].uid = uid;
+  await page.evaluate(async ({ id, uid }) => {
     const record = await window.VildaVault.getPatient(id), payload = structuredClone(record.snapshots[0].payload);
-    payload.growthBasic.data.measurements = basic;
-    await window.VildaVault.savePatient(payload, { patientId: id, dedup: false });
-  }, { id: fixture.ids.a, basic: independentEqual });
+    payload.advanced.data.measurements[0].uid = uid;
+    payload.growthBasic = { data: { measurements: [{ uid, ageMonths: 84, ageYears: 7, height: 123.6, weight: 23.9 }] } };
+    // Seed a pre-isolation visit. Restore the real plan before reading or editing it.
+    const mode = window.VildaGrowthMode;
+    try {
+      window.VildaGrowthMode = undefined;
+      await window.VildaVault.savePatient(payload, { patientId: id, dedup: false });
+    } finally { window.VildaGrowthMode = mode; }
+  }, { id: fixture.ids.a, uid });
   await loadPatient(page, fixture.ids.a, 'restore');
   // The modal and PID are published before the loader's saved-reference
   // finalizer. Reload only after the actual restored save state is committed;
@@ -997,20 +1002,20 @@ test('independent histories: identical measurements remain independent after F5 
   await expect(page.locator('#weight')).toBeVisible();
   const before = await currentHistories(page);
   expect(before).toEqual(archived);
-  expect(before.basic).toEqual(independentEqual);
-  expect(before.advanced).toEqual(INDEPENDENT_ADVANCED_HISTORY);
+  expect(before.basic).toBeUndefined();
+  expect(before.advanced).toEqual(advanced);
   expect(await reference(page)).toBe(savedReference);
   expect(await vaultRecords(page, fixture.ids)).toEqual(records);
   await editFirstAdvancedHeight(page);
   const after = await currentHistories(page);
-  expect(after.basic).toEqual(independentEqual);
+  expect(after.basic).toBeUndefined();
   expect(after.intake.filter(row => row.ageMonths === 150)).toEqual(INDEPENDENT_INTAKE_HISTORY);
   expect(after.advanced).toEqual([{ ...before.advanced[0], height: 124.1 }, ...before.advanced.slice(1)]);
   expect(await decision(page)).toEqual({ ready: true, state: 'dirty' });
   expect(await reference(page)).toBe(savedReference);
   expect(await vaultRecords(page, fixture.ids)).toEqual(records);
   const snapshot = await saveVisit(page, page, fixture.ids.a);
-  expect(snapshot.payload.growthBasic.data.measurements).toEqual(independentEqual);
+  expect(snapshot.payload).not.toHaveProperty('growthBasic');
   expect(snapshot.payload.advanced.data.measurements).toEqual(after.advanced);
 });
 
@@ -1136,8 +1141,10 @@ test('independent histories: native Add creates only its own editable pair and d
     expect(added.intake.filter(row => row.ageMonths === 150)).toEqual(INDEPENDENT_INTAKE_HISTORY);
     expect(added.advanced.filter(row => row.ageMonths !== ageMonths)).toEqual(before.advanced);
     expect(added.advanced.filter(row => row.ageMonths === ageMonths)).toHaveLength(1);
+    const {uid} = added.advanced.find(row => row.ageMonths === ageMonths);
+    expect(uid).toMatch(/^m-.+$/);
     expect(added.intake.filter(row => row.ageMonths === ageMonths)).toEqual([
-      { ageMonths, ageYears: years + 0.5, height: 139.5, weight: 31.2 },
+      { ageMonths, ageYears: years + 0.5, height: 139.5, weight: 31.2, uid },
     ]);
     const removal = await openIntakeEditor(page);
     const same = await intakeRowAt(removal.draft, years);
@@ -1155,7 +1162,7 @@ test('independent histories: native Add creates only its own editable pair and d
   expect(await decision(page)).toEqual({ ready: true, state: 'saved' });
   const snapshot = await saveVisit(page, page, fixture.ids.a);
   expect(snapshot.rev).toBe(checkpoint.rev + 1);
-  expect(snapshot.payload.growthBasic.data.measurements).toEqual(before.basic);
+  expect(snapshot.payload).not.toHaveProperty('growthBasic');
   expect(snapshot.payload.advanced.data.measurements).toEqual(ADVANCED_AFTER_NATIVE_DELETE);
   expect(snapshot.payload.intake.history).toEqual(before.intake);
 });
@@ -1177,15 +1184,13 @@ runner((legacy ? 'PR 1: ' : '') + 'Start and Reminders: returning from a real br
     .map(id => window.VildaVault.getPatient(id))), fixture.ids);
   await page.goto('/app.html#/start', { waitUntil: 'load' });
   const start = await shellFrame(page);
+  // A fresh Start frame must verify the synthetic plan before restoring the
+  // saved form. This helper leaves the saved results preference untouched.
+  await renewFictionalPlan(start);
+  if (!legacy) expect(await start.evaluate(() => window.VildaGrowthMode.pro())).toBe(true);
   await start.waitForFunction(() => window.VildaAuthUI?.isBootReady()
     && window.VildaDataImportExport?.getSaveReadiness().ready
     && !window.VildaDataImportExport.isMainSessionRestorePending());
-  // Grant only the isolated fixture's entitlement. The shared chart helper
-  // also changes resultsMode; this scenario keeps the saved preference exact.
-  await start.evaluate(() => {
-    window.useFictionalPlan(window.VildaProAccess);
-    window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
-  });
   await expect(start.locator('#height')).toHaveValue('158');
   await expect(start.locator('#weight')).toHaveValue('46');
   await expect(start.locator('#resultsModeToggle')).toBeChecked();
@@ -1342,6 +1347,7 @@ test('basic metadata: native Restore, row edits, encrypted Save, F5 and removal 
   const evidence = {};
   try {
     const fixture = await createFictionalVault(page, { pro: false });
+    await page.waitForFunction(() => window.VildaGrowthMode?.free());
     const seeded = await page.evaluate(async ({ id, basic, advanced, intake }) => {
       const vault = window.VildaVault, existing = await vault.getPatient(id);
       const payload = structuredClone(existing.snapshots[0].payload);
@@ -1495,7 +1501,6 @@ test('DOB-only Restore keeps an independent intake archive through current-row c
     const payload = structuredClone(record.snapshots[0].payload);
     payload.user.age = null; payload.user.ageMonths = null;
     payload.advanced.data.measurements = advanced;
-    payload.growthBasic = { name: payload.name, data: { measurements: [] } };
     payload.intake = { pal: '1.8', history: archive };
     payload.plan = { palFactor: 1.8, palWybrany: true };
     const receipt = await vault.savePatient(payload, { patientId: id, dedup: false });
@@ -1506,7 +1511,7 @@ test('DOB-only Restore keeps an independent intake archive through current-row c
   const before = await currentHistories(page);
   expect(before.intake.filter(row => row.ageMonths === 150)).toEqual(INDEPENDENT_INTAKE_HISTORY);
   expect(before.advanced).toEqual(original.advanced.data.measurements);
-  expect(before.basic).toEqual([]);
+  expect(before.basic).toBeUndefined();
   const rows = await currentIntakeRows(page);
   expect(rows.filter(row => row.locked)).toHaveLength(1);
   expect(rows.filter(row => !row.locked)).toContainEqual({ locked: false,
@@ -1516,7 +1521,7 @@ test('DOB-only Restore keeps an independent intake archive through current-row c
   expect(saved.payload.visit.patientId).toBe(fixture.ids.a);
   expect(saved.payload.intake.history).toEqual(before.intake);
   expect(saved.payload.advanced.data.measurements).toEqual(before.advanced);
-  expect(saved.payload.growthBasic.data.measurements).toEqual(before.basic);
+  expect(saved.payload).not.toHaveProperty('growthBasic');
   const recordsAfterSave = await vaultRecords(page, fixture.ids);
   const untouched = record => record.snapshots.filter(snapshot => snapshot.snapshotId !== saved.snapshotId);
   expect(recordsAfterSave[0].snapshots).toHaveLength(recordsBefore[0].snapshots.length);
@@ -1528,7 +1533,7 @@ test('DOB-only Restore keeps an independent intake archive through current-row c
   expect(await vaultRecords(page, fixture.ids)).toEqual(recordsAfterSave);
 });
 
-test('Gabinet anonymous UI/F5: first rapid Save retains all three histories on the original visit', async ({ page }) => {
+test('Gabinet anonymous UI/F5: first rapid Save retains the PRO and intake histories on the original visit', async ({ page }) => {
   const fixture = await createFictionalVault(page);
   const recordsBefore = await vaultRecords(page, fixture.ids);
   await openAnonymousForm(page);
@@ -1587,7 +1592,7 @@ test('Gabinet anonymous UI/F5: first rapid Save retains all three histories on t
   expect(savedVisit[0].visitId).toBe(draftVisit.visitId);
   expect(Object.values(fixture.ids)).not.toContain(patientId);
   expect(savedVisit[0].payload.advanced.data.measurements).toEqual(before.advanced);
-  expect(savedVisit[0].payload.growthBasic.data.measurements).toEqual(before.basic);
+  expect(savedVisit[0].payload).not.toHaveProperty('growthBasic');
   expect(savedVisit[0].payload.intake.history).toEqual(before.intake);
   const saved = await page.evaluate(id => window.VildaVault.getPatient(id), patientId);
   expect(await vaultRecords(page, fixture.ids)).toEqual(recordsBefore);
@@ -1648,6 +1653,7 @@ previousDocPro('PR 1: anonymous UI/F5 first Save adopts intake before another ca
 
 async function importFirstSave(page, pro) {
   const fixture = await createFictionalVault(page, {pro});
+  if (!pro) await page.waitForFunction(() => window.VildaGrowthMode?.free());
   expect(await page.evaluate(() => window.VildaProAccess.hasAccess())).toBe(pro);
   const recordsBefore = await vaultRecords(page, fixture.ids);
   const imported = structuredClone(fixture.patients.a);

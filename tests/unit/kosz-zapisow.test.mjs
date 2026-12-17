@@ -475,10 +475,11 @@ describe('pomiary zapisu i pokrycie w karcie drugiej osoby', () => {
       advanced: { data: { measurements: [
         { ageMonths: 166, ageYears: 166 / 12, height: 149.2, weight: 51.4 },
         { ageMonths: 169, height: 150, weight: 52 }, // ten sam co wizyta — raz
+        { ageMonths: 150.4, height: 141 },
         { ageMonths: 160 }, // bez wartości
         { height: 140, weight: 40 }, // bez wieku
       ] } },
-      growthBasic: { data: { measurements: [{ ageMonths: 150.4, height: 141 }] } },
+      growthBasic: { data: { measurements: [{ ageMonths: 139, height: 132 }] } },
     };
     expect(K.pomiaryZapisu(payload)).toEqual([
       { miesiace: 150, wzrost: 141, masa: null },

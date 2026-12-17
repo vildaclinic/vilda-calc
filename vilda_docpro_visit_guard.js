@@ -12,7 +12,7 @@
   const displayIds = new Set(['isDoctor', 'pwzNumber', 'pulseOnce', 'ghTherapyViewMode']);
   const actions = [
     '#dobClear', '#restoreStateBtn', '#advAddMeasurementBtn', '#advClearBtn',
-    '#basicGrowthAddMeasurementBtn', '#basicGrowthClearBtn', '#intakeAddRow',
+    '#intakeAddRow',
     '#resetSgaBirth', '#computeSgaBirth', '#btnZscorePalczewska', '#btnZscoreOlaf', '#computeZscoreBatch',
     '#obesityPrefillBtn', '#obesityMonDrugSuggest button.obs-act.sec', '#btnGhStart', '#btnGhContinue', '#btnGhEnd',
     '#btnGhRetro', '#btnGhRetroAdd', '#ghDamagedRemoveBtn', '#ghZWierszaZapisz',

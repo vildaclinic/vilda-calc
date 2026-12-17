@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
 const auth = fs.readFileSync(new URL('../../vilda_auth_ui.js', import.meta.url), 'utf8');
+const historyModule = new Function('v', fs.readFileSync(new URL('../../tools/pro-growth-history.fragment.txt', import.meta.url),'utf8'));
 const helpers = auth.slice(auth.indexOf('function patientLoadCapture('), auth.indexOf('var ws=', auth.indexOf('function patientLoadCapture(')));
 const directoryGeometry = auth.slice(auth.indexOf('let patientsHomeState'), auth.indexOf('function patientsGoHome()'));
 const autocomplete = auth.slice(auth.indexOf('function ks('), auth.indexOf('function Bz0(', auth.indexOf('function ks(')));
@@ -218,7 +219,9 @@ describe('AuthUI explicit patient loads use the actual accepted-load authority',
 });
 
 describe('quick measurement updates the live same-patient form through its original load intent', () => {
-  async function opened(h) {
+  async function opened(h,mode='pro') {
+    h.win.VildaGrowthMode = {pro:()=>mode==='pro',free:()=>mode==='free',pending:()=>mode==='pending'};
+    historyModule(h.win);
     const opening = h.quick(PID); expect(h.trace).toEqual(['capture', 'read']);
     h.resolveRead(); await opening; h.enterMeasurement();
   }
@@ -229,13 +232,24 @@ describe('quick measurement updates the live same-patient form through its origi
     const saved = h.vault.savePatient.mock.calls[0][0];
     const archivedId = saved.advanced.data.measurements.at(-1).uid;
     expect(archivedId).toMatch(/^m-archive-[a-f0-9]{32}$/);
-    expect(saved.growthBasic.data.measurements.at(-1).uid).toBe(archivedId);
+    expect(saved).not.toHaveProperty('growthBasic');
+    expect(saved.user.measurementUid).toMatch(/^m-archive-[a-f0-9]{32}$/);
+    expect(saved.user.measurementUid).not.toBe(archivedId);
     expect(saved.user).toMatchObject({ height: 162, weight: 49 }); expect(h.applied).toEqual([]);
     h.save.resolve({ patientId: PID }); await saving;
     expect(h.applied).toHaveLength(1); expect(h.applied[0]).toBe(saved); expect(h.runs[0].value).toBe(saved);
     expect(h.runs[0].callbacks.publish).toBeNull(); expect(h.published).toEqual([]); expect(h.restore).toHaveBeenCalledOnce();
     expect(h.main().plan).toEqual(saved.plan);
     expect(h.api.saveMainSessionNow({ force: true })).toBe(true);
+  });
+
+  it('archives the previous observation in the Free table only in Free', async () => {
+    const h = environment(); await opened(h,'free');
+    const saving = h.measurementButton().click(); await settle();
+    const saved = h.vault.savePatient.mock.calls[0][0];
+    expect(saved.growthBasic.data.measurements.at(-1).uid).toMatch(/^m-archive-[a-f0-9]{32}$/);
+    expect(saved.advanced?.data?.measurements || []).toEqual([]);
+    h.save.resolve({patientId:PID}); await saving;
   });
 
   it.each(['key-session', 'patient', 'same-patient-visit'])('a %s change while saving cannot overwrite the live form', async change => {

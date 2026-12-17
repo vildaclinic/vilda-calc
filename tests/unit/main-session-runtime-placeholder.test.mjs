@@ -27,6 +27,7 @@ function harness({ live = [] } = {}) {
   for (const id of live) fields.set(id, { id });
   const storage = new Map([['vildaCurrentPatientId', 'fictional-origin-c']]);
   const win = {
+    VildaGrowthMode: { free: () => true, pro: () => false, pending: () => false },
     document: { readyState: 'complete', hidden: false,
       getElementById: id => fields.get(id) || null,
       querySelector: () => null, querySelectorAll: () => [],

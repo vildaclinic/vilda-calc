@@ -5,7 +5,7 @@ const clone = value => value == null ? value : JSON.parse(JSON.stringify(value))
 const blank = () => ({ version: 1, name: '', user: { age: null, ageMonths: 0, sex: 'M', height: null, weight: null, tannerStage: null } });
 const patient = () => ({ version: 1, name: 'Fikcyjny Pacjent Bieżącego Formularza', user: { sex: 'M', age: 12, height: 150, weight: 40 } });
 
-function environment({ loaded = false, initial, guest = false, unlocked = true } = {}) {
+function environment({ loaded = false, initial, guest = false, unlocked = true, free = false } = {}) {
   const listeners = {}, windowListeners = {}, storage = new Map(), savedListeners = [], deletedListeners = [];
   const records = new Map();
   const committedSavePayloads = new WeakMap();
@@ -30,6 +30,7 @@ function environment({ loaded = false, initial, guest = false, unlocked = true }
   const writes = vi.fn(), persist = vi.fn(), collect = vi.fn(() => { throw new Error('Zwykły kolektor może zapisywać Klirens — nie jest odczytem.'); });
   const pure = vi.fn(() => clone(form));
   const win = {
+    VildaGrowthMode: free ? {free: () => true, pro: () => false, pending: () => false} : undefined,
     setTimeout, clearTimeout, setInterval, clearInterval, console: { debug() {} }, VildaGuestMode: guest,
     addEventListener(type, fn) { (windowListeners[type] ||= []).push(fn); },
     document: { readyState: 'complete', getElementById: () => null, querySelector: () => null, querySelectorAll: () => [],
@@ -724,11 +725,10 @@ describe('DocPro — powtórzenie bieżącego pomiaru w nowej wizycie tego sameg
     createdAtISO: day + 'T12:00:00.000Z', origin: 'explicit' };
   function measurement(...rows) {
     return { ...patient(), visit, user: { sex: 'M', age: 13, ageMonths: 0, height: 159, weight: 47, measuredAtISO: day },
-      advanced: { data: { measurements: [old, ...rows] } },
-      growthBasic: { data: { measurements: [old, ...rows] } } };
+      advanced: { data: { measurements: [old, ...rows] } } };
   }
 
-  it('po zapisie zachowuje pełny odcisk formularza i rozpoznaje kopię usuniętą z obu tabel przez rzeczywisty zapis', async () => {
+  it('po zapisie zachowuje pełny odcisk formularza i rozpoznaje kopię usuniętą z tabeli PRO przez rzeczywisty zapis', async () => {
     const previous = measurement();
     previous.user.height = 158;
     previous.user.weight = 46;
@@ -740,10 +740,10 @@ describe('DocPro — powtórzenie bieżącego pomiaru w nowej wizycie tego sameg
     expect(receipt.saved).toBe(true);
     vi.advanceTimersByTime(400);
     const reference = h.api.getReferenceFingerprint();
-    for (const table of ['advanced', 'growthBasic']) {
-      expect(h.session()[table].data.measurements).toEqual([old]);
-      expect(JSON.parse(reference).core[table].data.measurements).toEqual([old]);
-    }
+    expect(h.session().advanced.data.measurements).toEqual([old]);
+    expect(JSON.parse(reference).core.advanced.data.measurements).toEqual([old]);
+    expect(h.session()).not.toHaveProperty('growthBasic');
+    expect(JSON.parse(reference).core).not.toHaveProperty('growthBasic');
     expect(h.form()).toEqual(measurement(mirror));
     expect(h.api.getState()).toBe('saved');
     expect(h.api.getCurrentDecision()).toMatchObject({ ready: true, state: 'saved' });
@@ -796,6 +796,7 @@ describe('DocPro — powtórzenie bieżącego pomiaru w nowej wizycie tego sameg
     expect(h.api.getCurrentDecision().state).toBe('dirty');
     const differentUid = clone(measurement(mirror));
     differentUid.advanced.data.measurements[1].uid = 'm-archive-' + 'e'.repeat(32);
+    differentUid.advanced.data.measurements[0].uid = differentUid.advanced.data.measurements[1].uid;
     h.setForm(differentUid);
     expect(h.api.getCurrentDecision().state).toBe('dirty');
     const changed = clone(measurement(mirror));
@@ -846,11 +847,11 @@ describe('Status wizyty po odtworzeniu lat z pełnych miesięcy pomiaru', () => 
   const exact = { ...old, ageYears: 6 + 8 / 12 };
   const missing = { ageMonths: 90, height: 124, weight: 25 };
   const rows = (...measurements) => ({ data: { measurements } });
-  const record = (...values) => ({ ...patient(), visit, growthBasic: rows(...values) });
+  const record = (...values) => ({ ...patient(), visit, advanced: rows(...values) });
 
   it.each(['growthBasic', 'advanced'])('rozpoznaje tylko projekcję tabeli %s, zachowuje zakresy operacji i dane źródłowe', name => {
     const initial = { ...patient(), visit, [name]: rows(old, missing) };
-    const h = environment({ loaded: true, initial });
+    const h = environment({ loaded: true, initial, free: name === 'growthBasic' });
     const ref = h.api.getReferenceFingerprint(), before = h.api.getCurrentDecision();
     const live = { ...initial, [name]: rows(exact, { ...missing, ageYears: 7.5 }) };
     h.setForm(live);
@@ -870,7 +871,7 @@ describe('Status wizyty po odtworzeniu lat z pełnych miesięcy pomiaru', () => 
     expect(h.api.getState()).toBe('dirty');
   });
 
-  it('porównuje dwie tabele oraz domyślną kartę SGA w tej samej wizycie', () => {
+  it('porównuje historię PRO i kartę SGA, pomijając dawną tabelę Free', () => {
     const initial = { ...record(old), advanced: rows(missing), perinatal: { birthWeightG: 1650 } };
     const h = environment({ loaded: true, initial });
     const live = { ...initial, growthBasic: rows(exact), advanced: rows({ ...missing, ageYears: 7.5 }),

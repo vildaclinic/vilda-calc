@@ -484,12 +484,27 @@ describe('Panel nowego pomiaru — odczytowa migawka pacjenta', () => {
     expect(vault.listPatientTimelineEvents).not.toHaveBeenCalled();
   });
 
-  it('puste basic [] pozostaje autorytatywne także gdy generator zwraca null', async () => {
+  it('w Free puste basic [] pozostaje autorytatywne także gdy generator zwraca null', async () => {
     const { api, win, vault } = setup({ working: false });
+    win.VildaGrowthMode = {free: () => true};
     win.basicGrowthData = { measurements: [] };
     win.getEffectiveCentileGrowthDataState = () => null;
     expect((await api.getSnapshot()).measurements).toEqual([]);
     expect(vault.listPatientTimelineEvents).not.toHaveBeenCalled();
+  });
+
+  it('po zmianie Free na PRO stary podgląd wygasa i nie podpowiada pomiarów Free', async () => {
+    const {api, win, doc} = setup();
+    let free = true;
+    win.VildaGrowthMode = {free: () => free, pending: () => false};
+    win.basicGrowthData = {measurements: [{ageMonths: 120, height: 141}]};
+    const old = await api.getSnapshot();
+    expect(old.measurements[0].height).toBe(141);
+    free = false;
+    win.advancedGrowthData.measurements = [];
+    doc.emit('vilda:growth-mode-changed');
+    expect(api.isCurrent(old)).toBe(false);
+    expect((await api.getSnapshot()).measurements).toEqual([]);
   });
 
   it('bez working history używa kanonicznych pomiarów timeline, bez notatek ani unionu starych snapshotów', async () => {
@@ -1617,7 +1632,8 @@ describe('Zakładka siatki — nowy formularz i dokładnie odtworzony zapis', ()
 
   it('jawne usunięcie working history nie wskrzesza pomiarów z odtworzonego payloadu', async () => {
     const h = restored();
-    h.win.basicGrowthData = { measurements: [] };
+    h.win.advancedGrowthData = { measurements: [] };
+    h.win.basicGrowthData = { measurements: [{ageMonths: 96, height: 120}] };
     h.win.getEffectiveCentileGrowthDataState = () => null;
     expect((await h.api.getSnapshot(summary)).measurements).toEqual([]);
     expect(h.vault.listPatientTimelineEvents).not.toHaveBeenCalled();
@@ -1625,7 +1641,7 @@ describe('Zakładka siatki — nowy formularz i dokładnie odtworzony zapis', ()
 
   it('odtworzony pomiar nie pokazuje późniejszych wierszy także jeśli trafiły do bufora historii', async () => {
     const h = restored();
-    h.win.basicGrowthData = { measurements: [
+    h.win.advancedGrowthData = { measurements: [
       { ageMonths: 108, height: 132, weight: 29 },
       { ageMonths: 144, height: 155, weight: 44 },
       { ageYears: 12, height: 155, weight: 44 },

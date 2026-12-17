@@ -21,6 +21,7 @@
 // Dane wyłącznie fikcyjne (konto i pacjent istnieją tylko w kontekście testowej przeglądarki).
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { registerFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import {
   PLIK_WZORCA_DZIENNIKA, przypadkiDziennika, roznice, wczytajWzorzec, wersjaWDocPro, wykonajWszystkie, zapiszWzorzec,
 } from '../support/otylosc-monitor-siatka.mjs';
@@ -38,7 +39,7 @@ test.setTimeout(15 * 60_000);
 const bledyStron = (wyniki) => Object.entries(wyniki).filter(([, w]) => w.bledyStrony.length).map(([id, w]) => [id, w.bledyStrony]);
 
 test('siatka monitora (dziennik leczenia) daje wynik ze wzorca: zapis wpisów, źródła masy i wzrostu, konflikt wersji', async ({ browser }) => {
-  const { wyniki } = await wykonajWszystkie(browser, przypadkiDziennika());
+  const { wyniki } = await wykonajWszystkie(browser, przypadkiDziennika(), { przygotujPro: registerFictionalPlan });
   expect(bledyStron(wyniki)).toEqual([]);
   if (ZAPISZ) {
     zapiszWzorzec(PLIK_WZORCA_DZIENNIKA, OPIS, wyniki);
@@ -83,6 +84,7 @@ test('kontrola siatki: zmiana zapisu źródła masy w dzienniku, zapasowego odcz
   const pary = MUTACJE.map((m, i) => ({ ...wszystkie.get(m.przypadek), id: `${i} | ${m.nazwa} | ${m.przypadek}`, wzorcowy: m.przypadek, mutacja: m }));
   const adresy = [], podmiany = [];
   const { wyniki } = await wykonajWszystkie(browser, pary, {
+    przygotujPro: registerFictionalPlan,
     przygotuj: (context, p) => context.route('**/' + MONITOR + '*', async (route) => {
       const url = new URL(route.request().url());
       adresy.push(url.pathname.slice(1) + url.search);

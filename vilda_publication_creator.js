@@ -423,13 +423,12 @@
   function advForContext(adv, ctxId, options) {
     if (!STORE_CONTEXTS[ctxId] || !adv || typeof adv !== 'object') return adv;
     var readOnly = options?.readOnly === true;
-    /* OLAF może korzystać z historii podstawowej przy pustej zaawansowanej.
-       Te same adnotacje muszą dostać te same pomiary w obu źródłach. Zmienia
-       to wyłącznie wejście nakładki, nie dane ani generator krzywych. */
+    // Adnotacje i siatki pobierają te same pomiary PRO. Jawne dane podglądu
+    // mają pierwszeństwo przed stanem bieżącej wizyty.
     if (!readOnly && sharesGrowth(ctxId) && adv === w.advancedGrowthData && typeof w.getEffectiveCentileGrowthDataState === 'function') {
       try {
         var effective = w.getEffectiveCentileGrowthDataState();
-        if (effective && typeof effective === 'object') adv = effective;
+        if (effective && typeof effective === 'object' && effective.sourceModule !== 'basicGrowth') adv = effective;
       } catch (e) { /* ignore */ }
     }
     var explicitRoot = options?.root;
@@ -935,11 +934,10 @@
   function checkGeometryOwner() {
     if (preparingGeometry) return;
     var adv = w.advancedGrowthData || {};
-    var basic = w.basicGrowthData || {};
     var sex = typeof document !== 'undefined' && document.getElementById('sex');
     var stamp = JSON.stringify([adv.measurements, adv.currentAgeMonths, adv.currentHeight, adv.currentWeight,
       adv.motherHeight, adv.fatherHeight, adv.targetHeight,
-      basic.measurements, basic.currentAgeMonths, basic.currentHeight, basic.currentWeight, sex && sex.value]);
+      sex && sex.value]);
     if (geometryOwner === w.chartCreatorData && geometryStamp === stamp) return;
     Object.keys(geomByContext).forEach(function (key) { delete geomByContext[key]; });
     geometryOwner = w.chartCreatorData;

@@ -35,7 +35,8 @@ async function otworzZKontem(page) {
   await page.waitForFunction(
     () => !document.documentElement.classList.contains('vilda-auth-locked'),
   );
-  await page.waitForFunction(() => Boolean(window.VildaAuthUI));
+  await page.waitForFunction(() => window.VildaGrowthMode?.free() && typeof window.calculateBasicGrowth === 'function');
+  await expect(page.locator('#basicGrowthMeasurements')).toBeAttached();
   return userId;
 }
 

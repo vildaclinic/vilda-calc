@@ -37,12 +37,15 @@ async function openIndexGuest(page) {
 
 // Tworzy syntetyczny, odblokowany sejf i zwraca uchwyt do dalszych operacji w page.evaluate.
 async function createSyntheticVault(page) {
-  return page.evaluate(async () => {
+  const account = await page.evaluate(async () => {
     const V = window.VildaVault;
     const user = await V.createUser('Haslo-Testowe-123', { iterations: 1, label: 'E2E' });
     await V.unlockUser(user.userId, 'Haslo-Testowe-123');
     return { unlocked: V.isUnlocked() };
   });
+  // Zmiana gościa na fikcyjne konto Free montuje nowy formularz.
+  await page.waitForFunction(() => window.VildaGrowthMode?.free());
+  return account;
 }
 
 // Zapisuje rekord i wyzwala ścieżkę wczytania (dispatch 'vilda:patient-loaded').

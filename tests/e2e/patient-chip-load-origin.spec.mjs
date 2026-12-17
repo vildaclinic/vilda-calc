@@ -1,3 +1,4 @@
+import { expectVaultUnchanged } from '../support/pro-history-upgrade.mjs';
 import { storedCharts, withHomeDeployment } from '../support/home-rollout-server.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, FICTIONAL_VAULT_PASSWORD, loadPatient, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
@@ -263,9 +264,12 @@ for (const mode of ['restore', 'new', 'rollback']) {
     await settled(owner);
     await expectSaved(page, owner, { patientId, original, choice, reference, label: `F5-${choice}` });
     expect(await expectWorkingVisit(owner, patientId, choice)).toBe(visitId);
-    const snapshots = await owner.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, patientId);
-    expect(snapshots).toHaveLength(snapshotCount);
-    expect(snapshots[0].payload, 'nawigacja i odtworzenie nie zmieniają zapisu pacjenta').toEqual(original);
+    if (mode === 'rollback') {
+      // Poprzednie wydanie nadal czyta pierwotny format.
+      const snapshots = await owner.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, patientId);
+      expect(snapshots).toHaveLength(snapshotCount);
+      expect(snapshots[0].payload).toEqual(original);
+    } else await expectVaultUnchanged(owner, patientId, original, snapshotCount);
   });
 }
 
@@ -287,6 +291,9 @@ test('stary zapis bez PAL: nowy pomiar z DocPro pozostaje szkicem po Start i F5'
 
   await page.evaluate(() => window.VildaShell.navigate('docpro'));
   let owner = await shellFrame(page, 'DocPro');
+  // The new DocPro frame must independently confirm the fictional plan
+  // before the account-scoped restore can consume its clinical session.
+  await useSavedFixturePlan(page, owner);
   await settled(owner);
   const professional = owner.locator('#professionalConfirmBtn');
   if (await professional.isVisible()) await professional.click();

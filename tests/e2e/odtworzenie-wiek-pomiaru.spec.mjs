@@ -338,6 +338,7 @@ test('ponowny zapis odtworzonej wizyty w tym samym miesiącu nie przesuwa doby p
   const pid = await zapiszPacjenta(page, { lastName: 'Fikcyjna', firstName: 'Testowa', sex: 'F', dobInput: '01-06-2026', height: '51', weight: '3.6' });
   const wizyta = await stan(page, pomiar);
   expect([wizyta.tygodnie, wizyta.dokladny.days]).toEqual(['1', 10]);
+  expect(wizyta.centyle).toBe('Waga: 54 centyl Wzrost: 58 centyl');
 
   await page.evaluate(() => window.clearAllData());
   await page.clock.setSystemTime(new Date('2026-06-26T10:00:00Z'));
@@ -355,7 +356,16 @@ test('ponowny zapis odtworzonej wizyty w tym samym miesiącu nie przesuwa doby p
   expect(await page.evaluate(() => [window.lastLoadedData.user.measuredAtISO, window.lastLoadedData.user.ageWeeks])).toEqual(['2026-06-11', 1]);
 
   await page.reload({ waitUntil: 'load' });
-  await gotowa(page);
+  // Free montuje formularz po odblokowaniu. Samo pojawienie się wieku
+  // nie oznacza jeszcze, że zakończyło się odtwarzanie całej wizyty.
+  await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaGrowthMode?.free()
+    && !document.documentElement.classList.contains('vilda-auth-locked')
+    && typeof window.saveUserData === 'function' && window.VildaDobAge && window.VildaDataImportExport);
+  expect(await page.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled()))
+    .toMatchObject({ ready: true });
+  await page.waitForFunction(() => !window.VildaDobAge.restorePending() &&
+    window.VildaSaveStatusIndicator.getCurrentDecision().ready);
+  await expect(page.locator('#results')).toContainText('Wzrost: 58 centyl');
   expect(await stan(page, pomiar)).toMatchObject({ tygodnie: '1', dokladny: wizyta.dokladny, centyle: wizyta.centyle });
 
   // Kolejna wizyta w karcie: ten sam zapis odtworzony jeszcze raz
@@ -990,10 +1000,28 @@ test('P-ODTWORZ-WIEK-3: powłoka — poprawka w Karcie na Start dochodzi do DocP
   await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
   expect(await start.evaluate(() => [document.getElementById('height').value, document.getElementById('ageMonths').value])).toEqual(['172.5', '10']);
 
+  // Po zweryfikowaniu korekty w sejfie zamykamy formularz Free przyciskiem,
+  // który czyści też tę samą, ukrytą ramkę DocPro. Samo przejście na PRO nie
+  // może przenieść roboczych danych żadnej z ramek do płatnej wersji.
+  await start.waitForFunction(id => window.VildaPanelPacjent.wlasciciel() === id
+    && window.VildaSaveStatusIndicator.getCurrentDecision().ready, pid);
+  await start.locator('#clearAllDataBtn').click();
+  const potwierdzWyczyszczenie = start.getByRole('dialog', { name: 'Zapisać zmiany przed wyczyszczeniem?', exact: true });
+  await expect.poll(async () => await potwierdzWyczyszczenie.isVisible() || await start.locator('#height').inputValue() === '').toBe(true);
+  if (await potwierdzWyczyszczenie.isVisible()) {
+    await potwierdzWyczyszczenie.getByRole('button', { name: 'Odrzuć zmiany i wyczyść', exact: true }).click();
+    await expect(potwierdzWyczyszczenie).toHaveCount(0);
+  }
+  await expect(start.locator('#height')).toHaveValue('');
+  await expect(docpro.locator('#height')).toHaveValue('');
   // Zapis wymaga uprawnień PRO i jawnego otwarcia tej samej, już
   // skorygowanej wizyty do edycji. DocPro nadal jest tą samą ramką.
   await renewFictionalPlan(page);
   await useSavedFixturePlan(start, docpro);
+  for (const owner of [start, docpro]) {
+    await owner.waitForFunction(() => !window.VildaPersistence.isClearInProgress());
+    expect(await owner.evaluate(() => window.VildaPersistence.isGrowthSessionBlocked())).toBe(false);
+  }
   await start.waitForFunction(() => window.VildaHomeGabinet?.isAvailable());
   await loadPatient(start, pid, 'restore');
   await page.evaluate(() => window.VildaShell.navigate('docpro'));
@@ -1160,27 +1188,28 @@ test('P-ODTWORZ-WIEK-4 (przegląd): ukryty DocPro ze starszą bazą nie nadpisuj
     const result = await vault.updateMeasurementRow(id, ref, { ageMonths: 202, height: 172, weight: 60, dateISO: day });
     const after = (await vault.getPatient(id)).snapshots;
     const copies = snapshot => ['advanced', 'growthBasic'].map(key =>
-      snapshot.payload[key].data.measurements.filter(row => row.ageMonths === 202)
+      (snapshot.payload[key]?.data?.measurements || []).filter(row => row.ageMonths === 202)
         .map(row => [row.uid, row.dateISO || null, row.height, row.weight]));
-    return { uid: ref.uid, before: copies(before[0]), after: copies(after[0]), wasCurrent: result.wasCurrent,
+    return { free:window.VildaGrowthMode.free(), uid: ref.uid, before: copies(before[0]), after: copies(after[0]), wasCurrent: result.wasCurrent,
       olderUnchanged: JSON.stringify(before.slice(1)) === JSON.stringify(after.slice(1)) };
   }, { id: pid, day });
   const korekta = await poprawDate('2026-06-16');
+  expect(korekta.free).toBe(true);
   expect(korekta.uid).toMatch(/^m-.+/);
-  expect(korekta.before).toEqual(Array(2).fill([[korekta.uid, null, 172, 60]]));
-  expect(korekta.after).toEqual(Array(2).fill([[korekta.uid, '2026-06-16', 172, 60]]));
+  expect(korekta.before).toEqual([[], [[korekta.uid, null, 172, 60]]]);
+  expect(korekta.after).toEqual([[], [[korekta.uid, '2026-06-16', 172, 60]]]);
   expect(korekta).toMatchObject({ wasCurrent: false, olderUnchanged: true });
   const datyKopii = () => start.evaluate(() => {
     const current = window.collectUserData();
     return ['advanced', 'growthBasic'].map(key =>
-      current[key].data.measurements.filter(row => row.ageMonths === 202).map(row => row.dateISO || null));
+      (current[key]?.data?.measurements || []).filter(row => row.ageMonths === 202).map(row => row.dateISO || null));
   });
-  await expect.poll(datyKopii).toEqual([['2026-06-16'], ['2026-06-16']]);
+  await expect.poll(datyKopii).toEqual([[], ['2026-06-16']]);
   // Kolejna korekta przed zapisem wieku nadal dotyczy tego samego pomiaru.
   const ostatnia = await poprawDate('2026-06-15');
   expect(ostatnia).toMatchObject({ uid: korekta.uid, before: korekta.after, wasCurrent: false, olderUnchanged: true });
-  expect(ostatnia.after).toEqual(Array(2).fill([[korekta.uid, '2026-06-15', 172, 60]]));
-  await expect.poll(datyKopii).toEqual([['2026-06-15'], ['2026-06-15']]);
+  expect(ostatnia.after).toEqual([[], [[korekta.uid, '2026-06-15', 172, 60]]]);
+  await expect.poll(datyKopii).toEqual([[], ['2026-06-15']]);
   await page.waitForTimeout(3000);
 
   expect(await start.evaluate(() => [document.getElementById('age').value, document.getElementById('ageMonths').value]),
@@ -1192,13 +1221,13 @@ test('P-ODTWORZ-WIEK-4 (przegląd): ukryty DocPro ze starszą bazą nie nadpisuj
     .toEqual([16, 9]);
   const poZapisie = await start.evaluate(async id => {
     const {payload} = (await window.VildaVault.getPatient(id)).snapshots[0];
-    return ['advanced', 'growthBasic'].map(key => payload[key].data.measurements.filter(row => row.ageMonths === 202)
+    return ['advanced', 'growthBasic'].map(key => (payload[key]?.data?.measurements || []).filter(row => row.ageMonths === 202)
       .map(row => [row.uid, row.dateISO || null, row.height, row.weight]));
   }, pid);
   expect(poZapisie, 'zapis wieku nie może wycofać potwierdzonej korekty daty starszego pomiaru').toEqual(ostatnia.after);
 });
 
-test('Samodzielny DocPro: dwie kopie nowego wpisu z okna pomiarów mają jeden identyfikator', async ({ page }) => {
+test('Samodzielny DocPro na koncie Free zapisuje każdy pomiar raz w historii podstawowej', async ({ page }) => {
   test.setTimeout(150_000);
   await page.clock.setSystemTime(new Date(ZAPIS));
   await otworz(page);
@@ -1218,21 +1247,22 @@ test('Samodzielny DocPro: dwie kopie nowego wpisu z okna pomiarów mają jeden i
   };
   const historia = () => page.evaluate(async id => {
     const { payload } = (await window.VildaVault.getPatient(id)).snapshots[0];
-    const rows = key => payload[key].data.measurements.map(row => [row.uid, row.ageMonths, row.dateISO || null, row.height]);
-    return { advanced: rows('advanced'), basic: rows('growthBasic'), current: payload.user.ageMonths };
+    const rows = key => (payload[key]?.data?.measurements || []).map(row => [row.uid, row.ageMonths, row.dateISO || null, row.height]);
+    return { free:window.VildaGrowthMode.free(), advanced: rows('advanced'), basic: rows('growthBasic'), current: payload.user.ageMonths };
   }, pid);
   // Wpis historyczny nie przestawia pomiaru bieżącego.
   await wpiszPomiar('9', '2026-05-17', '171');
   const wczesniejszy = await historia();
   expect(wczesniejszy.current).toBe(10);
-  expect(wczesniejszy.advanced).toEqual([[expect.stringMatching(/^m-.+/), 201, '2026-05-17', 171]]);
-  expect(wczesniejszy.basic).toEqual(wczesniejszy.advanced);
+  expect(wczesniejszy.free).toBe(true);
+  expect(wczesniejszy.basic).toEqual([[expect.stringMatching(/^m-.+/), 201, '2026-05-17', 171]]);
+  expect(wczesniejszy.advanced).toEqual([]);
   // Następny pomiar archiwizuje dotychczasowy, nie przypisując mu daty wizyty.
   await wpiszPomiar('11', '2026-06-17', '173');
   const kolejny = await historia();
   expect(kolejny.current).toBe(11);
-  expect(kolejny.advanced).toEqual([...wczesniejszy.advanced, [expect.stringMatching(/^m-.+/), 202, null, 172]]);
-  expect(kolejny.basic).toEqual(kolejny.advanced);
+  expect(kolejny.basic).toEqual([...wczesniejszy.basic, [expect.stringMatching(/^m-.+/), 202, null, 172]]);
+  expect(kolejny.advanced).toEqual([]);
   expect(kolejny.basic[0][0]).not.toBe(kolejny.basic[1][0]);
 });
 

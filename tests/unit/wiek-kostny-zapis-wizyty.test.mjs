@@ -138,7 +138,7 @@ describe('P-WIEK-KOSTNY-WIZYTA — badanie należy do wizyty, a poprzednie BA po
     expect(payload.advanced.data.measurements).toHaveLength(1);
     expect(payload.advanced.data.measurements[0].ageMonths).toBe(125);
     expect(payload.advanced.data.measurements[0].boneAgeYears).toBeUndefined();
-    expect(payload.growthBasic.data.measurements[0].boneAgeYears).toBeUndefined();
+    expect(payload).not.toHaveProperty('growthBasic');
   });
 
   it('wynik przypisany do poprzedniego wieku nie staje się wynikiem następnej wizyty', () => {

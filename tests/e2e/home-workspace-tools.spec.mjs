@@ -104,7 +104,9 @@ test('home tools: eight equal tiles, shared dialog, and an obsolete draft cannot
   const toggle = frame.locator(TOGGLE), grid = frame.locator(GRID);
   await expect(frame.locator('#currentSummaryCard')).toBeVisible();
   await expect(frame.locator('#vhomeGrowthCard')).toBeVisible();
-  for (const id of ['bmiCard', 'growthCalculationsSection', 'downSyndromeSection']) {
+  await expect(frame.locator('#growthCalculationsSection, #basicGrowthMeasurements')).toHaveCount(0);
+  expect(await frame.evaluate(() => window.VildaGrowthMode.pro() && typeof window.calculateBasicGrowth === 'undefined')).toBe(true);
+  for (const id of ['bmiCard', 'downSyndromeSection']) {
     const original = frame.locator('#' + id);
     await expect(original).toBeAttached();
     await expect(original).toBeHidden();

@@ -233,7 +233,7 @@ describe('Żadne miejsce zapisu wersji nie gubi numeru', () => {
           /const restored=await restoredImportSnapshot\(wersja,e\);\s*await I\(\)\.$/.test(src.slice(index - 120, index))) return false;
       // W poprawce rekord z seq przygotowujemy przed atomowym zapisem pary.
       if (frag.startsWith('putSnapshotForUser(b,PatientClinicalWriteValue(b,snapshot))') &&
-          /const snapshot=Object.assign\(Bsw_przypisanie\(a\),\{[^}]+\},Bm1\(a\)\);\s*const stage=VisitStage\(snapshot,editSession,source\?\.expected\);\s*await I\(\)\.$/
+          /const snapshot=Object\.assign\(Bsw_przypisanie\(a\),\{[^}]+\},Bm1\(a\)\);\s*const stage=VisitStage\(snapshot,editSession,source\?\.expected,growthMode\);\s*await I\(\)\.$/
             .test(src.slice(index - 350,index))) return false;
       return !frag.includes('Bm1(')
       // Dwa miejsca dostają gotowy rekord, który numer już ma: świeżo utworzona wersja

@@ -136,7 +136,9 @@ test('DocPro zapisuje spożycie wybranej wizyty i zachowuje osobny pomiar z tego
   const updated = await saved();
   const native = await start.evaluate(() => ({history: window.intakeHistory, estKcalPerDay: window.intakeEstimatedKcalPerDay,
     pal: document.getElementById('intakePal').value}));
-  expect(native.history).toEqual(expect.arrayContaining([manual, {ageYears: 13, ageMonths: 156, height: 159, weight: 47}]));
+  const sameAge = native.history.filter(row => row.ageMonths === 156);
+  expect(sameAge).toHaveLength(2);
+  expect(sameAge).toEqual(expect.arrayContaining([archivedManual, {ageYears: 13, ageMonths: 156, height: 159, weight: 47}]));
   expect(native.pal).toBe('1.8');
   expect(native.estKcalPerDay).toEqual(expect.any(Number));
   expect(native.estKcalPerDay).not.toBe(before);

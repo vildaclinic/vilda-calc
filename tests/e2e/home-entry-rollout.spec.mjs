@@ -108,6 +108,9 @@ test('published PR1 → accepted Gabinet → offline → accepted rollback keeps
     const renal = await selectTool(page, 'kalkulator-klirens.html', 'Kalkulator klirensu');
     await expectDocumentMode(renal, true);
     await expect(renal.locator('script[data-vilda-home-worker]')).toHaveCount(1);
+    await useSavedFixturePlan(renal);
+    await expect.poll(() => renal.evaluate(() => window.VildaGrowthMode.pro()
+      && !window.VildaDataImportExport.isMainSessionRestorePending()), { timeout: 30_000 }).toBe(true);
     await expect(renal.locator('#clcrActivePanel')).toBeVisible();
     expect(await records(renal, ids)).toEqual(saved);
     await selectTool(page, 'index.html', 'Start');

@@ -49,6 +49,7 @@ function runtime(zrodlo = ZRODLO) {
   doc.addEventListener('vilda:persist-restored', () => { odtworzone += 1; });
   const win = new EventTarget();
   Object.assign(win, {
+    VildaGrowthMode: { free: () => true, pro: () => false, pending: () => false },
     document: doc,
     sessionStorage: magazyn(),
     localStorage: magazyn(),

@@ -6,7 +6,7 @@
 // isCurrent fałszywe, ładunek z payload.visit innego pacjenta), isCurrent rzucające (sejf przepuszcza wyjątek bez kodu —
 // okno Karty musi je opakować, projekt 4.3 p. 6), integralność: odczyt getPatientVisits po poprawce = odczyt przed nią
 // z wyjątkiem ghTherapyPoints oraz — od decyzji właściciela 10 A (2026-12-04), gdy zmieniany albo usuwany punkt ma kopię
-// pomiaru w historii pomiarów — intake.history i growthBasic.data.measurements (kopia poprawiona w tym samym zapisie);
+// pomiaru w historii pomiarów — intake.history (kopia poprawiona w tym samym zapisie);
 // visit, user, advanced i pozostałe pola bez zmian, bez nowej wersji, data zapisu wersji bez zmian; druga karta (pacjent B,
 // te same id punktów) nietknięta; operacja na wierszu jednego pacjenta daje listę wyłącznie z jego wiersza (lista pokazana
 // z drugiej karty → „lista-zmieniona”). Dane wyłącznie FIKCYJNE.
@@ -59,7 +59,6 @@ function ladunek(imie, metadane, lata, mies, wzrost, masa, punkty) {
     height: wzrost, weight: masa, measuredAtISO: metadane.clinicalDateISO },
   advanced: { data: { measurements: [{ ageMonths: lata * 12 + mies - 6, height: wzrost - 2, weight: masa - 1, dateISO: '2026-01-10' }] } },
   intake: { history: [{ ageMonths: 90, height: 119.5, weight: 22 }] },
-  growthBasic: { data: { measurements: [{ ageMonths: 90, height: 119.5, weight: 22 }] } },
   ghTherapyPoints: kopia(punkty), visit: metadane };
 }
 // Dwóch fikcyjnych pacjentów: A — dwie wizyty (starsza i najnowsza), B — jedna wizyta.
@@ -102,6 +101,58 @@ function edycja(lista, id, zmianyPomiaru) {
   return { rodzaj: 'edycja', id, odcisk: M.odciskPunktu(p), pomiar: M.pomiarZPol({ ...d, ...zmianyPomiaru }), wybor: d };
 }
 
+describe('PRO zachowuje ukryty przez punkt GH pomiar z wcześniejszej wizyty', () => {
+  const win = { ...okno, VildaGhPunktyKarta: undefined, setTimeout, clearTimeout, location: { pathname: '/index.html' },
+    document: { ...okno.document, querySelectorAll: () => [] }, localStorage: magazyn(), sessionStorage: magazyn(),
+    VildaGrowthMode: { free: () => false, pro: () => true, pending: () => false } };
+  win.window = win; win.self = win;
+  loadBrowserScript('vilda_data_import_export.js', win);
+  loadBrowserScript('vilda_gh_punkty_karta.js', win);
+  const model = win.VildaGhPunktyKarta.model;
+  const zbuduj = (aktualna, poprzednie, op = usuniecie(PUNKTY_A, 'fp-4')) => {
+    const r = model.zbudujPoprawke(aktualna, aktualna.patientId, op, { wizyty: [aktualna, ...poprzednie] });
+    expect(r.ok, r.komunikat || r.kod).toBe(true);
+    return r.payload.advanced.data.measurements;
+  };
+  async function wizyty() {
+    const { vault, pidA } = await dwochPacjentow();
+    const aktualna = await najnowsza(vault, pidA);
+    const zrodlo = (await vault.getPatientVisits(pidA)).find(r => r.visitId !== aktualna.visitId);
+    zrodlo.payload.ghTherapyPoints = kopia(PUNKTY_A);
+    zrodlo.payload.user.measurementUid = 'wczesniejszy-pomiar';
+    zrodlo.payload.user.measuredAtISO = '2026-05-30';
+    return { aktualna, zrodlo };
+  }
+  it('korekta GH przywraca identyfikator, datę i wartości użytkownika, ponowna zmiana nie nadpisuje poprawionego pomiaru', async () => {
+    const { aktualna, zrodlo } = await wizyty();
+    const oryginal = kopia(zrodlo);
+    const zmiana = edycja(PUNKTY_A, 'fp-4', { miesiace: '5', wzrost: '122,9' });
+    const historia = zbuduj(aktualna, [zrodlo], zmiana);
+    expect(historia).toHaveLength(2);
+    expect(historia[1]).toMatchObject({uid: 'wczesniejszy-pomiar', dateISO: '2026-05-30', ageMonths: 102, height: 122.6, weight: 24});
+    expect(zrodlo).toEqual(oryginal);
+    historia[1].height = 122.7;
+    aktualna.payload.advanced.data.measurements = historia;
+    expect(zbuduj(aktualna, [zrodlo])).toEqual(historia);
+  });
+  it('nie odtwarza wpisu z obcej, usuniętej lub zastąpionej wersji, z samych liczb ani z innego identyfikatora GH', async () => {
+    const { aktualna, zrodlo } = await wizyty();
+    const bezZmian = aktualna.payload.advanced.data.measurements;
+    const zmienione = kopia(zrodlo);
+    zmienione.rev++;
+    zmienione.payload.user.height = 123.5;
+    const innyPunkt = kopia(zrodlo);
+    innyPunkt.payload.ghTherapyPoints[3].id = 'inny-punkt';
+    const obcy = kopia(zrodlo);
+    obcy.payload.visit.patientId = 'inny-pacjent';
+    for (const poprzednie of [[], [obcy], [innyPunkt], [zmienione], [zrodlo, zmienione],
+      [{...zrodlo, rev: null}], [{...zrodlo, deletedAtISO: '2026-07-02T10:00:00Z'}],
+      [{...zrodlo, payload: {...zrodlo.payload, ghTherapyPoints: []}}]]) {
+      expect(zbuduj(aktualna, poprzednie)).toEqual(bezZmian);
+    }
+  });
+});
+
 describe('kanał „poprawka”: zbudujPoprawke + updateSnapshotPayload z expectedVisit na prawdziwym sejfie (dwóch fikcyjnych pacjentów)', () => {
   it('edycja punktu bez kopii pomiaru w historii: nowa rewizja tej samej wersji (bez nowej wersji), zmienia się wyłącznie ghTherapyPoints; pacjent B nietknięty', async () => {
     const { vault, pidA, pidB } = await dwochPacjentow();
@@ -128,10 +179,11 @@ describe('kanał „poprawka”: zbudujPoprawke + updateSnapshotPayload z expect
     expect(po).toMatchObject({ visitId: row.visitId, snapshotId: row.snapshotId, rev: row.rev + 1, savedAtISO: row.savedAtISO });
     expect(po.payload.ghTherapyPoints).toEqual(r.lista);
     expect(po.payload.ghTherapyPoints.find((x) => x.id === 'fp-4').height).toBe(122.9);
-    // KR-15: cały payload poza ghTherapyPoints równy odczytowi sprzed poprawki (visit, user, intake, advanced, growthBasic).
+    // KR-15: cały payload poza ghTherapyPoints równy odczytowi sprzed poprawki (visit, user, intake, advanced).
     const rowPrzed = przedA.find((x) => x.visitId === row.visitId);
     expect(bezPunktow(po.payload)).toEqual(bezPunktow(rowPrzed.payload));
-    for (const pole of ['visit', 'user', 'intake', 'advanced', 'growthBasic']) expect(po.payload[pole], pole).toEqual(rowPrzed.payload[pole]);
+    for (const pole of ['visit', 'user', 'intake', 'advanced']) expect(po.payload[pole], pole).toEqual(rowPrzed.payload[pole]);
+    expect(po.payload).not.toHaveProperty('growthBasic');
     // Pola sejfu: chwila zmiany treści = chwila poprawki (synchronizacja: wygrywa późniejsza poprawka), gwiazdka bez zmian.
     expect(rowPrzed.payload._contentAtISO).toBe('2026-07-01T10:00:00.000Z');
     expect(po.payload._contentAtISO).toBe('2026-07-03T10:00:00.000Z');
@@ -266,10 +318,10 @@ describe('kanał „poprawka”: zbudujPoprawke + updateSnapshotPayload z expect
     const poA = await najnowsza(vault, pidA);
     expect(poA.payload.ghTherapyPoints).toEqual(bud.payload.ghTherapyPoints);
     // Decyzja właściciela 2026-12-04, 10 A: kopia pomiaru „fp-2” (7 l. 6 mies., 119,5 cm, 22 kg — bez pokrycia w pomiarach wizyt
-    // i karty) w intake.history i growthBasic dostaje nowy wzrost w tym samym zapisie; reszta ładunku bez zmian.
+    // i karty) w intake.history dostaje nowy wzrost w tym samym zapisie; reszta ładunku bez zmian.
     const kopiaPo = [{ ageMonths: 90, ageYears: 7.5, height: 119.8, weight: 22 }];
-    expect(bezPunktow(poA.payload)).toEqual({ ...bezPunktow(rowA.payload), intake: { history: kopiaPo },
-      growthBasic: { data: { measurements: kopiaPo } } });
+    expect(bezPunktow(poA.payload)).toEqual({ ...bezPunktow(rowA.payload), intake: { history: kopiaPo } });
+    expect(poA.payload).not.toHaveProperty('growthBasic');
     expect(bezPunktow(poA.payload)).toEqual(bezPunktow(bud.payload));
     // Karta B nietknięta.
     expect(await vault.getPatientVisits(pidB)).toEqual(przedB);
