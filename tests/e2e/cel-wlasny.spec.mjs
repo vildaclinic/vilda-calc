@@ -234,7 +234,11 @@ test('Droga do normy i karta „Cel”: jedno źródło wartości, panel do celu
   const otyly = await policz(page, { age: 42, sex: 'M', h: 178, w: 108, cel: 90 });
   expect(otyly.wrap).toBe(false); expect(otyly.journey).toContain('do górnej granicy normy BMI'); expect(otyly.strategia).toBe('reduction');
   const now = Date.now();
-  const ryzyko = await policz(page, { age: 35, sex: 'F', h: 164, w: 66, cel: 62, historia: [{ t: now - 28 * 864e5, weight: 70 }, { t: now, weight: 66 }] });
+  const historia = [{ t: now - 28 * 864e5, weight: 70 }, { t: now, weight: 66 }];
+  const ryzyko = await policz(page, { age: 35, sex: 'F', h: 164, w: 66, cel: 62, historia });
+  // Zmiana siatki nie może przywrócić wiersza 108 kg z poprzedniego stanu formularza.
+  expect(await page.evaluate(() => window.intakeHistory)).toEqual(historia);
+  expect(ryzyko.cg).toMatchObject({ active: false, reason: 'ryzyko' });
   expect(ryzyko.wrap).toBe(true); expect(ryzyko.poleDisabled).toBe(true); expect(ryzyko.hint).toMatch(/niedostępny: szybka utrata masy ciała/u);
   expect(ryzyko.journey).toBeNull(); expect(ryzyko.kartaCel).toBe(true); expect(ryzyko.celPressed).toBe(false);
   const pacjent = await policz(page, { age: 35, sex: 'F', h: 164, w: 66, cel: 62, pro: false });

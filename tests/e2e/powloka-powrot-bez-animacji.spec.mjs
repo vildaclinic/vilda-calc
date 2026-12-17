@@ -58,6 +58,23 @@ async function czekajNaSzkic(frame) {
   await frame.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
 }
 
+// Zamknięty formularz nie jest autorem wizyty. Nadal ma widzieć ten sam
+// zapis Startu, a wymuszenie zapisu nie może dopisać jego wartości domyślnych.
+async function sprawdzBanerDocpro(docpro) {
+  await expect(docpro.locator('#proGateBanner')).toBeVisible();
+  await expect(docpro.locator('#calcForm')).toBeHidden();
+  expect(await docpro.evaluate(() => {
+    const api = window.VildaDataImportExport;
+    const before = window.VildaPersistence.readMainSession();
+    return {
+      save: api.saveMainSessionNow({ force: true }),
+      visit: api.captureCurrentUserDataReadOnly().visit ?? null,
+      warning: api.hasUnconfirmedMainSessionWrite(),
+      unchanged: JSON.stringify(before) === JSON.stringify(window.VildaPersistence.readMainSession()),
+    };
+  })).toEqual({ save: false, visit: null, warning: false, unchanged: true });
+}
+
 // Chłopiec 9 lat, 135 cm, 40 kg: wyniki karty „Centyle i BMI” i przyciski z #metabolicSummarySection (tryb profesjonalny).
 async function pacjentNaStart(start) {
   await start.waitForFunction(() => {
@@ -182,7 +199,8 @@ for (const { typ, age, weight, height, bmi, spozycie, przezLab } of [
   await expect(page).toHaveURL(/#\/docpro$/);
   const docpro = await ramka(page, 'DocPro');
   await czekajNaSzkic(docpro);
-  await expect.poll(() => szkic(docpro)).toEqual(before);
+  await sprawdzBanerDocpro(docpro);
+  await expect.poll(() => szkic(docpro)).toEqual({ ...before, visit: undefined });
 
   await page.locator('a.sidebar-link[href="index.html"]').click();
   await expect(page).toHaveURL(/#\/start$/);
@@ -195,10 +213,12 @@ for (const { typ, age, weight, height, bmi, spozycie, przezLab } of [
   await expect(start.locator('#bmiResult .result-number')).toHaveText(bmi);
 });
 
-for (const { typ, age, height, weight, przezDocpro, powrotPrzezDocpro, edycja, nazwisko, intake } of [
+for (const { typ, age, height, weight, przezDocpro, przezLab, powrotPrzezDocpro, edycja, nazwisko, intake } of [
   { typ: 'dziecko, odrębny PAL', age: 9, height: 135, weight: 40, intake: '1.8' },
   { typ: 'dorosły, edycja kreatyniny', age: 32, height: 180, weight: 72, edycja: true },
   { typ: 'dziecko po DocPro', age: 9, height: 135, weight: 40, przezDocpro: true },
+  { typ: 'dziecko po DocPro FREE, odrębny PAL', age: 9, height: 135, weight: 40, intake: '1.8', przezDocpro: true },
+  { typ: 'DocPro FREE i Jednostki lab. przed pierwszym otwarciem, odrębny PAL', age: 9, height: 135, weight: 40, intake: '1.8', przezDocpro: true, przezLab: true },
   { typ: 'dane osoby w jednym polu Klirensu', age: 9, height: 135, weight: 40, nazwisko: 'PróbaTestowa' },
   { typ: 'niepełne pomiary', age: 9, weight: 40 },
   { typ: 'powrót przez świeży DocPro, odrębny PAL', age: 9, height: 135, weight: 40, intake: '1.8', powrotPrzezDocpro: true },
@@ -206,7 +226,15 @@ for (const { typ, age, height, weight, przezDocpro, powrotPrzezDocpro, edycja, n
 ]) test(`Klirens zachowuje wizytę ze Startu bez aktywnej karty (${typ})`, async ({ page }) => {
   test.setTimeout(120_000);
   // Wczytany w tle panel ma osobną ścieżkę odtworzenia. Opóźniamy tylko
-  // odpowiedź dokumentu, aby sprawdzić pierwsze uruchomienie po Klirensie.
+  // odpowiedź dokumentu, aby wymusić pierwsze uruchomienie po zmianie panelu.
+  let otworzKlirens;
+  if (przezLab) {
+    const aktywny = new Promise(resolve => { otworzKlirens = resolve; });
+    await page.route(/\/kalkulator-klirens\.html(?:\?.*)?$/, async route => {
+      await aktywny;
+      await route.continue();
+    });
+  }
   let otworzDocpro;
   if (powrotPrzezDocpro) {
     const aktywny = new Promise(resolve => { otworzDocpro = resolve; });
@@ -247,11 +275,18 @@ for (const { typ, age, height, weight, przezDocpro, powrotPrzezDocpro, edycja, n
     await page.locator('a.sidebar-link[href="docpro.html"]').click();
     const docpro = await ramka(page, 'DocPro');
     await czekajNaSzkic(docpro);
-    await expect.poll(() => stan(docpro)).toEqual(przed);
+    await sprawdzBanerDocpro(docpro);
+    await expect.poll(() => stan(docpro)).toEqual({ ...przed, active: undefined });
+  }
+  if (przezLab) {
+    await page.locator('a.sidebar-link[href="przelicznik-jednostek.html"]').click();
+    await expect(page).toHaveURL(/#\/lab$/);
+    await ramka(page, 'Jednostki laboratoryjne');
   }
   await page.locator('[aria-controls="chrome-sidebar-calculators"]').click();
   await page.locator('a.sidebar-link[href="kalkulator-klirens.html"]').click();
   await expect(page).toHaveURL(/#\/klirens$/);
+  otworzKlirens?.();
   const klirens = await ramka(page, 'Kalkulator klirensu');
   await czekajNaSzkic(klirens);
   await expect.poll(() => stan(klirens)).toEqual(przed);
@@ -379,8 +414,8 @@ for (const odswiez of [false, true]) nativeTimersTest(
     const user = odswiez
       ? { sex: 'M', age: 9, ageMonths: 0, weight: 40, height: 135 }
       : { sex: 'F', age: 1, ageMonths: 3, weight: 10, height: 78 };
-    // Jeden obrót pętli zdarzeń. Wariant drugiej siatki w pochodnym
-    // wyniku Startu powoduje odmowę przejęcia szkicu w nowym dokumencie.
+    // Jeden obrót pętli zdarzeń. Również przy zgodnej siatce zablokowany formularz
+    // nie może przejąć szkicu ani dopisać domyślnych wartości.
     await wpisz(start, user);
     if (odswiez) await start.locator('#intakePal').selectOption('1.8');
     else await expect(start.locator('#sourceWho')).toBeChecked({ timeout: 15000 });
@@ -407,14 +442,7 @@ for (const odswiez of [false, true]) nativeTimersTest(
     // kończy się czasem już po ostatnim zaplanowanym zapisie pól.
     if (!odswiez) expect(zastany.zscore.dataSource).toBe('WHO');
     expect(zastany.visit).toEqual(przed.visit);
-    expect(await docpro.evaluate(() => {
-      const api = window.VildaDataImportExport;
-      return {
-        save: api.saveMainSessionNow({ force: true }),
-        visit: api.captureCurrentUserDataReadOnly().visit ?? null,
-        warning: api.hasUnconfirmedMainSessionWrite(),
-      };
-    })).toEqual({ save: false, visit: null, warning: false });
+    await sprawdzBanerDocpro(docpro);
     expect(await sesja(docpro)).toEqual(zastany);
     await page.locator('a.sidebar-link[href="index.html"]').click();
     await expect(page).toHaveURL(/#\/start$/);

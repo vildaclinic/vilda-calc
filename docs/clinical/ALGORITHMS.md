@@ -15456,6 +15456,16 @@ i w zapisanej wizycie, bez daty urodzenia i bez ręcznego wymuszenia siatki
 - Dziewczynka, 15 mies., 78 cm, 10 kg → wyniki podstawowe WHO, centyl 57,1. Wyniki profesjonalne Palczewska, centyl 40,8.
 - Chłopiec, zmiana 3 → 2 → 3 lata, 95 cm, 16 kg → po powrocie do 3 lat OLAF, centyl 25,0 i hSDS −0,67 w obu trybach.
 
+Przeliczenie wywołane wyłącznie zmianą siatki nie aktualizuje tabeli pomiarów
+ani szacowanego spożycia. Tabela może w tej chwili zawierać jeszcze poprzedni pomiar.
+Ponowne odczytanie jej w tym miejscu mogło zastąpić bieżącą historię masy ciała
+i ukryć istniejącą blokadę celu własnego. Obowiązują dotychczasowe kryteria
+P-DIETA-CEL-WLASNY. Test w `tests/e2e/cel-wlasny.spec.mjs` sprawdza,
+że po wcześniejszej wartości 108 kg dla kobiety w wieku 35 lat o wzroście
+164 cm z historią 70 → 66 kg w 28 dni oba wpisy pozostają w pamięci, a cel
+62 kg jest niedostępny z powodu szybkiej utraty masy. Ustalenie dotyczy
+spójności wejścia i nie zmienia oceny ryzyka ani wzorów.
+
 ### P-SIATKA-ZAPIS — zgodność siatki wzrostu przed zapisem wizyty i szkicu (2026-12-17)
 
 Właściciel zaakceptował kontrolę zapisu w planie trzech PR po analizie przypadków syntetycznych.
