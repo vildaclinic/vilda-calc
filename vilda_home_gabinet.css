@@ -49,6 +49,18 @@ html:not(.vilda-embedded):has(.main-content:is([data-vhome-screen="overview"],[d
 
 #vhomeGabinet, #gbWorkspaceHeader { color: #23444c; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; min-width: 0; }
 #vhomeGabinetHeader, #vhomePatientOverview, #vhomeVisitHistory { width: 100%; min-width: 0; box-sizing: border-box; }
+#vhomeGabinetAccessStatus {
+  position: fixed;
+  inset-inline: var(--gb-inset-start) var(--gb-inset-end);
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  user-select: none;
+  color: #48656c;
+  text-align: center;
+  font-size: .95rem;
+  line-height: 1.5;
+}
 .main-content[data-vhome-screen] {
   --gb-inset-start: max(var(--mobile-dock-side-gap,.75rem),calc(env(safe-area-inset-left,0px) + .35rem));
   --gb-inset-end: max(var(--mobile-dock-side-gap,.75rem),calc(env(safe-area-inset-right,0px) + .35rem));

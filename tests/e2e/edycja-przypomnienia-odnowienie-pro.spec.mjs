@@ -5,7 +5,7 @@ import { openPatientReminders, openReminderDetail } from '../support/gabinet-rem
 
 test('Szkic edytowanego przypomnienia czeka na potwierdzenie PRO w tej samej karcie', async ({page}) => {
   test.setTimeout(150_000);
-  await fictionalCareCloud().attach(page.context());
+  await fictionalCareCloud({ independentDocuments: true }).attach(page.context());
   const {frame, ids} = await createFictionalVault(page, {
     shell: true, pro: false, waitForAccountReadyBeforeReload: true,
   });

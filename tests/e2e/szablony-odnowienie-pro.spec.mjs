@@ -9,7 +9,7 @@ import { beginTemplate, fillTemplateFirstStep, getTemplate, listTemplates, previ
 async function openPlans(page) {
   test.setTimeout(150_000);
   await page.context().route(url => url.hostname !== '127.0.0.1', route => route.abort());
-  await fictionalCareCloud().attach(page.context());
+  await fictionalCareCloud({ independentDocuments: true }).attach(page.context());
   const { frame, ids } = await createFictionalVault(page, {
     shell: true, pro: false, waitForAccountReadyBeforeReload: true,
   });

@@ -27,7 +27,7 @@
   const controls = fields + ',' + actions;
   const owned = new Map(), watched = new WeakSet(), affected = new Set();
   let observer = null, queued = false, applying = false, paintedMode = null;
-  let readOnly = false;
+  let readOnly = false, editOwner = null;
 
   function embeddedShell() {
     try {
@@ -59,7 +59,7 @@
         return {readOnly: true, mode: 'browse'};
       const writer = shell.captureHomeVisitWriter?.(w);
       return writer?.isCurrent() === true
-        ? {readOnly: false, mode: 'edit'} : {readOnly: true, mode: 'browse'};
+        ? {readOnly: false, mode: 'edit', writer} : {readOnly: true, mode: 'browse'};
     } catch (_) { return {readOnly: true, mode: 'preparing'}; }
   }
   function isField(control) {
@@ -175,6 +175,7 @@
     bindVault();
     readNativeChanges(observer?.takeRecords());
     const next = state();
+    if (next.writer || (editOwner && !w.VildaProAccess?.isRenewing?.())) editOwner = next.writer;
     refreshFinish(next.mode);
     // Invocation still validates the current native writer. Repainting every
     // field on each key/click is unnecessary when no native control changed.
@@ -221,6 +222,31 @@
     queued = true;
     w.queueMicrotask(() => { queued = false; refresh(); });
   }
+  // A session ping during verification makes the PRO gate hide the form.
+  // Keep the previous writer only as a witness to the exact open encounter.
+  async function keepEditPosition() {
+    const writer = editOwner, field = d.activeElement;
+    if (!writer || !isField(field) || property(field) !== 'readOnly' ||
+        !w.VildaProAccess?.isRenewing?.()) return;
+    editOwner = null; // A storage ping and BroadcastChannel can report the same change.
+    try {
+      if (!writer.receiptCurrent()) return;
+      const sequence = w.VildaDataImportExport.getApplyLoadedDataSequence();
+      const left = w.scrollX, top = w.scrollY, value = field.value;
+      const selection = typeof field.selectionStart === 'number'
+        ? [field.selectionStart, field.selectionEnd, field.selectionDirection] : null;
+      const verified = await Promise.all([w, writer.home, w.parent].map(view => view.VildaProAccess.waitForRenewal()));
+      if (!verified.every(Boolean) || !writer.isCurrent() || readOnly ||
+          sequence !== w.VildaDataImportExport.getApplyLoadedDataSequence() ||
+          !field.isConnected || field.value !== value || field.disabled || field.readOnly || !field.getClientRects().length ||
+          field.closest('[inert]') || !d.documentElement.classList.contains('vilda-pro-active') ||
+          !d.hasFocus() || (d.activeElement !== d.body && d.activeElement !== field)) return;
+      field.focus({preventScroll: true});
+      if (d.activeElement !== field) return;
+      if (selection) field.setSelectionRange(...selection);
+      w.scrollTo({left, top, behavior: 'instant'});
+    } catch (_) { /* A replaced or detached document cannot reclaim focus. */ }
+  }
   function preventEdit(event) {
     // Native restore/calculation producers use synthetic events to present the
     // saved record; those events are not a clinician editing its fields.
@@ -244,6 +270,7 @@
   ['beforeinput', 'input', 'change', 'paste', 'cut', 'drop', 'keydown', 'pointerdown', 'click'].forEach(type =>
     d.addEventListener(type, preventEdit, true));
   d.addEventListener('click', finishVisit);
+  d.addEventListener('vilda:session-changed', keepEditPosition, true);
   ['DOMContentLoaded', 'vilda:auth-loaded', 'vilda:auth-boot-settled', 'vilda:session-changed',
     'vilda:patient-loaded', 'vilda:user-state-cleared', 'vilda:persist-restored', 'vilda:main-session-restored',
     'vilda:state-restored', 'vilda:docpro-state-ready', 'vilda:dob-restored', 'vilda:home-encounter-changed',

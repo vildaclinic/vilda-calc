@@ -4,11 +4,12 @@ import { createFictionalVault } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { openPatientDocuments } from '../support/patient-documents-ui.mjs';
 
-// Oba dokumenty weryfikują rzeczywiste podpisy z fikcyjnego serwera.
+// Starsza ramka nie koordynuje wymiany z powłoką. Oba dokumenty
+// nadal weryfikują rzeczywiste podpisy z fikcyjnego serwera.
 // Po przeładowaniu sejfu tylko powłoka dostanie kolejny podpis, już po otwarciu widoku.
 async function openCard(page) {
   const context = page.context();
-  await fictionalCareCloud().attach(context);
+  await fictionalCareCloud({ independentDocuments: true }).attach(context);
   let loads = 0, release;
   const ready = new Promise(resolve => { release = resolve; });
   page.on('request', request => {
@@ -39,6 +40,8 @@ for (const [view, rate, revoke] of [
   test(`${view} przy odnowieniu PRO z powłoki (${rate}×) — ${revoke ? 'cofnięcie dostępu' : 'ten sam widok i dane'}`, async ({ page }) => {
     test.setTimeout(120_000);
     const { frame, tab, id, release } = await openCard(page);
+    const status = frame.locator('#vhomeGabinetAccessStatus');
+    await expect(status).toBeHidden();
     const wizard = frame.locator('#vilda-epicrisis-overlay');
     const field = wizard.locator('#epi-birth-weight');
     const treatment = frame.locator('[data-treatment-root]');
@@ -103,6 +106,11 @@ for (const [view, rate, revoke] of [
       expect(await frame.evaluate(() => window.sameView())).toBe(true);
       expect(await frame.evaluate(() => [window.VildaProAccess.hasAccess(), window.VildaProAccess.isRenewing()])).toEqual([false, true]);
       await expect(frame.locator('#vhomeGabinetHeader')).toHaveAttribute('inert', '');
+      if (view === 'Leczenie') {
+        await expect(status).toBeVisible();
+        await expect(status).toHaveText('Sprawdzam dostęp do karty…');
+        await expect(status).toBeInViewport();
+      }
       expect(await target.evaluate(node => {
         const mask = node.closest('[inert]');
         return !!mask && getComputedStyle(mask).opacity === '0';
@@ -120,6 +128,7 @@ for (const [view, rate, revoke] of [
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
     }
     expect(await frame.evaluate(() => [window.VildaProAccess.hasAccess(), window.VildaProAccess.isRenewing()])).toEqual([!revoke, false]);
+    await expect(status).toBeHidden();
     if (revoke) {
       await expect(wizard).toHaveCount(0);
       await expect(frame.locator('.vhome-native-patient-card')).toHaveCount(0);
