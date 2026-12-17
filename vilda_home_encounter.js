@@ -1252,7 +1252,10 @@
       if (!alreadySaved) {
         receipt = menu ? await menu.archive.save() :
           await source.VildaDataImportExport.saveUserDataWithReceipt(run.review ? {correctionReview:run.review} : {});
-        const receiverCurrent = menu ? menu.receiptCurrent : currentWriter;
+        // DocPro can receive its own completed save while PRO is renewing.
+        // Any subsequent write or finish still requires the live writer.
+        const receiverCurrent = menu ? menu.receiptCurrent : writer?.ownsSubmission ?
+          () => active(patientId) && working === scope && canSave(patientId) && writer.ownsSubmission() : currentWriter;
         if (!receiverCurrent() || !verified(scope, receipt)) return false;
         scope.lastReceipt = receipt;
         scope.lastSubmission = submitted;

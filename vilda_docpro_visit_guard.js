@@ -50,10 +50,13 @@
           w.VildaPanelPacjent?.nieaktualny?.() ||
           w.VildaDobAge?.restorePending?.() || !w.VildaDocproStatePersistence?.isReady?.())
         return {readOnly: true, mode: 'preparing'};
-      if (shell.hasHomePatientNavigation?.() === false) return {readOnly: false, mode: 'calculator'};
       const patientId = w.sessionStorage.getItem('vildaCurrentPatientId');
       if (!patientId) return w.VildaPanelPacjent?.wlasciciel?.()
         ? {readOnly: true, mode: 'preparing'} : {readOnly: false, mode: 'calculator'};
+      // A patient is still bound while another document verifies the grant.
+      // Only a form without a patient can fall back to the calculator.
+      if (shell.hasHomePatientNavigation?.() === false || w.VildaProAccess?.hasAccess?.() === false)
+        return {readOnly: true, mode: 'browse'};
       const writer = shell.captureHomeVisitWriter?.(w);
       return writer?.isCurrent() === true
         ? {readOnly: false, mode: 'edit'} : {readOnly: true, mode: 'browse'};
@@ -243,7 +246,8 @@
   d.addEventListener('click', finishVisit);
   ['DOMContentLoaded', 'vilda:auth-loaded', 'vilda:auth-boot-settled', 'vilda:session-changed',
     'vilda:patient-loaded', 'vilda:user-state-cleared', 'vilda:persist-restored', 'vilda:main-session-restored',
-    'vilda:state-restored', 'vilda:docpro-state-ready', 'vilda:dob-restored', 'vilda:home-encounter-changed']
+    'vilda:state-restored', 'vilda:docpro-state-ready', 'vilda:dob-restored', 'vilda:home-encounter-changed',
+    'vildaProRenewalChanged', 'vildaProAccessChanged']
     .forEach(type => d.addEventListener(type, refresh));
   w.addEventListener('pageshow', refresh);
   w.addEventListener('storage', event => {

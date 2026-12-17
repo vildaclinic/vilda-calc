@@ -1055,6 +1055,8 @@ function Cm_clearMode(presentation){
   if(Cm_clearCurrent.pending||Cm_clearVisit.pending||r.VildaShell?.isMenuSaving?.()||
       Cm_clearBlocked(o,r)||Cm_clearWaiting(source,presentation))return {mode:"blocked"};
   try{
+    if(win?.__VILDA_HOME_GABINET_PREVIEW__===true&&win.VildaProAccess?.isRenewing?.()&&
+        win.sessionStorage.getItem("vildaCurrentPatientId")&&doc?.querySelector("[data-docpro-clear-label]"))return {mode:"blocked"};
     if(doc&&doc!==o&&Cm_clearBlocked(doc,win)||
         win?.VildaDataImportExport?.isSaveUserDataPending?.()||
         doc?.querySelector('[data-vhome-screen="registration"]')||win?.VildaHomePatientNative?.hasOpenInlineEditor?.())return {mode:"blocked"};
@@ -1177,7 +1179,7 @@ function Cm_clearCurrent(opener,patientOnly,returned){
     // Every page, Klirens included (P-KLIRENS-WYCZYSC), asks through the explicit
     // guard: the synthetic patient-clear click skips its capture.
     context.guard.run({confirmClean:!!returned,reason:context.closePatient?"closePatient":"clear",patientLabel:context.card?.patientLabel,
-      isCurrent:function(){return Cm_clearPendingCurrent(context)&&(!context.card||context.card.current())},
+      isCurrent:function(){return Cm_clearPendingCurrent(context)&&(!context.closePatient||context.win.VildaProAccess?.hasAccess())&&(!context.card||context.card.current())},
       rapidClear:context.rapid,onRapidSave:function(){
       if(!context.rapid||!Cm_sameClearContext(context)){finish(false);return}
       context.rapid.save().then(function(receipt){finish(!!receipt,receipt,true)},function(){finish(false,null,true)});
@@ -1199,6 +1201,10 @@ function Cm_bindClear(source){
     ["DOMContentLoaded","readystatechange","vildaProAccessChanged","vilda:auth-loaded","vilda:auth-state-settled","vilda:auth-boot-settled","vilda:session-changed","vilda:guest-mode-changed","vilda:patient-loaded","vilda:persist-restored","vilda:main-session-restored","vilda:dob-restored","vilda:user-state-cleared","vilda:home-encounter-changed"].forEach(function(type){
       doc.addEventListener(type,Cm_scheduleClear);item.cleanup.push(function(){doc.removeEventListener(type,Cm_scheduleClear)});
     });
+    if(doc.querySelector?.("[data-docpro-clear-label]")){
+      doc.addEventListener("vildaProRenewalChanged",Cm_scheduleClear);
+      item.cleanup.push(function(){doc.removeEventListener("vildaProRenewalChanged",Cm_scheduleClear)});
+    }
     if(typeof r.MutationObserver==="function"){
       var observer=new r.MutationObserver(Cm_scheduleClear);
       if(doc.documentElement)observer.observe(doc.documentElement,{attributes:true,attributeFilter:["class"]});
@@ -1228,7 +1234,10 @@ function Cm_refreshClear(){
   var nativeLabel=source?.doc.querySelector?.("[data-docpro-clear-label]");
   if(nativeLabel){
     var docpro=source.win,assigned=Ce();
-    var nativeClose=!!(assigned&&docpro.__VILDA_HOME_GABINET_PREVIEW__===true&&docpro.VildaProAccess?.hasAccess());
+    // Keep routing clicks to the patient guard. Cm_clearContext still
+    // requires actual access before it can start a close operation.
+    var nativeClose=!!(assigned&&docpro.__VILDA_HOME_GABINET_PREVIEW__===true&&
+      (docpro.VildaProAccess?.hasAccess()||docpro.VildaProAccess?.isRenewing?.()));
     var localLabel=nativeClose?"Zamknij kart\u0119 pacjenta":assigned?"Wyczy\u015b\u0107 wszystkie pola":unboundForm?"Wyczy\u015b\u0107 formularz":"Wyczy\u015b\u0107 obliczenie";
     nativeLabel.parentElement.toggleAttribute("data-close-patient",nativeClose);
     if(nativeLabel.textContent!==localLabel)nativeLabel.textContent=localLabel;

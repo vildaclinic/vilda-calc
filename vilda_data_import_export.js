@@ -1597,7 +1597,7 @@ function usesHomeVisitForm(){
   if(r.VildaHomeGabinet)return !!r.VildaHomeGabinet.isAvailable?.() &&
     (r.VildaHomeGabinet.isRapidIntake?.() || !currentAnonymousFile());
   try{return !!(r.frameElement?.classList.contains('app-pane')&&r.frameElement.title==='DocPro'&&
-    r.parent.VildaShell?.hasHomePatientNavigation());}catch{return false}
+    (mainSessionPatientId()||r.parent.VildaShell?.hasHomePatientNavigation()));}catch{return false}
 }
 // A session can retain a visit while a different task is on screen. Only the
 // visible form may receive a manual Save or supply the patient's documents.
