@@ -359,7 +359,7 @@ const Z_NOWE = {
   Z24_DZ: 'Terapię należy traktować jako uzupełnienie leczenia choroby otyłościowej obok zdrowego sposobu odżywiania oraz zwiększonego wysiłku fizycznego.',
   Z24_DOR: 'Terapię należy traktować jako uzupełnienie leczenia choroby otyłościowej obok diety z deficytem kalorycznym oraz zwiększonej aktywności fizycznej.',
   Z25: 'Zwiększanie dawki o 0,6 mg w odstępach co najmniej tygodniowych (0,6 mg → 3,0 mg) (ChPL, pkt 4.2).',
-  Z26: 'Poniżej 18 lat ChPL podaje dawkowanie tylko w cukrzycy typu 2: maks. 10 mg (ostrożnie przy 10 mg u dzieci <60 kg).',
+  Z26: 'Poniżej 18 lat ChPL podaje dawkowanie tylko w cukrzycy typu 2, od 10 lat: maks. 10 mg (ostrożnie przy 10 mg u dzieci <60 kg) (ChPL, pkt 4.2).',
   Z27: 'Mysimba: ChPL — nie należy stosować poniżej 18 lat (pkt 4.2).',
 };
 
@@ -369,7 +369,9 @@ Object.assign(PRZYPADKI, {
   saxendaBmi24: ['liraglutide', 'saxenda', 40, 70, 170],
   mysimbaBmi24: ['naltrexone_bupropion', 'mysimba', 40, 70, 170],
   mounjaroBmi24: ['tirzepatide', 'mounjaro', 40, 70, 170],
+  mounjaro8: ['tirzepatide', 'mounjaro', 8, 40, 130],
   mounjaro17: ['tirzepatide', 'mounjaro', 17, 80, 170],
+  saxenda5: ['liraglutide', 'saxenda', 5, 30, 110],
   mounjaro18: ['tirzepatide', 'mounjaro', 18, 80, 170],
   mounjaroBezWieku: ['tirzepatide', 'mounjaro', null, null, null],
 });
@@ -401,6 +403,9 @@ describe('Z20–Z27 — tabela przypadków', () => {
     ['Z24', 'saxendaMlodziez', OSTATNI_PUNKT, Z_NOWE.Z24_DZ, 'deficytem kalorycznym'],
     ['Z24', 'saxenda17', OSTATNI_PUNKT, Z_NOWE.Z24_DZ, 'deficytem kalorycznym'],
     ['Z24 — dorosły bez zmian', 'saxenda18', OSTATNI_PUNKT, Z_NOWE.Z24_DOR, 'zdrowego sposobu odżywiania'],
+    // Poniżej 6 lat (Saxenda poza ChPL) ChPL nie ma własnego brzmienia — brzmienie dla dzieci 6–<12 lat.
+    ['Z24 — poniżej 6 lat (poza ChPL) jak dzieci', 'saxenda5', OSTATNI_PUNKT, Z_NOWE.Z24_DZ, 'deficytem kalorycznym'],
+    // Wiek nieznany = null (Y() w DocPro daje null albo liczbę skończoną).
     ['Z24 — wiek nieznany jak u dorosłego', 'saxendaBezWieku', OSTATNI_PUNKT, Z_NOWE.Z24_DOR, 'zdrowego sposobu odżywiania'],
     ['Z24 — Wegovy 12–17 bez zmian (ChPL: dieta o obniżonej wartości kalorycznej)', 'wegovyMlodziez', ZALECENIA, Z_NOWE.Z24_DOR, 'zdrowego sposobu odżywiania'],
     ['Z24 — Mounjaro poniżej 18 bez zmian', 'mounjaroMlodziez', ZALECENIA, Z_NOWE.Z24_DOR, 'zdrowego sposobu odżywiania'],
@@ -409,6 +414,7 @@ describe('Z20–Z27 — tabela przypadków', () => {
     ['Z25', 'saxendaDziecko', INFO, Z_NOWE.Z25, 'zwykle co tydzień'],
     ['Z26', 'mounjaroMlodziez', INFO, Z_NOWE.Z26, null],
     ['Z26', 'mounjaro17', INFO, Z_NOWE.Z26, null],
+    ['Z26 — poniżej 10 lat to samo zdanie (mówi „od 10 lat”)', 'mounjaro8', INFO, Z_NOWE.Z26, null],
     ['Z26 — od 18 lat nie ma', 'mounjaro18', INFO, null, Z_NOWE.Z26],
     ['Z26 — wiek nieznany nie ma', 'mounjaroBezWieku', INFO, null, Z_NOWE.Z26],
     ['Z26 — dorosły nie ma', 'mounjaroDorosly', INFO, null, Z_NOWE.Z26],
