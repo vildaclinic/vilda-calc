@@ -14,8 +14,8 @@ a, więc „Zalecenia” przechodzą do Karty — etap 7b), DO9 (b)–(d), DO10 
 a). Tego samego dnia, w drugiej rundzie pytań, przyjął według propozycji Z10–Z19, DO16 i zapis dat ChPL (DO10). Tego
 samego dnia, w trzeciej rundzie, przyjął według propozycji dopisane w przeglądzie PR #1321: DO17 (wariant b) i Z20–Z27,
 a w PR #1321 zaakceptował klinicznie brzmienia Z1–Z3, Z5 i Z10–Z19 oraz zdanie Z10 dla Mysimby poniżej 18 lat bez progu
-5% („Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie.”; Z10, Z27). Otwarte: DO2 (d) i
-DO9 (a).
+5% („Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie.”; Z10, Z27). Dnia 2026-12-17, w
+PR #1343, zaakceptował klinicznie brzmienia Z20–Z27. Otwarte: DO2 (d) i DO9 (a).
 
 Analizę i pomiary wykonano na `039e277f` (`audyt` z 2026-12-15, PWA 1.1.765). Późniejsze `c8da23f6` (#1287) i
 `404d8c1d` (#1289) nie zmieniają plików otyłości. #1289 zmienia zapis wizyty (tożsamość wizyty przy zapisie;
@@ -504,9 +504,9 @@ DocPro nie dodaje oznaczenia wizyty, więc zdarzenie przebiegu zapisane tam do 8
   DO14 (b)–(e) i DO15 (wariant a), a w drugiej rundzie tego dnia: Z10–Z19 (zdania niezgodne z ChPL, sekcja „Osobliwości
   zamrożone w siatkach”), DO16 (aktualność list pacjentów) i zapis dat ChPL (DO10), a w trzeciej rundzie dopisane w
   przeglądzie PR #1321 DO17 (wariant b) i Z20–Z27; w PR #1321 właściciel zaakceptował klinicznie brzmienia Z1–Z3, Z5 i
-  Z10–Z19. Otwarte: DO2 (d) — pytanie prawne; DO9 (a) — folder źródeł, przed krokami 2b i 3 etapu 3. DO11 (a) to
-  potwierdzenia właściciela przed etapem 4 (wersja z etapu 1), przed włączeniem unieważniania w etapie 6 (wersja z etapu
-  6) i po wdrożeniu 8a (wersja z 8a).
+  Z10–Z19, a 2026-12-17 w PR #1343 — brzmienia Z20–Z27. Otwarte: DO2 (d) — pytanie prawne; DO9 (a) — folder źródeł,
+  przed krokami 2b i 3 etapu 3. DO11 (a) to potwierdzenia właściciela przed etapem 4 (wersja z etapu 1), przed
+  włączeniem unieważniania w etapie 6 (wersja z etapu 6) i po wdrożeniu 8a (wersja z 8a).
 - **Dokumenty EDM.** Wpisy R-11–R-15 w `docs/clinical/EDM_ROZBIEZNOSCI.md` oraz pytanie prawne w instrukcji EDM § 5 są
   dopisane razem z tym planem. Punkt (d) DO1 (lustro zmienia listę w zapisanej wizycie bez zachowania poprzedniej listy,
   śladem jest dziennik) dopisano z datą 2026-12-15 do instrukcji EDM § 2 (pkt 28) i przy R-14. Decyzje DO2–DO4, DO11,
@@ -1242,13 +1242,13 @@ Z1–Z9 i M1–M15; Z10–Z19 znaleziono po tej decyzji, a właściciel przyją�
 propozycji, a Z20–Z27 (znalezione w przeglądzie PR #1321) — w trzeciej rundzie, także według propozycji. Każda poprawka
 to zmiana kliniczna (`AGENTS.md` § 3): osobny PR z tabelą przypadków „wejście → wynik”, a wzorzec siatki zmienia się w
 tym samym PR. Poprawki tekstów w `obesity_therapy.js` (Z1–Z3, Z5, Z10–Z16, Z18 i Z19; Z20–Z27 — osobny mały PR,
-PR #1343) i w `obesity_response_criteria.js` (Z17) to małe zmiany przed krokiem 2b etapu 3. Z10–Z19 idą w tym
-samym małym PR co Z1 albo kolejnym małym PR zaraz po nim, na przykład gdy tabela przypadków byłaby za duża na jeden
-przegląd. Dokładne brzmienia Z1–Z3, Z5 i Z10–Z19, w tym zakres Z1, Z11 i Z12 od 18 lat i przy nieznanym wieku, oraz
-zdanie Z10 dla Mysimby poniżej 18 lat właściciel zaakceptował klinicznie 2026-12-16 w PR #1321, na tabeli przypadków.
-Z20–Z27 przyjął tego dnia co do treści; teksty wprowadzono 2026-12-17 w PR #1343, a dokładne brzmienia właściciel
-akceptuje w tym PR, na tabeli przypadków. Czytelne źródło z
-kroku 2b odtwarza się już z poprawionej wersji.
+PR #1343) i w `obesity_response_criteria.js` (Z17) to małe zmiany przed krokiem 2b etapu 3. Z10–Z19 idą w tym samym
+małym PR co Z1 albo kolejnym małym PR zaraz po nim, na przykład gdy tabela przypadków byłaby za duża na jeden przegląd.
+Dokładne brzmienia Z1–Z3, Z5 i Z10–Z19, w tym zakres Z1, Z11 i Z12 od 18 lat i przy nieznanym wieku, oraz zdanie Z10 dla
+Mysimby poniżej 18 lat właściciel zaakceptował klinicznie 2026-12-16 w PR #1321, na tabeli przypadków. Z20–Z27 przyjął
+tego dnia co do treści; teksty wprowadzono 2026-12-17 w PR #1343, a dokładne brzmienia właściciel zaakceptował
+klinicznie 2026-12-17 w tym PR, na tabeli przypadków (Z26 z dopiskiem „, od 10 lat” i „(ChPL, pkt 4.2)”). Czytelne
+źródło z kroku 2b odtwarza się już z poprawionej wersji.
 
 Sprawdzenie z ChPL (2026-12-16, na prośbę właściciela przy Z2). Zdania „Zaleceń dla pacjenta” i „Informacji dodatkowych”
 porównano z ChPL pobranymi z EMA: Mounjaro, Mysimba i Wegovy po polsku i po angielsku, Saxenda tylko po angielsku
@@ -1287,7 +1287,7 @@ pkt 4.1 i 4.2 potwierdzają Z11 i Z14, a zmieniają opis Z17; znalazła też Z18
 | Z23 | Mysimba, pominięta dawka: brak „Pominiętej dawki nie przyjmować” z ulotki | przyjęte 2026-12-16 według propozycji (ustalone w przeglądzie PR #1321, stan sprzed tego PR): brzmienie z ChPL pkt 4.2 i ulotki | PR #1343 (zrobione 2026-12-17) |
 | Z24 | Saxenda u dzieci i młodzieży: punkt o „diecie z deficytem kalorycznym”; ChPL mówi u nich o zdrowym sposobie odżywiania | przyjęte 2026-12-16 według propozycji (ustalone w przeglądzie PR #1321, stan sprzed tego PR): brzmienie z ChPL dla dzieci i młodzieży | PR #1343 (zrobione 2026-12-17) |
 | Z25 | Saxenda, „Informacje dodatkowe”: „Zwiększanie dawki zwykle co tydzień (0,6 mg → 3,0 mg).” ChPL pkt 4.2: „o 0,6 mg na dobę w odstępach wynoszących co najmniej tydzień” — tydzień to minimum; ulotka pkt 3 (dorośli): „…zazwyczaj co tydzień…”, a tabela 3 w pkt 4.2 podaje po 1 tygodniu na krok, więc obecny tekst idzie za ulotką i tabelą 3, a od zdania pkt 4.2 różni się tym, że nie mówi o minimum | przyjęte 2026-12-16 według propozycji (ustalone w przeglądzie PR #1321, stan sprzed tego PR): „Zwiększanie dawki o 0,6 mg w odstępach co najmniej tygodniowych (0,6 mg → 3,0 mg) (ChPL, pkt 4.2).” | PR #1343 (zrobione 2026-12-17) |
-| Z26 | Mounjaro poniżej 18 lat, po potwierdzeniu stosowania poza ChPL: „Zalecenia” podają dorosłe maksimum 15 mg. ChPL pkt 4.2: w kontroli masy ciała poniżej 18 lat nie określono bezpieczeństwa ani skuteczności; jedyne dawkowanie poniżej 18 lat (cukrzyca typu 2, od 10 lat) to maks. 10 mg, z ostrożnością przy 10 mg u dzieci <60 kg | przyjęte 2026-12-16 według propozycji (ustalone w przeglądzie PR #1321, stan sprzed tego PR): zdanie w „Informacjach dodatkowych” poniżej 18 lat: „Poniżej 18 lat ChPL podaje dawkowanie tylko w cukrzycy typu 2: maks. 10 mg (ostrożnie przy 10 mg u dzieci <60 kg).” | PR #1343 (zrobione 2026-12-17; w PR brzmienie z dopiskiem „, od 10 lat” i „(ChPL, pkt 4.2)” — do akceptacji właściciela) |
+| Z26 | Mounjaro poniżej 18 lat, po potwierdzeniu stosowania poza ChPL: „Zalecenia” podają dorosłe maksimum 15 mg. ChPL pkt 4.2: w kontroli masy ciała poniżej 18 lat nie określono bezpieczeństwa ani skuteczności; jedyne dawkowanie poniżej 18 lat (cukrzyca typu 2, od 10 lat) to maks. 10 mg, z ostrożnością przy 10 mg u dzieci <60 kg | przyjęte 2026-12-16 według propozycji (ustalone w przeglądzie PR #1321, stan sprzed tego PR): zdanie w „Informacjach dodatkowych” poniżej 18 lat: „Poniżej 18 lat ChPL podaje dawkowanie tylko w cukrzycy typu 2: maks. 10 mg (ostrożnie przy 10 mg u dzieci <60 kg).” | PR #1343 (zrobione 2026-12-17; w PR brzmienie z dopiskiem „, od 10 lat” i „(ChPL, pkt 4.2)”, zaakceptowane przez właściciela 2026-12-17) |
 | Z27 | Mysimba poniżej 18 lat: uwaga kwalifikacyjna „Mysimba nie jest zarejestrowana do stosowania < 18 r.ż. (wg ChPL).” jest słabsza niż ChPL pkt 4.2 („…nie należy stosować u dzieci i młodzieży w wieku poniżej 18 lat”; pkt 4.4: większe ryzyko zachowań samobójczych przy lekach przeciwdepresyjnych poniżej 25 lat); po potwierdzeniu stosowania poza ChPL „Zalecenia” zawierały w pierwszej wersji PR #1321 zdanie Z10 grupy dorosłych (próg 5% i odstawienie) | uwaga kwalifikacyjna (stan sprzed PR #1321) — przyjęte 2026-12-16 według propozycji: „Mysimba: ChPL — nie należy stosować poniżej 18 lat (pkt 4.2).”; zdanie Z10 poniżej 18 lat — rozstrzygnięte 2026-12-16 w PR #1321: „Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie.”, bez progu 5% (ChPL nie podaje kryterium poniżej 18 lat; przed PR stało tu dla każdego wieku „Po około 16 tygodniach leczenia należy ocenić skuteczność terapii.”) — zrobione w PR #1321 | uwaga — PR #1343 (zrobione 2026-12-17); zdanie Z10 — PR #1321 (zrobione) |
 
 Monitor:
@@ -1325,8 +1325,8 @@ Monitor:
   ukryte przełącznikiem, a kod skoku znika w 8b.
 - Pacjent bez płci w Karcie (M6, wariant (a)): Karta przestaje zakładać płeć żeńską — BMI-SDS „—” i brak ΔBMI-SDS dla
   ramienia z-score Saxendy; osobny PR kliniczny z własną akceptacją.
-- Z20–Z27 (przyjęte 2026-12-16 według propozycji) — teksty „Zaleceń” wprowadzone 2026-12-17 w PR #1343, z tabelą
-  przypadków do akceptacji brzmień.
+- Z20–Z27 (przyjęte 2026-12-16 według propozycji) — teksty „Zaleceń” wprowadzone 2026-12-17 w PR #1343; dokładne
+  brzmienia właściciel zaakceptował klinicznie 2026-12-17 w tym PR, na tabeli przypadków.
 - DO17 (wariant b, przyjęte 2026-12-16) — werdykt Mysimby w Karcie między 16. tygodniem a rokiem; osobny PR kliniczny z
   tabelą przypadków.
 - Monitor GH (`gh_therapy_monitor.js`) — sprawdzić, czy ma wzorzec M6: SDS liczone z płcią z formularza sprzed
@@ -1392,11 +1392,12 @@ Przyjęte 2026-12-15, według propozycji: DO1, DO12, DO13 (wariant A) i DO14 (a)
 wszystkie pozostałe decyzje z propozycją — zapis przy każdej z nich. Tego samego dnia, w drugiej rundzie, właściciel
 przyjął według propozycji także daty ChPL w DO10, DO16 (dopisaną po odpowiedzi na pytanie pomocnicze) oraz Z10–Z19 —
 zdania niezgodne z ChPL (sekcja „Osobliwości zamrożone w siatkach”). W trzeciej rundzie tego dnia przyjął według
-propozycji dopisane w przeglądzie PR #1321: DO17 (wariant b) i Z20–Z27. Otwarte zostają pytania bez propozycji: DO2 (d)
-i DO9 (a). Decyzje mają propozycję wykonawcy; właściciel może ją przyjąć, zmienić albo odrzucić. Bez propozycji są
-pytania, na które odpowiedzieć może tylko właściciel: DO9 (a). Zdania o terminie oceny rozstrzygnięto 2026-12-16: w
-zaleceniach Mounjaro zdanie znika (Z2), a w zaleceniach Mysimby zastępuje je brzmienie z ChPL (Z10). Bez propozycji jest
-też pytanie prawne z DO2 (d) — odpowiada na nie prawnik albo właściciel.
+propozycji dopisane w przeglądzie PR #1321: DO17 (wariant b) i Z20–Z27; dokładne brzmienia Z20–Z27 zaakceptował
+klinicznie 2026-12-17 w PR #1343. Otwarte zostają pytania bez propozycji: DO2 (d) i DO9 (a). Decyzje mają propozycję
+wykonawcy; właściciel może ją przyjąć, zmienić albo odrzucić. Bez propozycji są pytania, na które odpowiedzieć może
+tylko właściciel: DO9 (a). Zdania o terminie oceny rozstrzygnięto 2026-12-16: w zaleceniach Mounjaro zdanie znika (Z2),
+a w zaleceniach Mysimby zastępuje je brzmienie z ChPL (Z10). Bez propozycji jest też pytanie prawne z DO2 (d) —
+odpowiada na nie prawnik albo właściciel.
 
 - **DO1** — magazyn danych. Warianty M1–M3 z sekcji „Sprawa do rozstrzygnięcia przed kodem”. Propozycja: **M1**, z
   wyraźnymi potwierdzeniami: (a) wyjątek od zasady 3 planu GH — dziennik jest źródłem, lista w wizycie kopią, do czasu

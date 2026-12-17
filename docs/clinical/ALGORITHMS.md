@@ -47436,7 +47436,8 @@ Jak to zrobiono w kodzie:
   2026-12-16: „Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie.”, bez progu (zob. „Jak
   to zrobiono”, Z10).
 - Nowe ustalenia spoza tabeli Z (bez zmian w tym PR; w planie Z20–Z27; propozycje z planu przyjęte przez właściciela
-  2026-12-16 — teksty wprowadzone 2026-12-17 w PR #1343, wpis niżej, „część 2”):
+  2026-12-16 — teksty wprowadzone 2026-12-17 w PR #1343 i tego dnia zaakceptowane przez właściciela, wpis niżej,
+  „część 2”):
   - Z20 — Mounjaro, „Informacje dodatkowe”: „Nie stosować równocześnie z innymi agonistami receptora GLP‑1.” — tego
     zdania nie ma w ChPL Mounjaro (u Wegovy i Saxendy jest, pod nagłówkiem dotyczącym cukrzycy typu 2);
   - Z21 — „miejsce wstrzyknięcia można zmieniać” — słabiej niż ChPL Saxendy („Należy zawsze zmieniać miejsca
@@ -47525,7 +47526,9 @@ Jak to zrobiono w kodzie:
 **Podstawa.** Ustalenia Z20–Z27 z przeglądu PR #1321 (plan `docs/OTYLOSC_DO_KARTY_PLAN.md`, tabela Z; wpis wyżej, „Nowe
 ustalenia spoza tabeli Z”). Decyzja właściciela z 2026-12-16: Z20–Z27 według propozycji z planu, jednym małym PR po
 scaleniu #1321; dokładne brzmienia akceptuje w tym PR, na tabeli przypadków. Akceptacja kliniczna dokładnych brzmień:
-**[do uzupełnienia po akceptacji właściciela w PR]**.
+właściciel, 2026-12-17, w PR #1343 („Akceptuję brzmienia”) — brzmienia Z20–Z27 z tabeli przypadków w PR, w tym Z26 z
+dopiskiem „, od 10 lat” i „(ChPL, pkt 4.2)” względem propozycji z planu. Miejsca, w których zdania się pokazują (m.in.
+Z26 i Z27 także w ramce „Kwalifikacja / uwagi wg ChPL”), opisują ten wpis i opis PR.
 
 **Źródła.** Te same ChPL z EMA co we wpisie wyżej (Wegovy 26.10.2026, Saxenda 31.07.2025, Mysimba 07.10.2026, Mounjaro
 21.09.2026; pobrane 2026-12-16; polska wersja językowa, u Mysimby także ulotka z tego samego pliku). Dokumentów nie
