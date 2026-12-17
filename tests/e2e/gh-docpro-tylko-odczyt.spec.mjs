@@ -6,7 +6,7 @@ import { expect, test } from '../support/test-czas.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
-import { DIALOG, finishVisit, newVisit, quiet, setup as setupKarta } from '../support/gh-punkty-karta-r3.mjs';
+import { DIALOG, analysis, encounter, finishVisit, newVisit, quiet, setup as setupKarta } from '../support/gh-punkty-karta-r3.mjs';
 
 const NATIVE = '.vhome-native-patient-card';
 const GH = `${NATIVE} [data-treatment-root] [data-treatment-module="gh-igf"]`;
@@ -458,9 +458,15 @@ test('Karta w oknie: „Wydanie leku” tylko do odczytu — ostatnie obliczenie
   test.setTimeout(240_000);
   const { frame, id } = await setupKarta(page, { points: PUNKTY, firstName: 'Okno-Fikcyjny', age: 12, height: 150, weight: 39 });
   const cardWindow = async () => {
+    // Otwieramy okno z Analizy. Przegląd ma własną Kartę i po zakończeniu wizyty
+    // może ją jeszcze odświeżać, choć zapis i odtworzenie formularza już się zakończyły.
+    await analysis(frame);
+    await expect(frame.locator(NATIVE)).toHaveCount(0);
+    await quiet(frame, id);
     await frame.evaluate(pid => window.VildaAuthUI.showPatientCard(pid, null,
       { homePatientPresentation: true, homePatientOpenerId: 'vhomeGabinetAnalysisTab' }, { activeTab: 'treatment' }), id);
     await expect(frame.locator(CARD)).toBeVisible({ timeout: 30_000 });
+    await expect(frame.locator(CARD).locator(NATIVE)).toHaveAttribute('data-home-patient-id', id);
     const tab = frame.locator(`${CGH} .vilda-kg-seg`).getByRole('tab', { name: 'Wydanie leku', exact: true });
     await tab.click();
     await expect(tab).toHaveAttribute('aria-selected', 'true');
@@ -476,15 +482,15 @@ test('Karta w oknie: „Wydanie leku” tylko do odczytu — ostatnie obliczenie
   await expect(frame.locator(CARD)).toHaveCount(0);
 
   // Wizyta z obliczeniem 1,0 mg/d, potem Karta w oknie: ostatnie obliczenie tylko do odczytu, „Kopiuj zalecenia”.
-  await newVisit(frame, id, '152.0', '40.2', { tab: 'Wydanie leku' });
+  const visitId = await newVisit(frame, id, '152.0', '40.2', { tab: 'Wydanie leku' });
+  expect(visitId).toBeTruthy();
   const gw = frame.locator(`${GH} .vpt-gw`);
   await gw.locator('[data-gw="podawana"]').fill('1,0');
   await gw.locator('[data-gw="podawana"]').press('Enter');
   await expect.poll(() => frame.evaluate(() => window.VildaDataImportExport.getVisitGhCalculation())).toMatchObject({ doseText: '1 mg/d' });
   await finishVisit(frame, id);
-  // Po „Zakończ wizytę” Gabinet jeszcze się przebudowuje — Karta w oknie dopiero, gdy stan pacjenta jest spokojny.
-  await quiet(frame, id);
   await cardWindow();
+  expect(await encounter(frame, id)).toMatchObject({ mode: 'browse', visitId });
   await expect(cgh).toContainText('1 mg/d');
   await expect(cgh).toContainText('40,2 kg');
   await expect(cgh.getByRole('button', { name: 'Kopiuj zalecenia', exact: true })).toBeVisible();

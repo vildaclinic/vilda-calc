@@ -199,16 +199,38 @@ test('A → B przy zimnym Start: nowsza intencja wygrywa nawet gdy retry A wraca
   await szerokosc(page);
 });
 
+const historyLog = new WeakMap();
+test.afterEach(async ({ page }, testInfo) => {
+  const entries = historyLog.get(page);
+  if (entries) await testInfo.attach('historia-powloki', { body: JSON.stringify(entries), contentType: 'application/json' });
+});
+
 test('gotowa karta → inna trasa → Back/Forward: zamykanie auth nie cofa wybranej trasy', async ({ page }) => {
   // Kilka pełnych przejść historii współdzielonej z iframe wymaga czasu także
   // przy równoległej walidacji repo. Budżet asercji pozostaje domyślny.
   test.setTimeout(90_000);
+  // Back/Forward can cross both a route and an auth-only entry. Observe
+  // the top-level history, without replacing the browser's implementation.
+  const entries = [];
+  await page.exposeFunction('recordShellHistory', event => entries.push(event));
+  await page.addInitScript(() => {
+    if (window !== window.top) return;
+    for (const type of ['popstate', 'hashchange', 'pageshow']) addEventListener(type, () => {
+      const { shellNavId, shellView, shellAuthOwner } = history.state || {};
+      window.recordShellHistory({ type, shellNavId, shellView, shellAuthOwner, hash: location.hash,
+        panes: [...document.querySelectorAll('iframe.app-pane')].map(frame => ({
+          title: frame.title, hidden: frame.hidden, ready: frame.contentDocument?.readyState,
+          unconfirmed: frame.contentWindow?.VildaDataImportExport?.hasUnconfirmedMainSessionWrite?.(),
+        })) });
+    });
+  });
+  historyLog.set(page, entries);
   await konto(page);
   await page.goto('/app.html#/docpro', { waitUntil: 'load' });
   const f = await start(page);
   await chip(page);
   await expect(f.locator('.vilda-patient-hero-name')).toHaveText(PACJENCI[0].name);
-  await page.waitForTimeout(700); // sentinel historii karty jest już zainstalowany
+  await page.waitForFunction(() => history.state?.shellAuthOwner === 'start');
   // Prawdziwa wspólna historia okna i ramki: pierwszy Back zamyka kartę,
   // drugi wraca do DocPro; Forward nie odtwarza starej intencji pacjenta.
   await page.goBack();
@@ -216,6 +238,7 @@ test('gotowa karta → inna trasa → Back/Forward: zamykanie auth nie cofa wybr
   await expect(f.locator('.vilda-auth-patient-card')).toBeHidden();
   await page.goBack();
   await bezNakladki(page, 'docpro', 'DocPro');
+  await expect.poll(() => entries.some(event => event.type === 'hashchange' && event.hash === '#/docpro')).toBe(true);
   await page.goForward();
   await bezNakladki(page, 'start', 'Start');
   await expect(f.locator('.vilda-auth-patient-card')).toBeHidden();
@@ -224,7 +247,7 @@ test('gotowa karta → inna trasa → Back/Forward: zamykanie auth nie cofa wybr
   await expect(f.locator('.vilda-auth-patient-card')).toBeHidden();
   await chip(page);
   await expect(f.locator('.vilda-patient-hero-name')).toHaveText(PACJENCI[0].name);
-  await page.waitForTimeout(700);
+  await page.waitForFunction(() => history.state?.shellAuthOwner === 'start');
   await page.evaluate(() => window.VildaShell.navigate('homa'));
   await bezNakladki(page, 'homa', 'HOMA-IR');
   await page.goBack();

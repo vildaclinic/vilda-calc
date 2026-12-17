@@ -145,9 +145,9 @@ describe('native startup of an unassigned visit with a populated form', () => {
     expect(h.win.crypto.randomUUID).not.toHaveBeenCalled();
   });
 
-  function anonymousShell() {
+  function anonymousShell(route = 'start') {
     const h = anonymousVisitStartup('Fikcyjna Wizyta');
-    const activation = {};
+    const activation = { route };
     h.host.VildaShell = {
       captureSessionWriter: () => activation,
       isSessionWriterCurrent: token => token === activation,
@@ -211,6 +211,462 @@ describe('native startup of an unassigned visit with a populated form', () => {
       expect(h.readVisit()).toEqual(cause === 'same' ? h.visit : null);
       expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
       expect(h.persistence.readMainSession()).toEqual(stored);
+    },
+  );
+
+  it.each(['same', 'only choice', 'manual diet', 'manual PAL', 'other goal', 'different PAL', 'different intake',
+    'different model', 'not recommended', 'missing model', 'other weight', 'other patient', 'account', 'writer', 'replaced'])(
+    'continues a hidden light plan only for the same verified automatic selection (%s)', async cause => {
+      const h = anonymousShell();
+      h.inputs.get('age').value = '9';
+      h.inputs.set('customGoalKg', { id: 'customGoalKg', value: '', tagName: 'INPUT' });
+      h.inputs.get('height').value = '135';
+      h.inputs.get('weight').value = '40';
+      const stored = { ...h.api.captureCurrentUserDataReadOnly(), visit: h.visit };
+      Object.assign(stored.plan, {
+        palFactor: cause === 'different PAL' ? 1.8 : 1.6, palWybrany: cause === 'manual PAL',
+        dietLevel: 'light', dietaWybrana: cause === 'manual diet', customGoalKg: cause === 'other goal' ? 37 : null,
+      });
+      stored.intake.pal = cause === 'different intake' ? '1.8' : '1.6';
+      if (cause === 'other weight') stored.user.weight = 41;
+      if (cause === 'other patient') stored.visit.patientId = ID_Y;
+      h.win.energyDefaultPlanPal = () => 1.6;
+      h.win.energyNormalizePal = () => ({ pal: 1.6 });
+      if (cause !== 'missing model') h.win.energyBuildPlanReductionState = vi.fn(() => {
+        if (cause === 'account') h.switchAccount();
+        if (cause === 'writer') h.host.VildaShell.isSessionWriterCurrent = () => false;
+        if (cause === 'replaced') h.setSession({ ...stored, visit: { ...h.visit, visitId: 'c1e2aea8-7e35-49be-b691-beda603793dc' } });
+        if (cause === 'only choice') return { diets: [{ key: 'light' }] };
+        if (cause === 'different model') return { diets: [{ key: 'moderate' }] };
+        return { diets: [{ key: 'moderate' }, { key: 'light', zalecana: cause !== 'not recommended' }] };
+      });
+      h.setSession(stored);
+      await h.finishBoot();
+      const accepted = cause === 'same' || cause === 'only choice';
+      expect(h.readVisit()).toEqual(accepted ? h.visit : null);
+      expect(h.initialApply).not.toHaveBeenCalled();
+      expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
+      if (accepted) {
+        expect(h.win.energyBuildPlanReductionState).toHaveBeenCalledWith(expect.objectContaining({
+          ageYears: 9, ageMonthsOpt: 0, sex: 'M', weightKg: 40, heightCm: 135, palInput: 1.6,
+          history: stored.intake.history, intakeKcalPerDay: stored.intake.estKcalPerDay,
+          renderRisk: false, customGoalKg: null, growthEnded: false,
+        }));
+        h.inputs.get('weight').value = '41';
+        expect(h.api.saveMainSessionNow({ force: true })).toBe(true);
+        expect(h.persistence.readMainSession()).toMatchObject({
+          visit: h.visit, user: { weight: 41 }, plan: stored.plan, intake: { pal: '1.6' },
+        });
+      }
+    },
+  );
+
+  it.each(['same', 'visible', 'no write', 'account', 'owner', 'key', 'panel', 'patient', 'alias', 'unavailable', 'visit', 'session', 'selection', 'form', 'clear'])(
+    'the hidden intake value requires the exact confirmed anonymous Start write (%s)', async cause => {
+      const h = anonymousShell();
+      const home = h.host.VildaShell;
+      const writer = home.captureSessionWriter(h.win);
+      h.inputs.set('intakePal', { id: 'intakePal', value: '1.8', tagName: 'SELECT' });
+      h.setSession({ ...h.api.captureCurrentUserDataReadOnly(), visit: h.visit });
+      await h.finishBoot();
+      expect(h.readVisit()).toEqual(h.visit);
+      if (cause !== 'no write') expect(h.api.saveMainSessionNow({ force: true })).toBe(true);
+      const stored = h.persistence.readMainSession();
+      expect(stored.intake.pal).toBe('1.8');
+      if (cause !== 'visible') h.frame.hidden = true;
+      home.captureSessionWriter = () => null;
+      home.isSessionWriterCurrent = () => false;
+      if (cause === 'account') h.switchAccount();
+      if (cause === 'key') { h.lock(); h.setAuth(true, true); }
+      if (cause === 'selection') h.inputs.get('intakePal').value = '1.6';
+      if (cause === 'form') h.inputs.get('weight').value = '48';
+      if (cause === 'alias') h.win._vildaCurrentPatientId = ID_Y;
+      if (cause === 'unavailable') h.ss.getItem = () => { throw new Error('Fikcyjna awaria sesji'); };
+      if (cause === 'panel') h.win.VildaPanelPacjent.invalidateWriteAuthority();
+      if (cause === 'clear') h.win.dispatchEvent({ type: 'vilda:user-state-cleared' });
+      if (cause === 'patient') h.ss.setItem('vildaCurrentPatientId', ID_Y);
+      if (cause === 'visit') h.context.load({ visit: { ...h.visit, visitId: 'c1e2aea8-7e35-49be-b691-beda603793dc' } });
+      if (cause === 'session') h.setSession({ ...stored, user: { ...stored.user, weight: 41 } });
+      h.persistence.writeMainSession.mockClear();
+      const owner = cause === 'owner' ? 'unrelated-user' : 'fictional-account';
+      expect(h.api.confirmedDraftSource(JSON.stringify(stored), owner)).toBe(cause === 'same' ? writer : null);
+      expect(h.win.VildaPanelPacjent.canWriteSession()).toBe(false);
+      expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
+    },
+  );
+
+  for (const route of ['start', 'docpro']) it.each(['same', 'no renal section', 'other key', 'other visit', 'other account',
+    'other patient', 'other user data', 'other measurement', 'different result', 'different time', 'missing', 'read failed', 'replaced during read'])(
+    'the hidden ' + route + ' writer must match both the original record and any separate renal session (%s)', async cause => {
+      const h = anonymousShell(route);
+      const shell = h.host.VildaShell;
+      const writer = shell.captureSessionWriter(h.win);
+      if (route === 'start') h.inputs.set('intakePal', { id: 'intakePal', value: '1.8', tagName: 'SELECT' });
+      const saved = { ...h.api.captureCurrentUserDataReadOnly(), visit: h.visit };
+      if (route === 'docpro') {
+        h.win.energyDefaultPlanPal = () => 1.6;
+        h.win.energyNormalizePal = (age, months, value) => ({ pal: value });
+        shell.confirmsStartDraft = () => true;
+        saved.plan.palFactor = 1.6;
+        saved.intake.pal = '1.8';
+        saved.bp.population = 'healthy';
+        Object.assign(saved.adultVitals, { guideline: 'ESC', athlete: false, betaBlocker: false });
+        Object.assign(saved.respiratory, { state: 'awake', population: 'healthy' });
+      }
+      h.setSession(saved);
+      await h.finishBoot();
+      expect(h.readVisit()).toEqual(h.visit);
+      let renal = cause === 'no renal section' ? null
+        : { version: 2, inputs: { Scr: '0.7' }, savedAtISO: '2026-10-31T11:30:00Z' };
+      h.persistence.readClcrSession = () => clone(renal);
+      expect(h.api.saveMainSessionNow({ force: true })).toBe(true);
+      const stored = h.persistence.readMainSession();
+      expect(stored).toMatchObject({ visit: h.visit, intake: { pal: '1.8' }, clcr: renal });
+      h.frame.hidden = true;
+      shell.captureSessionWriter = () => null;
+      shell.isSessionWriterCurrent = () => false;
+      if (cause === 'other key') { h.lock(); h.setAuth(true, true); }
+      if (cause === 'other visit') h.context.load({ visit: { ...h.visit, visitId: 'c1e2aea8-7e35-49be-b691-beda603793dc' } });
+      if (cause === 'other account') h.switchAccount();
+      if (cause === 'other patient') h.ss.setItem('vildaCurrentPatientId', ID_Y);
+      if (cause === 'other user data') h.inputs.get('weight').value = '48';
+      if (cause === 'other measurement') h.inputs.get('advMotherHeight').value = '172';
+      if (cause === 'different result') renal.inputs.Scr = '1.7';
+      if (cause === 'different time') renal.savedAtISO = '2026-10-31T11:31:00Z';
+      if (cause === 'missing') renal = null;
+      if (cause === 'read failed') h.persistence.readClcrSession = () => { throw new Error('Fikcyjna awaria odczytu'); };
+      if (cause === 'replaced during read') h.persistence.readMainSession.mockImplementationOnce(() => {
+        h.context.load({ visit: { ...h.visit, visitId: 'c1e2aea8-7e35-49be-b691-beda603793dc' } });
+        return clone(stored);
+      });
+      h.persistence.writeMainSession.mockClear();
+      const source = h.api.confirmedDraftSource(JSON.stringify(stored), 'fictional-account');
+      expect(source).toBe(cause === 'same' || cause === 'no renal section' ? writer : null);
+      expect(h.win.VildaPanelPacjent.canWriteSession()).toBe(false);
+      expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['same', 'unconfirmed', 'other visit', 'other user data', 'manual plan', 'invalid PAL', 'writer', 'changed session'])(
+    'a missing intake selector uses only the confirmed value of this draft (%s)', async cause => {
+      const h = anonymousShell();
+      h.win.energyDefaultPlanPal = () => 1.6;
+      h.win.energyNormalizePal = (age, months, value) => ({ pal: [1.6, 1.8].includes(value) ? value : 1.6 });
+      const stored = clone(h.session);
+      Object.assign(stored.plan, { palFactor: 1.6, palWybrany: cause === 'manual plan' });
+      stored.intake.pal = cause === 'invalid PAL' ? '3.2' : '1.8';
+      const original = JSON.stringify(stored);
+      h.host.VildaShell.confirmsStartDraft = (win, json) => {
+        if (cause === 'writer') h.host.VildaShell.isSessionWriterCurrent = () => false;
+        if (cause === 'changed session') h.setSession({ ...stored, intake: { ...stored.intake, pal: '1.6' } });
+        return cause !== 'unconfirmed' && win === h.win && original === json;
+      };
+      if (cause === 'other visit') stored.visit.visitId = 'c1e2aea8-7e35-49be-b691-beda603793dc';
+      if (cause === 'other user data') h.inputs.get('weight').value = '42';
+      h.setSession(stored);
+      await h.finishBoot();
+      expect(h.readVisit()).toEqual(cause === 'same' ? h.visit : null);
+      expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
+      if (cause === 'same') {
+        h.inputs.get('height').value = '159';
+        expect(h.api.saveMainSessionNow({ force: true })).toBe(true);
+        expect(h.persistence.readMainSession()).toMatchObject({
+          visit: h.visit, user: { height: 159 }, plan: { palFactor: 1.6 }, intake: { pal: '1.8' },
+        });
+      }
+    },
+  );
+
+  it.each(['child', 'adult', 'confirmed result', 'reading error', 'unconfirmed', 'new session', 'account',
+    'person', 'measurement', 'specimen', 'extra result', 'source', 'history', 'changed after read', 'different visit'])(
+    'a fresh renal pane can only use an authenticated projection of its own draft (%s)', async cause => {
+      const h = anonymousShell();
+      if (cause === 'adult') h.inputs.get('age').value = '32';
+      const stored = { ...h.api.captureCurrentUserDataReadOnly(), visit: h.visit };
+      const renal = {
+        version: 2, currentVersion: 'basic', selectedFormula: '', preservedInputs: {},
+        inputs: { fullName: stored.name, age: h.inputs.get('age').value, weight: '46', height: '158', sex: 'M' },
+        summary: { clcr: [{ text: `Powierzchnia ciała (${cause === 'adult' ? 'Du Bois' : 'Haycock'}) 1.42\u202fm²`, isOut: false }] },
+        savedAtISO: '2026-11-04T10:21:11Z',
+      };
+      h.inputs.set('clcrForm', {});
+      h.win.VildaClcrSessionRuntime = { captureCurrentSessionReadOnly: () => clone(renal) };
+      Object.assign(stored.plan, { palFactor: 1.6 });
+      stored.intake.pal = '1.8';
+      if (cause === 'source') stored.user.sex = 'F';
+      if (cause === 'history') stored.advanced.data = { measurements: [{ height: 131 }] };
+      if (cause === 'measurement') h.inputs.get('height').value = '160';
+      if (cause === 'person') h.inputs.get('name').value = 'Inna osoba';
+      if (cause === 'specimen') renal.inputs.fullName = 'Inna osoba';
+      if (cause === 'extra result') renal.summary.clcr.push({ text: 'ACR', isOut: false });
+      if (cause === 'confirmed result' || cause === 'different visit') {
+        renal.inputs.Scr = '0.72';
+        stored.clcr = clone(renal);
+        stored.clcr.savedAtISO = '2026-11-04T09:11:10Z';
+      }
+      h.persistence.readClcrSession = () => {
+        if (cause === 'reading error') throw new Error('storage');
+        if (cause === 'different visit') return { ...stored.clcr, savedAtISO: '2026-11-03T12:00:00Z' };
+        return stored.clcr;
+      };
+      h.host.VildaShell.confirmsRenalDraft = (win, value) => {
+        if (cause === 'account') h.host.VildaShell.isSessionWriterCurrent = () => false;
+        if (cause === 'new session') h.setSession({ ...stored, name: 'Nowszy wpis' });
+        if (cause === 'changed after read') h.inputs.get('weight').value = '47';
+        return cause !== 'unconfirmed' && win === h.win && value === JSON.stringify(stored);
+      };
+      h.setSession(stored);
+      await h.finishBoot();
+      const accepted = ['child', 'adult', 'confirmed result'].includes(cause);
+      expect(h.readVisit()).toEqual(accepted ? h.visit : null);
+      expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
+      expect(h.initialApply).not.toHaveBeenCalled();
+      expect(h.win.crypto.randomUUID).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['same', 'manual intake', 'no proof', 'different weight', 'different account', 'changed result', 'new time',
+    'missing', 'error', 'extra field', 'changed draft', 'late renal edit'])(
+    'DocPro requires the same confirmed renal draft before retaining its visit (%s)', async cause => {
+      const h = anonymousShell('docpro');
+      const draft = clone(h.session);
+      h.win.energyDefaultPlanPal = () => 1.6;
+      h.win.energyNormalizePal = (age, months, value) => ({ pal: value });
+      draft.intake.pal = cause === 'manual intake' ? '1.8' : '1.6';
+      draft.plan.palFactor = 1.6;
+      draft.clcr = { version: 2, inputs: { Scr: '0.7' }, savedAtISO: '2026-10-31T11:30:00Z' };
+      const renal = clone(draft.clcr);
+      if (cause === 'late renal edit') h.win.energyDefaultPlanPal = () => { renal.inputs.Scr = '0.99'; return 1.6; };
+      if (cause === 'different weight') h.inputs.get('weight').value = '48';
+      if (cause === 'changed result') renal.inputs.Scr = '1';
+      if (cause === 'new time') renal.savedAtISO = '2026-10-31T11:32:00Z';
+      if (cause === 'extra field') renal.inputs.additional = '1';
+      h.persistence.readClcrSession = () => {
+        if (cause === 'error') throw new Error('Fikcyjny błąd odczytu');
+        return cause === 'missing' ? null : clone(renal);
+      };
+      h.host.VildaShell.confirmsDocproDraft = (win, payload) => {
+        if (cause === 'different account') h.switchAccount();
+        if (cause === 'changed draft') h.setSession({ ...draft, clcr: null });
+        return cause !== 'no proof' && win === h.win && payload === JSON.stringify(draft);
+      };
+      h.setSession(draft);
+      await h.finishBoot();
+      expect(h.readVisit()).toEqual(cause === 'same' || cause === 'manual intake' ? h.visit : null);
+      expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
+      expect(h.initialApply).not.toHaveBeenCalled();
+      expect(h.win.crypto.randomUUID).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['same', 'other result', 'other timestamp', 'removed', 'failed read', 'late switch'])(
+    'DocPro rechecks the separate renal copy before its first draft write (%s)', async cause => {
+      const h = anonymousShell('docpro');
+      const draft = clone(h.session);
+      h.win.energyDefaultPlanPal = () => 1.6;
+      h.win.energyNormalizePal = (age, months, value) => ({ pal: value });
+      draft.intake.pal = '1.6';
+      draft.plan.palFactor = 1.6;
+      draft.clcr = { version: 2, inputs: { Scr: '0.7' }, savedAtISO: '2026-10-31T11:30:00Z' };
+      const original = clone(draft.clcr);
+      h.host.VildaShell.confirmsDocproDraft = (win, payload) => win === h.win && payload === JSON.stringify(draft);
+      h.persistence.readClcrSession = () => clone(original);
+      h.setSession(draft);
+      await h.finishBoot();
+      expect(h.readVisit()).toEqual(h.visit);
+      expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
+      let reads = 0;
+      h.persistence.readClcrSession = () => {
+        if (cause === 'failed read') throw new Error('Test odczytu Klirensu');
+        if (cause === 'removed') return null;
+        if (cause === 'other timestamp') return { ...original, savedAtISO: '2026-10-31T11:32:00Z' };
+        if (cause === 'other result' || (cause === 'late switch' && ++reads > 2)) {
+          return { ...original, inputs: { Scr: '1.7' } };
+        }
+        return clone(original);
+      };
+      h.inputs.get('height').value = '159';
+      expect(h.api.saveMainSessionNow({ force: true })).toBe(cause === 'same');
+      expect(h.api.hasUnconfirmedMainSessionWrite()).toBe(cause !== 'same');
+      if (cause !== 'same') expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
+      expect(h.persistence.readMainSession()).toMatchObject({
+        visit: h.visit, user: { height: cause === 'same' ? 159 : 158 }, clcr: original,
+      });
+    },
+  );
+
+  it.each(['same', 'changed control', 'new property', 'changed time', 'other visit', 'changed session'])(
+    'the previous Klirens writer must still match both stored copies and all live fields (%s)', async cause => {
+      const h = anonymousShell('klirens');
+      const shell = h.host.VildaShell;
+      const ticket = shell.captureSessionWriter(h.win);
+      const draft = clone(h.session);
+      draft.plan.palFactor = 1.6;
+      draft.intake.pal = '1.8';
+      draft.clcr = { version: 2, inputs: { Scr: '0.7' }, savedAtISO: '2026-10-31T11:30:00Z' };
+      const live = { ...clone(draft.clcr), savedAtISO: '2026-10-31T11:31:00Z' };
+      const separate = clone(draft.clcr);
+      h.inputs.set('clcrForm', {});
+      h.win.VildaClcrSessionRuntime = { captureCurrentSessionReadOnly: () => clone(live) };
+      h.persistence.readClcrSession = () => clone(separate);
+      shell.confirmsRenalDraft = () => true;
+      h.setSession(draft);
+      await h.finishBoot();
+      expect(h.readVisit()).toEqual(h.visit);
+      expect(h.api.saveMainSessionNow({ force: true })).toBe(true);
+      const stored = h.persistence.readMainSession();
+      expect(stored).toMatchObject({ visit: h.visit, clcr: draft.clcr });
+      h.frame.hidden = true;
+      shell.captureSessionWriter = () => null;
+      shell.isSessionWriterCurrent = () => false;
+      if (cause === 'changed control') live.inputs.Scr = '1.7';
+      if (cause === 'new property') live.inputs.additional = '1';
+      if (cause === 'changed time') separate.savedAtISO = live.savedAtISO;
+      if (cause === 'other visit') h.context.load({ visit: { ...h.visit, visitId: 'c1e2aea8-7e35-49be-b691-beda603793dc' } });
+      if (cause === 'changed session') h.setSession({ ...stored, clcr: null });
+      h.persistence.writeMainSession.mockClear();
+      expect(h.api.confirmedDraftSource(JSON.stringify(stored), 'fictional-account')).toBe(cause === 'same' ? ticket : null);
+      expect(h.win.VildaPanelPacjent.canWriteSession()).toBe(false);
+      expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
+    },
+  );
+
+  function lockedDocPro() {
+    const h = anonymousShell();
+    // A later native collector must never mint the same test UUID as the saved visit.
+    h.win.crypto.randomUUID.mockReturnValue('7a2ce124-836a-4697-90fc-d1fcc9868344');
+    const activation = { route: 'docpro', epoch: 2 };
+    const shell = h.host.VildaShell;
+    shell.captureSessionWriter = () => activation;
+    shell.isSessionWriterCurrent = token => token === activation;
+    const state = { pro: false, access: 'free', exposed: false };
+    h.win.VildaProAccess = { hasAccess: () => state.pro, getDisplayState: () => state.access };
+    h.doc.documentElement.classList.contains = name => name === 'vilda-pro-inactive';
+    const container = {};
+    const banner = { getClientRects: () => [1] };
+    h.inputs.set('proGateBanner', banner);
+    h.inputs.set('calcForm', { parentElement: container });
+    const query = h.doc.querySelector;
+    h.doc.querySelector = selector => selector === '.main-content > .container' ? container : query(selector);
+    h.win.getComputedStyle = el => ({ display: el === banner ? 'flex' : state.exposed ? 'block' : 'none' });
+    h.win.MutationObserver.prototype.takeRecords = () => [];
+    const session = clone(h.session);
+    session.advanced.data = { currentHeight: 158, measurements: [], calculationFingerprint: 'first' };
+    h.setSession(session);
+    shell.confirmsStartDraft = vi.fn((frame, payload) => frame === h.win && payload === JSON.stringify(session));
+    return { ...h, session, shell, state, activation };
+  }
+
+  it('leaves a locked DocPro banner without adopting, creating or writing the incompatible anonymous visit', async () => {
+    const h = lockedDocPro();
+    await h.finishBoot();
+    expect(h.readVisit()).toBeNull();
+    for (const force of [false, true]) {
+      expect(h.api.saveMainSessionNow({ force })).toBe(false);
+      expect(h.api.hasUnconfirmedMainSessionWrite()).toBe(false);
+      expect(h.readVisit()).toBeNull();
+      expect(h.persistence.readMainSession()).toEqual(h.session);
+    }
+    expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
+    expect(h.win.crypto.randomUUID).not.toHaveBeenCalled();
+  });
+
+  it.each(['previous', 'payload', 'UUID', 'timestamp', 'reader', 'form', 'edited', 'visible', 'pending', 'plan', 'interrupted'])(
+    'cannot park a locked DocPro form when the proof changes (%s)', async reason => {
+      const h = lockedDocPro();
+      await h.finishBoot();
+      const session = clone(h.session);
+      if (reason === 'previous') h.shell.confirmsStartDraft.mockReturnValue(false);
+      if (reason === 'payload') session.advanced.data.measurements.push({ ageMonths: 12, height: 78 });
+      if (reason === 'UUID') session.visit.visitId = '7a2ce124-836a-4697-90fc-d1fcc9868314';
+      if (reason === 'timestamp') session.timestampISO = '2026-10-15T10:22:34.000Z';
+      if (reason === 'reader') h.persistence.readMainSession.mockImplementationOnce(() => { throw Error('synthetic read failure'); });
+      if (reason === 'form') h.inputs.get('height').value = '159';
+      if (reason === 'edited') h.doc.dispatchEvent({ type: 'input', isTrusted: true, target: h.inputs.get('height') });
+      if (reason === 'visible') h.state.exposed = true;
+      if (reason === 'pending') h.state.access = 'unknown';
+      if (reason === 'plan') h.state.pro = true;
+      if (reason === 'interrupted') h.win.MutationObserver.prototype.takeRecords = () => [{ oldValue: 'vilda-pro-active' }];
+      h.setSession(session);
+
+      expect(h.api.saveMainSessionNow({ force: true })).toBe(false);
+      expect(h.api.hasUnconfirmedMainSessionWrite()).toBe(true);
+      expect(h.readVisit()).toBeNull();
+      expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
+      expect(h.win.crypto.randomUUID).not.toHaveBeenCalled();
+      // Recovery of the original fields cannot clear a recorded failure.
+      h.setSession(h.session);
+      h.inputs.get('height').value = '158';
+      h.api.saveMainSessionNow({ force: true });
+      expect(h.api.hasUnconfirmedMainSessionWrite()).toBe(true);
+    },
+  );
+
+  it.each(['same', 'navigation', 'activation', 'result', 'new owner', 'replaced vault', 'previous event', 'other patient'])(
+    'the first DocPro activation after a real reload can decline a hidden PAL write only with the unmodified proof (%s)', async reason => {
+      const h = lockedDocPro();
+      h.host.VildaVault = h.vault;
+      h.host.performance = { getEntriesByType: () => [{ type: reason === 'navigation' ? 'navigate' : 'reload' }] };
+      h.activation.epoch = reason === 'activation' ? 2 : 1;
+      h.shell.confirmsStartDraft.mockReturnValue(false);
+      h.win.energyDefaultPlanPal = () => 1.6;
+      h.win.energyNormalizePal = (_age, _months, pal) => ({ pal });
+      const saved = { ...h.api.captureCurrentUserDataReadOnly(), visit: h.visit };
+      saved.plan.palFactor = 1.6;
+      saved.intake.pal = '1.8';
+      if (reason === 'result') saved.advanced.data = h.session.advanced.data;
+      if (reason === 'other patient') saved.user.firstName = 'Fikcyjna zmiana';
+      h.setSession(saved);
+      if (reason === 'previous event') {
+        h.api.initMainSessionPersistence(h.options);
+        h.doc.dispatchEvent({ type: 'change', isTrusted: true, target: { matches: () => true } });
+      }
+      await h.finishBoot();
+      if (reason === 'new owner') h.switchAccount();
+      if (reason === 'replaced vault') h.host.VildaVault = { ...h.vault };
+
+      expect(h.api.saveMainSessionNow({ force: true })).toBe(false);
+      expect(h.api.hasUnconfirmedMainSessionWrite()).toBe(reason !== 'same');
+      if (reason === 'same') {
+        expect(h.readVisit()).toBeNull();
+        expect(h.win.crypto.randomUUID).not.toHaveBeenCalled();
+      }
+      expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
+      expect(h.persistence.readMainSession()).toEqual(saved);
+    },
+  );
+
+  it.each(['orphan', 'late', 'missing later', 'read error', 'late error', 'late second read'])(
+    'a locked DocPro reload with a renal draft must refuse exit before creating or writing an anonymous visit (%s)', async reason => {
+      const h = lockedDocPro();
+      h.host.VildaVault = h.vault;
+      h.host.performance = { getEntriesByType: () => [{ type: 'reload' }] };
+      h.activation.epoch = 1;
+      h.shell.confirmsStartDraft.mockReturnValue(false);
+      h.win.energyDefaultPlanPal = () => 1.6;
+      h.win.energyNormalizePal = (_age, _months, pal) => ({ pal });
+      const saved = { ...h.api.captureCurrentUserDataReadOnly(), visit: h.visit };
+      saved.plan.palFactor = 1.6;
+      saved.intake.pal = '1.8';
+      const renal = { version: 2, inputs: { Scr: '0.7' }, savedAtISO: '2026-10-31T11:30:00Z' };
+      let separate = ['orphan', 'missing later'].includes(reason) ? clone(renal) : null;
+      let settled = false;
+      h.persistence.readClcrSession = options => {
+        if (options?.fieldsOnly && (reason === 'read error' || (settled && reason === 'late error'))) throw new Error('Fikcyjny błąd odczytu');
+        if (settled && reason === 'late second read' && !options?.fieldsOnly) return clone(renal);
+        return clone(separate);
+      };
+      h.setSession(saved);
+      await h.finishBoot();
+      settled = true;
+      if (reason === 'late') separate = clone(renal);
+      if (reason === 'missing later') separate = null;
+      expect(h.api.saveMainSessionNow({ force: true })).toBe(false);
+      expect(h.api.hasUnconfirmedMainSessionWrite()).toBe(true);
+      expect(h.readVisit()).toBeNull();
+      expect(h.win.crypto.randomUUID).not.toHaveBeenCalled();
+      expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
+      expect(h.persistence.readMainSession()).toEqual(saved);
     },
   );
 
