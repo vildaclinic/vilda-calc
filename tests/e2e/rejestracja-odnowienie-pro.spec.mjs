@@ -14,7 +14,7 @@ async function chooseDiagnosis(frame, form) {
   await expect(form.locator('.vpt-optional-diagnosis')).toContainText('Q90.9');
 }
 
-async function registerPatient(page, { diagnosis = true, holdDiagnosis = false } = {}) {
+async function registerPatient(page, { diagnosis = true, holdDiagnosis = false, beforeRenewal } = {}) {
   await fictionalCareCloud().attach(page.context());
   const { frame, ids } = await createFictionalVault(page, {
     shell: true, pro: false, waitForAccountReadyBeforeReload: true,
@@ -63,6 +63,7 @@ async function registerPatient(page, { diagnosis = true, holdDiagnosis = false }
   }, holdDiagnosis);
   await form.getByRole('button', { name: 'Dodaj pacjenta', exact: true }).click();
   await frame.waitForFunction(() => !!window.registrationProbe.releaseSave, null, { timeout: 20_000 });
+  if (beforeRenewal) await beforeRenewal(frame);
   expect(await page.evaluate(() => window.VildaProAccess.refreshEntitlement())).toEqual({ ok: true, plan: 'pro' });
   await frame.waitForFunction(() => window.registrationProbe.waiting && !window.VildaProAccess.hasAccess(),
     null, { timeout: 15_000 });
@@ -141,4 +142,46 @@ test('Blokada sejfu podczas odnawiania PRO zatrzymuje zapis rozpoznania i otwarc
   await expectShellSignIn(page, before);
   await expectTabEnded(page, patientId);
   expect(await page.evaluate(() => window.VildaProAccess.hasAccess())).toBe(false);
+});
+
+test('Wygaśnięcie PRO podczas zapisu kończy rejestrację mimo ważnego nowego podpisu', async ({ page }) => {
+  const { frame, form, ids } = await registerPatient(page, {
+    async beforeRenewal(frame) {
+      await frame.evaluate(async () => {
+        const key = 'vilda-pro-token-v1:' + window.VildaVault.getCurrentUser().userId;
+        const { payload } = await window.VildaProAccess.verifyToken(localStorage.getItem(key));
+        window.registrationProbe.expires = payload.exp * 1000;
+      });
+      // Fikcyjna chmura wystawia podpisy z dokładnością do sekundy.
+      const second = Math.floor(Date.now() / 1000);
+      await expect.poll(() => Math.floor(Date.now() / 1000)).toBeGreaterThan(second);
+    },
+  });
+  const access = await frame.evaluate(async () => {
+    const probe = window.registrationProbe;
+    const resume = window.VildaProAccess.waitForRenewal();
+    // Wynik kontroli nowego podpisu dociera po wygaśnięciu starego,
+    // lecz przed wykonaniem opóźnionego timera w ramce Startu.
+    const now = Date.now;
+    try {
+      Date.now = () => probe.expires;
+      probe.releaseSlot();
+      return { granted: await probe.checked, resume: await resume };
+    } finally { Date.now = now; }
+  });
+  expect(access).toEqual({ granted: true, resume: false });
+  await expect(form).toHaveCount(0);
+  const message = frame.locator('.vhome-gabinet-message');
+  await expect(message).toContainText('Sprawdź na liście pacjentów');
+  await expect(message).toBeVisible();
+  await expect(frame.locator('#vhomePatientOverview .vhome-native-patient-card')).toHaveCount(0);
+  const state = await frame.evaluate(async () => {
+    const { patientId, saves, diagnoses } = window.registrationProbe;
+    const patients = await window.VildaVault.listPatients({ strict: true });
+    const notes = await window.VildaVault.listPatientNotesForPatient(patientId);
+    return { patientId, saves, diagnoses, patients: patients.map(row => row.patientId).sort(),
+      notes: notes.length, selected: sessionStorage.getItem('vildaCurrentPatientId') };
+  });
+  expect(state).toMatchObject({ saves: 1, patients: [ids.a, ids.b, state.patientId].sort(),
+    diagnoses: [], notes: 0, selected: null });
 });

@@ -18,6 +18,7 @@ function forgetSession(){
   owner=null;confirmed=null;checking=null;denied=null;fetching=null;lastFetch=0;
   if(timer)r.clearTimeout(timer);
   timer=null;
+  finishRenewal();
 }
 function activeSession(){
   if(current(owner))return owner;
@@ -32,21 +33,51 @@ function activeSession(){
 // A storage write can be visible to observers before the storage event.
 // Only an unexpired, previously verified grant of this exact vault session
 // can pause a view. This signal never authorizes a read, write or export.
-let renewalObserved=false;
+let renewal=null;
+// A single pause can outlive several consecutive replacements. Do not bind a
+// waiting form to the slot read of a superseded token: it may never return.
+function expireRenewal(pending){
+  if(renewal!==pending)return;
+  const remaining=pending.until-Date.now();
+  if(remaining>0){
+    pending.timer=r.setTimeout(()=>expireRenewal(pending),Math.min(remaining,2147483647));
+    return;
+  }
+  emit();
+}
 function isRenewing(){
   if(!confirmed || !current(confirmed.owner) || confirmed.until<=Date.now())return false;
   const token=readToken(confirmed.owner.user);
   if(!token || token===confirmed.token)return false;
-  renewalObserved=true;
-  return true;
+  if(!renewal){
+    const pending=renewal={owner:confirmed.owner,until:confirmed.until};
+    pending.done=new Promise(resolve=>{pending.finish=resolve;});
+    expireRenewal(pending);
+  }
+  return !!renewal;
 }
 function notifyRenewal(){
   r.document?.dispatchEvent?.(new CustomEvent('vildaProRenewalChanged'));
 }
 function finishRenewal(){
-  if(!renewalObserved || isRenewing())return;
-  renewalObserved=false;
+  if(!renewal || isRenewing())return;
+  const pending=renewal;
+  renewal=null;
+  r.clearTimeout(pending.timer);
+  pending.finish(current(pending.owner) && pending.until>Date.now() && T());
   notifyRenewal();
+}
+// Only a previously confirmed session may wait. No network request, new
+// authority or replay of an action. The caller must still check its own
+// patient, visit, form and current access immediately before continuing.
+async function waitForRenewal(){
+  const scope=owner;
+  while(isRenewing()){
+    const pending=renewal;
+    ensureEntitled();
+    if(!await pending.done || !current(scope))return false;
+  }
+  return current(scope) && T();
 }
 // Keep the same DOM and draft only in memory. The owner calls resume after
 // validating the original patient/form, or resume(false) on a cleared node.
@@ -234,7 +265,7 @@ function display(){
 }
 M();
 r.VildaProAccess={__vildaProAccess:true,hasAccess:T,getSnapshot:$,hasCurrentPlanHint,setPlan:z,invalidateCache:q,proDisplayHint:N,getDisplayState:display,
-  isRenewing,pauseView,ensureEntitled,refreshEntitlement,verifyToken,storeEntitlementToken(token){
+  isRenewing,waitForRenewal,pauseView,ensureEntitled,refreshEntitlement,verifyToken,storeEntitlementToken(token){
     const scope=activeSession();if(!scope)return;
     if(!token || typeof token!=='string'){clearToken(scope.user,false);return;}
     if(token!==readToken(scope.user)){scope.revision++;denied=null;writeToken(scope.user,token);}

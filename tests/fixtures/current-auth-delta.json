@@ -1,6 +1,6 @@
 {
   "baseSHA256": "acc666b0348ff4f405f4466aacad3f555ce2b10c47db30d5ccf424b0a9077241",
-  "integratedSHA256": "be47e446074a9c447fecd8bc74322257670da0b1740ef645c01a85cb12b016c7",
+  "integratedSHA256": "665873e1b81f8d1446a17eea1fb4215749ae398d0ec6618df3d72b636cc6e53f",
   "changes": [
     {
       "offset": 2607,
@@ -555,7 +555,7 @@
     {
       "offset": 945115,
       "before": "",
-      "after": "      if (i.VildaProAccess?.isRenewing?.()) await home.waitForRenewal();\n"
+      "after": "      if (i.VildaProAccess?.isRenewing?.() && !await home.waitForRenewal()) return;\n"
     },
     {
       "offset": 946208,
@@ -565,17 +565,17 @@
     {
       "offset": 946278,
       "before": "",
-      "after": "        if (i.VildaProAccess?.isRenewing?.()) await home.waitForRenewal();\n"
+      "after": "        if (i.VildaProAccess?.isRenewing?.() && !await home.waitForRenewal()) return;\n"
     },
     {
       "offset": 946575,
       "before": "",
-      "after": "        if (i.VildaProAccess?.isRenewing?.()) await home.waitForRenewal();\n"
+      "after": "        if (i.VildaProAccess?.isRenewing?.() && !await home.waitForRenewal()) return;\n"
     },
     {
       "offset": 949602,
       "before": "function finish(id) {",
-      "after": "async function finish(id) {\n    if (i.VildaProAccess?.isRenewing?.()) await options.waitForRenewal();"
+      "after": "async function finish(id) {\n    if (i.VildaProAccess?.isRenewing?.() && !await home.waitForRenewal()) return;"
     },
     {
       "offset": 949759,
@@ -585,7 +585,7 @@
     {
       "offset": 961475,
       "before": ",Promise.resolve(r.findSameNamePatients(dt)).then(function(q){Gs_wyp(),H.disabled=!1;if(Gs_blok||home&&!home.current())return;q&&q.length?A(q,ft):ft()}).catch(function(){Gs_wyp(),H.disabled=!1;if(Gs_blok||home&&!home.current())return;ft()})",
-      "after": ";\n  async function afterLookup(matches) {\n    if (home && i.VildaProAccess?.isRenewing?.()) await home.waitForRenewal();\n    Gs_wyp();\n    H.disabled = false;\n    if (Gs_blok || (home && !home.current())) return;\n    if (matches?.length) A(matches, ft);\n    else ft();\n  }\n  Promise.resolve(r.findSameNamePatients(dt)).then(afterLookup, () => afterLookup(null));\n"
+      "after": ";\n  async function afterLookup(matches) {\n    const renewed = !home || !i.VildaProAccess?.isRenewing?.() || await home.waitForRenewal();\n    Gs_wyp();\n    H.disabled = false;\n    if (Gs_blok || !renewed || (home && !home.current())) return;\n    if (matches?.length) A(matches, ft);\n    else ft();\n  }\n  Promise.resolve(r.findSameNamePatients(dt)).then(afterLookup, () => afterLookup(null));\n"
     },
     {
       "offset": 974993,
