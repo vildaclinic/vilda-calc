@@ -162,9 +162,19 @@ export async function templateMutation(frame, action, templateId, extra = {}, su
   }, { action, templateId, extra, supplied });
 }
 
-export const createSecondTemplateAccount = frame => frame.evaluate(password => window.VildaVault.createUser(password, {
-  label: 'Drugie wyłącznie fikcyjne konto biblioteki', iterations: 10000,
-}), PASSWORD);
+// Keep both operations in the old document. Once the account changes, the
+// workspace requests a reload and the next evaluate may run in a new window.
+export const changeAccountAndReleaseTemplateRead = (frame, firstTitle) => frame.evaluate(async ({ password, firstTitle }) => {
+  const vault = window.VildaVault;
+  const account = await vault.createUser(password, {
+    label: 'Drugie wyłącznie fikcyjne konto biblioteki', iterations: 10000,
+  });
+  const active = vault.isUnlocked() && vault.getCurrentUser()?.userId === account.userId;
+  window.__fictionalReleaseTemplateRead();
+  await new Promise(resolve => { requestAnimationFrame(() => requestAnimationFrame(resolve)); });
+  return { userId: account.userId, active, finished: window.__fictionalTemplateReadFinished,
+    dialogs: document.querySelectorAll('.vct-dialog').length, firstTitlePresent: document.body.textContent.includes(firstTitle) };
+}, { password: PASSWORD, firstTitle });
 
 export async function beginTemplate(library, name = 'Fikcyjny własny schemat lekarza') {
   await library.getByRole('button', { name: 'Nowy szablon', exact: true }).click();

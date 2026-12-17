@@ -1,6 +1,6 @@
 import { showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { expect, test as base } from '@playwright/test';
-import { createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, loadPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 import { startPwaUpdateServer } from '../support/pwa-update-server.mjs';
 
@@ -178,6 +178,10 @@ for (const { shell, trigger } of [
         }
         // Ukryte panele powstały dla wcześniejszego pomiaru. Aktywny Start
         // zapisuje nowy pomiar tego samego pacjenta i jego rzeczywistą datę.
+        // F5 utworzyło nowe dokumenty bez dostawcy planu testowego.
+        // Nie zmieniamy zapisanego planu ani pól klinicznych.
+        if (shell) await useSavedFixturePlan(page, owner);
+        else await useSavedFixturePlan(page);
         await showResumedVisitAnalysis(owner, 'restore');
         await saveInputs(owner, { weight: 47, systolic: 120 });
         observations.saved = await observed(page, owner);

@@ -573,3 +573,85 @@ describe('vilda_sync_integration.js: pullForNewDevice — bez równoległego pob
     expect(syncPull.mock.calls.length, 'interwał tła znów pobiera').toBeGreaterThanOrEqual(2);
   });
 });
+
+describe('Wyłączenie synchronizacji po odłożeniu pierwszego pobrania', () => {
+  const sync = 'vilda-sync-enabled-v1';
+  const pobranie = 'vilda-new-device-download-v1:';
+  const pozniej = 'vilda-new-device-download-later-v1';
+
+  // Nowy dokument i nowa sesja, wspólne tylko ustawienia profilu.
+  function uruchom(localStorage, konto, sessionStorage = magazyn()) {
+    let userId = konto;
+    let blokada;
+    const win = Object.assign(new EventTarget(), {
+      localStorage, sessionStorage,
+      document: Object.assign(new EventTarget(), { getElementById: () => null }),
+      VildaVault: {
+        getCurrentUser: () => userId && { userId },
+        isUnlocked: () => Boolean(userId),
+        onLock(fn) { blokada = fn; },
+      },
+      VildaSync: { onSyncComplete() {} },
+    });
+    win.window = win; win.self = win; win.top = win;
+    loadBrowserScript('vilda_nowe_urzadzenie.js', win);
+    return {
+      win,
+      zmienKonto(id) {
+        blokada();
+        userId = id;
+      },
+      start: () => win.VildaNoweUrzadzenie.przejmujeStart(),
+      ustaw(wartosc) {
+        localStorage.setItem(sync, wartosc);
+        win.document.dispatchEvent(new CustomEvent('vilda:sync-status-changed', {
+          detail: { state: wartosc ? 'idle' : 'disabled' },
+        }));
+      },
+    };
+  }
+
+  it('pamięta wyłączenie tylko dla właściwego konta i profilu do ponownego włączenia', () => {
+    const lokalny = magazyn({ [sync]: 'true', [pobranie + 'A']: '{}' });
+    const sesja = magazyn({ [pozniej]: '1' });
+    uruchom(lokalny, 'A', sesja).ustaw(false);
+    expect(lokalny.getItem(pobranie + 'A')).toBeNull();
+    expect(sesja.length, 'bez znaczników odpowiedzi i odhaczonej sondy').toBe(0);
+    expect(uruchom(lokalny, 'A').start(), 'bez ponownej sondy po wylogowaniu').toBe(true);
+    expect(uruchom(lokalny, null).start()).toBe(false);
+    lokalny.setItem(pobranie + 'B', '{}');
+    expect(uruchom(lokalny, 'B').start(), 'inne konto nie odłożyło swojej kopii').toBe(false);
+    expect(uruchom(magazyn({ [sync]: 'false' }), 'A').start()).toBe(false);
+    const po = uruchom(lokalny, 'A');
+    po.ustaw(true);
+    expect(po.start(), 'można ponownie pobierać').toBe(false);
+    po.ustaw(false);
+    expect(uruchom(lokalny, 'A').start(), 'wyłączenie bez odłożonego pobrania nie wycisza pytania').toBe(false);
+  });
+
+  it('spóźniona odpowiedź o liczbie kont nie zaczyna pobrania na innym koncie', async () => {
+    const lokalny = magazyn();
+    const konta = odroczona();
+    const { win, zmienKonto } = uruchom(lokalny, 'A');
+    win.document.body = {};
+    win.VildaVault.listUsers = vi.fn(() => konta.promise);
+    win.VildaSyncIntegration = { setSyncEnabled: vi.fn() };
+    win.document.dispatchEvent(new CustomEvent('vilda:new-device-restore-available'));
+    await Promise.resolve();
+    expect(win.VildaVault.listUsers).toHaveBeenCalledTimes(1);
+
+    zmienKonto('B');
+    konta.resolve([{ userId: 'A' }]);
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    expect(win.VildaSyncIntegration.setSyncEnabled).not.toHaveBeenCalled();
+    expect(lokalny.length, 'bez znacznika rozpoczętego pobierania na którymkolwiek koncie').toBe(0);
+  });
+
+  it('samo wcześniejsze wyłączenie bez odłożonej kopii nie blokuje pytania', () => {
+    const lokalny = magazyn({ [sync]: 'false' });
+    const strona = uruchom(lokalny, 'A');
+    strona.ustaw(false);
+    expect(strona.start()).toBe(false);
+    expect(lokalny.length).toBe(1);
+  });
+});

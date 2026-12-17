@@ -385,11 +385,19 @@ test('AMH stores model and young-adult group medians and explicit source gaps wi
   await expect(timeline.locator('.vilda-hormone-reference[data-reference-status="unavailable"]')).toBeVisible();
 });
 
-test('AMH modal freezes the source and patient target while a later patient gets an independent reference', async ({ page }) => {
+test('AMH discards an open result when patients change and preserves the original saved reference', async ({ page }) => {
   test.setTimeout(120_000);
   const a = await prepare(page);
   await choose(page);
+  const savedA = await pin(page, a);
+  expect(savedA.patientId).toBe(a);
+  expectF15(savedA.labResult.hormoneReference);
+  // Open a second, distinct result. The first is durable, the second belongs
+  // to A only and must be abandoned on patient change, including the modal.
+  await page.locator('#labValue').fill('0.46');
   await page.locator('#labPinResultBtn').click();
+  const staleSave = await page.locator('#labPinSave').elementHandle();
+  await expect(page.locator('#labPinSave')).toBeEnabled();
   await expect(savedReference(page.locator('#labPinOverlay'))).toContainText('2,96 ng/mL');
   const b = await page.evaluate(async () => {
     const user = { name: 'Fikcyjny drugi pacjent AMH', sex: 'M', age: 44, ageMonths: 0, height: 178, weight: 75 };
@@ -400,12 +408,13 @@ test('AMH modal freezes the source and patient target while a later patient gets
     document.dispatchEvent(new CustomEvent('vilda:patient-loaded', { detail: { patientId: next.patientId } }));
     return next.patientId;
   });
-  await expect(savedReference(page.locator('#labPinOverlay'))).toContainText('2,96 ng/mL');
-  await page.locator('#labPinSave').click();
+  expect(b).not.toBe(a);
   await expect(page.locator('#labPinOverlay')).toHaveCount(0);
-  const aNotes = await notes(page, a);
-  expect(aNotes).toHaveLength(1);
-  expectF15(aNotes[0].labResult.hormoneReference);
+  await expect(page.locator('#labValue')).toHaveValue('');
+  await expect(page.locator('#labPinResultBtn')).toBeHidden();
+  expect(await staleSave.evaluate(button => button.isConnected)).toBe(false);
+  await staleSave.evaluate(button => button.click());
+  expect(await notes(page, a)).toEqual([savedA]);
   expect(await notes(page, b)).toHaveLength(0);
   await choose(page, '5.77');
   await expect(sourcePoint(page)).toHaveAttribute('data-profile', 'tehrani2017-male-amh');
@@ -413,7 +422,8 @@ test('AMH modal freezes the source and patient target while a later patient gets
   expect(bNote.patientId).toBe(b);
   expect(bNote.labResult.hormoneReference).toMatchObject({ status: 'recorded', context: { sex: 'male', ageYears: 44 },
     reference: { profileId: 'tehrani2017-male-amh', statistic: 'median' } });
-  expect((await readNote(page, aNotes[0].id)).labResult.hormoneReference).toEqual(aNotes[0].labResult.hormoneReference);
+  expect(await notes(page, b)).toEqual([bNote]);
+  expect(await notes(page, a)).toEqual([savedA]);
 });
 
 test('AMH saved editor preserves comments, invalidates result or date changes, and leaves legacy entries unchanged', async ({ page }) => {

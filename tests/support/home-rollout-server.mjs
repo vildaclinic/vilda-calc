@@ -7,33 +7,35 @@ import { fileURLToPath } from 'node:url';
 
 const current = fileURLToPath(new URL('../../', import.meta.url));
 const previousCommit = 'b401713f8d66f9993b510f325614f47914f11618';
+// SW 1.1.802 still understands the authenticated records and schema 6.
+const compatibleCommit = 'b2136dc8486c4f03458839079bd5fe34397484e3';
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript',
   '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml',
   '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
 
 // Each test serves an independent origin. Its read-only release tree can be
 // shared within one Playwright worker, including between Chromium contexts.
-let previousTree;
-function readPreviousRelease(browserName) {
-  if (previousTree) return previousTree;
-  const previous = mkdtempSync(path.join(tmpdir(), 'vilda-home-pr1-' + browserName + '-'));
-  const archive = path.join(previous, 'previous.tar');
+const releaseTrees = new Map();
+function readRelease(browserName, commit) {
+  if (releaseTrees.has(commit)) return releaseTrees.get(commit);
+  const previous = mkdtempSync(path.join(tmpdir(), 'vilda-home-' + commit.slice(0, 8) + '-' + browserName + '-'));
+  const archive = path.join(previous, 'previous.tar.gz');
   try {
-    execFileSync('git', ['archive', '-o', archive, previousCommit], { cwd: current });
+    execFileSync('git', ['archive', '--format=tar.gz', '-1', '-o', archive, commit], { cwd: current });
     execFileSync('tar', ['-xf', archive, '-C', previous]);
     rmSync(archive);
   } catch (error) {
     rmSync(previous, { recursive: true, force: true });
     throw error;
   }
-  previousTree = previous;
+  releaseTrees.set(commit, previous);
   process.once('exit', () => rmSync(previous, { recursive: true, force: true }));
   return previous;
 }
 
 // Both complete applications use the same origin during an update.
 export async function homeRolloutServer(prefix = '/', browserName = 'browser') {
-  const previous = readPreviousRelease(browserName);
+  const previous = readRelease(browserName, previousCommit);
   let root = previous;
   let online = true;
   const server = createServer((request, response) => {
@@ -52,6 +54,7 @@ export async function homeRolloutServer(prefix = '/', browserName = 'browser') {
   return {
     url: 'http://127.0.0.1:' + server.address().port + prefix,
     deployCurrent() { root = current; },
+    deployCompatible() { root = readRelease(browserName, compatibleCommit); },
     deployPrevious() { root = previous; },
     setOnline(value) { online = value; },
     async close() {
@@ -60,6 +63,24 @@ export async function homeRolloutServer(prefix = '/', browserName = 'browser') {
       await stopped;
     },
   };
+}
+
+// The old release can no longer read the upgraded vault (PR #1198). Compare
+// its exact stored chart bytes across the rollback without downgrading the DB.
+export async function storedCharts(page, userId) {
+  return page.evaluate(async id => {
+    const read = request => new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const db = await read(indexedDB.open('vilda_user_' + id));
+    try {
+      const stores = ['patients', 'snapshots'];
+      const tx = db.transaction(stores, 'readonly');
+      const [patients, snapshots] = await Promise.all(stores.map(store => read(tx.objectStore(store).getAll())));
+      return { version: db.version, patients, snapshots };
+    } finally { db.close(); }
+  }, userId);
 }
 
 export async function withHomeDeployment({ browserName }, use) {

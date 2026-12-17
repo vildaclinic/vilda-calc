@@ -28,11 +28,14 @@ test.afterEach(async ({ page }, testInfo) => {
     body: JSON.stringify(networkProblems.get(page) || []) });
 });
 
-function expectLoading(control, { visible = true } = {}) {
+function expectLoading(control, { visible = true, previous = false } = {}) {
   expect(control).not.toBeNull();
   if (visible) expect(control.visible).toBe(true);
   expect(control.state).toBe('loading');
   expect(control.text).toBe('Wczytywanie…');
+  // b401713f renders the accessible name as the button's only text.
+  // The current header has additional lines and explicitly sets aria-label.
+  if (control.header) expect(control.ariaLabel).toBe(previous ? null : 'Wczytywanie…');
   expect(control.busy).toBe('true');
   expect(control.ariaDisabled).toBe('true');
 }
@@ -92,7 +95,10 @@ test.describe('Powrót do poprzedniego wydania z natywnym oknem wyboru pomiaru',
           expect(await owner.evaluate(() => window.VildaDataImportExport.getPatientLoadPresentation()))
             .toEqual({ state: 'loading' });
           const chooserPaint = await page.evaluate(() => window.__patientLoadMenuProbe.read());
-          expectLoading(chooserPaint.controls[statusKey]);
+          expectLoading(chooserPaint.controls[statusKey], { previous: true });
+          if (width < 992) {
+            await expect(page.locator('#vildaHeaderSaveStatus')).toHaveAccessibleName('Wczytywanie…');
+          }
           for (const key of ['save', 'documents', 'clear']) {
             expectNeutralPending(chooserPaint.controls[prefix + key]);
           }
@@ -146,7 +152,7 @@ test.describe('Powrót do poprzedniego wydania z natywnym oknem wyboru pomiaru',
               reachedSaved = true;
             } else {
               expect(reachedSaved, 'loading must not restart after the final Saved paint').toBe(false);
-              expectLoading(status);
+              expectLoading(status, { previous: true });
               loadingFrames += 1;
               for (const key of ['save', 'documents', 'clear']) {
                 const control = frame.controls[prefix + key];

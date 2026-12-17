@@ -1,3 +1,4 @@
+import { installOwnerTimers, observeOwnerTimers, waitForOwnerTimers, expectNewCopy } from '../support/home-session-writes.mjs';
 import { expect, test } from '@playwright/test';
 import { fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { createWorkspacePatient, prepareGabinet, choosePatient, showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
@@ -151,6 +152,7 @@ async function setup(page, { shell = false, secondPatient = false, patient, ds =
   if (ds) payload.clinical = { downSyndrome: true };
   const fixture = await createWorkspacePatient(page, payload, { shell, secondPatient });
   const { id } = fixture;
+  await observeOwnerTimers(fixture.frame);
   await loadPatient(fixture.frame, id, 'restore');
   await settled(fixture.frame);
   if (ds) await fixture.frame.waitForFunction(() => VildaDsSource.getState().status === 'ready' && VildaDsSource.populacja() === 'DS');
@@ -169,6 +171,7 @@ async function setup(page, { shell = false, secondPatient = false, patient, ds =
     window.__homeDietClipboard = [];
     window.__homeDietNodes = Object.fromEntries(ids.map(id => [id, document.getElementById(id)]));
   }, IDS);
+  await waitForOwnerTimers(fixture.frame);
   return fixture;
 }
 
@@ -256,21 +259,39 @@ test('home diet: Gabinet browse preserves the stored plan and editing a saved vi
   expect(await snapshot(frame, id)).toEqual(before);
   expect(await saved()).toEqual(storedBefore);
 
-  // The directory can remember the selection, but has no visible patient form.
+  // The directory may return to the confirmed chart to open documents.
+  // This must keep the original patient, stored visit and archived content.
   await header.locator('[data-start]').click();
   await expect(frame.locator('#vhomeGabinetStart')).toBeVisible();
   const menu = await visibleChromeMenu(page);
   const documents = menu.locator('#patientDocumentsBtnSidebar, [data-drawer-btn="patientDocumentsBtnSidebar"]').filter({ visible: true }).first();
-  await expect(documents).toBeDisabled();
-  await expect(documents).toHaveAttribute('title', 'Dokumenty są dostępne w widocznym formularzu pacjenta lub wizyty.');
+  const visit = { mode: 'browse', patientId: id, visitId: storedBefore[0].payload.visit.visitId, snapshotId: storedBefore[0].snapshotId };
+  const encounter = () => frame.evaluate(id => ({ ...VildaHomeEncounter.state(id), patientId: sessionStorage.getItem('vildaCurrentPatientId') }), id);
+  await expect.poll(encounter).toMatchObject(visit);
+  // The hidden form cannot supply documents directly. Only the shell can
+  // return to this same visit and request the dialog from the visible form.
+  expect(await frame.evaluate(() => VildaPatientDocuments.getState())).toMatchObject({
+    disabled: true, reason: 'Dokumenty są dostępne w widocznym formularzu pacjenta lub wizyty.',
+  });
+  await expect(documents).toBeEnabled();
   await expect(page.locator('#patientDocumentsDialog')).toBeHidden();
+  await documents.click();
+  const returned = page.locator('#patientDocumentsDialog');
+  await expect(returned).toBeVisible({ timeout: 20_000 });
+  await expect(returned.locator('.vilda-patient-documents-home-context strong')).toHaveText('Dietetyczny Fikcyjny');
+  await expect(returned.locator('.vilda-patient-documents-home-context')).toContainText('Bieżąca wizyta · 17.06.2026');
+  await expect(frame.locator('#vhomePatientOverview .vhome-native-patient-card')).toHaveAttribute('data-home-patient-id', id);
+  expect(await encounter()).toMatchObject(visit);
+  expect(await saved()).toEqual(storedBefore);
+  await returned.locator('[data-patient-documents-close]').click();
+  await expect(returned).toBeHidden();
 
+  await header.locator('[data-start]').click();
+  await expect(frame.locator('#vhomeGabinetStart')).toBeVisible();
   await menu.getByRole('button', { name: 'Karta pacjenta — Fikcyjny Dietetyczny', exact: true }).click();
   await expect(frame.locator('#vhomePatientOverview .vhome-native-patient-card')).toHaveAttribute('data-home-patient-id', id);
   await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
-  await expect.poll(() => frame.evaluate(id => VildaHomeEncounter.state(id), id)).toMatchObject({
-    mode: 'browse', visitId: storedBefore[0].payload.visit.visitId, snapshotId: storedBefore[0].snapshotId,
-  });
+  await expect.poll(encounter).toMatchObject(visit);
   async function openDocument(selector) {
     await documents.click();
     const dialog = page.locator('#patientDocumentsDialog');
@@ -449,6 +470,7 @@ test('home diet: native movement projection applies once and prepares an inline 
     const pending = vildaGetPersistAutosaveCoalescingSnapshot();
     return !pending.hasPendingSaveTimer && !pending.hasPendingForceSaveTimer && !pending.hasPendingElementRefreshTimer;
   });
+  await waitForOwnerTimers(frame);
   const applied = await snapshot(frame, id);
   expect(applied.versions).toBe(initial.versions);
   expect(await frame.evaluate(() => window.__homeDietClipboard)).toEqual([]);
@@ -915,13 +937,24 @@ test('home diet: Back closes the editor with its inline report, and reload disca
 
   await show(frame);
   await prepareReport(dialog);
+  expect(await snapshot(frame, id)).toEqual(before);
+  // pagehide writes a fresh copy. The restored document must resume this
+  // same draft before we inspect the report. Unlike an explicit chart load,
+  // a session resume need not schedule a field replay.
+  await page.addInitScript(installOwnerTimers);
   await page.reload({ waitUntil: 'load' }); await readyForPatient(page); await settled(page);
   await showRestoredAnalysis(page);
   await page.evaluate(() => VildaPatientReportLoader.ensure());
   await expect(page.getByRole('dialog', { name: 'Zalecenia dietetyczne', exact: true })).toBeHidden();
+  await page.waitForFunction(({ patientId, visitId }) => {
+    const visit = window.VildaHomeEncounter.state(patientId);
+    return visit.mode === 'edit' && visit.visitId === visitId && !visit.busy && !window.__ownerTimers.pending();
+  }, before.session.visit);
+  const resumed = await snapshot(page, id);
+  expectNewCopy(before, resumed);
   const restored = await show(page, 'report');
   await expectExportsBlocked(restored);
   await expect(reportBody(restored).locator('.vhome-diet-native-energy')).toHaveCount(0);
-  expect(await snapshot(page, id)).toEqual(before);
+  expect(await snapshot(page, id)).toEqual(resumed);
   expect(await page.evaluate(() => window.__homeDietClipboard)).toEqual([]);
 });

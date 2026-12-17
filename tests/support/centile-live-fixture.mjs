@@ -322,3 +322,23 @@ export async function clinicalFingerprint(frame, patientId) {
     }));
   }, patientId);
 }
+
+// W Analizie Gabinetu „Nowy pomiar” otwiera Podsumowanie. DocPro i starsza
+// strona mają własny podgląd, którego automatycznego otwarcia nadal wymagamy.
+export async function selectAnalysisChart(owner) {
+  if (!await owner.locator('#vhomeVisitComparison').count()) return;
+  const tab = owner.locator('#vildaSummaryChartTab');
+  await expect(tab).toBeVisible();
+  if (await tab.getAttribute('aria-selected') !== 'true') await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+}
+
+export async function expectSingleMobileChart(owner) {
+  const panel = owner.locator('#vildaSummaryChartPanel');
+  await expect(owner.locator('#vildaSummaryChartTab')).toHaveAttribute('aria-selected', 'true');
+  await expect(panel.locator('#vildaCentileLiveMount .vilda-centile-live-card svg.vilda-centile-live-preview')).toBeVisible();
+  // Nie może pozostać drugi podgląd ani puste miejsce w bocznej kolumnie.
+  await expect(owner.locator('#vildaCentileLiveMount')).toHaveCount(1);
+  await expect(owner.locator('.vilda-centile-live-card')).toHaveCount(1);
+  await expect(owner.locator('html')).not.toHaveClass(/vilda-centile-live-reserved/);
+}

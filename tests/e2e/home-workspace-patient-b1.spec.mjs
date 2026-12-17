@@ -1,6 +1,7 @@
 // Accepted B1, backed by real native Patient/Vault actors. All identities,
 // diagnoses, medications and records in this file are deliberately fictional.
 import { expect, test } from '@playwright/test';
+import { observeOwnerTimers, waitForOwnerTimers, expectNewCopy } from '../support/home-session-writes.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { editDiagnosis, showTherapy, treatmentAdd } from '../support/leczenie-dzialania.mjs';
@@ -40,7 +41,7 @@ function statusPatient(mass = 30.2) {
   patient.chartCreator.growth.free.height = [];
   return patient;
 }
-async function setup(page, { shell = false, payload } = {}) {
+async function setup(page, { shell = false, payload, observeDraft = false } = {}) {
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     return url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol)
@@ -49,6 +50,7 @@ async function setup(page, { shell = false, payload } = {}) {
   const fixture = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload: true });
   let id = fixture.ids.a;
   if (payload) id = await fixture.frame.evaluate(async value => (await window.VildaVault.savePatient(value, { dedup: false })).patientId, payload);
+  if (observeDraft) await observeOwnerTimers(fixture.frame);
   await openPatientOverview(fixture.frame, id); await settled(fixture.frame);
   await fixture.frame.waitForFunction(() => Boolean(window.VildaHomePatient));
   await expect(fixture.frame.locator(CARD)).toBeVisible();
@@ -670,11 +672,12 @@ test('B1 treatment: native DocPro Notes preserves its card when the treatment ed
 });
 
 test('B1 treatment: genuine reload veto retains an isolated dirty draft and releases protection after Cancel and Vault lock', async ({ page }) => {
-  const { frame, id } = await setup(page);
+  const { frame, id } = await setup(page, { observeDraft: true });
   await openVisitAnalysis(frame, 'restore');
   await frame.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready && !window.VildaPersistence.isAutosaveSuppressed());
   expect(await frame.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
   await expect.poll(() => frame.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state)).toBe('saved');
+  await waitForOwnerTimers(frame);
   await flushMain(frame);
   const before = { records: await records(frame, id), clinical: await clinical(frame) };
   await openTreatment(frame);
@@ -682,8 +685,10 @@ test('B1 treatment: genuine reload veto retains an isolated dirty draft and rele
   const editor = frame.locator(EDITOR); await expect(editor).toBeVisible();
   await editor.locator('[name="name"]').fill('Fikcyjny szkic zachowany po odrzuconym F5');
   await chooseDiagnosisCode(editor, 'I10');
-  await flushMain(frame);
   expect(await clinical(frame)).toEqual(before.clinical);
+  await flushMain(frame);
+  const written = await clinical(frame);
+  expectNewCopy(before.clinical, written);
   await expect.poll(() => frame.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state)).toBe('saved');
   const handles = { editor: await editor.elementHandle(), parent: await frame.locator(NATIVE).elementHandle() };
   const historyBefore = await frame.evaluate(() => ({ length: history.length, state: structuredClone(history.state), url: location.href }));
@@ -699,11 +704,11 @@ test('B1 treatment: genuine reload veto retains an isolated dirty draft and rele
   await expect(editor.locator('[name="name"]')).toHaveValue('Fikcyjny szkic zachowany po odrzuconym F5');
   await expect(editor.locator('[name="code"]')).toHaveValue('I10');
   expect(await frame.evaluate(() => ({ length: history.length, state: structuredClone(history.state), url: location.href }))).toEqual(historyBefore);
-  expect(await clinical(frame)).toEqual(before.clinical); expect(await records(frame, id)).toEqual(before.records);
+  expect(await clinical(frame)).toEqual(written); expect(await records(frame, id)).toEqual(before.records);
   page.once('dialog', dialog => dialog.accept());
   await editor.getByRole('button', { name: 'Anuluj', exact: true }).click();
   await expect(editor).toBeHidden();
-  expect(await clinical(frame)).toEqual(before.clinical); expect(await records(frame, id)).toEqual(before.records);
+  expect(await clinical(frame)).toEqual(written); expect(await records(frame, id)).toEqual(before.records);
   const unexpected = [];
   const rejectUnexpected = dialog => { unexpected.push({ type: dialog.type(), message: dialog.message() }); return dialog.dismiss(); };
   page.on('dialog', rejectUnexpected);

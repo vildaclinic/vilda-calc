@@ -98,18 +98,17 @@ test('a deleted, unsaved kartoteka patient leaves a form without a card: honest 
   const records = await vaultRecords(start);
   expect(Object.keys(records)).toEqual([ids.b]);
 
-  // DocPro takes over the unsaved form, as it would have taken over the card.
-  const docpro = await docProPane(page);
-  await expect(docpro.locator('#height')).toHaveValue('154');
-  await expectUnboundStatus(page, docpro);
+  // The missing card prevents confirming the shared draft. Navigation must
+  // stop before another form takes over that unconfirmed copy.
+  await page.evaluate(() => window.VildaShell.navigate('docpro'));
+  await start.waitForFunction(() => window.VildaDataImportExport.hasUnconfirmedMainSessionWrite());
+  await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
+  await expect(page.locator('iframe.app-pane[title="DocPro"]')).not.toBeVisible();
+  await expect(page).toHaveURL(/#\/start$/u);
+  await expect(start.locator('#height')).toHaveValue('154');
   await expectDocumentsClosed(page);
-  await expect(docpro.locator('[data-docpro-clear-label]')).toHaveText('Wyczyść formularz');
-  // DocPro's save stays closed. Here the Gabinet visit routing closes it first; the
-  // classic gate itself is covered in tests/unit/native-save-button-readiness.test.mjs.
-  expect(await docpro.evaluate(() => document.getElementById('saveDataBtnSidebar')?.getAttribute('aria-disabled') ?? null)).toBe('true');
-
-  // Start shows no form, yet its Clear reaches the unsaved one.
-  const again = await startPane(page);
+  expect(await vaultRecords(start)).toEqual(records);
+  const again = start;
   const menu = await expectUnboundStatus(page, again);
   const clear = menu.locator('[data-menu-clear]');
   await expect(clear).toBeEnabled();
@@ -136,6 +135,12 @@ test('a deleted, unsaved kartoteka patient leaves a form without a card: honest 
   await expect(guard).toContainText('Dane w formularzu pochodzą z karty pacjenta, ale karta nie jest otwarta, więc nie można ich zapisać. Wyczyszczenie pól je usunie.');
   await expect(guard).toContainText('W formularzu: Fikcyjny Antoni (bez otwartej karty)');
   await expect(guard.getByRole('button', { name: /Zapisz/ })).toHaveCount(0);
+  await guard.getByRole('button', { name: 'Anuluj', exact: true }).click();
+  await expect(guard).toBeHidden();
+  await expect(start.locator('#height')).toHaveValue('154');
+  expect(await vaultRecords(start)).toEqual(records);
+  await afterClose.click();
+  await expect(guard).toBeVisible();
   await guard.getByRole('button', { name: 'Odrzuć formularz i wyczyść', exact: true }).click();
   await expect(guard).toBeHidden();
 
@@ -153,6 +158,19 @@ test('a deleted, unsaved kartoteka patient leaves a form without a card: honest 
   await expect(cleared.getByText('Z kartoteki').filter({ visible: true })).toHaveCount(0);
   await expect((await visibleChromeMenu(page)).locator('[data-menu-save-status] [data-menu-save-label]')).not.toHaveText('Formularz bez karty');
   expect(await vaultRecords(cleared)).toEqual(records);
+});
+
+test('DocPro keeps the unsaved form but blocks Save and Documents if the open card disappears', async ({ page }) => {
+  const { frame, ids } = await dirtyAntoni(page);
+  const docpro = await docProPane(page);
+  await expect(docpro.locator('#height')).toHaveValue('154');
+  await frame.evaluate(id => window.VildaVault.removePatient(id), ids.a);
+  await expectUnboundStatus(page, docpro);
+  await expectDocumentsClosed(page);
+  await expect(docpro.locator('[data-docpro-clear-label]')).toHaveText('Wyczyść formularz');
+  await expect(docpro.locator('#saveDataBtnSidebar')).toHaveAttribute('aria-disabled', 'true');
+  await expect(docpro.locator('#height')).toHaveValue('154');
+  expect(Object.keys(await vaultRecords(docpro))).toEqual([ids.b]);
 });
 
 test('a form whose card ID was lost keeps the record: the card is offered after the vault check and its load discards the form', async ({ page }) => {

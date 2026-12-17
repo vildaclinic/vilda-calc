@@ -142,10 +142,19 @@ test('home B1 shell: selected patient Leczenie opens its existing obesity Włąc
   await expect(docpro.locator('#obesityMonDrug option:checked')).toHaveText(DRUG);
   await expect(docpro.locator('#obesityDose')).toHaveValue('0,25 mg / tydz.');
   await expect(docpro.locator('#vildaLoadChoiceModal')).toHaveCount(0);
-  // Hidden frame visibility is insufficient: the exact original B1 node must
-  // have been retired by native navigation, not remain as an active portal.
-  await expect.poll(() => originalRoot.evaluate(node => node.isConnected)).toBe(false);
-  await originalRoot.dispose();
+  // visibilityChanged() preserves a same-owner draft while the pane is
+  // hidden. A retained action must already be inert at this point.
+  await expect(page.locator('iframe.app-pane[title="Start"]')).toBeHidden();
+  const handoff = () => start.evaluate(() => ({
+    route: window.parent.VildaShell.getCurrentRoute(), patientId: sessionStorage.getItem('vildaCurrentPatientId'),
+    encrypted: sessionStorage.getItem('vilda:gh-jump'),
+    reservation: sessionStorage.getItem(window.VildaUiIntents.reservationKey('gh-jump')),
+  }));
+  const hiddenState = await handoff();
+  expect(hiddenState).toMatchObject({ route: 'docpro', patientId: id, encrypted: null });
+  await retainedButton.evaluate(node => node.click());
+  await settled(docpro);
+  expect(await handoff()).toEqual(hiddenState);
   expect(await page.evaluate(() => history.state?.shellAuthOwner || null)).toBeNull();
   await settled(docpro);
   await docpro.evaluate(() => new Promise(resolve => { requestAnimationFrame(() => { requestAnimationFrame(resolve); }); }));
@@ -157,11 +166,8 @@ test('home B1 shell: selected patient Leczenie opens its existing obesity Włąc
   const anotherPatient = await shellFrame(page, 'Start');
   await openPatientOverview(anotherPatient, fixture.ids.b);
   expect(await retainedButton.evaluate(node => node.isConnected)).toBe(false);
-  const handoff = () => anotherPatient.evaluate(() => ({
-    route: window.parent.VildaShell.getCurrentRoute(), patientId: sessionStorage.getItem('vildaCurrentPatientId'),
-    encrypted: sessionStorage.getItem('vilda:gh-jump'),
-    reservation: sessionStorage.getItem(window.VildaUiIntents.reservationKey('gh-jump')),
-  }));
+  await expect.poll(() => originalRoot.evaluate(node => node.isConnected)).toBe(false);
+  await originalRoot.dispose();
   const startingState = await handoff();
   expect(startingState).toMatchObject({ route: 'start', patientId: fixture.ids.b, encrypted: null });
   await retainedButton.evaluate(node => node.click());

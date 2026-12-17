@@ -9,7 +9,40 @@ test('PR 1 i Gabinet wymieniają dokument wizyty i oba nazwiska tej samej osoby'
   const context = await browser.newContext({baseURL: previous.url, serviceWorkers: 'block'});
   try {
     const page = await context.newPage();
-    const devices = await careSyncPair({page, context, browser, baseURL});
+    // The old release cannot prove the ownership of a patient's versions.
+    // Keep an isolated copy of the source profile for the upgrade. The
+    // original device stays on PR 1 for the read and 428 checks below.
+    const devices = await careSyncPair({page, context, browser, baseURL, beforeFirstPull: async ({
+      desktop, phone, patientId, cloud, password,
+    }) => {
+      const first = await desktop.evaluate(id => window.VildaVault.getPatient(id), patientId);
+      const oldEtag = cloud.etag;
+      const read = await phone.evaluate(() => window.VildaSync.syncPull().then(() => null, error => error.code));
+      expect(read).toBe('PATIENT_RECORD_UPDATE_REQUIRED');
+      expect(await phone.evaluate(() => window.VildaVault.listPatients({strict: true}))).toEqual([]);
+      expect(await desktop.evaluate(id => window.VildaVault.getPatient(id), patientId)).toEqual(first);
+      expect(cloud.etag).toBe(oldEtag);
+
+      const userId = await desktop.evaluate(() => window.VildaVault.getCurrentUser().userId);
+      const upgraded = await browser.newContext({baseURL: previous.url, serviceWorkers: 'block',
+        storageState: await context.storageState({indexedDB: true})});
+      previous.deployCurrent();
+      try {
+        await cloud.attach(upgraded);
+        const source = await upgraded.newPage();
+        await source.goto('/index.html', {waitUntil: 'load'});
+        await source.waitForFunction(() => window.VildaAuthUI?.isBootReady());
+        await source.evaluate(({userId,password}) => window.VildaVault.unlockUser(userId,password), {userId,password});
+        await source.reload({waitUntil:'load'});
+        await readyForPatient(source,{entitlementFromServer:true});
+        await source.evaluate(() => window.VildaSync.syncPull());
+        expect((await source.evaluate(() => window.VildaSync.syncPush())).action).toBe('uploaded');
+        expect(cloud.etag).not.toBe(oldEtag);
+      } finally {
+        await upgraded.close();
+        previous.deployPrevious();
+      }
+    }});
     const {desktop, phone, patientId} = devices;
     try {
       const oldRecord = await desktop.evaluate(id => window.VildaVault.getPatient(id), patientId);

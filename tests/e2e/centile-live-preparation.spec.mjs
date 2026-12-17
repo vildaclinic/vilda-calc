@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, loadPatient } from '../support/centile-live-fixture.mjs';
+import { selectAnalysisChart, createFictionalVault, loadPatient } from '../support/centile-live-fixture.mjs';
 
 // Natywne klatki i zadania przeglądarki: zamrożony zegar ukryłby blokowanie
 // pierwszego malowania. Wszyscy pacjenci pochodzą z fikcyjnego sejfu fixture.
@@ -10,6 +10,7 @@ const CARD = '.vilda-centile-live-card';
 const DIALOG = '.vilda-centile-live-dialog';
 
 async function ready(page, patientId) {
+  await selectAnalysisChart(page);
   await expect.poll(() => page.evaluate(() => window.VildaCentileLivePanel?.getState()), { timeout: 30_000 })
     .toMatchObject({ status: 'ready', patientId });
   await expect(page.locator(`${CARD} svg.vilda-centile-live-preview`)).toBeVisible();
