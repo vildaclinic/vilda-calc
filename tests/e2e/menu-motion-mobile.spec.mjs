@@ -264,6 +264,12 @@ for (const profile of profiles) {
       await page.keyboard.press('Enter');
       await expect(page).toHaveURL(/#\/homa$/);
       await expect(page.locator(MENU)).toHaveAttribute('hidden', '');
+      // A route change precedes loading the target document. The shell can
+      // transfer focus only after the actual HOMA frame has finished loading.
+      await page.waitForFunction(() => {
+        const doc = document.querySelector('iframe.app-pane[title="HOMA-IR"]:not([hidden])')?.contentDocument;
+        return doc?.location.pathname.endsWith('/homa-ir.html') && doc.readyState === 'complete';
+      }, null, { timeout: 30_000 });
       await expect.poll(() => page.evaluate(() => {
         const frame = document.querySelector('iframe.app-pane:not([hidden])');
         return frame?.title === 'HOMA-IR' && document.activeElement === frame;

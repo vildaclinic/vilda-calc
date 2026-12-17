@@ -37,7 +37,12 @@
       basics: ['firstName', 'lastName', 'sex', 'dobInput', 'age', 'ageMonths', 'ageWeeks', 'height', 'weight'].map(value),
       visit: w.VildaVisitContext ? w.VildaVisitContext.capture({ user: { measuredAtISO: measured } }, { patientId: patientId(), readOnly: true }) : null };
   }
-  function goal() { return byId('customGoalWrap')?.querySelector('[data-cel-wlasny-choice][aria-pressed="true"]')?.getAttribute('data-cel-wlasny-choice') || 'maintain'; }
+  function goal() {
+    // The form retains the user's prior choice during a risk block. Only an
+    // enabled choice may be used for the current plan and its explanation.
+    return byId('customGoalWrap')?.querySelector('[data-cel-wlasny-choice][aria-pressed="true"]:not(:disabled)')
+      ?.getAttribute('data-cel-wlasny-choice') || 'maintain';
+  }
   function journeyState() { return w.VildaBmiJourney?.getSnapshot()?.state || null; }
   function configured() {
     try { return w.VildaPersistence?.readPreferenceJSON('CARD_VISIBILITY', {})?.dietRecommendationsBtn !== false; }

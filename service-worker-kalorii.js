@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.823';
+const SW_VERSION = '1.1.824';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -2526,6 +2526,7 @@ const CORE_SHELL_URLS = [
   '/vilda_home_tools_nutrition.js?v=2',
   '/vilda_home_tools_intake.js?v=1',
   '/vilda_home_tools_intake.js?v=2',
+  '/vilda_home_tools_intake.js?v=3',
   '/vilda_home_diet.js?v=1',
   '/vilda_home_diet.js?v=2',
   '/vilda_home_diet.js?v=3',
@@ -2535,6 +2536,7 @@ const CORE_SHELL_URLS = [
   '/vilda_home_diet.js?v=7',
   '/vilda_home_diet.js?v=8',
   '/vilda_home_diet.js?v=9',
+  '/vilda_home_diet.js?v=10',
   '/vilda_home_diet_bmi.css?v=1',
   '/vilda_home_diet.css?v=1',
   '/vilda_home_diet.css?v=2',
@@ -8926,8 +8928,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-eaf132983228.json",
-  "sha256": "eaf132983228bc77e7ca992e70e31723a291fa736868a76781b19dfb2a5e730a",
+  "url": "/runtime/visit-ui-precache/precache-c93a81b34766.json",
+  "sha256": "c93a81b347665e943659d27961fc9f579e8812968483209d1d981b98dbe21aff",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -9014,12 +9016,12 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "3559b77cf58a60195485e4f8e572e35a45cf92b67686a0a07f7da73c1adf48e2"
     },
     {
-      "url": "/vilda_home_tools_intake.js?v=2",
-      "sha256": "0e66e276a003a539d77f2c1faa6931f12acb268a076c4a209a21c6d2c931f10c"
+      "url": "/vilda_home_tools_intake.js?v=3",
+      "sha256": "3fdab4fd65ef087dddd8ed980ad7d60292cfbdbea0b3e920ddf938af336de661"
     },
     {
-      "url": "/vilda_home_diet.js?v=9",
-      "sha256": "bd54e2213487e4905ad6a22a0f5581483118a247e14d07a29d123533125183de"
+      "url": "/vilda_home_diet.js?v=10",
+      "sha256": "521e4b0378fa303f1c98fb7368f99341d534ef04e0009149632b77a85d715ba1"
     },
     {
       "url": "/vilda_home_diet_bmi.css?v=1",
