@@ -216,7 +216,7 @@
     },
     {
       "path": "vilda_home_gabinet.js?v=58",
-      "sha256": "133a40f2ae467f1c4e8ab7c3b0da9f28f71df12d9e93c1d01475f7d34e1f5720"
+      "sha256": "e82d9677d30ea3aa7ea47dae6138d0b5c732b952841cdb493359544a7b97f612"
     },
     {
       "path": "vilda_home_visit_scene.css?v=3",
@@ -284,9 +284,9 @@
     }
   ],
   "pack": {
-    "path": "runtime/visit-ui-precache/precache-8ed48cfd1132.json",
-    "sha256": "8ed48cfd1132d6b192285d66e8a459b6db29491e914da743e04a323c9b28aae4",
-    "byteLength": 3642745
+    "path": "runtime/visit-ui-precache/precache-2f009fd75084.json",
+    "sha256": "2f009fd75084d1e8a4dafb4cf954ac8cb33ee2dd4cd038fc3ae2b82c4262b41c",
+    "byteLength": 3643318
   },
   "historicalPacks": [
     {

@@ -621,6 +621,18 @@
     }
     item.dispose = w.VildaAuthUI.showGabinetNewPatient({
       host: registrationHost.querySelector('[data-registration-form]'), isCurrent: current,
+      async waitForRenewal() {
+        if (await w.VildaProAccess.waitForRenewal()) return true;
+        // A later proof can be valid by the next render even though this
+        // form's session expired. Never leave a committed submission busy.
+        if (registration === item) {
+          const explain = current();
+          clearRegistration(true);
+          if (explain) showMessage('Przerwano rejestrację. Sprawdź na liście pacjentów, czy kartoteka i rozpoznanie zostały zapisane.');
+          schedule();
+        }
+        return false;
+      },
       onPatient(id) { clearRegistration(); render(); openPatient(id); },
       onReturn() { closeRegistration(); }
     });
