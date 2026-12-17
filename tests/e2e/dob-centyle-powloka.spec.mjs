@@ -1,5 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { loadPatient, renewFictionalPlan, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, fictionalPatient, loadPatient, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { prepareDobRestoreGate } from '../support/dob-restore-gate.mjs';
 
 // Wyłącznie fikcyjna wizyta. Sprawdza odbiorców tego samego głównego wyniku:
@@ -78,7 +78,7 @@ async function odtworzZOpóźnieniem(frame, patientId) {
   await expect.poll(() => frame.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('saved');
 }
 
-test('opóźnione DOB z rekordu: Start w powłoce i DocPro pokazują aktualne centyle zgodne ze schowkiem', async ({ page }) => {
+test('opóźnione DOB z rekordu: Start w powłoce pokazuje aktualne centyle zgodne ze schowkiem', async ({ page }) => {
   test.setTimeout(180_000);
   await page.addInitScript(prepareDobRestoreGate);
   await page.addInitScript(() => {
@@ -125,11 +125,26 @@ test('opóźnione DOB z rekordu: Start w powłoce i DocPro pokazują aktualne ce
   await start.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready, null, { polling: 100 });
   await expect.poll(() => start.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('saved');
   await odtworzZOpóźnieniem(start, pid);
+});
 
-  // W ramach jednego fikcyjnego konta dostęp PRO otrzymują powłoka i obie ramki.
-  await renewFictionalPlan(page);
-  await useSavedFixturePlan(start);
-  await start.waitForFunction(() => window.VildaHomeGabinet?.isAvailable());
+// Zapis w przeddzień urodzin, odtworzenie następnego dnia. Od początku
+// każdego scenariusza PRO powłoka i ramki używają tego samego planu konta.
+async function fikcyjnaWizytaPro(page, shell) {
+  await page.addInitScript(prepareDobRestoreGate);
+  await page.clock.setSystemTime(new Date('2026-07-19T21:55:00Z'));
+  const a = fictionalPatient({ firstName: 'Eksportowy', age: 16, height: 174, weight: 62 });
+  Object.assign(a.user, { ageMonths: 11, dobISO: '2009-07-20', measuredAtISO: '2026-07-19' });
+  a.advanced.data.currentAgeMonths = 203;
+  const { frame, ids } = await createFictionalVault(page, {
+    shell, pro: true, waitForAccountReadyBeforeReload: true,
+  }, { a, b: fictionalPatient({ firstName: 'Kontrolny' }) });
+  await page.clock.setSystemTime(new Date('2026-07-19T22:03:00Z'));
+  return { start: frame, pid: ids.a };
+}
+
+test('opóźnione DOB: DocPro w powłoce zachowuje centyle przekazane z wizyty w Gabinecie', async ({ page }) => {
+  test.setTimeout(180_000);
+  const { start, pid } = await fikcyjnaWizytaPro(page, true);
   await loadPatient(start, pid, 'restore');
   await page.evaluate(() => window.VildaShell.navigate('docpro'));
   const docpro = await ramka(page, 'DocPro');
@@ -138,10 +153,6 @@ test('opóźnione DOB z rekordu: Start w powłoce i DocPro pokazują aktualne ce
   await expect(docpro.locator('#proGateBanner')).toBeHidden();
   await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible();
   await expect(docpro.locator('#height')).toBeVisible();
-  // DocPro mógł wystartować w tle podczas pauzy Startu i zachować własną
-  // pauzę testową. Kończymy ją przed sprawdzeniem startowego widoku;
-  // właściwe odtworzenie poniżej ponownie wykonuje clear + pause.
-  await docpro.evaluate(() => window.__vildaDobRestoreGate.release());
   await expect(docpro.locator('#results')).toContainText('Wzrost: 29 centyl');
   const initial = await docpro.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
   expect(initial.ready, 'initial main-session restore has completed successfully').toBe(true);
@@ -150,7 +161,10 @@ test('opóźnione DOB z rekordu: Start w powłoce i DocPro pokazują aktualne ce
   // osobnego wyboru odtworzenia. Opóźniamy przyjęcie DOB tylko w DocPro.
   await page.evaluate(() => window.VildaShell.navigate('start'));
   await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
-  await docpro.evaluate(() => window.__vildaDobRestoreGate.pause());
+  const poprzedni = await docpro.evaluate(() => {
+    window.__vildaDobRestoreGate.pause();
+    return { dokument: performance.timeOrigin, numer: window.VildaDataImportExport.getApplyLoadedDataSequence() };
+  });
   await loadPatient(start, pid, 'restore', { clear: true });
   await page.evaluate(() => window.VildaShell.navigate('docpro'));
   await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible();
@@ -158,6 +172,15 @@ test('opóźnione DOB z rekordu: Start w powłoce i DocPro pokazują aktualne ce
   await useSavedFixturePlan(poWczytaniu);
   // Powłoka przekazuje datę także z sesji (setFromSession), zanim
   // odroczony odczyt z rekordu dostanie szansę potwierdzić ten sam wynik.
+  // Etykieta sprzed czyszczenia ma tę samą treść. Sprawdzamy nową
+  // generację formularza i opublikowanie wyniku, gdy DOB nadal czeka.
+  await expect.poll(() => poWczytaniu.evaluate(({ poprzedni, pid }) => ({
+    nowy: performance.timeOrigin !== poprzedni.dokument ||
+      window.VildaDataImportExport.getApplyLoadedDataSequence() > poprzedni.numer,
+    pacjent: window.VildaPanelPacjent.wlasciciel() === pid,
+    centyl: Number.isFinite(window.lastHeightPercentile),
+    trwa: !!(window.__vildaPersistRestoring || window.__vildaLustroWpis),
+  }), { poprzedni, pid }), { timeout: 20_000 }).toEqual({ nowy: true, pacjent: true, centyl: true, trwa: false });
   await expect.poll(() => poWczytaniu.evaluate(() => window.__vildaDobRestoreGate.pending())).toBeGreaterThan(0);
   await expect(poWczytaniu.locator('#results')).toContainText('Wzrost: 29 centyl');
   await sprawdzWiekCentyleISchowek(poWczytaniu);
@@ -167,7 +190,11 @@ test('opóźnione DOB z rekordu: Start w powłoce i DocPro pokazują aktualne ce
   await sprawdzWiekCentyleISchowek(poWczytaniu);
   await expect.poll(() => poWczytaniu.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('saved');
   expect(await poWczytaniu.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(pid);
+});
 
+test('opóźnione DOB z rekordu: samodzielny DocPro aktualizuje centyle i tekst schowka', async ({ page }) => {
+  test.setTimeout(180_000);
+  const { pid } = await fikcyjnaWizytaPro(page, false);
   // Klasyczne okno „Odtwórz zapis” i przejście 30 → 29 pozostają
   // dostępne w samodzielnym DocPro bez wczytania sesji z ramki Start.
   await page.goto('/docpro.html?standalone=1', { waitUntil: 'load' });
