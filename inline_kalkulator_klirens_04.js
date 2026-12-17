@@ -4222,7 +4222,7 @@ function clcrResetPatientMemory(modules = !1) {
   const w = window;
   try {
     w.advancedGrowthData = { measurements: [] };
-    w.basicGrowthData = { measurements: [] };
+    if (w.VildaGrowthMode?.free()) w.basicGrowthData = { measurements: [] };
     w.intakeHistory = [];
     w.intakeEstimatedKcalPerDay = null;
   } catch {}

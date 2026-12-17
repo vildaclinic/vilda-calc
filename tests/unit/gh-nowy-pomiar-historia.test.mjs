@@ -9,8 +9,8 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 //
 // REGUŁA: bieżący pomiar NIE jest dopisywany do `advanced.data.measurements` jako nowy wpis, gdy punkt GH ma ten
 // sam miesiąc wieku, wzrost w granicy ±0,11 cm i (jeżeli oba są podane) masę w granicy ±0,11 kg — dokładnie jak
-// reguła ghReczny mostka. Istniejący wpis z tego samego miesiąca jest nadpisywany jak dotąd. Historia karty
-// podstawowej (`growthBasic`) dostaje pomiar jak dotąd. Tę samą funkcję woła edycja pomiaru w „Szybkim pomiarze”
+// reguła ghReczny mostka. Istniejący wpis z tego samego miesiąca pozostaje niezależny.
+// Historia PRO nie tworzy tabeli Free. Tę samą funkcję woła edycja pomiaru w „Szybkim pomiarze”
 // (vilda_auth_ui.js) — reguła działa tam tak samo.
 //
 // Test woła PRAWDZIWĄ funkcję modułu na atrapie okna. Dane wyłącznie FIKCYJNE.
@@ -43,7 +43,6 @@ function rekord(punkty, biezacy = { age: 13, ageMonths: 1, height: 139.9, weight
 }
 const punkt = (zmiany = {}) => ({ id: 'gh-1', type: 'start', ageYears: 13, ageMonths: 1, height: 139.9, weight: 45, ...zmiany });
 const historia = (r) => r.advanced.data.measurements.map((m) => `${m.ageMonths}m ${m.height}`);
-const historiaPodst = (r) => r.growthBasic.data.measurements.map((m) => `${m.ageMonths}m ${m.height}`);
 
 describe('P-GH-NOWY-POMIAR — „Nowy pomiar” nie dubluje w karcie zaawansowanej pomiaru, z którego powstał punkt GH', () => {
   const api = modul();
@@ -52,11 +51,12 @@ describe('P-GH-NOWY-POMIAR — „Nowy pomiar” nie dubluje w karcie zaawansowa
     expect(typeof api._ensureCurrentMeasurementInHistory).toBe('function');
   });
 
-  it('punkt z tego samego pomiaru: karta zaawansowana bez nowego wiersza, karta podstawowa z pomiarem jak dotąd', () => {
+  it('punkt z tego samego pomiaru: karta zaawansowana bez nowego wiersza, bez tworzenia sekcji Free', () => {
     const r = rekord([punkt()]);
     api._ensureCurrentMeasurementInHistory(r);
     expect(historia(r)).toEqual(['132m 123.9']);
-    expect(historiaPodst(r)).toEqual(['157m 139.9']);
+    expect(r).not.toHaveProperty('growthBasic');
+    expect(r.ghTherapyPoints).toEqual([punkt()]);
   });
 
   it('granica wzrostu jak w mostku: 0,10 cm różnicy — ten sam pomiar; 0,15 cm — inny pomiar', () => {
@@ -83,6 +83,7 @@ describe('P-GH-NOWY-POMIAR — „Nowy pomiar” nie dubluje w karcie zaawansowa
     const r = rekord([punkt({ ageMonths: 2 })]);
     api._ensureCurrentMeasurementInHistory(r);
     expect(historia(r)).toEqual(['132m 123.9', '157m 139.9']);
+    expect(r.ghTherapyPoints).toEqual([punkt({ageMonths: 2})]);
   });
 
   it('bez punktów GH albo z punktem bez wzrostu — zachowanie jak dotąd', () => {
@@ -99,11 +100,12 @@ describe('P-GH-NOWY-POMIAR — „Nowy pomiar” nie dubluje w karcie zaawansowa
     expect(historia(bezWzrostu)).toEqual(['132m 123.9', '157m 139.9']);
   });
 
-  it('wpis z tego samego miesiąca już w historii — nadpisany bieżącym pomiarem jak dotąd (zmiana dotyczy tylko dopisania)', () => {
+  it('wpis z tego samego miesiąca już w historii — zachowuje własną wartość niezależnie od punktu GH', () => {
     const r = rekord([punkt()]);
     r.advanced.data.measurements.push({ ageYears: 157 / 12, ageMonths: 157, height: 141.0, weight: 45 });
     api._ensureCurrentMeasurementInHistory(r);
-    expect(historia(r)).toEqual(['132m 123.9', '157m 139.9']);
+    expect(historia(r)).toEqual(['132m 123.9', '157m 141']);
+    expect(r.ghTherapyPoints).toEqual([punkt()]);
   });
 
   it('bieżący pomiar bez wzrostu (sama masa) — dopisany jak dotąd, punkt wymaga wzrostu', () => {

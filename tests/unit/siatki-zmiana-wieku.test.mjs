@@ -40,14 +40,16 @@ describe('Wspólna siatka w formularzu i obliczeniach zaawansowanych', () => {
 
   it('sama zmiana siatki nie nadpisuje tabeli pomiarów ani historii spożycia', () => {
     const { win, sync } = form();
-    const writeRows = vi.fn(), refreshIntake = vi.fn();
+    const refreshIntake = vi.fn();
+    const basicHook = vi.fn();
+    Object.defineProperty(win, 'syncAdvancedGrowthRowsToBasic', { get: basicHook });
     win.calculateGrowthAdvanced.mockImplementation(options => {
-      (options.syncAdvancedGrowthRowsToBasic || writeRows)();
+      expect(options).not.toHaveProperty('syncAdvancedGrowthRowsToBasic');
       (options.refreshEstimatedIntakeVisibility || refreshIntake)({ recalcIfOpen: true });
     });
     sync({ proMode: true });
     expect(win.calculateGrowthAdvanced).toHaveBeenCalledOnce();
-    expect(writeRows).not.toHaveBeenCalled();
+    expect(basicHook).not.toHaveBeenCalled();
     expect(refreshIntake).not.toHaveBeenCalled();
   });
 

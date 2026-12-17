@@ -130,7 +130,7 @@ const lustra = (page) => page.evaluate(() => Array.from(document.querySelectorAl
   .map((r) => `${r.getAttribute('data-gh-id') ? 'GH' : 'ręczny'} ${r.querySelector('.intake-ageY').value}/${r.querySelector('.intake-ageM').value}`).sort());
 const stanWizyty = (page, id) => page.evaluate((pid) => window.VildaHomeEncounter.state(pid), id);
 // Kopie wierszy karty w historii pomiarów w miesiącu wieku m (reguła 12 A Karty czyta je wszystkie — daneStartu): masa
-// z tabeli spożycia (DOM), tabeli „Podstawowe wzrastanie” (DOM), window.intakeHistory i window.basicGrowthData.measurements.
+// z tabeli spożycia i jej kopii w pamięci, bez tabeli i danych Free.
 const kopieWMiesiacu = (page, m) => page.evaluate((miesiac) => {
   const liczba = (x) => (x == null || String(x).trim() === '' ? null : Number(String(x).replace(',', '.')));
   const wiek = (r) => (liczba(r.ageMonths) != null ? Math.round(liczba(r.ageMonths)) : Math.round(liczba(r.ageYears) * 12));
@@ -140,8 +140,8 @@ const kopieWMiesiacu = (page, m) => page.evaluate((miesiac) => {
   }).map((r) => r.querySelector(masa).value);
   const tablica = (t) => (Array.isArray(t) ? t : []).filter((r) => r && wiek(r) === miesiac).map((r) => liczba(r.weight));
   return { dom: dom('#intakeMeasurements .measure-row-intake', '.intake-ageY', '.intake-ageM', '.intake-wt'),
-    podstawowe: dom('#basicGrowthMeasurements .measure-row', '.bg-age-years', '.bg-age-months', '.bg-weight'),
-    intake: tablica(window.intakeHistory), gb: tablica(window.basicGrowthData && window.basicGrowthData.measurements) };
+    podstawowe: Boolean(document.querySelector('#basicGrowthMeasurements')),
+    intake: tablica(window.intakeHistory), gb: Object.hasOwn(window, 'basicGrowthData') };
 }, m);
 
 // 5a (E5 8): dymek przycisku Startu — tekst elementu wskazanego przez aria-describedby (podpowiedź albo powód).
@@ -1003,7 +1003,7 @@ test('przycisk niesie bieżący pomiar wiersza: dymek, okno Karty i mg/kg idą z
   // więc czekamy, aż WSZYSTKIE cztery kopie w 9 l. 0 mies. mają 21 kg (tabela spożycia, tabela „Podstawowe wzrastanie”,
   // window.intakeHistory, window.basicGrowthData.measurements).
   await zmienPomiarZrodlowy(page, '.adv-weight', '21');
-  await expect.poll(() => kopieWMiesiacu(page, 108)).toEqual({ dom: ['21'], podstawowe: ['21'], intake: [21], gb: [21] });
+  await expect.poll(() => kopieWMiesiacu(page, 108)).toEqual({ dom: ['21'], podstawowe: false, intake: [21], gb: false });
   await otworzPomiaryWzrostu(page);
   await expect(page.locator(DIALOG)).toHaveCount(0);
   await aktywnyZPodpowiedzia(dodajPunkt, podpowiedz('9 l. 0 mies., 128,6 cm, 21 kg'));
@@ -1273,7 +1273,7 @@ for (const [opis, rozmiar, zmianaPoZapisie] of [
     expect(await lustra(page)).toEqual(['GH 8/0', 'GH 8/6', 'GH 9/0', 'ręczny 9/6']);
     expect(await reczneWMiesiacu(page, 108)).toEqual([]);
     await expect(page.locator(`#advMeasurements .measure-row[data-gh-id="${lista[2].id}"]`)).toHaveCount(1);
-    expect(await kopieWMiesiacu(page, 108)).toEqual({ dom: ['20'], podstawowe: ['20'], intake: [20], gb: [20] });
+    expect(await kopieWMiesiacu(page, 108)).toEqual({ dom: ['20'], podstawowe: false, intake: [20], gb: false });
 
     // Po zatwierdzeniu konfliktu tylko dodatkowa edycja ma zatrzymać zamknięcie wizyty.
     await runCardAction(page, 'finish');
@@ -1331,7 +1331,7 @@ for (const [opis, rozmiar, zmianaPoZapisie] of [
       expect(await reczneWMiesiacu(page, 90)).toEqual([['119', '22.5']]);
       expect(await reczneWMiesiacu(page, 108)).toEqual([]);
       await expect(page.locator(`#advMeasurements .measure-row[data-gh-id="${lista[2].id}"] .adv-weight`)).toHaveValue('20');
-      expect(await kopieWMiesiacu(page, 108)).toEqual({ dom: ['20'], podstawowe: ['20'], intake: [20], gb: [20] });
+      expect(await kopieWMiesiacu(page, 108)).toEqual({ dom: ['20'], podstawowe: false, intake: [20], gb: false });
     }
     expect(bledy, `pageerror:\n${bledy.join('\n')}`).toEqual([]);
   });

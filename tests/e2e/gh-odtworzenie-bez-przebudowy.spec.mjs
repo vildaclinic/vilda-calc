@@ -64,7 +64,8 @@ async function policzPacjentke(page, { pozneWlaczenieTrybuLekarza = false } = {}
     const zapis = window.VildaGhPunkty.zapisz(punkty);
     if (!zapis.modul) throw new Error('Monitor GH nie zapisał listy punktów');
     await window.importTherapyPointsToAdvancedGrowth();
-    const stan = { lekarski: window.professionalMode, podstawowe: document.querySelectorAll('#basicGrowthMeasurements .measure-row').length,
+    const stan = { lekarski: window.professionalMode, podstawowe: !!document.querySelector('#basicGrowthMeasurements'),
+      reczne: document.querySelectorAll('#advMeasurements .measure-row:not([data-gh-id])').length,
       punkty: document.querySelectorAll('#advMeasurements .measure-row[data-gh-id]').length };
     if (opoznijTryb) {
       tryb.checked = true;
@@ -73,7 +74,7 @@ async function policzPacjentke(page, { pozneWlaczenieTrybuLekarza = false } = {}
     return { przed: stan, po: document.querySelectorAll('#advMeasurements .measure-row[data-gh-id]').length };
   }, { punkty: PUNKTY_GH, opoznijTryb: pozneWlaczenieTrybuLekarza });
   if (pozneWlaczenieTrybuLekarza) {
-    expect(historia.przed).toEqual({ lekarski: false, podstawowe: RECZNE.length, punkty: PUNKTY_GH.length });
+    expect(historia.przed).toEqual({ lekarski: false, podstawowe: false, reczne: RECZNE.length, punkty: PUNKTY_GH.length });
     expect(historia.po, 'Natywne włączenie wyników lekarskich zachowuje wszystkie wiersze GH').toBe(PUNKTY_GH.length);
     // To samo natywne zdarzenie wysyła Gabinet po potwierdzeniu dostępu.
     // Odczyt w tym samym wywołaniu rozróżnia utratę wierszy od późnego renderu.
@@ -299,19 +300,21 @@ test.describe('Pacjentka leczona GH: wczytanie nie przebudowuje historii w kół
     expect((await rekord()).snapshots.find(row => row.snapshotId === korekta.snapshotId)).toEqual(korekta);
   });
 
-  // Przebudowa tabeli z karty podstawowej bywa potrzebna (lekarz zmienił historię w karcie
-  // podstawowej). Ma wtedy kosztować jedno pełne przeliczenie na końcu, a nie jedno na każdy
-  // dodany wiersz — dotąd 20 przeliczeń dla 19 wierszy.
-  test('przebudowa tabeli z karty podstawowej: jedno przeliczenie, tabela i znaczniki GH bez zmian', async ({ page }) => {
+  // Dawne wywołanie nie może zastąpić ręcznych pomiarów PRO.
+  test('PRO bez synchronizacji z Free zachowuje tabelę i znaczniki GH', async ({ page }) => {
     await createFictionalAccount(page);
     await policzPacjentke(page);
     const przed = await tabela(page);
     await wlaczLicznik(page);
-    const wykonana = await page.evaluate(() => window.syncBasicGrowthRowsToAdvanced());
-    expect(wykonana, 'przebudowa się wykonała').toBe(true);
+    const wykonana = await page.evaluate(() => ({
+      przekazano: Boolean(window.syncBasicGrowthRowsToAdvanced?.()),
+      formularz: !!document.querySelector('#basicGrowthMeasurements'),
+      dane: Object.hasOwn(window, 'basicGrowthData'),
+    }));
+    expect(wykonana).toEqual({przekazano: false, formularz: false, dane: false});
     const licznik = await page.evaluate(() => ({ ...window.__liczPrzebudowy }));
-    expect(licznik.wiersze, 'każdy wiersz dodany raz').toBe(WIERSZY);
-    expect(licznik.przeliczenia, 'jedno przeliczenie po zbudowaniu tabeli').toBe(1);
+    expect(licznik.wiersze, 'brak przebudowy tabeli PRO').toBe(0);
+    expect(licznik.przeliczenia, 'brak przeliczeń z Free').toBe(0);
     expect(await tabela(page), 'tabela po przebudowie jak przed nią').toEqual(przed);
   });
 });

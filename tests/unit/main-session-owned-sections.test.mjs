@@ -42,7 +42,7 @@ function harness(previous = record('Fikcyjny Pacjent B', '1.4')) {
     readModuleJSON: (key, fallback) => modules.has(key) ? clone(modules.get(key)) : fallback,
     writeModuleJSON(key, value) { modules.set(key, clone(value)); return true; },
   };
-  const win = { document: { readyState: 'loading', getElementById: id => fields.get(id) || null,
+  const win = { VildaGrowthMode: { free: () => true, pro: () => false, pending: () => false }, document: { readyState: 'loading', getElementById: id => fields.get(id) || null,
     querySelector: () => null, querySelectorAll: () => [],
     addEventListener(type, callback, options) { listeners.push({ type, callback, capture: options === true || !!options?.capture }); },
     dispatchEvent(event) {
@@ -618,15 +618,14 @@ describe('main-session persistence respects partial-page ownership and the actua
     expect(h.main().intake.pal).toBe('1.8');
   });
 
-  it('a missing legacy professional basic view is materialized from normalized advanced observations before the first write', () => {
+  it('a missing Free history stays independent from normalized advanced observations', () => {
     const source = record(), original = clone(source), h = harness(); source.zscore = { resultsMode: true };
     original.zscore = clone(source.zscore);
     h.fields.delete('dobInput'); loadBrowserScript('vilda_dob_age.js', h.win);
     h.load(source, { collectUserData: () => h.api.collectUserData() });
     const advanced = h.api.sanitizeAdvancedMeasurementEntries(clone(source.advanced.data.measurements));
-    const basic = advanced.map(({ ageMonths, ageYears, height, weight }) => ({ ageMonths, ageYears, height, weight }));
     expect(h.writes[0].advanced.data.measurements).toEqual(advanced);
-    expect(h.writes[0].growthBasic.data.measurements).toEqual(basic);
+    expect(h.writes[0].growthBasic.data.measurements).toEqual([]);
     expect(source).toEqual(original);
     expect(source).not.toHaveProperty('growthBasic');
   });
@@ -638,7 +637,7 @@ describe('main-session persistence respects partial-page ownership and the actua
     expect(h.writes[0].growthBasic.data).toEqual(data);
   });
 
-  it('materializing the missing basic data preserves its own JSON wrapper extensions', () => {
+  it('a missing basic model keeps its own JSON wrapper extensions without creating mirrored observations', () => {
     const source = record(), h = harness(); source.zscore = { resultsMode: true };
     source.growthBasic = JSON.parse('{"__proto__":{"fictionalBasicWrapper":"data"},"futureExtension":{"source":"fictional"}}');
     const wrapper = clone(source.growthBasic);
@@ -647,7 +646,7 @@ describe('main-session persistence respects partial-page ownership and the actua
     expect(Object.hasOwn(h.main().growthBasic, '__proto__')).toBe(true);
     expect(h.main().growthBasic.__proto__).toEqual(wrapper.__proto__);
     expect(h.main().growthBasic.futureExtension).toEqual(wrapper.futureExtension);
-    expect(h.main().growthBasic.data.measurements).toHaveLength(1);
+    expect(h.main().growthBasic.data?.measurements || []).toHaveLength(0);
     expect(Object.prototype).not.toHaveProperty('fictionalBasicWrapper');
     expect(source.growthBasic).toEqual(wrapper);
     expect(source.growthBasic).not.toHaveProperty('data');

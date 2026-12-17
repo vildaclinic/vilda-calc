@@ -56960,6 +56960,66 @@ swoje miejsce w historii. Obliczenie spożycia, jego jednostki i reguły
 zaokrąglania pozostają zgodne z dotychczasowym algorytmem.
 
 
+### P-PRO-HISTORY • Pomiar historyczny i źródło danych w PRO (2026-12-17)
+
+Decyzja właściciela z 17 grudnia 2026 r. obejmuje rozdzielenie obliczeń
+podstawowych Free i obliczeń PRO oraz wariant „Ikona przy wieku” na
+komputerze i telefonie. Obowiązuje także przy standardowym sposobie
+wyświetlania wyników na koncie PRO. Zastępuje wcześniejszą regułę tworzenia
+dwóch kopii przy przenoszeniu pomiaru do historii.
+
+**Źródło i zakres kliniczny.** Pomiary wpisane przez lekarza podczas
+wizyty i w wywiadzie. Użytkownicy PRO, w tym dzieci bez aktualnego pomiaru.
+Wzrost w cm, masa w kg, wiek w pełnych latach i miesiącach. Źródłem
+bieżącego pomiaru są dane wizyty `user`, a ręcznych historycznych pomiarów
+`advanced.data.measurements`. Dane leczenia GH i wywiadu żywieniowego mają
+własne reguły i pochodzenie. W PRO nie wolno wypełniać braków z kalkulatora
+Free ani zapisywać do niego kopii. To zmiana wyboru obserwacji. Nie wprowadza
+nowych wytycznych, tabel centylowych, wzorów, jednostek ani progów. Obowiązują
+dotychczasowe źródła odpowiednich algorytmów. Zmiana listy obserwacji może
+zmienić wykres, tempo wzrastania, ocenę wieku kostnego i wnioski kliniczne.
+Właściciel zatwierdził zmianę źródła pomiarów, wariant interfejsu oraz
+wdrożenie i scalenie planu. Nie jest to walidacja medyczna algorytmów.
+
+**Data.** Opcjonalny dzień pomiaru jest lokalną datą kalendarzową, najpóźniej
+w dniu wizyty i nie później niż dziś. Wymaga sprawdzenia względem znanej daty
+urodzenia. W tym przypadku wiek wprowadza `VildaDobAge.ageFromDobISO`.
+Bez pełnej daty urodzenia pozostaje wiek wpisany przez lekarza. Usunięcie daty
+umożliwia poprawienie wieku. Data pobrania krwi, czas zapisu i dzień konsultacji
+nie uzupełniają nieznanej daty. Trwały identyfikator obserwacji pozostaje ten sam
+po zmianie dnia i wartości. Przy identycznych współrzędnych historia może mieć
+więcej pozycji niż punktów użytych do obliczeń.
+
+**Starsze dane.** Przegląd zgodności przed edycją porównuje pierwotne dane.
+Przy zgodnych danych uznajemy wiarygodny wspólny identyfikator pomiaru lub
+punktu GH oraz zachowujemy dotychczasowe jednoznaczne powiązanie po pełnym
+dniu, wieku i wymiarach w obu źródłach. Sprzeczne identyfikatory wykluczają
+takie powiązanie. Puste wiersze pomijamy. Zgodnie z decyzją właściciela
+poprawne wpisy nie wymagają potwierdzania ani dopisywania brakującej daty.
+Rozpoznajemy też starszą automatyczną kopię całej serii bez dat i identyfikatorów,
+gdy zgadzają się kolejność i treść obu list, bieżące wymiary, wiek i tempo,
+istnieje zapis przeliczenia oraz potwierdzenie serii w wywiadzie żywieniowym.
+Sam zgodny wiek, wzrost i masa nie dowodzą, że wpisy są kopiami.
+Przy wątpliwościach wstrzymujemy
+zależne obliczenia i zmianę historii do decyzji lekarza w otwartej wizycie.
+Pełny oryginał, wskazanie wersji źródłowej, decyzja i czas pozostają w tej
+samej zaszyfrowanej operacji co korekta. Odczyt nie zmienia kartoteki.
+
+**Próby na danych fikcyjnych**
+
+- Ur. 07.08.2012, pomiar 06.09.2023 → 11 lat i 0 mies., 07.09.2023 →
+  11 lat i 1 mies. Bez daty można wpisać sam wiek.
+- Jedna obserwacja 146 cm i 38 kg w wieku 133 mies., brak bieżących wymiarów,
+  dwa zestawy TSH, fT3 i fT4 → jeden wpis w Historii, sześć wyników badań.
+  Korekta i usunięcie dotyczą wybranej obserwacji. Wyniki pozostają bez zmian.
+- Dwa anonimowe wiersze z tym samym wiekiem i wartościami → po zatwierdzeniu
+  jednego albo dwóch pomiarów zostaje odpowiednio jeden lub dwa niezależne
+  identyfikatory. Po ponownym otwarciu nie ma kolejnego pytania o tę wersję.
+
+Testy produkcyjnych ścieżek obejmują `tests/e2e/pro-data-pomiaru-historycznego.spec.mjs`,
+`tests/e2e/pro-historia-izolacja.spec.mjs`, `tests/unit/pro-historia-zdarzenia.test.mjs`
+i `tests/unit/pro-growth-vault.test.mjs`.
+
 ### „Nowy pomiar” i korekta dnia w Karcie pacjenta (2026-12-16)
 
 Źródłem pozostają wartości zapisane w wizycie wybranego pacjenta.

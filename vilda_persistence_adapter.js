@@ -219,7 +219,71 @@ function Bpp_sprzatnij(){
   return n;
 }
 try{Bpp_odtworz()}catch{}try{Bpp_nowyKontekst()}catch{}try{Bpp_sprzatnij()}catch{}
-function F(e){const t=!(e&&e.ensurePersist===!1),r=y(f(),a.SHARED_USER_DATA,{}),n=r&&typeof r=="object"&&!Array.isArray(r)?r:{};return t?k(n):n}function We(e){const t=F(e||{ensurePersist:!1}),r=t&&t[_]&&typeof t[_]=="object"&&!Array.isArray(t[_])?t[_]:{};return{root:t,persist:r,byId:r.byId&&typeof r.byId=="object"&&!Array.isArray(r.byId)?r.byId:{},byName:r.byName&&typeof r.byName=="object"&&!Array.isArray(r.byName)?r.byName:{},radio:r.radio&&typeof r.radio=="object"&&!Array.isArray(r.radio)?r.radio:{},datasetById:r.datasetById&&typeof r.datasetById=="object"&&!Array.isArray(r.datasetById)?r.datasetById:{},globals:r.globals&&typeof r.globals=="object"&&!Array.isArray(r.globals)?r.globals:{}}}function ue(e,t){const r=t||{};if(A()||Gp5()||!r.force&&Y())return!1;const n=r.ensurePersist===!1?e&&typeof e=="object"&&!Array.isArray(e)?e:{}:k(e);if(r.touch!==!1&&n[_]&&typeof n[_]=="object")try{n[_].updatedAtISO=new Date().toISOString()}catch(o){}return N(f(),a.SHARED_USER_DATA,n)}function ze(e,t){const r=F();return typeof e=="function"&&e(r,r[_]),ue(r,t||{}),r}function le(e){const t=e||{};t.markClear!==!1&&w(t.durationMs==null?1500:t.durationMs);const r=l(f(),a.SHARED_USER_DATA);if(f()!=="local")try{l("local",a.SHARED_USER_DATA)}catch(n){}return r}function Ue(){const e=y("patient-scoped",a.DOCPRO_UI,null);return e&&typeof e=="object"&&!Array.isArray(e)?e:null}function Ye(e,t){const r=t||{};return A()||Gp5()||!r.force&&Y()||!e||typeof e!="object"||Array.isArray(e)?!1:N("patient-scoped",a.DOCPRO_UI,e)}function _e(e){const t=e||{};t.markClear&&w(t.durationMs==null?1500:t.durationMs);const r=l("patient-scoped",a.DOCPRO_UI);if(f()!=="local")try{l("local",a.DOCPRO_UI)}catch(n){}return t.includeLegacy!==!1&&(l("local",a.DOCPRO_LEGACY_STATE),l("session",a.DOCPRO_LEGACY_STATE)),r}function Ve(){const e=l("local",a.DOCPRO_LEGACY_STATE),t=l("session",a.DOCPRO_LEGACY_STATE);return e||t}function Fe(e){return A()||Gp5()||!e||typeof e!="object"?!1:N("session",a.MAIN_SESSION,e)}function Se(){return l("session",a.MAIN_SESSION)}
+// Draft routing is local to the storage adapter. Neither the marker nor
+// data from a different editor can enter the active clinical payload.
+// A legacy draft has no marker and is read through the PRO projection.
+let growthEditor=null, growthConflict=false, growthGeneration=0;
+function growthPlan(){
+  if(!i.VildaGrowthMode||i.VildaGrowthMode.pending())return null;
+  return i.VildaGrowthMode.free()?"free":i.VildaGrowthMode.pro()?"pro":null;
+}
+function growthAccount(){
+  try{return i.VildaVault?.getCurrentUser?.()?.userId||null}catch{return null}
+}
+function isGrowthSessionBlocked(){
+  const plan=growthPlan();
+  if(plan&&growthEditor&&(growthEditor.plan!==plan||growthEditor.account!==growthAccount()))growthConflict=true;
+  return growthConflict;
+}
+function resetGrowthEditor(){
+  growthGeneration++;
+  growthEditor=null;
+  growthConflict=false;
+}
+i.document?.addEventListener?.("vilda:user-state-cleared",resetGrowthEditor);
+i.document?.addEventListener?.("vilda:growth-mode-changed",function(){
+  growthGeneration++;
+  isGrowthSessionBlocked();
+});
+function bindGrowthEditor(plan){
+  if(plan&&!growthEditor)growthEditor={plan,account:growthAccount()};
+}
+function growthDraft(value) {
+  if(!value||typeof value!=="object"||Array.isArray(value))return value;
+  const plan=growthPlan();
+  const marker=value._vildaGrowthPlan;
+  if(marker){
+    delete value._vildaGrowthPlan;
+    if(!plan)return null;
+    if(marker!==plan)growthConflict=true;
+  }
+  if(isGrowthSessionBlocked())return null;
+  if(Object.keys(value).length)bindGrowthEditor(plan);
+  if(!i.VildaGrowthMode||plan==="free")return value;
+  if(!i.VildaGrowthHistory?.project)throw new Error("Nie można odtworzyć szkicu bez weryfikacji historii pomiarów.");
+  return i.VildaGrowthHistory.project(value);
+}
+function growthMayWrite(value) {
+  if(i.VildaGrowthMode?.pending()||isGrowthSessionBlocked())return false;
+  return !i.VildaGrowthMode?.pro()||i.VildaGrowthHistory?.clean(value)===true;
+}
+function writeGrowthDraft(storage,key,value){
+  const plan=growthPlan();
+  if(!plan){
+    if(i.VildaGrowthMode||y(storage,key,null)?._vildaGrowthPlan)return false;
+    return N(storage,key,value);
+  }
+  if(!growthMayWrite(value))return false;
+  // A freshly opened tool may try to write before reading its own draft.
+  const stored=y(storage,key,null);
+  if(stored?._vildaGrowthPlan&&stored._vildaGrowthPlan!==plan){growthConflict=true;return false}
+  const tick=growthGeneration;
+  const raw=j({...value,_vildaGrowthPlan:plan},{storageType:storage,key});
+  if(raw==null||tick!==growthGeneration||plan!==growthPlan()||!growthMayWrite(value))return false;
+  bindGrowthEditor(plan);
+  return b(storage,key,raw);
+}
+function F(e){const t=!(e&&e.ensurePersist===!1),r=growthDraft(y(f(),a.SHARED_USER_DATA,{})),n=r&&typeof r=="object"&&!Array.isArray(r)?r:{};return t?k(n):n}function We(e){const t=F(e||{ensurePersist:!1}),r=t&&t[_]&&typeof t[_]=="object"&&!Array.isArray(t[_])?t[_]:{};return{root:t,persist:r,byId:r.byId&&typeof r.byId=="object"&&!Array.isArray(r.byId)?r.byId:{},byName:r.byName&&typeof r.byName=="object"&&!Array.isArray(r.byName)?r.byName:{},radio:r.radio&&typeof r.radio=="object"&&!Array.isArray(r.radio)?r.radio:{},datasetById:r.datasetById&&typeof r.datasetById=="object"&&!Array.isArray(r.datasetById)?r.datasetById:{},globals:r.globals&&typeof r.globals=="object"&&!Array.isArray(r.globals)?r.globals:{}}}function ue(e,t){const r=t||{};if(A()||Gp5()||!growthMayWrite(e)||!r.force&&Y())return!1;const n=r.ensurePersist===!1?e&&typeof e=="object"&&!Array.isArray(e)?e:{}:k(e);if(r.touch!==!1&&n[_]&&typeof n[_]=="object")try{n[_].updatedAtISO=new Date().toISOString()}catch(o){}return writeGrowthDraft(f(),a.SHARED_USER_DATA,n)}function ze(e,t){const r=F();return typeof e=="function"&&e(r,r[_]),ue(r,t||{}),r}function le(e){const t=e||{};t.markClear!==!1&&w(t.durationMs==null?1500:t.durationMs);const r=l(f(),a.SHARED_USER_DATA);if(f()!=="local")try{l("local",a.SHARED_USER_DATA)}catch(n){}return r}function Ue(){const e=y("patient-scoped",a.DOCPRO_UI,null);return e&&typeof e=="object"&&!Array.isArray(e)?e:null}function Ye(e,t){const r=t||{};return A()||Gp5()||!r.force&&Y()||!e||typeof e!="object"||Array.isArray(e)?!1:N("patient-scoped",a.DOCPRO_UI,e)}function _e(e){const t=e||{};t.markClear&&w(t.durationMs==null?1500:t.durationMs);const r=l("patient-scoped",a.DOCPRO_UI);if(f()!=="local")try{l("local",a.DOCPRO_UI)}catch(n){}return t.includeLegacy!==!1&&(l("local",a.DOCPRO_LEGACY_STATE),l("session",a.DOCPRO_LEGACY_STATE)),r}function Ve(){const e=l("local",a.DOCPRO_LEGACY_STATE),t=l("session",a.DOCPRO_LEGACY_STATE);return e||t}function Fe(e){return A()||Gp5()||!growthMayWrite(e)||!e||typeof e!="object"?!1:writeGrowthDraft("session",a.MAIN_SESSION,e)}function Se(){return l("session",a.MAIN_SESSION)}
 // Przy weryfikacji pacjenta i usuwaniu starego pomiaru tylko rzeczywisty
 // brak klucza oznacza brak szkicu. Błąd odczytu musi zatrzymać operację.
 function readSessionDraft(key){
@@ -230,7 +294,7 @@ function readSessionDraft(key){
   return value;
 }
 function ke(options){
-  return options?.strict ? readSessionDraft(a.MAIN_SESSION) : y("session",a.MAIN_SESSION,null);
+  return growthDraft(options?.strict ? readSessionDraft(a.MAIN_SESSION) : y("session",a.MAIN_SESSION,null));
 }
 function Ke(options){
   try{
@@ -249,4 +313,4 @@ function Ke(options){
     return null;
   }
 }
-function Je(e){return A()||Gp5()||!e||typeof e!="object"?!1:N("session",a.CLCR_SESSION,e)}function Ee(){return l("session",a.CLCR_SESSION)}function Ze(){return y("session",a.STEROID_SESSION,null)}function xe(e){return A()||Gp5()||!e||typeof e!="object"?!1:N("session",a.STEROID_SESSION,e)}function de(){return l("session",a.STEROID_SESSION)}function Xe(e){const t=e||{},r=t.durationMs==null?2500:t.durationMs;t.markClear!==!1&&w(r),oe(r),le({markClear:!1}),_e({includeLegacy:!0,markClear:!1});let n=null;return t.includeModuleState!==!1&&(n=ne({scope:t.moduleScope||"all",includePreferences:t.includePreferences===!0,source:t.source||"adapter.clearUserState",dispatchEvent:!1})),t.includeSessions!==!1&&(Se(),Ee(),de()),t.dispatchEvent!==!1&&ce({source:t.source||"adapter.clearUserState",includeSessions:t.includeSessions!==!1,includeModuleState:t.includeModuleState!==!1,moduleScope:t.moduleScope||"all",includePreferences:t.includePreferences===!0,moduleRemovedKeys:n&&n.removedKeys?n.removedKeys:[],durationMs:r}),!0}const fe="__vilda_e5_migration_v1__";function Ie(){try{const e=T("local"),t=i.sessionStorage;if(!e||!t)return{migrated:0,skipped:0,alreadyDone:!1};try{if(e.getItem(fe))return{migrated:0,skipped:0,alreadyDone:!0}}catch(c){}let r=0,n=0;const o=P+"l:";Object.keys(I).forEach(function(c){const u=I[c];if(!u||u.storage!=="local-persistent"&&u.storage!=="cloud-synced")return;const E=o+c;let S=null;try{S=t.getItem(E)}catch(d){}if(S==null)return;let L=null;try{L=e.getItem(c)}catch(d){}if(L!=null){n++;try{t.removeItem(E)}catch(d){}return}try{e.setItem(c,S);try{t.removeItem(E)}catch(d){}r++}catch{n++}});try{e.setItem(fe,"1")}catch(c){}return r>0&&O("Migracja E5 uko\u0144czona: "+r+" kluczy ephemeral \u2192 localStorage"+(n>0?" (pomini\u0119to "+n+" z powodu konfliktu)":""),null,{migrated:r,skipped:n}),{migrated:r,skipped:n,alreadyDone:!1}}catch(e){return O("B\u0142\u0105d migracji E5 (legacy ephemeral preferences)",e,null),{migrated:0,skipped:0,error:!0}}}(function(){Ie()})();const Ae=Object.freeze({__vildaPersistenceAdapter:!0,version:K,KEYS:a,MODULE_KEYS:s,MODULE_KEY_META:I,PERSIST_KEY:_,setEphemeralMode:pe,isEphemeralMode:ye,setCloudOnlyMode:Ne,isCloudOnlyMode:Le,isMemoryPersistenceActive:R,purgeEphemeralData:v,getStorage:B,safeParse:X,safeStringify:j,cloneJSON:Ce,readRaw:G,writeRaw:b,readJSON:y,writeJSON:N,removeKey:l,normalizeModuleKey:p,readModuleRaw:q,writeModuleRaw:ee,readModuleJSON:te,writeModuleJSON:re,removeModuleKey:Be,readPreferenceRaw:z,writePreferenceRaw:U,readPreferenceJSON:ge,writePreferenceJSON:he,readBooleanPreference:He,writeBooleanPreference:Pe,readNumberPreference:ve,writeNumberPreference:Me,onPreferenceWrite:me,applyPreferenceFromCloud:De,migrateLegacyEphemeralPreferences:Ie,clearModuleState:ne,pauseAutosave:oe,markClearInProgress:w,isAutosaveSuppressed:Y,isClearInProgress:A,isRestoring:V,withRestoring:we,dispatchUserStateCleared:ce,dispatchModuleStateCleared:ae,ensurePersistRoot:k,readShared:F,readSharedPersist:We,writeShared:ue,updateShared:ze,clearShared:le,readDocproUi:Ue,writeDocproUi:Ye,clearDocproUi:_e,clearLegacyDocproState:Ve,readMainSession:ke,writeMainSession:Fe,clearMainSession:Se,readClcrSession:Ke,writeClcrSession:Je,clearClcrSession:Ee,readSteroidSession:Ze,writeSteroidSession:xe,clearSteroidSession:de,clearUserState:Xe,getTabId:Re,sessionLoadNotice,isIosStandalonePwa:M,patientScopedStorageType:f,TAB_WORK_KEYS:Bpp_TAB_WORK,DRAFT_KEYS:Bpp_KLUCZE});i.VildaPersistence=Ae,i.vildaPersistence=Ae})(typeof window<"u"?window:typeof globalThis<"u"?globalThis:this);
+function Je(e){return A()||Gp5()||!e||typeof e!="object"?!1:N("session",a.CLCR_SESSION,e)}function Ee(){return l("session",a.CLCR_SESSION)}function Ze(){return y("session",a.STEROID_SESSION,null)}function xe(e){return A()||Gp5()||!e||typeof e!="object"?!1:N("session",a.STEROID_SESSION,e)}function de(){return l("session",a.STEROID_SESSION)}function Xe(e){resetGrowthEditor();const t=e||{},r=t.durationMs==null?2500:t.durationMs;t.markClear!==!1&&w(r),oe(r),le({markClear:!1}),_e({includeLegacy:!0,markClear:!1});let n=null;return t.includeModuleState!==!1&&(n=ne({scope:t.moduleScope||"all",includePreferences:t.includePreferences===!0,source:t.source||"adapter.clearUserState",dispatchEvent:!1})),t.includeSessions!==!1&&(Se(),Ee(),de()),t.dispatchEvent!==!1&&ce({source:t.source||"adapter.clearUserState",includeSessions:t.includeSessions!==!1,includeModuleState:t.includeModuleState!==!1,moduleScope:t.moduleScope||"all",includePreferences:t.includePreferences===!0,moduleRemovedKeys:n&&n.removedKeys?n.removedKeys:[],durationMs:r}),!0}const fe="__vilda_e5_migration_v1__";function Ie(){try{const e=T("local"),t=i.sessionStorage;if(!e||!t)return{migrated:0,skipped:0,alreadyDone:!1};try{if(e.getItem(fe))return{migrated:0,skipped:0,alreadyDone:!0}}catch(c){}let r=0,n=0;const o=P+"l:";Object.keys(I).forEach(function(c){const u=I[c];if(!u||u.storage!=="local-persistent"&&u.storage!=="cloud-synced")return;const E=o+c;let S=null;try{S=t.getItem(E)}catch(d){}if(S==null)return;let L=null;try{L=e.getItem(c)}catch(d){}if(L!=null){n++;try{t.removeItem(E)}catch(d){}return}try{e.setItem(c,S);try{t.removeItem(E)}catch(d){}r++}catch{n++}});try{e.setItem(fe,"1")}catch(c){}return r>0&&O("Migracja E5 uko\u0144czona: "+r+" kluczy ephemeral \u2192 localStorage"+(n>0?" (pomini\u0119to "+n+" z powodu konfliktu)":""),null,{migrated:r,skipped:n}),{migrated:r,skipped:n,alreadyDone:!1}}catch(e){return O("B\u0142\u0105d migracji E5 (legacy ephemeral preferences)",e,null),{migrated:0,skipped:0,error:!0}}}(function(){Ie()})();const Ae=Object.freeze({__vildaPersistenceAdapter:!0,version:K,KEYS:a,MODULE_KEYS:s,MODULE_KEY_META:I,PERSIST_KEY:_,setEphemeralMode:pe,isEphemeralMode:ye,setCloudOnlyMode:Ne,isCloudOnlyMode:Le,isMemoryPersistenceActive:R,purgeEphemeralData:v,getStorage:B,safeParse:X,safeStringify:j,cloneJSON:Ce,readRaw:G,writeRaw:b,readJSON:y,writeJSON:N,removeKey:l,normalizeModuleKey:p,readModuleRaw:q,writeModuleRaw:ee,readModuleJSON:te,writeModuleJSON:re,removeModuleKey:Be,readPreferenceRaw:z,writePreferenceRaw:U,readPreferenceJSON:ge,writePreferenceJSON:he,readBooleanPreference:He,writeBooleanPreference:Pe,readNumberPreference:ve,writeNumberPreference:Me,onPreferenceWrite:me,applyPreferenceFromCloud:De,migrateLegacyEphemeralPreferences:Ie,clearModuleState:ne,pauseAutosave:oe,markClearInProgress:w,isAutosaveSuppressed:Y,isClearInProgress:A,isRestoring:V,withRestoring:we,dispatchUserStateCleared:ce,dispatchModuleStateCleared:ae,ensurePersistRoot:k,readShared:F,readSharedPersist:We,writeShared:ue,updateShared:ze,clearShared:le,readDocproUi:Ue,writeDocproUi:Ye,clearDocproUi:_e,clearLegacyDocproState:Ve,isGrowthSessionBlocked,growthGeneration:()=>growthGeneration,readMainSession:ke,writeMainSession:Fe,clearMainSession:Se,readClcrSession:Ke,writeClcrSession:Je,clearClcrSession:Ee,readSteroidSession:Ze,writeSteroidSession:xe,clearSteroidSession:de,clearUserState:Xe,getTabId:Re,sessionLoadNotice,isIosStandalonePwa:M,patientScopedStorageType:f,TAB_WORK_KEYS:Bpp_TAB_WORK,DRAFT_KEYS:Bpp_KLUCZE});i.VildaPersistence=Ae,i.vildaPersistence=Ae})(typeof window<"u"?window:typeof globalThis<"u"?globalThis:this);

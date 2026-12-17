@@ -300,6 +300,10 @@
     const conflict = header.querySelector('[data-visit-conflict]');
     conflict.hidden = !status.visitConflict || !!historyView;
     conflict.disabled = busy;
+    const growth = header.querySelector('[data-review-growth]');
+    growth.hidden = !!historyView || !w.VildaHomeEncounter.growthReviewPending?.(target);
+    growth.disabled = busy || !!status.visitConflict;
+    growth.textContent = draft ? 'Sprawdź pomiary' : 'Edytuj i sprawdź pomiary';
     const reason = draft && w.VildaHomeEncounter.manualSaveReason?.(target);
     // P-ZAKONCZ-AKTYWNY (owner's decision B, 2026-12-13): during a save of this open visit (the Karta GH after a point,
     // „Zapisz zmiany”) „Zakończ wizytę” stays active; the click waits for that save and ends the visit. Other work keeps it off.
@@ -882,6 +886,118 @@
   }
   // Header actions shared with the Karta GH block (P-GH-DO-KARTY etap 4a, rata 2: links „Nowa wizyta” and „Edytuj wizytę
   // z …” in a read-only visit). The header keeps its behaviour: edit opens Analysis, start keeps the overview.
+  // Only the compatibility reader sees the previous format. This dialog
+  // receives clinical values and candidate indexes for one pinned revision.
+  async function reviewGrowth(id) {
+    const encounter = w.VildaHomeEncounter;
+    if (!owns(id) || !encounter.growthReviewPending(id) || d.getElementById('gbGrowthReview')) return;
+    if (encounter.state(id).mode === 'browse' && !await editDisplayed(id)) return;
+    if (!owns(id) || !encounter.growthReviewPending(id)) return;
+    const dialog = d.createElement('dialog');
+    dialog.id = 'gbGrowthReview';
+    dialog.setAttribute('aria-labelledby','gbGrowthHeading');
+    const make = (tag,text,parent=dialog) => {
+      const el = d.createElement(tag);
+      if (text) el.textContent = text;
+      parent.appendChild(el);
+      return el;
+    };
+    make('h2','Sprawdź wcześniejsze pomiary').id = 'gbGrowthHeading';
+    make('p','Historia jest niepełna. Obliczenia wymagające pełnej historii są wstrzymane. Oryginał pozostanie w archiwum.');
+    const content = make('div'), status = make('p','Wczytywanie pomiarów…');
+    status.setAttribute('role','status');
+    const actions = make('div');
+    actions.className = 'gb-growth-actions';
+    const cancel = make('button','Rozstrzygnę później',actions);
+    const commit = make('button','Zatwierdź pomiary',actions);
+    commit.disabled = true;
+    let writing = false;
+    const inScreen = capturePatientScreen(id);
+    const visible = () => dialog.open && inScreen() && owns(id) && !selecting && !historyView;
+    const close = () => { if (dialog.open) dialog.close(); dialog.remove(); };
+    const check = () => { if (!visible() || !access()) close(); };
+    const events = ['vilda:session-changed','vilda:user-state-cleared','vildaProAccessChanged','vilda:auth-hidden'];
+    cancel.onclick = close;
+    dialog.oncancel = event => { if (writing) event.preventDefault(); };
+    dialog.onclose = () => {
+      events.forEach(name => d.removeEventListener(name,check));
+      dialog.remove();
+    };
+    d.body.appendChild(dialog);
+    dialog.showModal();
+    events.forEach(name => d.addEventListener(name,check));
+    const describe = row => {
+      if (!row) return 'Niepełny pomiar. Sprawdź dane źródłowe.';
+      const age = Math.floor(row.ageMonths / 12), m = row.ageMonths % 12;
+      return [row.dateISO ? row.dateISO.split('-').reverse().join('.') : 'Bez daty',
+        (age ? age + (age === 1 ? ' rok ' : age < 5 ? ' lata ' : ' lat ') : '') + m + ' mies.',
+        Number.isFinite(row.height) && row.height.toLocaleString('pl-PL') + ' cm',
+        Number.isFinite(row.weight) && row.weight.toLocaleString('pl-PL') + ' kg'].filter(Boolean).join(' · ');
+    };
+    try {
+      const review = await encounter.prepareGrowthReview(id,visible);
+      if (!visible()) return close();
+      const choices = new Map();
+      status.textContent = '';
+      review.items.forEach((item,index) => {
+        const group = make('fieldset','',content);
+        make('legend','Pomiar ' + (index+1) + ' z ' + review.items.length,group);
+        make('p','Dawny zapis podstawowy · ' + describe(item.source),group);
+        const option = (text,action,targetIndex=null) => {
+          const label = make('label','',group);
+          const radio = make('input','',label);
+          radio.type = 'radio';
+          radio.name = 'gb-review-' + index;
+          make('span',text,label);
+          radio.onchange = () => {
+            choices.set(index,{action,target:targetIndex});
+            commit.disabled = choices.size !== review.items.length;
+          };
+        };
+        for (const candidate of item.candidates) {
+          make('p','PRO · ' + describe(candidate.point),group);
+          if (!item.protected) option(candidate.same ? 'To jeden pomiar' : 'Zachowaj tę wersję PRO',
+            candidate.same ? 'one' : 'keep',candidate.index);
+        }
+        if (item.protected) {
+          make('p','Ten wpis wymaga sprawdzenia w danych źródłowych lub w leczeniu GH. Nie można go automatycznie przenieść.',group);
+        } else if (item.candidates.length) {
+          option(item.candidates.length === 1 ? 'To dwa pomiary' : 'Dodaj jako odrębny pomiar','both');
+        } else option('Przenieś pomiar do PRO','import');
+        if (item.protected || !item.candidates.length) option('Pozostaw tylko w archiwum','archive');
+      });
+      commit.onclick = async () => {
+        if (writing || choices.size !== review.items.length) return;
+        writing = true;
+        commit.disabled = cancel.disabled = true;
+        content.inert = true;
+        status.textContent = 'Zapisywanie decyzji…';
+        try {
+          const applied = await review.submit(review.items.map((_,k) => choices.get(k)));
+          close();
+          if (!owns(id)) return;
+          if (!applied) {
+            showMessage('Pomiary zapisano. Otwórz aktualną wersję w Historii wizyt, aby odświeżyć formularz.');
+            return;
+          }
+          d.dispatchEvent(new w.CustomEvent('vilda:measurement-changed',{detail:{patientId:id,action:'review'}}));
+          if (screen === 'overview') { detach(true); showOverview('timeline'); }
+          w.VildaHomeWorkspace.refresh();
+          schedule();
+        } catch (error) {
+          if (!visible()) return close();
+          status.textContent = error?.message || 'Nie udało się potwierdzić wersji pomiarów. Wczytaj ponownie wizytę.';
+          writing = false;
+          content.inert = false;
+          cancel.disabled = false;
+          commit.disabled = !review.current();
+        }
+      };
+    } catch (error) {
+      if (!visible()) return close();
+      status.textContent = error?.message || 'Nie udało się wczytać pomiarów. Sprawdź aktualność zapisu wizyty.';
+    }
+  }
   async function editDisplayed(id, after) {
     const expected = displayedVisit;
     setVisitMenu(false, true);
@@ -1507,6 +1623,7 @@
       '<div class="gb-person-line"><div class="gb-identity"><h1></h1><div class="gb-visit-summary"><span class="gb-identity-meta" hidden></span>' +
       '<div class="gb-visit-context" hidden><span class="gb-visit-source"><span data-state-label></span> <time></time></span>' +
       '<button type="button" data-visit-conflict hidden>Konflikt korekt · Porównaj</button>' +
+      '<button type="button" data-review-growth hidden>Sprawdź pomiary</button>' +
       '<span class="gb-readonly-badge" hidden><span>Tylko odczyt</span></span></div></div></div>' +
       '<div class="gb-patient-nav"><div class="gb-patient-tabs" role="tablist" aria-label="Karta pacjenta"></div></div></div></div>' +
       '<div id="gbRapidHeader" hidden><h1 id="gbRapidTitle">Analiza</h1></div>' +
@@ -1572,6 +1689,8 @@
       if (visit.visitConflict && !visit.busy) w.VildaHomeEncounter.history(target, patientName(), visit.visitId);
     };
     header.querySelector('[data-edit-visit]').onclick = () => { editDisplayed(target); };
+    header.querySelector('[data-review-growth]').onclick = () => reviewGrowth(target);
+    w.VildaVault?.onLock?.(() => d.getElementById('gbGrowthReview')?.close());
     const visitActions = header.querySelector('.gb-visit-actions'), toggle = visitActions.querySelector('[data-visit-actions]');
     toggle.onclick = () => {
       const open = toggle.getAttribute('aria-expanded') !== 'true';

@@ -496,6 +496,7 @@ function oknoFormularza(korzenStanu) {
   });
   ['name', 'age', 'ageMonths', 'weight', 'height', 'sex', 'advBoneAge', 'advMotherHeight', 'advFatherHeight'].forEach((id) => { pola[id] = pole(id); });
   const win = {
+    VildaGrowthMode: { free: () => true, pro: () => false, pending: () => false },
     localStorage: magazyn(), sessionStorage: magazyn(),
     setTimeout: setTimeout.bind(globalThis), clearTimeout: clearTimeout.bind(globalThis),
     requestAnimationFrame: (f) => setTimeout(f, 0),

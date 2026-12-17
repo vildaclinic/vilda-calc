@@ -280,6 +280,8 @@ describe('Wiek kostny — czyste odczyty, siatka i zgodność dawnych danych', (
       ghTherapyPoints: [{ ageYears: 10, ageMonths: 7, boneAge: 9, dateISO: '2026-05-15' }],
     };
     const before = copy(original);
+    expect(env.api.readPayload({...original, ghTherapyPoints: []}).last).toMatchObject({years: 9, atAgeMonths: 123});
+    expect(env.api.readPayload({growthBasic: original.growthBasic}).last).toBeNull();
     expect(env.api.readPayload(original)).toEqual(context(null, {
       years: 9, atAgeMonths: 127, dateISO: '2026-05-15', source: 'history',
     }));

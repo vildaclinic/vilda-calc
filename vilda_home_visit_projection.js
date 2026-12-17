@@ -186,7 +186,7 @@
 
   function earlierMeasurements(row, rows, ageMonths) {
     const payload = row.payload;
-    const recorded = payload.advanced?.data?.measurements ?? payload.growthBasic?.data?.measurements;
+    const recorded = payload.advanced?.data?.measurements;
     if (Array.isArray(recorded)) {
       // An explicit empty history is part of the record too. The native working
       // history stores ageMonths as total months, or ageYears for older rows.
@@ -217,6 +217,7 @@
       return false;
     }
     const payload = row.payload || {}, user = payload.user || {};
+    if (payload?.growthHistoryReviewRequired === true) return unavailable('Historia wzrastania wymaga sprawdzenia.');
     const selected = row.metrics ? row : project(row);
     const source = reference(payload);
     if (selected.ageMonths !== null && selected.ageMonths >= 216) return unavailable('Siatki centylowe są dostępne dla wizyt pediatrycznych.');

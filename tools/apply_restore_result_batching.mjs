@@ -125,6 +125,43 @@ const patches = [
 const currentCheckVariants = new Map(
 [
   [
+    "Scope shared restore including synchronous finalizers",
+    {
+      file: "vilda_persist_runtime.js",
+      anchor: `function Ye(){
+  const html = window.VildaHtml;
+  return html && typeof html.withResultRefreshBatch === "function"
+    ? html.withResultRefreshBatch(restoreSharedStateImmediately)
+    : restoreSharedStateImmediately();
+}
+
+// Do not consume a shared draft before its account and plan are known.`
+    }
+  ],
+  [
+    "Basic presentation helper with legacy immediate fallback",
+    {
+      file: "growth-basic-module.js",
+      anchor: `function refreshBasicResult(callback, element) {
+  const render = callback;
+  callback = () => { if (isCurrent()) render(); };
+  const html = window.VildaHtml;
+  return html && typeof html.refreshResult === "function"
+    ? html.refreshResult("basic-growth-result", callback, element)
+    : callback();
+}
+function z(){
+  const e=l("basicGrowthResults");`
+    }
+  ],
+  [
+    "Basic pulse belongs to rendered result; cross-sync remains immediate",
+    {
+      file: "growth-basic-module.js",
+      anchor: 'else e.style.borderColor="var(--primary)"}},e);Z()}'
+    }
+  ],
+  [
     "Explicit session clear cancels a deferred startup restore",
     {
       "file": "vilda_data_import_export.js",
@@ -189,6 +226,23 @@ const fileRestorePresentationChanges = [
   }`, '  if(result===true&&explicit)settleInitialMainSessionRestore(true,"superseded-load");'],
 ];
 function sourceForCurrentAnchor(source, label) {
+  // Account-plan gates run before the clinical projection and authorize
+  // resuming the same operation. Compare their complete, unique additions.
+  const planChanges = {
+    'Scope only main-session apply; normal loads retain immediate presentation': [
+      ['function Ft(e,t){preflightPatientClinicalFormat(e);\n  if(growthPending())return false;',
+        'function Ft(e,t){preflightPatientClinicalFormat(e);'],
+      ['e=currentClcrForSessionRestore(activeGrowthPayload(e),t);','e=currentClcrForSessionRestore(e,t);'],
+    ],
+    'Readable narrowly scoped owner/auth restoration barrier': [
+      ['    if(vault&&r.VildaGrowthMode?.pending())return { patientId, vault };\n',''],
+      ['    listen(doc, "vilda:growth-mode-changed", requestResume);\n',''],
+      ['    i=activeGrowthPayload(n.readMainSession());','    i=n.readMainSession();'],
+    ],
+  }[label];
+  if (planChanges?.every(([addition]) => source.split(addition).length === 2)) {
+    for (const [added, original] of planChanges) source = source.replace(added, original);
+  }
   if (label !== 'Scope only main-session apply; normal loads retain immediate presentation'
       || !fileRestorePresentationChanges.every(([added]) => source.split(added).length === 2)) return source;
   return fileRestorePresentationChanges.reduce((result, [added, original]) => result.replace(added, original), source);

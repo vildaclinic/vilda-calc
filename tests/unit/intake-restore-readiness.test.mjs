@@ -227,7 +227,7 @@ describe('actual shared-restore finalizer boundary', () => {
     visit(parse(source, { ecmaVersion: 'latest' })); candidates.sort((a, b) => (a.end - a.start) - (b.end - b.start));
     return source.slice(candidates[0].start, candidates[0].end);
   }
-  it.each([false, true])('arms before native pairing and finishes before scheduling persistence, pairing failure=%s', failure => {
+  it.each([[false, false], [true, false], [false, true], [true, true]])('arms before native pairing and finishes before scheduling persistence, pairing failure=%s, Free=%s', (failure, free) => {
     const order = [], token = {}, win = {
       vildaBeginIntakeRestoreCalculation: () => { order.push('begin'); return token; },
       vildaEnsureAdvancedIntakePairing: () => { order.push('pair'); if (failure) throw new Error('pair failed'); },
@@ -235,8 +235,8 @@ describe('actual shared-restore finalizer boundary', () => {
       vildaFinishIntakeRestoreCalculation: (actual, failed) => { expect(actual).toBe(token); expect(failed).toBe(failure); order.push('finish'); },
       vildaPersistScheduleSave: () => order.push('persist'),
     };
-    new Function('window', `return (${finalizerSource()})();`)(win);
-    expect(order).toEqual(['begin', 'pair', 'reconcile', 'basic', 'finish', 'persist']);
+    new Function('window', 'Pp_free', `return (${finalizerSource()})();`)(win, () => free);
+    expect(order).toEqual(['begin', 'pair', 'reconcile', ...(free ? ['basic'] : []), 'finish', 'persist']);
   });
 });
 

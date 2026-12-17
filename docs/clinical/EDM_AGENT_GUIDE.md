@@ -219,6 +219,19 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     podmieniła bieżących obliczeń na obliczenia dla innej siatki lub pomiaru.
     Odczyt dawnej wizyty nie zmienia jej treści ani wersji w sejfie.
 
+33. **Pomiary historyczne w PRO (decyzja właściciela z 2026-12-17).**
+    Podstawowe obliczenia wzrostowe są dostępne wyłącznie w Free. Formularz,
+    zapisy i obliczenia PRO korzystają z własnej historii pomiarów. Wariant
+    z ikoną kalendarza przy wieku pozwala podać opcjonalny dzień badania.
+    Trwały identyfikator pomiaru działa też bez daty. Poprawne wpisy, w tym
+    rozpoznane kopie techniczne, nie wymagają potwierdzania przez lekarza.
+    Reguły identyfikacji opisuje P-PRO-HISTORY w ALGORITHMS.md. Dawne zapisy o niepewnym
+    powiązaniu wymagają decyzji w otwartej wizycie. Przechowuj zaszyfrowany
+    oryginał i zapis decyzji razem z wersją, identyfikatorem konta i czasem
+    systemowym. Porównanie ani odroczenie decyzji nie zmieniają kartoteki.
+    Zakres tej ochrony obejmuje przejście ze starszego formatu historii.
+    Pozostałe ograniczenia R-04, R-06 i R-14 mają nadal zastosowanie.
+
 ## 3. Reguły do brania pod uwagę
 
 Skrót najważniejszych przepisów. „Rozporządzenie” to rozporządzenie MZ w sprawie rodzajów, zakresu i wzorów

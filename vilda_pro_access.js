@@ -5,7 +5,7 @@
 const PUBLIC_KEY='BFkDQ-cH4kk9SpimL-fwKWyIWKg7vXxtatuDe2TmkP4X80ufE3cp721pVEmKj00f0nnTcOLN7XKyruWaXbrExlQ';
 const tokenPrefix='vilda-pro-token-v1:';
 let owner=null, confirmed=null, checking=null, denied=null, fetching=null, timer=null, lastFetch=0, lastDisplay='free';
-let publicKey=null, cryptoReady;
+let publicKey=null, cryptoReady, refreshGrowth;
 function session(){
   try { const vault=r.VildaVault;return vault?.isUnlocked()===true && vault.getCurrentUser()?.userId || null; } catch { return null; }
 }
@@ -174,7 +174,7 @@ function guardView(element,{isCurrent,onInvalid,onResume}){
 }
 function emit(){
   finishRenewal();
-  const state=display();if(state===lastDisplay)return;
+  const state=display();if(state===lastDisplay){refreshGrowth?.();return;}
   lastDisplay=state;
   try{r.document.dispatchEvent(new CustomEvent('vildaProAccessChanged',{detail:{state,plan:state==='pro'?'pro':null,validUntil:state==='pro'?new Date(confirmed.until).toISOString():null}}));}catch{}
 }
@@ -268,6 +268,7 @@ function ensureEntitled(expectedSlot){
       }
     })();
     if(renewing)notifyRenewal();
+    else refreshGrowth?.();
   }
   return task.done.then(ok=>ok && T() && (expectedSlot==null || expectedSlot===confirmed.slot));
 }
@@ -442,4 +443,144 @@ try{
   r.document?.addEventListener?.('vilda:session-changed',sessionChanged);r.setInterval?.(()=>schedule(0),1200000);
 }catch{}
 ensureEntitled();schedule(1500);
+refreshGrowth = installGrowthMode(r, () => confirmed?.until);
+
+// A results preference never selects the owner of the growth history. Start
+// and standalone calculators use the same local proof, including offline.
+function installGrowthMode(w, expires) {
+  'use strict';
+  const doc = w.document;
+  if (!doc || w.VildaGrowthMode) return;
+  const guest = {};
+  let selected = 'pending', owner = null, view = null, previous = null;
+  let expiryTimer = null;
+
+  function account() {
+    try {
+      if (!w.VildaAuthUI?.isBootReady?.()) return null;
+      const vault = w.VildaVault;
+      if (!vault?.isUnlocked?.()) return w.VildaAuthUI.isGuestMode?.() === true ? guest : null;
+      const user = vault.getCurrentUser()?.userId;
+      if (!user) return null;
+      if (owner?.vault === vault && owner.user === user &&
+          (!owner.scope || vault.assertSyncOperationSession(owner.scope) === true)) return owner;
+      return {vault, user, scope: vault.captureSyncOperationSession?.()};
+    } catch { return null; }
+  }
+
+  function plan(who) {
+    if (!who) return 'pending';
+    if (who === guest) return 'free';
+    const access = w.VildaProAccess;
+    try {
+      if (access?.isRenewing?.()) return 'pending';
+      if (access?.hasAccess?.() === true) return 'pro';
+      return access?.getDisplayState?.() === 'free' ? 'free' : 'pending';
+    } catch { return 'pending'; }
+  }
+
+  function mode() {
+    const who = account();
+    if (!who || who !== owner || selected !== plan(who)) return 'pending';
+    return selected;
+  }
+
+  function notify() {
+    if (previous?.mode === selected && previous.owner === owner) return;
+    previous = {mode: selected, owner};
+    if (typeof CustomEvent !== 'undefined') {
+      doc.dispatchEvent?.(new CustomEvent('vilda:growth-mode-changed', {detail: {mode: selected}}));
+    }
+  }
+
+  function unmount() {
+    const old = view;
+    view = null;
+    if (!old) return;
+    old.abort.abort();
+    if (!old.paused) old.form?.remove();
+    old.script.remove();
+  }
+
+  function mount(marker) {
+    const src = marker.dataset.src;
+    if (!/^growth-basic-module\.js\?v=\d+$/.test(src)) return;
+    const script = doc.createElement('script');
+    const item = view = {script, abort: new AbortController()};
+    // A delayed script from another account cannot initialize this form.
+    script.mountVildaFree = start => {
+      if (item !== view) return;
+      if (account() !== owner || plan(owner) !== 'free') {
+        unmount();
+        refresh();
+        return;
+      }
+      const form = marker.content.firstElementChild.cloneNode(true);
+      marker.after(form);
+      item.form = form;
+      selected = 'free';
+      try {
+        start(() => view === item && mode() === 'free', item.abort.signal);
+      } catch (error) {
+        selected = 'pending';
+        unmount();
+        throw error;
+      }
+      if (item === view) notify();
+    };
+    script.onerror = () => {
+      if (item !== view) return;
+      unmount();
+      w.VildaDymek?.pokaz?.('Nie udało się otworzyć obliczeń wzrostowych. Odśwież stronę.', {ton: 'blad'});
+    };
+    script.src = src;
+    doc.head.appendChild(script);
+  }
+
+  function refresh() {
+    const who = account(), next = plan(who);
+    if (owner !== who || next === 'pro') {
+      selected = 'pending';
+      unmount();
+    }
+    owner = who;
+    // Pending checks must not discard an existing Free draft. Its event
+    // callbacks also re-check mode and ownership before touching any data.
+    const marker = next === 'free' && doc.getElementById?.('vildaGrowthFree');
+    if (next === 'pending' && view && !view.form) unmount();
+    if (next === 'pending' && view?.form && !view.paused) {
+      view.form.remove();
+      view.paused = true;
+    } else if (marker && view?.paused) {
+      marker.after(view.form);
+      view.paused = false;
+    }
+    selected = marker && !view?.form ? 'pending' : next;
+    if (marker && !view) mount(marker);
+    notify();
+    if (expiryTimer) w.clearTimeout(expiryTimer);
+    expiryTimer = null;
+    const until = expires();
+    if (who && next === 'pro' && until > Date.now()) {
+      expiryTimer = w.setTimeout(refresh, Math.min(2147483647, until - Date.now() + 1));
+    }
+  }
+
+  w.VildaGrowthMode = Object.freeze({
+    free: () => mode() === 'free',
+    pro: () => mode() === 'pro',
+    pending: () => mode() === 'pending',
+  });
+  for (const name of ['vilda:auth-boot-settled', 'vilda:auth-hidden', 'vilda:auth-loaded',
+    'vilda:guest-mode-changed', 'vilda:session-changed', 'vildaProAccessChanged', 'vildaProRenewalChanged']) {
+    doc.addEventListener?.(name, refresh);
+  }
+  w.addEventListener?.('pageshow', refresh);
+  w.addEventListener?.('focus', refresh);
+  w.addEventListener?.('online', refresh);
+  w.VildaVault?.onLock?.(refresh);
+  w.VildaVault?.onUnlock?.(() => Promise.resolve().then(refresh));
+  refresh();
+  return refresh;
+}
 })(typeof window!=='undefined'?window:this);

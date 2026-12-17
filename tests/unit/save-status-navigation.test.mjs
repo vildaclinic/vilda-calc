@@ -20,13 +20,14 @@ function fictionalPayload() {
   };
 }
 
-function environment({ initial = fictionalPayload(), legacyReference } = {}) {
+function environment({ initial = fictionalPayload(), legacyReference, free = false } = {}) {
   const storage = new Map([['vildaCurrentPatientId', PATIENT]]);
   const listeners = {};
   let payload = clone(initial);
   let sequence = 1;
   if (legacyReference) storage.set('vilda-save-ref-v1', JSON.stringify(legacyReference));
   const win = {
+    VildaGrowthMode: {free: () => free},
     setTimeout, clearTimeout, setInterval, clearInterval,
     console: { debug() {} }, addEventListener() {},
     document: {
@@ -74,7 +75,6 @@ function environment({ initial = fictionalPayload(), legacyReference } = {}) {
 function calculatedIntake(payload) {
   payload.intake.history = [
     { ...clone(ADVANCED), ageYears: 7 },
-    { ...clone(BASIC), ageYears: 9 },
     { ageMonths: 156, ageYears: 13, height: 158, weight: 46 },
   ];
   payload.intake.estKcalPerDay = 2362;
@@ -152,7 +152,7 @@ describe('P-CHIP-NAWIGACJA — porównanie wejść po odtworzeniu', () => {
   });
 
   it.each(['advanced', 'growthBasic'])('po rzeczywistym zapisie %s odróżnia kopię bieżącego pomiaru od edycji', section => {
-    const env = environment();
+    const env = environment({ free: section === 'growthBasic' });
     const row = {ageMonths: 156, ageYears: 13, height: 158, weight: 46, domIndex: 1,
       arrowComment: '', arrowEnabled: false, boneAgeYears: null, ghId: null, ghSync: false};
     env.payload[section].data.measurements.push(row);
@@ -169,14 +169,14 @@ describe('P-CHIP-NAWIGACJA — porównanie wejść po odtworzeniu', () => {
   it.each(['advanced', 'growthBasic'])('usunięcie z %s nie ginie za wyliczoną kopią intake', section => {
     const initial = fictionalPayload();
     calculatedIntake(initial);
-    const env = environment({ initial });
+    const env = environment({ initial, free: section === 'growthBasic' });
     env.payload[section].data.measurements = [];
     env.compare();
     expect(env.indicator.getState()).toBe('dirty');
   });
 
   it.each(['advanced', 'growthBasic'])('edycja historii %s nadal jest wykrywana', section => {
-    const env = environment();
+    const env = environment({ free: section === 'growthBasic' });
     env.payload[section].data.measurements[0].weight += 1;
     env.compare();
     expect(env.indicator.getState()).toBe('dirty');
@@ -225,7 +225,6 @@ describe('P-CHIP-NAWIGACJA — zakończenie wyboru „Nowy pomiar”', () => {
   function archivePreviousMeasurement(env) {
     const archived = { ageMonths: 156, height: 158, weight: 46 };
     env.payload.advanced.data.measurements.push(clone(archived));
-    env.payload.growthBasic.data.measurements.push(clone(archived));
     env.payload.user.height = null;
     env.payload.user.weight = null;
   }

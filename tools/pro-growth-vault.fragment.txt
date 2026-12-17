@@ -1,0 +1,184 @@
+// The conversion boundary is private. The clinical API never returns the
+// recovery log, even on a different plan. A projection still identifies the
+// complete revision (including unresolved branches) until the caller edits it.
+const GrowthRaw = Symbol('growth archive');
+const GrowthProofs = new WeakMap(), GrowthReviews = new WeakMap(), GrowthDecisions = new WeakMap();
+function GrowthClinical(payload) {
+  if (!payload || typeof payload !== 'object') return payload;
+  const data = payload._visitCorrection;
+  const project = !MeasurementUseBasic() || !!data?.growth;
+  if (!project) return payload;
+  let active = v.VildaGrowthHistory.clinical(payload);
+  if (data) {
+    const {growth, ...correction} = data;
+    const branch = item => ({...item,payload:v.VildaGrowthHistory.clinical(item.payload)});
+    active = {...active};
+    if (!data.ancestors.length && !data.alternatives.length && !data.history.length) delete active._visitCorrection;
+    else active._visitCorrection = {...correction,alternatives:data.alternatives.map(branch),history:data.history.map(branch)};
+  }
+  if (active !== payload) {
+    // Don't retain the source or the account key with a displayed object.
+    GrowthProofs.set(active, {view:JSON.stringify(active),digest:CareMvpValueDigest(payload).catch(() => null)});
+  }
+  return active;
+}
+async function GrowthDigest(payload, check) {
+  const proof = GrowthProofs.get(payload);
+  if (!proof || proof.view !== JSON.stringify(payload)) return CareMvpValueDigest(payload,check);
+  const digest = await proof.digest;
+  if (check) check();
+  if (!digest) throw VisitChanged();
+  return digest;
+}
+function GrowthTables() {
+  return MeasurementUseBasic() ? ['advanced','growthBasic'] : ['advanced'];
+}
+function GrowthReviewRequired() {
+  return Object.assign(new Error('W Historii wybierz „Sprawdź pomiary” i rozstrzygnij wcześniejsze wpisy.'),
+    {code:'GROWTH_REVIEW_REQUIRED'});
+}
+function GrowthCheck(mode) {
+  if (mode === 'pending' || MeasurementMode() !== mode) throw VisitChanged();
+}
+function GrowthAssertClean(payload) {
+  if (payload?.growthHistoryReviewRequired) throw GrowthReviewRequired();
+  if (v.VildaGrowthHistory.hasLegacy(payload)) {
+    throw Object.assign(new Error('Wczytaj ponownie dane wizyty. Formularz zawiera dane kalkulatora podstawowego.'),
+      {code:'GROWTH_INCOMPATIBLE_FORM'});
+  }
+  if (payload?.advanced?.data?.measurements?.length > 256)
+    throw new Error('Zapis przekracza limit 256 pomiarów w jednej wizycie. Nie zmieniono danych.');
+}
+function GrowthNew(payload, mode, fromFile) {
+  GrowthCheck(mode);
+  if (mode !== 'pro' || fromFile && v.VildaGrowthHistory.hasLegacy(payload)) return payload;
+  GrowthAssertClean(payload);
+  return {...payload,_visitCorrection:{version:1,ancestors:[],alternatives:[],history:[],
+    growth:{version:1,originals:[]}}};
+}
+
+// One AEAD record and one existing compare-and-swap. Store the recovery log
+// beside the active payload. Old readers reject the outer visit version before
+// editing. The authenticated sync/backup format uses a versioned correction
+// extension, which old readers likewise reject via their exact-key check.
+function GrowthSeal(ctx, patientId, snapshotId, plain, capture) {
+  if (!plain?._visitCorrection?.growth) return ctx.sealSnapshot(patientId,snapshotId,plain,capture);
+  VisitCorrectionValidate(plain);
+  const {_visitCorrection:{growth,...lineage}, ...payload} = plain;
+  const envelope = {_proGrowthVersion:1,visit:{...plain.visit,version:2},payload,growth,lineage};
+  return ctx.sealSnapshot(patientId,snapshotId,envelope,capture ? json => capture(JSON.stringify(GrowthOpen(JSON.parse(json)))) : null);
+}
+function GrowthOpen(record) {
+  if (record?._proGrowthVersion === undefined) return record;
+  const {visit,payload,growth,lineage} = record;
+  if (record._proGrowthVersion !== 1 || visit?.version !== 2 || !growth || !lineage || !payload ||
+      payload.visit?.patientId !== visit.patientId || payload.visit?.visitId !== visit.visitId ||
+      Object.hasOwn(payload,'_visitCorrection') || Object.hasOwn(lineage,'growth')) throw PatientRecordInvalid();
+  const result = {...payload,_visitCorrection:{...lineage,growth}};
+  VisitCorrectionValidate(result);
+  return result;
+}
+function GrowthValidate(data, keys, time) {
+  if (!keys(data,['version','originals']) || data.version !== 1 || !Array.isArray(data.originals)) return false;
+  const nonempty = value => typeof value === 'string' && value.length > 0;
+  return data.originals.every(entry => {
+    const source = entry?.source;
+    return keys(entry,['source','author','atISO','choices','original']) && time(entry.atISO) && nonempty(entry.author) &&
+      keys(source,['patientId','visitId','snapshotId','revision','digest']) &&
+      [source.patientId,source.visitId,source.snapshotId].every(nonempty) &&
+      Number.isSafeInteger(source.revision) && source.revision >= 0 && /^[a-f0-9]{64}$/.test(source.digest) &&
+      entry.original && typeof entry.original === 'object' && !Array.isArray(entry.original) &&
+      (!entry.original.visit || entry.original.visit.visitId === source.visitId && entry.original.visit.patientId === source.patientId) &&
+      (entry.choices === null || Array.isArray(entry.choices) && entry.choices.length && entry.choices.every(choice =>
+        keys(choice,['action','target']) && ['one','both','import','keep','archive'].includes(choice.action) &&
+        (choice.target === null || Number.isSafeInteger(choice.target) && choice.target >= 0)));
+  });
+}
+function GrowthUnion(first, second) {
+  const a = first._visitCorrection?.growth, c = second._visitCorrection?.growth;
+  if (!a || !c) return a || c;
+  const rows = new Map();
+  for (const item of [...a.originals,...c.originals]) rows.set(Bgw_kanon(item),item);
+  return {version:1,originals:[...rows.keys()].sort().map(key => rows.get(key))};
+}
+async function GrowthCorrection(old, original, record, next, pin, expected) {
+  if (pin) return;
+  const previous = old._visitCorrection?.growth;
+  if (MeasurementMode() !== 'pro') {
+    if (previous || MeasurementMode() === 'pending') throw VisitChanged();
+    return;
+  }
+  GrowthAssertClean(next);
+  const decision = GrowthDecisions.get(expected);
+  if (!decision && v.VildaGrowthHistory.pending(old)) throw GrowthReviewRequired();
+  let growth = previous || {version:1,originals:[]};
+  if (v.VildaGrowthHistory.hasLegacy(old)) {
+    const digest = await CareMvpValueDigest(old);
+    if (decision && decision.ref.contentDigest !== digest) throw VisitChanged();
+    const source = {patientId:record.patientId,visitId:old.visit.visitId,snapshotId:record.snapshotId,revision:mt(record),digest};
+    // A concurrent pre-upgrade edit may have become the main branch. Its
+    // earlier log is already carried separately and must not be nested again.
+    let copy = original;
+    if (previous) {
+      const {growth:prior,...lineage} = original._visitCorrection;
+      copy = {...original,_visitCorrection:lineage};
+    }
+    const entry = {source,author:b,atISO:new Date().toISOString(),choices:decision?.choices || null,original:copy};
+    growth = {version:1,originals:[...growth.originals,entry]};
+  } else if (decision) throw VisitChanged();
+  next._visitCorrection.growth = growth;
+}
+
+function GrowthExpected(session, options) {
+  const check = options?.isCurrent;
+  return {isCurrent() {
+    GrowthCheck('pro');
+    return CareTplAssertNetworkSession(session) && typeof check === 'function' && check() === true;
+  }};
+}
+async function GrowthGetReview(patientId, snapshotId, options) {
+  const session = CareTplCaptureNetworkSession(), expected = GrowthExpected(session, options);
+  VisitAssertExpected(session,expected);
+  const card = await ct(patientId,ProfileRawHeaderToken,undefined,undefined,GrowthRaw);
+  VisitAssertExpected(session,expected);
+  const row = snapshotId ? card?.snapshots.find(item => item.snapshotId === snapshotId) : card?.snapshots[0];
+  if (!row?.payload || VisitTrashIdentity(row) ||
+      !Bvisit_groups(card.snapshots,patientId).some(head => head.snapshotId === row.snapshotId)) throw VisitChanged();
+  const items = v.VildaGrowthHistory.review(row.payload);
+  if (!items.length) return null;
+  const ref = Object.freeze({patientId,snapshotId:row.snapshotId,visitId:row.payload.visit.visitId,
+    revision:mt(row),contentDigest:await CareMvpValueDigest(row.payload)});
+  VisitAssertExpected(session,expected);
+  GrowthReviews.set(ref,session);
+  return {ref,items};
+}
+async function GrowthResolve(patientId, ref, choices, options) {
+  const session = GrowthReviews.get(ref);
+  if (!session || patientId !== ref.patientId || !Array.isArray(choices)) throw VisitChanged();
+  const expected = GrowthExpected(session,options);
+  VisitAssertExpected(session,expected);
+  const decisions = choices.map(item => ({action:item?.action,target:item?.target ?? null}));
+  return Bzw_podBlokada(patientId,async () => {
+    VisitAssertExpected(session,expected);
+    const originals = [];
+    const card = await ct(patientId,ProfileRawHeaderToken,undefined,row => {
+      VisitAssertExpected(session,expected);
+      originals.push(row);
+      return PatientRecordOpenSnapshot(row,patientId);
+    },GrowthRaw);
+    const row = card?.snapshots.find(item => item.snapshotId === ref.snapshotId);
+    if (!row?.payload || VisitTrashIdentity(row) || ref.visitId !== row.payload.visit.visitId ||
+        !Bvisit_groups(card.snapshots,patientId).some(head => head.snapshotId === row.snapshotId) ||
+        ref.revision !== mt(row) || ref.contentDigest !== await CareMvpValueDigest(row.payload)) throw VisitChanged();
+    VisitAssertExpected(session,expected);
+    VisitCorrectionRequireReviewed(row.payload);
+    const payload = v.VildaGrowthHistory.resolve(row.payload,decisions);
+    GrowthDecisions.set(expected,{ref,choices:decisions});
+    return Bzw_aktualizujWersje(patientId,ref.snapshotId,payload,
+      {preserveSavedAt:true,encounterCommitScope:session},{expected,originals});
+  },options);
+}
+function GrowthMergeKey(row) {
+  // Unlinked observations are not interchangeable, even on the same day.
+  return row?.uid ? 'uid:' + row.uid : Symbol();
+}

@@ -1,0 +1,196 @@
+// P-PRO-HISTORY. The only reader of legacy growth data for conversion.
+// project() is intentionally independent of review(): it never enumerates the
+// contents of a Free calculator and cannot infer a measurement from them.
+v.VildaGrowthHistory = (() => {
+  const own = (o,k) => Object.prototype.hasOwnProperty.call(o,k);
+  const record = o => !!o && typeof o === 'object' && !Array.isArray(o);
+  const basic = k => /^(?:growthBasic|basicGrowth|growthCalculations|toggleGrowthCalculations|generateCentileChartBasic)/i.test(k);
+  const groups = ['byId','byName','datasetById','radio','globals'];
+  function filter(obj, fields) {
+    if (!record(obj)) return obj;
+    const keys = Object.keys(obj);
+    if (!keys.some(basic) && !fields) return obj;
+    let changed = false;
+    const entries = [];
+    for (const key of keys) {
+      if (basic(key)) { changed = true; continue; }
+      const current = obj[key];
+      const next = fields && own(fields,key) ? fields[key](current) : current;
+      if (next !== current) changed = true;
+      entries.push([key,next]);
+    }
+    return changed ? Object.fromEntries(entries) : obj;
+  }
+  const maps = Object.fromEntries(groups.map(k => [k, item =>
+    filter(item, k === 'globals' ? {loadedComparisonData:project} : null)]));
+  function project(payload) {
+    return filter(payload, {
+      _vildaPersist: state => filter(state, maps),
+      loadedComparisonData: project
+    });
+  }
+  const clean = payload => project(payload) === payload;
+  const history = payload => payload?.advanced?.data?.measurements;
+  const id = row => typeof row?.uid === 'string' && row.uid.trim() ? row.uid : null;
+  const month = row => Number.isInteger(row?.ageMonths) ? row.ageMonths :
+    Number.isFinite(row?.ageYears) ? Math.round(row.ageYears * 12) : null;
+  const therapy = row => !!(row?.ghId || row?.ghSync);
+  const equal = (a,b) => (a.height ?? null) === (b.height ?? null) && (a.weight ?? null) === (b.weight ?? null) &&
+    month(a) === month(b) && (a.dateISO || null) === (b.dateISO || null);
+  const compatible = (a,b) => (!id(a) || !id(b) || id(a) === id(b)) &&
+    therapy(a) === therapy(b) &&
+    ['ghId','visitId','snapshotId'].every(k => !a[k] || a[k] === b[k]);
+  // Keep the previous editor's existing one-to-one day match. Never treat a
+  // shared month, a display position or a calculated date as a day match.
+  function proof(row) {
+    if (!safe(row)) return null;
+    if (row.ghId) return JSON.stringify(['gh',row.ghId]);
+    if (therapy(row) || !row.dateISO) return null;
+    return JSON.stringify(['day',row.dateISO,month(row),row.height ?? null,row.weight ?? null]);
+  }
+  function safe(row) {
+    if (!record(row) || month(row) === null || month(row) < 0 ||
+        (row.height == null && row.weight == null) ||
+        [row.height,row.weight].some(n => n != null && (!Number.isFinite(n) || n <= 0))) return false;
+    if (row.dateISO && (!/^\d{4}-\d{2}-\d{2}$/.test(row.dateISO) ||
+        !Number.isFinite(Date.parse(row.dateISO)) ||
+        new Date(row.dateISO).toISOString().slice(0,10) !== row.dateISO)) return false;
+    return true;
+  }
+  function point(row) {
+    if (!safe(row)) return null;
+    const result = {ageMonths:month(row),ageYears:month(row)/12,height:row.height ?? null,weight:row.weight ?? null};
+    if (row.dateISO) result.dateISO = row.dateISO;
+    return result;
+  }
+  // The pre-UID automatic writer produced two complete, aligned tables
+  // plus the same series in intake, a calculation fingerprint and the
+  // same recorded velocity for the confirmed current measurement. Recognise
+  // this specific form, never extrapolate from a subset of matching rows.
+  function oldAutomaticCopy(payload,advanced,source) {
+    const a = payload?.advanced?.data, b = payload?.growthBasic?.data;
+    const u = payload?.user, intake = payload?.intake?.history;
+    if (!source.length || advanced.length !== source.length || !Array.isArray(intake) ||
+        !u?.measuredAtISO || !Number.isFinite(u.age) || !Number.isFinite(u.height) || !Number.isFinite(u.weight) ||
+        !a?.calculationFingerprint || !a.name || !a.sex || !b || !a.tempo?.para ||
+        !Number.isFinite(a.tempo.cmPerYear) || JSON.stringify(a.tempo) !== JSON.stringify(b.tempo) ||
+        ['name','sex','currentHeight','currentWeight','currentAgeMonths'].some(k => a[k] !== b[k]) ||
+        a.sex !== u.sex || a.currentHeight !== u.height || a.currentWeight !== u.weight ||
+        a.currentAgeMonths !== u.age*12+(u.ageMonths||0)) return false;
+    const ages = new Set([a.currentAgeMonths]);
+    const observed = r => intake.filter(p => month(p) === month(r) && p?.height === r.height && p?.weight === r.weight).length === 1;
+    if (!observed({ageMonths:a.currentAgeMonths,height:u.height,weight:u.weight})) return false;
+    return source.every((row,i) => {
+      const peer = advanced[i];
+      if (!safe(row) || !safe(peer) || !equal(row,peer) || !compatible(row,peer) || ages.has(month(row)) ||
+          row.dateISO || row.uid || peer.uid || therapy(row) || row.visitId || row.snapshotId ||
+          peer.domIndex !== i || !observed(row)) return false;
+      ages.add(month(row));
+      return true;
+    });
+  }
+  // Only an unambiguous linked observation can be projected automatically.
+  // Age and coordinates can suggest rows for the doctor to compare, never a
+  // reason to eliminate one. Return only clinical values to the review UI.
+  function review(payload) {
+    const old = payload?.growthBasic?.data?.measurements ??
+      payload?._vildaPersist?.globals?.basicGrowthData?.measurements;
+    if (old == null) return [];
+    const source = Array.isArray(old) ? old : [null];
+    const advanced = Array.isArray(history(payload)) ? history(payload) : [];
+    if (oldAutomaticCopy(payload,advanced,source)) return [];
+    const items = [];
+    const counts = new Map(), byId = new Map(), byMonth = new Map(), dayCount = new Map(), dayMatch = new Map();
+    for (const r of source) {
+      if (id(r)) counts.set(r.uid,(counts.get(r.uid)||0)+1);
+      const key = proof(r);
+      if (key) dayCount.set(key,(dayCount.get(key)||0)+1);
+    }
+    function index(map,key,n) {
+      if (!map.has(key)) map.set(key,[]);
+      map.get(key).push(n);
+    }
+    advanced.forEach((r,n) => {
+      if (id(r)) index(byId,r.uid,n);
+      const key = proof(r);
+      if (key) index(dayMatch,key,n);
+      if (safe(r)) index(byMonth,month(r),n);
+    });
+    for (const row of source) {
+      if (row == null && Array.isArray(old) || record(row) && !therapy(row) && !id(row) &&
+          [row.height,row.weight].every(n => n == null || n === '')) continue;
+      const linked = id(row) ? byId.get(row.uid) || [] : [];
+      const other = advanced[linked[0]];
+      if (linked.length === 1 && counts.get(row.uid) === 1 && safe(row) && safe(other) &&
+          equal(row,other) && compatible(row,other)) continue;
+      const key = proof(row), exact = dayMatch.get(key);
+      if (key && dayCount.get(key) === 1 && exact?.length === 1 && !linked.length) {
+        const peer = advanced[exact[0]];
+        if (equal(row,peer) && compatible(row,peer) &&
+            (!id(row) || counts.get(row.uid) === 1) &&
+            (!id(peer) || byId.get(peer.uid)?.length === 1 && !counts.has(peer.uid))) continue;
+      }
+      const candidates = [...new Set([...linked,...(byMonth.get(month(row))||[])])]
+        .filter(n => safe(advanced[n]) && !therapy(advanced[n]))
+        .map(n => ({index:n,point:point(advanced[n]),same:equal(row,advanced[n])}));
+      const sourcePoint = point(row);
+      items.push({source:sourcePoint,candidates,protected:therapy(row) || !sourcePoint});
+    }
+    return items;
+  }
+  function pending(payload) {
+    if (!arguments.length) {
+      if (!v.VildaGrowthMode?.pro()) return false;
+      const selected = v.sessionStorage?.getItem('vildaCurrentPatientId');
+      if (selected && v.VildaHomeEncounter?.growthReviewPending?.(selected)) return true;
+      return v.VildaPersistence?.readMainSession?.()?.growthHistoryReviewRequired === true;
+    }
+    return payload?.growthHistoryReviewRequired === true || review(payload).length > 0;
+  }
+  function clinical(payload) {
+    const result = project(payload);
+    if (payload === result || !pending(payload)) return result;
+    return {...result,growthHistoryReviewRequired:true};
+  }
+  function resolve(payload,choices) {
+    const items = review(payload);
+    const fail = () => { throw Object.assign(new Error('Sprawdź ponownie wszystkie wcześniejsze pomiary.'),{code:'GROWTH_REVIEW_REQUIRED'}); };
+    if (!items.length || !Array.isArray(choices) || choices.length !== items.length) fail();
+    const next = {...project(payload)};
+    delete next.growthHistoryReviewRequired;
+    const before = history(next);
+    if (before != null && !Array.isArray(before)) fail();
+    const rows = [...(before || [])], targets = new Set();
+    const newId = () => 'm-review-' + Array.from(v.crypto.getRandomValues(new Uint8Array(16)),
+      byte => byte.toString(16).padStart(2,'0')).join('');
+    items.forEach((item,index) => {
+      const choice = choices[index];
+      if (!record(choice)) fail();
+      const {action,target} = choice;
+      if (action === 'archive') return;
+      if (item.protected) fail();
+      if (action === 'one' || action === 'keep') {
+        const selected = item.candidates.find(c => target === c.index);
+        if (!selected || (action === 'one' && !selected.same) || targets.has(target)) fail();
+        targets.add(target);
+        if (!id(rows[target])) rows[target] = {...rows[target],uid:newId()};
+      } else if (action === 'both' || action === 'import') {
+        if (action === 'both' && !item.candidates.length) fail();
+        rows.push({...item.source,uid:newId()});
+      } else fail();
+    });
+    if (rows.length) {
+      const uids = new Set();
+      for (let k=0;k<rows.length;k++) {
+        const row = rows[k];
+        if (!safe(row) || therapy(row)) continue;
+        if (!id(row)) rows[k] = {...row,uid:newId()};
+        if (uids.has(rows[k].uid)) fail();
+        uids.add(rows[k].uid);
+      }
+      next.advanced = {...next.advanced,data:{...next.advanced?.data,measurements:rows}};
+    }
+    return next;
+  }
+  return Object.freeze({project,clean,hasLegacy:payload => !clean(payload),clinical,review,pending,resolve});
+})();

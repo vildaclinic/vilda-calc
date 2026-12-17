@@ -50,7 +50,7 @@ function environment(source = record(), { patientId = PID, panel = true, load = 
   };
   const host = shell ? powloka(null, host => { host.sessionStorage = { getItem: key => storage.get(key) ?? null }; }) : null;
   const frame = host?.ramki.get(host.shell.routes.docpro.src.split('?')[0]);
-  const win = Object.assign(frame?.contentWindow || {}, { document, VildaPersistence: persistence, VildaVault: vault,
+  const win = Object.assign(frame?.contentWindow || {}, { document, VildaGrowthMode: { free: () => true, pro: () => false, pending: () => false }, VildaPersistence: persistence, VildaVault: vault,
     VildaAuthUI: { isBootReady: () => true },
     VildaDobAge: { restorePending: () => false, readISO: () => fields.get('dobInput')?.value || null },
     confirm: () => true, location: { pathname: '/docpro.html' }, setTimeout: () => 0, clearTimeout() {}, addEventListener() {}, dispatchEvent() {},

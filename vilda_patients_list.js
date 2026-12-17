@@ -118,7 +118,6 @@
     };
     const list = (value) => Array.isArray(value) ? value : [];
     list(data.advanced && data.advanced.data && data.advanced.data.measurements).forEach(historyRow);
-    list(data.growthBasic && data.growthBasic.data && data.growthBasic.data.measurements).forEach(historyRow);
     list(data.ghTherapyPoints).forEach(pointRow);
     list(data.obesityTherapyPoints).forEach(pointRow);
     const user = data.user || {};
@@ -130,7 +129,7 @@
     // perinatal counterpart. A removed or explicitly empty profile field stays empty.
     const profileBirth = profileCard?.birthWeight ?? (!Object.hasOwn(perinatal, 'birthWeightG') && positive(birth.weight));
     return {
-      measurements: heights.size >= 2,
+      measurements: heights.size >= 2 && data.growthHistoryReviewRequired !== true,
       parents: profileCard ? profileCard.parents : positive(advanced.motherHeight) && positive(advanced.fatherHeight),
       birthWeight: profileCard ? profileBirth : visitBirth
     };
@@ -231,13 +230,12 @@
     const rows = (value) => Array.isArray(value) ? value : [];
     rows(data.ghTherapyPoints).forEach((point) => { if (point) keep(therapyAge(point), measureOf(point.height)); });
     rows(data.obesityTherapyPoints).forEach((point) => { if (point) keep(therapyAge(point), measureOf(point.height)); });
-    [data.advanced && data.advanced.data && data.advanced.data.measurements, data.growthBasic && data.growthBasic.data && data.growthBasic.data.measurements]
-      .forEach((list) => rows(list).forEach((row) => {
-        if (!row) return;
-        keep(finite(row.ageMonths) !== null ? row.ageMonths : finite(row.ageYears) !== null ? row.ageYears * 12 : null, measureOf(row.height));
-      }));
+    rows(data.advanced?.data?.measurements).forEach((row) => {
+      if (!row) return;
+      keep(finite(row.ageMonths) !== null ? row.ageMonths : finite(row.ageYears) !== null ? row.ageYears * 12 : null, measureOf(row.height));
+    });
     const prior = annualPick(Array.from(earlier.values()), (item) => startAge - item.ageMonths, range);
-    if (prior) result.before = velocity(prior, { ageMonths: startAge, height: startHeight });
+    if (prior && data.growthHistoryReviewRequired !== true) result.before = velocity(prior, { ageMonths: startAge, height: startHeight });
 
     const sex = sexKey(data.user && data.user.sex);
     if (first && sex && typeof tools.sds === 'function') {

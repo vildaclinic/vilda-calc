@@ -47,6 +47,7 @@ function harness() {
     VildaHtml: { setTrustedHtml(element, html) { element.innerHTML = html; return true; }, clearHtml(element) { element.textContent = ''; return true; } },
   };
   win.window = win; win.globalThis = win;
+  win.document.currentScript = { mountVildaFree: mount => mount(() => true, new AbortController().signal) };
   new Function('window', 'document', 'globalThis', zrodlo('growth-basic-module.js'))(win, document, win);
   const rows = () => container.children.map(row => ({ ageYears: Number(row.querySelector('.bg-age-years').value),
     ageMonthsPart: Number(row.querySelector('.bg-age-months').value), height: row.querySelector('.bg-height').value, weight: row.querySelector('.bg-weight').value }));

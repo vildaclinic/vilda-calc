@@ -29,9 +29,13 @@ const resourceNames = [
   'vilda_publication_creator.js', 'inline_index_07.js',
 ];
 
-function resourcesFor(documentName) {
+function resourcesFor(documentName, includeFree = false) {
   const html = fs.readFileSync(path.join(root, documentName), 'utf8');
   const urls = [...html.matchAll(/<(?:script|link)\b[^>]*\b(?:src|href)="([^"]+)"[^>]*>/g)].map((match) => match[1]);
+  if (includeFree) {
+    const source = html.match(/<template id="vildaGrowthFree" data-src="([^"]+)"/)?.[1];
+    if (source) urls.push(source);
+  }
   return urls.filter((url) => resourceNames.includes(url.split('?')[0])).map((url) => ({
     url: '/' + url,
     sha256: createHash('sha256').update(fs.readFileSync(path.join(root, url.split('?')[0]))).digest('hex'),
@@ -241,8 +245,12 @@ test('new centile modules, annotated canvases and parent fullscreen survive a co
       'origin is really stopped, not merely an emulated cached response').toBe(true);
     const indexResources = resourcesFor('index.html');
     expect(indexResources.map((entry) => entry.url.split('?')[0].slice(1)).sort())
-      .toEqual(resourceNames.filter((name) => !['docpro_state_persist.js', 'inline_docpro_03.js'].includes(name)).sort());
+      .toEqual(resourceNames.filter((name) => !['docpro_state_persist.js', 'inline_docpro_03.js', 'growth-basic-module.js'].includes(name)).sort());
     await assertOfflineResources(page, indexResources, responses);
+    const freeResources = resourcesFor('index.html', true).filter(resource => resource.url.startsWith('/growth-basic-module.js?'));
+    expect(freeResources).toHaveLength(1);
+    expect(responses.has(freeResources[0].url)).toBe(false);
+    await expect(page.locator('#basicGrowthMeasurements')).toHaveCount(0);
     await test.step('index offline: summary B includes typed velocity SDS and 18-year prediction assessment', () => assertSummaryOffline(page, ids.a));
     await test.step('index offline: annotated panel, both charts and fullscreen', () => assertPanelAndFullscreen(page, page, ids.a));
     await test.step('index offline: sidebar documents load the native reports on demand', () => assertDocumentsOffline(page, page));
@@ -272,6 +280,12 @@ test('new centile modules, annotated canvases and parent fullscreen survive a co
     await test.step('app shell offline: fullscreen covers the parent viewport', () => assertPanelAndFullscreen(page, frame, ids.a));
     await test.step('app shell offline: documents cover the parent viewport', () => assertDocumentsOffline(page, frame));
     expect(await page.evaluate(() => new URL(navigator.serviceWorker.controller.scriptURL).pathname)).toBe('/service-worker-kalorii.js');
+    await test.step('offline: the dynamically loaded Free calculator is also available from cache', async () => {
+      await frame.evaluate(() => window.VildaProAccess.setPlan('free'));
+      await frame.waitForFunction(() => window.VildaGrowthMode.free() && typeof window.calculateBasicGrowth === 'function');
+      await expect(frame.locator('#basicGrowthMeasurements')).toBeAttached();
+      await assertOfflineResources(page, freeResources, responses);
+    });
   } finally {
     if (context) await context.close().catch(() => {});
     await server.stop();

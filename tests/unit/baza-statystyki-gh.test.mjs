@@ -19,7 +19,7 @@ const punkt = (type, lata, mies, height, extra = {}) => ({ type, ageYears: lata,
 // Dziewczynka, SNP: Włączenie w 6 lat (109,2 cm); rok wcześniej 105,0 cm.
 const ALA = {
   user: { sex: 'F' },
-  growthBasic: { data: { measurements: [{ ageMonths: 60, ageYears: 5, height: 105.0 }] } },
+  advanced: { data: { measurements: [{ ageMonths: 60, ageYears: 5, height: 105.0 }] } },
   ghTherapyPoints: [
     punkt('start', 6, 0, 109.2, { program: 'SNP', drug: 'Genotropin 12 mg' }),
     punkt('continue', 6, 6, 114.5, { program: 'SNP' }),
@@ -128,11 +128,11 @@ describe('Cała baza (ghCohort)', () => {
     const karty = {
       ala: ALA,
       bartek: BARTEK,
-      celina: { user: { sex: 'F' }, growthBasic: { data: { measurements: [{ ageMonths: 86, height: 115.5 }] } }, ghTherapyPoints: [
+      celina: { user: { sex: 'F' }, advanced: { data: { measurements: [{ ageMonths: 86, height: 115.5 }] } }, ghTherapyPoints: [
         punkt('start', 8, 0, 119.5, { program: 'SNP' }), punkt('continue', 9, 0, 128.5, { program: 'SNP' })] },
       daniel: { user: { sex: 'M' }, ghTherapyPoints: [punkt('start', 7, 0, 120, { program: 'SNP' }), punkt('continue', 7, 6, 124, { program: 'SNP' })] },
       ewa: { user: { sex: 'F' }, ghTherapyPoints: [punkt('continue', 7, 0, 120), punkt('continue', 8, 0, 127)] },
-      franek: { user: { sex: 'M' }, growthBasic: { data: { measurements: [{ ageMonths: 100, height: 130 }] } } },
+      franek: { user: { sex: 'M' }, advanced: { data: { measurements: [{ ageMonths: 100, height: 130 }] } } },
     };
     const wpisy = Object.entries(karty).map(([id, karta]) => ({ id, gh: ghPatient(karta, deps) })).filter((wpis) => wpis.gh);
     return ghCohort(wpisy);

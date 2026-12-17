@@ -108,13 +108,13 @@ describe('Kompletność jednej karty (cardCompleteness)', () => {
     expect(cardCompleteness({ user: { age: 8, ageMonths: 5, height: 130 } }).measurements).toBe(false);
     expect(cardCompleteness({
       user: { age: 8, ageMonths: 5, height: 130 },
-      growthBasic: { data: { measurements: [{ ageMonths: 89, height: 124 }, { ageMonths: 101, height: 130 }] } },
+      advanced: { data: { measurements: [{ ageMonths: 89, height: 124 }, { ageMonths: 101, height: 130 }] } },
     }).measurements, 'bieżący pomiar i wiersz historii w tym samym wieku liczą się raz').toBe(true);
     expect(cardCompleteness({
       user: { age: 8, ageMonths: 5, height: 130 },
-      growthBasic: { data: { measurements: [{ ageMonths: 101, height: 130 }] } },
+      growthBasic: { data: { measurements: [{ ageMonths: 80, height: 127 }] } },
       advanced: { data: { measurements: [{ ageMonths: 101, ageYears: 8.4, height: 130 }] } },
-    }).measurements, 'ten sam pomiar w trzech miejscach to nadal jeden pomiar').toBe(false);
+    }).measurements, 'dawna tabela Free nie jest drugim pomiarem PRO').toBe(false);
     expect(cardCompleteness({
       ghTherapyPoints: [{ type: 'start', ageYears: 7, ageMonths: 2, height: 118 }, { type: 'continue', ageYears: 8, ageMonths: 1, height: 127 }],
     }).measurements).toBe(true);
