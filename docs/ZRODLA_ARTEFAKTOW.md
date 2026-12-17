@@ -183,6 +183,7 @@ opisana w dalszej części dokumentu. Skrypt należy wykonać po przeliczeniu we
 | `f632fe0` (2026-09-29, #476 P-SW-PIERWSZA-WIZYTA) | zmiana wprost w artefakcie: bez przeładowania przy pierwszym przejęciu strony przez SW |
 | 2026-10-12, P-AKTUALIZACJA-BRAMKA | zmiana wprost w artefakcie: bramka banera aktualizacji (łatka niżej, „Łatka P-AKTUALIZACJA-BRAMKA”) |
 | 2026-12-15, P-AKTUALIZACJA-BEZ-PACJENTA | Czytelny blok w `ios26-ui.js` od `// BEGIN VILDA UPDATE WORK` do funkcji `Ze` zastępuje wcześniejszą bramkę. Przy odtwarzaniu przenieś także obsługę kliknięcia w `zn`, usuwania okienka w `Dn` i kontrolę w `reloadForServiceWorkerUpdate`. Kontrakt wspólny z powłoką, Ustawieniami i workerem opisuje `docs/ARCHITECTURE.md`. |
+| 2026-12-17, ponawianie aktualizacji | Przenieś ten sam blok wraz z odczytem wersji, stanem odmowy i potwierdzeniem po wczytaniu. W `zn` i `Dn` zachowaj pola `data-update-versions` i `data-update-explanation`, w `Dn` wywołanie `renderUpdateFeedback`, w `zn` kontrolę tożsamości workera przed zapasowym przeładowaniem. Style banera i okienka są w `Pn` i `Tt`. Sekcja w `inline_ustawienia_07.js` korzysta z `updateRetryMessage()`. Próbę dwóch kart odtwarza `tests/e2e/baner-aktualizacji-bramka.spec.mjs`. |
 
 Poniżej obie zmiany w czytelnej postaci, jako łatki względem ostatniej czytelnej wersji (`git show e5106bbf:ios26-ui.js`). Nałożone razem dają poprawny składniowo JS (`patch -p1` bez konfliktów, `node --check`).
 

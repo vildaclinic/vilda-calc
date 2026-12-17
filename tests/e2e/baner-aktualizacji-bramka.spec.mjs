@@ -21,8 +21,9 @@ async function szybkiSw(context) {
       const sw = navigator.serviceWorker;
       if (!sw || window.top !== window) return;
       const rejestruj = sw.register.bind(sw);
+      // Po aktywacji i przeładowaniu nie instaluj ponownie poprzedniego wydania.
       sw.register = (url, opcje) => (/service-worker-kalorii\.js$/.test(String(url))
-        ? rejestruj(`${swTestowy}?wersja=1.0.0-e2e`, opcje)
+        ? rejestruj(sw.controller?.scriptURL || `${swTestowy}?wersja=1.0.0-e2e`, opcje)
         : rejestruj(url, opcje));
     } catch (_) { /* pomiń */ }
   }, SW_TESTOWY);
@@ -157,4 +158,70 @@ test('„Później” chroni także przed zmianą w chwili kliknięcia i po dzie
   await Promise.all([page.waitForEvent('load', {timeout: 60_000}), refresh.click()]);
   await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.scriptURL))
     .toContain(SW_TESTOWY + '?wersja=4.0.0-e2e');
+});
+
+test('brak odpowiedzi drugiej karty wstrzymuje aktualizację bez pętli, a ponowienie potwierdza wersję tylko raz', async ({ page, context }) => {
+  test.setTimeout(150_000);
+  await zaakceptujRegulamin(context);
+  await szybkiSw(context);
+  const druga = await context.newPage();
+  // Aktywny SW dostaje odpowiedź przy ocenie gotowości. Dopiero prośba
+  // oczekującej wersji o zgodę na aktywację pozostaje bez odpowiedzi.
+  await druga.addInitScript(() => {
+    if (window !== window.top) return;
+    navigator.serviceWorker.addEventListener('message', event => {
+      if (event.data?.type === 'VILDA_UPDATE_IDLE' && event.source?.state === 'installed') {
+        window.pominietoOdpowiedz = true;
+        event.stopImmediatePropagation();
+      }
+    }, true);
+  });
+  // Lekka strona samodzielna korzysta z tego samego banera i tej samej
+  // rejestracji co Start. Obydwa dokumenty obejmuje kontrola okien SW.
+  await page.goto('/kontakt.html');
+  await expect.poll(() => maKontrolera(page), { timeout: 60_000 }).toBe(true);
+  await druga.goto('/index.html');
+  await druga.getByRole('button', { name: 'Korzystaj bez logowania', exact: true }).click();
+  await expect.poll(() => maKontrolera(druga), { timeout: 60_000 }).toBe(true);
+  await page.bringToFront();
+  await wdrozNowaWersje(page, '5.0.0-e2e');
+  const przycisk = baner(page).locator('#sw-refresh');
+  await expect(przycisk).toHaveText('Aktualizuj', { timeout: 30_000 });
+  const start = await page.evaluate(() => performance.timeOrigin);
+  await przycisk.click();
+  await expect(baner(page)).toContainText('Aktualizacja wstrzymana', { timeout: 15_000 });
+  expect(await druga.evaluate(() => window.pominietoOdpowiedz)).toBe(true);
+  await expect(baner(page)).toContainText('gotowości wszystkich okien');
+  await expect(baner(page)).toContainText('1.0.0-e2e');
+  await expect(baner(page)).toContainText('5.0.0-e2e');
+  await expect(przycisk).toHaveText('Spróbuj ponownie');
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await baner(page).evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return rect.left >= 0 && rect.right <= innerWidth && el.scrollWidth <= el.clientWidth;
+  })).toBe(true);
+
+  // Przed poprawką po ok. 2,7 s wracało pierwotne zaproszenie.
+  await page.waitForTimeout(4500);
+  await expect(baner(page)).toContainText('Aktualizacja wstrzymana');
+  await expect(przycisk).toHaveText('Spróbuj ponownie');
+  await expect(page.locator('#sw-update-confirmation')).toHaveCount(0);
+  expect(await page.evaluate(async () => ({
+    start: performance.timeOrigin,
+    proby: window.__vildaServiceWorkerClientLifecycle.skipWaitingMessageCount,
+    pokazania: window.__vildaServiceWorkerClientLifecycle.updateBannerShowCount,
+    oczekuje: (await navigator.serviceWorker.getRegistration()).waiting?.state,
+  }))).toEqual({ start, proby: 1, pokazania: 1, oczekuje: 'installed' });
+
+  await druga.close();
+  await Promise.all([page.waitForEvent('load', { timeout: 60_000 }), przycisk.click()]);
+  expect(await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL)).toContain('?wersja=5.0.0-e2e');
+  const potwierdzenie = page.locator('#sw-update-confirmation');
+  await expect(potwierdzenie).toBeVisible();
+  await expect(potwierdzenie).toContainText('5.0.0-e2e');
+  await page.reload();
+  await page.waitForFunction(() => window.__vildaServiceWorkerClientLifecycle?.registrationSucceeded);
+  // Daj aplikacji czas na asynchroniczny odczyt numeru od kontrolera.
+  await page.waitForTimeout(2500);
+  await expect(potwierdzenie).toHaveCount(0);
 });

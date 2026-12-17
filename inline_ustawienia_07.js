@@ -596,7 +596,7 @@
   };
   var Bau_POWOD_INNY = 'Zaktualizujesz j\u0105, gdy sko\u0144czy si\u0119 trwaj\u0105ca operacja.';
   var Bau = {
-    stan: 'start', aktywna: null, nowa: null, czas: null, blad: null, powod: null,
+    stan: 'start', aktywna: null, nowa: null, czas: null, blad: null, powod: null, ponow: '',
     trwa: false, zegar: 0, czekanie: 0, start: false, odczytano: false, pokolenie: 0
   };
   // Instalacje nowej wersji: sledzone (nasluch statechange), nieudane (installing -> redundant) i wykryte przez
@@ -691,6 +691,8 @@
         return ['Pobieranie\u2026', 'neutralny', 'krecioly', (Bau.nowa ? 'Pobieranie nowej wersji ' + Bau.nowa : 'Pobieranie nowej wersji') + '\u2026',
           'Mo\u017cesz dalej pracowa\u0107. Gdy pobieranie si\u0119 sko\u0144czy, pojawi si\u0119 przycisk \u201eZaktualizuj teraz\u201d.', 'Sprawd\u017a aktualizacje', false, null, false];
       case 'gotowa':
+        if (Bau.ponow) return ['Nowa wersja', 'nowa', 'pauza', 'Aktualizacja wstrzymana',
+          nowa + ' jest gotowa. ' + Bau.ponow, null, false, 'Spr\u00f3buj ponownie', true];
         return ['Nowa wersja', 'nowa', 'nowa', nowa + ' jest gotowa',
           'Aplikacja uruchomi si\u0119 ponownie, tak jak po \u201eAktualizuj\u201d w banerze. Trwa to kilka sekund.', null, false, 'Zaktualizuj teraz', true];
       case 'wstrzymana':
@@ -753,6 +755,7 @@
     var zastosuj = Bau_el('appUpdateApplyBtn');
     if (zastosuj) {
       Bau_ukryj(zastosuj, v[7] === null);
+      if (v[7] !== null) Bau_tekst(zastosuj, v[7]);
       zastosuj.disabled = !v[8];
     }
   }
@@ -762,7 +765,13 @@
     if (Bau.stan !== 'gotowa' && Bau.stan !== 'wstrzymana') { Bau_zegarStop(); return; }
     var r = Bau_powody();
     var stan = r.length ? 'wstrzymana' : 'gotowa', powod = r.length ? r[0] : null;
-    if (stan !== Bau.stan || powod !== Bau.powod) { Bau.stan = stan; Bau.powod = powod; Bau_rysuj(); }
+    var ponow = Bau_kontrola()?.updateRetryMessage?.() || '';
+    if (stan !== Bau.stan || powod !== Bau.powod || ponow !== Bau.ponow) {
+      Bau.stan = stan;
+      Bau.powod = powod;
+      Bau.ponow = ponow;
+      Bau_rysuj();
+    }
   }
   function Bau_zegarStart() {
     if (!Bau.zegar) Bau.zegar = w.setInterval(Bau_takt, Bau_TAKT_MS);
