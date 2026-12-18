@@ -15457,6 +15457,13 @@ Koordynacyjny ds. Stosowania Hormonu Wzrostu.
   10,7. Po korekcie dnia początkowego na 23.03 jest 270 dni i 10,8 cm/rok.
   Model, zestawienia, tekst do skopiowania, epikryza i wydruk uwzględniają
   pochodzenie wyniku. Nie przepisujemy wstecz wcześniejszych dokumentów.
+- Dwa niezależne pomiary po 128,6 cm i 29,1 kg w wieku 108 miesięcy,
+  oba bez dnia. Użycie drugiego wiersza w leczeniu GH zachowuje pierwszy
+  ręczny pomiar zgodnie z 5A13 8. Punkt GH przejmuje tożsamość drugiego
+  pomiaru. Nie wolno go ukryć za pierwszym tylko ze względu na zgodność
+  wartości. Historia i tabela spożycia pokazują dwie obserwacje również
+  po ponownym otwarciu. Nie wyliczamy tempa między nimi. Regresja
+  w `gh-punkt-z-wiersza.spec.mjs`.
 - Chłopiec, 87 i 96 miesięcy, 119 i 122,8 cm, 16.03–24.12.2026. Wynik
   4,9 cm/rok z 283 dni wobec 5,1 z wieku. Próg 5 cm/rok pozostał ten sam.
   Zmiana czasu obserwacji uruchamia alarm. W teście planu dla dziecka
