@@ -42,6 +42,7 @@
 //   FSB1–FSB4  przywrócenie czeka na start modułu konta panelu (opis przy drugim bloku describe): start przywraca sam
 //            (FSB1), skrypt modułu jeszcze się nie wykonał (FSB2), start się nie kończy — 5 s (FSB3), skrypt się nie
 //            wykonał albo go nie ma na stronie (FSB4).
+//   FSB5–FSB7  dynamiczne ładowanie przed dołączeniem skryptu konta, wylogowanie i błąd pobierania.
 // Na vilda_frame_sync.js sprzed poprawki (origin/audyt 3aea9273) czerwone są FS1, FS1b, FS2, FS3 i FSB1–FSB4 (dwa
 // tryRestoreSession, dwa onUnlock 'restore' w FS1 i FS1b); FS2b i FS2c — zielone strażniki zachowania, które poprawka
 // zachowuje. Na pierwszej wersji poprawki (jedno przywrócenie naraz, bez czekania na start modułu konta) czerwone są FSB1–FSB4.
@@ -381,5 +382,71 @@ describe('vilda_frame_sync.js (prawdziwy plik): przywrócenie sesji czeka na sta
       poLoad: { proby: 1, odbl: ['restore'], powiadomienia: 1, reload: 0, panel: true },
       bezSkryptu: { proby: 1, odbl: ['restore'] },
     });
+  }, 30_000);
+
+  // Mostek już zaczął pobierać zależności, ale skryptu konta jeszcze nie ma w DOM.
+  // Prawdziwy łańcuch ensureAuthLoaded, bez sieci. Wstrzymujemy pierwszy zasób,
+  // pozostałym wystarcza load. Liczniki sygnałów i odczytów pozostają jak w FS1.
+  async function wstrzymajPobieranie() {
+    const dokument = dokumentPanelu({ skryptKonta: false });
+    const u = await powlokaIPanel({ dokument });
+    let zasob;
+    dokument.createElement = () => new EventTarget();
+    dokument.head = { appendChild(node) {
+      if (!zasob) zasob = node;
+      else queueMicrotask(() => node.dispatchEvent(new Event('load')));
+    } };
+    loadBrowserScript('vilda_session_bridge.js', u.U.win);
+    const mostek = Object.assign(u.U.win.VildaSession, u.sU);
+    const pobieranie = mostek.ensureAuthLoaded();
+    await zalogujPowloke(u);
+    await storagePowloki(u);
+    await u.U.spokoj();
+    const zakoncz = async typ => {
+      zasob.dispatchEvent(new Event(typ));
+      await doczekaj(pobieranie, 'koniec pobierania modułu konta');
+      expect(mostek.getPendingAuthLoad()).toBeNull();
+    };
+    return { u, mostek, pobieranie, zakoncz };
+  }
+
+  it('FSB5: oba sygnały czekają na dołączenie skryptu konta, a sesję przywraca tylko moduł konta', async () => {
+    const { u, mostek, pobieranie, zakoncz } = await wstrzymajPobieranie();
+    expect(u.stan().proby).toBe(0);
+    expect(mostek.getPendingAuthLoad()).toBe(pobieranie);
+    const start = startKonta(u);
+    u.U.win.VildaAuthUI = start.konto;
+    const h = wstrzymajKrypto(u.U, { metoda: 'importKey' });
+    const boot = u.U.win.VildaVault.tryRestoreSession();
+    await doczekaj(h.osiagnieta, 'import klucza przez moduł konta');
+    await zakoncz('load');
+    expect(u.stan().proby).toBe(1);
+    h.zwolnij();
+    expect(await doczekaj(boot, 'przywrócenie przez moduł konta')).toBe(true);
+    start.zakoncz();
+    await u.U.cisza();
+    expect(u.stan()).toEqual({ proby: 1, odbl: ['restore'], powiadomienia: 1, reload: 0, panel: true });
+    expect(u.U.v.getCurrentUser().userId).toBe(u.P.A.userId);
+  }, 30_000);
+
+  it('FSB6: po wylogowaniu podczas pobierania modułu konta oczekujący sygnał nie odtwarza wygasłej sesji', async () => {
+    const { u, zakoncz } = await wstrzymajPobieranie();
+    u.P.zablokuj('manual');
+    await pingPowloki(u);
+    await storagePowloki(u);
+    await zakoncz('load');
+    await u.U.cisza();
+    expect(u.stan()).toMatchObject({ proby: 0, odbl: [], reload: 0, panel: false });
+    expect(u.P.win.sessionStorage.getItem(SESJA)).toBeNull();
+  }, 30_000);
+
+  it('FSB7: błąd pobierania zwalnia oba sygnały do jednego ponownego sprawdzenia sesji', async () => {
+    const { u, zakoncz } = await wstrzymajPobieranie();
+    expect(u.stan().proby).toBe(0);
+    await zakoncz('error');
+    await u.koniecPrzywrocen();
+    await u.U.cisza();
+    expect(u.stan()).toEqual({ proby: 1, odbl: ['restore'], powiadomienia: 1, reload: 0, panel: true });
+    expect(u.odczyty).toEqual([[true, false], [true, false], [true, false]]);
   }, 30_000);
 });
