@@ -299,6 +299,7 @@ function V(){g();var t=L(),e=E(),n=S();
   s.addEventListener("click",function(d){d.target===s&&g()}),u("labPinCancel").addEventListener("click",g),u("labPinSave").addEventListener("click",function(){A(t,e,i,OwChoice)})}}function m(t){return String(t??"").replace(/[&<>"']/g,function(e){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[e]})}function h(t){var e=u("labPinErr");e&&(e.textContent=t,e.style.display="block")}function T(t){return new Promise(function(e){var n=Date.now();(function i(){var r=a.VildaVault;if(r&&typeof r.savePatientNote=="function"){e(r);return}if(Date.now()-n>t){e(null);return}setTimeout(i,120)})()})}async function A(t,e,n,OwChoice){
   function stale() { return t.isCurrent && !t.isCurrent(); }
   if (stale()) return;
+  if (OwChoice) OwChoice = a.VildaLabPendingResult?.captureChoice?.(OwChoice);
   var visitBinding=a.__VILDA_HOME_GABINET_PREVIEW__===true&&homeVisitByPin.get(t);var i=u("labPinSave");i&&(i.disabled=!0,i.textContent="Zapisuj\u0119\u2026");
   // Okno można zamknąć przed zakończeniem zapisu lub obsługi oczekującego badania.
   A.inFlight = (A.inFlight || 0) + 1;
@@ -769,11 +770,12 @@ l.readyState==="loading"?l.addEventListener("DOMContentLoaded",I):I()})(window);
   var VAULT_WAIT_MS = 5000;
   var LIST_VISIBLE = 3;
   var TEXT = {
-    attached: 'Po przypięciu wyniku ten wpis zostanie oznaczony jako wykonany: zniknie z oczekujących i przestanie wracać w Przypomnieniach.',
+    attached: 'Przed zapisem sprawdź, czy zaznaczyć zamknięcie tego wpisu. Bez zaznaczenia nadal będzie widoczny w Przypomnieniach.',
     detach: 'Odłącz',
     choice: 'Zamknij oczekujący wynik: ',
     choiceOn: 'Wynik zapisze się w Badaniach jak każdy przypięty wynik, a oczekujący wynik zostanie oznaczony jako wykonany: zniknie z oczekujących i przestanie wracać w Przypomnieniach. Odznacz, żeby dalej czekał.',
-    choiceOff: 'Oczekujący wynik zostanie otwarty i dalej będzie wracać w Przypomnieniach.',
+    choiceOff: 'Wpis pozostanie otwarty i dalej będzie widoczny w Przypomnieniach.',
+    choiceUnconfirmed: 'Zaznacz tylko wtedy, gdy zapisujesz wynik tego badania. Inaczej wpis pozostanie w Przypomnieniach.',
     none: 'Nie zamykaj żadnego',
     listDefault: 'Domyślnie nic się nie zamyka: nazwy wpisów są wpisane odręcznie, więc aplikacja nie zgaduje, którego badania dotyczą.',
     more: 'Pokaż pozostałe',
@@ -795,14 +797,24 @@ l.readyState==="loading"?l.addEventListener("DOMContentLoaded",I):I()})(window);
     } catch (_) { return null; }
   }
 
-  // Domyślnie znacznik jest zaznaczony. Odznaczony tylko wtedy, gdy aplikacja wie, że zapisywany wynik jest
-  // innym badaniem: wpis ma badanie z listy przelicznika (seriesKey), a wśród zapisywanych wyników go nie ma.
-  // Przy nazwie wpisanej odręcznie (seriesKey null) i bez żadnego wyniku do zapisu niczego nie rozstrzyga.
+  // Powiązanie ze zleceniem nie potwierdza rodzaju badania. Pusty pakiet i nazwa bez
+  // rozpoznanego kodu nie dają podstaw do zaznaczenia zamknięcia ani do ostrzegania o niezgodności.
   function defaultChoice(pending, testKeys) {
-    var expected = pending && pending.seriesKey || null;
+    var expected = pending && pending.seriesKey;
     var keys = (Array.isArray(testKeys) ? testKeys : []).filter(Boolean);
-    var mismatch = !!expected && keys.length > 0 && keys.indexOf(expected) === -1;
-    return { checked: !mismatch, mismatch: mismatch };
+    var matches = !!expected && keys.indexOf(expected) !== -1;
+    return { checked: matches, mismatch: !!expected && keys.length > 0 && !matches };
+  }
+
+  // Przed zapisem pomiaru zapamiętaj decyzję. Odczyt listy albo kliknięcie podczas
+  // zapisu nie mogą już wybrać nowego badania. Odznaczenie nadal anuluje zamknięcie.
+  function captureChoice(chosen) {
+    if (!chosen || !chosen.checked()) return null;
+    if (!chosen.list) return chosen;
+    var selected = chosen.selected();
+    return { list: true, selected: function () {
+      return chosen.selected() === selected ? selected : null;
+    } };
   }
 
   // Etap 2: wpis, który lista zaznacza sama. Tylko wtedy, gdy dokładnie jeden oczekujący wynik ma badanie z listy
@@ -1074,7 +1086,8 @@ l.readyState==="loading"?l.addEventListener("DOMContentLoaded",I):I()})(window);
           var expected = testName(pending.seriesKey) || 'innego badania';
           help.textContent = 'Oczekujący wynik dotyczy ' + expected + ', a ' + (names.length === 1
             ? 'przypinany wynik to ' + names[0] : 'wśród zapisywanych wyników go nie ma') + '. Zaznacz, jeśli mimo to chcesz go zamknąć.';
-        } else help.textContent = input.checked ? TEXT.choiceOn : TEXT.choiceOff;
+        } else if (input.checked) help.textContent = TEXT.choiceOn;
+        else help.textContent = pending.seriesKey ? TEXT.choiceOff : TEXT.choiceUnconfirmed;
       }
       // Domyślny stan liczy się z badań, które zostaną zapisane; własny wybór lekarza zostaje.
       function update(testKeys, testNames) {
@@ -1251,7 +1264,10 @@ l.readyState==="loading"?l.addEventListener("DOMContentLoaded",I):I()})(window);
         return vault.getPatientNote(pending.noteId);
       }).then(function (note) {
         if (!current()) return { closed: false };
-        if (!note || note.patientId !== pending.patientId || !pendingOf(note)) {
+        // W innej karcie można zmienić badanie lub termin, pozostawiając ten sam identyfikator.
+        var item = pendingOf(note);
+        if (!item || note.patientId !== pending.patientId || item.noteId !== pending.noteId ||
+            item.title !== pending.title || item.dueDateISO !== pending.dueDateISO || item.seriesKey !== pending.seriesKey) {
           state.notice = { kind: 'close-stale', pending: pending, fromList: fromList };
           return { closed: false, stale: true };
         }
@@ -1339,6 +1355,7 @@ l.readyState==="loading"?l.addEventListener("DOMContentLoaded",I):I()})(window);
     PARAM: PARAM,
     targetNoteId: targetNoteId,
     defaultChoice: defaultChoice,
+    captureChoice: captureChoice,
     listDefault: listDefault,
     listVisible: listVisible,
     start: function () { var r = runtime(); if (r) r.start(); },

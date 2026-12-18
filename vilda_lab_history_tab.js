@@ -78,7 +78,7 @@
     enter: 'Wpisz wynik →',
     load: 'Wczytaj pacjenta i wpisz wynik →',
     describe: 'Opisz wynik',
-    help: '„Wpisz wynik →” otwiera Jednostki lab. z tym oczekującym wynikiem: wynik liczbowy dostaje ocenę, a wpis znika z oczekujących po przypięciu. „Opisz wynik” służy do wyniku opisowego, np. biopsji albo USG.',
+    help: '„Wpisz wynik →” otwiera Jednostki lab. z tym oczekującym wynikiem. Wynik liczbowy dostaje ocenę. Wpis znika z oczekujących tylko wtedy, gdy przy zapisie zaznaczysz jego zamknięcie. „Opisz wynik” służy do wyniku opisowego, np. biopsji albo USG.',
     helpDescribeOnly: '„Opisz wynik” zapisuje wynik opisowy, np. biopsji albo USG. Wynik liczbowy wpiszesz w Jednostkach lab. po wczytaniu tego pacjenta z Bazy pacjentów.'
   };
   var resourceBootstrap = null;

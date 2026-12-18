@@ -5,7 +5,7 @@ import { createFictionalVault, loadPatient, shellFrame } from '../support/centil
 // P-OCZEKUJACE-WYNIKI (decyzje właściciela 2026-11-15). „Oczekujący wynik” to wpis kategorii „Badanie” z Terminarza
 // (termin albo „Czekam na wynik”), bez wartości. W zakładce „Badania” ma dwie akcje:
 // - „Wpisz wynik →” otwiera Jednostki lab. z tym wpisem: wynik zapisuje się jak każdy przypięty wynik — z oceną —
-//   a wpis zostaje oznaczony jako wykonany (znacznik w oknie przypięcia i przy zapisie pakietu), z „Cofnij”;
+//   a wpis zostaje oznaczony jako wykonany tylko przy zaznaczonym zamknięciu, z „Cofnij”;
 // - „Opisz wynik” zapisuje wynik opisowy tą samą operacją sejfu co „Dodaj wynik do kartoteki” w Przypomnieniach.
 // Ręcznego wpisu wartości bez oceny już nie ma.
 // Wyłącznie fikcyjny sejf w efemerycznym profilu Playwrighta; natywny zegar (prawdziwe wczytanie pacjenta).
@@ -68,7 +68,7 @@ for (const shell of [true, false]) {
     const pasek = lab.locator('#labPendingStrip');
     await expect(pasek).toBeVisible();
     await expect(pasek.locator('.lab-pending-title')).toHaveText('Oczekujący wynik: Kontrola TSH · termin 01.12.26');
-    await expect(pasek).toContainText('Po przypięciu wyniku ten wpis zostanie oznaczony jako wykonany');
+    await expect(pasek).toContainText('Przed zapisem sprawdź, czy zaznaczyć zamknięcie tego wpisu');
     await expect(pasek.getByRole('button', { name: 'Odłącz' })).toBeVisible();
 
     // Nazwa wpisana odręcznie: badania aplikacja nie zgaduje — wybiera je lekarz.
@@ -78,6 +78,8 @@ for (const shell of [true, false]) {
 
     const okno = lab.locator('#labPinOverlay');
     const znacznik = okno.locator('#labPinPendingClose');
+    await expect(znacznik).not.toBeChecked();
+    await znacznik.check();
     await expect(znacznik).toBeChecked();
     await expect(okno.locator('.lab-pending-choice-text')).toHaveText('Zamknij oczekujący wynik: Kontrola TSH · termin 01.12.26');
     await expect(okno.locator('.lab-pending-choice-help')).toContainText('oczekujący wynik zostanie oznaczony jako wykonany');
@@ -114,8 +116,9 @@ test('odznaczony znacznik zostawia oczekujący wynik otwarty; „Odłącz” zde
 
   await wpiszBadanie(page, 'tsh', 'TSH', 'mIU/L', '2,5');
   await page.locator('#labPinResultBtn').click();
+  await page.locator('#labPinPendingClose').check();
   await page.locator('#labPinPendingClose').uncheck();
-  await expect(page.locator('#labPinOverlay .lab-pending-choice-help')).toHaveText('Oczekujący wynik zostanie otwarty i dalej będzie wracać w Przypomnieniach.');
+  await expect(page.locator('#labPinOverlay .lab-pending-choice-help')).toContainText('Zaznacz tylko wtedy');
   await page.locator('#labPinSave').click();
   await expect(page.locator('#labPinOverlay')).toHaveCount(0);
 
@@ -152,11 +155,12 @@ test('pakiet badań otwarty z oczekującego wyniku: znacznik przy zapisie, zapis
   // Pasek jest w nagłówku karty: widać go także w pakiecie.
   await expect(page.locator('#labPendingStrip')).toBeVisible();
   const znacznik = page.locator('#labPkgPending #labPkgPendingClose');
-  await expect(znacznik).toBeChecked();
+  await expect(znacznik).not.toBeChecked();
   await expect(page.locator('#labPkgPending .lab-pending-choice-text')).toHaveText('Zamknij oczekujący wynik: Kontrola tarczycy · termin 01.12.26');
   await page.locator('#labPkgValue-tsh').fill('2,5');
   await page.locator('#labPkgValue-ft4').fill('14,2');
-  await expect(znacznik).toBeChecked();
+  await expect(znacznik).not.toBeChecked();
+  await znacznik.check();
   await page.locator('#labPkgSave').click();
 
   await expect(page.locator('#labPkgDone')).toBeVisible();
@@ -224,4 +228,26 @@ test('wpis innego pacjenta albo już zamknięty nie podpina się; zmiana pacjent
   await expect(page.locator('#labToast')).toHaveText('Ten oczekujący wynik jest już zamknięty albo nie należy do wczytanego pacjenta.');
   await expect(page.locator('#labPendingStrip')).toBeHidden();
   expect((await wpis(page, wlasny)).completedAtISO ?? null).toBeNull();
+});
+
+test('pakiet Tarczyca zapisuje wyniki u B i pozostawia jej biopsję otwartą', async ({ page }) => {
+  const { ids } = await createFictionalVault(page, { shell: false });
+  await loadPatient(page, ids.b, 'restore');
+  const id = await zalozOczekujacy(page, ids.b, 'Wynik: Biopsja tarczycy (BACC)');
+  const przedA = await wynikiPacjenta(page, ids.a);
+  await page.goto('/przelicznik-jednostek.html?oczekujacy=' + id);
+  await expect(page.locator('#labPendingStrip')).toHaveAttribute('data-note-id', id);
+  await page.locator('#labModePackage').click();
+  const znacznik = page.locator('#labPkgPendingClose');
+  await expect(znacznik).toBeVisible();
+  await expect(znacznik).not.toBeChecked();
+  for (const [key, value] of [['tsh', '2,5'], ['ft3', '4,2'], ['ft4', '14,2']]) {
+    await page.locator('#labPkgValue-' + key).fill(value);
+    await expect(znacznik).not.toBeChecked();
+  }
+  await page.locator('#labPkgSave').click();
+  await expect(page.locator('#labPkgDone')).toBeVisible();
+  expect((await wpis(page, id)).completedAtISO ?? null).toBeNull();
+  expect((await wynikiPacjenta(page, ids.b)).map(w => w.lab.testKey).sort()).toEqual(['ft3', 'ft4', 'tsh']);
+  expect(await wynikiPacjenta(page, ids.a)).toEqual(przedA);
 });

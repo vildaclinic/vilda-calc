@@ -25,7 +25,7 @@ const zalozOczekujacy = (owner, patientId, title, termin = '2026-12-01') => owne
 
 test('telefon: oczekujący wynik w Badaniach, okno „Opisz wynik”, pasek i znacznik w Jednostkach lab. — bez przewijania w bok', async ({ page }) => {
   const fixture = await createFictionalVault(page, { shell: false });
-  const id = await zalozOczekujacy(page, fixture.ids.b, 'Wynik: Biopsja tarczycy (BACC)');
+  const id = await zalozOczekujacy(page, fixture.ids.b, 'Kontrola stężenia TSH (tarczyca)');
   await otworzBadaniaGabinetu(page, fixture.ids.b);
 
   // Zakładka „Badania”.
@@ -55,7 +55,7 @@ test('telefon: oczekujący wynik w Badaniach, okno „Opisz wynik”, pasek i zn
   await expect(page).toHaveURL(/\/przelicznik-jednostek\.html\?oczekujacy=/);
   await czekajNaWynikOczekujacy(page, fixture.ids.b);
   const pasek = page.locator('#labPendingStrip');
-  await expect(pasek.locator('.lab-pending-title')).toHaveText('Oczekujący wynik: Wynik: Biopsja tarczycy (BACC) · termin 01.12.26');
+  await expect(pasek.locator('.lab-pending-title')).toHaveText('Oczekujący wynik: Kontrola stężenia TSH (tarczyca) · termin 01.12.26');
   expect(await wEkranie(pasek)).toBe(true);
   expect(await wysokosc(pasek.getByRole('button', { name: 'Odłącz' }))).toBeGreaterThanOrEqual(44);
   expect(await bezPrzewijaniaWBok(page)).toBe(true);
@@ -64,15 +64,19 @@ test('telefon: oczekujący wynik w Badaniach, okno „Opisz wynik”, pasek i zn
   await page.locator('#labSubstanceDropdown .lab-substance-option[data-id="tsh"]').tap();
   await page.locator('#labUnit').selectOption('mIU/L');
   await page.locator('#labValue').fill('2,5');
-  await page.locator('#labPinResultBtn').tap();
+  const przyciskPrzypiecia = page.locator('#labPinResultBtn');
+  await przyciskPrzypiecia.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await przyciskPrzypiecia.tap();
   const znacznik = page.locator('#labPinOverlay .lab-pending-choice');
+  await expect(znacznik.locator('#labPinPendingClose')).not.toBeChecked();
+  await znacznik.locator('#labPinPendingClose').tap();
   await expect(znacznik.locator('#labPinPendingClose')).toBeChecked();
   expect(await wEkranie(znacznik)).toBe(true);
   expect(await wysokosc(znacznik.locator('.lab-pending-choice-label'))).toBeGreaterThanOrEqual(44);
   await page.locator('#labPinSave').tap();
 
   await expect(pasek).toHaveAttribute('role', 'status');
-  await expect(pasek.locator('.lab-pending-text')).toHaveText('Oczekujący wynik „Wynik: Biopsja tarczycy (BACC)” oznaczony jako wykonany.');
+  await expect(pasek.locator('.lab-pending-text')).toHaveText('Oczekujący wynik „Kontrola stężenia TSH (tarczyca)” oznaczony jako wykonany.');
   for (const przycisk of await pasek.locator('button').all()) {
     expect(await wEkranie(przycisk)).toBe(true);
     expect(await wysokosc(przycisk)).toBeGreaterThanOrEqual(44);
@@ -134,4 +138,35 @@ test('telefon: lista oczekujących wyników w oknie przypięcia i w pakiecie —
   for (const opcja of await wPakiecie.locator('.lab-pending-list-option').all()) expect(await wysokosc(opcja)).toBeGreaterThanOrEqual(44);
   expect(await wysokosc(wPakiecie.locator('.lab-pending-list-more'))).toBeGreaterThanOrEqual(44);
   expect(await bezPrzewijaniaWBok(page)).toBe(true);
+});
+
+test('telefon: zapis TSH domyślnie pozostawia oczekującą biopsję w Przypomnieniach', async ({ page }) => {
+  const { ids } = await createFictionalVault(page, { shell: false });
+  await loadPatient(page, ids.b, 'restore');
+  const id = await zalozOczekujacy(page, ids.b, 'Wynik: Biopsja tarczycy (BACC)');
+  await otworzBadaniaGabinetu(page, ids.b);
+  await page.locator('.vilda-lab-hist-pending-row[data-note-id="' + id + '"] a.vilda-lab-hist-pending-enter').tap();
+  await expect(page).toHaveURL(/przelicznik-jednostek\.html\?oczekujacy=/);
+  await czekajNaWynikOczekujacy(page, ids.b);
+  await expect(page.locator('#labPendingStrip')).toHaveAttribute('data-note-id', id);
+  await page.locator('#labSubstance').fill('TSH');
+  await page.locator('#labSubstanceDropdown .lab-substance-option[data-id="tsh"]').tap();
+  await page.locator('#labUnit').selectOption('mIU/L');
+  await page.locator('#labValue').fill('2,5');
+  const przyciskPrzypiecia = page.locator('#labPinResultBtn');
+  await przyciskPrzypiecia.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await przyciskPrzypiecia.tap();
+  const pole = page.locator('#labPinPendingClose');
+  await expect(pole).toBeVisible();
+  await expect(pole).not.toBeChecked();
+  expect(await bezPrzewijaniaWBok(page)).toBe(true);
+  await page.locator('#labPinSave').tap();
+  await expect(page.locator('#labPinOverlay')).toHaveCount(0);
+  const stan = await page.evaluate(async ({ id, pid }) => {
+    const wpis = await window.VildaVault.getPatientNote(id);
+    const notes = await window.VildaVault.listPatientNotesForPatient(pid);
+    return [wpis.completedAtISO ?? null, notes.filter(n => n.labResult?.testKey === 'tsh').length];
+  }, { id, pid: ids.b });
+  expect(stan).toEqual([null, 1]);
+  await expect(page.locator('#labPendingStrip')).toHaveAttribute('data-note-id', id);
 });
