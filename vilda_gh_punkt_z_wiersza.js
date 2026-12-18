@@ -121,8 +121,9 @@
     };
     if (typeof x.measurementUid === 'string' && x.measurementUid.trim()) pm.measurementUid = x.measurementUid;
     if (typeof x.dateISO === 'string' && /^[1-9]\d{3}-\d\d-\d\d$/.test(x.dateISO)) {
-      var t = Date.parse(x.dateISO);
-      if (isFinite(t) && new Date(t).toISOString().slice(0, 10) === x.dateISO) pm.dateISO = x.dateISO;
+      var midnight = x.dateISO + 'T00:00:00.000Z';
+      var t = Date.parse(midnight);
+      if (isFinite(t) && new Date(t).toISOString() === midnight) pm.dateISO = x.dateISO;
     }
     return pm;
   }

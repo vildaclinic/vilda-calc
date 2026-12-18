@@ -1521,7 +1521,7 @@
  },
  "vilda_gh_punkt_z_wiersza.js": {
   "v": 14,
-  "sha256": "82ce97457b39c4112af58cb39ff9ce1af4f8acc9f6fb3782324752f1e8c1f4f2"
+  "sha256": "b2a0a869d614ba86517b08b430de48131ade46d8e02bcd691cd2b698cf2b1e41"
  },
  "vilda_gh_punkty.js": {
   "v": 10,
@@ -1725,7 +1725,7 @@
  },
  "vilda_home_visit_comparison.css": {
   "v": 6,
-  "sha256": "7a137cad7c19ec2e538baac475c6558489ed00cb136c2d014f2f75e5e11fd3ca"
+  "sha256": "e7524dc0cce13752b1e4a00d4db57d5d0ea2bfdb5a4b0e9df663d124d7e68a48"
  },
  "vilda_home_visit_comparison.js": {
   "v": 7,
@@ -2057,7 +2057,7 @@
  },
  "vilda_patients_list.js": {
   "v": 21,
-  "sha256": "a079fef1c5a5c76c8b6fe5a378d08f429be4ed9651a1fcd3bbc7255089d2f8a6"
+  "sha256": "ad09f97ae02c182c33c9783089c99926d45f33f867df3561933e762423e22ea4"
  },
  "vilda_perinatal_source.js": {
   "v": 5,
@@ -2297,7 +2297,7 @@
  },
  "vilda_tempo_wzrastania.js": {
   "v": 4,
-  "sha256": "4c3957dd04ec4bf2d211381e869db4efe041393e99963e065a369f988f269887"
+  "sha256": "1c4eee0a9f8ee94365d5d220c5b2c8c56a8f03f3bc1d58d330264d4a77b87a38"
  },
  "vilda_terminarz.js": {
   "v": 208,

@@ -92,8 +92,9 @@
     var iso = p && (p.dateISO || p.measuredAtISO);
     if (!iso) return null;
     if (typeof iso !== 'string' || !/^[1-9]\d{3}-\d\d-\d\d$/.test(iso)) return false;
-    var utc = Date.parse(iso + 'T00:00:00Z');
-    return Number.isFinite(utc) && new Date(utc).toISOString().slice(0, 10) === iso ? iso : false;
+    var midnight = iso + 'T00:00:00.000Z';
+    var utc = Date.parse(midnight);
+    return Number.isFinite(utc) && new Date(utc).toISOString() === midnight ? iso : false;
   }
 
   function wiek(p) {

@@ -162,23 +162,31 @@
     const min = finite(limits.ROCZNE_OKNO_MIN_M), max = finite(limits.ROCZNE_OKNO_MAX_M), target = finite(limits.ROCZNE_CEL_M);
     return min === null || max === null || target === null ? null : { min, max, target };
   }
-  // Punkt z okna rocznego, najbliższy 12 mies.; przy równej odległości — bliższy w czasie.
-  function annualPick(points, segmentOf, range, tempo) {
+  // Czas w jednostkach okna. Leczenie otyłości używa tygodni, a roczne
+  // zestawienie GH miesięcy. Przy remisie wybieramy bliższy punkt.
+  function pickInWindow(points, gapOf, range) {
     let best = null, distance = Infinity, bestGap = Infinity;
-    const candidates = [];
     points.forEach((point) => {
-      const segment = segmentOf(point);
-      if (!segment || finite(segment.cmPerYear) === null) return;
-      const gap = segment.gapM;
+      const gap = gapOf(point);
       if (gap < range.min || gap > range.max) return;
       const away = Math.abs(gap - range.target);
-      candidates.push(point);
       if (away < distance || (away === distance && gap < bestGap)) {
-        best = { point, value: segment.cmPerYear }; distance = away; bestGap = gap;
+        best = point; distance = away; bestGap = gap;
       }
     });
+    return best;
+  }
+  function annualPick(points, segmentOf, range, tempo) {
+    const candidates = [];
+    for (const point of points) {
+      const segment = segmentOf(point);
+      if (segment && finite(segment.cmPerYear) !== null) {
+        candidates.push({ point, value: segment.cmPerYear, gap: segment.gapM });
+      }
+    }
+    const best = pickInWindow(candidates, (item) => item.gap, range);
     // Nie rozstrzygaj kolejnością wpisów dwóch różnych kontroli o tym samym wieku bez dat.
-    if (best && candidates.some((p) => p !== best.point && tempo.porownaj(p, best.point) === 0 &&
+    if (best && candidates.some(({point: p}) => p !== best.point && tempo.porownaj(p, best.point) === 0 &&
       !(p.uid && p.uid === best.point.uid && p.dateISO === best.point.dateISO && p.height === best.point.height))) return null;
     return best;
   }
@@ -392,11 +400,11 @@
     };
     const startSds = startBmi !== null ? sdsAt(start, startBmi) : null;
     OBESITY_WINDOWS.forEach((range) => {
-      const picked = annualPick(weighed, (item) => item.weeks, range);
+      const picked = pickInWindow(weighed, (item) => item.weeks, range);
       if (!picked) { result.reasons[range.key] = weighed.some((item) => item.weeks >= range.min) ? 'no-control' : 'too-early'; return; }
       const change = picked.weight - startWeight;
       const entry = { weeks: picked.weeks, pct: change / startWeight * 100, kg: change, kgPerMonth: change / (picked.weeks / WEEKS_PER_MONTH), bmiPct: null, bmiSds: null };
-      const measured = startBmi !== null ? annualPick(withBmi, (item) => item.weeks, range) : null;
+      const measured = startBmi !== null ? pickInWindow(withBmi, (item) => item.weeks, range) : null;
       if (measured) {
         entry.bmiPct = (measured.bmi - startBmi) / startBmi * 100;
         const after = startSds !== null ? sdsAt(measured.point, measured.bmi) : null;

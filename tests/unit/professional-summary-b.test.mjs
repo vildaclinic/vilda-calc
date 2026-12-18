@@ -153,9 +153,11 @@ describe('SUMMARY-B: fresh authoritative numeric context', () => {
   it('native freshness fingerprint permits velocity without parents and rejects edited measurements', () => {
     const { win, fields, doc, get } = provider();
     const source = zrodlo('vilda_advanced_growth.js');
+    const points = [];
     const native = new Function('window', 'document', 'i', 'getAgeDecimal', 'collectAdvancedMeasurements',
-      funkcjaZ(source, 'Fp') + '\n' + funkcjaZ(source, 'Ap') + '\nreturn { fingerprint: Fp, fresh: Ap };')(
-      win, doc, win, () => 12, () => [],
+      ['growthObservation', 'tempoFingerprint', 'Fp', 'Ap'].map(name => funkcjaZ(source, name)).join('\n') +
+      '\nreturn { fingerprint: Fp, fresh: Ap };')(
+      win, doc, win, () => 12, () => points,
     );
     win.VildaAdvancedGrowth.advGrowthPredictionsMatchCurrentInput = native.fresh;
     delete win.advancedGrowthData.khamis;
@@ -163,6 +165,17 @@ describe('SUMMARY-B: fresh authoritative numeric context', () => {
     expect(native.fresh()).toBe(true);
     expect(get().velocity.sds).toBeGreaterThan(.8);
     expect(get().predictions).toEqual([]);
+    points.push({ ageMonths: 133, height: 147.5, dateISO: '2025-01-03', uid: 'test-1' });
+    win.advancedGrowthData.calculationFingerprint = native.fingerprint();
+    expect(native.fresh()).toBe(true);
+    points[0].dateISO = '2025-01-04';
+    expect(native.fresh()).toBe(false);
+    expect(get().velocity).toBeNull();
+    points[0].dateISO = '2025-01-03';
+    points[0].uid = 'test-2';
+    expect(native.fresh()).toBe(false);
+    points[0].uid = 'test-1';
+    expect(native.fresh()).toBe(true);
     fields.height = '156';
     expect(native.fresh()).toBe(false);
     expect(get()).toMatchObject({ velocity: null, predictions: [] });

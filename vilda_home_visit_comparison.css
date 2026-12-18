@@ -529,7 +529,7 @@ html.vilda-home-workspace #vhomeCompareMeasurements button.vcomp-option {
   width: 16px;
   height: 16px;
   border: var(--border-hairline) solid var(--vcomp-muted);
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
 }
 
 html.vilda-home-workspace #vhomeCompareMeasurements button.vcomp-option:is(:hover, :focus-visible) {
