@@ -18,7 +18,7 @@ import { KOTWICA_TYLKO_ODCZYT, monitorWTrybieEdycji } from './gh-docpro-tryb.mjs
 // VildaTrajectoryAnalysis.ghKursy, a monitor liczy z nich tabelę, metryki i B.64 — atrapa ładuje więc
 // vilda_trajectory_analysis.js (z zależnościami z load-browser-script.mjs), jak docpro.html; opcja modulKursow:false
 // daje stronę bez tego modułu. Opcja metryki:true dokłada silnik tempa, odcinki leków i próg B.64
-// (vilda_tempo_wzrastania.js, gh_therapy_segments.js, vilda_gh_response_b64.js) dla testów metryk monitora.
+// (vilda_tempo_wzrastania.js, gh_therapy_segments.js, vilda_gh_wskazniki.js, vilda_gh_response_b64.js) dla testów metryk monitora.
 //
 // Co jest prawdziwe, a co atrapą:
 // - Karta monitora (formularz edycji, formularz wstecznego punktu, przyciski, tabela) powstaje z
@@ -780,7 +780,13 @@ export function utworzAtrapeMonitoraGh(opcje = {}) {
   // P-GH-WZNOWIENIE część 2: reguła kursów (jak docpro.html: po vilda_gh_punkty.js, przed monitorem).
   if (modulKursow) wykonaj('vilda_trajectory_analysis.js');
   // vilda_gh_programy_dane.js jak na docpro.html (dawki odniesienia odcinków; monitor bierze z odcinków tylko ghSegmentByDrug).
-  if (metryki) for (const plik of ['vilda_tempo_wzrastania.js', 'vilda_gh_programy_dane.js', 'gh_therapy_segments.js', 'vilda_gh_response_b64.js']) wykonaj(plik);
+  if (metryki) {
+    for (const plik of ['vilda_tempo_wzrastania.js', 'vilda_gh_programy_dane.js', 'gh_therapy_segments.js']) wykonaj(plik);
+    // Jak przy module punktów, bez automatycznego doładowania celowo pominiętej reguły kursów.
+    const wskazniki = 'vilda_gh_wskazniki.js';
+    new Function('window', 'globalThis', zrodla[wskazniki] ?? zrodlo(wskazniki))(win, win);
+    wykonaj('vilda_gh_response_b64.js');
+  }
   let monitor;
   // Tekst monitora z `zrodla` (np. monitor po replace) dostaje ten sam tryb, o ile ma kotwicę 5a; monitor sprzed 5a
   // (MONITOR_PRZED_API i inne zamrożone wersje) nie ma ghTylkoOdczyt() i zostaje bez zmian.

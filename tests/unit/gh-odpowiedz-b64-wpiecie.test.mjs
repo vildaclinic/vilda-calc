@@ -55,7 +55,7 @@ function atrapaDom() {
 }
 
 const SILNIK = {
-  ocenOstatni: (punkty) => (Array.isArray(punkty) && punkty.length
+  ocenPunktyGH: (punkty) => (Array.isArray(punkty) && punkty.length
     ? { tekst: 'Zdanie o tempie.', ponizejProgu: punkty[0].nisko === true }
     : null),
 };
@@ -102,7 +102,7 @@ describe('Nota o progu B.64 pod tabelą monitora', () => {
   it('wyjątek w silniku jest zgłoszony i połknięty, a nie wypuszczony na tabelę', () => {
     const d = atrapaDom();
     const zgloszenia = [];
-    const wybuchowy = { ocenOstatni: () => { throw new Error('silnik padł'); } };
+    const wybuchowy = { ocenPunktyGH: () => { throw new Error('silnik padł'); } };
     const Bg1 = zrob(d.document, { VildaGhResponseB64: wybuchowy },
       (...a) => zgloszenia.push(a));
     expect(() => Bg1(PUNKTY)).not.toThrow();

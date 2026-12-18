@@ -371,7 +371,7 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     expect(ZASOBY_WIZYT.has('/inter-font.css?v=1')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_gh_wydanie.js?v=1')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_gh_wydanie_karta.js?v=3')).toBe(true);
-    expect(ZASOBY_WIZYT.has('/vilda_gh_wskazniki.js?v=2')).toBe(true);
+    expect(ZASOBY_WIZYT.has('/vilda_gh_wskazniki.js?v=3')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_patient_sga_ui.css?v=1')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_przerwana_praca.js?v=1')).toBe(true);
     expect(wpisy.has('/vilda_przerwana_praca.js?v=1')).toBe(true);

@@ -2173,17 +2173,6 @@ ${perKgFormatted} mg/kg/d`;
       ghWierszKursu(tbody, 4, wiersz.Gw_naglowek);
     }
   }
-  /** B.64: przy kilku kursach tylko wiersze biezacego (ostatniego) kursu; jeden kurs — wszystkie, jak dotad. */
-  function ghMetrykiBiezacegoKursu(metryki) {
-    if (!Array.isArray(metryki) || !metryki.some((item) => item && item.Gw_kurs != null)) {
-      return metryki;
-    }
-    const ost = Math.max.apply(
-      null,
-      metryki.map((item) => (item && item.Gw_kurs) || 0),
-    );
-    return metryki.filter((item) => item && item.Gw_kurs === ost);
-  }
   /** Wiek nowego punktu (karta: #age, #ageMonths) albo edytowanego (formularz edycji) dla reguly kursow. */
   /* ZM 5–7 (decyzja właściciela 2026-12-11, makieta etapu 4c, WK3 i WK6 w. 3): jeden punkt leczenia na wiek w latach
      i miesiącach — jak w Karcie pacjenta (VildaGhPunktZWiersza.zajetyMiesiac, wiek punktu = round(lata × 12 + miesiące)).
@@ -2932,7 +2921,7 @@ ${perKgFormatted} mg/kg/d`;
     wrap.appendChild(table);
     section.appendChild(wrap);
   }
-  function renderB64ResponseNote(metrics) {
+  function renderB64ResponseNote(points) {
     const section = document.getElementById('ghTherapyMetricsSection');
     if (!section) {
       return false;
@@ -2941,7 +2930,7 @@ ${perKgFormatted} mg/kg/d`;
     const b64Module = typeof window !== 'undefined' ? window.VildaGhResponseB64 : null;
     let assessment;
     try {
-      assessment = b64Module && typeof b64Module.ocenOstatni === 'function' ? b64Module.ocenOstatni(metrics) : null;
+      assessment = b64Module && typeof b64Module.ocenPunktyGH === 'function' ? b64Module.ocenPunktyGH(points) : null;
     } catch (error) {
       logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
       assessment = null;
@@ -3071,7 +3060,8 @@ ${perKgFormatted} mg/kg/d`;
         modeSelect.dataset.listenerAttached = 'true';
       }
     }
-    renderB64ResponseNote(ghMetrykiBiezacegoKursu(metrics));
+    // B.64 używa okresu z Karty. Tabela powyżej nadal porównuje sąsiednie wizyty.
+    renderB64ResponseNote(validTherapyPoints());
     updateTherapyMetricsDisplay();
   }
   function updateTherapyMetricsDisplay() {

@@ -12893,6 +12893,8 @@ Pięć zgłoszeń z pierwszego użycia modułu przy pacjencie. Cztery to usterki
 
 ### GROWTH-GH-B64 — próg odpowiedzi na leczenie hormonem wzrostu w monitorze terapii (SW 1.0.862, 2026-09-08, decyzja właściciela)
 
+**Aktualizacja z 18.12.2026.** Wspólny dobór pomiarów, minimalny odstęp i opis wyniku równego progowi w Karcie i DocPro określa [P-GH-B64-OKRES](#p-gh-b64-okres). Poniżej historia wdrożenia.
+
 Monitor terapii GH pokazywał tempo wzrastania w cm/rok **bez żadnego odniesienia** — kolumna „Tempo (cm/rok)" i „Śr. tempo" w tabeli segmentów, i nic poza tym. Załącznik **B.64** podaje jedną twardą liczbę, w kryteriach **wyłączenia** z programu: *„niezadowalający efekt leczenia definiowany jako przyrost wysokości ciała świadczeniobiorcy leczonego hormonem wzrostu **poniżej 2 cm/rok**"*. Nowy czytelny moduł `vilda_gh_response_b64.js` zestawia zmierzone tempo z tą liczbą i dokłada jedno zdanie pod tabelą metryk.
 
 **To jest kryterium programu, nie ocena kliniczna.** Decyzja o wyłączeniu należy do Zespołu Koordynacyjnego ds. Stosowania Hormonu Wzrostu. Aplikacja nie orzeka o wyłączeniu pacjenta.
@@ -15402,6 +15404,60 @@ Otwarte (poza planem): precyzja mediany OLAF BMI do 0,1 kg/m² (audyt, znalezisk
 
 *Strażnicy:* `tests/unit/tozsamosc-po-wczytaniu.test.mjs` (+5) — bramka wycięta z pliku produkcyjnego: readOnly/disabled/znacznik, para Nazwisko/Imię, kotwica w `Pi()`; zdarzenie zmiany blokady tylko przy zmianie; trzy zamknięcia otwartej listy. `tests/e2e/podpowiedz-pacjenta-zablokowane-pole.spec.mjs` (2) — prawdziwa strona, zaufane zdarzenia klik/klawiatura, **sonda otwarć** (MutationObserver na `style` listy; samo `toBeHidden()` nie strzegło przebiegu, bo na starym kodzie lista otwierała się po ~200 ms i znikała po ~1,2 s — pobranie kopii zapasowej po zapisie klika programowo w znacznik `<a>`, a podpowiedź chowa się na każdy klik poza listą): po zapisie klik w Nazwisko, Imię i nazwę w karcie zaawansowanej daje zero otwarć; po „Wyczyść" wpisanie „Fik" w karcie i w Nazwisku pokazuje zapisaną pacjentkę (kontrole pozytywne), wybór z listy wczytuje ją, okno „Nowy pomiar / Odtwórz zapis" zamknięte jawnie, potem zero otwarć na klik i na strzałkę + Enter (nic nie wybrane); docpro z kontrolą pozytywną. **Zmierzona czerwień:** e2e na `vilda_auth_ui.js` z `audyt` (z nowym modułem blokady) — sonda liczy otwarcie już przy pierwszym kliknięciu w zablokowane Nazwisko.
 
+### P-GH-B64-OKRES
+
+**Wspólna ocena tempa wzrastania w trakcie leczenia GH.** Właściciel
+zaakceptował 18.12.2026 zastosowanie reguły Karty także w komunikacie B.64
+monitora DocPro. Jest to decyzja kliniczna przewidziana w P-TEMPO-DATY.
+Zastępuje wcześniejszy wybór ostatniej dostatecznie odległej pary kolejnych
+wizyt w DocPro (P-TEMPO-4). Przy nieregularnych kontrolach może zmienić
+zarówno wynik, jak i jego położenie względem progu.
+
+**Źródło i zakres.** Minister Zdrowia, załącznik B.64 „Leczenie hormonem
+wzrostu niskorosłych dzieci urodzonych jako zbyt małe w porównaniu do czasu
+trwania ciąży” (SGA/IUGR, ICD-10 R62.9), części dotyczące monitorowania
+leczenia i kryteriów wyłączenia. Źródłem dotychczasowych wartości jest wersja
+od stycznia 2015 r. przyjęta w GROWTH-B64 i GROWTH-GH-B64. Dokumentację
+programu zawiera również [pakiet programów lekowych](https://www.gov.pl/attachment/90e9d77e-cc4a-4fc2-bc65-3ccb29581260)
+do [obwieszczenia z 16.09.2026 r. obowiązującego od 1.10.2026 r.](https://www.gov.pl/web/zdrowie/obwieszczenie-ministra-zdrowia-z-dnia-16-wrzesnia-2026-r-w-sprawie-wykazu-refundowanych-lekow-srodkow-spozywczych-specjalnego-przeznaczenia-zywieniowego-oraz-wyrobow-medycznych-na-1-pazdziernika-2026-r).
+Z programu pochodzą odstęp monitorowania 180 dni i kryterium przyrostu
+wysokości ciała poniżej 2 cm/rok. Wybór pary przy nieregularnych kontrolach
+i sposób zaokrąglania są regułami aplikacji.
+
+**Reguła dla obu komunikatów.**
+
+1. Koniec okresu wyznacza najnowszy pomiar wysokości ciała w bieżącym
+   kursie GH. Początek wyznacza najbliższy wcześniejszy pomiar w tym samym
+   kursie spełniający warunek odstępu (P-GH-WSKAZNIKI, decyzja 12b).
+   Pomiary pośrednie pozostają w tabeli. Nie łączymy pomiarów sprzed
+   zakończenia leczenia z pomiarami po jego wznowieniu.
+2. Gdy znamy obie daty, wymagamy co najmniej 180 dni między pomiarami. Tempo w cm/rok
+   wynosi `Δwzrostu [cm] × 365,25 / liczba dni`. Gdy brakuje dokładnego
+   dnia, stosujemy minimum 6 miesięcy według wieku i podajemy oszacowanie
+   `Δwzrostu [cm] × 12 / różnica wieku [mies.]` z oznaczeniem „wg wieku”.
+3. Przy zbyt krótkim okresie obserwacji informujemy o braku wymaganego
+   odstępu bez oceny względem progu. Brak jednoznacznej pary również
+   wyklucza ocenę. Aplikacja nie podstawia zera ani dawnego wyniku.
+4. Porównujemy tempo widoczne po zaokrągleniu do 0,1 cm/rok (decyzja 12a).
+   Przy 2,0 cm/rok aplikacja wyświetla „na poziomie progu”. Przy mniejszym
+   wyniku wyświetla „poniżej progu”, a przy większym „powyżej progu”. Dla 2,0 zmienia się
+   wyłącznie opis, także gdy wartość przed zaokrągleniem wynosi 1,97 cm/rok.
+
+**Przykład regresyjny na fikcyjnych danych.** W jednym kursie GH zmierzono
+136,0 cm 01.01.2026 (A), 136,9 cm 01.07.2026 (B) i 137,8 cm 01.10.2026 (C).
+
+| Porównanie | Przyrost | Odstęp | Wynik i zastosowanie |
+|---|---:|---:|---|
+| A–B | 0,9 cm | 181 dni | 1,8 cm/rok, dawniej poniżej progu w komunikacie DocPro po wizycie C |
+| B–C | 0,9 cm | 92 dni | 3,6 cm/rok w ostatnim wierszu DocPro, krótki odstęp bez oceny B.64 |
+| A–C | 1,8 cm | 273 dni | **2,4 cm/rok, powyżej progu** w komunikatach Karty i DocPro po wizycie C |
+
+Wiersze tabeli DocPro nadal opisują kolejne wizyty. Ręczny wybór porównania
+w PRO nie wpływa na B.64. Bez zmian pozostają kwalifikacja do programu,
+ocena roczna, zestawienia według preparatu i zapis danych pacjenta.
+Komunikat informuje o kryterium programu. O kwalifikacji i zakończeniu
+leczenia decyduje Zespół Koordynacyjny ds. Stosowania Hormonu Wzrostu.
+
 ### P-TEMPO-DATY — wspólny odstęp pomiarów i tempo wzrastania (18.12.2026)
 
 Właściciel wybrał wariant 2 porównania w PRO i zlecił wdrożenie planu
@@ -15442,12 +15498,10 @@ z zachowaniem reguły porównania z progiem programu B.64.
 znane dni pozwalają sprawdzić minimum 180 dni wprost. Przy samym wieku
 pozostaje minimum 6 miesięcy. 179 dni nie wystarcza do oceny. Próg poniżej
 2 cm/rok stosujemy po zaokrągleniu do 0,1 cm/rok zgodnie z decyzją 12a.
-Obowiązują dotychczasowe zasady doboru okresu opisane w P-TEMPO-4 i
-P-GH-WSKAZNIKI. Przy kontrolach nieregularnych Karta może pokazać
-2,4 cm/rok z 9 miesięcy do ostatniego punktu, a DocPro 1,8 cm/rok z ostatniej
-wystarczająco odległej pary kolejnych punktów. To dwa różne okresy.
-Ujednolicenie wyboru okresu w tej sytuacji wymaga odrębnej decyzji klinicznej
-przewidzianej w planie. O kwalifikacji i zakończeniu leczenia decyduje Zespół
+Pierwsze wdrożenie zachowało różne okresy z P-TEMPO-4 i P-GH-WSKAZNIKI.
+Właściciel następnie zatwierdził wspólną regułę dla obu komunikatów
+([P-GH-B64-OKRES](#p-gh-b64-okres)).
+O kwalifikacji i zakończeniu leczenia decyduje Zespół
 Koordynacyjny ds. Stosowania Hormonu Wzrostu.
 
 **Wpływ na wynik i kontrola regresji.**
@@ -15665,6 +15719,8 @@ Ostatni etap planu z P-TEMPO-1. Po etapach 1–4 tempo liczy wyłącznie `vilda_
 - **Bilans P-TEMPO (etapy 1–5):** czternaście miejsc liczących tempo → jeden silnik i jedenaście konsumentów, które czytają; trzy jawne pojęcia (roczne / ostatni odcinek / odcinek); jedno słownictwo; próg alarmu równy wyświetlanej normie; B.64 bez werdyktu poniżej 180 dni; segmenty po pełnej nazwie preparatu; obserwacje Historii na normie wiekowej zamiast heurystyki; dwa martwe moduły mniej.
 
 ### P-TEMPO-4 — leczenie GH, segmenty, panel porównania i dietetyka na tym samym silniku (SW 1.0.947, 2026-09-15)
+
+**Aktualizacja z 18.12.2026.** Dla komunikatu B.64 w DocPro obowiązuje teraz [P-GH-B64-OKRES](#p-gh-b64-okres). Tabela nadal podaje tempo między kolejnymi wizytami.
 
 Etap 4 planu z P-TEMPO-1. Ostatnie miejsca z własnym wzorem tempa czytają `VildaTempoWzrastania.odcinek()`; trzy decyzje właściciela z 2026-09-15 wdrożone.
 
@@ -51195,6 +51251,8 @@ Karta: okno i wpis bez dowiązania, potem punkt z tej wizyty i wpis z dowiązani
 Wszystkie dane fikcyjne.
 
 ## P-GH-WSKAZNIKI — wskaźniki punktów leczenia GH w czytelnym module: tempo tylko z odstępu co najmniej 6 mies., kolor kafla tempa, tabela w Karcie (P-GH-DO-KARTY, etap 4c, PR 4c-1, 4c-2 i 4c-3; `vilda_gh_wskazniki.js` 1, `vilda_gh_response_b64.js` 3, 2026-12-09, 4c-3 2026-12-10)
+
+**Aktualizacja z 18.12.2026.** W przykładzie z kontrolą po trzech miesiącach oba komunikaty B.64 pokazują teraz 2,4 cm/rok z 9 miesięcy. Przy dwóch potwierdzonych datach obowiązuje minimum 180 dni. Zob. [P-GH-B64-OKRES](#p-gh-b64-okres).
 
 **Zmiana kliniczna: TAK (reguły przyjęte przez właściciela 2026-12-09: makieta etapu 4c, odpowiedzi „1–14 według
 rekomendacji” ze zmianą pyt. 12, potem 9a, 12a i „12b według rekomendacji”; `docs/GH_DO_KARTY_PLAN.md`, „4c — tabela
