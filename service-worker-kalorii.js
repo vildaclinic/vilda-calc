@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.829';
+const SW_VERSION = '1.1.830';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -4999,6 +4999,7 @@ const OPTIONAL_ASSETS = [
   '/lab_pin_result.js?v=21',
   '/lab_pin_result.js?v=22',
   '/lab_pin_result.js?v=23',
+  '/lab_pin_result.js?v=24',
   '/lab_history_strip.js?v=1',
   '/lab_history_strip.js?v=2',
   '/lab_history_strip.js?v=3',
