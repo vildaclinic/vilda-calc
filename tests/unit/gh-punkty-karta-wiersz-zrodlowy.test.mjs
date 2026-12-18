@@ -95,7 +95,7 @@ function srodowisko({ wiersze = [], funkcjeAplikacji = true } = {}) {
   }
   const d = { getElementById: (id) => (id === 'advMeasurements' ? karta : null) };
   const kontekst = vm.createContext({ w, d });
-  uruchom(kontekst, KARTA, ['kluczPomiaru', 'wierszZrodlowy', 'polaWierszaKarty', 'wierszChowaPunkt', 'usunWierszZrodlowy',
+  uruchom(kontekst, KARTA, ['kluczPomiaru', 'pomiarWierszaKarty', 'wierszZrodlowy', 'polaWierszaKarty', 'wierszChowaPunkt', 'usunWierszZrodlowy',
     ...FUNKCJE_OKNA], { zmienne: STALE_OKNA });
   return { kontekst, w, karta, lista, kolejnosc };
 }

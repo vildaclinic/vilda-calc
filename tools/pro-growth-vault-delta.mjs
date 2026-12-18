@@ -1,3 +1,4 @@
+import {applyTempoVaultDelta, restoreTempoVaultBaseline} from './tempo-vault-delta.mjs';
 import {createHash} from 'node:crypto';
 import {readFileSync, writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -154,12 +155,13 @@ function transform(source, reverse) {
   return source;
 }
 export function restoreProGrowthVaultBaseline(source) {
+  source = restoreTempoVaultBaseline(source);
   return source.includes(growthMarker) ? transform(source,true) : source;
 }
 export function applyProGrowthVaultDelta(source) {
   const built = transform(source,false);
   transform(built,true);
-  return built;
+  return applyTempoVaultDelta(built);
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const vault = new URL('../vilda_vault.js',import.meta.url);

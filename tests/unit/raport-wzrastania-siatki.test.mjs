@@ -65,6 +65,20 @@ afterEach(() => {
 const api = () => win.VildaAdvancedGrowth;
 
 describe('Raport wzrastania — siatki norm w kolumnach hSDS i ΔhSDS', () => {
+  it.each([undefined, '2025-03-16'])('brak pewnej kolejności (%s i wpis bez dnia) wyklucza oba sąsiednie odcinki', dateISO => {
+    loadBrowserScript('vilda_tempo_wzrastania.js', win);
+    rows.push(
+      { uid: 'start', ageMonths: 116, height: 130 },
+      { uid: 'a', ageMonths: 127, height: 141, dateISO },
+      { uid: 'b', ageMonths: 127, height: 142 },
+      { uid: 'end', ageMonths: 136, height: 149, dateISO: '2025-12-18' },
+    );
+    for (const order of [rows.slice(), rows.slice().reverse()]) {
+      rows = order;
+      expect(api().advGrowthBuildReportRows().rows.map(r => r.velocityText)).toEqual(['—','—','—','—']);
+    }
+  });
+
   it('ΔhSDS liczone przez granicę siatek dostaje znacznik, a model zgłasza to agregatem', () => {
     rows.push({ ageMonths: 24, height: 88, weight: 12 });   // < 3 lat → Palczewska
     rows.push({ ageMonths: 48, height: 104, weight: 16 });  // ≥ 3 lat → OLAF

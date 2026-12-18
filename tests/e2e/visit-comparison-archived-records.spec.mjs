@@ -195,7 +195,7 @@ test('zamyka nieaktualne porównanie po korekcie i usunięciu wybranego zapisu w
     page.waitForEvent('popup'),
     page.evaluate(() => window.open('/index.html', '_blank')),
   ]);
-  await otherTab.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
+  await readyForPatient(otherTab);
   await page.bringToFront();
   const card = frame.locator('#vhomeVisitComparison');
   const selector = card.getByRole('combobox', { name: 'Wybierz zapis do porównania' });

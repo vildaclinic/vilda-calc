@@ -58,6 +58,8 @@ describe('Zbieranie danych ze strony', () => {
     expect(we.zrodloSiatek).toBe('PALCZEWSKA');
     expect(we.tempoCmRok).toBe(4.1);
     expect(we.tempoOknoMies).toBe(11);
+    const model = { ...ZRODLA.model, velocity: { ...ZRODLA.model.velocity, gapDays: 342 } };
+    expect(UI.zbierzZeZrodel({ ...ZRODLA, model }).tempoOknoDni).toBe(342);
   });
 
   it('wiek kostny przelicza z miesięcy na lata', () => {

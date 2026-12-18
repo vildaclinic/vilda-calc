@@ -128,11 +128,17 @@
         odc.gainCm = wzrostDo - wzrostOd;
         /* Tempo odcinka liczy VildaTempoWzrastania.odcinek() (P-TEMPO). */
         var tempo = w && w.VildaTempoWzrastania && typeof w.VildaTempoWzrastania.odcinek == 'function'
-          ? w.VildaTempoWzrastania.odcinek({ ageMonths: odc.ageFromM, height: wzrostOd }, { ageMonths: odc.ageToM, height: wzrostDo })
+          ? w.VildaTempoWzrastania.odcinek(
+              { ageMonths: odc.ageFromM, height: wzrostOd, dateISO: pierwszy.dateISO, uid: pierwszy.measurementUid },
+              { ageMonths: odc.ageToM, height: wzrostDo, dateISO: ostatni.dateISO, uid: ostatni.measurementUid })
           : null;
         if (tempo && tempo.cmPerYear != null) {
           odc.tempo = tempo.cmPerYear;
           odc.tempoOknoMies = tempo.gapM;
+          if (tempo.gapDays != null) {
+            odc.tempoOknoDni = tempo.gapDays;
+            odc.tempoOpisPary = w.VildaTempoWzrastania.opisPary(tempo);
+          }
           odc.tempoKrotki = !!tempo.krotki;
         }
         var hsdsOd = hsdsById[String(pierwszy.id)];

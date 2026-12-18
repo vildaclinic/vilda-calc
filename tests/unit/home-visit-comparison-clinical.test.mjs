@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { appSrc, funkcjaZ, oknoZSilnikiem, tablica, wczytajDoOkna } from '../support/silnik-bmi.mjs';
+import { okno } from './sesja-zapisu-uprzaz.mjs';
 
 function setup() {
   const win = oknoZSilnikiem({ __VILDA_HOME_GABINET_PREVIEW__: true });
@@ -21,6 +22,220 @@ function visit(id, when, fields, source = 'OLAF', clinical = {}) {
 const first = { age: 8, ageMonths: 2, weight: 26, height: 126, waist: 58, hip: 66 };
 const last = { age: 8, ageMonths: 9, weight: 29.5, height: 129, waist: 61, hip: 68 };
 const metric = (report, key) => report.rows.find(item => item.key === key);
+
+function measuredVisit(id, date, fields) {
+  const row = visit(id, date, {dobISO: '2015-08-07', ...fields});
+  row.payload.visit = {patientId: row.patientId, visitId: id, clinicalDateISO: date, origin: 'explicit'};
+  return {...row, snapshotId: 'snapshot-' + id, rev: 1};
+}
+
+function chart(history) {
+  const win = setup(), model = win.VildaHomeVisitComparisonModel;
+  const vault = okno({krypto: false, dodatki: {VildaGrowthMode: {pro: () => true, free: () => false}}});
+  win.VildaGrowthHistory = vault.win.VildaGrowthHistory;
+  const current = measuredVisit('current', '2026-12-18', {age: 11, ageMonths: 4, height: 149, weight: 40, waist: 61, hip: 70});
+  const previous = measuredVisit('previous', '2026-03-16', {age: 10, ageMonths: 7, height: 141, weight: 36, waist: 59});
+  current.payload.advanced = {data: {measurements: history}};
+  const rows = [current, previous];
+  const state = {visitId: current.visitId, date: current.clinicalDateISO, snapshotId: current.snapshotId,
+    revision: current.rev, mode: 'browse'};
+  const select = choice => model.select('A', rows, state, current.payload, null, null, choice);
+  const compare = pair => win.VildaHomeComparisonClinical.compare(pair.reference, pair.current);
+  return {win, current, previous, rows, state, select, compare};
+}
+
+describe('Szybki wybór pomiaru na karcie PRO', () => {
+  it('domyślnie pozostaje przy wizycie, odróżnia dwa dni tego samego miesiąca oraz dwa wpisy bez daty', () => {
+    const undated = {ageMonths: 129, height: 143, weight: 37};
+    const {rows, previous, select, compare} = chart([
+      {uid: 'm-visit-previous', ageMonths: 127, height: 141, weight: 36, dateISO: '2026-03-16'},
+      {uid: 'm-visit-current', ageMonths: 136, height: 149, weight: 40, dateISO: '2026-12-18'},
+      {...undated}, {...undated},
+      {uid: 'eleventh', ageMonths: 133, height: 146, weight: 38, dateISO: '2026-09-11'},
+      {uid: 'last', ageMonths: 133, height: 147, weight: 38.5, dateISO: '2026-09-24'}
+    ]);
+    const original = JSON.stringify(rows), initial = select();
+    expect(initial.reference).toBe(previous);
+    expect(initial.measurements).toHaveLength(5);
+    expect(initial.elapsedDays).toBe(277);
+    expect(compare(initial).velocity).toMatchObject({value: '10,5 cm/rok', text: expect.stringContaining('277 dni')});
+    expect(initial.measurements[0]).toMatchObject({source: 'visit', previous: true, waist: 59});
+    const latest = select('latest');
+    expect(latest.measurement).toMatchObject({source: 'history', uid: 'last', dateISO: '2026-09-24'});
+    expect(latest.elapsedDays).toBe(85);
+    expect(compare(latest)).toMatchObject({velocity: null, velocityReason: 'Odstęp poniżej 6 mies.'});
+    expect(metric(compare(latest), 'height').delta).toBe(2);
+    expect(metric(compare(latest), 'weight').delta).toBe(1.5);
+    expect(metric(compare(latest), 'waist')).toBeUndefined();
+    const earlier = select(initial.measurements.find(item => item.uid === 'eleventh').id);
+    expect(earlier.elapsedDays).toBe(98);
+    expect(metric(compare(earlier), 'height').delta).toBe(3);
+    const withoutDay = initial.measurements.filter(item => !item.dateISO);
+    expect(withoutDay).toHaveLength(2);
+    expect(withoutDay[0].id).not.toBe(withoutDay[1].id);
+    for (const item of withoutDay) {
+      const selected = select(item.id), result = compare(selected);
+      expect(selected.elapsedDays).toBeNull();
+      expect(result).toMatchObject({velocity: null, velocityReason: 'Brak daty pomiaru', context: []});
+      expect(metric(result, 'height').delta).toBe(6);
+      expect(result.rows.every(row => row.deltaSds === null && row.interpretation === null)).toBe(true);
+    }
+    expect(select().reference).toBe(previous);
+    expect(JSON.stringify(rows)).toBe(original);
+  });
+
+  it('nie rozstrzyga remisów kolejnością wpisów ani datą zapisu i nie myli starszej daty wizyty z datą pomiaru', () => {
+    const history = [{uid: 'one', ageMonths: 133, height: 146}, {uid: 'two', ageMonths: 133, height: 148}];
+    const {select, previous, compare} = chart(history);
+    expect(select().latestMeasurement).toBeNull();
+    history.reverse();
+    history[0].dateISO = '2026-09-24';
+    expect(select().latestMeasurement).toBeNull();
+    history[1].dateISO = '2026-09-24';
+    expect(select().latestMeasurement).toBeNull();
+    expect(metric(compare(select(select().measurements.find(item => item.uid === 'two').id)), 'height').delta).toBe(1);
+    previous.payload.user.measuredAtISO = null;
+    const selected = select(select().measurements[0].id);
+    expect(selected.measurement.source).toBe('visit');
+    expect(selected.elapsedDays).toBeNull();
+    expect(compare(selected).velocityReason).toBe('Brak daty pomiaru');
+  });
+
+  it('na pierwszej otwartej wizycie porównuje osobne pomiary i zachowuje próg 6 miesięcy mimo różnych długości półrocza', () => {
+    const point = {uid: 'six', ageMonths: 125, height: 144, dateISO: '2026-01-10'};
+    const {win, current, rows, state, select, compare} = chart([point]);
+    rows.length = 0;
+    Object.assign(state, {mode: 'new', snapshotId: null, revision: null});
+    Object.assign(current.payload.user, {age: 10, ageMonths: 11, measuredAtISO: '2026-07-09'});
+    expect(select().reference).toBeNull();
+    expect(compare(select('latest')).velocityReason).toBe('Odstęp poniżej 6 mies.');
+    current.payload.user.measuredAtISO = '2026-07-10';
+    const calculate = vi.spyOn(win.VildaTempoWzrastania, 'odcinek');
+    const selected = select('latest'), result = compare(selected);
+    expect(calculate).toHaveBeenCalledTimes(1);
+    expect(selected.elapsedDays).toBe(181);
+    expect(result.velocity.value).toBe('10,1 cm/rok');
+    expect(result.rows.map(row => row.key)).toEqual(['height']);
+    expect(win.VildaHomeComparisonClinical.compare(selected.current, selected.current).rows).toEqual([]);
+    expect(win.VildaHomeComparisonClinical.compare({...selected.reference}, selected.current).rows).toEqual([]);
+    point.dateISO = '2026-07-10';
+    point.ageMonths = 131;
+    state.date = current.payload.visit.clinicalDateISO = '2027-01-10';
+    Object.assign(current.payload.user, {age: 11, ageMonths: 5, measuredAtISO: '2027-01-10'});
+    expect(select('latest').elapsedDays).toBe(184);
+    expect(compare(select('latest')).velocity.value).toBe('9,9 cm/rok');
+  });
+
+  it('odrzuca nieaktualny wybór po korekcie dnia, usunięciu, zmianie wersji i zmianie pacjenta', () => {
+    const history = [{uid: 'date', ageMonths: 129, dateISO: '2026-05-10', height: 143}];
+    const {current, previous, state, select, compare} = chart(history);
+    state.mode = 'edit';
+    const original = select('latest');
+    history[0].dateISO = '2026-05-23';
+    expect(select(original.measurement.id)).toMatchObject({measurementMissing: true, measurement: null});
+    const corrected = select('latest');
+    expect(compare(corrected).velocity.value).not.toBe(compare(original).velocity.value);
+    history.pop();
+    expect(select(corrected.measurement.id).measurementMissing).toBe(true);
+    const stored = select('latest').measurement.id;
+    previous.rev++;
+    expect(select(stored).measurementMissing).toBe(true);
+    const revised = select('latest').measurement.id;
+    current.payload.user.measurementUid = 'another-observation';
+    expect(select(revised).measurementMissing).toBe(true);
+    current.payload.visit.patientId = 'B';
+    expect(select(revised)).toMatchObject({measurementMissing: true, current: null, measurements: []});
+  });
+
+  it('łączy jedynie zgodne kopie o tym samym UID, zachowuje dodatkową datę i oznacza sprzeczne wersje', () => {
+    const archived = {uid: 'm-visit-previous', ageMonths: 127, height: 141, dateISO: '2026-03-16'};
+    const {previous, select, compare} = chart([archived]);
+    previous.payload.user.measuredAtISO = null;
+    expect(select().measurements).toHaveLength(1);
+    expect(select('latest').measurement).toMatchObject({dateISO: '2026-03-16', height: 141, weight: 36, waist: 59});
+    expect(compare(select('latest')).velocity.value).toBe('10,5 cm/rok');
+    expect(previous.payload.user.measuredAtISO).toBeNull();
+    archived.height = 142;
+    const {measurements, latestMeasurement} = select();
+    expect(measurements.map(item => item.source)).toEqual(['visit', 'history']);
+    expect(measurements.every(item => item.conflict)).toBe(true);
+    expect(latestMeasurement).toBeNull();
+    expect(metric(compare(select(measurements[1].id)), 'height').delta).toBe(7);
+  });
+
+  it('korekta tej samej migawki unieważnia wybraną wersję z historii i powiązany pomiar z własnym UID', () => {
+    const {previous, select} = chart([
+      {uid: 'm-visit-previous', ageMonths: 127, height: 142, dateISO: '2026-03-16'},
+      {uid: 'linked', visitId: 'previous', snapshotId: 'snapshot-previous', ageMonths: 126, height: 140},
+      {uid: 'independent', ageMonths: 125, height: 139}
+    ]);
+    const history = () => select().measurements.filter(item => item.source === 'history');
+    const byUid = uid => history().find(item => item.uid === uid);
+    const copy = byUid('m-visit-previous'), linked = byUid('linked'), other = byUid('independent');
+    expect(copy.conflict).toBe(true);
+    for (const item of [copy, linked, other]) expect(select(item.id).measurement?.id).toBe(item.id);
+    previous.rev++;
+    previous.payload.user.height = 140.5;
+    expect(byUid('m-visit-previous').conflict).toBe(true);
+    for (const item of [copy, linked]) {
+      expect(select(item.id)).toMatchObject({measurementMissing: true, measurement: null});
+      expect(select(byUid(item.uid).id).measurement?.uid).toBe(item.uid);
+    }
+    expect(select(other.id).measurement?.uid).toBe('independent');
+  });
+
+  it.each(['height', 'weight'])('po usunięciu %s z wizyty kopia nie przywraca pomiaru ani BMI', key => {
+    const archived = {uid: 'm-visit-previous', ageMonths: 127, height: 141, weight: 36, dateISO: '2026-03-16'};
+    const {previous, select, compare} = chart([archived]);
+    const original = select('latest');
+    expect(metric(compare(original), 'bmi')).toBeDefined();
+    previous.rev++;
+    previous.payload.user[key] = null;
+    expect(select(original.measurement.id).measurementMissing).toBe(true);
+    const corrected = select('latest');
+    expect(corrected.measurements).toHaveLength(1);
+    expect(corrected.measurement[key]).toBeNull();
+    const report = compare(corrected);
+    expect(metric(report, key)).toBeUndefined();
+    expect(metric(report, 'bmi')).toBeUndefined();
+    if (key === 'height') expect(report.velocity).toBeNull();
+    else expect(report.velocity.value).toBe('10,5 cm/rok');
+    expect(archived).toMatchObject({height: 141, weight: 36});
+  });
+
+  it.each(['deletedAtISO', 'invalidatedAtISO', 'voidedAtISO'])('odrzuca także kopię wycofanego źródła z własnym UID (%s)', marker => {
+    const {previous, select} = chart([{uid: 'promoted', ageMonths: 127, height: 141, dateISO: '2026-03-16'}]);
+    previous.payload.user.measurementUid = 'promoted';
+    const original = select('latest').measurement;
+    previous[marker] = '2026-12-17T12:00:00Z';
+    expect(select(original.id)).toMatchObject({measurementMissing: true, measurements: [], latestMeasurement: null});
+  });
+
+  it('pomija cudze, usunięte i przyszłe dane, lustra GH i kalkulator Free, zachowuje samą masę', () => {
+    const entry = {ageMonths: 133, dateISO: '2026-09-18', weight: 37};
+    const {current, rows, previous, select, compare} = chart([
+      {...entry, patientId: 'B'}, {...entry, deletedAtISO: '2026-09-19T12:00:00Z'},
+      {...entry, uid: 'm-visit-removed'}, {...entry, dateISO: '2026-12-19'},
+      {...entry, visitId: 'previous', snapshotId: 'old'},
+      {...entry, ghId: 'sole', uid: 'observation'}, {...entry, uid: 'height-only', height: 145, weight: null}
+    ]);
+    current.payload.growthBasic = {data: {measurements: [entry]}};
+    current.payload.ghTherapyPoints = [{id: 'sole', ageYears: 11, ageMonths: 1,
+      measurementUid: 'observation', weight: 37, dateISO: entry.dateISO}];
+    delete current.payload.user.height;
+    const foreign = measuredVisit('foreign', '2026-08-17', {weight: 36});
+    foreign.payload.visit.patientId = foreign.patientId = 'B';
+    rows.push(foreign, {...previous, rev: 0, snapshotId: 'old'});
+    expect(select().measurements.map(item => item.uid)).toEqual(['m-visit-previous', 'observation']);
+    const onlyWeight = select('latest'), result = compare(onlyWeight);
+    expect(onlyWeight.elapsedDays).toBe(91);
+    expect(result.rows.map(row => row.key)).toEqual(['weight']);
+    expect(metric(result, 'weight').delta).toBe(3);
+    expect(result.velocity).toBeNull();
+    current.payload.user = {age: 11, ageMonths: 4};
+    expect(select()).toMatchObject({hasCurrentMeasurements: false, latestMeasurement: null, measurements: []});
+  });
+});
 
 describe('zmiana od poprzedniej wizyty', () => {
   it('zestawia zapis z techniczną datą bez przypisywania przebiegu klinicznego', () => {

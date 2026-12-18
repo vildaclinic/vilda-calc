@@ -255,6 +255,25 @@ async function sprawdzWierszPunktu(page, lista) {
   await expect(dialog).toBeHidden();
 }
 
+test('punkt GH z potwierdzonego pomiaru przechowuje dzień i UID źródła, Karta liczy wg dni', async ({ page }) => {
+  test.setTimeout(120_000);
+  await zaloguj(page);
+  await startGotowy(page);
+  const reczny = { ageMonths: 108, height: 128.6, weight: 29.1, dateISO: '2025-12-18', uid: 'm-test-gh-date' };
+  const dialog = await pomiaryWGabinecie(page, [P1, { ...P2, dateISO: '2025-06-16' }], [reczny]);
+  await dialog.getByRole('button', { name: DODAJ, exact: true }).click();
+  const okno = await oknoPunktuZWiersza(page);
+  await zapiszPunktOkna(page, okno, '9 l. 0 mies.');
+  const lista = await modul(page);
+  expect(lista[2]).toMatchObject({ dateISO: reczny.dateISO, measurementUid: reczny.uid, height: reczny.height });
+  const wynik = await page.evaluate((punkty) => {
+    const W = window.VildaGhWskazniki;
+    return W.ostatni(W.policz({ punkty }));
+  }, lista);
+  expect(wynik.tempoOpisPary).toBe('16.06.2025 – 18.12.2025 · 185 dni');
+  expect(wynik.tempo).toBeCloseTo((reczny.height - P2.height) * 365.25 / 185, 8);
+});
+
 for (const [opis, rozmiar] of [['desktop', { width: 1280, height: 900 }], ['telefon (390 px)', { width: 390, height: 844 }]]) {
   test(`wiersz ręczny → punkt leczenia GH w Karcie pacjenta: przycisk z dymkiem, okno „Dodaj punkt wsteczny”, odmowa bez dawki, zapis — ${opis}`, async ({ page }) => {
     test.setTimeout(opis === 'desktop' ? 360_000 : 180_000);
@@ -405,6 +424,8 @@ test('poprawka D (5A13 8): dwa identyczne wiersze w tym samym wieku — znika kl
       .map(([r, i], k) => { r.__e2eWiersz = k === 0 ? 'pierwszy' : 'drugi'; return i; });
   });
   expect(indeksy).toHaveLength(2);
+  const drugiUid = await page.locator('#advMeasurements .measure-row').nth(indeksy[1]).getAttribute('data-measurement-uid');
+  expect(drugiUid).toBeTruthy();
   // Klik przy DRUGIM wierszu (nie pierwszym pasującym).
   dialog = await otworzPomiaryWzrostu(page);
   await expect(dialog.getByRole('button', { name: DODAJ, exact: true })).toHaveCount(2);
@@ -412,13 +433,32 @@ test('poprawka D (5A13 8): dwa identyczne wiersze w tym samym wieku — znika kl
   const okno = await oknoPunktuZWiersza(page);
   const lista = await zapiszPunktOkna(page, okno, '9 l. 0 mies.');
   expect(lista[2]).toMatchObject({ type: 'continue', ageYears: 9, ageMonths: 0, height: 128.6, weight: 29.1 });
-  // Kliknięty wiersz zniknął (z lustrem), pierwszy został tym samym elementem; mostek chowa punkt za nim jak dotąd.
+  // Tylko kliknięty wiersz zastępuje punkt GH. Jego identyfikator odróżnia go
+  // od starszego pomiaru o identycznych wymiarach, także po odtworzeniu wizyty.
+  expect(lista[2].measurementUid).toBe(drugiUid);
   await expect.poll(() => page.evaluate(() => Array.from(document.querySelectorAll('#advMeasurements .measure-row'))
     .filter((r) => r.__e2eWiersz).map((r) => r.__e2eWiersz))).toEqual(['pierwszy']);
-  await expect.poll(() => wiersze(page)).toEqual(['GH 8/0', 'GH 8/6', 'ręczny 9/0']);
-  await expect.poll(() => lustra(page)).toEqual(['GH 8/0', 'GH 8/6', 'ręczny 9/0']);
   await expect.poll(() => stanWizyty(page, patientId)).toMatchObject({ revision: przed.revision + 1, busy: false });
-  expect(await zapisWizyty(page, patientId, przed.visitId, 108)).toMatchObject({ zapisy: 1, karta: [[128.6, 29.1]], spozycie: [[128.6, 29.1]] });
+  async function sprawdzObaPomiary() {
+    const historia = ['GH 8/0', 'GH 8/6', 'GH 9/0', 'ręczny 9/0'];
+    await expect.poll(() => wiersze(page)).toEqual(historia);
+    await expect.poll(() => lustra(page)).toEqual(historia);
+    expect(await zapisWizyty(page, patientId, przed.visitId, 108)).toMatchObject({
+      zapisy: 1, karta: [[128.6, 29.1]], spozycie: [[128.6, 29.1], [128.6, 29.1]],
+    });
+    const pomiary = await page.evaluate(async id => (await window.VildaVault.listPatientTimelineEvents(id))
+      .filter(e => e.type === 'measurement' && e.ageMonths === 108 && e.height === 128.6 && e.weight === 29.1)
+      .map(e => ({uid: e.uid, ghId: e.ghId})), patientId);
+    expect(pomiary).toHaveLength(2);
+    expect(pomiary.filter(p => p.uid === drugiUid)).toEqual([{uid: drugiUid, ghId: lista[2].id}]);
+    expect(pomiary.filter(p => !p.ghId && p.uid !== drugiUid)).toHaveLength(1);
+  }
+  await sprawdzObaPomiary();
+  await page.reload({ waitUntil: 'load' });
+  await readyForPatient(page);
+  await openPatientOverview(page, patientId);
+  await openVisitAnalysis(page, 'restore', przed.visitId);
+  await sprawdzObaPomiary();
 });
 
 test('poprawka D (5A13 6): wiersz ze strzałką z komentarzem na wykresie zostaje po zapisie punktu', async ({ page }) => {
@@ -1587,6 +1627,9 @@ przedGabinetem('Cofnięcie wydania — „Zapisz dane” bieżącego pacjenta ni
   expect(await znacznik(page)).toBeNull();
   await reczny(page).locator('.gh-z-wiersza-btn').click();
   await page.fill('#ghZWierszaDawka', '0.9');
+  // Panel jest aktywny także w ostatnich klatkach odtwarzania sesji.
+  // Zachowanie po zapisie sprawdzamy, gdy aplikacja pozwala już zapisać.
+  await page.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
   await page.evaluate(() => window.VildaDataImportExport.saveUserData({}));
   await expect.poll(() => znacznik(page), { message: 'pierwszy zapis nadaje pacjentowi znacznik', timeout: 15000 }).not.toBeNull();
   await page.locator('#advMeasurements .measure-row[data-gh-id] .adv-bone-age').first().dispatchEvent('input');
@@ -1596,6 +1639,7 @@ przedGabinetem('Cofnięcie wydania — „Zapisz dane” bieżącego pacjenta ni
 
   await page.click('#ghZWierszaZapisz');
   await expect(page.locator('#ghZWierszaStatus')).toHaveText(ZAPISANO);
+  await page.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
   await page.evaluate(() => window.VildaDataImportExport.saveUserData({}));
   await page.waitForTimeout(1500);
   await page.click('#advAddMeasurementBtn');

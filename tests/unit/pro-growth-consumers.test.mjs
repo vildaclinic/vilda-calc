@@ -11,7 +11,7 @@ const pro = {measurements: [prior], currentAgeMonths: 72, currentHeight: 109.2, 
 const basic = {measurements: [old], currentAgeMonths: 72, currentHeight: 107, currentWeight: 19,
   growthVelocity: 11, isLosingGrowth: true, sourceModule: 'basicGrowth', name: 'Fikcyjny Free'};
 
-function harness(mode = 'pro') {
+function harness(mode = 'pro', freeData = basic) {
   const fields = {age: '6', ageMonths: '0', height: '109.2', weight: '18', sex: 'F', name: '', advName: '', basicGrowthName: 'Fikcyjny Free'};
   const access = vi.fn();
   const document = {
@@ -25,7 +25,7 @@ function harness(mode = 'pro') {
     document, addEventListener() {}, advancedGrowthData: pro, OLAF_DATA_MIN_AGE: 3,
     VildaGrowthMode: {free: () => mode === 'free', pro: () => mode === 'pro', pending: () => mode === 'pending'},
   };
-  Object.defineProperty(win, 'basicGrowthData', {get() {access('global'); return basic;}});
+  Object.defineProperty(win, 'basicGrowthData', {get() {access('global'); return freeData;}});
   win.window = win;
   const context = vm.createContext(win);
   for (const file of ['inline_index_03.js', 'inline_index_04.js', 'vilda_centile_chart_header.js']) {
@@ -62,6 +62,24 @@ describe('PRO — rozdzielenie źródeł historii wzrastania', () => {
     fields.name = 'Fikcyjny PRO';
     expect(win.buildCentileChartNameLabel()).toContain('Fikcyjny PRO');
     expect(access).not.toHaveBeenCalled();
+  });
+
+  it('siatka Free zachowuje dwa pomiary, dokładną parę i rozróżnia brak wyniku od tempa zero', () => {
+    const source = { ...basic, growthVelocity: null, growthVelocityGapM: null, measurements: [
+      { ...old, uid: 'a', dateISO: '2025-03-16' },
+      { ...old, uid: 'b', dateISO: '2025-03-22' },
+    ] };
+    const {win} = harness('free', source);
+    expect(win.getEffectiveCentileGrowthDataState()).toMatchObject({
+      measurements: source.measurements, growthVelocity: null, growthVelocityGapM: null, tempo: null,
+    });
+    source.tempo = win.VildaTempoWzrastania.policz(source.measurements, {
+      ageMonths: 72, height: 96, dateISO: '2026-03-16',
+    }, 'F');
+    source.growthVelocity = source.tempo.cmPerYear;
+    expect(win.getEffectiveCentileGrowthDataState()).toMatchObject({
+      growthVelocity: 0, tempo: { metoda: 'dni', gapDays: 365, para: { od: { uid: 'a' } } },
+    });
   });
 
   it('Free, odnawianie uprawnień, a potem PRO nie przekazują ostatniego nazwiska ani historii', () => {

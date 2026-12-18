@@ -1866,7 +1866,7 @@ describe('P-GH-WSKAZNIKI (etap 4c-2) — tabela wskaźników, kafel tempa i zdan
   it('G1 — zdanie B.64 (słowo w słowo z modułu B.64) w „Przeglądzie” pod kaflami i w „Analizie” pod tabelą', () => {
     const k = zbuduj({ plec: 'M', ghTherapyPoints: G1 });
     const tekstB64 = 'Tempo wzrastania w trakcie leczenia hormonem wzrostu wynosi 6,9 cm/rok (z 24 mies.) — powyżej progu 2 cm/rok, '
-      + 'poniżej którego program lekowy B.64 uznaje efekt leczenia za niezadowalający. To kryterium programu, nie ocena kliniczna.';
+      + 'poniżej którego program lekowy B.64 uznaje efekt leczenia za niezadowalający. Porównanie wg wieku · 8 lat – 10 lat. To kryterium programu, nie ocena kliniczna.';
     expect(zdania(k)).toEqual({ przeglad: [{ t: tekstB64, cls: 'vilda-kw-b64' }], analiza: [{ t: tekstB64, cls: 'vilda-kw-b64' }] });
   });
 

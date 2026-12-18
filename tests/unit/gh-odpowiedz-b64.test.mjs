@@ -57,7 +57,7 @@ describe('Ocena względem progu', () => {
     const w = B.ocen({ tempoCmRok: 1.949, oknoLat: 1 });
     expect(w.ponizejProgu).toBe(true);
     expect(w.tekst).toMatch(/wynosi 1,9 cm\/rok \(z 12 mies\.\) — poniżej progu 2 cm\/rok/);
-    expect(B.VERSION).toBe('3');
+    expect(B.VERSION).toBe('4');
   });
 
   it('tempo ujemne (utrata wzrostu z błędu pomiaru) też jest poniżej progu', () => {

@@ -606,6 +606,10 @@ const gabinetCases = [
     age: 11, ageMonths: 10, height: 143.2, weight: 33.3,
     measurements: [[126, 135.05, 30]], period: 16,
     velocity: '6,1', sds: '+0,5', centile: 68, median: '5,46' },
+  { label: '283 dni i alarm poniżej 5 cm/rok', firstName: 'Adam', dobISO: '2018-06-05',
+    age: 8, ageMonths: 0, height: 122.8, weight: 28,
+    measurements: [[87, 119, 25, '2025-09-07']], period: 9, days: 283,
+    velocity: '4,9', sds: '−1,5', centile: 6, median: '6,23' },
 ];
 
 for (const fixture of gabinetCases) {
@@ -615,8 +619,8 @@ for (const fixture of gabinetCases) {
       name: 'Próbny ' + data.firstName, user: { firstName: data.firstName, lastName: 'Próbny', sex: 'M',
         age: data.age, ageMonths: data.ageMonths, height: data.height, weight: data.weight,
         dobISO: data.dobISO, measuredAtISO: '2026-06-17' },
-      advanced: { data: { measurements: data.measurements.map(([ageMonths, height, weight]) =>
-        ({ ageMonths, ageYears: ageMonths / 12, height, weight })) } },
+      advanced: { data: { measurements: data.measurements.map(([ageMonths, height, weight, dateISO]) =>
+        ({ ageMonths, ageYears: ageMonths / 12, height, weight, dateISO })) } },
     }, { dedup: false }), fixture);
     await openPatientOverview(page, patientId);
     await page.locator('#vhomeGabinetAnalysisTab').click();
@@ -637,6 +641,18 @@ for (const fixture of gabinetCases) {
     await expect(pace).toContainText(fixture.sds + ' · ' + fixture.centile + ' c.');
     await expect(pace).toContainText('mediana ' + fixture.median + ' cm/rok');
     await expect(pace).toContainText('wg Duran i wsp., J Pediatr Endocrinol Metab 2025');
+    if (fixture.days) {
+      const pair = '07.09.2025 – 17.06.2026 · 283 dni';
+      expect(lines[velocityIndex]).toContain('poniżej normy');
+      expect(lines.join('\n')).toContain(pair);
+      await expect(pace).toContainText(pair);
+      expect(await page.evaluate(() => {
+        const diet = window.energyChildGrowthOutlook({ ageYears: 8, sex: 'M', heightCm: 122.8 });
+        const source = window.advancedGrowthData.tempo;
+        return { days: source.gapDays, alarm: source.alarm, dietAlarm: diet.tempoAlarm,
+          sameValue: source.cmPerYear === diet.tempoCmRok };
+      })).toEqual({ days: fixture.days, alarm: true, dietAlarm: true, sameValue: true });
+    }
   });
 }
 

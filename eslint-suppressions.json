@@ -239,11 +239,6 @@
       "count": 5
     }
   },
-  "vilda_patient_summary_copy.js": {
-    "no-useless-assignment": {
-      "count": 1
-    }
-  },
   "vilda_persist_runtime.js": {
     "no-useless-assignment": {
       "count": 3

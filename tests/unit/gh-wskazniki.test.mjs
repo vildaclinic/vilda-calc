@@ -150,6 +150,10 @@ describe('P-GH-WSKAZNIKI — wizyty nieregularne: tempo wg decyzji 12b, reszta j
     const ocena = g.VildaGhResponseB64.ocen({ tempoCmRok: ost.tempo, oknoLat: ost.tempoZMies / 12 });
     expect(ocena.tekst).toContain('wynosi 2,4 cm/rok (z 9 mies.) — powyżej progu 2 cm/rok');
     expect(W.kolorTempa(ost.tempo)).toBe('warning');
+    const a = utworzAtrapeMonitoraGh({ punkty: NIEREG, metryki: true, calcPercentileStats: hsdsAtrapa });
+    expect(a.pole('ghB64ResponseNote').textContent).toContain('wynosi 1,8 cm/rok (z 6 mies.) — poniżej progu 2 cm/rok');
+    expect(a.pole('ghB64ResponseNote').textContent).toContain('wg wieku · 11 lat 5 mies. – 11 lat 11 mies.');
+    expect(ost.tempoOpisPary).toContain('wg wieku · 11 lat 5 mies. – 12 lat 2 mies.');
   });
 
   it('pierwsza kontrola 4 mies. po Włączeniu: bez tempa (odstęp 4 mies.), następna wizyta liczy od tej kontroli', () => {
@@ -221,5 +225,59 @@ describe('P-GH-WSKAZNIKI — moduł bez zależności nie udaje wyniku', () => {
     expect(W.policz({}).wiersze).toEqual([]);
     expect(W.ostatni(W.policz({}))).toBeNull();
     expect(W.hsdsZRdzenia('M')).toBeNull();
+  });
+});
+
+describe('Pary pomiarów w Karcie, DocPro, odcinkach preparatów i B.64', () => {
+  const terapia = (koniec, h = 149, m = 4) => [
+    MP('p-1', 'start', 10, 7, 141, { dateISO: '2026-03-16', measurementUid: 'm-test-1' }),
+    MP('p-2', 'continue', 11, m, h, { dateISO: koniec, measurementUid: 'm-test-2' })
+  ];
+  function odczyt(punkty) {
+    const { W, wynik } = wskazniki(punkty);
+    const a = utworzAtrapeMonitoraGh({ punkty, metryki: true, calcPercentileStats: hsdsAtrapa });
+    const ost = W.ostatni(wynik);
+    return { ost, metryka: a.win.ghTherapyMetrics.at(-1), nota: a.pole('ghB64ResponseNote')?.textContent,
+      segment: a.win.VildaGhSegments.ghSegmentByDrug(punkty).segments[0] };
+  }
+  it('277 dni zamiast 9 miesięcy, zgodna para i liczba w każdym module', () => {
+    const { ost, metryka, nota, segment } = odczyt(terapia('2026-12-18'));
+    expect(ost.tempo).toBeCloseTo(8 * 365.25 / 277, 10);
+    expect(ost.tempoOpisPary).toBe('16.03.2026 – 18.12.2026 · 277 dni');
+    expect(metryka).toMatchObject({ gv_abs: ost.tempo, gvOknoDni: 277, gvOpisPary: ost.tempoOpisPary });
+    expect(segment).toMatchObject({ tempo: ost.tempo, tempoOknoDni: 277, tempoOpisPary: ost.tempoOpisPary });
+    expect(nota).toContain('wynosi 10,5 cm/rok (z 277 dni)');
+    expect(nota).toContain(ost.tempoOpisPary);
+  });
+  it('179 dni nie wystarczy do oceny B.64 nawet gdy różnica wieku wynosi 6 miesięcy', () => {
+    const { ost, nota } = odczyt(terapia('2026-09-11', 142, 1));
+    expect(ost).toMatchObject({ tempo: null, tempoBrakOdstepDni: 179 });
+    expect(nota).toContain('z 179 dni');
+    expect(nota).toContain('kryterium 2 cm/rok nie zostało zastosowane');
+  });
+  it('180 dni wystarcza do monitorowania, a 1,97 po zaokrągleniu nie jest poniżej progu', () => {
+    const { ost, nota } = odczyt(terapia('2026-09-12', 141.97, 0));
+    expect(ost).toMatchObject({ tempoZDni: 180, tempoOdId: 'p-1' });
+    expect(ost.tempo).toBeCloseTo(1.97, 2);
+    expect(nota).toContain('wynosi 2,0 cm/rok (z 180 dni)');
+    expect(nota).not.toContain('— poniżej');
+  });
+  it.each([[181, 13], [182, 14], [183, 15]])('kontrola po %i dniach wystarcza do monitorowania', (dni, dzien) => {
+    const { ost, nota } = odczyt(terapia('2026-09-' + dzien, 142, 1));
+    expect(ost.tempoZDni).toBe(dni);
+    expect(ost.tempo).toBeCloseTo(365.25 / dni, 9);
+    expect(nota).toContain('(z ' + dni + ' dni)');
+    expect(nota).not.toContain('nie zostało zastosowane');
+  });
+  it('jedna data nie wystarcza do obliczeń z dni', () => {
+    const { ost, metryka, nota } = odczyt(terapia(undefined));
+    expect(ost.tempo).toBeCloseTo(8 * 12 / 9, 10);
+    expect(metryka.gv_abs).toBe(ost.tempo);
+    expect(nota).toContain('wg wieku');
+  });
+  it('brak wzrostu na końcu kursu — Karta bez tempa, DocPro wskazuje ostatnią pełną parę', () => {
+    const { ost, nota } = odczyt([...terapia('2026-12-18'), MP('p-3', 'continue', 12, 0, null)]);
+    expect(ost.tempo).toBeNull();
+    expect(nota).toContain('16.03.2026 – 18.12.2026 · 277 dni');
   });
 });

@@ -122,7 +122,7 @@ test.describe('Karta pacjenta — tempo z jednego modelu', () => {
     const tempo = k.find((t) => t.etykieta === 'Tempo wzrastania');
     expect(tempo, 'kafelek nazywa się „Tempo wzrastania", nie „Prędkość"').toBeTruthy();
     expect(tempo.wartosc, 'w dużej czcionce sama wartość').toBe('7,0 cm/rok');
-    expect(tempo.podpisy, 'odstęp w podpisie, bez nawiasów; w normie nic więcej').toEqual(['z 12 mies.']);
+    expect(tempo.podpisy, 'odstęp oraz potwierdzona podstawa pomiarów').toEqual(['z 12 mies. · wg wieku']);
     expect(tempo.tekst).not.toMatch(/⚠/);
     expect(k.some((t) => /Prędkość wzrastania/.test(t.tekst))).toBe(false);
 
@@ -150,7 +150,7 @@ test.describe('Karta pacjenta — tempo z jednego modelu', () => {
     expect(tempo, 'kafelek „Tempo wzrastania" jest w Statusie').toBeTruthy();
     expect(tempo.wartosc, 'w dużej czcionce sama wartość').toBe('4,0 cm/rok');
     expect(tempo.podpisy, 'odstęp w podpisie, bez nawiasów; flaga pod nim')
-      .toEqual(['z 12 mies.', '⚠ tempo poniżej normy']);
+      .toEqual(['z 12 mies. · wg wieku', '⚠ tempo poniżej normy']);
 
     const h = await historia(page);
     expect(h).toContain('Tempo 4,0 cm/rok (z 12 mies.)');
@@ -158,4 +158,56 @@ test.describe('Karta pacjenta — tempo z jednego modelu', () => {
     expect(h, 'werdykt karty słowo w słowo, nie procenty spadku').toContain('Tempo wzrastania 4,0 cm/rok (z 12 mies.) — poniżej normy dla wieku (norma ≥5 cm/rok)');
     expect(h).not.toMatch(/Prędkość spadła o/);
   });
+});
+
+test('Status i Historia odtwarzają tempo z dni pomiarów, nawet gdy zapisany model się zdezaktualizował', async ({page}) => {
+  test.setTimeout(180_000);
+  await otworz(page);
+  const id = await page.evaluate(async () => {
+    const patientId = crypto.randomUUID();
+    const name = 'Anna Próbna';
+    await window.VildaVault.savePatient({
+      version:1,name,
+      user:{firstName:'Anna',lastName:'Próbna',sex:'F',dobISO:'2014-08-07',age:11,ageMonths:4,
+        height:149,weight:40,measuredAtISO:'2025-12-18'},
+      visit:window.VildaVisitContext.create({patientId,clinicalDateISO:'2025-12-21'}),
+      zscore:{resultsMode:true,dataSource:'OLAF'},
+      advanced:{name,data:{name,sex:'F',currentAgeMonths:136,currentHeight:149,currentWeight:40,
+        measurements:[{uid:'m-first',ageMonths:127,height:141,weight:36,dateISO:'2025-03-16'}],
+        tempo:window.VildaTempoWzrastania.ocenWartosc(1,12,136,'F'),growthVelocity:1,
+      }},
+    }, {patientId,dedup:false});
+    return patientId;
+  });
+  await otworzKarte(page,id);
+  const tile = (await kafelki(page)).find(t => t.etykieta === 'Tempo wzrastania');
+  expect(tile.wartosc).toBe('10,5 cm/rok');
+  expect(tile.podpisy).toEqual(['z 9 mies. · 277 dni']);
+  await expect(page.locator('.vilda-patient-stat').filter({ hasText: 'Tempo wzrastania' })).toHaveAttribute('title','16.03.2025 – 18.12.2025 · 277 dni');
+  await page.locator('.vhv-tile').click();
+  await expect(page.locator('.vhv-panel')).toContainText('Tempo: 10,5 cm/rok');
+  await expect(page.locator('.vhv-panel')).toContainText('16.03.2025 – 18.12.2025 · 277 dni');
+  const text = await historia(page);
+  expect(text).toContain('Tempo 10,5 cm/rok');
+  expect(text).toContain('16.03.2025 – 18.12.2025 · 277 dni');
+  expect(text).not.toContain('Spowolnienie wzrastania');
+
+  await page.locator('.vhome-b1-nav [data-tab="traj"]').click();
+  await page.getByRole('button', {name:'Porównaj pomiary',exact:true}).click({timeout:10_000});
+  const charts = page.locator('.vilda-siatka-charts svg.vilda-patient-chart');
+  const index = await charts.evaluateAll(items => items.findIndex(svg => svg._vildaScale.metric === 'height'));
+  expect(index).toBeGreaterThanOrEqual(0);
+  const height = charts.nth(index);
+  for (const value of [141,149]) {
+    const position = await height.evaluate((svg,num) => {
+      const scale = svg._vildaScale, point = scale.pts.find(p => p.val === num);
+      const screen = new DOMPoint(point.x,scale.toY(point.val)).matrixTransform(svg.getScreenCTM());
+      const rect = svg.getBoundingClientRect();
+      return {x:screen.x-rect.left,y:screen.y-rect.top};
+    },value);
+    await height.click({position});
+  }
+  const panel = page.locator('.vilda-cmp-panel');
+  await expect(panel).toContainText('16.03.2025 – 18.12.2025 · 277 dni');
+  await expect(panel).toContainText('10,5 cm/rok');
 });

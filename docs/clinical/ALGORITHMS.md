@@ -15402,6 +15402,90 @@ Otwarte (poza planem): precyzja mediany OLAF BMI do 0,1 kg/m² (audyt, znalezisk
 
 *Strażnicy:* `tests/unit/tozsamosc-po-wczytaniu.test.mjs` (+5) — bramka wycięta z pliku produkcyjnego: readOnly/disabled/znacznik, para Nazwisko/Imię, kotwica w `Pi()`; zdarzenie zmiany blokady tylko przy zmianie; trzy zamknięcia otwartej listy. `tests/e2e/podpowiedz-pacjenta-zablokowane-pole.spec.mjs` (2) — prawdziwa strona, zaufane zdarzenia klik/klawiatura, **sonda otwarć** (MutationObserver na `style` listy; samo `toBeHidden()` nie strzegło przebiegu, bo na starym kodzie lista otwierała się po ~200 ms i znikała po ~1,2 s — pobranie kopii zapasowej po zapisie klika programowo w znacznik `<a>`, a podpowiedź chowa się na każdy klik poza listą): po zapisie klik w Nazwisko, Imię i nazwę w karcie zaawansowanej daje zero otwarć; po „Wyczyść" wpisanie „Fik" w karcie i w Nazwisku pokazuje zapisaną pacjentkę (kontrole pozytywne), wybór z listy wczytuje ją, okno „Nowy pomiar / Odtwórz zapis" zamknięte jawnie, potem zero otwarć na klik i na strzałkę + Enter (nic nie wybrane); docpro z kontrolą pozytywną. **Zmierzona czerwień:** e2e na `vilda_auth_ui.js` z `audyt` (z nowym modułem blokady) — sonda liczy otwarcie już przy pierwszym kliknięciu w zablokowane Nazwisko.
 
+### P-TEMPO-DATY — wspólny odstęp pomiarów i tempo wzrastania (18.12.2026)
+
+Właściciel wybrał wariant 2 porównania w PRO i zlecił wdrożenie planu
+„Jedna para pomiarów, jeden wynik” z 18 grudnia. Zmiana ma wpływ kliniczny.
+Dotyczy dzieci i młodzieży z powtarzanymi pomiarami wysokości ciała,
+z uwzględnieniem odrębnych ograniczeń źródeł i programów. Dane przykładowe są fikcyjne.
+
+**Czas obserwacji.** `VildaTempoWzrastania` w wersji 2 przyjmuje oryginalne
+obserwacje przed łączeniem współrzędnych wykresu. Dwa potwierdzone dni
+pomiaru w formacie RRRR-MM-DD dają liczbę dni kalendarzowych niezależną
+od strefy i zmiany czasu. Wzrost w cm daje wynik w cm/rok według
+`(h₂ − h₁) × 365,25 / dni`. Stała 365,25 i reguły doboru okien to konwencja
+aplikacji. Gdy brakuje dnia, w widokach dopuszczających oszacowanie stosujemy
+`(h₂ − h₁) × 12 / (wiek₂ − wiek₁)` dla wieku w miesiącach i podpis „wg wieku”.
+Data konsultacji, pobrania krwi, zapisania rekordu lub synchronizacji nie
+uzupełnia dnia pomiaru. Ten sam pomiar, błędna data lub niedodatni odstęp
+wykluczają wynik. Porządek wierszy nie rozstrzyga remisu. Odrębne obserwacje
+w tym samym wieku zostają w historii. Wybór automatyczny wymaga rozstrzygnięcia
+kolejności potrzebnej do wskazania konkretnej pary.
+
+**Granice i przeznaczenie.** Przy dwóch dniach granica pełnego miesiąca
+przypada w tym samym dniu miesiąca docelowego, a gdy go brakuje, pierwszego
+dnia kolejnego miesiąca, jak w obliczeniu wieku. 10.01–10.07.2026 to
+181 dni, 10.07.2026–10.01.2027 to 184 dni. Oba okresy mają sześć miesięcy.
+Wyświetlamy jedną cyfrę po przecinku. Do obliczeń przekazujemy pełną wartość,
+z zachowaniem reguły porównania z progiem programu B.64.
+
+| Zastosowanie | Dobór i ograniczenia |
+|---|---|
+| Ocena roczna, trajektoria, alarmy i plan żywienia | Okno 6–15 miesięcy. Najbliżej 12 miesięcy w oknie 9–15, w innym przypadku ostatni jednoznaczny punkt co najmniej 6 miesięcy wcześniej. Powyżej 15 miesięcy wynik opisowy bez oceny rocznej. |
+| Historia, tabele, raport i PDF | Ostatni odcinek albo sąsiednie wiersze zależnie od opisu. Przy dopuszczonym okresie krótszym niż 6 miesięcy oznaczenie krótkiego odstępu, bez oceny rocznej. |
+| Porównanie PRO | Poprzednia wizyta lub wskazana para. Wymaga dwóch dni pomiaru i 6 miesięcy do podania tempa. Oddzielny opis w sekcji porównania wizyt. |
+| HV-SDS | Wiek w środku przedziału wyznaczony ze średniej wieku obu pomiarów. DONALD, Niemcy, 2–17 lat i 6–18 miesięcy. Kelly, USA, 5,5–18,5 roku i 11–13 miesięcy. KOWD ma własne kwartyle bez Z. SDS tempa pozostaje opisowy. |
+| Leczenie GH | Nie łączymy odrębnych kursów, a w zestawieniu preparatów zachowujemy ich rozdział. Pozostają osobne okresy obserwacji dla wskaźników Karty i kolejnych punktów w tabeli DocPro. |
+
+**B.64.** Kwalifikacja (obserwacja co najmniej 6 miesięcy, tempo poniżej
+−1 SD) pozostaje oddzielona od monitorowania leczenia. W monitorowaniu dwa
+znane dni pozwalają sprawdzić minimum 180 dni wprost. Przy samym wieku
+pozostaje minimum 6 miesięcy. 179 dni nie wystarcza do oceny. Próg poniżej
+2 cm/rok stosujemy po zaokrągleniu do 0,1 cm/rok zgodnie z decyzją 12a.
+Obowiązują dotychczasowe zasady doboru okresu opisane w P-TEMPO-4 i
+P-GH-WSKAZNIKI. Przy kontrolach nieregularnych Karta może pokazać
+2,4 cm/rok z 9 miesięcy do ostatniego punktu, a DocPro 1,8 cm/rok z ostatniej
+wystarczająco odległej pary kolejnych punktów. To dwa różne okresy.
+Ujednolicenie wyboru okresu w tej sytuacji wymaga odrębnej decyzji klinicznej
+przewidzianej w planie. O kwalifikacji i zakończeniu leczenia decyduje Zespół
+Koordynacyjny ds. Stosowania Hormonu Wzrostu.
+
+**Wpływ na wynik i kontrola regresji.**
+
+- Od 16.03.2026 przy 141 cm do 18.12.2026 przy 149 cm upływa 277 dni.
+  Wynik wynosi 10,5 cm/rok. Dotąd Historia z wieku 127 i 136 mies. pokazywała
+  10,7. Po korekcie dnia początkowego na 23.03 jest 270 dni i 10,8 cm/rok.
+  Model, zestawienia, tekst do skopiowania, epikryza i wydruk uwzględniają
+  pochodzenie wyniku. Nie przepisujemy wstecz wcześniejszych dokumentów.
+- Dwa niezależne pomiary po 128,6 cm i 29,1 kg w wieku 108 miesięcy,
+  oba bez dnia. Użycie drugiego wiersza w leczeniu GH zachowuje pierwszy
+  ręczny pomiar zgodnie z 5A13 8. Punkt GH przejmuje tożsamość drugiego
+  pomiaru. Nie wolno go ukryć za pierwszym tylko ze względu na zgodność
+  wartości. Historia i tabela spożycia pokazują dwie obserwacje również
+  po ponownym otwarciu. Nie wyliczamy tempa między nimi. Regresja
+  w `gh-punkt-z-wiersza.spec.mjs`.
+- Chłopiec, 87 i 96 miesięcy, 119 i 122,8 cm, 16.03–24.12.2026. Wynik
+  4,9 cm/rok z 283 dni wobec 5,1 z wieku. Próg 5 cm/rok pozostał ten sam.
+  Zmiana czasu obserwacji uruchamia alarm. W teście planu dla dziecka
+  z ciężką otyłością prowadzi to do stabilizacji masy zamiast redukcji.
+  Sam wybór porównania w PRO nie zmienia alarmu ani strategii.
+- Testy rzeczywistych funkcji znajdują się m.in. w `tempo-daty-kalendarzowe.test.mjs`,
+  `tempo-trajektoria-dni.test.mjs`, `gh-odpowiedz-b64.test.mjs`, a próby
+  w przeglądarce w `tempo-daty-odczyt.spec.mjs` i `tempo-pomiary-wydruk.spec.mjs`.
+
+**Źródła i ograniczenia.** Bez zmian progów wiekowych z P-TEMPO-1,
+hierarchii Tannera i wieku kostnego, wskazań dla zespołu Downa, tabel
+referencyjnych ani prognozy TW2. Zmiana sposobu pomiaru odstępu może
+zmienić także źródła dostępne dla konkretnego wyniku. Próby regresyjne
+sprawdzają działanie programu. Nie zastępują oceny klinicznej.
+
+- Tanner JM, Whitehouse RH. Clinical longitudinal standards for height, weight, height velocity, weight velocity, and stages of puberty. Arch Dis Child 1976;51(3):170–179. DOI 10.1136/adc.51.3.170.
+- Tanner JM, Davies PS. Clinical longitudinal standards for height and height velocity for North American children. J Pediatr 1985;107(3):317–329. DOI 10.1016/S0022-3476(85)80501-1.
+- Duran I i wsp. Height velocity in the detection of growth disorders reconsidered: a retrospective analysis of the DONALD study. J Pediatr Endocrinol Metab 2025;38(9):887–897. DOI 10.1515/jpem-2025-0225, tabele 2 i 3.
+- Kelly A i wsp. Age-based reference ranges for annual height velocity in US children. J Clin Endocrinol Metab 2014;99(6):2104–2112. DOI 10.1210/jc.2013-4455, suplement 2a i 2b.
+- Butenandt O, Kunze D. Growth velocity in constitutional delay of growth and development. J Pediatr Endocrinol Metab 2010;23(1–2):19–25. DOI 10.1515/jpem.2010.23.1-2.19, tabele 1 i 2.
+- Załącznik B.64 „Leczenie hormonem wzrostu niskorosłych dzieci urodzonych jako zbyt małe w porównaniu do czasu trwania ciąży”, ICD-10 R62.9, wersja od 01.2015 przyjęta w GROWTH-B64. Zastosowanie progu i okresów w aplikacji opisują także P-TEMPO-4 i P-GH-WSKAZNIKI.
+
 ### P-TEMPO-6 — kafelek „Tempo wzrastania" w warstwie GH Karty pacjenta przy odstępie < 6 mies. (SW 1.0.956, 2026-09-15, zgłoszenie właściciela)
 
 **Zgłoszenie.** U pacjenta leczonego hormonem wzrostu od 5 miesięcy zakładka „Dane analityczne" pokazywała „Przyrost całkowity +5,0 cm przez 5 mies.", a obok kafelek „Tempo wzrastania —". Nota panelu mówiła „Tempo — między punktami odległymi ≥ 6 mies.", więc kafelek był pusty zgodnie z własną regułą — ale wbrew **decyzji 1 z P-TEMPO-4** („krótkie odstępy pokazywać z oznaczeniem, bez werdyktu"), którą monitor GH, panel porównania i analiza wiersza historii już stosują. Kafelek był ostatnim miejscem, które krótki odstęp przemilczało.
@@ -47946,11 +48030,24 @@ korzystają z ich dotychczasowych wartości i jednostek porcji.
 
 ## Porównanie dwóch wizyt w zakładce Analiza nowej strony głównej
 
+**Wariant 2 wybrany 18.12.2026.** W PRO „Poprzednia wizyta” pozostaje
+domyślna. „Ostatni pomiar” wybiera ostatni jednoznaczny pomiar tej samej
+osoby. „Inny pomiar” pozwala wybrać konkretny wpis. Oznaczenia A i B
+rozróżniają pomiary w tym samym wieku bez określania ich kolejności.
+Przy braku dnia widać różnice dostępnych parametrów bez tempa.
+Przy zmianie z 147 cm 24.09 na 149 cm 18.12 tego samego roku karta
+pokazuje +2 cm i 85 dni, z informacją o zbyt krótkim odstępie.
+Bez bieżącego wzrostu pomija jego porównanie. Same wyniki badań
+laboratoryjnych nie dostarczają bieżącego pomiaru. Wybór należy tylko do
+widoku danej wizyty. Po zmianie danych wymaga ponownego sprawdzenia
+tożsamości pomiarów. Testy obejmują `visit-comparison-measurements.spec.mjs`
+oraz `home-visit-comparison-clinical.test.mjs`.
+
 Karta „Zmiana od poprzedniej wizyty” zestawia wspólne pomiary dwóch odrębnych wizyt jednego pacjenta. Masa, wzrost i obwody są niezależne. BMI wymaga wzrostu i masy z każdej wizyty, a WHR obu obwodów. Różnica masy w procentach odnosi się do masy początkowej. Kategorie BMI dorosłych wyznacza `VildaBmi.kategoriaDorosly`.
 
 Dla dziecka każdy pomiar ma własny wiek i zapisaną siatkę. Wzrost oblicza `VildaSdsWzrostu`, masę funkcja `advHistoryCalcAnthroStatsForSource`, BMI i wskaźnik Cole’a silnik `VildaBmi`. ΔSDS wymaga zgodnej płci, populacji, wybranej siatki i rzeczywistego źródła obu wyników. Werdykt wykorzystuje `VildaTrajectoryAnalysis.pairVerdictInContext` i nakładkę waga–BMI. Kontekst leczenia pochodzi z punktów GH i leczenia otyłości zapisanych w ocenianej wizycie. Kanał rodzicielski wymaga zgodnej siatki wzrostu.
 
-Tempo wzrastania wymaga dwóch potwierdzonych dat pomiarów i co najmniej sześciu ukończonych miesięcy odstępu według progu silnika. `VildaTempoWzrastania` wylicza prędkość z rzeczywistej liczby dni przeliczonej na miesiące przez `VildaDobAge`. Dla populacji DS karta prezentuje tempo opisowo. Daty technicznego zapisu nie służą do obliczania tempa.
+Tempo wzrastania wymaga dwóch potwierdzonych dat pomiarów i co najmniej sześciu ukończonych miesięcy kalendarzowych. `VildaTempoWzrastania` wylicza prędkość wprost z rzeczywistej liczby dni (P-TEMPO-DATY). Dla populacji DS karta prezentuje tempo opisowo. Daty technicznego zapisu nie służą do obliczania tempa.
 
 Implementacja w `vilda_home_comparison_clinical.js`. Regresje w `tests/unit/home-visit-comparison-clinical.test.mjs` obejmują wizytę z samą masą, BMI i SDS w wieku obu pomiarów, przejście między siatkami, populację DS po 18. roku życia, daty pomiarów i okres leczenia.
 
