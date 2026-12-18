@@ -11,7 +11,7 @@
  *
  * TEMPO (decyzja 12b, wariant A): dla każdego punktu od niego wstecz do najbliższego wcześniejszego punktu tego samego
  * kursu z pomiarem wzrostu co najmniej 180 dni wcześniej (przy braku dnia: 6 miesięcy wg wieku).
- * DocPro zachowuje opis odcinków sąsiednich i ostatni z nich spełniający minimum B.64.
+ * DocPro korzysta z tego samego okresu w ocenie B.64. W tabeli opisuje odcinki między kolejnymi wizytami.
  * Wyboru oraz obliczeń dokonuje VildaTempoWzrastania.ostatniOdcinek() (P-TEMPO).
  *
  * KOLOR KAFLA TEMPA (decyzja 12 i 12a): granice 2 i 3 cm/rok na liczbie widocznej, czyli tempie zaokrąglonym do 0,1
@@ -22,7 +22,7 @@
 (function (w) {
   'use strict';
 
-  var VERSION = '2';
+  var VERSION = '3';
   var P = {
     TEMPO_MIN_MIES: 6, // wyłącznie dla wieku bez dokładnej pary dat
     TEMPO_MIN_DNI: 180, // odstęp monitorowania B.64
@@ -51,7 +51,7 @@
     var pts = (Array.isArray(punkty) ? punkty : []).filter(function (p) {
       return Object(p) === p;
     });
-    // Array.prototype.sort jest stabilny: przy równym wieku zostaje kolejność listy (jak w monitorze).
+    // Najpierw porządek wg wieku do podziału na kursy, jak w monitorze.
     return pts.slice().sort(function (a, b) {
       return wiekMies(a) - wiekMies(b);
     });
@@ -113,6 +113,25 @@
     return { wiele: true, kursy: kursy, grupy: grupy };
   }
 
+  // Starsze listy GH mogą zawierać kilka punktów w tym samym miesiącu życia.
+  // Rozstrzygamy ich kolejność dopiero wewnątrz kursu, bez przesuwania granicy wznowienia.
+  function porownajPunktyKursu(a, b) {
+    var wiek = wiekMies(a) - wiekMies(b);
+    if (wiek) return wiek;
+    var T = w.VildaTempoWzrastania;
+    if (!T) return 0;
+    // Grupowanie porządkuje tabelę. Brak dnia nadal wyklucza automatyczny wybór przy remisie.
+    if (!a.dateISO || !b.dateISO) return Number(!!a.dateISO) - Number(!!b.dateISO);
+    return T.porownaj(a, b);
+  }
+
+  function podzialKursow(pts, regula) {
+    var tr = w.VildaTrajectoryAnalysis;
+    var podzial = grupyKursow(pts, typeof regula === 'function' ? regula : tr && tr.ghKursy);
+    podzial.grupy.forEach(function (g) { g.punkty.sort(porownajPunktyKursu); });
+    return podzial;
+  }
+
   // ── Tempo (decyzja 12b) ──
 
   // UID dotyczy pomiaru, nie wizyty ani daty zapisu punktu terapii.
@@ -121,13 +140,35 @@
       uid: pt.measurementUid || (pt.id != null ? 'gh:' + pt.id : 'wiersz:' + i) };
   }
 
-  // Krótki odcinek pozwala wyjaśnić brak werdyktu w Karcie.
+  // Krótki odcinek pozwala wyjaśnić brak oceny w obu widokach.
   function oknoMonitorowania(grupa, i) {
     var T = w.VildaTempoWzrastania;
     if (!grupa[i] || !T || typeof T.ostatniOdcinek !== 'function') return null;
-    return T.ostatniOdcinek(grupa.slice(0, i).map(pomiar), pomiar(grupa[i], i), {
+    var koniec = pomiar(grupa[i], i);
+    var poprzednie = grupa.slice(0, i);
+    // Nawet przy niedostępnej regule podziału nie oceniaj przerwy w leczeniu.
+    // Kolejność wpisów nie rozstrzyga też remisu dwóch końcowych pomiarów.
+    if (poprzednie.some(function (pt) { return pt.type === 'end'; })) return null;
+    var pomiary = poprzednie.map(pomiar);
+    if (pomiary.some(function (p) {
+      var odstep = p.height > 0 && T.odstep(p, koniec);
+      return odstep && odstep.gapM === 0;
+    })) return null;
+    return T.ostatniOdcinek(pomiary, koniec, {
       minDni: P.TEMPO_MIN_DNI, minMies: P.TEMPO_MIN_MIES, krotki: true
     });
+  }
+
+  // DocPro potrzebuje wyłącznie ostatniego okresu z Karty, bez przeliczania hSDS i całej tabeli.
+  // Jak w Kw_policz, wpisy bez rodzaju punktu leczenia nie należą do wskaźników GH.
+  function oknoBiezacegoKursu(punkty) {
+    var pts = punktyPosortowane(punkty).filter(function (p) {
+      return p.type === 'start' || p.type === 'continue' || p.type === 'end';
+    });
+    if (pts.length < 2) return null;
+    var grupy = podzialKursow(pts).grupy;
+    var grupa = grupy[grupy.length - 1].punkty;
+    return oknoMonitorowania(grupa, grupa.length - 1);
   }
 
   function tempoPunktu(grupa, i) {
@@ -162,11 +203,8 @@
     var o = opcje || {};
     var hsdsFn = typeof o.hsds === 'function' ? o.hsds : null;
     var mpSds = typeof o.mpSds === 'number' && isFinite(o.mpSds) ? o.mpSds : null;
-    var tr = w.VildaTrajectoryAnalysis;
-    var ghKursy = typeof o.ghKursy === 'function' ? o.ghKursy : tr && typeof tr.ghKursy === 'function' ? tr.ghKursy : null;
-
     var pts = punktyPosortowane(o.punkty);
-    var podzial = grupyKursow(pts, ghKursy);
+    var podzial = podzialKursow(pts, o.ghKursy);
     var wiersze = [];
     if (!pts.length) return { wiele: false, kursy: podzial.kursy, wiersze: wiersze };
 
@@ -287,6 +325,8 @@
     P: P,
     wiekMies: wiekMies,
     grupyKursow: grupyKursow,
+    porownajPunktyKursu: porownajPunktyKursu,
+    oknoBiezacegoKursu: oknoBiezacegoKursu,
     tempoPunktu: tempoPunktu,
     policz: policz,
     biezacyKurs: biezacyKurs,

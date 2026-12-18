@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
 const korzen = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -86,8 +86,26 @@ describe('Panel porównania i warstwa GH Karty pacjenta liczą przez odcinek()',
     expect(src).not.toContain('Fo&&Fo.krotki');
     expect(src, 'nota panelu mówi, jak liczone jest tempo').toContain('od ostatniego punktu wstecz do najbli\\u017Cszego punktu oddalonego o co najmniej 180 dni (program B.64). Bez obu dat wymagane jest 6 mies. według wieku.');
     expect(src, 'stare wywołanie adaptera app.js zniknęło').not.toContain('velocityCmPerYear(M.height');
-    const modul = zrodlo('vilda_gh_wskazniki.js');
-    expect(modul, 'tempo liczy wyłącznie silnik P-TEMPO').toContain('T.ostatniOdcinek(grupa.slice(0, i).map(pomiar), pomiar(grupa[i], i)');
+    // Sprawdź faktyczne argumenty i wynik wspólnego silnika w obu ścieżkach.
+    const win = loadBrowserScript('vilda_gh_wskazniki.js');
+    loadBrowserScript('vilda_gh_response_b64.js', win);
+    const licz = vi.spyOn(win.VildaTempoWzrastania, 'ostatniOdcinek');
+    const punkty = [P('a', 'start', 10, 0, 130), P('b', 'continue', 10, 6, 131), P('c', 'continue', 10, 9, 132)];
+    const W = win.VildaGhWskazniki;
+    const karta = W.ostatni(W.policz({ punkty }));
+    expect(licz).toHaveBeenLastCalledWith(
+      [{ ageMonths: 120, height: 130, uid: 'gh:a' }, { ageMonths: 126, height: 131, uid: 'gh:b' }],
+      { ageMonths: 129, height: 132, uid: 'gh:c' },
+      { minDni: 180, minMies: 6, krotki: true }
+    );
+    expect(karta.tempo).toBe(licz.mock.results.at(-1).value.cmPerYear);
+    const args = licz.mock.calls.at(-1);
+    licz.mockClear();
+    const docpro = win.VildaGhResponseB64.ocenPunktyGH(punkty);
+    expect(licz).toHaveBeenCalledExactlyOnceWith(...args);
+    expect(docpro.tempoCmRok).toBe(karta.tempo);
+    expect(docpro.oknoMies).toBe(9);
+    licz.mockRestore();
   });
 });
 

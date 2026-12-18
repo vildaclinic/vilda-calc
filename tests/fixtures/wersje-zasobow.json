@@ -752,8 +752,8 @@
   "sha256": "6da50b0657a990df59f8bcc50c048a63f89c1bf3051813f31a09387141e98b07"
  },
  "gh_therapy_monitor.js": {
-  "v": 80,
-  "sha256": "b7e892578a9061bc4bba2815c6693f64c7d47387ff9803fb072e5cd4494fbce7"
+  "v": 81,
+  "sha256": "4ea91f028adbced7ab2c7a4ddba33d1422bf30fbe1d20d2e1e891df5837ce304"
  },
  "gh_therapy_segments.js": {
   "v": 8,
@@ -1532,16 +1532,16 @@
   "sha256": "12a93ef366c50733110886d3d52adf55fc60c5614e16f5df64eb40e415e6ac4e"
  },
  "vilda_gh_response_b64.js": {
-  "v": 5,
-  "sha256": "6205dd96dc18f335a3440db2bba4689e28ce84941bef991fddb5866c59549e55"
+  "v": 6,
+  "sha256": "43ec9d319493fb6eec1261702a4a514a4626cc830899c13aee0b80bf18c0fe5e"
  },
  "vilda_gh_therapy_resource_audit.js": {
   "v": 44,
   "sha256": "7ba14c5adea8d50f181971b03fc37bb3d8775a26422a389910aa5e8ffc527851"
  },
  "vilda_gh_wskazniki.js": {
-  "v": 2,
-  "sha256": "39ea00c4ac890671ae4564797a258c80224c3f35e87ea372a1652b390ff44a19"
+  "v": 3,
+  "sha256": "49ac043b68857048bca8b31c83e54ae6b0486d58cadce1f4746ab3dbd7075460"
  },
  "vilda_gh_wydanie.js": {
   "v": 1,

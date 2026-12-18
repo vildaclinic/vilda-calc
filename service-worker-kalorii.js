@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.827';
+const SW_VERSION = '1.1.828';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -4117,6 +4117,7 @@ const CORE_SHELL_URLS = [
   '/vilda_gh_wydanie_karta.js?v=3',
   '/vilda_gh_wskazniki.js?v=1',
   '/vilda_gh_wskazniki.js?v=2',
+  '/vilda_gh_wskazniki.js?v=3',
   '/vilda_home_patient_native_note.js?v=1',
   '/vilda_home_patient_native_note.js?v=2',
   '/vilda_home_patient_native_note.js?v=3',
@@ -6278,6 +6279,7 @@ const OPTIONAL_ASSETS = [
   '/gh_therapy_monitor.js?v=78',
   '/gh_therapy_monitor.js?v=79',
   '/gh_therapy_monitor.js?v=80',
+  '/gh_therapy_monitor.js?v=81',
   '/gh_therapy_segments.js?v=4',
   '/gh_therapy_segments.js?v=5',
   '/gh_therapy_segments.js?v=6',
@@ -6287,6 +6289,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_gh_response_b64.js?v=3',
   '/vilda_gh_response_b64.js?v=4',
   '/vilda_gh_response_b64.js?v=5',
+  '/vilda_gh_response_b64.js?v=6',
   '/vilda_diet_plan_ui.js?v=16',
   '/vilda_diet_plan_ui.js?v=17',
   '/vilda_diet_plan_ui.js?v=18',
@@ -9005,8 +9008,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-4d743dcc86de.json",
-  "sha256": "4d743dcc86de652416789036a2cce9815175362770e01a6b4f6e6046cbd0d241",
+  "url": "/runtime/visit-ui-precache/precache-6a52f2877182.json",
+  "sha256": "6a52f2877182b9a2ea2ee5fb4f5f23d92195015c6fe55619110409dcbd2ef72c",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -9161,8 +9164,8 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "e29d63dda1eda507508556cf56162ec35039bab3fb6d1fe73c5b2af5ec31bfa5"
     },
     {
-      "url": "/vilda_gh_wskazniki.js?v=2",
-      "sha256": "39ea00c4ac890671ae4564797a258c80224c3f35e87ea372a1652b390ff44a19"
+      "url": "/vilda_gh_wskazniki.js?v=3",
+      "sha256": "49ac043b68857048bca8b31c83e54ae6b0486d58cadce1f4746ab3dbd7075460"
     },
     {
       "url": "/vilda_home_patient_native_note.js?v=4",
