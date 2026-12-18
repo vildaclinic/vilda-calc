@@ -2682,6 +2682,10 @@ ${perKgFormatted} mg/kg/d`;
       baseGv = null,
       baseDiff = null;
     for (const groupPoints of courseGroups) {
+      const indicators = window.VildaGhWskazniki;
+      if (indicators && typeof indicators.porownajPunktyKursu === 'function') {
+        groupPoints.sort(indicators.porownajPunktyKursu);
+      }
       baseHsd = null;
       baseGv = null;
       baseDiff = null;

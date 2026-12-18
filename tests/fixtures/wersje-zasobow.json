@@ -753,7 +753,7 @@
  },
  "gh_therapy_monitor.js": {
   "v": 81,
-  "sha256": "9abf6e168e48fda5e235e71aa19e138311535295be1be5272ad5bb265096b456"
+  "sha256": "4ea91f028adbced7ab2c7a4ddba33d1422bf30fbe1d20d2e1e891df5837ce304"
  },
  "gh_therapy_segments.js": {
   "v": 8,
@@ -1541,7 +1541,7 @@
  },
  "vilda_gh_wskazniki.js": {
   "v": 3,
-  "sha256": "369a5b35d0aa8af0a91026c7dcd114f3203b544512ad474cd88e40f60dd01e42"
+  "sha256": "49ac043b68857048bca8b31c83e54ae6b0486d58cadce1f4746ab3dbd7075460"
  },
  "vilda_gh_wydanie.js": {
   "v": 1,

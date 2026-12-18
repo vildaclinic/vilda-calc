@@ -330,6 +330,20 @@ describe('Pary pomiarów w Karcie, DocPro, odcinkach preparatów i B.64', () => 
       expect(nota).toBeUndefined();
     }
   });
+  it('starsze wpisy w tym samym miesiącu życia z dokładnymi dniami — decyduje dzień, także w wierszach DocPro', () => {
+    const w = MP('w', 'start', 10, 0, 130, { dateISO: '2025-01-01' });
+    const a = MP('a', 'continue', 11, 0, 131.5, { dateISO: '2026-01-02' });
+    const b = MP('b', 'continue', 11, 0, 132.5, { dateISO: '2026-01-25' });
+    for (const punkty of [[w, b, a], [w, a, b]]) {
+      const przed = punkty.map(p => p.id);
+      const { ost, nota, metryka } = odczyt(punkty);
+      expect(ost).toMatchObject({ id: 'b', tempoOdId: 'w', tempoZDni: 389 });
+      expect(nota).toContain('2,3 cm/rok (z 389 dni) — powyżej progu');
+      expect(nota).toContain('01.01.2025 – 25.01.2026');
+      expect(metryka).toMatchObject({ id: 'b', gvOknoDni: 23, gvOpisPary: '02.01.2026 – 25.01.2026 · 23 dni' });
+      expect(punkty.map(p => p.id)).toEqual(przed);
+    }
+  });
   it('brak modułu wskaźników usuwa komunikat bez zastępowania go starszym okresem', () => {
     const a = utworzAtrapeMonitoraGh({ punkty: NIEREG, metryki: true });
     expect(a.pole('ghB64ResponseNote').textContent).toContain('2,4 cm/rok');

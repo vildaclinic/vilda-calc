@@ -51,7 +51,7 @@
     var pts = (Array.isArray(punkty) ? punkty : []).filter(function (p) {
       return Object(p) === p;
     });
-    // Array.prototype.sort jest stabilny: przy równym wieku zostaje kolejność listy (jak w monitorze).
+    // Najpierw porządek wg wieku do podziału na kursy, jak w monitorze.
     return pts.slice().sort(function (a, b) {
       return wiekMies(a) - wiekMies(b);
     });
@@ -113,9 +113,23 @@
     return { wiele: true, kursy: kursy, grupy: grupy };
   }
 
+  // Starsze listy GH mogą zawierać kilka punktów w tym samym miesiącu życia.
+  // Rozstrzygamy ich kolejność dopiero wewnątrz kursu, bez przesuwania granicy wznowienia.
+  function porownajPunktyKursu(a, b) {
+    var wiek = wiekMies(a) - wiekMies(b);
+    if (wiek) return wiek;
+    var T = w.VildaTempoWzrastania;
+    if (!T) return 0;
+    // Grupowanie porządkuje tabelę. Brak dnia nadal wyklucza automatyczny wybór przy remisie.
+    if (!a.dateISO || !b.dateISO) return Number(!!a.dateISO) - Number(!!b.dateISO);
+    return T.porownaj(a, b);
+  }
+
   function podzialKursow(pts, regula) {
     var tr = w.VildaTrajectoryAnalysis;
-    return grupyKursow(pts, typeof regula === 'function' ? regula : tr && tr.ghKursy);
+    var podzial = grupyKursow(pts, typeof regula === 'function' ? regula : tr && tr.ghKursy);
+    podzial.grupy.forEach(function (g) { g.punkty.sort(porownajPunktyKursu); });
+    return podzial;
   }
 
   // ── Tempo (decyzja 12b) ──
@@ -311,6 +325,7 @@
     P: P,
     wiekMies: wiekMies,
     grupyKursow: grupyKursow,
+    porownajPunktyKursu: porownajPunktyKursu,
     oknoBiezacegoKursu: oknoBiezacegoKursu,
     tempoPunktu: tempoPunktu,
     policz: policz,

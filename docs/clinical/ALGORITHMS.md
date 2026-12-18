@@ -15452,6 +15452,13 @@ i sposób zaokrąglania są regułami aplikacji.
 | B–C | 0,9 cm | 92 dni | 3,6 cm/rok w ostatnim wierszu DocPro, krótki odstęp bez oceny B.64 |
 | A–C | 1,8 cm | 273 dni | **2,4 cm/rok, powyżej progu** w komunikatach Karty i DocPro po wizycie C |
 
+**Starsze wpisy w tym samym miesiącu życia.** W obrębie jednego kursu
+potwierdzone dni rozstrzygają kolejność pomiarów o tym samym wieku.
+Przy 130 cm 01.01.2025, 131,5 cm 02.01.2026 i 132,5 cm 25.01.2026 oba
+widoki kończą ocenę 25 stycznia (389 dni, 2,3 cm/rok), także przy odwrotnej
+kolejności wpisania kontroli. Ostatni wiersz DocPro obejmuje 23 dni.
+Jeśli dwóch końcowych pomiarów nie da się uporządkować, brak oceny B.64.
+
 Wiersze tabeli DocPro nadal opisują kolejne wizyty. Ręczny wybór porównania
 w PRO nie wpływa na B.64. Bez zmian pozostają kwalifikacja do programu,
 ocena roczna, zestawienia według preparatu i zapis danych pacjenta.
