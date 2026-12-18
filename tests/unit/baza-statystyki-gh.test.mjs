@@ -56,6 +56,28 @@ describe('Jeden pacjent leczony GH (ghPatient)', () => {
     expect(wynik.before).toBeCloseTo(4.2, 6);               // (109,2 − 105,0) / (12/12)
   });
 
+  it('data rozstrzyga o kwalifikacji do okna 9–15 i dzielniku przed oraz po włączeniu', () => {
+    const { ghPatient, deps } = srodowisko();
+    const dane = { advanced: { data: { measurements: [
+      { ageMonths: 60, height: 100, dateISO: '2025-03-10' },
+      { ageMonths: 60, height: 105, dateISO: '2025-03-16' },
+    ] } }, ghTherapyPoints: [
+      punkt('start', 6, 0, 109, { dateISO: '2026-03-16' }),
+      punkt('continue', 6, 9, 116, { dateISO: '2026-12-15' }),
+    ] };
+    const bezRoku = ghPatient(dane, deps);
+    expect(bezRoku.before).toBeCloseTo(4 * 365.25 / 365, 9);
+    expect(bezRoku.firstYear).toBeNull();
+    dane.ghTherapyPoints.push(punkt('continue', 6, 10, 117, { dateISO: '2027-01-18' }));
+    expect(ghPatient(dane, deps).firstYear).toBeCloseTo(8 * 365.25 / 308, 9);
+    dane.advanced.data.measurements.forEach((m) => { delete m.dateISO; });
+    expect(ghPatient(dane, deps).before).toBeNull();
+    // Data wizyty w module leczenia otyłości nie dowodzi dnia pomiaru wzrostu.
+    const zWizyta = { ghTherapyPoints: dane.ghTherapyPoints,
+      obesityTherapyPoints: [{ ageYears: 5, ageMonths: 0, height: 105, dateISO: '2025-03-01' }] };
+    expect(ghPatient(zWizyta, deps).before).toBeCloseTo(4, 9);
+  });
+
   it('z dwóch kontroli w oknie wygrywa bliższa 12 mies.; przy remisie — wcześniejsza', () => {
     const { ghPatient, deps } = srodowisko();
     const bartek = ghPatient(BARTEK, deps);

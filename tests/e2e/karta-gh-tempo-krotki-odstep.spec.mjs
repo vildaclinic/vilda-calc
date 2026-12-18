@@ -29,7 +29,9 @@ test('Karta pacjenta, warstwa GH: przy odstępie 5 mies. kafelek tempa mówi, od
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked()
     && typeof window.saveUserData === 'function');
-  await page.waitForTimeout(1200);
+  await page.waitForFunction(() => window.VildaDataImportExport?.getSaveReadiness?.().ready
+    && !window.VildaDataImportExport.isMainSessionRestorePending()
+    && !window.VildaDobAge?.restorePending?.() && !window.VildaPersistence?.isAutosaveSuppressed?.());
 
   // Dziewczynka 10 lat, 127 cm; punkt „Rozpoczęcie" 9 l. 7 mies., 122 cm; „Kontynuacja" 10 l. 0 mies., 127 cm.
   await page.evaluate(() => {
@@ -67,5 +69,5 @@ test('Karta pacjenta, warstwa GH: przy odstępie 5 mies. kafelek tempa mówi, od
   expect(tekst).toContain('Tempo wzrastania—odstęp 5 mies. — tempo od 6 mies.');
   await expect(panel.locator('.vilda-kw-tab tbody tr').first(), 'wiersz kontroli w tabeli wskaźników').toContainText('odstęp 5 mies.');
   await expect(panel.locator('.vilda-kw-b64'), 'bez tempa nie ma zdania programu B.64').toHaveCount(0);
-  expect(tekst, 'nota panelu opisuje regułę 6 mies.').toContain('bez takiego punktu tempa nie ma');
+  expect(tekst, 'nota panelu opisuje oba warianty minimum').toContain('co najmniej 180 dni (program B.64). Bez obu dat wymagane jest 6 mies. według wieku.');
 });

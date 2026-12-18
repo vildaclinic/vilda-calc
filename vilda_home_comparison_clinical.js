@@ -1,4 +1,4 @@
-/* Read-only clinical projection of two different encounters. Reference selection
+/* Read-only comparison of two distinct observations. Reference selection
  * and trajectory verdicts belong to the same native engines as the patient report. */
 (function (w) {
   'use strict';
@@ -44,6 +44,10 @@
       positive(after?.payload?.user?.[key]) !== null);
   }
 
+  function dimensions(user) {
+    return Object.fromEntries(direct.map(key => [key, positive(user[key])]));
+  }
+
   function point(row) {
     const payload = row.payload, user = payload.user || {};
     const measured = w.VildaHomeVisitComparisonModel.measurementDate(row);
@@ -59,7 +63,7 @@
     const months = Number.isFinite(precise) && typeof w.vildaWiekDoSiatek === 'function'
       ? w.vildaWiekDoSiatek(precise, full, population) : precise;
     const adult = full === null || !w.VildaBmi ? null : w.VildaBmi.dorosly(full, population);
-    const values = Object.fromEntries(direct.map(key => [key, positive(user[key])]));
+    const values = dimensions(user);
     values.bmi = values.weight && values.height ? positive(w.BMI?.(values.weight, values.height)) : null;
     values.whr = values.waist && values.hip ? values.waist / values.hip : null;
     return {row, user, measured, full, months, sex, source, population, adult, values};
@@ -93,30 +97,42 @@
     return verdict?.l ? {text: verdict.l, tone: tones[verdict.t] || null} : null;
   }
 
-  function velocity(a, b) {
+  function velocity(a, b, result, selected) {
     const engine = w.VildaTempoWzrastania;
-    if (!engine || a.adult !== false || b.adult !== false || !a.sex || a.sex !== b.sex ||
-        !a.values.height || !b.values.height || !a.measured || !b.measured || b.measured <= a.measured) return null;
-    const calendar = w.VildaDobAge?.ageFromDobISO(a.measured, new Date(b.measured + 'T12:00:00'));
-    if (!calendar || calendar.totalMonths < engine.P.ODCINEK_MIN_M) return null;
-    const interval = engine.odcinek({ageMonths: 0, height: a.values.height},
-      {ageMonths: w.VildaDobAge.exactMonthsFromDays(calendar.days), height: b.values.height});
-    if (!Number.isFinite(interval?.cmPerYear)) return null;
+    if (!engine) return null;
+    const pairedHeights = !a.adult && !b.adult && a.values.height && b.values.height;
+    if (!a.measured || !b.measured) {
+      if (pairedHeights) result.velocityReason = 'Brak daty pomiaru';
+      return null;
+    }
+    if (b.measured < a.measured) return null;
+    const observation = p => ({ageMonths: p.full, height: p.values.height, dateISO: p.measured,
+      uid: w.VildaHomeVisitComparisonModel.measurementUid(p.row)});
+    const interval = selected ? selected.interval :
+      pairedHeights ? engine.odcinek(observation(a), observation(b)) : engine.odstep(observation(a), observation(b));
+    if (Number.isFinite(interval?.gapDays)) result.measurementDays = interval.gapDays;
+    if (!pairedHeights) return null;
+    if (interval?.krotki) {
+      result.velocityReason = 'Odstęp poniżej 6 mies.';
+      return null;
+    }
+    if (!Number.isFinite(interval?.cmPerYear) || a.adult !== false || b.adult !== false || !a.sex || a.sex !== b.sex) return null;
     const growth = w.VildaPubertyAssessment?.gonadalContext(b.user, {scope: 'growth', sex: b.sex,
       currentAgeMonths: b.full, patientId: b.row.patientId, measuredAtISO: b.measured});
     const assessment = engine.ocenWartosc(interval.cmPerYear, interval.gapM, b.full, b.sex, {
       tannerStage: growth?.usableForGrowth ? growth.stage : null, tannerKind: growth?.kind, tannerAtAgeMonths: growth?.ageMonths
-    });
+    }, interval);
     const formatted = engine.formatuj(assessment);
     if (!formatted) return null;
     const value = formatted.wartosc;
+    const details = formatted.opisPary ? ' · ' + formatted.opisPary : '';
     // The native tempo engine has general-population screening standards only.
     if (a.population === 'DS' || b.population === 'DS' || !references.includes(a.source) || !references.includes(b.source)) {
-      return {text: 'Tempo wzrastania · ' + value, value, tone: null};
+      return {text: 'Tempo wzrastania · ' + value + details, value, tone: null};
     }
     const cls = formatted.ocena?.cls;
     const period = [formatted.odstep, formatted.pozaOknem ? 'poza oknem oceny normy' : ''].filter(Boolean).join(', ');
-    return {text: formatted.zdanie, value, period, assessment: formatted.ocena?.short,
+    return {text: formatted.zdanie + details, value, period, assessment: formatted.ocena?.short,
       tone: cls === 'stable' ? null : tones[cls] || null};
   }
 
@@ -142,18 +158,18 @@
 
   function comparePair(previous, current, measurementsOnly) {
     const result = {rows: [], velocity: null, context: [], referenceNote: ''};
+    const selected = w.VildaHomeVisitComparisonModel.selectedMeasurement(previous, current);
     if (!previous?.visitId || !current?.visitId || !current.patientId || !previous.payload || !current.payload ||
-        previous.patientId !== current.patientId || previous.visitId === current.visitId) return result;
+        previous.patientId !== current.patientId || previous.visitId === current.visitId && !selected) return result;
     const a = point(previous), b = point(current);
-    if (measurementsOnly) {
+    result.velocity = velocity(a, b, result, selected);
+    if (measurementsOnly || selected && (!a.measured || !b.measured || a.measured >= b.measured)) {
       // A manually chosen record may have only a save date. The two columns
       // have an explicit order of subtraction, but imply no clinical sequence.
       for (const key of Object.keys(a.values)) {
         if (Number.isFinite(a.values[key]) && Number.isFinite(b.values[key]))
           result.rows.push(metricRow(key, a.values[key], b.values[key]));
       }
-      // The existing engine checks the measured days independently of visit days.
-      result.velocity = velocity(a, b);
       return result;
     }
     const trajectory = w.VildaTrajectoryAnalysis;
@@ -235,13 +251,12 @@
     else if (children && (!a.sex || !b.sex || a.sex !== b.sex || !sameBasis))
       result.referenceNote = 'Do porównania SDS potrzebne są zgodne dane o płci i siatce odniesienia.';
     result.context = Array.from(contextLabels);
-    result.velocity = velocity(a, b);
     return result;
   }
 
   w.VildaHomeComparisonClinical = Object.freeze({
     compare(previous, current) { return comparePair(previous, current, false); },
     compareUnordered(selected, current) { return comparePair(selected, current, true); },
-    recordMeasurements, hasMeasurements, sharesMeasurements
+    dimensions, recordMeasurements, hasMeasurements, sharesMeasurements
   });
 })(window);

@@ -353,6 +353,27 @@ describe('krok 2: wartości domyślne pól', () => {
 });
 
 describe('pomiar wizyty i komunikaty', () => {
+  it('zapis punktu GH przejmuje wyłącznie pewny dzień pomiaru, a poprawka dawki go nie kasuje', () => {
+    const user = { age: 7, ageMonths: 3, height: 118.9, weight: 20.6, measuredAtISO: '2026-03-16', measurementUid: 'm-test-ghi' };
+    const snap = { user, visit: { clinicalDateISO: '2026-03-22' }, timestampISO: '2026-04-04T00:00:00Z' };
+    const pm = M.pomiarZSnapshotu(snap);
+    const wybor = { typ: 'continue', program: 'SNP', preparat: 'Omnitrope 10 mg', podawana: 0.5, igf1: '', dniIgf: '' };
+    const r = Z.przygotujPunkt(A, R1, pm, wybor);
+    expect(r.punkt).toMatchObject({ dateISO: user.measuredAtISO, measurementUid: user.measurementUid });
+    const lista = R1.concat([r.punkt]);
+    const edit = (h) => M.ocenEdycji(lista, r.punkt.id, M.odciskPunktu(r.punkt), { ...pm.surowe, wzrost: h }, { ...wybor, podawana: '0,7' });
+    expect(edit('118,9').punkt).toMatchObject({ dateISO: user.measuredAtISO, measurementUid: user.measurementUid });
+    const korekta = edit('119,5');
+    expect(korekta.ok).toBe(true);
+    expect(korekta.punkt).not.toHaveProperty('dateISO');
+    expect(korekta.punkt).not.toHaveProperty('measurementUid');
+    for (const measuredAtISO of [null, '2026-02-29']) {
+      const bezDnia = M.pomiarZSnapshotu({ ...snap, user: { ...user, measuredAtISO } });
+      expect(bezDnia).not.toHaveProperty('dateISO');
+      expect(M.kluczPomiaru(bezDnia)).not.toBe(M.kluczPomiaru(pm));
+    }
+  });
+
   it('pomiarZSnapshotu: wiek z lat i miesięcy, liczby, wiek kostny TEJ wizyty (VildaBoneAge.currentYearsFor)', () => {
     const snap = { user: { age: 13, ageMonths: 5, height: 160.4, weight: 47.6 },
       advanced: { boneAgeYears: 12.5, boneAgeContext: { version: 1, current: { years: 12.5, atAgeMonths: 161, source: 'measured' }, last: null } } };
@@ -1839,7 +1860,7 @@ describe('10 A — kopia pomiaru punktu (kopiaPunktu, prawdziwyPomiar)', () => {
     // Wiersze karty zaawansowanej tej samej (otwartej) wizyty liczą się jak inne — pomijany jest tylko jej pomiar.
     expect(M.prawdziwyPomiar(punkt('lu-k', 'continue', 10, 0, 33, 141, 0.9), { ...dane, pominWizyte: 'fikc-lu-wizyta' })).toBe(true);
   });
-  it('kanał „wizyta”: zapisany pomiar otwartej wizyty scalony na liście z identycznym pomiarem wcześniejszej wizyty — pominięty jest tylko on, pomiar wcześniejszej wizyty zostaje prawdziwy (10 A) i jest „innym pomiarem” (12 A)', () => {
+  it('kanał „wizyta”: zapisane pomiary z dwóch dni o tych samych wartościach pozostają rozdzielone na liście — pominięty jest tylko on, pomiar wcześniejszej wizyty zostaje prawdziwy (10 A) i jest „innym pomiarem” (12 A)', () => {
     // V1 (wcześniejsza, 20.11.2026) i V2 (otwarta, już zapisana przez aktora) — ten sam pomiar 13;5, 160,4 cm, 47,6 kg.
     const rowV = (visitId, dzien) => zamroz(wiersz(PID_A, visitId, 1, { user: { age: 13, ageMonths: 5, height: 160.4, weight: 47.6, measuredAtISO: dzien },
       advanced: { data: { measurements: [] } } }, { clinicalDateISO: dzien }));
@@ -1847,7 +1868,9 @@ describe('10 A — kopia pomiaru punktu (kopiaPunktu, prawdziwyPomiar)', () => {
     const PW = punkt('fikc-pw', 'continue', 13, 5, 47.6, 160.4, 1.2), L = [LU[0], PW];
     const historia = M.wierszeHistorii([V2, V1], PID_A, L);
     expect(historia.map((k) => [k.zrodlo, k.visitId, k.wiekMies, k.zrodla])).toEqual([
-      ['wizyta', 'fikc-v2', 161, [{ zrodlo: 'wizyta', visitId: 'fikc-v2' }, { zrodlo: 'wizyta', visitId: 'fikc-v1' }]]]);
+      ['wizyta', 'fikc-v2', 161, [{ zrodlo: 'wizyta', visitId: 'fikc-v2' }]],
+      ['wizyta', 'fikc-v1', 161, [{ zrodlo: 'wizyta', visitId: 'fikc-v1' }]]]);
+    expect(historia.map((k) => k.dateISO)).toEqual(['2026-12-03', '2026-11-20']);
     // Lekarz zmienia pomiar w formularzu otwartej wizyty V2 na 160,9 cm.
     const formularz = M.pomiarZSnapshotu({ user: { age: 13, ageMonths: 5, height: 160.9, weight: 47.6 } });
     const dane = { historia, pominWizyte: 'fikc-v2', pomiarOtwartej: formularz, wiersze: [] };
@@ -2377,7 +2400,7 @@ describe('rata 3 — wierszeHistorii („Wybierz z historii pomiarów”, decyzj
   // Źródła scalonego wiersza (ten sam miesiąc, wzrost i masa z kilku miejsc) — w kolejności (reguła 10 A i 12 A).
   const Z = (zrodlo, visitId) => ({ zrodlo, visitId });
   const OCZEKIWANE = [
-    { zrodlo: 'wizyta', visitId: 'fikc-a2', zrodla: [Z('wizyta', 'fikc-a2'), Z('karta', 'fikc-a2')], dataISO: '2026-06-17', wiekMies: 117, wzrost: 129, masa: 26.4, wiekKostny: 8.5, zajety: true,
+    { zrodlo: 'wizyta', visitId: 'fikc-a2', zrodla: [Z('wizyta', 'fikc-a2'), Z('karta', 'fikc-a2')], dataISO: '2026-06-17', dateISO: '2026-06-17', wiekMies: 117, wzrost: 129, masa: 26.4, wiekKostny: 8.5, zajety: true,
       powod: ZAJETY_WIEK('9 l. 9 mies.'), tekst: '17.06.2026 · 9 l. 9 mies. · 129,0 cm · 26,4 kg',
       pola: { lata: '9', miesiace: '9', wzrost: '129,0', masa: '26,4', wiekKostny: '8,5' } },
     { zrodlo: 'wizyta', visitId: 'fikc-a1', zrodla: [Z('wizyta', 'fikc-a1')], dataISO: '2025-12-17', wiekMies: 111, wzrost: 125.9, masa: 25.1, wiekKostny: null, zajety: true,
@@ -2385,9 +2408,9 @@ describe('rata 3 — wierszeHistorii („Wybierz z historii pomiarów”, decyzj
       pola: { lata: '9', miesiace: '3', wzrost: '125,9', masa: '25,1', wiekKostny: '' } },
     { zrodlo: 'karta', visitId: 'fikc-a2', zrodla: [Z('karta', 'fikc-a2')], dataISO: null, wiekMies: 111, wzrost: 126, masa: 25, wiekKostny: null, zajety: true,
       powod: ZAJETY_WIEK('9 l. 3 mies.'), tekst: '9 l. 3 mies. · 126,0 cm · 25,0 kg', pola: { lata: '9', miesiace: '3', wzrost: '126,0', masa: '25,0', wiekKostny: '' } },
-    { zrodlo: 'wizyta', visitId: 'fikc-a0', zrodla: [Z('wizyta', 'fikc-a0'), Z('karta', 'fikc-a2')], dataISO: '2025-06-17', wiekMies: 102, wzrost: 123.5, masa: 24.1, wiekKostny: null, zajety: false,
+    { zrodlo: 'wizyta', visitId: 'fikc-a0', zrodla: [Z('wizyta', 'fikc-a0'), Z('karta', 'fikc-a2')], dataISO: '2025-06-17', dateISO: '2025-06-17', wiekMies: 102, wzrost: 123.5, masa: 24.1, wiekKostny: null, zajety: false,
       powod: null, tekst: '17.06.2025 · 8 l. 6 mies. · 123,5 cm · 24,1 kg', pola: { lata: '8', miesiace: '6', wzrost: '123,5', masa: '24,1', wiekKostny: '' } },
-    { zrodlo: 'karta', visitId: 'fikc-a2', zrodla: [Z('karta', 'fikc-a2')], dataISO: '2025-03-17', wiekMies: 87, wzrost: 118.9, masa: 20.6, wiekKostny: 6.5, zajety: false,
+    { zrodlo: 'karta', visitId: 'fikc-a2', zrodla: [Z('karta', 'fikc-a2')], dataISO: '2025-03-17', dateISO: '2025-03-17', wiekMies: 87, wzrost: 118.9, masa: 20.6, wiekKostny: 6.5, zajety: false,
       powod: null, tekst: '17.03.2025 · 7 l. 3 mies. · 118,9 cm · 20,6 kg', pola: { lata: '7', miesiace: '3', wzrost: '118,9', masa: '20,6', wiekKostny: '6,5' } },
   ];
   it('pomiary wizyt i wiersze karty zaawansowanej NAJNOWSZEJ wizyty; bez luster GH, kosza, obcego pacjenta i wizyty obcego', () => {

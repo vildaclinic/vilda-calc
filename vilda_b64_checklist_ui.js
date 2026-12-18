@@ -94,6 +94,7 @@
       wiekKostnyLat: baM != null && baM > 0 ? baM / 12 : null,
       tempoCmRok: v ? num(v.cmPerYear) : null,
       tempoOknoMies: v ? num(v.gapM) : null,
+      tempoOknoDni: v ? num(v.gapDays) : null,
       urodzenie: urodzenie
     };
   }

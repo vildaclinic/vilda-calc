@@ -232,6 +232,17 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     Zakres tej ochrony obejmuje przejście ze starszego formatu historii.
     Pozostałe ograniczenia R-04, R-06 i R-14 mają nadal zastosowanie.
 
+34. **Porównanie i tempo wzrastania (18.12.2026).** Wybór wcześniejszego
+    pomiaru w PRO jest lokalnym stanem widoku. Nie zapisuj go w kartotece,
+    kopii, synchronizacji ani jako korekty. Po zmianie osoby lub wizyty
+    usuń wybór, po zmianie źródła ponownie sprawdź tożsamość obu pomiarów.
+    Oddziel dzień badania od daty wizyty i czasu systemowego. Przenoś
+    potwierdzony dzień i identyfikator przy jawnym wykorzystaniu pomiaru
+    do leczenia GH. Sam wiek i zgodność wartości nie potwierdzają wspólnej
+    tożsamości. Nie dopisuj dnia do dawnych obserwacji na podstawie wieku.
+    Pochodne wyniki i nowe wydruki mogą zmienić się po korekcie dnia.
+    Zachowaj oryginalne dokumenty. Reguły określa P-TEMPO-DATY w ALGORITHMS.md.
+
 ## 3. Reguły do brania pod uwagę
 
 Skrót najważniejszych przepisów. „Rozporządzenie” to rozporządzenie MZ w sprawie rodzajów, zakresu i wzorów

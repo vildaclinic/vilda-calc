@@ -172,8 +172,10 @@ function energyTrajektoriaWzrostu({sex:l,ageMonths:am,zrodlo:zz,populacja:pp}={}
 function energyPrzebiegWzrostu({ageYears:e,sex:l,heightCm:n}={}){
   const W=ENERGY_WZRASTANIE,age0=Number(e)||0,sx=xe(l),h0=Number(n),agd=typeof a<"u"&&a?a.advancedGrowthData:null;
   let g=null,observed=false,source="fallback";
-  /* P-TEMPO etap 4: obserwowane tempo z modelu karty (advancedGrowthData.tempo), w zapasie z pola growthVelocity. */
-  const tv=agd&&agd.tempo&&typeof agd.tempo.cmPerYear=="number"&&isFinite(agd.tempo.cmPerYear)?agd.tempo.cmPerYear:(agd&&typeof agd.growthVelocity=="number"&&isFinite(agd.growthVelocity)?agd.growthVelocity:null);
+  // Brak pary w bieżącym modelu wyłącza starszy wynik. Samo pole
+  // growthVelocity czytamy wyłącznie w zapisie sprzed wprowadzenia modelu.
+  const tp=Number.isFinite(agd?.tempo?.cmPerYear)?agd.tempo:null;
+  const tv=tp?tp.cmPerYear:agd?.tempo===undefined&&Number.isFinite(agd?.growthVelocity)?agd.growthVelocity:null;
   if(tv!=null&&tv>0){g=tv;observed=true;source="observed"}
   let finalCm=null;
   if(agd&&agd.finalHeightPrediction&&typeof agd.finalHeightPrediction.cm=="number"&&isFinite(agd.finalHeightPrediction.cm)&&agd.finalHeightPrediction.cm>0)finalCm=agd.finalHeightPrediction.cm;
@@ -202,8 +204,7 @@ function energyPrzebiegWzrostu({ageYears:e,sex:l,heightCm:n}={}){
      < 10 lat albo Tanner I od 10 lat), do oceny = „warn”. Przy alarmie wzrastanie NIE jest „praktycznie zakonczone” — dziecko
      przed skokiem pokwitaniowym z tempem < 1 cm/rok ma zahamowane, a nie zakonczone wzrastanie (Mazur 2022, doi:10.3390/nu14183806:
      przy otylosci endokrynnej niski wzrost i zmniejszone tempo wzrastania). */
-  const tp=agd&&agd.tempo&&typeof agd.tempo.cmPerYear=="number"&&isFinite(agd.tempo.cmPerYear)?agd.tempo:null,
-    tpAlarm=!!(tp&&tp.alarm===!0),tpWarn=!!(tp&&!tpAlarm&&tp.severity==="warn"),
+  const tpAlarm=!!(tp&&tp.alarm===!0),tpWarn=!!(tp&&!tpAlarm&&tp.severity==="warn"),
     tpNm=tp&&typeof tp.normLabel=="string"?tp.normLabel.match(/\u2265\s*(\d+(?:[.,]\d+)?)\s*cm\/rok/):null,
     tpNorma=tpNm?Number(tpNm[1].replace(",",".")):(tp&&tp.threshold&&f(Number(tp.threshold.threshold))?Number(tp.threshold.threshold):null),
     konczy=age0<k&&(g<W.zakonczoneCmRok||(remaining!=null&&remaining<=W.zakonczonePozostaloCm)),

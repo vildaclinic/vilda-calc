@@ -1,11 +1,13 @@
 /* The comparison occupies the full content track after the visit form. */
-:is(#vhomeVisitComparison, #vhomeVisitComparisonDialog) {
+:is(#vhomeVisitComparison, #vhomeVisitComparisonDialog, #vhomeCompareMeasurements) {
   --vcomp-ink: #254752;
   --vcomp-muted: #536a70;
   --vcomp-accent: #006b73;
   --vcomp-tile: #f3f9f9;
   --vcomp-line: #d4e5e5;
   --vcomp-line-strong: #bdd6d7;
+  --vcomp-switch-bg: #f3f7f8;
+  --vcomp-active: #e9f7f6;
   color: var(--vcomp-ink);
   background: #fff;
 }
@@ -48,10 +50,104 @@
 
 :is(#vhomeVisitComparison, #vhomeVisitComparisonDialog) .vcomp-interval {
   margin: 0;
+  white-space: pre-line;
   color: var(--vcomp-muted);
   font-size: .84rem;
   font-weight: 530;
   line-height: 1.4;
+}
+
+#vhomeVisitComparison .vcomp-switch {
+  display: grid;
+  grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr) minmax(0, .95fr);
+  gap: var(--space-4px);
+  margin-bottom: var(--space-18px);
+  border-radius: var(--radius-12);
+  padding: var(--space-4px);
+  background: var(--vcomp-switch-bg);
+}
+
+#vhomeVisitComparison .vcomp-switch button.vcomp-action,
+html.vilda-home-workspace #vhomeCompareMeasurements button.vcomp-option {
+  box-sizing: border-box;
+  margin: 0;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--space-4px) var(--space-8px);
+  border: 0 !important;
+  border-radius: var(--radius-8) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--vcomp-muted) !important;
+  font: inherit;
+  font-size: .84rem;
+  font-weight: 610;
+  line-height: 1.28;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+#vhomeVisitComparison .vcomp-switch button.vcomp-action {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  text-align: center;
+}
+
+#vhomeVisitComparison .vcomp-switch button.vcomp-action:is(:hover, [aria-pressed="true"]) {
+  color: var(--vcomp-accent) !important;
+  background: #fff !important;
+}
+
+#vhomeVisitComparison .vcomp-switch button.vcomp-action[aria-pressed="true"] {
+  box-shadow: 0 1px 5px #123d4712, 0 0 0 1px #a6d7d4 !important;
+  font-weight: 680;
+}
+
+:is(#vhomeVisitComparison, #vhomeVisitComparisonDialog, #vhomeCompareMeasurements) svg {
+  flex: none;
+  vertical-align: middle;
+}
+
+:is(#vhomeVisitComparison, #vhomeVisitComparisonDialog) :is(.vcomp-interval, .vcomp-date, .vcomp-velocity) svg {
+  margin-inline-end: 7px;
+  color: var(--vcomp-accent);
+}
+
+#vhomeVisitComparison .vcomp-sources.vcomp-pair:has(> :nth-child(2)) {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  margin-block: 22px;
+}
+
+#vhomeVisitComparison .vcomp-sources.vcomp-pair:has(> :nth-child(2))::before {
+  content: "→";
+  grid-area: 1 / 2;
+  color: var(--vcomp-muted);
+  align-self: center;
+  font-size: 1.25rem;
+}
+
+#vhomeVisitComparison .vcomp-sources.vcomp-pair .vcomp-source {
+  border: 0;
+  padding: 0;
+  gap: var(--space-6px);
+}
+
+#vhomeVisitComparison .vcomp-sources.vcomp-pair .vcomp-source:last-child {
+  justify-self: end;
+  width: 75%;
+}
+
+#vhomeVisitComparison .vcomp-sources.vcomp-pair .vcomp-source dt {
+  margin: 0;
+}
+
+#vhomeVisitComparison .vcomp-sources.vcomp-pair .vcomp-date {
+  font-size: 1.06rem;
+  line-height: 1.5;
 }
 
 :is(#vhomeVisitComparison, #vhomeVisitComparisonDialog) .vcomp-sources {
@@ -286,6 +382,12 @@
   font-weight: 660;
 }
 
+#vhomeVisitComparison .vcomp-reason {
+  display: inline-block;
+  margin-inline-start: var(--space-4px);
+  font-size: .94em;
+}
+
 #vhomeVisitComparison .vcomp-velocity .vcomp-interpretation {
   display: inline-block;
 }
@@ -312,6 +414,12 @@
 
 #vhomeVisitComparison #vhomeVisitComparisonDetails {
   margin-inline-start: auto;
+  border-color: transparent !important;
+  padding-inline: var(--space-6px);
+  font-size: .84rem;
+}
+
+#vhomeVisitComparison #vhomeVisitComparisonDetails:is(:hover, :focus-visible) {
   background: var(--vcomp-tile) !important;
 }
 
@@ -326,9 +434,119 @@
 }
 
 #vhomeVisitComparison .vcomp-action:focus-visible,
+#vhomeCompareMeasurements button:focus-visible,
 #vhomeVisitComparisonDialog :is(.vhome-dialog-close, .vhome-dialog-apply):focus-visible {
   outline: var(--border-emphasis) solid var(--vcomp-accent);
   outline-offset: 2px;
+}
+
+#vhomeCompareMeasurements {
+  width: min(568px, calc(100vw - 20px));
+  height: auto;
+  max-height: calc(var(--vhome-dialog-viewport-height, 100dvh) * .9);
+  border-color: var(--vcomp-line-strong);
+}
+
+#vhomeCompareMeasurements .vhome-dialog-heading {
+  padding: var(--space-10px) var(--space-16px);
+  border-bottom: 0;
+  background: #fff;
+}
+
+#vhomeCompareMeasurements .vhome-dialog-heading h2 {
+  font-size: 1.08rem;
+  color: var(--vcomp-ink);
+  font-weight: 660;
+}
+
+html.vilda-home-workspace #vhomeCompareMeasurements .vhome-dialog-close {
+  flex-basis: 44px;
+  width: 44px;
+  min-height: 44px;
+  background: transparent !important;
+  color: var(--vcomp-muted) !important;
+  border: 0 !important;
+}
+
+#vhomeCompareMeasurements .vhome-dialog-body {
+  container: vcomp-chooser / inline-size;
+  flex: 0 1 auto;
+  padding: 0 var(--space-16px) var(--space-16px);
+  font-variant-numeric: tabular-nums;
+}
+
+#vhomeCompareMeasurements .vcomp-choice-note {
+  margin: 0 0 var(--space-10px);
+  color: var(--vcomp-muted);
+  font-size: .83rem;
+  line-height: 1.4;
+}
+
+#vhomeCompareMeasurements .vcomp-columns,
+html.vilda-home-workspace #vhomeCompareMeasurements button.vcomp-option {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1.25fr) minmax(0, 1.4fr) minmax(0, .86fr) minmax(0, .86fr);
+  gap: var(--space-8px);
+  align-items: center;
+  text-align: start;
+}
+
+#vhomeCompareMeasurements .vcomp-columns {
+  position: sticky;
+  inset-block-start: 0;
+  padding: var(--space-6px) var(--space-8px);
+  border-top: var(--border-hairline) solid var(--vcomp-line);
+  background: #fff;
+  color: var(--vcomp-muted);
+  font-size: .76rem;
+  font-weight: 550;
+  line-height: 1.4;
+}
+
+#vhomeCompareMeasurements .vcomp-columns span:first-child { grid-column: span 2; }
+
+html.vilda-home-workspace #vhomeCompareMeasurements button.vcomp-option {
+  color: var(--vcomp-ink) !important;
+  font-weight: 520;
+  padding-block: 7px;
+  scroll-margin-block: 36px;
+}
+
+#vhomeCompareMeasurements .vcomp-option .vcomp-when { font-weight: 630; }
+#vhomeCompareMeasurements :is(.vcomp-columns, .vcomp-option) span:nth-last-child(-n+2) { text-align: end; }
+
+#vhomeCompareMeasurements .vcomp-origin {
+  color: var(--vcomp-muted);
+  font-size: .77rem;
+  font-weight: 450;
+}
+
+#vhomeCompareMeasurements .vcomp-origin small { display: block; font-size: inherit; }
+#vhomeCompareMeasurements .vcomp-mark {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: var(--border-hairline) solid var(--vcomp-muted);
+  border-radius: 50%;
+}
+
+html.vilda-home-workspace #vhomeCompareMeasurements button.vcomp-option:is(:hover, :focus-visible) {
+  background: var(--vcomp-tile) !important;
+}
+
+html.vilda-home-workspace #vhomeCompareMeasurements button.vcomp-option[aria-pressed="true"] {
+  background: var(--vcomp-active) !important;
+  color: var(--vcomp-accent) !important;
+  font-weight: 650;
+}
+
+#vhomeCompareMeasurements .vcomp-option[aria-pressed="true"] .vcomp-origin { color: inherit; font-weight: 550; }
+#vhomeCompareMeasurements .vcomp-option[aria-pressed="true"] .vcomp-mark {
+  background: var(--vcomp-accent);
+  border-color: var(--vcomp-accent);
+  color: #fff;
 }
 
 #vhomeVisitComparisonDialog {
@@ -489,6 +707,62 @@ html.vilda-home-workspace #vhomeVisitComparisonDialog .vhome-dialog-footer .vhom
   font-weight: 650;
 }
 
+/* A compact, neutral band for the selected pair. Interpreted visit results
+   keep their native clinical tones and space for the full verdicts. */
+#vhomeVisitComparison .vcomp-metrics.vcomp-compact {
+  display: flex;
+  gap: 0;
+  padding-block: var(--space-16px);
+  border-radius: var(--radius-13);
+  background: var(--vcomp-switch-bg);
+}
+
+#vhomeVisitComparison .vcomp-metrics.vcomp-compact .vcomp-metric {
+  display: block;
+  padding: 0 clamp(5px, 3cqw, 26px);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  flex: 1 1 0;
+}
+
+#vhomeVisitComparison .vcomp-metrics.vcomp-compact .vcomp-metric + .vcomp-metric {
+  border-inline-start: var(--border-hairline) solid var(--vcomp-line);
+}
+
+@container vcomp-chooser (max-width: 470px) {
+  #vhomeCompareMeasurements .vcomp-columns,
+  html.vilda-home-workspace #vhomeCompareMeasurements button.vcomp-option {
+    grid-template-columns: 16px minmax(0, 1fr) minmax(3.4rem, .68fr) minmax(3.4rem, .68fr);
+    gap: 2px var(--space-6px);
+    padding-inline: var(--space-4px);
+    font-size: .76rem;
+  }
+  #vhomeCompareMeasurements .vcomp-columns span:nth-child(2) { display: none; }
+  #vhomeCompareMeasurements .vcomp-mark { grid-row: 1 / 3; }
+  #vhomeCompareMeasurements .vcomp-when { grid-area: 1 / 2; }
+  #vhomeCompareMeasurements .vcomp-origin { grid-area: 2 / 2; font-size: .71rem; }
+  #vhomeCompareMeasurements .vcomp-option span:nth-child(4) { grid-area: 1 / 3 / 3; }
+  #vhomeCompareMeasurements .vcomp-option span:nth-child(5) { grid-area: 1 / 4 / 3; }
+}
+
+@container vcomp-card (max-width: 595px) {
+  #vhomeVisitComparison .vcomp-switch {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2px;
+    margin-bottom: var(--space-12px);
+  }
+  #vhomeVisitComparison .vcomp-switch button.vcomp-action { font-size: .76rem; padding: 3px; }
+  #vhomeVisitComparison .vcomp-switch svg { display: none; }
+  #vhomeVisitComparison .vcomp-sources.vcomp-pair:has(> :nth-child(2)) {
+    margin-block: var(--space-16px);
+    gap: var(--space-6px);
+  }
+  #vhomeVisitComparison .vcomp-sources.vcomp-pair .vcomp-source:last-child { width: auto; }
+  #vhomeVisitComparison .vcomp-sources.vcomp-pair .vcomp-date { font-size: .91rem; }
+  #vhomeVisitComparison .vcomp-sources.vcomp-pair dt { font-size: .75rem; }
+}
+
 @container vcomp-card (max-width: 550px) {
   #vhomeVisitComparison .vcomp-heading { margin-bottom: var(--space-12px); }
   #vhomeVisitComparison .vcomp-metrics { grid-template-columns: minmax(0, 1fr); gap: var(--space-6px); }
@@ -522,6 +796,26 @@ html.vilda-home-workspace #vhomeVisitComparisonDialog .vhome-dialog-footer .vhom
   }
 }
 
+@container vcomp-card (max-width: 390px) {
+  #vhomeVisitComparison .vcomp-heading h2 { font-size: 1.03rem; }
+  #vhomeVisitComparison .vcomp-date svg { display: none; }
+  #vhomeVisitComparison .vcomp-switch button.vcomp-action { font-size: .73rem; }
+  #vhomeVisitComparison .vcomp-sources.vcomp-pair .vcomp-source:last-child { width: 100%; }
+  #vhomeVisitComparison .vcomp-sources.vcomp-pair .vcomp-date { font-size: .85rem; }
+  #vhomeVisitComparison .vcomp-metrics.vcomp-compact .vcomp-metric {
+    padding-inline: 3px;
+    text-align: center;
+  }
+  #vhomeVisitComparison .vcomp-compact .vcomp-metric .vcomp-delta { justify-self: auto; margin-block: var(--space-6px); }
+  #vhomeVisitComparison .vcomp-compact .vcomp-unit { display: block; margin-top: 3px; font-size: .61em; }
+  #vhomeVisitComparison .vcomp-compact .vcomp-values-unit { display: none; }
+  #vhomeVisitComparison .vcomp-metric dt { font-size: .78rem; }
+  #vhomeVisitComparison .vcomp-metric .vcomp-delta { white-space: normal; overflow-wrap: anywhere; }
+  #vhomeVisitComparison .vcomp-values { font-size: .74rem; }
+  #vhomeVisitComparison .vcomp-velocity { font-size: .8rem; }
+  #vhomeVisitComparison .vcomp-reason { display: block; margin-inline-start: 27px; }
+}
+
 @container vcomp-details (max-width: 550px) {
   #vhomeVisitComparisonDialog .vcomp-table :is(th, td) { padding: var(--space-8px) 5px; font-size: .79rem; }
   #vhomeVisitComparisonDialog .vcomp-table th:last-child { width: 22%; }
@@ -536,6 +830,8 @@ html.vilda-home-workspace #vhomeVisitComparisonDialog .vhome-dialog-footer .vhom
 
 @media (max-width: 600px) {
   #vhomeVisitComparison { padding: 13px; }
+  #vhomeCompareMeasurements .vhome-dialog-body { padding-inline: var(--space-8px); }
+  #vhomeCompareMeasurements .vhome-dialog-heading { padding: var(--space-6px) var(--space-10px); }
 }
 
 .vilda-home-workspace #vhomeVisitComparisonDialog[open] { animation-duration: 300ms; }

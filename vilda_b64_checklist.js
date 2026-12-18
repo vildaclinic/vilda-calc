@@ -175,7 +175,10 @@
     var okno = num(input.tempoOknoMies);
     var czesci = [];
     if (v != null) czesci.push(fmt(v, 1) + ' cm/rok');
-    if (okno != null) czesci.push('z ' + Math.round(okno) + ' mies. obserwacji');
+    // Kwalifikacja wymaga 6 miesięcy kalendarzowych. 180 dni dotyczy monitorowania.
+    var dni = num(input.tempoOknoDni);
+    if (dni != null) czesci.push('z ' + dni + (dni === 1 ? ' dnia' : ' dni') + ' obserwacji');
+    else if (okno != null) czesci.push('z ' + Math.round(okno) + ' mies. obserwacji');
     if (okno != null && okno < PROG_OKNO_TEMPA_MIES) {
       return poz(4, tytul, ST.NIESPELNIONE, czesci.join(', '),
         'Okno obserwacji krótsze niż wymagane ' + PROG_OKNO_TEMPA_MIES + ' miesięcy — '

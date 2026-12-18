@@ -158,19 +158,28 @@
   }
   function annualWindow(tempo) {
     const limits = tempo && tempo.P;
-    if (!limits || typeof tempo.odcinek !== 'function') return null;
+    if (!limits || typeof tempo.odcinek !== 'function' || typeof tempo.porownaj !== 'function') return null;
     const min = finite(limits.ROCZNE_OKNO_MIN_M), max = finite(limits.ROCZNE_OKNO_MAX_M), target = finite(limits.ROCZNE_CEL_M);
     return min === null || max === null || target === null ? null : { min, max, target };
   }
   // Punkt z okna rocznego, najbliższy 12 mies.; przy równej odległości — bliższy w czasie.
-  function annualPick(points, gapOf, range) {
+  function annualPick(points, segmentOf, range, tempo) {
     let best = null, distance = Infinity, bestGap = Infinity;
+    const candidates = [];
     points.forEach((point) => {
-      const gap = gapOf(point);
+      const segment = segmentOf(point);
+      if (!segment || finite(segment.cmPerYear) === null) return;
+      const gap = segment.gapM;
       if (gap < range.min || gap > range.max) return;
       const away = Math.abs(gap - range.target);
-      if (away < distance || (away === distance && gap < bestGap)) { best = point; distance = away; bestGap = gap; }
+      candidates.push(point);
+      if (away < distance || (away === distance && gap < bestGap)) {
+        best = { point, value: segment.cmPerYear }; distance = away; bestGap = gap;
+      }
     });
+    // Nie rozstrzygaj kolejnością wpisów dwóch różnych kontroli o tym samym wieku bez dat.
+    if (best && candidates.some((p) => p !== best.point && tempo.porownaj(p, best.point) === 0 &&
+      !(p.uid && p.uid === best.point.uid && p.dateISO === best.point.dateISO && p.height === best.point.height))) return null;
     return best;
   }
   function ghPatient(payload, deps) {
@@ -201,41 +210,44 @@
     if (!start || startAge === null || startHeight === null) { result.reason = 'no-start'; return result; }
     const range = annualWindow(tools.tempo);
     if (!range) { result.reason = 'no-engine'; return result; }
-    const measured = (point) => ({ ageMonths: therapyAge(point), height: measureOf(point.height), point });
-    const later = coursePoints.map(measured).filter((item) => item.ageMonths !== null && item.height !== null && item.ageMonths > startAge)
-      .sort((x, y) => x.ageMonths - y.ageMonths);
-    const velocity = (from, to) => {
-      const segment = tools.tempo.odcinek({ ageMonths: from.ageMonths, height: from.height }, { ageMonths: to.ageMonths, height: to.height });
-      return segment && finite(segment.cmPerYear) !== null ? segment.cmPerYear : null;
-    };
-    let anchor = { ageMonths: startAge, height: startHeight }, first = null;
+    const measured = (point, ageMonths = therapyAge(point)) => ({
+      ageMonths, height: measureOf(point.height), dateISO: point.dateISO,
+      uid: point.measurementUid || point.uid
+    });
+    const initial = measured(start);
+    const later = coursePoints.map((point) => measured(point)).filter((item) =>
+      item.ageMonths !== null && item.height !== null && item.ageMonths > startAge);
+    let anchor = initial, first = null;
     for (;;) {
-      const from = anchor;
-      const next = annualPick(later, (item) => item.ageMonths - from.ageMonths, range);
-      const value = next ? velocity(from, next) : null;
-      if (value === null) break;
-      result.years.push(value);
-      if (!first) first = next;
-      anchor = next;
+      const next = annualPick(later, (item) => item.ageMonths > anchor.ageMonths
+        ? tools.tempo.odcinek(anchor, item) : null, range, tools.tempo);
+      if (!next) break;
+      result.years.push(next.value);
+      if (!first) first = next.point;
+      anchor = next.point;
     }
     result.firstYear = result.years.length ? result.years[0] : null;
-    if (result.firstYear === null) result.reason = later.some((item) => item.ageMonths - startAge >= range.min) ? 'no-control' : 'too-early';
+    if (result.firstYear === null) result.reason = later.some((item) =>
+      tools.tempo.odcinek(initial, item)?.gapM >= range.min) ? 'no-control' : 'too-early';
 
-    // Pomiary sprzed Włączenia: wiersze historii (wiek łączny w miesiącach) i punkty leczenia (lata + miesiące).
-    const earlier = new Map();
-    const keep = (ageMonths, height) => {
-      if (ageMonths === null || height === null || ageMonths >= startAge) return;
-      earlier.set(Math.round(ageMonths), { ageMonths: Math.round(ageMonths), height });
+    // Pomiary sprzed Włączenia: nie zwijamy odrębnych pomiarów do jednego wpisu na miesiąc.
+    const earlier = [];
+    const keep = (point, ageMonths = therapyAge(point)) => {
+      if (ageMonths !== null && ageMonths < startAge) earlier.push(measured(point, Math.round(ageMonths)));
     };
     const rows = (value) => Array.isArray(value) ? value : [];
-    rows(data.ghTherapyPoints).forEach((point) => { if (point) keep(therapyAge(point), measureOf(point.height)); });
-    rows(data.obesityTherapyPoints).forEach((point) => { if (point) keep(therapyAge(point), measureOf(point.height)); });
-    rows(data.advanced?.data?.measurements).forEach((row) => {
-      if (!row) return;
-      keep(finite(row.ageMonths) !== null ? row.ageMonths : finite(row.ageYears) !== null ? row.ageYears * 12 : null, measureOf(row.height));
+    rows(data.ghTherapyPoints).forEach((point) => { if (point) keep(point); });
+    // dateISO w leczeniu otyłości oznacza datę wizyty. Sam dzień pomiaru
+    // można stamtąd przyjąć tylko wtedy, gdy jest podany osobno.
+    rows(data.obesityTherapyPoints).forEach((point) => {
+      if (point) keep({ ...point, dateISO: point.measuredAtISO });
     });
-    const prior = annualPick(Array.from(earlier.values()), (item) => startAge - item.ageMonths, range);
-    if (prior && data.growthHistoryReviewRequired !== true) result.before = velocity(prior, { ageMonths: startAge, height: startHeight });
+    rows(data.advanced?.data?.measurements).forEach((row) => {
+      if (!row || row.ghSync || row.ghId != null) return;
+      keep(row, finite(row.ageMonths) !== null ? row.ageMonths : finite(row.ageYears) !== null ? row.ageYears * 12 : null);
+    });
+    const prior = annualPick(earlier, (item) => tools.tempo.odcinek(item, initial), range, tools.tempo);
+    if (prior && data.growthHistoryReviewRequired !== true) result.before = prior.value;
 
     const sex = sexKey(data.user && data.user.sex);
     if (first && sex && typeof tools.sds === 'function') {

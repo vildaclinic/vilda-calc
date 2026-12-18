@@ -110,6 +110,13 @@ describe('Kryterium 4 — tempo wzrastania', () => {
     expect(poz(w, 4).uwaga).toMatch(/nie ma w danych aplikacji/);
   });
 
+  it('180 dni może nie wystarczyć do 6 miesięcy kwalifikacji, w opisie podaje dokładne dni', () => {
+    const k = B64.evaluate({ ...PACJENT, tempoOknoMies: 5.94, tempoOknoDni: 180 });
+    expect(stan(k, 4)).toBe('niespelnione');
+    expect(poz(k, 4).szczegol).toContain('z 180 dni obserwacji');
+    expect(stan(B64.evaluate({ ...PACJENT, tempoOknoMies: 6, tempoOknoDni: 183 }), 4)).toBe('recznie');
+  });
+
   it('warunek 6 miesięcy obserwacji UMIE sprawdzić i sprawdza', () => {
     const krotkie = B64.evaluate({ ...PACJENT, tempoOknoMies: 4 });
     expect(stan(krotkie, 4)).toBe('niespelnione');

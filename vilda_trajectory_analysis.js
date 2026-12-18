@@ -1122,16 +1122,21 @@
     return T && typeof T.policz === 'function' ? T : null;
   }
 
-  function heightVelocity(pts, currentAgeMonths, sex, ctx) {
+  // Wykres scala pola z jednego miesiąca. Tempo musi znać oryginalne
+  // obserwacje i rzeczywisty pomiar końcowy, także przy odtwarzaniu wizyty.
+  function heightVelocity(input, sex, ctx) {
     try {
+      // Karta pacjenta wyznacza parę z całej osi. Jawne null oznacza, że
+      // na tej osi nie udało się wskazać pary (np. remis bez dat).
+      if (input.tempo === null) return null;
+      if (input.tempo && num(input.tempo.cmPerYear) != null) return input.tempo;
       var T = tempoModul();
-      if (!T) return null;
-      var hp = pts.filter(function (p) { return p.height != null; });
-      if (hp.length < 2) return null;
-      var cur = hp[hp.length - 1];
-      var hist = hp.slice(0, hp.length - 1).map(function (p) { return { ageMonths: p.ageMonths, height: p.height }; });
-      var target = num(currentAgeMonths) != null ? num(currentAgeMonths) : cur.ageMonths;
-      return T.policz(hist, { ageMonths: target, height: cur.height }, sex, ctx);
+      if (!T || num(input.currentAgeMonths) == null || !(num(input.currentHeight) > 0)) return null;
+      var hist = Array.isArray(input.tempoMeasurements) ? input.tempoMeasurements : input.measurements;
+      return T.policz(hist, {
+        ageMonths: num(input.currentAgeMonths), height: num(input.currentHeight),
+        dateISO: input.currentDateISO || input.measuredAtISO, uid: input.currentUid || input.measurementUid
+      }, sex, ctx);
     } catch (e) {
       return null;
     }
@@ -1182,6 +1187,8 @@
     if (population === 'DS') source = 'DS';
     var ctx = normalizeContext(input.context, input.sex);
     if (population === 'DS' && ctx) ctx.mpSds = null;
+    // Dziennik leczenia wzbogaca przebieg na siatkach. Wybór pary tempa
+    // korzysta z tych samych obserwacji co wiersze pomiarów i karta pacjenta.
     var pts = buildPoints(input.dziennikStrony ? zDziennikiemStrony(input) : input);
     if (pts.length < 2) return null;
     // Świeżość etapu Tannera z rekordu pacjenta: starszy niż TANNER_FRESH_M — pomijany w ocenie
@@ -1218,7 +1225,7 @@
       points: pts,
       metrics: metrics,
       delayedPuberty: delayedPuberty,
-      velocity: heightVelocity(pts, input.currentAgeMonths, sex, ctx)
+      velocity: heightVelocity(input, sex, ctx)
     };
   }
 
@@ -1503,6 +1510,7 @@
    * wiersze przez textContent. Pusty ciąg znaczy „nie ma czego pokazać". */
   function hvSdsDlaPodsumowania(we) {
     var i = we && typeof we === 'object' ? we : {};
+    if (i.tempo === null) return null;
     var teraz = num(i.currentAgeMonths);
     var gap = num(i.gapM);
     var v = num(i.cmPerYear);
@@ -1514,25 +1522,22 @@
      * Dlatego pierwsza droga to tempo juz policzone przez aplikacje; pomiary sa droga
      * zapasowa na chwile, gdy globalna nie niesie odstepu (rekordy sprzed jego zapisu). */
     if (v != null && isFinite(v) && gap != null && teraz != null) {
-      vel = { cmPerYear: v, gapM: gap, wiekSrodekMies: teraz - gap / 2, plec: sexMK(i.sex) };
+      var t = i.tempo;
+      var mid = t && num(t.cmPerYear) === v && num(t.gapM) === gap ? num(t.wiekSrodekMies) : null;
+      vel = { cmPerYear: v, gapM: gap, wiekSrodekMies: mid != null ? mid : teraz - gap / 2, plec: sexMK(i.sex) };
     }
 
-    /* Droga zapasowa: model tempa z pomiarow, ta sama funkcja co karta. Wymaga DZISIEJSZEGO
-     * wzrostu — `measurements` karty zaawansowanej to wylacznie pomiary historyczne, a bez
-     * currentHeight analyze() wzialoby ostatni z nich za pomiar dzisiejszy i policzylo tempo
-     * z niewlasciwej pary punktow. To byla przyczyna rozjazdu. Bez dzisiejszego wzrostu
-     * uczciwiej milczec, niz podac liczbe z cudzego przedzialu. */
+    // Starszy zapis bez odstępu. Nie podstawiamy pomiaru z historii w miejsce bieżącego.
     if (!vel && Array.isArray(i.measurements) && i.measurements.length && teraz != null
       && num(i.currentHeight) != null) {
       var model = analyze({
-        measurements: i.measurements,
-        currentAgeMonths: teraz,
-        currentHeight: num(i.currentHeight),
-        currentWeight: num(i.currentWeight),
-        sex: i.sex,
-        source: i.source != null ? i.source : null
+        measurements: i.measurements, tempoMeasurements: i.tempoMeasurements,
+        currentAgeMonths: teraz, currentDateISO: i.currentDateISO || i.measuredAtISO,
+        currentUid: i.currentUid || i.measurementUid,
+        currentHeight: num(i.currentHeight), currentWeight: num(i.currentWeight),
+        sex: i.sex, source: i.source != null ? i.source : null
       });
-      if (model && model.velocity) vel = model.velocity;
+      if (model) vel = model.velocity;
     }
     if (!vel) return null;
     var d = hvSdsDane(vel, null);
@@ -1670,6 +1675,7 @@
    * modelu tempa ani znac okna pomiarowego.
    */
   function hvSdsKafelek(input) {
+    if (input && input.tempo === null) return null;
     var model = analyze(input);
     /* P-TEMPO etap 3: Karta pacjenta podaje zapisany model tempa (`tempo`) — ten sam, który
      * stoi w kafelku „Tempo wzrastania" obok. Dotąd kafelek SDS liczył tempo z osi czasu
@@ -1684,14 +1690,17 @@
     var d = hvSdsDane(vel, model || { sex: sexMK(input.sex) });
     if (!d) return null;
     var r = d.r;
+    var para = w.VildaTempoWzrastania?.opisPary?.(vel);
     if (r.sds == null) {
       /* P-STATUS-KAFLE-ROWNE (decyzja wlasciciela 2026-11-23): na kafelku krotki powod, zeby
        * kafel nie rozpychal rzedu; pelny opis idzie do panelu pod siatka, otwieranego
        * strzalka — tak samo jak szczegoly policzonego SDS. */
       var szczegolyOdmowy = [];
+      if (para) szczegolyOdmowy.push('Pomiary do oceny tempa · ' + para);
       if (r.powod === 'okno-poza-zakresem' && r.zrodlo
         && num(r.zrodlo.oknoMiesMin) != null && num(r.zrodlo.oknoMiesMax) != null && num(vel.gapM) != null) {
-        szczegolyOdmowy.push('Odstęp pomiarów: ' + fmt(vel.gapM, 0) + ' mies. Zakres odstępów tej normy: '
+        var miesiace = num(vel.gapM);
+        szczegolyOdmowy.push('Odstęp pomiarów: ' + fmt(miesiace, Number.isInteger(miesiace) ? 0 : 2) + ' mies. Zakres odstępów tej normy: '
           + fmt(r.zrodlo.oknoMiesMin, 0) + '–' + fmt(r.zrodlo.oknoMiesMax, 0) + ' mies.');
       }
       if (r.zrodlo && r.zrodlo.cytowanie) {
@@ -1724,8 +1733,8 @@
       'Norma: ' + r.zrodlo.cytowanie + ' PMID ' + r.zrodlo.pmid
         + '. Populacja odniesienia: ' + r.zrodlo.populacja + '.',
       'Odstęp pomiarów: ' + fmt(r.oknoMies, 0) + ' mies. Wiek środkowy przedziału: '
-        + fmtAgeM(vel.wiekSrodekMies) + '. Tempo: ' + fmt(r.cmPerYear, 1) + ' cm/rok.'
-    ].concat(r.zastrzezenia || []);
+        + fmtAgeM(vel.wiekSrodekMies).replace(/\.$/, '') + '. Tempo: ' + fmt(r.cmPerYear, 1) + ' cm/rok.'
+    ].concat(para ? ['Pomiary do oceny tempa · ' + para] : [], r.zastrzezenia || []);
     return {
       etykieta: 'SDS tempa',
       wartosc: fmtS(r.sds),
@@ -1745,6 +1754,7 @@
       : (f.pozaOknem ? ' (poza oknem oceny normy)' : '');
     var txt = '<span class="vta-lbl">' + esc(f.etykieta) + ':</span> ' + esc(f.wartosc) + esc(nawias);
     if (f.ocena) txt += ' — <span class="vta-' + esc(f.ocena.cls) + '">' + esc(f.ocena.zdanie) + '</span>';
+    if (f.opisPary) txt += ' <small>· ' + esc(f.opisPary) + '</small>';
     return '<p>' + txt + '</p>' + hvSdsHtml(vel, model);
   }
 
@@ -2008,9 +2018,10 @@
     var a = f.ocena;
     var chip = a ? '<span class="vtap-chip ' + (CHIP_BY_CLS[a.cls] || 'vs') + '">' + esc(a.short) + '</span>'
       : '<span class="vtap-chip vs">poza oknem oceny normy</span>';
+    var okres = [f.odstep, f.opisPary].filter(Boolean).join(' · ');
     return '<div class="vtap-tempo"><span class="nm">Tempo</span>'
       + '<span class="v">' + esc(f.wartosc) + '</span>'
-      + (f.odstep ? '<span class="mut">' + esc(f.odstep) + '</span>' : '')
+      + (okres ? '<span class="mut">' + esc(okres) + '</span>' : '')
       + chip
       + (a && a.note ? '<span class="note">' + esc(a.note) + '</span>' : '')
       + '</div>';
@@ -2108,7 +2119,7 @@
           weight: p.weight, bmi: p.bmi, isCurrent: p.isCurrent };
       }), metrics: model.metrics, velocity: model.velocity,
       delayedPuberty: model.delayedPuberty
-    });
+    }, function (key, value) { return key === 'uid' ? undefined : value; });
   }
 
   // Panel trajektorii dla karty „Zaawansowane obliczenia wzrostowe" (hybryda zaakceptowana

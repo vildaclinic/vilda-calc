@@ -1,0 +1,42 @@
+  // PRO. The original points, before the chart collapses equal coordinates.
+  // Never infer a day from the visit, the archive or another point of the same age.
+  function tempoMeasurements(payload) {
+    if (!record(payload) || payload.growthHistoryReviewRequired || payload._visitTrashGroup ||
+        payload._visitPatientIdentityOnly || payload._visitCorrection?.alternatives?.length ||
+        payload.deletedAtISO) return [];
+    const patientId = payload.visit?.patientId;
+    const valid = row => record(row) && !row.deletedAtISO && !row.invalidatedAtISO && !row.voidedAtISO &&
+      (!patientId || !row.patientId || row.patientId === patientId);
+    const rows = Array.isArray(history(payload)) ? history(payload) : [];
+    const gh = Array.isArray(payload.ghTherapyPoints) ? payload.ghTherapyPoints : [];
+    const ids = new Set(gh.filter(p => p?.id != null).map(p => String(p.id)));
+    const user = payload.user;
+    const main = user && (user.height > 0 || user.weight > 0) ? MeasurementCurrentUid(payload) : null;
+    const result = [], sources = new Set();
+    function add(row, isGh) {
+      if (!valid(row)) return;
+      const ageMonths = isGh ? Bag(row.ageYears,row.ageMonths) : tn(row);
+      const height = Number.isFinite(row.height) && row.height > 0 ? row.height : null;
+      const weight = Number.isFinite(row.weight) && row.weight > 0 ? row.weight : null;
+      if (ageMonths == null || ageMonths < 0 || (height == null && weight == null) || MeasurementDay(row.dateISO) === false) return;
+      const ghId = isGh ? row.id : row.ghId;
+      const source = isGh ? id({uid:row.measurementUid}) : id(row);
+      if (source && (source === main || ((isGh || therapy(row)) && sources.has(source)))) return;
+      const point = {ageMonths,height,weight,uid:source,dateISO:row.dateISO || null};
+      if (ghId != null) {
+        point.ghId = String(ghId);
+        if (!source) point.uid = 'gh-' + ghId;
+      }
+      for (const key of ['patientId','visitId','snapshotId']) if (row[key]) point[key] = row[key];
+      const bone = isGh ? row.boneAge : row.boneAgeYears;
+      if (Number.isFinite(bone) && bone > 0) point.boneAgeYears = bone;
+      result.push(point);
+      if (source) sources.add(source);
+    }
+    for (const row of rows) if (!therapy(row)) add(row,false);
+    // A mirrored GH point is represented by its authoritative treatment record.
+    // Two manual observations remain separate even with identical measurements.
+    for (const row of rows) if (therapy(row) && !ids.has(String(row.ghId))) add(row,false);
+    for (const row of gh) add(row,true);
+    return result;
+  }

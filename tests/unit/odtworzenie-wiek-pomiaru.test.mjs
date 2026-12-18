@@ -308,8 +308,17 @@ describe('P-ODTWORZ-WIEK — przegląd: ponowny zapis i nowy pomiar w odtworzone
     const { D, wyslij } = srodowisko({ wybor: 'restore', rekord: wizyta(), pomiar: { weight: '3.6', height: '51' } });
     wyslij('vilda:state-restored');
     expect(D.readMeasuredAtISO()).toBe('2026-06-11');
+    expect(D.measurementDayForVelocity()).toBeNull();
     expect(D.readExactAge()).toEqual({ totalMonths: 0, days: 10, exactMonths: 10 / 30.4375 });
     expect(D.readWeeks()).toBe(1);
+  });
+
+  it('nie zamienia znacznika czasu z godziną na potwierdzony dzień do tempa', () => {
+    const rekord = wizyta();
+    rekord.user.measuredAtISO = rekord.timestampISO;
+    const { D, wyslij } = srodowisko({ wybor: 'restore', rekord, pomiar: { weight: '3.6', height: '51' } });
+    wyslij('vilda:state-restored');
+    expect(D.measurementDayForVelocity()).toBeNull();
   });
 
   it('po ponownym zapisie (świeży timestampISO + measuredAtISO) doba pomiaru zostaje ta sama', () => {
@@ -320,6 +329,7 @@ describe('P-ODTWORZ-WIEK — przegląd: ponowny zapis i nowy pomiar w odtworzone
     expect(pola.ageWeeks.value).toBe('1');
     expect(D.readExactAge().days).toBe(10);
     expect(D.readMeasuredAtISO()).toBe('2026-06-11');
+    expect(D.measurementDayForVelocity()).toBe('2026-06-11');
     expect(pola.dobNote.textContent).toContain('Pomiar z 11-06-2026');
   });
 

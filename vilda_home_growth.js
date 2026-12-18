@@ -1198,8 +1198,10 @@
     if (grid && heading) heading.hidden = grid.hidden = Array.from(grid.children).every(function (node) { return node.hidden; });
     var valid = fresh(), data = valid ? w.advancedGrowthData : null;
     [['velocity', data?.growthVelocity, ' cm/rok'], ['mph', data?.targetHeight, ' cm']].forEach(function (entry) {
-      renderCardValue(byId('vhomeGrowth-' + entry[0]), format(entry[1]), number(entry[1]) ? entry[2] : '');
+      var value = entry[0] === 'velocity' && number(entry[1]) ? entry[1].toFixed(1).replace('.', ',') : format(entry[1]);
+      renderCardValue(byId('vhomeGrowth-' + entry[0]), value, number(entry[1]) ? entry[2] : '');
     });
+    setText(byId('vhomeGrowth-velocity').nextElementSibling, w.VildaTempoWzrastania?.opisPary?.(data?.tempo) || 'Z historii pomiarów');
     var hero = valid ? byId('advResults').querySelector('.vgcc-hero') : null;
     var headline = hero?.querySelector('.vgcc-hero-big')?.textContent.trim() || '—';
     var method = hero?.querySelector('.vgcc-hero-cap')?.textContent.trim() || 'Brak aktualnej prognozy';

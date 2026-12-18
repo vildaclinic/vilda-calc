@@ -226,9 +226,9 @@ describe('Parytet z kartą — opis nie mówi nic od siebie', () => {
     // rozdziela je przecinkiem zamiast zagnieżdżać nawias w nawiasie.
     expect(zdanie(wynik, 'tempo'), 'opis cytuje werdykt karty, a nie parafrazuje').toContain(zKarty.short);
     expect(zdanie(wynik, 'tempo'), 'opis podaje normę karty').toContain(zKarty.note);
-    // Pełne brzmienie właściciela (2026-09-07), słowo w słowo.
+    // Brzmienie właściciela (2026-09-07) z oznaczeniem oszacowania wg wieku.
     expect(zdanie(wynik, 'tempo'))
-      .toBe('Tempo wzrastania liczone z ostatnich 12 miesięcy obserwacji wynosi 4,0 cm/rok i znajduje się poniżej normy dla wieku (norma ≥5 cm/rok).');
+      .toBe('Tempo wzrastania liczone z ostatnich 12 miesięcy obserwacji wynosi 4,0 cm/rok (wg wieku · 6 lat – 7 lat) i znajduje się poniżej normy dla wieku (norma ≥5 cm/rok).');
   });
 
   it('zdanie o tempie nie ma nawiasu w nawiasie', () => {
@@ -382,7 +382,7 @@ describe('Kontrola końcowa 2026-09-07 — usterki składu znalezione na siatce'
     });
     const a = g.VildaTrajectoryAnalysis.velocityAssessment(model.velocity);
     expect(a && a.text, 'karta ma notę Tanner V').toContain('po skoku pokwitaniowym');
-    expect(zdanie(wynik, 'tempo')).toContain('cm/rok; po skoku pokwitaniowym (Tanner V) — deceleracja fizjologiczna.');
+    expect(zdanie(wynik, 'tempo')).toContain('3,0 cm/rok (wg wieku · 14 lat – 15 lat); po skoku pokwitaniowym (Tanner V) — deceleracja fizjologiczna.');
     expect((zdanie(wynik, 'tempo').match(/ — /g) || []).length, 'jeden myślnik, nie dwa').toBe(1);
 
     // Chłopiec 17 lat 6 mies. bez Tannera: wiek poza oknem norm — dosłowny tekst karty,
@@ -1016,7 +1016,7 @@ describe('Audyt składu 2026-09-27 — opis mówi to, co nagłówek karty', () =
       context: { boneAge: { baMonths: 108, atAgeMonths: 132 } },
     });
     expect(zdanie(wynik, 'tempo'))
-      .toBe('Tempo wzrastania liczone z ostatnich 12 miesięcy obserwacji wynosi 5,5 cm/rok i mieści się w normie (norma ≥5 cm/rok — wg wieku kostnego 9 lat).');
+      .toBe('Tempo wzrastania liczone z ostatnich 12 miesięcy obserwacji wynosi 5,5 cm/rok (wg wieku · 10 lat – 11 lat) i mieści się w normie (norma ≥5 cm/rok — wg wieku kostnego 9 lat).');
     // Norma z wieku metrykalnego — „dla wieku" zostaje, jak dotąd.
     const g2 = srodowisko({ 'HT|72': -0.4, 'HT|84': -0.4 });
     const { wynik: w2 } = opis(g2, {

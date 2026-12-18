@@ -604,7 +604,10 @@
     if (!v || v.cmPerYear == null) return null;
     var a = t && typeof t.velocityAssessment === 'function' ? t.velocityAssessment(v) : null;
     var okno = v.gapM != null ? ' liczone z ostatnich ' + Math.round(v.gapM) + ' miesięcy obserwacji' : '';
+    var para = w.VildaTempoWzrastania?.opisPary?.(v);
+    if (para && v.metoda === 'dni') okno = ' (' + para + ')';
     var baza = 'Tempo wzrastania' + okno + ' wynosi ' + fmt(v.cmPerYear, 1) + ' cm/rok';
+    if (para && v.metoda === 'wiek') baza += ' (' + para + ')';
     var norma = a && a.note ? ' (' + splaszcz(a.note) + ')' : '';
     var reszta = '';
     if (a && a.cls === 'bad') reszta = ' i znajduje się ' + a.short + norma;

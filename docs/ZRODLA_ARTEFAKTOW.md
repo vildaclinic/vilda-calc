@@ -2,6 +2,40 @@
 
 Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii `vilda-calc` (`audyt`, `main` i 73 gałęzie) oraz prywatnych repozytoriów właściciela dostępnych przez GitHub (P-ZRODLA, polecenie właściciela 2026-09-29).
 
+## P-TEMPO-DATY i przełącznik porównania w PRO (18.12.2026)
+
+Baza to `audyt` na `656a99374a90d3501875de582ee39529f507686c`.
+Źródłem obliczeń jest bezpośrednio wykonywany `vilda_tempo_wzrastania.js`.
+Dobór źródeł i interfejs korzystają z `vilda_home_visit_comparison_model.js`,
+`vilda_home_comparison_clinical.js`, `vilda_home_visit_comparison.js` i arkusza
+o tej samej nazwie. Źródła wierszy historii i osi czasu sejfu są w
+`tools/tempo-vault-history.fragment.txt` i `tools/tempo-vault-timeline.fragment.txt`.
+`tools/tempo-vault-delta.mjs` stosuje odwracalne podstawienia na poprzedniej
+bazie i sprawdza jej SHA-256. Odtworzenie całego łańcucha przebiega przez
+`node tools/pro-measurement-history-vault-delta.mjs --write`. Sprawdzenie bez
+zapisu wykonaj bez argumentu `--write`.
+
+W plikach z fragmentami skompresowanymi zmieniają się miejsca przekazania
+punktów do obliczeń i opisu wyniku. Obliczenia zaawansowane i Free
+przekazują do silnika odrębne dane. Prezentacja korzysta z modelu w
+`vilda_summary_cards.js` (m.in. `qHvSdsInput` i `vildaPorownanieZPoprzednim`),
+`vilda_patient_summary_copy.js`, `vilda_patient_report.js`, `vilda_epicrisis_ui.js`
+i `vilda_epicrisis.js`. Dokładną różnicę wraz z wersjami odtwórz na czystej
+kopii powyższej bazy poleceniami poniżej, ustawiając `wydanie` na SHA
+scalenia P-TEMPO-DATY. Nie uruchamiaj starszych podstawień ponownie na nowych plikach.
+
+```sh
+git diff --binary 656a99374a90d3501875de582ee39529f507686c "$wydanie" -- . | git apply --index
+node tools/pro-measurement-history-vault-delta.mjs
+node tools/check_clinical_workspace_boundary.mjs
+node tools/build-visit-ui-precache.mjs
+node tools/clinical-audit-auth-delta.mjs
+```
+
+Po następnych zmianach kodu odtwórz numery i obie warstwy zależne od
+wersji zgodnie z § 6 AGENTS.md. Wycofanie wydania wymaga nowej wersji
+zasobów i pamięci podręcznej. Nie cofaj zawartości kartoteki.
+
 ## Pomiary wzrastania w PRO i Free (17.12.2026)
 
 Baza zmian to `audyt` w wersji `6804f26edec18a84560f7e923c4e5d96747df40f`.

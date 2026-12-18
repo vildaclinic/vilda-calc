@@ -19,7 +19,9 @@
  *   odcinek         — tempo między dwoma dowolnymi punktami (wiersze historii, PDF, monitor GH),
  *                     z flagą `krotki` poniżej 6 mies.
  *
- * Wzór wszędzie ten sam: (h2 − h1) / ((m2 − m1) / 12). Czas w miesiącach przez 12.
+ * P-TEMPO-DATY (2026-12-18). Przy dwóch pewnych dniach pomiaru stosujemy
+ * (h2 − h1) × 365,25 / dni. Przy samym wieku zostaje (h2 − h1) / ((m2 − m1) / 12).
+ * Długość miesiąca kalendarzowego wpływa na dobór okna, nigdy na przelicznik roku.
  *
  * Normy tempa (bez zmiany wartości względem app.js sprzed przeniesienia):
  *   < 10 lat — drabinka wiekowa PROGI_WIEKOWE (poziom alarmowy);
@@ -33,7 +35,7 @@
 (function (w) {
   'use strict';
 
-  var VERSION = '1';
+  var VERSION = '2';
 
   var P = {
     ROCZNE_MIN_M: 6,          // najkrótszy odstęp, przy którym tempo wolno porównać z normą
@@ -85,11 +87,75 @@
     return ys && rs ? ys + ' ' + rs : (ys || rs || '0 mies.');
   }
 
+  // Źródłem dnia jest wyłącznie badanie. Nigdy konsultacja, zapis ani czas synchronizacji.
+  function dzien(p) {
+    var iso = p && (p.dateISO || p.measuredAtISO);
+    if (!iso) return null;
+    if (typeof iso !== 'string' || !/^[1-9]\d{3}-\d\d-\d\d$/.test(iso)) return false;
+    var utc = Date.parse(iso + 'T00:00:00Z');
+    return Number.isFinite(utc) && new Date(utc).toISOString().slice(0, 10) === iso ? iso : false;
+  }
+
+  function wiek(p) {
+    if (!p) return null;
+    var m = num(p.ageMonths), years = num(p.ageYears);
+    return m == null && years != null ? Math.round(years * 12) : m;
+  }
+
   function punkt(p) {
     if (!p || typeof p !== 'object') return null;
-    var m = num(p.ageMonths), h = num(p.height);
-    if (m == null || h == null) return null;
-    return { ageMonths: m, height: h };
+    var age = wiek(p), height = num(p.height), day = dzien(p);
+    if (day === false || !(height > 0) || (age == null && !day) || age < 0) return null;
+    var result = { ageMonths: age, height: height };
+    if (day) result.dateISO = day;
+    if (typeof p.uid === 'string' && p.uid.trim()) result.uid = p.uid;
+    else if (typeof p.measurementUid === 'string' && p.measurementUid.trim()) result.uid = p.measurementUid;
+    else if (p.ghId) result.uid = 'gh-' + p.ghId;
+    return result;
+  }
+
+  // Ta sama pożyczka dnia co w VildaDobAge.ageFromDobISO. Gdy w miesiącu
+  // brakuje dnia 29/30/31, granica wypada 1. dnia kolejnego miesiąca.
+  function miesiaceOdDaty(a, b) {
+    var start = new Date(a), end = new Date(b), day = start.getUTCDate();
+    var year = end.getUTCFullYear(), month = end.getUTCMonth();
+    if (end.getUTCDate() < day) month--;
+    var full = (year - start.getUTCFullYear()) * 12 + month - start.getUTCMonth();
+    function granica(m) {
+      return Math.min(Date.UTC(year, m, day), Date.UTC(year, m + 1, 1));
+    }
+    var lower = granica(month);
+    return full + (end.getTime() - lower) / (granica(month + 1) - lower);
+  }
+
+  // 0 oznacza również brak rozstrzygającej kolejności. Kolejność na ekranie
+  // lub identyfikator nie stanowią dowodu kolejności badań.
+  function porownaj(a, b) {
+    var start = dzien(a), end = dzien(b);
+    if (start === false || end === false) return 0;
+    if (start && end) return start < end ? -1 : start > end ? 1 : 0;
+    var ma = wiek(a), mb = wiek(b);
+    return ma == null || mb == null ? 0 : Math.sign(ma - mb);
+  }
+
+  function uporzadkuj(punkty) {
+    return (Array.isArray(punkty) ? punkty.slice() : []).sort(function (a, b) {
+      // Rozdzielenie podgrup w tym samym miesiącu zapewnia spójny porządek
+      // sortowania. Przy wyborze pary obowiązuje wyłącznie porownaj().
+      return porownaj(a, b) || Number(!!dzien(a)) - Number(!!dzien(b));
+    });
+  }
+
+  function odstep(a, b) {
+    var start = dzien(a), end = dzien(b);
+    if (start === false || end === false) return null;
+    if (start && end) {
+      var days = (Date.parse(end) - Date.parse(start)) / 86400000;
+      return { metoda: 'dni', gapDays: days, gapM: miesiaceOdDaty(start, end) };
+    }
+    var ma = wiek(a), mb = wiek(b);
+    if (ma == null || mb == null || ma < 0 || mb < 0) return null;
+    return { metoda: 'wiek', gapDays: null, gapM: mb - ma };
   }
 
   /* Niskopoziomowe API zachowuje jawnie przekazany gonadalny numer z dawnych
@@ -239,27 +305,63 @@
 
   // ── Dobór pary ──
 
-  /* Historia posortowana rosnąco po wieku. Najpierw okno 9–15 mies. (najbliżej 12), potem
-   * ostatni punkt ≥ 6 mies. wstecz. Dokładnie ta kolejność obowiązywała w trzech kopiach. */
-  function wybierzPare(hist, targetM) {
-    var best = null, bestD = Infinity;
-    for (var i = hist.length - 1; i >= 0; i--) {
-      var g = targetM - hist[i].ageMonths;
-      if (g < P.ROCZNE_MIN_M || g < P.ROCZNE_OKNO_MIN_M || g > P.ROCZNE_OKNO_MAX_M) continue;
-      var d = Math.abs(g - P.ROCZNE_CEL_M);
-      if (d < bestD) { best = hist[i]; bestD = d; }
-    }
-    if (best) return { punkt: best, gapM: targetM - best.ageMonths, rodzaj: 'roczne' };
-    for (var j = hist.length - 1; j >= 0; j--) {
-      var gj = targetM - hist[j].ageMonths;
-      if (gj >= P.ROCZNE_MIN_M) {
-        return {
-          punkt: hist[j], gapM: gj,
-          rodzaj: gj <= P.ROCZNE_OKNO_MAX_M ? 'roczne' : 'ostatni-odcinek'
-        };
+  function kandydaci(hist, cur) {
+    var rows = [], ids = new Map();
+    for (var row of Array.isArray(hist) ? hist : []) {
+      var p = punkt(row);
+      if (!p || (p.uid && p.uid === cur.uid)) continue;
+      var gap = odstep(p, cur);
+      // Punkt w tym samym wieku bez daty może być nierozróżnialny
+      // z początkiem odcinka. Wykluczamy go z wyboru dopiero poniżej.
+      if (!gap || gap.gapM < 0) continue;
+      if (p.uid) {
+        var old = ids.get(p.uid);
+        if (old) {
+          if (old.height !== p.height || old.ageMonths !== p.ageMonths || old.dateISO !== p.dateISO) return [];
+          continue;
+        }
+        ids.set(p.uid, p);
       }
+      rows.push({ punkt: p, gapM: gap.gapM, gapDays: gap.gapDays });
     }
-    return null;
+    return rows;
+  }
+
+  function najpozniejszy(rows) {
+    if (!rows.length) return null;
+    var newest = rows.reduce(function (a, b) { return porownaj(a.punkt, b.punkt) < 0 ? b : a; });
+    return rows.every(function (item) {
+      return item === newest || porownaj(item.punkt, newest.punkt) < 0;
+    }) ? newest : null;
+  }
+
+  // Niepewność kolejności dotyczy także wpisu na granicy okresu, gdy
+  // z dwóch pomiarów w tym samym wieku tylko jeden ma znany dzień.
+  function jednoznaczny(best, all) {
+    return best && !all.some(function (r) {
+      return r !== best && porownaj(r.punkt, best.punkt) === 0;
+    });
+  }
+
+  // Zachowujemy publiczne wywołanie z wiekiem. Gdy dostępny jest pomiar
+  // końcowy, używamy jego dnia także do kwalifikacji do okna rocznego.
+  function wybierzPare(hist, target) {
+    var cur = target && typeof target === 'object' ? punkt(target) : { ageMonths: num(target) };
+    if (!cur) return null;
+    var all = kandydaci(hist, cur);
+    var rows = all.filter(function (r) { return r.gapM >= P.ROCZNE_MIN_M; });
+    var preferred = rows.filter(function (r) {
+      return r.gapM >= P.ROCZNE_OKNO_MIN_M && r.gapM <= P.ROCZNE_OKNO_MAX_M;
+    });
+    function distance(r) { return Math.abs(r.gapM - P.ROCZNE_CEL_M); }
+    var best;
+    if (preferred.length) {
+      var min = preferred.reduce(function (n, r) { return Math.min(n, distance(r)); }, Infinity);
+      best = najpozniejszy(preferred.filter(function (r) { return distance(r) === min; }));
+    } else best = najpozniejszy(rows);
+    if (!jednoznaczny(best, all)) return null;
+    best.rodzaj = best.gapM <= P.ROCZNE_OKNO_MAX_M ? 'roczne' : 'ostatni-odcinek';
+    return best;
   }
 
   /* Model tempa. Kształt pól `cmPerYear/gapM/usedLastYear/wiekSrodekMies/plec/threshold/slow/
@@ -268,30 +370,13 @@
    * je bez zmian. Nowe pola: `rodzaj`, `para`, `wersja`. */
   function policz(historia, dzisiaj, plec, ctx) {
     try {
-      var hist = (Array.isArray(historia) ? historia : []).map(punkt).filter(Boolean)
-        .sort(function (a, b) { return a.ageMonths - b.ageMonths; });
       var cur = punkt(dzisiaj);
-      if (!cur || !hist.length) return null;
-      var para = wybierzPare(hist, cur.ageMonths);
+      if (!cur || cur.ageMonths == null) return null;
+      var para = wybierzPare(historia, cur);
       if (!para) return null;
-      var v = predkosc(para.punkt.height, para.punkt.ageMonths, cur.height, cur.ageMonths);
-      if (v == null) return null;
-      var roczne = para.rodzaj === 'roczne';
-      var out = {
-        wersja: VERSION,
-        rodzaj: para.rodzaj,
-        cmPerYear: v,
-        gapM: para.gapM,
-        usedLastYear: roczne,
-        para: { od: { ageMonths: para.punkt.ageMonths, height: para.punkt.height },
-          do: { ageMonths: cur.ageMonths, height: cur.height } },
-        // Środek przedziału, bo normy HV-SDS są nim indeksowane (tak zbudowano oba źródła LMS).
-        wiekSrodekMies: cur.ageMonths - para.gapM / 2,
-        plec: sexMK(plec)
-      };
-      var oc = ocen(v, cur.ageMonths, plec, ctx, roczne);
-      for (var k in oc) if (Object.prototype.hasOwnProperty.call(oc, k)) out[k] = oc[k];
-      return out;
+      var interval = odcinek(para.punkt, cur);
+      if (!interval || interval.cmPerYear == null) return null;
+      return ocenWartosc(interval.cmPerYear, interval.gapM, cur.ageMonths, plec, ctx, interval);
     } catch (e) {
       return null;
     }
@@ -299,7 +384,7 @@
 
   /* Ocena już policzonej wartości (np. z zapisanego rekordu) tą samą hierarchią. Okno roczne
    * odtwarzane z odstępu: 6–15 mies. — tak samo, jak wybiera je policz(). */
-  function ocenWartosc(v, gapM, ageMonths, plec, ctx) {
+  function ocenWartosc(v, gapM, ageMonths, plec, ctx, interval) {
     var vv = num(v), target = num(ageMonths);
     if (vv == null || target == null) return null;
     var g = num(gapM);
@@ -311,6 +396,15 @@
       wiekSrodekMies: g != null ? target - g / 2 : null,
       plec: sexMK(plec)
     };
+    if (interval && interval.para && interval.gapM === g && interval.cmPerYear === vv) {
+      out.para = interval.para;
+      out.gapDays = interval.gapDays;
+      out.metoda = interval.metoda;
+      // Normy HV-SDS odnoszą się do wieku w środku odcinka, a nie do
+      // różnicy zaokrąglonego wieku i połowy ułamkowej liczby miesięcy.
+      var startM = num(interval.para.od.ageMonths);
+      if (startM != null) out.wiekSrodekMies = (startM + target) / 2;
+    }
     var oc = ocen(vv, target, plec, ctx, roczne);
     for (var k in oc) if (Object.prototype.hasOwnProperty.call(oc, k)) out[k] = oc[k];
     return out;
@@ -322,19 +416,56 @@
     var pa = punkt(a), pb = punkt(b);
     if (!pa || !pb) return null;
     var minM = opcje && num(opcje.minMies) != null ? num(opcje.minMies) : P.ODCINEK_MIN_M;
-    var gapM = pb.ageMonths - pa.ageMonths;
-    if (gapM <= 0) return { cmPerYear: null, gapM: gapM, krotki: true, powod: 'odstep-niedodatni' };
-    var v = predkosc(pa.height, pa.ageMonths, pb.height, pb.ageMonths);
-    return { cmPerYear: v, gapM: gapM, krotki: gapM < minM, powod: null };
+    var gap = odstep(pa, pb);
+    if (!gap) return null;
+    var error = pa.uid && pa.uid === pb.uid ? 'ten-sam-pomiar'
+      : gap.gapM <= 0 ? 'odstep-niedodatni' : null;
+    var v = error ? null : gap.gapDays == null
+      ? predkosc(pa.height, pa.ageMonths, pb.height, pb.ageMonths)
+      : (pb.height - pa.height) * 365.25 / gap.gapDays;
+    return Object.assign(gap, { wersja: VERSION, para: { od: pa, do: pb },
+      cmPerYear: Number.isFinite(v) ? v : null, krotki: gap.gapM < minM, powod: error });
+  }
+
+  // Historia dopuszcza oznaczony krótki odcinek, gdy nie ma dłuższego.
+  // Kryterium w dniach (np. B.64) przyjmuje dni wyłącznie przy dwóch datach.
+  function ostatniOdcinek(hist, target, opcje) {
+    var cur = punkt(target);
+    if (!cur) return null;
+    var minM = num(opcje && opcje.minMies), minD = num(opcje && opcje.minDni);
+    var all = kandydaci(hist, cur);
+    var earlier = all.filter(function (r) { return r.gapM > 0; });
+    var eligible = earlier.filter(function (r) {
+      if (minD != null && r.gapDays != null) return r.gapDays >= minD;
+      return r.gapM >= (minM == null ? P.ODCINEK_MIN_M : minM);
+    });
+    var best = najpozniejszy(!eligible.length && opcje && opcje.krotki ? earlier : eligible);
+    if (!jednoznaczny(best, all)) return null;
+    var segment = odcinek(best.punkt, cur);
+    if (minD != null && segment.gapDays != null) segment.krotki = segment.gapDays < minD;
+    return segment;
+  }
+
+  // Tabela porównuje sąsiednie wiersze. Brak wzrostu nie pozwala przeskoczyć
+  // do starszego wiersza. Remis po którejkolwiek stronie wyklucza automatyczny wybór.
+  function odcinekWiersza(pts, index, opcje) {
+    if (!Array.isArray(pts) || !Number.isInteger(index) || index < 1 || index >= pts.length) return null;
+    var before = pts[index - 1], after = pts[index];
+    if (!before || !after || porownaj(before, after) >= 0) return null;
+    if (pts.some(function (p, i) {
+      return p && i !== index - 1 && i !== index &&
+        (porownaj(p, before) === 0 || porownaj(p, after) === 0);
+    })) return null;
+    var segment = odcinek(before, after, opcje);
+    return segment && segment.cmPerYear != null ? segment : null;
   }
 
   function odcinki(punkty, opcje) {
-    var pts = (Array.isArray(punkty) ? punkty : []).map(punkt).filter(Boolean)
-      .sort(function (a, b) { return a.ageMonths - b.ageMonths; });
+    var pts = uporzadkuj((Array.isArray(punkty) ? punkty : []).map(punkt).filter(Boolean));
     var out = [];
     for (var i = 1; i < pts.length; i++) {
-      var o = odcinek(pts[i - 1], pts[i], opcje);
-      if (o) out.push({ od: pts[i - 1], do: pts[i], cmPerYear: o.cmPerYear, gapM: o.gapM, krotki: o.krotki, powod: o.powod });
+      var o = odcinekWiersza(pts, i, opcje);
+      if (o) out.push(Object.assign({ od: o.para.od, do: o.para.do }, o));
     }
     return out;
   }
@@ -372,8 +503,23 @@
   function odstepTekst(gapM) {
     var g = num(gapM);
     if (g == null || g <= 0) return '';
+    if (g < 1) return 'z okresu poniżej 1 mies.';
     var m = Math.round(g);
+    if (m === P.ROCZNE_MIN_M && g < m) return 'z okresu poniżej ' + m + ' mies.';
+    if (m === P.ROCZNE_OKNO_MAX_M && g > m) return 'z okresu ponad ' + m + ' mies.';
     return 'z ' + m + ' mies.';
+  }
+
+  function opisPary(vel) {
+    var pair = vel && vel.para;
+    if (!pair || !pair.od || !pair.do) return '';
+    function display(iso) { return iso.split('-').reverse().join('.'); }
+    var from = dzien(pair.od), to = dzien(pair.do);
+    if (from && to && vel.gapDays > 0) {
+      return display(from) + ' – ' + display(to) + ' · ' + vel.gapDays + (vel.gapDays === 1 ? ' dzień' : ' dni');
+    }
+    if (num(pair.od.ageMonths) == null || num(pair.do.ageMonths) == null) return '';
+    return 'wg wieku · ' + fmtAgeM(pair.od.ageMonths) + ' – ' + fmtAgeM(pair.do.ageMonths);
   }
 
   /* Werdykt do wiersza — bez nawiasu w nawiasie. Gdy norma sama ma nawias (reguły
@@ -403,11 +549,24 @@
     return {
       etykieta: 'Tempo wzrastania',
       wartosc: wartosc,
+      opisPary: opisPary(vel),
       odstep: odstep,
       pozaOknem: pozaOknem,
       ocena: pozaOknem ? null : oc,
       zdanie: zdanie
     };
+  }
+
+  // Starszy zapis może zawierać tylko liczbę i odstęp. Gdy karta
+  // przekazała nowszy model (także null przy braku pary), wszystkie
+  // teksty muszą użyć właśnie jego. Nie modyfikuj danych wizyty.
+  function daneTempa(data) {
+    if (!data || data.tempo === undefined) return data;
+    var t = data.tempo;
+    var v = t && Number.isFinite(t.cmPerYear) ? t.cmPerYear : null;
+    var gap = v != null && Number.isFinite(t.gapM) ? t.gapM : null;
+    if (v === data.growthVelocity && gap === data.growthVelocityGapM) return data;
+    return Object.assign({}, data, { growthVelocity: v, growthVelocityGapM: gap });
   }
 
   w.VildaTempoWzrastania = {
@@ -420,7 +579,14 @@
     wybierzPare: wybierzPare,
     policz: policz,
     ocenWartosc: ocenWartosc,
+    odstep: odstep,
     odcinek: odcinek,
+    odcinekWiersza: odcinekWiersza,
+    ostatniOdcinek: ostatniOdcinek,
+    porownaj: porownaj,
+    uporzadkuj: uporzadkuj,
+    opisPary: opisPary,
+    daneTempa: daneTempa,
     odcinki: odcinki,
     ocenaTekst: ocenaTekst,
     odstepTekst: odstepTekst,

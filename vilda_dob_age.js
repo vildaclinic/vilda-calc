@@ -674,7 +674,7 @@
        dnia nie zamieniamy w „pewną" datę;
      • dzisiejsza wizyta z wiekiem liczonym z daty urodzenia: dziś (wiek i dzień są wtedy zgodne
        z konstrukcji). Wiek wpisany ręcznie daty nie dostaje — mógł opisywać inny dzień. */
-  function readMeasuredAtISO(teraz) {
+  function readMeasuredAtISO(teraz, explicitDayOnly) {
     var dzis = dzisLokalnie(teraz || null);
     var encounter = w.VildaVisitContext?.homeEncounterState?.();
     if (encounter) {
@@ -693,6 +693,9 @@
       var zrodlo = zrodloDobyPomiaru(rekord);
       if (!zrodlo || zrodlo.doba.getTime() > dzis.getTime()) return null;
       var dobaISO = doISO(zrodlo.doba.getFullYear(), zrodlo.doba.getMonth() + 1, zrodlo.doba.getDate());
+      // A timestamp compatible with the recorded age is still a save date.
+      // Only a documented calendar day can define a daily growth interval.
+      if (explicitDayOnly) return zrodlo.zMiary && rekord.user.measuredAtISO === dobaISO ? dobaISO : null;
       if (zrodlo.zMiary) return dobaISO;
       // The visit already has its own clinical date. A save timestamp cannot
       // date a measurement when neither height nor weight was recorded.
@@ -1292,6 +1295,7 @@
     readWeeks: readWeeks,
     readExactAge: readExactAge,
     readMeasuredAtISO: readMeasuredAtISO,
+    measurementDayForVelocity: function (teraz) { return readMeasuredAtISO(teraz, true); },
     restorePending: restorePending,
     showsSavedMeasurement: showsSavedMeasurement,
     mount: mount

@@ -816,7 +816,7 @@
       if (wiek != null && B && typeof B.currentYearsFor === 'function') bk = B.currentYearsFor(snap.advanced || null, wiek);
     } catch (e) { bk = null; }
     var pm = w.VildaGhPunktZWiersza.pomiarWiersza({ lata: u.age, miesiace: u.ageMonths || 0, wzrost: u.height, masa: u.weight,
-      wiekKostny: bk == null ? '' : bk });
+      wiekKostny: bk == null ? '' : bk, dateISO: u.measuredAtISO, measurementUid: u.measurementUid });
     pm.gotowy = true;
     return pm;
   }
@@ -1376,7 +1376,9 @@
         wiekKostny: '', podawana: t.podawana, preparat: String(x.preparat), program: String(x.program), igf1: '', dniIgf: '' },
       'wsteczny');
       if (!r.ok) return odmowaOkna('wartosci', r.komunikat, [t.s + '-podawana']);
-      punkty.push(A.punkt(A.noweId(), r.pola));
+      var punkt = A.punkt(A.noweId(), r.pola);
+      przeniesPomiar(punkt, t.pm, m === 0 ? pomiarW : pomiarZ);
+      punkty.push(punkt);
     }
     var po = L.concat(punkty), rz = A.sprawdzZmiane(L, po);
     if (!rz.ok) {
@@ -2027,6 +2029,11 @@
       igf1: wb.igf1, dniIgf: wb.dniIgf }, 'karta');
     if (!pz.ok) return odmowaOkna(pz.kod, pz.komunikat);
     var nowy = Object.assign({}, p, pz.pola);
+    // Zmiana pomiaru w oknie bez pola daty zrywa powiązanie ze źródłem.
+    if (wiekM(p) !== wiekM(nowy) || Number(p.height) !== nowy.height || Number(p.weight) !== nowy.weight) {
+      delete nowy.dateISO;
+      delete nowy.measurementUid;
+    }
     var po = L.map(function (c) { return c === p ? nowy : c; });
     // L 8: Włączenie → Kontynuacja na wyraźny wybór lekarza w „Edytuj” — kurs może zostać bez Włączenia (reguła surowa
     // kursów zostaje: np. kurs po Zakończeniu bez Włączenia dostaje odmowę).
@@ -2524,6 +2531,11 @@
     function dodaj(k) {
       if (!(k.wiekMies > 0) || !(k.wzrost > 0) || !(k.masa > 0)) return;
       var klucz = k.wiekMies + '|' + k.wzrost + '|' + k.masa, byl = mapa[klucz];
+      if (byl && ((byl.dzien && k.dzien && byl.dzien !== k.dzien) ||
+          (byl.uid && k.uid && byl.uid !== k.uid))) {
+        klucz += '|' + (k.uid || '') + '|' + (k.dzien || '');
+        byl = mapa[klucz];
+      }
       if (byl) {
         if (byl.dataISO == null && k.dataISO) byl.dataISO = k.dataISO;
         if (byl.wiekKostny == null && k.wiekKostny != null) byl.wiekKostny = k.wiekKostny;
@@ -2537,6 +2549,7 @@
       var u = row.payload.user || {}, lata = Z.liczba(u.age), mies = Z.liczba(u.ageMonths);
       var wiek = lata == null ? null : Math.round(lata * 12 + (mies == null ? 0 : mies));
       dodaj({ zrodlo: 'wizyta', visitId: row.visitId, dataISO: dataPomiaruWizyty(row), wiekMies: wiek,
+        dzien: dzien(u.measuredAtISO), uid: u.measurementUid,
         wzrost: Z.liczba(u.height), masa: Z.liczba(u.weight), wiekKostny: wiekKostnyWizyty(row.payload.advanced, wiek) });
     });
     var a = najnowsza && najnowsza.payload.advanced, dane = a && a.data;
@@ -2544,7 +2557,7 @@
     wiersze.forEach(function (r) {
       if (Object(r) !== r || r.ghSync || !pustePole(r.ghId)) return;
       var am = Z.liczba(r.ageMonths), ay = Z.liczba(r.ageYears), bk = Z.liczba(r.boneAgeYears);
-      dodaj({ zrodlo: 'karta', visitId: najnowsza.visitId, dataISO: dzien(r.dateISO),
+      dodaj({ zrodlo: 'karta', visitId: najnowsza.visitId, dataISO: dzien(r.dateISO), dzien: dzien(r.dateISO), uid: r.uid,
         wiekMies: am != null ? Math.round(am) : (ay != null ? Math.round(ay * 12) : null), wzrost: Z.liczba(r.height),
         masa: Z.liczba(r.weight), wiekKostny: bk != null && bk > 0 ? bk : null });
     });
@@ -2558,8 +2571,12 @@
         masa: miara(k.masa), wiekKostny: tekstPola(k.wiekKostny) };
       var tekst = [k.dataISO ? dataTekstu(k.dataISO) : null, wiekTekstM(k.wiekMies), pola.wzrost + ' cm', pola.masa + ' kg']
         .filter(function (x) { return x != null; }).join(' · ');
-      return { zrodlo: k.zrodlo, visitId: k.visitId, zrodla: k.zrodla, dataISO: k.dataISO, wiekMies: k.wiekMies, wzrost: k.wzrost, masa: k.masa,
+      var wynik = { zrodlo: k.zrodlo, visitId: k.visitId, zrodla: k.zrodla, dataISO: k.dataISO, wiekMies: k.wiekMies, wzrost: k.wzrost, masa: k.masa,
         wiekKostny: k.wiekKostny, zajety: zajety, powod: zajety ? Z.TEKSTY.zajetyMiesiac(k.wiekMies) : null, tekst: tekst, pola: pola };
+      // dataISO na etykiecie może oznaczać wizytę. Do obliczeń służy wyłącznie dzień pomiaru.
+      if (k.dzien) wynik.dateISO = k.dzien;
+      if (k.uid) wynik.measurementUid = k.uid;
+      return wynik;
     });
   }
 
@@ -3191,7 +3208,12 @@
       if (w.VildaDobAge && typeof w.VildaDobAge.restorePending === 'function' && w.VildaDobAge.restorePending()) return { gotowy: false };
       var snap = X.captureCurrentUserDataReadOnly();
       if (!snap || !snap.visit || snap.visit.visitId !== visitId) return { gotowy: false };
-      return pomiarZSnapshotu(snap);
+      var pm = pomiarZSnapshotu(snap);
+      if (!pm.measurementUid && pm.kompletny) {
+        var uid = X.currentMeasurementUid?.();
+        if (uid) pm.measurementUid = uid;
+      }
+      return pm;
     } catch (e) { return { gotowy: false }; }
   }
 
@@ -4706,6 +4728,8 @@
     var s = o.historia, x = o.historiaWiersze ? o.historiaWiersze[Number(b.dataset.ghHistoryIndex)] : null;
     if (!s || !x || x.zajety || o.zapisywanie || !tozsamoscHistorii(o)) return;
     if (w.VildaGhPunktZWiersza.zajetyMiesiac(obiekty(o.lista), x.wiekMies)) return;
+    if (!o.zHistoriiKursu) o.zHistoriiKursu = {};
+    o.zHistoriiKursu[s] = x;
     ['lata', 'miesiace', 'wzrost', 'masa'].forEach(function (k) {
       var p = o.pola[s + '-' + k];
       p.value = x.pola[k] == null ? '' : String(x.pola[k]);
@@ -4746,7 +4770,9 @@
     var L = z.A.wczytaj(), dane, v = o.wartosci;
     try { dane = daneKanaluWizyty(o, L); } catch (e) { odmowaKursuWcz(o, odmowaOkna('dane', TEKSTY.poprawkaBlad)); return; }
     function pomiar(s) {
-      return { lata: v[s + '-lata'], miesiace: v[s + '-miesiace'], wzrost: v[s + '-wzrost'], masa: v[s + '-masa'], wiekKostny: '' };
+      var pm = pomiarZPol({ lata: v[s + '-lata'], miesiace: v[s + '-miesiace'], wzrost: v[s + '-wzrost'], masa: v[s + '-masa'], wiekKostny: '' });
+      przeniesPomiar(pm, pm, o.zHistoriiKursu && o.zHistoriiKursu[s]);
+      return pm;
     }
     var r = ocenWczesniejszegoKursu(L, pomiar('w'), pomiar('z'), { program: o.pola.program.value, preparat: o.pola.preparat.value,
       podawanaW: v['w-podawana'], podawanaZ: v['z-podawana'] }, dane);
@@ -5111,9 +5137,24 @@
   }
 
   // Pomiar i wybór z pól okna (napisy; normalizacja przecinka i odmowy — w modelu: pomiarZPol, wyborOkna).
+  // Związku z pomiarem nie odtwarzamy z samego wieku, wartości ani daty wizyty.
+  // Konieczny jest wybór konkretnego wiersza i zgodność z jego wartościami.
+  function przeniesPomiar(cel, pm, wybrany) {
+    if (!wybrany || pm.wiekMies !== wybrany.wiekMies || pm.wzrost !== wybrany.wzrost || pm.masa !== wybrany.masa) return;
+    if (dzien(wybrany.dateISO)) cel.dateISO = wybrany.dateISO;
+    if (typeof wybrany.measurementUid === 'string' && wybrany.measurementUid.trim()) cel.measurementUid = wybrany.measurementUid;
+    else if (wybrany.zrodlo === 'wizyta' && wybrany.visitId) cel.measurementUid = 'm-visit-' + wybrany.visitId;
+  }
   function pomiarOknaZmiany(o) {
-    return pomiarZPol({ lata: o.pola.lata.value, miesiace: o.pola.miesiace.value, wzrost: o.pola.wzrost.value,
+    var pm = pomiarZPol({ lata: o.pola.lata.value, miesiace: o.pola.miesiace.value, wzrost: o.pola.wzrost.value,
       masa: o.pola.masa.value, wiekKostny: o.pola.wiekKostny.value });
+    if (o.zHistorii) przeniesPomiar(pm, pm, o.zHistorii);
+    var z = o.zWiersza;
+    if (z && z.odciskOkna === odciskPomiaruOkna(pm) && z.wiersz?.isConnected) {
+      var wybrany = pomiarWierszaKarty(z.wiersz, polaWierszaKarty(z.wiersz));
+      if (kluczPomiaru(wybrany) === z.odcisk) przeniesPomiar(pm, pm, wybrany);
+    }
+    return pm;
   }
   function wyborOknaZmiany(o) {
     return { typ: o.pola.typ.value, program: o.pola.program.value, preparat: o.pola.preparat.value, podawana: o.pola.podawana.value,
@@ -5409,6 +5450,8 @@
     var x = o.historiaWiersze ? o.historiaWiersze[Number(b.dataset.ghHistoryIndex)] : null;
     if (!x || x.zajety || o.zapisywanie || o.potwierdzenie || !tozsamoscHistorii(o)) return;
     if (w.VildaGhPunktZWiersza.zajetyMiesiac(obiekty(o.lista), x.wiekMies)) return;
+    o.zHistorii = x;
+    o.zWiersza = null;
     POLA_POMIARU_OKNA.forEach(function (k) {
       o.pola[k].value = x.pola[k] == null ? '' : String(x.pola[k]);
       o.pola[k].removeAttribute('aria-invalid');
@@ -5603,7 +5646,8 @@
 
   function odpinanePomiaryWizyt(o, przed, po) {
     const macierzyste = d.querySelectorAll('#advMeasurements .measure-row[data-measurement-uid]');
-    const zajete = new Set(Array.from(macierzyste, row => row.dataset.measurementUid));
+    const zajete = new Set(Array.from(macierzyste).filter(row => !row.dataset.ghId && row.dataset.ghSync !== 'true')
+      .map(row => row.dataset.measurementUid));
     return pomiaryPoOdpieciuGH(o.K, o.dane?.wizyty, przed, po, zajete);
   }
 
@@ -5654,11 +5698,16 @@
   // Wiersz źródłowy z argumentu otworzWsteczny (zrodlo: { wiersz, visitId } ze Startu): ten sam element (tylko w pamięci,
   // bez zapisu), wizyta kliknięcia i odcisk pomiaru z chwili kliknięcia — kluczPomiaru z napisów pól wiersza (pomiar — te
   // same napisy, które przyszły ze Startu, przed polaPomiaru; świeżość jak w D8). Bez elementu albo wizyty — null.
+  function pomiarWierszaKarty(el, pola) {
+    return w.VildaGhPunktZWiersza.pomiarWiersza(Object.assign({}, pola, {
+      dateISO: el.dataset?.measurementDate, measurementUid: el.dataset?.measurementUid
+    }));
+  }
   function wierszZrodlowy(pomiar, zrodlo) {
     if (!zrodlo || !zrodlo.wiersz || zrodlo.wiersz.nodeType !== 1 || !zrodlo.visitId) return null;
     var p = Object(pomiar) === pomiar ? pomiar : {};
     var surowe = { lata: p.lata, miesiace: p.miesiace, wzrost: p.wzrost, masa: p.masa, wiekKostny: p.wiekKostny };
-    return { wiersz: zrodlo.wiersz, visitId: String(zrodlo.visitId), odcisk: kluczPomiaru(w.VildaGhPunktZWiersza.pomiarWiersza(surowe)) };
+    return { wiersz: zrodlo.wiersz, visitId: String(zrodlo.visitId), odcisk: kluczPomiaru(pomiarWierszaKarty(zrodlo.wiersz, surowe)) };
   }
   // Pomiar pól okna jako liczby (wynik pomiarZPol): wiek w latach i miesiącach (puste miesiące = 0), wzrost, masa i wiek
   // kostny (puste = null). Napis nieczytelny w którymś polu — null (taki pomiar nigdy nie jest „tym samym”).
@@ -5722,7 +5771,7 @@
     var gid = el.getAttribute('data-gh-id');
     if (gid != null && String(gid) !== '' || el.getAttribute('data-gh-sync') === 'true') return false;
     var pola = polaWierszaKarty(el);
-    if (kluczPomiaru(w.VildaGhPunktZWiersza.pomiarWiersza(pola)) !== zw.odcisk) return false;
+    if (kluczPomiaru(pomiarWierszaKarty(el, pola)) !== zw.odcisk) return false;
     var strzalka = el.querySelector('.adv-arrow-enable');
     if (strzalka && strzalka.checked) return false;
     if (!wierszChowaPunkt(pola, punkt) || typeof w.vildaHandleAdvancedMeasurementRowRemove !== 'function') return false;
@@ -5771,6 +5820,7 @@
   // „Zapisz i dodaj kolejny” (RW-9, P-3, P-4): status w oknie, czyszczone pomiar i IGF-1 z dniami (IGF zwinięty); zostają
   // program i preparat; rodzaj — domyślny dla nowej listy; dawka pusta; fokus na „Wiek: lata” (telefon — nagłówek).
   function poZapisieKolejnego(o, punkt) {
+    o.zHistorii = null;
     var tw = tekstyWstecznego(o.K.kanal === 'wizyta'), tekst = tw.status(nazwaRodzaju(punkt), wiekPunktu(punkt));
     ustawAlert(o, '');
     POLA_ZMIANY.forEach(function (k) { if (o.pola[k]) o.pola[k].removeAttribute('aria-invalid'); });

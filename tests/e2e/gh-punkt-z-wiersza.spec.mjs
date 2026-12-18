@@ -255,6 +255,25 @@ async function sprawdzWierszPunktu(page, lista) {
   await expect(dialog).toBeHidden();
 }
 
+test('punkt GH z potwierdzonego pomiaru przechowuje dzień i UID źródła, Karta liczy wg dni', async ({ page }) => {
+  test.setTimeout(120_000);
+  await zaloguj(page);
+  await startGotowy(page);
+  const reczny = { ageMonths: 108, height: 128.6, weight: 29.1, dateISO: '2025-12-18', uid: 'm-test-gh-date' };
+  const dialog = await pomiaryWGabinecie(page, [P1, { ...P2, dateISO: '2025-06-16' }], [reczny]);
+  await dialog.getByRole('button', { name: DODAJ, exact: true }).click();
+  const okno = await oknoPunktuZWiersza(page);
+  await zapiszPunktOkna(page, okno, '9 l. 0 mies.');
+  const lista = await modul(page);
+  expect(lista[2]).toMatchObject({ dateISO: reczny.dateISO, measurementUid: reczny.uid, height: reczny.height });
+  const wynik = await page.evaluate((punkty) => {
+    const W = window.VildaGhWskazniki;
+    return W.ostatni(W.policz({ punkty }));
+  }, lista);
+  expect(wynik.tempoOpisPary).toBe('16.06.2025 – 18.12.2025 · 185 dni');
+  expect(wynik.tempo).toBeCloseTo((reczny.height - P2.height) * 365.25 / 185, 8);
+});
+
 for (const [opis, rozmiar] of [['desktop', { width: 1280, height: 900 }], ['telefon (390 px)', { width: 390, height: 844 }]]) {
   test(`wiersz ręczny → punkt leczenia GH w Karcie pacjenta: przycisk z dymkiem, okno „Dodaj punkt wsteczny”, odmowa bez dawki, zapis — ${opis}`, async ({ page }) => {
     test.setTimeout(opis === 'desktop' ? 360_000 : 180_000);

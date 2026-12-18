@@ -192,3 +192,77 @@ describe('PRO • pojedyncze zdarzenia na osi czasu', () => {
     expect(d.po(start).zapisy).toEqual([]);
   });
 });
+
+describe('PRO • tempo z oryginalnych zdarzeń po wczytaniu wizyty', () => {
+  const prior = {uid:'m-prior',ageMonths:127,height:141,weight:36,dateISO:'2026-03-16'};
+  const current = {height:149,weight:40,measuredAtISO:'2026-12-18'};
+
+  it('bieżący dzień pomiaru wygrywa z dniem konsultacji, a korekta historycznego dnia od razu zmienia wynik', async () => {
+    const {d,rows,edit,remove,events} = await seed(visit([prior],current));
+    loadBrowserScript('vilda_tempo_wzrastania.js', d.win);
+    const [main,previous] = await rows();
+    expect(main).toMatchObject({growthVelocity:10.5,growthVelocityInterval:{
+      metoda:'dni',gapDays:277,para:{od:{uid:prior.uid,dateISO:prior.dateISO},do:{uid:main.uid,dateISO:current.measuredAtISO}}}});
+    expect((await events()).clinicalMeasurements[0].growthVelocity).toBe(10.5);
+    await edit(previous.rowRef,{dateISO:null});
+    const [changed,other] = await rows();
+    expect(changed).toMatchObject({growthVelocity:10.7,growthVelocityInterval:{metoda:'wiek',gapDays:null,gapM:9}});
+    await remove(other.rowRef);
+    expect((await rows())[0].growthVelocity).toBeNull();
+  });
+
+  it('dwa dni z identycznym wiekiem, masą i wzrostem to dwie obserwacje, nawet gdy siatka ma tylko jeden punkt', async () => {
+    const {d,events} = await seed(visit([point('m-1',day),point('m-2','2026-09-24')]));
+    loadBrowserScript('vilda_tempo_wzrastania.js', d.win);
+    const timeline = await events();
+    expect(timeline.clinicalMeasurements).toHaveLength(1);
+    expect(timeline.clinicalMeasurements[0].growthVelocity).toBeNull();
+    expect(observations(timeline)).toMatchObject([
+      {uid:'m-2',growthVelocity:0,growthVelocityKrotki:true,growthVelocityInterval:{metoda:'dni',gapDays:13,para:{od:{uid:'m-1'}}}},
+      {uid:'m-1',growthVelocity:null},
+    ]);
+    expect(timeline.some(e => e.observationType === 'growth-arrest')).toBe(false);
+  });
+
+  it('nie zakłada kolejności dwóch pomiarów w tym samym miesiącu bez dni, nie tworzy alarmu', async () => {
+    const {d,events} = await seed(visit([{...prior,uid:'m-1',dateISO:null},{...prior,uid:'m-2',dateISO:null,height:142}],
+      {...current,height:143}));
+    loadBrowserScript('vilda_tempo_wzrastania.js', d.win);
+    const timeline = await events();
+    expect(observations(timeline)).toHaveLength(3);
+    expect(observations(timeline).every(row => row.growthVelocity == null)).toBe(true);
+    expect(timeline.some(e => e.observationType === 'growth-slowdown')).toBe(false);
+  });
+
+  it('ocenia dokładny wynik przed zaokrągleniem i zachowuje dni w modelu ostrzeżenia', async () => {
+    const {d,events} = await seed(visit([prior],{...current,height:144}));
+    loadBrowserScript('vilda_tempo_wzrastania.js', d.win);
+    const timeline = await events();
+    const warning = timeline.find(e => e.observationType === 'growth-slowdown');
+    expect(warning?.tempo).toMatchObject({metoda:'dni',gapDays:277,slow:true});
+    expect(warning.tempo.cmPerYear).toBeCloseTo(3*365.25/277,8);
+    expect(observations(timeline)[0].growthVelocityInterval.cmPerYear).toBe(warning.tempo.cmPerYear);
+  });
+
+  it('łączy kopię leczenia z punktem GH po ID i korzysta z jego dnia', async () => {
+    const data = visit([{...prior,uid:'gh-copy',dateISO:null,ghSync:true,ghId:'tx'}],current);
+    data.ghTherapyPoints = [{id:'tx',ageYears:10,ageMonths:7,height:141,weight:36,dateISO:prior.dateISO}];
+    const {d,rows} = await seed(data);
+    loadBrowserScript('vilda_tempo_wzrastania.js', d.win);
+    expect(await rows()).toMatchObject([
+      {growthVelocity:10.5,growthVelocityInterval:{gapDays:277,para:{od:{uid:'gh-tx'}}}},
+      {uid:'gh-tx',dateISO:prior.dateISO},
+    ]);
+  });
+
+  it('projekcja rozpoznaje jedynie jawne kopie, pomija obce i usunięte obserwacje i nie czyta danych Free', () => {
+    const {tempoMeasurements} = loadBrowserScript('vilda_vault.js',{VildaGrowthMode:mode('pro')}).VildaGrowthHistory;
+    const data = visit([prior,{...prior,uid:'m-2'}, {...prior,uid:'m-3',patientId:'other'},
+      {...prior,uid:'m-4',deletedAtISO:'2026-12-17'}, {...prior,uid:'m-5',invalidatedAtISO:'2026-12-17'}],current);
+    data.visit.patientId = 'patient';
+    data.ghTherapyPoints = [{id:'tx',measurementUid:prior.uid,ageYears:10,ageMonths:7,height:141,weight:36,dateISO:prior.dateISO}];
+    Object.defineProperty(data,'growthBasic',{get(){throw new Error('Dane Free');}});
+    expect(tempoMeasurements(data).map(p=>p.uid)).toEqual(['m-prior','m-2']);
+    expect(tempoMeasurements({...data,_visitTrashGroup:'trash'})).toEqual([]);
+  });
+});
