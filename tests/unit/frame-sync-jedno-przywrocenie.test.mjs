@@ -43,6 +43,7 @@
 //            (FSB1), skrypt modułu jeszcze się nie wykonał (FSB2), start się nie kończy — 5 s (FSB3), skrypt się nie
 //            wykonał albo go nie ma na stronie (FSB4).
 //   FSB5–FSB7  dynamiczne ładowanie przed dołączeniem skryptu konta, wylogowanie i błąd pobierania.
+//   FSB8–FSB9  jawne ponowienie po błędzie własnego skryptu mostka i ochrona zastanego znacznika.
 // Na vilda_frame_sync.js sprzed poprawki (origin/audyt 3aea9273) czerwone są FS1, FS1b, FS2, FS3 i FSB1–FSB4 (dwa
 // tryRestoreSession, dwa onUnlock 'restore' w FS1 i FS1b); FS2b i FS2c — zielone strażniki zachowania, które poprawka
 // zachowuje. Na pierwszej wersji poprawki (jedno przywrócenie naraz, bez czekania na start modułu konta) czerwone są FSB1–FSB4.
@@ -449,4 +450,60 @@ describe('vilda_frame_sync.js (prawdziwy plik): przywrócenie sesji czeka na sta
     expect(u.stan()).toEqual({ proby: 1, odbl: ['restore'], powiadomienia: 1, reload: 0, panel: true });
     expect(u.odczyty).toEqual([[true, false], [true, false], [true, false]]);
   }, 30_000);
+
+  // Po błędzie sieci tag nadal istnieje w DOM. Kolejny nasłuch na nim nie dostanie już load ani error.
+  async function mostekZeSkryptem(zastany = null) {
+    const dokument = dokumentPanelu({ stan: 'loading', skryptKonta: false });
+    const u = await powlokaIPanel({ dokument });
+    const pobrane = [];
+    let tag = zastany;
+    dokument.querySelector = selector => selector === 'script[src*="vilda_care_plans.js"]' ? tag : null;
+    dokument.createElement = () => new EventTarget();
+    dokument.head = { appendChild(node) {
+      if (node.src?.split('?')[0] === 'vilda_care_plans.js') {
+        tag = node;
+        node.remove = () => { if (node === tag) tag = null; };
+        pobrane.push(node);
+      } else queueMicrotask(() => node.dispatchEvent(new Event('load')));
+    } };
+    loadBrowserScript('vilda_session_bridge.js', u.U.win);
+    const mostek = Object.assign(u.U.win.VildaSession, u.sU);
+    const pierwsza = mostek.ensureAuthLoaded();
+    await makrozadanie();
+    tag.dispatchEvent(new Event('error'));
+    await doczekaj(pierwsza, 'błąd pobierania zależności konta');
+    expect(mostek.getPendingAuthLoad()).toBeNull();
+    return { u, mostek, pobrane };
+  }
+
+  it('FSB8: dopiero jawne ponowienie pobiera nowy skrypt, a oba sygnały czekają na jedno przywrócenie', async () => {
+    const { u, mostek, pobrane } = await mostekZeSkryptem();
+    expect(pobrane).toHaveLength(1);
+    const druga = mostek.ensureAuthLoaded();
+    expect(mostek.ensureAuthLoaded()).toBe(druga);
+    await zalogujPowloke(u);
+    await storagePowloki(u);
+    expect(pobrane).toHaveLength(2);
+    expect(pobrane[1]).not.toBe(pobrane[0]);
+    expect(mostek.getPendingAuthLoad()).toBe(druga);
+    expect(u.stan().proby).toBe(0);
+    const start = startKonta(u);
+    u.U.win.VildaAuthUI = start.konto;
+    pobrane[1].dispatchEvent(new Event('load'));
+    await doczekaj(druga, 'ponowne pobranie modułu konta');
+    expect(mostek.getPendingAuthLoad()).toBeNull();
+    expect(await u.U.v.tryRestoreSession()).toBe(true);
+    start.zakoncz();
+    await u.U.cisza();
+    expect(u.stan()).toEqual({ proby: 1, odbl: ['restore'], powiadomienia: 1, reload: 0, panel: true });
+    expect(u.U.v.getCurrentUser().userId).toBe(u.P.A.userId);
+  }, 30_000);
+
+  it('FSB9: mostek nie usuwa zastanego skryptu po błędzie', async () => {
+    const zastany = new EventTarget();
+    zastany.remove = vi.fn();
+    const { pobrane } = await mostekZeSkryptem(zastany);
+    expect(zastany.remove).not.toHaveBeenCalled();
+    expect(pobrane).toHaveLength(0);
+  });
 });
