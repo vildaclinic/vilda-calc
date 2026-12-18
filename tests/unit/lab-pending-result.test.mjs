@@ -15,6 +15,8 @@ function sejf(notes, opcje = {}) {
   const vault = {
     notes,
     isUnlocked: () => opcje.zablokowany !== true,
+    getCurrentUser: () => vault.isUnlocked() ? { userId: 'fikcyjne-konto' } : null,
+    onLock: vi.fn(),
     getPatientNote: vi.fn(async (id) => structuredClone(notes.find((n) => n.id === id) || null)),
     completePatientNote: vi.fn(async (id) => {
       if (opcje.bladZamkniecia) throw new Error('fikcyjny błąd zapisu');
@@ -56,6 +58,7 @@ function strona(opcje = {}) {
     addEventListener: (typ, fn) => { if (!sluchacze.has(typ)) sluchacze.set(typ, []); sluchacze.get(typ).push(fn); },
     zdarzenie: (typ, detail) => (sluchacze.get(typ) || []).forEach((fn) => fn({ type: typ, detail })),
     VildaVault: opcje.vault,
+    VildaAuthUI: { isBootReady: () => !opcje.przywracanie },
     VildaSession: { getPatient: () => ({ name: 'Fikcyjny Pacjent', sex: opcje.plec || '' }) },
   };
   doc.defaultView = win;
@@ -193,15 +196,157 @@ describe('VildaLabPendingResult: pasek i podpięcie wpisu', () => {
     vi.useFakeTimers();
     try {
       const vault = sejf([czekajacy('zl-1', 'Kontrola TSH')], { zablokowany: true });
-      const env = strona({ vault, cel: 'zl-1' });
+      const env = strona({ vault, cel: 'zl-1', przywracanie: true });
       await vi.advanceTimersByTimeAsync(6000);
       expect(env.api.current()).toBeNull();
       expect(env.toast.textContent).toBe('');
       vault.isUnlocked = () => true;
+      env.win.VildaAuthUI.isBootReady = () => true;
       env.doc.dispatchEvent({ type: 'vilda:auth-loaded' });
       await vi.advanceTimersByTimeAsync(200);
       expect(env.api.current()).toMatchObject({ noteId: 'zl-1' });
     } finally { vi.useRealTimers(); }
+  });
+
+  it('odblokowanie sejfu nie kończy przywracania sesji, a sygnały startowe nie powielają odczytu', async () => {
+    const vault = sejf([czekajacy('zl-1', 'Kontrola TSH')]);
+    const env = strona({ vault, cel: 'zl-1', przywracanie: true });
+    for (const type of ['vilda:auth-loaded', 'vilda:session-changed', 'vilda:patient-loaded']) env.doc.dispatchEvent({ type });
+    await Promise.resolve();
+    expect(vault.getPatientNote).not.toHaveBeenCalled();
+    expect(env.win.location.search).toBe('?oczekujacy=zl-1');
+    expect(env.toast.textContent).toBe('');
+    env.win.VildaAuthUI.isBootReady = () => true;
+    for (const type of ['vilda:auth-boot-settled', 'vilda:session-changed', 'vilda:auth-loaded']) env.doc.dispatchEvent({ type });
+    await podpiety(env);
+    expect(vault.getPatientNote).toHaveBeenCalledExactlyOnceWith('zl-1');
+    expect(env.api.current().patientId).toBe(PID);
+  });
+
+  it.each([
+    ['odłączenie', env => env.api.detach()],
+    ['wylogowanie', env => env.win.zdarzenie('vilda:user-state-cleared')],
+    ['odmowa', env => env.doc.dispatchEvent({ type: 'vilda:auth-state-settled', detail: { loggedIn: false } })],
+    ['zmiana karty', env => {
+      env.win.pacjent = 'inny-fikcyjny';
+      env.doc.dispatchEvent({ type: 'vilda:patient-loaded' });
+      env.win.pacjent = PID;
+    }],
+    ['zmiana konta', env => { env.win.VildaVault.getCurrentUser = () => ({ userId: 'inne-konto' }); }],
+  ])('%s podczas startu anuluje cel także po odzyskaniu gotowości', async (_, anuluj) => {
+    const vault = sejf([czekajacy('zl-1', 'Kontrola TSH')]);
+    const env = strona({ vault, cel: 'zl-1', przywracanie: true });
+    anuluj(env);
+    env.win.VildaAuthUI.isBootReady = () => true;
+    env.doc.dispatchEvent({ type: 'vilda:auth-boot-settled' });
+    env.doc.dispatchEvent({ type: 'vilda:session-changed' });
+    await Promise.resolve();
+    expect(vault.getPatientNote).not.toHaveBeenCalled();
+    expect(env.win.location.search).toBe('');
+    expect(env.api.current()).toBeNull();
+    expect(env.strip.hidden).toBe(true);
+  });
+
+  it.each([
+    ['Odłącz', env => env.api.detach()],
+    ['zmiana konta przy takim samym ID pacjenta', env => { env.win.VildaVault.getCurrentUser = () => ({ userId: 'inne-konto' }); }],
+    ['zmiana sejfu', env => { env.win.VildaVault = sejf([]); }],
+    ['utrata dostępu', env => { env.win.VildaVault.isUnlocked = () => false; }],
+    ['blokada i powrót na to samo konto', env => { for (const [lock] of env.win.VildaVault.onLock.mock.calls) lock(); }],
+    ['powrót A → B → A w powłoce', env => { env.win.VildaLabConverterRuntime.getPatientScope = () => 'nowy-kontekst'; }],
+  ])('%s podczas odczytu wyklucza późną odpowiedź', async (_, zmien) => {
+    const vault = sejf([]);
+    const env = strona({ vault });
+    env.win.VildaLabConverterRuntime = { getPatientScope: () => 'pierwszy-kontekst' };
+    let zwroc;
+    vault.getPatientNote.mockImplementationOnce(() => new Promise(resolve => { zwroc = resolve; }));
+    const odczyt = env.api.attach('zl-1');
+    await Promise.resolve();
+    zmien(env);
+    zwroc(czekajacy('zl-1', 'Kontrola TSH'));
+    await odczyt;
+    env.doc.dispatchEvent({ type: 'vilda:session-changed' });
+    expect(vault.getPatientNote).toHaveBeenCalledTimes(1);
+    expect(env.api.current()).toBeNull();
+    expect(env.strip.hidden).toBe(true);
+    expect(env.toast.textContent).toBe('');
+  });
+
+  it('nowszy cel zastępuje widoczny pasek, a późna odmowa nie usuwa nowszego wpisu', async () => {
+    const vault = sejf([czekajacy('zl-1', 'Kontrola TSH'), czekajacy('zl-3', 'Kontrola fT4')]);
+    const env = strona({ vault, cel: 'zl-1', wPowloce: true });
+    await podpiety(env);
+    let odmow;
+    vault.getPatientNote.mockImplementationOnce(() => new Promise((_, reject) => { odmow = reject; }));
+    const poprzedni = env.api.attach('zl-2');
+    await Promise.resolve();
+    expect(env.strip.hidden).toBe(true);
+    await env.api.attach('zl-3');
+    odmow(new Error('odmowa odczytu'));
+    await poprzedni;
+    expect(env.api.current().noteId).toBe('zl-3');
+    expect(env.toast.textContent).toBe('');
+    expect(env.strip.hidden).toBe(false);
+  });
+
+  it('odmowa odczytu po starcie usuwa cel, a ponowne logowanie go nie przywraca', async () => {
+    const vault = sejf([czekajacy('zl-1', 'Kontrola TSH')]);
+    vault.getPatientNote.mockRejectedValueOnce(Object.assign(new Error('zmiana sesji'), { code: 'SESSION_CHANGED' }));
+    const env = strona({ vault, cel: 'zl-1' });
+    await vi.waitFor(() => expect(env.win.location.search).toBe(''));
+    env.doc.dispatchEvent({ type: 'vilda:auth-boot-settled' });
+    env.doc.dispatchEvent({ type: 'vilda:session-changed' });
+    expect(vault.getPatientNote).toHaveBeenCalledTimes(1);
+    expect(env.api.current()).toBeNull();
+    expect(env.strip.hidden).toBe(true);
+    expect(env.toast.textContent).toContain('Nie udało się odczytać');
+  });
+
+  it('koniec startu bez odblokowania usuwa cel także z fragmentu adresu', async () => {
+    const vault = sejf([], { zablokowany: true });
+    const env = strona({ vault, przywracanie: true });
+    env.win.location = new URL(ADRES + '?badanie=tsh#oczekujacy=zl-1');
+    await env.api.attach('zl-1');
+    env.win.VildaAuthUI.isBootReady = () => true;
+    env.doc.dispatchEvent({ type: 'vilda:auth-boot-settled' });
+    vault.isUnlocked = () => true;
+    env.doc.dispatchEvent({ type: 'vilda:session-changed' });
+    expect(env.win.location.href).toBe(ADRES + '?badanie=tsh');
+    expect(vault.getPatientNote).not.toHaveBeenCalled();
+    expect(env.api.current()).toBeNull();
+  });
+
+  it('błąd uruchamiania nie przenosi celu na kolejne logowanie', async () => {
+    const vault = sejf([]);
+    const env = strona({ vault, przywracanie: true });
+    env.win.VildaSession.ensureAuthLoaded = () => Promise.reject(new Error('Brak modułu'));
+    await env.api.attach('zl-1');
+    env.win.VildaAuthUI.isBootReady = () => true;
+    env.doc.dispatchEvent({ type: 'vilda:auth-boot-settled' });
+    expect(vault.getPatientNote).not.toHaveBeenCalled();
+    expect(env.api.current()).toBeNull();
+  });
+
+  it('prawidłowy pacjent i inny identyfikator wpisu nie wystarczą do podpięcia', async () => {
+    const vault = sejf([]);
+    vault.getPatientNote.mockResolvedValueOnce(czekajacy('zl-2', 'Kontrola TSH'));
+    const env = strona({ vault });
+    await env.api.attach('zl-1');
+    expect(env.api.current()).toBeNull();
+    expect(env.strip.hidden).toBe(true);
+    expect(env.toast.textContent).toContain('Ten oczekujący wynik');
+  });
+
+  it('zmiana konta usuwa także widoczny pasek przy niezmienionym identyfikatorze pacjenta', async () => {
+    const vault = sejf([czekajacy('zl-1', 'Kontrola TSH')]);
+    const env = strona({ vault, cel: 'zl-1' });
+    await podpiety(env);
+    vault.getCurrentUser = () => ({ userId: 'inne-konto' });
+    env.doc.dispatchEvent({ type: 'vilda:session-changed' });
+    expect(env.api.current()).toBeNull();
+    expect(env.strip.hidden).toBe(true);
+    expect(env.win.location.search).toBe('');
+    expect(vault.getPatientNote).toHaveBeenCalledTimes(1);
   });
 
   it('zmiana pacjenta zdejmuje wpis i komunikat poprzedniego pacjenta', async () => {
