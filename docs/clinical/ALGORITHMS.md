@@ -1634,7 +1634,7 @@ zapisuje go sejf). Wynik wpisany w Jednostkach lab. bez wejścia z wpisu
 proponuje zamknięcie od LAB-HISTORIA 6.36 (etap 2, niżej). W Przypomnieniach
 „Dodaj wynik do kartoteki” działa jak dotąd.
 
-**Odtwarzanie sesji w Jednostkach lab. (2026-12-14).** Podczas startu
+**Odtwarzanie sesji w Jednostkach lab. (18.12.2026).** Podczas startu
 strony sejf mógł już zgłaszać odblokowanie, choć przywracanie sesji jeszcze
 trwało. Wtedy odmowę odczytu aplikacja traktowała jak brak wpisu i usuwała
 jego identyfikator z adresu. Teraz odczyt zlecenia czeka na zakończenie
