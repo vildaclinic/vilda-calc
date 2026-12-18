@@ -1064,6 +1064,14 @@
       function sameOwner() {
         return !!state.pid && state.pid === patientId() && state.scope !== null && state.scope === patientScope();
       }
+      function planPending() {
+        // W ramce skrypt sprawdzający plan jest ostatnią zależnością konta.
+        return w.VildaGrowthMode ? w.VildaGrowthMode.pending() : !!w.VildaSession?.getPendingAuthLoad?.();
+      }
+      function pausedPackage() {
+        // Zmiana składu przebudowuje pola, także gdy są chwilowo ukryte.
+        return state.started && sameOwner() && planPending();
+      }
       function context() {
         var patient = sessionPatient();
         var name = patient && typeof patient.name === 'string' ? patient.name.trim() : '';
@@ -1072,9 +1080,13 @@
         // zakończeniu tej operacji uprawnienie ramki do zapisu jest trwałe.
         var signedIn = loggedIn();
         var restoring = pane && pid && (signedIn || w.VildaSession?.hasSessionKey?.()) && !w.VildaAuthUI?.isBootReady?.();
+        // Po odblokowaniu sejfu adapter nadal czeka na potwierdzenie planu,
+        // zanim udostępni oznaczony nim szkic. Nie zastępujemy go danymi z innej ramki.
+        var waitingForPlan = !!(!restoring && pid && signedIn && !name && planPending());
         var gate = !model() || !converter() || !snapshot() || !runtimeReady() || !state.pkg ? 'unavailable'
-          : restoring ? 'preparing' : !signedIn ? 'locked' : !(pid && name) || scope === null ? 'no-patient' : !state.rows.length ? 'empty' : '';
-        return { gate: gate, pid: gate ? null : String(pid), scope: gate ? null : scope, name: name, sessionPatient: patient };
+          : restoring || waitingForPlan ? 'preparing' : !signedIn ? 'locked' : !(pid && name) || scope === null ? 'no-patient' : !state.rows.length ? 'empty' : '';
+        return { gate: gate, pid: gate ? null : String(pid), scope: gate ? null : scope, name: name, sessionPatient: patient,
+          waitingForPlan: gate === 'preparing' && waitingForPlan };
       }
 
       // ── Pakiety: wbudowane i własne z konta (PR4) ──
@@ -1159,7 +1171,7 @@
         return true;
       }
       function choosePackage(id) {
-        if (state.busy || reviewRequired()) { refresh(); return; }
+        if (state.busy || reviewRequired() || pausedPackage()) { refresh(); return; }
         state.pickerNote = '';
         state.picked = true;
         selectPackage(id);
@@ -1237,7 +1249,7 @@
         parts.pickerNote.setAttribute('role', 'status');
         parts.pickerNote.hidden = true;
       }
-      function drawPicker() {
+      function drawPicker(paused) {
         var signature = state.packages.map(function (pkg) { return pkg.id + '\u0001' + pkg.label; }).join('\u0002');
         if (signature !== state.optionsSig) {
           state.optionsSig = signature;
@@ -1255,12 +1267,12 @@
         }
         var blocked = legacyBlocked();
         parts.select.value = state.pkg ? state.pkg.id : '';
-        parts.select.disabled = state.busy;
-        parts.create.disabled = state.busy || blocked;
+        parts.select.disabled = state.busy || paused;
+        parts.create.disabled = state.busy || blocked || paused;
         parts.contents.textContent = state.rows.length
           ? state.rows.map(function (row) { return row.short; }).join(' · ') : 'brak badań z przelicznika';
         parts.edit.hidden = !state.pkg || state.pkg.builtin;
-        parts.edit.disabled = state.busy || blocked;
+        parts.edit.disabled = state.busy || blocked || paused;
         var note = !blocked ? state.pickerNote
           : state.adopting || state.adoptTries < 3 ? 'Wczytuję Twoje pakiety z konta…'
             : 'Nie udało się wczytać Twoich pakietów z konta — odśwież stronę. Do tego czasu nie można tworzyć ani zmieniać pakietów.';
@@ -2130,17 +2142,19 @@
         if (pane?.hidden && sameOwner()) return;
         build();
         // Własne pakiety mogły się zmienić: zapis kreatora, synchronizacja konta z innego urządzenia.
-        var review = reviewRequired();
-        if (!review && (loadPackages() || !state.pkg)) selectPackage(state.pkg ? state.pkg.id : preferredPackage());
+        var review = reviewRequired(), paused = pausedPackage();
+        if (!review && !paused && (loadPackages() || !state.pkg)) selectPackage(state.pkg ? state.pkg.id : preferredPackage());
         var ctx = context();
         // Wybór pakietu i kreator należą do konta: działają po zalogowaniu, także bez wybranego pacjenta.
-        var account = ctx.gate === '' || ctx.gate === 'no-patient' || ctx.gate === 'empty';
+        var account = ctx.waitingForPlan || ctx.gate === '' || ctx.gate === 'no-patient' || ctx.gate === 'empty';
         if (account) {
           buildPicker();
           adoptLegacy();
         } else if (state.view === 'creator') closeCreator();
         // Wyniki wpisane dla jednego pacjenta nie przechodzą na innego ani poza sesję.
-        if (ctx.pid !== state.pid || ctx.scope !== state.scope) {
+        // Odnowienie może chwilowo zasłonić pola. Zachowaj istniejący wpis
+        // tylko do ponownej kontroli w tej samej sesji, dla tej samej osoby.
+        if ((ctx.pid !== state.pid || ctx.scope !== state.scope) && !(ctx.waitingForPlan && sameOwner())) {
           resetOwner();
           state.pid = ctx.pid;
           state.scope = ctx.scope;
@@ -2155,7 +2169,7 @@
           beginPackageVisit(ctx.pid);
           if (!visitCurrent()) ctx.gate = 'preparing';
         }
-        if (ctx.gate === 'preparing' && !pane.hidden) {
+        if (ctx.gate === 'preparing' && !pane?.hidden) {
           // Własna sesja zgłosi gotowość zdarzeniem. Start może jeszcze
           // odtwarzać wizytę w osobnej ramce, więc ponawiamy sprawdzenie.
           if (!visitWaitUntil) {
@@ -2170,8 +2184,8 @@
         }
         state.gate = ctx.gate;
         drawGate(ctx.gate, account);
-        if (account) drawPicker();
-        if (state.view === 'creator') { drawCreator(); return; }
+        if (account) drawPicker(paused);
+        if (state.view === 'creator') { drawCreator(paused); return; }
         if (ctx.gate) return;
         // Po częściowym zapisie także w trakcie kontroli widać,
         // które wyniki zostały już dopisane do karty.
@@ -2662,7 +2676,7 @@
       // pkg: własny pakiet do edycji; bez niego — nowy pakiet.
       function openCreator(pkg) {
         var m = model();
-        if (state.busy || state.saving || !m || !state.custom || legacyBlocked()) return;
+        if (state.busy || state.saving || !m || !state.custom || legacyBlocked() || pausedPackage()) return;
         var editing = !!pkg && !pkg.builtin;
         if (!editing && state.custom.packages.length >= m.LIMITS.packages) {
           state.pickerNote = 'Możesz mieć najwyżej ' + m.LIMITS.packages + ' własnych pakietów. Usuń któryś, żeby dodać nowy.';
@@ -2722,7 +2736,7 @@
           (wanted && !wanted.disabled ? wanted : other).focus();
         } catch (_) { /* fokus pomocniczy */ }
       }
-      function drawCreator() {
+      function drawCreator(paused) {
         var m = model(), draft = state.draft;
         if (!draft) return;
         var check = creatorCheck();
@@ -2790,10 +2804,10 @@
 
         parts.creatorEditNote.hidden = !draft.id;
         parts.creatorSave.textContent = state.saving ? 'Zapisuję…' : draft.id ? 'Zapisz zmiany' : 'Zapisz pakiet';
-        parts.creatorSave.disabled = state.saving || !check.ok;
+        parts.creatorSave.disabled = state.saving || paused || !check.ok;
         parts.creatorCancel.disabled = state.saving;
         parts.creatorDelete.hidden = !draft.id || draft.confirm;
-        parts.creatorDelete.disabled = state.saving;
+        parts.creatorDelete.disabled = state.saving || paused;
         // Czego brakuje do zapisu — bez powtarzania komunikatów widocznych już przy polach.
         var missing = [nameError ? '' : check.errors.name, listError ? '' : check.errors.analytes, check.errors.limit].filter(Boolean);
         parts.creatorHint.hidden = !missing.length;
@@ -2802,7 +2816,7 @@
         parts.creatorError.textContent = draft.error;
         parts.creatorConfirm.hidden = !draft.confirm;
         parts.creatorConfirmTitle.textContent = 'Usunąć pakiet „' + draft.original + '”?';
-        parts.creatorDeleteConfirm.disabled = state.saving;
+        parts.creatorDeleteConfirm.disabled = state.saving || paused;
         parts.creatorDeleteCancel.disabled = state.saving;
       }
       /* Zapis listy własnych pakietów na koncie. Preferencja trafia do konta przez sejf, więc najpierw musi być
@@ -2811,12 +2825,12 @@
         try { if (w.VildaSession && typeof w.VildaSession.ensureAuthLoaded === 'function') w.VildaSession.ensureAuthLoaded(); } catch (_) { /* zapis sprawdzi sejf */ }
         return waitForUnlocked(VAULT_WAIT_MS).then(function (vault) {
           // Bez rozstrzygniętej starej kopii zapis nadpisałby listę konta pakietami z ekranu.
-          return !!vault && loggedIn() && !legacyBlocked() && model().writeCustom(persistence(), custom) === true;
+          return !!vault && loggedIn() && !legacyBlocked() && !pausedPackage() && model().writeCustom(persistence(), custom) === true;
         }).catch(function () { return false; });
       }
       function saveDraft() {
         var m = model(), draft = state.draft;
-        if (!draft || state.saving) return;
+        if (!draft || state.saving || pausedPackage()) return;
         draft.touched = { name: true, analytes: true };
         var result = m.savePackage({ name: draft.name, analytes: draft.analytes, id: draft.id, custom: state.custom, data: DATA, converter: converter() });
         if (!result.ok) { refresh(); return; }
@@ -2843,7 +2857,7 @@
       }
       function deleteDraft() {
         var m = model(), draft = state.draft;
-        if (!draft || !draft.id || state.saving) return;
+        if (!draft || !draft.id || state.saving || pausedPackage()) return;
         var name = draft.original;
         state.saving = true;
         draft.error = '';
@@ -2918,6 +2932,7 @@
           single = search.get('badanie') || hash.get('badanie');
           packageTab = (search.get('tryb') || hash.get('tryb')) === 'pakiet';
         } catch (_) { wanted = null; single = null; packageTab = false; }
+        if ((wanted || packageTab && !single) && pausedPackage()) { setMode('package'); return; }
         if (wanted && m) {
           if (pane && state.started && sameOwner()) {
             setMode('package');
@@ -2975,7 +2990,8 @@
           visibility.observe(pane, {attributes: true, attributeFilter: ['hidden']});
           w.addEventListener('pagehide', function (event) { if (!event.persisted) visibility.disconnect(); });
         }
-        ['vilda:session-changed', 'vilda:auth-loaded', 'vilda:patient-loaded', 'vilda:patient-context-changed', 'vilda:zrodlo-pacjenta-zmienione', 'vilda:lab-pending-result-changed'].forEach(function (type) {
+        ['vilda:session-changed', 'vilda:auth-loaded', 'vilda:growth-mode-changed',
+          'vilda:patient-loaded', 'vilda:patient-context-changed', 'vilda:zrodlo-pacjenta-zmienione', 'vilda:lab-pending-result-changed'].forEach(function (type) {
           doc.addEventListener(type, schedule);
         });
         w.addEventListener('vilda:user-state-cleared', function () { resetOwner(); schedule(); });
