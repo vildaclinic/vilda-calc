@@ -418,7 +418,11 @@ test('Start: „Zobacz w Karcie pacjenta” i „Dodaj punkt GH w Karcie pacjent
 
   // E5 8, 5A 5–6: wiersz bez punktu — „Dodaj punkt GH w Karcie pacjenta” otwiera okno punktu wstecznego z tym pomiarem.
   dialog = await openGrowth();
-  const dodaj = dialog.getByRole('button', { name: 'Dodaj punkt GH w Karcie pacjenta', exact: true }).first();
+  // W tym samym wieku jest też osobny pomiar 153 cm bez daty. Wskaż wizytę po jej dniu.
+  const pomiar = dialog.locator('tbody.vhome-growth-entry:has([aria-label="Zmień datę pomiaru 17.06.2026"])');
+  await expect(pomiar).toHaveCount(1);
+  await expect(pomiar.getByRole('spinbutton', { name: 'Wzrost · cm' })).toHaveValue('150');
+  const dodaj = pomiar.getByRole('button', { name: 'Dodaj punkt GH w Karcie pacjenta', exact: true });
   await expect(dodaj).not.toHaveAttribute('aria-disabled', 'true');
   const hintId = await dodaj.getAttribute('aria-describedby');
   await expect(dialog.locator(`[id="${hintId}"]`)).toHaveText(/^Otworzy Kartę pacjenta: „Punkty leczenia” › „Dodaj punkt wsteczny” z tym pomiarem \(12 l\. 0 mies\., 150 cm, 39 kg\)\.$/);
