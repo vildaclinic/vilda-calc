@@ -1663,6 +1663,24 @@ niewczytany, „Otwórz Badania →”), `tests/e2e/oczekujacy-wynik-mobile.spec
 wpis z przypomnień). Opis: `docs/LAB_HISTORIA_WYNIKOW_PLAN.md`, decyzja 6.35;
 `docs/ZRODLA_ARTEFAKTOW.md`, „Łatka P-OCZEKUJACE-WYNIKI”.
 
+#### Aktualizacja 6.35 po kontroli zamykania badań (17.12.2026)
+
+Właściciel zatwierdził zmianę domyślnego wyboru przy wejściu przez „Wpisz wynik”.
+Zastępuje ona wcześniejszą regułę zaznaczania przy braku rozpoznanego badania.
+W oknie przypięcia i w pakiecie aplikacja zaznacza zamknięcie tylko wtedy, gdy
+rozpoznany `seriesKey` z oczekującego wpisu występuje wśród zapisywanych wyników.
+Pusty pakiet i nazwa bez potwierdzonego kodu pozostawiają pole niezaznaczone.
+Lekarz zachowuje możliwość samodzielnego wyboru. Podczas zapisu nie można
+już wskazać innego wpisu do zamknięcia. Po zapisie pomiarów aplikacja
+ponownie sprawdza właściciela, identyfikator, tytuł, termin i rodzaj badania.
+Jeżeli wpis się zmienił, wyniki pozostają w kartotece, a aplikacja odsyła do Przypomnień.
+
+Przypadek kontrolny obejmuje fikcyjny wpis „Wynik: Biopsja tarczycy (BACC)”.
+Po przypięciu TSH 2,5 mIU/L bez zaznaczenia pola biopsja nadal czeka. Tak samo
+zachowuje się pakiet Tarczyca z TSH, fT3 i fT4. Wpis rozpoznany jako TSH
+ma pole zaznaczone po wprowadzeniu TSH. Aplikacja nie zmienia oceny klinicznej,
+jednostek ani zakresów. Starsze zamknięcia nie są automatycznie cofane.
+
 ### LAB-HISTORIA 6.36 — lista oczekujących wyników przy zapisie wyniku (P-OCZEKUJACE-WYNIKI, etap 2; `lab_pin_result.js`, `vilda_lab_history.js` 1.6.0, `vilda_lab_packages.js` 1.9.0, 2026-11-15)
 
 **Klasyfikacja: zmiana funkcjonalna, bez zmiany wyników i interpretacji.**

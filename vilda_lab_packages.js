@@ -2033,8 +2033,8 @@
       }
       // Po zapisaniu wyników: zaznaczony znacznik oznacza podpięty wpis jako wykonany. Nigdy nie odrzuca —
       // wyniki są już zapisane, a stan wpisu pokazuje pasek pod tytułem karty.
-      function closePending(vault) {
-        var pendingApi = w.VildaLabPendingResult, chosen = state.pendingChoice;
+      function closePending(vault, chosen) {
+        var pendingApi = w.VildaLabPendingResult;
         if (!chosen || !pendingApi || typeof pendingApi.commit !== 'function') return Promise.resolve();
         return Promise.resolve(pendingApi.commit(chosen, vault)).catch(function () { /* wyniki są zapisane */ });
       }
@@ -2359,6 +2359,8 @@
         state.done = null;
         if (!plan.ok) { state.error = plan.error; refresh(); return; }
         state.error = '';
+        var choice = state.pendingChoice;
+        var confirmed = w.VildaLabPendingResult?.captureChoice?.(choice);
         setBusy(true);
         refresh();
         try { if (w.VildaSession && typeof w.VildaSession.ensureAuthLoaded === 'function') w.VildaSession.ensureAuthLoaded(); } catch (_) { /* zapis sprawdzi sejf */ }
@@ -2382,7 +2384,7 @@
         }).then(function () {
           // Wszystkie wyniki zapisane: dopiero teraz zamyka się oczekujący wynik (przy błędzie zapisu zostaje).
           if (!current()) return;
-          return closePending(usedVault);
+          if (choice === state.pendingChoice) return closePending(usedVault, confirmed);
         }).then(function () {
           if (!current()) return;
           var units = {};
