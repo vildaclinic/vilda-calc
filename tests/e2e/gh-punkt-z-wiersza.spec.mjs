@@ -1627,6 +1627,9 @@ przedGabinetem('Cofnięcie wydania — „Zapisz dane” bieżącego pacjenta ni
   expect(await znacznik(page)).toBeNull();
   await reczny(page).locator('.gh-z-wiersza-btn').click();
   await page.fill('#ghZWierszaDawka', '0.9');
+  // Panel jest aktywny także w ostatnich klatkach odtwarzania sesji.
+  // Zachowanie po zapisie sprawdzamy, gdy aplikacja pozwala już zapisać.
+  await page.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
   await page.evaluate(() => window.VildaDataImportExport.saveUserData({}));
   await expect.poll(() => znacznik(page), { message: 'pierwszy zapis nadaje pacjentowi znacznik', timeout: 15000 }).not.toBeNull();
   await page.locator('#advMeasurements .measure-row[data-gh-id] .adv-bone-age').first().dispatchEvent('input');
@@ -1636,6 +1639,7 @@ przedGabinetem('Cofnięcie wydania — „Zapisz dane” bieżącego pacjenta ni
 
   await page.click('#ghZWierszaZapisz');
   await expect(page.locator('#ghZWierszaStatus')).toHaveText(ZAPISANO);
+  await page.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
   await page.evaluate(() => window.VildaDataImportExport.saveUserData({}));
   await page.waitForTimeout(1500);
   await page.click('#advAddMeasurementBtn');
