@@ -1681,6 +1681,13 @@ zachowuje się pakiet Tarczyca z TSH, fT3 i fT4. Wpis rozpoznany jako TSH
 ma pole zaznaczone po wprowadzeniu TSH. Aplikacja nie zmienia oceny klinicznej,
 jednostek ani zakresów. Starsze zamknięcia nie są automatycznie cofane.
 
+Przy przejściu z karty A do „Badań” pacjentki B powłoka może najpierw
+odtworzyć sam wiek. Po zakończeniu weryfikacji dostępu Jednostki lab.
+odświeżają opis i bieżący wynik na podstawie aktualnego kontekstu pacjenta
+tak jak po powrocie do okna. Formularz zachowuje wpis. Test przejścia
+w `oczekujacy-wynik-badania.spec.mjs` sprawdza właścicielkę zlecenia,
+płeć i wiek po wczytaniu karty B.
+
 ### LAB-HISTORIA 6.36 — lista oczekujących wyników przy zapisie wyniku (P-OCZEKUJACE-WYNIKI, etap 2; `lab_pin_result.js`, `vilda_lab_history.js` 1.6.0, `vilda_lab_packages.js` 1.9.0, 2026-11-15)
 
 **Klasyfikacja: zmiana funkcjonalna, bez zmiany wyników i interpretacji.**
