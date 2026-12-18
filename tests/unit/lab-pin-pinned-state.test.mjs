@@ -712,7 +712,11 @@ describe('VildaLabClearState: ochrona wyniku w obu zakładkach przy czyszczeniu 
   it('czeka także na zamknięcie oczekującego badania po zapisaniu wyniku z wcześniejszą datą', async () => {
     const { win, el, read } = lab('0,38');
     const { promise, resolve } = Promise.withResolvers();
-    win.VildaLabPendingResult = { choice: () => ({}), commit: vi.fn(() => promise) };
+    win.VildaLabPendingResult = {
+      ...win.VildaLabPendingResult,
+      choice: () => ({ checked: () => true }),
+      commit: vi.fn(() => promise),
+    };
     await vi.advanceTimersByTimeAsync(400);
     el('labPinResultBtn').click();
     el('labPinDate').value = WCZESNIEJ;

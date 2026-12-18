@@ -299,6 +299,7 @@ function V(){g();var t=L(),e=E(),n=S();
   s.addEventListener("click",function(d){d.target===s&&g()}),u("labPinCancel").addEventListener("click",g),u("labPinSave").addEventListener("click",function(){A(t,e,i,OwChoice)})}}function m(t){return String(t??"").replace(/[&<>"']/g,function(e){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[e]})}function h(t){var e=u("labPinErr");e&&(e.textContent=t,e.style.display="block")}function T(t){return new Promise(function(e){var n=Date.now();(function i(){var r=a.VildaVault;if(r&&typeof r.savePatientNote=="function"){e(r);return}if(Date.now()-n>t){e(null);return}setTimeout(i,120)})()})}async function A(t,e,n,OwChoice){
   function stale() { return t.isCurrent && !t.isCurrent(); }
   if (stale()) return;
+  if (OwChoice) OwChoice = a.VildaLabPendingResult?.captureChoice?.(OwChoice);
   var visitBinding=a.__VILDA_HOME_GABINET_PREVIEW__===true&&homeVisitByPin.get(t);var i=u("labPinSave");i&&(i.disabled=!0,i.textContent="Zapisuj\u0119\u2026");
   // Okno można zamknąć przed zakończeniem zapisu lub obsługi oczekującego badania.
   A.inFlight = (A.inFlight || 0) + 1;
@@ -766,17 +767,18 @@ l.readyState==="loading"?l.addEventListener("DOMContentLoaded",I):I()})(window);
 
   var PARAM = 'oczekujacy';
   var EVENT = 'vilda:lab-pending-result-changed';
-  var VAULT_WAIT_MS = 5000;
   var LIST_VISIBLE = 3;
   var TEXT = {
-    attached: 'Po przypięciu wyniku ten wpis zostanie oznaczony jako wykonany: zniknie z oczekujących i przestanie wracać w Przypomnieniach.',
+    attached: 'Przed zapisem sprawdź, czy zaznaczyć zamknięcie tego wpisu. Bez zaznaczenia nadal będzie widoczny w Przypomnieniach.',
     detach: 'Odłącz',
     choice: 'Zamknij oczekujący wynik: ',
     choiceOn: 'Wynik zapisze się w Badaniach jak każdy przypięty wynik, a oczekujący wynik zostanie oznaczony jako wykonany: zniknie z oczekujących i przestanie wracać w Przypomnieniach. Odznacz, żeby dalej czekał.',
-    choiceOff: 'Oczekujący wynik zostanie otwarty i dalej będzie wracać w Przypomnieniach.',
+    choiceOff: 'Wpis pozostanie otwarty i dalej będzie widoczny w Przypomnieniach.',
+    choiceUnconfirmed: 'Zaznacz tylko wtedy, gdy zapisujesz wynik tego badania. Inaczej wpis pozostanie w Przypomnieniach.',
     none: 'Nie zamykaj żadnego',
     listDefault: 'Domyślnie nic się nie zamyka: nazwy wpisów są wpisane odręcznie, więc aplikacja nie zgaduje, którego badania dotyczą.',
     more: 'Pokaż pozostałe',
+    readFailed: 'Nie udało się odczytać oczekującego wyniku. Otwórz wpis ponownie w Badaniach.',
     unavailable: 'Ten oczekujący wynik jest już zamknięty albo nie należy do wczytanego pacjenta.',
     undo: 'Cofnij zamknięcie',
     open: 'Otwórz Badania →',
@@ -795,14 +797,24 @@ l.readyState==="loading"?l.addEventListener("DOMContentLoaded",I):I()})(window);
     } catch (_) { return null; }
   }
 
-  // Domyślnie znacznik jest zaznaczony. Odznaczony tylko wtedy, gdy aplikacja wie, że zapisywany wynik jest
-  // innym badaniem: wpis ma badanie z listy przelicznika (seriesKey), a wśród zapisywanych wyników go nie ma.
-  // Przy nazwie wpisanej odręcznie (seriesKey null) i bez żadnego wyniku do zapisu niczego nie rozstrzyga.
+  // Powiązanie ze zleceniem nie potwierdza rodzaju badania. Pusty pakiet i nazwa bez
+  // rozpoznanego kodu nie dają podstaw do zaznaczenia zamknięcia ani do ostrzegania o niezgodności.
   function defaultChoice(pending, testKeys) {
-    var expected = pending && pending.seriesKey || null;
+    var expected = pending && pending.seriesKey;
     var keys = (Array.isArray(testKeys) ? testKeys : []).filter(Boolean);
-    var mismatch = !!expected && keys.length > 0 && keys.indexOf(expected) === -1;
-    return { checked: !mismatch, mismatch: mismatch };
+    var matches = !!expected && keys.indexOf(expected) !== -1;
+    return { checked: matches, mismatch: !!expected && keys.length > 0 && !matches };
+  }
+
+  // Przed zapisem pomiaru zapamiętaj decyzję. Odczyt listy albo kliknięcie podczas
+  // zapisu nie mogą już wybrać nowego badania. Odznaczenie nadal anuluje zamknięcie.
+  function captureChoice(chosen) {
+    if (!chosen || !chosen.checked()) return null;
+    if (!chosen.list) return chosen;
+    var selected = chosen.selected();
+    return { list: true, selected: function () {
+      return chosen.selected() === selected ? selected : null;
+    } };
   }
 
   // Etap 2: wpis, który lista zaznacza sama. Tylko wtedy, gdy dokładnie jeden oczekujący wynik ma badanie z listy
@@ -827,7 +839,8 @@ l.readyState==="loading"?l.addEventListener("DOMContentLoaded",I):I()})(window);
 
   function create(win) {
     var doc = win.document;
-    var state = { pending: null, notice: null, request: 0, wanted: null };
+    var state = { pending: null, notice: null, request: 0, target: null };
+    var observedVault = null;
     // Etap 2: numer stanu listy oczekujących wyników. Rośnie, gdy lista mogła się zmienić (zapis notatki w sejfie,
     // zmiana pacjenta, zamknięcie albo cofnięcie tutaj); wybór z listy czyta ją wtedy ponownie.
     var revision = 0, watched = [];
@@ -921,29 +934,16 @@ l.readyState==="loading"?l.addEventListener("DOMContentLoaded",I):I()})(window);
       }).catch(function () { return []; });
     }
 
-    // Sejf załadowany i odblokowany: zaraz po otwarciu strony skrypt sejfu już bywa, a sesja jeszcze wraca.
-    function waitForVault(timeout) {
-      try { if (win.VildaSession && typeof win.VildaSession.ensureAuthLoaded === 'function') win.VildaSession.ensureAuthLoaded(); } catch (_) { /* odczyt sprawdzi sejf */ }
-      return new Promise(function (resolve) {
-        var since = Date.now();
-        (function poll() {
-          var vault = win.VildaVault, unlocked;
-          try { unlocked = !!vault && typeof vault.getPatientNote === 'function' && typeof vault.isUnlocked === 'function' && vault.isUnlocked(); } catch (_) { unlocked = false; }
-          if (unlocked) { resolve(vault); return; }
-          if (Date.now() - since > timeout) { resolve(null); return; }
-          win.setTimeout(poll, 120);
-        })();
-      });
-    }
-
     // Adres strony samodzielnej przestaje wskazywać wpis, który odpięto albo zamknięto — odświeżenie strony
     // nie podpina go ponownie. W ramce powłoki adres należy do powłoki (cel przychodzi zdarzeniem).
     function forgetTarget() {
       try {
         if (doc.documentElement.classList.contains('vilda-embedded') || !win.history || typeof win.history.replaceState !== 'function') return;
         var url = new URL(win.location.href);
-        if (!url.searchParams.has(PARAM)) return;
+        var hash = new URLSearchParams(url.hash.slice(1));
+        if (!url.searchParams.has(PARAM) && !hash.has(PARAM)) return;
         url.searchParams.delete(PARAM);
+        if (hash.has(PARAM)) { hash.delete(PARAM); url.hash = hash.toString(); }
         win.history.replaceState(win.history.state, '', url.pathname + url.search + url.hash);
       } catch (_) { /* adres zostaje */ }
     }
@@ -1003,51 +1003,82 @@ l.readyState==="loading"?l.addEventListener("DOMContentLoaded",I):I()})(window);
     }
     function changed() { draw(); announce(); }
 
-    function attach(noteId) {
-      noteId = text(noteId);
-      if (!noteId) return Promise.resolve(null);
-      // Powłoka doręcza cel przy każdym jawnym wejściu: ten sam wpis podpięty drugi raz nie zmienia niczego.
-      if (state.pending && state.pending.noteId === noteId) return Promise.resolve(state.pending);
-      // Zaraz po otwarciu strony pacjent i sejf jeszcze wracają z sesji: prośba zostaje i jest ponawiana przy
-      // zdarzeniach konta (retry), aż wpis da się sprawdzić w sejfie.
-      state.wanted = noteId;
-      var request = ++state.request, pid = patientId();
-      if (!pid) return Promise.resolve(null);
-      return waitForVault(VAULT_WAIT_MS).then(function (vault) {
-        if (!vault) return undefined;
-        return Promise.resolve(vault.getPatientNote(noteId)).catch(function () { return null; });
-      }).then(function (note) {
-        if (request !== state.request) return state.pending;
-        // Bez sejfu (niezalogowany albo sesja jeszcze wraca) nie ma czego podpinać ani o czym informować.
-        if (note === undefined) return null;
-        state.wanted = null;
-        var item = pendingOf(note);
-        if (!item || note.patientId !== pid || patientId() !== pid) { toast(TEXT.unavailable); forgetTarget(); return null; }
-        state.pending = { noteId: item.noteId, title: item.title, dueDateISO: item.dueDateISO, seriesKey: item.seriesKey, patientId: pid };
-        state.notice = null;
-        changed();
-        return state.pending;
-      });
+    // isUnlocked() staje się prawdą w trakcie przywracania sesji. Dopiero
+    // auth-boot-settled kończy ten etap. Kolejne sygnały dotyczą tego samego
+    // celu i nie mogą przenieść go do innej karty ani rozpocząć drugiego odczytu.
+    function targetStatus(target) {
+      try {
+        var vault = win.VildaVault;
+        var pid = patientId(), user = vault?.getCurrentUser?.()?.userId;
+        var scope = win.VildaLabConverterRuntime?.getPatientScope?.();
+        if ((target.pid && target.pid !== pid) || (target.user && target.user !== user) ||
+            (target.vault && target.vault !== vault) || scope === null || (target.scope && target.scope !== scope)) return 'expired';
+        if (vault && observedVault !== vault && typeof vault.onLock === 'function') {
+          vault.onLock(function () { if (win.VildaVault === vault) detach(); });
+          observedVault = vault;
+        }
+        // Na początku dokumentu konto i kontekst powłoki mogą być jeszcze niedostępne.
+        target.pid = pid;
+        target.user = user;
+        target.scope = scope;
+        target.vault = vault;
+        if (!win.VildaAuthUI?.isBootReady?.()) return target.started ? 'expired' : 'waiting';
+        return pid && user && vault.isUnlocked() && typeof vault.getPatientNote === 'function' ? 'ready' : 'expired';
+      } catch (_) { return 'expired'; }
     }
-    function retry() {
-      if (state.wanted && !state.pending) attach(state.wanted);
-    }
-    function detach() {
-      state.request++;
-      state.wanted = null;
+    function clearStrip() {
       if (!state.pending && !state.notice) return;
       state.pending = null;
       state.notice = null;
-      forgetTarget();
       changed();
     }
-    // Wpis i komunikat należą do pacjenta, dla którego powstały: po zmianie pacjenta znikają.
+    function detach() {
+      state.request++;
+      if (state.target || state.pending || state.notice) forgetTarget();
+      state.target = null;
+      clearStrip();
+    }
+    async function retry() {
+      var target = state.target;
+      if (!target) return null;
+      var status = targetStatus(target);
+      if (status === 'expired') { detach(); return null; }
+      if (status === 'waiting' || target.started) return state.pending;
+      target.started = true;
+      var note, failed = false;
+      try { note = await target.vault.getPatientNote(target.noteId); }
+      catch (_) { failed = true; }
+      // „Odłącz”, nowszy cel i zmiany kontekstu unieważniają również spóźnioną odmowę.
+      if (state.target !== target) return null;
+      if (targetStatus(target) !== 'ready') { detach(); return null; }
+      var item = pendingOf(note);
+      if (!item || item.noteId !== target.noteId || note.patientId !== target.pid) {
+        detach();
+        toast(failed ? TEXT.readFailed : TEXT.unavailable);
+        return null;
+      }
+      state.pending = { noteId: item.noteId, title: item.title, dueDateISO: item.dueDateISO, seriesKey: item.seriesKey, patientId: target.pid };
+      changed();
+      return state.pending;
+    }
+    function attach(noteId) {
+      noteId = text(noteId);
+      if (!noteId) return Promise.resolve(null);
+      if (state.target?.noteId === noteId) return retry();
+      state.request++;
+      var target = { noteId: noteId };
+      state.target = target;
+      clearStrip();
+      function cancelStart() { if (state.target === target && !target.started) detach(); }
+      try { Promise.resolve(win.VildaSession?.ensureAuthLoaded?.()).catch(cancelStart); }
+      catch (_) { cancelStart(); }
+      return retry();
+    }
     function patientChanged() {
-      var pid = patientId(), stale = false;
       revision++;
-      if (state.pending && state.pending.patientId !== pid) { state.request++; state.pending = null; stale = true; }
-      if (state.notice && (!state.notice.pending || state.notice.pending.patientId !== pid)) { state.notice = null; stale = true; }
-      if (stale) changed();
+      var pid = patientId();
+      if ((state.pending && state.pending.patientId !== pid) ||
+          (state.notice && state.notice.pending?.patientId !== pid)) { detach(); return; }
       retry();
     }
 
@@ -1074,7 +1105,8 @@ l.readyState==="loading"?l.addEventListener("DOMContentLoaded",I):I()})(window);
           var expected = testName(pending.seriesKey) || 'innego badania';
           help.textContent = 'Oczekujący wynik dotyczy ' + expected + ', a ' + (names.length === 1
             ? 'przypinany wynik to ' + names[0] : 'wśród zapisywanych wyników go nie ma') + '. Zaznacz, jeśli mimo to chcesz go zamknąć.';
-        } else help.textContent = input.checked ? TEXT.choiceOn : TEXT.choiceOff;
+        } else if (input.checked) help.textContent = TEXT.choiceOn;
+        else help.textContent = pending.seriesKey ? TEXT.choiceOff : TEXT.choiceUnconfirmed;
       }
       // Domyślny stan liczy się z badań, które zostaną zapisane; własny wybór lekarza zostaje.
       function update(testKeys, testNames) {
@@ -1244,14 +1276,17 @@ l.readyState==="loading"?l.addEventListener("DOMContentLoaded",I):I()})(window);
       if (fromList ? !!state.pending
         : state.pending !== pending || typeof chosen.checked !== 'function' || !chosen.checked()) return Promise.resolve({ closed: false });
       state.request++;
-      state.wanted = null;
+      state.target = null;
       var current = pendingOperation(pending, vault);
       return Promise.resolve().then(function () {
         if (!vault || typeof vault.completePatientNote !== 'function' || typeof vault.getPatientNote !== 'function') throw new Error('Sejf niedostępny');
         return vault.getPatientNote(pending.noteId);
       }).then(function (note) {
         if (!current()) return { closed: false };
-        if (!note || note.patientId !== pending.patientId || !pendingOf(note)) {
+        // W innej karcie można zmienić badanie lub termin, pozostawiając ten sam identyfikator.
+        var item = pendingOf(note);
+        if (!item || note.patientId !== pending.patientId || item.noteId !== pending.noteId ||
+            item.title !== pending.title || item.dueDateISO !== pending.dueDateISO || item.seriesKey !== pending.seriesKey) {
           state.notice = { kind: 'close-stale', pending: pending, fromList: fromList };
           return { closed: false, stale: true };
         }
@@ -1321,6 +1356,10 @@ l.readyState==="loading"?l.addEventListener("DOMContentLoaded",I):I()})(window);
       });
       ['vilda:session-changed', 'vilda:patient-loaded', 'vilda:patient-context-changed'].forEach(function (type) { doc.addEventListener(type, patientChanged); });
       ['vilda:auth-loaded', 'vilda:auth-boot-settled'].forEach(function (type) { doc.addEventListener(type, retry); });
+      doc.addEventListener('vilda:auth-state-settled', function (event) {
+        if (event.detail?.loggedIn === false) detach();
+      });
+      doc.addEventListener('vilda:user-state-cleared', detach);
       win.addEventListener('vilda:user-state-cleared', detach);
       draw();
       apply(win.location);
@@ -1339,6 +1378,7 @@ l.readyState==="loading"?l.addEventListener("DOMContentLoaded",I):I()})(window);
     PARAM: PARAM,
     targetNoteId: targetNoteId,
     defaultChoice: defaultChoice,
+    captureChoice: captureChoice,
     listDefault: listDefault,
     listVisible: listVisible,
     start: function () { var r = runtime(); if (r) r.start(); },

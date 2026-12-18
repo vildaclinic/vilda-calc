@@ -1634,6 +1634,24 @@ zapisuje go sejf). Wynik wpisany w Jednostkach lab. bez wejścia z wpisu
 proponuje zamknięcie od LAB-HISTORIA 6.36 (etap 2, niżej). W Przypomnieniach
 „Dodaj wynik do kartoteki” działa jak dotąd.
 
+**Odtwarzanie sesji w Jednostkach lab. (18.12.2026).** Podczas startu
+strony sejf mógł już zgłaszać odblokowanie, choć przywracanie sesji jeszcze
+trwało. Wtedy odmowę odczytu aplikacja traktowała jak brak wpisu i usuwała
+jego identyfikator z adresu. Teraz odczyt zlecenia czeka na zakończenie
+startu konta (`VildaAuthUI.isBootReady()`). Kolejne powiadomienia o sesji
+nie powielają odczytu. Przed nim i po nim aplikacja sprawdza konto, sejf,
+pacjenta i kontekst karty. Nowsze zlecenie, „Odłącz”, zmiana kontekstu,
+odmowa dostępu lub wylogowanie unieważniają poprzednią prośbę. Wpis nadal
+musi czekać na wynik i należeć do wybranego pacjenta. Poprawka dotyczy
+odczytu. Nie zmienia obliczeń, interpretacji ani zasad zapisu wyników.
+
+Próba na fikcyjnym koncie w `tests/e2e/lab-odczyt-po-sesji.spec.mjs`
+i `tests/e2e/lab-odczyt-po-sesji-mobile.spec.mjs` opóźnia zakończenie
+startu po odblokowaniu sejfu. Przy otwarciu TSH pacjentki B aplikacja
+zachowuje adres, po przywróceniu sesji odczytuje zlecenie jeden raz i
+pokazuje właściwy pasek. Testy `tests/unit/lab-pending-result.test.mjs`
+obejmują też zmianę pacjenta i konta oraz spóźnione odpowiedzi sejfu.
+
 **Przypadki `wejście → wynik`** (fikcyjna dziewczynka 12 l, wpis „Kontrola
 TSH”, termin 01.12.2026):
 
@@ -1662,6 +1680,31 @@ niewczytany, „Otwórz Badania →”), `tests/e2e/oczekujacy-wynik-mobile.spec
 (telefon), `tests/e2e/lab-historia-zlecenie-wykonane.spec.mjs` (opis zdejmuje
 wpis z przypomnień). Opis: `docs/LAB_HISTORIA_WYNIKOW_PLAN.md`, decyzja 6.35;
 `docs/ZRODLA_ARTEFAKTOW.md`, „Łatka P-OCZEKUJACE-WYNIKI”.
+
+#### Aktualizacja 6.35 po kontroli zamykania badań (17.12.2026)
+
+Właściciel zatwierdził zmianę domyślnego wyboru przy wejściu przez „Wpisz wynik”.
+Zastępuje ona wcześniejszą regułę zaznaczania przy braku rozpoznanego badania.
+W oknie przypięcia i w pakiecie aplikacja zaznacza zamknięcie tylko wtedy, gdy
+rozpoznany `seriesKey` z oczekującego wpisu występuje wśród zapisywanych wyników.
+Pusty pakiet i nazwa bez potwierdzonego kodu pozostawiają pole niezaznaczone.
+Lekarz zachowuje możliwość samodzielnego wyboru. Podczas zapisu nie można
+już wskazać innego wpisu do zamknięcia. Po zapisie pomiarów aplikacja
+ponownie sprawdza właściciela, identyfikator, tytuł, termin i rodzaj badania.
+Jeżeli wpis się zmienił, wyniki pozostają w kartotece, a aplikacja odsyła do Przypomnień.
+
+Przypadek kontrolny obejmuje fikcyjny wpis „Wynik: Biopsja tarczycy (BACC)”.
+Po przypięciu TSH 2,5 mIU/L bez zaznaczenia pola biopsja nadal czeka. Tak samo
+zachowuje się pakiet Tarczyca z TSH, fT3 i fT4. Wpis rozpoznany jako TSH
+ma pole zaznaczone po wprowadzeniu TSH. Aplikacja nie zmienia oceny klinicznej,
+jednostek ani zakresów. Starsze zamknięcia nie są automatycznie cofane.
+
+Przy przejściu z karty A do „Badań” pacjentki B powłoka może najpierw
+odtworzyć sam wiek. Po zakończeniu weryfikacji dostępu Jednostki lab.
+odświeżają opis i bieżący wynik na podstawie aktualnego kontekstu pacjenta
+tak jak po powrocie do okna. Formularz zachowuje wpis. Test przejścia
+w `oczekujacy-wynik-badania.spec.mjs` sprawdza właścicielkę zlecenia,
+płeć i wiek po wczytaniu karty B.
 
 ### LAB-HISTORIA 6.36 — lista oczekujących wyników przy zapisie wyniku (P-OCZEKUJACE-WYNIKI, etap 2; `lab_pin_result.js`, `vilda_lab_history.js` 1.6.0, `vilda_lab_packages.js` 1.9.0, 2026-11-15)
 

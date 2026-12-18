@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.828';
+const SW_VERSION = '1.1.830';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -1080,6 +1080,7 @@ const CORE_SHELL_URLS = [
   '/vilda_lab_history_tab.js?v=43',
   '/vilda_lab_history_tab.js?v=44',
   '/vilda_lab_history_tab.js?v=45',
+  '/vilda_lab_history_tab.js?v=46',
   '/vilda_lab_result_presentation.js?v=1',
   '/vilda_lab_result_presentation.js?v=2',
   '/vilda_lab_result_presentation.js?v=3',
@@ -2999,6 +3000,7 @@ const CORE_SHELL_URLS = [
   '/vilda_chrome.js?v=444',
   '/vilda_chrome.js?v=445',
   '/vilda_chrome.js?v=446',
+  '/vilda_chrome.js?v=447',
   '/vilda_realtime.js?v=1',
   '/vilda_realtime.js?v=2',
   '/vilda_realtime.js?v=3',
@@ -4557,6 +4559,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_session_bridge.js?v=343',
   '/vilda_session_bridge.js?v=344',
   '/vilda_session_bridge.js?v=345',
+  '/vilda_session_bridge.js?v=346',
   '/vilda_sync.js?v=48',
   '/vilda_sync.js?v=49',
   '/vilda_sync.js?v=50',
@@ -4995,6 +4998,8 @@ const OPTIONAL_ASSETS = [
   '/lab_pin_result.js?v=20',
   '/lab_pin_result.js?v=21',
   '/lab_pin_result.js?v=22',
+  '/lab_pin_result.js?v=23',
+  '/lab_pin_result.js?v=24',
   '/lab_history_strip.js?v=1',
   '/lab_history_strip.js?v=2',
   '/lab_history_strip.js?v=3',
@@ -5027,6 +5032,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_lab_packages.js?v=19',
   '/vilda_lab_packages.js?v=20',
   '/vilda_lab_packages.js?v=21',
+  '/vilda_lab_packages.js?v=22',
   '/klirens.xlsx',
   '/zscore_przyklad_palczewska.xlsx',
   '/zscore_przyklad_olaf.xlsx',

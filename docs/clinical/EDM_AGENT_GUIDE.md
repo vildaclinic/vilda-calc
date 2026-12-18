@@ -243,6 +243,12 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     Pochodne wyniki i nowe wydruki mogą zmienić się po korekcie dnia.
     Zachowaj oryginalne dokumenty. Reguły określa P-TEMPO-DATY w ALGORITHMS.md.
 
+35. **Przypięcie wyniku a zamknięcie badania (17.12.2026).** Właściciel zaakceptował
+    automatyczne zaznaczenie zamknięcia tylko przy rozpoznanym badaniu zgodnym
+    z zapisywanym wynikiem. W innych przypadkach zamknięcie wymaga wyboru lekarza.
+    Zmiana tytułu, badania lub terminu po wyświetleniu wpisu wymaga ponownego
+    sprawdzenia. Sam wynik zachowuje własny zapis.
+
 ## 3. Reguły do brania pod uwagę
 
 Skrót najważniejszych przepisów. „Rozporządzenie” to rozporządzenie MZ w sprawie rodzajów, zakresu i wzorów
