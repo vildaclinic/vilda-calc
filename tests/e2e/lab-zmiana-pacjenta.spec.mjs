@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { shellFrame } from '../support/centile-live-fixture.mjs';
+import { shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { choosePatient, prepareGabinet } from '../support/gabinet-patient-fixture.mjs';
 import { otworzSejf, wybierzBadanie } from '../support/lab-historia-dane.mjs';
@@ -20,11 +20,20 @@ async function panel(page, route) {
   return frame;
 }
 
-test('Gabinet chroni TSH i otwarty formularz do czasu rozstrzygnięcia wyników poprzedniego pacjenta', async ({ page }) => {
+async function openLabForAntoni(page) {
   const { frame, ids } = await prepareGabinet(page);
   await choosePatient(frame, 'Antoni');
   await panel(page, 'start');
   const lab = await panel(page, 'lab');
+  // Fikcyjny plan z Gabinetu wymaga potwierdzenia także w dokumencie Lab.
+  // Kolejne powroty do tej ramki nie odświeżają uprawnień z poziomu testu.
+  await useSavedFixturePlan(lab);
+  await expect.poll(() => lab.evaluate(() => window.VildaSession.getPatient()?.name)).toBe('Fikcyjny Antoni');
+  return { frame, ids, lab };
+}
+
+test('Gabinet chroni TSH i otwarty formularz do czasu rozstrzygnięcia wyników poprzedniego pacjenta', async ({ page }) => {
+  const { frame, ids, lab } = await openLabForAntoni(page);
   await wybierzBadanie(lab, 'tsh', 'TSH');
   await lab.locator('#labMeasProtocol').selectOption('neonatal_dbs_first');
   await lab.locator('#labValue').fill('3,61');
@@ -89,10 +98,7 @@ test('Gabinet chroni TSH i otwarty formularz do czasu rozstrzygnięcia wyników 
 });
 
 test('Po powrocie do Lab można zapisać ten sam wynik, a zmiana strony czeka na zakończenie pakietu', async ({page}) => {
-  const {frame, ids} = await prepareGabinet(page);
-  await choosePatient(frame, 'Antoni');
-  await panel(page, 'start');
-  const lab = await panel(page, 'lab');
+  const { ids, lab } = await openLabForAntoni(page);
   await wybierzBadanie(lab, 'tsh', 'TSH');
   await lab.locator('#labValue').fill('6,13');
   await lab.locator('#labPinResultBtn').click();
@@ -134,10 +140,7 @@ test('Po powrocie do Lab można zapisać ten sam wynik, a zmiana strony czeka na
 });
 
 test('ponowienie Tarczycy po utracie potwierdzenia nie powiela zapisanego TSH', async ({page}) => {
-  const {frame, ids} = await prepareGabinet(page);
-  await choosePatient(frame, 'Antoni');
-  await panel(page, 'start');
-  const lab = await panel(page, 'lab');
+  const { ids, lab } = await openLabForAntoni(page);
   await lab.locator('#labModePackage').click();
   await lab.locator('#labPkgValue-tsh').fill('6,8');
   await lab.locator('#labPkgValue-ft3').fill('6');

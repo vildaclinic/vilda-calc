@@ -38929,6 +38929,25 @@ Nie zmienia się sposób obliczania ani interpretacji wyników. Nie ma migracji 
   wynik do poprawionej wizyty. Pierwszy pakiet Tarczyca po Szybkiej ścieżce zapisuje TSH,
   fT3 i fT4 z dotychczasowym powiązaniem. Wzory, normy i interpretacje pozostają bez zmian.
 
+### Pierwsze otwarcie Jednostek lab. po Szybkiej ścieżce
+
+- Po wyborze „Dodaj wyniki badań” Jednostki lab. przywracają sesję tylko raz,
+  także gdy ramka dopiero pobiera moduł konta. Gdy adapter czeka na sprawdzenie planu
+  i nie udostępnia jeszcze danych pacjenta, pakiet zasłania formularz.
+  Po rozstrzygnięciu ponownie odczytuje pacjenta i sprawdza cel zapisu.
+  Odświeża się też opis pacjenta w pojedynczym badaniu.
+- Przy odnowieniu uprawnień rozpoczęty pakiet pozostaje w pamięci, dopóki
+  zgadzają się identyfikator pacjenta i kontekst sesji. Nie można w tym czasie
+  zmienić jego składu. Otwarty kreator zachowuje szkic. Zapis nadal wymaga
+  potwierdzenia wizyty i działania użytkownika. Nie zmieniono zasad dostępu,
+  danych wzrastania, norm, obliczeń ani interpretacji wyników.
+- Przykład na danych fikcyjnych z `szybka-sciezka-wyniki-badan.spec.mjs`.
+  Po opóźnieniu skryptu konta i weryfikacji podpisanego planu PRO wyniki
+  Zofii (5 lat i 1 miesiąc), TSH 6,8, fT3 6 i fT4 14, trafiają do pierwotnej
+  wizyty bez zmiany jej wersji. Na dwóch pozostałych kartach nie ma wyników.
+  W `podstrony-odnowienie-pro.spec.mjs` odnowienie w ramce Lab zachowuje
+  TSH 2,1. Próba zapisu podczas weryfikacji nie zmienia kart ani notatek.
+
 ### Powrót do wyników w Jednostkach lab. i Klirensie (15.12.2026)
 
 - Powłoka pozwala zostawić rozpoczęte badania w tle. Zmiana pacjenta, otwarcie lub zakończenie

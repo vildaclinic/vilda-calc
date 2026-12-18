@@ -358,7 +358,7 @@ describe('static and lazy native handoff dependencies', () => {
 
   it.each([
     { file: 'vilda_chrome.js', name: 'u', root: 'r', dependency: 'd', load: 'c', property: 'href', ready: 'test' },
-    { file: 'vilda_session_bridge.js', name: 'w', root: 'n', dependency: 'V', load: 'A', property: 'src', ready: 'ready' },
+    { file: 'vilda_session_bridge.js', name: 'w', root: 'n', dependency: 'V', load: 'A', property: 'src', ready: 'ready', loader: 'loadAuthDependencies' },
   ])('requires and loads the helper through the actual $file lazy readiness function', async config => {
     const source = fs.readFileSync(new URL('../../' + config.file, import.meta.url), 'utf8');
     const tree = parse(source, { ecmaVersion: 'latest' });
@@ -374,6 +374,14 @@ describe('static and lazy native handoff dependencies', () => {
     const context = vm.createContext({ [config.root]: globals, [config.load]: load, f: null });
     vm.runInContext('var ' + config.dependency + '=' + source.slice(arrays[0].init.start, arrays[0].init.end)
       + ';\n' + source.slice(functions[0].start, functions[0].end), context);
+    if (config.loader) {
+      // The session bridge shares its in-flight download with frame sync. Keep the
+      // actual dependency chain, stubbing only notification and UI side effects.
+      const loaders = find(tree, node => node.type === 'FunctionDeclaration' && node.id?.name === config.loader);
+      expect(loaders).toHaveLength(1);
+      Object.assign(context, { pendingAuthLoad: null, y: vi.fn(), g: vi.fn() });
+      vm.runInContext(source.slice(loaders[0].start, loaders[0].end), context);
+    }
     const dependencies = context[config.dependency];
     const paths = dependencies.map(entry => entry[config.property].split('?')[0]);
     const helper = dependencies.filter(entry => entry[config.property].startsWith('vilda_ui_intents.js?'));
@@ -383,7 +391,16 @@ describe('static and lazy native handoff dependencies', () => {
     await context[config.name](); expect(load).not.toHaveBeenCalled();
     delete globals.VildaUiIntents;
     expect(helper[0][config.ready]()).toBe(false);
-    await context[config.name]();
+    const loading = context[config.name]();
+    if (config.loader) {
+      expect(context.pendingAuthLoad).toBe(loading);
+      expect(context[config.name]()).toBe(loading);
+    }
+    await loading;
+    if (config.loader) {
+      expect(context.pendingAuthLoad).toBeNull();
+      expect(context.y).toHaveBeenCalledExactlyOnceWith('vilda:auth-loaded');
+    }
     expect(load.mock.calls.map(([entry]) => entry[config.property])).toEqual(dependencies.map(entry => entry[config.property]));
     globals.VildaUiIntents = { version: 1 }; expect(helper[0][config.ready]()).toBe(true);
   });

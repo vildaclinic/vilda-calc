@@ -4704,6 +4704,60 @@ SHA bez zmian) stosują tę samą jedną zmianę do wyroczni w samym teście (`Z
 `tests/unit/gh-edycja-karta.test.mjs` (atrapa monitora) i `tests/e2e/gh-edycja-karta.spec.mjs` (DocPro w powłoce).
 Reguły, przypadki i granice: `docs/clinical/ALGORITHMS.md`, P-GH-EDYCJA-KARTA.
 
+## Jednostki lab. — uruchomienie konta przed pierwszym wejściem z Szybkiej ścieżki
+
+Po kliknięciu „Dodaj wyniki badań” sygnał powłoki mógł dotrzeć do ramki
+z już wczytanym sejfem, zanim pojawił się znacznik skryptu konta.
+Synchronizacja odblokowywała sejf. Drugie przywrócenie przez moduł konta
+zwracało `false` i pojawiał się wybór konta.
+
+Zmiany w publikowanych plikach względem `f1f94a64` można odtworzyć bez minifikacji.
+
+- W `vilda_session_bridge.js` końcową gałąź `f||(f=V.reduce(…)` w `w()`
+  zastępuje `f||loadAuthDependencies()`. Czytelny blok przed `function I()` zachowuje
+  kolejność listy `V` i pamięć zakończonego pobrania `f`. Nowe
+  `VildaSession.getPendingAuthLoad()` zwraca obietnicę tylko w trakcie pobierania.
+  Sam odczyt niczego nie ładuje. Przy sukcesie znacznik znika przed ogłoszeniem
+  `vilda:auth-loaded`, przy błędzie znika razem z `f`.
+- W obsłudze błędu `A(e)` usuwamy wyłącznie nowy znacznik skryptu utworzony
+  przez mostek dla elementu listy `V`. Kolejne jawne `ensureAuthLoaded()` może
+  pobrać skrypt na nowo. Zastane znaczniki i arkusze stylów pozostają na miejscu.
+  Próby FSB8 i FSB9 sprawdzają ponowienie oraz ochronę zastanego skryptu.
+- W `vilda_frame_sync.js` blok `Fs_waitForLoader()` przed `function _()` jest
+  wywoływany między sprawdzeniami `Fs_przywracanie` i `Fs_startTrwa()`.
+  Gdy brakuje `VildaAuthUI`, sygnały czekają na to samo pobieranie.
+  Po jego zakończeniu `_()` sprawdza stan od początku, bez zachowywania klucza
+  ani pacjenta. Wylogowanie, kontrola dostępu, pięciosekundowy limit startu
+  istniejącego modułu i znane ograniczenie FS2 pozostają bez zmian.
+
+Próby FSB5–FSB7 w `tests/unit/frame-sync-jedno-przywrocenie.test.mjs`
+odtwarzają oba sygnały podczas pobierania, wylogowanie i błąd pobrania.
+Wykorzystują rzeczywisty mostek, synchronizację i sejf z danymi fikcyjnymi.
+
+## Jednostki lab. — dane pacjenta po sprawdzeniu planu
+
+Źródłami są czytelne pliki publikowane bez generowania i minifikacji.
+
+- W `przelicznik-jednostek.html`, obok nasłuchu `vilda:patient-context-changed`,
+  po rozstrzygnięciu `vilda:growth-mode-changed` wywołujemy
+  `refreshPatientContext()` dla bieżącego pacjenta zalogowanego użytkownika.
+- W `vilda_lab_packages.js` dołączamy to samo zdarzenie do wywołań `schedule()`.
+  Gdy po starcie konta brakuje jeszcze nazwiska i trwa sprawdzanie planu,
+  `context()` zwraca stan `preparing`. W `refresh()` istniejący wpis pozostaje
+  w pamięci podczas tej przerwy tylko przy zgodności `sameOwner()`.
+  `planPending()` uwzględnia też ostatnią część pobierania modułu konta,
+  zanim powstanie `VildaGrowthMode`. `pausedPackage()` chroni wówczas
+  rozpoczęty wpis przed zmianą składu pakietu, także z otwartego kreatora.
+  Sprawdzenia `visitCurrent()`, uprawnień i właściciela nadal obowiązują.
+- Próby przeglądarkowe w `tests/e2e/szybka-sciezka-wyniki-badan.spec.mjs`
+  i `tests/e2e/podstrony-odnowienie-pro.spec.mjs` używają lokalnie podpisanego
+  fikcyjnego planu. Pierwsza opóźnia kolejno pobranie zależności konta,
+  skryptu sprawdzającego plan i odczyt potrzebnego do tego identyfikatora.
+  Druga opóźnia ten sam odczyt przy odnowieniu z rozpoczętym pakietem.
+- W `tests/unit/lab-pin-pinned-state.test.mjs` sprawdzamy również wznowienie
+  po przekroczeniu pięciu sekund, zmianę pacjenta i zmianę kontekstu sesji
+  oraz zachowanie wpisu i otwartego kreatora przy opóźnionych zdarzeniach.
+
 ## Powłoka i Start — jedno przywrócenie sesji w panelu, nowy ekran startowy po utracie ważności sesji (P-START-PUSTY; `vilda_frame_sync.js` 3 → 4, `vilda_home_gabinet_start.js` 19 → 20, `vilda_home_gabinet.js` 35 → 36, 2026-12-02)
 
 Zgłoszenie z iPhone'a (PWA): po ponownym otwarciu aplikacji i zalogowaniu w powłoce Start pokazywał kafelki „Rozpocznij pracę”, a po przejściu do DocPro i z powrotem był pusty do przeładowania. Zablokowany panel dostawał sygnał tego samego logowania dwa razy (BroadcastChannel `vilda-auth` i zdarzenie `storage` klucza `vilda-auth-ping-v1`) i dwa razy wołał `VildaVault.tryRestoreSession()`. `_a()` w sejfie sprawdza `T()` przed pierwszym `await`, więc oba wywołania kończyły się `He("restore")`, a drugie odblokowanie unieważniało tokeny `captureSyncOperationSession()` pobrane między nimi. Ekran startowy Gabinetu zamontowany w tej chwili po ukryciu panelu sam się kończył, a Gabinet trzymał jego martwy uchwyt.

@@ -118,4 +118,26 @@ test('Pakiet lab. odzyskuje ocenę i edycję po odnowieniu PRO ukrytego Startu b
   expect(await field.evaluate(node => node.isConnected && node === document.activeElement)).toBe(true);
   expect(await visit()).toBe(original);
   expect(await stored()).toEqual(before);
+
+  // Tym razem opóźnienie dotyczy samego Lab. Podczas weryfikacji adapter
+  // nie zwraca nazwiska. Odświeżenie nie może wyzerować rozpoczętego pakietu.
+  await renew(page, lab, async () => {
+    await expect(lab.getByText('Przygotowuję wizytę…', { exact: true })).toBeVisible();
+    await expect(cards).toBeHidden();
+    await expect(lab.locator('#labPkgSelect')).toBeDisabled();
+    await expect(lab.locator('#labPkgNew')).toBeDisabled();
+    await lab.locator('#labPkgNew').dispatchEvent('click');
+    await expect(lab.locator('#labPkgCreatorName')).toBeHidden();
+    await save.dispatchEvent('click');
+    await expect(value).toHaveValue('2,1');
+  });
+  await expect(value).toBeEditable();
+  await expect(cards).toBeVisible();
+  await expect(save).toBeEnabled();
+  await expect(lab.locator('#labPkgSelect')).toBeEnabled();
+  await expect(lab.locator('#labPkgNew')).toBeEnabled();
+  expect(await field.evaluate(node => node.isConnected)).toBe(true);
+  await expect(value).toHaveValue('2,1');
+  expect(await visit()).toBe(original);
+  expect(await stored()).toEqual(before);
 });
