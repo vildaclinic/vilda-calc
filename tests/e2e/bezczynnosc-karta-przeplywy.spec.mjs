@@ -1,5 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { createFictionalVault, renewFictionalPlan, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import {
   SESSION_RECORD, TAB_TEST_OPTIONS, expectNoPatientAfterSignIn, expectShellSignIn, openShellWithPatient, shellDocument, signIn,
   startForm, tabState,
@@ -85,8 +85,6 @@ test('karta odświeżona po terminie sesji: stan roboczy znika przed logowaniem,
   // Zdjęcie opóźnienia czeka na odpowiedzi będące w drodze: żadne wstrzymane żądanie nie zostaje bez odpowiedzi.
   await context.unrouteAll({ behavior: 'wait' });
   await signIn(page);
-  await renewFictionalPlan(page);
-  await useSavedFixturePlan(await shellFrame(page));
   await expectNoPatientAfterSignIn(page, patientId);
 });
 
