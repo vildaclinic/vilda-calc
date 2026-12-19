@@ -613,12 +613,189 @@ async commitReminderForUser(user, change) {PatientClinicalGuard(user);
   return t[PatientRecordHistorySource](user,account,readHead,scan=>e[PatientRecordHistorySource]?.(user,account,readHead,null,scan));
 },peekPatientImportShadowForUser(user,key){return PatientImportCloudShadow(user,key,t,e);},commitPatientImportForUser(user,plan){return PatientImportHybrid(user,plan,t,e);},commitDiagnosisDeleteForUser(user,change){return e.commitDiagnosisDeleteForUser(user,change);},commitRapidVisitForUser(user, change){return e.commitRapidVisitForUser(user, change);},listVisitIdentitiesForUser(user){return e.listVisitIdentitiesForUser(user);},commitVisitTrashForUser(user, change){return t.commitVisitTrashForUser(user, change, () => e.stageVisitTrashForUser(user, change));},listRegistry:function(){return t.listRegistry()},getRegistryEntry:function(n){return t.getRegistryEntry(n)},putRegistryEntry:function(n){return t.putRegistryEntry(n)},updateRegistryEntry:function(n,r){return t.updateRegistryEntry(n,r)},removeRegistryEntry:function(n){return t.removeRegistryEntry(n)},getUserMeta:function(n){return t.getUserMeta(n)},putUserMeta:function(n,r){return t.putUserMeta(n,r)},getSnapshotShadowForUser:Bpc_h.getSnapshotShadowForUser,writeSnapshotShadowsForUser:Bpc_h.writeSnapshotShadowsForUser,listSnapshotShadowKeysForUser:Bpc_h.listSnapshotShadowKeysForUser,deleteUserDatabase:function(n){return t.deleteUserDatabase(PatientClinicalWriteValue(n,n))},listPatientsForUser:function(n){return e.listPatientsForUser(n)},getPatientForUser:function(n,r){return e.getPatientForUser(n,r)},putPatientForUser:function(n,r){return e.putPatientForUser(n,PatientClinicalWriteValue(n,r))},removePatientForUser:function(n,r){return e.removePatientForUser(n,PatientClinicalWriteValue(n,r))},getSnapshotForUser:function(n,r){return e.getSnapshotForUser(n,r)},listSnapshotsForUser:function(n,r){return e.listSnapshotsForUser(n,r)},putSnapshotForUser:function(n,r){return e.putSnapshotForUser(n,PatientClinicalWriteValue(n,r))},removeSnapshotForUser:function(n,r){return e.removeSnapshotForUser(n,PatientClinicalWriteValue(n,r))},listTombstonesForUser:function(n){return e.listTombstonesForUser(n)},putTombstoneForUser:function(n,r){return e.putTombstoneForUser(n,PatientClinicalWriteValue(n,r))},removeTombstoneForUser:function(n,r){return e.removeTombstoneForUser(n,PatientClinicalWriteValue(n,r))},listNotesForUser:function(n){return t.listNotesForUser(n)},getNoteForUser:function(n,r){return t.getNoteForUser(n,r)},commitLibraryNoteForUser(account, session, change) {
   return t.commitLibraryNoteForUser(account, session, change);
-},putNoteForUser:function(n,r){return t.putNoteForUser(n,PatientClinicalWriteValue(n,r))},removeNoteForUser:function(n,r){return t.removeNoteForUser(n,PatientClinicalWriteValue(n,r))},listNoteTombstonesForUser:function(n){return t.listNoteTombstonesForUser(n)},putNoteTombstoneForUser:function(n,r){return t.putNoteTombstoneForUser(n,PatientClinicalWriteValue(n,r))},removeNoteTombstoneForUser:function(n,r){return t.removeNoteTombstoneForUser(n,PatientClinicalWriteValue(n,r))},listPatientNotesForUser:function(n,patientId){return e.listPatientNotesForUser(n,patientId)},getPatientNoteForUser:function(n,r){return e.getPatientNoteForUser(n,r)},putPatientNoteForUser:function(n,r){return e.putPatientNoteForUser(n,PatientClinicalWriteValue(n,r))},commitReminderForUser:function(n,r){if(typeof e.commitReminderForUser!=="function")throw new Error("Brak atomowego zapisu przypomnienia.");return e.commitReminderForUser(n,PatientClinicalWriteValue(n,r))},removePatientNoteForUser:function(n,r){return e.removePatientNoteForUser(n,PatientClinicalWriteValue(n,r))},getPatientNoteTombstoneForUser:function(n,r){return typeof e.getPatientNoteTombstoneForUser=="function"?e.getPatientNoteTombstoneForUser(n,r):Promise.resolve(e.listPatientNoteTombstonesForUser(n)).then(function(o){return(o||[]).find(function(i){return i&&i.id===r})})},listPatientNoteTombstonesForUser:function(n){return e.listPatientNoteTombstonesForUser(n)},putPatientNoteTombstoneForUser:function(n,r){return e.putPatientNoteTombstoneForUser(n,PatientClinicalWriteValue(n,r))},removePatientNoteTombstoneForUser:function(n,r){return e.removePatientNoteTombstoneForUser(n,PatientClinicalWriteValue(n,r))},listPatientListsForUser:function(n){return e.listPatientListsForUser(n)},getPatientListForUser:function(n,r){return e.getPatientListForUser(n,r)},putPatientListForUser:function(n,r){return e.putPatientListForUser(n,PatientClinicalWriteValue(n,r))},removePatientListForUser:function(n,r){return e.removePatientListForUser(n,PatientClinicalWriteValue(n,r))},listPatientListTombstonesForUser:function(n){return e.listPatientListTombstonesForUser(n)},putPatientListTombstoneForUser:function(n,r){return e.putPatientListTombstoneForUser(n,PatientClinicalWriteValue(n,r))},removePatientListTombstoneForUser:function(n,r){return e.removePatientListTombstoneForUser(n,PatientClinicalWriteValue(n,r))},_peek:function(){return{mode:"hybrid",realPeek:t._peek&&t._peek(),memoryPeek:e._peek&&e._peek()}},__vildaHybridAdapter:!0});}const bn="veph:cloud-only:per-user-v1",rr="vilda-cloud-only-session-v1";let ee=!1,Ge=null,Gt=null;const ar=(function(){try{return v.self===v.top}catch{return!1}})(),Ia="vilda-cloud-cache",fe="state",or="vilda-persistent-cloud-cache-v1",In="vilda-cloud-cache-wipe-pending-v1";function On(t){try{if(!v.localStorage)return;t?v.localStorage.setItem(In,"1"):v.localStorage.removeItem(In)}catch(e){}}function Oa(){try{return!!(v.localStorage&&v.localStorage.getItem(In)==="1")}catch{return!1}}function Je(){try{if(typeof v.VILDA_PERSISTENT_CLOUD_CACHE=="boolean")return v.VILDA_PERSISTENT_CLOUD_CACHE;if(v.localStorage){var t=v.localStorage.getItem(or);if(t==="0")return!1;if(t==="1")return!0}}catch(e){}return!1}function sr(){return new Promise(function(t){try{if(!v.indexedDB){t(null);return}const e=v.indexedDB.open(Ia,1);e.onupgradeneeded=function(){try{const n=e.result;n.objectStoreNames.contains(fe)||n.createObjectStore(fe)}catch(n){}},e.onsuccess=function(){t(e.result||null)},e.onerror=function(){t(null)},e.onblocked=function(){t(null)}}catch{t(null)}})}function ir(t,e){return sr().then(function(n){return n?new Promise(function(r){let o=null;try{const a=n.transaction(fe,t),s=a.objectStore(fe),i=e(s);i&&(i.onsuccess=function(){o=i.result}),a.oncomplete=function(){try{n.close()}catch(c){}r(o)},a.onerror=function(){try{n.close()}catch(c){}r(null)},a.onabort=function(){try{n.close()}catch(c){}r(null)}}catch{try{n.close()}catch(s){}r(null)}}):null}).catch(function(){return null})}function cr(t,e){return sr().then(function(n){return n?new Promise(function(r){try{const o=n.transaction(fe,t);e(o.objectStore(fe)),o.oncomplete=function(){try{n.close()}catch(a){}r(!0)},o.onerror=function(){try{n.close()}catch(a){}r(!1)},o.onabort=function(){try{n.close()}catch(a){}r(!1)}}catch{try{n.close()}catch(a){}r(!1)}}):!1}).catch(function(){return!1})}function vn(){return{readState:function(t){return ir("readonly",function(e){return e.get(t)})},writeState:function(t,e){return ir("readwrite",function(n){return n.put(e,t)})},wipe:function(t){return cr("readwrite",function(e){e.delete(t)})},wipeAll:function(){return cr("readwrite",function(t){try{t.clear()}catch(e){}})}}}function va(){On(!0);try{var t=Gt&&typeof Gt.wipeDurable=="function"?Gt.wipeDurable():vn().wipeAll();Promise.resolve(t).then(function(e){e&&On(!1)}).catch(function(){})}catch(e){}}(function(){try{if(!ar||typeof v.localStorage>"u"||!v.localStorage||!Je())return;var e=v.localStorage,n="vilda-boot-ts-v1",r="vilda-boot-guard-v1",o=Date.now(),a=0,s=0;try{a=parseInt(e.getItem(n),10)||0}catch{a=0}try{s=parseInt(e.getItem(r),10)||0}catch{s=0}a&&o-a<8e3?s=s+1:s=0;try{e.setItem(n,String(o))}catch{}if(s>=3){try{e.setItem(or,"0")}catch{}try{e.removeItem(r)}catch{}try{vn().wipeAll()}catch{}}else try{e.setItem(r,String(s))}catch{}}catch(i){}})();function Pn(){if(yt)return!1;if(lt!==Se)return ee&&ur(),!1;if(ee)return!0;const t=$t||I();Ge=t;const e=Je()&&ar?vn():null;if(e&&Oa())try{e.wipeAll().then(function(r){r&&On(!1)}).catch(function(){})}catch(r){PatientClinicalRethrow(r);}const n=Ze({persistKey:bn,durableBackend:e,durableKey:bn+":"+(b||"anon")});Gt=n,te(ba(t,n)),ee=!0;try{v.sessionStorage&&v.sessionStorage.setItem(rr,"1")}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}try{v.VildaPersistence&&typeof v.VildaPersistence.setCloudOnlyMode=="function"&&v.VildaPersistence.setCloudOnlyMode(!0)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}return!0}function ur(){if(ee){Gt&&typeof Gt.detachPersist=="function"&&Gt.detachPersist(),te(Ge||null),Ge=null,ee=!1,Gt=null;try{v.VildaPersistence&&typeof v.VildaPersistence.setCloudOnlyMode=="function"&&v.VildaPersistence.setCloudOnlyMode(!1)}catch{}try{v.sessionStorage&&(v.sessionStorage.removeItem(bn),v.sessionStorage.removeItem(rr))}catch{}}}function Pa(){return ee}async function An(){try{Gt&&Gt.whenHydrated&&await Promise.race([Gt.whenHydrated,new Promise(function(t){v.setTimeout(t,2500)})])}catch(t){}}async function Aa(){try{if(!Je()||lt!==Se||!b)return!1;var t=await I().listPatientsForUser(b);return Array.isArray(t)&&t.length>0}catch{return!1}}let yt=!1;function Pe(t){if(yt=!!t,yt){te(Ze({persistKey:ya}));try{v.sessionStorage&&v.sessionStorage.setItem(gn,"1")}catch{}}else{$t&&typeof $t.detachPersist=="function"&&$t.detachPersist(),te(null);try{v.sessionStorage&&v.sessionStorage.removeItem(gn)}catch{}}try{v.VildaPersistence&&typeof v.VildaPersistence.setEphemeralMode=="function"&&v.VildaPersistence.setEphemeralMode(yt)}catch{}return yt}function ka(){return yt}function Ea(){if(typeof mn=="function")try{const t=mn();if(typeof t=="number"&&isFinite(t)&&t>0)return t}catch{}return Oe}function Na(t){typeof t=="function"&&(mn=t)}function Ae(){try{if(!v.sessionStorage||!B||!b)return;const t=L(),e={v:2,userId:b,label:st,keyB64:t.bytesToBase64(B),savedAtISO:new Date().toISOString(),expiresAtISO:new Date(Date.now()+Ea()).toISOString()};v.sessionStorage.setItem(wn,JSON.stringify(QrContinuitySessionRecord(e)))}catch{}}function Ta(t){if(!T())return!1;const e=Date.now();return!t&&e-Xn<wa?!1:(Xn=e,Ae(),!0)}function ke(){try{v.sessionStorage&&v.sessionStorage.removeItem(wn)}catch{}}async function Qe(t){const e=!!(t&&t.ephemeral)||yt;if(!ot||!B){it=null;return}try{const n=L();if(e||!b){it=new Uint8Array(B);return}const Bmk_u=b,r=await I().getUserMeta(Bmk_u);if(!r){it=new Uint8Array(B);return}const o=r.encryptedSisByMaster;if(o&&typeof o.iv=="string"&&typeof o.data=="string")try{const i=await n.decryptBytes(ot,o.iv,o.data),c=new Uint8Array(i);if(c.length===B.length){it=c;return}}catch{}const a=new Uint8Array(B),s=await n.encryptBytes(ot,a);let Bmk_s=null;if(await Bmk_zmien(Bmk_u,function(Bmk_r){if(!Bmk_r)return null;const x=Bmk_r.encryptedSisByMaster;if(x&&typeof x.iv=="string"&&typeof x.data=="string"&&!Bmk_tenSamSis(Bmk_r,r)){Bmk_s=x;return null}const y=Object.assign({},Bmk_r,{encryptedSisByMaster:{iv:n.bytesToBase64(s.iv),data:n.bytesToBase64(s.data)}});return typeof y.bundleSchemaVersion!="number"&&(y.bundleSchemaVersion=1),y})){it=a;return}if(Bmk_s){const i=await n.decryptBytes(ot,Bmk_s.iv,Bmk_s.data),c=new Uint8Array(i);if(c.length===B.length){it=c;return}}it=null}catch{it=null}}async function _a(){try{if(!v.sessionStorage||T())return!1;const t=v.sessionStorage.getItem(wn);if(!t)return Bkr_startu=Bkr_bezSesji(),!1;const e=JSON.parse(t);if(!e||e.v!==2||typeof e.userId!="string"||typeof e.keyB64!="string"||e.expiresAtISO&&new Date(e.expiresAtISO).getTime()<Date.now())return Bkr_startu=Bkr_wygaslyZapis(e),ke(),Bpt_sprzatnij(),!1;let n=!1;try{n=!!(v.sessionStorage&&v.sessionStorage.getItem(gn))}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}if(n&&Pe(!0),!await I().getUserMeta(e.userId)&&!n)return Bkr_usunietaSesja(e.userId),ke(),Bpt_sprzatnij(),!1;const o=L(),a=o.base64ToBytes(e.keyB64);ot=await o.importMasterKeyFromBytes(a),B=new Uint8Array(a),b=e.userId,st=e.label||(await I().getRegistryEntry(e.userId)||{}).label||qt,Wt=null;try{lt=await pn(e.userId)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);lt=gt}return Pn(),await An(),await Qe({ephemeral:n}),Buk_instalacja(e.userId,a,"user-removed-elsewhere"),QrContinuityRestoreSeed(e,n),await SyncEpochDiscover(),Ae(),He("restore"),!0}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);return ke(),!1}}async function Ee(){if(Bkr_startu){const Bkr_p=Bkr_startu;await Bkr_p;Bkr_startu===Bkr_p&&(Bkr_startu=null)}const t=Buk_lista(await Bkr_lista(await I().listRegistry()));return t.sort(function(e,n){const r=e.lastLoginAtISO||e.createdAtISO||"",o=n.lastLoginAtISO||n.createdAtISO||"";return o>r?1:o<r?-1:0}),t}function T(){return ot!==null}function Ma(){return T()?{userId:b,label:st}:null}async function Ua(){const t=await Ee();let e="no-users";return t.length>0&&(e=T()?"unlocked":"locked"),{state:e,userCount:t.length,currentUser:T()?{userId:b,label:st}:null,lockReason:Wt,idleTimeoutMs:Oe}}/* P-KONTO-BEZ-SERWERA: znacznik konta zalozonego w kreatorze bez synchronizacji (warunek: VildaSyncIntegration.serverContactAllowed). Stawiany przed He(), bo sluchacze onUnlock od razu siegaja po serwer. */function Bsz_oznacz(t,e){try{v.localStorage&&v.localStorage.setItem("vilda-server-deferred-v1:"+t,e)}catch{}}async function Ca(t,e){Ie(t,"Has\u0142o");const n=L(),r=e&&typeof e=="object"?e:{},o=typeof r.iterations=="number"&&r.iterations>0?r.iterations:n.KDF_ITERATIONS;let a=typeof r.label=="string"&&r.label.trim().length?r.label.trim():"";if(!a){const m=await Ee();a=qt+" "+(m.length+1)}const s=ve(),i=n.generateSalt(),c=n.generateSalt(),l=typeof r.recoveryKey=="string"&&n.isValidRecoveryKeyShape(r.recoveryKey)?n.normalizeRecoveryKey(r.recoveryKey):n.generateRecoveryKey(),y=n.generateMasterKeyBytes(),d=await n.deriveKey(t,i,o),p=await n.deriveKeyFromRecoveryKey(l,c,o),w=await n.encryptBytes(d,y),h=await n.encryptBytes(p,y),O=new Date().toISOString(),u={schemaVersion:at,createdAtISO:O,kdfName:n.KDF_NAME,kdfHash:n.KDF_HASH,kdfIterations:o,passwordKdfIterations:o,passwordUpdatedAtISO:O,passwordSalt:n.bytesToBase64(i),recoverySalt:n.bytesToBase64(c),encryptedMasterByPassword:{iv:n.bytesToBase64(w.iv),data:n.bytesToBase64(w.data)},encryptedMasterByRecovery:{iv:n.bytesToBase64(h.iv),data:n.bytesToBase64(h.data)}},f=be(r.storageMode);
+},putNoteForUser:function(n,r){return t.putNoteForUser(n,PatientClinicalWriteValue(n,r))},removeNoteForUser:function(n,r){return t.removeNoteForUser(n,PatientClinicalWriteValue(n,r))},listNoteTombstonesForUser:function(n){return t.listNoteTombstonesForUser(n)},putNoteTombstoneForUser:function(n,r){return t.putNoteTombstoneForUser(n,PatientClinicalWriteValue(n,r))},removeNoteTombstoneForUser:function(n,r){return t.removeNoteTombstoneForUser(n,PatientClinicalWriteValue(n,r))},listPatientNotesForUser:function(n,patientId){return e.listPatientNotesForUser(n,patientId)},getPatientNoteForUser:function(n,r){return e.getPatientNoteForUser(n,r)},putPatientNoteForUser:function(n,r){return e.putPatientNoteForUser(n,PatientClinicalWriteValue(n,r))},commitReminderForUser:function(n,r){if(typeof e.commitReminderForUser!=="function")throw new Error("Brak atomowego zapisu przypomnienia.");return e.commitReminderForUser(n,PatientClinicalWriteValue(n,r))},removePatientNoteForUser:function(n,r){return e.removePatientNoteForUser(n,PatientClinicalWriteValue(n,r))},getPatientNoteTombstoneForUser:function(n,r){return typeof e.getPatientNoteTombstoneForUser=="function"?e.getPatientNoteTombstoneForUser(n,r):Promise.resolve(e.listPatientNoteTombstonesForUser(n)).then(function(o){return(o||[]).find(function(i){return i&&i.id===r})})},listPatientNoteTombstonesForUser:function(n){return e.listPatientNoteTombstonesForUser(n)},putPatientNoteTombstoneForUser:function(n,r){return e.putPatientNoteTombstoneForUser(n,PatientClinicalWriteValue(n,r))},removePatientNoteTombstoneForUser:function(n,r){return e.removePatientNoteTombstoneForUser(n,PatientClinicalWriteValue(n,r))},listPatientListsForUser:function(n){return e.listPatientListsForUser(n)},getPatientListForUser:function(n,r){return e.getPatientListForUser(n,r)},putPatientListForUser:function(n,r){return e.putPatientListForUser(n,PatientClinicalWriteValue(n,r))},removePatientListForUser:function(n,r){return e.removePatientListForUser(n,PatientClinicalWriteValue(n,r))},listPatientListTombstonesForUser:function(n){return e.listPatientListTombstonesForUser(n)},putPatientListTombstoneForUser:function(n,r){return e.putPatientListTombstoneForUser(n,PatientClinicalWriteValue(n,r))},removePatientListTombstoneForUser:function(n,r){return e.removePatientListTombstoneForUser(n,PatientClinicalWriteValue(n,r))},_peek:function(){return{mode:"hybrid",realPeek:t._peek&&t._peek(),memoryPeek:e._peek&&e._peek()}},__vildaHybridAdapter:!0});}const bn="veph:cloud-only:per-user-v1",rr="vilda-cloud-only-session-v1";let ee=!1,Ge=null,Gt=null;const ar=(function(){try{return v.self===v.top}catch{return!1}})(),Ia="vilda-cloud-cache",fe="state",or="vilda-persistent-cloud-cache-v1",In="vilda-cloud-cache-wipe-pending-v1";function On(t){try{if(!v.localStorage)return;t?v.localStorage.setItem(In,"1"):v.localStorage.removeItem(In)}catch(e){}}function Oa(){try{return!!(v.localStorage&&v.localStorage.getItem(In)==="1")}catch{return!1}}function Je(){try{if(typeof v.VILDA_PERSISTENT_CLOUD_CACHE=="boolean")return v.VILDA_PERSISTENT_CLOUD_CACHE;if(v.localStorage){var t=v.localStorage.getItem(or);if(t==="0")return!1;if(t==="1")return!0}}catch(e){}return!1}function sr(){return new Promise(function(t){try{if(!v.indexedDB){t(null);return}const e=v.indexedDB.open(Ia,1);e.onupgradeneeded=function(){try{const n=e.result;n.objectStoreNames.contains(fe)||n.createObjectStore(fe)}catch(n){}},e.onsuccess=function(){t(e.result||null)},e.onerror=function(){t(null)},e.onblocked=function(){t(null)}}catch{t(null)}})}function ir(t,e){return sr().then(function(n){return n?new Promise(function(r){let o=null;try{const a=n.transaction(fe,t),s=a.objectStore(fe),i=e(s);i&&(i.onsuccess=function(){o=i.result}),a.oncomplete=function(){try{n.close()}catch(c){}r(o)},a.onerror=function(){try{n.close()}catch(c){}r(null)},a.onabort=function(){try{n.close()}catch(c){}r(null)}}catch{try{n.close()}catch(s){}r(null)}}):null}).catch(function(){return null})}function cr(t,e){return sr().then(function(n){return n?new Promise(function(r){try{const o=n.transaction(fe,t);e(o.objectStore(fe)),o.oncomplete=function(){try{n.close()}catch(a){}r(!0)},o.onerror=function(){try{n.close()}catch(a){}r(!1)},o.onabort=function(){try{n.close()}catch(a){}r(!1)}}catch{try{n.close()}catch(a){}r(!1)}}):!1}).catch(function(){return!1})}function vn(){return{readState:function(t){return ir("readonly",function(e){return e.get(t)})},writeState:function(t,e){return ir("readwrite",function(n){return n.put(e,t)})},wipe:function(t){return cr("readwrite",function(e){e.delete(t)})},wipeAll:function(){return cr("readwrite",function(t){try{t.clear()}catch(e){}})}}}function va(){On(!0);try{var t=Gt&&typeof Gt.wipeDurable=="function"?Gt.wipeDurable():vn().wipeAll();Promise.resolve(t).then(function(e){e&&On(!1)}).catch(function(){})}catch(e){}}(function(){try{if(!ar||typeof v.localStorage>"u"||!v.localStorage||!Je())return;var e=v.localStorage,n="vilda-boot-ts-v1",r="vilda-boot-guard-v1",o=Date.now(),a=0,s=0;try{a=parseInt(e.getItem(n),10)||0}catch{a=0}try{s=parseInt(e.getItem(r),10)||0}catch{s=0}a&&o-a<8e3?s=s+1:s=0;try{e.setItem(n,String(o))}catch{}if(s>=3){try{e.setItem(or,"0")}catch{}try{e.removeItem(r)}catch{}try{vn().wipeAll()}catch{}}else try{e.setItem(r,String(s))}catch{}}catch(i){}})();function Pn(){if(yt)return!1;if(lt!==Se)return ee&&ur(),!1;if(ee)return!0;const t=$t||I();Ge=t;const e=Je()&&ar?vn():null;if(e&&Oa())try{e.wipeAll().then(function(r){r&&On(!1)}).catch(function(){})}catch(r){PatientClinicalRethrow(r);}const n=Ze({persistKey:bn,durableBackend:e,durableKey:bn+":"+(b||"anon")});Gt=n,te(ba(t,n)),ee=!0;try{v.sessionStorage&&v.sessionStorage.setItem(rr,"1")}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}try{v.VildaPersistence&&typeof v.VildaPersistence.setCloudOnlyMode=="function"&&v.VildaPersistence.setCloudOnlyMode(!0)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}return!0}function ur(){if(ee){Gt&&typeof Gt.detachPersist=="function"&&Gt.detachPersist(),te(Ge||null),Ge=null,ee=!1,Gt=null;try{v.VildaPersistence&&typeof v.VildaPersistence.setCloudOnlyMode=="function"&&v.VildaPersistence.setCloudOnlyMode(!1)}catch{}try{v.sessionStorage&&(v.sessionStorage.removeItem(bn),v.sessionStorage.removeItem(rr))}catch{}}}function Pa(){return ee}async function An(){try{Gt&&Gt.whenHydrated&&await Promise.race([Gt.whenHydrated,new Promise(function(t){v.setTimeout(t,2500)})])}catch(t){}}async function Aa(){try{if(!Je()||lt!==Se||!b)return!1;var t=await I().listPatientsForUser(b);return Array.isArray(t)&&t.length>0}catch{return!1}}let yt=!1;function Pe(t){if(yt=!!t,yt){te(Ze({persistKey:ya}));try{v.sessionStorage&&v.sessionStorage.setItem(gn,"1")}catch{}}else{$t&&typeof $t.detachPersist=="function"&&$t.detachPersist(),te(null);try{v.sessionStorage&&v.sessionStorage.removeItem(gn)}catch{}}try{v.VildaPersistence&&typeof v.VildaPersistence.setEphemeralMode=="function"&&v.VildaPersistence.setEphemeralMode(yt)}catch{}return yt}function ka(){return yt}function Ea(){if(typeof mn=="function")try{const t=mn();if(typeof t=="number"&&isFinite(t)&&t>0)return t}catch{}return Oe}function Na(t){typeof t=="function"&&(mn=t)}
+// Jedno logowanie zachowuje to samo oznaczenie przy odświeżaniu i w panelach.
+// Starsze sesje v2 bez loginId działają do następnego logowania.
+let activeLoginId = null;
+function Ae(previous) {
+  try {
+    if (!v.sessionStorage || !B || !b) return false;
+    const record = {
+      v: 2, userId: b, label: st, keyB64: L().bytesToBase64(B),
+      loginId: previous ? previous.loginId : ne(),
+      savedAtISO: new Date().toISOString(), expiresAtISO: new Date(Date.now()+Ea()).toISOString()
+    };
+    v.sessionStorage.setItem(wn,JSON.stringify(QrContinuitySessionRecord(record)));
+    activeLoginId = record.loginId;
+    return true;
+  } catch { return false; }
+}
+function Ta(force) {
+  if (!T() || activeLoginId === null) return false;
+  const now = Date.now();
+  if (!force && now-Xn < wa) return false;
+  try {
+    const record = JSON.parse(v.sessionStorage.getItem(wn));
+    if (record?.v !== 2 || record.loginId !== activeLoginId || record.userId !== b ||
+        record.keyB64 !== L().bytesToBase64(B) || !!v.sessionStorage.getItem(gn) !== yt) return false;
+    if (!Ae(record)) return false;
+    Xn = now;
+    return true;
+  } catch { return false; }
+}
+function ke(){try{v.sessionStorage&&v.sessionStorage.removeItem(wn)}catch{}}
+async function Qe(options) {
+  const ephemeral = !!options?.ephemeral || yt;
+  const current = options?.current || (() => true);
+  if (!ot || !B) { it = null; return; }
+  try {
+    const crypto = L();
+    if (ephemeral || !b) { it = new Uint8Array(B); return; }
+    const uid = b, meta = await I().getUserMeta(uid);
+    if (!current()) return;
+    if (!meta) { it = new Uint8Array(B); return; }
+    const stored = meta.encryptedSisByMaster;
+    if (stored && typeof stored.iv === 'string' && typeof stored.data === 'string') {
+      try {
+        const clear = new Uint8Array(await crypto.decryptBytes(ot,stored.iv,stored.data));
+        if (!current()) { Zt(clear); return; }
+        if (clear.length === B.length) { it = clear; return; }
+      } catch { /* Older records can require initialization below. */ }
+    }
+    if (!current()) return;
+    const seed = new Uint8Array(B), encrypted = await crypto.encryptBytes(ot,seed);
+    if (!current()) { Zt(seed); return; }
+    let concurrent = null;
+    const written = await Bmk_zmien(uid,function (fresh) {
+      if (!fresh || !current()) return null;
+      const other = fresh.encryptedSisByMaster;
+      if (other && typeof other.iv === 'string' && typeof other.data === 'string' && !Bmk_tenSamSis(fresh,meta)) {
+        concurrent = other;
+        return null;
+      }
+      const updated = Object.assign({},fresh,{encryptedSisByMaster:{
+        iv:crypto.bytesToBase64(encrypted.iv),data:crypto.bytesToBase64(encrypted.data)
+      }});
+      if (typeof updated.bundleSchemaVersion !== 'number') updated.bundleSchemaVersion = 1;
+      return updated;
+    });
+    if (!current()) { Zt(seed); return; }
+    if (written) { it = seed; return; }
+    Zt(seed);
+    if (concurrent) {
+      const clear = new Uint8Array(await crypto.decryptBytes(ot,concurrent.iv,concurrent.data));
+      if (!current()) { Zt(clear); return; }
+      if (clear.length === B.length) { it = clear; return; }
+    }
+    it = null;
+  } catch { if (current()) it = null; }
+}
+// Restore owns only its original tab login. A sibling may extend its lifetime.
+function restoreOwnsSession(record, ephemeral) {
+  try {
+    const saved = JSON.parse(v.sessionStorage.getItem(wn));
+    return saved?.v === 2 && saved.userId === record.userId && saved.keyB64 === record.keyB64 &&
+      saved.loginId === record.loginId && saved.qrIdentityVersion === record.qrIdentityVersion &&
+      saved.qrSyncIdentityB64 === record.qrSyncIdentityB64 && !!v.sessionStorage.getItem(gn) === ephemeral &&
+      (!saved.expiresAtISO || new Date(saved.expiresAtISO).getTime() >= Date.now());
+  } catch { return false; }
+}
+// Discard only the unfinished local restore. A normal lock also clears shared
+// work and storage, which may already belong to a newer login.
+function discardLocalRestore() {
+  Dn(); Hn(); Zt(B); Zt(it);
+  ot = B = it = b = st = activeLoginId = null;
+  lt = gt;
+  if (ee) {
+    Gt?.detachPersist?.();
+    te(Ge || null);
+    Gt = Ge = null;
+    ee = false;
+  }
+  if (yt) {
+    $t?.detachPersist?.();
+    te(null);
+    yt = false;
+  }
+}
+async function _a() {
+  let raw, record, ephemeral, bytes, installed = null, completed = false;
+  const current = () => ot === installed && restoreOwnsSession(record, ephemeral);
+  try {
+    if (!v.sessionStorage || T()) return false;
+    raw = v.sessionStorage.getItem(wn);
+    if (!raw) { Bkr_startu = Bkr_bezSesji(); return false; }
+    record = JSON.parse(raw);
+    if (record?.v !== 2 || typeof record.userId !== 'string' || typeof record.keyB64 !== 'string' ||
+        (record.expiresAtISO && !(new Date(record.expiresAtISO).getTime() >= Date.now()))) {
+      Bkr_startu = Bkr_wygaslyZapis(record);
+      ke(); Bpt_sprzatnij();
+      return false;
+    }
+    const uid = record.userId;
+    ephemeral = !!v.sessionStorage.getItem(gn);
+    const meta = ephemeral ? null : await I().getUserMeta(uid);
+    if (!current()) return false;
+    if (!meta && !ephemeral) {
+      Bkr_usunietaSesja(uid); ke(); Bpt_sprzatnij();
+      return false;
+    }
+    const crypto = L();
+    bytes = crypto.base64ToBytes(record.keyB64);
+    const key = await crypto.importMasterKeyFromBytes(bytes);
+    if (Buk_usuniete.has(uid) && !T()) {
+      if (current()) ke();
+      if (!v.sessionStorage.getItem(wn)) {
+        Bkr_zapiszKarte(uid);
+        Wt = 'user-removed-elsewhere';
+        ga(Wt);
+      }
+      return false;
+    }
+    if (!current()) return false;
+    const label = record.label || (!ephemeral && (await I().getRegistryEntry(uid))?.label) || qt;
+    if (!current()) return false;
+    if (ephemeral) Pe(true);
+    installed = ot = key;
+    B = new Uint8Array(bytes);
+    b = uid; st = label; Wt = null;
+    const mode = await pn(uid);
+    if (!current()) return false;
+    lt = mode;
+    Pn();
+    await An();
+    if (!current()) return false;
+    await Qe({ephemeral, current});
+    if (!current()) return false;
+    Buk_instalacja(uid,bytes,'user-removed-elsewhere');
+    QrContinuityRestoreSeed(record,ephemeral);
+    await SyncEpochDiscover();
+    if (!current()) return false;
+    activeLoginId = record.loginId;
+    Ae(record);
+    completed = true;
+    He('restore');
+    return true;
+  } catch (error) {
+    PatientClinicalRethrow(error);
+    try {
+      if (raw && ot === installed && v.sessionStorage.getItem(wn) === raw) ke();
+    } catch { /* storage unavailable */ }
+    return false;
+  } finally {
+    Zt(bytes);
+    if (!completed && ot === installed) {
+      if (installed) discardLocalRestore();
+      v.VildaPersistence?.refreshSessionModes?.();
+    }
+  }
+}
+async function Ee(){if(Bkr_startu){const Bkr_p=Bkr_startu;await Bkr_p;Bkr_startu===Bkr_p&&(Bkr_startu=null)}const t=Buk_lista(await Bkr_lista(await I().listRegistry()));return t.sort(function(e,n){const r=e.lastLoginAtISO||e.createdAtISO||"",o=n.lastLoginAtISO||n.createdAtISO||"";return o>r?1:o<r?-1:0}),t}function T(){return ot!==null}function Ma(){return T()?{userId:b,label:st}:null}async function Ua(){const t=await Ee();let e="no-users";return t.length>0&&(e=T()?"unlocked":"locked"),{state:e,userCount:t.length,currentUser:T()?{userId:b,label:st}:null,lockReason:Wt,idleTimeoutMs:Oe}}/* P-KONTO-BEZ-SERWERA: znacznik konta zalozonego w kreatorze bez synchronizacji (warunek: VildaSyncIntegration.serverContactAllowed). Stawiany przed He(), bo sluchacze onUnlock od razu siegaja po serwer. */function Bsz_oznacz(t,e){try{v.localStorage&&v.localStorage.setItem("vilda-server-deferred-v1:"+t,e)}catch{}}async function Ca(t,e){Ie(t,"Has\u0142o");const n=L(),r=e&&typeof e=="object"?e:{},o=typeof r.iterations=="number"&&r.iterations>0?r.iterations:n.KDF_ITERATIONS;let a=typeof r.label=="string"&&r.label.trim().length?r.label.trim():"";if(!a){const m=await Ee();a=qt+" "+(m.length+1)}const s=ve(),i=n.generateSalt(),c=n.generateSalt(),l=typeof r.recoveryKey=="string"&&n.isValidRecoveryKeyShape(r.recoveryKey)?n.normalizeRecoveryKey(r.recoveryKey):n.generateRecoveryKey(),y=n.generateMasterKeyBytes(),d=await n.deriveKey(t,i,o),p=await n.deriveKeyFromRecoveryKey(l,c,o),w=await n.encryptBytes(d,y),h=await n.encryptBytes(p,y),O=new Date().toISOString(),u={schemaVersion:at,createdAtISO:O,kdfName:n.KDF_NAME,kdfHash:n.KDF_HASH,kdfIterations:o,passwordKdfIterations:o,passwordUpdatedAtISO:O,passwordSalt:n.bytesToBase64(i),recoverySalt:n.bytesToBase64(c),encryptedMasterByPassword:{iv:n.bytesToBase64(w.iv),data:n.bytesToBase64(w.data)},encryptedMasterByRecovery:{iv:n.bytesToBase64(h.iv),data:n.bytesToBase64(h.data)}},f=be(r.storageMode);
 if(f===Se){
   const billing=await n.deriveSyncMaterialFromBundle({dek:y,sis:y});
   if(await v.VildaProAccess?.ensureEntitled?.(billing.slotId)!==true)throw newCloudModeError();
 }
-return await I().putUserMeta(s,u),await I().putRegistryEntry({userId:s,label:a,storageMode:f,createdAtISO:O,lastLoginAtISO:O,passkeyCount:0}),r.deferServerContact===!0&&Bsz_oznacz(s,O),ot=await n.importMasterKeyFromBytes(y),B=new Uint8Array(y),b=s,st=a,Wt=null,lt=f,Pn(),await An(),Zt(y),await Qe(),Ae(),He(),{userId:s,label:a,recoveryKey:l,iterations:o,storageMode:f}}async function Ut(t,e,n){PatientCheckpointCancelChanged(true);ot=await L().importMasterKeyFromBytes(t),B=new Uint8Array(t),b=e,st=n,Wt=null,Zt(t);try{lt=await pn(e)}catch{lt=gt}Pn(),await An(),await Qe(),Buk_instalacja(e,t,"user-removed"),await SyncEpochDiscover(),Ae(),He()}async function Fa(t,e){const n=L();if(typeof t!="string"||!t.length)throw new Error("Nieprawid\u0142owy userId.");tr(t);const r=await I().getUserMeta(t);if(!r)throw new Error("U\u017Cytkownik nie istnieje.");const o=await n.deriveKey(e,r.passwordSalt,Gc2(r));let a;try{a=await n.decryptBytes(o,r.encryptedMasterByPassword.iv,r.encryptedMasterByPassword.data)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);throw er(t),new Error("Nieprawid\u0142owe has\u0142o. Sprawd\u017A, czy Caps Lock nie jest w\u0142\u0105czony.")}const s=await I().getRegistryEntry(t),i=s&&s.label||qt;await Ut(a,t,i),await I().updateRegistryEntry(t,{lastLoginAtISO:new Date().toISOString()}),nr(t);const c=Ke(e);return{userId:t,label:i,needsPasswordReset:!c.ok,passwordPolicy:c.ok?null:c}}async function ja(t,e){const n=L();if(typeof t!="string"||!t.length)throw new Error("Nieprawid\u0142owy userId.");if(!n.isValidRecoveryKeyShape(e))throw new Error("Klucz odzyskiwania ma nieprawid\u0142owy format. Powinien wygl\u0105da\u0107 jak: XXXX-XXXX-XXXX-XXXX-XXXX-XXXX.");tr(t);const r=await I().getUserMeta(t);if(!r)throw new Error("U\u017Cytkownik nie istnieje.");const o=await n.deriveKeyFromRecoveryKey(e,r.recoverySalt,r.kdfIterations);let a;try{a=await n.decryptBytes(o,r.encryptedMasterByRecovery.iv,r.encryptedMasterByRecovery.data)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);throw er(t),new Error("Ten klucz odzyskiwania nie pasuje do wybranego konta.")}const s=await I().getRegistryEntry(t),i=s&&s.label||qt;return await Ut(a,t,i),await I().updateRegistryEntry(t,{lastLoginAtISO:new Date().toISOString()}),nr(t),{userId:t,label:i}}function kn(t){const Bkr_u=b;if(yt&&Bkr_u&&v.VildaSyncEpoch) v.VildaSyncEpoch.forgetEphemeralUser(Bkr_u);t==="user-removed-elsewhere"&&Bkr_u&&Bkr_zapiszKarte(Bkr_u);PatientCheckpointCancelChanged(true);try{Bpc_wyczysc()}catch{}Dn(),Zt(B),B=null,it&&(Zt(it),it=null),ot=null,b=null,st=null,Wt=t||"manual",lt=gt,Hn(),t==="user-removed"&&Bkr_cudzaSesja(Bkr_u)||ke();try{yt&&Pe(!1)}catch{}try{ee&&Wt!=="idle"&&va()}catch(e){}try{ur()}catch{}ga(Wt)}
+return await I().putUserMeta(s,u),await I().putRegistryEntry({userId:s,label:a,storageMode:f,createdAtISO:O,lastLoginAtISO:O,passkeyCount:0}),r.deferServerContact===!0&&Bsz_oznacz(s,O),ot=await n.importMasterKeyFromBytes(y),B=new Uint8Array(y),b=s,st=a,Wt=null,lt=f,Pn(),await An(),Zt(y),await Qe(),Ae(),He(),{userId:s,label:a,recoveryKey:l,iterations:o,storageMode:f}}async function Ut(t,e,n){PatientCheckpointCancelChanged(true);ot=await L().importMasterKeyFromBytes(t),B=new Uint8Array(t),b=e,st=n,Wt=null,Zt(t);try{lt=await pn(e)}catch{lt=gt}Pn(),await An(),await Qe(),Buk_instalacja(e,t,"user-removed"),await SyncEpochDiscover(),Ae(),He()}async function Fa(t,e){const n=L();if(typeof t!="string"||!t.length)throw new Error("Nieprawid\u0142owy userId.");tr(t);const r=await I().getUserMeta(t);if(!r)throw new Error("U\u017Cytkownik nie istnieje.");const o=await n.deriveKey(e,r.passwordSalt,Gc2(r));let a;try{a=await n.decryptBytes(o,r.encryptedMasterByPassword.iv,r.encryptedMasterByPassword.data)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);throw er(t),new Error("Nieprawid\u0142owe has\u0142o. Sprawd\u017A, czy Caps Lock nie jest w\u0142\u0105czony.")}const s=await I().getRegistryEntry(t),i=s&&s.label||qt;await Ut(a,t,i),await I().updateRegistryEntry(t,{lastLoginAtISO:new Date().toISOString()}),nr(t);const c=Ke(e);return{userId:t,label:i,needsPasswordReset:!c.ok,passwordPolicy:c.ok?null:c}}async function ja(t,e){const n=L();if(typeof t!="string"||!t.length)throw new Error("Nieprawid\u0142owy userId.");if(!n.isValidRecoveryKeyShape(e))throw new Error("Klucz odzyskiwania ma nieprawid\u0142owy format. Powinien wygl\u0105da\u0107 jak: XXXX-XXXX-XXXX-XXXX-XXXX-XXXX.");tr(t);const r=await I().getUserMeta(t);if(!r)throw new Error("U\u017Cytkownik nie istnieje.");const o=await n.deriveKeyFromRecoveryKey(e,r.recoverySalt,r.kdfIterations);let a;try{a=await n.decryptBytes(o,r.encryptedMasterByRecovery.iv,r.encryptedMasterByRecovery.data)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);throw er(t),new Error("Ten klucz odzyskiwania nie pasuje do wybranego konta.")}const s=await I().getRegistryEntry(t),i=s&&s.label||qt;return await Ut(a,t,i),await I().updateRegistryEntry(t,{lastLoginAtISO:new Date().toISOString()}),nr(t),{userId:t,label:i}}function kn(t){activeLoginId=null;const Bkr_u=b;if(yt&&Bkr_u&&v.VildaSyncEpoch) v.VildaSyncEpoch.forgetEphemeralUser(Bkr_u);t==="user-removed-elsewhere"&&Bkr_u&&Bkr_zapiszKarte(Bkr_u);PatientCheckpointCancelChanged(true);try{Bpc_wyczysc()}catch{}Dn(),Zt(B),B=null,it&&(Zt(it),it=null),ot=null,b=null,st=null,Wt=t||"manual",lt=gt,Hn(),t==="user-removed"&&Bkr_cudzaSesja(Bkr_u)||ke();try{yt&&Pe(!1)}catch{}try{ee&&Wt!=="idle"&&va()}catch(e){}try{ur()}catch{}ga(Wt)}
 // A confirmation belongs to one account operation in this unlocked session. Only the opaque handle leaves the vault.
 const AccountCredentialProofs = new WeakMap();
 const AccountCredentialWrites = new WeakMap();
