@@ -127,3 +127,36 @@ test.describe('P-RAPORT rata T3 — obniżenie pozycji wzrostu na siatce', () =>
     expect(r.hl.title).toMatch(/^Od pomiaru z wieku 4 lat pozycja wzrostu na siatce obniżyła się z 50\. na 1[12]\. centyl/);
   });
 });
+
+for (const [kierunek, dane, odznaka] of [
+  ['w dół', D8, 'Obniżenie pozycji na siatce'],
+  ['w górę', { age: 7, months: 0, sex: 'F', w: 24, hc: 90, historia: [{ age: 3, months: 6, hc: 50, w: 15 }] }, 'Przesunięcie w górę siatki'],
+]) {
+  test(`Raport bez wyliczonego tempa nadal ocenia przesunięcie ${kierunek} z pomiarów wizyty`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await otworz(page);
+    const wynik = await model(page, dane);
+    const bezTempa = await page.evaluate(() => {
+      // Brak wyniku tempa nie oznacza braku historii wzrostu.
+      const daneWzrostu = window.advancedGrowthData;
+      try {
+        window.advancedGrowthData = { ...daneWzrostu, tempo: null };
+        return window.patientReportBuildModel().headline;
+      } finally {
+        window.advancedGrowthData = daneWzrostu;
+      }
+    });
+    expect(bezTempa).toMatchObject({ badge: odznaka, tone: 'warn' });
+    expect(wynik.hl.badge).toBe(odznaka);
+    expect(bezTempa.title).toBe(wynik.hl.title);
+  });
+}
+
+test('Kolejny raport bez historii nie przejmuje informacji o spadku', async ({ page }) => {
+  await otworz(page);
+  expect((await model(page, D8)).hl.badge).toBe('Obniżenie pozycji na siatce');
+  const kolejny = await model(page, { age: 7, months: 0, sex: 'M', w: 23, hc: 50 });
+  expect(kolejny.rf).toBeNull();
+  expect(kolejny.hl.badge).toBe('Prawidłowe');
+  expect(kolejny.hl.title).not.toContain('obniżyła się');
+});

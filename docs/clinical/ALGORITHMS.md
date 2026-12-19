@@ -41036,6 +41036,33 @@ raporcie).
 
 ## Obniżenie pozycji wzrostu na siatce: baza flagi od 36 mies. i fakt w „Raporcie po wizycie” (P-RAPORT rata T3, SW 1.1.68, 2026-09-24)
 
+### Przywrócenie oceny w nagłówku T2 i T3 (19.12.2026)
+
+Właściciel zaakceptował przywrócenie obu kierunków oceny w raporcie po wizycie.
+Od #1363 odwołanie do wyniku tempa poza zakresem zmiennej przerywało analizę
+pozycji na siatce. Nagłówek mógł wtedy pokazać „Prawidłowe”. Teraz obie
+części nagłówka korzystają z wyniku tempa z tej samej wizyty. Jeżeli go
+brakuje, silnik otrzymuje jawne `null` zgodnie z P-TEMPO-DATY (18.12.2026).
+Pozycję ocenia oddzielnie z aktualnych pomiarów, wieku oraz źródła raportu.
+
+Pozostają reguły pediatryczne T2 (23.09.2026, m.in. Hannema i Sävendahl 2016,
+doi:10.1159/000443685) i T3 (24.09.2026, m.in. Grote i wsp. 2008,
+doi:10.1186/1471-2431-8-21). Pełne piśmiennictwo, ograniczenia wieku, tej samej
+siatki, odstępu i kontekstu klinicznego podano w obu sekcjach. Zachowano
+progi ΔhSDS, pierwszeństwo komunikatów i ograniczenie do serii kończącej się
+bieżącym pomiarem. Zmienia się ocena widoczna w nowo tworzonym raporcie.
+Zapis wizyty i wcześniej utworzone dokumenty pozostają bez zmian.
+
+Próby syntetyczne w `tests/e2e/raport-wizyta-rata-t3.spec.mjs` używają
+produkcyjnego `patientReportBuildModel()`, także bez obliczonego tempa.
+
+- Dziewczynka, 4 lata 103,7 cm, 6 lat 116 cm, 8 lat 122,7 cm i 24 kg
+  (OLAF, ΔhSDS −1,17) → „Obniżenie pozycji na siatce”.
+- Dziewczynka, 3 lata 6 mies. 100,1 cm, 7 lat 129,6 cm i 24 kg
+  (OLAF) → „Przesunięcie w górę siatki”.
+- Kolejny raport bez historii → brak przeniesionej informacji o spadku.
+
+
 **Zgłoszenie (odłożone z raty T2).** Flaga pozycyjna wzrostu w dół (GROWTH-TRAJ, PR #64: ΔhSDS ≤ −1,0 od pierwszego pomiaru
 ≥ 24 mies.) nie miała limitu czasu ani warunku tej samej siatki. Zasilała czerwony baner kart („wskazana konsultacja
 endokrynologiczna”), panel trajektorii, epikryzę i Kartę pacjenta, ale nie trafiała do dokumentu dla rodzica. Sonda na
