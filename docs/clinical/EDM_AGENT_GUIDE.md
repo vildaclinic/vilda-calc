@@ -254,6 +254,11 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     według dotychczasowych reguł T2 i T3. Ponowne wygenerowanie raportu może
     zmienić jego treść. Zachowaj wcześniejsze dokumenty i zapisane pomiary.
 
+37. **Sesja w panelach (19.12.2026).** Właściciel zaakceptował objęcie
+    wylogowaniem również paneli, które jeszcze się otwierają. Zakończenie
+    poprzedniego logowania ma pozostawić bieżące konto i jego stan roboczy
+    bez zmian. Zachowaj zasady bezczynności, historię pacjentów i treść EDM.
+
 ## 3. Reguły do brania pod uwagę
 
 Skrót najważniejszych przepisów. „Rozporządzenie” to rozporządzenie MZ w sprawie rodzajów, zakresu i wzorów

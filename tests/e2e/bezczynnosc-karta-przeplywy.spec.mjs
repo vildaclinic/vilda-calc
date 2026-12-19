@@ -1,5 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { createFictionalVault, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import {
   SESSION_RECORD, TAB_TEST_OPTIONS, expectNoPatientAfterSignIn, expectShellSignIn, openShellWithPatient, shellDocument, signIn,
   startForm, tabState,
@@ -14,6 +14,8 @@ test.setTimeout(120_000);
 test('F5 przy odblokowanym sejfie zachowuje pacjentkę razem z oceną Th', async ({ page }) => {
   await openShellWithPatient(page);
   await page.reload({ waitUntil: 'load' });
+  // F5 tworzy nowe dokumenty. Każdy z nich potwierdza plan tego samego fikcyjnego konta.
+  await useSavedFixturePlan(page, await shellFrame(page), await shellFrame(page, 'Jednostki laboratoryjne'));
   const start = await startForm(page);
   await expect(start.locator('#lastName')).toHaveValue('Zmyslona');
   await expect.poll(() => start.evaluate(() => {

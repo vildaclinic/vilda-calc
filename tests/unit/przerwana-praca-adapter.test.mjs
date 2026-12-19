@@ -69,6 +69,25 @@ function zaladuj({ lokalne = {}, sesja = {}, standalone = true, ramka = false, n
 }
 
 describe('P-PRZERWANA-PRACA: nowy kontekst w aplikacji z ekranu początkowego', () => {
+  it('panel po zmianie trybu przejmuje flagi karty bez usuwania danych nowej sesji', () => {
+    const win = zaladuj({ ramka: true });
+    const adapter = win.VildaPersistence;
+    const storage = win.sessionStorage;
+    for (const [jednorazowy, chmurowy] of [[true, false], [false, true], [false, false]]) {
+      for (const [nazwa, flaga] of [['vilda-ephemeral-session-v1', jednorazowy], ['vilda-cloud-only-session-v1', chmurowy]]) {
+        if (flaga) storage.setItem(nazwa, '1');
+        else storage.removeItem(nazwa);
+      }
+      storage.setItem('veph:praca', 'FIKCYJNY');
+      storage.setItem('vilda-eph-tab-v1', 'FIKCYJNY');
+      const przed = storage.zrzut();
+      adapter.refreshSessionModes();
+      expect(adapter.isEphemeralMode()).toBe(jednorazowy);
+      expect(adapter.isCloudOnlyMode()).toBe(chmurowy);
+      expect(storage.zrzut()).toEqual(przed);
+    }
+  });
+
   it('ponowne uruchomienie bez rekordu sesji: stan formularza pacjenta znika, reszta i koperty zostają', () => {
     const k = KOPERTA + 'u-a::t-stara';
     const lok = { ...KOPIE, ...INNE, [k]: koperta('u-a', 't-stara') };

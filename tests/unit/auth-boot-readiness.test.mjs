@@ -22,7 +22,8 @@ function harness({ guest = false, dependencies = true, initialize = () => {}, pe
   const session = { value: persistedSession ? 'FICTIONAL-ENCRYPTED-SESSION' : null, cloud: null, main: null,
     getItem: vi.fn(key => key === 'vilda-vault-session-v2' ? session.value
       : key === 'vilda-cloud-only-session-v1' ? session.cloud : key === 'vildaMainSessionV1' ? session.main : null) };
-  const win = { sessionStorage: session, document: { dispatchEvent: event => { event.bootReady = api.isBootReady(); events.push(event); } },
+  const reload = vi.fn();
+  const win = { location: { reload }, sessionStorage: session, document: { dispatchEvent: event => { event.bootReady = api.isBootReady(); events.push(event); } },
     CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } } };
   // Bkr_sluchaj i Bkr_banerStartu (P-USUN-KONTO-KARTY, E2-PR3a1c) leżą poza wycinkiem; ich zachowanie sprawdza
   // sejf-usun-konto-karty-2.test.mjs (UK37, UK40).
@@ -30,10 +31,24 @@ function harness({ guest = false, dependencies = true, initialize = () => {}, pe
     `let Ni=false;${code};return {boot:Ei,isBootReady:isAuthBootReady};`)(
     win, () => vault, () => dependencies, initialize, mode, hide, () => guest, show, () => {}, () => {}, () => {}, () => undefined,
   );
-  return { api, restore, startup, vault, hide, mode, show, events, session };
+  return { api, reload, restore, startup, vault, hide, mode, show, events, session };
 }
 
 describe('AuthUI: gotowość po całym pierwszym boot', () => {
+  it('po zmianie logowania w trakcie startu nie uruchamia resetu ani ekranu poprzedniego konta', async () => {
+    const h = harness();
+    h.session.main = JSON.stringify({ version: 1, name: 'FIKCYJNY' });
+    h.session.value = JSON.stringify({ v: 2, loginId: 'pierwsze' });
+    const first = h.api.boot();
+    h.session.value = JSON.stringify({ v: 2, loginId: 'drugie' });
+    h.restore.resolve(false);
+    h.startup.resolve();
+    await first;
+    expect(h.reload).toHaveBeenCalledOnce();
+    expect(h.show).not.toHaveBeenCalled();
+    expect(h.mode).not.toHaveBeenCalled();
+    expect(h.events.map(event => event.type)).toEqual(['vilda:auth-boot-settled']);
+  });
   it('czeka na restore i końcowe hide, a ponowny boot nie kończy pierwszej próby', async () => {
     const h = harness();
     expect(h.api.isBootReady()).toBe(false);

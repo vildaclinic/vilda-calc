@@ -1,3 +1,4 @@
+import { applySessionRestoreVaultDelta, restoreSessionRestoreVaultBaseline } from './session-restore-vault-delta.mjs';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 
@@ -61,10 +62,11 @@ function transform(source, reverse) {
   return source;
 }
 export function restoreTempoVaultBaseline(source) {
+  source = restoreSessionRestoreVaultBaseline(source);
   return source.includes(marker) ? transform(source,true) : source;
 }
 export function applyTempoVaultDelta(source) {
   const built = transform(source,false);
   transform(built,true);
-  return built;
+  return applySessionRestoreVaultDelta(built);
 }

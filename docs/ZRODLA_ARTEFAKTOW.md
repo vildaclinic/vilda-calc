@@ -4728,7 +4728,7 @@ Zmiany w publikowanych plikach względem `f1f94a64` można odtworzyć bez minifi
   Gdy brakuje `VildaAuthUI`, sygnały czekają na to samo pobieranie.
   Po jego zakończeniu `_()` sprawdza stan od początku, bez zachowywania klucza
   ani pacjenta. Wylogowanie, kontrola dostępu, pięciosekundowy limit startu
-  istniejącego modułu i znane ograniczenie FS2 pozostają bez zmian.
+  istniejącego modułu pozostawały wtedy bez zmian. FS2 domknięto poniżej.
 
 Próby FSB5–FSB7 w `tests/unit/frame-sync-jedno-przywrocenie.test.mjs`
 odtwarzają oba sygnały podczas pobierania, wylogowanie i błąd pobrania.
@@ -4773,7 +4773,22 @@ Czekanie na start modułu konta zamyka dwa wyścigi z `Ei()` w `vilda_auth_ui.js
 
 Czytelne `vilda_home_gabinet_start.js` i `vilda_home_gabinet.js` zmieniają się wprost. `VildaHomeGabinetStart.mount()` przyjmuje `options.onDestroy(handle)`, wołane z `destroy()`, a uchwyt ma `isCurrent`. Akcje lekarza (`select`, `openAll`, `showView`, `openQuick`, `openEntry`) na ekranie z nieaktualną sesją sejfu kończą go (`live()`). Gabinet zeruje `picker` przed `destroy()` (`destroyPicker`), po zakończeniu bieżącego ekranu planuje `render()` (`pickerEnded`), a `render()` montuje nowy ekran w miejsce uchwytu z `isCurrent() === false`.
 
-Znane ograniczenie, poza tą zmianą: wylogowanie w powłoce w trakcie przywracania w panelu, zanim panel zaimportuje klucz, zostawia panel odblokowany, bo `tryRestoreSession` kończy się ponownym zapisem sesji karty (`Ae()`), więc ponowne sprawdzenie stanu po przywróceniu widzi klucz. Wymaga zmiany w `vilda_vault.js` (sprawdzenie zapisu sesji przed jego ponownym zapisem); przypadek FS2 przypina obecne zachowanie.
+**Domknięcie FS2 (19.12.2026).** Właściciel zaakceptował spójne zakończenie
+sesji także w panelach w trakcie startu. Sygnalizację w trakcie przywracania
+obsługuje `vilda_frame_sync.js`, a ponowny start po zmianie logowania
+`vilda_auth_ui.js`. Panel odczytuje aktualny tryb przechowywania z karty
+bez usuwania danych nowej sesji (`vilda_persistence_adapter.js`).
+Odnowienie czasu ważności w ramach tego samego logowania i odczyt
+wcześniejszych sesji v2 pozostają dostępne. Nie zmieniono limitów czasu.
+
+Czytelnym źródłem zmian obsługi sesji w `vilda_vault.js` jest
+`tools/session-restore-vault.fragment.txt`. Narzędzie
+`tools/session-restore-vault-delta.mjs` nakłada tę warstwę po warstwie
+tempa wzrastania i odtwarza poprzedni obraz do kontroli historycznych.
+Sprawdzenie odtwarzalności: `node tools/pro-growth-vault-delta.mjs` oraz
+`node tools/check_clinical_workspace_boundary.mjs`. Blok natywny bez zmian.
+Kontrole FS2–FS2k, `auth-boot-readiness.test.mjs`, `przerwana-praca-adapter.test.mjs`
+i `tests/e2e/sesja-pozny-start-panelu.spec.mjs` korzystają z fikcyjnych kont.
 
 Testy: `tests/unit/frame-sync-jedno-przywrocenie.test.mjs` (prawdziwy sejf i `vilda_frame_sync.js` w powłoce i panelu, FS1–FS3 i FSB1–FSB4), `tests/e2e/home-gabinet-start-landing.spec.mjs` (logowanie w powłoce po ponownym otwarciu, Start → DocPro → Start; ekran startowy z nieaktualną sesją).
 

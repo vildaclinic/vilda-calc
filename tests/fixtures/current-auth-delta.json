@@ -1,6 +1,6 @@
 {
   "baseSHA256": "acc666b0348ff4f405f4466aacad3f555ce2b10c47db30d5ccf424b0a9077241",
-  "integratedSHA256": "28cb661f2c0ad88ff30b844660495538d314270bc721703b3fe9b6b672e76ab7",
+  "integratedSHA256": "0c179f478fed306364c30181a09e7f2e4757ee5f96bf102ca3b711842948fd0c",
   "changes": [
     {
       "offset": 2607,
@@ -761,6 +761,11 @@
       "offset": 991922,
       "before": "",
       "after": "vildaShellHostDocument()){vildaReloadShellAtStart(r);return}if("
+    },
+    {
+      "offset": 995693,
+      "before": "let t=!1;try{t=await jt().tryRestoreSession()}catch(a){Ot(\"tryRestoreSession\",a)}if(t){Aa(!1),$t();return}",
+      "after": "// Startup can finish after the tab has already accepted a different login.\n// Let a fresh boot read that session before changing any shared form state.\nfunction authLoginId(){\n  try{\n    const saved=JSON.parse(i.sessionStorage.getItem(\"vilda-vault-session-v2\"));\n    if(saved?.v===2 && typeof saved.loginId===\"string\" && saved.loginId)return saved.loginId;\n  }catch{}\n  return null;\n}\nconst startingLogin=authLoginId();\nlet t=!1;try{t=await jt().tryRestoreSession()}catch(a){Ot(\"tryRestoreSession\",a)}\nif(t){Aa(!1),$t();return}\nconst replacement=authLoginId();\nif(replacement && replacement!==startingLogin){\n  i.location.reload();\n  return;\n}\n"
     },
     {
       "offset": 998911,

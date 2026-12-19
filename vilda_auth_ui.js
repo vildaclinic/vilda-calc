@@ -8273,7 +8273,24 @@ try{
     if(api.hasMeaningfulMainSessionData(session)){authNeedsCleanup=true;break}
   }
 }catch{authNeedsCleanup=true}
-let t=!1;try{t=await jt().tryRestoreSession()}catch(a){Ot("tryRestoreSession",a)}if(t){Aa(!1),$t();return}try{i.document&&typeof i.CustomEvent=="function"&&i.document.dispatchEvent(new i.CustomEvent("vilda:auth-state-settled",{detail:{loggedIn:!1}}))}catch{}if(Io()){Aa(!0,{skipReset:!0}),$t();return}if(authNeedsCleanup)vildaClearTabWorkState();Aa(!1);let Bkr_s=null;try{Bkr_s=jt().getStatus()}catch{}await me(Promise.resolve(Bkr_s).then(Bkr_banerStartu,function(){}),{skipReset:!authNeedsCleanup})}finally{
+// Startup can finish after the tab has already accepted a different login.
+// Let a fresh boot read that session before changing any shared form state.
+function authLoginId(){
+  try{
+    const saved=JSON.parse(i.sessionStorage.getItem("vilda-vault-session-v2"));
+    if(saved?.v===2 && typeof saved.loginId==="string" && saved.loginId)return saved.loginId;
+  }catch{}
+  return null;
+}
+const startingLogin=authLoginId();
+let t=!1;try{t=await jt().tryRestoreSession()}catch(a){Ot("tryRestoreSession",a)}
+if(t){Aa(!1),$t();return}
+const replacement=authLoginId();
+if(replacement && replacement!==startingLogin){
+  i.location.reload();
+  return;
+}
+try{i.document&&typeof i.CustomEvent=="function"&&i.document.dispatchEvent(new i.CustomEvent("vilda:auth-state-settled",{detail:{loggedIn:!1}}))}catch{}if(Io()){Aa(!0,{skipReset:!0}),$t();return}if(authNeedsCleanup)vildaClearTabWorkState();Aa(!1);let Bkr_s=null;try{Bkr_s=jt().getStatus()}catch{}await me(Promise.resolve(Bkr_s).then(Bkr_banerStartu,function(){}),{skipReset:!authNeedsCleanup})}finally{
   authBootReady=true;
   // The existing auth-hidden/state-settled signals precede this flag. Consumers
   // waiting for startup restoration need the completed boundary exactly once.
