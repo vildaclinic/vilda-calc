@@ -1,7 +1,7 @@
 {
   "namespace": "vilda-clinical-workspace-runtime",
   "version": 1,
-  "baseVaultSHA256": "db8668f4b887a543dab01c4876669d7f7ab27d278ca10801d2c5fcc17f21d27c",
+  "baseVaultSHA256": "fe80b5c6bc763f4521a290c68291f42e1c00ee65728bd63cf350c33c741cae02",
   "sourceFragmentSHA256": "db44a488a8d1f83174479e73a479b7b3f258ee899a74ea11b7a1cd70f7fdcae1",
   "fragmentSHA256": "b21e0f30357267e97aa9948814d48717fe7ffa7b19c68078d6cdddbabeb100d9",
   "moduleTreeSHA256": "de2941385723f862762380a3f269c954a21ad3a20158d36f92ea2a6db902d118",
@@ -1534,7 +1534,7 @@
     "byteLength": 933115
   },
   "nativeIntegrationBaseVaultSHA256": "732b860ff28846d8237a28a6f8d628c0224c4a7cacea8f3708c095d169b1aa07",
-  "publicVaultSHA256": "93cd5bb40f3804325b314156feea861f16bbc9c352a5b69251885889b8a88573",
+  "publicVaultSHA256": "aef299c5de3501166c51c7de92916f15081d31ab0c611532d5915d4ba93b6a05",
   "currentRemovalHook": {
     "before": "return PatientCheckpointRemoveUser(uid, AccountRemovalResume);",
     "after": "return $s.removeUser(uid, AccountRemovalResume);",

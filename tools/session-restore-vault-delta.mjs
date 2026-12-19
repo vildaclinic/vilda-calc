@@ -13,7 +13,7 @@ const previous = [
 const current = '\n' + readFileSync(new URL('./session-restore-vault.fragment.txt', import.meta.url), 'utf8');
 const layer = {
   baseSHA256: 'bbdd6e0c1e53df91647d7a2bc67ee8978aaa536b1d6404612afc784058191c29',
-  integratedSHA256: '93cd5bb40f3804325b314156feea861f16bbc9c352a5b69251885889b8a88573',
+  integratedSHA256: 'aef299c5de3501166c51c7de92916f15081d31ab0c611532d5915d4ba93b6a05',
   changes: [
     { offset: 76050, before: previous, after: current },
     { offset: 83121, before: "function kn(t){const Bkr_u=b;", after: "function kn(t){activeLoginId=null;const Bkr_u=b;" }

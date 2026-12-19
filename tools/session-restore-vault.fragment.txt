@@ -6,7 +6,8 @@ function Ae(previous) {
     if (!v.sessionStorage || !B || !b) return false;
     const record = {
       v: 2, userId: b, label: st, keyB64: L().bytesToBase64(B),
-      loginId: previous ? previous.loginId : ne(),
+      // Opaque tab marker, separate from the UUIDs of persistent records.
+      loginId: previous ? previous.loginId : L().bytesToBase64(v.crypto.getRandomValues(new Uint8Array(24))),
       savedAtISO: new Date().toISOString(), expiresAtISO: new Date(Date.now()+Ea()).toISOString()
     };
     v.sessionStorage.setItem(wn,JSON.stringify(QrContinuitySessionRecord(record)));
