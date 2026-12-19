@@ -2024,8 +2024,8 @@
   "sha256": "1718be726e3b40a677e3fe4c5cce751b45b0577b8d67d91fc4f936c84ec7c5f4"
  },
  "vilda_patient_report.js": {
-  "v": 52,
-  "sha256": "e821f34775bde2cb16e22b1a60b9dbd948f645dfbbbfb19857965882afac95c9"
+  "v": 53,
+  "sha256": "ce876d287e7897e0795b85653b08d0314faa54f1551336180df5cdbaf8cefe8f"
  },
  "vilda_patient_sga_model.js": {
   "v": 2,
