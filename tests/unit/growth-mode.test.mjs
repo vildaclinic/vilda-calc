@@ -202,6 +202,29 @@ describe('Wybór źródła historii wzrastania', () => {
     expect(win.vildaIntakeObservationMetadata(mirror)).toEqual({});
   });
 
+  it('identyczne wymiary bieżące nie usuwają odrębnego pomiaru PRO lub oznaczenia GH', () => {
+    const win = { VildaGrowthMode: { pro: () => true }, document: {} };
+    loadBrowserScript('vilda_advanced_growth.js', win);
+    const api = win.VildaAdvancedGrowth;
+    const current = { ageMonths: 108, height: 135, weight: 29.1 };
+    const fields = { '.adv-age-years': '9', '.adv-age-months': '0', '.adv-height': '135', '.adv-weight': '29.1',
+      '.intake-ageY': '9', '.intake-ageM': '0', '.intake-ht': '135', '.intake-wt': '29.1' };
+    const row = { dataset: {}, getAttribute: () => null, querySelector: key => ({ value: fields[key] || '' }) };
+    for (const duplicate of [api.advIntakeAdvancedHistoryRowDuplicatesCurrentBasics, api.advIntakeIntakeHistoryRowDuplicatesCurrentBasics]) {
+      row.dataset = {};
+      expect(duplicate(row, current)).toBe(true);
+      row.dataset.measurementUid = 'm-other';
+      expect(duplicate(row, current)).toBe(false);
+      row.dataset = { measurementDate: '2022-06-17' };
+      expect(duplicate(row, current)).toBe(false);
+    }
+    const restore = new Function('window', funkcjaZ(appSrc, 'vildaIntakeObservationMetadata') +
+      funkcjaZ(appSrc, 'vildaRestoreIntakeObservation') + ';return vildaRestoreIntakeObservation;')(win);
+    row.dataset = {};
+    restore(row, { uid: 'm-therapy', ghSync: true, visitId: 'earlier', snapshotId: 'prior' });
+    expect(row.dataset).toMatchObject({ measurementUid: 'm-therapy', ghSync: 'true', visitId: 'earlier', snapshotId: 'prior' });
+  });
+
   it('pierwsza korekta starszego pomiaru aktualizuje wyłącznie jego własną kopię utworzoną podczas odtworzenia', () => {
     const restore = {token:{}, presence:{advanced:true, intake:false}};
     const win = {VildaGrowthMode:{pro:()=>true},document:{},vildaCurrentGrowthHistoryRestore:()=>restore};

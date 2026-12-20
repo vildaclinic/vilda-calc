@@ -57304,6 +57304,37 @@ oraz dwa odrębne pomiary po 142 cm i 34 kg w 120. miesiącu. Wprowadzenie
 jednego z tych dwóch wierszy w Szybkiej ścieżce zachowuje w nowej wizycie
 również drugi dzień pomiaru.
 
+### P-PRO-HISTORY • Korekta w obu widokach pomiaru (2026-12-20)
+
+Właściciel zaakceptował wspólną korektę pomiaru we „Wzrastaniu” i w „Szacowanym
+spożyciu energii”. Źródłem jest ręczny pomiar z bieżącej wizyty PRO u pacjenta
+w dowolnym wieku. Obowiązują zasady P-PRO-HISTORY z 17.12.2026 i pkt 33 oraz 38
+instrukcji EDM. Zmiana dotyczy przekazania danych. Zachowano dotychczasowe
+źródła medyczne, wzory, jednostki, normy i progi. Skorygowana wartość wejściowa
+może zmienić wynik spożycia energii, wykres, ocenę tempa wzrastania, prognozę
+i treść nowego raportu.
+
+- Jeśli zapis zawiera tylko jedną historię, odtworzenie tworzy roboczą kopię
+  w brakującej tabeli. Aplikacja pamięta oba wiersze w obrębie tego wczytania.
+  Pierwsza korekta w dowolnym widoku nadaje starszemu pomiarowi wspólny
+  identyfikator. Sam odczyt nie nadaje identyfikatora ani nie zmienia wizyty.
+- Przy dwóch zapisanych historiach powiązanie wymaga jednoznacznego wspólnego
+  identyfikatora, zgodnego pochodzenia i zgodnych danych. Sama kolejność,
+  zbieżność wieku, dnia i wymiarów nie wystarcza. Bieżące wymiary, wpisy GH
+  i obliczenia Free zachowują własne zasady. Usunięcie powiązanego pomiaru
+  z formularza obejmuje jego kopię. Przy sprzecznych danych tego samego pomiaru
+  zapis do karty wymaga sprawdzenia i poprawienia wartości.
+- Wspólne pola to wiek w latach i miesiącach, wzrost w cm, masa w kg i opcjonalny
+  dzień pomiaru. Gdy znane są obie daty, wiek wynika z daty urodzenia i dnia
+  pomiaru. Dzień można poprawić albo usunąć w kalendarzu „Wzrastania”.
+
+Przykład fikcyjny z `tests/e2e/pro-wspolny-pomiar.spec.mjs`. Jedna historia,
+wiek 108 miesięcy, 135 cm i 29,1 kg. Po zmianie na 20 kg i ponownym otwarciu
+oba widoki pokazują 20 kg. Po kolejnej korekcie i zapisie oba pokazują 21 kg.
+Na osi pozostaje jedna obserwacja z tym samym identyfikatorem. Zmiana samego
+dnia z 17 na 18 czerwca 2022 r. aktualizuje obie kopie. Bieżące 158 cm i 46 kg
+pozostają bez zmian.
+
 ### Ręczne pomiary z różnych dni po korekcie w Karcie pacjenta
 
 „Popraw pomiar” w Karcie pacjenta zapisuje dzień i identyfikator obserwacji.

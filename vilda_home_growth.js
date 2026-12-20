@@ -1052,6 +1052,8 @@
         if (row.dateISO) row.node.dataset.measurementDate = row.dateISO;
         else row.node.removeAttribute('data-measurement-date');
         w.VildaDataImportExport.confirmManualMeasurementDay(row.uid);
+        // A day-only correction can leave all numeric inputs unchanged.
+        notifications.push(row.node.querySelector('.adv-age-years'));
       }
       historyFields.forEach(function (entry, i) {
         var original = row.node.querySelector(entry[0]);
@@ -1076,6 +1078,9 @@
     if (!valid()) return;
     w.calculateGrowthAdvanced();
     if (!valid()) return;
+    // Commit the paired intake calculation before capturing the working visit.
+    // A queued retry owns the next save if the calculation is still restoring.
+    if (w.vildaFlushPendingIntakeForVisit?.() === false || !valid()) { schedule(); return; }
     if (typeof w.vildaPersistFlushNow === 'function') w.vildaPersistFlushNow({ force: true });
     if (valid()) w.VildaDataImportExport.saveMainSessionNow();
     schedule();
