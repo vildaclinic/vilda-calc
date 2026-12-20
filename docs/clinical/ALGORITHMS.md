@@ -57327,6 +57327,13 @@ i treść nowego raportu.
 - Wspólne pola to wiek w latach i miesiącach, wzrost w cm, masa w kg i opcjonalny
   dzień pomiaru. Gdy znane są obie daty, wiek wynika z daty urodzenia i dnia
   pomiaru. Dzień można poprawić albo usunąć w kalendarzu „Wzrastania”.
+- Wpisanie wieku lub korekta płci podczas tej samej potwierdzonej wizyty PRO
+  unieważnia stary wynik spożycia i jego dane obliczeniowe. Powiązane pomiary
+  historyczne pozostają w obu formularzach. Zachowanie tych wierszy wymaga
+  zgodności sesji, pacjenta i wizyty. Po usunięciu bieżącego wieku, wzrostu
+  lub masy kalkulator może używać kompletnych pomiarów historycznych. Bieżący
+  wiersz wraca do obliczeń po uzupełnieniu tych pól. Jawne wyczyszczenie
+  nadal usuwa dane.
 
 Przykład fikcyjny z `tests/e2e/pro-wspolny-pomiar.spec.mjs`. Jedna historia,
 wiek 108 miesięcy, 135 cm i 29,1 kg. Po zmianie na 20 kg i ponownym otwarciu

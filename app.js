@@ -611,17 +611,29 @@ function wireAutosyncIntakeWithUserData(){
     vildaIntakeUserResetBasis=current;
     if(shouldSuspendIntakeUserReset()||unchanged)return;
     // A registered consultation keeps its own history while the current row changes.
-    if((event?.target?.id==="weight"||event?.target?.id==="height")&&current?.patientId&&current.unlocked&&previous){
+    if(current?.patientId&&current.unlocked&&previous){
       const visit=window.VildaHomeEncounter?.state(current.patientId);
       const sourceVisit=window.VildaVisitContext?.capture?.(null,{patientId:current.patientId,readOnly:true});
-      const sameCorrection=visit?.mode==="edit"&&visit.snapshotId&&visit.snapshotId===visit.sourceSnapshotId&&
-        sourceVisit?.patientId===current.patientId&&sourceVisit.visitId===visit.visitId;
-      if((visit?.mode==="new"||sameCorrection)&&visit.sourceSnapshotId&&
-        vildaSameIntakeUserResetBasis({...previous,values:previous.values.slice(0,3)},
-          {...current,values:current.values.slice(0,3)})){
-        // Keep the dated input rows in their form; their computed projection
-        // and the visible estimate belong to the previous height and weight.
+      const sameVisit=!!visit?.visitId&&sourceVisit?.patientId===current.patientId&&sourceVisit.visitId===visit.visitId;
+      const sameCorrection=sameVisit&&visit.mode==="edit"&&visit.snapshotId===visit.sourceSnapshotId;
+      const dimensions=event?.target?.id==="weight"||event?.target?.id==="height";
+      // Entering today's age in a new visit must not detach the intake half
+      // of a restored pair. Only a verified visit can keep these PRO rows.
+      const restored=!dimensions&&sameVisit&&window.VildaGrowthMode?.pro()&&window.vildaCurrentGrowthHistoryRestore?.();
+      const paired=restored&&!restored.loading&&restored.createdPairs.some(pair=>
+        window.vildaFindCreatedGrowthHistoryPair(pair.id,"intake")===pair.intake&&_intakeRowHasAnyData(pair.intake));
+      const keep=dimensions?3:0;
+      if((dimensions||paired)&&(visit?.mode==="new"||sameCorrection)&&visit.sourceSnapshotId&&
+        vildaSameIntakeUserResetBasis({...previous,values:previous.values.slice(0,keep)},
+          {...current,values:current.values.slice(0,keep)})){
+        // The computed projection and visible estimate are now stale.
         clearEstimatedIntakeWindowState();
+        // When an input is cleared mid-edit the current row cannot be
+        // refreshed. Never reuse yesterday's values in the next calculation.
+        const [years,months,,weight,height]=current.values;
+        if((years[0]!=="number"&&months[0]!=="number")||weight[0]!=="number"||height[0]!=="number"){
+          document.querySelector('#intakeMeasurements .measure-row-intake[data-locked="true"]')?.remove();
+        }
         const result=document.getElementById("intakeResults");
         if(result){
           vildaAppClearHtml(result);
