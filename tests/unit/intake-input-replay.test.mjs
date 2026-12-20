@@ -121,6 +121,53 @@ describe('estimated intake: replay is not a patient edit', () => {
     },
   );
 
+  it.each([
+    ['new', 'age', 'current'], ['new', 'ageMonths', 'current'], ['edit', 'sex', 'current'],
+    ['new', 'age', 'other visit'], ['new', 'age', 'other patient'], ['edit', 'age', 'other snapshot'],
+    ['new', 'age', 'other session'], ['new', 'age', 'other load'], ['edit', 'age', 'loading'],
+    ['new', 'age', 'detached'], ['new', 'age', 'empty'], ['new', 'age', 'Free'],
+  ])('invalidates the estimate and keeps linked rows only in the same PRO visit (%s, %s, %s)', (mode, field, kind) => {
+    const h = harness(), before = h.state();
+    h.win.VildaHomeEncounter = { state: () => ({ mode, visitId: 'visit-A',
+      snapshotId: 'record-A', sourceSnapshotId: kind === 'other snapshot' ? 'record-B' : 'record-A' }) };
+    h.win.VildaVisitContext = { capture: () => ({
+      patientId: kind === 'other patient' ? 'different' : h.scope.patientId,
+      visitId: kind === 'other visit' ? 'visit-B' : 'visit-A',
+    }) };
+    h.win.VildaGrowthMode = { pro: () => kind !== 'Free' };
+    const intake = {};
+    h.win.vildaCurrentGrowthHistoryRestore = () => ({
+      loading: kind === 'loading',
+      createdPairs: [{ id: 'one', intake }],
+    });
+    h.win.vildaFindCreatedGrowthHistoryPair = (id, side) =>
+      id === 'one' && side === 'intake' && kind !== 'detached' ? intake : null;
+    h.win._intakeRowHasAnyData = () => kind !== 'empty';
+    if (kind === 'other session') h.scope.sessionGeneration++;
+    if (kind === 'other load') h.scope.sequence++;
+    h.event(field, 'input', field === 'sex' ? 'F' : '3');
+    expect(h.state()).toEqual({ history: null, kcal: null, rows: kind === 'current' ? before.rows : '', result: '' });
+    expect(h.win.debouncedIntakeCalc).toHaveBeenCalledTimes(kind === 'current' ? 1 : 0);
+  });
+
+  it.each(['age', 'height', 'weight'])('drops only the stale current row while %s is blank', field => {
+    const h = harness(), before = h.state(), intake = {}, remove = vi.fn();
+    h.win.document.querySelector = selector =>
+      selector === '#intakeMeasurements .measure-row-intake[data-locked="true"]' ? { remove } : null;
+    h.win.VildaHomeEncounter = { state: () => ({ mode: 'new', visitId: 'v', sourceSnapshotId: 's' }) };
+    h.win.VildaVisitContext = { capture: () => ({ patientId: h.scope.patientId, visitId: 'v' }) };
+    h.win.VildaGrowthMode = { pro: () => true };
+    h.win.vildaCurrentGrowthHistoryRestore = () => ({ createdPairs: [{ id: 'one', intake }] });
+    h.win.vildaFindCreatedGrowthHistoryPair = () => intake;
+    h.win._intakeRowHasAnyData = () => true;
+    if (field === 'age') h.event('ageMonths', 'input', '');
+    expect(remove).not.toHaveBeenCalled();
+    h.event(field, 'input', '');
+    h.event(field, 'change');
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(h.state()).toEqual({ history: null, kcal: null, rows: before.rows, result: '' });
+  });
+
   it('treats equivalent accepted numeric formatting as unchanged, without accepting invalid prefixes', () => {
     const h = harness(), before = h.state();
     h.event('height', 'change', '151.00');

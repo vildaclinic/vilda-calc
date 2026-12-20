@@ -62,22 +62,24 @@ function getChildLMS(e,t,n,wp){const a=Math.round(t*12);/* P-DS-4b: rozpoznanie 
 function vildaIntakeObservationMetadata(row) {
   if (!row || !window.VildaGrowthMode?.pro() || row.dataset?.locked === 'true') return {};
   const data = row.dataset;
-  const source = data ? {uid:data.measurementUid, dateISO:data.measurementDate, ghId:data.ghId} : row;
+  const source = data ? {uid:data.measurementUid, dateISO:data.measurementDate, ghId:data.ghId,
+    visitId:data.visitId, snapshotId:data.snapshotId} : row;
   const metadata = {};
-  for (const key of ['uid','dateISO','ghId']) {
+  for (const key of ['uid','dateISO','ghId','visitId','snapshotId']) {
     if (typeof source[key] === 'string' && source[key].trim()) metadata[key] = source[key];
   }
+  if (!metadata.ghId && (data ? data.ghSync === 'true' : row.ghSync === true)) metadata.ghSync = true;
   return metadata;
 }
 function vildaRestoreIntakeObservation(row, source, options) {
   if (options?.current) return;
-  const {uid,dateISO,ghId} = vildaIntakeObservationMetadata(source);
+  const {uid,dateISO,ghId,ghSync,visitId,snapshotId} = vildaIntakeObservationMetadata(source);
+  if (visitId) row.dataset.visitId = visitId;
+  if (snapshotId) row.dataset.snapshotId = snapshotId;
   if (uid) row.dataset.measurementUid = uid;
   if (dateISO) row.dataset.measurementDate = dateISO;
-  if (ghId) {
-    row.dataset.ghId = ghId;
-    row.dataset.ghSync = 'true';
-  }
+  if (ghId) row.dataset.ghId = ghId;
+  if (ghId || ghSync) row.dataset.ghSync = 'true';
 }
 /* The Start dialog issues the identifier before it commits its draft. The
    original editor is also reachable directly. Only an intentional change
@@ -198,10 +200,90 @@ function vildaBeginGrowthHistoryRestore(presence){
   vildaGrowthHistoryRestoreState={token:token,owner:owner,presence:{advanced:presence.advanced===true,intake:presence.intake===true},loading:true,createdPairs:[]};
   return token;
 }
+// A persisted UID can identify a pair only inside this accepted restore.
+// Neither equal measurements nor a leftover positional sync ID are evidence.
+function vildaManualGrowthHistoryRow(row){
+  const d=row?.dataset;
+  return !!d&&d.locked!=="true"&&!d.ghId&&d.ghSync!=="true";
+}
+function vildaSameGrowthHistoryMeasurement(advanced,intake){
+  function values(row,selectors){
+    const [years,months,height,weight]=selectors.map(function(selector){
+      const raw=row.querySelector(selector)?.value;
+      return raw==null||raw===""?null:Number(raw);
+    });
+    const age=years==null&&months==null?null:12*(years??0)+(months??0);
+    return [age,height,weight,row.dataset.measurementDate||""];
+  }
+  const a=values(advanced,[".adv-age-years",".adv-age-months",".adv-height",".adv-weight"]);
+  const b=values(intake,[".intake-ageY",".intake-ageM",".intake-ht",".intake-wt"]);
+  return a.every((value,index)=>value===b[index]);
+}
+function vildaBindRestoredMeasurementPairs(state){
+  if(!state.presence.advanced||!state.presence.intake||!window.VildaGrowthMode?.pro())return;
+  function uniqueByUid(rows){
+    const found=new Map();
+    for(const row of rows){
+      const uid=row.dataset.measurementUid;
+      if(uid&&uid.trim())found.set(uid,found.has(uid)?null:row);
+    }
+    return found;
+  }
+  const intakeRows=uniqueByUid(_getIntakeHistoryRows());
+  for(const [uid,advanced] of uniqueByUid(_advRows())){
+    const intake=intakeRows.get(uid);
+    if(!vildaManualGrowthHistoryRow(advanced)||!vildaManualGrowthHistoryRow(intake))continue;
+    if(["visitId","snapshotId"].some(key=>advanced.dataset[key]&&intake.dataset[key]&&advanced.dataset[key]!==intake.dataset[key]))continue;
+    // Leave contradictory copies independent for manual review.
+    if(!vildaSameGrowthHistoryMeasurement(advanced,intake))continue;
+    const id=_nextAdvIntakeSyncId();
+    _setAdvIntakeSyncId(advanced,id);_setAdvIntakeSyncId(intake,id);
+    state.createdPairs.push({id,advanced,intake,uid});
+  }
+}
+// “Nowy pomiar” rebuilds the advanced table after archiving the previous
+// current measurement. Only this explicit transition can replace live pairs.
+function vildaRebuildNewVisitGrowthHistory(options){
+  const state=vildaCurrentGrowthHistoryRestore();
+  if(!state||state.loading||!window.VildaGrowthMode?.pro()||!state.createdPairs.length||
+    vildaHasGrowthHistoryPairConflict())return window.vildaRehydrateAdvancedFromState(options);
+  const copies=state.createdPairs.filter(pair=>pair.token===state.token&&
+    pair.advanced.isConnected&&pair.intake.isConnected&&
+    vildaManualGrowthHistoryRow(pair.advanced)&&vildaManualGrowthHistoryRow(pair.intake));
+  const result=window.vildaRehydrateAdvancedFromState({...options,skipPairing:true,skipRecalc:true});
+  if(!result?.rendered||vildaCurrentGrowthHistoryRestore()!==state)return result;
+  state.createdPairs=[];
+  if(state.presence.advanced&&!state.presence.intake){
+    // Recreate only the generated intake rows from the new advanced list.
+    for(const pair of copies)pair.intake.remove();
+  }else if(state.presence.intake&&!state.presence.advanced){
+    // This archive contained only intake history. Its prior copies remain
+    // valid alongside the newly archived measurement.
+    document.getElementById("advMeasurements").prepend(...copies.map(pair=>pair.advanced));
+    state.createdPairs=copies;
+  }else vildaBindRestoredMeasurementPairs(state);
+  _pairAdvancedAndIntakeRowsByOrder();
+  calculateGrowthAdvanced();
+  return result;
+}
+function vildaHasGrowthHistoryPairConflict(){
+  const state=vildaCurrentGrowthHistoryRestore();
+  if(!state||state.loading||!state.createdPairs.length||!window.VildaGrowthMode?.pro())return false;
+  const advancedRows=new Set(_advRows()),intakeRows=new Set(_getIntakeHistoryRows());
+  return state.createdPairs.some(function({advanced,intake,uid}){
+    const a=advancedRows.has(advanced),b=intakeRows.has(intake);
+    if(!a||!b)return a!==b; // A confirmed removal drops both copies.
+    if(!vildaManualGrowthHistoryRow(advanced)||!vildaManualGrowthHistoryRow(intake))return false;
+    return (uid&&uid!==advanced.dataset.measurementUid)||
+      advanced.dataset.measurementUid!==intake.dataset.measurementUid||
+      !vildaSameGrowthHistoryMeasurement(advanced,intake);
+  });
+}
 function vildaCommitGrowthHistoryRestore(token){
   const state=vildaCurrentGrowthHistoryRestore();
   if(!state||state.token!==token)return false;
   if(!state.loading)return true;
+  vildaBindRestoredMeasurementPairs(state);
   state.loading=false;
   return true;
 }
@@ -227,8 +309,8 @@ function vildaShouldPreserveRestoredGrowthSync(source,target){
   // The next accepted restore or explicit Clear replaces this ownership.
   if(!state)return true;
   if(!state.presence[source]||!state.presence[target])return false;
-  // Explicitly restored histories have independent ownership, including equal rows.
-  // Actual new advanced/intake pairs are tracked at their creating action below.
+  // Never run positional pairing across two supplied histories. Explicit pairs
+  // are registered separately and only participate in edits or removal.
   return true;
 }
 function vildaFindCreatedGrowthHistoryPair(syncId,target){
@@ -236,9 +318,19 @@ function vildaFindCreatedGrowthHistoryPair(syncId,target){
   if(!remembered)return undefined;
   const state=vildaCurrentGrowthHistoryRestore();
   if(!state||state.loading)return null;
-  if(!state.presence.advanced||!state.presence.intake)return undefined;
   const pair=state.createdPairs.find(function(candidate){return candidate.id===syncId});
-  if(!pair||!_advRows().includes(pair.advanced)||!_getIntakeHistoryRows().includes(pair.intake))return null;
+  if(!pair)return state.presence.advanced&&state.presence.intake?null:undefined;
+  const advanced=_advRows(),intake=_getIntakeHistoryRows();
+  if(!advanced.includes(pair.advanced)||!intake.includes(pair.intake)||
+    _getAdvIntakeSyncId(pair.advanced)!==syncId||_getAdvIntakeSyncId(pair.intake)!==syncId||
+    !vildaManualGrowthHistoryRow(pair.advanced)||!vildaManualGrowthHistoryRow(pair.intake))return null;
+  if(["visitId","snapshotId"].some(key=>pair.advanced.dataset[key]&&pair.intake.dataset[key]&&
+    pair.advanced.dataset[key]!==pair.intake.dataset[key]))return null;
+  if(pair.uid){
+    const matches=row=>row.dataset.measurementUid===pair.uid;
+    if(!matches(pair.advanced)||!matches(pair.intake)||
+      advanced.filter(matches).length!==1||intake.filter(matches).length!==1)return null;
+  }
   return pair[target]||null;
 }
 function vildaCanSyncCreatedGrowthHistoryRow(source,row){
@@ -519,17 +611,29 @@ function wireAutosyncIntakeWithUserData(){
     vildaIntakeUserResetBasis=current;
     if(shouldSuspendIntakeUserReset()||unchanged)return;
     // A registered consultation keeps its own history while the current row changes.
-    if((event?.target?.id==="weight"||event?.target?.id==="height")&&current?.patientId&&current.unlocked&&previous){
+    if(current?.patientId&&current.unlocked&&previous){
       const visit=window.VildaHomeEncounter?.state(current.patientId);
       const sourceVisit=window.VildaVisitContext?.capture?.(null,{patientId:current.patientId,readOnly:true});
-      const sameCorrection=visit?.mode==="edit"&&visit.snapshotId&&visit.snapshotId===visit.sourceSnapshotId&&
-        sourceVisit?.patientId===current.patientId&&sourceVisit.visitId===visit.visitId;
-      if((visit?.mode==="new"||sameCorrection)&&visit.sourceSnapshotId&&
-        vildaSameIntakeUserResetBasis({...previous,values:previous.values.slice(0,3)},
-          {...current,values:current.values.slice(0,3)})){
-        // Keep the dated input rows in their form; their computed projection
-        // and the visible estimate belong to the previous height and weight.
+      const sameVisit=!!visit?.visitId&&sourceVisit?.patientId===current.patientId&&sourceVisit.visitId===visit.visitId;
+      const sameCorrection=sameVisit&&visit.mode==="edit"&&visit.snapshotId===visit.sourceSnapshotId;
+      const dimensions=event?.target?.id==="weight"||event?.target?.id==="height";
+      // Entering today's age in a new visit must not detach the intake half
+      // of a restored pair. Only a verified visit can keep these PRO rows.
+      const restored=!dimensions&&sameVisit&&window.VildaGrowthMode?.pro()&&window.vildaCurrentGrowthHistoryRestore?.();
+      const paired=restored&&!restored.loading&&restored.createdPairs.some(pair=>
+        window.vildaFindCreatedGrowthHistoryPair(pair.id,"intake")===pair.intake&&_intakeRowHasAnyData(pair.intake));
+      const keep=dimensions?3:0;
+      if((dimensions||paired)&&(visit?.mode==="new"||sameCorrection)&&visit.sourceSnapshotId&&
+        vildaSameIntakeUserResetBasis({...previous,values:previous.values.slice(0,keep)},
+          {...current,values:current.values.slice(0,keep)})){
+        // The computed projection and visible estimate are now stale.
         clearEstimatedIntakeWindowState();
+        // When an input is cleared mid-edit the current row cannot be
+        // refreshed. Never reuse yesterday's values in the next calculation.
+        const [years,months,,weight,height]=current.values;
+        if((years[0]!=="number"&&months[0]!=="number")||weight[0]!=="number"||height[0]!=="number"){
+          document.querySelector('#intakeMeasurements .measure-row-intake[data-locked="true"]')?.remove();
+        }
         const result=document.getElementById("intakeResults");
         if(result){
           vildaAppClearHtml(result);

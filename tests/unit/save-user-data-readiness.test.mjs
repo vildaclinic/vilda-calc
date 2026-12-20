@@ -282,3 +282,76 @@ describe('committed witness lifetime and own completion ordering', () => {
     expect(h.win.lastLoadedData.birth).toEqual({ head: '29' });
   });
 });
+
+describe('PRO • zgodność kopii pomiaru przy zapisie wizyty', () => {
+  const point = { uid: 'm-testowy', dateISO: '2022-06-17', ageMonths: 108, height: 135, weight: 29.1 };
+  const visit = { patientId: PID, visitId: 'fikcyjna-wizyta' };
+  function withHistory(change = {}, pro = true) {
+    const h = environment();
+    h.win.VildaGrowthMode = { pro: () => pro, free: () => !pro, pending: () => false };
+    h.win.VildaGrowthHistory = loadBrowserScript('vilda_vault.js', {}).VildaGrowthHistory;
+    h.win.VildaVisitContext = { capture: () => visit, commit: () => visit };
+    h.vault.normalizePatientName = name => name;
+    h.win.lastLoadedData = { ...patient(), visit };
+    h.model = { ...patient(), visit, advanced: { data: { measurements: [{ ...point }] } },
+      intake: { history: [{ ...point, ...change }] } };
+    h.collect.mockReturnValue(h.model);
+    h.save = () => h.api.saveUserDataWithReceipt(h.options);
+    return h;
+  }
+
+  it.each([{ weight: 20 }, { height: 134 }, { ageMonths: 107 }, { dateISO: '2022-06-18' },
+    { weight: 20, visitId: 'stara-wizyta' }, { weight: 20, snapshotId: 'stary-zapis' }])(
+    'wstrzymuje sprzeczne kopie %j i pozwala poprawić dane bez utraty formularza', async change => {
+      const h = withHistory(change);
+      const before = clone(h.model);
+      expect(await h.save()).toMatchObject({ saved: false });
+      expect(h.vault.savePatient).not.toHaveBeenCalled();
+      expect(h.feedback.mock.calls[0][0]).toMatchObject({ ton: 'uwaga', tekst: expect.stringMatching(/Pomiary i obliczenia.*spożycie energii/) });
+      expect(h.model).toEqual(before);
+      Object.assign(h.model.advanced.data.measurements[0], change);
+      expect(await h.save()).toMatchObject({ saved: true });
+      expect(h.vault.savePatient).toHaveBeenCalledOnce();
+    });
+
+  it('ponawia sprawdzenie przekazywanych danych przed wejściem do sejfu', async () => {
+    const h = withHistory();
+    const submitted = h.save();
+    h.model.advanced.data.measurements[0].weight = 20;
+    expect(await submitted).toMatchObject({ saved: false });
+    expect(h.vault.savePatient).not.toHaveBeenCalled();
+  });
+
+  it('sprawdza stan wierszy tylko dla własnego formularza i pomija go dla oddzielnego zapisu dokumentu', async () => {
+    const h = withHistory();
+    const pending = {};
+    h.win.vildaHasGrowthHistoryPairConflict = vi.fn(() => true);
+    expect(h.api.prepareWorkingVisitIntake(PID, visit.visitId, pending)).toBe(false);
+    expect(pending.message).toMatch(/Pomiary i obliczenia.*spożycie energii/);
+    h.api.prepareWorkingVisitIntake(PID, 'inna-wizyta');
+    h.api.prepareWorkingVisitIntake('inny-pacjent', visit.visitId);
+    expect(await h.save()).toMatchObject({ saved: true });
+    expect(h.win.vildaHasGrowthHistoryPairConflict).toHaveBeenCalledOnce();
+  });
+
+  it('wstrzymuje przekazanie szkicu z zerwanym powiązaniem do czasu poprawki w formularzu', () => {
+    const h = withHistory();
+    const writeMainSession = vi.fn(() => true);
+    h.win.document.getElementById = id => id === 'name' ? { value: h.model.name } : null;
+    h.win.VildaPersistence = { getStorage: () => ({}), writeMainSession };
+    h.win.vildaHasGrowthHistoryPairConflict = vi.fn().mockReturnValueOnce(true).mockReturnValue(false);
+    expect(h.api.saveMainSessionNow({ force: true })).toBe(false);
+    expect(writeMainSession).not.toHaveBeenCalled();
+    expect(h.api.saveMainSessionNow({ force: true })).toBe(true);
+    expect(writeMainSession).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    [{ uid: 'inny-pomiar' }, true], [{ uid: null }, true], [{ ghId: 'punkt-testowy' }, true],
+    [{ ghSync: true }, true], [{ visitId: 'inna-wizyta' }, true], [{ snapshotId: 'inny-zapis' }, true], [{}, false],
+  ])('nie wstrzymuje niezależnych wpisów %j, PRO=%s', async (change, pro) => {
+    const h = withHistory({ weight: 20, ...change }, pro);
+    Object.assign(h.model.advanced.data.measurements[0], { visitId: 'pierwsza-wizyta', snapshotId: 'pierwszy-zapis' });
+    expect(await h.save()).toMatchObject({ saved: true });
+  });
+});

@@ -112,6 +112,10 @@
             input.removeAttribute('max');
             input.step = 'any';
           }
+          if (ageFromDate(row) && (key === 'ageYears' || key === 'ageMonths')) {
+            input.readOnly = true;
+            input.title = 'Wiek wynika z daty pomiaru. Datę możesz poprawić we Wzrastaniu.';
+          }
           input.className = className;
           card.append(control);
         });
@@ -218,6 +222,10 @@
       && Number(height) > 0 && Number(weight) > 0;
   }
 
+  function ageFromDate(row) {
+    return !!row.dateISO && !!w.VildaDobAge?.readISO?.();
+  }
+
   function planRows(draft, nodes) {
     const originals = new Map(nodes.map(node => {
       const row = copyRow(node);
@@ -237,6 +245,8 @@
       keep.add(row.id);
       if (sameValues(row.values, original.row.values)) continue;
       if (original.row.locked || original.row.gh || !complete(row.values)) return null;
+      if (ageFromDate(original.row) && ['ageYears', 'ageMonths'].some(key =>
+        row.values[key] !== original.row.values[key])) return null;
       edits.push({ ...original, values: row.values });
     }
     const remove = Array.from(originals.values()).filter(({ row }) => !keep.has(row.id));

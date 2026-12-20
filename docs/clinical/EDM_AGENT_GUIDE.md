@@ -259,6 +259,13 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     poprzedniego logowania ma pozostawić bieżące konto i jego stan roboczy
     bez zmian. Zachowaj zasady bezczynności, historię pacjentów i treść EDM.
 
+38. **Wspólny pomiar PRO (20.12.2026).** Właściciel zaakceptował korektę
+    w obu kierunkach między „Wzrastaniem” i „Szacowanym spożyciem energii”.
+    Aktualizuj lub usuwaj razem tylko potwierdzone kopie z tej samej wizyty.
+    Zachowaj dzień oraz pochodzenie obserwacji. Rozbieżne dane tego samego
+    pomiaru wymagają sprawdzenia przed zapisem. Nie łącz niezależnych wpisów
+    na podstawie ich wartości. Nadal obowiązują pkt 33 i P-PRO-HISTORY.
+
 ## 3. Reguły do brania pod uwagę
 
 Skrót najważniejszych przepisów. „Rozporządzenie” to rozporządzenie MZ w sprawie rodzajów, zakresu i wzorów
