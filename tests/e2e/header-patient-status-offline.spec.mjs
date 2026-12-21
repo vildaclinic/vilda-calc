@@ -98,12 +98,26 @@ async function deployment() {
         const saveMain = 'function Fe(e){', saveClcr = 'function Je(e){';
         for (const marker of [saveMain, clearMain, saveClcr]) expect(currentTail.split(marker)).toHaveLength(2);
         const readers = currentTail.slice(currentTail.indexOf(clearMain) + clearMain.length, currentTail.indexOf(saveClcr));
-        expect(sha256(readers)).toBe('6a9e215062aa1f90446a6fad0d76fd33b3de793f3c1a01e8d171a08d97572f6f');
+        // #1362 (P-PRO-HISTORY) dodał w czytnikach blokadę starszych edytorów
+        // i projekcję szkicu wzrastania wg planu. Blok przypięty z 656a9937.
+        expect(sha256(readers)).toBe('a825a3d5be8c5846a435ee3b7121148f1bf7bc6df1060ed10dd8555dd15dc46c');
         // #1293 added one export next to getTabId.
         const tabExport = 'getTabId:Re,sessionLoadNotice,isIosStandalonePwa:M';
         expect(currentTail.split(tabExport)).toHaveLength(2);
-        const restored = currentTail.replace(przerwanaPracaExports, '')
-          .replace(tabExport, 'getTabId:Re,isIosStandalonePwa:M')
+        // #1362: zapis szkicu karty sprawdza plan wzrastania, czyszczenie zamyka
+        // edytor wzrastania, a eksport dostał trzy funkcje planu. #1369: eksport
+        // refreshSessionModes. Natywne czyszczenie pozostaje bajt w bajt.
+        const reviewedChanges = [
+          ['function Fe(e){return A()||Gp5()||!growthMayWrite(e)||!e||typeof e!="object"?!1:writeGrowthDraft("session",a.MAIN_SESSION,e)}',
+            'function Fe(e){return A()||Gp5()||!e||typeof e!="object"?!1:N("session",a.MAIN_SESSION,e)}'],
+          ['function Xe(e){resetGrowthEditor();', 'function Xe(e){'],
+          ['clearLegacyDocproState:Ve,isGrowthSessionBlocked,growthGeneration:()=>growthGeneration,readMainSession:ke,writeMainSession:Fe,blocksLegacyClinicalRoute,clearMainSession:Se',
+            'clearLegacyDocproState:Ve,readMainSession:ke,writeMainSession:Fe,clearMainSession:Se'],
+          ['PERSIST_KEY:_,refreshSessionModes,setEphemeralMode:pe', 'PERSIST_KEY:_,setEphemeralMode:pe'],
+        ];
+        for (const [current] of reviewedChanges) expect(currentTail.split(current)).toHaveLength(2);
+        const restored = reviewedChanges.reduce((tail, [current, previous]) => tail.replace(current, previous),
+          currentTail.replace(przerwanaPracaExports, '').replace(tabExport, 'getTabId:Re,isIosStandalonePwa:M'))
           .replace(saveMain, 'function ke(){return y("session",a.MAIN_SESSION,null)}' + saveMain)
           .replace(readers, 'function Ke(){return y("session",a.CLCR_SESSION,null)}');
         expect(restored).toBe(nativeClearTail(previousSource));

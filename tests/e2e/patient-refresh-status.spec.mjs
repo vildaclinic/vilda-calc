@@ -57,6 +57,10 @@ for (const width of [1440, 390]) {
         await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
         await page.reload({ waitUntil: 'load' });
         const owner = await shellFrame(page, 'Start');
+        // Both new documents confirm the account plan on their own. Since #1362
+        // (P-PRO-HISTORY) the PRO card restores its draft only after that, so
+        // reuse this account's saved test plan before observing the restore.
+        await useSavedFixturePlan(page, owner);
         if (state === 'empty') {
           const result = await owner.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
           expect(result.ready).toBe(true);
@@ -144,9 +148,7 @@ for (const width of [1440, 390]) {
             decision: { ready: true, state } });
         }
         if (state === 'dirty') {
-          // The paint trace is complete. Reuse this account's saved test plan
-          // in both new documents before exercising the PRO patient-card guard.
-          await useSavedFixturePlan(page, owner);
+          // The paint trace is complete. Exercise the PRO patient-card guard.
           const menu = await visibleChromeMenu(page);
           const clear = menu.getByRole('button', { name: 'Wyczyść', exact: true });
           await expect(clear).toHaveAttribute('data-clear-mode', 'patient');
