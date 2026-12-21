@@ -68,8 +68,14 @@ export async function waitForCalculatorReady(scope) {
     window.clcrIsResetting !== true);
 }
 
+export async function installMemoryVault(scope, { patientId = PATIENT_ID, select = true } = {}) {
+  await scope.evaluate(zainstalujFasade, { pid: patientId, otherId: OTHER_PATIENT_ID, patient: PATIENT, shouldSelect: select });
+}
+
 // Samodzielna funkcja fasady: trafia do scope.evaluate i do skryptu startowego
-// ramki Klirensu w powłoce (zainstalujPrzyStarcieKalkulatora).
+// ramki Klirensu w powłoce (zainstalujPrzyStarcieKalkulatora). Zostaje między
+// installMemoryVault a `export const memory`: ten wycinek wykonuje test
+// jednostkowy klirens-memory-vault-authority.
 function zainstalujFasade({ pid, otherId, patient, shouldSelect }) {
     const host = window.top;
     const original = window.VildaVault;
@@ -287,10 +293,6 @@ function zainstalujFasade({ pid, otherId, patient, shouldSelect }) {
     }
 }
 
-export async function installMemoryVault(scope, { patientId = PATIENT_ID, select = true } = {}) {
-  await scope.evaluate(zainstalujFasade, { pid: patientId, otherId: OTHER_PATIENT_ID, patient: PATIENT, shouldSelect: select });
-}
-
 // P-PRO-HISTORY (#1362): dokument wiąże szkic wzrastania z planem i kontem przy
 // pierwszym odczycie. Dokument, który odczytał szkic jako gość, nie przyjmie go
 // już jako konto (VildaPersistence.isGrowthSessionBlocked()). Prawdziwy panel
@@ -424,14 +426,16 @@ export async function openShellCalculator(page, { width = 1440, select = true } 
     visit = await start.evaluate(() => window.VildaPersistence.readMainSession()?.visit);
     expect(visit).toMatchObject({ patientId: PATIENT_ID, visitId: expect.any(String) });
   }
-  if (select) await zainstalujPrzyStarcieKalkulatora(page);
+  // Także bez wyboru pacjenta: ramka startująca jako gość zapisałaby szkic
+  // z kontem null i po późnej fasadzie byłaby zablokowana, a powłoka
+  // przeładowałaby ją po wczytaniu pacjenta w Starcie.
+  await zainstalujPrzyStarcieKalkulatora(page);
   await page.evaluate(() => { window.location.hash = '#/klirens'; });
   const calculator = await shellFrame(page, 'Kalkulator klirensu');
   await enterGuest(calculator, { calculator: true });
-  if (!select) await installMemoryVault(calculator, { select: false });
+  expect(await page.evaluate(() => window.__clcrFasadaKalkulatora), 'fasada konta przed odczytem szkicu')
+    .toEqual({ used: true, installed: true, error: null });
   if (select) {
-    expect(await page.evaluate(() => window.__clcrFasadaKalkulatora), 'fasada konta przed odczytem szkicu')
-      .toEqual({ used: true, installed: true, error: null });
     // The calculator booted with the fictional account. Replay Start's draft
     // just like a reactivated shell pane, before entering data.
     // The patient ID alone cannot authorize a write to this specific visit.
