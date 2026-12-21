@@ -3,7 +3,7 @@ import { prepareGabinet, choosePatient } from '../support/gabinet-patient-fixtur
 import { openPatientDocuments } from '../support/patient-documents-ui.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { clearFromMenu, CLOSE_PATIENT, prepareDocProUserFlow } from '../support/clear-current-state-fixture.mjs';
-import { shellFrame } from '../support/centile-live-fixture.mjs';
+import { shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
@@ -35,6 +35,10 @@ test('Dokumenty w podglądzie → Epikryza → DocPro → Wyczyść → karta dr
   const menu = await visibleChromeMenu(page);
   await menu.locator('a[href="docpro.html"]:visible').click();
   const docpro = await shellFrame(page, 'DocPro');
+  // Ramka DocPro powstała przed kontem i nie dostaje fikcyjnego planu z init-skryptu. Bez planu
+  // odtworzenie sesji czeka (growth-plan-pending, #1362), a prepareDocProUserFlow nadaje plan dopiero po nim.
+  await docpro.waitForFunction(() => Boolean(window.VildaProAccess));
+  await useSavedFixturePlan(docpro);
   await prepareDocProUserFlow(docpro);
   await expect(docpro.locator('#height')).toHaveValue('158');
   await clearFromMenu(page, CLOSE_PATIENT);
