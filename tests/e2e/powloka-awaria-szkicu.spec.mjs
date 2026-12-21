@@ -65,6 +65,9 @@ async function reloadAfterInterruptedSwitch(page) {
   await page.reload({ waitUntil: 'load' });
   const start = await shellFrame(page);
   await start.waitForFunction(() => window.VildaVault.isUnlocked() && window.VildaAuthUI?.isBootReady());
+  // F5 tworzy nowe dokumenty. Szkic konta PRO jest rozpatrywany dopiero po
+  // potwierdzeniu planu w tym dokumencie (P-PRO-HISTORY, #1362).
+  await useSavedFixturePlan(page, start);
   const restore = await start.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
   expect(restore).toMatchObject({ ready: false, reason: 'main-session-owner-conflict' });
   expect(await start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.b);
@@ -73,13 +76,31 @@ async function reloadAfterInterruptedSwitch(page) {
   await expect(start.locator('#height')).toHaveValue('');
   const weight = start.locator('#weight');
   await expect(weight).toHaveValue('');
+  // Z potwierdzonym planem PRO Start po F5 pokazuje kartę B tylko do odczytu na ekranie
+  // „Rozpocznij pracę”. W Analizie tej karty formularz B jest zablokowany do edycji.
+  if (!await weight.isVisible()) {
+    await start.getByRole('region', { name: /^Otwarta karta / })
+      .getByRole('button', { name: 'Otwórz kartę', exact: true }).click();
+    await showRestoredAnalysis(start);
+  }
+  await expect(weight).not.toBeEditable();
   return { start, ids, before, records, menu, preserved, weight };
 }
 
+// Lekarz nie wpisze pomiaru w zablokowany formularz. Spóźnioną edycję starego formularza
+// symulujemy jak w teście korekty tej samej wizyty po F5 (wartość i zdarzenia pola).
+const staleInput = (frame, values) => frame.evaluate(fields => {
+  Object.entries(fields).forEach(([id, value]) => {
+    const field = document.getElementById(id);
+    field.value = value;
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    field.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+}, values);
+
 test('po odmowie zapisu podczas zmiany A → B i F5 formularz B nie przejmuje szkicu A', async ({ page }) => {
   const { start, ids, before, records, menu, preserved, weight } = await reloadAfterInterruptedSwitch(page);
-  await weight.fill('57');
-  await weight.blur();
+  await staleInput(start, { weight: '57' });
   await expect(menu.locator('#saveDataBtnSidebar')).toBeDisabled();
   const receipt = await start.evaluate(() => window.VildaDataImportExport.saveUserDataWithReceipt());
   expect(receipt.saved).toBe(false);
@@ -104,9 +125,7 @@ test('Dokumenty po F5 blokują niezgodny szkic A i po wczytaniu wizyty B kopiuj�
     } });
   });
   const { start, ids, before, records, menu, preserved, weight } = await reloadAfterInterruptedSwitch(page);
-  await start.locator('#height').fill('151');
-  await weight.fill('57');
-  await weight.blur();
+  await staleInput(start, { height: '151', weight: '57' });
   expect(await start.evaluate(() => window.VildaDataImportExport.getSaveReadiness().reason)).toBe('main-session-owner-conflict');
   await expect(menu.locator(DOCUMENTS_BUTTON)).toBeDisabled();
   expect(await start.evaluate(() => window.VildaPatientDocuments.open())).toBe(false);
@@ -133,10 +152,14 @@ test('po F5 z niezgodnym szkicem A nie można dopisać wyników do B w Lab i Kli
   await page.evaluate(() => window.VildaShell.navigate('lab'));
   const lab = await shellFrame(page, 'Jednostki laboratoryjne');
   await lab.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
+  // Każdy nowy dokument panelu potwierdza plan konta. Bez tego odmowa wynika
+  // z nierozstrzygniętego planu, a nie z niezgodnego szkicu A.
+  await useSavedFixturePlan(lab);
   expect(await lab.evaluate(id => window.VildaLabVisitBinding.capture(id).isReady(), ids.b)).toBe(false);
   await page.evaluate(() => window.VildaShell.navigate('klirens'));
   const renal = await shellFrame(page, 'Kalkulator klirensu');
   await renal.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
+  await useSavedFixturePlan(renal);
   const attempt = await renal.evaluate(async id => {
     await window.VildaDataImportExport.whenInitialMainSessionRestoreSettled();
     const api = window.ClcrVisitSave;
@@ -166,6 +189,8 @@ test('odmowa zapisu zatrzymuje przejście do DocPro, po ponowieniu przechodzi bi
   await docpro.click();
   await expect(page).toHaveURL(/#\/docpro$/);
   const panel = await shellFrame(page, 'DocPro');
+  // Nowy dokument DocPro przejmuje szkic PRO dopiero po potwierdzeniu planu (#1362).
+  await useSavedFixturePlan(panel);
   await expect(panel.locator('#weight')).toHaveValue('54', { timeout: 15_000 });
   expect(await draft(panel)).toMatchObject({ visit: { patientId: ids.a }, user: { weight: 54 } });
   expect(await records(panel)).toEqual(before);
@@ -200,19 +225,21 @@ for (const interruption of ['odmowa zapisu', 'stara kopia', 'wznowiony zapis']) 
     await page.reload({ waitUntil: 'load' });
     const start = await shellFrame(page);
     await start.waitForFunction(() => window.VildaVault.isUnlocked() && window.VildaAuthUI?.isBootReady());
+    const recovered = interruption === 'wznowiony zapis';
+    // A stale edit cannot take the independent calculator's generic save
+    // path while PRO starts, nor the office save after it becomes available.
+    if (!recovered) expect((await start.evaluate(() => window.VildaDataImportExport.saveUserDataWithReceipt())).saved).toBe(false);
+    // Od #1362 szkic konta PRO jest odtwarzany dopiero po potwierdzeniu planu
+    // w nowym dokumencie (P-PRO-HISTORY), więc plan potwierdzamy przed odczytem stanu.
+    await useSavedFixturePlan(page, start);
     await start.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
     await expect.poll(() => state(start), { timeout: 30_000 }).toMatchObject({ busy: false });
-    const recovered = interruption === 'wznowiony zapis';
     expect(await state(start)).toMatchObject(recovered
       ? { visitId, mode: 'edit', revision: rev + 1 } : { mode: 'browse', requiresLatest: true });
     expect(await start.evaluate(id => window.VildaHomeEncounter.canSave(id), ids.a)).toBe(recovered);
     await expect(start.locator('#weight')).toHaveValue(recovered ? '54' : '46');
     expect(await records(start)).toEqual(updated);
     if (!recovered) {
-      // A stale edit cannot take the independent calculator's generic save
-      // path while PRO starts, nor the office save after it becomes available.
-      expect((await start.evaluate(() => window.VildaDataImportExport.saveUserDataWithReceipt())).saved).toBe(false);
-      await useSavedFixturePlan(page, start);
       await start.evaluate(() => {
         const height = document.getElementById('height');
         height.value = '162';
@@ -225,7 +252,7 @@ for (const interruption of ['odmowa zapisu', 'stara kopia', 'wznowiony zapis']) 
       await expect(start.locator('#height')).toHaveValue('158');
       expect(await state(start)).toMatchObject({ visitId, mode: 'edit', revision: rev + 1 });
       expect(await records(start)).toEqual(updated);
-    } else await useSavedFixturePlan(page, start);
+    }
 
     if (!await start.locator('#height').isVisible()) await showRestoredAnalysis(start);
     await start.locator('#height').fill('162');

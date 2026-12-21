@@ -129,6 +129,16 @@ async function odpowiedzStraznikowi(ctx, gdzie) {
   await ctx.waitForSelector(STRAZNIK, { state: 'detached', timeout: 10000 }).catch(() => {});
 }
 
+/* Gabinet: przed otwarciem innej karty pyta strażnik otwartej wizyty X (P-WIZYTA-ZMIANA-PACJENTA). Lekarz, który
+   niczego nie zmieniał, zamyka szkic albo kończy wizytę bez zapisu. Inne pytanie obsługuje odpowiedzStraznikowi. */
+async function odpowiedzStraznikowiWizyty(ctx, gdzie) {
+  const wizyta = ctx.getByRole('dialog', { name: 'Najpierw zakończ otwartą wizytę', exact: true });
+  if (!await wizyta.isVisible()) return odpowiedzStraznikowi(ctx, gdzie);
+  test.info().annotations.push({ type: 'strażnik otwartej wizyty', description: gdzie });
+  await wizyta.getByRole('button', { name: /^(Zamknij szkic i przejdź|Zakończ wizytę i przejdź)$/ }).click();
+  await ctx.waitForSelector(STRAZNIK, { state: 'detached', timeout: 10000 }).catch(() => {});
+}
+
 /* Lista pacjentów → karta → „Wczytaj tego pacjenta” → wybór wizyty (tak jak lekarz). */
 async function wczytajZListy(page, ctx, nazwa, wybor) {
   await page.locator('#patientsListBtnSidebar').click();
@@ -431,20 +441,22 @@ test.describe('panel powłoki z innym pacjentem', () => {
       const natywne = [];
       page.on('dialog', (d) => { natywne.push(d.message()); d.dismiss().catch(() => {}); });
       const start = await powlokaZKontem(page);
+      // Gabinet wymaga PRO. Od #1362 zmiana planu w otwartym dokumencie blokuje szkic wzrastania
+      // („growth-plan-changed”, P-PRO-HISTORY), więc dawna podmiana bramki PRO po wczytaniu X w Free zatrzymywała
+      // Start. Plan PRO obowiązuje od początku, jak w teście „kierunek odwrotny”, a X lekarz otwiera z Bazy pacjentów.
+      await renewFictionalPlan(page);
+      await useSavedFixturePlan(start);
       const ids = await zalozPacjentow(start, wariant);
       expect(await zalozWizyteY(start, ids.y), 'wizyta Y w Terminarzu').toBe(true);
 
-      await wczytajZListy(page, start, 'Fikcyjny Pierwszy', wybor);
+      await openPatientOverview(start, ids.x);
+      await openVisitAnalysis(start, wybor === 'restore' ? 'restore' : 'new');
       await expect(start.locator('#lastName')).toHaveValue('Fikcyjny');
       const stanX = await stanPanelu(start);
       expect(stanX.porcje, 'warunek wstępny: pokarm X (7 porcji) na Start').toContain(7);
       const przed = await rekordy(start, ids);
-      // Mini-podsumowanie powłoki (bramka PRO podmieniona jak w mini-podsumowanie-wyczysc.spec.mjs). Pomiar X jest
-      // w formularzu tylko przy „Odtwórz zapis” — „Nowy pomiar” czyści masę i wzrost wizyty.
-      await start.evaluate(() => {
-        window.VildaProAccess.hasAccess = () => true;
-        document.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro' } }));
-      });
+      // Mini-podsumowanie powłoki (PRO). Pomiar X jest w formularzu tylko przy edycji zapisanej wizyty — nowa wizyta
+      // czyści masę i wzrost.
       if (wybor === 'restore') await expect.poll(() => mini(page), { timeout: 10000 }).toMatch(/Waga.*25,0.*Wzrost.*126,0/);
       await oznacz(start, 'start-x');
 
@@ -460,7 +472,7 @@ test.describe('panel powłoki z innym pacjentem', () => {
         expect(await znacznik(start), 'strażnik pyta w tym samym dokumencie Startu').toBe('start-x');
         expect(await start.evaluate(() => [document.getElementById('lastName').value, window._vildaCurrentPatientId]),
           'formularz X nietknięty do decyzji').toEqual(['Fikcyjny', ids.x]);
-        await odpowiedzStraznikowi(start, 'skok GH do Karty Y w Gabinecie');
+        await odpowiedzStraznikowiWizyty(start, 'skok GH do Karty Y w Gabinecie');
       }
       const karta = await oczekujKartyWGabinecie(start, ids.y);
       await expect(page.locator('iframe.app-pane[title="DocPro"]'), '5a: skok nie otwiera DocPro').toHaveCount(0);

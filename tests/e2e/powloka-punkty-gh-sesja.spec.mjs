@@ -28,6 +28,9 @@ async function przejdz(page, cel) {
   await page.evaluate((p) => window.VildaShell.navigate(p), cel);
   const fr = await ramka(page, TYTULY[cel]);
   await expect(page.locator(`iframe.app-pane[title="${TYTULY[cel]}"]`)).toBeVisible();
+  // Panel może być nowym dokumentem. Sesję konta PRO odtwarza dopiero po
+  // potwierdzeniu planu w tym dokumencie (P-PRO-HISTORY, #1362).
+  await useSavedFixturePlan(fr);
   await fr.waitForFunction(() => window.VildaAuthUI?.isBootReady() && window.VildaVault?.isUnlocked()
     && window.VildaDataImportExport?.getInitialMainSessionRestoreState()?.ready
     && !window.VildaDataImportExport.isMainSessionRestorePending());
