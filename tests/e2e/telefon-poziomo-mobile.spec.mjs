@@ -132,18 +132,21 @@ test('powłoka: zapisany fikcyjny pacjent, Nowy pomiar, 956/844/1080 px i wszyst
   }, ids.a, { timeout: 30_000 });
   const before = await clinicalFingerprint(start, ids.a);
   await rememberInputNodes(start);
-  const chartTab = start.getByRole('tab', { name: 'Siatka centylowa', exact: true });
+  // Pusty „Nowy pomiar”: od #1363 bez bieżącego wzrostu nie ma tempa z samej historii (P-TEMPO-DATY), więc
+  // Podsumowanie ma tylko MPH. Siatka nie trafia wtedy do zakładki obok Podsumowania (vilda_summary_tabs.js),
+  // tylko stoi we własnym miejscu: w drugiej kolumnie, a w zwartym układzie jest ukryta.
+  const chartTab = start.locator('#vildaSummaryChartTab');
+  const summaryTabs = () => start.evaluate(() => window.VildaSummaryTabs.getState());
   for (const [width, height] of [[956, 440], [844, 390], [1080, 480]]) {
     await emulatePhone(page, { width, height });
     await assertLandscapeGeometry(page, start, width, height);
     // P-GABINET-PODSUMOWANIE: rotation keeps the selected Summary tab.
-    // Open its chart explicitly when the second column comes into view.
     const compact = (await layoutGeometry(page, start)).content.compactWorkspace;
     await expect.poll(() => start.evaluate(() => window.VildaCentileLiveData.getEligibility().status)).toBe('eligible');
-    await expect(chartTab).toHaveAttribute('aria-selected', 'false');
-    if (!compact) await chartTab.click();
+    await expect.poll(summaryTabs).toEqual({ mode: 'dedicated', selected: 'summary' });
+    await expect(chartTab).toBeHidden();
     const expectedChart = compact ? {status: 'hidden', selectedTab: 'summary', patientId: null}
-      : {eligible: true, status: 'ready', selectedTab: 'chart', patientId: ids.a};
+      : {eligible: true, status: 'ready', presentation: 'dedicated', selectedTab: 'summary', patientId: ids.a};
     await expect.poll(() => start.evaluate(() => window.VildaCentileLivePanel.getState()), { timeout: 30_000, message: 'Siatka po obrocie, ' + width + ' px' }).toMatchObject(expectedChart);
     await expectLandscape(docpro, true);
     await expectSameInputNodes(start);
@@ -178,9 +181,9 @@ test('powłoka: zapisany fikcyjny pacjent, Nowy pomiar, 956/844/1080 px i wszyst
   // Actual parent-mounted fullscreen dialog still covers the phone and returns focus.
   await emulatePhone(page, { width: 1080, height: 480 });
   await assertLandscapeGeometry(page, start, 1080, 480);
-  await chartTab.click();
+  await expect.poll(summaryTabs).toEqual({ mode: 'dedicated', selected: 'summary' });
   await expect.poll(() => start.evaluate(() => window.VildaCentileLivePanel.getState()))
-    .toMatchObject({eligible: true, status: 'ready', selectedTab: 'chart', patientId: ids.a});
+    .toMatchObject({eligible: true, status: 'ready', presentation: 'dedicated', patientId: ids.a});
   const expand = start.locator('.vilda-centile-live-expand');
   await expand.click();
   const dialog = page.locator('.vilda-centile-live-dialog');

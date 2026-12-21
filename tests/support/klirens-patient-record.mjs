@@ -68,8 +68,9 @@ export async function waitForCalculatorReady(scope) {
     window.clcrIsResetting !== true);
 }
 
-export async function installMemoryVault(scope, { patientId = PATIENT_ID, select = true } = {}) {
-  await scope.evaluate(({ pid, otherId, patient, shouldSelect }) => {
+// Samodzielna funkcja fasady: trafia do scope.evaluate i do skryptu startowego
+// ramki Klirensu w powłoce (zainstalujPrzyStarcieKalkulatora).
+function zainstalujFasade({ pid, otherId, patient, shouldSelect }) {
     const host = window.top;
     const original = window.VildaVault;
     if (!original || original.isUnlocked()) throw new Error('Original vault must exist and remain locked');
@@ -284,7 +285,38 @@ export async function installMemoryVault(scope, { patientId = PATIENT_ID, select
       document.dispatchEvent(new CustomEvent('vilda:patient-loaded', { detail: { patientId: pid, patientName: patient.name } }));
       window.ClcrVisitSave?._setPatientId(pid); window.ClcrVisitSave?._refresh();
     }
-  }, { pid: patientId, otherId: OTHER_PATIENT_ID, patient: PATIENT, shouldSelect: select });
+}
+
+export async function installMemoryVault(scope, { patientId = PATIENT_ID, select = true } = {}) {
+  await scope.evaluate(zainstalujFasade, { pid: patientId, otherId: OTHER_PATIENT_ID, patient: PATIENT, shouldSelect: select });
+}
+
+// P-PRO-HISTORY (#1362): dokument wiąże szkic wzrastania z planem i kontem przy
+// pierwszym odczycie. Dokument, który odczytał szkic jako gość, nie przyjmie go
+// już jako konto (VildaPersistence.isGrowthSessionBlocked()). Prawdziwy panel
+// otwarty po zalogowaniu startuje od razu z kontem, więc ramka Klirensu dostaje
+// fasadę konta przy zakończeniu startu logowania, przed odczytem szkicu Startu.
+const zainstalowanePrzyStarcie = new WeakSet();
+async function zainstalujPrzyStarcieKalkulatora(page) {
+  if (!zainstalowanePrzyStarcie.has(page)) {
+    zainstalowanePrzyStarcie.add(page);
+    const hook = (install, args) => {
+      if (window === window.top) return;
+      // Ramka powłoki zaczyna od about:blank i zachowuje ten sam obiekt window,
+      // więc ścieżkę i zgłoszenie sprawdzamy dopiero w chwili zdarzenia.
+      const run = () => {
+        const request = window.top.__clcrFasadaKalkulatora;
+        if (!request || request.used || !location.pathname.endsWith('/kalkulator-klirens.html')) return;
+        if (!window.VildaAuthUI?.isBootReady?.() || !window.VildaVault || window.VildaVault.isUnlocked()) return;
+        request.used = true;
+        try { install(args); request.installed = true; } catch (error) { request.error = String(error); }
+      };
+      window.addEventListener('vilda:auth-boot-settled', run, true);
+    };
+    const args = { pid: PATIENT_ID, otherId: OTHER_PATIENT_ID, patient: PATIENT, shouldSelect: false };
+    await page.addInitScript({ content: `(${hook})(${zainstalujFasade}, ${JSON.stringify(args)});` });
+  }
+  await page.evaluate(() => { window.__clcrFasadaKalkulatora = { used: false, installed: false, error: null }; });
 }
 
 export const memory = scope => scope.evaluate(() => window.__clcrRecordFixture.snapshot());
@@ -392,13 +424,16 @@ export async function openShellCalculator(page, { width = 1440, select = true } 
     visit = await start.evaluate(() => window.VildaPersistence.readMainSession()?.visit);
     expect(visit).toMatchObject({ patientId: PATIENT_ID, visitId: expect.any(String) });
   }
+  if (select) await zainstalujPrzyStarcieKalkulatora(page);
   await page.evaluate(() => { window.location.hash = '#/klirens'; });
   const calculator = await shellFrame(page, 'Kalkulator klirensu');
   await enterGuest(calculator, { calculator: true });
-  await installMemoryVault(calculator, { select: false });
+  if (!select) await installMemoryVault(calculator, { select: false });
   if (select) {
-    // The calculator booted as a guest. After installing its account, replay
-    // Start's draft just like a reactivated shell pane, before entering data.
+    expect(await page.evaluate(() => window.__clcrFasadaKalkulatora), 'fasada konta przed odczytem szkicu')
+      .toEqual({ used: true, installed: true, error: null });
+    // The calculator booted with the fictional account. Replay Start's draft
+    // just like a reactivated shell pane, before entering data.
     // The patient ID alone cannot authorize a write to this specific visit.
     await calculator.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
     expect(await calculator.evaluate(() => window.vildaSession.restore())).toBe(true);
