@@ -185,8 +185,30 @@ export async function startForm(page) {
   return start;
 }
 
+// Autozapis formularza Start ustalony: plan znany, odtworzenia zakończone, żaden zapis nie czeka w kolejce.
+const startAutosaveSettled = () => {
+  const persistence = window.VildaPersistence, io = window.VildaDataImportExport;
+  const timers = window.vildaGetPersistAutosaveCoalescingSnapshot?.();
+  return Boolean(window.VildaGrowthMode && !window.VildaGrowthMode.pending() && persistence && io && timers)
+    && !persistence.isRestoring() && !persistence.isAutosaveSuppressed()
+    && !io.isMainSessionRestorePending() && !io.isMainSessionAutosavePaused()
+    && !window.__vildaPersistRestoring && !window.__vildaLustroWpis && !window.VildaDobAge?.restorePending?.()
+    && !timers.hasPendingSaveTimer && !timers.hasPendingForceSaveTimer && !timers.hasPendingElementRefreshTimer;
+};
+
+// Formularz Start i znaczniki pacjenta: nazwisko, imię, wzrost, masa, nośnik oceny pokwitania, wczytany pacjent.
+const startFormPatient = start => start.evaluate(() => ({
+  fields: ['lastName', 'firstName', 'height', 'weight'].map(id => document.getElementById(id)?.value ?? null),
+  carrier: window.VildaPubertyAssessmentState.capture().present,
+  id: window._vildaCurrentPatientId || sessionStorage.getItem('vildaCurrentPatientId'),
+}));
+
 // Po zalogowaniu: pusty formularz, brak oceny pokwitania i wczytanego pacjenta, pamięć karty bez danych pacjentki.
 export async function expectNoPatientAfterSignIn(page, patientId) {
+  // Zaraz po zalogowaniu, przed odnowieniem planu: bez potwierdzonego planu PRO Start nie zapisuje szkicu,
+  // więc pamięć karty nie ma żadnego klucza stanu roboczego ani danych pacjentki.
+  const signedIn = await tabState(page, patientId);
+  expect({ keys: signedIn.keys, withPatient: signedIn.withPatient }).toEqual({ keys: [], withPatient: [] });
   // Wylogowanie usuwa również potwierdzenie planu. Po ponownym logowaniu
   // sprawdzamy pusty formularz przy takim samym dostępie jak przed blokadą.
   await renewFictionalPlan(page);
@@ -195,6 +217,13 @@ export async function expectNoPatientAfterSignIn(page, patientId) {
   await expect(start.locator('#lastName')).toHaveValue('');
   expect(await start.evaluate(() => ({ carrier: window.VildaPubertyAssessmentState.capture().present,
     id: window._vildaCurrentPatientId || sessionStorage.getItem('vildaCurrentPatientId') }))).toEqual({ carrier: false, id: null });
-  const state = await tabState(page, patientId);
-  expect({ keys: state.keys, withPatient: state.withPatient }).toEqual({ keys: [], withPatient: [] });
+  // Potwierdzony plan PRO uruchamia zwykły autozapis formularza (#1362): ok. 1 s później sharedUserData
+  // dostaje szkic pustego formularza. P-BEZCZYNNOSC-KARTA wymaga braku danych pacjentki, a nie braku kluczy.
+  // Po ustaleniu autozapisu: formularz nadal pusty, w żadnym kluczu danych pacjentki, a poza szkicem
+  // formularza żadnego innego klucza stanu roboczego.
+  await start.waitForFunction(startAutosaveSettled);
+  expect(await startFormPatient(start)).toEqual({ fields: ['', '', '', ''], carrier: false, id: null });
+  const settled = await tabState(page, patientId);
+  expect({ keys: settled.keys.filter(key => key !== 'sharedUserData'), withPatient: settled.withPatient })
+    .toEqual({ keys: [], withPatient: [] });
 }
