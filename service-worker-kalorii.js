@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.834';
+const SW_VERSION = '1.1.835';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -4918,6 +4918,7 @@ const OPTIONAL_ASSETS = [
   '/obesity_therapy.js?v=12',
   '/obesity_therapy.js?v=13',
   '/obesity_therapy.js?v=14',
+  '/obesity_therapy.js?v=15',
   '/obesity_therapy_monitor.js',
   '/obesity_therapy_monitor.js?v=1',
   '/obesity_therapy_monitor.js?v=2',
