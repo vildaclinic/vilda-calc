@@ -15592,7 +15592,11 @@ sprawdzają działanie programu. Nie zastępują oceny klinicznej.
 
 ### P-TEMPO-GH-KOPIA — dawny punkt GH i jego kopia w historii jako jeden pomiar (21.12.2026)
 
-**Wymaga akceptacji właściciela przed scaleniem.** Zmiana kliniczna: wpływa
+**Właściciel zaakceptował tę regułę 21.12.2026.** Zaakceptował też jej
+ograniczenie: dawnego punktu bez dnia i identyfikatora nie da się odróżnić
+od osobnego badania z tego samego miesiąca o identycznych wymiarach, więc
+oba wpisy liczą się jako jeden pomiar, jak przed P-TEMPO-DATY. Wynik tempa
+pozostaje ten sam, bo wymiary są identyczne. Zmiana kliniczna: wpływa
 na to, które obserwacje trafiają do obliczenia tempa wzrastania w PRO.
 Dotyczy dzieci leczonych hormonem wzrostu, u których punkty terapii zapisano
 przed P-TEMPO-DATY, czyli bez dnia pomiaru i bez identyfikatora obserwacji.
