@@ -50,21 +50,28 @@ async function savedVisit(frame, patientId, visitId) {
   }, { id: patientId, visit: visitId });
 }
 
+async function editVisit(frame, header, patientId) {
+  await header.getByRole('button', { name: 'Opcje', exact: true }).click();
+  await header.getByRole('button', { name: /^Edytuj wizytę z / }).click();
+  await frame.waitForFunction(id => window.VildaHomeEncounter.state(id).mode === 'edit', patientId, { timeout: 0 });
+  return frame.evaluate(id => window.VildaHomeEncounter.state(id).visitId, patientId);
+}
+
 // Zapisana wizyta z wiekiem kostnym 11,5 roku, otwarta ponownie do edycji.
+// Od #1363 (P-TEMPO-DATY) tempo wymaga bieżącego wzrostu wizyty: nowa wizyta bez pomiaru nie ma
+// tempa, a ostatni wiersz historii nie zastępuje bieżącego pomiaru. Wiek kostny trafia więc do
+// zapisanej wizyty z pomiarem (13 lat, 158 cm). Jej para z pomiarem w wieku 12 lat (153 cm) nie
+// zależy od dnia przebiegu testu.
 async function savedVisitInEdit(page) {
   const { frame, ids } = await prepare(page);
   await choosePatient(frame, 'Antoni');
   const header = frame.locator('#vhomeGabinetHeader');
-  await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
-  await frame.waitForFunction(id => window.VildaHomeEncounter.state(id).mode === 'new', ids.a, { timeout: 0 });
-  const visitId = await frame.evaluate(id => window.VildaHomeEncounter.state(id).visitId, ids.a);
+  const visitId = await editVisit(frame, header, ids.a);
   await setBoneAge(frame, header, '11.5');
   await expect.poll(() => activeTempo(frame)).toMatchObject({ basic: false, tempo: expect.stringContaining('11 lat 6 mies.') });
   await finishVisit(frame, header, ids.a);
   expect(await savedVisit(frame, ids.a, visitId)).toMatchObject({basic: false, tempo: expect.stringContaining('11 lat 6 mies.')});
-  await header.getByRole('button', { name: 'Opcje', exact: true }).click();
-  await header.getByRole('button', { name: /^Edytuj wizytę z / }).click();
-  await frame.waitForFunction(id => window.VildaHomeEncounter.state(id).mode === 'edit', ids.a, { timeout: 0 });
+  expect(await editVisit(frame, header, ids.a)).toBe(visitId);
   return { frame, header, patientId: ids.a, visitId };
 }
 
