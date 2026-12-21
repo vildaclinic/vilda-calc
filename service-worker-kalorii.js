@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.834';
+const SW_VERSION = '1.1.835';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -919,6 +919,7 @@ const CORE_SHELL_URLS = [
   '/vilda_persistence_adapter.js?v=44',
   '/vilda_persistence_adapter.js?v=45',
   '/vilda_persistence_adapter.js?v=46',
+  '/vilda_persistence_adapter.js?v=47',
   '/vilda_panel_pacjent.js?v=1',
   '/vilda_panel_pacjent.js?v=2',
   '/vilda_panel_pacjent.js?v=3',
@@ -4848,6 +4849,7 @@ const OPTIONAL_ASSETS = [
   '/cukrzyca.js?v=30',
   '/cukrzyca.js?v=31',
   '/cukrzyca.js?v=32',
+  '/cukrzyca.js?v=33',
   '/gh_therapy_monitor.js',
   '/gh_therapy_monitor.js?v=13',
   '/gh_therapy_monitor.js?v=14',

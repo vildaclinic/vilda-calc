@@ -728,8 +728,8 @@
   "sha256": "d8bdf043c83fb56e3fb1ef0b2eb724f0b0a7b408d5cc666586eb1940b6e31f39"
  },
  "cukrzyca.js": {
-  "v": 32,
-  "sha256": "b96a2f6cd70b2a6f160dca2c25585dd3ed0a6b9b683ae39571acfabf4af9d577"
+  "v": 33,
+  "sha256": "3f6b7d5279de83e5a1aad84cc0b4b72e27b98544554496f2a71b308ea3bd8ab8"
  },
  "custom-fixes.js": {
   "v": 95,
@@ -2068,8 +2068,8 @@
   "sha256": "645d21274559407f30c0ce75b62c6ffd2cff707d28d94baf1cd879a19298b27d"
  },
  "vilda_persistence_adapter.js": {
-  "v": 46,
-  "sha256": "5e26db9b9b956289eae621ce34b0e5131b1434667b85b5fddf03364c5de7b8f5"
+  "v": 47,
+  "sha256": "0a20eccf09b3baf4caebce150a2141456501cef96672b8b3fecc610f9ca70d3c"
  },
  "vilda_phone_landscape.css": {
   "v": 2,

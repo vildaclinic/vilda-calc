@@ -21,8 +21,8 @@ function store() {
 
 function fixture() {
   const sessionStorage = store(), localStorage = store();
-  let active, token = 0;
-  async function open(id, visit, account = 'FICTIONAL-ACCOUNT', auth = {}) {
+  let active, token = 0, reloads = 0;
+  async function open(id, visit, account = 'FICTIONAL-ACCOUNT', auth = {}, draft = {}) {
     const main = { addEventListener() {} };
     const doc = nasluchy({ getElementById: () => main });
     const parent = {
@@ -31,7 +31,7 @@ function fixture() {
     };
     const win = nasluchy({
       sessionStorage, localStorage, parent, frameElement: {},
-      navigator: {}, crypto: webcrypto, location: {reload() {}}
+      navigator: {}, crypto: webcrypto, location: {reload() { reloads++; }}
     });
     active = account;
     if (account) sessionStorage.setItem('vilda-vault-session-v2', JSON.stringify({userId:account}));
@@ -41,14 +41,14 @@ function fixture() {
     loadBrowserScript('vilda_persistence_adapter.js', win);
     const adapter = win.VildaPersistence;
     sessionStorage.setItem(adapter.KEYS.MAIN_SESSION, JSON.stringify({
-      visit: { patientId: id, visitId: visit }, user: { weight: 31 }
+      visit: { patientId: id, visitId: visit }, user: { weight: 31 }, ...draft
     }));
     new Function('window', 'document', script.slice(0, script.indexOf('function diabLogWarn(')))(win, doc);
     const calc = win.vildaDiabetesPersistence;
     await new Promise(resolve => { calc.onReady(resolve); });
     return {calc, adapter, main, win, doc};
   }
-  return {open, lock: () => {active = null;}, change: () => {token++;}};
+  return {open, lock: () => {active = null;}, change: () => {token++;}, reloads: () => reloads};
 }
 
 test.each([ratio, settings, oldSettings, macros])('%s rozdziela konto, kartę, wizytę i tryb bez karty', async key => {
@@ -160,4 +160,53 @@ test.each([['A', 'konto'], [null, null]])('odświeża masę tylko w tej samej wi
   expect(observed).toEqual([37, null]);
   expect(main.hidden).toBe(true);
   expect(calc.current()).toBe(false);
+});
+
+// Szkic zapisany przy znanym planie (Free albo PRO) ma znacznik planu. Dokument
+// Cukrzycy startuje, zanim plan konta zostanie potwierdzony.
+test.each(['pro', 'free'])('szkic z planem %s: wizyta od startu, bez przeładowania po potwierdzeniu planu', async plan => {
+  const {open, reloads} = fixture();
+  const {calc, adapter, win, doc, main} = await open('FICTIONAL-A', 'FICTIONAL-VISIT', 'FICTIONAL-ACCOUNT', {},
+    {_vildaGrowthPlan: plan});
+  // Bez potwierdzonego planu szkic i masa pozostają niedostępne.
+  expect(adapter.readMainSession()).toBeNull();
+  expect(calc.weight()).toBeNull();
+  expect(calc.writeJSON(ratio, {sample: 1})).toBe(true);
+  const observed = [];
+  calc.onWeightChange(() => observed.push(calc.weight()));
+  let mode = 'pending';
+  win.VildaGrowthMode = {free: () => mode === 'free', pro: () => mode === 'pro', pending: () => mode === 'pending'};
+  win.VildaGrowthHistory = {project: value => value, clean: () => true};
+  doc.dispatchEvent({type: 'vilda:auth-boot-settled'});
+  mode = plan;
+  doc.dispatchEvent({type: 'vilda:session-changed'});
+  doc.dispatchEvent({type: 'vilda:growth-mode-changed'});
+  expect(reloads()).toBe(0);
+  expect(calc.current()).toBe(true);
+  expect(main.hidden).not.toBe(true);
+  expect(observed).toEqual([null, 31, 31]);
+  expect(calc.weight()).toBe(31);
+  // Tabela należy do tej wizyty, nie do tymczasowej pamięci dokumentu.
+  expect(calc.readJSON(ratio)).toEqual({sample: 1});
+  expect(adapter.readModuleRaw(ratio)).not.toBeNull();
+  expect(adapter.readMainSessionVisit()).toEqual({patientId: 'FICTIONAL-A', visitId: 'FICTIONAL-VISIT'});
+});
+
+test('konflikt planu nie ujawnia masy z wizyty i nie przeładowuje dokumentu', async () => {
+  const {open, reloads} = fixture();
+  const {calc, adapter, win, doc} = await open('FICTIONAL-A', 'FICTIONAL-VISIT', 'FICTIONAL-ACCOUNT', {},
+    {_vildaGrowthPlan: 'pro'});
+  expect(calc.writeJSON(ratio, {sample: 1})).toBe(true);
+  const observed = [];
+  calc.onWeightChange(() => observed.push(calc.weight()));
+  win.VildaGrowthMode = {free: () => true, pro: () => false, pending: () => false};
+  doc.dispatchEvent({type: 'vilda:session-changed'});
+  doc.dispatchEvent({type: 'vilda:growth-mode-changed'});
+  expect(reloads()).toBe(0);
+  expect(calc.current()).toBe(true);
+  expect(calc.weight()).toBeNull();
+  expect(observed.every(value => value === null)).toBe(true);
+  expect(adapter.readMainSession()).toBeNull();
+  expect(adapter.isGrowthSessionBlocked()).toBe(true);
+  expect(calc.readJSON(ratio)).toEqual({sample: 1});
 });
