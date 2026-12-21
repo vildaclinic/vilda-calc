@@ -15590,6 +15590,64 @@ sprawdzają działanie programu. Nie zastępują oceny klinicznej.
 - Butenandt O, Kunze D. Growth velocity in constitutional delay of growth and development. J Pediatr Endocrinol Metab 2010;23(1–2):19–25. DOI 10.1515/jpem.2010.23.1-2.19, tabele 1 i 2.
 - Załącznik B.64 „Leczenie hormonem wzrostu niskorosłych dzieci urodzonych jako zbyt małe w porównaniu do czasu trwania ciąży”, ICD-10 R62.9, wersja od 01.2015 przyjęta w GROWTH-B64. Zastosowanie progu i okresów w aplikacji opisują także P-TEMPO-4 i P-GH-WSKAZNIKI.
 
+### P-TEMPO-GH-KOPIA — dawny punkt GH i jego kopia w historii jako jeden pomiar (21.12.2026)
+
+**Wymaga akceptacji właściciela przed scaleniem.** Zmiana kliniczna: wpływa
+na to, które obserwacje trafiają do obliczenia tempa wzrastania w PRO.
+Dotyczy dzieci leczonych hormonem wzrostu, u których punkty terapii zapisano
+przed P-TEMPO-DATY, czyli bez dnia pomiaru i bez identyfikatora obserwacji.
+Nie zmienia źródeł medycznych, wzorów, okien, progów, jednostek ani reguły
+remisu z P-TEMPO-DATY.
+
+**Objaw.** Monitor leczenia GH podawał tempo wzrastania, a w Analizie wiersz
+podsumowania pokazywał „Tempo wzrastania: Brak wcześniejszego pomiaru”
+i „SDS tempa: Brak danych do obliczenia”, kafelek „Tempo wzrastania” — „—”.
+W „Danych i pomiarach” ten sam pomiar widniał dwa razy, raz z oznaczeniem
+„Punkt terapii GH”.
+
+**Przyczyna.** GROWTH-HV-UI10 chowa punkt terapii za ręcznym wierszem
+z tego samego pełnego miesiąca wieku i z tymi samymi wymiarami (0,11 cm,
+0,11 kg). Od P-TEMPO-DATY mostek w Gabinecie i w DocPro przestał to robić,
+gdy dawny punkt nie miał dnia ani identyfikatora, a wiersz miał identyfikator
+albo dzień. Wiersze ręczne dostają identyfikator przy przeglądzie „Sprawdź
+pomiary” (także po odpowiedzi „To jeden pomiar”), przy przeniesieniu pomiaru
+do PRO, w kopiach archiwalnych wizyt i po korekcie pomiaru. Historia
+zawierała wtedy dwie obserwacje o identycznym wieku, wzroście i masie.
+Reguła remisu słusznie nie wybiera między nimi, więc tempo w PRO wynosiło
+„brak”. Razem z nim znikały SDS tempa, ocena trajektorii, alarm wolnego
+wzrastania i oparta na tempie strategia planu żywienia. Monitor GH liczy
+wyłącznie z punktów terapii, dlatego nadal podawał wynik.
+
+**Zmiana.** Dawny punkt terapii bez dnia i bez identyfikatora ponownie
+ustępuje ręcznemu wierszowi o tym samym wieku i tych samych wymiarach,
+niezależnie od identyfikatora i dnia wiersza. Tak działał mostek przed
+P-TEMPO-DATY. Punkt z własnym dniem albo identyfikatorem pozostaje osobną
+obserwacją obok wiersza o innym dniu albo identyfikatorze. Dlatego przypadek
+dwóch pomiarów 128,6 cm i 29,1 kg w 108. miesiącu z P-TEMPO-DATY działa
+bez zmian. Ta sama reguła obowiązuje w `importTherapyPointsToAdvancedGrowth`
+(`vilda_advanced_growth.js`) i w `syncTherapyToAdvancedGrowth`
+(`gh_therapy_monitor.js`). Punkty terapii w module GH i dane w sejfie
+pozostają nietknięte.
+
+**Przypadek fikcyjny.** Dziewczynka, punkty terapii bez dni: 10 l. 0 mies.
+128,0 cm, 10 l. 6 mies. 131,5 cm, 11 l. 0 mies. 134,8 cm. W historii PRO
+ręczne kopie tych pomiarów z identyfikatorami. Wizyta 17.06.2026,
+11 l. 6 mies., 138,0 cm, 29,5 kg. Przed zmianą: tempo w PRO „brak”, monitor
+GH 6,6 cm/rok (131,5 → 134,8 cm w 6 miesięcy). Po zmianie: PRO
+(138,0 − 131,5) × 12 / 12 = 6,5 cm/rok wg wieku, ten sam wynik w kafelku
+i podsumowaniu, monitor GH bez zmian. Każdy miesiąc wieku występuje
+w historii raz.
+
+**Ograniczenie.** Karta pacjenta liczy tempo z historii w sejfie
+(`VildaGrowthHistory.tempoMeasurements`) i nadal może nie podać wyniku przy
+takich kopiach. Wymaga to osobnej zmiany warstwy sejfu.
+
+**Testy.** `tests/unit/gh-import-zrodlo-punktow.test.mjs` (kopia
+z identyfikatorem przeglądu, kopią archiwalną i dniem; kontrola innego
+wzrostu i odmiennego identyfikatora). `tests/e2e/tempo-gh-dawny-punkt-kopia.spec.mjs`
+(kopie archiwalne oraz przegląd „Sprawdź pomiary” z odpowiedzią „To jeden
+pomiar”). Oba czerwone na kodzie sprzed zmiany.
+
 ### P-TEMPO-6 — kafelek „Tempo wzrastania" w warstwie GH Karty pacjenta przy odstępie < 6 mies. (SW 1.0.956, 2026-09-15, zgłoszenie właściciela)
 
 **Zgłoszenie.** U pacjenta leczonego hormonem wzrostu od 5 miesięcy zakładka „Dane analityczne" pokazywała „Przyrost całkowity +5,0 cm przez 5 mies.", a obok kafelek „Tempo wzrastania —". Nota panelu mówiła „Tempo — między punktami odległymi ≥ 6 mies.", więc kafelek był pusty zgodnie z własną regułą — ale wbrew **decyzji 1 z P-TEMPO-4** („krótkie odstępy pokazywać z oznaczeniem, bez werdyktu"), którą monitor GH, panel porównania i analiza wiersza historii już stosują. Kafelek był ostatnim miejscem, które krótki odstęp przemilczało.

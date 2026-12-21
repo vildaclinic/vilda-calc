@@ -3392,11 +3392,12 @@ ${perKgFormatted} mg/kg/d`;
         const o = Math.round((pt.ageYears || 0) * 12 + (pt.ageMonths || 0));
         // Ten sam miesiąc nie wystarcza do wykluczenia samodzielnego pomiaru.
         // Zachowujemy tolerancję starszych wierszy jak w mostku karty zaawansowanej.
+        // P-TEMPO-GH-KOPIA: dawny punkt bez dnia i UID ustępuje wierszowi o tych
+        // samych wymiarach także wtedy, gdy wiersz dostał później UID albo dzień.
         const index = previousRows.findIndex((r) =>
           r.age === o &&
           (!pt.measurementUid || pt.measurementUid === r.uid) &&
           (!pt.dateISO || pt.dateISO === r.dateISO) &&
-          (pt.measurementUid || pt.dateISO || (!r.uid && !r.dateISO)) &&
           approxEqualMeasurement(pt.height, r.height) &&
           (pt.weight == null || !isFinite(r.weight) || approxEqualMeasurement(pt.weight, r.weight)));
         if (index >= 0) {

@@ -130,6 +130,52 @@ describe('P-GH-ZRODLO — mostek punktów GH czyta wyłącznie pamięć modułu 
     expect(reczny.getAttribute('data-measurement-date')).toBe('2025-03-16');
   });
 
+  // P-TEMPO-GH-KOPIA (2026-12-21). Dawny punkt GH (bez measurementUid i dnia) obok ręcznej kopii
+  // tego samego badania z UID lub dniem. Od #1363 oba wiersze trafiały do obliczeń, a reguła
+  // remisu silnika tempa zerowała tempo w Analizie. Fikcyjna pacjentka: 10 l. 6 mies., 131,5 cm, 26,5 kg.
+  const DAWNY = { id: 'fikc-dawny-2', type: 'continue', ageYears: 10, ageMonths: 6, height: 131.5, weight: 26.5, dose: 0.033, doseUnit: 'mg/kg/d', drug: 'Omnitrope 5 mg', program: 'SNP' };
+  function kopiaReczna(env, wartosci, atrybuty) {
+    const r = wiersz();
+    wartosci.forEach((value, i) => { r._inputs[POLA[i]].value = value; });
+    for (const [k, v] of Object.entries(atrybuty)) r.setAttribute(k, v);
+    env.advC.appendChild(r);
+    return r;
+  }
+
+  for (const [opis, atrybuty] of [
+    ['UID z przeglądu „Sprawdź pomiary”', { 'data-measurement-uid': 'm-review-fikc' }],
+    ['UID kopii archiwalnej wizyty', { 'data-measurement-uid': 'm-visit-fikc' }],
+    ['dzień badania', { 'data-measurement-date': '2025-06-16' }],
+  ]) {
+    it(`dawny punkt GH ustępuje ręcznej kopii z tymi samymi wymiarami (${opis})`, async () => {
+      const env = srodowisko();
+      const reczny = kopiaReczna(env, ['10', '6', '131.5', '26.5'], atrybuty);
+      const { o } = opcje(env, [DAWNY], []);
+      await env.win.VildaAdvancedGrowth.importTherapyPointsToAdvancedGrowth(o);
+      expect(wierszeGh(env)).toEqual([]);
+      expect(env.advC.children).toEqual([reczny]);
+      for (const [k, v] of Object.entries(atrybuty)) expect(reczny.getAttribute(k)).toBe(v);
+      expect(env.win.ghTherapyPoints.map((p) => p.id)).toEqual(['fikc-dawny-2']);
+    });
+  }
+
+  it('dawny punkt GH z innym wzrostem (różnica > 0,11 cm) pozostaje odrębnym wierszem', async () => {
+    const env = srodowisko();
+    kopiaReczna(env, ['10', '6', '131.7', '26.5'], { 'data-measurement-uid': 'm-review-fikc' });
+    const { o } = opcje(env, [DAWNY], []);
+    await env.win.VildaAdvancedGrowth.importTherapyPointsToAdvancedGrowth(o);
+    expect(wierszeGh(env)).toEqual([{ id: 'fikc-dawny-2', h: '131.5', y: '10', m: '6' }]);
+    expect(env.advC.children).toHaveLength(2);
+  });
+
+  it('punkt GH z własnym UID pomiaru nie ustępuje wierszowi o innym UID mimo tych samych wymiarów', async () => {
+    const env = srodowisko();
+    kopiaReczna(env, ['10', '6', '131.5', '26.5'], { 'data-measurement-uid': 'm-pierwszy' });
+    const { o } = opcje(env, [{ ...DAWNY, measurementUid: 'm-drugi' }], []);
+    await env.win.VildaAdvancedGrowth.importTherapyPointsToAdvancedGrowth(o);
+    expect(wierszeGh(env)).toEqual([{ id: 'fikc-dawny-2', h: '131.5', y: '10', m: '6' }]);
+  });
+
   it('pusta pamięć modułu: brak wierszy GH i pusta lista, nawet gdy kopia w IndexedDB zawiera punkty', async () => {
     const env = srodowisko({ patientScopedStorageType: () => 'local' });
     const { o, slad } = opcje(env, [], [PUNKT_KOPII]);
