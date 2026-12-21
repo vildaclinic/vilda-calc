@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { exposeFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { createFictionalVault, fixturePreferences, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { openAnonymousForm, openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { closeChromeMenu, visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
@@ -694,6 +695,9 @@ for (const width of [1440, 390]) {
       const samples = await page.evaluate(() => window.__sidebarPaintProbe.stop());
       await testInfo.attach('pending-clicks', { contentType: 'application/json', body: JSON.stringify(samples, null, 2) });
       release();
+      // Nowy dokument DocPro potwierdza zapisany fikcyjny plan PRO. Od #1362 szkic wizyty
+      // odtwarza się dopiero po ustaleniu planu (VildaGrowthMode).
+      await useSavedFixturePlan(await shellFrame(page, 'DocPro'));
       const docpro = await waitForActualOwner(page, 'DocPro');
       await expect(docpro.locator('#height')).toHaveValue('158');
       await expectOriginalRecords(docpro, fixture);
@@ -905,13 +909,19 @@ async function emptyMenuFixture(page, context, { rapid = false, warm = false } =
   await page.goto('/app.html#/start', { waitUntil: 'load' });
   let start = await shellFrame(page, 'Start');
   await start.waitForFunction(() => typeof window.VildaVault?.createUser === 'function');
-  await start.evaluate(() => window.VildaVault.createUser('Fikcyjny#PustyPanel26!', {
-    label: 'Fikcyjny lekarz', iterations: 10000,
-  }));
+  if (rapid) await start.evaluate(exposeFictionalPlan);
+  await start.evaluate(async pro => {
+    await window.VildaVault.createUser('Fikcyjny#PustyPanel26!', { label: 'Fikcyjny lekarz', iterations: 10000 });
+    // Konto PRO ma plan od rejestracji. Od #1362 szkic Free z dokumentu rejestracji
+    // blokowałby po przeładowaniu sesję wzrastania PRO (P-PRO-HISTORY).
+    if (pro) window.useFictionalPlan(window.VildaProAccess).setPlan('pro', '2099-12-31T23:59:59.000Z');
+  }, rapid);
   await page.reload({ waitUntil: 'load' });
+  // Ramka Startu po przeładowaniu potwierdza plan, zanim czekamy na gotowość zapisu
+  // (od #1362 readiness czeka na ustalenie planu: growth-plan-pending).
+  if (rapid) await useSavedFixturePlan(page, await shellFrame(page, 'Start'));
   start = await waitForActualOwner(page, 'Start');
   if (rapid) {
-    await useSavedFixturePlan(page, start);
     await expectStartTiles(start);
     await expect(page.locator('aside.sidebar-v2 [data-menu-clear]')).toHaveAttribute('data-clear-mode','blocked');
     await expect(page.locator('aside.sidebar-v2 [data-menu-clear]')).toBeDisabled();
@@ -1080,6 +1090,8 @@ async function checkColdClear(page, context, testInfo, width, rapid) {
     // Once the cold document arrives its real PRO gate may disable Clear.
     // Only the actual pending interval above promises retained presentation.
     release();
+    // Jak wyżej: na koncie PRO nowy dokument DocPro potwierdza zapisany fikcyjny plan (#1362).
+    if (rapid) await useSavedFixturePlan(await shellFrame(page, 'DocPro'));
     const docpro = await waitForActualOwner(page, 'DocPro');
     await expectEmptyOwner(docpro);
     expect(await docpro.evaluate(() => window.__sidebarNativeActions.filter(event => event.type === 'click'))).toEqual([]);

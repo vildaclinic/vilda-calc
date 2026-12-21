@@ -36,11 +36,15 @@ test.afterEach(async ({ page }, info) => {
 
 for (const item of [
   { axis: 'G', sex: 'M', path: '/index.html', width: 1440 },
-  { axis: 'Th', sex: 'F', path: '/docpro.html', width: 390, shell: true },
+  // Konto PRO: DocPro bez otwartej wizyty nie zapisze nowego pacjenta, więc pyta tylko o odrzucenie (#1287).
+  { axis: 'Th', sex: 'F', path: '/docpro.html', width: 390, shell: true,
+    dialogName: /^Odrzucić niezapisane dane i wyczyścić formularz\?$/u },
   { axis: 'P', sex: 'M', path: '/index.html', width: 1440, catchUpDebounce: true },
 ]) {
   test(`Clear protects live ${item.axis}-only input before autosave/status and honors Cancel then Discard (${item.path}, ${item.width}px)`, async ({ page, context }) => {
-    const { owner } = await openFictionalClearAccount(page, context, { ...item, pro: false });
+    // DocPro wymaga PRO, więc wariant DocPro ma plan PRO od rejestracji. Od #1362 nadanie PRO
+    // w trakcie sesji to zmiana planu: szkic Free zostaje zablokowany (P-PRO-HISTORY).
+    const { owner } = await openFictionalClearAccount(page, context, { ...item, pro: item.path === '/docpro.html' });
     await openPuberty(owner, item.sex);
     await owner.evaluate(() => window.__clearDebounceProbe.arm());
     await stage(owner, item.axis, 3).click();
@@ -103,13 +107,15 @@ test('Clear does not invent changes for a loaded legacy patient or defaults on S
   // DocPro grants the fictional account its required PRO access. Exercise
   // both free calculators first, then the local DocPro close on a saved card.
   for (const path of ['/index.html', '/kalkulator-klirens.html', '/docpro.html']) {
+    // Plan PRO obowiązuje od wczytania pacjenta w nowym dokumencie Startu. Od #1362 szkic wczytany
+    // w Free nie przechodzi do PRO (ochrona szkicu przed zmianą planu, P-PRO-HISTORY).
+    if (path === '/docpro.html') await enableFictionalPro();
     if (!page.url().endsWith('/index.html')) { await page.goto('/index.html', { waitUntil: 'load' }); await readyClearPage(page); }
     await readyClearPage(page);
     await loadPatient(page, patientId, 'restore');
     await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('saved');
     if (path !== '/index.html') {
       // The real entitlement survives the standalone DocPro → Gabinet navigation.
-      if (path === '/docpro.html') await enableFictionalPro();
       await page.goto(path, { waitUntil: 'load' }); await readyClearPage(page);
       if (path === '/docpro.html') await prepareDocProUserFlow(page);
     }
