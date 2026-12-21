@@ -76,6 +76,23 @@ describe('Raport wzrastania — odcisk wejścia prognoz', () => {
     expect(fp()).not.toBe(base);
   });
 
+  it('korekta dnia lub tożsamości bez zmiany pełnego wieku unieważnia wyliczenia', () => {
+    let dzien = '2025-12-18';
+    win.VildaDobAge = { measurementDayForVelocity: () => dzien };
+    rows.push({ uid: 'm-a', dateISO: '2025-03-16', ageMonths: 107, height: 121.5 });
+    const fp = api().advGrowthBuildCalculationFingerprint;
+    const base = fp();
+    dzien = '2025-12-19';
+    expect(fp()).not.toBe(base);
+    dzien = '2025-12-18';
+    expect(fp()).toBe(base);
+    rows[0].dateISO = '2025-03-17';
+    expect(fp()).not.toBe(base);
+    rows[0].dateISO = '2025-03-16';
+    rows[0].uid = 'm-b';
+    expect(fp()).not.toBe(base);
+  });
+
   it('prognozy uznaje się za aktualne dopiero po zatwierdzeniu modelu z tego samego formularza', () => {
     const a = api();
     expect(a.advGrowthPredictionsMatchCurrentInput()).toBe(false); // nic nie policzono
@@ -112,6 +129,23 @@ describe('Raport wzrastania — punkt aktualny w zestawie punktów', () => {
     expect(at116[0].weight).toBe(27.6);      // waga z formularza uzupełniła wiersz
     expect(at116[0].isCurrentPoint).toBe(true); // oznaczony jako aktualny
     expect(at116[0].pointType).toBe('history'); // ale nadal liczy się jako punkt historyczny
+  });
+
+  it('identyczne pomiary tego samego miesiąca mają odrębne punkty i kolejność dni', () => {
+    loadBrowserScript('vilda_tempo_wzrastania.js', win);
+    win.VildaDobAge = { measurementDayForVelocity: () => '2025-12-18' };
+    win.VildaDataImportExport = { currentMeasurementUid: () => 'm-c' };
+    for (const [uid, dateISO] of [['m-b','2025-12-15'], ['m-a','2025-12-12']]) {
+      rows.push({ uid, dateISO, ageMonths: 116, height: 129.5, weight: 27.6 });
+    }
+    const points = api().advGrowthCollectAllPointsForReport();
+    expect(points.map(point => point.uid)).toEqual(['m-a','m-b','m-c']);
+    expect(points[2]).toMatchObject({ pointType: 'current', dateISO: '2025-12-18' });
+  });
+
+  it('przy kilku starszych wierszach w jednym wieku podobieństwo liczb nie wskazuje kopii', () => {
+    rows.push({ ageMonths: 116, height: 129.5, weight: null }, { ageMonths: 116, height: 128, weight: 26.8 });
+    expect(api().advGrowthCollectAllPointsForReport()).toHaveLength(3);
   });
 
   it('sprzeczny pomiar w tym samym wieku zostawia oba wiersze — to dane do obejrzenia, nie duplikat', () => {

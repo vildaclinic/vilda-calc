@@ -7,6 +7,7 @@ import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit
 import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { DIALOG, analysis, encounter, finishVisit, newVisit, quiet, setup as setupKarta } from '../support/gh-punkty-karta-r3.mjs';
+import { bezPrzewijaniaWBok, kartaGh, widokGh } from '../support/karta-leczenie.mjs';
 
 const NATIVE = '.vhome-native-patient-card';
 const GH = `${NATIVE} [data-treatment-root] [data-treatment-module="gh-igf"]`;
@@ -230,6 +231,58 @@ test('samodzielny docpro.html (R-10): tylko do odczytu, „Otwórz Kartę pacjen
   expect(await savedPoints(page, ids.a)).toEqual(IDS);
 });
 
+// Nieregularne kontrole w jednym kursie. B.64 obejmuje styczeń–październik, chociaż ostatnia
+// para kolejnych kontroli z co najmniej 180 dniami skończyła się w lipcu (1,8 cm/rok).
+for (const { wzrost, tempo, prog, odLipca, szerokosc } of [
+  { wzrost: 137.8, tempo: '2,4', prog: 'powyżej', odLipca: '3,6', szerokosc: 1440 },
+  { wzrost: 137.5, tempo: '2,0', prog: 'na poziomie', odLipca: '2,4', szerokosc: 390 },
+]) {
+  test(`B.64 w DocPro i Karcie przy ${szerokosc} px — ${tempo} cm/rok z 273 dni, w tabeli DocPro tempo z 92 dni`, async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.setViewportSize({ width: szerokosc, height: 900 });
+    const record = {
+      name: 'Fikcyjny Pomiar',
+      user: { firstName: 'Pomiar', lastName: 'Fikcyjny', sex: 'M', dobISO: '2014-08-01', age: 12, ageMonths: 2,
+        measuredAtISO: '2026-10-01', height: wzrost, weight: 33 },
+      ghTherapyPoints: [
+        { ...point('fikc-b64-a', 'start', 11, 5, 31, 136, 0.9), program: 'SGA', dateISO: '2026-01-01' },
+        { ...point('fikc-b64-b', 'continue', 11, 11, 32, 136.9, 0.9), program: 'SGA', dateISO: '2026-07-01' },
+        { ...point('fikc-b64-c', 'continue', 12, 2, 33, wzrost, 1), program: 'SGA', dateISO: '2026-10-01' },
+      ],
+    };
+    const { ids } = await createFictionalVault(page, undefined, { a: record, b: fictionalPatient() });
+    await page.goto('/docpro.html', { waitUntil: 'load' });
+    await readyForPatient(page);
+    await page.locator('#professionalConfirmBtn').click();
+    await expect(page.locator('#professionalOverlay')).toBeHidden();
+    await loadPatient(page, ids.a, 'new');
+    await page.getByRole('button', { name: 'Leczenie hormonem wzrostu / IGF-1', exact: true }).click();
+    await page.locator('#ghTabMonBtn').click();
+    const ostatnie = page.locator('#ghTherapyMetricsBody .gh-metric-gv').last();
+    await expect(ostatnie).toHaveText(`${odLipca} (z 92 dni, krótki odstęp)`);
+    await expect(ostatnie).toHaveAttribute('title', '01.07.2026 – 01.10.2026 · 92 dni');
+    const nota = page.locator('#ghB64ResponseNote');
+    await expect(nota).toBeVisible();
+    await expect(nota).toContainText(`${tempo} cm/rok (z 273 dni) — ${prog} progu 2 cm/rok`);
+    await expect(nota).toContainText('01.01.2026 – 01.10.2026 · 273 dni');
+    await expect(nota).toHaveAttribute('data-ponizej-progu', '0');
+    const tekst = await nota.textContent();
+    await page.locator('#ghTherapyViewMode').selectOption('delta_prev');
+    await expect(ostatnie).toHaveText(/^Δ/);
+    await expect(nota).toHaveText(tekst);
+    expect(await bezPrzewijaniaWBok(page)).toBe(true);
+
+    await page.locator('#ghTylkoOdczytKarta').click();
+    for (const widok of ['przeglad', 'analiza']) {
+      await widokGh(page, widok).click();
+      const zdanie = kartaGh(page).locator(`.vilda-kg-widok--${widok} .vilda-kw-b64`);
+      await expect(zdanie).toBeVisible();
+      await expect(zdanie).toHaveText(tekst);
+      expect(await bezPrzewijaniaWBok(page)).toBe(true);
+    }
+  });
+}
+
 // Pusta lista punktów (bez pacjenta i u pacjenta bez punktów GH): monitor też tylko do odczytu (E5 3, plansza 5A1).
 // Wcześniej gałąź pustej listy w renderTherapyTable() kończyła się przed ustawieniem trybu odczytu — przyciski paska
 // wyglądały na aktywne (bez dymka), opis „Dodaj punkty…” był widoczny, a klik po cichu nic nie robił.
@@ -365,7 +418,11 @@ test('Start: „Zobacz w Karcie pacjenta” i „Dodaj punkt GH w Karcie pacjent
 
   // E5 8, 5A 5–6: wiersz bez punktu — „Dodaj punkt GH w Karcie pacjenta” otwiera okno punktu wstecznego z tym pomiarem.
   dialog = await openGrowth();
-  const dodaj = dialog.getByRole('button', { name: 'Dodaj punkt GH w Karcie pacjenta', exact: true }).first();
+  // W tym samym wieku jest też osobny pomiar 153 cm bez daty. Wskaż wizytę po jej dniu.
+  const pomiar = dialog.locator('tbody.vhome-growth-entry:has([aria-label="Zmień datę pomiaru 17.06.2026"])');
+  await expect(pomiar).toHaveCount(1);
+  await expect(pomiar.getByRole('spinbutton', { name: 'Wzrost · cm' })).toHaveValue('150');
+  const dodaj = pomiar.getByRole('button', { name: 'Dodaj punkt GH w Karcie pacjenta', exact: true });
   await expect(dodaj).not.toHaveAttribute('aria-disabled', 'true');
   const hintId = await dodaj.getAttribute('aria-describedby');
   await expect(dialog.locator(`[id="${hintId}"]`)).toHaveText(/^Otworzy Kartę pacjenta: „Punkty leczenia” › „Dodaj punkt wsteczny” z tym pomiarem \(12 l\. 0 mies\., 150 cm, 39 kg\)\.$/);

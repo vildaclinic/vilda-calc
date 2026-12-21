@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { createFictionalAccount, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 
 // P-GH-EDYCJA-ODCISK, test kontrolny w powłoce app.html: edycja punktu terapii GH otwarta w DocPro u pacjenta bez
 // sejfu (pusty znacznik pacjenta sesji karty) przeżywa przejścia Start ↔ DocPro i zapisuje punkt w miejscu. Przy pustym
@@ -9,7 +10,6 @@ import { expect, test } from '../support/test-czas.mjs';
 // (droga cofnięcia do etapu 5b), więc biegnie w trybie edycji DocPro.
 test.use({ serviceWorkers: 'block', ghDocProTrybEdycji: true });
 
-const HASLO = 'E2e#GhEdycjaPrzejscia!26';
 const PO_PRZEJSCIU_MS = 2600; // panel docelowy odtwarza wspólny stan i sesję główną po przełączeniu
 const NIE_ZAPISANO = 'Nie zapisano zmian: edytowany punkt nie należy do bieżącej listy punktów. Otwórz edycję ponownie.';
 
@@ -45,17 +45,9 @@ const wpisz = (fr, pola) => fr.evaluate((p) => {
 }, pola);
 
 async function otworzPowloke(page) {
-  await page.addInitScript(() => {
-    try {
-      window.localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
-    } catch (_) { /* brak storage — pomiń */ }
-  });
-  await page.goto('/app.html#/start', { waitUntil: 'load' });
-  let start = await ramka(page, 'Start');
-  await start.waitForFunction(() => Boolean(window.VildaVault));
-  await start.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
-  start = await ramka(page, 'Start');
+  // Plan PRO dotyczy konta lekarza. Szkic wizyty nadal nie ma przypisanej karty pacjenta.
+  const start = await createFictionalAccount(page, { shell: true, waitForAccountReadyBeforeReload: true });
+  await useSavedFixturePlan(page, start);
   await start.waitForFunction(() => window.VildaAuthUI?.isBootReady() && window.VildaVault?.isUnlocked()
     && window.VildaDataImportExport?.getInitialMainSessionRestoreState()?.ready
     && !window.VildaDataImportExport.isMainSessionRestorePending()
@@ -97,6 +89,8 @@ test('pacjent bez sejfu: edycja punktu GH w DocPro przeżywa przejścia Start �
   await otworzPowloke(page);
   let docpro = await przejdz(page, 'docpro');
   await docpro.waitForFunction(() => typeof window.ghAddTherapyPoint === 'function' && Boolean(window.vildaGhIgfPersistApi), null, { timeout: 30000 });
+  await useSavedFixturePlan(docpro);
+  await expect(docpro.locator('#proGateBanner')).toBeHidden();
   // Lekarz zmienia punkty GH dopiero, gdy DocPro skończy odtwarzać sesję: do tej chwili blokada wizyty
   // (vilda_docpro_visit_guard.js) wyłącza przyciski GH. Test przenosi kartę poza obszar blokady i dodaje punkt z kodu,
   // więc na tę chwilę czeka sam (decyzja właściciela GT 2, 2026-12-14; blokadę pilnuje

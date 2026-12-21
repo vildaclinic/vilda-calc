@@ -28,7 +28,7 @@
  * miesiąc wieku (decyzja 4), odcisk punktu i równość list (jak gospodarz), wierszPacjenta i zbudujPoprawke (ładunek poprawki
  * najnowszej wizyty: operacja liczona na liście wiersza, zmienia się ghTherapyPoints i kopie pomiaru punktu), kolizjaPomiaru
  * (decyzja właściciela 2026-12-04, 12 A: punkt w miesiącu wieku z innym pomiarem — odmowa), kopiaPunktu, prawdziwyPomiar,
- * planKopii i lustraPomiaru (10 A: kopia pomiaru punktu w historii pomiarów — intake.history, growthBasic — poprawiana
+ * planKopii i lustraPomiaru (10 A: kopia pomiaru punktu w historii pomiarów — intake.history — poprawiana
  * w tym samym zapisie, jedna reguła dla obu kanałów), wierszeHistorii („Wybierz z historii pomiarów” z zapisanych
  * wizyt pacjenta), komunikatPoZmianie, tekstPotwierdzenia, tekstyWstecznego, tekstUsuniecia (każda odmowa usunięcia
  * — „Nie usunięto:”, decyzja P-7); stanDzialan dokłada stan „zmian” (wsteczny,
@@ -218,7 +218,7 @@
     zostanaPrzeliczone: 'Wskaźniki zostaną przeliczone.',
     przeliczaPoZakonczeniu: 'Wskaźniki przeliczą się po zakończeniu wizyty.',
     // Decyzja właściciela 2026-12-04, 10 A: zdanie paska potwierdzenia, gdy z punktem zniknie też kopia jego pomiaru
-    // w historii pomiarów (intake.history, growthBasic) — liczby jak w liście punktów („142,0 cm”).
+    // w historii pomiarów (intake.history) — liczby jak w liście punktów („142,0 cm”).
     pomiarZniknie: function (wzrost, masa, wiek) { return 'Pomiar ' + wzrost + ' cm, ' + masa + ' kg z ' + wiek + ' zniknie też z historii pomiarów.'; },
     // Decyzja właściciela 2026-12-04, 12 A: punkt w miesiącu wieku z innym pomiarem. Okno punktu wstecznego, pomiar z listy
     // „Wybierz z historii pomiarów” — tekst zatwierdzony; pozostałe przypadki (edycja, wiersze spoza listy) — wariant
@@ -816,7 +816,7 @@
       if (wiek != null && B && typeof B.currentYearsFor === 'function') bk = B.currentYearsFor(snap.advanced || null, wiek);
     } catch (e) { bk = null; }
     var pm = w.VildaGhPunktZWiersza.pomiarWiersza({ lata: u.age, miesiace: u.ageMonths || 0, wzrost: u.height, masa: u.weight,
-      wiekKostny: bk == null ? '' : bk });
+      wiekKostny: bk == null ? '' : bk, dateISO: u.measuredAtISO, measurementUid: u.measurementUid });
     pm.gotowy = true;
     return pm;
   }
@@ -1376,7 +1376,9 @@
         wiekKostny: '', podawana: t.podawana, preparat: String(x.preparat), program: String(x.program), igf1: '', dniIgf: '' },
       'wsteczny');
       if (!r.ok) return odmowaOkna('wartosci', r.komunikat, [t.s + '-podawana']);
-      punkty.push(A.punkt(A.noweId(), r.pola));
+      var punkt = A.punkt(A.noweId(), r.pola);
+      przeniesPomiar(punkt, t.pm, m === 0 ? pomiarW : pomiarZ);
+      punkty.push(punkt);
     }
     var po = L.concat(punkty), rz = A.sprawdzZmiane(L, po);
     if (!rz.ok) {
@@ -1736,7 +1738,7 @@
   function bliskie(a, b) { return Math.abs(a - b) <= TOLERANCJA_POMIARU + ZAPAS_TOLERANCJI; }
   // Liczba dodatnia z wartości wiersza albo punktu (liczba albo napis z przecinkiem lub kropką — liczbaPola); inaczej null.
   function dodatnia(x) { var n = liczbaPola(x); return n != null && n > 0 ? n : null; }
-  // Pomiar wiersza historii (payload.intake.history, payload.growthBasic.data.measurements, ich odpowiedniki w oknie Startu
+  // Pomiar wiersza historii (payload.intake.history, ich odpowiedniki w oknie Startu
   // i wiersz tabeli spożycia sprowadzony do { ageMonths, height, weight, ghId, zablokowany }): miesiąc wieku — ageMonths
   // zaokrąglone, bez niego ageYears × 12 (jak wiersze karty w wierszeHistorii); wzrost i masa — dodatnie albo null.
   function pomiarWierszaHistorii(r) {
@@ -1753,10 +1755,12 @@
   function tenSamPomiar(x, m, h, wg) { return !!x && x.m === m && x.h != null && x.w != null && bliskie(x.h, h) && bliskie(x.w, wg); }
   // Kopia pomiaru punktu (10 A): wiersz historii w miesiącu wieku punktu, wzrost i masa ±0,05 względem punktu. Nie jest kopią
   // wiersz zablokowany (pomiar otwartej wizyty w tabeli spożycia) ani wiersz z identyfikatorem innego punktu (data-gh-id).
-  // Skutek uboczny (ALGORITHMS.md): ręczny wiersz o tym samym miesiącu i wartościach też jest kopią.
+  // Samo podobieństwo nie wystarcza do zmiany datowanego lub oznaczonego
+  // odrębnym identyfikatorem pomiaru. Zgodność liczb pozostaje wymagana.
   function kopiaPunktu(r, punkt) {
     var p = pomiarPunktu(punkt);
     if (!p || Object(r) !== r || r.zablokowany === true) return false;
+    if (pustePole(r.ghId) && (r.uid || r.dateISO || r.visitId || r.snapshotId)) return false;
     if (!pustePole(r.ghId) && String(r.ghId) !== String(punkt.id)) return false;
     return tenSamPomiar(pomiarWierszaHistorii(r), p.m, p.h, p.w);
   }
@@ -1801,8 +1805,8 @@
     return !!(pm && pm.kompletny && tenSamPomiar(pomiarListy(pm), p.m, p.h, p.w));
   }
   // Plan zmian kopii pomiaru punktu w JEDNEJ tablicy wierszy historii (10 A) — jedyne miejsce reguły „które wiersze i jak”,
-  // wspólne dla kanału „poprawka” (payload.intake.history, payload.growthBasic.data.measurements wiersza najnowszej wizyty)
-  // i kanału „wizyta” (wiersze tabeli spożycia #intakeMeasurements, window.intakeHistory, window.basicGrowthData.measurements).
+  // wspólne dla kanału „poprawka” (payload.intake.history wiersza najnowszej wizyty)
+  // i kanału „wizyta” (wiersze tabeli spożycia #intakeMeasurements, window.intakeHistory).
   // zmiana: { stary — punkt przed zmianą, nowy — punkt po edycji (usunięcie: null), prawdziwy — wynik prawdziwyPomiar dla
   // starego punktu (true — prawdziwy pomiar, false — nie; inna wartość — brak rozstrzygnięcia: bez zmian) }. Wynik:
   // [{ indeks, akcja: 'usun' } | { indeks, akcja: 'zmien', wartosci: { ageMonths, ageYears, height, weight } } |
@@ -1813,10 +1817,7 @@
   // punktu — każda kopia znika; edycja z inną wartością albo innym miesiącem — kopia dostaje miesiąc, wzrost i masę punktu po
   // zmianie (ageYears = miesiące / 12, jak w zapisanych wierszach); gdy w miesiącu docelowym tej tablicy jest już inny
   // wiersz (niebędący kopią) o tych wartościach ±0,05 — kopia znika (bez dubla). zmiana.inne — pomiary tego samego zbioru
-  // danych spoza tablicy, liczone tylko jako „inny wiersz” przy sprawdzeniu dubla: bieżący pomiar wizyty w growthBasic
-  // (payload.growthBasic.data.currentAgeMonths, currentHeight, currentWeight — kanał „poprawka”; pomiar otwartej wizyty
-  // z formularza — kanał „wizyta”, z którego moduł podstawowego wzrastania liczy te pola), bo growthBasic trzyma pomiar
-  // wizyty obok measurements, a intake.history — jako wiersz tablicy.
+  // danych spoza tablicy, liczone przy sprawdzeniu dubla.
   function planKopii(wiersze, zmiana) {
     var z = zmiana || {}, L = Array.isArray(wiersze) ? wiersze : [], inne = Array.isArray(z.inne) ? z.inne : [];
     if (typeof z.prawdziwy !== 'boolean' || !pomiarPunktu(z.stary)) return [];
@@ -1836,15 +1837,20 @@
         : { indeks: i, akcja: 'zmien', wartosci: { ageMonths: n.m, ageYears: n.m / 12, height: n.h, weight: n.w } };
     });
   }
-  // Tablica po planie (nowa; wiersz zmieniony — kopia z nowymi polami, pozostałe pola wiersza zostają; 'odepnij' dotyczy
-  // tylko znacznika wiersza tabeli spożycia — w tablicy wiersz bez zmian).
+  // Po odpięciu zachowujemy pomiar bez nieaktualnych znaczników leczenia.
   function zastosujPlan(wiersze, plan) {
     var L = Array.isArray(wiersze) ? wiersze : [], wg = Object.create(null);
     (plan || []).forEach(function (x) { wg[x.indeks] = x; });
     var out = [];
     L.forEach(function (r, i) {
       var x = wg[i];
-      if (!x || x.akcja === 'odepnij') out.push(r);
+      if (!x) out.push(r);
+      else if (x.akcja === 'odepnij') {
+        var odpięty = Object.assign({}, r);
+        delete odpięty.ghId;
+        delete odpięty.ghSync;
+        out.push(odpięty);
+      }
       else if (x.akcja === 'zmien') out.push(Object.assign({}, r, x.wartosci));
     });
     return out;
@@ -1863,28 +1869,20 @@
     var ps = punktyOId(z.przed, z.punkt.id);
     return ps.length === 1 ? { stary: ps[0], nowy: z.punkt } : null;
   }
-  // Plany kopii w ładunku wizyty: [intake.history, growthBasic.data.measurements] (brak tablicy — plan pusty).
-  function tablicePayload(payload) {
-    var p = Object(payload) === payload ? payload : {};
-    var ih = Object(p.intake) === p.intake && Array.isArray(p.intake.history) ? p.intake.history : null;
-    var gd = Object(p.growthBasic) === p.growthBasic && Object(p.growthBasic.data) === p.growthBasic.data ? p.growthBasic.data : null;
-    return [ih, gd && Array.isArray(gd.measurements) ? gd.measurements : null];
+  // Jedyną dodatkową projekcją punktu GH jest w PRO tabela spożycia.
+  // W samodzielnym modelu (bez sejfu) pomijamy nieaktywne klucze przed kopiowaniem.
+  function danePro(payload) {
+    if (w.VildaGrowthHistory?.project) return w.VildaGrowthHistory.project(payload);
+    var keys = Object.keys(payload);
+    if (!keys.some(key => /^(growthBasic|basicGrowth)/.test(key))) return payload;
+    return Object.fromEntries(keys.filter(key => !/^(growthBasic|basicGrowth)/.test(key)).map(key => [key, payload[key]]));
   }
-  // Bieżący pomiar wizyty w growthBasic (data.currentAgeMonths, currentHeight, currentWeight) jako wiersz historii; brak — [].
-  function biezacyGrowthBasic(payload) {
-    var p = Object(payload) === payload ? payload : {};
-    var gd = Object(p.growthBasic) === p.growthBasic && Object(p.growthBasic.data) === p.growthBasic.data ? p.growthBasic.data : null;
-    return gd ? [{ ageMonths: gd.currentAgeMonths, height: gd.currentHeight, weight: gd.currentWeight }] : [];
-  }
-  // Pomiar z formularza otwartej wizyty (pomiarWizyty, gotowy i kompletny) jako wiersz historii; brak — [].
-  function wierszPomiaru(pm) {
-    return pm && pm.kompletny && pm.wiekMies > 0 ? [{ ageMonths: pm.wiekMies, height: pm.wzrost, weight: pm.masa }] : [];
+  function historiaSpozycia(payload) {
+    return Array.isArray(payload?.intake?.history) ? payload.intake.history : [];
   }
   function planyPayload(payload, zmiana) {
-    var pz = punktyZmiany(zmiana), inne = [[], biezacyGrowthBasic(payload)];
-    return tablicePayload(payload).map(function (t, i) {
-      return pz && t ? planKopii(t, { stary: pz.stary, nowy: pz.nowy, prawdziwy: zmiana.prawdziwy, inne: inne[i] }) : [];
-    });
+    var pz = punktyZmiany(zmiana), t = historiaSpozycia(payload);
+    return [pz ? planKopii(t, { stary: pz.stary, nowy: pz.nowy, prawdziwy: zmiana.prawdziwy }) : []];
   }
   // Zdanie paska potwierdzenia usunięcia, gdy kopia pomiaru punktu rzeczywiście zniknie (10 A): wzrost i masa jak w liście
   // punktów, wiek punktu.
@@ -1902,7 +1900,7 @@
   // null — brak: zapisane wiersze karty zostają), kartaWizyt — visitId wizyt, których zapisane wiersze karty zastępuje
   // bieżąca karta (ta wizyta i w nowej wizycie jej wizyta źródłowa; pominietyWiersz, 5A13 12), pomiarOtwartej — pomiar
   // z formularza otwartej wizyty (kanał „wizyta”), wiersze — pozostałe wiersze historii (kanał „poprawka”: intake.history
-  // i growthBasic.data.measurements najnowszej wizyty; kanał „wizyta”: dane okna Startu) }. Wiersze bieżącej karty są
+  // najnowszej wizyty; kanał „wizyta”: dane okna Startu) }. Wiersze bieżącej karty są
   // kandydatami jak lista historii (bez pominięcia kopii edytowanego punktu: wiersz karty równy jego staremu pomiarowi
   // czyni ten pomiar prawdziwym, więc kopii się wtedy i tak nie pomija); w tekście nie są „z listy historii”.
   // Bez danych — null (kanał dostarcza je zawsze; brak danych blokuje zapis w kanale). Miesiąc docelowy = miesiąc z pól; edycja
@@ -2031,6 +2029,11 @@
       igf1: wb.igf1, dniIgf: wb.dniIgf }, 'karta');
     if (!pz.ok) return odmowaOkna(pz.kod, pz.komunikat);
     var nowy = Object.assign({}, p, pz.pola);
+    // Zmiana pomiaru w oknie bez pola daty zrywa powiązanie ze źródłem.
+    if (wiekM(p) !== wiekM(nowy) || Number(p.height) !== nowy.height || Number(p.weight) !== nowy.weight) {
+      delete nowy.dateISO;
+      delete nowy.measurementUid;
+    }
     var po = L.map(function (c) { return c === p ? nowy : c; });
     // L 8: Włączenie → Kontynuacja na wyraźny wybór lekarza w „Edytuj” — kurs może zostać bez Włączenia (reguła surowa
     // kursów zostaje: np. kurs po Zakończeniu bez Włączenia dostaje odmowę).
@@ -2319,21 +2322,66 @@
       && v.visitId === row.visitId;
   }
   function kopiaDanych(x) { return typeof structuredClone === 'function' ? structuredClone(x) : JSON.parse(JSON.stringify(x)); }
+  // „Nowy pomiar” nie dubluje pomiaru wizyty, który pokazuje już punkt GH.
+  // Kiedy punkt przestaje go pokazywać, archiwizujemy pomiar z tamtej wizyty.
+  // Źródłem jest zapis pacjenta z TYM punktem, nigdy sam punkt ani spożycie.
+  function pomiaryPoOdpieciuGH(K, wizyty, przed, po, zajete) {
+    const api = w.VildaDataImportExport;
+    if (!w.VildaGrowthMode?.pro() || !api?._ensureCurrentMeasurementInHistory || !Array.isArray(wizyty)) return [];
+    const odkryte = new Map();
+    for (const punkt of przed) {
+      const stary = pomiarPunktu(punkt);
+      if (!stary || pustePole(punkt.id) || po.some(p => tenSamPomiar(pomiarPunktu(p), stary.m, stary.h, stary.w))) continue;
+      if (punktyOId(przed, punkt.id).length === 1) odkryte.set(String(punkt.id), stary);
+    }
+    if (!odkryte.size) return [];
+    // getPatientVisits zwraca jedną obowiązującą wersję każdej wizyty.
+    // Nie rozstrzygamy konfliktu wersji ani dwóch źródeł tego samego UID.
+    const wynik = [], zrodla = new Map(), wizytyZId = new Set(), niepewne = new Set();
+    for (const row of wizyty) {
+      if (!wierszPacjenta(row, K.pid) || row.visitId === K.visitId) continue;
+      if (wizytyZId.has(row.visitId)) niepewne.add(row.visitId);
+      wizytyZId.add(row.visitId);
+      const uid = row.payload.user?.measurementUid || 'm-visit-' + row.visitId;
+      zrodla.set(uid, zrodla.has(uid) ? null : row);
+    }
+    for (const [uid, row] of zrodla) {
+      if (!row || niepewne.has(row.visitId) || zajete.has(uid) || row.deletedAtISO ||
+          !Number.isSafeInteger(row.rev) || row.rev < 0 || K.dataISO && row.clinicalDateISO > K.dataISO) continue;
+      const p = row.payload, u = p.user;
+      if (!u || p._visitTrashGroup || p._visitPatientIdentityOnly || p.growthHistoryReviewRequired ||
+          p._visitCorrection?.alternatives?.length || !Array.isArray(p.ghTherapyPoints)) continue;
+      const wspolne = p.ghTherapyPoints.filter(punkt => {
+        const stary = odkryte.get(String(punkt?.id));
+        return stary && punktyOId(p.ghTherapyPoints, punkt.id).length === 1 &&
+          tenSamPomiar(pomiarPunktu(punkt), stary.m, stary.h, stary.w);
+      });
+      if (!wspolne.length) continue;
+      // Te same kryteria co w „Nowym pomiarze”. Tylko pomiar pominięty
+      // ze względu na ten punkt może się pojawić po jego odłączeniu.
+      const archiwum = {visit: p.visit, user: u, ghTherapyPoints: wspolne,
+        advanced: {...p.advanced, data: {...p.advanced?.data, measurements: []}}};
+      api._ensureCurrentMeasurementInHistory(archiwum);
+      if (archiwum.advanced.data.measurements.length) continue;
+      archiwum.ghTherapyPoints = po;
+      api._ensureCurrentMeasurementInHistory(archiwum);
+      const wpis = archiwum.advanced.data.measurements[0];
+      if (!wpis || wpis.uid !== uid) continue;
+      wynik.push(wpis);
+    }
+    return wynik;
+  }
   // Kopie pomiaru punktu w ładunku poprawki (decyzja właściciela 2026-12-04, 10 A; kanał „poprawka”, w zbudujPoprawke):
-  // payload.intake.history i payload.growthBasic.data.measurements według planKopii — ta sama reguła co kanał „wizyta”
+  // payload.intake.history według planKopii — ta sama reguła co kanał „wizyta”
   // (lustraWizyty w części okna). zmiana: { rodzaj, przed — lista bazowa wiersza, po — lista po zmianie, punkt — dodany,
   // zmieniony albo usunięty, prawdziwy — prawdziwyPomiar starego punktu }. Wynik — nowy ładunek (zmienione tablice i ich
   // obiekty nadrzędne skopiowane, reszta wspólna z wejściem); bez zmian — ładunek wejścia.
   function lustraPomiaru(payload, zmiana) {
-    var plany = planyPayload(payload, zmiana).map(function (p) { return p.filter(function (x) { return x.akcja !== 'odepnij'; }); });
-    if (!plany[0].length && !plany[1].length) return payload;
-    var wynik = Object.assign({}, payload), t = tablicePayload(payload);
-    if (plany[0].length) wynik.intake = Object.assign({}, payload.intake, { history: zastosujPlan(t[0], plany[0]) });
-    if (plany[1].length) {
-      wynik.growthBasic = Object.assign({}, payload.growthBasic, { data: Object.assign({}, payload.growthBasic.data,
-        { measurements: zastosujPlan(t[1], plany[1]) }) });
-    }
-    return wynik;
+    var plany = planyPayload(payload, zmiana);
+    var wynik = danePro(payload);
+    if (!plany[0].length) return wynik;
+    var historia = zastosujPlan(historiaSpozycia(payload), plany[0]);
+    return Object.assign({}, wynik, { intake: Object.assign({}, payload.intake, { history: historia }) });
   }
   // Ładunek poprawki najnowszej wizyty („Tylko odczyt”, kanał „poprawka”). Lista „po” powstaje WEWNĄTRZ z listy wiersza —
   // wywołujący nie podaje gotowej listy:
@@ -2345,10 +2393,10 @@
   //    pomiar, wybor } — ocenEdycji; { rodzaj:'usuniecie', id, odcisk } — ocenUsuniecia z kanałem 'poprawka'; inny
   //    rodzaj — odmowa 'operacja'; odmowa oceny przechodzi bez zmian ({ ok:false, kod, komunikat, pola }). Dane reguły
   //    12 A (kolizjaPomiaru, daneWiersza): lista historii z opcje.wizyty (zapisane wizyty pacjenta — wierszeHistorii; bez
-  //    nich — sam wiersz) i wiersze intake.history oraz growthBasic.data.measurements tego wiersza;
+  //    nich — sam wiersz) i wiersze intake.history tego wiersza;
   // 5. payload = kopia row.payload, w której zmienia się ghTherapyPoints (kopia listy „po”) i — po edycji albo usunięciu
   //    punktu, którego stary pomiar nie jest prawdziwym pomiarem (prawdziwyPomiar) — kopie jego pomiaru w intake.history
-  //    i growthBasic.data.measurements (lustraPomiaru, 10 A); payload.visit i reszta nietknięte.
+  //    (lustraPomiaru, 10 A); payload.visit i reszta nietknięte.
   // Wynik { ok:true, payload, ocena } — ocena: wynik oceny (punkt, lista „po”; edycja bez zmian — ocena.bezZmian, zapis
   // zbędny). Odmowy (poza 'obcy') mają kształt odmowaOkna: { ok:false, kod, komunikat, pola }.
   // Operacja okna na liście L (jedyny rozdział rodzaju operacji — kanał „poprawka”: ocena wstępna w oknie i zbudujPoprawke):
@@ -2399,19 +2447,28 @@
     var ocena = ocenOperacji(bazowa, Object.assign({}, op, { dane: dane }), 'poprawka');
     if (!ocena.ok) return ocena;
     var payload, pz = punktyZmiany({ rodzaj: op.rodzaj, przed: bazowa, punkt: ocena.punkt });
-    try { payload = kopiaDanych(row.payload); payload.ghTherapyPoints = kopiaDanych(ocena.lista); }
+    try { payload = kopiaDanych(danePro(row.payload)); payload.ghTherapyPoints = kopiaDanych(ocena.lista); }
     catch (e) { return odmowaOkna('kopia', TEKSTY.poprawkaBlad); }
     payload = lustraPomiaru(payload, { rodzaj: op.rodzaj, przed: bazowa, po: ocena.lista, punkt: ocena.punkt,
       prawdziwy: pz ? prawdziwyPomiar(pz.stary, dane) : true });
+    const reczne = payload.advanced?.data?.measurements ?? [];
+    if (!Array.isArray(reczne)) return odmowaOkna('dane', TEKSTY.poprawkaBlad);
+    const brakujace = pomiaryPoOdpieciuGH({pid, visitId:row.visitId, dataISO:row.clinicalDateISO},
+      o.wizyty, bazowa, ocena.lista, new Set([payload.user?.measurementUid, ...reczne.map(r => r?.uid)]));
+    if (brakujace.length) {
+      payload.advanced ??= {};
+      payload.advanced.data ??= {};
+      payload.advanced.data.measurements = [...reczne, ...brakujace].sort((a, b) => a?.ageMonths - b?.ageMonths);
+    }
     return { ok: true, payload: payload, ocena: ocena };
   }
   // Kontekst danych reguł 10 A i 12 A z zapisanych wizyt pacjenta pid (kanał „poprawka”; kanał „wizyta” — daneKanaluWizyty
-  // w części okna): historia — wierszeHistorii(wizyty, pid, lista); wiersze — intake.history i growthBasic.data.measurements
+  // w części okna): historia — wierszeHistorii(wizyty, pid, lista); wiersze — intake.history
   // wiersza row (najnowszej wizyty). Wiersz obcy — bez wierszy.
   function daneWiersza(row, pid, wizyty, lista) {
-    var t = wierszPacjenta(row, pid) ? tablicePayload(row.payload) : [null, null];
+    var t = wierszPacjenta(row, pid) ? historiaSpozycia(row.payload) : [];
     return { historia: wierszeHistorii(wizyty, pid, lista), pominWizyte: null, pomiarOtwartej: null,
-      wiersze: (t[0] || []).concat(t[1] || []) };
+      wiersze: t.slice() };
   }
 
   var DZIEN = /^(\d{4})-(\d\d)-(\d\d)$/;
@@ -2449,7 +2506,7 @@
   // z ZAPISANYCH wierszy sejfu pacjenta pid (każdy wiersz: wierszPacjenta; obcy, w koszu i sama tożsamość — pomijane):
   // pomiar każdej wizyty (payload.user: wiek, wzrost, masa; data — dataPomiaruWizyty; wiek kostny — wiekKostnyWizyty, tylko
   // badanie z miesiąca pomiaru) i wiersze karty zaawansowanej NAJNOWSZEJ wizyty (advanced.data.measurements, bez wierszy
-  // punktów GH: ghSync prawdziwe — jak normalizatory aplikacji, !!ghSync — albo ghId; wiek kostny z tego wiersza). Lustra punktów (intake.history, growthBasic) nie są
+  // punktów GH: ghSync prawdziwe — jak normalizatory aplikacji, !!ghSync — albo ghId; wiek kostny z tego wiersza). Lustra punktów (intake.history) nie są
   // źródłem. Wiersz bez wieku > 0, wzrostu albo masy > 0 — pominięty. Powtórzenia (ten sam miesiąc wieku, wzrost i masa)
   // — jeden wiersz (data i wiek kostny pierwszego, który je ma; zrodlo i visitId pierwszego, a zrodla — wszystkie scalone
   // źródła { zrodlo, visitId } w kolejności, potrzebne regule 10 A i 12 A: pominięcie zapisanego pomiaru otwartej wizyty
@@ -2474,6 +2531,11 @@
     function dodaj(k) {
       if (!(k.wiekMies > 0) || !(k.wzrost > 0) || !(k.masa > 0)) return;
       var klucz = k.wiekMies + '|' + k.wzrost + '|' + k.masa, byl = mapa[klucz];
+      if (byl && ((byl.dzien && k.dzien && byl.dzien !== k.dzien) ||
+          (byl.uid && k.uid && byl.uid !== k.uid))) {
+        klucz += '|' + (k.uid || '') + '|' + (k.dzien || '');
+        byl = mapa[klucz];
+      }
       if (byl) {
         if (byl.dataISO == null && k.dataISO) byl.dataISO = k.dataISO;
         if (byl.wiekKostny == null && k.wiekKostny != null) byl.wiekKostny = k.wiekKostny;
@@ -2487,6 +2549,7 @@
       var u = row.payload.user || {}, lata = Z.liczba(u.age), mies = Z.liczba(u.ageMonths);
       var wiek = lata == null ? null : Math.round(lata * 12 + (mies == null ? 0 : mies));
       dodaj({ zrodlo: 'wizyta', visitId: row.visitId, dataISO: dataPomiaruWizyty(row), wiekMies: wiek,
+        dzien: dzien(u.measuredAtISO), uid: u.measurementUid,
         wzrost: Z.liczba(u.height), masa: Z.liczba(u.weight), wiekKostny: wiekKostnyWizyty(row.payload.advanced, wiek) });
     });
     var a = najnowsza && najnowsza.payload.advanced, dane = a && a.data;
@@ -2494,7 +2557,7 @@
     wiersze.forEach(function (r) {
       if (Object(r) !== r || r.ghSync || !pustePole(r.ghId)) return;
       var am = Z.liczba(r.ageMonths), ay = Z.liczba(r.ageYears), bk = Z.liczba(r.boneAgeYears);
-      dodaj({ zrodlo: 'karta', visitId: najnowsza.visitId, dataISO: dzien(r.dateISO),
+      dodaj({ zrodlo: 'karta', visitId: najnowsza.visitId, dataISO: dzien(r.dateISO), dzien: dzien(r.dateISO), uid: r.uid,
         wiekMies: am != null ? Math.round(am) : (ay != null ? Math.round(ay * 12) : null), wzrost: Z.liczba(r.height),
         masa: Z.liczba(r.weight), wiekKostny: bk != null && bk > 0 ? bk : null });
     });
@@ -2508,8 +2571,12 @@
         masa: miara(k.masa), wiekKostny: tekstPola(k.wiekKostny) };
       var tekst = [k.dataISO ? dataTekstu(k.dataISO) : null, wiekTekstM(k.wiekMies), pola.wzrost + ' cm', pola.masa + ' kg']
         .filter(function (x) { return x != null; }).join(' · ');
-      return { zrodlo: k.zrodlo, visitId: k.visitId, zrodla: k.zrodla, dataISO: k.dataISO, wiekMies: k.wiekMies, wzrost: k.wzrost, masa: k.masa,
+      var wynik = { zrodlo: k.zrodlo, visitId: k.visitId, zrodla: k.zrodla, dataISO: k.dataISO, wiekMies: k.wiekMies, wzrost: k.wzrost, masa: k.masa,
         wiekKostny: k.wiekKostny, zajety: zajety, powod: zajety ? Z.TEKSTY.zajetyMiesiac(k.wiekMies) : null, tekst: tekst, pola: pola };
+      // dataISO na etykiecie może oznaczać wizytę. Do obliczeń służy wyłącznie dzień pomiaru.
+      if (k.dzien) wynik.dateISO = k.dzien;
+      if (k.uid) wynik.measurementUid = k.uid;
+      return wynik;
     });
   }
 
@@ -3141,7 +3208,12 @@
       if (w.VildaDobAge && typeof w.VildaDobAge.restorePending === 'function' && w.VildaDobAge.restorePending()) return { gotowy: false };
       var snap = X.captureCurrentUserDataReadOnly();
       if (!snap || !snap.visit || snap.visit.visitId !== visitId) return { gotowy: false };
-      return pomiarZSnapshotu(snap);
+      var pm = pomiarZSnapshotu(snap);
+      if (!pm.measurementUid && pm.kompletny) {
+        var uid = X.currentMeasurementUid?.();
+        if (uid) pm.measurementUid = uid;
+      }
+      return pm;
     } catch (e) { return { gotowy: false }; }
   }
 
@@ -4401,6 +4473,7 @@
       odmowaPoNotatkach(o, proba, odmowaOkna('zapis', TEKSTY.polaczBladListy), pokaz);
       return;
     }
+    zachowajPomiaryWizyt(o, dane, L, r.lista);
     var zwloka = z.Z.importDoKarty();
     try {
       var S = w.VildaSaveStatusIndicator;
@@ -4655,6 +4728,8 @@
     var s = o.historia, x = o.historiaWiersze ? o.historiaWiersze[Number(b.dataset.ghHistoryIndex)] : null;
     if (!s || !x || x.zajety || o.zapisywanie || !tozsamoscHistorii(o)) return;
     if (w.VildaGhPunktZWiersza.zajetyMiesiac(obiekty(o.lista), x.wiekMies)) return;
+    if (!o.zHistoriiKursu) o.zHistoriiKursu = {};
+    o.zHistoriiKursu[s] = x;
     ['lata', 'miesiace', 'wzrost', 'masa'].forEach(function (k) {
       var p = o.pola[s + '-' + k];
       p.value = x.pola[k] == null ? '' : String(x.pola[k]);
@@ -4695,7 +4770,9 @@
     var L = z.A.wczytaj(), dane, v = o.wartosci;
     try { dane = daneKanaluWizyty(o, L); } catch (e) { odmowaKursuWcz(o, odmowaOkna('dane', TEKSTY.poprawkaBlad)); return; }
     function pomiar(s) {
-      return { lata: v[s + '-lata'], miesiace: v[s + '-miesiace'], wzrost: v[s + '-wzrost'], masa: v[s + '-masa'], wiekKostny: '' };
+      var pm = pomiarZPol({ lata: v[s + '-lata'], miesiace: v[s + '-miesiace'], wzrost: v[s + '-wzrost'], masa: v[s + '-masa'], wiekKostny: '' });
+      przeniesPomiar(pm, pm, o.zHistoriiKursu && o.zHistoriiKursu[s]);
+      return pm;
     }
     var r = ocenWczesniejszegoKursu(L, pomiar('w'), pomiar('z'), { program: o.pola.program.value, preparat: o.pola.preparat.value,
       podawanaW: v['w-podawana'], podawanaZ: v['z-podawana'] }, dane);
@@ -5060,9 +5137,24 @@
   }
 
   // Pomiar i wybór z pól okna (napisy; normalizacja przecinka i odmowy — w modelu: pomiarZPol, wyborOkna).
+  // Związku z pomiarem nie odtwarzamy z samego wieku, wartości ani daty wizyty.
+  // Konieczny jest wybór konkretnego wiersza i zgodność z jego wartościami.
+  function przeniesPomiar(cel, pm, wybrany) {
+    if (!wybrany || pm.wiekMies !== wybrany.wiekMies || pm.wzrost !== wybrany.wzrost || pm.masa !== wybrany.masa) return;
+    if (dzien(wybrany.dateISO)) cel.dateISO = wybrany.dateISO;
+    if (typeof wybrany.measurementUid === 'string' && wybrany.measurementUid.trim()) cel.measurementUid = wybrany.measurementUid;
+    else if (wybrany.zrodlo === 'wizyta' && wybrany.visitId) cel.measurementUid = 'm-visit-' + wybrany.visitId;
+  }
   function pomiarOknaZmiany(o) {
-    return pomiarZPol({ lata: o.pola.lata.value, miesiace: o.pola.miesiace.value, wzrost: o.pola.wzrost.value,
+    var pm = pomiarZPol({ lata: o.pola.lata.value, miesiace: o.pola.miesiace.value, wzrost: o.pola.wzrost.value,
       masa: o.pola.masa.value, wiekKostny: o.pola.wiekKostny.value });
+    if (o.zHistorii) przeniesPomiar(pm, pm, o.zHistorii);
+    var z = o.zWiersza;
+    if (z && z.odciskOkna === odciskPomiaruOkna(pm) && z.wiersz?.isConnected) {
+      var wybrany = pomiarWierszaKarty(z.wiersz, polaWierszaKarty(z.wiersz));
+      if (kluczPomiaru(wybrany) === z.odcisk) przeniesPomiar(pm, pm, wybrany);
+    }
+    return pm;
   }
   function wyborOknaZmiany(o) {
     return { typ: o.pola.typ.value, program: o.pola.program.value, preparat: o.pola.preparat.value, podawana: o.pola.podawana.value,
@@ -5358,6 +5450,8 @@
     var x = o.historiaWiersze ? o.historiaWiersze[Number(b.dataset.ghHistoryIndex)] : null;
     if (!x || x.zajety || o.zapisywanie || o.potwierdzenie || !tozsamoscHistorii(o)) return;
     if (w.VildaGhPunktZWiersza.zajetyMiesiac(obiekty(o.lista), x.wiekMies)) return;
+    o.zHistorii = x;
+    o.zWiersza = null;
     POLA_POMIARU_OKNA.forEach(function (k) {
       o.pola[k].value = x.pola[k] == null ? '' : String(x.pola[k]);
       o.pola[k].removeAttribute('aria-invalid');
@@ -5409,6 +5503,7 @@
   // przepada. Zmiana szerokości w czasie odczytu (przebudujOkno pomija ją przy o.zapisywanie) — przebudowa po odczycie,
   // przed `dalej`.
   function poDanychOkna(o, dalej) {
+    if (o.dane?.stan === 'ok' && wymagaOdczytuPomiaru(o)) wczytajDaneOkna(o);
     if (o.dane && o.dane.stan === 'ok') { dalej(); return; }
     var obietnica = o.dane && o.dane.stan === 'czeka' ? o.dane.obietnica : wczytajDaneOkna(o), dane = o.dane;
     // o.czekaNaDane: nic nie jest w drodze do sejfu — zamknięcie okna przez gospodarza w tej chwili nie jest przerwanym
@@ -5430,16 +5525,8 @@
     var lata = liczbaPola(v('.intake-ageY')), mies = liczbaPola(v('.intake-ageM'));
     var m = lata == null ? (mies == null ? null : Math.round(mies)) : Math.round(lata * 12 + (mies == null ? 0 : mies));
     return { el: el, ageMonths: m, height: v('.intake-ht'), weight: v('.intake-wt'), ghId: el.getAttribute('data-gh-id') || '',
+      uid: el.dataset?.measurementUid, dateISO: el.dataset?.measurementDate,
       zablokowany: !!(el.dataset && el.dataset.locked === 'true') };
-  }
-  // Wiersz tabeli „Podstawowe wzrastanie” (#basicGrowthMeasurements) jako wiersz historii: moduł podstawowego wzrastania
-  // przy każdym przeliczeniu buduje z tych wierszy window.basicGrowthData.measurements (→ payload.growthBasic), więc
-  // poprawka samej tablicy wróciłaby do dawnego pomiaru przy pierwszym przeliczeniu przed zapisem wizyty.
-  function wierszPodstawowy(el) {
-    function v(sel) { var x = el.querySelector(sel); return x ? x.value : ''; }
-    var lata = liczbaPola(v('.bg-age-years')), mies = liczbaPola(v('.bg-age-months'));
-    var m = lata == null && mies == null ? null : Math.round(((lata || 0) + (mies || 0) / 12) * 12);
-    return { el: el, ageMonths: m, height: v('.bg-height'), weight: v('.bg-weight'), ghId: '', zablokowany: false };
   }
   function wierszeTabeli(selektor, opis) {
     try { return Array.prototype.map.call(d.querySelectorAll(selektor), opis); } catch (e) { return []; }
@@ -5491,15 +5578,10 @@
     }
     return out;
   }
-  // Dane okna Startu (kanał „wizyta”; dokument tej samej ramki co Karta): wiersze tabeli spożycia (→ window.intakeHistory
-  // → payload.intake.history) i tabeli podstawowego wzrastania (→ window.basicGrowthData.measurements →
-  // payload.growthBasic.data.measurements) oraz obie tablice okna. Tylko odczyt.
+  // Historia spożycia jest oddzielna od ręcznych pomiarów PRO.
   function daneStartu() {
-    var g = w.basicGrowthData;
     return { dom: wierszeTabeli('#intakeMeasurements .measure-row-intake', wierszTabeliSpozycia),
-      podstawowe: wierszeTabeli('#basicGrowthMeasurements .measure-row', wierszPodstawowy),
-      intake: Array.isArray(w.intakeHistory) ? w.intakeHistory : null,
-      gb: Object(g) === g && Array.isArray(g.measurements) ? g.measurements : null };
+      intake: Array.isArray(w.intakeHistory) ? w.intakeHistory : null };
   }
   // Kontekst danych reguł 10 A i 12 A w kanale „wizyta” (kolizjaPomiaru, prawdziwyPomiar): lista historii z zapisanych wizyt
   // (o.dane), z pominięciem zapisanego wiersza otwartej wizyty (pominWizyte — jego pomiar zastępuje pomiar z formularza),
@@ -5515,15 +5597,13 @@
     return { historia: wierszeHistorii(o.dane && o.dane.wizyty, K.pid, lista), pominWizyte: K.visitId,
       kartaBiezaca: pm && pm.gotowy ? kartaStartu() : null, kartaWizyt: kartaWizytOkna(o),
       pomiarOtwartej: pm && pm.gotowy && pm.kompletny ? pm : null, startGotowy: !!(pm && pm.gotowy),
-      wiersze: start.dom.concat(start.podstawowe, start.intake || [], start.gb || []) };
+      wiersze: start.dom.concat(start.intake || []) };
   }
-  // Plany kopii pomiaru punktu w danych okna Startu (planKopii — ta sama reguła co kanał „poprawka”). Tablice growthBasic
-  // (window.basicGrowthData.measurements i tabela podstawowego wzrastania) — z pomiarem otwartej wizyty z formularza
-  // (zmiana.biezacy) jako „innym wierszem” przy sprawdzeniu dubla, jak bieżący pomiar growthBasic w kanale „poprawka”.
+  // Ta sama reguła w formularzu i w zapisanej wizycie.
   function planyStartu(start, zmiana) {
-    var pz = punktyZmiany(zmiana), b = wierszPomiaru(zmiana && zmiana.biezacy), inne = [[], [], b, b];
-    return [start.dom, start.intake, start.gb, start.podstawowe].map(function (t, i) {
-      return pz && t ? planKopii(t, { stary: pz.stary, nowy: pz.nowy, prawdziwy: zmiana.prawdziwy, inne: inne[i] }) : [];
+    var pz = punktyZmiany(zmiana);
+    return [start.dom, start.intake].map(function (t) {
+      return pz && t ? planKopii(t, { stary: pz.stary, nowy: pz.nowy, prawdziwy: zmiana.prawdziwy }) : [];
     });
   }
   // Wartości wiersza tabeli spożycia jak po wpisaniu (zdarzenia input i change — przeliczenie spożycia i tożsamość lustra
@@ -5537,14 +5617,6 @@
       ['input', 'change'].forEach(function (typ) { pole.dispatchEvent(new w.Event(typ, { bubbles: true })); });
     });
   }
-  function ustawWierszPodstawowy(el, wartosci) {
-    [['.bg-age-years', String(Math.floor(wartosci.ageMonths / 12))], ['.bg-age-months', String(wartosci.ageMonths % 12)],
-      ['.bg-height', String(wartosci.height)], ['.bg-weight', String(wartosci.weight)]].forEach(function (x) {
-      var pole = el.querySelector(x[0]);
-      if (pole) pole.value = x[1];
-    });
-  }
-  function zmienia(x) { return x.akcja === 'usun' || x.akcja === 'zmien'; }
   // Tablica okna Startu według planu — w miejscu (ten sam obiekt czyta zapis wizyty).
   function planWMiejscu(t, plan) {
     var nowe = zastosujPlan(t, plan);
@@ -5556,9 +5628,8 @@
   // bez await. zmiana: { rodzaj, przed — lista robocza przed zmianą, po, punkt — zmieniony albo usunięty, prawdziwy }.
   // Wiersze tabeli spożycia (zmiana — wartości ze zdarzeniami, usunięcie — wiersz znika, 'odepnij' — bez znaczników
   // data-gh-id i data-gh-sync: prawdziwy pomiar zostaje jako zwykły, blokadę pól zdejmuje P-GH-BLOKADA aplikacji),
-  // window.intakeHistory i window.basicGrowthData.measurements (w miejscu) oraz wiersze tabeli podstawowego wzrastania
-  // (wartości bez zdarzeń albo wiersz znika) według planKopii. zmiana.biezacy — pomiar otwartej wizyty z formularza
-  // (planyStartu); zmiana.startGotowy — formularz gotowy i należący do wizyty okna (daneKanaluWizyty), inaczej bez zmian
+  // window.intakeHistory w miejscu według planKopii. zmiana.startGotowy —
+  // formularz gotowy i należący do wizyty okna (daneKanaluWizyty), inaczej bez zmian
   // (obrona w głąb: dane okna Startu nie niosą identyfikatora pacjenta ani wizyty). Wynik: true — któraś kopia zniknęła.
   function lustraWizyty(zmiana) {
     if (!zmiana || zmiana.startGotowy !== true) return false;
@@ -5569,16 +5640,47 @@
       else if (x.akcja === 'odepnij') { r.el.removeAttribute('data-gh-id'); r.el.removeAttribute('data-gh-sync'); }
       else ustawWierszSpozycia(r.el, x.wartosci);
     });
-    if (plany[1].some(zmienia)) planWMiejscu(start.intake, plany[1]);
-    if (plany[2].some(zmienia)) planWMiejscu(start.gb, plany[2]);
-    // Tabela podstawowego wzrastania — wartości bez zdarzeń (zdarzenie przeniosłoby wiersz do karty zaawansowanej jako pomiar
-    // ręczny); następne przeliczenie modułu czyta już poprawione wiersze.
-    plany[3].forEach(function (x) {
-      var r = start.podstawowe[x.indeks];
-      if (x.akcja === 'usun') { if (r.el.parentNode) r.el.parentNode.removeChild(r.el); }
-      else if (x.akcja === 'zmien') ustawWierszPodstawowy(r.el, x.wartosci);
-    });
+    if (plany[1].length) planWMiejscu(start.intake, plany[1]);
     return usuwaKopie(plany);
+  }
+
+  function odpinanePomiaryWizyt(o, przed, po) {
+    const macierzyste = d.querySelectorAll('#advMeasurements .measure-row[data-measurement-uid]');
+    const zajete = new Set(Array.from(macierzyste).filter(row => !row.dataset.ghId && row.dataset.ghSync !== 'true')
+      .map(row => row.dataset.measurementUid));
+    return pomiaryPoOdpieciuGH(o.K, o.dane?.wizyty, przed, po, zajete);
+  }
+
+  // Zapis okna jest synchroniczny. Wyłącznie przed przywróceniem
+  // potwierdzonego pomiaru trzeba odczytać jego wizytę ponownie,
+  // bo mogła zostać poprawiona lub usunięta w drugiej karcie.
+  function wymagaOdczytuPomiaru(o) {
+    if (o.K.kanal !== 'wizyta' || !w.VildaGrowthMode?.pro() || !gotoweModuly()) return false;
+    if (o.tryb !== 'laczenie' && (o.tryb !== 'edycja' || !o.potwierdzenie && o.rodzajZapisu !== 'edycja')) return false;
+    if (!o.dane.wizyty.some(r => r.visitId !== o.K.visitId && r.payload?.ghTherapyPoints?.length)) return false;
+    const plan = o.tryb === 'laczenie' ? ocenLaczenieOkna(o)
+      : o.potwierdzenie && o.pasekRodzaj === 'kurs' ? ocenKursuOkna(o)
+      : ocenOperacji(o.L0, operacjaOkna(o, o.rodzajZapisu), 'wizyta');
+    return plan.ok && !plan.bezZmian && odpinanePomiaryWizyt(o, plan.przed || o.L0, plan.lista).length > 0;
+  }
+
+  function zachowajPomiaryWizyt(o, dane, przed, po) {
+    if (!dane.startGotowy || !w.VildaGrowthMode?.pro() || o.tryb === 'wsteczny') return;
+    const pomiary = odpinanePomiaryWizyt(o, przed, po);
+    for (const wpis of pomiary) {
+      const row = w.addAdvMeasurementRow({skipInitialRecalc:true});
+      w.VildaDataImportExport.mountManualMeasurementMetadata(row, wpis);
+      const pola = {'.adv-age-years': Math.floor(wpis.ageMonths / 12), '.adv-age-months': wpis.ageMonths % 12,
+        '.adv-height': wpis.height, '.adv-weight': wpis.weight, '.adv-bone-age': wpis.boneAgeYears,
+        '.adv-arrow-comment': wpis.arrowComment};
+      for (const [selector, value] of Object.entries(pola)) {
+        const field = row.querySelector(selector);
+        if (field && value != null) field.value = String(value);
+      }
+      const arrow = row.querySelector('.adv-arrow-enable');
+      if (arrow) arrow.checked = !!wpis.arrowEnabled;
+    }
+    if (pomiary.length) w.calculateGrowthAdvanced();
   }
 
   // ---- poprawka D (decyzje właściciela 5A13 4–11, 2026-12-14; plansza 5A10): wiersz ręczny Startu po zapisie punktu ----
@@ -5596,11 +5698,16 @@
   // Wiersz źródłowy z argumentu otworzWsteczny (zrodlo: { wiersz, visitId } ze Startu): ten sam element (tylko w pamięci,
   // bez zapisu), wizyta kliknięcia i odcisk pomiaru z chwili kliknięcia — kluczPomiaru z napisów pól wiersza (pomiar — te
   // same napisy, które przyszły ze Startu, przed polaPomiaru; świeżość jak w D8). Bez elementu albo wizyty — null.
+  function pomiarWierszaKarty(el, pola) {
+    return w.VildaGhPunktZWiersza.pomiarWiersza(Object.assign({}, pola, {
+      dateISO: el.dataset?.measurementDate, measurementUid: el.dataset?.measurementUid
+    }));
+  }
   function wierszZrodlowy(pomiar, zrodlo) {
     if (!zrodlo || !zrodlo.wiersz || zrodlo.wiersz.nodeType !== 1 || !zrodlo.visitId) return null;
     var p = Object(pomiar) === pomiar ? pomiar : {};
     var surowe = { lata: p.lata, miesiace: p.miesiace, wzrost: p.wzrost, masa: p.masa, wiekKostny: p.wiekKostny };
-    return { wiersz: zrodlo.wiersz, visitId: String(zrodlo.visitId), odcisk: kluczPomiaru(w.VildaGhPunktZWiersza.pomiarWiersza(surowe)) };
+    return { wiersz: zrodlo.wiersz, visitId: String(zrodlo.visitId), odcisk: kluczPomiaru(pomiarWierszaKarty(zrodlo.wiersz, surowe)) };
   }
   // Pomiar pól okna jako liczby (wynik pomiarZPol): wiek w latach i miesiącach (puste miesiące = 0), wzrost, masa i wiek
   // kostny (puste = null). Napis nieczytelny w którymś polu — null (taki pomiar nigdy nie jest „tym samym”).
@@ -5664,7 +5771,7 @@
     var gid = el.getAttribute('data-gh-id');
     if (gid != null && String(gid) !== '' || el.getAttribute('data-gh-sync') === 'true') return false;
     var pola = polaWierszaKarty(el);
-    if (kluczPomiaru(w.VildaGhPunktZWiersza.pomiarWiersza(pola)) !== zw.odcisk) return false;
+    if (kluczPomiaru(pomiarWierszaKarty(el, pola)) !== zw.odcisk) return false;
     var strzalka = el.querySelector('.adv-arrow-enable');
     if (strzalka && strzalka.checked) return false;
     if (!wierszChowaPunkt(pola, punkt) || typeof w.vildaHandleAdvancedMeasurementRowRemove !== 'function') return false;
@@ -5713,6 +5820,7 @@
   // „Zapisz i dodaj kolejny” (RW-9, P-3, P-4): status w oknie, czyszczone pomiar i IGF-1 z dniami (IGF zwinięty); zostają
   // program i preparat; rodzaj — domyślny dla nowej listy; dawka pusta; fokus na „Wiek: lata” (telefon — nagłówek).
   function poZapisieKolejnego(o, punkt) {
+    o.zHistorii = null;
     var tw = tekstyWstecznego(o.K.kanal === 'wizyta'), tekst = tw.status(nazwaRodzaju(punkt), wiekPunktu(punkt));
     ustawAlert(o, '');
     POLA_ZMIANY.forEach(function (k) { if (o.pola[k]) o.pola[k].removeAttribute('aria-invalid'); });
@@ -6190,6 +6298,7 @@
       odmowaPoNotatkach(o, proba, odmowaOkna('zapis', plan.tryb === 'polacz' ? TEKSTY.polaczBladListy : z.Z.TEKSTY.bladZapisu), pokaz);
       return;
     }
+    zachowajPomiaryWizyt(o, dane, L, r.lista);
     var zwloka = z.Z.importDoKarty();
     try {
       var S = w.VildaSaveStatusIndicator;
@@ -6289,6 +6398,7 @@
       o.zWiersza = null;
       try { usunWierszZrodlowy(zrodlowy, punkt, dane, op.pomiar); } catch (e) { /* wiersz zostaje — pomiar co najmniej raz */ }
     }
+    zachowajPomiaryWizyt(o, dane, L, r.lista);
     var zwloka = z.Z.importDoKarty();
     try {
       var S = w.VildaSaveStatusIndicator;

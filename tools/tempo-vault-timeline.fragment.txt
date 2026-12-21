@@ -1,0 +1,42 @@
+// The chart intentionally keeps one dot per coordinate. Calculate the interval
+// separately for each actual observation, after resolving copies and identities.
+function MeasurementTimelineVelocity(rows, dots, payload) {
+  const Tm = v.VildaTempoWzrastania;
+  if (MeasurementIncomplete(payload)) return [];
+  let points = dots, active;
+  if (!MeasurementUseBasic()) {
+    points = v.VildaGrowthHistory.tempoMeasurements(payload);
+    // The visit's measurement has its own identity and time. Never use savedAtISO.
+    const current = rows.find(row => row.rowRef?.current);
+    if (current && current.rowRef.dateISO !== false) points.push(current);
+    // A row outside the active history cannot serve as either end of a pair.
+    active = new Set(points.map(identity));
+  }
+  function identity(row) {
+    return JSON.stringify([row.uid,row.ageMonths,row.height,row.weight,row.dateISO]);
+  }
+  for (const row of rows) {
+    if (!Tm?.ostatniOdcinek || row.height == null || (active && !active.has(identity(row)))) continue;
+    const interval = Tm.ostatniOdcinek(points,row,{krotki:true});
+    if (interval?.cmPerYear == null) continue;
+    row.growthVelocity = Number(interval.cmPerYear.toFixed(1));
+    row.growthVelocityGapM = interval.gapM;
+    row.growthVelocityKrotki = interval.krotki;
+    row.growthVelocityInterval = interval;
+  }
+  // Old chart consumers may read the interval only for a unique coordinate.
+  for (const dot of dots) {
+    const matches = rows.filter(row => row.rowKey === dot.rowKey);
+    if (matches.length > 1) {
+      dot.uid = null;
+      if (matches.some(row => row.dateISO !== dot.dateISO)) dot.dateISO = null;
+    } else if (matches.length === 1) {
+      const row = matches[0];
+      for (const key of ['dateISO','uid','growthVelocity','growthVelocityGapM','growthVelocityKrotki','growthVelocityInterval'])
+        if (key in row) dot[key] = row[key];
+    }
+  }
+  if (!Tm?.uporzadkuj) return points.slice().sort((a,b) => a.ageMonths-b.ageMonths);
+  rows.sort((a,b) => -Tm.porownaj(a,b));
+  return Tm.uporzadkuj(points);
+}

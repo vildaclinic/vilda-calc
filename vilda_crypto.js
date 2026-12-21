@@ -112,7 +112,7 @@ function checkPatientFormData(form) {
     }
   }
   const persisted=form?._vildaPersist?.globals;
-  for(const rows of [form?.advanced?.measurements,form?.growthBasic?.data?.measurements,form?.ghTherapyPoints,
+  for(const rows of [form?.advanced?.measurements,form?.advanced?.data?.measurements,form?.growthBasic?.data?.measurements,form?.ghTherapyPoints,
     form?.obesityTherapyPoints,form?.bisphosTherapyPoints,form?.intake?.history,persisted?.advancedGrowthData?.measurements,
     persisted?.advancedGrowthRowsUI,persisted?.basicGrowthData?.measurements,persisted?.ghTherapyPoints,
     persisted?.intakeRowsUI,persisted?.intakeHistory])
@@ -123,7 +123,20 @@ function checkPatientCardData(payload) {
   if((payload?.snapshots?.length||0)>limits.visits)throw patientImportLimit('256 zapisów na kartę');
   if((payload?.patientNotes?.length||0)>limits.notes)throw patientImportLimit('512 notatek na kartę');
   checkPatientTree(payload,limits.cardBytes,240000);
-  for(const row of payload?.snapshots||[])if(row?.payload)checkPatientFormData(row.payload);
+  for(const row of payload?.snapshots||[]){
+    const form=row?.payload;
+    if(!form)continue;
+    const archive=form._visitCorrection?.growth;
+    if(archive?.version!==1||!Array.isArray(archive.originals)){
+      checkPatientFormData(form);
+      continue;
+    }
+    // The full card budget includes all evidence. Each archived form and the
+    // current one have separate form budgets, even in a single sealed record.
+    const {growth,...lineage}=form._visitCorrection;
+    checkPatientFormData({...form,_visitCorrection:lineage});
+    for(const entry of archive.originals)checkPatientFormData(entry?.original);
+  }
 }
 // Read only complete tokens in the prefix, so a nested header or a quoted value cannot
 // select the full-account budget. Allow reordered headers from older JSON writers.

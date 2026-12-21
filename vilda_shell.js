@@ -354,8 +354,16 @@ var Sw_hostNonce=(function(){
 // Passive tools may separate two clinical panes. Remember only the route and
 // activation counter, never the previous writer or its payload.
 var Sw_lastClinicalExit=null;
-function Sw_invalidate(){
-  if(Ss_routes?.includes(c))Sw_lastClinicalExit={route:c,epoch:Sw_epoch};
+function Sw_invalidate(target){
+  // The preceding Start writer must still prove its exact draft to Klirens.
+  // Never substitute a read-only subscription banner as a clinical writer.
+  let readOnly=false;
+  // A passive tool may be visited before Klirens. Document invalidation
+  // has no navigation target and must always discard the previous exit.
+  if(c==="docpro"&&target&&(target==="klirens"||!Ss_routes.includes(target))&&Sw_lastClinicalExit?.route==="start"){
+    try{readOnly=Gp_w(c)?.VildaDataImportExport?.confirmedLockedStartDraftExit?.()===true}catch{}
+  }
+  if(!readOnly&&Ss_routes?.includes(c))Sw_lastClinicalExit={route:c,epoch:Sw_epoch};
   Sw_epoch+=1;Sw_messages.clear();
 }
 function Sw_blockDocument(entry){
@@ -1003,7 +1011,7 @@ function Su_idleDocpro(win,patient){
 }
 function Su_docproHistory(win){
   // The editable histories also have rows that are not mounted as fields.
-  return JSON.stringify([win.basicGrowthData?.measurements,win.advancedGrowthData?.measurements,
+  return JSON.stringify([win.advancedGrowthData?.measurements,
     win.ghTherapyPoints,win.obesityTherapyPoints,win.bisphosTherapyPoints]);
 }
 function Su_formValues(doc){
@@ -1176,7 +1184,9 @@ function Sm_captureVisitWriter(win){
         win.VildaSaveStatusIndicator===status&&Ss_patientId()===id&&encounter.canSave(id)&&
         encounter.state(id).visitId===visitId&&visit?.patientId===id&&visit.visitId===visitId;
     }
-    function isCurrent(){return Dpd_current(source)&&receiptCurrent()}
+    // Acknowledging a committed revision cannot authorize the next write.
+    function ownsSubmission(){return Dpd_current(source)&&receiptCurrent()}
+    function isCurrent(){return ownsSubmission()&&[a,home,win].every(view=>view.VildaProAccess?.hasAccess?.()===true)}
     // A just-submitted native save can still be publishing the sidebar state.
     // Only this pane's committed receipt and unchanged form cover that interval.
     function showSavedHistory(receipt,submitted,savedRow,archiveCurrent,matchesSaved){
@@ -1197,7 +1207,7 @@ function Sm_captureVisitWriter(win){
       }
       return stillSubmitted()&&Sn_homePatient("card",id,{sourceWindow:win,savedRow:savedRow},stillSubmitted);
     }
-    return isCurrent()?{win,home,encounter,status,isCurrent,receiptCurrent,showSavedHistory}:null;
+    return isCurrent()?{win,home,encounter,status,isCurrent,receiptCurrent,ownsSubmission,showSavedHistory}:null;
   }catch{return null}
 }
 /* P-STALE-MENU: the visible editor alone can prepare a visit. Keep its
@@ -1295,6 +1305,11 @@ function Sm_isMenuSaving(win,patientId){
   if(!win)return !!Sm_saving;
   return !!(Sm_saving&&Sm_saving.owner?.source.win===win&&Sm_saving.ticket.patientId===patientId&&
     Sm_receiptCurrent(Sm_saving.ticket));
+}
+// Podpowiedź dla pakietu, nigdy zgoda na zapis. Oryginalne powiązanie
+// nadal musi potwierdzić tę samą wizytę po zakończeniu kontroli.
+function Sm_labVisitRenewing(win){
+  return c==="lab"&&win===Gp_w("lab")&&Gp_w("start")?.VildaProAccess?.isRenewing?.()===true;
 }
 // Start may load Lab speculatively. Its initialization cannot represent an
 // unfinished measurement until the user has actually opened this pane.
@@ -1575,6 +1590,8 @@ function Sm_captureActiveHomeDocumentationBinding(patientId){
 function Sm_refreshDocproVisitAccess(){
   try{l.docpro?.frame?.contentWindow?.VildaDocproVisitGuard?.refresh()}catch{}
 }
+o.addEventListener("vildaProRenewalChanged",Sm_refreshDocproVisitAccess);
+o.addEventListener("vildaProAccessChanged",Sm_refreshDocproVisitAccess);
 function st(){
   Sm_refreshDocproVisitAccess();
   Dpd_mirror();
@@ -1700,10 +1717,16 @@ function Sm_bind(entry){
   doc.addEventListener("change",refreshMeasurement,true);
   // Zapis z menu aktualizuje wizytę w ukrytym Starcie. Lab sprawdza wtedy
   // własne powiązania, bez przekazywania danych pacjenta między formularzami.
-  doc.addEventListener("vilda:home-encounter-changed",function(){
+  function refreshLabVisit(){
     if(c==="lab"&&entry===l.start&&entry.frame.contentDocument===doc){
       l.lab?.frame.contentDocument?.dispatchEvent(new a.CustomEvent("vilda:lab-visit-changed"));
     }
+  }
+  doc.addEventListener("vilda:home-encounter-changed",refreshLabVisit);
+  // Zmiana podpisu w storage może chwilowo zablokować wynik. Po PRO → PRO
+  // nie ma zmiany planu, a lokalna kontrola w Lab może skończyć się wcześniej.
+  doc.addEventListener("vildaProRenewalChanged",function(){
+    if(entry===l.start&&!entry.frame.contentWindow?.VildaProAccess?.isRenewing?.())refreshLabVisit();
   });
   // Calendar and other independent editors are mounted under body. The
   // shortcut and pointer both recheck the modal before every operation.
@@ -1730,7 +1753,8 @@ function Sm_bind(entry){
     }
   });
   ["vilda:home-encounter-changed","vilda:auth-boot-settled","vilda:session-changed",
-    "vilda:patient-loaded","vilda:user-state-cleared","vilda:main-session-restored"].forEach(function(type){
+    "vilda:patient-loaded","vilda:user-state-cleared","vilda:main-session-restored",
+    "vildaProRenewalChanged","vildaProAccessChanged"].forEach(function(type){
     doc.addEventListener(type,Sm_refreshDocproVisitAccess,true);
   });
   ["input","change","vilda:patient-loaded","vilda:patient-cleared","vilda:user-state-cleared","vildaProAccessChanged"].forEach(function(type){doc.addEventListener(type,Sm_dirty,true)});
@@ -1819,7 +1843,7 @@ function Pp_odtworz(t,e,restoreSource){
 function w(t,Sn_keepRequest,Sn_searchCalendarTransfer,beforeSwitch){Pl_cancel();t=y(t);var Sn_restoreSource=Sn_calendarPreserve(Sn_searchCalendarTransfer);Sn_restoreSource=!!(Sn_restoreSource&&Sn_restoreSource.sourceRoute===t&&Sn_restoreSource.phase!=="forward");if(Sn_focusTarget&&Sn_focusTarget.route!==t)Sn_cancelPaneFocus();var Gp_c=c;
 if(c&&c!==t&&Gp_f(c)===false){Sn_cancelRequest();return false}
 if(beforeSwitch)beforeSwitch();
-if(c&&c!==t)Dpd_invalidate();if(c&&c!==t){Sn_cancelRequest(Sn_keepRequest);Sn_clearTarget();Sn_quietClose(c,Sn_searchCalendarTransfer);b=null}if(c&&c!==t){Sm_parkMenuVisit(Gp_w(c));Sp_begin(t);if(l[c])l[c].sessionRestoreRequired=true}if(c!==t){Sc_prepare(t);Sw_invalidate()}var e=_(t);if(e){e.stale&&(e.stale=!1,B(t)),c&&c!==t&&l[c]&&(Pp_zapisz(l[c]),l[c].frame.hidden=!0),c&&c!==t&&Pw_start(e),Sn_closeFormulaSearch(t,"shell-route-entry"),e.wasActive=true,e.frame.hidden=!1,c=t;Gp_c!==t&&Sp_target(e);try{var r=o.documentElement;r.className=r.className.replace(/\bvilda-route-[a-z]+\b/g,"").replace(/\s{2,}/g," ").trim(),r.classList.add("vilda-route-"+t)}catch{}Sl_syncRouteGeometry();Gp_c&&Gp_c!==t&&Pp_odtworz(t,e,Sn_restoreSource);if(t==="start")try{var u=e.frame?e.frame.contentWindow:null;u&&typeof u.__vildaRemindersResync=="function"&&u.__vildaRemindersResync()}catch{}e.loaded?X():(z(),g(t));var Sm_previous=e.sessionStamp;Gp_c!==t&&Gp_p(t,e);Sm_previous!==e.sessionStamp&&Sm_dirty();Sm_refresh(t==="start");try{o.title=d[t].title+" \u2013 Waga i wzrost"}catch{}et(t),Ct(t),ot(t),at(),ut(),dt(),vt(),Bt(),Y(),ft(),Pl_schedule();try{a.performance&&a.performance.mark&&a.performance.mark("vilda-shell-show-"+t)}catch{}Sn_tryFocusPane()}}function jt(){try{return/iPhone|iPad|iPod/i.test(a.navigator.userAgent||"")?!!(a.matchMedia&&a.matchMedia("(display-mode: standalone)").matches||a.navigator.standalone===!0):!1}catch{return!1}}var A=null;/* P-MODALE (2026-09-17): modal otwarty WEWNATRZ iframe'a nie moze zaslonic docka ani przyciskow powloki — to elementy dokumentu-rodzica, zaden z-index w iframie ich nie przebije. Zmierzone na iPhonie: stopka epikryzy („Anuluj / Dalej") i dol paneli „Jak chronimy dane?" / „Sila szyfrowania" ladowaly pod dockiem. Rozwiazanie w JEDNYM miejscu: powloka patrzy na aktywny panel i gdy widoczna nakladka position:fixed (>=90% szerokosci, >=60% wysokosci okna) siega PONIZEJ gornej krawedzi docka, dodaje sobie klase vilda-pane-modal-open (CSS: dock, FAB i strzalka visibility:hidden — pudelko docka zostaje, wiec pomiary --vilda-shell-dock-h / --vilda-dol-wolny sie nie zmieniaja i nic nie skacze). Arkusze terminarza i ekrany auth koncza sie DOKLADNIE na krawedzi docka (same go mierza), wiec warunek ich nie lapie — ich dock zostaje widoczny, jak dotad. */var Mo=null,Mr=0;function Mw(){var n=!1;try{var t=c&&l[c],e=t&&t.frame?t.frame.contentDocument:null,w=t&&t.frame?t.frame.contentWindow:null,d=o.getElementById("mobileBottomDock");if(e&&e.body&&w&&d){var dr=d.getBoundingClientRect(),fr=t.frame.getBoundingClientRect();if(dr.height>0&&dr.top<fr.bottom){var W=w.innerWidth||0,H=w.innerHeight||0,els=e.querySelectorAll("body > *, body > * > *, dialog[open]");for(var i=0;i<els.length&&!n;i++){var el=els[i];
+if(c&&c!==t)Dpd_invalidate();if(c&&c!==t){Sn_cancelRequest(Sn_keepRequest);Sn_clearTarget();Sn_quietClose(c,Sn_searchCalendarTransfer);b=null}if(c&&c!==t){Sm_parkMenuVisit(Gp_w(c));Sp_begin(t);if(l[c])l[c].sessionRestoreRequired=true}if(c!==t){Sc_prepare(t);Sw_invalidate(t)}var e=_(t);if(e){e.stale&&(e.stale=!1,B(t)),c&&c!==t&&l[c]&&(Pp_zapisz(l[c]),l[c].frame.hidden=!0),c&&c!==t&&Pw_start(e),Sn_closeFormulaSearch(t,"shell-route-entry"),e.wasActive=true,e.frame.hidden=!1,c=t;Gp_c!==t&&Sp_target(e);try{var r=o.documentElement;r.className=r.className.replace(/\bvilda-route-[a-z]+\b/g,"").replace(/\s{2,}/g," ").trim(),r.classList.add("vilda-route-"+t)}catch{}Sl_syncRouteGeometry();Gp_c&&Gp_c!==t&&Pp_odtworz(t,e,Sn_restoreSource);if(t==="start")try{var u=e.frame?e.frame.contentWindow:null;u&&typeof u.__vildaRemindersResync=="function"&&u.__vildaRemindersResync()}catch{}e.loaded?X():(z(),g(t));var Sm_previous=e.sessionStamp;Gp_c!==t&&Gp_p(t,e);Sm_previous!==e.sessionStamp&&Sm_dirty();Sm_refresh(t==="start");try{o.title=d[t].title+" \u2013 Waga i wzrost"}catch{}et(t),Ct(t),ot(t),at(),ut(),dt(),vt(),Bt(),Y(),ft(),Pl_schedule();try{a.performance&&a.performance.mark&&a.performance.mark("vilda-shell-show-"+t)}catch{}Sn_tryFocusPane()}}function jt(){try{return/iPhone|iPad|iPod/i.test(a.navigator.userAgent||"")?!!(a.matchMedia&&a.matchMedia("(display-mode: standalone)").matches||a.navigator.standalone===!0):!1}catch{return!1}}var A=null;/* P-MODALE (2026-09-17): modal otwarty WEWNATRZ iframe'a nie moze zaslonic docka ani przyciskow powloki — to elementy dokumentu-rodzica, zaden z-index w iframie ich nie przebije. Zmierzone na iPhonie: stopka epikryzy („Anuluj / Dalej") i dol paneli „Jak chronimy dane?" / „Sila szyfrowania" ladowaly pod dockiem. Rozwiazanie w JEDNYM miejscu: powloka patrzy na aktywny panel i gdy widoczna nakladka position:fixed (>=90% szerokosci, >=60% wysokosci okna) siega PONIZEJ gornej krawedzi docka, dodaje sobie klase vilda-pane-modal-open (CSS: dock, FAB i strzalka visibility:hidden — pudelko docka zostaje, wiec pomiary --vilda-shell-dock-h / --vilda-dol-wolny sie nie zmieniaja i nic nie skacze). Arkusze terminarza i ekrany auth koncza sie DOKLADNIE na krawedzi docka (same go mierza), wiec warunek ich nie lapie — ich dock zostaje widoczny, jak dotad. */var Mo=null,Mr=0;function Mw(){var n=!1;try{var t=c&&l[c],e=t&&t.frame?t.frame.contentDocument:null,w=t&&t.frame?t.frame.contentWindow:null,d=o.getElementById("mobileBottomDock");if(e&&e.body&&w&&d){var dr=d.getBoundingClientRect(),fr=t.frame.getBoundingClientRect();if(dr.height>0&&dr.top<fr.bottom){var W=w.innerWidth||0,H=w.innerHeight||0,els=e.querySelectorAll("body > *, body > * > *, dialog[open]");for(var i=0;i<els.length&&!n;i++){var el=els[i];
 // M1 is a non-modal tooltip on a full-size transparent canvas. Its bounds
 // must not hide shell navigation; real overlays still use the geometry check.
 if(el.closest&&el.closest(".vilda-lab-point-preview"))continue;
@@ -2605,4 +2629,4 @@ function Ut(){
     b=null;Sn_homeReturn=null;Sn_forgetDirectory();
   }
   return b||null;
-}a.VildaShell={discardSavedPaneForUpdate:Su_discardSavedPane,getPatientContextToken:Sc_token,afterRapidClear:Ss_afterRapidClear,captureVisitReturn:Sn_captureVisitReturn,captureCardReturn:Sn_captureCardReturn,getLabClearState:Sm_labClearState,canReplaceLabOwner:Sm_canReplaceLabOwner,captureLabReturn:Sm_captureLabReturn,getHeaderPatient:Sn_headerPatient,captureHomeVisitWriter:Sm_captureVisitWriter,parkMenuVisit:Sm_parkMenuVisit,getMenuVisitState:Sm_menuVisitState,isMenuReceiptCurrent:Sm_receiptCurrent,isMenuSaveCurrent:function(ticket){return Sm_saving?.ticket===ticket&&Sm_visitCurrent(ticket)},isMenuSaving:Sm_isMenuSaving,canSaveMenuVisit:function(){return !!Sm_availableVisit()},captureDocumentationBinding:Sm_captureDocumentationBinding,captureActiveHomeDocumentationBinding:Sm_captureActiveHomeDocumentationBinding,getSidebarPresentation:Sm_presentation,isStartUnavailable:Sm_startUnavailable,canClearLockedSessionIdentity:Sw_identityCleanup,captureSessionWriter:Sw_capture,isSessionWriterCurrent:Sw_current,confirmsStartDraft:Sw_confirmsStartDraft,confirmsRenalDraft:Sw_confirmsRenalDraft,confirmsDocproDraft:Sw_confirmsDocproDraft,captureSessionWriterMessage:Sw_message,isSessionWriterMessageCurrent:Sw_messageCurrent,navigate:P,openStart:Sn_openStart,getCurrentRoute:function(){return c},returnFromSearchCalendar:Sn_returnFromSearchCalendar,reloadForAppUpdate:Su_reloadForAppUpdate,isAppUpdateReloadPending:Su_isAppUpdateReloadPending,isPatientDocumentsSourceCurrent:Dpd_isSourceCurrent,protokolPanelu:1,removeUserWaiting:Bkr_czekanieUsuwania,cancelPendingPaneFocus:Sn_cancelPaneFocus,show:w,reload:B,routes:d,claimHomeDirectory:Sn_claimHomeDirectory,hasHomePatientNavigation:Sn_hasHomeNavigation,hasOpenStartForm:Sn_startFormOpen,openHomePatient:function(id,options){return Sn_homePatient("card",id,options)},openPatientsInStart:xt,openPatientCardInStart:Ht,keyForHref:O,returnFromPatientCard:Ft,deferPatientCardReturn:Sn_deferPatientCardReturn,peekPatientReturnRoute:Ut,ensureAuthHistory:Sn_ensureAuthHistory,releaseAuthHistory:Sn_releaseAuthHistory,isAuthHistoryCurrent:Sn_isAuthHistoryCurrent}})(window);
+}a.VildaShell={discardSavedPaneForUpdate:Su_discardSavedPane,getPatientContextToken:Sc_token,afterRapidClear:Ss_afterRapidClear,captureVisitReturn:Sn_captureVisitReturn,captureCardReturn:Sn_captureCardReturn,getLabClearState:Sm_labClearState,isLabVisitRenewing:Sm_labVisitRenewing,canReplaceLabOwner:Sm_canReplaceLabOwner,captureLabReturn:Sm_captureLabReturn,getHeaderPatient:Sn_headerPatient,captureHomeVisitWriter:Sm_captureVisitWriter,parkMenuVisit:Sm_parkMenuVisit,getMenuVisitState:Sm_menuVisitState,isMenuReceiptCurrent:Sm_receiptCurrent,isMenuSaveCurrent:function(ticket){return Sm_saving?.ticket===ticket&&Sm_visitCurrent(ticket)},isMenuSaving:Sm_isMenuSaving,canSaveMenuVisit:function(){return !!Sm_availableVisit()},captureDocumentationBinding:Sm_captureDocumentationBinding,captureActiveHomeDocumentationBinding:Sm_captureActiveHomeDocumentationBinding,getSidebarPresentation:Sm_presentation,isStartUnavailable:Sm_startUnavailable,canClearLockedSessionIdentity:Sw_identityCleanup,captureSessionWriter:Sw_capture,isSessionWriterCurrent:Sw_current,confirmsStartDraft:Sw_confirmsStartDraft,confirmsRenalDraft:Sw_confirmsRenalDraft,confirmsDocproDraft:Sw_confirmsDocproDraft,captureSessionWriterMessage:Sw_message,isSessionWriterMessageCurrent:Sw_messageCurrent,navigate:P,openStart:Sn_openStart,getCurrentRoute:function(){return c},returnFromSearchCalendar:Sn_returnFromSearchCalendar,reloadForAppUpdate:Su_reloadForAppUpdate,isAppUpdateReloadPending:Su_isAppUpdateReloadPending,isPatientDocumentsSourceCurrent:Dpd_isSourceCurrent,protokolPanelu:1,removeUserWaiting:Bkr_czekanieUsuwania,cancelPendingPaneFocus:Sn_cancelPaneFocus,show:w,reload:B,routes:d,claimHomeDirectory:Sn_claimHomeDirectory,hasHomePatientNavigation:Sn_hasHomeNavigation,hasOpenStartForm:Sn_startFormOpen,openHomePatient:function(id,options){return Sn_homePatient("card",id,options)},openPatientsInStart:xt,openPatientCardInStart:Ht,keyForHref:O,returnFromPatientCard:Ft,deferPatientCardReturn:Sn_deferPatientCardReturn,peekPatientReturnRoute:Ut,ensureAuthHistory:Sn_ensureAuthHistory,releaseAuthHistory:Sn_releaseAuthHistory,isAuthHistoryCurrent:Sn_isAuthHistoryCurrent}})(window);

@@ -45,7 +45,7 @@
   }
 
   // Pomiar = (wiek w pełnych miesiącach, wzrost, masa). Źródła: bieżąca wizyta (user: age lat + ageMonths
-  // miesięcy) oraz wiersze historii pomiarów (advanced i growthBasic: ageMonths łącznie). Bez wieku albo bez
+  // miesięcy) oraz wiersze historii pomiarów (advanced: ageMonths łącznie). Bez wieku albo bez
   // wzrostu i masy — to nie jest pomiar.
   function pomiaryZapisu(payload) {
     var wynik = [];
@@ -62,13 +62,10 @@
     var u = payload.user && typeof payload.user === 'object' ? payload.user : {};
     var lata = calkowita(u.age);
     if (lata != null) dodaj(lata * 12 + (calkowita(u.ageMonths) || 0), liczba(u.height), liczba(u.weight));
-    ['advanced', 'growthBasic'].forEach(function (sekcja) {
-      var s = payload[sekcja];
-      var rows = s && s.data && Array.isArray(s.data.measurements) ? s.data.measurements : [];
-      rows.forEach(function (r) {
-        if (!r || typeof r !== 'object') return;
-        dodaj(calkowita(r.ageMonths), liczba(r.height), liczba(r.weight));
-      });
+    var rows = payload.advanced?.data?.measurements;
+    if (Array.isArray(rows)) rows.forEach(function (r) {
+      if (!r || typeof r !== 'object') return;
+      dodaj(calkowita(r.ageMonths), liczba(r.height), liczba(r.weight));
     });
     wynik.sort(function (a, b) { return a.miesiace - b.miesiace; });
     return wynik;

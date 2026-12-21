@@ -86,13 +86,72 @@
   }
   function current(view) {
     try {
-      if (!view || view.disposed || active !== view || view.vault !== w.VildaVault || !view.vault.isUnlocked()) return false;
+      if (!view || view.disposed || view.renewal || active !== view || view.vault !== w.VildaVault || !view.vault.isUnlocked()) return false;
       view.vault.assertSyncOperationSession(view.token);
       if (w.VildaProAccess && !w.VildaProAccess.hasAccess()) return false;
       if (view.homeOwner && view.homeOwner() !== true) return false;
       return view.ownerCurrent() === true && view.root.isConnected && loadedSequence() === view.loaded;
     } catch (_) { return false; }
   }
+  // The token may already have changed in another tab before the storage
+  // event arrives. Preserve only this mounted DOM. No caller of current()
+  // (including the store) gets authority until the owner is rechecked.
+  function renewalVisit(view) {
+    var visit = w.VildaHomeEncounter?.state?.(view.patientId);
+    return JSON.stringify([w.sessionStorage.getItem('vildaCurrentPatientId'), visit?.visitId, visit?.mode,
+      visit?.sourceSnapshotId, visit?.snapshotId, visit?.revision, visit?.date]);
+  }
+  function waitForRenewal(view) {
+    try {
+      var access = w.VildaProAccess;
+      if (!view?.mounted || view.disposed || active !== view || !view.root.isConnected ||
+          !access?.isRenewing?.() || view.vault !== w.VildaVault || !view.vault.isUnlocked() ||
+          loadedSequence() !== view.loaded) return null;
+      view.vault.assertSyncOperationSession(view.token);
+      if (view.renewal) return view.renewal.ready;
+      var hold = { visit: renewalVisit(view), form: w.lastLoadedData, loadedVisit: w.lastLoadedData?.visit };
+      hold.ready = new Promise(function (resolve) { hold.finish = resolve; });
+      view.renewal = hold;
+      hold.resume = access.pauseView(view.root);
+      view.dialogCleanups.forEach(function (cleanup) { cleanup.pause(); });
+      view.note?.pauseForRenewal?.();
+      view.treatment?.pauseForRenewal?.(hold.ready);
+      return hold.ready;
+    } catch (_) { return null; }
+  }
+  // A nested editor may resume only after both the grant and the exact
+  // mounted chart have been checked. Disposal settles the chart wait too.
+  function waitForChild(view) {
+    var ready = view.renewal?.ready || waitForRenewal(view);
+    if (!ready) return null;
+    var grant = w.VildaProAccess.waitForRenewal();
+    return ready.then(function () { return current(view) && grant; });
+  }
+  function mountReminders(view) {
+    w.VildaHomeRemindersRuntime?.mountOverview?.(view.reminderSlot, view.patientId, {
+      isCurrent: function () { return current(view); },
+      waitForRenewal: function () { return waitForChild(view); }
+    });
+  }
+  function inspectOwner(view) {
+    if (!view?.mounted || view.disposed || current(view) || waitForRenewal(view)) return;
+    var hold = view.renewal;
+    if (!hold) { destroy(view); return; }
+    view.renewal = null;
+    try {
+      if (!current(view) || !w.VildaProAccess?.hasAccess() || hold.form !== w.lastLoadedData || hold.loadedVisit !== w.lastLoadedData?.visit ||
+          hold.visit !== renewalVisit(view)) { destroy(view); return; }
+      hold.resume();
+      view.note?.resumeAfterRenewal?.();
+      view.dialogCleanups.forEach(function (cleanup) { cleanup.resume(); });
+      mountTreatment(view);
+      resumeRefresh(view);
+    } catch (_) { destroy(view); }
+    finally { hold.finish(); }
+  }
+  function accessChanged() { inspectOwner(active); }
+  d.addEventListener('vildaProRenewalChanged', accessChanged);
+  d.addEventListener('vildaProAccessChanged', accessChanged);
   function profileName(record, id) {
     if (w.__VILDA_HOME_GABINET_PREVIEW__ !== true || record?.patientId !== id) return '';
     var header = record.header;
@@ -171,12 +230,13 @@
     var shadowed = view.reminderShadowed;
     view.reminderShadowed = false;
     if (shadowed && view.mounted && view.selected === 'reminders' && view.reminderSlot && current(view)) {
-      w.VildaHomeRemindersRuntime?.mountOverview?.(view.reminderSlot, view.patientId);
+      mountReminders(view);
     }
   }
   function destroy(view, keepRoot) {
     if (!view || view.disposed) return;
     view.disposed = true; hideMenu(view, false);
+    if (view.renewal) { view.renewal.finish(); view.renewal = null; }
     view.identityRead += 1;
     d.removeEventListener('vilda:patient-profile-changed', view.profileChanged);
     clearFocus(view);
@@ -255,6 +315,7 @@
         var host = w.VildaHomeGabinet || w.VildaHomeEncounter, capture = host?.captureDocumentationBinding;
         return typeof capture === 'function' ? capture.call(host, id) : {blocked:true};
       }, isCurrent: function () { return current(view); },
+      waitForRenewal: function () { return view.renewal?.ready || waitForRenewal(view); },
       titleNode: view.treatmentTitle,
       focusNoteId: view.treatmentFocus || null,
       selectedEpisodeId: view.workspaceHeader ? view.inline.selectedTreatmentId : null,
@@ -309,7 +370,7 @@
     if (key === 'treatment') mountTreatment(view);
     if (key === 'reminders' && view.mounted && view.reminderSlot) {
       view.reminderShadowed = !!view.retiredRoot && d.getElementById('vhomePatientRemindersSlot') !== view.reminderSlot;
-      w.VildaHomeRemindersRuntime?.mountOverview?.(view.reminderSlot, view.patientId);
+      mountReminders(view);
     }
   }
   function choose(view, key) {
@@ -327,7 +388,7 @@
     if (compactDiary) target.classList.add('vpt-compact');
     var compactLab = view.workspaceHeader && (target.id === 'labResultDetailsDialog' || target.id === 'labPendingDescribeDialog');
     if (compactLab) target.classList.add('vhome-b1-lab-dialog');
-    var closed = false, observer = null, release = null;
+    var closed = false, observer = null, release = null, resume = null;
     function isOpen() { return target.isConnected && (typeof metadata?.isOpen === 'function' ? metadata.isOpen() : target.open); }
     function fit() { w.VildaHomeWorkspace?.fitDialog?.(target); }
     function cleanup() {
@@ -339,16 +400,23 @@
       target.removeEventListener('close', sync); w.removeEventListener('resize', fit);
       w.visualViewport?.removeEventListener('resize', fit); view.dialogCleanups.delete(cleanup);
       if (typeof metadata?.dispose === 'function') metadata.dispose();
+      if (resume) resume(false);
       resumeRefresh(view);
     }
+    cleanup.pause = function () { if (!resume && isOpen()) resume = w.VildaProAccess.pauseView(target); };
+    cleanup.resume = function () {
+      if (!isOpen()) { cleanup(); return; }
+      if (resume) { resume(); resume = null; }
+    };
     function sync() { if (!isOpen()) cleanup(); }
     if (!metadata?.historyHandled) release = view.registerBack(function () {
+        if (view.renewal || waitForRenewal(view)) return false;
         if (!current(view) || !isOpen()) { cleanup(); return; }
         if (metadata && typeof metadata.requestClose === 'function') metadata.requestClose();
         else target.dispatchEvent(new w.Event('cancel', {cancelable: true}));
       });
     target.addEventListener('close', sync); w.addEventListener('resize', fit); w.visualViewport?.addEventListener('resize', fit);
-    observer = new w.MutationObserver(function () { if (!isOpen() || !current(view)) cleanup(); });
+    observer = new w.MutationObserver(function () { if (!isOpen() || !view.renewal && !current(view) && !waitForRenewal(view)) cleanup(); });
     observer.observe(d.documentElement, {childList: true, subtree: true});
     view.dialogCleanups.add(cleanup); fit(); cleanup.actorLifetimeVersion = 1; return cleanup;
   }
@@ -839,6 +907,7 @@
     w.addEventListener('vilda:user-state-cleared', view.ownerChanged);
     if (w.VildaHomePatientNativeNote?.create) view.note = w.VildaHomePatientNativeNote.create({
       patientId: view.patientId, isCurrent: function () { return current(view); }, openNative: native.openNote,
+      waitForRenewal: function () { return view.renewal?.ready || waitForRenewal(view); },
       registerBack: native.inline?.registerBack,
       compactPresentation: function () { return view.workspaceHeader && view.selected === 'notes'; },
       openPlan: function (destination) { if (current(view)) native.openPlan(destination); }, onDisposed: function () { resumeRefresh(view); }
@@ -847,6 +916,7 @@
     return Object.freeze({
       actorLifetimeVersion: typeof w.VildaHomePatient?.captureOwner === 'function' ? 1 : 0,
       select: function (key) { select(view, key); },
+      waitForRenewal: function () { return waitForChild(view); },
       onDialog: function (target, metadata) { return nativeDialog(view, target, metadata); },
       openNote: function (request) {
         if (!current(view) || request?.patientId !== view.patientId) return false;
@@ -879,7 +949,7 @@
           if (height && shell.parentElement) shell.parentElement.style.setProperty('--vhome-dialog-viewport-height', height);
         };
         if (!view.inline) { view.fit(); w.addEventListener('resize', view.fit); w.visualViewport?.addEventListener('resize', view.fit); }
-        view.observer = new w.MutationObserver(function () { if (!current(view)) destroy(view); });
+        view.observer = new w.MutationObserver(function () { inspectOwner(view); });
         view.observer.observe(d.documentElement, { childList: true, subtree: true });
         if (view.workspaceHeader && current(view)) d.dispatchEvent(new w.CustomEvent('vilda:home-patient-inline-mounted', { detail: { patientId: view.patientId } }));
       },

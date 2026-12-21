@@ -193,6 +193,7 @@
     return number(months) ? months : null;
   }
   function laterPatientWeight() {
+    if (w.VildaGrowthHistory?.pending()) return null;
     var journal = w.VildaDziennikOtylosci;
     if (!journal || typeof journal.pomiaryStrony !== 'function' || typeof w.getCurrentCentileChartAgeMonths !== 'function') return null;
     try {
@@ -200,7 +201,7 @@
       if (!number(age)) return null;
       var growth = typeof w.getEffectiveCentileGrowthDataState === 'function' ? w.getEffectiveCentileGrowthDataState() : null;
       if (!growth || !Array.isArray(growth.measurements)) {
-        growth = w.advancedGrowthData && Array.isArray(w.advancedGrowthData.measurements) ? w.advancedGrowthData : w.basicGrowthData;
+        growth = w.advancedGrowthData;
       }
       var history = growth && Array.isArray(growth.measurements) ? growth.measurements : [];
       if (history.some(function (measurement) { var m = measuredMonths(measurement); return m !== null && m > age + 1e-9; })) return null;

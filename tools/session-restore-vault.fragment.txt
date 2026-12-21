@@ -1,0 +1,177 @@
+// Jedno logowanie zachowuje to samo oznaczenie przy odświeżaniu i w panelach.
+// Starsze sesje v2 bez loginId działają do następnego logowania.
+let activeLoginId = null;
+function Ae(previous) {
+  try {
+    if (!v.sessionStorage || !B || !b) return false;
+    const record = {
+      v: 2, userId: b, label: st, keyB64: L().bytesToBase64(B),
+      // Opaque tab marker, separate from the UUIDs of persistent records.
+      loginId: previous ? previous.loginId : L().bytesToBase64(v.crypto.getRandomValues(new Uint8Array(24))),
+      savedAtISO: new Date().toISOString(), expiresAtISO: new Date(Date.now()+Ea()).toISOString()
+    };
+    v.sessionStorage.setItem(wn,JSON.stringify(QrContinuitySessionRecord(record)));
+    activeLoginId = record.loginId;
+    return true;
+  } catch { return false; }
+}
+function Ta(force) {
+  if (!T() || activeLoginId === null) return false;
+  const now = Date.now();
+  if (!force && now-Xn < wa) return false;
+  try {
+    const record = JSON.parse(v.sessionStorage.getItem(wn));
+    if (record?.v !== 2 || record.loginId !== activeLoginId || record.userId !== b ||
+        record.keyB64 !== L().bytesToBase64(B) || !!v.sessionStorage.getItem(gn) !== yt) return false;
+    if (!Ae(record)) return false;
+    Xn = now;
+    return true;
+  } catch { return false; }
+}
+function ke(){try{v.sessionStorage&&v.sessionStorage.removeItem(wn)}catch{}}
+async function Qe(options) {
+  const ephemeral = !!options?.ephemeral || yt;
+  const current = options?.current || (() => true);
+  if (!ot || !B) { it = null; return; }
+  try {
+    const crypto = L();
+    if (ephemeral || !b) { it = new Uint8Array(B); return; }
+    const uid = b, meta = await I().getUserMeta(uid);
+    if (!current()) return;
+    if (!meta) { it = new Uint8Array(B); return; }
+    const stored = meta.encryptedSisByMaster;
+    if (stored && typeof stored.iv === 'string' && typeof stored.data === 'string') {
+      try {
+        const clear = new Uint8Array(await crypto.decryptBytes(ot,stored.iv,stored.data));
+        if (!current()) { Zt(clear); return; }
+        if (clear.length === B.length) { it = clear; return; }
+      } catch { /* Older records can require initialization below. */ }
+    }
+    if (!current()) return;
+    const seed = new Uint8Array(B), encrypted = await crypto.encryptBytes(ot,seed);
+    if (!current()) { Zt(seed); return; }
+    let concurrent = null;
+    const written = await Bmk_zmien(uid,function (fresh) {
+      if (!fresh || !current()) return null;
+      const other = fresh.encryptedSisByMaster;
+      if (other && typeof other.iv === 'string' && typeof other.data === 'string' && !Bmk_tenSamSis(fresh,meta)) {
+        concurrent = other;
+        return null;
+      }
+      const updated = Object.assign({},fresh,{encryptedSisByMaster:{
+        iv:crypto.bytesToBase64(encrypted.iv),data:crypto.bytesToBase64(encrypted.data)
+      }});
+      if (typeof updated.bundleSchemaVersion !== 'number') updated.bundleSchemaVersion = 1;
+      return updated;
+    });
+    if (!current()) { Zt(seed); return; }
+    if (written) { it = seed; return; }
+    Zt(seed);
+    if (concurrent) {
+      const clear = new Uint8Array(await crypto.decryptBytes(ot,concurrent.iv,concurrent.data));
+      if (!current()) { Zt(clear); return; }
+      if (clear.length === B.length) { it = clear; return; }
+    }
+    it = null;
+  } catch { if (current()) it = null; }
+}
+// Restore owns only its original tab login. A sibling may extend its lifetime.
+function restoreOwnsSession(record, ephemeral) {
+  try {
+    const saved = JSON.parse(v.sessionStorage.getItem(wn));
+    return saved?.v === 2 && saved.userId === record.userId && saved.keyB64 === record.keyB64 &&
+      saved.loginId === record.loginId && saved.qrIdentityVersion === record.qrIdentityVersion &&
+      saved.qrSyncIdentityB64 === record.qrSyncIdentityB64 && !!v.sessionStorage.getItem(gn) === ephemeral &&
+      (!saved.expiresAtISO || new Date(saved.expiresAtISO).getTime() >= Date.now());
+  } catch { return false; }
+}
+// Discard only the unfinished local restore. A normal lock also clears shared
+// work and storage, which may already belong to a newer login.
+function discardLocalRestore() {
+  Dn(); Hn(); Zt(B); Zt(it);
+  ot = B = it = b = st = activeLoginId = null;
+  lt = gt;
+  if (ee) {
+    Gt?.detachPersist?.();
+    te(Ge || null);
+    Gt = Ge = null;
+    ee = false;
+  }
+  if (yt) {
+    $t?.detachPersist?.();
+    te(null);
+    yt = false;
+  }
+}
+async function _a() {
+  let raw, record, ephemeral, bytes, installed = null, completed = false;
+  const current = () => ot === installed && restoreOwnsSession(record, ephemeral);
+  try {
+    if (!v.sessionStorage || T()) return false;
+    raw = v.sessionStorage.getItem(wn);
+    if (!raw) { Bkr_startu = Bkr_bezSesji(); return false; }
+    record = JSON.parse(raw);
+    if (record?.v !== 2 || typeof record.userId !== 'string' || typeof record.keyB64 !== 'string' ||
+        (record.expiresAtISO && !(new Date(record.expiresAtISO).getTime() >= Date.now()))) {
+      Bkr_startu = Bkr_wygaslyZapis(record);
+      ke(); Bpt_sprzatnij();
+      return false;
+    }
+    const uid = record.userId;
+    ephemeral = !!v.sessionStorage.getItem(gn);
+    const meta = ephemeral ? null : await I().getUserMeta(uid);
+    if (!current()) return false;
+    if (!meta && !ephemeral) {
+      Bkr_usunietaSesja(uid); ke(); Bpt_sprzatnij();
+      return false;
+    }
+    const crypto = L();
+    bytes = crypto.base64ToBytes(record.keyB64);
+    const key = await crypto.importMasterKeyFromBytes(bytes);
+    if (Buk_usuniete.has(uid) && !T()) {
+      if (current()) ke();
+      if (!v.sessionStorage.getItem(wn)) {
+        Bkr_zapiszKarte(uid);
+        Wt = 'user-removed-elsewhere';
+        ga(Wt);
+      }
+      return false;
+    }
+    if (!current()) return false;
+    const label = record.label || (!ephemeral && (await I().getRegistryEntry(uid))?.label) || qt;
+    if (!current()) return false;
+    if (ephemeral) Pe(true);
+    installed = ot = key;
+    B = new Uint8Array(bytes);
+    b = uid; st = label; Wt = null;
+    const mode = await pn(uid);
+    if (!current()) return false;
+    lt = mode;
+    Pn();
+    await An();
+    if (!current()) return false;
+    await Qe({ephemeral, current});
+    if (!current()) return false;
+    Buk_instalacja(uid,bytes,'user-removed-elsewhere');
+    QrContinuityRestoreSeed(record,ephemeral);
+    await SyncEpochDiscover();
+    if (!current()) return false;
+    activeLoginId = record.loginId;
+    Ae(record);
+    completed = true;
+    He('restore');
+    return true;
+  } catch (error) {
+    PatientClinicalRethrow(error);
+    try {
+      if (raw && ot === installed && v.sessionStorage.getItem(wn) === raw) ke();
+    } catch { /* storage unavailable */ }
+    return false;
+  } finally {
+    Zt(bytes);
+    if (!completed && ot === installed) {
+      if (installed) discardLocalRestore();
+      v.VildaPersistence?.refreshSessionModes?.();
+    }
+  }
+}

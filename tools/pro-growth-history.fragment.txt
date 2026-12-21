@@ -1,0 +1,271 @@
+// P-PRO-HISTORY. The only reader of legacy growth data for conversion.
+// project() is intentionally independent of review(): it never enumerates the
+// contents of a Free calculator and cannot infer a measurement from them.
+v.VildaGrowthHistory = (() => {
+  const own = (o,k) => Object.prototype.hasOwnProperty.call(o,k);
+  const record = o => !!o && typeof o === 'object' && !Array.isArray(o);
+  const basic = k => /^(?:growthBasic|basicGrowth|growthCalculations|toggleGrowthCalculations|generateCentileChartBasic)/i.test(k);
+  const groups = ['byId','byName','datasetById','radio','globals'];
+  function filter(obj, fields) {
+    if (!record(obj)) return obj;
+    const keys = Object.keys(obj);
+    if (!keys.some(basic) && !fields) return obj;
+    let changed = false;
+    const entries = [];
+    for (const key of keys) {
+      if (basic(key)) { changed = true; continue; }
+      const current = obj[key];
+      const next = fields && own(fields,key) ? fields[key](current) : current;
+      if (next !== current) changed = true;
+      entries.push([key,next]);
+    }
+    return changed ? Object.fromEntries(entries) : obj;
+  }
+  const maps = Object.fromEntries(groups.map(k => [k, item =>
+    filter(item, k === 'globals' ? {loadedComparisonData:project} : null)]));
+  function project(payload) {
+    return filter(payload, {
+      _vildaPersist: state => filter(state, maps),
+      loadedComparisonData: project
+    });
+  }
+  const clean = payload => project(payload) === payload;
+  const history = payload => payload?.advanced?.data?.measurements;
+  const id = row => typeof row?.uid === 'string' && row.uid.trim() ? row.uid : null;
+  const month = row => Number.isInteger(row?.ageMonths) ? row.ageMonths :
+    Number.isFinite(row?.ageYears) ? Math.round(row.ageYears * 12) : null;
+  const therapy = row => !!(row?.ghId || row?.ghSync);
+  const equal = (a,b) => (a.height ?? null) === (b.height ?? null) && (a.weight ?? null) === (b.weight ?? null) &&
+    month(a) === month(b) && (a.dateISO || null) === (b.dateISO || null) &&
+    // The basic mirror often omitted bone age. When it carried an actual
+    // value the professional record must account for it as well.
+    (a.boneAgeYears == null || a.boneAgeYears === b.boneAgeYears);
+  const compatible = (a,b) => (!id(a) || !id(b) || id(a) === id(b)) &&
+    therapy(a) === therapy(b) &&
+    ['ghId','visitId','snapshotId'].every(k => !a[k] || a[k] === b[k]);
+  // Keep the previous editor's existing one-to-one day match. Never treat a
+  // shared month, a display position or a calculated date as a day match.
+  function proof(row) {
+    if (!safe(row)) return null;
+    if (row.ghId) return JSON.stringify(['gh',row.ghId]);
+    if (therapy(row) || !row.dateISO) return null;
+    return JSON.stringify(['day',row.dateISO,month(row),row.height ?? null,row.weight ?? null]);
+  }
+  function safe(row) {
+    if (!record(row) || month(row) === null || month(row) < 0 ||
+        (row.height == null && row.weight == null) ||
+        [row.height,row.weight,row.boneAgeYears].some(n => n != null && (!Number.isFinite(n) || n <= 0))) return false;
+    if (row.dateISO) {
+      if (typeof row.dateISO !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(row.dateISO)) return false;
+      const [year,monthNumber,day] = row.dateISO.split('-').map(Number);
+      if (!year || !monthNumber || monthNumber > 12 || !day ||
+          day > new Date(Date.UTC(year,monthNumber,0)).getUTCDate()) return false;
+    }
+    return true;
+  }
+  function point(row) {
+    if (!safe(row)) return null;
+    const result = {ageMonths:month(row),ageYears:month(row)/12,height:row.height ?? null,weight:row.weight ?? null};
+    if (row.dateISO) result.dateISO = row.dateISO;
+    if (row.boneAgeYears != null) result.boneAgeYears = row.boneAgeYears;
+    return result;
+  }
+  // The pre-UID writer recorded Fp() from the input controls before the
+  // collector removed GH mirrors. The signature is ordered by DOM position,
+  // while Basic sorted by age and Advanced could retain either order.
+  function verifiedSeries(payload,advanced,source) {
+    const a = payload?.advanced?.data, b = payload?.growthBasic?.data;
+    const u = payload?.user, intake = payload?.intake?.history;
+    if (!source.length || !Array.isArray(intake) ||
+        !u || !Number.isFinite(u.age) || !Number.isFinite(u.height) || !Number.isFinite(u.weight) ||
+        typeof a?.calculationFingerprint !== 'string' || !a.name || !a.sex || !b || !a.tempo?.para ||
+        !Number.isFinite(a.tempo.cmPerYear) || JSON.stringify(a.tempo) !== JSON.stringify(b.tempo) ||
+        ['name','sex','currentHeight','currentWeight','currentAgeMonths'].some(k => a[k] !== b[k]) ||
+        a.sex !== u.sex || a.currentHeight !== u.height || a.currentWeight !== u.weight ||
+        a.currentAgeMonths !== u.age*12+(u.ageMonths||0)) return false;
+    const fields = a.calculationFingerprint.split('~',15);
+    const number = value => /^\d+(?:[.,]\d+)?$/.test(value) ? Number(value.replace(',','.')) : null;
+    if (fields.length !== 15 || fields[0] !== u.sex || number(fields[1]) !== u.age ||
+        number(fields[2] || '0') !== (u.ageMonths || 0) || number(fields[3]) !== u.height ||
+        number(fields[4]) !== u.weight) return false;
+    const signatures = fields[13].split('|');
+    if (signatures.length !== source.length) return false;
+    const observations = new Map(), duplicates = new Set();
+    for (const row of intake) {
+      const age = month(row);
+      if (observations.has(age)) duplicates.add(age);
+      observations.set(age,row);
+    }
+    const observed = row => {
+      const age = month(row), other = observations.get(age);
+      return !!other && !duplicates.has(age) && other.height === row.height && other.weight === row.weight;
+    };
+    if (!observed({ageMonths:a.currentAgeMonths,height:u.height,weight:u.weight})) return false;
+    const rows = new Map(), positions = new Set(), manualIds = new Set(), ids = new Set();
+    function add(row) {
+      const age = month(row);
+      if (!safe(row) || row.visitId || row.snapshotId ||
+          age === a.currentAgeMonths || rows.has(age) || !observed(row)) return false;
+      rows.set(age,row);
+      return true;
+    }
+    for (const row of advanced) {
+      if (therapy(row) || !add(row)) return false;
+      if (id(row)) {
+        if (manualIds.has(row.uid)) return false;
+        manualIds.add(row.uid);
+      }
+      // preserveMeasurementFields() could omit generated DOM positions
+      // when carrying a previously identified or dated visit forward.
+      if (row.domIndex == null) {
+        if (!id(row) && !row.dateISO) return false;
+      } else {
+        if (!Number.isSafeInteger(row.domIndex) || row.domIndex < 0 || positions.has(row.domIndex)) return false;
+        positions.add(row.domIndex);
+      }
+    }
+    // The old GH bridge used whole years plus remaining months and boneAge.
+    // Accept a missing mirror in Advanced only for the full, unique series
+    // corroborated by the monitor, Fp(), intake and the calculated context.
+    const points = payload.ghTherapyPoints ?? [];
+    if (!Array.isArray(points)) return false;
+    for (const gh of points) {
+      if (!gh?.id || ids.has(gh.id) || !Number.isSafeInteger(gh.ageYears) || gh.ageYears < 0 ||
+          !Number.isInteger(gh.ageMonths) || gh.ageMonths < 0 || gh.ageMonths > 11 ||
+          !add({ageMonths:gh.ageYears*12+gh.ageMonths,height:gh.height,weight:gh.weight,boneAgeYears:gh.boneAge})) return false;
+      ids.add(gh.id);
+    }
+    if (rows.size !== source.length) return false;
+    const {od,do:today} = a.tempo.para;
+    if (!od || !today || !rows.has(od.ageMonths) || rows.get(od.ageMonths).height !== od.height ||
+        today.ageMonths !== a.currentAgeMonths || today.height !== u.height) return false;
+    const fixed = n => Number.isFinite(n) ? n.toFixed(2) : '';
+    const signed = new Map();
+    for (const [age,row] of rows) {
+      signed.set([age,fixed(row.height),fixed(row.weight),fixed(row.boneAgeYears)].join('/'),row);
+    }
+    let previous = -1;
+    for (const key of signatures) {
+      const row = signed.get(key);
+      if (!row) return false;
+      signed.delete(key);
+      if (row.domIndex != null) {
+        if (row.domIndex <= previous) return false;
+        previous = row.domIndex;
+      }
+    }
+    // Older visits could lack measuredAtISO even for a complete examination.
+    // The full calculated series was checked above. A difference in one
+    // mirrored value must not require confirming the remaining observations.
+    return rows;
+  }
+  // Only an unambiguous linked observation can be projected automatically.
+  // Age and coordinates can suggest rows for the doctor to compare, never a
+  // reason to eliminate one. Return only clinical values to the review UI.
+  function review(payload) {
+    const old = payload?.growthBasic?.data?.measurements ??
+      payload?._vildaPersist?.globals?.basicGrowthData?.measurements;
+    if (old == null) return [];
+    const source = Array.isArray(old) ? old : [null];
+    const advanced = Array.isArray(history(payload)) ? history(payload) : [];
+    const series = verifiedSeries(payload,advanced,source), occurrences = new Map();
+    const items = [];
+    const counts = new Map(), byId = new Map(), byMonth = new Map(), dayCount = new Map(), dayMatch = new Map();
+    for (const r of source) {
+      if (series) occurrences.set(month(r),(occurrences.get(month(r))||0)+1);
+      if (id(r)) counts.set(r.uid,(counts.get(r.uid)||0)+1);
+      const key = proof(r);
+      if (key) dayCount.set(key,(dayCount.get(key)||0)+1);
+    }
+    function index(map,key,n) {
+      if (!map.has(key)) map.set(key,[]);
+      map.get(key).push(n);
+    }
+    advanced.forEach((r,n) => {
+      if (id(r)) index(byId,r.uid,n);
+      const key = proof(r);
+      if (key) index(dayMatch,key,n);
+      if (safe(r)) index(byMonth,month(r),n);
+    });
+    for (const row of source) {
+      if (row == null && Array.isArray(old) || record(row) && !therapy(row) && !id(row) && row.boneAgeYears == null &&
+          [row.height,row.weight].every(n => n == null || n === '')) continue;
+      const peer = series && series.get(month(row));
+      if (peer && occurrences.get(month(row)) === 1 && safe(row) && equal(row,peer) && compatible(row,peer) &&
+          id(row) === id(peer) && (!id(row) || counts.get(row.uid) === 1) &&
+          !therapy(row) && !row.visitId && !row.snapshotId) continue;
+      const linked = id(row) ? byId.get(row.uid) || [] : [];
+      const other = advanced[linked[0]];
+      if (linked.length === 1 && counts.get(row.uid) === 1 && safe(row) && safe(other) &&
+          equal(row,other) && compatible(row,other)) continue;
+      const key = proof(row), exact = dayMatch.get(key);
+      if (key && dayCount.get(key) === 1 && exact?.length === 1 && !linked.length) {
+        const peer = advanced[exact[0]];
+        if (equal(row,peer) && compatible(row,peer) &&
+            (!id(row) || counts.get(row.uid) === 1) &&
+            (!id(peer) || byId.get(peer.uid)?.length === 1 && !counts.has(peer.uid))) continue;
+      }
+      const candidates = [...new Set([...linked,...(byMonth.get(month(row))||[])])]
+        .filter(n => safe(advanced[n]) && !therapy(advanced[n]))
+        .map(n => ({index:n,point:point(advanced[n]),same:equal(row,advanced[n])}));
+      const sourcePoint = point(row);
+      items.push({source:sourcePoint,candidates,protected:therapy(row) || !sourcePoint});
+    }
+    return items;
+  }
+  function pending(payload) {
+    if (!arguments.length) {
+      if (!v.VildaGrowthMode?.pro()) return false;
+      const selected = v.sessionStorage?.getItem('vildaCurrentPatientId');
+      if (selected && v.VildaHomeEncounter?.growthReviewPending?.(selected)) return true;
+      return v.VildaPersistence?.readMainSession?.()?.growthHistoryReviewRequired === true;
+    }
+    return payload?.growthHistoryReviewRequired === true || review(payload).length > 0;
+  }
+  function clinical(payload) {
+    const result = project(payload);
+    if (payload === result || !pending(payload)) return result;
+    return {...result,growthHistoryReviewRequired:true};
+  }
+  function resolve(payload,choices) {
+    const items = review(payload);
+    const fail = () => { throw Object.assign(new Error('Sprawdź ponownie wszystkie wcześniejsze pomiary.'),{code:'GROWTH_REVIEW_REQUIRED'}); };
+    if (!items.length || !Array.isArray(choices) || choices.length !== items.length) fail();
+    const next = {...project(payload)};
+    delete next.growthHistoryReviewRequired;
+    const before = history(next);
+    if (before != null && !Array.isArray(before)) fail();
+    const rows = [...(before || [])], targets = new Set();
+    const newId = () => 'm-review-' + Array.from(v.crypto.getRandomValues(new Uint8Array(16)),
+      byte => byte.toString(16).padStart(2,'0')).join('');
+    items.forEach((item,index) => {
+      const choice = choices[index];
+      if (!record(choice)) fail();
+      const {action,target} = choice;
+      if (action === 'archive') return;
+      if (item.protected) fail();
+      if (action === 'one' || action === 'keep') {
+        const selected = item.candidates.find(c => target === c.index);
+        if (!selected || (action === 'one' && !selected.same) || targets.has(target)) fail();
+        targets.add(target);
+        if (!id(rows[target])) rows[target] = {...rows[target],uid:newId()};
+      } else if (action === 'both' || action === 'import') {
+        if (action === 'both' && !item.candidates.length) fail();
+        rows.push({...item.source,uid:newId()});
+      } else fail();
+    });
+    if (rows.length) {
+      const uids = new Set();
+      for (let k=0;k<rows.length;k++) {
+        const row = rows[k];
+        if (!safe(row) || therapy(row)) continue;
+        if (!id(row)) rows[k] = {...row,uid:newId()};
+        if (uids.has(rows[k].uid)) fail();
+        uids.add(rows[k].uid);
+      }
+      next.advanced = {...next.advanced,data:{...next.advanced?.data,measurements:rows}};
+    }
+    return next;
+  }
+  return Object.freeze({project,clean,hasLegacy:payload => !clean(payload),clinical,review,pending,resolve});
+})();

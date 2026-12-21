@@ -63,7 +63,7 @@ describe('vilda_pola_tozsamosci.js — reguła blokady', () => {
     expect(pola.sex.disabled).toBe(true);
     // Kopie nazwy w kartach — po zapisie zostawały wolne z tym samym nazwiskiem (przegląd 2026-09-15).
     expect(pola.advName.readOnly).toBe(true);
-    expect(pola.basicGrowthName.readOnly).toBe(true);
+    expect(pola.basicGrowthName.readOnly).toBe(false);
     expect(pola.lastName.klasy.has(M.KLASA)).toBe(true);
     expect(pola.sex.klasy.has(M.KLASA)).toBe(true);
     expect(pola.tozsamoscNote.hidden).toBe(false);

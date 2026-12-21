@@ -70,12 +70,12 @@ async function model(page, s) { // + s.tanner (1–5 albo null)
 }
 
 const KOWD = { age: 12, months: 0, sex: 'M', w: 34, hc: 15, historia: [{ age: 3, months: 0, hc: 50, w: 14 }, { age: 8, months: 0, hc: 45, w: 25 }, { age: 11, months: 0, hc: 25, w: 31 }] };
-// baner renderuje karta podstawowa (basicGrowthResults) i zaawansowana (advResults) — obie z buildCardAlertsHtml;
+// Baner oceniamy na karcie zaawansowanej niezależnie od wersji Free.
 // w teście sekcje wyników bywają zwinięte, więc sprawdzamy treść wyrenderowanego DOM, nie widoczność.
 const jeden = (r) => {
   expect(r.banery.length, JSON.stringify(r.banery)).toBeGreaterThan(0);
-  for (const b of r.banery) expect(['basicGrowthResults', 'advResults']).toContain(b.gdzie);
-  expect(new Set(r.banery.map((b) => b.tekst)).size, 'obie karty mówią to samo').toBe(1);
+  for (const b of r.banery) expect(b.gdzie).toBe('advResults');
+  expect(new Set(r.banery.map((b) => b.tekst)).size, 'baner jest jednoznaczny').toBe(1);
   return r.banery[0];
 };
 

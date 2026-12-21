@@ -17,10 +17,12 @@ async function otworzPomiar(page, pro, {wiekLat, wzrost, hLat, hWzrost}) {
     name: 'Fikcyjna Anna',
     user: {firstName: 'Anna', lastName: 'Fikcyjna', sex: 'F', age: wiekLat, ageMonths: 0, height: wzrost, weight: 30},
     zscore: {resultsMode: pro, dataSource: 'OLAF'},
-    advanced: {data: {measurements: [pomiar]}},
-    growthBasic: {data: {measurements: [pomiar]}},
+    [pro ? 'advanced' : 'growthBasic']: {data: {measurements: [pomiar]}},
   });
   await loadPatient(page, id, 'restore');
+  expect(await page.evaluate(() => window.VildaGrowthMode.pro())).toBe(pro);
+  await expect(page.locator('#basicGrowthMeasurements')).toHaveCount(pro ? 0 : 1);
+  if (pro) expect(await page.evaluate(() => Object.hasOwn(window.collectUserData(), 'growthBasic'))).toBe(false);
 }
 
 // Każda karta korzysta z własnego zapisu tych samych pomiarów i faktycznych

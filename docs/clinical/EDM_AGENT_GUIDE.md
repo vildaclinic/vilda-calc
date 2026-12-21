@@ -211,6 +211,60 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     przed scaleniem. Najpierw potwierdź nową wersję dla tego samego konta i sesji.
     Przerwij pobieranie przy niezgodności danych lub zmianie konta. Nie powtarzaj
     zapisu ani scalania.
+32. **Siatka wzrostu przy zapisie (2026-12-17).** Gdy wybrane źródło różni się
+    od źródła w rozpoznanym zapisie wejść obliczenia, odśwież wynik w formularzu
+    tej samej osoby i wizyty. Jeżeli nie można potwierdzić zgodności, wstrzymaj
+    zapis. Nie utożsamiaj źródła wybranego z siatką zastępczą dla danego wieku.
+    Przy pierwszym zapisie nowej wizyty sprawdź też, czy ochrona historii nie
+    podmieniła bieżących obliczeń na obliczenia dla innej siatki lub pomiaru.
+    Odczyt dawnej wizyty nie zmienia jej treści ani wersji w sejfie.
+
+33. **Pomiary historyczne w PRO (decyzja właściciela z 2026-12-17).**
+    Podstawowe obliczenia wzrostowe są dostępne wyłącznie w Free. Formularz,
+    zapisy i obliczenia PRO korzystają z własnej historii pomiarów. Wariant
+    z ikoną kalendarza przy wieku pozwala podać opcjonalny dzień badania.
+    Trwały identyfikator pomiaru działa też bez daty. Poprawne wpisy, w tym
+    rozpoznane kopie techniczne, nie wymagają potwierdzania przez lekarza.
+    Reguły identyfikacji opisuje P-PRO-HISTORY w ALGORITHMS.md. Dawne zapisy o niepewnym
+    powiązaniu wymagają decyzji w otwartej wizycie. Przechowuj zaszyfrowany
+    oryginał i zapis decyzji razem z wersją, identyfikatorem konta i czasem
+    systemowym. Porównanie ani odroczenie decyzji nie zmieniają kartoteki.
+    Zakres tej ochrony obejmuje przejście ze starszego formatu historii.
+    Pozostałe ograniczenia R-04, R-06 i R-14 mają nadal zastosowanie.
+
+34. **Porównanie i tempo wzrastania (18.12.2026).** Wybór wcześniejszego
+    pomiaru w PRO jest lokalnym stanem widoku. Nie zapisuj go w kartotece,
+    kopii, synchronizacji ani jako korekty. Po zmianie osoby lub wizyty
+    usuń wybór, po zmianie źródła ponownie sprawdź tożsamość obu pomiarów.
+    Oddziel dzień badania od daty wizyty i czasu systemowego. Przenoś
+    potwierdzony dzień i identyfikator przy jawnym wykorzystaniu pomiaru
+    do leczenia GH. Sam wiek i zgodność wartości nie potwierdzają wspólnej
+    tożsamości. Nie dopisuj dnia do dawnych obserwacji na podstawie wieku.
+    Pochodne wyniki i nowe wydruki mogą zmienić się po korekcie dnia.
+    Zachowaj oryginalne dokumenty. Reguły określa P-TEMPO-DATY w ALGORITHMS.md.
+
+35. **Przypięcie wyniku a zamknięcie badania (17.12.2026).** Właściciel zaakceptował
+    automatyczne zaznaczenie zamknięcia tylko przy rozpoznanym badaniu zgodnym
+    z zapisywanym wynikiem. W innych przypadkach zamknięcie wymaga wyboru lekarza.
+    Zmiana tytułu, badania lub terminu po wyświetleniu wpisu wymaga ponownego
+    sprawdzenia. Sam wynik zachowuje własny zapis.
+
+36. **Raport po wizycie (19.12.2026).** Właściciel zaakceptował przywrócenie
+    w nagłówku informacji o zmianie pozycji wzrostu na siatce w obu kierunkach
+    według dotychczasowych reguł T2 i T3. Ponowne wygenerowanie raportu może
+    zmienić jego treść. Zachowaj wcześniejsze dokumenty i zapisane pomiary.
+
+37. **Sesja w panelach (19.12.2026).** Właściciel zaakceptował objęcie
+    wylogowaniem również paneli, które jeszcze się otwierają. Zakończenie
+    poprzedniego logowania ma pozostawić bieżące konto i jego stan roboczy
+    bez zmian. Zachowaj zasady bezczynności, historię pacjentów i treść EDM.
+
+38. **Wspólny pomiar PRO (20.12.2026).** Właściciel zaakceptował korektę
+    w obu kierunkach między „Wzrastaniem” i „Szacowanym spożyciem energii”.
+    Aktualizuj lub usuwaj razem tylko potwierdzone kopie z tej samej wizyty.
+    Zachowaj dzień oraz pochodzenie obserwacji. Rozbieżne dane tego samego
+    pomiaru wymagają sprawdzenia przed zapisem. Nie łącz niezależnych wpisów
+    na podstawie ich wartości. Nadal obowiązują pkt 33 i P-PRO-HISTORY.
 
 ## 3. Reguły do brania pod uwagę
 

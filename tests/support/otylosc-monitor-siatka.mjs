@@ -682,6 +682,16 @@ async function wejdzZPro(page) {
   await page.addInitScript(() => {
     // Tylko główna ramka: ramka z zapiszZRamki ma zapisać w storage wyłącznie listę punktów.
     if (window !== window.top) return;
+    // The scenario opens an existing PRO session. Establish the plan before
+    // restoring its draft, including the first load after registration.
+    const activate = () => {
+      if (!window.VildaVault?.isUnlocked() || !window.VildaProAccess) return;
+      window.useFictionalPlan(window.VildaProAccess);
+      window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
+    };
+    document.addEventListener('DOMContentLoaded', activate, { once: true });
+    document.addEventListener('vilda:session-changed', activate);
+    document.addEventListener('vilda:auth-boot-settled', activate, { once: true });
     try {
       window.localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
       // Fikcyjny numer z poprawną cyfrą kontrolną — jak PWZ lekarza zapisany po jego przyjęciu.
@@ -689,16 +699,22 @@ async function wejdzZPro(page) {
     } catch (_) { /* brak storage */ }
   });
   await page.goto(ADRES, { waitUntil: 'load' });
-  await czekaj(page, 'VildaVault', () => Boolean(window.VildaVault));
-  await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
+  await czekaj(page, 'VildaVault i VildaProAccess', () => Boolean(window.VildaVault && window.VildaProAccess));
+  await page.evaluate(async (pw) => {
+    await window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 });
+    // Plan musi należeć do nowego konta już przed przeładowaniem. W przeciwnym
+    // razie szybki start sejfu otworzy formularz Free przed DOMContentLoaded.
+    const access = window.useFictionalPlan(window.VildaProAccess);
+    access.setPlan('pro', '2099-12-31T23:59:59.000Z');
+    if (!access.hasAccess()) throw new Error('Brak fikcyjnego planu PRO po rejestracji');
+  }, HASLO);
   await page.reload({ waitUntil: 'load' });
   await czekaj(page, 'odblokowany sejf i VildaProAccess po przeładowaniu', () => Boolean(window.VildaVault)
     && window.VildaVault.isUnlocked() && Boolean(window.VildaProAccess));
   await czekajNaMonitor(page);
   await czekaj(page, 'zdjęcie blokady logowania (vilda-auth-locked)', () => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekaj(page, 'potwierdzony plan PRO', () => window.VildaGrowthMode.pro());
   await page.evaluate(() => {
-    window.VildaProAccess.hasAccess = () => true;
-    document.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro' } }));
     const tryb = document.getElementById('resultsModeToggle');
     if (tryb && !tryb.checked) { tryb.checked = true; tryb.dispatchEvent(new Event('change', { bubbles: true })); }
   });
@@ -707,6 +723,19 @@ async function wejdzZPro(page) {
   if (await potwierdzam.isVisible()) await potwierdzam.click();
   const bezAnalityki = page.getByRole('button', { name: 'Nie zgadzam się', exact: true });
   if (await bezAnalityki.isVisible()) await bezAnalityki.click();
+}
+
+// Strażnik wczytania odrzuca kliknięcie także przy pierwszym pacjencie, gdy
+// wciąż trwa odtwarzanie formularza. Sygnałem gotowości jest stan aplikacji,
+// niezależnie od czasu, jaki zajęło wyświetlenie Karty.
+async function wczytajZKarty(page, id) {
+  await page.evaluate((pid) => window.VildaAuthUI.showPatientCard(pid, (rekord) => { if (rekord) window.applyLoadedData(rekord); }, null), id);
+  await page.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
+  await czekaj(page, 'gotowość do wczytania z Karty', () => window.VildaGrowthMode.pro()
+    && window.VildaSaveStatusIndicator?.getCurrentDecision?.().ready === true
+    && !window.VildaDobAge?.restorePending?.() && !window.VildaPersistence.isAutosaveSuppressed()
+    && !window.VildaDataImportExport.isMainSessionRestorePending(), null, { polling: 100 });
+  await page.getByRole('button', { name: 'Wczytaj tego pacjenta' }).click();
 }
 
 // Zapisany pacjent z punktami w migawce wizyty, wpisy od pacjenta w dzienniku, „Wczytaj tego pacjenta” → „Odtwórz zapis”
@@ -745,8 +774,7 @@ async function otworzDziennik(page, p) {
   }, { pts: p.punkty, plec: p.plecZapisu || p.plec, odPacjenta: p.odPacjenta, konflikt: p.konflikt, pomiar: p.pomiar, starsza: p.starszaWizyta || null });
   if (p.poprzedni) await wczytajPoprzedniego(page, p.poprzedni);
   await obserwuj(page);
-  await page.evaluate((id) => window.VildaAuthUI.showPatientCard(id, (rekord) => { if (rekord) window.applyLoadedData(rekord); }, null), pid);
-  await page.getByRole('button', { name: 'Wczytaj tego pacjenta' }).click();
+  await wczytajZKarty(page, pid);
   // „Co chcesz zrobić?”: „Odtwórz zapis” albo „Nowy pomiar” — w obu listę punktów z zapisu ostatniej wizyty ustawia
   // applyLoadedData (zapasowy odczyt monitora, O, nie ma tu czego uzupełniać).
   await page.locator(p.wybor === 'nowy' ? '#vildaLcmNew' : '#vildaLcmRestore').click();
@@ -769,8 +797,7 @@ async function wczytajPoprzedniego(page, poprzedni) {
   const id = await page.evaluate(async ({ pts, plec }) => (await window.VildaVault.savePatient({ name: 'Testowa Poprzednia',
     user: { lastName: 'Testowa', firstName: 'Poprzednia', sex: plec, age: 13, ageMonths: 6, height: 162.9, weight: 75.2, dobISO: '2013-04-11' },
     obesityTherapyPoints: pts }, { dedup: false })).patientId, { pts: poprzedni.punkty, plec: poprzedni.plec });
-  await page.evaluate((pid) => window.VildaAuthUI.showPatientCard(pid, (rekord) => { if (rekord) window.applyLoadedData(rekord); }, null), id);
-  await page.getByRole('button', { name: 'Wczytaj tego pacjenta' }).click();
+  await wczytajZKarty(page, id);
   await page.locator('#vildaLcmRestore').click();
   await page.waitForSelector('#vildaLoadChoiceModal', { state: 'detached', timeout: 10000 }).catch(() => {});
   await czekaj(page, 'wczytanie poprzedniego pacjenta (_vildaCurrentPatientId)', (pid) => window._vildaCurrentPatientId === pid, id);
@@ -1046,7 +1073,7 @@ export async function wykonaj(page, p, stan = {}) {
 // trasy (kontrola dodatnia), `dosc(id, wynik)` kończy wcześniej (próba mutacyjna). Siatka zajmuje do `rownolegle`
 // rdzeni: w odłamku CI dzieli je z pozostałymi workerami Playwrighta, a czas z tabeli czasów E2E (suma czasów testów)
 // tego obciążenia nie oddaje.
-export async function wykonajWszystkie(browser, przypadki, { rownolegle = 4, przygotuj = null, dosc = null } = {}) {
+export async function wykonajWszystkie(browser, przypadki, { rownolegle = 4, przygotuj = null, dosc = null, przygotujPro } = {}) {
   const wyniki = new Map(), czasy = {}, bledy = [];
   let nastepny = 0, koniec = false, przerwano = false;
   async function pracownik() {
@@ -1058,6 +1085,9 @@ export async function wykonajWszystkie(browser, przypadki, { rownolegle = 4, prz
       const stan = { etap: 'kontekst' };
       let zegar = null;
       try {
+        // Konfigurację fikcyjnego konta dostarcza scenariusz przeglądarkowy.
+        // Planer odłamków wczytuje ten moduł w Node bez zależności od testów.
+        if (p.karta || p.tryb === 'dziennik') await przygotujPro(context);
         if (przygotuj) await przygotuj(context, p);
         const page = await context.newPage();
         page.on('pageerror', (e) => bledyStrony.push(String(e && e.message)));

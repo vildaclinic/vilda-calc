@@ -24,27 +24,29 @@
 //     panelu już odblokowany) — przeładowanie panelu (raz).
 //   - Przywrócenie, które kończy się odrzuceniem — przeładowanie raz (sygnał czekający w trakcie nie uruchamia drugiej
 //     próby); stan „przywracanie w toku” wyczyszczony: kolejny sygnał powłoki zaczyna nowe przywrócenie.
-//   - ZNANE OGRANICZENIE (FS2): wylogowanie w powłoce w trakcie przywracania w panelu, zanim panel zaimportuje klucz.
-//     Sygnały wylogowania zastają panel [bez klucza, zablokowany] — FS tylko powiadamia. Przywrócenie odczytało zapis
-//     sesji przed wylogowaniem i kończy się odblokowaniem; na końcu zapisuje sesję ponownie (Ae() w tryRestoreSession)
-//     we wspólnym sessionStorage, więc ponowne sprawdzenie stanu po przywróceniu widzi [klucz, odblokowany] i kończy się
-//     samym powiadomieniem — panel zostaje odblokowany bez przeładowania, a zapis sesji wylogowanej powłoki wraca.
-//     Przypadek przypina obecne zachowanie; po poprawce (np. sejf sprawdza zapis sesji przed jego ponownym zapisem)
-//     oczekiwanie ma się zmienić na przeładowanie panelu i brak zapisu sesji.
+//   - Wylogowanie w powłoce przed importem klucza anuluje próbę bez odblokowania. Także po imporcie próba
+//     nie może już zgłosić onUnlock, zapisać poprzedniej sesji ani usunąć nowszej. Dotyczy też startu konta
+//     bez sygnału FS. Przedłużenie aktywnej sesji nadal pozwala na przywrócenie.
 //
 // PRZYPADKI (FS1–FS3)
 //   FS1      jedno logowanie, oba sygnały w trakcie przywracania (import klucza w panelu wstrzymany).
 //   FS1b     jedno logowanie bez wstrzymania: ping po zegarze 150 ms, BroadcastChannel i storage w kolejnych zadaniach.
-//   FS2      znane ograniczenie: wylogowanie w powłoce w trakcie przywracania (obecne zachowanie).
+//   FS2      wylogowanie w powłoce podczas importu klucza, bez choćby chwilowego odblokowania panelu.
 //   FS2b     wylogowanie w powłoce po przywróceniu — przeładowanie panelu.
 //   FS2c     wylogowanie w powłoce w trakcie przywracania, po imporcie klucza (odszyfrowanie wstrzymane) — przeładowanie.
+//   FS2d     ponowne logowanie tego samego lub innego użytkownika przed zakończeniem poprzedniej próby.
+//   FS2e     błąd importu po zmianie konta nie usuwa nowego logowania.
+//   FS2f     odświeżenie ważności sesji w powłoce podczas importu w panelu.
+//   FS2g–FS2i  odświeżenie przez spóźniony panel, wcześniejsza sesja v2 i zmiana ważności podczas importu.
+//   FS2j–FS2k  zmiana trybu jednorazowego i sygnał kolejnego logowania przy trwającym odszyfrowaniu.
 //   FS3      przywrócenie odrzucone (błąd importu klucza w prawdziwym sejfie), sygnał czekający w trakcie; potem nowy sygnał.
 //   FSB1–FSB4  przywrócenie czeka na start modułu konta panelu (opis przy drugim bloku describe): start przywraca sam
 //            (FSB1), skrypt modułu jeszcze się nie wykonał (FSB2), start się nie kończy — 5 s (FSB3), skrypt się nie
 //            wykonał albo go nie ma na stronie (FSB4).
-// Na vilda_frame_sync.js sprzed poprawki (origin/audyt 3aea9273) czerwone są FS1, FS1b, FS2, FS3 i FSB1–FSB4 (dwa
-// tryRestoreSession, dwa onUnlock 'restore' w FS1 i FS1b); FS2b i FS2c — zielone strażniki zachowania, które poprawka
-// zachowuje. Na pierwszej wersji poprawki (jedno przywrócenie naraz, bez czekania na start modułu konta) czerwone są FSB1–FSB4.
+//   FSB5–FSB7  dynamiczne ładowanie przed dołączeniem skryptu konta, wylogowanie i błąd pobierania.
+//   FSB8–FSB9  jawne ponowienie po błędzie własnego skryptu mostka i ochrona zastanego znacznika.
+// Historycznie samo połączenie sygnałów (bez czekania na start modułu konta) nie wystarczało w FSB1–FSB4.
+// FS2 i FS2c wymagają też potwierdzenia aktualnej sesji w sejfie przed powiadomieniem o odblokowaniu.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SKRYPTY_PUNKTU, drugieOkno, oknoMagazynu, przechwycZadaniaWTle } from '../support/okno-magazynu.mjs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
@@ -110,8 +112,8 @@ function dokumentPanelu({ stan = 'interactive', skryptKonta = true } = {}) {
 }
 // P — powłoka z kontem A, zablokowana; U — panel (ramka tej samej karty: wspólny sessionStorage), zablokowany.
 // Opcje: dokument (dokument panelu przed załadowaniem FS), konto (VildaAuthUI panelu przed załadowaniem FS).
-async function powlokaIPanel({ dokument, konto } = {}) {
-  const P = await oknoMagazynu({ skrypty: SKRYPTY_PUNKTU, konta: 'A', bramka: false, localStorage: 'osobny', zaloguj: null });
+async function powlokaIPanel({ dokument, konto, konta = 'A' } = {}) {
+  const P = await oknoMagazynu({ skrypty: SKRYPTY_PUNKTU, konta, bramka: false, localStorage: 'osobny', zaloguj: null });
   OKNA.push(P);
   const U = await drugieOkno(P, { bramka: false, localStorage: 'osobny', sesja: P.win.sessionStorage, zaloguj: null });
   OKNA.push(U);
@@ -138,6 +140,13 @@ async function powlokaIPanel({ dokument, konto } = {}) {
     reload: U.przeladowania(), panel: U.v.isUnlocked(),
   });
   return { P, U, sU, odczyty, odbl, proby, stan, koniecPrzywrocen };
+}
+// Wspólny sessionStorage zapisuje wszystkie operacje w dzienniku powłoki, również wykonywane przez panel.
+// Porównujemy operacje i tożsamość bez wypisywania kluczy sesji do logu, nawet przy błędzie asercji.
+function zmianySesjiOd(u, poczatek) {
+  return u.P.dziennik.slice(poczatek)
+    .filter(x => x.magazyn === 'sessionStorage' && (x.klucz === SESJA || x.op === 'clear'))
+    .map(x => x.op);
 }
 // Ping FS powłoki po zmianie sesji: zegar 150 ms (zlecony przez onUnlock 'login' albo onLock) odpalony przez test;
 // komunikat BroadcastChannel obsłużony w panelu. Zapis 'vilda-auth-ping-v1' czeka w kolejce rozsyłania powłoki
@@ -195,7 +204,7 @@ describe('vilda_frame_sync.js (prawdziwy plik): jedno przywrócenie sesji w pane
     expect({ proby, odbl, reload, panel }).toEqual({ proby: 1, odbl: ['restore'], reload: 0, panel: true });
   }, 30_000);
 
-  it('FS2 (znane ograniczenie): wylogowanie w powłoce w trakcie przywracania w panelu — jedno przywrócenie i ponowne sprawdzenie po nim, ale przywrócenie zapisuje sesję ponownie: panel odblokowany bez przeładowania, zapis sesji wraca', async () => {
+  it('FS2: wylogowanie podczas importu klucza nie odblokowuje panelu i nie odtwarza zapisu sesji', async () => {
     const u = await powlokaIPanel();
     const h = wstrzymajKrypto(u.U, { metoda: 'importKey' });
     await zalogujPowloke(u);
@@ -203,24 +212,22 @@ describe('vilda_frame_sync.js (prawdziwy plik): jedno przywrócenie sesji w pane
     await storagePowloki(u);
     await u.P.spokoj();
     u.P.zablokuj('manual');
-    expect(u.P.win.sessionStorage.getItem(SESJA), 'zapis sesji po wylogowaniu powłoki').toBeNull();
+    expect(u.P.win.sessionStorage.getItem(SESJA) === null).toBe(true);
+    const poWylogowaniu = u.P.dziennik.length;
     await pingPowloki(u);
     await storagePowloki(u);
-    const wTrakcie = u.stan();
+    expect(u.stan()).toEqual({ proby: 1, odbl: [], powiadomienia: 2, reload: 0, panel: false });
     h.zwolnij();
-    await u.koniecPrzywrocen();
+    expect(await u.koniecPrzywrocen()).toEqual([{ status: 'fulfilled', value: false }]);
     await u.U.cisza();
     await u.P.cisza();
-    // Logowanie: BroadcastChannel (przywrócenie), storage (czeka); wylogowanie: BroadcastChannel i storage przy
-    // zablokowanym panelu [brak klucza, zablokowany] — tylko powiadomienia; po przywróceniu [klucz, odblokowany].
-    expect({
-      wTrakcie, odczyty: u.odczyty,
-      po: { ...u.stan(), powloka: u.P.v.isUnlocked(), zapisSesji: Boolean(u.P.win.sessionStorage.getItem(SESJA)) },
-    }).toEqual({
-      wTrakcie: { proby: 1, odbl: [], powiadomienia: 2, reload: 0, panel: false },
-      odczyty: [[true, false], [true, false], [false, false], [false, false], [true, true]],
-      po: { proby: 1, odbl: ['restore'], powiadomienia: 3, reload: 0, panel: true, powloka: false, zapisSesji: true },
-    });
+    expect(u.stan()).toEqual({ proby: 1, odbl: [], powiadomienia: 3, reload: 0, panel: false });
+    expect(u.odczyty).toEqual([[true, false], [true, false], [false, false], [false, false], [false, false]]);
+    expect(u.U.krypto.log.some(x => x.sesja === 'A'), 'żadnej operacji odblokowanego konta A').toBe(false);
+    expect(u.U.v.getCurrentUser()).toBeNull();
+    expect(u.P.v.isUnlocked()).toBe(false);
+    expect(zmianySesjiOd(u, poWylogowaniu)).not.toContain('set');
+    expect(u.P.win.sessionStorage.getItem(SESJA) === null).toBe(true);
   }, 30_000);
 
   it('FS2b: wylogowanie w powłoce po przywróceniu sesji w panelu — przeładowanie panelu raz', async () => {
@@ -247,19 +254,162 @@ describe('vilda_frame_sync.js (prawdziwy plik): jedno przywrócenie sesji w pane
     await doczekaj(h.osiagnieta, 'odszyfrowanie po imporcie klucza w panelu U');
     expect(u.U.v.isUnlocked(), 'sejf panelu U odblokowany przed końcem przywrócenia').toBe(true);
     await storagePowloki(u);
+    expect(u.stan().powiadomienia, 'panel nie ogłasza częściowo przywróconej sesji').toBe(0);
     await u.P.spokoj();
     u.P.zablokuj('manual');
+    const poWylogowaniu = u.P.dziennik.length;
     await pingPowloki(u);
     await storagePowloki(u);
-    const wTrakcie = u.stan();
+    expect(u.stan().reload).toBe(1);
+    // Uprząż liczy reload, ale nie niszczy dokumentu. Opóźniona próba musi sama wycofać stan panelu.
+    h.zwolnij();
+    expect(await u.koniecPrzywrocen()).toEqual([{ status: 'fulfilled', value: false }]);
+    await u.U.cisza();
+    await u.P.cisza();
+    expect(u.stan()).toEqual({ proby: 1, odbl: [], powiadomienia: 1, reload: 1, panel: false });
+    expect(u.U.v.getCurrentUser()).toBeNull();
+    expect(zmianySesjiOd(u, poWylogowaniu)).not.toContain('set');
+    expect(u.P.win.sessionStorage.getItem(SESJA) === null).toBe(true);
+  }, 30_000);
+
+  // Jak przy starcie modułu konta. Próba w panelu zaczyna się przed pingiem, a nowa sesja powłoki
+  // powstaje zanim panel pozna zmianę. Pierwszy ping wysyłamy dopiero po dokończeniu starej próby.
+  for (const [kto, metoda, blad] of [
+    ['A', 'importKey', false], ['B', 'importKey', false],
+    ['A', 'decrypt', false], ['B', 'decrypt', false],
+    ['B', 'importKey', true],
+  ]) {
+    const opis = blad ? 'FS2e: błąd importu' : 'FS2d: opóźnione przywrócenie';
+    it(`${opis} (${metoda}) po przejściu A → ${kto} nie dotyka nowej sesji i nie zgłasza odblokowania`, async () => {
+      const u = await powlokaIPanel({ konta: 'AB' });
+      await doczekaj(u.P.v.unlockUser(u.P.A.userId, u.P.A.haslo), 'pierwsze logowanie A');
+      if (blad) u.U.krypto.blad({ metoda }, { komunikat: 'Fikcyjny błąd poprzedniej próby.' });
+      const h = wstrzymajKrypto(u.U, { metoda });
+      const staraProba = u.U.win.VildaVault.tryRestoreSession();
+      await doczekaj(h.osiagnieta, 'wstrzymanie starej próby');
+      u.P.zablokuj('manual');
+      const noweKonto = u.P[kto];
+      await doczekaj(u.P.v.unlockUser(noweKonto.userId, noweKonto.haslo), 'nowe logowanie w powłoce');
+      const nowaSesja = u.P.win.sessionStorage.getItem(SESJA);
+      expect(JSON.parse(nowaSesja)?.userId).toBe(noweKonto.userId);
+      const poLogowaniu = u.P.dziennik.length;
+      h.zwolnij();
+      expect(await doczekaj(staraProba, 'anulowanie starej próby')).toBe(false);
+      await u.U.cisza();
+      expect(u.stan()).toMatchObject({ odbl: [], panel: false });
+      expect(u.U.v.getCurrentUser()).toBeNull();
+      expect(u.P.sesja()).toBe(kto);
+      expect(zmianySesjiOd(u, poLogowaniu)).toEqual([]);
+      expect(u.P.win.sessionStorage.getItem(SESJA) === nowaSesja).toBe(true);
+      await pingPowloki(u);
+      await storagePowloki(u);
+      await u.koniecPrzywrocen();
+      await u.U.cisza();
+      expect(u.stan()).toMatchObject({ proby: 2, odbl: ['restore'], panel: true });
+      expect(u.U.sesja()).toBe(kto);
+    }, 30_000);
+  }
+
+  it('FS2f: odświeżenie ważności bieżącej sesji nie przerywa przywracania w panelu', async () => {
+    const u = await powlokaIPanel();
+    const h = wstrzymajKrypto(u.U, { metoda: 'importKey' });
+    await zalogujPowloke(u);
+    await doczekaj(h.osiagnieta, 'import klucza w panelu U');
+    const przed = u.P.win.sessionStorage.getItem(SESJA);
+    u.P.v.setIdleConfigProvider(() => 123456);
+    expect(u.P.v.refreshPersistedSession(true)).toBe(true);
+    expect(u.P.win.sessionStorage.getItem(SESJA) !== przed, 'zmieniła się ważność zapisu').toBe(true);
+    h.zwolnij();
+    expect(await u.koniecPrzywrocen()).toEqual([{ status: 'fulfilled', value: true }]);
+    await u.U.cisza();
+    expect(u.stan()).toMatchObject({ proby: 1, odbl: ['restore'], panel: true, reload: 0 });
+    expect(u.U.sesja()).toBe('A');
+  }, 30_000);
+
+  it('FS2g: odświeżenie przez spóźniony panel nie odnawia zamkniętego ani nie zastępuje nowego logowania', async () => {
+    const u = await powlokaIPanel({ konta: 'AB' });
+    await zalogujPowloke(u);
+    await u.koniecPrzywrocen();
+    await u.U.cisza();
+    expect(u.U.sesja()).toBe('A');
+    u.P.zablokuj('manual');
+    expect(u.U.v.refreshPersistedSession(true)).toBe(false);
+    expect(u.P.win.sessionStorage.getItem(SESJA) === null).toBe(true);
+    for (const konto of [u.P.A, u.P.B]) {
+      await u.P.v.unlockUser(konto.userId, konto.haslo);
+      const zapis = u.P.win.sessionStorage.getItem(SESJA);
+      expect(JSON.parse(zapis).userId).toBe(konto.userId);
+      expect(u.U.v.refreshPersistedSession(true)).toBe(false);
+      expect(u.P.win.sessionStorage.getItem(SESJA) === zapis).toBe(true);
+      u.P.zablokuj('manual');
+    }
+  }, 30_000);
+
+  it('FS2h: starsza sesja v2 bez oznaczenia logowania nadal działa w panelach', async () => {
+    const u = await powlokaIPanel();
+    await u.P.v.unlockUser(u.P.A.userId, u.P.A.haslo);
+    const zapis = JSON.parse(u.P.win.sessionStorage.getItem(SESJA));
+    delete zapis.loginId;
+    u.P.win.sessionStorage.setItem(SESJA, JSON.stringify(zapis));
+    expect(await u.U.v.tryRestoreSession()).toBe(true);
+    expect(u.U.v.refreshPersistedSession(true)).toBe(true);
+    expect(JSON.parse(u.P.win.sessionStorage.getItem(SESJA)).loginId).toBeUndefined();
+    expect(u.U.sesja()).toBe('A');
+  }, 30_000);
+
+  it('FS2i: sesja wygasła podczas przywracania — panel nie przedłuża jej ważności', async () => {
+    const u = await powlokaIPanel();
+    const h = wstrzymajKrypto(u.U, { metoda: 'importKey' });
+    await zalogujPowloke(u);
+    await doczekaj(h.osiagnieta, 'import w panelu U');
+    const storage = u.P.win.sessionStorage;
+    const zapis = JSON.parse(storage.getItem(SESJA));
+    zapis.expiresAtISO = new Date(Date.now() - 1000).toISOString();
+    storage.setItem(SESJA, JSON.stringify(zapis));
+    const poTerminie = u.P.dziennik.length;
+    h.zwolnij();
+    expect(await u.koniecPrzywrocen()).toEqual([{ status: 'fulfilled', value: false }]);
+    expect(u.stan()).toMatchObject({ panel: false, odbl: [] });
+    expect(zmianySesjiOd(u, poTerminie)).not.toContain('set');
+  }, 30_000);
+
+  it('FS2j: przerwane przywrócenie jednorazowe nie zmienia trybu kolejnego konta', async () => {
+    const u = await powlokaIPanel({ konta: 'AB' });
+    const flaga = 'vilda-ephemeral-session-v1';
+    await u.P.v.unlockUser(u.P.A.userId, u.P.A.haslo);
+    u.P.win.sessionStorage.setItem(flaga, '1');
+    const h = wstrzymajKrypto(u.U, { metoda: 'importKey' });
+    const poprzednia = u.U.v.tryRestoreSession();
+    await doczekaj(h.osiagnieta, 'import w panelu jednorazowym');
+    u.P.zablokuj('manual');
+    u.P.win.sessionStorage.removeItem(flaga);
+    await u.P.v.unlockUser(u.P.B.userId, u.P.B.haslo);
+    h.zwolnij();
+    expect(await poprzednia).toBe(false);
+    expect(u.U.v.isEphemeralMode()).toBe(false);
+    expect(await u.U.v.tryRestoreSession()).toBe(true);
+    expect(u.U.sesja()).toBe('B');
+    expect(u.P.sesja()).toBe('B');
+  }, 30_000);
+
+  it('FS2k: sygnał nowego logowania podczas odszyfrowywania obsługuje tylko nową sesję', async () => {
+    const u = await powlokaIPanel({ konta: 'AB' });
+    const h = wstrzymajKrypto(u.U, { metoda: 'decrypt' });
+    await zalogujPowloke(u);
+    await doczekaj(h.osiagnieta, 'odszyfrowanie w panelu');
+    u.P.zablokuj('manual');
+    await u.P.v.unlockUser(u.P.B.userId, u.P.B.haslo);
+    await storagePowloki(u);
+    expect(u.stan().powiadomienia).toBe(0);
     h.zwolnij();
     await u.koniecPrzywrocen();
     await u.U.cisza();
-    await u.P.cisza();
-    expect({ wTrakcie: wTrakcie.reload, po: u.stan() }).toEqual({
-      wTrakcie: 1,
-      po: { proby: 1, odbl: ['restore'], powiadomienia: 2, reload: 1, panel: true },
-    });
+    expect(await u.koniecPrzywrocen()).toEqual([
+      { status: 'fulfilled', value: false }, { status: 'fulfilled', value: true },
+    ]);
+    expect(u.stan()).toMatchObject({ proby: 2, odbl: ['restore'], panel: true });
+    expect(u.U.sesja()).toBe('B');
+    expect(u.P.sesja()).toBe('B');
   }, 30_000);
 
   it('FS3: przywrócenie odrzucone (błąd importu klucza w sejfie panelu), sygnał storage czeka w trakcie — przeładowanie raz, bez drugiej próby i bez odblokowania; kolejny sygnał powłoki zaczyna nowe przywrócenie', async () => {
@@ -382,4 +532,126 @@ describe('vilda_frame_sync.js (prawdziwy plik): przywrócenie sesji czeka na sta
       bezSkryptu: { proby: 1, odbl: ['restore'] },
     });
   }, 30_000);
+
+  // Mostek już zaczął pobierać zależności, ale skryptu konta jeszcze nie ma w DOM.
+  // Prawdziwy łańcuch ensureAuthLoaded, bez sieci. Wstrzymujemy pierwszy zasób,
+  // pozostałym wystarcza load. Liczniki sygnałów i odczytów pozostają jak w FS1.
+  async function wstrzymajPobieranie() {
+    const dokument = dokumentPanelu({ skryptKonta: false });
+    const u = await powlokaIPanel({ dokument });
+    let zasob;
+    dokument.createElement = () => new EventTarget();
+    dokument.head = { appendChild(node) {
+      if (!zasob) zasob = node;
+      else queueMicrotask(() => node.dispatchEvent(new Event('load')));
+    } };
+    loadBrowserScript('vilda_session_bridge.js', u.U.win);
+    const mostek = Object.assign(u.U.win.VildaSession, u.sU);
+    const pobieranie = mostek.ensureAuthLoaded();
+    await zalogujPowloke(u);
+    await storagePowloki(u);
+    await u.U.spokoj();
+    const zakoncz = async typ => {
+      zasob.dispatchEvent(new Event(typ));
+      await doczekaj(pobieranie, 'koniec pobierania modułu konta');
+      expect(mostek.getPendingAuthLoad()).toBeNull();
+    };
+    return { u, mostek, pobieranie, zakoncz };
+  }
+
+  it('FSB5: oba sygnały czekają na dołączenie skryptu konta, a sesję przywraca tylko moduł konta', async () => {
+    const { u, mostek, pobieranie, zakoncz } = await wstrzymajPobieranie();
+    expect(u.stan().proby).toBe(0);
+    expect(mostek.getPendingAuthLoad()).toBe(pobieranie);
+    const start = startKonta(u);
+    u.U.win.VildaAuthUI = start.konto;
+    const h = wstrzymajKrypto(u.U, { metoda: 'importKey' });
+    const boot = u.U.win.VildaVault.tryRestoreSession();
+    await doczekaj(h.osiagnieta, 'import klucza przez moduł konta');
+    await zakoncz('load');
+    expect(u.stan().proby).toBe(1);
+    h.zwolnij();
+    expect(await doczekaj(boot, 'przywrócenie przez moduł konta')).toBe(true);
+    start.zakoncz();
+    await u.U.cisza();
+    expect(u.stan()).toEqual({ proby: 1, odbl: ['restore'], powiadomienia: 1, reload: 0, panel: true });
+    expect(u.U.v.getCurrentUser().userId).toBe(u.P.A.userId);
+  }, 30_000);
+
+  it('FSB6: po wylogowaniu podczas pobierania modułu konta oczekujący sygnał nie odtwarza wygasłej sesji', async () => {
+    const { u, zakoncz } = await wstrzymajPobieranie();
+    u.P.zablokuj('manual');
+    await pingPowloki(u);
+    await storagePowloki(u);
+    await zakoncz('load');
+    await u.U.cisza();
+    expect(u.stan()).toMatchObject({ proby: 0, odbl: [], reload: 0, panel: false });
+    expect(u.P.win.sessionStorage.getItem(SESJA)).toBeNull();
+  }, 30_000);
+
+  it('FSB7: błąd pobierania zwalnia oba sygnały do jednego ponownego sprawdzenia sesji', async () => {
+    const { u, zakoncz } = await wstrzymajPobieranie();
+    expect(u.stan().proby).toBe(0);
+    await zakoncz('error');
+    await u.koniecPrzywrocen();
+    await u.U.cisza();
+    expect(u.stan()).toEqual({ proby: 1, odbl: ['restore'], powiadomienia: 1, reload: 0, panel: true });
+    expect(u.odczyty).toEqual([[true, false], [true, false], [true, false]]);
+  }, 30_000);
+
+  // Po błędzie sieci tag nadal istnieje w DOM. Kolejny nasłuch na nim nie dostanie już load ani error.
+  async function mostekZeSkryptem(zastany = null) {
+    const dokument = dokumentPanelu({ stan: 'loading', skryptKonta: false });
+    const u = await powlokaIPanel({ dokument });
+    const pobrane = [];
+    let tag = zastany;
+    dokument.querySelector = selector => selector === 'script[src*="vilda_care_plans.js"]' ? tag : null;
+    dokument.createElement = () => new EventTarget();
+    dokument.head = { appendChild(node) {
+      if (node.src?.split('?')[0] === 'vilda_care_plans.js') {
+        tag = node;
+        node.remove = () => { if (node === tag) tag = null; };
+        pobrane.push(node);
+      } else queueMicrotask(() => node.dispatchEvent(new Event('load')));
+    } };
+    loadBrowserScript('vilda_session_bridge.js', u.U.win);
+    const mostek = Object.assign(u.U.win.VildaSession, u.sU);
+    const pierwsza = mostek.ensureAuthLoaded();
+    await makrozadanie();
+    tag.dispatchEvent(new Event('error'));
+    await doczekaj(pierwsza, 'błąd pobierania zależności konta');
+    expect(mostek.getPendingAuthLoad()).toBeNull();
+    return { u, mostek, pobrane };
+  }
+
+  it('FSB8: dopiero jawne ponowienie pobiera nowy skrypt, a oba sygnały czekają na jedno przywrócenie', async () => {
+    const { u, mostek, pobrane } = await mostekZeSkryptem();
+    expect(pobrane).toHaveLength(1);
+    const druga = mostek.ensureAuthLoaded();
+    expect(mostek.ensureAuthLoaded()).toBe(druga);
+    await zalogujPowloke(u);
+    await storagePowloki(u);
+    expect(pobrane).toHaveLength(2);
+    expect(pobrane[1]).not.toBe(pobrane[0]);
+    expect(mostek.getPendingAuthLoad()).toBe(druga);
+    expect(u.stan().proby).toBe(0);
+    const start = startKonta(u);
+    u.U.win.VildaAuthUI = start.konto;
+    pobrane[1].dispatchEvent(new Event('load'));
+    await doczekaj(druga, 'ponowne pobranie modułu konta');
+    expect(mostek.getPendingAuthLoad()).toBeNull();
+    expect(await u.U.v.tryRestoreSession()).toBe(true);
+    start.zakoncz();
+    await u.U.cisza();
+    expect(u.stan()).toEqual({ proby: 1, odbl: ['restore'], powiadomienia: 1, reload: 0, panel: true });
+    expect(u.U.v.getCurrentUser().userId).toBe(u.P.A.userId);
+  }, 30_000);
+
+  it('FSB9: mostek nie usuwa zastanego skryptu po błędzie', async () => {
+    const zastany = new EventTarget();
+    zastany.remove = vi.fn();
+    const { pobrane } = await mostekZeSkryptem(zastany);
+    expect(zastany.remove).not.toHaveBeenCalled();
+    expect(pobrane).toHaveLength(0);
+  });
 });

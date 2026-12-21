@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -28,7 +29,8 @@ function events(target = {}) {
   return target;
 }
 
-function harness(source = record()) {
+const historyModule = new Function('v', readFileSync('tools/pro-growth-history.fragment.txt', 'utf8'));
+function harness(source = record(), mode = 'free') {
   let main = null;
   const writes = [], fields = new Map(), storage = new Map([['vildaCurrentPatientId', PID]]);
   for (const id of ['name', 'age', 'ageMonths', 'sex', 'height', 'weight', 'dobInput', 'restoreStateBtn']) {
@@ -53,6 +55,8 @@ function harness(source = record()) {
       clearMainSession() { main = null; }, readClcrSession: () => null,
       readModuleJSON: (_key, fallback) => fallback },
   });
+  win.VildaGrowthMode = { free: () => mode === 'free', pro: () => mode === 'pro', pending: () => mode === 'pending' };
+  historyModule(win);
   win.window = win; win.self = win; win.parent = { VildaShell: { protokolPanelu: 1 } }; win.top = win.parent;
   loadBrowserScript('vilda_panel_pacjent.js', win);
   loadBrowserScript('vilda_data_import_export.js', win);
@@ -67,12 +71,11 @@ function harness(source = record()) {
   return { win, api, fields, storage, writes, load, main: () => clone(main),
     previous(value) { main = clone(value); },
     archiveInCallback() {
-      // The real helper used by custom-fixes creates both archive views. Its
-      // historical basic alias is not the basicGrowthData read by the collector.
+      // A Free editor can be absent on the current page.
       const archived = clone(win.lastLoadedData);
       api._ensureCurrentMeasurementInHistory(archived);
       win.advancedGrowthData = clone(archived.advanced.data);
-      win.growthBasicData = clone(archived.growthBasic.data);
+      if (mode === 'free') win.growthBasicData = clone(archived.growthBasic?.data);
     },
     newChoice(overrides = {}) {
       storage.set('vildaLoadChoiceV1', 'new');
@@ -90,33 +93,40 @@ function currentPoint(api, source) {
   return archived.growthBasic.data.measurements[0];
 }
 
-describe('New measurement archives the previous current point in the basic session view', () => {
-  it.each([undefined, '2026-02-28', '2024-02-29', '2026-02-29', '2026-02-31'])('archives one UID in both views and keeps only the recorded measurement day (%s)', day => {
-    const source = record();
-    source.user.measuredAtISO = day;
-    source.visit = { clinicalDateISO: '2026-03-05' };
-    const h = harness(source);
-    h.win.crypto = globalThis.crypto;
-    const loaded = h.win.lastLoadedData;
-    // The native callback updates the loaded draft before publishing the event to DocPro.
-    h.api._ensureCurrentMeasurementInHistory(loaded);
-    const item = clone(loaded.advanced.data.measurements.at(-1));
-    expect(item.uid).toMatch(/^m-.+/);
-    expect(item.dateISO).toBe(['2026-02-28', '2024-02-29'].includes(day) ? day : undefined);
-    expect(loaded.growthBasic.data.measurements).toEqual([OLD, item]);
-    h.api._ensureCurrentMeasurementInHistory(loaded);
-    expect(loaded.advanced.data.measurements).toEqual([OLD, item]);
-    h.win.advancedGrowthData = clone(loaded.advanced.data);
-    h.newChoice();
-    const archived = h.main();
-    expect(archived.advanced.data.measurements).toEqual([OLD, item]);
-    expect(archived.growthBasic.data.measurements).toEqual([OLD, item]);
-    expect(source.advanced.data.measurements).toEqual([OLD]);
-    expect(source.growthBasic.data.measurements).toEqual([OLD]);
-  });
+describe('New measurement uses only its own historical editor', () => {
+  for (const mode of ['pro', 'free']) {
+    it.each([undefined, '2026-02-28', '2024-02-29', '2026-02-29', '2026-02-31'])(mode + ' archives one UID and keeps only the recorded measurement day (%s)', day => {
+      const source = record();
+      source.user.measuredAtISO = day;
+      source.visit = { clinicalDateISO: '2026-03-05' };
+      const h = harness(source, mode);
+      h.win.crypto = globalThis.crypto;
+      const loaded = h.win.lastLoadedData;
+      const key = mode === 'pro' ? 'advanced' : 'growthBasic';
+      h.api._ensureCurrentMeasurementInHistory(loaded);
+      const item = clone(loaded[key].data.measurements.at(-1));
+      expect(item.uid).toMatch(/^m-.+/);
+      expect(item.dateISO).toBe(['2026-02-28', '2024-02-29'].includes(day) ? day : undefined);
+      h.api._ensureCurrentMeasurementInHistory(loaded);
+      expect(loaded[key].data.measurements).toEqual([OLD, item]);
+      h.win.advancedGrowthData = clone(loaded.advanced.data);
+      let baseline;
+      h.win.document.addEventListener('vilda:load-choice-applied', () => { baseline = h.main(); });
+      h.newChoice();
+      const archived = h.main();
+      expect(archived[key].data.measurements).toEqual([OLD, item]);
+      expect(baseline[key].data.measurements).toEqual([OLD, item]);
+      if (mode === 'pro') {
+        expect(loaded).not.toHaveProperty('growthBasic');
+        expect(archived).not.toHaveProperty('growthBasic');
+      } else expect(archived.advanced.data.measurements).toEqual([OLD]);
+      expect(source.advanced.data.measurements).toEqual([OLD]);
+      expect(source.growthBasic.data.measurements).toEqual([OLD]);
+    });
+  }
 
   it('respects distinct identified and dated measurements at the same age as the archived point', () => {
-    const h = harness(), payload = record();
+    const h = harness(record(), 'pro'), payload = record();
     h.win.crypto = globalThis.crypto;
     const previous = { ageMonths: 160, height: 158, weight: 46, dateISO: '2026-02-20', uid: 'm-original' };
     const dated = { ageMonths: 160, height: 158, weight: 45, dateISO: '2026-02-22' };
@@ -127,14 +137,13 @@ describe('New measurement archives the previous current point in the basic sessi
     expect(item.uid).toMatch(/^m-.+/);
     expect(item.uid).not.toBe(previous.uid);
     expect(item.dateISO).toBe('2026-02-27');
-    for (const key of ['advanced', 'growthBasic']) {
-      expect(payload[key].data.measurements).toEqual([OLD, previous, dated, item]);
-    }
+    expect(payload.advanced.data.measurements).toEqual([OLD, previous, dated, item]);
+    expect(payload.growthBasic.data.measurements).toEqual([OLD, previous, dated]);
   });
 
   it.each([{}, { uid: 'm-archive-synthetic', dateISO: '2026-02-20' }])(
-    'keeps one automatic monthly observation and replaces it with the newer one (%j)', metadata => {
-      const h = harness(), payload = record();
+    'PRO preserves earlier monthly observations including prior archived points (%j)', metadata => {
+      const h = harness(record(), 'pro'), payload = record();
       h.win.crypto = globalThis.crypto;
       const previous = { ageMonths: 161, height: 160.4, weight: 47.6, ...metadata };
       Object.assign(payload.user, { ageMonths: 5, height: 161.2, weight: 48.3, measuredAtISO: '2026-02-27' });
@@ -143,20 +152,21 @@ describe('New measurement archives the previous current point in the basic sessi
       const item = payload.advanced.data.measurements.at(-1);
       expect(item).toMatchObject({ uid: expect.stringMatching(/^m-archive-/), dateISO: '2026-02-27', ageMonths: 161, height: 161.2, weight: 48.3 });
       expect(item.uid).not.toBe(previous.uid);
-      for (const key of ['advanced', 'growthBasic']) expect(payload[key].data.measurements).toEqual([OLD, item]);
+      expect(payload.advanced.data.measurements).toEqual([OLD, previous, item]);
+      expect(payload.growthBasic.data.measurements).toEqual([OLD, previous]);
     });
 
-  it('replaces the monthly anonymous row even when creating a missing view for the first time', () => {
-    const h = harness(), payload = record();
+  it('retains an anonymous same-month row without creating a Free view', () => {
+    const h = harness(record(), 'pro'), payload = record();
     h.win.crypto = globalThis.crypto;
     delete payload.growthBasic;
     payload.zscore = { resultsMode: true };
     payload.advanced.data.measurements.push({ ageMonths: 160, height: 159, weight: 46 });
     h.api._ensureCurrentMeasurementInHistory(payload);
     const rows = payload.advanced.data.measurements;
-    expect(rows).toHaveLength(2);
-    expect(rows[1]).toMatchObject({ uid: expect.stringMatching(/^m-archive-/), height: 158 });
-    expect(payload.growthBasic.data.measurements).toEqual(rows);
+    expect(rows).toHaveLength(3);
+    expect(rows[2]).toMatchObject({ uid: expect.stringMatching(/^m-archive-/), height: 158 });
+    expect(payload).not.toHaveProperty('growthBasic');
   });
 
   it.each([
@@ -164,14 +174,15 @@ describe('New measurement archives the previous current point in the basic sessi
     [{ boneAgeYears: 10 }], [{ arrowEnabled: true }], [{}, {}],
     [{ uid: 'm-archive-synthetic', boneAgeYears: 10, dateISO: '2026-02-27' }],
   ].map(metadata => [metadata]))('preserves independent monthly rows and observations with their own annotations (%j)', metadata => {
-    const h = harness(), payload = record();
+    const h = harness(record(), 'pro'), payload = record();
     h.win.crypto = globalThis.crypto;
     const previous = metadata.map((fields, i) => ({ ageMonths: 160, height: 159 + i, weight: 46, ...fields }));
     for (const key of ['advanced', 'growthBasic']) payload[key].data.measurements.push(...clone(previous));
     h.api._ensureCurrentMeasurementInHistory(payload);
     const item = payload.advanced.data.measurements.at(-1);
     expect(item.uid).toMatch(/^m-archive-/);
-    for (const key of ['advanced', 'growthBasic']) expect(payload[key].data.measurements).toEqual([OLD, ...previous, item]);
+    expect(payload.advanced.data.measurements).toEqual([OLD, ...previous, item]);
+    expect(payload.growthBasic.data.measurements).toEqual([OLD, ...previous]);
   });
 
   it.each([{ arrowComment: 'Badanie kontrolne' }, { boneAgeYears: 10 }, { uid: 'm-archive-synthetic', dateISO: '2026-03-01', arrowEnabled: true }])(
@@ -180,15 +191,16 @@ describe('New measurement archives the previous current point in the basic sessi
       source.user.measuredAtISO = '2026-03-01';
       const current = { ageMonths: 160, height: 158, weight: 46, ...metadata };
       for (const key of ['advanced', 'growthBasic']) source[key].data.measurements.push(clone(current));
-      const h = harness(source);
-      for (const key of ['advanced', 'growthBasic']) expect(h.win.lastLoadedData[key].data.measurements).toEqual([OLD, current]);
+      const h = harness(source, 'pro');
+      expect(h.win.lastLoadedData.advanced.data.measurements).toEqual([OLD, current]);
+      expect(h.win.lastLoadedData).not.toHaveProperty('growthBasic');
     });
 
-  it.each([true, false])('stamps only the generated missing mirror on the partial page (still original: %s)', unchanged => {
+  it.each([true, false])('PRO never consults Free history for UID assignment on a partial page (identical values: %s)', unchanged => {
     const source = record();
     source.zscore = { resultsMode: true };
     delete source.growthBasic;
-    const h = harness(source);
+    const h = harness(source, 'pro');
     h.win.crypto = globalThis.crypto;
     const previous = h.main(), loaded = h.win.lastLoadedData;
     const basic = { ...OLD, ...(unchanged ? {} : { uid: 'm-independent' }) };
@@ -196,17 +208,18 @@ describe('New measurement archives the previous current point in the basic sessi
     h.previous(previous);
     h.api._ensureCurrentMeasurementInHistory(loaded);
     const [prior, item] = loaded.advanced.data.measurements;
-    expect(prior.uid).toMatch(/^m-.+/);
+    expect(prior.uid).toBeUndefined();
     expect(item.uid).toMatch(/^m-.+/);
     expect(prior.uid).not.toBe(item.uid);
     h.win.advancedGrowthData = clone(loaded.advanced.data);
     h.newChoice();
-    expect(h.main().growthBasic.data.measurements).toEqual([unchanged ? { ...OLD, uid: prior.uid } : basic, item]);
+    expect(h.main().advanced.data.measurements).toEqual([OLD, item]);
+    expect(h.main()).not.toHaveProperty('growthBasic');
     expect(source.advanced.data.measurements).toEqual([OLD]);
   });
 
   it('gives two separate new measurements different IDs even with identical clinical values and no date', () => {
-    const h = harness(), first = record(), second = record();
+    const h = harness(record(), 'pro'), first = record(), second = record();
     h.win.crypto = globalThis.crypto;
     for (const payload of [first, second]) h.api._ensureCurrentMeasurementInHistory(payload);
     const ids = [first, second].map(payload => payload.advanced.data.measurements.at(-1).uid);
@@ -221,10 +234,9 @@ describe('New measurement archives the previous current point in the basic sessi
     const separate = { ...current, uid: 'm-independent', dateISO: '2026-02-20' };
     const first = { ...current, arrowComment: 'one' }, second = { ...current, arrowComment: 'two' };
     for (const name of ['advanced', 'growthBasic']) source[name].data.measurements = clone([first, second, separate]);
-    const h = harness(source);
-    for (const name of ['advanced', 'growthBasic']) {
-      expect(h.win.lastLoadedData[name].data.measurements).toEqual([first, second, separate]);
-    }
+    const h = harness(source, 'pro');
+    expect(h.win.lastLoadedData.advanced.data.measurements).toEqual([first, second, separate]);
+    expect(h.win.lastLoadedData).not.toHaveProperty('growthBasic');
   });
 
   function correctionHarness(intake = []) {
@@ -235,7 +247,7 @@ describe('New measurement archives the previous current point in the basic sessi
     for (const name of ['advanced', 'growthBasic']) {
       source[name].data.measurements = [{ ...OLD, uid: 'm-A' }, { ...OLD, uid: 'm-B' }];
     }
-    const h = harness(source);
+    const h = harness(source, 'pro');
     h.win.advancedGrowthData = clone(source.advanced.data);
     h.win.basicGrowthData = clone(source.growthBasic.data);
     if (intake.length) h.win.intakeHistory = clone(intake);
@@ -247,11 +259,9 @@ describe('New measurement archives the previous current point in the basic sessi
     });
     function update(index, day, alter = () => {}) {
       const previous = h.win.lastLoadedData, corrected = clone(previous);
-      for (const name of ['advanced', 'growthBasic']) {
-        const rows = corrected[name].data.measurements;
-        rows[index].dateISO = day;
-        alter(rows);
-      }
+      const rows = corrected.advanced.data.measurements;
+      rows[index].dateISO = day;
+      alter(rows);
       const uid = corrected.advanced.data.measurements[index].uid;
       for (const row of corrected.intake.history || []) if (row.uid === uid) row.dateISO = day;
       h.win.lastLoadedData = corrected;
@@ -259,7 +269,8 @@ describe('New measurement archives the previous current point in the basic sessi
     }
     function dates() {
       const payload = h.api.collectUserData();
-      return ['advanced', 'growthBasic'].map(name => payload[name].data.measurements.map(row => row.dateISO || null));
+      expect(payload).not.toHaveProperty('growthBasic');
+      return payload.advanced.data.measurements.map(row => row.dateISO || null);
     }
     return { ...h, visit, update, dates, expire() { token++; } };
   }
@@ -268,10 +279,10 @@ describe('New measurement archives the previous current point in the basic sessi
     const h = correctionHarness();
     h.update(0, '2026-03-01');
     h.update(1, '2026-03-02');
-    expect(h.dates()).toEqual(Array(2).fill(['2026-03-01', '2026-03-02']));
+    expect(h.dates()).toEqual(['2026-03-01', '2026-03-02']);
     h.update(0, '2026-03-03');
     h.fields.get('ageMonths').value = '2';
-    expect(h.dates()).toEqual(Array(2).fill(['2026-03-03', '2026-03-02']));
+    expect(h.dates()).toEqual(['2026-03-03', '2026-03-02']);
     expect(h.api.collectUserData().user.ageMonths).toBe(2);
     expect(h.win.advancedGrowthData.measurements[0].dateISO).toBeUndefined();
     expect(h.win.basicGrowthData.measurements[1].dateISO).toBeUndefined();
@@ -287,7 +298,7 @@ describe('New measurement archives the previous current point in the basic sessi
     expect(captured.intake.history).toEqual([
       { ...intake[0], dateISO: '2026-03-02' }, intake[1], intake[2], { ...intake[3], dateISO: '2026-03-03' },
     ]);
-    expect(h.dates()).toEqual(Array(2).fill(['2026-03-03', '2026-03-02']));
+    expect(h.dates()).toEqual(['2026-03-03', '2026-03-02']);
     expect(h.win.intakeHistory).toEqual(intake);
   });
 
@@ -295,24 +306,49 @@ describe('New measurement archives the previous current point in the basic sessi
     const h = correctionHarness([{ ...OLD, uid: 'm-A' }]);
     h.update(0, '2026-03-01');
     h.win.intakeHistory.push({ ...OLD, uid: 'm-A' });
-    expect(h.dates()).toEqual([[null, null], [null, null]]);
+    expect(h.dates()).toEqual([null, null]);
     expect(h.api.collectUserData().intake.history).toEqual(h.win.intakeHistory);
   });
 
-  it.each(['patient', 'visit', 'session', 'duplicate', 'divergent copies', 'edited', 'other day'])('rejects a stale date correction (%s)', reason => {
+  it.each(['patient', 'visit', 'session', 'duplicate', 'edited', 'other day'])('rejects a stale date correction (%s)', reason => {
     const h = correctionHarness();
     h.update(0, '2026-03-01', rows => { if (reason === 'duplicate') rows.push(clone(rows[0])); });
     if (reason === 'patient') h.storage.set('vildaCurrentPatientId', 'fictional-other');
     if (reason === 'visit') h.visit.visitId = 'visit-B';
     if (reason === 'session') h.expire();
-    if (reason === 'divergent copies') h.win.basicGrowthData.measurements[0].weight = 30;
     for (const model of [h.win.advancedGrowthData, h.win.basicGrowthData]) {
       if (reason === 'edited') model.measurements[0].weight = 30;
       if (reason === 'other day') model.measurements[0].dateISO = '2026-02-25';
     }
-    expect(h.dates()).toEqual(Array(2).fill([reason === 'other day' ? '2026-02-25' : null, null]));
+    expect(h.dates()).toEqual([reason === 'other day' ? '2026-02-25' : null, null]);
   });
 
+
+  it('ignores a divergent Free row and respects clearing the date in the calendar', () => {
+    const h = correctionHarness();
+    h.win.basicGrowthData.measurements[0].weight = 30;
+    h.update(0, '2026-03-01');
+    expect(h.dates()).toEqual(['2026-03-01', null]);
+    h.api.confirmManualMeasurementDay('m-A');
+    expect(h.dates()).toEqual([null, null]);
+  });
+
+  it.each([['m-promoted', 'm-promoted'], [undefined, 'm-visit-visit-A']])(
+    'keeps the active visit identity during promotion and archive (%s)', (uid, expected) => {
+      const source = record();
+      source.user.measurementUid = uid;
+      source.visit = { visitId: 'visit-A', patientId: PID };
+      const h = harness(source, 'pro');
+      h.win.VildaVisitContext = { capture: () => clone(source.visit) };
+      h.fields.get('height').value = '158';
+      if (uid) expect(h.api.collectUserData().user.measurementUid).toBe(uid);
+      const loaded = h.win.lastLoadedData;
+      h.api._ensureCurrentMeasurementInHistory(loaded);
+      expect(loaded.advanced.data.measurements.at(-1).uid).toBe(expected);
+    });
+});
+
+describe('Free uses its own archive on a page without the Basic table', () => {
   it('persists 120 + 160 before the saved-status baseline and leaves the source snapshot unchanged', () => {
     const source = record(), h = harness(source), before = clone(source);
     const expectedPoint = currentPoint(h.api, source);
@@ -326,22 +362,21 @@ describe('New measurement archives the previous current point in the basic sessi
     expect(h.main().growthBasic.data.measurements).toEqual([OLD, expectedPoint]);
     expect(baseline.growthBasic.data.measurements).toEqual([OLD, expectedPoint]);
     expect(h.main().growthBasic.data.fictionalMetadata).toBe('keep');
-    expect(h.main().advanced.data.measurements).toEqual([OLD, expectedPoint]);
+    expect(h.main().advanced.data.measurements).toEqual([OLD]);
     expect(h.main().user).toMatchObject({ height: null, weight: null });
     expect(source).toEqual(before);
     expect(h.save()).toBe(true);
     expect(h.main().growthBasic.data.measurements).toEqual([OLD, expectedPoint]);
   });
 
-  it('retains all four materialized legacy rows and appends 156 instead of replacing them with one row', () => {
+  it('retains all four pre-existing Free rows and appends 156 instead of replacing them with one row', () => {
     const source = record(); delete source.growthBasic; source.user.ageMonths = 0;
     const rows = [60, 84, 108, 132].map((ageMonths, index) => ({
       ageMonths, ageYears: ageMonths / 12, height: 110 + index * 10, weight: 20 + index * 5,
     }));
     source.advanced.data.measurements = clone(rows);
     const h = harness(source), previous = h.main();
-    // The legacy missing-view restore has already materialized the shared basic
-    // model. The NEW transaction must continue this model, not raw missing data.
+    // Another Free form has already supplied these rows.
     previous.growthBasic = { data: { measurements: clone(rows) } }; h.previous(previous);
     h.archiveInCallback(); h.newChoice();
     expect(h.main().growthBasic.data.measurements).toEqual([...rows, currentPoint(h.api, source)]);
@@ -436,5 +471,85 @@ describe('New basic archive respects the existing load and owner boundaries', ()
     const h = harness(); h.win.basicGrowthData = clone(placeholder);
     expect(h.save()).toBe(true);
     expect(h.main().growthBasic.data.measurements).toEqual([OLD]);
+  });
+});
+
+describe('PRO persistence uses the clinical view only', () => {
+  it('does not access Basic globals, DOM or input getters even in standard results mode', () => {
+    const h = harness(record(), 'pro');
+    const seen = [];
+    const forbidden = key => { seen.push(key); throw new Error('Free module absent'); };
+    const source = record();
+    source.zscore = { resultsMode: false };
+    Object.defineProperty(source, 'growthBasic', { enumerable: true, get: () => forbidden('growthBasic') });
+    for (const key of ['basicGrowthData', 'calculateBasicGrowth', 'vildaRehydrateBasicGrowthFromState']) {
+      Object.defineProperty(h.win, key, { get: () => forbidden(key), set: () => { forbidden(key); } });
+    }
+    const lookup = h.win.document.getElementById;
+    h.win.document.getElementById = id => /^(?:growthBasic|basicGrowth)/i.test(id) ? forbidden(id) : lookup(id);
+    h.load(source);
+    expect(h.win.lastLoadedData).not.toHaveProperty('growthBasic');
+    expect(h.api.captureCurrentUserDataReadOnly({ base: source })).not.toHaveProperty('growthBasic');
+    expect(h.api.collectUserData()).not.toHaveProperty('growthBasic');
+    expect(h.save()).toBe(true);
+    expect(h.main().advanced.data.measurements).toMatchObject([OLD]);
+    expect(h.writes.every(draft => !Object.hasOwn(draft, 'growthBasic'))).toBe(true);
+    expect(seen).toEqual([]);
+  });
+
+  it('keeps indistinguishable anonymous measurements and the explicit review flag until the resolved visit is opened', () => {
+    const h = harness(record(), 'pro');
+    const source = record();
+    source.visit = { visitId: 'v-one', patientId: PID };
+    source.growthHistoryReviewRequired = true;
+    source.advanced.data.measurements.push(clone(OLD));
+    delete source.growthBasic;
+    h.win.VildaVisitContext = { capture: () => clone(source.visit), load() {} };
+    h.load(source);
+    expect(h.api.sanitizeAdvancedMeasurementEntries(source.advanced.data.measurements)).toMatchObject([OLD, OLD]);
+    expect(h.api.collectUserData().growthHistoryReviewRequired).toBe(true);
+    expect(h.main().growthHistoryReviewRequired).toBe(true);
+    delete source.growthHistoryReviewRequired;
+    h.load(source);
+    expect(h.api.collectUserData()).not.toHaveProperty('growthHistoryReviewRequired');
+    expect(h.main()).not.toHaveProperty('growthHistoryReviewRequired');
+  });
+
+  it('direct JSON import refuses an unresolved observation and accepts a linked clinical view', () => {
+    const h = harness(record(), 'pro');
+    loadBrowserScript('vilda_crypto.js', h.win);
+    const source = record();
+    source.advanced.data.measurements = [];
+    expect(() => h.api.parseJsonImportText(JSON.stringify(source))).toThrow(/Importuj pacjentów/);
+    const row = { ...OLD, uid: 'm-linked' };
+    source.advanced.data.measurements = [row];
+    source.growthBasic.data.measurements = [clone(row)];
+    const clean = h.api.parseJsonImportText(JSON.stringify(source));
+    expect(clean).not.toHaveProperty('growthBasic');
+    expect(clean.advanced.data.measurements).toEqual([row]);
+  });
+
+  it('retains the identity of linked intake and GH observations after rebuilding the form', () => {
+    const h = harness(record(), 'pro');
+    const entries = [
+      { ...OLD, uid: 'm-first', dateISO: '2026-09-10' },
+      { ...OLD, uid: 'm-second', dateISO: '2026-09-11' },
+      { ...OLD, ghId: 'gh-1', ghSync: true },
+      { ...OLD, visitId: 'v-2' },
+      { ...OLD },
+    ];
+    const saved = h.api.sanitizeIntakeHistoryEntries(entries, { currentBasics: OLD, omitCurrentDuplicate: true });
+    expect(saved).toEqual(entries.slice(0, -1));
+    expect(h.api.sanitizeIntakeHistoryEntries(saved)).toEqual(saved);
+  });
+
+  it('never restores a deliberately removed date or serializes null as a metadata field name', () => {
+    const h = harness(record(), 'pro');
+    const attributes = new Map([['data-measurement-uid', 'm-manual']]);
+    const metadata = h.api.manualMeasurementDraftMetadata({ getAttribute: key => attributes.get(key) ?? null });
+    expect(metadata).toEqual({ uid: 'm-manual', archiveFields: null });
+    const copy = new Map();
+    h.api.mountManualMeasurementMetadata({ setAttribute: (key, value) => copy.set(key, String(value)) }, clone(metadata));
+    expect(copy).toEqual(attributes);
   });
 });

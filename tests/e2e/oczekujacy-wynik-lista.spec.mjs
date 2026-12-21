@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { czekajNaWynikOczekujacy } from '../support/oczekujacy-wynik-karta.mjs';
 import { createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 
 // P-OCZEKUJACE-WYNIKI, etap 2 (decyzja właściciela 2026-11-15; makieta https://claude.ai/artifact/DSmqMe6YuCyj2VuJoBHraQ).
@@ -23,12 +24,12 @@ const wynikiPacjenta = (owner, patientId) => owner.evaluate(async (pid) => {
     .map((n) => n.labResult.testKey).sort();
 }, patientId);
 
-async function przelicznik(page, shell) {
+async function przelicznik(page, shell, patientId) {
   if (shell) {
     await page.evaluate(() => window.VildaShell.navigate('lab'));
     await expect(page).toHaveURL(/\/app\.html#\/lab/, { timeout: 20_000 });
     const lab = await shellFrame(page, 'Jednostki laboratoryjne');
-    await lab.waitForLoadState('load');
+    await czekajNaWynikOczekujacy(lab, patientId);
     return lab;
   }
   await page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' });
@@ -56,7 +57,7 @@ for (const shell of [true, false]) {
     // Wpis innego pacjenta nie należy do listy.
     await zalozOczekujacy(start, fixture.ids.a, 'Kontrola kortyzolu', '2026-11-20');
 
-    const lab = await przelicznik(page, shell);
+    const lab = await przelicznik(page, shell, fixture.ids.b);
     const pasek = lab.locator('#labPendingStrip');
     await expect(pasek).toBeHidden();
     await wpiszBadanie(lab, 'tsh', 'TSH', 'mIU/L', '2,5');
@@ -275,7 +276,7 @@ test('pakiet badań: lista oczekujących wyników przy zapisie; wybrany wpis zam
   expect(await zamkniete(page, [igf])).toEqual([false]);
 });
 
-test('wpis podpięty z „Badań” (etap 1) ma pierwszeństwo: okno pokazuje tylko jego, zaznaczonego — bez listy', async ({ page }) => {
+test('wpis podpięty z „Badań” (etap 1) ma pierwszeństwo: okno pokazuje tylko jego, a ręczna nazwa wymaga potwierdzenia', async ({ page }) => {
   const fixture = await createFictionalVault(page, { shell: false });
   await loadPatient(page, fixture.ids.b, 'restore');
   const podpiety = await zalozOczekujacy(page, fixture.ids.b, 'Kontrola TSH', '2026-12-01');
@@ -286,7 +287,9 @@ test('wpis podpięty z „Badań” (etap 1) ma pierwszeństwo: okno pokazuje ty
   await wpiszBadanie(page, 'tsh', 'TSH', 'mIU/L', '2,5');
   await page.locator('#labPinResultBtn').click();
   const okno = page.locator('#labPinOverlay');
-  await expect(okno.locator('input#labPinPendingClose')).toBeChecked();
+  const znacznik = okno.locator('input#labPinPendingClose');
+  await expect(znacznik).not.toBeChecked();
+  await znacznik.check();
   await expect(okno.locator('.lab-pending-choice-text')).toHaveText('Zamknij oczekujący wynik: Kontrola TSH · termin 01.12.26');
   await expect(okno.locator('.lab-pending-list')).toHaveCount(0);
   await okno.locator('#labPinSave').click();

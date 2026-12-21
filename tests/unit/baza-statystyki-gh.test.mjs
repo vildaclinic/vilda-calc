@@ -19,7 +19,7 @@ const punkt = (type, lata, mies, height, extra = {}) => ({ type, ageYears: lata,
 // Dziewczynka, SNP: Włączenie w 6 lat (109,2 cm); rok wcześniej 105,0 cm.
 const ALA = {
   user: { sex: 'F' },
-  growthBasic: { data: { measurements: [{ ageMonths: 60, ageYears: 5, height: 105.0 }] } },
+  advanced: { data: { measurements: [{ ageMonths: 60, ageYears: 5, height: 105.0 }] } },
   ghTherapyPoints: [
     punkt('start', 6, 0, 109.2, { program: 'SNP', drug: 'Genotropin 12 mg' }),
     punkt('continue', 6, 6, 114.5, { program: 'SNP' }),
@@ -54,6 +54,28 @@ describe('Jeden pacjent leczony GH (ghPatient)', () => {
     expect(wynik.years).toHaveLength(2);
     expect(wynik.years[1]).toBeCloseTo(7.6 / (13 / 12), 6); // (126,4 − 118,8) / (13/12) = 7,02
     expect(wynik.before).toBeCloseTo(4.2, 6);               // (109,2 − 105,0) / (12/12)
+  });
+
+  it('data rozstrzyga o kwalifikacji do okna 9–15 i dzielniku przed oraz po włączeniu', () => {
+    const { ghPatient, deps } = srodowisko();
+    const dane = { advanced: { data: { measurements: [
+      { ageMonths: 60, height: 100, dateISO: '2025-03-10' },
+      { ageMonths: 60, height: 105, dateISO: '2025-03-16' },
+    ] } }, ghTherapyPoints: [
+      punkt('start', 6, 0, 109, { dateISO: '2026-03-16' }),
+      punkt('continue', 6, 9, 116, { dateISO: '2026-12-15' }),
+    ] };
+    const bezRoku = ghPatient(dane, deps);
+    expect(bezRoku.before).toBeCloseTo(4 * 365.25 / 365, 9);
+    expect(bezRoku.firstYear).toBeNull();
+    dane.ghTherapyPoints.push(punkt('continue', 6, 10, 117, { dateISO: '2027-01-18' }));
+    expect(ghPatient(dane, deps).firstYear).toBeCloseTo(8 * 365.25 / 308, 9);
+    dane.advanced.data.measurements.forEach((m) => { delete m.dateISO; });
+    expect(ghPatient(dane, deps).before).toBeNull();
+    // Data wizyty w module leczenia otyłości nie dowodzi dnia pomiaru wzrostu.
+    const zWizyta = { ghTherapyPoints: dane.ghTherapyPoints,
+      obesityTherapyPoints: [{ ageYears: 5, ageMonths: 0, height: 105, dateISO: '2025-03-01' }] };
+    expect(ghPatient(zWizyta, deps).before).toBeCloseTo(4, 9);
   });
 
   it('z dwóch kontroli w oknie wygrywa bliższa 12 mies.; przy remisie — wcześniejsza', () => {
@@ -128,11 +150,11 @@ describe('Cała baza (ghCohort)', () => {
     const karty = {
       ala: ALA,
       bartek: BARTEK,
-      celina: { user: { sex: 'F' }, growthBasic: { data: { measurements: [{ ageMonths: 86, height: 115.5 }] } }, ghTherapyPoints: [
+      celina: { user: { sex: 'F' }, advanced: { data: { measurements: [{ ageMonths: 86, height: 115.5 }] } }, ghTherapyPoints: [
         punkt('start', 8, 0, 119.5, { program: 'SNP' }), punkt('continue', 9, 0, 128.5, { program: 'SNP' })] },
       daniel: { user: { sex: 'M' }, ghTherapyPoints: [punkt('start', 7, 0, 120, { program: 'SNP' }), punkt('continue', 7, 6, 124, { program: 'SNP' })] },
       ewa: { user: { sex: 'F' }, ghTherapyPoints: [punkt('continue', 7, 0, 120), punkt('continue', 8, 0, 127)] },
-      franek: { user: { sex: 'M' }, growthBasic: { data: { measurements: [{ ageMonths: 100, height: 130 }] } } },
+      franek: { user: { sex: 'M' }, advanced: { data: { measurements: [{ ageMonths: 100, height: 130 }] } } },
     };
     const wpisy = Object.entries(karty).map(([id, karta]) => ({ id, gh: ghPatient(karta, deps) })).filter((wpis) => wpis.gh);
     return ghCohort(wpisy);

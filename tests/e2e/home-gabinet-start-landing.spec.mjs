@@ -199,12 +199,10 @@ test('phone: after the app is reopened and the host login, Start keeps working t
   expect(await start.evaluate(() => window.__vildaE2eUnlocks)).toEqual({doc: before.doc, triggers: ['restore']});
 });
 
-// The vault itself does not merge overlapping restores: each one that starts
-// while the document is locked unlocks it. A second restore overlapping the
-// pane's boot restore is the real second unlock of the Start document, here
-// finishing after the landing has mounted. The frame sync no longer starts one
-// (it restores once and waits for the boot), so the test calls the vault.
-test('phone: a second vault restore in Start after its landing mounted leaves working tiles after DocPro', async ({page}) => {
+// Force two overlapping restores even though frame sync normally starts just
+// one. The late result must leave the session captured by the landing intact.
+// The next two tests also cover the opposite case, a genuinely ended session.
+test('phone: a late second restore preserves the Start session and working tiles after DocPro', async ({page}) => {
   await page.addInitScript(recordVaultUnlocks);
   await offline(page);
   await createFictionalVault(page, {shell: true, waitForAccountReadyBeforeReload: true});
@@ -212,19 +210,30 @@ test('phone: a second vault restore in Start after its landing mounted leaves wo
   await page.reload({waitUntil: 'load'});
   const start = await shellFrame(page, 'Start');
   await start.waitForFunction(() => window.__vildaE2eRestoreGate?.started === 1);
-  await start.evaluate(() => { window.VildaVault.tryRestoreSession(); });
+  await start.evaluate(() => {
+    window.__vildaE2eRestoreGate.late = window.VildaVault.tryRestoreSession();
+  });
   await start.waitForFunction(() => window.__vildaE2eRestoreGate.started === 2);
   await start.evaluate(() => window.__vildaE2eRestoreGate.releaseFirst());
   await useSavedFixturePlan(start);
   const {tiles, officeTile, office} = startLanding(start);
   await expect(tiles).toBeVisible();
+  const session = await start.evaluateHandle(() => window.VildaVault.captureSyncOperationSession());
   await visitDocProAndReturn(page, async () => {
-    await start.evaluate(() => window.__vildaE2eRestoreGate.releaseAll());
-    await expect.poll(() => start.evaluate(() => window.__vildaE2eUnlocks.triggers)).toEqual(['restore', 'restore']);
+    const restored = await start.evaluate(async token => {
+      const gate = window.__vildaE2eRestoreGate;
+      gate.releaseAll();
+      const result = await gate.late;
+      window.VildaVault.assertSyncOperationSession(token);
+      return result;
+    }, session);
+    expect(restored).toBe(false);
+    expect(await start.evaluate(() => window.__vildaE2eUnlocks.triggers)).toEqual(['restore']);
   });
   await expect(tiles).toBeVisible();
   await officeTile.click();
   await expect(office).toBeVisible();
+  expect(await start.evaluate(() => window.__vildaE2eUnlocks.triggers)).toEqual(['restore']);
 });
 
 test('phone: a landing whose vault session ended while Start was hidden is replaced when Start returns', async ({page}) => {

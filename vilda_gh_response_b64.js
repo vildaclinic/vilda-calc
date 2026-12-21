@@ -15,7 +15,8 @@
  * Od P-TEMPO etap 4 (decyzja wlasciciela 2026-09-15): odstep krotszy niz 180 dni to ODMOWA
  * werdyktu — kryterium formalne programu nie jest stosowane do tempa przeliczonego z okresu
  * krotszego, niz program przewiduje; modul mowi, ze nie zastosowal kryterium, i dlaczego.
- * `ocenOstatni` bierze ostatni punkt z oknem >= 180 dni; gdy zadnego nie ma — odmowa.
+ * P-GH-B64-OKRES: oba widoki oceniają ostatni punkt bieżącego kursu według reguły Karty.
+ * Wiersze DocPro nadal opisują odcinki między kolejnymi kontrolami.
  *
  * PROG NA LICZBIE WIDOCZNEJ (P-GH-WSKAZNIKI, decyzja wlasciciela 12a z 2026-12-09, wersja 3):
  * tempo porownujemy z progiem 2 cm/rok po zaokragleniu do 0,1 — tak, jak stoi w zdaniu („2,0 cm/rok”).
@@ -25,10 +26,11 @@
 (function (w) {
   'use strict';
 
-  var VERSION = '3';
+  var VERSION = '5';
 
   var PROG_CM_ROK = 2;        // B.64, kryteria wylaczenia
-  var OKNO_PROGRAMU_LAT = 0.5; // B.64, monitorowanie co 180 dni
+  var OKNO_PROGRAMU_LAT = 0.5; // bez dokładnych dni pozostaje wiek w miesiącach
+  var OKNO_PROGRAMU_DNI = 180; // B.64
 
   var ZASTRZEZENIE = 'To kryterium programu, nie ocena kliniczna.';
 
@@ -60,14 +62,22 @@
     return null;
   }
 
-  /* Wejscie: { tempoCmRok, oknoLat }. Zwraca null, gdy nie ma czego oceniac — brak tempa
+  function krotkie(lata, dni) {
+    return dni != null ? dni < OKNO_PROGRAMU_DNI : lata != null && lata < OKNO_PROGRAMU_LAT;
+  }
+
+  /* Wejscie: { tempoCmRok, oknoLat, oknoDni?, opisPary? }. Zwraca null, gdy nie ma czego oceniac — brak tempa
    * to brak zdania, a nie zdanie o zerowym tempie. */
   function ocen(we) {
     var i = we && typeof we === 'object' ? we : {};
     var v = num(i.tempoCmRok);
     if (v == null) return null;
     var okno = num(i.oknoLat);
-    var oknoKrotkie = okno != null && okno < OKNO_PROGRAMU_LAT;
+    var dni = num(i.oknoDni);
+    if (i.oknoDni != null && (!Number.isInteger(dni) || dni <= 0)) return null;
+    var oknoKrotkie = krotkie(okno, dni);
+    var okres = dni != null ? dni + (dni === 1 ? ' dzień' : ' dni') : miesiace(okno) + ' mies.';
+    var para = typeof i.opisPary === 'string' && i.opisPary ? ' Porównanie ' + i.opisPary.replace(/\.$/, '') + '.' : '';
 
     if (oknoKrotkie) {
       return {
@@ -77,27 +87,32 @@
         ponizejProgu: null,
         odmowa: true,
         oknoLat: okno,
+        oknoDni: dni,
         oknoMies: miesiace(okno),
         oknoKrotkie: true,
         tekst: 'Tempo wzrastania w trakcie leczenia hormonem wzrostu (' + fmt(v, 1)
-          + ' cm/rok) policzono z ' + miesiace(okno) + ' mies., czyli krócej niż 180 dni '
+          + ' cm/rok) policzono z ' + okres + ', czyli krócej niż 180 dni '
           + 'monitorowania przewidziane w programie lekowym B.64 — kryterium ' + PROG_CM_ROK
-          + ' cm/rok nie zostało zastosowane. ' + ZASTRZEZENIE
+          + ' cm/rok nie zostało zastosowane.' + para + ' ' + ZASTRZEZENIE
       };
     }
 
     // Decyzja 12a: liczba widoczna (toFixed(1), jak fmt(v, 1) w zdaniu) — 1,95 to „2,0”, czyli nie ponizej progu.
-    var ponizej = Number(v.toFixed(1)) < PROG_CM_ROK;
+    var widoczne = Number(v.toFixed(1));
+    var ponizej = widoczne < PROG_CM_ROK;
     var zdanie = 'Tempo wzrastania w trakcie leczenia hormonem wzrostu wynosi '
       + fmt(v, 1) + ' cm/rok';
-    if (okno != null) zdanie += ' (z ' + miesiace(okno) + ' mies.)';
+    if (okno != null || dni != null) zdanie += ' (z ' + okres + ')';
     zdanie += ' — ';
-    zdanie += ponizej
-      ? 'poniżej progu ' + PROG_CM_ROK + ' cm/rok, przy którym program lekowy B.64 '
-        + 'definiuje efekt leczenia jako niezadowalający.'
-      : 'powyżej progu ' + PROG_CM_ROK + ' cm/rok, poniżej którego program lekowy B.64 '
+    if (ponizej) {
+      zdanie += 'poniżej progu ' + PROG_CM_ROK + ' cm/rok, przy którym program lekowy B.64 '
+        + 'definiuje efekt leczenia jako niezadowalający.';
+    } else {
+      zdanie += (widoczne === PROG_CM_ROK ? 'na poziomie' : 'powyżej')
+        + ' progu ' + PROG_CM_ROK + ' cm/rok, poniżej którego program lekowy B.64 '
         + 'uznaje efekt leczenia za niezadowalający.';
-    zdanie += ' ' + ZASTRZEZENIE;
+    }
+    zdanie += para + ' ' + ZASTRZEZENIE;
 
     return {
       version: VERSION,
@@ -106,39 +121,56 @@
       ponizejProgu: ponizej,
       odmowa: false,
       oknoLat: okno,
+      oknoDni: dni,
       oknoMies: miesiace(okno),
       oknoKrotkie: false,
       tekst: zdanie
     };
   }
 
-  /* Ostatni punkt z tempem policzonym z okna >= 180 dni; gdy takiego nie ma — ostatni
-   * z jakimkolwiek tempem (wtedy ocen() odmawia werdyktu i mowi dlaczego). */
+  // Monitor przekazuje oryginalne punkty GH. Z samych prędkości między
+  // kolejnymi kontrolami nie da się ustalić pary wybranej przez Kartę.
+  function ocenPunktyGH(punkty) {
+    var W = w.VildaGhWskazniki;
+    if (!W || typeof W.oknoBiezacegoKursu !== 'function') return null;
+    var odcinek = W.oknoBiezacegoKursu(punkty);
+    if (!odcinek || odcinek.cmPerYear == null) return null;
+    return ocen({
+      tempoCmRok: odcinek.cmPerYear,
+      oknoLat: odcinek.gapM / 12,
+      oknoDni: odcinek.gapDays,
+      opisPary: w.VildaTempoWzrastania.opisPary(odcinek)
+    });
+  }
+
+  /* Zgodność z dawnym API dla obliczonych metryk. Bieżące widoki nie wybierają
+   * okresu z wierszy tabeli, bo taki wybór mógłby pominąć ostatnią kontrolę. */
   function ostatniZOknemProgramu(punkty) {
     if (!Array.isArray(punkty)) return null;
     for (var i = punkty.length - 1; i >= 0; i -= 1) {
       var p = punkty[i];
-      if (p && num(p.gv_abs) != null && num(p.gvOknoLat) != null && num(p.gvOknoLat) >= OKNO_PROGRAMU_LAT) return p;
+      if (p && num(p.gv_abs) != null && (num(p.gvOknoLat) != null || num(p.gvOknoDni) != null)
+          && !krotkie(num(p.gvOknoLat), num(p.gvOknoDni))) return p;
     }
     return null;
   }
 
-  /* Wygoda dla monitora: bierze tablice punktow metryk i ocenia ostatni z policzonym tempem
-   * z okna programu; bez takiego punktu — odmowa na ostatnim krotkim. */
   function ocenOstatni(punkty) {
     var p = ostatniZOknemProgramu(punkty) || ostatniZTempem(punkty);
     if (!p) return null;
-    return ocen({ tempoCmRok: p.gv_abs, oknoLat: p.gvOknoLat });
+    return ocen({ tempoCmRok: p.gv_abs, oknoLat: p.gvOknoLat, oknoDni: p.gvOknoDni, opisPary: p.gvOpisPary });
   }
 
   w.VildaGhResponseB64 = {
     VERSION: VERSION,
     PROG_CM_ROK: PROG_CM_ROK,
     OKNO_PROGRAMU_LAT: OKNO_PROGRAMU_LAT,
+    OKNO_PROGRAMU_DNI: OKNO_PROGRAMU_DNI,
     ZASTRZEZENIE: ZASTRZEZENIE,
     ostatniZTempem: ostatniZTempem,
     ostatniZOknemProgramu: ostatniZOknemProgramu,
     ocen: ocen,
+    ocenPunktyGH: ocenPunktyGH,
     ocenOstatni: ocenOstatni
   };
 }(typeof window !== 'undefined' ? window : this));

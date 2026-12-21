@@ -9,7 +9,7 @@
   var originalMarker = null, originalHidden = false, registration = null, active = null, generation = 0;
   var frame = 0, readRequested = true, listeners = [], frameObserver = null, removeParentStorage = null;
   var subscribed = new WeakSet();
-  var overviewSlot = null, parking = null;
+  var overviewSlot = null, overviewOwner = null, parking = null;
 
   function byId(id) { return d.getElementById(id); }
   function value(id) { var node = byId(id); return node ? node.value : ''; }
@@ -22,6 +22,9 @@
     catch (_) { return false; }
   }
   function canRead() { return !d.hidden && pageCurrent(); }
+  function shell() {
+    return w.frameElement && w.parent.VildaShell ? w.parent : null;
+  }
   function captureDocumentationBinding(id) {
     var host = w.VildaHomeGabinet || w.VildaHomeEncounter, capture = host?.captureDocumentationBinding;
     return typeof capture === 'function' ? capture.call(host, id) : {blocked:true};
@@ -29,9 +32,10 @@
   function ownerSnapshot(verifiedSave) {
     try {
       var vault = w.VildaVault, importer = w.VildaDataImportExport, panel = w.VildaPanelPacjent;
-      var id = patientId(), user = vault && vault.getCurrentUser();
+      var id = patientId(), user = vault && vault.getCurrentUser(), parent = w.frameElement && shell();
       if (!pageCurrent() || !id || !user || !vault.isUnlocked() || !w.VildaAuthUI?.isBootReady()
-        || !w.VildaProAccess?.hasAccess() || !importer || typeof importer.getApplyLoadedDataSequence !== 'function'
+        || !w.VildaProAccess?.hasAccess() || parent && !parent.VildaProAccess?.hasAccess()
+        || !importer || typeof importer.getApplyLoadedDataSequence !== 'function'
         || !panel || panel.nieaktualny() || panel.wlasciciel() !== id
         || w.__vildaPersistRestoring || w.__vildaLustroWpis || w.__vildaSuspendIntakeUserReset
         || importer.isMainSessionRestorePending() || (!verifiedSave && w.VildaDobAge?.restorePending?.())
@@ -49,14 +53,62 @@
         visit: w.VildaVisitContext?.capture({ user: { measuredAtISO: measured } }, { patientId: id, readOnly: true }) || null };
     } catch (_) { return null; }
   }
-  function current(view) {
+  function mounted(view) {
     try {
       if (!started || !view || view !== active || view.generation !== generation || view.vault !== w.VildaVault
-        || !host?.isConnected || (integrated() ? !ownsOverviewHost(host)
+        || !pageCurrent() || view.owner.patientId !== patientId() || !host?.isConnected || (integrated() ? !ownsOverviewHost(host)
           : host.parentNode !== byId('vhomeMainCards'))) return false;
       view.vault.assertSyncOperationSession(view.token);
+      if (view.shellVault) {
+        if (view.shellVault !== shell()?.VildaVault) return false;
+        view.shellVault.assertSyncOperationSession(view.shellToken);
+      }
+      return true;
+    } catch (_) { return false; }
+  }
+  function sameOwner(view) {
+    try {
+      if (!mounted(view) || overviewOwner && !overviewOwner.isCurrent()) return false;
       return (!view.binding || view.binding.isCurrent()) && JSON.stringify(ownerSnapshot(view.savedDobPending === true)) === view.key;
     } catch (_) { return false; }
+  }
+  function current(view) { return !view?.hold && sameOwner(view); }
+  // The dialog lives in the shell, its registration in Start. Keep both
+  // inaccessible until both grants and the original mounted card are current.
+  function waitForRenewal(view) {
+    if (!mounted(view)) return null;
+    if (view.hold) return view.hold.ready;
+    var access = w.VildaProAccess, parentAccess = shell()?.VildaProAccess;
+    if (!access?.isRenewing?.() && !parentAccess?.isRenewing?.()) return null;
+    var hold = { masks: [] };
+    hold.ready = new Promise(function (resolve) { hold.finish = resolve; });
+    view.hold = hold;
+    async function check(pending) {
+      // One refusal retires the UI even if another document is still waiting.
+      if (pending && !await pending && active === view) invalidated();
+    }
+    async function resume() {
+      try {
+        hold.masks.push(access.pauseView(host));
+        view.dialogs.forEach(function (release) {
+          if (release.target.isConnected) hold.masks.push(access.pauseView(release.target));
+        });
+        view.note?.pauseForRenewal?.();
+        do {
+          await Promise.all([check(access.waitForRenewal()), check(parentAccess?.waitForRenewal()),
+            check(overviewOwner?.waitForRenewal())]);
+          if (active !== view) return;
+        } while (access.isRenewing() || parentAccess?.isRenewing());
+        if (!sameOwner(view)) { invalidated(); return; }
+        hold.masks.forEach(function (restore) { restore(); });
+        view.hold = null;
+        hold.finish(true);
+        if (host.getAttribute('aria-busy') === 'true') readRequested = true;
+        schedule();
+      } catch (_) { if (active === view) invalidated(); }
+    }
+    resume();
+    return hold.ready;
   }
   function disposeRegistration() {
     function dispose() {
@@ -70,6 +122,10 @@
         previous.api.disposeHomeReminders(host, previous.options);
       }
       if (oldView?.dialogs) oldView.dialogs.forEach(function (release) { release(); });
+      if (oldView?.hold) {
+        oldView.hold.masks.forEach(function (resume) { resume(false); });
+        oldView.hold.finish(false);
+      }
     }
     // Child, parent and note entries retire through the same origin history
     // coordinator in one batch, without competing browser traversals.
@@ -131,19 +187,20 @@
     return !!(integrated() && host && host === candidate && candidate === byId('remindersInline')
       && validSlot(overviewSlot) && host.parentNode === overviewSlot);
   }
-  function mountOverview(slot, id) {
+  function mountOverview(slot, id, owner) {
     if (!integrated() || !validSlot(slot) || slot.dataset.homePatientId !== id) return false;
     if (overviewSlot !== slot) {
       disposeRegistration();
       overviewSlot = slot;
     }
+    overviewOwner = owner;
     if (!started) start(); else refresh();
     return ownsOverviewHost(host);
   }
   function unmountOverview(slot) {
     if (!slot || overviewSlot !== slot) return;
     disposeRegistration();
-    overviewSlot = null;
+    overviewSlot = null; overviewOwner = null;
     if (started) refresh();
   }
   function openPatient(view, id, noteId) {
@@ -160,6 +217,7 @@
     if (!current(view) || !request || request.patientId !== view.owner.patientId
       || request.note && request.note.patientId !== view.owner.patientId || !w.VildaHomePatientNoteHost?.open) return false;
     var caller = request, options = Object.assign({}, request, {
+      waitForRenewal: function () { return waitForRenewal(view); },
       isCurrent: function () {
         return current(view) && (typeof caller.isCurrent !== 'function' || caller.isCurrent() === true);
       }, historyGroup: view,
@@ -195,6 +253,7 @@
     }
     // The shared coordinator dispatches the native cancel event on Back.
     // It respects each actor's dirty/busy refusal and never calls .close().
+    release.target = target;
     target.addEventListener('close', release); view.dialogs.add(release);
     return release;
   }
@@ -220,7 +279,9 @@
       try {
         var binding = owner.encounter ? captureDocumentationBinding(owner.patientId) : null;
         if (binding?.blocked) binding = null;
+        var shellVault = shell()?.VildaVault;
         view = { owner: owner, binding: binding, key: JSON.stringify(owner), vault: w.VildaVault,
+          shellVault: shellVault, shellToken: shellVault?.captureSyncOperationSession(),
           token: w.VildaVault.captureSyncOperationSession(), generation: generation, note: null, dialogs: new Set() };
       } catch (_) { view = null; }
     }
@@ -228,11 +289,16 @@
     active = view;
     var options = Object.freeze({ homePresentation: true, patientId: view ? owner.patientId : null,
       encounter: view ? owner.encounter : null,
+      waitForRenewal: function () { return waitForRenewal(view); },
       visitContext: view?.binding?.visitContext || null,
       ensureRecorded: async function () {
         if (!view?.binding || !current(view)) return false;
         const recorded = await view.binding.ensureRecorded();
+        var wait = waitForRenewal(view);
+        if (wait && !await wait) return false;
         var settled = recorded && current(view) && await waitForRecordedDate(view);
+        wait = waitForRenewal(view);
+        if (wait && !await wait) return false;
         view.savedDobPending = false;
         return settled && current(view);
       },
@@ -254,7 +320,7 @@
       if (registration) disposeRegistration();
       return;
     }
-    if (d.hidden) return;
+    if (d.hidden || waitForRenewal(active)) return;
     var owner = !integrated() || ownsOverviewHost(host) ? ownerSnapshot() : null;
     if (registration && (registration.api !== w.VildaAuthUI || active && !current(active))) disposeRegistration();
     if (!registration || !active && owner) register(owner);
@@ -273,6 +339,7 @@
   function checkOwner() {
     if (!started) return;
     subscribe(w.VildaVault);
+    if (waitForRenewal(active)) return;
     if (active && !current(active)) invalidated();
     else if (!active && (!integrated() || validSlot(overviewSlot)) && ownerSnapshot()) schedule();
   }
@@ -326,6 +393,9 @@
     started = true; suspended = false; placeHost();
     ['vilda:user-state-cleared', 'vilda:data-applied', 'vilda:patient-loaded', 'vilda:auth-loaded', 'vilda:session-changed']
       .forEach(function (name) { listen(d, name, function (event) {
+        // A frame sync ping can also announce the existing session. The
+        // tokens of both windows and the selected patient must still match.
+        if (name === 'vilda:session-changed' && waitForRenewal(active)) return;
         if (name === 'vilda:patient-loaded' && integrated() && active?.binding?.isCurrent()
           && w.VildaHomePatient?.ownsSavePublication?.(event, active.owner.patientId)) {
           active.savedDobPending = !!w.VildaDobAge?.restorePending?.();
@@ -351,6 +421,11 @@
     listen(w, 'pageshow', function () { suspended = false; connectEmbedding(); visibilityChanged(); });
     listen(d, 'visibilitychange', visibilityChanged);
     listen(w, 'storage', patientStorageChanged);
+    [d, shell()?.document].forEach(function (doc) {
+      if (!doc) return;
+      listen(doc, 'vildaProRenewalChanged', checkOwner);
+      if (doc !== d) listen(doc, 'vildaProAccessChanged', checkOwner);
+    });
     connectEmbedding();
     refresh();
   }
@@ -366,12 +441,14 @@
       host.hidden = originalHidden;
       if (origin?.parentNode) origin.parentNode.insertBefore(host, origin);
     }
-    if (parking) parking.remove(); parking = null; overviewSlot = null;
+    if (parking) parking.remove(); parking = null; overviewSlot = null; overviewOwner = null;
     if (origin) origin.remove(); origin = null; host = null;
   }
   w.VildaHomeRemindersRuntime = Object.freeze({ start: start, refresh: requestRead, destroy: destroy,
     mountOverview: mountOverview, unmountOverview: unmountOverview, ownsOverviewHost: ownsOverviewHost,
-    overviewIsEditing: function () { return integrated() && current(active) && !!(active.note || active.dialogs.size); } });
+    overviewIsEditing: function () {
+      return integrated() && !!(active?.note || active?.dialogs.size) && (current(active) || !!waitForRenewal(active));
+    } });
   d.addEventListener('vilda:home-workspace-ready', start);
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', start, { once: true }); else start();
 })(typeof window !== 'undefined' ? window : null);

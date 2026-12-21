@@ -34,8 +34,19 @@ const KOLEJNY_MIESIAC = '2026-12-18T13:00:00Z';
 
 const okno = frame => frame.getByRole('alertdialog', { name: TYTUL });
 const stanWizyty = (frame, patientId) => frame.evaluate(id => window.VildaHomeEncounter.state(id), patientId);
-const wiersze = (payload, sekcja = 'advanced') => (payload?.[sekcja]?.data?.measurements || [])
+const wiersze = payload => (payload?.advanced?.data?.measurements || [])
   .map(({ ageMonths, height, weight }) => ({ ageMonths, height, weight }));
+
+function obieWizyty(payload) {
+  const rows = payload.advanced.data.measurements.filter(row => row.ageMonths === 161);
+  expect(payload).not.toHaveProperty('growthBasic');
+  expect(rows).toHaveLength(2);
+  expect(rows).toEqual(expect.arrayContaining([
+    expect.objectContaining({height:160.4, weight:47.6, uid:expect.stringMatching(/^m-.+/)}),
+    expect.objectContaining({height:161.2, weight:48.3, uid:expect.stringMatching(/^m-.+/)}),
+  ]));
+  expect(rows[0].uid).not.toBe(rows[1].uid);
+}
 
 /** Klik „Zapisz” i czekanie na pierwsze z dwóch: zapis wizyty w sejfie albo okno bramy. */
 async function zapiszIZobacz(page, frame, patientId) {
@@ -93,7 +104,8 @@ async function drugaKarta(context) {
     const [konto] = await window.VildaVault.listUsers();
     await window.VildaVault.unlockUser(konto.userId, haslo);
   }, FICTIONAL_VAULT_PASSWORD);
-  await karta.waitForFunction(() => window.VildaVault.isUnlocked());
+  await readyForPatient(karta);
+  expect(await karta.evaluate(() => window.VildaGrowthMode.pro())).toBe(true);
   return karta;
 }
 
@@ -116,9 +128,7 @@ async function obcaNowaWersja(page, context, frame, patientId) {
   const obca = await karta.evaluate(async id => {
     const glowa = (await window.VildaVault.getPatient(id)).snapshots[0];
     const payload = structuredClone(glowa.payload);
-    for (const sekcja of ['advanced', 'growthBasic']) {
-      for (const wiersz of payload[sekcja]?.data?.measurements || []) if (wiersz.ageMonths === 156) wiersz.weight = 46.5;
-    }
+    for (const wiersz of payload.advanced.data.measurements) if (wiersz.ageMonths === 156) wiersz.weight = 46.5;
     return (await window.VildaVault.savePatient(payload, { patientId: id })).snapshotId;
   }, patientId);
   await karta.close();
@@ -141,12 +151,13 @@ test.describe('Brama P14 a dwa pomiary w jednym miesiącu wieku (P-BRAMA-MIESIAC
     await fillMeasurement(frame, { height: '162', weight: '49' });
     const c = await zapiszBezOkna(page, frame, ids.a);
 
-    // Nowszy pomiar miesiąca 161 zostaje w historii nowej wizyty (nie zastępuje go starszy z A).
-    expect(wiersze(c.payload)).toContainEqual({ ageMonths: 161, height: 161.2, weight: 48.3 });
-    expect(wiersze(c.payload, 'growthBasic')).toContainEqual({ ageMonths: 161, height: 161.2, weight: 48.3 });
-    for (const section of ['advanced', 'growthBasic']) {
-      expect(wiersze(c.payload, section).filter(row => row.ageMonths === 161)).toHaveLength(1);
-    }
+    // Obie wizyty z miesiąca 161 zostają w historii PRO z osobnymi identyfikatorami.
+    obieWizyty(c.payload);
+    expect(c.payload.advanced.data.measurements).toEqual(expect.arrayContaining([expect.objectContaining({
+      uid:'m-visit-' + a.payload.visit.visitId, ageMonths:161, height:160.4, weight:47.6,
+    }), expect.objectContaining({
+      uid:'m-visit-' + b.payload.visit.visitId, ageMonths:161, height:161.2, weight:48.3,
+    })]));
     // Wizyty A i B zostają nietknięte.
     const { snapshots } = await patientRecord(frame, ids.a);
     expect(snapshots.find(s => s.snapshotId === a.snapshotId)).toEqual(a);
@@ -174,11 +185,7 @@ test.describe('Brama P14 a dwa pomiary w jednym miesiącu wieku (P-BRAMA-MIESIAC
     await expect(page.locator('#weight')).toHaveValue('49');
     await page.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
     const c = await zapiszBezOkna(page, page, ids.a);
-    expect(wiersze(c.payload)).toContainEqual({ ageMonths: 161, height: 161.2, weight: 48.3 });
-    for (const section of ['advanced', 'growthBasic']) {
-      expect(wiersze(c.payload, section).filter(row => row.ageMonths === 161))
-        .toEqual([{ ageMonths: 161, height: 161.2, weight: 48.3 }]);
-    }
+    obieWizyty(c.payload);
   });
 
   test('2. dwa wiersze historii w jednym miesiącu wieku: nowa wizyta zapisuje się bez okna i zachowuje oba wiersze', async ({ page }) => {

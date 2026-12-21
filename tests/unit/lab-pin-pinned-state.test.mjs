@@ -578,6 +578,113 @@ describe('VildaLabClearState: ochrona wyniku w obu zakładkach przy czyszczeniu 
     expect(read()).toBe('busy');
   });
 
+  it('po otwarciu konta czeka na skrypt planu, także gdy zakładka pakietu jest już aktywna', async () => {
+    const { win, el } = lab();
+    win.performance = { now: Date.now };
+    const download = Promise.withResolvers();
+    win.VildaSession.getPendingAuthLoad = () => download.promise;
+    win.VildaSession.getPatient = () => null;
+    el('labModePackage').click();
+    const gate = win.document.querySelector('.lab-pkg-gate-title');
+    expect(gate.textContent).toBe('Przygotowuję wizytę…');
+    expect(el('labPkgValue-tsh')).toBeNull();
+    download.resolve();
+    win.VildaSession.getPendingAuthLoad = () => null;
+    win.VildaGrowthMode = { pending: () => false };
+    win.document.dispatchEvent({ type: 'vilda:growth-mode-changed' });
+    await vi.advanceTimersByTimeAsync(400);
+    // Odmowa lub niezgodność oznaczenia planu nie może odsłonić danych.
+    expect(gate.textContent).toBe('Nie wybrano pacjenta');
+    expect(el('labPkgValue-tsh')).toBeNull();
+  });
+
+  it.each(['bez zmian', 'inna osoba', 'inna sesja'])('po weryfikacji planu sprawdza właściciela wpisu (%s)', async (zmiana) => {
+    const { win, vault, el, wpisz, read } = lab();
+    let pid = PID, scope = 'konto-a', pending = false;
+    win.performance = { now: Date.now };
+    win.sessionStorage.getItem = key => key === 'vildaCurrentPatientId' ? pid : null;
+    win.VildaLabConverterRuntime.getPatientScope = () => scope;
+    win.VildaGrowthMode = { pending: () => pending };
+    win.VildaSession.getPatient = () => pending ? null : { name: pid === PID ? 'Fikcyjna A' : 'Fikcyjna B' };
+    const plan = () => win.document.dispatchEvent({ type: 'vilda:growth-mode-changed' });
+    el('labModePackage').click();
+    wpisz('labPkgValue-tsh', '2,1');
+    wpisz('labPkgComment', 'Wpis osoby A');
+    pending = true;
+    plan();
+    await vi.advanceTimersByTimeAsync(5500);
+    expect(win.document.querySelector('.lab-pkg-entry').hidden).toBe(true);
+    expect(el('labPkgGateAction').textContent).toBe('Spróbuj ponownie');
+    expect(read()).toBe('pending');
+    el('labPkgSave').click();
+    if (zmiana === 'inna osoba') pid = 'fikcyjna-b';
+    if (zmiana === 'inna sesja') scope = 'konto-b';
+    win.document.dispatchEvent({ type: 'vilda:patient-context-changed' });
+    const tenSam = zmiana === 'bez zmian';
+    expect(el('labPkgValue-tsh').value).toBe(tenSam ? '2,1' : '');
+    pending = false;
+    plan();
+    await vi.advanceTimersByTimeAsync(400);
+    expect(win.document.querySelector('.lab-pkg-entry').hidden).toBe(false);
+    expect(el('labPkgValue-tsh').value).toBe(tenSam ? '2,1' : '');
+    expect(el('labPkgComment').value).toBe(tenSam ? 'Wpis osoby A' : '');
+    expect(read()).toBe(tenSam ? 'pending' : 'ready');
+    expect(vault.savePatientNote).not.toHaveBeenCalled();
+  });
+
+  it('chroni ukryty wynik i otwarty kreator przed zmianą pakietu podczas weryfikacji', async () => {
+    const { win, el, wpisz } = lab();
+    const custom = { id: 'uabc1234567', name: 'Fikcyjny pakiet', analytes: ['ft4'] };
+    win.VildaPersistence = {
+      MODULE_KEY_META: { labCustomPackages: { kind: 'preference', storage: 'cloud-synced', perUser: true } },
+      readPreferenceJSON: key => key === 'labCustomPackages' ? { schemaVersion: 1, packages: [custom] } : null,
+      writePreferenceJSON: vi.fn(),
+    };
+    win.performance = { now: Date.now };
+    let pending = false;
+    win.VildaGrowthMode = { pending: () => pending };
+    win.VildaSession.getPatient = () => pending ? null : { name: 'Fikcyjna A' };
+    const plan = async value => {
+      pending = value;
+      win.document.dispatchEvent({ type: 'vilda:growth-mode-changed' });
+      await vi.advanceTimersByTimeAsync(400);
+    };
+    el('labModePackage').click();
+    wpisz('labPkgValue-tsh', '2,1');
+    const select = el('labPkgSelect');
+    await plan(true);
+    // Zdarzenia były już w kolejce, gdy wybór przestał być dostępny.
+    expect(select.disabled).toBe(true);
+    select.value = custom.id;
+    select.dispatch('change');
+    el('labPkgNew').click();
+    expect(el('labPkgCreator')).toBeNull();
+    await plan(false);
+    expect(select.value).toBe('thyroid');
+    expect(el('labPkgValue-tsh').value).toBe('2,1');
+    el('labPkgNew').click();
+    wpisz('labPkgCreatorName', 'Nowy fikcyjny pakiet');
+    const ft3 = el('labPkgCreatorOpt-ft3');
+    ft3.checked = true;
+    ft3.dispatch('change');
+    expect(el('labPkgCreatorSave').disabled).toBe(false);
+    await plan(true);
+    expect(el('labPkgCreator').hidden).toBe(false);
+    expect(el('labPkgCreatorSave').disabled).toBe(true);
+    el('labPkgCreatorSave').click();
+    await plan(false);
+    expect(el('labPkgCreatorName').value).toBe('Nowy fikcyjny pakiet');
+    expect(ft3.checked).toBe(true);
+    expect(el('labPkgCreatorSave').disabled).toBe(false);
+    expect(win.VildaPersistence.writePreferenceJSON).not.toHaveBeenCalled();
+    el('labPkgCreatorCancel').click();
+    expect(el('labPkgValue-tsh').value).toBe('2,1');
+    // Po odnowieniu drugi pakiet jest naprawdę dostępny.
+    select.value = custom.id;
+    select.dispatch('change');
+    expect(select.value).toBe(custom.id);
+  });
+
   it.each([true, false])('pilnuje zapisu pakietu Tarczyca i ewentualnego błędu drugiego wiersza (%s)', async (blad) => {
     const { win, vault, read, wpisz, el } = lab();
     el('labModePackage').click();
@@ -605,7 +712,11 @@ describe('VildaLabClearState: ochrona wyniku w obu zakładkach przy czyszczeniu 
   it('czeka także na zamknięcie oczekującego badania po zapisaniu wyniku z wcześniejszą datą', async () => {
     const { win, el, read } = lab('0,38');
     const { promise, resolve } = Promise.withResolvers();
-    win.VildaLabPendingResult = { choice: () => ({}), commit: vi.fn(() => promise) };
+    win.VildaLabPendingResult = {
+      ...win.VildaLabPendingResult,
+      choice: () => ({ checked: () => true }),
+      commit: vi.fn(() => promise),
+    };
     await vi.advanceTimersByTimeAsync(400);
     el('labPinResultBtn').click();
     el('labPinDate').value = WCZESNIEJ;

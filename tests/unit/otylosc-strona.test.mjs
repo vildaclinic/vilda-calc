@@ -267,7 +267,9 @@ describe('źródła łatek w artefaktach zminifikowanych (temat D)', () => {
     expect(karty).toContain('Dz.pomiaryOdcinka([{ageMonths:t.ageMonths,weight:t.weightKg},{ageMonths:A*12,weight:s}],t.ageMonths,A*12)');
     const pdf = plik('inline_index_04.js');
     expect(pdf).toContain('legacyLayout:__legacyLayout,pomiaryDziennika:__dz04}){');
-    expect(pdf).toContain('suppressSummaryBox:!!t,pomiaryDziennika:!t}).toDataURL(');
+    // Dziennik bieżącego pacjenta przysługuje siatce PRO. Free i wydruk
+    // zewnętrzny nie mogą dołączyć danych leczenia z otwartej wizyty.
+    expect(pdf).toContain('suppressSummaryBox:!!t,pomiaryDziennika:!t&&!freeDrawing}).toDataURL(');
     expect(pdf).toContain('if(__dz04!==!0)return;');
     // Siatki Palczewskiej (przycisk „Generuj siatkę” przy źródle Palczewska): 0–3 lata przez buildCentilePageCanvas,
     // 1–18 lat przez Fe (strona pionowa) i vilda_centile_landscape.js (strona pozioma).

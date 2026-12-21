@@ -12,7 +12,7 @@ import { startPwaUpdateServer } from '../support/pwa-update-server.mjs';
 //       przy ciemnym tle 2.
 //   (3) SW dozwolony, serwer aktualizacji (prawdziwy SW z SW_VERSION = <wersja>-status-e2e-N, wzór
 //       patient-status-pwa-update.spec.mjs): linia = wersja serwera; obca pamięć pwa-kalorii-shell-v9.9.9 niczego nie
-//       zmienia; po wdrożeniu i registration.update() „… · gotowa aktualizacja …-2”; po „Aktualizuj” w banerze „…-2”;
+//       zmienia; po wdrożeniu i registration.update() „… · pobrana aktualizacja …-2”; po „Aktualizuj” w banerze „…-2”;
 //       bez sieci po przeładowaniu nadal „…-2”.
 // Dane wyłącznie fikcyjne (gość, bez konta).
 
@@ -163,7 +163,7 @@ test.describe('P-WERSJA-APLIKACJI: SW dozwolony (serwer aktualizacji)', () => {
   test.use({ serviceWorkers: 'allow', reducedMotion: 'reduce', actionTimeout: 30_000 });
   test.setTimeout(180_000);
 
-  test('(3) linia = wersja SW; obca pamięć bez wpływu; gotowa aktualizacja; po „Aktualizuj” nowa; bez sieci ta sama', async ({ page, context, updateServer }) => {
+  test('(3) linia = wersja SW; obca pamięć bez wpływu; pobrana aktualizacja; po „Aktualizuj” nowa; bez sieci ta sama', async ({ page, context, updateServer }) => {
     const v1 = updateServer.cacheName().replace('pwa-kalorii-shell-v', '');
     await page.goto('/ustawienia.html', { waitUntil: 'load' });
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), null, { timeout: 120_000 });
@@ -179,7 +179,7 @@ test.describe('P-WERSJA-APLIKACJI: SW dozwolony (serwer aktualizacji)', () => {
       if (!registration) throw new Error('Brak rejestracji SW przed aktualizacją');
       await registration.update();
     });
-    await expect(wartosc(page)).toHaveText(`${v1} · gotowa aktualizacja ${v2}`, { timeout: 120_000 });
+    await expect(wartosc(page)).toHaveText(`${v1} · pobrana aktualizacja ${v2}`, { timeout: 120_000 });
 
     await gosc(page);
     const aktualizuj = page.locator('#sw-update-banner #sw-refresh');

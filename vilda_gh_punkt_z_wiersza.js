@@ -113,12 +113,19 @@
     var masa = liczba(x.masa);
     var kompletny = lata != null && lata >= 0 && miesiace >= 0 && lata * 12 + miesiace > 0
       && wzrost != null && wzrost > 0 && masa != null && masa > 0;
-    return {
+    var pm = {
       lata: lata, miesiace: miesiace, wzrost: wzrost, masa: masa, wiekKostny: liczba(x.wiekKostny),
       kompletny: kompletny, wiekMies: kompletny ? Math.round(lata * 12 + miesiace) : null,
       pusty: lata == null && mies == null && wzrost == null && masa == null,
       surowe: { lata: x.lata, miesiace: x.miesiace, wzrost: x.wzrost, masa: x.masa, wiekKostny: x.wiekKostny }
     };
+    if (typeof x.measurementUid === 'string' && x.measurementUid.trim()) pm.measurementUid = x.measurementUid;
+    if (typeof x.dateISO === 'string' && /^[1-9]\d{3}-\d\d-\d\d$/.test(x.dateISO)) {
+      var midnight = x.dateISO + 'T00:00:00.000Z';
+      var t = Date.parse(midnight);
+      if (isFinite(t) && new Date(t).toISOString() === midnight) pm.dateISO = x.dateISO;
+    }
+    return pm;
   }
 
   // Podsumowanie pomiaru w panelu; brakujące pole jako „—” (niekompletny wiersz blokuje zapis, ale panel go pokazuje).
@@ -132,6 +139,7 @@
 
   // Ten sam pomiar = te same napisy w polach wiersza (to one idą do zapisu przez polaZPodawanej).
   function kluczPomiaru(pm) {
+    if (pm && (pm.dateISO || pm.measurementUid)) return JSON.stringify([pm.surowe, pm.dateISO, pm.measurementUid]);
     return JSON.stringify(pm && pm.surowe ? pm.surowe : null);
   }
 
@@ -241,7 +249,10 @@
       igf1: wybor.igf1, dniIgf: wybor.dniIgf
     }, 'wsteczny');
     if (!wynik.ok) return { ok: false, komunikat: wynik.komunikat };
-    return { ok: true, punkt: A.punkt(A.noweId(), wynik.pola) };
+    var punkt = A.punkt(A.noweId(), wynik.pola);
+    if (pomiar.dateISO) punkt.dateISO = pomiar.dateISO;
+    if (pomiar.measurementUid) punkt.measurementUid = pomiar.measurementUid;
+    return { ok: true, punkt: punkt };
   }
 
   // ---------- warstwa DOM ----------
@@ -286,7 +297,8 @@
   }
   function wartosciWiersza(r) {
     var v = function (s) { var e = r.querySelector(s); return e ? e.value : ''; };
-    return { lata: v('.adv-age-years'), miesiace: v('.adv-age-months'), wzrost: v('.adv-height'), masa: v('.adv-weight'), wiekKostny: v('.adv-bone-age') };
+    return { lata: v('.adv-age-years'), miesiace: v('.adv-age-months'), wzrost: v('.adv-height'), masa: v('.adv-weight'),
+      wiekKostny: v('.adv-bone-age'), dateISO: r.dataset?.measurementDate, measurementUid: r.dataset?.measurementUid };
   }
   function panelWiersza(r) {
     if (otwarty && otwarty.r === r && otwarty.host && wDokumencie(otwarty.p)) return otwarty.p;

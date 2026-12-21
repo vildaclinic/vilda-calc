@@ -150,6 +150,7 @@ function growthFixture() {
   for (const [id, value] of Object.entries({ age: '13', ageMonths: '0', height: '159', weight: '47', sex: 'M', name: 'FIKCYJNY TEST' })) element(id, value);
   element('advResults'); element('basicGrowthResults');
   const win = { document: doc, vildaOnReady() {}, getAgeDecimal() { return Number(elements.get('age').value); } };
+  win.document.currentScript = { mountVildaFree: mount => mount(() => true, new AbortController().signal) };
   load(win, ['vilda_html.js', 'vilda_advanced_growth.js', 'growth-basic-module.js']);
   return { win, elements, writes };
 }

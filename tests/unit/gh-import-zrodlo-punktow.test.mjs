@@ -109,6 +109,27 @@ describe('P-GH-ZRODLO — mostek punktów GH czyta wyłącznie pamięć modułu 
     });
   }
 
+  it('odrębny pomiar GH z tego samego miesiąca zachowuje datę i tożsamość przy aktualizacji', async () => {
+    const env = srodowisko();
+    const reczny = wiersz();
+    for (const [i, value] of ['13','1','139.9','45'].entries()) reczny._inputs[POLA[i]].value = value;
+    reczny.setAttribute('data-measurement-uid', 'm-reczny');
+    reczny.setAttribute('data-measurement-date', '2025-03-16');
+    env.advC.appendChild(reczny);
+    const punkt = { ...PUNKT_MODULU, measurementUid: 'm-gh', dateISO: '2025-03-22' };
+    const { o } = opcje(env, [punkt], []);
+    const importuj = () => env.win.VildaAdvancedGrowth.importTherapyPointsToAdvancedGrowth(o);
+    await importuj();
+    expect(env.advC.children).toHaveLength(2);
+    const gh = env.advC.children.find(row => row.getAttribute('data-gh-id') === punkt.id);
+    expect(gh.getAttribute('data-measurement-uid')).toBe('m-gh');
+    expect(gh.getAttribute('data-measurement-date')).toBe('2025-03-22');
+    punkt.dateISO = '2025-03-24';
+    await importuj();
+    expect(gh.getAttribute('data-measurement-date')).toBe('2025-03-24');
+    expect(reczny.getAttribute('data-measurement-date')).toBe('2025-03-16');
+  });
+
   it('pusta pamięć modułu: brak wierszy GH i pusta lista, nawet gdy kopia w IndexedDB zawiera punkty', async () => {
     const env = srodowisko({ patientScopedStorageType: () => 'local' });
     const { o, slad } = opcje(env, [], [PUNKT_KOPII]);

@@ -586,8 +586,12 @@
     'formularz': 'W formularzu s\u0105 dane. Wr\u00f3\u0107 do niego i zako\u0144cz prac\u0119 przed aktualizacj\u0105.',
     'szybka-sciezka': 'Wr\u00f3\u0107 do Szybkiej \u015bcie\u017cki i zako\u0144cz prac\u0119 w formularzu.',
     'docpro': 'Nie uda\u0142o si\u0119 potwierdzi\u0107 stanu DocPro. Otw\u00f3rz DocPro i sprawd\u017a dane przed aktualizacj\u0105.',
-    'inne-okno': 'Aktualizacja poczeka na zako\u0144czenie pracy we wszystkich oknach aplikacji.',
-    'niegotowa': 'Nie uda\u0142o si\u0119 potwierdzi\u0107, czy mo\u017cna bezpiecznie uruchomi\u0107 aktualizacj\u0119.',
+    'wczytywanie': 'Trwa wczytywanie aplikacji. Po zako\u0144czeniu ponownie sprawdz\u0119 gotowo\u015b\u0107 do aktualizacji.',
+    'sprawdzanie-okien': 'Sprawdzam, czy mo\u017cna bezpiecznie uruchomi\u0107 aplikacj\u0119 ponownie.',
+    'brak-odpowiedzi': 'Brak odpowiedzi podczas sprawdzania aktualizacji. Je\u015bli problem si\u0119 powtarza, sprawd\u017a zapis pracy, zamknij wszystkie okna Vildy i otw\u00f3rz j\u0105 ponownie.',
+    'limit-czasu': 'Jedno z okien nie odpowiedzia\u0142o na czas. Sprawdzam ponownie. Je\u015bli problem si\u0119 powtarza, zapisz prac\u0119 i zamknij pozosta\u0142e okna Vildy.',
+    'inne-okno': 'Sprawd\u017a pozosta\u0142e karty i okna Vildy. Aktualizacja poczeka, a\u017c wszystkie b\u0119d\u0105 gotowe.',
+    'niegotowa': 'Nie uda\u0142o si\u0119 potwierdzi\u0107 gotowo\u015bci aplikacji. Je\u015bli problem si\u0119 powtarza, sprawd\u017a zapis pracy, zamknij wszystkie okna Vildy i otw\u00f3rz j\u0105 ponownie.',
     'logowanie': 'Zaktualizujesz j\u0105 po zalogowaniu.',
     'start-synchronizacji': 'Zaktualizujesz j\u0105 po zako\u0144czeniu synchronizacji. Ponowne uruchomienie teraz przerwa\u0142oby pobieranie danych.',
     'nowe-urzadzenie': 'Zaktualizujesz j\u0105 po zako\u0144czeniu przenoszenia danych na to urz\u0105dzenie.',
@@ -659,7 +663,7 @@
   function Bau_powody() {
     try {
       var lc = Bau_kontrola();
-      var r = lc && lc.updateBannerGateReasons();
+      var r = lc && lc.updateBannerGateReasons(true);
       if (Array.isArray(r)) return r.slice();
     } catch (x) { /* brak potwierdzenia */ }
     return ['niegotowa'];
@@ -682,6 +686,7 @@
   // Widok stanu: [znacznik, ton znacznika, ikona, tytul, opis, sprawdzanie (null = ukryty), aktywne sprawdzanie, zastosuj (null = ukryty), aktywne zastosuj].
   function Bau_widok() {
     var nowa = Bau.nowa ? 'Nowa wersja ' + Bau.nowa : 'Nowa wersja';
+    var pobrana = 'Pobrano aktualizacj\u0119' + (Bau.nowa ? ' ' + Bau.nowa : '');
     switch (Bau.stan) {
       case 'sprawdzam':
         return ['Sprawdzam\u2026', 'neutralny', 'krecioly', 'Sprawdzam, czy jest nowa wersja\u2026', 'To potrwa kilka sekund.', 'Sprawdzam\u2026', false, null, false];
@@ -692,11 +697,14 @@
           'Mo\u017cesz dalej pracowa\u0107. Gdy pobieranie si\u0119 sko\u0144czy, pojawi si\u0119 przycisk \u201eZaktualizuj teraz\u201d.', 'Sprawd\u017a aktualizacje', false, null, false];
       case 'gotowa':
         if (Bau.ponow) return ['Nowa wersja', 'nowa', 'pauza', 'Aktualizacja wstrzymana',
-          nowa + ' jest gotowa. ' + Bau.ponow, null, false, 'Spr\u00f3buj ponownie', true];
+          pobrana + '. ' + Bau.ponow, null, false, 'Spr\u00f3buj ponownie', true];
         return ['Nowa wersja', 'nowa', 'nowa', nowa + ' jest gotowa',
           'Aplikacja uruchomi si\u0119 ponownie, tak jak po \u201eAktualizuj\u201d w banerze. Trwa to kilka sekund.', null, false, 'Zaktualizuj teraz', true];
       case 'wstrzymana':
-        return ['Nowa wersja', 'nowa', 'pauza', nowa + ' jest gotowa', Bau_POWODY[Bau.powod] || Bau_POWOD_INNY, null, false, 'Zaktualizuj teraz', false];
+        var trwa = Bau.powod === 'sprawdzanie-okien' || Bau.powod === 'wczytywanie';
+        return ['Nowa wersja', 'nowa', trwa ? 'krecioly' : 'pauza',
+          trwa ? pobrana : 'Aktualizacja' + (Bau.nowa ? ' ' + Bau.nowa : '') + ' wstrzymana',
+          Bau_POWODY[Bau.powod] || Bau_POWOD_INNY, null, false, 'Zaktualizuj teraz', false];
       case 'aktualizuje':
         return ['Nowa wersja', 'nowa', 'krecioly', 'Uruchamiam ponownie z now\u0105 wersj\u0105\u2026', 'Trwa to kilka sekund.', null, false, 'Zaktualizuj teraz', false];
       case 'blad':
@@ -1008,7 +1016,7 @@
    ponad limit 600 (tests/unit/sw-precache-stron.test.mjs; decyzja 2 z 2026-11-02).
    Numer to SW_VERSION service workera, ktory naprawde obsluguje strone: wiadomosc {type:'VILDA_WERSJA'} przez
    MessageChannel do navigator.serviceWorker.controller, SW odpowiada wlasna stala (strona nie ma kopii numeru).
-   Oczekujacy SW (registration.waiting) pytany osobno: " . gotowa aktualizacja X"; gdy milczy, sam dopisek bez X
+   Oczekujacy SW (registration.waiting) pytany osobno: " . pobrana aktualizacja X"; gdy milczy, sam dopisek bez X
    (tak jak baner, ktory reaguje na samo registration.waiting). registration.installing: " . pobieranie aktualizacji...".
    Kontroler milczy dluzej niz 2 s albo odpowiada nie tak (SW sprzed tej zmiany): "starsza wersja (numer nieznany)".
    Bez kontrolera albo bez SW: "nieustalona" (registration.active nie jest pytany).
@@ -1077,7 +1085,7 @@
   function Bwa_tekst(o) {
     var t = o && o.stan === 'ok' && o.aktywna ? o.aktywna
       : (o && o.stan === 'starsza' ? 'starsza wersja (numer nieznany)' : 'nieustalona');
-    if (o && (o.czeka || o.oczekujaca)) t += ' \u00b7 gotowa aktualizacja' + (o.oczekujaca ? ' ' + o.oczekujaca : '');
+    if (o && (o.czeka || o.oczekujaca)) t += ' \u00b7 pobrana aktualizacja' + (o.oczekujaca ? ' ' + o.oczekujaca : '');
     else if (o && o.instalacja) t += ' \u00b7 pobieranie aktualizacji\u2026';
     return t;
   }

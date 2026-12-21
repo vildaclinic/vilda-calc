@@ -37,7 +37,12 @@
       basics: ['firstName', 'lastName', 'sex', 'dobInput', 'age', 'ageMonths', 'ageWeeks', 'height', 'weight'].map(value),
       visit: w.VildaVisitContext ? w.VildaVisitContext.capture({ user: { measuredAtISO: measured } }, { patientId: patientId(), readOnly: true }) : null };
   }
-  function goal() { return byId('customGoalWrap')?.querySelector('[data-cel-wlasny-choice][aria-pressed="true"]')?.getAttribute('data-cel-wlasny-choice') || 'maintain'; }
+  function goal() {
+    // The form retains the user's prior choice during a risk block. Only an
+    // enabled choice may be used for the current plan and its explanation.
+    return byId('customGoalWrap')?.querySelector('[data-cel-wlasny-choice][aria-pressed="true"]:not(:disabled)')
+      ?.getAttribute('data-cel-wlasny-choice') || 'maintain';
+  }
   function journeyState() { return w.VildaBmiJourney?.getSnapshot()?.state || null; }
   function configured() {
     try { return w.VildaPersistence?.readPreferenceJSON('CARD_VISIBILITY', {})?.dietRecommendationsBtn !== false; }
@@ -67,6 +72,7 @@
     if (!who.saved?.[0] || !who.saved[1]) return null;
     try {
       var rows = await item.vault.getPatientVisits(who.patient);
+      if (w.VildaProAccess?.isRenewing?.() && !await w.VildaProAccess.waitForRenewal()) return null;
       if (!ownerValid(item)) return null;
       var row = rows.find(entry => entry.patientId === who.patient && entry.visitId === who.saved[0]
         && entry.snapshotId === who.saved[1] && (entry.rev ?? 0) === who.saved[2]);
@@ -99,8 +105,9 @@
     var item = { vault, token: vault.captureSyncOperationSession(), ownerKey: key, readOnly: true, saved: null };
     savedHomeVisit = item;
     savedVisitSource(item, who).then(saved => {
-      if (savedHomeVisit !== item || !ownerValid(item)) return;
-      item.saved = saved;
+      if (savedHomeVisit !== item) return;
+      if (ownerValid(item)) item.saved = saved;
+      else savedHomeVisit = null;
       schedule();
     });
     return false;
@@ -485,7 +492,7 @@
     }
   }
   function refreshFooter() {
-    if (!draft || !dialog.open) return;
+    if (!draft || !dialog.open || draft.guard?.pending()) return;
     if (!stillOwned()) { close(true); return; }
     var projection = !draft.readOnly || draft.canReport ? draftProjection() : null;
     if (!draft.readOnly && draft.goal === 'custom' && projection?.customGoalAvailable === false && draft.values.growthEndedFlag !== draft.baseValues.growthEndedFlag) {
@@ -747,7 +754,12 @@
       setText(status, ''); refreshFooter(); schedule();
       if (draft?.nutrition) setText(status, 'Dane zastosowane');
       byId('vhomeDietPlanEnergy').scrollIntoView({ block: 'nearest' });
-    } finally { if (draft === item) { item.applying = false; if (!ownerValid(item)) close(true); } }
+    } finally {
+      if (draft === item) {
+        item.applying = false;
+        if (!item.guard?.pending() && !ownerValid(item)) close(true);
+      }
+    }
   }
   function prepareReport() {
     if (!stillOwned() || dirty() || !available() || !savedReportReady(draft)) return;
@@ -766,41 +778,58 @@
     var copied = false;
     try { copied = await w.VildaDietRecommendations.copyHomeReport(report.result, { isCurrent: () => currentReport(item, report) }); }
     catch (_) { /* Prompt for manual copy when the browser refuses access. */ }
+    var wait = item.guard?.pending();
+    if (wait && !await wait) return;
     if (currentReport(item, report)) setText(byId('vhomeDietReportStatus'), copied ? 'Skopiowano zalecenia.' : 'Zaznacz tekst w podglądzie i skopiuj go ręcznie.');
   }
   async function savePdf() {
     var item = draft, report = item?.report;
     if (!currentReport(item, report) || item.pdfPending || !w.VildaDietRecommendations.hasHomePdfAvailable()) return;
     item.pdfPending = true;
-    var actor = dialog.querySelector('[data-home-diet-action="pdf"]');
+    var actor = dialog.querySelector('[data-home-diet-action="pdf"]'), failed = false;
     try {
       var task = w.VildaDietRecommendations.generatePdfReport(actor, 'classic', {
         scope: report.scope, isCurrent: () => currentReport(item, report)
       });
       refreshReport(); await task;
-    } catch (_) {
-      if (currentReport(item, report)) setText(byId('vhomeDietReportStatus'), 'Nie udało się przygotować dokumentu. Spróbuj ponownie.');
-    } finally { item.pdfPending = false; if (draft === item) refreshReport(); }
+    } catch (_) { failed = true; }
+    var wait = item.guard?.pending();
+    if (wait && !await wait) return;
+    item.pdfPending = false;
+    if (draft !== item || !stillOwned()) return;
+    if (failed && currentReport(item, report)) setText(byId('vhomeDietReportStatus'), 'Nie udało się przygotować dokumentu. Spróbuj ponownie.');
+    refreshReport();
   }
   function close(force, focus, fromHistory) {
     if (!dialog?.open) return true;
+    if (!force && draft?.guard?.pending()) return false;
     if (!force && dirty() && !w.confirm('Odrzucić niezastosowane założenia planu?')) return false;
     var old = draft; draft = null;
     if (old) w.clearInterval(old.timer);
     dialog.close(); dialog.removeAttribute('aria-modal'); dialog.querySelector('.vhome-dialog-body').replaceChildren();
+    old?.guard?.dispose();
     if (!fromHistory && old && w.history.state?.vildaHomeDialog === old.historyToken) w.history.back();
     if (focus || !force) (old?.opener?.isConnected && !old.opener.disabled ? old.opener : byId('vhomeDietExpand')).focus({ preventScroll: true });
     return true;
   }
   async function open(mode) {
     var tab = mode === 'report' ? 1 : 0;
+    if (draft?.guard?.pending()) return false;
     if (dialog?.open) { if (stillOwned()) { selectTab(tab, true); return true; } close(true); return false; }
     if (!canEdit() || !configured()) return false;
     var opener = d.activeElement, vault = w.VildaVault, token = vault.captureSyncOperationSession(), who = owner();
     if (!who) return false;
     var pending = { vault, token, ownerKey: JSON.stringify(who) };
     try { loading = loading || w.VildaPatientReportLoader.ensure(); await loading; }
-    catch (_) { loading = null; homeSummaryKey = null; setText(byId('vhomeDietNote'), 'Nie udało się otworzyć zaleceń. Spróbuj ponownie.'); return false; }
+    catch (_) {
+      loading = null;
+      if (ownerValid(pending)) {
+        homeSummaryKey = null;
+        setText(byId('vhomeDietNote'), 'Nie udało się otworzyć zaleceń. Spróbuj ponownie.');
+      }
+      return false;
+    }
+    if (w.VildaProAccess?.isRenewing?.() && !await w.VildaProAccess.waitForRenewal()) return false;
     if (!ownerValid(pending) || dialog?.open) return false;
     var saved = await savedVisitSource(pending, who);
     if (!ownerValid(pending) || dialog?.open) return false;
@@ -813,9 +842,18 @@
       scope: Object.fromEntries(documentFields.map(id => [id, withinVisible(byId(id), byId('dietRecommendationsContent')) && value(id) === true])) };
     draft.canReport = available() && savedReportReady(draft);
     if (!rebase()) { draft = null; return false; }
-    render(); w.VildaHomeWorkspace.fitDialog(dialog); dialog.setAttribute('aria-modal', 'true'); dialog.showModal(); refreshFooter();
+    render(); w.VildaHomeWorkspace.fitDialog(dialog); dialog.setAttribute('aria-modal', 'true'); dialog.showModal();
+    var item = draft;
+    item.guard = w.VildaProAccess?.guardView?.(dialog, {
+      isCurrent: () => draft === item && dialog.open && stillOwned(),
+      onInvalid: () => { if (draft === item) close(true); }
+    });
+    refreshFooter();
+    if (draft !== item) return false;
     w.history.pushState(Object.assign({}, w.history.state, { vildaHomeDialog: draft.historyToken }), '', w.location.href);
-    draft.timer = w.setInterval(function () { if (!stillOwned()) close(true); }, 250);
+    item.timer = w.setInterval(function () {
+      if (draft === item && !item.guard?.pending() && !stillOwned()) close(true);
+    }, 250);
     if (mode === 'road' && byId('vhomeDietImpact') && !byId('vhomeDietImpact').hidden) byId('vhomeDietImpact').scrollIntoView({ block: 'nearest' });
     else selectTab(tab, true);
     return true;
@@ -918,8 +956,7 @@
       if (button.disabled !== disabled) button.disabled = disabled;
     });
     renderHome(ready, reportReady);
-    if (draft && !draft.applying && !stillOwned()) close(true);
-    else if (draft && !draft.applying) refreshFooter();
+    if (draft && !draft.applying) refreshFooter();
     retryReadiness(ready);
   }
   function schedule() { if (started && paneVisible() && !frame) frame = w.requestAnimationFrame(refresh); }
@@ -952,6 +989,7 @@
     ['input', 'change'].forEach(name => w.addEventListener(name, event => {
       if (!dialog?.open || !dialog.contains(event.target)) return;
       event.stopImmediatePropagation();
+      if (draft?.guard?.pending()) return;
       if (!stillOwned()) { close(true); return; }
       var read = valueChanges.get(event.target);
       if (!read || draft.readOnly) return;
@@ -969,7 +1007,7 @@
       'vilda:patient-loaded', 'vilda:patient-load-presentation', 'vilda:home-screen-changed', 'vilda:state-restored',
       'vilda:main-session-restored', 'vilda:initial-main-session-restore-settled', 'vilda:persist-restored',
       'vilda:intake-restore-readiness', 'vilda:dob-restored', 'vilda:auth-boot-settled', 'vilda:ds-source-state',
-      'vildaProAccessChanged', 'vildaResultsModeChanged'].forEach(name => d.addEventListener(name, schedule));
+      'vildaProRenewalChanged', 'vildaProAccessChanged', 'vildaResultsModeChanged'].forEach(name => d.addEventListener(name, schedule));
     var observer = new w.MutationObserver(schedule);
     ['toNormInfo', 'planResults'].forEach(id => { var node = byId(id); if (node) observer.observe(node, { childList: true, subtree: true }); });
     ['metabolicSummarySection', 'dietRecommendationsBtn', 'toNormCard', 'planCard'].forEach(id => {

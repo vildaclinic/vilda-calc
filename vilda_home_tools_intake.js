@@ -27,11 +27,13 @@
     const advanced = syncId && w._findAdvRowBySyncId?.(syncId);
     // A legacy positional syncId can temporarily refer to a different manual
     // measurement. Only the native twin or a confirmed matching point owns GH.
-    const ghTwin = advanced && w.VildaAdvancedGrowth?.matchesAdvancedIntakeMeasurement?.(advanced, node) ? advanced : null;
+    const uid = node.dataset.measurementUid || null;
+    const dateISO = node.dataset.measurementDate || null;
+    const ghTwin = !uid && !dateISO && advanced && w.VildaAdvancedGrowth?.matchesAdvancedIntakeMeasurement?.(advanced, node) ? advanced : null;
     const ghId = node.getAttribute('data-gh-id') || ghTwin?.getAttribute('data-gh-id') || null;
     const gh = !!ghId || node.getAttribute('data-gh-sync') === 'true' || ghTwin?.getAttribute('data-gh-sync') === 'true';
     const values = Object.fromEntries(fields.map(([key, className]) => [key, fieldControl(node, className).value]));
-    return { id: rowIds.get(node), locked, gh, ghId, syncId, values };
+    return { id: rowIds.get(node), locked, gh, ghId, uid, dateISO, syncId, values };
   }
 
   function read() {
@@ -109,6 +111,10 @@
             input.removeAttribute('min');
             input.removeAttribute('max');
             input.step = 'any';
+          }
+          if (ageFromDate(row) && (key === 'ageYears' || key === 'ageMonths')) {
+            input.readOnly = true;
+            input.title = 'Wiek wynika z daty pomiaru. Datę możesz poprawić we Wzrastaniu.';
           }
           input.className = className;
           card.append(control);
@@ -216,6 +222,10 @@
       && Number(height) > 0 && Number(weight) > 0;
   }
 
+  function ageFromDate(row) {
+    return !!row.dateISO && !!w.VildaDobAge?.readISO?.();
+  }
+
   function planRows(draft, nodes) {
     const originals = new Map(nodes.map(node => {
       const row = copyRow(node);
@@ -231,10 +241,12 @@
         continue;
       }
       const original = originals.get(row.id);
-      if (!original || keep.has(row.id)) return null;
+      if (!original || keep.has(row.id) || original.row.uid !== row.uid || original.row.dateISO !== row.dateISO) return null;
       keep.add(row.id);
       if (sameValues(row.values, original.row.values)) continue;
       if (original.row.locked || original.row.gh || !complete(row.values)) return null;
+      if (ageFromDate(original.row) && ['ageYears', 'ageMonths'].some(key =>
+        row.values[key] !== original.row.values[key])) return null;
       edits.push({ ...original, values: row.values });
     }
     const remove = Array.from(originals.values()).filter(({ row }) => !keep.has(row.id));
@@ -247,7 +259,7 @@
   }
 
   function apply(draft, isCurrent) {
-    if (!isCurrent()) return false;
+    if (!isCurrent() || typeof w.update !== 'function') return false;
     const pal = byId('intakePal');
     if (!pal || !Array.from(pal.options).some(option => option.value === draft.pal)) return false;
     const plan = planRows(draft, nativeRows());
@@ -269,6 +281,11 @@
       if (!isCurrent() || !node.isConnected) return false;
       const live = copyRow(node);
       if (live.locked || live.gh) return false;
+      if (!live.uid && w.VildaGrowthMode?.pro()) {
+        const uid = w.VildaDataImportExport.newMeasurementUid?.();
+        if (!uid) return false;
+        node.dataset.measurementUid = uid;
+      }
       fields.forEach(([key, className]) => { fieldControl(node, className).value = values[key]; });
     }
     if (!isCurrent()) return false;
@@ -286,6 +303,10 @@
     if (palChanged) pal.dispatchEvent(event('change'));
     if (!isCurrent()) return false;
     w.calcEstimatedIntake();
+    if (!isCurrent()) return false;
+    // The plan reads the history and energy estimate published by the intake
+    // calculation. Reassess the goal before the user can reopen the plan.
+    w.update();
     if (!isCurrent()) return false;
     w.vildaPersistScheduleSave();
     w.VildaDataImportExport.scheduleMainSessionSave();

@@ -4,13 +4,13 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readPublishedPrecachePin, verifyPublishedPrecacheHistory } from '../support/podbij-wersje.mjs';
 
-// The integration branch can carry dozens of reviewed PRs above the fixed
-// publication pin. Keep both ancestry proofs bounded as that history grows.
-// 2026-12-02: the pin (#1098) reached 62 first-parent commits below audyt, the
-// sum of the previous rounds, so every PR failed; two more rounds allow 254.
-const DEEPEN_STEPS = [2, 4, 8, 16, 32, 64, 128];
+// Pin #1098 reached the previous 254-step limit on 2026-12-17. Stop
+// as soon as ancestry is proved, with a separate bounded budget for each tip.
+const DEEPEN_STEPS = [2, 4, 8, 16, 32, 64, 128, 256, 512, 1024];
 function git(katalog, args) {
-  return execFileSync('git', args, { cwd: katalog, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 20_000 }).trim();
+  // A single deepening fetch can take more than 20 s on a busy runner.
+  const timeout = args[0] === 'fetch' ? 90_000 : 20_000;
+  return execFileSync('git', args, { cwd: katalog, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout }).trim();
 }
 
 export function preparePublishedPrecacheHistory({ katalog = process.cwd() } = {}) {

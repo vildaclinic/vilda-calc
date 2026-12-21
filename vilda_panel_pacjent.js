@@ -94,7 +94,7 @@
     var nazwa = '';
     try {
       var d = w.document;
-      ['name', 'fullName', 'advName', 'basicGrowthName'].some(function (id) {
+      ['name', 'fullName', 'advName'].some(function (id) {
         var el = d && d.getElementById(id);
         var v = el && typeof el.value === 'string' ? el.value.trim() : '';
         if (v) nazwa = norm(v);

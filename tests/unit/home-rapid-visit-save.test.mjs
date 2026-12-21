@@ -40,6 +40,17 @@ describe('Szybka ścieżka — zapis w sejfie', () => {
     expect(row.payload.user).not.toHaveProperty('dobISO');
     expect((await d.vault.listPatients())[0].snapshotCount).toBe(1);
   });
+  it('refuses a conflicting growth source before the first save and allows a clean retry', async () => {
+    const d = await device(), input = d.begin();
+    const prepare = vi.fn().mockReturnValueOnce('Sprawdź wybraną siatkę.');
+    d.win.VildaDataImportExport.prepareWorkingGrowthSource = prepare;
+    await expect(d.save(input)).rejects.toThrow('Sprawdź wybraną siatkę.');
+    expect(await d.vault.listPatients()).toEqual([]);
+    const receipt = await d.save(input);
+    expect(prepare).toHaveBeenCalledTimes(2);
+    expect(await d.vault.getPatientVisits(receipt.patientId)).toHaveLength(1);
+  });
+
   it('stops a first save if a different anonymous visit replaces the form during directory lookup', async () => {
     const d = await device(), initial = d.begin();
     const list = d.vault.listPatientDirectory.bind(d.vault);
@@ -93,14 +104,14 @@ describe('Szybka ścieżka — zapis w sejfie', () => {
   it('archives the previous measurement on a separate draft and verifies the unchanged source when adding a visit', async () => {
     const d = await device();
     d.draft.advanced.data = {measurements:[]};
-    d.draft.growthBasic = {data:{measurements:[]}};
     const {patientId} = await d.save(d.begin());
     const [original] = await d.vault.getPatientVisits(patientId);
     const before = structuredClone(original);
     const observation = {ageMonths:145, height:145, weight:35};
     // The native history helper can append to arrays inside the previous form.
     d.win.VildaDataImportExport._ensureCurrentMeasurementInHistory = previous => {
-      for (const key of ['advanced', 'growthBasic']) previous[key].data.measurements.push({...observation});
+      expect(previous).not.toHaveProperty('growthBasic');
+      previous.advanced.data.measurements.push({...observation});
     };
     vi.spyOn(d.vault, 'getPatientVisits').mockResolvedValueOnce([original]);
     d.draft.user.weight = 36;
@@ -112,8 +123,8 @@ describe('Szybka ścieżka — zapis w sejfie', () => {
     expect(rows.find(row => row.snapshotId === original.snapshotId)).toEqual(before);
     const added = rows.find(row => row.snapshotId === receipt.snapshotId);
     expect(added.visitId).not.toBe(original.visitId);
-    expect(added.payload).toMatchObject({user:{weight:36}, advanced:{data:{measurements:[observation]}},
-      growthBasic:{data:{measurements:[observation]}}});
+    expect(added.payload).toMatchObject({user:{weight:36}, advanced:{data:{measurements:[observation]}}});
+    expect(added.payload).not.toHaveProperty('growthBasic');
   });
 
   it('preserves independent measurements on different days when rapid intake supplies the same values', async () => {
@@ -121,19 +132,18 @@ describe('Szybka ścieżka — zapis w sejfie', () => {
     const point = {ageMonths:120, height:142, weight:34};
     const a = {...point, dateISO:'2024-10-23', uid:'m-one'};
     const b = {...point, dateISO:'2024-10-29', uid:'m-two'};
-    for (const key of ['advanced', 'growthBasic']) {
-      d.draft[key] = {...d.draft[key], data:{measurements:[{...a}, {...b}]}};
-    }
+    d.draft.advanced.data = {measurements:[{...a}, {...b}]};
     const {patientId} = await d.save(d.begin());
     const [original] = await d.vault.getPatientVisits(patientId);
-    for (const key of ['advanced', 'growthBasic']) d.draft[key].data.measurements = [{...a}];
+    d.draft.advanced.data.measurements = [{...a}];
     d.draft.user.weight = 36;
     const receipt = await d.save({...d.begin('2026-11-23'), choice:{patientId}});
     expect(receipt).toMatchObject({status:'saved', patientId});
     const rows = await d.vault.getPatientVisits(patientId);
     expect(rows.find(row => row.snapshotId === original.snapshotId)).toEqual(original);
     const {payload} = rows.find(row => row.snapshotId === receipt.snapshotId);
-    for (const key of ['advanced', 'growthBasic']) expect(payload[key].data.measurements).toEqual([a, b]);
+    expect(payload.advanced.data.measurements).toEqual([a, b]);
+    expect(payload).not.toHaveProperty('growthBasic');
   });
 
   it('rejects a same-revision change of the source at the native rapid intake commit', async () => {

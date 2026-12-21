@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { prepareGabinet } from '../support/gabinet-patient-fixture.mjs';
+import { fictionalCareCloud } from '../support/care-plans-sync-fixture.mjs';
 import { createFictionalVault, shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { wybierzBadanie } from '../support/lab-historia-dane.mjs';
@@ -14,8 +14,23 @@ test.setTimeout(180_000);
 // Decyzja właściciela z 2026-12-02: pokwitowanie kopiuje też podsumowanie wyników.
 const RECEIPT_ACTIONS = ['Następny pacjent', 'Skopiuj podsumowanie wyników', 'Dodaj wyniki badań', 'Otwórz kartę pacjenta'];
 
-async function saveRapidPatient(page) {
-  const { frame } = await prepareGabinet(page);
+// Każda ramka sprawdza podpis tego samego fikcyjnego planu. Opcja pro: false
+// wyłącza atrapę dostępu, żeby Lab rzeczywiście czekał na weryfikację.
+async function rapidAccount(page) {
+  const context = page.context();
+  await context.route(url => url.hostname !== '127.0.0.1', route => route.abort());
+  await fictionalCareCloud().attach(context);
+  const fixture = await createFictionalVault(page, {
+    shell: true, pro: false, waitForAccountReadyBeforeReload: true,
+  });
+  for (const owner of [page, fixture.frame]) await owner.waitForFunction(() => window.VildaProAccess?.hasAccess());
+  await context.route('**/entitlement', route => route.request().method() === 'GET' &&
+    route.request().frame() !== page.mainFrame() ? route.abort() : route.fallback());
+  return fixture;
+}
+
+async function saveRapidPatient(page, fixture) {
+  const { frame } = fixture ?? await rapidAccount(page);
   await frame.locator('#vhomeGabinetStart [data-entry="rapid"]').click();
   await expect(frame.locator('.main-content')).toHaveAttribute('data-vhome-screen', 'rapid');
   // Clearing the form for a new intake briefly quarantines edits.
@@ -82,6 +97,97 @@ test('pokwitowanie Szybkiej ścieżki: „Dodaj wyniki badań” otwiera pakiet 
 
   await receipt.getByRole('button', { name: 'Dodaj wyniki badań', exact: true }).click();
   await expectPackageForVisit(page, frame, patientId, visit, visits);
+});
+
+test('Lab wczytany w tle przywraca sesję raz po „Dodaj wyniki badań”, nawet gdy skrypt konta jeszcze nie istnieje', async ({ page }) => {
+  // Zatrzymaj zależność dołączaną w Lab między sejfem a modułem konta.
+  // Prawdziwy sygnał po otwarciu wizyty musi dotrzeć przed zwolnieniem pobierania.
+  let lab, release, allowPlan;
+  const waitForPlan = new Promise(resolve => { allowPlan = resolve; });
+  await page.route('**/vilda_pro_access.js*', async route => {
+    if (route.request().frame() === lab) await waitForPlan;
+    await route.fallback();
+  });
+  const wait = new Promise(resolve => { release = resolve; });
+  await page.route('**/vilda_care_plans.js*', async route => {
+    const frame = route.request().frame();
+    if (new URL(frame.url()).pathname.endsWith('/przelicznik-jednostek.html')) {
+      lab = frame;
+      await wait;
+    }
+    await route.continue();
+  });
+  try {
+    const fixture = await rapidAccount(page);
+    await expect.poll(() => lab && !lab.isDetached(), { timeout: 30_000 }).toBe(true);
+    await lab.evaluate(() => {
+      const vault = window.VildaVault, restore = vault.tryRestoreSession;
+      const slot = vault.getEntitlementSlotId;
+      const gate = new Promise(resolve => {
+        window.__finishLabCheck = () => { vault.getEntitlementSlotId = slot; resolve(); };
+      });
+      vault.getEntitlementSlotId = async function (...args) {
+        const value = await Reflect.apply(slot, this, args);
+        window.__waitingForLabCheck = true;
+        await gate;
+        return value;
+      };
+      const events = window.__labSession = { calls: [], unlocks: [], signals: 0 };
+      vault.onUnlock(event => events.unlocks.push(event.trigger));
+      vault.tryRestoreSession = function (...args) {
+        events.calls.push({ auth: Boolean(window.VildaAuthUI), unlocked: vault.isUnlocked() });
+        return Reflect.apply(restore, this, args);
+      };
+      window.addEventListener('storage', event => {
+        if (event.key === 'vilda-auth-ping-v1') events.signals++;
+      });
+    });
+    const { frame, receipt, patientId, visit, visits } = await saveRapidPatient(page, fixture);
+    const before = await lab.evaluate(() => window.__labSession.signals);
+    await receipt.getByRole('button', { name: 'Dodaj wyniki badań', exact: true }).click();
+    await lab.waitForFunction(count => window.__labSession.signals > count, before, { polling: 50, timeout: 20_000 });
+    await expect(page).toHaveURL(/#\/lab$/);
+    expect(await lab.evaluate(() => ({
+      hasScript: !!document.querySelector('script[src*="vilda_auth_ui.js"]'),
+      unlocked: window.VildaVault.isUnlocked(), calls: window.__labSession.calls,
+    }))).toEqual({ hasScript: false, unlocked: false, calls: [] });
+    release();
+    await lab.waitForFunction(() => window.VildaAuthUI?.isBootReady(), null, { timeout: 30_000 });
+    await expect(lab.getByText('Kto się loguje?', { exact: true })).toBeHidden();
+    // Sejf już odblokowany, a skrypt sprawdzający plan jeszcze nie dotarł.
+    expect(await lab.evaluate(() => !window.VildaGrowthMode && !!window.VildaSession.getPendingAuthLoad())).toBe(true);
+    // Powłoka może czekać z przełączeniem zakładki do zdarzenia load.
+    await expect(lab.getByText('Nie wybrano pacjenta', { exact: true })).toBeHidden();
+    await expect(lab.locator('#labPkgValue-tsh:enabled:visible, #labPkgSave:enabled:visible')).toHaveCount(0);
+    allowPlan();
+    // Plan nadal czeka na sprawdzenie, szkic jest niedostępny.
+    await lab.waitForFunction(() => window.__waitingForLabCheck && window.VildaGrowthMode.pending()
+      && document.readyState === 'complete');
+    await expect(lab.getByText('Przygotowuję wizytę…', { exact: true })).toBeVisible();
+    await expect(lab.locator('#labPkgValue-tsh:enabled:visible, #labPkgSave:enabled:visible')).toHaveCount(0);
+    await lab.evaluate(() => window.__finishLabCheck());
+    await lab.waitForFunction(() => window.VildaGrowthMode.pro());
+    await expect(lab.locator('#labPatientText')).toContainText('Kobieta · 5.1 lat');
+    await expect(lab.locator('#labPkgValue-tsh')).toBeEditable();
+    expect(await lab.evaluate(id => {
+      const account = window.VildaVault.getCurrentUser()?.userId;
+      return {
+        sameAccount: !!account && account === window.parent.VildaVault.getCurrentUser()?.userId,
+        samePatient: sessionStorage.getItem('vildaCurrentPatientId') === id,
+        calls: window.__labSession.calls, unlocks: window.__labSession.unlocks,
+      };
+    }, patientId)).toEqual({
+      sameAccount: true, samePatient: true, calls: [{ auth: true, unlocked: false }], unlocks: ['restore'],
+    });
+    await expectPackageForVisit(page, frame, patientId, visit, visits);
+    const others = await frame.evaluate(async ids => Promise.all(ids.map(async id =>
+      (await window.VildaVault.listPatientNotesForPatient(id)).filter(note => note.labResult).length
+    )), [fixture.ids.a, fixture.ids.b]);
+    expect(others).toEqual([0, 0]);
+  } finally {
+    release();
+    allowPlan();
+  }
 });
 
 test('Szybka ścieżka przy wolnym odtwarzaniu sesji pozwala zapisać Tarczycę bez przełączania pakietów', async ({ page }) => {
@@ -312,6 +418,7 @@ test('pokwitowanie Szybkiej ścieżki na telefonie: „Jednostki lab.” w menu 
 test('samodzielna strona bez powłoki: pokwitowanie nie obiecuje dopięcia wyników do wizyty', async ({ page }) => {
   // Poza powłoką otwarta wizyta nie przechodzi do przelicznika, więc wynik nie byłby dopięty do wizyty.
   await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.context().route(url => url.hostname !== '127.0.0.1', route => route.abort());
   const { frame } = await createFictionalVault(page, { shell: false, waitForAccountReadyBeforeReload: true });
   await frame.locator('#vhomeGabinetStart [data-entry="rapid"]').click();
   await frame.waitForFunction(() => Date.now() > Number(window.__vildaPersistClearUntil || 0));

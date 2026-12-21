@@ -84,11 +84,10 @@
     }
     // The native New action still archives the previous measurement at its
     // originally recorded age. Only the new draft uses the chart's identity.
-    const next = {...payload, name, user, advanced,
+    const clinical = root.VildaGrowthHistory?.project(payload) ?? Object.fromEntries(
+      Object.keys(payload).filter(key => !/^(?:growthBasic|basicGrowth)/.test(key)).map(key => [key, payload[key]]));
+    const next = {...clinical, name, user, advanced,
       clinical: {...payload.clinical, downSyndrome: data.clinical?.downSyndrome === true}};
-    if (payload.growthBasic && Object.hasOwn(payload.growthBasic, 'name')) {
-      next.growthBasic = {...payload.growthBasic, name};
-    }
     for (const key of ['guardian', 'perinatal', 'puberty']) {
       if (Object.hasOwn(data, key)) next[key] = data[key];
       else delete next[key];

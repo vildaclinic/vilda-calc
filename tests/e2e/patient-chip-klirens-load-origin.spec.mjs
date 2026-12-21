@@ -1,5 +1,6 @@
+import { expectVaultUnchanged } from '../support/pro-history-upgrade.mjs';
 import { expect, test as base } from '@playwright/test';
-import { createFictionalVault, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 import { withHomeDeployment } from '../support/home-rollout-server.mjs';
 import { expectPatientChipStatus, expectWorkingVisit, openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
@@ -15,15 +16,29 @@ test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', actionTimeout: 15_0
 test.setTimeout(240_000);
 
 async function settled(owner) {
+  // Powłoka może odtworzyć panel w osobnym dokumencie, który potrzebuje
+  // własnego potwierdzenia fikcyjnego konta PRO przed odczytem jego danych.
+  await useSavedFixturePlan(owner);
   await owner.waitForFunction(() => window.VildaVault?.isUnlocked()
     && window.VildaAuthUI?.isBootReady?.()
     && typeof window.collectUserData === 'function'
     && !document.documentElement.classList.contains('vilda-auth-locked'));
   await czekajNaOdtworzenieSesji(owner);
-  await owner.waitForFunction(() => !window.__vildaPersistRestoring
-    && !window.VildaDobAge?.restorePending?.()
-    && !window.VildaDataImportExport?.isMainSessionRestorePending?.()
-    && Number(window.__vildaPersistPauseUntil || 0) <= Date.now());
+  await expect.poll(() => owner.evaluate(() => ({
+    restoring: Boolean(window.__vildaPersistRestoring),
+    dob: Boolean(window.VildaDobAge?.restorePending?.()),
+    session: Boolean(window.VildaDataImportExport?.isMainSessionRestorePending?.()),
+    pause: Math.max(0, Number(window.__vildaPersistPauseUntil || 0) - Date.now()),
+    plan: window.VildaProAccess?.getDisplayState?.(),
+    pro: window.VildaGrowthMode.pro(),
+    free: window.VildaGrowthMode.free(),
+    pending: window.VildaGrowthMode.pending(),
+    blocked: Boolean(window.VildaPersistence?.isGrowthSessionBlocked?.()),
+    boot: window.VildaAuthUI?.isBootReady?.(),
+  })), { timeout: 15_000 }).toEqual({
+    restoring: false, dob: false, session: false, pause: 0,
+    plan: 'pro', pro: true, free: false, pending: false, blocked: false, boot: true,
+  });
   await owner.evaluate(() => new Promise(resolve => {
     requestAnimationFrame(() => requestAnimationFrame(resolve));
   }));
@@ -112,11 +127,9 @@ async function expectSaved(page, owner, { original, patientId, choice, reference
       expect(history.filter(row => JSON.stringify(row) === JSON.stringify(previous)),
         `${label}: poprzedni pomiar zarchiwizowany raz`).toHaveLength(1);
     }
-    const basicHistory = (original.growthBasic?.data?.measurements || []).map(measurementTuple);
-    if (basicHistory.length) {
-      expect((state.main.growthBasic?.data?.measurements || []).map(measurementTuple),
-        `${label}: zachowana podstawowa historia`).toEqual(expect.arrayContaining(basicHistory));
-    }
+    expect(state.main, `${label}: brak sekcji Free po wczytaniu w PRO`).not.toHaveProperty('growthBasic');
+    expect(state.main._vildaPersist?.globals || {}, `${label}: brak stanu kalkulatora Free`)
+      .not.toHaveProperty('basicGrowthData');
     if (checkIntakeArchive) {
       const previous = { ageMonths: original.user.age * 12 + (original.user.ageMonths || 0),
         ageYears: original.user.age + (original.user.ageMonths || 0) / 12,
@@ -283,12 +296,6 @@ async function reloadStart(page, shell) {
   const owner = shell ? await shellFrame(page, 'Start') : page;
   await settled(owner);
   return owner;
-}
-
-async function expectVaultUnchanged(owner, patientId, original, snapshotCount) {
-  const record = await owner.evaluate(id => window.VildaVault.getPatient(id), patientId);
-  expect(record.snapshots, 'nawigacja nie tworzy nowej wersji w sejfie').toHaveLength(snapshotCount);
-  expect(record.snapshots[0].payload, 'nawigacja nie zmienia zapisu w sejfie').toEqual(original);
 }
 
 for (const full of [true, false]) {

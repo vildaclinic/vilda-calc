@@ -2173,17 +2173,6 @@ ${perKgFormatted} mg/kg/d`;
       ghWierszKursu(tbody, 4, wiersz.Gw_naglowek);
     }
   }
-  /** B.64: przy kilku kursach tylko wiersze biezacego (ostatniego) kursu; jeden kurs — wszystkie, jak dotad. */
-  function ghMetrykiBiezacegoKursu(metryki) {
-    if (!Array.isArray(metryki) || !metryki.some((item) => item && item.Gw_kurs != null)) {
-      return metryki;
-    }
-    const ost = Math.max.apply(
-      null,
-      metryki.map((item) => (item && item.Gw_kurs) || 0),
-    );
-    return metryki.filter((item) => item && item.Gw_kurs === ost);
-  }
   /** Wiek nowego punktu (karta: #age, #ageMonths) albo edytowanego (formularz edycji) dla reguly kursow. */
   /* ZM 5–7 (decyzja właściciela 2026-12-11, makieta etapu 4c, WK3 i WK6 w. 3): jeden punkt leczenia na wiek w latach
      i miesiącach — jak w Karcie pacjenta (VildaGhPunktZWiersza.zajetyMiesiac, wiek punktu = round(lata × 12 + miesiące)).
@@ -2693,6 +2682,10 @@ ${perKgFormatted} mg/kg/d`;
       baseGv = null,
       baseDiff = null;
     for (const groupPoints of courseGroups) {
+      const indicators = window.VildaGhWskazniki;
+      if (indicators && typeof indicators.porownajPunktyKursu === 'function') {
+        groupPoints.sort(indicators.porownajPunktyKursu);
+      }
       baseHsd = null;
       baseGv = null;
       baseDiff = null;
@@ -2724,6 +2717,8 @@ ${perKgFormatted} mg/kg/d`;
         }
         let gv = null,
           gvWindowYears = null,
+          gvWindowDays = null,
+          gvPeriod = null,
           gvShortGap = false;
         if (idx > 0 && prevHeight != null && hVal != null && isFinite(hVal) && prevAgeM != null) {
           /* P-TEMPO etap 4: tempo miedzy kolejnymi wizytami liczy WYLACZNIE VildaTempoWzrastania.odcinek(); odstep < 6 mies. niesie flage krotkiego odstepu (pokazywany z oznaczeniem, bez werdyktu). */
@@ -2735,16 +2730,22 @@ ${perKgFormatted} mg/kg/d`;
                   {
                     ageMonths: prevAgeM,
                     height: prevHeight,
+                    dateISO: groupPoints[idx - 1].dateISO,
+                    uid: groupPoints[idx - 1].measurementUid,
                   },
                   {
                     ageMonths: ageM,
                     height: hVal,
+                    dateISO: pt.dateISO,
+                    uid: pt.measurementUid,
                   },
                 )
               : null;
           if (tempoSegment && tempoSegment.cmPerYear != null) {
             gv = tempoSegment.cmPerYear;
             gvWindowYears = tempoSegment.gapM / 12;
+            gvWindowDays = tempoSegment.gapDays;
+            gvPeriod = window.VildaTempoWzrastania.opisPary(tempoSegment);
             gvShortGap = !!tempoSegment.krotki;
           }
         }
@@ -2776,6 +2777,8 @@ ${perKgFormatted} mg/kg/d`;
           hSDS_deltaPrev: deltaPrevH,
           gv_abs: gv,
           gvOknoLat: gvWindowYears,
+          gvOknoDni: gvWindowDays,
+          gvOpisPary: gvPeriod,
           gvKrotki: gvShortGap,
           gv_deltaBase: gvDeltaBase,
           gv_deltaPrev: gvDeltaPrev,
@@ -2901,7 +2904,7 @@ ${perKgFormatted} mg/kg/d`;
         item.tempo != null && isFinite(item.tempo)
           ? `${fmtNum(item.tempo, 1)} cm/rok` +
               (item.tempoOknoMies != null
-                ? ` (z ${item.tempoOknoMies} mies.${item.tempoKrotki ? ', kr\xF3tki odst\u0119p' : ''})`
+                ? ` (z ${item.tempoOknoDni != null ? item.tempoOknoDni + ' dni' : item.tempoOknoMies + ' mies.'}${item.tempoKrotki ? ', kr\xF3tki odst\u0119p' : ''})`
                 : '')
           : '\u2014',
       );
@@ -2922,7 +2925,7 @@ ${perKgFormatted} mg/kg/d`;
     wrap.appendChild(table);
     section.appendChild(wrap);
   }
-  function renderB64ResponseNote(metrics) {
+  function renderB64ResponseNote(points) {
     const section = document.getElementById('ghTherapyMetricsSection');
     if (!section) {
       return false;
@@ -2931,7 +2934,7 @@ ${perKgFormatted} mg/kg/d`;
     const b64Module = typeof window !== 'undefined' ? window.VildaGhResponseB64 : null;
     let assessment;
     try {
-      assessment = b64Module && typeof b64Module.ocenOstatni === 'function' ? b64Module.ocenOstatni(metrics) : null;
+      assessment = b64Module && typeof b64Module.ocenPunktyGH === 'function' ? b64Module.ocenPunktyGH(points) : null;
     } catch (error) {
       logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
       assessment = null;
@@ -2973,6 +2976,7 @@ ${perKgFormatted} mg/kg/d`;
     }
     ghMonitorClearHtml(body);
     if (!metrics || metrics.length === 0) {
+      renderB64ResponseNote([]);
       const sec2 = document.getElementById('ghTherapyMetricsSection');
       if (sec2) {
         sec2.style.display = 'none';
@@ -3006,11 +3010,12 @@ ${perKgFormatted} mg/kg/d`;
       tr.appendChild(sdsCell);
       const gvCell = document.createElement('td');
       gvCell.className = 'gh-metric-gv';
+      if (m.gvOpisPary) gvCell.title = m.gvOpisPary;
       gvCell.dataset.abs =
         m.gv_abs != null && isFinite(m.gv_abs)
           ? fmtNum(m.gv_abs, 1) +
             (m.gvOknoLat != null
-              ? ' (z ' + Math.round(m.gvOknoLat * 12) + ' mies.' + (m.gvKrotki ? ', kr\xF3tki odst\u0119p' : '') + ')'
+              ? ' (z ' + (m.gvOknoDni != null ? m.gvOknoDni + ' dni' : Math.round(m.gvOknoLat * 12) + ' mies.') + (m.gvKrotki ? ', kr\xF3tki odst\u0119p' : '') + ')'
               : '')
           : '\u2014';
       gvCell.dataset.delta_base =
@@ -3059,7 +3064,8 @@ ${perKgFormatted} mg/kg/d`;
         modeSelect.dataset.listenerAttached = 'true';
       }
     }
-    renderB64ResponseNote(ghMetrykiBiezacegoKursu(metrics));
+    // B.64 używa okresu z Karty. Tabela powyżej nadal porównuje sąsiednie wizyty.
+    renderB64ResponseNote(validTherapyPoints());
     updateTherapyMetricsDisplay();
   }
   function updateTherapyMetricsDisplay() {
@@ -3303,7 +3309,9 @@ ${perKgFormatted} mg/kg/d`;
     return {
       ageMonths: (typeof totalAgeMonths === 'number' && isFinite(totalAgeMonths)) ? totalAgeMonths : null,
       height: (!isNaN(heightRaw) && isFinite(heightRaw)) ? heightRaw : null,
-      weight: (!isNaN(weightRaw) && isFinite(weightRaw)) ? weightRaw : null
+      weight: (!isNaN(weightRaw) && isFinite(weightRaw)) ? weightRaw : null,
+      uid: window.VildaDataImportExport?.currentMeasurementUid?.(),
+      dateISO: window.VildaDobAge?.measurementDayForVelocity?.()
     };
   }
   function approxEqualMeasurement(a, b, tolerance){
@@ -3315,6 +3323,8 @@ ${perKgFormatted} mg/kg/d`;
     if (!point || current.ageMonths == null || current.height == null || current.weight == null) return false;
     const pointAgeMonths = Math.round(((point.ageYears || 0) * 12) + (point.ageMonths || 0));
     if (pointAgeMonths !== current.ageMonths) return false;
+    if (point.measurementUid && point.measurementUid !== current.uid) return false;
+    if (point.dateISO && point.dateISO !== current.dateISO) return false;
     const pointHeight = (point.height != null && isFinite(point.height)) ? Number(point.height) : null;
     const pointWeight = (point.weight != null && isFinite(point.weight)) ? Number(point.weight) : null;
     if (pointHeight == null || pointWeight == null) return false;
@@ -3360,14 +3370,19 @@ ${perKgFormatted} mg/kg/d`;
           return ta - tb;
         }),
         current = getCurrentUserMeasurementBasics(),
-        rowAgesM = new Set();
+        previousRows = [];
       advContainer.querySelectorAll('.measure-row').forEach(function (a) {
         const ageM = a.querySelector('.adv-age-years'),
           monthsInput = a.querySelector('.adv-age-months'),
           years = ageM ? parseInt(ageM.value, 10) : NaN,
           months = monthsInput ? parseInt(monthsInput.value, 10) : NaN;
         if (isFinite(years) || isFinite(months)) {
-          rowAgesM.add(Math.round((isFinite(years) ? years : 0) * 12 + (isFinite(months) ? months : 0)));
+          previousRows.push({
+            age: Math.round((isFinite(years) ? years : 0) * 12 + (isFinite(months) ? months : 0)),
+            uid: a.dataset?.measurementUid, dateISO: a.dataset?.measurementDate,
+            height: parseFloat(a.querySelector('.adv-height')?.value),
+            weight: parseFloat(a.querySelector('.adv-weight')?.value),
+          });
         }
       });
       pts.forEach((pt) => {
@@ -3375,11 +3390,20 @@ ${perKgFormatted} mg/kg/d`;
           return;
         }
         const o = Math.round((pt.ageYears || 0) * 12 + (pt.ageMonths || 0));
-        if (rowAgesM.has(o)) {
+        // Ten sam miesiąc nie wystarcza do wykluczenia samodzielnego pomiaru.
+        // Zachowujemy tolerancję starszych wierszy jak w mostku karty zaawansowanej.
+        const index = previousRows.findIndex((r) =>
+          r.age === o &&
+          (!pt.measurementUid || pt.measurementUid === r.uid) &&
+          (!pt.dateISO || pt.dateISO === r.dateISO) &&
+          (pt.measurementUid || pt.dateISO || (!r.uid && !r.dateISO)) &&
+          approxEqualMeasurement(pt.height, r.height) &&
+          (pt.weight == null || !isFinite(r.weight) || approxEqualMeasurement(pt.weight, r.weight)));
+        if (index >= 0) {
+          previousRows.splice(index, 1);
           return;
         }
         /* P-SPOZYCIE-PETLA (P4): wiersz punktu bez przeliczenia - syncTherapyToAdvancedGrowth() na koncu przelicza karte raz. Dotad kazdy punkt dawal pelne calculateGrowthAdvanced w panelu DocPro (tez w tle powloki). */
-        rowAgesM.add(o);
         window.addAdvMeasurementRow({
           skipInitialRecalc: true,
         });
@@ -3389,6 +3413,8 @@ ${perKgFormatted} mg/kg/d`;
           return;
         }
         row.setAttribute('data-gh-sync', 'true');
+        if (pt.dateISO) row.setAttribute('data-measurement-date', pt.dateISO);
+        if (pt.measurementUid) row.setAttribute('data-measurement-uid', pt.measurementUid);
         if (pt.id !== undefined) {
           row.setAttribute('data-gh-id', String(pt.id));
         }

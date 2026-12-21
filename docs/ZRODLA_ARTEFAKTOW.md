@@ -2,6 +2,61 @@
 
 Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii `vilda-calc` (`audyt`, `main` i 73 gałęzie) oraz prywatnych repozytoriów właściciela dostępnych przez GitHub (P-ZRODLA, polecenie właściciela 2026-09-29).
 
+## P-TEMPO-DATY i przełącznik porównania w PRO (18.12.2026)
+
+Baza to `audyt` na `656a99374a90d3501875de582ee39529f507686c`.
+Źródłem obliczeń jest bezpośrednio wykonywany `vilda_tempo_wzrastania.js`.
+Dobór źródeł i interfejs korzystają z `vilda_home_visit_comparison_model.js`,
+`vilda_home_comparison_clinical.js`, `vilda_home_visit_comparison.js` i arkusza
+o tej samej nazwie. Źródła wierszy historii i osi czasu sejfu są w
+`tools/tempo-vault-history.fragment.txt` i `tools/tempo-vault-timeline.fragment.txt`.
+`tools/tempo-vault-delta.mjs` stosuje odwracalne podstawienia na poprzedniej
+bazie i sprawdza jej SHA-256. Odtworzenie całego łańcucha przebiega przez
+`node tools/pro-measurement-history-vault-delta.mjs --write`. Sprawdzenie bez
+zapisu wykonaj bez argumentu `--write`.
+
+W plikach z fragmentami skompresowanymi zmieniają się miejsca przekazania
+punktów do obliczeń i opisu wyniku. Obliczenia zaawansowane i Free
+przekazują do silnika odrębne dane. Prezentacja korzysta z modelu w
+`vilda_summary_cards.js` (m.in. `qHvSdsInput` i `vildaPorownanieZPoprzednim`),
+`vilda_patient_summary_copy.js`, `vilda_patient_report.js`, `vilda_epicrisis_ui.js`
+i `vilda_epicrisis.js`. Dokładną różnicę wraz z wersjami odtwórz na czystej
+kopii powyższej bazy poleceniami poniżej, ustawiając `wydanie` na SHA
+scalenia P-TEMPO-DATY. Nie uruchamiaj starszych podstawień ponownie na nowych plikach.
+
+```sh
+git diff --binary 656a99374a90d3501875de582ee39529f507686c "$wydanie" -- . | git apply --index
+node tools/pro-measurement-history-vault-delta.mjs
+node tools/check_clinical_workspace_boundary.mjs
+node tools/build-visit-ui-precache.mjs
+node tools/clinical-audit-auth-delta.mjs
+```
+
+Po następnych zmianach kodu odtwórz numery i obie warstwy zależne od
+wersji zgodnie z § 6 AGENTS.md. Wycofanie wydania wymaga nowej wersji
+zasobów i pamięci podręcznej. Nie cofaj zawartości kartoteki.
+
+## Pomiary wzrastania w PRO i Free (17.12.2026)
+
+Baza zmian to `audyt` w wersji `6804f26edec18a84560f7e923c4e5d96747df40f`.
+Nowe funkcje interfejsu są w plikach wykonywanych przez aplikację.
+Przy odtwarzaniu zmian w skompresowanych fragmentach użyj
+`node tools/apply-growth-consumers.mjs --write` i
+`node tools/apply-growth-persistence.mjs --write`. Bez opcji zapisu oba
+programy sprawdzają wynik. `node tools/growth-runtime-delta.mjs` porównuje
+starsze fragmenty kodu obliczeń z bazą. Funkcja `applyProGrowthAuth`
+z `tools/apply-pro-growth-auth.mjs` działa na bazowej wersji AuthUI przed
+podniesieniem numerów zasobów. Pełną różnicę po nadaniu wersji utrwala
+`node tools/clinical-audit-auth-delta.mjs --write`.
+
+Źródła zmian w sejfie to `tools/pro-measurement-history-vault.fragment.txt`,
+`tools/pro-growth-history.fragment.txt` i `tools/pro-growth-vault.fragment.txt`.
+`node tools/pro-measurement-history-vault-delta.mjs --write` składa na bazie
+obie warstwy w kolejności stosowanej przez łańcuch odtwarzania sejfu.
+Uruchomienie bez opcji zapisu weryfikuje odwracalność. Po zmianie sejfu
+zaktualizuj oba skróty w manifeście przestrzeni klinicznej, a po nadaniu
+wersji zasobów odbuduj też pakiet interfejsu wizyty.
+
 ## Uprawnienia edytora szablonów Notatnika
 
 Czytelne źródło kontroli zapisu, przypięcia i usunięcia szablonu oraz punkty
@@ -4395,6 +4450,15 @@ korzysta z natywnego identyfikatora synchronizacji `ee` oraz porównania pomiaru
 Czytelne źródła edytorów to `vilda_home_growth.js` i `vilda_home_tools_intake.js`.
 Przebieg częściowego importu sprawdzają `gh-tozsamosc-parowanie.test.mjs` i `gh-tozsamosc-spozycie.spec.mjs`.
 
+### Odświeżenie celu po zmianie historii masy
+
+Bezpośrednimi źródłami są `vilda_home_tools_intake.js` (zatwierdzenie pomiarów
+i ponowne przeliczenie w bieżącej wizycie) i `vilda_home_diet.js` (odczyt
+dostępnego celu). Sprawdzenia w `home-workspace-diet.spec.mjs` oraz
+`home-workspace-intake.spec.mjs` korzystają z tych samych plików co Start.
+Po nadaniu wersji zasobów należy odtworzyć pakiet wizyt poleceniem
+`node tools/build-visit-ui-precache.mjs --write`.
+
 ### Historia wzrostu po wyborze „Nowy pomiar”
 
 W `custom-fixes.js` funkcja `newVisit` wywołuje `vildaRehydrateBasicGrowthFromState`
@@ -4640,6 +4704,60 @@ SHA bez zmian) stosują tę samą jedną zmianę do wyroczni w samym teście (`Z
 `tests/unit/gh-edycja-karta.test.mjs` (atrapa monitora) i `tests/e2e/gh-edycja-karta.spec.mjs` (DocPro w powłoce).
 Reguły, przypadki i granice: `docs/clinical/ALGORITHMS.md`, P-GH-EDYCJA-KARTA.
 
+## Jednostki lab. — uruchomienie konta przed pierwszym wejściem z Szybkiej ścieżki
+
+Po kliknięciu „Dodaj wyniki badań” sygnał powłoki mógł dotrzeć do ramki
+z już wczytanym sejfem, zanim pojawił się znacznik skryptu konta.
+Synchronizacja odblokowywała sejf. Drugie przywrócenie przez moduł konta
+zwracało `false` i pojawiał się wybór konta.
+
+Zmiany w publikowanych plikach względem `f1f94a64` można odtworzyć bez minifikacji.
+
+- W `vilda_session_bridge.js` końcową gałąź `f||(f=V.reduce(…)` w `w()`
+  zastępuje `f||loadAuthDependencies()`. Czytelny blok przed `function I()` zachowuje
+  kolejność listy `V` i pamięć zakończonego pobrania `f`. Nowe
+  `VildaSession.getPendingAuthLoad()` zwraca obietnicę tylko w trakcie pobierania.
+  Sam odczyt niczego nie ładuje. Przy sukcesie znacznik znika przed ogłoszeniem
+  `vilda:auth-loaded`, przy błędzie znika razem z `f`.
+- W obsłudze błędu `A(e)` usuwamy wyłącznie nowy znacznik skryptu utworzony
+  przez mostek dla elementu listy `V`. Kolejne jawne `ensureAuthLoaded()` może
+  pobrać skrypt na nowo. Zastane znaczniki i arkusze stylów pozostają na miejscu.
+  Próby FSB8 i FSB9 sprawdzają ponowienie oraz ochronę zastanego skryptu.
+- W `vilda_frame_sync.js` blok `Fs_waitForLoader()` przed `function _()` jest
+  wywoływany między sprawdzeniami `Fs_przywracanie` i `Fs_startTrwa()`.
+  Gdy brakuje `VildaAuthUI`, sygnały czekają na to samo pobieranie.
+  Po jego zakończeniu `_()` sprawdza stan od początku, bez zachowywania klucza
+  ani pacjenta. Wylogowanie, kontrola dostępu, pięciosekundowy limit startu
+  istniejącego modułu pozostawały wtedy bez zmian. FS2 domknięto poniżej.
+
+Próby FSB5–FSB7 w `tests/unit/frame-sync-jedno-przywrocenie.test.mjs`
+odtwarzają oba sygnały podczas pobierania, wylogowanie i błąd pobrania.
+Wykorzystują rzeczywisty mostek, synchronizację i sejf z danymi fikcyjnymi.
+
+## Jednostki lab. — dane pacjenta po sprawdzeniu planu
+
+Źródłami są czytelne pliki publikowane bez generowania i minifikacji.
+
+- W `przelicznik-jednostek.html`, obok nasłuchu `vilda:patient-context-changed`,
+  po rozstrzygnięciu `vilda:growth-mode-changed` wywołujemy
+  `refreshPatientContext()` dla bieżącego pacjenta zalogowanego użytkownika.
+- W `vilda_lab_packages.js` dołączamy to samo zdarzenie do wywołań `schedule()`.
+  Gdy po starcie konta brakuje jeszcze nazwiska i trwa sprawdzanie planu,
+  `context()` zwraca stan `preparing`. W `refresh()` istniejący wpis pozostaje
+  w pamięci podczas tej przerwy tylko przy zgodności `sameOwner()`.
+  `planPending()` uwzględnia też ostatnią część pobierania modułu konta,
+  zanim powstanie `VildaGrowthMode`. `pausedPackage()` chroni wówczas
+  rozpoczęty wpis przed zmianą składu pakietu, także z otwartego kreatora.
+  Sprawdzenia `visitCurrent()`, uprawnień i właściciela nadal obowiązują.
+- Próby przeglądarkowe w `tests/e2e/szybka-sciezka-wyniki-badan.spec.mjs`
+  i `tests/e2e/podstrony-odnowienie-pro.spec.mjs` używają lokalnie podpisanego
+  fikcyjnego planu. Pierwsza opóźnia kolejno pobranie zależności konta,
+  skryptu sprawdzającego plan i odczyt potrzebnego do tego identyfikatora.
+  Druga opóźnia ten sam odczyt przy odnowieniu z rozpoczętym pakietem.
+- W `tests/unit/lab-pin-pinned-state.test.mjs` sprawdzamy również wznowienie
+  po przekroczeniu pięciu sekund, zmianę pacjenta i zmianę kontekstu sesji
+  oraz zachowanie wpisu i otwartego kreatora przy opóźnionych zdarzeniach.
+
 ## Powłoka i Start — jedno przywrócenie sesji w panelu, nowy ekran startowy po utracie ważności sesji (P-START-PUSTY; `vilda_frame_sync.js` 3 → 4, `vilda_home_gabinet_start.js` 19 → 20, `vilda_home_gabinet.js` 35 → 36, 2026-12-02)
 
 Zgłoszenie z iPhone'a (PWA): po ponownym otwarciu aplikacji i zalogowaniu w powłoce Start pokazywał kafelki „Rozpocznij pracę”, a po przejściu do DocPro i z powrotem był pusty do przeładowania. Zablokowany panel dostawał sygnał tego samego logowania dwa razy (BroadcastChannel `vilda-auth` i zdarzenie `storage` klucza `vilda-auth-ping-v1`) i dwa razy wołał `VildaVault.tryRestoreSession()`. `_a()` w sejfie sprawdza `T()` przed pierwszym `await`, więc oba wywołania kończyły się `He("restore")`, a drugie odblokowanie unieważniało tokeny `captureSyncOperationSession()` pobrane między nimi. Ekran startowy Gabinetu zamontowany w tej chwili po ukryciu panelu sam się kończył, a Gabinet trzymał jego martwy uchwyt.
@@ -4655,7 +4773,22 @@ Czekanie na start modułu konta zamyka dwa wyścigi z `Ei()` w `vilda_auth_ui.js
 
 Czytelne `vilda_home_gabinet_start.js` i `vilda_home_gabinet.js` zmieniają się wprost. `VildaHomeGabinetStart.mount()` przyjmuje `options.onDestroy(handle)`, wołane z `destroy()`, a uchwyt ma `isCurrent`. Akcje lekarza (`select`, `openAll`, `showView`, `openQuick`, `openEntry`) na ekranie z nieaktualną sesją sejfu kończą go (`live()`). Gabinet zeruje `picker` przed `destroy()` (`destroyPicker`), po zakończeniu bieżącego ekranu planuje `render()` (`pickerEnded`), a `render()` montuje nowy ekran w miejsce uchwytu z `isCurrent() === false`.
 
-Znane ograniczenie, poza tą zmianą: wylogowanie w powłoce w trakcie przywracania w panelu, zanim panel zaimportuje klucz, zostawia panel odblokowany, bo `tryRestoreSession` kończy się ponownym zapisem sesji karty (`Ae()`), więc ponowne sprawdzenie stanu po przywróceniu widzi klucz. Wymaga zmiany w `vilda_vault.js` (sprawdzenie zapisu sesji przed jego ponownym zapisem); przypadek FS2 przypina obecne zachowanie.
+**Domknięcie FS2 (19.12.2026).** Właściciel zaakceptował spójne zakończenie
+sesji także w panelach w trakcie startu. Sygnalizację w trakcie przywracania
+obsługuje `vilda_frame_sync.js`, a ponowny start po zmianie logowania
+`vilda_auth_ui.js`. Panel odczytuje aktualny tryb przechowywania z karty
+bez usuwania danych nowej sesji (`vilda_persistence_adapter.js`).
+Odnowienie czasu ważności w ramach tego samego logowania i odczyt
+wcześniejszych sesji v2 pozostają dostępne. Nie zmieniono limitów czasu.
+
+Czytelnym źródłem zmian obsługi sesji w `vilda_vault.js` jest
+`tools/session-restore-vault.fragment.txt`. Narzędzie
+`tools/session-restore-vault-delta.mjs` nakłada tę warstwę po warstwie
+tempa wzrastania i odtwarza poprzedni obraz do kontroli historycznych.
+Sprawdzenie odtwarzalności: `node tools/pro-growth-vault-delta.mjs` oraz
+`node tools/check_clinical_workspace_boundary.mjs`. Blok natywny bez zmian.
+Kontrole FS2–FS2k, `auth-boot-readiness.test.mjs`, `przerwana-praca-adapter.test.mjs`
+i `tests/e2e/sesja-pozny-start-panelu.spec.mjs` korzystają z fikcyjnych kont.
 
 Testy: `tests/unit/frame-sync-jedno-przywrocenie.test.mjs` (prawdziwy sejf i `vilda_frame_sync.js` w powłoce i panelu, FS1–FS3 i FSB1–FSB4), `tests/e2e/home-gabinet-start-landing.spec.mjs` (logowanie w powłoce po ponownym otwarciu, Start → DocPro → Start; ekran startowy z nieaktualną sesją).
 
@@ -6344,3 +6477,50 @@ Próba regresji po błędzie HTTP 503 odkłada pobieranie, wznawia je powrotem
 do okna, zatrzymuje odpowiedź na status albo zaszyfrowaną kopię i wyłącza
 synchronizację w ramce. Po zwolnieniu odpowiedzi sejf pozostaje pusty.
 Test sprawdza też zwolnienie blokady pobierania i tożsamość użytkownika.
+
+### Spójność siatki przy zmianie wieku (2026-12-17)
+
+W `vilda_advanced_growth.js` źródłem są bezpośrednio czytelne funkcje `calculateForAgeInput`,
+`wt`, `refreshGrowthSource` i `calculationSourceConflict`. Pierwsza obsługuje pola lat
+i miesięcy, a ostatnia czyta wybrane źródło z istniejącego odcisku obliczeń `Fp`.
+Bez generatora, zmiany kolejności skryptów i modyfikacji danych referencyjnych.
+Testy w `tests/unit/siatki-zmiana-wieku.test.mjs` i `tests/e2e/siatki-zmiana-wieku.spec.mjs`.
+
+Przeliczenie w `refreshGrowthSource` pomija synchronizację wierszy i wywołanie
+`refreshEstimatedIntakeVisibility`, tak samo jak odtworzenie modelu przed zapisem.
+Test `tests/e2e/cel-wlasny.spec.mjs` dodatkowo potwierdza zachowanie historii masy.
+
+Po wyczyszczeniu formularza dopasowanie pustego modelu do źródła wykonuje
+również gałąź bez wieku w `updateGrowthDataSourceControls`. Obsługa
+`restoreKeptFormVisit` w `vilda_data_import_export.js` i jej fragment
+w `tools/apply_restore_result_batching.mjs` zachowują pierwszeństwo
+potwierdzonego odczytu na ekranie subskrypcji. Kod `confirmedLockedStartDraftExit`
+oraz `Sw_invalidate` w `vilda_shell.js` to bezpośrednio wykonywane źródła.
+Testy w `tests/e2e/powloka-powrot-bez-animacji.spec.mjs` i w scenariuszach
+`lab-session-reset` na komputerze i telefonie.
+
+### Dokładny wiek przy pierwszym przeliczeniu odtworzonego pomiaru (2026-12-17)
+
+Bezpośrednie źródło stanowią `restorePendingRecordDob` i wywołanie
+w `restoreLoadedStateImmediately` po ustawieniu danych pacjenta
+w `vilda_data_import_export.js`. Korzystają z istniejących funkcji
+`vilda_dob_age.js`. Testy odtwarzania z opóźnioną datą w
+`odtworzenie-wiek-pomiaru.spec.mjs` i `dob-centyle-powloka.spec.mjs`
+sprawdzają stan przed i po zakończeniu opóźnionego odczytu.
+
+### Kontrola spójności wzrostu przed zapisem (2026-12-17)
+
+Bezpośrednie źródło stanowią funkcje `growthSourceConflict`, `prepareWorkingGrowthSource`
+i `guardFirstVisitGrowth` w `vilda_data_import_export.js` oraz wywołania w `vilda_home_encounter.js`.
+Korzystają z istniejącego modelu obliczeń i warunku aktualności wizyty sprawdzanego
+przed zapisem. Nie wymagają generatora ani przebudowy sejfu. Test integracji z sejfem
+w `tests/unit/patient-profile-vault.test.mjs` sprawdza kolejność kontroli po ochronie historii.
+
+### Aktualizacja po logowaniu i zgoda okien (2026-12-17)
+
+Źródłami bez oddzielnego generatora są `ios26-ui.js` (obserwacja instalacji
+w `On`, sterowanie banerem i kontrola przeładowania), `inline_ustawienia_07.js`
+(stan przycisku i opis w Ustawieniach) oraz `service-worker-kalorii.js`
+(`checkUpdateWindows`, kontrola ważności odpowiedzi). Protokół i ograniczenia
+opisano w `docs/ARCHITECTURE.md`. Próby z rzeczywistym workerem są m.in. w
+`tests/e2e/pwa-update-login.spec.mjs` i `tests/e2e/baner-aktualizacji-bramka.spec.mjs`.

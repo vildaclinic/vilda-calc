@@ -1,6 +1,7 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { spozaWindows1250 } from '../support/windows1250.mjs';
 import { loadPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
+import { openAnonymousForm } from '../support/gabinet-visit-navigation.mjs';
 import { openPatientDescription, closePatientDocuments, copyPatientDescription, DOCUMENTS_COPY, DOCUMENTS_DIALOG } from '../support/patient-documents-ui.mjs';
 
 // Opis nadal trafia wyłącznie do schowka, ale jego przycisk jest teraz w panelu
@@ -14,7 +15,7 @@ const HASLO = 'E2e#OpisSchowek!26aa';
 const REKORD = {
   name: 'Testowy Adam',
   user: { lastName: 'Testowy', firstName: 'Adam', sex: 'M', age: 7, ageMonths: 0, height: 117, weight: 20.5 },
-  growthBasic: {
+  advanced: {
     data: {
       measurements: [
         { ageMonths: 48, ageYears: 4, height: 104, weight: 16 },
@@ -56,6 +57,8 @@ async function otworz(page, { schowek = 'dziala' } = {}) {
 // pola i zdarzenia — tak jak w tests/e2e/diet-recommendations-logic.spec.mjs.
 async function wypelnij(page, { zHistoria = true } = {}) {
   if (zHistoria) {
+    await readyForPatient(page, { pro: true });
+    await openAnonymousForm(page);
     await page.evaluate((rekord) => window.applyLoadedData(JSON.parse(JSON.stringify(rekord))), REKORD);
   }
   // Po wczytaniu rekordu płeć jest zablokowana (idzie z rekordu) — wybieramy ją

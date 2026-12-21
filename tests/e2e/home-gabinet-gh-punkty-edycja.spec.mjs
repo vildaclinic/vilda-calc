@@ -806,7 +806,7 @@ test('zmiana pacjenta po edycji punktu — import punktów do karty zaawansowane
     return !document.querySelector('#vhomeGhPointDialog') && window.VildaHomeGabinet.showStart();
   })).toBe(true);
   // Kopia pomiaru punktu w historii wzrastania okna Startu poprawiona od razu (10 A), zanim jakikolwiek import się wykonał.
-  expect(await frame.evaluate(() => (window.basicGrowthData.measurements || []).filter(m => Number(m.ageMonths) === 123)
+  expect(await frame.evaluate(() => (window.intakeHistory || []).filter(m => Number(m.ageMonths) === 123)
     .map(m => Number(m.weight)))).toEqual([29.4]);
   await expect.poll(() => frame.evaluate(() => window.__ghpMostek.wstrzymane), { message: 'warunek testu: import wstrzymany' }).toBeGreaterThan(0);
   await (await visibleChromeMenu(page)).getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
@@ -828,9 +828,9 @@ test('zmiana pacjenta po edycji punktu — import punktów do karty zaawansowane
   const zapisana = await frame.evaluate(async ({ patientId, visitId }) => {
     const p = (await window.VildaVault.getPatientVisits(patientId)).find(row => row.visitId === visitId).payload;
     const wiersze = list => (Array.isArray(list) ? list : []).filter(m => Number(m.ageMonths) === 123).map(m => Number(m.weight));
-    return { punkt: p.ghTherapyPoints.find(x => x.id === 'fikc-mo-a2').weight, gb: wiersze(p.growthBasic && p.growthBasic.data && p.growthBasic.data.measurements),
+    return { punkt: p.ghTherapyPoints.find(x => x.id === 'fikc-mo-a2').weight, basic: Object.hasOwn(p, 'growthBasic'),
       intake: wiersze(p.intake && p.intake.history) };
   }, { patientId: idA, visitId });
-  expect(zapisana).toEqual({ punkt: 29.4, gb: [29.4], intake: [29.4] });
+  expect(zapisana).toEqual({ punkt: 29.4, basic: false, intake: [29.4] });
   await expect.poll(() => copies(frame), { timeout: 10_000 }).toEqual({ window: IDS_B, module: IDS_B, capture: IDS_B, session: IDS_B, working: IDS_B });
 });

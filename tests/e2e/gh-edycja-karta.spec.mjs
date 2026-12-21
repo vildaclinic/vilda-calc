@@ -136,7 +136,7 @@ async function przygotuj(page, kurs = 'sga') {
   const bledy = [];
   page.on('pageerror', e => bledy.push(String(e?.message)));
   const { frame: start, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true }, pacjenci(kurs));
-  await useSavedFixturePlan(start);
+  await useSavedFixturePlan(page, start);
   await openPatientOverview(start, ids.b);
   await openVisitAnalysis(start, 'new');
   await start.locator('#weight').fill(MASA_B);
@@ -227,7 +227,9 @@ test('E3 edycja W bez zmian i zapis → F5 → „Kontynuacja leczenia”: Omnit
   await expect(page).toHaveURL(/#\/docpro$/);
   const doc2 = await shellFrame(page, 'DocPro');
   await docproGotowe(doc2, ids.b, MASA_B);
-  // Tryb edycji wraca, gdy powłoka doładuje w tle panel Start z otwartą wizytą.
+  // Po F5 każdy dokument potwierdza PRO osobno. DocPro robi to w docproGotowe,
+  // a wznowienie edycji wymaga też powłoki i ukrytego Startu z otwartą wizytą.
+  await useSavedFixturePlan(page, await shellFrame(page));
   await expect(doc2.locator('html')).toHaveAttribute('data-docpro-visit-mode', 'edit', { timeout: 60_000 });
   await pokazKalkulator(doc2);
   const poF5 = await monitor(doc2, 'SGA');

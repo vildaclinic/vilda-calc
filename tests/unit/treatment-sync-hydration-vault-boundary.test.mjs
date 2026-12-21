@@ -1,4 +1,5 @@
 import { applyNotebookVaultDelta, restoreNotebookVaultBaseline } from '../../tools/notebook-vault-delta.mjs';
+import { restoreProGrowthVaultBaseline } from '../../tools/pro-growth-vault-delta.mjs';
 import { applySyncImportSource, priorSyncImportSource } from '../../tools/sync-import-source-delta.mjs';
 import { transformSource } from '../../tools/source-byte-delta.mjs';
 import { applyBackupVisitFingerprintDelta, restoreBackupVisitFingerprintBaseline } from '../../tools/backup-visit-fingerprint-vault-delta.mjs';
@@ -148,7 +149,43 @@ describe('treatment sync hydration exact outer Vault layer', () => {
     }
     expect(applyNotebookVaultDelta(rapidImage)).toBe(deployedVault);
     expect(restoreNotebookVaultBaseline(deployedVault)).toBe(rapidImage);
-    expect(native(deployedVault)).toBe(native(releaseImage));
+    // The growth layer guards the original call across the asynchronous
+    // workspace lease. Check the exact wrapper and every byte outside it.
+    const previousNative = native(releaseImage);
+    expect(native(restoreProGrowthVaultBaseline(deployedVault))).toBe(previousNative);
+    const priorGuard = `  function wrapped(fn, name) {
+    return async function () {
+      var args = arguments, receiver = this;`;
+    const currentGuard = `  const growthWrites = new Set(['savePatient','updateSnapshotPayload','setSnapshotPinned','resolveGrowthHistory',
+    'restoreSnapshotAsNew','mergePatients','updateMeasurementRow','deleteMeasurementRow','importLegacyJsonPatient']);
+  function wrapped(operation, name) {
+    return async function () {
+      var args = arguments, receiver = this;
+      // Preserve the plan at admission across the asynchronous workspace
+      // lease as well as across the later patient lock and native commit.
+      const mode = growthWrites.has(name) ? MeasurementMode() : null;
+      const fn = mode ? function () { GrowthCheck(mode); return operation.apply(this,arguments); } : operation;`;
+    expect(previousNative.split(priorGuard)).toHaveLength(2);
+    expect(native(deployedVault)).toBe(previousNative.replace(priorGuard,currentGuard));
+  });
+  it('limits the growth recovery change in the backup reader to the two import validators', () => {
+    const file = 'vilda_crypto.js', current = read(file);
+    const prior = JSON.parse(read('tests/fixtures/wiw-integrity-source-delta.json'))[file];
+    const layer = JSON.parse(read('tests/fixtures/pro-growth-crypto-source-delta.json'))[file];
+    expect(layer.baseSHA256).toBe(prior.integratedSHA256);
+    const before = priorSyncImportSource(file, current, prior.integratedSHA256);
+    expect(transformSource(before, false, layer)).toBe(current);
+    expect(applySyncImportSource(file, priorSyncImportSource(file,current))).toBe(current);
+    const bytes = Buffer.from(before);
+    const form = bytes.indexOf('function checkPatientFormData(form) {');
+    const card = bytes.indexOf('function checkPatientCardData(payload) {',form);
+    const end = bytes.indexOf('function patientFileKind(head) {',card);
+    expect(form).toBeGreaterThan(0);
+    expect(layer.changes).toHaveLength(2);
+    for (const [index,change] of layer.changes.entries()) {
+      expect(change.offset).toBeGreaterThan(index ? card : form);
+      expect(change.offset + Buffer.byteLength(change.before)).toBeLessThan(index ? end : card);
+    }
   });
   it.each([
     ['vilda_vault.js', 'brama-zrodlo-wizyty-source-delta.json', 'let QrPairingPending = null', 'function QrContinuitySessionRecord('],

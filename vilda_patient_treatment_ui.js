@@ -23,7 +23,7 @@
   // (zasada 7 planu). Moduł z innej wersji (dokument sprzed aktualizacji) nie jest używany — prośba o odświeżenie.
   // Rata 3 (RW-22): moduł w wersji 2 (punkt wsteczny, edycja, usuwanie) — wersja modułu i GH_POINTS_VERSION zmieniają się
   // razem (test krzyżowy w tests/unit/gh-punkty-karta-model.test.mjs); ?v= ustawia skrypt wersji.
-  var GH_POINTS_SRC = 'vilda_gh_punkty_karta.js?v=21', GH_POINTS_VERSION = 2, ghPointsLoading = null;
+  var GH_POINTS_SRC = 'vilda_gh_punkty_karta.js?v=23', GH_POINTS_VERSION = 2, ghPointsLoading = null;
   // P-GH-DO-KARTY etap 3: blok „Dawka i wydanie leku” pod kaflami (model vilda_gh_wydanie.js, widok
   // vilda_gh_wydanie_karta.js) — ładowany po bloku punktów (program i preparat kursu: VildaGhPunktyKarta.model), tylko
   // w Karcie Gabinetu i tylko u pacjenta z punktami leczenia. Wersja modułu i GH_WYDANIE_VERSION zmieniają się razem.
@@ -123,6 +123,22 @@
     } catch (_) { return false; }
   }
   function current(view) { return !!(actorCurrent(view) && view.root.isConnected && view.host.isConnected); }
+  // Only the native card can hold its mounted view. Its promise also settles
+  // on disposal, so all continuations must still check the original actor.
+  function renewal(view) { return !view.disposed && view.options.waitForRenewal?.(); }
+  function pauseForRenewal(view, ready) {
+    if (view.disposed) return;
+    if (view.reading) {
+      view.readGeneration += 1;
+      view.reading = false;
+      view.pendingRefresh = true;
+    }
+    ready.then(function () {
+      if (!current(view)) return;
+      if (view.pendingRefresh) requestRefresh(view);
+      else if (view.pendingRender && !ghEditing(view) && activeEditor?.owner !== view) render(view);
+    });
+  }
   function summary(view) {
     var ready = view && !view.disposed && view.phase === 'ready' && view.data;
     var active = ready ? view.data.episodes.filter(function (entry) { return entry.context.status === 'active'; }) : [];
@@ -581,6 +597,7 @@
   }
   function closeChooser(state, focusOpener) {
     if (!state || state.closed) return true;
+    if (focusOpener && renewal(state.owner)) return false;
     state.closed = true; if (chooser === state) chooser = null;
     state.abort.abort();
     if (state.release) { try { state.release(); } catch (_) { /* The card already retired this child dialog. */ } state.release = null; }
@@ -617,6 +634,7 @@
       var arrow = node('span', 'vpt-chooser-arrow'); arrow.appendChild(icon('chevron'));
       choice.append(badge, text, arrow);
       choice.addEventListener('click', function () {
+        if (renewal(owner)) return;
         if (state.closed || !current(owner) || owner.phase !== 'ready') { closeChooser(state, false); return; }
         var from = state.opener; closeChooser(state, false); entry.open(owner, from);
       }, signal);
@@ -1067,7 +1085,8 @@
     catch (_) { view.gh.pointsView = null; ghPointsMessage(slot, 'Nie udało się pokazać punktów leczenia. Odśwież aplikację.'); }
   }
   function startGhPoints(view, slot) {
-    loadGhPoints().then(function (ok) {
+    loadGhPoints().then(async function (ok) {
+      if (!current(view)) await view.options?.waitForRenewal?.();
       if (!current(view) || !view.gh || view.gh.pointsSlot !== slot || !slot.isConnected) return;
       var api = ok ? ghPointsApi() : null;
       if (api) { mountGhPoints(view, slot, api); return; }
@@ -1159,7 +1178,8 @@
     if (api) { mountGhWydanie(view, slot, api); return slot; }
     if (w.VildaGhWydanieKarta) { slot.appendChild(node('p', 'vpt-meta', 'Aplikacja ma nową wersję. Odśwież aplikację, aby obliczyć dawkę.')); return slot; }
     whenShown(view, slot, function () {
-      loadGhWydanie().then(function (ok) {
+      loadGhWydanie().then(async function (ok) {
+        if (!current(view)) await view.options?.waitForRenewal?.();
         if (!current(view) || !view.gh || view.gh.wydanieSlot !== slot || !slot.isConnected) return;
         var loaded = ok ? ghWydanieApi() : null;
         if (loaded) { mountGhWydanie(view, slot, loaded); return; }
@@ -1307,13 +1327,17 @@
   }
   async function refresh(view) {
     if (view.parked) { view.pendingRefresh = true; return false; }
-    if (!actorCurrent(view)) { destroy(view); return false; }
+    if (!actorCurrent(view)) {
+      if (renewal(view)) view.pendingRefresh = true;
+      else destroy(view);
+      return false;
+    }
     if (!view.root.isConnected) { view.pendingRefresh = true; return false; }
     if (activeEditor && activeEditor.owner === view || ghEditing(view)) { view.pendingRefresh = true; return false; }
     // F (decyzje właściciela 2026-12-10, F1): ponowny odczyt gotowej dokumentacji (zapis wizyty, przebudowa Karty) nie pokazuje
     // „Wczytywanie dokumentacji leczenia…” — treść zostaje, aż nowe dane będą gotowe, i zmienia się raz, tylko gdy są inne.
     var soft = view.phase === 'ready' && !!view.data;
-    var read = ++view.readGeneration; view.pendingRefresh = false; status(view, '');
+    var read = ++view.readGeneration; view.reading = true; view.pendingRefresh = false; status(view, '');
     if (!soft) { view.phase = 'loading'; view.data = null; view.root.setAttribute('aria-busy', 'true'); render(view); emitSummary(view); }
     try {
       if (!view.scope) view.scope = w.VildaPatientTreatmentStore.createScope({ vault: view.vault, patientId: view.patientId, isCurrent: function () { return current(view); } });
@@ -1324,6 +1348,12 @@
     } catch (_) {
       if (!current(view) || read !== view.readGeneration) return false;
       view.data = null; view.phase = 'error'; view.root.removeAttribute('aria-busy'); render(view); emitSummary(view); return false;
+    } finally {
+      if (read === view.readGeneration) {
+        // The store may reject a read even before the storage event arrives.
+        if (!current(view) && renewal(view)) view.pendingRefresh = true;
+        view.reading = false;
+      }
     }
   }
   function sameTreatmentData(a, b) {
@@ -1363,6 +1393,7 @@
   }
   function closeEditor(view, force, focus) {
     if (!view || view.closed || activeEditor !== view) return true;
+    if (!force && renewal(view.owner)) return false;
     if (!force && editorCurrent(view)) {
       if (view.saving) return false;
       if (view.catalogue?.close()) return false;
@@ -1410,10 +1441,18 @@
     view.form.querySelector('[data-treatment-medication-fields]').hidden = method !== 'pharmacological';
   }
   async function writeEditor(view, operation, removing) {
+    if (!editorCurrent(view)) return;
     view.error.hidden = true; view.error.textContent = ''; setWorking(view, true);
     try {
-      if (!editorCurrent(view)) { if (activeEditor === view) closeEditor(view, true, false); return; }
+      if (!editorCurrent(view)) {
+        await renewal(view.owner);
+        if (editorCurrent(view)) setWorking(view, false);
+        else if (activeEditor === view) closeEditor(view, true, false);
+        return;
+      }
       var result = await operation();
+      // Wait only to present the result. Never replay a write.
+      if (!editorCurrent(view)) await renewal(view.owner);
       if (!editorCurrent(view)) { if (activeEditor === view) closeEditor(view, true, false); return; }
       var owner = view.owner;
       owner.restoreHint = removing ? { action: 'new-diagnosis' } : view.hint;
@@ -1434,6 +1473,7 @@
       }
       status(owner, receipt); changed(owner);
     } catch (error) {
+      if (!editorCurrent(view)) await renewal(view.owner);
       if (!editorCurrent(view)) { if (activeEditor === view) closeEditor(view, true, false); return; }
       // A failed post-write reread can leave an unknown outcome. Repeated
       // create would allocate a new note ID; require a fresh explicit editor.
@@ -1498,7 +1538,7 @@
       }
       w.VildaHomeWorkspace.fitDialog(dialog); dialog.setAttribute('aria-modal', 'true'); dialog.showModal();
       view.beforeUnload = function (event) {
-        if (!editorCurrent(view) || !dialog.isConnected || !dialog.open) {
+        if (!dialog.isConnected || !dialog.open || !editorCurrent(view) && !(activeEditor === view && renewal(owner))) {
           if (activeEditor === view) closeEditor(view, true, false);
           return;
         }
@@ -1657,7 +1697,8 @@
   function inspect() {
     Array.from(instances).forEach(function (view) {
       if (view.parked) return;
-      if (!actorCurrent(view) || view.wasConnected && !view.root.isConnected) destroy(view);
+      if (view.wasConnected && !view.root.isConnected) destroy(view);
+      else if (!actorCurrent(view)) { if (!renewal(view)) destroy(view); }
       else if (view.root.isConnected) { view.wasConnected = true; adoptGh(view); if (view.pendingRefresh && !view.refreshQueued) requestRefresh(view); }
     });
   }
@@ -1770,6 +1811,7 @@
     if (!observer && typeof w.MutationObserver === 'function') { observer = new w.MutationObserver(inspect); observer.observe(d.documentElement, { childList: true, subtree: true }); }
     requestRefresh(view);
     return Object.freeze({ refresh: function () { return refresh(view); }, destroy: function () { destroy(view); },
+      pauseForRenewal: function (ready) { pauseForRenewal(view, ready); },
       park: function () { return park(view); }, adopt: function (next, nextOptions, moved) { return adopt(view, next, nextOptions, moved); },
       isEditing: function () { return !!(activeEditor && activeEditor.owner === view && !activeEditor.closed) || ghEditing(view); },
       requestClose: function () {

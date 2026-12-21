@@ -30,6 +30,7 @@
   function value(id) { var node = byId(id); return node ? node.value : ''; }
   function key(row) { if (!rowKeys.has(row)) rowKeys.set(row, 'row-' + (++sequence)); return rowKeys.get(row); }
   function patientId() { try { return w.sessionStorage.getItem('vildaCurrentPatientId') || null; } catch (_) { return null; } }
+  function reviewPending() { return !!w.VildaGrowthHistory?.pending(); }
   function canEdit() {
     try {
       return !!(w.VildaVault && w.VildaVault.isUnlocked() && w.VildaAuthUI && w.VildaAuthUI.isBootReady()
@@ -38,7 +39,8 @@
         && !(w.VildaPersistence && (typeof w.VildaPersistence.isAutosaveSuppressed === 'function' && w.VildaPersistence.isAutosaveSuppressed()
           || typeof w.VildaPersistence.isClearInProgress === 'function' && w.VildaPersistence.isClearInProgress()))
         && !(Number(w.__vildaPersistClearUntil || 0) > Date.now())
-        && !(w.VildaPanelPacjent && w.VildaPanelPacjent.nieaktualny()));
+        && !(w.VildaPanelPacjent && w.VildaPanelPacjent.nieaktualny())
+        && (ghView || !reviewPending()));
     } catch (_) { return false; }
   }
   function measurementsReadOnly() { return w.VildaHomeGabinet?.visitMeasurementsReadOnly?.() === true; }
@@ -60,11 +62,20 @@
   function rowValues(node) {
     return historyFields.map(function (entry) { return node.querySelector(entry[0]).value; });
   }
+  function historyDraft() {
+    return rows().map(function (node) {
+      return { key: key(node), node: node, values: rowValues(node), protected: protectedRow(node),
+        uid: node.dataset.measurementUid || '', dateISO: node.dataset.measurementDate || '' };
+    });
+  }
+  function draftSignature(values, history) {
+    return JSON.stringify([values, history.map(function (r) { return [r.key, r.values, r.dateISO]; })]);
+  }
   function snapshot() {
     var scope = owner(); if (!scope) return null;
     return { owner: scope, fields: fields.map(function (entry) { return value(entry[0]); }),
       history: rows().map(function (node) { return { key: key(node), values: rowValues(node),
-        attributes: Array.from(node.attributes).filter(function (a) { return /^data-(?:gh|intake|sync)/.test(a.name); })
+        attributes: Array.from(node.attributes).filter(function (a) { return /^data-(?:gh|intake|sync|measurement-)/.test(a.name); })
           .map(function (a) { return [a.name, a.value]; }),
         arrow: [!!node.querySelector('.adv-arrow-enable')?.checked, node.querySelector('.adv-arrow-comment')?.value || ''] }; }),
       bone: w.VildaBoneAge ? w.VildaBoneAge.capture() : null,
@@ -146,12 +157,21 @@
   }
   function dirty() {
     if (ghView) return ghView.phase === 'edit' && ghInputs() !== ghView.initial;
-    return !!(draft && JSON.stringify([draft.values, draft.rows.map(function (r) { return [r.key, r.values]; })]) !== draft.initial);
+    return !!(draft && draftSignature(draft.values, draft.rows) !== draft.initial);
   }
   function viewOwned() { return ghView ? tokenValid(draft, ghView.phase === 'waiting') : stillOwned(); }
+  // Keep the draft and coalesce native view notifications while input is
+  // blocked. A notification never captures a click or an Apply operation.
+  function observeDraft(update) {
+    return function () {
+      if (!draft) return;
+      if (draft.guard?.pending()) { draft.updates.add(update); return; }
+      update();
+    };
+  }
   function disposeResultView() { if (resultView) resultView.dispose(); resultView = null; }
   function fresh() {
-    return !!(w.VildaAdvancedGrowth && w.VildaAdvancedGrowth.advGrowthPredictionsMatchCurrentInput());
+    return !!(w.VildaAdvancedGrowth && !reviewPending() && w.VildaAdvancedGrowth.advGrowthPredictionsMatchCurrentInput());
   }
   // The epicrisis generator and the report's anonymisation preference keep
   // their native owners. Their controls live in the hidden native report
@@ -181,15 +201,17 @@
   function format(value) { return number(value) ? value.toLocaleString('pl-PL', { maximumFractionDigits: 1 }) : '—'; }
   function close(force, focus, fromHistory) {
     if (!dialog || !dialog.open) return true;
+    if (!force && draft?.guard?.pending()) return false;
     if (!force && ghView?.phase === 'waiting' && ghView.savedId) {
       settleGh();
       if (!dialog.open) return true;
       if (ghView?.phase === 'waiting') return false;
     }
     if (!force && dirty() && !w.confirm('Odrzucić niezastosowane dane obliczeń wzrostowych?')) return false;
+    draft?.dismissCalendar?.(false);
     disposeResultView(); stopGh();
     var old = draft; draft = null;
-    if (old) w.clearInterval(old.timer);
+    if (old) { old.guard?.dispose(); w.clearInterval(old.timer); old.updates.clear(); }
     dialog.close(); dialog.removeAttribute('aria-modal'); dialog.querySelector('.vhome-dialog-body').replaceChildren();
     if (!fromHistory && old && w.history.state?.vildaHomeDialog === old.historyToken) {
       if (force && !focus) {
@@ -345,7 +367,7 @@
     }
   }
   function selectTab(tab, focus) {
-    if (!draft || !tabs[tab]) return;
+    if (!draft || !tabs[tab] || draft.guard?.pending()) return;
     if (ghView) return;
     if (!stillOwned()) { close(true); return; }
     if (tab === 'data') {
@@ -429,7 +451,7 @@
   function section(title, parent) { var node = el('section', 'vhome-growth-section'); node.appendChild(el('h3', '', title)); parent.appendChild(node); return node; }
   function renderReportedHistory(refreshNative) {
     var host = dialog?.querySelector('[data-growth-reported-history]');
-    if (!host || !draft || ghView) return;
+    if (!host || !draft || ghView || draft.guard?.pending()) return;
     if (!stillOwned()) { close(true); return; }
     var journal = w.VildaDziennikOtylosci, native = w.VildaAdvDziennik, reported = [];
     // The native journal returns a projection only for its currently loaded
@@ -482,12 +504,14 @@
       var result = w.buildHistoricalPointAnalysis(row.node);
       if (result) {
         w.VildaHtml.setTrustedHtml(panel, result.html, { context: 'home-growth:point-analysis' });
-        panel.querySelector('.adv-copy-analysis-btn')?.addEventListener('click', function () {
+        panel.querySelector('.adv-copy-analysis-btn')?.addEventListener('click', async function () {
           if (dirty() || !row.node.isConnected || !stillOwned()) return;
-          w.copyAdvancedGrowthHistoryText(result.text).then(
-            function () { w.showAdvancedGrowthHistoryToast('Skopiowano analizę punktu.'); },
-            function () { w.showAdvancedGrowthHistoryToast('Nie udało się skopiować analizy punktu.'); }
-          );
+          var item = draft, message = 'Skopiowano analizę punktu.';
+          try { await w.copyAdvancedGrowthHistoryText(result.text); }
+          catch (_) { message = 'Nie udało się skopiować analizy punktu.'; }
+          var wait = item.guard?.pending();
+          if (wait && !await wait) return;
+          if (item === draft && panel.isConnected && stillOwned()) w.showAdvancedGrowthHistoryToast(message);
         });
       } else panel.textContent = 'Brak danych do analizy tego pomiaru.';
       panel.hidden = false;
@@ -496,6 +520,146 @@
     });
   }
 
+  // Only the detached editor owns this date until Apply. The calendar navigates
+  // to a likely month, but age alone must never create a measurement day.
+  function dayBounds() {
+    var dob = w.VildaDobAge, now = dob.localToday(), visit = owner()?.visit?.clinicalDateISO;
+    var today = [now.getFullYear(), twoDigits(now.getMonth() + 1), twoDigits(now.getDate())].join('-');
+    var birth = dob.readISO() || '';
+    return { birth: birth, first: birth || '1900-01-01', last: visit && visit < today ? visit : today };
+  }
+  function twoDigits(n) { return String(n).padStart(2, '0'); }
+  function dayLabel(iso) { return w.VildaDobAge.formatDobDisplay(iso).replaceAll('-', '.'); }
+  function ageOnDay(birth, day) {
+    return birth && day ? w.VildaDobAge.ageFromDobISO(birth, new Date(day + 'T12:00:00')) : null;
+  }
+  function calendarIcon(selected) {
+    var ns = 'http://www.w3.org/2000/svg', svg = d.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
+    var outline = d.createElementNS(ns, 'rect'), lines = d.createElementNS(ns, 'path');
+    outline.setAttribute('x', '3'); outline.setAttribute('y', '5'); outline.setAttribute('rx', '3');
+    outline.setAttribute('width', '18'); outline.setAttribute('height', '16');
+    lines.setAttribute('d', 'M7.5 3v4m9-4v4M3 10h18' + (selected ? 'M9 15.4l2 2 4-4' : 'M9.3 15.5h5.4M12 12.8v5.4'));
+    svg.append(outline, lines); return svg;
+  }
+  function showCalendar(row, trigger, update) {
+    if (!draft || draft.dismissCalendar || draft.guard?.pending() || measurementsReadOnly() || row.protected) return;
+    if (!stillOwned()) { close(true); return; }
+    var item = draft, bounds = dayBounds(), initial = bounds.last;
+    if (bounds.birth && row.values[0] !== '' && row.values[1] !== '') {
+      var estimate = new Date(bounds.birth + 'T12:00:00');
+      estimate.setMonth(estimate.getMonth() + Number(row.values[0]) * 12 + Number(row.values[1]), 1);
+      if (Number.isFinite(estimate.getTime())) initial = estimate.getFullYear() + '-' + twoDigits(estimate.getMonth() + 1) + '-01';
+    }
+    if (row.dateISO && w.VildaDobAge.parseDobInput(row.dateISO).iso) initial = row.dateISO;
+    initial = initial > bounds.last ? bounds.last : initial < bounds.first ? bounds.first : initial;
+    var year = Number(initial.slice(0, 4)), month = Number(initial.slice(5, 7));
+    var layer = el('div', 'vhome-growth-date-layer'), popup = el('div', 'vhome-growth-calendar');
+    popup.setAttribute('role', 'dialog'); popup.setAttribute('aria-modal', 'true');
+    popup.setAttribute('aria-label', 'Data pomiaru');
+    var top = el('div', 'vhome-growth-month'), grid = el('div', 'vhome-growth-days'), footer = el('div', 'vhome-growth-calendar-footer');
+    var siblings = Array.from(dialog.children).filter(function (node) { return !node.inert; });
+    function dismiss(focus) {
+      if (item.dismissCalendar !== dismiss) return;
+      delete item.dismissCalendar;
+      dialog.removeEventListener('cancel', cancel, true);
+      dialog.removeEventListener('keydown', cancelWithEscape, true);
+      layer.remove(); siblings.forEach(function (node) { node.inert = false; });
+      if (focus !== false && trigger.isConnected) trigger.focus({ preventScroll: true });
+    }
+    function cancel(event) { event.preventDefault(); event.stopImmediatePropagation(); dismiss(); }
+    function cancelWithEscape(event) { if (event.key === 'Escape') cancel(event); }
+    function choose(iso) {
+      if (item !== draft || item.guard?.pending() || !item.rows.includes(row) || measurementsReadOnly()) return;
+      if (!stillOwned()) { close(true); return; }
+      if (iso && (iso < bounds.first || iso > bounds.last || w.VildaDobAge.parseDobInput(iso).iso !== iso)) return;
+      var age = ageOnDay(bounds.birth, iso);
+      if (age) {
+        if (row.values[0] !== '' && (Number(row.values[0]) !== age.years || Number(row.values[1]) !== age.ageMonths)) {
+          row.ageNotice = 'Wiek zmienił się z ' + row.values[0] + ' l. ' + (row.values[1] || '0') + ' mies. na ' + w.VildaDobAge.describeAge(age) + '.';
+        }
+        row.values[0] = String(age.years); row.values[1] = String(age.ageMonths);
+      } else row.ageNotice = iso ? 'Brak pełnej daty urodzenia. Wpisz wiek w dniu pomiaru.' : '';
+      row.dateISO = iso;
+      dismiss(); update(); refreshFooter();
+    }
+    function button(text, label, action) {
+      var node = el('button', '', text); node.type = 'button'; node.setAttribute('aria-label', label);
+      node.addEventListener('click', action); return node;
+    }
+    function selector(label, change) {
+      var node = el('select'); node.setAttribute('aria-label', label);
+      // The window's capture listener keeps all edits local to this dialog.
+      inputChanges.set(node, change); return node;
+    }
+    var names = ['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień'];
+    var monthSelect = selector('Miesiąc pomiaru', function (next) { month = Number(next); paint(); });
+    var yearSelect = selector('Rok pomiaru', function (next) { year = Number(next); paint(); });
+    names.forEach(function (name, i) { monthSelect.add(new w.Option(name, String(i + 1))); });
+    for (var y = Number(bounds.last.slice(0, 4)); y >= Number(bounds.first.slice(0, 4)); y--) yearSelect.add(new w.Option(String(y), String(y)));
+    var previous = button('‹', 'Poprzedni miesiąc', function () { if (--month === 0) { year--; month = 12; } paint(); });
+    var next = button('›', 'Następny miesiąc', function () { if (++month === 13) { year++; month = 1; } paint(); });
+    function paint() {
+      var lo = year === Number(bounds.first.slice(0, 4)) ? Number(bounds.first.slice(5, 7)) : 1;
+      var hi = year === Number(bounds.last.slice(0, 4)) ? Number(bounds.last.slice(5, 7)) : 12;
+      month = Math.min(hi, Math.max(month, lo));
+      Array.from(monthSelect.options).forEach(function (o) { o.disabled = Number(o.value) < lo || Number(o.value) > hi; });
+      monthSelect.value = String(month); yearSelect.value = String(year);
+      var prefix = year + '-' + twoDigits(month);
+      previous.disabled = prefix <= bounds.first.slice(0, 7); next.disabled = prefix >= bounds.last.slice(0, 7);
+      grid.replaceChildren();
+      ['Pn','Wt','Śr','Cz','Pt','So','Nd'].forEach(function (s) { grid.appendChild(el('span', '', s)); });
+      var days = new Date(year, month, 0).getDate();
+      var firstWeekday = new Date(year, month - 1, 1).getDay() || 7;
+      for (var blank = 1; blank < firstWeekday; blank++) grid.appendChild(el('span'));
+      for (let day = 1; day <= days; day++) {
+        const iso = prefix + '-' + twoDigits(day);
+        var cell = button(String(day), dayLabel(iso), function () { choose(iso); });
+        cell.dataset.growthDay = iso;
+        cell.disabled = iso < bounds.first || iso > bounds.last;
+        cell.setAttribute('aria-pressed', String(row.dateISO === iso));
+        grid.appendChild(cell);
+      }
+    }
+    if (row.dateISO) {
+      var clear = button('Usuń datę', 'Usuń datę', function () { choose(''); });
+      clear.dataset.growthClearDate = ''; footer.appendChild(clear);
+    }
+    footer.appendChild(button('Anuluj', 'Anuluj wybór daty', cancel));
+    layer.addEventListener('click', function (event) { if (event.target === layer) cancel(event); });
+    dialog.addEventListener('cancel', cancel, true);
+    dialog.addEventListener('keydown', cancelWithEscape, true);
+    item.dismissCalendar = dismiss;
+    top.append(previous, monthSelect, yearSelect, next);
+    popup.append(el('h3', '', 'Data pomiaru'), top, grid, footer);
+    layer.appendChild(popup); dialog.appendChild(layer); paint();
+    siblings.forEach(function (node) { node.inert = true; });
+    (grid.querySelector('[aria-pressed="true"]:enabled') || monthSelect).focus({ preventScroll: true });
+  }
+  function appendCalendar(row, ageCell, agePair) {
+    var heading = el('div', 'vhome-growth-age-heading'), date = el('span', 'vhome-growth-day');
+    heading.append(el('span', 'vhome-growth-history-title', 'Wiek'), date); ageCell.prepend(heading);
+    var trigger = el('button', 'vhome-growth-calendar-button'), notice = el('span', 'vhome-growth-date-note');
+    notice.setAttribute('role', 'status'); ageCell.insertBefore(notice, agePair);
+    if (!row.protected && !measurementsReadOnly()) {
+      trigger.type = 'button'; trigger.dataset.growthCalendar = ''; trigger.setAttribute('aria-haspopup', 'dialog');
+      trigger.addEventListener('click', function () { showCalendar(row, trigger, update); });
+      agePair.appendChild(trigger);
+    }
+    function update() {
+      var day = dayLabel(row.dateISO);
+      date.textContent = day ? '· ' + day : '';
+      trigger.replaceChildren(calendarIcon(day));
+      trigger.setAttribute('aria-label', day ? 'Zmień datę pomiaru ' + day : 'Wybierz datę pomiaru');
+      trigger.title = trigger.getAttribute('aria-label');
+      var calculated = !!day && !!w.VildaDobAge.readISO();
+      agePair.querySelectorAll('input').forEach(function (control, i) {
+        control.value = row.values[i]; control.readOnly = calculated;
+      });
+      notice.textContent = row.ageNotice || '';
+    }
+    update();
+  }
   var historyLabelLayout = 'inline';
   function renderRows() {
     var host = byId('vhomeGrowthRows'); host.replaceChildren();
@@ -518,7 +682,7 @@
       node.setAttribute('role', 'row');
       node.dataset.growthSourceIndex = String(draft.rows.indexOf(row));
       var ageCell = el('td', 'vhome-growth-age'), agePair = el('div', 'vhome-growth-age-pair'); ageCell.setAttribute('role', 'cell');
-      ageCell.append(el('span', 'vhome-growth-history-title', 'Wiek'), agePair); node.appendChild(ageCell);
+      ageCell.appendChild(agePair); node.appendChild(ageCell);
       historyFields.forEach(function (entry, index) {
         var original = row.node ? row.node.querySelector(entry[0]) : draft.template.querySelector(entry[0]);
         var cell = index < 2 ? agePair : el('td');
@@ -535,6 +699,7 @@
         var control = label.querySelector('input'); control.setAttribute('data-growth-history-field', String(index));
         inputInitials.set(control, row.node ? original.value : index === 1 ? '0' : '');
       });
+      appendCalendar(row, ageCell, agePair);
       var actions = el('td', 'vhome-growth-row-remove');
       actions.setAttribute('role', 'cell');
       var remove = el('button', 'vhome-growth-remove', '×'); remove.type = 'button'; remove.disabled = row.protected || measurementsReadOnly();
@@ -618,7 +783,7 @@
     history.appendChild(reported);
     add.disabled = measurementsReadOnly();
     add.addEventListener('click', function () {
-      if (measurementsReadOnly()) return;
+      if (draft?.guard?.pending() || measurementsReadOnly()) return;
       if (!stillOwned()) { close(true); return; }
       // The native table starts with an editable placeholder already paired
       // with intake. Reuse that pair when the user adds their first measurement.
@@ -627,7 +792,7 @@
           && emptyHistoryValues(entry.values) && emptyHistoryValues(rowValues(entry.node));
       });
       if (!row) {
-        row = { node: null, values: ['', '0', '', '', ''], protected: false };
+        row = { node: null, values: ['', '0', '', '', ''], protected: false, uid: '', dateISO: '' };
         draft.rows.push(row);
       }
       row.key = 'new-' + (++sequence);
@@ -685,13 +850,14 @@
     var host = el('div', 'vhome-growth-gh-host'); panel.appendChild(host); return host;
   }
   function returnFromGh() {
+    if (draft?.guard?.pending()) return;
     if (!draft || !tokenValid(draft)) { close(true); return; }
     var current = snapshot(); if (!current) { close(true); return; }
     stopGh();
     var values = {}; fields.forEach(function (entry) { values[entry[0]] = value(entry[0]); });
-    var history = rows().map(function (node) { return { key: key(node), node: node, values: rowValues(node), protected: protectedRow(node) }; });
+    var history = historyDraft();
     draft.values = values; draft.rows = history;
-    draft.initial = JSON.stringify([values, history.map(function (r) { return [r.key, r.values]; })]);
+    draft.initial = draftSignature(values, history);
     draft.fingerprint = JSON.stringify(current);
     var panel = byId('vhomeGrowthPanel-data'); panel.replaceChildren(); renderData(panel);
     renderForecastEditor(dialog.querySelector('[data-growth-forecast-editor]'));
@@ -700,7 +866,7 @@
     selectTab('data', true); schedule();
   }
   function settleGh() {
-    if (!ghView || ghView.phase !== 'waiting') return;
+    if (!ghView || ghView.phase !== 'waiting' || draft?.guard?.pending()) return;
     var item = draft, view = ghView;
     if (!tokenValid(item, true)) { close(true); return; }
     if (!canEdit()) return;
@@ -766,11 +932,12 @@
     var before = pointIds(), host = ghShell();
     ghView = { phase: 'edit', host: host, initial: '', before: before };
     host.addEventListener('click', function (event) {
+      if (draft?.guard?.pending()) { event.preventDefault(); event.stopImmediatePropagation(); return; }
       if (!tokenValid(draft)) { event.preventDefault(); event.stopImmediatePropagation(); close(true); }
     }, true);
     if (!w.VildaGhPunktZWiersza.otworzDlaWiersza(row.node, host)) { returnFromGh(); return; }
     ghView.initial = ghInputs();
-    ghView.observer = new w.MutationObserver(function () {
+    ghView.observer = new w.MutationObserver(observeDraft(function () {
       if (!ghView || ghView.host !== host) return;
       if (!tokenValid(draft, ghView.phase === 'waiting')) { close(true); return; }
       if (!host.querySelector('.gh-z-wiersza-panel')) {
@@ -778,7 +945,7 @@
         byId('vhomeGrowthDraftStatus').textContent = ghView.savedId ? 'Potwierdzam zapis punktu leczenia i aktualizuję historię pomiarów…' : 'Wracam do pomiarów…';
         refreshFooter(); settleGh();
       } else refreshFooter();
-    });
+    }));
     ghView.observer.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
     byId('vhomeGrowthDraftStatus').textContent = 'Pomiar z historii · zapis przez monitor leczenia GH.'; refreshFooter();
   }
@@ -794,7 +961,44 @@
     if (point) host.appendChild(el('p', 'vhome-growth-gh-badge', w.VildaGhPunktZWiersza.etykietaWierszaGh(point)));
     refreshFooter();
   }
+  // Allocate the identity during an explicit edit only. In particular, the
+  // first reused placeholder is a real row even when "+ Dodaj" was never used.
+  function prepareMeasurements() {
+    var bounds = dayBounds();
+    for (var row of draft.rows) {
+      if (row.protected) continue;
+      var source = row.node, error = '';
+      var dateChanged = row.dateISO !== (source?.dataset.measurementDate || '');
+      if (!dateChanged && source && rowValues(source).every(function (v, i) { return row.values[i] === v; })) continue;
+      var measured = row.values.slice(2).some(function (v) { return v !== ''; });
+      if (row.dateISO) {
+        var age = ageOnDay(bounds.birth, row.dateISO);
+        if (row.dateISO < bounds.first || row.dateISO > bounds.last || w.VildaDobAge.parseDobInput(row.dateISO).iso !== row.dateISO) {
+          error = 'Sprawdź datę pomiaru względem dat urodzenia i wizyty.';
+        } else if (row.values[0] === '' || row.values[1] === '') {
+          error = 'Uzupełnij wiek w dniu pomiaru.';
+        } else if (age && (age.years !== Number(row.values[0]) || age.ageMonths !== Number(row.values[1]))) {
+          error = 'Wiek i data są rozbieżne. Wybierz datę ponownie lub ją usuń.';
+        } else if (!measured) {
+          error = 'Uzupełnij pomiar albo usuń datę.';
+        }
+      }
+      if (!error && !row.uid && (measured || dateChanged)) {
+        row.uid = w.VildaDataImportExport.newMeasurementUid();
+        if (!row.uid) error = 'Nie udało się nadać identyfikatora pomiaru. Spróbuj ponownie.';
+      }
+      if (error) {
+        selectTab('data');
+        var node = dialog.querySelector('[data-growth-row="' + row.key + '"]');
+        node.querySelector('.vhome-growth-date-note').textContent = error;
+        node.querySelector('[data-growth-calendar]').focus();
+        return false;
+      }
+    }
+    return true;
+  }
   function apply() {
+    if (!draft || draft.guard?.pending() || draft.dismissCalendar) return;
     if (ghView) {
       if (!tokenValid(draft)) { close(true); return; }
       if (ghView.phase === 'point') {
@@ -817,6 +1021,7 @@
       invalid.reportValidity();
       return;
     }
+    if (!prepareMeasurements()) return;
     if (!prepareAnonymousApplyVisit(draft)) { close(true); return; }
     var item = draft, oldRows = rows(), notifications = [];
     var factsChanged = fields.some(function (entry) {
@@ -842,6 +1047,14 @@
         row.node = rows().find(function (node) { return previous.indexOf(node) < 0; });
         if (!row.node) return;
       }
+      if (row.uid) row.node.dataset.measurementUid = row.uid;
+      if (row.dateISO !== (row.node.dataset.measurementDate || '')) {
+        if (row.dateISO) row.node.dataset.measurementDate = row.dateISO;
+        else row.node.removeAttribute('data-measurement-date');
+        w.VildaDataImportExport.confirmManualMeasurementDay(row.uid);
+        // A day-only correction can leave all numeric inputs unchanged.
+        notifications.push(row.node.querySelector('.adv-age-years'));
+      }
       historyFields.forEach(function (entry, i) {
         var original = row.node.querySelector(entry[0]);
         if (original.value !== row.values[i]) { original.value = row.values[i]; notifications.push(original); }
@@ -865,6 +1078,9 @@
     if (!valid()) return;
     w.calculateGrowthAdvanced();
     if (!valid()) return;
+    // Commit the paired intake calculation before capturing the working visit.
+    // A queued retry owns the next save if the calculation is still restoring.
+    if (w.vildaFlushPendingIntakeForVisit?.() === false || !valid()) { schedule(); return; }
     if (typeof w.vildaPersistFlushNow === 'function') w.vildaPersistFlushNow({ force: true });
     if (valid()) w.VildaDataImportExport.saveMainSessionNow();
     schedule();
@@ -890,12 +1106,12 @@
     }
     var vault = w.VildaVault, token = typeof vault.captureSyncOperationSession === 'function' ? vault.captureSyncOperationSession() : null;
     var values = {}; fields.forEach(function (entry) { values[entry[0]] = value(entry[0]); });
-    var history = rows().map(function (node) { return { key: key(node), node: node, values: rowValues(node), protected: protectedRow(node) }; });
-    draft = { values: values, rows: history, template: rows()[0] || historyTemplate, tab: 'data', vault: vault, token: token,
+    var history = historyDraft();
+    draft = { values: values, rows: history, template: rows()[0] || historyTemplate, tab: 'data', vault: vault, token: token, updates: new Set(),
       trajectory: trajectory ? resultCopy(trajectory) : null, opener: opener || null,
       fingerprint: JSON.stringify(base), ownerKey: JSON.stringify(base.owner),
       decision: decision, visitContext: w.VildaVisitContext || null, visitContinued: false, boundary: ownerBoundary,
-      parentDialogToken: w.history.state?.vildaHomeDialog, historyToken: 'growth-' + Date.now(), initial: JSON.stringify([values, history.map(function (r) { return [r.key, r.values]; })]) };
+      parentDialogToken: w.history.state?.vildaHomeDialog, historyToken: 'growth-' + Date.now(), initial: draftSignature(values, history) };
     var body = dialog.querySelector('.vhome-dialog-body');
     body.appendChild(el('p', 'vhome-dialog-context', [value('firstName'), value('lastName')].filter(Boolean).join(' ') || 'Bieżący pomiar'));
     var bar = el('div', 'vhome-growth-tabs'); bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label', 'Zaawansowane obliczenia wzrostowe');
@@ -939,14 +1155,28 @@
     selectTab(tabs[tab] ? tab : 'analysis');
     w.VildaHomeWorkspace.fitDialog(dialog); dialog.setAttribute('aria-modal', 'true'); dialog.showModal();
     w.history.pushState(Object.assign({}, w.history.state, { vildaHomeDialog: draft.historyToken }), '', w.location.href);
-    draft.timer = w.setInterval(function () { if (!viewOwned()) close(true); else if (ghView?.phase === 'waiting') settleGh(); }, 250);
+    var item = draft;
+    item.guard = w.VildaProAccess?.guardView?.(dialog, {
+      isCurrent: function () { return draft === item && viewOwned(); },
+      onInvalid: function () { if (draft === item) close(true); },
+      onResume: function () {
+        item.updates.forEach(function (update) { if (draft === item) update(); });
+        item.updates.clear();
+      }
+    });
+    item.timer = w.setInterval(function () {
+      if (draft !== item || item.guard?.pending()) return;
+      if (!viewOwned()) close(true);
+      else if (ghView?.phase === 'waiting') settleGh();
+    }, 250);
     byId('vhomeGrowthTab-' + draft.tab).focus({ preventScroll: true });
     return true;
   }
   function refreshReadiness() {
     w.clearTimeout(readinessTimer); readinessTimer = null;
     if (!started) return;
-    var ready = canEdit();
+    var pending = reviewPending(), ready = !pending && canEdit();
+    byId('vhomeGrowthReview').hidden = !pending;
     [byId('vhomeGrowthExpand')].concat(Array.from(card.querySelectorAll('[data-growth-open]'))).forEach(function (button) {
       if (button.disabled !== !ready) button.disabled = !ready;
     });
@@ -954,7 +1184,7 @@
     // Recheck only readiness, never calculations or persistence. Stop as soon
     // as ready, hidden, locked or owned by a different patient.
     var panel = w.VildaPanelPacjent;
-    if (!ready && !card.hidden && w.VildaVault?.isUnlocked()
+    if (!pending && !ready && !card.hidden && w.VildaVault?.isUnlocked()
       && (!panel || typeof panel.wlasciciel !== 'function' || (panel.wlasciciel() || null) === patientId())) {
       var until = Number(w.__vildaPersistClearUntil || 0);
       readinessTimer = w.setTimeout(refreshReadiness, until > Date.now() ? until - Date.now() + 1 : 250);
@@ -973,8 +1203,10 @@
     if (grid && heading) heading.hidden = grid.hidden = Array.from(grid.children).every(function (node) { return node.hidden; });
     var valid = fresh(), data = valid ? w.advancedGrowthData : null;
     [['velocity', data?.growthVelocity, ' cm/rok'], ['mph', data?.targetHeight, ' cm']].forEach(function (entry) {
-      renderCardValue(byId('vhomeGrowth-' + entry[0]), format(entry[1]), number(entry[1]) ? entry[2] : '');
+      var value = entry[0] === 'velocity' && number(entry[1]) ? entry[1].toFixed(1).replace('.', ',') : format(entry[1]);
+      renderCardValue(byId('vhomeGrowth-' + entry[0]), value, number(entry[1]) ? entry[2] : '');
     });
+    setText(byId('vhomeGrowth-velocity').nextElementSibling, w.VildaTempoWzrastania?.opisPary?.(data?.tempo) || 'Z historii pomiarów');
     var hero = valid ? byId('advResults').querySelector('.vgcc-hero') : null;
     var headline = hero?.querySelector('.vgcc-hero-big')?.textContent.trim() || '—';
     var method = hero?.querySelector('.vgcc-hero-cap')?.textContent.trim() || 'Brak aktualnej prognozy';
@@ -1000,6 +1232,8 @@
     if (expandIcon) expand.appendChild(expandIcon.cloneNode(true)); expand.type = 'button'; expand.id = 'vhomeGrowthExpand';
     expand.setAttribute('aria-label', 'Powiększ zaawansowane obliczenia wzrostowe'); expand.setAttribute('aria-haspopup', 'dialog');
     expand.addEventListener('click', function () { open('analysis'); }); header.append(heading, expand); card.appendChild(header);
+    var review = el('p', 'vhome-growth-review', 'Historia pomiarów jest niepełna. W nagłówku karty wybierz „Sprawdź pomiary”, aby wznowić obliczenia wzrastania.');
+    review.id = 'vhomeGrowthReview'; review.setAttribute('role', 'status'); review.hidden = true; card.appendChild(review);
     var summary = el('div', 'vhome-growth-summary');
     [['velocity', 'Tempo wzrastania', 'Z historii pomiarów'], ['mph', 'Potencjał genetyczny · MPH', 'Z danych rodzinnych'],
       ['forecast', 'Prognoza wzrostu ostatecznego', 'Brak aktualnej prognozy']].forEach(function (entry) {
@@ -1020,21 +1254,22 @@
     // the normal app. Existing callers can still use the public native ID.
     byId('toggleAdvancedGrowth').addEventListener('click', function (event) { event.preventDefault(); event.stopImmediatePropagation(); open('data'); }, true);
     new w.MutationObserver(schedule).observe(native, { attributes: true, attributeFilter: ['style', 'hidden', 'class'] });
-    new w.MutationObserver(function () {
-      if (draft && !ghView) renderReportedHistory(false);
-    }).observe(byId('advMeasurements'), { childList: true });
-    new w.MutationObserver(function () {
-      schedule();
-      if (draft && !viewOwned()) close(true);
-      else if (draft && !ghView && !dirty() && draft.tab !== 'data') renderResults(draft.tab);
-    })
-      .observe(byId('advResults'), { childList: true });
-    d.addEventListener('vilda:ds-source-state', function () {
-      if (draft && draft.tab === 'analysis' && !ghView && stillOwned()) renderResults('analysis');
+    new w.MutationObserver(observeDraft(function () {
+      if (!ghView) renderReportedHistory(false);
+    })).observe(byId('advMeasurements'), { childList: true });
+    var updateResults = observeDraft(function () {
+      if (!viewOwned()) close(true);
+      else if (!ghView && !dirty() && draft.tab !== 'data') renderResults(draft.tab);
     });
+    new w.MutationObserver(function () { schedule(); updateResults(); })
+      .observe(byId('advResults'), { childList: true });
+    d.addEventListener('vilda:ds-source-state', observeDraft(function () {
+      if (draft.tab === 'analysis' && !ghView && stillOwned()) renderResults('analysis');
+    }));
     ['input', 'change'].forEach(function (name) {
       w.addEventListener(name, function (event) {
         if (!dialog?.open || !dialog.contains(event.target)) return;
+        if (draft?.guard?.pending()) { event.stopImmediatePropagation(); return; }
         if (ghView && ghView.host.contains(event.target)) {
           if (!tokenValid(draft)) { event.stopImmediatePropagation(); close(true); }
           else refreshFooter();
@@ -1056,7 +1291,7 @@
         if (change && !measurementsReadOnly()) { change(event.target.value); refreshFooter(); }
       }, true);
     });
-    ['input', 'change', 'vilda:data-applied', 'vilda:professional-summary-updated', 'vilda:main-session-restored',
+    ['input', 'change', 'vilda:data-applied', 'vilda:measurement-changed', 'vilda:professional-summary-updated', 'vilda:main-session-restored',
       'vilda:initial-main-session-restore-settled', 'vilda:state-restored', 'vilda:persist-restored',
       'vilda:session-changed', 'vilda:auth-boot-settled', 'vildaProAccessChanged'].forEach(function (name) { d.addEventListener(name, schedule); });
     // During a PWA upgrade the host can finish restoring after this document's
@@ -1071,6 +1306,11 @@
     if (w.VildaVault?.onLock) w.VildaVault.onLock(retireOwner);
     w.addEventListener('popstate', function () {
       if (!draft || !dialog.open || w.history.state?.vildaHomeDialog === draft.historyToken) return;
+      if (draft.dismissCalendar) {
+        draft.dismissCalendar();
+        w.history.pushState(Object.assign({}, w.history.state, { vildaHomeDialog: draft.historyToken }), '', w.location.href);
+        return;
+      }
       if (!close(false, true, true)) w.history.pushState(Object.assign({}, w.history.state, { vildaHomeDialog: draft.historyToken }), '', w.location.href);
     });
     renderCard();

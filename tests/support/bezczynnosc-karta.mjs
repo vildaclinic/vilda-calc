@@ -1,6 +1,6 @@
 import { expect } from './test-czas.mjs';
 import { CHWILE } from './czas.mjs';
-import { createFictionalVault, loadPatient, shellFrame } from './centile-live-fixture.mjs';
+import { createFictionalVault, loadPatient, renewFictionalPlan, shellFrame, useSavedFixturePlan } from './centile-live-fixture.mjs';
 
 // P-BEZCZYNNOSC-KARTA — wspólne przygotowanie i odczyty testów „jedna karta przeglądarki = jedna sesja pracy”.
 // Prawdziwa powłoka app.html, prawdziwy sejf, moduł konta i ramki paneli; wyłącznie fikcyjne konto
@@ -187,6 +187,10 @@ export async function startForm(page) {
 
 // Po zalogowaniu: pusty formularz, brak oceny pokwitania i wczytanego pacjenta, pamięć karty bez danych pacjentki.
 export async function expectNoPatientAfterSignIn(page, patientId) {
+  // Wylogowanie usuwa również potwierdzenie planu. Po ponownym logowaniu
+  // sprawdzamy pusty formularz przy takim samym dostępie jak przed blokadą.
+  await renewFictionalPlan(page);
+  if (!new URL(page.url()).pathname.endsWith('/index.html')) await useSavedFixturePlan(await shellFrame(page));
   const start = await startForm(page);
   await expect(start.locator('#lastName')).toHaveValue('');
   expect(await start.evaluate(() => ({ carrier: window.VildaPubertyAssessmentState.capture().present,

@@ -15,6 +15,8 @@ function sejf(notes, opcje = {}) {
   const vault = {
     notes,
     isUnlocked: () => opcje.zablokowany !== true,
+    getCurrentUser: () => vault.isUnlocked() ? { userId: 'fikcyjne-konto' } : null,
+    onLock: vi.fn(),
     getPatientNote: vi.fn(async (id) => structuredClone(notes.find((n) => n.id === id) || null)),
     completePatientNote: vi.fn(async (id) => {
       if (opcje.bladZamkniecia) throw new Error('fikcyjny błąd zapisu');
@@ -56,6 +58,7 @@ function strona(opcje = {}) {
     addEventListener: (typ, fn) => { if (!sluchacze.has(typ)) sluchacze.set(typ, []); sluchacze.get(typ).push(fn); },
     zdarzenie: (typ, detail) => (sluchacze.get(typ) || []).forEach((fn) => fn({ type: typ, detail })),
     VildaVault: opcje.vault,
+    VildaAuthUI: { isBootReady: () => !opcje.przywracanie },
     VildaSession: { getPatient: () => ({ name: 'Fikcyjny Pacjent', sex: opcje.plec || '' }) },
   };
   doc.defaultView = win;
@@ -118,15 +121,15 @@ describe('VildaLabPendingResult: model', () => {
     expect(api.targetNoteId(null)).toBeNull();
   });
 
-  it('defaultChoice: zaznaczony; odznaczony tylko gdy wpis ma badanie z listy, a zapisywane wyniki są inne', () => {
-    expect(api.defaultChoice({ seriesKey: null }, ['tsh'])).toEqual({ checked: true, mismatch: false });
+  it('defaultChoice: tylko rozpoznane badanie wśród zapisywanych wyników pozwala domyślnie zamknąć wpis', () => {
+    expect(api.defaultChoice({ seriesKey: null }, ['tsh'])).toEqual({ checked: false, mismatch: false });
     expect(api.defaultChoice({ seriesKey: 'tsh' }, ['tsh'])).toEqual({ checked: true, mismatch: false });
     expect(api.defaultChoice({ seriesKey: 'tsh' }, ['ft4', 'tsh'])).toEqual({ checked: true, mismatch: false });
     expect(api.defaultChoice({ seriesKey: 'tsh' }, ['ft4'])).toEqual({ checked: false, mismatch: true });
     // Bez żadnego wyniku do zapisu (pusty pakiet) niczego nie rozstrzyga.
-    expect(api.defaultChoice({ seriesKey: 'tsh' }, [])).toEqual({ checked: true, mismatch: false });
-    expect(api.defaultChoice({ seriesKey: 'tsh' }, [null])).toEqual({ checked: true, mismatch: false });
-    expect(api.defaultChoice(null, ['tsh'])).toEqual({ checked: true, mismatch: false });
+    expect(api.defaultChoice({ seriesKey: 'tsh' }, [])).toEqual({ checked: false, mismatch: false });
+    expect(api.defaultChoice({ seriesKey: 'tsh' }, [null])).toEqual({ checked: false, mismatch: false });
+    expect(api.defaultChoice(null, ['tsh'])).toEqual({ checked: false, mismatch: false });
   });
 });
 
@@ -140,7 +143,7 @@ describe('VildaLabPendingResult: pasek i podpięcie wpisu', () => {
     expect(env.strip.getAttribute('role')).toBeNull();
     expect(env.strip.getAttribute('data-note-id')).toBe('zl-1');
     expect(teksty(env.strip, '.lab-pending-title')).toEqual(['Oczekujący wynik: Kontrola TSH · termin 16.06.26']);
-    expect(teksty(env.strip, '.lab-pending-sub')).toEqual(['Po przypięciu wyniku ten wpis zostanie oznaczony jako wykonany: zniknie z oczekujących i przestanie wracać w Przypomnieniach.']);
+    expect(teksty(env.strip, '.lab-pending-sub')).toEqual(['Przed zapisem sprawdź, czy zaznaczyć zamknięcie tego wpisu. Bez zaznaczenia nadal będzie widoczny w Przypomnieniach.']);
     expect(przyciski(env.strip)).toEqual(['Odłącz']);
     expect(env.zmiany).toEqual([{ attached: true }]);
     const odczyty = vault.getPatientNote.mock.calls.length;
@@ -193,15 +196,157 @@ describe('VildaLabPendingResult: pasek i podpięcie wpisu', () => {
     vi.useFakeTimers();
     try {
       const vault = sejf([czekajacy('zl-1', 'Kontrola TSH')], { zablokowany: true });
-      const env = strona({ vault, cel: 'zl-1' });
+      const env = strona({ vault, cel: 'zl-1', przywracanie: true });
       await vi.advanceTimersByTimeAsync(6000);
       expect(env.api.current()).toBeNull();
       expect(env.toast.textContent).toBe('');
       vault.isUnlocked = () => true;
+      env.win.VildaAuthUI.isBootReady = () => true;
       env.doc.dispatchEvent({ type: 'vilda:auth-loaded' });
       await vi.advanceTimersByTimeAsync(200);
       expect(env.api.current()).toMatchObject({ noteId: 'zl-1' });
     } finally { vi.useRealTimers(); }
+  });
+
+  it('odblokowanie sejfu nie kończy przywracania sesji, a sygnały startowe nie powielają odczytu', async () => {
+    const vault = sejf([czekajacy('zl-1', 'Kontrola TSH')]);
+    const env = strona({ vault, cel: 'zl-1', przywracanie: true });
+    for (const type of ['vilda:auth-loaded', 'vilda:session-changed', 'vilda:patient-loaded']) env.doc.dispatchEvent({ type });
+    await Promise.resolve();
+    expect(vault.getPatientNote).not.toHaveBeenCalled();
+    expect(env.win.location.search).toBe('?oczekujacy=zl-1');
+    expect(env.toast.textContent).toBe('');
+    env.win.VildaAuthUI.isBootReady = () => true;
+    for (const type of ['vilda:auth-boot-settled', 'vilda:session-changed', 'vilda:auth-loaded']) env.doc.dispatchEvent({ type });
+    await podpiety(env);
+    expect(vault.getPatientNote).toHaveBeenCalledExactlyOnceWith('zl-1');
+    expect(env.api.current().patientId).toBe(PID);
+  });
+
+  it.each([
+    ['odłączenie', env => env.api.detach()],
+    ['wylogowanie', env => env.win.zdarzenie('vilda:user-state-cleared')],
+    ['odmowa', env => env.doc.dispatchEvent({ type: 'vilda:auth-state-settled', detail: { loggedIn: false } })],
+    ['zmiana karty', env => {
+      env.win.pacjent = 'inny-fikcyjny';
+      env.doc.dispatchEvent({ type: 'vilda:patient-loaded' });
+      env.win.pacjent = PID;
+    }],
+    ['zmiana konta', env => { env.win.VildaVault.getCurrentUser = () => ({ userId: 'inne-konto' }); }],
+  ])('%s podczas startu anuluje cel także po odzyskaniu gotowości', async (_, anuluj) => {
+    const vault = sejf([czekajacy('zl-1', 'Kontrola TSH')]);
+    const env = strona({ vault, cel: 'zl-1', przywracanie: true });
+    anuluj(env);
+    env.win.VildaAuthUI.isBootReady = () => true;
+    env.doc.dispatchEvent({ type: 'vilda:auth-boot-settled' });
+    env.doc.dispatchEvent({ type: 'vilda:session-changed' });
+    await Promise.resolve();
+    expect(vault.getPatientNote).not.toHaveBeenCalled();
+    expect(env.win.location.search).toBe('');
+    expect(env.api.current()).toBeNull();
+    expect(env.strip.hidden).toBe(true);
+  });
+
+  it.each([
+    ['Odłącz', env => env.api.detach()],
+    ['zmiana konta przy takim samym ID pacjenta', env => { env.win.VildaVault.getCurrentUser = () => ({ userId: 'inne-konto' }); }],
+    ['zmiana sejfu', env => { env.win.VildaVault = sejf([]); }],
+    ['utrata dostępu', env => { env.win.VildaVault.isUnlocked = () => false; }],
+    ['blokada i powrót na to samo konto', env => { for (const [lock] of env.win.VildaVault.onLock.mock.calls) lock(); }],
+    ['powrót A → B → A w powłoce', env => { env.win.VildaLabConverterRuntime.getPatientScope = () => 'nowy-kontekst'; }],
+  ])('%s podczas odczytu wyklucza późną odpowiedź', async (_, zmien) => {
+    const vault = sejf([]);
+    const env = strona({ vault });
+    env.win.VildaLabConverterRuntime = { getPatientScope: () => 'pierwszy-kontekst' };
+    let zwroc;
+    vault.getPatientNote.mockImplementationOnce(() => new Promise(resolve => { zwroc = resolve; }));
+    const odczyt = env.api.attach('zl-1');
+    await Promise.resolve();
+    zmien(env);
+    zwroc(czekajacy('zl-1', 'Kontrola TSH'));
+    await odczyt;
+    env.doc.dispatchEvent({ type: 'vilda:session-changed' });
+    expect(vault.getPatientNote).toHaveBeenCalledTimes(1);
+    expect(env.api.current()).toBeNull();
+    expect(env.strip.hidden).toBe(true);
+    expect(env.toast.textContent).toBe('');
+  });
+
+  it('nowszy cel zastępuje widoczny pasek, a późna odmowa nie usuwa nowszego wpisu', async () => {
+    const vault = sejf([czekajacy('zl-1', 'Kontrola TSH'), czekajacy('zl-3', 'Kontrola fT4')]);
+    const env = strona({ vault, cel: 'zl-1', wPowloce: true });
+    await podpiety(env);
+    let odmow;
+    vault.getPatientNote.mockImplementationOnce(() => new Promise((_, reject) => { odmow = reject; }));
+    const poprzedni = env.api.attach('zl-2');
+    await Promise.resolve();
+    expect(env.strip.hidden).toBe(true);
+    await env.api.attach('zl-3');
+    odmow(new Error('odmowa odczytu'));
+    await poprzedni;
+    expect(env.api.current().noteId).toBe('zl-3');
+    expect(env.toast.textContent).toBe('');
+    expect(env.strip.hidden).toBe(false);
+  });
+
+  it('odmowa odczytu po starcie usuwa cel, a ponowne logowanie go nie przywraca', async () => {
+    const vault = sejf([czekajacy('zl-1', 'Kontrola TSH')]);
+    vault.getPatientNote.mockRejectedValueOnce(Object.assign(new Error('zmiana sesji'), { code: 'SESSION_CHANGED' }));
+    const env = strona({ vault, cel: 'zl-1' });
+    await vi.waitFor(() => expect(env.win.location.search).toBe(''));
+    env.doc.dispatchEvent({ type: 'vilda:auth-boot-settled' });
+    env.doc.dispatchEvent({ type: 'vilda:session-changed' });
+    expect(vault.getPatientNote).toHaveBeenCalledTimes(1);
+    expect(env.api.current()).toBeNull();
+    expect(env.strip.hidden).toBe(true);
+    expect(env.toast.textContent).toContain('Nie udało się odczytać');
+  });
+
+  it('koniec startu bez odblokowania usuwa cel także z fragmentu adresu', async () => {
+    const vault = sejf([], { zablokowany: true });
+    const env = strona({ vault, przywracanie: true });
+    env.win.location = new URL(ADRES + '?badanie=tsh#oczekujacy=zl-1');
+    await env.api.attach('zl-1');
+    env.win.VildaAuthUI.isBootReady = () => true;
+    env.doc.dispatchEvent({ type: 'vilda:auth-boot-settled' });
+    vault.isUnlocked = () => true;
+    env.doc.dispatchEvent({ type: 'vilda:session-changed' });
+    expect(env.win.location.href).toBe(ADRES + '?badanie=tsh');
+    expect(vault.getPatientNote).not.toHaveBeenCalled();
+    expect(env.api.current()).toBeNull();
+  });
+
+  it('błąd uruchamiania nie przenosi celu na kolejne logowanie', async () => {
+    const vault = sejf([]);
+    const env = strona({ vault, przywracanie: true });
+    env.win.VildaSession.ensureAuthLoaded = () => Promise.reject(new Error('Brak modułu'));
+    await env.api.attach('zl-1');
+    env.win.VildaAuthUI.isBootReady = () => true;
+    env.doc.dispatchEvent({ type: 'vilda:auth-boot-settled' });
+    expect(vault.getPatientNote).not.toHaveBeenCalled();
+    expect(env.api.current()).toBeNull();
+  });
+
+  it('prawidłowy pacjent i inny identyfikator wpisu nie wystarczą do podpięcia', async () => {
+    const vault = sejf([]);
+    vault.getPatientNote.mockResolvedValueOnce(czekajacy('zl-2', 'Kontrola TSH'));
+    const env = strona({ vault });
+    await env.api.attach('zl-1');
+    expect(env.api.current()).toBeNull();
+    expect(env.strip.hidden).toBe(true);
+    expect(env.toast.textContent).toContain('Ten oczekujący wynik');
+  });
+
+  it('zmiana konta usuwa także widoczny pasek przy niezmienionym identyfikatorze pacjenta', async () => {
+    const vault = sejf([czekajacy('zl-1', 'Kontrola TSH')]);
+    const env = strona({ vault, cel: 'zl-1' });
+    await podpiety(env);
+    vault.getCurrentUser = () => ({ userId: 'inne-konto' });
+    env.doc.dispatchEvent({ type: 'vilda:session-changed' });
+    expect(env.api.current()).toBeNull();
+    expect(env.strip.hidden).toBe(true);
+    expect(env.win.location.search).toBe('');
+    expect(vault.getPatientNote).toHaveBeenCalledTimes(1);
   });
 
   it('zmiana pacjenta zdejmuje wpis i komunikat poprzedniego pacjenta', async () => {
@@ -232,18 +377,21 @@ describe('VildaLabPendingResult: znacznik „Zamknij oczekujący wynik” i zamk
     expect(env.api.choice(null, null, {})).toBeNull();
   });
 
-  it('nazwa wpisana odręcznie: zaznaczony, nad datą badania; opis zmienia się po odznaczeniu', async () => {
+  it('nazwa wpisana odręcznie wymaga decyzji lekarza, a opis nad datą badania odpowiada wyborowi', async () => {
     const { okno, data, znacznik, pole } = await zeZnacznikiem(czekajacy('zl-1', 'Kontrola TSH'));
     expect(okno.children[0]).toBe(znacznik.element);
     expect(okno.children[1]).toBe(data);
-    expect(pole.checked).toBe(true);
+    expect(pole.checked).toBe(false);
+    expect(znacznik.checked()).toBe(false);
+    expect(teksty(okno, '.lab-pending-choice-help')[0]).toContain('Zaznacz tylko wtedy');
+    zaznacz(pole, true);
     expect(znacznik.checked()).toBe(true);
     expect(teksty(okno, '.lab-pending-choice-text')).toEqual(['Zamknij oczekujący wynik: Kontrola TSH · termin 16.06.26']);
     expect(teksty(okno, '.lab-pending-choice-help')[0]).toContain('oczekujący wynik zostanie oznaczony jako wykonany');
     expect(pole.getAttribute('aria-describedby')).toBe('labPinPendingCloseHelp');
     zaznacz(pole, false);
     expect(znacznik.checked()).toBe(false);
-    expect(teksty(okno, '.lab-pending-choice-help')).toEqual(['Oczekujący wynik zostanie otwarty i dalej będzie wracać w Przypomnieniach.']);
+    expect(teksty(okno, '.lab-pending-choice-help')[0]).toContain('Zaznacz tylko wtedy');
     expect(znacznik.element.classList.contains('is-mismatch')).toBe(false);
   });
 
@@ -261,7 +409,7 @@ describe('VildaLabPendingResult: znacznik „Zamknij oczekujący wynik” i zamk
 
   it('pakiet: domyślny stan idzie za wpisanymi badaniami, dopóki lekarz nie wybierze sam', async () => {
     const { okno, znacznik } = await zeZnacznikiem(czekajacy('zl-1', 'Wynik: TSH (tyreotropina)'), {}, {});
-    expect(znacznik.checked()).toBe(true);
+    expect(znacznik.checked()).toBe(false);
     znacznik.update(['ft4', 'ft3']);
     expect(znacznik.checked()).toBe(false);
     expect(teksty(okno, '.lab-pending-choice-help')).toEqual(['Oczekujący wynik dotyczy TSH, a wśród zapisywanych wyników go nie ma. Zaznacz, jeśli mimo to chcesz go zamknąć.']);
@@ -269,8 +417,37 @@ describe('VildaLabPendingResult: znacznik „Zamknij oczekujący wynik” i zamk
     expect(znacznik.checked()).toBe(true);
   });
 
+  it('TSH nie zamyka ręcznie opisanej biopsji, także po wypełnieniu pakietu', async () => {
+    const { env, vault, znacznik } = await zeZnacznikiem(czekajacy('zl-1', 'Wynik: Biopsja tarczycy (BACC)'));
+    for (const keys of [['tsh'], [], ['ft3', 'ft4', 'tsh']]) {
+      znacznik.update(keys);
+      expect(znacznik.checked()).toBe(false);
+      await expect(env.api.commit(znacznik, vault)).resolves.toEqual({ closed: false });
+    }
+    expect(vault.completePatientNote).not.toHaveBeenCalled();
+    expect(env.api.current().noteId).toBe('zl-1');
+  });
+
+  it('zaznaczenie po kliknięciu zapisu nie zamyka badania, a odznaczenie anuluje decyzję', async () => {
+    const { env, vault, znacznik, pole } = await zeZnacznikiem(czekajacy('zl-1', 'Kontrola TSH'));
+    const bezWyboru = env.api.captureChoice(znacznik);
+    zaznacz(pole, true);
+    await expect(env.api.commit(bezWyboru, vault)).resolves.toEqual({ closed: false });
+    const wybor = env.api.captureChoice(znacznik);
+    expect(wybor).toBeTruthy();
+    zaznacz(pole, false);
+    await expect(env.api.commit(wybor, vault)).resolves.toEqual({ closed: false });
+    expect(vault.completePatientNote).not.toHaveBeenCalled();
+  });
+
+  async function zPotwierdzeniem(...args) {
+    const wybor = await zeZnacznikiem(...args);
+    zaznacz(wybor.pole, true);
+    return wybor;
+  }
+
   it('zapis z zaznaczonym znacznikiem: completePatientNote, komunikat z „Cofnij zamknięcie” i „Otwórz Badania →”; wpis odpięty', async () => {
-    const { env, vault, znacznik } = await zeZnacznikiem(czekajacy('zl-1', 'Kontrola TSH'));
+    const { env, vault, znacznik } = await zPotwierdzeniem(czekajacy('zl-1', 'Kontrola TSH'));
     await expect(env.api.commit(znacznik, vault)).resolves.toEqual({ closed: true });
     expect(vault.completePatientNote).toHaveBeenCalledExactlyOnceWith('zl-1');
     expect(env.api.current()).toBeNull();
@@ -286,7 +463,7 @@ describe('VildaLabPendingResult: znacznik „Zamknij oczekujący wynik” i zamk
   });
 
   it('zapis z odznaczonym znacznikiem: wpis zostaje otwarty i podpięty', async () => {
-    const { env, vault, znacznik, pole } = await zeZnacznikiem(czekajacy('zl-1', 'Kontrola TSH'));
+    const { env, vault, znacznik, pole } = await zPotwierdzeniem(czekajacy('zl-1', 'Kontrola TSH'));
     zaznacz(pole, false);
     await expect(env.api.commit(znacznik, vault)).resolves.toEqual({ closed: false });
     expect(vault.completePatientNote).not.toHaveBeenCalled();
@@ -295,7 +472,7 @@ describe('VildaLabPendingResult: znacznik „Zamknij oczekujący wynik” i zamk
   });
 
   it('zmiana pacjenta podczas sprawdzania wpisu nie zamyka przypomnienia poprzedniej osoby', async () => {
-    const { env, vault, znacznik } = await zeZnacznikiem(czekajacy('zl-1', 'Kontrola TSH'));
+    const { env, vault, znacznik } = await zPotwierdzeniem(czekajacy('zl-1', 'Kontrola TSH'));
     vault.getPatientNote.mockImplementationOnce(async () => {
       env.win.pacjent = 'inna-osoba';
       return vault.notes[0];
@@ -305,7 +482,7 @@ describe('VildaLabPendingResult: znacznik „Zamknij oczekujący wynik” i zamk
   });
 
   it('wpis odpięty przed zapisem („Odłącz” przy otwartym oknie): zapis niczego nie zamyka', async () => {
-    const { env, vault, znacznik } = await zeZnacznikiem(czekajacy('zl-1', 'Kontrola TSH'));
+    const { env, vault, znacznik } = await zPotwierdzeniem(czekajacy('zl-1', 'Kontrola TSH'));
     env.api.detach();
     await expect(env.api.commit(znacznik, vault)).resolves.toEqual({ closed: false });
     expect(vault.completePatientNote).not.toHaveBeenCalled();
@@ -313,11 +490,13 @@ describe('VildaLabPendingResult: znacznik „Zamknij oczekujący wynik” i zamk
   });
 
   it.each([
+    ['podmienione badanie', { title: 'Wynik: Biopsja tarczycy (BACC)' }],
+    ['nowy termin', { dueDateISO: '2026-07-14' }],
     ['wykonany gdzie indziej', { completedAtISO: '2026-06-17T09:00:00.000Z' }],
     ['niestawienie', { noShowAtISO: '2026-06-17T09:00:00.000Z' }],
     ['wynik wpisany gdzie indziej', { labResult: { testKey: 'tsh', value: '0,4', valueNum: 0.4, unit: 'mIU/L' } }],
   ])('wpis zmieniony przed zamknięciem (%s): bez completePatientNote, komunikat z odesłaniem do Przypomnień', async (_, zmiana) => {
-    const { env, vault, znacznik } = await zeZnacznikiem(czekajacy('zl-1', 'Kontrola TSH'));
+    const { env, vault, znacznik } = await zPotwierdzeniem(czekajacy('zl-1', 'Kontrola TSH'));
     vault.zmien('zl-1', zmiana);
     await expect(env.api.commit(znacznik, vault)).resolves.toEqual({ closed: false, stale: true });
     expect(vault.completePatientNote).not.toHaveBeenCalled();
@@ -326,7 +505,7 @@ describe('VildaLabPendingResult: znacznik „Zamknij oczekujący wynik” i zamk
   });
 
   it('błąd zamknięcia nie odrzuca i nie cofa wyniku: komunikat bez „Cofnij zamknięcie”', async () => {
-    const { env, vault, znacznik } = await zeZnacznikiem(czekajacy('zl-1', 'Kontrola TSH'), { bladZamkniecia: true });
+    const { env, vault, znacznik } = await zPotwierdzeniem(czekajacy('zl-1', 'Kontrola TSH'), { bladZamkniecia: true });
     await expect(env.api.commit(znacznik, vault)).resolves.toEqual({ closed: false, error: true });
     expect(env.strip.classList.contains('is-close-error')).toBe(true);
     expect(teksty(env.strip, '.lab-pending-text')).toEqual(['Wynik zapisany, ale nie udało się oznaczyć oczekującego wyniku „Kontrola TSH” jako wykonanego — zrób to w Przypomnieniach.']);
@@ -335,7 +514,7 @@ describe('VildaLabPendingResult: znacznik „Zamknij oczekujący wynik” i zamk
   });
 
   it('„Cofnij zamknięcie”: uncompletePatientNote, wpis znów podpięty', async () => {
-    const { env, vault, znacznik } = await zeZnacznikiem(czekajacy('zl-1', 'Kontrola TSH'));
+    const { env, vault, znacznik } = await zPotwierdzeniem(czekajacy('zl-1', 'Kontrola TSH'));
     await env.api.commit(znacznik, vault);
     przycisk(env.strip, 'Cofnij zamknięcie').click();
     await vi.waitFor(() => expect(env.api.current()).toMatchObject({ noteId: 'zl-1' }));
@@ -350,7 +529,7 @@ describe('VildaLabPendingResult: znacznik „Zamknij oczekujący wynik” i zamk
     ['ponowne zamknięcie z innym czasem', { completedAtISO: '2026-06-17T12:00:00.000Z' }],
     ['przywrócony gdzie indziej', { completedAtISO: null }],
   ])('„Cofnij zamknięcie” po zmianie wpisu gdzie indziej (%s): bez uncompletePatientNote', async (_, zmiana) => {
-    const { env, vault, znacznik } = await zeZnacznikiem(czekajacy('zl-1', 'Kontrola TSH'));
+    const { env, vault, znacznik } = await zPotwierdzeniem(czekajacy('zl-1', 'Kontrola TSH'));
     await env.api.commit(znacznik, vault);
     vault.zmien('zl-1', zmiana);
     przycisk(env.strip, 'Cofnij zamknięcie').click();
@@ -371,6 +550,9 @@ describe('okno przypięcia i pakiet: wołania modułu oczekującego wyniku (kont
     expect(pin).toContain('RrPinRange(t,o);var OwChoice=OwPinChoice(t,o);');
     expect(pin).toContain('function(){A(t,e,i,OwChoice)}');
     const zapis = pin.indexOf('await r.savePatientNote(p);');
+    const wybor = pin.indexOf('OwChoice = a.VildaLabPendingResult?.captureChoice?.(OwChoice)');
+    expect(wybor).toBeGreaterThan(-1);
+    expect(wybor).toBeLessThan(zapis);
     const zamkniecie = pin.indexOf('if(OwChoice&&a.VildaLabPendingResult&&typeof a.VildaLabPendingResult.commit=="function")try{await a.VildaLabPendingResult.commit(OwChoice,r)}catch{}');
     expect(zapis).toBeGreaterThan(-1);
     expect(pin.slice(zapis, zamkniecie).replace(/\/\/[^\n]*|\s+/g, '')).toBe('awaitr.savePatientNote(p);if(stale())return;g();');
@@ -384,9 +566,12 @@ describe('okno przypięcia i pakiet: wołania modułu oczekującego wyniku (kont
 
   it('pakiet: znacznik nad paskiem zapisu, zamknięcie po zapisaniu wszystkich wyników, przed komunikatem', () => {
     expect(pakiet.indexOf("parts.pendingSlot = add(results, 'div', 'lab-pkg-pending');")).toBeLessThan(pakiet.indexOf("parts.save = add(results, 'div', 'lab-pkg-save');"));
+    const wybor = pakiet.indexOf('var confirmed = w.VildaLabPendingResult?.captureChoice?.(choice);');
+    expect(wybor).toBeGreaterThan(-1);
+    expect(wybor).toBeLessThan(pakiet.indexOf('var saved = [], usedVault = null;'));
     const lancuch = pakiet.slice(pakiet.indexOf('var saved = [], usedVault = null;'), pakiet.indexOf("toast('✓ Zapisano w karcie: ' + names);"));
-    expect(lancuch.indexOf('return vault.savePatientNote(note);')).toBeLessThan(lancuch.indexOf('return closePending(usedVault);'));
-    expect(lancuch.indexOf('return closePending(usedVault);')).toBeLessThan(lancuch.indexOf('state.done = {'));
+    expect(lancuch.indexOf('return vault.savePatientNote(note);')).toBeLessThan(lancuch.indexOf('return closePending(usedVault, confirmed);'));
+    expect(lancuch.indexOf('return closePending(usedVault, confirmed);')).toBeLessThan(lancuch.indexOf('state.done = {'));
     expect(pakiet).toContain("'vilda:lab-pending-result-changed'");
   });
 
@@ -700,6 +885,17 @@ describe('VildaLabPendingResult: lista oczekujących wyników pacjenta (etap 2)'
     expect(przyciski(env.strip)).toEqual(['Otwórz Badania →', '×']);
   });
 
+  it('zmiana zaznaczenia na liście podczas zapisu nie zamyka żadnego badania', async () => {
+    const { env, vault, okno, wybor } = await zLista(TRZY());
+    wybierz(okno, 1);
+    const przed = env.api.captureChoice(wybor);
+    expect(przed.selected().noteId).toBe('tsh');
+    wybierz(okno, 2);
+    expect(wybor.selected().noteId).toBe('igf');
+    await expect(env.api.commit(przed, vault)).resolves.toEqual({ closed: false });
+    expect(vault.completePatientNote).not.toHaveBeenCalled();
+  });
+
   it('wpis podpięty z „Badań” (etap 1) ma pierwszeństwo: znacznik tego wpisu, bez listy', async () => {
     const vault = sejf(TRZY());
     const env = strona({ vault, cel: 'tsh' });
@@ -708,7 +904,8 @@ describe('VildaLabPendingResult: lista oczekujących wyników pacjenta (etap 2)'
     const znacznik = env.api.choice(okno, null, { id: 'labPinPendingClose', testKeys: ['tsh'], names: ['TSH'] });
     expect(znacznik.list).toBeUndefined();
     expect(znacznik.pending).toBe(env.api.current());
-    expect(okno.querySelector('#labPinPendingClose').checked).toBe(true);
+    expect(znacznik.pending.seriesKey).toBeNull();
+    expect(okno.querySelector('#labPinPendingClose').checked).toBe(false);
     expect(vault.listPatientNotesForPatient).not.toHaveBeenCalled();
     expect(env.api.version).toBe('1.1.0');
   });

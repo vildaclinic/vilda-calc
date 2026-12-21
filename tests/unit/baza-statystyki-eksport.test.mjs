@@ -30,7 +30,7 @@ const WIEK = { '2014-03-20': 146, '2018-01-10': 101, '2005-05-05': 253 };
 const KARTY = {
   'id-dorota': { user: { sex: 'F' }, perinatal: { birthWeightG: 2900 }, obesityTherapyPoints: [
     ob('start', '2025-09-10', 11, 5, 60.0, 145, SAXENDA), ob('continue', '2025-12-10', 11, 8, 58.2, 146, SAXENDA), ob('continue', '2026-03-11', 11, 11, 57.0, 147, SAXENDA)] },
-  'id-cezary': { user: { sex: 'M' }, growthBasic: { data: { measurements: [{ ageMonths: 60, ageYears: 5, height: 105.0 }] } }, ghTherapyPoints: [
+  'id-cezary': { user: { sex: 'M' }, advanced: { data: { measurements: [{ ageMonths: 60, ageYears: 5, height: 105.0 }] } }, ghTherapyPoints: [
     gh('start', 6, 0, 109.2), gh('continue', 7, 0, 118.8), gh('continue', 8, 1, 126.4)] },
   'id-felicja': { user: { sex: 'F' }, obesityTherapyPoints: [
     ob('start', '2025-10-01', 20, 4, 100.0, 166, WEGOVY), ob('continue', '2025-12-24', 20, 7, 94.0, 166, WEGOVY), ob('continue', '2026-04-01', 20, 10, 88.0, 166, WEGOVY)] },

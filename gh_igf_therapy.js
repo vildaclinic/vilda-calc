@@ -441,7 +441,7 @@
     return (t > 0 && t < 1000) ? t : null;
   }
   function _tzPatientName(){
-    var ids = ['fullName', 'name', 'advName', 'basicGrowthName'];
+    var ids = ['fullName', 'name', 'advName'];
     for (var i = 0; i < ids.length; i++) { var el = document.getElementById(ids[i]); if (el && el.value && el.value.trim()) return el.value.trim(); }
     try { if (window.lastLoadedData && typeof window.lastLoadedData.name === 'string' && window.lastLoadedData.name.trim()) return window.lastLoadedData.name.trim(); } catch (_) {}
     return '';

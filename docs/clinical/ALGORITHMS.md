@@ -1634,6 +1634,24 @@ zapisuje go sejf). Wynik wpisany w Jednostkach lab. bez wejścia z wpisu
 proponuje zamknięcie od LAB-HISTORIA 6.36 (etap 2, niżej). W Przypomnieniach
 „Dodaj wynik do kartoteki” działa jak dotąd.
 
+**Odtwarzanie sesji w Jednostkach lab. (18.12.2026).** Podczas startu
+strony sejf mógł już zgłaszać odblokowanie, choć przywracanie sesji jeszcze
+trwało. Wtedy odmowę odczytu aplikacja traktowała jak brak wpisu i usuwała
+jego identyfikator z adresu. Teraz odczyt zlecenia czeka na zakończenie
+startu konta (`VildaAuthUI.isBootReady()`). Kolejne powiadomienia o sesji
+nie powielają odczytu. Przed nim i po nim aplikacja sprawdza konto, sejf,
+pacjenta i kontekst karty. Nowsze zlecenie, „Odłącz”, zmiana kontekstu,
+odmowa dostępu lub wylogowanie unieważniają poprzednią prośbę. Wpis nadal
+musi czekać na wynik i należeć do wybranego pacjenta. Poprawka dotyczy
+odczytu. Nie zmienia obliczeń, interpretacji ani zasad zapisu wyników.
+
+Próba na fikcyjnym koncie w `tests/e2e/lab-odczyt-po-sesji.spec.mjs`
+i `tests/e2e/lab-odczyt-po-sesji-mobile.spec.mjs` opóźnia zakończenie
+startu po odblokowaniu sejfu. Przy otwarciu TSH pacjentki B aplikacja
+zachowuje adres, po przywróceniu sesji odczytuje zlecenie jeden raz i
+pokazuje właściwy pasek. Testy `tests/unit/lab-pending-result.test.mjs`
+obejmują też zmianę pacjenta i konta oraz spóźnione odpowiedzi sejfu.
+
 **Przypadki `wejście → wynik`** (fikcyjna dziewczynka 12 l, wpis „Kontrola
 TSH”, termin 01.12.2026):
 
@@ -1662,6 +1680,31 @@ niewczytany, „Otwórz Badania →”), `tests/e2e/oczekujacy-wynik-mobile.spec
 (telefon), `tests/e2e/lab-historia-zlecenie-wykonane.spec.mjs` (opis zdejmuje
 wpis z przypomnień). Opis: `docs/LAB_HISTORIA_WYNIKOW_PLAN.md`, decyzja 6.35;
 `docs/ZRODLA_ARTEFAKTOW.md`, „Łatka P-OCZEKUJACE-WYNIKI”.
+
+#### Aktualizacja 6.35 po kontroli zamykania badań (17.12.2026)
+
+Właściciel zatwierdził zmianę domyślnego wyboru przy wejściu przez „Wpisz wynik”.
+Zastępuje ona wcześniejszą regułę zaznaczania przy braku rozpoznanego badania.
+W oknie przypięcia i w pakiecie aplikacja zaznacza zamknięcie tylko wtedy, gdy
+rozpoznany `seriesKey` z oczekującego wpisu występuje wśród zapisywanych wyników.
+Pusty pakiet i nazwa bez potwierdzonego kodu pozostawiają pole niezaznaczone.
+Lekarz zachowuje możliwość samodzielnego wyboru. Podczas zapisu nie można
+już wskazać innego wpisu do zamknięcia. Po zapisie pomiarów aplikacja
+ponownie sprawdza właściciela, identyfikator, tytuł, termin i rodzaj badania.
+Jeżeli wpis się zmienił, wyniki pozostają w kartotece, a aplikacja odsyła do Przypomnień.
+
+Przypadek kontrolny obejmuje fikcyjny wpis „Wynik: Biopsja tarczycy (BACC)”.
+Po przypięciu TSH 2,5 mIU/L bez zaznaczenia pola biopsja nadal czeka. Tak samo
+zachowuje się pakiet Tarczyca z TSH, fT3 i fT4. Wpis rozpoznany jako TSH
+ma pole zaznaczone po wprowadzeniu TSH. Aplikacja nie zmienia oceny klinicznej,
+jednostek ani zakresów. Starsze zamknięcia nie są automatycznie cofane.
+
+Przy przejściu z karty A do „Badań” pacjentki B powłoka może najpierw
+odtworzyć sam wiek. Po zakończeniu weryfikacji dostępu Jednostki lab.
+odświeżają opis i bieżący wynik na podstawie aktualnego kontekstu pacjenta
+tak jak po powrocie do okna. Formularz zachowuje wpis. Test przejścia
+w `oczekujacy-wynik-badania.spec.mjs` sprawdza właścicielkę zlecenia,
+płeć i wiek po wczytaniu karty B.
 
 ### LAB-HISTORIA 6.36 — lista oczekujących wyników przy zapisie wyniku (P-OCZEKUJACE-WYNIKI, etap 2; `lab_pin_result.js`, `vilda_lab_history.js` 1.6.0, `vilda_lab_packages.js` 1.9.0, 2026-11-15)
 
@@ -12893,6 +12936,8 @@ Pięć zgłoszeń z pierwszego użycia modułu przy pacjencie. Cztery to usterki
 
 ### GROWTH-GH-B64 — próg odpowiedzi na leczenie hormonem wzrostu w monitorze terapii (SW 1.0.862, 2026-09-08, decyzja właściciela)
 
+**Aktualizacja z 18.12.2026.** Wspólny dobór pomiarów, minimalny odstęp i opis wyniku równego progowi w Karcie i DocPro określa [P-GH-B64-OKRES](#p-gh-b64-okres). Poniżej historia wdrożenia.
+
 Monitor terapii GH pokazywał tempo wzrastania w cm/rok **bez żadnego odniesienia** — kolumna „Tempo (cm/rok)" i „Śr. tempo" w tabeli segmentów, i nic poza tym. Załącznik **B.64** podaje jedną twardą liczbę, w kryteriach **wyłączenia** z programu: *„niezadowalający efekt leczenia definiowany jako przyrost wysokości ciała świadczeniobiorcy leczonego hormonem wzrostu **poniżej 2 cm/rok**"*. Nowy czytelny moduł `vilda_gh_response_b64.js` zestawia zmierzone tempo z tą liczbą i dokłada jedno zdanie pod tabelą metryk.
 
 **To jest kryterium programu, nie ocena kliniczna.** Decyzja o wyłączeniu należy do Zespołu Koordynacyjnego ds. Stosowania Hormonu Wzrostu. Aplikacja nie orzeka o wyłączeniu pacjenta.
@@ -15402,6 +15447,149 @@ Otwarte (poza planem): precyzja mediany OLAF BMI do 0,1 kg/m² (audyt, znalezisk
 
 *Strażnicy:* `tests/unit/tozsamosc-po-wczytaniu.test.mjs` (+5) — bramka wycięta z pliku produkcyjnego: readOnly/disabled/znacznik, para Nazwisko/Imię, kotwica w `Pi()`; zdarzenie zmiany blokady tylko przy zmianie; trzy zamknięcia otwartej listy. `tests/e2e/podpowiedz-pacjenta-zablokowane-pole.spec.mjs` (2) — prawdziwa strona, zaufane zdarzenia klik/klawiatura, **sonda otwarć** (MutationObserver na `style` listy; samo `toBeHidden()` nie strzegło przebiegu, bo na starym kodzie lista otwierała się po ~200 ms i znikała po ~1,2 s — pobranie kopii zapasowej po zapisie klika programowo w znacznik `<a>`, a podpowiedź chowa się na każdy klik poza listą): po zapisie klik w Nazwisko, Imię i nazwę w karcie zaawansowanej daje zero otwarć; po „Wyczyść" wpisanie „Fik" w karcie i w Nazwisku pokazuje zapisaną pacjentkę (kontrole pozytywne), wybór z listy wczytuje ją, okno „Nowy pomiar / Odtwórz zapis" zamknięte jawnie, potem zero otwarć na klik i na strzałkę + Enter (nic nie wybrane); docpro z kontrolą pozytywną. **Zmierzona czerwień:** e2e na `vilda_auth_ui.js` z `audyt` (z nowym modułem blokady) — sonda liczy otwarcie już przy pierwszym kliknięciu w zablokowane Nazwisko.
 
+### P-GH-B64-OKRES
+
+**Wspólna ocena tempa wzrastania w trakcie leczenia GH.** Właściciel
+zaakceptował 18.12.2026 zastosowanie reguły Karty także w komunikacie B.64
+monitora DocPro. Jest to decyzja kliniczna przewidziana w P-TEMPO-DATY.
+Zastępuje wcześniejszy wybór ostatniej dostatecznie odległej pary kolejnych
+wizyt w DocPro (P-TEMPO-4). Przy nieregularnych kontrolach może zmienić
+zarówno wynik, jak i jego położenie względem progu.
+
+**Źródło i zakres.** Minister Zdrowia, załącznik B.64 „Leczenie hormonem
+wzrostu niskorosłych dzieci urodzonych jako zbyt małe w porównaniu do czasu
+trwania ciąży” (SGA/IUGR, ICD-10 R62.9), części dotyczące monitorowania
+leczenia i kryteriów wyłączenia. Źródłem dotychczasowych wartości jest wersja
+od stycznia 2015 r. przyjęta w GROWTH-B64 i GROWTH-GH-B64. Dokumentację
+programu zawiera również [pakiet programów lekowych](https://www.gov.pl/attachment/90e9d77e-cc4a-4fc2-bc65-3ccb29581260)
+do [obwieszczenia z 16.09.2026 r. obowiązującego od 1.10.2026 r.](https://www.gov.pl/web/zdrowie/obwieszczenie-ministra-zdrowia-z-dnia-16-wrzesnia-2026-r-w-sprawie-wykazu-refundowanych-lekow-srodkow-spozywczych-specjalnego-przeznaczenia-zywieniowego-oraz-wyrobow-medycznych-na-1-pazdziernika-2026-r).
+Z programu pochodzą odstęp monitorowania 180 dni i kryterium przyrostu
+wysokości ciała poniżej 2 cm/rok. Wybór pary przy nieregularnych kontrolach
+i sposób zaokrąglania są regułami aplikacji.
+
+**Reguła dla obu komunikatów.**
+
+1. Koniec okresu wyznacza najnowszy pomiar wysokości ciała w bieżącym
+   kursie GH. Początek wyznacza najbliższy wcześniejszy pomiar w tym samym
+   kursie spełniający warunek odstępu (P-GH-WSKAZNIKI, decyzja 12b).
+   Pomiary pośrednie pozostają w tabeli. Nie łączymy pomiarów sprzed
+   zakończenia leczenia z pomiarami po jego wznowieniu.
+2. Gdy znamy obie daty, wymagamy co najmniej 180 dni między pomiarami. Tempo w cm/rok
+   wynosi `Δwzrostu [cm] × 365,25 / liczba dni`. Gdy brakuje dokładnego
+   dnia, stosujemy minimum 6 miesięcy według wieku i podajemy oszacowanie
+   `Δwzrostu [cm] × 12 / różnica wieku [mies.]` z oznaczeniem „wg wieku”.
+3. Przy zbyt krótkim okresie obserwacji informujemy o braku wymaganego
+   odstępu bez oceny względem progu. Brak jednoznacznej pary również
+   wyklucza ocenę. Aplikacja nie podstawia zera ani dawnego wyniku.
+4. Porównujemy tempo widoczne po zaokrągleniu do 0,1 cm/rok (decyzja 12a).
+   Przy 2,0 cm/rok aplikacja wyświetla „na poziomie progu”. Przy mniejszym
+   wyniku wyświetla „poniżej progu”, a przy większym „powyżej progu”. Dla 2,0 zmienia się
+   wyłącznie opis, także gdy wartość przed zaokrągleniem wynosi 1,97 cm/rok.
+
+**Przykład regresyjny na fikcyjnych danych.** W jednym kursie GH zmierzono
+136,0 cm 01.01.2026 (A), 136,9 cm 01.07.2026 (B) i 137,8 cm 01.10.2026 (C).
+
+| Porównanie | Przyrost | Odstęp | Wynik i zastosowanie |
+|---|---:|---:|---|
+| A–B | 0,9 cm | 181 dni | 1,8 cm/rok, dawniej poniżej progu w komunikacie DocPro po wizycie C |
+| B–C | 0,9 cm | 92 dni | 3,6 cm/rok w ostatnim wierszu DocPro, krótki odstęp bez oceny B.64 |
+| A–C | 1,8 cm | 273 dni | **2,4 cm/rok, powyżej progu** w komunikatach Karty i DocPro po wizycie C |
+
+**Starsze wpisy w tym samym miesiącu życia.** W obrębie jednego kursu
+potwierdzone dni rozstrzygają kolejność pomiarów o tym samym wieku.
+Przy 130 cm 01.01.2025, 131,5 cm 02.01.2026 i 132,5 cm 25.01.2026 oba
+widoki kończą ocenę 25 stycznia (389 dni, 2,3 cm/rok), także przy odwrotnej
+kolejności wpisania kontroli. Ostatni wiersz DocPro obejmuje 23 dni.
+Jeśli dwóch końcowych pomiarów nie da się uporządkować, brak oceny B.64.
+
+Wiersze tabeli DocPro nadal opisują kolejne wizyty. Ręczny wybór porównania
+w PRO nie wpływa na B.64. Bez zmian pozostają kwalifikacja do programu,
+ocena roczna, zestawienia według preparatu i zapis danych pacjenta.
+Komunikat informuje o kryterium programu. O kwalifikacji i zakończeniu
+leczenia decyduje Zespół Koordynacyjny ds. Stosowania Hormonu Wzrostu.
+
+### P-TEMPO-DATY — wspólny odstęp pomiarów i tempo wzrastania (18.12.2026)
+
+Właściciel wybrał wariant 2 porównania w PRO i zlecił wdrożenie planu
+„Jedna para pomiarów, jeden wynik” z 18 grudnia. Zmiana ma wpływ kliniczny.
+Dotyczy dzieci i młodzieży z powtarzanymi pomiarami wysokości ciała,
+z uwzględnieniem odrębnych ograniczeń źródeł i programów. Dane przykładowe są fikcyjne.
+
+**Czas obserwacji.** `VildaTempoWzrastania` w wersji 2 przyjmuje oryginalne
+obserwacje przed łączeniem współrzędnych wykresu. Dwa potwierdzone dni
+pomiaru w formacie RRRR-MM-DD dają liczbę dni kalendarzowych niezależną
+od strefy i zmiany czasu. Wzrost w cm daje wynik w cm/rok według
+`(h₂ − h₁) × 365,25 / dni`. Stała 365,25 i reguły doboru okien to konwencja
+aplikacji. Gdy brakuje dnia, w widokach dopuszczających oszacowanie stosujemy
+`(h₂ − h₁) × 12 / (wiek₂ − wiek₁)` dla wieku w miesiącach i podpis „wg wieku”.
+Data konsultacji, pobrania krwi, zapisania rekordu lub synchronizacji nie
+uzupełnia dnia pomiaru. Ten sam pomiar, błędna data lub niedodatni odstęp
+wykluczają wynik. Porządek wierszy nie rozstrzyga remisu. Odrębne obserwacje
+w tym samym wieku zostają w historii. Wybór automatyczny wymaga rozstrzygnięcia
+kolejności potrzebnej do wskazania konkretnej pary.
+
+**Granice i przeznaczenie.** Przy dwóch dniach granica pełnego miesiąca
+przypada w tym samym dniu miesiąca docelowego, a gdy go brakuje, pierwszego
+dnia kolejnego miesiąca, jak w obliczeniu wieku. 10.01–10.07.2026 to
+181 dni, 10.07.2026–10.01.2027 to 184 dni. Oba okresy mają sześć miesięcy.
+Wyświetlamy jedną cyfrę po przecinku. Do obliczeń przekazujemy pełną wartość,
+z zachowaniem reguły porównania z progiem programu B.64.
+
+| Zastosowanie | Dobór i ograniczenia |
+|---|---|
+| Ocena roczna, trajektoria, alarmy i plan żywienia | Okno 6–15 miesięcy. Najbliżej 12 miesięcy w oknie 9–15, w innym przypadku ostatni jednoznaczny punkt co najmniej 6 miesięcy wcześniej. Powyżej 15 miesięcy wynik opisowy bez oceny rocznej. |
+| Historia, tabele, raport i PDF | Ostatni odcinek albo sąsiednie wiersze zależnie od opisu. Przy dopuszczonym okresie krótszym niż 6 miesięcy oznaczenie krótkiego odstępu, bez oceny rocznej. |
+| Porównanie PRO | Poprzednia wizyta lub wskazana para. Wymaga dwóch dni pomiaru i 6 miesięcy do podania tempa. Oddzielny opis w sekcji porównania wizyt. |
+| HV-SDS | Wiek w środku przedziału wyznaczony ze średniej wieku obu pomiarów. DONALD, Niemcy, 2–17 lat i 6–18 miesięcy. Kelly, USA, 5,5–18,5 roku i 11–13 miesięcy. KOWD ma własne kwartyle bez Z. SDS tempa pozostaje opisowy. |
+| Leczenie GH | Nie łączymy odrębnych kursów, a w zestawieniu preparatów zachowujemy ich rozdział. Pozostają osobne okresy obserwacji dla wskaźników Karty i kolejnych punktów w tabeli DocPro. |
+
+**B.64.** Kwalifikacja (obserwacja co najmniej 6 miesięcy, tempo poniżej
+−1 SD) pozostaje oddzielona od monitorowania leczenia. W monitorowaniu dwa
+znane dni pozwalają sprawdzić minimum 180 dni wprost. Przy samym wieku
+pozostaje minimum 6 miesięcy. 179 dni nie wystarcza do oceny. Próg poniżej
+2 cm/rok stosujemy po zaokrągleniu do 0,1 cm/rok zgodnie z decyzją 12a.
+Pierwsze wdrożenie zachowało różne okresy z P-TEMPO-4 i P-GH-WSKAZNIKI.
+Właściciel następnie zatwierdził wspólną regułę dla obu komunikatów
+([P-GH-B64-OKRES](#p-gh-b64-okres)).
+O kwalifikacji i zakończeniu leczenia decyduje Zespół
+Koordynacyjny ds. Stosowania Hormonu Wzrostu.
+
+**Wpływ na wynik i kontrola regresji.**
+
+- Od 16.03.2026 przy 141 cm do 18.12.2026 przy 149 cm upływa 277 dni.
+  Wynik wynosi 10,5 cm/rok. Dotąd Historia z wieku 127 i 136 mies. pokazywała
+  10,7. Po korekcie dnia początkowego na 23.03 jest 270 dni i 10,8 cm/rok.
+  Model, zestawienia, tekst do skopiowania, epikryza i wydruk uwzględniają
+  pochodzenie wyniku. Nie przepisujemy wstecz wcześniejszych dokumentów.
+- Dwa niezależne pomiary po 128,6 cm i 29,1 kg w wieku 108 miesięcy,
+  oba bez dnia. Użycie drugiego wiersza w leczeniu GH zachowuje pierwszy
+  ręczny pomiar zgodnie z 5A13 8. Punkt GH przejmuje tożsamość drugiego
+  pomiaru. Nie wolno go ukryć za pierwszym tylko ze względu na zgodność
+  wartości. Historia i tabela spożycia pokazują dwie obserwacje również
+  po ponownym otwarciu. Nie wyliczamy tempa między nimi. Regresja
+  w `gh-punkt-z-wiersza.spec.mjs`.
+- Chłopiec, 87 i 96 miesięcy, 119 i 122,8 cm, 16.03–24.12.2026. Wynik
+  4,9 cm/rok z 283 dni wobec 5,1 z wieku. Próg 5 cm/rok pozostał ten sam.
+  Zmiana czasu obserwacji uruchamia alarm. W teście planu dla dziecka
+  z ciężką otyłością prowadzi to do stabilizacji masy zamiast redukcji.
+  Sam wybór porównania w PRO nie zmienia alarmu ani strategii.
+- Testy rzeczywistych funkcji znajdują się m.in. w `tempo-daty-kalendarzowe.test.mjs`,
+  `tempo-trajektoria-dni.test.mjs`, `gh-odpowiedz-b64.test.mjs`, a próby
+  w przeglądarce w `tempo-daty-odczyt.spec.mjs` i `tempo-pomiary-wydruk.spec.mjs`.
+
+**Źródła i ograniczenia.** Bez zmian progów wiekowych z P-TEMPO-1,
+hierarchii Tannera i wieku kostnego, wskazań dla zespołu Downa, tabel
+referencyjnych ani prognozy TW2. Zmiana sposobu pomiaru odstępu może
+zmienić także źródła dostępne dla konkretnego wyniku. Próby regresyjne
+sprawdzają działanie programu. Nie zastępują oceny klinicznej.
+
+- Tanner JM, Whitehouse RH. Clinical longitudinal standards for height, weight, height velocity, weight velocity, and stages of puberty. Arch Dis Child 1976;51(3):170–179. DOI 10.1136/adc.51.3.170.
+- Tanner JM, Davies PS. Clinical longitudinal standards for height and height velocity for North American children. J Pediatr 1985;107(3):317–329. DOI 10.1016/S0022-3476(85)80501-1.
+- Duran I i wsp. Height velocity in the detection of growth disorders reconsidered: a retrospective analysis of the DONALD study. J Pediatr Endocrinol Metab 2025;38(9):887–897. DOI 10.1515/jpem-2025-0225, tabele 2 i 3.
+- Kelly A i wsp. Age-based reference ranges for annual height velocity in US children. J Clin Endocrinol Metab 2014;99(6):2104–2112. DOI 10.1210/jc.2013-4455, suplement 2a i 2b.
+- Butenandt O, Kunze D. Growth velocity in constitutional delay of growth and development. J Pediatr Endocrinol Metab 2010;23(1–2):19–25. DOI 10.1515/jpem.2010.23.1-2.19, tabele 1 i 2.
+- Załącznik B.64 „Leczenie hormonem wzrostu niskorosłych dzieci urodzonych jako zbyt małe w porównaniu do czasu trwania ciąży”, ICD-10 R62.9, wersja od 01.2015 przyjęta w GROWTH-B64. Zastosowanie progu i okresów w aplikacji opisują także P-TEMPO-4 i P-GH-WSKAZNIKI.
+
 ### P-TEMPO-6 — kafelek „Tempo wzrastania" w warstwie GH Karty pacjenta przy odstępie < 6 mies. (SW 1.0.956, 2026-09-15, zgłoszenie właściciela)
 
 **Zgłoszenie.** U pacjenta leczonego hormonem wzrostu od 5 miesięcy zakładka „Dane analityczne" pokazywała „Przyrost całkowity +5,0 cm przez 5 mies.", a obok kafelek „Tempo wzrastania —". Nota panelu mówiła „Tempo — między punktami odległymi ≥ 6 mies.", więc kafelek był pusty zgodnie z własną regułą — ale wbrew **decyzji 1 z P-TEMPO-4** („krótkie odstępy pokazywać z oznaczeniem, bez werdyktu"), którą monitor GH, panel porównania i analiza wiersza historii już stosują. Kafelek był ostatnim miejscem, które krótki odstęp przemilczało.
@@ -15435,6 +15623,56 @@ Otwarte (poza planem): precyzja mediany OLAF BMI do 0,1 kg/m² (audyt, znalezisk
 **Co się NIE zmienia.** Bramka P-DUP, pytanie P-TOZSAMOSC-PYTAJ, kontrola P14, format rekordu, blokada daty (`vilda_dob_age.js`), okno „Nowy pomiar / Odtwórz zapis" i jego skutki, żaden wzór.
 
 *Strażnicy:* `tests/unit/tozsamosc-po-wczytaniu.test.mjs` (14) — reguła blokady na atrapie DOM (bez bazy wolne; baza zgodna → readOnly/disabled/notka; kolejność i wielkość liter bez znaczenia; inne dziecko → bez blokady; zdejmuje tylko własną blokadę; nasłuchy; strona bez pól), identyczność panelu i skryptu na obu stronach, wpisy w SW i rejestrze zależności, kotwice w plikach zminifikowanych (baza po odtworzeniu, brak przycisku przy odtworzeniu sesji, `isTrusted`, wybór „restore" na starcie). `tests/e2e/tozsamosc-po-wczytaniu.spec.mjs` (3) — blokada po wczytaniu na index, po F5 i na docpro (także wczytanie wprost na docpro), brak flagi edycji i przycisku po „Nowy pomiar" + F5, etap Tannera w panelu docpro z rekordu; „Odtwórz zapis" z bazą po F5 i na docpro, bez przycisku, zapis do tego samego pacjenta; blokada po pierwszym zapisie i zdjęcie po „Wyczyść". `tests/e2e/docpro-dziedziczy-pokwitanie.spec.mjs` przepisany: panel jest, rekord wypełnia pola, źródłem etapu jest pole. **Zmierzona czerwień** (skrypt diagnostyczny przed zmianą): nazwisko/imię `readOnly=false` po wczytaniu na obu stronach; flaga edycji `true` po samym F5; po „Odtwórz zapis" baza `null`, data na docpro i po F5 `readOnly=false`, przycisk widoczny i martwy; docpro bez `#tannerStage`.
+
+### P-SIATKI-ZMIANA-WIEKU — spójność siatki po wpisaniu wieku (2026-12-17)
+
+Właściciel zaakceptował naprawę w ramach planu trzech PR po analizie przypadków syntetycznych.
+Przy szybkiej zmianie lat lub miesięcy dane zaawansowane mogły pochodzić z poprzedniej siatki,
+mimo że formularz pokazywał już właściwą. Zmieniało to m.in. hSDS w modelu Bluma i centyl
+w profilu Bayleya–Pinneau zapisywanym z wizytą. Teraz wybór siatki poprzedza obliczenia.
+Zmiana trybu wyników przelicza istniejący model przy potwierdzonym konflikcie źródeł.
+Pozostaje ważny wybór ręczny. Wiek i dopuszczalność wyboru ustalają dotychczasowe funkcje.
+
+Obowiązują źródła, ograniczenia i reguły zastępcze P-SDS-1 i P-SDS-2 poniżej
+(WHO 2006, OLAF i Palczewska). Populacja dziecięca, wiek w miesiącach, wzrost w cm,
+masa w kg. Bez zmiany wzorów, tabel, progów, precyzji i interpretacji.
+Wcześniej zapisane wizyty pozostają bez zmian. Testy zgodności z silnikiem nie stanowią walidacji klinicznej.
+
+Przypadki syntetyczne w `tests/e2e/siatki-zmiana-wieku.spec.mjs`, sprawdzane na ekranie
+i w zapisanej wizycie, bez daty urodzenia i bez ręcznego wymuszenia siatki
+
+- Dziewczynka, 15 mies., 78 cm, 10 kg → wyniki podstawowe WHO, centyl 57,1. Wyniki profesjonalne Palczewska, centyl 40,8.
+- Chłopiec, zmiana 3 → 2 → 3 lata, 95 cm, 16 kg → po powrocie do 3 lat OLAF, centyl 25,0 i hSDS −0,67 w obu trybach.
+
+Przeliczenie wywołane wyłącznie zmianą siatki nie aktualizuje tabeli pomiarów
+ani szacowanego spożycia. Tabela może w tej chwili zawierać jeszcze poprzedni pomiar.
+Ponowne odczytanie jej w tym miejscu mogło zastąpić bieżącą historię masy ciała
+i ukryć istniejącą blokadę celu własnego. Obowiązują dotychczasowe kryteria
+P-DIETA-CEL-WLASNY. Test w `tests/e2e/cel-wlasny.spec.mjs` sprawdza,
+że po wcześniejszej wartości 108 kg dla kobiety w wieku 35 lat o wzroście
+164 cm z historią 70 → 66 kg w 28 dni oba wpisy pozostają w pamięci, a cel
+62 kg jest niedostępny z powodu szybkiej utraty masy. Ustalenie dotyczy
+spójności wejścia i nie zmienia oceny ryzyka ani wzorów.
+
+### P-SIATKA-ZAPIS — zgodność siatki wzrostu przed zapisem wizyty i szkicu (2026-12-17)
+
+Właściciel zaakceptował kontrolę zapisu w planie trzech PR po analizie przypadków syntetycznych.
+
+**Zakres i wpływ kliniczny.** Po szybkim wpisaniu pomiarów zaawansowany model wzrostu mógł zachować wyniki poprzedniej siatki. Do karty mogły razem trafić wybór OLAF oraz wynik obliczony dla WHO. Zmiana zabezpiecza zapis wyników pochodnych. Wzory, tablice, wybór domyślny i ręczny, zaokrąglenia, wskazania oraz zasady doboru siatek zastępczych pozostają bez zmian.
+
+**Zasada.** Przed utrwaleniem kopiujemy wynik z formularza tej samej osoby i wizyty. Jeżeli źródło zapamiętane w rozpoznanym `advanced.data.calculationFingerprint` jest inne niż wybrane `zscore.dataSource`, edytor z uprawnieniem do zapisu jednokrotnie przelicza bieżący wynik. Po przeliczeniu sprawdza aktualność obliczenia oraz tożsamość sesji, pacjenta i wizyty. Jeżeli nie może ich potwierdzić, przerywa zapis. Dotyczy to szkicu, zapisu wizyty z formularza lub menu, Szybkiej ścieżki i przygotowania szkicu dla Jednostek lab. Zamknięta kopia przekazana do zapisu z innego panelu nie pobiera nowych danych z widocznego formularza. Odczyt stanu zapisu nie wywołuje obliczeń.
+
+**Pierwszy zapis z otwartej karty.** Dotychczasowa ochrona historii może zastąpić cały blok obliczeń poprzednim blokiem, gdy usunięto wszystkie pomiary i brakuje wzrostu rodziców oraz wieku kostnego. Sejf sprawdza aktualność nowej wizyty również po scaleniu i przed rozpoczęciem zapisu do bazy. W tym miejscu walidator formularza wstrzymuje zapis, jeśli podmieniony model wskazuje na inną siatkę lub ma inne, znane w obu modelach wiek w miesiącach, wzrost lub masę. Uzupełnienie brakującej informacji o rodzicu przy zachowaniu modelu nie uruchamia blokady. Klirens nie przelicza wzrastania i może zachować ten sam historyczny blok z potwierdzonego szkicu przy niezmienionym pomiarze.
+
+**Postępowanie po odmowie.** Bieżące wartości pozostają w otwartej wizycie. W Gabinecie można odczytać poprzedni pomiar w podglądzie „Historia wizyt” i wrócić do „Analizy”. W sekcji „Pomiary i obliczenia” przycisk „+ Dodaj pomiar” pozwala odtworzyć sprawdzoną obserwację. Trzeba wpisać wyłącznie potwierdzone dane, zastosować je i ponowić zapis. Nie należy dodawać fikcyjnych wartości w celu odblokowania zapisu.
+
+**Ograniczenia.** Kontrola dotyczy rozpoznanej sprzeczności wyboru siatki. Inna referencja dla dorosłych lub siatka zastępcza dla danego wieku nie świadczy o takiej sprzeczności. Nie wnioskujemy o źródle z samego wyniku, z braku oznaczenia w starszych danych ani z niepełnych pól pomiaru. Kontrola nie uzupełnia brakującego modelu obliczeń w starym rekordzie. Nie zmieniamy postępowania dla populacji specjalnych, w tym zespołu Downa. Otwarta dawna wizyta lub szkic odtworzony po F5 korzysta z bieżącego przeliczenia formularza. Nie ma migracji ani automatycznej korekty zapisanych wizyt. Treść, identyfikator i numer wersji w sejfie pozostają bez zmian do jawnie zleconego zapisu.
+
+**Przykład syntetyczny.** Chłopiec, 36 miesięcy, 95 cm, 16 kg, wybrana siatka OLAF. Poprzedni wynik WHO wynosi około −0,292293 SDS. Oczekiwany wynik po przeliczeniu w formularzu i zapisaniu to −0,674764 SDS według siatki OLAF (w tym wieku dane OLA). Historyczny pomiar z 24. miesiąca życia, 85 cm i 13 kg, pozostaje w historii pomiarów. Awaria przeliczenia oznacza brak nowego zapisu i zachowanie wcześniejszego szkicu. Sprawdzają to `tests/e2e/zapis-zrodlo-wzrostu.spec.mjs`, `tests/unit/native-save-owned-carry.test.mjs`, `tests/unit/home-rapid-visit-save.test.mjs`, `tests/unit/patient-profile-vault.test.mjs` i `tests/e2e/siatki-zapis-po-usunieciu-pomiarow.spec.mjs` z użyciem produkcyjnych funkcji. Próba techniczna nie stanowi ponownej walidacji norm medycznych.
+
+**Odniesienia.** Wykorzystano dotychczasowe źródła z P-SDS. Dla przykładu i zakresu dziecięcego są to Kułaga Z i wsp., *Polish 2012 growth references for preschool children*, Eur J Pediatr 2013, 172(6), 753–761, [DOI 10.1007/s00431-013-1954-2](https://doi.org/10.1007/s00431-013-1954-2) oraz WHO Multicentre Growth Reference Study Group, *WHO Child Growth Standards based on length/height, weight and age*, Acta Paediatr Suppl 2006, 450, 76–85, [DOI 10.1111/j.1651-2227.2006.tb02378.x](https://doi.org/10.1111/j.1651-2227.2006.tb02378.x). Polskie dane OLA/OLAF obejmują w aplikacji 36–216 miesięcy, a standard WHO 2006 obejmuje 0–60 miesięcy. Dla starszych dzieci i siatek Palczewskiej obowiązują dotychczasowe źródła, zakresy i ograniczenia P-SDS.
+
+**Dokumentacja medyczna (EDM).** Zmiana warunków zapisu szkicu i wizyty opisana w § 2 pkt 32 `EDM_AGENT_GUIDE.md`. Bez nowej drogi poprawiania lub usuwania danych, zmian dat, retencji, udostępniania, eksportu i synchronizacji. Nie powstaje nowa rozbieżność EDM.
 
 ### P-SDS-5 — sprzątanie i strażnik: koniec zapasowych kopii wzoru dla wzrostu, martwe pliki usunięte, wzór LMS tylko z jawnym powodem (SW 1.0.954, 2026-09-15)
 
@@ -15531,6 +15769,8 @@ Ostatni etap planu z P-TEMPO-1. Po etapach 1–4 tempo liczy wyłącznie `vilda_
 - **Bilans P-TEMPO (etapy 1–5):** czternaście miejsc liczących tempo → jeden silnik i jedenaście konsumentów, które czytają; trzy jawne pojęcia (roczne / ostatni odcinek / odcinek); jedno słownictwo; próg alarmu równy wyświetlanej normie; B.64 bez werdyktu poniżej 180 dni; segmenty po pełnej nazwie preparatu; obserwacje Historii na normie wiekowej zamiast heurystyki; dwa martwe moduły mniej.
 
 ### P-TEMPO-4 — leczenie GH, segmenty, panel porównania i dietetyka na tym samym silniku (SW 1.0.947, 2026-09-15)
+
+**Aktualizacja z 18.12.2026.** Dla komunikatu B.64 w DocPro obowiązuje teraz [P-GH-B64-OKRES](#p-gh-b64-okres). Tabela nadal podaje tempo między kolejnymi wizytami.
 
 Etap 4 planu z P-TEMPO-1. Ostatnie miejsca z własnym wzorem tempa czytają `VildaTempoWzrastania.odcinek()`; trzy decyzje właściciela z 2026-09-15 wdrożone.
 
@@ -16840,6 +17080,41 @@ Zmierzone przy okazji, bez zmian kodu: wskaźnik zapisu po poprawce w Karcie pok
 2. Wiek jako jedna wielkość: wiek wpisany przez lekarza w formularzu wygrywa w całości z poprawką wieku z Karty.
 3. Panele-rodzeństwo w powłoce odświeżają bazę po zmianie w miejscu i wpisują dokładnie pola wpisane przez panel, w którym pracuje lekarz.
 4. Znacznik `promoted` w powiadomieniu sejfu o zmianie w miejscu (nowe pole powiadomienia, bez zmiany formatu rekordu).
+
+### P-ODTWORZ-WIEK — pierwszy wynik przy oczekiwaniu na datę urodzenia (2026-12-17)
+
+Właściciel zaakceptował ochronę pierwszego widocznego wyniku po „Odtwórz zapis”
+zarówno w oknie wyboru, jak i po zamknięciu go klawiszem Escape i skorzystaniu
+z osobnego przycisku. Przy opóźnieniu odczytu daty urodzenia formularz mógł
+przejściowo pokazać centyle dla ukończonego miesiąca. Miało to znaczenie
+kliniczne nawet przy wstrzymanym zapisie.
+
+Po potwierdzeniu odtworzenia i wpisaniu zapisanych pomiarów funkcja
+`restorePendingRecordDob` w `vilda_data_import_export.js` przekazuje datę z tego
+samego rekordu do `VildaDobAge.setFromSession` jeszcze przed przeliczeniem.
+Sprawdza m.in. bieżące konto, pacjenta, zgodność wizyty i pomiarów. Dotyczy
+pustego pola przy trwającym wczytywaniu. Nie zastępuje wpisanej daty.
+Zakończenie odczytu i odblokowanie zapisu nadal zależą od dotychczasowego
+potwierdzenia. Przy braku wiarygodnej daty obowiązują dotychczasowe zasady
+P-ODTWORZ-WIEK. Nie wprowadzono dodatkowego źródła wieku ani migracji wizyt.
+
+**Zakres i źródła.** Obliczenia zależne od wieku u dzieci i młodzieży zgodnie
+z DOB-AGE-4, P-SDS-1 i P-SDS-2. Wiek w dniach i miesiącach na dobę pomiaru,
+masa w kg, długość lub wzrost w cm. Dla próby niemowlęcej obowiązuje WHO
+Multicentre Growth Reference Study Group, *WHO Child Growth Standards:
+Length/height-for-age, weight-for-age, weight-for-length, weight-for-height
+and body mass index-for-age. Methods and development*, Geneva, WHO, 2006,
+[ISBN 92 4 154693 X](https://www.who.int/publications/i/item/924154693X).
+Bez zmian tablic, doboru siatki, interpolacji, progów i interpretacji.
+
+**Próby syntetyczne.** Dziewczynka urodzona 19.05.2026, pomiar 17.06.2026,
+4,2 kg i 53,5 cm. Już w chwili wyboru odtworzenia wiek wynosi 29 dni.
+Spodziewane centyle masy i długości to 54 i 51. Przed poprawką przy
+zatrzymanej obsłudze daty można było odczytać 97 i ponad 99. Dla chłopca
+urodzonego 20.07.2009 z pomiarem 174 cm i 62 kg z 19.07.2026 spodziewamy
+się 6208 dni i 29. centyla wzrostu przed zakończeniem oczekiwania i po nim.
+Sprawdzają to testy `odtworzenie-wiek-pomiaru.spec.mjs` i
+`dob-centyle-powloka.spec.mjs`. Są to testy regresji, nie walidacja kliniczna.
 
 ### DOB-AGE-4 — centyle niemowlęce liczone na dokładnym wieku, nie na wierszu ukończonego miesiąca (SW 1.0.927, 2026-09-14, decyzja właściciela)
 
@@ -38654,6 +38929,25 @@ Nie zmienia się sposób obliczania ani interpretacji wyników. Nie ma migracji 
   wynik do poprawionej wizyty. Pierwszy pakiet Tarczyca po Szybkiej ścieżce zapisuje TSH,
   fT3 i fT4 z dotychczasowym powiązaniem. Wzory, normy i interpretacje pozostają bez zmian.
 
+### Pierwsze otwarcie Jednostek lab. po Szybkiej ścieżce
+
+- Po wyborze „Dodaj wyniki badań” Jednostki lab. przywracają sesję tylko raz,
+  także gdy ramka dopiero pobiera moduł konta. Gdy adapter czeka na sprawdzenie planu
+  i nie udostępnia jeszcze danych pacjenta, pakiet zasłania formularz.
+  Po rozstrzygnięciu ponownie odczytuje pacjenta i sprawdza cel zapisu.
+  Odświeża się też opis pacjenta w pojedynczym badaniu.
+- Przy odnowieniu uprawnień rozpoczęty pakiet pozostaje w pamięci, dopóki
+  zgadzają się identyfikator pacjenta i kontekst sesji. Nie można w tym czasie
+  zmienić jego składu. Otwarty kreator zachowuje szkic. Zapis nadal wymaga
+  potwierdzenia wizyty i działania użytkownika. Nie zmieniono zasad dostępu,
+  danych wzrastania, norm, obliczeń ani interpretacji wyników.
+- Przykład na danych fikcyjnych z `szybka-sciezka-wyniki-badan.spec.mjs`.
+  Po opóźnieniu skryptu konta i weryfikacji podpisanego planu PRO wyniki
+  Zofii (5 lat i 1 miesiąc), TSH 6,8, fT3 6 i fT4 14, trafiają do pierwotnej
+  wizyty bez zmiany jej wersji. Na dwóch pozostałych kartach nie ma wyników.
+  W `podstrony-odnowienie-pro.spec.mjs` odnowienie w ramce Lab zachowuje
+  TSH 2,1. Próba zapisu podczas weryfikacji nie zmienia kart ani notatek.
+
 ### Powrót do wyników w Jednostkach lab. i Klirensie (15.12.2026)
 
 - Powłoka pozwala zostawić rozpoczęte badania w tle. Zmiana pacjenta, otwarcie lub zakończenie
@@ -40742,6 +41036,33 @@ raporcie).
 
 ## Obniżenie pozycji wzrostu na siatce: baza flagi od 36 mies. i fakt w „Raporcie po wizycie” (P-RAPORT rata T3, SW 1.1.68, 2026-09-24)
 
+### Przywrócenie oceny w nagłówku T2 i T3 (19.12.2026)
+
+Właściciel zaakceptował przywrócenie obu kierunków oceny w raporcie po wizycie.
+Od #1363 odwołanie do wyniku tempa poza zakresem zmiennej przerywało analizę
+pozycji na siatce. Nagłówek mógł wtedy pokazać „Prawidłowe”. Teraz obie
+części nagłówka korzystają z wyniku tempa z tej samej wizyty. Jeżeli go
+brakuje, silnik otrzymuje jawne `null` zgodnie z P-TEMPO-DATY (18.12.2026).
+Pozycję ocenia oddzielnie z aktualnych pomiarów, wieku oraz źródła raportu.
+
+Pozostają reguły pediatryczne T2 (23.09.2026, m.in. Hannema i Sävendahl 2016,
+doi:10.1159/000443685) i T3 (24.09.2026, m.in. Grote i wsp. 2008,
+doi:10.1186/1471-2431-8-21). Pełne piśmiennictwo, ograniczenia wieku, tej samej
+siatki, odstępu i kontekstu klinicznego podano w obu sekcjach. Zachowano
+progi ΔhSDS, pierwszeństwo komunikatów i ograniczenie do serii kończącej się
+bieżącym pomiarem. Zmienia się ocena widoczna w nowo tworzonym raporcie.
+Zapis wizyty i wcześniej utworzone dokumenty pozostają bez zmian.
+
+Próby syntetyczne w `tests/e2e/raport-wizyta-rata-t3.spec.mjs` używają
+produkcyjnego `patientReportBuildModel()`, także bez obliczonego tempa.
+
+- Dziewczynka, 4 lata 103,7 cm, 6 lat 116 cm, 8 lat 122,7 cm i 24 kg
+  (OLAF, ΔhSDS −1,17) → „Obniżenie pozycji na siatce”.
+- Dziewczynka, 3 lata 6 mies. 100,1 cm, 7 lat 129,6 cm i 24 kg
+  (OLAF) → „Przesunięcie w górę siatki”.
+- Kolejny raport bez historii → brak przeniesionej informacji o spadku.
+
+
 **Zgłoszenie (odłożone z raty T2).** Flaga pozycyjna wzrostu w dół (GROWTH-TRAJ, PR #64: ΔhSDS ≤ −1,0 od pierwszego pomiaru
 ≥ 24 mies.) nie miała limitu czasu ani warunku tej samej siatki. Zasilała czerwony baner kart („wskazana konsultacja
 endokrynologiczna”), panel trajektorii, epikryzę i Kartę pacjenta, ale nie trafiała do dokumentu dla rodzica. Sonda na
@@ -42806,6 +43127,42 @@ SW 1.1.34 → **1.1.35**; `vilda_diet_plan_ui.js?v=21→22`, `vilda_bmi_journey.
 `vilda_update_prep.js?v=89→90`, `vilda_diet_recommendations.js?v=38→39`.
 
 ## „Cel własny" dorosłego z BMI 23,0–24,9 (P-DIETA-CEL-WLASNY rata C, SW 1.1.33, 2026-09-21)
+
+### Historia masy w „Szacowanym spożyciu energii” a widok zaleceń (2026-12-17)
+
+Właściciel zaakceptował przywrócenie istniejącej blokady „Celu własnego” w widoku
+zaleceń po zastosowaniu historii masy. Zmiana ma znaczenie kliniczne. Wcześniej
+ostrzeżenie o szybkim spadku masy mogło współistnieć z wyświetlanym deficytem
+z poprzedniego planu. Wprowadzona masa docelowa pozostaje w formularzu.
+Podczas blokady nie jest aktywnym celem. Użytkownik widzi przyczynę ograniczenia.
+
+Po zatwierdzeniu narzędzia `vilda_home_tools_intake.js` wywołuje główne
+przeliczenie po opublikowaniu historii i oszacowania spożycia. Ponownie
+sprawdza tożsamość bieżącej wizyty przed zaplanowaniem zapisu sesji.
+`vilda_home_diet.js` pomija wyłączony wybór przy odczycie celu.
+Edycja samego szkicu narzędzia pozostaje odrębna od formularza wizyty.
+
+**Zakres i źródła.** Dla celu dorosłych obowiązuje opisana niżej reguła raty C
+z 2026-09-21 (od 19 lat, BMI od 23 do poniżej 25 kg/m²). Źródłem ograniczenia
+jest dotychczasowe `risk.any` z `vilda_anorexia_risk.js` w wersji 5 i reguła
+`energyCustomGoalAssess` w `vilda_diet_plan_ui.js`. Powiązane źródło dotyczące
+diety redukcyjnej w nadwadze i otyłości to Jensen MD i wsp., *2013 AHA/ACC/TOS
+Guideline for the Management of Overweight and Obesity in Adults*, Circulation
+2014, 129 (25 suppl 2), S102–S138,
+[DOI 10.1161/01.cir.0000437739.71477.ee](https://doi.org/10.1161/01.cir.0000437739.71477.ee).
+Przy prawidłowym BMI granice celu własnego i blokady są regułami aplikacji.
+Sygnał ryzyka wymaga oceny klinicznej. Progi, wzory, populacje i interpretacje
+pozostają bez zmian. Nie przeliczamy ani nie zapisujemy historii wizyt wstecz.
+
+**Próba syntetyczna.** Pacjentka w wieku 19 lat, 164 cm, 66 kg, wcześniej
+wybrany cel 62 kg. Pomiar w wieku 18 lat i 11 miesięcy wynoszący 66 kg
+pozostawia cel aktywny. Zmiana tego pomiaru na 70 kg i wybranie „Zastosuj dane”
+powodują blokadę już przy zamknięciu narzędzia. Dla tej pacjentki plan
+i przygotowane zalecenia pokazują utrzymanie masy bez poprzedniego deficytu
+w kcal/d. Test w `tests/e2e/home-workspace-diet.spec.mjs` sprawdza również liczbę
+zapisanych wersji karty. Wynik techniczny nie zastępuje walidacji klinicznej.
+
+### Reguła celu własnego (2026-09-21)
 
 **Status:** zmiana kliniczna — nowa strategia generatora zaleceń energetycznych (`cel-wlasny`), nowe pole
 wejściowe i nowy tryb karty „Droga do normy BMI". Decyzje właściciela 2026-09-21: cel własny dostępny od
@@ -47908,11 +48265,24 @@ korzystają z ich dotychczasowych wartości i jednostek porcji.
 
 ## Porównanie dwóch wizyt w zakładce Analiza nowej strony głównej
 
+**Wariant 2 wybrany 18.12.2026.** W PRO „Poprzednia wizyta” pozostaje
+domyślna. „Ostatni pomiar” wybiera ostatni jednoznaczny pomiar tej samej
+osoby. „Inny pomiar” pozwala wybrać konkretny wpis. Oznaczenia A i B
+rozróżniają pomiary w tym samym wieku bez określania ich kolejności.
+Przy braku dnia widać różnice dostępnych parametrów bez tempa.
+Przy zmianie z 147 cm 24.09 na 149 cm 18.12 tego samego roku karta
+pokazuje +2 cm i 85 dni, z informacją o zbyt krótkim odstępie.
+Bez bieżącego wzrostu pomija jego porównanie. Same wyniki badań
+laboratoryjnych nie dostarczają bieżącego pomiaru. Wybór należy tylko do
+widoku danej wizyty. Po zmianie danych wymaga ponownego sprawdzenia
+tożsamości pomiarów. Testy obejmują `visit-comparison-measurements.spec.mjs`
+oraz `home-visit-comparison-clinical.test.mjs`.
+
 Karta „Zmiana od poprzedniej wizyty” zestawia wspólne pomiary dwóch odrębnych wizyt jednego pacjenta. Masa, wzrost i obwody są niezależne. BMI wymaga wzrostu i masy z każdej wizyty, a WHR obu obwodów. Różnica masy w procentach odnosi się do masy początkowej. Kategorie BMI dorosłych wyznacza `VildaBmi.kategoriaDorosly`.
 
 Dla dziecka każdy pomiar ma własny wiek i zapisaną siatkę. Wzrost oblicza `VildaSdsWzrostu`, masę funkcja `advHistoryCalcAnthroStatsForSource`, BMI i wskaźnik Cole’a silnik `VildaBmi`. ΔSDS wymaga zgodnej płci, populacji, wybranej siatki i rzeczywistego źródła obu wyników. Werdykt wykorzystuje `VildaTrajectoryAnalysis.pairVerdictInContext` i nakładkę waga–BMI. Kontekst leczenia pochodzi z punktów GH i leczenia otyłości zapisanych w ocenianej wizycie. Kanał rodzicielski wymaga zgodnej siatki wzrostu.
 
-Tempo wzrastania wymaga dwóch potwierdzonych dat pomiarów i co najmniej sześciu ukończonych miesięcy odstępu według progu silnika. `VildaTempoWzrastania` wylicza prędkość z rzeczywistej liczby dni przeliczonej na miesiące przez `VildaDobAge`. Dla populacji DS karta prezentuje tempo opisowo. Daty technicznego zapisu nie służą do obliczania tempa.
+Tempo wzrastania wymaga dwóch potwierdzonych dat pomiarów i co najmniej sześciu ukończonych miesięcy kalendarzowych. `VildaTempoWzrastania` wylicza prędkość wprost z rzeczywistej liczby dni (P-TEMPO-DATY). Dla populacji DS karta prezentuje tempo opisowo. Daty technicznego zapisu nie służą do obliczania tempa.
 
 Implementacja w `vilda_home_comparison_clinical.js`. Regresje w `tests/unit/home-visit-comparison-clinical.test.mjs` obejmują wizytę z samą masą, BMI i SDS w wieku obu pomiarów, przejście między siatkami, populację DS po 18. roku życia, daty pomiarów i okres leczenia.
 
@@ -51060,6 +51430,8 @@ Karta: okno i wpis bez dowiązania, potem punkt z tej wizyty i wpis z dowiązani
 Wszystkie dane fikcyjne.
 
 ## P-GH-WSKAZNIKI — wskaźniki punktów leczenia GH w czytelnym module: tempo tylko z odstępu co najmniej 6 mies., kolor kafla tempa, tabela w Karcie (P-GH-DO-KARTY, etap 4c, PR 4c-1, 4c-2 i 4c-3; `vilda_gh_wskazniki.js` 1, `vilda_gh_response_b64.js` 3, 2026-12-09, 4c-3 2026-12-10)
+
+**Aktualizacja z 18.12.2026.** W przykładzie z kontrolą po trzech miesiącach oba komunikaty B.64 pokazują teraz 2,4 cm/rok z 9 miesięcy. Przy dwóch potwierdzonych datach obowiązuje minimum 180 dni. Zob. [P-GH-B64-OKRES](#p-gh-b64-okres).
 
 **Zmiana kliniczna: TAK (reguły przyjęte przez właściciela 2026-12-09: makieta etapu 4c, odpowiedzi „1–14 według
 rekomendacji” ze zmianą pyt. 12, potem 9a, 12a i „12b według rekomendacji”; `docs/GH_DO_KARTY_PLAN.md`, „4c — tabela
@@ -56922,6 +57294,80 @@ swoje miejsce w historii. Obliczenie spożycia, jego jednostki i reguły
 zaokrąglania pozostają zgodne z dotychczasowym algorytmem.
 
 
+### P-PRO-HISTORY • Pomiar historyczny i źródło danych w PRO (2026-12-17)
+
+Decyzja właściciela z 17 grudnia 2026 r. obejmuje rozdzielenie obliczeń
+podstawowych Free i obliczeń PRO oraz wariant „Ikona przy wieku” na
+komputerze i telefonie. Obowiązuje także przy standardowym sposobie
+wyświetlania wyników na koncie PRO. Zastępuje wcześniejszą regułę tworzenia
+dwóch kopii przy przenoszeniu pomiaru do historii.
+
+**Źródło i zakres kliniczny.** Pomiary wpisane przez lekarza podczas
+wizyty i w wywiadzie. Użytkownicy PRO, w tym dzieci bez aktualnego pomiaru.
+Wzrost w cm, masa w kg, wiek w pełnych latach i miesiącach. Źródłem
+bieżącego pomiaru są dane wizyty `user`, a ręcznych historycznych pomiarów
+`advanced.data.measurements`. Dane leczenia GH i wywiadu żywieniowego mają
+własne reguły i pochodzenie. W PRO nie wolno wypełniać braków z kalkulatora
+Free ani zapisywać do niego kopii. To zmiana wyboru obserwacji. Nie wprowadza
+nowych wytycznych, tabel centylowych, wzorów, jednostek ani progów. Obowiązują
+dotychczasowe źródła odpowiednich algorytmów. Zmiana listy obserwacji może
+zmienić wykres, tempo wzrastania, ocenę wieku kostnego i wnioski kliniczne.
+Właściciel zatwierdził zmianę źródła pomiarów, wariant interfejsu oraz
+wdrożenie i scalenie planu. Nie jest to walidacja medyczna algorytmów.
+
+**Data.** Opcjonalny dzień pomiaru jest lokalną datą kalendarzową, najpóźniej
+w dniu wizyty i nie później niż dziś. Wymaga sprawdzenia względem znanej daty
+urodzenia. W tym przypadku wiek wprowadza `VildaDobAge.ageFromDobISO`.
+Bez pełnej daty urodzenia pozostaje wiek wpisany przez lekarza. Usunięcie daty
+umożliwia poprawienie wieku. Data pobrania krwi, czas zapisu i dzień konsultacji
+nie uzupełniają nieznanej daty. Trwały identyfikator obserwacji pozostaje ten sam
+po zmianie dnia i wartości. Przy identycznych współrzędnych historia może mieć
+więcej pozycji niż punktów użytych do obliczeń.
+
+**Powiązanie z leczeniem GH.** Usunięcie lub zmiana punktu leczenia
+nie usuwa pomiaru z wcześniejszej wizyty, który był wyświetlany razem
+z tym punktem. Przywrócenie wymaga potwierdzenia tożsamości pacjenta,
+źródłowej wizyty, identyfikatora punktu i zgodności pomiaru z zapisem
+wizyty. Nie tworzymy obserwacji z samych wartości punktu GH.
+
+**Starsze dane.** Przegląd zgodności przed edycją porównuje pierwotne dane.
+Przy zgodnych danych uznajemy wiarygodny wspólny identyfikator pomiaru lub
+punktu GH oraz zachowujemy dotychczasowe jednoznaczne powiązanie po pełnym
+dniu, wieku i wymiarach w obu źródłach. Sprzeczne identyfikatory wykluczają
+takie powiązanie. Puste wiersze pomijamy. Zgodnie z decyzją właściciela
+poprawne wpisy nie wymagają potwierdzania ani dopisywania brakującej daty.
+Rozpoznajemy też starszą automatyczną kopię całej serii bez dat i identyfikatorów,
+gdy zgadzają się treść obu list, bieżące wymiary, wiek i tempo, zapis
+przeliczenia odpowiada całej serii i potwierdza ją wywiad żywieniowy.
+Brak dnia bieżącego badania w starszym formacie sam w sobie nie podważa
+takiego powiązania. Jeśli w jednej kopii różni się wartość, do sprawdzenia
+trafia tylko ten konkretny wpis. Pozostałe muszą być jednoznaczne i zgodne
+z potwierdzoną serią.
+Starszy kalkulator sortował po wieku. Uwzględniamy to przy porównaniu
+z kolejnością pól w formularzu. Rozbieżny wiek kostny wyklucza zgodność.
+Sam zgodny wiek, wzrost i masa nie dowodzą, że wpisy są kopiami.
+Przy wątpliwościach wstrzymujemy zależne obliczenia i zmianę historii
+do decyzji lekarza w otwartej wizycie.
+Pełny oryginał, wskazanie wersji źródłowej, decyzja i czas pozostają w tej
+samej zaszyfrowanej operacji co korekta. Odczyt nie zmienia kartoteki.
+
+**Próby na danych fikcyjnych**
+
+- Ur. 07.08.2012, pomiar 06.09.2023 → 11 lat i 0 mies., 07.09.2023 →
+  11 lat i 1 mies. Bez daty można wpisać sam wiek.
+- Jedna obserwacja 146 cm i 38 kg w wieku 133 mies., brak bieżących wymiarów,
+  dwa zestawy TSH, fT3 i fT4 → jeden wpis w Historii, sześć wyników badań.
+  Korekta i usunięcie dotyczą wybranej obserwacji. Wyniki pozostają bez zmian.
+- Dwa anonimowe wiersze z tym samym wiekiem i wartościami → po zatwierdzeniu
+  jednego albo dwóch pomiarów zostaje odpowiednio jeden lub dwa niezależne
+  identyfikatory. Po ponownym otwarciu nie ma kolejnego pytania o tę wersję.
+- 40 jednoznacznych powiązań i jedna wątpliwa para → tylko jedna pozycja
+  do rozstrzygnięcia. Pozostałe pomiary zachowują wartości i identyfikatory.
+
+Testy produkcyjnych ścieżek obejmują `tests/e2e/pro-data-pomiaru-historycznego.spec.mjs`,
+`tests/e2e/pro-historia-izolacja.spec.mjs`, `tests/unit/pro-historia-zdarzenia.test.mjs`
+i `tests/unit/pro-growth-vault.test.mjs`.
+
 ### „Nowy pomiar” i korekta dnia w Karcie pacjenta (2026-12-16)
 
 Źródłem pozostają wartości zapisane w wizycie wybranego pacjenta.
@@ -56940,6 +57386,44 @@ historii pozostaje 161,2 cm i 48,3 kg, obie wcześniejsze wizyty są zachowane)
 oraz dwa odrębne pomiary po 142 cm i 34 kg w 120. miesiącu. Wprowadzenie
 jednego z tych dwóch wierszy w Szybkiej ścieżce zachowuje w nowej wizycie
 również drugi dzień pomiaru.
+
+### P-PRO-HISTORY • Korekta w obu widokach pomiaru (2026-12-20)
+
+Właściciel zaakceptował wspólną korektę pomiaru we „Wzrastaniu” i w „Szacowanym
+spożyciu energii”. Źródłem jest ręczny pomiar z bieżącej wizyty PRO u pacjenta
+w dowolnym wieku. Obowiązują zasady P-PRO-HISTORY z 17.12.2026 i pkt 33 oraz 38
+instrukcji EDM. Zmiana dotyczy przekazania danych. Zachowano dotychczasowe
+źródła medyczne, wzory, jednostki, normy i progi. Skorygowana wartość wejściowa
+może zmienić wynik spożycia energii, wykres, ocenę tempa wzrastania, prognozę
+i treść nowego raportu.
+
+- Jeśli zapis zawiera tylko jedną historię, odtworzenie tworzy roboczą kopię
+  w brakującej tabeli. Aplikacja pamięta oba wiersze w obrębie tego wczytania.
+  Pierwsza korekta w dowolnym widoku nadaje starszemu pomiarowi wspólny
+  identyfikator. Sam odczyt nie nadaje identyfikatora ani nie zmienia wizyty.
+- Przy dwóch zapisanych historiach powiązanie wymaga jednoznacznego wspólnego
+  identyfikatora, zgodnego pochodzenia i zgodnych danych. Sama kolejność,
+  zbieżność wieku, dnia i wymiarów nie wystarcza. Bieżące wymiary, wpisy GH
+  i obliczenia Free zachowują własne zasady. Usunięcie powiązanego pomiaru
+  z formularza obejmuje jego kopię. Przy sprzecznych danych tego samego pomiaru
+  zapis do karty wymaga sprawdzenia i poprawienia wartości.
+- Wspólne pola to wiek w latach i miesiącach, wzrost w cm, masa w kg i opcjonalny
+  dzień pomiaru. Gdy znane są obie daty, wiek wynika z daty urodzenia i dnia
+  pomiaru. Dzień można poprawić albo usunąć w kalendarzu „Wzrastania”.
+- Wpisanie wieku lub korekta płci podczas tej samej potwierdzonej wizyty PRO
+  unieważnia stary wynik spożycia i jego dane obliczeniowe. Powiązane pomiary
+  historyczne pozostają w obu formularzach. Zachowanie tych wierszy wymaga
+  zgodności sesji, pacjenta i wizyty. Po usunięciu bieżącego wieku, wzrostu
+  lub masy kalkulator może używać kompletnych pomiarów historycznych. Bieżący
+  wiersz wraca do obliczeń po uzupełnieniu tych pól. Jawne wyczyszczenie
+  nadal usuwa dane.
+
+Przykład fikcyjny z `tests/e2e/pro-wspolny-pomiar.spec.mjs`. Jedna historia,
+wiek 108 miesięcy, 135 cm i 29,1 kg. Po zmianie na 20 kg i ponownym otwarciu
+oba widoki pokazują 20 kg. Po kolejnej korekcie i zapisie oba pokazują 21 kg.
+Na osi pozostaje jedna obserwacja z tym samym identyfikatorem. Zmiana samego
+dnia z 17 na 18 czerwca 2022 r. aktualizuje obie kopie. Bieżące 158 cm i 46 kg
+pozostają bez zmian.
 
 ### Ręczne pomiary z różnych dni po korekcie w Karcie pacjenta
 

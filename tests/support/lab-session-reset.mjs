@@ -109,6 +109,13 @@ export async function clearStartForm(page, frame, action) {
   else await clearFromMenu(page, CLEAR_CALCULATION);
   await expect(frame.locator('#age')).toHaveValue('');
   await expect(frame.locator('#height')).toHaveValue('');
+  // Ostatnia aktualizacja po wyczyszczeniu zmienia WHO na OLAF.
+  // Przejście do Lab musi działać także po tej zmianie, bez aktywnej karty.
+  await expect(frame.locator('#sourceOlaf')).toBeChecked();
+  expect(await frame.evaluate(() => ({
+    conflict: window.VildaAdvancedGrowth.calculationSourceConflict(window.advancedGrowthData, 'OLAF'),
+    pending: window.VildaDataImportExport.hasUnconfirmedMainSessionWrite(),
+  }))).toEqual({ conflict: false, pending: false });
 }
 
 export async function globalLabReset(page, action) {

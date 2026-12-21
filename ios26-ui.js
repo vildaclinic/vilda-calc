@@ -254,7 +254,7 @@ function updateWorkPending(root, work = {}) {
     const doc = win.document;
     if (doc.readyState !== 'complete' ||
         win.__vildaPersistRestoring || win.__vildaLustroWpis || win.VildaDobAge?.restorePending?.() ||
-        win.VildaAuthUI?.isBootReady?.() === false) return 'niegotowa';
+        win.VildaAuthUI?.isBootReady?.() === false) return 'wczytywanie';
     if (win.VildaShell?.isMenuSaving?.() || win.VildaLabPinResult?.isSaving?.()) return 'zapis';
 
     const home = win.VildaHomeGabinet, visit = win.VildaHomeEncounter?.state(null);
@@ -278,7 +278,7 @@ function updateWorkPending(root, work = {}) {
     const data = win.VildaDataImportExport, status = win.VildaSaveStatusIndicator;
     if (data?.isSaveUserDataPending?.()) return 'zapis';
     if (data?.hasRejectedSaveRetry?.() || data?.hasUnconfirmedMainSessionWrite?.()) return 'blad-zapisu';
-    if (data?.isMainSessionRestorePending?.()) return 'niegotowa';
+    if (data?.isMainSessionRestorePending?.()) return 'wczytywanie';
     if (data?.isCurrentAnonymousFile?.()) return 'formularz';
     const state = status && status.getState();
     // A previous patient's saved form is still a blocker. Only the shell
@@ -329,8 +329,9 @@ function updateWorkPending(root, work = {}) {
     let active = false, candidate = null;
     for (const frame of frames) {
       const win = frame.contentWindow;
-      if (!win || !frame.contentDocument || win.document !== frame.contentDocument ||
-          !win.document.documentElement.classList.contains('vilda-embedded')) return 'niegotowa';
+      if (!win || !frame.contentDocument || win.document !== frame.contentDocument) return 'niegotowa';
+      if (win.document.readyState !== 'complete') return 'wczytywanie';
+      if (!win.document.documentElement.classList.contains('vilda-embedded')) return 'niegotowa';
       const reason = pending(win, frame);
       if (reason === 'docpro' || reason === 'klirens-panel') {
         if (!candidate) candidate = { frame, reason };
@@ -375,23 +376,52 @@ function localUpdateReasons(work = {}) {
   return reasons;
 }
 updateLifecycle.canReloadForUpdate = () => localUpdateReasons().length === 0;
-updateLifecycle.updateBannerGateReasons = function() {
+const remoteUpdateReasons = new Set(['inne-okno', 'limit-czasu', 'brak-odpowiedzi']);
+updateLifecycle.updateBannerGateReasons = function(expectsWaitingWorker = false) {
   const reasons = localUpdateReasons();
-  if (updatePrompt && !updatePrompt.ready) reasons.push('inne-okno');
+  // Settings can discover a waiting worker in its own frame before the host
+  // has attached to the registration. Only the host can handle the click.
+  if (!reasons.length && expectsWaitingWorker &&
+      (!updatePrompt || updatePrompt.registration.waiting !== updatePrompt.worker)) reasons.push('niegotowa');
+  if (!reasons.length && updatePrompt && !updatePrompt.ready) {
+    const last = D().updateBannerDeferReasons?.[0];
+    reasons.push(remoteUpdateReasons.has(last) ? last : 'sprawdzanie-okien');
+  }
   return reasons;
 };
 if (window.top === window) {
   try {
     navigator.serviceWorker?.addEventListener('message', event => {
       if (event.data?.type !== 'VILDA_UPDATE_IDLE' || !event.ports?.[0]) return;
-      event.ports[0].postMessage(updateLifecycle.canReloadForUpdate());
+      const reply = event.ports[0];
+      const ready = updateLifecycle.canReloadForUpdate();
+      if (!ready || event.source?.state !== 'installed') {
+        reply.postMessage(ready);
+        return;
+      }
+      // A pane may start opening a chart during this event. Check again in
+      // the next task, without waiting on timers throttled in background tabs.
+      const turn = new MessageChannel();
+      turn.port1.onmessage = () => {
+        turn.port1.close();
+        turn.port2.close();
+        reply.postMessage(updateLifecycle.canReloadForUpdate());
+      };
+      turn.port2.postMessage(null);
     });
+    // The existing controller may already have a pending update even when
+    // register() runs late or fails to refresh the script offline.
+    if (navigator.serviceWorker?.controller) {
+      navigator.serviceWorker.ready?.then(registration => {
+        if (registration.scope === new URL('./', document.baseURI).href) On(registration);
+      }).catch(() => { /* register() still has its own listener. */ });
+    }
   } catch { /* An unavailable channel cannot authorize a worker. */ }
 }
 
 const updateReceiptKey = 'vilda:pendingUpdateVersion';
 const validUpdateVersion = value => typeof value === 'string' && /^[0-9A-Za-z][0-9A-Za-z.+_-]{0,63}$/.test(value);
-function askUpdateWorker(worker, type) {
+function askUpdateWorker(worker, type, feedback) {
   const version = type === 'VILDA_WERSJA';
   return new Promise(resolve => {
     let channel, timer;
@@ -405,10 +435,19 @@ function askUpdateWorker(worker, type) {
       timer = setTimeout(() => finish(null), version ? 2000 : 3500);
       channel.port1.onmessage = ({ data }) => {
         if (version) finish(data?.type === type && validUpdateVersion(data.wersja) ? data.wersja : null);
-        else finish(data?.type === 'VILDA_UPDATE_RESULT' && data.allowed === true);
+        else {
+          const valid = data?.type === 'VILDA_UPDATE_RESULT';
+          if (feedback && valid && data.timedOut === true) feedback.reason = 'limit-czasu';
+          finish(valid && data.allowed === true && data.timedOut !== true);
+        }
       };
       channel.port1.onmessageerror = () => finish(version ? null : false);
-      worker.postMessage({type}, [channel.port2]);
+      const request = {type};
+      if (feedback) request.reportTimeout = true;
+      if (type === 'SKIP_WAITING' && Number.isFinite(globalThis.performance?.timeOrigin)) {
+        request.requestedAt = performance.timeOrigin + performance.now();
+      }
+      worker.postMessage(request, [channel.port2]);
     } catch {
       finish(version ? null : false);
     }
@@ -461,6 +500,7 @@ async function readUpdateVersions(prompt) {
 }
 
 function updateFailureMessage(reason) {
+  if (reason === 'limit-czasu') return 'Nie udało się potwierdzić gotowości wszystkich okien na czas. Spróbuj ponownie. Jeśli problem wraca, zapisz pracę i zamknij pozostałe okna Vildy.';
   if (reason === 'inne-okno') return 'Nie udało się potwierdzić gotowości wszystkich okien. Zapisz pracę i zamknij pozostałe karty oraz okna Vildy.';
   if (reason === 'brak-odpowiedzi') return 'Aplikacja nie potwierdziła aktualizacji. Zapisz pracę, zamknij wszystkie okna Vildy i otwórz ją ponownie.';
   if (reason === 'start-synchronizacji') return 'W chwili aktualizacji trwała synchronizacja. Poczekaj na jej zakończenie.';
@@ -490,15 +530,18 @@ function renderUpdateFeedback(prompt) {
   panel.querySelector('#sw-dismiss')?.removeAttribute('disabled');
 }
 
-async function checkUpdateReadiness(prompt) {
+async function checkUpdateReadiness(prompt, feedback) {
   // During a rollout the new page may still have the previous controller.
   // An explicit refusal always wins. Only an unsupported protocol may retry
   // with the other worker, which independently checks every open window.
   const worker = prompt.checkWorker || prompt.registration.active || prompt.worker;
-  const answer = await askUpdateWorker(worker, 'VILDA_UPDATE_CHECK');
-  if (answer !== null || worker === prompt.worker || prompt !== updatePrompt) return answer === true;
-  prompt.checkWorker = prompt.worker;
-  return await askUpdateWorker(prompt.worker, 'VILDA_UPDATE_CHECK') === true;
+  let answer = await askUpdateWorker(worker, 'VILDA_UPDATE_CHECK', feedback);
+  if (answer === null && worker !== prompt.worker && prompt === updatePrompt) {
+    prompt.checkWorker = prompt.worker;
+    answer = await askUpdateWorker(prompt.worker, 'VILDA_UPDATE_CHECK', feedback);
+  }
+  if (answer === null) feedback.reason = 'brak-odpowiedzi';
+  return answer === true;
 }
 
 function hideUpdatePrompt() {
@@ -540,11 +583,12 @@ async function updatePromptTick(prompt) {
   }
   if (!reasons.length) {
     prompt.checking = true;
-    const ready = await checkUpdateReadiness(prompt);
+    const feedback = {};
+    const ready = await checkUpdateReadiness(prompt, feedback);
     prompt.checking = false;
     if (prompt !== updatePrompt || prompt.applying) return;
     reasons = localUpdateReasons();
-    if (!ready && !reasons.length) reasons.push('inne-okno');
+    if (!ready && !reasons.length) reasons.push(feedback.reason || 'inne-okno');
   }
   state.updateBannerDeferReasons = reasons;
   const wasReady = prompt.ready;
@@ -552,7 +596,7 @@ async function updatePromptTick(prompt) {
   // Keep the explanation in place while other windows are checked. Local
   // work, login and sync still take priority over both update controls.
   if (prompt.failure && (state.updateBannerActive || state.updateIndicatorActive) &&
-      (prompt.ready || reasons[0] === 'inne-okno')) {
+      (prompt.ready || remoteUpdateReasons.has(reasons[0]))) {
     if (wasReady !== prompt.ready) renderUpdateFeedback(prompt);
     return;
   }
@@ -580,29 +624,29 @@ updateLifecycle.requestAppUpdate = async function(registration, reason) {
   const prompt = updatePrompt, worker = registration?.waiting, state = D();
   if (!prompt || prompt.applying || !worker || worker !== prompt.worker) return false;
   prompt.applying = true;
-  let blockedBy = 'inne-okno';
+  const feedback = { reason: 'inne-okno' };
   try {
     // Re-check at click time, including after an asynchronous registration lookup.
     const local = localUpdateReasons();
     if (local.length) {
-      blockedBy = local[0];
+      feedback.reason = local[0];
       return false;
     }
     await prompt.versions;
     if (updatePrompt !== prompt || registration.waiting !== worker ||
-        !await checkUpdateReadiness(prompt) || updatePrompt !== prompt ||
+        !await checkUpdateReadiness(prompt, feedback) || updatePrompt !== prompt ||
         registration.waiting !== worker || !updateLifecycle.canReloadForUpdate()) return false;
     state.skipWaitingMessageCount += 1;
     state.lastSkipWaitingReason = reason;
     markUpdateTarget(prompt.next !== prompt.current ? prompt.next : null);
-    const accepted = await askUpdateWorker(worker, 'SKIP_WAITING');
+    const accepted = await askUpdateWorker(worker, 'SKIP_WAITING', feedback);
     if (prompt !== updatePrompt) return false;
     if (accepted === true) {
       stopUpdatePrompt();
       return true;
     }
     markUpdateTarget(null);
-    if (accepted === null) blockedBy = 'brak-odpowiedzi';
+    if (accepted === null) feedback.reason = 'brak-odpowiedzi';
     return false;
   } finally {
     if (prompt === updatePrompt) {
@@ -611,8 +655,8 @@ updateLifecycle.requestAppUpdate = async function(registration, reason) {
       prompt.quietSince = 0;
       state.updateBannerPendingReload = false;
       const local = localUpdateReasons();
-      prompt.failure = updateFailureMessage(local[0] || blockedBy);
-      state.updateBannerDeferReasons = local.length ? local : [blockedBy];
+      prompt.failure = updateFailureMessage(local[0] || feedback.reason);
+      state.updateBannerDeferReasons = local.length ? local : [feedback.reason];
       if (local.length) hideUpdatePrompt();
       else renderUpdateFeedback(prompt);
     }
@@ -631,11 +675,37 @@ function Mt(registration, worker, reason) {
   stopUpdatePrompt();
   const prompt = {registration, worker, reason, ready: false, quietSince: 0};
   updatePrompt = prompt;
+  state.updateBannerDeferReasons = [];
   prompt.versions = readUpdateVersions(prompt);
   prompt.timer = setInterval(() => updatePromptTick(prompt), 1000);
   updatePromptTick(prompt);
 }
-function Ze(){try{var e=window&&window.VILDA_UPDATE_NOTES;if(Array.isArray(e)&&e.length)return e.filter(function(t){return typeof t=="string"&&t.trim()})}catch{}return null}function On(e){if(!e||typeof e.addEventListener!="function")return;const t=D();Mt(e,e.waiting,"registration-waiting"),!Se(t.updatefoundRegistrations,e)&&(Xe(t.updatefoundRegistrations,e),t.updatefoundListenerCount+=1,e.addEventListener("updatefound",()=>{const n=e.installing;!n||typeof n.addEventListener!="function"||Se(t.statechangeWorkers,n)||(Xe(t.statechangeWorkers,n),t.statechangeListenerCount+=1,n.addEventListener("statechange",()=>{const o=navigator&&navigator.serviceWorker?navigator.serviceWorker:null;n.state==="installed"&&o&&o.controller&&Mt(e,e.waiting||n,"installed-with-controller")}))}))}// P-PWA-PACJENT: the shell flushes its active pane before quarantining old
+function Ze(){try{var e=window&&window.VILDA_UPDATE_NOTES;if(Array.isArray(e)&&e.length)return e.filter(function(t){return typeof t=="string"&&t.trim()})}catch{}return null}
+function On(registration) {
+  if (!registration || typeof registration.addEventListener !== 'function') return;
+  const state = D();
+  function observeInstallation() {
+    const worker = registration.installing;
+    if (!worker || typeof worker.addEventListener !== 'function' || Se(state.statechangeWorkers, worker)) return;
+    Xe(state.statechangeWorkers, worker);
+    state.statechangeListenerCount += 1;
+    worker.addEventListener('statechange', () => {
+      if (worker.state === 'installed' && navigator.serviceWorker?.controller) {
+        Mt(registration, registration.waiting || worker, 'installed-with-controller');
+      }
+    });
+  }
+  if (!Se(state.updatefoundRegistrations, registration)) {
+    Xe(state.updatefoundRegistrations, registration);
+    state.updatefoundListenerCount += 1;
+    registration.addEventListener('updatefound', observeInstallation);
+  }
+  // Another document may have started installation before register() settled.
+  // updatefound is not replayed for a listener added after that event.
+  observeInstallation();
+  Mt(registration, registration.waiting, 'registration-waiting');
+}
+// P-PWA-PACJENT: the shell flushes its active pane before quarantining old
 // documents. Hidden same-patient forms must not overwrite that draft on unload.
 function reloadForServiceWorkerUpdate(reason){
   var host=null;

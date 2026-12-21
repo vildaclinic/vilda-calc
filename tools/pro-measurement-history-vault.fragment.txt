@@ -1,0 +1,84 @@
+// P-PRO-HISTORIA. The vault also runs in legacy recovery tools without an
+// application plan. A live session awaiting a decision never takes that path.
+function MeasurementMode() {
+  const mode = v.VildaGrowthMode;
+  if (!mode) return 'legacy';
+  return mode.pro?.() ? 'pro' : mode.free?.() ? 'free' : 'pending';
+}
+function MeasurementUseBasic() {
+  const mode = MeasurementMode();
+  return mode === 'free' || mode === 'legacy';
+}
+function MeasurementIncomplete(payload) {
+  return payload?.growthHistoryReviewRequired === true && !MeasurementUseBasic();
+}
+function br(payload) {
+  const lists = [];
+  const advanced = payload?.advanced?.data?.measurements;
+  if (Array.isArray(advanced)) lists.push(advanced);
+  if (MeasurementUseBasic()) {
+    const basic = payload?.growthBasic?.data?.measurements;
+    if (Array.isArray(basic)) lists.push(basic);
+  }
+  return lists;
+}
+function Sr(payload) {
+  const lists = br(payload);
+  return lists.find(rows => rows.length) || lists[0] || null;
+}
+
+// Each visit can have its own current observation. Explicit identities survive
+// a promotion. Equal dimensions, age or day never identify a historical copy.
+function MeasurementCurrentUid(payload) {
+  const explicit = payload?.user?.measurementUid;
+  if (typeof explicit === 'string' && explicit.trim()) return explicit;
+  return Bvisit_valid(payload?.visit) ? 'm-visit-' + payload.visit.visitId : null;
+}
+function MeasurementCurrentGroup(payload, key, identified, newGroup) {
+  const user = payload.user;
+  if (key == null || ![user.height, user.weight].some(value => Number.isFinite(value) && value > 0)) return;
+  const uid = MeasurementCurrentUid(payload), day = MeasurementDay(user.measuredAtISO);
+  const same = uid && identified.get(uid);
+  if (!same) {
+    newGroup(uid, key, day).current = true;
+    return;
+  }
+  if (same.key === key && same.day === day && same.copies.every(({row}) =>
+    (row.height ?? null) === (user.height ?? null) && (row.weight ?? null) === (user.weight ?? null))) {
+    same.current = true;
+    return;
+  }
+  // An ID collision with different facts must not hide either observation.
+  same.ambiguous = true;
+  const current = newGroup(uid, key, day);
+  current.current = current.ambiguous = true;
+}
+
+// Keep the revision and the plan shown when issuing the reference. For
+// legacy callers with no stored reference, fence the mode of the action.
+const MeasurementModes = new WeakMap();
+function MeasurementCheckMode(mode) {
+  if (mode === 'pending' || MeasurementMode() !== mode) throw VisitChanged();
+}
+function MeasurementEditedAge(payload, group, edit, day) {
+  const age = Number.isFinite(edit.ageMonths) ? Math.round(edit.ageMonths) : null;
+  if (MeasurementMode() !== 'pro' || (age == null && !Object.hasOwn(edit, 'dateISO'))) return age;
+  const effective = Object.hasOwn(edit, 'dateISO') ? day : group.day;
+  if (!effective || !payload.user?.dobISO) return age;
+  const exact = En(payload.user.dobISO, effective);
+  if (!exact || (age != null && age !== exact.totalMonths)) throw new Error('Sprawdź datę pomiaru i wiek pacjenta.');
+  return exact.totalMonths;
+}
+
+function MeasurementPromotion(history, group, user, latest) {
+  if (MeasurementMode() !== 'pro') return;
+  // Without a unique latest observation, choosing the first row would depend
+  // on the incidental order of the form. Never promote a GH mirror either.
+  if (latest.ghSync || latest.ghId || history.some(row => row && row !== latest && tn(row) === tn(latest)
+      && (!MeasurementDay(latest.dateISO) || !MeasurementDay(row.dateISO)
+        || MeasurementDay(latest.dateISO) === MeasurementDay(row.dateISO)))) throw MeasurementConflict();
+  if (!latest.uid) latest.uid = 'm-' + ne();
+  if (typeof latest.uid !== 'string' || !latest.uid.trim() || latest.uid === group.uid
+      || history.some(row => row && row !== latest && row.uid === latest.uid)) throw MeasurementConflict();
+  user.measurementUid = latest.uid;
+}

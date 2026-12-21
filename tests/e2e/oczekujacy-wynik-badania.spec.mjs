@@ -168,12 +168,16 @@ test('powłoka: po zamknięciu oczekującego wyniku „Otwórz Badania →” po
   await sekcjaBadan(start).locator(`.vilda-lab-hist-pending-row[data-note-id="${id}"] a.vilda-lab-hist-pending-enter`).click();
   await expect(page).toHaveURL(/\/app\.html#\/lab/);
   const lab = await shellFrame(page, 'Jednostki laboratoryjne');
+  await czekajNaWynikOczekujacy(lab, fixture.ids.b);
   await expect(lab.locator('#labPendingStrip')).toBeVisible();
   await lab.locator('#labSubstance').fill('TSH');
   await lab.locator('#labSubstanceDropdown .lab-substance-option[data-id="tsh"]').click();
   await lab.locator('#labUnit').selectOption('mIU/L');
   await lab.locator('#labValue').fill('6,8');
   await lab.locator('#labPinResultBtn').click();
+  const zamknij = lab.locator('#labPinPendingClose');
+  await expect(zamknij).not.toBeChecked();
+  await zamknij.check();
   await lab.locator('#labPinSave').click();
   const pasek = lab.locator('#labPendingStrip');
   await expect(pasek.locator('.lab-pending-text')).toHaveText('Oczekujący wynik „Kontrola TSH” oznaczony jako wykonany.');

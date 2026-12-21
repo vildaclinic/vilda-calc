@@ -128,7 +128,7 @@
     try {
       nalozTekst(pole(ID.nazwisko), tak);
       nalozTekst(pole(ID.imie), tak);
-      KOPIE_NAZWY.forEach(function (id) { nalozTekst(pole(id), tak); });
+      nalozTekst(pole(w.VildaGrowthMode?.free() ? 'basicGrowthName' : 'advName'), tak);
       nalozPlec(pole(ID.plec), tak);
       var n = pole(ID.notka);
       if (n) {

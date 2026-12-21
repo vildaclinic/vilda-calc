@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
 const encounter = readFileSync(new URL('../../vilda_home_encounter.js', import.meta.url), 'utf8');
 
@@ -63,6 +64,50 @@ async function resume(value, { rows = [original], profile = 'ready', selected = 
 }
 
 describe('reopening an encrypted encounter intent after a native restore', () => {
+  it('po zapisie w DocPro przekazuje do Start skrót sejfu autora i używa go przy kolejnej korekcie', async () => {
+    const rows = [original], sourceUpdatedAtISO = '2026-11-29T10:00:00Z';
+    const {patientId, visitId} = draft;
+    // Both frames read identical clinical JSON. Each vault knows the digest
+    // of the full stored version only for objects it issued itself.
+    const startProofs = new WeakMap([[original.payload, draft.contentDigest]]), docProofs = new WeakMap();
+    const digest = proofs => async payload => proofs.get(payload) ?? 'f'.repeat(64);
+    const start = await resume({...draft, sourceUpdatedAtISO}, {rows, visitContentDigest:digest(startProofs)});
+    const form = {name:'Fikcyjna Karta', user:{sex:'F', age:13, height:152, weight:44},
+      visit:{...start.form.visit, origin:'explicit'}};
+    const committed = structuredClone(form), fresh = structuredClone(form), storedDigest = 'b'.repeat(64);
+    docProofs.set(committed, storedDigest);
+    startProofs.set(fresh, storedDigest);
+    const receipt = {patientId, snapshotId:'nowy', visitRevision:0};
+    const vault = {...start.win.VildaVault, visitContentDigest:digest(docProofs),
+      savePatient:async () => {
+        rows.push({patientId, visitId, snapshotId:receipt.snapshotId, rev:0, payload:fresh});
+        return receipt;
+      },
+      getCommittedSavePayload:result => result === receipt ? committed : null,
+      normalizePatientName:name => name};
+    const saved = vi.fn(start.encounter.saved);
+    const writer = {encounter:{...start.encounter, saved}, isCurrent:() => true, receiptCurrent:() => true};
+    const doc = loadBrowserScript('vilda_data_import_export.js', {
+      VildaVault:vault, __VILDA_HOME_GABINET_PREVIEW__:true, lastLoadedData:structuredClone(form),
+      sessionStorage:start.win.sessionStorage, location:{pathname:'/docpro.html'},
+      frameElement:{title:'DocPro', classList:{contains:token => token === 'app-pane'}},
+      parent:{VildaShell:{captureHomeVisitWriter:() => writer}}, VildaVisitContext:{commit:payload => payload.visit},
+      document:{...start.win.document, readyState:'loading', querySelector:() => null, querySelectorAll:() => []},
+      addEventListener() {}, setTimeout:() => 0, clearTimeout() {}, CustomEvent:class {}
+    });
+    expect(await start.win.VildaVault.visitContentDigest(committed)).not.toBe(storedDigest);
+    const result = await doc.VildaDataImportExport.saveUserDataWithReceipt({collectUserData:() => structuredClone(form)});
+    expect(result).toMatchObject({saved:true, referenceVerified:true, patientId, snapshotId:receipt.snapshotId});
+    expect(saved).toHaveBeenCalledOnce();
+    expect(await saved.mock.calls[0][6]).toBe(storedDigest);
+    const target = start.revisionTarget();
+    expect(target).toMatchObject({patientId, visitId, snapshotId:receipt.snapshotId, revision:0});
+    expect(await target.contentDigest).toBe(storedDigest);
+    expect(await start.encounter.captureDocumentationBinding(patientId, {lab:true}).ensureRecorded()).toBe(true);
+    startProofs.set(fresh, 'c'.repeat(64));
+    expect(await start.encounter.captureDocumentationBinding(patientId, {lab:true}).ensureRecorded()).toBe(false);
+  });
+
   it('uznaje pierwszy potwierdzony zapis szkicu przez Lab dla obu zakładek tylko do pierwszej korekty', async () => {
     const rows = [original];
     const {encounter:api, win, form} = await resume(draft, {rows});

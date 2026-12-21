@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
 const korzen = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -60,10 +60,10 @@ describe('Segmenty wg preparatu — jedna implementacja, pełna nazwa, tempo z o
   it('monitor GH nie ma już własnej kopii segmentów ani własnego wzoru tempa', () => {
     const src = zrodlo('gh_therapy_monitor.js').replace(/\s+/g, ' ');
     expect(src, 'segmenty delegowane').toContain('segmentsModule.ghSegmentByDrug(points, { hsdsById: hsdsById, })');
-    expect(src, 'tempo między wizytami z odcinek()').toContain('window.VildaTempoWzrastania.odcinek( { ageMonths: prevAgeM, height: prevHeight, }, { ageMonths: ageM, height: hVal, }, )');
+    expect(src, 'tempo między wizytami z odcinek()').toContain('window.VildaTempoWzrastania.odcinek( { ageMonths: prevAgeM, height: prevHeight, dateISO: groupPoints[idx - 1].dateISO, uid: groupPoints[idx - 1].measurementUid, }, { ageMonths: ageM, height: hVal, dateISO: pt.dateISO, uid: pt.measurementUid, }, )');
     expect(src, 'stary wzór (c-g)/12 zniknął').not.toMatch(/\(ageM - prevAgeM\) \/ 12/);
     expect(src, 'punkt niesie flagę krótkiego odstępu').toContain('gvKrotki: gvShortGap,');
-    expect(src, 'kolumna tempa: 1 miejsce, przecinek, odstęp').toContain("fmtNum(m.gv_abs, 1) + (m.gvOknoLat != null ? ' (z ' + Math.round(m.gvOknoLat * 12) + ' mies.'");
+    expect(src, 'kolumna tempa: 1 miejsce, przecinek, odstęp').toContain("fmtNum(m.gv_abs, 1) + (m.gvOknoLat != null ? ' (z ' + (m.gvOknoDni != null ? m.gvOknoDni + ' dni' : Math.round(m.gvOknoLat * 12) + ' mies.')");
     expect(src, 'nota B.64 przy odmowie w kolorze neutralnym').toContain("assessment.ponizejProgu === true ? '1' : assessment.ponizejProgu === false ? '0' : 'brak'");
   });
 });
@@ -72,7 +72,7 @@ describe('Panel porównania i warstwa GH Karty pacjenta liczą przez odcinek()',
   const src = zrodlo('vilda_auth_ui.js');
 
   it('panel porównania: wzrost przez odcinek(), krótki odstęp oznaczony', () => {
-    expect(src).toContain('_Tq.odcinek({ageMonths:agA,height:sa.val},{ageMonths:agB,height:sb.val})');
+    expect(src).toContain('_Tq.odcinek(pointA,pointB)');
     expect(src).toContain('(_tk?" (kr\\u00F3tki odst\\u0119p)":"")');
   });
 
@@ -84,17 +84,35 @@ describe('Panel porównania i warstwa GH Karty pacjenta liczą przez odcinek()',
     expect(src).toContain('k.push(fe(Kt.cls,"Tempo wzrastania",Kt.tekst,F!=null?"cm/rok":"",S));');
     expect(src, 'stara para F/S z zapasem „krótki odstęp” zniknęła').not.toContain('var Mk=null;if(!Fo){');
     expect(src).not.toContain('Fo&&Fo.krotki');
-    expect(src, 'nota panelu mówi, jak liczone jest tempo').toContain('od ostatniego punktu wstecz do najbli\\u017Cszego punktu oddalonego o co najmniej 6 mies.');
+    expect(src, 'nota panelu mówi, jak liczone jest tempo').toContain('od ostatniego punktu wstecz do najbli\\u017Cszego punktu oddalonego o co najmniej 180 dni (program B.64). Bez obu dat wymagane jest 6 mies. według wieku.');
     expect(src, 'stare wywołanie adaptera app.js zniknęło').not.toContain('velocityCmPerYear(M.height');
-    const modul = zrodlo('vilda_gh_wskazniki.js');
-    expect(modul, 'tempo liczy wyłącznie silnik P-TEMPO').toContain('odcinek({ ageMonths: wiekMies(q), height: hq }, { ageMonths: m, height: h })');
+    // Sprawdź faktyczne argumenty i wynik wspólnego silnika w obu ścieżkach.
+    const win = loadBrowserScript('vilda_gh_wskazniki.js');
+    loadBrowserScript('vilda_gh_response_b64.js', win);
+    const licz = vi.spyOn(win.VildaTempoWzrastania, 'ostatniOdcinek');
+    const punkty = [P('a', 'start', 10, 0, 130), P('b', 'continue', 10, 6, 131), P('c', 'continue', 10, 9, 132)];
+    const W = win.VildaGhWskazniki;
+    const karta = W.ostatni(W.policz({ punkty }));
+    expect(licz).toHaveBeenLastCalledWith(
+      [{ ageMonths: 120, height: 130, uid: 'gh:a' }, { ageMonths: 126, height: 131, uid: 'gh:b' }],
+      { ageMonths: 129, height: 132, uid: 'gh:c' },
+      { minDni: 180, minMies: 6, krotki: true }
+    );
+    expect(karta.tempo).toBe(licz.mock.results.at(-1).value.cmPerYear);
+    const args = licz.mock.calls.at(-1);
+    licz.mockClear();
+    const docpro = win.VildaGhResponseB64.ocenPunktyGH(punkty);
+    expect(licz).toHaveBeenCalledExactlyOnceWith(...args);
+    expect(docpro.tempoCmRok).toBe(karta.tempo);
+    expect(docpro.oknoMies).toBe(9);
+    licz.mockRestore();
   });
 });
 
 describe('Analiza wiersza historii (app.js) — krótki odstęp pokazany, nie przemilczany', () => {
   it('liczy przez odcinek() i oznacza odstęp < 6 mies.', () => {
     const src = zrodlo('app.js');
-    expect(src).toContain('window.VildaTempoWzrastania.odcinek({ageMonths:S.ageMonths,height:S.height},{ageMonths:n.ageMonths,height:n.height})');
+    expect(src).toContain('window.VildaTempoWzrastania?.odcinekWiersza?.(R,P)');
     expect(src).toContain('Tk=Tq&&Tq.krotki?", kr\\u00F3tki odst\\u0119p":""');
     expect(src, 'stary komunikat „nie obliczono — odstęp" zniknął').not.toContain('nie obliczono \\u2014 odst\\u0119p od poprzedniego pomiaru');
   });

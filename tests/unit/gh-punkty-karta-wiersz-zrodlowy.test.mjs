@@ -95,7 +95,7 @@ function srodowisko({ wiersze = [], funkcjeAplikacji = true } = {}) {
   }
   const d = { getElementById: (id) => (id === 'advMeasurements' ? karta : null) };
   const kontekst = vm.createContext({ w, d });
-  uruchom(kontekst, KARTA, ['kluczPomiaru', 'wierszZrodlowy', 'polaWierszaKarty', 'wierszChowaPunkt', 'usunWierszZrodlowy',
+  uruchom(kontekst, KARTA, ['kluczPomiaru', 'pomiarWierszaKarty', 'wierszZrodlowy', 'polaWierszaKarty', 'wierszChowaPunkt', 'usunWierszZrodlowy',
     ...FUNKCJE_OKNA], { zmienne: STALE_OKNA });
   return { kontekst, w, karta, lista, kolejnosc };
 }
@@ -338,7 +338,7 @@ function zapisOkna({ ocena = { ok: true }, modul = true, usuwa = true } = {}) {
     w: { VildaSaveStatusIndicator: { notifyExternalChange: () => { kolejnosc.push('wskaznik'); } } },
   };
   const kontekst = vm.createContext(stuby);
-  uruchom(kontekst, KARTA, ['zapiszKanalemWizyty']);
+  uruchom(kontekst, KARTA, ['zachowajPomiaryWizyt', 'zapiszKanalemWizyty']);
   const zw = { wiersz: wiersz(), visitId: 'fikc-wizyta-d', odcisk: JSON.stringify(POMIAR) };
   const o = { K: { pid: 'fikc-pacjent-d', visitId: 'fikc-wizyta-d' }, dane: null, zWiersza: zw, zmiany: [], mostekDo: 0 };
   return { kontekst, kolejnosc, o, zw, punkt, dane, pomiarOkna, usun: stuby.usunWierszZrodlowy };

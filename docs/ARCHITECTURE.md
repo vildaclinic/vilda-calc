@@ -259,7 +259,14 @@ Granice te są częścią kontraktu regresyjnego. Łączenie ich ponownie zwięk
 
 - `vilda_persistence_adapter.js` i `vilda_persist_runtime.js` rozdzielają typy pamięci i cykl życia stanu;
 - ustawienia konta (preferencje klasy `cloud-synced`, P-USTAWIENIA-KONTA, 2026-11-13): na urządzeniu każde konto ma własną kopię każdej takiej preferencji (klucz magazynu `<klucz>::<identyfikator konta na urządzeniu>`, cecha `perUser` w rejestrze adaptera), więc zmiana jednego lekarza nie zmienia ustawień drugiego. Gość (bez konta) czyta i pisze kopię urządzenia — tylko dla ustawień widoku (`guest`); pakiety badań i klucze z danymi konta (zwinięcia historii pacjentów, data pokazania przypomnień) bez konta nie mają odczytu ani zapisu. Dotychczasową wspólną kopię urządzenia konto przejmuje raz, po odblokowaniu sejfu (`seed`: ustawienia widoku — kopia; klucze z danymi konta — tylko na urządzeniu z jednym kontem, potem znikają z kopii urządzenia); do tego czasu konto bez własnej kopii czyta kopię urządzenia, więc nic się nie zeruje. Zapis na koncie w sejfie i format synchronizacji są bez zmian. Nowa preferencja `cloud-synced` musi mieć `perUser` (pilnuje tego `tests/unit/ustawienia-konta-na-urzadzeniu.test.mjs`). Opis łatki: `docs/ZRODLA_ARTEFAKTOW.md`;
-- `vilda_session_bridge.js` i `vilda_frame_sync.js` koordynują stan między panelami tego samego originu; zablokowany panel przywraca sesję jednym `tryRestoreSession` naraz i dopiero po starcie własnego modułu konta (`vilda:auth-boot-settled`, najwyżej 5 s), a sygnał logowania, który przyjdzie w trakcie (BroadcastChannel i zdarzenie `storage`), sprawdza ponownie po jego końcu; ekran Start, którego sesja sejfu straciła ważność, Gabinet montuje od nowa (P-START-PUSTY);
+- `vilda_session_bridge.js` i `vilda_frame_sync.js` koordynują stan między panelami tego samego originu.
+  Gdy panel ma zapis sesji, ale jego sejf jest zablokowany, oba sygnały logowania
+  (BroadcastChannel i `storage`) czekają wspólnie na już rozpoczęte pobieranie modułu konta.
+  Po pobraniu lub błędzie panel ponownie sprawdza aktualny zapis sesji i stan sejfu.
+  Osobny limit 5 s dotyczy startu modułu konta (`vilda:auth-boot-settled`).
+  Panel wykonuje jedno `tryRestoreSession` naraz. Sygnał w czasie przywracania
+  powoduje ponowne sprawdzenie stanu po jego zakończeniu. Gabinet montuje od nowa
+  ekran Start, którego sesja sejfu straciła ważność (P-START-PUSTY).
 - bezczynność i koniec sesji są liczone dla całej karty (P-BEZCZYNNOSC-KARTA): `VildaAuthUI.recordActivity` odświeża znacznik aktywności i licznik wszystkich dokumentów drzewa ramek karty (`recordPeerActivity` — odbiór bez dalszego rozsyłania), strona w ramce bez czynnego modułu konta przekazuje wejście przez `vilda_session_bridge.js` (dopóki karta ma zapis sesji sejfu), a blokada z bezczynności albo wylogowanie blokuje w tym samym kroku wszystkie dokumenty karty; inne karty przeglądarki nie są sprzęgane. Po takiej blokadzie powłoka `app.html` przeładowuje się na własnym adresie, na Starcie z ekranem logowania, a samodzielne strony przechodzą na `index.html` (P-BLOKADA-POWLOKI, 2026-12-03);
 - aplikacja z ekranu początkowego iPhone'a (P-PRZERWANA-PRACA, 2026-12-02): adapter trzyma tam część stanu formularza w `localStorage` (`patientScopedStorageType()` = `local`), a stan karty w `sessionStorage`, który iOS kasuje razem z zamkniętą aplikacją. Pierwszy dokument nowego kontekstu bez rekordu sesji sejfu zaczyna od pustego formularza — adapter usuwa stan formularza poprzedniego uruchomienia (znacznik `vilda-przerwana-praca-kontekst-v1` w `sessionStorage` chroni F5, aktualizację i ramki). Niezapisaną wizytę pacjenta z kartoteki chroni zaszyfrowana kluczem konta koperta `vilda-przerwana-praca-v1::<konto>::<karta>` (`localStorage`, `vilda_przerwana_praca.js`, termin = termin bezczynności sesji); po zalogowaniu tego samego konta pytanie „Przywrócić…?”, a „Przywróć” odtwarza stan karty jednorazowym kluczem `vilda-przerwana-praca-odtworz-v1` (`sessionStorage`, adapter, ≤ 120 s) i dalej ścieżką F5. Inwentarz kluczy: `VildaPersistence.TAB_WORK_KEYS`, nazwy: `VildaPersistence.DRAFT_KEYS`;
 - połączenia sejfu z bazą konta (`vilda_user_<userId>`) zamykają się przy `versionchange`, a po wymuszonym zamknięciu przez przeglądarkę sejf sprawdza bazę próbą otwarcia bez tworzenia (P-USUN-KONTO-KARTY, E2-PR3a1b): „Usuń konto” w innej karcie albo ramce nie czeka na nie, a dokument z tym kontem blokuje się i wraca do ekranu logowania z banerem; po podniesieniu wersji tej bazy przez nowszą aplikację operacje danych konta w starszej karcie kończą się kodem `APP_UPDATED`; `vilda_frame_sync.js` nie przeładowuje dokumentu, który sam kasuje konto bieżącej sesji (`isRemovingCurrentUser`);
@@ -1142,7 +1149,44 @@ dat w istniejących szkicach w tle.
 Sprawdzają to m.in. `pwa-update-patient.spec.mjs`, `patient-status-pwa-update.spec.mjs`,
 `visit-dates-reload.spec.mjs`, `baner-aktualizacji-bramka.spec.mjs` i `home-entry-rollout.spec.mjs`.
 
-**Linia „Wersja aplikacji” w Ustawieniach (P-WERSJA-APLIKACJI, E2-PR1w; decyzja właściciela 4 z 2026-10-29 i decyzje z 2026-11-02, SW 1.1.439).** Ostatni akapit `.settings-content` w `ustawienia.html` (`#settingsAppVersion`, po strefie niebezpiecznej, poza akordeonami i kłódką; widoczny także dla gościa i w ramce powłoki) pokazuje wersję service workera, który naprawdę obsługuje stronę. Czytnik `window.VildaWersjaAplikacji` (`odczytaj`, `tekst`, `odswiez`) to blok dopisany na końcu istniejącego `inline_ustawienia_07.js` (ASCII, między znacznikami `/* P-WERSJA-APLIKACJI … */` i `/* /P-WERSJA-APLIKACJI */`, dostęp do okna tylko przez parametr `w`), a nie nowy plik: każdy nowy plik w pamięci offline to dodatkowe żądanie instalacji SW ponad limit 600 (`tests/unit/sw-precache-stron.test.mjs`), a nowe `?v=` istniejącego pliku wypiera poprzednie (P-SW-PRECACHE), więc liczba żądań zostaje 600. O bieżący numer czytnik pyta wyłącznie `navigator.serviceWorker.controller` (nie `registration.active`) wiadomością `{type:'VILDA_WERSJA'}` z portem `MessageChannel` (bez kontrolera: „nieustalona”; brak odpowiedzi w 2 s: „starsza wersja (numer nieznany)”); tą samą wiadomością osobno pyta `registration.waiting` („ · gotowa aktualizacja X”, przy milczeniu sam dopisek), a przy `registration.installing` dopisuje „ · pobieranie aktualizacji…”; SW odpowiada w nasłuchu `message` (gałąź po `SKIP_WAITING`, bez `skipWaiting`) własną stałą `SW_VERSION`. Odczyt przy starcie, `controllerchange`, `ready`, `updatefound`, `statechange` i powrocie do widocznej karty. Strona nie trzyma kopii numeru, nie czyta nazw pamięci offline, niczego nie zapisuje i nie wysyła żądań. W SW nie wolno dopisać drugiego tekstu `const SW_VERSION = '…';` (serwery testowe i `podbij-wersje` podmieniają pierwsze trafienie). Strażniki: `tests/unit/wersja-aplikacji.test.mjs`, `tests/e2e/wersja-aplikacji.spec.mjs`, `tests/e2e/wersja-aplikacji-mobile.spec.mjs`; wzorce zrzutów Ustawień (`tests/visual`) odświeża workflow „Wygląd”. Opis w `docs/clinical/ALGORITHMS.md`, wpis P-WERSJA-APLIKACJI.
+**Wykrywanie aktualizacji przy logowaniu (2026-12-17).** Powłoka sprawdza istniejącą
+rejestrację kontrolera także przez `navigator.serviceWorker.ready`. Przy podpinaniu
+nasłuchu sprawdza `registration.installing` i `registration.waiting`. Zdarzenie
+`updatefound` mogło wystąpić jeszcze w poprzednim dokumencie lub przed zakończeniem
+`register()`. Nasłuch dodany w trakcie instalacji nadal odbierze zmianę stanu.
+Ponowne podpięcie tej samej rejestracji lub tego samego workera nie powiela banera.
+Pierwsza instalacja bez kontrolera nadal nie wymusza przeładowania.
+
+W Ustawieniach „pobrana aktualizacja” w wierszu wersji oznacza obecność workera
+oczekującego na aktywację. „Jest gotowa” w sekcji aktualizacji pojawia się po
+potwierdzeniu gotowości przez powłokę, która obsługuje kliknięcie. W trakcie
+wczytywania lub sprawdzania okien sekcja informuje o oczekiwaniu. Przy blokadzie
+pokazuje przyczynę, w tym brak odpowiedzi okna w przewidzianym czasie, jeśli
+worker obsługuje tę informację. Brak odpowiedzi nie daje zgody na aktywację.
+Zakończenie kontroli nie uruchamia aktualizacji bez kliknięcia.
+
+Jeśli aktywny kontroler jeszcze nie obsługuje sprawdzania okien, po przekroczeniu
+czasu oczekiwania strona może zapytać pobranego workera. Jego potwierdzenie obejmuje
+wszystkie okna aplikacji w tym samym zakresie. Jawna odmowa kończy kontrolę bez
+odpytywania drugiego workera. Ustawienia odróżniają niepotwierdzoną gotowość okien
+od braku odpowiedzi samego mechanizmu aktualizacji.
+
+### Potwierdzenie aktywacji w kilku oknach
+
+Zwykła kontrola gotowości do wyświetlenia banera (`VILDA_UPDATE_CHECK`) nadal wymaga jednej odpowiedzi z każdego okna. Po kliknięciu „Aktualizuj” oczekujący service worker przy `SKIP_WAITING` pyta wszystkie pozostałe okna dwukrotnie. Każde pytanie ma własny kanał odpowiedzi i zachowuje dotychczasowy format `VILDA_UPDATE_IDLE` → `true` lub `false`. Dzięki temu karta otwarta w oknie A po udzieleniu pierwszej zgody, w trakcie czekania na odpowiedź B, wstrzymuje aktywację. Nowe okno wykryte pomiędzy pytaniami lub w ostatniej kontroli listy okien, odpowiedź inna niż `true`, brak odpowiedzi i błąd komunikacji także wstrzymują aktywację. Po zakończeniu pracy można spróbować ponownie. Nie ma blokady interakcji ani wymuszonej aktywacji.
+
+Okno odpowiada odmownie od razu, gdy trwa praca. Przed wysłaniem zgody oczekującemu
+workerowi ponownie sprawdza stan po zakończeniu bieżącego zdarzenia. W ten sposób
+uwzględnia otwarcie karty rozpoczęte w trakcie obsługi zapytania. Do tego krótkiego
+odroczenia używa lokalnego kanału wiadomości, który nie wymaga odświeżenia ekranu.
+
+Na pierwszą rundę odpowiedzi przypada do 1800 ms. Powtórzenie i końcowa kontrola okien mieszczą się razem w 1000 ms. Worker sprawdza jeszcze raz termin bezpośrednio przed wywołaniem `skipWaiting()`. Na obie rundy i sprawdzenie okien łącznie przypada do 3000 ms, krócej niż 3500 ms oczekiwania strony. Aktualna strona dołącza czas wysłania żądania według `performance.timeOrigin + performance.now()`. Dla starszych stron bez tego pola czas biegnie od odbioru wiadomości przez worker. Starsza strona bez obsługi pytania o gotowość zablokuje aktualizację do zamknięcia okna po zapisaniu pracy. Między oknami nie są przesyłane identyfikatory ani dane pacjentów.
+
+Aktywacja i przeładowanie strony są oddzielnymi decyzjami. Przeglądarka nie zapewnia atomowej blokady wszystkich okien. Jeżeli praca rozpocznie się już po ostatniej odpowiedzi danego okna, worker może przejąć kontrolę. Obsługa `controllerchange` oraz awaryjne odświeżenie ponownie sprawdzają lokalny stan tuż przed przeładowaniem. Wykrycie pracy lub brak pewności o jej stanie pozostawia zajęte okno z dotychczasowym dokumentem. Już zainstalowanego starszego workera nie można zmienić wstecz.
+
+Nowy klient może dołączyć `reportTimeout: true` do prośby o sprawdzenie okien lub o aktywację. Gdy zabraknie odpowiedzi lub wyczerpie się czas na aktywację, worker zwraca `allowed: false` z dodatkowym `timedOut: true`. Aplikacja wyjaśnia wtedy, że okna nie potwierdziły gotowości na czas. Jawna odmowa w tej samej rundzie ma pierwszeństwo. Odpowiedź dla starszego klienta pozostaje bez dodatkowego pola. Również przy braku wsparcia dla nowej informacji klient respektuje każdą odmowę. Odświeżanie statusu nie ponawia `SKIP_WAITING`.
+
+**Linia „Wersja aplikacji” w Ustawieniach (P-WERSJA-APLIKACJI, E2-PR1w; decyzja właściciela 4 z 2026-10-29 i decyzje z 2026-11-02, SW 1.1.439).** Ostatni akapit `.settings-content` w `ustawienia.html` (`#settingsAppVersion`, po strefie niebezpiecznej, poza akordeonami i kłódką; widoczny także dla gościa i w ramce powłoki) pokazuje wersję service workera, który naprawdę obsługuje stronę. Czytnik `window.VildaWersjaAplikacji` (`odczytaj`, `tekst`, `odswiez`) to blok dopisany na końcu istniejącego `inline_ustawienia_07.js` (ASCII, między znacznikami `/* P-WERSJA-APLIKACJI … */` i `/* /P-WERSJA-APLIKACJI */`, dostęp do okna tylko przez parametr `w`), a nie nowy plik: każdy nowy plik w pamięci offline to dodatkowe żądanie instalacji SW ponad limit 600 (`tests/unit/sw-precache-stron.test.mjs`), a nowe `?v=` istniejącego pliku wypiera poprzednie (P-SW-PRECACHE), więc liczba żądań zostaje 600. O bieżący numer czytnik pyta wyłącznie `navigator.serviceWorker.controller` (nie `registration.active`) wiadomością `{type:'VILDA_WERSJA'}` z portem `MessageChannel` (bez kontrolera: „nieustalona”; brak odpowiedzi w 2 s: „starsza wersja (numer nieznany)”); tą samą wiadomością osobno pyta `registration.waiting` („ · pobrana aktualizacja X”, przy milczeniu sam dopisek), a przy `registration.installing` dopisuje „ · pobieranie aktualizacji…”; SW odpowiada w nasłuchu `message` (gałąź po `SKIP_WAITING`, bez `skipWaiting`) własną stałą `SW_VERSION`. Odczyt przy starcie, `controllerchange`, `ready`, `updatefound`, `statechange` i powrocie do widocznej karty. Strona nie trzyma kopii numeru, nie czyta nazw pamięci offline, niczego nie zapisuje i nie wysyła żądań. W SW nie wolno dopisać drugiego tekstu `const SW_VERSION = '…';` (serwery testowe i `podbij-wersje` podmieniają pierwsze trafienie). Strażniki: `tests/unit/wersja-aplikacji.test.mjs`, `tests/e2e/wersja-aplikacji.spec.mjs`, `tests/e2e/wersja-aplikacji-mobile.spec.mjs`; wzorce zrzutów Ustawień (`tests/visual`) odświeża workflow „Wygląd”. Opis w `docs/clinical/ALGORITHMS.md`, wpis P-WERSJA-APLIKACJI.
 
 ## Testy i CI
 
@@ -1357,6 +1401,24 @@ Kontrakt zapisu, wersjonowanie, transport i relacje opisuje
 własne miejsce w Leczeniu i nie zastępują ostatniej zwykłej notatki na stronie
 głównej. Zamknięcie lub zmiana właściciela usuwa otwarte formularze i ich dane.
 
+### Odnowienie PRO przy otwartej karcie
+
+Powłoka i Start sprawdzają podpis niezależnie. Nowa wartość w pamięci przeglądarki
+może być widoczna przed zdarzeniem `storage`. Podczas sprawdzania następnego
+potwierdzenia `hasAccess()` blokuje działania. `isRenewing()` pozwala zachować
+zamaskowany, nieaktywny formularz tylko w sesji z dotychczasowym ważnym potwierdzeniem.
+Pierwsze logowanie, brak potwierdzenia i ogólny stan `unknown` nie wystarczają.
+`vildaProRenewalChanged` zawiadamia o weryfikacji i jej wyniku również wtedy, gdy
+plan pozostaje ten sam. `vildaProAccessChanged` nadal dotyczy zmiany dostępu.
+
+Generator, karta i jej edytory sprawdzają ponownie sesję, pacjenta i źródło danych
+przed odsłonięciem widoku. Utrata dostępu lub właściciela powoduje usunięcie
+formularza. Odczyt można ponowić, zapisu aplikacja nie powtarza. Pobranie DOCX
+przerwane w trakcie generowania pliku wymaga ponownego kliknięcia. Pusty kontener
+Przeglądu z aktualnym właścicielem wczytuje się ponownie na wybranej zakładce.
+Regresję sprawdzają `tests/unit/pro-execution.test.mjs` i
+`tests/e2e/karta-odnowienie-pro.spec.mjs`.
+
 ### Lokalny katalog ICD-10
 
 Wyszukiwanie kodu rozpoznania w Leczeniu ma odrębne warstwy:
@@ -1406,3 +1468,17 @@ jest przy ukrytej karcie, aktualizacji, trybie oszczędzania danych, wolnym poł
 2G i w stanie offline. Kliknięcie Jednostek lab. w trakcie przygotowania korzysta
 z tej samej ramki; przy braku przygotowanej ramki działa zwykłe otwarcie. Nie
 zmienia to odtwarzania sesji, uprawnień zapisu, wyników ani konwersji jednostek.
+
+### Anonimowy szkic po uzgodnieniu siatki (2026-12-17)
+
+„Wyczyść” przywraca domyślną siatkę. Gdy ostatnie odświeżenie formularza
+ustawia ją po utworzeniu pustego modelu, ponowne obliczenie usuwa rozbieżność.
+Nie zmienia to warunków zapisu szkicu z pomiarami.
+
+DocPro FREE pokazujący jedynie baner subskrypcji nie przejmuje anonimowej wizyty
+potwierdzonej przez Start, również gdy na obu ekranach siatka już jest zgodna.
+Zachowuje tylko potwierdzenie niezmienionego odczytu. Przy bezpośrednim przejściu
+z tego banera do Klirensu powłoka zachowuje odniesienie do ostatniego wyjścia
+ze Startu, o ile wciąż potwierdza odczyt. Klirens ponownie sprawdza właściciela
+oraz dokładną treść szkicu. Sam baner nie dostaje uprawnień do zapisu.
+Zmiana dokumentu, konta, danych lub uprawnień unieważnia potwierdzenie.

@@ -94,7 +94,8 @@ test('home tools: estimated intake preserves native risk, PAL defaults and prote
   expect(after.planPal).toBe(before.planPal);
   expect(after.manual).toBe(true);
   expect(after.measurements).toEqual(expect.arrayContaining(before.measurements.filter(row => row.locked === 'true' || row.gh)));
-  expect(after.payload.history).toContainEqual({ ageYears: 155 / 12, ageMonths: 155, height: 157, weight: 55 });
+  expect(after.payload.history).toContainEqual({ ageYears: 155 / 12, ageMonths: 155, height: 157, weight: 55,
+    uid: expect.stringMatching(/^m-[a-f0-9-]{32,36}$/i) });
   expect(after.session.estKcalPerDay).toBe(after.calories);
   expect(await frame.evaluate(patientId => VildaVault.getPatient(patientId).then(record => record.snapshotCount), id)).toBe(snapshotCount);
 });

@@ -47,16 +47,162 @@
     return own.find(row => clinicalDate(row)) || own[0] || null;
   }
 
-  function select(patientId, rows, encounter, currentPayload, earlierVisitId = null, manualVisit = null) {
+  // A historical observation can be part of the very same visit as today's
+  // measurement. Only a reference projected by this selection for this exact
+  // current record may bypass the ordinary two-distinct-visits rule.
+  const selectedReferences = new WeakMap();
+  function selectedMeasurement(reference, current) {
+    const selection = selectedReferences.get(reference);
+    return current && selection?.current === current ? selection : null;
+  }
+
+  function measurementUid(row) {
+    const uid = row.payload.user?.measurementUid;
+    if (typeof uid === 'string' && uid.trim()) return uid;
+    return row.payload.visit ? 'm-visit-' + row.visitId : null;
+  }
+
+  function visitMeasurement(row) {
+    const user = row.payload.user || {};
+    const dateISO = measurementDate(row);
+    const ageMonths = w.VildaHomeVisitProjection?.project({...row, clinicalDateISO: dateISO}).ageMonths ?? null;
+    return {uid: measurementUid(row), dateISO, ageMonths, ...w.VildaHomeComparisonClinical.dimensions(user)};
+  }
+
+  function historicalReference(current, point) {
+    const {user, clinical, zscore} = current.payload;
+    const age = point.ageMonths;
+    // Whitelist the actual dimensions of this observation. In particular
+    // today's waist, hips or weight must not leak into a historical BMI/WHR.
+    const measured = {sex: user.sex, dobISO: user.dobISO, measuredAtISO: point.dateISO,
+      measurementUid: point.uid, height: point.height, weight: point.weight,
+      age: age == null ? null : Math.floor(age / 12), ageMonths: age == null ? null : age % 12};
+    return {patientId: current.patientId, visitId: current.visitId, snapshotId: current.snapshotId, rev: current.rev,
+      payload: {user: measured, clinical, zscore}};
+  }
+
+  function withdrawn(record) {
+    return !!(record?.deletedAtISO || record?.invalidatedAtISO || record?.voidedAtISO);
+  }
+
+  function measurementChoices(current, earlier, previous, unavailable) {
+    const clinical = w.VildaHomeComparisonClinical;
+    const compare = w.VildaTempoWzrastania?.porownaj;
+    const end = visitMeasurement(current);
+    const limit = end.dateISO || clinicalDate(current);
+    const measurements = [];
+    const identified = new Map(), conflicts = new Set(), candidates = [];
+    // A projected historical row uses the current visit for clinical context.
+    // Keep the actual source revisions in the selection key as well, even if
+    // the same snapshot was corrected and the archived values did not change.
+    const sourceRevisions = new Map();
+    function bindSource(item, origin) {
+      if (!origin) return;
+      if (!sourceRevisions.has(item)) sourceRevisions.set(item, []);
+      sourceRevisions.get(item).push([origin.visitId, origin.snapshotId, origin.rev]);
+    }
+    function add(row, point, source, index, origin) {
+      if (point.uid && (point.uid === end.uid || source === 'history' && unavailable.has(point.uid))) return;
+      const peer = identified.get(point.uid);
+      if (peer) {
+        // A corrected visit is authoritative for the dimensions still present.
+        // Never reconstruct a removed height, weight or BMI from an older mirror.
+        if (source === 'history' && peer.source === 'visit' &&
+            (point.height != null && peer.height == null || point.weight != null && peer.weight == null)) return;
+        // A copy in history may add a measured day, while the actual visit
+        // can also carry waist and hip. Only a shared UID can link the two.
+        const keys = ['ageMonths', 'height', 'weight', 'waist', 'hip', 'dateISO'];
+        if (keys.every(key => point[key] == null || peer[key] == null || point[key] === peer[key])) {
+          for (const key of keys) peer[key] ??= point[key];
+          const payload = peer.row.payload;
+          const user = {...payload.user, height: peer.height, weight: peer.weight, waist: peer.waist,
+            hip: peer.hip, measuredAtISO: peer.dateISO};
+          if (peer.ageMonths != null) {
+            user.age = Math.floor(peer.ageMonths / 12);
+            user.ageMonths = peer.ageMonths % 12;
+          }
+          peer.row = {...peer.row, payload: {...payload, user}};
+          bindSource(peer, origin);
+          return;
+        }
+        // Different facts with the same identity can reflect a correction.
+        // Retain both sources, without automatically picking either version.
+        conflicts.add(point.uid);
+      } else if (source === 'history' && point.uid?.startsWith('m-visit-')) {
+        // An archived visit copy cannot resurrect a removed visit.
+        return;
+      }
+      const item = {...point, row, source, previous: row === previous, index};
+      bindSource(item, origin);
+      if (source === 'history' && peer?.source === 'visit') bindSource(item, peer.row);
+      if (point.uid && !peer) identified.set(point.uid, item);
+      candidates.push(item);
+    }
+    for (const row of earlier) {
+      if (!Number.isSafeInteger(row.rev) || row.rev < 0 || row.payload._visitCorrection?.alternatives?.length ||
+          !clinical.hasMeasurements(row)) {
+        unavailable.add(measurementUid(row));
+        continue;
+      }
+      add(row, visitMeasurement(row), 'visit');
+    }
+    // The open revision owns its history. Walking the history of every old
+    // payload as well could resurrect a row removed since an earlier visit.
+    const history = w.VildaGrowthHistory?.tempoMeasurements?.(current.payload) || [];
+    const revisions = [current, ...earlier];
+    history.forEach((entry, index) => {
+      if (entry.dateISO && !day(entry.dateISO)) return;
+      const linked = entry.visitId || entry.snapshotId;
+      const origin = linked && revisions.find(row =>
+        (!entry.visitId || row.visitId === entry.visitId) && (!entry.snapshotId || row.snapshotId === entry.snapshotId));
+      if (linked && (!origin || origin.payload._visitCorrection?.alternatives?.length)) return;
+      const point = {uid: entry.uid || null, dateISO: day(entry.dateISO), ageMonths: entry.ageMonths,
+        ...clinical.dimensions({height: entry.height, weight: entry.weight})};
+      add(historicalReference(current, point), point, 'history', index, origin);
+    });
+    for (const item of candidates) {
+      const {row, source, uid, index, dateISO, ageMonths, height, weight, waist, hip} = item;
+      if (!clinical.sharesMeasurements(row, current) || dateISO && limit && dateISO > limit ||
+          compare && compare(item, end) > 0) continue;
+      // The key stays in the view. A correction in the unsaved draft also
+      // invalidates a prior selection, even before a new revision exists.
+      item.conflict = conflicts.has(uid);
+      item.id = JSON.stringify([current.patientId, current.visitId, current.snapshotId, current.rev, end.uid,
+        source, row.visitId, row.snapshotId, row.rev, uid, item.conflict, !uid || item.conflict ? [index, history.length] : null,
+        dateISO, ageMonths, height, weight, waist, hip, sourceRevisions.get(item)]);
+      measurements.push(item);
+    }
+    // A display order (including the special first row) is never proof of
+    // chronology. A unique last measurement must be later than *all* others.
+    measurements.sort((a, b) => Number(b.previous) - Number(a.previous) ||
+      (b.dateISO || '').localeCompare(a.dateISO || '') || (b.ageMonths ?? -1) - (a.ageMonths ?? -1));
+    let latestMeasurement = null;
+    if (measurements.length && compare) {
+      const candidate = measurements.reduce((best, item) => compare(item, best) > 0 ? item : best);
+      if (!candidate.conflict && compare(candidate, end) < 0 &&
+          measurements.every(item => item === candidate || compare(item, candidate) < 0))
+        latestMeasurement = candidate;
+    }
+    return {measurements, latestMeasurement, end};
+  }
+
+  function select(patientId, rows, encounter, currentPayload, earlierVisitId = null, manualVisit = null, choice = null) {
     const empty = {current: null, previous: null, reference: null, earlierMeasured: null,
       elapsedDays: null, hasCurrentMeasurements: false, hasReferenceMeasurements: false,
+      measurements: [], latestMeasurement: null, measurement: null, measurementMissing: choice !== null,
       undatedCount: 0, undatedMeasuredCount: 0, manualCandidates: [], manualReference: null};
     if (!patientId || !Array.isArray(rows) || !encounter?.visitId) return empty;
-    const seen = new Set();
+    const seen = new Set(), unavailable = new Set();
     const own = rows.filter(row => {
-      if (!belongs(row, patientId) || seen.has(row.visitId) || row.deletedAtISO ||
-          row.payload._visitTrashGroup || row.payload._visitPatientIdentityOnly === true) return false;
+      if (!belongs(row, patientId) || seen.has(row.visitId)) return false;
       seen.add(row.visitId);
+      if (withdrawn(row) || withdrawn(row.payload) || withdrawn(row.payload.user) ||
+          row.payload._visitTrashGroup || row.payload._visitPatientIdentityOnly === true) {
+        // Promoted observations can carry a custom UID instead of m-visit-*.
+        // Excluding the visit alone would leave that copy in the chooser.
+        unavailable.add(measurementUid(row));
+        return false;
+      }
       return true;
     });
     const index = own.findIndex(row => row.visitId === encounter.visitId);
@@ -97,18 +243,35 @@
     const undatedMeasured = undated.filter(clinical.hasMeasurements);
     const manualCandidates = !hasCurrentMeasurements ? [] :
       currentDay ? undatedMeasured : others.filter(clinical.hasMeasurements);
-    const manualReference = manualVisit && manualCandidates.find(row =>
+    const manualReference = choice === null && manualVisit && manualCandidates.find(row =>
       row.visitId === manualVisit.visitId && row.snapshotId === manualVisit.snapshotId &&
       Number.isSafeInteger(row.rev) && row.rev >= 0 && row.rev === manualVisit.rev) || null;
     const datedReference = earlierMeasured && earlierVisitId === earlierMeasured.visitId ? earlierMeasured : previous;
-    const reference = manualReference || datedReference;
-    const visitDay = confirmedVisitDate(current);
-    const previousDay = manualReference ? null : confirmedVisitDate(datedReference);
-    const elapsedDays = visitDay && previousDay ? (Date.parse(visitDay) - Date.parse(previousDay)) / 86400000 : null;
+    const conflict = current.payload._visitCorrection?.alternatives?.length || saved?.payload._visitCorrection?.alternatives?.length;
+    const {measurements, latestMeasurement, end} = hasCurrentMeasurements && !conflict ? measurementChoices(current, earlier, previous, unavailable) : empty;
+    const measurement = choice === 'latest' ? latestMeasurement : measurements.find(item => item.id === choice) || null;
+    const measurementMissing = choice !== null && !measurement;
+    const reference = measurement ? {...measurement.row} : manualReference || datedReference;
+    let elapsedDays = null;
+    if (measurement) {
+      // Reuse the one dated segment for the interval label and the clinical
+      // assessment. With no paired heights, only the elapsed time is needed.
+      const engine = w.VildaTempoWzrastania;
+      const interval = measurement.dateISO && end.dateISO && engine
+        ? measurement.height && end.height ? engine.odcinek(measurement, end) : engine.odstep(measurement, end)
+        : null;
+      elapsedDays = interval?.gapDays ?? null;
+      selectedReferences.set(reference, {current, interval});
+    } else if (!manualReference) {
+      const visitDay = confirmedVisitDate(current), previousDay = confirmedVisitDate(datedReference);
+      if (visitDay && previousDay) elapsedDays = (Date.parse(visitDay) - Date.parse(previousDay)) / 86400000;
+    }
     return {current, previous, reference, earlierMeasured, elapsedDays, hasCurrentMeasurements,
+      measurements, latestMeasurement, measurement, measurementMissing,
       hasReferenceMeasurements: !!reference && clinical.hasMeasurements(reference),
       undatedCount: undated.length, undatedMeasuredCount: undatedMeasured.length, manualCandidates, manualReference};
   }
 
-  w.VildaHomeVisitComparisonModel = Object.freeze({confirmedVisitDate, clinicalDate, measurementDate, savedTimestamp, latest, select});
+  w.VildaHomeVisitComparisonModel = Object.freeze({confirmedVisitDate, clinicalDate, measurementDate, measurementUid, savedTimestamp, latest,
+    selectedMeasurement, select});
 })(window);

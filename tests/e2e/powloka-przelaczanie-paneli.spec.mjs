@@ -1,5 +1,7 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { odrzucZgodeAnalityki } from '../support/atrapa-synchronizacji.mjs';
+import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
+import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 
 // P-POWLOKA-PANELE (zgłoszenie właściciela 2026-09-28): po wczytaniu pacjenta na Start i przejściu na
 // DocPro w powłoce app.html formularz główny DocPro był pusty albo tylko częściowo wypełniony (raz tylko
@@ -337,7 +339,7 @@ const zapisy = (start, ids) => start.evaluate(async (m) => {
   const o = {};
   for (const [k, id] of Object.entries(m)) {
     const p = await window.VildaVault.getPatient(id);
-    o[k] = { liczba: p.snapshots.length, nazwisko: p.snapshots[0] && p.snapshots[0].payload && p.snapshots[0].payload.name };
+    o[k] = { migawki: p.snapshots, wizyty: await window.VildaVault.getPatientVisits(id) };
   }
   return o;
 }, ids);
@@ -360,50 +362,6 @@ async function docProPrzyA(page, start) {
   return { pidA, pidB, docpro };
 }
 
-test('DocPro otwarty przy innym pacjencie, na Start „Odtwórz zapis” pacjentki B: DocPro przejmuje B — bez porównania z zapisów A, zapis trafia do B', async ({ page }) => {
-  test.setTimeout(180_000);
-  const start = await otworzPowloke(page);
-  const { pidA, pidB, docpro } = await docProPrzyA(page, start);
-
-  await wczytajZKarty(page, start, pidB, 'odtworz');
-  await expect.poll(() => stan(start).then((s) => s.h)).toBe('149.2');
-  const PELNY = await pelny(start);
-  await page.waitForTimeout(3500);
-  await page.evaluate(() => window.VildaShell.navigate('docpro'));
-  // The foreground switch replaces A's document. A locator follows that reload
-  // and requires B's own identity before sampling the complete clinical form.
-  await expect(docpro.locator('#lastName')).toHaveValue('Probna');
-  await expect.poll(() => stan(docpro), { timeout: 8000, message: 'DocPro: formularz B, podsumowanie z BMI, bez karty porównania' })
-    .toMatchObject({ dob: PELNY.dob, sex: 'F', h: PELNY.h, w: PELNY.w, name: PELNY.name, podsumowanieBMI: true, baza: true, porownanie: false });
-  expect(await docpro.evaluate(() => window._vildaCurrentPatientId), 'DocPro przejął pacjenta z sesji karty').toBe(pidB);
-
-  // Podczas asynchronicznych odczytów z sejfu panel może ponownie odtwarzać
-  // dane. Kończymy je przed sprawdzeniem gotowości i cofnięciem identyfikatora.
-  const przed = await zapisy(start, { A: pidA, B: pidB });
-  const probaZapisu = await docpro.evaluate(id => new Promise((resolve, reject) => {
-    const deadline = performance.now() + 5000;
-    function zapiszGdyGotowe() {
-      try {
-        if (!window.VildaDataImportExport.getSaveReadiness().ready) {
-          if (performance.now() >= deadline) return reject(new Error('DocPro nie zakończył przywracania przed próbą zapisu'));
-          requestAnimationFrame(zapiszGdyGotowe);
-          return;
-        }
-        // Gotowość, celowo nieaktualny identyfikator A i natywny zapis są
-        // w jednym przebiegu JS. Zapis wykonujemy raz; odmowy nie ponawiamy.
-        window._vildaCurrentPatientId = id;
-        const identyfikatory = [window._vildaCurrentPatientId, window.sessionStorage.getItem('vildaCurrentPatientId')];
-        Promise.resolve(window.saveUserData()).then(result => resolve({ identyfikatory, zapisano: Boolean(result) }), reject);
-      } catch (error) { reject(error); }
-    }
-    zapiszGdyGotowe();
-  }), pidA);
-  expect(probaZapisu.identyfikatory, 'bezpośrednio przed zapisem zmienna panelu nadal wskazuje A, a sesja B').toEqual([pidA, pidB]);
-  expect(probaZapisu.zapisano).toBe(true);
-  await expect.poll(() => zapisy(start, { A: pidA, B: pidB }), { message: 'zapis z DocPro w rekordzie B, rekord A nietknięty' })
-    .toEqual({ A: przed.A, B: { liczba: przed.B.liczba + 1, nazwisko: 'Probna Alicja' } });
-});
-
 test('DocPro otwarty przy innym pacjencie, na Start „Nowy pomiar” pacjentki B: porównanie w DocPro z poprzedniego pomiaru B, nie A', async ({ page }) => {
   test.setTimeout(180_000);
   const start = await otworzPowloke(page);
@@ -423,77 +381,179 @@ test('DocPro otwarty przy innym pacjencie, na Start „Nowy pomiar” pacjentki 
   expect(await docpro.evaluate(() => window._vildaCurrentPatientId)).toBe(pidB);
 });
 
-// The native restore may finish while an unrelated image still delays iframe load.
-// Its same-document writer must survive that one expected lifecycle transition.
-test('Zapis odtworzonej pacjentki B pozostaje dostępny po load tego samego dokumentu DocPro', async ({ page }) => {
-  let barrierTarget = null, heldRoute, heldResolve;
-  const held = new Promise(resolve => { heldResolve = resolve; });
-  const finish = route => route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jI5kAAAAASUVORK5CYII=','base64')});
-  await page.route('**/__native_owner_load_barrier.png?*', async route => {
-    if (new URL(route.request().url()).searchParams.get('patient') === barrierTarget) { heldRoute = route; heldResolve(); }
-    else await finish(route);
+// Po jawnej edycji wizyty PRO zapis zwiększa jej rewizję. Sam podgląd
+// na koncie FREE nie przyznaje prawa zapisu nawet po odtworzeniu formularza.
+async function docProPrzyAPro(page) {
+  function pacjent(lastName, firstName, sex, height, weight) {
+    const dane = fictionalPatient({ firstName, sex, age: 14, height, weight, note: 'E2E-LIVE-' + firstName });
+    dane.name = dane.advanced.name = dane.advanced.data.name = lastName + ' ' + firstName;
+    Object.assign(dane.user, { lastName, dobISO: '2012-05-05', ageMonths: 1 });
+    dane.advanced.data.currentAgeMonths = 169;
+    return dane;
+  }
+  const { frame: start, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true }, {
+    a: pacjent('Innyrecz', 'Adam', 'M', 120, 22),
+    b: pacjent('Probna', 'Alicja', 'F', 148.5, 50.5),
   });
-  await page.addInitScript(() => {
-    if (!location.pathname.endsWith('/docpro.html')) return;
-    document.addEventListener('DOMContentLoaded', () => {
-      const image = document.createElement('img'); image.hidden = true;
-      image.src='/__native_owner_load_barrier.png?patient='+encodeURIComponent(sessionStorage.getItem('vildaCurrentPatientId')||'');
-      document.body.appendChild(image);
-    }, {once:true});
-  });
-
-  test.setTimeout(180_000);
-  const start = await otworzPowloke(page);
-  const { pidA, pidB, docpro } = await docProPrzyA(page, start);
-  barrierTarget=pidB;
-
-  await wczytajZKarty(page, start, pidB, 'odtworz');
-  await expect.poll(() => stan(start).then((s) => s.h)).toBe('149.2');
-  const PELNY = await pelny(start);
-  await page.waitForTimeout(3500);
-  await page.evaluate(() => window.VildaShell.navigate('docpro'));
-  // The foreground switch replaces A's document. A locator follows that reload
-  // and requires B's own identity before sampling the complete clinical form.
-  await expect(docpro.locator('#lastName')).toHaveValue('Probna');
-  await expect.poll(() => stan(docpro), { timeout: 8000, message: 'DocPro: formularz B, podsumowanie z BMI, bez karty porównania' })
-    .toMatchObject({ dob: PELNY.dob, sex: 'F', h: PELNY.h, w: PELNY.w, name: PELNY.name, podsumowanieBMI: true, baza: true, porownanie: false });
-  expect(await docpro.evaluate(() => window._vildaCurrentPatientId), 'DocPro przejął pacjenta z sesji karty').toBe(pidB);
-
-  // Podczas asynchronicznych odczytów z sejfu panel może ponownie odtwarzać
-  // dane. Kończymy je przed sprawdzeniem gotowości i cofnięciem identyfikatora.
-  await held;
-  await docpro.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
-  const beforeLoad = await docpro.evaluate(() => {
-    window.__nativeOriginalDoc = document;
-    window.__nativeOriginalTicket = window.VildaPanelPacjent.captureWriteAuthority();
-    return { readyState:document.readyState, authority:window.VildaPanelPacjent.isWriteAuthorityCurrent(window.__nativeOriginalTicket), sequence:window.VildaDataImportExport.getApplyLoadedDataSequence() };
-  });
-  await finish(heldRoute);
-  await docpro.waitForLoadState('load');
-  const afterLoad = await docpro.evaluate(() => ({sameDocument:window.__nativeOriginalDoc===document, readyState:document.readyState, authority:window.VildaPanelPacjent.isWriteAuthorityCurrent(window.__nativeOriginalTicket), sequence:window.VildaDataImportExport.getApplyLoadedDataSequence()}));
-  expect(beforeLoad).toMatchObject({readyState:'interactive',authority:true});
-  expect(afterLoad).toEqual({sameDocument:true,readyState:'complete',authority:true,sequence:beforeLoad.sequence});
-  const przed = await zapisy(start, { A: pidA, B: pidB });
-  const probaZapisu = await docpro.evaluate(id => new Promise((resolve, reject) => {
-    const deadline = performance.now() + 5000;
-    function zapiszGdyGotowe() {
-      try {
-        if (!window.VildaDataImportExport.getSaveReadiness().ready) {
-          if (performance.now() >= deadline) return reject(new Error('DocPro nie zakończył przywracania przed próbą zapisu'));
-          requestAnimationFrame(zapiszGdyGotowe);
-          return;
-        }
-        // Gotowość, celowo nieaktualny identyfikator A i natywny zapis są
-        // w jednym przebiegu JS. Zapis wykonujemy raz; odmowy nie ponawiamy.
-        window._vildaCurrentPatientId = id;
-        const identyfikatory = [window._vildaCurrentPatientId, window.sessionStorage.getItem('vildaCurrentPatientId')];
-        Promise.resolve(window.saveUserData()).then(result => resolve({ identyfikatory, zapisano: Boolean(result) }), reject);
-      } catch (error) { reject(error); }
+  await useSavedFixturePlan(start);
+  // Dwa różne pomiary obu osób, żeby pomylenie karty porównania było wykrywalne.
+  await start.evaluate(async ({ a, b }) => {
+    for (const [patientId, height, weight] of [[a, 121, 22.5], [b, 149.2, 51.4]]) {
+      const [{ payload }] = await window.VildaVault.getPatientVisits(patientId);
+      payload.visit.visitId = crypto.randomUUID();
+      Object.assign(payload.user, { height, weight });
+      Object.assign(payload.advanced.data, { currentHeight: height, currentWeight: weight });
+      await window.VildaVault.savePatient(payload, { patientId, dedup: false });
     }
-    zapiszGdyGotowe();
-  }), pidA);
-  expect(probaZapisu.identyfikatory, 'bezpośrednio przed zapisem zmienna panelu nadal wskazuje A, a sesja B').toEqual([pidA, pidB]);
-  expect(probaZapisu.zapisano).toBe(true);
-  await expect.poll(() => zapisy(start, { A: pidA, B: pidB }), { message: 'zapis z DocPro w rekordzie B, rekord A nietknięty' })
-    .toEqual({ A: przed.A, B: { liczba: przed.B.liczba + 1, nazwisko: 'Probna Alicja' } });
-});
+  }, ids);
+
+  await openPatientOverview(start, ids.a);
+  await page.evaluate(() => window.VildaShell.navigate('docpro'));
+  const docpro = await shellFrame(page, 'DocPro');
+  await readyForPatient(docpro);
+  const potwierdzenie = docpro.locator('#professionalConfirmBtn');
+  if (await potwierdzenie.isVisible()) await potwierdzenie.click();
+  await expect(docpro.locator('#lastName')).toHaveValue('Innyrecz');
+  expect(await docpro.evaluate(() => window._vildaCurrentPatientId), 'DocPro otwarty przy A').toBe(ids.a);
+  await page.evaluate(() => window.VildaShell.navigate('start'));
+  await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
+  return { start, docpro, pidA: ids.a, pidB: ids.b };
+}
+
+// Opóźniamy wyłącznie obraz pacjentki B. Natywne odtworzenie i przyznanie
+// uprawnienia panelu kończą się jeszcze przed load tego samego dokumentu.
+async function opoznijLoad(page, pidB) {
+  let przechwyc;
+  const obraz = new Promise(resolve => { przechwyc = resolve; });
+  await page.route('**/__native_owner_load_barrier.png', route => { przechwyc(route); });
+  await page.addInitScript(id => {
+    if (!location.pathname.endsWith('/docpro.html') || sessionStorage.getItem('vildaCurrentPatientId') !== id) return;
+    document.addEventListener('DOMContentLoaded', () => {
+      const image = document.createElement('img');
+      image.hidden = true;
+      image.src = '/__native_owner_load_barrier.png';
+      document.body.appendChild(image);
+    }, { once: true });
+  }, pidB);
+  return async docpro => {
+    const route = await obraz;
+    await docpro.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
+    const przed = await docpro.evaluate(() => {
+      window.__nativeOriginalDoc = document;
+      window.__nativeOriginalTicket = window.VildaPanelPacjent.captureWriteAuthority();
+      return {
+        readyState: document.readyState,
+        authority: window.VildaPanelPacjent.isWriteAuthorityCurrent(window.__nativeOriginalTicket),
+        sequence: window.VildaDataImportExport.getApplyLoadedDataSequence(),
+      };
+    });
+    await route.fulfill({
+      status: 200, contentType: 'image/png',
+      body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jI5kAAAAASUVORK5CYII=', 'base64'),
+    });
+    await docpro.waitForLoadState('load');
+    const po = await docpro.evaluate(() => ({
+      sameDocument: window.__nativeOriginalDoc === document, readyState: document.readyState,
+      authority: window.VildaPanelPacjent.isWriteAuthorityCurrent(window.__nativeOriginalTicket),
+      sequence: window.VildaDataImportExport.getApplyLoadedDataSequence(),
+    }));
+    expect(przed).toMatchObject({ readyState: 'interactive', authority: true });
+    expect(po).toEqual({ sameDocument: true, readyState: 'complete', authority: true, sequence: przed.sequence });
+  };
+}
+
+async function przejdzDoB(page, { start, docpro, pidB }, opoznienie) {
+  await expect.poll(() => stan(start).then(s => s.h)).toBe('149.2');
+  const oczekiwany = await pelny(start);
+  const sprawdzLoad = opoznienie ? await opoznijLoad(page, pidB) : null;
+  await page.waitForTimeout(3500); // po rozgłoszeniu lustra formularza
+  await page.evaluate(() => window.VildaShell.navigate('docpro'));
+  // Panel wymienia dokument A. Czekamy na tożsamość B w nowym dokumencie.
+  await expect(docpro.locator('#lastName')).toHaveValue('Probna', { timeout: 30_000 });
+  await expect.poll(() => stan(docpro), { timeout: 30_000, message: 'DocPro: formularz B, BMI, bez porównania z A' })
+    .toMatchObject({ ...oczekiwany, podsumowanieBMI: true, baza: true, porownanie: false });
+  expect(await docpro.evaluate(() => window._vildaCurrentPatientId), 'DocPro przejął pacjentkę B z sesji karty').toBe(pidB);
+  if (sprawdzLoad) await sprawdzLoad(docpro);
+}
+
+async function zapiszZNieaktualnymId({ docpro, pidA, pidB }, visitId) {
+  const proba = await docpro.evaluate(async id => {
+    const api = window.VildaDataImportExport;
+    const deadline = performance.now() + 5000;
+    while (!api.getSaveReadiness().ready) {
+      if (performance.now() >= deadline) throw new Error('DocPro nie zakończył przywracania przed próbą zapisu');
+      await new Promise(resolve => { requestAnimationFrame(resolve); });
+    }
+    // Gotowość, cofnięcie lokalnego ID do A i jeden natywny zapis w tym
+    // samym przebiegu JS. Odmowy nie ponawiamy.
+    const cel = () => ({ wlasciciel: window.VildaPanelPacjent.wlasciciel(), akcja: api.getHomeVisitSaveAction() });
+    const przed = cel();
+    window._vildaCurrentPatientId = id;
+    const identyfikatory = [window._vildaCurrentPatientId, sessionStorage.getItem('vildaCurrentPatientId')];
+    const po = cel();
+    const pro = window.VildaProAccess.hasAccess();
+    const zapisano = Boolean(await window.saveUserData());
+    return { identyfikatory, przed, po, pro, zapisano };
+  }, pidA);
+  expect(proba.identyfikatory, 'bezpośrednio przed zapisem zmienna panelu wskazuje A, a sesja B').toEqual([pidA, pidB]);
+  expect(proba.pro).toBe(visitId !== null);
+  const cel = { wlasciciel: pidB, akcja: { patientId: pidB, visitId, reason: visitId === null ? expect.any(String) : null } };
+  expect(proba.przed).toMatchObject(cel);
+  expect(proba.po).toMatchObject(cel);
+  return proba.zapisano;
+}
+
+for (const opoznienie of [false, true]) {
+  const wariant = opoznienie ? 'po opóźnionym load tego samego dokumentu' : 'po zmianie pacjenta na Start';
+
+  test(`DocPro PRO ${wariant} zapisuje zmiany wyłącznie w edytowanej wizycie B mimo lokalnego ID A`, async ({ page }) => {
+    test.setTimeout(240_000);
+    const panele = await docProPrzyAPro(page);
+    const { start, docpro, pidA, pidB } = panele;
+    await openPatientOverview(start, pidB);
+    await openVisitAnalysis(start, 'restore');
+    await przejdzDoB(page, panele, opoznienie);
+    await useSavedFixturePlan(docpro);
+    const potwierdzenie = docpro.locator('#professionalConfirmBtn');
+    if (await potwierdzenie.isVisible()) await potwierdzenie.click();
+    const przed = await zapisy(start, { A: pidA, B: pidB });
+    expect(przed.A.wizyty).toHaveLength(2);
+    expect(przed.B.wizyty).toHaveLength(2);
+    const [wizyta, starsza] = przed.B.wizyty;
+    await expect(docpro.locator('html')).toHaveAttribute('data-docpro-visit-mode', 'edit', { timeout: 30_000 });
+    await expect.poll(() => docpro.evaluate(() => window.VildaDataImportExport.getHomeVisitSaveAction()), { timeout: 30_000 })
+      .toMatchObject({ patientId: pidB, visitId: wizyta.visitId, reason: null });
+    await expect(docpro.locator('#height')).toBeEditable();
+    await docpro.locator('#height').fill('149.8');
+    await docpro.locator('#height').blur();
+    await docpro.waitForFunction(() => window.VildaSaveStatusIndicator.getCurrentDecision().state === 'dirty');
+    expect(await zapiszZNieaktualnymId(panele, wizyta.visitId)).toBe(true);
+    const po = await zapisy(start, { A: pidA, B: pidB });
+    expect(po.A).toEqual(przed.A);
+    expect(po.B.wizyty).toHaveLength(2);
+    expect(po.B.wizyty[1]).toEqual(starsza);
+    expect(po.B.migawki).toHaveLength(przed.B.migawki.length);
+    expect(po.B.migawki[0].payload.name).toBe('Probna Alicja');
+    expect(po.B.wizyty[0]).toMatchObject({
+      patientId: pidB, visitId: wizyta.visitId, snapshotId: wizyta.snapshotId, rev: wizyta.rev + 1,
+      payload: {
+        name: 'Probna Alicja', user: { height: 149.8, weight: 51.4, sex: 'F' },
+        visit: { patientId: pidB, visitId: wizyta.visitId },
+      },
+    });
+  });
+
+  test(`DocPro FREE ${wariant} pozostaje w podglądzie B i odmawia zapisu mimo lokalnego ID A`, async ({ page }) => {
+    test.setTimeout(180_000);
+    const start = await otworzPowloke(page);
+    const panele = { start, ...await docProPrzyA(page, start) };
+    const { docpro, pidA, pidB } = panele;
+    await wczytajZKarty(page, start, pidB, 'odtworz');
+    await przejdzDoB(page, panele, opoznienie);
+    await expect(docpro.locator('html')).toHaveAttribute('data-docpro-visit-mode', 'browse', { timeout: 30_000 });
+    await expect(docpro.locator('#height')).not.toBeEditable();
+    const przed = await zapisy(start, { A: pidA, B: pidB });
+    expect(await zapiszZNieaktualnymId(panele, null)).toBe(false);
+    expect(await zapisy(start, { A: pidA, B: pidB })).toEqual(przed);
+  });
+}

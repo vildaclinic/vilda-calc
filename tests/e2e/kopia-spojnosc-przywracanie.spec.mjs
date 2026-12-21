@@ -30,6 +30,9 @@ async function exportFiles(page, legacy) {
     }
   }
   await start(page, sourceLabel);
+  // Po odblokowaniu sejfu formularz Free może się jeszcze ładować.
+  // Bieżący klient odmawia zapisu wizyty do czasu ustalenia trybu.
+  if (!legacy) await page.waitForFunction(() => window.VildaGrowthMode?.free());
   const id = await page.evaluate(async name => (await window.VildaVault.savePatient({
     name, user: { firstName: 'Fikcyjna', lastName: 'Wizyta', age: 8, height: 128, weight: 26 },
   }, { dedup: false })).patientId, patientName);
