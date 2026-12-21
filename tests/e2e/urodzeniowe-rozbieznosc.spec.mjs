@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createFictionalAccount } from '../support/centile-live-fixture.mjs';
+import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 
 // P-URODZENIOWE-ROZBIEZNOSC (decyzja właściciela 2026-09-30: „Najpierw ostrzeżenie", makieta
@@ -17,6 +18,7 @@ import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 //
 // Własne, fikcyjne konto sejfu w efemerycznym profilu przeglądarki; dane jednoznacznie fikcyjne.
 test.use({ serviceWorkers: 'block' });
+test.beforeEach(prepareFictionalPlan);
 
 const HASLO = 'E2e#Urodzeniowe!26r';
 
@@ -28,25 +30,42 @@ const PERINATAL = { gestationalWeeks: 38, gestationalDays: 0, birthWeightG: 2100
 const PERINATAL_ZGODNE = { gestationalWeeks: 38, gestationalDays: 0, birthWeightG: 2700, birthLengthCm: 48 };
 
 async function otworzZKontem(page, strona) {
-  await page.addInitScript(() => {
+  const pro = strona === 'docpro.html';
+  await page.addInitScript((pro) => {
     try {
       window.localStorage.setItem('vilda-terms-accepted-v1',
         JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
     } catch { /* brak storage — pomiń */ }
-  });
+    if (!pro) return;
+    // P-PRO-HISTORY (#1362): zmiana planu w otwartym dokumencie blokuje sesję wzrastania, a wtedy
+    // applyLoadedData odrzuca rekord. Fikcyjny plan PRO ma więc każdy dokument konta od startu,
+    // zamiast podmiany hasAccess po kilku sekundach w Free (wzorzec wejdzZPro w otylosc-monitor-siatka.mjs).
+    const activate = () => {
+      if (!window.VildaVault?.isUnlocked() || !window.VildaProAccess) return;
+      window.useFictionalPlan(window.VildaProAccess);
+      window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
+    };
+    document.addEventListener('DOMContentLoaded', activate, { once: true });
+    document.addEventListener('vilda:session-changed', activate);
+    document.addEventListener('vilda:auth-boot-settled', activate, { once: true });
+  }, pro);
   await page.goto('/' + strona, { waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault));
-  await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
+  await page.waitForFunction(() => Boolean(window.VildaVault && window.VildaProAccess));
+  await page.evaluate(async ({ pw, pro }) => {
+    await window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 });
+    // Plan należy do nowego konta już przed przeładowaniem.
+    if (pro) window.useFictionalPlan(window.VildaProAccess).setPlan('pro', '2099-12-31T23:59:59.000Z');
+  }, { pw: HASLO, pro });
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked()
     && typeof window.applyLoadedData === 'function' && Boolean(window.VildaUrodzeniowaRozbieznosc)
     && Boolean(window.VildaProAccess));
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
-  if (strona === 'docpro.html') {
+  // Zapis do sejfu dopiero przy ustalonym planie; w trybie 'pending' sejf odrzuca go jako zmienioną wizytę.
+  await page.waitForFunction((pro) => (pro ? window.VildaGrowthMode?.pro() : window.VildaGrowthMode?.free()), pro);
+  if (pro) {
     // Moduł lekarski (z kartą SGA) jest w trybie profesjonalnym — wzorzec z sesja-bez-cudzych-danych.spec.mjs.
     await page.evaluate(() => {
-      window.VildaProAccess.hasAccess = () => true;
-      document.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro' } }));
       const tryb = document.getElementById('resultsModeToggle');
       if (tryb && !tryb.checked) { tryb.checked = true; tryb.dispatchEvent(new Event('change', { bubbles: true })); }
     });

@@ -84,13 +84,24 @@ async function klikBezPodpowiedzi(page, selektor) {
 
 const stan = (page) => page.evaluate(() => ({
   lastNameRo: Boolean(document.getElementById('lastName').readOnly),
-  advNameRo: document.getElementById('advName') ? Boolean(document.getElementById('advName').readOnly) : null,
+  basicGrowthNameRo: document.getElementById('basicGrowthName') ? Boolean(document.getElementById('basicGrowthName').readOnly) : null,
   lastName: document.getElementById('lastName').value,
   pid: window._vildaCurrentPatientId || null,
 }));
 
+/* P-PRO-HISTORY (#1362): na koncie Free kopią nazwy jest pole karty „Obliczenia wzrostowe”
+   (basicGrowthName) i tylko ją obejmuje blokada tożsamości (vilda_pola_tozsamosci.js). Kartę
+   odsłaniamy przyciskiem, jak lekarz. */
+async function odslonKarteObliczen(page) {
+  const przycisk = page.locator('#toggleGrowthCalculations');
+  await expect(przycisk).toBeVisible({ timeout: 10000 });
+  if (!(await page.locator('#growthCalculationsForm').isVisible())) await przycisk.click();
+  await expect(page.locator('#basicGrowthName')).toBeVisible({ timeout: 10000 });
+}
+
 /* Karta zaawansowana jest za trybem profesjonalnym (#resultsModeToggle) — bez niego aplikacja
-   chowa ją przy każdym przeliczeniu. Włączamy tryb tak, jak robi to lekarz, i odsłaniamy kartę. */
+   chowa ją przy każdym przeliczeniu. Włączamy tryb tak, jak robi to lekarz, i odsłaniamy kartę.
+   Należy do PRO (w Free jej przycisk jest wyłączony); służy tu tylko kontroli pozytywnej podpowiedzi. */
 async function odslonKarteZaawansowana(page) {
   await page.evaluate(() => {
     const t = document.getElementById('resultsModeToggle');
@@ -117,11 +128,11 @@ test('zablokowane pole tożsamości nie otwiera podpowiedzi pacjenta; wolne pole
   expect(await klikBezPodpowiedzi(page, '#lastName'), 'po zapisie lista nie otwiera się ani na chwilę').toBe(0);
   expect(await klikBezPodpowiedzi(page, '#firstName')).toBe(0);
 
-  // Kopia nazwy w karcie zaawansowanej: po zapisie wstępnie wypełniona tym samym nazwiskiem —
+  // Kopia nazwy w karcie wzrastania: po zapisie wstępnie wypełniona tym samym nazwiskiem —
   // przed utwardzeniem była wolna i otwierała listę (przegląd 2026-09-15).
-  await odslonKarteZaawansowana(page);
-  expect((await stan(page)).advNameRo, 'nazwa w karcie zaawansowanej też z kartoteki').toBe(true);
-  expect(await klikBezPodpowiedzi(page, '#advName')).toBe(0);
+  await odslonKarteObliczen(page);
+  expect((await stan(page)).basicGrowthNameRo, 'nazwa w karcie wzrastania też z kartoteki').toBe(true);
+  expect(await klikBezPodpowiedzi(page, '#basicGrowthName')).toBe(0);
 
   // Kontrola pozytywna: po wyczyszczeniu pola są wolne i podpowiedź działa — także w karcie.
   await page.evaluate(() => window.clearAllData());

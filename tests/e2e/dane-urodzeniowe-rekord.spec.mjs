@@ -32,6 +32,12 @@ async function otworz(page, strona) {
   await page.waitForFunction(() => Boolean(window.vildaExport)
     && typeof window.vildaExport.collectUserData === 'function'
     && typeof window.applyLoadedData === 'function');
+  // P-PRO-HISTORY (#1362): bez znanego planu applyLoadedData odrzuca rekord. Bez konta plan
+  // rozstrzyga dopiero „Korzystaj bez logowania” (Free), jak w raport-wizyta-rata-t3.spec.mjs.
+  await page.waitForFunction(() => window.VildaAuthUI?.isBootReady?.());
+  const gosc = page.getByRole('button', { name: 'Korzystaj bez logowania', exact: true });
+  if (await gosc.isVisible()) await gosc.click();
+  await page.waitForFunction(() => window.VildaGrowthMode?.free());
 }
 
 test('index.html: zapis ze strony BEZ karty urodzeniowej nie kasuje danych z rekordu', async ({ page }) => {
