@@ -2,8 +2,10 @@
   // Never infer a day from the visit, the archive or another point of the same age.
   // P-TEMPO-GH-KOPIA: a treatment point without its own UID yields to one
   // manual row of the same full month and measurements, as in both GH bridges.
-  // A point with its own day still needs a row of that day.
-  function tempoMeasurements(payload) {
+  // A point with its own day still needs a row of that day. `copied`, when given,
+  // receives the chart keys of the points a manual row represents, so Historia
+  // does not show them again as a separate reading.
+  function tempoMeasurements(payload, copied) {
     if (!record(payload) || payload.growthHistoryReviewRequired || payload._visitTrashGroup ||
         payload._visitPatientIdentityOnly || payload._visitCorrection?.alternatives?.length ||
         payload.deletedAtISO) return [];
@@ -15,20 +17,26 @@
     const ids = new Set(gh.filter(p => p?.id != null).map(p => String(p.id)));
     const user = payload.user;
     const main = user && (user.height > 0 || user.weight > 0) ? MeasurementCurrentUid(payload) : null;
-    const result = [], sources = new Set(), manual = [];
+    const result = [], sources = new Set(), manual = [], copies = new Set();
     const near = (a,b) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= 0.11;
-    // Each manual row represents at most one treatment point. A point linked
-    // by UID keeps that row, as before; its bone age is not carried over.
-    function copy(row, ageMonths, height, weight) {
-      const uid = id({uid:row.measurementUid});
-      const index = manual.findIndex(m => uid ? m.uid === uid : m.ageMonths === ageMonths &&
-        (!row.dateISO || row.dateISO === m.dateISO) && near(height,m.height) &&
-        (weight == null || m.weight == null || near(weight,m.weight)));
-      if (index < 0) return false;
-      const [kept] = manual.splice(index,1);
-      if (!uid && !(kept.boneAgeYears > 0) && Number.isFinite(row.boneAge) && row.boneAge > 0)
-        kept.boneAgeYears = row.boneAge;
-      return true;
+    const size = value => Number.isFinite(value) && value > 0 ? value : null;
+    // The pairing does not depend on the order of points or rows. A row whose
+    // UID a treatment point carries belongs to that point. A point without a UID
+    // is a copy only when exactly one manual row matches it and no other point
+    // without a UID matches that row; otherwise both stay separate.
+    function pair() {
+      const carried = new Set(gh.filter(valid).map(p => id({uid:p.measurementUid})).filter(Boolean));
+      const options = new Map(), claims = new Map();
+      for (const p of gh) {
+        if (!valid(p) || id({uid:p.measurementUid})) continue;
+        const ageMonths = Bag(p.ageYears,p.ageMonths), height = size(p.height), weight = size(p.weight);
+        const found = manual.filter(m => !carried.has(m.uid) && m.ageMonths === ageMonths &&
+          (!p.dateISO || p.dateISO === m.dateISO) && near(height,m.height) &&
+          (weight == null || m.weight == null || near(weight,m.weight)));
+        options.set(p,found);
+        for (const m of found) claims.set(m,(claims.get(m) || 0) + 1);
+      }
+      for (const [p,found] of options) if (found.length === 1 && claims.get(found[0]) === 1) copies.add(p);
     }
     function add(row, isGh) {
       if (!valid(row)) return;
@@ -36,7 +44,8 @@
       const height = Number.isFinite(row.height) && row.height > 0 ? row.height : null;
       const weight = Number.isFinite(row.weight) && row.weight > 0 ? row.weight : null;
       if (ageMonths == null || ageMonths < 0 || (height == null && weight == null) || MeasurementDay(row.dateISO) === false) return;
-      if (isGh && copy(row,ageMonths,height,weight)) return;
+      // The manual row represents the copy unchanged, as in both GH bridges.
+      if (isGh && copies.has(row)) return;
       const ghId = isGh ? row.id : row.ghId;
       const source = isGh ? id({uid:row.measurementUid}) : id(row);
       if (source && (source === main || ((isGh || therapy(row)) && sources.has(source)))) return;
@@ -56,6 +65,12 @@
     // A mirrored GH point is represented by its authoritative treatment record.
     // Two manual observations remain separate even with identical measurements.
     for (const row of rows) if (therapy(row) && !ids.has(String(row.ghId))) add(row,false);
+    pair();
     for (const row of gh) add(row,true);
+    // The same key as the chart point of a treatment record in Historia.
+    const num = value => Number.isFinite(value) ? value : null;
+    const fixed = value => value == null ? '_' : value.toFixed(2);
+    if (copied instanceof Set) for (const p of copies)
+      copied.add(Bag(num(p.ageYears),num(p.ageMonths)) + '|' + fixed(size(p.height)) + '|' + fixed(size(p.weight)));
     return result;
   }

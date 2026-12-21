@@ -8,7 +8,8 @@ Czytelnym źródłem aktualnej funkcji `VildaGrowthHistory.tempoMeasurements`
 w `vilda_vault.js` jest `tools/tempo-gh-kopia-vault.fragment.txt`. Narzędzie
 `tools/tempo-gh-kopia-vault-delta.mjs` jest najbardziej zewnętrzną warstwą
 łańcucha: działa po warstwie przywracania sesji (baza `aef299c5…`), zastępuje
-wyłącznie fragment z `tools/tempo-vault-history.fragment.txt` i odtwarza
+fragment z `tools/tempo-vault-history.fragment.txt` oraz dwa wiersze osi czasu
+Historii (`MeasurementTimeline`, zapisane wprost w narzędziu) i odtwarza
 poprzedni obraz bajt w bajt. Starszego fragmentu nie edytuj: to zamrożony
 obraz historyczny, od którego zależą przesunięcia bajtów warstwy sesji.
 Plik sejfu odtwarzaj poleceniem

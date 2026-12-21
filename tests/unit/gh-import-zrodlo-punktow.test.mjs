@@ -176,6 +176,30 @@ describe('P-GH-ZRODLO — mostek punktów GH czyta wyłącznie pamięć modułu 
     expect(wierszeGh(env)).toEqual([{ id: 'fikc-dawny-2', h: '131.5', y: '10', m: '6' }]);
   });
 
+  // Kolejność punktów GH nie może zmieniać wyniku: wiersz z UID należy do punktu z tym UID, a dawny
+  // punkt ustępuje tylko jednoznacznie dopasowanemu wierszowi (jeden punkt ↔ jeden wiersz).
+  const Z_UID = { ...DAWNY, id: 'fikc-uid-2', measurementUid: 'm-review-fikc' };
+  const DAWNY_B = { ...DAWNY, id: 'fikc-dawny-2b' };
+  for (const [opis, punkty, reczne, oczekiwane] of [
+    ['punkt z UID wiersza i dawny punkt', [Z_UID, DAWNY], [{ 'data-measurement-uid': 'm-review-fikc' }], ['fikc-dawny-2']],
+    ['dwa dawne punkty i jeden wiersz', [DAWNY, DAWNY_B], [{ 'data-measurement-uid': 'm-review-fikc' }], ['fikc-dawny-2', 'fikc-dawny-2b']],
+    ['dawny punkt i dwa identyczne wiersze', [DAWNY], [{ 'data-measurement-uid': 'm-a' }, { 'data-measurement-uid': 'm-b' }], ['fikc-dawny-2']],
+    ['dwa punkty z UID tego samego wiersza', [Z_UID, { ...Z_UID, id: 'fikc-uid-2b' }], [{ 'data-measurement-uid': 'm-review-fikc' }], []],
+  ]) {
+    it(`kolejność punktów GH nie zmienia wierszy Analizy (${opis})`, async () => {
+      const wynik = [];
+      for (const lista of [punkty, [...punkty].reverse()]) {
+        const env = srodowisko();
+        for (const atrybuty of reczne) kopiaReczna(env, ['10', '6', '131.5', '26.5'], atrybuty);
+        const { o } = opcje(env, lista, []);
+        await env.win.VildaAdvancedGrowth.importTherapyPointsToAdvancedGrowth(o);
+        wynik.push(wierszeGh(env).map((r) => r.id).sort());
+        expect(env.advC.children).toHaveLength(reczne.length + oczekiwane.length);
+      }
+      expect(wynik).toEqual([oczekiwane, oczekiwane]);
+    });
+  }
+
   it('pusta pamięć modułu: brak wierszy GH i pusta lista, nawet gdy kopia w IndexedDB zawiera punkty', async () => {
     const env = srodowisko({ patientScopedStorageType: () => 'local' });
     const { o, slad } = opcje(env, [], [PUNKT_KOPII]);

@@ -87,10 +87,19 @@ describe('P-TEMPO-GH-KOPIA • granice reguły w sejfie', () => {
     expect(uidy(ala([row('m-pierwszy')], [point('a', {measurementUid:'m-pierwszy'})]))).toEqual(['m-pierwszy']);
   });
 
-  it('jeden wiersz historii odpowiada najwyżej jednemu punktowi GH', () => {
-    expect(uidy(ala([row('m-1')], [point('a'), point('b')]))).toEqual(['m-1', 'gh-b']);
+  it('niejednoznaczne dopasowanie nie łączy niczego: dwa punkty do jednego wiersza albo punkt do dwóch wierszy', () => {
+    expect(uidy(ala([row('m-1')], [point('a'), point('b')]))).toEqual(['m-1', 'gh-a', 'gh-b']);
+    expect(uidy(ala([row('m-1'), row('m-2')], [point('a')]))).toEqual(['m-1', 'm-2', 'gh-a']);
+    expect(uidy(ala([row('m-1'), row('m-2')], [point('a'), point('b')]))).toEqual(['m-1', 'm-2', 'gh-a', 'gh-b']);
+    // Dwa różne miesiące to dwa jednoznaczne dopasowania.
+    expect(uidy(ala([row('m-1'), row('m-2', {ageMonths:132, height:134.8, weight:28})],
+      [point('a'), gh('b', 'continue', 11, 0, 28, 134.8)]))).toEqual(['m-1', 'm-2']);
+  });
+
+  it('wiersz, którego UID nosi punkt GH, należy do tego punktu; dawny punkt go nie zastępuje', () => {
     expect(uidy(ala([row('m-1')], [point('a', {measurementUid:'m-1'}), point('b')]))).toEqual(['m-1', 'gh-b']);
-    expect(uidy(ala([row('m-1'), row('m-2')], [point('a'), point('b')]))).toEqual(['m-1', 'm-2']);
+    // Także gdy wymiary punktu z UID różnią się od wiersza (wiersz poprawiono po zapisie punktu).
+    expect(uidy(ala([row('m-1')], [point('a', {measurementUid:'m-1', height:131.9}), point('b')]))).toEqual(['m-1', 'gh-b']);
   });
 
   it('usunięty, unieważniony albo cudzy wiersz nie zastępuje punktu GH', () => {
@@ -106,12 +115,33 @@ describe('P-TEMPO-GH-KOPIA • granice reguły w sejfie', () => {
     expect(tempoMeasurements(ala([lustro], [point('a')])).map(p => [p.uid, p.ghId])).toEqual([['gh-a', 'a']]);
   });
 
-  it('wiek kostny dawnego punktu przechodzi na wiersz, który go nie ma; wiersz z własnym go zachowuje', () => {
+  it('wiersz historii zostaje bez zmian: nie przejmuje wieku kostnego punktu GH, jak w obu mostkach', () => {
     const bone = list => tempoMeasurements(ala(list, [point('a', {boneAge:9.5})])).map(p => [p.uid, p.boneAgeYears ?? null]);
-    expect(bone([row('m-1')])).toEqual([['m-1', 9.5]]);
+    expect(bone([row('m-1')])).toEqual([['m-1', null]]);
     expect(bone([row('m-1', {boneAgeYears:10})])).toEqual([['m-1', 10]]);
-    const linked = tempoMeasurements(ala([row('m-1')], [point('a', {boneAge:9.5, measurementUid:'m-1'})]));
-    expect(linked.map(p => [p.uid, p.boneAgeYears ?? null])).toEqual([['m-1', null]]);
+    // Punkt, który nie jest kopią, zachowuje swój wiek kostny.
+    expect(bone([row('m-1', {height:131.7})])).toEqual([['m-1', null], ['gh-a', 9.5]]);
+  });
+
+  it('dwa punkty z UID tego samego wiersza są reprezentowane przez ten wiersz', () => {
+    expect(uidy(ala([row('m-1')], [point('a', {measurementUid:'m-1'}), point('b', {measurementUid:'m-1'})]))).toEqual(['m-1']);
+  });
+
+  it.each([
+    ['punkt z UID i dawny punkt', [point('uid', {measurementUid:'m-1', boneAge:8}), point('dawny', {boneAge:9.5})]],
+    ['dwa dawne punkty z różnym wiekiem kostnym', [point('a', {boneAge:9.5}), point('b', {boneAge:8})]],
+    ['dawny punkt i punkt z innego miesiąca', [point('a', {boneAge:9.5}), gh('b', 'continue', 11, 0, 28, 134.8)]],
+  ])('kolejność punktów GH i wierszy nie zmienia wyniku ani wieku kostnego: %s', (_, points) => {
+    const rows = [row('m-1'), row('m-0', {ageMonths:120, height:128, weight:25}), row('m-2', {ageMonths:132, height:134.8, weight:28})];
+    const widok = (r, p) => {
+      const payload = ala(r, p);
+      const punkty = tempoMeasurements(payload).map(x => [x.ageMonths, x.uid, x.ghId ?? null, x.boneAgeYears ?? null]).sort((x, y) =>
+        x[0] - y[0] || String(x[1]).localeCompare(String(y[1])));
+      return {punkty, tempo:karta(payload)?.cmPerYear ?? null};
+    };
+    const wzor = widok(rows, points);
+    for (const [r, p] of [[rows, [...points].reverse()], [[...rows].reverse(), points], [[...rows].reverse(), [...points].reverse()]])
+      expect(widok(r, p)).toEqual(wzor);
   });
 
   it('nie zmienia wyniku dla pomiaru bieżącej wizyty z jej UID', () => {
@@ -133,5 +163,27 @@ describe('P-TEMPO-GH-KOPIA • Historia po zapisie w sejfie', () => {
     expect(obs.map(e => e.ageMonths)).toEqual([138, 132, 126, 120]);
     expect(obs.some(e => /^gh-/.test(e.uid ?? ''))).toBe(false);
     expect(obs.slice(0, 3).every(e => Number.isFinite(e.growthVelocity))).toBe(true);
+  });
+
+  // Kopia w granicach 0,11 cm i 0,11 kg, ale o innym zapisie wymiarów niż wiersz, ma w Historii inny punkt
+  // wykresu niż wiersz. Nie może wrócić jako osobny wpis tylko do odczytu, bez tempa i z wiekiem kostnym punktu.
+  it.each([
+    ['wiersz bez masy', {height:131.5, weight:undefined}, {}],
+    ['wzrost różni się o 0,05 cm', {}, {height:131.55}],
+  ])('bliska kopia (%s) to w Historii tylko wiersz historii, z tempem', async (_, wiersz, punkt) => {
+    const d = await urzadzenie({krypto:false});
+    const rows = kopie(p => ({uid:'m-visit-fikc-' + p.id}));
+    Object.assign(rows[1], wiersz);
+    if (wiersz.weight === undefined && 'weight' in wiersz) delete rows[1].weight;
+    const points = GH.map(p => p.id === 'fikc-2' ? {...p, boneAge:8, ...punkt} : p);
+    const {patientId} = await d.v.savePatient(ala(rows, points), {dedup:false});
+    d.win.VildaGrowthMode = mode('pro');
+    loadBrowserScript('vilda_tempo_wzrastania.js', d.win);
+    const obs = (await d.v.listPatientTimelineEvents(patientId)).filter(e => e.type === 'measurement');
+    expect(obs.map(e => e.ageMonths)).toEqual([138, 132, 126, 120]);
+    const w126 = obs.find(e => e.ageMonths === 126);
+    expect(w126).toMatchObject({uid:'m-visit-fikc-fikc-2', height:131.5, boneAgeYears:null});
+    expect(w126.rowRef).toBeTruthy();
+    expect(Number.isFinite(w126.growthVelocity)).toBe(true);
   });
 });

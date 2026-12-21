@@ -15659,12 +15659,39 @@ regułę co oba mostki:
 - punkt z własnym dniem pasuje tylko do wiersza z tego samego dnia;
 - punkt z identyfikatorem pasuje tylko do wiersza o tym identyfikatorze,
   jak dotąd;
-- jeden wiersz odpowiada najwyżej jednemu punktowi terapii; usunięty,
-  unieważniony albo cudzy wiersz nie zastępuje punktu;
-- zostaje wiersz historii z jego identyfikatorem, dniem i wymiarami. Gdy
-  wiersz nie ma wieku kostnego, przejmuje wiek kostny z dawnego punktu,
-  żeby kontekst normy tempa w Karcie pozostał taki sam jak w Historii.
-  Wiek kostny wiersza nigdy nie jest nadpisywany.
+- wiersz, którego identyfikator nosi któryś punkt terapii, należy do tego
+  punktu i nie zastępuje żadnego punktu bez identyfikatora;
+- punkt bez identyfikatora jest kopią wiersza tylko przy jednoznacznym
+  dopasowaniu w obie strony: pasuje do dokładnie jednego wolnego wiersza
+  i żaden inny punkt bez identyfikatora nie pasuje do tego wiersza.
+  W każdym innym razie punkt i wiersz zostają osobnymi pomiarami, a reguła
+  remisu z P-TEMPO-DATY nie wybiera między nimi;
+- usunięty, unieważniony albo cudzy wiersz nie zastępuje punktu;
+- zostaje wiersz historii bez zmian, z jego identyfikatorem, dniem,
+  wymiarami i wiekiem kostnym. Wiersz nie przejmuje wieku kostnego punktu
+  terapii, tak jak w obu mostkach. Analiza i Karta liczą więc normę tempa
+  z tych samych danych. Wiek kostny zapisany tylko w dawnym punkcie, który
+  jest kopią wiersza, pozostaje w module GH, ale nie wchodzi do normy tempa
+  w Analizie ani w Karcie;
+- w Historii punkt wykresu takiej kopii nie wraca jako osobny wpis tylko do
+  odczytu, także wtedy, gdy jej wymiary różnią się od wiersza w granicach
+  tolerancji albo jedna strona nie ma masy.
+
+**Kolejność punktów (21.12.2026).** Przegląd zewnętrzny wykazał, że pierwsza
+wersja dopasowywała punkty do wierszy w kolejności zapisu. Zamiana kolejności
+dwóch punktów z tego samego miesiąca (punktu z identyfikatorem wiersza
+i dawnego punktu o tych samych wymiarach) dawała raz 6,5 cm/rok, a raz brak
+wyniku, i zmieniała, czy wiersz przejmował wiek kostny 9,5 roku. Ta sama wada
+była w obu mostkach. Niezależna weryfikacja (losowe permutacje punktów
+i wierszy w sejfie i w obu mostkach, test w przeglądarce obu kolejności
+z zapisem wizyty i odświeżeniem strony) wykazała też, że sejf przenosił wiek
+kostny na wiersz, a mostki nie, oraz że bliska kopia wracała w Historii jako
+osobny wpis. Obie rzeczy poprawiono. Obecnie sejf (`tempoMeasurements`), Gabinet
+(`ghCopyPoints` w `vilda_advanced_growth.js`) i DocPro (`therapyCopyPoints`
+w `gh_therapy_monitor.js`) wyznaczają kopie jednym zbiorem reguł powyżej,
+niezależnie od kolejności punktów i wierszy. W tym przypadku dawny punkt
+zostaje osobnym pomiarem w obu kolejnościach: tempa w tym miesiącu nie da
+się wtedy wybrać jednoznacznie, a wiek kostny 9,5 roku zostaje przy punkcie.
 
 Lustra punktów GH w historii (`ghSync`, `ghId`) nadal ustępują punktom
 terapii, jak dotąd. Wzory, okna, progi i reguła remisu silnika tempa są bez
@@ -15676,20 +15703,32 @@ wizyt PRO ma jeden pomiar na miesiąc i „ostatni pomiar” z 10 l. 10 mies.
 **Poza zakresem.** Dawny punkt terapii o wymiarach bieżącej wizyty nadal
 trafia do listy obserwacji sejfu, chociaż oba mostki go chowają. Nie zmienia
 to tempa w Karcie, bo silnik pomija parę z zerowym odstępem. W Historii
-i w porównaniu wizyt może dawać dodatkowy wiersz. Wymaga osobnej decyzji.
+i w porównaniu wizyt może dawać dodatkowy wiersz. W miesiącu bieżącej wizyty
+mostki i sejf mogą też różnie ocenić inny punkt z tego miesiąca, bo mostki
+najpierw chowają punkt równy bieżącemu pomiarowi. Wymaga osobnej decyzji.
+Bez zmian, tak jak przed tą regułą, zostają też: wiek kostny w wierszu
+Historii, który wykres scala z punktu GH o identycznych wymiarach
+(przy dwóch takich punktach z różnym wiekiem kostnym wybór zależy od
+kolejności), oraz dwa punkty GH z tym samym identyfikatorem wiersza, którego
+nie ma w historii (sejf bierze pierwszy z nich).
 
 **Testy.** `tests/unit/gh-import-zrodlo-punktow.test.mjs` (kopia
 z identyfikatorem przeglądu, kopią archiwalną i dniem; kontrola innego
 wzrostu i odmiennego identyfikatora). `tests/unit/tempo-gh-kopia-sejf.test.mjs`
 (prawdziwe `tempoMeasurements` i silnik tempa: wynik Karty, Historia po
-zapisie w sejfie, granice reguły, jeden do jednego, wiek kostny).
+zapisie w sejfie z bliską kopią, granice reguły, jednoznaczność dopasowania,
+wiek kostny, obie kolejności).
 `tests/unit/tempo-gh-kopia-vault-boundary.test.mjs` (warstwa sejfu odtwarza
 poprzedni obraz bajt w bajt). `tests/unit/home-visit-comparison-clinical.test.mjs`
 (porównanie wizyt PRO). `tests/e2e/tempo-gh-dawny-punkt-kopia.spec.mjs`
 (Analiza: kopie archiwalne i przegląd „Sprawdź pomiary” z odpowiedzią
 „To jeden pomiar”; Karta pacjenta i Historia: kopie archiwalne i wiersze
-bez identyfikatora). Wszystkie przypadki reguły są czerwone na kodzie sprzed
-zmiany.
+bez identyfikatora). `tests/e2e/tempo-gh-kolejnosc-punktow.spec.mjs` (obie
+kolejności punktów w Karcie, Historii, Analizie i porównaniu wizyt PRO, także
+po zapisie wizyty i po odświeżeniu strony). `tests/unit/gh-docpro-kopie-punktow.test.mjs`
+(mostek DocPro) oraz przypadki obu kolejności w testach sejfu i Gabinetu.
+Wszystkie przypadki reguły są czerwone na kodzie sprzed zmiany, a przypadki
+kolejności także na pierwszej wersji z 21.12.2026.
 
 ### P-TEMPO-6 — kafelek „Tempo wzrastania" w warstwie GH Karty pacjenta przy odstępie < 6 mies. (SW 1.0.956, 2026-09-15, zgłoszenie właściciela)
 
