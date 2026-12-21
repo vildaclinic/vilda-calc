@@ -227,6 +227,11 @@ describe('Szybki wybór pomiaru na karcie PRO', () => {
     foreign.payload.visit.patientId = foreign.patientId = 'B';
     rows.push(foreign, {...previous, rev: 0, snapshotId: 'old'});
     expect(select().measurements.map(item => item.uid)).toEqual(['m-visit-previous', 'observation']);
+    // P-TEMPO-GH-KOPIA: dawny punkt GH bez dnia i UID nie dubluje wiersza historii.
+    const copy = chart([{uid: 'm-review-x', ageMonths: 130, height: 143, weight: 37}]);
+    copy.current.payload.ghTherapyPoints = [{id: 'tx', type: 'continue', ageYears: 10, ageMonths: 10, height: 143, weight: 37}];
+    expect(copy.select().measurements.map(item => item.uid)).toEqual(['m-visit-previous', 'm-review-x']);
+    expect(copy.select().latestMeasurement?.uid).toBe('m-review-x');
     const onlyWeight = select('latest'), result = compare(onlyWeight);
     expect(onlyWeight.elapsedDays).toBe(91);
     expect(result.rows.map(row => row.key)).toEqual(['weight']);

@@ -270,6 +270,9 @@ v.VildaGrowthHistory = (() => {
   }
   // PRO. The original points, before the chart collapses equal coordinates.
   // Never infer a day from the visit, the archive or another point of the same age.
+  // P-TEMPO-GH-KOPIA: a treatment point without its own UID yields to one
+  // manual row of the same full month and measurements, as in both GH bridges.
+  // A point with its own day still needs a row of that day.
   function tempoMeasurements(payload) {
     if (!record(payload) || payload.growthHistoryReviewRequired || payload._visitTrashGroup ||
         payload._visitPatientIdentityOnly || payload._visitCorrection?.alternatives?.length ||
@@ -282,13 +285,28 @@ v.VildaGrowthHistory = (() => {
     const ids = new Set(gh.filter(p => p?.id != null).map(p => String(p.id)));
     const user = payload.user;
     const main = user && (user.height > 0 || user.weight > 0) ? MeasurementCurrentUid(payload) : null;
-    const result = [], sources = new Set();
+    const result = [], sources = new Set(), manual = [];
+    const near = (a,b) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= 0.11;
+    // Each manual row represents at most one treatment point. A point linked
+    // by UID keeps that row, as before; its bone age is not carried over.
+    function copy(row, ageMonths, height, weight) {
+      const uid = id({uid:row.measurementUid});
+      const index = manual.findIndex(m => uid ? m.uid === uid : m.ageMonths === ageMonths &&
+        (!row.dateISO || row.dateISO === m.dateISO) && near(height,m.height) &&
+        (weight == null || m.weight == null || near(weight,m.weight)));
+      if (index < 0) return false;
+      const [kept] = manual.splice(index,1);
+      if (!uid && !(kept.boneAgeYears > 0) && Number.isFinite(row.boneAge) && row.boneAge > 0)
+        kept.boneAgeYears = row.boneAge;
+      return true;
+    }
     function add(row, isGh) {
       if (!valid(row)) return;
       const ageMonths = isGh ? Bag(row.ageYears,row.ageMonths) : tn(row);
       const height = Number.isFinite(row.height) && row.height > 0 ? row.height : null;
       const weight = Number.isFinite(row.weight) && row.weight > 0 ? row.weight : null;
       if (ageMonths == null || ageMonths < 0 || (height == null && weight == null) || MeasurementDay(row.dateISO) === false) return;
+      if (isGh && copy(row,ageMonths,height,weight)) return;
       const ghId = isGh ? row.id : row.ghId;
       const source = isGh ? id({uid:row.measurementUid}) : id(row);
       if (source && (source === main || ((isGh || therapy(row)) && sources.has(source)))) return;
@@ -302,6 +320,7 @@ v.VildaGrowthHistory = (() => {
       if (Number.isFinite(bone) && bone > 0) point.boneAgeYears = bone;
       result.push(point);
       if (source) sources.add(source);
+      if (!isGh && !therapy(row)) manual.push(point);
     }
     for (const row of rows) if (!therapy(row)) add(row,false);
     // A mirrored GH point is represented by its authoritative treatment record.

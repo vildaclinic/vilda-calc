@@ -15642,15 +15642,54 @@ GH 6,6 cm/rok (131,5 → 134,8 cm w 6 miesięcy). Po zmianie: PRO
 i podsumowaniu, monitor GH bez zmian. Każdy miesiąc wieku występuje
 w historii raz.
 
-**Ograniczenie.** Karta pacjenta liczy tempo z historii w sejfie
-(`VildaGrowthHistory.tempoMeasurements`) i nadal może nie podać wyniku przy
-takich kopiach. Wymaga to osobnej zmiany warstwy sejfu.
+**Sejf: Karta pacjenta, Historia i porównanie wizyt PRO (21.12.2026).**
+Te trzy widoki nie czytają Analizy, tylko listy obserwacji z sejfu
+(`VildaGrowthHistory.tempoMeasurements`). Do tej pory dodawała ona każdy
+punkt terapii bez identyfikatora obok jego ręcznej kopii, więc Karta
+pacjenta nie pokazywała kafelków „Tempo wzrastania” i „SDS tempa”, Historia
+miała dwa wiersze w jednym miesiącu wieku (jeden tylko do odczytu, bez tempa),
+a porównanie wizyt PRO dwa identyczne pomiary do wyboru i żadnego
+„ostatniego pomiaru”. Nowa warstwa sejfu (`tools/tempo-gh-kopia-vault-delta.mjs`,
+czytelny kod w `tools/tempo-gh-kopia-vault.fragment.txt`) stosuje tę samą
+regułę co oba mostki:
+- punkt terapii bez identyfikatora ustępuje jednemu ręcznemu wierszowi
+  historii z tego samego pełnego miesiąca wieku, o wzroście w granicach
+  0,11 cm i masie w granicach 0,11 kg (masę porównuje się tylko, gdy mają ją
+  oba wpisy);
+- punkt z własnym dniem pasuje tylko do wiersza z tego samego dnia;
+- punkt z identyfikatorem pasuje tylko do wiersza o tym identyfikatorze,
+  jak dotąd;
+- jeden wiersz odpowiada najwyżej jednemu punktowi terapii; usunięty,
+  unieważniony albo cudzy wiersz nie zastępuje punktu;
+- zostaje wiersz historii z jego identyfikatorem, dniem i wymiarami. Gdy
+  wiersz nie ma wieku kostnego, przejmuje wiek kostny z dawnego punktu,
+  żeby kontekst normy tempa w Karcie pozostał taki sam jak w Historii.
+  Wiek kostny wiersza nigdy nie jest nadpisywany.
+
+Lustra punktów GH w historii (`ghSync`, `ghId`) nadal ustępują punktom
+terapii, jak dotąd. Wzory, okna, progi i reguła remisu silnika tempa są bez
+zmian. W przypadku fikcyjnym Karta pokazuje „Tempo wzrastania 6,5 cm/rok,
+z 12 mies. · wg wieku” i kafelek „SDS tempa”, Historia ma jeden wiersz
+na miesiąc wieku z tempem przy każdym wierszu poza pierwszym, a porównanie
+wizyt PRO ma jeden pomiar na miesiąc i „ostatni pomiar” z 10 l. 10 mies.
+
+**Poza zakresem.** Dawny punkt terapii o wymiarach bieżącej wizyty nadal
+trafia do listy obserwacji sejfu, chociaż oba mostki go chowają. Nie zmienia
+to tempa w Karcie, bo silnik pomija parę z zerowym odstępem. W Historii
+i w porównaniu wizyt może dawać dodatkowy wiersz. Wymaga osobnej decyzji.
 
 **Testy.** `tests/unit/gh-import-zrodlo-punktow.test.mjs` (kopia
 z identyfikatorem przeglądu, kopią archiwalną i dniem; kontrola innego
-wzrostu i odmiennego identyfikatora). `tests/e2e/tempo-gh-dawny-punkt-kopia.spec.mjs`
-(kopie archiwalne oraz przegląd „Sprawdź pomiary” z odpowiedzią „To jeden
-pomiar”). Oba czerwone na kodzie sprzed zmiany.
+wzrostu i odmiennego identyfikatora). `tests/unit/tempo-gh-kopia-sejf.test.mjs`
+(prawdziwe `tempoMeasurements` i silnik tempa: wynik Karty, Historia po
+zapisie w sejfie, granice reguły, jeden do jednego, wiek kostny).
+`tests/unit/tempo-gh-kopia-vault-boundary.test.mjs` (warstwa sejfu odtwarza
+poprzedni obraz bajt w bajt). `tests/unit/home-visit-comparison-clinical.test.mjs`
+(porównanie wizyt PRO). `tests/e2e/tempo-gh-dawny-punkt-kopia.spec.mjs`
+(Analiza: kopie archiwalne i przegląd „Sprawdź pomiary” z odpowiedzią
+„To jeden pomiar”; Karta pacjenta i Historia: kopie archiwalne i wiersze
+bez identyfikatora). Wszystkie przypadki reguły są czerwone na kodzie sprzed
+zmiany.
 
 ### P-TEMPO-6 — kafelek „Tempo wzrastania" w warstwie GH Karty pacjenta przy odstępie < 6 mies. (SW 1.0.956, 2026-09-15, zgłoszenie właściciela)
 

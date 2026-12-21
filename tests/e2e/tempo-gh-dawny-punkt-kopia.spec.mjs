@@ -122,3 +122,56 @@ test('po przeglądzie „Sprawdź pomiary” z odpowiedzią „To jeden pomiar�
   expect(s.wiersze.map(r => [r.wiek, r.gh])).toEqual([[114, false], [120, false], [126, false], [132, false]]);
   sprawdzTempo(s);
 });
+
+// Karta pacjenta, Historia i porównanie wizyt PRO czytają pomiary z sejfu (VildaGrowthHistory.tempoMeasurements),
+// nie z Analizy. Ta sama reguła P-TEMPO-GH-KOPIA obowiązuje tam od warstwy tools/tempo-gh-kopia-vault-delta.mjs.
+const kafelki = frame => frame.evaluate(() => {
+  const pane = [...document.querySelectorAll('.vilda-patient-tab-content')]
+    .find(x => !x.classList.contains('vilda-patient-tab-content--hidden'));
+  const tekst = e => ((e && e.textContent) || '').replace(/\s+/g, ' ').trim();
+  return [...pane.querySelectorAll('.vilda-patient-stat')].map(t => {
+    const etykieta = t.querySelector(':scope > .vilda-patient-stat-label');
+    const wartosc = t.querySelector(':scope > .vilda-patient-stat-value');
+    return { tekst: tekst(t), etykieta: tekst(etykieta), wartosc: tekst(wartosc),
+      podpisy: [...t.children].filter(d => d !== etykieta && d !== wartosc).map(tekst) };
+  });
+});
+
+const sejf = (frame, id) => frame.evaluate(async pid => {
+  const payload = (await window.VildaVault.getPatient(pid)).snapshots[0].payload;
+  return {
+    punkty: window.VildaGrowthHistory.tempoMeasurements(payload).map(p => [p.ageMonths, p.uid]),
+    historia: (await window.VildaVault.listPatientTimelineEvents(pid)).filter(e => e.type === 'measurement')
+      .map(e => [e.ageMonths, e.uid ?? null, e.growthVelocity ?? null]),
+  };
+}, id);
+
+async function sprawdzKarte(frame, id, uid) {
+  await openPatientOverview(frame, id);
+  await expect(frame.locator('.vhome-native-patient-card')).toHaveAttribute('data-home-patient-id', id);
+  // Bez poprawki kafelków tempa i SDS tempa nie ma wcale, więc nie czekamy na .vhv-tile.
+  await expect(frame.locator('.vilda-patient-tab-content:not(.vilda-patient-tab-content--hidden) .vilda-patient-stat').first()).toBeVisible();
+  await expect.poll(async () => (await kafelki(frame)).find(t => t.etykieta === 'Tempo wzrastania')?.wartosc ?? null,
+    { timeout: 30_000 }).toBe('6,5 cm/rok');
+  const tiles = await kafelki(frame);
+  expect(tiles.find(t => t.etykieta === 'Tempo wzrastania').podpisy).toEqual(['z 12 mies. · wg wieku']);
+  expect(tiles.some(t => t.etykieta === 'SDS tempa')).toBe(true);
+  const s = await sejf(frame, id);
+  expect(s.punkty).toEqual(GH.map(p => [ageM(p), uid(p)]));
+  // Historia: jedna obserwacja na miesiąc wieku, bez kopii punktu GH i z tempem przy każdym wierszu poza pierwszym.
+  expect(s.historia.map(r => r[0])).toEqual([138, 132, 126, 120]);
+  expect(s.historia.some(r => /^gh-/.test(r[1] ?? ''))).toBe(false);
+  expect(s.historia.slice(0, 3).every(r => Number.isFinite(r[2]))).toBe(true);
+}
+
+test('Karta pacjenta liczy tempo obok dawnych punktów GH i kopii archiwalnych z UID', async ({ page }) => {
+  const frame = await createFictionalAccount(page);
+  const id = await zapisz(frame, ala({ rows: kopie(p => ({ uid: 'm-visit-fikc-' + p.id })) }));
+  await sprawdzKarte(frame, id, p => 'm-visit-fikc-' + p.id);
+});
+
+test('Karta pacjenta liczy tempo obok dawnych punktów GH i ręcznych wierszy bez UID', async ({ page }) => {
+  const frame = await createFictionalAccount(page);
+  const id = await zapisz(frame, ala({ rows: kopie() }));
+  await sprawdzKarte(frame, id, () => null);
+});
