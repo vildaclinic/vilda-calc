@@ -180,9 +180,10 @@ export async function createFictionalAccount(page, { shell = false, waitForAccou
     const account = await window.VildaVault.createUser(password, {
       label: 'Fikcyjny sejf testu panelu siatek', iterations: 10000,
     });
-    // Konto PRO ma plan od pierwszej chwili po rejestracji. Bez tego dokument
-    // rejestracji na moment otwiera formularz Free, a jego szkic po przeładowaniu
-    // blokuje sesję wzrastania PRO (P-PRO-HISTORY, #1362).
+    // Konto PRO ma plan od pierwszej chwili po rejestracji: unikamy zmiany planu
+    // w otwartym dokumencie (inaczej dokument rejestracji na moment otwiera formularz
+    // Free). Skutek takiej zmiany (od #1362 szkic z innego planu blokuje po
+    // przeładowaniu sesję wzrastania PRO) czeka na decyzję właściciela.
     if (pro) {
       const access = window.useFictionalPlan(window.VildaProAccess);
       access.setPlan('pro', '2099-12-31T23:59:59.000Z');

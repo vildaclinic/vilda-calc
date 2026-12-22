@@ -2,11 +2,14 @@ import { expect } from '@playwright/test';
 
 // P-PRO-HISTORY (#1362): Steroidy, HOMA-IR i Cukrzyca czytają szkic wizyty konta
 // PRO tylko przy rozstrzygniętym planie, a ponownie dopiero przy zdarzeniu sesji
-// (vilda:auth-boot-settled, vilda:session-changed, focus, pokazanie panelu).
-// Prawdziwy podpisany token PRO nowy dokument sprawdza sam, zaraz po otwarciu
-// sejfu i wczytaniu vilda_pro_access.js. Fikcyjny plan zapisany w profilu
-// potwierdzamy w tej samej chwili: w nowym dokumencie wskazanego panelu, przy
-// vilda:auth-boot-settled albo zaraz po późniejszym wczytaniu modułu planu.
+// (vilda:auth-boot-settled, vilda:session-changed, pageshow, focus, pokazanie panelu).
+// Prawdziwy podpisany token PRO nowy dokument weryfikuje asynchronicznie, już po
+// vilda:auth-boot-settled. Steroidy i HOMA-IR nie słuchają vilda:growth-mode-changed,
+// więc przy prawdziwym tokenie wizytę wczytują dopiero przy pageshow albo focus.
+// Ten pomocnik potwierdza fikcyjny plan zapisany w profilu wcześniej, synchronicznie:
+// w fazie przechwytywania vilda:auth-boot-settled (przed obsługą zdarzenia w panelu)
+// w nowym dokumencie wskazanego panelu albo zaraz po późniejszym wczytaniu modułu
+// planu. Ścieżki z planem rozstrzygniętym po vilda:auth-boot-settled nie sprawdza.
 // Wymaga fixturePreferences z planem PRO.
 const zarejestrowane = new WeakSet();
 

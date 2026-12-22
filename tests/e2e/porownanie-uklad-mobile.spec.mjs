@@ -53,8 +53,8 @@ async function pierwszaWizytaIWczytanie(page, pierwszy, { pro = false } = {}) {
   });
   if (pro) {
     // Konto PRO na dotychczasowej stronie Start: dokument bez włączonego nowego Gabinetu, jak
-    // w home-workspace-puberty. Plan PRO od rejestracji, bo od #1362 (P-PRO-HISTORY) zmiana planu
-    // w trakcie wizyty blokuje sesję wzrastania („growth-plan-changed”), a siatka wtedy nie powstaje.
+    // w home-workspace-puberty. Plan PRO od rejestracji: unikamy zmiany planu w otwartym dokumencie;
+    // jej skutek (od #1362 „growth-plan-changed” i brak siatki) czeka na decyzję właściciela.
     await page.addInitScript(() => {
       Object.defineProperty(window, '__VILDA_HOME_WORKSPACE_PREVIEW__', { value: false });
       Object.defineProperty(window, '__VILDA_HOME_GABINET_PREVIEW__', { value: false });

@@ -4,7 +4,9 @@ import { prepareGabinet as prepare, choosePatient } from '../support/gabinet-pat
 // P-TEMPO-WIEK-KOSTNY (zlecenie właściciela 2026-12-01). Ocena tempa wzrastania PRO
 // zależy od wieku kostnego wizyty. Zmiana wieku kostnego przelicza ją od razu, także w edycji
 // zapisanej wizyty z odtworzoną historią wzrastania, a „Zakończ wizytę” zapisuje ocenę zgodną
-// z wpisanym wiekiem kostnym. Wyłącznie fikcyjny sejf i prawdziwe przyciski Gabinetu.
+// z wpisanym wiekiem kostnym. Scenariusze tego pliku dotyczą edycji zapisanej wizyty (jak tabela
+// P-TEMPO-WIEK-KOSTNY w ALGORITHMS.md); nowej wizyty z bieżącym wzrostem tu nie sprawdzamy.
+// Wyłącznie fikcyjny sejf i prawdziwe przyciski Gabinetu.
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', actionTimeout: 15_000 });
 test.setTimeout(240_000);
 

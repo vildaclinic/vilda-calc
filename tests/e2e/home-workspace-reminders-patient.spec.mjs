@@ -457,9 +457,9 @@ test('selected patient: late history, PRO revocation and lock dispose old patien
   await expect(page.locator(OUTCOME)).toHaveCount(0); await expect(dialog).toHaveCount(0); await expect(card).toBeHidden();
   await frame.evaluate(() => window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z'));
   await expect(frame.locator('#vhomeGabinetStart [data-entry="office"]')).toBeVisible();
-  // Szkic dokumentu, w którym zmienił się plan, pozostaje odizolowany także po powrocie
-  // do PRO („Szkic pochodzi z innego planu. Otwórz ponownie w poprzednim planie…”,
-  // P-PRO-HISTORY, #1362). Lekarz otwiera więc aplikację ponownie, już w PRO.
+  // Unikamy dalszej pracy w dokumencie, w którym zmienił się plan: od #1362 jego szkic pozostaje
+  // odizolowany także po powrocie do PRO („Szkic pochodzi z innego planu…”), a skutek takiej zmiany
+  // czeka na decyzję właściciela. Lekarz otwiera więc aplikację ponownie, już w PRO.
   await page.reload({ waitUntil: 'load' });
   frame = await shellFrame(page); card = frame.locator(CARD);
   await useSavedFixturePlan(frame); await settled(frame);

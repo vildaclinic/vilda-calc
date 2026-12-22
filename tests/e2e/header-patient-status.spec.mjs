@@ -26,8 +26,10 @@ async function emptySyntheticAccount(page, shell) {
   return owner;
 }
 
-// #1362 (P-PRO-HISTORY): konto podstawowe ma własną historię pomiarów
-// w growthBasic, a advanced.data.measurements należy wyłącznie do PRO.
+// Test dotyczy statusu w nagłówku, więc konto podstawowe dostaje rekord z historią pomiarów
+// w formacie Free (growthBasic, #1362). Konto Free z rekordem zapisanym w PRO
+// (advanced.data.measurements) czeka na decyzję właściciela; ten przypadek obejmuje
+// same-patient-reload-guard.spec.mjs.
 function basicPatient() {
   const patient = fictionalPatient();
   const { measurements, ...data } = patient.advanced.data;

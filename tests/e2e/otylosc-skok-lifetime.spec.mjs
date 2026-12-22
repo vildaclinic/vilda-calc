@@ -102,9 +102,10 @@ async function setup(page, { ended = false, deleted = false } = {}) {
     const created = await window.VildaVault.createUser(password, {
       label: 'Fikcyjny test zakresu skoku otyłości', iterations: 10000, deferServerContact: true,
     });
-    // P-PRO-HISTORY (#1362): plan PRO od pierwszej chwili po rejestracji. Inaczej dokument rejestracji
-    // na moment otwiera formularz Free, a jego szkic po przeładowaniu blokuje sesję wzrastania PRO
-    // i wczytanie pacjenta jest odrzucane (wzorzec wejdzZPro w otylosc-monitor-siatka.mjs).
+    // Plan PRO od pierwszej chwili po rejestracji: unikamy zmiany planu w otwartym dokumencie (inaczej
+    // dokument rejestracji na moment otwiera formularz Free). Jej skutek (od #1362 szkic Free blokuje po
+    // przeładowaniu sesję wzrastania PRO i wczytanie pacjenta jest odrzucane) czeka na decyzję
+    // właściciela (wzorzec wejdzZPro w otylosc-monitor-siatka.mjs).
     const access = window.useFictionalPlan(window.VildaProAccess);
     access.setPlan('pro', '2099-12-31T23:59:59.000Z');
     return created;

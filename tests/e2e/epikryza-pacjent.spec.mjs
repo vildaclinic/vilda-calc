@@ -36,7 +36,9 @@ test('Dokumenty w podglądzie → Epikryza → DocPro → Wyczyść → karta dr
   await menu.locator('a[href="docpro.html"]:visible').click();
   const docpro = await shellFrame(page, 'DocPro');
   // Ramka DocPro powstała przed kontem i nie dostaje fikcyjnego planu z init-skryptu. Bez planu
-  // odtworzenie sesji czeka (growth-plan-pending, #1362), a prepareDocProUserFlow nadaje plan dopiero po nim.
+  // odtworzenie sesji czeka (growth-plan-pending, #1362). prepareDocProUserFlow sam potwierdza plan
+  // przed czekaniem na odtworzenie; useSavedFixturePlan dodatkowo sprawdza, że zapisany fikcyjny
+  // plan PRO przetrwał w nowym dokumencie DocPro.
   await docpro.waitForFunction(() => Boolean(window.VildaProAccess));
   await useSavedFixturePlan(docpro);
   await prepareDocProUserFlow(docpro);

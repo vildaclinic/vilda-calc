@@ -127,8 +127,9 @@ function markPlainTextOutsideBlock(frame) {
   });
 }
 // Mouse click on plain text of the card outside the block (no focusable ancestor): the focus falls to <body> without focusin.
-// Odświeżenie zlecone, gdy Karta jeszcze czyta stan po zapisie, rysuje ją jeszcze raz zaraz po pierwszym rysowaniu
-// (od #1363 bywa to już po oznaczeniu tekstu). Nowa Karta nie ma znacznika: tekst jest wtedy oznaczany i klikany ponownie.
+// Odświeżenie zlecone, gdy Karta jeszcze czyta stan po zapisie, rysuje ją jeszcze raz zaraz po pierwszym rysowaniu:
+// drugie rysowanie po odczycie przerwanym przez refresh() (sameVisit/readInterrupted w vilda_home_patient.js), zależne
+// od czasu, więc bywa już po oznaczeniu tekstu. Nowa Karta nie ma znacznika: tekst jest wtedy oznaczany i klikany ponownie.
 async function clickPlainTextOutsideBlock(frame) {
   await expect(async () => {
     expect(await markPlainTextOutsideBlock(frame), 'zwykły tekst Karty poza blokiem').not.toBeNull();

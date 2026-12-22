@@ -912,8 +912,9 @@ async function emptyMenuFixture(page, context, { rapid = false, warm = false } =
   if (rapid) await start.evaluate(exposeFictionalPlan);
   await start.evaluate(async pro => {
     await window.VildaVault.createUser('Fikcyjny#PustyPanel26!', { label: 'Fikcyjny lekarz', iterations: 10000 });
-    // Konto PRO ma plan od rejestracji. Od #1362 szkic Free z dokumentu rejestracji
-    // blokowałby po przeładowaniu sesję wzrastania PRO (P-PRO-HISTORY).
+    // Konto PRO ma plan od rejestracji: unikamy zmiany planu w otwartym dokumencie. Jej skutek
+    // (od #1362 szkic Free z dokumentu rejestracji blokuje po przeładowaniu sesję wzrastania PRO)
+    // czeka na decyzję właściciela.
     if (pro) window.useFictionalPlan(window.VildaProAccess).setPlan('pro', '2099-12-31T23:59:59.000Z');
   }, rapid);
   await page.reload({ waitUntil: 'load' });

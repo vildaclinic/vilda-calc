@@ -31,9 +31,10 @@ async function otworzDocproZKontem(page) {
       const writeText = (t) => { window.__schowek = t; return Promise.resolve(); };
       Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     } catch { /* brak schowka — pomiń */ }
-    // P-PRO-HISTORY (#1362): zmiana planu w otwartym dokumencie blokuje sesję wzrastania, a wtedy
-    // applyLoadedData odrzuca rekord. Fikcyjny plan PRO ma więc każdy dokument konta od startu,
-    // zamiast podmiany hasAccess po kilku sekundach w Free (wzorzec wejdzZPro w otylosc-monitor-siatka.mjs).
+    // Unikamy zmiany planu w otwartym dokumencie; jej skutek (od #1362 blokada sesji wzrastania,
+    // a wtedy applyLoadedData odrzuca rekord) czeka na decyzję właściciela. Fikcyjny plan PRO ma więc
+    // każdy dokument konta od startu, zamiast podmiany hasAccess po kilku sekundach w Free
+    // (wzorzec wejdzZPro w otylosc-monitor-siatka.mjs).
     const activate = () => {
       if (!window.VildaVault?.isUnlocked() || !window.VildaProAccess) return;
       window.useFictionalPlan(window.VildaProAccess);
