@@ -57350,13 +57350,22 @@ i treść nowego raportu.
   dodany przed wpisaniem wieku oraz czas ponownego potwierdzania planu PRO.
   Wcześniej tabela spożycia była wtedy opróżniana. U pacjenta bez daty urodzenia
   działo się to w każdej wizycie z takimi pomiarami, bo wiek wpisuje w niej
-  lekarz. Wizyta zapisywała się bez wcześniejszych pomiarów spożycia i bez
-  wyniku, a korekta wieku usuwała je z zapisanej wizyty. Przy powiązanych
-  pomiarach opróżnienie tabeli wstrzymywało zapis. Zachowane pomiary wchodzą
-  do obliczeń na dotychczasowych zasadach. U tych pacjentów pojawia się więc
-  szacowane spożycie, a przy spadku masy także ostrzeżenie. Wzory i progi się
-  nie zmieniają. Free, formularz bez otwartej wizyty i inna wizyta działają jak
-  dotąd. Test: `tests/unit/growth-history-restore-intent.test.mjs`.
+  lekarz. Jeżeli karta „Szacowane spożycie energii” pozostała zwinięta, wizyta
+  zapisywała się bez wcześniejszych pomiarów spożycia i bez wyniku, a korekta
+  wieku usuwała je z zapisanej wizyty. Po rozwinięciu karty tabela powstawała
+  od nowa ze „Wzrastania”. Przy powiązanych pomiarach opróżnienie tabeli
+  wstrzymywało zapis. Zachowane pomiary wchodzą do obliczeń na dotychczasowych
+  zasadach. U tych pacjentów pojawia się więc szacowane spożycie, a przy spadku
+  masy także ostrzeżenie. Wzory i progi się nie zmieniają. Free, formularz bez
+  otwartej wizyty i inna wizyta działają jak dotąd.
+  Test: `tests/unit/growth-history-restore-intent.test.mjs`.
+- U dorosłych ta sama reguła zostawia pomiary z dzieciństwa po korekcie wieku lub
+  płci w zapisanej wizycie przy BMI poniżej 25 oraz w nowej wizycie osoby bez daty
+  urodzenia, która przy ostatnim zapisie miała najwyżej 18 ukończonych lat.
+- Znane ograniczenie. Poprawienie lub usunięcie pomiaru w Karcie pacjenta obejmuje
+  jego kopię w „Szacowanym spożyciu energii” tylko przy wspólnym identyfikatorze.
+  Kopia bez identyfikatora zachowuje dawną wartość, a następna wizyta liczy z niej
+  wynik i ostrzeżenie. Tak samo jest u pacjentów z datą urodzenia i bez niej.
 
 Przykład fikcyjny z `tests/e2e/gabinet-wizyta-doroslego-zapis.spec.mjs`. Ostatnia
 wizyta w wieku 19 lat, 165 cm i 64 kg, oraz cztery pomiary z dzieciństwa (84, 108,
@@ -57369,8 +57378,10 @@ bez daty urodzenia ma dwa pomiary bez powiązania: 120 miesięcy, 141 cm i 33 kg
 oraz 144 miesiące, 153 cm i 40 kg. W nowej wizycie lekarz wpisuje 13 lat
 i 6 miesięcy, 159 cm i 47 kg. Oba pomiary zostają w „Szacowanym spożyciu energii”,
 a wizyta zapisuje je razem z bieżącym i wynik 2349 kcal na dobę. Tyle samo wychodzi
-u pacjenta z datą urodzenia. Wcześniej wizyta zapisywała się bez tych pomiarów
-i bez wyniku.
+u pacjenta z datą urodzenia. Wcześniej, przy zwiniętej karcie spożycia, wizyta
+zapisywała się bez tych pomiarów i bez wyniku. Historia spożycia w tym przykładzie
+nie zawiera pomiaru ostatniej wizyty (13 lat, 158 cm, 46 kg). Z nim wynik to
+2379 kcal na dobę.
 
 Przykład fikcyjny z `tests/e2e/pro-wspolny-pomiar.spec.mjs`. Jedna historia,
 wiek 108 miesięcy, 135 cm i 29,1 kg. Po zmianie na 20 kg i ponownym otwarciu

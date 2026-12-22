@@ -330,6 +330,14 @@ describe('the intake history of an open visit after a change of the current data
     expect(h.rows.intake).toEqual([h.copy]);
   });
 
+  it.each([['age', '14'], ['sex', 'F']])('is cleared by a weight entry when %s changed without its own event', (field, value) => {
+    const h = open(edited, { linked: false });
+    h.elements.get(field).value = value;
+    h.change('weight', '40');
+    expect(h.rows.intake).toEqual([]);
+    expect(h.rows.advanced).toEqual([h.row]);
+  });
+
   it('keeps an added blank row in both tables, so it does not block the save', () => {
     const h = open(saved);
     h.win.handleAdvancedMeasurementRowRemove(h.row);
@@ -348,6 +356,7 @@ describe('the intake history of an open visit after a change of the current data
     ['another visit', edited, h => { h.visit.visitId = 'visit-B'; }],
     ['another patient', edited, h => { h.visit.patientId = 'fictional-other'; }],
     ['another saved version', { ...edited, snapshotId: 'record-B' }, () => {}],
+    ['a correction without its saved visit', { ...edited, snapshotId: null, sourceSnapshotId: null }, () => {}],
   ])('is still cleared outside the open PRO visit: %s', (_name, encounter, prepare) => {
     const h = open(encounter);
     prepare(h);
