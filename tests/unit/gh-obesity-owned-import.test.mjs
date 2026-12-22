@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 // browser/native boundaries: accepted-load publication, opaque authority,
 // session lease and timers. It does not implement receiver decisions.
 const root = path.resolve(fileURLToPath(new URL('../../', import.meta.url)));
-const source = fs.readFileSync(path.join(root, 'gh_therapy_monitor.js'), 'utf8');
+const source = fs.readFileSync(path.join(root, 'vilda_skok_docpro.js'), 'utf8');
 const { parse } = createRequire(path.join(root, 'package.json'))('espree');
 const ast = parse(source, { ecmaVersion: 'latest' });
 const customSource = fs.readFileSync(path.join(root, 'custom-fixes.js'), 'utf8');
@@ -252,6 +252,16 @@ describe('production GH receiver: the accepted obesity load owns one queued JSON
     expect(f.monitorCalls[0].options.isCurrent()).toBe(false);
     await advance(1000);
     expect(f.monitor).toHaveBeenCalledTimes(1);
+    expect(f.leases[0].consumeExact).toHaveBeenCalledTimes(1);
+  });
+
+  // P-GH-DO-KARTY 5b: the receiver has its own file so that this landing outlives the GH monitor.
+  it.each([false, true])('lands the obesity jump on a page without the GH monitor (same patient=%s)', async samePatient => {
+    const f = fixture({ samePatient });
+    delete f.window.refreshGHTherapyMonitor;
+    await f.run(); await advance(450);
+    expect(f.monitor).toHaveBeenCalledTimes(1);
+    expect(f.monitorCalls[0].target).toMatchObject({ tryb: 'edytuj', entryId: 'fictional obesity entry', patientId: TARGET_PID });
     expect(f.leases[0].consumeExact).toHaveBeenCalledTimes(1);
   });
 

@@ -1,14 +1,8 @@
 # Leczenie hormonem wzrostu / IGF-1 w Karcie pacjenta — plan przeniesienia z DocPro (P-GH-DO-KARTY)
 
-Stan na 2026-12-07: **etap 1 scalony do `audyt` (#1139); etap 2 scalony (krok 1 — #1144; krok 2 — #1147, #1151;
-krok 3 — #1162, #1163, #1165, #1171, #1173, #1176, #1180); etap 4a: makieta zaakceptowana 2026-12-01, decyzje
-2026-12-02, rata 1 (reguły i dane) scalona (#1185); rata 2 (lista punktów, „Dodaj punkt z tej wizyty”, Włączenie) scalona
-(#1189); rata 3 (punkt wsteczny, edycja, usuwanie, „Tylko odczyt”) scalona (#1205); notka bloku bez linków wizyty
-(decyzja właściciela 2026-12-05) scalona (#1209); R-01 — bez zmian punktów poza wizytą (zasady dokumentacji medycznej,
-decyzja właściciela 2026-12-07) w PR #1220; etap 3: makieta zaakceptowana 2026-12-07, blok „Dawka i wydanie leku”
-w Karcie — PR #1238, wykonanie przyjęte przez właściciela 2026-12-09 (plansze W i ZW5 „według rekomendacji”);
-zakładki „Wydanie leku” i „Punkty leczenia” karty GH — decyzja właściciela 2026-12-09 (makieta Z1–Z6, w tym samym PR);
-dowiązanie punktu w oknie „Dodaj wizytę kontrolną” — osobny PR po #1238 (decyzja 2026-12-09, makieta przed kodem).**
+Stan na 2026-12-22: **etapy 1–4, krok 5-0 i etap 5a są scalone (od #1139 do #1276; przebieg i decyzje — sekcja „Etapy”):
+leczenie GH prowadzi się w Karcie pacjenta, a moduł GH w DocPro jest od 2026-12-14 tylko do odczytu. Etap 5b w toku —
+„Etap 5b: kolejność i stan” na końcu etapu 5.**
 Dokument utrwala analizę, pomiary i proponowane etapy, żeby kolejne PR-y i inne wątki nie odtwarzały ich z rozmowy.
 Decyzje właściciela z 2026-12-01: D1 = B; D9 = propozycja z planu (potwierdzone po przeglądzie etapu 1), odstępstwa
 etapu 1 od makiety przyjęte; D2–D8, D10, D11 i reguła CI siatki — sekcja „Decyzje do podjęcia” (rozstrzygnięcia
@@ -73,7 +67,8 @@ Stan modułu GH:
   jego wejście (`#igfButtonWrapper`) jest tam ukryte: pokazuje je `vilda_professional_module.js`, który bez pola
   `#isDoctor` kończy pracę, a `index.html` tego pola nie ma.
 - **Monitor** (`gh_therapy_monitor.js`, 133 KB) — tabela punktów, wskaźniki, edycja i usuwanie. Ładowany tylko
-  na `docpro.html`. Zawiera też odbiornik skoku `vilda:gh-jump`, z którego korzysta również skok do monitora otyłości.
+  na `docpro.html`. Zawierał też odbiornik skoku `vilda:gh-jump`, z którego korzysta również skok do monitora otyłości
+  (od 2026-12-22 osobny plik `vilda_skok_docpro.js`, etap 5b).
 - **Odcinki dawki** (`gh_therapy_segments.js`, 4,9 KB) — dawki odniesienia i „% dawki zalecanej” na wykresie.
 - **Czytelne moduły już wydzielone:** `vilda_gh_punkty.js` (reguły i zapis punktów, jedyna kopia reguł),
   `vilda_gh_dawka.js`, `vilda_gh_opakowania.js`, `vilda_gh_programy_dane.js`, `vilda_gh_response_b64.js`,
@@ -114,14 +109,14 @@ i nie jest objęta etapem 1.
 
 | Etap | Zakres | Klasyfikacja zmiany | Zależności i stan |
 |---|---|---|---|
-| 0 | Warunki wstępne: scalenie #1120, makieta etapu 1, spis obliczeń bez czytelnego źródła, decyzje właściciela | brak | #1120 scalony 2026-11-30; makieta gotowa; spis obliczeń i lista testów gotowe poza repozytorium; decyzje otwarte |
+| 0 | Warunki wstępne: scalenie #1120, makieta etapu 1, spis obliczeń bez czytelnego źródła, decyzje właściciela | brak | zakończony: #1120 scalony 2026-11-30; makieta gotowa; spis obliczeń i lista testów gotowe poza repozytorium; decyzje rozstrzygnięte 2026-12-01 (D12 odłożone) |
 | 1 | „Dodaj leczenie” otwiera wybór rodzaju leczenia; rejestr modułów; sekcja GH w „Leczeniu” z dzisiejszym panelem i przejściem do DocPro | brak — bez zmiany zapisu i obliczeń | D1 = B, D9 potwierdzone, odstępstwa od makiety przyjęte (2026-12-01); scalony 2026-12-01 (#1139) — opis wykonania niżej |
-| 2 | Zestaw testów kalkulatora; czytelne źródło obu plików GH; wyjęcie obliczeń do czytelnych modułów (także `gh_therapy_segments.js`) | refaktoryzacja: wyniki bez zmian, wykazane testem różnicowym; bez takiego dowodu zmiana kliniczna (§3) | krok 1 scalony (#1144); D5, D6, D8, D10 i CI rozstrzygnięte 2026-12-01; krok 2 scalony (#1147 kalkulator, #1151 monitor); krok 3 w toku — tabela programów (#1162), przeliczenia jednostek (#1163), dawki (#1165), teksty (#1171), daty kontroli (#1173), notatka do Terminarza (#1176) i dawki odniesienia (#1180) scalone — krok 3 zakończony |
-| 3 | Kalkulator dawki i wydania leku w sekcji GH; wynik zapisany w otwartej wizycie | funkcjonalna: ten sam kod obliczeń, nowe miejsce i zapis w wizycie; makieta | po etapie 2 (D7: najpierw wyjęcie obliczeń); D2, D4, D10 rozstrzygnięte 2026-12-01; makieta (wariant B: blok „Dawka i wydanie leku”) zaakceptowana 2026-12-07, decyzje 1–8 z 2026-12-06 i A–D z 2026-12-07 |
-| 4a | Wpis w Karcie: pierwsze Włączenie i punkt z pomiaru bieżącej wizyty | funkcjonalna: te same reguły `VildaGhPunkty`; makieta | po etapie 1; D11 = tak, z makietą do akceptacji (2026-12-01); makieta zaakceptowana 2026-12-01, decyzje 2026-12-02; rata 1 (reguły i dane) scalona (#1185); rata 2 (lista, „z tej wizyty”, Włączenie) scalona (#1189); rata 3 (punkt wsteczny, edycja, usuwanie, „Tylko odczyt”) scalona (#1205); notka bez linków wizyty (2026-12-05) scalona (#1209); R-01 — bez zmian punktów poza wizytą (2026-12-07) w PR |
-| 4b | Pozostałe działania na punktach z DocPro w Karcie (edycja, usuwanie i punkt wsteczny przeniesione do 4a 2026-12-01) | funkcjonalna | po 4a |
-| 4c | Czytelna tabela punktów i wskaźniki | refaktoryzacja z testem różnicowym (§3) | po etapie 2 |
-| 5 | Odnośniki z Karty przestają prowadzić do DocPro; GH w DocPro najpierw tylko do odczytu, potem wyłączone. Z przekazania wizyty Karta → DocPro (#1120) znika tylko część GH | brak | po etapie 4 |
+| 2 | Zestaw testów kalkulatora; czytelne źródło obu plików GH; wyjęcie obliczeń do czytelnych modułów (także `gh_therapy_segments.js`) | refaktoryzacja: wyniki bez zmian, wykazane testem różnicowym; bez takiego dowodu zmiana kliniczna (§3) | krok 1 scalony (#1144); D5, D6, D8, D10 i CI rozstrzygnięte 2026-12-01; krok 2 scalony (#1147 kalkulator, #1151 monitor); krok 3 — tabela programów (#1162), przeliczenia jednostek (#1163), dawki (#1165), teksty (#1171), daty kontroli (#1173), notatka do Terminarza (#1176) i dawki odniesienia (#1180) — scalony |
+| 3 | Kalkulator dawki i wydania leku w sekcji GH; wynik zapisany w otwartej wizycie | funkcjonalna: ten sam kod obliczeń, nowe miejsce i zapis w wizycie; makieta | po etapie 2 (D7: najpierw wyjęcie obliczeń); D2, D4, D10 rozstrzygnięte 2026-12-01; makieta (wariant B: blok „Dawka i wydanie leku”) zaakceptowana 2026-12-07, decyzje 1–8 z 2026-12-06 i A–D z 2026-12-07; scalony 2026-12-09 (#1238, #1241) |
+| 4a | Wpis w Karcie: pierwsze Włączenie i punkt z pomiaru bieżącej wizyty | funkcjonalna: te same reguły `VildaGhPunkty`; makieta | po etapie 1; D11 = tak, z makietą do akceptacji (2026-12-01); makieta zaakceptowana 2026-12-01, decyzje 2026-12-02; rata 1 (reguły i dane) scalona (#1185); rata 2 (lista, „z tej wizyty”, Włączenie) scalona (#1189); rata 3 (punkt wsteczny, edycja, usuwanie, „Tylko odczyt”) scalona (#1205); notka bez linków wizyty (2026-12-05) scalona (#1209); R-01 — bez zmian punktów poza wizytą (2026-12-07) scalone (#1220) |
+| 4b | Pozostałe działania na punktach z DocPro w Karcie (edycja, usuwanie i punkt wsteczny przeniesione do 4a 2026-12-01) | funkcjonalna | bez osobnego PR: działania z DocPro weszły w 4a, a późniejsze działania na punktach i kursach są scalone (#1236, #1259, #1260, #1261, #1263, krok 5-0: #1267, #1272) |
+| 4c | Czytelna tabela punktów i wskaźniki | refaktoryzacja z testem różnicowym (§3) | po etapie 2; scalony 2026-12-10 (#1244, #1247, #1252) |
+| 5 | Odnośniki z Karty przestają prowadzić do DocPro; GH w DocPro najpierw tylko do odczytu, potem wyłączone. Z przekazania wizyty Karta → DocPro (#1120) znika tylko część GH | brak | po etapie 4; 5a scalony 2026-12-14 (#1276); 5b w toku |
 | 6 | Ten sam wzorzec dla leczenia otyłości, potem bisfosfonianów | osobna ocena | otyłość: równolegle z krokiem 5b; bisfosfoniany: po etapie 5 i po etapie 8a planu otyłości (DO12 w `docs/OTYLOSC_DO_KARTY_PLAN.md`, 2026-12-15) |
 
 Każdy etap to osobny PR (albo kilka) do `audyt`, z własną makietą tam, gdzie zmienia się układ (`AGENTS.md` §5).
@@ -726,7 +721,7 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
   według D2. Wyłączenie oznacza zdjęcie skryptów GH ze strony DocPro; historyczne adresy w pamięci offline zostają
   (`AGENTS.md` §6).
 - Przed wyłączeniem monitora odbiornik skoku `vilda:gh-jump` przechodzi do osobnego czytelnego pliku — korzysta z niego
-  skok do monitora otyłości.
+  skok do monitora otyłości (wykonane 2026-12-22: `vilda_skok_docpro.js`).
 - Z rozwiązań #1120 znika tylko część GH (patrz sekcja o #1120).
 - **Decyzje właściciela E5 1–16 (2026-12-12, makieta „Makieta GH etap 4c”, plansze E5-1 – E5-11; wszystkie według
   rekomendacji wykonawcy):**
@@ -914,6 +909,20 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
   odmowę — pokazał ją przegląd, gdy poprawiony pomiar poprzedniej wizyty ma te same liczby co dzisiejszy; zapis
   z DocPro dobiera teraz dane po identyfikatorze pomiaru, nie po liczbach. Zasady i przykłady: sekcja „K13” przy P-PRO-HISTORY
   w `docs/clinical/ALGORITHMS.md`.
+- **Etap 5b: kolejność i stan (właściciel, 2026-12-22, „Zacznij oba kroki” — zgoda na 1 i 2).**
+  1. **Kalkulator dawki GH bez pacjenta w „Narzędziach klinicznych”** (E5 11) — najpierw makieta miejsca w menu,
+     kod po jej przyjęciu. Niczego w DocPro nie wyłącza.
+  2. **Odbiornik skoku do leczenia otyłości w osobnym pliku** (decyzja 2026-12-13, „Pierwszy krok 5b”) — wykonane:
+     `vilda_skok_docpro.js`, ładowany tylko na `docpro.html`, a offline w paczce interfejsu wizyt (D10). Funkcje
+     odbiornika przeniesione z `gh_therapy_monitor.js` bez zmian (razem z gałęziami dawnego skoku do punktu GH, których
+     od 5a nikt nie wywołuje); nowe są tylko nasłuchy zebrane w jednym miejscu. Monitor zostawia u siebie dojście do
+     wiersza punktu (`window.ghTherapyMonitorSkok`).
+     Skok do otyłości działa także wtedy, gdy pliku monitora GH nie ma na stronie (`tests/e2e/otylosc-skok-docpro.spec.mjs`,
+     SK-6; `tests/unit/gh-obesity-owned-import.test.mjs`); co budzi odbiornik — `tests/unit/skok-docpro-odbiornik.test.mjs`.
+     Dla lekarza nic się nie zmienia.
+  3. **Wyłączenie GH w DocPro** (E5 12, 13) — jeszcze bez zgody: najwcześniej 2026-12-28 (2 tygodnie po scaleniu #1276,
+     E5 14), bez zgłoszeń braków w Karcie i wyłącznie na osobne słowo właściciela. Razem z monitorem znikają gałęzie
+     punktu GH w odbiorniku.
 
 ### Etap 6 — kolejne moduły
 
