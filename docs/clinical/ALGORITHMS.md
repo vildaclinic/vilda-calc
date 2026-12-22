@@ -15932,7 +15932,9 @@ punktowi i zapis bez odmowy przy jednej i dwóch zapisanych historiach, kalorie
 po poprawce ostatniego pomiaru przed wizytą, wiersz, z którego w Karcie
 zapisano punkt, poprawka i usunięcie w „Szacowanym spożyciu energii”), `tests/e2e/tempo-gh-dawny-punkt-kopia.spec.mjs` (Analiza:
 kopie archiwalne i przegląd „Sprawdź pomiary” z odpowiedzią „To jeden pomiar”;
-Karta pacjenta i Historia: kopie archiwalne i wiersze bez identyfikatora),
+Karta pacjenta i Historia: kopie archiwalne i wiersze bez identyfikatora; dwie
+wersje punktu z jednym identyfikatorem po „Scal pacjentów” w Karcie, Analizie,
+zapisie wizyty i DocPro),
 `tests/e2e/tempo-gh-kolejnosc-punktow.spec.mjs` (obie kolejności punktów
 w Karcie, Historii, Analizie i porównaniu wizyt PRO, także po zapisie wizyty
 i po odświeżeniu strony), `tests/e2e/gabinet-poprawka-historii.spec.mjs` (ostatni

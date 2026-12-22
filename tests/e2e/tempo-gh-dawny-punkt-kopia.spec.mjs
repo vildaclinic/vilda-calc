@@ -9,9 +9,10 @@
 //
 // Wszystkie osoby, pomiary i punkty leczenia są fikcyjne („Testowa Ala”); sejf efemeryczny.
 import { expect, test } from '../support/test-czas.mjs';
-import { createFictionalAccount, fictionalPatient } from '../support/centile-live-fixture.mjs';
+import { createFictionalAccount, fictionalPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { point } from '../support/gh-punkty-karta-r3.mjs';
+import { saveVisit } from '../support/visit-identity-fixture.mjs';
 
 test.use({ serviceWorkers: 'block', viewport: { width: 1440, height: 1000 }, chwila: '2026-06-17T10:00:00Z' });
 test.setTimeout(240_000);
@@ -174,4 +175,47 @@ test('Karta pacjenta liczy tempo obok dawnych punktów GH i ręcznych wierszy be
   const frame = await createFictionalAccount(page);
   const id = await zapisz(frame, ala({ rows: kopie() }));
   await sprawdzKarte(frame, id, () => null);
+});
+
+// Punkt poprawiony tylko w jednej z dwóch kart dziecka: „Scal pacjentów” zostawia obie wersje z jednym identyfikatorem,
+// do naprawy w Karcie (P-GH-NAPRAWA). Wersja 9 l. 9 mies. jest kopią wiersza historii, a 10 l. 6 mies. to osobny pomiar.
+// Robocza wersja reguły brała go w Analizie i w DocPro za powtórkę: 3,7 cm/rok z 21 mies. zamiast 6,5 z 12.
+test('dwie wersje punktu GH z jednym identyfikatorem po scaleniu kart: Karta, Analiza i DocPro podają to samo tempo', async ({ page }) => {
+  const frame = await createFictionalAccount(page);
+  const wersja = (lata, miesiace) => [point('fikc-w', 'start', lata, miesiace, 26.5, 131.5, 0.75)];
+  const rows = [{ ageMonths: 117, height: 131.5, weight: 26.5, uid: 'm-visit-fikc-w' }];
+  const zrodlo = await zapisz(frame, ala({ rows, gh: wersja(9, 9) })), id = await zapisz(frame, ala({ rows, gh: wersja(10, 6) }));
+  await frame.evaluate(([a, b]) => window.VildaVault.mergePatients(a, b), [zrodlo, id]);
+  const zapisane = await frame.evaluate(async pid => (await window.VildaVault.getPatient(pid)).snapshots[0].payload, id);
+  expect(zapisane.ghTherapyPoints.map(p => [p.id, ageM(p)]).sort((a, b) => a[1] - b[1])).toEqual([['fikc-w', 117], ['fikc-w', 126]]);
+
+  await openPatientOverview(frame, id);
+  await expect(frame.locator('.vilda-patient-tab-content:not(.vilda-patient-tab-content--hidden) .vilda-patient-stat').first()).toBeVisible();
+  await expect.poll(async () => (await kafelki(frame)).find(t => t.etykieta === 'Tempo wzrastania') ?? null, { timeout: 30_000 })
+    .toMatchObject({ wartosc: '6,5 cm/rok', podpisy: ['z 12 mies. · wg wieku'] });
+  expect((await sejf(frame, id)).punkty).toEqual([[117, 'm-visit-fikc-w'], [126, 'gh-fikc-w']]);
+
+  const sprawdz = (okno, czesc) => expect.poll(async () => {
+    const { tempo, wiersze } = await stan(okno);
+    return { tempo: tempo && Number(tempo.toFixed(6)), wiersze: wiersze.map(r => [r.wiek, r.gh]).sort((a, b) => a[0] - b[0]) };
+  }, { timeout: 30_000, message: czesc }).toEqual({ tempo: 6.5, wiersze: [[117, false], [126, true]] });
+  await openVisitAnalysis(frame, 'restore');
+  await sprawdz(frame, 'Analiza');
+  await frame.locator('#weight').fill('29.6');
+  await frame.locator('#weight').blur();
+  await frame.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready &&
+    window.VildaSaveStatusIndicator.getCurrentDecision().state === 'dirty');
+  const zapis = (await saveVisit(page, frame, id)).payload;
+  expect(zapis.ghTherapyPoints).toHaveLength(2);
+  // „Spożycie” ma oba pomiary, a ostatni wiersz to bieżący pomiar.
+  expect([...new Set(zapis.intake.history.map(r => r.ageMonths))]).toEqual([117, 126, 138]);
+
+  await page.goto('/docpro.html', { waitUntil: 'load' });
+  await readyForPatient(page);
+  const potwierdz = page.locator('#professionalConfirmBtn');
+  if (await potwierdz.isVisible()) await potwierdz.click();
+  await sprawdz(page, 'DocPro z pacjentem otwartym w Gabinecie');
+  await page.reload({ waitUntil: 'load' });
+  await readyForPatient(page);
+  await sprawdz(page, 'DocPro po F5');
 });
