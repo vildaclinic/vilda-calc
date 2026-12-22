@@ -342,6 +342,10 @@ describe('native startup of an unassigned visit with a populated form', () => {
       h.persistence.writeMainSession.mockClear();
       const source = h.api.confirmedDraftSource(JSON.stringify(stored), 'fictional-account');
       expect(source).toBe(cause === 'same' || cause === 'no renal section' ? writer : null);
+      expect(h.api.confirmedDraftSource(JSON.stringify(stored), 'fictional-account', 'docpro')).toBe(source);
+      // Klirens judges its own copy itself. Everything else stays exact for it, too.
+      const renalOnly = ['different result', 'different time', 'missing', 'read failed'].includes(cause);
+      expect(h.api.confirmedDraftSource(JSON.stringify(stored), 'fictional-account', 'klirens')).toBe(renalOnly ? writer : source);
       expect(h.win.VildaPanelPacjent.canWriteSession()).toBe(false);
       expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
     },

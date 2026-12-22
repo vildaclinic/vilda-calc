@@ -112,6 +112,22 @@ async function klirensWTlePrzedPlanem(page) {
   });
 }
 
+// Na zajętym urządzeniu Klirens zdąży zapisać własny pusty formularz, zanim przejmie wizytę ze Startu.
+// Tu zapisuje go przed każdą klatką, więc kolejność jest zawsze ta sama.
+async function klirensZapisanyPrzedPrzejeciem(page) {
+  await page.route(/\/inline_kalkulator_klirens_07\.js(?:\?.*)?$/, async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: await response.text() + `\n{
+      const klatka = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = fn => klatka(czas => {
+        if (VildaPersistence.readClcrSession({ fieldsOnly: true }) !== null && VildaClcrSessionRuntime.saveNow({ force: true }))
+          window.__e2ePonowneZapisy = (window.__e2ePonowneZapisy || 0) + 1;
+        fn(czas);
+      });
+    }` });
+  });
+}
+
 // Zamknięty formularz nie jest autorem wizyty. Nadal ma widzieć ten sam
 // zapis Startu, a wymuszenie zapisu nie może dopisać jego wartości domyślnych.
 async function sprawdzBanerDocpro(docpro) {
@@ -267,7 +283,7 @@ for (const { typ, age, weight, height, bmi, spozycie, przezLab } of [
   await expect(start.locator('#bmiResult .result-number')).toHaveText(bmi);
 });
 
-for (const { typ, age, height, weight, przezDocpro, przezLab, powrotPrzezDocpro, edycja, nazwisko, intake, wolnyProcesor, wTle, poOdswiezeniu } of [
+for (const { typ, age, height, weight, przezDocpro, przezLab, powrotPrzezDocpro, edycja, nazwisko, intake, wolnyProcesor, wTle, poOdswiezeniu, ponownyZapis } of [
   { typ: 'dziecko, odrębny PAL', age: 9, height: 135, weight: 40, intake: '1.8' },
   { typ: 'dorosły, edycja kreatyniny', age: 32, height: 180, weight: 72, edycja: true },
   { typ: 'dziecko po DocPro', age: 9, height: 135, weight: 40, przezDocpro: true },
@@ -282,6 +298,7 @@ for (const { typ, age, height, weight, przezDocpro, przezLab, powrotPrzezDocpro,
   { typ: 'karta w tle przed ustaleniem planu, kreatynina', age: 32, height: 180, weight: 72, edycja: true, wTle: true },
   { typ: 'karta w tle przed ustaleniem planu, nazwisko i kreatynina', age: 32, height: 180, weight: 72, edycja: true, nazwisko: 'PróbaTestowa', wTle: true },
   { typ: 'pusty Klirens przed odświeżeniem strony, kreatynina', age: 32, height: 180, weight: 72, edycja: true, poOdswiezeniu: true },
+  { typ: 'pusty Klirens zapisany ponownie tuż przed przejęciem wizyty, kreatynina', age: 32, height: 180, weight: 72, edycja: true, poOdswiezeniu: true, ponownyZapis: true },
 ]) test(`Klirens zachowuje wizytę ze Startu bez aktywnej karty (${typ})`, async ({ page }) => {
   test.setTimeout(120_000);
   // Wczytany w tle panel ma osobną ścieżkę odtworzenia. Opóźniamy tylko
@@ -303,6 +320,7 @@ for (const { typ, age, height, weight, przezDocpro, przezLab, powrotPrzezDocpro,
     });
   }
   if (wTle) await klirensWTlePrzedPlanem(page);
+  if (ponownyZapis) await klirensZapisanyPrzedPrzejeciem(page);
   let start = await otworzPowloke(page);
   if (poOdswiezeniu) start = await odswiezZPustymKlirensem(page);
   if (nazwisko) await start.locator('#lastName').fill(nazwisko);
@@ -356,6 +374,7 @@ for (const { typ, age, height, weight, przezDocpro, przezLab, powrotPrzezDocpro,
     nieustalony: true, odblokowany: false, kopia: true, nazwa: [nazwisko || null, null],
   });
   await expect.poll(() => stan(klirens)).toEqual(przed);
+  if (ponownyZapis) expect(await klirens.evaluate(() => window.__e2ePonowneZapisy)).toBeGreaterThan(0);
   await expect(klirens.locator('#fullName')).toHaveValue(nazwisko || '');
   if (edycja) {
     await klirens.locator('#formulaPicker').selectOption('egfr_cr_cys');

@@ -6161,7 +6161,11 @@ W `vilda_data_import_export.js` funkcje `confirmedDraftSource` i
 wizyty i pola poprzedniej strony. DocPro porównuje też kopię uzupełnioną
 o pola, których nie ma w swoim formularzu. Jeśli zapis zawiera sekcję
 `clcr` z wynikiem albo wyborem, wymagana jest identyczna kopia w osobnej
-sesji Klirensu.
+sesji Klirensu. Gdy wizytę przejmuje sam Klirens (trzeci argument
+`confirmedDraftSource`), poprzednia strona pomija to jedno porównanie,
+a wykonuje je Klirens w `keptRenalSpecimenMatches`. Zdążył już bowiem
+zapisać własny pusty formularz z nowym czasem, a bez jego pól poprzednia
+strona nie odróżni pustej kopii od danych.
 `keptRenalFieldsMatch` służy zarówno do porównania przy otwieraniu
 Klirensu, jak i do potwierdzenia jego zapisu po przejściu do DocPro.
 Porównanie nowego odczytu pól pomija wyłącznie czas utworzenia tej

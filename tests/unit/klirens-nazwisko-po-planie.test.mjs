@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -140,5 +141,45 @@ describe('nazwisko ze Startu w Klirensie otwartym przed ustaleniem planu', () =>
     k.fields.weight.value = '41';
     k.fields.weight.dispatchEvent({ type: 'input', trusted: true });
     expect([k.wspolne().name, k.wspolne().weight]).toEqual([nazwisko, '41']);
+  });
+});
+
+// Klirens odtwarza własną kopię na końcu, po odtworzeniu wspólnych danych. Pusta kopia
+// (Klirens otwarty wcześniej bez wpisu) nie może wtedy wyczyścić nazwiska ze Startu.
+function kopiaKlirensu(wspolne, { zalogowany = true, kopia = '', scr = '' } = {}) {
+  const zdarzenia = cel => Object.assign(cel, { addEventListener(typ, fn) { ((this.sluchacze ||= {})[typ] ||= []).push(fn); }, dispatchEvent: () => true });
+  const pola = Object.fromEntries([['fullName', nazwisko], ['age', '9'], ['weight', '40'], ['Scr', '']].map(([id, value]) =>
+    [id, zdarzenia({ id, type: 'text', tagName: 'INPUT', value, dataset: {} })]));
+  const form = zdarzenia({ querySelectorAll: () => Object.values(pola), classList: { add() {}, remove() {} } });
+  const document = zdarzenia({ visibilityState: 'visible', querySelector: () => null, querySelectorAll: () => [],
+    getElementById: id => id === 'clcrForm' ? form : pola[id] || null });
+  const window = zdarzenia({ currentVersion: 'basic', VildaVault: { isUnlocked: () => zalogowany },
+    VildaPersistence: { isAutosaveSuppressed: () => false, writeClcrSession: () => true, readShared: () => wspolne,
+      readClcrSession: () => ({ version: 2, currentVersion: 'basic', selectedFormula: '',
+        inputs: { fullName: kopia, age: '', weight: '', Scr: scr }, preservedInputs: {} }) } });
+  vm.runInContext(source('inline_kalkulator_klirens_07.js'), vm.createContext({ window, document, setTimeout, clearTimeout, Date, Event }));
+  return { window, pola: () => [pola.fullName.value, pola.age.value, pola.weight.value, pola.Scr.value] };
+}
+
+describe('własna kopia Klirensu odtwarzana po danych ze Startu', () => {
+  const byId = { name: nazwisko, age: '9', weight: '40' }, osoba = { age: '9', weight: '40' };
+  it.each([
+    ['nazwisko jest w danych wspólnych', { ...osoba, name: nazwisko, _vildaPersist: { byId } }, {}, nazwisko],
+    ['karta w tle usunęła nazwisko z danych wspólnych', { ...osoba, _vildaPersist: { byId } }, {}, nazwisko],
+    ['pole Klirensu ma pierwszeństwo przed polem Startu', { ...osoba, _vildaPersist: { byId: { ...byId, fullName: 'Inny Zapis Klirensu' } } }, {}, 'Inny Zapis Klirensu'],
+    ['nazwisko wyczyszczone na Starcie nie wraca z pola', { ...osoba, name: '', _vildaPersist: { byId } }, {}, ''],
+    ['bez zalogowanego konta nazwisko nie wraca z pola', { ...osoba, _vildaPersist: { byId } }, { zalogowany: false }, ''],
+    ['wizyta bez nazwiska', { ...osoba, _vildaPersist: { byId: osoba } }, {}, ''],
+    ['brak zapisanych pól', osoba, {}, ''],
+  ])('%s', (_opis, wspolne, opcje, oczekiwane) => {
+    const k = kopiaKlirensu(wspolne, { ...opcje, scr: '1' });
+    expect(k.window.restoreClcrSession()).toBe(true);
+    expect(k.pola()).toEqual([oczekiwane, '9', '40', '1']);
+  });
+
+  it('po wczytaniu innej osoby bez nazwiska poprzednie nazwisko znika', () => {
+    const k = kopiaKlirensu({ age: '32', weight: '72', name: '', _vildaPersist: { byId: { name: '', age: '32' } } });
+    expect(k.window.__vildaClcrRehydrate()).toBe(true);
+    expect(k.pola().slice(0, 3)).toEqual(['', '32', '72']);
   });
 });
