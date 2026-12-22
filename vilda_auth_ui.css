@@ -4674,7 +4674,9 @@ textarea.vdo-input {
   }
 
   .vilda-kw-widoki > .vilda-kw-widok {
+    flex: 0 1 auto;
     min-height: 44px !important;
+    white-space: normal !important;
   }
 
   .vilda-kw-tab {
@@ -4708,6 +4710,44 @@ textarea.vdo-input {
 
   .vilda-kw-rodzaj::before {
     content: none;
+  }
+
+  /* Decyzja W 4 (makieta W5): odznaka pod wiekiem — cztery kolumny mieszczą się także po dodaniu punktu z tej wizyty. */
+  .vilda-kw-ta {
+    display: table;
+    margin-left: 0;
+  }
+}
+
+/* Decyzja W 4 (makieta W5): gdy karcie w Gabinecie brakuje miejsca (telefon do 379 px, Karta w oknie do 395 px), tabela jest
+   szersza o odstęp karty z obu stron; Karta bez Gabinetu ma węższy odstęp i więcej miejsca. Na najwęższym telefonie
+   (359 px, Karta w oknie 367 px) wiek w dwóch liniach („12 l.” i „11 mies.”), a Karta w oknie ma tam ciaśniejsze komórki. */
+.vilda-kg-karta[data-kg-gniazda] .vilda-kw {
+  container: vilda-kw / inline-size;
+}
+
+@container vilda-kw (max-width: 267px) {
+  .vilda-kw-przewin {
+    margin-inline: calc(-1 * var(--space-16px));
+  }
+}
+
+@container vilda-kw (max-width: 239px) {
+  .vilda-kw-tab td:first-child {
+    white-space: normal;
+  }
+}
+
+@container vilda-kw (max-width: 199px) {
+  .vilda-kw-tab th,
+  .vilda-kw-tab td {
+    padding-inline: 2px;
+  }
+}
+
+@media (max-width: 359px) {
+  .vilda-kw-tab td:first-child {
+    white-space: normal;
   }
 }
 

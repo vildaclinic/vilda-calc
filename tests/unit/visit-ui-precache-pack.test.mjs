@@ -83,7 +83,7 @@ describe('independent visit UI resources in one verified transport', () => {
     expect(urls).toContain('/vilda_skok_docpro.js?v=1');
     // P-GH-KALKULATOR: kalkulator dawki GH z menu (skrypt, arkusz) i dane programów GH.
     expect(urls).toContain('/vilda_gh_kalkulator.js?v=1');
-    expect(urls).toContain('/vilda_gh_kalkulator.css?v=1');
+    expect(urls).toContain('/vilda_gh_kalkulator.css?v=2');
     expect(urls).toContain('/vilda_gh_programy_dane.js?v=4');
     expect(urls).toContain('/vilda_home_gabinet.css?v=27');
     expect(urls).toContain('/vilda_home_gabinet_start.css?v=21');
@@ -121,7 +121,7 @@ describe('independent visit UI resources in one verified transport', () => {
     expect(urls).toContain('/vilda_home_patient_native.js?v=35');
     expect(urls).toContain('/vilda_home_patient_native.css?v=16');
     expect(urls).toContain('/vilda_patient_treatment_ui.js?v=39');
-    expect(urls).toContain('/vilda_patient_treatment_ui.css?v=24');
+    expect(urls).toContain('/vilda_patient_treatment_ui.css?v=25');
     expect(urls).toContain('/vilda_home_patient_native_note.js?v=4');
     expect(urls).toContain('/vilda_icd10_pl_data.js?v=1');
     expect(urls).toContain('/vilda_icd10_search.js?v=1');

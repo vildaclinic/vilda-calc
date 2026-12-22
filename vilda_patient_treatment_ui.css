@@ -1642,6 +1642,8 @@ html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-course-card input { margin-to
   .vpt-ghp-dialog[data-gh-point-dialog="kurs-wcz"] .vpt-ghp-sect { flex-wrap: wrap; row-gap: 0; }
   .vpt-ghp-dialog[data-gh-point-dialog="kurs-wcz"] .vpt-ghp-sect > h3 { display: block; flex: 1 1 100%; }
   .vpt-ghp-dialog[data-gh-point-dialog="kurs-wcz"] .vpt-ghp-zfoot > .vpt-primary { grid-column: 1 / -1; }
+  /* Decyzja W 5 (makieta W6): „Program” i „Preparat” na całą szerokość — w liście widać moc leku. */
+  .vpt-ghp-dialog[data-gh-point-dialog="kurs-wcz"] .vpt-ghp-leczenie > .vpt-ghp-field:has([data-gh-field="program"], [data-gh-field="preparat"]) { grid-column: 1 / -1; }
   html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-zfoot .vpt-ghp-save-next { padding: 0 var(--space-6px) !important; font-size: 15px; }
   html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-dfoot .vpt-button.vpt-ghp-foot-cancel { margin-left: 0; }
   /* Cele dotyku ≥ 44 px na telefonie (jak „+ Wynik IGF‑1” raty 2); R12:59 rysuje „Wybierz z historii pomiarów” w 32 px —
@@ -1665,7 +1667,20 @@ html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-course-card input { margin-to
   .vpt-ghp-dialog .vpt-ghp-inv-q { font-size: 15px; }
   .vpt-ghp-dialog .vpt-ghp-reason-list { grid-template-columns: minmax(0, 1fr); gap: var(--space-8px); }
   .vpt-ghp-dialog .vpt-ghp-inv-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-10px); }
-  html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-inv-buttons .vpt-button { padding: 0 var(--space-8px) !important; font-size: 15px; }
+  html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-inv-buttons .vpt-button { padding: 0 var(--space-8px) !important; font-size: 15px; white-space: normal; line-height: 1.2; }
+  /* Decyzja W 3 (makieta W4): na niskim ekranie pasek unieważnienia przewija się, a para przycisków stoi zawsze na jego dole
+   * (przyklejona razem z dolnym odstępem paska, więc wysokość paska bez zmian); miejsce oddaje najpierw formularz nad nim.
+   * Napis przycisku z liczbą punktów — w dwóch wierszach. */
+  .vpt-ghp-dialog .vpt-ghp-confirm.vpt-ghp-invalidate { --inv-dol: max(var(--space-24px), env(safe-area-inset-bottom)); flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+  .vpt-ghp-dialog .vpt-ghp-confirm.vpt-ghp-invalidate > * { flex: none; }
+  .vpt-ghp-dialog:has(> .vpt-ghp-invalidate) > .vpt-ghp-dbody { flex-shrink: 1000; }
+  .vpt-ghp-dialog .vpt-ghp-inv-buttons {
+    position: sticky;
+    bottom: calc(-1 * var(--inv-dol));
+    margin: calc(-1 * var(--space-8px)) calc(-1 * var(--vpt-ghp-inset)) calc(-1 * var(--inv-dol));
+    padding: var(--space-8px) var(--vpt-ghp-inset) var(--inv-dol);
+    background: inherit;
+  }
 }
 
 
@@ -1800,6 +1815,19 @@ html.vilda-home-workspace .vhome-treatment .vpt-gw-nomass .vpt-ghp-link { displa
   .vhome-treatment .vpt-gw-actions > .vpt-button > svg { display: none; }
   .vhome-treatment .vpt-gw-actions > .vpt-gw-status { grid-column: 1 / -1; font-size: 14px; }
 }
+/* Wąski telefon (decyzja W 1, makieta W2): szerokość przycisków okresu według napisu, żeby „Inny okres” mieścił się także
+ * przy szerszej czcionce systemu, a „Kopiuj zalecenia” na całą szerokość. */
+@container vpt-gw (max-width: 299px) {
+  .vhome-treatment .vpt-gw-chips { grid-template-columns: repeat(3, auto); }
+  .vhome-treatment .vpt-gw-actions { grid-template-columns: minmax(0, 1fr); }
+}
+/* Najwęższy telefon (decyzja W 1, makieta W2): pola dawki jedno pod drugim, żeby liczba obok jednostki była cała, a „Liczba
+ * dni” i „Data kontroli” bez strzałki między nimi, żeby zmieścił się cały rok obok ikony kalendarza. */
+@container vpt-gw (max-width: 279px) {
+  .vhome-treatment .vpt-gw-grid > .vpt-gw-field { grid-column: 1 / -1; }
+  .vhome-treatment .vpt-gw-custom { grid-template-columns: minmax(0, 5fr) minmax(0, 9fr); }
+  .vhome-treatment .vpt-gw-custom > .vpt-gw-swap { display: none; }
+}
 /* Okno „Dodaj wizytę kontrolną” (treść 1:1 z DocPro) — szkielet okna punktu (vpt-ghp-dialog). */
 dialog.vpt-ghp-dialog.vpt-gw-dialog { --vpt-ghp-width: 480px; }
 .vpt-gw-dialog .vpt-gw-rows { display: flex; flex-direction: column; margin: 0; }
@@ -1830,6 +1858,8 @@ html.vilda-home-workspace .vpt-gw-dialog .vpt-gw-dur { width: 88px; }
 .vpt-gw-dialog .vpt-gw-dnote { margin: 0; padding: var(--space-10px) var(--space-12px); border-radius: var(--radius-8); background: #f5fafb; color: var(--text-muted); font-size: 14px; line-height: 1.5; }
 .vpt-gw-dialog .vpt-gw-derr { margin: 0; color: var(--danger); font-size: 15px; line-height: 1.45; }
 @media (max-width: 600px) {
+  /* Decyzja W 2 (makieta W3): „Anuluj” według napisu — „Dodaj do Terminarza” mieści się w swoim przycisku. */
+  .vpt-gw-dialog .vpt-ghp-dfoot { grid-template-columns: minmax(0, 1fr) auto; }
   .vpt-gw-dialog .vpt-gw-row { flex-direction: column; gap: 2px; }
   .vpt-gw-dialog .vpt-gw-row > dt { flex: none; }
 }
@@ -1996,6 +2026,8 @@ html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-no-therapy > p { mar
   html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-dx-line { flex-wrap: nowrap; padding-inline-start: var(--space-8px); }
   html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-dx-line > .vpt-dx-label { display: none; }
   html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-dx-line:is(:has(> .vpt-growth-reference), :has(> .vpt-button)) { flex-wrap: wrap; }
+  /* Decyzja W 5 (makieta W6): „nie uzupełniono” nie zwęża się pod „Dodaj rozpoznanie” — bez miejsca przycisk schodzi niżej. */
+  html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-dx-line > .vpt-dx-chips:has(> .vpt-dx-none) { flex: 1 0 auto; }
   html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-dx-chip { max-width: 100%; }
   html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-dx-date { display: none; }
   html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-switcher > .vpt-dx-label { display: none; }

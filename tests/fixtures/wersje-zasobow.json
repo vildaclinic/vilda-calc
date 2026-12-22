@@ -1168,12 +1168,12 @@
   "sha256": "e277d8f3787228ed7bad34ebc873873d7be0147cd43ee7dc3c8f393377c83c5d"
  },
  "vilda_auth_ui.css": {
-  "v": 106,
-  "sha256": "672ae39990d21b336c088f0d4709d1d49ad312cb097c3ff9729c3195996343ba"
+  "v": 107,
+  "sha256": "9eba512ec3dd0458aa0d4442a640285322c1335d1ae3525ee938c72f6c19fcaa"
  },
  "vilda_auth_ui.js": {
-  "v": 629,
-  "sha256": "30a437cd687074f54da5c72eb024f3b9429f22cfd5829d1c6e3ccd1bcc4e450f"
+  "v": 630,
+  "sha256": "77936db78d48bfa1265c0ec7fbc1d93bed783986aa1658447ee4730ffc7866ba"
  },
  "vilda_b64_checklist.js": {
   "v": 3,
@@ -1296,8 +1296,8 @@
   "sha256": "9ac6d28b26b80f703bc7783fa56d18fe2b6c87aae71d62748152968d9a4462a1"
  },
  "vilda_chrome.js": {
-  "v": 454,
-  "sha256": "ce111fd21c4008bf7433a87b8c60fb8241224c68f91aa33bb5e3f112a13f95b9"
+  "v": 455,
+  "sha256": "6698b74a4f63b8622d91b811f10691f82f04c0e182005440ccc685119cadfded"
  },
  "vilda_clear_recovery.js": {
   "v": 1,
@@ -1504,8 +1504,8 @@
   "sha256": "f27340b50100c793d44deae01d821aa95b9c2a8c0a073fc677d1c16fc87243b1"
  },
  "vilda_gh_kalkulator.css": {
-  "v": 1,
-  "sha256": "55221d0406fb23c75c639108ee4a9bd6f21eaf8fda3a6d2f8b67b52f66297352"
+  "v": 2,
+  "sha256": "96f763d375e146fd2d2025a8e5ce2f1f86216644ba015027d4f35de28634ed09"
  },
  "vilda_gh_kalkulator.js": {
   "v": 1,
@@ -2052,8 +2052,8 @@
   "sha256": "1572fb130c8dcc91d0389a3bc2afc57e085de5bc8a7a2596bd1d8bbf14c64fb3"
  },
  "vilda_patient_treatment_ui.css": {
-  "v": 24,
-  "sha256": "4ecd4483de3cc74f8c8a3ba6ac64360060905c278cae47e8f8192ad0c0839181"
+  "v": 25,
+  "sha256": "8c1df737753bd1c6ffaa78752f3987888dfee70a18f26967193fa0da7ddc95d5"
  },
  "vilda_patient_treatment_ui.js": {
   "v": 39,
@@ -2240,8 +2240,8 @@
   "sha256": "61fecedd9b2f6ac3d4ee277679b1e6b15e17abf545196657c628d031253d7431"
  },
  "vilda_session_bridge.js": {
-  "v": 354,
-  "sha256": "85b8dd9ba86a6a53d90e18dcdd8257855355263fabffe63fba76fc3ae062a749"
+  "v": 355,
+  "sha256": "bff7eb02d706d349338700bedd4c70594ea7716f47f059373d583105afae0616"
  },
  "vilda_sga_birth_results.css": {
   "v": 1,

@@ -933,6 +933,17 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
      E5 14), bez zgłoszeń braków w Karcie i wyłącznie na osobne słowo właściciela. Razem z monitorem znikają gałęzie
      punktu GH w odbiorniku.
 
+- **Leczenie GH na wąskich telefonach (właściciel, 2026-12-22, „Wszystkie poprawki GH” — makieta etapu 4c, plansze W1–W7,
+  pytania 1–6 według rekomendacji).** Tylko układ; obliczenia, zasady i zapis bez zmian. 1 — „Wydanie leku” na telefonach do
+  379 px jak na W2: „Kopiuj zalecenia” na całą szerokość, „Inny okres” według napisu, a na 320–359 px także pola dawki jedno
+  pod drugim i cała data kontroli; 2 — w oknie „Dodaj wizytę kontrolną” cały napis „Dodaj do Terminarza” (W3); 3 — pasek
+  unieważnienia przewija się, a przyciski stoją zawsze na dole okna, z napisem w dwóch wierszach (W4); 4 — tabela
+  „Wskaźniki w kolejnych punktach” z czterema kolumnami bez przewijania w bok, odznaka „ta wizyta” pod wiekiem (W5), także
+  w Karcie otwartej w oknie; 5 — „Program” i „Preparat” na całą szerokość w oknie wcześniejszego kursu, „nie uzupełniono”
+  nie nachodzi na „Dodaj rozpoznanie” (W6); 6 — wykres „Trend dawki” bez zmian, czeka na osobną makietę. Progi szerokości
+  „Wydania leku” są wspólne dla Karty i strony `kalkulator-gh.html`. Testy: `home-gabinet-gh-waski-telefon-mobile.spec.mjs`
+  (320, 344, 360, 375 i 390 px; Chromium, Safari na iPhonie nie sprawdzono).
+
 ### Etap 6 — kolejne moduły
 
 Leczenie otyłości i bisfosfoniany wchodzą przez ten sam rejestr. Otyłość ma dziś dwa magazyny (punkty wizyty i notatki

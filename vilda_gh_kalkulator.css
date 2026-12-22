@@ -37,16 +37,7 @@
   .gh-kalk-card .vpt-gw-grid.is-kalkulator > :is(.vpt-gw-f-program, .vpt-gw-f-masa) { grid-column: 1 / -1; }
   .gh-kalk-card .vpt-gw-actions { grid-template-columns: minmax(0, 1fr); }
 }
-/* Wąski telefon (do ok. 355 px): szerokość przycisków okresu według napisu, żeby „Inny okres” mieścił się także przy
- * szerszej czcionce systemu. */
-@container vpt-gw (max-width: 299px) { .gh-kalk-card .vpt-gw-chips { grid-template-columns: repeat(3, auto); } }
-/* Najwęższy telefon albo powiększony ekran (320 px): obie dawki jedna pod drugą, żeby liczba obok jednostki była cała,
- * a „Liczba dni” i „Data kontroli” bez strzałki między nimi, żeby zmieścił się cały rok obok ikony kalendarza. */
-@container vpt-gw (max-width: 279px) {
-  .gh-kalk-card .vpt-gw-grid.is-kalkulator > .vpt-gw-field { grid-column: 1 / -1; }
-  .gh-kalk-card .vpt-gw-custom { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
-  .gh-kalk-card .vpt-gw-custom > .vpt-gw-swap { display: none; }
-}
+/* Węższe progi (299 i 279 px) — wspólne z Kartą, w vilda_patient_treatment_ui.css. */
 
 /* Karta planu PRO i wczytywanie — wygląd jak w DocPro (inline_docpro_00.css, #proGateBanner i #proGateLoading). */
 .gh-kalk-plan, .gh-kalk-wait {
