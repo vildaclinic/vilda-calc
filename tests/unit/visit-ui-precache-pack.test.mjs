@@ -104,7 +104,7 @@ describe('independent visit UI resources in one verified transport', () => {
     expect(urls).toContain('/vilda_patient_sga_ui.css?v=1');
     expect(urls).toContain('/vilda_home_growth_views.js?v=8');
     expect(urls).toContain('/vilda_home_growth_views.css?v=16');
-    expect(urls).toContain('/vilda_home_growth_charts.js?v=5');
+    expect(urls).toContain('/vilda_home_growth_charts.js?v=6');
     expect(urls).toContain('/vilda_home_diet.js?v=10');
     expect(urls).toContain('/vilda_home_diet_bmi.css?v=1');
     expect(urls).toContain('/vilda_home_diet.css?v=6');
@@ -132,7 +132,7 @@ describe('independent visit UI resources in one verified transport', () => {
     expect(urls).toContain('/vilda_home_tools_vitals.js?v=3');
     expect(urls).toContain('/vilda_home_tools_anthropometry.js?v=3');
     expect(urls).toContain('/vilda_home_tools_nutrition.js?v=2');
-    expect(urls).toContain('/vilda_home_tools_intake.js?v=6');
+    expect(urls).toContain('/vilda_home_tools_intake.js?v=5');
     expect(urls).toContain('/vilda_home_workspace.js?v=16');
     expect(urls).toContain('/vilda_home_workspace.css?v=13');
     expect(w.requests).toHaveLength(1);
