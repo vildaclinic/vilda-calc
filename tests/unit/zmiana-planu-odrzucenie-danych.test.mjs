@@ -1,0 +1,321 @@
+import { describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs';
+import { kartaPoZmianiePlanu, chwila, KARTA, PACJENT, POPRZEDNI, SZKIC } from '../support/karta-po-zmianie-planu.mjs';
+
+// P-PRO-HISTORY: dane wpisane w innym planie lub przed zalogowaniem zostają odizolowane.
+// Te testy pilnują samego odrzucenia: co wymaga pytania, co zostaje usunięte i kiedy
+// można dokończyć wybraną czynność. Dane fikcyjne.
+
+const poprzedniPlan = (dane, plan = 'free') => ({ version: 1, _vildaGrowthPlan: plan, user: {}, ...dane });
+
+describe('czy jest co odrzucać', () => {
+  const pusty = {
+    timestampISO: '2026-12-22T10:00:00.000Z', name: '', visit: { version: 1, visitId: 'fikcyjna-wizyta' },
+    user: { age: null, ageMonths: null, sex: 'M', weight: null, height: null },
+    advanced: { name: '', data: { measurements: [] } }, growthBasic: { name: '', data: { measurements: [] } },
+    intake: { pal: '1.4', history: [], estKcalPerDay: null }, foods: { snacks: [], meals: [] },
+    plan: { palFactor: 1.4, palWybrany: false, dietaWybrana: false }, clcr: null, ghTherapyPoints: [], obesityTherapyPoints: [],
+    bisphosTherapyPoints: [], birth: null, perinatal: null, puberty: null, chartCreator: null,
+    doctor: { isDoctor: true, pwzNumber: null }, zscore: { resultsMode: true, dataSource: 'fikcyjne' }, bpDataToggle: true,
+  };
+  it('szkic z samymi ustawieniami i polami technicznymi jest pusty', () => {
+    const h = kartaPoZmianiePlanu({ plan: 'pro' });
+    h.szkicWSesji(poprzedniPlan(pusty));
+    expect(h.zapisy.readMainSession()).toBeNull();
+    expect(h.api.growthConflictContent()).toBe('empty');
+  });
+
+  const historia = [{ ageMonths: 100, height: 130, weight: 28 }];
+  for (const [opis, dane] of [
+    ['nazwiskiem', { name: 'Fikcyjna Ewa' }],
+    ['imieniem i nazwiskiem w danych pacjenta', { user: { firstName: 'Ewa', lastName: 'Fikcyjna' } }],
+    ['datą urodzenia', { user: { dobISO: '2017-03-04' } }],
+    ['wiekiem noworodka 0', { user: { age: 0 } }],
+    ['historią z „Obliczeń wzrostowych”', { growthBasic: { data: { measurements: historia } } }],
+    ['nazwiskiem z „Obliczeń wzrostowych”', { growthBasic: { name: 'Fikcyjna Ewa' } }],
+    ['historią zaawansowaną', { advanced: { data: { measurements: historia } } }],
+    ['wzrostem matki', { advanced: { motherHeight: 165 } }],
+    ['wiekiem kostnym', { advanced: { boneAgeContext: { version: 1, current: { years: 8 } } } }],
+    ['historią spożycia', { intake: { history: [{ ageMonths: 90, height: 120, weight: 22 }] } }],
+    ['danymi urodzeniowymi', { birth: { weight: 2500 } }],
+    ['danymi okołoporodowymi', { perinatal: { apgar: 9 } }],
+    ['pokwitaniem', { puberty: { onsetAgeYears: 9 } }],
+    ['punktem leczenia bisfosfonianami', { bisphosTherapyPoints: [{ ageMonths: 100 }] }],
+    ['lekiem w karcie bisfosfonianów', { bisphos: { drug: 'fikcyjny' } }],
+    ['punktem terapii GH', { ghTherapyPoints: [{ ageMonths: 100 }] }],
+    ['punktem leczenia otyłości', { obesityTherapyPoints: [{ ageMonths: 100 }] }],
+    ['ciśnieniem', { bp: { systolic: 110 } }],
+    ['tętnem dorosłego', { adultVitals: { heartRate: 70 } }],
+    ['liczbą oddechów', { respiratory: { rate: 20 } }],
+    ['obwodem głowy', { circumference: { head: 45 } }],
+    ['dawką steroidu', { steroid: { dose: '5' } }],
+    ['przekąską', { foods: { snacks: [{ key: 'fikcyjna', qty: 1 }], meals: [] } }],
+    ['adnotacją na siatce', { chartCreator: { note: 'fikcyjna' } }],
+    ['masą docelową', { plan: { customGoalKg: 30 } }],
+    ['klirensem', { clcr: { inputs: { creatinine: '0.6' } } }],
+    ['nieznaną sekcją', { nowaSekcja: { wynik: 1 } }],
+    ['identyfikatorem karty', { patientId: POPRZEDNI }],
+  ]) it('szkic tylko z ' + opis + ' wymaga pytania w obu kierunkach', () => {
+    for (const [stary, nowy] of [['free', 'pro'], ['pro', 'free']]) {
+      const h = kartaPoZmianiePlanu({ plan: nowy });
+      h.szkicWSesji(poprzedniPlan({ ...pusty, ...dane }, stary));
+      expect(h.zapisy.readMainSession()).toBeNull();
+      expect(h.api.growthConflictContent()).toBe('draft');
+    }
+  });
+
+  it('nieznana wersja, uszkodzony zapis i błąd odczytu wymagają pytania', () => {
+    const h = kartaPoZmianiePlanu();
+    h.wpisz(); h.zmienPlan('pro'); h.pola.weight.value = '';
+    for (const zapis of [{ ...poprzedniPlan(pusty), version: 2 }, '{niepełny', '[]', 'null']) {
+      h.szkicWSesji(zapis);
+      expect(h.api.growthConflictContent()).toBe('draft');
+    }
+    h.session.removeItem(SZKIC);
+    expect(h.api.growthConflictContent()).toBe('empty');
+    h.session.getItem = () => { throw new Error('fikcyjny błąd odczytu'); };
+    expect(h.api.growthConflictContent()).toBe('draft');
+  });
+
+  it('liczą się pola widoczne na stronie, także te, których nie ma jeszcze w szkicu', () => {
+    const h = kartaPoZmianiePlanu();
+    h.wpisz(); h.zmienPlan('pro'); h.pola.weight.value = ''; h.session.removeItem(SZKIC);
+    expect(h.api.growthConflictContent()).toBe('empty');
+    h.pola.name.value = 'Fikcyjna Ewa';
+    expect(h.api.growthConflictContent()).toBe('draft');
+    h.pola.name.value = '';
+    // Pole nieczynnego edytora Free pozostaje w dokumencie po przejściu na PRO.
+    const nazwisko = h.pole('basicGrowthName'); nazwisko.value = 'Fikcyjna Ewa';
+    expect(h.api.growthConflictContent()).toBe('draft');
+    nazwisko.value = '';
+    for (const id of ['basicGrowthMeasurements', 'advMeasurements', 'intakeMeasurements']) {
+      const tabela = h.doc.body.appendChild(Object.assign(h.doc.createElement('div'), { id }));
+      const wzrost = tabela.appendChild(Object.assign(h.doc.createElement('input'), { type: 'number', value: '' }));
+      tabela.appendChild(Object.assign(h.doc.createElement('input'), { type: 'checkbox', value: 'on' }));
+      expect(h.api.growthConflictContent()).toBe('empty');
+      wzrost.value = '130';
+      expect(h.api.growthConflictContent()).toBe('draft');
+      wzrost.value = '';
+    }
+    h.win.vildaDocproKartyApi = { hasEntries: () => true };
+    expect(h.api.growthConflictContent()).toBe('draft');
+    h.win.vildaDocproKartyApi = { hasEntries: () => false };
+    h.win.ClcrVisitSave = { hasUnsavedMeasurement: () => true };
+    expect(h.api.growthConflictContent()).toBe('draft');
+    h.win.ClcrVisitSave = { hasUnsavedMeasurement: () => false };
+    expect(h.api.growthConflictContent()).toBe('empty');
+  });
+
+  it('bez konfliktu i przy potwierdzaniu planu nie ma odpowiedzi', () => {
+    const h = kartaPoZmianiePlanu();
+    h.wpisz();
+    expect(h.api.growthConflictContent()).toBeNull();
+    h.zmienPlan('pending');
+    expect(h.api.growthConflictContent()).toBeNull();
+    h.zmienPlan('free');
+    expect(h.api.growthConflictContent()).toBeNull();
+    h.zmienPlan('pro');
+    expect(h.api.growthConflictContent()).toBe('draft');
+    h.zmienPlan('pending');
+    expect(h.api.growthConflictContent()).toBeNull();
+  });
+});
+
+describe('odrzucenie danych', () => {
+  for (const pacjent of [null, POPRZEDNI]) it(`usuwa szkic i pozwala wczytać wybranego pacjenta (${pacjent ? 'otwarta karta' : 'bez karty'})`, async () => {
+    const h = kartaPoZmianiePlanu({ pacjent });
+    expect(h.wpisz()).toBe(true); h.zmienPlan('pro');
+    const wybor = h.wybierz();
+    expect(wybor).toBeTruthy();
+    expect(h.api.discardGrowthConflict(h.wyczysc, h.api.waitingPatientLoad())).toBe('done');
+    expect(h.wyczysc).toHaveBeenCalledTimes(1);
+    expect(h.blokada()).toBe(false);
+    expect(h.pola.weight.value).toBe('');
+    expect(h.session.getItem(SZKIC)).toBeNull();
+    await chwila();
+    expect(h.wczytaj(wybor)).toBe(true);
+    expect(h.session.getItem(KARTA)).toBe(PACJENT);
+    expect(String(h.session.getItem(SZKIC))).not.toContain('Fikcyjna Ewa');
+  });
+
+  it('w konflikcie wczytanie bez odrzucenia nadal jest niemożliwe', () => {
+    const h = kartaPoZmianiePlanu();
+    h.wpisz(); h.zmienPlan('pro');
+    const przed = h.session.getItem(SZKIC);
+    expect(h.wczytaj(h.wybierz())).toBe(false);
+    expect(h.api.getSaveReadiness()).toEqual({ ready: false, reason: 'growth-plan-changed' });
+    expect(h.session.getItem(SZKIC)).toBe(przed);
+    expect(h.pola.weight.value).toBe('30');
+  });
+
+  it('czynność bez wyboru pacjenta (Szybka ścieżka) może być dokończona', () => {
+    const h = kartaPoZmianiePlanu({ pacjent: POPRZEDNI });
+    h.wpisz(); h.zmienPlan('pro');
+    expect(h.api.waitingPatientLoad()).toBeNull();
+    expect(h.api.discardGrowthConflict(h.wyczysc)).toBe('done');
+    expect(h.blokada()).toBe(false);
+  });
+
+  it('nic nie usuwa bez konfliktu, przy potwierdzaniu planu i gdy wybór pacjenta stracił ważność', () => {
+    for (const zmiana of [h => h.zmienPlan('free'), h => h.zmienPlan('pending')]) {
+      const h = kartaPoZmianiePlanu();
+      h.wpisz(); zmiana(h);
+      expect(h.api.discardGrowthConflict(h.wyczysc)).toBe('refused');
+      expect(h.wyczysc).not.toHaveBeenCalled();
+      expect(h.pola.weight.value).toBe('30');
+    }
+    const h = kartaPoZmianiePlanu();
+    h.wpisz(); h.zmienPlan('pro');
+    h.wybierz();
+    const czeka = h.api.waitingPatientLoad();
+    h.wybierz(POPRZEDNI);
+    expect(h.api.discardGrowthConflict(h.wyczysc, czeka)).toBe('refused');
+    expect(h.wyczysc).not.toHaveBeenCalled();
+    expect(h.session.getItem(SZKIC)).not.toBeNull();
+  });
+
+  it('nic nie ogłasza, gdy czyszczenie nie zdjęło blokady', () => {
+    const h = kartaPoZmianiePlanu();
+    h.wpisz(); h.zmienPlan('pro');
+    expect(h.api.discardGrowthConflict(() => {})).toBe('refused');
+    expect(h.api.discardGrowthConflict(() => { throw new Error('fikcyjny błąd czyszczenia'); })).toBe('refused');
+    expect(h.api.discardGrowthConflict(null)).toBe('refused');
+    expect(h.blokada()).toBe(true);
+    expect(h.session.getItem(SZKIC)).not.toBeNull();
+  });
+
+  it('po usunięciu danych wybór innego konta lub z niepełnego czyszczenia trzeba powtórzyć', () => {
+    for (const zmiana of [h => h.zmienKonto('inne-fikcyjne-konto'), h => h.session.setItem(KARTA, POPRZEDNI), () => { throw new Error('fikcyjny błąd'); }]) {
+      const h = kartaPoZmianiePlanu();
+      h.wpisz(); h.zmienPlan('pro');
+      const wybor = h.wybierz();
+      expect(h.api.discardGrowthConflict(() => { h.wyczysc(); zmiana(h); })).toBe('discarded');
+      expect(h.api.isAcceptedPatientLoadCurrent(wybor)).toBe(false);
+      expect(h.wczytaj(wybor)).toBe(false);
+    }
+  });
+
+  it('odnawia się tylko ostatni wybór', () => {
+    const h = kartaPoZmianiePlanu();
+    h.wpisz(); h.zmienPlan('pro');
+    const starszy = h.wybierz(POPRZEDNI), nowszy = h.wybierz();
+    expect(h.api.discardGrowthConflict(h.wyczysc)).toBe('done');
+    expect(h.api.isAcceptedPatientLoadCurrent(starszy)).toBe(false);
+    expect(h.api.isAcceptedPatientLoadCurrent(nowszy)).toBe(true);
+  });
+
+  it('zwykłe „Wyczyść” nadal unieważnia czekający wybór', () => {
+    const h = kartaPoZmianiePlanu();
+    h.wpisz(); h.zmienPlan('pro');
+    const wybor = h.wybierz();
+    h.wyczysc();
+    expect(h.blokada()).toBe(false);
+    expect(h.api.isAcceptedPatientLoadCurrent(wybor)).toBe(false);
+  });
+});
+
+describe('komunikaty przy zapisie i pliku JSON', () => {
+  const TEKST = 'Dane wpisano w innym planie lub przed zalogowaniem. Nie można ich zapisać. Wyczyść formularz, aby pracować dalej.';
+  it('zapis w konflikcie mówi, co można zrobić w tej karcie', () => {
+    const h = kartaPoZmianiePlanu({ plan: 'pro' });
+    h.wpisz(); h.zmienPlan('free');
+    const pokaz = vi.fn();
+    expect(h.api.saveUserData({ showTooltip: pokaz })).toBeNull();
+    expect(pokaz.mock.calls.flat()).toContain(TEKST);
+    expect(h.blokada()).toBe(true);
+    expect(h.pola.weight.value).toBe('30');
+  });
+
+  it('plik JSON nie jest wczytywany, a pole wyboru pliku wraca do stanu początkowego', () => {
+    const h = kartaPoZmianiePlanu();
+    h.wpisz(); h.zmienPlan('pro');
+    const pokaz = vi.fn(), wczytaj = vi.fn(), czytaj = vi.fn();
+    const przycisk = h.doc.body.appendChild(Object.assign(h.doc.createElement('button'), { id: 'loadDataBtn' }));
+    const pole = { value: 'C:\\fikcyjny.json', files: [{ name: 'fikcyjny.json', type: 'application/json', size: 20 }] };
+    const opcje = { applyLoadedData: wczytaj, readFileAsText: czytaj, showTooltip: pokaz, loadButton: przycisk };
+    expect(h.api.handleFile({ target: pole }, opcje)).toBeNull();
+    expect(pokaz.mock.calls.flat()).toContain(TEKST);
+    expect(czytaj).not.toHaveBeenCalled();
+    expect(wczytaj).not.toHaveBeenCalled();
+    expect(pole.value).toBe('');
+    expect(h.blokada()).toBe(true);
+  });
+});
+
+describe('strona bez formularza po wyczyszczeniu w innym panelu', () => {
+  const wyczyscGdzieIndziej = h => h.zapisy.dispatchUserStateCleared({ source: 'shell.clear-all' });
+  it('zaczyna od nowa i czyta szkic obecnego planu', () => {
+    const h = kartaPoZmianiePlanu();
+    h.wpisz(); h.zmienPlan('pro');
+    expect(h.blokada()).toBe(true);
+    h.session.removeItem(SZKIC);
+    // Nasłuch strony rejestruje się później niż moduł zapisu i widzi już nowy stan.
+    const widziane = [];
+    h.win.addEventListener('vilda:user-state-cleared', () => widziane.push(h.blokada()));
+    wyczyscGdzieIndziej(h);
+    expect(widziane).toEqual([false]);
+    h.szkicWSesji({ version: 1, _vildaGrowthPlan: 'pro', user: { age: 6 } });
+    expect(h.zapisy.readMainSession()).toEqual({ version: 1, user: { age: 6 } });
+  });
+
+  it('blokada zostaje, dopóki szkic istnieje albo nie można go sprawdzić', () => {
+    const h = kartaPoZmianiePlanu();
+    h.wpisz(); h.zmienPlan('pro');
+    wyczyscGdzieIndziej(h);
+    expect(h.zapisy.releaseClearedGrowthEditor()).toBe(false);
+    expect(h.blokada()).toBe(true);
+    const odczyt = h.session.getItem;
+    h.session.getItem = () => { throw new Error('fikcyjny błąd odczytu'); };
+    expect(h.zapisy.releaseClearedGrowthEditor()).toBe(false);
+    h.session.getItem = odczyt;
+    expect(h.blokada()).toBe(true);
+    h.session.removeItem(SZKIC);
+    expect(h.zapisy.releaseClearedGrowthEditor()).toBe(true);
+    expect(h.blokada()).toBe(false);
+  });
+
+  it('bez poprzedniego edytora nie unieważnia trwającego zapisu', () => {
+    const h = kartaPoZmianiePlanu();
+    const wersja = h.zapisy.growthGeneration();
+    expect(h.zapisy.releaseClearedGrowthEditor()).toBe(true);
+    expect(h.zapisy.growthGeneration()).toBe(wersja);
+  });
+});
+
+describe('karty DocPro spoza szkicu wizyty', () => {
+  function karty(pola) {
+    const wezly = pola.map(pole => ({ type: 'text', tagName: 'INPUT', value: '', defaultValue: '', ...pole }));
+    const zapytania = [];
+    const win = { addEventListener() {}, setTimeout() {}, vildaOnReady() {}, VildaPersistence: {} };
+    const doc = { readyState: 'complete', addEventListener() {}, getElementById: () => null,
+      querySelectorAll: selektor => { zapytania.push(selektor); return selektor.includes('#fluCard input') ? wezly : []; } };
+    win.document = doc;
+    const zrodlo = fs.readFileSync(new URL('../../docpro_state_persist.js', import.meta.url), 'utf8');
+    new Function('window', 'document', 'MutationObserver', 'setTimeout', 'clearTimeout', zrodlo)(
+      win, doc, class { observe() {} disconnect() {} }, () => 0, () => {});
+    return { wynik: () => win.vildaDocproKartyApi.hasEntries(), zapytania };
+  }
+  const opcje = (...lista) => lista.map(([value, selected, domyslna]) => ({ value, selected: !!selected, defaultSelected: !!domyslna }));
+
+  it('wartości ze strony to brak wpisu', () => {
+    const { wynik, zapytania } = karty([
+      { defaultValue: '5', value: '5' }, { type: 'checkbox', checked: true, defaultChecked: true },
+      { tagName: 'SELECT', value: 'a', options: opcje(['a', true], ['b']) },
+      { tagName: 'SELECT', value: 'b', options: opcje(['a'], ['b', true, true]) },
+      { tagName: 'SELECT', multiple: true, options: opcje(['a'], ['b']) },
+      { type: 'hidden', value: 'x', defaultValue: '' }, { type: 'button', value: 'Dalej', defaultValue: '' },
+    ]);
+    expect(wynik()).toBe(false);
+    for (const karta of ['ghIgfTherapyCard', 'antibioticTherapyCard', 'sgaBirthCard', 'fluCard', 'obesityCard', 'hypertensionCard',
+      'thyroidCancerKidsCard', 'bisphosCard', 'ghTherapyRetroContainer']) expect(zapytania.at(-1)).toContain('#' + karta + ' input');
+  });
+
+  it('każda zmiana względem strony jest wpisem', () => {
+    for (const pole of [
+      { value: '12' }, { tagName: 'TEXTAREA', type: 'textarea', value: 'fikcyjna notatka' }, { defaultValue: '5', value: '' },
+      { type: 'checkbox', checked: true, defaultChecked: false }, { type: 'radio', checked: false, defaultChecked: true },
+      { tagName: 'SELECT', value: 'b', options: opcje(['a'], ['b', true]) },
+      { tagName: 'SELECT', multiple: true, options: opcje(['a', true], ['b']) },
+    ]) expect(karty([pole]).wynik()).toBe(true);
+  });
+});
