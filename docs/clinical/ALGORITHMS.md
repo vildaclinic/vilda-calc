@@ -47531,8 +47531,8 @@ Akceptacja kliniczna przypadków K-1…K-9: **do uzyskania**. Progi, okna i kryt
 4. *Kilka Kontynuacji jednego cyklu:* pomiar od pacjenta przed pomiarem z gabinetu, więc ocenę liczy gabinet; przy tym samym
    źródle ostatni jest wpis zapisany później.
 5. *Chwila zapisu* to chwila powstania wpisu, z jego identyfikatora. Poprawka wpisu jej nie zmienia, a każde urządzenie
-   liczy ją tak samo. Dawne punkty bez chwili są najstarsze, w kolejności dawnej listy; tak samo punkty
-   zapisane jednocześnie („Migracja z notatek”), ale u nich Kontynuacje stoją przed Zakończeniem i Włączeniem.
+   liczy ją tak samo. Dawne punkty bez chwili są najstarsze, w kolejności dawnej listy; punkty zapisane
+   jednocześnie („Migracja z notatek”) też stoją w kolejności listy.
 
 Reguły cykli oceniają teraz dokładnie ten układ, który potem się odczyta; podgląd w DocPro i okno wpisu w Karcie tak samo.
 Dotąd przyjmowały wpis, gdy pasował w dowolnym miejscu wśród wpisów z tej daty, a potem mógł się on odczytać inaczej. Dlatego
@@ -47564,9 +47564,10 @@ z wizyty, którego nie ma na liście leczenia, stoi przed pomiarami leczenia z t
 klasy BMI i zdarzenia liczą się z **jednego wyniku na dzień** — ostatniego, a w dniu odniesienia z samej masy odniesienia: różnica
 między wagą domową a gabinetową z tego samego dnia nie jest odzyskiem masy (K-9) ani „wyjściem z otyłości”. Na wykresie zostają
 wszystkie pomiary; gdy jest wśród nich niższy niż najniższy wynik dnia, a po nim są dalsze pomiary, opis kamienia to mówi. Klasę
-BMI daje ostatni pomiar dnia, który ma wzrost, bo wpis z Karty bywa bez niego. Gdy choć jeden pomiar pacjenta nie
+BMI daje masa wyniku dnia; gdy ten wpis nie ma wzrostu (w Karcie jest nieobowiązkowy), wzrost bierze się z innego pomiaru z tego dnia. Gdy choć jeden pomiar pacjenta nie
 ma daty, oś idzie według wieku; dwie wizyty z tego samego miesiąca stoją wtedy według dat (dotąd mogły stanąć odwrotnie i dać
-fałszywy odzysk masy).
+fałszywy odzysk masy). W miesiącu z wpisem leczenia bez daty pomiary z listy leczenia stoją w jej kolejności, a pomiar spoza listy
+zostaje na swoim miejscu.
 
 **Statystyki bazy** (`vilda_patients_list.js`, leczenie otyłości po 12 tygodniach i 6 miesiącach) z kilku pomiarów z jednego dnia
 biorą ostatni na liście, jak Karta; dotąd liczyły pierwszy. Wybór dnia w oknie się nie zmienia.
@@ -47610,8 +47611,7 @@ cztery wpisy jednego dnia, bez trwającego leczenia) czyta się źle tak jak dot
 cyklami; mówi o nich dopisek. Sejf liczy listy pacjentów z zapisu ostatniej wizyty, więc poprawią się przy najbliższym zapisie
 wizyty. Kafelki Karty liczą zmianę „od włączenia” także dla pomiaru z dnia Włączenia, jak dotąd. Cykl bez Włączenia liczy się od
 pierwszego pomiaru dnia, więc od domowego, gdy tego dnia są oba. Wpis leczenia bez daty sprawia, że cały jego miesiąc życia czyta
-się jak jeden dzień (tak jak dotąd). Na liście z „Migracji z notatek” z kilkoma wpisami
-z jednej daty między Zakończeniem a Włączeniem rozstrzyga kolejność listy; samo narzędzie tworzy jeden wpis na dzień. Nie sprawdzono Safari ani prawdziwych danych.
+się jak jeden dzień (tak jak dotąd). Nie sprawdzono Safari ani prawdziwych danych.
 
 ## Leczenie otyłości — lek z „Ustaw” zostaje na dawnych punktach (P-OTYLOSC-USTAW-LEK, SW 1.1.852, `obesity_therapy_monitor.js` 37, 2026-12-22)
 

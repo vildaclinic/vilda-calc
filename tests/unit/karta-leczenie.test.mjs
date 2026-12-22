@@ -3360,7 +3360,7 @@ describe('P-OTYLOSC-JEDEN-DZIEN — wpisy z jedną datą: wejście → wynik w K
     const zapis = (v, iso) => ({ ...w.D.zakoduj(PID, v), createdAtISO: iso, updatedAtISO: iso });
     const powtorka = w.D.planMigracji({ niezmigrowane: [{ id, punkt: w.stan.punkty[0] }] }, PID).map((v) => zapis(v, '2026-12-02T08:00:00.000Z'));
     let notatki = [...powtorka, ...w.notatki];
-    const dodaj = (d, iso) => { notatki = [...w.D.planNowego(w.D.zloz(notatki, []), PID, d, { teraz: new Date(iso), bezWlaczenia: true }).wersje.map((v) => zapis(v, iso)), ...notatki]; };
+    const dodaj = (d, iso) => { vi.setSystemTime(new Date(iso)); notatki = [...w.D.planNowego(w.D.zloz(notatki, []), PID, d, { teraz: new Date(iso), bezWlaczenia: true }).wersje.map((v) => zapis(v, iso)), ...notatki]; };
     dodaj(p('end', '2026-04-06', 100, WEGOVY), '2026-12-03T08:00:00.000Z');
     expect(w.D.zloz(notatki, []).wpisy.filter((x) => x.zbedne)).toHaveLength(1);
     dodaj(p('continue', '2026-08-10', 94.8, SAXENDA), '2026-12-04T08:00:00.000Z');
@@ -3370,6 +3370,13 @@ describe('P-OTYLOSC-JEDEN-DZIEN — wpisy z jedną datą: wejście → wynik w K
   it('usunięcie wpisu, po którym w cyklu zostałoby samo Zakończenie: jest powód, bez rady nie do wykonania', () => {
     const C = karta({}).okno.VildaCykleLeczenia, lista = kartaPo([ZMIANA[1], { ...ZMIANA[0], ...SAXENDA, weight: 104.2 }, { ...WEG[0], ...SAXENDA, dateISO: '2026-02-10', ageMonths: 1, ageYears: 40 }, p('continue', '2026-08-12', 98.5, SAXENDA)]).stan.punkty;
     expect(C.sprawdz(lista, { rodzaj: 'usun', id: lista[0].id })).toMatchObject({ ok: false, komunikat: 'Bez tego wpisu w cyklu 1 zostałoby samo Zakończenie (08.04.2026).' });
+    // To samo, gdy przeszłaby Kontynuacja: żadna zmiana jej daty nie odblokuje usunięcia.
+    const w = (id, x) => ({ ...x, id }), k = [w('dawny-0', { ...WEG[0], ...SAXENDA, dateISO: '2026-02-10', ageMonths: 1, ageYears: 40 }), w('dawny-1', { ...ZMIANA[0], ...BEZ_LEKU }), w('dawny-2', { ...ZMIANA[0], ...WEGOVY, type: 'continue', weight: 104.2 }), w('dawny-3', p('continue', '2026-08-12', 98.5, WEGOVY))];
+    expect(C.podziel(k)).toMatchObject({ niezgodnosci: [], cykle: [{}, {}] });
+    expect(C.sprawdz(k, { rodzaj: 'usun', id: 'dawny-0' })).toMatchObject({ ok: false, komunikat: 'Bez tego wpisu w cyklu 1 zostałoby samo Zakończenie (08.04.2026).' });
+    // Wpis z innego cyklu niż samo Zakończenie: powód wskazuje wpis, który by przeszedł, i radę, która działa.
+    const inny = [w('otyl-mx4e0001-aaaaaaaa', { ...ZMIANA[1], ...WEGOVY, weight: 100 }), w('otyl-mx4f0001-aaaaaaaa', { ...ZMIANA[1], ...SAXENDA, weight: 99 }), w('otyl-mx4g0001-aaaaaaaa', { ...ZMIANA[0], ...SAXENDA, weight: 98 })];
+    expect(C.sprawdz(inny, { rodzaj: 'usun', id: inny[0].id })).toMatchObject({ ok: false, komunikat: expect.stringMatching(/^Bez tego wpisu Włączenie 08\.04\.2026, 99 kg, przeszłoby z cyklu 2 do cyklu 1\. Najpierw popraw datę albo lek tamtego wpisu\.$/) });
   });
 
   it('pytanie o przejście do innego cyklu nazywa to, co się zmienia: datę albo lek', () => {

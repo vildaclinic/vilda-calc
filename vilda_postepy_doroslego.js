@@ -729,15 +729,19 @@
 
     /* Oś z wieku: w tym samym miesiącu życia pomiary z datami stoją według dat, a pomiar bez daty zostaje na swoim miejscu
        (P-OTYLOSC-JEDEN-DZIEN). Bez tego jeden dawny pomiar bez daty odwracał dwie wizyty z jednego miesiąca. Wyjątek to miesiąc
-       z wpisem leczenia, który i po scaleniu nie ma daty: lista leczenia traktuje go w całości jak jeden dzień, więc bierzemy jej
-       kolejność. */
+       z wpisem leczenia, który i po scaleniu nie ma daty: lista leczenia traktuje go w całości jak jeden dzień, więc pomiary
+       z listy stoją w jej kolejności, a pomiar spoza listy zostaje na swoim miejscu. */
     var uporzadkowane = seria.slice().sort(function (a, b) {
       return klucz(a, os) - klucz(b, os);
     });
     var bezDaty = {}, miesiace = {}, lista = normSeria(o.punktyLeczenia);
-    var miejsceNaLiscie = function (p) { for (var m = 0; m < lista.length; m++) if (pomiarZCykli(p, [lista[m]])) return m + 1; return 0; };
+    var miejsceNaLiscie = function (p) {
+      var j = 0;
+      for (var m = 0; m < lista.length; m++) if (pomiarZCykli(p, [lista[m]]) && (!j || (p.dateISO && lista[m].dateISO === p.dateISO))) j = m + 1;
+      return j;
+    };
     uporzadkowane.forEach(function (p) { if (p.ms == null && miejsceNaLiscie(p)) bezDaty[klucz(p, os)] = true; });
-    uporzadkowane.forEach(function (p, n) { var k = klucz(p, os); if (p.ms != null || bezDaty[k]) (miesiace[k] = miesiace[k] || []).push(n); });
+    uporzadkowane.forEach(function (p, n) { var k = klucz(p, os); if (bezDaty[k] ? miejsceNaLiscie(p) : p.ms != null) (miesiace[k] = miesiace[k] || []).push(n); });
     Object.keys(miesiace).forEach(function (k) {
       var te = miesiace[k].map(function (n) { return uporzadkowane[n]; })
         .sort(function (a, b) { return bezDaty[k] ? miejsceNaLiscie(a) - miejsceNaLiscie(b) : a.ms - b.ms; });
@@ -1035,12 +1039,15 @@
     }
 
     /* Przejścia klas BMI — tylko tam, gdzie klucz klasy naprawdę się zmienił. */
-    /* Z jednego dnia liczy się ostatni pomiar, z którego da się policzyć BMI: wpis z Karty bywa bez wzrostu. */
-    var poprzednia = null, klasaDnia = {};
-    poOdniesieniu.concat(samoOdniesienie || []).forEach(function (s) { if (s.dateISO && s.klasa) klasaDnia[s.dateISO] = s; });
+    /* Klasa liczy się z masy wyniku dnia. Wpis z Karty bywa bez wzrostu — wtedy wzrost bierzemy z innego pomiaru z tego dnia. */
+    var poprzednia = null, wzrostDnia = {};
+    poOdniesieniu.forEach(function (s) { if (s.dateISO && s.wzrost) wzrostDnia[s.dateISO] = s.wzrost; });
     for (var c = 0; c < wynik.seria.length; c++) {
       var kl = wynik.seria[c].klasa;
-      if (!kl || (!wynik.seria[c].przedOdniesieniem && wynik.seria[c].dateISO && klasaDnia[wynik.seria[c].dateISO] !== wynik.seria[c])) continue;
+      if (!wynik.seria[c].przedOdniesieniem) {
+        kl = wynikiDni.indexOf(wynik.seria[c]) < 0 ? null : kl || klasaZ(bmiZ(wynik.seria[c].masa, wzrostDnia[wynik.seria[c].dateISO]));
+      }
+      if (!kl) continue;
       if (poprzednia && poprzednia.klasa.klucz !== kl.klucz) {
         var iOd = KOLEJNOSC_KLAS.indexOf(poprzednia.klasa.klucz);
         var iDo = KOLEJNOSC_KLAS.indexOf(kl.klucz);
@@ -1066,7 +1073,7 @@
           });
         }
       }
-      poprzednia = wynik.seria[c];
+      poprzednia = { klasa: kl, przedOdniesieniem: wynik.seria[c].przedOdniesieniem };
     }
 
     /* Utrata zdobytego pasma — efekt jo-jo widziany po pasmach, bez nowego progu. */

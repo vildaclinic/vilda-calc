@@ -225,17 +225,14 @@
 
   // Bez chwili w identyfikatorze są tylko dawne punkty: najstarsze, między sobą w kolejności listy, a po przeniesieniu
   // w kolejności notatek (przeniesienie zapisuje listę po kolei, więc przerwane zostawia na liście punkty dalsze).
-  // Tak samo punkty „Migracji z notatek”, która zapisuje całą listę w jednej chwili.
-  // Kontynuacje stoją u nich pierwsze, a między Zakończeniem a Włączeniem rozstrzyga lista: leczenie włączone i zakończone jednego
-  // dnia zostaje jednym zamkniętym cyklem, a samo Zakończenie przed Włączeniem — osobnym.
-  var RODZAJ_Z_MIGRACJI = { continue: 0, end: 1, start: 1 };
+  // Tak samo punkty „Migracji z notatek”, która zapisuje całą listę w jednej chwili: rozstrzyga sama kolejność listy, więc
+  // zapisanie listy w kolejności z ekranu niczego już nie przestawia.
   function zMigracji(x) { return /(?:^|-)\d{13}-mig-/.test(String(x.p.id)); }
   function wczesniejZapisany(a, b) {
     if ((a.t == null) !== (b.t == null)) return a.t == null ? -1 : 1;
     if (a.t !== b.t) return a.t - b.t;
     var zListy = a.t == null || (zMigracji(a) && zMigracji(b));
-    return (a.t != null && zListy ? RODZAJ_Z_MIGRACJI[a.p.type] - RODZAJ_Z_MIGRACJI[b.p.type] : 0) ||
-      (zListy ? a.kl - b.kl || a.zapas - b.zapas : 0) || (a.p.id < b.p.id ? -1 : a.p.id > b.p.id ? 1 : 0);
+    return (zListy ? a.kl - b.kl || a.zapas - b.zapas : 0) || (a.p.id < b.p.id ? -1 : a.p.id > b.p.id ? 1 : 0);
   }
 
   function pacjentPrzedGabinetem(a, b) {
@@ -446,7 +443,7 @@
       var koniec = przed.cykle[n1 - 1].zakonczenie, iK = nowy.punkty.indexOf(koniec), krotko = { krotko: 'Połączyłoby cykl ' + n1 + ' z cyklem ' + n2 };
       var ruch = nowy.punkty.filter(function (p, i) { return p !== koniec && (mP[kl(p)] === n1 ? i > iK : mP[kl(p)] === n2 && i < iK); })[0];
       if (!ruch) return blad('polaczenie-cykli', 'Usunięcie tego wpisu połączyłoby cykl ' + n1 + ' z cyklem ' + n2 + '.', krotko);
-      if (ruch.type === 'start' && przed.cykle[n1 - 1].punkty.every(function (p) { return p === koniec || p === oryg; })) {
+      if (mP[kl(oryg)] === n1 && przed.cykle[n1 - 1].punkty.every(function (p) { return p === koniec || p === oryg; })) {
         return blad('polaczenie-cykli', 'Bez tego wpisu w cyklu ' + n1 + ' zostałoby samo Zakończenie (' + opisPunktu(koniec) + ').', krotko);
       }
       var z = mP[kl(ruch)];
