@@ -440,6 +440,10 @@ sekcji, po module punktów (program i preparat bieżącego kursu).
 - **Kiedy jest.** Tylko w Karcie w Gabinecie i tylko u pacjenta z punktami leczenia.
   Kurs zakończony — blok zwinięty („Kurs zakończono w …”, „Rozwiń”). Brak masy
   w pomiarze — komunikat z odnośnikiem do Analizy.
+- **Ten sam blok poza Kartą.** `kalkulator-gh.html` („Dawka GH / IGF-1” w menu
+  „Narzędzia kliniczne”, plan PRO, etap 5b) rysuje go w trybie `kalkulator`: bez
+  pacjenta i bez wizyty, masę wpisuje lekarz, nic się nie zapisuje i nie ma
+  „Zaplanuj kontrolę”. Reguły: P-GH-KALKULATOR w `docs/clinical/ALGORITHMS.md`.
 - **Co pokazuje.** Preparat (z bieżącego kursu), „Dawka podawana” ⇄ „Dawka na kg”
   (na starcie propozycja programu), linia dawki, notki, „Wydanie leku”: 90 dni,
   180 dni, „Inny okres” (liczba dni ⇄ systemowe pole daty kontroli), zapotrzebowanie,

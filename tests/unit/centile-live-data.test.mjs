@@ -944,6 +944,29 @@ describe('Siatka Zemel — źródło i własność migawki', () => {
     expect(h.writes).not.toHaveBeenCalled();
   });
 
+  it.each([[undefined, { mode: 'summary' }], [{ mode: 'summary' }, undefined]])('przejście siatki %o → %o w trakcie pisania nie zatwierdza połowy liczby', async (from, to) => {
+    const h = setup();
+    await h.api.getSnapshot(from);
+    focusMeasurement(h, 'height'); typeMeasurement(h, 'height', '1');
+    expect(await h.api.getResult(to)).toMatchObject({ status: 'pending', reason: 'measurement-edit' });
+    typeMeasurement(h, 'height', '189'); blurMeasurement(h, 'height');
+    expect(await h.api.getSnapshot(to)).toMatchObject({ currentHeight: 189 });
+  });
+
+  it('stuknięcie zakładki siatki bez opuszczenia pola (telefon) czeka na zatwierdzenie', async () => {
+    const h = setup();
+    focusMeasurement(h, 'height'); typeMeasurement(h, 'height', '15');
+    expect(await h.api.getResult({ mode: 'summary' })).toMatchObject({ status: 'pending', reason: 'measurement-edit' });
+  });
+
+  it('wpis innego pacjenta nie przechodzi razem ze zmianą miejsca siatki', async () => {
+    const h = setup();
+    await h.api.getSnapshot();
+    focusMeasurement(h, 'height'); typeMeasurement(h, 'height', '1');
+    h.doc.emit('vilda:patient-loaded', { detail: { patientId: 'fikcyjny-inny', source: 'pick' } });
+    expect((await h.api.getResult({ mode: 'summary' })).reason).not.toBe('measurement-edit');
+  });
+
   it.each(['M', 'F'])('kieruje oba pomiary %s do rzeczywistego Zemel LMS i istniejących silników', async (sex) => {
     const h = setup();
     h.state.population = 'DS'; h.fields.sex.value = sex;
