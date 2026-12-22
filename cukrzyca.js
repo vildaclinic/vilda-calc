@@ -21,7 +21,7 @@
       if ((session || person) && !account) return null;
       // The visit identifies the calculation owner before the growth plan is
       // confirmed. Weight still waits for the confirmed draft (see weight()).
-      const visit = adapter?.readMainSessionVisit();
+      const visit = adapter?.readMainSessionVisit?.();
       const visitId = visit && (visit.patientId || null) === person ? visit.visitId : null;
       const token = shell?.getPatientContextToken?.() || null;
       return { account, person, token, visitId, key: JSON.stringify([account, person, visitId]) };

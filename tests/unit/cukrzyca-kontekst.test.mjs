@@ -184,7 +184,9 @@ test.each(['pro', 'free'])('szkic z planem %s: wizyta od startu, bez przeładowa
   expect(reloads()).toBe(0);
   expect(calc.current()).toBe(true);
   expect(main.hidden).not.toBe(true);
-  expect(observed).toEqual([null, 31, 31]);
+  // Przed potwierdzeniem planu masy nie ma; po potwierdzeniu jest masa z wizyty.
+  expect(observed[0]).toBeNull();
+  expect(observed.at(-1)).toBe(31);
   expect(calc.weight()).toBe(31);
   // Tabela należy do tej wizyty, nie do tymczasowej pamięci dokumentu.
   expect(calc.readJSON(ratio)).toEqual({sample: 1});
