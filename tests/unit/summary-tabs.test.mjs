@@ -415,6 +415,8 @@ describe('professional summary tabs — stable DOM and chart ownership', () => {
   it('arkusz pokazuje kartę ze zdaniem mimo stylu renderera, ale nie kartę wyłączoną w Ustawieniach', () => {
     const css = fs.readFileSync(new URL('../../vilda_centile_live_panel.css', import.meta.url), 'utf8');
     expect(css).toContain('#currentSummaryWrap.vilda-summary-guidance:where(:not(.hidden-by-settings)),#currentSummaryCard.vilda-summary-guidance{display:block!important}');
+    // Zdanie jest jedyną treścią karty: kontrast 5,13:1 na białym tle (WCAG AA wymaga 4,5:1).
+    expect(css).toMatch(/\.vilda-summary-chart-empty\{[^}]*;color:var\(--text-muted\);/);
   });
 
   it('Gabinet: karta wyłączona w Ustawieniach nie zabiera siatki pustej wizyty z jej miejsca', () => {

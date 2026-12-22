@@ -121,7 +121,7 @@ html.vilda-centile-live-reserved #vildaCentileLiveMount+#currentSummaryWrap{marg
 .vilda-summary-tabs[hidden],#currentSummaryContent[hidden],#vildaSummaryChartPanel[hidden]{display:none!important}
 .vilda-summary-chart-panel{min-width:0;min-height:0}
 #currentSummaryCard[data-summary-tab=chart]>.current-summary-actions{display:none!important}
-.vilda-summary-chart-empty{margin:0;padding:40px var(--space-16px);color:#657c80;font-size:14px;line-height:1.5;text-align:center}
+.vilda-summary-chart-empty{margin:0;padding:40px var(--space-16px);color:var(--text-muted);font-size:14px;line-height:1.5;text-align:center}
 /* A new visit without results: the renderer keeps the card hidden with an inline style, the tabs show it.
    A card switched off in Settings stays hidden. */
 #currentSummaryWrap.vilda-summary-guidance:where(:not(.hidden-by-settings)),#currentSummaryCard.vilda-summary-guidance{display:block!important}

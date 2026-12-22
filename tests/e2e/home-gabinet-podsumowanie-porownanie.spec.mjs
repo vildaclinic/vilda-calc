@@ -285,6 +285,8 @@ test('bez podanej płci karta z siatką jest ukryta i zostaje prośba o wybór p
   const record = fictionalPatient({ firstName: 'Dominik' });
   record.user.sex = record.advanced.data.sex = '';
   await loadPatient(frame, await saveFictional(frame, record), 'new');
+  // Zanim siatka się narysuje, karta i tak jest ukryta. Najpierw czekamy, aż zakładki przejmą siatkę pustej wizyty.
+  await expect.poll(() => frame.evaluate(() => window.VildaSummaryTabs.getState().mode)).toBe('summary');
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(frame.locator('#sex')).toHaveValue('');
