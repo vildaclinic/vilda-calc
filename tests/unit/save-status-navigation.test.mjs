@@ -330,3 +330,106 @@ describe('P-CHIP-NAWIGACJA — zakończenie wyboru „Nowy pomiar”', () => {
     expect(env.indicator.getReferenceFingerprint()).toBe(reference);
   });
 });
+
+// P-STATUS-WIERSZ: zapis pamięta pozycję wiersza w tabeli (domIndex). Po odświeżeniu
+// pozycje liczą się od nowa, więc starszy pomiar dopisany na dole tabeli albo przyjęty
+// z bazy nie może wyglądać jak edycja lekarza.
+describe('P-STATUS-WIERSZ — sama pozycja wiersza nie jest zmianą', () => {
+  const VISIT = {
+    version: 1, visitId: '11111111-1111-4111-8111-111111111111', patientId: PATIENT,
+    origin: 'explicit', clinicalDateISO: '2026-06-17', createdAtISO: '2026-06-17T11:00:00.000Z',
+  };
+  const row = (ageMonths, height, weight, domIndex, extra = {}) => ({
+    ageMonths, ageYears: ageMonths / 12, height, weight, ...(domIndex === undefined ? {} : { domIndex }), ...extra,
+  });
+  // 96 mies.: pomiar przyjęty z bazy. Jeden zapis nie ma pozycji, drugi pamięta koniec tabeli.
+  const saved = (...positions) => [
+    row(84, 123.6, 23.9, positions[0]),
+    row(96, 129, 26, positions[1], { uid: 'm-fikcyjny-96', dateISO: '2021-06-17' }),
+    row(108, 135, 29.9, positions[2]), row(120, 141, 33, positions[3]), row(144, 153, 40, positions[4]),
+  ];
+  function reopened(section, rows, edit = () => {}) {
+    const payload = value => ({ ...fictionalPayload(), visit: clone(VISIT), [section]: { data: { measurements: value } } });
+    const live = payload(rows.map((value, index) => ({ ...value, domIndex: index })));
+    edit(live[section].data.measurements, live);
+    const legacyReference = { fp: JSON.stringify({ core: payload(rows), clcr: null }), dirty: false,
+      savedAtISO: SAVED_AT, snapshotCount: 4, patientName: live.name };
+    const env = environment({ initial: live, free: section === 'growthBasic', legacyReference });
+    env.compare();
+    return env;
+  }
+
+  it.each([
+    ['advanced', 'przyjęty z bazy', [0, undefined, 1, 2, 3]],
+    ['advanced', 'dopisany na dole tabeli', [0, 4, 1, 2, 3]],
+    ['growthBasic', 'przyjęty z bazy', [0, undefined, 1, 2, 3]],
+    ['growthBasic', 'dopisany na dole tabeli', [0, 4, 1, 2, 3]],
+  ])('%s: starszy pomiar %s nie daje zmiany po odświeżeniu', (section, _label, positions) => {
+    const env = reopened(section, saved(...positions));
+    expect(env.indicator.getState()).toBe('saved');
+    expect(JSON.parse(JSON.parse(env.storage.get('vilda-save-ref-v1')).fp).core[section].data.measurements)
+      .toEqual(clone(saved(...positions)));
+  });
+
+  it('pomiar nadal stojący na dole tabeli porównuje się razem z pozycją, jak dotąd', () => {
+    // Bez odświeżenia pozycja jest po obu stronach ta sama. Różni się tylko wiek zaokrąglony w starszym zapisie.
+    const rows = saved(0, 4, 1, 2, 3);
+    Object.assign(rows[1], { ageMonths: 100, ageYears: 8.33 });
+    const env = reopened('advanced', rows, live => live.forEach((value, index) => {
+      Object.assign(value, { domIndex: rows[index].domIndex, ageYears: value.ageMonths / 12 });
+    }));
+    expect(env.indicator.getState()).toBe('saved');
+  });
+
+  // Punkt leczenia GH zajmuje miejsce w tabeli PRO, ale nie ma go na zapisanej liście ręcznych pomiarów.
+  it('advanced: punkt leczenia GH w tabeli nie przywraca fałszywej zmiany ani nie ukrywa edycji', () => {
+    const table = saved().map(value => ({
+      getAttribute: () => null,
+      querySelector: name => ({ value: String({ '.adv-age-years': Math.floor(value.ageMonths / 12),
+        '.adv-age-months': value.ageMonths % 12, '.adv-height': value.height, '.adv-weight': value.weight }[name]) }),
+    }));
+    table.splice(1, 0, { getAttribute: name => name === 'data-gh-id' ? 'fikcyjny-punkt' : null });
+    const env = reopened('advanced', saved(0, 5, 2, 3, 4), rows => {
+      rows.forEach((value, index) => { value.domIndex = index && index + 1; });
+    });
+    env.win.document.getElementById = id => id === 'advMeasurements' ? { querySelectorAll: () => table } : null;
+    env.compare();
+    expect(env.indicator.getState()).toBe('saved');
+    const edited = clone(env.payload);
+    edited.advanced.data.measurements[1].weight = 26.1;
+    env.replace(edited);
+    env.compare();
+    expect(env.indicator.getState()).toBe('dirty');
+  });
+
+  const edits = {
+    'masa': rows => { rows[1].weight = 26.1; },
+    'wzrost': rows => { rows[2].height = 135.1; },
+    'wiek': rows => { rows[1].ageMonths = 97; rows[1].ageYears = 97 / 12; },
+    'dzień': rows => { rows[1].dateISO = '2021-06-18'; },
+    'brak dnia': rows => { delete rows[1].dateISO; },
+    'identyfikator': rows => { rows[1].uid = 'm-fikcyjny-inny'; },
+    'brak identyfikatora': rows => { delete rows[1].uid; },
+    'wiek kostny': rows => { rows[3].boneAgeYears = 9; },
+    'notatka': rows => { rows[3].arrowEnabled = true; rows[3].arrowComment = 'Fikcyjna uwaga'; },
+    'usunięty wiersz': rows => { rows.splice(1, 1); rows.forEach((value, index) => { value.domIndex = index; }); },
+    'dodany wiersz': rows => { rows.push(row(150, 156, 43, rows.length)); },
+    'zamiana kolejności': rows => { [rows[2], rows[3]] = [rows[3], rows[2]]; rows.forEach((value, index) => { value.domIndex = index; }); },
+    'wiersz poza swoim miejscem': rows => { rows[2].domIndex = 7; },
+  };
+  it.each(['advanced', 'growthBasic'].flatMap(section => Object.keys(edits).map(name => [section, name])))(
+    '%s: %s nadal oznacza niezapisane zmiany', (section, name) => {
+      for (const positions of [[0, 4, 1, 2, 3], [0, undefined, 1, 2, 3], [0, 1, 2, 3, 4]]) {
+        const env = reopened(section, saved(...positions), edits[name]);
+        expect(env.indicator.getState()).toBe('dirty');
+      }
+    });
+
+  it.each([
+    ['inna wizyta', live => { live.visit.visitId = '33333333-3333-4333-8333-333333333333'; }],
+    ['inny pacjent w wizycie', live => { live.visit.patientId = 'fictional-other-patient'; }],
+  ])('%s nie korzysta z tego dopasowania', (_label, edit) => {
+    const env = reopened('advanced', saved(0, 4, 1, 2, 3), (_rows, live) => edit(live));
+    expect(env.indicator.getState()).toBe('dirty');
+  });
+});

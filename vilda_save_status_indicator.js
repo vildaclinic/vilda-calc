@@ -158,7 +158,7 @@ function withoutCurrentMeasurementMirror(current,reference,patientId){
 // Growth controls restore whole months, then derive decimal years. Old
 // observations can lack that projection or store it to two decimal places.
 // Amend only this parsed copy of the reference. The full comparison below
-// still checks the visit, positions, ids, dates, annotations and values.
+// still checks the visit, order, ids, dates, annotations and values.
 function projectSavedGrowthAges(saved,live){
   let changed=false;
   for(const name of statusGrowthSections()){
@@ -166,6 +166,14 @@ function projectSavedGrowthAges(saved,live){
     if(!Array.isArray(stored)||!Array.isArray(rows)||stored.length!==rows.length)continue;
     for(let i=0;i<stored.length;i++){
       const source=stored[i],row=rows[i],months=source?.ageMonths;
+      // P-STATUS-WIERSZ: a saved row keeps the table position it had when it was
+      // collected. An older measurement added below it, or accepted from the
+      // database, moves to its place by age once the visit is reopened. Drop
+      // only the saved position of a row that now stands exactly in place.
+      if(Number.isSafeInteger(source?.domIndex)&&source.domIndex>=0&&row&&row.domIndex===undefined){
+        delete source.domIndex;
+        changed=true;
+      }
       if(!Number.isSafeInteger(months)||months<0||row?.ageMonths!==months||
          !(Number.isFinite(source.height)||Number.isFinite(source.weight))||source.ageYears===row.ageYears)continue;
       // Only accept the exact calculation from the form. Rounding two

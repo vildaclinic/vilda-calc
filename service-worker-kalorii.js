@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.843';
+const SW_VERSION = '1.1.844';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -3655,6 +3655,7 @@ const CORE_SHELL_URLS = [
   '/vilda_save_status_indicator.js?v=64',
   '/vilda_save_status_indicator.js?v=65',
   '/vilda_save_status_indicator.js?v=66',
+  '/vilda_save_status_indicator.js?v=67',
   '/vilda_unsaved_guard.js?v=1',
   '/vilda_unsaved_guard.js?v=2',
   '/vilda_unsaved_guard.js?v=3',
@@ -4583,6 +4584,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_session_bridge.js?v=347',
   '/vilda_session_bridge.js?v=348',
   '/vilda_session_bridge.js?v=349',
+  '/vilda_session_bridge.js?v=350',
   '/vilda_sync.js?v=48',
   '/vilda_sync.js?v=49',
   '/vilda_sync.js?v=50',
@@ -5500,6 +5502,7 @@ const OPTIONAL_ASSETS = [
   '/custom-fixes.js?v=95',
   '/custom-fixes.js?v=96',
   '/custom-fixes.js?v=97',
+  '/custom-fixes.js?v=98',
   '/reposition.js?v=7',
   '/vilda_klawiatura.js?v=1',
   '/vilda_klawiatura.js?v=2',
