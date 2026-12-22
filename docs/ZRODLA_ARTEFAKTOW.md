@@ -5726,6 +5726,33 @@ Nazwy z artefaktu użyte w nowym kodzie: `i` — okno, `a` — powód blokady, `
 
 **Granice.** Oba pomocniki zostają w wycinku od `var authBootReady=false;` do `function uo(` (jak pomocnicy P-BEZCZYNNOSC-KARTA; ten fragment wycinają uprzęże `tests/unit/auth-boot-readiness.test.mjs`, `tests/unit/sejf-usun-konto-karty-2.test.mjs` i `tests/unit/bezczynnosc-karta.test.mjs`). Miejsce wywołania i położenie pomocników przypina `tests/unit/blokada-powloki.test.mjs`. `vilda_shell.js`, `vilda_frame_sync.js`, `vilda_vault.js` i kolejność skryptów bez zmian; strony ładujące `vilda_auth_ui.js` i wpisy precache zmieniają tylko `?v=` (`npm run podbij-wersje`). Warstwa bieżąca łańcucha dowodowego Karty odtworzona przez `node tools/clinical-audit-auth-delta.mjs --write`.
 
+## Łatka P-WSTECZ-PO-WYLOGOWANIU — strona z pamięci przeglądarki po „Wyloguj się” (`vilda_auth_ui.js` 626 → 627, 2026-12-22, decyzja właściciela)
+
+Opis działania i walidacja: `docs/clinical/ALGORITHMS.md`, „„Wstecz” po „Wyloguj się” nie otwiera bazy pacjentów”. Czytelny blok wstawiony wprost do artefaktu, bez ponownej minifikacji; w części zminifikowanej zmieniają się trzy dokładne ciągi.
+
+```js
+// vilda_auth_ui.js — czytelny blok bezpośrednio przed „async function Ei()”
+let vildaPageRetired=false;
+function vildaRetireRestoredPage(){ /* okna karty: to okno i vildaTabPeers(). Żaden otwarty sejf nie odmawia
+  refreshPersistedSession(true) → false. Panel przed powłoką → true bez działania. Inaczej: wszystkim oknom
+  odebrany zapis do Storage i pytanie przy wyjściu (BeforeUnloadEvent), lock("idle"), pusta strona, nazwa okna bieżącej sesji
+  jednorazowej (vilda-eph-tab-v1), wczytanie od nowa → true. Strona już opróżniona → tylko dwa ostatnie kroki */ }
+
+// vilda_auth_ui.js, część zminifikowana — nasłuch w us():
+//    było:  try{…"visibilitychange",function(){…==="visible"&&lo()})}catch{}try{i.addEventListener("pageshow",function(t){t&&t.persisted&&lo()})}catch{}
+//    jest:  let stored=!1;try{…"visibilitychange",function(){…==="visible"&&!stored&&lo()})}catch{}
+//           try{i.addEventListener("pagehide",function(t){stored=!!(t&&t.persisted)}),
+//           i.addEventListener("pageshow",function(t){stored=!1;if(!t||!t.persisted)return;if(vildaRetireRestoredPage()){t.stopImmediatePropagation();return}lo()},!0)}catch{}
+// us() wołane także na końcu modułu, przy wczytaniu:
+//    było:  if(i.VildaAuthUI=zs,i.document)if(…    jest:  if(i.VildaAuthUI=zs,us(),i.document)if(…
+// nasłuch onLock w Ei, przed „if(Vn()){Gn();return}”:
+//    dodane: if(vildaPageRetired)return;
+```
+
+Nazwy z artefaktu: `i` — okno, `jt()` — sejf, `lo` — sprawdzenie bezczynności po powrocie, `Vn` — tryb gościa, `Gn` — odsłonięcie strony, `me` — ekran logowania.
+
+**Granice.** Pomocnik zostaje w wycinku od `var authBootReady=false;` do `function uo(` (jak pomocnicy P-BEZCZYNNOSC-KARTA i P-BLOKADA-POWLOKI). Zapis do magazynów trzeba odebrać przed blokadą, bo zamknięcie sejfu uruchamia sprzątanie w każdym module strony. Odebranie działa na prototypie `Storage`, więc kod strony nie może pisać do magazynów przez przypisanie własności (dziś nigdzie tego nie robi). `vilda_vault.js`, `vilda_shell.js`, `vilda_frame_sync.js`, `vilda_tab_guard.js` i kolejność skryptów bez zmian. Warstwa bieżąca łańcucha dowodowego Karty odtworzona przez `node tools/clinical-audit-auth-delta.mjs --write`.
+
 ## Łatka P-POWLOKA-DOMYSLNA — strona główna otwiera się w powłoce (`vilda_shell.js` 103 → 104, `vilda_chrome.js` 387 → 388, `ios26-ui.js` 49 → 50, 2026-12-05, decyzja właściciela)
 
 Opis działania i walidacja: `docs/clinical/ALGORITHMS.md`, „Strona główna otwiera się w powłoce aplikacji”. W trzech artefaktach zmieniają się dokładne ciągi opisane niżej, bez ponownej minifikacji.
