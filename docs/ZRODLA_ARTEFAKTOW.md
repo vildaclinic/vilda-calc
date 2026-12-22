@@ -6535,12 +6535,3 @@ w `On`, sterowanie banerem i kontrola przeładowania), `inline_ustawienia_07.js`
 (`checkUpdateWindows`, kontrola ważności odpowiedzi). Protokół i ograniczenia
 opisano w `docs/ARCHITECTURE.md`. Próby z rzeczywistym workerem są m.in. w
 `tests/e2e/pwa-update-login.spec.mjs` i `tests/e2e/baner-aktualizacji-bramka.spec.mjs`.
-
-### Równe pomiary i lustra GH przy zapisie z DocPro (2026-12-22)
-
-Bezpośrednie źródło stanowią funkcje `intakeRowMatch`, `pairIntakeRows`, `retainProIntakeObservations`
-i `archivedProIntakeObservations` w `vilda_data_import_export.js`. W PRO wywołują je `retainIntakeObservations`
-i `archivedIntakeObservations`, a dla Free obie funkcje działają jak dotąd. Lista z `removedGhPointMeasurements`
-zawiera teraz także identyfikator, `uid` i dzień usuniętego punktu. Bez generatora. Reguły opisuje P-PRO-HISTORY
-w `docs/clinical/ALGORITHMS.md`. Testy w `tests/unit/docpro-tozsamosc-historii.test.mjs`
-i `tests/e2e/docpro-rowne-pomiary-zapis.spec.mjs`.

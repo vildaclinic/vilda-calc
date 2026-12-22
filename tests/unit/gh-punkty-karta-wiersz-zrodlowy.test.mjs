@@ -169,6 +169,15 @@ describe('Poprawka D: usunięcie wiersza źródłowego po zapisie punktu (usunWi
     expect(s.kolejnosc).toEqual(['parowanie', 'usun:fikc-sync-1']);
     expect(s.w.vildaHandleAdvancedMeasurementRowRemove).toHaveBeenCalledWith(el);
   });
+  it('K13: tuż przed usunięciem wiersz oddaje powiązaną kopię ze „Spożycia” (zostaje jako kopia punktu); gdy wiersz zostaje — nie', () => {
+    const el = wiersz({ syncId: 'fikc-sync-gotowy' }), s = srodowisko({ wiersze: [el] });
+    s.w.vildaReleaseGrowthHistoryCopy = vi.fn((row) => { s.kolejnosc.push('oddaj:' + row.dataset.advIntakeSyncId); });
+    const zw = znacznik(s.kontekst, el);
+    expect(usun(s, zw, { ...PUNKT, height: PUNKT.height + 1 })).toBe(false);
+    expect(s.kolejnosc).toEqual([]);
+    expect(usun(s, zw)).toBe(true);
+    expect(s.kolejnosc).toEqual(['oddaj:fikc-sync-gotowy', 'usun:fikc-sync-gotowy']);
+  });
   it('wiersz z identyfikatorem lustra — bez ponownego parowania', () => {
     const el = wiersz({ syncId: 'fikc-sync-gotowy' }), s = srodowisko({ wiersze: [el] });
     expect(usun(s, znacznik(s.kontekst, el))).toBe(true);
