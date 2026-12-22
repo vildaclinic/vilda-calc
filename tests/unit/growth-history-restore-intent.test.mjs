@@ -254,6 +254,123 @@ describe('PRO measurement identity across restored histories', () => {
   });
 });
 
+// A changed weight, height, age or sex empties the intake card unless the open visit owns its rows. The save check then
+// asks for the lost halves of linked pairs. Real change handler, reset and check; rows and fields are fakes.
+describe('a reset of the intake card and the linked measurements', () => {
+  const values = ['8', '6', '131.7', '29.1'];
+  const unsaved = { mode: 'new', visitId: 'visit-A', snapshotId: null, sourceSnapshotId: null };
+  const saved = { ...unsaved, sourceSnapshotId: 'record-A' };
+  const browse = { mode: 'browse', visitId: null, snapshotId: null, sourceSnapshotId: null };
+  function open(encounter, presence) {
+    const h = harness({ pro: true }), { win, rows, elements } = h, plan = { pro: true }, listeners = [];
+    for (const id of ['age', 'ageMonths', 'sex', 'weight', 'height']) {
+      elements.set(id, { id, value: elements.get(id).value, addEventListener: (_type, listener) => listeners.push([id, listener]) });
+    }
+    Object.assign(win, {
+      // The growth module replaces these two with rows of the real document.
+      addAdvMeasurementRow: () => h.add('advanced', ['', '', '', '']), intakeAddRow: () => h.add('intake', ['', '', '', '']),
+      vildaAppClearHtml: element => { if (element === elements.get('intakeMeasurements')) rows.intake.length = 0; },
+      clearIntakeResultsAlertState() {}, clearEstimatedIntakeWindowState() {},
+      VildaGrowthMode: { pro: () => plan.pro, free: () => false, pending: () => !plan.pro },
+      VildaHomeEncounter: { state: () => encounter },
+      VildaVisitContext: { capture: () => ({ patientId: h.scope.patient, visitId: 'visit-A' }) },
+    });
+    Object.assign(win.document, { addEventListener() {}, querySelector: () => null });
+    vm.runInContext('let vildaIntakeUserResetBasis=null, intakeAutofilledOnce=false;', win);
+    for (const name of ['vildaRememberIntakeUserResetBasis', 'shouldSuspendIntakeUserReset', 'resetIntakeCard',
+      'vildaReleaseClearedIntakePairs', 'wireAutosyncIntakeWithUserData']) {
+      vm.runInContext(funkcjaZ(appSrc, name), win, { filename: `app.js:${name}` });
+    }
+    win.wireAutosyncIntakeWithUserData();
+    rows.advanced.length = 0; rows.intake.length = 0;
+    const row = h.add('advanced', [...values, '', ''], { measurementUid: 'm-1' });
+    const copy = presence ? null : h.add('intake', values, { measurementUid: 'm-1' });
+    const token = h.begin(presence);
+    if (presence) win._pairAdvancedAndIntakeRowsByOrder();
+    expect(h.commit(token)).toBe(true);
+    expect(win.vildaHasGrowthHistoryPairConflict()).toBe(false);
+    function change(id, value) {
+      const field = elements.get(id);
+      field.value = value;
+      for (const [target, listener] of listeners) if (target === id) listener({ target: field });
+    }
+    return { ...h, row, copy, plan, change, conflict: () => win.vildaHasGrowthHistoryPairConflict(),
+      pairs: () => win.vildaCurrentGrowthHistoryRestore().createdPairs };
+  }
+
+  it.each([['weight', '40'], ['height', '150'], ['age', '14'], ['sex', 'F']])(
+    'a new visit keeps both histories after a change of %s, with or without a saved predecessor', (field, value) => {
+      for (const encounter of [unsaved, saved]) {
+        const h = open(encounter);
+        h.change(field, value);
+        expect([h.rows.advanced, h.rows.intake, h.pairs().length]).toEqual([[h.row], [h.copy], 1]);
+        expect(h.conflict()).toBe(false);
+        // The kept pair is still compared.
+        h.copy.inputs[3].value = '30';
+        h.change('weight', '41');
+        expect(h.conflict()).toBe(true);
+      }
+    });
+
+  it.each([
+    ['the visit is not restored yet', browse, 'weight', '40', () => {}],
+    ['the PRO plan is being confirmed again', saved, 'age', '14', h => { h.plan.pro = false; }],
+    ['the only linked row is still blank', saved, 'sex', 'F', h => {
+      h.win.handleAdvancedMeasurementRowRemove(h.row);
+      h.win.handleAdvancedMeasurementAdd();
+    }],
+  ])('does not block the save after emptying the intake card itself: %s', (_name, encounter, field, value, prepare) => {
+    const h = open(encounter), linked = () => h.pairs().filter(pair => h.rows.advanced.includes(pair.advanced));
+    prepare(h);
+    const growth = [...h.rows.advanced];
+    expect(linked()).toHaveLength(1);
+    h.change(field, value);
+    h.plan.pro = true;
+    expect(h.rows.intake).toEqual([]);
+    expect(h.rows.advanced).toEqual(growth);
+    expect(linked()).toEqual([]);
+    expect(h.conflict()).toBe(false);
+  });
+
+  it.each([
+    ['another weight', h => { h.copy.inputs[3].value = '30'; }],
+    ['another identifier', h => { h.copy.dataset.measurementUid = 'm-2'; }],
+    ['another identifier than at restore', h => { h.row.dataset.measurementUid = h.copy.dataset.measurementUid = 'm-2'; }],
+    ['a copy lost earlier', h => { h.copy.remove(); }],
+  ])('still blocks the save when the pair disagreed before the reset: %s', (_name, damage) => {
+    const h = open(browse), other = { row: null };
+    // A second pair without a fault: only this one is released.
+    h.win.handleAdvancedMeasurementAdd();
+    [other.row] = h.rows.advanced.slice(-1);
+    expect(h.pairs()).toHaveLength(2);
+    damage(h);
+    expect(h.conflict()).toBe(true);
+    h.change('weight', '40');
+    expect(h.rows.intake).toEqual([]);
+    expect(h.pairs().map(pair => pair.advanced)).toEqual([h.row]);
+    expect(h.conflict()).toBe(true);
+    // The doctor removes the disputed measurement: nothing is left to compare.
+    h.win.handleAdvancedMeasurementRowRemove(h.row);
+    expect(h.rows.advanced).toEqual([other.row]);
+    expect(h.conflict()).toBe(false);
+  });
+
+  it('links the rebuilt copy again when only the growth history was saved', () => {
+    const h = open(browse, { advanced: true });
+    expect(h.pairs()).toHaveLength(1);
+    h.change('weight', '40');
+    expect(h.rows.intake).toEqual([]);
+    h.win._pairAdvancedAndIntakeRowsByOrder();
+    const [copy] = h.rows.intake;
+    expect(h.pairs().map(({ advanced, intake }) => [advanced, intake])).toEqual([[h.row, copy]]);
+    expect(h.conflict()).toBe(false);
+    h.row.inputs[3].value = '30';
+    h.win._syncAdvRowToIntake(h.row);
+    expect(copy.inputs[3].value).toBe('30');
+    expect(h.conflict()).toBe(false);
+  });
+});
+
 // K13 (owner decisions K13 1–10 and K13-5 1–4): the Gabinet growth window joins a corrected or removed row with its
 // only intake copy. Every other caller keeps the rule that equal measurements prove nothing.
 describe('K13: correction of a row with an unmarked intake copy', () => {

@@ -57345,12 +57345,31 @@ i treść nowego raportu.
   spożycia była opróżniana i tworzona od nowa z tych samych wartości, ale
   powiązanie pomiarów się zrywało i nowej wizyty nie można było zapisać.
   Gdy powiązanych pomiarów nie ma, działanie jest takie jak dotąd.
+- Uzupełnienie (22.12.2026). Nowa wizyta osoby, której wszystkie zapisane wizyty
+  są w koszu, nie ma wcześniejszej zapisanej wizyty. Wpisana w niej historia
+  „Szacowanego spożycia energii” zostaje po zmianie masy lub wzrostu, tak jak
+  w wizycie, która ma poprzedniczkę. Wcześniej taka zmiana czyściła kartę
+  spożycia, a gdy pomiary były powiązane, wizyty nie można było zapisać. Zmiana
+  wieku lub płci działa jak w wizycie z poprzedniczką, czyli zachowuje historię,
+  gdy są powiązane pomiary.
+- Poza potwierdzoną wizytą PRO zmiana tych danych nadal czyści kartę spożycia.
+  Czyszczenie zdejmuje powiązanie z par, które były dotąd zgodne, więc nie
+  wstrzymuje zapisu, a pomiary we „Wzrastaniu” zostają. Para, która już wcześniej
+  różniła się wartością, dniem lub identyfikatorem albo straciła wiersz z innego
+  powodu, nadal wymaga sprawdzenia przed zapisem.
 
 Przykład fikcyjny z `tests/e2e/gabinet-wizyta-doroslego-zapis.spec.mjs`. Ostatnia
 wizyta w wieku 19 lat, 165 cm i 64 kg, oraz cztery pomiary z dzieciństwa (84, 108,
 120 i 144 miesiące). Po otwarciu nowej wizyty oba formularze mają te same pięć
 pomiarów. Po wpisaniu 166 cm i 66 kg oraz odświeżeniu strony wartości zostają,
 a zapisana wizyta ma całą historię. Poprzednia wizyta pozostaje bez zmian.
+
+Przykład fikcyjny z `tests/e2e/gabinet-wizyta-po-koszu-zapis.spec.mjs`. Dziecko
+w wieku 13 lat i 6 miesięcy, jedyna wizyta w koszu. W nowej wizycie wpisano 158 cm
+i 46 kg oraz dwa dawniejsze pomiary (108 miesięcy, 135 cm, 29,1 kg i 120 miesięcy,
+140 cm, 32 kg). Po odświeżeniu strony i poprawie na 159 cm i 47 kg oba formularze
+nadal mają te dwa pomiary, a zapisana wizyta ma je w obu historiach. Wizyta
+w koszu pozostaje bez zmian.
 
 Przykład fikcyjny z `tests/e2e/pro-wspolny-pomiar.spec.mjs`. Jedna historia,
 wiek 108 miesięcy, 135 cm i 29,1 kg. Po zmianie na 20 kg i ponownym otwarciu
