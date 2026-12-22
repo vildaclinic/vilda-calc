@@ -48262,13 +48262,14 @@ Dopóki Podsumowanie nie ma żadnego wyniku, pokazuje jedno zdanie:
 
 | Wpisano | Zdanie |
 | --- | --- |
-| nic albo tylko inny pomiar, np. ciśnienie | „Wpisz pomiary z wizyty, aby zobaczyć podsumowanie.” |
+| nic albo tylko ciśnienie lub wiek kostny | „Wpisz pomiary z wizyty, aby zobaczyć podsumowanie.” |
 | tylko masę | „Wpisz także wzrost, aby zobaczyć podsumowanie.” |
 | tylko wzrost | „Wpisz także masę, aby zobaczyć podsumowanie.” |
 
-Zdanie nie stoi obok wyników ani zamiast nich. Sam wzrost dziecka z wcześniejszym pomiarem daje tempo wzrastania,
-a przy znanym wzroście rodziców także hSDS − mpSDS, więc zdania wtedy nie ma. Wiersze masy i wzrostu powstają dopiero
-z kompletu obu pomiarów.
+Zdanie nie stoi obok wyników ani zamiast nich. Nie ma go więc po wpisaniu samego obwodu głowy lub klatki piersiowej,
+bo te pomiary mają własny wiersz. Nie ma go też po wpisaniu samego wzrostu dziecka z wcześniejszym pomiarem, bo powstaje
+tempo wzrastania, a przy znanym wzroście rodziców także hSDS − mpSDS. Wiersze masy i wzrostu powstają dopiero z kompletu
+obu pomiarów.
 
 **Zapisana wizyta bez pomiarów działa jak dotąd (decyzja właściciela 2026-12-22):** zakładki pojawiają się dopiero
 z pierwszym wynikiem. Tak samo wygląda wizyta zakończona bez pomiarów, bo jest już zapisana i tylko do odczytu. Zakładki
@@ -48289,10 +48290,11 @@ pomiaru (P-TEMPO-DATY) pusta wizyta nie miała żadnego, więc karta znikała, a
 
 Testy pustej wizyty:
 - `tests/e2e/home-gabinet-podsumowanie-porownanie.spec.mjs`, przy 1440 i 390 px: zdanie i historia na siatce, wpis
-  i usunięcie wzrostu przy otwartej siatce, wybór siatki w trakcie wpisu, sama masa i sam wzrost, zmiana pacjenta, F5,
-  blokada, brak płci, wygaśnięcie PRO w otwartej wizycie i po przejściu do kalkulatora podstawowego, uwaga dla dzieci
-  młodszych niż 2 lata. Na telefonie także przewinięcie po powrocie z innego panelu oraz podczas wpisywania wzrostu
-  i masy. Wpisywanie wieku nie jest tu sprawdzane: ekran przeskakuje wtedy tak samo bez tych zakładek.
+  i usunięcie wzrostu przy otwartej siatce, wybór siatki w trakcie wpisu, samo ciśnienie, sama masa i sam wzrost,
+  zmiana pacjenta, F5, blokada, brak płci, wygaśnięcie PRO w otwartej wizycie i po przejściu do kalkulatora
+  podstawowego, uwaga dla dzieci młodszych niż 2 lata. Na telefonie także przewinięcie po powrocie z innego panelu
+  oraz podczas wpisywania wzrostu i masy. Wpisywanie wieku nie jest tu sprawdzane: ekran przeskakuje wtedy tak samo
+  bez tych zakładek.
 - `tests/e2e/home-gabinet-overview.spec.mjs`: wizyta zakończona bez pomiarów.
 - `tests/unit/summary-tabs.test.mjs`: stany karty i zakładek, w tym zapisana i zakończona wizyta bez pomiarów.
 - `tests/unit/uwaga-do-2-lat.test.mjs`: kiedy znika uwaga dla dzieci młodszych niż 2 lata.

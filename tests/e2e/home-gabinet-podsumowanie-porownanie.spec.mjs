@@ -233,11 +233,22 @@ function patientWithoutMeasurements() {
   return record;
 }
 
-test('sama masa albo sam wzrost: zdanie nazywa brakujący pomiar, a komplet pokazuje wyniki', async ({ page }) => {
+test('samo ciśnienie, sama masa i sam wzrost: zdanie nazywa brakujący pomiar, a komplet pokazuje wyniki', async ({ page }) => {
   const { frame } = await prepare(page);
   await loadPatient(frame, await saveFictional(frame, patientWithoutMeasurements()), 'new');
   await expectEmptyVisitSummary(frame);
   const height = frame.locator('#height'), weight = frame.locator('#weight');
+  // Samo ciśnienie nie ma wiersza w Podsumowaniu. Czekamy na jego przeliczenie, żeby sprawdzać stan po wpisie.
+  const enterPressure = value => frame.evaluate(text => new Promise(resolve => {
+    document.addEventListener('vilda:professional-summary-updated', () => resolve(), { once: true });
+    const field = document.getElementById('bpSystolic');
+    field.value = text;
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    field.dispatchEvent(new Event('change', { bubbles: true }));
+  }), value);
+  await enterPressure('116');
+  await expectEmptyVisitSummary(frame);
+  await enterPressure('');
   await weight.fill('47');
   await expectEmptyVisitSummary(frame, 'Wpisz także wzrost, aby zobaczyć podsumowanie.');
   await weight.fill('');
