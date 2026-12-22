@@ -210,6 +210,11 @@ test('Kalkulator, który się nie wczytał (brak sieci), nie blokuje powrotu do 
   const ponow = page.getByRole('button', { name: 'Spróbuj ponownie', exact: true });
   // Powłoka czeka na panel ok. 10 s, zanim pokaże komunikat.
   await expect(ponow).toBeVisible({ timeout: 30_000 });
+  // DocPro i Klirens powłoka otwiera przy karcie pacjenta po pytaniu o dane bieżącego ekranu.
+  await (await visibleChromeMenu(page)).locator('a[href="docpro.html"]').first().click();
+  await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible();
+  await wybierzZMenu(page);
+  await expect(ponow).toBeVisible({ timeout: 30_000 });
   await (await visibleChromeMenu(page)).locator('a[href="index.html"]').first().click();
   await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
   await expect(page.locator(PANEL)).toBeHidden();
