@@ -2147,7 +2147,7 @@
 
   // P-OTYLOSC-SKOK (etap 2 projektu „Leczenie otyłości — wpisy poza wizytą”, decyzje właściciela 2026-11-19).
   // Włączenie, Zakończenie i zmianę leku edytuje się w monitorze DocPro, więc przycisk przy wpisie przenosi tam od razu.
-  // DocPro wczytuje pacjenta tą samą drogą co skok do punktu GH (gh_therapy_monitor.js czyta wpis sessionStorage
+  // DocPro wczytuje pacjenta tą samą drogą co dawny skok do punktu GH (vilda_skok_docpro.js czyta wpis sessionStorage
   // „vilda:gh-jump”: strażnik niezapisanych zmian, ramki powłoki, „Odtwórz zapis” bez okna wyboru), a monitor
   // (obesity_therapy_monitor.js, obesityTherapyMonitorSkok) otwiera punkt do edycji, wypełnia pola z usuniętego wpisu
   // albo szykuje nowe Włączenie. Tylko „Włączenie w DocPro” pyta „Nowy pomiar / Odtwórz zapis” — nowy cykl zwykle

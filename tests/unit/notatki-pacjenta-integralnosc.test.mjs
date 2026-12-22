@@ -342,7 +342,7 @@ describe('strażnik źródeł — interfejs (G7, G4, G27)', () => {
 
   it('skok GH publikuje zaakceptowany rekord przez kanoniczny nasłuch i weryfikuje oba konteksty', () => {
     const { parse } = createRequire(import.meta.url)('espree');
-    const source = zrodlo('gh_therapy_monitor.js'), custom = zrodlo('custom-fixes.js');
+    const source = zrodlo('vilda_skok_docpro.js'), custom = zrodlo('custom-fixes.js');
     const nodes = (root, predicate) => {
       const found = [];
       function visit(node, ancestors = []) {
@@ -396,7 +396,7 @@ describe('strażnik źródeł — interfejs (G7, G4, G27)', () => {
     const before = publish.body.body[0], after = publish.body.body.at(-1);
     for (const guard of [before, after]) {
       expect(guard.type).toBe('IfStatement');
-      // Czytelny monitor: `if (…) { throw … }` — blok z jedną instrukcją jest tym samym co samo `throw`.
+      // Czytelny odbiornik: `if (…) { throw … }` — blok z jedną instrukcją jest tym samym co samo `throw`.
       const consequent = guard.consequent.type === 'BlockStatement' && guard.consequent.body.length === 1
         ? guard.consequent.body[0] : guard.consequent;
       expect(consequent.type).toBe('ThrowStatement');
