@@ -410,7 +410,7 @@ listy pacjentów czytają dziennik, a lustro znika.
 | 2026-12-07, R-01 (instrukcja EDM § 2 pkt 1) | zmiany zapisanych danych tylko w otwartej wizycie, chyba że właściciel zdecyduje inaczej | **zostaje** dla zdarzeń przebiegu; **zapisany wyjątek** dla pomiaru od pacjenta (DO2, R-11) |
 | 2026-12-07/08, R-02 i decyzje A–F (P-GH-UNIEWAZNIENIE) | punkt z wcześniejszej wizyty: unieważnienie z przyczyną, bez cofania (B); Kosz wizyty przywraca punkt (C) | dotyczą punktów GH; dla wpisów otyłości rozstrzygnięte 2026-12-16: unieważnienie z przyczyną dla zdarzeń przebiegu z wcześniejszej wizyty, zdarzenie z bieżącej wizyty zostaje na liście usuniętych z „Cofnij”, zwykła Kontynuacja jak dziś (DO3, R-12); Kosz wizyty — **inaczej** niż C: wpis i zapisane w niej unieważnienie zostają (DO4 c); wobec F **świadoma różnica** — powód nieaktywnego przycisku stałym tekstem, nie w dymku (DO15 a) |
 | 2026-12-12, decyzje O 1–8 (P-GH-NOTATKI-COFNIECIE) | po nieudanym zapisie listy punktów GH notatka o unieważnieniu jest cofana | **świadoma różnica** tylko dla kroku listy: gdy nie uda się zapis lustra, wpis dziennika zostaje (w GH notatka o unieważnieniu jest wtedy cofana). Po nieudanym zapisie wizyty — jak w GH: wpis zostaje (DO4) |
-| 2026-12-13, „Pierwszy krok 5b” | odbiornik `vilda:gh-jump` do własnego pliku w pierwszym PR etapu 5b GH | **zostaje**, jeżeli krok 5b GH będzie przed 8b; jeżeli 8b będzie wcześniej, 8b usuwa cały odbiornik i **zmienia** tę decyzję — wymaga słowa właściciela (sekcja „Zależności”, etap 8b) |
+| 2026-12-13, „Pierwszy krok 5b” | odbiornik `vilda:gh-jump` do własnego pliku w pierwszym PR etapu 5b GH | **wykonana** 2026-12-22 (`vilda_skok_docpro.js`); 8b usuwa ten plik (sekcja „Zależności”, etap 8b) |
 | 2026-12-14, kierunek | DocPro tylko do liczenia | **wykonywana** w 8a i 8b |
 | 2026-12-14, instrukcja EDM § 2 pkt 12 | „Zapisz zmiany” zapisuje tylko tę samą, jawnie rozpoczętą albo edytowaną wizytę | **zostaje**; lustro i zapis wizyty idą przez dotychczasowy moduł wizyty |
 | 2026-11-19, D5 planu P-KARTA-LECZENIE | karty leczenia w bloku „Monitorowanie leczenia” karty B1 | **zmieniona** w etapie 2 (własna sekcja, jak GH po D9) — potwierdzone 2026-12-16 (DO7) |
@@ -1013,9 +1013,8 @@ po 8b kartę-wskazówkę z „Otwórz Kartę pacjenta”, jak w GH po kroku 5b (
 
 - **Znika:** `obesity_therapy_monitor.js`; znaczniki monitora i trzy przyciski z `onclick` w `docpro.html`; dwa
   wywołania `obesityTherapyMonitorSetPoints` w `vilda_data_import_export.js`; 7 pozycji otyłości na liście blokad
-  strażnika; skok z Karty (odbiornik `vilda:gh-jump` — jego gałąź otyłości, a z nią cały odbiornik, bo gałęzi punktu GH
-  nic już nie wywołuje; jeżeli krok 5b GH nie jest jeszcze zrobiony, usunięcie całego odbiornika zmienia decyzję z
-  2026-12-13 i wymaga słowa właściciela — sekcja „Zależności”; `obesityTherapyMonitorSkok`, kod trzech przycisków „… w
+  strażnika; skok z Karty (cały odbiornik `vilda:gh-jump`, czyli plik `vilda_skok_docpro.js`, bo gałęzi punktu GH nic już
+  nie wywołuje — sekcja „Zależności”; `obesityTherapyMonitorSkok`, kod trzech przycisków „… w
   DocPro →” i przełącznik z 8a); wpis monitora w `tests/fixtures/style-elementow.json`; nieładowany
   `obesity_migration_assist.js` razem z jego wpisami w `eslint-suppressions.json` i
   `tests/fixtures/style-elementow.json`. Znikają też zapamiętany stan zakładki monitora (`docpro_state_persist.js`) i
@@ -1334,12 +1333,12 @@ Monitor:
 
 ## Zależności: plan GH, #1120, P-KARTA-LECZENIE
 
-- **Odbiornik skoku `vilda:gh-jump`** siedzi w `gh_therapy_monitor.js`. Dziś wysyła go już tylko skok do otyłości z
-  Karty (skok do punktu GH od 5a idzie do Karty inną drogą); w odbiorniku zostały gałęzie punktu GH, których nic nie
-  wywołuje. Plan GH przenosi odbiornik do osobnego pliku w pierwszym PR etapu 5b (decyzja właściciela z 2026-12-13).
-  Jeżeli 5b GH będzie przed 8b tego planu, odbiornik przechodzi do własnego pliku i znika w 8b. Jeżeli wcześniej
-  zakończy się 8b, przenosić nie będzie czego — to jednak zmienia decyzję z 2026-12-13 i wymaga słowa właściciela. Po
-  samym 8a odbiornik zostaje, bo jest częścią drogi cofnięcia.
+- **Odbiornik skoku `vilda:gh-jump`** ma od 2026-12-22 własny plik `vilda_skok_docpro.js` (pierwszy PR etapu 5b GH,
+  decyzja właściciela z 2026-12-13; wcześniej siedział w `gh_therapy_monitor.js`). Wysyła go już tylko skok do otyłości z
+  Karty (skok do punktu GH od 5a idzie do Karty inną drogą); gałęzie punktu GH, których nic nie wywołuje, znikną z
+  monitorem GH w etapie 5b. Etap 8b tego planu usuwa cały plik, jego wpis w `docpro.html` i pozycję w paczce
+  interfejsu wizyt (historyczne adresy w pamięci offline zostają, `AGENTS.md` §6); nie zmienia to już decyzji
+  z 2026-12-13. Po samym 8a odbiornik zostaje, bo jest częścią drogi cofnięcia.
 - **#1120 („Wizyta w toku”).** Przyciski skoku w Karcie są w 8a ukryte przełącznikiem, kod skoku znika w 8b; po 8b z
   listy blokad strażnika znika też 7 pozycji otyłości, a odbiornik skoku znika w całości (etap 8b). Ogólna droga
   „DocPro zapisuje do otwartej wizyty” (autor zapisu wizyty, pasek „Wizyta w toku”, przekazanie wizyty do DocPro)
@@ -1348,8 +1347,8 @@ Monitor:
   dopiero, gdy DocPro nie będzie zapisywał niczego dla pacjenta.
 - **P-KARTA-LECZENIE, etap 4** („Uzgodnienie z kartą B1”, do zrobienia): etap 2 tego planu przejmuje go dla otyłości i
   zmienia miejsce karty zapisane w decyzji D5 tamtego planu (DO7).
-- **Etap 5b GH** czeka na słowo właściciela. Plan GH umieszczał otyłość „po etapie 5”; właściciel przyjął 2026-12-15, że
-  otyłość nie czeka na 5b (DO12). Technicznie wspólny jest tylko odbiornik skoku. „Zalecenia” przechodzą do „Narzędzi
+- **Etap 5b GH** jest w toku (kroki 1 i 2 mają zgodę właściciela z 2026-12-22); samo wyłączenie GH w DocPro czeka na
+  jego osobne słowo. Plan GH umieszczał otyłość „po etapie 5”; właściciel przyjął 2026-12-15, że otyłość nie czeka na 5b (DO12). Technicznie wspólny jest tylko odbiornik skoku. „Zalecenia” przechodzą do „Narzędzi
   klinicznych” razem z kalkulatorem GH w 5b albo po nim; termin — osobną decyzją (DO8 c, przyjęta 2026-12-16).
 - **Listy pacjentów GH** sejf liczy z tego samego, najpóźniej zapisanego zapisu wizyty, a Karta wyznacza „najnowszą
   wizytę” GH po dniu klinicznym. Czy u GH te dwie wizyty mogą się rozejść (U3), nie było przedmiotem tego planu — do

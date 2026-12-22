@@ -64,7 +64,7 @@ describe('independent visit UI resources in one verified transport', () => {
   it.each(['/', '/vilda-calc/'])('caches every original body and MIME under its own offline URL in %s', async scope => {
     const w = worker({ scope }); await w.installUI();
     expect(w.api.VISIT_UI_PRECACHE_PACK).toEqual(config);
-    expect(urls).toHaveLength(70);
+    expect(urls).toHaveLength(71);
     expect(urls).toContain('/vilda_clear_recovery.js?v=1');
     expect(urls).toContain('/inter-font.css?v=1');
     expect(urls).toContain('/vilda_gh_wydanie.js?v=1');
@@ -79,6 +79,8 @@ describe('independent visit UI resources in one verified transport', () => {
     // P-GH-DO-KARTY etap 4a (rata 2): blok punktów leczenia ładowany na żądanie z vilda_patient_treatment_ui.js.
     expect(urls).toContain('/vilda_gh_punkty_karta.js?v=24');
     expect(urls).toContain('/vilda_docpro_visit_guard.js?v=11');
+    // P-GH-DO-KARTY 5b: odbiornik skoku z Karty do DocPro, wydzielony z gh_therapy_monitor.js.
+    expect(urls).toContain('/vilda_skok_docpro.js?v=1');
     expect(urls).toContain('/vilda_home_gabinet.css?v=27');
     expect(urls).toContain('/vilda_home_gabinet_start.css?v=21');
     expect(urls).toContain('/vilda_home_gabinet_quick.js?v=1');

@@ -752,8 +752,8 @@
   "sha256": "6da50b0657a990df59f8bcc50c048a63f89c1bf3051813f31a09387141e98b07"
  },
  "gh_therapy_monitor.js": {
-  "v": 82,
-  "sha256": "606f6ede52e6dd4bc94ebe2be339f247569c85c8bf457e90d09f82209f75c024"
+  "v": 83,
+  "sha256": "5a9216531cf7363e9e987d312e0b469caa3f418884de8ab4109f91f61ac9c322"
  },
  "gh_therapy_segments.js": {
   "v": 8,
@@ -1064,8 +1064,8 @@
   "sha256": "0a8e1c8a5d6611b0a4c62cbe391ad70d0a88fc21151bbef853e6c21b26d8f82f"
  },
  "obesity_therapy_monitor.js": {
-  "v": 34,
-  "sha256": "72f778aec00d4673037d76a713e7f028fc8460029dcd3c82efe842d993a52c72"
+  "v": 35,
+  "sha256": "acf2b058302537a3a3825fd883dcbf4d0cf621f95d88de33abb67aad8d99430d"
  },
  "pdfmake.min.js": {
   "v": 1,
@@ -1320,8 +1320,8 @@
   "sha256": "326ea4b7ce7710cc24181edcdff104a4d67d83ae56878a552448c30dff0b7e2b"
  },
  "vilda_cykle_leczenia.js": {
-  "v": 17,
-  "sha256": "cb8adee584adaf51961cf862dfa7790a6c8d058eba71ff0683c2b3fd1556346d"
+  "v": 18,
+  "sha256": "150796f46056c57f66a237e3fdb44938c66f0b5578447976c342cbf639025328"
  },
  "vilda_data_import_export.js": {
   "v": 174,
@@ -2250,6 +2250,10 @@
  "vilda_shell.js": {
   "v": 128,
   "sha256": "d08a07a15b20c0fc8fb7d742556771bface7c92f9a2388ed565c2df00c23ec82"
+ },
+ "vilda_skok_docpro.js": {
+  "v": 1,
+  "sha256": "d2561ee6dd60a5501d0c36f4d17d74ca1184e012e3920e2e119c04badc0a6e5d"
  },
  "vilda_spojnosc_zapisow.js": {
   "v": 3,
