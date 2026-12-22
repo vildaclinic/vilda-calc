@@ -39325,8 +39325,9 @@ razem z pozostałymi wspólnymi polami, dopiero po potwierdzeniu planu. Własny 
 Klirensu ma pierwszeństwo. Gdy go nie ma, używamy nazwy z głównej części wspólnych
 danych, bo jest zapisywana od razu. Zapisane pole nazwy ze Startu zastępuje ją tylko
 na zalogowanym koncie i tylko wtedy, gdy główna część straciła nazwę w tle.
-Tej samej kolejności używa odtworzenie własnej kopii Klirensu, więc pusta kopia
-nie usuwa nazwiska. Pusta nazwa w głównej części nadal je czyści.
+Odtworzenie własnej kopii Klirensu bierze najpierw nazwę z głównej części, a gdy
+jej tam nie ma, na zalogowanym koncie zapisane pole nazwy. Pusta kopia nie usuwa więc
+nazwiska. Gdy nazwa w głównej części jest pusta, zostaje nazwa z własnej kopii.
 Zmiana kliniczna: NIE. Test: `tests/unit/klirens-nazwisko-po-planie.test.mjs`.
 
 ### P-SHARED-FORM-COHERENCE — wiek nie cofa się przy odtworzeniu przed autozapisem, 2026-11-01
