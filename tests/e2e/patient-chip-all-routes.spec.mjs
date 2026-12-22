@@ -5,7 +5,7 @@ import { createFictionalVault, loadPatient, shellFrame } from '../support/centil
 // Wyłącznie fikcyjny sejf i natywny zegar. Zapis bazowy przechodzi przez
 // rzeczywisty przycisk, collector i vault; obserwacja nie przelicza formularza.
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce',
-  // 11 żywych dokumentów sprawia, że pełny DOM snapshot przy każdym odczycie
+  // 12 żywych dokumentów sprawia, że pełny DOM snapshot przy każdym odczycie
   // dominuje czas testu. Zachowujemy kroki, sieć, źródła i screenshot przy błędzie.
   trace: { mode: 'retain-on-failure', snapshots: false, screenshots: false, sources: true },
 });
@@ -13,6 +13,7 @@ test.setTimeout(240_000);
 
 const ROUTES = [
   ['start', 'index.html', 'Start'], ['docpro', 'docpro.html', 'DocPro'],
+  ['gh', 'kalkulator-gh.html', 'Dawka GH / IGF-1'],
   ['homa', 'homa-ir.html', 'HOMA-IR'], ['steroidy', 'steroidy.html', 'Steroidy'],
   ['lab', 'przelicznik-jednostek.html', 'Jednostki laboratoryjne'], ['notatki', 'notatki.html', 'Notatnik'],
   ['terminarz', 'terminarz.html', 'Terminarz'], ['ustawienia', 'ustawienia.html', 'Ustawienia'],
@@ -186,7 +187,7 @@ async function clickRoute(page, route, mobile) {
   const drawer = page.locator('[data-vilda-chrome-drawer]');
   if (mobile) await page.locator('[data-vilda-chrome-menu-btn]').click();
   const menu = mobile ? drawer.locator('.chrome-drawer-panel') : page.locator('aside.sidebar-v2 .sidebar-inner');
-  if (['homa', 'klirens', 'steroidy'].includes(route.id)) {
+  if (['gh', 'homa', 'klirens', 'steroidy'].includes(route.id)) {
     const toggle = menu.locator('.chrome-menu-calculators-toggle');
     if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
@@ -197,7 +198,7 @@ async function clickRoute(page, route, mobile) {
   if (mobile) await expect(drawer).toBeHidden();
 }
 
-// Cykl Eulera ma każdą skierowaną krawędź raz: 110 przejść bez dodatkowych
+// Cykl Eulera ma każdą skierowaną krawędź raz: 132 przejścia bez dodatkowych
 // przejść przygotowujących, które zaciemniałyby rzeczywiste źródło nawigacji.
 function directedTour(size) {
   const edges = Array.from({ length: size }, (_, from) => Array.from({ length: size }, (_, to) => to).filter(to => to !== from));
@@ -210,8 +211,8 @@ function directedTour(size) {
   return result.reverse();
 }
 
-test('powłoka: wszystkie 110 skierowanych par tras zachowują rzeczywisty zapis pacjenta', async ({ page }) => {
-  console.info('P-CHIP-TRASY: readiness=public-owner-contract; 110 directed edges');
+test('powłoka: wszystkie 132 skierowane pary tras zachowują rzeczywisty zapis pacjenta', async ({ page }) => {
+  console.info('P-CHIP-TRASY: readiness=public-owner-contract; 132 directed edges');
   const fixture = await begin(page, true);
   expect(await page.evaluate(() => Object.keys(window.VildaShell.routes).sort())).toEqual(ROUTES.map(route => route.id).sort());
   for (const route of ROUTES) {
@@ -239,9 +240,9 @@ test('powłoka: wszystkie 110 skierowanych par tras zachowują rzeczywisty zapis
     owner = await activate(page, to);
     await assertSaved(page, owner, expected, label, { snapshot: index % 10 === 0 });
     seen.add(label);
-    if (index % 10 === 0) console.info(`P-CHIP-TRASY: ${index}/110, ${label}`);
+    if (index % 10 === 0) console.info(`P-CHIP-TRASY: ${index}/132, ${label}`);
   }
-  expect(seen.size).toBe(110);
+  expect(seen.size).toBe(132);
   expect(await savedSnapshot(owner, expected.id)).toEqual(expected.vault);
 });
 
@@ -274,7 +275,7 @@ test('powłoka: odświeżenie Cukrzycy z kartą nie pokazuje braku danych podcza
 });
 
 for (const shell of [false, true]) {
-  test(`${shell ? 'powłoka 11 tras' : '21 samodzielnych dokumentów'}: zimne wejście i F5 każdej strony zachowuje zapis`, async ({ page }) => {
+  test(`${shell ? 'powłoka 12 tras' : '22 samodzielne dokumenty'}: zimne wejście i F5 każdej strony zachowuje zapis`, async ({ page }) => {
     const fixture = await begin(page, shell);
     const paths = shell ? ROUTES : [...ROUTES, ...ANCILLARY.map(path => ({ id: path, path }))];
     for (const route of paths) {

@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.845';
+const SW_VERSION = '1.1.846';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -1335,6 +1335,7 @@ const CORE_SHELL_URLS = [
   '/vilda_global_search_view.js?v=6',
   '/vilda_global_search_view.js?v=7',
   '/vilda_search_navigation.js?v=1',
+  '/vilda_search_navigation.js?v=2',
   '/vilda_ui_intents.js?v=1',
   '/vilda_ui_intents.js?v=2',
   '/vilda_ui_intents.js?v=3',
@@ -3015,6 +3016,7 @@ const CORE_SHELL_URLS = [
   '/vilda_chrome.js?v=448',
   '/vilda_chrome.js?v=449',
   '/vilda_chrome.js?v=450',
+  '/vilda_chrome.js?v=451',
   '/vilda_realtime.js?v=1',
   '/vilda_realtime.js?v=2',
   '/vilda_realtime.js?v=3',
@@ -4084,6 +4086,7 @@ const CORE_SHELL_URLS = [
   '/vilda_patient_treatment_ui.js?v=36',
   '/vilda_patient_treatment_ui.js?v=37',
   '/vilda_patient_treatment_ui.js?v=38',
+  '/vilda_patient_treatment_ui.js?v=39',
   '/vilda_patient_treatment_ui.css?v=1',
   '/vilda_patient_treatment_ui.css?v=2',
   '/vilda_patient_treatment_ui.css?v=3',
@@ -4136,6 +4139,9 @@ const CORE_SHELL_URLS = [
   '/vilda_gh_wydanie_karta.js?v=1',
   '/vilda_gh_wydanie_karta.js?v=2',
   '/vilda_gh_wydanie_karta.js?v=3',
+  '/vilda_gh_wydanie_karta.js?v=4',
+  '/vilda_gh_kalkulator.js?v=1',
+  '/vilda_gh_kalkulator.css?v=1',
   '/vilda_gh_wskazniki.js?v=1',
   '/vilda_gh_wskazniki.js?v=2',
   '/vilda_gh_wskazniki.js?v=3',
@@ -4152,6 +4158,7 @@ const OPTIONAL_DOCUMENTS = [
   '/docpro.html',
   '/homa-ir.html',
   '/instrukcja.html',
+  '/kalkulator-gh.html',
   '/kalkulator-klirens.html',
   '/kontakt.html',
   '/materialy-edukacyjne.html',
@@ -4586,6 +4593,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_session_bridge.js?v=348',
   '/vilda_session_bridge.js?v=349',
   '/vilda_session_bridge.js?v=350',
+  '/vilda_session_bridge.js?v=351',
   '/vilda_sync.js?v=48',
   '/vilda_sync.js?v=49',
   '/vilda_sync.js?v=50',
@@ -5234,6 +5242,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_shell.js?v=126',
   '/vilda_shell.js?v=127',
   '/vilda_shell.js?v=128',
+  '/vilda_shell.js?v=129',
   '/vilda_shell.css',
   '/vilda_shell.css?v=1',
   '/vilda_shell.css?v=2',
@@ -5259,6 +5268,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_shell.css?v=24',
   '/vilda_shell.css?v=25',
   '/vilda_shell.css?v=26',
+  '/vilda_shell.css?v=27',
   '/vilda_save_status_indicator.css?v=4',
   '/vilda_save_status_indicator.css?v=5',
   '/vilda_save_status_indicator.css?v=6',
@@ -7162,6 +7172,8 @@ const PREVIOUS_HOME_DOCUMENTS = Object.freeze({
   '/terminarz.html': 'b9fe96f762e73ef031783d92936a6df2570115b5498a8acff3aa1e08c8a437ef',
   '/ustawienia.html': '93a507c8f13244782e1964498dc1a5b905625a6560e2101ab8062b7ffff23022',
 });
+// Pages added after PR #1100: their entry script gets the same mark, and there is no older document to patch.
+const NEWER_HOME_DOCUMENTS = new Set(['/kalkulator-gh.html']);
 
 // Standalone pages are opened directly. The remaining app documents can run inside
 // the same-origin shell. A response from a future edge can impose a stricter policy.
@@ -7183,7 +7195,7 @@ function protectDocumentResponse(response, path) {
 }
 
 function isHomeDocument(response, path) {
-  return Object.hasOwn(PREVIOUS_HOME_DOCUMENTS, path) && response?.status === 200 &&
+  return (Object.hasOwn(PREVIOUS_HOME_DOCUMENTS, path) || NEWER_HOME_DOCUMENTS.has(path)) && response?.status === 200 &&
     /^text\/html\b/i.test(response.headers.get('content-type') || '');
 }
 
@@ -9063,8 +9075,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-a06b7c90801a.json",
-  "sha256": "a06b7c90801ad190655ada7769efe05b640b144a1048128db8294579290d6841",
+  "url": "/runtime/visit-ui-precache/precache-fb4b3f3cc17e.json",
+  "sha256": "fb4b3f3cc17e47bff9a446c23ad0c4c49d9dccd83a4dd1c173c27069fdcab623",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -9203,8 +9215,8 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "297494d0e6e61ecde548a36cf8d1d449ca28089432147f40c2bb8989d7151a16"
     },
     {
-      "url": "/vilda_patient_treatment_ui.js?v=38",
-      "sha256": "c054379b861a0040cff49f08174fa966d753aeec88e192286a8c06130bbf94c3"
+      "url": "/vilda_patient_treatment_ui.js?v=39",
+      "sha256": "16148794885c0ec4d600426a2709a5ce006a12fb6c3f22e22b2ef7570b1ba5b9"
     },
     {
       "url": "/vilda_patient_treatment_ui.css?v=24",
@@ -9219,8 +9231,20 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "2570e0c005d02c147ec39f37de69ea7052502167fea1565bca7b0b4e80ece029"
     },
     {
-      "url": "/vilda_gh_wydanie_karta.js?v=3",
-      "sha256": "e29d63dda1eda507508556cf56162ec35039bab3fb6d1fe73c5b2af5ec31bfa5"
+      "url": "/vilda_gh_wydanie_karta.js?v=4",
+      "sha256": "654a00f7603064e833817892efe8612f0bddf7c407ba100ffa7e97c3c1d17a62"
+    },
+    {
+      "url": "/vilda_gh_kalkulator.js?v=1",
+      "sha256": "3af69c8c8708eef9ceba62eb9c84f118bbefe63750bcb401959f4772b60bc8c2"
+    },
+    {
+      "url": "/vilda_gh_kalkulator.css?v=1",
+      "sha256": "55221d0406fb23c75c639108ee4a9bd6f21eaf8fda3a6d2f8b67b52f66297352"
+    },
+    {
+      "url": "/vilda_gh_programy_dane.js?v=4",
+      "sha256": "56517f7bc51084470e915545ae29ec48b837b2b27bb9dfcd8d95e6ca4abb227f"
     },
     {
       "url": "/vilda_gh_wskazniki.js?v=3",
@@ -9505,6 +9529,9 @@ function createVisitUIPrecacheState(config = VISIT_UI_PRECACHE_PACK, previousShe
     ['/vilda_gh_punkty_karta.js', 'text/javascript; charset=utf-8'],
     ['/vilda_gh_wydanie.js', 'text/javascript; charset=utf-8'],
     ['/vilda_gh_wydanie_karta.js', 'text/javascript; charset=utf-8'],
+    ['/vilda_gh_kalkulator.js', 'text/javascript; charset=utf-8'],
+    ['/vilda_gh_kalkulator.css', 'text/css; charset=utf-8'],
+    ['/vilda_gh_programy_dane.js', 'text/javascript; charset=utf-8'],
     ['/vilda_gh_wskazniki.js', 'text/javascript; charset=utf-8'],
     ['/vilda_home_patient_native_note.js', 'text/javascript; charset=utf-8'],
     ['/vilda_icd10_pl_data.js', 'text/javascript; charset=utf-8'],

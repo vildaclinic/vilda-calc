@@ -31,7 +31,7 @@ Rejestr jest inwentaryzacją techniczną. Nie nadaje opisanym modułom statusu w
 | HORMONE-MALE-E2-ADULT-AGE | E2 mężczyzn 31,4–60,9: przybliżona mediana z ryciny i punkt wyniku w tej samej karcie | `vilda_male_e2_age.js`, `vilda_male_e2_age_ui.js`, odrębne dane/polityka Frederiksen pakowane do runtime | `male-e2-adult-age.test.mjs`, rzeczywisty adapter, UI i zimny start PWA; wykonane wyniki w PR | makieta i wdrożenie zaakceptowane 25.10.2026; 296 wierzchołków odczytu, liniowo po ścieżce, stała oś 0–200, bez mostu wieku i nowych RI/SDS/historii; [kontrakt](hormone-lifespan/MALE_E2_ADULT_AGE.md) |
 | LAB-HISTORY | Historia i porównanie zapisanych wyników badań (model bez UI) | `vilda_lab_history.js` | `lab-history-view.test.mjs`, `lab-history-vault.test.mjs` | test regresyjny modelu; moduł jeszcze nieładowany przez strony (PR1 planu historii) |
 | LAB-PANELS | Panele i interpretacje laboratoryjne | `lab_clinical_panels.js`, `lab_pin_result.js` | kontrola składni; brak dedykowanej regresji interpretacji klinicznych | wysoki priorytet; brak pełnego pokrycia klinicznego |
-| GH-IGF | Dawkowanie i monitorowanie GH/IGF-1 | `gh_igf_therapy.js`, `gh_therapy_monitor.js`, `gh_therapy_segments.js`, `vilda_gh_opakowania_dane.js`, `vilda_gh_opakowania.js`, `vilda_gh_dawka_dane.js`, `vilda_gh_dawka.js` | kontrola składni; testy PRO dotyczą uprawnień, nie dawkowania ani terapii; liczba wkładów, wstrzykiwaczy i fiolek: `gh-opakowania-waznosc` (Vitest + E2E, P-GH-WAZNOSC); dawka podawana, krok i limit jednego wstrzyknięcia: `gh-dawka-podawana` (Vitest + E2E, P-GH-DAWKA-PODAWANA); Increlex — dawka na podanie, krok 0,1 mg, nie więcej niż 0,12 mg/kg: `gh-dawka-podawana` (Vitest + E2E, P-GH-INCRELEX-PODANIE); „Aktualna dawka” Increlex w Karcie pacjenta: `karta-gh-increlex-dawka` (E2E, P-GH-INCRELEX-KARTA); pozostałe widoki dawki Increlex w Karcie pacjenta: `karta-gh-increlex-widoki` (E2E, P-GH-INCRELEX-WIDOKI); tytuł wpisów Increlex: `karta-pacjenta-historia-automat` (Vitest) i `gh-dawka-podawana` (E2E, P-GH-INCRELEX-TYTUL); zalecenia dla pacjenta i liczba iniekcji z podziałem dawki: `gh-dawka-podawana` (Vitest) i `gh-iniekcje-zalecenia` (E2E, P-GH-INIEKCJE-ZALECENIA); dawka domyślna niezależna od sposobu wpisania masy i program kursu ustawiany przez monitor: `gh-dawka-domyslna` (Vitest + E2E) i `gh-kalkulator-zmiana-pacjenta` K3 (E2E, P-GH-DAWKA-DOMYSLNA); edycja punktu nie zmienia leku ani dawki w karcie: `gh-edycja-karta` (Vitest + E2E, P-GH-EDYCJA-KARTA); wpis Increlexu przy zmianie masy i limit 0,12 mg/kg: `gh-increlex-masa` (Vitest + E2E, P-GH-INCRELEX-MASA) | wysoki priorytet przeglądu klinicznego |
+| GH-IGF | Dawkowanie i monitorowanie GH/IGF-1 | `gh_igf_therapy.js`, `gh_therapy_monitor.js`, `gh_therapy_segments.js`, `vilda_gh_opakowania_dane.js`, `vilda_gh_opakowania.js`, `vilda_gh_dawka_dane.js`, `vilda_gh_dawka.js`; Karta pacjenta i kalkulator bez pacjenta (`kalkulator-gh.html`): `vilda_gh_wydanie.js`, `vilda_gh_wydanie_karta.js`, `vilda_gh_programy_dane.js`, `vilda_gh_kalkulator.js` | kontrola składni; testy PRO dotyczą uprawnień, nie dawkowania ani terapii; liczba wkładów, wstrzykiwaczy i fiolek: `gh-opakowania-waznosc` (Vitest + E2E, P-GH-WAZNOSC); dawka podawana, krok i limit jednego wstrzyknięcia: `gh-dawka-podawana` (Vitest + E2E, P-GH-DAWKA-PODAWANA); Increlex — dawka na podanie, krok 0,1 mg, nie więcej niż 0,12 mg/kg: `gh-dawka-podawana` (Vitest + E2E, P-GH-INCRELEX-PODANIE); „Aktualna dawka” Increlex w Karcie pacjenta: `karta-gh-increlex-dawka` (E2E, P-GH-INCRELEX-KARTA); pozostałe widoki dawki Increlex w Karcie pacjenta: `karta-gh-increlex-widoki` (E2E, P-GH-INCRELEX-WIDOKI); tytuł wpisów Increlex: `karta-pacjenta-historia-automat` (Vitest) i `gh-dawka-podawana` (E2E, P-GH-INCRELEX-TYTUL); zalecenia dla pacjenta i liczba iniekcji z podziałem dawki: `gh-dawka-podawana` (Vitest) i `gh-iniekcje-zalecenia` (E2E, P-GH-INIEKCJE-ZALECENIA); dawka domyślna niezależna od sposobu wpisania masy i program kursu ustawiany przez monitor: `gh-dawka-domyslna` (Vitest + E2E) i `gh-kalkulator-zmiana-pacjenta` K3 (E2E, P-GH-DAWKA-DOMYSLNA); edycja punktu nie zmienia leku ani dawki w karcie: `gh-edycja-karta` (Vitest + E2E, P-GH-EDYCJA-KARTA); wpis Increlexu przy zmianie masy i limit 0,12 mg/kg: `gh-increlex-masa` (Vitest + E2E, P-GH-INCRELEX-MASA); dawka i wydanie leku w Karcie: `gh-wydanie-siatka`, `gh-wydanie-karta` (Vitest), `home-gabinet-gh-wydanie` (E2E, P-GH-WYDANIE-KARTA); kalkulator bez pacjenta: `kalkulator-gh-plan` (Vitest), `kalkulator-gh*` (E2E, P-GH-KALKULATOR) | wysoki priorytet przeglądu klinicznego |
 | OBESITY-RX | Farmakoterapia i odpowiedź w otyłości | `obesity_therapy.js`, `obesity_therapy_monitor.js`, `obesity_response_criteria.js` | testy jednostkowe kryteriów ChPL, dawek i „Zaleceń”; siatki E2E monitora i „Zaleceń” | wysoki priorytet przeglądu klinicznego |
 | ANTIBIOTIC-RX | Schematy antybiotykoterapii | `antibiotic_therapy.js` | kontrola składni; brak dedykowanej regresji dawkowania | wymaga ponownego przeglądu mapowania źródeł |
 | BISPHOS-RX | Bisfosfoniany | `bisphos_therapy.js`, `bisphos_therapy_monitor.js` | kontrola składni; brak dedykowanej regresji dawkowania | zinwentaryzowane; dawki i limity do rejestru szczegółowego |
@@ -52664,6 +52664,98 @@ przełącznika, ani „Analizy”), a skok „↗ Pokaż punkt leczenia” końc
 `ghTylkoOdczyt()` → `false` w monitorze i `GH_TYLKO_ODCZYT = false` w kalkulatorze (przyciski i belka wracają) — albo rewert
 PR. Etap 5b (usunięcie GH z DocPro) — wyłącznie na słowo właściciela, najwcześniej po 2 tygodniach pracy w 5a bez
 zgłoszeń (E5 14).
+
+## P-GH-KALKULATOR — „Dawka GH / IGF-1” w „Narzędziach klinicznych”: kalkulator dawki bez pacjenta (P-GH-DO-KARTY, etap 5b, krok 1; decyzje E5 11 i 5B 1–3, SW 1.1.846, nowe `kalkulator-gh.html`, `vilda_gh_kalkulator.js` 1 i `vilda_gh_kalkulator.css` 1, `vilda_gh_wydanie_karta.js` 4, `vilda_patient_treatment_ui.js` 39, `vilda_chrome.js` 451, `vilda_shell.js` 129, `vilda_shell.css` 27, `vilda_search_navigation.js` 2, `vilda_session_bridge.js` 351, 2026-12-22)
+
+**Zmiana kliniczna: TAK (funkcjonalna), bez nowego wzoru, progu dawki, jednostki, zaokrąglenia i źródła.** Dawkę GH / IGF-1
+i ilość leku można policzyć bez wybranego pacjenta. Nowe są: miejsce, masa wpisywana ręcznie (przyjmowana 2–300 kg)
+i zachowanie bez masy. Liczy ten sam blok co „Wydanie leku” w Karcie pacjenta (P-GH-WYDANIE-KARTA): model
+`vilda_gh_wydanie.js` 1 i pliki danych programów, dawek i opakowań — bez zmian, więc źródła, populacja i ograniczenia są te
+same. Zachowanie przyjął właściciel na makiecie (2026-12-22); agent nie nadaje statusu „zwalidowany klinicznie”.
+
+**Decyzje właściciela.** E5 11 (2026-12-12: kalkulator w „Narzędziach klinicznych” bez pacjenta i bez zapisu, masa ręcznie, ten
+sam silnik co Karta, bez Terminarza) i 5B 1–3 (2026-12-22, „5B według rekomendacji”, makieta etapu 4c, plansze 5B-1 – 5B-6):
+1 — menu „Narzędzia kliniczne” → „Pozostałe kalkulatory”, pierwsza pozycja „Dawka GH / IGF-1”, widoczna dla każdego;
+2 — wystarcza plan Vilda PRO, jak dla „Wydania leku” w Karcie, bez numeru PWZ i okna „Moduł profesjonalny” (jego tekst stoi
+na stałe na dole kalkulatora); 3 — wygląd i zachowanie z plansz 5B-2 – 5B-5. DocPro bez zmian: do kroku 3 etapu 5b
+kalkulator jest w obu miejscach.
+
+**Pola.** Program i „Masa ciała”, pod nimi „Preparat”, „Dawka podawana” ⇄ „Dawka na kg”; dalej jak w Karcie: linia dawki,
+notki, ostrzeżenia, „Wydanie leku” (90 dni, 180 dni, „Inny okres”), ilość leku, proponowana data kontroli, „Kopiuj zalecenia”.
+Nie ma „Zaplanuj kontrolę”. Tryb bloku: `ctx.presentation === 'kalkulator'`. Na najwęższych telefonach (320 px) obie dawki stoją
+jedna pod drugą, a między „Liczba dni” i „Data kontroli” nie ma strzałki, więc mieści się cały rok; do ok. 355 px przyciski
+okresu mają szerokość według napisu. Na szerokim ekranie (od 1400 px) strona zajmuje też prawą kolumnę, jak Lab i Terminarz: bez skrótu pacjenta.
+
+| Sytuacja | Co widzi lekarz |
+|---|---|
+| bez masy | dawka na kg zalecana w programie (np. SGA 0,036) i „Wpisz masę ciała, a kalkulator poda dawkę i ilość leku.”; bez wydania leku i bez kopiowania |
+| masa 2–300 kg (przecinek albo kropka) | wynik od razu przy pisaniu |
+| masa powyżej 300 kg | od razu „Sprawdź masę ciała (2–300 kg).”, bez wyniku i bez kopiowania |
+| masa poniżej 2 kg, ujemna albo nie liczba | to samo, ale po wyjściu z pola (żeby komunikat nie migał przy pisaniu) |
+| zmiana programu | masa zostaje, dawka zaczyna się od zalecanej w nowym programie |
+| zmiana preparatu (z listy albo „Zmień na …”) | jak w Karcie: dawka zostaje przy tej samej jednostce, także wpisana przed masą; inaczej zaczyna się od zalecanej |
+
+**Dawka a zmiana masy (te same reguły co w Karcie i DocPro, P-GH-DAWKA-PODAWANA).**
+- Dawka zalecana, której lekarz nie zmieniał, idzie za masą.
+- Dawka wpisana w mg albo na kg przy podanej masie jest dawką podawaną: po zmianie masy mg zostają, zmienia się dawka na kg.
+  Ponieważ bez pacjenta nowa masa często oznacza inne dziecko, pod dawką stoi wtedy: „Dawka 1,4 mg/d była ustalona dla masy
+  40,2 kg. Jeśli liczysz dla innego pacjenta, kliknij „Wyczyść pola”.” Linia podaje dawkę ustaloną dla tamtej masy także
+  wtedy, gdy przy nowej masie działa limit Increlexu albo zmienił się preparat. Znika po wpisaniu nowej dawki, po powrocie do
+  tamtej masy, po zmianie programu i po „Wyczyść pola”. Dawka w mg wpisana przed masą liczy się jako ustalona dla pierwszej
+  podanej masy.
+- Dawka na kg wpisana bez masy zostaje dawką na kg: mg liczą się od wpisu lekarza przy każdej podanej masie, także po zmianie
+  preparatu o tej samej jednostce. Zaokrągla się raz, z tym samym wyjaśnieniem „Wpisano … Zaokrąglono …” co w Karcie.
+- Dawka zaokrąglona do 0 mg (np. 2 kg i Genotropin 12 mg) nie przechodzi na następną masę: liczy się wtedy dawka zalecana.
+
+**Prywatność i czyszczenie.** Kalkulator nie czyta karty pacjenta ani wizyty (także masy), niczego nie zapisuje: ani w wizycie,
+ani w sejfie, ani w Terminarzu, ani w pamięci urządzenia. Przy otwartej karcie pole masy jest puste. Wartości żyją tylko
+w pamięci strony: zostają po przejściu na inny ekran i powrocie, a znikają po „Wyczyść pola”, po „Wyczyść” w menu (gdy nie
+wybrano pacjenta), po otwarciu, zmianie i zamknięciu karty pacjenta, po przejściu do innej wizyty, po zmianie konta, po
+wylogowaniu i po zamknięciu aplikacji — jak HOMA-IR. „Wyczyść pola” dotyczy tylko tego kalkulatora. Strona otwarta osobno
+wczytuje się po „Wstecz” od nowa: przeglądarka oddałaby ją z pamięci razem z wpisami i poprzednim kontem, także po wylogowaniu.
+
+**Dostęp (`vilda_gh_kalkulator.js`).** W aplikacji plan potwierdza powłoka (jej `VildaProAccess`), na stronie otwartej osobno —
+sama strona. Pola powstają dopiero przy potwierdzonym planie. Konto bez planu i gość widzą kartę „Kalkulator dawki GH / IGF-1
+wymaga planu Vilda PRO” z „Odblokuj Vilda PRO”. Niepotwierdzony jeszcze plan — „Wczytywanie kalkulatora…” najwyżej 8 s
+(jak DocPro, P-DOCPRO-PRO-LADOWANIE), potem karta planu; późniejsze potwierdzenie otwiera kalkulator bez przeładowania.
+Odnowienie planu nie zasłania pól ani nie przerywa wpisywania. Wygaśnięcie i utrata planu usuwają pola razem z wartościami.
+
+**Przykłady (dane fikcyjne, dzień 22.12.2026).**
+
+| Wejście | Wynik |
+|---|---|
+| SNP, Omnitrope 10 mg, 40,2 kg | 1,0 mg/d; 0,025 mg/kg/d; 0,174 mg/kg/tydz (0,52 IU/kg/tydz), 7 mg/tydz; 90 dni ≈ 90 mg → 9 wkładów, 2 opakowania (po 5); kontrola 22.03.2027 |
+| Jak wyżej, wpis 1,4 mg/d; potem masa 32 kg | 0,035 mg/kg/d; po zmianie masy dalej 1,4 mg/d, 0,044 mg/kg/d i linia o masie 40,2 kg |
+| SGA, Omnitrope 10 mg, bez masy; potem 20 kg | 0,036 mg/kg/d bez dawki w mg; potem 0,7 mg/d |
+| SNP, Genotropin 5,3 mg, wpis 0,045 mg/kg/d bez masy; potem 60 kg i „Zmień na Genotropin 12 mg” | 2,7 mg/d; po zmianie preparatu dalej 2,7 mg/d i 0,045 mg/kg/d, 21 wkładów na 90 dni |
+| SNP, Ngenla 24 mg, 40,2 kg | 26,6 mg/tydz; 0,66 mg/kg/tydz; ostrzeżenie z „Zmień na Ngenla 60 mg” |
+| Leczenie IGF-1, Increlex 40 mg, 40,2 kg; potem 32 kg | 1,6 mg na podanie 2 razy na dobę, 8 fiolek na 90 dni; potem 1,3 mg na podanie |
+| Leczenie IGF-1, Increlex 40 mg, 20 kg, wpis 2,4 mg na podanie; potem 10 kg | 1,2 mg na podanie (limit 0,12 mg/kg) i linia „Dawka 2,4 mg na podanie była ustalona dla masy 20 kg …” |
+| 1,9 kg albo 301 kg | „Sprawdź masę ciała (2–300 kg).”, bez dawki |
+
+**Ograniczenia.** Jak P-GH-WYDANIE-KARTA. Kalkulator nie zna wieku ani wzrostu, więc nie ocenia wskazań ani kryteriów programu.
+Dostęp z planem PRO jest sprawdzany w przeglądarce, tak jak w Karcie i w DocPro.
+
+**Testy.** `tests/unit/kalkulator-gh-plan.test.mjs` — prawdziwy `vilda_pro_access.js` z fikcyjnym kluczem: konto bez planu, gość,
+plan potwierdzony od razu, późno i wcale, odnowienie, wygaśnięcie i utrata, zmiana i zamknięcie karty pacjenta, zmiana konta,
+powrót strony otwartej osobno z pamięci przeglądarki („Wstecz”).
+`tests/unit/gh-wydanie-siatka.test.mjs` — „masa podana po programie i preparacie daje ten sam wynik co masa podana na początku”
+(wszystkie programy i preparaty); wzory pilnuje tam niezmieniony test różnicowy modelu z kalkulatorem DocPro.
+`tests/unit/kalkulator-gh.test.mjs` — blok kalkulatora obok bloku Karty na każdym programie, preparacie i trzech masach: te same
+pola, ostrzeżenia, wydanie leku i tekst zaleceń, także gdy dawkę wpisano przed masą i po każdej zmianie preparatu; reguły
+zmiany masy i preparatu, granice 2–300 kg; przy otwartej wizycie blok nie pyta o dane pacjenta i niczego nie zapisuje.
+`tests/e2e/kalkulator-gh.spec.mjs` — menu, obliczenie przy otwartej karcie bez danych pacjenta, tekst zaleceń, brak zapisu
+w sejfie, Terminarzu i pamięci strony, powrót z innego ekranu, zmiana i zamknięcie karty, „Wyczyść pola” i „Wyczyść” w menu,
+plan PRO, gość, strona otwarta osobno, powrót do wizyty, gdy strona się nie wczytała. `tests/e2e/kalkulator-gh-pola.spec.mjs` —
+sytuacje z tabeli i reguły zmiany masy.
+`tests/e2e/kalkulator-gh-mobile.spec.mjs` — telefon (393, 344 i 320 px): pola jedno pod drugim, liczby i napisy nieucięte, cele
+44 px, bez przewijania w bok. `tests/e2e/footer-rail-alignment.spec.mjs` — szeroki ekran bez pustej prawej kolumny. Karta pacjenta bez zmian:
+`home-gabinet-gh-wydanie*.spec.mjs`.
+
+**Wdrożenie i cofnięcie.** Bez zmiany danych, sejfu, synchronizacji i kopii. Strona, skrypt i arkusz są dostępne offline (paczka
+interfejsu wizyt; HTML osobno). Zanim nowa wersja się zainstaluje, pozycja w menu może już być widoczna, a strony nie ma jeszcze
+w pamięci offline: bez sieci panel pokazuje „Nie udało się załadować panelu” i od tej zmiany nie blokuje menu (to samo
+dotyczy każdego panelu, który się nie wczyta). Cofnięcie = rewert PR.
 
 ## P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości z przełącznikiem (SW 1.1.565, `vilda_auth_ui.js` 578, `vilda_auth_ui.css` 88, `vilda_cykle_leczenia.js` 13, 2026-11-21)
 
