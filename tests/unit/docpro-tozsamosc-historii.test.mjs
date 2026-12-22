@@ -83,6 +83,9 @@ describe('PRO: punkt GH i dzień pomiaru pochodzą z kalkulatora', () => {
       expect(archived(clone([NOW, live]), clone([NOW, saved]), clone([NOW, draft]))).toEqual([NOW, live]);
     }
   });
+  it('punkt GH i dzień, które zna już tylko szkic, nie wracają do pomiaru z kalkulatora', () => {
+    expect(archived(clone([NOW, undated]), clone([NOW, manual]), clone([NOW, mirror]))).toEqual([NOW, undated]);
+  });
 });
 
 // Kalkulator ukrytego Startu jest udawany. Przejęcie historii do zapisu, lista kalkulatora
@@ -147,7 +150,7 @@ describe('PRO: cały zapis wizyty z DocPro', () => {
 });
 
 describe('Free: kalkulator zwraca same liczby, więc reguła jest dawna', () => {
-  const { retainIntakeObservations: retain, archivedIntakeObservations: archived } = load(false);
+  const { retainIntakeObservations: retain, archivedIntakeObservations: archived, removedGhPointMeasurements } = load(false);
   const saved = { ...NOW, uid: 'fikc-poprzedni', dateISO: '2026-06-17', ghId: 'fikc-p4' };
   it('adnotacje pojedynczego pomiaru wracają z zapisu', () => {
     expect(retain([clone(NOW)], applied([saved], []))).toEqual([saved]);
@@ -155,5 +158,9 @@ describe('Free: kalkulator zwraca same liczby, więc reguła jest dawna', () => 
   });
   it('powtórzony pomiar z adnotacją nadal zatrzymuje zapis', () => {
     expect(archived(clone([NOW]), [NOW, saved], [NOW, saved])).toBeNull();
+  });
+  it('brak lustra usuniętego punktu z identyfikatorem nadal zatrzymuje zapis', () => {
+    const mirror = row(123, 136, 29, { ghId: 'fikc-p2' }), source = applied([mirror, NOW], [point('fikc-p2', 123, 136, 29)]);
+    expect(retain([clone(NOW)], source, removedGhPointMeasurements(source, [[], []]))).toBeNull();
   });
 });
