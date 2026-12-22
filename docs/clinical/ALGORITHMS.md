@@ -52665,7 +52665,7 @@ przełącznika, ani „Analizy”), a skok „↗ Pokaż punkt leczenia” końc
 PR. Etap 5b (usunięcie GH z DocPro) — wyłącznie na słowo właściciela, najwcześniej po 2 tygodniach pracy w 5a bez
 zgłoszeń (E5 14).
 
-## P-GH-KALKULATOR — „Dawka GH / IGF-1” w „Narzędziach klinicznych”: kalkulator dawki bez pacjenta (P-GH-DO-KARTY, etap 5b, krok 1; decyzje E5 11 i 5B 1–3, SW 1.1.845, nowe `kalkulator-gh.html`, `vilda_gh_kalkulator.js` 1 i `vilda_gh_kalkulator.css` 1, `vilda_gh_wydanie_karta.js` 4, `vilda_patient_treatment_ui.js` 39, `vilda_chrome.js` 450, `vilda_shell.js` 129, `vilda_search_navigation.js` 2, `vilda_session_bridge.js` 350, 2026-12-22)
+## P-GH-KALKULATOR — „Dawka GH / IGF-1” w „Narzędziach klinicznych”: kalkulator dawki bez pacjenta (P-GH-DO-KARTY, etap 5b, krok 1; decyzje E5 11 i 5B 1–3, SW 1.1.846, nowe `kalkulator-gh.html`, `vilda_gh_kalkulator.js` 1 i `vilda_gh_kalkulator.css` 1, `vilda_gh_wydanie_karta.js` 4, `vilda_patient_treatment_ui.js` 39, `vilda_chrome.js` 451, `vilda_shell.js` 129, `vilda_shell.css` 27, `vilda_search_navigation.js` 2, `vilda_session_bridge.js` 351, 2026-12-22)
 
 **Zmiana kliniczna: TAK (funkcjonalna), bez nowego wzoru, progu dawki, jednostki, zaokrąglenia i źródła.** Dawkę GH / IGF-1
 i ilość leku można policzyć bez wybranego pacjenta. Nowe są: miejsce, masa wpisywana ręcznie (przyjmowana 2–300 kg)

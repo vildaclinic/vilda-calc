@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.845';
+const SW_VERSION = '1.1.846';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -3016,6 +3016,7 @@ const CORE_SHELL_URLS = [
   '/vilda_chrome.js?v=448',
   '/vilda_chrome.js?v=449',
   '/vilda_chrome.js?v=450',
+  '/vilda_chrome.js?v=451',
   '/vilda_realtime.js?v=1',
   '/vilda_realtime.js?v=2',
   '/vilda_realtime.js?v=3',
@@ -4592,6 +4593,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_session_bridge.js?v=348',
   '/vilda_session_bridge.js?v=349',
   '/vilda_session_bridge.js?v=350',
+  '/vilda_session_bridge.js?v=351',
   '/vilda_sync.js?v=48',
   '/vilda_sync.js?v=49',
   '/vilda_sync.js?v=50',
@@ -5266,6 +5268,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_shell.css?v=24',
   '/vilda_shell.css?v=25',
   '/vilda_shell.css?v=26',
+  '/vilda_shell.css?v=27',
   '/vilda_save_status_indicator.css?v=4',
   '/vilda_save_status_indicator.css?v=5',
   '/vilda_save_status_indicator.css?v=6',
@@ -9072,8 +9075,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-275f05532888.json",
-  "sha256": "275f05532888db4e3a84d9f9fba2177c78c4a39f91535753fa785e0f69ac4539",
+  "url": "/runtime/visit-ui-precache/precache-88f703df8845.json",
+  "sha256": "88f703df8845a25242d05f31693966b38736433f81797378f79d4914493dd4f9",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -9229,15 +9232,15 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
     },
     {
       "url": "/vilda_gh_wydanie_karta.js?v=4",
-      "sha256": "f38f49716280cd3ca31c8819f2e1442549ad7367a0d8b90cdd36f14f05c68d32"
+      "sha256": "654a00f7603064e833817892efe8612f0bddf7c407ba100ffa7e97c3c1d17a62"
     },
     {
       "url": "/vilda_gh_kalkulator.js?v=1",
-      "sha256": "7c7184ca01c452dd49ce0c6439ec7d27d42b8708b5c2427b632173bc7b733eca"
+      "sha256": "3af69c8c8708eef9ceba62eb9c84f118bbefe63750bcb401959f4772b60bc8c2"
     },
     {
       "url": "/vilda_gh_kalkulator.css?v=1",
-      "sha256": "136f6f69d592cce9f00e66a380bb89b2ed6acd648605916aa75a8e5f07af7d22"
+      "sha256": "1b060c2d62f9a43b312a02f0c33aac143b8d3607ff44d9eda73b77f1c480b010"
     },
     {
       "url": "/vilda_gh_programy_dane.js?v=4",
