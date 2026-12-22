@@ -248,6 +248,18 @@ describe('Ramka uruchomiona przed wyborem gościa w powłoce', () => {
     expect(p.modes.at(-1)).toBe('free');
   });
 
+  it('po wyjściu powłoki z trybu gościa ramka znów czeka na plan', () => {
+    const p = pane();
+    guestChosen(p);
+    p.run(p.scripts[0]);
+    expect(p.api.free()).toBe(true);
+    p.top.VildaGuestMode = false;
+    expect(p.api.pending()).toBe(true);
+    p.win.dispatchEvent(Object.assign(new Event('storage'), { key: 'VildaGuestMode' }));
+    expect(p.api.free()).toBe(false);
+    expect(p.modes.at(-1)).toBe('pending');
+  });
+
   it('bez wyboru gościa w powłoce ramka z zablokowanym sejfem nadal czeka', () => {
     const p = pane();
     p.win.dispatchEvent(Object.assign(new Event('storage'), { key: 'VildaGuestMode' }));
