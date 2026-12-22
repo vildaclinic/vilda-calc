@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.838';
+const SW_VERSION = '1.1.839';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -3010,6 +3010,7 @@ const CORE_SHELL_URLS = [
   '/vilda_chrome.js?v=446',
   '/vilda_chrome.js?v=447',
   '/vilda_chrome.js?v=448',
+  '/vilda_chrome.js?v=449',
   '/vilda_realtime.js?v=1',
   '/vilda_realtime.js?v=2',
   '/vilda_realtime.js?v=3',
@@ -3958,6 +3959,7 @@ const CORE_SHELL_URLS = [
   '/vilda_pro_access.js?v=16',
   '/vilda_pro_access.js?v=17',
   '/vilda_pro_access.js?v=18',
+  '/vilda_pro_access.js?v=19',
   '/vilda_pro_ui.js',
   '/vilda_pro_ui.js?v=1',
   '/vilda_pro_ui.js?v=2',
@@ -3977,6 +3979,7 @@ const CORE_SHELL_URLS = [
   '/vilda_puberty_assessment_state.js?v=6',
   '/vilda_puberty_assessment_state.js?v=7',
   '/vilda_puberty_assessment_state.js?v=8',
+  '/vilda_puberty_assessment_state.js?v=9',
   '/vilda_puberty_assessment_context.js?v=1',
   '/vilda_puberty_assessment_context.js?v=2',
   '/vilda_puberty_assessment_ui.js?v=1',
@@ -4576,6 +4579,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_session_bridge.js?v=346',
   '/vilda_session_bridge.js?v=347',
   '/vilda_session_bridge.js?v=348',
+  '/vilda_session_bridge.js?v=349',
   '/vilda_sync.js?v=48',
   '/vilda_sync.js?v=49',
   '/vilda_sync.js?v=50',
@@ -5491,6 +5495,7 @@ const OPTIONAL_ASSETS = [
   '/custom-fixes.js?v=93',
   '/custom-fixes.js?v=94',
   '/custom-fixes.js?v=95',
+  '/custom-fixes.js?v=96',
   '/reposition.js?v=7',
   '/vilda_klawiatura.js?v=1',
   '/vilda_klawiatura.js?v=2',

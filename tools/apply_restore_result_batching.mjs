@@ -236,8 +236,30 @@ function sourceForCurrentAnchor(source, label) {
     ],
     'Readable narrowly scoped owner/auth restoration barrier': [
       ['    if(vault&&r.VildaGrowthMode?.pending())return { patientId, vault };\n',''],
+      // A clear while the plan is unknown (guest choice, Clear) settles it.
+      [`// A clear (e.g. choosing guest mode on the login screen) supersedes the startup
+// restore still waiting for the plan. Once no draft is stored, nothing older is
+// left for the pre-restore barrier (Gp_k) to protect from this tab's saves.
+function supersedeClearedMainSessionRestore() {
+  try {
+    const adapter = Z();
+    if (typeof adapter?.readRaw === "function" && adapter.readRaw("session", adapter.KEYS?.MAIN_SESSION || la) == null) Ke = !0;
+  } catch (_) { /* A draft that cannot be checked stays protected. */ }
+}
+`,''],
+      [`  function cleared() {
+    if (pendingAuthMainSession !== pending) return;
+    cancel();
+    supersedeClearedMainSessionRestore();
+  }
+`,''],
       ['    listen(doc, "vilda:growth-mode-changed", requestResume);\n',''],
+      ['    listen(doc, "vilda:user-state-cleared", cleared);\n    listen(r, "vilda:user-state-cleared", cleared);\n',
+        '    listen(doc, "vilda:user-state-cleared", cancel);\n    listen(r, "vilda:user-state-cleared", cancel);\n'],
       ['    i=activeGrowthPayload(n.readMainSession());','    i=n.readMainSession();'],
+    ],
+    'Explicit session clear cancels a deferred startup restore': [
+      ['failedMainSessionWrite=null;if(authCancelled)supersedeClearedMainSessionRestore()}','failedMainSessionWrite=null}'],
     ],
   }[label];
   if (planChanges?.every(([addition]) => source.split(addition).length === 2)) {
