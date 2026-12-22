@@ -34,7 +34,7 @@ async function openWizard(page) {
   await page.goto('/tests/fixtures/service-worker-runner.html');
   await page.evaluate(({ user, slot, token }) => {
     localStorage.setItem('vilda-pro-token-v1:' + user, token);
-    const fixture = window.fixture = { gate: null };
+    const fixture = window.fixture = { gate: null, reason: null };
     window.VildaAuthUI = { isBootReady: () => true, isGuestMode: () => false };
     // Bez serwera: plan potwierdza wyłącznie lokalny podpis, także po odnowieniu.
     window.VildaSyncIntegration = { serverContactAllowed: () => false };
@@ -45,9 +45,11 @@ async function openWizard(page) {
       getEntitlementSlotId: () => fixture.gate ? fixture.gate.promise : Promise.resolve(slot),
     };
     // Ta sama reguła co getSaveReadiness() formularza: zapis czeka, dopóki plan wzrastania nie jest ustalony.
+    // fixture.reason podstawia inny powód niegotowości (np. konflikt planu albo właściciela danych).
     window.VildaDataImportExport = {
-      getSaveReadiness: () => window.VildaGrowthMode.pending()
-        ? { ready: false, reason: 'growth-plan-pending' } : { ready: true, reason: null },
+      getSaveReadiness: () => fixture.reason ? { ready: false, reason: fixture.reason }
+        : window.VildaGrowthMode.pending() ? { ready: false, reason: 'growth-plan-pending' }
+          : { ready: true, reason: null },
       getApplyLoadedDataSequence: () => 1,
     };
     const base = document.createElement('base');
@@ -93,6 +95,16 @@ const finishCheck = page => page.evaluate(slot => {
   return window.checked;
 }, SLOT);
 
+// Wartości pól nie ma w textContent, więc sprawdzane są same pola.
+const enteredValueLeft = page => page.evaluate(() =>
+  [...document.querySelectorAll('input,textarea')].some(node => node.value === '1234'));
+
+async function expectClosedAndCleared(page, wizard, field) {
+  await expect(wizard).toHaveCount(0);
+  expect(await field.evaluate(node => [node.isConnected, node.value])).toEqual([false, '']);
+  expect(await enteredValueLeft(page)).toBe(false);
+}
+
 test('kreator epikryzy czeka na odnowienie PRO i wraca z tymi samymi danymi', async ({ page }) => {
   const { wizard, field } = await openWizard(page);
   // Działanie w trakcie odnowienia nie przechodzi, także wywołane z kodu mimo inert.
@@ -114,12 +126,44 @@ test('kreator epikryzy czeka na odnowienie PRO i wraca z tymi samymi danymi', as
 });
 
 test('kreator epikryzy zamyka się i czyści dane po cofnięciu dostępu w trakcie odnowienia', async ({ page }) => {
-  const { wizard } = await openWizard(page);
+  const { wizard, field } = await openWizard(page);
+  const node = await field.elementHandle();
   await page.evaluate(() => window.VildaProAccess.clearEntitlementToken());
-  await expect(wizard).toHaveCount(0);
-  expect(await page.evaluate(() => document.body.textContent.includes('1234'))).toBe(false);
+  await expectClosedAndCleared(page, wizard, node);
   expect(await finishCheck(page)).toBe(false);
   expect(await page.evaluate(() => [window.VildaProAccess.hasAccess(), window.VildaProAccess.isRenewing(),
     window.VildaGrowthMode.pro()])).toEqual([false, false, false]);
   await expect(wizard).toHaveCount(0);
+});
+
+test('kreator epikryzy zamyka się przy konflikcie planu w trakcie odnowienia', async ({ page }) => {
+  const { wizard, field } = await openWizard(page);
+  const node = await field.elementHandle();
+  await page.evaluate(() => { window.fixture.reason = 'growth-plan-changed'; });
+  await expectClosedAndCleared(page, wizard, node);
+});
+
+test('kreator epikryzy zamyka się, gdy po odnowieniu zapis nie jest gotowy z innego powodu', async ({ page }) => {
+  const { wizard, field } = await openWizard(page);
+  const node = await field.elementHandle();
+  await page.evaluate(() => {
+    const api = window.VildaDataImportExport, readiness = api.getSaveReadiness;
+    api.getSaveReadiness = () => window.VildaProAccess.isRenewing() ? readiness()
+      : { ready: false, reason: 'accepted-load-pending' };
+  });
+  expect(await finishCheck(page)).toBe(true);
+  await expectClosedAndCleared(page, wizard, node);
+});
+
+test('kreator epikryzy nie czeka na nieustalony plan poza odnowieniem PRO', async ({ page }) => {
+  const { wizard, field } = await openWizard(page);
+  expect(await finishCheck(page)).toBe(true);
+  await expect(wizard).not.toHaveAttribute('inert');
+  await expect(field).toHaveValue('1234');
+  const node = await field.elementHandle();
+  // Dostęp jest już potwierdzony, a plan wzrastania znów nieustalony: to nie jest odnowienie.
+  await page.evaluate(() => { window.fixture.reason = 'growth-plan-pending'; });
+  expect(await page.evaluate(() => [window.VildaProAccess.hasAccess(), window.VildaProAccess.isRenewing()]))
+    .toEqual([true, false]);
+  await expectClosedAndCleared(page, wizard, node);
 });
