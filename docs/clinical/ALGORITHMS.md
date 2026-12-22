@@ -15894,13 +15894,14 @@ nieprzypisana do pomiaru; wiek w dniu badania w raporcie PDF.
 **Skąd.** Decyzja właściciela z 22.12.2026: wiek kostny powiązany z pomiarem
 wzrostu i masy ma być widoczny w całej aplikacji („jeden pomiar, jeden wiek
 kostny”). Etap 1 (P-TEMPO-GH-KOPIA) dotyczył odczytu. Etap 2 usuwa trzy
-sytuacje, w których wartość wpisana przez lekarza znikała przy zapisie.
+sytuacje, w których wartość wpisana przez lekarza znikała przy zapisie,
+i jedną, w której zapis był przez nią odrzucany.
 Zmienia się więc treść zapisu, ale nie jego format.
 
-**Wymaga akceptacji właściciela przed scaleniem:** wyjątek od wariantu A
-z P-GH-NOWY-POMIAR (pkt 1), treść nowych odpowiedzi w „Sprawdź pomiary” (pkt 3)
-i zasada, że w „Szybkiej ścieżce” przy dwóch różnych wartościach zostaje
-wpisana w formularzu (pkt 2).
+**Akceptacja właściciela (22.12.2026, „Akceptuję trzy zasady”):** wyjątek od
+wariantu A z P-GH-NOWY-POMIAR (pkt 1), treść nowych odpowiedzi w „Sprawdź
+pomiary” (pkt 3) i zasada, że w „Szybkiej ścieżce” przy dwóch różnych
+wartościach zostaje wpisana w formularzu (pkt 2).
 
 **1. Wiek kostny wpisany po dodaniu punktu GH z tej samej wizyty.** Przy
 otwarciu następnej wizyty pomiar poprzedniej trafia do historii. Gdy stał
@@ -15954,6 +15955,14 @@ jego punkt GH, okno pokazuje tę wartość i nie proponuje przeniesienia. Dwie
 różne wartości wymagają wyboru jak dotąd. Oryginał i decyzja zostają
 w zaszyfrowanym archiwum.
 
+**4. Sam wiek kostny w dawnym wierszu.** Gdy lekarz w oknie „Dane i pomiary”
+dopisał tylko wiek kostny do wiersza bez identyfikatora, wiersz go dostawał,
+a jego kopia w „Szacowanym spożyciu energii” nie. Zapis wizyty odmawiał wtedy
+z komunikatem „Dane tego samego pomiaru różnią się”, choć widoczne wartości
+były równe. Teraz kopia dostaje ten sam identyfikator. Dotyczy kopii, którą
+aplikacja sama powiązała z wierszem. Dwóch osobno zapisanych historii nadal
+nie łączy (K13).
+
 **Wpływ kliniczny.** Dzieci z wpisanym wiekiem kostnym. Zachowana wartość
 wchodzi do normy tempa, prognoz i wykresów, więc ich wynik może być inny niż
 wtedy, gdy znikała. Źródła medyczne, wzory, progi, jednostki i zakresy są bez
@@ -15965,6 +15974,7 @@ zmian. Bez wieku kostnego nic się nie zmienia.
 | to samo, punkt ma 8,5 roku | 8,5 roku z punktu | jeden pomiar z 9 lat; punkt zachowuje 8,5 |
 | wiersz 10 l. 6 mies., 131,5 cm, 26,5 kg; na drugim urządzeniu dopisane 9,5 roku; zapis wizyty otwartej wcześniej | zapis bez pytania i bez 9,5 | jedno pytanie; po przyjęciu 9,5 |
 | to samo, a lekarz w formularzu wpisał 10 lat | 10 lat | 10 lat, bez pytania |
+| zapis bez identyfikatorów, wiersz 10 l. 0 mies., 141 cm, 33 kg; „Edytuj wizytę” i sam wiek kostny 9,5 | zapis odrzucony, 9,5 nie trafia do karty | zapisane 141 cm, 33 kg i 9,5 roku |
 | dawny zapis z 9,5, pomiar PRO bez wieku kostnego, tempo 4,5 cm/rok | przeniesienie niemożliwe; norma ≥4 cm/rok, wynik w normie | po „Dodaj wiek kostny do wersji PRO” norma ≥5 cm/rok, wynik poniżej normy |
 
 **Sejf.** Warstwa `tools/wiek-kostny-zapis-vault-delta.mjs` z czytelnym kodem
@@ -15976,6 +15986,11 @@ w `tools/wiek-kostny-zapis-vault.fragment.txt`. Blok natywny bez zmian.
   starszej kopii cofa je bez pytania;
 - dawny wiersz bez identyfikatora, któremu gdzie indziej poprawiono wzrost
   albo masę: po przyjęciu zmiany stoi w historii dwa razy;
+- wzrost, masa albo wiek pomiaru poprawione gdzie indziej, gdy ten pomiar ma
+  powiązaną kopię w „Szacowanym spożyciu energii”: „Przyjmij dane z bazy”
+  zmienia tylko wiersz wzrastania i zapis odmawia („Dane tego samego pomiaru
+  różnią się”). Tak jest od 20.12.2026 (#1370). Dane w bazie zostają. Naprawa
+  w osobnej zmianie;
 - ponowienie zapisu po „Scal pacjentów”: niczego nie zastępuje i nie pyta;
 - okno „+ Nowy pomiar” poza Gabinetem (samodzielny DocPro, konto bez PRO)
   zapisuje pomiar poprzedniej wizyty bez jej wieku kostnego;
@@ -15993,7 +16008,7 @@ urządzenia, pacjent z punktem GH, dawny wiersz, treść okna, granice, warstwa
 sejfu), `tests/unit/pro-historia-wiek-kostny.test.mjs` („Sprawdź pomiary”),
 `tests/unit/native-save-owned-carry.test.mjs` (formularz po przyjęciu).
 W przeglądarce: `tests/e2e/gh-nowy-pomiar.spec.mjs`,
-`tests/e2e/brama-p14-miesiac-wieku.spec.mjs`
+`tests/e2e/wiek-kostny-zapis.spec.mjs`
 i `tests/e2e/pro-historia-izolacja.spec.mjs`.
 
 ### P-TEMPO-6 — kafelek „Tempo wzrastania" w warstwie GH Karty pacjenta przy odstępie < 6 mies. (SW 1.0.956, 2026-09-15, zgłoszenie właściciela)

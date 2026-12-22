@@ -2204,6 +2204,7 @@ const CORE_SHELL_URLS = [
   '/vilda_home_gabinet.css?v=25',
   '/vilda_home_gabinet.css?v=26',
   '/vilda_home_gabinet.css?v=27',
+  '/vilda_home_gabinet.css?v=28',
   '/vilda_home_gabinet_start.css?v=1',
   '/vilda_home_gabinet_start.css?v=2',
   '/vilda_home_gabinet_start.css?v=3',
@@ -2474,6 +2475,7 @@ const CORE_SHELL_URLS = [
   '/vilda_home_growth.js?v=19',
   '/vilda_home_growth.js?v=20',
   '/vilda_home_growth.js?v=21',
+  '/vilda_home_growth.js?v=22',
   '/vilda_home_dialog_history.js?v=1',
   '/vilda_home_dialog_history.js?v=2',
   '/vilda_home_dialog_history.js?v=3',
@@ -5271,6 +5273,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_shell.js?v=127',
   '/vilda_shell.js?v=128',
   '/vilda_shell.js?v=129',
+  '/vilda_shell.js?v=130',
   '/vilda_shell.css',
   '/vilda_shell.css?v=1',
   '/vilda_shell.css?v=2',
@@ -9117,8 +9120,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-954454f871d2.json",
-  "sha256": "954454f871d2448c343584913627e8d00510c05f00971e3737e2739e7512edf6",
+  "url": "/runtime/visit-ui-precache/precache-7effc4e8beaa.json",
+  "sha256": "7effc4e8beaada90df009627415ef3fe3ff40de723df4ae832c6623239f88bdf",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -9173,8 +9176,8 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "6c52060e02ab5d263d954ba6ef2664a818fe7bc4267b91be5dc52ccf19919fce"
     },
     {
-      "url": "/vilda_home_growth.js?v=21",
-      "sha256": "cf7c7c4954faa4b64242320928a6b9154a433ff4bd101fff199d5c8f5f4f2fc6"
+      "url": "/vilda_home_growth.js?v=22",
+      "sha256": "d85f7cb85954ffe84faeae1404967c894e3c958cb00147ae57aeded7083f93d9"
     },
     {
       "url": "/vilda_home_growth_views.js?v=8",
@@ -9329,8 +9332,8 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "783fe746d6954ec5fd2fe7a125eadd123a8c0dfd7e4462a15755d888e8c5bd44"
     },
     {
-      "url": "/vilda_home_gabinet.css?v=27",
-      "sha256": "6915420b0ca745c179397266542966b0242f8ba347457e7c26cbbc0f4ee4b9bd"
+      "url": "/vilda_home_gabinet.css?v=28",
+      "sha256": "b36b567190459c10e587f015d23e24bce2a64a0e774dc75027437984af2daad8"
     },
     {
       "url": "/vilda_home_gabinet_start.css?v=21",
