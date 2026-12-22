@@ -490,10 +490,11 @@ describe('K13: correction of a row with an unmarked intake copy', () => {
     expect(kinds()).toEqual(['paired', 'several']);
     expect(test.plan(null), 'one of the two').toBe('paired');
   });
-  // The plan looks at the state after the whole Apply. rows: [mass, new values or null for a removal], all 9;0 and 135 cm, joined.
+  // The plan looks at the state after the whole Apply. rows: [mass, new values or null for a removal, true without a copy],
+  // all 9;0 and 135 cm; a row with a copy is joined to it.
   function together(rows, points = []) {
     const test = visit({ more: t => { t.rows.advanced.length = 0; t.rows.intake.length = 0;
-      rows.forEach(([mass], i) => ['advanced', 'intake'].forEach(side => t.add(side, ['9', '0', '135', mass], { measurementUid: 'm-' + (i + 1) }))); } });
+      rows.forEach(([mass, , alone], i) => ['advanced', 'intake'].slice(0, alone ? 1 : 2).forEach(side => t.add(side, ['9', '0', '135', mass], { measurementUid: 'm-' + (i + 1) }))); } });
     test.win.ghTherapyPoints = points.map(([ageMonths, weight], i) => ({ id: 'gh-' + i, ageYears: 9, ageMonths, height: 135, weight }));
     const changes = test.rows.advanced.map((row, i) => [row, rows[i][1]]);
     const kinds = test.win.vildaPlanGrowthHistoryCopies(changes).map(plan => plan.kind);
@@ -515,6 +516,9 @@ describe('K13: correction of a row with an unmarked intake copy', () => {
     ['0.05 towards the GH point', [['29.9', [108, 135, 29.95, '']]], [[0, 29.95]], ['paired'], [[0, 29.95, 'm-1', '']]],
     ['0.05 away from the GH point', [['29.9', [108, 135, 29.85, '']]], [[0, 29.95]], ['several'], [[0, 29.9, '', '']]],
     ['two equal rows removed, a GH point with this measurement', [['29.9', null], ['29.9', null]], [[0, 29.9]], ['paired', 'several'], [[0, 29.9, '', '']]],
+    ['the first of two equal rows removed, the second corrected, a GH point with this measurement', [['29.9', null], ['29.9', [108, 135, 31, '']]], [[0, 29.9]], ['several', 'paired'], [[0, 29.9, '', ''], [0, 31, 'm-2', '']]],
+    ['the first of two equal rows corrected, the second removed, a GH point with this measurement', [['29.9', [108, 135, 31, '']], ['29.9', null]], [[0, 29.9]], ['paired', 'several'], [[0, 31, 'm-1', ''], [0, 29.9, '', '']]],
+    ['a row without a copy moves by 0.05 towards the copy of a corrected row', [['29.85', [108, 135, 31, '']], ['29.95', [108, 135, 29.9, ''], true]], [], ['paired', 'none'], [[0, 31, 'm-1', '']]],
     ['two rows exchange places with two GH points, one leaves', [['31', [108, 135, 33, '']], ['29.9', [108, 135, 31, '']]], [[0, 31], [0, 29.9]], ['several', 'several'], [[0, 31, '', ''], [0, 29.9, '', '']]],
   ])('%s: no measurement is lost or doubled', (_name, rows, points, kinds, intake) => {
     expect(together(rows, points)).toEqual({ kinds, intake });

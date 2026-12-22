@@ -282,17 +282,20 @@ function vildaPlanGrowthHistoryCopies(changes){
   });
   // Every copy is judged by the state after this Apply, whatever the order of the changes.
   // after: the measurement each intake row will then hold. stays: the measurements of
-  // GH points and of growth rows that keep theirs (perhaps with another day).
+  // GH points and of growth rows, then and now. A row that keeps its measurement
+  // (perhaps with another day) fits its copy both times.
   const after=new Map(history.map(row=>[row,ofIntake(row)]));
   followers.forEach((linked,index)=>{if(linked)after.set(linked,changes[index][1])});
-  const stays=points.concat(growth.map(row=>{
+  const stays=points.map(point=>[point,point]).concat(growth.map(row=>{
     const change=changes.find(([advanced])=>advanced===row);
-    return change?change[1]&&near(change[1],ofAdvanced(row))&&change[1]:ofAdvanced(row);
-  }).filter(Boolean));
+    return [change?change[1]:ofAdvanced(row),ofAdvanced(row)];
+  }).filter(([then])=>then));
   // A measurement that stays needs one copy. If the last one would leave, it is left there.
-  const left=new Set(),copies=followers.filter(Boolean).reverse();
-  const needed=copy=>complete(ofIntake(copy))&&stays.some(other=>near(other,ofIntake(copy))&&
-    ![...after.values()].some(value=>value&&near(value,other)));
+  // The copy of a removed row goes first: the row that is only corrected keeps its own.
+  const left=new Set(),copies=followers.map((copy,index)=>({copy,removed:!changes[index][1]}))
+    .filter(({copy})=>copy).reverse().sort((a,b)=>b.removed-a.removed).map(({copy})=>copy);
+  const needed=copy=>complete(ofIntake(copy))&&stays.some(([then,now])=>near(then,ofIntake(copy))&&
+    near(now,ofIntake(copy))&&![...after.values()].some(value=>value&&near(value,then)));
   let last=twoHistories&&copies.find(needed);
   while(last){
     left.add(last);after.set(last,ofIntake(last));

@@ -57381,7 +57381,9 @@ z dwóch widoków obejmuje oba.
 - To samo dotyczy wiersza już powiązanego, gdy jego jedyna kopia pasuje też do
   punktu GH albo do drugiego, niezmienianego wiersza „Wzrastania”. Kopia traci
   wtedy powiązanie i zostaje w historii przy tamtym pomiarze. Przy kilku równych
-  wierszach usuwanych naraz zostaje przy nim ostatnia kopia.
+  wierszach usuwanych naraz zostaje przy nim ostatnia kopia. Gdy jeden z równych
+  wierszy znika, a drugi się zmienia, zostaje kopia usuwanego: poprawiany wiersz
+  zmienia się razem ze swoją.
 - Liczy się stan po całym „Zastosuj dane”, niezależnie od kolejności wierszy. Gdy
   tamten pomiar i tak zachowuje kopię, wiersz i jego kopia zmieniają się razem.
   Przykład (osoba fikcyjna): dwa takie same wiersze 9 l. 0 mies., 135,0 cm,
