@@ -57331,12 +57331,12 @@ i treść nowego raportu.
   dzień pomiaru. Gdy znane są obie daty, wiek wynika z daty urodzenia i dnia
   pomiaru. Dzień można poprawić albo usunąć w kalendarzu „Wzrastania”.
 - Wpisanie wieku lub korekta płci podczas tej samej potwierdzonej wizyty PRO
-  unieważnia stary wynik spożycia i jego dane obliczeniowe. Powiązane pomiary
-  historyczne pozostają w obu formularzach. Zachowanie tych wierszy wymaga
-  zgodności sesji, pacjenta i wizyty. Po usunięciu bieżącego wieku, wzrostu
-  lub masy kalkulator może używać kompletnych pomiarów historycznych. Bieżący
-  wiersz wraca do obliczeń po uzupełnieniu tych pól. Jawne wyczyszczenie
-  nadal usuwa dane.
+  unieważnia stary wynik spożycia i jego dane obliczeniowe. Pomiary historyczne
+  pozostają w obu formularzach, powiązane i bez powiązania. Zachowanie tych
+  wierszy wymaga zgodności sesji, pacjenta i wizyty. Po usunięciu bieżącego
+  wieku, wzrostu lub masy kalkulator może używać kompletnych pomiarów
+  historycznych. Bieżący wiersz wraca do obliczeń po uzupełnieniu tych pól.
+  Jawne wyczyszczenie nadal usuwa dane.
 - Uzupełnienie (22.12.2026). Nowa wizyta osoby, która przy ostatnim zapisie
   miała co najmniej 19 lat, zaczyna się od wyczyszczenia wzrostu i obwodów
   z tamtej wizyty. To czynność aplikacji, nie korekta lekarza. Powiązane
@@ -57345,19 +57345,32 @@ i treść nowego raportu.
   spożycia była opróżniana i tworzona od nowa z tych samych wartości, ale
   powiązanie pomiarów się zrywało i nowej wizyty nie można było zapisać.
   Gdy powiązanych pomiarów nie ma, działanie jest takie jak dotąd.
-- Uzupełnienie (22.12.2026). Zmiana wieku, płci, masy lub wzrostu może mimo to
-  wyczyścić kartę spożycia, na przykład zanim wizyta się odtworzy albo podczas
-  ponownego potwierdzania planu. Czyszczenie zdejmuje wtedy powiązanie z par,
-  które były dotąd zgodne, więc nie wstrzymuje zapisu, a pomiary we „Wzrastaniu”
-  zostają. Para, która już wcześniej różniła się wartością, dniem lub
-  identyfikatorem albo straciła wiersz z innego powodu, nadal wymaga sprawdzenia
-  przed zapisem. Test: `tests/unit/growth-history-restore-intent.test.mjs`.
+- Uzupełnienie (22.12.2026). Reguła o zmianie wieku i płci obejmuje też pomiary
+  bez powiązania (zapisane, zanim pomiary dostały identyfikatory), pusty wiersz
+  dodany przed wpisaniem wieku oraz czas ponownego potwierdzania planu PRO.
+  Wcześniej tabela spożycia była wtedy opróżniana. U pacjenta bez daty urodzenia
+  działo się to w każdej wizycie z takimi pomiarami, bo wiek wpisuje w niej
+  lekarz. Wizyta zapisywała się bez wcześniejszych pomiarów spożycia i bez
+  wyniku, a korekta wieku usuwała je z zapisanej wizyty. Przy powiązanych
+  pomiarach opróżnienie tabeli wstrzymywało zapis. Zachowane pomiary wchodzą
+  do obliczeń na dotychczasowych zasadach. U tych pacjentów pojawia się więc
+  szacowane spożycie, a przy spadku masy także ostrzeżenie. Wzory i progi się
+  nie zmieniają. Free, formularz bez otwartej wizyty i inna wizyta działają jak
+  dotąd. Test: `tests/unit/growth-history-restore-intent.test.mjs`.
 
 Przykład fikcyjny z `tests/e2e/gabinet-wizyta-doroslego-zapis.spec.mjs`. Ostatnia
 wizyta w wieku 19 lat, 165 cm i 64 kg, oraz cztery pomiary z dzieciństwa (84, 108,
 120 i 144 miesiące). Po otwarciu nowej wizyty oba formularze mają te same pięć
 pomiarów. Po wpisaniu 166 cm i 66 kg oraz odświeżeniu strony wartości zostają,
 a zapisana wizyta ma całą historię. Poprzednia wizyta pozostaje bez zmian.
+
+Przykład fikcyjny z `tests/e2e/gabinet-wizyta-bez-daty-urodzenia.spec.mjs`. Pacjent
+bez daty urodzenia ma dwa pomiary bez powiązania: 120 miesięcy, 141 cm i 33 kg
+oraz 144 miesiące, 153 cm i 40 kg. W nowej wizycie lekarz wpisuje 13 lat
+i 6 miesięcy, 159 cm i 47 kg. Oba pomiary zostają w „Szacowanym spożyciu energii”,
+a wizyta zapisuje je razem z bieżącym i wynik 2349 kcal na dobę. Tyle samo wychodzi
+u pacjenta z datą urodzenia. Wcześniej wizyta zapisywała się bez tych pomiarów
+i bez wyniku.
 
 Przykład fikcyjny z `tests/e2e/pro-wspolny-pomiar.spec.mjs`. Jedna historia,
 wiek 108 miesięcy, 135 cm i 29,1 kg. Po zmianie na 20 kg i ponownym otwarciu

@@ -357,18 +357,6 @@ function vildaReleaseGrowthHistoryCopy(advanced){
   pairs.splice(pairs.findIndex(pair=>pair.intake===intake),1);
   for(const key of ["advIntakeSyncId","measurementUid","measurementDate","visitId","snapshotId"])delete intake.dataset[key];
 }
-// Resetting the intake card empties its whole table, so every linked pair loses that
-// half at once. A pair that agreed until then has nothing left to compare and must not
-// block the save. A pair that differed, or lost a row in another way, is still checked.
-function vildaReleaseClearedIntakePairs(){
-  const state=vildaGrowthHistoryRestoreState;
-  if(!state?.createdPairs.length)return;
-  const cleared=_getIntakeHistoryRows(),manual=vildaManualGrowthHistoryRow;
-  state.createdPairs=state.createdPairs.filter(({advanced,intake,uid})=>!cleared.includes(intake)||
-    manual(advanced)&&manual(intake)&&((uid&&uid!==advanced.dataset.measurementUid)||
-      advanced.dataset.measurementUid!==intake.dataset.measurementUid||
-      !vildaSameGrowthHistoryMeasurement(advanced,intake)));
-}
 // “Nowy pomiar” rebuilds the advanced table after archiving the previous
 // current measurement. Only this explicit transition can replace live pairs.
 function vildaRebuildNewVisitGrowthHistory(options){
@@ -729,7 +717,7 @@ try{window.vildaBeginIntakeRestoreCalculation=vildaBeginIntakeRestoreCalculation
 window.vildaFinishIntakeRestoreCalculation=vildaFinishIntakeRestoreCalculation;
 window.vildaGetIntakeRestoreReadiness=vildaGetIntakeRestoreReadiness;
 window.addEventListener("vilda:user-state-cleared",vildaCancelIntakeRestoreCalculation)}catch{}
-function resetIntakeCard(){vildaCancelIntakeRestoreCalculation();const e=document.getElementById("intakeCard"),t=document.getElementById("intakeMeasurements"),n=document.getElementById("intakeResults");e&&(e.style.display="none"),intakeAutofilledOnce=!1,t&&(window.vildaReleaseClearedIntakePairs?.(),vildaAppClearHtml(t)),n&&vildaAppClearHtml(n),clearIntakeResultsAlertState("intakeResults");try{clearEstimatedIntakeWindowState()}catch(a){typeof globalThis<"u"&&typeof globalThis.vildaLogSwallowedCatch=="function"&&globalThis.vildaLogSwallowedCatch("app.js",a,{line:32810})}}function shouldSuspendIntakeUserReset(){try{return typeof window>"u"?!1:!!(window.__vildaPersistRestoring||window.__vildaSuspendIntakeUserReset)}catch(e){typeof globalThis<"u"&&typeof globalThis.vildaLogSwallowedCatch=="function"&&globalThis.vildaLogSwallowedCatch("app.js",e,{line:32816})}return!1}// P-STAN-PRODUCENCI: input/change may replay an already restored value.
+function resetIntakeCard(){vildaCancelIntakeRestoreCalculation();const e=document.getElementById("intakeCard"),t=document.getElementById("intakeMeasurements"),n=document.getElementById("intakeResults");e&&(e.style.display="none"),intakeAutofilledOnce=!1,t&&vildaAppClearHtml(t),n&&vildaAppClearHtml(n),clearIntakeResultsAlertState("intakeResults");try{clearEstimatedIntakeWindowState()}catch(a){typeof globalThis<"u"&&typeof globalThis.vildaLogSwallowedCatch=="function"&&globalThis.vildaLogSwallowedCatch("app.js",a,{line:32810})}}function shouldSuspendIntakeUserReset(){try{return typeof window>"u"?!1:!!(window.__vildaPersistRestoring||window.__vildaSuspendIntakeUserReset)}catch(e){typeof globalThis<"u"&&typeof globalThis.vildaLogSwallowedCatch=="function"&&globalThis.vildaLogSwallowedCatch("app.js",e,{line:32816})}return!1}// P-STAN-PRODUCENCI: input/change may replay an already restored value.
 // The reset belongs to a changed input basis, never to the event alone. This
 // RAM-only memo does not alter saved payloads or the committed save reference.
 let vildaIntakeUserResetBasis=null;
@@ -797,13 +785,15 @@ function wireAutosyncIntakeWithUserData(){
       // The first visit of a patient has no source visit. Its own ID binds it, too.
       const newVisit=visit?.mode==="new"&&!!(visit.sourceSnapshotId||sameVisit);
       const dimensions=event?.target?.id==="weight"||event?.target?.id==="height";
-      // Entering today's age in a new visit must not detach the intake half
-      // of a restored pair. Only a verified visit can keep these PRO rows.
-      const restored=!dimensions&&sameVisit&&window.VildaGrowthMode?.pro()&&window.vildaCurrentGrowthHistoryRestore?.();
-      const paired=restored&&!restored.loading&&restored.createdPairs.some(pair=>
-        window.vildaFindCreatedGrowthHistoryPair(pair.id,"intake")===pair.intake&&_intakeRowHasAnyData(pair.intake));
+      // Without a birth date the doctor types today's age in every visit. The card
+      // then holds measurements of this visit, linked with growth or not, and a save
+      // would store the visit without them. Only a verified visit can keep them.
+      // A PRO plan that is being confirmed again is still PRO here.
+      const restored=window.vildaCurrentGrowthHistoryRestore?.();
+      const measured=!dimensions&&sameVisit&&!restored?.loading&&!window.VildaGrowthMode?.free()&&
+        _getIntakeHistoryRows().some(row=>_intakeRowHasAnyData(row)||restored?.createdPairs.some(pair=>pair.intake===row));
       const keep=dimensions?3:0;
-      if((dimensions||paired)&&(newVisit||sameCorrection)&&
+      if((dimensions||measured)&&(newVisit||sameCorrection)&&
         vildaSameIntakeUserResetBasis({...previous,values:previous.values.slice(0,keep)},
           {...current,values:current.values.slice(0,keep)})){
         // The computed projection and visible estimate are now stale.
