@@ -901,6 +901,18 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
   z makietą („Zastosuj dane” przenosi poprawkę na jedyną kopię pomiaru; wymaga zmiany decyzji P-STAN-PRODUCENCI);
   6 — (D) wiersz Startu ze strzałką bez komentarza zostaje po zapisie punktu, jak wiersz ze strzałką z komentarzem;
   7 — (D) mała zmiana pomiaru w oknie (np. 128,6 → 128,65 cm) — wiersz Startu zostaje (decyzja 7, porównanie dokładne).
+- **K13 (5A18 5), decyzje właściciela z 2026-12-21 („K13 1–10 według rekomendacji”) i 2026-12-22 (K13-5 1–4,
+  „Przyjmuje.”; makieta etapu 4c, plansze K13-1–K13-5).** „Zastosuj dane” w oknie pomiarów Gabinetu obejmuje jedyną kopię
+  poprawianego albo usuwanego pomiaru w „Szacowanym spożyciu energii”: 1 — też w historii pomiarów (wiek w miesiącach,
+  wzrost i masa ±0,05); 2 — linia pod wierszem przed kliknięciem; 3 — kilka pomiarów w tym wieku albo punkt GH z tym
+  pomiarem: historia bez zmian, inna linia; 4 — zmiana wieku przenosi kopię, bez dubla; wyczyszczony wzrost albo masa:
+  historia bez zmian (wiersz już powiązany: oba widoki, jak od #1370); 5 — „×” usuwa też kopię, linia nad stopką; 6 — kcal/d, wykresy, tempo i ΔhSDS z poprawionej
+  wartości, wzory bez zmian; 7 — tylko okno Gabinetu, zapisane wizyty bez zmian; 8 — „Wybierz z historii pomiarów” bez
+  zmian do zapisu wizyty; 9 — telefon jak na planszach; 10 — jeden PR. K13-5: 1 — wiersz i kopia dostają trwały wspólny
+  identyfikator (mechanizm z #1370), więc dalsze korekty, także ze „Spożycia”, obejmują oba; 2 — jedyny wyjątek od pkt 38
+  `EDM_AGENT_GUIDE.md`; 3 — także pomiar poprzedniej wizyty z dniem; 4 — zapis wizyty z DocPro poprawić, jeśli test pokaże
+  odmowę — testy jej nie pokazały, kod zapisu bez zmian. Zasady i przykłady: sekcja „K13” przy P-PRO-HISTORY
+  w `docs/clinical/ALGORITHMS.md`.
 
 ### Etap 6 — kolejne moduły
 

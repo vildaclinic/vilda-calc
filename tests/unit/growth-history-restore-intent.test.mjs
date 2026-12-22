@@ -75,6 +75,7 @@ function harness({ pro = false } = {}) {
     intakeAddRow: vi.fn(() => add('intake', ['', '', '', ''])), debouncedIntakeCalc: vi.fn(),
   });
   for (const name of ['vildaFindCreatedGrowthHistoryPair', 'vildaCanSyncCreatedGrowthHistoryRow', 'vildaCreateOwnedGrowthHistoryPair',
+    'vildaPlanGrowthHistoryCopies', 'vildaLinkGrowthHistoryCopies', 'vildaReleaseGrowthHistoryCopy',
     '_findAdvRowBySyncId', '_findIntakeHistoryRowBySyncId', '_syncAdvRowToIntake', '_syncIntakeRowToAdv',
     'handleAdvancedMeasurementAdd', '_handleAdvancedMeasurementAddUntracked', 'handleIntakeHistoryAdd',
     '_handleIntakeHistoryAddUntracked', 'handleAdvancedMeasurementRowRemove', 'handleIntakeHistoryRowRemove']) {
@@ -236,6 +237,176 @@ describe('PRO measurement identity across restored histories', () => {
     expect(h.win.vildaHasGrowthHistoryPairConflict()).toBe(false);
     h.pair[side].remove();
     expect(h.win.vildaHasGrowthHistoryPairConflict()).toBe(true);
+  });
+});
+
+// K13 (owner decisions K13 1–10 and K13-5 1–4): the Gabinet growth window joins a corrected or removed row with its
+// only intake copy. Every other caller keeps the rule that equal measurements prove nothing.
+describe('K13: correction of a row with an unmarked intake copy', () => {
+  const values = ['9', '0', '135', '29.9'], next = [108, 135, 31, ''];
+  function visit({ advanced = {}, intake = {}, copy = values, presence, more } = {}) {
+    const test = harness({ pro: true });
+    test.rows.advanced.length = 0; test.rows.intake.length = 0;
+    const row = test.add('advanced', [...values, '', ''], advanced), twin = test.add('intake', copy, intake);
+    more?.(test);
+    test.commit(test.begin(presence));
+    return { ...test, row, twin, plan: (value = next) => test.win.vildaPlanGrowthHistoryCopies([[row, value]])[0].kind,
+      link: (value = next) => test.win.vildaLinkGrowthHistoryCopies([[row, value]]) };
+  }
+  const weights = test => [...test.rows.advanced, ...test.rows.intake].map(row => row.inputs[3].value);
+  function correct({ win, row }, value = '31') {
+    row.dataset.measurementUid = 'fictional-new-uid'; row.inputs[3].value = value; win._syncAdvRowToIntake(row);
+  }
+
+  it('only planning changes nothing; joining carries the value and one identifier both ways', () => {
+    const test = visit();
+    expect(test.plan()).toBe('copy');
+    correct(test);
+    expect(weights(test)).toEqual(['31', '29.9']);
+    test.row.inputs[3].value = '29.9'; delete test.row.dataset.measurementUid;
+    test.link(); correct(test);
+    expect(weights(test).map(Number)).toEqual([31, 31]);
+    expect(test.twin.dataset.measurementUid).toBe('fictional-new-uid');
+    expect(test.win.vildaHasGrowthHistoryPairConflict()).toBe(false);
+    expect(test.plan([108, 135, 32, ''])).toBe('paired');
+    test.twin.inputs[3].value = '32'; test.win._syncIntakeRowToAdv(test.twin);
+    expect(weights(test).map(Number)).toEqual([32, 32]);
+  });
+  it('a dated row gives its day and identifier to the copy', () => {
+    const test = visit({ advanced: { measurementUid: 'm-visit-1', measurementDate: '2026-12-03' } });
+    test.link([108, 135, 31, '2026-12-03']);
+    test.row.inputs[3].value = '31'; test.win._syncAdvRowToIntake(test.row);
+    expect(test.twin.dataset).toMatchObject({ measurementUid: 'm-visit-1', measurementDate: '2026-12-03' });
+    expect(Number(test.twin.inputs[3].value)).toBe(31);
+  });
+  it.each([
+    ['height and mass differ by at most 0.05', { copy: ['9', '0', '135.05', '29.95'] }, 'copy'],
+    ['mass differs by more', { copy: ['9', '0', '135', '29.96'] }, 'none'],
+    ['another age', { copy: ['9', '1', '135', '29.9'] }, 'none'],
+    ['the copy has no mass', { copy: ['9', '0', '135', ''] }, 'none'],
+    ['the copy has another identifier', { intake: { measurementUid: 'fictional-other' } }, 'none'],
+    ['the copy has a day the row lacks', { intake: { measurementDate: '2022-06-17' } }, 'none'],
+    ['the days differ', { advanced: { measurementDate: '2022-06-18' }, intake: { measurementDate: '2022-06-17' } }, 'none'],
+    ['the visits differ', { advanced: { visitId: 'a' }, intake: { visitId: 'b' } }, 'none'],
+    ['the copy belongs to a GH point', { intake: { ghId: 'gh-1', ghSync: 'true' } }, 'several'],
+    ['the only equal row is the open visit measurement', { intake: { locked: 'true' } }, 'none'],
+    ['two intake measurements at this age', { more: test => test.add('intake', ['9', '0', '134', '29']) }, 'several'],
+    ['two growth rows with this measurement', { more: test => test.add('advanced', [...values, '', '']) }, 'several'],
+    ['a GH point with this measurement', { more: test => test.add('advanced', [...values, '', ''], { ghId: 'gh-1', ghSync: 'true' }) }, 'several'],
+    ['the saved visit had one history', { presence: { advanced: true, basic: false, intake: false } }, 'none'],
+  ])('%s: %o', (_name, options, kind) => { expect(visit(options).plan()).toBe(kind); });
+  it('bone age only, cleared height or mass, a GH row and Free leave the history alone', () => {
+    const test = visit();
+    expect(test.plan([108, 135, 29.9, ''])).toBe('none');
+    expect(test.plan([108, 0, 31, ''])).toBe('none');
+    expect(test.plan([108, 135, 0, ''])).toBe('none');
+    test.row.dataset.ghId = 'gh-1';
+    expect(test.plan()).toBe('none');
+    delete test.row.dataset.ghId;
+    test.win.VildaGrowthMode = { pro: () => false };
+    expect(test.plan()).toBe('none');
+  });
+  it('removal of the row removes its joined copy and no other', () => {
+    const test = visit({ more: t => t.add('intake', ['10', '0', '141', '33']) });
+    expect(test.plan(null)).toBe('copy');
+    test.link(null);
+    test.win.handleAdvancedMeasurementRowRemove(test.row);
+    expect(test.rows.intake.map(row => row.inputs[0].value)).toEqual(['10']);
+  });
+  it('a corrected age that already has this measurement keeps one row there', () => {
+    const older = ['9', '1', '135', '29.9'], moved = [109, 135, 29.9, ''];
+    const test = visit({ more: t => t.add('intake', older) }), kept = test.rows.intake[1];
+    expect(test.plan(moved)).toBe('copy');
+    test.link(moved);
+    expect(test.rows.intake).toEqual([kept]);
+    test.row.dataset.measurementUid = 'fictional-new-uid'; test.row.inputs[1].value = '1'; test.win._syncAdvRowToIntake(test.row);
+    expect(kept.dataset.measurementUid).toBe('fictional-new-uid');
+
+    // An independent measurement there stays untouched. The unmarked copy still disappears, as accepted in K13 4.
+    const other = visit({ more: t => t.add('intake', older, { measurementUid: 'fictional-other' }) }), independent = other.rows.intake[1];
+    other.link(moved);
+    expect(other.rows.intake).toEqual([independent]);
+    expect(independent.dataset).toEqual({ measurementUid: 'fictional-other' });
+    expect(other.win.vildaHasGrowthHistoryPairConflict()).toBe(false);
+  });
+  it('a joined row always announces its copy: cleared or refilled mass, day only and removal, but not bone age only', () => {
+    const test = visit(); test.link(); correct(test);
+    expect(test.plan([108, 135, 31, ''])).toBe('none');
+    expect(test.plan([108, 135, 31, '2022-06-17'])).toBe('paired');
+    expect(test.plan([108, 135, 0, ''])).toBe('paired');
+    expect(test.plan(null)).toBe('paired');
+    test.row.inputs[3].value = ''; test.win._syncAdvRowToIntake(test.row);
+    expect(weights(test)).toEqual(['', '']);
+    expect(test.plan()).toBe('paired');
+    expect(test.plan(null)).toBe('none');
+  });
+
+  // One „Zastosuj dane” in the order used by the window: join every changed row, write values, remove, then notify.
+  describe('several rows corrected in one Apply', () => {
+    const at = (years, months, mass = '29.9', height = '135') => [String(years), String(months), height, mass];
+    function apply({ rows, intake = rows, change, uids = [] }) {
+      const test = harness({ pro: true });
+      test.rows.advanced.length = 0; test.rows.intake.length = 0;
+      const advanced = rows.map((row, i) => test.add('advanced', [...row, '', ''], uids[i] ? { measurementUid: uids[i] } : {}));
+      const free = [...uids];
+      intake.forEach(row => { const i = rows.indexOf(row), uid = free[i]; free[i] = null; test.add('intake', row, uid ? { measurementUid: uid } : {}); });
+      test.commit(test.begin());
+      const numbers = row => row && [Number(row[0]) * 12 + Number(row[1]), Number(row[2]), Number(row[3]), ''];
+      const changes = advanced.map((row, i) => [row, i in change ? numbers(change[i]) : numbers(rows[i])]);
+      const kinds = test.win.vildaPlanGrowthHistoryCopies(changes).map(plan => plan.kind);
+      test.win.vildaLinkGrowthHistoryCopies(changes);
+      const edited = advanced.filter((_row, i) => change[i]);
+      edited.forEach((row, i) => {
+        row.dataset.measurementUid ||= 'fictional-new-' + i;
+        change[advanced.indexOf(row)].forEach((value, field) => { row.inputs[field].value = value; });
+      });
+      advanced.filter((_row, i) => change[i] === null).forEach(row => test.win.handleAdvancedMeasurementRowRemove(row));
+      edited.forEach(row => test.win._syncAdvRowToIntake(row));
+      const shown = side => test.rows[side].map(row => row.inputs.slice(0, 4).map(input => Number(input.value)).join('/')).sort();
+      return { ...test, kinds, advanced: shown('advanced'), intake: shown('intake'), conflict: test.win.vildaHasGrowthHistoryPairConflict() };
+    }
+    const both = [at(9, 0), at(9, 1), at(12, 0, '40', '153')];
+    it.each([
+      ['9;0 → 9;1 and the old 9;1 removed', { rows: both, change: { 0: at(9, 1), 1: null } }, ['9/1/135/29.9']],
+      ['the old 9;0 removed and 9;1 → 9;0', { rows: both, change: { 0: null, 1: at(9, 0) } }, ['9/0/135/29.9']],
+      ['the same with the 9;1 pair already joined', { rows: both, uids: [null, 'm-1'], change: { 0: at(9, 1), 1: null } }, ['9/1/135/29.9']],
+      ['both one month later', { rows: both, change: { 0: at(9, 1), 1: at(9, 2) } }, ['9/1/135/29.9', '9/2/135/29.9']],
+      ['both one month earlier', { rows: both, change: { 0: at(8, 11), 1: at(9, 0) } }, ['8/11/135/29.9', '9/0/135/29.9']],
+      ['ages exchanged', { rows: both, change: { 0: at(9, 1), 1: at(9, 0) } }, ['9/0/135/29.9', '9/1/135/29.9']],
+      ['9;0 → 9;1 while the old 9;1 gets another mass', { rows: both, change: { 0: at(9, 1), 1: at(9, 1, '31') } }, ['9/1/135/29.9', '9/1/135/31']],
+      ['9;0 corrected to the values of a removed 9;1 row', { rows: [at(9, 0), at(9, 1, '30', '136'), both[2]], change: { 0: at(9, 1, '30', '136'), 1: null } }, ['9/1/136/30']],
+    ])('%s: both tables hold the same measurements', (_name, options, expected) => {
+      const result = apply(options);
+      expect(result.kinds[2]).toBe('none');
+      expect(result.advanced).toEqual([...expected, '12/0/153/40'].sort());
+      expect(result.intake).toEqual(result.advanced);
+      expect(result.conflict).toBe(false);
+    });
+    it('three ages: an extra intake row does not remove any growth row', () => {
+      const rows = [at(9, 2), at(9, 0)], result = apply({ rows, intake: [...rows, at(9, 1)], change: { 0: at(9, 0), 1: at(9, 1) } });
+      expect(result.advanced).toEqual(['9/0/135/29.9', '9/1/135/29.9']);
+      expect(result.intake).toEqual(result.advanced);
+      expect(result.conflict).toBe(false);
+    });
+    it('a row moved onto another unchanged row leaves that row with its own copy, whichever is removed later', () => {
+      for (const removed of [0, 1]) {
+        const test = apply({ rows: both, change: { 0: at(9, 1) } }), duplicate = test.rows.advanced[removed];
+        expect(test.intake).toEqual(['12/0/153/40', '9/1/135/29.9']);
+        expect(test.win.vildaPlanGrowthHistoryCopies([[duplicate, null]])[0].kind).toBe('several');
+        test.win.vildaLinkGrowthHistoryCopies([[duplicate, null]]);
+        test.win.handleAdvancedMeasurementRowRemove(duplicate);
+        expect(test.rows.intake).toHaveLength(2);
+      }
+    });
+  });
+  it('a GH point saved from the row leaves the copy as the unmarked copy of that point', () => {
+    const test = visit(); test.link(); correct(test);
+    test.win.vildaReleaseGrowthHistoryCopy(test.row);
+    test.win.handleAdvancedMeasurementRowRemove(test.row);
+    expect(test.rows.intake).toEqual([test.twin]);
+    expect(Number(test.twin.inputs[3].value)).toBe(31);
+    expect(test.twin.dataset).toEqual({});
+    expect(test.win.vildaHasGrowthHistoryPairConflict()).toBe(false);
   });
 });
 
