@@ -104,7 +104,7 @@
     'vilda_dob_age.js?v=20',
     'vilda_food_summary.js?v=3',
     'vilda_estimated_intake.js?v=4',
-    'vilda_update_prep.js?v=101',
+    'vilda_update_prep.js?v=102',
     'vilda_growth_reference_data.js?v=1',
     'vilda_professional_module.js?v=17',
     'vilda_persist_runtime.js?v=35',

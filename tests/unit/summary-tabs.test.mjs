@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
-function setup({ available = true, child = true, comparison = false, pending = false, missingController = false, readyState = 'complete', choice = null, comparisonState = 'unknown', gabinet = false, status = 'eligible', reason = undefined, professional = true } = {}) {
+function setup({ available = true, child = true, comparison = false, pending = false, missingController = false, readyState = 'complete', choice = null, comparisonState = 'unknown', gabinet = false, status = 'eligible', reason = undefined, professional = true, visit = null, intent = null } = {}) {
   const elements = [], subscribers = [], listeners = new Map();
   function element(tag = 'div') {
     const classes = new Set(), events = new Map();
@@ -31,6 +31,8 @@ function setup({ available = true, child = true, comparison = false, pending = f
   card.dataset = { summaryAvailable: String(available), comparisonVisible: String(comparison), isChild: String(child) };
   home.appendChild(mount); home.appendChild(card); card.appendChild(heading); card.appendChild(content);
   if (gabinet) element('section').id = 'vhomeVisitComparison';
+  const fields = { weight: element('input'), height: element('input') };
+  Object.entries(fields).forEach(([id, field]) => Object.assign(field, { id, value: '' }));
   const doc = { readyState, documentElement: { classList: { remove: vi.fn(), toggle: vi.fn() } }, getElementById: id => elements.find(e => e.id === id), createElement: element,
     createComment: () => element('#comment'),
     addEventListener(type, callback) { if (!listeners.has(type)) listeners.set(type, []); listeners.get(type).push(callback); },
@@ -39,7 +41,13 @@ function setup({ available = true, child = true, comparison = false, pending = f
   const win = { document: doc, professionalMode: professional, clearTimeout: vi.fn(), location: { reload: vi.fn() }, VildaCentileLivePanel: missingController ? undefined : {}, CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } },
     sessionStorage: { getItem: key => key === 'vildaLoadChoiceV1' ? choice : key === 'vildaCurrentPatientId' && choice ? 'fictional-patient' : null },
     VildaSummaryComparison: { getState: () => ({ patientId: choice ? 'fictional-patient' : null, status: comparisonState }) },
-    VildaCentileLiveData: { getEligibility: () => ({ status: pending ? 'pending' : status, reason }), subscribe: fn => subscribers.push(fn) } };
+    // Jak w vilda_centile_live_data.js: bez opcji pytamy tylko o siatkę nowej wizyty (centile-live-data.test.mjs, „measurement-mode”).
+    VildaCentileLiveData: { getEligibility: options => choice === 'restore' && options?.mode !== 'summary'
+      ? { status: 'ineligible', reason: 'measurement-mode' } : { status: pending ? 'pending' : status, reason }, subscribe: fn => subscribers.push(fn) } };
+  if (visit) {
+    win.VildaHomeEncounter = { state: id => id === 'fictional-patient' ? { visitId: null, busy: false, ...visit } : { mode: 'browse', visitId: null, busy: false } };
+    win.VildaUiIntents = { peek: kind => kind === 'open-encounter' ? intent : null };
+  }
   const changes = []; doc.addEventListener('vilda:summary-chart-state', event => changes.push(event.detail));
   loadBrowserScript('vilda_summary_tabs.js', win);
   return { win, doc, card, wrap, content, heading, mount, home, changes,
@@ -50,6 +58,10 @@ function setup({ available = true, child = true, comparison = false, pending = f
     setPending: value => { pending = value; },
     setStatus: (value, why) => { status = value; reason = why; },
     setComparison: value => { comparisonState = value; doc.dispatchEvent({ type: 'vilda:comparison-state' }); },
+    // Wizyta należy do vilda_home_encounter.js: zmiana stanu to samo zdarzenie, bez nowego przeliczenia Podsumowania.
+    setVisit: (value, resume = intent) => { visit = value; intent = resume; doc.dispatchEvent({ type: 'vilda:home-encounter-changed' }); },
+    setChoice: value => { choice = value; },
+    enter: values => Object.entries(values).forEach(([id, value]) => { fields[id].value = value; }),
   };
 }
 
@@ -247,6 +259,105 @@ describe('professional summary tabs — stable DOM and chart ownership', () => {
     expect(e.win.VildaSummaryTabs.getState()).toEqual({ mode: 'summary', selected: 'chart' });
     expect(e.changes).toHaveLength(before);
     expect(texts(e)).toEqual([TEXT]);
+  });
+
+  function expectSavedVisitWithoutResults(e) {
+    expect(e.win.VildaSummaryTabs.getState().mode).toBe('dedicated');
+    expect(e.summary.parentNode.hidden).toBe(true);
+    expect(e.mount.parentNode).toBe(e.home);
+    expect(texts(e)).toEqual([]);
+    expect(shown(e.card)).toBe(false);
+    expect(shown(e.wrap)).toBe(false);
+  }
+  // Jak renderer z wynikami: karta pokazana, wiersze wymienione, potem zdarzenie.
+  function rendererWithResults(e, row = 'Waga: 47 kg') {
+    e.card.style.display = e.wrap.style.display = 'block';
+    const node = e.doc.createElement('div'); node.textContent = row; e.content.replaceChildren(node);
+    e.report({ available: true, comparisonVisible: false, isChild: true });
+  }
+
+  it('Gabinet: zapisana wizyta bez pomiarów nie ma zakładek ani zdania, dopóki nie ma wyników', () => {
+    // Decyzja właściciela 2026-12-22: w zapisanej wizycie (przegląd i edycja, wybór „restore”) nic się nie zmienia.
+    const e = setup({ available: false, choice: 'restore', gabinet: true, visit: { mode: 'browse', visitId: 'wizyta-1' } });
+    rendererWithoutResults(e);
+    expectSavedVisitWithoutResults(e);
+    e.setVisit({ mode: 'edit', visitId: 'wizyta-1' });
+    e.enter({ weight: '47' });
+    rendererWithoutResults(e);
+    expectSavedVisitWithoutResults(e);
+    e.enter({ height: '159' });
+    rendererWithResults(e);
+    expect(e.win.VildaSummaryTabs.getState()).toEqual({ mode: 'summary', selected: 'summary' });
+    expect(texts(e)).toEqual(['Waga: 47 kg']);
+  });
+
+  it('Gabinet: wizyta zakończona bez pomiarów od razu traci zakładki i zdanie, także przy powrocie do edycji', () => {
+    const open = { mode: 'new', visitId: 'wizyta-1' };
+    const e = setup({ available: false, choice: 'new', gabinet: true, visit: open });
+    e.chart.fire('click');
+    e.setVisit({ ...open, busy: true }); // trwa zapis
+    expect(e.win.VildaSummaryTabs.getState()).toEqual({ mode: 'summary', selected: 'chart' });
+    // Zakończenie zostawia wybór „new” i dostępną siatkę; zmienia się tylko stan wizyty.
+    e.setVisit({ mode: 'browse', visitId: 'wizyta-1' });
+    expectSavedVisitWithoutResults(e);
+    e.setVisit({ mode: 'browse', visitId: 'wizyta-1', busy: true }); // „Edytuj wizytę”: jeszcze przed wczytaniem zapisu
+    expectSavedVisitWithoutResults(e);
+    e.setChoice('restore');
+    e.setVisit({ mode: 'edit', visitId: 'wizyta-1' });
+    expectSavedVisitWithoutResults(e);
+  });
+
+  it('Gabinet: zakończona wizyta z wynikami zachowuje zakładki', () => {
+    const e = setup({ available: true, choice: 'new', gabinet: true, visit: { mode: 'new', visitId: 'wizyta-1' } });
+    e.chart.fire('click');
+    e.setVisit({ mode: 'browse', visitId: 'wizyta-1' });
+    e.report({ available: true, comparisonVisible: false, isChild: true });
+    expect(e.win.VildaSummaryTabs.getState()).toEqual({ mode: 'summary', selected: 'chart' });
+  });
+
+  it.each([
+    ['w trakcie otwierania', { visit: { mode: 'browse', busy: true } }],
+    ['po F5, przed wznowieniem', { visit: { mode: 'browse' }, intent: 'zaszyfrowany zamiar' }],
+  ])('Gabinet: pusta nowa wizyta %s ma od razu zakładki, a siatka nie zmienia potem miejsca', (_name, options) => {
+    // Do potwierdzenia wizyta jest „browse” bez numeru, tak jak po F5 wizyty już zakończonej.
+    const e = setup({ available: false, choice: 'new', gabinet: true, ...options });
+    expect(e.win.VildaSummaryTabs.getState().mode).toBe('summary');
+    const placed = e.changes.length;
+    e.setVisit({ mode: 'browse', busy: true });
+    e.setVisit({ mode: 'new', visitId: 'wizyta-1' });
+    expect(texts(e)).toEqual([TEXT]);
+    expect(e.changes).toHaveLength(placed);
+  });
+
+  it('Gabinet: po F5 wizyta zakończona bez pomiarów nadal nie ma zakładek ani zdania', () => {
+    expectSavedVisitWithoutResults(setup({ available: false, choice: 'new', gabinet: true, visit: { mode: 'browse' } }));
+  });
+
+  it.each([
+    ['sama masa', { weight: '42' }, 'Wpisz także wzrost, aby zobaczyć podsumowanie.'],
+    ['sam wzrost', { height: '159' }, 'Wpisz także masę, aby zobaczyć podsumowanie.'],
+    ['ani masa, ani wzrost (np. samo ciśnienie)', {}, TEXT],
+    ['zero to jeszcze nie pomiar', { weight: '0' }, TEXT],
+  ])('Gabinet: zdanie bez wyników nazywa brakujący pomiar: %s', (_name, values, sentence) => {
+    const e = setup({ available: false, choice: 'new', gabinet: true });
+    e.enter(values);
+    rendererWithoutResults(e);
+    expect(texts(e)).toEqual([sentence]);
+    expect(shown(e.card)).toBe(true);
+    e.enter({ weight: '', height: '' });
+    rendererWithoutResults(e);
+    expect(texts(e)).toEqual([TEXT]);
+  });
+
+  it('Gabinet: zdanie nie zakrywa ani nie zastępuje wyników, także przy samym wzroście', () => {
+    const e = setup({ available: false, choice: 'new', gabinet: true });
+    e.enter({ height: '159' });
+    rendererWithResults(e, 'Tempo wzrastania: 1,9 cm/rok');
+    expect(texts(e)).toEqual(['Tempo wzrastania: 1,9 cm/rok']);
+    expect(shown(e.card)).toBe(false);
+    expect(shown(e.wrap)).toBe(false);
+    e.setComparison('ready'); // kolejne odświeżenie zakładek też zostawia wiersze
+    expect(texts(e)).toEqual(['Tempo wzrastania: 1,9 cm/rok']);
   });
 
   it.each(['pending', 'error'])('Gabinet: stan %s tej samej wizyty nie zabiera zakładek', status => {

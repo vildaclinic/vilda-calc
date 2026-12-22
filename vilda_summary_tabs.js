@@ -96,9 +96,33 @@
   // off in Settings cannot show the tabs, so the chart keeps its own slot.
   function newVisitChart(state) {
     if (w.professionalMode !== true || !d.getElementById('vhomeVisitComparison')
-      || wrap && wrap.classList.contains('hidden-by-settings')) return false;
+      || wrap && wrap.classList.contains('hidden-by-settings') || visitFinished()) return false;
     if (state.status === 'eligible' || state.status === 'error') return true;
     return mode === 'summary' && (state.status === 'pending' || state.reason === 'inactive-document');
+  }
+  // A finished visit keeps the "new" choice, but it is saved and read-only: like any
+  // other saved visit it gets no tabs and no request to enter measurements. While a
+  // visit is being opened the encounter is busy, and after a reload an open visit has
+  // its resume intent until it is verified, so its chart does not move twice.
+  function visitFinished() {
+    var encounter = w.VildaHomeEncounter, intents = w.VildaUiIntents, visit;
+    if (!encounter) return false;
+    try { visit = encounter.state(w.sessionStorage.getItem('vildaCurrentPatientId')); }
+    catch (_) { return false; }
+    return visit.mode === 'browse'
+      && (!!visit.visitId || !visit.busy && !(intents && intents.peek('open-encounter')));
+  }
+  function entered(id) {
+    var field = d.getElementById(id);
+    return !!field && parseFloat(field.value) > 0;
+  }
+  // Weight and height give results only together, so with one of them name the other.
+  // Any other entry (e.g. blood pressure) keeps the general sentence.
+  function guidanceText() {
+    var weight = entered('weight'), height = entered('height');
+    if (weight && !height) return 'Wpisz także wzrost, aby zobaczyć podsumowanie.';
+    if (height && !weight) return 'Wpisz także masę, aby zobaczyć podsumowanie.';
+    return 'Wpisz pomiary z wizyty, aby zobaczyć podsumowanie.';
   }
   // The renderer hides the card without results with an inline style. A class
   // shows it with one sentence only while the tabs hold that visit's chart; the
@@ -106,6 +130,10 @@
   function presentGuidance() {
     var shown = guidance.parentNode === content;
     var needed = mode === 'summary' && !information.available;
+    if (needed) {
+      var message = guidanceText();
+      if (guidance.textContent !== message) guidance.textContent = message;
+    }
     if (needed && !shown) content.replaceChildren(guidance);
     if (!needed && shown) content.replaceChildren();
     [wrap, card].forEach(function (element) {
@@ -183,7 +211,6 @@
     chartPanel.appendChild(empty);
     guidance = d.createElement('p');
     guidance.className = 'vilda-summary-chart-empty';
-    guidance.textContent = 'Wpisz pomiary z wizyty, aby zobaczyć podsumowanie.';
     card.appendChild(chartPanel);
     summaryButton.addEventListener('click', function () { choose('summary'); });
     chartButton.addEventListener('click', function () {
@@ -203,6 +230,10 @@
       choose(value, true);
     });
     d.addEventListener('vilda:comparison-state', update);
+    // Finishing a visit changes neither its measurements nor the load choice.
+    d.addEventListener('vilda:home-encounter-changed', function () {
+      if (!information.available) update();
+    });
     d.addEventListener('vilda:professional-summary-updated', function (event) {
       information = event.detail || information;
       update();
