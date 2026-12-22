@@ -6123,6 +6123,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_epicrisis_ui.js?v=34',
   '/vilda_epicrisis_ui.js?v=35',
   '/vilda_epicrisis_ui.js?v=36',
+  '/vilda_epicrisis_ui.js?v=37',
   '/vilda_patient_report.js?v=18',
   '/vilda_patient_report.js?v=19',
   '/vilda_patient_report.js?v=20',
