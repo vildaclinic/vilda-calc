@@ -585,6 +585,15 @@ describe('ten sam dawny punkt z dwiema treściami (karty połączone przez „Sc
     }
   });
 
+  it('masa z listy zgodna z innym wpisem z tego samego dnia nie zasłania brakującej poprawki (uwaga recenzji #1389)', () => {
+    const A = { ...PUNKT, type: 'continue', dateISO: '2026-08-10', id: '1775000000000-aaaaa', weight: 100 }, B = { ...A, id: '1775000000001-bbbbb', weight: 95 };
+    const U = nowe([], [A, B]); powtorz(U, [A, B]);
+    const brak = (lista) => stan({ ...U, lista }).wpisy.map((x) => [x.punkt.weight, x.brakuje.map((v) => v.dane.weight)]);
+    expect(brak([{ ...A, weight: 95 }, B])).toEqual([[100, [95]], [95, []]]);
+    expect(brak([{ ...A, weight: 97 }, B])).toEqual([[100, [97]], [95, []]]);
+    expect(brak([A, B])).toEqual([[100, []], [95, []]]);
+  });
+
   it('w dzienniku jest inna masa niż na liście z wizyty: liczy się dziennik, a wpis jest oznaczony (DO14 e)', () => {
     const inna = [{ ...PUNKT, weight: 80.4 }];
     const A = nowe([], [PUNKT]); const w = powtorz(A, [PUNKT])[0];

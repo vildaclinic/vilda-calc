@@ -1522,12 +1522,10 @@
       while (skad && (skad = PRZENIESIONY.exec(skad[1]))) dodaj(skad[1], false);
     };
     var znane = Object.create(null); // wersje, o których mówią notatki
-    var obecne = Object.create(null); // wersje i pomiary, które w nich są
     wersje.forEach(function (v) {
       dopisz(v);
       opisz(v);
       v.parents.concat(v.id, v.widziane).forEach(function (id) { znane[id] = true; });
-      obecne[v.id] = obecne[liczbyPomiaru(v)] = true;
     });
     // Powtórka mówi coś o punkcie listy tylko wtedy, gdy była z tego samego dnia i rodzaju. Wpis przeniesiony na inny
     // dzień to osobny wiersz, a jego notatki jeszcze nie dotarły.
@@ -1537,10 +1535,10 @@
       }).map(function (y) { return y.entryId; }).sort(function (x, y) { return x.length - y.length || (x < y ? -1 : 1); })[0] || null;
     };
     var nieznane = []; // wersje z listy, o których notatki tego wpisu nie mówią
+    // Punkty listy, których wersję tu znamy. Czy lista ma przy nich inny pomiar, wiadomo dopiero po złożeniu wszystkich wersji (niżej).
+    var naLiscie = [];
     var innyPomiar = function (entryId, idWersji, dane) {
-      if (obecne[idWersji] && dane.weight != null && !obecne[liczbyPomiaru({ dane: dane })]) {
-        nieznane.push({ id: null, entryId: entryId, parents: [], retracted: false, dane: dane, zLustra: true, zamiast: idWersji });
-      }
+      if (dane.weight != null) naLiscie.push({ id: null, entryId: entryId, parents: [], retracted: false, dane: dane, zLustra: true, zamiast: idWersji });
     };
     // Pozostałe wersje, jakie wpis miał przy zapisie wizyty, a których tu nie ma — bez treści, bo lista jej nie podaje.
     var bezTresci = function (lustro) {
@@ -1567,7 +1565,6 @@
       if (!x.lustro) return;
       opisz(x.lustro);
       (lustra[x.lustro.entryId] = lustra[x.lustro.entryId] || []).push(x.lustro);
-      obecne[x.lustro.id] = obecne[liczbyPomiaru(x.lustro)] = true;
     });
     // „Scal pacjentów” potrafi zostawić na liście ten sam dawny punkt dwa razy. Bez zmian liczy się raz, a z inną treścią
     // dostaje własny identyfikator — inaczej przeniesienie zgubiłoby jeden z dwóch pomiarów. Sam identyfikator zostaje przy
@@ -1604,6 +1601,11 @@
       if (wpis) innyPomiar(wpis, wpis, x.dane);
       else { niezmigrowane.push(x.punkt); miejsca.push(x.punkt); }
     });
+    // Pomiaru z listy szukamy w tym wpisie i jego powtórkach. Taki sam pomiar innego wpisu z tego dnia nie znaczy, że poprawka dotarła.
+    var obecne = Object.create(null);
+    var klucz = function (entryId, v) { return pochodzenie(entryId, grupy).klucz + '|' + liczbyPomiaru(v); };
+    Object.keys(grupy).forEach(function (entryId) { grupy[entryId].forEach(function (v) { obecne[v.id] = obecne[klucz(entryId, v)] = true; }); });
+    nieznane.push.apply(nieznane, naLiscie.filter(function (l) { return obecne[l.zamiast] && !obecne[klucz(l.entryId, l)]; }));
     // Wpisy tego samego pochodzenia: najpierw pierwotny (albo najbliższy mu), potem jego powtórki.
     var rodziny = Object.create(null);
     miejsca.forEach(function (entryId) {
