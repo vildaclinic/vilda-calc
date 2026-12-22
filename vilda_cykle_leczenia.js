@@ -224,11 +224,12 @@
 
   // Bez chwili w identyfikatorze są tylko dawne punkty: najstarsze, między sobą w kolejności listy, a po przeniesieniu
   // w kolejności notatek (przeniesienie zapisuje listę po kolei, więc przerwane zostawia na liście punkty dalsze).
-  // Tak samo punkty z jednej chwili: „Migracja z notatek” zapisuje całą listę naraz.
+  // Tak samo punkty „Migracji z notatek”, która zapisuje całą listę w jednej chwili.
+  function zMigracji(x) { return /(?:^|-)\d{13}-mig-/.test(String(x.p.id)); }
   function wczesniejZapisany(a, b) {
     if ((a.t == null) !== (b.t == null)) return a.t == null ? -1 : 1;
     if (a.t !== b.t) return a.t - b.t;
-    return a.kl - b.kl || a.zapas - b.zapas || (a.p.id < b.p.id ? -1 : a.p.id > b.p.id ? 1 : 0);
+    return (a.t == null || (zMigracji(a) && zMigracji(b)) ? a.kl - b.kl || a.zapas - b.zapas : 0) || (a.p.id < b.p.id ? -1 : a.p.id > b.p.id ? 1 : 0);
   }
 
   function pacjentPrzedGabinetem(a, b) {
