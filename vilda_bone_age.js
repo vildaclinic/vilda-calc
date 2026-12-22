@@ -383,7 +383,7 @@
       var reading = row && row.ghReading, own = {};
       if (!reading) return row;
       if (years(row.boneAgeYears) === null && reading.boneAgeYears !== null) own.boneAgeYears = reading.boneAgeYears;
-      if (row.weight == null && reading.weight !== null) own.weight = reading.weight;
+      if (!(Number(row.weight) > 0) && reading.weight !== null) own.weight = reading.weight;
       if (!Object.keys(own).length) return row;
       var copy = Object.create(Object.getPrototypeOf(row), Object.getOwnPropertyDescriptors(row));
       Object.keys(own).forEach(function (key) {

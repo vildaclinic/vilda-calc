@@ -165,6 +165,29 @@ describe('wiek kostny punktu GH w wierszu historii • odczyt bez zmiany zapisu'
     }
   });
 
+  // Dawna baza bywa zapisana z masą 0. Sejf czyta 0 jako brak masy, więc Analiza też.
+  it.each([['punkt z UID wiersza', { measurementUid: 'm-1' }], ['dawny punkt', {}]])('masa 0 w wierszu to brak masy: obliczenia biorą ją z punktu (%s)', (_, extra) => {
+    const { win, zbierz, czytaj, wiersze } = uklad([wiersz(['10', '6', '131.5', '0'], { 'data-measurement-uid': 'm-1' }), wiersz(['11', '0', '134.8', '28'])], [punkt(extra)]);
+    const zebrane = zbierz(false);
+    expect(zebrane[0].weight).toBe(0);
+    expect(czytaj(zebrane)[0]).toMatchObject({ weight: 26.5, boneAgeYears: 9.5 });
+    const [p] = win.ghTherapyPoints, pary = win.VildaAdvancedGrowth.ghTherapyCopies([p], wiersze);
+    expect(pary.get(p)).toBe(wiersze[0]);
+    // Masę ma tylko punkt, więc jego wiersz zostaje w tabeli.
+    expect(win.VildaAdvancedGrowth.ghCopyHidden(p, wiersze[0])).toBe(false);
+  });
+
+  // Raport drukował taki miesiąc dwa razy i tracił tempo, także przy bieżącym pomiarze.
+  it('raport wzrastania ma jeden pełny wiersz pomiaru, którego masę zna tylko punkt', () => {
+    const { win, zbierz } = uklad([wiersz(['10', '6', '131.5', ''], { 'data-measurement-uid': 'm-1' }),
+      wiersz([...POMIAR, '9.5'], { 'data-gh-id': 'fikc-2', 'data-gh-sync': 'true' }), wiersz(['11', '0', '134.8', '28'])]);
+    globalThis.collectAdvancedMeasurements = zbierz;
+    try {
+      expect(win.VildaAdvancedGrowth.advGrowthCollectHistoricalPointsForReport().map((p) => [p.ageMonths, p.height, p.weight]))
+        .toEqual([[126, 131.5, 26.5], [132, 134.8, 28]]);
+    } finally { delete globalThis.collectAdvancedMeasurements; }
+  });
+
   it('masa wpisana w wierszu ma pierwszeństwo, a różne masy dwóch punktów nie dają żadnej', () => {
     const M1 = { 'data-measurement-uid': 'm-1' }, zUid = (id, weight) => punkt({ id, measurementUid: 'm-1', weight });
     const masa = (wartosci, punkty) => { const { zbierz, czytaj } = uklad([wiersz(wartosci, M1)], punkty); return czytaj(zbierz(false))[0].weight; };

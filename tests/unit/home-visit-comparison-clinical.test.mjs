@@ -268,6 +268,48 @@ describe('zmiana od poprzedniej wizyty', () => {
     expect(zwykla.pair.latestMeasurement?.uid).toBe('m-visit-previous');
   });
 
+  // Wizyta decyduje o swoim wzroście i masie, a kopia wizyty spoza porównania się nie pokazuje. Punkt GH jest wtedy
+  // jedynym miejscem, z którego ten pomiar można wybrać, więc zostaje osobną pozycją, także gdy powtarza wiersz.
+  const bezPomiaru = {height: null, weight: null, waist: null};
+  it.each([
+    ['wizyta bez masy, masa tylko w punkcie', w => { w.previous.payload.user.weight = null; w.wiersz.weight = null; }, ['m-visit-previous', 'gh-tx']],
+    ['masa usunięta z wizyty, jej kopia w historii nadal ją ma', w => { w.previous.payload.user.weight = null; }, ['m-visit-previous', 'gh-tx']],
+    ['wizyta bez wzrostu', w => { w.previous.payload.user.height = null; }, ['m-visit-previous', 'gh-tx']],
+    ['wizyta z własnym identyfikatorem i dwiema wersjami korekty', w => {
+      w.previous.payload.user.measurementUid = w.wiersz.uid = 'promoted'; w.previous.payload._visitCorrection = {alternatives: [{}]};
+    }, ['gh-tx']],
+    ['wizyta z własnym identyfikatorem, bez pomiaru', w => {
+      w.previous.payload.user.measurementUid = w.wiersz.uid = 'promoted'; Object.assign(w.previous.payload.user, bezPomiaru);
+    }, ['gh-tx']],
+    ['wizyta bez pomiaru', w => { Object.assign(w.previous.payload.user, bezPomiaru); }, ['gh-tx']],
+    ['wizyta bez daty', w => { w.previous.clinicalDateISO = w.previous.payload.visit.clinicalDateISO = w.previous.payload.user.measuredAtISO = null; }, ['gh-tx']],
+    ['otwarta wizyta bez daty', w => { w.state.date = w.current.clinicalDateISO = w.current.payload.visit.clinicalDateISO = w.current.payload.user.measuredAtISO = null; }, ['gh-tx']],
+    ['wiersz powiązany z nieznanym zapisem wizyty', w => { Object.assign(w.wiersz, {uid: 'linked', visitId: 'previous', snapshotId: 'old'}); }, ['m-visit-previous', 'gh-tx']],
+    ['kopia nieznanego zapisu wizyty, a wizyta bez masy i z innym wzrostem', w => {
+      Object.assign(w.wiersz, {visitId: 'previous', snapshotId: 'old', weight: null}); Object.assign(w.previous.payload.user, {height: 140, weight: null});
+    }, ['m-visit-previous', 'gh-tx']],
+  ])('zapis leczenia GH zostaje do wyboru: %s', (_opis, zmien, oczekiwane) => {
+    const punkt = {id: 'tx', type: 'continue', ageYears: 10, ageMonths: 7, height: 141, weight: 36};
+    const wybor = points => {
+      const wiersz = {uid: 'm-visit-previous', ageMonths: 127, height: 141, weight: 36}, view = chart([wiersz]);
+      zmien({...view, wiersz});
+      view.current.payload.ghTherapyPoints = points;
+      return {view, lista: view.select().measurements};
+    };
+    const {view, lista} = wybor([punkt]);
+    expect(lista.map(item => item.uid)).toEqual(oczekiwane);
+    const zapis = view.select(lista.at(-1).id);
+    expect(zapis.measurement).toMatchObject({uid: 'gh-tx', source: 'history', ageMonths: 127, height: 141, weight: 36});
+    expect(metric(view.compare(zapis), 'weight').delta).toBe(4);
+    // Punkt niczego nie dopisuje do wizyty. Bez niego i z identyfikatorem wiersza nie ma osobnej pozycji.
+    const reszta = oczekiwane.slice(0, -1), wizyta = item => item && [item.height, item.weight];
+    for (const points of [[], [{...punkt, measurementUid: view.current.payload.advanced.data.measurements[0].uid}]]) {
+      const bez = wybor(points).lista;
+      expect(bez.map(item => item.uid)).toEqual(reszta);
+      expect(wizyta(bez[0])).toEqual(wizyta(reszta.length ? lista[0] : undefined));
+    }
+  });
+
   it('masa zapisana tylko w punkcie GH należy do pomiaru z wiersza historii bez masy', () => {
     const gh = {id: 'tx', type: 'continue', ageYears: 10, ageMonths: 10, height: 143, weight: 37};
     const wiersz = {uid: 'm-review-x', ageMonths: 130, height: 143};

@@ -266,15 +266,15 @@ test('punkt GH z powiązanego wiersza bez zmian, „Zakończ wizytę” w DocPro
   expect(await zapisW(frame, id, trzecia, 108)).toEqual({ wzrastanie: [], spozycie: [{ h: 135, w: 31, uid: '', gh: '' }] });
 });
 // P-TEMPO-GH-KOPIA: dawny punkt GH (8 l. 0 mies.) jest kopią wiersza z identyfikatorem, więc nie ma własnego wiersza we
-// „Wzrastaniu”. Jedyna kopia tego pomiaru w „Spożyciu” ma jeszcze znacznik punktu, bo tak zapisywała wizyty wersja, która
-// pokazywała oba wiersze. Pomiar zostaje w obu historiach raz, bez znacznika, a zapis z DocPro nie dostaje odmowy.
-test('punkt GH, który jest kopią wiersza — jedyna kopia pomiaru zostaje w „Spożyciu”, także po zapisie z DocPro i ponownej edycji', async ({ page }) => {
+// „Wzrastaniu”. Tabela „Spożycie” działa jak przed tą regułą: jedyna kopia pomiaru jest tam kopią punktu, z jego
+// znacznikiem. Zostaje raz także po zapisie z DocPro i ponownej edycji, a zapis nie dostaje odmowy.
+test('punkt GH, który jest kopią wiersza — jedyna kopia pomiaru w „Spożyciu” zostaje przy punkcie, także po zapisie z DocPro i ponownej edycji', async ({ page }) => {
   const wspolny = { ageYears: 8, ageMonths: 96, height: 130, weight: 26, uid: 'fikc-obs-8-0' };
   const { frame, id, pierwsza, druga } = await drugaWizyta(page, { shell: true, wzrastanie: [wspolny] });
-  const kopia = { h: 130, w: 26, uid: '', gh: '' }, wzrastanie = [{ ...kopia, uid: wspolny.uid }];
+  const kopia = { h: 130, w: 26, uid: '', gh: 'fikc-k13-1' }, wzrastanie = [{ ...kopia, uid: wspolny.uid, gh: '' }];
   // Historia kalkulatora odświeża się chwilę po wypełnieniu wizyty.
   const otwarta = () => expect.poll(() => pomiaryW(frame, 96), { timeout: 30_000 }).toMatchObject({ wzrastanie, spozycie: [kopia], kalkulator: [kopia] });
-  expect(await zapisW(frame, id, pierwsza, 96)).toEqual({ wzrastanie, spozycie: [{ ...kopia, gh: 'fikc-k13-1' }] });
+  expect(await zapisW(frame, id, pierwsza, 96)).toEqual({ wzrastanie, spozycie: [kopia] });
   await otwarta();
   await zakonczWDocPro(page, frame, id, '48.4');
   expect(await zapisW(frame, id, druga, 96)).toEqual({ wzrastanie, spozycie: [kopia] });

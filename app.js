@@ -356,6 +356,8 @@ function vildaReleaseGrowthHistoryCopy(advanced){
   const pairs=vildaCurrentGrowthHistoryRestore().createdPairs;
   pairs.splice(pairs.findIndex(pair=>pair.intake===intake),1);
   for(const key of ["advIntakeSyncId","measurementUid","measurementDate","visitId","snapshotId"])delete intake.dataset[key];
+  // The calculator still lists this copy with its former UID. The save would compare it with the corrected row.
+  debouncedIntakeCalc();
 }
 // “Nowy pomiar” rebuilds the advanced table after archiving the previous
 // current measurement. Only this explicit transition can replace live pairs.

@@ -61,6 +61,7 @@ function kontener(id) {
   const c = {
     id, children: [],
     appendChild(n) { if (n.parentElement && n.parentElement !== c) n.parentElement.removeChild(n); n.parentElement = c; n.isConnected = true; c.children.push(n); return n; },
+    insertBefore(n, przed) { n.remove(); c.appendChild(n); c.children.pop(); c.children.splice(c.children.indexOf(przed), 0, n); return n; },
     removeChild(n) { const i = c.children.indexOf(n); if (i >= 0) c.children.splice(i, 1); n.parentElement = null; n.isConnected = false; return n; },
     querySelectorAll() { return c.children.slice(); },
     querySelector() { return c.children[0] || null; },
@@ -320,8 +321,9 @@ describe('niezależne odtworzone historie zachowują istniejący kontrakt tożsa
   });
 });
 
-// P-TEMPO-GH-KOPIA: punkt, który jest kopią wiersza ręcznego, nie ma własnego wiersza we „Wzrastaniu”. Jego lustro bywa
-// jedyną kopią tego pomiaru w „Spożyciu”, a wizyta z dwiema zapisanymi historiami nie dorabia drugiej.
+// P-TEMPO-GH-KOPIA zmienia tylko „Wzrastanie”: punkt, który jest kopią wiersza ręcznego, nie ma tam własnego wiersza.
+// „Spożycie” zostaje takie, jakby ten wiersz nadal stał. Gdy jedna kopia służyła wierszowi i punktowi naraz, poprawka
+// wiersza nie docierała do „Spożycia”, a zapis wizyty był odrzucany (e2e: tempo-gh-poprawka-po-otwarciu.spec.mjs).
 describe('lustro punktu GH, który jest kopią wiersza ręcznego', () => {
   const UID = 'obs-8-0', ZNACZNIK = { 'data-gh-sync': 'true', 'data-gh-id': 'gh-1' };
   const punkt = (zmiany = {}) => ({ id: 'gh-1', type: 'start', ageYears: 8, ageMonths: 0, height: 130, weight: 26, ...zmiany });
@@ -335,96 +337,217 @@ describe('lustro punktu GH, który jest kopią wiersza ręcznego', () => {
     return env;
   };
   const wiersze = env => env.intC.children.map(r => [Number(r._inputs['.intake-ht'].value), Number(r._inputs['.intake-wt'].value), r.getAttribute('data-gh-id') || '']);
+  const importuj = (env, dane = { ageMonths: null, height: null, weight: null }, options = {}) => env.win.VildaAdvancedGrowth.importTherapyPointsToAdvancedGrowth({
+    readGhTherapyPointsFromModuleStorage: () => env.win.ghTherapyPoints, writeGhTherapyPointsToModuleStorage() {},
+    addAdvMeasurementRow: () => env.advC.appendChild(pustyAdv()), getUserBasics: () => dane, ...options,
+  });
 
+  const DZIEN = '2024-06-17', zDniem = (r, dzien = DZIEN) => { r.setAttribute('data-measurement-date', dzien); return r; };
   it.each([
     ['dawny punkt i wiersz z identyfikatorem', punkt(), reczny()],
+    ['dawny punkt i wiersz tylko z dniem', punkt(), zDniem(reczny(130, 26, ''))],
     ['bliska kopia (0,1 cm)', punkt({ height: 130.1 }), reczny()],
-    ['punkt z identyfikatorem wiersza', punkt({ measurementUid: UID }), reczny()],
+    ['wiersz poprawiony po zapisie punktu z jego identyfikatorem', punkt({ measurementUid: UID }), reczny(130, 27)],
+    ['wiersz przeniesiony po zapisie punktu na inny miesiąc', punkt({ measurementUid: UID }), reczny(130, 26, UID, 1)],
+    ['dzień wiersza poprawiony po zapisie punktu', punkt({ measurementUid: UID, dateISO: DZIEN }), zDniem(reczny(), '2024-06-18')],
     ['punkt bez własnego id', punkt({ id: undefined }), reczny(), 'legacy:96:130:26:start'],
-  ])('%s: jedyna kopia zostaje w „Spożyciu” i traci tylko znacznik', (_opis, p, wiersz, id = 'gh-1') => {
-    const jedyna = lustro(130, 26, id), env = scena([p], [wiersz], [jedyna]);
-    expect(odtworzNiezalezne(env)).toMatchObject({ mutated: true });
-    expect(env.intC.children).toEqual([jedyna]);
-    expect(wiersze(env)).toEqual([[130, 26, '']]);
-    expect(jedyna.getAttribute('data-gh-sync')).toBeNull();
-    // Kolejne parowanie niczego już nie zmienia.
-    expect(odtworzNiezalezne(env)).toMatchObject({ mutated: false });
-    expect(env.intC.children).toEqual([jedyna]);
+  ])('dwie zapisane historie, %s: lustro zostaje z oznaczeniem, obok kopii wiersza i bez niej', async (_opis, p, wiersz, id = 'gh-1') => {
+    for (const reszta of [[], [kopia(130, 26, UID)], [kopia()], [kopia(130, 27, UID)]]) for (const odwrotnie of [false, true]) {
+      const jedyne = lustro(130, 26, id), spozycie = odwrotnie ? [jedyne, ...reszta] : [...reszta, jedyne];
+      const env = scena([p], [wiersz], spozycie), przed = wiersze(env);
+      // Przed importem (np. zaraz po odświeżeniu strony) i po nim, przy każdym kolejnym parowaniu.
+      expect(odtworzNiezalezne(env)).toMatchObject({ mutated: false });
+      await importuj(env);
+      expect(env.advC.children, 'punkt nie ma własnego wiersza we „Wzrastaniu”').toEqual([wiersz]);
+      expect(odtworzNiezalezne(env)).toMatchObject({ mutated: false });
+      expect(env.intC.children).toEqual(spozycie);
+      expect(wiersze(env)).toEqual(przed);
+    }
   });
 
+  // Punkt przykryty równym wierszem już przed P-TEMPO-GH-KOPIA: oba bez identyfikatora i dnia albo z tym samym.
+  // Lustro znika wtedy jak dotąd (P-GH-TOZSAMOSC, reguła 5), bo „Spożycie” ma kopię wiersza. Jedyna kopia zostaje.
   it.each([
-    ['ma ten sam identyfikator', kopia(130, 26, UID)],
-    ['nie ma identyfikatora', kopia()],
-  ])('wiersz ma własną kopię, która %s: lustro znika, pomiar zostaje raz', (_opis, wlasna) => {
-    for (const kolejnosc of [[wlasna, lustro()], [lustro(), wlasna]]) {
-      const env = scena([punkt()], [reczny()], kolejnosc);
-      odtworzNiezalezne(env);
-      expect(env.intC.children).toEqual([wlasna]);
+    ['oba bez identyfikatora i dnia', punkt(), () => reczny(130, 26, '')],
+    ['oba bez identyfikatora i dnia, bliska kopia (0,1 cm)', punkt({ height: 130.1 }), () => reczny(130, 26, '')],
+    ['punkt z identyfikatorem wiersza', punkt({ measurementUid: UID }), () => reczny()],
+    ['punkt z identyfikatorem wiersza, dzień tylko w wierszu', punkt({ measurementUid: UID }), () => zDniem(reczny())],
+    ['punkt z dniem wiersza', punkt({ dateISO: DZIEN }), () => zDniem(reczny())],
+  ])('dwie zapisane historie, %s: lustro obok równej kopii wiersza znika, a jako jedyna kopia zostaje', async (_opis, p, nowy) => {
+    for (const [reszta, zostaje] of [[[kopia(130, 26, UID)], false], [[kopia()], false], [[], true], [[kopia(130, 27, UID)], true], [[kopia(123, 22)], true]]) {
+      const wiersz = nowy(), env = scena([p], [wiersz], [...reszta, lustro(p.height)]);
+      await importuj(env);
+      expect(odtworzNiezalezne(env)).toMatchObject({ mutated: !zostaje });
+      expect(env.advC.children).toEqual([wiersz]);
+      expect(wiersze(env)).toEqual([...reszta.map(r => [Number(r._inputs['.intake-ht'].value), Number(r._inputs['.intake-wt'].value), '']),
+        ...(zostaje ? [[p.height, 26, 'gh-1']] : [])]);
+      expect(odtworzNiezalezne(env)).toMatchObject({ mutated: false });
     }
   });
 
-  it('wiersz poprawiony po zapisie punktu z jego identyfikatorem', () => {
-    const p = punkt({ measurementUid: UID });
-    const sama = scena([p], [reczny(130, 27)], [lustro()]);
-    odtworzNiezalezne(sama);
-    expect(wiersze(sama), 'jedyna kopia zostaje bez zmiany wartości').toEqual([[130, 26, '']]);
-    for (const wlasna of [kopia(130, 27, UID), kopia(130, 27), kopia(130, 26)]) {
-      const env = scena([p], [reczny(130, 27)], [wlasna, lustro()]);
-      odtworzNiezalezne(env);
-      expect(env.intC.children).toEqual([wlasna]);
+  it('po poprawce albo usunięciu wiersza punkt wraca do „Wzrastania” i łączy się ze swoim lustrem', async () => {
+    for (const wiersz of [reczny(130, 27), null]) {
+      const inna = kopia(123, 22), jedyne = lustro(), env = scena([punkt()], [wiersz, reczny(123, 22, 'obs-inny')].filter(Boolean), [inna, jedyne]);
+      expect(odtworzNiezalezne(env), 'przed importem').toMatchObject({ mutated: false });
+      await importuj(env);
+      const wlasny = env.advC.children.find(r => r.getAttribute('data-gh-id') === 'gh-1');
+      expect(opisAdv(wlasny)).toMatchObject({ y: '8', m: '0', h: '130', w: '26' });
+      expect(odtworzNiezalezne(env)).toMatchObject({ mutated: false });
+      expect(env.intC.children).toEqual([inna, jedyne]);
+      expect(env.advC.children.filter(r => r.getAttribute('data-gh-id') === 'gh-1')).toEqual([wlasny]);
     }
   });
 
-  it('równy pomiar o innym identyfikatorze nie jest kopią tego wiersza', () => {
-    const inny = kopia(130, 26, 'obs-inny'), jedyna = lustro();
-    const env = scena([punkt({ measurementUid: UID })], [reczny(), reczny(130, 26, 'obs-inny')], [inny, jedyna]);
-    odtworzNiezalezne(env);
-    expect(env.intC.children).toEqual([inny, jedyna]);
-    expect(wiersze(env)).toEqual([[130, 26, ''], [130, 26, '']]);
+  // „Zastosuj dane” w wizycie z dwiema zapisanymi historiami nie paruje tabel: o kopiach rozstrzyga K13, a „Spożycie”
+  // dogania przy zapisie albo otwarciu. Przy jednej historii tabele parują się raz, z wierszem punktu już na miejscu.
+  const okno = (env, dwie, parowanie) => Object.assign(env.win, { readGhTherapyPointsFromModuleStorage: () => env.win.ghTherapyPoints,
+    writeGhTherapyPointsToModuleStorage() {}, addAdvMeasurementRow: () => env.advC.appendChild(pustyAdv()), getUserBasics: () => ({}),
+    vildaShouldPreserveRestoredGrowthSync: () => dwie, vildaEnsureAdvancedIntakePairing: parowanie });
+  it.each([[true, 0], [false, 1]])('po „Zastosuj dane” (dwie zapisane historie: %s) tabele parują się %i raz(y)', (dwie, ile) => {
+    const env = scena([punkt()], [reczny(130, 27)], [kopia(130, 27, UID)]), parowania = [];
+    okno(env, dwie, () => parowania.push(env.advC.children.length));
+    env.win.VildaAdvancedGrowth.refreshTherapyRows();
+    expect(env.advC.children).toHaveLength(2);
+    expect(parowania, 'parowanie po dodaniu wiersza punktu').toEqual(Array(ile).fill(2));
   });
 
-  it('lustro usuniętego punktu znika jak dotąd, a dwa punkty jednego wiersza zostawiają jedną kopię', () => {
+  // Kalorie biorą ostatni wiersz miesiąca. Lustro dodane po poprawce stanęłoby za poprawioną kopią i przywróciło dawną
+  // masę, a przed P-TEMPO-GH-KOPIA takiego lustra w tej wizycie nie było (oba wpisy bez identyfikatora i dnia).
+  it('jedna zapisana historia, oba bez identyfikatora: poprawka nie dodaje do „Spożycia” lustra z dawną masą', async () => {
+    const wiersz = reczny(130, 26, ''), drugi = RECZNY(), env = scena([punkt()], [wiersz, drugi], []);
+    okno(env, false, () => paruj(env));
+    // Parowanie bywa pierwsze (np. po odświeżeniu strony), zanim import rozstrzygnie, który punkt zasłania wiersz.
+    paruj(env);
+    expect(wiersze(env)).toEqual([[130, 26, ''], [123.9, 35, '']]);
+    const wzrastanie = () => env.advC.children.filter(r => r.getAttribute('data-gh-id')).map(r => Number(r._inputs['.adv-weight'].value));
+    // „Dane i pomiary” zmieniają wiersz i jego kopię, a poprawiony wiersz dostaje identyfikator.
+    const popraw = masa => {
+      wiersz._inputs['.adv-weight'].value = env.intC.children.find(r => sync(r) === sync(wiersz))._inputs['.intake-wt'].value = String(masa);
+      wiersz.setAttribute('data-measurement-uid', UID);
+      env.win.VildaAdvancedGrowth.refreshTherapyRows();
+    };
+    await importuj(env);
+    paruj(env);
+    const otwarta = [[130, 26, ''], [123.9, 35, '']];
+    expect(wiersze(env)).toEqual(otwarta);
+    // 26 → 27 kg, z powrotem 26 kg i 28 kg: punkt wraca do „Wzrastania” albo ustępuje, a „Spożycie” ma samą kopię wiersza.
+    for (const [masa, wlasny] of [[27, [26]], [26, []], [28, [26]]]) {
+      popraw(masa);
+      expect(wzrastanie()).toEqual(wlasny);
+      expect(wiersze(env)).toEqual([[130, masa, ''], otwarta[1]]);
+    }
+    // Także po dopisaniu kolejnego pomiaru, które paruje tabele od nowa.
+    env.advC.appendChild(adv(9, 0, 135, 30));
+    paruj(env);
+    expect(wiersze(env)).toEqual([[130, 28, ''], otwarta[1], [135, 30, '']]);
+    // Następny import (np. po zapisaniu punktu w Karcie) daje lustro jak dotąd.
+    await importuj(env);
+    paruj(env);
+    expect(wiersze(env)).toEqual([[130, 28, ''], otwarta[1], [135, 30, ''], [130, 26, 'gh-1']]);
+  });
+
+  it('jedna zapisana historia: lustro, które stało obok kopii wiersza, zostaje po poprawce i łączy się z wierszem punktu', async () => {
+    const wiersz = reczny(), env = scena([punkt()], [wiersz], []);
+    okno(env, false, () => paruj(env));
+    await importuj(env);
+    paruj(env);
+    const lustroPunktu = env.intC.children.find(r => r.getAttribute('data-gh-id')), kolejnosc = env.intC.children.slice();
+    wiersz._inputs['.adv-weight'].value = env.intC.children.find(r => sync(r) === sync(wiersz))._inputs['.intake-wt'].value = '27';
+    env.win.VildaAdvancedGrowth.refreshTherapyRows();
+    expect(wiersze(env).sort((a, b) => a[1] - b[1])).toEqual([[130, 26, 'gh-1'], [130, 27, '']]);
+    expect(env.intC.children, 'kolejność wierszy jak przy otwarciu').toEqual(kolejnosc);
+    expect(env.intC.children.map((r, i) => r === kolejnosc[i])).toEqual([true, true]);
+    expect(sync(env.advC.children.find(r => r.getAttribute('data-gh-id')))).toBe(sync(lustroPunktu));
+  });
+
+  // Punkt z identyfikatorem wiersza to ten sam pomiar, więc nie ma tu osobnej kopii, choć przed regułą miał własny wiersz.
+  // Gdy lekarz usunie wiersz, pomiar punktu wraca do obu tabel. W „Spożyciu” staje przed wierszem wpisanym na nowo:
+  // kalorie biorą ostatni wiersz miesiąca, więc za nim zasłoniłby kolejną poprawkę.
+  it.each([
+    ['dawną masą', punkt({ measurementUid: UID }), () => reczny(130, 27)],
+    ['innym dniem', punkt({ measurementUid: UID, dateISO: DZIEN }), () => zDniem(reczny(130, 26), '2024-06-18')],
+  ])('jedna zapisana historia, punkt z identyfikatorem wiersza i %s wraca do „Spożycia” po usunięciu wiersza', async (_opis, p, nowy) => {
+    for (const wpisany of [[], [28]]) {
+      const wiersz = nowy(), env = scena([p], [RECZNY(), wiersz], []), inny = [123.9, 35, ''];
+      okno(env, false, () => paruj(env));
+      await importuj(env);
+      expect(wiersze(env)).toEqual([inny, [130, Number(wiersz._inputs['.adv-weight'].value), '']]);
+      wiersz.remove(); env.intC.children[1].remove();
+      wpisany.forEach(masa => { env.advC.appendChild(reczny(130, masa, 'obs-nowy')); env.intC.appendChild(kopia(130, masa, 'obs-nowy')); });
+      env.win.VildaAdvancedGrowth.refreshTherapyRows();
+      expect(wiersze(env)).toEqual([inny, [130, 26, 'gh-1'], ...wpisany.map(masa => [130, masa, ''])]);
+      expect(env.advC.children.filter(r => r.getAttribute('data-gh-id') === 'gh-1')).toHaveLength(1);
+    }
+  });
+
+  // Usunięcie ostatniego wiersza zostawia pusty. Dotąd wiersz punktu stał obok, więc pusty nie powstawał, a kolejny
+  // pomiar z tego miesiąca był nowym wierszem w obu tabelach.
+  it('po usunięciu jedynego wiersza wiersz punktu zajmuje miejsce pustego', () => {
+    for (const [wiersze, ile] of [[[null], 1], [[null, reczny(123, 22, 'obs-inny')], 3], [[reczny(130, 27)], 2]]) {
+      const env = scena([punkt()], wiersze.map(r => r || pustyAdv()), [lustro()]);
+      env.advC.children.forEach(r => { r._inputs['.remove-measure'] = { click: () => r.remove() }; });
+      Object.assign(env.win, { readGhTherapyPointsFromModuleStorage: () => env.win.ghTherapyPoints, writeGhTherapyPointsToModuleStorage() {},
+        addAdvMeasurementRow: () => env.advC.appendChild(pustyAdv()), getUserBasics: () => ({}), vildaShouldPreserveRestoredGrowthSync: () => true });
+      env.win.VildaAdvancedGrowth.refreshTherapyRows();
+      expect(env.advC.children).toHaveLength(ile);
+      expect(env.advC.children.filter(r => r.getAttribute('data-gh-id') === 'gh-1')).toHaveLength(1);
+    }
+  });
+
+  it('lustro usuniętego punktu i drugie lustro tego samego punktu znikają jak dotąd', () => {
     const usuniety = scena([], [reczny()], [lustro()]);
-    odtworzNiezalezne(usuniety);
+    expect(odtworzNiezalezne(usuniety)).toMatchObject({ mutated: true });
     expect(usuniety.intC.children).toEqual([]);
-    const dwa = scena([punkt({ measurementUid: UID }), punkt({ id: 'gh-2', measurementUid: UID, weight: 25 })], [reczny()], [lustro(), lustro(130, 25, 'gh-2')]);
-    odtworzNiezalezne(dwa);
-    expect(wiersze(dwa)).toEqual([[130, 26, '']]);
+    const pierwsze = lustro(), podwojne = scena([punkt()], [reczny()], [pierwsze, lustro()]);
+    odtworzNiezalezne(podwojne);
+    expect(podwojne.intC.children).toEqual([pierwsze]);
   });
 
-  // Poprawka albo usunięcie wiersza kończy dopasowanie. Własny wiersz punktu wraca dopiero z importem, a wizyta z dwiema
-  // zapisanymi historiami nie odtworzyłaby usuniętego lustra: „Spożycie” straciłoby pomiar punktu na stałe.
-  it.each([
-    ['z własnym id', punkt()],
-    ['z identyfikatorem usuniętego wiersza', punkt({ measurementUid: UID })],
-    ['bez własnego id', punkt({ id: undefined }), 'legacy:96:130:26:start'],
-  ])('punkt %s bez kopii i jeszcze bez wiersza: lustro czeka na jego powrót', (_opis, p, id = 'gh-1') => {
-    const inna = kopia(123, 22), jedyna = lustro(130, 26, id), env = scena([p], [reczny(123, 22, 'obs-inny')], [inna, jedyna]);
-    expect(odtworzNiezalezne(env)).toMatchObject({ mutated: false });
-    expect(wiersze(env)).toEqual([[123, 22, ''], [130, 26, id]]);
-    env.advC.appendChild(adv(8, 0, 130, 26, { ...ZNACZNIK, 'data-gh-id': id }));
-    expect(odtworzNiezalezne(env)).toMatchObject({ mutated: false });
-    expect(env.intC.children).toEqual([inna, jedyna]);
-  });
-
-  it('punkt równy bieżącemu pomiarowi nie dostaje wiersza, więc jego lustro znika jak dotąd', () => {
-    const env = scena([punkt()], [], [lustro()]);
-    env.win._getUserBasics = () => ({ ageMonths: 96, height: 130, weight: 26 });
+  it('punkt równy bieżącemu pomiarowi: lustro znika z importem, jak dotąd, a nie w trakcie wpisywania liczb', async () => {
+    const biezacy = { ageMonths: 96, height: 130, weight: 26 }, jedyne = lustro(), env = scena([punkt()], [], [jedyne]);
+    env.win._getUserBasics = () => biezacy;
+    odtworzNiezalezne(env);
+    expect(env.intC.children).toEqual([jedyne]);
+    await importuj(env, biezacy);
     odtworzNiezalezne(env);
     expect(env.intC.children).toEqual([]);
   });
 
-  it('pierwsza wizyta: kopia łączy się ze swoim wierszem, niezależnie od kolejności, bez dorabiania wierszy', () => {
+  // Jedna zapisana historia (wizyty sprzed 28.09.2026 zwykle nie mają historii „Spożycia”): tabela dopiero powstaje.
+  // Dotąd lustro powstawało z wiersza punktu, więc wizyta zapisywała kopię wiersza i kopię punktu.
+  it('jedna zapisana historia: „Spożycie” dostaje kopię wiersza i kopię punktu, raz', async () => {
     for (const odwrotnie of [false, true]) {
-      const wiersz = reczny(), drugi = RECZNY(), jedyna = lustro(), kopiaDrugiego = intake(11, 0, 123.9, 35);
-      const env = scena([punkt()], odwrotnie ? [drugi, wiersz] : [wiersz, drugi], [kopiaDrugiego, jedyna]);
+      const wiersz = reczny(130.1, 26), drugi = RECZNY(), env = scena([punkt()], odwrotnie ? [drugi, wiersz] : [wiersz, drugi], []);
+      await importuj(env);
       paruj(env);
+      const oczekiwane = [[123.9, 35, ''], [130, 26, 'gh-1'], [130.1, 26, '']];
+      expect(wiersze(env).sort((a, b) => a[0] - b[0])).toEqual(oczekiwane);
       expect(env.advC.children).toHaveLength(2);
-      expect(env.intC.children).toEqual([kopiaDrugiego, jedyna]);
-      expect(jedyna.getAttribute('data-gh-id')).toBeNull();
-      expect(sync(jedyna)).toBe(sync(wiersz));
-      expect(sync(kopiaDrugiego)).toBe(sync(drugi));
-      expect(sync(jedyna)).not.toBe(sync(kopiaDrugiego));
+      const znajdz = h => env.intC.children.find(r => Number(r._inputs['.intake-ht'].value) === h);
+      expect(sync(znajdz(130.1))).toBe(sync(wiersz)); expect(sync(znajdz(123.9))).toBe(sync(drugi));
+      paruj(env);
+      expect(wiersze(env).sort((a, b) => a[0] - b[0])).toEqual(oczekiwane);
+      expect(env.advC.children).toHaveLength(2);
+      // Usunięcie wiersza zabiera tylko jego kopię. Punkt wraca do „Wzrastania” i ma tam swoje lustro.
+      const lustroPunktu = znajdz(130);
+      env.win.handleAdvancedIntakeAdvancedMeasurementRowRemove(wiersz, opcje(env));
+      await importuj(env);
+      paruj(env);
+      expect(wiersze(env).sort((a, b) => a[0] - b[0])).toEqual(oczekiwane.slice(0, 2));
+      const wlasny = env.advC.children.find(r => r.getAttribute('data-gh-id') === 'gh-1');
+      expect(sync(wlasny)).toBe(sync(lustroPunktu));
     }
+  });
+
+  it.each([
+    ['punkt z identyfikatorem wiersza', punkt({ measurementUid: UID }), reczny()],
+    ['ten punkt po poprawce wiersza', punkt({ measurementUid: UID }), reczny(130, 27)],
+    ['wiersz bez identyfikatora i dnia', punkt(), reczny(130, 26, '')],
+  ])('jedna zapisana historia, %s: jeden pomiar i jedna kopia', async (_opis, p, wiersz) => {
+    const env = scena([p], [wiersz], []);
+    await importuj(env);
+    paruj(env);
+    expect(wiersze(env)).toEqual([[130, Number(wiersz._inputs['.adv-weight'].value), '']]);
+    expect(env.advC.children).toEqual([wiersz]);
   });
 });
