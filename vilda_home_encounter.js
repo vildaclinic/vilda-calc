@@ -568,6 +568,18 @@
     });
   }
 
+  // P-PRO-HISTORY: discarding data of another plan also closes the card. An action
+  // that then does not finish must not end without a word.
+  function planDraft() {
+    return w.VildaPersistence?.isGrowthSessionBlocked?.() === true &&
+      w.VildaSaveStatusIndicator?.getCurrentDecision?.()?.planConflict !== 'empty';
+  }
+  function noticeDiscarded(scope, choice) {
+    if (!current(scope) || selected()) return false;
+    w.alert(choice === 'restore' ? 'Dane odrzucono. Wybierz pacjenta ponownie.' : 'Dane odrzucono. Wybierz wizytę ponownie.');
+    return true;
+  }
+
   // The native loader supplies an operation-bound presentation and the original
   // form actions. A pick from another native tool can only open the saved data.
   function consumeChoice(detail, newVisit, restore, isCurrent, abandon) {
@@ -648,12 +660,15 @@
     const token = api.captureAcceptedPatientLoad({patientId});
     if (!token) return false;
     const allowed = () => isCurrent() && current(scope) && loading === scope && api.isAcceptedPatientLoadCurrent(token);
+    const blocked = planDraft();
+    let discarded = false;
     loading = scope; notify();
     try {
       if (!(afterOwnSave ? afterOwnSave() : await guardLeave(transition?.modalOwner, patientId, transition, choice))) {
         transition?.onCancel?.();
         return false;
       }
+      discarded = blocked && !planDraft();
       if (!allowed()) return false;
       const rows = await scope.vault.getPatientVisits(patientId);
       if (!allowed() || afterOwnSave && !afterOwnSave()) return false;
@@ -790,7 +805,11 @@
       await rememberEncounter(working);
       return true;
     } catch (_) { return false; }
-    finally { if (loading === scope) loading = null; notify(); }
+    finally {
+      if (loading === scope) loading = null;
+      notify();
+      if (discarded) noticeDiscarded(scope, choice);
+    }
   }
   function start(patientId, isCurrent, transition) {
     return loadVisit(patientId, 'new', null, null, isCurrent, transition);
@@ -1424,8 +1443,9 @@
     const {visitId, trashId} = group;
     const prior = working;
     const screen = w.VildaHomeGabinet.capturePatientScreen(patientId);
-    const isCurrent = () => screen() && current(scope) && working === prior && stillOpen();
+    const isCurrent = () => screen() && current(scope) && working === prior && stillOpen(), blocked = planDraft();
     if (loading || saving || recording || trashChange || !isCurrent() || !await guardLeave()) return false;
+    if (blocked && !planDraft() && noticeDiscarded(scope)) return false;
     return changeVisitTrash(scope, visitId, isCurrent, screen, 'restore', valid =>
       scope.vault.restoreTrashedVisit(patientId, visitId, {trashId, isCurrent: valid}));
   }

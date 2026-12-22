@@ -851,6 +851,28 @@ describe('actual GH N handles one intent before its first guard',()=>{
   h.removeModal();h.calls[0].onProceed();expect(h.applied).not.toHaveBeenCalled();expect(h.win._vildaCurrentPatientId).toBe('fictional-unproved-patient');
  });
  it('rejects a late onProceed after the actual session ticket changed',async()=>{const h=environment({initialPid:ID_X});await h.finishBoot();h.guardMode('hold');await h.intent();await h.N();h.lock();h.removeModal();h.calls[0].onProceed();expect(h.applied).not.toHaveBeenCalled()});
+ // P-PRO-HISTORY: „Odrzuć” czyści formularz, a wyczyszczony formularz kończy ten skok. Lekarz musi się o tym dowiedzieć.
+ it.each(['po pytaniu','bez pytania, gdy formularz był pusty'])('mówi raz, że leczenia nie otwarto, gdy wyjście z konfliktu planu wyczyściło formularz %s',async kind=>{
+  const h=environment({initialPid:ID_X});await h.finishBoot();h.win.alert=vi.fn();
+  const clear=()=>{h.ss.removeItem('vildaCurrentPatientId');h.win.dispatchEvent({type:'vilda:user-state-cleared'})};
+  if(kind==='po pytaniu'){
+   h.guardMode('hold');await h.intent();await h.N();expect(h.calls).toHaveLength(1);
+   h.removeModal();clear();await flush();h.calls[0].onProceed();
+  }else{
+   h.win.VildaUnsavedGuard.run=options=>{clear();setTimeout(options.onProceed,0)};
+   await h.intent();await h.N();vi.advanceTimersByTime(0);
+  }
+  await flush();
+  expect(h.win.alert.mock.calls).toEqual([['Nie otwarto wybranego leczenia. Wybierz pacjenta ponownie.']]);
+  expect(h.applied).not.toHaveBeenCalled();expect(h.highlight).not.toHaveBeenCalled();
+  expect(h.ss.getItem('vildaCurrentPatientId')).toBeNull();expect(h.ss.getItem('vilda:gh-jump')).toBeNull();
+ });
+ it.each(['rezygnacja','czyszczenie przed pytaniem'])('nie pokazuje tego komunikatu, gdy skok kończy %s',async kind=>{
+  const h=environment({initialPid:ID_X});h.win.alert=vi.fn();
+  if(kind==='rezygnacja'){await h.finishBoot();h.guardMode('cancel');await h.intent();await h.N();expect(h.calls).toHaveLength(1)}
+  else{await h.intent();const pending=h.N();await flush();h.win.dispatchEvent({type:'vilda:user-state-cleared'});await h.finishBoot();await pending;expect(h.calls).toHaveLength(0)}
+  expect(h.win.alert).not.toHaveBeenCalled();expect(h.applied).not.toHaveBeenCalled();
+ });
  it('fails closed when the guard module is absent',async()=>{const h=environment({initialPid:ID_X});await h.finishBoot();delete h.win.VildaUnsavedGuard;await h.intent();await h.N();expect(h.applied).not.toHaveBeenCalled();expect(h.ss.getItem('vilda:gh-jump')).toBeNull()});
 });
 

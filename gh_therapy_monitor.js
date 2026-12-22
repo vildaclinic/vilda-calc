@@ -4501,7 +4501,11 @@ ${perKgFormatted} mg/kg/d`;
           ghJumpCancel(claim);
         };
       listen2(window, 'pagehide', cancel);
-      listen2(window, 'vilda:user-state-cleared', cancel);
+      listen2(window, 'vilda:user-state-cleared', function () {
+        // P-PRO-HISTORY: the clear can come from the question asked for this very jump.
+        claim.clearedByQuestion = claim.phase === 'attempt';
+        cancel();
+      });
       listen2(doc, 'visibilitychange', function () {
         if (doc.hidden === true) {
           cancel();
@@ -4859,6 +4863,10 @@ ${perKgFormatted} mg/kg/d`;
             const proceed = function () {
                 if (!ghJumpCurrent(claim, true) || !ghJumpPublisherCurrent(publisher)) {
                   ghJumpFinish(claim);
+                  // The cleared form ended this jump, so the doctor has to choose the point again.
+                  if (claim.clearedByQuestion && typeof window.alert === 'function') {
+                    window.alert('Nie otwarto wybranego leczenia. Wybierz pacjenta ponownie.');
+                  }
                   return;
                 }
                 try {

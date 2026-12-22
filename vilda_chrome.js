@@ -873,7 +873,10 @@ function Cm_clearUnboundContext(){
   try{
     var win=source.win,doc=source.doc,indicator=win.VildaSaveStatusIndicator;
     var unbound=typeof indicator?.getUnboundForm==="function"?indicator.getUnboundForm():null;
-    if(!unbound||doc.readyState==="loading"||win.sessionStorage?.getItem("vildaCurrentPatientId"))return null;
+    // P-PRO-HISTORY: Start covers data of another plan. They can only be discarded.
+    var plan=win.VildaPersistence?.isGrowthSessionBlocked?.()===true&&indicator?.getCurrentDecision?.()?.planConflict==="draft";
+    var patientId=win.sessionStorage?.getItem("vildaCurrentPatientId")||null;
+    if(!unbound&&!plan||doc.readyState==="loading"||!plan&&patientId)return null;
     // Start keeps its native form, and its Clear button, below the workspace.
     var button=doc.getElementById("clearAllDataBtn");
     if(!button||button.disabled||button.getAttribute("aria-disabled")==="true"||button.getAttribute("aria-busy")==="true"||typeof button.click!=="function")return null;
@@ -883,16 +886,17 @@ function Cm_clearUnboundContext(){
     var data=win.VildaDataImportExport,dob=win.VildaDobAge;
     if(data?.isMainSessionRestorePending?.()||dob?.restorePending?.()||data?.isSaveUserDataPending?.()===true)return null;
     var decision=indicator.getCurrentDecision?.();
-    if(decision?.ready!==true||decision.state!=="new_patient"||indicator.getState?.()==="saving")return null;
+    if(plan?decision?.planConflict!=="draft":decision?.ready!==true||decision.state!=="new_patient"||indicator.getState?.()==="saving")return null;
     if(Cm_clearBlocked(o,r)||doc!==o&&Cm_clearBlocked(doc,win))return null;
     if(!guard||typeof guard.run!=="function"||win.VildaClearRecovery?.ready()===false)return null;
-    return {win:win,doc:doc,button:button,unbound:unbound,guard:guard,owner:owner,host:host,href:String(win.location.href),hostHref:String(r.location.href)};
+    return {win:win,doc:doc,button:button,unbound:unbound,plan:plan,patientId:patientId,guard:guard,owner:owner,host:host,href:String(win.location.href),hostHref:String(r.location.href)};
   }catch{return null}
 }
 function Cm_clearUnbound(context,opener){
   Cm_closeDrawer({reason:"handoff"});
   function current(){
     if(!Cm_clearPendingCurrent(context))return false;
+    if(context.plan)try{return (context.win.sessionStorage.getItem("vildaCurrentPatientId")||null)===context.patientId&&context.win.VildaPersistence.isGrowthSessionBlocked()===true}catch{return false}
     try{return context.win.sessionStorage.getItem("vildaCurrentPatientId")===null&&context.win.VildaSaveStatusIndicator.getUnboundForm()?.patientId===context.unbound.patientId}catch{return false}
   }
   if(!current()){Cm_refreshClear();return false}
@@ -907,7 +911,7 @@ function Cm_clearUnbound(context,opener){
     if(!proceed&&still&&Cm_visible(opener))Cm_focus(opener);
   }
   try{
-    context.guard.run({reason:"clear",patientLabel:context.unbound.name,isCurrent:current,
+    context.guard.run({reason:"clear",patientLabel:context.unbound?.name,isCurrent:current,
       onProceed:function(){finish(true)},onCancel:function(){finish(false)}});
   }catch{finish(false)}
   return true;
@@ -1069,7 +1073,7 @@ function Cm_clearMode(presentation){
     const reopen=Cm_clearReopenContext();
     if(reopen)return {mode:"patient",reopen};
     const unbound=Cm_clearUnboundContext();
-    if(unbound)return {mode:"unbound",unbound};
+    if(unbound)return {mode:"unbound",unbound,title:unbound.plan?"Odrzu\u0107 dane z innego planu lub sprzed zalogowania i wyczy\u015b\u0107 formularz":undefined};
     const route=r.VildaShell?.getCurrentRoute?.();
     if(route!=="docpro"&&route!=="klirens"&&(route||win?.VildaHomeGabinet)){
       const header=Ch_headerPatient();
@@ -2545,6 +2549,20 @@ function Gv_waitForInitialSession(api,storage,intent,vault){
   return false;
 }
 var Gv_decrypting=null;
+// P-PRO-HISTORY: this page still holds data of another plan. A patient picked on
+// another page is loaded only after the question about discarding them.
+function Gv_planBlocked(){
+  return r.VildaPersistence?.isGrowthSessionBlocked?.()===true&&typeof r.VildaUnsavedGuard?.run==="function";
+}
+async function Gv_planDiscarded(isCurrent){
+  const proceed=await new Promise(function(resolve){
+    r.VildaUnsavedGuard.run({reason:"load",onProceed:function(){resolve(true)},onCancel:function(){resolve(false)}});
+  });
+  if(!proceed)return false;
+  if(isCurrent())return true;
+  r.alert("Dane odrzucono. Wybierz pacjenta ponownie.");
+  return false;
+}
 function Ot(){
   if(re)return true;if(!Gv_dclDone())return false;
   var e=null;try{e=r.sessionStorage}catch{}if(!e)return re=true,true;
@@ -2573,7 +2591,7 @@ function Ot(){
     re=!0;return a.getPatient(t).then(async function(n){
       if(!lease.current())return;
       if(acceptedLoad?.prepareMeasurement&&!await acceptedLoad.prepareMeasurement(n))return;
-      if(!lease.current()||scopedLoad&&(!loadApi.isAcceptedPatientLoadCurrent(acceptedLoad)||e.getItem("vilda:pendingPatientLoad")!==null))return;var s=n&&Array.isArray(n.snapshots)&&n.snapshots.length?n.snapshots[0]:null;if(!(!s||!s.payload)){var apply=function(value){return r.applyLoadedData(value||s.payload)},publish=function(operationDetail){try{typeof r.CustomEvent=="function"&&o&&o.dispatchEvent(new r.CustomEvent("vilda:patient-loaded",{detail:{patientId:t,savedAtISO:s.savedAtISO||null,snapshotCount:n&&n.snapshotCount||n.snapshots.length||null,name:s.payload&&s.payload.name||null,source:"pick",...operationDetail}}))}catch{}};if(scopedLoad){if(!loadApi.runAcceptedPatientLoad(acceptedLoad,s.payload,{apply:apply,publish:publish}))return}else{try{apply()}catch{}publish({})}var i=r.VildaChrome;i&&typeof i.refreshPatientChip=="function"&&i.refreshPatientChip();try{var d=e.getItem("vilda:postLoadScroll");d==="advancedGrowth"&&(e.removeItem("vilda:postLoadScroll"),setTimeout(function(){var c=o.getElementById("toggleAdvancedGrowth"),u=o.getElementById("advancedGrowthSection");if(u){var l="";try{l=u.style&&u.style.display||""}catch{}if((l===""||l==="none")&&c)try{c.click()}catch{}try{u.scrollIntoView({behavior:"smooth",block:"start"})}catch{}}},300))}catch{}}}).catch(function(){});
+      if(!lease.current()||scopedLoad&&(!loadApi.isAcceptedPatientLoadCurrent(acceptedLoad)||e.getItem("vilda:pendingPatientLoad")!==null))return;var s=n&&Array.isArray(n.snapshots)&&n.snapshots.length?n.snapshots[0]:null;if(!(!s||!s.payload)){var apply=function(value){return r.applyLoadedData(value||s.payload)},publish=function(operationDetail){try{typeof r.CustomEvent=="function"&&o&&o.dispatchEvent(new r.CustomEvent("vilda:patient-loaded",{detail:{patientId:t,savedAtISO:s.savedAtISO||null,snapshotCount:n&&n.snapshotCount||n.snapshots.length||null,name:s.payload&&s.payload.name||null,source:"pick",...operationDetail}}))}catch{}};if(scopedLoad){if(Gv_planBlocked()&&!await Gv_planDiscarded(function(){return lease.current()&&loadApi.isAcceptedPatientLoadCurrent(acceptedLoad)})||!loadApi.runAcceptedPatientLoad(acceptedLoad,s.payload,{apply:apply,publish:publish}))return}else{try{apply()}catch{}publish({})}var i=r.VildaChrome;i&&typeof i.refreshPatientChip=="function"&&i.refreshPatientChip();try{var d=e.getItem("vilda:postLoadScroll");d==="advancedGrowth"&&(e.removeItem("vilda:postLoadScroll"),setTimeout(function(){var c=o.getElementById("toggleAdvancedGrowth"),u=o.getElementById("advancedGrowthSection");if(u){var l="";try{l=u.style&&u.style.display||""}catch{}if((l===""||l==="none")&&c)try{c.click()}catch{}try{u.scrollIntoView({behavior:"smooth",block:"start"})}catch{}}},300))}catch{}}}).catch(function(){});
   }).catch(function(){}).finally(function(){scope.dispose();if(Gv_decrypting===stage)Gv_decrypting=null});
   return true;
 }var Ne=0;function ae(){Ot()||(Gv_dclDone()&&Ne++,Ne<48&&r.setTimeout(ae,250))}o&&(o.addEventListener("vilda:auth-hidden",function(){ae()}),o.addEventListener("vilda:auth-boot-settled",function(){ae()}),o.readyState==="loading"?o.addEventListener("DOMContentLoaded",function(){r.setTimeout(ae,200)},{once:!0}):r.setTimeout(ae,200));function Tt(){if(o.documentElement.classList.contains("vilda-embedded")||o.getElementById("consent-banner"))return;var e=o.createElement("div");e.id="consent-banner",e.className="cookie-banner",e.innerHTML='<p><strong>Vilda Clinic</strong> korzysta z Google Analytics (GA4) do tworzenia anonimowych statystyk odwiedzin. Adres IP jest anonimizowany. Zgoda jest dobrowolna i mo\u017Cesz j\u0105 wycofa\u0107 w dowolnym momencie w <a href="ustawienia.html">Ustawieniach</a>. Wi\u0119cej informacji w <a href="polityka-prywatnosci.html">Polityce prywatno\u015Bci</a>.</p><div class="cookie-buttons"><button id="consent-accept">Akceptuj\u0119 analityk\u0119</button><button id="consent-decline">Nie zgadzam si\u0119</button></div>',o.body.appendChild(e);function t(){try{var c=r.VildaPersistence;return c&&typeof c.readPreferenceRaw=="function"?c.readPreferenceRaw("ANALYTICS_CONSENT",null):null}catch{return null}}function a(c){try{var u=r.VildaPersistence;u&&typeof u.writePreferenceRaw=="function"&&u.writePreferenceRaw("ANALYTICS_CONSENT",c,{force:!0})}catch{}}function n(){r.dataLayer=r.dataLayer||[];function c(){r.dataLayer.push(arguments)}c("consent","update",{analytics_storage:"granted"});var u=o.createElement("script");u.src="https://www.googletagmanager.com/gtag/js?id=G-EZZTNV8W07",u.async=!0,o.head.appendChild(u),c("js",new Date);var l=!!o.getElementById("appPanes");if(c("config","G-EZZTNV8W07",l?{anonymize_ip:!0,send_page_view:!1}:{anonymize_ip:!0}),l)try{r.__vildaGaReady=!0,r.dispatchEvent(new CustomEvent("vilda:ga-ready"))}catch{}}function s(){r.dataLayer=r.dataLayer||[];function c(){r.dataLayer.push(arguments)}c("consent","update",{analytics_storage:"denied"})}function i(c){function u(){var l=r.requestIdleCallback||function(v){return setTimeout(v,1)};try{l(c,{timeout:3e3})}catch{setTimeout(c,1)}}o.readyState==="complete"?u():r.addEventListener("load",u,{once:!0})}var d=t();d?d==="granted"?i(n):s():e.style.display="block",o.getElementById("consent-accept").addEventListener("click",function(){a("granted"),e.style.display="none",n()}),o.getElementById("consent-decline").addEventListener("click",function(){a("denied"),e.style.display="none",s()})}var qe={"index.html":"start","terminarz.html":"terminarz","przelicznik-jednostek.html":"lab","kalkulator-klirens.html":"klirens","docpro.html":"docpro"};function zt(){try{return r.localStorage.getItem("vilda-spa-shell-v1")!=="off"}catch{return!0}}function Ue(e){var t=String(e||"").replace(/[?#].*$/,"").replace(/^.*\//,"");return Object.prototype.hasOwnProperty.call(qe,t)?qe[t]:null}function Pt(e){try{

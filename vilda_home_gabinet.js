@@ -1076,9 +1076,14 @@
       return decision?.ready === true && decision.state === 'saved';
     } catch (_) { return false; }
   }
+  // P-PRO-HISTORY: the form still holds data of another plan. The card is then
+  // opened by reading the saved visit again, so the guard asks about them first.
+  function planBlocked() {
+    return !!account && account === access() && w.VildaPersistence?.isGrowthSessionBlocked?.() === true;
+  }
   function openCard(key) {
     const id = selected();
-    if (!selecting && owns(id) && visitUnknown(id)) {
+    if (id && !selecting && (planBlocked() || owns(id) && visitUnknown(id))) {
       void openPatient(id, {intent: 'browse', section: key});
       return true;
     }
@@ -1150,7 +1155,7 @@
     // arrival, so a second browse read would only remount the same chart.
     const keepOpenChart = options.keepOpenChart === true && intent === 'browse' && same && target === id &&
       screen !== 'start' && !!encounter.visitId && !encounter.busy;
-    const load = !same || !!options.savedRow || options.restoreLatest === true ||
+    const load = planBlocked() || !same || !!options.savedRow || options.restoreLatest === true ||
       encounter.mode === 'browse' && !inChartDocument && !keepOpenChart;
     if (load && !detach(false)) return false;
     const generation = ++sequence, vault = w.VildaVault, session = vault.captureSyncOperationSession();
@@ -1330,7 +1335,9 @@
       (!w.frameElement?.classList.contains('app-pane') || w.parent.VildaShell?.getCurrentRoute() === 'start');
     // Switching from a chart or a parked draft follows the usual unsaved-work decision.
     // An open visit is ended first (P-WIZYTA-ZMIANA-PACJENTA, decyzja właściciela 2026-12-07).
-    if (selected() || w.VildaDataImportExport.anyDataEntered()) {
+    // After a reload the draft of another plan stays in the session above empty fields.
+    if (selected() || w.VildaDataImportExport.anyDataEntered() ||
+        planBlocked() && w.VildaSaveStatusIndicator?.getCurrentDecision?.()?.planConflict === 'draft') {
       const openVisit = await w.VildaHomeEncounter.describeVisitSwitch?.(null,
         {target: {name: 'Szybka ścieżka', meta: 'Nowe obliczenie bez karty pacjenta'}});
       if (!allowed()) return false;

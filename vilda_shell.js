@@ -518,7 +518,12 @@ function Sc_sync(reset,source){
 function Sc_token(){return Sc_sync(false,null)}
 function Sc_watch(entry,doc){
   function observe(){if(entry===l[c]&&entry.frame.contentDocument===doc)Sc_sync(false,entry)}
-  function reset(){if(entry===l[c]&&entry.frame.contentDocument===doc)Sc_sync(true,null)}
+  function reset(){
+    if(entry!==l[c]||entry.frame.contentDocument!==doc)return;
+    // P-PRO-HISTORY: the cleared session also ends the shell's block after a plan change.
+    a.VildaPersistence?.releaseClearedGrowthEditor?.();
+    Sc_sync(true,null);
+  }
   // The shared counter may repeat or be overwritten before storage fires.
   // Revoke the old menu ticket synchronously, including a same-patient reload.
   doc.addEventListener("vilda:explicit-form-load",function(event){
