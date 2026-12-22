@@ -62,7 +62,8 @@ for (const { opis, bezSpozycia } of [
 test('poprawka ostatniego pomiaru przed wizytą, równego dawnemu punktowi GH — kalorie liczą się z nowej masy', async ({ page }) => {
   const { frame, id, druga } = await drugaWizyta(page, { bezSpozycia: true, bezPierwszej: true, firstName: 'Poprawka-Kalorii',
     punkty: [PUNKTY[0], point('fikc-k13-3', 'continue', 13, 0, 46, 158, 0.9)], wzrastanie: [{ ageYears: 13, ageMonths: 156, height: 158, weight: 46 }] });
-  const kalorie = () => frame.evaluate(() => [Math.round(window.intakeEstimatedKcalPerDay), window.intakeHistory.filter(r => Math.round(r.ageMonths) === 156).map(r => r.weight)]);
+  // Kalkulator liczy z opóźnieniem: do pierwszego przeliczenia nowej wizyty listy jeszcze nie ma.
+  const kalorie = () => frame.evaluate(() => [Math.round(window.intakeEstimatedKcalPerDay), (window.intakeHistory || []).filter(r => Math.round(r.ageMonths) === 156).map(r => r.weight)]);
   await expect.poll(kalorie, { timeout: 30_000 }).toEqual([2441, [46]]);
   await popraw(frame, 13, 0, 48);
   await expect.poll(kalorie, { timeout: 30_000 }).toEqual([2365, [48]]);

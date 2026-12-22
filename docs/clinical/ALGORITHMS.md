@@ -15621,12 +15621,17 @@ się jako jeden pomiar, z wymiarami wiersza.
 **Kogo dotyczy.** To zmiana kliniczna u dzieci leczonych hormonem wzrostu:
 1. punkt leczenia nie ma dnia ani identyfikatora (zapisany przed P-TEMPO-DATY,
    dodany ręcznie w Karcie albo tam poprawiony), a ten sam pomiar jest
-   w historii z identyfikatorem albo dniem: wracają tempo i wyniki, które
-   z niego korzystają;
+   w historii: wracają tempo i wyniki, które z niego korzystają. W Analizie
+   i DocPro dotyczy to wierszy z identyfikatorem albo dniem. W Karcie, Historii
+   i porównaniu wizyt PRO także wierszy bez nich, czyli typowych starszych
+   zapisów (wiersze mają identyfikatory od 16.12.2026);
 2. wiek kostny wpisano tylko w punkcie, a pomiar ma też wiersz w historii:
    zmienia się norma tempa i inne wyniki liczone z wieku kostnego;
 3. wiersz poprawiono po zapisaniu z niego punktu: pomiar liczy się raz, więc
-   tempo wraca także po ponownym otwarciu wizyty.
+   tempo wraca także po ponownym otwarciu wizyty;
+4. masę zapisano tylko w punkcie, a pomiar ma też wiersz w historii: masa i BMI
+   pojawiają się przy tym pomiarze na siatkach, w raporcie PDF wzrastania
+   i w porównaniu wizyt.
 
 Źródła medyczne, wzory, okna, progi, jednostki i reguła remisu z P-TEMPO-DATY
 są bez zmian. U pacjentów bez punktów leczenia GH wyniki się nie zmieniają,
@@ -15641,15 +15646,18 @@ W „Danych i pomiarach” ten sam pomiar widniał dwa razy, raz z oznaczeniem
 **Przyczyna.** GROWTH-HV-UI10 chowa punkt terapii za ręcznym wierszem
 z tego samego pełnego miesiąca wieku i z tymi samymi wymiarami. Od
 P-TEMPO-DATY mostek w Gabinecie i w DocPro przestał to robić, gdy dawny punkt
-nie miał dnia ani identyfikatora, a wiersz miał jedno z nich. Wiersze ręczne
-dostają identyfikator przy przeglądzie „Sprawdź pomiary” (także po odpowiedzi
-„To jeden pomiar”), przy przeniesieniu pomiaru do PRO, w kopiach archiwalnych
-wizyt i po korekcie pomiaru. Obliczenia dostawały wtedy dwa pomiary
+nie miał dnia ani identyfikatora, a wiersz miał jedno z nich. Wiersz ręczny
+dostaje identyfikator, gdy lekarz wpisze go w PRO („Dane i pomiary”, „Szacowane
+spożycie energii”) albo poprawi, a także przy przeglądzie „Sprawdź pomiary”
+(także po odpowiedzi „To jeden pomiar”), przy przeniesieniu pomiaru do PRO
+i w kopiach archiwalnych wizyt. Obliczenia dostawały wtedy dwa pomiary
 o identycznym wieku, wzroście i masie. Reguła remisu słusznie nie wybiera
 między nimi, więc tempo w PRO wynosiło „brak”. Razem z nim znikały SDS tempa,
 ocena trajektorii, alarm wolnego wzrastania i oparta na tempie strategia planu
 żywienia. Monitor GH liczy wyłącznie z punktów terapii, dlatego nadal podawał
-wynik. Karta pacjenta miała ten sam kłopot w sejfie.
+wynik. W sejfie kłopot był szerszy: Karta, Historia i porównanie wizyt PRO
+łączyły punkt z wierszem tylko po wspólnym identyfikatorze, więc tempa nie było
+także wtedy, gdy żaden z wpisów nie miał identyfikatora ani dnia.
 
 **Reguła dopasowania.** Ta sama w sejfie i w Analizie:
 - punkt bez dnia i bez identyfikatora jest kopią ręcznego wiersza z tego
@@ -15679,7 +15687,8 @@ działa bez zmian.
 **Analiza i DocPro: reguła działa przy odczycie.** Wiersz punktu GH stoi
 w tabeli jak przed tą regułą. Dlatego poprawki, blokada pól punktu,
 „Szacowane spożycie energii” z kaloriami i zapis pomiarów działają tak samo jak
-dotąd. Dopasowanie liczy `ghTherapyCopies` (`vilda_advanced_growth.js`), a obliczenia
+dotąd. Wyjątek: dwie wersje punktu z jednym identyfikatorem (niżej).
+Dopasowanie liczy `ghTherapyCopies` (`vilda_advanced_growth.js`), a obliczenia
 i wykresy czytają pomiary przez `measurementsForReading` (`vilda_bone_age.js`):
 wiersz punktu, który jest kopią, pomijają, a jego wiek kostny i masę, której
 wiersz historii nie ma, czytają przy wierszu historii. Tak samo czytają:
@@ -15724,8 +15733,9 @@ w `tools/tempo-gh-kopia-vault.fragment.txt`) stosuje regułę dopasowania z gór
   wzrostu lub masy. Wizyta decyduje wtedy o swoich wymiarach i niczego
   z punktu nie dostaje;
 - dwa wiersze jednej listy z tym samym identyfikatorem to uszkodzony zapis,
-  którego aplikacja nie tworzy. Punkt z tym identyfikatorem nie dodaje wtedy
-  trzeciego pomiaru i nie oddaje wieku kostnego żadnemu z nich;
+  którego aplikacja nie tworzy. Dla tempa punkt z tym identyfikatorem nie jest
+  wtedy trzecim pomiarem, a jego wiek kostny nie wchodzi do normy. Historia
+  i wykres Karty pokazują taki zapis jak dotąd;
 - kafelek „Walidacja prognoz” liczy punkt i jego wiersz raz, w miesiącu wiersza.
 
 Zgodności sejfu i Analizy pilnuje test na 2000 losowych układów w obu
@@ -15733,9 +15743,10 @@ kolejnościach (`tests/unit/tempo-gh-kopia-zgodnosc.test.mjs`). Lustra punktów
 w historii (`ghSync`, `ghId`) nadal ustępują punktom terapii.
 
 **Wiek kostny: jeden pomiar, jedna wartość (etap 1).** Wiek kostny wpisany
-w punkcie, który reprezentuje wiersz historii, należy do pomiaru z tego
-wiersza. Widzą go wszystkie odczyty wymienione wyżej, także norma tempa
-w Karcie, dane Historii i wykres Karty.
+w punkcie, który jest kopią wiersza historii, należy do pomiaru z tego wiersza.
+Widzą go wszystkie odczyty wymienione wyżej, także norma tempa w Karcie, dane
+Historii i wykres Karty. Raport PDF wzrastania nie drukuje wieku kostnego przy
+pomiarach, tak jak dotąd, także wpisanego w wierszu.
 - wartość wpisana w wierszu ma pierwszeństwo przed wartością z punktu;
 - niejednoznaczne dopasowanie nie przenosi wieku kostnego: punkt zostaje
   osobnym pomiarem z własną wartością;
@@ -15763,6 +15774,7 @@ w 6 miesięcy).
 |---|---|---|
 | punkty bez dnia i identyfikatora, wiersze z identyfikatorem | tempo: brak | 6,5 cm/rok w Karcie, Analizie i DocPro; jeden pomiar na miesiąc |
 | to samo, wiek kostny 9,5 w punkcie 11 l. 0 mies. | tempo i norma: brak | 6,5 cm/rok, norma „≥5 cm/rok — wg wieku kostnego 9 lat 6 mies.” |
+| punkty i wiersze bez dnia i identyfikatora | 6,5 cm/rok w Analizie i DocPro; w Karcie i Historii tempo: brak | 6,5 cm/rok także w Karcie i Historii; jeden pomiar na miesiąc |
 | punkty z identyfikatorami wierszy, wiek kostny 9,5 w punkcie 11 l. 0 mies. | 6,5 cm/rok, norma „≥4 cm/rok (okres okołopokwitaniowy — możliwy późny skok)” | 6,5 cm/rok, norma „≥5 cm/rok — wg wieku kostnego 9 lat 6 mies.” |
 | dawny punkt z 9,5; wiersz 11 l. 0 mies. poprawiony ze 134,8 na 135,6 cm | tempo: brak | dwa pomiary: 135,6 cm bez wieku kostnego i 134,8 cm z 9,5; 6,5 cm/rok, norma ≥5 cm/rok |
 | ta sama poprawka, punkty z identyfikatorami wierszy | w Analizie po ponownym otwarciu wizyty tempo: brak; w Historii dwa pomiary z 11 l. 0 mies. | jeden pomiar 135,6 cm z 9,5; 6,5 cm/rok, norma ≥5 cm/rok |
@@ -15777,8 +15789,11 @@ identyfikatorem, do naprawy listy w Karcie (P-GH-NAPRAWA). Każda jest osobnym
 pomiarem. Ich wiersze noszą ten sam znacznik, więc Analiza rozpoznaje wersję po
 pomiarze: miesiącu, wzroście, masie, identyfikatorze pomiaru i dniu
 (`ghPointsOfRow`). Gdy jedna z nich jest kopią wiersza historii, wiersz punktu
-pokazuje drugą. Tak samo rozpoznaje w DocPro wiersz punktu bez identyfikatora,
-który nie ma tam znacznika. Przypadek fikcyjny: punkt 9 l. 9 mies. 131,5 cm
+w tabeli Gabinetu pokazuje drugą. W tym układzie „Szacowane spożycie energii”
+i kalorie mogą być inne niż przed zmianą: pomiar drugiej wersji trafia do
+„Spożycia” i nie znika z niego po zapisaniu kolejnego punktu. Po pomiarze
+Analiza rozpoznaje też w DocPro wiersz punktu bez identyfikatora, który nie ma
+tam znacznika. Przypadek fikcyjny: punkt 9 l. 9 mies. 131,5 cm
 poprawiono w jednej karcie na 10 l. 6 mies., w historii jest wiersz 9 l. 9 mies.
 131,5 cm, wizyta 11 l. 6 mies. 138,0 cm. Karta, Analiza i DocPro: 6,5 cm/rok,
 z 12 miesięcy.
@@ -15800,10 +15815,12 @@ i wizyta się zapisuje. Kalorie są te same.
   miejsc, ale Analiza nie pokazuje wieku kostnego schowanego punktu. Przy dwóch
   takich punktach o tym, który jest schowany, decyduje ich kolejność;
 - punkt, który tabela chowa za równym wierszem już przy otwarciu wizyty (oba
-  wpisy mają ten sam identyfikator i dzień albo oba ich nie mają), po usunięciu
-  wiersza albo poprawce wymiarów wraca do Analizy przy następnym otwarciu, nie
-  od razu. Do tego czasu obliczenia nie mają pomiaru punktu ani jego wieku
-  kostnego. Punkt schowany dopiero przez tę regułę liczy się od razu;
+  wpisy mają ten sam identyfikator i dzień albo oba ich nie mają), wraca do
+  Analizy dopiero przy następnym otwarciu: po usunięciu wiersza, a gdy oba wpisy
+  nie mają identyfikatora ani dnia, także po poprawce wymiarów. Do tego czasu
+  obliczenia nie mają pomiaru punktu ani jego wieku kostnego. Poprawiony wiersz,
+  którego identyfikator nosi punkt, liczy się od razu, z wiekiem kostnym punktu.
+  Od razu liczy się też punkt, którego wiersz stoi w tabeli;
 - dwie wersje punktu z jednym identyfikatorem, gdy żadna nie jest kopią wiersza:
   tabela w Gabinecie pokazuje jedną, Karta obie;
 - wiersz bez wzrostu nie zastępuje w Analizie punktu, który ma wzrost. Sejf
@@ -15813,8 +15830,9 @@ i wizyta się zapisuje. Kalorie są te same.
   się wybrać;
 - dawny punkt równy pomiarowi bieżącej wizyty zostaje na liście obserwacji sejfu.
   Tempa w Karcie to nie zmienia, ale Historia i porównanie wizyt mogą mieć
-  dodatkowy wiersz. Gdy taki punkt jest równy pomiarowi poprzedniej wizyty,
-  „Ostatni pomiar” pyta o wybór („Nie można ustalić kolejności pomiarów”);
+  dodatkowy wiersz. Gdy taki punkt jest równy pomiarowi bieżącej wizyty albo
+  pomiarowi poprzedniej wizyty, którego kopii nie ma w historii, „Ostatni
+  pomiar” pyta o wybór („Nie można ustalić kolejności pomiarów”);
 - punkt z identyfikatorem bieżącej wizyty po poprawce dzisiejszego pomiaru ma
   w Historii osobny wpis z dawną wartością (etap 3).
 
