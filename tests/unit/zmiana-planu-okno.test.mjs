@@ -157,6 +157,21 @@ describe('okno „Odrzucić te dane…”', () => {
     expect(dalej).not.toHaveBeenCalled();
   });
 
+  it('wybór traci ważność tuż po odrzuceniu danych: lekarz też wie, że ma go powtórzyć', async () => {
+    for (const zmiana of [h => h.zmienKonto('inne-fikcyjne-konto'), h => h.wybierz(POPRZEDNI)]) {
+      const h = przeplanowana(), dalej = vi.fn(), anuluj = vi.fn();
+      h.wybierz();
+      h.straznik.run({ reason: 'load', onProceed: dalej, onCancel: anuluj });
+      h.nacisnij(PRZEJDZ);
+      expect(h.blokada()).toBe(false);
+      zmiana(h);
+      await chwila();
+      expect(dalej).not.toHaveBeenCalled();
+      expect(anuluj).toHaveBeenCalledTimes(1);
+      expect(komunikaty(h)).toEqual([PONOW]);
+    }
+  });
+
   it('strona bez przycisku „Wyczyść” niczego nie ogłasza jako usunięte', async () => {
     const h = przeplanowana(), dalej = vi.fn(), anuluj = vi.fn();
     h.przyciskWyczysc.remove();

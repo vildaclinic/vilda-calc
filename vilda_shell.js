@@ -2405,6 +2405,7 @@ function Sn_homePatient(kind,id,options,ownSaveCurrent){
         else if(request.leaveAfterRestore)Sn_homeNotice("Nie udało się odtworzyć wizyty. Otwórz Kartę ponownie.");
         else Ft();
       }
+      if(!ok&&request.planDiscarded)Sn_homeNotice("Dane odrzucono. Wybierz pacjenta ponownie.");
       resolve(ok);
       if(ok&&request.leaveAfterRestore&&c==="start"&&Sp_sameAccount(a,owner))request.leaveAfterRestore();
     }
@@ -2462,9 +2463,11 @@ function Sn_homePatient(kind,id,options,ownSaveCurrent){
         // A discard answered here is handed to Start too (decyzja właściciela 2026-12-08).
         Sn_visitSwitch(id,options.intent,request).then(function(visit){
           if(!current()||source.document.querySelector(".vug-backdrop")){finish(false);return}
+          // P-PRO-HISTORY: data of another plan are gone before Start loads the person.
+          const plan=source.VildaSaveStatusIndicator.getCurrentDecision()?.planConflict==="draft";
           source.VildaUnsavedGuard.run({reason:"load",openVisit:visit||void 0,
             onProceed:function(){if(visit)request.visitEnd=visit;navigate()},
-            onDiscard:function(shown){if(visit){request.visitEnd=visit;try{visit.confirmDiscard?.(shown)}catch{}}navigate()},
+            onDiscard:function(shown){request.planDiscarded=plan;if(visit){request.visitEnd=visit;try{visit.confirmDiscard?.(shown)}catch{}}navigate()},
             onCancel:function(){finish(false)}});
         },function(){finish(false)});
         return;

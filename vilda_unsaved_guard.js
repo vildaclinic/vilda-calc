@@ -226,12 +226,14 @@ function VildaGuardRunDecision(options, decision) {
   var waiting = plan && reason === "load" ? f.VildaDataImportExport?.waitingPatientLoad?.() || null : null;
   function planProceed(next) {
     if (reason !== "load") { next(); return; }
+    function again() { cancel(); try { f.alert("Dane odrzucono. Wybierz pacjenta ponownie."); } catch (_) {} }
     var result = b ? "refused" : VildaGuardDiscardPlanDraft(waiting);
     // Wyczyszczony formularz kończy swoje zerowe timery, zanim wypełni go nowy pacjent.
-    if (result === "done") { f.setTimeout(next, 0); return; }
-    cancel();
-    if (result === "discarded") try { f.alert("Dane odrzucono. Wybierz pacjenta ponownie."); } catch (_) {}
-    else VildaGuardUnavailable(true);
+    if (result === "done") f.setTimeout(function () {
+      if (waiting && f.VildaDataImportExport?.waitingPatientLoad?.() !== waiting) again(); else next();
+    }, 0);
+    else if (result === "discarded") again();
+    else { cancel(); VildaGuardUnavailable(true); }
   }
   if (!planDraft && !visit && !(closing && options.confirmClean) && (clcrOnly || S(state) === "proceed") && !clcrPending) {
     if (plan && !clcrOnly) planProceed(proceed); else proceed();

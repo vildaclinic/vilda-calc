@@ -451,6 +451,38 @@ describe('pacjent wybrany na innej stronie', () => {
 });
 
 // Powłoka ma własny moduł szkicu, a czyści się w jej panelach (vilda_shell.js).
+// Pacjent wybrany w panelu narzędzia (np. Klirens): pyta ten panel, a wczytuje Start (vilda_shell.js).
+async function wybranyWNarzedziu(decyzja, wczytany) {
+  const plik = zrodlo('vilda_shell.js'), konto = { userId: KONTO }, uwagi = vi.fn();
+  const panel = { VildaSaveStatusIndicator: { getCurrentDecision: () => decyzja }, document: { querySelector: () => null },
+    VildaUnsavedGuard: { run: vi.fn(opcje => opcje.onDiscard({ changes: false, clcr: false })) } };
+  const start = { document: { querySelector: () => ({}) }, VildaHomeGabinet: { openPatient: vi.fn(async () => wczytany) } };
+  const powloka = vm.createContext({
+    a: { setTimeout, clearTimeout }, c: 'klirens', b: null, C: 1, ht: 20, Sn_request: null, Sn_pendingBack: null, Sn_homeReturn: null,
+    Sm_leaveLab: () => true, Sn_hasHomeNavigation: () => true, Gp_w: () => panel, mt: () => start, Ss_patientId: () => null,
+    Sp_account: () => konto, Sp_sameAccount: () => true, Sn_patientSourceAccount: () => () => true, Sw_capture: () => ({}), Sw_current: () => true,
+    Sn_cancelRequest() {}, Sn_keepChartAddress() {}, Sn_visitSwitch: async () => null, Sn_homeNotice: uwagi,
+  });
+  vm.runInContext(`${funkcjaZ(plik, 'Sn_keepDirectoryHere')}\n${funkcjaZ(plik, 'Sn_homePatient')}
+    function P(trasa,_historia,_cel,prosba){c=trasa;prosba.activationReady=true} function Ft(){c='klirens'}`, powloka);
+  const wynik = await powloka.Sn_homePatient('card', PACJENT, { intent: 'browse' });
+  expect(start.VildaHomeGabinet.openPatient).toHaveBeenCalledTimes(1);
+  return { wynik, uwagi: uwagi.mock.calls.flat(), panel: powloka.c };
+}
+
+describe('pacjent wybrany w panelu narzędzia', () => {
+  const konflikt = { ready: false, state: 'hidden', planConflict: 'draft' };
+  it('gdy po odrzuceniu danych karta się nie otworzy, lekarz wie, że ma wybrać ponownie', async () => {
+    expect(await wybranyWNarzedziu(konflikt, false)).toEqual({ wynik: false, uwagi: [PONOW_PACJENTA], panel: 'klirens' });
+  });
+
+  it('otwarta karta oraz wybór bez odrzuconych danych nie dają komunikatu', async () => {
+    expect(await wybranyWNarzedziu(konflikt, true)).toEqual({ wynik: true, uwagi: [], panel: 'start' });
+    for (const decyzja of [{ ready: false, state: 'hidden', planConflict: 'empty' }, { ready: true, state: 'dirty' }])
+      expect(await wybranyWNarzedziu(decyzja, false)).toEqual({ wynik: false, uwagi: [], panel: 'klirens' });
+  });
+});
+
 describe('powłoka po wyczyszczeniu panelu', () => {
   function powloka() {
     const h = przeplanowana(), dokument = new EventTarget(), okno = new EventTarget();
