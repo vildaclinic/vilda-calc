@@ -9,6 +9,7 @@ import { funkcjaZ } from '../support/silnik-bmi.mjs';
 // Test woła prawdziwe collectAdvancedMeasurements i _syncAdvancedGrowthMeasurementsFromDom (app.js) oraz moduły
 // vilda_bone_age.js i vilda_advanced_growth.js. Dane wyłącznie fikcyjne.
 const app = readFileSync(new URL('../../app.js', import.meta.url), 'utf8');
+const siatka = readFileSync(new URL('../../inline_index_04.js', import.meta.url), 'utf8');
 const POLA = ['.adv-age-years', '.adv-age-months', '.adv-height', '.adv-weight', '.adv-bone-age', '.adv-arrow-enable', '.adv-arrow-comment'];
 const LATA = 0, MIESIACE = 1, WZROST = 2, WAGA = 3, KOSTNY = 4;
 function wiersz(wartosci, attrs = {}) {
@@ -222,6 +223,30 @@ describe('wiek kostny punktu GH w wierszu historii • odczyt bez zmiany zapisu'
       expect(win.VildaAdvancedGrowth.advGrowthCollectHistoricalPointsForReport().map((p) => [p.ageMonths, p.height, p.weight]))
         .toEqual([[126, 131.5, 26.5], [132, 134.8, 28]]);
     } finally { delete globalThis.collectAdvancedMeasurements; }
+  });
+
+  // Wiersz bez masy poprawiony po zapisie punktu z jego identyfikatorem. Podgląd siatki rysował ten pomiar raz, a wydruk
+  // i adnotacje dwa razy, także z dawnym wzrostem albo miesiącem punktu. Strzałka włączona przy wierszu punktu zostaje.
+  it.each([
+    ['wzrost', ['10', '6', '132.4', ''], 126, 132.4], ['miesiąc', ['10', '5', '131.5', ''], 125, 131.5],
+  ])('wydruk siatki i adnotacje: pomiar poprawiony po zapisie punktu GH ma jedną kropkę, jak w podglądzie (%s)', (_, wartosci, mies, wzrost) => {
+    const M1 = { 'data-measurement-uid': 'm-1' }, GH1 = { ...M1, 'data-gh-id': 'fikc-2', 'data-gh-sync': 'true' };
+    const lustro = wiersz([...POMIAR, '9.5', '', 'Zmiana dawki'], GH1);
+    lustro.querySelector('.adv-arrow-enable').checked = true;
+    for (const lista of [[wiersz(wartosci, M1), lustro], [lustro, wiersz(wartosci, M1)]]) {
+      const { win, zbierz } = uklad(lista, [punkt({ measurementUid: 'm-1' })]);
+      const adv = { measurements: zbierz(false) }, przed = JSON.stringify(adv);
+      const z = (nazwa) => new Function('window', `return ${funkcjaZ(siatka, nazwa)}`)(win);
+      expect(z('collectPageMeasurementsInRange')(36, 216, { adv })).toEqual({
+        ptsH: [{ ageMonths: mies, height: wzrost, arrowEnabled: true, arrowComment: 'Zmiana dawki' }], ptsW: [{ ageMonths: mies, weight: 26.5 }] });
+      expect(z('collectAllAgesMonths')(138, adv).ages).toEqual([138, mies]);
+      loadBrowserScript('vilda_publication_creator.js', win);
+      const { _collectPoints: punkty, _collectArrows: strzalki } = win.VildaPublicationCreator, geom = { minX: 36, maxX: 216 };
+      expect(punkty(adv, 'height', geom).map((p) => [p.ageMonths, p.value, p.enabled, p.comment])).toEqual([[mies, wzrost, true, 'Zmiana dawki']]);
+      expect(punkty(adv, 'weight', geom).map((p) => [p.ageMonths, p.value])).toEqual([[mies, 26.5]]);
+      expect(strzalki(adv, 'height').map((p) => [p.ageMonths, p.value, p.comment])).toEqual([[mies, wzrost, 'Zmiana dawki']]);
+      expect(JSON.stringify(adv)).toBe(przed);
+    }
   });
 
   it('masa wpisana w wierszu ma pierwszeństwo, a różne masy dwóch punktów nie dają żadnej', () => {

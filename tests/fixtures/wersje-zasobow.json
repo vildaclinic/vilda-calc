@@ -837,7 +837,7 @@
  },
  "inline_index_04.js": {
   "v": 35,
-  "sha256": "6198f4bf4f30b63ac5494eae5eccaf8b6cce0e2d98d6b13c60a44fabfa00cb05"
+  "sha256": "8b69d342270b9b14e2b9c2f4ac3c3636a547e44658f3dbbe546dd4195045f851"
  },
  "inline_index_05.js": {
   "v": 7,
@@ -1205,7 +1205,7 @@
  },
  "vilda_bone_age.js": {
   "v": 4,
-  "sha256": "4752d7aad4ef57d280f9f69f26424ece8d62f846ec439ff5f0804e33de03b4f0"
+  "sha256": "89bf2d8fdaabac30e52b5029d0009adac6f2d6340fb477f499fc6857082dc510"
  },
  "vilda_care_plan_model.js": {
   "v": 3,
@@ -2168,8 +2168,8 @@
   "sha256": "5fb8af301d17e1954e8cc0fdc05026b57e1a6086fb49e7d1004f03ff3e78964b"
  },
  "vilda_publication_creator.js": {
-  "v": 28,
-  "sha256": "fa1a9b25cee634114224b18d9fb2b5a60149e949db76cdc675f87e53abdb9b07"
+  "v": 29,
+  "sha256": "3f8fb0dba1f532aef0bc160f81ef85f48fab767cec5ddb3cbab06d79cedd9dee"
  },
  "vilda_raport_naglowek.js": {
   "v": 10,
@@ -2345,7 +2345,7 @@
  },
  "vilda_vault.js": {
   "v": 328,
-  "sha256": "b596127e6562526b16a7ed98cd1703670568c0364c65612f74705a12855c13aa"
+  "sha256": "9130a999038107e1c05c3ebd94b4e931fa4adc8d7e958d4ae3ef1169e315a922"
  },
  "vilda_vault_protocol.js": {
   "v": 1,

@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 // below, and restores the previous image byte for byte. The tempoMeasurements
 // implementation is reviewed in the readable fragment.
 const base = 'aef299c5de3501166c51c7de92916f15081d31ab0c611532d5915d4ba93b6a05';
-const integrated = 'b596127e6562526b16a7ed98cd1703670568c0364c65612f74705a12855c13aa';
+const integrated = '9130a999038107e1c05c3ebd94b4e931fa4adc8d7e958d4ae3ef1169e315a922';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
 const previous = read('./tempo-vault-history.fragment.txt');
@@ -15,9 +15,10 @@ const current = read('./tempo-gh-kopia-vault.fragment.txt');
 const marker = 'P-TEMPO-GH-KOPIA';
 // Historia: a treatment record that a manual row represents is not shown again as
 // a separate read-only reading or chart point, and the row shows its bone age. A
-// record with a height or weight the row lacks stays visible, as before. Nothing
-// changes for a patient without treatment records, for the Free calculator and for
-// a UID that several rows of one history list share by mistake.
+// record with a height or weight the row lacks stays visible, as before; its chart
+// point takes the other values and the month from the row. Nothing changes for a
+// patient without treatment records, for the Free calculator and for a UID that
+// several rows of one history list share by mistake.
 const edits = [
   [previous, current],
   ['  const therapy = MeasurementUseBasic() ? [] : v.VildaGrowthHistory.tempoMeasurements(head.payload).filter(p => p.ghId);\n',
@@ -77,8 +78,25 @@ const edits = [
   ['linkedAgeMonths:q,clinicalDateISO:null,medication:{action:pt,doseNum:k.dose,doseUnit:ue},labResult:null,_ghFromPoint:!0})',
     'linkedAgeMonths:GhRow??q,clinicalDateISO:null,medication:{action:pt,doseNum:k.dose,doseUnit:ue},labResult:null,_ghFromPoint:!0,' +
     '...(GhRow!=null&&GhRow!==q?{_ghPointAgeMonths:q}:{})})'],
+  ['function MeasurementTimelineVelocity(rows, dots, payload) {\n',
+    '// P-TEMPO-GH-KOPIA: the chart and the trajectory of the record. A treatment point with\n' +
+    '// a height or weight its row lacks keeps its own entry in Historia. Its dot is still the\n' +
+    '// measurement of the row, so the rest comes from the row, also after it was corrected.\n' +
+    'function MeasurementChartDots(dots, rows, payload) {\n' +
+    '  const copied = new Map();\n' +
+    '  if (!MeasurementUseBasic()) v.VildaGrowthHistory.tempoMeasurements(payload, copied);\n' +
+    '  return dots.filter(dot => rows.some(row => row.rowKey === dot.rowKey)).map(dot => {\n' +
+    '    const own = new Set(rows.includes(dot) ? [...copied.values()].filter(copy => copy.dot === dot.rowKey).map(copy => copy.row) : []);\n' +
+    '    if (own.size !== 1) return dot;\n' +
+    '    const {ageMonths, height = null, weight = null} = [...own][0];\n' +
+    '    const chart = {...dot, ageMonths, ageYears: ageMonths / 12, height: height ?? dot.height, weight: weight ?? dot.weight};\n' +
+    '    chart.bmi = chart.height && chart.weight ? Math.round(chart.weight / Math.pow(chart.height / 100, 2) * 10) / 10 : null;\n' +
+    '    return chart;\n' +
+    '  }).sort((a,b) => b.ageMonths - a.ageMonths);\n' +
+    '}\n' +
+    'function MeasurementTimelineVelocity(rows, dots, payload) {\n'],
   ['{value: reviewRequired ? [] : Qt, enumerable: false}',
-    '{value: reviewRequired ? [] : Qt.filter(dot => rows.some(row => row.rowKey === dot.rowKey)), enumerable: false}'],
+    '{value: reviewRequired ? [] : MeasurementChartDots(Qt, rows, s?.payload), enumerable: false}'],
 ];
 
 function transform(source, reverse) {

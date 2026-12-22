@@ -4,10 +4,10 @@
   // manual row of the same full month and measurements, as in both GH bridges.
   // A point with its own day still needs a row of that day. The bone age of a
   // point a manual row represents belongs to that row. `copied`, a Map when
-  // given, receives each of those points with its row and, when the point adds no
-  // dimension to it, its own chart key: Historia does not show such a point again.
-  // It keeps the note of every one with the row, and the visit comparison knows
-  // the row is also a treatment record.
+  // given, receives each of those points with its row and its own chart key: as
+  // `key` when the point adds no dimension to the row, so Historia does not show it
+  // again, otherwise as `dot`. Historia keeps the note of every one with the row,
+  // and the visit comparison knows the row is also a treatment record.
   function tempoMeasurements(payload, copied) {
     if (!record(payload) || payload.growthHistoryReviewRequired || payload._visitTrashGroup ||
         payload._visitPatientIdentityOnly || payload._visitCorrection?.alternatives?.length ||
@@ -102,7 +102,8 @@
     if (copied instanceof Map) for (const [p,row] of represented) {
       const height = size(p.height), weight = size(p.weight);
       const adds = height != null && row.height == null || weight != null && row.weight == null;
-      copied.set(p,{row, key:adds ? null : Bag(num(p.ageYears),num(p.ageMonths)) + '|' + fixed(height) + '|' + fixed(weight)});
+      const own = Bag(num(p.ageYears),num(p.ageMonths)) + '|' + fixed(height) + '|' + fixed(weight);
+      copied.set(p,{row, key:adds ? null : own, dot:adds ? own : null});
     }
     return result;
   }

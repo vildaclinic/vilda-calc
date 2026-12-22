@@ -274,10 +274,10 @@ v.VildaGrowthHistory = (() => {
   // manual row of the same full month and measurements, as in both GH bridges.
   // A point with its own day still needs a row of that day. The bone age of a
   // point a manual row represents belongs to that row. `copied`, a Map when
-  // given, receives each of those points with its row and, when the point adds no
-  // dimension to it, its own chart key: Historia does not show such a point again.
-  // It keeps the note of every one with the row, and the visit comparison knows
-  // the row is also a treatment record.
+  // given, receives each of those points with its row and its own chart key: as
+  // `key` when the point adds no dimension to the row, so Historia does not show it
+  // again, otherwise as `dot`. Historia keeps the note of every one with the row,
+  // and the visit comparison knows the row is also a treatment record.
   function tempoMeasurements(payload, copied) {
     if (!record(payload) || payload.growthHistoryReviewRequired || payload._visitTrashGroup ||
         payload._visitPatientIdentityOnly || payload._visitCorrection?.alternatives?.length ||
@@ -372,7 +372,8 @@ v.VildaGrowthHistory = (() => {
     if (copied instanceof Map) for (const [p,row] of represented) {
       const height = size(p.height), weight = size(p.weight);
       const adds = height != null && row.height == null || weight != null && row.weight == null;
-      copied.set(p,{row, key:adds ? null : Bag(num(p.ageYears),num(p.ageMonths)) + '|' + fixed(height) + '|' + fixed(weight)});
+      const own = Bag(num(p.ageYears),num(p.ageMonths)) + '|' + fixed(height) + '|' + fixed(weight);
+      copied.set(p,{row, key:adds ? null : own, dot:adds ? own : null});
     }
     return result;
   }
@@ -17807,7 +17808,7 @@ const Qout = Lt.concat(rows);
 CareTplAssertNetworkSession(measurementSession);
 if (measurementMode !== MeasurementMode()) throw VisitChanged();
 const reviewRequired = MeasurementIncomplete(s?.payload);
-Object.defineProperty(Qout, "clinicalMeasurements", {value: reviewRequired ? [] : Qt.filter(dot => rows.some(row => row.rowKey === dot.rowKey)), enumerable: false});
+Object.defineProperty(Qout, "clinicalMeasurements", {value: reviewRequired ? [] : MeasurementChartDots(Qt, rows, s?.payload), enumerable: false});
 if (reviewRequired) Object.defineProperty(Qout, "growthHistoryReviewRequired", {value:true, enumerable:false});
 try{Object.defineProperty(Qout,"removedMeasurementAgeMonths",{value:Qrm,enumerable:!1,configurable:!0})}catch{}return Qout}// ZALECANY odstep miedzy pomiarami, zalezny od wieku, W KTORYM PRZERWA SIE ZACZELA:
 // do 2 lat 3 miesiace, od 2 do 5 lat 6 miesiecy, powyzej 5 lat 12 miesiecy.
@@ -17822,6 +17823,21 @@ function Bd0(t){return typeof t!="number"||!isFinite(t)?12:t<24?3:t<=60?6:12}
 function Bd1(t){return(Math.round(t*10)/10).toFixed(1).replace(".",",")}
 // The chart intentionally keeps one dot per coordinate. Calculate the interval
 // separately for each actual observation, after resolving copies and identities.
+// P-TEMPO-GH-KOPIA: the chart and the trajectory of the record. A treatment point with
+// a height or weight its row lacks keeps its own entry in Historia. Its dot is still the
+// measurement of the row, so the rest comes from the row, also after it was corrected.
+function MeasurementChartDots(dots, rows, payload) {
+  const copied = new Map();
+  if (!MeasurementUseBasic()) v.VildaGrowthHistory.tempoMeasurements(payload, copied);
+  return dots.filter(dot => rows.some(row => row.rowKey === dot.rowKey)).map(dot => {
+    const own = new Set(rows.includes(dot) ? [...copied.values()].filter(copy => copy.dot === dot.rowKey).map(copy => copy.row) : []);
+    if (own.size !== 1) return dot;
+    const {ageMonths, height = null, weight = null} = [...own][0];
+    const chart = {...dot, ageMonths, ageYears: ageMonths / 12, height: height ?? dot.height, weight: weight ?? dot.weight};
+    chart.bmi = chart.height && chart.weight ? Math.round(chart.weight / Math.pow(chart.height / 100, 2) * 10) / 10 : null;
+    return chart;
+  }).sort((a,b) => b.ageMonths - a.ageMonths);
+}
 function MeasurementTimelineVelocity(rows, dots, payload) {
   const Tm = v.VildaTempoWzrastania;
   if (MeasurementIncomplete(payload)) return [];

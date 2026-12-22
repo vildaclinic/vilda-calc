@@ -15692,7 +15692,10 @@ regułę co oba mostki:
   punktu z jego identyfikatorem);
 - wyjątek: punkt z masą albo wzrostem, których wiersz nie ma, ma własny wpis
   w Historii, kropkę na wykresie i wiersz w Analizie. Inaczej ta wartość
-  zniknęłaby z widoku. Obliczenia i raport PDF liczą oba wpisy jako jeden
+  zniknęłaby z widoku. Wpis w Historii pokazuje punkt tak, jak go zapisano.
+  Kropka i trajektoria w Karcie biorą z punktu tylko brakującą wartość,
+  a miesiąc i drugi wymiar z wiersza, także gdy wiersz poprawiono po zapisie
+  punktu. Obliczenia i raport PDF liczą oba wpisy jako jeden
   pomiar, a porównanie wizyt PRO proponuje jeden pomiar z brakującą masą albo
   wzrostem z punktu. Masa równa 0 to brak masy. Gdy wiersz i punkt miały ten
   sam identyfikator i dzień albo oba ich nie miały, mostek chował dotąd taki
@@ -15722,7 +15725,9 @@ kopii i punktu z identyfikatorem wiersza. Tę wartość widzą:
 
 Tak samo obliczenia, siatki i raport PDF Analizy czytają masę zapisaną tylko
 w punkcie: wiersz bez masy ma ją przy każdym odczycie, a jego pole zostaje
-puste. Kafelek „Walidacja prognoz” liczy punkt i jego wiersz raz, w miesiącu
+puste. Wydruk siatki i adnotacje kreatora publikacji biorą tę samą listę
+pomiarów co podgląd, więc taki pomiar ma na nich jedną kropkę. Strzałka
+włączona przy wierszu punktu wskazuje wtedy pomiar z wiersza historii. Kafelek „Walidacja prognoz” liczy punkt i jego wiersz raz, w miesiącu
 wiersza, także gdy wiersz przeniesiono po zapisie punktu.
 
 Zasady:
@@ -15773,12 +15778,14 @@ wpisane w wierszu.
 | ta sama poprawka, punkt z identyfikatorem wiersza | jeden pomiar 135,6 cm z wiekiem kostnym 9,5; tempo 6,5 cm/rok, norma ≥5 cm/rok |
 | ten sam zapis otwarty w DocPro, także po „Odtwórz zapis” i odświeżeniu strony | trzy wiersze, 9,5 przy 11 l. 0 mies., te same tempo i norma |
 | trzy wiersze bez masy, w punktach 25,0, 26,5 i 28,0 kg | Historia i siatki z masą jak przed zmianą; tempo 6,5 cm/rok; porównanie wizyt: po jednym pomiarze na miesiąc, z masą |
+| wiersz 11 l. 0 mies. bez masy poprawiony ze 134,8 na 135,6 cm, punkt z jego identyfikatorem 134,8 cm i 28 kg | jeden pomiar 135,6 cm i 28 kg na podglądzie, wydruku i adnotacjach siatki, na wykresie Karty i w obu trajektoriach; w Historii osobny wpis punktu 134,8 cm, 28 kg |
 | wiersz 11 l. 0 mies. przeniesiony na 10 l. 11 mies., punkt z identyfikatorem wiersza | wpis o leczeniu stoi przy 10 l. 11 mies., bez „Brak zapisanego pomiaru” |
 
 Przedtem poprawiony wiersz z punktem o jego identyfikatorze dawał Analizie
 dwa pomiary z jednym identyfikatorem i różnym wzrostem. Silnik tempa nie
 wybiera między nimi (P-TEMPO-DATY), więc po ponownym otwarciu wizyty Analiza
-traciła tempo, a Karta je pokazywała. W DocPro po „Odtwórz zapis” punkty GH
+traciła tempo, a Karta je pokazywała. Obie trajektorie brały wtedy dawny
+wzrost z punktu, a siatka miała dwie kropki w jednym miesiącu. W DocPro po „Odtwórz zapis” punkty GH
 wchodziły do listy przed wierszami, więc każdy pomiar był w niej dwa razy
 i tempa brakowało.
 
@@ -15909,13 +15916,15 @@ zostawiona przy punkcie liczy się od razu na nowo, bez dawnego identyfikatora).
 `ghTherapyCopies` i mostek DocPro). `tests/unit/tempo-gh-kopia-sejf.test.mjs`
 (prawdziwe `tempoMeasurements` i silnik tempa: wynik Karty, Historia po
 zapisie w sejfie z bliską kopią, granice reguły, jednoznaczność dopasowania,
-wiek kostny punktu przy wierszu, masa albo wzrost tylko w punkcie, kropka
+wiek kostny punktu przy wierszu, masa albo wzrost tylko w punkcie, także
+po poprawieniu wiersza, kropka
 wykresu, wspólny identyfikator dwóch wierszy, wpis o leczeniu przy swoim
 wierszu, kalkulator Free, obie kolejności).
 `tests/unit/tempo-gh-kopia-zgodnosc.test.mjs` (sejf i Analiza na tych samych
 losowych danych, także z powtórzonym i brakującym identyfikatorem punktu). `tests/unit/wiek-kostny-punktu-gh-odczyt.test.mjs` (prawdziwe
 `collectAdvancedMeasurements`: obliczenia widzą wiek kostny i masę punktu, JSON
-do zapisu nie; poprawiony wiersz; dwie wersje punktu; raport PDF). `tests/unit/growth-history-gh-merge.test.mjs`
+do zapisu nie; poprawiony wiersz; dwie wersje punktu; wydruk siatki
+i adnotacje jak w podglądzie; raport PDF). `tests/unit/growth-history-gh-merge.test.mjs`
 (kafelek „Walidacja prognoz”: punkt i jego wiersz raz).
 `tests/unit/tempo-gh-kopia-vault-boundary.test.mjs`
 (warstwa sejfu odtwarza poprzedni obraz bajt w bajt).

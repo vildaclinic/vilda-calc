@@ -365,7 +365,7 @@
     });
     nodes.forEach(function (node) {
       var row = only(growth.ghPointsOfRow(node, points).map(function (point) { return copies.get(point) || false; }));
-      if (row) found.set(node, { mirror: row });
+      if (row) found.set(node, { mirror: row, reading: found.get(row) });
     });
     return found;
   }
@@ -384,6 +384,11 @@
       if (!reading) return row;
       if (years(row.boneAgeYears) === null && reading.boneAgeYears !== null) own.boneAgeYears = reading.boneAgeYears;
       if (!(Number(row.weight) > 0) && reading.weight !== null) own.weight = reading.weight;
+      // Strzałka na siatce włączona przy wierszu punktu należy do tego samego pomiaru.
+      var arrow = !row.arrowEnabled && rows.find(function (other) {
+        return other && other.arrowEnabled && other.ghReading && other.ghReading.reading === reading;
+      });
+      if (arrow) { own.arrowEnabled = true; own.arrowComment = arrow.arrowComment; }
       if (!Object.keys(own).length) return row;
       var copy = Object.create(Object.getPrototypeOf(row), Object.getOwnPropertyDescriptors(row));
       Object.keys(own).forEach(function (key) {

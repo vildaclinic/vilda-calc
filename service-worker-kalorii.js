@@ -5320,6 +5320,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_publication_creator.js?v=26',
   '/vilda_publication_creator.js?v=27',
   '/vilda_publication_creator.js?v=28',
+  '/vilda_publication_creator.js?v=29',
   '/vilda_centile_interpolation.js',
   '/vilda_centile_interpolation.js?v=1',
   '/app.js?v=192',

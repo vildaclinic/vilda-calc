@@ -296,6 +296,36 @@ describe('P-TEMPO-GH-KOPIA • Historia po zapisie w sejfie', () => {
     expect(head.advanced.data.measurements[1]).toEqual({uid:'m-2', ageMonths:126, ...wymiar});
   });
 
+  // Wiersz bez masy poprawiony po zapisie punktu z jego identyfikatorem. Historia pokazuje zapis punktu tak, jak go wpisano,
+  // a wykres i trajektoria Karty mają jeden pomiar: wzrost i miesiąc wiersza, masę z punktu. Tak liczy Analiza.
+  it.each([
+    ['wzrost', {ageMonths:126, height:132.4}, {ageMonths:126, height:132.4, weight:26.5, bmi:15.1}],
+    ['miesiąc', {ageMonths:125, height:131.5}, {ageMonths:125, height:131.5, weight:26.5, bmi:15.3}],
+    ['masa, gdy wzrost ma tylko punkt', {ageMonths:126, weight:27.5}, {ageMonths:126, height:131.5, weight:27.5, bmi:15.9}],
+  ])('wiersz poprawiony (%s), a drugi wymiar tylko w punkcie GH: kropki i trajektoria mają pomiar z wiersza', async (_, wiersz, kropka) => {
+    const rows = kopie(p => ({uid:'m-' + p.id.slice(-1)})), dawne = {ageMonths:126, height:131.5, weight:26.5};
+    rows[1] = {uid:'m-2', ...wiersz};
+    const kropki = async (dodatkowe = []) => {
+      const d = await urzadzenie({krypto:false});
+      const punkty = GH.map(p => p.id === 'fikc-2' ? {...p, boneAge:9.5, measurementUid:'m-2'} : p);
+      const {patientId} = await d.v.savePatient(ala([...rows, ...dodatkowe], punkty), {dedup:false});
+      d.win.VildaGrowthMode = mode('pro');
+      loadBrowserScript('vilda_tempo_wzrastania.js', d.win);
+      const events = await d.v.listPatientTimelineEvents(patientId);
+      const widok = lista => lista.filter(e => e.type === 'measurement' && [125, 126].includes(e.ageMonths));
+      expect(events.clinicalMeasurements.map(e => e.ageMonths)).toEqual(events.clinicalMeasurements.map(e => e.ageMonths).sort((x, y) => y - x));
+      return {historia:widok(events), wykres:widok(events.clinicalMeasurements)};
+    };
+    const {historia, wykres} = await kropki();
+    expect(historia.filter(e => !e.rowRef)).toEqual([expect.objectContaining({...dawne, boneAgeYears:9.5})]);
+    expect(historia.filter(e => e.rowRef)).toEqual([expect.objectContaining({uid:'m-2', ...wiersz, boneAgeYears:9.5})]);
+    expect(wykres).toHaveLength(2);
+    expect(wykres.filter(e => e.height && e.weight)).toEqual([expect.objectContaining({...kropka, ageYears:kropka.ageMonths / 12, boneAgeYears:9.5})]);
+    expect(wykres.find(e => !(e.height && e.weight))).toMatchObject(wiersz);
+    // Osobne badanie o dawnych wymiarach punktu ma własną kropkę, której poprawka nie przesuwa.
+    expect((await kropki([{uid:'m-9', ...dawne}])).wykres.filter(e => e.height === 131.5 && e.weight === 26.5)).toEqual([expect.objectContaining(dawne)]);
+  });
+
   it.each([['jak zapisano', p => p], ['odwrócona', p => [...p].reverse()]])(
     'dwa dawne punkty z różnym wiekiem kostnym: wiersz Historii nie przejmuje żadnego (kolejność %s)', async (_, kolejnosc) => {
       const d = await urzadzenie({krypto:false});
