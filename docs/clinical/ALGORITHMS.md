@@ -22346,6 +22346,76 @@ odświeżony.
 
 **Co pozostaje decyzją właściciela.** Akceptacja kliniczna, scalenie i wdrożenie.
 
+### P-GH-DOCPRO • Bieżący pomiar i ocena tempa po odtworzeniu karty w DocPro (2026-12-22)
+
+**Klasyfikacja.** Zmiana o znaczeniu klinicznym: w DocPro może się zmienić widoczna ocena „Tempo wzrastania”,
+także u dziecka bez leczenia GH. Wzory, progi, normy, jednostki i dawki bez zmian. Źródło medyczne bez zmian:
+normę według wieku kostnego opisuje GROWTH-TRAJ-BA-WIZYTA (Tanner i Whitehouse 1976, Tanner i Davies 1985).
+Do akceptacji właściciela przy PR #1381; decyzję zapisuje opis tego PR.
+
+**Przyczyna.**
+- Punkt GH równy bieżącemu pomiarowi nie dostaje własnego wiersza w ukrytej karcie wzrastania DocPro. Monitor GH
+  porównuje go z polami formularza.
+- Od P-PRO-HISTORY (#1362) sesja karty odtwarza się dopiero po ustaleniu konta i planu. Monitor zwykle buduje
+  wiersze wcześniej, przy pustych polach. Punkt bieżącej wizyty dostawał wtedy zbędny wiersz, a bieżący pomiar
+  był w obliczeniach dwa razy. Po „Odtwórz zapis” w samodzielnym DocPro zbędny wiersz powstawał już wcześniej.
+- Od P-TEMPO-DATY (#1363) okres ma tempo tylko wtedy, gdy wszystkie jego pośrednie pomiary leżą ściśle między
+  pierwszym a ostatnim (`computePeriodVelocities`). Podwójny ostatni pomiar wykluczał więc okres „>10 lat”.
+  Tabela „Średnie tempo wzrastania (wg okresów)” powstaje od dwóch okresów z wynikiem, dlatego znikała.
+- Przy odtwarzaniu sesji karta liczy się przed wczytaniem wieku kostnego. Po powrocie do otwartego DocPro nic jej
+  potem nie przeliczało, więc ocena tempa pomijała wiek kostny. Ten błąd jest starszy niż #1362.
+
+**Jak długo trwał błąd.** Zbędny wiersz zostawał po pierwszym wejściu do DocPro i po odświeżeniu strony, do
+ponownego wejścia do DocPro albo do zmiany w monitorze GH. Zależało to od kolejności wczytywania, więc nie
+występowało za każdym razem. Wiersz nie powstawał, gdy lekarz wpisał bieżący pomiar w tej samej sesji. Ocena tempa
+bez wieku kostnego zostawała po powrocie do DocPro. Po pierwszym wejściu i po odświeżeniu strony była widoczna
+tylko przez chwilę, do następnego przeliczenia.
+
+**Zmiana.** Po odtworzeniu sesji (`vilda:main-session-restored`) i po „Odtwórz zapis” (`vilda:state-restored`)
+monitor jeszcze raz porównuje punkty GH z bieżącym pomiarem i raz przelicza kartę
+(`syncTherapyToAdvancedGrowth`). Lista punktów i tabela monitora bez zmian.
+
+**Co lekarz zobaczy inaczej w DocPro** (osoby fikcyjne; po zmianie tak samo jak na Start).
+- *Ocena „Do oceny” zamiast „W normie”.* Dziewczynka 12 lat 0 mies., 140 cm, bez punktów GH. Rok wcześniej
+  135,5 cm, więc tempo 4,5 cm/rok. Wiek kostny 9 lat 6 mies., oznaczony pół roku wcześniej. Po powrocie do
+  otwartego DocPro było „W normie” (norma ≥4 cm/rok, okres okołopokwitaniowy). Jest „Do oceny” (norma ≥5 cm/rok
+  — wg wieku kostnego 9 lat 6 mies.), tak jak przy pierwszym wejściu.
+- *Brak oceny zamiast „Do oceny”.* Dziewczynka 12 lat 6 mies., 153 cm. Rok wcześniej 150 cm, więc tempo
+  3,0 cm/rok. Wiek kostny 14 lat, oznaczony pół roku wcześniej. Po powrocie było „Do oceny” (norma ≥4 cm/rok).
+  Teraz tempo jest bez oceny („poza oknem automatycznej oceny normy tempa”), bo u dziewcząt ocena sięga 13 lat
+  wieku kostnego.
+- *Znacznik wieku kostnego na powiększonej siatce wzrostu.* Dotyczy wieku kostnego wpisanego tylko w punkcie GH
+  bieżącej wizyty, a nie w samej wizycie. Przykład: 12 lat 0 mies., 137 cm, wiek kostny 9 lat w punkcie GH.
+  DocPro rysował znacznik przy 137 cm z powodu zbędnego wiersza. Teraz go nie rysuje, bo taki wynik nie jest
+  badaniem bieżącej wizyty (GROWTH-TRAJ-BA-WIZYTA). Znaczniki wcześniejszych punktów oraz wieku kostnego
+  wpisanego w wizycie zostają.
+- Tabela średniego tempa wraca do ukrytej karty wzrastania, której DocPro nie pokazuje.
+
+**Zapis wizyty.** Pomiary, punkty GH i historia spożycia bez zmian. W wizycie zapisanej z DocPro mogą się zmienić
+pola wyliczone: ocena tempa (np. „W normie” → „Do oceny”), podstawa i opis normy tempa, tempo według okresów
+i odcisk obliczeń.
+
+**Ograniczenie.** Gdy lekarz zmieni bieżący pomiar, np. masę 52 → 53 kg, punkt GH tej wizyty nie jest mu już
+równy i dostaje własny wiersz. Dwa różne pomiary w tym samym wieku na końcu okresu wykluczają jego tempo
+(P-TEMPO-DATY), więc tabeli nie ma. Tej reguły zmiana nie rusza.
+
+**Strażnik.**
+- `tests/unit/gh-docpro-lustra-po-odtworzeniu.test.mjs` (10; prawdziwy monitor, każdy przypadek po obu
+  zdarzeniach): bieżący pomiar bez drugiego wiersza i jedno przeliczenie karty, zmiana pacjenta, dzień
+  i identyfikator pomiaru w wierszu punktu, własny wiersz punktu różnego od bieżącego pomiaru.
+- `tests/e2e/gh-docpro-lustra-po-odtworzeniu.spec.mjs` (5) i wersja na telefon (1): pierwsze wejście, powrót
+  i odświeżenie strony, zmiana pacjenta, „Odtwórz zapis”, ocena tempa u dziecka bez punktów GH, punkt dodany
+  w Karcie pacjenta.
+- `tests/e2e/spozycie-petla-odtworz.spec.mjs`: karta odtworzona w DocPro jest taka sama jak po odświeżeniu
+  monitora.
+
+**Zmierzone czerwone** bez nasłuchu: 8 z 10 testów jednostkowych, 5 z 5 E2E na komputerze i 1 z 3
+w `spozycie-petla-odtworz`. Zbędny wiersz zależy od kolejności wczytywania, więc E2E pierwszego wejścia bywa bez
+nasłuchu zielone. Test jednostkowy wymusza tę kolejność.
+
+**Poza zakresem.** Karta nadal liczy się przed wczytaniem wieku kostnego, a nasłuch dokłada przeliczenie po nim.
+Zanim odtwarzanie się skończy, ocena tempa może więc przez chwilę pomijać wiek kostny, jak przy pierwszym wejściu.
+
 ## Wiersze punktów terapii GH na stronie głównej tylko do odczytu (P-GH-BLOKADA, SW 1.1.136, `vilda_advanced_growth.js` 74, 2026-09-30)
 
 **Skąd.** Audyt przepływu pomiarów GH (`docs/AUDYT-PRZEPLYW-GH.md`, U1) i decyzja właściciela z 2026-09-30:
@@ -35506,7 +35576,7 @@ raporcie dla właściciela (bez zmian w kodzie synchronizacji w tym PR).
 
 **Co pozostaje decyzją właściciela.** Potwierdzenie klasyfikacji; scalenie i wdrożenie.
 
-## „Wstecz” po „Wyloguj się” nie otwiera bazy pacjentów (P-WSTECZ-PO-WYLOGOWANIU, SW 1.1.847, `vilda_auth_ui.js` 627, 2026-12-22)
+## „Wstecz” po „Wyloguj się” nie otwiera bazy pacjentów (P-WSTECZ-PO-WYLOGOWANIU, SW 1.1.848, `vilda_auth_ui.js` 627, 2026-12-22)
 
 **Zmiana kliniczna: NIE (zmiana funkcjonalna, dostęp do danych); potwierdzenie klasyfikacji — właściciel.** Żaden wzór, próg, norma, jednostka, dawka ani interpretacja; formaty danych, szyfrowanie, zapis i synchronizacja bez zmian. Decyzja właściciela 2026-12-22 („Napraw lukę”) po przeglądzie P-GH-KALKULATOR.
 
@@ -35529,7 +35599,7 @@ raporcie dla właściciela (bez zmian w kodzie synchronizacji w tym PR).
 - Kontrola negatywna na kodzie sprzed zmiany (`c2ff891e2`): cztery testy e2e czerwone, piąty (bez wylogowania) zielony także tam.
 - Pomiar wszystkich 23 stron po zmianie: żadna nie wraca z otwartym sejfem.
 
-**Wersje.** `vilda_auth_ui.js` 626 → 627, `vilda_chrome.js` 451 → 452 i `vilda_session_bridge.js` 351 → 352 (oba wstrzykują `vilda_auth_ui.js` z nowym `?v=`), strony ładujące te pliki, wpisy precache (append-only), `SW_VERSION` 1.1.846 → 1.1.847 — nadane przez `npm run podbij-wersje`. Warstwa bieżąca łańcucha dowodowego Karty (`tests/fixtures/current-auth-delta.json`) odtworzona przez `node tools/clinical-audit-auth-delta.mjs --write`; pakiet wizyt bez zmian.
+**Wersje.** `vilda_auth_ui.js` 626 → 627, `vilda_chrome.js` 451 → 452 i `vilda_session_bridge.js` 351 → 352 (oba wstrzykują `vilda_auth_ui.js` z nowym `?v=`), strony ładujące te pliki, wpisy precache (append-only), `SW_VERSION` 1.1.847 → 1.1.848 — nadane przez `npm run podbij-wersje`. Warstwa bieżąca łańcucha dowodowego Karty (`tests/fixtures/current-auth-delta.json`) odtworzona przez `node tools/clinical-audit-auth-delta.mjs --write`; pakiet wizyt bez zmian.
 
 **Co pozostaje decyzją właściciela.** Potwierdzenie klasyfikacji.
 
