@@ -26,8 +26,12 @@ async function przygotuj(page, { bezKanalu = false } = {}) {
   pytania.set(page, pytano);
   page.on('dialog', dialog => { pytano.push(dialog.type()); dialog.accept().catch(() => {}); });
   await page.addInitScript(({ klucz, bezKanalu }) => {
-    // Chromium usuwa z pamięci stronę, do której przyszła wiadomość BroadcastChannel (nowe logowanie), a Safari nie.
+    // Chromium usuwa z pamięci stronę, do której przyszła wiadomość BroadcastChannel (nowe logowanie).
+    // Inna przeglądarka może ją zostawić.
     if (bezKanalu) delete window.BroadcastChannel;
+    // Strona, której ramka właśnie się wczytuje, nie trafia do pamięci, a powłoka otwiera w tle kolejne panele.
+    // Przy oszczędzaniu danych tego nie robi.
+    if (navigator.connection) Object.defineProperty(navigator.connection, 'saveData', { configurable: true, value: true });
     window.__e2eDokument = Math.random().toString(36).slice(2);
     window.addEventListener('pageshow', event => {
       if (!event.persisted || window !== window.top) return;
@@ -45,23 +49,27 @@ async function przejdz(page, adres) {
   await page.waitForURL(url => url.pathname === adres.replace(/[?#].*$/, ''));
   await gotowe(page);
 }
+// Ekran logowania pokazuje się dopiero po ponownym wczytaniu strony; w CI trwało to ponad 4 s.
+const pytanieOKonto = page => expect(page.getByText('Kto się loguje?')).toBeVisible({ timeout: 20_000 });
 // „Wyloguj się” z menu strony; koniec sesji karty i ekran logowania.
 async function wyloguj(page) {
   await page.locator('aside.sidebar-v2 .sidebar-inner [data-menu-logout]').click();
   await page.waitForFunction(klucz => sessionStorage.getItem(klucz) === null, SESJA);
-  await expect(page.getByText('Kto się loguje?')).toBeVisible();
+  await pytanieOKonto(page);
 }
 const dokument = page => page.evaluate(() => window.__e2eDokument);
+// Powroty z pamięci albo, gdy ich nie było, powód podany przez przeglądarkę.
+const powroty = page => page.evaluate(klucz => JSON.parse(sessionStorage.getItem(klucz))
+  || performance.getEntriesByType('navigation')[0]?.notRestoredReasons, PAMIEC);
 // Powrót: strona wróciła z pamięci z otwartym sejfem (punkt wyjścia testu), a potem wczytała się od nowa.
 async function wstecz(page, strona, poprzedni) {
   await page.goBack({ waitUntil: 'commit' });
   await page.waitForURL(url => url.pathname === strona, { waitUntil: 'commit' });
-  await expect.poll(() => page.evaluate(klucz => JSON.parse(sessionStorage.getItem(klucz) || '[]'), PAMIEC).catch(() => null), { timeout: 20_000 })
-    .toEqual([{ strona, dokument: poprzedni, otwarty: true }]);
+  await expect.poll(() => powroty(page).catch(() => null), { timeout: 20_000 }).toEqual([{ strona, dokument: poprzedni, otwarty: true }]);
   await expect.poll(() => dokument(page).catch(() => poprzedni), { timeout: 20_000 }).not.toBe(poprzedni);
 }
 async function ekranLogowania(page) {
-  await expect(page.getByText('Kto się loguje?')).toBeVisible();
+  await pytanieOKonto(page);
   const stan = await page.evaluate(klucz => ({ sesja: sessionStorage.getItem(klucz),
     otwarte: [window, ...Array.from({ length: window.frames.length }, (_, index) => window.frames[index])]
       .filter(okno => { try { return okno.VildaVault?.isUnlocked(); } catch { return false; } }).length }), SESJA);
@@ -196,7 +204,7 @@ test('Bez wylogowania „Wstecz” działa jak dotąd: ta sama strona, od razu, 
   await page.goBack({ waitUntil: 'commit' });
   // Strona z pamięci nie wysyła ponownie zdarzenia „load”.
   await page.waitForURL(url => url.pathname === '/notatki.html', { waitUntil: 'commit' });
-  await expect.poll(() => page.evaluate(klucz => JSON.parse(sessionStorage.getItem(klucz) || '[]'), PAMIEC)).toEqual([{ strona: '/notatki.html', dokument: przed, otwarty: true }]);
+  await expect.poll(() => powroty(page)).toEqual([{ strona: '/notatki.html', dokument: przed, otwarty: true }]);
   // Przeładowanie zaczęłoby się w tym samym zdarzeniu; krótka chwila wystarcza, żeby je zobaczyć.
   await page.waitForTimeout(1500);
   expect(await page.evaluate(() => ({ dokument: window.__e2eDokument, otwarty: window.VildaVault.isUnlocked(), pole: document.getElementById('notesSearch').value })))
