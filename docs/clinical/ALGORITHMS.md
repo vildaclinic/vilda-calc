@@ -11540,6 +11540,15 @@ blokada i ukrycie ramki unieważniają go wraz z podglądem. Ochrona obejmuje
 także odczyt rozpoczęty przed edycją i zakończony w jej trakcie. Zachowanie
 siatki przy zapisie tej samej wizyty nadal podlega `P-ZAPIS-SIATKA`.
 
+**Miejsce siatki a edycja (2026-12-22).** Zmiana miejsca siatki (osobny podgląd
+albo zakładka) nie zatwierdza pola w trakcie edycji. Niedokończona liczba tej
+samej wizyty czeka na opuszczenie pola lub Enter. Wcześniej pierwsza wpisana
+cyfra mogła przenieść siatkę do zakładki i przez to zatwierdzić niepełną liczbę.
+Wybór zakładki „Siatka centylowa” kończy edycję wzrostu lub masy tak samo jak
+opuszczenie pola. Na iPhonie samo stuknięcie przycisku nie opuszcza pola.
+Testy: `tests/unit/centile-live-data.test.mjs`, `tests/unit/summary-tabs.test.mjs`
+i `tests/e2e/home-gabinet-podsumowanie-porownanie.spec.mjs`.
+
 **Wpływ kliniczny: brak zmiany obliczeń i danych.** Zmienia się moment
 prezentacji bieżącego punktu. Kalkulator nadal otrzymuje normalne zdarzenia
 formularza; kolektor, zapis, synchronizacja, normy i eksport pozostają
@@ -35576,7 +35585,7 @@ raporcie dla właściciela (bez zmian w kodzie synchronizacji w tym PR).
 
 **Co pozostaje decyzją właściciela.** Potwierdzenie klasyfikacji; scalenie i wdrożenie.
 
-## „Wstecz” po „Wyloguj się” nie otwiera bazy pacjentów (P-WSTECZ-PO-WYLOGOWANIU, SW 1.1.848, `vilda_auth_ui.js` 627, 2026-12-22)
+## „Wstecz” po „Wyloguj się” nie otwiera bazy pacjentów (P-WSTECZ-PO-WYLOGOWANIU, SW 1.1.849, `vilda_auth_ui.js` 627, 2026-12-22)
 
 **Zmiana kliniczna: NIE (zmiana funkcjonalna, dostęp do danych); potwierdzenie klasyfikacji — właściciel.** Żaden wzór, próg, norma, jednostka, dawka ani interpretacja; formaty danych, szyfrowanie, zapis i synchronizacja bez zmian. Decyzja właściciela 2026-12-22 („Napraw lukę”) po przeglądzie P-GH-KALKULATOR.
 
@@ -35584,22 +35593,25 @@ raporcie dla właściciela (bez zmian w kodzie synchronizacji w tym PR).
 
 **Co jest.**
 - Strona, która wróciła z pamięci (`pageshow` z `persisted`) z otwartym sejfem, sprawdza, czy zapis sesji karty należy do jej logowania: pyta o to sejf dotychczasową metodą `refreshPersistedSession(true)`, która porównuje identyfikator logowania, konto, klucz sesji i znacznik „Zaloguj jednorazowo”. Gdy nie należy, strona zamyka się: sejf się blokuje, treść znika od razu, a dokument wczytuje się od nowa.
-- To, co pokaże po wczytaniu, zależy tylko od bieżącej sesji karty: ekran logowania po „Wyloguj się”, a gdy w tej karcie zalogowało się już inne konto — jego dane i jego niezapisana praca.
-- Powłoka sprawdza swój sejf i sejfy paneli; wystarczy jeden nieaktualny. Zamyka stronę razem z panelami i wczytuje się na `#/start` (jak P-BLOKADA-POWLOKI). Panel powiadomiony przed powłoką tylko ustępuje.
+- To, co pokaże po wczytaniu, zależy tylko od bieżącej sesji karty: po „Wyloguj się” to samo, co przy zwykłym wejściu bez logowania (ekran logowania, a na stronach publicznych, np. w Instrukcji, sama strona bez konta), a gdy w tej karcie zalogowało się już inne konto — jego dane i jego niezapisana praca.
+- Powłoka sprawdza swój sejf i sejfy paneli; wystarczy jeden nieaktualny. Nasłuch powstaje już przy wczytaniu modułu konta, bo po zalogowaniu w panelu Start sejf panelu otwiera się wcześniej niż sejf powłoki. Zamyka stronę razem z panelami i wczytuje się na `#/start` (jak P-BLOKADA-POWLOKI). Panel powiadomiony przed powłoką tylko ustępuje.
 - Zamykana strona niczego nie zapisuje, nie czyści i nie wylogowuje. Zanim sejf się zablokuje, jej dokumenty tracą zapis do `sessionStorage` i `localStorage`, bo pamięć karty może już należeć do następnego konta albo gościa. Blokada idzie drogą bezczynności, więc nie usuwa danych trybu chmurowego ani zapamiętanego planu.
+- Tak samo zamyka się strona, której logowanie przekroczyło limit bezczynności, gdy czekała w pamięci. Chromium najpierw zgłasza, że strona jest widoczna, a dopiero potem powrót, więc strona schowana w pamięci (`pagehide` z `persisted`) odkłada sprawdzenie bezczynności do powrotu. Wcześniej blokada z tego sprawdzenia wylogowywała następną osobę i czyściła jej formularz.
+- Następna osoba zalogowana jednorazowo: jej sesja jest związana z nazwą okna (P-JEDNORAZOWE-BEZ-PRZYWRACANIA), a strona z pamięci wraca ze swoją starą nazwą. Zamykana strona przekazuje karcie nazwę bieżącej sesji; bez tego ponowne wczytanie skasowałoby tę sesję razem z jej pacjentami.
 - Zamykana strona o nic nie pyta („Opuścić stronę?”, „Odrzucić niezapisaną notatkę?”). Jej niezapisana praca przepada, jak przy każdym „Wyloguj się”.
+- Dwa szybkie „Wstecz” mogą odłożyć do pamięci stronę już opróżnioną, zanim zaczęła się wczytywać. Po „Dalej” wczytuje się ona od nowa, zamiast zostać biała.
 - Bez zmian: „Wstecz” bez wylogowania (ta sama strona, od razu, z otwartym kontem i wpisami; powrót przedłuża sesję karty jak każda czynność, a potem działa dotychczasowe sprawdzenie bezczynności), „Wyloguj się”, blokada z bezczynności, logowanie, `vilda_vault.js` i inne karty przeglądarki.
 
 **Ograniczenia.** Podczas gestu „wstecz” przeglądarka może przez chwilę pokazać obraz poprzedniej strony; aplikacja nie ma na to wpływu. Sprawdzone w Chromium; w Safari nie, bo nie było dostępne. Testy obejmują dwie możliwe różnice: przeglądarka może zostawić w pamięci stronę mimo wiadomości `BroadcastChannel` o nowym logowaniu (Chromium ją usuwa; test działa bez tego kanału) i może powiadomić panele przed powłoką (testy jednostkowe w obu kolejnościach).
 
 **Walidacja.**
-- `tests/unit/wstecz-po-wylogowaniu.test.mjs` (18 testów): prawdziwy `vilda_vault.js` — zapis sesji bieżący, usunięty, innego logowania tego samego konta, innego konta, z innym kluczem, ze znacznikiem logowania jednorazowego i nieczytelny; wycięte po nazwie funkcje modułu konta — kolejność blokada → pusta strona → wczytanie, brak śladu w magazynach (także paneli), powłoka i panel w obu kolejnościach, błąd blokady, brak pytania „Opuścić stronę?”, drogi bez zmian.
+- `tests/unit/wstecz-po-wylogowaniu.test.mjs` (23 testy): prawdziwy `vilda_vault.js` — zapis sesji bieżący, usunięty, innego logowania tego samego konta, innego konta, z innym kluczem, ze znacznikiem logowania jednorazowego i nieczytelny; wycięte po nazwie funkcje modułu konta — kolejność blokada → pusta strona → wczytanie, brak śladu w magazynach (także paneli), powłoka i panel w obu kolejnościach, powrót po limicie bezczynności, nazwa okna sesji jednorazowej, opróżniona strona po „Dalej”, nasłuch od wczytania modułu, błąd blokady, brak pytania „Opuścić stronę?”, drogi bez zmian.
 - `tests/unit/ui-intent-auth-integration.test.mjs`: zamykana strona nie pokazuje przy blokadzie własnego ekranu logowania.
-- `tests/e2e/wstecz-po-wylogowaniu.spec.mjs` (5 testów, pełne Chromium z włączoną pamięcią stron, dane fikcyjne): Notatnik otwarty osobno; cała aplikacja z niezapisanym szkicem wizyty; niezapisana notatka; inne konto zalogowane w tej samej karcie (jego pacjent, sesja i szkic zostają); „Wstecz” bez wylogowania.
-- Kontrola negatywna na kodzie sprzed zmiany (`c2ff891e2`): cztery testy e2e czerwone, piąty (bez wylogowania) zielony także tam.
+- `tests/e2e/wstecz-po-wylogowaniu.spec.mjs` (8 testów, pełne Chromium z włączoną pamięcią stron, dane fikcyjne): Notatnik otwarty osobno; cała aplikacja z niezapisanym szkicem wizyty; niezapisana notatka; inne konto zalogowane w tej samej karcie zwykle, jednorazowo i przy starej stronie po limicie bezczynności (jego pacjent, sesja i szkic zostają); brak pytania „Opuścić stronę?” na stronie, na której ktoś pisał; „Wstecz” bez wylogowania.
+- Kontrola negatywna na kodzie sprzed zmiany (`c2ff891e2`): test bez wylogowania zielony, pozostałe czerwone. Odmiany „jednorazowo” i „po limicie” są czerwone także na pierwszej wersji tej zmiany (uwagi z niezależnego przeglądu).
 - Pomiar wszystkich 23 stron po zmianie: żadna nie wraca z otwartym sejfem.
 
-**Wersje.** `vilda_auth_ui.js` 626 → 627, `vilda_chrome.js` 451 → 452 i `vilda_session_bridge.js` 351 → 352 (oba wstrzykują `vilda_auth_ui.js` z nowym `?v=`), strony ładujące te pliki, wpisy precache (append-only), `SW_VERSION` 1.1.847 → 1.1.848 — nadane przez `npm run podbij-wersje`. Warstwa bieżąca łańcucha dowodowego Karty (`tests/fixtures/current-auth-delta.json`) odtworzona przez `node tools/clinical-audit-auth-delta.mjs --write`; pakiet wizyt bez zmian.
+**Wersje.** `vilda_auth_ui.js` 626 → 627, `vilda_chrome.js` 451 → 452 i `vilda_session_bridge.js` 351 → 352 (oba wstrzykują `vilda_auth_ui.js` z nowym `?v=`), strony ładujące te pliki, wpisy precache (append-only), `SW_VERSION` 1.1.848 → 1.1.849 — nadane przez `npm run podbij-wersje`. Warstwa bieżąca łańcucha dowodowego Karty (`tests/fixtures/current-auth-delta.json`) odtworzona przez `node tools/clinical-audit-auth-delta.mjs --write`; pakiet wizyt bez zmian.
 
 **Co pozostaje decyzją właściciela.** Potwierdzenie klasyfikacji.
 
@@ -48377,6 +48389,56 @@ Dawny zapis może zawierać pomiary i techniczną datę zapisania danych, bez po
 **Naprawa.** Gdy w dokumencie jest karta `#vhomeVisitComparison` (Gabinet otwarty na koncie z dostępem PRO), Podsumowanie nie oddaje wierszy dawnej karcie, a zakładki nie rezerwują dla niej miejsca. Klasyczny kalkulator (gość, konto bez PRO) i DocPro działają jak dotąd według P-OSTATNI-2a.
 
 **Testy.** `tests/e2e/home-gabinet-podsumowanie-porownanie.spec.mjs`: nowa wizyta z pomiarami przy 1440 i 390 px, przełączanie zakładek oraz F5 w trakcie nowej wizyty. `tests/unit/summary-tabs.test.mjs`: brak rezerwacji w Gabinecie. Bez poprawki oba testy E2E kończą się błędem, bo karta Podsumowania jest ukryta.
+
+**Pusta nowa wizyta (decyzja właściciela 2026-12-21).** Nowa wizyta zapisanego pacjenta w Gabinecie ma zakładki
+Podsumowanie i Siatka centylowa zawsze, gdy siatka tej wizyty jest dostępna, także przed wpisaniem pierwszego pomiaru.
+Wpisanie lub usunięcie pomiaru nie zmienia wybranej zakładki. Krótkie ponowne sprawdzanie tej samej wizyty i błąd
+odczytu nie zabierają zakładek. Zakładek nie ma przed pierwszym pomiarem u dorosłego, przy niedostępnej siatce,
+po blokadzie, po wyczyszczeniu ani przy wyłączonych wynikach lekarza (także po wygaśnięciu PRO). Gdy karta
+„Podsumowanie wyników” jest wyłączona w Ustawieniach, siatka pustej wizyty zostaje w osobnym podglądzie.
+Bez podanej płci karta z siatką jest ukryta i widać prośbę o wybór płci. **Zmiana kliniczna: NIE.**
+
+Dopóki Podsumowanie nie ma żadnego wyniku, pokazuje jedno zdanie (brzmienie przyjął właściciel, 2026-12-21
+i 2026-12-22):
+
+| Wpisano | Zdanie |
+| --- | --- |
+| nic albo tylko ciśnienie lub wiek kostny | „Wpisz pomiary z wizyty, aby zobaczyć podsumowanie.” |
+| tylko masę | „Wpisz także wzrost, aby zobaczyć podsumowanie.” |
+| tylko wzrost | „Wpisz także masę, aby zobaczyć podsumowanie.” |
+
+Zdanie nie stoi obok wyników ani zamiast nich. Nie ma go więc po wpisaniu samego obwodu głowy lub klatki piersiowej,
+bo te pomiary mają własny wiersz. Nie ma go też po wpisaniu samego wzrostu dziecka z wcześniejszym pomiarem, bo powstaje
+tempo wzrastania, a przy znanym wzroście rodziców także hSDS − mpSDS. Wiersze masy i wzrostu powstają dopiero z kompletu
+obu pomiarów.
+
+**Zapisana wizyta bez pomiarów działa jak dotąd (decyzja właściciela 2026-12-22):** zakładki pojawiają się dopiero
+z pierwszym wynikiem. Tak samo wygląda wizyta zakończona bez pomiarów, bo jest już zapisana i tylko do odczytu. Zakładki
+i zdanie znikają od razu po „Zakończ wizytę” i nie wracają po „Edytuj wizytę”. Siatka właśnie zakończonej wizyty stoi na
+komputerze w osobnym podglądzie, a na telefonie jej nie widać, tak jak przed tą zmianą. Wizyta zakończona z wynikami
+zachowuje zakładki.
+
+**Uwaga dla dzieci młodszych niż 2 lata** powstaje przy komplecie pomiarów i tylko z nim jest widoczna. Bez niego jej
+tekst zostawał z poprzedniego przeliczenia, więc pusta wizyta starszego dziecka pokazałaby uwagę po niemowlęciu albo
+po dawnej wizycie tego samego dziecka. Czyści ją teraz `vildaUpdatePrepZerujPochodneBmi()`, razem z wartościami
+z P-COLE-RESET i P-CENTYLE-RESET: przy niekompletnym pomiarze, wartości spoza zakresu, „Wyczyść” i wczytaniu
+innej osoby.
+
+W klasycznym formularzu i w DocPro zasady zakładek się nie zmieniły.
+
+Zakładki zależały dotąd od tego, czy Podsumowanie ma choć jeden wiersz wyniku. Po usunięciu wiersza tempa z wizyty bez
+pomiaru (P-TEMPO-DATY) pusta wizyta nie miała żadnego, więc karta znikała, a na telefonie razem z nią siatka.
+
+Testy pustej wizyty:
+- `tests/e2e/home-gabinet-podsumowanie-porownanie.spec.mjs`, przy 1440 i 390 px: zdanie i historia na siatce, wpis
+  i usunięcie wzrostu przy otwartej siatce, wybór siatki w trakcie wpisu, samo ciśnienie, sama masa i sam wzrost,
+  zmiana pacjenta, F5, blokada, brak płci, wygaśnięcie PRO w otwartej wizycie i po przejściu do kalkulatora
+  podstawowego, uwaga dla dzieci młodszych niż 2 lata. Na telefonie także przewinięcie po powrocie z innego panelu
+  oraz podczas wpisywania wzrostu i masy. Wpisywanie wieku nie jest tu sprawdzane: ekran przeskakuje wtedy tak samo
+  bez tych zakładek.
+- `tests/e2e/home-gabinet-overview.spec.mjs`: wizyta zakończona bez pomiarów.
+- `tests/unit/summary-tabs.test.mjs`: stany karty i zakładek, w tym zapisana i zakończona wizyta bez pomiarów.
+- `tests/unit/uwaga-do-2-lat.test.mjs`: kiedy znika uwaga dla dzieci młodszych niż 2 lata.
 
 ### P-GABINET-OTWARCIE-KARTY — szybsze otwarcie karty pacjenta z Gabinetu (SW 1.1.683, `vilda_home_encounter.js` 18, `vilda_dob_age.js` 16, `vilda_summary_layout.js` 4, 2026-12-03, zgłoszenie właściciela)
 

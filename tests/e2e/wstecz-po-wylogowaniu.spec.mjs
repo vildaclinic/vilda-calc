@@ -21,25 +21,38 @@ const pytania = new WeakMap();
 
 // Dziennik powrotów z pamięci: pierwszy nasłuch w dokumencie, przed kodem aplikacji. Znacznik dokumentu odróżnia
 // stronę przywróconą od wczytanej na nowo.
-async function przygotuj(page, { bezKanalu = false } = {}) {
+async function przygotuj(page, { bezKanalu = false, poLimicie = false } = {}) {
   const pytano = [];
   pytania.set(page, pytano);
   page.on('dialog', dialog => { pytano.push(dialog.type()); dialog.accept().catch(() => {}); });
-  await page.addInitScript(({ klucz, bezKanalu }) => {
-    // Chromium usuwa z pamięci stronę, do której przyszła wiadomość BroadcastChannel (nowe logowanie).
+  await page.addInitScript(({ klucz, bezKanalu, poLimicie }) => {
+    // Chromium usuwa z pamięci stronę, do której przyszła wiadomość BroadcastChannel (nowe logowanie, a na Starcie
+    // także czyszczenie formularza przy wylogowaniu, jeśli zdąży przed wczytaniem aplikacji od nowa).
     // Inna przeglądarka może ją zostawić.
     if (bezKanalu) delete window.BroadcastChannel;
     // Strona, której ramka właśnie się wczytuje, nie trafia do pamięci, a powłoka otwiera w tle kolejne panele.
     // Przy oszczędzaniu danych tego nie robi.
     if (navigator.connection) Object.defineProperty(navigator.connection, 'saveData', { configurable: true, value: true });
     window.__e2eDokument = Math.random().toString(36).slice(2);
-    window.addEventListener('pageshow', event => {
-      if (!event.persisted || window !== window.top) return;
+    if (window !== window.top) return;
+    let schowana = false;
+    window.addEventListener('pagehide', () => {
+      schowana = true;
+      // Dla schowanej strony minęło 25 minut; pozostałe strony mają zwykły zegar.
+      const teraz = Date.now.bind(Date);
+      if (poLimicie) Date.now = () => teraz() + 25 * 60_000;
+    });
+    // Chromium najpierw zgłasza, że strona jest widoczna, a dopiero potem powrót.
+    const powrot = () => {
+      if (!schowana || document.visibilityState !== 'visible') return;
+      schowana = false;
       const dziennik = JSON.parse(sessionStorage.getItem(klucz) || '[]');
       dziennik.push({ strona: location.pathname, dokument: window.__e2eDokument, otwarty: window.VildaVault?.isUnlocked?.() === true });
       sessionStorage.setItem(klucz, JSON.stringify(dziennik));
-    }, true);
-  }, { klucz: PAMIEC, bezKanalu });
+    };
+    document.addEventListener('visibilitychange', powrot, true);
+    window.addEventListener('pageshow', powrot, true);
+  }, { klucz: PAMIEC, bezKanalu, poLimicie });
 }
 
 const gotowe = page => page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady()
@@ -106,7 +119,11 @@ async function wpiszSzkic(page) {
       for (const type of ['input', 'change']) pole.dispatchEvent(new Event(type, { bubbles: true }));
     }
   }, SZKIC);
-  await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem('vildaMainSessionV1') || '{}').user?.lastName)).toBe(SZKIC.lastName);
+  // Sesja jednorazowa trzyma szkic pod tą samą nazwą z przedrostkiem.
+  await expect.poll(() => page.evaluate(() => {
+    const klucz = Object.keys(sessionStorage).find(nazwa => nazwa.endsWith('vildaMainSessionV1'));
+    return JSON.parse(sessionStorage.getItem(klucz) || '{}').user?.lastName;
+  })).toBe(SZKIC.lastName);
 }
 
 test('Notatnik otwarty osobno: po „Wyloguj się” w aplikacji „Wstecz” pokazuje ekran logowania', async ({ page }) => {
@@ -149,7 +166,7 @@ test('Cała aplikacja: po wylogowaniu na innej stronie „Wstecz” wraca do Sta
 
 test('Niezapisana notatka na starej stronie: „Wstecz” o nic nie pyta i niczego nie pokazuje', async ({ context, page }) => {
   await drugaKarta(context);
-  await przygotuj(page);
+  await przygotuj(page, { bezKanalu: true });
   const ids = await kontoA(page);
   await przejdz(page, '/index.html');
   await page.evaluate(id => window.VildaAuthUI.showPatientNoteEditor({ patientId: id }), ids.a);
@@ -167,18 +184,44 @@ test('Niezapisana notatka na starej stronie: „Wstecz” o nic nie pyta i nicze
   expect(pytania.get(page)).toEqual([]);
 });
 
-test('Inne konto zalogowane w tej samej karcie: „Wstecz” pokazuje jego dane i nie rusza jego pracy', async ({ page }) => {
-  await przygotuj(page, { bezKanalu: true });
+test('Zamykana strona nie pyta „Opuścić stronę?”, choć ktoś na niej pisał', async ({ page }) => {
+  // Po prawdziwym powrocie z pamięci Chromium samo nie pokazuje tego pytania, dopóki nikt nie kliknie. Tu strona nie
+  // odchodzi: dostaje zgłoszenie powrotu, gdy karta nie ma już jej sesji.
+  await przygotuj(page);
+  const ids = await kontoA(page);
+  await page.evaluate(id => window.VildaAuthUI.showPatientNoteEditor({ patientId: id }), ids.a);
+  const tresc = page.locator('.vilda-patient-note-editor-overlay textarea').first();
+  await tresc.click();
+  await page.keyboard.type('Fikcyjna notatka');
+  await expect(tresc).toHaveValue('Fikcyjna notatka');
+  const przed = await dokument(page);
+  await page.evaluate(klucz => {
+    window.addEventListener('beforeunload', event => { event.preventDefault(); event.returnValue = ''; });
+    sessionStorage.removeItem(klucz);
+    setTimeout(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })), 50);
+  }, SESJA);
+  await expect.poll(() => dokument(page).catch(() => przed), { timeout: 20_000 }).not.toBe(przed);
+  await ekranLogowania(page);
+  expect(pytania.get(page)).toEqual([]);
+});
+
+for (const [opis, { jednorazowo = false, poLimicie = false }] of [
+  ['Inne konto zalogowane w tej samej karcie', {}],
+  ['Inne konto zalogowane jednorazowo', { jednorazowo: true }],
+  ['Inne konto, a stara strona po limicie bezczynności', { poLimicie: true }],
+]) test(opis + ': „Wstecz” pokazuje jego dane i nie rusza jego pracy', async ({ page }) => {
+  await przygotuj(page, { bezKanalu: true, poLimicie });
   await kontoA(page);
   await przejdz(page, '/notatki.html');
   const przed = await dokument(page);
   await przejdz(page, '/app.html');
   await wyloguj(page);
-  const kontoB = await page.evaluate(async pacjent => {
+  const kontoB = await page.evaluate(async ({ pacjent, jednorazowo }) => {
+    if (jednorazowo) window.VildaVault.setEphemeralMode(true);
     const konto = await window.VildaVault.createUser('E2e#InneKonto!2026', { label: 'Fikcyjne drugie konto', iterations: 10000 });
     await window.VildaVault.savePatient(pacjent, { dedup: false });
     return konto.userId;
-  }, fictionalPatient({ firstName: 'Cezary' }));
+  }, { pacjent: fictionalPatient({ firstName: 'Cezary' }), jednorazowo });
   await gotowe(page);
   await wpiszSzkic(page);
   const sesja = await page.evaluate(klucz => JSON.parse(sessionStorage.getItem(klucz)).loginId, SESJA);
