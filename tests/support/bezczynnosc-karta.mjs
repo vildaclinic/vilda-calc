@@ -89,7 +89,7 @@ export function tabState(page, patientId = '') {
     for (let index = 0; index < sessionStorage.length; index += 1) {
       const key = sessionStorage.key(index), value = String(sessionStorage.getItem(key) || '');
       if (key.startsWith('__e2e')) continue;
-      if (/Zmyslona|Weronika|2014-11-10/.test(value) || (id && value.includes(id))) withPatient.push(key);
+      if (/Zmyslona|Weronika|2014-11-10|2026-05-10/.test(value) || (id && value.includes(id))) withPatient.push(key);
     }
     const unlocked = [window, ...Array.from({ length: window.frames.length }, (_, index) => window.frames[index])]
       .filter(view => { try { return view.VildaVault?.isUnlocked(); } catch (_) { return false; } }).length;
@@ -203,6 +203,31 @@ const startFormPatient = start => start.evaluate(() => ({
   id: window._vildaCurrentPatientId || sessionStorage.getItem('vildaCurrentPatientId'),
 }));
 
+// Szkic formularza w sharedUserData (jeśli jest): pola, które niosą dane fikcyjnej pacjentki. Sprawdzamy
+// po nazwach pól w całym drzewie szkicu (korzeń, _vildaPersist.byId), a nie gołe liczby w surowym JSON, bo te
+// trafiałyby np. w znaczniki czasu. Daty urodzenia i pomiaru łapie też wyrażenie w tabState.
+const sharedDraftPatientFields = start => start.evaluate(({ numbers, dates }) => {
+  const raw = sessionStorage.getItem('sharedUserData');
+  if (raw == null) return [];
+  let root;
+  try { root = JSON.parse(raw); } catch (_) { return ['sharedUserData: niepoprawny JSON']; }
+  const found = [];
+  const walk = (value, path) => {
+    if (!value || typeof value !== 'object') return;
+    for (const [key, item] of Object.entries(value)) {
+      const where = path + '.' + key;
+      if (Object.hasOwn(numbers, key) && item !== '' && item != null && Number(item) === numbers[key]) found.push(where);
+      else if (typeof item === 'string' && dates.some(date => item.includes(date))) found.push(where);
+      else if (key === 'pubertyAssessment' && item && typeof item === 'object'
+        && Object.values(item.observations || {}).some(observation => observation != null)) found.push(where);
+      walk(item, where);
+    }
+  };
+  walk(root, 'sharedUserData');
+  return found;
+}, { numbers: { height: PATIENT.user.height, weight: PATIENT.user.weight, age: PATIENT.user.age, ageMonths: PATIENT.user.ageMonths },
+  dates: [PATIENT.user.dobISO, '10.11.2014', PATIENT.user.measuredAtISO, '10.05.2026'] });
+
 // Po zalogowaniu: pusty formularz, brak oceny pokwitania i wczytanego pacjenta, pamięć karty bez danych pacjentki.
 export async function expectNoPatientAfterSignIn(page, patientId) {
   // Zaraz po zalogowaniu, przed odnowieniem planu: bez potwierdzonego planu PRO Start nie zapisuje szkicu,
@@ -223,6 +248,9 @@ export async function expectNoPatientAfterSignIn(page, patientId) {
   // formularza żadnego innego klucza stanu roboczego.
   await start.waitForFunction(startAutosaveSettled);
   expect(await startFormPatient(start)).toEqual({ fields: ['', '', '', ''], carrier: false, id: null });
+  // Zwolniony z wymogu braku klucza szkic formularza sprawdzamy w treści: wzrost, masa, wiek,
+  // data urodzenia, data pomiaru i ocena pokwitania pacjentki nie mogą w nim zostać.
+  expect(await sharedDraftPatientFields(start), 'szkic sharedUserData bez danych fikcyjnej pacjentki').toEqual([]);
   const settled = await tabState(page, patientId);
   expect({ keys: settled.keys.filter(key => key !== 'sharedUserData'), withPatient: settled.withPatient })
     .toEqual({ keys: [], withPatient: [] });

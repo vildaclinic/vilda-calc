@@ -101,6 +101,9 @@ const staleInput = (frame, values) => frame.evaluate(fields => {
 test('po odmowie zapisu podczas zmiany A → B i F5 formularz B nie przejmuje szkicu A', async ({ page }) => {
   const { start, ids, before, records, menu, preserved, weight } = await reloadAfterInterruptedSwitch(page);
   await staleInput(start, { weight: '57' });
+  // Karta B jest tu w trybie przeglądania, więc sama odmowa zapisu nie wskazuje przyczyny.
+  // Wiążemy ją z niezgodnym szkicem A, jak w teście Dokumentów.
+  expect(await start.evaluate(() => window.VildaDataImportExport.getSaveReadiness().reason)).toBe('main-session-owner-conflict');
   await expect(menu.locator('#saveDataBtnSidebar')).toBeDisabled();
   const receipt = await start.evaluate(() => window.VildaDataImportExport.saveUserDataWithReceipt());
   expect(receipt.saved).toBe(false);
@@ -226,9 +229,6 @@ for (const interruption of ['odmowa zapisu', 'stara kopia', 'wznowiony zapis']) 
     const start = await shellFrame(page);
     await start.waitForFunction(() => window.VildaVault.isUnlocked() && window.VildaAuthUI?.isBootReady());
     const recovered = interruption === 'wznowiony zapis';
-    // A stale edit cannot take the independent calculator's generic save
-    // path while PRO starts, nor the office save after it becomes available.
-    if (!recovered) expect((await start.evaluate(() => window.VildaDataImportExport.saveUserDataWithReceipt())).saved).toBe(false);
     // Od #1362 szkic konta PRO jest odtwarzany dopiero po potwierdzeniu planu
     // w nowym dokumencie (P-PRO-HISTORY), więc plan potwierdzamy przed odczytem stanu.
     await useSavedFixturePlan(page, start);
@@ -240,6 +240,11 @@ for (const interruption of ['odmowa zapisu', 'stara kopia', 'wznowiony zapis']) 
     await expect(start.locator('#weight')).toHaveValue(recovered ? '54' : '46');
     expect(await records(start)).toEqual(updated);
     if (!recovered) {
+      // Stary szkic (waga 46) jest już w formularzu, w trybie przeglądania z wymogiem
+      // najnowszej wersji. Stara edycja nie przejdzie ogólną ścieżką zapisu samodzielnego
+      // kalkulatora ani, po zmianie pola, zapisem Gabinetu.
+      expect((await start.evaluate(() => window.VildaDataImportExport.saveUserDataWithReceipt())).saved).toBe(false);
+      expect(await records(start)).toEqual(updated);
       await start.evaluate(() => {
         const height = document.getElementById('height');
         height.value = '162';

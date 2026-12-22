@@ -129,16 +129,6 @@ async function odpowiedzStraznikowi(ctx, gdzie) {
   await ctx.waitForSelector(STRAZNIK, { state: 'detached', timeout: 10000 }).catch(() => {});
 }
 
-/* Gabinet: przed otwarciem innej karty pyta strażnik otwartej wizyty X (P-WIZYTA-ZMIANA-PACJENTA). Lekarz, który
-   niczego nie zmieniał, zamyka szkic albo kończy wizytę bez zapisu. Inne pytanie obsługuje odpowiedzStraznikowi. */
-async function odpowiedzStraznikowiWizyty(ctx, gdzie) {
-  const wizyta = ctx.getByRole('dialog', { name: 'Najpierw zakończ otwartą wizytę', exact: true });
-  if (!await wizyta.isVisible()) return odpowiedzStraznikowi(ctx, gdzie);
-  test.info().annotations.push({ type: 'strażnik otwartej wizyty', description: gdzie });
-  await wizyta.getByRole('button', { name: /^(Zamknij szkic i przejdź|Zakończ wizytę i przejdź)$/ }).click();
-  await ctx.waitForSelector(STRAZNIK, { state: 'detached', timeout: 10000 }).catch(() => {});
-}
-
 /* Lista pacjentów → karta → „Wczytaj tego pacjenta” → wybór wizyty (tak jak lekarz). */
 async function wczytajZListy(page, ctx, nazwa, wybor) {
   await page.locator('#patientsListBtnSidebar').click();
@@ -441,9 +431,9 @@ test.describe('panel powłoki z innym pacjentem', () => {
       const natywne = [];
       page.on('dialog', (d) => { natywne.push(d.message()); d.dismiss().catch(() => {}); });
       const start = await powlokaZKontem(page);
-      // Gabinet wymaga PRO. Od #1362 zmiana planu w otwartym dokumencie blokuje szkic wzrastania
-      // („growth-plan-changed”, P-PRO-HISTORY), więc dawna podmiana bramki PRO po wczytaniu X w Free zatrzymywała
-      // Start. Plan PRO obowiązuje od początku, jak w teście „kierunek odwrotny”, a X lekarz otwiera z Bazy pacjentów.
+      // Gabinet wymaga PRO. Unikamy zmiany planu w otwartym dokumencie (dawna podmiana bramki PRO po wczytaniu X
+      // w Free); jej skutek („growth-plan-changed” od #1362) czeka na decyzję właściciela. Plan PRO obowiązuje więc
+      // od początku, jak w teście „kierunek odwrotny”, a X lekarz otwiera z Bazy pacjentów.
       await renewFictionalPlan(page);
       await useSavedFixturePlan(start);
       const ids = await zalozPacjentow(start, wariant);
@@ -465,15 +455,17 @@ test.describe('panel powłoki z innym pacjentem', () => {
       // dokumencie i zanim cokolwiek się wczyta (formularz X nie przepada bez decyzji lekarza).
       const { historia } = await kliknijSkokGH(page);
       await expect(page.locator('iframe.app-pane[title="Start"]'), 'skok prowadzi do Gabinetu (Start)').toBeVisible({ timeout: 20000 });
-      await expect.poll(async () => await start.locator(STRAZNIK).isVisible()
-        || await start.evaluate((y) => sessionStorage.getItem('vildaCurrentPatientId') === y, ids.y), { timeout: 30000 }).toBe(true);
-      if (await start.locator(STRAZNIK).isVisible()) {
-        expect(await kartaPrzegladarki(page), 'przed odpowiedzią strażnikowi nic się nie wczytuje').toMatchObject({ pacjent: ids.x, zamiary: [] });
-        expect(await znacznik(start), 'strażnik pyta w tym samym dokumencie Startu').toBe('start-x');
-        expect(await start.evaluate(() => [document.getElementById('lastName').value, window._vildaCurrentPatientId]),
-          'formularz X nietknięty do decyzji').toEqual(['Fikcyjny', ids.x]);
-        await odpowiedzStraznikowiWizyty(start, 'skok GH do Karty Y w Gabinecie');
-      }
+      // PRO: otwarta wizyta X w Gabinecie. Przed otwarciem Karty Y pyta strażnik otwartej wizyty
+      // (P-WIZYTA-ZMIANA-PACJENTA), a nie okno niezapisanych zmian — lekarz niczego nie zmieniał. Wariant jest znany:
+      // pusty szkic nowej wizyty X zamyka „Zamknij szkic i przejdź”, edycję zapisanej wizyty — „Zakończ wizytę i przejdź”.
+      const wizyta = start.getByRole('dialog', { name: 'Najpierw zakończ otwartą wizytę', exact: true });
+      await expect(wizyta, 'strażnik otwartej wizyty X, bez „Niezapisanych zmian”').toBeVisible({ timeout: 30000 });
+      expect(await kartaPrzegladarki(page), 'przed odpowiedzią strażnikowi nic się nie wczytuje').toMatchObject({ pacjent: ids.x, zamiary: [] });
+      expect(await znacznik(start), 'strażnik pyta w tym samym dokumencie Startu').toBe('start-x');
+      expect(await start.evaluate(() => [document.getElementById('lastName').value, window._vildaCurrentPatientId]),
+        'formularz X nietknięty do decyzji').toEqual(['Fikcyjny', ids.x]);
+      await wizyta.getByRole('button', { name: wybor === 'new' ? 'Zamknij szkic i przejdź' : 'Zakończ wizytę i przejdź', exact: true }).click();
+      await expect(wizyta).toBeHidden({ timeout: 10000 });
       const karta = await oczekujKartyWGabinecie(start, ids.y);
       await expect(page.locator('iframe.app-pane[title="DocPro"]'), '5a: skok nie otwiera DocPro').toHaveCount(0);
       expect(await kartaPrzegladarki(page), '5a: Karta Y bez zamiaru skoku').toEqual({ pacjent: ids.y, zamiary: [], hash: '#/start' });

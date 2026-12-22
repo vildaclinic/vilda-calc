@@ -150,6 +150,19 @@ test('zablokowane pole tożsamości nie otwiera podpowiedzi pacjenta; wolne pole
   await page.keyboard.press('Escape');
   await expect(lista(page)).toBeHidden();
 
+  // To samo pole, które wyżej było zablokowane: na koncie Free kopią nazwy jest #basicGrowthName
+  // w karcie „Obliczenia wzrostowe”. Wolne ma podpowiadać zapisaną pacjentkę; bez tej kontroli
+  // zero otwarć przy zablokowanym polu nie odróżnia blokady od braku podpowiedzi w tym polu.
+  // Nazwa może być już zsynchronizowana z kartą zaawansowaną, więc wpisujemy ją od nowa (fill).
+  await odslonKarteObliczen(page);
+  expect((await stan(page)).basicGrowthNameRo, 'po wyczyszczeniu nazwa w karcie wzrastania jest wolna').toBe(false);
+  await page.locator('#basicGrowthName').click();
+  await page.locator('#basicGrowthName').fill('Fik');
+  await expect(lista(page), 'wolne pole nazwy w karcie „Obliczenia wzrostowe” podpowiada zapisaną pacjentkę').toBeVisible({ timeout: 5000 });
+  await expect(lista(page).locator('.vilda-ac-row').first()).toContainText('Fikcyjna Ewa');
+  await page.keyboard.press('Escape');
+  await expect(lista(page)).toBeHidden();
+
   // Nazwa z karty synchronizuje się z Nazwiskiem, więc pole główne wypełniamy od nowa (fill = zaufany input).
   await page.locator('#lastName').click();
   await page.locator('#lastName').fill('Fik');

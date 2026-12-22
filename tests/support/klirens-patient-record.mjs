@@ -354,13 +354,17 @@ export async function odrzucObliczenieKlirensu(scope) {
   await expect(dialog).toHaveCount(0);
 }
 
-// Kliknięcie „Wyczyść” przed gotową decyzją stanu zapisu przejmuje okno ratunkowe
-// „Otworzyć czysty Start?” (vilda_clear_recovery.js). Klikamy dopiero przy gotowej
-// decyzji dokumentu z przyciskiem, jak lekarz po zakończonym przygotowaniu formularza.
+// Przed gotową decyzją stanu zapisu vilda_clear_recovery.js przechwytuje „Wyczyść”
+// i otwiera okno ratunkowe „Otworzyć czysty Start?”. Te testy dotyczą obliczeń Klirensu,
+// więc klikają dopiero przy gotowej decyzji dokumentu z przyciskiem. Szybkie „Wyczyść”
+// zaraz po wyborze pacjenta (przed gotową decyzją) czeka na rozstrzygnięcie i tu go
+// omijamy. Limit 10 s: zmierzone okno niegotowości po wyborze pacjenta jest krótkie
+// (ułamek sekundy), więc długie czekanie ma być czerwone, a nie zakryte.
 export async function wyczyscIOdrzucObliczenieKlirensu(scope) {
   const button = scope.locator('#clearBtn');
   await ustawNaMiejscu(button);
-  await scope.waitForFunction(() => window.VildaSaveStatusIndicator?.getCurrentDecision?.().ready === true);
+  await scope.waitForFunction(() => window.VildaSaveStatusIndicator?.getCurrentDecision?.().ready === true,
+    null, { timeout: 10_000 });
   await button.click();
   await odrzucObliczenieKlirensu(scope);
 }
