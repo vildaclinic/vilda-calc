@@ -76,12 +76,12 @@ async function finish(frame, id) {
 }
 
 // Tabela „Szacowanego spożycia energii” jest w zwiniętej karcie Analizy; wiersz wybiera wiek w latach.
-const intakeRow = (frame, years, action, value) => frame.evaluate(([age, name, height]) => {
+const intakeRow = (frame, years, action, value) => frame.evaluate(([age, name, number]) => {
   const row = [...document.querySelectorAll('#intakeMeasurements .measure-row-intake')]
     .find(node => node.dataset.locked !== 'true' && node.querySelector('.intake-ageY').value === age);
   if (name === 'remove') return row.querySelector('.remove-intake-row').click();
-  const field = row.querySelector('.intake-ht');
-  field.value = height;
+  const field = row.querySelector(name === 'weight' ? '.intake-wt' : '.intake-ht');
+  field.value = number;
   for (const type of ['input', 'change']) field.dispatchEvent(new Event(type, { bubbles: true }));
 }, [String(years), action, String(value ?? '')]);
 const intakeHeights = frame => frame.evaluate(() => [...document.querySelectorAll('#intakeMeasurements .measure-row-intake')]
@@ -169,6 +169,40 @@ test('usunięcie i poprawka pomiaru w „Spożyciu” obejmują zapisany pomiar 
   const [visit] = await saved(frame, id);
   const corrected = CHILDHOOD.slice(1).map(row => row[0] === 120 ? [120, 142, ...row.slice(2)] : row);
   expect(visit).toEqual({ weight: 58, growth: corrected, intake: corrected.map(row => row.slice(0, 3)) });
+});
+
+// Historia „Spożycia” pomija wiersz bez masy, więc jego usunięcie widać tylko w zachowanych pomiarach wizyty.
+test('usunięcie pomiaru, z którego zapisano już pustą masę, jest niezapisaną zmianą także po odświeżeniu', async ({ page }) => {
+  let { frame, id } = await open(page, adult());
+  const state = () => frame.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state);
+  await choosePatient(frame, 'Joanna');
+  await startVisit(frame, 'restore');
+  const before = await frame.evaluate(patientId => window.VildaHomeEncounter.state(patientId).revision, id);
+  await intakeRow(frame, 9, 'weight', '');
+  await settled(frame);
+  await (await visibleChromeMenu(page)).locator('#saveDataBtnSidebar').click();
+  await frame.waitForFunction(([patientId, revision]) => {
+    const visit = window.VildaHomeEncounter.state(patientId);
+    return visit.revision > revision && !visit.busy;
+  }, [id, before], { timeout: 60_000 });
+  await settled(frame);
+  const cleared = CHILDHOOD.map(row => row[0] === 108 ? [108, 135, null, ...row.slice(3)] : row);
+  expect((await saved(frame, id))[0].growth).toEqual(cleared);
+  await expect.poll(state).toBe('saved');
+
+  await intakeRow(frame, 9, 'remove');
+  await settled(frame);
+  await expect.poll(state).toBe('dirty');
+  page.on('dialog', dialog => dialog.accept());
+  await page.reload({ waitUntil: 'load' });
+  frame = await shellFrame(page);
+  await readyForPatient(frame);
+  await showRestoredAnalysis(frame);
+  await settled(frame);
+  await expect.poll(state).toBe('dirty');
+
+  await finish(frame, id);
+  expect((await saved(frame, id))[0].growth).toEqual(CHILDHOOD.filter(row => row[0] !== 108));
 });
 
 test('pierwszy zapis w DocPro i poprawka na Start zachowują pozostałe pomiary', async ({ page }) => {

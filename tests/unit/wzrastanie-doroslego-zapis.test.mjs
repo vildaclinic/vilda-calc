@@ -246,6 +246,41 @@ describe('zapis, F5 i Karta', () => {
     expect([s.isSubmittedFormCurrent(decision.scope), archive.isCurrent(), archive.matches(v.saved)]).toEqual([true, true, true]);
     h.fields.get('weight').value = '63'; expect([s.isSubmittedFormCurrent(decision.scope), archive.isCurrent()]).toEqual([false, false]);
   });
+  describe('zmiana w wierszu z pustym polem, którego historia „Spożycia” nie obejmuje', () => {
+    const ZMIANY = [['„×”', h => { h.intakeDom = h.intakeDom.filter(r => r.uid !== 'm-2'); h.api.forgetVisitGrowthRow('m-2'); }], ['wyczyszczony wzrost', h => clear(h, 'm-2', { height: null })],
+      ['poprawiony wzrost', h => clear(h, 'm-2', { height: 136 })], ['poprawiony wiek', h => clear(h, 'm-2', { ageMonths: 100 })]];
+    // Wizyta zapisana bez masy w wierszu 108 miesięcy; `next` to szkic tej samej wizyty po F5.
+    async function zapisana() {
+      const h = env(), rec = withCopies(h); open(h, rec); clear(h, 'm-2', { weight: null });
+      const v = vault(h); expect(await v.save()).toMatchObject({ saved: true }); h.win.advancedGrowthData = null; h.win.lastLoadedData = clone(v.saved);
+      expect(v.saved.advanced.data.measurements[1]).toMatchObject({ uid: 'm-2', height: 135, weight: null });
+      return { h, v, id: rec.visit.visitId, wizyta: () => h.api.captureVisitArchiveSubmission(PID, rec.visit.visitId) };
+    }
+    for (const [nazwa, rob] of ZMIANY) it(nazwa + ': wizyta nie uchodzi za zapisaną, także po F5; po zapisie znowu jest zapisana', async () => {
+      const { h, v, id, wizyta } = await zapisana(), przed = wizyta(), stary = clone(v.saved), klucz = h.api.keptGrowthKey(stary);
+      expect([przed.isCurrent(), przed.matches(stary), h.api.keptGrowthChanged(h.api.collectUserData(), klucz)]).toEqual([true, true, false]);
+      rob(h); const teraz = h.api.collectUserData();
+      expect([przed.isCurrent(), wizyta().matches(stary), wizyta().sameSubmission(przed), h.api.sameVisitArchiveContent(teraz, stary), h.api.keptGrowthChanged(teraz, klucz)]).toEqual([false, false, false, false, true]);
+      const n = env(); open(n, clone(teraz), { session: true, saved: stary }); n.intakeDom = clone(h.intakeDom);
+      expect([n.api.captureVisitArchiveSubmission(PID, id).matches(stary), n.api.keptGrowthChanged(n.api.collectUserData(), klucz)]).toEqual([false, true]);
+      expect(await v.save()).toMatchObject({ saved: true }); h.win.advancedGrowthData = null; h.win.lastLoadedData = clone(v.saved);
+      expect([wizyta().matches(v.saved), h.api.keptGrowthChanged(h.api.collectUserData(), h.api.keptGrowthKey(v.saved))]).toEqual([true, false]);
+    });
+    it('nie jest zmianą: brak listy przed pierwszym zapisem, lustro GH, wyniki i pola tylko do odczytu, Free i dziecko', () => {
+      const h = env(), rec = withCopies(h); open(h, rec); const klucz = h.api.keptGrowthKey(rec), z = data => ({ ...rec, advanced: { ...rec.advanced, data } });
+      const bezZmian = [null, { measurements: [...clone(HIST).reverse(), { ghSync: true, ghId: 'g1', ageMonths: 150, height: 155, weight: 42 }], growthVelocity: 5 }, { measurements: HIST.map(r => ({ ...r, ageYears: undefined, boneAgeYears: null })) }];
+      for (const data of bezZmian) expect(h.api.keptGrowthChanged(z(data), klucz)).toBe(false);
+      expect([h.api.keptGrowthChanged(z({ measurements: HIST.slice(1) }), null), h.api.keptGrowthChanged(z({ measurements: [] }), undefined)]).toEqual([false, false]);
+      h.win.lastLoadedData = null; expect([h.api.keptGrowthChanged(z({ measurements: [] }), klucz), h.api.keptGrowthChanged(z({ measurements: HIST.slice(1) }), klucz)]).toEqual([true, true]);
+      expect(h.api.keptGrowthKey({ ...rec, user: { ...rec.user, age: 17 } })).toBeNull(); h.mode = 'free'; expect(h.api.keptGrowthKey(rec)).toBeNull();
+    });
+    it('korekta pomiaru w Karcie zmienia zapis i formularz razem, więc nie jest niezapisaną zmianą', () => {
+      const h = env(), rec = withCopies(h); open(h, rec); const klucz = h.api.keptGrowthKey(rec), next = clone(rec); next.advanced.data.measurements[1].height = 136; next.intake.history[1].height = 136;
+      h.win.lastLoadedData = next; h.api.refreshVisitGrowth(next); h.win.intakeHistory = clone(next.intake.history); h.intakeDom = clone(next.intake.history);
+      expect(adv(h).measurements[1].height).toBe(136); expect(h.api.keptGrowthChanged(h.api.collectUserData(), klucz)).toBe(false);
+      edit(h, 'm-1', { weight: 24 }); expect(h.api.keptGrowthChanged(h.api.collectUserData(), klucz)).toBe(true);
+    });
+  });
   it('dziecko: tabela opróżniona przez lekarza przed pierwszym zapisem decyduje także przy drugim (jak dotąd)', async () => {
     const h = env({ age: 12, ageMonths: 0 }), prev = record(h, { user: { sex: 'F', age: 12, ageMonths: 6, height: 155, weight: 42, measuredAtISO: '2026-12-01' } }); open(h, prev, { child: true }); h.win.VildaVisitContext.beginNew({ patientId: PID });
     h.table = []; h.win.advancedGrowthData = { measurements: [], growthVelocity: null };

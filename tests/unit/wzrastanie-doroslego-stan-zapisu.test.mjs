@@ -6,8 +6,8 @@ const clone = v => v == null ? v : JSON.parse(JSON.stringify(v)), PID = 'fikcyjn
 const ROWS = [{ uid: 'm-1', ageMonths: 84, ageYears: 7, height: 123.6, weight: 23.9 }, { uid: 'm-2', ageMonths: 120, ageYears: 10, height: 141, weight: 33, boneAgeYears: 9.5 }];
 const visit = { version: 1, visitId: '4f0c1f7e-1111-4222-8333-444455556666', patientId: PID, clinicalDateISO: '2026-12-22', origin: 'explicit', createdAtISO: '2026-12-22T10:00:00.000Z' };
 const payload = (user, data = { measurements: clone(ROWS), growthVelocity: 4.2, calculationFingerprint: 'dawny' }) => ({ version: 1, name: 'Joanna Fikcyjny', visit, user: { sex: 'F', height: 165, weight: 58, ...user }, advanced: { name: '', data }, intake: { history: null } });
-function karta(record, form, mode = 'pro') {
-  const storage = new Map([['vildaCurrentPatientId', PID]]), listeners = {};
+function karta(record, form, mode = 'pro', { storage = new Map([['vildaCurrentPatientId', PID]]), odczyt = false } = {}) {
+  const listeners = {};
   let session = clone(form);
   const win = { setTimeout, clearTimeout, setInterval, clearInterval, console: { debug() {} }, addEventListener() {},
     document: { readyState: 'complete', getElementById: () => null, addEventListener(t, c) { (listeners[t] ||= []).push(c); } },
@@ -15,9 +15,16 @@ function karta(record, form, mode = 'pro') {
     VildaVault: { isUnlocked: () => true, onPatientSaved() {}, getPatient: async () => null }, VildaGrowthMode: { pro: () => mode === 'pro', free: () => mode === 'free', pending: () => mode === 'pending' },
     VildaDataImportExport: { getApplyLoadedDataSequence: () => 1 }, VildaPersistence: { readMainSession: () => clone(session) },
     collectUserData: () => clone(form), hasMeaningfulMainSessionData: v => Boolean(v?.name), saveMainSessionNow: vi.fn(), lastLoadedData: clone(record) };
+  // Porównanie zachowanych wierszy z prawdziwego modułu formularza; reszta modułu jest atrapą.
+  const dix = { VildaGrowthMode: win.VildaGrowthMode, addEventListener() {}, document: { readyState: 'loading', getElementById: () => null, querySelectorAll: () => [], addEventListener() {} }, get lastLoadedData() { return win.lastLoadedData; } };
+  loadBrowserScript('vilda_data_import_export.js', dix);
+  const { keptGrowthKey, keptGrowthChanged } = dix.VildaDataImportExport;
+  Object.assign(win.VildaDataImportExport, { keptGrowthKey, keptGrowthChanged }, odczyt && { captureCurrentUserDataReadOnly: () => clone(form) });
   loadBrowserScript('vilda_save_status_indicator.js', win);
   const api = win.VildaSaveStatusIndicator, emit = (t, d) => { for (const c of listeners[t] || []) c({ type: t, detail: d }); };
-  return { api, win, storage, loaded() { emit('vilda:patient-loaded', { patientId: PID, applySequence: 1, name: record.name, savedAtISO: '2026-12-22T10:00:00.000Z', snapshotCount: 1 }); vi.advanceTimersByTime(200); return api.getState(); },
+  return { api, win, storage, zapis(stored) {
+    win.VildaDataImportExport.getCommittedSaveWitness = () => ({ patientId: PID, sourcePatientId: PID, snapshotId: 's-2', applySequence: 1, payload: clone(stored) });
+    emit('vilda:patient-loaded', { source: 'save', patientId: PID, snapshotId: 's-2', applySequence: 1, name: record.name, savedAtISO: '2026-12-22T11:00:00.000Z', snapshotCount: 1 }); vi.advanceTimersByTime(400); return api.getState(); }, f5() { emit('vilda:main-session-restored'); vi.advanceTimersByTime(400); return api.getState(); }, loaded() { emit('vilda:patient-loaded', { patientId: PID, applySequence: 1, name: record.name, savedAtISO: '2026-12-22T10:00:00.000Z', snapshotCount: 1 }); vi.advanceTimersByTime(200); return api.getState(); },
     set(next) { form = clone(next); session = clone(next); api.notifyExternalChange(); vi.advanceTimersByTime(400); return api.getState(); } };
 }
 beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-12-22T12:00:00Z')); });
@@ -50,5 +57,29 @@ describe('znacznik u dorosłego', () => {
   it('plan nieustalony i Free: po wczytaniu „zapisane”', () => {
     const p = karta(payload(A18), payload(A18, rows), 'pending'); expect(p.loaded()).toBe('saved');
     const f = karta(payload(A18), payload(A18, null), 'free'); expect(f.loaded()).toBe('saved');
+  });
+});
+it('zapis tej wizyty w innym panelu ustala nowy punkt odniesienia także dla zachowanych wierszy', () => {
+  const stan = list => payload(A18, { measurements: clone(list) }), k = karta(stan(ROWS), stan(ROWS), 'pro', { odczyt: true }); expect(k.loaded()).toBe('saved');
+  expect(k.set(stan([ROWS[1]]))).toBe('dirty'); expect(k.zapis(stan([ROWS[1]]))).toBe('saved'); expect(k.set(stan([]))).toBe('dirty');
+});
+// Historia „Spożycia” pomija wiersz z pustym polem. Zmianę w nim widać tylko w zachowanych wierszach wizyty.
+describe('zmiana w wierszu bez masy', () => {
+  const BEZ = [{ ...ROWS[0], weight: null }, ROWS[1]], stan = list => payload(A18, { measurements: clone(list) });
+  for (const [nazwa, odczyt] of [['z zapisanej sesji', false], ['z żywego formularza', true]]) describe('odczyt ' + nazwa, () => {
+    it('usunięcie i poprawka są niezapisaną zmianą, cofnięcie ją zdejmuje; po F5 zmiana nadal jest niezapisana', () => {
+      const k = karta(stan(BEZ), stan(BEZ), 'pro', { odczyt }); expect(k.loaded()).toBe('saved');
+      for (const list of [[ROWS[1]], [], [{ ...BEZ[0], height: 124 }, ROWS[1]], [{ ...BEZ[0], ageMonths: 86 }, ROWS[1]]]) {
+        expect(k.set(stan(list))).toBe('dirty'); expect(k.set(stan(BEZ))).toBe('saved');
+      }
+      expect(k.set(stan([ROWS[1]]))).toBe('dirty');
+      const n = karta(stan(BEZ), stan([ROWS[1]]), 'pro', { odczyt, storage: k.storage }); expect(n.f5()).toBe('dirty'); expect(n.set(stan(BEZ))).toBe('saved');
+    });
+    it('korekta w Karcie zmienia wizytę i formularz razem; punkt odniesienia ze starszej wersji nie zna wierszy', () => {
+      const k = karta(stan(BEZ), stan(BEZ), 'pro', { odczyt }); expect(k.loaded()).toBe('saved');
+      const po = stan([{ ...BEZ[0], height: 125 }, ROWS[1]]); k.win.lastLoadedData = clone(po); expect(k.set(po)).toBe('saved'); expect(k.set(stan([ROWS[1]]))).toBe('dirty');
+      const { growth, ...stary } = JSON.parse(k.storage.get('vilda-save-ref-v1')); expect(growth).toContain('m-2'); k.storage.set('vilda-save-ref-v1', JSON.stringify(stary));
+      const n = karta(stan(BEZ), stan([ROWS[1]]), 'pro', { odczyt, storage: k.storage }); expect(n.f5()).toBe('saved');
+    });
   });
 });

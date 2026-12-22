@@ -57720,7 +57720,8 @@ powiązanie z punktem GH, wiek kostny i komentarz.
 - Brak pomiaru w „Spożyciu” nie dowodzi, że usunął go lekarz. Listę opróżnia też
   sama aplikacja. Usunięcie to „×”.
 - Zachowane pomiary nie są „Niezapisanymi zmianami” i nie wstrzymują zakończenia
-  wizyty.
+  wizyty. Zmianą jest dopiero „×” albo poprawka lekarza, także w wierszu z pustym
+  wzrostem lub masą, którego historia „Spożycia” nie obejmuje.
 - Granica 18 lat. Gdy wiek w otwartej wizycie dochodzi do 18 lat, zostają pomiary
   z tabeli „Wzrastanie” razem z niezapisanymi poprawkami. Gdy wiek spada poniżej
   18 lat, zapis łączy zachowane pomiary z wpisanymi w tabeli. Tabela pokazuje je
@@ -57771,6 +57772,7 @@ Zapisana wizyta ma pomiary: 7 l. 0 mies., 123,6 cm, 23,9 kg; 9 l. 0 mies., 135 c
 | nowa wizyta, „Zapisz”, potem „Zakończ wizytę” | cztery pomiary po obu zapisach |
 | „×” przy 7 l. 0 mies. w „Spożyciu”, odświeżenie strony, „Zakończ wizytę” | trzy pomiary |
 | „Edytuj wizytę”, 10 l. 0 mies. w „Spożyciu”: 141 → 142 cm | zachowany pomiar ma 142 cm, wiek kostny 9,5 i komentarz |
+| zapisane 9 l. 0 mies., 135 cm bez masy; „×” przy tym wierszu | „Niezapisane zmiany”, po „Zakończ wizytę” trzy pomiary |
 | wiek 17 l. 11 mies. → 18 l. 0 mies., zapis, potem znów 17 l. 11 mies. i zapis | cztery pomiary po obu zapisach |
 | zapisane 141 cm we „Wzrastaniu” i 142 cm w „Spożyciu”, korekta masy albo nowa wizyta | zapis bez odmowy, obie wartości bez zmian |
 | nowa wizyta, 10 l. 0 mies. w „Spożyciu”: 141 → 142 cm przed pierwszym zapisem | zapis wstrzymany, nic nie zapisano |
