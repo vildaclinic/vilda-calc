@@ -11540,6 +11540,15 @@ blokada i ukrycie ramki unieważniają go wraz z podglądem. Ochrona obejmuje
 także odczyt rozpoczęty przed edycją i zakończony w jej trakcie. Zachowanie
 siatki przy zapisie tej samej wizyty nadal podlega `P-ZAPIS-SIATKA`.
 
+**Miejsce siatki a edycja (2026-12-22).** Zmiana miejsca siatki (osobny podgląd
+albo zakładka) nie zatwierdza pola w trakcie edycji. Niedokończona liczba tej
+samej wizyty czeka na opuszczenie pola lub Enter. Wcześniej pierwsza wpisana
+cyfra mogła przenieść siatkę do zakładki i przez to zatwierdzić niepełną liczbę.
+Wybór zakładki „Siatka centylowa” kończy edycję wzrostu lub masy tak samo jak
+opuszczenie pola. Na iPhonie samo stuknięcie przycisku nie opuszcza pola.
+Testy: `tests/unit/centile-live-data.test.mjs`, `tests/unit/summary-tabs.test.mjs`
+i `tests/e2e/home-gabinet-podsumowanie-porownanie.spec.mjs`.
+
 **Wpływ kliniczny: brak zmiany obliczeń i danych.** Zmienia się moment
 prezentacji bieżącego punktu. Kalkulator nadal otrzymuje normalne zdarzenia
 formularza; kolektor, zapis, synchronizacja, normy i eksport pozostają
@@ -46864,7 +46873,7 @@ zmian. Dorosły: ocena z masy (Saxenda, Mysimba) albo kliniczna — z ostatniego
 **Wdrożenie.** Od razu przy wydaniu. **Cofnięcie** = rewert PR: notatki dziennika zostają w sejfie jako zwykłe notatki
 kategorii `leczenie-otylosci` (widoczne w Notatkach), punkty w migawce — jak przed zmianą.
 
-## Leczenie otyłości — dziennik porządkuje się sam: lustra, powtórki, dwie wersje (P-OTYLOSC-PORZADEK, SW 1.1.848, `vilda_cykle_leczenia.js` 19, `vilda_auth_ui.js` 627, `vilda_auth_ui.css` 106, `obesity_therapy_monitor.js` 36, `vilda_postepy_doroslego.js` 9, 2026-12-22)
+## Leczenie otyłości — dziennik porządkuje się sam: lustra, powtórki, dwie wersje (P-OTYLOSC-PORZADEK, SW 1.1.849, `vilda_cykle_leczenia.js` 19, `vilda_auth_ui.js` 627, `vilda_auth_ui.css` 106, `obesity_therapy_monitor.js` 36, `vilda_postepy_doroslego.js` 9, 2026-12-22)
 
 **Decyzja właściciela (2026-12-22).** Zamiast raportu stanu danych: „tak, zrób to
 automatycznie, bez raportu” — bez pytań do użytkownika, z wyjątkiem prawdziwych konfliktów pokazanych w Karcie. To pierwszy
@@ -48681,6 +48690,56 @@ Dawny zapis może zawierać pomiary i techniczną datę zapisania danych, bez po
 **Naprawa.** Gdy w dokumencie jest karta `#vhomeVisitComparison` (Gabinet otwarty na koncie z dostępem PRO), Podsumowanie nie oddaje wierszy dawnej karcie, a zakładki nie rezerwują dla niej miejsca. Klasyczny kalkulator (gość, konto bez PRO) i DocPro działają jak dotąd według P-OSTATNI-2a.
 
 **Testy.** `tests/e2e/home-gabinet-podsumowanie-porownanie.spec.mjs`: nowa wizyta z pomiarami przy 1440 i 390 px, przełączanie zakładek oraz F5 w trakcie nowej wizyty. `tests/unit/summary-tabs.test.mjs`: brak rezerwacji w Gabinecie. Bez poprawki oba testy E2E kończą się błędem, bo karta Podsumowania jest ukryta.
+
+**Pusta nowa wizyta (decyzja właściciela 2026-12-21).** Nowa wizyta zapisanego pacjenta w Gabinecie ma zakładki
+Podsumowanie i Siatka centylowa zawsze, gdy siatka tej wizyty jest dostępna, także przed wpisaniem pierwszego pomiaru.
+Wpisanie lub usunięcie pomiaru nie zmienia wybranej zakładki. Krótkie ponowne sprawdzanie tej samej wizyty i błąd
+odczytu nie zabierają zakładek. Zakładek nie ma przed pierwszym pomiarem u dorosłego, przy niedostępnej siatce,
+po blokadzie, po wyczyszczeniu ani przy wyłączonych wynikach lekarza (także po wygaśnięciu PRO). Gdy karta
+„Podsumowanie wyników” jest wyłączona w Ustawieniach, siatka pustej wizyty zostaje w osobnym podglądzie.
+Bez podanej płci karta z siatką jest ukryta i widać prośbę o wybór płci. **Zmiana kliniczna: NIE.**
+
+Dopóki Podsumowanie nie ma żadnego wyniku, pokazuje jedno zdanie (brzmienie przyjął właściciel, 2026-12-21
+i 2026-12-22):
+
+| Wpisano | Zdanie |
+| --- | --- |
+| nic albo tylko ciśnienie lub wiek kostny | „Wpisz pomiary z wizyty, aby zobaczyć podsumowanie.” |
+| tylko masę | „Wpisz także wzrost, aby zobaczyć podsumowanie.” |
+| tylko wzrost | „Wpisz także masę, aby zobaczyć podsumowanie.” |
+
+Zdanie nie stoi obok wyników ani zamiast nich. Nie ma go więc po wpisaniu samego obwodu głowy lub klatki piersiowej,
+bo te pomiary mają własny wiersz. Nie ma go też po wpisaniu samego wzrostu dziecka z wcześniejszym pomiarem, bo powstaje
+tempo wzrastania, a przy znanym wzroście rodziców także hSDS − mpSDS. Wiersze masy i wzrostu powstają dopiero z kompletu
+obu pomiarów.
+
+**Zapisana wizyta bez pomiarów działa jak dotąd (decyzja właściciela 2026-12-22):** zakładki pojawiają się dopiero
+z pierwszym wynikiem. Tak samo wygląda wizyta zakończona bez pomiarów, bo jest już zapisana i tylko do odczytu. Zakładki
+i zdanie znikają od razu po „Zakończ wizytę” i nie wracają po „Edytuj wizytę”. Siatka właśnie zakończonej wizyty stoi na
+komputerze w osobnym podglądzie, a na telefonie jej nie widać, tak jak przed tą zmianą. Wizyta zakończona z wynikami
+zachowuje zakładki.
+
+**Uwaga dla dzieci młodszych niż 2 lata** powstaje przy komplecie pomiarów i tylko z nim jest widoczna. Bez niego jej
+tekst zostawał z poprzedniego przeliczenia, więc pusta wizyta starszego dziecka pokazałaby uwagę po niemowlęciu albo
+po dawnej wizycie tego samego dziecka. Czyści ją teraz `vildaUpdatePrepZerujPochodneBmi()`, razem z wartościami
+z P-COLE-RESET i P-CENTYLE-RESET: przy niekompletnym pomiarze, wartości spoza zakresu, „Wyczyść” i wczytaniu
+innej osoby.
+
+W klasycznym formularzu i w DocPro zasady zakładek się nie zmieniły.
+
+Zakładki zależały dotąd od tego, czy Podsumowanie ma choć jeden wiersz wyniku. Po usunięciu wiersza tempa z wizyty bez
+pomiaru (P-TEMPO-DATY) pusta wizyta nie miała żadnego, więc karta znikała, a na telefonie razem z nią siatka.
+
+Testy pustej wizyty:
+- `tests/e2e/home-gabinet-podsumowanie-porownanie.spec.mjs`, przy 1440 i 390 px: zdanie i historia na siatce, wpis
+  i usunięcie wzrostu przy otwartej siatce, wybór siatki w trakcie wpisu, samo ciśnienie, sama masa i sam wzrost,
+  zmiana pacjenta, F5, blokada, brak płci, wygaśnięcie PRO w otwartej wizycie i po przejściu do kalkulatora
+  podstawowego, uwaga dla dzieci młodszych niż 2 lata. Na telefonie także przewinięcie po powrocie z innego panelu
+  oraz podczas wpisywania wzrostu i masy. Wpisywanie wieku nie jest tu sprawdzane: ekran przeskakuje wtedy tak samo
+  bez tych zakładek.
+- `tests/e2e/home-gabinet-overview.spec.mjs`: wizyta zakończona bez pomiarów.
+- `tests/unit/summary-tabs.test.mjs`: stany karty i zakładek, w tym zapisana i zakończona wizyta bez pomiarów.
+- `tests/unit/uwaga-do-2-lat.test.mjs`: kiedy znika uwaga dla dzieci młodszych niż 2 lata.
 
 ### P-GABINET-OTWARCIE-KARTY — szybsze otwarcie karty pacjenta z Gabinetu (SW 1.1.683, `vilda_home_encounter.js` 18, `vilda_dob_age.js` 16, `vilda_summary_layout.js` 4, 2026-12-03, zgłoszenie właściciela)
 
