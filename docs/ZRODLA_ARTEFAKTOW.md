@@ -6605,12 +6605,16 @@ W dwóch pozostałych plikach zmiana jest wprost w artefakcie, bez ponownej mini
 
 | Kotwica | Było | Jest | Dlaczego |
 |---|---|---|---|
-| czytelna funkcja `Ob_dzk(stan, Ob_m, it)` | werdykt czekał, gdy wersja pokazana na liście miała datę w oknie oceny | czytelny blok `Ob_dzCzeka` (które niepewne wpisy wstrzymują ocenę), `Ob_dzRoznice` (czym wersje się różnią), `Ob_dzk` (pole oceny), `Ob_dzOcena` (od czego zależy ocena; liczą to funkcje panelu `Ob_cy`, `K.getCriterion`, `K.punktOceny`, `K.evaluate`, bez własnych progów) i `Ob_dzTenCykl` (ten sam cykl na liście z inną wersją) | Konflikt poza oknem (np. dwie wersje Włączenia) i wersja, której nie ma na urządzeniu, zmieniały ocenę bez słowa. |
+| czytelna funkcja `Ob_dzk(stan, Ob_m, it)` | werdykt czekał, gdy wersja pokazana na liście miała datę w oknie oceny | czytelny blok `Ob_dzCzeka` (które niepewne wpisy wstrzymują ocenę), `Ob_dzk` (pole oceny; czym wersje się różnią, mówi `VildaDziennikOtylosci.roznice`), `Ob_dzPoliczy` i `Ob_dzPoWpisie` (kiedy wolno obiecać „ocena policzy się sama”: w polu oceny i w dopisku przy wpisie), `Ob_dzKryterium` (kryterium ChPL cyklu, jak w panelu), `Ob_dzOcena` (od czego zależy ocena; liczą to funkcje panelu `Ob_cy`, `K.getCriterion`, `K.punktOceny`, `K.evaluate`, bez własnych progów) i `Ob_dzTenCykl` (ten sam cykl na liście z inną wersją) | Konflikt poza oknem (np. dwie wersje Włączenia) i wersja, której nie ma na urządzeniu, zmieniały ocenę bez słowa. |
 | ten sam blok | — | `Ob_dzCykl(stan, cykl)` | Brak Włączenia albo „zapis do uporządkowania” bywa tylko skutkiem niepewnej wersji. Zamiast rady „dodaj Włączenie” jest wtedy zdanie o wersji. |
 | `Ob_dz(…)`, kafelek | `Cl(punkty, wy.podsumowanie)` | `Cl(punkty, wy.podsumowanie, stan)` | Nagłówek karty leczenia zna stan dziennika. |
+| `Ob_dz(…)`, wywołanie `Ui.sekcja({…})` | — | opcja `ocenaPoWpisie:function(x){return Ob_dzPoWpisie(stan,x);}` | Dopisek o brakującej wersji (K1) obiecuje ocenę tylko wtedy, gdy to prawda; rozstrzyga Karta, bo zna kryteria. |
+| czytelna funkcja `Ko_karta` | pod nagłówkiem `sek.komunikat` | `sek.pasek` pod nagłówkiem, za komunikatem | Zdanie o dwóch wersjach z „Wybierz wersję” (K1) stoi nad przełącznikiem, więc widać je w każdym widoku. |
 | `Cl(t,Kl_wy)` | `text:Ob_n(…)`, `text:Ob_bn(Ob_k)`, `Ob_u=Ob_k.bad&&Ob_k.bad.length?…` | trzeci argument `Ob_dzs`; `Ob_dc=typeof Ob_dzCykl=="function"?Ob_dzCykl(Ob_dzs,Ob_k):null`; `text:Ob_dc\|\|Ob_n(…)`, `text:Ob_dc\|\|Ob_bn(Ob_k)`; druga uwaga nie dochodzi, gdy pierwsza mówi już o wersji | jw. |
 | `Ml(…)`, wskazówka przy jednym punkcie bez Włączenia | `"Jeden punkt terapii bez…"` | `Ob_dzCykl(Ob_dzs,Ob_m)\|\|"Jeden punkt terapii bez…"` | jw. |
 | `Ml(…)`, wstrzymanie i zakończony cykl | `Ob_dzs&&typeof Ob_dzk=="function"&&(gt=Ob_dzk(Ob_dzs,Ob_m,it)\|\|gt)`, potem tytuł i opis „Cykl zakończony …” | `var Ob_cz=…Ob_dzk(Ob_dzs,Ob_m,it):null;gt=Ob_cz\|\|gt`; przy `Ob_cz` zostaje jego tytuł, a zdanie `Ob_kz` („Cykl zakończony … — ocena na dzień Zakończenia, bez zaleceń na dziś.”) stoi na końcu opisu | Po Zakończeniu wstrzymanie znikało pod tytułem „Cykl zakończony przed oknem oceny”. |
+| `Ml(…)`, to samo miejsce, za `gt=Ob_cz\|\|gt;` | — | `if(Ob_cz)ot=ot.filter(function(x){return x!==Kl_red&&x!==Ko_prog});` | Gdy ocena czeka, nie ma „Redukcji do oceny” (kafelka, wartości na pasku leczenia i „ocena: …” w „Przeglądzie”) ani progu ChPL (kafelka i „próg ChPL …” w „Przeglądzie”). |
+| `Ml(…)`, obiekt dla „Przeglądu” | `opis:gt.desc\|\|""` | `opis:Ob_cz&&Ob_cz.linia!=null?Ob_cz.linia:gt.desc\|\|""` | Przy dwóch wersjach linia oceny ma sam tytuł (`linia:""`), bo powód stoi na pasku. |
 
 **`obesity_therapy_monitor.js`** — czytelny blok dziennika przed kodem minifikowanym (`Dz…`):
 
@@ -6645,15 +6649,19 @@ Miejsca w części minifikowanej:
 
 **`vilda_cykle_leczenia.js`, `VildaDziennikOtylosciUI`.** Okno „Wybierz wersję” pokazuje też „Rodzaj” i „Lek”, a wersję bez nazwy
 urządzenia podpisuje „Zapis wizyty” albo „Dawna wizyta”. Wpis z dwiema wersjami albo z brakującą jest na liście „Wpisy leczenia”
-zawsze, także poza pięcioma ostatnimi. Nowe w API modułu dziennika: `wskazanyWpis`, `zInnaWersja`, `nowyId` (numer nowego wpisu),
+zawsze, także poza pięcioma ostatnimi. Ekrany K1–K3 z makiety przyjętej 2026-12-22: `sekcja` oddaje karcie w `wyjscie.pasek` zdania
+o dwóch wersjach (`zdanieOWersjach`), a przy wpisie i na dole listy rysuje `dopisekBrakuje`, `dopisekPowtorka` i `polaczonePowtorki`.
+Bez opcji `uklad:'karta'` sekcja ma jak dotąd komunikat nad listą. Styl: klasy `.vdo-wersje`, `.vdo-dop`, `.vdo-item-copy` i `.vdo-more`
+w `vilda_auth_ui.css`. Nowe w API modułu dziennika: `roznice` (czym wersje się różnią, słownie), `doWyboru` (wersje o różnej treści),
+pole wpisu `powtarza` (możliwa powtórka), `wskazanyWpis`, `zInnaWersja`, `nowyId` (numer nowego wpisu),
 trzeci argument `wczytaj` (`najnowszaWizyta`, `niezapisane`), `planNowego` z numerem wpisu (`id`), `liczbaZRoznica` (tyle miejsc
 po przecinku, ile trzeba, żeby różne wartości nie wyglądały tak samo), `zapisane` przy błędzie `zapisz` (co weszło przed błędem).
 `planRozstrzygniecia` przyjmuje jako wybór także samą wersję, nie tylko jej numer: lista może mieć dwie treści pod tym samym
 numerem, a zapisać ma się ta, przy której lekarz kliknął.
 
 **Granice.** Sejf, kształt zapisanych notatek i synchronizacja bez zmian. Dochodzą trzy pola, które wcześniejsza wersja aplikacji
-pomija: `widziane` w notatce oraz `dziennik.inne` i `dziennik.brakuje` przy punkcie listy. Ekrany z makiety (baner w karcie
-leczenia, okno wyboru, „Połączone powtórki”) wchodzą po jej akceptacji. Testy wymienia wpis w `docs/clinical/ALGORITHMS.md`.
+pomija: `widziane` w notatce oraz `dziennik.inne` i `dziennik.brakuje` przy punkcie listy. Pole `powtarza` jest tylko w pamięci.
+Plansze K4 i K5 („Przywróć”, pytanie w oknie wpisu) wchodzą w trzecim PR etapu 1. Testy wymienia wpis w `docs/clinical/ALGORITHMS.md`.
 `tests/unit/otylosc-skok-lifetime.test.mjs` uruchamia wycinek monitora bez bloku dziennika i podstawia mu `Dzplan`. Wersje `?v=`,
 precache i `SW_VERSION` ustawił `npm run podbij-wersje`; po nim `node tools/clinical-audit-auth-delta.mjs --write`, bo zmienił się
 `vilda_auth_ui.js`.

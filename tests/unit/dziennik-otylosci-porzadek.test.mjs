@@ -1234,6 +1234,95 @@ describe('punkt z DocPro w zapisie wizyty, zanim trafił do dziennika', () => {
   });
 });
 
+// Makieta K1–K3 (zaakceptowana 2026-12-22): zdania w Karcie sprawdza karta-leczenie.test.mjs, tu — z czego powstają.
+describe('co Karta mówi o wersjach i o możliwej powtórce', () => {
+  /** Ta sama wersja wpisu zmieniona na kilku urządzeniach naraz (null = usunięcie). */
+  function rownolegle(...zmiany) {
+    const A = nowe(), w = dodaj(A, dane());
+    const urzadzenia = zmiany.map((z) => { const U = nowe(A.notatki); dzialaj(U, z ? 'popraw' : 'usun', w, z); return U; });
+    return razem(...urzadzenia);
+  }
+  const wybor = (U) => { const x = stan(U).konflikty[0]; return { wersji: x.liscie.length, doWyboru: D.doWyboru(x).map((v) => (v.retracted ? 'usunięty' : v.dane.weight)), roznice: D.roznice(D.doWyboru(x)) }; };
+
+  it('ta sama zmiana z dwóch urządzeń jest do wyboru raz, a wybór obejmuje wszystkie wersje', () => {
+    const U = rownolegle({ weight: 74.1 }, { weight: 74.4 }, { weight: 74.1 });
+    expect(wybor(U)).toEqual({ wersji: 3, doWyboru: [74.4, 74.1], roznice: '74,4 kg i 74,1 kg' });
+    expect(wybor(rownolegle(null, { weight: 74.4 }, null))).toEqual({ wersji: 3, doWyboru: [74.4, 'usunięty'], roznice: 'jedna usunięta, druga 74,4 kg' });
+    for (const v of D.doWyboru(stan(U).konflikty[0])) {
+      const po = nowe(U.notatki);
+      zapisz(po, D.planRozstrzygniecia(stan(po), PID, stan(po).konflikty[0].entryId, v.id, { teraz: minuta() }));
+      expect(stan(po).konflikty).toEqual([]);
+      expect(stan(po).punkty.map((p) => p.weight)).toEqual([v.dane.weight]);
+    }
+  });
+
+  it('trzy i więcej wersji: przecinki, a przy wersjach takich samych w wymienionych polach — powód', () => {
+    const roznice = (...zmiany) => wybor(rownolegle(...zmiany)).roznice;
+    expect(roznice({ weight: 74.1 }, { weight: 74.4 }, { weight: 74.7 }, { weight: 75 })).toBe('74,1 kg, 74,4 kg, 74,7 kg i 75 kg');
+    expect(roznice({ weight: 74.1 }, { weight: 74.4 }, { weight: 74.4, comment: 'kontrola' })).toMatch(/^74,\d kg i 74,\d kg; różny komentarz$/);
+    expect(roznice(null, { comment: 'kontrola' }, { comment: 'po infekcji' })).toBe('różny komentarz; jedna wersja usunięta');
+    expect(roznice(null, { weight: 74.1 }, { weight: 74.4 })).toMatch(/^74,\d kg i 74,\d kg; jedna wersja usunięta$/);
+  });
+
+  it('dopisek o możliwej powtórce stoi przy jednym z dwóch wpisów, nigdy przy obu', () => {
+    // Ten sam dawny punkt pod dwoma numerami („Scal pacjentów”), a jeden z wpisów ma jeszcze dwie wersje.
+    const A = nowe(), w = dodaj(A, dane());
+    const kopia = { ...stan(A).punkty[0], id: `${w}-kopia` };
+    const B = nowe(A.notatki);
+    zapisz(B, { ok: true, wersje: D.planMigracji({ niezmigrowane: [{ id: kopia.id, punkt: kopia }] }, PID) });
+    const T = nowe(B.notatki);
+    dzialaj(B, 'popraw', w, { comment: 'kontrola' });
+    dzialaj(T, 'popraw', w, { comment: 'po infekcji' });
+    for (const notatki of [razem(B, T).notatki, razem(B, T).notatki.slice().reverse()]) {
+      const s = D.zloz(notatki, []), zDopiskiem = s.wpisy.filter((x) => x.powtarza);
+      expect(s.wpisy.filter((x) => x.punkt)).toHaveLength(2);
+      expect(zDopiskiem).toHaveLength(1);
+      expect(zDopiskiem[0].powtarza).not.toBe(zDopiskiem[0].punkt);
+    }
+  });
+
+  it('różnice względem pokazanej wersji: tylko to, co jest w niej inne', () => {
+    const pokazana = stan(rownolegle({ weight: 74.1, height: 162 })).punkty[0];
+    const inna = (nad) => D.roznice([{ dane: { ...dane({ weight: 74.1, height: 162 }), ...nad } }], pokazana);
+    expect(inna({})).toBe('');
+    expect(inna({ weight: 78 })).toBe('78 kg');
+    expect(inna({ weight: 74.14 })).toBe('74,14 kg');
+    expect(inna({ height: 158, dose: '1.7 mg' })).toBe('wzrost: 158 cm; dawka: 1,7 mg');
+    expect(inna({ comment: 'inny komentarz' }), 'komentarz nie zmienia oceny ani listy').toBe('');
+  });
+
+  const dopiski = (s) => s.wpisy.filter((x) => x.powtarza).map((x) => `${x.punkt.dateISO} ${x.punkt.type} ${x.punkt.weight} ← ${x.powtarza.dateISO} ${x.powtarza.type} ${x.powtarza.weight}`);
+
+  it('możliwa powtórka: osobny wpis wspólnego pochodzenia wskazuje pierwszy z widocznych, a nie usunięty', () => {
+    const A = nowe(), w = dodaj(A, dane());
+    const [p] = powtorz(A, stan(A).punkty);
+    expect(dopiski(stan(A)), 'połączona powtórka nie jest osobnym wpisem').toEqual([]);
+    wWierszu(A, p, 'popraw', { dateISO: '2026-11-24', weight: 74 });
+    for (const n of [A.notatki, A.notatki.slice().reverse()]) expect(dopiski(D.zloz(n, []))).toEqual(['2026-11-24 continue 74 ← 2026-11-10 continue 74.6']);
+    const bezWpisu = nowe(A.notatki); dzialaj(bezWpisu, 'usun', w);
+    const bezPowtorki = nowe(A.notatki); dzialaj(bezPowtorki, 'usun', p);
+    expect([bezWpisu, bezPowtorki].map((U) => [stan(U).punkty.length, dopiski(stan(U))])).toEqual([[1, []], [1, []]]);
+    wWierszu(A, p, 'popraw', { type: 'end' });
+    expect(dopiski(stan(A))).toEqual(['2026-11-24 end 74 ← 2026-11-10 continue 74.6']);
+  });
+
+  it('możliwa powtórka bez wspólnego pochodzenia: te same data, rodzaj, masa i wzrost; dopisek nie zmienia listy ani oceny', () => {
+    const A = nowe(); dodaj(A, dane({ height: 162 })); dodaj(A, dane({ height: 162, comment: 'drugi zapis', drug: '' }));
+    const s = stan(A);
+    expect(dopiski(s)).toEqual(['2026-11-10 continue 74.6 ← 2026-11-10 continue 74.6']);
+    expect(s.punkty).toHaveLength(2);
+    expect([s.konflikty, s.punkty.map((p) => Object.keys(p.dziennik)), JSON.stringify(s.punkty).includes('powtarza')]).toEqual([[], Array(2).fill(['entryId', 'versionId', 'konflikt']), false]);
+    for (const inny of [{ weight: 74.7 }, { height: null }, { type: 'end' }, { dateISO: '2026-11-11' }]) {
+      const B = nowe(); dodaj(B, dane({ height: 162 })); dodaj(B, dane({ height: 162, ...inny }));
+      expect(dopiski(stan(B)), JSON.stringify(inny)).toEqual([]);
+    }
+    // Dawne punkty bez daty: bez dnia nie wiadomo, czy to ten sam pomiar.
+    const bezDaty = { ...PUNKT, dateISO: '' };
+    expect(dopiski(D.zloz([], [bezDaty, { ...bezDaty, id: '1713000000001-cd34e' }]))).toEqual([]);
+    expect(dopiski(D.zloz([], [PUNKT, { ...PUNKT, id: '1713000000001-cd34e' }])), 'z samej listy wizyty').toEqual(['2026-04-14 start 80 ← 2026-04-14 start 80']);
+  });
+});
+
 describe('ocena wg ChPL i cykle: powtórki nie zmieniają wyniku (wejście → oczekiwany wynik)', () => {
   // 13 lat, Wegovy (docs/clinical/ALGORITHMS.md, P-OTYLOSC-PORZADEK). Dotąd: (1) „dwa Włączenia” i ocena wstrzymana,
   // (2) i (3) ocena liczona ze starej masy z powtórki, (4) osobny „cykl” z samym Zakończeniem.

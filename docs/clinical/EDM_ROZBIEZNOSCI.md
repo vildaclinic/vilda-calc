@@ -215,9 +215,10 @@ Wpisu się nie kasuje. Po usunięciu rozbieżności zmienia się jego status.
   w której usunięto notatkę wpisu; podgląd scalania mówi wtedy o usuniętej notatce, nie o wpisie leczenia.
 - **Status.** Wdrożone w części 2026-12-22 (P-OTYLOSC-PORZADEK; decyzja DO14 e z 2026-12-16, instrukcja § 2 pkt 29
   i 39): gdy zapis wizyty zna wersję, której nie ma w dzienniku, liczy się poprzednia zachowana wersja, a ocena wg
-  ChPL jest wstrzymana ze zdaniem o przyczynie, na tych samych zasadach co przy dwóch wersjach wpisu; gdy brakująca
-  wersja oceny nie zmienia, Karta o niej nie mówi. Wstrzymanie kończy się, gdy brakująca wersja dotrze albo gdy lekarz
-  sprawdzi wpis i go zapisze (sam zapis wizyty go nie kończy); notatka tej wersji niesie wtedy treść brakującej.
+  ChPL jest wstrzymana ze zdaniem o przyczynie, na tych samych zasadach co przy dwóch wersjach wpisu. O brakującej
+  wersji mówi też dopisek przy samym wpisie, zawsze, także gdy oceny nie zmienia. Wstrzymanie i dopisek kończą
+  się, gdy brakująca wersja dotrze albo gdy lekarz sprawdzi wpis i go zapisze (sam zapis wizyty ich nie kończy);
+  notatka tej wersji niesie wtedy treść brakującej.
   Aplikacja nie rozróżnia „usunięto” i „nie dotarło” i sama niczego trwale nie zapisuje. Zostaje rozbieżność: gdy po
   poprawce nikt nie zapisał wizyty, zniknięcia wersji nie widać. Nie widać też braku notatki usunięcia: lista wizyty
   nie zawiera usuniętych wpisów, więc usunięty pomiar wraca do oceny bez komunikatu, także gdy wizytę po usunięciu

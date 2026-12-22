@@ -31,7 +31,7 @@ const K = w.ObesityResponseCriteria;
 const Karta = new Function('i', `${[
   fragment('function qt(', 'function '), fragment('function Ye(', 'function An('), fragment('function ra(', 'function wl('),
   fragment('function Fe(', 'function ui('), fragment('function Ob_ks(', 'function Ob_css('),
-].join('\n')}\nreturn { Kr, Ob_cy, Ob_dzk };`)(w);
+].join('\n')}\nreturn { Kr, Ob_cy, Ob_dzk, Ob_dzPoWpisie };`)(w);
 
 const PID = 'fikcyjna-pacjentka';
 const WEGOVY = 'Wegovy (semaglutyd) – s.c. 1×/tydz.';
@@ -123,7 +123,8 @@ describe('Karta: niepewna wersja wpisu a ocena wg ChPL (Ob_dzk)', () => {
     const wOknie = karta(3, { weight: 74.1 }, { weight: 73.2 });
     expect(tytul(wOknie)).toBe('Ocena wstrzymana — dwie wersje wpisu z 16.11.2026');
     expect(wOknie.wynik.desc).toBe('Wpis poprawiono równolegle na dwóch urządzeniach albo w dwóch kartach (74,1 kg i 73,2 kg). '
-      + 'Wybierz prawidłową wersję w „Wpisy leczenia” (przycisk „Wybierz wersję”); potem ocena policzy się sama.');
+      + 'Wybierz prawidłową wersję (przycisk „Wybierz wersję”); potem ocena policzy się sama.');
+    expect(wOknie.wynik.linia, 'w „Przeglądzie” sam tytuł: zdanie stoi na pasku nad nim').toBe('');
     const przed = karta(1, { weight: 77.4 }, { weight: 76.8 });
     expect(przed.s.konflikty).toHaveLength(1);
     expect(przed.wynik).toBeNull();
@@ -212,7 +213,7 @@ describe('Karta: niepewna wersja wpisu a ocena wg ChPL (Ob_dzk)', () => {
     });
     it('jedna wersja usunięta', () => {
       const k = karta(3, null, { weight: 73.2 });
-      expect(k.wynik.desc).toMatch(/^Wpis zmieniono równolegle na dwóch urządzeniach albo w dwóch kartach \(usunięty i 73,2 kg\)\. /);
+      expect(k.wynik.desc).toMatch(/^Wpis zmieniono równolegle na dwóch urządzeniach albo w dwóch kartach \(jedna usunięta, druga 73,2 kg\)\. /);
     });
     it('trzy wersje: dwie masy i usunięcie', () => {
       const notatki = dziennik(LECZENIE);
@@ -248,6 +249,33 @@ describe('Karta: niepewna wersja wpisu a ocena wg ChPL (Ob_dzk)', () => {
     const osiemnastka = [[0, 17, 11], [4, 18, 3], [6, 18, 5], [7, 18, 6]].map(([, ageYears, ageMonths], k) => ({ ...LECZENIE[k], ageYears, ageMonths, height: 170 }));
     const urodziny = karta(0, { ageYears: 18, ageMonths: 0 }, { weight: 80.2 }, osiemnastka);
     expect([tytul(urodziny), obietnica(urodziny)]).toEqual(['Ocena wstrzymana — dwie wersje wpisu z 06.04.2026', false]);
+  });
+
+  // Dopisek przy wpisie („Wtedy ocena policzy się sama.”, makieta K1) obiecuje to samo, co pole oceny w „Analizie”.
+  it('dopisek przy wpisie z brakującą wersją obiecuje ocenę tylko wtedy, gdy czeka ona na ten wpis i na nic więcej', () => {
+    const dopisek = (k) => k.s.wpisy.filter((x) => x.brakuje.length).map((x) => Karta.Ob_dzPoWpisie(k.s, x));
+    expect(dopisek(karta(3, { weight: 78 }))).toEqual([true]);
+    expect(dopisek(karta(0, { weight: 82 }))).toEqual([true]);
+    expect(dopisek(karta(1, { weight: 76.8 })), 'sprzed okna: ocena już jest').toEqual([false]);
+    expect(dopisek(karta(2, { weight: 78 }, undefined, LECZENIE.slice(1))), 'bez Włączenia').toEqual([false]);
+    expect(dopisek(karta(3, { weight: 78 }, undefined, LECZENIE.map((d) => ({ ...d, drug: 'Lek fikcyjny' })))), 'lek bez kryterium').toEqual([false]);
+    expect(dopisek(karta(3, { height: null })), 'w oknie jest drugi pomiar ze wzrostem').toEqual([true]);
+    expect(dopisek(karta(2, { height: null }, undefined, LECZENIE.filter((_d, i) => i !== 2))), 'bez wzrostu Karta poprosi o pomiar').toEqual([false]);
+    // Dwa niepewne wpisy: po zapisaniu jednego ocena poczeka jeszcze na drugi.
+    const notatki = dziennik(LECZENIE);
+    const lista = D.zloz([...notatki, ...rownolegle(notatki, LECZENIE, 3, { weight: 78 })[0], ...rownolegle(notatki, LECZENIE, 0, { weight: 82 })[0]], []).punkty;
+    expect(dopisek(widok(notatki, lista))).toEqual([false, false]);
+    const zDwiema = [...notatki, ...rownolegle(notatki, LECZENIE, 2, { weight: 75.1 }, { weight: 74.8 }).flat()];
+    expect(dopisek(widok(zDwiema, D.zloz([...notatki, ...rownolegle(notatki, LECZENIE, 3, { weight: 78 })[0]], []).punkty))).toEqual([false]);
+  });
+
+  // Poprzedni cykl ma własną ocenę („Analiza” → wybór cyklu), więc dopisek pyta o cykl swojego wpisu.
+  it('dopisek przy wpisie zakończonego cyklu mówi o ocenie tamtego cyklu', () => {
+    const POPRZEDNI = [dane('start', '2025-02-03', 0, 88, 156, { ageYears: 12 }), dane('continue', '2025-09-15', 7, 80, 158, { ageYears: 12 }), dane('end', '2025-10-06', 8, 80, 158, { ageYears: 12 })];
+    const k = karta(1, { weight: 84 }, undefined, [...POPRZEDNI, ...LECZENIE]);
+    expect(k.wynik, 'ocena bieżącego cyklu nie czeka').toBeNull();
+    const x = k.s.wpisy.find((y) => y.brakuje.length);
+    expect([x.punkt.dateISO, tytul({ wynik: k.cykl(0) }), Karta.Ob_dzPoWpisie(k.s, x)]).toEqual(['2025-09-15', 'Ocena wstrzymana — brakuje wersji wpisu z 15.09.2025', true]);
   });
 
   it('samo Włączenie: nie ma czego oceniać, więc nie ma też na co czekać', () => {

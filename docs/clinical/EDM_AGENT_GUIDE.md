@@ -282,7 +282,8 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     tylko z listy w zapisie wizyty zapisuje w notatce jego poprzednią treść (pkt 6). Gdy zapis wizyty zna wersję
     wpisu, której na urządzeniu nie ma, liczy się wersja, która jest, a ocena wg ChPL czeka na tych samych zasadach
     co przy dwóch wersjach wpisu, aż brakująca wersja dotrze albo lekarz sprawdzi wpis i go zapisze (pkt 29, DO14 e).
-    Sam zapis wizyty tego nie kończy, a o wersji, która oceny nie zmienia, Karta nie mówi. Zmiana lekarza nie może
+    Sam zapis wizyty tego nie kończy, a o wersji, która oceny nie zmienia, mówi tylko dopisek przy wpisie. Parę
+    niepewną pokaż dopiskiem „Możliwa powtórka wpisu z …”; usuwa ją lekarz, zwykłym „Usuń”. Zmiana lekarza nie może
     przepaść bez słowa ani trafić w inny wiersz niż ten na ekranie: gdy zapis się nie udał, zostaje na liście i jest
     ponawiana, a gdy lista była starsza niż dziennik, nic się nie zapisuje i lekarz widzi aktualną listę (R-13).
 

@@ -3,7 +3,8 @@ import { expect, test } from '../support/test-czas.mjs';
 // P-OTYLOSC-DZIENNIK (etapy 3 i 4 projektu „Leczenie otyłości — wpisy poza wizytą”; decyzje właściciela 2026-11-17/18,
 // „Etap 3 + 4 razem” 2026-11-18). Karta pacjenta na PRAWDZIWEJ stronie: sekcja „Wpisy leczenia” z dziennika,
 // „+ Kontynuacja” bez wczytywania pacjenta (masa od pacjenta NIE tworzy wersji wizyty), poprawka, usunięcie
-// z „Cofnij”, konflikt dwóch wersji z wyborem i wstrzymaniem oceny wg ChPL w oknie oceny.
+// z „Cofnij”, konflikt dwóch wersji z wyborem i wstrzymaniem oceny wg ChPL w oknie oceny. P-OTYLOSC-PORZADEK (makieta
+// K1–K3, zaakceptowana 2026-12-22): pasek z wyborem wersji w każdym widoku karty, dopisek o brakującej wersji i powtórki.
 // Dane pacjentów wyłącznie FIKCYJNE (przykład z makiety: Testowa Zuzanna, 13 l., Wegovy); sejf zakładany w teście.
 test.use({ serviceWorkers: 'block', chwila: '2026-11-18T12:00:00Z' });
 
@@ -51,7 +52,7 @@ async function karta(page, pid) {
 }
 // P-KARTA-LECZENIE (etap 2): przełącznik karty leczenia otyłości; panel „Dane analityczne — otyłość” to widok „Analiza”.
 const widok = (page, nazwa) => page.locator('.vilda-ko-seg').getByRole('tab', { name: nazwa });
-const wiersze = (page) => page.locator('.vdo-list:not(.vdo-list-deleted) > .vdo-item');
+const wiersze = (page) => page.locator('.vdo-list:not(.vdo-list-deleted):not(.vdo-list-copies) > .vdo-item');
 const wersjeWizyty = (page, pid) => page.evaluate(async (id) => {
   const p = await window.VildaVault.getPatient(id);
   return p.snapshotCount || (p.snapshots || []).length;
@@ -195,20 +196,40 @@ test.describe('Karta pacjenta — dziennik leczenia otyłości', () => {
       await D.zapisz(id, kom.wersje);
     }, pid);
     await karta(page, pid);
-    await expect(page.locator('.vdo .vdo-msg-err')).toContainText('Jeden wpis ma dwie wersje');
+    // Makieta K1: zdanie i przycisk pod nagłówkiem karty, widoczne w każdym widoku; we „Wpisach” przycisk ma też sam wpis.
+    const pasek = page.locator('.vilda-ko-karta > .vdo-wersje');
+    await expect(pasek).toHaveText(/^Wpis z 10\.11\.2026 ma dwie różne wersje: (74,6\skg i 74,1\skg|74,1\skg i 74,6\skg)\.\s*Wybierz wersję$/);
     const konfl = page.locator('.vdo-item-conflict');
     await expect(konfl).toHaveCount(1);
+    const okno = page.getByRole('dialog', { name: 'Ten wpis ma dwie różne wersje', exact: true });
+    await konfl.getByRole('button', { name: 'Wybierz wersję' }).click();
+    await expect(okno).toContainText('Testowa Zuzanna · wpis z 10.11.2026');
+    await okno.getByRole('button', { name: 'Zamknij' }).click();
+    await expect(okno).toBeHidden();
     await widok(page, 'Analiza').click();
+    await expect(pasek).toBeVisible();
     await expect(page.locator('.vilda-oba-verdict .vilda-oba-vt')).toHaveText('Ocena wstrzymana — dwie wersje wpisu z 10.11.2026');
     await expect(page.locator('.vilda-oba-verdict .vilda-oba-vd')).toContainText(/\((74,6 kg i 74,1 kg|74,1 kg i 74,6 kg)\)/);
+    await expect(page.locator('.vilda-gha-k', { hasText: 'Redukcja BMI' })).toHaveCount(1);
+    await expect(page.locator('.vilda-gha-k', { hasText: /Redukcja do oceny|Próg ChPL/ }), 'niepewna redukcja nie stoi obok progu').toHaveCount(0);
+    await expect(page.locator('.vilda-kl-pasek').first()).not.toContainText('%');
 
-    await widok(page, /^Wpisy/).click();
-    await konfl.getByRole('button', { name: 'Wybierz wersję' }).click();
-    const okno = page.getByRole('dialog', { name: /Wpis z 10.11.2026 poprawiono na dwóch urządzeniach/ });
+    await widok(page, 'Przegląd').click();
+    await expect(page.locator('.vilda-ko-werdykt')).toHaveText(/Ocena wstrzymana — dwie wersje wpisu z 10\.11\.2026\s*Szczegóły oceny/);
+    await expect(page.locator('.vilda-ko-karta')).not.toContainText('próg ChPL');
+    await pasek.getByRole('button', { name: 'Wybierz wersję wpisu z 10.11.2026' }).click();
     await expect(okno.locator('.vdo-version')).toHaveCount(2);
-    await expect(okno.locator('.vdo-diff').first()).toBeVisible();
-    await okno.locator('.vdo-version', { hasText: 'Komputer' }).getByRole('button', { name: 'Zostaw tę wersję' }).click();
+    // Kolejność kart zależy od chwili zapisu, więc sprawdzana jest każda wersja osobno.
+    const wersja = (urzadzenie) => okno.locator('.vdo-version', { hasText: urzadzenie });
+    await expect(wersja('Telefon').locator('.vdo-diff')).toHaveText(['74,6 kg · pacjent', 'od rodzica']);
+    await expect(wersja('Komputer').locator('.vdo-diff')).toHaveText(['74,1 kg · gabinet', '—']);
+    // Różnicę widać dzięki tłu — token, którego okno używało wcześniej, jest biały.
+    expect(await okno.locator('.vdo-diff').first().evaluate((x) => getComputedStyle(x).backgroundColor)).not.toBe('rgb(255, 255, 255)');
+    await wersja('Komputer').getByRole('button', { name: 'Zostaw tę wersję' }).click();
     await expect(okno).toBeHidden();
+    await expect(pasek).toHaveCount(0);
+    await expect(widok(page, 'Przegląd'), 'wybór nie zmienia widoku').toHaveAttribute('aria-selected', 'true');
+    await widok(page, /^Wpisy/).click();
     await expect(page.locator('.vdo-item-conflict')).toHaveCount(0);
     await expect(wiersze(page).first()).toContainText('74,1 kg');
     await widok(page, 'Analiza').click();
@@ -241,6 +262,10 @@ test.describe('Karta pacjenta — dziennik leczenia otyłości', () => {
     await karta(page, pid);
     await expect(wiersze(page)).toHaveCount(3);
     await expect(wiersze(page).first()).toContainText('74,6 kg');
+    const dopisek = wiersze(page).first().locator('.vdo-dop');
+    await expect(dopisek).toHaveText('Na tym urządzeniu brakuje innej wersji tego wpisu (79 kg w zapisie wizyty). Zwykle dociera z synchronizacją. '
+      + 'Jeżeli się nie pojawi, sprawdź wpis i zapisz go, nawet bez zmian. Wtedy ocena policzy się sama.');
+    await expect(page.locator('.vdo-wersje'), 'wybierać nie ma czego').toHaveCount(0);
     const ocena = page.locator('.vilda-oba-verdict .vilda-oba-vt');
     await widok(page, 'Analiza').click();
     await expect(ocena).toHaveText('Ocena wstrzymana — brakuje wersji wpisu z 10.11.2026');
@@ -252,8 +277,49 @@ test.describe('Karta pacjenta — dziennik leczenia otyłości', () => {
     await okno.getByRole('button', { name: 'Zapisz poprawkę' }).click();
     await expect(okno).toBeHidden();
     await expect(wiersze(page)).toHaveCount(3);
+    await expect(dopisek).toHaveCount(0);
     await widok(page, 'Analiza').click();
     await expect(ocena).toHaveText(/^Odpowiedź wystarczająca/);
+  });
+
+  // Makieta K3. Powtórki robiła wcześniejsza wersja aplikacji: punkt z zapisu wizyty przeniesiony do dziennika drugi raz.
+  test('DZ-4b: powtórka z synchronizacji liczy się raz i widać ją na dole; inna data — osobny wpis z dopiskiem do sprawdzenia', async ({ page }) => {
+    test.setTimeout(120_000);
+    await otworz(page);
+    const pid = await pacjentka(page);
+    await page.evaluate(async (id) => {
+      const D = window.VildaDziennikOtylosci;
+      const migawka = (await window.VildaVault.getPatient(id)).snapshots[0].payload.obesityTherapyPoints;
+      const dane = { type: 'continue', ageYears: 13, ageMonths: 6, height: 163.4, drug: migawka[0].drug, dose: '2,4 mg / tydz.' };
+      const powtorz = async (entryId, inaczej) => {
+        const p = (await D.wczytaj(id, migawka)).punkty.find((x) => x.id === entryId);
+        await D.zapisz(id, D.planMigracji({ niezmigrowane: [{ id: String(p.id), punkt: { ...p, ...inaczej } }] }, id));
+      };
+      for (const [wpis, inaczej] of [[{ ...dane, dateISO: '2026-11-10', weight: 74.1 }, {}], [{ ...dane, dateISO: '2026-11-03', weight: 74.8 }, { dateISO: '2026-11-04' }]]) {
+        const plan = D.planNowego(await D.wczytaj(id, migawka), id, wpis);
+        await D.zapisz(id, plan.wersje);
+        await powtorz(plan.entryId, inaczej);
+      }
+    }, pid);
+    await karta(page, pid);
+    await expect(widok(page, /^Wpisy/)).toHaveText('Wpisy (5)');
+    await expect(wiersze(page).locator('.vdo-date')).toHaveText(['10.11.2026', '04.11.2026', '03.11.2026', '13.10.2026', '14.04.2026']);
+    const dopisek = wiersze(page).locator('.vdo-dop');
+    await expect(dopisek).toHaveText(['Możliwa powtórka wpisu z 03.11.2026. Jeżeli to ten sam pomiar, usuń jeden z nich.']);
+
+    await page.getByRole('button', { name: 'Połączone powtórki (1) ▾' }).click();
+    const polaczone = page.locator('.vdo-list-copies > .vdo-item');
+    await expect(polaczone).toHaveCount(1);
+    await expect(polaczone).toContainText('10.11.2026 · Kontynuacja · 74,1 kg');
+    await expect(polaczone).toContainText('Zapisana drugi raz przy synchronizacji. Liczy się raz, jako wpis z 10.11.2026. Żaden zapis nie został usunięty.');
+    await expect(polaczone.getByRole('button')).toHaveCount(0);
+    await expect(widok(page, /^Wpisy/), 'rozwinięcie zostawia lekarza we „Wpisach”').toHaveAttribute('aria-selected', 'true');
+
+    page.once('dialog', (d) => d.accept());
+    await wiersze(page).nth(1).getByRole('button', { name: /Usuń wpis z 04.11.2026/ }).click();
+    await expect(wiersze(page)).toHaveCount(4);
+    await expect(dopisek).toHaveCount(0);
+    await expect(polaczone, 'usunięcie jednego wpisu nie rusza połączonej powtórki').toHaveCount(1);
   });
 
   test('DZ-5: bez aktywnego cyklu (po Zakończeniu) — „+ Kontynuacja” wyjaśnia, że nowy cykl zaczyna Włączenie w DocPro', async ({ page }) => {

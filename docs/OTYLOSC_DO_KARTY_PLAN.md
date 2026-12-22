@@ -23,6 +23,10 @@ przypadkiem: gdy ten sam wpis ma dwie różne treści, lekarz wybiera wersję w 
 wyniku raportu” przy DO13 i przed etapem 4, podpowiedź leku z DO8 (d) i jeden punkt etapu 6. DO14 (d) i (e), DO11 (a)
 i wybór wariantu A w DO13 zostają. Opis: „Etap 1” i zapis przy DO14.
 
+**Tego samego dnia właściciel przyjął makietę etapu 1 i jego skutki kliniczne („Przyjmuję całość”):** plansze K1–K5
+(komputer i telefon) oraz dziesięć przypadków „przed → po” PO-1…PO-10 (`ALGORITHMS.md`, P-OTYLOSC-PORZADEK). Ekrany K1–K3 są
+w PR 1 etapu 1, K4 i K5 wchodzą w PR 3.
+
 Analizę i pomiary wykonano na `039e277f` (`audyt` z 2026-12-15, PWA 1.1.765). Późniejsze `c8da23f6` (#1287) i
 `404d8c1d` (#1289) nie zmieniają plików otyłości. #1289 zmienia zapis wizyty (tożsamość wizyty przy zapisie;
 `vilda_data_import_export.js`, `vilda_home_encounter.js`, `vilda_visit_context.js`) i dodaje odmowy zapisu przy
@@ -547,9 +551,9 @@ wersję, oraz U6 poza przyciskiem „Ustaw”, i przygotowuje grunt pod etap 4. 
 
 - **PR 1 — porządek wpisów** (P-OTYLOSC-PORZADEK; punkty 1–6). Zmiana kliniczna: u pacjenta z powtórkami, dwiema
   wersjami wpisu albo wersją znaną tylko z zapisu wizyty mogą się zmienić cykle, „Postępy” i ocena wg ChPL. Przypadki
-  „przed → po” są w `ALGORITHMS.md`.
+  „przed → po” są w `ALGORITHMS.md`; właściciel przyjął je klinicznie 2026-12-22. Zawiera też ekrany K1–K3 z makiety.
 - **PR 2 — kolejność wpisów z jednego dnia** (punkt 7; DO13, wariant A). Zmiana kliniczna, osobna akceptacja.
-- **PR 3 — „Przywróć” i pytanie w oknie wpisu** (punkt 8), przed etapem 4.
+- **PR 3 — „Przywróć” i pytanie w oknie wpisu** (punkt 8; plansze K4 i K5, przyjęte 2026-12-22), przed etapem 4.
 
 Zakres:
 
@@ -573,7 +577,8 @@ Zakres:
    - oba poprawiono różnie — „Wybierz wersję”.
 
    Para niepewna zostaje dwoma wpisami, jak dotąd: inna data albo rodzaj (lekarz mógł przerobić jeden z dwóch widocznych
-   wpisów na inną wizytę) oraz usunięty wpis przy żywej powtórce. Źródło masy i komentarz, których przeniesienie nie
+   wpisów na inną wizytę) oraz usunięty wpis przy żywej powtórce. Gdy oba są widoczne, przy jednym z nich stoi dopisek
+   „Możliwa powtórka wpisu z …” (K3). Źródło masy i komentarz, których przeniesienie nie
    niosło, bierze się z wpisu pierwotnego.
 3. **Dwie wersje wpisu to pytanie tylko wtedy, gdy różnią się treścią.** Dwie identyczne poprawki albo dwa usunięcia
    z dwóch urządzeń nie są konfliktem. Każda nowa wersja zastępuje wszystkie wersje, które urządzenie zna, więc wybór
@@ -584,8 +589,9 @@ Zakres:
    pokazanej na liście).
 4. **Wersja, której nie ma na urządzeniu** (U5; DO14 e). Gdy zapis wizyty wskazuje wersję wpisu, o której nie mówi żadna
    notatka, liczy się poprzednia zachowana wersja, a ocena wg ChPL jest wstrzymana ze zdaniem o przyczynie, na tych
-   samych zasadach co przy dwóch wersjach wpisu; o wersji, która oceny nie zmienia, Karta nie mówi. Aplikacja nie
-   rozróżnia „usunięto” i „nie dotarło”, bo z samych danych nie da się tego wiedzieć. Niczego przy tym nie zapisuje, więc
+   samych zasadach co przy dwóch wersjach wpisu. O brakującej wersji mówi zawsze dopisek przy wpisie (K1); gdy oceny nie
+   zmienia, nic więcej się nie dzieje. Aplikacja nie rozróżnia „usunięto” i „nie dotarło”, bo z samych danych nie da się
+   tego wiedzieć. Niczego przy tym nie zapisuje, więc
    nie ma ani nowego zapisu poza wizytą, ani terminu 365 dni. Stan mija, gdy notatka dotrze albo gdy lekarz sprawdzi
    wpis i go zapisze, także bez zmian (wersja niesie wtedy w polu `widziane` numer brakującej; gdyby ta jednak dotarła
    z inną treścią, będzie „Wybierz wersję”). Sam zapis wizyty stanu nie kończy: lista przenosi go dalej w polach
@@ -630,18 +636,23 @@ Zakres:
    rusza innych, a każde urządzenie widzi to samo. Monitor: `tests/unit/monitor-otylosci-dziennik.test.mjs`. Kosz,
    „Przywróć tę wersję” i edycja starszej wizyty — z etapem 4, bo dotyczą zapisu lustra.
 
-Co widzi lekarz (makieta z 2026-12-22; kod tych elementów po akceptacji właściciela):
+Co widzi lekarz (makieta przyjęta przez właściciela 2026-12-22, plansze K1–K5):
 
-- przy dwóch różnych treściach tego samego wpisu — jedno zdanie pod nagłówkiem karty leczenia, widoczne w „Przeglądzie”,
-  „Wpisach” i „Analizie”, z przyciskiem „Wybierz wersję”; znika po wyborze. Nie ma okna przy starcie aplikacji ani
-  listy pacjentów;
-- okno „Wybierz wersję” z neutralnym tytułem;
-- we „Wpisach”, obok „Usunięte wpisy”, zwijany wiersz „Połączone powtórki (N)”: co zostało policzone raz;
-- powód przy nieaktywnym „Przywróć” i pytanie w oknie wpisu (punkt 8).
+- **K1, PR 1** — przy dwóch różnych treściach tego samego wpisu jedno zdanie pod nagłówkiem karty leczenia, widoczne w
+  „Przeglądzie”, „Wpisach” i „Analizie”, z przyciskiem „Wybierz wersję”; znika po wyborze. Nie ma okna przy starcie
+  aplikacji ani listy pacjentów. Gdy na urządzeniu brakuje wersji, wybierać nie ma czego: paska nie ma, a przy wpisie stoi
+  dopisek, co zrobić;
+- **K2, PR 1** — okno „Wybierz wersję” z neutralnym tytułem „Ten wpis ma dwie różne wersje” i zaznaczonymi różnicami;
+- **K3, PR 1** — we „Wpisach”, obok „Usunięte wpisy”, zwijany wiersz „Połączone powtórki (N)”: co zostało policzone raz.
+  Dopisek „Możliwa powtórka wpisu z …”, gdy pewności nie ma. Stoi też przy wpisie innego pochodzenia, który ma ten sam
+  rodzaj, dzień, masę i wzrost co inny (np. punkt dodany kiedyś w DocPro). Oceny to nie wstrzymuje;
+- **K4, PR 3** — powód przy nieaktywnym „Przywróć” (punkt 8);
+- **K5, PR 3** — pytanie w oknie wpisu (punkt 8).
 
-Już w PR 1, w istniejących miejscach, bez nowych przycisków: zdania o dwóch wersjach i o brakującej wersji w polu oceny
-Karty i w „Postępach” (także czym wersje się różnią), wiersze „Rodzaj” i „Lek” w oknie „Wybierz wersję” oraz komunikaty
-monitora z punktu 6. Pełne brzmienie jest w opisie PR, do przeczytania przed scaleniem.
+Poza planszami PR 1 zmienia zdania o dwóch wersjach i o brakującej wersji w polu oceny Karty i w „Postępach” (także czym
+wersje się różnią), dodaje wiersze „Rodzaj” i „Lek” w oknie „Wybierz wersję” oraz komunikaty monitora z punktu 6. Gdy ocena
+czeka na wersję wpisu, karta leczenia nie podaje niepewnej redukcji ani progu obok niej (`ALGORITHMS.md`,
+P-OTYLOSC-PORZADEK, „Ekran Karty”). Pełne brzmienie jest w opisie PR.
 
 Czego etap nie zmienia: sejfu i kształtu wpisu (poza polem `widziane` z punktu 4, które wcześniejsza wersja aplikacji
 pomija); notatek już zapisanych; list pacjentów, porównania wizyt i trajektorii na stronach wzrostu, które czytają listę
@@ -1421,7 +1432,7 @@ Monitor:
 |---|---|
 | Lustro i dziennik rozchodzą się (nieudany zapis wizyty, Kosz, drugie urządzenie, starsza edytowana wizyta) | dziennik jest źródłem prawdy; lustro tylko w nowej albo najpóźniej zapisanej wizycie; żółta linia w Karcie; testy kilku urządzeń |
 | Duplikaty wpisów, gdy lustro dociera przed notatkami (U1) — także te, które już powstały | etap 1 przed etapem 4: powtórki liczą się raz przy odczycie, żadna notatka nie znika, para niepewna zostaje dwoma wpisami; losowa flota urządzeń z osobnym modelem w testach |
-| Automatyczne połączenie powtórek zgubiłoby pomiar | łączy tylko wspólne pochodzenie zapisane w identyfikatorze, ta sama data i rodzaj; przy dwóch różnych treściach wybiera lekarz; „Połączone powtórki (N)” pokażą, co połączono (po akceptacji makiety) |
+| Automatyczne połączenie powtórek zgubiłoby pomiar | łączy tylko wspólne pochodzenie zapisane w identyfikatorze, ta sama data i rodzaj; przy dwóch różnych treściach wybiera lekarz; „Połączone powtórki (N)” we „Wpisach” pokazują, co połączono |
 | Urządzenie ze starszą wersją aplikacji zapisuje wizytę albo dodaje unieważniony wpis ponownie jako nowy | czytnik przed pisarzem; nowa wersja znosi lustra starszej; potwierdzenie aktualizacji urządzeń (DO11 a); bez zmiany dotychczasowych pól (nowe pola są tylko dodatkowe — zasada 7) |
 | Karta jako nowy autor listy na stronie głównej narusza reguły własności sekcji (obszar z historią błędów) | przegląd reguł i testów w etapie 4; jedna funkcja pisząca lustro; para zapisu; etap 4 zaczyna od najprostszego wpisu |
 | Wpis od pacjenta albo odświeżenie lustra podnosi rewizję edytowanej wizyty, wbrew decyzji nr 2 | zasada 5; test rewizji w etapie 4 |
@@ -1655,7 +1666,7 @@ też pytanie prawne z DO2 (d) — odpowiada na nie prawnik albo właściciel.
   (a) Raport nie powstaje; odpadają oba warunki, które na nim
   wisiały (reguła kolejności i etap 4). (b) Powtórki łączą się same przy odczycie, bez usuwania danych; do lekarza trafia
   tylko wpis o dwóch różnych treściach („Wybierz wersję”). (c) Punkt bez notatek działa jak zwykły wpis, więc nie ma
-  osobnego przejęcia ani dopisku. (d) i (e) bez zmian; sposób wykonania (e) — etap 1, punkt 4.
+  osobnego przejęcia ani dopisku „czeka na notatki”. (d) i (e) bez zmian; sposób wykonania (e) — etap 1, punkt 4.
 - **DO15** — słownik i sposób pokazania powodu. W otyłości dziś: „wpis”, „Popraw”, „Usuń”. W GH: „punkt”, „Edytuj”,
   „Unieważnij punkt”, przyczyny „Wpis omyłkowy”, „Punkt zdublowany”, „Inna przyczyna”. Propozycja: w otyłości zostaje
   „wpis”; nazwy przycisków, przyczyn i teksty odmowy są ujednolicone z GH tam, gdzie znaczą to samo. Powód nieaktywnego

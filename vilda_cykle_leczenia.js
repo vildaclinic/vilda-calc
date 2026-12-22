@@ -729,7 +729,7 @@
  *   • bieżąca wersja = jedyny „liść” (wersja, której nikt nie zastępuje),
  *   • dwa liście = KONFLIKT (ten sam wpis poprawiony równolegle na dwóch urządzeniach albo
  *     w dwóch kartach) — żadna wersja nie znika, lekarz wybiera; wybór to nowa wersja, która
- *     zastępuje oba liście (odrzucona zostaje w historii wpisu),
+ *     zastępuje oba liście (odrzucona zostaje w danych pacjenta),
  *   • usunięcie = wersja `retracted: true`; „Cofnij” = nowa wersja z treścią sprzed usunięcia.
  * Dwa nowe wpisy z dwóch urządzeń nigdy się nie nadpiszą — mają różne `entryId`. Możliwy
  * duplikat (ta sama data i masa) jest wykrywany przed zapisem (`duplikat`).
@@ -955,6 +955,42 @@
     var lek = [dane.drug ? String(dane.drug).split(' –')[0].split(' - ')[0].trim() : '', dane.dose].filter(Boolean).join(' ');
     if (lek) czesci.push(lek);
     return czesci.join(' · ');
+  }
+
+  /**
+   * Czym różnią się wersje wpisu, słownie (Karta): „74,1 kg i 73,2 kg”, „jedna usunięta, druga 78,4 kg”, a gdy nie tylko masą —
+   * z nazwami pól („masa: 74,6 kg i 76,8 kg; data: 22.10.2026 i 10.08.2026”). Z `pokazana` (dane albo punkt) — czym
+   * `wersje` różnią się od niej; pusty tekst, gdy żadnym z tych pól.
+   */
+  function roznice(wersje, pokazana) {
+    var zywe = wersje.filter(function (v) { return !v.retracted; });
+    var wszystkie = zywe.map(function (v) { return v.dane; }).concat(pokazana || []);
+    var liczbaPola = function (d, pole) { return liczbaZRoznica(d[pole], wszystkie.map(function (x) { return x[pole]; })); };
+    var lek = function (t) { return t && t !== '– wybierz –' ? String(t).split(' (')[0].split(' –')[0].split(' - ')[0].trim() : ''; };
+    var rozne = [
+      ['masa', function (d) { return liczbaPola(d, 'weight') + ' kg'; }],
+      ['wzrost', function (d) { return d.height > 0 ? liczbaPola(d, 'height') + ' cm' : 'brak'; }],
+      ['data', function (d) { return dataPL(d.dateISO) || 'brak'; }],
+      ['wiek', function (d) { return d.ageYears + ' l. ' + d.ageMonths + ' mies.'; }],
+      ['rodzaj', function (d) { return TYPY[d.type]; }],
+      ['lek', function (d) { return lek(d.drug) || lek(d.substance) || 'brak'; }],
+      ['dawka', function (d) { return dawkaPL(d.dose) || 'brak'; }]
+    ].map(function (pole) {
+      var teksty = zywe.map(function (v) { return pole[1](v.dane); }).filter(function (t, k, r) { return r.indexOf(t) === k; });
+      return { nazwa: pole[0], z: pole[1], jest: pokazana ? teksty.join() !== pole[1](pokazana) : teksty.length > 1,
+        tekst: teksty.length > 1 ? teksty.slice(0, -1).join(', ') + ' i ' + teksty[teksty.length - 1] : teksty.join() };
+    }).filter(function (pole, _k, pola) { return pole.jest && !(pole.nazwa === 'wiek' && pola[2].jest); }); // inna data to zwykle i inny wiek
+    var czesci = rozne.length === 1 && rozne[0].nazwa === 'masa' ? [rozne[0].tekst]
+      : rozne.map(function (pole) { return pole.nazwa + ': ' + pole.tekst; });
+    // Dwie wersje, które w wymienionych polach są takie same (przy trzech i więcej — obok innych): czym różnią się jeszcze.
+    var takie = pokazana ? [] : zywe.map(function (v) {
+      return zywe.filter(function (y) { return rozne.every(function (pole) { return pole.z(y.dane) === pole.z(v.dane); }); });
+    }).filter(function (para) { return para.length > 1; })[0] || [];
+    var rozni = function (pole) { return takie.some(function (v) { return v.dane[pole] !== takie[0].dane[pole]; }); };
+    if (takie.length) czesci.push(rozni('comment') ? 'różny komentarz' : rozni('weightSource') || rozni('heightSource') ? 'różne źródło pomiaru'
+      : rozni('ageYears') || rozni('ageMonths') ? 'różny wiek' : 'różny sposób zapisu');
+    if (zywe.length < wersje.length) czesci.push(zywe.length > 1 ? 'jedna wersja usunięta' : 'jedna usunięta, druga ' + liczbaPL(zywe[0].dane.weight, 1) + ' kg');
+    return czesci.join('; ');
   }
 
   // ── Zapis i odczyt wersji (notatka pacjenta) ─────────────────────────────────────
@@ -1208,6 +1244,12 @@
     return !liscie.every(function (v) { return !v.retracted && trescWersji(v) === wzor; });
   }
 
+  /** Wersje do wyboru przy konflikcie: bieżące o różnej treści. Tę samą zmianę z dwóch urządzeń widać raz (późniejszą). */
+  function doWyboru(wpis) {
+    var tresc = function (v) { return v.retracted ? 'usunięta' : trescWersji(v); };
+    return wpis.liscie.filter(function (v, i, r) { return !r.slice(i + 1).some(function (p) { return tresc(p) === tresc(v); }); });
+  }
+
   /**
    * Czy lekarz widział wpis i jego powtórkę jako dwie różne wizyty (inny dzień albo rodzaj). Idziemy od najnowszej chwili
    * wstecz i rozstrzyga to, co było później: różny dzień — dwie wizyty, więc poprawka jednej nie może schować drugiej; ten
@@ -1413,6 +1455,20 @@
     return wpis;
   }
 
+  /**
+   * Dwa widoczne wpisy, które mogą być tym samym pomiarem: wspólne pochodzenie, ale inny dzień albo rodzaj (dolaczPowtorke),
+   * albo różne pochodzenie i te same liczby jednego dnia (punkt dodany w DocPro w dawnej wersji aplikacji). Aplikacja ich nie
+   * łączy, bo nie ma pewności. `powtarza` — punkt pierwszego z nich — służy tylko dopiskowi w Karcie; lista i ocena bez zmian.
+   */
+  function mozliwaPowtorka(wpis, wczesniejsze) {
+    var pierwszy = wpis.punkt && wczesniejsze.filter(function (y) { return y.punkt; })[0];
+    if (pierwszy) wpis.powtarza = pierwszy.punkt;
+  }
+
+  function toSamoCo(a, b) {
+    return a.type === b.type && !!a.dateISO && a.dateISO === b.dateISO && Number(a.weight) === Number(b.weight) && (Number(a.height) || 0) === (Number(b.height) || 0);
+  }
+
   function wpisZMigawki(m) {
     var n = daneZPunktuMigawki(m.punkt);
     var p = kopia(m.punkt);
@@ -1433,6 +1489,7 @@
    *   wpisy[]   — { entryId, stan: 'ok'|'konflikt'|'usuniety'|'migawka', biezaca, liscie, wersje, powtorki, brakuje, punkt }
    *               powtorki — dołączone powtórki tego wpisu; brakuje — wersje znane tylko z listy wizyty (wpis działa jak
    *               zwykły, wybierać nie ma czego, ale ocena wg ChPL czeka: punkt ma wtedy dziennik.brakuje)
+   *               powtarza — tylko przy możliwej powtórce, której nie dołączono (mozliwaPowtorka)
    *   punkty[]  — projekcja w formacie monitora (bez usuniętych), uporządkowana jak tabela monitora
    *   konflikty — wpisy w stanie 'konflikt'
    */
@@ -1586,8 +1643,12 @@
         x.liscie.forEach(function (v) { if (v.zLustra && v.entryId === x.entryId) bezTresci(v).forEach(function (l) { dodajBrak(x, l); zListyWizyty(x, l); }); });
         zlozone[x.entryId] = wpisZWersji(x);
       });
+      osobne.forEach(function (x, i) { mozliwaPowtorka(zlozone[x.entryId], osobne.slice(0, i).map(function (y) { return zlozone[y.entryId]; })); });
     });
     var wpisy = miejsca.map(function (m) { return typeof m === 'string' ? zlozone[m] : wpisZMigawki(m); }).filter(Boolean);
+    wpisy.forEach(function (x, i) {
+      if (x.punkt && !x.powtarza) mozliwaPowtorka(x, wpisy.slice(0, i).filter(function (y) { return y.punkt && y.powtarza !== x.punkt && toSamoCo(x.punkt, y.punkt); }));
+    });
     var punkty = uporzadkujPunkty(wpisy.filter(function (x) { return x.punkt; }).map(function (x) { return x.punkt; }));
     return {
       wpisy: wpisy,
@@ -2445,6 +2506,8 @@
     POWODY_DOCPRO: POWODY_DOCPRO,
     wiekNaDzien: wiekNaDzien,
     opisDanych: opisDanych,
+    roznice: roznice,
+    doWyboru: doWyboru,
     dataPL: dataPL,
     liczbaPL: liczbaPL,
     liczbaZRoznica: liczbaZRoznica,
@@ -2487,9 +2550,14 @@
  * leczenia otyłości (zakładka „Leczenie” Karty, widok „Wpisy”). Bez nagłówka: tytuł i „+ Kontynuacja” stoją
  * w nagłówku karty. Akcje nagłówka (ten sam przycisk „+ Kontynuacja” z tą samą obsługą; bez aktywnego cyklu także
  * „Włączenie w DocPro →” i wyjaśnienie), komunikat tego przycisku i liczbę wpisów (jak „Pokaż wszystkie wpisy (N)”)
- * sekcja oddaje w opcji wyjscie: { akcje, komunikat, liczba }. Objaśnienia sekcji (wstęp i podpowiedzi) stoją pod
+ * sekcja oddaje w opcji wyjscie: { akcje, komunikat, liczba, pasek }. Objaśnienia sekcji (wstęp i podpowiedzi) stoją pod
  * łączem rozwijanym „Jak działa dziennik leczenia ⌄”. Wpisy, przyciski i komunikaty — bez zmian. Bez opcji uklad
- * sekcja wygląda i działa dokładnie jak dotąd (DocPro, inne miejsca).
+ * sekcja ma własny nagłówek i komunikat o dwóch wersjach nad listą.
+ *
+ * P-OTYLOSC-PORZADEK (makieta K1–K3 zaakceptowana 2026-12-22): `pasek` — zdanie „Wpis z … ma dwie różne wersje: … i …”
+ * z „Wybierz wersję” dla nagłówka karty, żeby było je widać w każdym widoku. Przy wpisie: dopisek o wersji, której nie ma
+ * na tym urządzeniu (`brakuje`), i o możliwej powtórce (`powtarza`); na dole „Połączone powtórki (N) ▾” — co aplikacja
+ * liczy raz. Opcja ocenaPoWpisie(wpis): czy po zapisaniu wpisu ocena wg ChPL policzy się sama (rozstrzyga Karta).
  */
 (function (w) {
   'use strict';
@@ -2498,6 +2566,7 @@
   var POKAZ_NA_START = 5;
   var rozwiniete = {};
   var usunieteRozwiniete = {};
+  var powtorkiRozwiniete = {};
   var jakRozwiniete = {};
   var ostatnieUsuniecie = {};
 
@@ -2629,9 +2698,9 @@
     var poprzedni = doc().activeElement;
     var tlo = el('div', { class: 'vdo-backdrop' });
     var naglowekId = 'vdo-tytul-' + Date.now().toString(36);
-    var zamknij = el('button', { type: 'button', class: 'vdo-x', 'aria-label': 'Zamknij', text: '×' });
+    var zamknij = el('button', { type: 'button', class: 'vdo-btn vdo-x', 'aria-label': 'Zamknij', text: '×' });
     var panel = el('div', { class: 'vdo-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': naglowekId }, [
-      el('div', { class: 'vdo-dialog-head' }, [
+      el('div', { class: 'vdo-dialog-head vdo-zewn' }, [
         el('div', {}, [
           el('h2', { id: naglowekId, class: 'vdo-dialog-title', text: tytul }),
           podtytul ? el('p', { class: 'vdo-dialog-sub', text: podtytul }) : null
@@ -3043,8 +3112,21 @@
     return zapiszPlan(ctx, Dz().planPrzywrocenia(ctx.stan, ctx.patientId, entryId));
   }
 
+  function zDnia(dateISO) { return dataPL(dateISO) ? 'z ' + dataPL(dateISO) : 'bez daty'; }
+
+  /** „Wpis z 20.11.2026 ma dwie różne wersje: 74,1 kg i 74,4 kg.” — makieta K1. */
+  function zdanieOWersjach(wpis) {
+    var wersje = Dz().doWyboru(wpis), roznice = Dz().roznice(wersje);
+    return 'Wpis ' + zDnia(wpis.punkt.dateISO) + ' ma ' + ileWersji(wersje) + (/^\d|^jedna/.test(roznice) ? ': ' : ' — ') +
+      roznice.replace(/(\d) (?=kg|cm)/g, '$1\u00a0').replace(/\.$/, '') + '.'; // liczba i jednostka w jednej linii; „… / tydz.” kończy zdanie jedną kropką
+  }
+
+  function ileWersji(wersje) {
+    return { 2: 'dwie różne wersje', 3: 'trzy różne wersje', 4: 'cztery różne wersje' }[wersje.length] || wersje.length + ' różnych wersji';
+  }
+
   // Rodzaj i lek stoją na początku, bo od nich zależy cały cykl: wersje różne tylko tym nie mogą wyglądać tak samo.
-  // Wiek zwykle wynika z daty, więc okno pokazuje go tylko wtedy, gdy się różni — zależy od niego kryterium ChPL.
+  // Wiek (zwykle wynika z daty, zależy od niego kryterium ChPL) i stan widać w oknie tylko wtedy, gdy się różnią.
   function opisWersji(v, liscie) {
     var liczba = function (pole) { return Dz().liczbaZRoznica(v.dane[pole], liscie.map(function (x) { return x.dane[pole]; })); };
     return [
@@ -3062,7 +3144,7 @@
 
   function konflikt(ctx, wpis) {
     if (!aktualny(ctx)) return null;
-    var liscie = wpis.liscie;
+    var liscie = Dz().doWyboru(wpis), brak = !!(wpis.brakuje && wpis.brakuje.length);
     var rozne = {};
     var opisy = liscie.map(function (v) { return opisWersji(v, liscie); });
     opisy[0].forEach(function (_r, i) {
@@ -3070,19 +3152,19 @@
       if (wart.some(function (x) { return x !== wart[0]; })) rozne[i] = true;
     });
     var msg = el('div', { class: 'vdo-msg', role: 'status', 'aria-live': 'polite', hidden: true });
-    var karty = el('div', { class: 'vdo-versions' });
+    var karty = el('div', { class: 'vdo-versions vdo-zewn' });
     var tresc = el('div', {}, [
-      el('p', { class: 'vdo-note', text: 'Żadna wersja nie zniknęła. Wybierz, która jest prawidłowa. Do czasu wyboru ocena odpowiedzi wg ChPL czeka, jeśli wybór może ją zmienić.' }),
+      el('p', { class: 'vdo-note', text: (brak ? '' : 'Żadna wersja nie zniknęła. ') + 'Wybierz, która jest prawidłowa.' }),
+      brak ? el('p', { class: 'vdo-hint', text: dopisekJeszcze(wpis) + ' Zwykle dociera z synchronizacją. Z wyborem możesz na nią poczekać.' }) : null,
       karty,
       el('p', { class: 'vdo-hint', text: (Object.keys(rozne).length ? 'Różnice są zaznaczone.' : 'Wersje różnią się tylko sposobem zapisu.') +
-        ' Odrzucona wersja zostaje w historii wpisu.' }),
+        (liscie.length > 2 ? ' Odrzucone wersje pozostają zapisane' : ' Odrzucona wersja pozostaje zapisana') + ' w danych pacjenta.' }),
       msg
     ]);
-    var data = dataPL(wpis.punkt && wpis.punkt.dateISO);
-    var o = okno('Wpis ' + (data ? 'z ' + data : 'bez daty') + ' poprawiono na dwóch urządzeniach', ctx.nazwa || '', tresc, { homeContext: ctx.homeContext });
+    var o = okno('Ten wpis ma ' + ileWersji(liscie), [ctx.nazwa, 'wpis ' + zDnia(wpis.punkt && wpis.punkt.dateISO)].filter(Boolean).join(' · '), tresc, { homeContext: ctx.homeContext });
     if (!o) return null;
     liscie.forEach(function (v, idx) {
-      var b = el('button', { type: 'button', class: 'vilda-auth-btn vilda-auth-btn-primary', text: 'Zostaw tę wersję' });
+      var b = el('button', { type: 'button', class: 'vdo-btn', text: 'Zostaw tę wersję' });
       b.addEventListener('click', function () {
         if (ctx.homeContext && (!aktualny(ctx) || !o.isCurrent() || b.disabled)) return;
         Array.prototype.forEach.call(karty.querySelectorAll('button'), function (x) { x.disabled = true; });
@@ -3098,7 +3180,7 @@
       karty.appendChild(el('section', { class: 'vdo-version', 'aria-label': 'Wersja ' + (idx + 1) }, [
         el('h3', { class: 'vdo-version-h', text: kto }),
         el('dl', { class: 'vdo-version-dl' }, opisy[idx].reduce(function (acc, r, i) {
-          if (r[0] === 'Wiek' && !rozne[i]) return acc;
+          if ((r[0] === 'Wiek' || r[0] === 'Stan') && !rozne[i]) return acc;
           acc.push(el('dt', { text: r[0] }));
           acc.push(el('dd', { class: rozne[i] ? 'vdo-diff' : null, text: r[1] }));
           return acc;
@@ -3110,6 +3192,52 @@
   }
 
   // ── Sekcja w Karcie ──────────────────────────────────────────────────────────────
+
+  function wyborWersji(ctx, wpis, opis) {
+    return el('button', { type: 'button', class: 'vdo-btn', text: 'Wybierz wersję', 'aria-label': opis || null, onclick: function () { konflikt(ctx, wpis); } });
+  }
+
+  function znaneBrakujace(wpis) { return wpis.brakuje.filter(function (v) { return !v.nieznana; }); }
+
+  /** Wpis ma dwie wersje do wyboru, a zapis wizyty zna jeszcze inną. Po wyborze ocena już na nią nie czeka, więc lekarz musi o niej
+      wiedzieć przed wyborem; gdy dotrze później, Karta zapyta o nią jeszcze raz. */
+  function dopisekJeszcze(wpis) {
+    var znane = znaneBrakujace(wpis);
+    return znane.length
+      ? 'W zapisie wizyty jest jeszcze inna wersja tego wpisu (' + (Dz().roznice(znane, wpis.punkt) || 'różny sposób zapisu') + '), której nie ma na tym urządzeniu.'
+      : 'Przy zapisie wizyty ten wpis miał jeszcze inną wersję, której nie ma na tym urządzeniu.';
+  }
+
+  /** Dopisek przy wpisie, którego inną wersję zna tylko zapis wizyty (makieta K1). Wybierać nie ma czego. */
+  function dopisekBrakuje(ctx, wpis, policzySie) {
+    var znane = znaneBrakujace(wpis);
+    var roznice = znane.length ? Dz().roznice(znane, wpis.punkt) : '';
+    return 'Na tym urządzeniu brakuje innej wersji tego wpisu' +
+      (!znane.length ? ' (przy zapisie wizyty miał dwie)' : /^\d/.test(roznice) ? ' (' + roznice + ' w zapisie wizyty)'
+        : ' (w zapisie wizyty — ' + (roznice || 'różny sposób zapisu') + ')') +
+      '. Zwykle dociera z synchronizacją. Jeżeli się nie pojawi, sprawdź wpis i zapisz go' + (wDocPro(ctx, wpis) ? ' w DocPro' : '') +
+      ', nawet bez zmian.' + (policzySie ? ' Wtedy ocena policzy się sama.' : '');
+  }
+
+  function dopisekPowtorka(ctx, wpis) {
+    return 'Możliwa powtórka wpisu ' + zDnia(wpis.powtarza.dateISO) + '. Jeżeli to ten sam pomiar, usuń jeden z nich' +
+      (wDocPro(ctx, wpis) ? ' w DocPro' : '') + '.';
+  }
+
+  /** Co aplikacja liczy raz: powtórki dołączone do widocznych wpisów (makieta K3). Tylko do sprawdzenia, bez przycisków. */
+  function polaczonePowtorki(wpisy) {
+    return wpisy.reduce(function (r, x) {
+      return r.concat((x.powtorki || []).map(function (c) {
+        var v = c.liscie[c.liscie.length - 1], data = zDnia(x.punkt.dateISO);
+        return el('li', { class: 'vdo-item vdo-item-copy' }, [
+          el('span', {}, [(dataPL(v.dane.dateISO) || 'bez daty') + ' · ' + Dz().TYPY[v.dane.type] + ' · ' + liczbaPL(v.dane.weight, 1) + ' kg ', odznaka(v.dane.weightSource)]),
+          el('p', { class: 'vdo-dop', text: v.retracted
+            ? 'Zapisana drugi raz przy synchronizacji, potem usunięta. Liczy się wpis ' + data + '.'
+            : 'Zapisana drugi raz przy synchronizacji. Liczy się raz, jako wpis ' + data + '. Żaden zapis nie został usunięty.' })
+        ]);
+      }));
+    }, []);
+  }
 
   function sekcja(opcje) {
     var o = opcje || {};
@@ -3159,7 +3287,7 @@
       var p = x.punkt;
       var akcje = el('div', { class: 'vdo-row-actions' });
       if (x.stan === 'konflikt') {
-        akcje.appendChild(el('button', { type: 'button', class: 'vdo-btn', text: 'Wybierz wersję', onclick: function () { konflikt(ctx, x); } }));
+        akcje.appendChild(wyborWersji(ctx, x));
       } else if (wDocPro(ctx, x)) {
         var idPowodu = 'vdoWhy-' + o.patientId + '-' + idx;
         akcje.appendChild(el('button', { type: 'button', class: 'vdo-btn vdo-btn-docpro', text: 'Edytuj w DocPro →', title: wDocPro(ctx, x), 'aria-describedby': idPowodu, onclick: function () { if (aktualny(ctx)) doDocPro(ctx, 'edytuj', x); } }));
@@ -3179,7 +3307,12 @@
           el('span', { class: 'vdo-meas' }, p.height > 0 ? [liczbaPL(p.height, 1) + ' cm ', odznaka(p.heightSource)] : ['wzrost —']),
           bmi != null ? el('span', { class: 'vdo-bmi', text: 'BMI ' + liczbaPL(bmi, 1) }) : null
         ]),
-        x.stan === 'konflikt' ? el('p', { class: 'vdo-conflict-t', text: 'Dwie wersje tego wpisu (poprawiony na dwóch urządzeniach albo w dwóch kartach). Wybierz prawidłową.' }) : null,
+        x.stan === 'konflikt' ? el('p', { class: 'vdo-conflict-t', text: Dz().doWyboru(x).length > 2
+          ? 'Kilka wersji tego wpisu (poprawiony na kilku urządzeniach albo w kilku kartach). Wybierz prawidłową.'
+          : 'Dwie wersje tego wpisu (poprawiony na dwóch urządzeniach albo w dwóch kartach). Wybierz prawidłową.' }) : null,
+        x.brakuje && x.brakuje.length ? el('p', { class: 'vdo-dop', text: x.stan === 'konflikt' ? dopisekJeszcze(x)
+          : dopisekBrakuje(ctx, x, typeof o.ocenaPoWpisie === 'function' && o.ocenaPoWpisie(x)) }) : null,
+        x.powtarza ? el('p', { class: 'vdo-dop', text: dopisekPowtorka(ctx, x) }) : null,
         p.comment ? el('p', { class: 'vdo-comment', text: p.comment }) : null,
         akcje
       ]));
@@ -3200,16 +3333,19 @@
       dawne = el('p', { class: 'vdo-hint', text: 'Wpisy z dawnych wizyt przeniesione ze źródłem „gabinet”.' });
       if (!karta) dolne.push(dawne);
     }
-    if (usuniete.length) {
-      var otwarte = !!usunieteRozwiniete[o.patientId];
-      var przyciskU = el('button', { type: 'button', class: 'vdo-more', 'aria-expanded': otwarte ? 'true' : 'false', text: 'Usunięte wpisy (' + usuniete.length + ') ' + (otwarte ? '▴' : '▾') });
-      przyciskU.addEventListener('click', function () {
+    function zwijana(nazwa, liczba, rozwiniete) {
+      var otwarte = !!rozwiniete[o.patientId];
+      var przycisk = el('button', { type: 'button', class: 'vdo-more', 'aria-expanded': otwarte ? 'true' : 'false', text: nazwa + ' (' + liczba + ') ' + (otwarte ? '▴' : '▾') });
+      przycisk.addEventListener('click', function () {
         if (!aktualny(ctx)) return;
-        usunieteRozwiniete[o.patientId] = !usunieteRozwiniete[o.patientId];
+        rozwiniete[o.patientId] = !rozwiniete[o.patientId];
         if (typeof o.onRysuj === 'function') o.onRysuj(); else if (typeof o.onZmiana === 'function') o.onZmiana();
       });
-      dolne.push(przyciskU);
-      if (otwarte) {
+      dolne.push(przycisk);
+      return otwarte;
+    }
+    if (usuniete.length) {
+      if (zwijana('Usunięte wpisy', usuniete.length, usunieteRozwiniete)) {
         dolne.push(el('ul', { class: 'vdo-list vdo-list-deleted' }, usuniete.map(function (x) {
           var d = x.biezaca.dane;
           return el('li', { class: 'vdo-item vdo-item-deleted' }, [
@@ -3220,6 +3356,10 @@
           ]);
         })));
       }
+    }
+    var powtorki = polaczonePowtorki(wiersze);
+    if (powtorki.length && zwijana('Połączone powtórki', powtorki.length, powtorkiRozwiniete)) {
+      dolne.push(el('ul', { class: 'vdo-list vdo-list-copies' }, powtorki));
     }
 
     var cofnij = null;
@@ -3238,7 +3378,16 @@
       }
     }
 
-    var konflikty = stan.konflikty.length
+    // W karcie — pasek pod jej nagłówkiem (makieta K1), po jednym zdaniu z przyciskiem na wpis; bez karty — komunikat nad listą.
+    var pasek = karta && stan.konflikty.length
+      ? el('div', { class: 'vdo-msg vdo-msg-err vdo-zewn vdo-wersje', role: 'status' }, wiersze.filter(function (x) { return x.stan === 'konflikt'; }).map(function (x) {
+        return el('div', { class: 'vdo-wersje-wpis' }, [
+          el('p', { text: zdanieOWersjach(x) }),
+          wyborWersji(ctx, x, 'Wybierz wersję wpisu ' + zDnia(x.punkt.dateISO))
+        ]);
+      }))
+      : null;
+    var konflikty = !karta && stan.konflikty.length
       ? el('div', { class: 'vdo-msg vdo-msg-err', role: 'status' }, [
         el('span', { class: 'vdo-msg-t', text: stan.konflikty.length === 1
           ? 'Jeden wpis ma dwie wersje — wybierz prawidłową (przycisk „Wybierz wersję” przy wpisie).'
@@ -3261,10 +3410,10 @@
         o.wyjscie.akcje = akcje;
         o.wyjscie.komunikat = msgDodaj;
         o.wyjscie.liczba = widoczne.length;
+        o.wyjscie.pasek = pasek;
       }
       return el('section', { class: 'vdo vdo-karta', 'aria-label': 'Wpisy leczenia' }, [
         jakDziala(o.patientId, [wstep, podpowiedz, dawne]),
-        konflikty,
         cofnij,
         msg,
         lista
