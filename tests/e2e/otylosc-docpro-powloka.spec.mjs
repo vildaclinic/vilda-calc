@@ -10,6 +10,7 @@ import { clickSave } from '../support/visit-identity-fixture.mjs';
 //     poprzednia wersja aplikacji), a monitor znów musi pokazać każdy pomiar raz;
 //   • DocPro wczytany w tle, zanim wybrano pacjentkę — poprawka musi trafić do dziennika, a nie tylko do formularza;
 //   • pacjentka zamknięta na Start, a potem inny pacjent — DocPro w tle nie może przywrócić jej punktów ani dopisać ich jemu;
+//   • w nowym zapisie wizyty tej samej pacjentki doszedł dawny punkt — nie może zniknąć z listy, także gdy DocPro stoi w tle;
 //   • wpis zmieniony w Karcie przy otwartym DocPro ma być na liście po powrocie, a lek z przycisku „Ustaw” (jest tylko na liście)
 //     ma zostać po powrocie i po kolejnych zapisach wizyty.
 // Zegar jest PRAWDZIWY: pod zegarem testów (tests/support/test-czas.mjs) odtworzenie pacjenta kończy się w innej kolejności
@@ -226,4 +227,44 @@ test('OP-4: po powrocie do DocPro widać wpis zmieniony w Karcie, a lek z „Ust
   await page.waitForTimeout(3000);
   expect(await lekiWizyty()).toEqual(zLekiem);
   expect(await lista(docpro)).toEqual(poprawione);
+});
+
+test('OP-5: pacjentka otwarta drugi raz z zapisu wizyty, w którym doszedł dawny punkt — punkt zostaje w DocPro i w następnym zapisie', async ({ page }) => {
+  test.setTimeout(240_000);
+  page.on('dialog', (okno) => okno.accept());
+  await planPro(page);
+  await zapamietujListy(page);
+  const { start, id } = await pacjentka(page);
+  await openPatientOverview(start, id);
+  await openVisitAnalysis(start, 'restore');
+  const docpro = await przejdz(page, 'DocPro');
+  await expect.poll(() => lista(docpro), { timeout: 30_000 }).toEqual(CZTERY);
+  await spokoj(docpro);
+  await przejdz(page, 'Start');
+  // Zapis wizyty z urządzenia z poprzednią wersją aplikacji: punkt jest w wizycie, a nie ma go w dzienniku.
+  await start.evaluate(async ({ pid, punkt }) => {
+    const { payload } = (await window.VildaVault.getPatient(pid)).snapshots[0];
+    await window.VildaVault.savePatient({ ...payload, obesityTherapyPoints: [...payload.obesityTherapyPoints, punkt] }, { patientId: pid, dedup: false });
+  }, { pid: id, punkt: PUNKT('p-wrz', 'continue', '2026-09-14', 5, 76, 161) });
+  expect(await wWizycie(start, id)).toHaveLength(5);
+  await docpro.evaluate(() => { window.__listy.length = 0; });
+  await openPatientOverview(start, id);
+  await openVisitAnalysis(start, 'restore');
+  // DocPro stoi w tle z tą samą pacjentką i czyta dziennik po podmianie listy. Dotąd gubił wtedy punkt (4 z 5), a pełną listę
+  // przywracała dopiero powłoka przy powrocie do DocPro.
+  await expect.poll(() => docpro.evaluate(() => window.__listy), { timeout: 30_000, message: 'lista z nowego zapisu dotarła do DocPro w tle' }).toContain(5);
+  await spokoj(docpro);
+  const piec = [...CZTERY.slice(0, 2), 'continue 2026-09-14 76', ...CZTERY.slice(2)];
+  expect(await lista(docpro)).toEqual(piec);
+  await przejdz(page, 'DocPro');
+  await spokoj(docpro);
+  expect(await lista(docpro)).toEqual(piec);
+  await monitor(docpro);
+  await docpro.locator('#obesityTherapyTableWrap tr', { hasText: '09.11.2026' }).locator('button:not(.obm-del)').first().click();
+  await docpro.locator('#obesityWeight').fill('73,4');
+  await docpro.locator('#obesityMonitorSection .obm-visit button', { hasText: /Kontynuacj|Zapisz/ }).first().click();
+  await expect(docpro.locator('#obesityTherapyActionMsg')).toContainText(ZAPISANO);
+  await clickSave(page);
+  await expect.poll(() => wWizycie(start, id), { timeout: 30_000 }).toEqual([80, 77, 76, 75, 73.4]);
+  expect(await wKarcie(start, id)).toEqual([...piec.slice(0, 4), 'continue 2026-11-09 73.4']);
 });
