@@ -55,6 +55,16 @@ describe('retainIntakeObservations po usunięciu punktu GH w otwartej wizycie', 
   const { retainIntakeObservations: retain, removedGhPointMeasurements: removed } = load();
   const deleted = removed(applied([]), [[POINTS[1]], [POINTS[1]]]);
 
+  it('K13-5 4: pomiar poprzedniej wizyty równy dzisiejszemu dostaje swój wiersz, dzisiejszy nie dostaje jego identyfikatora', () => {
+    const earlier = { ...CURRENT, uid: 'fikc-poprzedni', dateISO: '2026-12-03' };
+    for (const history of [[earlier], [CURRENT, earlier]]) {
+      expect(retain([MANUAL, CURRENT, earlier], applied([MANUAL, ...history]))).toEqual([MANUAL, CURRENT, earlier]);
+      expect(retain([MANUAL, earlier, CURRENT], applied([MANUAL, ...history]))).toEqual([MANUAL, earlier, CURRENT]);
+    }
+    // Bez zgodnego identyfikatora adnotacje dostaje jedyny równy wiersz kalkulatora, jak dotąd.
+    expect(retain([MANUAL, CURRENT], applied([MANUAL, earlier]))).toEqual([MANUAL, earlier]);
+  });
+
   it('bez usuniętego punktu brakujący wiersz nadal blokuje (dotychczasowa ochrona)', () => {
     expect(retain([MANUAL, OTHER, CURRENT], applied([MANUAL, MIRROR, OTHER, CURRENT]))).toBeNull();
     expect(retain([MANUAL, OTHER, CURRENT], applied([MANUAL, MIRROR, OTHER, CURRENT]), [])).toBeNull();

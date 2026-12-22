@@ -113,6 +113,19 @@ describe('DocPro preserves the identity of retained manual intake measurements',
     const { archivedIntakeObservations: merge } = harness().win;
     const another = { ...point, uid: 'fictional-second', dateISO: '2026-04-01' };
     expect(merge([point], [archived, another], [point])).toBeNull();
+    expect(merge([point, point], [archived, another], [point, point])).toBeNull();
+  });
+
+  // K13-5 4: an earlier measurement can be corrected to the values of the open visit.
+  it('keeps equal measurements apart by their identifiers, in any order', () => {
+    const { archivedIntakeObservations: merge } = harness().win;
+    const earlier = { ...point, uid: 'fictional-manual', dateISO: '2026-03-25' };
+    expect(merge([point, earlier], [point, archived], [point, earlier])).toEqual([point, archived]);
+    expect(merge([earlier, point], [point, archived], [point, earlier])).toEqual([archived, point]);
+    // The archive does not know the equal row yet, so the working one is used as it is.
+    expect(merge([point, earlier], [point], [point, earlier])).toEqual([point, earlier]);
+    // The working history has another identifier than the calculator: the visit is not saved.
+    expect(merge([point, earlier], [point, archived], [point, { ...earlier, uid: 'fictional-other' }])).toBeNull();
   });
 });
 

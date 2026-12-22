@@ -1404,9 +1404,11 @@ function retainIntakeObservations(calculated,source,removedGhPoints=[]){
   const plain=row=>Object.keys(row).every(key=>["ageMonths","ageYears","months","height","weight"].includes(key));
   const removed=[...removedGhPoints],mirrors=[];
   const retain=(row,age)=>{
-    const index=result.findIndex((candidate,i)=>!used.has(i)&&candidate.ageMonths===age&&
-      candidate.height===J(row.height)&&candidate.weight===J(row.weight));
-    if(index<0)return false;
+    const equal=[...result.keys()].filter(i=>!used.has(i)&&result[i].ageMonths===age&&
+      result[i].height===J(row.height)&&result[i].weight===J(row.weight));
+    if(!equal.length)return false;
+    // The open visit can repeat an earlier measurement. The identifier tells them apart.
+    const index=equal.find(i=>(result[i].uid||"")===(row.uid||""))??equal[0];
     used.add(index);
     result[index]=Object.assign({},row,result[index]);
     return true;
@@ -1458,11 +1460,17 @@ function archivedIntakeObservations(current,archive,working){
   for(const row of current){
     const key=pointKey(row),stored=storedRows.get(key)||[],draft=draftRows.get(key)||[];
     if(!stored.length||!draft.length){result.push(row);continue}
-    if(stored.length!==1||draft.length!==1||currentRows.get(key).length!==1){
+    const group=currentRows.get(key),mine=item=>(item.uid||"")===(row.uid||"");
+    // The open visit can repeat an earlier measurement. Identifiers tell the two
+    // apart when the draft and the calculator hold exactly the same ones.
+    const apart=group.length>1&&[group,stored,draft].every(rows=>new Set(rows.map(item=>item.uid||"")).size===rows.length)&&
+      group.length===draft.length&&draft.every(item=>group.some(other=>(other.uid||"")===(item.uid||"")));
+    if(apart&&!stored.some(mine)){result.push(row);continue}
+    if(!apart&&(stored.length!==1||draft.length!==1||group.length!==1)){
       if(stored.some(item=>extra(item).length)||draft.some(item=>extra(item).length))return null;
       result.push(row);continue;
     }
-    const prior=stored[0],live=draft[0];
+    const prior=apart?stored.find(mine):stored[0],live=apart?draft.find(mine):draft[0];
     if(["uid","ghId","visitId","snapshotId"].some(id=>live[id]&&live[id]!==prior[id])){
       result.push(de(live));continue;
     }

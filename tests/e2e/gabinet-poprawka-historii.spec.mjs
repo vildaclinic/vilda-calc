@@ -7,7 +7,7 @@ import { readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { przyciskPunktuGh } from '../support/gabinet-gh-wzrost.mjs';
 import { BLOCK, DIALOG, encounter, newVisit, quiet } from '../support/gh-punkty-karta-r3.mjs';
-import { CHWILA, LINIA, analiza, drugaWizyta, oknoPomiarow, pomiaryW, wiersz, zakoncz, zapisW, zastosuj } from '../support/gabinet-poprawka-historii.mjs';
+import { CHWILA, LINIA, analiza, drugaWizyta, edytujWizyte, oknoPomiarow, pomiaryW, wiersz, zakoncz, zapisW, zastosuj } from '../support/gabinet-poprawka-historii.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, chwila: CHWILA });
 test.setTimeout(240_000);
@@ -142,6 +142,22 @@ test('kilka pomiarów w tym wieku i sam wiek kostny: historia pomiarów bez zmia
   expect((await pomiaryW(frame, 120)).spozycie).toEqual(przed10);
 });
 
+test('punkt GH zasłonięty równym wierszem ręcznym: poprawka obejmuje tylko wiersz, kopia zostaje przy punkcie', async ({ page }) => {
+  // Mostek nie rysuje wiersza punktu, gdy ręczny wiersz ma te same wartości. Punkt (8 l. 0 mies., 130 cm, 26 kg) i tak istnieje.
+  const { frame, id, druga } = await drugaWizyta(page, { obie: [{ ageYears: 8, ageMonths: 96, height: 130, weight: 26 }] });
+  const przed = await pomiaryW(frame, 96);
+  expect(przed.wzrastanie).toEqual([{ h: 130, w: 26, uid: '', dzien: '', gh: '' }]);
+  expect(przed.spozycie).toHaveLength(1);
+  const dialog = await oknoPomiarow(frame), row = await wiersz(dialog, 8, 0);
+  await row.pole(3).fill('27');
+  await expect(row.linia).toHaveText('Historia pomiarów ma kilka pomiarów z 8 l. 0 mies., więc poprawka obejmie tylko ten wiersz.');
+  await zastosuj(frame, dialog);
+  await expect.poll(async () => (await pomiaryW(frame, 96)).wzrastanie.filter(({ gh }) => !gh)).toMatchObject([{ h: 130, w: 27 }]);
+  expect((await pomiaryW(frame, 96)).spozycie).toEqual(przed.spozycie);
+  await zakoncz(frame, id);
+  expect((await zapisW(frame, id, druga, 96)).spozycie).toMatchObject([{ h: 130, w: 26 }]);
+});
+
 // Powrót z DocPro: ekran „Start”, na nim „Wróć do wizyty” do otwartej wizyty.
 async function wrocDoWizyty(page, frame, id) {
   await (await visibleChromeMenu(page)).locator('a[href="index.html"]').click();
@@ -203,6 +219,26 @@ test('„Zakończ wizytę” w DocPro otwartym wcześniej po poprawce ze „Spo�
   await zakonczWDocPro(page, frame, id);
   const pomiar = [{ h: 135, w: 32, uid: UID, gh: '' }];
   expect(await zapisW(frame, id, trzecia, 108)).toEqual({ wzrastanie: pomiar, spozycie: pomiar });
+});
+// Poprawka może dać te same wartości, co pomiar otwartej wizyty. Obie obserwacje zostają osobno, każda ze swoim identyfikatorem.
+test('pomiar poprzedniej wizyty poprawiony na wartości dzisiejszego, dwa zapisy z DocPro — bez odmowy i bez zamiany pomiarów', async ({ page }) => {
+  const { frame, id, druga } = await drugaWizyta(page, { shell: true });
+  const [poprzedni] = (await pomiaryW(frame, 161)).wzrastanie;
+  await docpro(page); await wrocDoWizyty(page, frame, id);
+  const dialog = await oknoPomiarow(frame), ostatni = await wiersz(dialog, 13, 5);
+  await ostatni.pole(2).fill('160.6'); await ostatni.pole(3).fill('47.8');
+  await expect(ostatni.linia).toHaveText(LINIA);
+  await zastosuj(frame, dialog);
+  await zakonczWDocPro(page, frame, id);
+  const oba = { wzrastanie: [{ h: 160.6, w: 47.8, uid: poprzedni.uid }], spozycie: expect.arrayContaining([
+    { h: 160.6, w: 47.8, uid: '', gh: '' }, { h: 160.6, w: 47.8, uid: poprzedni.uid, gh: '' }]) };
+  expect(await zapisW(frame, id, druga, 161)).toMatchObject(oba);
+  expect((await zapisW(frame, id, druga, 161)).spozycie).toHaveLength(2);
+  // Ponowna edycja i drugi zapis z DocPro: identyczne liczby nie blokują porównania historii.
+  await edytujWizyte(frame, id, druga);
+  await zakonczWDocPro(page, frame, id);
+  expect(await zapisW(frame, id, druga, 161)).toMatchObject(oba);
+  expect((await zapisW(frame, id, druga, 161)).spozycie).toHaveLength(2);
 });
 test('punkt GH z powiązanego wiersza bez zmian, „Zakończ wizytę” w DocPro — kopia zostaje bez identyfikatora, jako kopia punktu', async ({ page }) => {
   const { frame, id } = await drugaWizyta(page, { shell: true });

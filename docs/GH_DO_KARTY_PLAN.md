@@ -911,7 +911,8 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
   zmian do zapisu wizyty; 9 — telefon jak na planszach; 10 — jeden PR. K13-5: 1 — wiersz i kopia dostają trwały wspólny
   identyfikator (mechanizm z #1370), więc dalsze korekty, także ze „Spożycia”, obejmują oba; 2 — jedyny wyjątek od pkt 38
   `EDM_AGENT_GUIDE.md`; 3 — także pomiar poprzedniej wizyty z dniem; 4 — zapis wizyty z DocPro poprawić, jeśli test pokaże
-  odmowę — testy jej nie pokazały, kod zapisu bez zmian. Zasady i przykłady: sekcja „K13” przy P-PRO-HISTORY
+  odmowę — pokazał ją przegląd, gdy poprawiony pomiar poprzedniej wizyty ma te same liczby co dzisiejszy; zapis
+  rozróżnia teraz takie pomiary po identyfikatorze. Zasady i przykłady: sekcja „K13” przy P-PRO-HISTORY
   w `docs/clinical/ALGORITHMS.md`.
 
 ### Etap 6 — kolejne moduły

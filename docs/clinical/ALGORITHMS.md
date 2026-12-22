@@ -57368,21 +57368,28 @@ z dwóch widoków obejmuje oba.
   z kompletem danych, w tym wieku tylko jeden wiersz „Spożycia” i tylko jeden
   wiersz „Wzrastania” z tym pomiarem. Kopia nie ma innego identyfikatora, dnia
   ani pochodzenia. Pomiar otwartej wizyty (wiersz zablokowany) się nie liczy.
+  Wiek 0 l. 0 mies. (pomiar urodzeniowy) to pełny wiek. Bez wieku jest tylko
+  wiersz z pustymi polami lat i miesięcy.
 - Przed kliknięciem pod wierszem jest linia „Poprawka obejmie też ten pomiar
   w historii pomiarów (Spożycie, wykresy).”. Przy usuwaniu linia nad stopką okna
   brzmi „Pomiar 135,0 cm, 29,9 kg z 9 l. 0 mies. zniknie też z historii pomiarów.”.
 - Kilka pomiarów w tym wieku albo punkt GH z tym pomiarem: historia zostaje bez
   zmian, a linia brzmi „Historia pomiarów ma kilka pomiarów z 9 l. 0 mies., więc
   poprawka obejmie tylko ten wiersz.” (przy usuwaniu „… więc usunięcie …”).
+  Punkt GH liczy się z listy punktów leczenia, bo ręczny wiersz o tych samych
+  wartościach zasłania jego wiersz w tabeli.
+- To samo dotyczy wiersza już powiązanego, gdy jego jedyna kopia pasuje też do
+  punktu GH albo do drugiego, niezmienianego wiersza „Wzrastania”. Kopia traci
+  wtedy powiązanie i zostaje w historii przy tamtym pomiarze.
 - Zmiana wieku przenosi kopię. Gdy pod nowym wiekiem ten pomiar już jest, dawna
   kopia znika i zostaje jeden wiersz. Wyczyszczenie wzrostu albo masy i zmiana
   samego wieku kostnego nie zmieniają historii. Wiersz już powiązany zachowuje
   wspólną korektę z P-PRO-HISTORY: wyczyszczenie obejmuje oba widoki, a linia pod
   wierszem o tym mówi.
-- Kilka wierszy zmienionych w jednym „Zastosuj dane” ocenia się razem, na danych
-  sprzed kliknięcia. Kopia innego wiersza, który w tym samym kroku znika albo
-  zmienia pomiar, nie jest „pomiarem, który już tam jest”. Kopia wiersza, którego
-  lekarz nie zmienia, zostaje przy nim.
+- Kilka wierszy zmienionych w jednym „Zastosuj dane” ocenia się razem. „Pomiar,
+  który już tam jest” to pomiar obecny pod nowym wiekiem po całej operacji. Nie
+  jest nim więc kopia wiersza, który w tym samym kroku znika albo zmienia
+  pomiar. Kopia wiersza, którego lekarz nie zmienia, zostaje przy nim.
 - Punkt GH zapisany z powiązanego wiersza zastępuje wiersz „Wzrastania”
   (poprawka D). Przy dwóch zapisanych historiach mostek nie dopisuje punktu do
   „Spożycia”, więc zostaje tam kopia pomiaru bez identyfikatora. Reguła 10 A
@@ -57390,18 +57397,23 @@ z dwóch widoków obejmuje oba.
   z wierszem, także przy nowym wierszu dodanym w tej wizycie.
 
 **Zakres.** Tylko okno Gabinetu. Klasyczny Start, Free, DocPro i samo narzędzie
-„Szacowane spożycie energii” nie łączą wierszy po wartościach. Wcześniej zapisane
-wizyty się nie zmieniają. „Wybierz z historii pomiarów” w oknie punktu GH pokazuje
+„Szacowane spożycie energii” nie łączą wierszy po wartościach. Wiersze powiązane
+wcześniej (np. nowy pomiar w pierwszej wizycie) zmieniają się razem jak dotąd,
+a linia w oknie też o tym mówi. Wcześniej zapisane wizyty się nie zmieniają. „Wybierz z historii pomiarów” w oknie punktu GH pokazuje
 dawną wartość do zapisu wizyty (5A13 13).
 
 **Wpływ kliniczny.** Szacowane spożycie (kcal/d), wykresy, tempo wzrastania
 i ΔhSDS liczą się z poprawionej wartości. Wzory, progi, jednostki i normy bez
 zmian.
 
-**Zapis wizyty z DocPro (K13-5 4).** Obawa o odmowę „Nie udało się potwierdzić
-historii pomiarów…” się nie potwierdziła. DocPro po przejściu wczytuje aktualną
-historię, także gdy otwarto go przed poprawką. Kod zapisu z DocPro bez zmian,
-a testy utrwalają nową i edytowaną wizytę po poprawce i po usunięciu.
+**Zapis wizyty z DocPro (K13-5 4).** Po zwykłej poprawce i po usunięciu odmowy
+„Nie udało się potwierdzić historii pomiarów…” nie ma, także gdy DocPro otwarto
+wcześniej. Odmowa pojawiała się w jednym przypadku: poprawiony pomiar poprzedniej
+wizyty miał ten sam wiek, wzrost i masę co pomiar otwartej wizyty. Zapis
+porównywał wtedy dwa pomiary o tych samych liczbach i nie odróżniał ich od siebie.
+Mógł też przypisać dzisiejszemu pomiarowi identyfikator i dzień poprzedniego.
+Teraz takie pomiary rozróżnia identyfikator. Gdy identyfikatory w kalkulatorze
+i w szkicu wizyty się różnią, zapis nadal odmawia.
 
 **Przykłady (dane fikcyjne, `gabinet-poprawka-historii.spec.mjs`).**
 
@@ -57415,6 +57427,8 @@ a testy utrwalają nową i edytowaną wizytę po poprawce i po usunięciu.
 | „×” przy 9 l. 0 mies. | pomiar znika z obu historii i z zapisu wizyty |
 | „×” przy 10 l. 0 mies. (141 cm, 33 kg) i 9 l. 0 mies. poprawione na te wartości | oba widoki mają ten pomiar raz, ze wspólnym identyfikatorem |
 | drugi pomiar 134 cm, 29 kg w tym wieku | „Wzrastanie” 31 kg, „Spożycie” bez zmian |
+| ręczny wiersz 8 l. 0 mies., 130 cm, 26 kg, równy punktowi GH; masa 26 → 27 kg | „Wzrastanie” 27 kg, „Spożycie” nadal 26 kg jako kopia punktu |
+| pomiar poprzedniej wizyty 13 l. 5 mies. poprawiony na dzisiejsze 160,6 cm, 47,8 kg; dwa zapisy z DocPro | oba zapisy bez odmowy; „Spożycie” ma dwa pomiary, identyfikator ma tylko poprzedni |
 
 Testy: `tests/unit/growth-history-restore-intent.test.mjs` (granica 0,05, każdy
 warunek, zmiana wieku, kilka wierszy naraz, usunięcie, punkt GH), `tests/e2e/gabinet-poprawka-historii.spec.mjs`

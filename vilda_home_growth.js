@@ -389,8 +389,9 @@
   // K13 (decyzje właściciela K13 1–10 i K13-5 1–4, 21–22.12.2026): poprawka albo usunięcie wiersza obejmuje jedyną kopię
   // tego pomiaru w „Szacowanym spożyciu energii”. Lekarz czyta o tym przed „Zastosuj dane”; sam odczyt niczego nie łączy.
   function correctedMeasurement(row) {
-    return row ? [Math.round(12 * Number(row.values[0] || 0) + Number(row.values[1] || 0)), Number(row.values[2] || 0),
-      Number(row.values[3] || 0), row.dateISO] : null;
+    // Wiek 0 l. 0 mies. to pomiar urodzeniowy; bez wieku jest tylko wiersz z dwoma pustymi polami.
+    return row ? [row.values[0] === '' && row.values[1] === '' ? null : 12 * Number(row.values[0]) + Number(row.values[1]),
+      Number(row.values[2]), Number(row.values[3]), row.dateISO] : null;
   }
   function measurementAge(values) {
     var months = Math.round(12 * Number(values[0] || 0) + Number(values[1] || 0));
