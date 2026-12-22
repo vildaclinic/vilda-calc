@@ -2763,6 +2763,12 @@
       })));
     }
     kontener.hidden = false;
+    // Pytanie stoi na dole okna: na telefonie jego przyciski byłyby pod krawędzią. scrollIntoView jest tam wyłączone (custom-fixes.js).
+    var okno = akcje && akcje.length && kontener.closest ? kontener.closest('.vdo-dialog') : null;
+    if (okno && okno.getBoundingClientRect) {
+      var poza = kontener.getBoundingClientRect().bottom - okno.getBoundingClientRect().bottom;
+      if (poza > 0) okno.scrollTop += poza + 12;
+    }
   }
 
   function wyborZrodla(domyslne, etykieta) {
@@ -3042,10 +3048,19 @@
             ? c.sprawdz(stan.punkty, { rodzaj: 'edytuj', id: punkt.id, punkt: k })
             : c.sprawdz(stan.punkty, { rodzaj: 'dodaj', punkt: k });
         } catch (_e) { r = null; }
-        if (r && !r.ok) {
-          komunikat(msg, 'err', r.wybor
+        var przenosi = !!(r && r.ok && r.potwierdz), pytanie = przenosi ? pytanieOCykl(stan.punkty, r.punkty, k) : null;
+        if (r && (!r.ok || (przenosi && !pytanie))) {
+          komunikat(msg, 'err', r.ok || r.wybor
             ? 'Ta data nie należy do aktywnego cyklu leczenia. Nowy cykl zaczyna się od Włączenia — dodaj je w DocPro przy wizycie.'
             : r.komunikat || 'Tego wpisu nie da się zapisać w tym miejscu cyklu.');
+          return;
+        }
+        // Zgoda dotyczy tego jednego pytania: data, która przenosi wpis do jeszcze innego cyklu, pyta od nowa.
+        if (pytanie && potwierdzenia.cykl !== pytanie) {
+          komunikat(msg, 'warn', pytanie, [
+            { etykieta: 'Popraw datę', run: function () { komunikat(msg, '', ''); pDate.focus(); } },
+            { etykieta: 'Zapisz mimo to', glowny: true, run: function () { potwierdzenia.cykl = pytanie; proba(); } }
+          ]);
           return;
         }
       }
@@ -3103,9 +3118,63 @@
     return zapiszPlan(ctx, plan);
   }
 
+  function cyklZ(podzial, punkt) {
+    return podzial.cykle.filter(function (c) { return c.punkty.indexOf(punkt) >= 0; })[0] || null;
+  }
+
+  /** „Wegovy, 10.01–01.03.2026” — lek i daty cyklu; trwający: „Wegovy, od 10.01.2026”. */
+  function opisCyklu(punkty) {
+    var od = dataPL(punkty[0].dateISO), koniec = punkty[punkty.length - 1], doKiedy = koniec.type === 'end' ? dataPL(koniec.dateISO) : '';
+    var daty = !od || od === doKiedy ? od : !doKiedy ? 'od ' + od : (od.slice(6) === doKiedy.slice(6) ? od.slice(0, 5) : od) + '–' + doKiedy;
+    return [Cy().nazwaLeku(punkty[0]), daty].filter(Boolean).join(', ');
+  }
+
+  /**
+   * Makieta K5 (P-OTYLOSC-PRZYWROC): skutek nowej daty, gdy reguły o nią pytają. `przed` i `po` — punkty przed poprawką i po
+   * niej, `punkt` — poprawiony wpis (w `po`). Zwraca pytanie, gdy wpis przechodzi do innego cyklu, a null, gdy zostałby sam
+   * w nowym: cyklu bez Włączenia Karta nie zaczyna, tak samo przy „+ Kontynuacja” i „Przywróć”.
+   */
+  function pytanieOCykl(przed, po, punkt) {
+    var c = Cy(), stary = cyklZ(c.podziel(przed), przed.filter(function (p) { return p.id === punkt.id; })[0]), nowy = cyklZ(c.podziel(po), punkt);
+    var inne = nowy.punkty.filter(function (p) { return p !== punkt; }), opis = inne.length ? opisCyklu(inne) : '';
+    return inne.length
+      ? 'Nowa data przenosi wpis z cyklu ' + stary.numer + ' do cyklu ' + nowy.numer + (opis ? ' (' + opis + ')' : '') + '. Zapisać poprawkę?'
+      : null;
+  }
+
+  /**
+   * Makieta K4 (P-OTYLOSC-PRZYWROC): powód, dla którego usuniętej Kontynuacji nie da się przywrócić, bo nie pasuje już do
+   * cykli leczenia. null — pasuje albo reguły jej nie dotyczą: Włączenie i Zakończenie dodaje się ponownie w DocPro, a dawny
+   * wpis bez daty wraca jak dotąd (bez niego punkty stoją według dat, z nim według wieku, więc nie ma z czym porównać).
+   */
+  function odmowaPrzywrocenia(stan, wpis) {
+    var c = Cy(), punkt = Object.assign({}, wpis.biezaca.dane), dzien = dataPL(punkt.dateISO);
+    if (!c || punkt.type !== 'continue' || !dzien) return null;
+    var r = c.sprawdz(stan.punkty, { rodzaj: 'dodaj', punkt: punkt });
+    if (r.ok) return null;
+    var podzial = c.podziel(stan.punkty.concat([punkt])), ten = cyklZ(podzial, punkt);
+    var poprzedni = podzial.cykle[ten.numer - 2], koniec = poprzedni && poprzedni.zakonczenie;
+    var powod = 'wpis nie pasuje do cyklu leczenia.';
+    if (r.wybor) {
+      powod = koniec
+        ? dzien + ' jest po Zakończeniu leczenia (' + c.opisPunktu(koniec) + '). Nowy cykl zaczyna się od Włączenia.'
+        : 'w dzienniku nie ma Włączenia, od którego zaczyna się leczenie.';
+    } else if (r.kod === 'przed-wlaczeniem') {
+      powod = dzien + ' jest przed Włączeniem leczenia (' + c.opisPunktu(ten.wlaczenie) + ').';
+    } else if (r.kod === 'przerwa') {
+      powod = dzien + ' wypada w przerwie między cyklami leczenia (Zakończenie ' + c.opisPunktu(koniec) + ', Włączenie ' + c.opisPunktu(ten.wlaczenie) + ').';
+    } else if (r.kod === 'zmiana-substancji') {
+      var inny = ten.punkty.filter(function (p) { return p !== punkt && c.substancja(p) && c.substancja(p) !== c.substancja(punkt); })[0];
+      if (inny) powod = 'wpis ma inny lek (' + c.nazwaLeku(punkt) + ') niż cykl leczenia (' + c.nazwaLeku(inny) + ').';
+    }
+    return 'Nie można przywrócić: ' + powod;
+  }
+
   function przywroc(ctx, entryId) {
     if (!aktualny(ctx)) return Promise.resolve(null);
     var wpisP = Dz().wpisPoId(ctx.stan, entryId);
+    var odmowa = wpisP ? odmowaPrzywrocenia(ctx.stan, wpisP) : null;
+    if (odmowa) return Promise.reject(new Error(odmowa));
     var docpro = wpisP ? wDocPro(ctx, wpisP) : null;
     if (docpro) return Promise.reject(new Error(docpro.replace('poprawiasz go', 'dodajesz go ponownie')));
     delete ostatnieUsuniecie[ctx.patientId];
@@ -3347,9 +3416,17 @@
     if (usuniete.length) {
       if (zwijana('Usunięte wpisy', usuniete.length, usunieteRozwiniete)) {
         dolne.push(el('ul', { class: 'vdo-list vdo-list-deleted' }, usuniete.map(function (x) {
-          var d = x.biezaca.dane;
+          var d = x.biezaca.dane, odmowa = odmowaPrzywrocenia(stan, x);
+          var opis = el('span', { text: (dataPL(d.dateISO) || 'bez daty') + ' · ' + Dz().TYPY[d.type] + ' · ' + liczbaPL(d.weight, 1) + ' kg' });
+          if (odmowa) {
+            var idPowodu = 'vdoOdmowa-' + x.entryId;
+            return el('li', { class: 'vdo-item vdo-item-copy' }, [
+              el('div', { class: 'vdo-item-head' }, [opis, el('button', { type: 'button', class: 'vdo-btn', text: 'Przywróć', disabled: true, 'aria-describedby': idPowodu })]),
+              el('p', { id: idPowodu, class: 'vdo-dop', text: odmowa })
+            ]);
+          }
           return el('li', { class: 'vdo-item vdo-item-deleted' }, [
-            el('span', { text: (dataPL(d.dateISO) || 'bez daty') + ' · ' + Dz().TYPY[d.type] + ' · ' + liczbaPL(d.weight, 1) + ' kg' }),
+            opis,
             wDocPro(ctx, x)
               ? el('button', { type: 'button', class: 'vdo-btn vdo-btn-docpro', text: 'Dodaj ponownie w DocPro →', title: wDocPro(ctx, x).replace('poprawiasz go', 'dodajesz go ponownie'), onclick: function () { if (aktualny(ctx)) doDocPro(ctx, 'ponownie', x); } })
               : el('button', { type: 'button', class: 'vdo-btn', text: 'Przywróć', onclick: function () { zBledem(przywroc(ctx, x.entryId)); } })
@@ -3367,7 +3444,8 @@
     if (u) {
       var wpisU = Dz().wpisPoId(stan, u.entryId);
       if (wpisU && wpisU.stan === 'usuniety') {
-        cofnij = el('div', { class: 'vdo-msg vdo-msg-info', role: 'status' }, [
+        // Po usunięciu przebieg mógł się zmienić (np. Zakończenie dodane w DocPro). Powód stoi wtedy przy wpisie w „Usuniętych”.
+        if (!odmowaPrzywrocenia(stan, wpisU) && !wDocPro(ctx, wpisU)) cofnij = el('div', { class: 'vdo-msg vdo-msg-info', role: 'status' }, [
           el('span', { class: 'vdo-msg-t', text: 'Wpis z ' + (dataPL(u.dateISO) || 'dziennika') + ' usunięty z dziennika.' }),
           el('div', { class: 'vdo-msg-actions' }, [
             el('button', { type: 'button', class: 'vdo-btn', text: 'Cofnij', onclick: function () { zBledem(przywroc(ctx, u.entryId)); } })

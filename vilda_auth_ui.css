@@ -2782,6 +2782,11 @@ body.vilda-modal-alert-open #scrollTopBtn {
   background: #f5fafb !important;
 }
 
+/* P-OTYLOSC-PRZYWROC (makieta K4): nieaktywne „Przywróć” nie reaguje na najechanie; wyszarza je ogólna reguła button:disabled. */
+.vdo .vdo-btn:disabled {
+  pointer-events: none;
+}
+
 .vdo .vdo-btn:focus-visible,
 .vdo-zewn .vdo-btn:focus-visible {
   outline: var(--border-emphasis) solid var(--primary);
