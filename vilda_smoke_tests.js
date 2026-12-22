@@ -103,7 +103,7 @@
     'vilda_baseline_pacjenta.js?v=8',
     'vilda_dob_age.js?v=20',
     'vilda_food_summary.js?v=3',
-    'vilda_estimated_intake.js?v=4',
+    'vilda_estimated_intake.js?v=5',
     'vilda_update_prep.js?v=102',
     'vilda_growth_reference_data.js?v=1',
     'vilda_professional_module.js?v=17',
