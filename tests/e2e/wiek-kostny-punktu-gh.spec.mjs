@@ -238,8 +238,9 @@ for (const { osoba, poPoprawce } of [
 });
 
 // Pomiar punktu GH wpisany jeszcze raz ręcznie, a potem usunięty. Dodany wiersz jest kopią punktu, więc pomiar liczy się raz
-// i tempo zostaje. Po usunięciu wraca wiersz punktu. „Spożycie” nie traci tego pomiaru, także w wizycie zapisanej w aplikacji,
-// która ma dwie historie i niczego sama do „Spożycia” nie dopisuje.
+// i tempo zostaje. Po usunięciu wraca wiersz punktu. „Spożycie” ma wtedy obie kopie, wpisaną i punktu, jak bez tej reguły:
+// są równe, więc kalorie stoją. Pomiaru nie traci także w wizycie zapisanej w aplikacji, która ma dwie historie i niczego
+// sama do „Spożycia” nie dopisuje.
 test('wiersz dodany obok równego punktu GH i usunięty: tempo bez przerwy, pomiar punktu zostaje w obu historiach', async ({ page }) => {
   const frame = await createFictionalAccount(page), WARTOSCI = ['10', '6', '131.5', '26.5'];
   const id = await zapisz(frame, pacjentka({ ...PACJENTKI[0], wiersze: [] }));
@@ -247,14 +248,16 @@ test('wiersz dodany obok równego punktu GH i usunięty: tempo bez przerwy, pomi
   await openVisitAnalysis(frame, 'restore');
   const stan = () => frame.evaluate(() => {
     const lista = (rows, wzrost) => [...document.querySelectorAll(rows)].filter(r => r.dataset.locked !== 'true' && r.querySelector(wzrost).value)
-      .map(r => [Number(r.querySelector(wzrost).value), !!r.dataset.ghId]).sort((x, y) => x[0] - y[0]);
+      .map(r => [Number(r.querySelector(wzrost).value), !!r.dataset.ghId]).sort((x, y) => x[0] - y[0] || x[1] - y[1]);
     const tempo = window.advancedGrowthData?.tempo?.cmPerYear;
     return { wzrastanie: lista('#advMeasurements .measure-row', '.adv-height'), spozycie: lista('#intakeMeasurements .measure-row-intake', '.intake-ht'),
       tempo: tempo ? Number(tempo.toFixed(6)) : null };
   });
   const PUNKTY = [[128, true], [131.5, true], [134.8, true]], ZAPISANE = { wzrastanie: PUNKTY, spozycie: PUNKTY, tempo: 6.5 };
-  const Z_KOPIA = { wzrastanie: [[128, true], [131.5, false], [134.8, true]], tempo: 6.5 };
+  const Z_KOPIA = { wzrastanie: [[128, true], [131.5, false], [134.8, true]],
+    spozycie: [[128, true], [131.5, false], [131.5, true], [134.8, true]], tempo: 6.5 };
   const sprawdz = oczekiwane => expect.poll(stan, { timeout: 30_000 }).toEqual(oczekiwane);
+  const kalorie = () => frame.evaluate(() => window.intakeEstimatedKcalPerDay);
   const usun = async () => {
     const dialog = await otworzDane(frame), wpisy = dialog.locator('.vhome-growth-entry');
     const nr = await wpisy.evaluateAll(lista => lista.findIndex(r => {
@@ -265,15 +268,19 @@ test('wiersz dodany obok równego punktu GH i usunięty: tempo bez przerwy, pomi
     await zastosuj(dialog);
   };
   await sprawdz(ZAPISANE);
+  const przed = await kalorie();
+  expect(przed).toBeGreaterThan(0);
 
   const dialog = await otworzDane(frame);
   await dialog.getByRole('button', { name: '+ Dodaj pomiar', exact: true }).click();
   const nowy = dialog.locator('[data-growth-row^="new-"]').first();
   for (const [nr, wartosc] of WARTOSCI.entries()) await pole(nowy, nr).fill(wartosc);
   await zastosuj(dialog);
-  await sprawdz({ ...Z_KOPIA, spozycie: Z_KOPIA.wzrastanie });
+  await sprawdz(Z_KOPIA);
+  await expect.poll(kalorie).toBe(przed);
   await usun();
   await sprawdz(ZAPISANE);
+  await expect.poll(kalorie).toBe(przed);
 
   await frame.locator('#weight').fill('29.6');
   await frame.locator('#weight').blur();
@@ -291,7 +298,7 @@ test('wiersz dodany obok równego punktu GH i usunięty: tempo bez przerwy, pomi
   for (const [nr, klasa] of ['ageY', 'ageM', 'ht', 'wt'].entries()) await dodany.locator('.intake-' + klasa).fill(WARTOSCI[nr]);
   await dodany.locator('.intake-wt').blur();
   await zastosuj(okno.dialog);
-  await sprawdz(expect.objectContaining(Z_KOPIA));
+  await sprawdz(Z_KOPIA);
   await usun();
   await sprawdz(ZAPISANE);
 });
