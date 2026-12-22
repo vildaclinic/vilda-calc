@@ -100,8 +100,9 @@ async function deployment() {
         const readers = currentTail.slice(currentTail.indexOf(clearMain) + clearMain.length, currentTail.indexOf(saveClcr));
         // #1362 (P-PRO-HISTORY) dodał w czytnikach blokadę starszych edytorów
         // i projekcję szkicu wzrastania wg planu (blok z 656a9937).
-        // #1372: readMainSessionVisit w czytnikach. Blok przypięty z ea6932fe.
-        expect(sha256(readers)).toBe('db297aedd945062b9912151be2f84cefd0f8ff60fce50cc4d5f0bff162684372');
+        // #1372: readMainSessionVisit w czytnikach.
+        // #1379: czytnik ownerOnly (sam właściciel szkicu) dla Klirensu. Blok przypięty z 533738b5.
+        expect(sha256(readers)).toBe('aaa325f8990506cb5b92f09260f7b3da4ab91d6944de03665cb2c67bb629bc9a');
         // #1293 added one export next to getTabId.
         const tabExport = 'getTabId:Re,sessionLoadNotice,isIosStandalonePwa:M';
         expect(currentTail.split(tabExport)).toHaveLength(2);
