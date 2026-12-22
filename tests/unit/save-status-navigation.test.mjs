@@ -342,15 +342,21 @@ describe('P-STATUS-WIERSZ — sama pozycja wiersza nie jest zmianą', () => {
   const row = (ageMonths, height, weight, domIndex, extra = {}) => ({
     ageMonths, ageYears: ageMonths / 12, height, weight, ...(domIndex === undefined ? {} : { domIndex }), ...extra,
   });
-  // 96 mies.: pomiar przyjęty z bazy. Jeden zapis nie ma pozycji, drugi pamięta koniec tabeli.
+  // 96 mies.: starszy pomiar. Przyjęty z bazy nie ma pozycji w zapisie. Dopisany na dole ma ostatnią:
+  // tabela Free sama układa zapis według wieku, a tabela PRO zapisuje wiersze tak, jak stoją (`bottom`).
   const saved = (...positions) => [
     row(84, 123.6, 23.9, positions[0]),
     row(96, 129, 26, positions[1], { uid: 'm-fikcyjny-96', dateISO: '2021-06-17' }),
     row(108, 135, 29.9, positions[2]), row(120, 141, 33, positions[3]), row(144, 153, 40, positions[4]),
   ];
+  const bottom = () => {
+    const [a, older, ...rest] = saved();
+    return [a, ...rest, older].map((value, index) => ({ ...value, domIndex: index }));
+  };
+  // Ponownie otwarta wizyta stoi według wieku, z pozycjami liczonymi od nowa.
   function reopened(section, rows, edit = () => {}) {
     const payload = value => ({ ...fictionalPayload(), visit: clone(VISIT), [section]: { data: { measurements: value } } });
-    const live = payload(rows.map((value, index) => ({ ...value, domIndex: index })));
+    const live = payload([...rows].sort((x, y) => x.ageMonths - y.ageMonths).map((value, index) => ({ ...value, domIndex: index })));
     edit(live[section].data.measurements, live);
     const legacyReference = { fp: JSON.stringify({ core: payload(rows), clcr: null }), dirty: false,
       savedAtISO: SAVED_AT, snapshotCount: 4, patientName: live.name };
@@ -360,15 +366,31 @@ describe('P-STATUS-WIERSZ — sama pozycja wiersza nie jest zmianą', () => {
   }
 
   it.each([
-    ['advanced', 'przyjęty z bazy', [0, undefined, 1, 2, 3]],
-    ['advanced', 'dopisany na dole tabeli', [0, 4, 1, 2, 3]],
-    ['growthBasic', 'przyjęty z bazy', [0, undefined, 1, 2, 3]],
-    ['growthBasic', 'dopisany na dole tabeli', [0, 4, 1, 2, 3]],
-  ])('%s: starszy pomiar %s nie daje zmiany po odświeżeniu', (section, _label, positions) => {
-    const env = reopened(section, saved(...positions));
+    ['advanced', 'przyjęty z bazy', saved(0, undefined, 1, 2, 3)],
+    ['advanced', 'dopisany na dole tabeli', bottom()],
+    ['advanced', 'z dawną pozycją na dole', saved(0, 4, 1, 2, 3)],
+    ['growthBasic', 'przyjęty z bazy', saved(0, undefined, 1, 2, 3)],
+    ['growthBasic', 'dopisany na dole tabeli', saved(0, 4, 1, 2, 3)],
+  ])('%s: starszy pomiar %s nie daje zmiany po odświeżeniu', (section, _label, rows) => {
+    const env = reopened(section, rows);
     expect(env.indicator.getState()).toBe('saved');
-    expect(JSON.parse(JSON.parse(env.storage.get('vilda-save-ref-v1')).fp).core[section].data.measurements)
-      .toEqual(clone(saved(...positions)));
+    expect(JSON.parse(JSON.parse(env.storage.get('vilda-save-ref-v1')).fp).core[section].data.measurements).toEqual(clone(rows));
+    const edited = clone(env.payload);
+    edited[section].data.measurements[1].weight = 26.1;
+    env.replace(edited);
+    env.compare();
+    expect(env.indicator.getState()).toBe('dirty');
+  });
+
+  // Dwa pomiary z jednego miesiąca: o zmianie decyduje ich kolejność i liczba.
+  it.each([
+    ['bez zmian', () => {}, 'saved'],
+    ['zamienione miejscami', rows => { [rows[3], rows[4]] = [rows[4], rows[3]].map((value, i) => ({ ...value, domIndex: i + 3 })); }, 'dirty'],
+    ['z dopisanym drugim takim samym', rows => { rows.splice(5, 0, { ...rows[4] }); rows.forEach((value, index) => { value.domIndex = index; }); }, 'dirty'],
+    ['z jednym usuniętym', rows => { rows.splice(3, 1); rows.forEach((value, index) => { value.domIndex = index; }); }, 'dirty'],
+  ])('advanced: dwa pomiary z tego samego miesiąca %s', (_label, edit, state) => {
+    const rows = [...bottom(), row(120, 141.4, 33.6, 5)];
+    expect(reopened('advanced', rows, edit).indicator.getState()).toBe(state);
   });
 
   it('pomiar nadal stojący na dole tabeli porównuje się razem z pozycją, jak dotąd', () => {
@@ -419,8 +441,8 @@ describe('P-STATUS-WIERSZ — sama pozycja wiersza nie jest zmianą', () => {
   };
   it.each(['advanced', 'growthBasic'].flatMap(section => Object.keys(edits).map(name => [section, name])))(
     '%s: %s nadal oznacza niezapisane zmiany', (section, name) => {
-      for (const positions of [[0, 4, 1, 2, 3], [0, undefined, 1, 2, 3], [0, 1, 2, 3, 4]]) {
-        const env = reopened(section, saved(...positions), edits[name]);
+      for (const rows of [saved(0, 4, 1, 2, 3), saved(0, undefined, 1, 2, 3), saved(0, 1, 2, 3, 4), bottom()]) {
+        const env = reopened(section, rows, edits[name]);
         expect(env.indicator.getState()).toBe('dirty');
       }
     });

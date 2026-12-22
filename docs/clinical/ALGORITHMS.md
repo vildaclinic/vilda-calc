@@ -57398,8 +57398,8 @@ i treść nowego raportu.
 - Uzupełnienie (22.12.2026). Pozycja wiersza w tabeli nie jest daną pomiaru.
   Pomiar przyjęty z bazy lub dopisany na dole staje po ponownym otwarciu wizyty
   na miejscu według wieku. Sama różnica pozycji nie oznacza niezapisanych zmian.
-  Zmiana wartości, wieku, dnia, identyfikatora, notatki, kolejności lub liczby
-  pomiarów nadal je oznacza.
+  Zmiana wartości, wieku, dnia, identyfikatora, notatki lub liczby pomiarów nadal
+  je oznacza, tak samo zamiana miejscami dwóch pomiarów z tego samego miesiąca.
 
 Przykład fikcyjny z `tests/e2e/gabinet-wizyta-doroslego-zapis.spec.mjs`. Ostatnia
 wizyta w wieku 19 lat, 165 cm i 64 kg, oraz cztery pomiary z dzieciństwa (84, 108,
