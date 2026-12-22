@@ -27,7 +27,7 @@ W formularzu Klirensu odtworzenie tej samej wizyty zachowuje zapisaną datę pom
 
 ### Przyjęcie pomiarów z innego okna
 
-Jeśli podczas pracy inna osoba dopisze pomiar, opcja „Przyjmij dane z bazy” zachowuje go w zapisywanej wersji karty. Po potwierdzeniu zapisu ten sam pomiar powinien być widoczny w odpowiedniej tabeli i w kopii roboczej. Odświeżenie strony i ponowne zapisanie bez zmian zachowują przyjęte wiersze. Świadome usunięcie wiersza w tabeli nadal działa.
+Jeśli podczas pracy inna osoba dopisze pomiar, opcja „Przyjmij dane z bazy” zachowuje go w zapisywanej wersji karty. Po potwierdzeniu zapisu ten sam pomiar powinien być widoczny w odpowiedniej tabeli i w kopii roboczej. Odświeżenie strony i ponowne zapisanie bez zmian zachowują przyjęte wiersze. Świadome usunięcie wiersza w tabeli nadal działa. Jeśli przyjmiesz poprawioną wartość pomiaru, zobaczysz ją także w „Szacowanym spożyciu energii”.
 
 Przed aktualizacją formularza aplikacja sprawdza konto, pacjenta i identyfikator wizyty. Jeżeli w trakcie zapisu zmieniono tabelę lub nie można potwierdzić zapisanej wersji, zabezpiecz lokalne zmiany i ponownie otwórz właściwą wizytę z historii. Na starszych wersjach aplikacji po ponownym zapisie mogło brakować przyjętego pomiaru. W takim przypadku sprawdź wcześniejsze wersje tej samej karty.
 

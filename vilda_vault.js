@@ -1450,11 +1450,34 @@ function Bb7(t){
 function Bb4(t,e){if(!t||!e)return!1;const n=function(r){return typeof r=="number"&&isFinite(r)?r:null};return n(t.height)===n(e.height)&&n(t.weight)===n(e.weight)}
 function Bb3(t){const e={};return qe(t).forEach(function(n){const r=Bb7(n);r&&(e[r]=n)}),e}
 function Bb5(t){const e=new Error(t||"Zapis anulowany.");return e.vildaSaveAborted=!0,e}
+/* P-PRO-HISTORY: „Przyjmij dane z bazy” replaces a whole measurement, so its copy in
+   the intake history of the submitted visit changes with it. Only an unambiguous
+   shared uid names that copy, and only while it equals the version being replaced.
+   Otherwise nothing changes here and the check of contradictory copies stops the save. */
+function MeasurementAcceptCopy(payload, rows, before, accepted) {
+  const history = payload.intake?.history, uid = before?.uid, age = tn(accepted);
+  if (MeasurementUseBasic() || !uid || age === null || !Array.isArray(history)) return;
+  const copies = history.filter(row => row?.uid === uid), copy = copies[0];
+  if (copies.length !== 1 || rows.filter(row => row?.uid === uid).length !== 1 ||
+      [copy, before, accepted].some(row => row.ghId || row.ghSync) ||
+      ['visitId', 'snapshotId'].some(key => copy[key] && accepted[key] && copy[key] !== accepted[key]) ||
+      tn(copy) !== tn(before) || !Bb4(copy, before) || (copy.dateISO || null) !== (before.dateISO || null)) return;
+  // The intake calculator holds complete rows only. The measurement itself stays in the growth history.
+  if (![accepted.height, accepted.weight].every(Number.isFinite)) {
+    history.splice(history.indexOf(copy), 1);
+    return;
+  }
+  Object.assign(copy, {ageMonths:age, ageYears:age / 12, height:accepted.height, weight:accepted.weight});
+  if ('months' in copy) copy.months = age;
+  if (accepted.dateISO) copy.dateISO = accepted.dateISO;
+  else delete copy.dateISO;
+  history.sort((a, b) => (a.ageMonths || 0) - (b.ageMonths || 0));
+}
 async function Bb6(t,e,n,r,o,Bdo){const a=r&&r.payload?r.payload:null;if(!a)return null;const c={};o&&o.patientId===t&&Array.isArray(o.wiersze)&&o.wiersze.forEach(function(l){l&&l.gdzie&&(c[l.gdzie+"|"+Bb7(l.pomiar)]=!0)});const i=[],y=[];if(Bdo)Bdo_dopisz(i,e,n,a),Bdo_sekcje(e,n,a);else GrowthTables().forEach(function(l){const d=Bb3(n?n[l]:null),p=Bb3(e?e[l]:null);qe(a[l]).forEach(function(w){const S=Bb7(w);if(!S)return;const z=d[S],F=p[S];// Wiersz, ktory lekarz JUZ raz przyjal z bazy: nie ma go w formularzu, bo formularz
 // pokazuje stan sprzed przyjecia — ale to nie znaczy, ze lekarz go skasowal. Wraca
 // do zapisu po cichu, bez ponownego pytania o to samo.
 if(c[l+"|"+S]&&!F){y.push({gdzie:l,rodzaj:"dodany",pomiar:w});return}if(!z&&!F){i.push({gdzie:l,rodzaj:"dodany",pomiar:w});return}if(!F||Bb4(w,F))return;z&&Bb4(F,z)&&i.push({gdzie:l,rodzaj:"zmieniony",pomiar:w,wZapisie:F})})});if(!i.length&&!y.length)return null;let d="scal";if(i.length&&Bb9&&!Bdo)try{const l=await Bb9({patientId:t,foreign:JSON.parse(JSON.stringify(i)),headSnapshotId:r.snapshotId||null,headSavedAtISO:r.savedAtISO||null});l==="nadpisz"||l==="anuluj"||l==="scal"?d=l:d="scal"}catch{d="scal"}
-if(d==="anuluj")throw Bb5("Zapis anulowany \u2014 nic nie zmieniono.");const p=d==="nadpisz"?y:y.concat(i);if(!p.length)return{decyzja:"nadpisz",liczba:0,wiersze:[]};p.forEach(function(c){const l=c.gdzie;(!e[l]||typeof e[l]!="object")&&(e[l]={}),(!e[l].data||typeof e[l].data!="object")&&(e[l].data={}),Array.isArray(e[l].data.measurements)||(e[l].data.measurements=[]);const y=e[l].data.measurements,d=JSON.parse(JSON.stringify(c.pomiar));if(c.rodzaj==="zmieniony"){let p=-1;for(let w=0;w<y.length;w+=1)if(y[w]&&y[w].ghSync!==!0&&Bb7(y[w])===Bb7(c.pomiar)){p=w;break}p>=0?y[p]=d:y.push(d)}else y.push(d)}), GrowthTables().forEach(function(c){try{e[c]&&e[c].data&&Array.isArray(e[c].data.measurements)&&e[c].data.measurements.sort(function(l,y){return(l.ageMonths||0)-(y.ageMonths||0)})}catch{}});try{typeof console<"u"&&console.warn&&console.warn("[vault] zapis na starszej kopii \u2014 przyjeto z bazy:",p.length)}catch{}return{decyzja:d,liczba:d==="scal"?i.length:0,wiersze:p.map(function(c){return{gdzie:c.gdzie,pomiar:c.pomiar}})}}
+if(d==="anuluj")throw Bb5("Zapis anulowany \u2014 nic nie zmieniono.");const p=d==="nadpisz"?y:y.concat(i);if(!p.length)return{decyzja:"nadpisz",liczba:0,wiersze:[]};p.forEach(function(c){const l=c.gdzie;(!e[l]||typeof e[l]!="object")&&(e[l]={}),(!e[l].data||typeof e[l].data!="object")&&(e[l].data={}),Array.isArray(e[l].data.measurements)||(e[l].data.measurements=[]);const y=e[l].data.measurements,d=JSON.parse(JSON.stringify(c.pomiar));if(c.rodzaj==="zmieniony"){let p=-1;for(let w=0;w<y.length;w+=1)if(y[w]&&y[w].ghSync!==!0&&Bb7(y[w])===Bb7(c.pomiar)){p=w;break}p>=0?(MeasurementAcceptCopy(e,y,y[p],d),y[p]=d):y.push(d)}else y.push(d)}), GrowthTables().forEach(function(c){try{e[c]&&e[c].data&&Array.isArray(e[c].data.measurements)&&e[c].data.measurements.sort(function(l,y){return(l.ageMonths||0)-(y.ageMonths||0)})}catch{}});try{typeof console<"u"&&console.warn&&console.warn("[vault] zapis na starszej kopii \u2014 przyjeto z bazy:",p.length)}catch{}return{decyzja:d,liczba:d==="scal"?i.length:0,wiersze:p.map(function(c){return{gdzie:c.gdzie,pomiar:c.pomiar}})}}
 /* P-WIEK-KOSTNY-WIZYTY: kontekst v1 odroznia badanie biezace od ostatniego.
    Anti-clobber nadal chroni legacy oraz pomiary, ale nie zamienia jawnego current:null
    w poprzednia BA. Strona bez obslugi v1 zachowuje zapisany kontekst i jego pochodzenie. */

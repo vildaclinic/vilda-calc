@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 import { powloka } from '../support/powloka-harness.mjs';
@@ -1484,6 +1485,344 @@ describe('immediate native Save uses only the exact accepted main-session restor
         expect((await h.save())?.saved).not.toBe(true);
         expect(h.vault.savePatient).toHaveBeenCalledTimes(1);
       });
+  });
+
+  // P-PRO-HISTORY: w drugim oknie poprawiono dawny pomiar, a lekarz wybrał „Przyjmij dane z bazy”.
+  // Sejf zwraca zapis, w którym pomiar i jego kopia w historii spożycia mają tę samą wartość.
+  describe('P14b — PRO: przyjęta korekta pomiaru i historia spożycia', () => {
+    const visit = { version: 1, patientId: PID, visitId: '00000000-0000-4000-8000-000000000001',
+      origin: 'explicit', clinicalDateISO: '2026-06-17', createdAtISO: '2026-06-17T10:00:00.000Z' };
+    const other = { ageMonths: 120, ageYears: 10, height: 141, weight: 33, uid: 'fikc-pomiar-120' };
+    const form = { ageMonths: 144, ageYears: 12, height: 151, weight: 41, uid: 'fikc-pomiar-144', dateISO: '2025-06-17' };
+    const cells = row => ({ ageY: Math.floor(row.ageMonths / 12), ageM: row.ageMonths % 12, ht: row.height ?? '', wt: row.weight ?? '' });
+    const tableRow = row => {
+      const inputs = Object.fromEntries(Object.entries(cells(row)).map(([name, value]) => [name, { value: String(value) }]));
+      return { inputs, dataset: { measurementUid: row.uid, ...(row.dateISO && { measurementDate: row.dateISO }) },
+        querySelector: selector => inputs[selector.replace('.intake-', '')] };
+    };
+    const shown = ({ inputs, dataset }) => [...['ageY', 'ageM', 'ht', 'wt'].map(name => String(inputs[name].value)), dataset.measurementDate];
+    const expectedCells = row => [...Object.values(cells(row)).map(String), row.dateISO];
+
+    // confirmed: kopia w zapisanej historii spożycia (null, gdy sejf ją usunął).
+    async function acceptedCorrection(accepted, { table = true, confirmed = accepted, extra = {}, size = {}, whileSaving } = {}) {
+      const h = (table ? restoredStart : restored)({ prepare(value, source) {
+        value.win.VildaGrowthMode = { free: () => false, pro: () => true, pending: () => false };
+        value.win.VildaGrowthHistory = { clean: () => true, pending: () => false, project: clone };
+        value.win.crypto = { randomUUID: () => '00000000-0000-4000-8000-000000000002' };
+        loadBrowserScript('vilda_visit_context.js', value.win);
+        value.win.__VILDA_HOME_GABINET_PREVIEW__ = true;
+        Object.assign(source, { visit: clone(visit), intake: { ...source.intake, history: [clone(other), { ...form, ...extra }] } });
+        source.advanced.data.measurements = [clone(other), clone(form)];
+        Object.assign(source.user, size);
+        delete source.growthBasic;
+      } });
+      await vi.advanceTimersByTimeAsync(5);
+      h.win.lastLoadedData = clone(h.source);
+      h.win.intakeHistory = clone(h.source.intake.history);
+      h.fields.get('weight').value = '48';
+      const rows = [other, form].map(tableRow), recalculate = h.win.debouncedIntakeCalc = vi.fn();
+      if (table) h.fields.set('intakeMeasurements', { querySelectorAll: selector => selector === '.measure-row-intake' ? rows : [] });
+      const save = h.vault.savePatient.getMockImplementation(), byAge = list => list.sort((a, b) => a.ageMonths - b.ageMonths);
+      const correct = (value, copy = value) => h.vault.savePatient.mockImplementationOnce(async (payload, options) => {
+        payload.advanced.data.measurements = byAge([...payload.advanced.data.measurements.filter(row => row.uid !== form.uid), clone(value)]);
+        payload.intake.history = byAge(payload.intake.history.flatMap(({ dateISO, ...row }) =>
+          row.uid !== form.uid ? [{ ...row, dateISO }] : copy ? [{ ...row, ...clone(copy) }] : []).map(clone));
+        const result = await save(payload, options);
+        whileSaving?.(h, rows);
+        return Object.assign(result, { przyjeteZBazy: [{ gdzie: 'advanced', pomiar: clone(value) }] });
+      });
+      correct(accepted, confirmed);
+      return { h, rows, recalculate, correct };
+    }
+    const bothHistories = payload => [payload.advanced.data.measurements, payload.intake.history];
+
+    it.each([
+      ['masa', { ...form, weight: 41.5 }],
+      ['wzrost i dzień', { ...form, height: 152, dateISO: '2025-06-19' }],
+      ['masa bez dnia', { ...form, weight: 41.5, dateISO: undefined }],
+      ['wiek ze zmianą kolejności', { ...form, ageMonths: 110, ageYears: 110 / 12, height: 136, weight: 30, dateISO: '2022-08-17' }],
+    ])('%s: tabela, kopia robocza i następny zapis mają przyjętą wartość', async (_name, value) => {
+      const accepted = clone(value), { h, rows, recalculate } = await acceptedCorrection(accepted);
+      const expected = [other, accepted].sort((a, b) => a.ageMonths - b.ageMonths);
+      expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true, acceptedHistory: true });
+      expect(rows.map(shown)).toEqual([other, accepted].map(expectedCells));
+      expect(h.win.intakeHistory).toEqual(expected);
+      expect(recalculate).toHaveBeenCalledOnce();
+      expect(bothHistories(h.main())).toEqual([expected, expected]);
+      h.fields.get('weight').value = '49';
+      expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
+      expect(bothHistories(h.snapshots()[1])).toEqual([expected, expected]);
+      expect(recalculate).toHaveBeenCalledOnce();
+    });
+
+    it.each(['weight', 'height'])('przyjęty pomiar bez %s zostaje we wzrastaniu, a jego kopia znika ze spożycia', async field => {
+      const accepted = { ...form, [field]: null }, { h, rows } = await acceptedCorrection(accepted, { confirmed: null });
+      expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true, acceptedHistory: true });
+      expect(rows.map(shown)).toEqual([other, accepted].map(expectedCells));
+      expect(h.win.intakeHistory).toEqual([other]);
+      expect(bothHistories(h.main())).toEqual([[other, accepted], [other]]);
+      expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
+    });
+
+    it.each([
+      ['wiek ze zmianą kolejności', { ...form, ageMonths: 110, ageYears: 110 / 12, height: 136, weight: 30, dateISO: '2022-08-17' }],
+      ['brak masy', { ...form, weight: null }, null],
+    ])('%s: po przyjęciu karta jest zapisana, a zmiana masy ją odróżnia', async (_name, accepted, confirmed = accepted) => {
+      const { h } = await acceptedCorrection(accepted, { confirmed });
+      Object.assign(h.win, { setTimeout, clearTimeout });
+      h.win.document.readyState = 'complete';
+      loadBrowserScript('vilda_save_status_indicator.js', h.win);
+      const status = () => h.win.VildaSaveStatusIndicator.getCurrentDecision();
+      expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true, acceptedHistory: true });
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(status()).toMatchObject({ ready: true, state: 'saved' });
+      h.fields.get('weight').value = '49';
+      expect(status()).toMatchObject({ ready: true, state: 'dirty' });
+    });
+
+    it('strona bez tabeli spożycia zapisuje przyjętą wartość w kopii roboczej i w następnym zapisie', async () => {
+      const accepted = { ...form, weight: 41.5 }, { h, recalculate } = await acceptedCorrection(accepted, { table: false });
+      expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true, acceptedHistory: true });
+      expect(bothHistories(h.main())).toEqual([[other, accepted], [other, accepted]]);
+      expect(recalculate).not.toHaveBeenCalled();
+      expect(h.write()).toBe(true);
+      expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
+      expect(bothHistories(h.snapshots()[1])).toEqual([[other, accepted], [other, accepted]]);
+    });
+
+    // DocPro nie ma tabeli spożycia. Bierze ją z ukrytego Startu, który do ponownego otwarcia
+    // pokazuje pomiar sprzed przyjęcia. Lista kalkulatora i zapis DocPro są prawdziwe.
+    describe('DocPro przy ukrytym Starcie', () => {
+      const runtime = readFileSync('vilda_estimated_intake_runtime.js', 'utf8');
+      const accepted = { ...form, weight: 41.5 }, otherVisit = '00000000-0000-4000-8000-000000000003';
+      const ready = (h, visitId = visit.visitId) => h.api.prepareWorkingVisitIntake(PID, visitId);
+
+      async function docpro({ source = 'odtworzona sesja', current = { height: 158, weight: 48 }, value = accepted, confirmed, extra, size } = {}) {
+        const { h, correct } = await acceptedCorrection(value, { table: false, confirmed, extra, size });
+        if (source === 'wczytana karta') { h.api.applyLoadedData(clone(h.source), h.options); h.setFields(); h.win.lastLoadedData = clone(h.source); }
+        const start = { rows: clone([other, form]), archive: null, visit: clone(visit) };
+        const state = { mode: 'new', visitId: visit.visitId, date: visit.clinicalDateISO, snapshotId: null, revision: null };
+        const fields = { sex: 'M', age: 13, ageMonths: 0, intakePal: '1.8', intakeMeasurements: '', intakeResults: '' };
+        const measure = ({ height, weight }) => {
+          Object.assign(fields, { height, weight }); h.fields.get('height').value = String(height ?? ''); h.fields.get('weight').value = String(weight ?? '');
+          start.rows = [...(height && weight ? [{ ageMonths: 156, ageYears: 13, height, weight }] : []), ...start.rows.filter(row => row.uid)];
+        };
+        const home = { VildaGrowthMode: h.win.VildaGrowthMode, VildaVisitContext: { capture: () => start.visit },
+          VildaDataImportExport: { isMainSessionRestorePending: () => false }, VildaDobAge: { restorePending: () => false },
+          document: { getElementById: id => id in fields ? { value: String(fields[id] ?? '') } : null }, vildaFlushPendingIntakeForVisit: () => true,
+          ghTherapyPoints: [], readIntakeRows: () => clone(start.rows), intakeEstimatedKcalPerDay: 2160,
+          get intakeHistory() { return home.VildaEstimatedIntakeRuntime.buildEstimatedIntakeWindowHistory(clone(start.rows)); } };
+        new Function('window', 'globalThis', runtime)(home, home);
+        const encounter = { canSave: () => true, state: () => state, manualSaveReason: () => null, optionalField: () => true,
+          sourceVersion: () => ({ patientId: PID }), revisionTarget: () => null, captureReceipt: () => () => true,
+          archivedIntakeForVisit: () => clone(start.archive),
+          saved(_patientId, snapshotId, _visitId, _revision, payload) {
+            Object.assign(state, { snapshotId, revision: 0 }); start.archive = clone(payload.intake.history);
+          } };
+        Object.assign(h.win, { VildaDocproStatePersistence: {},
+          frameElement: { title: 'DocPro', classList: { contains: name => name === 'app-pane' }, matches: () => false },
+          parent: { document: h.win.document, VildaShell: { captureHomeVisitWriter: () => ({ home, encounter, isCurrent: () => true, receiptCurrent: () => true }) } } });
+        h.win.location.pathname = '/docpro.html';
+        h.vault.visitContentDigest = async () => 'fikcyjny-skrot';
+        measure(current);
+        return { h, start, state, measure, correct };
+      }
+      const identified = rows => clone(rows).filter(row => row.uid).sort((a, b) => a.ageMonths - b.ageMonths);
+      const bothIdentified = payload => bothHistories(payload).map(identified);
+      const table = (h, rows) => { h.fields.set('advMeasurements', h.field('advMeasurements')); h.win.advancedGrowthData = { measurements: clone(rows) }; };
+      const accept = h => h.save().then(result => expect(result).toMatchObject({ saved: true, referenceVerified: true, acceptedHistory: true }));
+
+      it.each(['odtworzona sesja', 'wczytana karta'])('%s: autozapis i następne zapisy mają przyjętą wartość, a ukryty Start się nie zmienia', async source => {
+        const { h, start, measure } = await docpro({ source });
+        await accept(h);
+        expect(bothIdentified(h.main())).toEqual([[other, accepted], [other, accepted]]);
+        expect(h.write()).toBe(true);
+        expect(bothIdentified(h.main())).toEqual([[other, accepted], [other, accepted]]);
+        measure({ height: 158, weight: 49 });
+        expect(ready(h)).toBe(true);
+        expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
+        expect(h.snapshots()[1]).toMatchObject({ user: { weight: 49 } });
+        expect(bothIdentified(h.snapshots()[1])).toEqual([[other, accepted], [other, accepted]]);
+        expect(identified(start.rows)).toEqual([other, form]);
+      });
+
+      it.each([
+        ['wzrost i dzień', { ...form, height: 152, dateISO: '2025-06-19' }],
+        ['wiek ze zmianą kolejności', { ...form, ageMonths: 110, ageYears: 110 / 12, height: 136, weight: 30, dateISO: '2022-08-17' }],
+        ['brak masy', { ...form, weight: null }, null],
+      ])('%s: następny zapis przechodzi', async (_name, value, confirmed) => {
+        const { h } = await docpro({ source: 'wczytana karta', value, confirmed });
+        await accept(h);
+        expect(h.write()).toBe(true);
+        expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
+        const rows = identified([other, value]), expected = [rows, confirmed === null ? [other] : rows];
+        expect([h.main(), h.snapshots()[1]].map(bothIdentified)).toEqual([expected, expected]);
+      });
+
+      // Drugie okno poprawia pomiar jeszcze raz albo przywraca pierwszą wartość.
+      it.each([41.8, 41])('kolejne przyjęcie tego samego pomiaru (%s kg) liczy się od wartości w ukrytym Starcie', async weight => {
+        const { h, correct } = await docpro({ source: 'wczytana karta' }), next = { ...form, weight };
+        await accept(h);
+        correct(next);
+        await accept(h);
+        expect(h.write()).toBe(true);
+        expect(bothIdentified(h.main())).toEqual([[other, next], [other, next]]);
+        expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
+        expect(bothIdentified(h.snapshots()[2])).toEqual([[other, next], [other, next]]);
+      });
+
+      it('świadomy powrót do dawnej wartości w DocPro nie jest cofany', async () => {
+        const { h } = await docpro();
+        await accept(h);
+        table(h, [other, form]);
+        expect(h.write()).toBe(true);
+        expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
+        for (const payload of [h.main(), h.snapshots()[1]]) expect(bothIdentified(payload)).toEqual([[other, form], [other, form]]);
+      });
+
+      it('pomiar usunięty w DocPro po przyjęciu: do historii spożycia nie wraca dawna wartość', async () => {
+        const { h } = await docpro();
+        await accept(h);
+        table(h, [other]);
+        expect(h.write()).toBe(true);
+        expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
+        for (const payload of [h.main(), h.snapshots()[1]]) expect(bothIdentified(payload)).toEqual([[other], [other, accepted]]);
+      });
+
+      it('wizyta bez wpisanych wymiarów: przyjęta kopia zachowuje dane z karty', async () => {
+        const size = { height: null, weight: null }, extra = { visitId: 'fikc-wizyta-dawna', snapshotId: 'fikc-zapis-dawny' };
+        const { h } = await docpro({ current: size, size, extra });
+        await accept(h);
+        expect(h.write()).toBe(true);
+        expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
+        for (const payload of [h.main(), ...h.snapshots()]) expect(payload.intake.history).toEqual([other, { ...accepted, ...extra }]);
+      });
+
+      // Powrót z innego narzędzia odtwarza sesję wizyty. Ukryty Start nadal pokazuje wtedy dawny pomiar.
+      const comeBack = async (h, change) => {
+        if (change) h.replaceMain(change(h.main()));
+        h.api.initMainSessionPersistence({ ...h.options, applyLoadedData: (value, options) => h.api.applyLoadedData(value, { ...h.options, ...options }) });
+        expect(h.win.vildaSession.restore()).toBe(true);
+        await vi.advanceTimersByTimeAsync(5);
+      };
+
+      it.each([
+        ['masa', accepted],
+        ['brak masy', { ...form, weight: null }, null],
+      ])('%s: powrót do DocPro z innego narzędzia zachowuje przyjętą wartość', async (_name, value, confirmed) => {
+        const { h, start, measure } = await docpro({ value, confirmed }), expected = [[other, value], confirmed === null ? [other] : [other, value]];
+        await accept(h);
+        for (const weight of [49, 50]) {
+          expect(h.write()).toBe(true);
+          await comeBack(h);
+          measure({ height: 158, weight });
+          expect(ready(h)).toBe(true);
+          expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
+          expect(h.snapshots().at(-1)).toMatchObject({ user: { weight } });
+          expect([h.main(), h.snapshots().at(-1)].map(bothIdentified)).toEqual([expected, expected]);
+        }
+        expect(identified(start.rows)).toEqual([other, form]);
+      });
+
+      it('powrót do DocPro po przywróceniu dawnej wartości w Gabinecie jej nie cofa', async () => {
+        const { h, measure } = await docpro(), old = rows => rows.map(row => row.uid === form.uid ? clone(form) : row);
+        await accept(h);
+        await comeBack(h, main => {
+          main.advanced.data.measurements = old(main.advanced.data.measurements); main.intake.history = old(main.intake.history); return main;
+        });
+        measure({ height: 158, weight: 49 });
+        expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
+        expect(bothIdentified(h.snapshots()[1])).toEqual([[other, form], [other, form]]);
+      });
+
+      it.each([
+        ['inna wartość w spożyciu tej sesji', main => {
+          main.intake.history = main.intake.history.map(row => row.uid === form.uid ? clone(form) : row); return main;
+        }],
+        ['inna wizyta', (main, { start, state }) => {
+          main.visit.visitId = start.visit.visitId = state.visitId = otherVisit; return main;
+        }],
+        ['inne konto', (main, { h }) => { h.changeAccount(); return main; }],
+        ['ponowne logowanie', (main, { h }) => { h.rotateSession(); return main; }],
+      ])('powrót do DocPro, %s: kopia z przyjęcia nie jest używana', async (_name, change) => {
+        const open = await docpro(), { h, start, state, measure } = open;
+        await accept(h);
+        await comeBack(h, main => change(main, open));
+        measure({ height: 158, weight: 49 });
+        expect((await h.save())?.saved).not.toBe(true);
+        expect(h.snapshots()).toHaveLength(1);
+        expect(identified(start.rows)).toEqual([other, form]);
+        expect(state.snapshotId).toBe('fictional-native-snapshot-1');
+      });
+
+      it('przejście przez inną wizytę kasuje kopię z przyjęcia także po powrocie do tej wizyty', async () => {
+        const { h, start, state, measure } = await docpro();
+        await accept(h);
+        for (const visitId of [otherVisit, visit.visitId]) {
+          start.visit.visitId = state.visitId = visitId;
+          await comeBack(h, main => { main.visit.visitId = visitId; return main; });
+        }
+        measure({ height: 158, weight: 48 });
+        expect(ready(h)).toBe(false);
+        start.rows = start.rows.map(row => row.uid === form.uid ? clone(accepted) : row);
+        expect(ready(h)).toBe(true);
+      });
+
+      it.each([
+        ['inna wartość', [{ ...form, weight: 43 }], false],
+        ['punkt GH', [{ ...form, ghId: 'fikc-punkt' }], false],
+        ['powtórzony identyfikator', [form, { ...form, weight: 43 }], false],
+      ])('%s w ukrytym Starcie: zapis wymaga sprawdzenia', async (_name, rows) => {
+        const { h, start } = await docpro();
+        await accept(h);
+        start.rows = clone([start.rows[0], other, ...rows]);
+        h.write();
+        expect(bothIdentified(h.main())).toEqual([[other, accepted], [other, accepted]]);
+        expect((await h.save())?.saved).not.toBe(true);
+        expect(h.snapshots()).toHaveLength(1);
+        expect(identified(start.rows)).toEqual([other, ...rows]);
+      });
+
+      // Po każdej z tych zmian formularz i karta są znowu zgodne. Brakuje tylko prawa do kopii z poprzedniego przyjęcia.
+      it.each([
+        ['inne konto', h => h.changeAccount()],
+        ['wylogowanie i ponowne logowanie', h => h.rotateSession()],
+        ['inny pacjent', h => h.storage.set('vildaCurrentPatientId', 'fikcyjny-inny-pacjent')],
+        ['inna wizyta tego pacjenta', (h, { start, state }) => {
+          h.win.lastLoadedData.visit.visitId = start.visit.visitId = state.visitId = otherVisit;
+          h.win.VildaVisitContext.load({ visit: start.visit });
+        }],
+        ['„Wyczyść”', (h, _start, saved) => {
+          h.api.clearAllData(); h.win.lastLoadedData = clone(saved);
+          h.storage.set('vildaCurrentPatientId', PID); h.win.VildaVisitContext.load(clone(saved));
+        }],
+        ['ponowne wczytanie karty', (h, _start, saved) => { h.api.applyLoadedData(clone(saved), h.options); h.win.lastLoadedData = clone(saved); }],
+      ])('%s: kopia z przyjęcia nie jest używana', async (_name, change) => {
+        const open = await docpro({ source: 'wczytana karta' }), { h, start, state, measure } = open;
+        await accept(h);
+        expect(ready(h)).toBe(true);
+        change(h, open, h.snapshots()[0]);
+        h.setFields(); measure({ height: 158, weight: 48 });
+        expect(ready(h, state.visitId)).toBe(false);
+        start.rows = start.rows.map(row => row.uid === form.uid ? clone(accepted) : row);
+        expect(ready(h, state.visitId)).toBe(true);
+      });
+    });
+
+    // Nic nie jest wybierane po cichu: różne wartości nadal zatrzymują następny zapis.
+    it.each([
+      ['wiersz poprawiony podczas zapisu', { whileSaving(h, rows) {
+        rows[1].inputs.wt.value = '42'; h.win.intakeHistory[1].weight = 42;
+      } }, { ...form, weight: 42 }],
+      ['zapis bez zgodnej kopii', { confirmed: { ...form, weight: 40 } }, form],
+    ])('%s: spożycie bez zmian', async (_name, options, expected) => {
+      const { h, rows } = await acceptedCorrection({ ...form, weight: 41.5 }, options);
+      expect(await h.save()).toMatchObject({ saved: true });
+      expect(shown(rows[1])).toEqual(expectedCells(expected));
+      expect(h.win.intakeHistory).toEqual([other, expected]);
+      expect((await h.save())?.saved).not.toBe(true);
+      expect(h.snapshots()).toHaveLength(1);
+    });
   });
 
   it.each(['newer-clcr', 'legacy-history'])('Start saves actual accepted %s with unmounted selections before its first main write', async kind => {

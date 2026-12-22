@@ -1,6 +1,6 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {czytnikRekordowTegoKonta, profilTegoSamegoKonta} from '../support/profil-tego-samego-konta.mjs';
-import {sprzatnij, urzadzenie} from './sesja-zapisu-uprzaz.mjs';
+import {sprzatnij, urzadzenie, wytnijFunkcje, zrodlo} from './sesja-zapisu-uprzaz.mjs';
 
 afterEach(sprzatnij);
 const current = {isCurrent:() => true};
@@ -274,5 +274,105 @@ describe('PRO • sejf i odzyskiwanie historii', () => {
     expect((await v.getPatient(id)).snapshots.map(row=>row.snapshotId)).toEqual([saved.snapshotId,sid]);
     await expect(v.updateSnapshotPayload(id,saved.snapshotId,{...visible,growthBasic:null}))
       .rejects.toMatchObject({code:'GROWTH_INCOMPATIBLE_FORM'});
+  });
+});
+
+// The form of a new visit and the intake calculator hold two copies of one measurement.
+// The doctor accepts a version of it that was saved in another window.
+describe('PRO • przyjęcie poprawionego pomiaru i historia spożycia', () => {
+  const uid='m-fikcyjny-156', other={ageMonths:120,ageYears:10,height:141,weight:33};
+  const row=changes=>({uid,ageMonths:156,ageYears:13,height:158,weight:46,dateISO:'2026-06-17',...changes});
+  const card=(measurements,history)=>({name:'Testowy Jan',
+    user:{firstName:'Jan',lastName:'Testowy',sex:'M',age:13,ageMonths:1,height:159,weight:47,dobISO:'2013-05-17'},
+    advanced:{data:{measurements}},intake:{pal:'1.6',estKcalPerDay:2100,history}});
+  const pair=card([other,row()],[other,row()]);
+  // The real check of contradictory copies, which stops the next save of the visit.
+  const conflict=(() => {
+    const source=zrodlo('vilda_data_import_export.js');
+    const parts=['J','ze','growthPairConflict'].map(name=>wytnijFunkcje(source,name)).join('\n');
+    return Function('r',parts+'\nreturn growthPairConflict')({VildaGrowthMode:mode('pro')});
+  })();
+  async function accept(measurement,{form=pair,decision='scal',plan='pro'}={}) {
+    const d=await urzadzenie({krypto:false}), v=d.v, base=card(form.advanced.data.measurements,[]);
+    d.win.VildaGrowthMode=mode(plan);
+    const {patientId}=await v.savePatient(structuredClone(base),{dedup:false});
+    await v.savePatient(card([other,measurement],[]),{patientId});
+    let asked;
+    v.setSaveConflictResolver(async question=>{asked=question.foreign;return decision;});
+    const payload=structuredClone(form);
+    const result=await v.savePatient(payload,{patientId,baselinePayload:base}).catch(error=>error);
+    return {asked,result,payload,saved:(await v.getLatestSnapshot(patientId)).payload};
+  }
+
+  it.each([
+    ['masa',{weight:46.5}],
+    ['wzrost i dzień',{height:158.4,dateISO:'2026-06-10'}],
+    ['masa i usunięty dzień',{weight:46.5,dateISO:undefined}],
+  ])('poprawka obejmuje kopię tego pomiaru (%s)',async (_,changes) => {
+    const accepted=JSON.parse(JSON.stringify(row(changes)));
+    const {asked,result,payload,saved}=await accept(accepted);
+    expect(asked).toMatchObject([{rodzaj:'zmieniony',pomiar:accepted}]);
+    expect(result.przyjeteZBazy).toEqual([{gdzie:'advanced',pomiar:accepted}]);
+    expect(saved.advanced.data.measurements).toEqual([other,accepted]);
+    expect(saved.intake).toEqual({pal:'1.6',estKcalPerDay:2100,history:[other,accepted]});
+    expect(conflict(payload)).toBe(false);
+  });
+
+  it('poprawiony wiek zmienia też miejsce kopii w historii spożycia',async () => {
+    const accepted=row({ageMonths:108,ageYears:9,height:135});
+    const {payload,saved}=await accept(accepted);
+    expect(saved.advanced.data.measurements).toEqual([accepted,other]);
+    expect(saved.intake.history).toEqual([accepted,other]);
+    expect(conflict(payload)).toBe(false);
+  });
+
+  it.each(['weight','height'])('przyjęty pomiar bez wartości (%s) zostaje we wzrastaniu, a jego kopia znika ze spożycia',async field => {
+    const accepted=row({[field]:null});
+    const {payload,saved}=await accept(accepted);
+    expect(saved.advanced.data.measurements).toEqual([other,accepted]);
+    expect(saved.intake).toEqual({pal:'1.6',estKcalPerDay:2100,history:[other]});
+    expect(conflict(payload)).toBe(false);
+  });
+
+  it.each(['nadpisz','anuluj'])('decyzja „%s” niczego nie zmienia',async decision => {
+    const {asked,payload}=await accept(row({weight:46.5}),{decision});
+    expect(asked).toHaveLength(1);
+    expect(payload.advanced.data).toEqual(pair.advanced.data);
+    expect(payload.intake).toEqual(pair.intake);
+  });
+
+  it.each([
+    ['kopia bez identyfikatora',[other,{ageMonths:156,ageYears:13,height:158,weight:46}]],
+    ['inny identyfikator',[other,row({uid:'m-inny'})]],
+    ['dwie kopie z tym samym identyfikatorem',[row(),row()]],
+    ['kopia punktu leczenia',[other,row({ghId:'gh-fikcyjny'})]],
+    ['inna masa',[other,row({weight:45})],true],
+    ['inny wiek',[other,row({ageMonths:155,ageYears:155/12})],true],
+    ['inny dzień',[other,row({dateISO:'2026-06-16'})],true],
+    ['inna wizyta',[other,row({visitId:'fikcyjna-a'})],false,{visitId:'fikcyjna-b'}],
+  ])('nie zmienia historii spożycia, gdy kopii nie można potwierdzić (%s)',async (_,history,contradictory=false,visit={}) => {
+    const {payload,saved}=await accept(row({weight:46.5,...visit}),{form:card([other,row(visit)],history)});
+    expect(saved.advanced.data.measurements).toEqual([other,row({weight:46.5,...visit})]);
+    expect(payload.intake.history).toEqual(history);
+    expect(conflict(payload)).toBe(contradictory);
+  });
+
+  it('nie zmienia kopii, gdy ten sam identyfikator ma też punkt leczenia albo przyjęty pomiar nie ma wieku',async () => {
+    const mirror=row({ghId:'gh-fikcyjny',ghSync:true});
+    const shared=await accept(row({weight:46.5}),{form:card([other,row(),mirror],pair.intake.history)});
+    expect(shared.payload.intake.history).toEqual(pair.intake.history);
+    const {ageMonths:_months,ageYears:_years,...ageless}=row({weight:46.5});
+    const unknown=await accept(ageless);
+    expect(unknown.payload.intake.history).toEqual(pair.intake.history);
+  });
+
+  it('dopisany pomiar nie tworzy wpisu w historii spożycia, a konto Free pozostaje bez zmian',async () => {
+    const added={uid:'m-dopisany',ageMonths:90,ageYears:7.5,height:124,weight:25};
+    const extra=await accept(added,{form:card([other],[other])});
+    expect(extra.saved.advanced.data.measurements).toEqual([added,other]);
+    expect(extra.saved.intake.history).toEqual([other]);
+    const free=await accept(row({weight:46.5}),{plan:'free'});
+    expect(free.payload.advanced.data.measurements).toEqual([other,row({weight:46.5})]);
+    expect(free.payload.intake.history).toEqual(pair.intake.history);
   });
 });

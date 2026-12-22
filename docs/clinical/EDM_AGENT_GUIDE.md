@@ -265,6 +265,9 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     Zachowaj dzień oraz pochodzenie obserwacji. Rozbieżne dane tego samego
     pomiaru wymagają sprawdzenia przed zapisem. Nie łącz niezależnych wpisów
     na podstawie ich wartości. Nadal obowiązują pkt 33 i P-PRO-HISTORY.
+    „Przyjmij dane z bazy” obejmuje także kopię przyjętego pomiaru w historii
+    spożycia tej samej wizyty, o ile przed przyjęciem obie wersje były zgodne
+    (22.12.2026). Wcześniej zapisanych wizyt nie poprawiaj.
     **Jedyny wyjątek (K13, decyzja właściciela z 2026-12-22).** „Zastosuj dane”
     w oknie „Zaawansowane obliczenia wzrostowe” Gabinetu łączy poprawiany albo
     usuwany wiersz z jego kopią w „Szacowanym spożyciu energii” bez

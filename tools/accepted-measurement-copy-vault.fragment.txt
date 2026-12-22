@@ -1,0 +1,23 @@
+/* P-PRO-HISTORY: „Przyjmij dane z bazy” replaces a whole measurement, so its copy in
+   the intake history of the submitted visit changes with it. Only an unambiguous
+   shared uid names that copy, and only while it equals the version being replaced.
+   Otherwise nothing changes here and the check of contradictory copies stops the save. */
+function MeasurementAcceptCopy(payload, rows, before, accepted) {
+  const history = payload.intake?.history, uid = before?.uid, age = tn(accepted);
+  if (MeasurementUseBasic() || !uid || age === null || !Array.isArray(history)) return;
+  const copies = history.filter(row => row?.uid === uid), copy = copies[0];
+  if (copies.length !== 1 || rows.filter(row => row?.uid === uid).length !== 1 ||
+      [copy, before, accepted].some(row => row.ghId || row.ghSync) ||
+      ['visitId', 'snapshotId'].some(key => copy[key] && accepted[key] && copy[key] !== accepted[key]) ||
+      tn(copy) !== tn(before) || !Bb4(copy, before) || (copy.dateISO || null) !== (before.dateISO || null)) return;
+  // The intake calculator holds complete rows only. The measurement itself stays in the growth history.
+  if (![accepted.height, accepted.weight].every(Number.isFinite)) {
+    history.splice(history.indexOf(copy), 1);
+    return;
+  }
+  Object.assign(copy, {ageMonths:age, ageYears:age / 12, height:accepted.height, weight:accepted.weight});
+  if ('months' in copy) copy.months = age;
+  if (accepted.dateISO) copy.dateISO = accepted.dateISO;
+  else delete copy.dateISO;
+  history.sort((a, b) => (a.ageMonths || 0) - (b.ageMonths || 0));
+}

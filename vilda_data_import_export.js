@@ -474,8 +474,8 @@ const BsaveOperationReceipts=new WeakMap();
 const BsavePendingOperations=new Set();
 let saveScopeGeneration=0,saveClearDepth=0,saveRestoreDepth=0,saveOperationSequence=0,latestCommittedSaveSequence=0;
 let committedSaveWitness=null,automaticMainSessionPalProof=null,nativeSaveCarryWitness=null,restoredVisitReference=null;
-let anonymousClcrRestore=null,correctedHistory=null;
-function invalidateSaveScope(){discardLockedDocProRead();anonymousClcrRestore=null;correctedHistory=null;restoredVisitReference=null;nativeSaveCarryWitness=null;saveScopeGeneration+=1;ownSaveBlankAgeWitness=null;committedSaveWitness=null;automaticMainSessionPalProof=null}
+let anonymousClcrRestore=null,correctedHistory=null,acceptedIntakeCopies=null;
+function invalidateSaveScope(){discardLockedDocProRead();anonymousClcrRestore=null;correctedHistory=null;acceptedIntakeCopies=null;restoredVisitReference=null;nativeSaveCarryWitness=null;saveScopeGeneration+=1;ownSaveBlankAgeWitness=null;committedSaveWitness=null;automaticMainSessionPalProof=null}
 // A native explicit Save may supersede a not-yet-started startup snapshot,
 // provided its existing collector/carry checks confirm the complete payload.
 // Public observers must wait for that startup producer before calling it ready.
@@ -1231,6 +1231,97 @@ function acceptedVisitCurrent(submitted,saved,scope,result,authority){
       mainSessionWriteAuthorityCurrent(authority)&&mergeHistoryState()===submitted.history;
   }catch(_){return false}
 }
+// P-PRO-HISTORY: accepting a corrected measurement also replaces its copy in the
+// intake history. The shared UID, the version replaced by this save and the
+// confirmed save identify that copy. A GH point, another row and an edit made in
+// the meantime stay as they are.
+const historyRowKey=row=>JSON.stringify([ze(row.ageMonths??row.months,row.ageYears),J(row.height),J(row.weight),row.dateISO||null]);
+const completeMeasurement=row=>J(row.height)!==null&&J(row.weight)!==null;
+function onlyMeasurement(rows,uid){
+  const own=uid&&Array.isArray(rows)?rows.filter(row=>row?.uid===uid):[];
+  return own.length===1&&!own[0].ghId&&!own[0].ghSync?own[0]:null;
+}
+// The calculator holds complete rows only, so an incomplete measurement has no copy.
+function holdsAcceptedCopy(history,uid,accepted){
+  if(!completeMeasurement(accepted))return Array.isArray(history)&&!history.some(row=>row?.uid===uid);
+  const copy=onlyMeasurement(history,uid);
+  return !!copy&&historyRowKey(copy)===historyRowKey(accepted);
+}
+// prior: copies accepted earlier in this visit. The hidden Start can still show
+// the first value after several corrections, so each replaced version counts.
+function confirmedIntakeCopies(submitted,result,saved,prior){
+  const copies=new Map(prior),history=saved.intake?.history;
+  if(!r.VildaGrowthMode?.pro()||!Array.isArray(history))return copies;
+  for(const {gdzie,pomiar} of result.przyjeteZBazy){
+    const uid=gdzie==="advanced"&&pomiar?.uid,replaced=onlyMeasurement(submitted.measurements,uid);
+    const accepted=onlyMeasurement(saved.advanced?.data?.measurements,uid);
+    if(!replaced||!accepted||ze(accepted.ageMonths,accepted.ageYears)===null||!holdsAcceptedCopy(history,uid,accepted))continue;
+    const before=new Set(copies.get(uid)?.before).add(historyRowKey(replaced));
+    before.delete(historyRowKey(accepted));
+    copies.set(uid,{before,accepted});
+  }
+  return copies;
+}
+function withAcceptedIntakeCopies(rows,copies){
+  if(!Array.isArray(rows)||!copies.size)return rows;
+  const list=[];
+  let changed=false;
+  for(const row of rows){
+    const copy=copies.get(row?.uid);
+    if(!copy||onlyMeasurement(rows,row.uid)!==row||!copy.before.has(historyRowKey(row))){list.push(row);continue}
+    changed=true;
+    if(!completeMeasurement(copy.accepted))continue;
+    const {ageMonths,ageYears,height,weight,dateISO}=copy.accepted,age=ze(ageMonths,ageYears);
+    const next={...row,ageMonths:age,ageYears:age/12,height:J(height),weight:J(weight)};
+    if("months" in row)next.months=age;
+    if(dateISO)next.dateISO=dateISO;else delete next.dateISO;
+    list.push(next);
+  }
+  return changed?list.sort((a,b)=>(a.ageMonths||0)-(b.ageMonths||0)):rows;
+}
+// DocPro borrows the intake history from the hidden Start, which shows the
+// previous value until it is opened again. Only the same visit and account may
+// use the accepted copy, and not after a later change of that measurement here.
+// Start itself is never changed.
+function acceptedCopiesForVisit(visit,measurements){
+  const proof=acceptedIntakeCopies;
+  if(!proof||!r.VildaGrowthMode?.pro()||!sameIdentifiedVisit(proof.visit,visit)||!saveReceiptScopeCurrent(proof.scope))return new Map();
+  return new Map([...proof.copies].filter(([uid,{accepted}])=>{
+    const row=onlyMeasurement(measurements,uid);
+    return row?historyRowKey(row)===historyRowKey(accepted):!measurements?.some(item=>item?.uid===uid);
+  }));
+}
+// Coming back from another tool replays the session of this visit in DocPro, while
+// the hidden Start stays as it was. Keep a copy across that single replay only if
+// the replayed intake history still has the accepted version.
+function keepAcceptedIntakeCopies(proof,owner){
+  if(!proof||typeof owner.nativeAppliedPayloadJSON!=="string")return;
+  const scope={...proof.scope,generation:proof.scope.generation+1,applySequence:proof.scope.applySequence+1};
+  const {visit,intake}=JSON.parse(owner.nativeAppliedPayloadJSON);
+  if(!saveReceiptScopeCurrent(scope)||!sameIdentifiedVisit(proof.visit,visit))return;
+  const copies=new Map([...proof.copies].filter(([uid,{accepted}])=>holdsAcceptedCopy(intake?.history,uid,accepted)));
+  if(copies.size)acceptedIntakeCopies={...proof,scope,copies};
+}
+function showAcceptedIntakeCopies(copies){
+  if(!copies.size)return;
+  if(Array.isArray(r.intakeHistory))r.intakeHistory=withAcceptedIntakeCopies(r.intakeHistory,copies);
+  const input=(row,name)=>row.querySelector(".intake-"+name);
+  const rows=Array.from(f("intakeMeasurements")?.querySelectorAll(".measure-row-intake")||[],element=>{
+    if(element.dataset.locked==="true")return null;
+    const {measurementUid:uid,measurementDate:dateISO,ghId,ghSync}=element.dataset;
+    const years=J(input(element,"ageY").value),months=J(input(element,"ageM").value);
+    return {element,uid,dateISO,ghId,ghSync:ghSync==="true",height:input(element,"ht").value,weight:input(element,"wt").value,
+      ageMonths:years===null&&months===null?null:(years||0)*12+(months||0)};
+  });
+  for(const [uid,{before,accepted}] of copies){
+    const row=onlyMeasurement(rows,uid);
+    if(!row||!before.has(historyRowKey(row)))continue;
+    const age=ze(accepted.ageMonths,accepted.ageYears);
+    const values={ageY:Math.floor(age/12),ageM:age%12,ht:accepted.height??"",wt:accepted.weight??""};
+    for(const name of Object.keys(values))input(row.element,name).value=values[name];
+    if(accepted.dateISO)row.element.dataset.measurementDate=accepted.dateISO;else delete row.element.dataset.measurementDate;
+  }
+}
 function restoreAcceptedMergeHistory(submitted,result,scope,authority){
   const receipt=committedSaveWitness;
   const current=()=>receipt&&receipt===committedSaveWitness&&receipt.scope===scope&&
@@ -1240,6 +1331,9 @@ function restoreAcceptedMergeHistory(submitted,result,scope,authority){
   if(!current()||mergeHistoryState()!==submitted.history)return false;
   const saved=JSON.parse(receipt.payloadJSON);
   const target=new Set(result.przyjeteZBazy.map(item=>item.gdzie));
+  const earlier=acceptedIntakeCopies&&sameIdentifiedVisit(acceptedIntakeCopies.visit,saved.visit)&&
+    saveReceiptScopeCurrent(acceptedIntakeCopies.scope)?acceptedIntakeCopies.copies:null;
+  const copies=confirmedIntakeCopies(submitted,result,saved,earlier);
   const owner=beginGrowthHistoryRestore(saved);
   let restored;
   try{
@@ -1259,7 +1353,10 @@ function restoreAcceptedMergeHistory(submitted,result,scope,authority){
       }
       if(!current()||JSON.stringify(r[name]?.measurements)!==JSON.stringify(rows))return false;
     }
+    showAcceptedIntakeCopies(copies);
   }finally{restored=commitGrowthHistoryRestore(owner)}
+  if(f("intakeMeasurements")){if(copies.size)r.debouncedIntakeCalc?.()}
+  else acceptedIntakeCopies=copies.size?{scope:captureSaveReceiptScope(r.VildaVault,vildaApplyLoadedDataSequence),visit:{...saved.visit},copies}:null;
   return restored&&current();
 }
 // A partial page normally carries unmounted histories from the old draft.
@@ -1278,6 +1375,8 @@ function carryAcceptedHistory(draft,authority){
     draft[section]??={};
     draft[section].data={...draft[section].data,measurements:de(data.measurements)};
   }
+  if(!f("intakeMeasurements")&&draft.intake)
+    draft.intake.history=withAcceptedIntakeCopies(draft.intake.history,acceptedCopiesForVisit(draft.visit,draft.advanced?.data?.measurements));
   return true;
 }
 function ownsGhVisit(record,visit){
@@ -1502,7 +1601,7 @@ function archivedIntakeObservations(current,archive,working){
 // Only the open chart has the full intake calculator, its PAL and its dated
 // observations. DocPro owns the edited basics. Compare both live documents
 // before borrowing the native calculator's result for their common visit.
-function docProIntakeForVisit(visit,user,flush,carried,ghPoints,pending){
+function docProIntakeForVisit(visit,user,flush,carried,ghPoints,pending,measurements){
   if(!r.VildaDocproStatePersistence||!visit?.patientId||!visit.visitId)return;
   const writer=homeVisitWriter();
   if(!writer)return;
@@ -1577,16 +1676,18 @@ function docProIntakeForVisit(visit,user,flush,carried,ghPoints,pending){
   if(!sameScope()||!aligned()||(estimate!=null&&!Number.isFinite(estimate)))return null;
   const pal=home.document.getElementById("intakePal")?.value;
   if(baseline&&restoredVisitReference!==ref)return null;
-  const applied=baseline?JSON.parse(ref.applied):source;
+  const accepted=acceptedCopiesForVisit(visit,measurements),corrected=rows=>withAcceptedIntakeCopies(rows,accepted);
+  const reference=baseline?JSON.parse(ref.applied):source;
+  const applied={...reference,intake:{...reference.intake,history:corrected(reference.intake?.history)}};
   // Both this pane's list for the save and the calculator's own list.
-  const kept=retainIntakeObservations(history,applied,removedGhPointMeasurements(applied,[ghPoints,home.ghTherapyPoints]));
+  const kept=retainIntakeObservations(corrected(history),applied,removedGhPointMeasurements(applied,[ghPoints,home.ghTherapyPoints]));
   if(kept===null&&applied.intake?.history?.length)return null;
   const retained=archivedIntakeObservations(kept,archive,applied.intake?.history);
   if(kept&&retained===null)return null;
   return {history:retained??null,estKcalPerDay:estimate??null,pal:pal||null};
 }
 function applyDocProVisitIntake(payload){
-  const intake=docProIntakeForVisit(payload.visit,payload.user,false,payload.intake,payload.ghTherapyPoints);
+  const intake=docProIntakeForVisit(payload.visit,payload.user,false,payload.intake,payload.ghTherapyPoints,undefined,payload.advanced?.data?.measurements);
   if(intake) {
     // DocPro can replace the intake rows after collecting the form. Apply
     // the same correction to its detached submission, never to the calculator.
@@ -1702,7 +1803,7 @@ function prepareWorkingVisitIntake(patientId,visitId,pending){
   }
   if(!r.VildaDocproStatePersistence||!patientId||!visitId)return true;
   const visit={patientId,visitId},[sex,age,ageMonths,height,weight]=intakeFormMeasurements(r);
-  return docProIntakeForVisit(visit,{sex,age,ageMonths,height,weight},true,undefined,r.ghTherapyPoints,pending)!==null;
+  return docProIntakeForVisit(visit,{sex,age,ageMonths,height,weight},true,undefined,r.ghTherapyPoints,pending,r.advancedGrowthData?.measurements)!==null;
 }
 function captureLabVisitDraft(patientId,visitId){
   if(prepareWorkingGrowthSource(patientId,visitId))return null;
@@ -2038,7 +2139,7 @@ if(!acceptsGrowthWrite(a)){
   O(o,"Nie można potwierdzić źródła pomiarów. Otwórz ponownie właściwą wizytę.",t,{ton:"uwaga"});return null;
 }
 const savePayloadKey=BsavePayloadKey(a);
-const submittedMergeHistory=nativeSave?{history:mergeHistoryState(),visitId:a.visit?.visitId}:null;
+const submittedMergeHistory=nativeSave?{history:mergeHistoryState(),visitId:a.visit?.visitId,measurements:de(a.advanced?.data?.measurements)}:null;
 const collectedReadiness=getSaveReadiness(EXPLICIT_SAVE_READINESS);
 if(!collectedReadiness.ready||saveReceiptScope&&!saveReceiptScopeCurrent(saveReceiptScope)){O(o,saveReadinessMessage(collectedReadiness.reason||"owner-unavailable"),t,{ton:"uwaga"});return null}
 if(t.__vildaSaveFeedbackScope&&savePayloadKey!==null&&BsaveInFlight&&BsaveInFlight.payloadKey===savePayloadKey&&(!BsaveInFlight.scope||saveReceiptScopeCurrent(BsaveInFlight.scope))&&BsaveFeedbackCurrent(BsaveInFlight.options))return BsaveInFlight.promise;
@@ -3768,6 +3869,7 @@ function Fe(e){
     if(carrySource&&!nativeRestoreCarrySourceCurrent(carrySource))carrySource=null;
     const edits=!explicit&&nativeRestoreCarrySourceCurrent(initialMeasurementEdits?.source)?initialMeasurementEdits:null;
     initialMeasurementEdits=null;
+    const intakeCopies=acceptedIntakeCopies;
     owner=beginMainSessionRestoreOwner();
     if(edits)edits.source.owner=owner;
     if(clinicalScope?.patientId&&i.visit?.patientId===clinicalScope.patientId)
@@ -3782,6 +3884,7 @@ function Fe(e){
     // A synchronous clear/new load inside apply or a field listener supersedes this owner.
     if(mainSessionRestoreOwner!==owner){o=!0;return!1}
     if(applied===true&&clinicalScope)rememberRestoredVisitReference(owner,clinicalScope,n);
+    if(applied===true)keepAcceptedIntakeCopies(intakeCopies,owner);
     if(applied===true&&carrySource&&typeof owner.nativeAppliedPayloadJSON==="string"&&nativeRestoreCarrySourceCurrent(carrySource,owner)){
       if(owner.nativeAppliedPayloadJSON===carrySource.payloadJSON)owner.nativeCarrySource=carrySource;
       else{

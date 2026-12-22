@@ -57379,12 +57379,34 @@ i treść nowego raportu.
   spożycia była opróżniana i tworzona od nowa z tych samych wartości, ale
   powiązanie pomiarów się zrywało i nowej wizyty nie można było zapisać.
   Gdy powiązanych pomiarów nie ma, działanie jest takie jak dotąd.
+- Uzupełnienie (22.12.2026). Przyjęcie poprawionego pomiaru z bazy („Przyjmij
+  dane z bazy” przy zapisie wizyty) zastępuje go także w historii spożycia,
+  jeżeli kopia ma ten sam jednoznaczny identyfikator i przed przyjęciem była
+  zgodna z wersją z formularza. Jeżeli przyjęty pomiar nie ma masy lub wzrostu,
+  jego kopia znika z historii spożycia, a pomiar pozostaje w historii
+  wzrastania. Inne wpisy i punkty GH pozostają bez zmian. Gdy kopii nie można
+  jednoznacznie wskazać albo jej dane są inne, zapis wymaga sprawdzenia
+  i poprawienia wartości. Wcześniej kopia zachowywała dawną wartość, więc
+  wizyty nie można było zapisać ani zakończyć.
+  W Gabinecie szacowane spożycie energii przelicza się z przyjętej wartości
+  i trafia do karty przy kolejnym zapisie. W DocPro wynik spożycia pozostaje
+  z poprzedniego przeliczenia, dopóki nie przeliczy go Gabinet, także wtedy,
+  gdy wizytę zakończono w DocPro. Przyjęta wartość obowiązuje w DocPro również
+  po powrocie z innego narzędzia do tej samej wizyty. Późniejsza zmiana tego
+  pomiaru przez lekarza ma pierwszeństwo. Wzory i progi się nie zmieniły.
 
 Przykład fikcyjny z `tests/e2e/gabinet-wizyta-doroslego-zapis.spec.mjs`. Ostatnia
 wizyta w wieku 19 lat, 165 cm i 64 kg, oraz cztery pomiary z dzieciństwa (84, 108,
 120 i 144 miesiące). Po otwarciu nowej wizyty oba formularze mają te same pięć
 pomiarów. Po wpisaniu 166 cm i 66 kg oraz odświeżeniu strony wartości zostają,
 a zapisana wizyta ma całą historię. Poprzednia wizyta pozostaje bez zmian.
+
+Przykład fikcyjny z `tests/e2e/przyjety-pomiar-spozycie.spec.mjs`. Chłopiec
+w wieku 13 lat i 5 miesięcy, 160,4 cm i 47,6 kg, PAL 1,6. Wcześniejszy pomiar
+z 12 lat i 6 miesięcy ma 155 cm i 43 kg, a w drugim oknie poprawiono masę
+na 44,5 kg. Po „Przyjmij dane z bazy” obie historie mają 44,5 kg. Zapis przy
+przyjęciu ma jeszcze wynik 2409 kcal/d. Gabinet przelicza go na 2393 kcal/d
+i zapisuje przy kolejnym zapisie albo przy „Zakończ wizytę”.
 
 Przykład fikcyjny z `tests/e2e/pro-wspolny-pomiar.spec.mjs`. Jedna historia,
 wiek 108 miesięcy, 135 cm i 29,1 kg. Po zmianie na 20 kg i ponownym otwarciu

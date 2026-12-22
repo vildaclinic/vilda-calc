@@ -57,6 +57,20 @@ Uruchomienie bez opcji zapisu weryfikuje odwracalność. Po zmianie sejfu
 zaktualizuj oba skróty w manifeście przestrzeni klinicznej, a po nadaniu
 wersji zasobów odbuduj też pakiet interfejsu wizyty.
 
+**Przyjęcie poprawionego pomiaru z bazy (22.12.2026).** Baza sejfu ma SHA-256
+`aef299c5de3501166c51c7de92916f15081d31ab0c611532d5915d4ba93b6a05`. Czytelnym
+źródłem zmiany w `vilda_vault.js` jest
+`tools/accepted-measurement-copy-vault.fragment.txt` z funkcją
+`MeasurementAcceptCopy`, którą `Bb6` wywołuje przed zastąpieniem pomiaru.
+`tools/accepted-measurement-copy-vault-delta.mjs` nakłada ją jako ostatnią
+warstwę łańcucha, po obsłudze sesji. Odtworzenie:
+`node tools/pro-measurement-history-vault-delta.mjs --write`, potem
+`node tools/update-clinical-workspace-base.mjs --write`. Zmiana formularza
+i DocPro jest w czytelnym bloku `vilda_data_import_export.js` przed
+`restoreAcceptedMergeHistory()`. Próby: `tests/unit/pro-growth-vault.test.mjs`,
+`tests/unit/native-save-owned-carry.test.mjs`
+i `tests/e2e/przyjety-pomiar-spozycie.spec.mjs`.
+
 **Cukrzyca i identyfikator wizyty (21.12.2026).** Baza: `audyt`
 `7c5d62d7f860981d52007dba6c02f7f0bed5c2ed`. Czytelny fragment
 `vilda_persistence_adapter.js` za `ke()` dostał `readMainSessionVisit()`,
@@ -4830,6 +4844,8 @@ Czytelnym źródłem zmian obsługi sesji w `vilda_vault.js` jest
 tempa wzrastania i odtwarza poprzedni obraz do kontroli historycznych.
 Sprawdzenie odtwarzalności: `node tools/pro-growth-vault-delta.mjs` oraz
 `node tools/check_clinical_workspace_boundary.mjs`. Blok natywny bez zmian.
+Następną warstwę opisuje akapit „Przyjęcie poprawionego pomiaru z bazy”
+na początku dokumentu.
 Kontrole FS2–FS2k, `auth-boot-readiness.test.mjs`, `przerwana-praca-adapter.test.mjs`
 i `tests/e2e/sesja-pozny-start-panelu.spec.mjs` korzystają z fikcyjnych kont.
 

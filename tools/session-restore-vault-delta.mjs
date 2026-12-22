@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { transformSource } from './source-byte-delta.mjs';
+import { applyAcceptedCopyVaultDelta, restoreAcceptedCopyVaultBaseline } from './accepted-measurement-copy-vault-delta.mjs';
 
 // Keep the pre-fix session functions byte-exact for the historical vault checks.
 // The current implementation is reviewed in the readable fragment.
@@ -21,9 +22,10 @@ const layer = {
 };
 
 export function restoreSessionRestoreVaultBaseline(source) {
+  source = restoreAcceptedCopyVaultBaseline(source);
   return source.includes('function restoreOwnsSession(') ? transformSource(source, true, layer) : source;
 }
 
 export function applySessionRestoreVaultDelta(source) {
-  return transformSource(source, false, layer);
+  return applyAcceptedCopyVaultDelta(transformSource(source, false, layer));
 }
