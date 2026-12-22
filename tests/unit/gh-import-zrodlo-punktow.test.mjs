@@ -16,9 +16,7 @@ const POLA = ['.adv-age-years', '.adv-age-months', '.adv-height', '.adv-weight',
 function wiersz() {
   const attrs = {};
   const inputs = {};
-  POLA.forEach((s) => {
-    inputs[s] = { value: '', disabled: false, setAttribute() {} };
-  });
+  POLA.forEach((s) => { inputs[s] = { value: '', disabled: false, setAttribute() {} }; });
   const r = {
     nodeType: 1, className: 'measure-row', dataset: {}, isConnected: false, parentElement: null,
     getAttribute: (n) => (ma(attrs, n) ? attrs[n] : null),
@@ -133,10 +131,11 @@ describe('P-GH-ZRODLO — mostek punktów GH czyta wyłącznie pamięć modułu 
     expect(reczny.getAttribute('data-measurement-date')).toBe('2025-03-16');
   });
 
-  // P-TEMPO-GH-KOPIA (2026-12-21). Dawny punkt GH (bez measurementUid i dnia) obok ręcznej kopii
-  // tego samego badania z UID lub dniem. Od #1363 oba wiersze trafiały do obliczeń, a reguła
-  // remisu silnika tempa zerowała tempo w Analizie. Fikcyjna pacjentka: 10 l. 6 mies., 131,5 cm, 26,5 kg.
-  const DAWNY = { id: 'fikc-dawny-2', type: 'continue', ageYears: 10, ageMonths: 6, height: 131.5, weight: 26.5, dose: 0.033, doseUnit: 'mg/kg/d', drug: 'Omnitrope 5 mg', program: 'SNP' };
+  // P-TEMPO-GH-KOPIA (2026-12-21). Dawny punkt GH (bez measurementUid i dnia) obok ręcznej kopii tego samego badania
+  // z UID lub dniem. Od #1363 oba wiersze trafiały do obliczeń, a reguła remisu silnika tempa zerowała tempo w Analizie.
+  // Wiersz punktu zostaje w tabeli, a regułę stosuje odczyt. Fikcyjna pacjentka: 10 l. 6 mies., 131,5 cm, 26,5 kg.
+  const DAWNY = { id: 'fikc-dawny-2', type: 'continue', ageYears: 10, ageMonths: 6, height: 131.5, weight: 26.5, boneAge: 9.5, dose: 0.033, doseUnit: 'mg/kg/d', drug: 'Omnitrope 5 mg', program: 'SNP' };
+  const POMIAR = ['10', '6', '131.5', '26.5'], REV = { 'data-measurement-uid': 'm-review-fikc' };
   function kopiaReczna(env, wartosci, atrybuty) {
     const r = wiersz();
     wartosci.forEach((value, i) => { r._inputs[POLA[i]].value = value; });
@@ -144,140 +143,83 @@ describe('P-GH-ZRODLO — mostek punktów GH czyta wyłącznie pamięć modułu 
     env.advC.appendChild(r);
     return r;
   }
-
-  for (const [opis, atrybuty] of [
-    ['UID z przeglądu „Sprawdź pomiary”', { 'data-measurement-uid': 'm-review-fikc' }],
-    ['UID kopii archiwalnej wizyty', { 'data-measurement-uid': 'm-visit-fikc' }],
-    ['dzień badania', { 'data-measurement-date': '2025-06-16' }],
-  ]) {
-    it(`dawny punkt GH ustępuje ręcznej kopii z tymi samymi wymiarami (${opis})`, async () => {
-      const env = srodowisko();
-      const reczny = kopiaReczna(env, ['10', '6', '131.5', '26.5'], atrybuty);
-      const { o } = opcje(env, [DAWNY], []);
-      await env.win.VildaAdvancedGrowth.importTherapyPointsToAdvancedGrowth(o);
-      expect(wierszeGh(env)).toEqual([]);
-      expect(env.advC.children).toEqual([reczny]);
-      for (const [k, v] of Object.entries(atrybuty)) expect(reczny.getAttribute(k)).toBe(v);
-      expect(env.win.ghTherapyPoints.map((p) => p.id)).toEqual(['fikc-dawny-2']);
-    });
+  const importuj = (env, lista, opcjonalne = {}) => env.win.VildaAdvancedGrowth.importTherapyPointsToAdvancedGrowth({ ...opcje(env, lista, []).o, ...opcjonalne });
+  function zKostnym() {
+    const env = srodowisko();
+    loadBrowserScript('vilda_bone_age.js', env.win);
+    return env;
+  }
+  // Pomiary, z których liczy Analiza: wiersze tabeli przez measurementsForReading.
+  function pomiary(env) {
+    const odczyty = env.win.VildaBoneAge.therapyReadings(env.advC.children);
+    return env.win.VildaBoneAge.measurementsForReading(env.advC.children.map((r) => {
+      const [lata, mies, height, weight, boneAgeYears] = POLA.map((s) => (r._inputs[s].value === '' ? null : Number(r._inputs[s].value)));
+      return env.win.VildaBoneAge.noteTherapyReading({ ageMonths: lata * 12 + mies, height, weight, boneAgeYears }, odczyty.get(r));
+    })).map((r) => [r.ageMonths, r.height, r.weight, r.boneAgeYears]);
   }
 
-  it('dawny punkt GH z innym wzrostem (różnica > 0,11 cm) pozostaje odrębnym wierszem', async () => {
-    const env = srodowisko();
-    kopiaReczna(env, ['10', '6', '131.7', '26.5'], { 'data-measurement-uid': 'm-review-fikc' });
-    const { o } = opcje(env, [DAWNY], []);
-    await env.win.VildaAdvancedGrowth.importTherapyPointsToAdvancedGrowth(o);
-    expect(wierszeGh(env)).toEqual([{ id: 'fikc-dawny-2', h: '131.5', y: '10', m: '6' }]);
-    expect(env.advC.children).toHaveLength(2);
-  });
-
-  it('punkt GH z własnym UID pomiaru nie ustępuje wierszowi o innym UID mimo tych samych wymiarów', async () => {
-    const env = srodowisko();
-    kopiaReczna(env, ['10', '6', '131.5', '26.5'], { 'data-measurement-uid': 'm-pierwszy' });
-    const { o } = opcje(env, [{ ...DAWNY, measurementUid: 'm-drugi' }], []);
-    await env.win.VildaAdvancedGrowth.importTherapyPointsToAdvancedGrowth(o);
-    expect(wierszeGh(env)).toEqual([{ id: 'fikc-dawny-2', h: '131.5', y: '10', m: '6' }]);
-  });
-
-  // Dwa pomiary z jednym UID i różnym wzrostem odbierały Analizie całe tempo (silnik nie wybiera między nimi).
-  it.each([['wzrost', ['10', '6', '132.4', '26.5']], ['miesiąc', ['10', '3', '131.5', '26.5']]])(
-    'punkt GH z UID wiersza to jeden pomiar także po poprawce wiersza (%s)', async (_, wartosci) => {
-      const env = srodowisko();
-      const reczny = kopiaReczna(env, wartosci, { 'data-measurement-uid': 'm-pierwszy' });
-      const { o } = opcje(env, [{ ...DAWNY, measurementUid: 'm-pierwszy' }], []);
-      await env.win.VildaAdvancedGrowth.importTherapyPointsToAdvancedGrowth(o);
-      expect(env.advC.children).toEqual([reczny]);
-      expect(POLA.slice(0, 4).map((s) => reczny._inputs[s].value)).toEqual(wartosci);
-    });
-
-  // Masa zapisana tylko w punkcie GH: punkt zachowuje własny wiersz, bo inaczej masa zniknęłaby z „Danych i pomiarów”,
-  // wykresów i raportów. Gdy wiersz historii dostanie masę, wiersz punktu znika. Obliczenia: wiek-kostny-punktu-gh-odczyt.test.mjs.
   it.each([
-    ['dawny punkt', {}], ['punkt z UID wiersza', { measurementUid: 'm-review-fikc' }],
-  ])('masa tylko w punkcie GH (%s): punkt ma własny wiersz, dopóki wiersz historii jej nie ma', async (_, extra) => {
-    const env = srodowisko(), punkt = { ...DAWNY, boneAge: 9.5, ...extra };
-    loadBrowserScript('vilda_bone_age.js', env.win);
-    const reczny = kopiaReczna(env, ['10', '6', '131.5', '', ''], { 'data-measurement-uid': 'm-review-fikc' });
-    const importuj = (lista) => env.win.VildaAdvancedGrowth.importTherapyPointsToAdvancedGrowth(opcje(env, lista, []).o);
-    await importuj([punkt]);
-    await importuj([punkt]);
-    expect(wierszeGh(env)).toEqual([{ id: 'fikc-dawny-2', h: '131.5', y: '10', m: '6' }]);
-    const zPunktu = env.advC.children.find((r) => r !== reczny);
-    expect(zPunktu._inputs['.adv-weight'].value).toBe('26.5');
-    // Wiersz historii zostaje, jak wpisano; masę i wiek kostny punktu ma tylko do odczytu, a wiersz punktu obliczenia pomijają.
-    expect(POLA.map((s) => reczny._inputs[s].value)).toEqual(['10', '6', '131.5', '', '']);
-    const odczyt = env.win.VildaBoneAge.therapyReadings(env.advC.children);
-    expect(odczyt.get(reczny)).toEqual({ boneAgeYears: 9.5, weight: 26.5 });
-    expect(odczyt.get(zPunktu).mirror).toBe(reczny);
-    await importuj([{ ...punkt, weight: null }]);
-    expect(wierszeGh(env)).toEqual([]);
-    await importuj([punkt]);
-    expect(wierszeGh(env)).toHaveLength(1);
-    reczny._inputs['.adv-weight'].value = '26.5';
-    await importuj([punkt]);
+    ['UID z przeglądu „Sprawdź pomiary”', REV, {}, POMIAR], ['UID kopii archiwalnej wizyty', { 'data-measurement-uid': 'm-visit-fikc' }, {}, POMIAR],
+    ['dzień badania', { 'data-measurement-date': '2025-06-16' }, {}, POMIAR],
+    ['punkt z UID wiersza, wzrost poprawiony w wierszu', REV, { measurementUid: 'm-review-fikc' }, ['10', '6', '132.4', '26.5']],
+    ['punkt z UID wiersza, miesiąc poprawiony w wierszu', REV, { measurementUid: 'm-review-fikc' }, ['10', '3', '131.5', '26.5']],
+    ['masa tylko w punkcie', REV, {}, ['10', '6', '131.5', '']],
+  ])('kopia ręcznego wiersza zostaje w tabeli, a obliczenia mają jeden pomiar z wiekiem kostnym punktu (%s)', async (_, atrybuty, extra, wartosci) => {
+    const env = zKostnym(), reczny = kopiaReczna(env, wartosci, atrybuty), punkt = { ...DAWNY, ...extra };
+    for (const boneAge of [9.5, 10, null]) {
+      await importuj(env, [{ ...punkt, boneAge }]);
+      // Wiersz punktu paruje się ze „Spożyciem” i zapisuje jak przed regułą.
+      expect(wierszeGh(env)).toEqual([{ id: 'fikc-dawny-2', h: '131.5', y: '10', m: '6' }]);
+      expect(env.advC.children).toHaveLength(2);
+      expect(pomiary(env)).toEqual([[Number(wartosci[0]) * 12 + Number(wartosci[1]), Number(wartosci[2]), 26.5, boneAge]]);
+      expect(POLA.map((s) => reczny._inputs[s].value)).toEqual([...wartosci, '']);
+    }
+    await importuj(env, []);
     expect(env.advC.children).toEqual([reczny]);
   });
 
-  // Kolejność punktów GH nie może zmieniać wyniku: wiersz z UID należy do punktu z tym UID, a dawny
-  // punkt ustępuje tylko jednoznacznie dopasowanemu wierszowi (jeden punkt ↔ jeden wiersz).
-  const Z_UID = { ...DAWNY, id: 'fikc-uid-2', measurementUid: 'm-review-fikc' };
-  const DAWNY_B = { ...DAWNY, id: 'fikc-dawny-2b' };
-  for (const [opis, punkty, reczne, oczekiwane] of [
-    ['punkt z UID wiersza i dawny punkt', [Z_UID, DAWNY], [{ 'data-measurement-uid': 'm-review-fikc' }], ['fikc-dawny-2']],
-    ['dwa dawne punkty i jeden wiersz', [DAWNY, DAWNY_B], [{ 'data-measurement-uid': 'm-review-fikc' }], ['fikc-dawny-2', 'fikc-dawny-2b']],
-    ['dawny punkt i dwa identyczne wiersze', [DAWNY], [{ 'data-measurement-uid': 'm-a' }, { 'data-measurement-uid': 'm-b' }], ['fikc-dawny-2']],
-    ['dwa punkty z UID tego samego wiersza', [Z_UID, { ...Z_UID, id: 'fikc-uid-2b' }], [{ 'data-measurement-uid': 'm-review-fikc' }], []],
-  ]) {
-    it(`kolejność punktów GH nie zmienia wierszy Analizy (${opis})`, async () => {
-      const wynik = [];
-      for (const lista of [punkty, [...punkty].reverse()]) {
-        const env = srodowisko();
-        for (const atrybuty of reczne) kopiaReczna(env, ['10', '6', '131.5', '26.5'], atrybuty);
-        const { o } = opcje(env, lista, []);
-        await env.win.VildaAdvancedGrowth.importTherapyPointsToAdvancedGrowth(o);
-        wynik.push(wierszeGh(env).map((r) => r.id).sort());
-        expect(env.advC.children).toHaveLength(reczne.length + oczekiwane.length);
-      }
-      expect(wynik).toEqual([oczekiwane, oczekiwane]);
-    });
-  }
-
-  // Jeden pomiar, jeden wiek kostny (decyzja właściciela 22.12.2026): wiek kostny ukrytego punktu należy do
-  // wiersza, który go reprezentuje. Pole wiersza zostaje puste, więc zapis się nie zmienia. Reguły odczytu:
-  // tests/unit/wiek-kostny-punktu-gh-odczyt.test.mjs.
-  const REV = { 'data-measurement-uid': 'm-review-fikc' };
-  it.each([
-    ['dawny punkt', { ...DAWNY, boneAge: 9.5 }],
-    ['punkt z UID wiersza', { ...Z_UID, boneAge: 9.5 }],
-  ])('ukryty %s oddaje wierszowi wiek kostny do odczytu; zmiana i usunięcie punktu działają bez śladu', async (_, punkt) => {
-    const env = srodowisko();
-    loadBrowserScript('vilda_bone_age.js', env.win);
-    const reczny = kopiaReczna(env, ['10', '6', '131.5', '26.5', ''], REV);
-    for (const [lista, oczekiwany] of [[[punkt], 9.5], [[{ ...punkt, boneAge: 10 }], 10], [[{ ...punkt, boneAge: null }], null], [[punkt], 9.5], [[], null]]) {
-      await env.win.VildaAdvancedGrowth.importTherapyPointsToAdvancedGrowth(opcje(env, lista, []).o);
-      expect(env.win.VildaBoneAge.therapyReadings(env.advC.children).get(reczny)?.boneAgeYears ?? null).toBe(oczekiwany);
-      expect(env.advC.children).toEqual([reczny]);
-      expect(reczny._inputs['.adv-bone-age'].value).toBe('');
+  it('odrębne pomiary zostają osobne: inny wzrost (różnica > 0,11 cm) i własny UID punktu', async () => {
+    for (const [wartosci, extra] of [[['10', '6', '131.7', '26.5'], {}], [POMIAR, { measurementUid: 'm-drugi' }]]) {
+      const env = zKostnym();
+      kopiaReczna(env, wartosci, REV);
+      await importuj(env, [{ ...DAWNY, ...extra }]);
+      expect(pomiary(env)).toEqual([[126, Number(wartosci[2]), 26.5, null], [126, 131.5, 26.5, 9.5]]);
     }
   });
 
-  it('usunięcie jedynego punktu będącego kopią przelicza wynik, który używał jego wieku kostnego', async () => {
-    const env = srodowisko();
-    kopiaReczna(env, ['10', '6', '131.5', '26.5', ''], REV);
+  // Oba bez identyfikatora i dnia: wiersz punktu nie powstaje także przed regułą. Punkt oddaje wierszowi wiek kostny.
+  it('usunięcie jedynego punktu bez własnego wiersza przelicza wynik, który używał jego wieku kostnego', async () => {
+    const env = zKostnym(), reczny = kopiaReczna(env, POMIAR, {}), m = { ageMonths: 126, height: 131.5, weight: 26.5 };
     const przelicz = async (lista, measurements) => {
       let razy = 0;
       env.win.advancedGrowthData = { measurements };
-      const { o } = opcje(env, lista, []);
-      await env.win.VildaAdvancedGrowth.importTherapyPointsToAdvancedGrowth({ ...o, calculateGrowthAdvanced: () => { razy += 1; } });
+      await importuj(env, lista, { calculateGrowthAdvanced: () => { razy += 1; } });
+      expect(env.advC.children).toEqual([reczny]);
       return razy;
     };
-    const m = { ageMonths: 126, height: 131.5, weight: 26.5 };
-    expect(await przelicz([{ ...DAWNY, boneAge: 9.5 }], [m])).toBe(1);
-    // Kopia nie ma własnego wiersza: bez przeliczenia Analiza trzymałaby normę z usuniętego wieku kostnego.
+    expect(await przelicz([DAWNY], [m])).toBe(1);
+    expect(pomiary(env)).toEqual([[126, 131.5, 26.5, 9.5]]);
+    // Bez przeliczenia Analiza trzymałaby normę z usuniętego wieku kostnego.
     expect(await przelicz([], [Object.defineProperty({ ...m }, 'ghReading', { value: { boneAgeYears: 9.5, weight: null } })])).toBe(1);
+    expect(pomiary(env)).toEqual([[126, 131.5, 26.5, null]]);
     // Pacjent bez punktów GH: import nadal niczego nie przelicza.
     expect(await przelicz([], [m])).toBe(0);
     expect(await przelicz([], undefined)).toBe(0);
+  });
+
+  // „Scal pacjentów” potrafi zostawić dwie wersje punktu z jednym identyfikatorem (P-GH-NAPRAWA), a tabela ma jeden wiersz
+  // na identyfikator. Zajmowała go wersja, która jest kopią, więc drugi pomiar znikał z Analizy (3,7 zamiast 6,5 cm/rok).
+  it('dwie wersje punktu z jednym identyfikatorem: wiersz dostaje wersja, która nie jest kopią, w każdej kolejności', async () => {
+    const inna = { ...DAWNY, ageYears: 9, ageMonths: 9, boneAge: 8 };
+    for (const [atrybuty, extra] of [[REV, {}], [REV, { measurementUid: 'm-review-fikc' }], [{}, {}]]) for (const lista of [[{ ...DAWNY, ...extra }, inna], [inna, { ...DAWNY, ...extra }]]) {
+      const env = zKostnym();
+      kopiaReczna(env, POMIAR, atrybuty);
+      for (let raz = 0; raz < 2; raz += 1) {
+        await importuj(env, lista);
+        expect(wierszeGh(env)).toEqual([{ id: 'fikc-dawny-2', h: '131.5', y: '9', m: '9' }]);
+        expect(pomiary(env)).toEqual([[126, 131.5, 26.5, 9.5], [117, 131.5, 26.5, 8]]);
+      }
+    }
   });
 
   it('pusta pamięć modułu: brak wierszy GH i pusta lista, nawet gdy kopia w IndexedDB zawiera punkty', async () => {

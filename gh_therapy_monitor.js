@@ -3370,15 +3370,37 @@ ${perKgFormatted} mg/kg/d`;
           return ta - tb;
         }),
         current = getCurrentUserMeasurementBasics(),
-        shown = pts.filter((pt) => !isTherapyPointCurrentMeasurement(pt, current)),
-        growth = window.VildaAdvancedGrowth,
-        // P-TEMPO-GH-KOPIA: ta sama reguła co w mostku Gabinetu — punkt, który jest kopią
-        // ręcznego wiersza historii, nie dostaje własnego wiersza (chyba że ma masę, której wiersz nie ma).
-        copies = growth && typeof growth.ghTherapyCopies === 'function'
-          ? growth.ghTherapyCopies(shown, advContainer.querySelectorAll('.measure-row'), { getUserBasics: () => current })
-          : new Map();
-      shown.forEach((pt) => {
-        if (copies.has(pt) && growth.ghCopyHidden(pt, copies.get(pt))) {
+        previousRows = [];
+      advContainer.querySelectorAll('.measure-row').forEach(function (a) {
+        const ageM = a.querySelector('.adv-age-years'),
+          monthsInput = a.querySelector('.adv-age-months'),
+          years = ageM ? parseInt(ageM.value, 10) : NaN,
+          months = monthsInput ? parseInt(monthsInput.value, 10) : NaN;
+        if (isFinite(years) || isFinite(months)) {
+          previousRows.push({
+            age: Math.round((isFinite(years) ? years : 0) * 12 + (isFinite(months) ? months : 0)),
+            uid: a.dataset?.measurementUid, dateISO: a.dataset?.measurementDate,
+            height: parseFloat(a.querySelector('.adv-height')?.value),
+            weight: parseFloat(a.querySelector('.adv-weight')?.value),
+          });
+        }
+      });
+      pts.forEach((pt) => {
+        if (isTherapyPointCurrentMeasurement(pt, current)) {
+          return;
+        }
+        const o = Math.round((pt.ageYears || 0) * 12 + (pt.ageMonths || 0));
+        // Ten sam miesiąc nie wystarcza do wykluczenia samodzielnego pomiaru.
+        // Zachowujemy tolerancję starszych wierszy jak w mostku karty zaawansowanej.
+        const index = previousRows.findIndex((r) =>
+          r.age === o &&
+          (!pt.measurementUid || pt.measurementUid === r.uid) &&
+          (!pt.dateISO || pt.dateISO === r.dateISO) &&
+          (pt.measurementUid || pt.dateISO || (!r.uid && !r.dateISO)) &&
+          approxEqualMeasurement(pt.height, r.height) &&
+          (pt.weight == null || !isFinite(r.weight) || approxEqualMeasurement(pt.weight, r.weight)));
+        if (index >= 0) {
+          previousRows.splice(index, 1);
           return;
         }
         /* P-SPOZYCIE-PETLA (P4): wiersz punktu bez przeliczenia - syncTherapyToAdvancedGrowth() na koncu przelicza karte raz. Dotad kazdy punkt dawal pelne calculateGrowthAdvanced w panelu DocPro (tez w tle powloki). */

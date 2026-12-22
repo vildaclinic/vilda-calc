@@ -404,16 +404,25 @@
       return [node, correctedMeasurement(item.rows.find(function (row) { return row.node === node; }))];
     });
   }
-  // Wiek kostny punktu GH dotyczy pomiaru, który zastosowano. Znika, gdy szkic podaje własny wiek kostny albo zmienia wiersz,
-  // z którym łączą punkt same wartości. Punkt z identyfikatorem wiersza to ten sam pomiar także po poprawce (bez wzrostu — nie).
-  function refreshTherapyBoneAges() {
-    dialog.querySelectorAll('[data-growth-therapy-bone-age]').forEach(function (note) {
-      var row = draft.rows.find(function (r) { return r.key === note.dataset.growthTherapyBoneAge; });
-      var field = note.closest('.vhome-growth-entry').querySelector('[data-growth-history-field="4"]');
-      note.hidden = !row || !!row.values[4] || (note.dataset.linked === 'true' ? !row.values[2]
+  // P-TEMPO-GH-KOPIA: wiersz punktu leczenia GH, który jest kopią wiersza historii, to ten sam pomiar. Zostaje w tabeli
+  // aplikacji, ale lista go nie powtarza, dopóki jest w niej wiersz historii.
+  function listedRows(readings) {
+    return draft.rows.filter(function (row) {
+      var source = row.node && readings?.get(row.node)?.mirror;
+      return !source || !draft.rows.some(function (r) { return r.node === source; });
+    });
+  }
+  function therapyReadings() { return w.VildaBoneAge?.therapyReadings?.(rows()); }
+  // Wiek kostny i masa z punktu GH dotyczą pomiaru, który zastosowano. Znikają, gdy szkic podaje własną wartość albo zmienia
+  // wiersz, z którym łączą punkt same wartości. Punkt z identyfikatorem wiersza to ten sam pomiar także po poprawce (bez wzrostu — nie).
+  function refreshTherapyNotes() {
+    dialog.querySelectorAll('[data-growth-therapy-note]').forEach(function (note) {
+      var row = draft.rows.find(function (r) { return r.key === note.dataset.growthTherapyNote; }), index = Number(note.dataset.index);
+      var field = note.closest('.vhome-growth-entry').querySelector('[data-growth-history-field="' + index + '"]');
+      note.hidden = !row || !!row.values[index] || (note.dataset.linked === 'true' ? !row.values[2]
         : row.dateISO !== (row.node.dataset.measurementDate || '') ||
           rowValues(row.node).slice(0, 4).some(function (v, i) { return v !== row.values[i]; }));
-      [['placeholder', note.dataset.years], ['aria-describedby', note.id]].forEach(function (attribute) {
+      [['placeholder', note.dataset.value], ['aria-describedby', note.id]].forEach(function (attribute) {
         if (note.hidden) field.removeAttribute(attribute[0]); else field.setAttribute(attribute[0], attribute[1]);
       });
     });
@@ -446,7 +455,7 @@
     var applyButton = dialog.querySelector('.vhome-dialog-apply'), cancelButton = dialog.querySelector('.vhome-dialog-cancel');
     var savedResult = draft.showingSavedTrajectory && draft.tab === 'analysis';
     applyButton.hidden = (measurementsReadOnly() || savedResult) && !ghView;
-    refreshTherapyBoneAges(); refreshCopyNotes();
+    refreshTherapyNotes(); refreshCopyNotes();
     if (ghView) {
       setText(applyButton, ghView.phase === 'point' ? 'Przejdź do DocPro' : 'Zapisz punkt leczenia');
       setText(cancelButton, ghView.phase === 'point' ? 'Wróć do pomiarów' : 'Anuluj punkt');
@@ -527,9 +536,10 @@
       reported.forEach(function (node) { host.appendChild(resultCopy(node)); });
     }
     var count = byId('vhomeGrowthHistoryCount'), patientCount = reported.length ? byId('advHistoryPatient')?.textContent : '';
-    if (count) count.textContent = 'Wcześniejsze pomiary: ' + (draft.rows.length + reported.length)
+    var listed = listedRows(therapyReadings()).length;
+    if (count) count.textContent = 'Wcześniejsze pomiary: ' + (listed + reported.length)
       + (patientCount ? ' · ' + patientCount : '');
-    byId('vhomeGrowthRowsEmpty').hidden = draft.rows.length > 0 || reported.length > 0;
+    byId('vhomeGrowthRowsEmpty').hidden = listed > 0 || reported.length > 0;
   }
   function closePointAnalysis(button) {
     var panel = byId(button.getAttribute('aria-controls'));
@@ -727,12 +737,13 @@
     }); head.appendChild(header); table.appendChild(head); host.appendChild(table);
     if (w.VildaGhPunktZWiersza) w.VildaGhPunktZWiersza.odswiez();
     // Display newest first; retain the canonical array and node order for Apply.
-    var ordered = draft.rows.slice().sort(function (a, b) {
+    var readings = therapyReadings(), listed = listedRows(readings);
+    // Punkty leczenia, które reprezentuje wiersz historii: ich oznaczenie i Karta stoją przy tym wierszu.
+    var copies = w.VildaAdvancedGrowth?.ghTherapyCopies?.(w.ghTherapyPoints || [], rows()) || new Map();
+    var ordered = listed.sort(function (a, b) {
       if (!a.node || !b.node) return a.node ? 1 : b.node ? -1 : 0;
       return (Number(b.values[0]) * 12 + Number(b.values[1])) - (Number(a.values[0]) * 12 + Number(a.values[1]));
     });
-    // P-TEMPO-GH-KOPIA: wiek kostny punktów leczenia GH, które te wiersze reprezentują. Tylko odczyt.
-    var therapyReadings = w.VildaBoneAge?.therapyReadings?.(rows());
     ordered.forEach(function (row) {
       var body = el('tbody', 'vhome-growth-entry'); body.setAttribute('role', 'rowgroup');
       table.appendChild(body);
@@ -769,24 +780,31 @@
       cell.appendChild(line);
       if (row.protected) line.appendChild(el('span', 'vhome-growth-gh-badge',
         row.node.querySelector('.gh-z-wiersza-etykieta')?.textContent || 'Punkt terapii GH'));
-      var therapyYears = therapyReadings?.get(row.node)?.boneAgeYears;
-      if (therapyYears != null) {
-        var years = String(therapyYears).replace('.', ',');
-        var boneAge = el('span', 'vhome-growth-gh-badge', 'Wiek kostny z punktu leczenia GH: ' + years + ' (lata)');
-        boneAge.id = 'vhomeGrowthTherapyBoneAge-' + row.key; boneAge.dataset.growthTherapyBoneAge = row.key; boneAge.dataset.years = years;
-        boneAge.dataset.linked = (w.ghTherapyPoints || []).some(function (point) { return !!row.uid && point?.measurementUid === row.uid; });
-        line.appendChild(boneAge);
-      }
+      var points = !row.node || row.protected ? [] : Array.from(copies.keys()).filter(function (point) { return copies.get(point) === row.node; });
+      points.forEach(function (point) {
+        line.appendChild(el('span', 'vhome-growth-gh-badge', w.VildaGhPunktZWiersza?.etykietaWierszaGh?.(point) || 'Punkt terapii GH'));
+      });
+      if (points.length) [[4, readings.get(row.node).boneAgeYears, 'Wiek kostny z punktu leczenia GH: ', ' (lata)'],
+        [3, readings.get(row.node).weight, 'Masa z punktu leczenia GH: ', ' kg']].forEach(function (entry) {
+        if (entry[1] == null) return;
+        var text = String(entry[1]).replace('.', ','), therapyNote = el('span', 'vhome-growth-gh-badge', entry[2] + text + entry[3]);
+        therapyNote.id = 'vhomeGrowthTherapyNote-' + entry[0] + '-' + row.key;
+        Object.assign(therapyNote.dataset, { growthTherapyNote: row.key, index: entry[0], value: text,
+          linked: points.some(function (point) { return !!row.uid && point.measurementUid === row.uid; }) });
+        line.appendChild(therapyNote);
+      });
       appendPointAnalysis(row, line, cell);
       var nativeButton = row.node?.querySelector('.gh-z-wiersza-btn');
       // 5a (decyzje E5 7–8, makieta E5-7): punkt leczenia GH — tylko w Karcie pacjenta. Wiersz punktu: „Zobacz w Karcie
       // pacjenta” (Karta na „Punktach leczenia”, wiersz punktu podświetlony); wiersz ręczny: „Dodaj punkt GH w Karcie pacjenta”
       // („Dodaj punkt wsteczny” z pomiarem wiersza) — w otwartej wizycie, u pacjenta z punktami; inaczej nieaktywny z dymkiem.
-      if (row.protected || nativeButton) {
-        var gh = el('button', 'vhome-growth-text-action', row.protected ? 'Zobacz w Karcie pacjenta' : 'Dodaj punkt GH w Karcie pacjenta');
+      // Wiersz, który reprezentuje punkt leczenia, też prowadzi do tego punktu: jego miesiąc jest już zajęty.
+      var pointId = row.protected ? row.node.getAttribute('data-gh-id') : points.map(function (point) { return point.id; }).find(Boolean);
+      if (row.protected || pointId || nativeButton) {
+        var gh = el('button', 'vhome-growth-text-action', row.protected || pointId ? 'Zobacz w Karcie pacjenta' : 'Dodaj punkt GH w Karcie pacjenta');
         gh.type = 'button'; gh.dataset.growthGh = row.key; gh.disabled = dirty();
-        if (row.protected) {
-          gh.addEventListener('click', function () { openGhInCard(row); });
+        if (row.protected || pointId) {
+          gh.addEventListener('click', openGhInCard.bind(null, pointId));
           line.appendChild(gh);
         } else {
           var reason = ghRetroReason() || (nativeButton.getAttribute('data-gh-stan') === 'gotowy' ? null
@@ -809,7 +827,7 @@
       cell.appendChild(note); tools.dataset.growthRowTools = row.key; tools.hidden = !line.childElementCount;
       if (row.node || line.childElementCount) { tools.appendChild(cell); body.appendChild(tools); }
     });
-    byId('vhomeGrowthRowsEmpty').hidden = draft.rows.length > 0; table.hidden = !draft.rows.length;
+    byId('vhomeGrowthRowsEmpty').hidden = listed.length > 0; table.hidden = !listed.length;
     renderReportedHistory(true);
   }
   function renderForecastEditor(editor) {
@@ -975,10 +993,9 @@
     close(true);
     if (register(treatment, id) === true) w.VildaHomeGabinet.openOverview('treatment');
   }
-  function openGhInCard(row) {
-    var pointId = row.node && row.node.getAttribute('data-gh-id');
-    if (!row.protected || !pointId) return;
-    openCardTreatment(function (treatment, id) { return typeof treatment.showGhPoint === 'function' && treatment.showGhPoint(id, pointId); });
+  function openGhInCard(pointId) {
+    if (!pointId) return;
+    openCardTreatment(function (treatment, id) { return typeof treatment.showGhPoint === 'function' && treatment.showGhPoint(id, String(pointId)); });
   }
   function openGhRetroInCard(row) {
     if (row.protected || ghRetroReason()) return;
@@ -1147,11 +1164,6 @@
       if (!valid()) return;
       control.dispatchEvent(new w.Event('change', { bubbles: true }));
     }
-    if (!valid()) return;
-    // P-TEMPO-GH-KOPIA: punkt leczenia, który po tej zmianie nie jest już kopią wiersza, od razu
-    // wraca jako własny wiersz, a nowa kopia chowa jego wiersz. Bez tego Analiza różniłaby się od
-    // Karty do ponownego otwarcia wizyty.
-    w.VildaAdvancedGrowth?.refreshTherapyRows?.();
     if (!valid()) return;
     w.calculateGrowthAdvanced();
     if (!valid()) return;

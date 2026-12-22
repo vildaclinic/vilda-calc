@@ -84,20 +84,6 @@ describe('P-ODTWORZ: po dokonanym wyborze nikt nie pokazuje przycisku „Odtwór
     expect(win.hasUserModifiedAfterLoad).toBe(false);
   });
 
-  // P-TEMPO-GH-KOPIA: w DocPro wiersze punktów GH prowadzi monitor. Po „Odtwórz zapis” historia ręczna powstaje
-  // dopiero po jego pierwszym odświeżeniu, więc bez drugiego każdy pomiar był w historii dwa razy.
-  it.each([['DocPro z tabelą monitora', true, 1], ['Gabinet bez tabeli monitora', false, 0]])(
-    'mostek po odtworzeniu odświeża monitor GH tylko w DocPro (%s)', (_, tabela, razy) => {
-      const { X, win } = okno();
-      const getElementById = win.document.getElementById, kolejnosc = [];
-      win.document.getElementById = (id) => (id === 'ghTherapyTbody' && tabela ? {} : getElementById(id));
-      win.refreshGHTherapyMonitor = () => { kolejnosc.push('monitor'); win.hasUserModifiedAfterLoad = true; };
-      win.hasUserModifiedAfterLoad = false;
-      expect(X._reimportGhTherapyPoints({ importTherapyPointsToAdvancedGrowth: () => { kolejnosc.push('mostek'); return null; } })).toBe(true);
-      expect(kolejnosc).toEqual([...Array(razy).fill('monitor'), 'mostek']);
-      expect(win.hasUserModifiedAfterLoad).toBe(false);
-    });
-
   it('applyLoadedData nowego wczytania kasuje zapamiętany wybór (przycisk wraca dla KOLEJNEGO pacjenta); odtworzenie sesji go nie rusza', () => {
     const zr = ZRODLO;
     // kotwica w źródle: kasowanie wyboru stoi tuż przed pokazaniem przycisku i jest bramkowane isSessionRestore

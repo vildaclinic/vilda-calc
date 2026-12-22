@@ -333,15 +333,15 @@
     return advanced;
   }
 
-  // P-TEMPO-GH-KOPIA: dawny punkt leczenia GH, który reprezentuje ręczny wiersz historii, to ten sam pomiar.
-  // Wiek kostny punktu, a także masa, której wiersz nie ma, należą do pomiaru z tego wiersza, więc widzą je
-  // obliczenia, wykresy i „Dane i pomiary”. To odczyt z punktów GH i bieżących wartości wierszy, liczony od nowa
-  // przy każdym zebraniu pomiarów: poprawiony wiersz nie trzyma wartości punktu, który już do niego nie pasuje.
-  // Pola wiersza zostają puste, nic nie trafia do zapisu. Wartość wpisana w wierszu ma pierwszeństwo. Punkty
-  // jednego wiersza z różnymi wartościami nie dają żadnej.
-  // Zwraca mapę: wiersz #advMeasurements -> { boneAgeYears, weight }. Punkt z masą, której wiersz nie ma, ma też
-  // własny wiersz (ghCopyHidden w vilda_advanced_growth.js). Ten dostaje { mirror: wiersz historii }: obliczenia
-  // go pomijają, a jego analiza opisuje pomiar z wiersza historii.
+  // P-TEMPO-GH-KOPIA: punkt leczenia GH, który reprezentuje ręczny wiersz historii, to ten sam pomiar. Tabela się przez to
+  // nie zmienia: wiersz punktu stoi w niej jak dotąd, więc „Szacowane spożycie energii”, poprawki i zapis działają tak samo.
+  // Regułę stosuje odczyt. Obliczenia, wykresy i „Dane i pomiary” pomijają wiersz takiego punktu, a jego wiek kostny i masę,
+  // której wiersz historii nie ma, czytają przy wierszu historii. Liczone od nowa przy każdym zebraniu pomiarów: poprawiony
+  // wiersz nie trzyma wartości punktu, który już do niego nie pasuje. Pola wiersza zostają puste, nic nie trafia do zapisu.
+  // Wartość wpisana w wierszu ma pierwszeństwo. Punkty jednego wiersza z różnymi wartościami nie dają żadnej.
+  // Zwraca mapę: wiersz historii -> { boneAgeYears, weight }; wiersz punktu, który jest jego kopią -> { copy: true,
+  // mirror: wiersz historii, reading: odczyt tego wiersza }. Punkt z identyfikatorem kilku wierszy nie ma jednego
+  // wiersza historii: jego kopia dostaje mirror: null.
   function therapyReadings(rows) {
     var found = new Map(), points = Array.isArray(w.ghTherapyPoints) ? w.ghTherapyPoints : [];
     var growth = w.VildaAdvancedGrowth;
@@ -364,8 +364,10 @@
       });
     });
     nodes.forEach(function (node) {
-      var row = only(growth.ghPointsOfRow(node, points).map(function (point) { return copies.get(point) || false; }));
-      if (row) found.set(node, { mirror: row, reading: found.get(row) });
+      var own = growth.ghPointsOfRow(node, points);
+      if (!own.length || !own.every(function (point) { return copies.has(point); })) return;
+      var row = only(own.map(function (point) { return copies.get(point); }));
+      found.set(node, { copy: true, mirror: row, reading: row && found.get(row) });
     });
     return found;
   }
@@ -379,7 +381,7 @@
   // Pomiary do obliczeń i rysowania: jeden na wiersz historii i jego punkt. Zwraca kopie; tablica do zapisu zostaje bez zmian.
   function measurementsForReading(rows) {
     if (!Array.isArray(rows)) return rows;
-    return rows.filter(function (row) { return !(row && row.ghReading && row.ghReading.mirror); }).map(function (row) {
+    return rows.filter(function (row) { return !(row && row.ghReading && row.ghReading.copy); }).map(function (row) {
       var reading = row && row.ghReading, own = {};
       if (!reading) return row;
       if (years(row.boneAgeYears) === null && reading.boneAgeYears !== null) own.boneAgeYears = reading.boneAgeYears;

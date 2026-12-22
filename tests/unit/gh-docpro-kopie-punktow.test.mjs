@@ -3,8 +3,8 @@ import { utworzAtrapeMonitoraGh } from '../support/gh-monitor-atrapa.mjs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
 // P-TEMPO-GH-KOPIA: które punkty terapii GH są kopiami ręcznych wierszy „Danych i pomiarów”.
-// Jedna reguła, ghTherapyCopies (vilda_advanced_growth.js), służy mostkowi Gabinetu, mostkowi DocPro
-// (gh_therapy_monitor.js, syncTherapyToAdvancedGrowth) i odczytowi wieku kostnego punktu (vilda_bone_age.js).
+// Regułę ma ghTherapyCopies (vilda_advanced_growth.js), a stosuje ją odczyt pomiarów (vilda_bone_age.js), w Gabinecie
+// i w DocPro (gh_therapy_monitor.js, syncTherapyToAdvancedGrowth). Tabele zostają bez zmian.
 // Test woła produkcyjne moduły. Dane wyłącznie fikcyjne.
 const POLA = ['adv-age-years', 'adv-age-months', 'adv-height', 'adv-weight', 'adv-bone-age'];
 const punkt = (id, extra = {}) => ({ id, type: 'continue', ageYears: 10, ageMonths: 6, height: 131.5, weight: 26.5, ...extra });
@@ -73,7 +73,7 @@ describe('P-TEMPO-GH-KOPIA • ghTherapyCopies: które punkty GH są kopiami wie
     for (const w of [['m-1', 'm-2'], ['m-2', 'm-1']]) expect(kopie([punkt('a')], w.map((u) => [WIERSZ_10_6, uid(u)]))).toEqual([]);
   });
 
-  it('dwa punkty z UID tego samego wiersza są ukryte oba, w każdej kolejności', () => {
+  it('dwa punkty z UID tego samego wiersza są kopiami oba, w każdej kolejności', () => {
     const lista = [punkt('a', { measurementUid: 'm-1' }), punkt('b', { measurementUid: 'm-1' })];
     for (const p of [lista, [...lista].reverse()]) expect(kopie(p, [[WIERSZ_10_6, uid('m-1')]])).toEqual([['a', 0], ['b', 0]]);
   });
@@ -85,7 +85,7 @@ describe('P-TEMPO-GH-KOPIA • ghTherapyCopies: które punkty GH są kopiami wie
     expect(kopie(p, [[['10', '6', '', '26.5', ''], uid('m-1')]])).toEqual([]);
   });
 
-  it('dwa wiersze z jednym UID: punkt nie dostaje własnego wiersza, ale nie wskazuje żadnego', () => {
+  it('dwa wiersze z jednym UID: punkt nie jest osobnym pomiarem, ale nie wskazuje żadnego z nich', () => {
     expect(kopie([punkt('a', { measurementUid: 'm-1' })], [[WIERSZ_10_6, uid('m-1')], [WIERSZ_10_6, uid('m-1')]])).toEqual([['a', null]]);
   });
 
@@ -105,52 +105,49 @@ describe('P-TEMPO-GH-KOPIA • ghTherapyCopies: które punkty GH są kopiami wie
 describe('P-TEMPO-GH-KOPIA • mostek DocPro i wiek kostny punktu', () => {
   const bez = [WIERSZ_11_0, uid('m-review-2')];
 
-  it('kopia nie dostaje własnego wiersza, a jej wiek kostny należy do wiersza historii', () => {
+  // Tabela DocPro zostaje, jak była: wiersze punktów stoją obok wierszy historii. Obliczenia biorą każdy pomiar raz.
+  it('kopia zostaje w tabeli, a obliczenia mają jeden pomiar z jej wiekiem kostnym', () => {
     const d = docpro([punkt('a', { boneAge: 9.5 }), starszy('b')], [[WIERSZ_10_6, uid('m-review-1')], bez]);
     d.odswiez();
-    expect(d.wierszeGh()).toEqual([]);
+    expect(d.wierszeGh()).toEqual(['a', 'b']);
     expect(d.kostne()).toEqual([9.5, null]);
+    expect(pomiary(d)).toEqual([[126, 131.5, 26.5, 9.5], [132, 134.8, 28, null]]);
     // Pole wiersza zostaje puste: zapis się nie zmienia.
     expect(d.reczne.map((w) => w.querySelector('.adv-bone-age').value)).toEqual(['', '']);
     expect(d.przeliczenia()).toBeGreaterThan(0);
   });
 
-  it('wiersze odtworzone po odświeżeniu monitora (wczytanie, F5): wiek kostny nadal przy wierszu', () => {
-    const d = docpro([punkt('a', { boneAge: 9.5 })], [[WIERSZ_10_6, uid('m-review-1')]]);
+  it('wiersze odtworzone po odświeżeniu monitora (wczytanie, „Odtwórz zapis”, F5): każdy pomiar liczy się raz', () => {
+    const d = docpro([punkt('a', { boneAge: 9.5 }), starszy('b')], []);
     d.odswiez();
-    d.reczne[0].remove();
-    d.reczne[0] = d.dodaj(WIERSZ_10_6, uid('m-review-1'));
-    expect(d.kostne()).toEqual([9.5]);
+    d.reczne.push(d.dodaj(WIERSZ_10_6, uid('m-review-1')), d.dodaj(WIERSZ_11_0, uid('m-review-2')));
+    expect(d.kostne()).toEqual([9.5, null]);
+    expect(pomiary(d)).toEqual([[126, 131.5, 26.5, 9.5], [132, 134.8, 28, null]]);
   });
 
-  it('wiersz poprawiony po zapisie punktu z jego UID: DocPro nie dodaje drugiego pomiaru, wiek kostny zostaje', () => {
+  it('wiersz poprawiony po zapisie punktu z jego UID: pomiar liczy się raz, z wartościami wiersza i wiekiem kostnym punktu', () => {
     const d = docpro([punkt('a', { boneAge: 9.5, measurementUid: 'm-review-1' })], [[['10', '6', '132.4', '26.5', ''], uid('m-review-1')]]);
     d.odswiez();
-    expect(d.wierszeGh()).toEqual([]);
-    expect(d.kostne()).toEqual([9.5]);
+    expect(pomiary(d)).toEqual([[126, 132.4, 26.5, 9.5]]);
   });
 
-  it('masa tylko w punkcie GH: DocPro zachowuje wiersz punktu, dopóki wiersz historii jej nie ma', () => {
-    const d = docpro([punkt('a', { boneAge: 9.5 }), starszy('b')], [[['10', '6', '131.5', '', ''], uid('m-review-1')], bez]);
+  it('masa tylko w punkcie GH: pomiar z wiersza historii bierze ją z punktu, a własna masa wiersza ma pierwszeństwo', () => {
+    const d = docpro([punkt('a', { boneAge: 9.5 })], [[['10', '6', '131.5', '', ''], uid('m-review-1')]]);
     d.odswiez();
-    d.odswiez();
-    expect(d.wierszeGh()).toEqual(['a']);
-    expect(d.kostne()).toEqual([9.5, null]);
-    expect(d.win.VildaBoneAge.therapyReadings().get(d.reczne[0]).weight).toBe(26.5);
-    d.reczne[0].querySelector('.adv-weight').value = '26.5';
-    d.odswiez();
-    expect(d.wierszeGh()).toEqual([]);
-    expect(d.kostne()).toEqual([9.5, null]);
+    expect(pomiary(d)).toEqual([[126, 131.5, 26.5, 9.5]]);
+    expect(d.reczne[0].querySelector('.adv-weight').value).toBe('');
+    d.reczne[0].querySelector('.adv-weight').value = '26.6';
+    expect(pomiary(d)).toEqual([[126, 131.5, 26.6, 9.5]]);
   });
 
   // Dwie wersje punktu z jednym identyfikatorem: ślad po „Scal pacjentów”, dopóki Karta nie naprawi listy (P-GH-NAPRAWA).
-  it.each([['wiersz ma masę', '26.5', 1], ['masa tylko w punkcie', '', 2]])('dwie wersje punktu z jednym identyfikatorem, %s: każdy pomiar liczy się raz', (_, masa, wlasne) => {
+  it.each([['wiersz ma masę', '26.5'], ['masa tylko w punkcie', '']])('dwie wersje punktu z jednym identyfikatorem, %s: każdy pomiar liczy się raz', (_, masa) => {
     const lista = [punkt('a', { boneAge: 9.5 }), punkt('a', { ageYears: 9, ageMonths: 9, boneAge: 8 })];
     for (const punkty of [lista, [...lista].reverse()]) {
       const d = docpro(punkty, [[['10', '6', '131.5', masa, ''], uid('m-review-1')]]);
       for (let raz = 0; raz < 2; raz += 1) {
         d.odswiez();
-        expect(d.wierszeGh()).toEqual(Array(wlasne).fill('a'));
+        expect(d.wierszeGh()).toEqual(['a', 'a']);
         expect(pomiary(d)).toEqual([[117, 131.5, 26.5, 8], [126, 131.5, 26.5, 9.5]]);
       }
     }
@@ -168,7 +165,7 @@ describe('P-TEMPO-GH-KOPIA • mostek DocPro i wiek kostny punktu', () => {
     }
   });
 
-  it('punkt bez identyfikatora, masa tylko w punkcie: wiersz punktu zostaje, a pomiar liczy się raz', () => {
+  it('punkt bez identyfikatora: jego wiersz nie ma znacznika, a pomiar i tak liczy się raz', () => {
     const { id, ...bezId } = punkt('a', { boneAge: 9.5 });
     const d = docpro([bezId], [[['10', '6', '131.5', '', ''], uid('m-review-1')]]);
     d.odswiez();
@@ -176,22 +173,13 @@ describe('P-TEMPO-GH-KOPIA • mostek DocPro i wiek kostny punktu', () => {
     expect(pomiary(d)).toEqual([[126, 131.5, 26.5, 9.5]]);
   });
 
-  it('punkty odświeżone przed wierszami ręcznymi: drugie odświeżenie usuwa powtórzony pomiar', () => {
-    const d = docpro([punkt('a', { boneAge: 9.5 }), starszy('b')], []);
-    d.odswiez();
-    expect(d.wierszeGh()).toEqual(['a', 'b']);
-    d.reczne.push(d.dodaj(WIERSZ_10_6, uid('m-review-1')), d.dodaj(WIERSZ_11_0, uid('m-review-2')));
-    d.odswiez();
-    expect(d.wierszeGh()).toEqual([]);
-    expect(d.kostne()).toEqual([9.5, null]);
-  });
-
-  it('niejednoznaczny punkt zostaje osobnym wierszem w każdej kolejności i nie oddaje wieku kostnego', () => {
+  it('niejednoznaczny punkt zostaje osobnym pomiarem w każdej kolejności i nie oddaje wieku kostnego', () => {
     for (const p of [[punkt('a', { boneAge: 9.5 }), punkt('b', { boneAge: 8 })], [punkt('b', { boneAge: 8 }), punkt('a', { boneAge: 9.5 })]]) {
       const d = docpro(p, [[WIERSZ_10_6, uid('m-review-1')]]);
       d.odswiez();
       expect(d.wierszeGh()).toEqual(['a', 'b']);
       expect(d.kostne()).toEqual([null]);
+      expect(pomiary(d).map((r) => r[3]).sort()).toEqual([8, 9.5, null]);
     }
   });
 });

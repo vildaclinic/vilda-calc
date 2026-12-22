@@ -116,8 +116,10 @@ describe('wiek kostny punktu GH w wierszu historii • odczyt bez zmiany zapisu'
       [[zUid('a', 9.5), zUid('b', null)], 9.5],
       [[zUid('a', 9.5), zUid('b', '9,5')], 9.5],
     ]) for (const lista of [punkty, [...punkty].reverse()]) expect(uklad([wiersz(POMIAR, M1)], lista).kostne()).toEqual([oczekiwane]);
-    // Dwa wiersze z jednym UID: jak w sejfie, żaden nie dostaje wartości punktu z tym UID.
-    expect(uklad([wiersz(POMIAR, M1), wiersz(POMIAR, M1)], [zUid('a', 9.5)]).kostne()).toEqual([null, null]);
+    // Dwa wiersze z jednym UID: jak w sejfie, żaden nie dostaje wartości punktu z tym UID, a wiersz punktu nie jest trzecim pomiarem.
+    const wlasny = wiersz([...POMIAR, '9.5'], { ...M1, 'data-gh-id': 'a', 'data-gh-sync': 'true' });
+    for (const wiersze of [[wiersz(POMIAR, M1), wiersz(POMIAR, M1)], [wlasny, wiersz(POMIAR, M1), wiersz(POMIAR, M1)]])
+      expect(uklad(wiersze, [zUid('a', 9.5)]).kostne()).toEqual([null, null]);
   });
 
   it('odczyt zachowuje pola niewyliczalne wiersza z archiwum i element wiersza', () => {
@@ -145,12 +147,12 @@ describe('wiek kostny punktu GH w wierszu historii • odczyt bez zmiany zapisu'
     }
   });
 
-  // Masę zna tylko punkt GH, więc obok wiersza historii stoi jego własny wiersz. To jeden pomiar: dwa wpisy z jednego
-  // miesiąca odebrałyby Analizie tempo, a wykres i ocena masy potrzebują masy przy tym wzroście.
-  it('masa zapisana tylko w punkcie: obliczenia dostają jeden pełny pomiar, a zapis oba wiersze bez zmian', () => {
+  // Obok wiersza historii stoi w tabeli wiersz punktu GH. To jeden pomiar: dwa wpisy z jednego miesiąca odebrałyby
+  // Analizie tempo, a wykres i ocena masy potrzebują masy przy tym wzroście, także gdy zna ją tylko punkt.
+  it.each([['26.5'], ['']])('wiersz historii (masa: „%s”) i wiersz jego punktu: obliczenia dostają jeden pełny pomiar, a zapis oba wiersze bez zmian', (masa) => {
     const LUSTRO = { 'data-gh-id': 'fikc-2', 'data-gh-sync': 'true' };
     for (const [attrs, extra] of [[{ 'data-measurement-uid': 'm-1' }, {}], [{ 'data-measurement-uid': 'm-1' }, { measurementUid: 'm-1' }], [{}, {}]]) {
-      const wiersze = () => [wiersz(['10', '6', '131.5', ''], attrs), wiersz([...POMIAR, '9.5'], { ...LUSTRO, ...(extra.measurementUid && attrs) }), wiersz(['11', '0', '134.8', '28'])];
+      const wiersze = () => [wiersz(['10', '6', '131.5', masa], attrs), wiersz([...POMIAR, '9.5'], { ...LUSTRO, ...(extra.measurementUid && attrs) }), wiersz(['11', '0', '134.8', '28'])];
       for (const kolejnosc of [(l) => l, (l) => [...l].reverse()]) {
         const { zbierz, czytaj } = uklad(kolejnosc(wiersze()), [punkt(extra)]);
         const zebrane = zbierz(false), bez = uklad(kolejnosc(wiersze()), []).zbierz(false);
@@ -210,8 +212,6 @@ describe('wiek kostny punktu GH w wierszu historii • odczyt bez zmiany zapisu'
     expect(czytaj(zebrane)[0]).toMatchObject({ weight: 26.5, boneAgeYears: 9.5 });
     const [p] = win.ghTherapyPoints, pary = win.VildaAdvancedGrowth.ghTherapyCopies([p], wiersze);
     expect(pary.get(p)).toBe(wiersze[0]);
-    // Masę ma tylko punkt, więc jego wiersz zostaje w tabeli.
-    expect(win.VildaAdvancedGrowth.ghCopyHidden(p, wiersze[0])).toBe(false);
   });
 
   // Raport drukował taki miesiąc dwa razy i tracił tempo, także przy bieżącym pomiarze.
