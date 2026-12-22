@@ -333,31 +333,11 @@ export async function clinicalFingerprint(frame, patientId) {
   }, patientId);
 }
 
-// W Analizie Gabinetu siatka trafia do zakładki obok Podsumowania tylko wtedy,
-// gdy Podsumowanie ma własne wyniki (vilda_summary_tabs.js). Od #1363 bez
-// bieżącego wzrostu nie ma tempa (P-TEMPO-DATY), więc pusty „Nowy pomiar” ma
-// w Podsumowaniu samo MPH: zakładek nie ma, a siatka stoi we własnym miejscu.
-// DocPro i starsza strona mają własny podgląd, którego automatycznego otwarcia
-// nadal wymagamy.
+// W Analizie Gabinetu „Nowy pomiar” otwiera Podsumowanie. DocPro i starsza
+// strona mają własny podgląd, którego automatycznego otwarcia nadal wymagamy.
 export async function selectAnalysisChart(owner) {
   if (!await owner.locator('#vhomeVisitComparison').count()) return;
-  // Czekamy, aż układ zakładek odpowiada opublikowanej dostępności Podsumowania.
-  const layout = () => owner.evaluate(() => {
-    const card = document.getElementById('currentSummaryCard');
-    const tabs = window.VildaSummaryTabs?.getState();
-    if (!card?.dataset.summaryAvailable || !tabs
-      || window.VildaCentileLiveData?.getEligibility?.().status === 'pending') return null;
-    const summary = card.dataset.summaryAvailable === 'true' && card.dataset.isChild === 'true'
-      && card.dataset.comparisonVisible !== 'true';
-    return tabs.mode === (summary ? 'summary' : 'dedicated') ? tabs.mode : null;
-  });
-  await expect.poll(layout).not.toBeNull();
   const tab = owner.locator('#vildaSummaryChartTab');
-  if (await layout() === 'dedicated') {
-    await expect(tab).toBeHidden();
-    await expect(owner.locator('#vildaSummaryChartPanel #vildaCentileLiveMount')).toHaveCount(0);
-    return;
-  }
   await expect(tab).toBeVisible();
   if (await tab.getAttribute('aria-selected') !== 'true') await tab.click();
   await expect(tab).toHaveAttribute('aria-selected', 'true');
