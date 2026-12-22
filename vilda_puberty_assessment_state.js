@@ -14,6 +14,10 @@
   var boundVault = null;
   var bootstrapConsumed = false;
   var bootstrapSession = readBootstrapSession();
+  // Until the growth plan is known the adapter hides a marked draft. Keep its
+  // stored text and take the startup copy once the plan is known, if unchanged.
+  var bootstrapStored = bootstrapSession === null && w.VildaGrowthMode?.pending?.() === true
+    ? readStoredSession() : null;
   var subscribers = [];
   var saveTimer = null;
   var visitSequence = 0;
@@ -172,6 +176,22 @@
     } catch (_) { return null; }
   }
 
+  function readStoredSession() {
+    try {
+      var persistence = w.VildaPersistence;
+      return typeof persistence?.readRaw === 'function'
+        ? persistence.readRaw('session', persistence.KEYS.MAIN_SESSION) : null;
+    } catch (_) { return null; }
+  }
+
+  // Before any input, load or clear. A changed draft is no startup session.
+  function settleBootstrap() {
+    if (bootstrapStored === null || w.VildaGrowthMode?.pending?.() !== false) return;
+    var stored = bootstrapStored;
+    bootstrapStored = null;
+    if (!bootstrapConsumed && !initialized && readStoredSession() === stored) bootstrapSession = readBootstrapSession();
+  }
+
   function owns(value, key) {
     return !!(value && typeof value === 'object' && Object.prototype.hasOwnProperty.call(value, key));
   }
@@ -288,6 +308,7 @@
   // same-tab startup session, once and before user interaction. Available fields
   // can veto conflicts; they are not proof of identity and no name is required.
   function restoreSessionIfUninitialized(payload) {
+    settleBootstrap();
     if (bootstrapConsumed) return false;
     bootstrapConsumed = true;
     var expectedSession = bootstrapSession;
@@ -684,6 +705,7 @@
       w.document.addEventListener('vilda:patient-loaded', patientLoaded);
       w.document.addEventListener('vilda:user-state-cleared', clear);
       w.document.addEventListener('vilda:auth-loaded', bindVault);
+      if (bootstrapStored !== null) w.document.addEventListener('vilda:growth-mode-changed', settleBootstrap);
     }
     if (typeof w.addEventListener === 'function') w.addEventListener('vilda:user-state-cleared', clear);
   } catch (_) { /* explicit collector/restore hooks still operate */ }
