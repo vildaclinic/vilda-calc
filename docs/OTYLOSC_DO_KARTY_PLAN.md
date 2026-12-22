@@ -651,8 +651,9 @@ Co widzi lekarz (makieta przyjęta przez właściciela 2026-12-22, plansze K1–
 
 Poza planszami PR 1 zmienia zdania o dwóch wersjach i o brakującej wersji w polu oceny Karty i w „Postępach” (także czym
 wersje się różnią), dodaje wiersze „Rodzaj” i „Lek” w oknie „Wybierz wersję” oraz komunikaty monitora z punktu 6. Gdy ocena
-czeka na wersję wpisu, karta leczenia nie podaje niepewnej redukcji ani progu obok niej (`ALGORITHMS.md`,
-P-OTYLOSC-PORZADEK, „Ekran Karty”). Pełne brzmienie jest w opisie PR.
+czeka na wersję wpisu, karta leczenia nie zestawia niepewnej redukcji z progiem: zmiana „od włączenia” zostaje, a „Redukcja
+do oceny” i „Próg ChPL” znikają do czasu wyboru, także w „Analizie” (`ALGORITHMS.md`, P-OTYLOSC-PORZADEK, reguła 5). Pełne
+brzmienie jest w opisie PR.
 
 Czego etap nie zmienia: sejfu i kształtu wpisu (poza polem `widziane` z punktu 4, które wcześniejsza wersja aplikacji
 pomija); notatek już zapisanych; list pacjentów, porównania wizyt i trajektorii na stronach wzrostu, które czytają listę

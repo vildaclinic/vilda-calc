@@ -33,6 +33,7 @@ Baza tej zmiany: `40d742d38f4d2924d3ba85a50d746790d0de6644`. Szyfrowane `payload
 | `index.html` | Wzrastanie, antropometria, energia i główne formularze |
 | `docpro.html` | Karty profesjonalne, panele kliniczne i monitorowanie terapii |
 | `kalkulator-klirens.html` | Równania nerkowe, klirens i wyniki laboratoryjne |
+| `kalkulator-gh.html` | Kalkulator dawki GH / IGF-1 bez pacjenta (plan PRO); nie czyta danych pacjenta i niczego nie zapisuje |
 | `homa-ir.html` | Kalkulator HOMA-IR |
 | `steroidy.html` | Konwersje steroidów i moduł edukacyjny HPTA |
 | `cukrzyca.html` | Moduł diabetologiczny |
@@ -58,7 +59,7 @@ Skrypty są globalne i zależne od kolejności ładowania. Publiczne obiekty `wi
 
 Położenie panelu korzysta z rzeczywistej szerokości marginesu strony i wysokości nagłówka. Jeden zapis `setProperty()` przekazuje pomiary do dwóch zmiennych CSS, tylko po zmianie wartości; to uzasadniony pomiarem geometrii wpis w inwentarzu `style-elementow.json`. Stałe style pozostają w arkuszu. Przy nagłówku `sticky` mierzony jest stały inset, ponieważ `offsetTop` zmienia się przy przewijaniu.
 
-„Gabinet” zawiera Bazę pacjentów, kompaktową Kartę bieżącego pacjenta, Terminarz i Notatnik. Notatnik jest dotychczasową biblioteką szablonów (`notatki.html`), a „Notatki” wewnątrz Karty pozostają dokumentacją konkretnego pacjenta. „Narzędzia kliniczne” udostępniają stronę główną, DocPro, Jednostki lab. i Wiedzę; HOMA-IR, Klirens oraz Steroidy są w rozwijanej grupie kalkulatorów. Przypomnienia zachowują skrót w nagłówku aplikacji.
+„Gabinet” zawiera Bazę pacjentów, kompaktową Kartę bieżącego pacjenta, Terminarz i Notatnik. Notatnik jest dotychczasową biblioteką szablonów (`notatki.html`), a „Notatki” wewnątrz Karty pozostają dokumentacją konkretnego pacjenta. „Narzędzia kliniczne” udostępniają stronę główną, DocPro, Jednostki lab. i Wiedzę; Dawka GH / IGF-1, HOMA-IR, Klirens oraz Steroidy są w rozwijanej grupie „Pozostałe kalkulatory”. Przypomnienia zachowują skrót w nagłówku aplikacji.
 
 Karta i „Zmień” korzystają z istniejących dróg nawigacji. Przeglądanie dokumentacji nie wczytuje formularza; robi to dopiero jawna akcja „Wczytaj tego pacjenta”. Przyciski zapisu i dokumentów zachowują identyfikatory oraz moduły źródłowe.
 
