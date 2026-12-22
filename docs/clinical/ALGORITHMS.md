@@ -15447,6 +15447,14 @@ Otwarte (poza planem): precyzja mediany OLAF BMI do 0,1 kg/m² (audyt, znalezisk
 
 *Strażnicy:* `tests/unit/tozsamosc-po-wczytaniu.test.mjs` (+5) — bramka wycięta z pliku produkcyjnego: readOnly/disabled/znacznik, para Nazwisko/Imię, kotwica w `Pi()`; zdarzenie zmiany blokady tylko przy zmianie; trzy zamknięcia otwartej listy. `tests/e2e/podpowiedz-pacjenta-zablokowane-pole.spec.mjs` (2) — prawdziwa strona, zaufane zdarzenia klik/klawiatura, **sonda otwarć** (MutationObserver na `style` listy; samo `toBeHidden()` nie strzegło przebiegu, bo na starym kodzie lista otwierała się po ~200 ms i znikała po ~1,2 s — pobranie kopii zapasowej po zapisie klika programowo w znacznik `<a>`, a podpowiedź chowa się na każdy klik poza listą): po zapisie klik w Nazwisko, Imię i nazwę w karcie zaawansowanej daje zero otwarć; po „Wyczyść" wpisanie „Fik" w karcie i w Nazwisku pokazuje zapisaną pacjentkę (kontrole pozytywne), wybór z listy wczytuje ją, okno „Nowy pomiar / Odtwórz zapis" zamknięte jawnie, potem zero otwarć na klik i na strzałkę + Enter (nic nie wybrane); docpro z kontrolą pozytywną. **Zmierzona czerwień:** e2e na `vilda_auth_ui.js` z `audyt` (z nowym modułem blokady) — sonda liczy otwarcie już przy pierwszym kliknięciu w zablokowane Nazwisko.
 
+**Uzupełnienie (22.12.2026): pole nazwy w karcie „Obliczenia wzrostowe” na koncie Free.** Od P-PRO-HISTORY
+karta powstaje dopiero po potwierdzeniu planu konta, a po zmianie konta powstaje od nowa. Podpowiedź pacjentów
+podłączała się tylko raz, przy starcie strony, więc w tym polu nie działała. Teraz podłącza się po każdym
+sygnale `vilda:growth-mode-changed`, a otwarta lista znika razem z kartą. Reguły blokady tożsamości, wczytywanie
+wybranego pacjenta i obliczenia pozostają bez zmian. *Strażnicy:* `tests/unit/tozsamosc-po-wczytaniu.test.mjs`
+(karta dodana po starcie, ponowiony sygnał, nowe pole po zmianie konta) i
+`tests/e2e/compact-start-autocomplete.spec.mjs` („Fikcyjny Antoni” wybrany klawiaturą z pola karty).
+
 ### P-GH-B64-OKRES
 
 **Wspólna ocena tempa wzrastania w trakcie leczenia GH.** Właściciel

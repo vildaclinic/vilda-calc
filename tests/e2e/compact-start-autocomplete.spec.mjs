@@ -352,6 +352,35 @@ for (const width of [390, 1024]) {
   }
 }
 
+test('konto podstawowe: nazwa w „Obliczeniach wzrostowych” podpowiada pacjentów i wczytuje wybranego', async ({ page }) => {
+  const { ids } = await createFictionalVault(page, { pro: false, waitForAccountReadyBeforeReload: true });
+  await page.reload({ waitUntil: 'load' });
+  await readyForPatient(page);
+  // The card and its name field are added only after the plan is confirmed.
+  await page.waitForFunction(() => window.VildaGrowthMode.free());
+  for (const [id, value] of Object.entries({ age: '10', weight: '32', height: '140' })) await page.locator('#' + id).fill(value);
+  await page.locator('#toggleGrowthCalculations').click();
+  const input = page.locator('#basicGrowthName'), suggestions = page.locator('.vilda-ac-dd');
+  const names = suggestions.locator('.vilda-ac-nm');
+  await input.pressSequentially('Bea');
+  await expect(names).toHaveText(['Fikcyjny Beata']);
+  await input.press('Escape');
+  await expect(suggestions).toBeHidden();
+  await input.fill('');
+  await input.pressSequentially('Ant');
+  await expect(names).toHaveText(['Fikcyjny Antoni']);
+  await input.press('ArrowDown');
+  await input.press('Enter');
+  await expect(suggestions).toBeHidden();
+  const guard = page.getByRole('dialog', { name: 'Zapisać wpisane dane przed wczytaniem?' });
+  await guard.getByRole('button', { name: 'Odrzuć dane i wczytaj', exact: true }).click();
+  await page.locator('#vildaLcmRestore').click();
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.a);
+  await expect(page.locator('#firstName')).toHaveValue('Antoni');
+  await expect(input).toHaveValue('Fikcyjny Antoni');
+  await expect(input).not.toBeEditable();
+});
+
 test('konto podstawowe zapisuje SDS z wieku odtworzonej wizyty od razu po wyborze pacjenta', async ({ page }) => {
   const a = fictionalPatient();
   const b = fictionalPatient({ firstName: 'Bartosz' });

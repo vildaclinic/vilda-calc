@@ -8671,6 +8671,12 @@ function Ii() {
   }
   if (yo) return;
   yo = true;
+  // The Free growth card is mounted once the plan is confirmed, and again with
+  // a new name field after an account change. A paused card leaves the page.
+  i.document.addEventListener('vilda:growth-mode-changed', function () {
+    if (Xe && !Xe.isConnected) Ua();
+    Ii();
+  });
   i.addEventListener('scroll', function () { ji(Xe); }, true);
   i.addEventListener('resize', function () { ji(Xe); });
   i.addEventListener('pagehide', clearPatientSuggestions);

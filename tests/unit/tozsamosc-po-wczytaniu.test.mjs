@@ -288,6 +288,47 @@ describe('Podpowiedź pacjenta przy zablokowanym polu tożsamości (P-TOZSAMOSC-
     expect(calls).toEqual(['invalidate']);
     expect(src).toContain('function bs(t){if(t&&Bz0(t.target)){Ua();return}');
   });
+
+  it('pole nazwy w „Obliczeniach wzrostowych” dostaje podpowiedź, gdy karta Free pojawia się po potwierdzeniu planu', () => {
+    const document = new EventTarget(), win = new EventTarget(), fields = {}, shown = [];
+    let free = false, closed = 0;
+    win.document = document;
+    win.VildaGrowthMode = { free: () => free };
+    document.getElementById = id => fields[id] || null;
+    const add = id => {
+      const field = Object.assign(new EventTarget(), { id, isConnected: true, setAttribute() {} });
+      fields[id] = field;
+      return field;
+    };
+    const planChanged = () => document.dispatchEvent(new Event('vilda:growth-mode-changed'));
+    const typeIn = field => { field.dispatchEvent(new Event('input')); return shown.splice(0); };
+    const first = add('firstName');
+    const active = new Function('i', 'vo', 'kn', 'showPatientSuggestions', 'Ua', 'clearPatientSuggestions',
+      `var yo = false, Xe = null, patientSuggestionChanges = new Set(); function gs() {} function xs() {}
+       ${wytnij('patientSuggestionsChanged')} ${wytnij('Ii')} Ii();
+       return field => { Xe = field; };`)(
+      win, ['firstName', 'basicGrowthName'], null, event => shown.push(event.currentTarget), () => { closed++; }, () => {},
+    );
+    // The card is not there when the page starts. Only a confirmed Free plan adds it.
+    const card = add('basicGrowthName');
+    planChanged();
+    expect(typeIn(first)).toEqual([first]);
+    expect(typeIn(card)).toEqual([]);
+    free = true;
+    planChanged(); planChanged();
+    expect(typeIn(card), 'jedna podpowiedź mimo powtórzonego sygnału').toEqual([card]);
+    expect(typeIn(first)).toEqual([first]);
+    // Another account gets a new card, so its name field is a new element.
+    const next = add('basicGrowthName');
+    planChanged();
+    expect(typeIn(next)).toEqual([next]);
+    active(next);
+    planChanged();
+    expect(closed, 'lista zostaje przy polu, które jest na stronie').toBe(0);
+    next.isConnected = false;
+    planChanged();
+    expect(closed, 'lista znika razem z kartą').toBe(1);
+  });
 });
 
 describe('Odtworzenie zapisu i odświeżenie strony (kotwice w plikach zminifikowanych)', () => {
