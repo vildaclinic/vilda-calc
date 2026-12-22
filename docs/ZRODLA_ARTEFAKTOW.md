@@ -6738,7 +6738,7 @@ Plansze K4 i K5 („Przywróć”, pytanie w oknie wpisu) wchodzą w trzecim PR 
 precache i `SW_VERSION` ustawił `npm run podbij-wersje`; po nim `node tools/clinical-audit-auth-delta.mjs --write`, bo zmienił się
 `vilda_auth_ui.js`.
 
-## Łatka P-OTYLOSC-PROG-DOKLADNY — redukcja równa progowi jest osiągnięta (`obesity_response_criteria.js` 6 → 7, `vilda_postepy_doroslego.js` 9 → 10, SW 1.1.852, 2026-12-22)
+## Łatka P-OTYLOSC-PROG-DOKLADNY — redukcja równa progowi jest osiągnięta (`obesity_response_criteria.js` 6 → 7, `vilda_postepy_doroslego.js` 9 → 10, SW 1.1.853, 2026-12-22)
 
 Reguła, przypadki i granice: `docs/clinical/ALGORITHMS.md`, wpis P-OTYLOSC-PROG-DOKLADNY. `vilda_postepy_doroslego.js` jest czytelnym
 źródłem (funkcja `siegaProgu`). W `obesity_response_criteria.js` zmiana jest wprost w artefakcie; każda kotwica występuje raz.
