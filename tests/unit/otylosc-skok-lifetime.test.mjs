@@ -142,6 +142,10 @@ function fixture({ choice = false, journal = true, points = [{ id: ENTRY, weight
   const clearMessage = vi.fn(() => { message.hidden = true; });
   const edit = vi.fn(id => { context.Es = id; fields('obesityWeight').value = String(state.points.find(p => p.id === id)?.weight ?? ''); });
   const report = vi.fn();
+  // The doctor's diary may have changed since this patient was loaded: `reread` is the production re-read hook.
+  const reread = vi.fn(async () => { await state.reading; });
+  // The shell can restore this patient without an event, so a jump asks for the first read itself.
+  const planRead = vi.fn();
   const showMessage = vi.fn((_kind, text, actions = []) => {
     message.textContent = text;
     [...message.children].forEach(child => child.remove()); message.hidden = false;
@@ -156,14 +160,14 @@ function fixture({ choice = false, journal = true, points = [{ id: ENTRY, weight
   context = vm.createContext({ window: win, document, Date, Promise, setTimeout, clearTimeout,
     getComputedStyle: element => ({ display: element.hidden ? 'none' : 'block' }),
     c: fields, d: report, Dzp: () => win._vildaCurrentPatientId, Dzpid: journal ? PID : 'fictional other',
-    Dzs: {}, Es: null, I: () => state.points, Ec: clear, Cc: clearMessage, Ee: edit,
+    Dzs: {}, Dzw: reread, Dzplan: planRead, Es: null, I: () => state.points, Ec: clear, Cc: clearMessage, Ee: edit,
     Ek: (id, value) => { fields(id).value = String(value); }, Eg: vi.fn(), CyS: vi.fn(), Cm: showMessage });
   vm.runInContext(code, context);
   const monitor = win.obesityTherapyMonitorSkok;
   const complete = vi.fn(() => { state.route = false; });
   const options = () => ({ isCurrent: () => state.route, onComplete: complete });
   const target = tryb => ({ patientId: PID, tryb, entryId: tryb === 'wlaczenie' ? null : ENTRY });
-  const h = { win, document, state, context, monitor, complete, options, target, fields,
+  const h = { win, document, state, context, monitor, complete, options, target, fields, reread, planRead,
     clear, clearMessage, edit, showMessage, report, scopes, store, observers, messageParent, modal, card, section,
     get message() { return message; },
     button: () => message.querySelectorAll('.obm-msg-actions > button')[0],
@@ -232,6 +236,41 @@ describe('actual obesity jump monitor contract', () => {
     h.state.points.push({ id: ENTRY, weight: 80 }); await vi.advanceTimersByTimeAsync(150); await flush();
     expect(h.edit).toHaveBeenCalledExactlyOnceWith(ENTRY); expect(h.complete).toHaveBeenCalledOnce();
     expect(h.store.setItem).not.toHaveBeenCalled();
+  });
+});
+
+// The patient card always reads the newest diary; the monitor may have loaded it hours ago. A jump to a patient who is
+// already loaded therefore reads the diary again before it lands (P-OTYLOSC-PORZADEK).
+describe('a jump to an already loaded patient reads the diary again first', () => {
+  it.each(['edytuj', 'ponownie', 'wlaczenie'])('%s lands only after that read', async mode => {
+    const h = fixture(); let read; h.state.reading = new Promise(resolve => { read = resolve; });
+    h.monitor(h.target(mode), h.options()); await flush();
+    expect(h.reread).toHaveBeenCalledOnce(); expect(h.planRead).not.toHaveBeenCalled();
+    for (const untouched of [h.edit, h.clear, h.showMessage, h.complete]) expect(untouched).not.toHaveBeenCalled();
+    h.state.points[0].weight = 81.5; read(); await flush();
+    expect(h.complete).toHaveBeenCalledOnce(); expect(h.reread).toHaveBeenCalledOnce();
+    if (mode === 'edytuj') expect(h.fields('obesityWeight').value).toBe('81.5');
+  });
+  it('closes an open edit before the read, so the list under it can be replaced', async () => {
+    const h = fixture(); h.context.Es = 'fictional other entry';
+    h.monitor(h.target('edytuj'), h.options()); await flush();
+    expect(h.clear.mock.invocationCallOrder[0]).toBeLessThan(h.reread.mock.invocationCallOrder[0]);
+    expect(h.edit).toHaveBeenCalledExactlyOnceWith(ENTRY);
+  });
+  it('does not read twice when the diary was still loading', async () => {
+    const h = fixture({ journal: false });
+    h.monitor(h.target('edytuj'), h.options()); await flush();
+    expect(h.planRead).toHaveBeenCalledExactlyOnceWith(600);
+    h.context.Dzpid = PID; await vi.advanceTimersByTimeAsync(150); await flush();
+    expect(h.edit).toHaveBeenCalledExactlyOnceWith(ENTRY); expect(h.reread).not.toHaveBeenCalled();
+  });
+  it.each(['route', 'patient'])('a stale %s during the read leaves the form alone', async co => {
+    const h = fixture(); let read; h.state.reading = new Promise(resolve => { read = resolve; });
+    h.monitor(h.target('edytuj'), h.options()); await flush();
+    if (co === 'route') h.state.route = false; else h.win._vildaCurrentPatientId = 'fictional replacement patient';
+    read(); await flush(); await vi.advanceTimersByTimeAsync(150); await flush();
+    expect(h.edit).not.toHaveBeenCalled(); expect(h.showMessage).not.toHaveBeenCalled();
+    expect(h.complete).toHaveBeenCalledOnce();
   });
 });
 

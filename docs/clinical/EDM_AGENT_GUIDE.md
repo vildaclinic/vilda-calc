@@ -199,8 +199,8 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     wpisu ani zapisanego w tej wizycie unieważnienia. Zdarzenie przebiegu z wcześniejszej wizyty unieważnia się z
     przyczyną; dodane w bieżącej wizycie można usunąć i cofnąć usunięcie, a ślad zostaje na liście usuniętych wpisów
     (R-12). Od etapu 8a monitor w DocPro tylko pokazuje dane (R-13). Od etapu 1, gdy notatkę wersji wpisu usunięto poza
-    dziennikiem, liczy się poprzednia zachowana wersja, a ocena wg ChPL jest wstrzymana (DO14 e z tego samego dnia;
-    R-15). Pytanie prawne z § 5 pozostaje otwarte.
+    dziennikiem, liczy się poprzednia zachowana wersja, a ocena wg ChPL jest wstrzymana na tych samych zasadach co
+    przy dwóch wersjach wpisu (DO14 e z tego samego dnia; R-15). Pytanie prawne z § 5 pozostaje otwarte.
 30. **Uzupełnienie daty urodzenia z wizyty (decyzja właściciela z 2026-12-16).**
     Zapis wizyty uzupełnia pustą datę urodzenia w kartotece datą wpisaną podczas wizyty.
     Kolejne nowe wizyty korzystają z tej daty. Pozostałe dane kartoteki, jej wcześniejsze
@@ -272,6 +272,20 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     że zmiana obejmie historię pomiarów. Każda strona ma dokładnie jeden taki
     pomiar. Żaden identyfikator ani dzień temu nie przeczy. Szczegóły są
     w sekcji „K13” przy P-PRO-HISTORY w ALGORITHMS.md.
+
+39. **Dziennik leczenia otyłości porządkuje się sam (22.12.2026).** Właściciel zrezygnował z raportu stanu danych
+    i z pytań do użytkownika: „tak, zrób to automatycznie, bez raportu” (zmiana DO14 a–c w
+    `docs/OTYLOSC_DO_KARTY_PLAN.md`). Porządek działa przy odczycie: żadna notatka nie jest zmieniana ani usuwana,
+    więc nie jest to nowa droga zmiany danych (pkt 1, 6 i 7). Powtórki wpisu rozpoznaje się tylko po pochodzeniu
+    zapisanym w identyfikatorze, nigdy po podobnych wartościach (pkt 38); parę niepewną zostaw jako dwa wpisy.
+    Lekarza pytaj wyłącznie wtedy, gdy ten sam wpis ma dwie różne treści („Wybierz wersję”). Poprawka punktu znanego
+    tylko z listy w zapisie wizyty zapisuje w notatce jego poprzednią treść (pkt 6). Gdy zapis wizyty zna wersję
+    wpisu, której na urządzeniu nie ma, liczy się wersja, która jest, a ocena wg ChPL czeka na tych samych zasadach
+    co przy dwóch wersjach wpisu, aż brakująca wersja dotrze albo lekarz sprawdzi wpis i go zapisze (pkt 29, DO14 e).
+    Sam zapis wizyty tego nie kończy, a o wersji, która oceny nie zmienia, mówi tylko dopisek przy wpisie. Parę
+    niepewną pokaż dopiskiem „Możliwa powtórka wpisu z …”; usuwa ją lekarz, zwykłym „Usuń”. Zmiana lekarza nie może
+    przepaść bez słowa ani trafić w inny wiersz niż ten na ekranie: gdy zapis się nie udał, zostaje na liście i jest
+    ponawiana, a gdy lista była starsza niż dziennik, nic się nie zapisuje i lekarz widzi aktualną listę (R-13).
 
 ## 3. Reguły do brania pod uwagę
 

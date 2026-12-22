@@ -109,7 +109,7 @@
     'vilda_professional_module.js?v=17',
     'vilda_persist_runtime.js?v=36',
     'vilda_growth_prediction_lines.js?v=1',
-    'vilda_summary_cards.js?v=67',
+    'vilda_summary_cards.js?v=68',
     'tw2_data.js?v=4',
     'vilda_tw2_prediction.js?v=4',
     'vilda_puberty_profile.js?v=3',

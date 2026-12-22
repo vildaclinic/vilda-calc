@@ -148,17 +148,30 @@
     }
     // The open revision owns its history. Walking the history of every old
     // payload as well could resurrect a row removed since an earlier visit.
-    const history = w.VildaGrowthHistory?.tempoMeasurements?.(current.payload) || [];
+    const copied = new Map();
+    const history = w.VildaGrowthHistory?.tempoMeasurements?.(current.payload, copied) || [];
+    // P-TEMPO-GH-KOPIA: a row can also be a treatment record of its own.
+    const treated = new Map([...copied].filter(([p]) => !p.measurementUid && p.id != null).map(([p, {row}]) => [row, p]));
     const revisions = [current, ...earlier];
     history.forEach((entry, index) => {
-      if (entry.dateISO && !day(entry.dateISO)) return;
       const linked = entry.visitId || entry.snapshotId;
       const origin = linked && revisions.find(row =>
         (!entry.visitId || row.visitId === entry.visitId) && (!entry.snapshotId || row.snapshotId === entry.snapshotId));
-      if (linked && (!origin || origin.payload._visitCorrection?.alternatives?.length)) return;
-      const point = {uid: entry.uid || null, dateISO: day(entry.dateISO), ageMonths: entry.ageMonths,
-        ...clinical.dimensions({height: entry.height, weight: entry.weight})};
-      add(historicalReference(current, point), point, 'history', index, origin);
+      const offer = (uid, height, weight) => {
+        const point = {uid, dateISO: day(entry.dateISO), ageMonths: entry.ageMonths, ...clinical.dimensions({height, weight})};
+        add(historicalReference(current, point), point, 'history', index, origin);
+      };
+      // The same measurement may keep its weight only in the treatment record.
+      const height = entry.height ?? entry.ghHeight, weight = entry.weight ?? entry.ghWeight;
+      const visit = identified.get(entry.uid), record = treated.get(entry);
+      // The copy of a visit that cannot be compared stays hidden, and a visit without a height
+      // or weight never takes it from its history. The treatment record stays in both cases.
+      const hidden = entry.dateISO && !day(entry.dateISO) ||
+        linked && (!origin || origin.payload._visitCorrection?.alternatives?.length) ||
+        entry.uid && entry.uid !== end.uid && (unavailable.has(entry.uid) || !visit && entry.uid.startsWith('m-visit-'));
+      const lacks = visit?.source === 'visit' && (visit.height == null && height != null || visit.weight == null && weight != null);
+      if (record && (hidden || lacks)) offer('gh-' + record.id, record.height, record.weight);
+      if (!hidden) offer(entry.uid || null, lacks ? entry.height : height, lacks ? entry.weight : weight);
     });
     for (const item of candidates) {
       const {row, source, uid, index, dateISO, ageMonths, height, weight, waist, hip} = item;
