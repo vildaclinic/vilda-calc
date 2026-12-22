@@ -101,6 +101,21 @@ test('Steroidy i HOMA-IR otwarte przed potwierdzeniem planu PRO same pokazują d
   for (const panel of [steroids, homa]) await expect(panel.locator('#calculationReview')).toBeHidden();
 });
 
+test('Potwierdzenie planu PRO w połowie wpisywania „46.5” nie przekręca masy ani dawki na kilogram', async ({ page }) => {
+  await openVisit(page);
+  await hold(page);
+  const steroids = await show(page, 'steroidy');
+  await plan(steroids, 'pending');
+  await steroids.locator('.srcDose').fill('23');
+  await steroids.locator('#weight').click();
+  await page.keyboard.type('46.');
+  await release(page);
+  await expectValues(steroids, { height: '158' });
+  await page.keyboard.type('5');
+  await expectValues(steroids, { weight: '46.5' });
+  await expect(steroids.locator('#textResult')).toContainText('mg/kg: 0.495');
+});
+
 test('Odnowienie planu PRO zachowuje korekty, dawki, stężenia i wyniki tej samej wizyty, także na telefonie', async ({ page }) => {
   await openVisit(page);
   const { homa, steroids } = await enterCorrections(page);

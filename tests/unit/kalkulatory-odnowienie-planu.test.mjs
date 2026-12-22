@@ -209,6 +209,18 @@ test.each(tools)('%s: fokus i przeliczenie w trakcie odnowienia nie czyszczą ko
   }
 });
 
+test('Steroidy: potwierdzenie planu w połowie wpisywania „46.5” nie zmienia wpisywanego tekstu', async () => {
+  const view = await panel('steroidy');
+  // Pole liczbowe przeglądarki pomija w value niedokończoną kropkę, a przypisanie value zastępuje cały wpis.
+  let text = '';
+  Object.defineProperty(view.fields.weight, 'value', { get: () => text.replace(/\.$/, ''), set: next => { text = String(next); } });
+  view.type('weight', '46.');
+  await view.open();
+  expect(view.values()).toEqual(visit.steroidy);
+  view.type('weight', text + '5');
+  expect(view.values()).toEqual({ weight: '46.5', height: '158' });
+});
+
 test('Steroidy: trzy odnowienia z rzędu nie zmieniają pól, a dawka zmieniona w trakcie trafia do szkicu', async () => {
   const view = await opened('steroidy');
   view.type('weight', '50');

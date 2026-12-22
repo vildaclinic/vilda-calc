@@ -428,7 +428,8 @@ function mirrorPresentOnce(callback){
       for (const id of fields) {
         if (current.manual.has(id) || current.user[id] === null) continue;
         if (id === 'groupToggle') byId(id).checked = current.user[id];
-        else byId(id).value = current.user[id];
+        // Writing even an equal value would drop an unfinished "46." and move the caret.
+        else if (byId(id).value !== current.user[id]) byId(id).value = current.user[id];
       }
       if (!steroids) byId('childFields').style.maxHeight = byId('groupToggle').checked ? '400px' : '0';
       if (current.review) {
