@@ -6609,7 +6609,7 @@ opisano w `docs/ARCHITECTURE.md`. Próby z rzeczywistym workerem są m.in. w
   stoi strona błędu przeglądarki.
 - `vilda_search_navigation.js` (1 → 2) — strona na liście `PATHS`, żeby wyszukiwarka i Terminarz mogły do niej wrócić.
 
-## Łatka P-OTYLOSC-PORZADEK — dziennik leczenia otyłości porządkuje się sam (`vilda_cykle_leczenia.js` 18 → 19, `vilda_auth_ui.js` 626 → 627, `vilda_auth_ui.css` 105 → 106, `obesity_therapy_monitor.js` 35 → 36, `vilda_postepy_doroslego.js` 8 → 9, SW 1.1.847, 2026-12-22, decyzja właściciela)
+## Łatka P-OTYLOSC-PORZADEK — dziennik leczenia otyłości porządkuje się sam (`vilda_cykle_leczenia.js` 18 → 19, `vilda_auth_ui.js` 626 → 627, `vilda_auth_ui.css` 105 → 106, `obesity_therapy_monitor.js` 35 → 36, `vilda_postepy_doroslego.js` 8 → 9, SW 1.1.848, 2026-12-22, decyzja właściciela)
 
 Polecenie właściciela z 2026-12-22: „tak, zrób to automatycznie, bez raportu”. Reguły, przypadki „przed → po” i granice:
 `docs/clinical/ALGORITHMS.md`, wpis P-OTYLOSC-PORZADEK. Czytelne źródła: `vilda_cykle_leczenia.js` (blok „Porządek bez

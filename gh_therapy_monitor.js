@@ -4144,6 +4144,13 @@ ${perKgFormatted} mg/kg/d`;
       loadTherapyPoints();
       renderTherapyTable();
     };
+    /* P-GH-DOCPRO: przy starcie i wewnatrz applyLoadedData formularz biezacego pomiaru bywa jeszcze pusty (sesja karty
+    czeka na konto i plan, a zapis z kartoteki na wybor „Odtworz zapis”), wiec punkt biezacej wizyty dostaje zbedne lustro
+    w ukrytej karcie zaawansowanej. Po odtworzeniu sesji i po „Odtworz zapis” porownujemy lustra z wpisanym pomiarem jeszcze
+    raz. Lista punktow i tabela monitora bez zmian. */
+    ['vilda:main-session-restored', 'vilda:state-restored'].forEach((name) => {
+      document.addEventListener(name, () => syncTherapyToAdvancedGrowth());
+    });
     window.ghAddTherapyPoint = function (type) {
       addTherapyPoint(type);
     };
