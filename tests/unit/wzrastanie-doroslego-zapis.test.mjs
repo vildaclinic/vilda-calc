@@ -285,7 +285,7 @@ describe('zapis, F5 i Karta', () => {
       expect(h.api.keptGrowthKey({ ...rec, user: { ...rec.user, age: 17 } })).toBeNull(); h.mode = 'free'; expect(h.api.keptGrowthKey(rec)).toBeNull();
     });
     it('porównanie dwóch zapisów wizyty: u dziecka i dorosłego liczy się każdy wiersz „Wzrastania”', () => {
-      const h = env(), zapis = (age, rows) => { const rec = record(h, { user: { sex: 'F', age, ageMonths: 0, height: 165, weight: 60, measuredAtISO: '2026-12-01' } }); rec.visit.visitId = 'v-fikcyjna'; rec.advanced.data = { measurements: rows }; return rec; };
+      const h = env(), zapis = (age, rows) => { const rec = record(h, { user: { sex: 'F', age, ageMonths: 0, height: 165, weight: 60, measuredAtISO: '2026-12-01' } }); Object.assign(rec.visit, { visitId: 'v-fikcyjna', createdAtISO: '2026-12-01T09:00:00.000Z' }); rec.advanced.data = { measurements: rows }; return rec; };
       const inne = HIST.map((r, i) => i ? r : { ...r, height: 124 });
       for (const wiek of [12, 42]) expect([h.api.sameVisitArchiveContent(zapis(wiek, HIST), zapis(wiek, HIST)), h.api.sameVisitArchiveContent(zapis(wiek, HIST), zapis(wiek, inne)),
         h.api.sameVisitArchiveContent(zapis(wiek, HIST), zapis(wiek, HIST.slice(1)))]).toEqual([true, false, false]);

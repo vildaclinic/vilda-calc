@@ -42,6 +42,16 @@ describe('znacznik u dorosłego', () => {
     const own = ROWS.map(({ boneAgeYears, ...r }) => r), base = { ...payload(A18), intake: { history: own } }, k = karta(base, { ...payload(A18, rows), intake: { history: own } });
     expect(k.loaded()).toBe('saved'); expect(k.set({ ...payload(A18, { measurements: [ROWS[1]] }), intake: { history: [own[1]] } })).toBe('dirty');
   });
+  // Wiersz „Spożycia” bez identyfikatora może mieć te same liczby co pomiar we „Wzrastaniu” (zapisy sprzed 16.12.2026).
+  it('usunięty i poprawiony wiersz „Spożycia” bez identyfikatora jest zmianą, także gdy ten sam pomiar jest we „Wzrastaniu”', () => {
+    const own = ROWS.map(({ boneAgeYears, uid, ...r }) => r), stan = list => ({ ...payload(A18, rows), intake: { history: clone(list) } });
+    for (const record of [{ ...payload(A18), intake: { history: own } }, { ...payload(A18, null), intake: { history: own } }]) {
+      const k = karta(record, stan(own)); expect(k.loaded()).toBe('saved');
+      for (const list of [[own[1]], [], [own[0], { ...own[1], weight: 34 }]]) { expect(k.set(stan(list))).toBe('dirty'); expect(k.set(stan(own))).toBe('saved'); }
+      expect(k.set(stan([own[1]]))).toBe('dirty');
+      const n = karta(record, stan([own[1]]), 'pro', { storage: k.storage }); expect(n.f5()).toBe('dirty');
+    }
+  });
   it('przejście przez 18 lat jest zmianą w obie strony', () => {
     const k = karta(payload(A18), payload(A18, rows)); expect(k.loaded()).toBe('saved'); expect(k.set(payload({ age: 17, ageMonths: 11 }, rows))).toBe('dirty');
     const c = karta(payload({ age: 17, ageMonths: 11 }), payload({ age: 17, ageMonths: 11 })); expect(c.loaded()).toBe('saved'); expect(c.set(payload({ age: 18, ageMonths: 0 }, rows))).toBe('dirty');
