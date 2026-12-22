@@ -56,7 +56,7 @@ it('przyjęcie innej wizyty i konta zmienia kontekst, odświeżenie tej samej se
   expect(token()).not.toBe(second);
 });
 
-it.each(['homa','steroidy','cukrzyca'])('ukryty kalkulator %s zostaje dla tego samego wyboru i jest zastępowany po zmianie', route => {
+it.each(['gh','homa','steroidy','cukrzyca'])('ukryty kalkulator %s zostaje dla tego samego wyboru i jest zastępowany po zmianie', route => {
   const {shell, load, select} = workspace();
   shell.navigate(route);
   const old = load(route);
