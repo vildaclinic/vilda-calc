@@ -57449,6 +57449,47 @@ warunek, zmiana wieku, kilka wierszy naraz, usunięcie, punkt GH), `tests/e2e/ga
 (komputer) i `tests/e2e/gabinet-poprawka-historii-mobile.spec.mjs` (telefon).
 Status: zasady przyjęte przez właściciela 2026-12-21 i 2026-12-22.
 
+### P-PRO-HISTORY • Pierwszy pomiar w ponownie otwartej wizycie (2026-12-22)
+
+**Problem.** Wizyta zapisana bez wcześniejszych pomiarów otwiera się z jednym
+pustym wierszem we „Wzrastaniu” i jednym w „Szacowanym spożyciu energii”.
+Historii odtworzonych z zapisu nie paruje się po kolejności (P-PRO-HISTORY), więc
+te dwa puste wiersze nie były połączone. Pierwszy wpisany pomiar zostawał tylko
+w jednym widoku. Każdy następny, dodany przyciskiem, trafiał do obu.
+
+**Zasada.** Pierwszy pełny wpis (wiek, wzrost i masa) w wierszu, który po
+odtworzeniu wizyty był pusty, to nowy pomiar. Trafia do obu widoków, tak jak wiersz
+dodany przyciskiem, i dalej zmienia się oraz znika w obu razem. Działa to w obie
+strony, w PRO i we Free.
+- Drugi widok używa swojego pustego wiersza, a gdy go nie ma, dostaje jeden nowy.
+- Gdy drugi widok ma już ten pomiar (ten sam wiek w pełnych miesiącach, wzrost i masa
+  różne najwyżej o 0,05, bez dwóch różnych dni), nie dostaje drugiego wiersza. Lekarz
+  uzupełnia wtedy lukę z wcześniejszej wizyty. Same zgodne liczby nie łączą tych
+  wierszy (pkt 38 instrukcji EDM): każdy ma własny identyfikator, a późniejsza
+  poprawka zmienia tylko ten widok, w którym ją wpisano.
+- Pusty wiersz to wiersz ręczny bez danych i bez identyfikatora, dnia i pochodzenia
+  pomiaru, który nie jest w parze. Aplikacja zapamiętuje go tylko w otwartej wizycie.
+- Wiersz zapisanego pomiaru, który lekarz wyczyścił i wypełnił od nowa, nie jest
+  pierwszym wpisem. Nie jest nim też wiersz punktu GH.
+
+**Wpływ kliniczny.** Szacowane spożycie (kcal/d), wykresy i tempo wzrastania liczą
+się z tego samego zestawu pomiarów. Wzory, progi, jednostki i normy bez zmian.
+Zapisane wizyty się nie zmieniają.
+
+**Przykład (osoba fikcyjna).** Wizyta 13 l. 5 mies. bez wcześniejszych pomiarów,
+otwarta przyciskiem „Edytuj wizytę”. Pomiar 10 l. 0 mies., 141 cm, 33 kg wpisany
+w oknie „Zaawansowane obliczenia wzrostowe” jest po „Zastosuj dane” w obu widokach,
+w kalkulatorze i w zapisie wizyty, z jednym wspólnym identyfikatorem. Ten sam
+pomiar wpisany w „Szacowanym spożyciu energii” trafia też do „Wzrastania”,
+a poprawka masy na 34 kg obejmuje oba. Gdy „Wzrastanie” ma już 9 l. 0 mies.,
+135 cm, 29,9 kg, a „Spożycie” jest puste, wpisanie tego samego pomiaru
+w „Spożyciu” nie dodaje drugiego wiersza we „Wzrastaniu”.
+
+Testy: `tests/unit/growth-history-restore-intent.test.mjs` (oba kierunki, PRO
+i Free, niepełny wpis, uzupełnienie luki, wyczyszczony pomiar, punkt GH, inny pacjent),
+`tests/e2e/gabinet-pierwszy-pomiar.spec.mjs`. Status: polecenie właściciela
+z 2026-12-22 („po scaleniu popraw też pierwszy pomiar, który omija „Spożycie””).
+
 ### Ręczne pomiary z różnych dni po korekcie w Karcie pacjenta
 
 „Popraw pomiar” w Karcie pacjenta zapisuje dzień i identyfikator obserwacji.
