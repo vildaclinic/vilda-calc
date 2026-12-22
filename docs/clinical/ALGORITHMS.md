@@ -57525,6 +57525,40 @@ inny pacjent), `tests/unit/intake-input-replay.test.mjs` (wizyta bez źródła),
 `tests/e2e/gabinet-pierwszy-pomiar.spec.mjs`. Status: polecenie właściciela
 z 2026-12-22 („po scaleniu popraw też pierwszy pomiar, który omija „Spożycie””).
 
+### P-PRO-HISTORY • Zmiana planu lub konta w otwartej karcie przeglądarki (2026-12-22)
+
+Właściciel zdecydował, że niezapisane dane z innego planu lub konta zostają
+odizolowane. PRO nie bierze danych z Free, a Free nie bierze danych z PRO. Aplikacja
+niczego nie przenosi. Zapisane karty pacjentów, wzory, normy, progi i wyniki się nie
+zmieniają.
+
+- Zakup PRO. Dane z Free zostają odizolowane, a w miejscu formularza pojawia się
+  Gabinet. Przy wczytaniu pacjenta, otwarciu karty, wyborze wizyty, Szybkiej ścieżce
+  lub „Wyczyść” lekarz decyduje, czy odrzucić te dane.
+- Wygaśnięcie PRO. Formularz pozostaje widoczny, ale danych z PRO nie można zapisać
+  w Free. Powrót PRO w tej samej karcie przeglądarki nie zdejmuje blokady. Jeżeli
+  lekarz nie odrzucił danych, po odnowieniu PRO i odświeżeniu strony aplikacja odtwarza
+  ich ostatnią kopię z PRO. Zmiany wpisane w czasie blokady do niej nie trafiają.
+- Gość i konto. Dane wpisane przez gościa nie są przypisywane do konta, także gdy konto
+  ma plan Free. Ekran logowania na stronie Start czyści formularz. W powłoce dane mogą
+  pozostać na ekranie do czasu odrzucenia.
+- Okno ma tylko „Odrzuć…” i „Anuluj”. „Anuluj” niczego nie zmienia. „Odrzuć” usuwa
+  wszystkie dane z formularza, zdejmuje blokadę i kontynuuje wybraną czynność. Jeżeli
+  nie ma danych z innego planu, aplikacja o nie nie pyta. Gdy nie da się ocenić treści,
+  pyta.
+- Niektórych czynności nie da się dokończyć po wyczyszczeniu formularza, na przykład
+  przejścia do leczenia w DocPro albo przywrócenia wizyty z kosza. Aplikacja informuje
+  o tym, a lekarz wybiera pacjenta lub wizytę ponownie.
+- Potwierdzanie planu to stan przejściowy. Aplikacja zatrzymuje wtedy czynność i nie
+  proponuje odrzucenia danych.
+
+Testy: `tests/unit/zmiana-planu-odrzucenie-danych.test.mjs` (odrzucenie, ocena treści
+i zdjęcie blokady), `tests/unit/zmiana-planu-okno.test.mjs` (teksty i przyciski okna),
+`tests/unit/zmiana-planu-czynnosci.test.mjs` (czynności po odrzuceniu),
+`tests/e2e/zmiana-planu-otwarta-karta.spec.mjs` i
+`tests/e2e/zmiana-planu-powloka.spec.mjs` (praca na stronie i w powłoce). Status:
+decyzja właściciela z 2026-12-22 (wariant „odizolować i zapytać o odrzucenie”).
+
 ### Ręczne pomiary z różnych dni po korekcie w Karcie pacjenta
 
 „Popraw pomiar” w Karcie pacjenta zapisuje dzień i identyfikator obserwacji.
