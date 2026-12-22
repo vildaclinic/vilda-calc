@@ -386,11 +386,53 @@
     refreshFooter();
   }
   function setText(node, text) { if (node.textContent !== text) node.textContent = text; }
+  // K13 (decyzje właściciela K13 1–10 i K13-5 1–4, 21–22.12.2026): poprawka albo usunięcie wiersza obejmuje jedyną kopię
+  // tego pomiaru w „Szacowanym spożyciu energii”. Lekarz czyta o tym przed „Zastosuj dane”; sam odczyt niczego nie łączy.
+  function correctedMeasurement(row) {
+    // Wiek 0 l. 0 mies. to pomiar urodzeniowy; bez wieku jest tylko wiersz z dwoma pustymi polami.
+    return row ? [row.values[0] === '' && row.values[1] === '' ? null : 12 * Number(row.values[0]) + Number(row.values[1]),
+      Number(row.values[2]), Number(row.values[3]), row.dateISO] : null;
+  }
+  function measurementAge(values) {
+    var months = Math.round(12 * Number(values[0] || 0) + Number(values[1] || 0));
+    return Math.floor(months / 12) + ' l. ' + months % 12 + ' mies.';
+  }
+  function oneDecimal(text) { return Number(text).toFixed(1).replace('.', ','); }
+  // Wszystkie ręczne wiersze karty z wartościami po „Zastosuj dane” (null — wiersz usuwany); linie i zapis czytają to samo.
+  function historyChanges(item) {
+    return rows().filter(function (node) { return !protectedRow(node); }).map(function (node) {
+      return [node, correctedMeasurement(item.rows.find(function (row) { return row.node === node; }))];
+    });
+  }
+  function refreshCopyNotes() {
+    var changes = measurementsReadOnly() ? [] : historyChanges(draft), plans = w.vildaPlanGrowthHistoryCopies?.(changes) || [];
+    function historyCopy(node) {
+      return plans[changes.findIndex(function (change) { return change[0] === node; })]?.kind || 'none';
+    }
+    draft.rows.forEach(function (row) {
+      var tools = dialog.querySelector('[data-growth-row-tools="' + row.key + '"]');
+      if (!tools) return;
+      var note = tools.querySelector('.vhome-growth-copy-note'), copy = historyCopy(row.node);
+      setText(note, copy === 'none' ? '' : copy === 'several'
+        ? 'Historia pomiarów ma kilka pomiarów z ' + measurementAge(rowValues(row.node)) + ', więc poprawka obejmie tylko ten wiersz.'
+        : 'Poprawka obejmie też ten pomiar w historii pomiarów (Spożycie, wykresy).');
+      tools.hidden = !note.textContent && !tools.querySelector('.vhome-growth-row-origin').childElementCount;
+    });
+    setText(byId('vhomeGrowthCopyStatus'), rows().map(function (node) {
+      if (draft.rows.some(function (row) { return row.node === node; })) return '';
+      var copy = historyCopy(node), values = rowValues(node);
+      if (copy === 'none') return '';
+      return copy === 'several'
+        ? 'Historia pomiarów ma kilka pomiarów z ' + measurementAge(values) + ', więc usunięcie obejmie tylko ten wiersz.'
+        : 'Pomiar ' + oneDecimal(values[2]) + ' cm, ' + oneDecimal(values[3]) + ' kg z ' + measurementAge(values) + ' zniknie też z historii pomiarów.';
+    }).filter(Boolean).join(' '));
+  }
   function refreshFooter() {
     if (!draft) return;
     var applyButton = dialog.querySelector('.vhome-dialog-apply'), cancelButton = dialog.querySelector('.vhome-dialog-cancel');
     var savedResult = draft.showingSavedTrajectory && draft.tab === 'analysis';
     applyButton.hidden = (measurementsReadOnly() || savedResult) && !ghView;
+    refreshCopyNotes();
     if (ghView) {
       setText(applyButton, ghView.phase === 'point' ? 'Przejdź do DocPro' : 'Zapisz punkt leczenia');
       setText(cancelButton, ghView.phase === 'point' ? 'Wróć do pomiarów' : 'Anuluj punkt');
@@ -738,7 +780,10 @@
           wrap.append(gh, tip); line.appendChild(wrap);
         }
       }
-      if (line.childElementCount) { tools.appendChild(cell); body.appendChild(tools); }
+      // refreshCopyNotes fills this note while the doctor edits the row.
+      var note = el('p', 'vhome-growth-copy-note'); note.setAttribute('aria-live', 'polite');
+      cell.appendChild(note); tools.dataset.growthRowTools = row.key; tools.hidden = !line.childElementCount;
+      if (row.node || line.childElementCount) { tools.appendChild(cell); body.appendChild(tools); }
     });
     byId('vhomeGrowthRowsEmpty').hidden = draft.rows.length > 0; table.hidden = !draft.rows.length;
     renderReportedHistory(true);
@@ -1037,6 +1082,9 @@
       var authorization = w.VildaPubertyAssessmentState.markFactsEdited();
       if (!authorization?.ok || !valid()) return;
     }
+    // K13: join while the native rows still hold the measurement both tables share. The events below carry the rest.
+    w.vildaLinkGrowthHistoryCopies?.(historyChanges(item));
+    if (!valid()) return;
     for (var index = 0; index < item.rows.length; index += 1) {
       var row = item.rows[index];
       if (row.protected) continue;
@@ -1135,6 +1183,7 @@
     byId('vhomeGrowthPanel-methods').append(forecastResults, forecastEditor);
     renderForecastEditor(forecastEditor);
     var status = el('p', 'vhome-growth-draft-status'); status.id = 'vhomeGrowthDraftStatus'; status.setAttribute('role', 'status'); body.appendChild(status);
+    var copyStatus = el('p', 'vhome-growth-copy-note'); copyStatus.id = 'vhomeGrowthCopyStatus'; copyStatus.setAttribute('aria-live', 'polite'); body.appendChild(copyStatus);
     var documents = el('div', 'vhome-growth-documents');
     var documentsTitle = el('h3', '', 'Siatki i raport'); documentsTitle.id = 'vhomeGrowthDocumentsTitle';
     documents.setAttribute('role', 'region'); documents.setAttribute('aria-labelledby', documentsTitle.id);
