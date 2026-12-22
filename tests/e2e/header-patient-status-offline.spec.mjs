@@ -453,8 +453,11 @@ for (const shell of [true, false]) {
       // A NEW native Clear after upgrading leaves both age fields unknown.
       // This is not migration of the baseline session or an explicit zero age:
       // only the old collector's synthesized months zero changes to null.
-      const emptyMainSession = { ...baselineEmptyMainSession,
-        user: { ...baselineEmptyMainSession.user, ageMonths: null } };
+      // P-PRO-HISTORY (#1362): a PRO draft no longer carries the Free growth section.
+      const { growthBasic: baselineFreeGrowth, ...baselineProSession } = baselineEmptyMainSession;
+      expect(baselineFreeGrowth?.data?.measurements, 'the old build stored an empty Free section').toEqual([]);
+      const emptyMainSession = { ...baselineProSession,
+        user: { ...baselineProSession.user, ageMonths: null } };
       await loadPatient(installer, fixture.ids.a, 'restore', { clear: true });
       await settled(installer);
       await expect(installer.locator('#currentSummaryContent .professional-summary-main')).toBeVisible();
@@ -629,6 +632,14 @@ for (const shell of [true, false]) {
       await expect(owner.locator('.vug-backdrop')).toHaveCount(0);
       await expectCleared(page, owner, ids, fingerprint);
       await clearedAtWidths(page, owner, ids, fingerprint, emptyMainSession, info, shell ? 'shell' : 'standalone');
+      // On a fast machine no autosave has run yet, so request one: the model
+      // must be checked in every run, not only when the native timer wins.
+      await owner.waitForFunction(() => !window.VildaPersistence.isAutosaveSuppressed()
+        && !window.VildaDataImportExport.isMainSessionAutosavePaused());
+      // Same recalculation of the empty form as for the baseline model.
+      await owner.evaluate(() => { window.calculateGrowthAdvanced(); });
+      expect(await owner.evaluate(() => window.VildaDataImportExport.saveMainSessionNow({ force: true }))).toBe(true);
+      expect(await mainSessionModel(owner), 'autosave after Clear stores the native empty PRO model').toEqual(emptyMainSession);
       await page.reload({ waitUntil: 'load' });
       owner = shell ? await shellFrame(page) : page;
       await settled(owner);
