@@ -239,7 +239,7 @@ test('Steroidy bez wybranego pacjenta: odnowienie nie wstawia pustych pól ani z
 });
 
 // Waiting never outlives the owner of the entry.
-test.each([
+const zmiany = [
   ['inna wizyta', view => view.write({ ...view.draft, visit: { ...view.draft.visit, visitId: 'FICTIONAL-OTHER' } })],
   ['inny pacjent', view => {
     view.sessionStorage.setItem('vildaCurrentPatientId', 'FICTIONAL-B');
@@ -253,7 +253,8 @@ test.each([
     view.sessionStorage.setItem('vilda-vault-session-v2', JSON.stringify({ userId: 'FICTIONAL-OTHER' }));
   }],
   ['blokada sejfu', view => view.locks.forEach(lock => lock())],
-])('Zmiana w trakcie odnowienia (%s) czyści Steroidy i szkic od razu', async (_, change) => {
+];
+test.each(zmiany)('Zmiana w trakcie odnowienia (%s) czyści Steroidy i szkic od razu', async (_, change) => {
   const view = await opened('steroidy');
   view.type('weight', '50');
   view.dose('23');
@@ -264,6 +265,18 @@ test.each([
   expect(view.rows[0].srcDose.value).toBe('');
   expect(view.saved()).toBeNull();
 });
+
+test.each([...zmiany, ['plan Free', view => view.window.VildaProAccess.clearEntitlementToken(ACCOUNT)]])(
+  'Zmiana przed pierwszym potwierdzeniem planu (%s) usuwa także szkic, który czekał na dane wizyty', async (_, change) => {
+    const view = await panel('steroidy', { prior });
+    view.focus();
+    expect(view.saved()).toEqual(prior);
+    change(view);
+    view.emit('vilda:patient-context-changed');
+    expect(view.values()).toEqual(empty.steroidy);
+    expect(view.rows[0].srcDose.value).toBe('');
+    expect(view.saved()).toBeNull();
+  });
 
 test.each(tools)('%s: odnowienie zakończone planem Free usuwa dane wizyty PRO', async tool => {
   const view = await opened(tool);
@@ -411,6 +424,19 @@ test('Szkic Steroidów czeka na potwierdzenie planu bez zmian i wtedy wraca', as
   await view.open();
   expect(view.rows[0].srcDose.value).toBe('20');
   expect(view.values()).toEqual({ weight: '40', height: '158' });
+  expect(view.review()).toBe(false);
+});
+
+test.each([
+  ['inna wizyta', [ACCOUNT, PATIENT, 'FICTIONAL-OTHER']],
+  ['inna osoba', [ACCOUNT, 'FICTIONAL-B', VISIT]],
+  ['inne konto', ['FICTIONAL-OTHER', PATIENT, VISIT]],
+])('Szkic Steroidów innego właściciela (%s) nie wraca po potwierdzeniu planu', async (_, owner) => {
+  const view = await panel('steroidy', { prior: { ...prior, owner: JSON.stringify(owner) } });
+  await view.open();
+  view.focus();
+  expect(view.values()).toEqual(visit.steroidy);
+  expect(view.rows[0].srcDose.value).toBe('');
   expect(view.review()).toBe(false);
 });
 

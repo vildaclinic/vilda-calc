@@ -39056,14 +39056,17 @@ poprawione wartości również dla pomiaru anonimowego.
   stężeń i wyniku po przeładowaniu.
 - Ponowne potwierdzanie planu PRO nie jest zmianą pacjenta ani wizyty (22.12.2026). Steroidy
   i HOMA-IR zachowują wtedy pola, ręczne korekty, dawki i stężenia tej samej wizyty. Pomiary
-  ze szkicu wizyty odczytują dopiero po potwierdzeniu planu. Zmiana pacjenta, wizyty, konta
+  ze szkicu wizyty odczytują dopiero po potwierdzeniu planu, więc do tego czasu otwarty
+  kalkulator pokazuje pomiary i wynik sprzed odnowienia. Zmiana pacjenta, wizyty, konta
   lub wyboru w powłoce, wylogowanie i blokada sejfu czyszczą kalkulator od razu, także
   w trakcie potwierdzania.
 - Jeżeli kalkulator otwarto przed potwierdzeniem planu, dane z wizyty pojawiają się
-  po potwierdzeniu bez dodatkowej czynności. Wartość wpisana wcześniej przez lekarza pozostaje.
-  Gdy różni się od wizyty, lekarz porównuje obie wartości przed przeliczeniem. Gdy jest taka
-  sama, porównanie się nie pojawia. Gdy potwierdzony plan jest inny niż plan szkicu wizyty,
-  dane z wizyty nie są pokazywane, a kalkulator jest czyszczony.
+  po potwierdzeniu bez dodatkowej czynności. Wartość wpisana wcześniej przez lekarza pozostaje,
+  jeżeli kalkulator rozpoznał już konto. Wpisy zrobione jeszcze przed odblokowaniem sejfu
+  w tym panelu są czyszczone, jak dotąd. Gdy wartość różni się od wizyty, lekarz porównuje
+  obie przed przeliczeniem. Gdy jest taka sama, porównanie się nie pojawia. Gdy potwierdzony
+  plan jest inny niż plan szkicu wizyty, dane z wizyty nie są pokazywane, a kalkulator jest
+  czyszczony.
 - W Cukrzycy zmiana masy odświeża istniejący komunikat przy hipoglikemii. Brak masy
   przywraca dotychczasowy wariant ogólny. Aplikacja nie uruchamia obliczania dawki
   i nie nadpisuje przelicznika ani insulinowrażliwości.
@@ -39112,7 +39115,8 @@ i `kalkulatory-odnowienie-pro.spec.mjs`.
   Steroidy nie jest zapisywany ani odtwarzany, dopóki dane tej wizyty nie zostaną potwierdzone. Potem
   szkic wraca, z wyjątkiem pól zmienionych wcześniej przez lekarza. Lek docelowy i tryb samego wykresu
   supresji wracają tylko wtedy, gdy pasują do grupy leku w dawce. Późniejsze odnowienie planu nie
-  przerywa zapisu dawek w tym szkicu. Polecenie „Wyczyść” usuwa także szkic, który czeka na dane wizyty.
+  przerywa zapisu dawek w tym szkicu. Zmiana pacjenta, wizyty, konta lub wyboru w powłoce, plan Free,
+  wylogowanie, blokada i polecenie „Wyczyść” usuwają także szkic, który czeka na dane wizyty.
   W HOMA-IR czyszczenie obejmuje pomiary, etap dojrzewania oraz interpretację także u osób o zgodnych
   imionach, nazwiskach, wieku i płci.
 - W Cukrzycy przeliczniki, składniki i parametry dawki są oddzielone według kontekstu. Wcześniejsze dane

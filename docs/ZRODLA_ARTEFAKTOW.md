@@ -77,7 +77,8 @@ ma planu, więc jego dane kalkulator odczytuje jak dotąd. `refresh()` osobno
 sprawdza właściciela i pomiary. Nasłuch pól zapamiętuje w `touched` wpisy
 sprzed potwierdzenia, a lista zdarzeń obejmuje `vilda:growth-mode-changed`.
 W `steroidy.html` te wpisy uwzględnia `restoreSteroidSession()`,
-a `vildaClearSteroidCalculation()` usuwa też szkic, który czeka na dane.
+a `resetSteroids()` usuwa szkic tego samego właściciela także wtedy, gdy
+szkic czeka jeszcze na dane wizyty.
 Artefaktu nie przebudowano. Próby:
 `tests/unit/kalkulatory-odnowienie-planu.test.mjs`
 i `tests/e2e/kalkulatory-odnowienie-pro.spec.mjs`.

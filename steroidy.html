@@ -2034,7 +2034,8 @@
       function resetSteroids(previous) {
         clearTimeout(timer);
         const persistence = window.VildaPersistence;
-        if (previous?.restorable && persistence?.readSteroidSession()?.owner === previous.owner) {
+        // Also a draft that still waits for the first confirmed measurements.
+        if (previous && persistence?.readSteroidSession()?.owner === previous.owner) {
           persistence.clearSteroidSession();
         }
 
@@ -2077,8 +2078,7 @@
           if (window.frameElement?.hidden || sessionStorage.getItem('vildaCurrentPatientId')) return false;
           const current = binding.refresh();
           binding.resetReview();
-          // Also drop the saved draft while it still waits for the visit data.
-          resetSteroids(current && {...current, restorable: true});
+          resetSteroids(current);
           return true;
         };
 
