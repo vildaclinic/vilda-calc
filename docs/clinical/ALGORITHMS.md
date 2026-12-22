@@ -58476,7 +58476,9 @@ w „Szacowanym spożyciu energii”, dlatego obowiązuje wyjątek.
 **Zakres.** PRO: Start i DocPro; kalkulator klirensu przekazuje pomiary w szkicu
 wizyty. Bez zmian działa Free oraz zapis wczytanego pliku bez karty pacjenta. Bez
 zmian jest też zestaw pomiarów w pierwszym zapisie nowej wizyty: pomiar usunięty
-wcześniej „×” przywraca ochrona sejfu i można go usunąć w Karcie. Pomiary utracone
+wcześniej „×” przywraca ochrona sejfu i można go usunąć w Karcie. Gdy pacjent ma
+zapisany wzrost rodziców, nowa wizyta osoby dorosłej zaczyna, jak dotąd, bez pomiarów
+z dzieciństwa. Zostają wtedy w poprzedniej wizycie. Pomiary utracone
 przed tą poprawką nie wracają same. Mogą być w poprzedniej wizycie pacjenta albo
 w kopii zapasowej.
 
@@ -58492,7 +58494,7 @@ Zapisana wizyta ma pomiary: 7 l. 0 mies., 123,6 cm, 23,9 kg; 9 l. 0 mies., 135 c
 | wejście | oczekiwany wynik |
 |---|---|
 | „Edytuj wizytę”, masa 58 → 61 kg, „Zakończ wizytę” | 61 kg i te same cztery pomiary, z wiekiem kostnym 9,5 i komentarzem |
-| nowa wizyta, „Zapisz”, potem „Zakończ wizytę” | cztery pomiary po obu zapisach |
+| nowa wizyta (bez zapisanego wzrostu rodziców), „Zapisz”, potem „Zakończ wizytę” | cztery pomiary po obu zapisach |
 | „×” przy 7 l. 0 mies. w „Spożyciu”, odświeżenie strony, „Zakończ wizytę” | trzy pomiary |
 | „Edytuj wizytę”, 10 l. 0 mies. w „Spożyciu”: 141 → 142 cm | zachowany pomiar ma 142 cm, wiek kostny 9,5 i komentarz |
 | pomiary bez identyfikatora; 10 l. 0 mies. w „Spożyciu”: 141 → 142 cm | „Spożycie” ma 142 cm, zachowany pomiar nadal 141 cm |
