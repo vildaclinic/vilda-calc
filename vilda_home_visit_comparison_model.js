@@ -148,7 +148,11 @@
     }
     // The open revision owns its history. Walking the history of every old
     // payload as well could resurrect a row removed since an earlier visit.
-    const history = w.VildaGrowthHistory?.tempoMeasurements?.(current.payload) || [];
+    const copied = new Map();
+    const history = w.VildaGrowthHistory?.tempoMeasurements?.(current.payload, copied) || [];
+    // P-TEMPO-GH-KOPIA: a row can also be a treatment record of its own.
+    const treated = new Map([...copied].filter(([p]) => !p.measurementUid && p.id != null)
+      .map(([p, {row}]) => [row, 'gh-' + p.id]));
     const revisions = [current, ...earlier];
     history.forEach((entry, index) => {
       if (entry.dateISO && !day(entry.dateISO)) return;
@@ -156,8 +160,13 @@
       const origin = linked && revisions.find(row =>
         (!entry.visitId || row.visitId === entry.visitId) && (!entry.snapshotId || row.snapshotId === entry.snapshotId));
       if (linked && (!origin || origin.payload._visitCorrection?.alternatives?.length)) return;
-      const point = {uid: entry.uid || null, dateISO: day(entry.dateISO), ageMonths: entry.ageMonths,
-        ...clinical.dimensions({height: entry.height, weight: entry.weight})};
+      // The copy of a visit that cannot be compared stays hidden, its treatment
+      // record does not: it is offered under its own identity.
+      const visitCopy = entry.uid?.startsWith('m-visit-') && !identified.has(entry.uid) && entry.uid !== end.uid;
+      const uid = visitCopy && treated.get(entry) || entry.uid || null;
+      const point = {uid, dateISO: day(entry.dateISO), ageMonths: entry.ageMonths,
+        // The same measurement may keep its weight only in the treatment record.
+        ...clinical.dimensions({height: entry.height ?? entry.ghHeight, weight: entry.weight ?? entry.ghWeight})};
       add(historicalReference(current, point), point, 'history', index, origin);
     });
     for (const item of candidates) {

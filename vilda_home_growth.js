@@ -732,7 +732,7 @@
       return (Number(b.values[0]) * 12 + Number(b.values[1])) - (Number(a.values[0]) * 12 + Number(a.values[1]));
     });
     // P-TEMPO-GH-KOPIA: wiek kostny punktów leczenia GH, które te wiersze reprezentują. Tylko odczyt.
-    var therapyBoneAges = w.VildaBoneAge?.therapyBoneAges?.(rows());
+    var therapyReadings = w.VildaBoneAge?.therapyReadings?.(rows());
     ordered.forEach(function (row) {
       var body = el('tbody', 'vhome-growth-entry'); body.setAttribute('role', 'rowgroup');
       table.appendChild(body);
@@ -769,11 +769,12 @@
       cell.appendChild(line);
       if (row.protected) line.appendChild(el('span', 'vhome-growth-gh-badge',
         row.node.querySelector('.gh-z-wiersza-etykieta')?.textContent || 'Punkt terapii GH'));
-      if (therapyBoneAges?.has(row.node)) {
-        var years = String(therapyBoneAges.get(row.node)).replace('.', ',');
+      var therapyYears = therapyReadings?.get(row.node)?.boneAgeYears;
+      if (therapyYears != null) {
+        var years = String(therapyYears).replace('.', ',');
         var boneAge = el('span', 'vhome-growth-gh-badge', 'Wiek kostny z punktu leczenia GH: ' + years + ' (lata)');
         boneAge.id = 'vhomeGrowthTherapyBoneAge-' + row.key; boneAge.dataset.growthTherapyBoneAge = row.key; boneAge.dataset.years = years;
-        boneAge.dataset.linked = (w.ghTherapyPoints || []).some(function (point) { return !!row.uid && point.measurementUid === row.uid; });
+        boneAge.dataset.linked = (w.ghTherapyPoints || []).some(function (point) { return !!row.uid && point?.measurementUid === row.uid; });
         line.appendChild(boneAge);
       }
       appendPointAnalysis(row, line, cell);
@@ -1149,8 +1150,8 @@
     if (!valid()) return;
     // P-TEMPO-GH-KOPIA: punkt leczenia, który po tej zmianie nie jest już kopią wiersza, od razu
     // wraca jako własny wiersz, a nowa kopia chowa jego wiersz. Bez tego Analiza różniłaby się od
-    // Karty do ponownego otwarcia wizyty. O „Spożyciu” rozstrzygnęło już K13 (wyżej).
-    if (w.ghTherapyPoints?.length) w.importTherapyPointsToAdvancedGrowth?.({ skipPairing: true });
+    // Karty do ponownego otwarcia wizyty.
+    w.VildaAdvancedGrowth?.refreshTherapyRows?.();
     if (!valid()) return;
     w.calculateGrowthAdvanced();
     if (!valid()) return;

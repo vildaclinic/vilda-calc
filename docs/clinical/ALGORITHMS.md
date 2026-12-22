@@ -15601,8 +15601,13 @@ zaakceptował doprecyzowaną wersję:** dopasowanie niezależne od kolejności
 i zasadę „jeden pomiar, jeden wiek kostny” (akapit „Wiek kostny” niżej).
 Zmiana kliniczna: wpływa na to, które obserwacje trafiają do obliczenia tempa
 wzrastania w PRO i który wiek kostny wchodzi do normy tempa.
-Dotyczy dzieci leczonych hormonem wzrostu, u których punkty terapii zapisano
-przed P-TEMPO-DATY, czyli bez dnia pomiaru i bez identyfikatora obserwacji.
+Dotyczy dwóch grup dzieci leczonych hormonem wzrostu. Pierwsza to dzieci,
+u których punkty terapii zapisano przed P-TEMPO-DATY, czyli bez dnia pomiaru
+i bez identyfikatora obserwacji: zmienia się lista pomiarów, a z nią tempo.
+Druga to wszystkie dzieci, u których wiek kostny wpisano tylko w punkcie
+leczenia, także z identyfikatorem i dniem: zmieniają się norma tempa i inne
+wyniki liczone z wieku kostnego. Punkt z identyfikatorem wiersza poprawionego
+później liczy się też raz, więc w Analizie wraca tempo.
 Nie zmienia źródeł medycznych, wzorów, okien, progów, jednostek ani reguły
 remisu z P-TEMPO-DATY.
 
@@ -15610,7 +15615,7 @@ remisu z P-TEMPO-DATY.
 podsumowania pokazywał „Tempo wzrastania: Brak wcześniejszego pomiaru”
 i „SDS tempa: Brak danych do obliczenia”, kafelek „Tempo wzrastania” — „—”.
 W „Danych i pomiarach” ten sam pomiar widniał dwa razy, raz z oznaczeniem
-„Punkt terapii GH”.
+„Punkt leczenia GH · Kontynuacja leczenia” (albo „Włączenie leczenia”).
 
 **Przyczyna.** GROWTH-HV-UI10 chowa punkt terapii za ręcznym wierszem
 z tego samego pełnego miesiąca wieku i z tymi samymi wymiarami (0,11 cm,
@@ -15664,9 +15669,10 @@ regułę co oba mostki:
   To ten sam pomiar także wtedy, gdy wiersz później poprawiono (wzrost, masa,
   miesiąc albo dzień), i liczy się raz, z wymiarami wiersza. Punkt poprawiony
   w Karcie traci identyfikator, więc taka różnica zawsze oznacza poprawkę
-  wiersza. K13 traktuje ten punkt tak samo. Dwa wiersze z jednym
-  identyfikatorem to uszkodzony zapis: punkt nie dodaje wtedy trzeciego
-  pomiaru i nie oddaje wieku kostnego żadnemu z nich;
+  wiersza. K13 traktuje ten punkt tak samo. Dwa wiersze jednej listy z tym
+  samym identyfikatorem to uszkodzony zapis, którego aplikacja nie tworzy:
+  punkt z tym identyfikatorem nie dodaje wtedy trzeciego pomiaru i nie oddaje
+  wieku kostnego żadnemu z nich, a w Historii ma swój wpis jak dotąd;
 - wiersz, którego identyfikator nosi któryś punkt terapii, należy do tego
   punktu i nie zastępuje żadnego punktu bez identyfikatora;
 - punkt bez identyfikatora jest kopią wiersza tylko przy jednoznacznym
@@ -15679,8 +15685,19 @@ regułę co oba mostki:
   kostny opisuje akapit „Wiek kostny” niżej;
 - w Historii i na wykresie Karty punkt leczenia, który reprezentuje wiersz,
   nie wraca jako osobny wpis, także wtedy, gdy jego wymiary różnią się
-  od wiersza (bliska kopia, brak masy po jednej stronie, wiersz poprawiony
-  po zapisie punktu z jego identyfikatorem).
+  od wiersza (bliska kopia, punkt bez masy, wiersz poprawiony po zapisie
+  punktu z jego identyfikatorem);
+- wyjątek: punkt z masą albo wzrostem, których wiersz nie ma, zachowuje własny
+  wpis w Historii, kropkę na wykresie i wiersz w Analizie, jak przed tą regułą.
+  Inaczej ta wartość zniknęłaby z widoku. Obliczenia liczą oba wpisy jako
+  jeden pomiar, a porównanie wizyt PRO proponuje jeden pomiar z brakującą
+  masą albo wzrostem z punktu;
+- wpis o leczeniu (dawka) stoi w Historii przy wierszu swojego punktu, także
+  po poprawieniu miesiąca wiersza;
+- porównanie wizyt PRO nadal proponuje pomiar, którego wiersz jest kopią
+  wizyty niedostępnej do porównania, a punkt leczenia jego osobnym zapisem;
+- u pacjenta bez punktów GH i w kalkulatorze Free Historia, wykres i lista
+  obserwacji są bez zmian.
 
 **Wiek kostny: jeden pomiar, jedna wartość (decyzja właściciela 22.12.2026,
 etap 1).** Wiek kostny wpisany w punkcie leczenia GH, który reprezentuje
@@ -15694,6 +15711,9 @@ kopii i punktu z identyfikatorem wiersza. Tę wartość widzą:
 - okno „Dane i pomiary”: opis „Wiek kostny z punktu leczenia GH: 9,5 (lata)”
   przy wierszu i 9,5 jako podpowiedź w jego pustym polu.
 
+Tak samo obliczenia i siatki Analizy czytają masę zapisaną tylko w punkcie:
+wiersz bez masy ma ją przy każdym odczycie, a jego pole zostaje puste.
+
 Zasady:
 - wartość wpisana w wierszu ma pierwszeństwo przed wartością z punktu;
 - niejednoznaczne dopasowanie nie przenosi wieku kostnego. Punkt zostaje
@@ -15701,15 +15721,21 @@ Zasady:
 - dwa punkty tego samego wiersza z różnymi wartościami nie dają żadnej,
   niezależnie od kolejności;
 - wartość czyta się jak pole wieku kostnego: liczba albo jej tekst
-  („9,5” i „9.5”), większa od 0 i nie większa niż 20 lat;
-- to odczyt. Pole wiersza zostaje puste, a w zapisie wizyty, autozapisie
-  i kopii sesji wiek kostny jest tylko w punkcie GH. Po usunięciu punktu
-  albo jego wieku kostnego wartość przy wierszu znika od razu;
+  („9,5” i „9.5”), większa od 0 i nie większa niż 20 lat. Wpis spoza tego
+  zakresu w wierszu nie jest wiekiem kostnym i nie zasłania wartości z punktu;
+- to odczyt. Pole wiersza zostaje puste, a w danych zapisu wizyty, autozapisu
+  i kopii sesji wiek kostny ma tylko punkt GH. Zawiera go też techniczny
+  podpis obliczeń (`calculationFingerprint`), bo opisuje, z czego policzono
+  wynik. Tak było i wcześniej, gdy punkt miał własny wiersz. Żaden widok nie
+  bierze z podpisu wieku kostnego. Po usunięciu punktu albo jego wieku
+  kostnego wartość przy wierszu znika od razu;
 - dopasowanie liczy się od nowa przy każdym odczycie. Poprawka wiersza, który
   łączą z punktem tylko wymiary, kończy dopasowanie: po „Zastosuj dane” punkt
   od razu wraca jako własny wiersz ze swoim wiekiem kostnym. Punkt
-  z identyfikatorem wiersza zostaje przy nim. Bez ponownego otwierania wizyty
-  Analiza pokazuje więc to samo co Karta po zapisie;
+  z identyfikatorem wiersza zostaje przy nim, a po usunięciu wiersza też
+  wraca. Dotyczy to „Danych i pomiarów” oraz „Szacowanego spożycia energii”,
+  którego poprawka obejmuje powiązany wiersz Analizy. Bez ponownego
+  otwierania wizyty Analiza pokazuje więc to samo co Karta po zapisie;
 - kropka na wykresie Karty może łączyć kilka pomiarów o tych samych wymiarach.
   Ma wtedy wiek kostny wiersza historii, a przy różnych wartościach tego
   z późniejszym dniem. Same punkty GH dają wartość tylko, gdy są zgodne.
@@ -15725,14 +15751,16 @@ są bez zmian. Zmieniają się wyniki dzieci leczonych GH, u których wiek kostn
 wpisano tylko w punkcie leczenia. Przypadek fikcyjny jak wyżej, z wiekiem
 kostnym 9,5 roku w punkcie 11 l. 0 mies. i bez „ostatniego znanego”: tempo
 6,5 cm/rok bez zmian, a norma przechodzi z „≥4 cm/rok (okres
-okołopokwitaniowy)” na „≥5 cm/rok — wg wieku kostnego 9 lat 6 mies.”. To ta
-sama norma, którą daje 9,5 roku wpisane w wierszu.
+okołopokwitaniowy — możliwy późny skok)” na „≥5 cm/rok — wg wieku kostnego
+9 lat 6 mies.”. To ta sama norma, którą daje 9,5 roku wpisane w wierszu.
 
 | wejście (przypadek jak wyżej) | oczekiwany wynik |
 |---|---|
 | wiersz 11 l. 0 mies. poprawiony ze 134,8 na 135,6 cm, dawny punkt 134,8 cm z wiekiem kostnym 9,5 | dwa pomiary: 135,6 cm bez wieku kostnego i 134,8 cm z 9,5; tempo 6,5 cm/rok, norma ≥5 cm/rok |
 | ta sama poprawka, punkt z identyfikatorem wiersza | jeden pomiar 135,6 cm z wiekiem kostnym 9,5; tempo 6,5 cm/rok, norma ≥5 cm/rok |
 | ten sam zapis otwarty w DocPro, także po „Odtwórz zapis” i odświeżeniu strony | trzy wiersze, 9,5 przy 11 l. 0 mies., te same tempo i norma |
+| trzy wiersze bez masy, w punktach 25,0, 26,5 i 28,0 kg | Historia i siatki z masą jak przed zmianą; tempo 6,5 cm/rok; porównanie wizyt: po jednym pomiarze na miesiąc, z masą |
+| wiersz 11 l. 0 mies. przeniesiony na 10 l. 11 mies., punkt z identyfikatorem wiersza | wpis o leczeniu stoi przy 10 l. 11 mies., bez „Brak zapisanego pomiaru” |
 
 Przedtem poprawiony wiersz z punktem o jego identyfikatorze dawał Analizie
 dwa pomiary z jednym identyfikatorem i różnym wzrostem. Silnik tempa nie
@@ -15763,27 +15791,39 @@ otwarciu wizyty, a potem z jej zapisu. Dlatego:
 - gdy wiersz ma własną kopię (ten sam identyfikator albo te same wymiary bez
   sprzecznego identyfikatora i dnia), lustro znika, jak dotąd;
 - lustro usuniętego punktu znika, jak dotąd;
-- import po „Zastosuj dane” nie paruje tabel. O kopii w „Spożyciu”
-  rozstrzyga tam tylko K13.
+- po „Zastosuj dane” punkt od razu odzyskuje własny wiersz albo ustępuje nowej
+  kopii, a „Spożycie” zmienia się razem z nim. W wizycie z dwiema zapisanymi
+  historiami aplikacja nie paruje wtedy tabel. O kopii w „Spożyciu” rozstrzyga
+  K13, a znacznik punktu wraca przy zapisie albo otwarciu wizyty, jak dotąd;
+- lustro punktu, który właśnie stracił swoją kopię, czeka na powrót jego
+  wiersza. Wizyta z dwiema zapisanymi historiami nie odtworzyłaby usuniętego
+  lustra, więc pomiar punktu zniknąłby ze „Spożycia” na stałe.
 
 | wejście (dawny punkt GH i wiersz: 8 l. 0 mies., 130 cm, 26 kg) | oczekiwany wynik po otwarciu i zapisie wizyty |
 |---|---|
 | w „Spożyciu” jedna kopia, ze znacznikiem punktu | pomiar jest raz w obu historiach, bez znacznika |
 | w „Spożyciu” kopia ze znacznikiem i kopia bez znacznika | zostaje kopia bez znacznika |
 
+| wejście (tylko dawny punkt GH: 10 l. 6 mies., 131,5 cm, 26,5 kg) | oczekiwany wynik bez zapisu wizyty |
+|---|---|
+| ten sam pomiar dodany ręcznie w „Danych i pomiarach” albo w „Szacowanym spożyciu energii” | pomiar liczy się raz, tempo 6,5 cm/rok bez przerwy |
+| dodany wiersz usunięty | pomiar punktu jest z powrotem w obu historiach |
+
 Lustra punktów GH w historii (`ghSync`, `ghId`) nadal ustępują punktom
 terapii, jak dotąd. Wzory, okna, progi i reguła remisu silnika tempa są bez
 zmian. W przypadku fikcyjnym Karta pokazuje „Tempo wzrastania 6,5 cm/rok,
 z 12 mies. · wg wieku” i kafelek „SDS tempa”, Historia ma jeden wiersz
 na miesiąc wieku z tempem przy każdym wierszu poza pierwszym, a porównanie
-wizyt PRO ma jeden pomiar na miesiąc i „ostatni pomiar” z 10 l. 10 mies.
+wizyt PRO ma jeden pomiar na miesiąc i „ostatni pomiar” z 11 l. 0 mies.
 
 **Poza zakresem.** Dawny punkt terapii o wymiarach bieżącej wizyty nadal
 trafia do listy obserwacji sejfu, chociaż oba mostki go chowają. Nie zmienia
 to tempa w Karcie, bo silnik pomija parę z zerowym odstępem. W Historii
 i w porównaniu wizyt może dawać dodatkowy wiersz. W miesiącu bieżącej wizyty
 mostki i sejf mogą też różnie ocenić inny punkt z tego miesiąca, bo mostki
-najpierw chowają punkt równy bieżącemu pomiarowi. Wymaga osobnej decyzji.
+najpierw chowają punkt równy bieżącemu pomiarowi. Punkt z identyfikatorem
+bieżącej wizyty po poprawce dzisiejszego pomiaru nadal ma w Historii osobny
+wpis z dawną wartością. Tak było przed tą regułą; należy do etapu 3.
 Bez zmian, tak jak przed tą regułą, zostają też dwa punkty GH z tym samym
 identyfikatorem wiersza, którego nie ma w historii (sejf bierze pierwszy
 z nich). Wiersz bez wzrostu nie zastępuje w mostkach punktu, który ma wzrost;
@@ -15800,29 +15840,38 @@ oznaczenia nieprzypisana do pomiaru; wiek w dniu badania w raporcie PDF.
 
 **Testy.** `tests/unit/gh-import-zrodlo-punktow.test.mjs` (mostek Gabinetu:
 kopia z identyfikatorem przeglądu, kopią archiwalną i dniem, wiersz poprawiony
-po zapisie punktu, usunięcie jedynej kopii; kontrola innego wzrostu i odmiennego
-identyfikatora). `tests/unit/gh-tozsamosc-parowanie.test.mjs` (kopia pomiaru
-w „Spożyciu” ze znacznikiem punktu). `tests/unit/gh-docpro-kopie-punktow.test.mjs` (reguła
+po zapisie punktu, usunięcie jedynej kopii, masa tylko w punkcie; kontrola
+innego wzrostu i odmiennego identyfikatora). `tests/unit/gh-tozsamosc-parowanie.test.mjs` (kopia pomiaru
+w „Spożyciu” ze znacznikiem punktu, lustro czekające na wiersz punktu). `tests/unit/gh-docpro-kopie-punktow.test.mjs` (reguła
 `ghTherapyCopies` i mostek DocPro). `tests/unit/tempo-gh-kopia-sejf.test.mjs`
 (prawdziwe `tempoMeasurements` i silnik tempa: wynik Karty, Historia po
 zapisie w sejfie z bliską kopią, granice reguły, jednoznaczność dopasowania,
-wiek kostny punktu przy wierszu, kropka wykresu, obie kolejności).
+wiek kostny punktu przy wierszu, masa albo wzrost tylko w punkcie, kropka
+wykresu, wspólny identyfikator dwóch wierszy, wpis o leczeniu przy swoim
+wierszu, kalkulator Free, obie kolejności).
 `tests/unit/tempo-gh-kopia-zgodnosc.test.mjs` (sejf i Analiza na tych samych
 losowych danych). `tests/unit/wiek-kostny-punktu-gh-odczyt.test.mjs` (prawdziwe
 `collectAdvancedMeasurements`: obliczenia widzą wiek kostny punktu, JSON do
 zapisu nie; poprawiony wiersz). `tests/unit/tempo-gh-kopia-vault-boundary.test.mjs`
 (warstwa sejfu odtwarza poprzedni obraz bajt w bajt).
-`tests/unit/home-visit-comparison-clinical.test.mjs` (porównanie wizyt PRO).
+`tests/unit/home-visit-comparison-clinical.test.mjs` (porównanie wizyt PRO, także
+kopia wizyty z punktem leczenia i masa tylko w punkcie).
 W przeglądarce: `tests/e2e/wiek-kostny-punktu-gh.spec.mjs` (Karta, Historia,
-Analiza, „Dane i pomiary”, siatka, poprawka wiersza, DocPro; zapis wizyty
-i odświeżenie strony), `tests/e2e/tempo-gh-dawny-punkt-kopia.spec.mjs` (Analiza:
+Analiza, „Dane i pomiary”, siatka, poprawka wiersza także w „Szacowanym
+spożyciu energii”, wiersz dodany obok punktu i usunięty, masa tylko
+w punkcie, wpis o leczeniu po korekcie dnia, przyrost wieku kostnego w TW2, profil pokwitania, porównanie prognoz
+i analiza wiersza, pusty wpis na liście punktów, DocPro; zapis wizyty i odświeżenie strony), `tests/e2e/tempo-gh-dawny-punkt-kopia.spec.mjs` (Analiza:
 kopie archiwalne i przegląd „Sprawdź pomiary” z odpowiedzią „To jeden pomiar”;
 Karta pacjenta i Historia: kopie archiwalne i wiersze bez identyfikatora),
 `tests/e2e/tempo-gh-kolejnosc-punktow.spec.mjs` (obie kolejności punktów
 w Karcie, Historii, Analizie i porównaniu wizyt PRO, także po zapisie wizyty
 i po odświeżeniu strony), `tests/e2e/gabinet-poprawka-historii.spec.mjs` (ostatni
-test: jedyna kopia w „Spożyciu”, zapis z DocPro i ponowna edycja). Przypadki
-reguły są czerwone na kodzie sprzed zmiany.
+test: jedyna kopia w „Spożyciu”, zapis z DocPro i ponowna edycja). Markery
+siatek OLAF i Palczewskiej: `tests/unit/bone-age-chart-markers.test.mjs`.
+Przypadki dawnego punktu z kopią, wieku kostnego punktu i DocPro są czerwone
+na kodzie sprzed zmiany. Testy obu kolejności punktów pilnują, żeby nie
+wróciła pierwsza wersja dopasowania: część z nich przechodzi też na kodzie
+sprzed zmiany, bo tam punkty i wiersze zawsze liczyły się osobno.
 
 ### P-TEMPO-6 — kafelek „Tempo wzrastania" w warstwie GH Karty pacjenta przy odstępie < 6 mies. (SW 1.0.956, 2026-09-15, zgłoszenie właściciela)
 
@@ -40111,8 +40160,9 @@ do pierwszego odtworzenia stanu.
    nie ma wiersza o tym identyfikatorze (punkt usunięty w monitorze GH, przykryty identycznym wierszem ręcznym albo
    import jeszcze nie doszedł), parowanie usuwa; lustro odtwarza się z wiersza GH, gdy ten wraca. Dotąd po usunięciu punktu
    parowanie robiło z lustra wiersz-ducha 139,9 w tabeli zaawansowanej (po F5, gdy flagi były zdjęte).
-   **Wyjątek (P-TEMPO-GH-KOPIA, 2026-12-22):** gdy punkt jest kopią wiersza ręcznego, a lustro jedyną kopią tego wiersza
-   w tabeli spożycia, wiersz zostaje i traci tylko `data-gh-id` i `data-gh-sync`.
+   **Wyjątki (P-TEMPO-GH-KOPIA, 2026-12-22):** gdy punkt jest kopią wiersza ręcznego, a lustro jedyną kopią tego wiersza
+   w tabeli spożycia, wiersz zostaje i traci tylko `data-gh-id` i `data-gh-sync`. Przy dwóch zapisanych historiach lustro
+   zostaje też wtedy, gdy punkt stracił swoją kopię i czeka na powrót własnego wiersza.
 6. **Import punktów paruje od razu po sobie** (`importTherapyPointsToAdvancedGrowth` → `vildaEnsureAdvancedIntakePairing`,
    w trakcie odtwarzania stanu pomijane przez zawieszenie), więc lustro powstaje i znika razem z punktem.
 7. **Na ścieżce wczytania import ma pierwszeństwo** (`vilda_data_import_export.js`, `Ggh_a`/`Ggh_b`): `applyLoadedData`

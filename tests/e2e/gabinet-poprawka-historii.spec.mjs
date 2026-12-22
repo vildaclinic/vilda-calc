@@ -272,12 +272,14 @@ test('punkt GH, który jest kopią wiersza — jedyna kopia pomiaru zostaje w �
   const wspolny = { ageYears: 8, ageMonths: 96, height: 130, weight: 26, uid: 'fikc-obs-8-0' };
   const { frame, id, pierwsza, druga } = await drugaWizyta(page, { shell: true, wzrastanie: [wspolny] });
   const kopia = { h: 130, w: 26, uid: '', gh: '' }, wzrastanie = [{ ...kopia, uid: wspolny.uid }];
+  // Historia kalkulatora odświeża się chwilę po wypełnieniu wizyty.
+  const otwarta = () => expect.poll(() => pomiaryW(frame, 96), { timeout: 30_000 }).toMatchObject({ wzrastanie, spozycie: [kopia], kalkulator: [kopia] });
   expect(await zapisW(frame, id, pierwsza, 96)).toEqual({ wzrastanie, spozycie: [{ ...kopia, gh: 'fikc-k13-1' }] });
-  expect(await pomiaryW(frame, 96)).toMatchObject({ wzrastanie, spozycie: [kopia], kalkulator: [kopia] });
+  await otwarta();
   await zakonczWDocPro(page, frame, id, '48.4');
   expect(await zapisW(frame, id, druga, 96)).toEqual({ wzrastanie, spozycie: [kopia] });
   await edytujWizyte(frame, id, druga);
-  expect(await pomiaryW(frame, 96)).toMatchObject({ wzrastanie, spozycie: [kopia], kalkulator: [kopia] });
+  await otwarta();
   await zakonczWDocPro(page, frame, id);
   expect(await zapisW(frame, id, druga, 96)).toEqual({ wzrastanie, spozycie: [kopia] });
 });

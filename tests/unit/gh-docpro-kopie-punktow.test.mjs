@@ -37,7 +37,7 @@ function docpro(punkty, wiersze, opcje = {}) {
   const reczne = wiersze.map(([wartosci, atrybuty]) => dodaj(wartosci, atrybuty));
   return { a, win: a.win, kontener, reczne, dodaj, odswiez: () => a.win.refreshGHTherapyMonitor(),
     wierszeGh: () => kontener.querySelectorAll('.measure-row').map((w) => w.getAttribute('data-gh-id')).filter(Boolean).sort(),
-    kostne: () => reczne.map((w) => a.win.VildaBoneAge.therapyBoneAges().get(w) ?? null), przeliczenia: () => przeliczenia };
+    kostne: () => reczne.map((w) => a.win.VildaBoneAge.therapyReadings().get(w)?.boneAgeYears ?? null), przeliczenia: () => przeliczenia };
 }
 const uid = (wartosc) => ({ 'data-measurement-uid': wartosc });
 const kopie = (punkty, wiersze) => {
@@ -120,6 +120,19 @@ describe('P-TEMPO-GH-KOPIA • mostek DocPro i wiek kostny punktu', () => {
     d.odswiez();
     expect(d.wierszeGh()).toEqual([]);
     expect(d.kostne()).toEqual([9.5]);
+  });
+
+  it('masa tylko w punkcie GH: DocPro zachowuje wiersz punktu, dopóki wiersz historii jej nie ma', () => {
+    const d = docpro([punkt('a', { boneAge: 9.5 }), starszy('b')], [[['10', '6', '131.5', '', ''], uid('m-review-1')], bez]);
+    d.odswiez();
+    d.odswiez();
+    expect(d.wierszeGh()).toEqual(['a']);
+    expect(d.kostne()).toEqual([9.5, null]);
+    expect(d.win.VildaBoneAge.therapyReadings().get(d.reczne[0]).weight).toBe(26.5);
+    d.reczne[0].querySelector('.adv-weight').value = '26.5';
+    d.odswiez();
+    expect(d.wierszeGh()).toEqual([]);
+    expect(d.kostne()).toEqual([9.5, null]);
   });
 
   it('punkty odświeżone przed wierszami ręcznymi: drugie odświeżenie usuwa powtórzony pomiar', () => {

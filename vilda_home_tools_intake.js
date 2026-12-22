@@ -300,6 +300,10 @@
       fieldControl(node, 'intake-ageY').dispatchEvent(event('input'));
     }
     if (!isCurrent()) return false;
+    // P-TEMPO-GH-KOPIA: jak po „Zastosuj dane” w „Danych i pomiarach”. Punkt leczenia, który po tej zmianie nie jest
+    // już kopią wiersza, od razu wraca jako własny wiersz Analizy, a nowa kopia chowa jego wiersz.
+    w.VildaAdvancedGrowth?.refreshTherapyRows?.();
+    if (!isCurrent()) return false;
     if (palChanged) pal.dispatchEvent(event('change'));
     if (!isCurrent()) return false;
     w.calcEstimatedIntake();

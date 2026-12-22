@@ -178,9 +178,9 @@ describe('SUMMARY-B: fresh authoritative numeric context', () => {
     points[0].uid = 'test-1';
     expect(native.fresh()).toBe(true);
     // P-TEMPO-GH-KOPIA: wiek kostny punktu GH przy tym wierszu wchodzi do normy, więc jego zmiana unieważnia wynik.
-    points[0].ghBoneAgeYears = 9.5;
+    points[0].ghReading = { boneAgeYears: 9.5, weight: null };
     expect(native.fresh()).toBe(false);
-    delete points[0].ghBoneAgeYears;
+    delete points[0].ghReading;
     expect(native.fresh()).toBe(true);
     fields.height = '156';
     expect(native.fresh()).toBe(false);

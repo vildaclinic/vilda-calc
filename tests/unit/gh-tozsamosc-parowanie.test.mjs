@@ -392,6 +392,28 @@ describe('lustro punktu GH, który jest kopią wiersza ręcznego', () => {
     expect(wiersze(dwa)).toEqual([[130, 26, '']]);
   });
 
+  // Poprawka albo usunięcie wiersza kończy dopasowanie. Własny wiersz punktu wraca dopiero z importem, a wizyta z dwiema
+  // zapisanymi historiami nie odtworzyłaby usuniętego lustra: „Spożycie” straciłoby pomiar punktu na stałe.
+  it.each([
+    ['z własnym id', punkt()],
+    ['z identyfikatorem usuniętego wiersza', punkt({ measurementUid: UID })],
+    ['bez własnego id', punkt({ id: undefined }), 'legacy:96:130:26:start'],
+  ])('punkt %s bez kopii i jeszcze bez wiersza: lustro czeka na jego powrót', (_opis, p, id = 'gh-1') => {
+    const inna = kopia(123, 22), jedyna = lustro(130, 26, id), env = scena([p], [reczny(123, 22, 'obs-inny')], [inna, jedyna]);
+    expect(odtworzNiezalezne(env)).toMatchObject({ mutated: false });
+    expect(wiersze(env)).toEqual([[123, 22, ''], [130, 26, id]]);
+    env.advC.appendChild(adv(8, 0, 130, 26, { ...ZNACZNIK, 'data-gh-id': id }));
+    expect(odtworzNiezalezne(env)).toMatchObject({ mutated: false });
+    expect(env.intC.children).toEqual([inna, jedyna]);
+  });
+
+  it('punkt równy bieżącemu pomiarowi nie dostaje wiersza, więc jego lustro znika jak dotąd', () => {
+    const env = scena([punkt()], [], [lustro()]);
+    env.win._getUserBasics = () => ({ ageMonths: 96, height: 130, weight: 26 });
+    odtworzNiezalezne(env);
+    expect(env.intC.children).toEqual([]);
+  });
+
   it('pierwsza wizyta: kopia łączy się ze swoim wierszem, niezależnie od kolejności, bez dorabiania wierszy', () => {
     for (const odwrotnie of [false, true]) {
       const wiersz = reczny(), drugi = RECZNY(), jedyna = lustro(), kopiaDrugiego = intake(11, 0, 123.9, 35);

@@ -15,9 +15,10 @@ loadBrowserScript('vilda_advanced_growth.js', win);
 const sejf = loadBrowserScript('vilda_vault.js', { VildaGrowthMode: { pro: () => true, free: () => false, pending: () => false } });
 
 const lista = (pomiary) => pomiary.map((p) => JSON.stringify(p)).sort();
-const kostny = (v) => win.VildaBoneAge.years?.(v) ?? (Number(String(v ?? '').replace(',', '.')) || null);
+// Własny wiersz punktu, który nie jest kopią: mostek nie wpisuje do pola wartości, która nie jest liczbą (np. „9,5”).
+const kostny = (v) => (v == null || isNaN(v) ? null : Number(v) || null);
 
-// Lista pomiarów Analizy: wiersze ręczne z wiekiem kostnym do odczytu i własne wiersze punktów, które nie są kopiami.
+// Lista pomiarów Analizy: wiersze ręczne z wiekiem kostnym i masą do odczytu oraz własne wiersze punktów, które nie są kopiami.
 function analiza(wiersze, punkty) {
   const wezly = wiersze.map((r) => {
     const w = doc.createElement('div');
@@ -34,20 +35,23 @@ function analiza(wiersze, punkty) {
     return w;
   });
   win.ghTherapyPoints = punkty;
-  const kopie = win.VildaAdvancedGrowth.ghTherapyCopies(punkty, wezly), zPunktu = win.VildaBoneAge.therapyBoneAges(wezly);
+  const kopie = win.VildaAdvancedGrowth.ghTherapyCopies(punkty, wezly), zPunktu = win.VildaBoneAge.therapyReadings(wezly);
   wezly.forEach((w) => w.remove());
+  const odczyt = win.VildaBoneAge.measurementsForReading(wiersze.map((r, i) => win.VildaBoneAge.noteTherapyReading(
+    { ageMonths: r.ageMonths, height: r.height, weight: r.weight ?? null, boneAgeYears: r.boneAgeYears ?? null }, zPunktu.get(wezly[i]))));
   return lista([
-    ...wiersze.map((r, i) => [r.ageMonths, r.height, r.weight ?? null, r.boneAgeYears ?? zPunktu.get(wezly[i]) ?? null]),
+    ...odczyt.map((r) => [r.ageMonths, r.height, r.weight, r.boneAgeYears]),
     ...punkty.filter((p) => !kopie.has(p)).map((p) => [p.ageYears * 12 + p.ageMonths, p.height, p.weight ?? null, kostny(p.boneAge)]),
   ]);
 }
+// Porównanie wizyt czyta masę, której wiersz nie ma, z pola ghWeight (tempoMeasurements zostawia wiersz bez niej).
 function karta(wiersze, punkty) {
   const pomiary = sejf.VildaGrowthHistory.tempoMeasurements({
     visit: { visitId: 'fikcyjna-wizyta', clinicalDateISO: '2026-06-17' },
     user: { sex: 'F', age: 11, ageMonths: 6, height: 138, weight: 29.5, measuredAtISO: '2026-06-17' },
     advanced: { data: { measurements: wiersze } }, ghTherapyPoints: punkty,
   });
-  return lista(pomiary.map((p) => [p.ageMonths, p.height, p.weight ?? null, p.boneAgeYears ?? null]));
+  return lista(pomiary.map((p) => [p.ageMonths, p.height, p.weight ?? p.ghWeight ?? null, p.boneAgeYears ?? null]));
 }
 
 // Małe różnice wokół tolerancji 0,11, dwa miesiące wieku, wspólne i obce identyfikatory, dni, wiek kostny jako liczba i tekst.
@@ -58,11 +62,11 @@ function losuj(ziarno) {
   const dzien = () => (los() < 0.25 ? { dateISO: z(['2025-06-16', '2025-06-20']) } : {});
   const uidy = ['m-1', 'm-2', 'm-3'];
   const wiersze = Array.from({ length: 1 + Math.floor(los() * 3) }, (_, i) => ({
-    ageMonths: z([126, 126, 127]), ...wymiary(), ...dzien(), ...(los() < 0.7 ? { uid: uidy[i] } : {}), ...(los() < 0.2 ? { boneAgeYears: z([7, 7.5]) } : {}),
+    ageMonths: z([126, 126, 127]), ...wymiary(), ...dzien(), ...(los() < 0.7 ? { uid: uidy[i] } : {}), ...(los() < 0.2 ? { boneAgeYears: z([7, 7.5, 95]) } : {}),
   }));
   const punkty = Array.from({ length: 1 + Math.floor(los() * 3) }, (_, i) => ({
     id: 'gh-' + 'abc'[i], type: i ? 'continue' : 'start', ageYears: 10, ageMonths: z([6, 6, 7]), ...wymiary(), ...dzien(),
-    boneAge: z([null, 8, 9, 9.5, '9.5']), ...(los() < 0.35 ? { measurementUid: z([...uidy, 'm-9']) } : {}),
+    boneAge: z([null, 8, 9, 9.5, '9.5', '9,5', 95]), ...(los() < 0.35 ? { measurementUid: z([...uidy, 'm-9']) } : {}),
   }));
   return { wiersze, punkty };
 }
@@ -72,7 +76,7 @@ const poza = ({ wiersze, punkty }) => punkty.some((p, i) => p.measurementUid && 
 
 describe('P-TEMPO-GH-KOPIA • Analiza i sejf liczą te same pomiary', () => {
   it('2000 losowych układów wierszy i punktów, także w odwrotnej kolejności', () => {
-    let sprawdzone = 0, przeniesione = 0, ukryte = 0;
+    let sprawdzone = 0, przeniesione = 0, ukryte = 0, masy = 0;
     for (let ziarno = 1; sprawdzone < 2000; ziarno += 1) {
       const { wiersze, punkty } = losuj(ziarno);
       if (poza({ wiersze, punkty })) continue;
@@ -82,11 +86,13 @@ describe('P-TEMPO-GH-KOPIA • Analiza i sejf liczą te same pomiary', () => {
       expect(karta([...wiersze].reverse(), [...punkty].reverse()), opis).toEqual(a);
       sprawdzone += 1;
       ukryte += a.length < wiersze.length + punkty.length ? 1 : 0;
+      masy += a.length === wiersze.length && wiersze.some((r) => r.weight == null) && a.every((p) => JSON.parse(p)[2] != null) ? 1 : 0;
       przeniesione += wiersze.every((r) => r.boneAgeYears == null) && a.length === wiersze.length && a.some((p) => JSON.parse(p)[3] != null) ? 1 : 0;
     }
     // Losowanie naprawdę trafia w regułę: kopie i przeniesiony wiek kostny nie są rzadkie.
     expect(ukryte).toBeGreaterThan(500);
     expect(przeniesione).toBeGreaterThan(100);
+    expect(masy).toBeGreaterThan(20);
   });
 
   it('wiersz poprawiony po zapisie punktu z jego identyfikatorem: jeden pomiar z wymiarami wiersza', () => {

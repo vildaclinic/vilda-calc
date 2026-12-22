@@ -190,6 +190,34 @@ describe('P-GH-ZRODLO — mostek punktów GH czyta wyłącznie pamięć modułu 
       expect(POLA.slice(0, 4).map((s) => reczny._inputs[s].value)).toEqual(wartosci);
     });
 
+  // Masa zapisana tylko w punkcie GH: punkt zachowuje własny wiersz, bo inaczej masa zniknęłaby z „Danych i pomiarów”,
+  // wykresów i raportów. Gdy wiersz historii dostanie masę, wiersz punktu znika. Obliczenia: wiek-kostny-punktu-gh-odczyt.test.mjs.
+  it.each([
+    ['dawny punkt', {}], ['punkt z UID wiersza', { measurementUid: 'm-review-fikc' }],
+  ])('masa tylko w punkcie GH (%s): punkt ma własny wiersz, dopóki wiersz historii jej nie ma', async (_, extra) => {
+    const env = srodowisko(), punkt = { ...DAWNY, boneAge: 9.5, ...extra };
+    loadBrowserScript('vilda_bone_age.js', env.win);
+    const reczny = kopiaReczna(env, ['10', '6', '131.5', '', ''], { 'data-measurement-uid': 'm-review-fikc' });
+    const importuj = (lista) => env.win.VildaAdvancedGrowth.importTherapyPointsToAdvancedGrowth(opcje(env, lista, []).o);
+    await importuj([punkt]);
+    await importuj([punkt]);
+    expect(wierszeGh(env)).toEqual([{ id: 'fikc-dawny-2', h: '131.5', y: '10', m: '6' }]);
+    const zPunktu = env.advC.children.find((r) => r !== reczny);
+    expect(zPunktu._inputs['.adv-weight'].value).toBe('26.5');
+    // Wiersz historii zostaje, jak wpisano; masę i wiek kostny punktu ma tylko do odczytu, a wiersz punktu obliczenia pomijają.
+    expect(POLA.map((s) => reczny._inputs[s].value)).toEqual(['10', '6', '131.5', '', '']);
+    const odczyt = env.win.VildaBoneAge.therapyReadings(env.advC.children);
+    expect(odczyt.get(reczny)).toEqual({ boneAgeYears: 9.5, weight: 26.5 });
+    expect(odczyt.get(zPunktu).mirror).toBe(reczny);
+    await importuj([{ ...punkt, weight: null }]);
+    expect(wierszeGh(env)).toEqual([]);
+    await importuj([punkt]);
+    expect(wierszeGh(env)).toHaveLength(1);
+    reczny._inputs['.adv-weight'].value = '26.5';
+    await importuj([punkt]);
+    expect(env.advC.children).toEqual([reczny]);
+  });
+
   // Kolejność punktów GH nie może zmieniać wyniku: wiersz z UID należy do punktu z tym UID, a dawny
   // punkt ustępuje tylko jednoznacznie dopasowanemu wierszowi (jeden punkt ↔ jeden wiersz).
   const Z_UID = { ...DAWNY, id: 'fikc-uid-2', measurementUid: 'm-review-fikc' };
@@ -227,7 +255,7 @@ describe('P-GH-ZRODLO — mostek punktów GH czyta wyłącznie pamięć modułu 
     const reczny = kopiaReczna(env, ['10', '6', '131.5', '26.5', ''], REV);
     for (const [lista, oczekiwany] of [[[punkt], 9.5], [[{ ...punkt, boneAge: 10 }], 10], [[{ ...punkt, boneAge: null }], null], [[punkt], 9.5], [[], null]]) {
       await env.win.VildaAdvancedGrowth.importTherapyPointsToAdvancedGrowth(opcje(env, lista, []).o);
-      expect(env.win.VildaBoneAge.therapyBoneAges(env.advC.children).get(reczny) ?? null).toBe(oczekiwany);
+      expect(env.win.VildaBoneAge.therapyReadings(env.advC.children).get(reczny)?.boneAgeYears ?? null).toBe(oczekiwany);
       expect(env.advC.children).toEqual([reczny]);
       expect(reczny._inputs['.adv-bone-age'].value).toBe('');
     }
@@ -246,7 +274,7 @@ describe('P-GH-ZRODLO — mostek punktów GH czyta wyłącznie pamięć modułu 
     const m = { ageMonths: 126, height: 131.5, weight: 26.5 };
     expect(await przelicz([{ ...DAWNY, boneAge: 9.5 }], [m])).toBe(1);
     // Kopia nie ma własnego wiersza: bez przeliczenia Analiza trzymałaby normę z usuniętego wieku kostnego.
-    expect(await przelicz([], [Object.defineProperty({ ...m }, 'ghBoneAgeYears', { value: 9.5 })])).toBe(1);
+    expect(await przelicz([], [Object.defineProperty({ ...m }, 'ghReading', { value: { boneAgeYears: 9.5, weight: null } })])).toBe(1);
     // Pacjent bez punktów GH: import nadal niczego nie przelicza.
     expect(await przelicz([], [m])).toBe(0);
     expect(await przelicz([], undefined)).toBe(0);

@@ -76,6 +76,15 @@ describe('P-TEMPO-GH-KOPIA • granice reguły w sejfie', () => {
     expect(uidy(ala([row('m-1')], [point('a', {weight:null})]))).toEqual(['m-1']);
   });
 
+  it('masa tylko w punkcie: pomiar do tempa zostaje bez niej, porównanie wizyt dostaje ją obok; różne masy nie dają żadnej', () => {
+    const bezMasy = [row('m-1', {weight:null})], jeden = points => tempoMeasurements(ala(bezMasy, points));
+    expect(jeden([point('a')])).toEqual([{ageMonths:126, height:131.5, weight:null, uid:'m-1', dateISO:null, ghWeight:26.5}]);
+    const zUid = (name, weight) => point(name, {measurementUid:'m-1', weight});
+    expect(jeden([zUid('a', 26.5), zUid('b', 27)])[0].ghWeight).toBeUndefined();
+    expect(jeden([zUid('a', 26.5), zUid('b', null)])[0].ghWeight).toBe(26.5);
+    expect(tempoMeasurements(ala([row('m-1')], [point('a')]))[0]).not.toHaveProperty('ghWeight');
+  });
+
   it('punkt z własnym dniem pasuje tylko do wiersza z tego dnia', () => {
     expect(uidy(ala([row('m-1', {dateISO:'2025-06-17'})], [point('a', {dateISO:'2025-06-16'})]))).toEqual(['m-1', 'gh-a']);
     expect(uidy(ala([row('m-1', {dateISO:'2025-06-17'})], [point('a', {dateISO:'2025-06-17'})]))).toEqual(['m-1']);
@@ -131,6 +140,13 @@ describe('P-TEMPO-GH-KOPIA • granice reguły w sejfie', () => {
   it('własny wiek kostny wiersza ma pierwszeństwo; punkt, który nie jest kopią, zachowuje swój', () => {
     expect(kostny([row('m-1', {boneAgeYears:10})], [point('a', {boneAge:9.5})])).toEqual([['m-1', 10]]);
     expect(kostny([row('m-1', {height:131.7})], [point('a', {boneAge:9.5})])).toEqual([['m-1', null], ['gh-a', 9.5]]);
+  });
+
+  it('wartość wpisana w wierszu poza zakresem 0–20 lat nie zasłania wieku kostnego punktu; bez punktu zostaje, jak zapisano', () => {
+    // Ten sam odczyt co w Analizie: 95 zamiast 9,5 to pomyłka, a nie wiek kostny.
+    expect(kostny([row('m-1', {boneAgeYears:95})], [point('a', {boneAge:9.5})])).toEqual([['m-1', 9.5]]);
+    expect(kostny([row('m-1', {boneAgeYears:95})], [point('a')])).toEqual([['m-1', 95]]);
+    expect(kostny([row('m-1', {boneAgeYears:95})], [])).toEqual([['m-1', 95]]);
   });
 
   it('niepewne dopasowanie nie przenosi wieku kostnego', () => {
@@ -226,15 +242,13 @@ describe('P-TEMPO-GH-KOPIA • Historia po zapisie w sejfie', () => {
   // Kopia w granicach 0,11 cm i 0,11 kg, ale o innym zapisie wymiarów niż wiersz, ma w Historii inny punkt
   // wykresu niż wiersz. Nie może wrócić jako osobny wpis tylko do odczytu; jej wiek kostny ma ten wiersz.
   it.each([
-    ['wiersz bez masy', {height:131.5, weight:undefined}, {}],
-    ['wzrost różni się o 0,05 cm', {}, {height:131.55}],
-    ['identyczne wymiary', {}, {}],
-    ['punkt z UID wiersza po korekcie wzrostu', {}, {height:131.9, measurementUid:'m-visit-fikc-fikc-2'}],
-  ])('kopia (%s) to w Historii tylko wiersz historii, z tempem i wiekiem kostnym', async (_, wiersz, punkt) => {
+    ['punkt bez masy', {weight:null}],
+    ['wzrost różni się o 0,05 cm', {height:131.55}],
+    ['identyczne wymiary', {}],
+    ['punkt z UID wiersza po korekcie wzrostu', {height:131.9, measurementUid:'m-visit-fikc-fikc-2'}],
+  ])('kopia (%s) to w Historii tylko wiersz historii, z tempem i wiekiem kostnym', async (_, punkt) => {
     const d = await urzadzenie({krypto:false});
     const rows = kopie(p => ({uid:'m-visit-fikc-' + p.id}));
-    Object.assign(rows[1], wiersz);
-    if (wiersz.weight === undefined && 'weight' in wiersz) delete rows[1].weight;
     const points = GH.map(p => p.id === 'fikc-2' ? {...p, boneAge:8, ...punkt} : p);
     const {patientId} = await d.v.savePatient(ala(rows, points), {dedup:false});
     d.win.VildaGrowthMode = mode('pro');
@@ -252,6 +266,34 @@ describe('P-TEMPO-GH-KOPIA • Historia po zapisie w sejfie', () => {
     // Zapis w sejfie nie zyskał wieku kostnego w wierszu historii.
     const head = (await d.v.getPatient(patientId)).snapshots[0].payload;
     expect(head.advanced.data.measurements.every(r => r.boneAgeYears == null)).toBe(true);
+  });
+
+  // Wymiar zapisany tylko w punkcie GH (np. masa, gdy wiersz ma sam wzrost) nie może zniknąć z Historii i wykresów masy i BMI.
+  // Do tempa oba zapisy nadal liczą się raz, a wiek kostny punktu widać przy wierszu.
+  it.each([
+    ['masa, dawny punkt', {height:131.5}, {}, [131.5, null]],
+    ['masa, punkt z UID wiersza', {height:131.5}, {measurementUid:'m-2'}, [131.5, null]],
+    ['wzrost, punkt z UID wiersza', {weight:26.5}, {measurementUid:'m-2'}, [null, 26.5]],
+  ])('wymiar, który ma tylko punkt GH (%s), zostaje w Historii jako osobny wpis; tempo liczy jeden pomiar', async (_, wymiar, punkt, [h, w]) => {
+    const rows = kopie(p => ({uid:'m-' + p.id.slice(-1)}));
+    rows[1] = {uid:'m-2', ageMonths:126, ...wymiar};
+    const d = await urzadzenie({krypto:false});
+    const {patientId} = await d.v.savePatient(ala(rows, GH.map(p => p.id === 'fikc-2' ? {...p, boneAge:9.5, ...punkt} : p)), {dedup:false});
+    d.win.VildaGrowthMode = mode('pro');
+    loadBrowserScript('vilda_tempo_wzrastania.js', d.win);
+    const events = await d.v.listPatientTimelineEvents(patientId);
+    const wpisy = events.filter(e => e.type === 'measurement' && e.ageMonths === 126);
+    expect(wpisy.map(e => [e.rowRef ? 'wiersz' : 'punkt', e.height, e.weight, e.boneAgeYears]).sort()).toEqual([
+      ['punkt', 131.5, 26.5, 9.5], ['wiersz', h, w, 9.5]]);
+    // Wykresy masy i BMI w Karcie dostają pełny pomiar, tak jak przed tą regułą.
+    expect(events.clinicalMeasurements.filter(e => e.ageMonths === 126 && e.height === 131.5 && e.weight === 26.5)).toHaveLength(1);
+    const head = (await d.v.getPatient(patientId)).snapshots[0].payload, do126 = d.win.VildaGrowthHistory.tempoMeasurements(head).filter(p => p.ageMonths === 126);
+    expect(do126).toHaveLength(1);
+    expect(do126[0]).toMatchObject({uid:'m-2', height:h, weight:w, boneAgeYears:9.5});
+    // Tempo przy wierszu ze wzrostem i w Karcie; wpis punktu nie liczy drugiego odcinka z tego samego miesiąca.
+    if (h) expect(wpisy.find(e => e.rowRef).growthVelocity).toBeCloseTo(7, 1);
+    expect(wpisy.find(e => !e.rowRef).growthVelocity ?? null).toBeNull();
+    expect(head.advanced.data.measurements[1]).toEqual({uid:'m-2', ageMonths:126, ...wymiar});
   });
 
   it.each([['jak zapisano', p => p], ['odwrócona', p => [...p].reverse()]])(
@@ -291,6 +333,20 @@ describe('P-TEMPO-GH-KOPIA • Historia po zapisie w sejfie', () => {
     expect(await historia([DWA[0], {...DWA[1], boneAgeYears:9.5}], [])).toEqual({wpisy:{'m-1':10, 'm-2':9.5}, kropka:[10]});
   });
 
+  // Kalkulator Free ma własną listę pomiarów. Wiek kostny z listy PRO nie może do niej przejść ani odwrotnie.
+  it('Historia Free bez punktów GH i z nimi: wiersz nie przejmuje wieku kostnego z drugiej listy', async () => {
+    for (const points of [[], [{...GH[1], boneAge:8}]]) {
+      const d = await urzadzenie({krypto:false});
+      const payload = ala([{uid:'m-1', ageMonths:126, height:131.5, weight:26.5}], points);
+      payload.growthBasic = {data:{measurements:[{uid:'m-1', ageMonths:126, height:132.5, weight:26.5, boneAgeYears:9}]}};
+      const {patientId} = await d.v.savePatient(payload, {dedup:false});
+      d.win.VildaGrowthMode = mode('free');
+      loadBrowserScript('vilda_tempo_wzrastania.js', d.win);
+      const w126 = (await d.v.listPatientTimelineEvents(patientId)).filter(e => e.type === 'measurement' && e.ageMonths === 126);
+      expect(w126.map(e => [e.height, e.boneAgeYears ?? null]).sort()).toEqual([[131.5, points.length ? 8 : null], [132.5, 9]]);
+    }
+  });
+
   // Uszkodzony zapis: dwa wiersze z jednym UID. Sejf nie wie, którego dotyczy punkt; Historia pokazuje jak przed tą zmianą.
   it('dwa wiersze z jednym UID: Historia nie zależy od kolejności wierszy', async () => {
     const dwa = [{uid:'m-1', ageMonths:126, height:131.5, weight:26.5}, {uid:'m-1', ageMonths:126, height:131.5, weight:26.6}];
@@ -306,6 +362,42 @@ describe('P-TEMPO-GH-KOPIA • Historia po zapisie w sejfie', () => {
     const wynik = await lista(dwa);
     expect(wynik.wpisy).toEqual([['m-1', 26.5, 9.5], ['m-1', 26.6, null]]);
     expect(await lista([...dwa].reverse())).toEqual(wynik);
+  });
+
+  it('usunięty wiersz pod tym samym UID: wiek kostny zostaje przy punkcie GH w jego miesiącu, w każdej kolejności wierszy', async () => {
+    const dwa = [{uid:'m-1', ageMonths:127, height:131.5, weight:26.5}, {uid:'m-1', ageMonths:126, height:131.5, weight:26.5, deletedAtISO:'2026-06-01T10:00:00.000Z'}];
+    for (const rows of [dwa, [...dwa].reverse()]) {
+      const d = await urzadzenie({krypto:false});
+      const {patientId} = await d.v.savePatient(ala(rows, [{...GH[1], measurementUid:'m-1', boneAge:9.5}]), {dedup:false});
+      d.win.VildaGrowthMode = mode('pro');
+      loadBrowserScript('vilda_tempo_wzrastania.js', d.win);
+      const events = await d.v.listPatientTimelineEvents(patientId);
+      for (const lista of [events.filter(e => e.type === 'measurement'), events.clinicalMeasurements])
+        expect(lista.map(e => [e.ageMonths, e.boneAgeYears ?? null])).toEqual([[138, null], [127, null], [126, 9.5]]);
+    }
+  });
+
+  // Wpis o leczeniu powstaje z punktu GH i stoi w Historii przy pomiarze z tego samego miesiąca. Po korekcie miesiąca
+  // wiersza zostawał przy starym miesiącu jako „Brak zapisanego pomiaru”, choć pomiar był o miesiąc dalej.
+  it('wpis o leczeniu stoi przy wierszu, do którego należy punkt, także po korekcie miesiąca wiersza', async () => {
+    const d = await urzadzenie({krypto:false});
+    const points = [{...GH[0], dose:0.7}, {...GH[1], dose:0.75, measurementUid:'m-2'}, {...GH[2], dose:0.8, height:134.85}];
+    const {patientId} = await d.v.savePatient(ala(kopie(p => ({uid:'m-' + p.id.slice(-1)})), points), {dedup:false});
+    d.win.VildaGrowthMode = mode('pro');
+    loadBrowserScript('vilda_tempo_wzrastania.js', d.win);
+    const stan = async () => {
+      const events = await d.v.listPatientTimelineEvents(patientId);
+      const wiersze = new Set(events.filter(e => e.type === 'measurement').map(e => e.ageMonths));
+      return {events, wpisy:events.filter(e => e._ghFromPoint).map(e => [e.ghPointId, e.linkedAgeMonths, wiersze.has(e.linkedAgeMonths), e._ghPointAgeMonths])};
+    };
+    const przed = await stan();
+    expect(przed.wpisy).toEqual([['fikc-1', 120, true, undefined], ['fikc-2', 126, true, undefined], ['fikc-3', 132, true, undefined]]);
+    await d.v.updateMeasurementRow(patientId, przed.events.find(e => e.uid === 'm-2').rowRef, {ageMonths:127, height:131.5, weight:26.5, dateISO:null});
+    // Miesiąc punktu zostaje obok, żeby Historia nadal chowała starsze wpisy tej samej dawki.
+    expect((await stan()).wpisy).toEqual([['fikc-1', 120, true, undefined], ['fikc-2', 127, true, 126], ['fikc-3', 132, true, undefined]]);
+    // Bez wiersza punkt jest jedynym zapisem pomiaru i wpis wraca do swojego miesiąca.
+    await d.v.deleteMeasurementRow(patientId, (await stan()).events.find(e => e.uid === 'm-2').rowRef);
+    expect((await stan()).wpisy).toEqual(przed.wpisy);
   });
 
   it('punkt GH bez wieku kostnego nie pokazuje w Historii wieku kostnego innego pomiaru', async () => {

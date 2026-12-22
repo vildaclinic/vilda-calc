@@ -3,9 +3,11 @@
   // P-TEMPO-GH-KOPIA: a treatment point without its own UID yields to one
   // manual row of the same full month and measurements, as in both GH bridges.
   // A point with its own day still needs a row of that day. The bone age of a
-  // point a manual row represents belongs to that row. `copied`, when given,
-  // receives the chart keys of those points, so Historia does not show them
-  // again as a separate reading.
+  // point a manual row represents belongs to that row. `copied`, a Map when
+  // given, receives each of those points with its row and, when the point adds no
+  // dimension to it, its own chart key: Historia does not show such a point again.
+  // It keeps the note of every one with the row, and the visit comparison knows
+  // the row is also a treatment record.
   function tempoMeasurements(payload, copied) {
     if (!record(payload) || payload.growthHistoryReviewRequired || payload._visitTrashGroup ||
         payload._visitPatientIdentityOnly || payload._visitCorrection?.alternatives?.length ||
@@ -75,20 +77,32 @@
     for (const row of gh) add(row,true);
     // One measurement, one bone age. The row's own value stays; without it the row
     // takes the value of its treatment point, unless its points disagree. The value
-    // is read as in vilda_bone_age.js: a number or its text, at most 20 years.
+    // is read as in vilda_bone_age.js: a number or its text, at most 20 years. A
+    // height or weight only the treatment point has does not enter the row; the visit
+    // comparison reads it from `ghHeight` and `ghWeight`.
     const years = value => {
       const number = value == null || String(value).trim() === '' ? NaN : Number(String(value).replace(',', '.'));
       return number > 0 && number <= 20 ? number : null;
     };
     for (const point of new Set(represented.values())) {
-      if (point.boneAgeYears != null) continue;
-      const bones = new Set([...represented].filter(([,m]) => m === point).map(([p]) => years(p.boneAge)).filter(Boolean));
-      if (bones.size === 1) [point.boneAgeYears] = bones;
+      const only = read => {
+        const found = new Set([...represented].filter(([,m]) => m === point).map(([p]) => read(p)).filter(Boolean));
+        return found.size === 1 ? [...found][0] : null;
+      };
+      const bone = years(point.boneAgeYears) == null ? only(p => years(p.boneAge)) : null;
+      if (bone != null) point.boneAgeYears = bone;
+      const ghHeight = point.height == null ? only(p => size(p.height)) : null;
+      const ghWeight = point.weight == null ? only(p => size(p.weight)) : null;
+      if (ghHeight != null) point.ghHeight = ghHeight;
+      if (ghWeight != null) point.ghWeight = ghWeight;
     }
     // The same key as the chart point of a treatment record in Historia.
     const num = value => Number.isFinite(value) ? value : null;
     const fixed = value => value == null ? '_' : value.toFixed(2);
-    if (copied instanceof Set) for (const p of represented.keys())
-      copied.add(Bag(num(p.ageYears),num(p.ageMonths)) + '|' + fixed(size(p.height)) + '|' + fixed(size(p.weight)));
+    if (copied instanceof Map) for (const [p,row] of represented) {
+      const height = size(p.height), weight = size(p.weight);
+      const adds = height != null && row.height == null || weight != null && row.weight == null;
+      copied.set(p,{row, key:adds ? null : Bag(num(p.ageYears),num(p.ageMonths)) + '|' + fixed(height) + '|' + fixed(weight)});
+    }
     return result;
   }

@@ -211,15 +211,15 @@ function sprawdzAnalize1(a, uid) {
   expect(a.tempoPodsumowania).toContain('Tempo wzrastania: 6,5 cm/rok');
   // W każdym miesiącu jeden wiersz Analizy, bez wiersza punktu GH.
   expect(a.wiersze).toEqual(GH.map(p => [ageM(p), String(p.height), null, uid(p)]));
-  // Porównanie wizyt PRO: najwyżej jeden pomiar na miesiąc wieku, bez punktu GH (gh-…).
-  const wiek = a.porownanie.map(r => r[0]);
-  expect(new Set(wiek).size).toBe(wiek.length);
-  expect(a.porownanie.some(r => /^gh-/.test(r[1] ?? ''))).toBe(false);
+  // Porównanie wizyt PRO: jeden pomiar na miesiąc wieku.
+  expect(a.porownanie.map(r => r[0])).toEqual([132, 126, 120]);
   expect(a.opcjePorownania).toHaveLength(a.porownanie.length);
 }
 // Kopie z UID m-visit-… (kopie archiwalnych wizyt) model porównania pomija, gdy nie ma takiej wizyty
-// (vilda_home_visit_comparison_model.js: „An archived visit copy cannot resurrect a removed visit”).
-const POROWNANIE_UID = [];
+// (vilda_home_visit_comparison_model.js: „An archived visit copy cannot resurrect a removed visit”). Punkt leczenia
+// jest osobnym zapisem tego pomiaru, więc porównanie proponuje go pod identyfikatorem punktu, jak przed tą regułą.
+const POROWNANIE_UID = [[132, 'gh-fikc-3', 'history', 134.8, null], [126, 'gh-fikc-2', 'history', 131.5, null],
+  [120, 'gh-fikc-1', 'history', 128, null]];
 const POROWNANIE_BEZ_UID = [[132, null, 'history', 134.8, null], [126, null, 'history', 131.5, null], [120, null, 'history', 128, null]];
 
 const PRZYPADEK1 = [

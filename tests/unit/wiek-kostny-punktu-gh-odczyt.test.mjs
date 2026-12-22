@@ -144,6 +144,36 @@ describe('wiek kostny punktu GH w wierszu historii • odczyt bez zmiany zapisu'
     }
   });
 
+  // Masę zna tylko punkt GH, więc obok wiersza historii stoi jego własny wiersz. To jeden pomiar: dwa wpisy z jednego
+  // miesiąca odebrałyby Analizie tempo, a wykres i ocena masy potrzebują masy przy tym wzroście.
+  it('masa zapisana tylko w punkcie: obliczenia dostają jeden pełny pomiar, a zapis oba wiersze bez zmian', () => {
+    const LUSTRO = { 'data-gh-id': 'fikc-2', 'data-gh-sync': 'true' };
+    for (const [attrs, extra] of [[{ 'data-measurement-uid': 'm-1' }, {}], [{ 'data-measurement-uid': 'm-1' }, { measurementUid: 'm-1' }], [{}, {}]]) {
+      const wiersze = () => [wiersz(['10', '6', '131.5', ''], attrs), wiersz([...POMIAR, '9.5'], { ...LUSTRO, ...(extra.measurementUid && attrs) }), wiersz(['11', '0', '134.8', '28'])];
+      for (const kolejnosc of [(l) => l, (l) => [...l].reverse()]) {
+        const { zbierz, czytaj } = uklad(kolejnosc(wiersze()), [punkt(extra)]);
+        const zebrane = zbierz(false), bez = uklad(kolejnosc(wiersze()), []).zbierz(false);
+        expect(JSON.stringify(zebrane)).toBe(JSON.stringify(bez));
+        expect(zebrane).toHaveLength(3);
+        const odczyt = czytaj(zebrane);
+        expect(odczyt).toHaveLength(2);
+        const pomiar = odczyt.find((r) => r.ageMonths === 126);
+        expect(pomiar).toMatchObject({ height: 131.5, weight: 26.5, boneAgeYears: 9.5 });
+        expect(pomiar.ghId ?? null).toBeNull();
+        expect(JSON.stringify(zebrane)).toBe(JSON.stringify(bez));
+      }
+    }
+  });
+
+  it('masa wpisana w wierszu ma pierwszeństwo, a różne masy dwóch punktów nie dają żadnej', () => {
+    const M1 = { 'data-measurement-uid': 'm-1' }, zUid = (id, weight) => punkt({ id, measurementUid: 'm-1', weight });
+    const masa = (wartosci, punkty) => { const { zbierz, czytaj } = uklad([wiersz(wartosci, M1)], punkty); return czytaj(zbierz(false))[0].weight; };
+    expect(masa(['10', '6', '131.5', '30'], [zUid('a', 26.5)])).toBe(30);
+    expect(masa(['10', '6', '131.5', ''], [zUid('a', 26.5), zUid('b', null)])).toBe(26.5);
+    expect(masa(['10', '6', '131.5', ''], [zUid('a', 26.5), zUid('b', 27)])).toBeNull();
+    expect(masa(['10', '6', '131.5', ''], [])).toBeNull();
+  });
+
   it('kopia JSON (zapis wizyty, sesja, chmura) nie niesie wieku kostnego punktu', () => {
     const { zbierz, czytaj } = uklad([wiersz(POMIAR)]);
     const kopia = JSON.parse(JSON.stringify(zbierz(false)));

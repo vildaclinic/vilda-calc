@@ -3373,12 +3373,12 @@ ${perKgFormatted} mg/kg/d`;
         shown = pts.filter((pt) => !isTherapyPointCurrentMeasurement(pt, current)),
         growth = window.VildaAdvancedGrowth,
         // P-TEMPO-GH-KOPIA: ta sama reguła co w mostku Gabinetu — punkt, który jest kopią
-        // ręcznego wiersza historii, nie dostaje własnego wiersza.
+        // ręcznego wiersza historii, nie dostaje własnego wiersza (chyba że ma masę, której wiersz nie ma).
         copies = growth && typeof growth.ghTherapyCopies === 'function'
           ? growth.ghTherapyCopies(shown, advContainer.querySelectorAll('.measure-row'), { getUserBasics: () => current })
           : new Map();
       shown.forEach((pt) => {
-        if (copies.has(pt)) {
+        if (copies.has(pt) && growth.ghCopyHidden(pt, copies.get(pt))) {
           return;
         }
         /* P-SPOZYCIE-PETLA (P4): wiersz punktu bez przeliczenia - syncTherapyToAdvancedGrowth() na koncu przelicza karte raz. Dotad kazdy punkt dawal pelne calculateGrowthAdvanced w panelu DocPro (tez w tle powloki). */
