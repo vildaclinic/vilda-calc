@@ -152,4 +152,39 @@ test.describe('monitor DocPro na dzienniku leczenia', () => {
     ]);
     expect(await punkty(page)).toEqual([['start', '2026-04-14', 80, 'gabinet']]);
   });
+
+  // P-OTYLOSC-PORZADEK: wizyta wpisana w monitorze nie znika z formularza, gdy zapisu nie przyjął sejf — zostaje na
+  // liście i trafia do dziennika razem z następną zmianą (dotąd następny udany zapis usuwał ją bez śladu).
+  test('DZM-3: nieudany zapis w dzienniku zostaje na liście i zapisuje się przy następnej zmianie', async ({ page }) => {
+    test.setTimeout(150_000);
+    page.on('dialog', (d) => d.accept());
+    await docpro(page);
+    const pid = await pacjentka(page);
+    await wczytaj(page, pid);
+    await expect.poll(() => punkty(page)).toHaveLength(2);
+    const kontynuacja = async (data, masa, wzrost) => {
+      for (const [id, v] of Object.entries({ obesityAge: '13', obesityAgeMonths: '6', obesityWeight: masa, obesityHeight: wzrost, obesityDose: '2,4 mg / tydz.', obesityDate: data })) await page.locator(`#${id}`).fill(v);
+      const lek = await page.locator('#obesityMonDrug option', { hasText: 'Wegovy' }).first().getAttribute('value');
+      await page.locator('#obesityMonDrug').selectOption(lek);
+      await przycisk(page, 'Kontynuacja leczenia').click();
+    };
+    await page.evaluate(() => {
+      const V = window.VildaVault;
+      window.prawdziwyZapis = V.savePatientNoteOnce;
+      V.savePatientNoteOnce = () => Promise.reject(new Error('Fikcyjny brak miejsca.'));
+    });
+    await kontynuacja('2026-11-10', '74,6', '163,2');
+    await expect(komunikat(page)).toHaveText('Nie zapisano w dzienniku leczenia: Fikcyjny brak miejsca. Zmiana jest na razie tylko na tej liście — nie wpisuj jej drugi raz. Aplikacja ponawia zapis sama. Nie zamykaj strony i nie otwieraj innego pacjenta ani innej wizyty, dopóki nie zobaczysz tu, że zmiana jest zapisana.');
+    await expect(page.locator('#obesityTherapyTableWrap tr', { hasText: '10.11.2026' })).toContainText('74,6');
+    expect(await notatkiDziennika(page, pid)).toEqual([]);
+
+    await page.evaluate(() => { window.VildaVault.savePatientNoteOnce = window.prawdziwyZapis; });
+    await kontynuacja('2026-11-17', '74,3', '163,4');
+    await expect(komunikat(page)).toContainText('Zapisano w dzienniku leczenia');
+    expect((await punkty(page)).map((p) => p.slice(1, 3))).toEqual([['2026-04-14', 80], ['2026-10-13', 75.2], ['2026-11-10', 74.6], ['2026-11-17', 74.3]]);
+    await expect.poll(() => notatkiDziennika(page, pid)).toEqual([
+      'Leczenie otyłości — Kontynuacja 10.11.2026', 'Leczenie otyłości — Kontynuacja 13.10.2026',
+      'Leczenie otyłości — Kontynuacja 17.11.2026', 'Leczenie otyłości — Włączenie 14.04.2026',
+    ]);
+  });
 });

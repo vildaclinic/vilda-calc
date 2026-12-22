@@ -111,15 +111,18 @@ test('real journal closed conflict dialog cannot be reactivated through a retain
  await page.locator('.vdo-x').click();await button.evaluate(n=>n.dispatchEvent(new Event('click',{bubbles:true})));
  expect((await summary(page)).writes).toEqual([]);
 });
-test('real journal edit migration already submitted completes A batch without starting correction after owner expiry',async({page})=>{
+// P-OTYLOSC-PORZADEK (reguła 6): przeniesienie dawnych punktów i poprawka to jeden plan, więc zapis rozpoczęty dla A kończy się
+// w całości, jak przy „+ Kontynuacja”. Dotąd po zmianie pacjenta zostawało samo przeniesienie, a poprawka przepadała bez słowa.
+test('real journal edit already submitted completes its whole A batch, correction included, without callbacks after owner expiry',async({page})=>{
  await setup(page,{pending:true});await page.getByRole('button',{name:/Popraw wpis z 13.10.2026/}).click();
  await page.locator('#vdoW').fill('74.9');
  await page.evaluate(()=>{probe.form=document.querySelector('.vdo-dialog form');});await submit(page);
  await page.waitForFunction(()=>probe.writes.length===1);
  await page.evaluate(()=>{probe.current=false;probe.release();});
- await page.waitForFunction(()=>probe.writes.length===2);await page.waitForTimeout(80);
- const s=await summary(page);expect(s.changes).toBe(0);expect(s.reads).toBe(0);expect(s.writes).toHaveLength(2);
+ await page.waitForFunction(()=>probe.notes.length===3);await page.waitForTimeout(80);
+ const s=await summary(page);expect(s.changes).toBe(0);expect(s.reads).toBe(0);expect(s.writes).toHaveLength(3);
  expect(s.writes.every(n=>n.patientId==='fictional-A')).toBe(true);
+ expect(await page.evaluate(()=>VildaDziennikOtylosci.zloz(probe.notes,probe.points).wpisy.map(x=>[x.stan,x.punkt.weight,x.wersje.length]))).toEqual([['ok',80,1],['ok',74.9,2]]);
 });
 
 const NATIVE='.vhome-native-patient-card';

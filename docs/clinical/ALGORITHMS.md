@@ -47080,7 +47080,8 @@ którym miał chronić — utrata nowego pola na starszym urządzeniu — przy t
 **Wersje, konflikt, usunięcie (`VildaDziennikOtylosci`).** Wpis ma stały `entryId` (id pierwszej wersji); każda wersja
 wskazuje wersje, które zastępuje (`parents`). Bieżąca wersja = jedyny liść. Dwa liście = **konflikt** (ten sam wpis
 poprawiony równolegle na dwóch urządzeniach albo w dwóch kartach): żadna wersja nie znika, Karta pokazuje obie z
-zaznaczonymi różnicami, wybór lekarza to nowa wersja zastępująca oba liście (odrzucona zostaje w historii wpisu).
+zaznaczonymi różnicami, wybór lekarza to nowa wersja zastępująca oba liście (odrzucona zostaje w danych pacjenta).
+*(Zmienione 2026-12-22, P-OTYLOSC-PORZADEK, reguła 3: dwie jednakowe poprawki i dwa usunięcia nie są konfliktem.)*
 Usunięcie = wersja `retracted`; „Cofnij” = nowa wersja z treścią sprzed usunięcia. Dwa nowe wpisy z dwóch urządzeń mają
 różne `entryId` — nigdy się nie nadpiszą; możliwy duplikat (ta sama data, masa ±0,05 kg) ostrzega przed zapisem.
 
@@ -47088,7 +47089,8 @@ różne `entryId` — nigdy się nie nadpiszą; możliwy duplikat (ta sama data,
 przenoszą się do dziennika przy pierwszym zapisie wpisu tego pacjenta (z Karty albo z monitora). Przeniesiona wersja ma
 identyfikator `otylm-<skrót pacjenta>-<id punktu>` i treść bez chwili i urządzenia — dwa urządzenia przenoszące ten sam
 punkt zapisują tę samą notatkę (bez duplikatów). Punkt migawki z wpisem (po `legacyPointId` albo po id równym `entryId` —
-monitor zapisuje w migawce lustro dziennika) nie wraca drugi raz; usunięty po przeniesieniu też nie.
+monitor zapisuje w migawce lustro dziennika) nie wraca drugi raz; usunięty po przeniesieniu też nie. *(Zmienione 2026-12-22,
+P-OTYLOSC-PORZADEK, reguła 1: lustro wpisu dziennika nigdy się nie przenosi, także gdy notatek na urządzeniu nie ma.)*
 
 **Projekcja.** Dziennik daje listę punktów w formacie monitora (`obesityTherapyPoints`) z `weightSource`/`heightSource`
 i `dziennik.konflikt`; przy konflikcie projekcja bierze najnowszą nieusuniętą wersję, oznaczoną konfliktem. Z projekcji
@@ -47108,7 +47110,8 @@ i pełnych miesięcy między datami. Bez aktywnego cyklu przycisk ma `aria-disab
 
 **Werdykt przy konflikcie (decyzja nr 2).** Konflikt wpisu ocenianego cyklu w oknie oceny wg ChPL (od daty okna z
 `punktOceny`; bez okna albo bez dat — każdy konflikt cyklu) wstrzymuje werdykt: „Ocena wstrzymana — dwie wersje wpisu z
-10.11.2026”, z masami obu wersji i wskazaniem „Wybierz wersję”. Konflikt przed oknem nie zmienia oceny.
+10.11.2026”, z masami obu wersji i wskazaniem „Wybierz wersję”. Konflikt przed oknem nie zmienia oceny. *(Zmienione
+2026-12-22, P-OTYLOSC-PORZADEK: poza oknem też wstrzymuje, gdy wybór innej wersji zmieniłby ocenę.)*
 
 **Monitor DocPro.** U wczytanego, zapisanego pacjenta lista monitora to projekcja dziennika (z masą od pacjenta oznaczoną
 „(pacjent)”), a dodanie, poprawka i usunięcie punktu zapisują od razu wersję wpisu (źródło „gabinet”, przy poprawce —
@@ -47116,6 +47119,7 @@ i pełnych miesięcy między datami. Bez aktywnego cyklu przycisk ma `aria-disab
 dotąd. Pacjent ramki to wyłącznie `window._vildaCurrentPatientId` zgodny z identyfikatorem karty w `sessionStorage` —
 nieaktualna ramka DocPro w tle nie czyta ani nie zapisuje dziennika innego pacjenta. Bez zapisanego pacjenta (nowy
 pacjent), bez odblokowanego sejfu albo bez modułu — monitor działa jak dotąd (punkty tylko w formularzu wizyty).
+*(Uzupełnione 2026-12-22, P-OTYLOSC-PORZADEK, reguła 7: nieudany zapis nie znika z formularza i jest ponawiany.)*
 
 **Notatki, wyszukiwarka, Historia (decyzja nr 3).** Notatki: wersje wpisów nie stoją na liście; jedna linia
 „Wpisy leczenia otyłości (N) — Leczenie →” prowadzi do sekcji. Wyszukiwarka pomija kategorię `leczenie-otylosci`.
@@ -47154,7 +47158,8 @@ zmian. Dorosły: ocena z masy (Saxenda, Mysimba) albo kliniczna — z ostatniego
   Od P-POSTEPY-DZIENNIK (niżej) „Postępy” liczą z dziennika, a listy pacjentów są z nim zgodne.
 - Starsze urządzenie (sprzed tej wersji) pokazuje wersje wpisów jako zwykłe notatki i nie widzi ich w monitorze; ręczna
   edycja takiej notatki na starszym urządzeniu (zmiana treści) czyni ją nieczytelną dla dziennika — dziennik pomija ją
-  i zostawia w Notatkach.
+  i zostawia w Notatkach. *(Sprostowanie 2026-12-22: zostaje w sejfie, ale w Notatkach jej nie widać — lista pomija całą
+  kategorię dziennika.)*
 - Konflikt rozstrzyga się w Karcie; monitor DocPro przy próbie poprawki wpisu w konflikcie odsyła do Karty.
 
 **Testy.** Dane wyłącznie fikcyjne.
@@ -47169,6 +47174,281 @@ zmian. Dorosły: ocena z masy (Saxenda, Mysimba) albo kliniczna — z ostatniego
 
 **Wdrożenie.** Od razu przy wydaniu. **Cofnięcie** = rewert PR: notatki dziennika zostają w sejfie jako zwykłe notatki
 kategorii `leczenie-otylosci` (widoczne w Notatkach), punkty w migawce — jak przed zmianą.
+
+## Leczenie otyłości — dziennik porządkuje się sam: lustra, powtórki, dwie wersje (P-OTYLOSC-PORZADEK, SW 1.1.851, `vilda_cykle_leczenia.js` 19, `vilda_auth_ui.js` 629, `vilda_auth_ui.css` 106, `obesity_therapy_monitor.js` 36, `vilda_postepy_doroslego.js` 9, 2026-12-22)
+
+**Decyzja właściciela (2026-12-22).** Zamiast raportu stanu danych: „tak, zrób to
+automatycznie, bez raportu” — bez pytań do użytkownika, z wyjątkiem prawdziwych konfliktów pokazanych w Karcie. To pierwszy
+z trzech PR-ów etapu 1 planu `docs/OTYLOSC_DO_KARTY_PLAN.md` (usterka U1 oraz część U5 i U6; zmiana DO14 a–c). Przypadki
+PO-1…PO-10 niżej i makietę ekranów (plansze K1–K5) **właściciel przyjął 2026-12-22, także klinicznie: „Przyjmuję całość”**.
+Akceptacja dotyczy tych przypadków i ekranów; nie jest walidacją kliniczną algorytmu.
+
+**Źródła i zakres.** Bez nowego źródła medycznego. Progi, okna i kryteria oceny wg ChPL (P-CHPL), wzór BMI, jednostki (kg,
+cm, tygodnie), zaokrąglenia i reguły cykli R1–R9 (P-OTYLOSC-CYKLE) — bez zmian. Zmienia się to, **które wpisy** wchodzą do
+tych obliczeń. Populacja: każdy pacjent z dziennikiem leczenia otyłości (dzieci i dorośli). U pacjenta bez powtórek, bez dwóch
+wersji wpisu i bez wersji znanej tylko z zapisu wizyty wynik jest identyczny jak dotąd.
+
+**Stan przed zmianą.** Zapis wizyty niesie listę punktów, która jest odbiciem dziennika („lustro”). Gdy dotarł na drugie
+urządzenie przed notatkami dziennika, aplikacja brała jego punkty za dawne punkty i przy pierwszym zapisie przenosiła je
+do dziennika drugi raz, ze źródłem „gabinet” i bez komentarza. Powstawały powtórki: dwa Włączenia w cyklu, a po poprawce
+wpisu — druga masa z tego samego dnia. Ocena liczyła się wtedy ze starej masy, choć lekarz ją poprawił (PO-2, PO-3).
+Osobno: usunięcie notatki najnowszej wersji po cichu cofało wpis do starszej treści (U5), a dwa niezależne usunięcia tego
+samego wpisu wracały do leczenia jako konflikt.
+
+**Wpływ kliniczny.** U pacjenta z powtórkami albo z dwiema wersjami wpisu ocena wg ChPL może się po aktualizacji zmienić sama,
+w obie strony: z „wystarczająca” na „niewystarczająca” (PO-2) i odwrotnie (PO-3) — bo liczy się masa, którą lekarz zapisał
+ostatnio. Dochodzi też nowe wstrzymanie oceny: gdy zapis wizyty zna inną wersję wpisu niż notatki na urządzeniu (PO-6, PO-10)
+i gdy dwie wersje poza oknem oceny zmieniają jej wynik (PO-5). Odwrotnie: ocena dotąd wstrzymana z powodu powtórek, dwóch
+jednakowych poprawek albo dwóch usunięć tego samego wpisu pojawi się po aktualizacji sama, bez kliknięcia (PO-1, PO-4, PO-7,
+PO-8), a wpis usunięty na obu urządzeniach zniknie z leczenia i z oceny (PO-7).
+
+**Reguły (przy każdym odczycie, `VildaDziennikOtylosci.zloz`; żadna notatka nie jest zmieniana ani usuwana).**
+
+1. *Lustro* — punkt listy z `dziennik.entryId` albo z identyfikatorem `otyl-…`/`otylm-…`. Nie jest dawnym punktem i nigdy
+   się nie przenosi. Są notatki wpisu — decydują tylko one. Nie ma ich — lustro działa jak zwykły wpis, a poprawka
+   i usunięcie zapisują następną wersję tego samego wpisu, z poprzednią treścią z listy w treści notatki.
+2. *Powtórka* — wpis `otylm-<skrót>-<id>`, którego punkt źródłowy (`legacyPointId` albo końcówka identyfikatora) jest
+   innym wpisem dziennika, albo drugi raz przeniesiony ten sam dawny punkt (inny skrót karty po „Scal pacjentów”).
+   Łączy wyłącznie wspólne pochodzenie, nigdy podobna wartość (instrukcja EDM § 2 pkt 38):
+   - ten sam dzień i rodzaj — jeden wpis. Niezmieniona powtórka ustępuje wpisowi; poprawiona tylko powtórka jest następną
+     wersją wpisu; obie zmienione tak samo — jedna treść; obie zmienione różnie — „Wybierz wersję”. Niezmieniona powtórka nie
+     ustępuje, gdy lekarz zdecydował o samym wpisie, a ona stała obok w osobnym wierszu (np. „Przywróć” usuniętego wpisu przy
+     widocznej powtórce) — wtedy też „Wybierz wersję”, żeby widoczny pomiar nie znikał bez pytania;
+   - źródło masy i komentarz, których przeniesienie nie niosło, biorą się z wpisu. Gdy przy powtórce dopisano inny komentarz,
+     niż ma wpis, lekarz go tam nie widział — „Wybierz wersję”;
+   - poprawka albo usunięcie zapisane w nowej wersji przy samej powtórce, zanim dotarł wpis, dotyczy też wpisu — po synchronizacji
+     jest jeden wiersz, także z nową datą lub rodzajem. Gdy jedną ze stron usunięto decyzją, która objęła obie, a drugą w tym
+     czasie poprawiono gdzie indziej — „Wybierz wersję”, tak samo jak przy wpisie bez powtórki;
+   - poza tym inny dzień lub rodzaj oraz usunięty wpis przy żywej powtórce — dwa wpisy, jak dotąd. Raz rozdzielone zostają dwoma
+     wierszami także wtedy, gdy jeden wróci na dzień i rodzaj drugiego: lekarz widział je osobno, więc poprawka jednego nie może
+     schować drugiego. Gdy mają znów ten sam pomiar i leczenie, są jednym wpisem — także po następnej poprawce któregoś z nich, bo
+     lekarz poprawiał wtedy jeden z dwóch jednakowych wierszy (jak w PO-2). Dzień albo rodzaj poprawiony we wpisie, zanim powstała
+     z niego powtórka, i oba wiersze przeniesione na ten sam nowy dzień albo rodzaj niczego nie rozdzielają (`osobneWizyty`);
+   - wersja powtórki, którą lekarz już zastąpił albo usunął, nie wraca przy następnej decyzji: ani we wpisie, ani w osobnym
+     wierszu powtórki, ani po „Cofnij”;
+   - osobny pomiar zostaje osobny także po usunięciu: „Cofnij” i „Przywróć” oddają dokładnie to, co usunięto. Gdy obok jest
+     już widoczny wpis z tego dnia z inną masą, przywrócona powtórka daje „Wybierz wersję”;
+   - ten sam dawny punkt dwa razy na liście („Scal pacjentów”): bez zmian liczy się raz, z inną treścią jest osobnym wpisem
+     i oba pomiary trafiają do dziennika. Gdy obie karty miały już dziennik, obie treści są wersjami jednego wpisu — „Wybierz
+     wersję”, bez drugiego Włączenia.
+3. *Konflikt* — więcej niż jedna bieżąca wersja **o różnej treści** (data, wiek, rodzaj, masa, wzrost, lek, dawka, źródła,
+   komentarz) albo poprawka wobec usunięcia. Dwie identyczne poprawki i dwa usunięcia nie są konfliktem; gdy na jednym
+   z urządzeń wpis przed usunięciem poprawiono, „Przywróć” oddaje poprawioną treść. Pierwsza wersja wpisu nie jest bieżąca, gdy
+   jest jakakolwiek późniejsza.
+   Nowa wersja zastępuje wszystkie wersje znane urządzeniu, razem z powtórkami. Z góry wymienia też powtórkę, którą urządzenie
+   z wcześniejszą wersją aplikacji może dopiero zrobić ze starej listy, oraz wpis, z którego powstała widoczna powtórka — bez
+   tego usunięty albo poprawiony pomiar wróciłby razem z nimi. **Decyzja o jednym wierszu nie zmienia innych wierszy.** Gdy lista
+   ma dwie treści pod tym samym numerem wersji („Scal pacjentów”), zapisuje się ta, przy której lekarz kliknął „Zostaw tę wersję”.
+4. *Wersja, której tu nie ma* (DO14 e). Trzy przypadki:
+   - zapis wizyty wskazuje wersję, o której nie mówi żadna notatka, z innym pomiarem albo leczeniem niż bieżąca;
+   - lista ma pod tą samą wersją inny pomiar niż notatki;
+   - lista mówi, że przy zapisie wizyty wpis miał jeszcze inną wersję (pole `dziennik.inne` z numerami; w dawnych listach samo
+     `konflikt`, a gdy numeru nie znamy — `dziennik.brakuje`), a jej notatki nie ma. Treści tej wersji lista nie podaje, więc nie
+     da się sprawdzić, czy zmieniłaby ocenę. Gdy dawna lista mówi `konflikt`, a w notatkach są już dwie bieżące wersje, w tym ta
+     z listy, niczego nie brakuje — choćby miały tę samą treść (PO-8).
+
+   Liczy się wersja, która jest, a ocena wg ChPL czeka na tych samych zasadach co przy konflikcie (reguła 5), w trzecim przypadku
+   zawsze, gdy wpis należy do ocenianego cyklu albo kończy poprzedni: „Ocena wstrzymana — brakuje wersji wpisu z …”. Gdy brakująca
+   wersja oceny nie zmienia, mówi o niej tylko dopisek przy wpisie. Stan jest wyprowadzany z danych przy odczycie i nic nie
+   zapisuje. Mija tylko wtedy, gdy notatka dotrze albo gdy lekarz sprawdzi wpis i go zapisze (także bez zmian); sam zapis wizyty
+   go nie kończy. Wersja
+   zapisana przez lekarza niesie numer brakującej w polu `widziane`, a treść znaną z listy — w tekście notatki, ale jej nie
+   zastępuje: gdyby tamta dotarła później z inną treścią, będzie „Wybierz wersję”. Wpis usunięty na tym urządzeniu, którego
+   późniejszą wersję zna lista z wizyty, od razu daje „Wybierz wersję”. Wcześniejsza wersja aplikacji pola `widziane`, `inne` i
+   `brakuje` pomija.
+5. *Wstrzymanie oceny przy konflikcie* (ustalenie (2) z 2026-11-17/18, rozszerzone). Dotąd liczyła się data wersji pokazanej na
+   liście.
+   - Gdy ocena nie ma okna z datą (dorośli; wpisy bez dat), czeka przy każdym konflikcie i każdej brakującej wersji ocenianego
+     cyklu, także gdy różni się tylko komentarz. Przy konflikcie było tak dotąd.
+   - Gdy okno ma datę (dzieci), czeka, gdy dowolna wersja wpisu leży w oknie, a poza oknem — gdy wybór innej wersji by ją zmienił.
+     Karta sprawdza to wprost: układa listę z każdą z pozostałych wersji (`zInnaWersja`; także gdy dwie treści mają ten sam
+     numer wersji), dzieli ją na cykle i porównuje to, od czego zależy ocena (kryterium, niezgodności zapisu, Włączenie, Zakończenie, punkt oceny; `Ob_dzOcena`). Czeka więc także przy
+     dwóch wersjach Włączenia, przy wersji z innym lekiem i przy wersji Zakończenia. Dwie wersje, przy których ocena jest ta sama
+     (Kontynuacja sprzed okna; Włączenie, gdy okno się jeszcze nie zaczęło albo gdy innych wpisów nie ma), niczego nie wstrzymują.
+   - U wszystkich czeka też przy konflikcie, który zmienia koniec poprzedniego cyklu (Zakończenie w jednej z wersji usunięte,
+     zamienione na Kontynuację albo przesunięte za Włączenie bieżącego cyklu). Dotyczy to także osoby dorosłej bez Włączenia,
+     której Karta podaje samą zmianę masy „od 1. zapisanego punktu”: od końca poprzedniego cyklu zależy, który punkt jest
+     pierwszy. Gdy lek ma próg, a Włączenia nie ma przy żadnej z wersji, zostaje „Brak punktu „Włączenie””, bo to prawda
+     przy każdej z nich.
+
+   Zdanie o przyczynie wymienia, czym wersje się różnią (masa, wzrost, data, rodzaj, lek, dawka; wiek, gdy data jest ta sama;
+   źródło i komentarz tylko wtedy, gdy dwie wersje nie różnią się niczym innym), i co zrobić. Masa i wzrost mają jedno miejsce po przecinku, a
+   więcej, gdy inaczej dwie różne wartości wyglądałyby tak samo. „Potem ocena policzy się sama” Karta obiecuje tylko wtedy, gdy
+   nie czeka na jeszcze inny wpis, a przy każdej z wersji ma z czego ocenę policzyć. Gdy brakuje pomiaru wzrostu, nadal o niego
+   prosi, chyba że niepewny wpis leży w oknie oceny — wtedy najpierw trzeba wyjaśnić jego wersje.
+   Gdy brak Włączenia w cyklu może wynikać z konfliktu, Karta i „Postępy” podają konflikt, a nie radę „dodaj Włączenie”.
+   Zakończony cykl z niepewną wersją też ma tytuł „Ocena wstrzymana — …”, a nie „Cykl zakończony …”.
+   Dopóki ocena czeka, karta leczenia nie zestawia niepewnej redukcji z progiem: znika kafelek „Redukcja do oceny” (jak przy
+   zapisie do uporządkowania), „BMI −…%” albo „masa −…%” na pasku leczenia, „ocena: …” i „próg ChPL …” w „Przeglądzie” oraz kafelek
+   „Próg ChPL” w „Analizie”, bo „Redukcja BMI” albo „Redukcja masy” stoi tam nadal, liczona z ostatniej zapisanej wersji. Przy dwóch
+   wersjach Włączenia od wyboru może zależeć i sam próg (inny wiek, inny lek). Po wyborze wszystko wraca.
+6. *Zapis* — przeniesienie dawnych punktów i wersja wpisu to jeden plan. Ponowienie w tym samym oknie wpisu i w monitorze DocPro
+   wysyła ten sam plan, więc po zgubionym potwierdzeniu nie powstaje drugi wpis; pozostałe działania przygotowują nowy, co nic nie
+   psuje, bo jednakowe wersje nie są konfliktem. Odmowa przeniesienia dawnego punktu (`deleted`, `conflict`) jest pomijana i nie
+   blokuje wpisu lekarza. Zapis rozpoczęty w Karcie kończy się w całości u tego samego pacjenta także wtedy, gdy lekarz od razu
+   otworzy innego; dotąd przy poprawce i usunięciu dawnego punktu zostawało wtedy samo przeniesienie, a zmiana przepadała bez słowa.
+7. *Monitor DocPro* — naprawa z banera „Zmień … na Kontynuację” zapisuje się w dzienniku, a lista z `obesityTherapyMonitorSetPoints`
+   jest listą, do której dziennik dokłada swoje wpisy (M7). Tak samo lista, którą podmieniła inna ramka powłoki (np. pacjent otwarty
+   na Start drugi raz, z nowszego zapisu wizyty). Dawny punkt z takiej listy (np. z wczytanego pliku) zostaje na niej i przenosi się
+   do dziennika przy następnej zmianie. Zmiana lekarza nie przepada bez słowa i nie trafia w inny wpis:
+   - *Dziennik jeszcze nieprzeczytany* — zmiana czeka na odczyt i zapisuje się po nim. Monitor zapisuje zawsze jedno działanie
+     naraz, w tej kolejności, w jakiej lekarz je wykonał, a wcześniejsze nieudane ponawia po nich. Dziennik czyta się także po
+     odtworzeniu pacjenta przez powłokę. Dotąd DocPro wczytany w tle, zanim wybrano pacjenta, nie czytał go aż do zapisu wizyty,
+     a dodanie, poprawka i ✕ zostawały w formularzu bez komunikatu i ginęły przy następnym odczycie.
+   - *Odczyt albo zapis się nie udał* (odczyt dłuższy niż 10 s i zapis dłuższy niż 20 s liczą się tak samo) — monitor to mówi,
+     zmiana zostaje na liście punktów i idzie z nią do zapisu wizyty, a monitor ponawia jej zapis co 20 s (zablokowany sejf
+     przeczekuje), przy następnej zmianie i po zapisie wizyty. Komunikat prosi, żeby do udanego zapisu nie zamykać strony i nie
+     otwierać innego pacjenta ani innej wizyty, a potem ustępuje zdaniu „Wcześniejsza zmiana jest już zapisana…”. Wynik zapisu
+     nie zasłania tego, co monitor powiedział lekarzowi później: odmowy, pytania ani błędu w polu. Dotąd zmiana znikała przy
+     następnym odczycie dziennika.
+   - *Ponowienie nic nie da* (notatkę tej wersji usunięto z sejfu albo ma ona inną treść) — monitor przestaje próbować, pokazuje listę
+     z dziennika i prosi, żeby w razie potrzeby wprowadzić zmianę jeszcze raz.
+   - *W DocPro jest już inny pacjent albo użyto „Wyczyść”* — niezapisana zmiana nie trafia do innego pacjenta. Monitor mówi, że
+     zmiana u poprzedniego pacjenta nie zapisała się w dzienniku. Niedokończona edycja punktu kończy się razem ze swoimi polami
+     (wiek, masa, wzrost, data, dawka, lek); dotąd zostawały w formularzu, także z wiekiem i lekiem poprzedniego pacjenta.
+   - *Otwarto inny zapis wizyty tej samej osoby* — zmiana zapisuje się, gdy jej punkt jest w dzienniku albo na nowej liście. Gdy go
+     tam nie ma, monitor mówi, żeby otworzyć najnowszy zapis wizyty i powtórzyć zmianę, a po ✕ — żeby sprawdzić, czy punkt zniknął
+     z najnowszego zapisu.
+   - *Lista na ekranie starsza niż dziennik* — po ponownym otwarciu tego samego pacjenta i po przejściu między kartami powłoki (Start
+     zapisuje wtedy listę z wizyty we wspólnym magazynie) na liście stoi zapis wizyty, a w nim każda powtórka osobno. Dziennik jest
+     wtedy czytany od nowa; w trakcie edycji punktu lista czeka na zapis albo „Anuluj edycję”. Zanim to nastąpi, poprawka i ✕
+     zapisują się tylko, gdy wiersz pokazywał dokładnie to, co jest we wpisie, i był jedynym wierszem tego wpisu; sama poprawka
+     wartości, bez zmiany dnia i rodzaju, także przy powtórzonym wierszu, bo to ten sam pomiar. W pozostałych przypadkach nic się
+     nie zapisuje, a monitor podaje powód i pokazuje aktualną listę (`wskazanyWpis`). Bez tego ✕ przy powtórce usuwał jedyny
+     prawdziwy pomiar. Tak samo, gdy wpis zmieniono w Karcie albo na innym urządzeniu przy otwartym DocPro: monitor czyta dziennik
+     tuż przed zapisem zmiany, a dotąd powstawały „dwie wersje” wpisu.
+   - *Odmowa* (dwie wersje; wpis dziennika bez daty) jest nazwana, a wpis zostaje bez zmian.
+   - Monitor zna najnowszy zapis wizyty, jak Karta, i czyta dziennik od nowa po „Edytuj w DocPro →”, także gdy pacjent był już
+     wczytany — zapis z DocPro kończy więc oczekiwanie z reguły 4.
+   - Punkt dodany w DocPro od razu ma na liście numer swojego wpisu w dzienniku. Wizyta zapisana, zanim dziennik przyjął punkt, nie
+     doda go więc drugi raz, także gdy na inne urządzenie dotrze sama. Punkt nowego pacjenta, który nie ma jeszcze karty, jest jak
+     dotąd dawnym punktem wizyty i przenosi się do dziennika przy pierwszej zmianie.
+
+   „Ustaw” leku z notatek nadal wpisuje lek tylko na listę, nie do dziennika (plan, etap 8a), więc Karta go nie zna. Zmienia się
+   jedno: lek zostaje na liście i w zapisach wizyt, dopóki wpis ma tę samą wersję i nie ma w niej leku. Dotąd kasował go następny
+   odczyt dziennika, więc już drugi zapis wizyty był bez leku (a z leku punktów ostatniej wizyty liczy się lista pacjentów „lek X”).
+
+**Ekran Karty (makieta K1–K3; same zdania i przyciski, wynik wyznaczają reguły wyżej).**
+
+- *Dwie różne wersje (K1).* Pod nagłówkiem karty leczenia, w „Przeglądzie”, „Wpisach” i „Analizie”, stoi po jednym zdaniu na wpis:
+  „Wpis z … ma dwie różne wersje: 74,1 kg i 74,4 kg.” z przyciskiem „Wybierz wersję”. Znika po wyborze. Czym wersje się różnią,
+  mówi ta sama funkcja (`roznice`), z której korzysta pole oceny: „jedna usunięta, druga 78,4 kg”, a przy trzech i więcej „74,4 kg,
+  73,2 kg i 78 kg”. Pasek i okno podają wtedy liczbę wersji („trzy różne wersje”), pole oceny i dopisek przy wpisie — „kilka wersji”.
+- *Okno wyboru (K2).* „Ten wpis ma dwie różne wersje”. Pokazuje wersje o różnej treści; tę samą zmianę z dwóch urządzeń pokazuje
+  raz (`doWyboru`). Różnice mają kolor tła. Odrzucona wersja zostaje w danych pacjenta. Gdy zapis wizyty zna jeszcze inną wersję tego
+  wpisu, mówi o niej dopisek przy wpisie i zdanie w oknie („W zapisie wizyty jest jeszcze inna wersja tego wpisu (78 kg), której nie
+  ma na tym urządzeniu”). Po wyborze ocena na nią nie czeka, a gdy dotrze, Karta zapyta jeszcze raz.
+- *Brakująca wersja (K1).* Dopisek przy wpisie: „Na tym urządzeniu brakuje innej wersji tego wpisu (… w zapisie wizyty). Zwykle dociera
+  z synchronizacją. Jeżeli się nie pojawi, sprawdź wpis i zapisz go, nawet bez zmian.” Przy wpisie zmienianym w DocPro jest „zapisz
+  go w DocPro”. „Wtedy ocena policzy się sama” dochodzi tylko wtedy, gdy ocena czeka na ten jeden wpis, a przy każdej z wersji ma
+  z czego się policzyć (`Ob_dzPoWpisie`). Dopisek jest zawsze, także gdy brakująca wersja oceny nie zmienia.
+- *Połączone powtórki (K3).* Zwijany wiersz „Połączone powtórki (N)” na dole „Wpisów”: co aplikacja policzyła raz. Bez przycisków.
+- *Możliwa powtórka (K3).* Dopisek „Możliwa powtórka wpisu z …. Jeżeli to ten sam pomiar, usuń jeden z nich.” Są dwa takie układy
+  (pole `powtarza`): wspólne pochodzenie, ale inny dzień albo rodzaj (reguła 2), oraz różne pochodzenie, a ten sam rodzaj, dzień,
+  masa i wzrost (np. punkt dodany kiedyś w DocPro). Aplikacja takich wpisów nie łączy, a oceny to nie wstrzymuje.
+
+**Przypadki „przed → po”** (dane fikcyjne; dziewczynka 13 l., Wegovy; Włączenie 06.04.2026 80 kg 160 cm, Kontynuacje
+10.08.2026 77 kg, 26.10.2026 75 kg i 09.11.2026 74 kg, wzrost 161 cm; ocena w 31. tygodniu, próg BMI −5%):
+
+| Przypadek | Wejście | Dotąd | Teraz |
+|---|---|---|---|
+| PO-1 | wszystkie cztery wpisy przeniesione drugi raz przez drugie urządzenie | 8 punktów, „dwa Włączenia w cyklu”, ocena wstrzymana | 4 punkty; BMI −8,6%, odpowiedź wystarczająca (jak bez powtórek) |
+| PO-2 | jest powtórka wpisu z 09.11 (74 kg); lekarz poprawia wpis na 78 kg | BMI −8,6%, odpowiedź wystarczająca — ze starej masy | 78 kg: BMI −3,7%, odpowiedź niewystarczająca |
+| PO-3 | wpis z 09.11 miał 78 kg i ma powtórkę; lekarz poprawia wpis na 74 kg | BMI −3,7%, odpowiedź niewystarczająca — ze starej masy | 74 kg: BMI −8,6%, odpowiedź wystarczająca |
+| PO-4 | 09.11 jest Zakończeniem (74,5 kg) i ma powtórkę | dwa cykle, drugi z samym Zakończeniem, bez Włączenia | jeden zamknięty cykl: BMI −8,0%, odpowiedź wystarczająca |
+| PO-5 | Włączenie poprawione równolegle na dwóch urządzeniach (80,2 kg i 77 kg) | ocena liczona od wersji zapisanej później | „Ocena wstrzymana — dwie wersje wpisu z 06.04.2026” |
+| PO-6 | w zapisanej wizycie wpis z 09.11 ma 78 kg, a w dzienniku na tym urządzeniu 74 kg, bo poprawka jeszcze tu nie dotarła | ocena z 74 kg, bez słowa | 74 kg na liście; „Ocena wstrzymana — brakuje wersji wpisu z 09.11.2026” (78 kg w wizycie) |
+| PO-7 | wpis z 09.11 usunięty niezależnie na dwóch urządzeniach | wraca do leczenia jako „dwie wersje” | usunięty; ocena z pozostałych trzech wpisów: BMI −7,4%, odpowiedź wystarczająca |
+| PO-8 | ta sama poprawka na dwóch urządzeniach (74,1 kg i 74,1 kg) | „dwie wersje”, ocena wstrzymana | jeden wpis 74,1 kg, bez pytania |
+| PO-9 | dorosły*: dwie wersje wpisu z 06.07.2026 (107,6 kg i 108,4 kg), bez wpływu na wynik | „Ocena wstrzymana — dwie wersje wpisu z 06.07.2026” | bez zmian |
+| PO-10 | dorosły*: inną wersję wpisu z 06.07.2026 (108,4 kg) zna tylko zapis wizyty | −11,6% masy, odpowiedź wystarczająca, bez słowa o drugiej wersji | „Ocena wstrzymana — brakuje wersji wpisu z 06.07.2026” |
+
+\* 47 l., 170 cm, Saxenda; Włączenie 01.06.2026 112 kg, Kontynuacje 06.07.2026 108 kg, 05.10.2026 101 kg i 02.11.2026 99 kg.
+
+**Granice.**
+
+- Listy pacjentów (decyzja z 2026-11-19), porównanie wizyt i trajektoria na stronach wzrostu czytają listę z zapisu wizyty.
+  Powtórki znikają z nich po zapisie wizyty, przed którym otwarto DocPro: dziś listę odświeża tylko jego monitor, zwykły
+  zapis wizyty zapisuje ją bez zmian (sprawdzone w przeglądarce). Od etapu 4 planu zrobi to Karta.
+- Decyzje podjęte w starszej wersji aplikacji zostają takie, jakie były. Gdy lekarz usunął w niej wpis albo zmienił jego
+  datę, znając ten wpis tylko z listy, zmiana objęła powtórkę, a wpis pierwotny bywa nadal widoczny — jak dotąd. Usuwa się
+  go wtedy jeszcze raz. Gdy na dwóch urządzeniach usunięto po jednym z dwóch wierszy tego samego pomiaru, usunięte są oba.
+- Zniknięcia wersji nie widać, gdy po poprawce nikt nie zapisał wizyty. Nie widać też braku notatki usunięcia: lista wizyty nie
+  zawiera usuniętych wpisów, więc usunięty pomiar wraca do oceny bez komunikatu, także gdy wizytę po usunięciu zapisano.
+- Notatka dziennika, której aplikacja nie umie odczytać (`nieczytelne`), jest pomijana bez komunikatu — jak dotąd.
+- Kto zaczął leczenie przed 18. rokiem życia, a dziś jest dorosły, ma w Karcie okno oceny z datą, a w „Postępach” nie. Dwie wersje
+  albo brak wersji wpisu sprzed okna nie wstrzymują więc oceny w Karcie, a w „Postępach” zdejmują punkt oceny z wykresu. Zdanie
+  „Postępów” i wydruku mówi dlatego tylko o tym wykresie, bez „jak w Karcie pacjenta”.
+- U osoby dorosłej konflikt, który zmienia koniec poprzedniego cyklu, wstrzymuje ocenę w Karcie, a „Postępy” liczą bieżący cykl.
+  Gdy brak Włączenia zbiega się z niepewną wersją w sąsiednim cyklu, „Postępy” mogą podać inny powód niż Karta; oceny nie ma wtedy
+  w żadnym z tych miejsc.
+- Gdy niepewne są dwa wpisy naraz, Karta sprawdza każdy osobno. O wersjach, które zmieniają wynik dopiero razem, mówi więc dopiero
+  po wyborze pierwszej z nich: liczy wtedy wszystko od nowa i czeka na drugą.
+- Wpis zmieniony na innym urządzeniu, gdy DocPro stoi na ekranie, widać w monitorze dopiero po następnej zmianie w nim, po
+  „Zapisz dane” albo po przejściu do innej karty aplikacji i z powrotem. Po zmianie w Karcie wystarczy więc wrócić do DocPro;
+  dotąd lista zostawała wtedy stara aż do zapisu wizyty (sprawdzone w przeglądarce).
+- Edycja punktu w DocPro nie przetrwa podmiany listy na tę z wizyty sprzed dziennika, bo punkty mają na niej dawne numery:
+  formularz edycji się czyści albo monitor odmawia („Nie udało się zapisać zmian w tym punkcie.”). Dziennik zostaje bez zmian, a
+  poprawkę trzeba wpisać jeszcze raz.
+- Zmiana w DocPro, której zapis się nie udał, czeka tylko w otwartej stronie. Przepada po jej zamknięciu albo odświeżeniu i po
+  otwarciu innego pacjenta w powłoce: DocPro ładuje się wtedy od nowa, więc zdania o poprzednim pacjencie tam nie widać. Zapis
+  wizyty chroni tylko nowy punkt — działa potem jak zwykły wpis (reguła 1), a jego notatka w dzienniku powstaje przy pierwszej
+  poprawce. ✕ i poprawka wpisu, który jest już w dzienniku, przepadają mimo zapisanej wizyty (po poprawce ocena czeka:
+  „brakuje wersji”). Dlatego komunikat prosi, żeby poczekać na udany zapis.
+- Gdy każdy odczyt dziennika trwa dłużej niż 10 s, zmiana w DocPro się nie zapisze; monitor mówi o tym i ponawia. W próbach
+  odczyt 1564 notatek trwał do 0,1 s.
+- Powtórka znana tylko z listy wizyty (bez notatek na tym urządzeniu) bywa dołączana do „Wybierz wersję” wpisu, obok którego
+  stała w osobnym wierszu. Tak samo, gdy oba wiersze były znów jednakowe tylko na drugim urządzeniu. Żaden pomiar nie ginie, ale
+  pytanie jest wtedy zbędne.
+- Gdy na urządzeniu brakuje jeszcze notatki wersji, z której powstała powtórka, do czasu jej dotarcia mogą stać dwa wiersze albo
+  może zabraknąć pytania (widać wtedy zmianę zapisaną później). Po synchronizacji reguła 2 działa w pełni.
+- Powtórki bez wspólnego pochodzenia zostają dwoma wpisami. Dotąd mogły powstać, gdy wizyta z nowym punktem z DocPro dotarła na
+  inne urządzenie bez jego notatki, i po ręcznym wpisaniu tego samego pomiaru na dwóch urządzeniach. Usuwa je lekarz; dopisek
+  „Możliwa powtórka wpisu z …” pokazuje je, gdy mają ten sam rodzaj, dzień, masę i wzrost.
+- „Scal pacjentów”: inna masa tego samego dawnego punktu z drugiej karty nie wchodzi do dziennika, gdy na pierwszej karcie ten punkt
+  poprawiono albo usunięto i zapisano potem wizytę. Zostaje w zapisie wizyty.
+- Dawna lista mówi tylko „dwie wersje”, bez ich numerów. Gdy zapisano ją, zanim na urządzenie dotarła środkowa wersja wpisu, wpis
+  czeka jako „brakuje wersji” także po jej dotarciu, dopóki lekarz go nie zapisze: z takiej listy nie da się odczytać, której
+  wersji brakowało.
+- Ta sama data poprawiona raz w DocPro (wiek zostaje dawny), a raz w Karcie (wiek liczy się z daty) daje „Wybierz wersję” z różnym
+  wiekiem.
+- Ostrzeżenie o możliwym duplikacie nie pojawia się już przy poprawce dawnego punktu, która zostawia ten sam dzień i masę:
+  porównywało punkt z nim samym.
+- Kolejność wpisów z jednego dnia (U2, DO13) — osobny PR. Nie sprawdzono prawdziwych danych.
+
+**Testy.**
+- `tests/unit/dziennik-otylosci-porzadek.test.mjs` — reguły w każdej kolejności notatek (PO-1–PO-4, PO-7, PO-8); prawdziwy sejf na
+  dwóch urządzeniach; na module dziennika: urządzenie z odtworzonym zachowaniem wcześniejszej wersji, wszystkie historie wpisu
+  i jego powtórki do trzech zmian (1194; oczekiwany wynik liczony tylko z tego, co stało w obu wierszach) i 200 losowych historii
+  z osobnym modelem — żaden niezastąpiony pomiar nie znika, pomiar usunięty w nowej wersji nie wraca, zmiana jednego wiersza nie
+  rusza innych, „Cofnij” oddaje usuniętą treść, każde urządzenie widzi to samo. Także `roznice`, `doWyboru` i `powtarza`.
+- `tests/unit/dziennik-otylosci.test.mjs` — prawdziwy sejf na trzech urządzeniach.
+- `tests/unit/karta-otylosc-dwie-wersje.test.mjs` — PO-5, PO-6, PO-9, PO-10, zdania o przyczynie i kiedy Karta obiecuje, że ocena
+  policzy się sama, na funkcjach Karty.
+- `tests/unit/karta-leczenie.test.mjs` — ekran Karty: tytuły i zdania o dwóch wersjach, brak rady „dodaj Włączenie”, wiersz
+  z „Wybierz wersję” poza pięcioma ostatnimi, okno wyboru; K1–K3: pasek w każdym widoku, dopiski, „Połączone powtórki”, brak
+  niepewnej redukcji i progu, gdy ocena czeka (dziecko i dorosły).
+- `tests/unit/postepy-listy-dziennik.test.mjs` — „Postępy” dorosłego.
+- `tests/unit/monitor-otylosci-dziennik.test.mjs`, `tests/unit/otylosc-skok-lifetime.test.mjs` — monitor DocPro: nieudany zapis
+  i ponawianie (także przy zablokowanym sejfie, otwartym pytaniu i w trakcie następnego zapisu), odczyt bez końca, numer nowego
+  punktu, zmiana pacjenta w trakcie zapisu i edycji, odmowy, najnowszy zapis wizyty, lista starsza niż dziennik (✕, poprawka i
+  baner przy powtórce; wpis zmieniony w Karcie przy otwartym DocPro; lista podmieniona przez inną kartę powłoki), zmiany sprzed
+  odczytu dziennika, DocPro w tle po wczytaniu innego pacjenta, lek z „Ustaw” po odczycie dziennika.
+- W przeglądarce: `tests/e2e/otylosc-dziennik-karta.spec.mjs` (DZ-2: ponowiony zapis nie tworzy drugiego wpisu; DZ-4: pasek i okno
+  wyboru wersji; DZ-4a: ocena czeka na brakującą wersję i wraca po zapisaniu wpisu, dopisek znika; DZ-4b: połączona i możliwa
+  powtórka), `tests/e2e/otylosc-dziennik-karta-mobile.spec.mjs` (to samo na telefonie: bez przewijania w bok, przyciski co najmniej
+  44 px), `tests/e2e/otylosc-dziennik-monitor.spec.mjs` (DZM-3: nieudany zapis zostaje
+  i zapisuje się później), `tests/e2e/otylosc-skok-docpro.spec.mjs` (SK-1a: zapis z DocPro kończy oczekiwanie oceny),
+  `tests/e2e/otylosc-docpro-powloka.spec.mjs` (powłoka `app.html`, prawdziwy zegar: pacjentka z powtórkami otwarta drugi raz; DocPro
+  wczytany, zanim wybrano pacjentkę; po „Wyczyść” i u innego pacjenta punkty poprzedniej pacjentki nie wracają; po powrocie do
+  DocPro widać wpis zmieniony w Karcie, a lek z „Ustaw” zostaje po dwóch zapisach wizyty).
+- Wzorzec monitora `tests/fixtures/otylosc-monitor-dziennik-wzorzec.json` — zmienione dwa scenariusze: naprawa z banera (M7) i pole
+  `dziennik.inne` przy wpisie z dwiema wersjami. Pomocnik: `tests/support/flota-dziennika.mjs`.
+
+**Cofnięcie** = rewert PR, bez migracji. Notatki zapisane po zmianie czyta poprawnie także wcześniejsza wersja; powtórki
+wróciłyby na listę z dawną treścią. U tych pacjentów ocena znów liczyłaby się ze starej masy, a pomiar usunięty w nowej wersji
+byłby widoczny. Jednakowe poprawki i podwójne usunięcia znów byłyby „dwiema wersjami”. Tak samo widzi je urządzenie jeszcze
+niezaktualizowane, dlatego oba urządzenia trzeba zaktualizować razem.
 
 ## Dziennik zdarzeń: odsyłanie poprawionych wizyt po zastosowaniu zmiany z innego urządzenia — uśpione (P-ZBIEZNOSC-ZDARZEN, E3-PR0c, SW 1.1.552, `vilda_vault.js` 281, 2026-11-17)
 
@@ -47718,7 +47998,9 @@ i dodaje ostrzeżenie „Wpis z DD.MM.RRRR ma dwie wersje … Wybierz prawidłow
 Ta sama reguła co werdykt w Karcie (decyzja z etapu 3): u dorosłego ocena wg ChPL liczy się z masy i nie ma okna
 z datą (`punktOceny` bez `oknoOdISO`), więc wstrzymuje ją każdy konflikt bieżącego cyklu. Konflikt we wcześniejszym,
 zakończonym cyklu nie zmienia oceny. Seria i pasma zostają (najnowsza nieusunięta wersja). Pierwszeństwo: niezgodny
-zapis cyklu (D5) przed konfliktem, konflikt przed brakiem punktu „Włączenie”.
+zapis cyklu (D5) przed konfliktem, konflikt przed brakiem punktu „Włączenie”. *(Zmienione 2026-12-22, P-OTYLOSC-PORZADEK,
+reguła 5: Karta wstrzymuje ocenę także wtedy, gdy konflikt zmienia koniec poprzedniego cyklu; „Postępy” liczą wtedy
+bieżący cykl.)*
 
 **Listy zgodne z dziennikiem bez zmiany sejfu.** `VildaDziennikOtylosci.zmianaPrzebiegu(stan, wpis)` mówi, czy zmiana
 wpisu w Karcie mogłaby zmienić to, z czego sejf liczy listy: zwraca `null` (wolno w Karcie) tylko dla Kontynuacji,
@@ -49762,7 +50044,8 @@ leczenia” (przewijanie liczone na kontenerze Karty: `custom-fixes.js` podmieni
 formularza, więc dotąd odnośnik nie przewijał). „Postępy” dorosłego: ostrzeżenie „w zakładce „Leczenie”, „Wpisy
 leczenia”” jest tekstem bez akcji — bez zmian (zakładka teraz istnieje). Inne miejsca z akcją do bloków leczenia
 w `audyt` nie istnieją: Historia („poprawka w „Wpisy leczenia””) i pole oceny („Wybierz prawidłową wersję w „Wpisy
-leczenia””) to teksty; „Wybierz wersję” działa w sekcji w zakładce; „Edytuj w DocPro →” prowadzi do DocPro; przyciski
+leczenia””) to teksty; „Wybierz wersję” działa w sekcji w zakładce *(od 2026-12-22, P-OTYLOSC-PORZADEK: także na pasku pod
+nagłówkiem karty leczenia, a pole oceny odsyła do tego przycisku)*; „Edytuj w DocPro →” prowadzi do DocPro; przyciski
 notatki GH „↗ Otwórz kartę pacjenta” / „↗ Siatki / punkt GH” otwierają „Status” / „Siatki centylowe” (trend GH zostaje
 tam do etapu 3) [dopisek: od etapu 3 (2026-11-21, wpis „P-KARTA-LECZENIE, etap 3”) drugi przycisk to „↗ Trend dawki /
 punkt GH” — bez punktu GH otwiera zakładkę „Leczenie” z kartą GH na widoku „Trend dawki”, z punktem — DocPro jak dotąd]; powłoka (`vilda_shell.js`) przekazuje `activeTab` bez zmian.
@@ -53228,19 +53511,22 @@ analityczne — otyłość” (`Ml`, panel zwinięty).
     Ostatni wpis bez wzrostu (np. masa od pacjenta), a ocena liczy BMI albo ΔbmiSDS: wartość „—”, podpis „brak wzrostu
     w ostatnim wpisie · ocena: {wartość „Redukcji do oceny”} (z wpisu {data wpisu z kafelka „Wzrost do oceny”}) · próg
     ChPL ≥ …” — te same liczby co pasek leczenia i panel (poprawka po przeglądzie 2026-11-21; dotąd „—” z samym
-    progiem, a „Przegląd” nie mówił, że ocena pochodzi ze starszego wpisu); ocena wstrzymana — bez części „ocena”;
+    progiem, a „Przegląd” nie mówił, że ocena pochodzi ze starszego wpisu); ocena wstrzymana — bez części „ocena”
+    *(od 2026-12-22, P-OTYLOSC-PORZADEK: gdy ocena czeka na wersję wpisu — także bez części „próg ChPL …”)*;
   - „próg ChPL ≥ …” (wartość kafelka „Próg ChPL”, tylko gdy kafelek stoi w panelu i ma próg) w podpisie kafelka miary
     oceny: Masa przy „masa ciała” (dorośli), BMI przy „BMI” i „ΔbmiSDS” (dzieci i młodzież);
   - linia oceny — ikona, tytuł i pierwsze zdanie opisu pola oceny panelu (każdy stan; kolory pola: oczekiwanie —
     bursztyn przerywany, wystarczająca — zieleń, niewystarczająca — czerwień), na końcu „Szczegóły oceny” (→ „Analiza”,
-    przewinięcie do pola oceny i fokus na nim). Linia opisuje bieżący cykl, więc „Szczegóły oceny” przełącza panel z powrotem
+    przewinięcie do pola oceny i fokus na nim) *(od 2026-12-22, P-OTYLOSC-PORZADEK: gdy wpis ma dwie wersje — sam tytuł, bo
+    zdanie o nich stoi tuż nad nim, na pasku)*. Linia opisuje bieżący cykl, więc „Szczegóły oceny” przełącza panel z powrotem
     na bieżący cykl (przycisk przełącznika cykli z `data-biezacy="true"`), gdy lekarz wybrał w „Analizie” inny cykl
     (poprawka po przeglądzie 2026-11-21; dotąd pokazywało pole oceny ostatnio wybranego cyklu). Pierwsze zdanie: tekst opisu do pierwszej kropki (wykrzyknika, pytajnika,
     także „.)”), po której stoi odstęp i wielka litera — skróty („4. tydz.”, „tyg.”, „l.”) nie kończą zdania; tekst bez
     zmian (separator „ · ” nie kończy zdania). Brak oceny (moduł progów niezaładowany, panel bez rysunku) — bez linii.
 - **Wpisy**: sekcja bez nagłówka; objaśnienia (wstęp, podpowiedź o DocPro, „Wpisy z dawnych wizyt…”) pod łączem
   rozwijanym „Jak działa dziennik leczenia ⌄” (stan łącza per pacjent, jak „Pokaż wszystkie”). Wpisy, przyciski,
-  „Pokaż wszystkie wpisy”, „Usunięte wpisy”, konflikt wersji, „Cofnij” — bez zmian.
+  „Pokaż wszystkie wpisy”, „Usunięte wpisy”, konflikt wersji, „Cofnij” — bez zmian. *(Od 2026-12-22, P-OTYLOSC-PORZADEK:
+  o dwóch wersjach mówi pasek pod nagłówkiem karty, okno ma inny tytuł, a na dole dochodzą „Połączone powtórki”.)*
 - **Analiza**: panel „Dane analityczne — otyłość” rozwinięty, bez belki; nad nim cicha linia „{lek} · {substancja} ·
   N punktów kontrolnych” (przy > 1 cyklu „N … w cyklu (M łącznie)”, jak dotąd pole „Punkty kontrolne”). Kafelki, pole
   oceny, przełącznik cykli i wykres z Masa / BMI / ΔBMI-SDS — bez zmian.
@@ -53253,7 +53539,8 @@ analityczne — otyłość” (`Ml`, panel zwinięty).
 - **Odnośniki**: pasek leczenia nad zakładkami — zakładka i przewinięcie do karty, bez zmiany widoku; „Notatki”
   („Wpisy leczenia otyłości (N) — Leczenie →”) — zakładka, widok „Wpisy”, przewinięcie do karty, fokus na „Wpisy”;
   „Wybierz wersję”, „Edytuj w DocPro →” — w „Wpisach”; zdania z tekstem „w „Wpisy leczenia”” (pole oceny przy konflikcie,
-  Historia, ostrzeżenie „Postępów”) — bez zmian (tekst; sekcja ma etykietę „Wpisy leczenia”).
+  Historia, ostrzeżenie „Postępów”) — bez zmian (tekst; sekcja ma etykietę „Wpisy leczenia”). *(Od 2026-12-22,
+  P-OTYLOSC-PORZADEK: „Wybierz wersję” jest też na pasku pod nagłówkiem karty i do niego odsyła pole oceny.)*
 - **Bez zmian**: karta „wg notatek” (`jl`), GH, pacjent bez leczenia otyłości; pasek leczenia (etap 1); dane, sejf,
   dziennik, progi, zdania oceny, skoki do DocPro. Gdy karta się nie złoży (wyjątek) — grupa jak w etapie 1.
 
