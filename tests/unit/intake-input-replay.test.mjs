@@ -121,6 +121,23 @@ describe('estimated intake: replay is not a patient edit', () => {
     },
   );
 
+  // A patient whose only visit is in the trash starts a visit that has no source. Its rows used to disappear,
+  // and a measurement joined with the growth table then blocked the save.
+  it.each(['current', 'other patient', 'other visit', 'no visit ID'])(
+    'retains intake rows of a first visit without a source visit only in that visit: %s', kind => {
+      const h = harness(), before = h.state(), kept = kind === 'current';
+      h.win.VildaHomeEncounter = { state: () => ({ mode: 'new', visitId: kind === 'no visit ID' ? null : 'visit-A',
+        snapshotId: null, sourceSnapshotId: null }) };
+      h.win.VildaVisitContext = { capture: () => ({
+        patientId: kind === 'other patient' ? 'fictional-other' : h.scope.patientId,
+        visitId: kind === 'other visit' ? 'visit-B' : kind === 'no visit ID' ? null : 'visit-A',
+      }) };
+      h.event('weight', 'input', '43');
+      expect(h.state()).toEqual({ history: null, kcal: null, rows: kept ? before.rows : '', result: '' });
+      expect(h.win.debouncedIntakeCalc).toHaveBeenCalledTimes(kept ? 1 : 0);
+    },
+  );
+
   it.each([
     ['new', 'age', 'current'], ['new', 'ageMonths', 'current'], ['edit', 'sex', 'current'],
     ['new', 'age', 'other visit'], ['new', 'age', 'other patient'], ['edit', 'age', 'other snapshot'],
