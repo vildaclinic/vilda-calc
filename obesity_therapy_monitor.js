@@ -192,7 +192,7 @@ function Dzzew() {
     pusta (O() bierze je potem z ostatniej wizyty, a trwający odczyt dziennika zdążyłby zapisać listę bez nich) ani lista
     wczytana, gdy karta nie wskazuje pacjenta — nie wiadomo wtedy, czyja jest. */
 function Dzramka() {
-  var karta = null;
+  var karta;
   try { karta = window.sessionStorage && window.sessionStorage.getItem("vildaCurrentPatientId"); } catch (e) { karta = null; }
   if (!Dzmp || Dzmp !== Bpm_pacjent_obesityTherapyPoints() || (karta && I().length)) Dzzew();
 }
