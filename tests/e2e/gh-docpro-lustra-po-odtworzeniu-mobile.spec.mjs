@@ -5,6 +5,6 @@ import { scenariuszPowrotu } from '../support/gh-docpro-lustra.mjs';
 test.use({ serviceWorkers: 'block' });
 test.setTimeout(240_000);
 
-test('DocPro na telefonie: pierwsze wejście i powrót do otwartej karty — bieżący pomiar raz, tabela tempa, wizyta zapisana', async ({ page }) => {
+test('DocPro na telefonie: pierwsze wejście, powrót i odświeżenie strony — bieżący pomiar raz, tabela tempa, wizyta zapisana', async ({ page }) => {
   await scenariuszPowrotu(page);
 });

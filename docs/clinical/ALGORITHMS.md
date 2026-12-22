@@ -22327,14 +22327,74 @@ odświeżony.
 
 **Co pozostaje decyzją właściciela.** Akceptacja kliniczna, scalenie i wdrożenie.
 
-**Uzupełnienie 2026-12-22 (punkt bieżącej wizyty po odtworzeniu sesji).** Od P-PRO-HISTORY (#1362) sesja karty
-w DocPro odtwarza się dopiero po ustaleniu konta i planu. Monitor GH buduje wiersze punktów wcześniej, gdy pola
-bieżącego pomiaru są jeszcze puste. Punkt równy bieżącemu pomiarowi dostawał wtedy osobny wiersz, więc ukryta karta
-miała bieżący pomiar dwa razy, a tabela „Średnie tempo wzrastania (wg okresów)” znikała do pierwszej zmiany
-w monitorze. Po odtworzeniu sesji DocPro jeszcze raz porównuje punkty GH z bieżącym pomiarem. Punkt równy bieżącemu
-pomiarowi nie dostaje osobnego wiersza w ukrytej karcie wzrastania. Lista punktów i tabela monitora pozostają bez
-zmian. Wzory, progi i zapis wizyty bez zmian. Strażnik: `tests/unit/gh-docpro-lustra-po-odtworzeniu.test.mjs`
-i `tests/e2e/gh-docpro-lustra-po-odtworzeniu.spec.mjs` (+ telefon).
+### P-GH-DOCPRO • Bieżący pomiar i ocena tempa po odtworzeniu karty w DocPro (2026-12-22)
+
+**Klasyfikacja.** Zmiana o znaczeniu klinicznym: w DocPro może się zmienić widoczna ocena „Tempo wzrastania”,
+także u dziecka bez leczenia GH. Wzory, progi, normy, jednostki i dawki bez zmian. Źródło medyczne bez zmian:
+normę według wieku kostnego opisuje GROWTH-TRAJ-BA-WIZYTA (Tanner i Whitehouse 1976, Tanner i Davies 1985).
+Wymaga akceptacji właściciela.
+
+**Przyczyna.**
+- Punkt GH równy bieżącemu pomiarowi nie dostaje własnego wiersza w ukrytej karcie wzrastania DocPro. Monitor GH
+  porównuje go z polami formularza.
+- Od P-PRO-HISTORY (#1362) sesja karty odtwarza się dopiero po ustaleniu konta i planu. Monitor zwykle buduje
+  wiersze wcześniej, przy pustych polach. Punkt bieżącej wizyty dostawał wtedy zbędny wiersz, a bieżący pomiar
+  był w obliczeniach dwa razy. Po „Odtwórz zapis” w samodzielnym DocPro zbędny wiersz powstawał już wcześniej.
+- Od P-TEMPO-DATY (#1363) okres ma tempo tylko wtedy, gdy wszystkie jego pośrednie pomiary leżą ściśle między
+  pierwszym a ostatnim (`computePeriodVelocities`). Podwójny ostatni pomiar wykluczał więc okres „>10 lat”.
+  Tabela „Średnie tempo wzrastania (wg okresów)” powstaje od dwóch okresów z wynikiem, dlatego znikała.
+- Przy odtwarzaniu sesji karta liczy się przed wczytaniem wieku kostnego. Po powrocie do otwartego DocPro nic jej
+  potem nie przeliczało, więc ocena tempa pomijała wiek kostny. Ten błąd jest starszy niż #1362.
+
+**Jak długo trwał błąd.** Zbędny wiersz zostawał po pierwszym wejściu do DocPro i po odświeżeniu strony, do
+ponownego wejścia do DocPro albo do zmiany w monitorze GH. Zależało to od kolejności wczytywania, więc nie
+występowało za każdym razem. Wiersz nie powstawał, gdy lekarz wpisał bieżący pomiar w tej samej sesji. Ocena tempa
+bez wieku kostnego zostawała po powrocie do DocPro. Po pierwszym wejściu i po odświeżeniu strony była widoczna
+tylko przez chwilę, do następnego przeliczenia.
+
+**Zmiana.** Po odtworzeniu sesji (`vilda:main-session-restored`) i po „Odtwórz zapis” (`vilda:state-restored`)
+monitor jeszcze raz porównuje punkty GH z bieżącym pomiarem i raz przelicza kartę
+(`syncTherapyToAdvancedGrowth`). Lista punktów i tabela monitora bez zmian.
+
+**Co lekarz zobaczy inaczej w DocPro** (osoby fikcyjne; po zmianie tak samo jak na Start).
+- *Ocena „Do oceny” zamiast „W normie”.* Dziewczynka 12 lat 0 mies., 140 cm, bez punktów GH. Rok wcześniej
+  135,5 cm, więc tempo 4,5 cm/rok. Wiek kostny 9 lat 6 mies., oznaczony pół roku wcześniej. Po powrocie do
+  otwartego DocPro było „W normie” (norma ≥4 cm/rok, okres okołopokwitaniowy). Jest „Do oceny” (norma ≥5 cm/rok
+  — wg wieku kostnego 9 lat 6 mies.), tak jak przy pierwszym wejściu.
+- *Brak oceny zamiast „Do oceny”.* Dziewczynka 12 lat 6 mies., 153 cm. Rok wcześniej 150 cm, więc tempo
+  3,0 cm/rok. Wiek kostny 14 lat, oznaczony pół roku wcześniej. Po powrocie było „Do oceny” (norma ≥4 cm/rok).
+  Teraz tempo jest bez oceny („poza oknem automatycznej oceny normy tempa”), bo normy nie sięgają tego wieku
+  kostnego.
+- *Znacznik wieku kostnego na powiększonej siatce wzrostu.* Dotyczy wieku kostnego wpisanego tylko w punkcie GH
+  bieżącej wizyty, a nie w samej wizycie. Przykład: 12 lat 0 mies., 137 cm, wiek kostny 9 lat w punkcie GH.
+  DocPro rysował znacznik przy 137 cm z powodu zbędnego wiersza. Teraz go nie rysuje, bo taki wynik nie jest
+  badaniem bieżącej wizyty (GROWTH-TRAJ-BA-WIZYTA). Znaczniki wcześniejszych punktów oraz wieku kostnego
+  wpisanego w wizycie zostają.
+- Tabela średniego tempa wraca do ukrytej karty wzrastania, której DocPro nie pokazuje.
+
+**Zapis wizyty.** Pomiary, punkty GH i historia spożycia bez zmian. W wizycie zapisanej z DocPro mogą się zmienić
+pola wyliczone: podstawa i opis normy tempa, tempo według okresów i odcisk obliczeń.
+
+**Ograniczenie.** Gdy lekarz zmieni bieżący pomiar, np. masę 52 → 53 kg, punkt GH tej wizyty nie jest mu już
+równy i dostaje własny wiersz. Dwa różne pomiary w tym samym wieku na końcu okresu wykluczają jego tempo
+(P-TEMPO-DATY), więc tabeli nie ma. Tej reguły zmiana nie rusza.
+
+**Strażnik.**
+- `tests/unit/gh-docpro-lustra-po-odtworzeniu.test.mjs` (10; prawdziwy monitor, każdy przypadek po obu
+  zdarzeniach): bieżący pomiar bez drugiego wiersza i jedno przeliczenie karty, zmiana pacjenta, dzień
+  i identyfikator pomiaru w wierszu punktu, własny wiersz punktu różnego od bieżącego pomiaru.
+- `tests/e2e/gh-docpro-lustra-po-odtworzeniu.spec.mjs` (5) i wersja na telefon (1): pierwsze wejście, powrót
+  i odświeżenie strony, zmiana pacjenta, „Odtwórz zapis”, ocena tempa u dziecka bez punktów GH, punkt dodany
+  w Karcie pacjenta.
+- `tests/e2e/spozycie-petla-odtworz.spec.mjs`: karta odtworzona w DocPro jest taka sama jak po odświeżeniu
+  monitora.
+
+**Zmierzone czerwone** bez nasłuchu: 8 z 10 testów jednostkowych, 5 z 5 E2E na komputerze i 1 z 3
+w `spozycie-petla-odtworz`. Zbędny wiersz zależy od kolejności wczytywania, więc E2E pierwszego wejścia bywa bez
+nasłuchu zielone. Test jednostkowy wymusza tę kolejność.
+
+**Poza zakresem.** Karta nadal liczy się przed wczytaniem wieku kostnego, a nasłuch dokłada przeliczenie po nim.
+Zanim odtwarzanie się skończy, ocena tempa może więc przez chwilę pomijać wiek kostny, jak przy pierwszym wejściu.
 
 ## Wiersze punktów terapii GH na stronie głównej tylko do odczytu (P-GH-BLOKADA, SW 1.1.136, `vilda_advanced_growth.js` 74, 2026-09-30)
 
