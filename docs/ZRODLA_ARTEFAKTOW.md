@@ -83,6 +83,17 @@ Uruchomienie bez opcji zapisu weryfikuje odwracalność. Po zmianie sejfu
 zaktualizuj oba skróty w manifeście przestrzeni klinicznej, a po nadaniu
 wersji zasobów odbuduj też pakiet interfejsu wizyty.
 
+**Cukrzyca i identyfikator wizyty (21.12.2026).** Baza: `audyt`
+`7c5d62d7f860981d52007dba6c02f7f0bed5c2ed`. Czytelny fragment
+`vilda_persistence_adapter.js` za `ke()` dostał `readMainSessionVisit()`,
+który zwraca tylko `{patientId, visitId}` otwartej wizyty. Funkcja jest
+w obiekcie API tuż za `writeMainSession:Fe`, więc wzorce
+`tools/apply-growth-persistence.mjs` dla adaptera pozostają bez zmian.
+Blok na początku `cukrzyca.js` bierze stąd właściciela obliczeń. Masa
+w komunikacie hipoglikemii nadal pochodzi z `readMainSession()`. Komunikat
+odświeża się też po `vilda:growth-mode-changed`. Próby: nowe przypadki
+w `tests/unit/cukrzyca-kontekst.test.mjs`.
+
 ## Uprawnienia edytora szablonów Notatnika
 
 Czytelne źródło kontroli zapisu, przypięcia i usunięcia szablonu oraz punkty
