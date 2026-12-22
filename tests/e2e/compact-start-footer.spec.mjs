@@ -9,7 +9,7 @@ test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 const MENU = 'aside.sidebar-v2 .sidebar-inner';
 const FIELD_IDS = ['lastName', 'firstName', 'dobInput', 'age', 'ageMonths', 'sex', 'weight', 'height'];
 const FOOTER_PAGES = [
-  'index.html', 'docpro.html', 'homa-ir.html', 'kalkulator-klirens.html',
+  'index.html', 'docpro.html', 'kalkulator-gh.html', 'homa-ir.html', 'kalkulator-klirens.html',
   'steroidy.html', 'przelicznik-jednostek.html', 'cukrzyca.html',
   'materialy-edukacyjne.html', 'ustawienia.html', 'instrukcja.html',
   'genotropin-instrukcja.html', 'ngenla-instrukcja.html', 'omnitrope-instrukcja.html',
@@ -234,7 +234,7 @@ test('niskie okno i rozwinięte pokwitanie przewijają treść bez utraty pól i
   expect(await page.evaluate(ids => ids.every(id => window.__compactStartNodes[id] === document.getElementById(id)), FIELD_IDS), 'te same węzły pól, bez utraty handlerów i stanu').toBe(true);
 });
 
-test('stopka na wszystkich 19 stronach jest obok menu, a jej linki prowadzą do prawdziwych stron', async ({ page }, testInfo) => {
+test('stopka na wszystkich 20 stronach jest obok menu, a jej linki prowadzą do prawdziwych stron', async ({ page }, testInfo) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1280, height: 800 });
   await prepare(page);

@@ -30,7 +30,7 @@ Szczegóły: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Obszar | Przykładowe punkty wejścia lub moduły |
 |---|---|
 | Wzrastanie i antropometria | `index.html`, dane OLAF/WHO, LMS, tempo wzrastania i prognozy wzrostu |
-| Kalkulatory | `homa-ir.html`, `kalkulator-klirens.html`, `przelicznik-jednostek.html`, `steroidy.html` |
+| Kalkulatory | `kalkulator-gh.html`, `homa-ir.html`, `kalkulator-klirens.html`, `przelicznik-jednostek.html`, `steroidy.html` |
 | Moduły profesjonalne | `docpro.html` oraz moduły monitorowania i dawkowania terapii |
 | Organizacja pracy | `terminarz.html`, notatki, karta pacjenta i raporty |
 | PWA i wspólna powłoka | `app.html`, `vilda_shell.js`, `vilda_chrome.js`, `service-worker-kalorii.js` |
