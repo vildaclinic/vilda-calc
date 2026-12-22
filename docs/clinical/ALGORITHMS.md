@@ -58099,6 +58099,8 @@ spożycia tej samej, najnowszej wizyty, gdy kopia jest pewna.
 - Zmieniają się wiek, wzrost i masa kopii. Kopia nie dostaje identyfikatora ani dnia;
   poprawiony dzień dostaje tylko kopia, która dzień już miała. Kopia ze wspólnym
   identyfikatorem zmienia się w całości, jak dotąd.
+- Ograniczenie: gdy historia spożycia ma obok kopii osobny, oznaczony wiersz punktu GH
+  z tego samego miesiąca, ten wiersz zostaje, a wynik liczy się nadal z jego masy.
 - Lekarz czyta to przed zatwierdzeniem. Okno „Popraw pomiar”: „Poprawka obejmie też ten
   pomiar w historii pomiarów (Spożycie, wykresy).”. Pytanie przed usunięciem: „Zniknie
   też z historii pomiarów (Spożycie, wykresy).”.
@@ -58129,14 +58131,15 @@ jednostki i normy bez zmian.
 | 13 l. 3 mies. 158 cm, 42 kg poprawione na 47 kg; następna wizyta 13 l. 6 mies., 159 cm, 41 kg | 2126 kcal/d, bez ostrzeżenia | 1427 kcal/d i „Szybka utrata masy ≥ 20% w 6 mies.” |
 | omyłkowy pomiar 13 l. 1 mies. 158 cm, 70 kg usunięty w Karcie; następna wizyta | pomiar wraca i zapisuje się w nowej wizycie | nowa wizyta nie ma go w żadnej historii |
 | 13 l. 3 mies. 158 cm, 74 kg poprawione na 47 kg, potem wiek tej wizyty zmieniony na 13 l. 4 mies. | pomiar liczy się drugi raz z 74 kg, wynik −4675 kcal/d | jeden pomiar z 47 kg, 2359 kcal/d |
-| pierwszy przykład, a wizyta ma też punkt GH 159 cm, 74 kg (z identyfikatorem pomiaru albo bez) | 1132 kcal/d i fałszywe ostrzeżenie | 2467 kcal/d, bez ostrzeżenia; punkt GH nadal 74 kg |
+| pierwszy przykład, a wizyta ma też punkt GH 159 cm, 74 kg (z identyfikatorem pomiaru albo bez), który nie ma osobnego wiersza w spożyciu | 1132 kcal/d i fałszywe ostrzeżenie | 2467 kcal/d, bez ostrzeżenia; punkt GH nadal 74 kg |
 
 Testy: `tests/unit/karta-kopia-spozycia.test.mjs` (prawdziwy sejf: każdy warunek, wiek 0
 mies., brak dnia, dorosły, punkty GH, usunięcie z awansem, Free, dwa urządzenia)
 i `tests/e2e/karta-kopia-spozycia.spec.mjs` (cztery pierwsze przykłady z tabeli zwykłymi oknami).
-Status: rozszerzenie K13 na Kartę przyjęte przez właściciela 2026-12-22. Przed scaleniem
-właściciel ma potwierdzić trzy granice szersze niż w oknie Gabinetu: własny pomiar wizyty
-obok innego pomiaru z tego samego miesiąca, pomiar będący też punktem GH i konto Free.
+Status: rozszerzenie K13 na Kartę przyjęte przez właściciela 2026-12-22. Tego samego dnia
+właściciel potwierdził trzy granice szersze niż w oknie Gabinetu (własny pomiar wizyty obok
+innego pomiaru z tego samego miesiąca, pomiar będący też punktem GH, konto Free) oraz
+brzmienie linii o niezmienionej historii pomiarów.
 
 ### P-PRO-HISTORY • Pierwszy pomiar w ponownie otwartej wizycie (2026-12-22)
 

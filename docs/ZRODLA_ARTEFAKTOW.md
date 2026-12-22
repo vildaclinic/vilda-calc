@@ -6,8 +6,9 @@ Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii 
 
 Czytelnym źródłem aktualnej funkcji `VildaGrowthHistory.tempoMeasurements`
 w `vilda_vault.js` jest `tools/tempo-gh-kopia-vault.fragment.txt`. Narzędzie
-`tools/tempo-gh-kopia-vault-delta.mjs` jest najbardziej zewnętrzną warstwą
-łańcucha: działa po warstwie przywracania sesji (baza `aef299c5…`), zastępuje
+`tools/tempo-gh-kopia-vault-delta.mjs` jest przedostatnią warstwą łańcucha. Nad nią
+leży tylko „Kopia pomiaru w spożyciu przy korekcie w Karcie”, opisana niżej. Warstwa
+działa po warstwie przywracania sesji (baza `aef299c5…`), zastępuje
 fragment z `tools/tempo-vault-history.fragment.txt`, wiersze osi czasu
 Historii (`MeasurementTimeline`, `MeasurementTimelineVelocity`
 i `clinicalMeasurements`) i dwa miejsca wpisów o leczeniu
@@ -27,6 +28,21 @@ node tools/check_clinical_workspace_boundary.mjs
 
 Blok natywny bez zmian. Testy: `tests/unit/tempo-gh-kopia-sejf.test.mjs`
 i `tests/unit/tempo-gh-kopia-vault-boundary.test.mjs`.
+
+## Kopia pomiaru w spożyciu przy korekcie w Karcie, w sejfie (22.12.2026)
+
+Czytelnym źródłem funkcji `MeasurementIntakeCopy` w `vilda_vault.js` jest
+`tools/intake-copy-correction-vault.fragment.txt`. Narzędzie
+`tools/intake-copy-correction-vault-delta.mjs` jest najbardziej zewnętrzną warstwą
+łańcucha: przy zdejmowaniu idzie pierwsze, przy nakładaniu ostatnie, na wynik warstwy
+P-TEMPO-GH-KOPIA (baza `9130a999…`, wynik `4f65fd7e…`). Zmienia też wskazanie kopii
+w osi czasu (`intakeCopy`) oraz `MeasurementMutation`, `MeasurementEdit`
+i `MeasurementRemove`. Reguła: „K13 w Karcie pacjenta” w `docs/clinical/ALGORITHMS.md`.
+
+Po zmianie fragmentu trzeba policzyć `integrated`, a potem uruchomić
+`node tools/update-clinical-workspace-base.mjs --write`
+i `node tools/check_clinical_workspace_boundary.mjs`. Testy:
+`tests/unit/karta-kopia-spozycia.test.mjs` i `tests/e2e/karta-kopia-spozycia.spec.mjs`.
 
 ## P-TEMPO-DATY i przełącznik porównania w PRO (18.12.2026)
 
@@ -4857,7 +4873,8 @@ Czytelnym źródłem zmian obsługi sesji w `vilda_vault.js` jest
 `tools/session-restore-vault.fragment.txt`. Narzędzie
 `tools/session-restore-vault-delta.mjs` nakłada tę warstwę po warstwie
 tempa wzrastania i odtwarza poprzedni obraz do kontroli historycznych.
-Po niej działa warstwa P-TEMPO-GH-KOPIA (`tools/tempo-gh-kopia-vault-delta.mjs`).
+Po niej działają kolejno warstwy P-TEMPO-GH-KOPIA (`tools/tempo-gh-kopia-vault-delta.mjs`)
+i kopii pomiaru w spożyciu (`tools/intake-copy-correction-vault-delta.mjs`).
 Sprawdzenie odtwarzalności: `node tools/pro-growth-vault-delta.mjs` oraz
 `node tools/check_clinical_workspace_boundary.mjs`. Blok natywny bez zmian.
 Kontrole FS2–FS2k, `auth-boot-readiness.test.mjs`, `przerwana-praca-adapter.test.mjs`
@@ -6432,8 +6449,9 @@ go tylko rozpoznanemu wpisowi i jego jednoznacznym kopiom. Do rozpoznania służ
 wiek, wzrost i masa oraz pierwotny dzień pomiaru. Jeśli wiersz nie ma również dnia,
 klucz liczbowy wystarcza jedynie przy jednoznacznym wskazaniu w całej historii.
 Przy korekcie w Karcie użytkownik wpisuje wtedy rzeczywisty dzień pomiaru.
-Kopia z historii spożycia wymaga zgodności identyfikatora. Operacje pomijają
-punkty terapii GH i ich oznaczone kopie.
+Kopia z historii spożycia wymaga zgodności identyfikatora. Wyjątek od 2026-12-22 to
+„K13 w Karcie pacjenta” (ALGORITHMS.md): pewną kopię bez identyfikatora wskazuje
+`MeasurementIntakeCopy`. Operacje pomijają punkty terapii GH i ich oznaczone kopie.
 
 Karta przekazuje przez `rowRef` stan pomiaru sprzed korekty, dane identyfikujące
 kartę i wizytę, wersję zapisu i skrót jego treści. `MeasurementMutation` sprawdza
