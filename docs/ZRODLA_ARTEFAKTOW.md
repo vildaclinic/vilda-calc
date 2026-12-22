@@ -4783,6 +4783,23 @@ Wykorzystują rzeczywisty mostek, synchronizację i sejf z danymi fikcyjnymi.
   po przekroczeniu pięciu sekund, zmianę pacjenta i zmianę kontekstu sesji
   oraz zachowanie wpisu i otwartego kreatora przy opóźnionych zdarzeniach.
 
+**Tryb bez logowania (22.12.2026).** Baza: `audyt`
+`0460ccc9`. Strona bez edytora wzrastania nie ma `VildaGrowthMode`, więc
+nigdy nie ustala planu. Funkcja `guestFreeDraft()` w
+`vilda_persistence_adapter.js` pozwala jej odczytać i zapisać szkic ze
+znacznikiem `free` tylko wtedy, gdy karta przeglądarki nie ma sesji konta.
+Znacznik zostaje przy zapisie. Szkicu `pro` taka strona nie czyta i nie
+nadpisuje. Przy sesji konta szkic pozostaje ukryty do ustalenia planu.
+
+- `shellGuest()` w `vilda_pro_access.js`: ramka z zablokowanym sejfem
+  przyjmuje tryb bez logowania wybrany w oknie powłoki.
+- `settleBootstrap()` w `vilda_puberty_assessment_state.js`: po ustaleniu planu
+  ponawia odczyt oceny pokwitania z sesji, jeżeli zapis się nie zmienił.
+- `supersedeClearedMainSessionRestore()` w `vilda_data_import_export.js`:
+  wyczyszczenie danych przed ustaleniem planu kończy odroczone odtworzenie.
+- Próby: `tests/unit/gosc-plan-wzrastania.test.mjs`
+  i `tests/e2e/gosc-powloka-start.spec.mjs`.
+
 ## Powłoka i Start — jedno przywrócenie sesji w panelu, nowy ekran startowy po utracie ważności sesji (P-START-PUSTY; `vilda_frame_sync.js` 3 → 4, `vilda_home_gabinet_start.js` 19 → 20, `vilda_home_gabinet.js` 35 → 36, 2026-12-02)
 
 Zgłoszenie z iPhone'a (PWA): po ponownym otwarciu aplikacji i zalogowaniu w powłoce Start pokazywał kafelki „Rozpocznij pracę”, a po przejściu do DocPro i z powrotem był pusty do przeładowania. Zablokowany panel dostawał sygnał tego samego logowania dwa razy (BroadcastChannel `vilda-auth` i zdarzenie `storage` klucza `vilda-auth-ping-v1`) i dwa razy wołał `VildaVault.tryRestoreSession()`. `_a()` w sejfie sprawdza `T()` przed pierwszym `await`, więc oba wywołania kończyły się `He("restore")`, a drugie odblokowanie unieważniało tokeny `captureSyncOperationSession()` pobrane między nimi. Ekran startowy Gabinetu zamontowany w tej chwili po ukryciu panelu sam się kończył, a Gabinet trzymał jego martwy uchwyt.
