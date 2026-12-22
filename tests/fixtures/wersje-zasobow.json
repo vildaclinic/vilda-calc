@@ -1264,8 +1264,8 @@
   "sha256": "cf140c2b4ddd456d56308af8c9cfe83d826bff4bfb941989038a2e02bae08ee4"
  },
  "vilda_centile_live_data.js": {
-  "v": 12,
-  "sha256": "5047cfdc1af0f49227fb22b90f9cbadaf190889b32dc843c8b46df651443a0a3"
+  "v": 13,
+  "sha256": "f0b69aa5d20d96e18b52268805e0979176015677f271af2c41501a211decbafe"
  },
  "vilda_centile_live_host.js": {
   "v": 1,
@@ -2276,8 +2276,8 @@
   "sha256": "190a280a322799971f9d761a403ea637b122b0b8ba5e5e4393febea91c2682ba"
  },
  "vilda_summary_tabs.js": {
-  "v": 5,
-  "sha256": "a786c51aa13d6702c1571e062f753820081ce710a82c55542d9adc0fc2120e67"
+  "v": 6,
+  "sha256": "a2371bc7e68b48a16811247aa460753d5764b9792afee6c9de16250f0f2559cf"
  },
  "vilda_sync.js": {
   "v": 65,
