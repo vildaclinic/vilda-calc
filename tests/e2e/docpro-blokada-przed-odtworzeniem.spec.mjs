@@ -106,9 +106,9 @@ test('DocPro w powłoce: do pierwszego odtworzenia sesji przyciski list punktów
   const przed = await kontrolki(docpro);
   // Od #1362 (P-PRO-HISTORY) szkic sesji ma znacznik planu i adapter odczytuje go dopiero po ustaleniu
   // planu (VildaGrowthMode). Przy wstrzymanym starcie uwierzytelniania plan jest nieustalony i wtedy
-  // isMainSessionRestorePending() może dawać false, choć pierwsze odtworzenie się nie odbyło. To otwarte
-  // pytanie: czy tak ma być, czeka na decyzję właściciela, a test celowo tego nie rozstrzyga (nie sprawdza
-  // tu `czeka`). Warunkiem wstępnym jest brak wyniku pierwszego odtworzenia przy trwającej blokadzie wizyty.
+  // isMainSessionRestorePending() może dawać false, choć pierwsze odtworzenie się nie odbyło. Test celowo
+  // nie rozstrzyga, czy tak ma być (nie sprawdza tu `czeka`). Warunkiem wstępnym jest brak wyniku
+  // pierwszego odtworzenia przy trwającej blokadzie wizyty.
   expect(przed.odtworzenie, 'DocPro czeka na pierwsze odtworzenie sesji').toBeNull();
   expect(przed.tryb).toBe('preparing');
   for (const lista of ['gh', 'otylosc', 'bisfosfoniany']) {

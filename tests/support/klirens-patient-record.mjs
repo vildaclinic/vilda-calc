@@ -310,8 +310,9 @@ function zainstalujFasade({ pid, otherId, patient, shouldSelect, wTymSamymObiekc
 
 // Od #1362 dokument wiąże szkic wzrastania z planem i kontem przy pierwszym odczycie.
 // Dokument, który odczytał szkic jako gość, blokuje go po zalogowaniu
-// (VildaPersistence.isGrowthSessionBlocked()); czy tak ma być, czeka na decyzję
-// właściciela. Pomocnik omija tę ścieżkę: prawdziwy panel otwarty po zalogowaniu
+// (VildaPersistence.isGrowthSessionBlocked()): szkic z innego planu lub konta zostaje
+// odizolowany (decyzja właściciela z 22.12.2026, wariant (a)); ten pomocnik tego nie
+// sprawdza i omija tę ścieżkę: prawdziwy panel otwarty po zalogowaniu
 // startuje od razu z kontem, więc ramka Klirensu dostaje fasadę konta przy
 // zakończeniu startu logowania, przed odczytem szkicu Startu.
 // Pod obciążeniem dokument zdąży wcześniej odłożyć pierwsze odtworzenie sesji

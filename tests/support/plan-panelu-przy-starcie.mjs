@@ -2,8 +2,8 @@ import { expect } from '@playwright/test';
 
 // P-PRO-HISTORY (#1362): Steroidy, HOMA-IR i Cukrzyca czytają szkic wizyty konta
 // PRO tylko przy rozstrzygniętym planie, a ponownie dopiero przy zdarzeniu sesji
-// (vilda:auth-boot-settled, vilda:session-changed, pageshow, focus, pokazanie panelu;
-// Cukrzyca także przy vilda:growth-mode-changed).
+// (m.in. vilda:auth-boot-settled, vilda:session-changed, pageshow, focus, pokazanie
+// panelu; Cukrzyca także przy vilda:growth-mode-changed).
 // Prawdziwy podpisany token PRO nowy dokument weryfikuje asynchronicznie, już po
 // vilda:auth-boot-settled. Steroidy i HOMA-IR nie słuchają vilda:growth-mode-changed,
 // więc przy prawdziwym tokenie wizytę wczytują dopiero przy pageshow albo focus.

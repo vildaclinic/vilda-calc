@@ -451,8 +451,8 @@ test.describe('panel powłoki z innym pacjentem', () => {
       await oznacz(start, 'start-x');
 
       // 5a (E5 9): skok nie prowadzi już do DocPro. Z bramką PRO powłoka ma Gabinet: przechodzi do Startu i otwiera tam
-      // Kartę Y na „Leczeniu”. Start trzyma X z niezapisanym formularzem, więc najpierw pyta strażnik — w tym samym
-      // dokumencie i zanim cokolwiek się wczyta (formularz X nie przepada bez decyzji lekarza).
+      // Kartę Y na „Leczeniu”. Start ma otwartą wizytę X, więc najpierw pyta strażnik — w tym samym dokumencie
+      // i zanim cokolwiek się wczyta (formularz X nie przepada bez decyzji lekarza).
       const { historia } = await kliknijSkokGH(page);
       await expect(page.locator('iframe.app-pane[title="Start"]'), 'skok prowadzi do Gabinetu (Start)').toBeVisible({ timeout: 20000 });
       // PRO: otwarta wizyta X w Gabinecie. Przed otwarciem Karty Y pyta strażnik otwartej wizyty
