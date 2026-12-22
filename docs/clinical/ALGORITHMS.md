@@ -46985,8 +46985,9 @@ PO-8), a wpis usunięty na obu urządzeniach zniknie z leczenia i z oceny (PO-7)
    blokuje wpisu lekarza. Zapis rozpoczęty w Karcie kończy się w całości u tego samego pacjenta także wtedy, gdy lekarz od razu
    otworzy innego; dotąd przy poprawce i usunięciu dawnego punktu zostawało wtedy samo przeniesienie, a zmiana przepadała bez słowa.
 7. *Monitor DocPro* — naprawa z banera „Zmień … na Kontynuację” zapisuje się w dzienniku, a lista z `obesityTherapyMonitorSetPoints`
-   jest listą, do której dziennik dokłada swoje wpisy (M7). Dawny punkt z takiej listy (np. z wczytanego pliku) przenosi się do
-   dziennika przy następnej zmianie. Zmiana lekarza nie przepada bez słowa i nie trafia w inny wpis:
+   jest listą, do której dziennik dokłada swoje wpisy (M7). Tak samo lista, którą podmieniła inna ramka powłoki (np. pacjent otwarty
+   na Start drugi raz, z nowszego zapisu wizyty). Dawny punkt z takiej listy (np. z wczytanego pliku) zostaje na niej i przenosi się
+   do dziennika przy następnej zmianie. Zmiana lekarza nie przepada bez słowa i nie trafia w inny wpis:
    - *Dziennik jeszcze nieprzeczytany* — zmiana czeka na odczyt i zapisuje się po nim. Monitor zapisuje zawsze jedno działanie
      naraz, w tej kolejności, w jakiej lekarz je wykonał, a wcześniejsze nieudane ponawia po nich. Dziennik czyta się także po
      odtworzeniu pacjenta przez powłokę. Dotąd DocPro wczytany w tle, zanim wybrano pacjenta, nie czytał go aż do zapisu wizyty,

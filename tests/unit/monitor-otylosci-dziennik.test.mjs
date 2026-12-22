@@ -140,7 +140,8 @@ function strona(wizyty = [PUNKTY], formularz = wizyty[0], notatki = [], zMagazyn
     },
     /** Inna ramka powłoki zapisała listę punktów w magazynie karty (np. Start po powrocie z DocPro). */
     podmien(lista, pid = PID) {
-      pamiec.set('vildaCurrentPatientId', pid); pamiec.set('OBESITY_THERAPY_POINTS', JSON.stringify(lista));
+      if (pid) pamiec.set('vildaCurrentPatientId', pid); else pamiec.delete('vildaCurrentPatientId');
+      pamiec.set('OBESITY_THERAPY_POINTS', JSON.stringify(lista));
       window.dispatchEvent(Object.assign(new Event('storage'), { key: 'OBESITY_THERAPY_POINTS' }));
     },
     magazyn: () => JSON.parse(pamiec.get('OBESITY_THERAPY_POINTS')),
@@ -740,6 +741,75 @@ describe('lista na ekranie starsza niż dziennik — nic nie ginie', () => {
     await h.uruchom();
     expect(h.lista()).toEqual(CZTERY);
     expect(h.magazyn()).toHaveLength(4);
+  });
+
+  /** Ta sama pacjentka otwarta na Start z zapisu wizyty, w którym jest dawny punkt, nieznany monitorowi z poprzedniego wczytania. */
+  const WRZESIEN = P('p-wrz', 'continue', '2026-09-08', 5, 76, 162);
+  const Z_WRZESNIEM = ['start 2026-04-14 80', 'continue 2026-08-04 77', 'continue 2026-09-08 76', 'continue 2026-11-10 74.6'];
+  async function zDziennikiem() {
+    const h = strona(); await h.gotowe;
+    await h.dodaj('continue', '2026-11-10', 7, 74.6, 163.4);
+    return Object.assign(h, { zWizyty: [...kopia(h.window.obesityTherapyPoints), WRZESIEN] });
+  }
+
+  it('listę podmieniła inna ramka, a jest na niej nowy dawny punkt: zostaje na liście, w magazynie karty i w zapisie wizyty', async () => {
+    const h = await zDziennikiem();
+    h.podmien(h.zWizyty);
+    await h.uruchom();
+    expect(h.lista()).toEqual(Z_WRZESNIEM);
+    expect(h.magazyn().map((p) => p.weight)).toEqual([80, 77, 76, 74.6]);
+    await h.zapiszDane();
+    expect(h.s.wizyty[0]).toHaveLength(4);
+    expect(h.lista()).toEqual(Z_WRZESNIEM);
+  });
+
+  it('to samo, gdy lekarz od razu dodaje pomiar, zanim monitor przeczytał dziennik', async () => {
+    const h = await zDziennikiem();
+    h.podmien(h.zWizyty);
+    await h.dodaj('continue', '2026-12-08', 8, 73.8, 163.9);
+    await h.uruchom();
+    expect(h.lista()).toEqual([...Z_WRZESNIEM, 'continue 2026-12-08 73.8']);
+    expect(await h.dziennik()).toEqual(h.lista());
+  });
+
+  it('to samo przy ponownym odczycie listy z magazynu karty (obesityTherapyMonitorReloadFromStorage)', async () => {
+    const h = await zDziennikiem();
+    h.window.VildaPersistence.writeModuleJSON('OBESITY_THERAPY_POINTS', h.zWizyty);
+    h.window.obesityTherapyMonitorReloadFromStorage();
+    await h.wczytaj(null);
+    expect(h.lista()).toEqual(Z_WRZESNIEM);
+  });
+
+  /** Lekarz coś zmienił, odczyt dziennika jeszcze trwa, a inna ramka podmienia listę. */
+  async function wTrakcieOdczytu(h, zmiana, podmiana) {
+    let pusc; h.s.odczyt = new Promise((ok) => { pusc = ok; });
+    await zmiana();
+    podmiana();
+    h.s.odczyt = null; pusc(); await chwila();
+    await h.uruchom((ms) => ms === 350); await h.uruchom();
+  }
+
+  it('pusta lista z innej ramki w trakcie odczytu dziennika nie zabiera dawnych punktów', async () => {
+    const h = strona(); await h.gotowe;
+    await wTrakcieOdczytu(h, () => h.dodaj('continue', '2026-12-08', 8, 73.8, 163.9), () => h.podmien([]));
+    expect(h.lista()).toEqual(['start 2026-04-14 80', 'continue 2026-08-04 77', 'continue 2026-12-08 73.8']);
+    expect(await h.dziennik()).toEqual(h.lista());
+    await h.zapiszDane();
+    expect(h.s.wizyty[0].map((p) => p.weight)).toEqual([80, 77, 73.8]);
+  });
+
+  it('usunięcie, które czeka na odczyt, zapisuje się mimo pustej listy z innej ramki', async () => {
+    const h = strona(); await h.gotowe;
+    await wTrakcieOdczytu(h, () => h.usun('p-sie'), () => h.podmien([]));
+    expect(await h.dziennik()).toEqual(['start 2026-04-14 80']);
+    expect(h.lista()).toEqual(['start 2026-04-14 80']);
+  });
+
+  it('lista z innej ramki bez wskazanego pacjenta w karcie nie trafia do dziennika pacjentki otwartej w DocPro', async () => {
+    const h = strona(); await h.gotowe;
+    const obca = [P('obcy-start', 'start', '2026-05-04', 1, 95, 171), P('obcy-lip', 'continue', '2026-07-06', 3, 91, 171.5)];
+    await wTrakcieOdczytu(h, () => h.dodaj('continue', '2026-11-10', 7, 74.6, 163.4), () => h.podmien(obca, null));
+    expect(await h.dziennik()).toEqual(['start 2026-04-14 80', 'continue 2026-08-04 77', 'continue 2026-11-10 74.6']);
   });
 
   /** Powłoka podała pacjenta bez listy: monitor sam bierze ją z ostatniej wizyty (sejf). */
