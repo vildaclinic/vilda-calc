@@ -1,4 +1,4 @@
-(function(a){"use strict";var o=a.document,d={terminarz:{src:"terminarz.html?embedded=1",dockPath:"terminarz.html",title:"Terminarz",noScrollTopBtn:!0},lab:{src:"przelicznik-jednostek.html?embedded=1",dockPath:"przelicznik-jednostek.html",title:"Jednostki laboratoryjne"},klirens:{src:"kalkulator-klirens.html?embedded=1",dockPath:"kalkulator-klirens.html",title:"Kalkulator klirensu"},docpro:{src:"docpro.html?embedded=1",dockPath:"docpro.html",title:"DocPro"},start:{src:"index.html?embedded=1",dockPath:"index.html",title:"Start"},homa:{src:"homa-ir.html?embedded=1",dockPath:"homa-ir.html",title:"HOMA-IR"},steroidy:{src:"steroidy.html?embedded=1",dockPath:"steroidy.html",title:"Steroidy"},notatki:{src:"notatki.html?embedded=1",dockPath:"notatki.html",title:"Notatnik"},ustawienia:{src:"ustawienia.html?embedded=1",dockPath:"ustawienia.html",title:"Ustawienia"},edu:{src:"materialy-edukacyjne.html?embedded=1",dockPath:"materialy-edukacyjne.html",title:"Materia\u0142y edukacyjne"},cukrzyca:{src:"cukrzyca.html?embedded=1",dockPath:"cukrzyca.html",title:"Cukrzyca"}},Et=8e3,l=Object.create(null),c=null,b=null;function y(t){
+(function(a){"use strict";var o=a.document,d={terminarz:{src:"terminarz.html?embedded=1",dockPath:"terminarz.html",title:"Terminarz",noScrollTopBtn:!0},lab:{src:"przelicznik-jednostek.html?embedded=1",dockPath:"przelicznik-jednostek.html",title:"Jednostki laboratoryjne"},klirens:{src:"kalkulator-klirens.html?embedded=1",dockPath:"kalkulator-klirens.html",title:"Kalkulator klirensu"},docpro:{src:"docpro.html?embedded=1",dockPath:"docpro.html",title:"DocPro"},start:{src:"index.html?embedded=1",dockPath:"index.html",title:"Start"},gh:{src:"kalkulator-gh.html?embedded=1",dockPath:"kalkulator-gh.html",title:"Dawka GH / IGF-1"},homa:{src:"homa-ir.html?embedded=1",dockPath:"homa-ir.html",title:"HOMA-IR"},steroidy:{src:"steroidy.html?embedded=1",dockPath:"steroidy.html",title:"Steroidy"},notatki:{src:"notatki.html?embedded=1",dockPath:"notatki.html",title:"Notatnik"},ustawienia:{src:"ustawienia.html?embedded=1",dockPath:"ustawienia.html",title:"Ustawienia"},edu:{src:"materialy-edukacyjne.html?embedded=1",dockPath:"materialy-edukacyjne.html",title:"Materia\u0142y edukacyjne"},cukrzyca:{src:"cukrzyca.html?embedded=1",dockPath:"cukrzyca.html",title:"Cukrzyca"}},Et=8e3,l=Object.create(null),c=null,b=null;function y(t){
   // Publiczna nazwa trasy zawsze staje sie jednym ze stalych kluczy ramki.
   // Nie przepuszczamy obiektu z wlasna konwersja klucza do dalszych operacji.
   switch(t){
@@ -8,6 +8,7 @@
     case "docpro":return "docpro";
     case "start":return "start";
     case "homa":return "homa";
+    case "gh":return "gh";
     case "steroidy":return "steroidy";
     case "notatki":return "notatki";
     case "ustawienia":return "ustawienia";
@@ -69,7 +70,7 @@ a.addEventListener("pagehide",Su_prepareForAppReload,true);
 a.addEventListener("pageshow",function(event){
   if(event&&event.persisted){Su_updateReloadPending=false;Su_updateReloadPreparing=false}
 },true);
-function W(){var t=String(a.location.hash||"").match(/^#\/([a-z]+)/);return y(t&&t[1])}function O(t){return t=String(t||""),/#\/terminarz/.test(t)||/(^|\/)terminarz\.html(\?|#|$)/.test(t)?"terminarz":/#\/lab/.test(t)||/przelicznik-jednostek\.html(\?|#|$)/.test(t)?"lab":/#\/klirens/.test(t)||/kalkulator-klirens\.html(\?|#|$)/.test(t)?"klirens":/#\/docpro/.test(t)||/(^|\/)docpro\.html(\?|#|$)/.test(t)?"docpro":/#\/start/.test(t)||/(^|\/)index\.html(\?|#|$)/.test(t)?"start":/#\/homa/.test(t)||/(^|\/)homa-ir\.html(\?|#|$)/.test(t)?"homa":/#\/steroidy/.test(t)||/(^|\/)steroidy\.html(\?|#|$)/.test(t)?"steroidy":/#\/notatki/.test(t)||/(^|\/)notatki\.html(\?|#|$)/.test(t)?"notatki":/#\/ustawienia/.test(t)||/(^|\/)ustawienia\.html(\?|#|$)/.test(t)?"ustawienia":/#\/edu/.test(t)||/(^|\/)materialy-edukacyjne\.html(\?|#|$)/.test(t)?"edu":/#\/cukrzyca/.test(t)||/(^|\/)cukrzyca\.html(\?|#|$)/.test(t)?"cukrzyca":null}function F(viewHeight){try{var t=o.getElementById("mobileBottomDock");if(!t)return 0;var e=t.getBoundingClientRect();if(!e||!e.height)return 0;var r=viewHeight>0?viewHeight:a.visualViewport&&a.visualViewport.height||a.innerHeight||0;if(!r)return 0;var n=Math.round(r-e.top);return n>0&&n<r?n:0}catch{return 0}}
+function W(){var t=String(a.location.hash||"").match(/^#\/([a-z]+)/);return y(t&&t[1])}function O(t){return t=String(t||""),/#\/terminarz/.test(t)||/(^|\/)terminarz\.html(\?|#|$)/.test(t)?"terminarz":/#\/lab/.test(t)||/przelicznik-jednostek\.html(\?|#|$)/.test(t)?"lab":/#\/klirens/.test(t)||/kalkulator-klirens\.html(\?|#|$)/.test(t)?"klirens":/#\/docpro/.test(t)||/(^|\/)docpro\.html(\?|#|$)/.test(t)?"docpro":/#\/start/.test(t)||/(^|\/)index\.html(\?|#|$)/.test(t)?"start":/#\/gh/.test(t)||/(^|\/)kalkulator-gh\.html(\?|#|$)/.test(t)?"gh":/#\/homa/.test(t)||/(^|\/)homa-ir\.html(\?|#|$)/.test(t)?"homa":/#\/steroidy/.test(t)||/(^|\/)steroidy\.html(\?|#|$)/.test(t)?"steroidy":/#\/notatki/.test(t)||/(^|\/)notatki\.html(\?|#|$)/.test(t)?"notatki":/#\/ustawienia/.test(t)||/(^|\/)ustawienia\.html(\?|#|$)/.test(t)?"ustawienia":/#\/edu/.test(t)||/(^|\/)materialy-edukacyjne\.html(\?|#|$)/.test(t)?"edu":/#\/cukrzyca/.test(t)||/(^|\/)cukrzyca\.html(\?|#|$)/.test(t)?"cukrzyca":null}function F(viewHeight){try{var t=o.getElementById("mobileBottomDock");if(!t)return 0;var e=t.getBoundingClientRect();if(!e||!e.height)return 0;var r=viewHeight>0?viewHeight:a.visualViewport&&a.visualViewport.height||a.innerHeight||0;if(!r)return 0;var n=Math.round(r-e.top);return n>0&&n<r?n:0}catch{return 0}}
 function U(){
   try{
     var pane=l[c],doc=pane&&pane.frame&&pane.frame.contentDocument;
@@ -431,7 +432,7 @@ function Sw_confirmsDraft(win,payloadJSON){
     const host=Sp_account(a),sender=Sp_account(from),receiver=Sp_account(win);
     if(!next||!host||sender?.userId!==host.userId||receiver?.userId!==host.userId
       ||!entry.loaded||entry.stale||!frame.hidden||frame.isConnected===false)return false;
-    const previous=from.VildaDataImportExport?.confirmedDraftSource?.(payloadJSON,host.userId);
+    const previous=from.VildaDataImportExport?.confirmedDraftSource?.(payloadJSON,host.userId,next.route);
     return !!(Sw_tickets.has(previous)&&prior===Sw_lastClinicalExit&&previous.route===prior.route&&previous.epoch===prior.epoch
       &&previous.entry===entry&&previous.frame===frame&&previous.win===from&&previous.doc===from.document
       &&previous.doc===frame.contentDocument&&previous.doc===entry.loadedDocument&&entry.writerBlockedDocument!==previous.doc
@@ -455,7 +456,7 @@ function Sw_messageCurrent(id){
   if(!message||!Sw_source(message.win))return false;
   try{return message.win.VildaPanelPacjent===message.panel&&message.panel.isWriteAuthorityCurrent(message.ticket)}catch{return false}
 }
-function Gp_w(t){var e=t?l[t]:null;if(!e||!e.frame)return null;try{return e.frame.contentWindow||null}catch{return null}}function Gp_s(){try{var t=Gp_w(c)||Gp_w("start"),e=t&&t.VildaPersistence;if(!e||typeof e.readMainSession!="function")return"";var r=e.readMainSession();if(!r||typeof r!="object")return"";var n=Object.assign({},r);delete n.timestampISO;var i=JSON.stringify(n),u=0,s;for(s=0;s<i.length;s+=1)u=u*31+i.charCodeAt(s)|0;return i.length+":"+u}catch{return""}}function Gp_f(t){var e=Gp_w(t);if(!e)return;/* P-SPOZYCIE-SESJA (A, decyzja wlasciciela 2026-12-14): przed zapisem panelu, ktory oddaje sterowanie, konczymy jego zaplanowane obliczenie szacowanego spozycia (to samo vildaFlushPendingIntakeForVisit, ktorego DocPro uzywa przed zapisem wizyty). Edycja pomiaru na Starcie zeruje historie spozycia i liczy ja od nowa z opoznieniem; bez tego zapis przy przejsciu utrwalal w sesji glownej intake.history:null, a ukryty Start nie ma juz prawa zapisu (P-SESJA-AKTYWNY-AUTOR). Obliczenie odtworzenia funkcja pomija jak dotad; panel obcy (Gp5_obcy) bez obliczenia. Rejestr: docs/clinical/ALGORITHMS.md, P-SPOZYCIE-SESJA. */try{!Gp5_obcy(e)&&typeof e.vildaFlushPendingIntakeForVisit=="function"&&e.vildaFlushPendingIntakeForVisit()}catch{}try{typeof e.vildaPersistFlushNow=="function"&&e.vildaPersistFlushNow({force:!0})}catch{}try{
+function Gp_w(t){var e=t?l[t]:null;if(!e||!e.frame)return null;/* Panel, ktory sie nie wczytal (strona bledu przegladarki, np. bez sieci), jest obcym oknem. Nie ma czego zapisac ani o co zapytac, wiec dla powloki to brak okna. */try{var win=e.frame.contentWindow;if(win)void win.document;return win||null}catch{return null}}function Gp_s(){try{var t=Gp_w(c)||Gp_w("start"),e=t&&t.VildaPersistence;if(!e||typeof e.readMainSession!="function")return"";var r=e.readMainSession();if(!r||typeof r!="object")return"";var n=Object.assign({},r);delete n.timestampISO;var i=JSON.stringify(n),u=0,s;for(s=0;s<i.length;s+=1)u=u*31+i.charCodeAt(s)|0;return i.length+":"+u}catch{return""}}function Gp_f(t){var e=Gp_w(t);if(!e)return;/* P-SPOZYCIE-SESJA (A, decyzja wlasciciela 2026-12-14): przed zapisem panelu, ktory oddaje sterowanie, konczymy jego zaplanowane obliczenie szacowanego spozycia (to samo vildaFlushPendingIntakeForVisit, ktorego DocPro uzywa przed zapisem wizyty). Edycja pomiaru na Starcie zeruje historie spozycia i liczy ja od nowa z opoznieniem; bez tego zapis przy przejsciu utrwalal w sesji glownej intake.history:null, a ukryty Start nie ma juz prawa zapisu (P-SESJA-AKTYWNY-AUTOR). Obliczenie odtworzenia funkcja pomija jak dotad; panel obcy (Gp5_obcy) bez obliczenia. Rejestr: docs/clinical/ALGORITHMS.md, P-SPOZYCIE-SESJA. */try{!Gp5_obcy(e)&&typeof e.vildaFlushPendingIntakeForVisit=="function"&&e.vildaFlushPendingIntakeForVisit()}catch{}try{typeof e.vildaPersistFlushNow=="function"&&e.vildaPersistFlushNow({force:!0})}catch{}try{
   e.vildaSession&&typeof e.vildaSession.saveNow=="function"&&e.vildaSession.saveNow({force:!0});
   if(!e.VildaDataImportExport?.hasUnconfirmedMainSessionWrite?.())return true;
 }catch{}
@@ -475,7 +476,7 @@ function Ss_patientId(){try{return a.sessionStorage&&a.sessionStorage.getItem("v
 // A -> B -> A and two anonymous intakes are distinct, even if all labels match.
 // Only the opaque generation leaves this host. It is not a permission to save.
 var Sc_owner=null,Sc_generation=0,Sc_pending=false;
-var Sc_privateTools=["steroidy","homa","cukrzyca"];
+var Sc_privateTools=["steroidy","homa","cukrzyca","gh"];
 function Sc_account(){
   try{
     var record=a.sessionStorage.getItem("vilda-vault-session-v2");
@@ -1536,7 +1537,7 @@ function Sm_labOwnerMatches(home,patientId){
       const state=api.getSaveReadiness();
       if(!state||["main-session-owner-conflict","accepted-load-pending","readiness-unavailable","clear-in-progress"].includes(state.reason))return false;
     }
-    const draft=a.VildaPersistence?.readMainSession?.({strict:true});
+    const draft=a.VildaPersistence?.readMainSession?.({strict:true,ownerOnly:true});
     return (!draft?.patientId||draft.patientId===patientId)&&(!draft?.visit?.patientId||draft.visit.patientId===patientId);
   }catch{return false}
 }
@@ -2303,7 +2304,7 @@ function Sn_patientSourceAccount(source,route,owner){
   const account=source&&Sp_account(source);
   if(account)return ()=>account.userId===owner?.userId&&Sp_sameAccount(source,account);
   // Embedded reference tools can be authenticated through the session bridge.
-  const bridge=!source?.VildaVault&&["homa","steroidy","edu","cukrzyca"].includes(route)&&source?.VildaSession;
+  const bridge=!source?.VildaVault&&["homa","gh","steroidy","edu","cukrzyca"].includes(route)&&source?.VildaSession;
   return ()=>!!(owner&&bridge&&source.VildaSession===bridge&&!source.VildaVault&&
     bridge.hasSessionKey?.()&&bridge.isLoggedIn?.()&&!Sp_sessionUnavailable(source));
 }

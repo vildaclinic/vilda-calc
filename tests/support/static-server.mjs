@@ -46,7 +46,7 @@ function createE2eServiceWorker(source, wersja) {
   const expectedVisitPaths = new Set([
     '/inter-font.css', '/vilda_ui_intents.js', '/vilda_przerwana_praca.js', '/vilda_clear_recovery.js',
     '/vilda_patient_record_crypto.js', '/vilda_patient_record_history.js', '/vilda_sync_epoch.js', '/vilda_epoch_sync.js', '/vilda_spreadsheet_export.js',
-    '/vilda_docpro_visit_guard.js',
+    '/vilda_docpro_visit_guard.js', '/vilda_skok_docpro.js',
     '/vilda_visit_context.js', '/vilda_visit_history_ui.js', '/vilda_visit_history_ui.css',
     '/vilda_home_workspace.js', '/vilda_home_workspace.css',
     '/vilda_home_perinatal.js', '/vilda_sga_birth_results.css', '/vilda_patient_sga_ui.css',
@@ -54,7 +54,7 @@ function createE2eServiceWorker(source, wersja) {
     '/vilda_home_diet.js', '/vilda_home_diet_bmi.css', '/vilda_home_diet.css',
     '/vilda_home_dialog_history.js', '/vilda_home_patient_data.js', '/vilda_home_patient_note_host.js', '/vilda_home_patient_note_host.css', '/vilda_home_patient.js', '/vilda_home_patient.css',
     '/vilda_home_patient_native.js', '/vilda_home_patient_native.css', '/vilda_home_patient_native_note.js',
-    '/vilda_patient_treatment_ui.js', '/vilda_patient_treatment_ui.css', '/vilda_gh_punkty_karta.js', '/vilda_gh_wydanie.js', '/vilda_gh_wydanie_karta.js', '/vilda_gh_wskazniki.js',
+    '/vilda_patient_treatment_ui.js', '/vilda_patient_treatment_ui.css', '/vilda_gh_punkty_karta.js', '/vilda_gh_wydanie.js', '/vilda_gh_wydanie_karta.js', '/vilda_gh_kalkulator.js', '/vilda_gh_kalkulator.css', '/vilda_gh_programy_dane.js', '/vilda_gh_wskazniki.js',
     '/vilda_icd10_pl_data.js', '/vilda_icd10_search.js', '/vilda_icd10_favorites.js', '/vilda_icd10_picker.js', '/vilda_icd10_picker.css',
     '/vilda_home_reminders.js', '/vilda_home_reminders.css', '/vilda_home_reminders_runtime.js',
     '/vilda_home_gabinet.css', '/vilda_home_gabinet_start.css', '/vilda_home_gabinet_quick.js',

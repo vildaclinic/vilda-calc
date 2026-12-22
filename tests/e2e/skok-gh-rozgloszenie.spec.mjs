@@ -66,7 +66,7 @@ const zalozNotatkeGH = (page, patientId, ghPointId) => page.evaluate(async (d) =
 }, { patientId, ghPointId });
 
 /* Zwykłe wczytanie tak, jak robi to zakładka Pacjenci: rekord do formularza + vilda:patient-loaded. Opcjonalny
-   znacznik skipLoadChoice wysyła dziś skok do leczenia otyłości w DocPro (gh_therapy_monitor.js). */
+   znacznik skipLoadChoice wysyła dziś skok do leczenia otyłości w DocPro (vilda_skok_docpro.js). */
 const zwykleWczytanie = (page, patientId, { skipLoadChoice = false } = {}) => page.evaluate(async ({ pid, skip }) => {
   const p = await window.VildaVault.getPatient(pid);
   const snap = p.snapshots[0];

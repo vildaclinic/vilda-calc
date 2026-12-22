@@ -329,7 +329,7 @@ function readCurrentDecision(afterSave){
       }
       // Unchanged since a confirmed rapid intake save: this unbound form is its saved copy.
       if(reference===null&&fingerprint!==null&&fingerprint===rapidSavedReference(owner))reference=fingerprint;
-      state=reference!==null?(matchesSavedVisit(fingerprint,reference,owner.patientId)?i.SAVED:i.DIRTY):(decisionHasData(value)?i.NEW_PATIENT:i.HIDDEN);
+      state=reference!==null?(matchesSavedVisit(fingerprint,reference,owner.patientId)&&!statusGrowthChanged(value,ref?.growth)?i.SAVED:i.DIRTY):(decisionHasData(value)?i.NEW_PATIENT:i.HIDDEN);
       ready=sameDecisionOwner(owner,decisionOwner())&&generation===statusGeneration&&decisionReady(owner,afterSave);
     }
   }catch{ready=false}
@@ -541,7 +541,7 @@ function adoptSharedStatusReference(){
   if(ref&&typeof ref.patientId==="string"&&ref.patientId&&ref.patientId!==id)ref=null;
   var next=ref&&typeof ref.fp==="string"&&ref.fp?ref.fp:null;
   if(f!==next){clearPausedStatusEdit();readyStatusScope=null}
-  f=next;p=!!(next&&ref.dirty);
+  f=next;savedGrowth=next?ref.growth:null;p=!!(next&&ref.dirty);
   l=next?ref.savedAtISO||null:null;d=next?ref.snapshotCount||null:null;v=next?ref.patientName||null:null;
   if(next)markStatusReferenceReady();
   return next!==null;
@@ -581,7 +581,7 @@ function reconcileFromSharedReference(){
   if(_()){c(i.HIDDEN);return s}
   if(f===null){c(i.NEW_PATIENT);return s}
   var current=E();
-  if(current!==null)p=!matchesSavedVisit(current,f,statusPatientId());
+  if(current!==null)p=!matchesSavedVisit(current,f,statusPatientId())||statusGrowthChanged(ie(),savedGrowth);
   c(p?i.DIRTY:i.SAVED);return s;
 }
 function scheduleSharedStatusReconcile(){
@@ -755,6 +755,18 @@ function normalizeStatusEmptyBoneAge(value){
   if(Object.prototype.hasOwnProperty.call(context,"last")&&context.last!==null)return;
   delete advanced.boneAgeContext;
 }
+// From the age of 18 the PRO form has no growth table (P-PRO-HISTORY). Rows kept
+// with the visit stay out of the fingerprint: the first save of a new visit adds
+// them. The doctor corrects them in the intake table, and its history skips a row
+// with an empty field. So the rows of the last save have their own key.
+var savedGrowth=null;
+function statusGrowthKey(value){return n.VildaDataImportExport?.keptGrowthKey?.(value)??null}
+function statusGrowthChanged(value,saved){return n.VildaDataImportExport?.keptGrowthChanged?.(value,saved)===true}
+function captureStatusReference(){f=E();savedGrowth=statusGrowthKey(ie())}
+function normalizeStatusAdultGrowth(value){
+  var core=value&&value.core;
+  if(core&&core.advanced&&core.user&&core.user.age>=18&&!n.VildaGrowthMode?.free())delete core.advanced.data;
+}
 // Istniejący kontrakt vildaDietaPoWczytaniu/Bsc_dane: tylko manualtrue
 // oznacza wybór lekarza. Brak flagi w starszej referencji to również automat.
 function normalizeStatusAutomaticDiet(value){
@@ -831,7 +843,7 @@ function statusLoadChoiceApplied(detail){
   if(o){clearTimeout(o);o=null}
   // Wybranie wizyty zakończyło już synchroniczną synchronizację. Ustal bazę
   // teraz, zanim lekarz zacznie wpisywać pierwszy pomiar.
-  C();f=E();p=!1;I();markStatusReferenceReady();c(i.SAVED);
+  C();captureStatusReference();p=!1;I();markStatusReferenceReady();c(i.SAVED);
 }
 // P-CHIP-KLIRENS: rendering all renal calculators materializes their empty
 // control defaults. These are equivalent to an absent calculator in the save
@@ -1357,7 +1369,7 @@ function normalizeClcrStatusInputs(session){
     }
   });
 }
-function Q(){if(typeof n.collectUserData!="function")return null;try{var e=n.collectUserData({source:"save-status-indicator"});return e?(delete e.timestampISO,JSON.stringify(e)):null}catch{return null}}function P(e){if(!e||typeof e!="object")return e;var t;try{t=JSON.parse(JSON.stringify(statusGrowthPayload(e)))}catch{return e}return delete t.timestampISO,delete t.timestamp,delete t.version,delete t.savedAtISO,t}function X(e){if(!e||typeof e!="object")return e;normalizeSodiumStatusQuantities(e);normalizePotassiumStatusQuantities(e);normalizeUrateCreatinineStatusInputs(e);normalizeCacrDzmStatusInputs(e);normalizeMagnesiumCalciumStatusInputs(e);normalizePhosphorusCreatinineStatusInputs(e);normalizeProteinCreatinineStatusInputs(e);normalizeCalciumCitrateStatusInputs(e);try{["savedAtISO","source","version","legacyVersion","currentVersion","selectedFormula","preserveAcrossVersions","preservedInputs","summary"].forEach(function(t){try{delete e[t]}catch{}}),e.inputs&&typeof e.inputs=="object"&&(["fullName","age","ageMonths","sex","weight","height","formulaSearch","formulaPicker","samePatientMode","currentVersion","version","selectedFormula"].forEach(function(t){try{delete e.inputs[t]}catch{}}),Object.keys(e.inputs).forEach(function(t){if(/unit$/i.test(t))try{delete e.inputs[t]}catch{}}))}catch{}normalizeClcrStatusInputs(e);return e}function b(e){if(!e||typeof e!="object")return e;try{delete e.doctor}catch{}try{delete e.zscore}catch{}try{delete e.bpDataToggle}catch{}try{delete e.bisphos}catch{}return e}function ee(e){try{statusGrowthInputs().forEach(function(t){e&&e[t]&&e[t].data&&typeof e[t].data=="object"&&(e[t].data={measurements:e[t].data.measurements})})}catch{}return e}function M(e){if(e!=null){if(Array.isArray(e)){for(var t=[],r=0;r<e.length;r++){var a=M(e[r]);a!==void 0&&t.push(a)}return t.length?t:void 0}if(typeof e=="object"){for(var u=Object.create(null),m=Object.keys(e).sort(),y=0;y<m.length;y++){var T=M(e[m[y]]);T!==void 0&&(u[m[y]]=T)}return Object.keys(u).length?u:void 0}return typeof e=="string"?e.trim()===""?void 0:e:typeof e=="boolean"&&e===!1?void 0:e}}function te(e){try{if(e?.core)e.core=statusGrowthPayload(e.core);normalizeStatusInputs(e);normalizeStatusUiDefaults(e);normalizeStatusVaultMetadata(e);normalizeStatusEmptyBoneAge(e);normalizeStatusAutomaticDiet(e);normalizeStatusMeasurementUi(e);e&&e.clcr&&X(e.clcr);e&&e.core&&ee(e.core);var t=M(e);return t===void 0?{}:t}catch{return e}}function ne(){var e=n.VildaPersistence;try{if(e&&typeof e.readClcrSession=="function")return e.readClcrSession()}catch{}return null}function re(){if(typeof n.collectUserData!="function"||typeof n.hasMeaningfulMainSessionData!="function")return!1;try{var e=n.collectUserData({source:"save-status-fullform-check"});return!!(e&&n.hasMeaningfulMainSessionData(e))}catch{return!1}}function C(){if(statusReadOnly)return;if(typeof n.saveMainSessionNow=="function"&&re())try{n.saveMainSessionNow({force:!0})}catch{}}function ie(){var e=n.VildaPersistence;try{if(e&&typeof e.readMainSession=="function"){var t=e.readMainSession();if(t&&typeof t=="object")return P(t)}}catch{}if(typeof n.collectUserData=="function")try{var r=n.collectUserData({source:"save-status-canonical-fallback"});return typeof n.hasMeaningfulMainSessionData=="function"?r&&n.hasMeaningfulMainSessionData(r)?P(r):null:r?P(r):null}catch{}return null}function E(){var e=ie();if(e==null)return null;if(e&&typeof e=="object"&&e.clcr!==void 0)try{delete e.clcr}catch{}b(e);var t=ne(),r=t?X(P(t)):null,a={core:e,clcr:r};a=te(a);try{return JSON.stringify(a)}catch{return null}}var O="vilda-save-ref-v1",L=null;function k(){try{var e=n.sessionStorage;if(!e)return L;var t=e.getItem(O),r=t?JSON.parse(t):null;if(r&&typeof r.fp==="string")try{r.fp=JSON.stringify(te(JSON.parse(r.fp)))}catch{}return r}catch{return L}}function U(e){L=e||null;if(statusReadOnly)return;try{var t=n.sessionStorage;if(!t)return;e?t.setItem(O,JSON.stringify(e)):t.removeItem(O)}catch{}}function I(){U(f?{fp:f,dirty:!!p,savedAtISO:l||null,snapshotCount:d||null,patientName:v||null}:null)}function N(){f=null,p=!1,U(null)}function ae(e){if(!e||typeof n.hasMeaningfulMainSessionData!="function"||!n.hasMeaningfulMainSessionData(e))return!1;var t;try{t=JSON.parse(JSON.stringify(e))}catch{return!0}return delete t.doctor,delete t.zscore,delete t.bpDataToggle,delete t.bisphos,delete t.clcr,delete t.steroid,n.hasMeaningfulMainSessionData(t)}function statusSharedSessionHasPatient(value){
+function Q(){if(typeof n.collectUserData!="function")return null;try{var e=n.collectUserData({source:"save-status-indicator"});return e?(delete e.timestampISO,JSON.stringify(e)):null}catch{return null}}function P(e){if(!e||typeof e!="object")return e;var t;try{t=JSON.parse(JSON.stringify(statusGrowthPayload(e)))}catch{return e}return delete t.timestampISO,delete t.timestamp,delete t.version,delete t.savedAtISO,t}function X(e){if(!e||typeof e!="object")return e;normalizeSodiumStatusQuantities(e);normalizePotassiumStatusQuantities(e);normalizeUrateCreatinineStatusInputs(e);normalizeCacrDzmStatusInputs(e);normalizeMagnesiumCalciumStatusInputs(e);normalizePhosphorusCreatinineStatusInputs(e);normalizeProteinCreatinineStatusInputs(e);normalizeCalciumCitrateStatusInputs(e);try{["savedAtISO","source","version","legacyVersion","currentVersion","selectedFormula","preserveAcrossVersions","preservedInputs","summary"].forEach(function(t){try{delete e[t]}catch{}}),e.inputs&&typeof e.inputs=="object"&&(["fullName","age","ageMonths","sex","weight","height","formulaSearch","formulaPicker","samePatientMode","currentVersion","version","selectedFormula"].forEach(function(t){try{delete e.inputs[t]}catch{}}),Object.keys(e.inputs).forEach(function(t){if(/unit$/i.test(t))try{delete e.inputs[t]}catch{}}))}catch{}normalizeClcrStatusInputs(e);return e}function b(e){if(!e||typeof e!="object")return e;try{delete e.doctor}catch{}try{delete e.zscore}catch{}try{delete e.bpDataToggle}catch{}try{delete e.bisphos}catch{}return e}function ee(e){try{statusGrowthInputs().forEach(function(t){e&&e[t]&&e[t].data&&typeof e[t].data=="object"&&(e[t].data={measurements:e[t].data.measurements})})}catch{}return e}function M(e){if(e!=null){if(Array.isArray(e)){for(var t=[],r=0;r<e.length;r++){var a=M(e[r]);a!==void 0&&t.push(a)}return t.length?t:void 0}if(typeof e=="object"){for(var u=Object.create(null),m=Object.keys(e).sort(),y=0;y<m.length;y++){var T=M(e[m[y]]);T!==void 0&&(u[m[y]]=T)}return Object.keys(u).length?u:void 0}return typeof e=="string"?e.trim()===""?void 0:e:typeof e=="boolean"&&e===!1?void 0:e}}function te(e){try{if(e?.core)e.core=statusGrowthPayload(e.core);normalizeStatusAdultGrowth(e);normalizeStatusInputs(e);normalizeStatusUiDefaults(e);normalizeStatusVaultMetadata(e);normalizeStatusEmptyBoneAge(e);normalizeStatusAutomaticDiet(e);normalizeStatusMeasurementUi(e);e&&e.clcr&&X(e.clcr);e&&e.core&&ee(e.core);var t=M(e);return t===void 0?{}:t}catch{return e}}function ne(){var e=n.VildaPersistence;try{if(e&&typeof e.readClcrSession=="function")return e.readClcrSession()}catch{}return null}function re(){if(typeof n.collectUserData!="function"||typeof n.hasMeaningfulMainSessionData!="function")return!1;try{var e=n.collectUserData({source:"save-status-fullform-check"});return!!(e&&n.hasMeaningfulMainSessionData(e))}catch{return!1}}function C(){if(statusReadOnly)return;if(typeof n.saveMainSessionNow=="function"&&re())try{n.saveMainSessionNow({force:!0})}catch{}}function ie(){var e=n.VildaPersistence;try{if(e&&typeof e.readMainSession=="function"){var t=e.readMainSession();if(t&&typeof t=="object")return P(t)}}catch{}if(typeof n.collectUserData=="function")try{var r=n.collectUserData({source:"save-status-canonical-fallback"});return typeof n.hasMeaningfulMainSessionData=="function"?r&&n.hasMeaningfulMainSessionData(r)?P(r):null:r?P(r):null}catch{}return null}function E(){var e=ie();if(e==null)return null;if(e&&typeof e=="object"&&e.clcr!==void 0)try{delete e.clcr}catch{}b(e);var t=ne(),r=t?X(P(t)):null,a={core:e,clcr:r};a=te(a);try{return JSON.stringify(a)}catch{return null}}var O="vilda-save-ref-v1",L=null;function k(){try{var e=n.sessionStorage;if(!e)return L;var t=e.getItem(O),r=t?JSON.parse(t):null;if(r&&typeof r.fp==="string")try{r.fp=JSON.stringify(te(JSON.parse(r.fp)))}catch{}return r}catch{return L}}function U(e){L=e||null;if(statusReadOnly)return;try{var t=n.sessionStorage;if(!t)return;e?t.setItem(O,JSON.stringify(e)):t.removeItem(O)}catch{}}function I(){U(f?{fp:f,growth:savedGrowth,dirty:!!p,savedAtISO:l||null,snapshotCount:d||null,patientName:v||null}:null)}function N(){f=null,p=!1,U(null)}function ae(e){if(!e||typeof n.hasMeaningfulMainSessionData!="function"||!n.hasMeaningfulMainSessionData(e))return!1;var t;try{t=JSON.parse(JSON.stringify(e))}catch{return!0}return delete t.doctor,delete t.zscore,delete t.bpDataToggle,delete t.bisphos,delete t.clcr,delete t.steroid,n.hasMeaningfulMainSessionData(t)}function statusSharedSessionHasPatient(value){
   if(!value||typeof value!=="object")return false;
   var user=value.user||{},name=value.name&&String(value.name).trim();
   return !!(name||user.weight||user.height||user.age!=null&&user.age!=="");
@@ -1403,7 +1415,7 @@ function H(state){
   if(f===null){c(_()?i.HIDDEN:i.NEW_PATIENT);return}
   var current=E();
   if(current!==null){
-    var dirty=!matchesSavedVisit(current,f,statusPatientId());
+    var dirty=!matchesSavedVisit(current,f,statusPatientId())||statusGrowthChanged(ie(),savedGrowth);
     if(p!==dirty){p=dirty;I()}
     c(dirty?i.DIRTY:i.SAVED);
   }
@@ -1449,7 +1461,7 @@ function publishCommittedStatus(detail,witness){
   committedStatusSelector={patientId:witness.patientId,snapshotId:witness.snapshotId,applySequence:witness.applySequence};
   l=detail.savedAtISO||null;d=detail.snapshotCount||null;v=detail.name||null;h=null;
   if(o){clearTimeout(o);o=null}
-  f=fingerprint;p=false;I();
+  f=fingerprint;savedGrowth=statusGrowthKey(witness.payload);p=false;I();
   var scope=captureStatusScope(),started=Date.now();
   confirmingSaveOwner=owner;
   publishStatusLater(function finish(){
@@ -1482,14 +1494,14 @@ function G(e){
   l=e&&e.savedAtISO||null;d=e&&e.snapshotCount||null;v=e&&e.name||null;h=null;
   o&&(clearTimeout(o),o=null);
   var target=e&&typeof e.patientId==="string"?e.patientId:statusPatientId();
-  publishStatusLater(function(){C();f=E();p=false;I();markStatusReferenceReady();c(i.SAVED);renderCurrentStatusDecision(false)},target,"load");
+  publishStatusLater(function(){C();captureStatusReference();p=false;I();markStatusReferenceReady();c(i.SAVED);renderCurrentStatusDecision(false)},target,"load");
 }function x(e){
   if(statusReadOnly){scheduleSharedStatusReconcile();return}
   if(obsoleteImport(e))return;
   decisionOwnerBoundary();invalidateStatusPublication(),l=null,d=null,v=e&&e.name||null,h=null,N();
   o&&(clearTimeout(o),o=null);
   publishStatusLater(function(){if(_()){c(i.HIDDEN);return}c(i.NEW_PATIENT)},statusPatientId());
-}function Z(){decisionOwnerBoundary();if(statusReadOnly){scheduleSharedStatusReconcile();return}invalidateStatusPublication(),confirmApplySequence(),h=null,o&&(clearTimeout(o),o=null),publishStatusLater(function(){C(),f=E(),p=!1,I(),markStatusReferenceReady(),c(i.SAVED)},statusPatientId())}function K(){rapidSaved=null;decisionOwnerBoundary();invalidateStatusPublication(),confirmApplySequence(),N(),l=null,d=null,v=null,S=null,h=null,o&&(clearTimeout(o),o=null),c(i.HIDDEN),setTimeout(function(){s!==i.HIDDEN&&_()&&c(i.HIDDEN)},300)}function cancelUnconfirmedSaveStatus(){
+}function Z(){decisionOwnerBoundary();if(statusReadOnly){scheduleSharedStatusReconcile();return}invalidateStatusPublication(),confirmApplySequence(),h=null,o&&(clearTimeout(o),o=null),publishStatusLater(function(){C(),captureStatusReference(),p=!1,I(),markStatusReferenceReady(),c(i.SAVED)},statusPatientId())}function K(){rapidSaved=null;decisionOwnerBoundary();invalidateStatusPublication(),confirmApplySequence(),N(),l=null,d=null,v=null,S=null,h=null,o&&(clearTimeout(o),o=null),c(i.HIDDEN),setTimeout(function(){s!==i.HIDDEN&&_()&&c(i.HIDDEN)},300)}function cancelUnconfirmedSaveStatus(){
   if(s!==i.SAVING)return;
   var decision=readCurrentDecision(true);
   if(!decision.ready)return;

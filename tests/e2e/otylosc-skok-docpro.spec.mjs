@@ -10,6 +10,7 @@ import { expect, test } from '../support/test-czas.mjs';
 //   SK-3 „Włączenie w DocPro →” (brak aktywnego cyklu) — zwykłe okno „Nowy pomiar / Odtwórz zapis”, potem monitor
 //        gotowy do nowego Włączenia;
 //   SK-4 wygląd sekcji jak na makiecie (małe przyciski, białe tło, kolory odznak źródła; telefon bez poziomego przewijania).
+//   SK-6 skok działa bez monitora GH na stronie (P-GH-DO-KARTY 5b: odbiornik skoku w osobnym vilda_skok_docpro.js).
 // Dane pacjentów wyłącznie FIKCYJNE; sejf zakładany na potrzeby testu.
 test.use({ serviceWorkers: 'block', chwila: '2026-11-18T12:00:00Z' });
 
@@ -104,6 +105,43 @@ test.describe('Karta pacjenta → monitor leczenia otyłości w DocPro', () => {
     expect(okna.some((t) => /odniesieniem/.test(t)), 'monitor pyta jak dotąd przy zmianie punktu odniesienia').toBe(true);
     expect((await punktyDziennika(page, pid))[0]).toEqual(['start', '2026-04-14', 79.6]);
     expect(await wersjeWizyty(page, pid), 'poprawka w dzienniku nie tworzy wersji wizyty').toBe(1);
+  });
+
+  // P-OTYLOSC-PORZADEK (DO14 e). Karta prosi: „otwórz ten wpis, sprawdź go i zapisz”. Gdy pacjentka była już wczytana,
+  // monitor nie znał jeszcze zapisu wizyty z synchronizacji i jego zapis nie kończył oczekiwania.
+  test('SK-1a: poprawkę Włączenia zna tylko zapis wizyty, który dotarł po wczytaniu pacjentki — zapis z DocPro kończy oczekiwanie oceny', async ({ page }) => {
+    test.setTimeout(150_000);
+    page.on('dialog', (d) => d.accept());
+    await docpro(page);
+    const pid = await pacjentka(page, [MIGAWKA[0], P('p-lis', 'continue', '2026-11-03', 6, 75.2, 162.9)]);
+    const doDocPro = async () => {
+      await karta(page, pid);
+      await wiersz(page, '2026-04-14').getByRole('button', { name: 'Edytuj w DocPro →' }).click();
+      await expect(page.locator('#obesityEditBar')).toContainText('Edytujesz punkt: Włączenie', { timeout: 20000 });
+    };
+    const ocena = async () => {
+      await karta(page, pid);
+      await page.locator('.vilda-ko-seg').getByRole('tab', { name: 'Analiza' }).click();
+      return page.locator('.vilda-oba-verdict .vilda-oba-vt');
+    };
+    await doDocPro();
+    await przycisk(page, 'Włączenie leczenia').click();
+    await expect(komunikat(page)).toContainText('Zapisano w dzienniku leczenia');
+    // Synchronizacja przynosi sam zapis wizyty z drugiego urządzenia: jest w nim poprawka, której notatki tu nie ma.
+    await page.evaluate(async (id) => {
+      const D = window.VildaDziennikOtylosci, V = window.VildaVault;
+      const wizyta = (await V.getPatient(id)).snapshots[0].payload;
+      const stan = await D.wczytaj(id, wizyta.obesityTherapyPoints), start = stan.punkty.find((p) => p.type === 'start');
+      const poprawka = D.planPoprawki(stan, id, start.id, { ...start, weight: 82.4 }).wersje[0];
+      await V.savePatient({ ...wizyta, obesityTherapyPoints: stan.punkty.map((p) => (p === start
+        ? { ...p, weight: 82.4, dziennik: { ...p.dziennik, versionId: poprawka.id } } : p)) }, { patientId: id, dedup: false });
+    }, pid);
+    await expect(await ocena()).toHaveText('Ocena wstrzymana — brakuje wersji wpisu z 14.04.2026');
+
+    await doDocPro();
+    await przycisk(page, 'Włączenie leczenia').click();
+    await expect(komunikat(page)).toContainText('Zapisano w dzienniku leczenia');
+    await expect(await ocena()).toHaveText(/^Odpowiedź wystarczająca/);
   });
 
   test('SK-2: „Dodaj ponownie w DocPro →” wypełnia monitor z usuniętego Zakończenia', async ({ page }) => {
@@ -207,6 +245,25 @@ test.describe('Karta pacjenta → monitor leczenia otyłości w DocPro', () => {
     await expect(docpro.locator('#obesityWeight')).toHaveValue('80');
     await expect(docpro.locator('#vildaLoadChoiceModal')).toHaveCount(0);
     expect(await page.evaluate(() => location.hash)).toBe('#/docpro');
+  });
+
+  test('SK-6: „Edytuj w DocPro →” działa bez monitora GH na stronie', async ({ page }) => {
+    test.setTimeout(150_000);
+    // Etap 5b zdejmuje monitor GH z DocPro. Tu nie dochodzi jego plik, a skok ma skończyć się jak w SK-1.
+    await page.route(/\/gh_therapy_monitor\.js(\?|$)/, (route) => route.abort());
+    await docpro(page);
+    expect(await page.evaluate(() => typeof window.refreshGHTherapyMonitor), 'monitora GH nie ma').toBe('undefined');
+    const pid = await pacjentka(page);
+    await karta(page, pid);
+    await wiersz(page, '2026-04-14').getByRole('button', { name: 'Edytuj w DocPro →' }).click();
+
+    await page.waitForFunction((id) => window._vildaCurrentPatientId === id, pid, { timeout: 20000 });
+    await expect(page.locator('#obesityEditBar')).toContainText('Edytujesz punkt: Włączenie', { timeout: 20000 });
+    await expect(pole(page, 'obesityWeight')).toHaveValue('80');
+    await expect(pole(page, 'obesityDate')).toHaveValue('2026-04-14');
+    await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
+    expect(await page.evaluate(() => window.sessionStorage.getItem('vilda:gh-jump')), 'zamiar zużyty').toBeNull();
+    expect(await wersjeWizyty(page, pid), 'sam skok niczego nie zapisuje').toBe(1);
   });
 
   test('SK-4: wygląd sekcji jak na makiecie — komputer i telefon', async ({ page }) => {

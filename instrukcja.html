@@ -69,9 +69,9 @@
   <link href="vilda_chrome.css?v=75" rel="stylesheet">
 <script src="vilda_logger.js?v=2"></script>
 <script src="vilda_html.js?v=5"></script>
-<script src="vilda_persistence_adapter.js?v=48"></script>
+<script src="vilda_persistence_adapter.js?v=49"></script>
 <script src="vilda_reminders_privacy.js?v=1"></script>
-<script src="vilda_session_bridge.js?v=349"></script>
+<script src="vilda_session_bridge.js?v=356"></script>
 <script src="vilda_init.js?v=6"></script>
 <script src="vilda_deps.js?v=98"></script>
 <script>
@@ -130,7 +130,7 @@
       }
       </script>
 <link href="inline_instrukcja_00.css?v=1" rel="stylesheet">
-<script src="vilda_chrome.js?v=449"></script>
+<script src="vilda_chrome.js?v=455"></script>
   <link rel="stylesheet" href="vilda_phone_landscape.css?v=2">
   <script src="vilda_phone_landscape.js?v=3"></script>
 </head>
@@ -165,6 +165,15 @@
                           </div>
             <h3 class="guide-tile-title">DocPro</h3>
             <p class="guide-tile-copy">Moduły lekarskie.</p>
+            <div class="guide-tile-footer"><span>Rozwiń moduły</span></div>
+          </button>
+
+          <button type="button" class="guide-tile" data-guide-page="gh">
+            <div class="guide-tile-top">
+              <span class="guide-tile-icon" aria-hidden="true"><i data-lucide="syringe"></i></span>
+                          </div>
+            <h3 class="guide-tile-title">Dawka GH / IGF-1</h3>
+            <p class="guide-tile-copy">Dawka i ilość leku.</p>
             <div class="guide-tile-footer"><span>Rozwiń moduły</span></div>
           </button>
 
@@ -420,7 +429,7 @@
         "title": "Leczenie hormonem wzrostu / IGF-1",
         "audience": "Dla lekarza",
         "audienceType": "doctor",
-        "description": "To główna brama do podmodułów związanych z terapią rhGH i interpretacją IGF-1. Wprowadzone dane somatyczne i wiekowe budują kontekst kliniczny, w którym aplikacja dobiera dalsze ścieżki oceny oraz monitorowania leczenia."
+        "description": "To główna brama do podmodułów związanych z terapią rhGH i interpretacją IGF-1. Leczenie hormonem wzrostu prowadzi się w Karcie pacjenta, a w DocPro punkty leczenia są tylko do odczytu. Dawkę bez otwartego pacjenta oblicza kalkulator „Dawka GH / IGF-1” w menu „Narzędzia kliniczne” → „Pozostałe kalkulatory”."
       },
       {
         "title": "SNP",
@@ -481,6 +490,30 @@
         "audience": "Dla lekarza",
         "audienceType": "doctor",
         "description": "Narzędzie do seryjnego przeliczania wielu wartości na Z-score w jednym przebiegu. Przyspiesza pracę wtedy, gdy chcesz porównać kilka wyników laboratoryjnych lub auxologicznych w jednolitym standardzie interpretacyjnym."
+      }
+    ]
+  },
+  "gh": {
+    "title": "Dawka GH / IGF-1",
+    "href": "kalkulator-gh.html",
+    "modules": [
+      {
+        "title": "Kalkulator dawki GH / IGF-1",
+        "audience": "Dla lekarza",
+        "audienceType": "doctor",
+        "description": "Kalkulator jest w menu „Narzędzia kliniczne” → „Pozostałe kalkulatory” → „Dawka GH / IGF-1” i wymaga planu Vilda PRO. Wybierz program i preparat oraz wpisz masę ciała, a kalkulator poda dawkę. Jest przeznaczony wyłącznie dla lekarzy i ma charakter edukacyjny."
+      },
+      {
+        "title": "Ilość leku i zalecenia",
+        "audience": "Dla lekarza",
+        "audienceType": "doctor",
+        "description": "Kalkulator podaje, ile leku potrzeba na 90 dni, 180 dni albo inny okres, i proponuje datę kontroli. Przycisk „Kopiuj zalecenia” kopiuje gotowy tekst zaleceń."
+      },
+      {
+        "title": "Kalkulator a Karta pacjenta",
+        "audience": "Dla lekarza",
+        "audienceType": "doctor",
+        "description": "Kalkulator nie bierze danych z Karty pacjenta i niczego nie zapisuje. Dawkę dla pacjenta oblicza się w Karcie pacjenta, w otwartej wizycie — tam obliczenie zapisuje się w wizycie. Wpisane wartości zostają po przejściu na inny ekran, a znikają po kliknięciu „Wyczyść pola”, po otwarciu, zmianie lub zamknięciu Karty pacjenta, po rozpoczęciu nowej wizyty lub pomiaru bez karty, po wylogowaniu i po zamknięciu aplikacji."
       }
     ]
   },

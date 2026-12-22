@@ -65,7 +65,7 @@
   <link href="style.css?v=100" rel="stylesheet">
   <link href="sidebar.css" rel="stylesheet">
   <link href="vilda_chrome.css?v=75" rel="stylesheet">
-  <link href="vilda_auth_ui.css?v=105" rel="stylesheet">
+  <link href="vilda_auth_ui.css?v=107" rel="stylesheet">
 <link href="vilda_patient_sga_ui.css?v=1" rel="stylesheet">
   <link href="vilda_patients_list.css?v=17" rel="stylesheet">
 <link href="vilda_urodzeniowe_rozbieznosc.css?v=1" rel="stylesheet" />
@@ -74,9 +74,9 @@
 
   <script defer src="vilda_logger.js?v=2"></script>
   <script defer src="vilda_html.js?v=5"></script>
-  <script defer src="vilda_persistence_adapter.js?v=48"></script>
+  <script defer src="vilda_persistence_adapter.js?v=49"></script>
 <script src="vilda_reminders_privacy.js?v=1"></script>
-  <script defer src="vilda_session_bridge.js?v=349"></script>
+  <script defer src="vilda_session_bridge.js?v=356"></script>
   <script defer src="vilda_init.js?v=6"></script>
   <script defer src="vilda_crypto.js?v=20"></script>
   <script defer src="vilda_retention.js?v=3"></script>
@@ -101,7 +101,7 @@
 <script defer src="vilda_sync_epoch.js?v=4"></script>
 <script defer src="vilda_patient_record_crypto.js?v=1"></script>
 <script defer src="vilda_patient_record_history.js?v=1"></script>
-<script defer src="vilda_vault.js?v=327"></script>
+<script defer src="vilda_vault.js?v=329"></script>
   <script defer src="vilda_epoch_sync.js?v=6"></script>
   <script defer src="vilda_sync.js?v=65"></script>
   <script defer src="vilda_sync_integration.js?v=66"></script>
@@ -119,7 +119,7 @@
 <script defer src="vilda_bmi.js?v=10"></script>
 <script defer src="vilda_tempo_wzrastania.js?v=4"></script>
 <script defer src="vilda_postepy_doroslego_dane.js?v=4"></script>
-<script defer src="vilda_postepy_doroslego.js?v=8"></script>
+<script defer src="vilda_postepy_doroslego.js?v=9"></script>
 <script defer src="vilda_postepy_doroslego_ui.js?v=8"></script>
 <script defer src="vilda_postepy_doroslego_wydruk.js?v=6"></script>
 <script defer src="vilda_werdykt.js?v=7"></script>
@@ -132,14 +132,14 @@
 <link rel="stylesheet" href="vilda_global_search.css?v=2">
 <script defer src="vilda_global_search.js?v=8"></script>
 <script defer src="vilda_global_search_view.js?v=7"></script>
-<script defer src="vilda_search_navigation.js?v=1"></script>
+<script defer src="vilda_search_navigation.js?v=2"></script>
 <script defer src="vilda_ui_intents.js?v=9"></script>
 <script defer src="vilda_patients_list.js?v=21"></script>
 <script defer src="vilda_visit_context.js?v=7"></script>
-<script defer src="vilda_auth_ui.js?v=625"></script>
+<script defer src="vilda_auth_ui.js?v=630"></script>
 <script defer src="vilda_przerwana_praca.js?v=1"></script>
 <script defer src="vilda_urodzeniowe_rozbieznosc.js?v=1"></script>
-<script defer src="vilda_cykle_leczenia.js?v=17"></script>
+<script defer src="vilda_cykle_leczenia.js?v=19"></script>
 <script defer src="vilda_version_history_ui.js?v=17"></script>
 <link rel="stylesheet" href="vilda_visit_history_ui.css?v=1">
 <script defer src="vilda_visit_history_ui.js?v=3"></script>
@@ -276,6 +276,12 @@
                 <svg width="10" height="10" viewBox="0 0 12 10" fill="none"><path d="M1 5l3.5 3.5L11 1" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
               </span>
               Moduł DocPro — protokoły endokrynologiczne
+            </li>
+            <li>
+              <span class="sub-plan__check sub-plan__check--pro" aria-hidden="true">
+                <svg width="10" height="10" viewBox="0 0 12 10" fill="none"><path d="M1 5l3.5 3.5L11 1" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </span>
+              Kalkulator dawki GH / IGF-1 — dawka, ilość leku i zalecenia do skopiowania
             </li>
             <li>
               <span class="sub-plan__check sub-plan__check--pro" aria-hidden="true">
@@ -648,6 +654,14 @@
                 <th colspan="3" scope="colgroup">Kalkulatory ogólne</th>
               </tr>
               <tr class="tr-feature">
+                <td class="td-feat-name">
+                  Kalkulator dawki GH / IGF-1
+                  <small>Dawka, ilość leku i zalecenia dla wpisanej masy ciała; dawkę dla pacjenta liczysz w Karcie pacjenta</small>
+                </td>
+                <td class="td-check"><span class="check-no" aria-label="niedostępne">—</span></td>
+                <td class="td-check"><span class="check-yes-pro" aria-label="dostępne"><svg width="10" height="8" viewBox="0 0 12 10" fill="none"><path d="M1 5l3.5 3.5L11 1" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></td>
+              </tr>
+              <tr class="tr-feature">
                 <td class="td-feat-name">Kalkulator HOMA-IR</td>
                 <td class="td-check"><span class="check-yes-teal" aria-label="dostępne"><svg width="10" height="8" viewBox="0 0 12 10" fill="none"><path d="M1 5l3.5 3.5L11 1" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></td>
                 <td class="td-check"><span class="check-yes-pro" aria-label="dostępne"><svg width="10" height="8" viewBox="0 0 12 10" fill="none"><path d="M1 5l3.5 3.5L11 1" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></td>
@@ -756,7 +770,7 @@
 <!-- ─── Skrypty ────────────────────────────────────────────────────────── -->
 <script defer src="vilda_pro_access.js?v=19"></script>
 <script defer src="vilda_pro_ui.js?v=5"></script>
-<script defer src="vilda_chrome.js?v=449"></script>
+<script defer src="vilda_chrome.js?v=455"></script>
 
 <script defer src="inline_subskrypcja_00.js?v=4"></script>
 
