@@ -958,7 +958,11 @@
         };
         for (const candidate of item.candidates) {
           make('p','PRO · ' + describe(candidate.point),group);
-          if (!item.protected) option(candidate.same ? 'To jeden pomiar' : 'Zachowaj tę wersję PRO',
+          if (item.protected) continue;
+          // Only the older record has a bone age. The doctor decides whether it belongs to this row.
+          const bone = item.source.boneAgeYears != null && candidate.point.boneAgeYears == null;
+          if (bone) option('To jeden pomiar. Dodaj wiek kostny do wersji PRO','one',candidate.index);
+          option(candidate.same ? 'To jeden pomiar' : 'Zachowaj tę wersję PRO' + (bone ? ' bez wieku kostnego' : ''),
             candidate.same ? 'one' : 'keep',candidate.index);
         }
         if (item.protected) {

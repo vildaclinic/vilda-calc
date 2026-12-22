@@ -171,6 +171,7 @@ v.VildaGrowthHistory = (() => {
     const advanced = Array.isArray(history(payload)) ? history(payload) : [];
     const series = verifiedSeries(payload,advanced,source), occurrences = new Map();
     const items = [];
+    let measured = null;
     const counts = new Map(), byId = new Map(), byMonth = new Map(), dayCount = new Map(), dayMatch = new Map();
     for (const r of source) {
       if (series) occurrences.set(month(r),(occurrences.get(month(r))||0)+1);
@@ -208,7 +209,15 @@ v.VildaGrowthHistory = (() => {
       }
       const candidates = [...new Set([...linked,...(byMonth.get(month(row))||[])])]
         .filter(n => safe(advanced[n]) && !therapy(advanced[n]))
-        .map(n => ({index:n,point:point(advanced[n]),same:equal(row,advanced[n])}));
+        .map(n => {
+          const own = point(advanced[n]);
+          // P-WIEK-KOSTNY-ZAPIS: its treatment point may already give this row a bone age.
+          if (row.boneAgeYears != null && own.boneAgeYears == null) {
+            const read = (measured ||= tempoMeasurements(payload)).filter(p => !p.ghId && p.uid === id(advanced[n]) && equal(own,p));
+            if (read.length === 1 && read[0].boneAgeYears != null) own.boneAgeYears = read[0].boneAgeYears;
+          }
+          return {index:n,point:own,same:equal(row,own)};
+        });
       const sourcePoint = point(row);
       items.push({source:sourcePoint,candidates,protected:therapy(row) || !sourcePoint});
     }
@@ -247,9 +256,13 @@ v.VildaGrowthHistory = (() => {
       if (item.protected) fail();
       if (action === 'one' || action === 'keep') {
         const selected = item.candidates.find(c => target === c.index);
-        if (!selected || (action === 'one' && !selected.same) || targets.has(target)) fail();
+        // One measurement has one bone age. When the doctor confirms the same
+        // measurement, a value only the older record has goes to the PRO row.
+        const bone = action === 'one' && selected?.point.boneAgeYears == null ? item.source.boneAgeYears : null;
+        if (!selected || (action === 'one' && !selected.same && bone == null) || targets.has(target)) fail();
         targets.add(target);
         if (!id(rows[target])) rows[target] = {...rows[target],uid:newId()};
+        if (bone != null) rows[target] = {...rows[target],boneAgeYears:bone};
       } else if (action === 'both' || action === 'import') {
         if (action === 'both' && !item.candidates.length) fail();
         rows.push({...item.source,uid:newId()});
@@ -1515,12 +1528,56 @@ function Bb7(t){
   if(!MeasurementUseBasic() && t?.dateISO)return 'day:'+t.dateISO+'|'+Me(t);
   return t&&t.ageMonths!=null?String(t.ageMonths):""}
 function Bb4(t,e){if(!t||!e)return!1;const n=function(r){return typeof r=="number"&&isFinite(r)?r:null};return n(t.height)===n(e.height)&&n(t.weight)===n(e.weight)}
+// P-WIEK-KOSTNY-ZAPIS (G19). Wiek kostny tez nalezy do tresci wiersza (K3), ale porownujemy go osobno od wzrostu
+// i masy: lekarz mogl tu zmienic jedno, a inne urzadzenie drugie. Czytany jak pole wieku kostnego: liczba albo jej
+// tekst, wieksza od 0 i nie wieksza niz 20 lat. Brak pola, null, '' i wartosc spoza zakresu to jeden stan: brak.
+function BbaLata(t) {
+  const v = t?.boneAgeYears, n = v == null || String(v).trim() === '' ? NaN : Number(String(v).replace(',', '.'));
+  return n > 0 && n <= 20 ? n : null;
+}
+// Kopia wiersza t z wiekiem kostnym wiersza e.
+function BbaZ(t, e) {
+  const n = JSON.parse(JSON.stringify(t));
+  if (BbaLata(n) !== BbaLata(e)) n.boneAgeYears = BbaLata(e);
+  return n;
+}
+// Tylko jednoznaczne dopasowanie: najwyzej jeden wiersz o tej tozsamosci w kazdej z list.
+function BbaJeden(S, listy) {
+  return listy.every(t => qe(t).filter(x => Bb7(x) === S).length < 2);
+}
+// Dawny wiersz bez uid dostaje je przy pierwszej poprawce w Gabinecie, takze samego wieku kostnego. Ten sam miesiac, dzien
+// i wymiary, jeden taki wiersz bez uid w formularzu i w bazie, a w glowie tylko ten z uid: to ten sam pomiar, a nie drugi.
+function BbaDawny(w, glowa, formularz, baza) {
+  if (MeasurementUseBasic() || !w.uid) return null;
+  const S = Bb7({...w, uid: null}), ile = t => qe(t).filter(x => Bb7(x) === S).length;
+  return S && !ile(glowa) && ile(formularz) === 1 && ile(baza) === 1 && Bb4(w, Bb3(formularz)[S]) && Bb4(w, Bb3(baza)[S]) &&
+    qe(glowa).filter(x => Bb4(x, w) && Bb7({...x, uid: null}) === S).length === 1 ? S : null;
+}
+// Pomiar samej wizyty z glowy: w formularzu nowej wizyty jest juz wierszem historii (ten sam uid, miesiac i wymiary).
+// Brama nie widziala go wcale, wiec wynik dopisany w tamtej wizycie znikal z historii nowej.
+// Gdy pomiar pokazuje w formularzu tylko punkt GH (P-GH-NOWY-POMIAR), a punkt nie ma tego wyniku, dochodzi wiersz:
+// taki sam, jaki archiwizacja utworzylaby, gdyby wynik byl znany przy otwarciu nowej wizyty.
+function BbaWizyta(a, F, e) {
+  const uid = MeasurementUseBasic() ? null : MeasurementCurrentUid(a), k = BAK_kontekst(a.advanced), S = mr(a.user);
+  if (!uid || !k || k.current?.source === 'legacy' || qe(a.advanced).some(x => x.uid === uid)) return [];
+  const w = F['uid:' + uid], u = a.user, m = Bag(u.age, u.ageMonths), lata = k.current?.atAgeMonths === m ? k.current.years : null;
+  if (w) return Me(w) === S ? [{...w, boneAgeYears: lata}] : [];
+  const blisko = (x, y) => x != null && Math.abs(x - y) <= 0.11, punkty = lata === null || uid === MeasurementCurrentUid(e) ? [] :
+    (e.ghTherapyPoints || []).filter(q => q && Bag(q.ageYears, q.ageMonths) === m && blisko(q.height, u.height) &&
+      (q.weight == null || u.weight == null || blisko(q.weight, u.weight)));
+  if (!punkty.length || punkty.some(q => BbaLata({boneAgeYears: q.boneAge}) === lata) || qe(e.advanced).some(x => Me(x) === S)) return [];
+  return [{uid, ageMonths: m, ageYears: m / 12, height: u.height, weight: u.weight ?? null,
+    ...(MeasurementDay(u.measuredAtISO) ? {dateISO: u.measuredAtISO} : {}), boneAgeYears: lata}];
+}
 function Bb3(t){const e={};return qe(t).forEach(function(n){const r=Bb7(n);r&&(e[r]=n)}),e}
 function Bb5(t){const e=new Error(t||"Zapis anulowany.");return e.vildaSaveAborted=!0,e}
-async function Bb6(t,e,n,r,o,Bdo){const a=r&&r.payload?r.payload:null;if(!a)return null;const c={};o&&o.patientId===t&&Array.isArray(o.wiersze)&&o.wiersze.forEach(function(l){l&&l.gdzie&&(c[l.gdzie+"|"+Bb7(l.pomiar)]=!0)});const i=[],y=[];if(Bdo)Bdo_dopisz(i,e,n,a),Bdo_sekcje(e,n,a);else GrowthTables().forEach(function(l){const d=Bb3(n?n[l]:null),p=Bb3(e?e[l]:null);qe(a[l]).forEach(function(w){const S=Bb7(w);if(!S)return;const z=d[S],F=p[S];// Wiersz, ktory lekarz JUZ raz przyjal z bazy: nie ma go w formularzu, bo formularz
+async function Bb6(t,e,n,r,o,Bdo){const a=r&&r.payload?r.payload:null;if(!a)return null;const c={};o&&o.patientId===t&&Array.isArray(o.wiersze)&&o.wiersze.forEach(function(l){l&&l.gdzie&&(c[l.gdzie+"|"+Bb7(l.pomiar)]=!0)});const i=[],y=[];if(Bdo)Bdo_dopisz(i,e,n,a),Bdo_sekcje(e,n,a);else GrowthTables().forEach(function(l){const d=Bb3(n?n[l]:null),p=Bb3(e?e[l]:null);qe(a[l]).concat(l==="advanced"?BbaWizyta(a,p,e):[]).forEach(function(w){let S=Bb7(w);if(!S)return;d[S]||p[S]||(S=BbaDawny(w,a[l],e[l],n&&n[l])||S);const z=d[S],F=p[S];// Wiersz, ktory lekarz JUZ raz przyjal z bazy: nie ma go w formularzu, bo formularz
 // pokazuje stan sprzed przyjecia — ale to nie znaczy, ze lekarz go skasowal. Wraca
 // do zapisu po cichu, bez ponownego pytania o to samo.
-if(c[l+"|"+S]&&!F){y.push({gdzie:l,rodzaj:"dodany",pomiar:w});return}if(!z&&!F){i.push({gdzie:l,rodzaj:"dodany",pomiar:w});return}if(!F||Bb4(w,F))return;z&&Bb4(F,z)&&i.push({gdzie:l,rodzaj:"zmieniony",pomiar:w,wZapisie:F})})});if(!i.length&&!y.length)return null;let d="scal";if(i.length&&Bb9&&!Bdo)try{const l=await Bb9({patientId:t,foreign:JSON.parse(JSON.stringify(i)),headSnapshotId:r.snapshotId||null,headSavedAtISO:r.savedAtISO||null});l==="nadpisz"||l==="anuluj"||l==="scal"?d=l:d="scal"}catch{d="scal"}
+if(c[l+"|"+S]&&!F){y.push({gdzie:l,rodzaj:"dodany",pomiar:w});return}if(!z&&!F){i.push({gdzie:l,rodzaj:"dodany",pomiar:w});return}if(!F)return;
+const hw=!Bb4(w,F)&&!!z&&Bb4(F,z),jeden=BbaJeden(S,[a[l],e[l],n&&n[l]]),ba=jeden&&BbaLata(w)!==BbaLata(F)&&BbaLata(F)===BbaLata(z);
+// Przyjecie bierze z bazy tylko to, co zmieniono gdzie indziej: wlasny wiek kostny albo wymiary lekarza zostaja.
+(hw||ba)&&i.push({gdzie:l,rodzaj:"zmieniony",pomiar:jeden?BbaZ(hw?w:F,ba?w:F):w,wZapisie:F})})});if(!i.length&&!y.length)return null;let d="scal";if(i.length&&Bb9&&!Bdo)try{const l=await Bb9({patientId:t,foreign:JSON.parse(JSON.stringify(i)),headSnapshotId:r.snapshotId||null,headSavedAtISO:r.savedAtISO||null});l==="nadpisz"||l==="anuluj"||l==="scal"?d=l:d="scal"}catch{d="scal"}
 if(d==="anuluj")throw Bb5("Zapis anulowany \u2014 nic nie zmieniono.");const p=d==="nadpisz"?y:y.concat(i);if(!p.length)return{decyzja:"nadpisz",liczba:0,wiersze:[]};p.forEach(function(c){const l=c.gdzie;(!e[l]||typeof e[l]!="object")&&(e[l]={}),(!e[l].data||typeof e[l].data!="object")&&(e[l].data={}),Array.isArray(e[l].data.measurements)||(e[l].data.measurements=[]);const y=e[l].data.measurements,d=JSON.parse(JSON.stringify(c.pomiar));if(c.rodzaj==="zmieniony"){let p=-1;for(let w=0;w<y.length;w+=1)if(y[w]&&y[w].ghSync!==!0&&Bb7(y[w])===Bb7(c.pomiar)){p=w;break}p>=0?y[p]=d:y.push(d)}else y.push(d)}), GrowthTables().forEach(function(c){try{e[c]&&e[c].data&&Array.isArray(e[c].data.measurements)&&e[c].data.measurements.sort(function(l,y){return(l.ageMonths||0)-(y.ageMonths||0)})}catch{}});try{typeof console<"u"&&console.warn&&console.warn("[vault] zapis na starszej kopii \u2014 przyjeto z bazy:",p.length)}catch{}return{decyzja:d,liczba:d==="scal"?i.length:0,wiersze:p.map(function(c){return{gdzie:c.gdzie,pomiar:c.pomiar}})}}
 /* P-WIEK-KOSTNY-WIZYTY: kontekst v1 odroznia badanie biezace od ostatniego.
    Anti-clobber nadal chroni legacy oraz pomiary, ale nie zamienia jawnego current:null

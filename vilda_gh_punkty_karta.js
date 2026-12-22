@@ -2359,11 +2359,14 @@
       if (!wspolne.length) continue;
       // Te same kryteria co w „Nowym pomiarze”. Tylko pomiar pominięty
       // ze względu na ten punkt może się pojawić po jego odłączeniu.
+      // Pierwsza próba bez wieku kostnego: dawniej pomiar był pomijany
+      // także wtedy, gdy punkt nie miał wieku kostnego tej wizyty.
       const archiwum = {visit: p.visit, user: u, ghTherapyPoints: wspolne,
-        advanced: {...p.advanced, data: {...p.advanced?.data, measurements: []}}};
+        advanced: {data: {measurements: []}}};
       api._ensureCurrentMeasurementInHistory(archiwum);
       if (archiwum.advanced.data.measurements.length) continue;
       archiwum.ghTherapyPoints = po;
+      archiwum.advanced = {...p.advanced, data: {...p.advanced?.data, measurements: []}};
       api._ensureCurrentMeasurementInHistory(archiwum);
       const wpis = archiwum.advanced.data.measurements[0];
       if (!wpis || wpis.uid !== uid) continue;

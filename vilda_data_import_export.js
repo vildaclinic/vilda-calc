@@ -4094,8 +4094,14 @@ function aa(e,original=e){if(!e||typeof e!="object"||growthPending())return;var 
     if(g){observation.arrowEnabled=true;observation.arrowComment=M}
     archiveObservation(e, original, observation);
     // P-GH-NOWY-POMIAR. Leave an existing GH point to the therapy
-    // bridge instead of appending a second manual advanced row.
-    const matchesGh=(function(){var L=e.ghTherapyPoints;if(!Array.isArray(L)||n===null)return!1;for(var x=0;x<L.length;x+=1){var q=L[x];if(!q||typeof q!="object")continue;var qm=Math.round((Number(q.ageYears)||0)*12+(Number(q.ageMonths)||0));if(qm!==s)continue;var qh=q.height!=null&&Number.isFinite(Number(q.height))?Number(q.height):null,qw=q.weight!=null&&Number.isFinite(Number(q.weight))?Number(q.weight):null;if(qh===null||Math.abs(qh-n)>.11)continue;if(qw!==null&&i!==null&&Math.abs(qw-i)>.11)continue;return!0}return!1})();
+    // bridge instead of appending a second manual advanced row. Exception:
+    // the point lacks this visit's dated bone age or has another one. Then
+    // only the row can keep it, and the two still count as one measurement
+    // (P-TEMPO-GH-KOPIA). An undated legacy value adds no row.
+    const visitBoneAge=BaVersioned&&BaContext.current?.source!=="legacy"?h:null;
+    const matchesGh=(function(){var L=e.ghTherapyPoints;if(!Array.isArray(L)||n===null)return!1;for(var x=0;x<L.length;x+=1){var q=L[x];if(!q||typeof q!="object")continue;var qm=Math.round((Number(q.ageYears)||0)*12+(Number(q.ageMonths)||0));if(qm!==s)continue;var qh=q.height!=null&&Number.isFinite(Number(q.height))?Number(q.height):null,qw=q.weight!=null&&Number.isFinite(Number(q.weight))?Number(q.weight):null;if(qh===null||Math.abs(qh-n)>.11)continue;if(qw!==null&&i!==null&&Math.abs(qw-i)>.11)continue;
+      if(visitBoneAge!==null&&Number(String(q.boneAge??"").replace(",","."))!==visitBoneAge)continue;
+      return!0}return!1})();
     function archiveIn(name) {
       if(!e[name] || typeof e[name]!=="object") e[name]={};
       if(!e[name].data || typeof e[name].data!=="object") e[name].data={};

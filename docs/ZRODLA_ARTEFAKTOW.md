@@ -2,12 +2,24 @@
 
 Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii `vilda-calc` (`audyt`, `main` i 73 gałęzie) oraz prywatnych repozytoriów właściciela dostępnych przez GitHub (P-ZRODLA, polecenie właściciela 2026-09-29).
 
+## P-WIEK-KOSTNY-ZAPIS w sejfie (22.12.2026)
+
+Najbardziej zewnętrzna warstwa łańcucha to
+`tools/wiek-kostny-zapis-vault-delta.mjs`. Działa po P-TEMPO-GH-KOPIA (baza
+`9130a999…`), która sama ją nakłada i zdejmuje. Zmienia bramę zapisu P14
+(`Bb6`), przegląd „Sprawdź pomiary” (`VildaGrowthHistory.review` i `resolve`)
+i dodaje funkcje `BbaLata`, `BbaZ`, `BbaJeden`, `BbaDawny` i `BbaWizyta`,
+których czytelnym źródłem jest `tools/wiek-kostny-zapis-vault.fragment.txt`.
+Pozostałe podstawienia są zapisane wprost w narzędziu. Warstwa odtwarza
+poprzedni obraz bajt w bajt. Polecenia zapisu i kontroli są te same co niżej.
+Blok natywny bez zmian. Test: `tests/unit/wiek-kostny-zapis-vault-boundary.test.mjs`.
+
 ## P-TEMPO-GH-KOPIA w sejfie (21–22.12.2026)
 
 Czytelnym źródłem aktualnej funkcji `VildaGrowthHistory.tempoMeasurements`
 w `vilda_vault.js` jest `tools/tempo-gh-kopia-vault.fragment.txt`. Narzędzie
-`tools/tempo-gh-kopia-vault-delta.mjs` jest najbardziej zewnętrzną warstwą
-łańcucha: działa po warstwie przywracania sesji (baza `aef299c5…`), zastępuje
+`tools/tempo-gh-kopia-vault-delta.mjs` nakłada warstwę, która
+działa po warstwie przywracania sesji (baza `aef299c5…`), zastępuje
 fragment z `tools/tempo-vault-history.fragment.txt`, wiersze osi czasu
 Historii (`MeasurementTimeline`, `MeasurementTimelineVelocity`
 i `clinicalMeasurements`) i dwa miejsca wpisów o leczeniu
@@ -6462,7 +6474,8 @@ W `vilda_data_import_export.js` operacja `_ensureCurrentMeasurementInHistory`
 kopie wiersza w tabelach `advanced` i `growthBasic`. Do `dateISO` trafia
 tylko poprawny dzień z `user.measuredAtISO`. Brakującej daty nie uzupełniamy
 datą konsultacji, zapisu ani dniem obliczonym z wieku. Reguła GH
-P-GH-NOWY-POMIAR nadal zapobiega dopisaniu ręcznego wiersza punktu GH.
+P-GH-NOWY-POMIAR nadal zapobiega dopisaniu ręcznego wiersza punktu GH,
+chyba że punkt nie ma wieku kostnego tej wizyty (P-WIEK-KOSTNY-ZAPIS).
 W `Lt` pomijamy pojedynczą automatyczną kopię bieżącego pomiaru z tym
 samym potwierdzonym dniem, miesiącem wieku, wzrostem i masą (10 A).
 Odtwarzanie chroni niezależne wiersze z własnym identyfikatorem, datą,

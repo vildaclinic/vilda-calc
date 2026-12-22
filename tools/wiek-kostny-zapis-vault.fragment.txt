@@ -1,0 +1,41 @@
+// P-WIEK-KOSTNY-ZAPIS (G19). Wiek kostny tez nalezy do tresci wiersza (K3), ale porownujemy go osobno od wzrostu
+// i masy: lekarz mogl tu zmienic jedno, a inne urzadzenie drugie. Czytany jak pole wieku kostnego: liczba albo jej
+// tekst, wieksza od 0 i nie wieksza niz 20 lat. Brak pola, null, '' i wartosc spoza zakresu to jeden stan: brak.
+function BbaLata(t) {
+  const v = t?.boneAgeYears, n = v == null || String(v).trim() === '' ? NaN : Number(String(v).replace(',', '.'));
+  return n > 0 && n <= 20 ? n : null;
+}
+// Kopia wiersza t z wiekiem kostnym wiersza e.
+function BbaZ(t, e) {
+  const n = JSON.parse(JSON.stringify(t));
+  if (BbaLata(n) !== BbaLata(e)) n.boneAgeYears = BbaLata(e);
+  return n;
+}
+// Tylko jednoznaczne dopasowanie: najwyzej jeden wiersz o tej tozsamosci w kazdej z list.
+function BbaJeden(S, listy) {
+  return listy.every(t => qe(t).filter(x => Bb7(x) === S).length < 2);
+}
+// Dawny wiersz bez uid dostaje je przy pierwszej poprawce w Gabinecie, takze samego wieku kostnego. Ten sam miesiac, dzien
+// i wymiary, jeden taki wiersz bez uid w formularzu i w bazie, a w glowie tylko ten z uid: to ten sam pomiar, a nie drugi.
+function BbaDawny(w, glowa, formularz, baza) {
+  if (MeasurementUseBasic() || !w.uid) return null;
+  const S = Bb7({...w, uid: null}), ile = t => qe(t).filter(x => Bb7(x) === S).length;
+  return S && !ile(glowa) && ile(formularz) === 1 && ile(baza) === 1 && Bb4(w, Bb3(formularz)[S]) && Bb4(w, Bb3(baza)[S]) &&
+    qe(glowa).filter(x => Bb4(x, w) && Bb7({...x, uid: null}) === S).length === 1 ? S : null;
+}
+// Pomiar samej wizyty z glowy: w formularzu nowej wizyty jest juz wierszem historii (ten sam uid, miesiac i wymiary).
+// Brama nie widziala go wcale, wiec wynik dopisany w tamtej wizycie znikal z historii nowej.
+// Gdy pomiar pokazuje w formularzu tylko punkt GH (P-GH-NOWY-POMIAR), a punkt nie ma tego wyniku, dochodzi wiersz:
+// taki sam, jaki archiwizacja utworzylaby, gdyby wynik byl znany przy otwarciu nowej wizyty.
+function BbaWizyta(a, F, e) {
+  const uid = MeasurementUseBasic() ? null : MeasurementCurrentUid(a), k = BAK_kontekst(a.advanced), S = mr(a.user);
+  if (!uid || !k || k.current?.source === 'legacy' || qe(a.advanced).some(x => x.uid === uid)) return [];
+  const w = F['uid:' + uid], u = a.user, m = Bag(u.age, u.ageMonths), lata = k.current?.atAgeMonths === m ? k.current.years : null;
+  if (w) return Me(w) === S ? [{...w, boneAgeYears: lata}] : [];
+  const blisko = (x, y) => x != null && Math.abs(x - y) <= 0.11, punkty = lata === null || uid === MeasurementCurrentUid(e) ? [] :
+    (e.ghTherapyPoints || []).filter(q => q && Bag(q.ageYears, q.ageMonths) === m && blisko(q.height, u.height) &&
+      (q.weight == null || u.weight == null || blisko(q.weight, u.weight)));
+  if (!punkty.length || punkty.some(q => BbaLata({boneAgeYears: q.boneAge}) === lata) || qe(e.advanced).some(x => Me(x) === S)) return [];
+  return [{uid, ageMonths: m, ageYears: m / 12, height: u.height, weight: u.weight ?? null,
+    ...(MeasurementDay(u.measuredAtISO) ? {dateISO: u.measuredAtISO} : {}), boneAgeYears: lata}];
+}
