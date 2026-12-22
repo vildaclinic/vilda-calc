@@ -1,0 +1,102 @@
+/* Strona „Kalkulator dawki GH / IGF-1” (kalkulator-gh.html, P-GH-DO-KARTY 5b, plansze 5B-2–5B-5). Pola, linia dawki
+ * i „Wydanie leku” mają wygląd z vilda_patient_treatment_ui.css (blok vpt-gw Karty); tu jest tylko karta strony. */
+.gh-kalk-card[hidden], .gh-kalk-plan[hidden], .gh-kalk-wait[hidden] { display: none !important; }
+
+.gh-kalk-card.vhome-treatment {
+  box-sizing: border-box;
+  max-width: 820px;
+  margin: var(--space-2) auto;
+  padding: var(--space-24px);
+  gap: var(--space-16px);
+  border: var(--border-hairline) solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.gh-kalk-head { display: flex; flex-direction: column; gap: 2px; }
+.gh-kalk-head h1 { margin: 0; color: var(--text); font-size: 1.5rem; font-weight: 600; line-height: 1.3; }
+.gh-kalk-head p { margin: 0; color: var(--text-muted); font-size: 15px; }
+.gh-kalk-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-16px);
+  padding-top: var(--space-14px);
+  border-top: var(--border-hairline) solid var(--line);
+}
+.gh-kalk-foot > div { display: flex; flex: 1; flex-direction: column; gap: var(--space-6px); min-width: 0; }
+.gh-kalk-foot p { margin: 0; color: var(--text-muted); font-size: 14px; line-height: 1.5; }
+
+/* Blok „Wydanie leku” w widoku kalkulatora: program i masa w jednym rzędzie nad preparatem i dawką. */
+.gh-kalk-card .vpt-gw { margin-top: 0; }
+.gh-kalk-card .vpt-gw-grid.is-kalkulator > .vpt-gw-f-program { grid-column: 1 / 3; max-width: none; }
+.gh-kalk-card .vpt-gw-grid.is-kalkulator > .vpt-gw-f-masa { grid-column: 4; }
+.gh-kalk-card .vpt-gw-line.is-hint { color: var(--vpt-muted); font-size: 16px; }
+@container vpt-gw (max-width: 560px) {
+  .gh-kalk-card .vpt-gw-grid.is-kalkulator > :is(.vpt-gw-f-program, .vpt-gw-f-masa) { grid-column: 1 / -1; }
+  .gh-kalk-card .vpt-gw-actions { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Karta planu PRO i wczytywanie — wygląd jak w DocPro (inline_docpro_00.css, #proGateBanner i #proGateLoading). */
+.gh-kalk-plan, .gh-kalk-wait {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
+  padding: var(--space-3) var(--space-1-5);
+}
+.gh-kalk-plan-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-0-75);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 480px;
+  padding: var(--space-2-5) var(--space-2);
+  border: var(--border-hairline) solid rgba(153, 0, 255, .18);
+  border-radius: 1.25rem;
+  background: #fff;
+  box-shadow: 0 4px 32px rgba(153, 0, 255, .08);
+  text-align: center;
+}
+.gh-kalk-plan-icon { margin-bottom: var(--space-0-25); font-size: 2.8rem; line-height: 1; }
+.gh-kalk-plan-title { margin: 0; color: var(--text); font-size: 1.25rem; font-weight: 700; line-height: 1.35; }
+.gh-kalk-plan-desc { margin: 0; color: var(--text-soft); font-size: .95rem; line-height: 1.5; }
+.gh-kalk-plan-btn {
+  display: inline-flex;
+  align-items: center;
+  margin-top: var(--space-0-5);
+  padding: var(--space-0-7) var(--space-2);
+  border-radius: var(--radius-pill);
+  background: #9900ff;
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background .15s;
+}
+.gh-kalk-plan-btn:hover { background: #7a00cc; }
+.gh-kalk-plan-trial { margin: 0; color: #6b6b6b; font-size: .82rem; }
+
+/* Wskaźnik po krótkiej zwłoce: szybkie potwierdzenie planu nie miga. */
+.gh-kalk-wait { gap: var(--space-0-75); animation: gh-kalk-wait .2s ease-out .3s both; }
+.gh-kalk-wait p { margin: 0; color: var(--text-soft); font-size: .95rem; }
+.gh-kalk-spinner {
+  width: 32px;
+  height: 32px;
+  border: var(--border-emphasis) solid var(--line-teal);
+  border-top-color: var(--brand);
+  border-radius: var(--radius-circle);
+  animation: gh-kalk-spin .8s linear infinite;
+}
+@keyframes gh-kalk-wait { from { opacity: 0; } to { opacity: 1; } }
+@keyframes gh-kalk-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .gh-kalk-spinner { animation: none; } }
+
+@media (max-width: 600px) {
+  .gh-kalk-card.vhome-treatment { padding: var(--space-16px); }
+  .gh-kalk-head h1 { font-size: 1.3rem; }
+  .gh-kalk-foot { flex-direction: column; align-items: stretch; }
+}

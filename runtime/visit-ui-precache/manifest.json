@@ -139,8 +139,8 @@
       "sha256": "297494d0e6e61ecde548a36cf8d1d449ca28089432147f40c2bb8989d7151a16"
     },
     {
-      "path": "vilda_patient_treatment_ui.js?v=38",
-      "sha256": "c054379b861a0040cff49f08174fa966d753aeec88e192286a8c06130bbf94c3"
+      "path": "vilda_patient_treatment_ui.js?v=39",
+      "sha256": "16148794885c0ec4d600426a2709a5ce006a12fb6c3f22e22b2ef7570b1ba5b9"
     },
     {
       "path": "vilda_patient_treatment_ui.css?v=24",
@@ -155,8 +155,20 @@
       "sha256": "2570e0c005d02c147ec39f37de69ea7052502167fea1565bca7b0b4e80ece029"
     },
     {
-      "path": "vilda_gh_wydanie_karta.js?v=3",
-      "sha256": "e29d63dda1eda507508556cf56162ec35039bab3fb6d1fe73c5b2af5ec31bfa5"
+      "path": "vilda_gh_wydanie_karta.js?v=4",
+      "sha256": "f38f49716280cd3ca31c8819f2e1442549ad7367a0d8b90cdd36f14f05c68d32"
+    },
+    {
+      "path": "vilda_gh_kalkulator.js?v=1",
+      "sha256": "7c7184ca01c452dd49ce0c6439ec7d27d42b8708b5c2427b632173bc7b733eca"
+    },
+    {
+      "path": "vilda_gh_kalkulator.css?v=1",
+      "sha256": "136f6f69d592cce9f00e66a380bb89b2ed6acd648605916aa75a8e5f07af7d22"
+    },
+    {
+      "path": "vilda_gh_programy_dane.js?v=4",
+      "sha256": "56517f7bc51084470e915545ae29ec48b837b2b27bb9dfcd8d95e6ca4abb227f"
     },
     {
       "path": "vilda_gh_wskazniki.js?v=3",
@@ -288,9 +300,9 @@
     }
   ],
   "pack": {
-    "path": "runtime/visit-ui-precache/precache-a06b7c90801a.json",
-    "sha256": "a06b7c90801ad190655ada7769efe05b640b144a1048128db8294579290d6841",
-    "byteLength": 3770886
+    "path": "runtime/visit-ui-precache/precache-275f05532888.json",
+    "sha256": "275f05532888db4e3a84d9f9fba2177c78c4a39f91535753fa785e0f69ac4539",
+    "byteLength": 3795636
   },
   "historicalPacks": [
     {
@@ -997,6 +1009,11 @@
       "path": "runtime/visit-ui-precache/precache-575a8c26f868.json",
       "sha256": "575a8c26f86825c511d0e6cecff7a89ff16dd4869abfef9e2bdbbfe244c4f330",
       "byteLength": 3735818
+    },
+    {
+      "path": "runtime/visit-ui-precache/precache-a06b7c90801a.json",
+      "sha256": "a06b7c90801ad190655ada7769efe05b640b144a1048128db8294579290d6841",
+      "byteLength": 3770886
     }
   ]
 }

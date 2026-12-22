@@ -1,4 +1,4 @@
-(function(a){"use strict";var o=a.document,d={terminarz:{src:"terminarz.html?embedded=1",dockPath:"terminarz.html",title:"Terminarz",noScrollTopBtn:!0},lab:{src:"przelicznik-jednostek.html?embedded=1",dockPath:"przelicznik-jednostek.html",title:"Jednostki laboratoryjne"},klirens:{src:"kalkulator-klirens.html?embedded=1",dockPath:"kalkulator-klirens.html",title:"Kalkulator klirensu"},docpro:{src:"docpro.html?embedded=1",dockPath:"docpro.html",title:"DocPro"},start:{src:"index.html?embedded=1",dockPath:"index.html",title:"Start"},homa:{src:"homa-ir.html?embedded=1",dockPath:"homa-ir.html",title:"HOMA-IR"},steroidy:{src:"steroidy.html?embedded=1",dockPath:"steroidy.html",title:"Steroidy"},notatki:{src:"notatki.html?embedded=1",dockPath:"notatki.html",title:"Notatnik"},ustawienia:{src:"ustawienia.html?embedded=1",dockPath:"ustawienia.html",title:"Ustawienia"},edu:{src:"materialy-edukacyjne.html?embedded=1",dockPath:"materialy-edukacyjne.html",title:"Materia\u0142y edukacyjne"},cukrzyca:{src:"cukrzyca.html?embedded=1",dockPath:"cukrzyca.html",title:"Cukrzyca"}},Et=8e3,l=Object.create(null),c=null,b=null;function y(t){
+(function(a){"use strict";var o=a.document,d={terminarz:{src:"terminarz.html?embedded=1",dockPath:"terminarz.html",title:"Terminarz",noScrollTopBtn:!0},lab:{src:"przelicznik-jednostek.html?embedded=1",dockPath:"przelicznik-jednostek.html",title:"Jednostki laboratoryjne"},klirens:{src:"kalkulator-klirens.html?embedded=1",dockPath:"kalkulator-klirens.html",title:"Kalkulator klirensu"},docpro:{src:"docpro.html?embedded=1",dockPath:"docpro.html",title:"DocPro"},start:{src:"index.html?embedded=1",dockPath:"index.html",title:"Start"},gh:{src:"kalkulator-gh.html?embedded=1",dockPath:"kalkulator-gh.html",title:"Dawka GH / IGF-1"},homa:{src:"homa-ir.html?embedded=1",dockPath:"homa-ir.html",title:"HOMA-IR"},steroidy:{src:"steroidy.html?embedded=1",dockPath:"steroidy.html",title:"Steroidy"},notatki:{src:"notatki.html?embedded=1",dockPath:"notatki.html",title:"Notatnik"},ustawienia:{src:"ustawienia.html?embedded=1",dockPath:"ustawienia.html",title:"Ustawienia"},edu:{src:"materialy-edukacyjne.html?embedded=1",dockPath:"materialy-edukacyjne.html",title:"Materia\u0142y edukacyjne"},cukrzyca:{src:"cukrzyca.html?embedded=1",dockPath:"cukrzyca.html",title:"Cukrzyca"}},Et=8e3,l=Object.create(null),c=null,b=null;function y(t){
   // Publiczna nazwa trasy zawsze staje sie jednym ze stalych kluczy ramki.
   // Nie przepuszczamy obiektu z wlasna konwersja klucza do dalszych operacji.
   switch(t){
@@ -8,6 +8,7 @@
     case "docpro":return "docpro";
     case "start":return "start";
     case "homa":return "homa";
+    case "gh":return "gh";
     case "steroidy":return "steroidy";
     case "notatki":return "notatki";
     case "ustawienia":return "ustawienia";
@@ -69,7 +70,7 @@ a.addEventListener("pagehide",Su_prepareForAppReload,true);
 a.addEventListener("pageshow",function(event){
   if(event&&event.persisted){Su_updateReloadPending=false;Su_updateReloadPreparing=false}
 },true);
-function W(){var t=String(a.location.hash||"").match(/^#\/([a-z]+)/);return y(t&&t[1])}function O(t){return t=String(t||""),/#\/terminarz/.test(t)||/(^|\/)terminarz\.html(\?|#|$)/.test(t)?"terminarz":/#\/lab/.test(t)||/przelicznik-jednostek\.html(\?|#|$)/.test(t)?"lab":/#\/klirens/.test(t)||/kalkulator-klirens\.html(\?|#|$)/.test(t)?"klirens":/#\/docpro/.test(t)||/(^|\/)docpro\.html(\?|#|$)/.test(t)?"docpro":/#\/start/.test(t)||/(^|\/)index\.html(\?|#|$)/.test(t)?"start":/#\/homa/.test(t)||/(^|\/)homa-ir\.html(\?|#|$)/.test(t)?"homa":/#\/steroidy/.test(t)||/(^|\/)steroidy\.html(\?|#|$)/.test(t)?"steroidy":/#\/notatki/.test(t)||/(^|\/)notatki\.html(\?|#|$)/.test(t)?"notatki":/#\/ustawienia/.test(t)||/(^|\/)ustawienia\.html(\?|#|$)/.test(t)?"ustawienia":/#\/edu/.test(t)||/(^|\/)materialy-edukacyjne\.html(\?|#|$)/.test(t)?"edu":/#\/cukrzyca/.test(t)||/(^|\/)cukrzyca\.html(\?|#|$)/.test(t)?"cukrzyca":null}function F(viewHeight){try{var t=o.getElementById("mobileBottomDock");if(!t)return 0;var e=t.getBoundingClientRect();if(!e||!e.height)return 0;var r=viewHeight>0?viewHeight:a.visualViewport&&a.visualViewport.height||a.innerHeight||0;if(!r)return 0;var n=Math.round(r-e.top);return n>0&&n<r?n:0}catch{return 0}}
+function W(){var t=String(a.location.hash||"").match(/^#\/([a-z]+)/);return y(t&&t[1])}function O(t){return t=String(t||""),/#\/terminarz/.test(t)||/(^|\/)terminarz\.html(\?|#|$)/.test(t)?"terminarz":/#\/lab/.test(t)||/przelicznik-jednostek\.html(\?|#|$)/.test(t)?"lab":/#\/klirens/.test(t)||/kalkulator-klirens\.html(\?|#|$)/.test(t)?"klirens":/#\/docpro/.test(t)||/(^|\/)docpro\.html(\?|#|$)/.test(t)?"docpro":/#\/start/.test(t)||/(^|\/)index\.html(\?|#|$)/.test(t)?"start":/#\/gh/.test(t)||/(^|\/)kalkulator-gh\.html(\?|#|$)/.test(t)?"gh":/#\/homa/.test(t)||/(^|\/)homa-ir\.html(\?|#|$)/.test(t)?"homa":/#\/steroidy/.test(t)||/(^|\/)steroidy\.html(\?|#|$)/.test(t)?"steroidy":/#\/notatki/.test(t)||/(^|\/)notatki\.html(\?|#|$)/.test(t)?"notatki":/#\/ustawienia/.test(t)||/(^|\/)ustawienia\.html(\?|#|$)/.test(t)?"ustawienia":/#\/edu/.test(t)||/(^|\/)materialy-edukacyjne\.html(\?|#|$)/.test(t)?"edu":/#\/cukrzyca/.test(t)||/(^|\/)cukrzyca\.html(\?|#|$)/.test(t)?"cukrzyca":null}function F(viewHeight){try{var t=o.getElementById("mobileBottomDock");if(!t)return 0;var e=t.getBoundingClientRect();if(!e||!e.height)return 0;var r=viewHeight>0?viewHeight:a.visualViewport&&a.visualViewport.height||a.innerHeight||0;if(!r)return 0;var n=Math.round(r-e.top);return n>0&&n<r?n:0}catch{return 0}}
 function U(){
   try{
     var pane=l[c],doc=pane&&pane.frame&&pane.frame.contentDocument;
@@ -475,7 +476,7 @@ function Ss_patientId(){try{return a.sessionStorage&&a.sessionStorage.getItem("v
 // A -> B -> A and two anonymous intakes are distinct, even if all labels match.
 // Only the opaque generation leaves this host. It is not a permission to save.
 var Sc_owner=null,Sc_generation=0,Sc_pending=false;
-var Sc_privateTools=["steroidy","homa","cukrzyca"];
+var Sc_privateTools=["steroidy","homa","cukrzyca","gh"];
 function Sc_account(){
   try{
     var record=a.sessionStorage.getItem("vilda-vault-session-v2");
@@ -2303,7 +2304,7 @@ function Sn_patientSourceAccount(source,route,owner){
   const account=source&&Sp_account(source);
   if(account)return ()=>account.userId===owner?.userId&&Sp_sameAccount(source,account);
   // Embedded reference tools can be authenticated through the session bridge.
-  const bridge=!source?.VildaVault&&["homa","steroidy","edu","cukrzyca"].includes(route)&&source?.VildaSession;
+  const bridge=!source?.VildaVault&&["homa","gh","steroidy","edu","cukrzyca"].includes(route)&&source?.VildaSession;
   return ()=>!!(owner&&bridge&&source.VildaSession===bridge&&!source.VildaVault&&
     bridge.hasSessionKey?.()&&bridge.isLoggedIn?.()&&!Sp_sessionUnavailable(source));
 }

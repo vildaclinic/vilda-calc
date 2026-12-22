@@ -29,6 +29,7 @@
   if (document.readyState === 'loading' && !nativeAppPane() && typeof window.history?.replaceState === 'function') {
     const routes = { 'docpro.html': 'docpro', 'terminarz.html': 'terminarz', 'notatki.html': 'notatki',
       'przelicznik-jednostek.html': 'lab', 'kalkulator-klirens.html': 'klirens', 'homa-ir.html': 'homa',
+      'kalkulator-gh.html': 'gh',
       'steroidy.html': 'steroidy', 'cukrzyca.html': 'cukrzyca', 'materialy-edukacyjne.html': 'edu', 'ustawienia.html': 'ustawienia' };
     const route = routes[window.location.pathname.split('/').pop()];
     if (typeof route === 'string') {

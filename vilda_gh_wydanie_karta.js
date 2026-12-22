@@ -17,9 +17,13 @@
  * zapisanego w wizycie. Zapis: po zmianie (change) w bloku, po kopiowaniu zaleceń i przed oknem kontroli — nigdy przy
  * samym otwarciu bloku.
  *
+ * Kalkulator bez pacjenta (etap 5b, 5B 1–3 z 2026-12-22; kalkulator-gh.html w „Narzędziach klinicznych”):
+ * ctx.presentation 'kalkulator' — ten sam blok z polem „Masa ciała” i wyborem programu, bez „Zaplanuj kontrolę”. Nie
+ * czyta wizyty ani karty pacjenta i niczego nie zapisuje; wartości żyją tylko w pamięci tej strony.
+ *
  * Ładuje go vilda_patient_treatment_ui.js (na żądanie, po bloku punktów — program i preparat bieżącego kursu daje
  * VildaGhPunktyKarta.model.programPozaEdycji). Style: klasy vpt-gw-* w vilda_patient_treatment_ui.css.
- * API: renderInto(slot, ctx) → { destroy, isEditing, requestClose }. Okno „Dodaj punkt z tej wizyty” (E3) czyta
+ * API: renderInto(slot, ctx) → { destroy, odswiez, wyczysc, isEditing, requestClose }. Okno „Dodaj punkt z tej wizyty” (E3) czyta
  * obliczenie wprost z wizyty (getVisitGhCalculation). Rejestr: docs/clinical/ALGORITHMS.md, P-GH-DO-KARTY etap 3.
  */
 (function (w) {
@@ -88,7 +92,12 @@
     ostatnie: function (data, kg) { return 'Ostatnie obliczenie dawki' + (data ? ' · wizyta ' + data : '') + ' · masa ' + kg + ' kg'; },
     wydanieNa: function (dni) { return 'Wydanie leku na ' + dni + ' dni '; },
     ostatniePusto: 'W zapisanych wizytach nie ma obliczenia dawki. Dawkę obliczysz w Karcie pacjenta w Gabinecie, w otwartej wizycie.',
-    ostatnieStopka: 'Dawkę obliczysz w Karcie pacjenta w Gabinecie, w otwartej wizycie.'
+    ostatnieStopka: 'Dawkę obliczysz w Karcie pacjenta w Gabinecie, w otwartej wizycie.',
+    // Etap 5b (5B 1–3, plansze 5B-2–5B-5): kalkulator bez pacjenta.
+    masaCiala: 'Masa ciała',
+    wpiszMase: 'Wpisz masę ciała, a kalkulator poda dawkę i ilość leku.',
+    masaBledna: 'Sprawdź masę ciała (2–300 kg).',
+    dawkaZInnejMasy: function (dawka, kg) { return 'Dawka ' + dawka + ' była ustalona dla masy ' + kg + ' kg. Jeśli liczysz dla innego pacjenta, kliknij „Wyczyść pola”.'; }
   };
   var POLA = ['podawana', 'kg', 'kgNaPodanie'];
   var LIMIT_STANOW = 24;
@@ -253,8 +262,18 @@
     return { widok: 'ostatnie', klucz: klucz, B: B, data: dzienTekst(z.date) };
   }
 
+  // Kalkulator bez pacjenta (etap 5b): program, preparat i masę podaje lekarz, więc blok nie pyta o wizytę ani o punkty.
+  function kalkulator() {
+    var m = W(), B = stany.get('kalkulator');
+    if (!m || !m.gotowy()) return { widok: 'blad' };
+    var program = B ? B.program : m.programy()[0];
+    return { widok: 'pelny', pid: '', tryb: 'kalkulator', kalkulator: true, klucz: 'kalkulator', lista: [], program: program,
+      lek: m.preparatDomyslny(program), koniec: null, nowe: true, pomiar: B ? B.pomiar : { masa: null }, data: '', visitId: null,
+      przejsciowy: false };
+  }
   // Dane wejściowe bloku liczone przy każdym rysowaniu: widok ('ukryty', 'blad', 'czeka', 'bezMasy', 'pelny').
   function zbierz(c) {
+    if (c.ctx.presentation === 'kalkulator') return kalkulator();
     var ctx = c.ctx, pid = ctx.patientId, m = W();
     var pts;
     try { pts = ctx.points(); } catch (e) { pts = null; }
@@ -300,7 +319,7 @@
     var m = W(), s = m.nowy({ program: we.program, lek: we.lek, masa: we.pomiar.masa });
     var B = { klucz: we.klucz, program: we.program, s: s, okres: { rodzaj: '90', dni: '', data: '', zrodlo: 'dni' },
       tekst: { podawana: null, kg: null, kgNaPodanie: null }, rozwiniety: false, status: null, zapisany: '', pomiar: we.pomiar,
-      wynik: null, o: null, nowe: !!we.nowe };
+      wynik: null, o: null, nowe: !!we.nowe, masaTekst: '', masaBlad: false, masaDawki: null };
     m.przelicz(s);
     if (we.tryb === 'wizyta') odtworz(B);
     return B;
@@ -409,7 +428,7 @@
 
   function zbudujPelny(c, we) {
     var B = c.B, root = c.root, zwiniety = !!we.koniec && !B.rozwiniety;
-    root.appendChild(naglowek(c, we, zwiniety ? null : masaTekst(we)));
+    root.appendChild(naglowek(c, we, zwiniety || we.kalkulator ? null : masaTekst(we)));
     if (zwiniety) return;
     var tresc = el('div', 'vpt-gw-body');
     tresc.id = idPola(c, 'tresc');
@@ -423,11 +442,16 @@
       sg.value = B.program;
       fg.append(lg, sg); grid.appendChild(fg); c.e.program = sg;
     }
+    if (we.kalkulator) {
+      grid.appendChild(pole(c, 'masa', TEKSTY.masaCiala, { jednostka: true }));
+      c.e.masaJ.textContent = 'kg'; c.e.masaJ.parentNode.dataset.dl = 's';
+    }
     var fp = el('div', 'vpt-gw-field vpt-gw-f-preparat'), lp = el('label', '', TEKSTY.preparat), sel = el('select', 'vpt-gw-input');
     sel.id = idPola(c, 'preparat'); lp.htmlFor = sel.id; sel.dataset.gw = 'preparat';
     W().preparatyProgramu(B.program).forEach(function (lek) { var o = el('option', '', lek); o.value = lek; sel.appendChild(o); });
     fp.append(lp, sel); c.e.preparat = sel;
     grid.classList.toggle('is-nowe', !!we.nowe);
+    grid.classList.toggle('is-kalkulator', !!we.kalkulator);
     grid.append(fp, pole(c, 'podawana', TEKSTY.dawkaPodawana, { jednostka: true }), zamiana('vpt-gw-swap-dawka'),
       pole(c, 'kg', TEKSTY.dawkaNaKg, { jednostka: true }), pole(c, 'kgNaPodanie', TEKSTY.dawkaNaKg, { jednostka: true }));
     c.e.swapDawka = grid.querySelector('.vpt-gw-swap-dawka');
@@ -453,10 +477,19 @@
     status.setAttribute('role', 'status');
     var kop = przycisk('', TEKSTY.kopiuj, 'kopiuj', 'kopiuj'), plan = przycisk('', TEKSTY.zaplanuj, 'zaplanuj', 'kalendarz');
     plan.setAttribute('aria-haspopup', 'dialog');
-    akcje.append(kop, plan, status);
+    akcje.append(kop, status);
+    if (!we.kalkulator) kop.after(plan);   // bez pacjenta nie ma kontroli do zaplanowania
+    c.e.box = box;
     c.e.blad = blad; c.e.zap = zap; c.e.kontrola = kontrola; c.e.start = start; c.e.chpl = chpl; c.e.kopiuj = kop; c.e.zaplanuj = plan; c.e.status = status;
     box.append(rzad, inny, blad, zap, kontrola, start, chpl, akcje);
     tresc.append(grid, linia, ostrz, notki, pen, box);
+    if (we.kalkulator) {
+      var kom = c.e.ostrzMasa = el('p', 'vpt-gw-warn');
+      kom.id = idPola(c, 'masa-k'); kom.hidden = true;
+      kom.setAttribute('role', 'status');
+      c.e.masa.setAttribute('aria-describedby', c.e.masaJ.id + ' ' + kom.id);
+      linia.after(kom);
+    }
     root.appendChild(tresc);
   }
 
@@ -551,6 +584,35 @@
     cel.appendChild(el('span', '', status.tekst));
   }
 
+  function ustawOstrzezenie(cel, tekst) {
+    cel.hidden = !tekst;
+    cel.replaceChildren();
+    if (tekst) cel.append(ikona('uwaga', 18), el('span', '', tekst));
+  }
+  // Kalkulator bez pacjenta: pole masy, linia „dawka była ustalona dla innej masy” i widok bez wyniku (bez masy albo
+  // z masą poza zakresem nie ma dawki, wydania leku ani czego kopiować). Zwraca true, gdy jest wynik do pokazania.
+  function odswiezKalkulator(c, j) {
+    var B = c.B, s = B.s, bezMasy = !!B.wynik.brakMasy, tekst = '';
+    ustawPole(c, 'masa', B.masaTekst);
+    c.e.masa.setAttribute('aria-invalid', B.masaBlad ? 'true' : 'false');
+    if (B.masaBlad) tekst = TEKSTY.masaBledna;
+    else if (!bezMasy && s.kotwica === 'podawana' && B.masaDawki > 0 && B.masaDawki !== s.masa) {
+      tekst = TEKSTY.dawkaZInnejMasy(W().fmt(parseFloat(s.pola.podawana), 3) + ' ' + j.podawana + (s.widoczne.kgNaPodanie ? ' na podanie' : ''),
+        W().fmt(B.masaDawki, 2));
+    }
+    // Ta sama treść zostaje w miejscu: czytnik ekranu nie powtarza jej po każdym znaku wpisanym w innym polu.
+    if (c.e.ostrzMasa.textContent !== tekst) ustawOstrzezenie(c.e.ostrzMasa, tekst);
+    c.e.box.hidden = bezMasy;
+    c.e.linia.hidden = bezMasy && !!B.masaBlad;
+    c.e.linia.classList.toggle('is-hint', bezMasy);
+    if (!bezMasy) return true;
+    c.e.linia.textContent = TEKSTY.wpiszMase;
+    ustawOstrzezenie(c.e.ostrz, '');
+    c.e.notki.replaceChildren(el('span', '', s.notatka));
+    odswiezWstrzykiwacz(c, null);
+    return false;
+  }
+
   function odswiezPelny(c) {
     var B = c.B, we = c.we, wy = B.wynik, s = B.s, j = jednostki(B), odczyt = we.tryb !== 'wizyta';
     if (!c.e.preparat) return;
@@ -571,12 +633,13 @@
     // Długa jednostka (mg/kg/tydz, mg/kg na podanie) nie mieści się obok wartości w wąskim polu: na telefonie pola dawki
     // idą wtedy jedno pod drugim (CSS kontenera vpt-gw).
     c.e.grid.classList.toggle('is-dlugie', /^(?:l|xl)$/.test(c.e.kgJ.parentNode.dataset.dl || '') || !!s.widoczne.kgNaPodanie);
-    POLA.forEach(function (p) { ustawPole(c, p, s.edycja[p] && B.tekst[p] != null ? B.tekst[p] : s.pola[p]); });
-    c.e.kg.placeholder = doPola(s.placeholderKg);
+    POLA.forEach(function (p) {
+      ustawPole(c, p, s.edycja[p] && B.tekst[p] != null ? B.tekst[p] : wartoscPola(c, p));
+    });
+    c.e.kg.placeholder = doPola(we.kalkulator ? podpowiedzKg(s, wy.brakMasy) : s.placeholderKg);
+    if (we.kalkulator && !odswiezKalkulator(c, j)) return;
     liniaDawki(c.e.linia, B);
-    c.e.ostrz.hidden = !wy.ostrzezenie;
-    c.e.ostrz.replaceChildren();
-    if (wy.ostrzezenie) c.e.ostrz.append(ikona('uwaga', 18), el('span', '', wy.ostrzezenie));
+    ustawOstrzezenie(c.e.ostrz, wy.ostrzezenie);
     // Notki pod linią: krok wstrzykiwacza tylko przy Ngenli (decyzja 2026-12-07), zaokrąglenie, zalecana dawka programu,
     // przy Increleksie — sposób podania.
     var notki = [];
@@ -664,7 +727,7 @@
     c.B = stanBloku(we);
     if (widok === 'bezMasy') { zbudujBezMasy(c, we); return; }
     przelicz(c.B);
-    if (c.B.wynik.brakMasy) { zbudujBezMasy(c, we); return; }
+    if (c.B.wynik.brakMasy && !we.kalkulator) { zbudujBezMasy(c, we); return; }
     zbudujPelny(c, we);
     odswiezPelny(c);
   }
@@ -727,14 +790,52 @@
     odswiezPelny(c);
   }
 
+  // ---------- kalkulator bez pacjenta: masa ----------
+  // Zakres jak w polach masy formularzy (2–300 kg); poza nim nie ma wyniku. Komunikat po wyjściu z pola, a powyżej 300 kg
+  // od razu (dalsze cyfry już tego nie poprawią), żeby nie migał przy pisaniu. Dawka podawana ustalona przez lekarza
+  // zostaje przy zmianie masy, jak w Karcie i DocPro; masa, dla której powstała, to B.masaDawki.
+  function masaKalkulatora(B, tekst, gotowe) {
+    var m = W(), t = String(tekst || '').trim(), kg = /^\d+(?:[.,]\d*)?$/.test(t) ? parseFloat(doModelu(t)) : NaN;
+    var ok = kg >= 2 && kg <= 300;
+    B.masaTekst = gotowe && ok ? doPola(kg) : tekst;
+    B.masaBlad = t !== '' && !ok && (gotowe || kg > 300);
+    B.pomiar = { masa: ok ? kg : null };
+    // Bez masy propozycja programu wraca do pól jak na początku; dawkę wpisaną przez lekarza (w mg albo na kg) zostawiamy.
+    if (!ok && B.s.kotwica !== 'podawana' && B.s.doctorPerKgDose == null) B.s = m.nowy({ program: B.program, lek: B.s.lek, masa: null });
+    m.ustawMase(B.s, B.pomiar.masa);
+    // Dawka w mg wpisana przed masą: pierwsza podana masa jest tą, dla której dawkę ustalono.
+    if (gotowe && ok && B.s.kotwica === 'podawana' && B.masaDawki == null) B.masaDawki = kg;
+  }
+  // Bez masy mg i mg/kg nie dają się przeliczyć: pokazujemy tylko dawkę, którą wpisał lekarz (drugie pole puste), a bez
+  // wpisu — propozycję programu z tyloma miejscami po przecinku, co z masą (SGA: 0,036, nie 0,03571428571428571).
+  function dawkaKg3(t) { return parseFloat(t) > 0 ? String(Number(parseFloat(t).toFixed(3))) : t; }
+  function poleBezMasy(s, p) {
+    if (s.kotwica === 'podawana') return p === 'podawana' ? s.pola.podawana : '';
+    if (p === 'podawana') return '';
+    if (s.doctorPerKgDose == null) return dawkaKg3(p === 'kgNaPodanie' ? s.placeholderKg / 2 : s.placeholderKg);
+    return String(p === 'kgNaPodanie' ? s.doctorPerKgDose / 2 : s.doctorPerKgDose);
+  }
+  function wartoscPola(c, p) { return c.we.kalkulator && c.B.wynik.brakMasy ? poleBezMasy(c.B.s, p) : c.B.s.pola[p]; }
+  function podpowiedzKg(s, bezMasy) { return bezMasy && s.kotwica === 'podawana' ? '' : dawkaKg3(s.placeholderKg); }
+  // Zmiana preparatu bez masy: dawka wpisana przez lekarza zostaje, gdy nowy preparat ma tę samą jednostkę (z masą robi
+  // to model, zmienLek).
+  function wpisBezMasy(B) {
+    var s = B.s, pole = s.kotwica === 'podawana' ? 'podawana' : s.doctorPerKgDose != null ? 'kg' : null;
+    return pole && { pole: pole, tekst: pole === 'kg' ? String(s.doctorPerKgDose) : s.pola.podawana, jednostka: jednostki(B)[pole] };
+  }
+
   // ---------- zdarzenia ----------
   function poleWpisu(t) { return t && t.dataset ? t.dataset.gw : ''; }
   function naInput(c, ev) {
     var t = ev.target, n = poleWpisu(t), B = c.B, m = W();
     if (!B || !n) return;
-    if (POLA.indexOf(n) >= 0) {
+    if (n === 'masa') {
+      masaKalkulatora(B, t.value, false);
+      poZmianie(c);
+    } else if (POLA.indexOf(n) >= 0) {
       B.tekst[n] = t.value;
       m.wpisz(B.s, n, doModelu(t.value));
+      B.masaDawki = B.s.masa;
       poZmianie(c);
     } else if (n === 'dni') {
       B.okres.dni = t.value.trim(); B.okres.zrodlo = 'dni';
@@ -753,15 +854,18 @@
       if (!B.nowe || programy.indexOf(t.value) < 0 || t.value === B.program) return;
       B.program = t.value;
       B.s = m.nowy({ program: B.program, lek: m.preparatDomyslny(B.program), masa: B.pomiar && B.pomiar.masa });
-      B.tekst = { podawana: null, kg: null, kgNaPodanie: null }; B.status = null;
+      B.tekst = { podawana: null, kg: null, kgNaPodanie: null }; B.status = null; B.masaDawki = null;
       m.przelicz(B.s);
       zachowajFokus(c); rysuj(c); przywrocFokus(c);
       zapisz(c);
       return;
     }
+    if (n === 'masa') { masaKalkulatora(B, t.value, true); t.value = B.masaTekst; poZmianie(c); return; }
     if (n === 'preparat') {
+      var wpis = B.wynik && B.wynik.brakMasy ? wpisBezMasy(B) : null;
       if (!m.zmienLek(B.s, t.value)) return;
       B.tekst = { podawana: null, kg: null, kgNaPodanie: null };
+      if (wpis && wpis.jednostka === jednostki(B)[wpis.pole]) m.wpisz(B.s, wpis.pole, wpis.tekst);
       poZmianie(c);
       zapisz(c);
       return;
@@ -776,7 +880,7 @@
     // Wyjście z pola (blur DocPro): przeliczenie i wartość pola w zapisie z przecinkiem.
     B.tekst[n] = null;
     poZmianie(c);
-    var v = doPola(B.s.pola[n]);
+    var v = doPola(wartoscPola(c, n));
     if (ev.target.value !== v) ev.target.value = v;
   }
   function naKlik(c, ev) {
@@ -1047,6 +1151,8 @@
       destroy: function () { zniszcz(c); },
       // F (2026-12-10): blok zostaje przy renderze sekcji GH gospodarza — gospodarz prosi o ponowny odczyt stanu.
       odswiez: function () { if (!c.zniszczony) odswiez(c); },
+      // „Wyczyść pola” kalkulatora bez pacjenta: ten blok od początku, bez zdarzenia, które czyści też inne narzędzia.
+      wyczysc: function () { if (!c.zniszczony && c.B) { stany.delete(c.B.klucz); rysuj(c); } },
       // Blok nie wstrzymuje przebudowy Karty (wartości i fokus wracają z pamięci); okno kontroli żyje poza blokiem.
       isEditing: function () { return false; },
       requestClose: function () { return true; }
