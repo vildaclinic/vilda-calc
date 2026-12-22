@@ -121,6 +121,12 @@
     return isNaN(n) ? NaN : n;
   }
 
+  // P-TEMPO-GH-KOPIA: the same list as the dots, one measurement for a row and its treatment point.
+  function drawnMeasurements(adv) {
+    var read = w.VildaBoneAge && w.VildaBoneAge.measurementsForReading;
+    return read ? read(adv.measurements) : adv.measurements;
+  }
+
   function arrowKey(kind, ageMonths) {
     return kind === 'cur' ? 'cur' : 'a' + Math.round(ageMonths);
   }
@@ -546,7 +552,7 @@
     }
     var regular = !!adv.__ctxRegular;
     if (Array.isArray(adv.measurements)) {
-      adv.measurements.forEach(function (m) {
+      drawnMeasurements(adv).forEach(function (m) {
         if (!m) return;
         var a = toNum(m.ageMonths);
         var v = chartType === 'height' ? toNum(m.height) : toNum(m.weight);
@@ -631,7 +637,7 @@
     if (!Number.isFinite(target)) return null;
     var found = null;
     if (Array.isArray(adv.measurements)) {
-      adv.measurements.forEach(function (m) {
+      drawnMeasurements(adv).forEach(function (m) {
         if (!m || Math.round(toNum(m.ageMonths)) !== target) return;
         var v = chartType === 'height' ? toNum(m.height) : toNum(m.weight);
         if (Number.isFinite(v)) found = v;
@@ -675,7 +681,7 @@
       });
     }
     if (Array.isArray(adv.measurements)) {
-      adv.measurements.forEach(function (m) {
+      drawnMeasurements(adv).forEach(function (m) {
         if (!m) return;
         var a = toNum(m.ageMonths);
         var v = chartType === 'height' ? toNum(m.height) : toNum(m.weight);
