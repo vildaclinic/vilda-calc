@@ -14,7 +14,7 @@ export const KARTA = 'vildaCurrentPatientId';
 const MODULY = ['vilda_persistence_adapter.js', 'vilda_panel_pacjent.js', 'vilda_data_import_export.js',
   'vilda_save_status_indicator.js', 'vilda_unsaved_guard.js'];
 
-function magazyn() {
+export function magazyn() {
   const dane = new Map();
   return {
     getItem: klucz => dane.get(klucz) ?? null,
@@ -34,7 +34,8 @@ function nasluch() {
   };
 }
 
-export function kartaPoZmianiePlanu({ plan = 'free', pacjent = null, klirens = false, moduly = MODULY } = {}) {
+// Panele powłoki mają wspólny magazyn sesji, ale każdy ma własny formularz.
+export function kartaPoZmianiePlanu({ plan = 'free', pacjent = null, klirens = false, session = magazyn(), moduly = MODULY } = {}) {
   let tryb = plan, konto = 'fikcyjne-konto', sesja = 1;
   const doc = atrapaDokumentu(), naDokumencie = nasluch(), naOknie = nasluch();
   doc.head = doc.documentElement.insertBefore(doc.createElement('head'), doc.body);
@@ -53,7 +54,6 @@ export function kartaPoZmianiePlanu({ plan = 'free', pacjent = null, klirens = f
   if (klirens) doc.body.appendChild(Object.assign(doc.createElement('form'), { id: 'clcrForm' }));
   const przyciskWyczysc = doc.body.appendChild(Object.assign(doc.createElement('button'), { id: klirens ? 'clearBtn' : 'clearAllDataBtn' }));
 
-  const session = magazyn();
   if (pacjent) session.setItem(KARTA, pacjent);
   const vault = {
     isUnlocked: () => true,
@@ -78,7 +78,8 @@ export function kartaPoZmianiePlanu({ plan = 'free', pacjent = null, klirens = f
   for (const modul of moduly) loadBrowserScript(modul, win);
 
   const api = win.VildaDataImportExport;
-  const opcje = { syncSharedUserDataFromLoadedData() {}, anyDataEntered: () => Object.values(pola).some(element => element.value !== '') };
+  // Pusty formularz Klirensu ma wartości domyślne, więc ogólne sprawdzenie zawsze widzi w nim dane.
+  const opcje = { syncSharedUserDataFromLoadedData() {}, anyDataEntered: () => klirens || Object.values(pola).some(element => element.value !== '') };
   api.initMainSessionPersistence?.(opcje);
   const wyczysc = vi.fn(() => {
     for (const element of Object.values(pola)) element.value = '';

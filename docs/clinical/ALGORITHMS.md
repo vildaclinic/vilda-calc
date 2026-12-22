@@ -57546,6 +57546,9 @@ zmieniają.
   wszystkie dane z formularza, zdejmuje blokadę i kontynuuje wybraną czynność. Jeżeli
   nie ma danych z innego planu, aplikacja o nie nie pyta. Gdy nie da się ocenić treści,
   pyta.
+- W powłoce „Odrzuć” czyści też formularze pozostałych paneli. Dlatego aplikacja pyta
+  także wtedy, gdy dane są tylko w innym panelu, na przykład w Starcie, a lekarz wybiera
+  pacjenta w Klirensie.
 - Niektórych czynności nie da się dokończyć po wyczyszczeniu formularza, na przykład
   przejścia do leczenia w DocPro albo przywrócenia wizyty z kosza. Aplikacja informuje
   o tym, a lekarz wybiera pacjenta lub wizytę ponownie.

@@ -77,7 +77,10 @@ wpisanymi ręcznie. Nie odtwarza ich `tools/apply-growth-persistence.mjs`.
   szkicu. Okno powłoki wywołuje ją po „Wyczyść” w otwartym panelu.
 - `growthConflictContent()` w `vilda_data_import_export.js`: podaje, czy są dane
   do odrzucenia (`draft`), czy ich nie ma (`empty`). Gdy nie da się tego ocenić,
-  podaje `draft`. `discardGrowthConflict()` działa tylko przy ustalonym planie.
+  podaje `draft`. W powłoce pyta też pozostałe panele przez `pageHoldsEntries()`,
+  bo „Wyczyść” obejmuje je wszystkie, a w blokadzie ich pola nie trafiają do
+  wspólnego szkicu. Wartości domyślne pustego Klirensu się nie liczą.
+  `discardGrowthConflict()` działa tylko przy ustalonym planie.
   Czyści stronę jej własnym „Wyczyść” i odnawia wybór pacjenta, który czekał na
   odpowiedź. Nieaktualny wybór niczego nie usuwa.
 - `getCurrentDecision()` w `vilda_save_status_indicator.js`: w konflikcie nadal

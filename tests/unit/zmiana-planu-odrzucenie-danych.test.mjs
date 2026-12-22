@@ -107,6 +107,68 @@ describe('czy jest co odrzucać', () => {
     expect(h.api.growthConflictContent()).toBe('empty');
   });
 
+  // „Wyczyść” obejmuje też ukryte panele powłoki. W blokadzie ich pola nie trafiają do wspólnego szkicu.
+  function panele() {
+    const start = kartaPoZmianiePlanu({ plan: 'pro' }), klirens = kartaPoZmianiePlanu({ plan: 'pro', klirens: true, session: start.session });
+    const ramki = [start, klirens].map(panel => ({ contentWindow: panel.win }));
+    const powloka = { document: { querySelectorAll: selektor => selektor === '#appPanes > iframe.app-pane' ? ramki : [] } };
+    start.szkicWSesji(poprzedniPlan(pusty, 'pro'));
+    for (const panel of [start, klirens]) {
+      panel.win.parent = powloka;
+      panel.zmienPlan('free');
+      expect(panel.zapisy.readMainSession()).toBeNull();
+      expect(panel.api.growthConflictContent()).toBe('empty');
+    }
+    return { start, klirens, ramki };
+  }
+
+  it('w powłoce liczą się też pola ukrytych paneli', () => {
+    const { start, klirens } = panele();
+    start.pola.weight.value = '31';
+    expect(klirens.api.growthConflictContent()).toBe('draft');
+    start.pola.weight.value = '';
+    expect(klirens.api.growthConflictContent()).toBe('empty');
+    klirens.win.ClcrVisitSave = { hasUnsavedMeasurement: () => true };
+    expect(start.api.growthConflictContent()).toBe('draft');
+  });
+
+  it('pusty Klirens nie wywołuje pytania, a jego pola pacjenta i oznaczenia tak', () => {
+    const { start, klirens } = panele();
+    klirens.win.ClcrVisitSave = { hasUnsavedMeasurement: () => false };
+    for (const panel of [start, klirens]) expect(panel.api.growthConflictContent()).toBe('empty');
+    for (const id of ['age', 'ageMonths', 'weight', 'height']) {
+      klirens.pola[id].value = '0';
+      for (const panel of [start, klirens]) expect(panel.api.growthConflictContent()).toBe('draft');
+      klirens.pola[id].value = '';
+    }
+    klirens.win.ClcrVisitSave = { hasUnsavedMeasurement: () => true };
+    for (const panel of [start, klirens]) expect(panel.api.growthConflictContent()).toBe('draft');
+  });
+
+  it('wpis w ukrytym panelu nie znika bez pytania', async () => {
+    const { start, klirens } = panele(), dalej = vi.fn();
+    start.pola.weight.value = '31';
+    klirens.straznik.run({ reason: 'load', onProceed: dalej });
+    expect(klirens.przyciski()).toEqual(['Odrzuć dane i przejdź dalej', 'Anuluj']);
+    klirens.nacisnij('Anuluj');
+    // O pełne czyszczenie z Klirensu pyta menu boczne, tym samym oknem.
+    klirens.straznik.run({ reason: 'clear', onProceed: dalej });
+    expect(klirens.przyciski()).toEqual(['Odrzuć dane i wyczyść', 'Anuluj']);
+    klirens.nacisnij('Anuluj');
+    await chwila();
+    expect(dalej).not.toHaveBeenCalled();
+    expect(klirens.wyczysc).not.toHaveBeenCalled();
+    expect(klirens.blokada()).toBe(true);
+  });
+
+  it('panel bez dostępu nie dodaje pytania, a nieudane sprawdzenie panelu tak', () => {
+    const { klirens, ramki } = panele();
+    ramki.push({ get contentWindow() { throw new Error('fikcyjna strona błędu przeglądarki'); } }, { contentWindow: null }, { contentWindow: {} });
+    expect(klirens.api.growthConflictContent()).toBe('empty');
+    ramki.push({ contentWindow: { VildaDataImportExport: { pageHoldsEntries() { throw new Error('fikcyjny błąd odczytu'); } } } });
+    expect(klirens.api.growthConflictContent()).toBe('draft');
+  });
+
   it('bez konfliktu i przy potwierdzaniu planu nie ma odpowiedzi', () => {
     const h = kartaPoZmianiePlanu();
     h.wpisz();
