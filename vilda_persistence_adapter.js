@@ -317,6 +317,13 @@ function readSessionDraft(key){
   return value;
 }
 function ke(options){
+  // Whose draft it is does not depend on the plan. These two identifiers are
+  // available before the plan is confirmed and in a plan conflict. Nothing
+  // else from the draft is, and reading them does not bind the growth editor.
+  if(options?.ownerOnly){
+    const draft=readSessionDraft(a.MAIN_SESSION);
+    return draft&&{patientId:draft.patientId??null,visit:{patientId:draft.visit?.patientId??null}};
+  }
   return growthDraft(options?.strict ? readSessionDraft(a.MAIN_SESSION) : y("session",a.MAIN_SESSION,null));
 }
 // The identifiers of the open visit are not growth data. Return only them,
@@ -335,7 +342,7 @@ function Ke(options){
       const empty=values=>Object.fromEntries(Object.keys(values||{}).map(key=>[key,null]));
       return {inputs:empty(draft.inputs),preservedInputs:empty(draft.preservedInputs)};
     }
-    const id=i.sessionStorage.getItem("vildaCurrentPatientId"),main=ke({strict:true});
+    const id=i.sessionStorage.getItem("vildaCurrentPatientId"),main=ke({ownerOnly:true});
     if(main?.patientId&&main.patientId!==id||main?.visit?.patientId&&main.visit.patientId!==id)return null;
     return draft;
   }catch(error){

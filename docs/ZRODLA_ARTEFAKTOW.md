@@ -6162,6 +6162,11 @@ i pomiarów są puste albo zgodne z widocznymi. Wynik badania (także zero), wyb
 wzór, zachowana wartość albo dane innej osoby nadal je wykluczają. Warunek jest
 w `keptRenalSpecimenMatches`, a przypadki w `gh-startup-restore.test.mjs`.
 
+Właściciela szkicu sprawdzamy także przed potwierdzeniem planu i przy konflikcie
+planów. Treść szkicu pozostaje wtedy niedostępna. Gdy zapis blokuje kilka przyczyn,
+konflikt właściciela ma pierwszeństwo przed oczekiwaniem na plan. Sprawdza to
+`klirens-szkic-wlasciciel-plan.test.mjs`.
+
 Przed pierwszym zapisem `prepareNativeSaveCarry` sprawdza, czy pozostała dokładnie
 ta sama kopia. Jeśli `canContinueDraft` odrzuci zapis z aktywnego formularza
 zalogowanej osoby, `oe` zgłasza niepotwierdzony zapis powłoce. W DocPro monitor GH

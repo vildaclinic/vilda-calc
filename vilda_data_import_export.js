@@ -496,8 +496,6 @@ function getSaveReadiness(){
     else if(!vault.isUnlocked())reason="vault-locked";
     else if(typeof vault.getCurrentUser!=="function"||typeof vault.captureSyncOperationSession!=="function"||typeof vault.assertSyncOperationSession!=="function"||!(vault.getCurrentUser()||{}).userId)reason="owner-unavailable";
     else if(auth&&typeof auth.isBootReady==="function"&&!auth.isBootReady())reason="auth-pending";
-    else if(growthConflict())reason="growth-plan-changed";
-    else if(growthPending())reason="growth-plan-pending";
     else if(mainSessionPanelIsStale())reason="panel-stale";
     else if(mainSessionOwnerConflict)reason="main-session-owner-conflict";
     else if(pendingAcceptedPatientLoad)reason="accepted-load-pending";
@@ -506,6 +504,10 @@ function getSaveReadiness(){
     // An unlocked auth-wait RAF has not started restoring. A successful
     // explicit Save already cancels that older startup request.
     else if(mainSessionRestoreOwner||!explicitSave&&initialMainSessionRestoreQueued())reason="main-session-restore-pending";
+    // Every reason blocks saving. A disputed owner or an unfinished load is
+    // named first, so callers that check only those reasons still see them.
+    else if(growthConflict())reason="growth-plan-changed";
+    else if(growthPending())reason="growth-plan-pending";
     else if(dob&&typeof dob.restorePending==="function"&&dob.restorePending())reason="dob-restore-pending";
     else if(docpro&&(typeof docpro.isRestoring==="function"&&docpro.isRestoring()||typeof docpro.isReady==="function"&&!docpro.isReady()))reason="docpro-restore-pending";
     else{
