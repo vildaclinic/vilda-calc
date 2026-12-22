@@ -50,6 +50,34 @@ function zKarty(P, punkty) {
   });
 }
 
+describe('„Postępy”: kilka pomiarów z jednego dnia w kolejności listy leczenia (P-OTYLOSC-JEDEN-DZIEN)', () => {
+  const { P } = moduly();
+  const p = (type, dateISO, mies, weight) => pkt(`${type}-${dateISO}-${weight}`, type, dateISO, weight, SAXENDA, mies, '3 mg / dobę');
+  const PRZED = [p('start', '2026-04-06', 2, 100), p('continue', '2026-06-08', 4, 97)];
+  // `zWizyty` — pomiary, które sejf zna też z zapisanej wizyty (oś czasu pacjenta).
+  const seria = (punkty, zWizyty) => {
+    const ser = P.scalSerie({ pomiary: zWizyty.map((x) => ({ ageMonthsTotal: x.ageYears * 12 + x.ageMonths, weight: x.weight, height: x.height, dateISO: x.dateISO })), punktyLeczenia: punkty });
+    return ser.pomiary.map((c) => ({ ageMonthsTotal: c.wiekMies, weight: c.masa, height: c.wzrost, dateISO: c.dateISO }));
+  };
+  const zDnia = (s) => s.filter((x) => x.dateISO === '2026-08-10').map((x) => x.weight);
+
+  it.each([
+    ['K-5: pomiar od pacjenta i pomiar z gabinetu', [...PRZED, p('continue', '2026-08-10', 6, 95.4), p('continue', '2026-08-10', 6, 94.8)]],
+    ['K-6: dwa pomiary z gabinetu', [PRZED[0], p('continue', '2026-08-10', 6, 98.4), p('continue', '2026-08-10', 6, 94.8)]],
+    ['K-3: Kontynuacja i Zakończenie', [...PRZED, p('continue', '2026-08-10', 6, 95.4), p('end', '2026-08-10', 6, 95)]],
+  ])('%s: zapisana wizyta nie zmienia wyniku', (_nazwa, punkty) => {
+    const ostatni = punkty[punkty.length - 1], analiza = (s) => JSON.parse(JSON.stringify(P.analizuj({ wiekMies: WIEK_MIES, pomiary: s, punktyLeczenia: punkty })));
+    const zWizyta = seria(punkty, [ostatni]);
+    expect(zDnia(zWizyta)).toEqual(punkty.slice(-2).map((x) => x.weight));
+    expect(analiza(zWizyta)).toEqual(analiza(seria(punkty, [])));
+  });
+
+  it('pomiar z wizyty, którego nie ma na liście leczenia, stoi przed pomiarami leczenia z tego dnia', () => {
+    const punkty = [...PRZED, p('continue', '2026-08-10', 6, 94.8)];
+    expect(zDnia(seria(punkty, [{ ...punkty[2], weight: 96 }]))).toEqual([96, 94.8]);
+  });
+});
+
 describe('Karta: co wolno poprawić w „Wpisy leczenia” (zmianaPrzebiegu)', () => {
   const { D } = moduly();
   const wpisPunktu = (stan, id) => stan.wpisy.find((x) => x.punkt && x.punkt.id === id);

@@ -47216,7 +47216,8 @@ Akceptacja kliniczna przypadków K-1…K-8: **do uzyskania**. Progi, okna i kryt
 
 1. *Trwa leczenie:* Kontynuacje tego cyklu, jego Zakończenie, potem następny cykl.
 2. *Nie trwa:* Włączenie, Kontynuacje, Zakończenie. Samotne Zakończenie z innym lekiem albo zapisane przed Włączeniem stoi
-   pierwsze, bo dotyczy dawnego leczenia. Cykl bez Włączenia zaczęty i zakończony, zanim zapisano Włączenie, też stoi pierwszy.
+   pierwsze, bo dotyczy dawnego leczenia — także wtedy, gdy tego dnia są już wizyty nowego cyklu. Cykl bez Włączenia zaczęty
+   i zakończony, zanim zapisano Włączenie, też stoi pierwszy.
 3. *Kontynuacja z dnia zmiany leku* należy do cyklu swojej substancji. Gdy substancji nie rozpoznano albo oba cykle mają tę
    samą — według chwili zapisu względem nowego Włączenia.
 4. *Kilka Kontynuacji jednego cyklu:* pomiar od pacjenta przed pomiarem z gabinetu, więc ocenę liczy gabinet; przy tym samym
@@ -47224,16 +47225,26 @@ Akceptacja kliniczna przypadków K-1…K-8: **do uzyskania**. Progi, okna i kryt
 5. *Chwila zapisu* to chwila powstania wpisu, z jego identyfikatora. Poprawka wpisu jej nie zmienia, a każde urządzenie
    liczy ją tak samo. Dawne punkty bez chwili są najstarsze, w kolejności dawnej listy.
 
-Reguły cykli oceniają teraz dokładnie ten układ, który potem się odczyta. Dotąd przyjmowały wpis, gdy pasował w dowolnym
-miejscu wśród wpisów z tej daty. Dlatego część rzadkich poprawek kilku wpisów z jednego dnia jest odrzucana z powodem, zamiast
-zapisać się inaczej, niż pokazał ekran. Każde dodanie wpisu, które przechodziło dotąd, przechodzi nadal.
+Reguły cykli oceniają teraz dokładnie ten układ, który potem się odczyta; podgląd w DocPro i okno wpisu w Karcie tak samo.
+Dotąd przyjmowały wpis, gdy pasował w dowolnym miejscu wśród wpisów z tej daty. Dlatego część rzadkich poprawek kilku wpisów
+z jednego dnia jest odrzucana z powodem, zamiast zapisać się inaczej, niż pokazał ekran. Dodanie wpisu, które przechodziło
+dotąd, przechodzi nadal (5316 prób), z jednym wyjątkiem: na dawnej liście z samym Zakończeniem z tego dnia druga taka sama
+wizyta (np. drugie Włączenie) jest teraz odrzucana, bo cykl ją już ma. Usunięcia Włączenia, po którym wizyta z tego dnia
+przeszłaby do poprzedniego cyklu, aplikacja odmawia i wskazuje tę wizytę. Porządek listy w zapisie wizyty zmienia się tylko
+wtedy, gdy dawny czytałby się inaczej.
+
+**„Postępy” dorosłego** biorą pomiary z jednego dnia w kolejności listy leczenia, tak jak Karta. Dotąd pomiar znany też
+z zapisanej wizyty stawał przed pozostałymi, więc przy K-6 „Postępy” pokazałyby −1,6% i odzysk masy, a Karta −5,2%. Pomiar
+z wizyty, którego nie ma na liście leczenia, stoi przed pomiarami leczenia z tego dnia.
 
 **Dopiski w Karcie** (oceny nie wstrzymują, nic nie usuwają):
 
 - „Drugie Zakończenie z 08.04.2026. Jeżeli to ten sam zapis z innego urządzenia, usuń jeden z nich w DocPro.” — dwa Zakończenia
-  albo dwa Włączenia z jednego dnia o różnej masie i bez różnicy leku. Przy tej samej masie zostaje „Możliwa powtórka”.
+  albo dwa Włączenia z jednego dnia o różnej masie i bez różnicy leku. Przy Zakończeniach stoi przy późniejszym, bo tylko ono
+  da się usunąć. Przy tej samej masie, innym dniu albo innym rodzaju zostaje „Możliwa powtórka”.
 - „To Zakończenie ma datę Włączenia, którego powtórkę aplikacja liczy już raz. Jeżeli dopisano je, żeby rozdzielić powtórzone
   wpisy, usuń je w DocPro.” — dawna podpowiedź monitora „Dopisz Zakończenie przed …” po połączeniu powtórek jest zbędna.
+  Zakończenie poprzedniego leku z tego samego dnia dopisku nie ma: jest potrzebne.
 
 **Monitor w DocPro (M11).** Kolumny „Redukcja masy” i „Redukcja BMI” oraz wynik w nagłówku cyklu liczą tylko wizyty **po**
 Włączeniu. Wizyta z dnia Włączenia albo wcześniejsza ma „—”; dotąd pokazywała np. −0,9% z jednego dnia albo +1,0% na czerwono.
@@ -47250,7 +47261,7 @@ z prawdziwej Karty, notatki w kolejności sejfu, test `tests/unit/karta-leczenie
 | K-5 | W 06.04.2026 100 Saxenda, K 08.06 97; 10.08 gabinet 94,8 i dom 95,4 | −5,2% albo −4,6%, zależnie od kolejności zapisu | −5,2%, wystarczająca |
 | K-6 | W 06.04 100; 10.08 K 98,4, potem K 94,8, oba z gabinetu | −1,6%, niewystarczająca | −5,2%, wystarczająca |
 | K-7 | 06.04 W 100 i K 99,6 z domu; K 10.08 94 | „Zapis cyklu wymaga uporządkowania”, ocena wstrzymana | −6,0%, wystarczająca |
-| K-8 | dawna lista: 08.04 Z 104 Wegovy i W 104 Saxenda; K 12.08 98,5 | −5,3%, wystarczająca | bez zmian |
+| K-8 | dawna lista: 08.04 Z 104 Wegovy i W 104 Saxenda; K 12.08 98,5 (także z K 08.04 103,6 z domu) | −5,3%, wystarczająca | bez zmian |
 
 **Sprawdzenie wyczerpujące.** 28 002 układy do czterech wpisów z jedną datą, przyjęte przez dotychczasowe reguły: 22 434 czytały
 się źle i teraz czytają się tak, jak je zapisano; 5180 bez zmian; żaden się nie pogorszył. 388 (po cztery wpisy jednego dnia,

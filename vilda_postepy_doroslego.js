@@ -366,6 +366,7 @@
 
     var mapa = {};
     var kolejnosc = [];
+    var naLiscie = {}; // miejsce na liście leczenia (od 1); 0 — pomiar tylko z osi czasu
     var scalone = 0;
 
     /* Do którego wpisu dołączyć nowy pomiar — albo `null`, gdy to osobna wizyta.
@@ -390,7 +391,7 @@
       return null;
     }
 
-    function dodaj(p, zrodlo) {
+    function dodaj(p, zrodlo, miejsce) {
       var k = dopasuj(p);
       if (k === null) {
         k = kluczZData(p);
@@ -399,11 +400,13 @@
         kopia.zrodlo = zrodlo;
         mapa[k] = kopia;
         kolejnosc.push(k);
+        naLiscie[k] = miejsce;
         return;
       }
       /* Ta sama wizyta z drugiego źródła — uzupełniamy, nie dublujemy. */
       var byl = mapa[k];
       scalone += 1;
+      if (miejsce) naLiscie[k] = miejsce;
       if (!byl.dateISO && p.dateISO) { byl.dateISO = p.dateISO; byl.ms = p.ms; }
       if (byl.wzrost == null && p.wzrost != null) byl.wzrost = p.wzrost;
       if (byl.wiekMies == null && p.wiekMies != null) byl.wiekMies = p.wiekMies;
@@ -411,8 +414,18 @@
       if (byl.zrodlo !== zrodlo) byl.zrodlo = 'oba';
     }
 
-    for (var i = 0; i < zOsi.length; i++) dodaj(zOsi[i], 'os-czasu');
-    for (var j = 0; j < zLeczenia.length; j++) dodaj(zLeczenia[j], 'punkt-leczenia');
+    for (var i = 0; i < zOsi.length; i++) dodaj(zOsi[i], 'os-czasu', 0);
+    for (var j = 0; j < zLeczenia.length; j++) dodaj(zLeczenia[j], 'punkt-leczenia', j + 1);
+
+    /* Kilka pomiarów z jednego dnia stoi w kolejności listy leczenia, tak jak w Karcie (P-OTYLOSC-JEDEN-DZIEN): ostatni z nich
+       jest wynikiem. Bez tego pomiar znany też z zapisu wizyty stawał przed pozostałymi z tego dnia, a „Postępy” pokazywały inny
+       wynik i odzysk masy, którego nie było. Pomiar spoza listy leczenia stoi przed nimi. Kolejność innych dni bez zmian. */
+    var dni = {};
+    kolejnosc.forEach(function (k, n) { var d = mapa[k].dateISO; if (d) (dni[d] = dni[d] || []).push(n); });
+    Object.keys(dni).forEach(function (d) {
+      var klucze = dni[d].map(function (n) { return kolejnosc[n]; }).sort(function (a, b) { return naLiscie[a] - naLiscie[b]; });
+      dni[d].forEach(function (n, x) { kolejnosc[n] = klucze[x]; });
+    });
 
     var wynik = [];
     for (var k2 = 0; k2 < kolejnosc.length; k2++) wynik.push(mapa[kolejnosc[k2]]);
