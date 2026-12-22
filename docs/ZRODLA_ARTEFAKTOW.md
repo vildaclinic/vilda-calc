@@ -5038,6 +5038,11 @@ Testy: `tests/unit/gh-increlex-masa.test.mjs` (atrapa karty z prawdziwymi plikam
 Decyzja właściciela z 2026-12-01 (D5 c: „czytelny wprost”), ta sama co dla kalkulatora (sekcja wyżej). Od tej zmiany
 `gh_therapy_monitor.js` w `audyt` jest źródłem — zmienia się go jak każdy czytelny plik.
 
+**2026-12-22 (etap 5b):** odbiornik skoku z Karty pacjenta (`ghJump…`, `_consumeGhJump` i jego nasłuchy) przeszedł z tego
+pliku do osobnego czytelnego źródła `vilda_skok_docpro.js`, bez zmian w funkcjach. Opisy łatek odbiornika w tym
+dokumencie (P-OTYLOSC-SKOK i późniejsze) dotyczą dziś tamtego pliku. W `obesity_therapy_monitor.js`
+i `vilda_cykle_leczenia.js` zmieniła się przy tym tylko nazwa pliku w komentarzu.
+
 **Pochodzenie.** Punkt wyjścia: czytelne źródło z 2026-07-07 dostarczone przez właściciela (po `esbuild --minify`
 równoważne artefaktowi `202a3154`). Od tego dnia monitor zmienił się w 45 commitach `audyt` (6 wgrań z 2026-07-08–14
 przebudowanych przez właściciela i 39 łatek w artefakcie, ostatnia #1146). Zamiast przenosić je po kolei, czytelny plik
@@ -5166,7 +5171,7 @@ Odpowiedniki w czytelnym pliku (wszystkie nazwane deklaracje funkcji; `a / b` �
 | `Ye` | `handleGhMonitorUserStateCleared` |
 | `$e` | `handleGhMonitorModuleStateCleared` |
 | `pe` | `_scrollToGhPoint` |
-| `N` | `_consumeGhJump` |
+| `N` | `_consumeGhJump` (od 2026-12-22 w `vilda_skok_docpro.js`) |
 | `o` | `proceed` |
 | `X` | `init` |
 | `n` | `_ghRetroFillDrugs` |

@@ -8,7 +8,7 @@ import { installUiIntentFixture } from '../fixtures/ui-intent-unit-fixture.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const exporterSource=fs.readFileSync(path.join(root,'vilda_data_import_export.js'),'utf8');
 const panelSource=fs.readFileSync(path.join(root,'vilda_panel_pacjent.js'),'utf8');
-const consumerSource=fs.readFileSync(path.join(root,'gh_therapy_monitor.js'),'utf8');
+const consumerSource=fs.readFileSync(path.join(root,'vilda_skok_docpro.js'),'utf8');
 const initSource=fs.readFileSync(path.join(root,'vilda_init.js'),'utf8');
 const customSource=fs.readFileSync(path.join(root,'custom-fixes.js'),'utf8');
 const visitSource=fs.readFileSync(path.join(root,'vilda_visit_context.js'),'utf8');
@@ -70,7 +70,7 @@ function environment({session=X,sourcePatient=ID_X,initialPid=null,publisher=tru
  const initialApply=vi.fn(()=>{win._vildaCurrentPatientId=sourcePatient;return true});
  const options={persistence,collectUserData:()=>clone(current||X),anyDataEntered:()=>false,applyLoadedData:initialApply,vildaAppOnReady:(_name,fn)=>appReady.push(fn)};
  const applied=vi.fn(value=>api.applyLoadedData(value)),highlight=vi.fn();win.applyLoadedData=applied;
- const start=consumerSource.indexOf('// A GH navigation intent waits for the FIRST restore'),end=consumerSource.indexOf('function init() {',start);
+ const start=consumerSource.indexOf('// A GH navigation intent waits for the FIRST restore'),end=consumerSource.indexOf('function start() {',start);
  if(start<0||end<0)throw new Error('Actual consumer source missing');
  const N=new Function('window','document','_scrollToGhPoint','setTimeout',consumerSource.slice(start,end)+';return _consumeGhJump;')(win,doc,highlight,setTimeout);
  const calls=[];let guardMode='cancel';
