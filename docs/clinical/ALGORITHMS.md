@@ -35506,6 +35506,33 @@ raporcie dla właściciela (bez zmian w kodzie synchronizacji w tym PR).
 
 **Co pozostaje decyzją właściciela.** Potwierdzenie klasyfikacji; scalenie i wdrożenie.
 
+## „Wstecz” po „Wyloguj się” nie otwiera bazy pacjentów (P-WSTECZ-PO-WYLOGOWANIU, SW 1.1.847, `vilda_auth_ui.js` 627, 2026-12-22)
+
+**Zmiana kliniczna: NIE (zmiana funkcjonalna, dostęp do danych); potwierdzenie klasyfikacji — właściciel.** Żaden wzór, próg, norma, jednostka, dawka ani interpretacja; formaty danych, szyfrowanie, zapis i synchronizacja bez zmian. Decyzja właściciela 2026-12-22 („Napraw lukę”) po przeglądzie P-GH-KALKULATOR.
+
+**Co było.** Przeglądarka przechowuje opuszczoną stronę w całości w pamięci („back/forward cache”), razem z otwartym sejfem. „Wyloguj się” na następnej stronie usuwało zapis sesji karty i zamykało dokumenty, które wtedy działały, ale nie stronę czekającą w pamięci. Po „Wstecz” wracała z otwartą bazą pacjentów, bez hasła. Pomiar w Chromium na fikcyjnych kontach: 21 z 23 stron (dwie pozostałe, `kalkulator-gh.html` i `cukrzyca.html`, same wczytywały się od nowa). Aplikacja, DocPro, Start i inne strony z blokadą zapisu (`vilda_tab_guard.js`) wracały tak tylko wtedy, gdy blokadę trzymała inna karta przeglądarki; pozostałe (Notatnik, Terminarz, Jednostki lab., Ustawienia, Instrukcja…) — także bez niej.
+
+**Co jest.**
+- Strona, która wróciła z pamięci (`pageshow` z `persisted`) z otwartym sejfem, sprawdza, czy zapis sesji karty należy do jej logowania: pyta o to sejf dotychczasową metodą `refreshPersistedSession(true)`, która porównuje identyfikator logowania, konto, klucz sesji i znacznik „Zaloguj jednorazowo”. Gdy nie należy, strona zamyka się: sejf się blokuje, treść znika od razu, a dokument wczytuje się od nowa.
+- To, co pokaże po wczytaniu, zależy tylko od bieżącej sesji karty: ekran logowania po „Wyloguj się”, a gdy w tej karcie zalogowało się już inne konto — jego dane i jego niezapisana praca.
+- Powłoka sprawdza swój sejf i sejfy paneli; wystarczy jeden nieaktualny. Zamyka stronę razem z panelami i wczytuje się na `#/start` (jak P-BLOKADA-POWLOKI). Panel powiadomiony przed powłoką tylko ustępuje.
+- Zamykana strona niczego nie zapisuje, nie czyści i nie wylogowuje. Zanim sejf się zablokuje, jej dokumenty tracą zapis do `sessionStorage` i `localStorage`, bo pamięć karty może już należeć do następnego konta albo gościa. Blokada idzie drogą bezczynności, więc nie usuwa danych trybu chmurowego ani zapamiętanego planu.
+- Zamykana strona o nic nie pyta („Opuścić stronę?”, „Odrzucić niezapisaną notatkę?”). Jej niezapisana praca przepada, jak przy każdym „Wyloguj się”.
+- Bez zmian: „Wstecz” bez wylogowania (ta sama strona, od razu, z otwartym kontem i wpisami; powrót przedłuża sesję karty jak każda czynność, a potem działa dotychczasowe sprawdzenie bezczynności), „Wyloguj się”, blokada z bezczynności, logowanie, `vilda_vault.js` i inne karty przeglądarki.
+
+**Ograniczenia.** Podczas gestu „wstecz” przeglądarka może przez chwilę pokazać obraz poprzedniej strony; aplikacja nie ma na to wpływu. Sprawdzone w Chromium; w Safari nie, bo nie było dostępne. Testy obejmują dwie możliwe różnice: przeglądarka może zostawić w pamięci stronę mimo wiadomości `BroadcastChannel` o nowym logowaniu (Chromium ją usuwa; test działa bez tego kanału) i może powiadomić panele przed powłoką (testy jednostkowe w obu kolejnościach).
+
+**Walidacja.**
+- `tests/unit/wstecz-po-wylogowaniu.test.mjs` (18 testów): prawdziwy `vilda_vault.js` — zapis sesji bieżący, usunięty, innego logowania tego samego konta, innego konta, z innym kluczem, ze znacznikiem logowania jednorazowego i nieczytelny; wycięte po nazwie funkcje modułu konta — kolejność blokada → pusta strona → wczytanie, brak śladu w magazynach (także paneli), powłoka i panel w obu kolejnościach, błąd blokady, brak pytania „Opuścić stronę?”, drogi bez zmian.
+- `tests/unit/ui-intent-auth-integration.test.mjs`: zamykana strona nie pokazuje przy blokadzie własnego ekranu logowania.
+- `tests/e2e/wstecz-po-wylogowaniu.spec.mjs` (5 testów, pełne Chromium z włączoną pamięcią stron, dane fikcyjne): Notatnik otwarty osobno; cała aplikacja z niezapisanym szkicem wizyty; niezapisana notatka; inne konto zalogowane w tej samej karcie (jego pacjent, sesja i szkic zostają); „Wstecz” bez wylogowania.
+- Kontrola negatywna na kodzie sprzed zmiany (`c2ff891e2`): cztery testy e2e czerwone, piąty (bez wylogowania) zielony także tam.
+- Pomiar wszystkich 23 stron po zmianie: żadna nie wraca z otwartym sejfem.
+
+**Wersje.** `vilda_auth_ui.js` 626 → 627, `vilda_chrome.js` 451 → 452 i `vilda_session_bridge.js` 351 → 352 (oba wstrzykują `vilda_auth_ui.js` z nowym `?v=`), strony ładujące te pliki, wpisy precache (append-only), `SW_VERSION` 1.1.846 → 1.1.847 — nadane przez `npm run podbij-wersje`. Warstwa bieżąca łańcucha dowodowego Karty (`tests/fixtures/current-auth-delta.json`) odtworzona przez `node tools/clinical-audit-auth-delta.mjs --write`; pakiet wizyt bez zmian.
+
+**Co pozostaje decyzją właściciela.** Potwierdzenie klasyfikacji.
+
 ## Tryb chmurowy: teksty zgodne z tym, co zostaje na komputerze (P-CHMURA-OPIS, SW 1.1.385, `vilda_vault.js` 227, `vilda_auth_ui.js` 507, `vilda_chrome.js` 175, 2026-10-26)
 
 **Zmiana kliniczna: NIE** — żaden wzór, próg, jednostka, dawka ani interpretacja. Nie zmieniają się format sejfu, kryptografia, reguły scalania ani limity czasu. Zmieniają się teksty o trybie chmurowym oraz sprzątanie danych sesji w sejfie przy wylogowaniu, blokadzie i po upływie sesji.
