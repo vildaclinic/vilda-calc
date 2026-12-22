@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.841';
+const SW_VERSION = '1.1.842';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -568,6 +568,7 @@ const CORE_SHELL_URLS = [
   '/inline_kalkulator_klirens_07.js?v=38',
   '/inline_kalkulator_klirens_07.js?v=39',
   '/inline_kalkulator_klirens_07.js?v=40',
+  '/inline_kalkulator_klirens_07.js?v=41',
   '/inline_kalkulator_klirens_08.js?v=1',
   '/inline_kalkulator_klirens_09.js?v=1',
   '/clcr_ui_workflow.css?v=1',
@@ -640,6 +641,7 @@ const CORE_SHELL_URLS = [
   '/clcr_ui_workflow.js?v=48',
   '/clcr_ui_workflow.js?v=49',
   '/clcr_ui_workflow.js?v=50',
+  '/clcr_ui_workflow.js?v=51',
   '/clcr_record_resources.js?v=1',
   '/clcr_record_resources.js?v=2',
   '/clcr_record_resources.js?v=3',
@@ -921,6 +923,7 @@ const CORE_SHELL_URLS = [
   '/vilda_persistence_adapter.js?v=46',
   '/vilda_persistence_adapter.js?v=47',
   '/vilda_persistence_adapter.js?v=48',
+  '/vilda_persistence_adapter.js?v=49',
   '/vilda_panel_pacjent.js?v=1',
   '/vilda_panel_pacjent.js?v=2',
   '/vilda_panel_pacjent.js?v=3',
@@ -3526,6 +3529,7 @@ const CORE_SHELL_URLS = [
   '/vilda_persist_runtime.js?v=33',
   '/vilda_persist_runtime.js?v=34',
   '/vilda_persist_runtime.js?v=35',
+  '/vilda_persist_runtime.js?v=36',
   '/vilda_summary_cards.js',
   '/vilda_summary_cards.js?v=2',
   '/vilda_summary_cards.js?v=3',
@@ -5225,6 +5229,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_shell.js?v=125',
   '/vilda_shell.js?v=126',
   '/vilda_shell.js?v=127',
+  '/vilda_shell.js?v=128',
   '/vilda_shell.css',
   '/vilda_shell.css?v=1',
   '/vilda_shell.css?v=2',
@@ -5933,6 +5938,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_data_import_export.js?v=170',
   '/vilda_data_import_export.js?v=171',
   '/vilda_data_import_export.js?v=172',
+  '/vilda_data_import_export.js?v=173',
   '/vilda_baseline_pacjenta.js?v=1',
   '/vilda_baseline_pacjenta.js?v=2',
   '/vilda_baseline_pacjenta.js?v=3',

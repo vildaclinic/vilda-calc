@@ -704,8 +704,8 @@
   "sha256": "871d97635e725fc429a4ba21b3478d62661abb4f314455cb0ed2870017d90a5d"
  },
  "clcr_ui_workflow.js": {
-  "v": 50,
-  "sha256": "34746fc2b7cb43a2271e9b6db7277a09f5554e24a30fa23bdbc99fe340249946"
+  "v": 51,
+  "sha256": "bd40208bfb9865437353676b08986e50bd1f7f528bb62cd66af0b0dcf4d7426e"
  },
  "clcr_urate_creatinine.css": {
   "v": 1,
@@ -892,8 +892,8 @@
   "sha256": "555ca77dae012c28f79c6cd419963ab20f651a77ab20d04b49640b6fc4214abf"
  },
  "inline_kalkulator_klirens_07.js": {
-  "v": 40,
-  "sha256": "0ee80d39458129ae89b2381231cb2346b6c1d381d2c365e4e63b146ba003a3d9"
+  "v": 41,
+  "sha256": "b18223e67a8242e64995c12e01e58754039e36898ef8eaede6e9a38eb0b1be00"
  },
  "inline_kalkulator_klirens_08.js": {
   "v": 1,
@@ -1324,8 +1324,8 @@
   "sha256": "cb8adee584adaf51961cf862dfa7790a6c8d058eba71ff0683c2b3fd1556346d"
  },
  "vilda_data_import_export.js": {
-  "v": 172,
-  "sha256": "ca19cd53a9d8516a201c12906cc129377107612f892b5d21db63c899fd7b5468"
+  "v": 173,
+  "sha256": "7e9e3e036c81c18fc4cb591be47ff488b4621933782fc6cd9ea503c9b7b948ed"
  },
  "vilda_data_safety_explainer.js": {
   "v": 5,
@@ -2064,12 +2064,12 @@
   "sha256": "cb10c50e8d6643fa2dc48b01acf84d346166862184285358a25a6bc15c4342e6"
  },
  "vilda_persist_runtime.js": {
-  "v": 35,
-  "sha256": "645d21274559407f30c0ce75b62c6ffd2cff707d28d94baf1cd879a19298b27d"
+  "v": 36,
+  "sha256": "f36415953a4b7145642b0c7d6002c8777143e1d97f24378b6078397084d86d17"
  },
  "vilda_persistence_adapter.js": {
-  "v": 48,
-  "sha256": "755f79238978b8dfdc782ee040d400011a73cd3a578f5bc6083455f253ac465e"
+  "v": 49,
+  "sha256": "d357d69aad5bb651fa5d0ac8787d0f474268d479ad538ab129eb1a6c43f1c7d9"
  },
  "vilda_phone_landscape.css": {
   "v": 2,
@@ -2248,8 +2248,8 @@
   "sha256": "9fbbf6035d5809c3fc12300fac774bdc831c61d8c90e9959b018d323fc6eb270"
  },
  "vilda_shell.js": {
-  "v": 127,
-  "sha256": "0ec2f6f45a4778cee35e8b3ecb9a51a03b54fcbf9bbaf546488034c19b8acd40"
+  "v": 128,
+  "sha256": "d08a07a15b20c0fc8fb7d742556771bface7c92f9a2388ed565c2df00c23ec82"
  },
  "vilda_spojnosc_zapisow.js": {
   "v": 3,
