@@ -57380,7 +57380,11 @@ z dwóch widoków obejmuje oba.
   wartościach zasłania jego wiersz w tabeli.
 - To samo dotyczy wiersza już powiązanego, gdy jego jedyna kopia pasuje też do
   punktu GH albo do drugiego, niezmienianego wiersza „Wzrastania”. Kopia traci
-  wtedy powiązanie i zostaje w historii przy tamtym pomiarze.
+  wtedy powiązanie i zostaje w historii przy tamtym pomiarze. Przy kilku równych
+  wierszach usuwanych naraz zostaje przy nim ostatnia kopia.
+- Punkt GH zapisany z tego pomiaru ma ten sam identyfikator, ale może mieć inną
+  masę albo wzrost (punktu nie poprawiono). Nie jest drugą kopią, więc wiersz
+  i jego kopia zmieniają się razem także przy kolejnej korekcie i przy usunięciu.
 - Zmiana wieku przenosi kopię. Gdy pod nowym wiekiem ten pomiar już jest, dawna
   kopia znika i zostaje jeden wiersz. Wyczyszczenie wzrostu albo masy i zmiana
   samego wieku kostnego nie zmieniają historii. Wiersz już powiązany zachowuje
@@ -57408,12 +57412,13 @@ zmian.
 
 **Zapis wizyty z DocPro (K13-5 4).** Po zwykłej poprawce i po usunięciu odmowy
 „Nie udało się potwierdzić historii pomiarów…” nie ma, także gdy DocPro otwarto
-wcześniej. Odmowa pojawiała się w jednym przypadku: poprawiony pomiar poprzedniej
-wizyty miał ten sam wiek, wzrost i masę co pomiar otwartej wizyty. Zapis
-porównywał wtedy dwa pomiary o tych samych liczbach i nie odróżniał ich od siebie.
-Mógł też przypisać dzisiejszemu pomiarowi identyfikator i dzień poprzedniego.
-Teraz takie pomiary rozróżnia identyfikator. Gdy identyfikatory w kalkulatorze
-i w szkicu wizyty się różnią, zapis nadal odmawia.
+wcześniej. Odmowa pojawiała się, gdy poprawiony pomiar poprzedniej wizyty miał ten
+sam wiek, wzrost i masę co pomiar otwartej wizyty. Zapis dobierał identyfikator
+i dzień z poprzedniego zapisu po samych liczbach. Mógł więc podpisać dzisiejszy
+pomiar jako poprzedni albo zwrócić identyfikator kopii zostawionej przy punkcie GH.
+W PRO decyduje teraz identyfikator, który wiersz ma w kalkulatorze spożycia.
+Z poprzedniego zapisu wracają tylko dane pomiaru o tym samym identyfikatorze.
+Poza PRO kalkulator nie zna identyfikatorów i reguła jest dawna.
 
 **Przykłady (dane fikcyjne, `gabinet-poprawka-historii.spec.mjs`).**
 
@@ -57429,6 +57434,7 @@ i w szkicu wizyty się różnią, zapis nadal odmawia.
 | drugi pomiar 134 cm, 29 kg w tym wieku | „Wzrastanie” 31 kg, „Spożycie” bez zmian |
 | ręczny wiersz 8 l. 0 mies., 130 cm, 26 kg, równy punktowi GH; masa 26 → 27 kg | „Wzrastanie” 27 kg, „Spożycie” nadal 26 kg jako kopia punktu |
 | pomiar poprzedniej wizyty 13 l. 5 mies. poprawiony na dzisiejsze 160,6 cm, 47,8 kg; dwa zapisy z DocPro | oba zapisy bez odmowy; „Spożycie” ma dwa pomiary, identyfikator ma tylko poprzedni |
+| potem poprzedni pomiar 160,4 cm, 47,6 kg, a w DocPro dzisiejsza masa 48,4 kg; zapis z DocPro | bez odmowy; identyfikator i dzień 2026-12-03 ma tylko 160,4 cm, 47,6 kg |
 
 Testy: `tests/unit/growth-history-restore-intent.test.mjs` (granica 0,05, każdy
 warunek, zmiana wieku, kilka wierszy naraz, usunięcie, punkt GH), `tests/e2e/gabinet-poprawka-historii.spec.mjs`

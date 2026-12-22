@@ -55,13 +55,17 @@ describe('retainIntakeObservations po usunięciu punktu GH w otwartej wizycie', 
   const { retainIntakeObservations: retain, removedGhPointMeasurements: removed } = load();
   const deleted = removed(applied([]), [[POINTS[1]], [POINTS[1]]]);
 
-  it('K13-5 4: pomiar poprzedniej wizyty równy dzisiejszemu dostaje swój wiersz, dzisiejszy nie dostaje jego identyfikatora', () => {
-    const earlier = { ...CURRENT, uid: 'fikc-poprzedni', dateISO: '2026-12-03' };
+  it('K13-5 4: w PRO adnotacje trafiają tylko do wiersza z tym samym identyfikatorem', () => {
+    const win = load(); win.VildaGrowthMode = { pro: () => true };
+    const zachowaj = win.retainIntakeObservations, earlier = { ...CURRENT, uid: 'fikc-poprzedni', dateISO: '2026-12-03' };
     for (const history of [[earlier], [CURRENT, earlier]]) {
-      expect(retain([MANUAL, CURRENT, earlier], applied([MANUAL, ...history]))).toEqual([MANUAL, CURRENT, earlier]);
-      expect(retain([MANUAL, earlier, CURRENT], applied([MANUAL, ...history]))).toEqual([MANUAL, earlier, CURRENT]);
+      expect(zachowaj([MANUAL, CURRENT, earlier], applied([MANUAL, ...history]))).toEqual([MANUAL, CURRENT, earlier]);
+      expect(zachowaj([MANUAL, earlier, CURRENT], applied([MANUAL, ...history]))).toEqual([MANUAL, earlier, CURRENT]);
     }
-    // Bez zgodnego identyfikatora adnotacje dostaje jedyny równy wiersz kalkulatora, jak dotąd.
+    // Równe liczby bez tego identyfikatora nadal potwierdzają pomiar, ale go nie podpisują.
+    expect(zachowaj([MANUAL, CURRENT], applied([MANUAL, earlier]))).toEqual([MANUAL, CURRENT]);
+    expect(zachowaj([MANUAL], applied([MANUAL, earlier]))).toBeNull();
+    // Poza PRO kalkulator nie zna identyfikatorów, więc adnotacje wracają z zapisu jak dotąd.
     expect(retain([MANUAL, CURRENT], applied([MANUAL, earlier]))).toEqual([MANUAL, earlier]);
   });
 

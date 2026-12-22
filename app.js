@@ -276,6 +276,7 @@ function vildaPlanGrowthHistoryCopies(changes){
     const change=changes.find(([advanced])=>advanced===row);
     return !change||change[1]&&near(change[1],ofAdvanced(row));
   });
+  const leaving=new Set();
   const plans=changes.map(([advanced,next])=>{
     if(!vildaManualGrowthHistoryRow(advanced))return none;
     const from=ofAdvanced(advanced);
@@ -285,10 +286,13 @@ function vildaPlanGrowthHistoryCopies(changes){
     if(linked&&(!next||owned(linked)||uid&&linked.dataset.measurementUid===uid)){
       if(!complete(from)&&!(next&&complete(next)))return none;
       if(next&&same(next,from)&&(next[3]||"")===(advanced.dataset.measurementDate||""))return none;
-      // The only copy also belongs to an equal row or GH point that stays. It is left to that one.
-      const shared=twoHistories&&complete(from)&&history.filter(row=>near(ofIntake(row),from)).length===1&&
-        elsewhere(advanced,linked,unchanged);
-      return shared?{kind:"several",release:true}:{kind:"paired",intake:linked};
+      // The last copy also belongs to an equal row or GH point that stays. It is left to that one.
+      const copies=history.filter(row=>!leaving.has(row)&&near(ofIntake(row),from));
+      if(twoHistories&&complete(from)&&copies.length===1&&copies[0]===linked&&elsewhere(advanced,linked,unchanged)){
+        return {kind:"several",release:true};
+      }
+      leaving.add(linked);
+      return {kind:"paired",intake:linked};
     }
     if(!twoHistories||!complete(from)||next&&(!complete(next)||same(next,from)))return none;
     const sameAge=history.filter(row=>ofIntake(row)[0]===from[0]),intake=sameAge.find(row=>near(ofIntake(row),from));
@@ -422,7 +426,8 @@ function vildaFindCreatedGrowthHistoryPair(syncId,target){
   if(["visitId","snapshotId"].some(key=>pair.advanced.dataset[key]&&pair.intake.dataset[key]&&
     pair.advanced.dataset[key]!==pair.intake.dataset[key]))return null;
   if(pair.uid){
-    const matches=row=>row.dataset.measurementUid===pair.uid;
+    // A GH point taken from this measurement has the same UID. It is not a second copy.
+    const matches=row=>row.dataset.measurementUid===pair.uid&&vildaManualGrowthHistoryRow(row);
     if(!matches(pair.advanced)||!matches(pair.intake)||
       advanced.filter(matches).length!==1||intake.filter(matches).length!==1)return null;
   }

@@ -1396,6 +1396,14 @@ function ghPointMeasurementsChanged(points,source){
   const live=ghPointMeasurementKey(points);
   return live!==null&&live!==ghPointMeasurementKey(Array.isArray(source?.ghTherapyPoints)?source.ghTherapyPoints:[]);
 }
+// In PRO the calculator keeps the identity of each measurement. An earlier one can
+// equal today's, and a corrected row can leave its copy without an identifier. Equal
+// numbers alone must then not restore an identity from a saved copy of the history.
+function intakeKeepsIdentity(){return !!r.VildaGrowthMode?.pro()}
+function intakeIdentity(row){
+  const field=["uid","ghId","dateISO"].find(name=>typeof row[name]==="string"&&row[name].trim());
+  return field?field+row[field]:"";
+}
 function retainIntakeObservations(calculated,source,removedGhPoints=[]){
   const original=source.intake?.history;
   if(!Array.isArray(original)||!original.length)return calculated;
@@ -1407,10 +1415,9 @@ function retainIntakeObservations(calculated,source,removedGhPoints=[]){
     const equal=[...result.keys()].filter(i=>!used.has(i)&&result[i].ageMonths===age&&
       result[i].height===J(row.height)&&result[i].weight===J(row.weight));
     if(!equal.length)return false;
-    // The open visit can repeat an earlier measurement. The identifier tells them apart.
-    const index=equal.find(i=>(result[i].uid||"")===(row.uid||""))??equal[0];
+    const own=equal.find(i=>intakeIdentity(result[i])===intakeIdentity(row)),index=own??equal[0];
     used.add(index);
-    result[index]=Object.assign({},row,result[index]);
+    if(own!==undefined||!intakeKeepsIdentity())result[index]=Object.assign({},row,result[index]);
     return true;
   };
   let current=false;
@@ -1458,19 +1465,14 @@ function archivedIntakeObservations(current,archive,working){
   const storedRows=indexRows(archive),draftRows=indexRows(working),currentRows=indexRows(current);
   const result=[];
   for(const row of current){
-    const key=pointKey(row),stored=storedRows.get(key)||[],draft=draftRows.get(key)||[];
+    const key=pointKey(row),mine=rows=>!intakeKeepsIdentity()?rows||[]:(rows||[]).filter(item=>intakeIdentity(item)===intakeIdentity(row));
+    const stored=mine(storedRows.get(key)),draft=mine(draftRows.get(key));
     if(!stored.length||!draft.length){result.push(row);continue}
-    const group=currentRows.get(key),mine=item=>(item.uid||"")===(row.uid||"");
-    // The open visit can repeat an earlier measurement. Identifiers tell the two
-    // apart when the draft and the calculator hold exactly the same ones.
-    const apart=group.length>1&&[group,stored,draft].every(rows=>new Set(rows.map(item=>item.uid||"")).size===rows.length)&&
-      group.length===draft.length&&draft.every(item=>group.some(other=>(other.uid||"")===(item.uid||"")));
-    if(apart&&!stored.some(mine)){result.push(row);continue}
-    if(!apart&&(stored.length!==1||draft.length!==1||group.length!==1)){
+    if(stored.length!==1||draft.length!==1||mine(currentRows.get(key)).length!==1){
       if(stored.some(item=>extra(item).length)||draft.some(item=>extra(item).length))return null;
       result.push(row);continue;
     }
-    const prior=apart?stored.find(mine):stored[0],live=apart?draft.find(mine):draft[0];
+    const prior=stored[0],live=draft[0];
     if(["uid","ghId","visitId","snapshotId"].some(id=>live[id]&&live[id]!==prior[id])){
       result.push(de(live));continue;
     }

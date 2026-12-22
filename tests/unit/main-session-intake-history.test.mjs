@@ -116,16 +116,35 @@ describe('DocPro preserves the identity of retained manual intake measurements',
     expect(merge([point, point], [archived, another], [point, point])).toBeNull();
   });
 
-  // K13-5 4: an earlier measurement can be corrected to the values of the open visit.
-  it('keeps equal measurements apart by their identifiers, in any order', () => {
-    const { archivedIntakeObservations: merge } = harness().win;
-    const earlier = { ...point, uid: 'fictional-manual', dateISO: '2026-03-25' };
-    expect(merge([point, earlier], [point, archived], [point, earlier])).toEqual([point, archived]);
-    expect(merge([earlier, point], [point, archived], [point, earlier])).toEqual([archived, point]);
-    // The archive does not know the equal row yet, so the working one is used as it is.
-    expect(merge([point, earlier], [point], [point, earlier])).toEqual([point, earlier]);
-    // The working history has another identifier than the calculator: the visit is not saved.
-    expect(merge([point, earlier], [point, archived], [point, { ...earlier, uid: 'fictional-other' }])).toBeNull();
+  // K13-5 4: in PRO the calculator keeps identities, so equal numbers never decide whose they are.
+  describe('in PRO', () => {
+    const load = () => { const { win } = harness(); win.VildaGrowthMode = { pro: () => true }; return win.archivedIntakeObservations; };
+    const manual = { ...point, uid: 'fictional-manual', dateISO: '2026-03-25' };
+
+    it('two equal measurements keep their own identity, in any order', () => {
+      const merge = load();
+      expect(merge([point, manual], [point, archived], [point, manual])).toEqual([point, archived]);
+      expect(merge([manual, point], [point, archived], [point, manual])).toEqual([archived, point]);
+      expect(merge([point, manual], [point], [point, manual])).toEqual([point, manual]);
+    });
+    it('a row without an identifier does not get one from an equal archived measurement', () => {
+      const merge = load();
+      expect(merge([point], [archived], [point])).toEqual([point]);
+      expect(merge([point], [archived], [manual])).toEqual([point]);
+      expect(merge([{ ...point, uid: 'fictional-other' }], [archived], [manual])).toEqual([{ ...point, uid: 'fictional-other' }]);
+      expect(merge([{ ...point, ghId: 'fictional-gh' }], [archived], [point])).toEqual([{ ...point, ghId: 'fictional-gh' }]);
+    });
+    it('equal measurements present only in the archive do not block the visit', () => {
+      const merge = load(), today = { ...point, weight: 46 }, corrected = { ...manual, weight: 44 };
+      expect(merge([point], [point, archived], [point])).toEqual([point]);
+      expect(merge([point, corrected], [point, archived], [point, corrected])).toEqual([point, corrected]);
+      expect(merge([today, manual], [point, archived], [point, manual])).toEqual([today, archived]);
+    });
+    it('the origin of a dated row without an identifier is restored; two such rows remain ambiguous', () => {
+      const merge = load(), dated = { ...point, dateISO: '2026-03-25' }, stored = { ...dated, snapshotId: 'fictional-origin' };
+      expect(merge([dated], [stored], [dated])).toEqual([stored]);
+      expect(merge([dated, dated], [stored, { ...stored, snapshotId: 'fictional-second' }], [dated, dated])).toBeNull();
+    });
   });
 });
 

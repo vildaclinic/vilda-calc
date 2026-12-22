@@ -239,6 +239,16 @@ test('pomiar poprzedniej wizyty poprawiony na wartości dzisiejszego, dwa zapisy
   await zakonczWDocPro(page, frame, id);
   expect(await zapisW(frame, id, druga, 161)).toMatchObject(oba);
   expect((await zapisW(frame, id, druga, 161)).spozycie).toHaveLength(2);
+  // Równe pomiary są już tylko w poprzednim zapisie: jeden wraca do swoich wartości, drugi zmienia masę w DocPro.
+  await edytujWizyte(frame, id, druga);
+  const okno = await oknoPomiarow(frame), cofany = await wiersz(okno, 13, 5);
+  await cofany.pole(2).fill('160.4'); await cofany.pole(3).fill('47.6');
+  await zastosuj(frame, okno);
+  await zakonczWDocPro(page, frame, id, '48.4');
+  const rozne = await zapisW(frame, id, druga, 161);
+  expect(rozne).toMatchObject({ wzrastanie: [{ h: 160.4, w: 47.6, uid: poprzedni.uid }], spozycie: expect.arrayContaining([
+    { h: 160.6, w: 48.4, uid: '', gh: '' }, { h: 160.4, w: 47.6, uid: poprzedni.uid, gh: '' }]) });
+  expect(rozne.spozycie).toHaveLength(2);
 });
 test('punkt GH z powiązanego wiersza bez zmian, „Zakończ wizytę” w DocPro — kopia zostaje bez identyfikatora, jako kopia punktu', async ({ page }) => {
   const { frame, id } = await drugaWizyta(page, { shell: true });

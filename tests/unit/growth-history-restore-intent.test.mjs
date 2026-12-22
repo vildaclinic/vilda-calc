@@ -448,6 +448,34 @@ describe('K13: correction of a row with an unmarked intake copy', () => {
       }
     });
   });
+  it('a GH point taken from this measurement does not break the pair when it is corrected twice', () => {
+    for (const next of [[108, 135, 31, ''], null]) {
+      const test = visit({ advanced: { measurementUid: 'm-visit-1' } });
+      test.add('advanced', ['9', '0', '135', '30.5', '', ''], { measurementUid: 'm-visit-1', ghId: 'gh-1', ghSync: 'true' });
+      test.win.ghTherapyPoints = [{ id: 'gh-1', ageYears: 9, ageMonths: 0, height: 135, weight: 30.5, measurementUid: 'm-visit-1' }];
+      const first = [108, 135, 29.7, ''], write = value => { test.row.inputs[3].value = value; test.win._syncAdvRowToIntake(test.row); };
+      expect(test.plan(first)).toBe('copy');
+      test.link(first); write('29.7');
+      // vilda_advanced_growth.js records the shared identifier with the pair (shareObservation).
+      test.win.vildaCurrentGrowthHistoryRestore().createdPairs.at(-1).uid = 'm-visit-1';
+      expect(test.twin.dataset.measurementUid).toBe('m-visit-1');
+      expect([test.row, test.twin].map(row => Number(row.inputs[3].value))).toEqual([29.7, 29.7]);
+      expect(test.plan(next)).toBe('paired');
+      test.link(next);
+      if (next) write('31'); else test.win.handleAdvancedMeasurementRowRemove(test.row);
+      expect(test.rows.intake.map(row => Number(row.inputs[3].value)).filter(Boolean)).toEqual(next ? [31] : []);
+      expect(test.win.vildaHasGrowthHistoryPairConflict()).toBe(false);
+    }
+  });
+  it('two equal joined rows removed at once leave the last copy to the GH point', () => {
+    const uids = [{ measurementUid: 'm-1' }, { measurementUid: 'm-2' }];
+    const test = visit({ advanced: uids[0], intake: uids[0], more: t => { t.add('advanced', [...values, '', ''], uids[1]); t.add('intake', values, uids[1]); } });
+    const kinds = () => test.win.vildaPlanGrowthHistoryCopies(test.rows.advanced.map(row => [row, null])).map(item => item.kind);
+    expect(kinds()).toEqual(['paired', 'paired']);
+    test.win.ghTherapyPoints = [{ id: 'gh-1', ageYears: 9, ageMonths: 0, height: 135, weight: 29.9 }];
+    expect(kinds()).toEqual(['paired', 'several']);
+    expect(test.plan(null), 'one of the two').toBe('paired');
+  });
   it('a joined row equal to another unchanged row leaves the only copy to that row', () => {
     const test = visit({ more: t => t.add('advanced', ['9', '1', '135', '29.9', '', ''], { measurementUid: 'm-1' }) }), [moved, other] = test.rows.advanced;
     test.add('intake', ['9', '1', '135', '29.9'], { measurementUid: 'm-1' });
