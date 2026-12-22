@@ -116,6 +116,20 @@ describe('„Postępy”: kilka pomiarów z jednego dnia w kolejności listy lec
     expect(klasy([30.4, 29.7]).zdarzenia.map((x) => x.typ)).toEqual(['wyjscie-z-otylosci']);
   });
 
+  it('klasa BMI, gdy wpis z Karty nie ma wzrostu, a ta sama wizyta na osi czasu go ma', () => {
+    const wzrost = PRZED[0].height, masa = (bmi) => Math.round(bmi * (wzrost / 100) ** 2 * 10) / 10, start = p('start', '2026-04-06', 2, masa(32));
+    const analiza = (bmiWizyty, wpisy, dalej = []) => { const lista = [start, ...wpisy.map((b) => ({ ...p('continue', '2026-08-10', 6, masa(b)), height: null })), ...dalej]; return P.analizuj({ wiekMies: WIEK_MIES, pomiary: seria(lista, [p('continue', '2026-08-10', 6, masa(bmiWizyty))]), punktyLeczenia: lista }); };
+    [analiza(29.7, [29.7]), analiza(29.7, [29.7], [p('continue', '2026-11-10', 9, masa(29.5))]), analiza(29.7, [29.4])].forEach((a) => expect(a.zdarzenia.filter((x) => x.typ === 'wyjscie-z-otylosci').map((x) => x.dateISO)).toEqual(['2026-08-10']));
+  });
+
+  it('wpis leczenia bez daty, który ma datowaną wizytę na osi czasu, nie odwraca wizyt z jednego miesiąca', () => {
+    const lista = [PRZED[0], p('continue', '2026-08-05', 6, 98.4), { ...p('continue', '2026-08-26', 6, 94.8), dateISO: undefined }];
+    const dawny = { ...PRZED[0], dateISO: undefined, ageYears: PRZED[0].ageYears - 2, weight: 104 };
+    expect(wyniki(lista, [p('continue', '2026-08-26', 6, 94.8), dawny])).toMatchObject({ ostatni: 94.8, seria: [104, 100, 98.4, 94.8], pasma: [5], zdarzenia: [] });
+    // Bez daty także na osi: cały miesiąc stoi w kolejności listy leczenia, jak w Karcie.
+    expect(wyniki(lista, [lista[2], dawny])).toMatchObject({ ostatni: 94.8, seria: [104, 100, 98.4, 94.8] });
+  });
+
   it('opis najniższej masy mówi prawdę, gdy na wykresie jest niższy pomiar domowy z tego samego dnia', () => {
     const opis = (punkty) => P.analizuj({ wiekMies: WIEK_MIES, pomiary: seria(punkty, []), punktyLeczenia: punkty }).kamienie.filter((x) => x.typ === 'nadir').map((x) => x.opis);
     const dalej = p('continue', '2026-11-10', 9, 97);

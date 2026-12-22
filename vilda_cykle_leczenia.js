@@ -50,7 +50,8 @@
  * (D5: nic nie poprawiamy po cichu; Karta wstrzymuje ocenę wg ChPL tego cyklu). Sygnatura przejścia
  * przy sprawdzaniu akcji to para substancji i numer jej wystąpienia, nie punkty — przesunięcie
  * starego przejścia na inny punkt w tym samym cyklu nie jest nowym przejściem; przeniesienie go
- * (zmianą daty) do cyklu, w którym tej pary nie było — jest. R6 nigdy nie blokuje usunięcia.
+ * (zmianą daty) do cyklu, w którym tej pary nie było — jest. R6 nie blokuje usunięcia, poza Zakończeniem, po którym zaczyna
+ * się inny lek (`innyLekPo`): bez niego dwa leczenia stałyby w jednym cyklu.
  * Zakończenie wpisane tuż przed pierwszym punktem nowej substancji starego zapisu jest poprawką
  * (jak rozdzielenie dwóch Włączeń w racie 2) — odcięta część staje się cyklem bez Włączenia;
  * samo Zakończenie musi i wtedy mieć lek zamykanego cyklu (albo być bez leku).
@@ -225,8 +226,9 @@
   // Bez chwili w identyfikatorze są tylko dawne punkty: najstarsze, między sobą w kolejności listy, a po przeniesieniu
   // w kolejności notatek (przeniesienie zapisuje listę po kolei, więc przerwane zostawia na liście punkty dalsze).
   // Tak samo punkty „Migracji z notatek”, która zapisuje całą listę w jednej chwili.
-  // Porządkuje je najpierw rodzaj: lista na ekranie jest już ułożona regułą, więc jej kolejność nie może zmieniać podziału na cykle.
-  var RODZAJ_Z_MIGRACJI = { continue: 0, end: 1, start: 2 };
+  // Kontynuacje stoją u nich pierwsze, a między Zakończeniem a Włączeniem rozstrzyga lista: leczenie włączone i zakończone jednego
+  // dnia zostaje jednym zamkniętym cyklem, a samo Zakończenie przed Włączeniem — osobnym.
+  var RODZAJ_Z_MIGRACJI = { continue: 0, end: 1, start: 1 };
   function zMigracji(x) { return /(?:^|-)\d{13}-mig-/.test(String(x.p.id)); }
   function wczesniejZapisany(a, b) {
     if ((a.t == null) !== (b.t == null)) return a.t == null ? -1 : 1;
@@ -415,6 +417,13 @@
     return out;
   }
 
+  // Czy następny cykl zaczyna się innym lekiem niż ostatni znany lek zamykanego cyklu — razem z jego Zakończeniem, bo Włączenie
+  // bywa zapisane bez leku.
+  function innyLekPo(c1, c2) {
+    var z = c1.punkty.map(substancja).filter(Boolean).pop(), na = c2.punkty.map(substancja).filter(Boolean)[0];
+    return !!(z && na && z !== na);
+  }
+
   function ocen(przed, po, kand, oryg, rodzaj, kl, opcje) {
     var nowy = podziel(po);
     var kKand = kand ? kl(kand) : null;
@@ -437,6 +446,9 @@
       var koniec = przed.cykle[n1 - 1].zakonczenie, iK = nowy.punkty.indexOf(koniec), krotko = { krotko: 'Połączyłoby cykl ' + n1 + ' z cyklem ' + n2 };
       var ruch = nowy.punkty.filter(function (p, i) { return p !== koniec && (mP[kl(p)] === n1 ? i > iK : mP[kl(p)] === n2 && i < iK); })[0];
       if (!ruch) return blad('polaczenie-cykli', 'Usunięcie tego wpisu połączyłoby cykl ' + n1 + ' z cyklem ' + n2 + '.', krotko);
+      if (ruch.type === 'start' && przed.cykle[n1 - 1].punkty.every(function (p) { return p === koniec || p === oryg; })) {
+        return blad('polaczenie-cykli', 'Bez tego wpisu w cyklu ' + n1 + ' zostałoby samo Zakończenie (' + opisPunktu(koniec) + ').', krotko);
+      }
       var z = mP[kl(ruch)];
       return blad('polaczenie-cykli', 'Bez tego wpisu ' + { start: 'Włączenie', continue: 'Kontynuacja', end: 'Zakończenie' }[ruch.type] + ' ' + opisPunktu(ruch) +
         (Number(ruch.weight) > 0 ? ', ' + String(Number(ruch.weight)).replace('.', ',') + ' kg,' : '') + ' przeszł' + (ruch.type === 'continue' ? 'aby' : 'oby') +
@@ -459,7 +471,7 @@
           var c1 = przed.cykle[n1 - 1];
           if (rodzaj === 'usun' && n2 === n1 + 1 && oryg === c1.zakonczenie && c1.wlaczenie && maDate(oryg) &&
             c1.wlaczenie.dateISO === oryg.dateISO && !c2.wlaczenie &&
-            !nowy.cykle[mN[a] - 1].niezgodnosci.some(function (n) { return n.kod === 'zmiana-substancji'; })) {
+            !innyLekPo(c1, c2)) {
             scalone = 'Bez tego Zakończenia cykl ' + n1 + ' i cykl ' + n2 + ' będą jednym leczeniem, a redukcja i ocena wg ChPL policzą się od Włączenia ' +
               opisPunktu(c1.wlaczenie) + '. Usunąć punkt?';
             continue;
@@ -524,7 +536,7 @@
     //        było przejścia tej pary (zmiana daty nie przenosi starego przejścia do innego cyklu);
     //    (b) jego pierwszym punktem nowej substancji staje się dopiero tą akcją Zakończenie
     //        (Zakończenie ma lek swojego cyklu — także przy poprawce starego zapisu z kroku 2).
-    //    Usunięcia R6 nie blokuje nigdy.
+    //    Usunięcia R6 tu nie blokuje; Zakończenie, po którym zaczyna się inny lek, zatrzymuje krok 1.
     function sygnatury(lista) {
       var ile = {};
       return lista.map(function (n) {
@@ -855,7 +867,8 @@
     opisPunktu: opisPunktu,
     substancja: substancja,
     nazwaLeku: nazwaLeku,
-    wzrostWymagany: wzrostWymagany
+    wzrostWymagany: wzrostWymagany,
+    innyLekPo: innyLekPo
   };
 }(typeof window !== 'undefined' ? window : this));
 
@@ -1668,12 +1681,11 @@
   // leku z tego samego dnia należy do poprzedniego cyklu i jest potrzebne.
   function zbedneZakonczenia(wpisy, punkty) {
     var wpis = function (p) { return p && wpisy.filter(function (x) { return x.punkt === p; })[0]; };
-    w.VildaCykleLeczenia.podziel(punkty).cykle.forEach(function (c) {
+    w.VildaCykleLeczenia.podziel(punkty).cykle.forEach(function (c, i, cykle) {
       var W = wpis(c.wlaczenie), Z = wpis(c.zakonczenie);
       if (!W || !Z || !W.powtorki.length || !W.punkt.dateISO || W.punkt.dateISO !== Z.punkt.dateISO) return;
       // Potrzebne jest wtedy, gdy po nim zaczyna się inny lek: bez niego dwa leczenia stałyby w jednym cyklu.
-      var bez = w.VildaCykleLeczenia.podziel(punkty.filter(function (p) { return p !== Z.punkt; })).cykle;
-      if (!bez.some(function (x) { return x.wlaczenie === W.punkt && x.niezgodnosci.some(function (n) { return n.kod === 'zmiana-substancji'; }); })) Z.zbedne = true;
+      if (!cykle[i + 1] || !w.VildaCykleLeczenia.innyLekPo(c, cykle[i + 1])) Z.zbedne = true;
     });
   }
 

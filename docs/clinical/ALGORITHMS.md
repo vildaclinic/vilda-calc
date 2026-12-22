@@ -47259,39 +47259,44 @@ Akceptacja kliniczna przypadków K-1…K-9: **do uzyskania**. Progi, okna i kryt
    źródle ostatni jest wpis zapisany później.
 5. *Chwila zapisu* to chwila powstania wpisu, z jego identyfikatora. Poprawka wpisu jej nie zmienia, a każde urządzenie
    liczy ją tak samo. Dawne punkty bez chwili są najstarsze, w kolejności dawnej listy; tak samo punkty
-   zapisane jednocześnie („Migracja z notatek”), ale u nich najpierw rozstrzyga rodzaj: Kontynuacja, Zakończenie, Włączenie.
+   zapisane jednocześnie („Migracja z notatek”), ale u nich Kontynuacje stoją przed Zakończeniem i Włączeniem.
 
 Reguły cykli oceniają teraz dokładnie ten układ, który potem się odczyta; podgląd w DocPro i okno wpisu w Karcie tak samo.
 Dotąd przyjmowały wpis, gdy pasował w dowolnym miejscu wśród wpisów z tej daty, a potem mógł się on odczytać inaczej. Dlatego
-część rzadkich poprawek kilku wpisów z jednego dnia jest teraz odrzucana z powodem i radą. Gdy na liście nie ma wizyt
-z późniejszych dni, dopisanie wpisu przechodzi tak jak dotąd (5316 prób). Odrzucane jest teraz:
+część rzadkich poprawek kilku wpisów z jednego dnia jest teraz odrzucana z powodem. Na listach ułożonych nowymi regułami,
+z najwyżej dwoma wpisami z tego dnia i bez wizyt z późniejszych dni, dopisanie trzeciego przechodzi tak jak dotąd (5316 prób).
+Odrzucane jest teraz:
 
-- na dawnej liście z samym Zakończeniem z tego dnia — druga taka sama wizyta, np. drugie Włączenie. Pierwsze Włączenie tego
-  samego leku albo bez leku nie przejdzie też, gdy jest już pomiar z tego dnia: droga to data dzień późniejsza albo uzupełnienie
-  leku w Zakończeniu;
-- nowe Włączenie bez leku, gdy późniejsza wizyta ma inny lek niż poprzednie leczenie: trzeba uzupełnić lek;
-- „Popraw”, które stawia dwa cykle w jednym dniu: Zakończenie przesunięte na dzień Włączenia następnego cyklu (droga: dzień
-  wcześniej), Włączenie przesunięte na dzień własnego Zakończenia, zmiana leku łącząca dwa cykle;
+- na dawnej liście z samym Zakończeniem z tego dnia — druga taka sama wizyta, np. drugie Włączenie. Pierwsze Włączenie nie
+  przejdzie też, gdy jest już pomiar z tego dnia, a lek Włączenia jest ten sam albo któregoś leku brakuje (we Włączeniu,
+  w Zakończeniu lub w pomiarze): droga to data dzień późniejsza albo uzupełnienie leku;
+- Kontynuacja z dawnym lekiem z dnia, w którym nowe Włączenie nie ma leku, a późniejsza wizyta ma inny lek: trzeba najpierw
+  uzupełnić lek we Włączeniu;
+- „Popraw”, które stawia dwa cykle w jednym dniu, w rzadszych układach: Zakończenie przesunięte na dzień następnego cyklu, gdy ten
+  cykl nie ma Włączenia, gdy Kontynuację z tego dnia zapisano przed Włączeniem albo gdy dawny cykl to samo Zakończenie zapisane po
+  tym Włączeniu (droga: dzień wcześniej); Włączenie przesunięte na dzień własnego Zakończenia, gdy zapisano je po tym Zakończeniu;
+  zmiana leku łącząca dwa cykle. Zwykłe przesunięcie Zakończenia na dzień następnego Włączenia przechodzi;
 - brakujące Włączenie dopisane do cyklu, który cały zmieścił się w jednym dniu, gdy po nim jest już następny cykl. Droga
   zostaje: „Popraw” pierwszej Kontynuacji na Włączenie albo Włączenie z datą dzień wcześniejszą;
 - usunięcie Włączenia albo pierwszej Kontynuacji cyklu bez Włączenia, po którym inny wpis z tego dnia przeszedłby do sąsiedniego
   cyklu. Powód wskazuje ten wpis i kierunek: „Bez tego wpisu Kontynuacja 08.04.2026, 103,6 kg, przeszłaby z cyklu 2 do cyklu 1.
-  Najpierw popraw datę albo lek tamtego wpisu.”
+  Najpierw popraw datę albo lek tamtego wpisu.” Gdy w cyklu zostałoby samo Zakończenie, jest tylko ten powód, bez rady.
 
 Porządek listy w zapisie wizyty zmienia się tylko wtedy, gdy dawny czytałby się inaczej. Pytanie o utratę punktu odniesienia przy
 usuwaniu Włączenia nie pojawia się, gdy w cyklu zostaje drugie Włączenie.
 
 **„Postępy” dorosłego** biorą pomiary z jednego dnia w kolejności listy leczenia, tak jak Karta. Dotąd pomiar znany też
 z zapisanej wizyty stawał przed pozostałymi, więc przy K-6 „Postępy” pokazałyby −1,6% i odzysk masy, a Karta −5,2%. Pomiar
-z wizyty, którego nie ma na liście leczenia, stoi przed pomiarami leczenia z tego dnia. Pasma, najniższa masa, odzysk masy
+z wizyty, którego nie ma na liście leczenia, stoi przed pomiarami leczenia z tego dnia. Pasma, najniższa masa, odzysk masy,
 klasy BMI i zdarzenia liczą się z **jednego wyniku na dzień** — ostatniego, a w dniu odniesienia z samej masy odniesienia: różnica
 między wagą domową a gabinetową z tego samego dnia nie jest odzyskiem masy (K-9) ani „wyjściem z otyłości”. Na wykresie zostają
-wszystkie pomiary; gdy jest wśród nich niższy niż najniższy wynik dnia, opis kamienia to mówi. Gdy choć jeden pomiar pacjenta nie
+wszystkie pomiary; gdy jest wśród nich niższy niż najniższy wynik dnia, a po nim są dalsze pomiary, opis kamienia to mówi. Klasę
+BMI daje ostatni pomiar dnia, który ma wzrost, bo wpis z Karty bywa bez niego. Gdy choć jeden pomiar pacjenta nie
 ma daty, oś idzie według wieku; dwie wizyty z tego samego miesiąca stoją wtedy według dat (dotąd mogły stanąć odwrotnie i dać
 fałszywy odzysk masy).
 
 **Statystyki bazy** (`vilda_patients_list.js`, leczenie otyłości po 12 tygodniach i 6 miesiącach) z kilku pomiarów z jednego dnia
-biorą ostatni na liście, jak Karta: przy K-5 i K-6 liczyły dotąd pierwszy. Wybór dnia w oknie się nie zmienia.
+biorą ostatni na liście, jak Karta; dotąd liczyły pierwszy. Wybór dnia w oknie się nie zmienia.
 
 **Dopiski w Karcie** (oceny nie wstrzymują, nic nie usuwają):
 
@@ -47302,8 +47307,8 @@ biorą ostatni na liście, jak Karta: przy K-5 i K-6 liczyły dotąd pierwszy. W
   wpisy, usuń je w DocPro.” — dawna podpowiedź monitora „Dopisz Zakończenie przed …” po połączeniu powtórek jest zbędna.
   Takie Zakończenie da się usunąć także wtedy, gdy są po nim wizyty z tym samym lekiem. Dwa cykle stają się wtedy jednym
   leczeniem i zmienia się ocena, więc aplikacja najpierw pyta: „Bez tego Zakończenia cykl 1 i cykl 2 będą jednym leczeniem,
-  a redukcja i ocena wg ChPL policzą się od Włączenia 06.04.2026. Usunąć punkt?” Gdy po Zakończeniu jest inny lek, dopisku nie ma,
-  a usunięcia nie da się wykonać: dwa leki stanęłyby w jednym cyklu. Tak samo Zakończenie poprzedniego leku z tego dnia.
+  a redukcja i ocena wg ChPL policzą się od Włączenia 06.04.2026. Usunąć punkt?” Gdy po Zakończeniu zaczyna się inny lek niż
+  ostatni znany lek zamykanego cyklu (także wtedy, gdy zna go tylko Zakończenie), dopisku nie ma, a usunięcia nie da się wykonać: dwa leki stanęłyby w jednym cyklu. Tak samo Zakończenie poprzedniego leku z tego dnia.
 
 **Monitor w DocPro (M11).** Kolumny „Redukcja masy” i „Redukcja BMI” oraz wynik w nagłówku cyklu liczą tylko wizyty **po**
 Włączeniu. Wizyta z dnia Włączenia albo wcześniejsza ma „—”; dotąd pokazywała np. −0,9% z jednego dnia albo +1,0% na czerwono.
@@ -47325,15 +47330,15 @@ z prawdziwej Karty, notatki w kolejności sejfu, test `tests/unit/karta-leczenie
 
 **Sprawdzenie wyczerpujące.** 28 002 układy do czterech wpisów z jedną datą, przyjęte przez dotychczasowe reguły: 22 434 czytały
 się źle i teraz czytają się tak, jak je zapisano. W 5180 podział na cykle był dobry już dotąd, ale w 5002 zmienia się kolejność
-w cyklu, a w 2647 ostatni pomiar, od którego zależy ocena (jak w K-6 i K-7). Podział na cykle nie pogorszył się w żadnym. 388 (po
+w cyklu (jak w K-7), a w 2647 ostatni pomiar, od którego zależy ocena (jak w K-6). Podział na cykle nie pogorszył się w żadnym. 388 (po
 cztery wpisy jednego dnia, bez trwającego leczenia) czyta się źle tak jak dotąd, zawsze z ostrzeżeniem o niezgodności.
 
 **Granice.** Dwa pełne przebiegi z jednego dnia tego samego leku, wpisane na dwóch urządzeniach z różną masą, zostają dwoma
 cyklami; mówi o nich dopisek. Sejf liczy listy pacjentów z zapisu ostatniej wizyty, więc poprawią się przy najbliższym zapisie
 wizyty. Kafelki Karty liczą zmianę „od włączenia” także dla pomiaru z dnia Włączenia, jak dotąd. Cykl bez Włączenia liczy się od
 pierwszego pomiaru dnia, więc od domowego, gdy tego dnia są oba. Wpis leczenia bez daty sprawia, że cały jego miesiąc życia czyta
-się jak jeden dzień (tak jak dotąd). Lista z „Migracji z notatek” z Włączeniem, Kontynuacją i Zakończeniem z jednej daty czyta się
-jako dwa cykle; samo narzędzie takiej nie tworzy. Nie sprawdzono Safari ani prawdziwych danych.
+się jak jeden dzień (tak jak dotąd). Na liście z „Migracji z notatek” z kilkoma wpisami
+z jednej daty między Zakończeniem a Włączeniem rozstrzyga kolejność listy; samo narzędzie tworzy jeden wpis na dzień. Nie sprawdzono Safari ani prawdziwych danych.
 
 ## Leczenie otyłości — lek z „Ustaw” zostaje na dawnych punktach (P-OTYLOSC-USTAW-LEK, SW 1.1.851, `obesity_therapy_monitor.js` 37, 2026-12-22)
 

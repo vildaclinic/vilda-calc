@@ -3214,7 +3214,10 @@ describe('P-OTYLOSC-JEDEN-DZIEN — wpisy z jedną datą: wejście → wynik w K
       const zmiana = [...WEG, ...ZMIANA].map((d, i) => ({ id: `1780000000000-mig-${konc[i % 3]}${i}`, ...d }));
       [zmiana, [zmiana[0], zmiana[1], zmiana[3], zmiana[2]]].forEach((l) => expect(D.zloz([], l).punkty.map((x) => `${x.type} ${x.weight}`)).toEqual(['start 112', 'continue 106', 'end 104', 'start 104']));
       const samo = [ZMIANA[0], ZMIANA[1]].map((d, i) => ({ id: `1780000000000-mig-${konc[i]}`, ...d, ...SAXENDA }));
-      [samo, samo.slice().reverse()].forEach((l) => expect(D.zloz([], l).punkty.map((x) => x.type)).toEqual(['end', 'start']));
+      [samo, samo.slice().reverse()].forEach((l) => expect(D.zloz([], l).punkty.map((x) => x.type)).toEqual(l.map((x) => x.type)));
+      // Leczenie włączone i zakończone jednego dnia zostaje jednym zamkniętym cyklem.
+      const dzien = ['start', 'continue', 'end'].map((type, i) => ({ id: `1780000000000-mig-${konc[i]}`, ...ZMIANA[0], type }));
+      expect(D.zloz([], dzien).punkty.map((x) => x.type)).toEqual(['start', 'continue', 'end']);
     });
   });
 
@@ -3343,6 +3346,30 @@ describe('P-OTYLOSC-JEDEN-DZIEN — wpisy z jedną datą: wejście → wynik w K
     expect(C.sprawdz(lista, { rodzaj: 'usun', id: 'dawny-1' })).toMatchObject({ ok: false, kod: 'polaczenie-cykli' });
     const tenSam = lista.map((x, i) => (i === 2 ? { ...x, ...SAXENDA } : x));
     expect(C.sprawdz(tenSam, { rodzaj: 'usun', id: 'dawny-1' })).toMatchObject({ ok: true, uwaga: 'scalenie' });
+    // Włączenie bez leku: lek pierwszego leczenia zna tylko Zakończenie.
+    const bezLeku = lista.map((x, i) => (i === 0 ? { ...x, ...BEZ_LEKU } : x));
+    expect(C.sprawdz(bezLeku, { rodzaj: 'usun', id: 'dawny-1' })).toMatchObject({ ok: false, kod: 'polaczenie-cykli' });
+    // Zmiana leku dopiero dalej była na liście już przedtem i nie wynika z tego usunięcia.
+    const pozniej = [tenSam[0], tenSam[1], { ...tenSam[2], id: 'dawny-1b', dateISO: '2026-06-08', ageMonths: 5 }, { ...lista[2] }];
+    expect(C.podziel(pozniej).niezgodnosci.map((n) => n.kod)).toEqual(['zmiana-substancji']);
+    expect(C.sprawdz(pozniej, { rodzaj: 'usun', id: 'dawny-1' })).toMatchObject({ ok: true, uwaga: 'scalenie' });
+  });
+
+  it('dopisek o zbędnym Zakończeniu: brak, gdy lek leczenia zna tylko to Zakończenie, a po nim jest inny', () => {
+    const w = kartaPo([{ ...p('start', '2026-04-06', 100, BEZ_LEKU) }]), id = w.stan.punkty[0].id;
+    const zapis = (v, iso) => ({ ...w.D.zakoduj(PID, v), createdAtISO: iso, updatedAtISO: iso });
+    const powtorka = w.D.planMigracji({ niezmigrowane: [{ id, punkt: w.stan.punkty[0] }] }, PID).map((v) => zapis(v, '2026-12-02T08:00:00.000Z'));
+    let notatki = [...powtorka, ...w.notatki];
+    const dodaj = (d, iso) => { notatki = [...w.D.planNowego(w.D.zloz(notatki, []), PID, d, { teraz: new Date(iso), bezWlaczenia: true }).wersje.map((v) => zapis(v, iso)), ...notatki]; };
+    dodaj(p('end', '2026-04-06', 100, WEGOVY), '2026-12-03T08:00:00.000Z');
+    expect(w.D.zloz(notatki, []).wpisy.filter((x) => x.zbedne)).toHaveLength(1);
+    dodaj(p('continue', '2026-08-10', 94.8, SAXENDA), '2026-12-04T08:00:00.000Z');
+    expect(w.D.zloz(notatki, []).wpisy.filter((x) => x.zbedne)).toHaveLength(0);
+  });
+
+  it('usunięcie wpisu, po którym w cyklu zostałoby samo Zakończenie: jest powód, bez rady nie do wykonania', () => {
+    const C = karta({}).okno.VildaCykleLeczenia, lista = kartaPo([ZMIANA[1], { ...ZMIANA[0], ...SAXENDA, weight: 104.2 }, { ...WEG[0], ...SAXENDA, dateISO: '2026-02-10', ageMonths: 1, ageYears: 40 }, p('continue', '2026-08-12', 98.5, SAXENDA)]).stan.punkty;
+    expect(C.sprawdz(lista, { rodzaj: 'usun', id: lista[0].id })).toMatchObject({ ok: false, komunikat: 'Bez tego wpisu w cyklu 1 zostałoby samo Zakończenie (08.04.2026).' });
   });
 
   it('pytanie o przejście do innego cyklu nazywa to, co się zmienia: datę albo lek', () => {

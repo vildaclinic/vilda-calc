@@ -729,15 +729,18 @@
 
     /* Oś z wieku: w tym samym miesiącu życia pomiary z datami stoją według dat, a pomiar bez daty zostaje na swoim miejscu
        (P-OTYLOSC-JEDEN-DZIEN). Bez tego jeden dawny pomiar bez daty odwracał dwie wizyty z jednego miesiąca. Wyjątek to miesiąc
-       z wpisem leczenia bez daty: lista leczenia traktuje go w całości jak jeden dzień, więc zostaje jej kolejność. */
+       z wpisem leczenia, który i po scaleniu nie ma daty: lista leczenia traktuje go w całości jak jeden dzień, więc bierzemy jej
+       kolejność. */
     var uporzadkowane = seria.slice().sort(function (a, b) {
       return klucz(a, os) - klucz(b, os);
     });
-    var bezDaty = {}, miesiace = {};
-    normSeria(o.punktyLeczenia).forEach(function (p) { if (p.ms == null) bezDaty[klucz(p, os)] = true; });
-    uporzadkowane.forEach(function (p, n) { var k = klucz(p, os); if (p.ms != null && !bezDaty[k]) (miesiace[k] = miesiace[k] || []).push(n); });
+    var bezDaty = {}, miesiace = {}, lista = normSeria(o.punktyLeczenia);
+    var miejsceNaLiscie = function (p) { for (var m = 0; m < lista.length; m++) if (pomiarZCykli(p, [lista[m]])) return m + 1; return 0; };
+    uporzadkowane.forEach(function (p) { if (p.ms == null && miejsceNaLiscie(p)) bezDaty[klucz(p, os)] = true; });
+    uporzadkowane.forEach(function (p, n) { var k = klucz(p, os); if (p.ms != null || bezDaty[k]) (miesiace[k] = miesiace[k] || []).push(n); });
     Object.keys(miesiace).forEach(function (k) {
-      var te = miesiace[k].map(function (n) { return uporzadkowane[n]; }).sort(function (a, b) { return a.ms - b.ms; });
+      var te = miesiace[k].map(function (n) { return uporzadkowane[n]; })
+        .sort(function (a, b) { return bezDaty[k] ? miejsceNaLiscie(a) - miejsceNaLiscie(b) : a.ms - b.ms; });
       miesiace[k].forEach(function (n, x) { uporzadkowane[n] = te[x]; });
     });
 
@@ -1032,10 +1035,12 @@
     }
 
     /* Przejścia klas BMI — tylko tam, gdzie klucz klasy naprawdę się zmienił. */
-    var poprzednia = null;
+    /* Z jednego dnia liczy się ostatni pomiar, z którego da się policzyć BMI: wpis z Karty bywa bez wzrostu. */
+    var poprzednia = null, klasaDnia = {};
+    poOdniesieniu.concat(samoOdniesienie || []).forEach(function (s) { if (s.dateISO && s.klasa) klasaDnia[s.dateISO] = s; });
     for (var c = 0; c < wynik.seria.length; c++) {
       var kl = wynik.seria[c].klasa;
-      if (!kl || (!wynik.seria[c].przedOdniesieniem && wynikiDni.indexOf(wynik.seria[c]) < 0)) continue;
+      if (!kl || (!wynik.seria[c].przedOdniesieniem && wynik.seria[c].dateISO && klasaDnia[wynik.seria[c].dateISO] !== wynik.seria[c])) continue;
       if (poprzednia && poprzednia.klasa.klucz !== kl.klucz) {
         var iOd = KOLEJNOSC_KLAS.indexOf(poprzednia.klasa.klucz);
         var iDo = KOLEJNOSC_KLAS.indexOf(kl.klucz);
