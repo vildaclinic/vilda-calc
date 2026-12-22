@@ -3,7 +3,7 @@
 (function (w) {
   'use strict';
   if (!w || w.VildaSummaryTabs) return;
-  var d = w.document, card, content, mount, home, tabs, chartPanel, empty;
+  var d = w.document, card, wrap, content, mount, home, tabs, chartPanel, empty, guidance;
   var summaryButton, chartButton, heading, started = false, controllerChecked = false, missingRetryBound = false;
   var mode = 'dedicated', selected = 'summary', explicitChoices = 0;
   var information = { available: false, comparisonVisible: false, isChild: false };
@@ -86,18 +86,43 @@
     // Only its native read/render lifecycle can conclusively establish absence.
     return !result || result.status !== 'absent';
   }
+  // P-GABINET-PODSUMOWANIE (decyzja właściciela 2026-12-21): a new Gabinet visit
+  // keeps both tabs whenever its chart is available, also before the first
+  // measurement. The default options ask for the "new visit" chart alone: a saved
+  // visit gets its tabs with a measurement, as before (decyzja 2026-12-22). A failed
+  // read keeps its Retry in the chart tab. A transient re-check or a hidden shell
+  // pane never moves the chart. With doctor results off the renderer has no rows
+  // even for entered measurements, so the sentence would be untrue. A card switched
+  // off in Settings cannot show the tabs, so the chart keeps its own slot.
+  function newVisitChart(state) {
+    if (w.professionalMode !== true || !d.getElementById('vhomeVisitComparison')
+      || wrap && wrap.classList.contains('hidden-by-settings')) return false;
+    if (state.status === 'eligible' || state.status === 'error') return true;
+    return mode === 'summary' && (state.status === 'pending' || state.reason === 'inactive-document');
+  }
+  // The renderer hides the card without results. The tabs show it with one
+  // sentence only while they hold that visit's chart, and hide it again after.
+  function presentGuidance() {
+    var shown = guidance.parentNode === content;
+    var needed = mode === 'summary' && !information.available;
+    if (needed && !shown) content.replaceChildren(guidance);
+    if (!needed && shown) content.replaceChildren();
+    if (information.available || !needed && !shown) return;
+    var display = needed ? 'block' : 'none';
+    [wrap, card].forEach(function (element) {
+      if (element && element.style.display !== display) element.style.display = display;
+    });
+  }
   function update() {
     if (!started) return;
     // An intermediate summary written while a saved patient is restoring must
     // not take the reserved comparison/chart slot for a single paint.
-    var pending = false;
     var data = w.VildaCentileLiveData;
-    if (data && typeof data.getEligibility === 'function') {
-      pending = data.getEligibility().status === 'pending';
-    }
+    var eligibility = data && typeof data.getEligibility === 'function' ? data.getEligibility() : {};
+    var pending = eligibility.status === 'pending';
     var comparisonReserved = information.isChild && awaitingComparison();
     d.documentElement.classList.toggle('vilda-summary-comparison-reserved', comparisonReserved);
-    var next = !comparisonReserved && information.available && information.isChild && !information.comparisonVisible && (!pending || mode === 'summary')
+    var next = !comparisonReserved && (information.available || newVisitChart(eligibility)) && information.isChild && !information.comparisonVisible && (!pending || mode === 'summary')
       ? 'summary' : 'dedicated';
     var changed = next !== mode;
     mode = next;
@@ -113,6 +138,7 @@
       content.removeAttribute('role');
       content.removeAttribute('aria-labelledby');
     }
+    presentGuidance();
     if (changed) selected = 'summary';
     select(selected, false, changed);
   }
@@ -129,6 +155,7 @@
   function start() {
     if (started) return;
     card = d.getElementById('currentSummaryCard');
+    wrap = d.getElementById('currentSummaryWrap');
     content = d.getElementById('currentSummaryContent');
     mount = d.getElementById('vildaCentileLiveMount');
     if (!card || !content || !mount) return;
@@ -155,9 +182,18 @@
     empty.className = 'vilda-summary-chart-empty';
     empty.textContent = 'Uzupełnij wiek, płeć oraz wagę lub wzrost, aby zobaczyć siatkę.';
     chartPanel.appendChild(empty);
+    guidance = d.createElement('p');
+    guidance.className = 'vilda-summary-chart-empty';
+    guidance.textContent = 'Wpisz pomiary z wizyty, aby zobaczyć podsumowanie.';
     card.appendChild(chartPanel);
     summaryButton.addEventListener('click', function () { choose('summary'); });
-    chartButton.addEventListener('click', function () { choose('chart'); });
+    chartButton.addEventListener('click', function () {
+      // A tap on a button does not blur the field on iOS. Choosing the chart
+      // finishes the measurement edit, so the chart can take the typed value.
+      var field = d.activeElement;
+      if (field && (field.id === 'height' || field.id === 'weight')) field.blur();
+      choose('chart');
+    });
     tabs.addEventListener('keydown', function (event) {
       var value;
       if (event.key === 'Home') value = 'summary';

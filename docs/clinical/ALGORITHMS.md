@@ -11540,6 +11540,15 @@ blokada i ukrycie ramki unieważniają go wraz z podglądem. Ochrona obejmuje
 także odczyt rozpoczęty przed edycją i zakończony w jej trakcie. Zachowanie
 siatki przy zapisie tej samej wizyty nadal podlega `P-ZAPIS-SIATKA`.
 
+**Miejsce siatki a edycja (2026-12-22).** Zmiana miejsca siatki (osobny podgląd
+albo zakładka) nie zatwierdza pola w trakcie edycji. Niedokończona liczba tej
+samej wizyty czeka na opuszczenie pola lub Enter. Wcześniej pierwsza wpisana
+cyfra mogła przenieść siatkę do zakładki i przez to zatwierdzić niepełną liczbę.
+Wybór zakładki „Siatka centylowa” kończy edycję wzrostu lub masy tak samo jak
+opuszczenie pola. Na iPhonie samo stuknięcie przycisku nie opuszcza pola.
+Testy: `tests/unit/centile-live-data.test.mjs`, `tests/unit/summary-tabs.test.mjs`
+i `tests/e2e/home-gabinet-podsumowanie-porownanie.spec.mjs`.
+
 **Wpływ kliniczny: brak zmiany obliczeń i danych.** Zmienia się moment
 prezentacji bieżącego punktu. Kalkulator nadal otrzymuje normalne zdarzenia
 formularza; kolektor, zapis, synchronizacja, normy i eksport pozostają
@@ -48216,6 +48225,24 @@ Dawny zapis może zawierać pomiary i techniczną datę zapisania danych, bez po
 **Naprawa.** Gdy w dokumencie jest karta `#vhomeVisitComparison` (Gabinet otwarty na koncie z dostępem PRO), Podsumowanie nie oddaje wierszy dawnej karcie, a zakładki nie rezerwują dla niej miejsca. Klasyczny kalkulator (gość, konto bez PRO) i DocPro działają jak dotąd według P-OSTATNI-2a.
 
 **Testy.** `tests/e2e/home-gabinet-podsumowanie-porownanie.spec.mjs`: nowa wizyta z pomiarami przy 1440 i 390 px, przełączanie zakładek oraz F5 w trakcie nowej wizyty. `tests/unit/summary-tabs.test.mjs`: brak rezerwacji w Gabinecie. Bez poprawki oba testy E2E kończą się błędem, bo karta Podsumowania jest ukryta.
+
+**Pusta nowa wizyta (decyzja właściciela 2026-12-21).** Nowa wizyta zapisanego pacjenta w Gabinecie ma zakładki
+Podsumowanie i Siatka centylowa zawsze, gdy siatka tej wizyty jest dostępna, także przed wpisaniem pierwszego pomiaru.
+Podsumowanie bez pomiaru pokazuje zdanie „Wpisz pomiary z wizyty, aby zobaczyć podsumowanie.” i żadnych wyników.
+Wpisanie lub usunięcie pomiaru nie zmienia wybranej zakładki. Krótkie ponowne sprawdzanie tej samej wizyty i błąd
+odczytu nie zabierają zakładek. Zakładek nie ma przed pierwszym pomiarem u dorosłego, przy niedostępnej siatce,
+po blokadzie, po wyczyszczeniu ani przy wyłączonych wynikach lekarza. Gdy karta „Podsumowanie wyników” jest wyłączona
+w Ustawieniach, siatka pustej wizyty zostaje w osobnym podglądzie. Bez podanej płci karta z siatką jest ukryta i widać
+prośbę o wybór płci. Zapisana wizyta bez pomiarów działa jak dotąd: zakładki pojawiają się po wpisaniu pomiaru
+(decyzja właściciela 2026-12-22). Klasyczny formularz i DocPro bez zmian. **Zmiana kliniczna: NIE.**
+
+Zakładki zależały dotąd od tego, czy Podsumowanie ma choć jeden wiersz wyniku. Po usunięciu wiersza tempa z wizyty bez
+pomiaru (P-TEMPO-DATY) pusta wizyta nie miała żadnego, więc karta znikała, a na telefonie razem z nią siatka.
+
+Testy pustej wizyty: `tests/e2e/home-gabinet-podsumowanie-porownanie.spec.mjs` sprawdza przy 1440 i 390 px zdanie
+i historię na siatce, wpis i usunięcie wzrostu przy otwartej siatce, wybór siatki w trakcie wpisu, zmianę pacjenta, F5,
+blokadę, brak płci i wygaśnięcie PRO. Na telefonie sprawdza też przewinięcie po powrocie z innego panelu i podczas
+wpisywania wieku, wzrostu i masy. `tests/unit/summary-tabs.test.mjs` sprawdza stany karty i zakładek.
 
 ### P-GABINET-OTWARCIE-KARTY — szybsze otwarcie karty pacjenta z Gabinetu (SW 1.1.683, `vilda_home_encounter.js` 18, `vilda_dob_age.js` 16, `vilda_summary_layout.js` 4, 2026-12-03, zgłoszenie właściciela)
 

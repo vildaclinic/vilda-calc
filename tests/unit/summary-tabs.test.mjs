@@ -1,13 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
-function setup({ available = true, child = true, comparison = false, pending = false, missingController = false, readyState = 'complete', choice = null, comparisonState = 'unknown', gabinet = false } = {}) {
+function setup({ available = true, child = true, comparison = false, pending = false, missingController = false, readyState = 'complete', choice = null, comparisonState = 'unknown', gabinet = false, status = 'eligible', reason = undefined, professional = true } = {}) {
   const elements = [], subscribers = [], listeners = new Map();
   function element(tag = 'div') {
     const classes = new Set(), events = new Map();
-    const node = { tagName: tag.toUpperCase(), children: [], parentNode: null, dataset: {}, attributes: {}, hidden: false,
+    const node = { tagName: tag.toUpperCase(), children: [], parentNode: null, dataset: {}, attributes: {}, style: {}, hidden: false,
       setAttribute(key, value) { this.attributes[key] = value; }, removeAttribute(key) { delete this.attributes[key]; },
       classList: { toggle(key, active) { if (active) classes.add(key); else classes.delete(key); }, contains: key => classes.has(key) },
+      replaceChildren(...next) { this.children.splice(0).forEach(c => { c.parentNode = null; }); next.forEach(c => this.appendChild(c)); },
       appendChild(child) { this.insertBefore(child, null); },
       insertBefore(child, before) {
         if (child.parentNode) child.parentNode.children.splice(child.parentNode.children.indexOf(child), 1);
@@ -23,7 +24,8 @@ function setup({ available = true, child = true, comparison = false, pending = f
     };
     elements.push(node); return node;
   }
-  const home = element(), card = element(), content = element(), heading = element('h3'), mount = element();
+  const home = element(), card = element(), content = element(), heading = element('h3'), mount = element(), wrap = element();
+  wrap.id = 'currentSummaryWrap';
   card.id = 'currentSummaryCard'; content.id = 'currentSummaryContent'; mount.id = 'vildaCentileLiveMount';
   card.dataset = { summaryAvailable: String(available), comparisonVisible: String(comparison), isChild: String(child) };
   home.appendChild(mount); home.appendChild(card); card.appendChild(heading); card.appendChild(content);
@@ -33,18 +35,19 @@ function setup({ available = true, child = true, comparison = false, pending = f
     addEventListener(type, callback) { if (!listeners.has(type)) listeners.set(type, []); listeners.get(type).push(callback); },
     dispatchEvent(event) { for (const callback of listeners.get(event.type) || []) callback(event); },
   };
-  const win = { document: doc, clearTimeout: vi.fn(), location: { reload: vi.fn() }, VildaCentileLivePanel: missingController ? undefined : {}, CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } },
+  const win = { document: doc, professionalMode: professional, clearTimeout: vi.fn(), location: { reload: vi.fn() }, VildaCentileLivePanel: missingController ? undefined : {}, CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } },
     sessionStorage: { getItem: key => key === 'vildaLoadChoiceV1' ? choice : key === 'vildaCurrentPatientId' && choice ? 'fictional-patient' : null },
     VildaSummaryComparison: { getState: () => ({ patientId: choice ? 'fictional-patient' : null, status: comparisonState }) },
-    VildaCentileLiveData: { getEligibility: () => ({ status: pending ? 'pending' : 'eligible' }), subscribe: fn => subscribers.push(fn) } };
+    VildaCentileLiveData: { getEligibility: () => ({ status: pending ? 'pending' : status, reason }), subscribe: fn => subscribers.push(fn) } };
   const changes = []; doc.addEventListener('vilda:summary-chart-state', event => changes.push(event.detail));
   loadBrowserScript('vilda_summary_tabs.js', win);
-  return { win, doc, card, content, heading, mount, home, changes,
+  return { win, doc, card, wrap, content, heading, mount, home, changes,
     summary: doc.getElementById('vildaSummaryTab'), chart: doc.getElementById('vildaSummaryChartTab'),
     panel: doc.getElementById('vildaSummaryChartPanel'),
     report: detail => doc.dispatchEvent({ type: 'vilda:professional-summary-updated', detail }),
     signal: event => subscribers.forEach(fn => fn(event)),
     setPending: value => { pending = value; },
+    setStatus: (value, why) => { status = value; reason = why; },
     setComparison: value => { comparisonState = value; doc.dispatchEvent({ type: 'vilda:comparison-state' }); },
   };
 }
@@ -200,5 +203,117 @@ describe('professional summary tabs — stable DOM and chart ownership', () => {
     const e = setup(options);
     expect(e.summary.parentNode.hidden).toBe(true);
     expect(e.mount.parentNode).toBe(e.home);
+  });
+
+  const TEXT = 'Wpisz pomiary z wizyty, aby zobaczyć podsumowanie.';
+  const texts = e => e.content.children.map(child => child.textContent);
+  function stale(e) { const row = e.doc.createElement('div'); row.textContent = 'Tempo wzrastania: 4,1 cm/rok'; e.content.appendChild(row); }
+  // Jak renderProfessionalSummaryCardImmediately bez wyników: karta ukryta, stare wiersze zostają w DOM.
+  function rendererWithoutResults(e, detail = {}) {
+    e.card.style.display = e.wrap.style.display = 'none';
+    e.report({ available: false, comparisonVisible: false, isChild: true, ...detail });
+  }
+
+  it('Gabinet: pusta nowa wizyta ma obie zakładki i jedno zdanie zamiast starych wierszy', () => {
+    const e = setup({ available: false, choice: 'new', gabinet: true });
+    stale(e);
+    rendererWithoutResults(e);
+    // start() pokazał już zdanie; stary wiersz dołożony później znika przy wymianie treści
+    expect(e.win.VildaSummaryTabs.getState()).toEqual({ mode: 'summary', selected: 'summary' });
+    expect(e.summary.parentNode.hidden).toBe(false);
+    expect(e.card.style.display).toBe('block');
+    expect(e.wrap.style.display).toBe('block');
+  });
+
+  it('Gabinet: stare wiersze ukrytej karty nie wracają pod zakładkami', () => {
+    const e = setup({ available: false, choice: 'new', gabinet: true, pending: true });
+    stale(e);
+    rendererWithoutResults(e);
+    expect(e.card.style.display).toBe('none');
+    e.setPending(false); e.signal({ reason: 'startup-settled' });
+    expect(texts(e)).toEqual([TEXT]);
+    expect(e.card.style.display).toBe('block');
+  });
+
+  it('Gabinet: pierwsza cyfra i jej usunięcie nie zmieniają wybranej siatki', () => {
+    const e = setup({ available: false, choice: 'new', gabinet: true });
+    e.chart.fire('click');
+    const before = e.changes.length;
+    e.content.replaceChildren(); e.report({ available: true, comparisonVisible: false, isChild: true });
+    rendererWithoutResults(e);
+    expect(e.win.VildaSummaryTabs.getState()).toEqual({ mode: 'summary', selected: 'chart' });
+    expect(e.changes).toHaveLength(before);
+    expect(texts(e)).toEqual([TEXT]);
+  });
+
+  it.each(['pending', 'error'])('Gabinet: stan %s tej samej wizyty nie zabiera zakładek', status => {
+    const e = setup({ available: false, choice: 'new', gabinet: true });
+    e.chart.fire('click');
+    e.setStatus(status); e.signal({ reason: 'vilda:dob-restored', identityChanged: false });
+    expect(e.win.VildaSummaryTabs.getState()).toEqual({ mode: 'summary', selected: 'chart' });
+  });
+
+  it('Gabinet: blokada, wyczyszczenie i tryb Odtwórz chowają kartę otwartą tylko dla zdania', () => {
+    const e = setup({ available: false, choice: 'new', gabinet: true });
+    expect(e.card.style.display).toBe('block');
+    e.setStatus('ineligible'); e.signal({ reason: 'vilda:auth-hidden', identityChanged: false });
+    expect(e.win.VildaSummaryTabs.getState().mode).toBe('dedicated');
+    expect(e.card.style.display).toBe('none');
+    expect(e.wrap.style.display).toBe('none');
+    expect(texts(e)).toEqual([]);
+  });
+
+  it.each([
+    ['dorosły', { child: false, gabinet: true }], ['siatka niedostępna', { status: 'ineligible', gabinet: true }],
+    ['siatka jeszcze ustalana', { status: 'pending', gabinet: true }], ['błąd bez Gabinetu', { status: 'error' }],
+    ['formularz bez Gabinetu', { comparisonState: 'absent' }],
+  ])('bez wyników i bez zakładek: %s', (_name, options) => {
+    const e = setup({ available: false, choice: 'new', ...options });
+    expect(e.win.VildaSummaryTabs.getState().mode).toBe('dedicated');
+    expect(e.card.style.display).toBeUndefined();
+    expect(texts(e)).toEqual([]);
+  });
+
+  it('Gabinet: przy wyłączonych wynikach lekarza zdanie nie zastępuje wpisanych pomiarów', () => {
+    const e = setup({ available: true, choice: 'new', gabinet: true });
+    e.win.professionalMode = false;
+    e.wrap.style.display = e.card.style.display = 'none'; // renderer bez wyników
+    e.report({ available: false, comparisonVisible: false, isChild: true });
+    expect(e.win.VildaSummaryTabs.getState().mode).toBe('dedicated');
+    expect(e.content.children.map(c => c.textContent)).not.toContain(TEXT);
+    expect(e.card.style.display).toBe('none');
+  });
+
+  it('Gabinet: ukrycie panelu powłoki nie zwija karty, a blokada tak', () => {
+    const e = setup({ available: false, choice: 'new', gabinet: true });
+    e.chart.fire('click');
+    e.setStatus('ineligible', 'inactive-document');
+    e.signal({ reason: 'frame-visibility', identityChanged: true });
+    // Powrót do Podsumowania po ukryciu panelu jest jak dotąd; karta zachowuje wysokość.
+    expect(e.win.VildaSummaryTabs.getState()).toEqual({ mode: 'summary', selected: 'summary' });
+    expect(e.card.style.display).toBe('block');
+    e.setStatus('ineligible', 'locked');
+    e.signal({ reason: 'lock', identityChanged: true });
+    expect(e.win.VildaSummaryTabs.getState().mode).toBe('dedicated');
+    expect(e.card.style.display).toBe('none');
+  });
+
+  it('Gabinet: karta wyłączona w Ustawieniach nie zabiera siatki pustej wizyty z jej miejsca', () => {
+    const e = setup({ available: false, choice: 'new', gabinet: true });
+    e.wrap.classList.toggle('hidden-by-settings', true); // applyCardVisibilitySettings w index.html
+    e.signal({ reason: 'frame-visibility', identityChanged: true });
+    expect(e.win.VildaSummaryTabs.getState().mode).toBe('dedicated');
+    expect(e.mount.parentNode).toBe(e.home);
+    expect(texts(e)).toEqual([]);
+  });
+
+  it('wybór zakładki siatki kończy edycję wzrostu lub masy, ale nie innego pola', () => {
+    const e = setup({ available: false, choice: 'new', gabinet: true });
+    for (const id of ['height', 'weight', 'dobInput']) {
+      const field = { id, blur: vi.fn() };
+      e.doc.activeElement = field;
+      e.chart.fire('click');
+      expect(field.blur).toHaveBeenCalledTimes(id === 'dobInput' ? 0 : 1);
+    }
   });
 });
