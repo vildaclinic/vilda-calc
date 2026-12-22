@@ -196,6 +196,20 @@ describe('PRO measurement identity across restored histories', () => {
     expect(h.win.vildaHasGrowthHistoryPairConflict()).toBe(false);
   });
 
+  // A GH point taken from the measurement repeats its UID, but keeps its own values once the measurement is corrected.
+  it.each(['advanced', 'intake'])('rows of a GH point with the same UID do not separate the reopened pair, edited in %s', source => {
+    const h = prepareRows(), target = source === 'advanced' ? 'intake' : 'advanced';
+    for (const row of Object.values(h.pair)) row.dataset.measurementUid = uid;
+    const gh = ['advanced', 'intake'].map(side => h.add(side, ['8', '6', '132', '30'], { measurementUid: uid, ghId: 'fictional-gh', ghSync: 'true' }));
+    expect(h.commit(h.begin())).toBe(true);
+    h.edit(source, '20');
+    expect(h.pair[target].inputs[3].value).toBe('20');
+    expect(gh.map(row => row.inputs[3].value)).toEqual(['30', '30']);
+    expect(h.win.vildaHasGrowthHistoryPairConflict()).toBe(false);
+    expect(h.remove(source)).toBe(true);
+    for (const side of ['advanced', 'intake']) expect(h.rows[side]).toEqual([gh[side === 'advanced' ? 0 : 1]]);
+  });
+
   it.each([
     ['different UID', h => { h.pair.advanced.dataset.measurementUid = 'another-fictional-observation'; }],
     ['duplicate in advanced', h => h.add('advanced', values, { measurementUid: uid })],
@@ -475,6 +489,35 @@ describe('K13: correction of a row with an unmarked intake copy', () => {
     test.win.ghTherapyPoints = [{ id: 'gh-1', ageYears: 9, ageMonths: 0, height: 135, weight: 29.9 }];
     expect(kinds()).toEqual(['paired', 'several']);
     expect(test.plan(null), 'one of the two').toBe('paired');
+  });
+  // The plan looks at the state after the whole Apply. rows: [mass, new values or null for a removal], all 9;0 and 135 cm, joined.
+  function together(rows, points = []) {
+    const test = visit({ more: t => { t.rows.advanced.length = 0; t.rows.intake.length = 0;
+      rows.forEach(([mass], i) => ['advanced', 'intake'].forEach(side => t.add(side, ['9', '0', '135', mass], { measurementUid: 'm-' + (i + 1) }))); } });
+    test.win.ghTherapyPoints = points.map(([ageMonths, weight], i) => ({ id: 'gh-' + i, ageYears: 9, ageMonths, height: 135, weight }));
+    const changes = test.rows.advanced.map((row, i) => [row, rows[i][1]]);
+    const kinds = test.win.vildaPlanGrowthHistoryCopies(changes).map(plan => plan.kind);
+    test.win.vildaLinkGrowthHistoryCopies(changes);
+    for (const [row, value] of changes) if (value) {
+      row.inputs[1].value = String(value[0] - 108); row.inputs[3].value = String(value[2]);
+      if (value[3]) row.dataset.measurementDate = value[3];
+    }
+    for (const [row, value] of changes) if (!value) test.win.handleAdvancedMeasurementRowRemove(row);
+    for (const [row, value] of changes) if (value) test.win._syncAdvRowToIntake(row);
+    expect(test.win.vildaHasGrowthHistoryPairConflict()).toBe(false);
+    return { kinds, intake: test.rows.intake.map(row => [Number(row.inputs[1].value), Number(row.inputs[3].value), row.dataset.measurementUid || '', row.dataset.measurementDate || '']) };
+  }
+  const day = '2022-07-05';
+  it.each([
+    ['another day in the first of two equal rows, the second removed', [['29.9', [108, 135, 29.9, day]], ['29.9', null]], [], ['paired', 'paired'], [[0, 29.9, 'm-1', day]]],
+    ['the first of two equal rows removed, another day in the second', [['29.9', null], ['29.9', [108, 135, 29.9, day]]], [], ['paired', 'paired'], [[0, 29.9, 'm-2', day]]],
+    ['only another day, a GH point with this measurement', [['29.9', [108, 135, 29.9, day]]], [[0, 29.9]], ['paired'], [[0, 29.9, 'm-1', day]]],
+    ['0.05 towards the GH point', [['29.9', [108, 135, 29.95, '']]], [[0, 29.95]], ['paired'], [[0, 29.95, 'm-1', '']]],
+    ['0.05 away from the GH point', [['29.9', [108, 135, 29.85, '']]], [[0, 29.95]], ['several'], [[0, 29.9, '', '']]],
+    ['two equal rows removed, a GH point with this measurement', [['29.9', null], ['29.9', null]], [[0, 29.9]], ['paired', 'several'], [[0, 29.9, '', '']]],
+    ['two rows exchange places with two GH points, one leaves', [['31', [108, 135, 33, '']], ['29.9', [108, 135, 31, '']]], [[0, 31], [0, 29.9]], ['several', 'several'], [[0, 31, '', ''], [0, 29.9, '', '']]],
+  ])('%s: no measurement is lost or doubled', (_name, rows, points, kinds, intake) => {
+    expect(together(rows, points)).toEqual({ kinds, intake });
   });
   it('a joined row equal to another unchanged row leaves the only copy to that row', () => {
     const test = visit({ more: t => t.add('advanced', ['9', '1', '135', '29.9', '', ''], { measurementUid: 'm-1' }) }), [moved, other] = test.rows.advanced;

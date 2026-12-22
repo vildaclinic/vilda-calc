@@ -57382,9 +57382,15 @@ z dwóch widoków obejmuje oba.
   punktu GH albo do drugiego, niezmienianego wiersza „Wzrastania”. Kopia traci
   wtedy powiązanie i zostaje w historii przy tamtym pomiarze. Przy kilku równych
   wierszach usuwanych naraz zostaje przy nim ostatnia kopia.
+- Liczy się stan po całym „Zastosuj dane”, niezależnie od kolejności wierszy. Gdy
+  tamten pomiar i tak zachowuje kopię, wiersz i jego kopia zmieniają się razem.
+  Przykład (osoba fikcyjna): dwa takie same wiersze 9 l. 0 mies., 135,0 cm,
+  29,9 kg, pierwszy dostaje dzień 05.07.2022, drugi znika. W „Spożyciu” zostaje
+  jeden pomiar, z tym dniem i identyfikatorem pierwszego wiersza.
 - Punkt GH zapisany z tego pomiaru ma ten sam identyfikator, ale może mieć inną
   masę albo wzrost (punktu nie poprawiono). Nie jest drugą kopią, więc wiersz
-  i jego kopia zmieniają się razem także przy kolejnej korekcie i przy usunięciu.
+  i jego kopia zmieniają się razem także przy kolejnej korekcie i przy usunięciu,
+  również po ponownym otwarciu wizyty.
 - Zmiana wieku przenosi kopię. Gdy pod nowym wiekiem ten pomiar już jest, dawna
   kopia znika i zostaje jeden wiersz. Wyczyszczenie wzrostu albo masy i zmiana
   samego wieku kostnego nie zmieniają historii. Wiersz już powiązany zachowuje
