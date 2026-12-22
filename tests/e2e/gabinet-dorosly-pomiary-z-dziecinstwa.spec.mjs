@@ -189,6 +189,8 @@ test('pierwszy zapis w DocPro i poprawka na Start zachowują pozostałe pomiary'
   await (await visibleChromeMenu(page)).locator('a[href="index.html"]').first().click();
   frame = await shellFrame(page);
   await readyForPatient(frame);
+  // Po powrocie z DocPro jest ekran „Start”; „Wróć do wizyty” otwiera wizytę w toku.
+  await frame.getByRole('button', { name: 'Wróć do wizyty', exact: true }).click();
   await showRestoredAnalysis(frame);
   await settled(frame);
   await intakeRow(frame, 10, 'height', 142);
