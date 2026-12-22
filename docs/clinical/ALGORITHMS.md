@@ -15792,6 +15792,21 @@ W tym przypadku dawny punkt zostaje osobnym pomiarem w obu kolejnościach: tempa
 w tym miesiącu nie da się wtedy wybrać jednoznacznie, a wiek kostny 9,5 roku
 zostaje przy punkcie.
 
+**Dwie wersje punktu z jednym identyfikatorem (22.12.2026).** Gdy punkt GH
+poprawiono tylko w jednej z dwóch kart dziecka, „Scal pacjentów” zostawia obie
+wersje z jednym identyfikatorem, do naprawy listy w Karcie (P-GH-NAPRAWA).
+Każda jest wtedy osobnym pomiarem: wersja, która jest kopią wiersza, ustępuje
+mu jak wyżej, a druga ma własny wiersz i własną kopię w „Spożyciu”. Oba wiersze
+noszą ten sam znacznik, więc Analiza rozpoznaje wersję po pomiarze: miesiącu,
+wzroście, masie, identyfikatorze pomiaru i dniu (`ghPointsOfRow`,
+`vilda_advanced_growth.js`). Tak samo rozpoznaje w DocPro wiersz punktu bez
+identyfikatora, który nie ma tam znacznika. Zapis się nie zmienia. Przypadek
+fikcyjny: punkt 9 l. 9 mies. 131,5 cm poprawiono w jednej karcie na 10 l. 6 mies.,
+w historii jest wiersz 9 l. 9 mies. 131,5 cm, wizyta 11 l. 6 mies. 138,0 cm.
+Analiza, DocPro i Karta: 6,5 cm/rok, z 12 miesięcy. Robocza wersja reguły brała
+wiersz drugiej wersji za powtórkę pierwszej, więc Analiza i DocPro podawały
+3,7 cm/rok, z 21 miesięcy.
+
 **„Szacowane spożycie energii” (22.12.2026).** Reguła zmienia tylko
 „Wzrastanie”. Tabela „Spożycia”, kalorie i ich zapis są takie, jakby punkt
 nadal miał we „Wzrastaniu” własny wiersz:
@@ -15863,7 +15878,10 @@ bieżącej wizyty po poprawce dzisiejszego pomiaru nadal ma w Historii osobny
 wpis z dawną wartością. Tak było przed tą regułą; należy do etapu 3.
 Bez zmian, tak jak przed tą regułą, zostają też dwa punkty GH z tym samym
 identyfikatorem wiersza, którego nie ma w historii (sejf bierze pierwszy
-z nich). Wiersz bez wzrostu nie zastępuje w mostkach punktu, który ma wzrost;
+z nich). To samo dotyczy dwóch wersji punktu z jednym identyfikatorem, gdy
+żadna nie jest kopią wiersza: „Wzrastanie” w Gabinecie pokazuje jedną z nich,
+a Karta obie, do naprawy listy w Karcie. Wiersz bez wzrostu nie zastępuje
+w mostkach punktu, który ma wzrost;
 sejf łączy je po identyfikatorze, jak dotąd. Wiersz, z którego zapisano punkt,
 usunięty i wpisany ręcznie od nowa dostaje nowy identyfikator. Jest wtedy
 osobnym pomiarem obok punktu, więc tempa w tym miesiącu nie da się wybrać.
@@ -15883,8 +15901,8 @@ kopia z identyfikatorem przeglądu, kopią archiwalną i dniem, wiersz poprawion
 po zapisie punktu, usunięcie jedynej kopii, masa tylko w punkcie; kontrola
 innego wzrostu i odmiennego identyfikatora). `tests/unit/gh-tozsamosc-parowanie.test.mjs`
 („Spożycie”: kopia punktu zostaje przy jednej i dwóch zapisanych historiach,
-punkt przykryty już przed regułą, usunięty punkt, bieżący pomiar, usunięty
-jedyny wiersz, poprawka bez kopii z dawną masą, kopia wracająca po usunięciu
+punkt przykryty już przed regułą, usunięty punkt, bieżący pomiar, dwie wersje
+punktu z jednym identyfikatorem, usunięty jedyny wiersz, poprawka bez kopii z dawną masą, kopia wracająca po usunięciu
 wiersza). `tests/unit/growth-history-restore-intent.test.mjs` (kopia
 zostawiona przy punkcie liczy się od razu na nowo, bez dawnego identyfikatora).
 `tests/unit/gh-docpro-kopie-punktow.test.mjs` (reguła
@@ -15895,9 +15913,9 @@ wiek kostny punktu przy wierszu, masa albo wzrost tylko w punkcie, kropka
 wykresu, wspólny identyfikator dwóch wierszy, wpis o leczeniu przy swoim
 wierszu, kalkulator Free, obie kolejności).
 `tests/unit/tempo-gh-kopia-zgodnosc.test.mjs` (sejf i Analiza na tych samych
-losowych danych). `tests/unit/wiek-kostny-punktu-gh-odczyt.test.mjs` (prawdziwe
+losowych danych, także z powtórzonym i brakującym identyfikatorem punktu). `tests/unit/wiek-kostny-punktu-gh-odczyt.test.mjs` (prawdziwe
 `collectAdvancedMeasurements`: obliczenia widzą wiek kostny i masę punktu, JSON
-do zapisu nie; poprawiony wiersz; raport PDF). `tests/unit/growth-history-gh-merge.test.mjs`
+do zapisu nie; poprawiony wiersz; dwie wersje punktu; raport PDF). `tests/unit/growth-history-gh-merge.test.mjs`
 (kafelek „Walidacja prognoz”: punkt i jego wiersz raz).
 `tests/unit/tempo-gh-kopia-vault-boundary.test.mjs`
 (warstwa sejfu odtwarza poprzedni obraz bajt w bajt).

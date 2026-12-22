@@ -503,6 +503,70 @@ describe('lustro punktu GH, który jest kopią wiersza ręcznego', () => {
     expect(podwojne.intC.children).toEqual([pierwsze]);
   });
 
+  // „Scal pacjentów” potrafi zostawić dwie wersje punktu z jednym identyfikatorem (P-GH-NAPRAWA). Jedna jest kopią wiersza,
+  // druga ma własny wiersz i własną kopię w „Spożyciu”. Obie noszą ten sam znacznik, więc nie wolno ich mylić.
+  it.each([
+    ['dawny punkt i wiersz z identyfikatorem', punkt(), () => reczny()],
+    ['punkt z identyfikatorem wiersza', punkt({ measurementUid: UID }), () => reczny()],
+    ['oba bez identyfikatora i dnia', punkt(), () => reczny(130, 26, '')],
+  ])('dwie wersje punktu z jednym identyfikatorem, %s: wiersz i kopia drugiej wersji zostają', async (_opis, p, nowy) => {
+    for (const inna of [punkt({ ageMonths: 6, height: 133 }), punkt({ ageYears: 7, ageMonths: 6, height: 127 })]) for (const odwrotnie of [false, true]) {
+      const lista = odwrotnie ? [inna, p] : [p, inna], miesiac = inna.ageYears * 12 + inna.ageMonths, wiersz = nowy();
+      const wzrastanie = env => env.advC.children.map(r => [Number(r._inputs['.adv-height'].value), r.getAttribute('data-gh-id') || '']);
+      // Dwie zapisane historie: „Spożycie” ma kopię wiersza i kopię drugiej wersji.
+      const jejLustro = intake(inna.ageYears, inna.ageMonths, inna.height, 26, ZNACZNIK), spozycie = [kopia(130, 26, UID), jejLustro];
+      const dwie = scena(lista, [wiersz], spozycie);
+      expect(odtworzNiezalezne(dwie), 'przed importem').toMatchObject({ mutated: false });
+      for (let raz = 0; raz < 3; raz += 1) {
+        await importuj(dwie);
+        expect(odtworzNiezalezne(dwie)).toMatchObject({ mutated: false });
+        expect(wzrastanie(dwie), `miesiąc ${miesiac}, import ${raz + 1}`).toEqual([[130, ''], [inna.height, 'gh-1']]);
+        expect(dwie.intC.children).toEqual(spozycie);
+      }
+      // Jedna historia: tabela „Spożycie” dopiero powstaje.
+      const jedna = scena(lista, [nowy()], []);
+      for (let raz = 0; raz < 2; raz += 1) {
+        await importuj(jedna);
+        paruj(jedna);
+        expect(wzrastanie(jedna)).toEqual([[130, ''], [inna.height, 'gh-1']]);
+        expect(wiersze(jedna).sort((a, b) => a[0] - b[0])).toEqual([[130, 26, ''], [inna.height, 26, 'gh-1']].sort((a, b) => a[0] - b[0]));
+      }
+    }
+  });
+
+  // Obie wersje są kopiami wierszy. Kopia ze znacznikiem jest jedna, jak dotąd, i należy do wersji, która miała dawniej własny wiersz.
+  it.each([
+    ['oba wiersze z identyfikatorem', UID, [130, 133]], ['pierwszy wiersz bez identyfikatora', '', [133]],
+  ])('dwie wersje punktu, obie są kopiami wierszy (%s): „Spożycie” dostaje jedną kopię ze znacznikiem', async (_opis, uid, czyja) => {
+    const p = punkt(), inna = punkt({ ageMonths: 6, height: 133 });
+    for (const lista of [[p, inna], [inna, p]]) {
+      const env = scena(lista, [reczny(130, 26, uid), adv(8, 6, 133, 26, { 'data-measurement-uid': 'obs-8-6' })], []);
+      for (let raz = 0; raz < 2; raz += 1) {
+        await importuj(env);
+        paruj(env);
+        expect(env.advC.children).toHaveLength(2);
+        expect(wiersze(env).filter(w => !w[2]).sort((a, b) => a[0] - b[0])).toEqual([[130, 26, ''], [133, 26, '']]);
+        const znaczone = wiersze(env).filter(w => w[2]);
+        expect(znaczone).toHaveLength(1);
+        expect(czyja).toContain(znaczone[0][0]);
+      }
+    }
+  });
+
+  it('dwie wersje punktu, druga równa bieżącemu pomiarowi: kopia pierwszej zostaje, a wiersza nie dostaje żadna', async () => {
+    const biezacy = { ageMonths: 102, height: 133, weight: 26 }, inna = punkt({ ageMonths: 6, height: 133 });
+    for (const lista of [[punkt(), inna], [inna, punkt()]]) {
+      const jedyne = lustro(), wiersz = reczny(), env = scena(lista, [wiersz], [jedyne]);
+      env.win._getUserBasics = () => biezacy;
+      for (let raz = 0; raz < 2; raz += 1) {
+        await importuj(env, biezacy);
+        odtworzNiezalezne(env);
+        expect(env.advC.children).toEqual([wiersz]);
+        expect(env.intC.children).toEqual([jedyne]);
+      }
+    }
+  });
+
   it('punkt równy bieżącemu pomiarowi: lustro znika z importem, jak dotąd, a nie w trakcie wpisywania liczb', async () => {
     const biezacy = { ageMonths: 96, height: 130, weight: 26 }, jedyne = lustro(), env = scena([punkt()], [], [jedyne]);
     env.win._getUserBasics = () => biezacy;

@@ -40,6 +40,14 @@ function docpro(punkty, wiersze, opcje = {}) {
     kostne: () => reczne.map((w) => a.win.VildaBoneAge.therapyReadings().get(w)?.boneAgeYears ?? null), przeliczenia: () => przeliczenia };
 }
 const uid = (wartosc) => ({ 'data-measurement-uid': wartosc });
+// Pomiary, z których liczy Analiza: wiersze tabeli przez measurementsForReading.
+const pomiary = ({ win, kontener }) => {
+  const wiersze = kontener.querySelectorAll('.measure-row'), odczyty = win.VildaBoneAge.therapyReadings(wiersze);
+  return win.VildaBoneAge.measurementsForReading(wiersze.map((w) => {
+    const [lata, mies, wzrost, masa, kostny] = POLA.map((k) => parseFloat(w.querySelector('.' + k).value)), liczba = (v) => (Number.isNaN(v) ? null : v);
+    return win.VildaBoneAge.noteTherapyReading({ ageMonths: lata * 12 + mies, height: liczba(wzrost), weight: liczba(masa), boneAgeYears: liczba(kostny) }, odczyty.get(w));
+  })).map((r) => [r.ageMonths, r.height, r.weight, r.boneAgeYears]).sort((a, b) => a[0] - b[0]);
+};
 const kopie = (punkty, wiersze) => {
   const { win, kontener, reczne } = docpro([], wiersze);
   return [...win.VildaAdvancedGrowth.ghTherapyCopies(punkty, kontener.querySelectorAll('.measure-row'))]
@@ -133,6 +141,39 @@ describe('P-TEMPO-GH-KOPIA • mostek DocPro i wiek kostny punktu', () => {
     d.odswiez();
     expect(d.wierszeGh()).toEqual([]);
     expect(d.kostne()).toEqual([9.5, null]);
+  });
+
+  // Dwie wersje punktu z jednym identyfikatorem: ślad po „Scal pacjentów”, dopóki Karta nie naprawi listy (P-GH-NAPRAWA).
+  it.each([['wiersz ma masę', '26.5', 1], ['masa tylko w punkcie', '', 2]])('dwie wersje punktu z jednym identyfikatorem, %s: każdy pomiar liczy się raz', (_, masa, wlasne) => {
+    const lista = [punkt('a', { boneAge: 9.5 }), punkt('a', { ageYears: 9, ageMonths: 9, boneAge: 8 })];
+    for (const punkty of [lista, [...lista].reverse()]) {
+      const d = docpro(punkty, [[['10', '6', '131.5', masa, ''], uid('m-review-1')]]);
+      for (let raz = 0; raz < 2; raz += 1) {
+        d.odswiez();
+        expect(d.wierszeGh()).toEqual(Array(wlasne).fill('a'));
+        expect(pomiary(d)).toEqual([[117, 131.5, 26.5, 8], [126, 131.5, 26.5, 9.5]]);
+      }
+    }
+  });
+
+  // Przypadek z rejestru (ALGORITHMS.md): punkt 9 l. 9 mies. poprawiony w jednej karcie na 10 l. 6 mies.
+  it('dwie wersje punktu z jednym identyfikatorem: tempo 6,5 cm/rok z 12 miesięcy, jak w Karcie', () => {
+    const wersje = [punkt('a', { ageYears: 9, ageMonths: 9 }), punkt('a')];
+    for (const punkty of [wersje, [...wersje].reverse()]) {
+      const d = docpro(punkty, [[['9', '9', '131.5', '26.5', ''], uid('m-1')]]);
+      d.odswiez();
+      loadBrowserScript('vilda_tempo_wzrastania.js', d.win);
+      const tempo = d.win.VildaTempoWzrastania.policz(pomiary(d).map(([ageMonths, height, weight]) => ({ ageMonths, height, weight })), { ageMonths: 138, height: 138, weight: 29.5 }, 'F', {});
+      expect([tempo.cmPerYear, tempo.gapM]).toEqual([6.5, 12]);
+    }
+  });
+
+  it('punkt bez identyfikatora, masa tylko w punkcie: wiersz punktu zostaje, a pomiar liczy się raz', () => {
+    const { id, ...bezId } = punkt('a', { boneAge: 9.5 });
+    const d = docpro([bezId], [[['10', '6', '131.5', '', ''], uid('m-review-1')]]);
+    d.odswiez();
+    expect(d.kontener.querySelectorAll('.measure-row')).toHaveLength(2);
+    expect(pomiary(d)).toEqual([[126, 131.5, 26.5, 9.5]]);
   });
 
   it('punkty odświeżone przed wierszami ręcznymi: drugie odświeżenie usuwa powtórzony pomiar', () => {

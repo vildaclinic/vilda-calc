@@ -346,16 +346,16 @@
     var found = new Map(), points = Array.isArray(w.ghTherapyPoints) ? w.ghTherapyPoints : [];
     var growth = w.VildaAdvancedGrowth;
     if (!points.length || !growth || typeof growth.ghTherapyCopies !== 'function') return found;
-    var nodes = Array.from(rows || w.document.querySelectorAll('#advMeasurements .measure-row')), mirrors = new Map();
+    var nodes = Array.from(rows || w.document.querySelectorAll('#advMeasurements .measure-row'));
+    var copies = growth.ghTherapyCopies(points, nodes);
     function only(values) {
       var known = Array.from(new Set(values.filter(function (value) { return value !== null; })));
       return known.length === 1 ? known[0] : null;
     }
-    growth.ghTherapyCopies(points, nodes).forEach(function (row, point) {
+    copies.forEach(function (row, point) {
       if (!row) return;
       if (!found.has(row)) found.set(row, []);
       found.get(row).push(point);
-      mirrors.set(growth.ghPointRowId(point), row);
     });
     found.forEach(function (own, row) {
       found.set(row, {
@@ -364,7 +364,7 @@
       });
     });
     nodes.forEach(function (node) {
-      var row = mirrors.get(node.getAttribute('data-gh-id'));
+      var row = only(growth.ghPointsOfRow(node, points).map(function (point) { return copies.get(point) || false; }));
       if (row) found.set(node, { mirror: row });
     });
     return found;

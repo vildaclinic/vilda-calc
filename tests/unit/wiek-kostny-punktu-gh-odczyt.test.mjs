@@ -165,6 +165,42 @@ describe('wiek kostny punktu GH w wierszu historii • odczyt bez zmiany zapisu'
     }
   });
 
+  // „Scal pacjentów” potrafi zostawić dwie wersje punktu z jednym identyfikatorem (P-GH-NAPRAWA). Wiersz wskazuje punkt
+  // identyfikatorem, więc wiersz drugiej wersji uchodził za powtórkę pierwszej: jej pomiar znikał z obliczeń (3,7 zamiast 6,5 cm/rok).
+  it.each([
+    ['inny miesiąc', { ageYears: 9, ageMonths: 9 }, '26.5'], ['inny wzrost', { height: 130.5 }, '26.5'], ['masa tylko w punkcie', { ageYears: 9, ageMonths: 9 }, ''],
+  ])('dwie wersje punktu z jednym identyfikatorem (%s): kopia należy do wiersza, a druga wersja liczy się sama', (_, zmiana, masa) => {
+    const inna = punkt({ ...zmiana, boneAge: 8 }), wlasny = (p) => wiersz([p.ageYears, p.ageMonths, p.height, p.weight, p.boneAge].map(String),
+      { 'data-gh-id': 'fikc-2', 'data-gh-sync': 'true', 'data-measurement-uid': p.measurementUid });
+    for (const uid of [{}, { measurementUid: 'm-1' }]) for (const punkty of [[punkt(uid), inna], [inna, punkt(uid)]]) {
+      const historia = wiersz(['10', '6', '131.5', masa], { 'data-measurement-uid': 'm-1' }), wiersze = [historia, wlasny(inna), ...(masa ? [] : [wlasny(punkt(uid))])];
+      for (const lista of [wiersze, [...wiersze].reverse()]) {
+        const { zbierz, czytaj } = uklad(lista, punkty), odczyt = czytaj(zbierz(true));
+        expect(odczyt.map((r) => [r.rowEl === historia, r.ageMonths, r.height, r.weight, r.boneAgeYears]).sort((a, b) => b[0] - a[0]))
+          .toEqual([[true, 126, 131.5, 26.5, 9.5], [false, inna.ageYears * 12 + inna.ageMonths, inna.height, 26.5, 8]]);
+      }
+    }
+  });
+
+  // W Karcie to też dwa pomiary: wiersz należy do wersji z jego identyfikatorem, a dawna wersja zostaje osobno.
+  it('dwie wersje punktu o tych samych wymiarach, jedna z identyfikatorem wiersza: jej wiersz to powtórka, drugiej nie', () => {
+    const wlasny = (attrs, kostny) => wiersz([...POMIAR, kostny], { 'data-gh-id': 'fikc-2', 'data-gh-sync': 'true', ...attrs });
+    const M1 = { 'data-measurement-uid': 'm-1' }, punkty = [punkt({ measurementUid: 'm-1' }), punkt({ boneAge: 8 })];
+    for (const lista of [punkty, [...punkty].reverse()]) {
+      const { zbierz, czytaj } = uklad([wiersz(['10', '6', '131.5', ''], M1), wlasny(M1, '9.5'), wlasny({}, '8')], lista);
+      expect(czytaj(zbierz(false)).map((r) => [r.weight, r.boneAgeYears])).toEqual([[26.5, 9.5], [26.5, 8]]);
+    }
+  });
+
+  it('punkt bez identyfikatora: jego wiersz w DocPro nie ma znacznika, a pomiar i tak liczy się raz', () => {
+    const bezId = (extra) => { const { id, ...p } = punkt(extra); return p; };
+    for (const extra of [{}, { measurementUid: 'm-1' }]) {
+      const wiersze = [wiersz(['10', '6', '131.5', ''], { 'data-measurement-uid': 'm-1' }), wiersz([...POMIAR, '9.5'], { 'data-gh-sync': 'true', 'data-measurement-uid': extra.measurementUid }), wiersz(['11', '0', '134.8', '28'], { 'data-gh-sync': 'true' })];
+      const { zbierz, czytaj } = uklad(wiersze, [bezId(extra), bezId({ ageYears: 11, ageMonths: 0, height: 134.8, weight: 28, boneAge: null })]);
+      expect(czytaj(zbierz(false)).map((r) => [r.ageMonths, r.height, r.weight, r.boneAgeYears])).toEqual([[126, 131.5, 26.5, 9.5], [132, 134.8, 28, null]]);
+    }
+  });
+
   // Dawna baza bywa zapisana z masą 0. Sejf czyta 0 jako brak masy, więc Analiza też.
   it.each([['punkt z UID wiersza', { measurementUid: 'm-1' }], ['dawny punkt', {}]])('masa 0 w wierszu to brak masy: obliczenia biorą ją z punktu (%s)', (_, extra) => {
     const { win, zbierz, czytaj, wiersze } = uklad([wiersz(['10', '6', '131.5', '0'], { 'data-measurement-uid': 'm-1' }), wiersz(['11', '0', '134.8', '28'])], [punkt(extra)]);
