@@ -150,10 +150,8 @@ const analizaStan = frame => frame.evaluate(() => {
   const a = window.advancedGrowthData || {};
   const podsumowanie = txt(document.getElementById('currentSummaryCard'));
   return {
-    wiersze: [...document.querySelectorAll('#advMeasurements .measure-row')]
-      .map(r => [Number(r.querySelector('.adv-age-years')?.value) * 12 + Number(r.querySelector('.adv-age-months')?.value || 0),
-        r.querySelector('.adv-height')?.value, r.getAttribute('data-gh-id'), r.getAttribute('data-measurement-uid')])
-      .filter(r => r[1]),
+    // Pomiary, z których liczy Analiza.
+    pomiary: window.VildaBoneAge.measurementsForReading(a.measurements || []).map(m => [m.ageMonths, m.height, m.uid ?? null, m.boneAgeYears ?? null]),
     tempo: a.growthVelocity ?? null,
     kartaTempa: txt(document.getElementById('vhomeGrowth-velocity')),
     tempoPodsumowania: (podsumowanie.match(/Tempo wzrastania: .*?(?= SDS tempa:| Ocena:| MPH:|$)/) || [''])[0].trim(),
@@ -173,7 +171,7 @@ const porownanieModel = (frame, id) => frame.evaluate(async pid => {
 async function analiza(frame, id, { tempo = null } = {}) {
   await openVisitAnalysis(frame, 'restore');
   if (tempo != null) await expect.poll(async () => (await analizaStan(frame)).tempo, { timeout: 30_000 }).not.toBeNull();
-  const stan = await stabilnie(() => analizaStan(frame), s => s.wiersze.length > 0);
+  const stan = await stabilnie(() => analizaStan(frame), s => s.pomiary.length > 0);
   const card = frame.locator('#vhomeVisitComparison');
   await expect(card).toBeVisible();
   const model = await stabilnie(() => porownanieModel(frame, id));
@@ -209,8 +207,8 @@ function sprawdzAnalize1(a, uid) {
   expect(a.tempo).toBeCloseTo(6.5, 8);
   expect(a.kartaTempa).toMatch(/^6,5\s*cm\/rok$/);
   expect(a.tempoPodsumowania).toContain('Tempo wzrastania: 6,5 cm/rok');
-  // W każdym miesiącu jeden wiersz Analizy, bez wiersza punktu GH.
-  expect(a.wiersze).toEqual(GH.map(p => [ageM(p), String(p.height), null, uid(p)]));
+  // Analiza liczy w każdym miesiącu jeden pomiar: wiersz historii.
+  expect(posortowane(a.pomiary)).toEqual(GH.map(p => [ageM(p), p.height, uid(p), null]));
   // Porównanie wizyt PRO: jeden pomiar na miesiąc wieku.
   expect(a.porownanie.map(r => r[0])).toEqual([132, 126, 120]);
   expect(a.opcjePorownania).toHaveLength(a.porownanie.length);
@@ -239,7 +237,7 @@ function sprawdzRegule2(k) {
 }
 const widokKarty2 = k => ({ tiles: k.tiles, punkty: posortowane(k.punkty), historia: k.historia, obserwacje: k.obserwacje,
   historiaUi: k.historiaUi });
-const widokAnalizy2 = a => ({ wiersze: posortowane(a.wiersze), tempo: a.tempo, kartaTempa: a.kartaTempa,
+const widokAnalizy2 = a => ({ pomiary: posortowane(a.pomiary), tempo: a.tempo, kartaTempa: a.kartaTempa,
   tempoPodsumowania: a.tempoPodsumowania, sdsPodsumowania: a.sdsPodsumowania, porownanie: a.porownanie, opcje: a.opcjePorownania });
 
 const PRZYPADEK2 = [{ imie: 'Ula', opis: 'punkt z UID przed dawnym', gh: PRZEGLAD_A },

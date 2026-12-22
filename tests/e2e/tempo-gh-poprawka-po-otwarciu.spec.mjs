@@ -1,7 +1,7 @@
-// P-TEMPO-GH-KOPIA: punkt leczenia GH i równy mu wiersz historii to jeden pomiar we „Wzrastaniu”. W „Szacowanym spożyciu
-// energii” punkt ma jednak dalej własny wiersz, obok kopii wiersza ręcznego. Poprawka wiersza („Dane i pomiary”) albo
-// jego kopii („Spożycie”) dotyczy tylko tego pomiaru: wizyta zapisuje się bez odmowy „… różnią się …”, nowa wartość jest
-// w obu historiach i w liście, z której liczą się kalorie, a pomiar punktu zostaje. Dane wyłącznie fikcyjne.
+// P-TEMPO-GH-KOPIA: punkt leczenia GH i równy mu wiersz historii liczą się jako jeden pomiar, ale tabele i zapis działają
+// jak bez tej reguły. Poprawka wiersza („Dane i pomiary”) albo jego kopii („Spożycie”) dotyczy tylko tego pomiaru: wizyta
+// zapisuje się bez odmowy „… różnią się …”, nowa wartość jest w obu historiach i w liście, z której liczą się kalorie,
+// a pomiar punktu zostaje. Dane wyłącznie fikcyjne.
 import { expect, test } from '../support/test-czas.mjs';
 import { newVisit, openRetro, openTreatment, point, quiet } from '../support/gh-punkty-karta-r3.mjs';
 import { CHWILA, PUNKTY, analiza, drugaWizyta, oknoPomiarow, pomiaryW, wiersz, zakoncz, zapisW, zastosuj } from '../support/gabinet-poprawka-historii.mjs';
@@ -14,7 +14,7 @@ const WIERSZ = { ageYears: 8, ageMonths: 96, height: 130, weight: 26, uid: 'fikc
 const pomiar = (w, uid = '', gh = '') => ({ h: 130, w, uid, gh });
 const PUNKTU = pomiar(26, '', 'fikc-k13-1'), wierszem = w => pomiar(w, WIERSZ.uid);
 
-// Kolejność wierszy nie ma znaczenia; punkt nie ma wiersza we „Wzrastaniu” tylko wtedy, gdy zastępuje go wiersz ręczny.
+// Kolejność wierszy nie ma znaczenia, a wiersze punktów GH we „Wzrastaniu” pomijamy.
 const uporzadkuj = ({ wzrastanie, spozycie }) => Object.fromEntries(Object.entries({ wzrastanie: wzrastanie.filter(r => !r.gh), spozycie })
   .map(([k, rows]) => [k, rows.map(({ h, w, uid, gh }) => ({ h, w, uid, gh })).sort((a, b) => a.uid.localeCompare(b.uid) || a.w - b.w)]));
 const wTabelach = (frame, miesiac) => expect.poll(async () => uporzadkuj(await pomiaryW(frame, miesiac)), { timeout: 30_000 });
@@ -56,8 +56,9 @@ for (const { opis, bezSpozycia } of [
   await wTabelach(frame, 96).toEqual(po);
 });
 
-// Oba wpisy bez identyfikatora i dnia: także przed regułą punkt nie miał wtedy własnego wiersza ani kopii w „Spożyciu”.
-// Kalorie biorą ostatni wiersz miesiąca, więc kopia punktu dopisana za poprawionym wierszem przywróciłaby dawną masę.
+// Oba wpisy bez identyfikatora i dnia: tabela chowa wtedy punkt za równym wierszem, także bez tej reguły. Po poprawce punkt
+// wraca do „Wzrastania” przy następnym otwarciu wizyty. Kalorie biorą ostatni wiersz miesiąca, więc kopia punktu dopisana
+// za poprawionym wierszem przywróciłaby dawną masę.
 test('poprawka ostatniego pomiaru przed wizytą, równego dawnemu punktowi GH — kalorie liczą się z nowej masy', async ({ page }) => {
   const { frame, id, druga } = await drugaWizyta(page, { bezSpozycia: true, bezPierwszej: true, firstName: 'Poprawka-Kalorii',
     punkty: [PUNKTY[0], point('fikc-k13-3', 'continue', 13, 0, 46, 158, 0.9)], wzrastanie: [{ ageYears: 13, ageMonths: 156, height: 158, weight: 46 }] });
@@ -65,12 +66,13 @@ test('poprawka ostatniego pomiaru przed wizytą, równego dawnemu punktowi GH �
   await expect.poll(kalorie, { timeout: 30_000 }).toEqual([2441, [46]]);
   await popraw(frame, 13, 0, 48);
   await expect.poll(kalorie, { timeout: 30_000 }).toEqual([2365, [48]]);
-  // „Wzrastanie” ma od razu oba pomiary: poprawiony i ten z punktu leczenia.
-  expect((await pomiaryW(frame, 156)).wzrastanie.map(({ w, gh }) => [w, gh]).sort((a, b) => a[0] - b[0])).toEqual([[46, 'fikc-k13-3'], [48, '']]);
+  const wzrastanie = async () => (await pomiaryW(frame, 156)).wzrastanie.map(({ w, gh }) => [w, gh]).sort((a, b) => a[0] - b[0]);
+  expect(await wzrastanie()).toEqual([[48, '']]);
   await zakoncz(frame, id);
   expect((await zapisW(frame, id, druga, 156)).spozycie.map(({ w, gh }) => [w, gh])).toEqual([[48, '']]);
   await newVisit(frame, id, '160.8', '48');
   await expect.poll(kalorie, { timeout: 30_000 }).toEqual([2378, [48]]);
+  expect(await wzrastanie()).toEqual([[46, 'fikc-k13-3'], [48, '']]);
 });
 
 // Punkt wsteczny z „Wybierz z historii pomiarów” niesie identyfikator wiersza, a wiersz zostaje w tabeli do poprawiania.
@@ -125,7 +127,7 @@ test('poprawka i usunięcie kopii wiersza w „Szacowanym spożyciu energii” �
   await wTabelach(frame, 96).toEqual({ wzrastanie: [], spozycie: [PUNKTU] });
   await zakoncz(frame, id);
   expect(await wZapisie(frame, id, druga, 96)).toEqual({ wzrastanie: [], spozycie: [PUNKTU] });
-  // Punkt nie jest już kopią żadnego wiersza, więc wraca do tabeli „Wzrastanie”.
+  // Punkt ma swój wiersz w obu tabelach.
   await newVisit(frame, id, '160.8', '48');
   await expect.poll(() => pomiaryW(frame, 96), { timeout: 30_000 }).toMatchObject({ wzrastanie: [{ h: 130, w: 26, gh: 'fikc-k13-1' }], spozycie: [{ h: 130, w: 26, gh: 'fikc-k13-1' }] });
 });

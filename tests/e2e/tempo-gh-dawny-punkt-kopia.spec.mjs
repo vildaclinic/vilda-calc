@@ -3,9 +3,9 @@
 //
 // Przyczyna: dawny punkt GH bez measurementUid i bez dnia stoi obok ręcznej kopii tego samego badania, która ma UID
 // (kopia archiwalna wizyty, przegląd „Sprawdź pomiary”, korekta). Od #1363 mostek GH przestał chować taki punkt
-// za ręcznym wierszem, więc w tym samym miesiącu wieku powstawały dwa wiersze, a reguła remisu silnika tempa
-// (P-TEMPO-DATY) nie wybierała pary. Wcześniej i po tej poprawce ręczny wiersz o tych samych wymiarach (±0,11)
-// zastępuje dawny punkt GH w historii pomiarów, jak w GROWTH-HV-UI10.
+// za ręcznym wierszem, więc w tym samym miesiącu wieku powstawały dwa pomiary, a reguła remisu silnika tempa
+// (P-TEMPO-DATY) nie wybierała pary. Po tej poprawce ręczny wiersz o tych samych wymiarach (±0,11) i dawny punkt GH
+// to w obliczeniach jeden pomiar.
 //
 // Wszystkie osoby, pomiary i punkty leczenia są fikcyjne („Testowa Ala”); sejf efemeryczny.
 import { expect, test } from '../support/test-czas.mjs';
@@ -58,10 +58,8 @@ const stan = frame => frame.evaluate(() => {
   const txt = el => (el ? (el.innerText || el.textContent || '') : '').replace(/\s+/g, ' ').trim();
   const a = window.advancedGrowthData || {};
   return {
-    wiersze: [...document.querySelectorAll('#advMeasurements .measure-row')]
-      .map(r => ({ wiek: Number(r.querySelector('.adv-age-years')?.value) * 12 + Number(r.querySelector('.adv-age-months')?.value || 0),
-        h: r.querySelector('.adv-height')?.value, gh: r.hasAttribute('data-gh-id'), uid: r.getAttribute('data-measurement-uid') }))
-      .filter(r => r.h),
+    // Pomiary, z których liczy Analiza: miesiąc wieku i wzrost.
+    pomiary: window.VildaBoneAge.measurementsForReading(a.measurements || []).map(m => [m.ageMonths, m.height]).sort((x, y) => x[0] - y[0]),
     tempo: a.growthVelocity ?? null,
     oczekuje: window.VildaGrowthHistory.pending(),
     karta: txt(document.getElementById('vhomeGrowth-velocity')),
@@ -77,7 +75,7 @@ async function otworz(frame, id) {
   return stan(frame);
 }
 
-function sprawdzTempo(s) {
+function sprawdzTempo(s, pomiary = GH.map(p => [ageM(p), p.height])) {
   expect(s.oczekuje).toBe(false);
   expect(s.tempo).toBeCloseTo(6.5, 8);
   expect(s.karta).toMatch(/^6,5\s*cm\/rok$/);
@@ -85,17 +83,14 @@ function sprawdzTempo(s) {
   expect(s.podsumowanie).not.toContain('Brak wcześniejszego pomiaru');
   // Moduł GH nadal liczy z samych punktów leczenia: 10 l. 6 mies. → 11 l. 0 mies.
   expect(s.tempoGh).toBeCloseTo(6.6, 8);
-  // W każdym miesiącu wieku jeden wiersz: ręczna kopia zastępuje dawny punkt GH.
-  const wiek = s.wiersze.map(r => r.wiek);
-  expect(new Set(wiek).size).toBe(wiek.length);
+  // Ręczna kopia i dawny punkt GH to jeden pomiar, więc każdy miesiąc wieku występuje raz.
+  expect(s.pomiary).toEqual(pomiary);
 }
 
 test('kopie archiwalne wizyt z UID nie zerują tempa obok dawnych punktów GH', async ({ page }) => {
   const frame = await createFictionalAccount(page);
   const id = await zapisz(frame, ala({ rows: kopie(p => ({ uid: 'm-visit-fikc-' + p.id })) }));
-  const s = await otworz(frame, id);
-  expect(s.wiersze).toEqual(GH.map(p => ({ wiek: ageM(p), h: String(p.height), gh: false, uid: 'm-visit-fikc-' + p.id })));
-  sprawdzTempo(s);
+  sprawdzTempo(await otworz(frame, id));
 });
 
 test('po przeglądzie „Sprawdź pomiary” z odpowiedzią „To jeden pomiar” tempo pozostaje w Analizie', async ({ page }) => {
@@ -119,9 +114,7 @@ test('po przeglądzie „Sprawdź pomiary” z odpowiedzią „To jeden pomiar�
   const zapisane = await frame.evaluate(async pid => (await window.VildaVault.getPatient(pid)).snapshots[0].payload, id);
   expect(zapisane.growthHistoryReviewRequired).toBeUndefined();
   expect(zapisane.advanced.data.measurements.every(r => /^m-review-/.test(r.uid))).toBe(true);
-  const s = await otworz(frame, id);
-  expect(s.wiersze.map(r => [r.wiek, r.gh])).toEqual([[114, false], [120, false], [126, false], [132, false]]);
-  sprawdzTempo(s);
+  sprawdzTempo(await otworz(frame, id), [[114, 124.5], ...GH.map(p => [ageM(p), p.height])]);
 });
 
 // Karta pacjenta, Historia i porównanie wizyt PRO czytają pomiary z sejfu (VildaGrowthHistory.tempoMeasurements),
@@ -196,9 +189,9 @@ test('dwie wersje punktu GH z jednym identyfikatorem po scaleniu kart: Karta, An
   expect((await sejf(frame, id)).punkty).toEqual([[117, 'm-visit-fikc-w'], [126, 'gh-fikc-w']]);
 
   const sprawdz = (okno, czesc) => expect.poll(async () => {
-    const { tempo, wiersze } = await stan(okno);
-    return { tempo: tempo && Number(tempo.toFixed(6)), wiersze: wiersze.map(r => [r.wiek, r.gh]).sort((a, b) => a[0] - b[0]) };
-  }, { timeout: 30_000, message: czesc }).toEqual({ tempo: 6.5, wiersze: [[117, false], [126, true]] });
+    const { tempo, pomiary } = await stan(okno);
+    return { tempo: tempo && Number(tempo.toFixed(6)), pomiary };
+  }, { timeout: 30_000, message: czesc }).toEqual({ tempo: 6.5, pomiary: [[117, 131.5], [126, 131.5]] });
   await openVisitAnalysis(frame, 'restore');
   await sprawdz(frame, 'Analiza');
   await frame.locator('#weight').fill('29.6');
