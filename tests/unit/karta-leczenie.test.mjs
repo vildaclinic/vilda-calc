@@ -2328,3 +2328,286 @@ describe('P-GH-DO-KARTY 5a, poprawka 15 — skok z notatki do punktu w Karcie be
     });
   });
 });
+
+// ── P-OTYLOSC-PORZADEK (2026-12-22) — co lekarz widzi w Karcie, gdy wpis ma dwie wersje albo jednej brakuje ─────────────
+// Kiedy ocena czeka, sprawdza karta-otylosc-dwie-wersje.test.mjs. Tu: że powód widać w „Przeglądzie”, w „Analizie”,
+// w podsumowaniu i we „Wpisach”, a przycisk, do którego Karta odsyła, jest na liście. Dane wyłącznie FIKCYJNE.
+describe('P-OTYLOSC-PORZADEK — dwie wersje wpisu na ekranie Karty', () => {
+  const PID = 'pacjent-fikcyjny';
+  let zegar;
+  beforeEach(() => { zegar = Date.parse('2026-12-08T08:00:00Z'); });
+  // 13 lat, Wegovy: okno oceny wg ChPL zaczyna się 28 tygodni od Włączenia.
+  const W = (type, dateISO, mies, weight, height, nad = {}) => ({ type, dateISO, ageYears: 13, ageMonths: mies, weight, height, ...WEGOVY, dose: '2,4 mg', ...nad });
+  const LECZENIE = [W('start', '2026-04-06', 0, 80, 160), W('continue', '2026-08-10', 4, 77, 161), W('continue', '2026-11-16', 7, 74, 162)];
+  function dziennik(K) {
+    const D = K.okno.VildaDziennikOtylosci;
+    const zapisz = (plan) => {
+      expect(plan.ok).toBe(true);
+      zegar += 60e3;
+      const iso = new Date(zegar).toISOString();
+      return plan.wersje.map((v) => ({ ...D.zakoduj(PID, v), createdAtISO: iso, updatedAtISO: iso }));
+    };
+    const nowe = (leczenie) => leczenie.reduce((n, d) => [...n, ...zapisz(D.planNowego(D.zloz(n, []), PID, d, { teraz: new Date(zegar) }))], []);
+    // Ta sama wersja wpisu nr `ktory` zmieniona na dwóch urządzeniach (null = usunięcie); druga zmiana jest nowsza.
+    const rownolegle = (n, leczenie, ktory, ...zmiany) => {
+      const s = D.zloz(n, []), id = s.wpisy[ktory].entryId;
+      return zmiany.map((z) => zapisz(z ? D.planPoprawki(s, PID, id, { ...leczenie[ktory], ...z }, { teraz: new Date(zegar) }) : D.planUsuniecia(s, PID, id, { teraz: new Date(zegar) })));
+    };
+    return { D, nowe, rownolegle };
+  }
+  /** Karta pacjentki z dziennikiem: dwie wersje wpisu nr `ktory` (`a`, `b`) albo — bez `b` — wersja `a` znana tylko z zapisu wizyty. */
+  function kartaZ(leczenie, ktory, a, b) {
+    const K = karta(), { D, nowe, rownolegle } = dziennik(K), n = nowe(leczenie);
+    if (ktory == null) return zbuduj({}, n, { K });
+    if (b !== undefined) return zbuduj({}, [...n, ...rownolegle(n, leczenie, ktory, a, b).flat()], { K });
+    return zbuduj({ obesityTherapyPoints: D.zloz([...n, ...rownolegle(n, leczenie, ktory, a)[0]], []).punkty }, n, { K });
+  }
+  const opis = (k) => tekst(k.r.tresc.querySelector('.vilda-oba-vd'));
+  const wiersze = (k) => k.karta.widok('wpisy').querySelectorAll('.vdo-item');
+
+  // W oknie oceny nie ma wzrostu — żadna wersja Włączenia nie da oceny; prośba o pomiar wzrostu nie może zniknąć.
+  it('w oknie nie ma wzrostu: dwie wersje Włączenia i brakująca wersja nie zasłaniają prośby o pomiar wzrostu', () => {
+    const bez = [LECZENIE[0], LECZENIE[1], W('continue', '2026-11-16', 7, 74, null)];
+    const POMIAR = 'Potrzebny pomiar wzrostu do oceny ChPL';
+    expect(kartaZ(bez).tytul).toBe(POMIAR);
+    const dwie = kartaZ(bez, 0, { weight: 80.4 }, { weight: 79 });
+    expect(dwie.tytul).toBe(POMIAR);
+    expect(opis(dwie)).toContain('Poproś pacjenta o pomiar wzrostu albo umów wizytę');
+    expect(kartaZ(bez, 0, { weight: 82 }).tytul, 'brakująca wersja').toBe(POMIAR);
+    const bezWlaczenia = [{ ...LECZENIE[0], height: null }, LECZENIE[1], LECZENIE[2]];
+    expect(kartaZ(bezWlaczenia, 0, { weight: 80.4 }, { weight: 79 }).tytul).toBe('Potrzebny wzrost przy Włączeniu do oceny ChPL');
+    // Gdy ocena jest z czego liczyć, dwie wersje Włączenia dalej ją wstrzymują.
+    expect(kartaZ(LECZENIE, 0, { weight: 80.4 }, { weight: 79 }).tytul).toBe('Ocena wstrzymana — dwie wersje wpisu z 06.04.2026');
+  });
+  it('dwie wersje wpisu w oknie, obie bez wzrostu: ocena czeka, ale bez obietnicy „policzy się sama”', () => {
+    const bez = [LECZENIE[0], LECZENIE[1], W('continue', '2026-11-16', 7, 74, null)];
+    const k = kartaZ(bez, 2, { weight: 74.4 }, { weight: 73.2 });
+    expect(k.tytul).toBe('Ocena wstrzymana — dwie wersje wpisu z 16.11.2026');
+    expect(opis(k)).toMatch(/\(przycisk „Wybierz wersję”\)\.$/);
+    expect(opis(kartaZ(LECZENIE, 2, { weight: 74.4 }, { weight: 73.2 }))).toContain('; potem ocena policzy się sama.');
+  });
+
+  // Obietnica musi być prawdziwa przy każdym wyborze, nie tylko przy wersji pokazanej na liście.
+  it.each([
+    ['jedna wersja usuwa Włączenie', 0, null, { weight: 80.4 }, 'Brak punktu „Włączenie” — ocena wg ChPL niedostępna'],
+    ['jedna wersja ma rodzaj Włączenie', 1, { type: 'start' }, { weight: 77.4 }, 'Zapis cyklu wymaga uporządkowania — ocena wg ChPL wstrzymana'],
+    ['jedna wersja w oknie jest bez wzrostu', 2, { height: null }, { weight: 73.2 }, 'Potrzebny pomiar wzrostu do oceny ChPL'],
+  ])('%s: bez obietnicy „policzy się sama”', (_nazwa, ktory, a, b, poWyborzeA) => {
+    const po = (z) => kartaZ(z ? LECZENIE.map((d, i) => (i === ktory ? { ...d, ...z } : d)) : LECZENIE.filter((_d, i) => i !== ktory)).tytul;
+    expect([po(a), po(b)]).toEqual([poWyborzeA, 'Odpowiedź wystarczająca — kontynuować leczenie']);
+    const k = kartaZ(LECZENIE, ktory, a, b);
+    expect(k.tytul).toMatch(/^Ocena wstrzymana — dwie wersje wpisu z /);
+    expect(opis(k)).toMatch(/\(przycisk „Wybierz wersję”\)\.$/);
+  });
+
+  it('liczba wpisów z dwiema wersjami po polsku', () => {
+    const daty = ['2026-02-02', '2026-03-02', '2026-04-13', '2026-05-25', '2026-07-06', '2026-08-17', '2026-10-26'];
+    const L = daty.map((d, i) => W(i ? 'continue' : 'start', d, i, 84 - i, 160.5));
+    const baner = (ile) => {
+      const K = karta(), { nowe, rownolegle } = dziennik(K), n = nowe(L);
+      const zm = Array.from({ length: ile }, (_x, i) => rownolegle(n, L, i + 1, { weight: 70.1 + i }, { weight: 70.2 + i }).flat()).flat();
+      return zbuduj({}, [...n, ...zm], { K }).karta.widok('wpisy').querySelectorAll('.vdo-msg-t').map(tekst).join();
+    };
+    expect([2, 4, 5].map(baner)).toEqual(['2 wpisy mają po dwie wersje — wybierz prawidłowe.', '4 wpisy mają po dwie wersje — wybierz prawidłowe.', '5 wpisów ma po dwie wersje — wybierz prawidłowe.']);
+  });
+
+  it('bez dwóch wersji: ocena jak zawsze', () => {
+    const k = kartaZ(LECZENIE);
+    expect(k.karta.linia).toContain('Odpowiedź wystarczająca — kontynuować leczenie');
+    expect(k.r.tresc.textContent).not.toContain('Wybierz wersję');
+  });
+
+  // Dotąd: „Cykl zakończony przed oknem oceny”, a w „Przeglądzie” ani słowa o dwóch wersjach.
+  it('cykl zakończony, dwie wersje Zakończenia: powód widać w tytule i w pierwszym zdaniu „Przeglądu”', () => {
+    const zakonczone = [LECZENIE[0], LECZENIE[1], W('end', '2026-09-01', 5, 76.5, 161)];
+    const k = kartaZ(zakonczone, 2, { dateISO: '2026-11-16', ageMonths: 7, weight: 74 }, { dateISO: '2026-09-02', weight: 76.4 });
+    const TYTUL = 'Ocena wstrzymana — dwie wersje wpisu z 02.09.2026';
+    const ZDANIE = 'Wpis poprawiono równolegle na dwóch urządzeniach albo w dwóch kartach (masa: 74 kg i 76,4 kg; data: 16.11.2026 i 02.09.2026).';
+    expect(k.karta.linia).toContain(TYTUL + ZDANIE);
+    expect(k.tytul).toBe(TYTUL);
+    expect(opis(k)).toBe(ZDANIE + ' Wybierz prawidłową wersję w „Wpisy leczenia” (przycisk „Wybierz wersję”); potem ocena policzy się sama. '
+      + 'Cykl zakończony 02.09.2026 — ocena na dzień Zakończenia, bez zaleceń na dziś.');
+  });
+
+  it('cykl zakończony bez dwóch wersji: tytuły i zdania jak dotąd', () => {
+    const przed = kartaZ([LECZENIE[0], LECZENIE[1], W('end', '2026-09-01', 5, 76.5, 161)]);
+    expect(przed.tytul).toBe('Cykl zakończony przed oknem oceny');
+    expect(opis(przed)).toMatch(/^Cykl zakończony 01\.09\.2026 — ocena na dzień Zakończenia, bez zaleceń na dziś\. Obecnie/);
+    expect(kartaZ([...LECZENIE.slice(0, 2), W('end', '2026-11-16', 7, 74, 162)]).tytul).toBe('Cykl zakończony — odpowiedź była wystarczająca wg ChPL');
+  });
+
+  describe('Włączenia brakuje przez dwie wersje wpisu — Karta nie radzi go dopisać', () => {
+    const RADA = 'Dodaj go w monitorze DocPro';
+    it.each([
+      ['nowsza wersja Kontynuacji jest Zakończeniem', [...LECZENIE, W('continue', '2026-11-30', 7, 73.6, 162)], 1, { weight: 77.4 }, { type: 'end' }, '10.08.2026'],
+      ['nowsza wersja Włączenia ma rodzaj Kontynuacja', LECZENIE, 0, { weight: 80.4 }, { type: 'continue' }, '06.04.2026'],
+      ['po takim Zakończeniu zostaje jeden wpis', LECZENIE, 1, { weight: 77.4 }, { type: 'end' }, '10.08.2026'],
+    ])('%s', (_nazwa, leczenie, ktory, a, b, data) => {
+      const k = kartaZ(leczenie, ktory, a, b);
+      expect(k.tytul).toBe(`Ocena wstrzymana — dwie wersje wpisu z ${data}`);
+      expect(k.karta.el.textContent).toContain(`Punktu „Włączenie” może brakować tylko dlatego, że wpis z ${data} ma dwie wersje. `
+        + 'Najpierw wybierz prawidłową w „Wpisy leczenia” (przycisk „Wybierz wersję”)');
+      expect(k.karta.el.textContent).not.toContain(RADA);
+      expect(k.karta.el.textContent).not.toContain('dodaj w monitorze DocPro „Włączenie”');
+      expect(opis(k)).toMatch(/\(przycisk „Wybierz wersję”\)\.$/); // bez obietnicy oceny — nie wiadomo, czy wróci
+    });
+
+    it('wersję Zakończenie zna tylko zapis wizyty, a notatek wpisu nie ma — też bez rady', () => {
+      const K = karta(), { D, nowe, rownolegle } = dziennik(K), n = nowe(LECZENIE);
+      const lista = D.zloz([...n, ...rownolegle(n, LECZENIE, 1, { weight: 77.4 }, { type: 'end' }).flat()], []).punkty;
+      const k = zbuduj({ obesityTherapyPoints: lista }, n.filter((x) => D.odkoduj(x).entryId !== lista[1].id), { K });
+      expect(k.tytul).toBe('Ocena wstrzymana — brakuje wersji wpisu z 10.08.2026');
+      expect(k.karta.el.textContent).toContain('Punktu „Włączenie” może brakować tylko dlatego, że na tym urządzeniu nie ma jednej z wersji wpisu z 10.08.2026.');
+      expect(k.karta.el.textContent).not.toContain(RADA);
+    });
+
+    it('Włączenia naprawdę brakuje: rada zostaje, także przy dwóch wersjach innego wpisu', () => {
+      const bez = [LECZENIE[1], LECZENIE[2]];
+      expect(kartaZ(bez).karta.el.textContent).toContain(RADA);
+      const k = kartaZ(bez, 0, { weight: 77.4 }, { weight: 76.8 });
+      expect(k.tytul).toBe('Ocena wstrzymana — dwie wersje wpisu z 10.08.2026');
+      expect(k.karta.el.textContent).toContain(RADA);
+    });
+  });
+
+  it('drugie Włączenie tylko przez dwie wersje wpisu: „może wymagać uporządkowania”, bez „Popraw go w monitorze”', () => {
+    const k = kartaZ(LECZENIE, 1, { weight: 77.4 }, { type: 'start' });
+    expect(k.tytul).toBe('Ocena wstrzymana — dwie wersje wpisu z 10.08.2026');
+    const podsumowanie = tekst(k.karta.el.querySelector('.vilda-ob-note'));
+    expect(podsumowanie).toMatch(/^Zapis cyklu może wymagać uporządkowania tylko dlatego, że wpis z 10\.08\.2026 ma dwie wersje\. Najpierw wybierz prawidłową/);
+    const dwa = kartaZ([LECZENIE[0], { ...LECZENIE[1], type: 'start' }, LECZENIE[2]]);
+    expect(tekst(dwa.karta.el.querySelector('.vilda-ob-note'))).toContain('Popraw go w monitorze DocPro');
+  });
+
+  describe('„Wpisy”: wpis, do którego odsyła Karta, jest zawsze na liście', () => {
+    const SIEDEM = [W('start', '2026-02-02', 0, 84, 160), ...['2026-03-02', '2026-04-13', '2026-05-25', '2026-07-06', '2026-08-17', '2026-10-26']
+      .map((d, i) => W('continue', d, i + 1, 83 - i, 160.5))];
+    it('dwie wersje Włączenia sprzed siedmiu wpisów: wiersz z „Wybierz wersję” stoi pod pięcioma najnowszymi', () => {
+      const k = kartaZ(SIEDEM, 0, { weight: 84.4 }, { weight: 78 });
+      expect(k.tytul).toBe('Ocena wstrzymana — dwie wersje wpisu z 02.02.2026');
+      expect(wiersze(k).map((x) => x.getAttribute('data-date'))).toEqual(['2026-10-26', '2026-08-17', '2026-07-06', '2026-05-25', '2026-04-13', '2026-02-02']);
+      expect(wiersze(k)[5].querySelectorAll('button').map(tekst)).toEqual(['Wybierz wersję']);
+      expect(tekst(k.karta.widok('wpisy').querySelector('.vdo-more'))).toBe('Pokaż wszystkie wpisy (7) ▾');
+    });
+    it('tak samo wpis, którego wersji brakuje; bez nich — pięć najnowszych, jak dotąd', () => {
+      expect(wiersze(kartaZ(SIEDEM, 0, { weight: 78 })).map((x) => x.getAttribute('data-date')).pop()).toBe('2026-02-02');
+      expect(wiersze(kartaZ(SIEDEM))).toHaveLength(5);
+    });
+  });
+
+  describe('okno „Wybierz wersję”', () => {
+    beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout'] }); });
+    afterEach(() => { vi.useRealTimers(); });
+    function oknoWyboru(k) {
+      wiersze(k).flatMap((x) => x.querySelectorAll('button')).find((b) => tekst(b) === 'Wybierz wersję').click();
+      const okno = k.K.okno.document.body.querySelector('.vdo-dialog');
+      const wersje = okno.querySelectorAll('.vdo-version').map((s) => {
+        const dt = s.querySelectorAll('dt').map(tekst), dd = s.querySelectorAll('dd');
+        return { kto: tekst(s.querySelector('.vdo-version-h')), pola: Object.fromEntries(dt.map((t, i) => [t, tekst(dd[i])])), rozne: dt.filter((_t, i) => dd[i].classList.contains('vdo-diff')) };
+      });
+      return { okno, wersje };
+    }
+    const zOknem = (k, K) => ({ ...k, K });
+
+    it('wersje różne tylko rodzajem i lekiem widać jako różne; zdanie o ocenie jest prawdziwe także dla Włączenia', () => {
+      const K = karta(), { nowe, rownolegle } = dziennik(K), n = nowe(LECZENIE);
+      const k = zOknem(zbuduj({}, [...n, ...rownolegle(n, LECZENIE, 1, { ...SAXENDA }, { type: 'end' }).flat()], { K }), K);
+      const { okno, wersje } = oknoWyboru(k);
+      expect(wersje.map((v) => [v.pola.Rodzaj, v.pola.Lek])).toEqual([['Kontynuacja', 'Saxenda'], ['Zakończenie', 'Wegovy']]);
+      expect(wersje.map((v) => v.rozne)).toEqual([['Rodzaj', 'Lek'], ['Rodzaj', 'Lek']]);
+      expect(okno.textContent).toContain('Do czasu wyboru ocena odpowiedzi wg ChPL czeka, jeśli wybór może ją zmienić.');
+    });
+
+    it('wersja znana tylko z zapisu wizyty jest tak podpisana', () => {
+      // Tu wpis usunięto, a zapis wizyty z drugiego urządzenia zna jego późniejszą poprawkę.
+      const K = karta(), { D, nowe, rownolegle } = dziennik(K), n = nowe(LECZENIE);
+      const [usuniety, poprawka] = rownolegle(n, LECZENIE, 2, null, { weight: 78.4 });
+      const k = zOknem(zbuduj({ obesityTherapyPoints: D.zloz([...n, ...poprawka], []).punkty }, [...n, ...usuniety], { K }), K);
+      expect(k.tytul).toBe('Ocena wstrzymana — dwie wersje wpisu z 16.11.2026');
+      expect(opis(k)).toMatch(/^Wpis zmieniono równolegle na dwóch urządzeniach albo w dwóch kartach \((usunięty i 78,4 kg|78,4 kg i usunięty)\)\./);
+      const { wersje } = oknoWyboru(k);
+      expect(wersje.map((v) => [v.kto.replace(/ · .*/, ''), v.pola.Stan]).sort()).toEqual([['Komputer', 'usunięty'], ['Zapis wizyty', 'w dzienniku']]);
+    });
+
+    const dwie = (leczenie, ktory, a, b) => { const K = karta(), { nowe, rownolegle } = dziennik(K), n = nowe(leczenie); return zOknem(zbuduj({}, [...n, ...rownolegle(n, leczenie, ktory, a, b).flat()], { K }), K); };
+
+    // Od wieku przy Włączeniu zależy kryterium ChPL (12–17 l. albo dorośli), a w DocPro wiek jest osobnym polem.
+    it('wersje różne tylko wiekiem: Karta i okno pokazują wiek', () => {
+      const S = (type, dateISO, mies, weight, height, ageYears = 18) => W(type, dateISO, mies, weight, height, { ageYears, ...SAXENDA, dose: '3,0 mg' });
+      const L = [S('start', '2026-03-10', 0, 100, 175), S('continue', '2026-05-18', 2, 97.5, 175), S('continue', '2026-09-14', 5, 95.5, 175.4)];
+      const k = dwie(L, 0, { ageYears: 17, ageMonths: 11 }, {});
+      expect(k.tytul).toBe('Ocena wstrzymana — dwie wersje wpisu z 10.03.2026');
+      expect(opis(k)).toContain('(wiek: 17 l. 11 mies. i 18 l. 0 mies.)');
+      const { okno, wersje } = oknoWyboru(k);
+      expect(wersje.map((v) => [v.pola.Wiek, v.rozne])).toEqual([['17 l. 11 mies.', ['Wiek']], ['18 l. 0 mies.', ['Wiek']]]);
+      expect(okno.textContent).toContain('Różnice są zaznaczone.');
+      // wybór zmienia kryterium, więc i ocenę
+      expect([{ ageYears: 17, ageMonths: 11 }, {}].map((z) => kartaZ([{ ...L[0], ...z }, L[1], L[2]]).tytul))
+        .toEqual(['Odpowiedź wystarczająca — kontynuować leczenie', 'Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić']);
+    });
+    it('inna data i inny wiek: zdanie mówi o dacie, okno zaznacza oba; brakująca wersja — z nazwą pola', () => {
+      const k = dwie(LECZENIE, 0, { dateISO: '2026-03-02', ageYears: 12, ageMonths: 11 }, {});
+      expect(opis(k)).toContain('(data: 02.03.2026 i 06.04.2026)');
+      expect(oknoWyboru(k).wersje.map((v) => v.rozne)).toEqual([['Data pomiaru', 'Wiek'], ['Data pomiaru', 'Wiek']]);
+      expect(opis(kartaZ(LECZENIE, 0, { ageYears: 12, ageMonths: 11 }))).toContain('jest inna wersja tego wpisu (wiek: 12 l. 11 mies.), której');
+    });
+
+    it('ta sama dawka zapisana „2.4 mg” i „2,4 mg”: bez „różne źródło” i bez „Różnice są zaznaczone”', () => {
+      const k = dwie(LECZENIE, 2, { dose: '2.4 mg' }, {});
+      expect(opis(k)).toContain('(różny sposób zapisu)');
+      const { okno, wersje } = oknoWyboru(k);
+      expect(wersje.map((v) => v.rozne)).toEqual([[], []]);
+      expect(okno.textContent).not.toContain('Różnice są zaznaczone');
+      expect(okno.textContent).toContain('Wersje różnią się tylko sposobem zapisu');
+      expect(['2.4 mg', '2,4 mg'].map((dose) => kartaZ([LECZENIE[0], LECZENIE[1], { ...LECZENIE[2], dose }]).tytul)).toEqual(Array(2).fill('Odpowiedź wystarczająca — kontynuować leczenie'));
+    });
+    // Masa z pola tekstowego nie jest zaokrąglana, a 0,04 kg potrafi przesunąć wynik przez próg: różnicę musi być widać.
+    it('masa różna o mniej niż 0,1 kg: Karta i okno pokazują różnicę', () => {
+      const S = (type, dateISO, mies, weight) => W(type, dateISO, mies, weight, 170, { ageYears: 40, ...SAXENDA, dose: '3,0 mg' });
+      const L = [S('start', '2026-02-02', 1, 100), S('continue', '2026-06-22', 5, 95.4)];
+      expect([95.04, 95].map((m) => kartaZ([L[0], { ...L[1], weight: m }]).tytul))
+        .toEqual(['Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić', 'Odpowiedź wystarczająca — kontynuować leczenie']);
+      const k = dwie(L, 1, { weight: 95.04 }, { weight: 95 });
+      expect(opis(k)).toContain('(95,04 kg i 95 kg)');
+      const { wersje } = oknoWyboru(k);
+      expect(wersje.map((v) => [v.pola.Masa, v.rozne])).toEqual([['95,04 kg · gabinet', ['Masa']], ['95 kg · gabinet', ['Masa']]]);
+      expect(wersje[0].pola, 'wiek widać tylko wtedy, gdy się różni').not.toHaveProperty('Wiek');
+    });
+    it('źródło wzrostu: zdanie jak dotąd', () => {
+      expect(opis(dwie(LECZENIE, 2, { heightSource: 'pacjent' }, {}))).toContain('(różne źródło pomiaru)');
+    });
+
+    it('tytuł okna dla dawnego wpisu bez daty', () => {
+      const K = karta(), { D } = dziennik(K);
+      const nad = { id: '1611111111111-aaaaa', bmi: 31 }, PKT = [{ ...LECZENIE[0], ...nad, dateISO: '' }, { ...LECZENIE[1], ...nad, id: '1611111111112-bbbbb', dateISO: '' }];
+      const zapis = (plan) => { zegar += 60e3; const t = new Date(zegar).toISOString(); return plan.wersje.map((v) => ({ ...D.zakoduj(PID, v), createdAtISO: t, updatedAtISO: t })); };
+      const n = zapis({ wersje: D.planMigracji(D.zloz([], PKT), PID) }), s = D.zloz(n, PKT), x = s.wpisy[1], teraz = () => ({ teraz: new Date(zegar) });
+      const popr = zapis(D.planPoprawki(s, PID, x.entryId, { ...x.biezaca.dane, dateISO: '2026-08-10' }, teraz()));
+      const us = zapis(D.planUsuniecia(s, PID, x.entryId, teraz())), prz = zapis(D.planPrzywrocenia(D.zloz([...n, ...us], PKT), PID, x.entryId, teraz()));
+      const k = zOknem(zbuduj({ obesityTherapyPoints: PKT }, [...n, ...popr, ...us, ...prz], { K }), K);
+      expect(oknoWyboru(k).okno.textContent).toContain('Wpis bez daty poprawiono na dwóch urządzeniach');
+    });
+
+    // „Scal pacjentów” potrafi złożyć listę z dwoma punktami o tym samym numerze i różnej masie; notatek jeszcze nie ma.
+    it.each([[74, 0], [78, 1]])('dwie wersje z zapisu wizyty pod tym samym numerem: „Zostaw tę wersję” zapisuje klikniętą (%s kg)', async (masa, ktora) => {
+      const K = karta(), { D, nowe } = dziennik(K), zapisane = [];
+      K.okno.VildaVault = { listPatientNotesForPatient: async () => [], savePatientNoteOnce: async (n) => { zapisane.push(D.odkoduj(n)); return { saved: true }; } };
+      const p = D.zloz(nowe([LECZENIE[2]]), []).punkty[0], start = D.zloz(nowe([LECZENIE[0]]), []).punkty[0];
+      const k = zOknem(zbuduj({ obesityTherapyPoints: [start, p, { ...p, weight: 78 }] }, [], { K }), K);
+      expect(k.tytul, 'ocena czeka, bo od wyboru zależy wynik').toBe('Ocena wstrzymana — dwie wersje wpisu z 16.11.2026');
+      K.okno.document.removeEventListener = () => {}; // atrapa go nie ma, a potrzebuje go zamknięcie okna
+      const { okno, wersje } = oknoWyboru(k);
+      expect(wersje.map((v) => v.pola.Masa)).toEqual(['74 kg · gabinet', '78 kg · gabinet']);
+      okno.querySelectorAll('.vdo-version')[ktora].querySelector('button').click();
+      for (let i = 0; i < 9; i += 1) await Promise.resolve(); // zapis i zamknięcie okna
+      expect(tekst(okno.querySelector('.vdo-msg'))).toBe('');
+      expect(zapisane.map((v) => [v.op, v.dane.weight])).toEqual([['rozstrzygniecie', masa]]);
+    });
+
+    it('„– wybierz –” w dawnym wpisie to brak leku także w oknie', () => {
+      const PUSTY = { drug: '– wybierz –', substance: '– wybierz –' };
+      const k = dwie([LECZENIE[0], { ...LECZENIE[1], ...PUSTY }, LECZENIE[2]], 1, { comment: 'kontrola' }, { ...WEGOVY });
+      expect(oknoWyboru(k).wersje.map((v) => v.pola.Lek)).toEqual(['—', 'Wegovy']);
+    });
+  });
+});

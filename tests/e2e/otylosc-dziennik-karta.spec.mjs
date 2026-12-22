@@ -108,7 +108,7 @@ test.describe('Karta pacjenta — dziennik leczenia otyłości', () => {
     await expect(page.locator('.vilda-oba-verdict .vilda-oba-vt')).toHaveText('Potrzebny pomiar wzrostu do oceny ChPL');
   });
 
-  test('DZ-2: walidacja okna — data obowiązkowa, zły wzrost, duplikat z wyborem', async ({ page }) => {
+  test('DZ-2: walidacja okna — data obowiązkowa, zły wzrost, duplikat z wyborem; ponowiony zapis nie tworzy drugiego wpisu', async ({ page }) => {
     test.setTimeout(120_000);
     await otworz(page);
     const pid = await pacjentka(page);
@@ -131,8 +131,22 @@ test.describe('Karta pacjenta — dziennik leczenia otyłości', () => {
     expect(await notatkiDziennika(page, pid)).toEqual([]);
     // Ta sama masa innego dnia — bez ostrzeżenia.
     okno = await kontynuacja(page, { data: '2026-11-17', masa: '74,3', wzrost: '163,4' });
+    // Wpis się zapisał, ale potwierdzenie nie dotarło: „Spróbuj ponownie” zapisuje ten sam wpis, a nie drugi.
+    await page.evaluate(() => {
+      const V = window.VildaVault, zapisz = V.savePatientNoteOnce;
+      V.savePatientNoteOnce = async function (n, ...reszta) {
+        const wynik = await Reflect.apply(zapisz, this, [n, ...reszta]);
+        if (!n.title.includes('17.11.2026')) return wynik;
+        V.savePatientNoteOnce = zapisz;
+        throw new Error('Fikcyjna przerwa po zapisie.');
+      };
+    });
+    await okno.getByRole('button', { name: 'Zapisz wpis' }).click();
+    await expect(okno.locator('.vdo-msg-err')).toHaveText('Nie zapisano wpisu: Fikcyjna przerwa po zapisie. Spróbuj ponownie.');
     await okno.getByRole('button', { name: 'Zapisz wpis' }).click();
     await expect(okno).toBeHidden();
+    await expect(wiersze(page)).toHaveCount(3);
+    expect(await notatkiDziennika(page, pid)).toHaveLength(3);
     await expect(wiersze(page).first()).toContainText('163,4 cm');
     await widok(page, 'Analiza').click();
     await expect(page.locator('.vilda-oba-verdict .vilda-oba-vt')).toHaveText('Odpowiedź wystarczająca — kontynuować leczenie');
@@ -199,6 +213,47 @@ test.describe('Karta pacjenta — dziennik leczenia otyłości', () => {
     await expect(wiersze(page).first()).toContainText('74,1 kg');
     await widok(page, 'Analiza').click();
     await expect(page.locator('.vilda-oba-verdict .vilda-oba-vt')).toHaveText('Potrzebny pomiar wzrostu do oceny ChPL');
+  });
+
+  // P-OTYLOSC-PORZADEK (DO14 e). Zwykły zapis wizyty nie odświeża jej listy (robi to dziś tylko monitor w DocPro), więc
+  // wyjściem z oczekiwania jest sprawdzenie i zapisanie wpisu — także bez zmian.
+  test('DZ-4a: zapis wizyty zna poprawkę, której nie ma na urządzeniu — ocena czeka, a po zapisaniu wpisu wraca', async ({ page }) => {
+    test.setTimeout(120_000);
+    await otworz(page);
+    const pid = await page.evaluate(async (pts) => {
+      const D = window.VildaDziennikOtylosci, V = window.VildaVault;
+      const zapiszWizyte = async (id, punkty) => (await V.savePatient({
+        name: 'Testowa Zuzanna',
+        user: { lastName: 'Testowa', firstName: 'Zuzanna', sex: 'F', age: 13, ageMonths: 6, height: 162.9, weight: 75.2, dobISO: '2013-04-11' },
+        obesityTherapyPoints: punkty,
+      }, { ...(id && { patientId: id }), dedup: false })).patientId;
+      const id = await zapiszWizyte(null, pts);
+      const dane = { type: 'continue', dateISO: '2026-11-10', ageYears: 13, ageMonths: 6, weight: 74.6, height: 163.4, drug: pts[0].drug, dose: '2,4 mg / tydz.' };
+      const nowy = D.planNowego(await D.wczytaj(id, pts), id, dane);
+      await D.zapisz(id, nowy.wersje);
+      const stan = await D.wczytaj(id, pts);
+      // Poprawka zapisana na drugim urządzeniu: tu dociera sama wizyta z jej treścią, bez notatki.
+      const poprawka = D.planPoprawki(stan, id, nowy.entryId, { ...dane, weight: 79 }).wersje[0];
+      await zapiszWizyte(id, stan.punkty.map((p) => (p.id === nowy.entryId
+        ? { ...p, weight: 79, dziennik: { ...p.dziennik, versionId: poprawka.id } } : p)));
+      return id;
+    }, MIGAWKA);
+    await karta(page, pid);
+    await expect(wiersze(page)).toHaveCount(3);
+    await expect(wiersze(page).first()).toContainText('74,6 kg');
+    const ocena = page.locator('.vilda-oba-verdict .vilda-oba-vt');
+    await widok(page, 'Analiza').click();
+    await expect(ocena).toHaveText('Ocena wstrzymana — brakuje wersji wpisu z 10.11.2026');
+    await expect(page.locator('.vilda-oba-verdict .vilda-oba-vd')).toContainText('jest inna wersja tego wpisu (79 kg)');
+
+    await widok(page, /^Wpisy/).click();
+    await wiersze(page).first().getByRole('button', { name: /Popraw wpis z 10.11.2026/ }).click();
+    const okno = page.getByRole('dialog', { name: /Popraw wpis/ });
+    await okno.getByRole('button', { name: 'Zapisz poprawkę' }).click();
+    await expect(okno).toBeHidden();
+    await expect(wiersze(page)).toHaveCount(3);
+    await widok(page, 'Analiza').click();
+    await expect(ocena).toHaveText(/^Odpowiedź wystarczająca/);
   });
 
   test('DZ-5: bez aktywnego cyklu (po Zakończeniu) — „+ Kontynuacja” wyjaśnia, że nowy cykl zaczyna Włączenie w DocPro', async ({ page }) => {
