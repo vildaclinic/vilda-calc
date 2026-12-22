@@ -378,15 +378,18 @@ describe('native startup of an unassigned visit with a populated form', () => {
   );
 
   it.each(['child', 'adult', 'confirmed result', 'reading error', 'unconfirmed', 'new session', 'account',
-    'person', 'measurement', 'specimen', 'extra result', 'source', 'history', 'changed after read', 'different visit'])(
+    'person', 'measurement', 'specimen', 'extra result', 'source', 'history', 'changed after read', 'different visit',
+    'own empty copy', 'own empty copy of an adult', 'copy with a result', 'copy with zero', 'copy of another person',
+    'copy with another weight', 'copy with a selected formula', 'copy with a preserved value', 'copy with an extra field',
+    'copy with an extra summary', 'withheld copy', 'own blank copy', 'blank copy with zero', 'blank copy with another weight', 'blank copy with another name', 'result in both the form and the copy'])(
     'a fresh renal pane can only use an authenticated projection of its own draft (%s)', async cause => {
       const h = anonymousShell();
-      if (cause === 'adult') h.inputs.get('age').value = '32';
+      if (cause === 'adult' || cause === 'own empty copy of an adult') h.inputs.get('age').value = '32';
       const stored = { ...h.api.captureCurrentUserDataReadOnly(), visit: h.visit };
       const renal = {
         version: 2, currentVersion: 'basic', selectedFormula: '', preservedInputs: {},
         inputs: { fullName: stored.name, age: h.inputs.get('age').value, weight: '46', height: '158', sex: 'M' },
-        summary: { clcr: [{ text: `Powierzchnia ciała (${cause === 'adult' ? 'Du Bois' : 'Haycock'}) 1.42\u202fm²`, isOut: false }] },
+        summary: { clcr: [{ text: `Powierzchnia ciała (${cause.endsWith('adult') ? 'Du Bois' : 'Haycock'}) 1.42\u202fm²`, isOut: false }] },
         savedAtISO: '2026-11-04T10:21:11Z',
       };
       h.inputs.set('clcrForm', {});
@@ -404,7 +407,27 @@ describe('native startup of an unassigned visit with a populated form', () => {
         stored.clcr = clone(renal);
         stored.clcr.savedAtISO = '2026-11-04T09:11:10Z';
       }
-      h.persistence.readClcrSession = () => {
+      // Klirens can store its own form before the main session is compared.
+      const copy = { ...clone(renal), savedAtISO: '2026-11-04T10:21:10Z' };
+      if (cause === 'result in both the form and the copy') renal.inputs.Scr = copy.inputs.Scr = '0.72';
+      if (cause === 'copy with a result') copy.inputs.Scr = '0.72';
+      if (cause === 'copy with zero') copy.inputs.Scr = '0';
+      if (cause === 'copy of another person') copy.inputs.fullName = 'Inna osoba';
+      if (cause === 'copy with another weight') copy.inputs.weight = '47';
+      if (cause === 'copy with a selected formula') copy.selectedFormula = 'egfr_cr_cys';
+      if (cause === 'copy with a preserved value') copy.preservedInputs = { Scr: '0.72' };
+      if (cause === 'copy with an extra field') copy.sampleTakenAt = '2026-11-01';
+      if (cause === 'copy with an extra summary') copy.summary.clcr.push({ text: 'ACR', isOut: false });
+      if (cause.includes('blank copy')) {
+        for (const key of ['fullName', 'age', 'weight', 'height', 'sex']) copy.inputs[key] = '';
+        copy.summary.clcr = [];
+      }
+      if (cause === 'blank copy with zero') copy.inputs.Scr = '0';
+      if (cause === 'blank copy with another weight') copy.inputs.weight = '47';
+      if (cause === 'blank copy with another name') copy.inputs.fullName = 'Inna osoba';
+      const ownCopy = cause.includes('copy');
+      h.persistence.readClcrSession = options => {
+        if (ownCopy) return options?.fieldsOnly ? { inputs: {}, preservedInputs: {} } : cause === 'withheld copy' ? null : clone(copy);
         if (cause === 'reading error') throw new Error('storage');
         if (cause === 'different visit') return { ...stored.clcr, savedAtISO: '2026-11-03T12:00:00Z' };
         return stored.clcr;
@@ -417,7 +440,7 @@ describe('native startup of an unassigned visit with a populated form', () => {
       };
       h.setSession(stored);
       await h.finishBoot();
-      const accepted = ['child', 'adult', 'confirmed result'].includes(cause);
+      const accepted = ['child', 'adult', 'confirmed result', 'own empty copy', 'own empty copy of an adult', 'own blank copy'].includes(cause);
       expect(h.readVisit()).toEqual(accepted ? h.visit : null);
       expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
       expect(h.initialApply).not.toHaveBeenCalled();

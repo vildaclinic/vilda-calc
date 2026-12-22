@@ -58,6 +58,37 @@ async function czekajNaSzkic(frame) {
   await frame.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
 }
 
+// Karta przeglądarki schodzi w tło, gdy ramka Klirensu nie odtworzyła jeszcze konta, więc plan jest nieustalony.
+// Klirens zapisuje wtedy własny pusty formularz, a wspólne dane tracą nazwę. Odtworzenie konta czeka tylko na tę chwilę.
+async function klirensWTlePrzedPlanem(page) {
+  await page.route(/\/vilda_auth_ui\.js(?:\?.*)?$/, async route => {
+    if (new URL(route.request().frame().url()).pathname !== '/kalkulator-klirens.html') return route.continue();
+    const response = await route.fetch();
+    const wTle = `{
+      const przywroc = VildaVault.tryRestoreSession;
+      let poPrzejsciu;
+      const przejscie = new Promise(resolve => { poPrzejsciu = resolve; });
+      VildaVault.tryRestoreSession = async function (...args) {
+        await przejscie;
+        return przywroc.apply(this, args);
+      };
+      const nazwa = () => JSON.parse(sessionStorage.getItem('sharedUserData')).name || null;
+      window.addEventListener('DOMContentLoaded', () => {
+        const przed = nazwa();
+        Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+        document.dispatchEvent(new Event('visibilitychange'));
+        delete document.visibilityState;
+        window.__e2ePrzejscieWTlo = {
+          nieustalony: VildaGrowthMode.pending(), odblokowany: VildaVault.isUnlocked(),
+          kopia: VildaPersistence.readClcrSession({ fieldsOnly: true }) !== null, nazwa: [przed, nazwa()],
+        };
+        poPrzejsciu();
+      }, { once: true });
+    }\n`;
+    await route.fulfill({ response, body: wTle + await response.text() });
+  });
+}
+
 // Zamknięty formularz nie jest autorem wizyty. Nadal ma widzieć ten sam
 // zapis Startu, a wymuszenie zapisu nie może dopisać jego wartości domyślnych.
 async function sprawdzBanerDocpro(docpro) {
@@ -213,7 +244,7 @@ for (const { typ, age, weight, height, bmi, spozycie, przezLab } of [
   await expect(start.locator('#bmiResult .result-number')).toHaveText(bmi);
 });
 
-for (const { typ, age, height, weight, przezDocpro, przezLab, powrotPrzezDocpro, edycja, nazwisko, intake } of [
+for (const { typ, age, height, weight, przezDocpro, przezLab, powrotPrzezDocpro, edycja, nazwisko, intake, wolnyProcesor, wTle } of [
   { typ: 'dziecko, odrębny PAL', age: 9, height: 135, weight: 40, intake: '1.8' },
   { typ: 'dorosły, edycja kreatyniny', age: 32, height: 180, weight: 72, edycja: true },
   { typ: 'dziecko po DocPro', age: 9, height: 135, weight: 40, przezDocpro: true },
@@ -223,12 +254,16 @@ for (const { typ, age, height, weight, przezDocpro, przezLab, powrotPrzezDocpro,
   { typ: 'niepełne pomiary', age: 9, weight: 40 },
   { typ: 'powrót przez świeży DocPro, odrębny PAL', age: 9, height: 135, weight: 40, intake: '1.8', powrotPrzezDocpro: true },
   { typ: 'powrót przez świeży DocPro, kreatynina', age: 32, height: 180, weight: 72, edycja: true, powrotPrzezDocpro: true },
+  { typ: 'procesor 4 razy wolniejszy, kreatynina', age: 32, height: 180, weight: 72, edycja: true, wolnyProcesor: true },
+  { typ: 'procesor 4 razy wolniejszy, nazwisko i kreatynina', age: 32, height: 180, weight: 72, edycja: true, nazwisko: 'PróbaTestowa', wolnyProcesor: true },
+  { typ: 'karta w tle przed ustaleniem planu, kreatynina', age: 32, height: 180, weight: 72, edycja: true, wTle: true },
+  { typ: 'karta w tle przed ustaleniem planu, nazwisko i kreatynina', age: 32, height: 180, weight: 72, edycja: true, nazwisko: 'PróbaTestowa', wTle: true },
 ]) test(`Klirens zachowuje wizytę ze Startu bez aktywnej karty (${typ})`, async ({ page }) => {
   test.setTimeout(120_000);
   // Wczytany w tle panel ma osobną ścieżkę odtworzenia. Opóźniamy tylko
   // odpowiedź dokumentu, aby wymusić pierwsze uruchomienie po zmianie panelu.
   let otworzKlirens;
-  if (przezLab) {
+  if (przezLab || wolnyProcesor || wTle) {
     const aktywny = new Promise(resolve => { otworzKlirens = resolve; });
     await page.route(/\/kalkulator-klirens\.html(?:\?.*)?$/, async route => {
       await aktywny;
@@ -243,6 +278,7 @@ for (const { typ, age, height, weight, przezDocpro, przezLab, powrotPrzezDocpro,
       await route.continue();
     });
   }
+  if (wTle) await klirensWTlePrzedPlanem(page);
   const start = await otworzPowloke(page);
   if (nazwisko) await start.locator('#lastName').fill(nazwisko);
   await start.locator('#sex').selectOption('M');
@@ -283,13 +319,19 @@ for (const { typ, age, height, weight, przezDocpro, przezLab, powrotPrzezDocpro,
     await expect(page).toHaveURL(/#\/lab$/);
     await ramka(page, 'Jednostki laboratoryjne');
   }
+  const cdp = wolnyProcesor ? await page.context().newCDPSession(page) : null;
+  await cdp?.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   await page.locator('[aria-controls="chrome-sidebar-calculators"]').click();
   await page.locator('a.sidebar-link[href="kalkulator-klirens.html"]').click();
   await expect(page).toHaveURL(/#\/klirens$/);
   otworzKlirens?.();
   const klirens = await ramka(page, 'Kalkulator klirensu');
   await czekajNaSzkic(klirens);
+  if (wTle) expect(await klirens.evaluate(() => window.__e2ePrzejscieWTlo)).toEqual({
+    nieustalony: true, odblokowany: false, kopia: true, nazwa: [nazwisko || null, null],
+  });
   await expect.poll(() => stan(klirens)).toEqual(przed);
+  await expect(klirens.locator('#fullName')).toHaveValue(nazwisko || '');
   if (edycja) {
     await klirens.locator('#formulaPicker').selectOption('egfr_cr_cys');
     await klirens.locator('#Scr').fill('1');
@@ -319,6 +361,7 @@ for (const { typ, age, height, weight, przezDocpro, przezLab, powrotPrzezDocpro,
       window.VildaPersistence.readClcrSession()?.inputs?.Scr,
     ])).toEqual(['1', '1']);
   }
+  await cdp?.send('Emulation.setCPUThrottlingRate', { rate: 1 });
 });
 
 test('powrót na Start po zmianie panelu: karta „Centyle i BMI” i przyciski podsumowania nie wjeżdżają od nowa, BMI nie odlicza się od zera', async ({ page }) => {

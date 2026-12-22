@@ -6155,6 +6155,13 @@ dokumentu wyklucza takie potwierdzenie. Wspólne pola bez identyfikatora
 wizyty nie wystarczą. Ochronę sprawdzają `gh-startup-restore.test.mjs`
 i `shell-session-writer-handoff.test.mjs`.
 
+Klirens może zapisać własny pusty formularz, zanim nastąpi porównanie ze szkicem
+ze Startu, także przed odtworzeniem wieku i pomiarów. Taka kopia nie wyklucza
+przejęcia wizyty, jeśli nie zawiera żadnego wyniku ani wyboru, a jej pola osoby
+i pomiarów są puste albo zgodne z widocznymi. Wynik badania (także zero), wybrany
+wzór, zachowana wartość albo dane innej osoby nadal je wykluczają. Warunek jest
+w `keptRenalSpecimenMatches`, a przypadki w `gh-startup-restore.test.mjs`.
+
 Przed pierwszym zapisem `prepareNativeSaveCarry` sprawdza, czy pozostała dokładnie
 ta sama kopia. Jeśli `canContinueDraft` odrzuci zapis z aktywnego formularza
 zalogowanej osoby, `oe` zgłasza niepotwierdzony zapis powłoce. W DocPro monitor GH

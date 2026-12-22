@@ -39296,6 +39296,12 @@ jawne wyczyszczenie, konflikt DOM, brak pola, blokada oraz zmiana `patientId`, t
 przy identycznej nazwie dwóch fikcyjnych osób. Przed poprawką siedem nowych przypadków
 było czerwonych. Wynik końcowej walidacji E2E/PWA i CI podaje PR.
 
+**Uzupełnienie (2026-12-22).** Klirens otwarty przed ustaleniem planu dostaje nazwisko
+razem z pozostałymi wspólnymi polami, dopiero po potwierdzeniu planu. Własny wpis
+Klirensu ma pierwszeństwo. Gdy go nie ma, używamy zapisanego pola nazwy ze Startu,
+a bez zalogowanego konta wyłącznie nazwy z głównej części wspólnych danych.
+Zmiana kliniczna: NIE. Test: `tests/unit/klirens-nazwisko-po-planie.test.mjs`.
+
 ### P-SHARED-FORM-COHERENCE — wiek nie cofa się przy odtworzeniu przed autozapisem, 2026-11-01
 
 `userData.js` publikuje pola podstawowe od razu, a `vilda_persist_runtime.js`

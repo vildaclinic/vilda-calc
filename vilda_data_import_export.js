@@ -3427,7 +3427,18 @@ function keptRenalSpecimenMatches(visible,saved,adapter){
     const stored=de(saved.clcr);delete stored.savedAtISO;
     return JSON.stringify(renal)===JSON.stringify(stored);
   }
-  if(fields!==null||!emptyClcrWorkingForm(renal,true)||Object.keys(renal.preservedInputs).length)return false;
+  if(!emptyClcrWorkingForm(renal,true)||Object.keys(renal.preservedInputs).length)return false;
+  // Klirens may store its own empty form before this comparison, also before
+  // the shared fields arrive. Accept that copy only without any specimen data
+  // and with each person or measurement field blank or equal to the visible one.
+  if(fields!==null){
+    const stored=adapter.readClcrSession();
+    if(!emptyClcrWorkingForm(stored,true)||Object.keys(stored.preservedInputs).length)return false;
+    for(const key of ["fullName","name","age","ageMonths","sex","height","weight"]){
+      const value=String(stored.inputs[key]??"").trim();
+      if(value&&value!==String(renal.inputs[key]??"").trim())return false;
+    }
+  }
   const name=visible.name||"",user=visible.user;
   for(const key of ["fullName","name","age","ageMonths","sex","height","weight"]){
     if(!Object.prototype.hasOwnProperty.call(renal.inputs,key))continue;
