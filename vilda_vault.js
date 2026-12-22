@@ -270,7 +270,15 @@ v.VildaGrowthHistory = (() => {
   }
   // PRO. The original points, before the chart collapses equal coordinates.
   // Never infer a day from the visit, the archive or another point of the same age.
-  function tempoMeasurements(payload) {
+  // P-TEMPO-GH-KOPIA: a treatment point without its own UID yields to one
+  // manual row of the same full month and measurements, as in both GH bridges.
+  // A point with its own day still needs a row of that day. The bone age of a
+  // point a manual row represents belongs to that row. `copied`, a Map when
+  // given, receives each of those points with its row and its own chart key: as
+  // `key` when the point adds no dimension to the row, so Historia does not show it
+  // again, otherwise as `dot`. Historia keeps the note of every one with the row,
+  // and the visit comparison knows the row is also a treatment record.
+  function tempoMeasurements(payload, copied) {
     if (!record(payload) || payload.growthHistoryReviewRequired || payload._visitTrashGroup ||
         payload._visitPatientIdentityOnly || payload._visitCorrection?.alternatives?.length ||
         payload.deletedAtISO) return [];
@@ -282,32 +290,91 @@ v.VildaGrowthHistory = (() => {
     const ids = new Set(gh.filter(p => p?.id != null).map(p => String(p.id)));
     const user = payload.user;
     const main = user && (user.height > 0 || user.weight > 0) ? MeasurementCurrentUid(payload) : null;
-    const result = [], sources = new Set();
+    const result = [], sources = new Set(), manual = [], represented = new Map();
+    const near = (a,b) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= 0.11;
+    const size = value => Number.isFinite(value) && value > 0 ? value : null;
+    // The pairing does not depend on the order of points or rows. A row whose
+    // UID a treatment point carries belongs to that point. A point without a UID
+    // is a copy only when exactly one manual row matches it and no other point
+    // without a UID matches that row; otherwise both stay separate.
+    function pair() {
+      const carried = new Set(gh.filter(valid).map(p => id({uid:p.measurementUid})).filter(Boolean));
+      const options = new Map(), claims = new Map();
+      for (const p of gh) {
+        if (!valid(p) || id({uid:p.measurementUid})) continue;
+        const ageMonths = Bag(p.ageYears,p.ageMonths), height = size(p.height), weight = size(p.weight);
+        const found = manual.filter(m => !carried.has(m.uid) && m.ageMonths === ageMonths &&
+          (!p.dateISO || p.dateISO === m.dateISO) && near(height,m.height) &&
+          (weight == null || m.weight == null || near(weight,m.weight)));
+        options.set(p,found);
+        for (const m of found) claims.set(m,(claims.get(m) || 0) + 1);
+      }
+      for (const [p,found] of options) if (found.length === 1 && claims.get(found[0]) === 1) represented.set(p,found[0]);
+    }
     function add(row, isGh) {
       if (!valid(row)) return;
       const ageMonths = isGh ? Bag(row.ageYears,row.ageMonths) : tn(row);
       const height = Number.isFinite(row.height) && row.height > 0 ? row.height : null;
       const weight = Number.isFinite(row.weight) && row.weight > 0 ? row.weight : null;
       if (ageMonths == null || ageMonths < 0 || (height == null && weight == null) || MeasurementDay(row.dateISO) === false) return;
+      if (isGh && represented.has(row)) return;
       const ghId = isGh ? row.id : row.ghId;
       const source = isGh ? id({uid:row.measurementUid}) : id(row);
-      if (source && (source === main || ((isGh || therapy(row)) && sources.has(source)))) return;
+      if (source && source === main) return;
+      if (source && (isGh || therapy(row)) && sources.has(source)) {
+        const same = isGh ? manual.filter(m => m.uid === source) : [];
+        if (same.length === 1) represented.set(row,same[0]);
+        return;
+      }
       const point = {ageMonths,height,weight,uid:source,dateISO:row.dateISO || null};
       if (ghId != null) {
         point.ghId = String(ghId);
         if (!source) point.uid = 'gh-' + ghId;
       }
       for (const key of ['patientId','visitId','snapshotId']) if (row[key]) point[key] = row[key];
-      const bone = isGh ? row.boneAge : row.boneAgeYears;
+      // An old treatment record may keep a number as text; its row in the analysis reads it as a number.
+      const bone = isGh && typeof row.boneAge === 'string' ? Number(row.boneAge) : isGh ? row.boneAge : row.boneAgeYears;
       if (Number.isFinite(bone) && bone > 0) point.boneAgeYears = bone;
       result.push(point);
       if (source) sources.add(source);
+      if (!isGh && !therapy(row)) manual.push(point);
     }
     for (const row of rows) if (!therapy(row)) add(row,false);
     // A mirrored GH point is represented by its authoritative treatment record.
     // Two manual observations remain separate even with identical measurements.
     for (const row of rows) if (therapy(row) && !ids.has(String(row.ghId))) add(row,false);
+    pair();
     for (const row of gh) add(row,true);
+    // One measurement, one bone age. The row's own value stays; without it the row
+    // takes the value of its treatment point, unless its points disagree. The value
+    // is read as in vilda_bone_age.js: a number or its text, at most 20 years. A
+    // height or weight only the treatment point has does not enter the row; the visit
+    // comparison reads it from `ghHeight` and `ghWeight`.
+    const years = value => {
+      const number = value == null || String(value).trim() === '' ? NaN : Number(String(value).replace(',', '.'));
+      return number > 0 && number <= 20 ? number : null;
+    };
+    for (const point of new Set(represented.values())) {
+      const only = read => {
+        const found = new Set([...represented].filter(([,m]) => m === point).map(([p]) => read(p)).filter(Boolean));
+        return found.size === 1 ? [...found][0] : null;
+      };
+      const bone = years(point.boneAgeYears) == null ? only(p => years(p.boneAge)) : null;
+      if (bone != null) point.boneAgeYears = bone;
+      const ghHeight = point.height == null ? only(p => size(p.height)) : null;
+      const ghWeight = point.weight == null ? only(p => size(p.weight)) : null;
+      if (ghHeight != null) point.ghHeight = ghHeight;
+      if (ghWeight != null) point.ghWeight = ghWeight;
+    }
+    // The same key as the chart point of a treatment record in Historia.
+    const num = value => Number.isFinite(value) ? value : null;
+    const fixed = value => value == null ? '_' : value.toFixed(2);
+    if (copied instanceof Map) for (const [p,row] of represented) {
+      const height = size(p.height), weight = size(p.weight);
+      const adds = height != null && row.height == null || weight != null && row.weight == null;
+      const own = Bag(num(p.ageYears),num(p.ageMonths)) + '|' + fixed(height) + '|' + fixed(weight);
+      copied.set(p,{row, key:adds ? null : own, dot:adds ? own : null});
+    }
     return result;
   }
   return Object.freeze({project,clean,tempoMeasurements,hasLegacy:payload => !clean(payload),clinical,review,pending,resolve});
@@ -14370,13 +14437,24 @@ async function MeasurementTimeline(points, head, session) {
   const groups = MeasurementGroups(head.payload, head.snapshotId);
   const contentDigest = await GrowthDigest(head.payload);
   CareTplAssertNetworkSession(session);
-  const therapy = MeasurementUseBasic() ? [] : v.VildaGrowthHistory.tempoMeasurements(head.payload).filter(p => p.ghId);
+  const copied = new Map();
+  const observations = MeasurementUseBasic() ? [] : v.VildaGrowthHistory.tempoMeasurements(head.payload, copied);
+  const treated = !MeasurementUseBasic() && Array.isArray(head.payload.ghTherapyPoints) && head.payload.ghTherapyPoints.length > 0;
+  const shared = groups.filter(({copies}) => {
+    const lists = copies.map(copy => copy.list).filter(list => list !== head.payload.intake?.history);
+    return new Set(lists).size < lists.length;
+  });
+  const represented = new Set([...copied.values()].filter(({row}) => !shared.some(group => group.uid === row.uid))
+    .map(copy => copy.key));
+  const therapy = observations.filter(p => p.ghId);
   const rows = [];
   for (const point of points) {
     const matches = groups.filter(group => group.key === point.rowKey);
     const linked = therapy.filter(p => Me(p) === point.rowKey);
-    for (const gh of linked) rows.push({...point,...gh});
-    if (!matches.length) { if (!linked.length) rows.push(point); continue; }
+    // P-TEMPO-GH-KOPIA: a treatment record without its own bone age must not show another one's.
+    for (const gh of linked) rows.push({...point,boneAgeYears:null,...gh});
+    // P-TEMPO-GH-KOPIA: the manual row already shows a treatment point it represents.
+    if (!matches.length) { if (!linked.length && !represented.has(point.rowKey)) rows.push(point); continue; }
     for (const group of matches) {
       const rowRef = Object.freeze({patientId: point.patientId, snapshotId: head.snapshotId,
         visitId: head.payload.visit?.visitId, revision: mt(head), contentDigest,
@@ -14386,7 +14464,17 @@ async function MeasurementTimeline(points, head, session) {
       const source = group.copies[0]?.row || head.payload.user;
       const event = {...point, height: source.height ?? null, weight: source.weight ?? null,
         uid: group.uid, dateISO: group.day || null, rowRef};
-      if (matches.length > 1) {
+      // The bone age of this measurement, as in the patient record: the row's own
+      // value, then the one its treatment point carries. A chart point may merge
+      // several measurements, so it answers only for an unlisted single row. Without
+      // treatment records, or with several rows of one list under one UID, as before.
+      if (treated && !shared.includes(group)) {
+        const own = group.copies.find(({row}) => Number.isFinite(row.boneAgeYears) && row.boneAgeYears > 0 && row.boneAgeYears <= 20);
+        const same = observations.filter(p => !p.ghId && (group.uid ? p.uid === group.uid
+          : !p.uid && Me(p) === group.key && MeasurementDay(p.dateISO) === group.day));
+        event.boneAgeYears = own ? own.row.boneAgeYears : same.length === 1 ? same[0].boneAgeYears ?? null
+          : (group.uid || !same.length) && matches.length === 1 ? point.boneAgeYears ?? null : null;
+      } else if (matches.length > 1) {
         const boneAge = group.copies.find(copy => Number.isFinite(copy.row.boneAgeYears) && copy.row.boneAgeYears > 0);
         event.boneAgeYears = boneAge?.row.boneAgeYears ?? null;
       }
@@ -17707,8 +17795,11 @@ async function completeWaitlistBooking(request) {
 async function Qo(t){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard();if(!T())throw new Error("Zaloguj si\u0119, by usun\u0105\u0107 list\u0119.");const e=Rt(t),o=await Ai("wllists"),x=o.map[e];if(!x||x.deleted===!0)return PatientClinicalWriteValue(PatientClinicalOperationAccount,Ah(o.map));let El="";const s=await Ai("wlsched"),y=s.map[e];if(y&&y.deleted!==!0){const c=typeof y.reservationNoteId=="string"&&y.reservationNoteId?y.reservationNoteId:null;if(c)try{await $o(c)}catch(Em){PatientClinicalRethrow(Em);throw new Error("nie uda\u0142o si\u0119 usun\u0105\u0107 rezerwacji z kalendarza ("+(Em&&Em.message?Em.message:Em)+"). Lista i jej termin pozostaj\u0105 bez zmian \u2014 spr\xF3buj ponownie.")}s.map[e]={deleted:!0,updatedAtISO:WaitlistTimestamp(y.updatedAtISO)};try{await Aj("wlsched",{[e]:s.map[e]})}catch(Em){PatientClinicalRethrow(Em);throw new Error((c?"rezerwacj\u0119 usuni\u0119to, ale ":"")+"nie uda\u0142o si\u0119 usun\u0105\u0107 terminu listy ("+(Em&&Em.message?Em.message:Em)+"). Lista pozostaje \u2014 kliknij \u201EUsu\u0144 list\u0119\u201D ponownie.")}El=c?"Termin listy i rezerwacja zosta\u0142y ju\u017C usuni\u0119te.":"Termin listy zosta\u0142 ju\u017C usuni\u0119ty."}const Ep=await Ai("wllists"),n=Ep.map,a=WaitlistTimestamp(x.updatedAtISO,n[e]&&n[e].updatedAtISO,y&&y.updatedAtISO);n[e]={deleted:!0,updatedAtISO:a,label:typeof x.label=="string"?x.label:""};typeof x.permanent==="boolean"&&(n[e].permanent=x.permanent);try{return PatientClinicalWriteValue(PatientClinicalOperationAccount,Ah(await Aj("wllists",{[e]:n[e]})))}catch(Em){PatientClinicalRethrow(Em);throw new Error("nie uda\u0142o si\u0119 zapisa\u0107 usuni\u0119cia listy ("+(Em&&Em.message?Em.message:Em)+"). "+(El||"Nic innego nie zosta\u0142o zmienione.")+" Kliknij \u201EUsu\u0144 list\u0119\u201D ponownie.")}}async function Xo(){if(!T())throw new Error("Zaloguj si\u0119, by zobaczy\u0107 list\u0119 oczekuj\u0105cych.");const e=(await ht()).filter(function(o){return o&&o.category==="procedura"&&!o.dueDateISO&&!o.completedAtISO});if(!e.length)return[];const n=new Map,r=[];for(let o=0;o<e.length;o+=1){const a=e[o];if(a.patientId===se)continue;if(a.patientId===jt){r.push(Object.assign({},a,{patientName:a.externalName||"(bez nazwiska)",isExternal:!0}));continue}if(!n.has(a.patientId)){let i=null;try{const c=await ct(a.patientId);c&&c.header&&typeof c.header.name=="string"&&(i=c.header.name)}catch{i=null}n.set(a.patientId,i)}const s=n.get(a.patientId);s!=null&&r.push(Object.assign({},a,{patientName:s}))}return r.sort(function(o,a){const s=o.waitlistPriority==="urgent"?0:1,i=a.waitlistPriority==="urgent"?0:1;if(s!==i)return s-i;const c=o.createdAtISO||"",l=a.createdAtISO||"";return c<l?-1:c>l?1:0}),r}function Bn(t){if(!t||!t.payload||typeof t.payload!="object")return[];var e=t.payload,n=e.user&&typeof e.user.sex=="string"&&e.user.sex?e.user.sex:null,r=[];e.advanced&&e.advanced.data&&Array.isArray(e.advanced.data.measurements)&&r.push({rows:e.advanced.data.measurements,gh:!1});Array.isArray(e.ghTherapyPoints)&&r.push({rows:e.ghTherapyPoints,gh:!0});MeasurementUseBasic()&&e.growthBasic&&e.growthBasic.data&&Array.isArray(e.growthBasic.data.measurements)&&r.push({rows:e.growthBasic.data.measurements,gh:!1});for(var a=[],s=new Map,o=0;o<r.length;o+=1)for(var i=r[o].rows,c=r[o].gh,l=0;l<i.length;l+=1){var y=i[l];if(!(!y||typeof y!="object")){var d=typeof y.ageYears=="number"&&isFinite(y.ageYears),p=typeof y.ageMonths=="number"&&isFinite(y.ageMonths),w=null;if(c?(d||p)&&(w=Bag(d?y.ageYears:null,p?y.ageMonths:null)):p?w=Math.round(y.ageMonths):d&&(w=Math.round(y.ageYears*12)),!(w==null||w<0)){var h=typeof y.height=="number"&&isFinite(y.height)&&y.height>0?y.height:null,O=typeof y.weight=="number"&&isFinite(y.weight)&&y.weight>0?y.weight:null;if(!(h==null&&O==null)){var u=c?y.boneAge:y.boneAgeYears,f=typeof u=="number"&&isFinite(u)&&u>0?u:null,m=w+"|"+(h!=null?h.toFixed(2):"_")+"|"+(O!=null?O.toFixed(2):"_"),g=s.get(m);if(g)f!=null&&g.boneAgeYears==null&&(g.boneAgeYears=f);else{g={ageMonths:w,ageYears:w/12,height:h,weight:O,sex:n},f!=null&&(g.boneAgeYears=f),typeof y.uid=="string"&&y.uid&&(g.uid=y.uid),typeof y.dateISO=="string"&&y.dateISO&&(g.dateISO=y.dateISO),s.set(m,g),a.push(g)}}}}}return a.sort(function(P,F){return P.ageMonths-F.ageMonths}),a}async function qo(t){const measurementSession=CareTplCaptureNetworkSession(),measurementMode=MeasurementMode();if(!T())throw new Error("Zaloguj si\u0119, by pobra\u0107 histori\u0119 pacjenta.");if(typeof t!="string"||!t.length)throw new Error("listPatientTimelineEvents: brak patientId.");const e=[];var Qrm=[],Qold=new Set;let n=null;try{n=await ct(t)}catch{n=null}if(measurementMode!==MeasurementMode())throw VisitChanged();if(n&&Array.isArray(n.snapshots)){for(var r=n.snapshots.slice().sort(function(D,k){var q=D&&D.savedAtISO||"",pt=k&&k.savedAtISO||"";return q>pt?-1:q<pt?1:0}),o=new Map,a=new Map,s=r[0]||null,i=s&&s.savedAtISO||null,c=Bn(r[0]),l=0;l<c.length;l+=1){var y=c[l],d=y.ageMonths+"|"+(y.height!=null?y.height.toFixed(2):"_")+"|"+(y.weight!=null?y.weight.toFixed(2):"_");o.has(d)||(y._snapshotId=s&&s.snapshotId||null,o.set(d,y)),i&&a.set(d,i)}for(var p=1;p<r.length;p+=1){var w=r[p],h=w&&w.savedAtISO||null;if(h)for(var O=Bn(w),u=0;u<O.length;u+=1){var f=O[u],m=f.ageMonths+"|"+(f.height!=null?f.height.toFixed(2):"_")+"|"+(f.weight!=null?f.weight.toFixed(2):"_");typeof f.ageMonths=="number"&&isFinite(f.ageMonths)&&Qold.add(f.ageMonths);if(o.has(m)){var E=a.get(m);(!E||h<E)&&a.set(m,h)}}}if(r.length>0){let D=function(k){return A&&A.user&&typeof A.user[k]=="number"&&isFinite(A.user[k])?A.user[k]:MeasurementUseBasic()&&A&&typeof A[k]=="number"&&isFinite(A[k])?A[k]:null};var _=r[0],A=_&&_.payload||{},N=D("height"),C=D("weight"),Q=D("age"),J=D("ageMonths"),$=Bag(Q,J);if($!=null&&$>=0&&(N!=null||C!=null)){var tt=A.user&&A.user.sex||A.sex||null,wt=N!=null&&N>0?N:null,Et=C!=null&&C>0?C:null,Nt=$+"|"+(wt!=null?wt.toFixed(2):"_")+"|"+(Et!=null?Et.toFixed(2):"_");if(!o.has(Nt)){var Tt={ageMonths:$,ageYears:$/12,height:wt,weight:Et,sex:tt};A.user&&typeof A.user.measuredAtISO=="string"&&A.user.measuredAtISO&&(Tt.dateISO=A.user.measuredAtISO),Tt._snapshotId=_&&_.snapshotId||null,o.set(Nt,Tt),_&&_.savedAtISO&&a.set(Nt,_.savedAtISO)}}}/* P-NOTATKI-2 (G8): „Pomiar usuniety" tylko wtedy, gdy pomiar dla tego wieku BYL w starszej
    migawce. Inaczej Historia strasza utrata danych przy notatce, dla ktorej pomiaru nigdy nie zapisano. */
 try{var Qcur=new Set;o.forEach(function(D){typeof D.ageMonths=="number"&&isFinite(D.ageMonths)&&Qcur.add(D.ageMonths)}),Qold.forEach(function(D){Qcur.has(D)||Qrm.push(D)})}catch{}
-for(var St=Array.from(o.values()).sort(function(D,k){return D.ageMonths-k.ageMonths}),dt=0;dt<St.length;dt+=1){var P=St[dt],F=null,Fg=null,Fk=!1;/* Intervals are assigned by MeasurementTimelineVelocity after expanding the chart dots. */var K=null;P.height!=null&&P.weight!=null&&P.height>0&&(K=Math.round(P.weight/Math.pow(P.height/100,2)*10)/10);var H=null,R=P.ageMonths+"|"+(P.height!=null?P.height.toFixed(2):"_")+"|"+(P.weight!=null?P.weight.toFixed(2):"_");a.has(R)?H=a.get(R):r.length>0&&r[0]&&(H=r[0].savedAtISO||null),e.push({type:"measurement",patientId:t,ageMonths:P.ageMonths,ageYears:P.ageYears,height:P.height,weight:P.weight,bmi:K,sex:P.sex,growthVelocity:F,growthVelocityGapM:Fg,growthVelocityKrotki:Fk,boneAgeYears:typeof P.boneAgeYears=="number"?P.boneAgeYears:null,snapshotId:typeof P._snapshotId=="string"&&P._snapshotId?P._snapshotId:null,savedAtISO:H,dateISO:typeof P.dateISO=="string"&&P.dateISO?P.dateISO:null,uid:typeof P.uid=="string"&&P.uid?P.uid:null,rowKey:R})}}let x=[];try{x=(await Fn(t)).filter(function(note){return!CareMvpHelper(note)})}catch{x=[]}for(let D=0;D<x.length;D+=1){const k=x[D];if(!(k&&k.ghPointId)&&!(k&&k.obesityPointId)){if(k&&k.dueDateISO&&(k.completedAtISO||k.noShowAtISO)){var Y=!!(k.medication&&(k.medication.action||k.medication.doseNum!=null||k.medication.doseUnit||k.medication.name||k.medication.dose)),nt=!!(k.labResult&&(k.labResult.test||k.labResult.value)),U=typeof k.linkedAgeMonths=="number"&&k.linkedAgeMonths>=0;if(!Y&&!nt&&!U)continue}e.push({type:"note",dateISO:(k.clinicalDateISO?k.clinicalDateISO+"T00:00:00.000Z":null)||k.createdAtISO||k.updatedAtISO||new Date().toISOString(),patientId:t,noteId:k.id,category:k.category,title:k.title,body:k.body,dueDateISO:k.dueDateISO,completedAtISO:k.completedAtISO,updatedAtISO:k.updatedAtISO,linkedAgeMonths:typeof k.linkedAgeMonths=="number"&&k.linkedAgeMonths>=0?k.linkedAgeMonths:null,clinicalDateISO:k.clinicalDateISO||null,medication:k.medication||null,labResult:k.labResult||null})}}try{var S=s&&s.payload&&Array.isArray(s.payload.ghTherapyPoints)?s.payload.ghTherapyPoints:[];for(let D=0;D<S.length;D+=1){const k=S[D];if(!k||k.type!=="start"&&k.type!=="continue"&&k.type!=="end"||typeof k.dose!="number"||!isFinite(k.dose))continue;const q=Math.round((k.ageYears||0)*12+(k.ageMonths||0));if(!(q>0))continue;const pt=k.type==="start"?"start":k.type==="end"?"stop":"change",ue=k.doseUnit||"mg/kg/d",Xt=typeof k.doseAbs=="number"&&isFinite(k.doseAbs)?k.doseAbs:typeof k.weight=="number"&&isFinite(k.weight)&&k.weight>0?k.dose*k.weight:null,zt=[];k.drug&&zt.push("Preparat: "+String(k.drug)+"."),k.program&&zt.push("Program: "+String(k.program)+"."),zt.push("Dawka: "+k.dose.toFixed(3).replace(".",",")+" "+ue+(Xt!=null?" ("+Xt.toFixed(2).replace(".",",")+" mg/d)":"")+"."),e.push({type:"note",dateISO:null,patientId:t,noteId:null,ghPointId:k.id!=null?String(k.id):null,category:"treatment",title:/* P-GH-INCRELEX-TYTUL (2026-10-05): wpis z punktu Increlex (program IGF-1) - tytul wlasciwy dla IGF-1; GH bez zmian. Rejestr: docs/clinical/ALGORITHMS.md, P-GH-INCRELEX-TYTUL. */(/^Increlex/.test(String(k.drug||""))||k.program==="IGF-1"?"Leczenie IGF-1 (mekasermina)":"Leczenie rhGH"),body:zt.join(`
-`),linkedAgeMonths:q,clinicalDateISO:null,medication:{action:pt,doseNum:k.dose,doseUnit:ue},labResult:null,_ghFromPoint:!0})}}catch{}try{var g=s&&s.payload&&Array.isArray(s.payload.obesityTherapyPoints)?s.payload.obesityTherapyPoints:[],M=function(D,k){var q=(String(D||"")+" "+String(k||"")).toLowerCase();return/liragluty|saxenda/.test(q)?"1\xD7/dob\u0119":/semagluty|wegovy|tirzepaty|mounjaro/.test(q)?"1\xD7/tydz.":""},rt=function(D){if(D==null)return null;var k=String(D).replace(",",".").match(/-?\d+(?:\.\d+)?/);if(!k)return null;var q=parseFloat(k[0]);return isFinite(q)&&q>0?q:null},et=function(D){var k=String(D??"").trim();return k==="\u2013 wybierz \u2013"?"":k.split(" \u2013 ")[0].split(" - ")[0].trim()||k};for(let D=0;D<g.length;D+=1){const k=g[D];if(!k||k.type!=="start"&&k.type!=="continue"&&k.type!=="end")continue;const q=rt(k.dose);if(q==null)continue;const pt=Math.round((k.ageYears||0)*12+(k.ageMonths||0));if(!(pt>0))continue;const ue=k.type==="start"?"start":k.type==="end"?"stop":"change",Xt=et(k.drug),zt=M(k.drug,k.substance),oa=(+q.toFixed(2)).toString().replace(".",",")+" mg",ze=[];Xt&&ze.push("Lek: "+Xt+"."),ze.push("Dawka: "+oa+"."),e.push({type:"note",dateISO:null,patientId:t,noteId:null,obesityPointId:k.id!=null?String(k.id):null,category:"treatment",title:"Leczenie oty\u0142o\u015Bci",body:ze.join(`
+for(var St=Array.from(o.values()).sort(function(D,k){return D.ageMonths-k.ageMonths}),dt=0;dt<St.length;dt+=1){var P=St[dt],F=null,Fg=null,Fk=!1;/* Intervals are assigned by MeasurementTimelineVelocity after expanding the chart dots. */var K=null;P.height!=null&&P.weight!=null&&P.height>0&&(K=Math.round(P.weight/Math.pow(P.height/100,2)*10)/10);var H=null,R=P.ageMonths+"|"+(P.height!=null?P.height.toFixed(2):"_")+"|"+(P.weight!=null?P.weight.toFixed(2):"_");a.has(R)?H=a.get(R):r.length>0&&r[0]&&(H=r[0].savedAtISO||null),e.push({type:"measurement",patientId:t,ageMonths:P.ageMonths,ageYears:P.ageYears,height:P.height,weight:P.weight,bmi:K,sex:P.sex,growthVelocity:F,growthVelocityGapM:Fg,growthVelocityKrotki:Fk,boneAgeYears:typeof P.boneAgeYears=="number"?P.boneAgeYears:null,snapshotId:typeof P._snapshotId=="string"&&P._snapshotId?P._snapshotId:null,savedAtISO:H,dateISO:typeof P.dateISO=="string"&&P.dateISO?P.dateISO:null,uid:typeof P.uid=="string"&&P.uid?P.uid:null,rowKey:R})}}let x=[];try{x=(await Fn(t)).filter(function(note){return!CareMvpHelper(note)})}catch{x=[]}for(let D=0;D<x.length;D+=1){const k=x[D];if(!(k&&k.ghPointId)&&!(k&&k.obesityPointId)){if(k&&k.dueDateISO&&(k.completedAtISO||k.noShowAtISO)){var Y=!!(k.medication&&(k.medication.action||k.medication.doseNum!=null||k.medication.doseUnit||k.medication.name||k.medication.dose)),nt=!!(k.labResult&&(k.labResult.test||k.labResult.value)),U=typeof k.linkedAgeMonths=="number"&&k.linkedAgeMonths>=0;if(!Y&&!nt&&!U)continue}e.push({type:"note",dateISO:(k.clinicalDateISO?k.clinicalDateISO+"T00:00:00.000Z":null)||k.createdAtISO||k.updatedAtISO||new Date().toISOString(),patientId:t,noteId:k.id,category:k.category,title:k.title,body:k.body,dueDateISO:k.dueDateISO,completedAtISO:k.completedAtISO,updatedAtISO:k.updatedAtISO,linkedAgeMonths:typeof k.linkedAgeMonths=="number"&&k.linkedAgeMonths>=0?k.linkedAgeMonths:null,clinicalDateISO:k.clinicalDateISO||null,medication:k.medication||null,labResult:k.labResult||null})}}try{var S=s&&s.payload&&Array.isArray(s.payload.ghTherapyPoints)?s.payload.ghTherapyPoints:[];
+// P-TEMPO-GH-KOPIA: the note of a treatment point stays with the row the point belongs to.
+const GhCopied=new Map;MeasurementUseBasic()||v.VildaGrowthHistory.tempoMeasurements(s?.payload,GhCopied);
+for(let D=0;D<S.length;D+=1){const k=S[D],GhRow=GhCopied.get(k)?.row.ageMonths;if(!k||k.type!=="start"&&k.type!=="continue"&&k.type!=="end"||typeof k.dose!="number"||!isFinite(k.dose))continue;const q=Math.round((k.ageYears||0)*12+(k.ageMonths||0));if(!(q>0))continue;const pt=k.type==="start"?"start":k.type==="end"?"stop":"change",ue=k.doseUnit||"mg/kg/d",Xt=typeof k.doseAbs=="number"&&isFinite(k.doseAbs)?k.doseAbs:typeof k.weight=="number"&&isFinite(k.weight)&&k.weight>0?k.dose*k.weight:null,zt=[];k.drug&&zt.push("Preparat: "+String(k.drug)+"."),k.program&&zt.push("Program: "+String(k.program)+"."),zt.push("Dawka: "+k.dose.toFixed(3).replace(".",",")+" "+ue+(Xt!=null?" ("+Xt.toFixed(2).replace(".",",")+" mg/d)":"")+"."),e.push({type:"note",dateISO:null,patientId:t,noteId:null,ghPointId:k.id!=null?String(k.id):null,category:"treatment",title:/* P-GH-INCRELEX-TYTUL (2026-10-05): wpis z punktu Increlex (program IGF-1) - tytul wlasciwy dla IGF-1; GH bez zmian. Rejestr: docs/clinical/ALGORITHMS.md, P-GH-INCRELEX-TYTUL. */(/^Increlex/.test(String(k.drug||""))||k.program==="IGF-1"?"Leczenie IGF-1 (mekasermina)":"Leczenie rhGH"),body:zt.join(`
+`),linkedAgeMonths:GhRow??q,clinicalDateISO:null,medication:{action:pt,doseNum:k.dose,doseUnit:ue},labResult:null,_ghFromPoint:!0,...(GhRow!=null&&GhRow!==q?{_ghPointAgeMonths:q}:{})})}}catch{}try{var g=s&&s.payload&&Array.isArray(s.payload.obesityTherapyPoints)?s.payload.obesityTherapyPoints:[],M=function(D,k){var q=(String(D||"")+" "+String(k||"")).toLowerCase();return/liragluty|saxenda/.test(q)?"1\xD7/dob\u0119":/semagluty|wegovy|tirzepaty|mounjaro/.test(q)?"1\xD7/tydz.":""},rt=function(D){if(D==null)return null;var k=String(D).replace(",",".").match(/-?\d+(?:\.\d+)?/);if(!k)return null;var q=parseFloat(k[0]);return isFinite(q)&&q>0?q:null},et=function(D){var k=String(D??"").trim();return k==="\u2013 wybierz \u2013"?"":k.split(" \u2013 ")[0].split(" - ")[0].trim()||k};for(let D=0;D<g.length;D+=1){const k=g[D];if(!k||k.type!=="start"&&k.type!=="continue"&&k.type!=="end")continue;const q=rt(k.dose);if(q==null)continue;const pt=Math.round((k.ageYears||0)*12+(k.ageMonths||0));if(!(pt>0))continue;const ue=k.type==="start"?"start":k.type==="end"?"stop":"change",Xt=et(k.drug),zt=M(k.drug,k.substance),oa=(+q.toFixed(2)).toString().replace(".",",")+" mg",ze=[];Xt&&ze.push("Lek: "+Xt+"."),ze.push("Dawka: "+oa+"."),e.push({type:"note",dateISO:null,patientId:t,noteId:null,obesityPointId:k.id!=null?String(k.id):null,category:"treatment",title:"Leczenie oty\u0142o\u015Bci",body:ze.join(`
 `),linkedAgeMonths:pt,clinicalDateISO:null,medication:{action:ue,doseNum:q,doseUnit:"mg",freq:zt},labResult:null,_obFromPoint:!0})}}catch{}/* Observations also need the original measurements. */for(var Qt=[],Lt=[],Mt=0;Mt<e.length;Mt+=1)e[Mt].type==="measurement"?Qt.push(e[Mt]):Lt.push(e[Mt]);Qt.sort(function(D,k){return k.ageMonths-D.ageMonths}),Lt.sort(function(D,k){var q=D.dateISO||"",pt=k.dateISO||"";return q>pt?-1:q<pt?1:0});
 const rows = await MeasurementTimeline(Qt, s, measurementSession);
 const measurements = MeasurementTimelineVelocity(rows, Qt, s?.payload);
@@ -17717,7 +17808,7 @@ const Qout = Lt.concat(rows);
 CareTplAssertNetworkSession(measurementSession);
 if (measurementMode !== MeasurementMode()) throw VisitChanged();
 const reviewRequired = MeasurementIncomplete(s?.payload);
-Object.defineProperty(Qout, "clinicalMeasurements", {value: reviewRequired ? [] : Qt, enumerable: false});
+Object.defineProperty(Qout, "clinicalMeasurements", {value: reviewRequired ? [] : MeasurementChartDots(Qt, rows, s?.payload), enumerable: false});
 if (reviewRequired) Object.defineProperty(Qout, "growthHistoryReviewRequired", {value:true, enumerable:false});
 try{Object.defineProperty(Qout,"removedMeasurementAgeMonths",{value:Qrm,enumerable:!1,configurable:!0})}catch{}return Qout}// ZALECANY odstep miedzy pomiarami, zalezny od wieku, W KTORYM PRZERWA SIE ZACZELA:
 // do 2 lat 3 miesiace, od 2 do 5 lat 6 miesiecy, powyzej 5 lat 12 miesiecy.
@@ -17732,6 +17823,21 @@ function Bd0(t){return typeof t!="number"||!isFinite(t)?12:t<24?3:t<=60?6:12}
 function Bd1(t){return(Math.round(t*10)/10).toFixed(1).replace(".",",")}
 // The chart intentionally keeps one dot per coordinate. Calculate the interval
 // separately for each actual observation, after resolving copies and identities.
+// P-TEMPO-GH-KOPIA: the chart and the trajectory of the record. A treatment point with
+// a height or weight its row lacks keeps its own entry in Historia. Its dot is still the
+// measurement of the row, so the rest comes from the row, also after it was corrected.
+function MeasurementChartDots(dots, rows, payload) {
+  const copied = new Map();
+  if (!MeasurementUseBasic()) v.VildaGrowthHistory.tempoMeasurements(payload, copied);
+  return dots.filter(dot => rows.some(row => row.rowKey === dot.rowKey)).map(dot => {
+    const own = new Set(rows.includes(dot) ? [...copied.values()].filter(copy => copy.dot === dot.rowKey).map(copy => copy.row) : []);
+    if (own.size !== 1) return dot;
+    const {ageMonths, height = null, weight = null} = [...own][0];
+    const chart = {...dot, ageMonths, ageYears: ageMonths / 12, height: height ?? dot.height, weight: weight ?? dot.weight};
+    chart.bmi = chart.height && chart.weight ? Math.round(chart.weight / Math.pow(chart.height / 100, 2) * 10) / 10 : null;
+    return chart;
+  }).sort((a,b) => b.ageMonths - a.ageMonths);
+}
 function MeasurementTimelineVelocity(rows, dots, payload) {
   const Tm = v.VildaTempoWzrastania;
   if (MeasurementIncomplete(payload)) return [];
@@ -17757,8 +17863,18 @@ function MeasurementTimelineVelocity(rows, dots, payload) {
     row.growthVelocityInterval = interval;
   }
   // Old chart consumers may read the interval only for a unique coordinate.
+  // P-TEMPO-GH-KOPIA: one dot can stand for several measurements. The bone age of a
+  // manual row, its own or its treatment point's, goes first; the latest day when rows
+  // differ. Treatment records alone answer only when they agree. A patient without
+  // treatment records keeps the dot as it was.
+  const treated = !MeasurementUseBasic() && Array.isArray(payload?.ghTherapyPoints) && payload.ghTherapyPoints.length > 0;
   for (const dot of dots) {
     const matches = rows.filter(row => row.rowKey === dot.rowKey);
+    if (treated && matches.length) {
+      const known = matches.filter(row => row.boneAgeYears > 0);
+      const own = known.filter(row => row.rowRef).sort((a,b) => (b.dateISO || '').localeCompare(a.dateISO || ''))[0];
+      dot.boneAgeYears = own ? own.boneAgeYears : new Set(known.map(row => row.boneAgeYears)).size === 1 ? known[0].boneAgeYears : null;
+    }
     if (matches.length > 1) {
       dot.uid = null;
       if (matches.some(row => row.dateISO !== dot.dateISO)) dot.dateISO = null;

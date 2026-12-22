@@ -162,14 +162,22 @@ Wpisu się nie kasuje. Po usunięciu rozbieżności zmienia się jego status.
 - **Stan.** U wczytanego, zapisanego pacjenta monitor otyłości w DocPro zapisuje dodanie, poprawkę
   i usunięcie punktu od razu w dzienniku (R-11), przed zapisem wizyty („Zapisz zmiany”, bez dostępu do
   Gabinetu „Zapisz dane”). Lista punktów w zapisie wizyty zmienia się dopiero z zapisem wizyty, a listy
-  pacjentów czytają tę listę — do zapisu wizyty mogą więc nie zgadzać się z dziennikiem. Wyjątki od zapisu
-  w dzienniku: gdy dziennik nie jest jeszcze wczytany albo jego odczyt się nie udał, zmiana zostaje tylko na
-  liście formularza, bez komunikatu; przy błędzie zapisu monitor pokazuje komunikat, a zmiana zostaje tylko
-  w formularzu; przy dwóch wersjach wpisu monitor pokazuje komunikat i od razu ponownie czyta dziennik, więc
-  zmiana znika z formularza. Według analizy kodu trzy drogi zmieniają listę punktów bez wpisu w dzienniku:
-  zmiana rodzaju punktu z banera „Zapis wymaga uporządkowania.”, „Ustaw” leku z notatek oraz funkcja
-  `obesityTherapyMonitorSetPoints` (wczytuje listę do formularza przy wczytaniu pacjenta; sama nie jest
-  działaniem lekarza). „✕” usuwa punkt po potwierdzeniu, bez przyczyny.
+  pacjentów czytają tę listę — do zapisu wizyty mogą więc nie zgadzać się z dziennikiem. Od 2026-12-22
+  (P-OTYLOSC-PORZADEK) zmiana nie przepada już bez słowa. Zmiana wpisana, zanim monitor przeczyta dziennik,
+  czeka i zapisuje się po odczycie (dotąd ginęła, a u pacjenta otwartego w nowej powłoce dziennik bywał
+  nieprzeczytany aż do zapisu wizyty). Gdy odczyt albo zapis się nie uda, monitor to mówi, a zmiana zostaje na
+  liście formularza, wchodzi do zapisu wizyty i jest zapisywana w dzienniku ponownie: co 20 s, przy następnej
+  zmianie i po zapisie wizyty. Komunikat prosi, żeby do udanego zapisu nie zamykać strony i nie otwierać innego
+  pacjenta ani innej wizyty: zmiana czeka tylko w otwartej stronie, a zapis wizyty chroni wyłącznie nowy punkt —
+  „✕” i poprawka wpisu, który jest już w dzienniku, przepadłyby mimo niego. Do innego pacjenta zmiana nie trafia.
+  Gdy lista na ekranie była starsza niż dziennik (powtórzony wiersz, treść zmieniona w innym miejscu),
+  nic się nie zapisuje: monitor podaje powód i pokazuje aktualną listę. Tak samo przy dwóch wersjach wpisu,
+  a przy wpisie dziennika także bez daty: monitor podaje powód i pokazuje wpis bez zmiany. Z trzech dróg, które
+  zmieniały listę punktów bez wpisu w dzienniku, została jedna: „Ustaw” leku z notatek. Zmiana rodzaju punktu
+  z banera „Zapis wymaga uporządkowania.” zapisuje się od 2026-12-22 w dzienniku, a lista
+  z `obesityTherapyMonitorSetPoints` (wczytanie pacjenta albo pliku; sama nie jest działaniem lekarza) jest
+  listą, do której dziennik dokłada swoje wpisy (M7).
+  „✕” usuwa punkt po potwierdzeniu, bez przyczyny.
   W powłoce aplikacji w „Tylko odczyt” działania monitora blokuje strażnik `vilda_docpro_visit_guard.js` —
   tylko przy włączonym nowym Gabinecie i wczytanym pacjencie. Samodzielny `docpro.html` tej bramki nie ma.
   Nie sprawdzono w przeglądarce.
@@ -200,7 +208,18 @@ Wpisu się nie kasuje. Po usunięciu rozbieżności zmienia się jego status.
   wraca do poprzedniej treści, wraca jako nieusunięty albo znika z dziennika (U5 w
   `docs/OTYLOSC_DO_KARTY_PLAN.md`). W sejfie zostaje tylko znacznik usunięcia notatki, kasowany po 365 dniach.
   Zmierzone na kodzie dziennika poza przeglądarką, na fikcyjnych danych; drogi w starszej wersji aplikacji
-  nie sprawdzono w przeglądarce.
-- **Status.** Do wdrożenia. Decyzja właściciela z 2026-12-16 (DO14 e w `docs/OTYLOSC_DO_KARTY_PLAN.md`; instrukcja § 2
-  pkt 29): przy stanie „wersję usunięto” liczy się poprzednia zachowana wersja, a ocena wg ChPL jest wstrzymana. Wchodzi
-  w etapie 1 planu; trwały zapis tego stanu przedstawi do akceptacji PR punktu 5 etapu 1.
+  nie sprawdzono w przeglądarce. W aktualnej aplikacji żaden ekran nie usuwa pojedynczej wersji wpisu, a
+  aktualny sejf odrzuca synchronizację ze starszych aplikacji, które to potrafią (221 i 276; sprawdzone
+  2026-12-22 na kodzie sejfu i w Karcie, na fikcyjnych danych). Wersje mogą zniknąć przy „Usuń pacjenta”,
+  gdy karta przeżyła na drugim urządzeniu, albo po scaleniu potwierdzonego pliku kopii ze starszej aplikacji,
+  w której usunięto notatkę wpisu; podgląd scalania mówi wtedy o usuniętej notatce, nie o wpisie leczenia.
+- **Status.** Wdrożone w części 2026-12-22 (P-OTYLOSC-PORZADEK; decyzja DO14 e z 2026-12-16, instrukcja § 2 pkt 29
+  i 39): gdy zapis wizyty zna wersję, której nie ma w dzienniku, liczy się poprzednia zachowana wersja, a ocena wg
+  ChPL jest wstrzymana ze zdaniem o przyczynie, na tych samych zasadach co przy dwóch wersjach wpisu. O brakującej
+  wersji mówi też dopisek przy samym wpisie, zawsze, także gdy oceny nie zmienia. Wstrzymanie i dopisek kończą
+  się, gdy brakująca wersja dotrze albo gdy lekarz sprawdzi wpis i go zapisze (sam zapis wizyty ich nie kończy);
+  notatka tej wersji niesie wtedy treść brakującej.
+  Aplikacja nie rozróżnia „usunięto” i „nie dotarło” i sama niczego trwale nie zapisuje. Zostaje rozbieżność: gdy po
+  poprawce nikt nie zapisał wizyty, zniknięcia wersji nie widać. Nie widać też braku notatki usunięcia: lista wizyty
+  nie zawiera usuniętych wpisów, więc usunięty pomiar wraca do oceny bez komunikatu, także gdy wizytę po usunięciu
+  zapisano.

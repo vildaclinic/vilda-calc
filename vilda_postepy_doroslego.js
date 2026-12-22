@@ -187,6 +187,8 @@
       /* P-POSTEPY-DZIENNIK: punkt z projekcji dziennika leczenia, którego wpis ma dwie wersje
          (poprawiony równolegle na dwóch urządzeniach albo w dwóch kartach). */
       konflikt: !!(p.dziennik && p.dziennik.konflikt),
+      /* P-OTYLOSC-PORZADEK (2026-12-22): zapis wizyty zna wersję tego wpisu, której nie ma na tym urządzeniu. */
+      brakuje: !!(p.dziennik && p.dziennik.brakuje),
     };
   }
 
@@ -600,8 +602,14 @@
       return p.typ === 'start' || p.typ === 'continue' || p.typ === 'end';
     });
     var niezgodnyZapis = !!(cyklB && Array.isArray(cyklB.niezgodnosci) && cyklB.niezgodnosci.length);
-    /* P-POSTEPY-DZIENNIK: wpis bieżącego cyklu z dwiema wersjami w dzienniku leczenia. */
-    var konfliktCyklu = punkty.filter(function (p) { return p.konflikt; });
+    /* P-POSTEPY-DZIENNIK: wpis bieżącego cyklu z dwiema wersjami w dzienniku leczenia; P-OTYLOSC-PORZADEK: wpis, którego
+       jednej wersji nie ma na tym urządzeniu (zna ją tylko zapis wizyty). Przy obu nie stawiamy punktu oceny wg ChPL.
+       Zdanie nie mówi „jak w Karcie pacjenta”: kto zaczął leczenie przed 18. rokiem życia, ma w Karcie okno z datą, więc
+       wpis sprzed okna jej tam nie wstrzymuje. Cykl bez Włączenia mógł powstać właśnie z takiego wpisu (nowsza wersja jest Zakończeniem), więc wtedy
+       liczy się też ostatni wpis poprzedniego cyklu. Wcześniejsze wpisy nie mają z tym nic wspólnego. */
+    var niepewne = cyklB && !cyklB.wlaczenie ? normSeria(podzial.wczesniejsze.slice(-1)).concat(punkty) : punkty;
+    var konfliktCyklu = niepewne.filter(function (p) { return p.konflikt; });
+    var brakujeCyklu = niepewne.filter(function (p) { return p.brakuje && !p.konflikt; });
     /* POMIAR WCZEŚNIEJSZEGO CYKLU NIGDY NIE JEST POSTĘPEM BIEŻĄCEGO (rata 4, poprawka po recenzji).
        Zwykle wystarcza ujemny tydzień, ale nie przy remisie: Zakończenie poprzedniego cyklu i
        Włączenie bieżącego bywają zapisane tego samego dnia (CY-8, poprawka dwukrokowa starego
@@ -823,7 +831,7 @@
         wynik.punktDecyzyjny.bezOsi = 'niezgodny-zapis-cyklu';
       }
       wynik.ostrzezenia.push('Zapis bieżącego cyklu leczenia wymaga uporządkowania w monitorze DocPro — punktu oceny wg ChPL nie postawiono (ocena wg ChPL tego cyklu jest wstrzymana, jak w Karcie pacjenta).');
-    } else if (konfliktCyklu.length) {
+    } else if (konfliktCyklu.length || brakujeCyklu.length) {
       /* KONFLIKT WERSJI WPISU (P-POSTEPY-DZIENNIK, decyzja właściciela z etapu 3: „werdykt wstrzymany,
          gdy w oknie oceny jest konflikt dwóch wersji”). U dorosłego ocena wg ChPL liczy się z masy i nie
          ma okna z datą, więc — jak w Karcie pacjenta — wstrzymuje ją każdy konflikt bieżącego cyklu.
@@ -833,12 +841,20 @@
         wynik.punktDecyzyjny.nominalna = false;
         wynik.punktDecyzyjny.bezOsi = 'konflikt-wersji-wpisu';
       }
-      var kDaty = konfliktCyklu.map(function (p) {
-        return p.dateISO ? p.dateISO.slice(8, 10) + '.' + p.dateISO.slice(5, 7) + '.' + p.dateISO.slice(0, 4) : 'bez daty';
-      });
-      wynik.ostrzezenia.push((kDaty.length === 1 ? 'Wpis z ' + kDaty[0] + ' ma' : 'Wpisy z ' + kDaty.join(', ') + ' mają')
+      var zDnia = function (lista, jeden, kilka) {
+        var daty = lista.map(function (p, i) {
+          if (!p.dateISO) return 'bez daty';
+          return (i && lista[i - 1].dateISO ? '' : 'z ') + p.dateISO.slice(8, 10) + '.' + p.dateISO.slice(5, 7) + '.' + p.dateISO.slice(0, 4);
+        });
+        return daty.length === 1 ? jeden + ' ' + daty[0] : kilka + ' ' + daty.slice(0, -1).join(', ') + ' i ' + daty[daty.length - 1];
+      };
+      if (konfliktCyklu.length) wynik.ostrzezenia.push(zDnia(konfliktCyklu, 'Wpis', 'Wpisy') + (konfliktCyklu.length === 1 ? ' ma' : ' mają')
         + ' dwie wersje (poprawione równolegle na dwóch urządzeniach albo w dwóch kartach) — punktu oceny wg ChPL nie postawiono; '
-        + 'wykres pokazuje najnowszą wersję. Wybierz prawidłową w zakładce „Leczenie”, „Wpisy leczenia” (ocena wg ChPL jest wstrzymana, jak w Karcie pacjenta).');
+        + 'wykres pokazuje najnowszą wersję. Wybierz prawidłową w zakładce „Leczenie”, „Wpisy leczenia”.');
+      if (brakujeCyklu.length) wynik.ostrzezenia.push('Na tym urządzeniu brakuje wersji ' + zDnia(brakujeCyklu, 'wpisu', 'wpisów')
+        + ' — punktu oceny wg ChPL nie postawiono; wykres pokazuje ' + (brakujeCyklu.length === 1
+          ? 'wersję, która na nim jest. Brakująca zwykle dociera z synchronizacją. Jeżeli się nie pojawi, otwórz ten wpis w zakładce „Leczenie”, „Wpisy leczenia”, sprawdź go i zapisz'
+          : 'wersje, które na nim są. Brakujące zwykle docierają z synchronizacją. Jeżeli się nie pojawią, otwórz te wpisy w zakładce „Leczenie”, „Wpisy leczenia”, sprawdź je i zapisz') + '.');
     } else if (wynik.punktDecyzyjny && wynik.punktDecyzyjny.jest
         && wynik.punktOdniesienia.zrodlo !== 'start-leczenia') {
       wynik.punktDecyzyjny.tydzienOdOdniesienia = null;

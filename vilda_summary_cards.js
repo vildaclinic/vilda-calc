@@ -91,8 +91,9 @@ if(!e)return;var i=null;try{i=a._vildaCurrentPatientId||null}catch{}if(i&&i!==e)
 liczy je kalkulator. Globalna `advancedGrowthData` bywa tuz po wczytaniu pacjenta jeszcze
 niewypelniona (zgloszenie wlasciciela: zdanie o SDS tempa pojawialo sie dopiero po
 odswiezeniu strony), a DOM jest gotowy wtedy, kiedy karta cokolwiek pokazuje. */
-/* P-SDS-2 (decyzja 4): SDS wzrostu zawsze „−1,23" (2 miejsca, znak, przecinek) — przez silnik. */function qFmtSds(z){const Ts=typeof window<"u"?window.VildaSdsWzrostu:null;if(Ts&&typeof Ts.fmtSds=="function")return Ts.fmtSds(z);if(typeof z!="number"||!isFinite(z))return"\u2014";const v=Math.round(z*100)/100,a=Math.abs(v).toFixed(2).replace(".",",");return v===0?a:(v<0?"\u2212":"+")+a}function qPomiaryZKarty(){const out=[];try{const rows=typeof document<"u"&&document.querySelectorAll?document.querySelectorAll("#advMeasurements .measure-row"):[];
-for(let i=0;i<rows.length;i+=1){const w=rows[i],pick=s=>{const el=w.querySelector(s);return el?parseFloat(String(el.value||"").replace(",",".")):NaN};
+/* P-SDS-2 (decyzja 4): SDS wzrostu zawsze „−1,23" (2 miejsca, znak, przecinek) — przez silnik. */function qFmtSds(z){const Ts=typeof window<"u"?window.VildaSdsWzrostu:null;if(Ts&&typeof Ts.fmtSds=="function")return Ts.fmtSds(z);if(typeof z!="number"||!isFinite(z))return"\u2014";const v=Math.round(z*100)/100,a=Math.abs(v).toFixed(2).replace(".",",");return v===0?a:(v<0?"\u2212":"+")+a}function qPomiaryZKarty(){const out=[];try{const rows=typeof document<"u"&&document.querySelectorAll?document.querySelectorAll("#advMeasurements .measure-row"):[],
+/* P-TEMPO-GH-KOPIA: kopia punktu GH to ten sam pomiar co jej wiersz historii. */readings=a?.VildaBoneAge?.therapyReadings?.(rows);
+for(let i=0;i<rows.length;i+=1){if(readings?.get(rows[i])?.copy)continue;const w=rows[i],pick=s=>{const el=w.querySelector(s);return el?parseFloat(String(el.value||"").replace(",",".")):NaN};
 const y=pick(".adv-age-years"),m=pick(".adv-age-months"),h=pick(".adv-height"),g=pick(".adv-weight");
 const am=(isFinite(y)?y:0)*12+(isFinite(m)?m:0);
 if(am>=0&&isFinite(h)&&(isFinite(y)||isFinite(m)))out.push({ageMonths:Math.round(am),ageYears:am/12,height:h,weight:isFinite(g)?g:null,
@@ -119,7 +120,7 @@ function qHvSdsInput(C){const cam=qWiekMies(C);
 // Pomiary z globalnej albo z wierszy karty to WYLACZNIE historia; dzisiejszy pomiar idzie
 // osobno (currentHeight/currentWeight), tak samo jak w karcie zaawansowanej i w Karcie
 // pacjenta. Doklejanie go do listy pomiarow bylo zrodlem rozjazdu SDS miedzy kartami.
-let pom=Array.isArray(C.measurements)&&C.measurements.length?C.measurements:null;
+let pom=Array.isArray(C.measurements)&&C.measurements.length?a?.VildaBoneAge?.measurementsForReading?.(C.measurements)||C.measurements:null;
 if(!pom){const zk=qPomiaryZKarty();zk.length&&(pom=zk)}
 return {sex:C.sex,cmPerYear:C.growthVelocity,tempo:C.tempo,
 currentDateISO:C.currentDateISO||a?.VildaDobAge?.measurementDayForVelocity?.(),
