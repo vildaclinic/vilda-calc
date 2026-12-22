@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.838';
+const SW_VERSION = '1.1.839';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -5488,6 +5488,7 @@ const OPTIONAL_ASSETS = [
   '/custom-fixes.js?v=94',
   '/custom-fixes.js?v=95',
   '/custom-fixes.js?v=96',
+  '/custom-fixes.js?v=97',
   '/reposition.js?v=7',
   '/vilda_klawiatura.js?v=1',
   '/vilda_klawiatura.js?v=2',
