@@ -6143,7 +6143,8 @@ W `vilda_data_import_export.js` funkcje `confirmedDraftSource` i
 `confirmedDraftFields` porównują zapis, jego ponowny odczyt, identyfikator
 wizyty i pola poprzedniej strony. DocPro porównuje też kopię uzupełnioną
 o pola, których nie ma w swoim formularzu. Jeśli zapis zawiera sekcję
-`clcr`, wymagana jest identyczna kopia w osobnej sesji Klirensu.
+`clcr` z wynikiem albo wyborem, wymagana jest identyczna kopia w osobnej
+sesji Klirensu.
 `keptRenalFieldsMatch` służy zarówno do porównania przy otwieraniu
 Klirensu, jak i do potwierdzenia jego zapisu po przejściu do DocPro.
 Porównanie nowego odczytu pól pomija wyłącznie czas utworzenia tej
@@ -6156,11 +6157,14 @@ wizyty nie wystarczą. Ochronę sprawdzają `gh-startup-restore.test.mjs`
 i `shell-session-writer-handoff.test.mjs`.
 
 Klirens może zapisać własny pusty formularz, zanim nastąpi porównanie ze szkicem
-ze Startu, także przed odtworzeniem wieku i pomiarów. Taka kopia nie wyklucza
-przejęcia wizyty, jeśli nie zawiera żadnego wyniku ani wyboru, a jej pola osoby
-i pomiarów są puste albo zgodne z widocznymi. Wynik badania (także zero), wybrany
-wzór, zachowana wartość albo dane innej osoby nadal je wykluczają. Warunek jest
-w `keptRenalSpecimenMatches`, a przypadki w `gh-startup-restore.test.mjs`.
+ze Startu, także przed odtworzeniem wieku i pomiarów. Przy następnym starcie strony
+odtwarza tę kopię i zachowuje obok pól ich wartości domyślne (`preservedInputs`),
+a po odświeżeniu Startu pusta sekcja `clcr` jest też w głównym szkicu. Puste
+formularze nie wykluczają przejęcia wizyty, jeśli żaden z nich nie zawiera wyniku
+ani wyboru, a ich pola osoby i pomiarów są puste albo zgodne z widocznymi. Wynik
+badania (także zero), wybrany wzór, zachowany wynik albo dane innej osoby nadal je
+wykluczają. Warunek jest w `keptRenalSpecimenMatches`, a przypadki
+w `gh-startup-restore.test.mjs` i `powloka-powrot-bez-animacji.spec.mjs`.
 
 Właściciela szkicu sprawdzamy także przed potwierdzeniem planu i przy konflikcie
 planów. Treść szkicu pozostaje wtedy niedostępna. Gdy zapis blokuje kilka przyczyn,

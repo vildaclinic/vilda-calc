@@ -39,13 +39,33 @@ async function otworzPowloke(page) {
     } catch (_) { /* brak storage — pomiń */ }
   });
   await page.goto('/app.html', { waitUntil: 'load' });
-  let start = await ramka(page, 'Start');
+  const start = await ramka(page, 'Start');
   await start.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
+  return odswiezStart(page);
+}
+
+async function odswiezStart(page) {
   await page.reload({ waitUntil: 'load' });
-  start = await ramka(page, 'Start');
+  const start = await ramka(page, 'Start');
   await start.waitForFunction(() => window.VildaVault.isUnlocked() && typeof window.update === 'function'
     && !document.documentElement.classList.contains('vilda-auth-locked'), null, { timeout: 30000 });
   await czekajNaSzkic(start);
+  return start;
+}
+
+// Pusty Klirens zapisuje własny formularz. Po odświeżeniu strony Start zaczyna z tą kopią, a Klirens odtwarza ją
+// przed porównaniem ze szkicem i zachowuje obok pól ich wartości domyślne.
+async function odswiezZPustymKlirensem(page) {
+  await page.locator('[aria-controls="chrome-sidebar-calculators"]').click();
+  await page.locator('a.sidebar-link[href="kalkulator-klirens.html"]').click();
+  await expect(page).toHaveURL(/#\/klirens$/);
+  await czekajNaSzkic(await ramka(page, 'Kalkulator klirensu'));
+  await page.locator('a.sidebar-link[href="index.html"]').click();
+  await expect(page).toHaveURL(/#\/start$/);
+  await czekajNaSzkic(await ramka(page, 'Start'));
+  const start = await odswiezStart(page);
+  expect(await start.evaluate(() => window.VildaPersistence.readClcrSession({ fieldsOnly: true }) !== null),
+    'własna kopia pustego Klirensu sprzed odświeżenia').toBe(true);
   return start;
 }
 
@@ -72,17 +92,20 @@ async function klirensWTlePrzedPlanem(page) {
         await przejscie;
         return przywroc.apply(this, args);
       };
-      const nazwa = () => JSON.parse(sessionStorage.getItem('sharedUserData')).name || null;
+      const nazwa = () => JSON.parse(sessionStorage.getItem('sharedUserData') || 'null')?.name || null;
       window.addEventListener('DOMContentLoaded', () => {
-        const przed = nazwa();
-        Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
-        document.dispatchEvent(new Event('visibilitychange'));
-        delete document.visibilityState;
-        window.__e2ePrzejscieWTlo = {
-          nieustalony: VildaGrowthMode.pending(), odblokowany: VildaVault.isUnlocked(),
-          kopia: VildaPersistence.readClcrSession({ fieldsOnly: true }) !== null, nazwa: [przed, nazwa()],
-        };
-        poPrzejsciu();
+        try {
+          const przed = nazwa();
+          Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+          document.dispatchEvent(new Event('visibilitychange'));
+          delete document.visibilityState;
+          window.__e2ePrzejscieWTlo = {
+            nieustalony: VildaGrowthMode.pending(), odblokowany: VildaVault.isUnlocked(),
+            kopia: VildaPersistence.readClcrSession({ fieldsOnly: true }) !== null, nazwa: [przed, nazwa()],
+          };
+        } finally {
+          poPrzejsciu();
+        }
       }, { once: true });
     }\n`;
     await route.fulfill({ response, body: wTle + await response.text() });
@@ -244,7 +267,7 @@ for (const { typ, age, weight, height, bmi, spozycie, przezLab } of [
   await expect(start.locator('#bmiResult .result-number')).toHaveText(bmi);
 });
 
-for (const { typ, age, height, weight, przezDocpro, przezLab, powrotPrzezDocpro, edycja, nazwisko, intake, wolnyProcesor, wTle } of [
+for (const { typ, age, height, weight, przezDocpro, przezLab, powrotPrzezDocpro, edycja, nazwisko, intake, wolnyProcesor, wTle, poOdswiezeniu } of [
   { typ: 'dziecko, odrębny PAL', age: 9, height: 135, weight: 40, intake: '1.8' },
   { typ: 'dorosły, edycja kreatyniny', age: 32, height: 180, weight: 72, edycja: true },
   { typ: 'dziecko po DocPro', age: 9, height: 135, weight: 40, przezDocpro: true },
@@ -258,6 +281,7 @@ for (const { typ, age, height, weight, przezDocpro, przezLab, powrotPrzezDocpro,
   { typ: 'procesor 4 razy wolniejszy, nazwisko i kreatynina', age: 32, height: 180, weight: 72, edycja: true, nazwisko: 'PróbaTestowa', wolnyProcesor: true },
   { typ: 'karta w tle przed ustaleniem planu, kreatynina', age: 32, height: 180, weight: 72, edycja: true, wTle: true },
   { typ: 'karta w tle przed ustaleniem planu, nazwisko i kreatynina', age: 32, height: 180, weight: 72, edycja: true, nazwisko: 'PróbaTestowa', wTle: true },
+  { typ: 'pusty Klirens przed odświeżeniem strony, kreatynina', age: 32, height: 180, weight: 72, edycja: true, poOdswiezeniu: true },
 ]) test(`Klirens zachowuje wizytę ze Startu bez aktywnej karty (${typ})`, async ({ page }) => {
   test.setTimeout(120_000);
   // Wczytany w tle panel ma osobną ścieżkę odtworzenia. Opóźniamy tylko
@@ -279,7 +303,8 @@ for (const { typ, age, height, weight, przezDocpro, przezLab, powrotPrzezDocpro,
     });
   }
   if (wTle) await klirensWTlePrzedPlanem(page);
-  const start = await otworzPowloke(page);
+  let start = await otworzPowloke(page);
+  if (poOdswiezeniu) start = await odswiezZPustymKlirensem(page);
   if (nazwisko) await start.locator('#lastName').fill(nazwisko);
   await start.locator('#sex').selectOption('M');
   const dane = { age, ...(height ? { ageMonths: 0, weight, height } : { weight }) };

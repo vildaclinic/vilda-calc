@@ -381,7 +381,10 @@ describe('native startup of an unassigned visit with a populated form', () => {
     'person', 'measurement', 'specimen', 'extra result', 'source', 'history', 'changed after read', 'different visit',
     'own empty copy', 'own empty copy of an adult', 'copy with a result', 'copy with zero', 'copy of another person',
     'copy with another weight', 'copy with a selected formula', 'copy with a preserved value', 'copy with an extra field',
-    'copy with an extra summary', 'withheld copy', 'own blank copy', 'blank copy with zero', 'blank copy with another weight', 'blank copy with another name', 'result in both the form and the copy'])(
+    'copy with an extra summary', 'withheld copy', 'own blank copy', 'blank copy with zero', 'blank copy with another weight', 'blank copy with another name', 'result in both the form and the copy',
+    'own blank copy restored at start', 'own blank copy restored at start, also in the draft',
+    'blank copy restored at start with a preserved result', 'blank copy restored at start with another preserved name',
+    'blank copy restored at start, another weight in the draft copy', 'blank copy restored at start, result in the draft copy'])(
     'a fresh renal pane can only use an authenticated projection of its own draft (%s)', async cause => {
       const h = anonymousShell();
       if (cause === 'adult' || cause === 'own empty copy of an adult') h.inputs.get('age').value = '32';
@@ -423,6 +426,14 @@ describe('native startup of an unassigned visit with a populated form', () => {
         copy.summary.clcr = [];
       }
       if (cause === 'blank copy with zero') copy.inputs.Scr = '0';
+      // Restoring any own copy at page start keeps the default control values beside the visible ones.
+      if (cause.includes('restored at start')) Object.assign(renal, { preserveAcrossVersions: true,
+        preservedInputs: { fullName: '', age: renal.inputs.age, weight: '46', height: '158', sex: 'M' } });
+      if (cause.endsWith('with a preserved result')) renal.preservedInputs.Scr = '0.72';
+      if (cause.endsWith('with another preserved name')) renal.preservedInputs.fullName = 'Inna osoba';
+      if (cause.includes('the draft')) stored.clcr = clone(copy);
+      if (cause.endsWith('another weight in the draft copy')) stored.clcr.inputs.weight = '47';
+      if (cause.endsWith('result in the draft copy')) stored.clcr.inputs.Scr = '0.72';
       if (cause === 'blank copy with another weight') copy.inputs.weight = '47';
       if (cause === 'blank copy with another name') copy.inputs.fullName = 'Inna osoba';
       const ownCopy = cause.includes('copy');
@@ -440,7 +451,8 @@ describe('native startup of an unassigned visit with a populated form', () => {
       };
       h.setSession(stored);
       await h.finishBoot();
-      const accepted = ['child', 'adult', 'confirmed result', 'own empty copy', 'own empty copy of an adult', 'own blank copy'].includes(cause);
+      const accepted = ['child', 'adult', 'confirmed result', 'own empty copy', 'own empty copy of an adult', 'own blank copy',
+        'own blank copy restored at start', 'own blank copy restored at start, also in the draft'].includes(cause);
       expect(h.readVisit()).toEqual(accepted ? h.visit : null);
       expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
       expect(h.initialApply).not.toHaveBeenCalled();

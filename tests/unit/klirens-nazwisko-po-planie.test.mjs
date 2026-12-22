@@ -117,6 +117,19 @@ describe('nazwisko ze Startu w Klirensie otwartym przed ustaleniem planu', () =>
     expect(k.wartosc()).toBe('');
   });
 
+  // Główna część wspólnych danych zapisuje nazwę od razu, pole ze Startu dopiero po chwili.
+  it('nowsza nazwa z korzenia ma pierwszeństwo przed starszym zapisem pola', async () => {
+    const k = klirens({ dane: { name: 'Starszy Zapis Pola' }, korzen: { name: nazwisko } });
+    await k.ustalPlan('free');
+    expect(k.wartosc()).toBe(nazwisko);
+  });
+
+  it('nazwa wyczyszczona w korzeniu nie wraca ze starszego zapisu pola', async () => {
+    const k = klirens({ dane: { name: 'Starszy Zapis Pola' }, korzen: { name: '' } });
+    await k.ustalPlan('free');
+    expect([k.wartosc(), k.fields.weight.value]).toEqual(['', '40']);
+  });
+
   // Wiek i pomiary wracają ze szkicu także po wcześniejszym wpisie, więc nazwisko musi być tej samej osoby.
   it('wpis sprzed ustalenia planu nie łączy się z pomiarami osoby ze szkicu', async () => {
     const k = klirens();

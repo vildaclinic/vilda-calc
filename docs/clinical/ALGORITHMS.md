@@ -39298,8 +39298,9 @@ było czerwonych. Wynik końcowej walidacji E2E/PWA i CI podaje PR.
 
 **Uzupełnienie (2026-12-22).** Klirens otwarty przed ustaleniem planu dostaje nazwisko
 razem z pozostałymi wspólnymi polami, dopiero po potwierdzeniu planu. Własny wpis
-Klirensu ma pierwszeństwo. Gdy go nie ma, używamy zapisanego pola nazwy ze Startu,
-a bez zalogowanego konta wyłącznie nazwy z głównej części wspólnych danych.
+Klirensu ma pierwszeństwo. Gdy go nie ma, używamy nazwy z głównej części wspólnych
+danych, bo jest zapisywana od razu. Zapisane pole nazwy ze Startu zastępuje ją tylko
+na zalogowanym koncie i tylko wtedy, gdy główna część straciła nazwę w tle.
 Zmiana kliniczna: NIE. Test: `tests/unit/klirens-nazwisko-po-planie.test.mjs`.
 
 ### P-SHARED-FORM-COHERENCE — wiek nie cofa się przy odtworzeniu przed autozapisem, 2026-11-01

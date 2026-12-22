@@ -3434,20 +3434,21 @@ function keptRenalSpecimenMatches(visible,saved,adapter){
   const renal=visible.clcr;
   if(!renal||typeof adapter?.readClcrSession!=="function")return false;
   const fields=adapter.readClcrSession({fieldsOnly:true});
-  if(saved.clcr!=null){
+  if(saved.clcr!=null&&!emptyClcrWorkingForm(saved.clcr,true)){
     if(!fields||JSON.stringify(adapter.readClcrSession())!==JSON.stringify(saved.clcr))return false;
     const stored=de(saved.clcr);delete stored.savedAtISO;
     return JSON.stringify(renal)===JSON.stringify(stored);
   }
-  if(!emptyClcrWorkingForm(renal,true)||Object.keys(renal.preservedInputs).length)return false;
   // Klirens may store its own empty form before this comparison, also before
-  // the shared fields arrive. Accept that copy only without any specimen data
-  // and with each person or measurement field blank or equal to the visible one.
-  if(fields!==null){
-    const stored=adapter.readClcrSession();
-    if(!emptyClcrWorkingForm(stored,true)||Object.keys(stored.preservedInputs).length)return false;
-    for(const key of ["fullName","name","age","ageMonths","sex","height","weight"]){
-      const value=String(stored.inputs[key]??"").trim();
+  // the shared fields arrive, and restoring any own copy at page start keeps the
+  // default control values beside the visible ones. Accept those forms only
+  // without any specimen data and with each person or measurement field blank or
+  // equal to the visible one.
+  const stored=fields===null?null:adapter.readClcrSession();
+  if(!emptyClcrWorkingForm(renal,true)||fields!==null&&!emptyClcrWorkingForm(stored,true))return false;
+  for(const values of [renal.preservedInputs,stored?.inputs,stored?.preservedInputs,saved.clcr?.inputs,saved.clcr?.preservedInputs]){
+    for(const key of values?["fullName","name","age","ageMonths","sex","height","weight"]:[]){
+      const value=String(values[key]??"").trim();
       if(value&&value!==String(renal.inputs[key]??"").trim())return false;
     }
   }
