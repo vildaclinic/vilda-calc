@@ -176,7 +176,9 @@ describe('kursy otyłości = cykle leczenia (buildClinicalContext, kursyOtylosci
     const dz = (id, type, dateISO, mies, weight) => ({ id, type, dateISO, ageYears: 12, ageMonths: mies, weight, height: 158, ...SAXENDA });
     const zapis = [dz('w1', 'start', '2024-02-10', 1, 72), dz('k1', 'continue', '2024-05-10', 4, 70), dz('z1', 'end', '2024-08-20', 7, 68.5)];
     const r = C.sprawdz(zapis, { rodzaj: 'dodaj', punkt: dz('k2', 'continue', '2024-08-08', 7, 68.8) }, {});
-    expect([r.ok, r.indeks, r.punkty.map((p) => p.id)]).toEqual([true, 3, ['w1', 'k1', 'z1', 'k2']]);
+    // Reguły oddają listę w kolejności dat (DO13); dawniej zapisana wizyta miała nowy punkt na końcu tablicy.
+    expect([r.ok, r.indeks, r.punkty.map((p) => p.id)]).toEqual([true, 2, ['w1', 'k1', 'k2', 'z1']]);
+    r.punkty = [r.punkty[0], r.punkty[1], r.punkty[3], r.punkty[2]];
     expect(C.podziel(r.punkty).cykle.map((c) => [c.punkty.map((p) => p.id).join(','), c.stan])).toEqual([['w1,k1,k2,z1', 'zakonczony']]);
     const cx = J.buildClinicalContext({ obesityTherapyPoints: r.punkty, sex: 'F' });
     expect(cx.redKursy).toEqual([{ a: 145, b: 151, label: 'Saxenda' }]);

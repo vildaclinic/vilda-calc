@@ -21567,7 +21567,7 @@ Zakończeniu).
   Kontynuacji; R9 — wzrost przy Włączeniu i przy Zakończeniu cyklu dziecka, Kontynuacja bez wzrostu.*
 
 **Kolejność i granice.** Kolejność jak w tabeli monitora i w Karcie pacjenta: po datach, gdy datę ma każdy punkt, inaczej
-po wieku w miesiącach; remisy w kolejności tablicy. Granicę cyklu wyznacza **wyłącznie Zakończenie** — dwa Włączenia bez
+po wieku w miesiącach; remisy w kolejności tablicy *(od 2026-12-22 wpisy z jedną datą układa reguła P-OTYLOSC-JEDEN-DZIEN)*. Granicę cyklu wyznacza **wyłącznie Zakończenie** — dwa Włączenia bez
 Zakończenia między nimi to jeden cykl z niezgodnością `dwa-wlaczenia` (tak jak bieżący kurs wyznacza `Ob_ks`), a nie dwa
 cykle. Niezgodności starego zapisu (`dwa-wlaczenia`, `wlaczenie-nie-pierwsze`, `zakonczenie-bez-wizyt`) **nie blokują**
 innych akcji; blokowana jest akcja, która wprowadza nową niezgodność albo łączy lub rozcina istniejące cykle.
@@ -47199,7 +47199,67 @@ a od wpisów cyklu zależą redukcja i ocena wg ChPL.
 **Granice.** Monitor w DocPro ma własne pytania i odmowy, bez zmian. Wpis zapisany wcześniej poza cyklem zostaje tam, gdzie jest.
 Gdy Zakończenie i Włączenie mają tę samą datę (zmiana leku bez przerwy), odczyt dziennika bywa odwrotny i Włączenie staje przed
 Zakończeniem. „Cofnij” i „Przywróć” wpisu z nowego cyklu mogą wtedy odmówić, z powodem „po Zakończeniu leczenia”; dotąd też nie
-przywracały. Usuwa to reguła kolejności wpisów z jednego dnia (DO13, PR 2). Nie sprawdzono Safari ani prawdziwych danych.
+przywracały. *(Usunięte regułą kolejności: P-OTYLOSC-JEDEN-DZIEN, następny wpis.)* Nie sprawdzono Safari ani prawdziwych danych.
+
+## Leczenie otyłości — kolejność wpisów z jednego dnia (P-OTYLOSC-JEDEN-DZIEN, SW 1.1.851, `vilda_cykle_leczenia.js` 21, `obesity_therapy_monitor.js` 37, 2026-12-22)
+
+**Zmiana kliniczna: TAK** (podział na cykle, punkt odniesienia i ocena wg ChPL u pacjentów z kilkoma wpisami z jedną datą).
+Etap 1 planu `docs/OTYLOSC_DO_KARTY_PLAN.md`, PR 2 (punkt 7; decyzja DO13, wariant A, wybrany przez właściciela 2026-12-15).
+Akceptacja kliniczna przypadków K-1…K-8: **do uzyskania**. Progi, okna i kryteria ChPL się nie zmieniają, więc nie ma nowego
+źródła medycznego; to reguła porządkowania zapisu.
+
+**Dotąd.** Wpisy z jedną datą stały w kolejności notatek, a sejf oddaje notatki od najnowszej. Zmiana leku jednego dnia
+(Zakończenie, potem Włączenie) czytała się więc odwrotnie: nowe Włączenie wpadało do starego cyklu, a dalsze leczenie było
+„cyklem bez Włączenia” z oceną niedostępną. Przy dwóch pomiarach z jednego dnia liczył się ten zapisany wcześniej.
+
+**Reguła** (`VildaCykleLeczenia.ulozWpisy`; ta sama przy zapisie — `sprawdz` — i przy odczycie — `VildaDziennikOtylosci.zloz`):
+
+1. *Trwa leczenie:* Kontynuacje tego cyklu, jego Zakończenie, potem następny cykl.
+2. *Nie trwa:* Włączenie, Kontynuacje, Zakończenie. Samotne Zakończenie z innym lekiem albo zapisane przed Włączeniem stoi
+   pierwsze, bo dotyczy dawnego leczenia. Cykl bez Włączenia zaczęty i zakończony, zanim zapisano Włączenie, też stoi pierwszy.
+3. *Kontynuacja z dnia zmiany leku* należy do cyklu swojej substancji. Gdy substancji nie rozpoznano albo oba cykle mają tę
+   samą — według chwili zapisu względem nowego Włączenia.
+4. *Kilka Kontynuacji jednego cyklu:* pomiar od pacjenta przed pomiarem z gabinetu, więc ocenę liczy gabinet; przy tym samym
+   źródle ostatni jest wpis zapisany później.
+5. *Chwila zapisu* to chwila powstania wpisu, z jego identyfikatora. Poprawka wpisu jej nie zmienia, a każde urządzenie
+   liczy ją tak samo. Dawne punkty bez chwili są najstarsze, w kolejności dawnej listy.
+
+Reguły cykli oceniają teraz dokładnie ten układ, który potem się odczyta. Dotąd przyjmowały wpis, gdy pasował w dowolnym
+miejscu wśród wpisów z tej daty. Dlatego część rzadkich poprawek kilku wpisów z jednego dnia jest odrzucana z powodem, zamiast
+zapisać się inaczej, niż pokazał ekran. Każde dodanie wpisu, które przechodziło dotąd, przechodzi nadal.
+
+**Dopiski w Karcie** (oceny nie wstrzymują, nic nie usuwają):
+
+- „Drugie Zakończenie z 08.04.2026. Jeżeli to ten sam zapis z innego urządzenia, usuń jeden z nich w DocPro.” — dwa Zakończenia
+  albo dwa Włączenia z jednego dnia o różnej masie i bez różnicy leku. Przy tej samej masie zostaje „Możliwa powtórka”.
+- „To Zakończenie ma datę Włączenia, którego powtórkę aplikacja liczy już raz. Jeżeli dopisano je, żeby rozdzielić powtórzone
+  wpisy, usuń je w DocPro.” — dawna podpowiedź monitora „Dopisz Zakończenie przed …” po połączeniu powtórek jest zbędna.
+
+**Monitor w DocPro (M11).** Kolumny „Redukcja masy” i „Redukcja BMI” oraz wynik w nagłówku cyklu liczą tylko wizyty **po**
+Włączeniu. Wizyta z dnia Włączenia albo wcześniejsza ma „—”; dotąd pokazywała np. −0,9% z jednego dnia albo +1,0% na czerwono.
+
+**Przypadki „przed → po”** (dorosły 170 cm, dane fikcyjne; W — Włączenie, K — Kontynuacja, Z — Zakończenie, masy w kg; wynik
+z prawdziwej Karty, notatki w kolejności sejfu, test `tests/unit/karta-leczenie.test.mjs`, „P-OTYLOSC-JEDEN-DZIEN”):
+
+| | Wejście | Dotąd | Teraz |
+|---|---|---|---|
+| K-1 | W 01.10.2025 112 Wegovy, K 07.01.2026 106; 08.04.2026 Z 104 Wegovy i W 104 Saxenda; K 12.08.2026 99 | cykl bez Włączenia, ocena niedostępna | od 104: −4,8%, niewystarczająca |
+| K-2 | W 112 Saxenda, K 106; 08.04 Z 104 i W 104, oba Saxenda; K 12.08 98,5 | cykl bez Włączenia, ocena niedostępna | od 104: −5,3%, wystarczająca |
+| K-3 | W 112 Wegovy, K 106; 08.04 K 104,4 i Z 104 | „aktywne”, cykl z samą Kontynuacją | „leczenie zakończone”, −7,1% |
+| K-4 | jak K-1, a 08.04 jeszcze K 104,4 bez leku; K 12.08 98,5 | cykl bez Włączenia, ocena niedostępna | od 104: −5,3%, wystarczająca |
+| K-5 | W 06.04.2026 100 Saxenda, K 08.06 97; 10.08 gabinet 94,8 i dom 95,4 | −5,2% albo −4,6%, zależnie od kolejności zapisu | −5,2%, wystarczająca |
+| K-6 | W 06.04 100; 10.08 K 98,4, potem K 94,8, oba z gabinetu | −1,6%, niewystarczająca | −5,2%, wystarczająca |
+| K-7 | 06.04 W 100 i K 99,6 z domu; K 10.08 94 | „Zapis cyklu wymaga uporządkowania”, ocena wstrzymana | −6,0%, wystarczająca |
+| K-8 | dawna lista: 08.04 Z 104 Wegovy i W 104 Saxenda; K 12.08 98,5 | −5,3%, wystarczająca | bez zmian |
+
+**Sprawdzenie wyczerpujące.** 28 002 układy do czterech wpisów z jedną datą, przyjęte przez dotychczasowe reguły: 22 434 czytały
+się źle i teraz czytają się tak, jak je zapisano; 5180 bez zmian; żaden się nie pogorszył. 388 (po cztery wpisy jednego dnia,
+bez trwającego leczenia) czyta się źle tak jak dotąd, zawsze z ostrzeżeniem o niezgodności.
+
+**Granice.** Dwa pełne przebiegi z jednego dnia tego samego leku, wpisane na dwóch urządzeniach z różną masą, zostają dwoma
+cyklami; mówi o nich dopisek. Sejf liczy listy pacjentów z zapisu ostatniej wizyty, więc poprawią się przy najbliższym zapisie
+wizyty. Kafelki Karty liczą zmianę „od włączenia” także dla pomiaru z dnia Włączenia, jak dotąd. Nie sprawdzono Safari ani
+prawdziwych danych.
 
 ## Dziennik zdarzeń: odsyłanie poprawionych wizyt po zastosowaniu zmiany z innego urządzenia — uśpione (P-ZBIEZNOSC-ZDARZEN, E3-PR0c, SW 1.1.552, `vilda_vault.js` 281, 2026-11-17)
 
