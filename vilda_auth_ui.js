@@ -6039,8 +6039,12 @@ function Gr(t,a){
   remSearchDropReturn();
   var okna=[i];
   try{var top=i.top;if(top&&top!==i){okna.push(top);for(var k=0;k<top.frames.length;k+=1)okna.indexOf(top.frames[k])<0&&okna.push(top.frames[k])}}catch{}
-  okna.forEach(function(o){try{var api=o&&o.VildaPatientTreatment;if(api&&typeof api.showGhPoint=="function")api.showGhPoint(t,String(a))}catch{}});
-  se(t,null,null,{activeTab:"leczenie",widokGh:"punkty",ghPointId:String(a)});
+  function wskaz(){okna.forEach(function(o){try{var api=o&&o.VildaPatientTreatment;if(api&&typeof api.showGhPoint=="function")api.showGhPoint(t,String(a))}catch{}})}
+  // P-PRO-HISTORY: odrzucenie danych z innego planu czyści też zapamiętany punkt, więc otwarta Karta dostaje go ponownie.
+  var blokada=okna.some(function(o){try{return o.VildaPersistence?.isGrowthSessionBlocked?.()===true}catch{return false}});
+  wskaz();
+  var karta=se(t,null,null,{activeTab:"leczenie",widokGh:"punkty",ghPointId:String(a)});
+  if(blokada)Promise.resolve(karta).then(function(otwarta){if(otwarta===true)wskaz()}).catch(function(){});
 }
 function UiIntentBoundary(detail){try{var transport=i.VildaUiIntents;if(transport&&transport.version===1)transport.onBoundary(detail)}catch{}}
 function UiIntentBindSync(){
@@ -8644,7 +8648,7 @@ function wo(patientId, patientLabel, onProceed) {
   if (typeof guard?.run === "function") return guard.run({ reason: "load", onProceed });
   return onProceed();
 }
-function ko(t,a){if(!currentPatientSuggestions(patientSuggestionDirectory)||!Ha.includes(t)||Bz0(a)){Ua();return}var n=t.header&&t.header.name||"";if(a&&n)if(mo[a.id]&&i.document){var r=i.document.getElementById("name");if(r){r.value=n;try{r.dispatchEvent(new i.Event("input",{bubbles:!0}))}catch{}}else a.value=n}else a.value=n;Ua(),ks(t.patientId,n)}function ks(t,a){var n=jt();if(!n||typeof n.getPatient!="function"||!t)return;var patientLoad=patientLoadCapture(t);if(!patientLoadCurrent(patientLoad))return;Promise.resolve(n.getPatient(t)).then(async function(r){
+function ko(t,a){if(!currentPatientSuggestions(patientSuggestionDirectory)||!Ha.includes(t)||Bz0(a)){Ua();return}var n=t.header&&t.header.name||"";/* P-PRO-HISTORY: w zablokowanym formularzu „Anuluj” niczego nie zmienia, także nazwiska. */if(a&&n&&i.VildaPersistence?.isGrowthSessionBlocked?.()!==true)if(mo[a.id]&&i.document){var r=i.document.getElementById("name");if(r){r.value=n;try{r.dispatchEvent(new i.Event("input",{bubbles:!0}))}catch{}}else a.value=n}else a.value=n;Ua(),ks(t.patientId,n)}function ks(t,a){var n=jt();if(!n||typeof n.getPatient!="function"||!t)return;var patientLoad=patientLoadCapture(t);if(!patientLoadCurrent(patientLoad))return;Promise.resolve(n.getPatient(t)).then(async function(r){
   if(!patientLoadCurrent(patientLoad))return;
   if(patientLoad.token?.prepareMeasurement&&!await patientLoad.token.prepareMeasurement(r))return;
   if(!patientLoadCurrent(patientLoad))return;

@@ -278,8 +278,11 @@ function podpowiedz(h) {
   win.VildaSaveStatusIndicator = { ...h.stan, getState: () => 'new_patient' };
   h.doc.addEventListener('vilda:patient-loaded', event => h.session.setItem(KARTA, event.detail.patientId));
   h.pola.name.value = 'Fikcyjny';
-  return new Function('i', 'jt', 'bo', 'wo', `${plik.slice(od, plik.indexOf('var ws=', od))}\n${funkcjaZ(plik, 'ks')}\nreturn ks;`)(
-    win, () => win.VildaVault, () => false, () => { throw new Error('To nie jest ta sama osoba.'); });
+  const { ks, ko } = new Function('i', 'jt', 'bo', 'wo', 'currentPatientSuggestions', 'patientSuggestionDirectory', 'Ha', 'Bz0', 'Ua', 'mo',
+    `${plik.slice(od, plik.indexOf('var ws=', od))}\n${funkcjaZ(plik, 'ko')}\n${funkcjaZ(plik, 'ks')}\nreturn { ks, ko };`)(
+    win, () => win.VildaVault, () => false, () => { throw new Error('To nie jest ta sama osoba.'); },
+    () => true, {}, { includes: () => true }, () => false, () => {}, { lastName: true });
+  return Object.assign(ks, { zListy: () => ko({ patientId: PACJENT, header: { name: 'Fikcyjny Jan' } }, { id: 'lastName' }) });
 }
 
 describe('podpowiedź po wpisaniu samego nazwiska', () => {
@@ -309,6 +312,76 @@ describe('podpowiedź po wpisaniu samego nazwiska', () => {
     await vi.waitFor(() => expect(h.session.getItem(KARTA)).toBe(PACJENT));
     expect(h.okno()).toBeNull();
     expect(h.wyczysc).not.toHaveBeenCalled();
+  });
+
+  it('w konflikcie wybór z listy nie wpisuje nazwiska przed odpowiedzią na pytanie', async () => {
+    const h = poOdswiezeniu(), wybierz = podpowiedz(h);
+    wybierz.zListy();
+    await vi.waitFor(() => expect(h.przyciski()).toEqual([PRZEJDZ, 'Anuluj']));
+    h.nacisnij('Anuluj');
+    await chwila();
+    expect(h.pola.name.value).toBe('Fikcyjny');
+    expect(h.win.applyLoadedData).not.toHaveBeenCalled();
+
+    wybierz.zListy();
+    await vi.waitFor(() => expect(h.okno()).not.toBeNull());
+    h.nacisnij(PRZEJDZ);
+    await vi.waitFor(() => expect(h.session.getItem(KARTA)).toBe(PACJENT));
+    expect(h.win.applyLoadedData.mock.lastCall[0]).toMatchObject({ name: 'Fikcyjny Jan' });
+  });
+
+  it('bez konfliktu wybór z listy wpisuje nazwisko od razu, jak dotąd', () => {
+    const h = kartaPoZmianiePlanu({ plan: 'pro' });
+    podpowiedz(h).zListy();
+    expect(h.pola.name.value).toBe('Fikcyjny Jan');
+  });
+});
+
+// „↗ Pokaż punkt leczenia” z Notatek (vilda_auth_ui.js). Wskazany punkt pamięta moduł leczenia
+// (vilda_patient_treatment_ui.js) i zapomina go przy każdym wyczyszczeniu formularza.
+function pokazPunkt(h, g) {
+  const { win, doc } = h, leczenie = zrodlo('vilda_patient_treatment_ui.js');
+  const pamiec = vm.createContext({ ghJump: null, GH_JUMP_MS: 20_000, ghOpened: new Map(), redrawGh: vi.fn() });
+  vm.runInContext(['forgetGhOpened', 'showGhPoint'].map(nazwa => funkcjaZ(leczenie, nazwa)).join('\n'), pamiec);
+  doc.addEventListener('vilda:patient-loaded', pamiec.forgetGhOpened);
+  win.addEventListener('vilda:user-state-cleared', pamiec.forgetGhOpened);
+  const popros = vi.fn((...dane) => pamiec.showGhPoint(...dane));
+  win.VildaPatientTreatment = { showGhPoint: popros };
+  const skocz = new Function('i', 'se', 'remSearchDropReturn', `${funkcjaZ(zrodlo('vilda_auth_ui.js'), 'Gr')}\nreturn Gr;`)(
+    win, id => g.otworzPacjenta(id, { intent: 'browse', section: 'treatment' }), () => {});
+  return { skocz: () => skocz(PACJENT, 'fikcyjny-punkt'), popros, punkt: () => pamiec.ghJump?.pointId ?? null };
+}
+
+describe('„Pokaż punkt leczenia” z notatki', () => {
+  it('po odrzuceniu danych Karta właściwego pacjenta dalej wie, który punkt pokazać', async () => {
+    const h = przeplanowana(), g = gabinet(h), skok = pokazPunkt(h, g);
+    skok.skocz();
+    await vi.waitFor(() => expect(h.przyciski()).toEqual([PRZEJDZ, 'Anuluj']));
+    h.nacisnij(PRZEJDZ);
+    await vi.waitFor(() => expect(h.session.getItem(KARTA)).toBe(PACJENT));
+    await chwila();
+    expect(h.blokada()).toBe(false);
+    expect(skok.punkt()).toBe('fikcyjny-punkt');
+    expect(komunikaty(h)).toEqual([]);
+  });
+
+  it('„Anuluj” nie prosi o punkt drugi raz i niczego nie zmienia', async () => {
+    const h = przeplanowana(), karta = h.session.getItem(KARTA), g = gabinet(h), skok = pokazPunkt(h, g);
+    skok.skocz();
+    await vi.waitFor(() => expect(h.okno()).not.toBeNull());
+    h.nacisnij('Anuluj');
+    await chwila();
+    expect(skok.popros).toHaveBeenCalledTimes(1);
+    niezmieniona(h, karta);
+  });
+
+  it('bez konfliktu punkt jest wskazany raz, jak dotąd', async () => {
+    const h = kartaPoZmianiePlanu({ plan: 'pro' }), g = gabinet(h), skok = pokazPunkt(h, g);
+    skok.skocz();
+    await vi.waitFor(() => expect(h.session.getItem(KARTA)).toBe(PACJENT));
+    await chwila();
+    expect(skok.popros).toHaveBeenCalledTimes(1);
+    expect(skok.punkt()).toBe('fikcyjny-punkt');
   });
 });
 
