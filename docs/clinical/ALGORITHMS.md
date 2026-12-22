@@ -22327,6 +22327,15 @@ odświeżony.
 
 **Co pozostaje decyzją właściciela.** Akceptacja kliniczna, scalenie i wdrożenie.
 
+**Uzupełnienie 2026-12-22 (punkt bieżącej wizyty po odtworzeniu sesji).** Od P-PRO-HISTORY (#1362) sesja karty
+w DocPro odtwarza się dopiero po ustaleniu konta i planu. Monitor GH buduje wiersze punktów wcześniej, gdy pola
+bieżącego pomiaru są jeszcze puste. Punkt równy bieżącemu pomiarowi dostawał wtedy osobny wiersz, więc ukryta karta
+miała bieżący pomiar dwa razy, a tabela „Średnie tempo wzrastania (wg okresów)” znikała do pierwszej zmiany
+w monitorze. Po odtworzeniu sesji DocPro jeszcze raz porównuje punkty GH z bieżącym pomiarem. Punkt równy bieżącemu
+pomiarowi nie dostaje osobnego wiersza w ukrytej karcie wzrastania. Lista punktów i tabela monitora pozostają bez
+zmian. Wzory, progi i zapis wizyty bez zmian. Strażnik: `tests/unit/gh-docpro-lustra-po-odtworzeniu.test.mjs`
+i `tests/e2e/gh-docpro-lustra-po-odtworzeniu.spec.mjs` (+ telefon).
+
 ## Wiersze punktów terapii GH na stronie głównej tylko do odczytu (P-GH-BLOKADA, SW 1.1.136, `vilda_advanced_growth.js` 74, 2026-09-30)
 
 **Skąd.** Audyt przepływu pomiarów GH (`docs/AUDYT-PRZEPLYW-GH.md`, U1) i decyzja właściciela z 2026-09-30:
