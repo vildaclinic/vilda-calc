@@ -455,11 +455,17 @@ function installGrowthMode(w, expires) {
   let selected = 'pending', owner = null, view = null, previous = null;
   let expiryTimer = null, warningTimer = null, awaitingOwner = null;
 
+  // A pane that started before the shell entered guest mode keeps its own
+  // flag (see ios26-ui.js). With its vault locked it follows the shell.
+  function shellGuest() {
+    try { return w.top !== w && w.top.VildaGuestMode === true; } catch { return false; }
+  }
+
   function account() {
     try {
       if (!w.VildaAuthUI?.isBootReady?.()) return null;
       const vault = w.VildaVault;
-      if (!vault?.isUnlocked?.()) return w.VildaAuthUI.isGuestMode?.() === true ? guest : null;
+      if (!vault?.isUnlocked?.()) return w.VildaAuthUI.isGuestMode?.() === true || shellGuest() ? guest : null;
       const user = vault.getCurrentUser()?.userId;
       if (!user) return null;
       if (owner?.vault === vault && owner.user === user &&
@@ -605,6 +611,8 @@ function installGrowthMode(w, expires) {
   }
   w.addEventListener?.('pageshow', refresh);
   w.addEventListener?.('focus', refresh);
+  // The shell's guest choice reaches its panes as the tab's shared flag.
+  w.addEventListener?.('storage', event => { if (!event.key || event.key === 'VildaGuestMode') refresh(); });
   w.addEventListener?.('online', refresh);
   w.VildaVault?.onLock?.(refresh);
   w.VildaVault?.onUnlock?.(() => Promise.resolve().then(refresh));
