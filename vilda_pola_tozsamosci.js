@@ -155,8 +155,8 @@
        `vilda:growth-mode-changed` — po potwierdzeniu planu Free pojawia się nowa karta „Obliczenia
        wzrostowe” z wolnym polem nazwy; u wczytanego pacjenta też ma być zablokowane. */
     ['vilda:patient-loaded', 'vilda:patient-saved', 'vilda:state-restored', 'vilda:json-imported',
-      'vilda:baseline-refreshed', 'vilda:user-state-cleared', 'vilda:persist-restored',
-      'vilda:growth-mode-changed'].forEach(function (nazwa) {
+      'vilda:growth-mode-changed',
+      'vilda:baseline-refreshed', 'vilda:user-state-cleared', 'vilda:persist-restored'].forEach(function (nazwa) {
       d.addEventListener(nazwa, zaplanuj);
     });
     /* Wylogowanie i kasowanie stanu lecą na WINDOW (userData.js, vilda_persist_runtime.js). */
