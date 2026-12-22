@@ -10,6 +10,7 @@ import { expect, test } from '../support/test-czas.mjs';
 //   SK-3 „Włączenie w DocPro →” (brak aktywnego cyklu) — zwykłe okno „Nowy pomiar / Odtwórz zapis”, potem monitor
 //        gotowy do nowego Włączenia;
 //   SK-4 wygląd sekcji jak na makiecie (małe przyciski, białe tło, kolory odznak źródła; telefon bez poziomego przewijania).
+//   SK-6 skok działa bez monitora GH na stronie (P-GH-DO-KARTY 5b: odbiornik skoku w osobnym vilda_skok_docpro.js).
 // Dane pacjentów wyłącznie FIKCYJNE; sejf zakładany na potrzeby testu.
 test.use({ serviceWorkers: 'block', chwila: '2026-11-18T12:00:00Z' });
 
@@ -207,6 +208,25 @@ test.describe('Karta pacjenta → monitor leczenia otyłości w DocPro', () => {
     await expect(docpro.locator('#obesityWeight')).toHaveValue('80');
     await expect(docpro.locator('#vildaLoadChoiceModal')).toHaveCount(0);
     expect(await page.evaluate(() => location.hash)).toBe('#/docpro');
+  });
+
+  test('SK-6: „Edytuj w DocPro →” działa bez monitora GH na stronie', async ({ page }) => {
+    test.setTimeout(150_000);
+    // Etap 5b zdejmuje monitor GH z DocPro. Tu nie dochodzi jego plik, a skok ma skończyć się jak w SK-1.
+    await page.route(/\/gh_therapy_monitor\.js(\?|$)/, (route) => route.abort());
+    await docpro(page);
+    expect(await page.evaluate(() => typeof window.refreshGHTherapyMonitor), 'monitora GH nie ma').toBe('undefined');
+    const pid = await pacjentka(page);
+    await karta(page, pid);
+    await wiersz(page, '2026-04-14').getByRole('button', { name: 'Edytuj w DocPro →' }).click();
+
+    await page.waitForFunction((id) => window._vildaCurrentPatientId === id, pid, { timeout: 20000 });
+    await expect(page.locator('#obesityEditBar')).toContainText('Edytujesz punkt: Włączenie', { timeout: 20000 });
+    await expect(pole(page, 'obesityWeight')).toHaveValue('80');
+    await expect(pole(page, 'obesityDate')).toHaveValue('2026-04-14');
+    await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
+    expect(await page.evaluate(() => window.sessionStorage.getItem('vilda:gh-jump')), 'zamiar zużyty').toBeNull();
+    expect(await wersjeWizyty(page, pid), 'sam skok niczego nie zapisuje').toBe(1);
   });
 
   test('SK-4: wygląd sekcji jak na makiecie — komputer i telefon', async ({ page }) => {

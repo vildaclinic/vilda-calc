@@ -13104,6 +13104,8 @@ Zostaje to zapisane tutaj, żeby podpunkt nie wracał co ratę jako „znane, ni
 
 ### P-NOTATKI rata 3d — skok z monitora GH dociera tam, gdzie miał, i zabiera ze sobą pacjenta (SW 1.0.991, 2026-09-18)
 
+*Uwaga 2026-12-22.* Konsument zamiaru (niżej `N()`, dziś `_consumeGhJump`) i jego nasłuchy są od etapu 5b P-GH-DO-KARTY w osobnym pliku `vilda_skok_docpro.js`; działają tak samo. Od 5a wysyła zamiar tylko skok do leczenia otyłości.
+
 **G27c — skok trafiał do celu przez przypadek (nowe znalezisko z rozpoznania G27b).** Przycisk „↗ Siatki / punkt GH" [od P-KARTA-LECZENIE, etap 3 (2026-11-21): „↗ Trend dawki / punkt GH”; skok z punktem bez zmian] w arkuszu notatki woła `Gr(patientId, ghPointId)`, które zapisuje zamiar w `sessionStorage` pod kluczem `vilda:gh-jump` i ustawia `location.hash = "#/docpro"`. Konsumentem jest `N()` w `gh_therapy_monitor.js`, odpalane z trzech miejsc: start dokumentu (+700 ms), `hashchange` z „docpro" w hashu (+700 ms) i `vilda:patient-loaded` (+350 ms). Zmierzone i rozstrzygające:
 
 - **`gh_therapy_monitor.js` jest wpięty wyłącznie na `docpro.html`** — żadna inna strona go nie ładuje.
@@ -24470,7 +24472,8 @@ monitora na `VildaGhPunkty.noweId()`, żeby wszystkie drogi tworzenia punktu w r
 
 `Gpk` to moduł z bramki `Gpa()` (VildaGhPunkty wersji 3 i moduł dawki), sprawdzonej wcześniej w obu miejscach. Bez
 modułu monitor jak dotąd odmawia zapisu (D5, D6), zanim dojdzie do id. W monitorze nie ma już `Math.random()`; jedyne
-`Date.now()` to wiek wpisu skoku z Karty pacjenta (`vilda:gh-jump`). `noweId()` wołają teraz monitor
+`Date.now()` to wiek wpisu skoku z Karty pacjenta (`vilda:gh-jump`; od 2026-12-22 w `vilda_skok_docpro.js`, więc
+w monitorze nie ma już żadnego). `noweId()` wołają teraz monitor
 i `vilda_gh_punkt_z_wiersza.js` (P-GH-PUNKT-Z-WIERSZA), więc w jednej ramce każdy nowy punkt GH dostaje id z jednego
 licznika: ściśle rosnące, bez powtórzeń także w tej samej milisekundzie (P-GH-NOWE-ID). Id ma postać
 `"<Date.now()>.<trzy cyfry>"`. Miejsca czytające id sprawdził P-GH-NOWE-ID: wszystkie porównują `String(id)`. Monitor 60
@@ -47504,7 +47507,7 @@ zakładkę monitora i szukał punktu. Sekcja wyglądała inaczej niż na makieci
     `docpro.html`; Karta otwarta nad DocPro zamyka się i skok rusza po ustaleniu historii przeglądarki).
     Id punktu w monitorze = `entryId` wpisu dziennika, a dla punktu z dawnej wizyty (jeszcze nieprzeniesionego) —
     id punktu z migawki.
-- DocPro (`gh_therapy_monitor.js`): ta sama obsługa skoku co dla punktu GH — po pierwszym odtworzeniu sesji, przez
+- DocPro (`gh_therapy_monitor.js`, od 2026-12-22 `vilda_skok_docpro.js`): ta sama obsługa skoku co dla punktu GH — po pierwszym odtworzeniu sesji, przez
   strażnika niezapisanych zmian, wczytanie ostatniego zapisu pacjenta. Różnice: tryb „wlaczenie” nie wycisza okna
   „Nowy pomiar / Odtwórz zapis”, a na miejscu działa monitor otyłości zamiast podświetlenia punktu GH.
 - Monitor (`obesity_therapy_monitor.js`, `obesityTherapyMonitorSkok`): otwiera kartę „Leczenie otyłości” na zakładce
@@ -52260,7 +52263,7 @@ identyfikatora: „↗ Trend dawki / punkt GH”, jak dotąd — Karta na „Tre
 podświetlony 3 s i dostaje fokus. Gdy punktu nie ma na liście — bursztynowa linia stanu z ikoną „i”: „Tego punktu leczenia
 nie ma już na liście — mógł zostać usunięty albo unieważniony.” (bez podświetlenia). Zamiar `vilda:gh-jump` i jego odbiór
 w monitorze DocPro zostają dla skoku do leczenia otyłości, bez zmian; przeniesienie odbiornika do osobnego pliku —
-pierwszy krok 5b (decyzja właściciela 2026-12-13). Skok i „Dodaj punkt wsteczny” czekają w bloku punktów do 20 s
+pierwszy krok 5b (decyzja właściciela 2026-12-13), wykonane 2026-12-22: `vilda_skok_docpro.js`. Skok i „Dodaj punkt wsteczny” czekają w bloku punktów do 20 s
 (`SKOK_MS`). Gdy Karta buduje się od nowa przy wczytanym już module punktów (np. drugi skok po przejściu na „Analizę”),
 blok rysuje się, zanim gospodarz wstawi go do strony — skok (fokus, podświetlenie 3 s) albo okno kończy się wtedy
 w pierwszej klatce po wstawieniu (`dokonczPoWstawieniu`).

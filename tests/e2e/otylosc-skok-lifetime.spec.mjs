@@ -97,10 +97,18 @@ async function configure(page) {
 async function setup(page, { ended = false, deleted = false } = {}) {
   const audit = await configure(page);
   await page.goto('/docpro.html', { waitUntil: 'load' });
-  await page.waitForFunction(() => !!window.VildaVault);
-  const account = await page.evaluate(password => window.VildaVault.createUser(password, {
-    label: 'Fikcyjny test zakresu skoku otyłości', iterations: 10000, deferServerContact: true,
-  }), PASSWORD);
+  await page.waitForFunction(() => !!(window.VildaVault && window.VildaProAccess));
+  const account = await page.evaluate(async password => {
+    const created = await window.VildaVault.createUser(password, {
+      label: 'Fikcyjny test zakresu skoku otyłości', iterations: 10000, deferServerContact: true,
+    });
+    // The plan must own the new account before the reload (as in otylosc-monitor-siatka.mjs, #1362); otherwise the
+    // draft of the Free form counts as a change of plan and the source patient load below is refused.
+    const access = window.useFictionalPlan(window.VildaProAccess);
+    access.setPlan('pro', '2099-12-31T23:59:59.000Z');
+    if (!access.hasAccess()) throw new Error('Fictional PRO plan missing after registration');
+    return created;
+  }, PASSWORD);
   // Account creation can retire/reload the auth host. Wait for the real owner
   // before the one deliberate fixture reload; no fixed delay or forced flag.
   await ready(page, account.userId);

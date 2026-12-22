@@ -46,7 +46,7 @@ function createE2eServiceWorker(source, wersja) {
   const expectedVisitPaths = new Set([
     '/inter-font.css', '/vilda_ui_intents.js', '/vilda_przerwana_praca.js', '/vilda_clear_recovery.js',
     '/vilda_patient_record_crypto.js', '/vilda_patient_record_history.js', '/vilda_sync_epoch.js', '/vilda_epoch_sync.js', '/vilda_spreadsheet_export.js',
-    '/vilda_docpro_visit_guard.js',
+    '/vilda_docpro_visit_guard.js', '/vilda_skok_docpro.js',
     '/vilda_visit_context.js', '/vilda_visit_history_ui.js', '/vilda_visit_history_ui.css',
     '/vilda_home_workspace.js', '/vilda_home_workspace.css',
     '/vilda_home_perinatal.js', '/vilda_sga_birth_results.css', '/vilda_patient_sga_ui.css',
