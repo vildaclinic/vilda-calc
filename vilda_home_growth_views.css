@@ -119,6 +119,8 @@ html.vilda-home-workspace #vhomeGrowthDialog .vhome-growth-add { background: var
 #vhomeGrowthDialog [data-growth-label-layout='inline'] td:not(.vhome-growth-age) .vhome-growth-history-unit::before { content: '('; }
 #vhomeGrowthDialog [data-growth-label-layout='inline'] td:not(.vhome-growth-age) .vhome-growth-history-unit::after { content: ')'; }
 #vhomeGrowthDialog .vhome-growth-history-row input { height: 44px; min-height: 44px; font-size: 16px; padding: var(--space-8px); }
+/* P-TEMPO-GH-KOPIA: wartość z punktu GH w pustym polu nie jest wpisana. W „Wysokim kontraście” kolor podpowiedzi prawie równa się wpisanemu. */
+#vhomeGrowthDialog .vhome-growth-history-row input::placeholder { font-style: italic; }
 #vhomeGrowthDialog .vhome-growth-age-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6px); }
 #vhomeGrowthDialog .vhome-growth-age-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-6px); }
 #vhomeGrowthDialog .vhome-growth-day { font-size: 13px; font-weight: 600; color: var(--primary); font-variant-numeric: tabular-nums; }

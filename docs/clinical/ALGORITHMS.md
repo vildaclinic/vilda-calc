@@ -15710,7 +15710,7 @@ wiersz historii nie ma, czytają przy wierszu historii. Tak samo czytają:
 - okno „Dane i pomiary” w Gabinecie: lista pokazuje taki pomiar raz. Przy
   wierszu historii stoi oznaczenie punktu leczenia, „Zobacz w Karcie pacjenta”
   i opisy „Wiek kostny z punktu leczenia GH: 9,5 (lata)” oraz „Masa z punktu
-  leczenia GH: 26,5 kg”. Te same wartości są podpowiedzią w pustych polach
+  leczenia GH: 26,5 kg”. Te same wartości są podpowiedzią (kursywą) w pustych polach
   wiersza. Znikają, gdy lekarz wpisze własną wartość.
 
 Lista pomiarów w DocPro pokazuje oba wiersze jak dotąd, a liczy je raz.

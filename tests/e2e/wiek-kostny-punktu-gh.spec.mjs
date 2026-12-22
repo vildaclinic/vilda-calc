@@ -134,6 +134,8 @@ async function sprawdzAnalize(frame, id, { kostny }) {
     const wpis = wpisy.first(), opis = wpis.getByText(OPIS, { exact: true });
     await expect(opis).toBeVisible();
     await expect(pole(wpis, 4)).toHaveAttribute('placeholder', '9,5');
+    // Podpowiedź nie może wyglądać jak wpisana wartość, także w „Wysokim kontraście”.
+    expect(await pole(wpis, 4).evaluate((e) => getComputedStyle(e, '::placeholder').fontStyle)).toBe('italic');
     // Własny wiek kostny w szkicu ma pierwszeństwo, więc opis punktu znika do jego wyczyszczenia.
     await pole(wpis, 4).fill('10');
     await expect(opis).toBeHidden();
