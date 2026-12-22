@@ -37414,8 +37414,16 @@ Zmiana wieku, wzrostu albo masy punktu nie zmienia lustra na Starcie (ustalenie 
 - `retainIntakeObservations(calculated, source, removed)` — wiersz odtworzonej historii bez własnych adnotacji (tylko wiek,
   wzrost, masa) o wartościach usuniętego punktu może nie mieć odpowiednika w historii Startu. Każdy usunięty punkt tłumaczy
   najwyżej jeden taki wiersz. Te wiersze dopasowuje się na końcu, więc pomiar z datą albo identyfikatorem o tych samych
-  wartościach zachowuje własny wiersz i adnotacje. Wiersz z adnotacjami nigdy nie jest traktowany jak lustro;
+  wartościach zachowuje własny wiersz i adnotacje. Wiersz z adnotacjami nigdy nie jest traktowany jak lustro
+  (dla PRO zastąpione 2026-12-22, akapit niżej);
 - każdy inny brakujący wiersz blokuje zapis jak dotąd; bez usuniętego punktu działanie bez zmian.
+
+**Zmiana dla PRO (2026-12-22).** Lustro usuniętego punktu GH rozpoznaje się po identyfikatorze punktu. Jeśli wiersz ma
+też UID albo dzień, muszą być zgodne z punktem. Każdy usunięty punkt tłumaczy najwyżej jeden brakujący wiersz. Lustro
+może też zniknąć, gdy ten sam pomiar pokazuje inny wiersz historii, także bieżący pomiar wizyty. UID lustra, a przy
+jego braku dzień, musi być wtedy zgodny z tym wierszem. Lustro ze starszego zapisu bez identyfikatora punktu
+rozpoznaje się jak dotąd po liczbach. Każdy inny brak nadal zatrzymuje zapis. Free bez zmian. Łączenie wierszy opisuje
+P-PRO-HISTORY, „Historia spożycia przy zapisie z DocPro”.
 
 **Co się nie zmienia.** W zapisie jest nadal historia policzona przez kalkulator Startu — od chwili usunięcia punktu bez jego
 lustra, bo tak liczy Start. Wzór, PAL, wynik kcal/d, jednostki i progi. Format rekordu i wizyty, sesja główna,
@@ -57341,6 +57349,47 @@ oba widoki pokazują 20 kg. Po kolejnej korekcie i zapisie oba pokazują 21 kg.
 Na osi pozostaje jedna obserwacja z tym samym identyfikatorem. Zmiana samego
 dnia z 17 na 18 czerwca 2022 r. aktualizuje obie kopie. Bieżące 158 cm i 46 kg
 pozostają bez zmian.
+
+### P-PRO-HISTORY • Historia spożycia przy zapisie z DocPro (2026-12-22)
+
+**Objaw.** Od rozdzielenia Free i PRO (17.12.2026) pomiar w historii spożycia ma UID, dzień albo identyfikator punktu
+GH, a DocPro nadal łączyło wiersze tylko po wieku, wzroście i masie. Gdy wcześniejszy i bieżący pomiar miały te same
+liczby, „Zapisz zmiany” i „Zakończ wizytę” nie zapisywały wizyty albo bieżący pomiar dostawał UID i dzień
+wcześniejszego.
+
+**Reguła w PRO.** DocPro przejmuje historię spożycia z kalkulatora Startu i rozpoznaje pomiary po identyfikatorze
+pomiaru (UID) albo identyfikatorze punktu GH. Równy wiek, wzrost i masa nie łączą dwóch pomiarów. Pomiary z różnych
+dni nie są łączone, jeśli nie mają wspólnego identyfikatora. Bieżący pomiar wizyty nie przejmuje identyfikatora ani
+dnia wcześniejszego pomiaru, także gdy wartości są takie same. Dwa równe pomiary nie blokują zapisu. Zapis zatrzymuje
+się, gdy brakuje wcześniejszego pomiaru albo nie da się jednoznacznie ustalić, do którego wiersza należy.
+
+Wiersz kalkulatora i wiersz zapisu o tych samych liczbach opisują jeden pomiar według pierwszego pasującego kryterium:
+
+1. ten sam punkt GH albo UID, także po zmianie dnia (obowiązuje dzień z formularza),
+2. ta sama wizyta źródłowa,
+3. ten sam dzień,
+4. same liczby, gdy przynajmniej jeden z wierszy nie ma UID, dnia ani wizyty źródłowej.
+
+Sprzeczny UID, punkt GH lub wizyta źródłowa zawsze rozdzielają wiersze, a różne dni rozdzielają je bez wspólnego UID i
+punktu GH. Bieżący pomiar łączy się tylko z wierszem bez oznaczeń. Lustrem punktu GH jest tylko wiersz z
+identyfikatorem tego punktu. Kiedy lustro może zniknąć, opisuje P-GH-USUNIECIE-SPOZYCIE.
+
+**Co się nie zmienia.** Wartości pomiarów, wzory, jednostki, progi i wynik kcal/d. Zmienia się tylko przypisanie UID,
+dnia i wizyty źródłowej do właściwego wiersza. Free łączy wiersze jak dotąd po samych liczbach i nadal zatrzymuje
+zapis przy powtórzonym pomiarze z oznaczeniami. Wizyt zapisanych wcześniej z powtórzonym identyfikatorem nie zmieniamy
+(decyzja właściciela z 2026-12-22). Źródło medyczne: nie dotyczy.
+
+**Ograniczenie.** Przy trzech pomiarach o identycznych liczbach nie każdą utratę wiersza da się wykryć, bo kalkulator
+nie podaje, który pomiar pokazuje wiersz bez oznaczeń.
+
+**Przypadki na danych fikcyjnych** (`tests/unit/docpro-tozsamosc-historii.test.mjs`; zapis i zakończenie wizyty
+w przeglądarce: `tests/e2e/docpro-rowne-pomiary-zapis.spec.mjs`)
+
+- 156 mies., 158 cm, 46 kg z 17.06.2026 (UID) i taki sam bieżący pomiar → dwa wiersze, UID i dzień tylko przy
+  wcześniejszym. Kolejny zapis i zakończenie wizyty dają tę samą historię.
+- 120 mies., 142 cm, 34 kg z 10.06 i 24.06.2023 bez UID → każdy dzień zachowuje własną wizytę źródłową. Brak jednego z
+  nich zatrzymuje zapis.
+- Usunięty punkt GH 10 l. 3 mies., 136 cm, 29 kg → znika tylko jego lustro, a równy ręczny pomiar zostaje.
 
 ### Ręczne pomiary z różnych dni po korekcie w Karcie pacjenta
 

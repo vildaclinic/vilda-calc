@@ -1367,9 +1367,9 @@ function intakeFormMeasurements(win){
   for(const id of ["sex","age","ageMonths","height","weight"])values[id]=win.document.getElementById(id)?.value;
   return intakeMeasurements(values);
 }
-// P-GH-USUNIECIE-SPOZYCIE: measurements [months, height, weight] of GH points
-// in the restored visit that no current list keeps. Deleting a point in the
-// open visit also removes its mirror row from the native intake calculator.
+// P-GH-USUNIECIE-SPOZYCIE: GH points of the restored visit that no current list
+// keeps, with their measurement (key: months, height, weight). Deleting a point
+// in the open visit also removes its mirror row from the intake calculator.
 function removedGhPointMeasurements(source,lists){
   if(!Array.isArray(source?.ghTherapyPoints)||!lists.every(Array.isArray))return [];
   const kept=new Set(lists.flat().filter(point=>point&&point.id!=null).map(point=>String(point.id)));
@@ -1377,7 +1377,8 @@ function removedGhPointMeasurements(source,lists){
   for(const point of source.ghTherapyPoints){
     const years=J(point?.ageYears);
     if(!point||point.id==null||kept.has(String(point.id))||years===null)continue;
-    removed.push(JSON.stringify([Math.round(years*12+(J(point.ageMonths)||0)),J(point.height),J(point.weight)]));
+    removed.push({id:String(point.id),uid:point.measurementUid||null,dateISO:point.dateISO||null,
+      key:JSON.stringify([Math.round(years*12+(J(point.ageMonths)||0)),J(point.height),J(point.weight)])});
   }
   return removed;
 }
@@ -1396,13 +1397,120 @@ function ghPointMeasurementsChanged(points,source){
   const live=ghPointMeasurementKey(points);
   return live!==null&&live!==ghPointMeasurementKey(Array.isArray(source?.ghTherapyPoints)?source.ghTherapyPoints:[]);
 }
-function retainIntakeObservations(calculated,source,removedGhPoints=[]){
+// P-PRO-HISTORY: the PRO calculator names the UID, GH point and day of each
+// measurement, so equal age, height and weight do not make two rows one.
+// Free keeps comparing the numbers only.
+const intakeRowValues=["ageMonths","ageYears","months","height","weight"];
+function intakeRowKey(row){
+  return JSON.stringify([ze(row?.ageMonths??row?.months,row?.ageYears),J(row?.height),J(row?.weight)]);
+}
+function intakeRowExtra(row){
+  return Object.fromEntries(Object.entries(row).filter(([field])=>!intakeRowValues.includes(field)));
+}
+function annotatedIntakeRow(row){return Object.keys(intakeRowExtra(row)).length>0}
+function identifiedIntakeRow(row){return !!(row.uid||row.dateISO||row.visitId||row.snapshotId)}
+// The visit's own measurement is the first row without any annotation.
+function currentIntakeRow(rows,measurements){
+  const [,years,months,height,weight]=measurements||[];
+  if(height==null||weight==null)return null;
+  const key=JSON.stringify([(years||0)*12+months,height,weight]);
+  return rows.find(row=>row&&!annotatedIntakeRow(row)&&intakeRowKey(row)===key)||null;
+}
+// How well a saved row (source) fits a row with the same numbers. The whole
+// number names the evidence: 1 GH point, 2 UID, 3 source visit, 4 day, 5-6 the
+// numbers only, 7 the visit's own measurement (own). 0: two measurements.
+// Fractions order the pairs of one level.
+function intakeRowMatch(row,source,own){
+  const same=id=>!!row[id]&&row[id]===source[id];
+  const differ=id=>!!row[id]&&!!source[id]&&row[id]!==source[id];
+  if(["ghId","uid","visitId","snapshotId"].some(differ))return 0;
+  if(same("ghId"))return 1;
+  // Only its point makes a row a GH mirror.
+  if(source.ghId)return 0;
+  if(same("uid"))return 2;
+  if(differ("dateISO"))return 0;
+  // The own measurement never takes the identity of another one.
+  if(row===own)return annotatedIntakeRow(source)?0:7;
+  if(same("visitId")||same("snapshotId"))return 3;
+  const mirror=!!(row.ghId||row.ghSync),known=identifiedIntakeRow(row);
+  if(same("dateISO"))return mirror?4.5:4;
+  // The calculator omits the source visit and the mark of a mirror without
+  // a point ID. It names the UID and day, so a saved row that has them is the
+  // last choice for a row without a name.
+  if(identifiedIntakeRow(source))return mirror||known?0:source.uid||source.dateISO?6:5;
+  if(source.ghSync)return mirror?5:known?0:5.2;
+  return mirror?5.3:known?5.4:5.1;
+}
+function pairIntakeRows(rows,sources,own){
+  const matches=[],pairs=new Map(),left=new Set(sources);
+  for(const source of sources)for(const row of rows){
+    const rank=intakeRowMatch(row,source,own);
+    if(rank)matches.push({row,source,rank});
+  }
+  matches.sort((a,b)=>a.rank-b.rank);
+  for(const {row,source} of matches)if(!pairs.has(row)&&left.has(source)){pairs.set(row,source);left.delete(source)}
+  // Neither the day nor the numbers may choose between two identities.
+  const ambiguous=matches.some(({row,source,rank})=>{
+    const chosen=left.has(source)&&pairs.get(row);
+    if(!chosen||!identifiedIntakeRow(source)&&!identifiedIntakeRow(chosen))return false;
+    const level=Math.floor(intakeRowMatch(row,chosen,own));
+    return level>3&&Math.floor(rank)<=level;
+  });
+  return {pairs,left,ambiguous};
+}
+function retainProIntakeObservations(calculated,source,removedGhPoints,measurements,identity){
+  const original=source.intake.history,groups=new Map();
+  if(original.some(row=>!row||typeof row!=="object"))return null;
+  // The collector can include one unannotated copy of the old current row.
+  const copy=currentIntakeRow(original,intakeMeasurements(source.user));
+  for(const row of original)if(row!==copy){
+    const key=intakeRowKey(row);
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(row);
+  }
+  const result=calculated?de(calculated):[],own=currentIntakeRow(result,measurements);
+  const removed=[...removedGhPoints],retained=new Map();
+  for(const [key,sources] of groups){
+    const rows=result.filter(row=>intakeRowKey(row)===key),{pairs,left}=pairIntakeRows(rows,sources,own);
+    for(const [row,prior] of pairs)retained.set(row,Object.assign({},prior,row));
+    for(const row of [...left].sort((a,b)=>!a.ghId-!b.ghId)){
+      // Each deleted point accounts for at most one row the calculator dropped.
+      // Visits saved without point IDs hold a plain copy of its measurement.
+      const at=removed.findIndex(point=>row.ghId
+        ?point.id===String(row.ghId)&&(!row.uid||row.uid===point.uid)&&(!row.dateISO||row.dateISO===point.dateISO)
+        :point.key===key&&Object.keys(intakeRowExtra(row)).every(field=>field==="ghSync"));
+      if(at>=0){removed.splice(at,1);continue}
+      // The mirror of a kept point is left out when another row shows the same
+      // measurement. Its UID, or its day without one, must belong to that row.
+      const shown=(row.ghId||row.ghSync)&&rows.some(item=>{
+        const seen=item===own?identity:item;
+        return !(item.ghId&&pairs.has(item))&&(row.uid?row.uid===seen.uid:!row.dateISO||row.dateISO===seen.dateISO);
+      });
+      if(!shown)return null;
+    }
+  }
+  return result.map(row=>retained.get(row)||row);
+}
+function archivedProIntakeObservations(current,archive,working,measurements){
+  const own=currentIntakeRow(current,measurements),result=new Map();
+  for(const key of new Set(current.map(intakeRowKey))){
+    const equal=rows=>rows.filter(row=>row&&intakeRowKey(row)===key);
+    const live=pairIntakeRows(equal(current),equal(working),own);
+    const saved=pairIntakeRows([...live.pairs.values()],equal(archive),live.pairs.get(own));
+    if(live.ambiguous||saved.ambiguous)return null;
+    for(const [row,draft] of live.pairs)result.set(row,
+      Object.assign(de(saved.pairs.get(draft)||row),intakeRowExtra(draft),intakeRowExtra(row)));
+  }
+  return current.map(row=>result.get(row)||row);
+}
+function retainIntakeObservations(calculated,source,removedGhPoints=[],measurements=null,identity={}){
   const original=source.intake?.history;
   if(!Array.isArray(original)||!original.length)return calculated;
+  if(r.VildaGrowthMode?.pro())return retainProIntakeObservations(calculated,source,removedGhPoints,measurements,identity);
   const result=calculated?de(calculated):[],used=new Set();
   const [,years,months,height,weight]=intakeMeasurements(source.user);
   const plain=row=>Object.keys(row).every(key=>["ageMonths","ageYears","months","height","weight"].includes(key));
-  const removed=[...removedGhPoints],mirrors=[];
+  const removed=removedGhPoints.map(point=>point.key),mirrors=[];
   const retain=(row,age)=>{
     const index=result.findIndex((candidate,i)=>!used.has(i)&&candidate.ageMonths===age&&
       candidate.height===J(row.height)&&candidate.weight===J(row.weight));
@@ -1438,8 +1546,9 @@ function retainIntakeObservations(calculated,source,removedGhPoints=[]){
 // The intake calculator projects observations to numbers. Keep the complete
 // archived observation only when this draft still contains that unique point.
 // No removed point is inserted, even if its age matches another observation.
-function archivedIntakeObservations(current,archive,working){
+function archivedIntakeObservations(current,archive,working,measurements=null){
   if(!Array.isArray(current)||!Array.isArray(archive)||!Array.isArray(working))return current;
+  if(r.VildaGrowthMode?.pro())return archivedProIntakeObservations(current,archive,working,measurements);
   const fields=["ageMonths","ageYears","months","height","weight"];
   const pointKey=row=>JSON.stringify([ze(row?.ageMonths??row?.months,row?.ageYears),J(row?.height),J(row?.weight)]);
   function indexRows(rows){
@@ -1507,7 +1616,7 @@ function docProIntakeForVisit(visit,user,flush,carried,ghPoints,pending){
     if(!Array.isArray(archive)||!archive.some(row=>row&&(row.uid||row.dateISO||row.ghId||row.visitId||row.snapshotId)))return;
     const live=(baseline?JSON.parse(ref.applied):source).intake?.history,history=carried?carried.history:live;
     if(!Array.isArray(history))return live?.length?null:undefined;
-    const retained=archivedIntakeObservations(history,archive,live);
+    const retained=archivedIntakeObservations(history,archive,live,current);
     return retained?{history:retained}:null;
   }
   const sameScope=()=>{
@@ -1551,10 +1660,12 @@ function docProIntakeForVisit(visit,user,flush,carried,ghPoints,pending){
   const pal=home.document.getElementById("intakePal")?.value;
   if(baseline&&restoredVisitReference!==ref)return null;
   const applied=baseline?JSON.parse(ref.applied):source;
+  // The calculator hides the mirror of a GH point made from this measurement.
+  const identity={uid:home.VildaDataImportExport?.currentMeasurementUid?.(),dateISO:home.VildaDobAge?.measurementDayForVelocity?.()};
   // Both this pane's list for the save and the calculator's own list.
-  const kept=retainIntakeObservations(history,applied,removedGhPointMeasurements(applied,[ghPoints,home.ghTherapyPoints]));
+  const kept=retainIntakeObservations(history,applied,removedGhPointMeasurements(applied,[ghPoints,home.ghTherapyPoints]),current,identity);
   if(kept===null&&applied.intake?.history?.length)return null;
-  const retained=archivedIntakeObservations(kept,archive,applied.intake?.history);
+  const retained=archivedIntakeObservations(kept,archive,applied.intake?.history,current);
   if(kept&&retained===null)return null;
   return {history:retained??null,estKcalPerDay:estimate??null,pal:pal||null};
 }
