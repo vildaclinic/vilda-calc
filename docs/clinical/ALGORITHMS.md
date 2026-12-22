@@ -38039,6 +38039,9 @@ rekordy bez zmian. Na `audyt`: alert „Formularz zmienił się. Wykonaj tę czy
 - Uzupełnienie (P-SPOZYCIE-SESJA, 2026-12-14): od tej zmiany wariant „od razu” nie wywołuje już warunku błędu (sesja
   główna ma historię Startu już przy przejściu). Kontrolę przejął nowy wariant „odtworzenie” (komputer i telefon): wpis
   w trakcie obliczenia po odtworzeniu stanu, którego przejście nie kończy. Szczegóły: P-SPOZYCIE-SESJA.
+- Uzupełnienie (P-SPOZYCIE-F5, 2026-12-22): także ta droga zostawia już w sesji głównej wiersze tabeli zamiast `null`.
+  Wariant „odtworzenie” ustawia więc historię `null` sam (na czas zapisu przy przejściu tabeli nie da się odczytać).
+  Reguła i jej kontrola bez zmian: taką sesję mogła zostawić wcześniejsza wersja aplikacji.
 - Kontrola negatywna (`vilda_data_import_export.js` z `audyt`): wariant „od razu” czerwony 6 z 6 (komputer 3, telefon 3;
   treść alertu w komunikacie porażki). Wariant ze zgłoszenia zależy od wyścigu z kalkulatorem: w kolejnych seriach
   czerwony od 0 z 3 do 8 z 8. Na poprawce: 12 z 12 (4 serie po 3 testy: oba warianty na komputerze i telefon).
@@ -38128,6 +38131,8 @@ wizyty) A nie kończy: `vildaFlushPendingIntakeForVisit` świadomie je pomija i 
 i przejdzie do DocPro przed końcem takiego obliczenia, sesja główna nadal ma `null`. Tę drogę obsługuje
 P-DOCPRO-ZAPISZ-ZAMKNIJ (DocPro bierze historię z kalkulatora Startu) i pilnuje jej wariant „odtworzenie” testu #1280.
 B uzupełni sesję, jeśli Start pozostanie aktywny.
+Uzupełnienie (P-SPOZYCIE-F5, 2026-12-22): zapis sesji sprzed końca obliczenia niesie już wiersze tabeli zamiast `null`,
+nadal bez wyniku kcal/d. B dopisuje wynik. Test B sprawdza teraz właśnie to dopisanie.
 
 **Co się nie zmienia.** Wzory, PAL, sposób liczenia kcal/d, progi i jednostki. Format sesji, rekordu i wizyty;
 `vilda_data_import_export.js`, wskaźnik stanu zapisu, strażnik niezapisanych zmian, synchronizacja, sejf i zminifikowany
@@ -38180,6 +38185,80 @@ czekać na zapis.
 
 **Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Czy zlecić osobne zadanie dla
 `home-gabinet-gh-punkty-edycja.spec.mjs:334`.
+
+## Kalkulator i Gabinet: F5 zaraz po wpisaniu pomiaru zachowuje historię „Szacowanego spożycia energii” (P-SPOZYCIE-F5, SW 1.1.851, `vilda_data_import_export.js` 175, 2026-12-22)
+
+**Skąd.** Zlecenie właściciela z 2026-12-22. Błąd istnieje na `audyt` `68eebb2`. Sprawdzone osobno na otwartych #1383,
+#1388 i #1390: żaden go nie usuwa.
+
+**Objaw.** Samodzielny `index.html`, Gabinet (PRO), nowa wizyta zapisanego dziecka z historią pomiarów. Lekarz wpisuje
+dzisiejszy wzrost lub masę, a strona zostaje przeładowana (F5, odrzucenie karty przez przeglądarkę), zanim kalkulator
+skończy liczyć. Po przeładowaniu w tabeli „Szacowane spożycie energii” zostaje tylko bieżący pomiar i nie ma wyniku
+kcal/d. Tabela „Wzrastanie” jest pełna. Zakończona potem wizyta zapisuje się w tym stanie bez ostrzeżenia.
+
+**Przyczyna.** Zmiana pomiaru ustawia `window.intakeHistory = null`, a nowy wynik powstaje po 200 ms
+(`debouncedIntakeCalc`) i po obliczeniu. Sesja główna zapisana w tym czasie dostaje `intake.history: null`. Przy
+odtworzeniu `null` znaczy „brak historii” (`docs/ARCHITECTURE.md`), więc tabela zostaje pusta. W powłoce `app.html`
+zwykłe F5 było bezpieczne, bo powłoka kończy zaplanowane obliczenie przed zapisem przy zamykaniu (P-SPOZYCIE-SESJA, A).
+Ten sam `null` zostawał tam tylko wtedy, gdy obliczenia po odtworzeniu stanu nie dało się zakończyć (granica A).
+
+**Reguła** (komentarz `P-SPOZYCIE-F5`, funkcja `uncalculatedIntakeHistory` w `collectUserData`). Gdy
+`window.intakeHistory` nie jest tablicą, kolektor bierze historię z formularza:
+
+1. wcześniejsze pomiary z wierszy tabeli „Szacowane spożycie energii”, czytane tą samą funkcją co obliczenie
+   (`VildaEstimatedIntake.readIntakeRows`), więc niepełne wiersze są pomijane;
+2. bieżący pomiar z pól wieku, wzrostu i masy. Zablokowany pierwszy wiersz tabeli może jeszcze pokazywać poprzednią
+   wartość. Bez wieku, wzrostu lub masy bieżący pomiar nie jest dopisywany;
+3. kształt, kolejność i tożsamość pomiarów takie, jakie zatwierdzi obliczenie
+   (`VildaEstimatedIntakeRuntime.buildEstimatedIntakeWindowHistory`).
+
+Tablica w `window.intakeHistory` ma zawsze pierwszeństwo, także pusta `[]`. Usuniętego wiersza nie ma w tabeli, więc nie
+wraca. Pusta tabela bez bieżącego pomiaru daje `null`, jak dotąd. Wynik kcal/d nie jest zgadywany: w sesji pozostaje
+`estKcalPerDay: null`, a po przeładowaniu liczy go kalkulator.
+
+**Dlaczego w kolektorze.** `collectUserData` zasila sesję główną, zapis wizyty i porównania wskaźnika stanu zapisu. Obie
+strony porównania widzą więc te same wiersze. Zapis wizyty i tak najpierw kończy obliczenie, więc treść zwykłych
+wizyt się nie zmienia.
+
+**Co się nie zmienia.** Wzory, PAL, sposób liczenia kcal/d, progi i jednostki. Reguły parowania wierszy „Wzrastania”
+i „Spożycia” (P-TEMPO-GH-KOPIA, K13). Odtwarzanie sesji i znaczenie `null` oraz `[]`. Format sesji, rekordu i wizyty,
+sejf, synchronizacja, wygląd. Warstwy „Szacowanego spożycia energii” (AGENTS § 5) i ich pliki.
+
+**Klasyfikacja i wpływ kliniczny.** Zmiana funkcjonalna (integralność sesji roboczej), nie kliniczna w rozumieniu
+AGENTS § 3. Skutek dla lekarza jest jednak widoczny: po F5 wynik kcal/d, ocena ryzyka zaburzeń odżywiania i plan diety
+powstają z pełnej historii, a nie z jednego pomiaru. Wizyty zapisane wcześniej bez historii spożycia nie są naprawiane;
+ich pomiary są nadal w „Wzrastaniu”. Źródło medyczne: nie dotyczy.
+
+**Przypadek `wejście → oczekiwany wynik`** (dane fikcyjne). Fikcyjny Antoni, ur. 2013-06-17, wcześniejsze pomiary:
+7 l. 123,6 cm 23,9 kg; 9 l. 135 cm 29,9 kg; 10 l. 141 cm 33 kg; 12 l. 153 cm 40 kg; 13 l. 158 cm 46 kg. Nowa wizyta
+2026-12-22 (13 l. 6 mies.), 160 cm i 48 kg, F5 przed końcem obliczenia.
+- Oczekiwany wynik: pięć wcześniejszych wierszy i bieżący 160 cm/48 kg, 2436 kcal/d, tak samo jak bez przeładowania.
+  Zakończona wizyta ma sześć pomiarów i 2436 kcal/d.
+- Na `audyt`: tylko bieżący wiersz, brak kcal/d; zakończona wizyta ma jeden pomiar i `estKcalPerDay: null`.
+
+**Strażnicy.**
+- `tests/e2e/spozycie-f5-po-pomiarze.spec.mjs` (2; komputer; prawdziwy `index.html`, sejf efemeryczny, sieć tylko
+  127.0.0.1): wpis i F5, drugie F5 w trakcie odtwarzania, zapis wizyty; usunięty pomiar nie wraca, a „Wyczyść” usuwa
+  wszystko. Obliczenie jest wstrzymane tylko w zamykanym dokumencie, więc wynik nie zależy od szybkości przeglądarki.
+- `tests/unit/spozycie-f5-historia.test.mjs` (6): tożsamość pomiarów, Free, niepełne dane, usunięty wiersz i pusta
+  tabela, pierwszeństwo zatwierdzonego wyniku, brak modułów kalkulatora.
+- Kontrola negatywna (`vilda_data_import_export.js` z `audyt` `68eebb2`): przeglądarkowe czerwone 2 z 2, jednostkowe
+  4 z 6. Dwa zielone opisują zachowanie, które się nie zmienia (pierwszeństwo tablicy, brak modułów).
+- Zmienione pomocniki: `tests/support/spozycie-sesja-glowna.mjs` (test B) i `tests/support/docpro-zapisz-i-zamknij.mjs`
+  (wariant „odtworzenie”). Powód: uzupełnienia w P-SPOZYCIE-SESJA i P-DOCPRO-ZAPISZ-ZAMKNIJ.
+
+**Czego ta zmiana nie obejmuje.**
+- **Poprawianie zapisanej wizyty.** Tam tabela „Spożycia” jest po F5 pusta także po zakończonym obliczeniu, z innej
+  przyczyny (wyzerowanie karty po zmianie wieku). Naprawia to #1383. Sprawdzone razem: samo #1383 zachowuje historię po
+  F5 wykonanym po 6 s, ale nie od razu po wpisie; #1383 z tą poprawką w obu przypadkach. Zmiany się uzupełniają.
+- **Usunięcie wiersza i F5 w ciągu ok. 200 ms.** Usunięcie wiersza nie zeruje `window.intakeHistory`, więc sesja dostaje
+  jeszcze starą tablicę i wiersz wraca w „Spożyciu”, a w „Wzrastaniu” go nie ma. Zachowanie identyczne na `audyt`.
+  Zgłoszone właścicielowi jako osobny błąd.
+
+**Wersje.** `vilda_data_import_export.js` 174 → 175 (`index.html`, `docpro.html`, `kalkulator-klirens.html`, `vilda_smoke_tests.js`); precache append-only; `SW_VERSION` 1.1.850 → 1.1.851 (+ pin w `tests/unit/klirens-ui-model.test.mjs`); `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje` względem `audyt` `68eebb2`.
+
+**Co pozostaje decyzją właściciela.** Potwierdzenie klasyfikacji (zmiana funkcjonalna), scalenie i wdrożenie. Czy
+zlecić osobny błąd z usuniętym wierszem.
 
 ## Gabinet: „Zakończ wizytę” zamyka nową wizytę za pierwszym kliknięciem także na wolnym urządzeniu (P-ZAKONCZ-WIZYTE-ODCISK, SW 1.1.763, `vilda_data_import_export.js` 147, 2026-12-14)
 
