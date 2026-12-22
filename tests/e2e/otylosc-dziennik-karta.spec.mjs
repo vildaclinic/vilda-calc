@@ -388,6 +388,7 @@ test.describe('Karta pacjenta — dziennik leczenia otyłości', () => {
     await okno.getByRole('button', { name: 'Zapisz poprawkę' }).click();
     await expect(pytanie.locator('.vdo-msg-t')).toHaveText('Nowa data przenosi wpis z cyklu 2 do cyklu 1 (Wegovy, 10.01–01.03.2026). Zapisać poprawkę?');
     await expect(pytanie.getByRole('button')).toHaveText(['Popraw datę', 'Zapisz mimo to']);
+    await expect(pytanie.getByRole('button', { name: 'Zapisz mimo to' }), 'przycisk w kolorze, jak na planszy K5').toHaveCSS('background-color', /^rgb\(0, (131, 141|109, 117)\)$/); // druga wartość: kursor nad przyciskiem
     await pytanie.getByRole('button', { name: 'Popraw datę' }).click();
     await expect(pytanie).toBeHidden();
     await expect(okno.locator('#vdoDate')).toBeFocused();

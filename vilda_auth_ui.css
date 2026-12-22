@@ -3218,6 +3218,18 @@ textarea.vdo-input {
   min-height: 48px;
 }
 
+/* Makieta K5: główny przycisk okna wpisu w kolorze. Okno stoi poza .vilda-auth-root, więc bez tego wybiela go ogólny styl przycisków. */
+.vdo-dialog .vilda-auth-btn-primary {
+  border-color: var(--primary) !important;
+  background: var(--primary) !important;
+  color: #fff !important;
+}
+
+.vdo-dialog .vilda-auth-btn-primary:hover {
+  border-color: #006d75 !important;
+  background: #006d75 !important;
+}
+
 .vdo-sr {
   position: absolute;
   width: 1px;

@@ -47215,6 +47215,8 @@ a od wpisów cyklu zależą redukcja i ocena wg ChPL.
    wizycie.”. Makieta tego przypadku nie pokazywała.
 4. Pytania w oknie wpisu (także o datę z przyszłości i o drugi wpis z tą samą datą i masą) przewijają okno tak, żeby przyciski było widać
    na telefonie.
+5. Główne przyciski okna wpisu („Zapisz wpis”, „Zapisz poprawkę”, „Zapisz mimo to”) są w kolorze, jak na planszy; dotąd wybielał je
+   ogólny styl przycisków.
 
 **Przypadki** (dane fikcyjne; testy `tests/unit/karta-leczenie.test.mjs`, „P-OTYLOSC-PRZYWROC”, i
 `tests/e2e/otylosc-dziennik-karta*.spec.mjs`):
