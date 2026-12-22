@@ -57338,9 +57338,10 @@ i treść nowego raportu.
   miała co najmniej 19 lat, zaczyna się od wyczyszczenia wzrostu i obwodów
   z tamtej wizyty. To czynność aplikacji, nie korekta lekarza. Powiązane
   pomiary historyczne zostają więc w obu formularzach, a z „Szacowanego
-  spożycia energii” znika tylko wiersz bieżącego pomiaru. Wcześniej ta
-  czynność opróżniała jedną z dwóch tabel i nowej wizyty nie można było
-  zapisać. Gdy powiązanych pomiarów nie ma, działanie jest takie jak dotąd.
+  spożycia energii” znika tylko wiersz bieżącego pomiaru. Wcześniej tabela
+  spożycia była opróżniana i tworzona od nowa z tych samych wartości, ale
+  powiązanie pomiarów się zrywało i nowej wizyty nie można było zapisać.
+  Gdy powiązanych pomiarów nie ma, działanie jest takie jak dotąd.
 
 Przykład fikcyjny z `tests/e2e/gabinet-wizyta-doroslego-zapis.spec.mjs`. Ostatnia
 wizyta w wieku 19 lat, 165 cm i 64 kg, oraz cztery pomiary z dzieciństwa (84, 108,
