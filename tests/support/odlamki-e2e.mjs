@@ -186,8 +186,8 @@ export const SCENARIUSZE_OTYLOSCI = Object.freeze({
     'kotwica-okna-chpl.spec.mjs',
     // Strona główna z pomiarami od pacjenta — konsument dziennika (decyzja właściciela 2026-12-16).
     'otylosc-strona.spec.mjs',
-    // Skok Karta → monitor DocPro.
-    'otylosc-skok-docpro.spec.mjs', 'otylosc-skok-lifetime.spec.mjs',
+    // Skok Karta → monitor DocPro i monitor w powłoce, gdy pacjent wraca do DocPro inną drogą (P-OTYLOSC-PORZADEK).
+    'otylosc-skok-docpro.spec.mjs', 'otylosc-skok-lifetime.spec.mjs', 'otylosc-docpro-powloka.spec.mjs',
   ]),
   zrodla: zrodlaOtylosci('obesity_therapy_monitor.js', 'obesity_therapy.js', 'obesity_response_criteria.js',
     'vilda_cykle_leczenia.js', 'vilda_skok_docpro.js', 'docpro.html'),

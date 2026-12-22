@@ -182,6 +182,94 @@ describe('Postępy dorosłego z dziennika leczenia', () => {
     expect(mR.punktDecyzyjny.tydzienOdOdniesienia).not.toBeNull();
     expect(mR.ostrzezenia.join(' ')).not.toContain('dwie wersje');
     expect(mR.seria[mR.seria.length - 1].masa).toBe(98.6);
+
+    // P-OTYLOSC-PORZADEK, DO14 (e): zapis wizyty zna poprawkę, której notatki na tym urządzeniu nie ma.
+    const wizyta = D.zloz(zapisane(D, p0, '2026-11-10T19:00:00.000Z').concat(zapisane(D, D.planPoprawki(baza, PID, p0.entryId, kontS({ weight: 98.6 })), '2026-11-11T08:00:00.000Z')), sax).punkty;
+    const mB = zKarty(P, D.zloz(zapisane(D, p0, '2026-11-10T19:00:00.000Z'), wizyta).punkty);
+    expect([mB.punktDecyzyjny.bezOsi, mB.punktDecyzyjny.tydzienOdOdniesienia]).toEqual(['konflikt-wersji-wpisu', null]);
+    expect(mB.ostrzezenia).toContain('Na tym urządzeniu brakuje wersji wpisu z 10.11.2026 — punktu oceny wg ChPL nie postawiono; '
+      + 'wykres pokazuje wersję, która na nim jest. Brakująca zwykle dociera z synchronizacją. Jeżeli się nie pojawi, otwórz ten wpis '
+      + 'w zakładce „Leczenie”, „Wpisy leczenia”, sprawdź go i zapisz.');
+    expect(mB.ostrzezenia.join(' ')).not.toContain('dwie wersje');
+    expect(mB.seria).toEqual(bez.seria);
+
+    // Dwie wersje na urządzeniu, a zapis wizyty zna jeszcze trzecią — jedno zdanie, o wyborze wersji.
+    const trzecia = zapisane(D, D.planPoprawki(baza, PID, p0.entryId, kontS({ weight: 97.9 }), { teraz: new Date('2100-01-01T08:00:00.000Z') }), '2026-11-11T08:10:00.000Z');
+    const dwie = notatki.slice(0, -1); // bez zapisanego wyboru wersji
+    const mT = zKarty(P, D.zloz(dwie, D.zloz(dwie.concat(trzecia), sax).punkty).punkty);
+    expect(mT.ostrzezenia.filter((o) => /dwie wersje|brakuje wersji/.test(o))).toHaveLength(1);
+    expect(mT.ostrzezenia.join(' ')).toContain('Wpis z 10.11.2026 ma dwie wersje');
+  });
+
+  describe('dziennik dorosłego (Saxenda) z kilkoma wpisami', () => {
+    const wpis = (dateISO, weight, mies, nad = {}) => kontynuacja({ type: 'continue', dateISO, weight, ageMonths: mies, height: 170, drug: SAXENDA.drug, substance: SAXENDA.substance, dose: '3,0 mg / dobę', ...nad });
+    const LECZENIE = [wpis('2026-06-01', 112, 5, { type: 'start', dose: '0,6 mg / dobę' }), wpis('2026-07-06', 108, 6), wpis('2026-10-05', 101, 9), wpis('2026-11-02', 99, 10)];
+    let chwila;
+    beforeEach(() => { chwila = Date.parse('2026-11-10T19:00:00.000Z'); });
+    const teraz = () => ({ teraz: new Date(chwila += 60e3) });
+    const zapis = (plan) => zapisane(D, plan, new Date(chwila).toISOString());
+    const dziennik = (leczenie) => leczenie.reduce((n, d) => n.concat(zapis(D.planNowego(D.zloz(n, []), PID, d, teraz()))), []);
+    /** Równoległe poprawki tej samej wersji wpisu nr `ktory`. */
+    const poprawki = (n, leczenie, ktory, ...zmiany) => {
+      const s = D.zloz(n, []);
+      return zmiany.flatMap((z) => zapis(D.planPoprawki(s, PID, s.wpisy[ktory].entryId, { ...leczenie[ktory], ...z }, teraz())));
+    };
+
+    it('nowsza wersja jest Zakończeniem i reszta leczenia zostaje bez Włączenia — powodem są dwie wersje, jak w Karcie', () => {
+      const notatki = dziennik(LECZENIE);
+      const m = zKarty(P, D.zloz(notatki.concat(poprawki(notatki, LECZENIE, 1, { weight: 107.6 }, { type: 'end' })), []).punkty);
+      expect(m.cykl).toMatchObject({ numer: 2, bezWlaczenia: true });
+      expect(m.punktDecyzyjny.bezOsi).toBe('konflikt-wersji-wpisu');
+      expect(m.ostrzezenia.join(' ')).toContain('Wpis z 06.07.2026 ma dwie wersje');
+    });
+
+    // Dwie wersje w środku dawnego cyklu nie mają nic wspólnego z tym, że bieżący nie ma Włączenia: po wyborze wersji
+    // punktu oceny nadal by nie było, a lekarz nie wiedziałby dlaczego.
+    it('bieżący cykl bez Włączenia i dwie wersje w dawnym cyklu — powodem jest brak Włączenia, jak w Karcie', () => {
+      const leczenie = [
+        wpis('2025-01-13', 126, 0, { type: 'start', ageYears: 46 }), wpis('2025-04-14', 121, 3, { ageYears: 46 }), wpis('2025-10-13', 118, 9, { type: 'end', ageYears: 46 }),
+        ...LECZENIE.slice(1),
+      ];
+      const notatki = dziennik(leczenie);
+      const dwie = poprawki(notatki, leczenie, 1, { weight: 120.4 }, { weight: 121.6 });
+      const wizyta = D.zloz(notatki.concat(poprawki(notatki, leczenie, 1, { weight: 119 })), []).punkty;
+      for (const s of [D.zloz(notatki.concat(dwie), []), D.zloz(notatki, wizyta)]) {
+        expect(s.punkty.filter((p) => p.dziennik.konflikt || p.dziennik.brakuje).map((p) => p.dateISO)).toEqual(['2025-04-14']);
+        const m = zKarty(P, s.punkty);
+        expect(m.cykl).toMatchObject({ numer: 2, bezWlaczenia: true });
+        expect(m.punktDecyzyjny.bezOsi).toBe('brak-punktu-wlaczenia');
+        expect(m.ostrzezenia.join(' ')).toContain('bez punktu „Włączenie”');
+        expect(m.ostrzezenia.join(' ')).not.toMatch(/dwie wersje|brakuje wersji/);
+      }
+    });
+
+    // Dawny punkt bez daty (przeniesiony z wizyty); poprawkę z dopisaną datą zna na razie tylko zapis wizyty.
+    it('wpis bez daty: „bez daty”, a nie „z bez daty”', () => {
+      const dawne = [pkt('d-start', 'start', '', 112, SAXENDA, 0), pkt('d-kont', 'continue', '', 104, SAXENDA, 5), pkt('d-kont2', 'continue', '', 101, SAXENDA, 8)];
+      const n = zapis({ ok: true, wersje: D.planMigracji(D.zloz([], dawne), PID) });
+      const s = D.zloz(n, dawne);
+      const poprawka = (k, dateISO, weight) => zapis(D.planPoprawki(s, PID, s.wpisy[k].entryId, { ...s.wpisy[k].biezaca.dane, dateISO, weight }, teraz()));
+      const zdanie = (...nn) => zKarty(P, D.zloz(n, D.zloz(n.concat(...nn), dawne).punkty).punkty).ostrzezenia.join(' ');
+      expect(zdanie(poprawka(1, '2026-06-01', 103))).toContain('Na tym urządzeniu brakuje wersji wpisu bez daty — punktu');
+      expect(zdanie(poprawka(1, '2026-06-01', 103), poprawka(2, '2026-09-01', 100))).toMatch(/brakuje wersji wpisów bez daty( i bez daty)? — punktu/);
+      // „Usuń” i „Przywróć” na jednym urządzeniu (wpis dalej bez daty), poprawka na drugim — dwie wersje.
+      const B = poprawka(1, '2026-06-01', 103);
+      const u = zapis(D.planUsuniecia(s, PID, s.wpisy[1].entryId, teraz()));
+      const p = zapis(D.planPrzywrocenia(D.zloz(n.concat(u), dawne), PID, s.wpisy[1].entryId, teraz()));
+      expect(zKarty(P, D.zloz(n.concat(B, u, p), dawne).punkty).ostrzezenia.join(' ')).toContain('Wpis bez daty ma dwie wersje');
+    });
+
+    it('kilka takich wpisów — jedno poprawne zdanie', () => {
+      const notatki = dziennik(LECZENIE);
+      const lista = (...ktore) => D.zloz(notatki.concat(ktore.flatMap((k) => poprawki(notatki, LECZENIE, k, { weight: 104 }))), []).punkty;
+      const dwa = zKarty(P, D.zloz(notatki, lista(1, 2)).punkty).ostrzezenia;
+      expect(dwa).toContain('Na tym urządzeniu brakuje wersji wpisów z 06.07.2026 i 05.10.2026 — punktu oceny wg ChPL nie postawiono; '
+        + 'wykres pokazuje wersje, które na nim są. Brakujące zwykle docierają z synchronizacją. Jeżeli się nie pojawią, otwórz te wpisy '
+        + 'w zakładce „Leczenie”, „Wpisy leczenia”, sprawdź je i zapisz.');
+      expect(zKarty(P, D.zloz(notatki, lista(1, 2, 3)).punkty).ostrzezenia.join(' ')).toContain('wersji wpisów z 06.07.2026, 05.10.2026 i 02.11.2026 —');
+      const dwie = [1, 2].flatMap((k) => poprawki(notatki, LECZENIE, k, { weight: 104 }, { weight: 105 }));
+      expect(zKarty(P, D.zloz(notatki.concat(dwie), []).punkty).ostrzezenia.join(' ')).toContain('Wpisy z 06.07.2026 i 05.10.2026 mają dwie wersje');
+    });
   });
 
   it('konflikt w zakończonym, wcześniejszym cyklu nie wstrzymuje oceny bieżącego', () => {
