@@ -68,6 +68,20 @@ w komunikacie hipoglikemii nadal pochodzi z `readMainSession()`. Komunikat
 odświeża się też po `vilda:growth-mode-changed`. Próby: nowe przypadki
 w `tests/unit/cukrzyca-kontekst.test.mjs`.
 
+**Steroidy i HOMA-IR podczas odnowienia planu (22.12.2026).** Baza: `audyt`
+`0460ccc9d17c072ac1db68ce88c7030e1398d150`. Łatka dotyczy czytelnego bloku
+obu kalkulatorów w `custom-fixes.js`, przed `window.__vildaHomaRehydrate`.
+`readContext()` bierze właściciela z `readMainSessionVisit()`, gdy adapter
+czeka na potwierdzenie planu konta, i nie zwraca wtedy pomiarów. Gość nie
+ma planu, więc jego dane kalkulator odczytuje jak dotąd. `refresh()` osobno
+sprawdza właściciela i pomiary. Nasłuch pól zapamiętuje w `touched` wpisy
+sprzed potwierdzenia, a lista zdarzeń obejmuje `vilda:growth-mode-changed`.
+W `steroidy.html` te wpisy uwzględnia `restoreSteroidSession()`,
+a `vildaClearSteroidCalculation()` usuwa też szkic, który czeka na dane.
+Artefaktu nie przebudowano. Próby:
+`tests/unit/kalkulatory-odnowienie-planu.test.mjs`
+i `tests/e2e/kalkulatory-odnowienie-pro.spec.mjs`.
+
 ## Uprawnienia edytora szablonów Notatnika
 
 Czytelne źródło kontroli zapisu, przypięcia i usunięcia szablonu oraz punkty

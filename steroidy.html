@@ -1922,8 +1922,12 @@
           const sourceRowsEl = document.getElementById('sourceRows');
           if (!form || !sourceRowsEl) return;
 
-          const rowsData = Array.isArray(data.rows) ? data.rows : [];
-          if (rowsData.length === 0) return;
+          // Fields used before the visit data arrived keep the newer entry.
+          const touched = context.touched || new Set();
+          const rowsData = !touched.has('sourceRows') && Array.isArray(data.rows) ? data.rows : [];
+          if (rowsData.length === 0 && !touched.size) return;
+          const targetSel = document.getElementById('targetDrug');
+          const chosenTarget = touched.has('targetDrug') ? targetSel?.value : null;
 
           // Upewnij się, że mamy odpowiednią liczbę wierszy
           let domRows = Array.from(sourceRowsEl.querySelectorAll('.dose-row'));
@@ -1963,9 +1967,12 @@
           }
 
           // Ustaw wartości globalne
-          const targetSel = document.getElementById('targetDrug');
-          if (targetSel && data.targetDrug !== undefined) {
+          // A dose and its target share one drug group. When the draft and the newer
+          // entry come from different groups, keep the target that fits the dose.
+          if (targetSel && data.targetDrug !== undefined && targetSel.value !== chosenTarget) {
+            const shown = targetSel.value;
             targetSel.value = data.targetDrug;
+            if (touched.has('sourceRows') && targetSel.selectedIndex < 0) targetSel.value = shown;
           }
 
           // Only local overrides are restored. Version 2 has no provenance,
@@ -1974,6 +1981,7 @@
           const known = data.version === 3 && Array.isArray(data.manual) && data.source;
           const measures = ['weight', 'height'];
           for (const id of measures) {
+            if (touched.has(id)) continue;
             if (known ? data.manual.includes(id) : data[id] != null && data[id] !== context.user[id]) {
               context.manual.add(id);
               document.getElementById(id).value = data[id] ?? '';
@@ -1985,14 +1993,16 @@
           const cycleLenEl = document.getElementById('cycleLen');
           const hptaOnlyEl = document.getElementById('hptaOnly');
 
-          if (cycleLenEl && data.cycleLen !== undefined) cycleLenEl.value = data.cycleLen;
-          if (hptaOnlyEl && typeof data.hptaOnly === 'boolean') hptaOnlyEl.checked = data.hptaOnly;
+          if (cycleLenEl && data.cycleLen !== undefined && !touched.has('cycleLen')) cycleLenEl.value = data.cycleLen;
+          if (hptaOnlyEl && typeof data.hptaOnly === 'boolean' && !touched.has('hptaOnly')) hptaOnlyEl.checked = data.hptaOnly;
+          // The chart-only mode hides other fields. It needs an AAS dose.
+          updateAasFields();
           toggleHptaMode();
           updateRemoveButtons();
 
           // Zaznacz porównywane leki
           const compareSel = document.getElementById('compareDrugs');
-          if (compareSel && Array.isArray(data.compareDrugs)) {
+          if (compareSel && Array.isArray(data.compareDrugs) && !touched.has('compareDrugs')) {
             Array.from(compareSel.options).forEach(opt => {
               opt.selected = data.compareDrugs.includes(opt.value);
             });
@@ -2067,7 +2077,8 @@
           if (window.frameElement?.hidden || sessionStorage.getItem('vildaCurrentPatientId')) return false;
           const current = binding.refresh();
           binding.resetReview();
-          resetSteroids(current);
+          // Also drop the saved draft while it still waits for the visit data.
+          resetSteroids(current && {...current, restorable: true});
           return true;
         };
 
