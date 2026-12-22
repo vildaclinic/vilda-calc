@@ -1417,7 +1417,8 @@ html.vilda-home-workspace .vpt-ghp-dialog :is(.vpt-ghp-confirm, .vpt-ghp-dfoot) 
 .vpt-ghp-dialog .vpt-ghp-inv-head { display: flex; align-items: flex-start; gap: var(--space-10px); min-width: 0; }
 .vpt-ghp-dialog .vpt-ghp-inv-text { display: flex; flex-direction: column; gap: var(--space-4px); min-width: 0; color: #8f1d1d; font-size: 15px; line-height: 1.45; }
 .vpt-ghp-dialog .vpt-ghp-inv-q { font-size: 16px; font-weight: 700; }
-.vpt-ghp-dialog .vpt-ghp-reasons { display: flex; flex-direction: column; gap: var(--space-8px); min-width: 0; margin: 0; padding: 0; border: 0; }
+/* Bez „szkła” ogólnych styli `fieldset`: przewijana treść paska ucinałaby jego cień równą linią nad przyciskami. */
+.vpt-ghp-dialog .vpt-ghp-reasons { display: flex; flex-direction: column; gap: var(--space-8px); min-width: 0; margin: 0; padding: 0; border: 0; border-color: transparent !important; background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 /* K5-7 (2026-12-12): globalny `legend` ze style.css ustawia legendę absolutnie (top, tło karty) —
  * tutaj legenda wraca do zwykłego przepływu, żeby nie nachodziła na pierwszą przyczynę. */
 .vpt-ghp-dialog .vpt-ghp-reasons > legend { position: static; inset: auto; float: none; max-inline-size: 100%; border-radius: 0; background: none; margin: 0 0 var(--space-8px); padding: 0; color: var(--vpt-ink); font-size: 15px; font-weight: 600; line-height: 1.4; }

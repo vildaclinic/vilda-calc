@@ -195,6 +195,8 @@ for (const [width, height] of [[320, 568], [360, 640], [375, 667], [390, 844], [
         await expect.poll(() => frame.evaluate(() => window.innerWidth)).toBeGreaterThan(pionowo.width);
       }
       const cofnij = pasek.getByRole('button', { name: 'Nie unieważniaj' }), uniewaznij = pasek.getByRole('button', { name: dzialanie });
+      // Bez cienia ogólnych styli `fieldset` — przewijana treść ucinałaby go równą linią nad przyciskami.
+      await expect(pasek.locator('.vpt-ghp-reasons').first()).toHaveCSS('box-shadow', 'none');
       // Telefon poziomo z komunikatem odmowy ma na treść paska ok. 40 px — mniej niż wysokość pola; tekst w polu widać.
       const polePoOdmowie = width > height ? 0.75 : 0.95;
       const naEkranie = async () => {
