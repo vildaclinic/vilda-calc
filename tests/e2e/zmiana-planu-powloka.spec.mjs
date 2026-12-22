@@ -137,6 +137,54 @@ test('gość po zalogowaniu na konto Free: „Wyczyść” usuwa dane gościa ze
   expect(komunikaty).toEqual([]);
 });
 
+// Szkic z PRO ma same ustawienia, więc nie ma w nim czego odrzucać. Zapisany wprost, bo nowe
+// konto przechodzi w teście przez plan Free i aplikacja może wtedy odmówić zapisu szkicu.
+async function pustySzkic(start) {
+  await start.evaluate(() => sessionStorage.setItem('vildaMainSessionV1',
+    JSON.stringify({ version: 1, name: '', user: { sex: 'F' }, _vildaGrowthPlan: 'pro' })));
+}
+
+test('wygaśnięcie PRO przy pustych formularzach: „Wyczyść” w Klirensie o nic nie pyta', async ({ page }) => {
+  const { strona: start, komunikaty } = await konto(page, 'pro', { powloka: true });
+  const docpro = await panel(page, 'docpro'), klirens = await panel(page, 'klirens');
+  await pustySzkic(start);
+  await ustawPlanPowloki(page, 'free');
+  for (const dokument of [start, docpro, klirens]) {
+    await expect.poll(() => dokument.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().planConflict)).toBe('empty');
+  }
+  await (await visibleChromeMenu(page)).locator('[data-menu-clear]').click();
+  for (const dokument of [klirens, start, docpro]) await bezStarychDanych(dokument);
+  await bezPytan(page);
+  expect(komunikaty).toEqual([]);
+});
+
+test('wygaśnięcie PRO: „Wyczyść” w Klirensie pyta o dane wpisane potem tylko w Starcie', async ({ page }) => {
+  const { strona: start, komunikaty } = await konto(page, 'pro', { powloka: true });
+  await pustySzkic(start);
+  await ustawPlanPowloki(page, 'free');
+  for (const [id, wartosc] of Object.entries(SZKIC)) await start.locator('#' + id).fill(wartosc);
+  await start.locator('#weight').blur();
+  const przedStart = await stan(start);
+  expect(przedStart).toMatchObject({ blokada: true, pacjent: null, pola: { lastName: 'Testowa', height: '135', weight: '30' } });
+  expect(przedStart.szkic).not.toContain('Testowa');
+
+  // Klirens otwarty dopiero teraz nie dostał tych danych: w blokadzie nie trafiają do szkicu.
+  const klirens = await panel(page, 'klirens');
+  const przed = await stan(klirens);
+  expect(przed).toMatchObject({ blokada: true, gotowe: false, pacjent: null, pola: { height: '', weight: '' } });
+  await (await visibleChromeMenu(page)).locator('[data-menu-clear]').click();
+  await anuluj(klirens, 'wyczysc', przed);
+  expect(await stan(start)).toEqual(przedStart);
+  await (await visibleChromeMenu(page)).locator('[data-menu-clear]').click();
+  await odrzuc(klirens, 'wyczysc');
+  await expect.poll(async () => (await stan(start)).pola, { timeout: 30_000 })
+    .toEqual({ lastName: '', firstName: '', age: '', height: '', weight: '' });
+  await bezPytan(page);
+  await bezStarychDanych(start);
+  await bezStarychDanych(klirens);
+  expect(komunikaty).toEqual([]);
+});
+
 test('Jednostki laboratoryjne otwarte przed zakupem PRO biorą wiek wczytanego dziecka bez przeładowania strony', async ({ page }) => {
   const { strona: start, ids, komunikaty } = await konto(page, 'free', { powloka: true });
   await wpisz(start);

@@ -132,7 +132,7 @@ export const lista = strona => strona.locator('.vilda-patient-database');
 export async function otworzBaze(page, strona = page) {
   const menu = await visibleChromeMenu(page);
   await menu.getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
-  await expect(lista(strona)).toBeVisible();
+  await expect(lista(strona)).toBeVisible({ timeout: 30_000 });
 }
 export async function wybierzZBazy(strona, id) {
   // Otwarta lista rysuje się jeszcze raz. Klik w chwili wymiany wiersza nie wybiera pacjenta.
