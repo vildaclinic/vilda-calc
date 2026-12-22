@@ -278,10 +278,10 @@ function podpowiedz(h) {
   win.VildaSaveStatusIndicator = { ...h.stan, getState: () => 'new_patient' };
   h.doc.addEventListener('vilda:patient-loaded', event => h.session.setItem(KARTA, event.detail.patientId));
   h.pola.name.value = 'Fikcyjny';
-  const { ks, ko } = new Function('i', 'jt', 'bo', 'wo', 'currentPatientSuggestions', 'patientSuggestionDirectory', 'Ha', 'Bz0', 'Ua', 'mo',
+  const { ks, ko } = new Function('i', 'jt', 'bo', 'wo', 'currentPatientSuggestions', 'patientSuggestionDirectory', 'Ha', 'Bz0', 'Ua',
     `${plik.slice(od, plik.indexOf('var ws=', od))}\n${funkcjaZ(plik, 'ko')}\n${funkcjaZ(plik, 'ks')}\nreturn { ks, ko };`)(
     win, () => win.VildaVault, () => false, () => { throw new Error('To nie jest ta sama osoba.'); },
-    () => true, {}, { includes: () => true }, () => false, () => {}, { lastName: true });
+    () => true, {}, { includes: () => true }, () => false, () => {});
   return Object.assign(ks, { zListy: () => ko({ patientId: PACJENT, header: { name: 'Fikcyjny Jan' } }, { id: 'lastName' }) });
 }
 
@@ -330,10 +330,13 @@ describe('podpowiedź po wpisaniu samego nazwiska', () => {
     expect(h.win.applyLoadedData.mock.lastCall[0]).toMatchObject({ name: 'Fikcyjny Jan' });
   });
 
-  it('bez konfliktu wybór z listy wpisuje nazwisko od razu, jak dotąd', () => {
+  it('bez konfliktu nazwisko z listy też wpisuje dopiero wczytanie karty', async () => {
     const h = kartaPoZmianiePlanu({ plan: 'pro' });
     podpowiedz(h).zListy();
-    expect(h.pola.name.value).toBe('Fikcyjny Jan');
+    expect(h.pola.name.value).toBe('Fikcyjny');
+    await vi.waitFor(() => expect(h.session.getItem(KARTA)).toBe(PACJENT));
+    expect(h.okno()).toBeNull();
+    expect(h.win.applyLoadedData.mock.lastCall[0]).toMatchObject({ name: 'Fikcyjny Jan' });
   });
 });
 
