@@ -104,10 +104,11 @@ describe('vilda_pola_tozsamosci.js — reguła blokady', () => {
     expect(obce.pola.sex.disabled).toBe(true);
   });
 
-  it('nasłuchuje zdarzeń wczytania, zapisu, odtworzenia, bazy, wyczyszczenia oraz input/change', () => {
+  it('nasłuchuje zdarzeń wczytania, zapisu, odtworzenia, bazy, wyczyszczenia, planu oraz input/change', () => {
     const { nasluchy } = srodowisko();
     ['vilda:patient-loaded', 'vilda:patient-saved', 'vilda:state-restored', 'vilda:json-imported',
-      'vilda:baseline-refreshed', 'vilda:user-state-cleared', 'input', 'change'].forEach((n) => expect(nasluchy.doc[n], n).toBeTruthy());
+      'vilda:baseline-refreshed', 'vilda:user-state-cleared', 'vilda:growth-mode-changed',
+      'input', 'change'].forEach((n) => expect(nasluchy.doc[n], n).toBeTruthy());
     expect(nasluchy.win['vilda:user-state-cleared']).toBeTruthy();
   });
 
@@ -287,6 +288,70 @@ describe('Podpowiedź pacjenta przy zablokowanym polu tożsamości (P-TOZSAMOSC-
     document.dispatchEvent(new CustomEvent('vilda:tozsamosc-zmiana', { detail: { zablokowane: true } }));
     expect(calls).toEqual(['invalidate']);
     expect(src).toContain('function bs(t){if(t&&Bz0(t.target)){Ua();return}');
+  });
+
+  it('wybór z listy zostawia w formularzu wpisaną nazwę: nazwę pacjenta wpisuje dopiero przyjęte wczytanie', () => {
+    const row = { patientId: 'p-1', header: { name: 'Fikcyjny Antoni' } }, loads = [];
+    let current = true;
+    const fields = Object.fromEntries(['basicGrowthName', 'advName', 'firstName', 'name'].map(id =>
+      [id, Object.assign(new EventTarget(), { id, value: 'Ant' })]));
+    const choose = new Function('i', 'mo', 'Ha', 'Ua', 'ks', 'Bz0', 'currentPatientSuggestions',
+      `var patientSuggestionDirectory = {}; ${wytnij('ko')} return ko;`)(
+      { document: { getElementById: id => fields[id] }, Event }, { firstName: 1 }, [row], () => {},
+      (...load) => loads.push(load), field => !!field.readOnly, () => current,
+    );
+    for (const id of ['basicGrowthName', 'advName', 'firstName']) choose(row, fields[id]);
+    expect(Object.values(fields).map(field => field.value)).toEqual(['Ant', 'Ant', 'Ant', 'Ant']);
+    expect(loads.splice(0)).toEqual(Array(3).fill(['p-1', 'Fikcyjny Antoni']));
+    choose({ ...row }, fields.advName);
+    choose(row, { ...fields.advName, readOnly: true });
+    current = false;
+    choose(row, fields.advName);
+    expect(loads, 'nieaktualna lista i zablokowane pole nie wczytują').toEqual([]);
+  });
+
+  it('pole nazwy w „Obliczeniach wzrostowych” dostaje podpowiedź, gdy karta Free pojawia się po potwierdzeniu planu', () => {
+    const document = new EventTarget(), win = new EventTarget(), fields = {}, shown = [];
+    let free = false, closed = 0;
+    win.document = document;
+    win.VildaGrowthMode = { free: () => free };
+    document.getElementById = id => fields[id] || null;
+    const add = id => {
+      const field = Object.assign(new EventTarget(), { id, isConnected: true, setAttribute() {} });
+      fields[id] = field;
+      return field;
+    };
+    const planChanged = () => document.dispatchEvent(new Event('vilda:growth-mode-changed'));
+    const typeIn = field => { field.dispatchEvent(new Event('input')); return shown.splice(0); };
+    const first = add('firstName');
+    const active = new Function('i', 'vo', 'kn', 'showPatientSuggestions', 'Ua', 'clearPatientSuggestions',
+      `var yo = false, Xe = null, patientSuggestionChanges = new Set(); function gs() {} function xs() {}
+       ${wytnij('patientSuggestionsChanged')} ${wytnij('Ii')} Ii();
+       return field => { Xe = field; };`)(
+      win, ['firstName', 'basicGrowthName'], null, event => shown.push(event.currentTarget), () => { closed++; }, () => {},
+    );
+    // The card is not there when the page starts. Only a confirmed Free plan adds it.
+    const card = add('basicGrowthName');
+    planChanged();
+    expect(typeIn(first)).toEqual([first]);
+    expect(typeIn(card)).toEqual([]);
+    free = true;
+    planChanged(); planChanged();
+    expect(typeIn(card), 'jedna podpowiedź mimo powtórzonego sygnału').toEqual([card]);
+    card.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' }));
+    expect(closed, 'jeden klawisz to jedno działanie').toBe(1);
+    closed = 0;
+    expect(typeIn(first)).toEqual([first]);
+    // Another account gets a new card, so its name field is a new element.
+    const next = add('basicGrowthName');
+    planChanged();
+    expect(typeIn(next)).toEqual([next]);
+    active(next);
+    planChanged();
+    expect(closed, 'lista zostaje przy polu, które jest na stronie').toBe(0);
+    next.isConnected = false;
+    planChanged();
+    expect(closed, 'lista znika razem z kartą').toBe(1);
   });
 });
 

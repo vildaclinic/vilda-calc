@@ -6592,3 +6592,18 @@ w `On`, sterowanie banerem i kontrola przeładowania), `inline_ustawienia_07.js`
 (`checkUpdateWindows`, kontrola ważności odpowiedzi). Protokół i ograniczenia
 opisano w `docs/ARCHITECTURE.md`. Próby z rzeczywistym workerem są m.in. w
 `tests/e2e/pwa-update-login.spec.mjs` i `tests/e2e/baner-aktualizacji-bramka.spec.mjs`.
+
+### Kalkulator dawki GH / IGF-1 w menu (P-GH-KALKULATOR, 2026-12-22)
+
+`kalkulator-gh.html`, `vilda_gh_kalkulator.js` i `vilda_gh_kalkulator.css` to czytelne źródła, bez generatora; liczy
+`vilda_gh_wydanie_karta.js` w trybie `kalkulator`. Ręczne łatki w plikach zminifikowanych:
+
+- `vilda_shell.js` (128 → 129) — trasa `gh`: wpis w tabeli tras w pierwszej linii, `case "gh"` i rozpoznanie adresu
+  `kalkulator-gh.html` obok `homa`; `gh` w `Sc_privateTools` (panel narzędzia zaczyna od nowa po zmianie pacjenta, konta
+  albo wizyty) i na liście tras bez sejfu w `Sn_patientSourceAccount`. `Gp_f` (zapis przed opuszczeniem panelu): panel, który
+  się nie wczytał, nie ma czego zapisać, więc nie zatrzymuje przejścia na inny ekran.
+- `vilda_chrome.js` (450 → 451) — pozycja „Dawka GH / IGF-1” w tabeli menu w pierwszej linii i `Cm_menuRow` przed HOMA-IR
+  w „Pozostałych kalkulatorach”; `gh` w wyrażeniu trasy startowej, w `Cm_localClear` („Wyczyść” w menu klika „Wyczyść
+  pola”) i w `trailPages`. Zdejmowanie nasłuchów (`Ch_saveCleanup`, `sourceCleanup`) nie przerywa już pracy menu, gdy w panelu
+  stoi strona błędu przeglądarki.
+- `vilda_search_navigation.js` (1 → 2) — strona na liście `PATHS`, żeby wyszukiwarka i Terminarz mogły do niej wrócić.

@@ -294,13 +294,15 @@
     } catch (_) { return eligibility('error', 'context'); }
   }
 
-  function sameOwnerContext(a, b) {
+  // The same form of the same visit, whichever slot shows it and against
+  // whichever reference population.
+  function sameVisitForm(a, b) {
     return !!(a && b && a.patientId === b.patientId && a.route === b.route
-      && a.applySequence === b.applySequence && a.mode === b.mode && a.kind === b.kind && a.ownerKey === b.ownerKey);
+      && a.applySequence === b.applySequence && a.kind === b.kind && a.ownerKey === b.ownerKey);
   }
 
   function sameContext(a, b) {
-    return sameOwnerContext(a, b) && a.population === b.population;
+    return sameVisitForm(a, b) && a.mode === b.mode && a.population === b.population;
   }
 
   function isCurrent(snapshotOrToken) {
@@ -407,10 +409,11 @@
     var current = context(false, options ? requestedMode(options) : token && token.mode);
     if (!current) return null;
     if (!sameContext(token, current) || token.generation !== generation) {
-      // A reference-population change invalidates the old drawing immediately,
-      // but a half-entered measurement is still a draft until blur/Enter.
-      var continuedEdit = measurementEdit && measurementEdit.dirty && sameOwnerContext(token, current)
-        && token.population !== current.population ? measurementEdit : null;
+      // Another reference population or another chart slot invalidates the old
+      // drawing immediately, but a half-entered measurement of the same visit
+      // is still a draft until blur/Enter (P-SIATKA-PO-EDYCJI).
+      var continuedEdit = measurementEdit && measurementEdit.dirty
+        && sameVisitForm(token, current) ? measurementEdit : null;
       saveRefresh = null;
       measurementEdit = null;
       measurementCommit = null;

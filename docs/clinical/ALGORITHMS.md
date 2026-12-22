@@ -31,7 +31,7 @@ Rejestr jest inwentaryzacją techniczną. Nie nadaje opisanym modułom statusu w
 | HORMONE-MALE-E2-ADULT-AGE | E2 mężczyzn 31,4–60,9: przybliżona mediana z ryciny i punkt wyniku w tej samej karcie | `vilda_male_e2_age.js`, `vilda_male_e2_age_ui.js`, odrębne dane/polityka Frederiksen pakowane do runtime | `male-e2-adult-age.test.mjs`, rzeczywisty adapter, UI i zimny start PWA; wykonane wyniki w PR | makieta i wdrożenie zaakceptowane 25.10.2026; 296 wierzchołków odczytu, liniowo po ścieżce, stała oś 0–200, bez mostu wieku i nowych RI/SDS/historii; [kontrakt](hormone-lifespan/MALE_E2_ADULT_AGE.md) |
 | LAB-HISTORY | Historia i porównanie zapisanych wyników badań (model bez UI) | `vilda_lab_history.js` | `lab-history-view.test.mjs`, `lab-history-vault.test.mjs` | test regresyjny modelu; moduł jeszcze nieładowany przez strony (PR1 planu historii) |
 | LAB-PANELS | Panele i interpretacje laboratoryjne | `lab_clinical_panels.js`, `lab_pin_result.js` | kontrola składni; brak dedykowanej regresji interpretacji klinicznych | wysoki priorytet; brak pełnego pokrycia klinicznego |
-| GH-IGF | Dawkowanie i monitorowanie GH/IGF-1 | `gh_igf_therapy.js`, `gh_therapy_monitor.js`, `gh_therapy_segments.js`, `vilda_gh_opakowania_dane.js`, `vilda_gh_opakowania.js`, `vilda_gh_dawka_dane.js`, `vilda_gh_dawka.js` | kontrola składni; testy PRO dotyczą uprawnień, nie dawkowania ani terapii; liczba wkładów, wstrzykiwaczy i fiolek: `gh-opakowania-waznosc` (Vitest + E2E, P-GH-WAZNOSC); dawka podawana, krok i limit jednego wstrzyknięcia: `gh-dawka-podawana` (Vitest + E2E, P-GH-DAWKA-PODAWANA); Increlex — dawka na podanie, krok 0,1 mg, nie więcej niż 0,12 mg/kg: `gh-dawka-podawana` (Vitest + E2E, P-GH-INCRELEX-PODANIE); „Aktualna dawka” Increlex w Karcie pacjenta: `karta-gh-increlex-dawka` (E2E, P-GH-INCRELEX-KARTA); pozostałe widoki dawki Increlex w Karcie pacjenta: `karta-gh-increlex-widoki` (E2E, P-GH-INCRELEX-WIDOKI); tytuł wpisów Increlex: `karta-pacjenta-historia-automat` (Vitest) i `gh-dawka-podawana` (E2E, P-GH-INCRELEX-TYTUL); zalecenia dla pacjenta i liczba iniekcji z podziałem dawki: `gh-dawka-podawana` (Vitest) i `gh-iniekcje-zalecenia` (E2E, P-GH-INIEKCJE-ZALECENIA); dawka domyślna niezależna od sposobu wpisania masy i program kursu ustawiany przez monitor: `gh-dawka-domyslna` (Vitest + E2E) i `gh-kalkulator-zmiana-pacjenta` K3 (E2E, P-GH-DAWKA-DOMYSLNA); edycja punktu nie zmienia leku ani dawki w karcie: `gh-edycja-karta` (Vitest + E2E, P-GH-EDYCJA-KARTA); wpis Increlexu przy zmianie masy i limit 0,12 mg/kg: `gh-increlex-masa` (Vitest + E2E, P-GH-INCRELEX-MASA) | wysoki priorytet przeglądu klinicznego |
+| GH-IGF | Dawkowanie i monitorowanie GH/IGF-1 | `gh_igf_therapy.js`, `gh_therapy_monitor.js`, `gh_therapy_segments.js`, `vilda_gh_opakowania_dane.js`, `vilda_gh_opakowania.js`, `vilda_gh_dawka_dane.js`, `vilda_gh_dawka.js`; Karta pacjenta i kalkulator bez pacjenta (`kalkulator-gh.html`): `vilda_gh_wydanie.js`, `vilda_gh_wydanie_karta.js`, `vilda_gh_programy_dane.js`, `vilda_gh_kalkulator.js` | kontrola składni; testy PRO dotyczą uprawnień, nie dawkowania ani terapii; liczba wkładów, wstrzykiwaczy i fiolek: `gh-opakowania-waznosc` (Vitest + E2E, P-GH-WAZNOSC); dawka podawana, krok i limit jednego wstrzyknięcia: `gh-dawka-podawana` (Vitest + E2E, P-GH-DAWKA-PODAWANA); Increlex — dawka na podanie, krok 0,1 mg, nie więcej niż 0,12 mg/kg: `gh-dawka-podawana` (Vitest + E2E, P-GH-INCRELEX-PODANIE); „Aktualna dawka” Increlex w Karcie pacjenta: `karta-gh-increlex-dawka` (E2E, P-GH-INCRELEX-KARTA); pozostałe widoki dawki Increlex w Karcie pacjenta: `karta-gh-increlex-widoki` (E2E, P-GH-INCRELEX-WIDOKI); tytuł wpisów Increlex: `karta-pacjenta-historia-automat` (Vitest) i `gh-dawka-podawana` (E2E, P-GH-INCRELEX-TYTUL); zalecenia dla pacjenta i liczba iniekcji z podziałem dawki: `gh-dawka-podawana` (Vitest) i `gh-iniekcje-zalecenia` (E2E, P-GH-INIEKCJE-ZALECENIA); dawka domyślna niezależna od sposobu wpisania masy i program kursu ustawiany przez monitor: `gh-dawka-domyslna` (Vitest + E2E) i `gh-kalkulator-zmiana-pacjenta` K3 (E2E, P-GH-DAWKA-DOMYSLNA); edycja punktu nie zmienia leku ani dawki w karcie: `gh-edycja-karta` (Vitest + E2E, P-GH-EDYCJA-KARTA); wpis Increlexu przy zmianie masy i limit 0,12 mg/kg: `gh-increlex-masa` (Vitest + E2E, P-GH-INCRELEX-MASA); dawka i wydanie leku w Karcie: `gh-wydanie-siatka`, `gh-wydanie-karta` (Vitest), `home-gabinet-gh-wydanie` (E2E, P-GH-WYDANIE-KARTA); kalkulator bez pacjenta: `kalkulator-gh-plan` (Vitest), `kalkulator-gh*` (E2E, P-GH-KALKULATOR) | wysoki priorytet przeglądu klinicznego |
 | OBESITY-RX | Farmakoterapia i odpowiedź w otyłości | `obesity_therapy.js`, `obesity_therapy_monitor.js`, `obesity_response_criteria.js` | testy jednostkowe kryteriów ChPL, dawek i „Zaleceń”; siatki E2E monitora i „Zaleceń” | wysoki priorytet przeglądu klinicznego |
 | ANTIBIOTIC-RX | Schematy antybiotykoterapii | `antibiotic_therapy.js` | kontrola składni; brak dedykowanej regresji dawkowania | wymaga ponownego przeglądu mapowania źródeł |
 | BISPHOS-RX | Bisfosfoniany | `bisphos_therapy.js`, `bisphos_therapy_monitor.js` | kontrola składni; brak dedykowanej regresji dawkowania | zinwentaryzowane; dawki i limity do rejestru szczegółowego |
@@ -11540,6 +11540,15 @@ blokada i ukrycie ramki unieważniają go wraz z podglądem. Ochrona obejmuje
 także odczyt rozpoczęty przed edycją i zakończony w jej trakcie. Zachowanie
 siatki przy zapisie tej samej wizyty nadal podlega `P-ZAPIS-SIATKA`.
 
+**Miejsce siatki a edycja (2026-12-22).** Zmiana miejsca siatki (osobny podgląd
+albo zakładka) nie zatwierdza pola w trakcie edycji. Niedokończona liczba tej
+samej wizyty czeka na opuszczenie pola lub Enter. Wcześniej pierwsza wpisana
+cyfra mogła przenieść siatkę do zakładki i przez to zatwierdzić niepełną liczbę.
+Wybór zakładki „Siatka centylowa” kończy edycję wzrostu lub masy tak samo jak
+opuszczenie pola. Na iPhonie samo stuknięcie przycisku nie opuszcza pola.
+Testy: `tests/unit/centile-live-data.test.mjs`, `tests/unit/summary-tabs.test.mjs`
+i `tests/e2e/home-gabinet-podsumowanie-porownanie.spec.mjs`.
+
 **Wpływ kliniczny: brak zmiany obliczeń i danych.** Zmienia się moment
 prezentacji bieżącego punktu. Kalkulator nadal otrzymuje normalne zdarzenia
 formularza; kolektor, zapis, synchronizacja, normy i eksport pozostają
@@ -15448,6 +15457,23 @@ Otwarte (poza planem): precyzja mediany OLAF BMI do 0,1 kg/m² (audyt, znalezisk
 **Lista otwarta tuż przed blokadą** (ustalenie przeglądu adwersaryjnego, dwie niezależne soczewki): bramka w `Pi()` działa tylko przy OTWIERANIU listy, więc lista otwarta w oknie „lekarz pisze nazwisko → zapis → blokada" zostawała na ekranie i nadal reagowała na Enter. Trzy tanie zamknięcia: `vilda_pola_tozsamosci.js` (1 → 2) ogłasza każdą ZMIANĘ stanu blokady zdarzeniem `vilda:tozsamosc-zmiana` (detail.zablokowane) i nasłuchuje też `vilda:patient-saved`; podpowiedź chowa listę na to zdarzenie oraz przy `vilda:patient-loaded` / `vilda:patient-saved` (dotąd tylko unieważniała pamięć listy), a `bs()` (klawiatura) na zablokowanym polu chowa listę zamiast wybierać.
 
 *Strażnicy:* `tests/unit/tozsamosc-po-wczytaniu.test.mjs` (+5) — bramka wycięta z pliku produkcyjnego: readOnly/disabled/znacznik, para Nazwisko/Imię, kotwica w `Pi()`; zdarzenie zmiany blokady tylko przy zmianie; trzy zamknięcia otwartej listy. `tests/e2e/podpowiedz-pacjenta-zablokowane-pole.spec.mjs` (2) — prawdziwa strona, zaufane zdarzenia klik/klawiatura, **sonda otwarć** (MutationObserver na `style` listy; samo `toBeHidden()` nie strzegło przebiegu, bo na starym kodzie lista otwierała się po ~200 ms i znikała po ~1,2 s — pobranie kopii zapasowej po zapisie klika programowo w znacznik `<a>`, a podpowiedź chowa się na każdy klik poza listą): po zapisie klik w Nazwisko, Imię i nazwę w karcie zaawansowanej daje zero otwarć; po „Wyczyść" wpisanie „Fik" w karcie i w Nazwisku pokazuje zapisaną pacjentkę (kontrole pozytywne), wybór z listy wczytuje ją, okno „Nowy pomiar / Odtwórz zapis" zamknięte jawnie, potem zero otwarć na klik i na strzałkę + Enter (nic nie wybrane); docpro z kontrolą pozytywną. **Zmierzona czerwień:** e2e na `vilda_auth_ui.js` z `audyt` (z nowym modułem blokady) — sonda liczy otwarcie już przy pierwszym kliknięciu w zablokowane Nazwisko.
+
+**Uzupełnienie (22.12.2026): pole nazwy w karcie „Obliczenia wzrostowe” na koncie Free.** Od P-PRO-HISTORY
+karta powstaje dopiero po potwierdzeniu planu konta, a po zmianie konta powstaje od nowa. Podpowiedź pacjentów
+podłączała się tylko raz, przy starcie strony, więc w tym polu nie działała. Teraz podłącza się po każdym
+sygnale `vilda:growth-mode-changed`, a otwarta lista znika razem z kartą. Na ten sam sygnał blokada tożsamości
+obejmuje nową kartę, więc u wczytanego pacjenta jej nazwa jest tylko do odczytu.
+
+Wybór z listy nie zmienia już formularza przed wczytaniem. Wcześniej nazwa wybranego pacjenta trafiała do pola
+jeszcze przed pytaniem o niezapisane dane i po „Anuluj” tam zostawała. W karcie „Obliczenia wzrostowe” byłaby
+wtedy na siatce i w zapisanej wizycie, choć Nazwisko i Imię pokazywały właściwą osobę. Teraz nazwę wpisuje
+dopiero przyjęte wczytanie, a po „Anuluj” zostaje nazwa wpisana przez lekarza. Dotyczy to wszystkich pól nazwy.
+Pytanie o niezapisane dane, sposób wczytania i obliczenia pozostają bez zmian.
+
+*Strażnicy:* `tests/unit/tozsamosc-po-wczytaniu.test.mjs` (karta dodana po starcie, ponowiony sygnał, nowe pole po
+zmianie konta, wybór bez zmiany pól) i `tests/e2e/compact-start-autocomplete.spec.mjs` (w polu karty wpisane „Ant”
+i wybrany „Fikcyjny Antoni”: po „Anuluj” zostaje „Ant”, po wczytaniu nazwa jest zablokowana także po zmianie planu
+Free → PRO → Free).
 
 ### P-GH-B64-OKRES
 
@@ -22328,6 +22354,76 @@ wierszu) oraz wiersz-duch po usunięciu ostatniego punktu. Rekordów zmienionych
 odświeżony.
 
 **Co pozostaje decyzją właściciela.** Akceptacja kliniczna, scalenie i wdrożenie.
+
+### P-GH-DOCPRO • Bieżący pomiar i ocena tempa po odtworzeniu karty w DocPro (2026-12-22)
+
+**Klasyfikacja.** Zmiana o znaczeniu klinicznym: w DocPro może się zmienić widoczna ocena „Tempo wzrastania”,
+także u dziecka bez leczenia GH. Wzory, progi, normy, jednostki i dawki bez zmian. Źródło medyczne bez zmian:
+normę według wieku kostnego opisuje GROWTH-TRAJ-BA-WIZYTA (Tanner i Whitehouse 1976, Tanner i Davies 1985).
+Do akceptacji właściciela przy PR #1381; decyzję zapisuje opis tego PR.
+
+**Przyczyna.**
+- Punkt GH równy bieżącemu pomiarowi nie dostaje własnego wiersza w ukrytej karcie wzrastania DocPro. Monitor GH
+  porównuje go z polami formularza.
+- Od P-PRO-HISTORY (#1362) sesja karty odtwarza się dopiero po ustaleniu konta i planu. Monitor zwykle buduje
+  wiersze wcześniej, przy pustych polach. Punkt bieżącej wizyty dostawał wtedy zbędny wiersz, a bieżący pomiar
+  był w obliczeniach dwa razy. Po „Odtwórz zapis” w samodzielnym DocPro zbędny wiersz powstawał już wcześniej.
+- Od P-TEMPO-DATY (#1363) okres ma tempo tylko wtedy, gdy wszystkie jego pośrednie pomiary leżą ściśle między
+  pierwszym a ostatnim (`computePeriodVelocities`). Podwójny ostatni pomiar wykluczał więc okres „>10 lat”.
+  Tabela „Średnie tempo wzrastania (wg okresów)” powstaje od dwóch okresów z wynikiem, dlatego znikała.
+- Przy odtwarzaniu sesji karta liczy się przed wczytaniem wieku kostnego. Po powrocie do otwartego DocPro nic jej
+  potem nie przeliczało, więc ocena tempa pomijała wiek kostny. Ten błąd jest starszy niż #1362.
+
+**Jak długo trwał błąd.** Zbędny wiersz zostawał po pierwszym wejściu do DocPro i po odświeżeniu strony, do
+ponownego wejścia do DocPro albo do zmiany w monitorze GH. Zależało to od kolejności wczytywania, więc nie
+występowało za każdym razem. Wiersz nie powstawał, gdy lekarz wpisał bieżący pomiar w tej samej sesji. Ocena tempa
+bez wieku kostnego zostawała po powrocie do DocPro. Po pierwszym wejściu i po odświeżeniu strony była widoczna
+tylko przez chwilę, do następnego przeliczenia.
+
+**Zmiana.** Po odtworzeniu sesji (`vilda:main-session-restored`) i po „Odtwórz zapis” (`vilda:state-restored`)
+monitor jeszcze raz porównuje punkty GH z bieżącym pomiarem i raz przelicza kartę
+(`syncTherapyToAdvancedGrowth`). Lista punktów i tabela monitora bez zmian.
+
+**Co lekarz zobaczy inaczej w DocPro** (osoby fikcyjne; po zmianie tak samo jak na Start).
+- *Ocena „Do oceny” zamiast „W normie”.* Dziewczynka 12 lat 0 mies., 140 cm, bez punktów GH. Rok wcześniej
+  135,5 cm, więc tempo 4,5 cm/rok. Wiek kostny 9 lat 6 mies., oznaczony pół roku wcześniej. Po powrocie do
+  otwartego DocPro było „W normie” (norma ≥4 cm/rok, okres okołopokwitaniowy). Jest „Do oceny” (norma ≥5 cm/rok
+  — wg wieku kostnego 9 lat 6 mies.), tak jak przy pierwszym wejściu.
+- *Brak oceny zamiast „Do oceny”.* Dziewczynka 12 lat 6 mies., 153 cm. Rok wcześniej 150 cm, więc tempo
+  3,0 cm/rok. Wiek kostny 14 lat, oznaczony pół roku wcześniej. Po powrocie było „Do oceny” (norma ≥4 cm/rok).
+  Teraz tempo jest bez oceny („poza oknem automatycznej oceny normy tempa”), bo u dziewcząt ocena sięga 13 lat
+  wieku kostnego.
+- *Znacznik wieku kostnego na powiększonej siatce wzrostu.* Dotyczy wieku kostnego wpisanego tylko w punkcie GH
+  bieżącej wizyty, a nie w samej wizycie. Przykład: 12 lat 0 mies., 137 cm, wiek kostny 9 lat w punkcie GH.
+  DocPro rysował znacznik przy 137 cm z powodu zbędnego wiersza. Teraz go nie rysuje, bo taki wynik nie jest
+  badaniem bieżącej wizyty (GROWTH-TRAJ-BA-WIZYTA). Znaczniki wcześniejszych punktów oraz wieku kostnego
+  wpisanego w wizycie zostają.
+- Tabela średniego tempa wraca do ukrytej karty wzrastania, której DocPro nie pokazuje.
+
+**Zapis wizyty.** Pomiary, punkty GH i historia spożycia bez zmian. W wizycie zapisanej z DocPro mogą się zmienić
+pola wyliczone: ocena tempa (np. „W normie” → „Do oceny”), podstawa i opis normy tempa, tempo według okresów
+i odcisk obliczeń.
+
+**Ograniczenie.** Gdy lekarz zmieni bieżący pomiar, np. masę 52 → 53 kg, punkt GH tej wizyty nie jest mu już
+równy i dostaje własny wiersz. Dwa różne pomiary w tym samym wieku na końcu okresu wykluczają jego tempo
+(P-TEMPO-DATY), więc tabeli nie ma. Tej reguły zmiana nie rusza.
+
+**Strażnik.**
+- `tests/unit/gh-docpro-lustra-po-odtworzeniu.test.mjs` (10; prawdziwy monitor, każdy przypadek po obu
+  zdarzeniach): bieżący pomiar bez drugiego wiersza i jedno przeliczenie karty, zmiana pacjenta, dzień
+  i identyfikator pomiaru w wierszu punktu, własny wiersz punktu różnego od bieżącego pomiaru.
+- `tests/e2e/gh-docpro-lustra-po-odtworzeniu.spec.mjs` (5) i wersja na telefon (1): pierwsze wejście, powrót
+  i odświeżenie strony, zmiana pacjenta, „Odtwórz zapis”, ocena tempa u dziecka bez punktów GH, punkt dodany
+  w Karcie pacjenta.
+- `tests/e2e/spozycie-petla-odtworz.spec.mjs`: karta odtworzona w DocPro jest taka sama jak po odświeżeniu
+  monitora.
+
+**Zmierzone czerwone** bez nasłuchu: 8 z 10 testów jednostkowych, 5 z 5 E2E na komputerze i 1 z 3
+w `spozycie-petla-odtworz`. Zbędny wiersz zależy od kolejności wczytywania, więc E2E pierwszego wejścia bywa bez
+nasłuchu zielone. Test jednostkowy wymusza tę kolejność.
+
+**Poza zakresem.** Karta nadal liczy się przed wczytaniem wieku kostnego, a nasłuch dokłada przeliczenie po nim.
+Zanim odtwarzanie się skończy, ocena tempa może więc przez chwilę pomijać wiek kostny, jak przy pierwszym wejściu.
 
 ## Wiersze punktów terapii GH na stronie głównej tylko do odczytu (P-GH-BLOKADA, SW 1.1.136, `vilda_advanced_growth.js` 74, 2026-09-30)
 
@@ -48264,6 +48360,56 @@ Dawny zapis może zawierać pomiary i techniczną datę zapisania danych, bez po
 
 **Testy.** `tests/e2e/home-gabinet-podsumowanie-porownanie.spec.mjs`: nowa wizyta z pomiarami przy 1440 i 390 px, przełączanie zakładek oraz F5 w trakcie nowej wizyty. `tests/unit/summary-tabs.test.mjs`: brak rezerwacji w Gabinecie. Bez poprawki oba testy E2E kończą się błędem, bo karta Podsumowania jest ukryta.
 
+**Pusta nowa wizyta (decyzja właściciela 2026-12-21).** Nowa wizyta zapisanego pacjenta w Gabinecie ma zakładki
+Podsumowanie i Siatka centylowa zawsze, gdy siatka tej wizyty jest dostępna, także przed wpisaniem pierwszego pomiaru.
+Wpisanie lub usunięcie pomiaru nie zmienia wybranej zakładki. Krótkie ponowne sprawdzanie tej samej wizyty i błąd
+odczytu nie zabierają zakładek. Zakładek nie ma przed pierwszym pomiarem u dorosłego, przy niedostępnej siatce,
+po blokadzie, po wyczyszczeniu ani przy wyłączonych wynikach lekarza (także po wygaśnięciu PRO). Gdy karta
+„Podsumowanie wyników” jest wyłączona w Ustawieniach, siatka pustej wizyty zostaje w osobnym podglądzie.
+Bez podanej płci karta z siatką jest ukryta i widać prośbę o wybór płci. **Zmiana kliniczna: NIE.**
+
+Dopóki Podsumowanie nie ma żadnego wyniku, pokazuje jedno zdanie (brzmienie przyjął właściciel, 2026-12-21
+i 2026-12-22):
+
+| Wpisano | Zdanie |
+| --- | --- |
+| nic albo tylko ciśnienie lub wiek kostny | „Wpisz pomiary z wizyty, aby zobaczyć podsumowanie.” |
+| tylko masę | „Wpisz także wzrost, aby zobaczyć podsumowanie.” |
+| tylko wzrost | „Wpisz także masę, aby zobaczyć podsumowanie.” |
+
+Zdanie nie stoi obok wyników ani zamiast nich. Nie ma go więc po wpisaniu samego obwodu głowy lub klatki piersiowej,
+bo te pomiary mają własny wiersz. Nie ma go też po wpisaniu samego wzrostu dziecka z wcześniejszym pomiarem, bo powstaje
+tempo wzrastania, a przy znanym wzroście rodziców także hSDS − mpSDS. Wiersze masy i wzrostu powstają dopiero z kompletu
+obu pomiarów.
+
+**Zapisana wizyta bez pomiarów działa jak dotąd (decyzja właściciela 2026-12-22):** zakładki pojawiają się dopiero
+z pierwszym wynikiem. Tak samo wygląda wizyta zakończona bez pomiarów, bo jest już zapisana i tylko do odczytu. Zakładki
+i zdanie znikają od razu po „Zakończ wizytę” i nie wracają po „Edytuj wizytę”. Siatka właśnie zakończonej wizyty stoi na
+komputerze w osobnym podglądzie, a na telefonie jej nie widać, tak jak przed tą zmianą. Wizyta zakończona z wynikami
+zachowuje zakładki.
+
+**Uwaga dla dzieci młodszych niż 2 lata** powstaje przy komplecie pomiarów i tylko z nim jest widoczna. Bez niego jej
+tekst zostawał z poprzedniego przeliczenia, więc pusta wizyta starszego dziecka pokazałaby uwagę po niemowlęciu albo
+po dawnej wizycie tego samego dziecka. Czyści ją teraz `vildaUpdatePrepZerujPochodneBmi()`, razem z wartościami
+z P-COLE-RESET i P-CENTYLE-RESET: przy niekompletnym pomiarze, wartości spoza zakresu, „Wyczyść” i wczytaniu
+innej osoby.
+
+W klasycznym formularzu i w DocPro zasady zakładek się nie zmieniły.
+
+Zakładki zależały dotąd od tego, czy Podsumowanie ma choć jeden wiersz wyniku. Po usunięciu wiersza tempa z wizyty bez
+pomiaru (P-TEMPO-DATY) pusta wizyta nie miała żadnego, więc karta znikała, a na telefonie razem z nią siatka.
+
+Testy pustej wizyty:
+- `tests/e2e/home-gabinet-podsumowanie-porownanie.spec.mjs`, przy 1440 i 390 px: zdanie i historia na siatce, wpis
+  i usunięcie wzrostu przy otwartej siatce, wybór siatki w trakcie wpisu, samo ciśnienie, sama masa i sam wzrost,
+  zmiana pacjenta, F5, blokada, brak płci, wygaśnięcie PRO w otwartej wizycie i po przejściu do kalkulatora
+  podstawowego, uwaga dla dzieci młodszych niż 2 lata. Na telefonie także przewinięcie po powrocie z innego panelu
+  oraz podczas wpisywania wzrostu i masy. Wpisywanie wieku nie jest tu sprawdzane: ekran przeskakuje wtedy tak samo
+  bez tych zakładek.
+- `tests/e2e/home-gabinet-overview.spec.mjs`: wizyta zakończona bez pomiarów.
+- `tests/unit/summary-tabs.test.mjs`: stany karty i zakładek, w tym zapisana i zakończona wizyta bez pomiarów.
+- `tests/unit/uwaga-do-2-lat.test.mjs`: kiedy znika uwaga dla dzieci młodszych niż 2 lata.
+
 ### P-GABINET-OTWARCIE-KARTY — szybsze otwarcie karty pacjenta z Gabinetu (SW 1.1.683, `vilda_home_encounter.js` 18, `vilda_dob_age.js` 16, `vilda_summary_layout.js` 4, 2026-12-03, zgłoszenie właściciela)
 
 **Zmiana kliniczna: NIE.** Wzory, progi, tabele, dane, zapis i synchronizacja się nie zmieniają. Zmienia się tylko liczba powtórzeń tej samej pracy przy prezentacji wyników. Klasyfikacja: refaktoryzacja wydajnościowa (AGENTS.md § 2).
@@ -52647,6 +52793,98 @@ przełącznika, ani „Analizy”), a skok „↗ Pokaż punkt leczenia” końc
 `ghTylkoOdczyt()` → `false` w monitorze i `GH_TYLKO_ODCZYT = false` w kalkulatorze (przyciski i belka wracają) — albo rewert
 PR. Etap 5b (usunięcie GH z DocPro) — wyłącznie na słowo właściciela, najwcześniej po 2 tygodniach pracy w 5a bez
 zgłoszeń (E5 14).
+
+## P-GH-KALKULATOR — „Dawka GH / IGF-1” w „Narzędziach klinicznych”: kalkulator dawki bez pacjenta (P-GH-DO-KARTY, etap 5b, krok 1; decyzje E5 11 i 5B 1–3, SW 1.1.846, nowe `kalkulator-gh.html`, `vilda_gh_kalkulator.js` 1 i `vilda_gh_kalkulator.css` 1, `vilda_gh_wydanie_karta.js` 4, `vilda_patient_treatment_ui.js` 39, `vilda_chrome.js` 451, `vilda_shell.js` 129, `vilda_shell.css` 27, `vilda_search_navigation.js` 2, `vilda_session_bridge.js` 351, 2026-12-22)
+
+**Zmiana kliniczna: TAK (funkcjonalna), bez nowego wzoru, progu dawki, jednostki, zaokrąglenia i źródła.** Dawkę GH / IGF-1
+i ilość leku można policzyć bez wybranego pacjenta. Nowe są: miejsce, masa wpisywana ręcznie (przyjmowana 2–300 kg)
+i zachowanie bez masy. Liczy ten sam blok co „Wydanie leku” w Karcie pacjenta (P-GH-WYDANIE-KARTA): model
+`vilda_gh_wydanie.js` 1 i pliki danych programów, dawek i opakowań — bez zmian, więc źródła, populacja i ograniczenia są te
+same. Zachowanie przyjął właściciel na makiecie (2026-12-22); agent nie nadaje statusu „zwalidowany klinicznie”.
+
+**Decyzje właściciela.** E5 11 (2026-12-12: kalkulator w „Narzędziach klinicznych” bez pacjenta i bez zapisu, masa ręcznie, ten
+sam silnik co Karta, bez Terminarza) i 5B 1–3 (2026-12-22, „5B według rekomendacji”, makieta etapu 4c, plansze 5B-1 – 5B-6):
+1 — menu „Narzędzia kliniczne” → „Pozostałe kalkulatory”, pierwsza pozycja „Dawka GH / IGF-1”, widoczna dla każdego;
+2 — wystarcza plan Vilda PRO, jak dla „Wydania leku” w Karcie, bez numeru PWZ i okna „Moduł profesjonalny” (jego tekst stoi
+na stałe na dole kalkulatora); 3 — wygląd i zachowanie z plansz 5B-2 – 5B-5. DocPro bez zmian: do kroku 3 etapu 5b
+kalkulator jest w obu miejscach.
+
+**Pola.** Program i „Masa ciała”, pod nimi „Preparat”, „Dawka podawana” ⇄ „Dawka na kg”; dalej jak w Karcie: linia dawki,
+notki, ostrzeżenia, „Wydanie leku” (90 dni, 180 dni, „Inny okres”), ilość leku, proponowana data kontroli, „Kopiuj zalecenia”.
+Nie ma „Zaplanuj kontrolę”. Tryb bloku: `ctx.presentation === 'kalkulator'`. Na najwęższych telefonach (320 px) obie dawki stoją
+jedna pod drugą, a między „Liczba dni” i „Data kontroli” nie ma strzałki, więc mieści się cały rok; do ok. 355 px przyciski
+okresu mają szerokość według napisu. Na szerokim ekranie (od 1400 px) strona zajmuje też prawą kolumnę, jak Lab i Terminarz: bez skrótu pacjenta.
+
+| Sytuacja | Co widzi lekarz |
+|---|---|
+| bez masy | dawka na kg zalecana w programie (np. SGA 0,036) i „Wpisz masę ciała, a kalkulator poda dawkę i ilość leku.”; bez wydania leku i bez kopiowania |
+| masa 2–300 kg (przecinek albo kropka) | wynik od razu przy pisaniu |
+| masa powyżej 300 kg | od razu „Sprawdź masę ciała (2–300 kg).”, bez wyniku i bez kopiowania |
+| masa poniżej 2 kg, ujemna albo nie liczba | to samo, ale po wyjściu z pola (żeby komunikat nie migał przy pisaniu) |
+| zmiana programu | masa zostaje, dawka zaczyna się od zalecanej w nowym programie |
+| zmiana preparatu (z listy albo „Zmień na …”) | jak w Karcie: dawka zostaje przy tej samej jednostce, także wpisana przed masą; inaczej zaczyna się od zalecanej |
+
+**Dawka a zmiana masy (te same reguły co w Karcie i DocPro, P-GH-DAWKA-PODAWANA).**
+- Dawka zalecana, której lekarz nie zmieniał, idzie za masą.
+- Dawka wpisana w mg albo na kg przy podanej masie jest dawką podawaną: po zmianie masy mg zostają, zmienia się dawka na kg.
+  Ponieważ bez pacjenta nowa masa często oznacza inne dziecko, pod dawką stoi wtedy: „Dawka 1,4 mg/d była ustalona dla masy
+  40,2 kg. Jeśli liczysz dla innego pacjenta, kliknij „Wyczyść pola”.” Linia podaje dawkę ustaloną dla tamtej masy także
+  wtedy, gdy przy nowej masie działa limit Increlexu albo zmienił się preparat. Znika po wpisaniu nowej dawki, po powrocie do
+  tamtej masy, po zmianie programu i po „Wyczyść pola”. Dawka w mg wpisana przed masą liczy się jako ustalona dla pierwszej
+  podanej masy.
+- Dawka na kg wpisana bez masy zostaje dawką na kg: mg liczą się od wpisu lekarza przy każdej podanej masie, także po zmianie
+  preparatu o tej samej jednostce. Zaokrągla się raz, z tym samym wyjaśnieniem „Wpisano … Zaokrąglono …” co w Karcie.
+- Dawka zaokrąglona do 0 mg (np. 2 kg i Genotropin 12 mg) nie przechodzi na następną masę: liczy się wtedy dawka zalecana.
+
+**Prywatność i czyszczenie.** Kalkulator nie czyta karty pacjenta ani wizyty (także masy), niczego nie zapisuje: ani w wizycie,
+ani w sejfie, ani w Terminarzu, ani w pamięci urządzenia. Przy otwartej karcie pole masy jest puste. Wartości żyją tylko
+w pamięci strony: zostają po przejściu na inny ekran i powrocie, a znikają po „Wyczyść pola”, po „Wyczyść” w menu (gdy nie
+wybrano pacjenta), po otwarciu, zmianie i zamknięciu karty pacjenta, po przejściu do innej wizyty, po zmianie konta, po
+wylogowaniu i po zamknięciu aplikacji — jak HOMA-IR. „Wyczyść pola” dotyczy tylko tego kalkulatora. Strona otwarta osobno
+wczytuje się po „Wstecz” od nowa: przeglądarka oddałaby ją z pamięci razem z wpisami i poprzednim kontem, także po wylogowaniu.
+
+**Dostęp (`vilda_gh_kalkulator.js`).** W aplikacji plan potwierdza powłoka (jej `VildaProAccess`), na stronie otwartej osobno —
+sama strona. Pola powstają dopiero przy potwierdzonym planie. Konto bez planu i gość widzą kartę „Kalkulator dawki GH / IGF-1
+wymaga planu Vilda PRO” z „Odblokuj Vilda PRO”. Niepotwierdzony jeszcze plan — „Wczytywanie kalkulatora…” najwyżej 8 s
+(jak DocPro, P-DOCPRO-PRO-LADOWANIE), potem karta planu; późniejsze potwierdzenie otwiera kalkulator bez przeładowania.
+Odnowienie planu nie zasłania pól ani nie przerywa wpisywania. Wygaśnięcie i utrata planu usuwają pola razem z wartościami.
+
+**Przykłady (dane fikcyjne, dzień 22.12.2026).**
+
+| Wejście | Wynik |
+|---|---|
+| SNP, Omnitrope 10 mg, 40,2 kg | 1,0 mg/d; 0,025 mg/kg/d; 0,174 mg/kg/tydz (0,52 IU/kg/tydz), 7 mg/tydz; 90 dni ≈ 90 mg → 9 wkładów, 2 opakowania (po 5); kontrola 22.03.2027 |
+| Jak wyżej, wpis 1,4 mg/d; potem masa 32 kg | 0,035 mg/kg/d; po zmianie masy dalej 1,4 mg/d, 0,044 mg/kg/d i linia o masie 40,2 kg |
+| SGA, Omnitrope 10 mg, bez masy; potem 20 kg | 0,036 mg/kg/d bez dawki w mg; potem 0,7 mg/d |
+| SNP, Genotropin 5,3 mg, wpis 0,045 mg/kg/d bez masy; potem 60 kg i „Zmień na Genotropin 12 mg” | 2,7 mg/d; po zmianie preparatu dalej 2,7 mg/d i 0,045 mg/kg/d, 21 wkładów na 90 dni |
+| SNP, Ngenla 24 mg, 40,2 kg | 26,6 mg/tydz; 0,66 mg/kg/tydz; ostrzeżenie z „Zmień na Ngenla 60 mg” |
+| Leczenie IGF-1, Increlex 40 mg, 40,2 kg; potem 32 kg | 1,6 mg na podanie 2 razy na dobę, 8 fiolek na 90 dni; potem 1,3 mg na podanie |
+| Leczenie IGF-1, Increlex 40 mg, 20 kg, wpis 2,4 mg na podanie; potem 10 kg | 1,2 mg na podanie (limit 0,12 mg/kg) i linia „Dawka 2,4 mg na podanie była ustalona dla masy 20 kg …” |
+| 1,9 kg albo 301 kg | „Sprawdź masę ciała (2–300 kg).”, bez dawki |
+
+**Ograniczenia.** Jak P-GH-WYDANIE-KARTA. Kalkulator nie zna wieku ani wzrostu, więc nie ocenia wskazań ani kryteriów programu.
+Dostęp z planem PRO jest sprawdzany w przeglądarce, tak jak w Karcie i w DocPro.
+
+**Testy.** `tests/unit/kalkulator-gh-plan.test.mjs` — prawdziwy `vilda_pro_access.js` z fikcyjnym kluczem: konto bez planu, gość,
+plan potwierdzony od razu, późno i wcale, odnowienie, wygaśnięcie i utrata, zmiana i zamknięcie karty pacjenta, zmiana konta,
+powrót strony otwartej osobno z pamięci przeglądarki („Wstecz”).
+`tests/unit/gh-wydanie-siatka.test.mjs` — „masa podana po programie i preparacie daje ten sam wynik co masa podana na początku”
+(wszystkie programy i preparaty); wzory pilnuje tam niezmieniony test różnicowy modelu z kalkulatorem DocPro.
+`tests/unit/kalkulator-gh.test.mjs` — blok kalkulatora obok bloku Karty na każdym programie, preparacie i trzech masach: te same
+pola, ostrzeżenia, wydanie leku i tekst zaleceń, także gdy dawkę wpisano przed masą i po każdej zmianie preparatu; reguły
+zmiany masy i preparatu, granice 2–300 kg; przy otwartej wizycie blok nie pyta o dane pacjenta i niczego nie zapisuje.
+`tests/e2e/kalkulator-gh.spec.mjs` — menu, obliczenie przy otwartej karcie bez danych pacjenta, tekst zaleceń, brak zapisu
+w sejfie, Terminarzu i pamięci strony, powrót z innego ekranu, zmiana i zamknięcie karty, „Wyczyść pola” i „Wyczyść” w menu,
+plan PRO, gość, strona otwarta osobno, powrót do wizyty, gdy strona się nie wczytała. `tests/e2e/kalkulator-gh-pola.spec.mjs` —
+sytuacje z tabeli i reguły zmiany masy.
+`tests/e2e/kalkulator-gh-mobile.spec.mjs` — telefon (393, 344 i 320 px): pola jedno pod drugim, liczby i napisy nieucięte, cele
+44 px, bez przewijania w bok. `tests/e2e/footer-rail-alignment.spec.mjs` — szeroki ekran bez pustej prawej kolumny. Karta pacjenta bez zmian:
+`home-gabinet-gh-wydanie*.spec.mjs`.
+
+**Wdrożenie i cofnięcie.** Bez zmiany danych, sejfu, synchronizacji i kopii. Strona, skrypt i arkusz są dostępne offline (paczka
+interfejsu wizyt; HTML osobno). Zanim nowa wersja się zainstaluje, pozycja w menu może już być widoczna, a strony nie ma jeszcze
+w pamięci offline: bez sieci panel pokazuje „Nie udało się załadować panelu” i od tej zmiany nie blokuje menu (to samo
+dotyczy każdego panelu, który się nie wczyta). Cofnięcie = rewert PR.
 
 ## P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości z przełącznikiem (SW 1.1.565, `vilda_auth_ui.js` 578, `vilda_auth_ui.css` 88, `vilda_cykle_leczenia.js` 13, 2026-11-21)
 
