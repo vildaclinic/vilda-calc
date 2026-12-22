@@ -1453,7 +1453,8 @@ function Bb5(t){const e=new Error(t||"Zapis anulowany.");return e.vildaSaveAbort
 /* P-PRO-HISTORY: „Przyjmij dane z bazy” replaces a whole measurement, so its copy in
    the intake history of the submitted visit changes with it. Only an unambiguous
    shared uid names that copy, and only while it equals the version being replaced.
-   Otherwise nothing changes here and the check of contradictory copies stops the save. */
+   Otherwise nothing changes here. The check of contradictory copies stops the save when
+   that copy differs. A row that no unambiguous uid links keeps its value. */
 function MeasurementAcceptCopy(payload, rows, before, accepted) {
   const history = payload.intake?.history, uid = before?.uid, age = tn(accepted);
   if (MeasurementUseBasic() || !uid || age === null || !Array.isArray(history)) return;

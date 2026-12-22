@@ -1555,6 +1555,19 @@ describe('immediate native Save uses only the exact accepted main-session restor
       expect(recalculate).toHaveBeenCalledOnce();
     });
 
+    it('wynik spożycia przelicza się z przyjętej wartości przed końcem zapisu i trafia do kopii roboczej', async () => {
+      const accepted = { ...form, weight: 41.5 }, { h, rows, recalculate } = await acceptedCorrection(accepted);
+      const flushed = [];
+      h.win.intakeEstimatedKcalPerDay = 2200;
+      h.win.vildaFlushPendingIntakeForVisit = () => {
+        if (recalculate.mock.calls.length) { flushed.push(shown(rows[1])); h.win.intakeEstimatedKcalPerDay = 2190; }
+        return true;
+      };
+      expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true, acceptedHistory: true });
+      expect(flushed).toEqual([expectedCells(accepted)]);
+      expect([h.snapshots()[0], h.main()].map(payload => payload.intake.estKcalPerDay)).toEqual([2200, 2190]);
+    });
+
     it.each(['weight', 'height'])('przyjęty pomiar bez %s zostaje we wzrastaniu, a jego kopia znika ze spożycia', async field => {
       const accepted = { ...form, [field]: null }, { h, rows } = await acceptedCorrection(accepted, { confirmed: null });
       expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true, acceptedHistory: true });
@@ -1797,6 +1810,8 @@ describe('immediate native Save uses only the exact accepted main-session restor
           h.storage.set('vildaCurrentPatientId', PID); h.win.VildaVisitContext.load(clone(saved));
         }],
         ['ponowne wczytanie karty', (h, _start, saved) => { h.api.applyLoadedData(clone(saved), h.options); h.win.lastLoadedData = clone(saved); }],
+        // Tylko DocPro: kalkulator bez PRO nie przekazuje identyfikatorów, więc sam nie wskaże kopii.
+        ['DocPro bez PRO', h => { h.win.VildaGrowthMode = { free: () => true, pro: () => false, pending: () => false }; }],
       ])('%s: kopia z przyjęcia nie jest używana', async (_name, change) => {
         const open = await docpro({ source: 'wczytana karta' }), { h, start, state, measure } = open;
         await accept(h);
@@ -1806,6 +1821,30 @@ describe('immediate native Save uses only the exact accepted main-session restor
         expect(ready(h, state.visitId)).toBe(false);
         start.rows = start.rows.map(row => row.uid === form.uid ? clone(accepted) : row);
         expect(ready(h, state.visitId)).toBe(true);
+      });
+
+      // Start policzył historię dopiero po przejściu do DocPro, więc sesja wizyty jej nie ma (P-SPOZYCIE-SESJA, granica).
+      // Kalkulator trzyma wtedy jedną tablicę, a sejf poprawia przekazany zapis w miejscu.
+      it.each([
+        ['zapis potwierdzony', null, false], ['zapis potwierdzony, pusta lista', [], false], ['zapis nieudany', null, true],
+      ])('sesja bez historii spożycia, %s: lista ukrytego Startu się nie zmienia i następny zapis przechodzi', async (_name, history, failed) => {
+        const { h, start, measure } = await docpro();
+        await comeBack(h, main => { main.intake.history = history; return main; });
+        measure({ height: 158, weight: 48 });
+        const { home } = h.win.parent.VildaShell.captureHomeVisitWriter(), list = clone(home.intakeHistory), before = clone(list);
+        Object.defineProperty(home, 'intakeHistory', { value: list });
+        const save = h.vault.savePatient.mockReset().getMockImplementation();
+        h.vault.savePatient.mockImplementationOnce(async (payload, options) => {
+          for (const rows of [payload.advanced.data.measurements, payload.intake.history]) Object.assign(rows.find(row => row.uid === form.uid), accepted);
+          if (failed) throw new Error('Fikcyjny błąd zapisu');
+          return Object.assign(await save(payload, options), { przyjeteZBazy: [{ gdzie: 'advanced', pomiar: clone(accepted) }] });
+        });
+        expect((await h.save())?.saved).toBe(!failed);
+        expect(list).toEqual(before);
+        expect(ready(h)).toBe(true);
+        expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
+        const value = failed ? form : accepted;
+        expect(bothIdentified(h.snapshots().at(-1))).toEqual([[other, value], [other, value]]);
       });
     });
 

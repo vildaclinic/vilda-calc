@@ -67,7 +67,9 @@ warstwę łańcucha, po obsłudze sesji. Odtworzenie:
 `node tools/pro-measurement-history-vault-delta.mjs --write`, potem
 `node tools/update-clinical-workspace-base.mjs --write`. Zmiana formularza
 i DocPro jest w czytelnym bloku `vilda_data_import_export.js` przed
-`restoreAcceptedMergeHistory()`. Próby: `tests/unit/pro-growth-vault.test.mjs`,
+`restoreAcceptedMergeHistory()`, a DocPro przekazuje do zapisu własną kopię
+historii spożycia (`applyDocProVisitIntake()`). Próby:
+`tests/unit/pro-growth-vault.test.mjs`,
 `tests/unit/native-save-owned-carry.test.mjs`
 i `tests/e2e/przyjety-pomiar-spozycie.spec.mjs`.
 

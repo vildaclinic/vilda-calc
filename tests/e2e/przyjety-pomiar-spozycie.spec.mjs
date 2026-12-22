@@ -80,7 +80,9 @@ async function zapisana(start, id, visitId, revision) {
     { timeout: 60_000 }).toEqual({ visitId, revision, busy: false });
   return wizyta(start, id, visitId);
 }
-const zakonczona = (start, id) => expect.poll(async () => (await stan(start, id)).mode, { timeout: 60_000 }).toBe('browse');
+const zakonczona = (start, id, visitId) => expect.poll(async () => {
+  const s = await stan(start, id); return { mode: s.mode, visitId: s.visitId, busy: s.busy };
+}, { timeout: 60_000 }).toEqual({ mode: 'browse', visitId, busy: false });
 
 async function docproGotowe(page) {
   const docpro = await shellFrame(page, 'DocPro');
@@ -133,7 +135,7 @@ test('DocPro: po przyjęciu poprawionego pomiaru autozapis, następne zapisy, po
 
   await closeChromeMenu(page);
   await finishDocProVisit(docpro);
-  await zakonczona(start, id);
+  await zakonczona(start, id, visitId);
   const koniec = await wizyta(start, id, visitId);
   expect(koniec.user).toMatchObject({ height: 160.4, weight: 48 });
   expect(wartosci(koniec)).toEqual(wObu(PRZYJETY));
@@ -156,6 +158,35 @@ test('DocPro: po odświeżeniu strony zapis nadal ma przyjętą wartość', asyn
   expect(wartosci(drugi)).toEqual(wObu(PRZYJETY));
 });
 
+// Pomiar wpisany w Gabinecie zaraz po wczytaniu wizyty i od razu DocPro: sesja nie ma jeszcze historii spożycia
+// (P-SPOZYCIE-SESJA, granica), więc DocPro bierze do zapisu wiersze ukrytego Startu. Przyjęcie nie może ich zmienić.
+test('DocPro otwarte przed końcem przeliczenia w Gabinecie: po przyjęciu „Zakończ wizytę” od razu przechodzi', async ({ page, context }) => {
+  const { start, id, visitId } = await wizytaIPoprawka(page, context, { shell: true, waitForAccountReadyBeforeReload: true });
+  const docproWMenu = await (await visibleChromeMenu(page)).locator('a[href="docpro.html"]').elementHandle();
+  expect(await page.evaluate(([link, pomiar]) => {
+    const pane = [...document.querySelectorAll('iframe.app-pane')].find(el => el.title === 'Start').contentWindow;
+    const odtworzenie = pane.vildaBeginIntakeRestoreCalculation();
+    for (const [pole, value] of pomiar) {
+      const field = pane.document.getElementById(pole);
+      field.value = value;
+      for (const zdarzenie of ['input', 'change']) field.dispatchEvent(new pane.Event(zdarzenie, { bubbles: true }));
+    }
+    pane.vildaFinishIntakeRestoreCalculation(odtworzenie);
+    link.click();
+    return pane.VildaPersistence.readMainSession()?.intake?.history ?? null;
+  }, [docproWMenu, [['weight', '47.6'], ['height', '160.4']]]), 'sesja bez historii spożycia').toBeNull();
+  const docpro = await docproGotowe(page);
+  await expect(docpro.locator('#weight')).toHaveValue('47.6');
+  await zapisz(page);
+  await przyjmij(docpro);
+  expect(wartosci(await zapisana(start, id, visitId, 0))).toEqual(wObu(PRZYJETY));
+  expect(await start.evaluate(uid => window.intakeHistory.find(row => row.uid === uid).weight, POMIAR.uid)).toBe(POMIAR.weight);
+  await closeChromeMenu(page);
+  await finishDocProVisit(docpro);
+  await zakonczona(start, id, visitId);
+  expect(wartosci(await wizyta(start, id, visitId))).toEqual(wObu(PRZYJETY));
+});
+
 test('DocPro: po przejściu do Gabinetu spożycie liczy się z przyjętej wartości i trafia do wizyty', async ({ page, context }) => {
   const { start, id, visitId } = await przyjetyWDocPro(page, context);
   // Ukryty Start ma jeszcze dawny pomiar i wynik.
@@ -169,7 +200,7 @@ test('DocPro: po przejściu do Gabinetu spożycie liczy się z przyjętej warto�
   // Mniejszy przyrost masy od tamtego pomiaru: szacowane spożycie jest niższe.
   await expect.poll(() => kalkulator(start)).toEqual(NOWY_WYNIK);
   await start.getByRole('button', { name: 'Zakończ wizytę', exact: true }).click();
-  await zakonczona(start, id);
+  await zakonczona(start, id, visitId);
   const koniec = await wizyta(start, id, visitId);
   expect(koniec.intake.estKcalPerDay).toBe(NOWY_WYNIK.kcal);
   expect(wartosci(koniec)).toEqual(wObu(PRZYJETY));
@@ -191,14 +222,38 @@ test('Gabinet: po przyjęciu tabela i wynik spożycia mają przyjętą wartość
   await page.reload({ waitUntil: 'load' });
   await readyForPatient(page);
   const wroc = page.getByRole('button', { name: 'Wróć do wizyty', exact: true });
-  await expect(wroc.or(page.locator('#vhomeGabinetHeader')).filter({ visible: true })).toBeVisible();
+  await expect(wroc.or(page.locator('#vhomeGabinetHeader')).filter({ visible: true })).toBeVisible({ timeout: 30_000 });
   if (await wroc.isVisible()) await wroc.click();
   await quiet(page, id);
   await showResumedVisitAnalysis(page);
   await expect.poll(() => kalkulator(page)).toEqual(NOWY_WYNIK);
   await page.getByRole('button', { name: 'Zakończ wizytę', exact: true }).click();
-  await zakonczona(page, id);
+  await zakonczona(page, id, visitId);
   const koniec = await wizyta(page, id, visitId);
+  expect(koniec.intake.estKcalPerDay).toBe(NOWY_WYNIK.kcal);
+  expect(wartosci(koniec)).toEqual(wObu(PRZYJETY));
+});
+
+test('Gabinet: gdy pytanie pojawia się przy „Zakończ wizytę”, wizyta czeka na sprawdzenie nowego wyniku, a ponowne kliknięcie ją kończy', async ({ page, context }) => {
+  const { start, id, visitId } = await wizytaIPoprawka(page, context);
+  await fillMeasurement(start, { height: '160.4', weight: '47.6' });
+  await expect.poll(() => kalkulator(start)).toEqual(DAWNY_WYNIK);
+  // Kalkulator zwykle liczy po 200 ms. Tu wynik nie zdążyłby przyjść sam przed zamknięciem wizyty, jak na szybkim komputerze.
+  await start.evaluate(() => {
+    const zegar = window.setTimeout;
+    window.setTimeout = (praca, ms, ...dane) => zegar(praca, ms === 200 ? 20_000 : ms, ...dane);
+  });
+  const zakoncz = start.getByRole('button', { name: 'Zakończ wizytę', exact: true });
+  await zakoncz.click();
+  await przyjmij(start);
+  await expect(start.getByText('Wizyta pozostaje otwarta. Sprawdź aktualne zmiany przed zakończeniem.', { exact: true }))
+    .toBeVisible({ timeout: 60_000 });
+  expect(wartosci(await zapisana(start, id, visitId, 0))).toEqual(wObu(PRZYJETY));
+  expect(await stan(start, id)).toMatchObject({ mode: 'new', visitId });
+  expect(await kalkulator(start)).toEqual(NOWY_WYNIK);
+  await zakoncz.click();
+  await zakonczona(start, id, visitId);
+  const koniec = await wizyta(start, id, visitId);
   expect(koniec.intake.estKcalPerDay).toBe(NOWY_WYNIK.kcal);
   expect(wartosci(koniec)).toEqual(wObu(PRZYJETY));
 });

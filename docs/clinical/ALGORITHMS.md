@@ -57384,16 +57384,26 @@ i treść nowego raportu.
   jeżeli kopia ma ten sam jednoznaczny identyfikator i przed przyjęciem była
   zgodna z wersją z formularza. Jeżeli przyjęty pomiar nie ma masy lub wzrostu,
   jego kopia znika z historii spożycia, a pomiar pozostaje w historii
-  wzrastania. Inne wpisy i punkty GH pozostają bez zmian. Gdy kopii nie można
-  jednoznacznie wskazać albo jej dane są inne, zapis wymaga sprawdzenia
-  i poprawienia wartości. Wcześniej kopia zachowywała dawną wartość, więc
-  wizyty nie można było zapisać ani zakończyć.
+  wzrastania. Inne wpisy i punkty GH pozostają bez zmian. Gdy powiązana kopia
+  ma inne dane, zapis wymaga sprawdzenia i poprawienia wartości. Wcześniej
+  kopia zachowywała dawną wartość, więc wizyty nie można było zapisać ani
+  zakończyć.
+  Granica: wpisu w historii spożycia, którego nie można jednoznacznie
+  powiązać z pomiarem (brak identyfikatora, zwykle w starszych pomiarach,
+  powtórzony identyfikator, punkt GH albo inna wizyta), przyjęcie nie zmienia.
+  Zapis nie jest wtedy zatrzymywany, a spożycie nadal liczy się z dawnej
+  wartości. Taki wpis trzeba poprawić w „Szacowanym spożyciu energii” ręcznie.
   W Gabinecie szacowane spożycie energii przelicza się z przyjętej wartości
-  i trafia do karty przy kolejnym zapisie. W DocPro wynik spożycia pozostaje
-  z poprzedniego przeliczenia, dopóki nie przeliczy go Gabinet, także wtedy,
-  gdy wizytę zakończono w DocPro. Przyjęta wartość obowiązuje w DocPro również
-  po powrocie z innego narzędzia do tej samej wizyty. Późniejsza zmiana tego
-  pomiaru przez lekarza ma pierwszeństwo. Wzory i progi się nie zmieniły.
+  i trafia do karty przy kolejnym zapisie. Jeżeli pytanie pojawiło się po
+  „Zakończ wizytę”, a wynik się zmienił, wizyta jest zapisana, ale pozostaje
+  otwarta z komunikatem „Wizyta pozostaje otwarta. Sprawdź aktualne zmiany
+  przed zakończeniem.”. Ponowne „Zakończ wizytę” zapisuje nowy wynik i kończy
+  wizytę.
+  W DocPro wynik spożycia pozostaje z poprzedniego przeliczenia, dopóki nie
+  przeliczy go Gabinet, także wtedy, gdy wizytę zakończono w DocPro. Przyjęta
+  wartość obowiązuje w DocPro również po powrocie z innego narzędzia do tej
+  samej wizyty. Późniejsza zmiana tego pomiaru przez lekarza ma pierwszeństwo.
+  Wzory i progi się nie zmieniły.
 
 Przykład fikcyjny z `tests/e2e/gabinet-wizyta-doroslego-zapis.spec.mjs`. Ostatnia
 wizyta w wieku 19 lat, 165 cm i 64 kg, oraz cztery pomiary z dzieciństwa (84, 108,

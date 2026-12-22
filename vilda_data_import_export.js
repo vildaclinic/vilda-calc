@@ -1355,7 +1355,9 @@ function restoreAcceptedMergeHistory(submitted,result,scope,authority){
     }
     showAcceptedIntakeCopies(copies);
   }finally{restored=commitGrowthHistoryRestore(owner)}
-  if(f("intakeMeasurements")){if(copies.size)r.debouncedIntakeCalc?.()}
+  // Recalculate now: a visit that is being finished must not close with the
+  // result of the replaced value, nor change while its save is being verified.
+  if(f("intakeMeasurements")){if(copies.size){r.debouncedIntakeCalc?.();r.vildaFlushPendingIntakeForVisit?.()}}
   else acceptedIntakeCopies=copies.size?{scope:captureSaveReceiptScope(r.VildaVault,vildaApplyLoadedDataSequence),visit:{...saved.visit},copies}:null;
   return restored&&current();
 }
@@ -1691,7 +1693,9 @@ function applyDocProVisitIntake(payload){
   if(intake) {
     // DocPro can replace the intake rows after collecting the form. Apply
     // the same correction to its detached submission, never to the calculator.
-    payload.intake=Object.assign({},payload.intake,correctedHistory?de(intake):intake);
+    // A session without an intake history borrows Start's own rows, and the vault
+    // corrects an accepted measurement in the submission itself.
+    payload.intake=Object.assign({},payload.intake,de(intake));
     carryCorrectedHistoryDates(payload);
   }
   return intake!==null;
