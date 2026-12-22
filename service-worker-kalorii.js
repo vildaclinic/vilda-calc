@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.840';
+const SW_VERSION = '1.1.841';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -568,6 +568,7 @@ const CORE_SHELL_URLS = [
   '/inline_kalkulator_klirens_07.js?v=38',
   '/inline_kalkulator_klirens_07.js?v=39',
   '/inline_kalkulator_klirens_07.js?v=40',
+  '/inline_kalkulator_klirens_07.js?v=41',
   '/inline_kalkulator_klirens_08.js?v=1',
   '/inline_kalkulator_klirens_09.js?v=1',
   '/clcr_ui_workflow.css?v=1',

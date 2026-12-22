@@ -892,8 +892,8 @@
   "sha256": "555ca77dae012c28f79c6cd419963ab20f651a77ab20d04b49640b6fc4214abf"
  },
  "inline_kalkulator_klirens_07.js": {
-  "v": 40,
-  "sha256": "0ee80d39458129ae89b2381231cb2346b6c1d381d2c365e4e63b146ba003a3d9"
+  "v": 41,
+  "sha256": "b18223e67a8242e64995c12e01e58754039e36898ef8eaede6e9a38eb0b1be00"
  },
  "inline_kalkulator_klirens_08.js": {
   "v": 1,
@@ -1325,7 +1325,7 @@
  },
  "vilda_data_import_export.js": {
   "v": 173,
-  "sha256": "fbdb062968e677bffdfb61522c3ed6c478a48b00280c4541874d2304ecbdce0d"
+  "sha256": "7e9e3e036c81c18fc4cb591be47ff488b4621933782fc6cd9ea503c9b7b948ed"
  },
  "vilda_data_safety_explainer.js": {
   "v": 5,
@@ -2249,7 +2249,7 @@
  },
  "vilda_shell.js": {
   "v": 128,
-  "sha256": "1dc99c29d4841d42b98f7c5120944a55082b67ce7d718f4d374fbaa7e131d6d4"
+  "sha256": "d08a07a15b20c0fc8fb7d742556771bface7c92f9a2388ed565c2df00c23ec82"
  },
  "vilda_spojnosc_zapisow.js": {
   "v": 3,
