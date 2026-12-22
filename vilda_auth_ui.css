@@ -2043,6 +2043,13 @@ body.liquid-ios26:is(.high-contrast-level-1, .high-contrast-level-2, .high-contr
   line-height: 1.4
 }
 
+.vilda-quick-measure-copy {
+  margin: 0;
+  color: #0f2b33;
+  font-size: .82rem;
+  line-height: 1.4
+}
+
 .vilda-timeline-measure-menu {
   position: fixed;
   top: 0;

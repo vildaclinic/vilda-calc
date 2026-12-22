@@ -270,8 +270,15 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     usuwany wiersz z jego kopią w „Szacowanym spożyciu energii” bez
     identyfikatora. Warunki obowiązują razem. Lekarz widzi przed kliknięciem,
     że zmiana obejmie historię pomiarów. Każda strona ma dokładnie jeden taki
-    pomiar. Żaden identyfikator ani dzień temu nie przeczy. Szczegóły są
-    w sekcji „K13” przy P-PRO-HISTORY w ALGORITHMS.md.
+    pomiar. Żaden identyfikator ani dzień temu nie przeczy. Tak samo działają
+    „Edytuj” i „Usuń pomiar” w Historii Karty pacjenta (decyzja właściciela
+    z 2026-12-22). Obejmują też wiersz własnego pomiaru najnowszej wizyty, który
+    formularz zapisuje w spożyciu bez identyfikatora. Karta nie nadaje kopii
+    identyfikatora i usuwa wynik kcal/d policzony z dawnej masy. Gdy kopia nie
+    jest pewna, spożycie zostaje bez zmian, a okno mówi o tym lekarzowi.
+    Odczytu, synchronizacji ani otwarcia nowej wizyty wyjątek nie obejmuje.
+    Szczegóły są w sekcjach „K13” i „K13 w Karcie pacjenta” przy P-PRO-HISTORY
+    w ALGORITHMS.md.
 
 ## 3. Reguły do brania pod uwagę
 

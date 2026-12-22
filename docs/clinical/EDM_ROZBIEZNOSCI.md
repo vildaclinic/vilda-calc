@@ -186,6 +186,9 @@ Wpisu się nie kasuje. Po usunięciu rozbieżności zmienia się jego status.
   rozpoczętej wizyty, która ma już swój zapis (`revisionTarget`; z kodu i z sondy na module). Sprawdzone w kodzie
   (`vilda_home_encounter.js`, `revisionTarget`; `vilda_data_import_export.js:1583`; `vilda_vault.js:4224–4238`)
   i pomiarem na kodzie sejfu uruchomionym poza przeglądarką, na fikcyjnych danych; nie w przeglądarce.
+  Tak samo, bez poprzedniej treści, zapisują „Zapisz korektę” i „Usuń pomiar” w Historii Karty pacjenta
+  (`updateMeasurementRow`, `deleteMeasurementRow`). Od 2026-12-22 obejmują też kopię pomiaru w historii
+  spożycia i usuwają wynik kcal/d policzony z dawnej masy (ALGORITHMS.md, „K13 w Karcie pacjenta”).
 - **Status.** Do decyzji. Zapisane przy `docs/OTYLOSC_DO_KARTY_PLAN.md` (uzasadnienie wariantu M1); dotyczy całej
   aplikacji, nie tylko leczenia otyłości. Dla zmian, które w liście leczenia otyłości w zapisie wizyty robi kopia
   dziennika, właściciel przyjął 2026-12-15, że śladem zmiany jest dziennik (DO1 d; instrukcja § 2 pkt 28). Zmiany tej
