@@ -1398,6 +1398,14 @@ function ghPointMeasurementsChanged(points,source){
   const live=ghPointMeasurementKey(points);
   return live!==null&&live!==ghPointMeasurementKey(Array.isArray(source?.ghTherapyPoints)?source.ghTherapyPoints:[]);
 }
+// In PRO the calculator keeps the identity of each measurement. An earlier one can
+// equal today's, and a corrected row can leave its copy without an identifier. Equal
+// numbers alone must then not restore an identity from a saved copy of the history.
+function intakeKeepsIdentity(){return !!r.VildaGrowthMode?.pro()}
+function intakeIdentity(row){
+  const field=["uid","ghId","dateISO"].find(name=>typeof row[name]==="string"&&row[name].trim());
+  return field?field+row[field]:"";
+}
 function retainIntakeObservations(calculated,source,removedGhPoints=[]){
   const original=source.intake?.history;
   if(!Array.isArray(original)||!original.length)return calculated;
@@ -1406,11 +1414,12 @@ function retainIntakeObservations(calculated,source,removedGhPoints=[]){
   const plain=row=>Object.keys(row).every(key=>["ageMonths","ageYears","months","height","weight"].includes(key));
   const removed=[...removedGhPoints],mirrors=[];
   const retain=(row,age)=>{
-    const index=result.findIndex((candidate,i)=>!used.has(i)&&candidate.ageMonths===age&&
-      candidate.height===J(row.height)&&candidate.weight===J(row.weight));
-    if(index<0)return false;
+    const equal=[...result.keys()].filter(i=>!used.has(i)&&result[i].ageMonths===age&&
+      result[i].height===J(row.height)&&result[i].weight===J(row.weight));
+    if(!equal.length)return false;
+    const own=equal.find(i=>intakeIdentity(result[i])===intakeIdentity(row)),index=own??equal[0];
     used.add(index);
-    result[index]=Object.assign({},row,result[index]);
+    if(own!==undefined||!intakeKeepsIdentity())result[index]=Object.assign({},row,result[index]);
     return true;
   };
   let current=false;
@@ -1458,9 +1467,10 @@ function archivedIntakeObservations(current,archive,working){
   const storedRows=indexRows(archive),draftRows=indexRows(working),currentRows=indexRows(current);
   const result=[];
   for(const row of current){
-    const key=pointKey(row),stored=storedRows.get(key)||[],draft=draftRows.get(key)||[];
+    const key=pointKey(row),mine=rows=>!intakeKeepsIdentity()?rows||[]:(rows||[]).filter(item=>intakeIdentity(item)===intakeIdentity(row));
+    const stored=mine(storedRows.get(key)),draft=mine(draftRows.get(key));
     if(!stored.length||!draft.length){result.push(row);continue}
-    if(stored.length!==1||draft.length!==1||currentRows.get(key).length!==1){
+    if(stored.length!==1||draft.length!==1||mine(currentRows.get(key)).length!==1){
       if(stored.some(item=>extra(item).length)||draft.some(item=>extra(item).length))return null;
       result.push(row);continue;
     }

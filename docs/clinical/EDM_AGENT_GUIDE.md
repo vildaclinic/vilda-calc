@@ -265,6 +265,13 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     Zachowaj dzień oraz pochodzenie obserwacji. Rozbieżne dane tego samego
     pomiaru wymagają sprawdzenia przed zapisem. Nie łącz niezależnych wpisów
     na podstawie ich wartości. Nadal obowiązują pkt 33 i P-PRO-HISTORY.
+    **Jedyny wyjątek (K13, decyzja właściciela z 2026-12-22).** „Zastosuj dane”
+    w oknie „Zaawansowane obliczenia wzrostowe” Gabinetu łączy poprawiany albo
+    usuwany wiersz z jego kopią w „Szacowanym spożyciu energii” bez
+    identyfikatora. Warunki obowiązują razem. Lekarz widzi przed kliknięciem,
+    że zmiana obejmie historię pomiarów. Każda strona ma dokładnie jeden taki
+    pomiar. Żaden identyfikator ani dzień temu nie przeczy. Szczegóły są
+    w sekcji „K13” przy P-PRO-HISTORY w ALGORITHMS.md.
 
 ## 3. Reguły do brania pod uwagę
 
