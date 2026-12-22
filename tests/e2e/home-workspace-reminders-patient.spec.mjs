@@ -365,7 +365,8 @@ test('selected patient: future matters, history, plans and new reminders stay sc
   // A chart with just the plan reminder contracts below the former 352px slot.
   await frame.evaluate(id => window.VildaVault.completePatientNote(id), notes.bPast);
   await expect(entries).toHaveCount(1);
-  expect((await card.boundingBox()).height).toBeLessThan(Math.min(352, fullHeight));
+  // Karta rysuje się po zmianie od nowa: tuż po niej boundingBox() bywa null.
+  await expect.poll(async () => (await card.boundingBox())?.height ?? Infinity).toBeLessThan(Math.min(352, fullHeight));
 });
 
 test('selected patient: stale actions cannot start a write and an already submitted result stays with its original patient', async ({ page }) => {
