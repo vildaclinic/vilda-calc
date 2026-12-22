@@ -6594,7 +6594,7 @@ w `On`, sterowanie banerem i kontrola przeładowania), `inline_ustawienia_07.js`
 opisano w `docs/ARCHITECTURE.md`. Próby z rzeczywistym workerem są m.in. w
 `tests/e2e/pwa-update-login.spec.mjs` i `tests/e2e/baner-aktualizacji-bramka.spec.mjs`.
 
-## Łatka P-OTYLOSC-PORZADEK — dziennik leczenia otyłości porządkuje się sam (`vilda_cykle_leczenia.js` 18 → 19, `vilda_auth_ui.js` 625 → 626, `obesity_therapy_monitor.js` 35 → 36, `vilda_postepy_doroslego.js` 8 → 9, SW 1.1.845, 2026-12-22, decyzja właściciela)
+## Łatka P-OTYLOSC-PORZADEK — dziennik leczenia otyłości porządkuje się sam (`vilda_cykle_leczenia.js` 18 → 19, `vilda_auth_ui.js` 626 → 627, `obesity_therapy_monitor.js` 35 → 36, `vilda_postepy_doroslego.js` 8 → 9, SW 1.1.846, 2026-12-22, decyzja właściciela)
 
 Polecenie właściciela z 2026-12-22: „tak, zrób to automatycznie, bez raportu”. Reguły, przypadki „przed → po” i granice:
 `docs/clinical/ALGORITHMS.md`, wpis P-OTYLOSC-PORZADEK. Czytelne źródła: `vilda_cykle_leczenia.js` (blok „Porządek bez
