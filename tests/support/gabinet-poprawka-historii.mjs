@@ -27,23 +27,23 @@ export async function edytujWizyte(frame, id, visitId) {
 }
 
 // Druga wizyta otwarta z historią zapisaną przez pierwszą. zapis — dodatkowe wiersze „Spożycia” w pierwszej wizycie,
-// obie — pomiary dopisane do obu historii (bez identyfikatora, jak starsze wpisy).
+// obie — pomiary dopisane do obu historii (bez identyfikatora, jak starsze wpisy), wzrastanie — tylko do „Wzrastania”.
 // edycja — zamiast drugiej wizyty „Edytuj wizytę” pierwszej: te same dwie historie, też niepowiązane.
-export async function drugaWizyta(page, { shell = false, zapis = null, obie = [], edycja = false, firstName = 'Poprawka-Historii' } = {}) {
+export async function drugaWizyta(page, { shell = false, zapis = null, obie = [], wzrastanie = [], edycja = false, firstName = 'Poprawka-Historii' } = {}) {
   const scena = await setup(page, { points: PUNKTY, firstName, shell });
   const { frame, id } = scena;
   const pierwsza = await newVisit(frame, id);
   await zakoncz(frame, id);
-  if (zapis || obie.length) {
-    await frame.evaluate(async ({ patientId, wiersze, obie }) => {
+  if (zapis || obie.length || wzrastanie.length) {
+    await frame.evaluate(async ({ patientId, wiersze, obie, wzrastanie }) => {
       const rows = await window.VildaVault.getPatientVisits(patientId);
       const row = window.VildaHomeVisitComparisonModel.latest(patientId, rows), payload = structuredClone(row.payload);
       payload.intake.history.push(...wiersze, ...obie);
-      payload.advanced.data.measurements.push(...obie);
+      payload.advanced.data.measurements.push(...obie, ...wzrastanie);
       await window.VildaVault.updateSnapshotPayload(patientId, row.snapshotId, payload,
         { expectedVisit: { patientId, snapshotId: row.snapshotId, visitId: row.visitId, revision: row.rev,
           contentDigest: await window.VildaVault.visitContentDigest(row.payload), isCurrent: () => true } });
-    }, { patientId: id, wiersze: zapis || [], obie });
+    }, { patientId: id, wiersze: zapis || [], obie, wzrastanie });
   }
   if (edycja) {
     await edytujWizyte(frame, id, pierwsza);

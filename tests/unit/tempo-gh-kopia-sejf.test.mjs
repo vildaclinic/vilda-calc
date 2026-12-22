@@ -115,12 +115,70 @@ describe('P-TEMPO-GH-KOPIA • granice reguły w sejfie', () => {
     expect(tempoMeasurements(ala([lustro], [point('a')])).map(p => [p.uid, p.ghId])).toEqual([['gh-a', 'a']]);
   });
 
-  it('wiersz historii zostaje bez zmian: nie przejmuje wieku kostnego punktu GH, jak w obu mostkach', () => {
-    const bone = list => tempoMeasurements(ala(list, [point('a', {boneAge:9.5})])).map(p => [p.uid, p.boneAgeYears ?? null]);
-    expect(bone([row('m-1')])).toEqual([['m-1', null]]);
-    expect(bone([row('m-1', {boneAgeYears:10})])).toEqual([['m-1', 10]]);
-    // Punkt, który nie jest kopią, zachowuje swój wiek kostny.
-    expect(bone([row('m-1', {height:131.7})])).toEqual([['m-1', null], ['gh-a', 9.5]]);
+  // Jeden pomiar, jeden wiek kostny (decyzja właściciela 22.12.2026).
+  const kostny = (list, points) => tempoMeasurements(ala(list, points)).map(p => [p.uid, p.boneAgeYears ?? null]);
+  it('wiek kostny punktu GH przechodzi na wiersz, który ten punkt reprezentuje', () => {
+    expect(kostny([row('m-1')], [point('a', {boneAge:9.5})])).toEqual([['m-1', 9.5]]);
+    // Punkt z identyfikatorem wiersza, także po korekcie wymiarów wiersza.
+    expect(kostny([row('m-1')], [point('a', {measurementUid:'m-1', boneAge:9.5})])).toEqual([['m-1', 9.5]]);
+    expect(kostny([row('m-1')], [point('a', {measurementUid:'m-1', height:131.9, boneAge:9.5})])).toEqual([['m-1', 9.5]]);
+    // Zapisany pomiar pozostaje nietknięty: to odczyt.
+    const payload = ala([row('m-1')], [point('a', {boneAge:9.5})]), przed = JSON.stringify(payload);
+    tempoMeasurements(payload);
+    expect(JSON.stringify(payload)).toBe(przed);
+  });
+
+  it('własny wiek kostny wiersza ma pierwszeństwo; punkt, który nie jest kopią, zachowuje swój', () => {
+    expect(kostny([row('m-1', {boneAgeYears:10})], [point('a', {boneAge:9.5})])).toEqual([['m-1', 10]]);
+    expect(kostny([row('m-1', {height:131.7})], [point('a', {boneAge:9.5})])).toEqual([['m-1', null], ['gh-a', 9.5]]);
+  });
+
+  it('niepewne dopasowanie nie przenosi wieku kostnego', () => {
+    // Dwa dawne punkty do jednego wiersza i jeden dawny punkt do dwóch wierszy.
+    expect(kostny([row('m-1')], [point('a', {boneAge:9.5}), point('b', {boneAge:8})]))
+      .toEqual([['m-1', null], ['gh-a', 9.5], ['gh-b', 8]]);
+    expect(kostny([row('m-1'), row('m-2')], [point('a', {boneAge:9.5})]))
+      .toEqual([['m-1', null], ['m-2', null], ['gh-a', 9.5]]);
+    // Wiersz należy do punktu z jego UID; dawny punkt nie oddaje mu wieku kostnego.
+    expect(kostny([row('m-1')], [point('uid', {measurementUid:'m-1'}), point('dawny', {boneAge:9.5})]))
+      .toEqual([['m-1', null], ['gh-dawny', 9.5]]);
+  });
+
+  it('dwa punkty tego samego wiersza: zgodna wartość przechodzi, różne nie dają żadnej', () => {
+    const para = (a, b) => [point('a', {measurementUid:'m-1', boneAge:a}), point('b', {measurementUid:'m-1', boneAge:b})];
+    expect(kostny([row('m-1')], para(9.5, 9.5))).toEqual([['m-1', 9.5]]);
+    expect(kostny([row('m-1')], para(9.5, null))).toEqual([['m-1', 9.5]]);
+    for (const lista of [para(9.5, 8), para(8, 9.5)]) expect(kostny([row('m-1')], lista)).toEqual([['m-1', null]]);
+  });
+
+  // Ten sam odczyt co w Analizie (years() w vilda_bone_age.js, wiek-kostny-punktu-gh-odczyt.test.mjs).
+  it.each([['9.5', 9.5], ['9,5', 9.5], [20, 20], [95, null], ['', null], ['?', null], [0, null], [-1, null]])(
+    'wiek kostny kopii zapisany jako %j czyta się jak w Analizie', (boneAge, oczekiwany) => {
+      expect(kostny([row('m-1')], [point('a', {boneAge})])).toEqual([['m-1', oczekiwany]]);
+    });
+
+  it('punkt, który nie jest kopią: liczba zapisana jako tekst działa jak w jego wierszu w Analizie', () => {
+    expect(kostny([], [point('a', {boneAge:'9.5'})])).toEqual([['gh-a', 9.5]]);
+    expect(kostny([], [point('a', {boneAge:'?'})])).toEqual([['gh-a', null]]);
+  });
+
+  it('dwa wiersze z jednym UID: żaden nie dostaje wieku kostnego punktu z tym UID', () => {
+    expect(kostny([row('m-1'), row('m-1')], [point('a', {measurementUid:'m-1', boneAge:9.5})])).toEqual([['m-1', null], ['m-1', null]]);
+  });
+
+  it('norma tempa w Karcie korzysta z wieku kostnego punktu GH, jak przy wartości wpisanej w wierszu', () => {
+    // Ten sam wybór najnowszego badania co w patientVelocity() (vilda_auth_ui.js), gdy brak „ostatniego znanego”.
+    const wynik = payload => {
+      const pomiary = tempoMeasurements(payload), badanie = pomiary.filter(p => p.boneAgeYears > 0).at(-1);
+      return win.VildaTempoWzrastania.policz(pomiary, {ageMonths:138, height:138.0, weight:29.5, dateISO:'2026-06-17',
+        uid:'m-visit-' + payload.visit.visitId}, 'F', badanie ? {boneAge:{baMonths:Math.round(badanie.boneAgeYears * 12), atAgeMonths:badanie.ageMonths}} : {});
+    };
+    const rows = kopie(p => ({uid:'m-visit-fikc-' + p.id}));
+    const zPunktu = wynik(ala(rows, GH.map(p => p.id === 'fikc-3' ? {...p, boneAge:9.5} : p)));
+    const zWiersza = wynik(ala(rows.map(r => r.ageMonths === 132 ? {...r, boneAgeYears:9.5} : r)));
+    expect(zPunktu).toMatchObject({cmPerYear:6.5, basis:'boneAge', normLabel:'≥5 cm/rok — wg wieku kostnego 9 lat 6 mies.'});
+    expect([zPunktu.basis, zPunktu.normLabel]).toEqual([zWiersza.basis, zWiersza.normLabel]);
+    expect(wynik(ala(rows)).basis).toBe('generic');
   });
 
   it('dwa punkty z UID tego samego wiersza są reprezentowane przez ten wiersz', () => {
@@ -166,11 +224,13 @@ describe('P-TEMPO-GH-KOPIA • Historia po zapisie w sejfie', () => {
   });
 
   // Kopia w granicach 0,11 cm i 0,11 kg, ale o innym zapisie wymiarów niż wiersz, ma w Historii inny punkt
-  // wykresu niż wiersz. Nie może wrócić jako osobny wpis tylko do odczytu, bez tempa i z wiekiem kostnym punktu.
+  // wykresu niż wiersz. Nie może wrócić jako osobny wpis tylko do odczytu; jej wiek kostny ma ten wiersz.
   it.each([
     ['wiersz bez masy', {height:131.5, weight:undefined}, {}],
     ['wzrost różni się o 0,05 cm', {}, {height:131.55}],
-  ])('bliska kopia (%s) to w Historii tylko wiersz historii, z tempem', async (_, wiersz, punkt) => {
+    ['identyczne wymiary', {}, {}],
+    ['punkt z UID wiersza po korekcie wzrostu', {}, {height:131.9, measurementUid:'m-visit-fikc-fikc-2'}],
+  ])('kopia (%s) to w Historii tylko wiersz historii, z tempem i wiekiem kostnym', async (_, wiersz, punkt) => {
     const d = await urzadzenie({krypto:false});
     const rows = kopie(p => ({uid:'m-visit-fikc-' + p.id}));
     Object.assign(rows[1], wiersz);
@@ -179,11 +239,78 @@ describe('P-TEMPO-GH-KOPIA • Historia po zapisie w sejfie', () => {
     const {patientId} = await d.v.savePatient(ala(rows, points), {dedup:false});
     d.win.VildaGrowthMode = mode('pro');
     loadBrowserScript('vilda_tempo_wzrastania.js', d.win);
-    const obs = (await d.v.listPatientTimelineEvents(patientId)).filter(e => e.type === 'measurement');
+    const events = await d.v.listPatientTimelineEvents(patientId);
+    const obs = events.filter(e => e.type === 'measurement');
     expect(obs.map(e => e.ageMonths)).toEqual([138, 132, 126, 120]);
     const w126 = obs.find(e => e.ageMonths === 126);
-    expect(w126).toMatchObject({uid:'m-visit-fikc-fikc-2', height:131.5, boneAgeYears:null});
+    expect(w126).toMatchObject({uid:'m-visit-fikc-fikc-2', height:131.5, boneAgeYears:8});
     expect(w126.rowRef).toBeTruthy();
     expect(Number.isFinite(w126.growthVelocity)).toBe(true);
+    // Wykres i ocena trajektorii w Karcie dostają ten sam jeden pomiar z tym samym wiekiem kostnym.
+    expect(events.clinicalMeasurements.filter(e => e.ageMonths === 126).map(e => [e.height, e.boneAgeYears])).toEqual([[131.5, 8]]);
+    expect(events.clinicalMeasurements.filter(e => e.ageMonths !== 126).every(e => e.boneAgeYears == null)).toBe(true);
+    // Zapis w sejfie nie zyskał wieku kostnego w wierszu historii.
+    const head = (await d.v.getPatient(patientId)).snapshots[0].payload;
+    expect(head.advanced.data.measurements.every(r => r.boneAgeYears == null)).toBe(true);
+  });
+
+  it.each([['jak zapisano', p => p], ['odwrócona', p => [...p].reverse()]])(
+    'dwa dawne punkty z różnym wiekiem kostnym: wiersz Historii nie przejmuje żadnego (kolejność %s)', async (_, kolejnosc) => {
+      const d = await urzadzenie({krypto:false});
+      const points = kolejnosc([...GH, {...GH[1], id:'fikc-2b', boneAge:8}].map(p => p.id === 'fikc-2' ? {...p, boneAge:9.5} : p));
+      const {patientId} = await d.v.savePatient(ala(kopie(p => ({uid:'m-visit-fikc-' + p.id})), points), {dedup:false});
+      d.win.VildaGrowthMode = mode('pro');
+      loadBrowserScript('vilda_tempo_wzrastania.js', d.win);
+      const events = await d.v.listPatientTimelineEvents(patientId);
+      const w126 = events.filter(e => e.type === 'measurement' && e.ageMonths === 126);
+      expect(w126.map(e => [e.uid, e.boneAgeYears ?? null]).sort()).toEqual([
+        ['gh-fikc-2', 9.5], ['gh-fikc-2b', 8], ['m-visit-fikc-fikc-2', null]]);
+      expect(events.clinicalMeasurements.filter(e => e.ageMonths === 126).map(e => e.boneAgeYears)).toEqual([null]);
+    });
+
+  // Kropka wykresu łączy pomiary o tym samym miesiącu i wymiarach, więc może dotyczyć kilku badań.
+  const DWA = [{uid:'m-1', dateISO:'2025-06-17', boneAgeYears:10}, {uid:'m-2', dateISO:'2025-06-22'}].map(x => ({ageMonths:126, height:131.5, weight:26.5, ...x}));
+  async function historia(rows, points) {
+    const d = await urzadzenie({krypto:false});
+    const {patientId} = await d.v.savePatient(ala(rows, points), {dedup:false});
+    d.win.VildaGrowthMode = mode('pro');
+    loadBrowserScript('vilda_tempo_wzrastania.js', d.win);
+    const events = await d.v.listPatientTimelineEvents(patientId);
+    return {wpisy:Object.fromEntries(events.filter(e => e.type === 'measurement' && e.ageMonths === 126).map(e => [e.uid, e.boneAgeYears ?? null])),
+      kropka:events.clinicalMeasurements.filter(e => e.ageMonths === 126).map(e => e.boneAgeYears ?? null)};
+  }
+
+  it('dwa pomiary o tych samych wymiarach: kropka ma wiek kostny późniejszego dnia, także z punktu GH', async () => {
+    const punkt = [{...GH[1], measurementUid:'m-2', boneAge:9.5}], wpisy = {'m-1':10, 'm-2':9.5};
+    for (const rows of [DWA, [...DWA].reverse()]) expect(await historia(rows, punkt)).toEqual({wpisy, kropka:[9.5]});
+    // Późniejszy pomiar bez wieku kostnego nie zasłania wcześniejszego.
+    expect(await historia(DWA, [{...punkt[0], boneAge:null}])).toEqual({wpisy:{'m-1':10, 'm-2':null}, kropka:[10]});
+  });
+
+  it('pacjent bez punktów GH: kropka z różnymi wiekami kostnymi zostaje jak dotąd', async () => {
+    expect(await historia([DWA[0], {...DWA[1], boneAgeYears:9.5}], [])).toEqual({wpisy:{'m-1':10, 'm-2':9.5}, kropka:[10]});
+  });
+
+  // Uszkodzony zapis: dwa wiersze z jednym UID. Sejf nie wie, którego dotyczy punkt; Historia pokazuje jak przed tą zmianą.
+  it('dwa wiersze z jednym UID: Historia nie zależy od kolejności wierszy', async () => {
+    const dwa = [{uid:'m-1', ageMonths:126, height:131.5, weight:26.5}, {uid:'m-1', ageMonths:126, height:131.5, weight:26.6}];
+    const lista = async rows => {
+      const d = await urzadzenie({krypto:false});
+      const {patientId} = await d.v.savePatient(ala(rows, [{...GH[1], measurementUid:'m-1', boneAge:9.5}]), {dedup:false});
+      d.win.VildaGrowthMode = mode('pro');
+      loadBrowserScript('vilda_tempo_wzrastania.js', d.win);
+      const events = await d.v.listPatientTimelineEvents(patientId);
+      const widok = l => l.filter(e => e.type === 'measurement' && e.ageMonths === 126).map(e => [e.uid ?? null, e.weight, e.boneAgeYears ?? null]).sort((x, y) => x[1] - y[1]);
+      return {wpisy:widok(events), kropki:widok(events.clinicalMeasurements)};
+    };
+    const wynik = await lista(dwa);
+    expect(wynik.wpisy).toEqual([['m-1', 26.5, 9.5], ['m-1', 26.6, null]]);
+    expect(await lista([...dwa].reverse())).toEqual(wynik);
+  });
+
+  it('punkt GH bez wieku kostnego nie pokazuje w Historii wieku kostnego innego pomiaru', async () => {
+    const a = {...GH[1], id:'a', boneAge:9.5}, b = {...GH[1], id:'b'};
+    for (const points of [[a, b], [b, a]]) expect(await historia([DWA[1]], points)).toEqual({wpisy:{'m-2':null, 'gh-a':9.5, 'gh-b':null}, kropka:[9.5]});
+    expect((await historia([DWA[0]], [{...a, boneAge:null}, b])).wpisy).toEqual({'m-1':10, 'gh-a':null, 'gh-b':null});
   });
 });

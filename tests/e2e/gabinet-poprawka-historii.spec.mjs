@@ -265,3 +265,19 @@ test('punkt GH z powiązanego wiersza bez zmian, „Zakończ wizytę” w DocPro
   // Identyfikator przeszedł na punkt. Kopia z identyfikatorem nie byłaby kopią punktu (reguła 10 A) i „Edytuj” dostałoby odmowę.
   expect(await zapisW(frame, id, trzecia, 108)).toEqual({ wzrastanie: [], spozycie: [{ h: 135, w: 31, uid: '', gh: '' }] });
 });
+// P-TEMPO-GH-KOPIA: dawny punkt GH (8 l. 0 mies.) jest kopią wiersza z identyfikatorem, więc nie ma własnego wiersza we
+// „Wzrastaniu”. Jedyna kopia tego pomiaru w „Spożyciu” ma jeszcze znacznik punktu, bo tak zapisywała wizyty wersja, która
+// pokazywała oba wiersze. Pomiar zostaje w obu historiach raz, bez znacznika, a zapis z DocPro nie dostaje odmowy.
+test('punkt GH, który jest kopią wiersza — jedyna kopia pomiaru zostaje w „Spożyciu”, także po zapisie z DocPro i ponownej edycji', async ({ page }) => {
+  const wspolny = { ageYears: 8, ageMonths: 96, height: 130, weight: 26, uid: 'fikc-obs-8-0' };
+  const { frame, id, pierwsza, druga } = await drugaWizyta(page, { shell: true, wzrastanie: [wspolny] });
+  const kopia = { h: 130, w: 26, uid: '', gh: '' }, wzrastanie = [{ ...kopia, uid: wspolny.uid }];
+  expect(await zapisW(frame, id, pierwsza, 96)).toEqual({ wzrastanie, spozycie: [{ ...kopia, gh: 'fikc-k13-1' }] });
+  expect(await pomiaryW(frame, 96)).toMatchObject({ wzrastanie, spozycie: [kopia], kalkulator: [kopia] });
+  await zakonczWDocPro(page, frame, id, '48.4');
+  expect(await zapisW(frame, id, druga, 96)).toEqual({ wzrastanie, spozycie: [kopia] });
+  await edytujWizyte(frame, id, druga);
+  expect(await pomiaryW(frame, 96)).toMatchObject({ wzrastanie, spozycie: [kopia], kalkulator: [kopia] });
+  await zakonczWDocPro(page, frame, id);
+  expect(await zapisW(frame, id, druga, 96)).toEqual({ wzrastanie, spozycie: [kopia] });
+});

@@ -96,7 +96,9 @@
     if (!D || typeof D.analyze !== 'function') return null;
     if (typeof predict !== 'function') return null;
     d = d || {};
-    var pomiary = Array.isArray(d.measurements) ? d.measurements : [];
+    // Wiek kostny punktu GH, który reprezentuje wiersz historii (P-TEMPO-GH-KOPIA).
+    var czytaj = w.VildaBoneAge && w.VildaBoneAge.measurementsForReading;
+    var pomiary = Array.isArray(d.measurements) ? (czytaj ? czytaj(d.measurements) : d.measurements) : [];
     var baM = num(d.boneAgeMonths);
     var h = model && model.metrics ? metrykaWzrostu(model) : null;
     var teraz = h && baM != null && baM > 0

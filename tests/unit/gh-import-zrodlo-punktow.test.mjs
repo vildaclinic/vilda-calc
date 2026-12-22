@@ -16,7 +16,9 @@ const POLA = ['.adv-age-years', '.adv-age-months', '.adv-height', '.adv-weight',
 function wiersz() {
   const attrs = {};
   const inputs = {};
-  POLA.forEach((s) => { inputs[s] = { value: '', disabled: false, setAttribute() {} }; });
+  POLA.forEach((s) => {
+    inputs[s] = { value: '', disabled: false, setAttribute() {} };
+  });
   const r = {
     nodeType: 1, className: 'measure-row', dataset: {}, isConnected: false, parentElement: null,
     getAttribute: (n) => (ma(attrs, n) ? attrs[n] : null),
@@ -37,7 +39,8 @@ function kontener(id) {
     id, children: [],
     appendChild(n) { if (n.parentElement && n.parentElement !== c) n.parentElement.removeChild(n); n.parentElement = c; n.isConnected = true; c.children.push(n); return n; },
     removeChild(n) { const i = c.children.indexOf(n); if (i >= 0) c.children.splice(i, 1); n.parentElement = null; n.isConnected = false; return n; },
-    querySelectorAll() { return c.children.slice(); },
+    // Selektory z data-gh wskazują wiersze punktów terapii, pozostałe — wszystkie wiersze.
+    querySelectorAll: (sel) => c.children.filter((r) => !/data-gh/.test(sel) || r.hasAttribute('data-gh-id') || r.getAttribute('data-gh-sync') === 'true'),
     querySelector() { return c.children[0] || null; },
   };
   return c;
@@ -176,6 +179,17 @@ describe('P-GH-ZRODLO — mostek punktów GH czyta wyłącznie pamięć modułu 
     expect(wierszeGh(env)).toEqual([{ id: 'fikc-dawny-2', h: '131.5', y: '10', m: '6' }]);
   });
 
+  // Dwa pomiary z jednym UID i różnym wzrostem odbierały Analizie całe tempo (silnik nie wybiera między nimi).
+  it.each([['wzrost', ['10', '6', '132.4', '26.5']], ['miesiąc', ['10', '3', '131.5', '26.5']]])(
+    'punkt GH z UID wiersza to jeden pomiar także po poprawce wiersza (%s)', async (_, wartosci) => {
+      const env = srodowisko();
+      const reczny = kopiaReczna(env, wartosci, { 'data-measurement-uid': 'm-pierwszy' });
+      const { o } = opcje(env, [{ ...DAWNY, measurementUid: 'm-pierwszy' }], []);
+      await env.win.VildaAdvancedGrowth.importTherapyPointsToAdvancedGrowth(o);
+      expect(env.advC.children).toEqual([reczny]);
+      expect(POLA.slice(0, 4).map((s) => reczny._inputs[s].value)).toEqual(wartosci);
+    });
+
   // Kolejność punktów GH nie może zmieniać wyniku: wiersz z UID należy do punktu z tym UID, a dawny
   // punkt ustępuje tylko jednoznacznie dopasowanemu wierszowi (jeden punkt ↔ jeden wiersz).
   const Z_UID = { ...DAWNY, id: 'fikc-uid-2', measurementUid: 'm-review-fikc' };
@@ -199,6 +213,44 @@ describe('P-GH-ZRODLO — mostek punktów GH czyta wyłącznie pamięć modułu 
       expect(wynik).toEqual([oczekiwane, oczekiwane]);
     });
   }
+
+  // Jeden pomiar, jeden wiek kostny (decyzja właściciela 22.12.2026): wiek kostny ukrytego punktu należy do
+  // wiersza, który go reprezentuje. Pole wiersza zostaje puste, więc zapis się nie zmienia. Reguły odczytu:
+  // tests/unit/wiek-kostny-punktu-gh-odczyt.test.mjs.
+  const REV = { 'data-measurement-uid': 'm-review-fikc' };
+  it.each([
+    ['dawny punkt', { ...DAWNY, boneAge: 9.5 }],
+    ['punkt z UID wiersza', { ...Z_UID, boneAge: 9.5 }],
+  ])('ukryty %s oddaje wierszowi wiek kostny do odczytu; zmiana i usunięcie punktu działają bez śladu', async (_, punkt) => {
+    const env = srodowisko();
+    loadBrowserScript('vilda_bone_age.js', env.win);
+    const reczny = kopiaReczna(env, ['10', '6', '131.5', '26.5', ''], REV);
+    for (const [lista, oczekiwany] of [[[punkt], 9.5], [[{ ...punkt, boneAge: 10 }], 10], [[{ ...punkt, boneAge: null }], null], [[punkt], 9.5], [[], null]]) {
+      await env.win.VildaAdvancedGrowth.importTherapyPointsToAdvancedGrowth(opcje(env, lista, []).o);
+      expect(env.win.VildaBoneAge.therapyBoneAges(env.advC.children).get(reczny) ?? null).toBe(oczekiwany);
+      expect(env.advC.children).toEqual([reczny]);
+      expect(reczny._inputs['.adv-bone-age'].value).toBe('');
+    }
+  });
+
+  it('usunięcie jedynego punktu będącego kopią przelicza wynik, który używał jego wieku kostnego', async () => {
+    const env = srodowisko();
+    kopiaReczna(env, ['10', '6', '131.5', '26.5', ''], REV);
+    const przelicz = async (lista, measurements) => {
+      let razy = 0;
+      env.win.advancedGrowthData = { measurements };
+      const { o } = opcje(env, lista, []);
+      await env.win.VildaAdvancedGrowth.importTherapyPointsToAdvancedGrowth({ ...o, calculateGrowthAdvanced: () => { razy += 1; } });
+      return razy;
+    };
+    const m = { ageMonths: 126, height: 131.5, weight: 26.5 };
+    expect(await przelicz([{ ...DAWNY, boneAge: 9.5 }], [m])).toBe(1);
+    // Kopia nie ma własnego wiersza: bez przeliczenia Analiza trzymałaby normę z usuniętego wieku kostnego.
+    expect(await przelicz([], [Object.defineProperty({ ...m }, 'ghBoneAgeYears', { value: 9.5 })])).toBe(1);
+    // Pacjent bez punktów GH: import nadal niczego nie przelicza.
+    expect(await przelicz([], [m])).toBe(0);
+    expect(await przelicz([], undefined)).toBe(0);
+  });
 
   it('pusta pamięć modułu: brak wierszy GH i pusta lista, nawet gdy kopia w IndexedDB zawiera punkty', async () => {
     const env = srodowisko({ patientScopedStorageType: () => 'local' });

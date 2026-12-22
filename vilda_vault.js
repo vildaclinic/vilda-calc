@@ -272,9 +272,10 @@ v.VildaGrowthHistory = (() => {
   // Never infer a day from the visit, the archive or another point of the same age.
   // P-TEMPO-GH-KOPIA: a treatment point without its own UID yields to one
   // manual row of the same full month and measurements, as in both GH bridges.
-  // A point with its own day still needs a row of that day. `copied`, when given,
-  // receives the chart keys of the points a manual row represents, so Historia
-  // does not show them again as a separate reading.
+  // A point with its own day still needs a row of that day. The bone age of a
+  // point a manual row represents belongs to that row. `copied`, when given,
+  // receives the chart keys of those points, so Historia does not show them
+  // again as a separate reading.
   function tempoMeasurements(payload, copied) {
     if (!record(payload) || payload.growthHistoryReviewRequired || payload._visitTrashGroup ||
         payload._visitPatientIdentityOnly || payload._visitCorrection?.alternatives?.length ||
@@ -287,7 +288,7 @@ v.VildaGrowthHistory = (() => {
     const ids = new Set(gh.filter(p => p?.id != null).map(p => String(p.id)));
     const user = payload.user;
     const main = user && (user.height > 0 || user.weight > 0) ? MeasurementCurrentUid(payload) : null;
-    const result = [], sources = new Set(), manual = [], copies = new Set();
+    const result = [], sources = new Set(), manual = [], represented = new Map();
     const near = (a,b) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= 0.11;
     const size = value => Number.isFinite(value) && value > 0 ? value : null;
     // The pairing does not depend on the order of points or rows. A row whose
@@ -306,7 +307,7 @@ v.VildaGrowthHistory = (() => {
         options.set(p,found);
         for (const m of found) claims.set(m,(claims.get(m) || 0) + 1);
       }
-      for (const [p,found] of options) if (found.length === 1 && claims.get(found[0]) === 1) copies.add(p);
+      for (const [p,found] of options) if (found.length === 1 && claims.get(found[0]) === 1) represented.set(p,found[0]);
     }
     function add(row, isGh) {
       if (!valid(row)) return;
@@ -314,18 +315,23 @@ v.VildaGrowthHistory = (() => {
       const height = Number.isFinite(row.height) && row.height > 0 ? row.height : null;
       const weight = Number.isFinite(row.weight) && row.weight > 0 ? row.weight : null;
       if (ageMonths == null || ageMonths < 0 || (height == null && weight == null) || MeasurementDay(row.dateISO) === false) return;
-      // The manual row represents the copy unchanged, as in both GH bridges.
-      if (isGh && copies.has(row)) return;
+      if (isGh && represented.has(row)) return;
       const ghId = isGh ? row.id : row.ghId;
       const source = isGh ? id({uid:row.measurementUid}) : id(row);
-      if (source && (source === main || ((isGh || therapy(row)) && sources.has(source)))) return;
+      if (source && source === main) return;
+      if (source && (isGh || therapy(row)) && sources.has(source)) {
+        const same = isGh ? manual.filter(m => m.uid === source) : [];
+        if (same.length === 1) represented.set(row,same[0]);
+        return;
+      }
       const point = {ageMonths,height,weight,uid:source,dateISO:row.dateISO || null};
       if (ghId != null) {
         point.ghId = String(ghId);
         if (!source) point.uid = 'gh-' + ghId;
       }
       for (const key of ['patientId','visitId','snapshotId']) if (row[key]) point[key] = row[key];
-      const bone = isGh ? row.boneAge : row.boneAgeYears;
+      // An old treatment record may keep a number as text; its row in the analysis reads it as a number.
+      const bone = isGh && typeof row.boneAge === 'string' ? Number(row.boneAge) : isGh ? row.boneAge : row.boneAgeYears;
       if (Number.isFinite(bone) && bone > 0) point.boneAgeYears = bone;
       result.push(point);
       if (source) sources.add(source);
@@ -337,10 +343,22 @@ v.VildaGrowthHistory = (() => {
     for (const row of rows) if (therapy(row) && !ids.has(String(row.ghId))) add(row,false);
     pair();
     for (const row of gh) add(row,true);
+    // One measurement, one bone age. The row's own value stays; without it the row
+    // takes the value of its treatment point, unless its points disagree. The value
+    // is read as in vilda_bone_age.js: a number or its text, at most 20 years.
+    const years = value => {
+      const number = value == null || String(value).trim() === '' ? NaN : Number(String(value).replace(',', '.'));
+      return number > 0 && number <= 20 ? number : null;
+    };
+    for (const point of new Set(represented.values())) {
+      if (point.boneAgeYears != null) continue;
+      const bones = new Set([...represented].filter(([,m]) => m === point).map(([p]) => years(p.boneAge)).filter(Boolean));
+      if (bones.size === 1) [point.boneAgeYears] = bones;
+    }
     // The same key as the chart point of a treatment record in Historia.
     const num = value => Number.isFinite(value) ? value : null;
     const fixed = value => value == null ? '_' : value.toFixed(2);
-    if (copied instanceof Set) for (const p of copies)
+    if (copied instanceof Set) for (const p of represented.keys())
       copied.add(Bag(num(p.ageYears),num(p.ageMonths)) + '|' + fixed(size(p.height)) + '|' + fixed(size(p.weight)));
     return result;
   }
@@ -14405,12 +14423,14 @@ async function MeasurementTimeline(points, head, session) {
   const contentDigest = await GrowthDigest(head.payload);
   CareTplAssertNetworkSession(session);
   const copied = new Set();
-  const therapy = MeasurementUseBasic() ? [] : v.VildaGrowthHistory.tempoMeasurements(head.payload, copied).filter(p => p.ghId);
+  const observations = MeasurementUseBasic() ? [] : v.VildaGrowthHistory.tempoMeasurements(head.payload, copied);
+  const therapy = observations.filter(p => p.ghId);
   const rows = [];
   for (const point of points) {
     const matches = groups.filter(group => group.key === point.rowKey);
     const linked = therapy.filter(p => Me(p) === point.rowKey);
-    for (const gh of linked) rows.push({...point,...gh});
+    // P-TEMPO-GH-KOPIA: a treatment record without its own bone age must not show another one's.
+    for (const gh of linked) rows.push({...point,boneAgeYears:null,...gh});
     // P-TEMPO-GH-KOPIA: the manual row already shows a treatment point it represents.
     if (!matches.length) { if (!linked.length && !copied.has(point.rowKey)) rows.push(point); continue; }
     for (const group of matches) {
@@ -14422,10 +14442,15 @@ async function MeasurementTimeline(points, head, session) {
       const source = group.copies[0]?.row || head.payload.user;
       const event = {...point, height: source.height ?? null, weight: source.weight ?? null,
         uid: group.uid, dateISO: group.day || null, rowRef};
-      if (matches.length > 1) {
-        const boneAge = group.copies.find(copy => Number.isFinite(copy.row.boneAgeYears) && copy.row.boneAgeYears > 0);
-        event.boneAgeYears = boneAge?.row.boneAgeYears ?? null;
-      }
+      // The bone age of this measurement, as in the patient record: the row's own
+      // value, then the one its treatment point carries. A chart point may merge
+      // several measurements, so it answers only for an unlisted single row and,
+      // as before, for damaged data where several rows share one UID.
+      const own = group.copies.find(copy => Number.isFinite(copy.row.boneAgeYears) && copy.row.boneAgeYears > 0);
+      const same = observations.filter(p => !p.ghId && (group.uid ? p.uid === group.uid
+        : !p.uid && Me(p) === group.key && MeasurementDay(p.dateISO) === group.day));
+      event.boneAgeYears = own ? own.row.boneAgeYears : same.length === 1 ? same[0].boneAgeYears ?? null
+        : (group.uid || !same.length) && matches.length === 1 ? point.boneAgeYears ?? null : null;
       rows.push(event);
     }
   }
@@ -17753,7 +17778,7 @@ const Qout = Lt.concat(rows);
 CareTplAssertNetworkSession(measurementSession);
 if (measurementMode !== MeasurementMode()) throw VisitChanged();
 const reviewRequired = MeasurementIncomplete(s?.payload);
-Object.defineProperty(Qout, "clinicalMeasurements", {value: reviewRequired ? [] : Qt, enumerable: false});
+Object.defineProperty(Qout, "clinicalMeasurements", {value: reviewRequired ? [] : Qt.filter(dot => rows.some(row => row.rowKey === dot.rowKey)), enumerable: false});
 if (reviewRequired) Object.defineProperty(Qout, "growthHistoryReviewRequired", {value:true, enumerable:false});
 try{Object.defineProperty(Qout,"removedMeasurementAgeMonths",{value:Qrm,enumerable:!1,configurable:!0})}catch{}return Qout}// ZALECANY odstep miedzy pomiarami, zalezny od wieku, W KTORYM PRZERWA SIE ZACZELA:
 // do 2 lat 3 miesiace, od 2 do 5 lat 6 miesiecy, powyzej 5 lat 12 miesiecy.
@@ -17793,8 +17818,18 @@ function MeasurementTimelineVelocity(rows, dots, payload) {
     row.growthVelocityInterval = interval;
   }
   // Old chart consumers may read the interval only for a unique coordinate.
+  // P-TEMPO-GH-KOPIA: one dot can stand for several measurements. The bone age of a
+  // manual row, its own or its treatment point's, goes first; the latest day when rows
+  // differ. Treatment records alone answer only when they agree. A patient without
+  // treatment records keeps the dot as it was.
+  const treated = !MeasurementUseBasic() && Array.isArray(payload?.ghTherapyPoints) && payload.ghTherapyPoints.length > 0;
   for (const dot of dots) {
     const matches = rows.filter(row => row.rowKey === dot.rowKey);
+    if (treated && matches.length) {
+      const known = matches.filter(row => row.boneAgeYears > 0);
+      const own = known.filter(row => row.rowRef).sort((a,b) => (b.dateISO || '').localeCompare(a.dateISO || ''))[0];
+      dot.boneAgeYears = own ? own.boneAgeYears : new Set(known.map(row => row.boneAgeYears)).size === 1 ? known[0].boneAgeYears : null;
+    }
     if (matches.length > 1) {
       dot.uid = null;
       if (matches.some(row => row.dateISO !== dot.dateISO)) dot.dateISO = null;

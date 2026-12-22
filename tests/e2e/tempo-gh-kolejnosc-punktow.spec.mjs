@@ -2,7 +2,8 @@
 // w ghTherapyPoints dawała 6,5 cm/rok albo brak wyniku i zmieniała, czy wiersz historii przejmował wiek kostny
 // 9,5 roku. Dopasowanie dawnego punktu GH do ręcznego wiersza nie może zależeć od kolejności: wiersz, którego UID
 // nosi punkt, należy do tego punktu; punkt bez UID jest kopią tylko przy jednoznacznym dopasowaniu (jeden wolny
-// wiersz i żaden inny punkt bez UID do niego nie pasuje). Wiersz historii nie przejmuje wieku kostnego punktu.
+// wiersz i żaden inny punkt bez UID do niego nie pasuje). Przy niejednoznacznym dopasowaniu wiersz nie przejmuje
+// wieku kostnego punktu; jednoznaczne sprawdza wiek-kostny-punktu-gh.spec.mjs.
 //
 // Ten plik sprawdza w przeglądarce obie kolejności punktów: Kartę pacjenta, Historię (dane i zakładka), Analizę
 // (mostek Gabinetu) i porównanie wizyt PRO, także po zapisie wizyty przez aplikację i po odświeżeniu strony (F5).

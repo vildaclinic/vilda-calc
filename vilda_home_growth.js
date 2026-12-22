@@ -404,6 +404,20 @@
       return [node, correctedMeasurement(item.rows.find(function (row) { return row.node === node; }))];
     });
   }
+  // Wiek kostny punktu GH dotyczy pomiaru, który zastosowano. Znika, gdy szkic podaje własny wiek kostny albo zmienia wiersz,
+  // z którym łączą punkt same wartości. Punkt z identyfikatorem wiersza to ten sam pomiar także po poprawce (bez wzrostu — nie).
+  function refreshTherapyBoneAges() {
+    dialog.querySelectorAll('[data-growth-therapy-bone-age]').forEach(function (note) {
+      var row = draft.rows.find(function (r) { return r.key === note.dataset.growthTherapyBoneAge; });
+      var field = note.closest('.vhome-growth-entry').querySelector('[data-growth-history-field="4"]');
+      note.hidden = !row || !!row.values[4] || (note.dataset.linked === 'true' ? !row.values[2]
+        : row.dateISO !== (row.node.dataset.measurementDate || '') ||
+          rowValues(row.node).slice(0, 4).some(function (v, i) { return v !== row.values[i]; }));
+      [['placeholder', note.dataset.years], ['aria-describedby', note.id]].forEach(function (attribute) {
+        if (note.hidden) field.removeAttribute(attribute[0]); else field.setAttribute(attribute[0], attribute[1]);
+      });
+    });
+  }
   function refreshCopyNotes() {
     var changes = measurementsReadOnly() ? [] : historyChanges(draft), plans = w.vildaPlanGrowthHistoryCopies?.(changes) || [];
     function historyCopy(node) {
@@ -416,7 +430,7 @@
       setText(note, copy === 'none' ? '' : copy === 'several'
         ? 'Historia pomiarów ma kilka pomiarów z ' + measurementAge(rowValues(row.node)) + ', więc poprawka obejmie tylko ten wiersz.'
         : 'Poprawka obejmie też ten pomiar w historii pomiarów (Spożycie, wykresy).');
-      tools.hidden = !note.textContent && !tools.querySelector('.vhome-growth-row-origin').childElementCount;
+      tools.hidden = !note.textContent && !tools.querySelector('.vhome-growth-row-origin > :not([hidden])');
     });
     setText(byId('vhomeGrowthCopyStatus'), rows().map(function (node) {
       if (draft.rows.some(function (row) { return row.node === node; })) return '';
@@ -432,7 +446,7 @@
     var applyButton = dialog.querySelector('.vhome-dialog-apply'), cancelButton = dialog.querySelector('.vhome-dialog-cancel');
     var savedResult = draft.showingSavedTrajectory && draft.tab === 'analysis';
     applyButton.hidden = (measurementsReadOnly() || savedResult) && !ghView;
-    refreshCopyNotes();
+    refreshTherapyBoneAges(); refreshCopyNotes();
     if (ghView) {
       setText(applyButton, ghView.phase === 'point' ? 'Przejdź do DocPro' : 'Zapisz punkt leczenia');
       setText(cancelButton, ghView.phase === 'point' ? 'Wróć do pomiarów' : 'Anuluj punkt');
@@ -717,6 +731,8 @@
       if (!a.node || !b.node) return a.node ? 1 : b.node ? -1 : 0;
       return (Number(b.values[0]) * 12 + Number(b.values[1])) - (Number(a.values[0]) * 12 + Number(a.values[1]));
     });
+    // P-TEMPO-GH-KOPIA: wiek kostny punktów leczenia GH, które te wiersze reprezentują. Tylko odczyt.
+    var therapyBoneAges = w.VildaBoneAge?.therapyBoneAges?.(rows());
     ordered.forEach(function (row) {
       var body = el('tbody', 'vhome-growth-entry'); body.setAttribute('role', 'rowgroup');
       table.appendChild(body);
@@ -753,6 +769,13 @@
       cell.appendChild(line);
       if (row.protected) line.appendChild(el('span', 'vhome-growth-gh-badge',
         row.node.querySelector('.gh-z-wiersza-etykieta')?.textContent || 'Punkt terapii GH'));
+      if (therapyBoneAges?.has(row.node)) {
+        var years = String(therapyBoneAges.get(row.node)).replace('.', ',');
+        var boneAge = el('span', 'vhome-growth-gh-badge', 'Wiek kostny z punktu leczenia GH: ' + years + ' (lata)');
+        boneAge.id = 'vhomeGrowthTherapyBoneAge-' + row.key; boneAge.dataset.growthTherapyBoneAge = row.key; boneAge.dataset.years = years;
+        boneAge.dataset.linked = (w.ghTherapyPoints || []).some(function (point) { return !!row.uid && point.measurementUid === row.uid; });
+        line.appendChild(boneAge);
+      }
       appendPointAnalysis(row, line, cell);
       var nativeButton = row.node?.querySelector('.gh-z-wiersza-btn');
       // 5a (decyzje E5 7–8, makieta E5-7): punkt leczenia GH — tylko w Karcie pacjenta. Wiersz punktu: „Zobacz w Karcie
@@ -1123,6 +1146,11 @@
       if (!valid()) return;
       control.dispatchEvent(new w.Event('change', { bubbles: true }));
     }
+    if (!valid()) return;
+    // P-TEMPO-GH-KOPIA: punkt leczenia, który po tej zmianie nie jest już kopią wiersza, od razu
+    // wraca jako własny wiersz, a nowa kopia chowa jego wiersz. Bez tego Analiza różniłaby się od
+    // Karty do ponownego otwarcia wizyty. O „Spożyciu” rozstrzygnęło już K13 (wyżej).
+    if (w.ghTherapyPoints?.length) w.importTherapyPointsToAdvancedGrowth?.({ skipPairing: true });
     if (!valid()) return;
     w.calculateGrowthAdvanced();
     if (!valid()) return;

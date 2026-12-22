@@ -2,14 +2,15 @@
 
 Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii `vilda-calc` (`audyt`, `main` i 73 gałęzie) oraz prywatnych repozytoriów właściciela dostępnych przez GitHub (P-ZRODLA, polecenie właściciela 2026-09-29).
 
-## P-TEMPO-GH-KOPIA w sejfie (21.12.2026)
+## P-TEMPO-GH-KOPIA w sejfie (21–22.12.2026)
 
 Czytelnym źródłem aktualnej funkcji `VildaGrowthHistory.tempoMeasurements`
 w `vilda_vault.js` jest `tools/tempo-gh-kopia-vault.fragment.txt`. Narzędzie
 `tools/tempo-gh-kopia-vault-delta.mjs` jest najbardziej zewnętrzną warstwą
 łańcucha: działa po warstwie przywracania sesji (baza `aef299c5…`), zastępuje
-fragment z `tools/tempo-vault-history.fragment.txt` oraz dwa wiersze osi czasu
-Historii (`MeasurementTimeline`, zapisane wprost w narzędziu) i odtwarza
+fragment z `tools/tempo-vault-history.fragment.txt` oraz wiersze osi czasu
+Historii (`MeasurementTimeline`, `MeasurementTimelineVelocity`
+i `clinicalMeasurements`, zapisane wprost w narzędziu) i odtwarza
 poprzedni obraz bajt w bajt. Starszego fragmentu nie edytuj: to zamrożony
 obraz historyczny, od którego zależą przesunięcia bajtów warstwy sesji.
 Plik sejfu odtwarzaj poleceniem

@@ -3318,33 +3318,6 @@ ${perKgFormatted} mg/kg/d`;
     if (typeof a !== 'number' || !isFinite(a) || typeof b !== 'number' || !isFinite(b)) return false;
     return Math.abs(a - b) <= (typeof tolerance === 'number' ? tolerance : 0.11);
   }
-  /**
-   * P-TEMPO-GH-KOPIA: które punkty terapii są kopiami ręcznych wierszy historii.
-   * Wynik nie zależy od kolejności punktów ani wierszy. Wiersz, którego UID nosi
-   * punkt, należy do tego punktu. Punkt bez UID jest kopią tylko wtedy, gdy pasuje
-   * do dokładnie jednego wolnego wiersza i żaden inny punkt bez UID nie pasuje do
-   * tego wiersza. W każdym innym razie pozostaje osobnym pomiarem.
-   */
-  function therapyCopyPoints(points, rows, matches){
-    const carried = new Set(points.map((pt) => pt && pt.measurementUid).filter(Boolean)),
-      options = new Map(),
-      claims = new Map(),
-      copies = new Set();
-    points.forEach((pt) => {
-      if (!pt) return;
-      if (pt.measurementUid) {
-        if (rows.some((r) => r.uid === pt.measurementUid && matches(pt, r))) copies.add(pt);
-        return;
-      }
-      const found = rows.filter((r) => !carried.has(r.uid) && matches(pt, r));
-      options.set(pt, found);
-      found.forEach((r) => claims.set(r, (claims.get(r) || 0) + 1));
-    });
-    options.forEach((found, pt) => {
-      if (found.length === 1 && claims.get(found[0]) === 1) copies.add(pt);
-    });
-    return copies;
-  }
   function isTherapyPointCurrentMeasurement(point, basics){
     const current = (basics && typeof basics === 'object') ? basics : getCurrentUserMeasurementBasics();
     if (!point || current.ageMonths == null || current.height == null || current.weight == null) return false;
@@ -3397,32 +3370,13 @@ ${perKgFormatted} mg/kg/d`;
           return ta - tb;
         }),
         current = getCurrentUserMeasurementBasics(),
-        previousRows = [];
-      advContainer.querySelectorAll('.measure-row').forEach(function (a) {
-        const ageM = a.querySelector('.adv-age-years'),
-          monthsInput = a.querySelector('.adv-age-months'),
-          years = ageM ? parseInt(ageM.value, 10) : NaN,
-          months = monthsInput ? parseInt(monthsInput.value, 10) : NaN;
-        if (isFinite(years) || isFinite(months)) {
-          previousRows.push({
-            age: Math.round((isFinite(years) ? years : 0) * 12 + (isFinite(months) ? months : 0)),
-            uid: a.dataset?.measurementUid, dateISO: a.dataset?.measurementDate,
-            height: parseFloat(a.querySelector('.adv-height')?.value),
-            weight: parseFloat(a.querySelector('.adv-weight')?.value),
-          });
-        }
-      });
-      // Ten sam miesiąc nie wystarcza do wykluczenia samodzielnego pomiaru.
-      // Zachowujemy tolerancję starszych wierszy jak w mostku karty zaawansowanej.
-      // P-TEMPO-GH-KOPIA: dawny punkt bez UID ustępuje wierszowi o tych samych
-      // wymiarach także wtedy, gdy wiersz dostał później UID albo dzień.
-      const shown = pts.filter((pt) => !isTherapyPointCurrentMeasurement(pt, current)),
-        copies = therapyCopyPoints(shown, previousRows, (pt, r) =>
-          r.age === Math.round((pt.ageYears || 0) * 12 + (pt.ageMonths || 0)) &&
-          (!pt.measurementUid || pt.measurementUid === r.uid) &&
-          (!pt.dateISO || pt.dateISO === r.dateISO) &&
-          approxEqualMeasurement(pt.height, r.height) &&
-          (pt.weight == null || !isFinite(r.weight) || approxEqualMeasurement(pt.weight, r.weight)));
+        shown = pts.filter((pt) => !isTherapyPointCurrentMeasurement(pt, current)),
+        growth = window.VildaAdvancedGrowth,
+        // P-TEMPO-GH-KOPIA: ta sama reguła co w mostku Gabinetu — punkt, który jest kopią
+        // ręcznego wiersza historii, nie dostaje własnego wiersza.
+        copies = growth && typeof growth.ghTherapyCopies === 'function'
+          ? growth.ghTherapyCopies(shown, advContainer.querySelectorAll('.measure-row'), { getUserBasics: () => current })
+          : new Map();
       shown.forEach((pt) => {
         if (copies.has(pt)) {
           return;

@@ -333,6 +333,50 @@
     return advanced;
   }
 
+  // P-TEMPO-GH-KOPIA: dawny punkt leczenia GH, który reprezentuje ręczny wiersz historii, nie ma
+  // własnego wiersza. Jego wiek kostny należy do pomiaru z tego wiersza, więc widzą go obliczenia,
+  // wykresy i „Dane i pomiary”. To odczyt z punktów GH i bieżących wartości wierszy, liczony od nowa
+  // przy każdym zebraniu pomiarów: poprawiony wiersz nie trzyma wartości punktu, który już do niego
+  // nie pasuje. Pole wiersza zostaje puste, nic nie trafia do zapisu. Wartość wpisana w wierszu ma
+  // pierwszeństwo. Punkty jednego wiersza z różnymi wartościami nie dają żadnej.
+  // Zwraca mapę: wiersz #advMeasurements -> wiek kostny punktu, który ten wiersz reprezentuje.
+  function therapyBoneAges(rows) {
+    var found = new Map(), points = Array.isArray(w.ghTherapyPoints) ? w.ghTherapyPoints : [];
+    var growth = w.VildaAdvancedGrowth;
+    if (!growth || typeof growth.ghTherapyCopies !== 'function' ||
+      !points.some(function (point) { return years(point && point.boneAge) !== null; })) return found;
+    growth.ghTherapyCopies(points, rows || w.document.querySelectorAll('#advMeasurements .measure-row')).forEach(function (row, point) {
+      var ba = years(point.boneAge);
+      if (!row || ba === null) return;
+      if (!found.has(row)) found.set(row, new Set());
+      found.get(row).add(ba);
+    });
+    found.forEach(function (values, row) {
+      if (values.size === 1) found.set(row, Array.from(values)[0]);
+      else found.delete(row);
+    });
+    return found;
+  }
+
+  // Zebrany pomiar niesie tę wartość jako pole niewyliczalne: JSON, zapis i autozapis go nie widzą.
+  function noteTherapyBoneAge(measurement, value) {
+    var ba = years(value);
+    if (ba !== null) Object.defineProperty(measurement, 'ghBoneAgeYears', { value: ba, configurable: true });
+    return measurement;
+  }
+
+  // Pomiary do obliczeń i rysowania. Zwraca kopie wierszy; tablica do zapisu zostaje bez zmian.
+  function measurementsForReading(rows) {
+    if (!Array.isArray(rows)) return rows;
+    return rows.map(function (row) {
+      var ba = row && years(row.boneAgeYears) === null ? years(row.ghBoneAgeYears) : null;
+      if (ba === null) return row;
+      var copy = Object.create(Object.getPrototypeOf(row), Object.getOwnPropertyDescriptors(row));
+      Object.defineProperty(copy, 'boneAgeYears', { value: ba, enumerable: true, configurable: true, writable: true });
+      return copy;
+    });
+  }
+
   function onInput(event) {
     var target = event && event.target;
     if (!target || ['advBoneAge', 'age', 'ageMonths'].indexOf(target.id) < 0) return;
@@ -374,6 +418,9 @@
     normContext: normContext,
     applyToAdvanced: applyToAdvanced,
     applyToAdvancedReadOnly: applyToAdvancedReadOnly,
+    therapyBoneAges: therapyBoneAges,
+    noteTherapyBoneAge: noteTherapyBoneAge,
+    measurementsForReading: measurementsForReading,
     clear: clear
   };
   boot();
