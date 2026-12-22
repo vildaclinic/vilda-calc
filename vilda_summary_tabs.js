@@ -100,17 +100,16 @@
     if (state.status === 'eligible' || state.status === 'error') return true;
     return mode === 'summary' && (state.status === 'pending' || state.reason === 'inactive-document');
   }
-  // The renderer hides the card without results. The tabs show it with one
-  // sentence only while they hold that visit's chart, and hide it again after.
+  // The renderer hides the card without results with an inline style. A class
+  // shows it with one sentence only while the tabs hold that visit's chart; the
+  // renderer's own state stays untouched for the modules that read it.
   function presentGuidance() {
     var shown = guidance.parentNode === content;
     var needed = mode === 'summary' && !information.available;
     if (needed && !shown) content.replaceChildren(guidance);
     if (!needed && shown) content.replaceChildren();
-    if (information.available || !needed && !shown) return;
-    var display = needed ? 'block' : 'none';
     [wrap, card].forEach(function (element) {
-      if (element && element.style.display !== display) element.style.display = display;
+      if (element) element.classList.toggle('vilda-summary-guidance', needed);
     });
   }
   function update() {

@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -208,6 +209,8 @@ describe('professional summary tabs — stable DOM and chart ownership', () => {
   const TEXT = 'Wpisz pomiary z wizyty, aby zobaczyć podsumowanie.';
   const texts = e => e.content.children.map(child => child.textContent);
   function stale(e) { const row = e.doc.createElement('div'); row.textContent = 'Tempo wzrastania: 4,1 cm/rok'; e.content.appendChild(row); }
+  // Klasa z vilda_centile_live_panel.css pokazuje kartę mimo stylu renderera (P-STYLE: bez stylów na elementach).
+  const shown = node => node.classList.contains('vilda-summary-guidance');
   // Jak renderProfessionalSummaryCardImmediately bez wyników: karta ukryta, stare wiersze zostają w DOM.
   function rendererWithoutResults(e, detail = {}) {
     e.card.style.display = e.wrap.style.display = 'none';
@@ -221,18 +224,18 @@ describe('professional summary tabs — stable DOM and chart ownership', () => {
     // start() pokazał już zdanie; stary wiersz dołożony później znika przy wymianie treści
     expect(e.win.VildaSummaryTabs.getState()).toEqual({ mode: 'summary', selected: 'summary' });
     expect(e.summary.parentNode.hidden).toBe(false);
-    expect(e.card.style.display).toBe('block');
-    expect(e.wrap.style.display).toBe('block');
+    expect(shown(e.card)).toBe(true);
+    expect(shown(e.wrap)).toBe(true);
   });
 
   it('Gabinet: stare wiersze ukrytej karty nie wracają pod zakładkami', () => {
     const e = setup({ available: false, choice: 'new', gabinet: true, pending: true });
     stale(e);
     rendererWithoutResults(e);
-    expect(e.card.style.display).toBe('none');
+    expect(shown(e.card)).toBe(false);
     e.setPending(false); e.signal({ reason: 'startup-settled' });
     expect(texts(e)).toEqual([TEXT]);
-    expect(e.card.style.display).toBe('block');
+    expect(shown(e.card)).toBe(true);
   });
 
   it('Gabinet: pierwsza cyfra i jej usunięcie nie zmieniają wybranej siatki', () => {
@@ -255,11 +258,11 @@ describe('professional summary tabs — stable DOM and chart ownership', () => {
 
   it('Gabinet: blokada, wyczyszczenie i tryb Odtwórz chowają kartę otwartą tylko dla zdania', () => {
     const e = setup({ available: false, choice: 'new', gabinet: true });
-    expect(e.card.style.display).toBe('block');
+    expect(shown(e.card)).toBe(true);
     e.setStatus('ineligible'); e.signal({ reason: 'vilda:auth-hidden', identityChanged: false });
     expect(e.win.VildaSummaryTabs.getState().mode).toBe('dedicated');
-    expect(e.card.style.display).toBe('none');
-    expect(e.wrap.style.display).toBe('none');
+    expect(shown(e.card)).toBe(false);
+    expect(shown(e.wrap)).toBe(false);
     expect(texts(e)).toEqual([]);
   });
 
@@ -270,7 +273,7 @@ describe('professional summary tabs — stable DOM and chart ownership', () => {
   ])('bez wyników i bez zakładek: %s', (_name, options) => {
     const e = setup({ available: false, choice: 'new', ...options });
     expect(e.win.VildaSummaryTabs.getState().mode).toBe('dedicated');
-    expect(e.card.style.display).toBeUndefined();
+    expect(shown(e.card)).toBe(false);
     expect(texts(e)).toEqual([]);
   });
 
@@ -281,7 +284,7 @@ describe('professional summary tabs — stable DOM and chart ownership', () => {
     e.report({ available: false, comparisonVisible: false, isChild: true });
     expect(e.win.VildaSummaryTabs.getState().mode).toBe('dedicated');
     expect(e.content.children.map(c => c.textContent)).not.toContain(TEXT);
-    expect(e.card.style.display).toBe('none');
+    expect(shown(e.card)).toBe(false);
   });
 
   it('Gabinet: ukrycie panelu powłoki nie zwija karty, a blokada tak', () => {
@@ -291,11 +294,16 @@ describe('professional summary tabs — stable DOM and chart ownership', () => {
     e.signal({ reason: 'frame-visibility', identityChanged: true });
     // Powrót do Podsumowania po ukryciu panelu jest jak dotąd; karta zachowuje wysokość.
     expect(e.win.VildaSummaryTabs.getState()).toEqual({ mode: 'summary', selected: 'summary' });
-    expect(e.card.style.display).toBe('block');
+    expect(shown(e.card)).toBe(true);
     e.setStatus('ineligible', 'locked');
     e.signal({ reason: 'lock', identityChanged: true });
     expect(e.win.VildaSummaryTabs.getState().mode).toBe('dedicated');
-    expect(e.card.style.display).toBe('none');
+    expect(shown(e.card)).toBe(false);
+  });
+
+  it('arkusz pokazuje kartę ze zdaniem mimo stylu renderera, ale nie kartę wyłączoną w Ustawieniach', () => {
+    const css = fs.readFileSync(new URL('../../vilda_centile_live_panel.css', import.meta.url), 'utf8');
+    expect(css).toContain('#currentSummaryWrap.vilda-summary-guidance:where(:not(.hidden-by-settings)),#currentSummaryCard.vilda-summary-guidance{display:block!important}');
   });
 
   it('Gabinet: karta wyłączona w Ustawieniach nie zabiera siatki pustej wizyty z jej miejsca', () => {

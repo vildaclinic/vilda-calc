@@ -4624,6 +4624,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_centile_live_panel.css?v=6',
   '/vilda_centile_live_panel.css?v=7',
   '/vilda_centile_live_panel.css?v=8',
+  '/vilda_centile_live_panel.css?v=9',
   '/vilda_centile_live_data.js?v=1',
   '/vilda_centile_live_data.js?v=2',
   '/vilda_centile_live_data.js?v=3',
