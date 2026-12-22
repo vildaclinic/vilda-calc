@@ -94,7 +94,7 @@ afterAll(() => { delete globalThis.calcPercentileStats; });
 
 const tekst = (el) => (el ? el.textContent : null);
 /** Tekst komórki tabeli wskaźników; twarde spacje w wieku (decyzja W 4 — osobny test niżej) jako zwykłe. */
-const tekstKw = (el) => (el ? el.textContent.replace(/\u00a0/g, ' ') : null);
+const tekstKw = (el) => (el ? el.textContent.replace(/\u00a0/g, ' ').replace(/\u00ad/g, '') : null);
 /** Karta z rekordu (migawka) i notatek; null — brak zakładki. */
 function zbuduj(rekord, notatki = [], opcje, opcjeKarty = {}) {
   const K = (opcje && opcje.K) || karta(opcje);

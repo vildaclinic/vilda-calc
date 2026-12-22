@@ -45,16 +45,16 @@ async function setup(page, punkty) {
   return frame;
 }
 /** Dla każdej szerokości ekranu: wynik pomiaru `pomiar()` po ustawieniu układu. */
-async function naSzerokosciach(page, frame, pomiar) {
+async function naSzerokosciach(page, frame, pomiar, szerokosci = SZEROKOSCI) {
   const wyniki = {};
-  for (const width of SZEROKOSCI) {
+  for (const width of szerokosci) {
     await page.setViewportSize({ width, height: 780 });
     await expect.poll(() => frame.evaluate(() => window.innerWidth)).toBe(width);
     wyniki[width] = await pomiar(width);
   }
   return wyniki;
 }
-const kazda = wynik => Object.fromEntries(SZEROKOSCI.map(width => [width, wynik]));
+const kazda = (wynik, szerokosci = SZEROKOSCI) => Object.fromEntries(szerokosci.map(width => [width, wynik]));
 /** Przyciski w `korzen`, których napis wychodzi poza przycisk albo które wychodzą poza `korzen`. */
 const napisyPoza = (frame, korzen, selektor = 'button') => frame.evaluate(([korzen, selektor]) => {
   const blok = document.querySelector(korzen), ramka = blok.getBoundingClientRect();
@@ -112,17 +112,20 @@ test('W 1–2: „Wydanie leku” i okno kontroli — całe liczby, cała data, 
 test('W 4–5: cztery kolumny wskaźników bez przewijania, moc leku we wcześniejszym kursie, wiersz rozpoznań', async ({ page }) => {
   const frame = await setup(page, LECZENIE);
   await showGhBlock(frame, 'Przegląd');
-  // „nie uzupełniono” nie nachodzi na „Dodaj rozpoznanie”.
+  // „nie uzupełniono” nie nachodzi na „Dodaj rozpoznanie”, a „⋯” stoi zawsze w jednym wierszu z przyciskiem.
+  const WIERSZ = [320, 344, 360, 375, 380, 381, 384, 390, 393, 402, 412, 430];
   const rozpoznania = await naSzerokosciach(page, frame, () => frame.evaluate(() => {
     const zakres = document.createRange(); zakres.selectNodeContents(document.querySelector('.vpt-dx-line .vpt-dx-none'));
     const napis = zakres.getBoundingClientRect(), przycisk = document.querySelector('.vpt-dx-line > .vpt-button').getBoundingClientRect();
-    return napis.right > przycisk.left && napis.bottom > przycisk.top && przycisk.bottom > napis.top;
-  }));
-  expect(rozpoznania).toEqual(kazda(false));
+    const menu = document.querySelector('.vpt-dx-line > .vpt-menu-wrap').getBoundingClientRect();
+    return { nachodzi: napis.right > przycisk.left + 0.5 && napis.bottom > przycisk.top && przycisk.bottom > napis.top,
+      menuObokPrzycisku: Math.abs((menu.top + menu.bottom) - (przycisk.top + przycisk.bottom)) <= 4, dwaWiersze: przycisk.top >= napis.bottom };
+  }), WIERSZ);
+  expect(rozpoznania).toEqual(Object.fromEntries(WIERSZ.map(width => [width, { nachodzi: false, menuObokPrzycisku: true, dwaWiersze: width <= 380 }])));
 
   const wskazniki = async () => {
     await chooseGhTab(frame, 'Analiza');
-    for (const widok of ['Zmiana od poprzedniego punktu', 'Wartości']) {
+    for (const widok of ['Zmiana od włączenia', 'Zmiana od poprzedniego punktu', 'Wartości']) {
       await frame.locator(`${GH} .vilda-kw-widoki`).getByRole('button', { name: widok }).tap();
       expect(await naSzerokosciach(page, frame, async () => ({ ...await tabela(frame, GH), napisy: await napisyPoza(frame, `${GH} .vilda-kw-widoki`), wBok: await wBok(frame) })))
         .toEqual(kazda({ ...TABELA_CALA, napisy: [], wBok: false }));
@@ -147,48 +150,78 @@ test('W 4–5: cztery kolumny wskaźników bez przewijania, moc leku we wcześni
   await wskazniki();
 });
 
-test('W 4: Karta w oknie — cztery kolumny wskaźników bez przewijania', async ({ page }) => {
-  const frame = await setup(page, LECZENIE);
-  const OKNO = '.vilda-auth-card[role="dialog"]';
-  await frame.evaluate(() => window.VildaAuthUI.showPatientCard(sessionStorage.getItem('vildaCurrentPatientId'), null,
-    { homePatientPresentation: true, homePatientOpenerId: 'vhomeGabinetAnalysisTab' }, { activeTab: 'treatment' }));
-  await frame.locator(`${OKNO} .vilda-kg-seg`).getByRole('tab', { name: 'Analiza', exact: true }).tap();
-  await expect(frame.locator(`${OKNO} .vilda-kw-tab`)).toBeVisible();
-  expect(await naSzerokosciach(page, frame, () => tabela(frame, OKNO))).toEqual(kazda(TABELA_CALA));
-});
-
-for (const [width, height] of [[320, 568], [360, 640], [375, 667], [390, 844]]) {
-  test(`W 3: unieważnienie kursu na ekranie ${width} × ${height} — przyciski na ekranie, przyczyny da się przewinąć`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
-    const frame = await setup(page, DWA_KURSY);
-    await showGhBlock(frame);
-    await openEdit(frame, 'fikc-w7');
-    const okno = frame.locator(DIALOG), pasek = okno.locator('.vpt-ghp-invalidate');
-    await okno.getByRole('button', { name: 'Unieważnij punkt' }).tap();
-    await expect(pasek).toBeVisible();
-    const cofnij = pasek.getByRole('button', { name: 'Nie unieważniaj' });
-    const uniewaznij = pasek.getByRole('button', { name: 'Unieważnij cały kurs (3 punkty)' });
-    const naEkranie = async () => {
-      expect(await napisyPoza(frame, '.vpt-ghp-invalidate', '.vpt-ghp-inv-buttons button')).toEqual([]);
-      for (const przycisk of [cofnij, uniewaznij]) {
-        await expect(przycisk).toBeInViewport({ ratio: 1 });
-        // Przycisk przyjmuje dotyk: nic go nie zasłania.
-        expect(await przycisk.evaluate(node => { const r = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })).toBe(true);
+// Zakończony kurs — „Zakończenie” jest najdłuższym słowem pierwszej kolumny; Gabinet i Karta w oknie, wszystkie widoki.
+const ZAKONCZONE = [point('fikc-wz-1', 'start', 11, 10, 38, 146, 1.0), point('fikc-wz-2', 'continue', 12, 7, 43, 154, 1.2), point('fikc-wz-3', 'end', 12, 11, 45, 157, 1.2)];
+for (const [nazwa, punkty] of [['obecny kurs', LECZENIE], ['zakończony kurs', ZAKONCZONE]]) {
+  test(`W 4: ${nazwa}, Gabinet i Karta w oknie — cztery kolumny wskaźników bez przewijania w każdym widoku`, async ({ page }) => {
+    const frame = await setup(page, punkty);
+    const SZER = [320, 330, 344, 360, 375, 380, 382, 390, 396, 412], OKNO = '.vilda-auth-card[role="dialog"]';
+    const widoki = async korzen => {
+      for (const widok of ['Zmiana od włączenia', 'Zmiana od poprzedniego punktu', 'Wartości']) {
+        await frame.locator(`${korzen} .vilda-kw-widoki`).getByRole('button', { name: widok }).tap();
+        expect(await naSzerokosciach(page, frame, () => tabela(frame, korzen), SZER), `${korzen}, ${widok}`).toEqual(kazda(TABELA_CALA, SZER));
       }
     };
-    await naEkranie();
-    // Ostatnia przyczyna i jej pole opisu są osiągalne nad przyciskami.
-    await pasek.getByText('Inna przyczyna').tap();
-    const opis = pasek.locator('textarea, input[type="text"]').first();
-    await opis.scrollIntoViewIfNeeded();
-    const granice = await pasek.evaluate(node => ({ przyciski: node.querySelector('.vpt-ghp-inv-buttons').getBoundingClientRect().top,
-      opis: node.querySelector('textarea, input[type="text"]').getBoundingClientRect().bottom, koniec: node.scrollHeight - node.clientHeight }));
-    if (granice.opis > granice.przyciski) await pasek.evaluate(node => { node.scrollTop = node.scrollHeight; });
-    expect(await pasek.evaluate(node => node.querySelector('textarea, input[type="text"]').getBoundingClientRect().bottom
-      - node.querySelector('.vpt-ghp-inv-buttons').getBoundingClientRect().top)).toBeLessThanOrEqual(1);
-    await naEkranie();
-    await cofnij.tap();
-    await expect(pasek).toHaveCount(0);
-    await expect(okno).toBeVisible();
+    await showGhBlock(frame, 'Analiza');
+    await widoki(GH);
+    await frame.evaluate(() => window.VildaAuthUI.showPatientCard(sessionStorage.getItem('vildaCurrentPatientId'), null,
+      { homePatientPresentation: true, homePatientOpenerId: 'vhomeGabinetAnalysisTab' }, { activeTab: 'treatment' }));
+    await frame.locator(`${OKNO} .vilda-kg-seg`).getByRole('tab', { name: 'Analiza', exact: true }).tap();
+    await expect(frame.locator(`${OKNO} .vilda-kw-tab`)).toBeVisible();
+    await widoki(OKNO);
   });
+}
+
+/** Część elementu (0–1) widoczna dla lekarza: w jego środkowej pionowej linii nic go nie zasłania ani nie obcina. */
+const widocznaCzesc = locator => locator.evaluate(node => {
+  const r = node.getBoundingClientRect(), x = r.left + r.width / 2, n = Math.floor(r.height);
+  return Array.from({ length: n }, (_, i) => r.top + i + 0.5).filter(y => { const e = document.elementFromPoint(x, y); return !!e && (e === node || node.contains(e)); }).length / n;
+});
+
+for (const [width, height] of [[320, 568], [360, 640], [375, 667], [390, 844], [667, 375]]) {
+  for (const [nazwa, wpis, dzialanie] of [['kurs', 'fikc-w7', 'Unieważnij cały kurs (3 punkty)'], ['punkt', 'fikc-k11', 'Unieważnij punkt']]) {
+    test(`W 3: unieważnienie (${nazwa}) na ekranie ${width} × ${height} — przyciski i pole opisu zawsze na ekranie`, async ({ page }) => {
+      // Telefon poziomo: okno otwarte pionowo, potem obrót.
+      const pionowo = width > height ? { width: height, height: width } : { width, height };
+      await page.setViewportSize(pionowo);
+      const frame = await setup(page, DWA_KURSY);
+      await showGhBlock(frame);
+      await openEdit(frame, wpis);
+      const okno = frame.locator(DIALOG), pasek = okno.locator('.vpt-ghp-invalidate');
+      await okno.getByRole('button', { name: 'Unieważnij punkt' }).tap();
+      await expect(pasek).toBeVisible();
+      if (width > height) {
+        await page.setViewportSize({ width, height });
+        await expect.poll(() => frame.evaluate(() => window.innerWidth)).toBeGreaterThan(pionowo.width);
+      }
+      const cofnij = pasek.getByRole('button', { name: 'Nie unieważniaj' }), uniewaznij = pasek.getByRole('button', { name: dzialanie });
+      // Telefon poziomo z komunikatem odmowy ma na treść paska ok. 40 px — mniej niż wysokość pola; tekst w polu widać.
+      const polePoOdmowie = width > height ? 0.75 : 0.95;
+      const naEkranie = async () => {
+        expect(await napisyPoza(frame, '.vpt-ghp-invalidate', '.vpt-ghp-inv-buttons button')).toEqual([]);
+        for (const przycisk of [cofnij, uniewaznij]) await expect.poll(() => widocznaCzesc(przycisk)).toBeGreaterThan(0.95);
+      };
+      await naEkranie();
+      const inna = pasek.locator('.vpt-ghp-reason', { hasText: 'Inna przyczyna' }), opis = pasek.locator('[data-gh-reason-text]');
+      await inna.tap();
+      // Pole opisu jest w całości nad przyciskami bez przewijania przez lekarza: po wyborze, po odmowie i podczas pisania.
+      await expect.poll(() => widocznaCzesc(opis)).toBeGreaterThan(0.95);
+      await naEkranie();
+      await uniewaznij.tap();
+      await expect(okno.getByText('opisz przyczynę unieważnienia', { exact: false })).toBeVisible();
+      await expect(opis).toBeFocused();
+      await expect.poll(() => widocznaCzesc(opis)).toBeGreaterThan(polePoOdmowie);
+      await naEkranie();
+      await page.keyboard.type('Fikcyjna pomyłka');
+      await expect(opis).toHaveValue('Fikcyjna pomyłka');
+      await expect.poll(() => widocznaCzesc(opis)).toBeGreaterThan(0.95);
+      // Klawiatura: poprzednie pole z fokusem też nie chowa się pod przyciskami.
+      await page.keyboard.press('Shift+Tab');
+      await expect(pasek.locator('[data-gh-reason]:checked')).toBeFocused();
+      await expect.poll(() => widocznaCzesc(inna)).toBeGreaterThan(0.95);
+      await cofnij.tap();
+      await expect(pasek).toHaveCount(0);
+      await expect(okno).toBeVisible();
+    });
+  }
 }

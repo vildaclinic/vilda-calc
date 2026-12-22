@@ -4098,6 +4098,7 @@ const CORE_SHELL_URLS = [
   '/vilda_patient_treatment_ui.js?v=37',
   '/vilda_patient_treatment_ui.js?v=38',
   '/vilda_patient_treatment_ui.js?v=39',
+  '/vilda_patient_treatment_ui.js?v=40',
   '/vilda_patient_treatment_ui.css?v=1',
   '/vilda_patient_treatment_ui.css?v=2',
   '/vilda_patient_treatment_ui.css?v=3',
@@ -4147,6 +4148,7 @@ const CORE_SHELL_URLS = [
   '/vilda_gh_punkty_karta.js?v=22',
   '/vilda_gh_punkty_karta.js?v=23',
   '/vilda_gh_punkty_karta.js?v=24',
+  '/vilda_gh_punkty_karta.js?v=25',
   '/vilda_gh_wydanie.js?v=1',
   '/vilda_gh_wydanie_karta.js?v=1',
   '/vilda_gh_wydanie_karta.js?v=2',
@@ -9114,8 +9116,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-a18255be3839.json",
-  "sha256": "a18255be383985986c9047b9b45f6378bbeca0ea61bad89e66c2af941c234ad5",
+  "url": "/runtime/visit-ui-precache/precache-c468290c9789.json",
+  "sha256": "c468290c97894fe71954968d7b018a25de95d4bd56668115e459f646e601ab58",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -9254,16 +9256,16 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "297494d0e6e61ecde548a36cf8d1d449ca28089432147f40c2bb8989d7151a16"
     },
     {
-      "url": "/vilda_patient_treatment_ui.js?v=39",
-      "sha256": "16148794885c0ec4d600426a2709a5ce006a12fb6c3f22e22b2ef7570b1ba5b9"
+      "url": "/vilda_patient_treatment_ui.js?v=40",
+      "sha256": "f6fd094128dc8d536acbcd962bc8589691ce27ad0d0dbd66b913e6a544037678"
     },
     {
       "url": "/vilda_patient_treatment_ui.css?v=25",
-      "sha256": "8c1df737753bd1c6ffaa78752f3987888dfee70a18f26967193fa0da7ddc95d5"
+      "sha256": "93caddcca8f5be620321d4e2d43056d49275a7b638a38c93a989db8df909502e"
     },
     {
-      "url": "/vilda_gh_punkty_karta.js?v=24",
-      "sha256": "46572437642f3c11b4097055df017623359dc79feb61306a16617c75ab809479"
+      "url": "/vilda_gh_punkty_karta.js?v=25",
+      "sha256": "96abfd0b5f751c6cf90164fabb461e54410d58a38a86e086cb0988530411f3a4"
     },
     {
       "url": "/vilda_gh_wydanie.js?v=1",

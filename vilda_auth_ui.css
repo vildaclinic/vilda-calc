@@ -4719,14 +4719,19 @@ textarea.vdo-input {
   }
 }
 
-/* Decyzja W 4 (makieta W5): gdy karcie w Gabinecie brakuje miejsca (telefon do 379 px, Karta w oknie do 395 px), tabela jest
+/* Decyzja W 4 (makieta W5): gdy karcie w Gabinecie brakuje miejsca (telefon do 382 px, Karta w oknie do 398 px), tabela jest
    szersza o odstęp karty z obu stron; Karta bez Gabinetu ma węższy odstęp i więcej miejsca. Na najwęższym telefonie
-   (359 px, Karta w oknie 367 px) wiek w dwóch liniach („12 l.” i „11 mies.”), a Karta w oknie ma tam ciaśniejsze komórki. */
+   (do 354 px, Karta w oknie do 367 px) wiek w dwóch liniach („12 l.” i „11 mies.”), a Karta w oknie ma tam ciaśniejsze komórki;
+   „Zakończenie” łamie się przy miękkim łączniku tylko tam, gdzie brakuje miejsca (telefon do 331 px, okno do 347 px). */
+.vilda-kw-rodzaj {
+  hyphens: none;
+}
+
 .vilda-kg-karta[data-kg-gniazda] .vilda-kw {
   container: vilda-kw / inline-size;
 }
 
-@container vilda-kw (max-width: 267px) {
+@container vilda-kw (max-width: 270px) {
   .vilda-kw-przewin {
     margin-inline: calc(-1 * var(--space-16px));
   }
@@ -4738,14 +4743,20 @@ textarea.vdo-input {
   }
 }
 
-@container vilda-kw (max-width: 199px) {
+@container vilda-kw (max-width: 219px) {
+  .vilda-kw-rodzaj {
+    hyphens: manual;
+  }
+}
+
+@container vilda-kw (max-width: 207px) {
   .vilda-kw-tab th,
   .vilda-kw-tab td {
     padding-inline: 2px;
   }
 }
 
-@media (max-width: 359px) {
+@media (max-width: 354px) {
   .vilda-kw-tab td:first-child {
     white-space: normal;
   }

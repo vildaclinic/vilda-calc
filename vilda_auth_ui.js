@@ -5986,8 +5986,9 @@ function Kw_komorka(tekst, dopisek) {
 function Kw_wiersze(Kw, widok, ta) {
   var bT = Kw.wiersze.filter(function (r) { return r.tempo != null; })[0] || null;
   return Kw.wiersze.slice().reverse().map(function (r) {
-    var rodzaj = r.punkt.type === "start" ? "Włączenie" : r.punkt.type === "end" ? "Zakończenie" : "";
-    // Decyzja W 4 (makieta W5): twarda spacja między liczbą a jednostką — na wąskim telefonie wiek łamie się „12 l.” / „11 mies.”.
+    var rodzaj = r.punkt.type === "start" ? "Włączenie" : r.punkt.type === "end" ? "Zakoń\u00adczenie" : "";
+    // Decyzja W 4 (makieta W5): twarda spacja między liczbą a jednostką — na wąskim telefonie wiek łamie się „12 l.” / „11 mies.”,
+    // a „Zakończenie” (najdłuższe słowo kolumny) przy miękkim łączniku (.vilda-kw-rodzaj, hyphens).
     var wiek = e("td", {}, [i.document.createTextNode(ra(r.punkt).replace(/(\d) (l\.|mies\.)/g, "$1\u00a0$2")), rodzaj ? e("span", { class: "vilda-kw-dop vilda-kw-rodzaj", text: rodzaj }) : null].filter(Boolean));
     var h, t, m;
     if (widok === "wlaczenie") {
