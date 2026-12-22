@@ -22392,7 +22392,8 @@ monitor jeszcze raz porównuje punkty GH z bieżącym pomiarem i raz przelicza k
 - Tabela średniego tempa wraca do ukrytej karty wzrastania, której DocPro nie pokazuje.
 
 **Zapis wizyty.** Pomiary, punkty GH i historia spożycia bez zmian. W wizycie zapisanej z DocPro mogą się zmienić
-pola wyliczone: podstawa i opis normy tempa, tempo według okresów i odcisk obliczeń.
+pola wyliczone: ocena tempa (np. „W normie” → „Do oceny”), podstawa i opis normy tempa, tempo według okresów
+i odcisk obliczeń.
 
 **Ograniczenie.** Gdy lekarz zmieni bieżący pomiar, np. masę 52 → 53 kg, punkt GH tej wizyty nie jest mu już
 równy i dostaje własny wiersz. Dwa różne pomiary w tym samym wieku na końcu okresu wykluczają jego tempo
