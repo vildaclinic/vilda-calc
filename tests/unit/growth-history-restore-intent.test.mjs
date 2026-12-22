@@ -540,6 +540,16 @@ describe('K13: correction of a row with an unmarked intake copy', () => {
     expect(test.rows.intake.map(row => row.inputs.map(input => input.value))).toEqual([['9', '1', '135', '29.9']]);
     expect(test.win.vildaHasGrowthHistoryPairConflict()).toBe(false);
   });
+  it('a copy left to a GH point is recalculated at once, without its former identifier', () => {
+    const uid = { measurementUid: 'm-1' }, test = visit({ advanced: uid, intake: uid }), next = [108, 135, 31, ''], seen = [];
+    test.win.ghTherapyPoints = [{ id: 'gh-1', ageYears: 9, ageMonths: 0, height: 135, weight: 29.9 }];
+    test.win.debouncedIntakeCalc.mockImplementation(() => { seen.push([test.twin.inputs[3].value, { ...test.twin.dataset }]); });
+    expect(test.plan(next)).toBe('several');
+    test.link(next);
+    // The list of the calculator would keep the old mass under the identifier of the corrected row, and the save
+    // refuses one measurement with two values.
+    expect(seen).toEqual([['29.9', {}]]);
+  });
   it('a GH point saved from the row leaves the copy as the unmarked copy of that point', () => {
     const test = visit(); test.link(); correct(test);
     test.win.vildaReleaseGrowthHistoryCopy(test.row);
