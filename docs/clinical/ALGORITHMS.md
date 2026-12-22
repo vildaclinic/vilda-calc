@@ -50644,7 +50644,7 @@ historia wizyty (`intake.history`, `growthBasic`) z tymi pomiarami i kopiami pun
 | L8 | kanał „wizyta”: punkt K 13;5 = pomiar wcześniejszej wizyty (160,4/47,6), nowa wizyta 13;5 z tym samym pomiarem już zapisana przez aktora (inna zmiana punktu), pomiar w formularzu zmieniony na 160,9; usunięcie punktu | pasek bez zdania o kopii (pomiar wcześniejszej wizyty, scalony na liście z zapisanym pomiarem otwartej wizyty, jest prawdziwym pomiarem); wiersz 13;5 160,4/47,6 zostaje w tabeli „Podstawowe wzrastanie” i w `growthBasic` zapisanej wizyty |
 | K11 (poprawka E, 2026-12-14) | kanał „wizyta”, wizyta edytowana i nowa; inna fikstura (Fikcyjna Zofia, `gh-punkt-z-wiersza`): punkty W 8;0, K 8;6, zapisany wiersz karty 9;0 128,6/29,1 z kopią w tabeli spożycia powiązaną z wierszem; masa w wierszu poprawiona na Starcie na 20 („Zastosuj dane”); wsteczny K 9;0 128,6/20, potem 128,6/25 | 128,6/20 — zapis (przed poprawką E: „W wieku 9 l. 0 mies. pacjent ma już dwa różne pomiary: 128,6 cm, 29,1 kg oraz 128,6 cm, 20,0 kg. Zmień wiek.”); 128,6/25 — „W wieku 9 l. 0 mies. pacjent ma już pomiar 128,6 cm, 20,0 kg. Wpisz te same wartości albo zmień wiek.” |
 | K12 (poprawka E) | jak K11, wiersz 9;0 usunięty z karty Startu razem z kopią | wiersz nie blokuje: wsteczny 9;0 128,6/25 — zapis |
-| K13 (poprawka E — ograniczenie, do decyzji właściciela) | lista i najnowsza wizyta tej tabeli, kanał „wizyta” (nowa i edytowana wizyta): wiersz karty 9;0 135/29,9 poprawiony na Starcie na 31,0 („Zastosuj dane”) — kopie wiersza w tabeli spożycia i w „Podstawowym wzrastaniu” (wczytane z zapisanej wizyty, niepowiązane z wierszem karty) zostają 29,9; wsteczny 9;0 135/30,5, 135/31,0 albo 135/29,9 | każda wartość: „W wieku 9 l. 0 mies. pacjent ma już dwa różne pomiary: 135,0 cm, 29,9 kg oraz 135,0 cm, 31,0 kg. Zmień wiek.” (przed poprawką E: 135/29,9 — zapis; 135/30,5 i 135/31,0 — „W wieku 9 l. 0 mies. pacjent ma już pomiar 135,0 cm, 29,9 kg. Wybierz go z historii pomiarów albo zmień wiek.”) |
+| K13 (poprawka E — ograniczenie, usunięte 2026-12-22: sekcja „K13” przy P-PRO-HISTORY; wynik po prawej dotyczy stanu sprzed tej zmiany i kopii, której „Zastosuj dane” nie obejmuje) | lista i najnowsza wizyta tej tabeli, kanał „wizyta” (nowa i edytowana wizyta): wiersz karty 9;0 135/29,9 poprawiony na Starcie na 31,0 („Zastosuj dane”) — kopie wiersza w tabeli spożycia i w „Podstawowym wzrastaniu” (wczytane z zapisanej wizyty, niepowiązane z wierszem karty) zostają 29,9; wsteczny 9;0 135/30,5, 135/31,0 albo 135/29,9 | każda wartość: „W wieku 9 l. 0 mies. pacjent ma już dwa różne pomiary: 135,0 cm, 29,9 kg oraz 135,0 cm, 31,0 kg. Zmień wiek.” (przed poprawką E: 135/29,9 — zapis; 135/30,5 i 135/31,0 — „W wieku 9 l. 0 mies. pacjent ma już pomiar 135,0 cm, 29,9 kg. Wybierz go z historii pomiarów albo zmień wiek.”) |
 | L9 (poprawka E) | jak K11 (wiersz 9;0 poprawiony na Starcie 29,1 → 20): punkt K 9;0 128,6/29,1 albo K 9;0 128,6/20 — usunięcie | 128,6/29,1 nie jest już prawdziwym pomiarem — jego kopie w danych okna Startu znikają razem z punktem (przed poprawką E zostawały: zapisany wiersz karty 29,1); 128,6/20 jest prawdziwym pomiarem (wiersz bieżącej karty) — kopie zostają |
 
 **Znane ograniczenia (do akceptacji przy PR).** (1) **Kopie pomiaru punktu (lustra) — rozstrzygnięte decyzją 10 A
@@ -52322,6 +52322,8 @@ przypadki z projektu nie miały testu. Kod reguł się nie zmienia. Moduł wysta
   i w „Podstawowym wzrastaniu”, więc wizyta zapisuje się spójnie. Wymaga zmiany decyzji P-STAN-PRODUCENCI. Wariant B
   (wyjątek w regule GH dla starych kopii) odrzucony: po poprawce D stare kopie wracały i kierowały lekarza do dawnej
   wartości, a „Edytuj” punktu mogło zapisać dwa różne pomiary w jednym miesiącu.
+  **Wykonane 2026-12-22** (decyzje K13 1–10 i K13-5 1–4): „Zastosuj dane” łączy wiersz z jedyną kopią w „Szacowanym
+  spożyciu energii” (sekcja „K13” przy P-PRO-HISTORY). „Podstawowego wzrastania” w PRO już nie ma.
 - Testy: `tests/unit/gh-punkty-karta-model.test.mjs` — „kartaStartu — kolektor aplikacji, zapas z pól karty, brak karty
   i błąd odczytu”. Test sprawdza zapas na atrapie dokumentu (pola `#advMeasurements .measure-row`, bez wierszy
   `data-gh-id` i `data-gh-sync="true"` i bez wieku, wynik w regule 12 A), pierwszeństwo kolektora wołanego z `false` oraz
@@ -52329,7 +52331,7 @@ przypadki z projektu nie miały testu. Kod reguł się nie zmienia. Moduł wysta
   punkt po poprawie wiersza 29,1 → 20 kg, potem okno konfliktu zapisu i „Anuluj zapis” …” (nowa wizyta, komputer
   i telefon 390 px). Ablacja: bez zapasu w `kartaStartu`, bez znacznika `data-gh-sync` albo z wiekiem z samych lat pada
   test zapasu; bez bieżącej karty (`kartaBiezaca: null`) padają oba nowe E2E na dawnej odmowie przy „Zapisz punkt”.
-  Przypadku K13 test nie utrwala: zachowanie zmieni osobny PR po 5a (decyzja 5A18 5).
+  Przypadek K13 zmieniła osobna poprawka z 2026-12-22, z własnymi testami (sekcja „K13” przy P-PRO-HISTORY).
 
 **Poprawka D — wiersz ręczny znika po zapisie punktu z „Dodaj punkt GH w Karcie pacjenta” (5A13 4–11, plansza 5A10).**
 Usterka 5a: po udanym zapisie punktu otwartego przyciskiem przy wierszu ręcznym karty „Zaawansowane obliczenia wzrostowe”
@@ -57347,7 +57349,8 @@ i treść nowego raportu.
   identyfikator. Sam odczyt nie nadaje identyfikatora ani nie zmienia wizyty.
 - Przy dwóch zapisanych historiach powiązanie wymaga jednoznacznego wspólnego
   identyfikatora, zgodnego pochodzenia i zgodnych danych. Sama kolejność,
-  zbieżność wieku, dnia i wymiarów nie wystarcza. Bieżące wymiary, wpisy GH
+  zbieżność wieku, dnia i wymiarów nie wystarcza. Jedyny wyjątek opisuje K13
+  niżej. Bieżące wymiary, wpisy GH
   i obliczenia Free zachowują własne zasady. Usunięcie powiązanego pomiaru
   z formularza obejmuje jego kopię. Przy sprzecznych danych tego samego pomiaru
   zapis do karty wymaga sprawdzenia i poprawienia wartości.
@@ -57361,6 +57364,20 @@ i treść nowego raportu.
   lub masy kalkulator może używać kompletnych pomiarów historycznych. Bieżący
   wiersz wraca do obliczeń po uzupełnieniu tych pól. Jawne wyczyszczenie
   nadal usuwa dane.
+- Uzupełnienie (22.12.2026). Nowa wizyta osoby, która przy ostatnim zapisie
+  miała co najmniej 19 lat, zaczyna się od wyczyszczenia wzrostu i obwodów
+  z tamtej wizyty. To czynność aplikacji, nie korekta lekarza. Powiązane
+  pomiary historyczne zostają więc w obu formularzach, a z „Szacowanego
+  spożycia energii” znika tylko wiersz bieżącego pomiaru. Wcześniej tabela
+  spożycia była opróżniana i tworzona od nowa z tych samych wartości, ale
+  powiązanie pomiarów się zrywało i nowej wizyty nie można było zapisać.
+  Gdy powiązanych pomiarów nie ma, działanie jest takie jak dotąd.
+
+Przykład fikcyjny z `tests/e2e/gabinet-wizyta-doroslego-zapis.spec.mjs`. Ostatnia
+wizyta w wieku 19 lat, 165 cm i 64 kg, oraz cztery pomiary z dzieciństwa (84, 108,
+120 i 144 miesiące). Po otwarciu nowej wizyty oba formularze mają te same pięć
+pomiarów. Po wpisaniu 166 cm i 66 kg oraz odświeżeniu strony wartości zostają,
+a zapisana wizyta ma całą historię. Poprzednia wizyta pozostaje bez zmian.
 
 Przykład fikcyjny z `tests/e2e/pro-wspolny-pomiar.spec.mjs`. Jedna historia,
 wiek 108 miesięcy, 135 cm i 29,1 kg. Po zmianie na 20 kg i ponownym otwarciu
@@ -57368,6 +57385,110 @@ oba widoki pokazują 20 kg. Po kolejnej korekcie i zapisie oba pokazują 21 kg.
 Na osi pozostaje jedna obserwacja z tym samym identyfikatorem. Zmiana samego
 dnia z 17 na 18 czerwca 2022 r. aktualizuje obie kopie. Bieżące 158 cm i 46 kg
 pozostają bez zmian.
+
+### K13 • Poprawka wiersza obejmuje jego kopię w historii pomiarów (2026-12-22)
+
+Decyzje właściciela K13 1–10 (2026-12-21) i K13-5 1–4 (2026-12-22), makieta etapu
+4c, plansze K13-1–K13-5. To jedyny wyjątek od reguły, że zgodne liczby nie
+dowodzą, iż to ten sam pomiar (pkt 38 instrukcji EDM).
+
+**Problem.** Zwykła wizyta zapisuje pomiar we „Wzrastaniu” i jego kopię
+w „Szacowanym spożyciu energii”. Starsze kopie i kopia pomiaru poprzedniej wizyty
+nie mają identyfikatora, więc następna wizyta wczytuje je jako niepowiązane.
+„Zastosuj dane” zmieniało wtedy tylko „Wzrastanie”. Spożycie liczyło się z dawnej
+wartości, a punkt GH w tym wieku dostawał odmowę „… pacjent ma już dwa różne
+pomiary …” (przypadek K13 w tabeli decyzji 10 A i 12 A).
+
+**Zasada.** „Zastosuj dane” w oknie „Zaawansowane obliczenia wzrostowe” Gabinetu
+łączy poprawiany albo usuwany wiersz z jego jedyną kopią. Od tej chwili oba
+wiersze mają wspólny identyfikator i dzień, a każda dalsza korekta w dowolnym
+z dwóch widoków obejmuje oba.
+- Ten sam pomiar to ten sam wiek w pełnych miesiącach oraz wzrost i masa różne
+  najwyżej o 0,05 (cm, kg). To granica reguły „jeden pomiar w jednym wieku”.
+- Warunki razem: PRO, wizyta z dwiema zapisanymi historiami, wiersz ręczny
+  z kompletem danych, w tym wieku tylko jeden wiersz „Spożycia” i tylko jeden
+  wiersz „Wzrastania” z tym pomiarem. Kopia nie ma innego identyfikatora, dnia
+  ani pochodzenia. Pomiar otwartej wizyty (wiersz zablokowany) się nie liczy.
+  Wiek 0 l. 0 mies. (pomiar urodzeniowy) to pełny wiek. Bez wieku jest tylko
+  wiersz z pustymi polami lat i miesięcy.
+- Przed kliknięciem pod wierszem jest linia „Poprawka obejmie też ten pomiar
+  w historii pomiarów (Spożycie, wykresy).”. Przy usuwaniu linia nad stopką okna
+  brzmi „Pomiar 135,0 cm, 29,9 kg z 9 l. 0 mies. zniknie też z historii pomiarów.”.
+- Kilka pomiarów w tym wieku albo punkt GH z tym pomiarem: historia zostaje bez
+  zmian, a linia brzmi „Historia pomiarów ma kilka pomiarów z 9 l. 0 mies., więc
+  poprawka obejmie tylko ten wiersz.” (przy usuwaniu „… więc usunięcie …”).
+  Punkt GH liczy się z listy punktów leczenia, bo ręczny wiersz o tych samych
+  wartościach zasłania jego wiersz w tabeli.
+- To samo dotyczy wiersza już powiązanego, gdy jego jedyna kopia pasuje też do
+  punktu GH albo do drugiego, niezmienianego wiersza „Wzrastania”. Kopia traci
+  wtedy powiązanie i zostaje w historii przy tamtym pomiarze. Przy kilku równych
+  wierszach usuwanych naraz zostaje przy nim ostatnia kopia. Gdy jeden z równych
+  wierszy znika, a drugi się zmienia, zostaje kopia usuwanego: poprawiany wiersz
+  zmienia się razem ze swoją.
+- Liczy się stan po całym „Zastosuj dane”, niezależnie od kolejności wierszy. Gdy
+  tamten pomiar i tak zachowuje kopię, wiersz i jego kopia zmieniają się razem.
+  Przykład (osoba fikcyjna): dwa takie same wiersze 9 l. 0 mies., 135,0 cm,
+  29,9 kg, pierwszy dostaje dzień 05.07.2022, drugi znika. W „Spożyciu” zostaje
+  jeden pomiar, z tym dniem i identyfikatorem pierwszego wiersza.
+- Punkt GH zapisany z tego pomiaru ma ten sam identyfikator, ale może mieć inną
+  masę albo wzrost (punktu nie poprawiono). Nie jest drugą kopią, więc wiersz
+  i jego kopia zmieniają się razem także przy kolejnej korekcie i przy usunięciu,
+  również po ponownym otwarciu wizyty.
+- Zmiana wieku przenosi kopię. Gdy pod nowym wiekiem ten pomiar już jest, dawna
+  kopia znika i zostaje jeden wiersz. Wyczyszczenie wzrostu albo masy i zmiana
+  samego wieku kostnego nie zmieniają historii. Wiersz już powiązany zachowuje
+  wspólną korektę z P-PRO-HISTORY: wyczyszczenie obejmuje oba widoki, a linia pod
+  wierszem o tym mówi.
+- Kilka wierszy zmienionych w jednym „Zastosuj dane” ocenia się razem. „Pomiar,
+  który już tam jest” to pomiar obecny pod nowym wiekiem po całej operacji. Nie
+  jest nim więc kopia wiersza, który w tym samym kroku znika albo zmienia
+  pomiar. Kopia wiersza, którego lekarz nie zmienia, zostaje przy nim.
+- Punkt GH zapisany z powiązanego wiersza zastępuje wiersz „Wzrastania”
+  (poprawka D). Przy dwóch zapisanych historiach mostek nie dopisuje punktu do
+  „Spożycia”, więc zostaje tam kopia pomiaru bez identyfikatora. Reguła 10 A
+  uznaje ją za kopię punktu. Wcześniej pomiar znikał ze „Spożycia” razem
+  z wierszem, także przy nowym wierszu dodanym w tej wizycie.
+
+**Zakres.** Tylko okno Gabinetu. Klasyczny Start, Free, DocPro i samo narzędzie
+„Szacowane spożycie energii” nie łączą wierszy po wartościach. Wiersze powiązane
+wcześniej (np. nowy pomiar w pierwszej wizycie) zmieniają się razem jak dotąd,
+a linia w oknie też o tym mówi. Wcześniej zapisane wizyty się nie zmieniają. „Wybierz z historii pomiarów” w oknie punktu GH pokazuje
+dawną wartość do zapisu wizyty (5A13 13).
+
+**Wpływ kliniczny.** Szacowane spożycie (kcal/d), wykresy, tempo wzrastania
+i ΔhSDS liczą się z poprawionej wartości. Wzory, progi, jednostki i normy bez
+zmian.
+
+**Zapis wizyty z DocPro (K13-5 4).** Po zwykłej poprawce i po usunięciu odmowy
+„Nie udało się potwierdzić historii pomiarów…” nie ma, także gdy DocPro otwarto
+wcześniej. Odmowa pojawiała się, gdy poprawiony pomiar poprzedniej wizyty miał ten
+sam wiek, wzrost i masę co pomiar otwartej wizyty. Zapis dobierał identyfikator
+i dzień z poprzedniego zapisu po samych liczbach. Mógł więc podpisać dzisiejszy
+pomiar jako poprzedni albo zwrócić identyfikator kopii zostawionej przy punkcie GH.
+W PRO decyduje teraz identyfikator, który wiersz ma w kalkulatorze spożycia.
+Z poprzedniego zapisu wracają tylko dane pomiaru o tym samym identyfikatorze.
+Poza PRO kalkulator nie zna identyfikatorów i reguła jest dawna.
+
+**Przykłady (dane fikcyjne, `gabinet-poprawka-historii.spec.mjs`).**
+
+| wejście | oczekiwany wynik |
+|---|---|
+| 9 l. 0 mies., 135 cm, masa 29,9 → 31 kg | oba widoki, kalkulator i zapis: 31 kg, jeden wspólny identyfikator; poprzednia wizyta nadal 29,9 kg |
+| w następnej wizycie „Spożycie” 31 → 32 kg | „Wzrastanie” też 32 kg, ten sam identyfikator |
+| punkt GH „Kontynuacja leczenia” 0,9 mg/d z tego wiersza | zapisany bez odmowy; „Spożycie” ma pomiar raz (135 cm, 32 kg) |
+| pomiar poprzedniej wizyty 13 l. 5 mies., 160,4 cm, masa 47,6 → 48,6 kg | kopia dostaje 48,6 kg, identyfikator i dzień 2026-12-03 |
+| wiek 9 l. 0 mies. → 9 l. 1 mies. | oba wiersze w 109. miesiącu, w 108. żadnego |
+| „×” przy 9 l. 0 mies. | pomiar znika z obu historii i z zapisu wizyty |
+| „×” przy 10 l. 0 mies. (141 cm, 33 kg) i 9 l. 0 mies. poprawione na te wartości | oba widoki mają ten pomiar raz, ze wspólnym identyfikatorem |
+| drugi pomiar 134 cm, 29 kg w tym wieku | „Wzrastanie” 31 kg, „Spożycie” bez zmian |
+| ręczny wiersz 8 l. 0 mies., 130 cm, 26 kg, równy punktowi GH; masa 26 → 27 kg | „Wzrastanie” 27 kg, „Spożycie” nadal 26 kg jako kopia punktu |
+| pomiar poprzedniej wizyty 13 l. 5 mies. poprawiony na dzisiejsze 160,6 cm, 47,8 kg; dwa zapisy z DocPro | oba zapisy bez odmowy; „Spożycie” ma dwa pomiary, identyfikator ma tylko poprzedni |
+| potem poprzedni pomiar 160,4 cm, 47,6 kg, a w DocPro dzisiejsza masa 48,4 kg; zapis z DocPro | bez odmowy; identyfikator i dzień 2026-12-03 ma tylko 160,4 cm, 47,6 kg |
+
+Testy: `tests/unit/growth-history-restore-intent.test.mjs` (granica 0,05, każdy
+warunek, zmiana wieku, kilka wierszy naraz, usunięcie, punkt GH), `tests/e2e/gabinet-poprawka-historii.spec.mjs`
+(komputer) i `tests/e2e/gabinet-poprawka-historii-mobile.spec.mjs` (telefon).
+Status: zasady przyjęte przez właściciela 2026-12-21 i 2026-12-22.
 
 ### Ręczne pomiary z różnych dni po korekcie w Karcie pacjenta
 

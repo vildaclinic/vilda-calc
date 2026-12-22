@@ -202,6 +202,7 @@ function vildaBeginGrowthHistoryRestore(presence){
 }
 // A persisted UID can identify a pair only inside this accepted restore.
 // Neither equal measurements nor a leftover positional sync ID are evidence.
+// The one exception is a K13 correction in the Gabinet window (below).
 function vildaManualGrowthHistoryRow(row){
   const d=row?.dataset;
   return !!d&&d.locked!=="true"&&!d.ghId&&d.ghSync!=="true";
@@ -221,9 +222,10 @@ function vildaSameGrowthHistoryMeasurement(advanced,intake){
 }
 function vildaBindRestoredMeasurementPairs(state){
   if(!state.presence.advanced||!state.presence.intake||!window.VildaGrowthMode?.pro())return;
+  // A GH point taken from a measurement repeats its UID. It is not a second copy.
   function uniqueByUid(rows){
     const found=new Map();
-    for(const row of rows){
+    for(const row of rows.filter(vildaManualGrowthHistoryRow)){
       const uid=row.dataset.measurementUid;
       if(uid&&uid.trim())found.set(uid,found.has(uid)?null:row);
     }
@@ -232,7 +234,7 @@ function vildaBindRestoredMeasurementPairs(state){
   const intakeRows=uniqueByUid(_getIntakeHistoryRows());
   for(const [uid,advanced] of uniqueByUid(_advRows())){
     const intake=intakeRows.get(uid);
-    if(!vildaManualGrowthHistoryRow(advanced)||!vildaManualGrowthHistoryRow(intake))continue;
+    if(!advanced||!intake)continue;
     if(["visitId","snapshotId"].some(key=>advanced.dataset[key]&&intake.dataset[key]&&advanced.dataset[key]!==intake.dataset[key]))continue;
     // Leave contradictory copies independent for manual review.
     if(!vildaSameGrowthHistoryMeasurement(advanced,intake))continue;
@@ -240,6 +242,118 @@ function vildaBindRestoredMeasurementPairs(state){
     _setAdvIntakeSyncId(advanced,id);_setAdvIntakeSyncId(intake,id);
     state.createdPairs.push({id,advanced,intake,uid});
   }
+}
+// K13 (owner decision 2026-12-22): the only exception to EDM item 38. A saved
+// visit can hold an intake copy without an observation ID. Correcting or removing
+// its row in the Gabinet growth window joins them, once the doctor has read the
+// note there. Exactly one measurement must fit on each side and no ID or day may
+// contradict it. One Apply can change several rows, so they are planned together.
+// changes: [row, [age in months, height, weight, day] or null for a removal].
+function vildaPlanGrowthHistoryCopies(changes){
+  const none={kind:"none"},state=vildaCurrentGrowthHistoryRestore();
+  if(state?.loading||!window.VildaGrowthMode?.pro())return changes.map(()=>none);
+  const twoHistories=!!state&&state.presence.advanced&&state.presence.intake;
+  // Age 0 years 0 months is a measurement at birth. Only two empty fields mean no age.
+  function values(row,selectors){
+    const [years,months,height,weight]=selectors.map(selector=>row.querySelector(selector)?.value??"");
+    return [years===""&&months===""?null:12*years+Number(months),Number(height),Number(weight)];
+  }
+  const ofAdvanced=row=>values(row,[".adv-age-years",".adv-age-months",".adv-height",".adv-weight"]);
+  const ofIntake=row=>values(row,[".intake-ageY",".intake-ageM",".intake-ht",".intake-wt"]);
+  const complete=value=>value[0]!==null&&value[1]>0&&value[2]>0;
+  const same=(a,b)=>[0,1,2].every(i=>a[i]===b[i]);
+  // The GH list uses the same tolerance for one measurement at one age.
+  const near=(a,b)=>a[0]===b[0]&&[1,2].every(i=>Math.abs(a[i]-b[i])<=.05+1e-9);
+  const contradicts=(row,data)=>["measurementUid","measurementDate","visitId","snapshotId"]
+    .some(key=>row.dataset[key]&&row.dataset[key]!==data[key]&&(data[key]||key.startsWith("measurement")));
+  const growth=_advRows(),history=_getIntakeHistoryRows().filter(row=>complete(ofIntake(row)));
+  // An equal manual row hides the row of a GH point, so the list of points counts too.
+  const points=(Array.isArray(window.ghTherapyPoints)?window.ghTherapyPoints:[]).filter(Boolean)
+    .map(point=>[12*(point.ageYears||0)+Number(point.ageMonths||0),Number(point.height),Number(point.weight)]);
+  const elsewhere=(advanced,intake)=>points.some(point=>near(point,ofIntake(intake)))||
+    growth.some(row=>row!==advanced&&near(ofAdvanced(row),ofIntake(intake)));
+  const owned=intake=>!!state&&state.createdPairs.some(pair=>pair.intake===intake);
+  // The row that already follows a changed one, found as in the edit handlers. Outside
+  // two saved histories a correction reaches it only through a shared identifier.
+  const followers=changes.map(([advanced,next])=>{
+    const linked=vildaManualGrowthHistoryRow(advanced)&&_findIntakeHistoryRowBySyncId(_getAdvIntakeSyncId(advanced));
+    const uid=advanced.dataset.measurementUid;
+    return linked&&(!next||owned(linked)||uid&&linked.dataset.measurementUid===uid)?linked:null;
+  });
+  // Every copy is judged by the state after this Apply, whatever the order of the changes.
+  // after: the measurement each intake row will then hold. stays: the measurements of
+  // GH points and of growth rows, then and now. A row that keeps its measurement
+  // (perhaps with another day) fits its copy both times.
+  const after=new Map(history.map(row=>[row,ofIntake(row)]));
+  followers.forEach((linked,index)=>{if(linked)after.set(linked,changes[index][1])});
+  const stays=points.map(point=>[point,point]).concat(growth.map(row=>{
+    const change=changes.find(([advanced])=>advanced===row);
+    return [change?change[1]:ofAdvanced(row),ofAdvanced(row)];
+  }).filter(([then])=>then));
+  // A measurement that stays needs one copy. If the last one would leave, it is left there.
+  // The copy of a removed row goes first: the row that is only corrected keeps its own.
+  const left=new Set(),copies=followers.map((copy,index)=>({copy,removed:!changes[index][1]}))
+    .filter(({copy})=>copy).reverse().sort((a,b)=>b.removed-a.removed).map(({copy})=>copy);
+  const needed=copy=>complete(ofIntake(copy))&&stays.some(([then,now])=>near(then,ofIntake(copy))&&
+    near(now,ofIntake(copy))&&![...after.values()].some(value=>value&&near(value,then)));
+  let last=twoHistories&&copies.find(needed);
+  while(last){
+    left.add(last);after.set(last,ofIntake(last));
+    last=copies.find(needed);
+  }
+  const plans=changes.map(([advanced,next],index)=>{
+    if(!vildaManualGrowthHistoryRow(advanced))return none;
+    const from=ofAdvanced(advanced),linked=followers[index];
+    if(linked){
+      if(!complete(from)&&!(next&&complete(next)))return none;
+      if(next&&same(next,from)&&(next[3]||"")===(advanced.dataset.measurementDate||""))return none;
+      return left.has(linked)?{kind:"several",release:true}:{kind:"paired",intake:linked};
+    }
+    if(!twoHistories||!complete(from)||next&&(!complete(next)||same(next,from)))return none;
+    const sameAge=history.filter(row=>ofIntake(row)[0]===from[0]),intake=sameAge.find(row=>near(ofIntake(row),from));
+    if(!intake)return none;
+    if(sameAge.length>1||!vildaManualGrowthHistoryRow(intake)||elsewhere(advanced,intake))return {kind:"several"};
+    return owned(intake)||contradicts(intake,advanced.dataset)?none:{kind:"copy",intake,keep:intake};
+  });
+  // The corrected age may already hold this measurement once this Apply is done.
+  // Then one row stays there. It joins the corrected row only if nothing else owns it.
+  const claimed=new Set(plans.map(plan=>plan.intake));
+  plans.forEach((plan,index)=>{if(plan.intake)after.set(plan.intake,changes[index][1])});
+  plans.forEach((plan,index)=>{
+    const [advanced,next]=changes[index];
+    if(plan.kind!=="copy"||!next||next[0]===ofAdvanced(advanced)[0])return;
+    const twins=history.filter(row=>row!==plan.intake&&after.get(row)&&near(after.get(row),next));
+    if(!twins.length)return;
+    const twin=twins[0],data=Object.assign({},advanced.dataset,{measurementDate:next[3]});
+    plan.keep=twins.length===1&&vildaManualGrowthHistoryRow(twin)&&!claimed.has(twin)&&!owned(twin)&&
+      !elsewhere(advanced,twin)&&!contradicts(twin,data)?twin:null;
+    after.delete(plan.intake);claimed.add(twin);
+  });
+  return plans;
+}
+function vildaLinkGrowthHistoryCopies(changes){
+  const plans=vildaPlanGrowthHistoryCopies(changes),state=vildaCurrentGrowthHistoryRestore();
+  plans.forEach(({kind,intake,keep,release},index)=>{
+    if(release)vildaReleaseGrowthHistoryCopy(changes[index][0]);
+    if(kind!=="copy")return;
+    if(keep!==intake)handleIntakeHistoryRowRemove(intake);
+    if(!keep)return;
+    const id=_nextAdvIntakeSyncId(),advanced=changes[index][0];
+    _setAdvIntakeSyncId(advanced,id);_setAdvIntakeSyncId(keep,id);
+    state.createdPairs.push({id,advanced,intake:keep,token:state.token,date:keep.dataset.measurementDate});
+  });
+}
+// A GH point saved from a growth row replaces that row. Pairing of two restored
+// histories never adds the point to the intake table, so the linked copy stays
+// there, unmarked, as the copy of the point that the GH list recognizes. The same
+// applies when a corrected row shares its only copy with another row or point.
+function vildaReleaseGrowthHistoryCopy(advanced){
+  if(!vildaShouldPreserveRestoredGrowthSync("advanced","intake"))return;
+  const intake=vildaFindCreatedGrowthHistoryPair(_getAdvIntakeSyncId(advanced),"intake");
+  if(!intake)return;
+  const pairs=vildaCurrentGrowthHistoryRestore().createdPairs;
+  pairs.splice(pairs.findIndex(pair=>pair.intake===intake),1);
+  for(const key of ["advIntakeSyncId","measurementUid","measurementDate","visitId","snapshotId"])delete intake.dataset[key];
 }
 // “Nowy pomiar” rebuilds the advanced table after archiving the previous
 // current measurement. Only this explicit transition can replace live pairs.
@@ -327,7 +441,8 @@ function vildaFindCreatedGrowthHistoryPair(syncId,target){
   if(["visitId","snapshotId"].some(key=>pair.advanced.dataset[key]&&pair.intake.dataset[key]&&
     pair.advanced.dataset[key]!==pair.intake.dataset[key]))return null;
   if(pair.uid){
-    const matches=row=>row.dataset.measurementUid===pair.uid;
+    // A GH point taken from this measurement has the same UID. It is not a second copy.
+    const matches=row=>row.dataset.measurementUid===pair.uid&&vildaManualGrowthHistoryRow(row);
     if(!matches(pair.advanced)||!matches(pair.intake)||
       advanced.filter(matches).length!==1||intake.filter(matches).length!==1)return null;
   }
