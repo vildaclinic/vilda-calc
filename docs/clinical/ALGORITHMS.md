@@ -47147,7 +47147,7 @@ wróciłyby na listę z dawną treścią. U tych pacjentów ocena znów liczyła
 byłby widoczny. Jednakowe poprawki i podwójne usunięcia znów byłyby „dwiema wersjami”. Tak samo widzi je urządzenie jeszcze
 niezaktualizowane, dlatego oba urządzenia trzeba zaktualizować razem.
 
-## Leczenie otyłości — „Przywróć” sprawdza reguły cykli, a „Popraw” pyta przy zmianie cyklu (P-OTYLOSC-PRZYWROC, SW 1.1.849, `vilda_cykle_leczenia.js` 20, `vilda_auth_ui.css` 107, 2026-12-22)
+## Leczenie otyłości — „Przywróć” sprawdza reguły cykli, a „Popraw” pyta przy zmianie cyklu (P-OTYLOSC-PRZYWROC, SW 1.1.850, `vilda_cykle_leczenia.js` 20, `vilda_auth_ui.css` 107, 2026-12-22)
 
 Etap 1 planu `docs/OTYLOSC_DO_KARTY_PLAN.md`, PR 3 (punkt 8). Makieta: plansze K4 i K5 (komputer i telefon), przyjęte przez
 właściciela 2026-12-22. Dotyczy tylko Kontynuacji w Karcie pacjenta. Reguły cykli R1–R9 (P-OTYLOSC-CYKLE), progi, ocena wg
@@ -47162,23 +47162,26 @@ a od wpisów cyklu zależą redukcja i ocena wg ChPL.
 
 1. Przywracany wpis przechodzi te same reguły co nowa Kontynuacja z tą datą (`VildaCykleLeczenia.sprawdz`, `dodaj`).
 2. Gdy nie pasuje, „Przywróć” jest nieaktywne, a pod nim stoi powód: „Nie można przywrócić: …” — data po Zakończeniu leczenia,
-   data przed Włączeniem, przerwa między cyklami, inny lek niż w cyklu, brak Włączenia w dzienniku. Zastępuje to „Dodaj
-   ponownie w DocPro →”, bo monitor w DocPro ma te same reguły i też by odmówił. Nowy cykl zaczyna „Włączenie w DocPro →”
-   w nagłówku karty.
-3. „Cofnij” tuż po usunięciu działa zawsze (3000 losowych przebiegów w teście). Znika, gdy potem przebieg się zmienił i wpis
-   już nie pasuje; powód stoi wtedy przy wpisie w „Usuniętych wpisach”.
-4. Bez zmian: usunięte Włączenie i Zakończenie dodaje się ponownie w DocPro, tak samo Kontynuację, która zmienia markę leku
-   dozwoloną przez reguły. Dawny wpis bez daty wraca bez sprawdzania, bo nie ma go z czym porównać.
+   data przed Włączeniem, przerwa między cyklami albo inny lek niż w cyklu. Zastępuje to „Dodaj ponownie w DocPro →”. Przy
+   przerwie, dacie przed Włączeniem i innym leku monitor w DocPro i tak odmawia. Przy dacie po Zakończeniu monitor pozwala
+   zapisać wpis jako Włączenie nowego cyklu albo cykl bez Włączenia; ta droga nadal jest, ale już nie z listy usuniętych, więc
+   pomiar trzeba wpisać od nowa (tak pokazuje przyjęta plansza K4). Nowy cykl zaczyna „Włączenie w DocPro →” w nagłówku karty.
+3. „Dodaj ponownie w DocPro →” zostaje przy usuniętym Włączeniu i Zakończeniu, przy Kontynuacji, która byłaby pierwszym wpisem
+   cyklu bez Włączenia (także gdy nie ma już innych wpisów), i gdy leku jej albo poprzedniego wpisu nie da się rozpoznać.
+4. „Cofnij” tuż po usunięciu działa dla każdego wpisu z datą, poza jednym układem: Zakończenie i Włączenie z tego samego dnia
+   (niżej, „Granice”). Znika, gdy potem przebieg się zmienił i wpis już nie pasuje; powód stoi wtedy przy wpisie w „Usuniętych
+   wpisach”.
+5. Dawnego wpisu bez daty te reguły nie sprawdzają. Wraca, gdy według wieku stoi po wpisie z tym samym lekiem, jak dotąd.
 
 **„Popraw” (K5).**
 
 1. Gdy nowa data przenosi wpis do innego cyklu, okno pyta: „Nowa data przenosi wpis z cyklu 2 do cyklu 1 (Wegovy,
    10.01–01.03.2026). Zapisać poprawkę?”. „Popraw datę” wraca do pola daty i niczego nie zapisuje. „Zapisz mimo to” zapisuje.
-2. Zgoda dotyczy jednego pytania: data z jeszcze innego cyklu pyta od nowa.
+2. Zgoda dotyczy jednego pytania: data z jeszcze innego cyklu pyta od nowa. Poprawka bez zmiany daty nigdy o cykl nie pyta.
 3. Data, przy której wpis zostałby sam w nowym cyklu (po Zakończeniu leczenia), jest odrzucana tym samym zdaniem co przy
    „+ Kontynuacja”: „Ta data nie należy do aktywnego cyklu leczenia. Nowy cykl zaczyna się od Włączenia — dodaj je w DocPro przy
    wizycie.”. Makieta tego przypadku nie pokazywała.
-4. Pytania w oknie wpisu (także o datę z przyszłości i o drugi wpis z tego dnia) przewijają okno tak, żeby przyciski było widać
+4. Pytania w oknie wpisu (także o datę z przyszłości i o drugi wpis z tą samą datą i masą) przewijają okno tak, żeby przyciski było widać
    na telefonie.
 
 **Przypadki** (dane fikcyjne; testy `tests/unit/karta-leczenie.test.mjs`, „P-OTYLOSC-PRZYWROC”, i
@@ -47194,7 +47197,9 @@ a od wpisów cyklu zależą redukcja i ocena wg ChPL.
 **Wpływ kliniczny.** Żaden wynik nie jest liczony inaczej. Zmienia się to, które poprawki i przywrócenia dochodzą do skutku.
 
 **Granice.** Monitor w DocPro ma własne pytania i odmowy, bez zmian. Wpis zapisany wcześniej poza cyklem zostaje tam, gdzie jest.
-Nie sprawdzono Safari ani prawdziwych danych.
+Gdy Zakończenie i Włączenie mają tę samą datę (zmiana leku bez przerwy), odczyt dziennika bywa odwrotny i Włączenie staje przed
+Zakończeniem. „Cofnij” i „Przywróć” wpisu z nowego cyklu mogą wtedy odmówić, z powodem „po Zakończeniu leczenia”; dotąd też nie
+przywracały. Usuwa to reguła kolejności wpisów z jednego dnia (DO13, PR 2). Nie sprawdzono Safari ani prawdziwych danych.
 
 ## Dziennik zdarzeń: odsyłanie poprawionych wizyt po zastosowaniu zmiany z innego urządzenia — uśpione (P-ZBIEZNOSC-ZDARZEN, E3-PR0c, SW 1.1.552, `vilda_vault.js` 281, 2026-11-17)
 

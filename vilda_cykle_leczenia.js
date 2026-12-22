@@ -3048,7 +3048,8 @@
             ? c.sprawdz(stan.punkty, { rodzaj: 'edytuj', id: punkt.id, punkt: k })
             : c.sprawdz(stan.punkty, { rodzaj: 'dodaj', punkt: k });
         } catch (_e) { r = null; }
-        var przenosi = !!(r && r.ok && r.potwierdz), pytanie = przenosi ? pytanieOCykl(stan.punkty, r.punkty, k) : null;
+        // Bez nowej daty nie ma o co pytać: miejsce wpisu mógł zmienić najwyżej wiek policzony od nowa, gdy inny wpis nie ma daty.
+        var przenosi = !!(r && r.ok && r.potwierdz && k.dateISO !== punkt.dateISO), pytanie = przenosi ? pytanieOCykl(stan.punkty, r.punkty, k) : null;
         if (r && (!r.ok || (przenosi && !pytanie))) {
           komunikat(msg, 'err', r.ok || r.wybor
             ? 'Ta data nie należy do aktywnego cyklu leczenia. Nowy cykl zaczyna się od Włączenia — dodaj je w DocPro przy wizycie.'
@@ -3122,11 +3123,11 @@
     return podzial.cykle.filter(function (c) { return c.punkty.indexOf(punkt) >= 0; })[0] || null;
   }
 
-  /** „Wegovy, 10.01–01.03.2026” — lek i daty cyklu; trwający: „Wegovy, od 10.01.2026”. */
+  /** „Wegovy, 10.01–01.03.2026” — lek i daty cyklu; trwający: „Wegovy, od 10.01.2026”; bez daty początku lub Zakończenia sam lek. */
   function opisCyklu(punkty) {
-    var od = dataPL(punkty[0].dateISO), koniec = punkty[punkty.length - 1], doKiedy = koniec.type === 'end' ? dataPL(koniec.dateISO) : '';
-    var daty = !od || od === doKiedy ? od : !doKiedy ? 'od ' + od : (od.slice(6) === doKiedy.slice(6) ? od.slice(0, 5) : od) + '–' + doKiedy;
-    return [Cy().nazwaLeku(punkty[0]), daty].filter(Boolean).join(', ');
+    var od = dataPL(punkty[0].dateISO), koniec = punkty[punkty.length - 1], trwa = koniec.type !== 'end', doKiedy = trwa ? '' : dataPL(koniec.dateISO);
+    var daty = !od || (!trwa && !doKiedy) ? '' : od === doKiedy ? od : trwa ? 'od ' + od : (od.slice(6) === doKiedy.slice(6) ? od.slice(0, 5) : od) + '–' + doKiedy;
+    return [nazwaLeku(punkty[0]), daty].filter(Boolean).join(', ');
   }
 
   /**
@@ -3144,8 +3145,9 @@
 
   /**
    * Makieta K4 (P-OTYLOSC-PRZYWROC): powód, dla którego usuniętej Kontynuacji nie da się przywrócić, bo nie pasuje już do
-   * cykli leczenia. null — pasuje albo reguły jej nie dotyczą: Włączenie i Zakończenie dodaje się ponownie w DocPro, a dawny
-   * wpis bez daty wraca jak dotąd (bez niego punkty stoją według dat, z nim według wieku, więc nie ma z czym porównać).
+   * cykli leczenia. null — pasuje albo powodu tu nie ma i o przycisku rozstrzyga wDocPro: Włączenie i Zakończenie, dawny wpis
+   * bez daty (z nim punkty stoją według wieku, bez niego według dat), a także brak Włączenia i Zakończenia przed wpisem — taki
+   * wpis monitor w DocPro zapisze jako Włączenie albo cykl bez Włączenia.
    */
   function odmowaPrzywrocenia(stan, wpis) {
     var c = Cy(), punkt = Object.assign({}, wpis.biezaca.dane), dzien = dataPL(punkt.dateISO);
@@ -3156,16 +3158,16 @@
     var poprzedni = podzial.cykle[ten.numer - 2], koniec = poprzedni && poprzedni.zakonczenie;
     var powod = 'wpis nie pasuje do cyklu leczenia.';
     if (r.wybor) {
-      powod = koniec
-        ? dzien + ' jest po Zakończeniu leczenia (' + c.opisPunktu(koniec) + '). Nowy cykl zaczyna się od Włączenia.'
-        : 'w dzienniku nie ma Włączenia, od którego zaczyna się leczenie.';
+      if (!koniec) return null;
+      if (!(koniec.dateISO > punkt.dateISO)) powod = dzien + ' jest po Zakończeniu leczenia (' + c.opisPunktu(koniec) + '). Nowy cykl zaczyna się od Włączenia.';
     } else if (r.kod === 'przed-wlaczeniem') {
       powod = dzien + ' jest przed Włączeniem leczenia (' + c.opisPunktu(ten.wlaczenie) + ').';
     } else if (r.kod === 'przerwa') {
       powod = dzien + ' wypada w przerwie między cyklami leczenia (Zakończenie ' + c.opisPunktu(koniec) + ', Włączenie ' + c.opisPunktu(ten.wlaczenie) + ').';
     } else if (r.kod === 'zmiana-substancji') {
-      var inny = ten.punkty.filter(function (p) { return p !== punkt && c.substancja(p) && c.substancja(p) !== c.substancja(punkt); })[0];
-      if (inny) powod = 'wpis ma inny lek (' + c.nazwaLeku(punkt) + ') niż cykl leczenia (' + c.nazwaLeku(inny) + ').';
+      var zLekiem = ten.punkty.filter(function (p) { return p !== punkt && c.substancja(p); });
+      var taSama = zLekiem.some(function (p) { return c.substancja(p) === c.substancja(punkt); });
+      if (zLekiem.length && !taSama) powod = 'wpis ma inny lek (' + nazwaLeku(punkt) + ') niż cykl leczenia (' + nazwaLeku(zLekiem[0]) + ').';
     }
     return 'Nie można przywrócić: ' + powod;
   }

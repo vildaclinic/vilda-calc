@@ -2898,13 +2898,14 @@ describe('P-OTYLOSC-PRZYWROC — reguły cykli przy „Przywróć” i „Popraw
     const teraz = () => ({ teraz: new Date(zegar) }), stan = () => D.zloz(notatki, []);
     const id = (dateISO, type) => stan().wpisy.find((x) => { const d = x.punkt || x.biezaca.dane; return d.dateISO === dateISO && (!type || d.type === type); }).entryId;
     const dopisz = (d) => plan(D.planNowego(stan(), PID, d, teraz()));
-    leczenie.forEach(dopisz);
+    // Wpis bez daty mógł powstać tylko dawniej, jako punkt wizyty.
+    leczenie.forEach((d, i) => (d.dateISO ? dopisz(d) : przyjmij(D.planMigracji({ niezmigrowane: [{ id: `dawny-${i}`, punkt: { id: `dawny-${i}`, ...d } }] }, PID))));
     K.okno.VildaVault = { listPatientNotesForPatient: async () => notatki, savePatientNoteOnce: async (n) => { przyjmij([D.odkoduj(n)]); return { saved: true }; } };
     K.okno.document.removeEventListener = () => {}; // atrapa go nie ma, a potrzebuje go zamknięcie okna
     return { K, D, stan, dopisz, id,
       usun: (dateISO, type) => plan(D.planUsuniecia(stan(), PID, id(dateISO, type), teraz())),
       popraw: (dateISO, dane) => plan(D.planPoprawki(stan(), PID, id(dateISO), dane, teraz())),
-      rysuj: () => zbuduj({}, notatki, { K }) };
+      rysuj: (user = {}) => zbuduj({}, notatki, { K }, { user }) };
   }
   const poczekaj = async () => { for (let i = 0; i < 12; i += 1) await Promise.resolve(); };
   const wKarcie = (k, selektor) => k.r.tresc.querySelectorAll(selektor);
@@ -2930,8 +2931,6 @@ describe('P-OTYLOSC-PRZYWROC — reguły cykli przy „Przywróć” i „Popraw
       '14.07.2026 wypada w przerwie między cyklami leczenia (Zakończenie 01.07.2026, Włączenie 20.08.2026).'],
     ['inna substancja niż w cyklu', (d) => d.popraw('2026-04-14', { ...START, ...SAXENDA }),
       'wpis ma inny lek (Wegovy) niż cykl leczenia (Saxenda).'],
-    ['w dzienniku nie ma innych wpisów', (d) => d.usun('2026-04-14'),
-      'w dzienniku nie ma Włączenia, od którego zaczyna się leczenie.'],
   ])('K4: %s — „Przywróć” nieaktywne, pod nim powód', async (_nazwa, zmiana, powod) => {
     const d = dziennik([START, WIZYTA]);
     d.usun('2026-07-14');
@@ -2943,6 +2942,19 @@ describe('P-OTYLOSC-PRZYWROC — reguły cykli przy „Przywróć” i „Popraw
     wKarcie(k, '.vdo-list-deleted button').find((b) => b.hasAttribute('disabled')).click();
     await poczekaj();
     expect(d.stan().punkty).toHaveLength(ile);
+  });
+
+  it('bez Włączenia i Zakończenia przed wpisem: „Dodaj ponownie w DocPro →” jak dotąd, bo monitor pozwala zapisać taki wpis', () => {
+    const d = dziennik([START, WIZYTA]);
+    d.usun('2026-07-14');
+    d.usun('2026-04-14');
+    expect(usuniete(d.rysuj())).toContainEqual([OPIS, 'Dodaj ponownie w DocPro →', 'aktywny', null]);
+  });
+
+  it('cykl ze zmianą leku bez Zakończenia (dawny zapis): powód nie mówi o „innym leku”, bo Włączenie ma ten sam', () => {
+    const d = dziennik([{ ...START, ...SAXENDA }, { ...WIZYTA, dateISO: '2026-05-14', ageMonths: 5 }, { ...WIZYTA, ...SAXENDA }]);
+    d.usun('2026-07-14');
+    expect(usuniete(d.rysuj())).toEqual([[OPIS, 'Przywróć', 'nieaktywny', 'Nie można przywrócić: wpis nie pasuje do cyklu leczenia.']]);
   });
 
   it('K4: wpis, który pasuje, wraca; Zakończenie dalej dodaje się ponownie w DocPro', async () => {
@@ -2997,8 +3009,8 @@ describe('P-OTYLOSC-PRZYWROC — reguły cykli przy „Przywróć” i „Popraw
     // Cykl 1: Wegovy 10.01–01.03.2026. Cykl 2: Wegovy od 14.04.2026, trwa.
     const DWA = [W('start', '2026-01-10', 1, 82), W('continue', '2026-02-07', 2, 80.5), W('end', '2026-03-01', 2, 80), START, WIZYTA, W('continue', '2026-11-16', 11, 75)];
     /** Okno „Popraw” wpisu z podanego dnia. */
-    function okno(d, dateISO) {
-      const wiersz = wKarcie(d.rysuj(), '.vdo-item').find((x) => x.getAttribute('data-date') === dateISO);
+    function okno(d, dateISO, user) {
+      const wiersz = wKarcie(d.rysuj(user), '.vdo-item').find((x) => x.getAttribute('data-date') === dateISO);
       wiersz.querySelectorAll('button').find((b) => tekst(b) === 'Popraw').click();
       const el = d.K.okno.document.body.querySelector('.vdo-dialog'), forma = el.querySelector('form'), msg = forma.querySelector('.vdo-msg');
       return { el, pole: (id) => el.querySelector(`#${id}`), zapisz: async () => { forma.dispatch('submit'); await poczekaj(); },
@@ -3032,6 +3044,26 @@ describe('P-OTYLOSC-PRZYWROC — reguły cykli przy „Przywróć” i „Popraw
       o.pole('vdoW').value = '77,1';
       await o.zapisz();
       expect([o.el.isConnected, dni(d)]).toEqual([false, ['2026-01-10', '2026-02-07', '2026-03-01', '2026-04-14', '2026-08-10', '2026-11-16']]);
+    });
+
+    // Wpis bez daty ustawia wszystkie według wieku, a okno liczy wiek od nowa z daty urodzenia.
+    it('poprawka samej masy nie pyta o datę ani jej nie odrzuca, choć przeliczony wiek przesuwa wpis', async () => {
+      for (const dalej of [[], [W('start', '2026-03-02', 2, 81)]]) {
+        const d = dziennik([W('start', '2026-01-10', 0, 82), W('continue', '2026-03-07', 0, 80), W('end', '', 1, 79), ...dalej]);
+        const o = okno(d, '2026-03-07', { dobISO: '2012-12-01' });
+        o.pole('vdoW').value = '80,4';
+        await o.zapisz();
+        expect([o.msg(), o.el.isConnected, d.stan().punkty.find((p) => p.dateISO === '2026-03-07').weight]).toEqual([null, false, 80.4]);
+      }
+    });
+
+    it('dawny cykl bez nazwy leku albo z Zakończeniem bez daty: pytanie podaje tylko to, co wiadomo', async () => {
+      for (const [wlaczenie, koniec, opis] of [[{ drug: '– wybierz –', substance: '' }, {}, ' (10.01–01.03.2026)'], [{}, { dateISO: '' }, ' (Wegovy)']]) {
+        const o = okno(dziennik([{ ...DWA[0], ...wlaczenie }, { ...DWA[2], ...wlaczenie, ...koniec }, START, WIZYTA]), '2026-07-14');
+        o.pole('vdoDate').value = '2026-02-14';
+        await o.zapisz();
+        expect(o.msg()[1]).toBe(`Nowa data przenosi wpis z cyklu 2 do cyklu 1${opis}. Zapisać poprawkę?`);
+      }
     });
 
     it('zgoda dotyczy jednego pytania: data z jeszcze innego cyklu pyta od nowa', async () => {
