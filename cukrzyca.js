@@ -19,7 +19,9 @@
       const account = session ? JSON.parse(session)?.userId : null;
       const person = w.sessionStorage.getItem(personKey);
       if ((session || person) && !account) return null;
-      const visit = adapter?.readMainSession()?.visit;
+      // The visit identifies the calculation owner before the growth plan is
+      // confirmed. Weight still waits for the confirmed draft (see weight()).
+      const visit = adapter?.readMainSessionVisit?.();
       const visitId = visit && (visit.patientId || null) === person ? visit.visitId : null;
       const token = shell?.getPatientContextToken?.() || null;
       return { account, person, token, visitId, key: JSON.stringify([account, person, visitId]) };
@@ -140,8 +142,9 @@
   function refresh() {
     if (current()) refreshWeight?.();
   }
+  // A confirmed growth plan makes the visit's weight readable (or not).
   for (const type of ['vilda:patient-context-changed', 'vilda:patient-loaded', 'vilda:session-changed',
-    'vilda:main-session-restored', 'vilda:auth-boot-settled']) d.addEventListener(type, refresh);
+    'vilda:main-session-restored', 'vilda:auth-boot-settled', 'vilda:growth-mode-changed']) d.addEventListener(type, refresh);
   w.addEventListener('pageshow', refresh);
   w.addEventListener('focus', refresh);
   w.addEventListener('storage', event => {
