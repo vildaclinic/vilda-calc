@@ -1140,6 +1140,9 @@ function Sp_presentation(){
     var frame=entry&&entry.frame,win=frame&&frame.contentWindow,api=win&&win.VildaSaveStatusIndicator;
     ready=!!(entry&&entry.loaded&&!entry.stale&&frame&&!frame.hidden&&frame.contentDocument===win.document&&!Gp5_obcy(win)&&
       api&&typeof api.isReadyForSharedReference==="function"&&api.isReadyForSharedReference());
+    // P-PRO-HISTORY: after a plan change this form is not loading. Its own actions answer.
+    if(clinical&&!ready&&entry?.loaded&&!entry.stale&&frame&&!frame.hidden&&frame.contentDocument===win.document&&
+      win.VildaPersistence?.isGrowthSessionBlocked?.()===true&&api?.getCurrentDecision?.()?.planConflict)return Sp_retire();
     // The clinical save reference can settle one paint before Start's Analysis
     // form returns from its explicit loading screen. Keep Clear's presentation
     // until that screen finishes. Its native action still checks the live form.

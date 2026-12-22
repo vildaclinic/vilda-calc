@@ -295,6 +295,20 @@ describe('Chrome: the first document restores its selected patient without an em
     h.state.ready = false; h.state.cached = 'hidden'; h.paint();
     expect(h.statuses[0].button.getAttribute('data-save-state')).toBe('hidden');
   });
+  it('kończy „Wczytywanie…”, gdy plan zmienił się przed pierwszą gotowością formularza', () => {
+    const h = startupMenuEnvironment();
+    let blocked = false;
+    h.win.VildaPersistence = { isGrowthSessionBlocked: () => blocked };
+    Object.assign(h.state, { boot: true, unlocked: true, outcome: { ready: true, reason: 'restored' } });
+    h.doc.readyState = 'complete'; h.paint();
+    expect(h.statuses[0].button.getAttribute('data-save-state')).toBe('loading');
+    expect(h.decision).not.toHaveBeenCalled();
+    blocked = true; h.paint();
+    expect(h.statuses[0].button.getAttribute('data-save-state')).toBe('loading');
+    h.decision.mockReturnValue({ ready: false, state: 'hidden', planConflict: 'draft' }); h.paint();
+    expect(h.statuses[0].button.getAttribute('data-save-state')).toBe('hidden');
+    expect(h.statuses[1].button.hidden).toBe(true);
+  });
   it.each([{ patient: null }, { key: false }])('does not invent patient status for %j', options => {
     const h = startupMenuEnvironment(options);
     expect(h.statuses[0].button.getAttribute('data-save-state')).toBe('hidden');

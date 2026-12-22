@@ -57549,6 +57549,8 @@ zmieniają.
 - W powłoce „Odrzuć” czyści też formularze pozostałych paneli. Dlatego aplikacja pyta
   także wtedy, gdy dane są tylko w innym panelu, na przykład w Starcie, a lekarz wybiera
   pacjenta w Klirensie.
+- Dane z innego planu to nie wczytywanie. Menu nie czeka wtedy na formularz, a „Wyczyść”
+  działa od razu.
 - Niektórych czynności nie da się dokończyć po wyczyszczeniu formularza, na przykład
   przejścia do leczenia w DocPro albo przywrócenia wizyty z kosza. Aplikacja informuje
   o tym, a lekarz wybiera pacjenta lub wizytę ponownie.
@@ -57558,6 +57560,7 @@ zmieniają.
 Testy: `tests/unit/zmiana-planu-odrzucenie-danych.test.mjs` (odrzucenie, ocena treści
 i zdjęcie blokady), `tests/unit/zmiana-planu-okno.test.mjs` (teksty i przyciski okna),
 `tests/unit/zmiana-planu-czynnosci.test.mjs` (czynności po odrzuceniu),
+`tests/unit/sidebar-navigation-presentation.test.mjs` (menu po zmianie planu),
 `tests/e2e/zmiana-planu-otwarta-karta.spec.mjs` i
 `tests/e2e/zmiana-planu-powloka.spec.mjs` (praca na stronie i w powłoce). Status:
 decyzja właściciela z 2026-12-22 (wariant „odizolować i zapytać o odrzucenie”).

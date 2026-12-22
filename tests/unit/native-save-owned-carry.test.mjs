@@ -2041,6 +2041,15 @@ describe('native patient-load menu presentation', () => {
     expect(h.vault.savePatient).not.toHaveBeenCalled();
   });
 
+  it('kończy „Wczytywanie…”, gdy plan zmienił się zaraz po wczytaniu karty', () => {
+    const h = setup(); expect(h.apply()).toBe(true); h.finish();
+    expect(h.view()).toEqual({ state: 'loading' }); expect(h.decision).not.toHaveBeenCalled();
+    h.persistence.isGrowthSessionBlocked = () => true;
+    expect(h.view()).toEqual({ state: 'loading' });
+    h.decision.mockReturnValue({ ready: false, state: 'hidden', planConflict: 'draft' });
+    expect(h.view()).toBeNull();
+  });
+
   it('waits for real publication and does not release cached Saved over fresh Dirty', () => {
     const h = setup(); expect(h.apply()).toBe(true); h.finish();
     for (let i = 0; i < 20; i++) expect(h.view()).toEqual({ state: 'loading' });

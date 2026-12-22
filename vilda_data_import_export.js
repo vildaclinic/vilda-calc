@@ -616,7 +616,10 @@ function getPatientLoadPresentation(){
     if(!indicator||typeof indicator.getCurrentDecision!=="function"||typeof indicator.getState!=="function"){
       retirePatientLoadPresentation(record,false);return null;
     }
-    if(typeof indicator.isReadyForSharedReference==="function"&&!indicator.isReadyForSharedReference())return patientLoadingView;
+    if(typeof indicator.isReadyForSharedReference==="function"&&!indicator.isReadyForSharedReference()){
+      if(!growthConflict()||!indicator.getCurrentDecision()?.planConflict)return patientLoadingView;
+      retirePatientLoadPresentation(record,false);return null;
+    }
     const state=indicator.getState();
     if(state==="error"||state==="saving"){retirePatientLoadPresentation(record,false);return null}
     const decision=indicator.getCurrentDecision();

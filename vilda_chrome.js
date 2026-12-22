@@ -312,6 +312,8 @@ function Ch_startupPresentation(){
         var decision=api.getCurrentDecision();
         if(decision&&decision.ready&&decision.state===cached){Ch_retireStartup();return null}
       }
+      // P-PRO-HISTORY: a plan change is not a restoration in progress.
+      if(win.VildaPersistence?.isGrowthSessionBlocked?.()===true&&api?.getCurrentDecision?.()?.planConflict){Ch_retireStartup();return null}
       if(doc.readyState==="complete"&&(!data||typeof data.getInitialMainSessionRestoreState!=="function")){Ch_retireStartup();return null}
     }else if(view.source){Ch_retireStartup();return null}
     return {state:"loading",title:"Trwa przywracanie sesji pacjenta",loading:true,save:null,documents:null,clear:null};
