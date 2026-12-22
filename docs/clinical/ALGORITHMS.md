@@ -57477,6 +57477,20 @@ i treść nowego raportu.
   lub masy kalkulator może używać kompletnych pomiarów historycznych. Bieżący
   wiersz wraca do obliczeń po uzupełnieniu tych pól. Jawne wyczyszczenie
   nadal usuwa dane.
+- Uzupełnienie (22.12.2026). Nowa wizyta osoby, która przy ostatnim zapisie
+  miała co najmniej 19 lat, zaczyna się od wyczyszczenia wzrostu i obwodów
+  z tamtej wizyty. To czynność aplikacji, nie korekta lekarza. Powiązane
+  pomiary historyczne zostają więc w obu formularzach, a z „Szacowanego
+  spożycia energii” znika tylko wiersz bieżącego pomiaru. Wcześniej tabela
+  spożycia była opróżniana i tworzona od nowa z tych samych wartości, ale
+  powiązanie pomiarów się zrywało i nowej wizyty nie można było zapisać.
+  Gdy powiązanych pomiarów nie ma, działanie jest takie jak dotąd.
+
+Przykład fikcyjny z `tests/e2e/gabinet-wizyta-doroslego-zapis.spec.mjs`. Ostatnia
+wizyta w wieku 19 lat, 165 cm i 64 kg, oraz cztery pomiary z dzieciństwa (84, 108,
+120 i 144 miesiące). Po otwarciu nowej wizyty oba formularze mają te same pięć
+pomiarów. Po wpisaniu 166 cm i 66 kg oraz odświeżeniu strony wartości zostają,
+a zapisana wizyta ma całą historię. Poprzednia wizyta pozostaje bez zmian.
 
 Przykład fikcyjny z `tests/e2e/pro-wspolny-pomiar.spec.mjs`. Jedna historia,
 wiek 108 miesięcy, 135 cm i 29,1 kg. Po zmianie na 20 kg i ponownym otwarciu
