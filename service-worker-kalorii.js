@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.848';
+const SW_VERSION = '1.1.849';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -4649,6 +4649,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_centile_live_panel.css?v=6',
   '/vilda_centile_live_panel.css?v=7',
   '/vilda_centile_live_panel.css?v=8',
+  '/vilda_centile_live_panel.css?v=9',
   '/vilda_centile_live_data.js?v=1',
   '/vilda_centile_live_data.js?v=2',
   '/vilda_centile_live_data.js?v=3',
@@ -4661,6 +4662,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_centile_live_data.js?v=10',
   '/vilda_centile_live_data.js?v=11',
   '/vilda_centile_live_data.js?v=12',
+  '/vilda_centile_live_data.js?v=13',
   '/vilda_centile_live_render.js?v=1',
   '/vilda_centile_live_render.js?v=2',
   '/vilda_centile_live_render.js?v=3',
@@ -4679,6 +4681,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_summary_tabs.js?v=3',
   '/vilda_summary_tabs.js?v=4',
   '/vilda_summary_tabs.js?v=5',
+  '/vilda_summary_tabs.js?v=6',
   '/vilda_professional_summary.js?v=1',
   '/vilda_professional_summary.js?v=2',
   '/vilda_professional_summary.js?v=3',
@@ -5477,6 +5480,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_update_prep.js?v=99',
   '/vilda_update_prep.js?v=100',
   '/vilda_update_prep.js?v=101',
+  '/vilda_update_prep.js?v=102',
   '/custom-fixes.js?v=58',
   '/custom-fixes.js?v=59',
   '/custom-fixes.js?v=60',
