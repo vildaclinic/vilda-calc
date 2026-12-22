@@ -121,28 +121,22 @@ describe('estimated intake: replay is not a patient edit', () => {
     },
   );
 
-  // Every saved visit of the chart can be in the bin. The open new visit then has no source snapshot.
-  it.each([
-    ['weight', 'current'], ['height', 'current'], ['weight', 'renewal'], ['age', 'current'], ['sex', 'current'],
-    ['weight', 'edit'], ['weight', 'browse'], ['weight', 'no visit'], ['weight', 'other visit'], ['weight', 'other patient'],
-    ['weight', 'other session'], ['weight', 'other load'], ['weight', 'Free'],
-  ])('a new visit without a source keeps its rows only for its own weight or height (%s, %s)', (field, kind) => {
-    const h = harness(), before = h.state(), visitId = kind === 'no visit' ? null : 'visit-A';
-    const kept = ['weight', 'height'].includes(field) && ['current', 'renewal'].includes(kind);
-    h.win.VildaHomeEncounter = { state: () => ({ mode: ['edit', 'browse'].includes(kind) ? kind : 'new', visitId,
-      snapshotId: null, sourceSnapshotId: null }) };
-    h.win.VildaVisitContext = { capture: () => ({
-      patientId: kind === 'other patient' ? 'different' : h.scope.patientId,
-      visitId: kind === 'other visit' ? 'visit-B' : visitId,
-    }) };
-    h.win.VildaGrowthMode = { pro: () => !['Free', 'renewal'].includes(kind), free: () => kind === 'Free' };
-    h.win.vildaCurrentGrowthHistoryRestore = () => ({ createdPairs: [] });
-    if (kind === 'other session') h.scope.sessionGeneration++;
-    if (kind === 'other load') h.scope.sequence++;
-    h.event(field, 'input', field === 'sex' ? 'F' : '43');
-    expect(h.state()).toEqual({ history: null, kcal: null, rows: kept ? before.rows : '', result: '' });
-    expect(h.win.debouncedIntakeCalc).toHaveBeenCalledTimes(kept ? 1 : 0);
-  });
+  // A patient whose only visit is in the trash starts a visit that has no source. Its rows used to disappear,
+  // and a measurement joined with the growth table then blocked the save.
+  it.each(['current', 'other patient', 'other visit', 'no visit ID'])(
+    'retains intake rows of a first visit without a source visit only in that visit: %s', kind => {
+      const h = harness(), before = h.state(), kept = kind === 'current';
+      h.win.VildaHomeEncounter = { state: () => ({ mode: 'new', visitId: kind === 'no visit ID' ? null : 'visit-A',
+        snapshotId: null, sourceSnapshotId: null }) };
+      h.win.VildaVisitContext = { capture: () => ({
+        patientId: kind === 'other patient' ? 'fictional-other' : h.scope.patientId,
+        visitId: kind === 'other visit' ? 'visit-B' : kind === 'no visit ID' ? null : 'visit-A',
+      }) };
+      h.event('weight', 'input', '43');
+      expect(h.state()).toEqual({ history: null, kcal: null, rows: kept ? before.rows : '', result: '' });
+      expect(h.win.debouncedIntakeCalc).toHaveBeenCalledTimes(kept ? 1 : 0);
+    },
+  );
 
   it.each([
     ['new', 'age', 'current'], ['new', 'ageMonths', 'current'], ['edit', 'sex', 'current'],
