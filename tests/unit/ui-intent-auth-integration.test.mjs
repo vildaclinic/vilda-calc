@@ -250,8 +250,8 @@ function bootBoundaryEnvironment() {
   const integration = Object.freeze({ refresh: vi.fn() });
   const noop = () => {};
   Object.assign(e.context, { a: vault, jt: () => vault, cn: vi.fn(() => integration), dn: 'fictional-account', Rt: null, Rn: { userId: null, at: 0 },
-    GdAnulujRender: noop, Ji: noop, Ro: noop, qa: noop, vildaEndTabSession: noop, Vn: () => false, Gn: noop,
-    me: noop, Ja: noop, qi: noop, je: noop, Grb: noop, Gr8: vi.fn(), Gr9: vi.fn() });
+    GdAnulujRender: noop, Ji: noop, Ro: noop, qa: noop, vildaEndTabSession: noop, vildaPageRetired: false, Vn: () => false, Gn: noop,
+    me: vi.fn(), Ja: noop, qi: noop, je: noop, Grb: noop, Gr8: vi.fn(), Gr9: vi.fn() });
   const boot = declaration('Ei');
   const registrations = ['onLock', 'onUnlock', 'onCredentialChanged'].map(name => {
     const matches = find(boot, node => node.type === 'CallExpression' && node.callee?.type === 'MemberExpression'
@@ -286,6 +286,14 @@ describe('actual Auth public boundary registration', () => {
       expect(e.values.has('vilda:ui-intent-epoch:v1')).toBe(false);
     }
     expect(e.context.Gr8).toHaveBeenCalledTimes(2); expect(e.context.Gr9).toHaveBeenCalledExactlyOnceWith('2026-11-19T00:00:00Z');
+  });
+
+  it('a page retired after its return from the browser memory shows no sign-in screen of its own on lock', () => {
+    const e = bootBoundaryEnvironment();
+    e.context.vildaPageRetired = true; e.callbacks.onLock('idle');
+    expect(e.context.me).not.toHaveBeenCalled();
+    e.context.vildaPageRetired = false; e.callbacks.onLock('idle');
+    expect(e.context.me).toHaveBeenCalledOnce();
   });
 
   it('clears only on actual revoke notifications, including the native cross-document marker prefix', () => {
