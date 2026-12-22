@@ -456,15 +456,20 @@ async function wybranyWNarzedziu(decyzja, wczytany) {
   const plik = zrodlo('vilda_shell.js'), konto = { userId: KONTO }, uwagi = vi.fn();
   const panel = { VildaSaveStatusIndicator: { getCurrentDecision: () => decyzja }, document: { querySelector: () => null },
     VildaUnsavedGuard: { run: vi.fn(opcje => opcje.onDiscard({ changes: false, clcr: false })) } };
-  const start = { document: { querySelector: () => ({}) }, VildaHomeGabinet: { openPatient: vi.fn(async () => wczytany) } };
+  // Pokazany Start kończy odtwarzanie daty urodzenia dopiero w następnym zadaniu (vilda_dob_age.js).
+  // Wcześniej jego strażnik odmawia, bo formularz jeszcze się przygotowuje.
+  let odtwarzanie = false;
+  const start = { document: { querySelector: () => ({}) }, VildaDobAge: { restorePending: () => odtwarzanie },
+    VildaHomeGabinet: { openPatient: vi.fn(async () => wczytany && !odtwarzanie) } };
   const powloka = vm.createContext({
     a: { setTimeout, clearTimeout }, c: 'klirens', b: null, C: 1, ht: 20, Sn_request: null, Sn_pendingBack: null, Sn_homeReturn: null,
     Sm_leaveLab: () => true, Sn_hasHomeNavigation: () => true, Gp_w: () => panel, mt: () => start, Ss_patientId: () => null,
     Sp_account: () => konto, Sp_sameAccount: () => true, Sn_patientSourceAccount: () => () => true, Sw_capture: () => ({}), Sw_current: () => true,
     Sn_cancelRequest() {}, Sn_keepChartAddress() {}, Sn_visitSwitch: async () => null, Sn_homeNotice: uwagi,
+    pokazano() { odtwarzanie = true; setTimeout(() => { odtwarzanie = false; }, 0); },
   });
   vm.runInContext(`${funkcjaZ(plik, 'Sn_keepDirectoryHere')}\n${funkcjaZ(plik, 'Sn_homePatient')}
-    function P(trasa,_historia,_cel,prosba){c=trasa;prosba.activationReady=true} function Ft(){c='klirens'}`, powloka);
+    function P(trasa,_historia,_cel,prosba){c=trasa;prosba.activationReady=true;pokazano()} function Ft(){c='klirens'}`, powloka);
   const wynik = await powloka.Sn_homePatient('card', PACJENT, { intent: 'browse' });
   expect(start.VildaHomeGabinet.openPatient).toHaveBeenCalledTimes(1);
   return { wynik, uwagi: uwagi.mock.calls.flat(), panel: powloka.c };
@@ -476,8 +481,11 @@ describe('pacjent wybrany w panelu narzędzia', () => {
     expect(await wybranyWNarzedziu(konflikt, false)).toEqual({ wynik: false, uwagi: [PONOW_PACJENTA], panel: 'klirens' });
   });
 
-  it('otwarta karta oraz wybór bez odrzuconych danych nie dają komunikatu', async () => {
+  it('Start otwiera kartę dopiero po odtworzeniu daty urodzenia, więc wybór dochodzi do końca', async () => {
     expect(await wybranyWNarzedziu(konflikt, true)).toEqual({ wynik: true, uwagi: [], panel: 'start' });
+  });
+
+  it('wybór bez odrzuconych danych nie daje komunikatu', async () => {
     for (const decyzja of [{ ready: false, state: 'hidden', planConflict: 'empty' }, { ready: true, state: 'dirty' }])
       expect(await wybranyWNarzedziu(decyzja, false)).toEqual({ wynik: false, uwagi: [], panel: 'klirens' });
   });

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import { kartaPoZmianiePlanu, chwila, KARTA, PACJENT, POPRZEDNI, SZKIC } from '../support/karta-po-zmianie-planu.mjs';
+import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
 // P-PRO-HISTORY: dane wpisane w innym planie lub przed zalogowaniem zostają odizolowane.
 // Te testy pilnują samego odrzucenia: co wymaga pytania, co zostaje usunięte i kiedy
@@ -211,6 +212,41 @@ describe('odrzucenie danych', () => {
     h.wyczysc();
     expect(h.blokada()).toBe(false);
     expect(h.api.isAcceptedPatientLoadCurrent(wybor)).toBe(false);
+  });
+});
+
+describe('wybrany pacjent otwiera się w innym panelu', () => {
+  // „Wyczyść” w jednym panelu każe pozostałym sprawdzić logowanie (vilda_frame_sync.js).
+  // Ten sygnał może przyjść, gdy wybrany pacjent już się tam otwiera.
+  function otwierany() {
+    const h = kartaPoZmianiePlanu();
+    let bilet = null;
+    h.doc.addEventListener('vilda:patient-loaded', zdarzenie => { bilet = h.api.capturePatientLoadChoicePresentation(zdarzenie.detail); });
+    h.win.VildaSession = { hasSessionKey: () => true, notifySessionChanged: () => h.doc.dispatchEvent({ type: 'vilda:session-changed' }) };
+    loadBrowserScript('vilda_frame_sync.js', h.win);
+    expect(h.wczytaj(h.wybierz())).toBe(true);
+    const sygnaly = vi.fn();
+    h.doc.addEventListener('vilda:session-changed', sygnaly);
+    return { ...h, sygnaly, trwa: () => h.api.isPatientLoadChoicePresentationCurrent(bilet) };
+  }
+
+  it('sygnał z panelu, w którym odrzucono dane, nie przerywa otwierania', () => {
+    const h = otwierany();
+    expect(h.trwa()).toBe(true);
+    h.win.VildaFrameSync.resync();
+    expect(h.sygnaly).toHaveBeenCalledOnce();
+    expect(h.trwa()).toBe(true);
+  });
+
+  it('zmiana konta nadal kończy otwieranie i odświeża jego oznaczenie w menu', () => {
+    const h = otwierany(), menu = vi.fn();
+    h.doc.addEventListener('vilda:patient-load-presentation', menu);
+    h.zmienKonto('inne-fikcyjne-konto');
+    h.win.VildaFrameSync.resync();
+    expect(h.trwa()).toBe(false);
+    expect(menu).toHaveBeenCalledOnce();
+    h.zmienKonto('fikcyjne-konto');
+    expect(h.trwa()).toBe(false);
   });
 });
 

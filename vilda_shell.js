@@ -2417,8 +2417,9 @@ function Sn_homePatient(kind,id,options,ownSaveCurrent){
       var screen=win&&win.document.querySelector("[data-vhome-screen]");
       // Restoring a warm frame may unwind its previous dialog history. Open
       // the directory only after that restore, just as for the selected chart.
+      // With no session left to restore, the date of birth still settles later.
       if(!pane||!scope||typeof win.VildaHomeGabinet?.openPatient!=="function"||!screen||
-        win.__vildaPersistRestoring||win.VildaDataImportExport?.isMainSessionRestorePending?.()){wait();return}
+        win.__vildaPersistRestoring||win.VildaDobAge?.restorePending?.()||win.VildaDataImportExport?.isMainSessionRestorePending?.()){wait();return}
       var isCurrent=function(){return current()&&Sw_current(pane,win)&&Sp_sameAccount(win,scope)};
       if(!isCurrent()){finish(false);return}
       if(kind==="list"){

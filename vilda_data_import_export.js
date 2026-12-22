@@ -661,7 +661,9 @@ function bindPatientLoadPresentation(){
     function retire(){retirePatientLoadPresentation(patientLoadPresentation)}
     ["input","change"].forEach(function(type){doc.addEventListener(type,function(event){if(event.isTrusted)retire()},true)});
     doc.addEventListener("vilda:puberty-assessment-changed",function(event){if(event.detail&&event.detail.reason==="edit")retire()});
-    ["vilda:user-state-cleared","vilda:session-changed"].forEach(function(type){doc.addEventListener(type,retire)});
+    doc.addEventListener("vilda:user-state-cleared",retire);
+    // Clearing the form in another panel repeats this signal for an unchanged session.
+    doc.addEventListener("vilda:session-changed",function(){if(!patientLoadPresentationCurrent(patientLoadPresentation))retire()});
     doc.addEventListener("vilda:guest-mode-changed",function(event){if(!event.detail||event.detail.guest!==false)retire()});
     r.addEventListener("vilda:user-state-cleared",retire);
   }catch(_){}
