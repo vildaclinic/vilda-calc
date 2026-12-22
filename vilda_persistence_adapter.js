@@ -262,14 +262,20 @@ i.document?.addEventListener?.("vilda:growth-mode-changed",function(){
 function bindGrowthEditor(plan){
   if(plan&&!growthEditor)growthEditor={plan,account:growthAccount()};
 }
+// A page without the growth editor (e.g. Lab units) never gets a plan. With
+// no account in this tab its draft can only come from a guest's Free editor.
+// A PRO draft, or any draft while an account session exists, stays hidden.
+function guestFreeDraft(marker){
+  return marker==="free"&&!i.VildaGrowthMode&&!Bpu();
+}
 function growthDraft(value) {
   if(!value||typeof value!=="object"||Array.isArray(value))return value;
   const plan=growthPlan();
   const marker=value._vildaGrowthPlan;
   if(marker){
     delete value._vildaGrowthPlan;
-    if(!plan)return null;
-    if(marker!==plan)growthConflict=true;
+    if(!plan){if(!guestFreeDraft(marker))return null}
+    else if(marker!==plan)growthConflict=true;
   }
   if(isGrowthSessionBlocked())return null;
   if(Object.keys(value).length)bindGrowthEditor(plan);
@@ -284,8 +290,11 @@ function growthMayWrite(value) {
 function writeGrowthDraft(storage,key,value){
   const plan=growthPlan();
   if(!plan){
-    if(i.VildaGrowthMode||y(storage,key,null)?._vildaGrowthPlan)return false;
-    return N(storage,key,value);
+    if(i.VildaGrowthMode)return false;
+    const marker=y(storage,key,null)?._vildaGrowthPlan;
+    if(!marker)return N(storage,key,value);
+    // The guest's Free draft keeps its marker for the Start editor.
+    return guestFreeDraft(marker)&&N(storage,key,{...value,_vildaGrowthPlan:marker});
   }
   if(!growthMayWrite(value))return false;
   // A freshly opened tool may try to write before reading its own draft.
