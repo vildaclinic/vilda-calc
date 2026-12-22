@@ -3,8 +3,8 @@
 // zajmuje ten pusty wiersz, więc nie dostawał kopii w drugim miejscu; każdy następny („+ Dodaj pomiar”) dostawał.
 import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalVault, fictionalPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
-import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
-import { measure, quiet } from '../support/gh-punkty-karta-r3.mjs';
+import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { HEADER, encounter, measure, quiet } from '../support/gh-punkty-karta-r3.mjs';
 import { CHWILA, analiza, edytujWizyte, oknoPomiarow, pomiaryW, zakoncz, zapisW, zastosuj } from '../support/gabinet-poprawka-historii.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, chwila: CHWILA });
@@ -41,6 +41,15 @@ async function wizytaBezPomiarow(page, luka = null) {
   }
   await edytujWizyte(frame, id, visitId);
   return { frame, id, visitId };
+}
+// F5 w otwartej wizycie i powrót do niej.
+async function odswiez(page, frame, id) {
+  await page.reload({ waitUntil: 'load' });
+  await readyForPatient(frame);
+  const wroc = frame.getByRole('button', { name: 'Wróć do wizyty', exact: true });
+  await expect(wroc.or(frame.locator(HEADER))).toBeVisible();
+  if (await wroc.isVisible()) await wroc.click();
+  await quiet(frame, id);
 }
 const historie = (frame, id) => frame.evaluate(async pid => {
   const [{ payload }] = await window.VildaVault.getPatientVisits(pid);
@@ -83,12 +92,7 @@ test('pierwszy pomiar z okna Gabinetu trafia też do „Spożycia”, tak jak na
 
 test('po F5 pierwszy pomiar wpisany w „Szacowanym spożyciu energii” trafia też do „Wzrastania”, a poprawka obejmuje oba', async ({ page }) => {
   const { frame, id, visitId } = await wizytaBezPomiarow(page);
-  await page.reload({ waitUntil: 'load' });
-  await readyForPatient(frame);
-  const wroc = frame.getByRole('button', { name: 'Wróć do wizyty', exact: true });
-  await expect(wroc.or(frame.locator('#vhomeGabinetHeader'))).toBeVisible();
-  if (await wroc.isVisible()) await wroc.click();
-  await quiet(frame, id);
+  await odswiez(page, frame, id);
   let okno = await spozycie(frame);
   await expect(okno.wiersze).toHaveCount(1);
   for (const [i, wartosc] of ['10', '0', '141', '33'].entries()) await okno.wiersze.locator('input').nth(i).fill(wartosc);
@@ -115,4 +119,31 @@ test('uzupełnienie luki: pomiar zapisany tylko we „Wzrastaniu”, wpisany w �
   await expect.poll(() => pomiaryW(frame, 120)).toMatchObject({ wzrastanie: pomiar, spozycie: pomiar, kalkulator: pomiar });
   await zakoncz(frame, id);
   expect(await zapisW(frame, id, visitId, 120)).toMatchObject({ wzrastanie: pomiar, spozycie: pomiar });
+});
+
+// Pacjent, którego jedyna wizyta jest w koszu: nowa wizyta nie ma wizyty źródłowej. Zmiana masy ciała czyściła wtedy
+// „Spożycie”, więc pomiar był tylko we „Wzrastaniu”, a po F5 para bez drugiej połowy blokowała „Zakończ wizytę”.
+test('jedyna wizyta w koszu: po F5 pierwszy pomiar zostaje w obu miejscach mimo zmiany masy ciała, a nowa wizyta się zapisuje', async ({ page }) => {
+  const { frame, id } = await wizytaBezPomiarow(page);
+  const header = frame.locator(HEADER);
+  await header.getByRole('button', { name: 'Opcje', exact: true }).click();
+  await header.getByText('Przenieś wizytę do kosza', { exact: true }).click();
+  await frame.getByRole('dialog', { name: 'Przenieść wizytę do kosza?' }).getByRole('button', { name: 'Przenieś do kosza', exact: true }).click();
+  await expect.poll(() => frame.evaluate(async pid => (await window.VildaVault.getPatientVisits(pid)).length, id)).toBe(0);
+  await openVisitAnalysis(frame, 'new');
+  await measure(frame, '160.4', '47.6');
+  await quiet(frame, id);
+  const { mode, visitId, sourceSnapshotId } = await encounter(frame, id);
+  expect({ mode, sourceSnapshotId }).toEqual({ mode: 'new', sourceSnapshotId: null });
+  await odswiez(page, frame, id);
+  const dialog = await oknoPomiarow(frame);
+  await dodaj(dialog, ['10', '0', '141', '33']);
+  await zastosuj(frame, dialog);
+  const pomiar = [{ h: 141, w: 33, uid: UID, gh: '' }];
+  await expect.poll(() => pomiaryW(frame, 120)).toMatchObject({ wzrastanie: pomiar, spozycie: pomiar, kalkulator: pomiar });
+  await measure(frame, '160.4', '48');
+  await quiet(frame, id);
+  await expect.poll(() => pomiaryW(frame, 120)).toMatchObject({ wzrastanie: pomiar, spozycie: pomiar, kalkulator: pomiar });
+  await zakoncz(frame, id);
+  expect(await zapisW(frame, id, visitId, 120)).toEqual({ wzrastanie: pomiar, spozycie: pomiar });
 });

@@ -51,8 +51,7 @@ function harness({ pro = false } = {}) {
     'vildaAdoptGrowthHistoryAcceptedLoadScope',
     'vildaCopyVerifiedSaveReceipt', 'vildaAdoptGrowthHistorySaveScope', 'vildaHandleGrowthHistorySaved',
     '_intkRows', '_intakeRowHasAnyData', '_advRowHasAnyData', '_rowHasAnyData', '_ensureAtLeastOneIntakeHistoryRow',
-    'vildaGrowthRowMeasurement', 'vildaCompleteMeasurement', 'vildaNearMeasurement',
-    'vildaEmptyGrowthHistoryRow', 'vildaNoteEmptyGrowthHistoryRows', 'vildaPairFirstGrowthHistoryEntry', '_pairAdvancedAndIntakeRowsByOrder']) {
+    'vildaGrowthRowMeasurement', 'vildaEmptyGrowthHistoryRow', 'vildaNoteEmptyGrowthHistoryRows', 'vildaPairFirstGrowthHistoryEntry', '_pairAdvancedAndIntakeRowsByOrder']) {
     vm.runInContext(funkcjaZ(appSrc, name), context, { filename: `app.js:${name}` });
   }
   // A PRO document has no loader for Free. Even a late script execution
@@ -600,7 +599,8 @@ describe('the first entry in a row that a reopened visit shows empty', () => {
     expect(untouched.dataset.measurementUid).toBeUndefined();
   });
 
-  // The doctor fills a gap: an earlier version kept the first measurement in one table only.
+  // The doctor fills a gap: an earlier version kept the first measurement in one table only. A second row at one age
+  // would leave the growth velocity without an answer, also when the saved row has no mass or a slightly different one.
   it.each([
     ['advanced', undefined, undefined, 1], ['intake', undefined, undefined, 1],
     ['advanced', '2022-07-05', undefined, 1], ['intake', undefined, '2022-07-05', 1], ['advanced', '2022-07-05', '2022-07-05', 1],
@@ -609,7 +609,7 @@ describe('the first entry in a row that a reopened visit shows empty', () => {
     const test = visit({ [other(source)]: [older] }), [saved] = test.rows[other(source)], [row] = test.rows[source];
     if (there) saved.dataset.measurementDate = there;
     if (here) row.dataset.measurementDate = here;
-    test.enter(source, ['9', '0', '135', '29.85'], row);
+    test.enter(source, ['9', '0', '135', '30.5'], row);
     expect(test.table(other(source))).toHaveLength(count);
     expect(saved.inputs[3].value).toBe('29.9'); expect(saved.dataset.measurementUid).toBeUndefined();
     if (count === 1) {
@@ -618,24 +618,49 @@ describe('the first entry in a row that a reopened visit shows empty', () => {
     }
   });
 
-  it('typed on the page waits for the final value of a complete entry', () => {
+  it.each(['advanced', 'intake'])('entered in %s leaves a saved row with height only as it is', source => {
+    const heightOnly = ['9', '0', '135', ''], test = visit({ [other(source)]: [heightOnly] });
+    test.enter(source, older);
+    expect(test.table(other(source))).toEqual([heightOnly]); expect(test.table(source)).toEqual([older]);
+  });
+
+  it('typed on the page waits for the final value and reaches the other table with the height or the mass', () => {
     const test = visit(), [row] = test.rows.advanced; row.dataset.measurementUid = uid;
     const type = (index, value) => {
       row.inputs[index].value = value; test.send('advanced', row, { isTrusted: true });
       expect(test.table('intake'), `still typing ${value}`).toEqual([blank]);
       test.send('advanced', row, { type: 'change', isTrusted: true });
     };
-    type(0, '10'); type(1, '0'); type(2, '141'); expect(test.table('intake'), 'no mass yet').toEqual([blank]);
-    type(3, '33'); expect(test.table('intake')).toEqual([first]);
+    type(0, '10'); type(1, '0'); expect(test.table('intake'), 'only the age').toEqual([blank]);
+    type(2, '141'); expect(test.table('intake')).toEqual([['10', '0', '141', '']]);
     row.inputs[3].value = '3'; test.send('advanced', row, { isTrusted: true });
     expect(test.table('intake'), 'joined rows follow at once').toEqual([['10', '0', '141', '3']]);
   });
 
-  it('an unfinished entry of the other table is not overwritten', () => {
-    const test = visit(), unfinished = ['8', '0', '128', ''];
-    test.enter('intake', unfinished); expect(test.table('advanced'), 'not complete yet').toEqual([blank]);
+  it('a measurement without mass is one measurement in both tables, completed later from either side', () => {
+    const test = visit(), row = test.enter('intake', ['10', '0', '141', '']), [copy] = test.rows.advanced;
+    expect(test.table('advanced')).toEqual([['10', '0', '141', '']]);
+    copy.inputs[3].value = '33'; test.send('advanced', copy);
+    expect(row.inputs[3].value).toBe('33');
+    for (const side of ['advanced', 'intake']) expect(test.table(side)).toEqual([first]);
+  });
+
+  it('an entry of the other table that has only the age is not overwritten', () => {
+    const test = visit(), unfinished = ['8', '0', '', ''];
+    test.enter('intake', unfinished); expect(test.table('advanced'), 'no measurement yet').toEqual([blank]);
     test.enter('advanced', first);
     expect(test.table('intake')).toEqual([unfinished, first]);
+  });
+
+  it('takes the age that a joined row has just left in the same Apply', () => {
+    const test = visit({ advanced: [blank, first], intake: [blank, first] }), moved = ['11', '0', '147', '37'];
+    test.rows.advanced[1].dataset.measurementUid = test.rows.intake[1].dataset.measurementUid = 'fictional-moved';
+    test.commit(test.begin()); expect(test.win.vildaCurrentGrowthHistoryRestore().createdPairs).toHaveLength(1);
+    // The form in Gabinet writes the values of all rows and then sends the events, the empty row first.
+    const [row, joined] = test.rows.advanced;
+    moved.forEach((value, i) => { joined.inputs[i].value = value; });
+    test.enter('advanced', first, row); test.send('advanced', joined);
+    for (const side of ['advanced', 'intake']) expect(test.table(side)).toEqual([first, moved]);
   });
 
   it('two rows added with a button keep their own copies when the empty rows are checked again', () => {
@@ -653,12 +678,15 @@ describe('the first entry in a row that a reopened visit shows empty', () => {
     expect(test.rows.advanced[0].dataset.measurementUid).toBeUndefined();
   });
 
-  it('does not take a cleared saved measurement, a GH point or an event elsewhere for a first entry', () => {
-    const saved = visit({ advanced: [older], intake: [older] }), [row] = saved.rows.advanced;
-    row.inputs.forEach(input => { input.value = ''; });
-    saved.enter('advanced', first, row);
-    expect(saved.table('intake')).toEqual([older]);
+  it.each(['advanced', 'intake'])('does not take a cleared saved measurement of %s for a first entry, also when the rows are checked in between', source => {
+    const saved = visit({ advanced: [older], intake: [older] }), [row] = saved.rows[source];
+    row.inputs.forEach(input => { input.value = ''; }); saved.send(source, row);
+    saved.win._pairAdvancedAndIntakeRowsByOrder();
+    saved.enter(source, first, row);
+    expect(saved.table(other(source))).toEqual([older]);
+  });
 
+  it('does not take a row with a saved identifier, a GH point or an event elsewhere for a first entry', () => {
     const named = visit({ metadata: { measurementUid: 'fictional-saved' } });
     named.enter('advanced', first); expect(named.table('intake')).toEqual([blank]);
     const gh = visit({ intake: [older] }); gh.rows.advanced[0].dataset.ghId = 'fictional-gh';

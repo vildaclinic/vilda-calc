@@ -197,7 +197,7 @@ function vildaBeginGrowthHistoryRestore(presence){
   const owner=vildaReadGrowthHistoryOwner();
   if(!owner)return null;
   const token=Object.freeze({});
-  vildaGrowthHistoryRestoreState={token:token,owner:owner,presence:{advanced:presence.advanced===true,intake:presence.intake===true},loading:true,createdPairs:[],empty:new WeakSet()};
+  vildaGrowthHistoryRestoreState={token:token,owner:owner,presence:{advanced:presence.advanced===true,intake:presence.intake===true},loading:true,createdPairs:[],first:new WeakMap()};
   return token;
 }
 // A persisted UID can identify a pair only inside this accepted restore.
@@ -251,9 +251,6 @@ function vildaGrowthRowMeasurement(row){
   return [years===""&&months===""?null:12*years+Number(months),
     Number(value(".adv-height",".intake-ht")),Number(value(".adv-weight",".intake-wt"))];
 }
-function vildaCompleteMeasurement([age,height,weight]){return age!==null&&height>0&&weight>0}
-// The GH list uses the same tolerance for one measurement at one age.
-function vildaNearMeasurement(a,b){return a[0]===b[0]&&[1,2].every(i=>Math.abs(a[i]-b[i])<=.05+1e-9)}
 // K13 (owner decision 2026-12-22): the only exception to EDM item 38. A saved
 // visit can hold an intake copy without an observation ID. Correcting or removing
 // its row in the Gabinet growth window joins them, once the doctor has read the
@@ -265,8 +262,10 @@ function vildaPlanGrowthHistoryCopies(changes){
   if(state?.loading||!window.VildaGrowthMode?.pro())return changes.map(()=>none);
   const twoHistories=!!state&&state.presence.advanced&&state.presence.intake;
   const ofAdvanced=vildaGrowthRowMeasurement,ofIntake=vildaGrowthRowMeasurement;
-  const complete=vildaCompleteMeasurement,near=vildaNearMeasurement;
+  const complete=value=>value[0]!==null&&value[1]>0&&value[2]>0;
   const same=(a,b)=>[0,1,2].every(i=>a[i]===b[i]);
+  // The GH list uses the same tolerance for one measurement at one age.
+  const near=(a,b)=>a[0]===b[0]&&[1,2].every(i=>Math.abs(a[i]-b[i])<=.05+1e-9);
   const contradicts=(row,data)=>["measurementUid","measurementDate","visitId","snapshotId"]
     .some(key=>row.dataset[key]&&row.dataset[key]!==data[key]&&(data[key]||key.startsWith("measurement")));
   const growth=_advRows(),history=_getIntakeHistoryRows().filter(row=>complete(ofIntake(row)));
@@ -402,6 +401,7 @@ function vildaCommitGrowthHistoryRestore(token){
   if(!state.loading)return true;
   vildaBindRestoredMeasurementPairs(state);
   state.loading=false;
+  vildaNoteEmptyGrowthHistoryRows();
   return true;
 }
 function vildaAdoptGrowthHistoryAcceptedLoadScope(token,patientId){
@@ -488,8 +488,9 @@ function vildaCreateOwnedGrowthHistoryPair(source){
   return true;
 }
 // Restored rows are never paired by position, so a row shown empty stands alone.
-// It holds no saved measurement. Its first complete entry is a new measurement and
-// goes to both histories, like a row added with a button.
+// Its first entry is a new measurement and goes to both histories, like a row added
+// with a button. The first look at a row decides: a row that held a saved measurement
+// then takes no first entry, also after the doctor clears it.
 function vildaEmptyGrowthHistoryRow(row){
   return vildaManualGrowthHistoryRow(row)&&!_advRowHasAnyData(row)&&!_intakeRowHasAnyData(row)&&
     !["measurementUid","measurementDate","visitId","snapshotId"].some(key=>row.dataset[key]);
@@ -499,7 +500,7 @@ function vildaNoteEmptyGrowthHistoryRows(){
   if(!state||state.loading)return;
   const paired=new Set(state.createdPairs.flatMap(({advanced,intake})=>[advanced,intake]));
   for(const row of [..._advRows(),..._getIntakeHistoryRows()]){
-    if(!paired.has(row)&&vildaEmptyGrowthHistoryRow(row))state.empty.add(row);
+    if(!state.first.has(row))state.first.set(row,!paired.has(row)&&vildaEmptyGrowthHistoryRow(row));
   }
 }
 // Runs before the table copies the value to the other one.
@@ -509,19 +510,22 @@ function vildaPairFirstGrowthHistoryEntry(event){
   if(event.type==="input"&&event.isTrusted)return;
   const row=event.target?.closest?.("#advMeasurements .measure-row,#intakeMeasurements .measure-row-intake");
   const state=vildaCurrentGrowthHistoryRestore();
-  if(!row||!state||state.loading||_isAdvIntakeSyncSuspended()||!state.empty.has(row)||!vildaManualGrowthHistoryRow(row))return;
-  const value=vildaGrowthRowMeasurement(row),day=row.dataset.measurementDate;
-  if(!vildaCompleteMeasurement(value))return;
-  state.empty.delete(row);
+  if(!row||!state||state.loading||_isAdvIntakeSyncSuspended()||!state.first.get(row)||!vildaManualGrowthHistoryRow(row))return;
+  const [age,height,weight]=vildaGrowthRowMeasurement(row),day=row.dataset.measurementDate;
+  if(age===null||!(height>0||weight>0))return;
+  state.first.set(row,false);
   const source=_advRows().includes(row)?"advanced":"intake",target=source==="advanced"?"intake":"advanced";
   const others=target==="intake"?_getIntakeHistoryRows():_advRows();
-  // The other table can already have this measurement and miss only here. No second row then.
-  if(others.some(item=>vildaNearMeasurement(vildaGrowthRowMeasurement(item),value)&&
+  // A saved measurement at this age can be missing only here. A second row at one age would
+  // leave the growth velocity without an answer. Different days are two measurements. A joined
+  // row counts with the value from this table, because its own correction may come next.
+  const current=item=>state.createdPairs.find(pair=>pair[target]===item)?.[source]||item;
+  if(others.map(current).some(item=>vildaGrowthRowMeasurement(item)[0]===age&&
     (!day||!item.dataset.measurementDate||item.dataset.measurementDate===day)))return;
-  let copy=others.find(item=>state.empty.has(item)&&vildaEmptyGrowthHistoryRow(item));
+  let copy=others.find(item=>state.first.get(item)&&vildaEmptyGrowthHistoryRow(item));
   if(!copy)_runWithAdvIntakeSyncSuspended(()=>{copy=target==="intake"?intakeAddRow():addAdvMeasurementRow({skipInitialRecalc:true})});
   if(!copy)return;
-  state.empty.delete(copy);
+  state.first.set(copy,false);
   const id=_nextAdvIntakeSyncId();
   _setAdvIntakeSyncId(row,id);_setAdvIntakeSyncId(copy,id);
   state.createdPairs.push({id,[source]:row,[target]:copy});
@@ -777,7 +781,9 @@ function wireAutosyncIntakeWithUserData(){
       const visit=window.VildaHomeEncounter?.state(current.patientId);
       const sourceVisit=window.VildaVisitContext?.capture?.(null,{patientId:current.patientId,readOnly:true});
       const sameVisit=!!visit?.visitId&&sourceVisit?.patientId===current.patientId&&sourceVisit.visitId===visit.visitId;
-      const sameCorrection=sameVisit&&visit.mode==="edit"&&visit.snapshotId===visit.sourceSnapshotId;
+      const sameCorrection=sameVisit&&visit.mode==="edit"&&!!visit.sourceSnapshotId&&visit.snapshotId===visit.sourceSnapshotId;
+      // The first visit of a patient has no source visit. Its own ID binds it, too.
+      const newVisit=visit?.mode==="new"&&!!(visit.sourceSnapshotId||sameVisit);
       const dimensions=event?.target?.id==="weight"||event?.target?.id==="height";
       // Entering today's age in a new visit must not detach the intake half
       // of a restored pair. Only a verified visit can keep these PRO rows.
@@ -785,7 +791,7 @@ function wireAutosyncIntakeWithUserData(){
       const paired=restored&&!restored.loading&&restored.createdPairs.some(pair=>
         window.vildaFindCreatedGrowthHistoryPair(pair.id,"intake")===pair.intake&&_intakeRowHasAnyData(pair.intake));
       const keep=dimensions?3:0;
-      if((dimensions||paired)&&(visit?.mode==="new"||sameCorrection)&&visit.sourceSnapshotId&&
+      if((dimensions||paired)&&(newVisit||sameCorrection)&&
         vildaSameIntakeUserResetBasis({...previous,values:previous.values.slice(0,keep)},
           {...current,values:current.values.slice(0,keep)})){
         // The computed projection and visible estimate are now stale.
