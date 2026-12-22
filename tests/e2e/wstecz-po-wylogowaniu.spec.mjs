@@ -76,7 +76,7 @@ async function kontoA(page, opcje) {
 async function drugaKarta(context) {
   const inna = await context.newPage();
   await inna.goto('/index.html');
-  await inna.waitForFunction(async () => (await navigator.locks.query()).held.some(lock => lock.name === 'vilda-writer-lock'));
+  await expect.poll(() => inna.evaluate(async () => (await navigator.locks.query()).held.map(lock => lock.name))).toContain('vilda-writer-lock');
 }
 async function formularzStartu(page) {
   const start = await shellFrame(page);
