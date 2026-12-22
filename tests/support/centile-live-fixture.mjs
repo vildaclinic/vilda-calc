@@ -182,8 +182,8 @@ export async function createFictionalAccount(page, { shell = false, waitForAccou
     });
     // Konto PRO ma plan od pierwszej chwili po rejestracji: unikamy zmiany planu
     // w otwartym dokumencie (inaczej dokument rejestracji na moment otwiera formularz
-    // Free). Skutek takiej zmiany (od #1362 szkic z innego planu blokuje po
-    // przeładowaniu sesję wzrastania PRO) czeka na decyzję właściciela.
+    // Free). Skutku takiej zmiany (od #1362 szkic z innego planu blokuje po
+    // przeładowaniu sesję wzrastania PRO) testy z tym pomocnikiem nie oceniają.
     if (pro) {
       const access = window.useFictionalPlan(window.VildaProAccess);
       access.setPlan('pro', '2099-12-31T23:59:59.000Z');

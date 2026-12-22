@@ -308,11 +308,12 @@ function zainstalujFasade({ pid, otherId, patient, shouldSelect, wTymSamymObiekc
     }
 }
 
-// P-PRO-HISTORY (#1362): dokument wiąże szkic wzrastania z planem i kontem przy
-// pierwszym odczycie. Dokument, który odczytał szkic jako gość, nie przyjmie go
-// już jako konto (VildaPersistence.isGrowthSessionBlocked()). Prawdziwy panel
-// otwarty po zalogowaniu startuje od razu z kontem, więc ramka Klirensu dostaje
-// fasadę konta przy zakończeniu startu logowania, przed odczytem szkicu Startu.
+// Od #1362 dokument wiąże szkic wzrastania z planem i kontem przy pierwszym odczycie.
+// Dokument, który odczytał szkic jako gość, blokuje go po zalogowaniu
+// (VildaPersistence.isGrowthSessionBlocked()); czy tak ma być, czeka na decyzję
+// właściciela. Pomocnik omija tę ścieżkę: prawdziwy panel otwarty po zalogowaniu
+// startuje od razu z kontem, więc ramka Klirensu dostaje fasadę konta przy
+// zakończeniu startu logowania, przed odczytem szkicu Startu.
 // Pod obciążeniem dokument zdąży wcześniej odłożyć pierwsze odtworzenie sesji
 // i zapamiętać obiekt sejfu; wznowienie przerywa je, gdy window.VildaVault jest
 // innym obiektem. Prawdziwy sejf zostaje tym samym obiektem, więc fasada go zajmuje.
@@ -356,8 +357,8 @@ export async function odrzucObliczenieKlirensu(scope) {
 
 // Przed gotową decyzją stanu zapisu vilda_clear_recovery.js przechwytuje „Wyczyść”
 // i otwiera okno ratunkowe „Otworzyć czysty Start?”. Te testy dotyczą obliczeń Klirensu,
-// więc klikają dopiero przy gotowej decyzji dokumentu z przyciskiem. Szybkie „Wyczyść”
-// zaraz po wyborze pacjenta (przed gotową decyzją) czeka na rozstrzygnięcie i tu go
+// więc klikają dopiero przy gotowej decyzji dokumentu z przyciskiem. Szybkiego „Wyczyść”
+// zaraz po wyborze pacjenta (przed gotową decyzją) te testy nie oceniają i tu go
 // omijamy. Limit 10 s: zmierzone okno niegotowości po wyborze pacjenta jest krótkie
 // (ułamek sekundy), więc długie czekanie ma być czerwone, a nie zakryte.
 export async function wyczyscIOdrzucObliczenieKlirensu(scope) {

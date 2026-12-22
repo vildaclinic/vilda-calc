@@ -43,7 +43,7 @@ for (const item of [
 ]) {
   test(`Clear protects live ${item.axis}-only input before autosave/status and honors Cancel then Discard (${item.path}, ${item.width}px)`, async ({ page, context }) => {
     // DocPro wymaga PRO, więc wariant DocPro ma plan PRO od rejestracji: unikamy zmiany planu
-    // w otwartym dokumencie; jej skutek (od #1362 blokada szkicu Free) czeka na decyzję właściciela.
+    // w otwartym dokumencie; jej skutku (od #1362 blokada szkicu Free) ten test nie ocenia.
     const { owner } = await openFictionalClearAccount(page, context, { ...item, pro: item.path === '/docpro.html' });
     await openPuberty(owner, item.sex);
     await owner.evaluate(() => window.__clearDebounceProbe.arm());
@@ -108,8 +108,8 @@ test('Clear does not invent changes for a loaded legacy patient or defaults on S
   // both free calculators first, then the local DocPro close on a saved card.
   for (const path of ['/index.html', '/kalkulator-klirens.html', '/docpro.html']) {
     // Plan PRO obowiązuje od wczytania pacjenta w nowym dokumencie Startu: unikamy zmiany planu
-    // w otwartym dokumencie; jej skutek (od #1362 szkic wczytany w Free nie przechodzi do PRO)
-    // czeka na decyzję właściciela.
+    // w otwartym dokumencie; jej skutku (od #1362 szkic wczytany w Free nie przechodzi do PRO)
+    // ten test nie ocenia.
     if (path === '/docpro.html') await enableFictionalPro();
     if (!page.url().endsWith('/index.html')) { await page.goto('/index.html', { waitUntil: 'load' }); await readyClearPage(page); }
     await readyClearPage(page);

@@ -196,17 +196,20 @@ const startAutosaveSettled = () => {
     && !timers.hasPendingSaveTimer && !timers.hasPendingForceSaveTimer && !timers.hasPendingElementRefreshTimer;
 };
 
-// Formularz Start i znaczniki pacjenta: nazwisko, imię, wzrost, masa, nośnik oceny pokwitania, wczytany pacjent.
+// Formularz Start i znaczniki pacjenta: nazwisko, imię, wzrost, masa, wiek, data urodzenia, płeć,
+// nośnik oceny pokwitania, wczytany pacjent. Płeć pustego formularza to domyślne 'M' (pacjentka ma 'F').
 const startFormPatient = start => start.evaluate(() => ({
-  fields: ['lastName', 'firstName', 'height', 'weight'].map(id => document.getElementById(id)?.value ?? null),
+  fields: ['lastName', 'firstName', 'height', 'weight', 'age', 'ageMonths', 'dobInput'].map(id => document.getElementById(id)?.value ?? null),
+  sex: document.getElementById('sex')?.value ?? null,
   carrier: window.VildaPubertyAssessmentState.capture().present,
   id: window._vildaCurrentPatientId || sessionStorage.getItem('vildaCurrentPatientId'),
 }));
 
 // Szkic formularza w sharedUserData (jeśli jest): pola, które niosą dane fikcyjnej pacjentki. Sprawdzamy
 // po nazwach pól w całym drzewie szkicu (korzeń, _vildaPersist.byId), a nie gołe liczby w surowym JSON, bo te
-// trafiałyby np. w znaczniki czasu. Daty urodzenia i pomiaru łapie też wyrażenie w tabState.
-const sharedDraftPatientFields = start => start.evaluate(({ numbers, dates }) => {
+// trafiałyby np. w znaczniki czasu. Daty urodzenia i pomiaru łapie też wyrażenie w tabState. Płeć 'F'
+// pacjentki odróżnia się od domyślnego 'M' pustego formularza.
+const sharedDraftPatientFields = start => start.evaluate(({ sex, numbers, dates }) => {
   const raw = sessionStorage.getItem('sharedUserData');
   if (raw == null) return [];
   let root;
@@ -218,6 +221,7 @@ const sharedDraftPatientFields = start => start.evaluate(({ numbers, dates }) =>
       const where = path + '.' + key;
       if (Object.hasOwn(numbers, key) && item !== '' && item != null && Number(item) === numbers[key]) found.push(where);
       else if (typeof item === 'string' && dates.some(date => item.includes(date))) found.push(where);
+      else if (key === 'sex' && item === sex) found.push(where);
       else if (key === 'pubertyAssessment' && item && typeof item === 'object'
         && Object.values(item.observations || {}).some(observation => observation != null)) found.push(where);
       walk(item, where);
@@ -225,7 +229,8 @@ const sharedDraftPatientFields = start => start.evaluate(({ numbers, dates }) =>
   };
   walk(root, 'sharedUserData');
   return found;
-}, { numbers: { height: PATIENT.user.height, weight: PATIENT.user.weight, age: PATIENT.user.age, ageMonths: PATIENT.user.ageMonths },
+}, { sex: PATIENT.user.sex,
+  numbers: { height: PATIENT.user.height, weight: PATIENT.user.weight, age: PATIENT.user.age, ageMonths: PATIENT.user.ageMonths },
   dates: [PATIENT.user.dobISO, '10.11.2014', PATIENT.user.measuredAtISO, '10.05.2026'] });
 
 // Po zalogowaniu: pusty formularz, brak oceny pokwitania i wczytanego pacjenta, pamięć karty bez danych pacjentki.
@@ -247,8 +252,8 @@ export async function expectNoPatientAfterSignIn(page, patientId) {
   // Po ustaleniu autozapisu: formularz nadal pusty, w żadnym kluczu danych pacjentki, a poza szkicem
   // formularza żadnego innego klucza stanu roboczego.
   await start.waitForFunction(startAutosaveSettled);
-  expect(await startFormPatient(start)).toEqual({ fields: ['', '', '', ''], carrier: false, id: null });
-  // Zwolniony z wymogu braku klucza szkic formularza sprawdzamy w treści: wzrost, masa, wiek,
+  expect(await startFormPatient(start)).toEqual({ fields: ['', '', '', '', '', '', ''], sex: 'M', carrier: false, id: null });
+  // Zwolniony z wymogu braku klucza szkic formularza sprawdzamy w treści: wzrost, masa, wiek, płeć,
   // data urodzenia, data pomiaru i ocena pokwitania pacjentki nie mogą w nim zostać.
   expect(await sharedDraftPatientFields(start), 'szkic sharedUserData bez danych fikcyjnej pacjentki').toEqual([]);
   const settled = await tabState(page, patientId);

@@ -101,7 +101,8 @@ async function odslonKarteObliczen(page) {
 
 /* Karta zaawansowana jest za trybem profesjonalnym (#resultsModeToggle) — bez niego aplikacja
    chowa ją przy każdym przeliczeniu. Włączamy tryb tak, jak robi to lekarz, i odsłaniamy kartę.
-   Należy do PRO (w Free jej przycisk jest wyłączony); służy tu tylko kontroli pozytywnej podpowiedzi. */
+   Należy do PRO (w Free jej przycisk jest wyłączony). Jej pole nazwy (advName) ma jednak podpowiedź
+   także na koncie Free, więc służy tu kontroli negatywnej i pozytywnej na tym samym polu. */
 async function odslonKarteZaawansowana(page) {
   await page.evaluate(() => {
     const t = document.getElementById('resultsModeToggle');
@@ -128,11 +129,21 @@ test('zablokowane pole tożsamości nie otwiera podpowiedzi pacjenta; wolne pole
   expect(await klikBezPodpowiedzi(page, '#lastName'), 'po zapisie lista nie otwiera się ani na chwilę').toBe(0);
   expect(await klikBezPodpowiedzi(page, '#firstName')).toBe(0);
 
-  // Kopia nazwy w karcie wzrastania: po zapisie wstępnie wypełniona tym samym nazwiskiem —
-  // przed utwardzeniem była wolna i otwierała listę (przegląd 2026-09-15).
+  // Kopia nazwy w karcie wzrastania: po zapisie wstępnie wypełniona tym samym nazwiskiem.
+  // Blokada tożsamości obejmuje ją w Free. Czy to pole w Free ma w ogóle podpowiadać pacjentów,
+  // nie jest ustalone (od #1362 podpowiedź się do niego nie podpina), więc zero otwarć sprawdzamy
+  // tu tylko jako dodatek; treść ma kontrola na advName niżej.
   await odslonKarteObliczen(page);
   expect((await stan(page)).basicGrowthNameRo, 'nazwa w karcie wzrastania też z kartoteki').toBe(true);
   expect(await klikBezPodpowiedzi(page, '#basicGrowthName')).toBe(0);
+
+  // Kopia nazwy w karcie zaawansowanej: po zapisie wstępnie wypełniona tym samym nazwiskiem —
+  // przed utwardzeniem była wolna i otwierała listę (przegląd 2026-09-15). W Free nie jest tylko
+  // do odczytu, ale ma podpowiedź; zablokowana para Nazwisko/Imię musi ją wyciszyć. Po wyczyszczeniu
+  // to samo pole podpowiada (kontrola pozytywna niżej), więc zero otwarć odróżnia blokadę od braku
+  // podpowiedzi.
+  await odslonKarteZaawansowana(page);
+  expect(await klikBezPodpowiedzi(page, '#advName'), 'kopia nazwy w karcie zaawansowanej nie otwiera listy').toBe(0);
 
   // Kontrola pozytywna: po wyczyszczeniu pola są wolne i podpowiedź działa — także w karcie.
   await page.evaluate(() => window.clearAllData());
@@ -147,19 +158,6 @@ test('zablokowane pole tożsamości nie otwiera podpowiedzi pacjenta; wolne pole
   await page.locator('#advName').click();
   await page.keyboard.type('Fik');
   await expect(lista(page), 'wolne pole nazwy w karcie podpowiada zapisaną pacjentkę').toBeVisible({ timeout: 5000 });
-  await page.keyboard.press('Escape');
-  await expect(lista(page)).toBeHidden();
-
-  // To samo pole, które wyżej było zablokowane: na koncie Free kopią nazwy jest #basicGrowthName
-  // w karcie „Obliczenia wzrostowe”. Wolne ma podpowiadać zapisaną pacjentkę; bez tej kontroli
-  // zero otwarć przy zablokowanym polu nie odróżnia blokady od braku podpowiedzi w tym polu.
-  // Nazwa może być już zsynchronizowana z kartą zaawansowaną, więc wpisujemy ją od nowa (fill).
-  await odslonKarteObliczen(page);
-  expect((await stan(page)).basicGrowthNameRo, 'po wyczyszczeniu nazwa w karcie wzrastania jest wolna').toBe(false);
-  await page.locator('#basicGrowthName').click();
-  await page.locator('#basicGrowthName').fill('Fik');
-  await expect(lista(page), 'wolne pole nazwy w karcie „Obliczenia wzrostowe” podpowiada zapisaną pacjentkę').toBeVisible({ timeout: 5000 });
-  await expect(lista(page).locator('.vilda-ac-row').first()).toContainText('Fikcyjna Ewa');
   await page.keyboard.press('Escape');
   await expect(lista(page)).toBeHidden();
 

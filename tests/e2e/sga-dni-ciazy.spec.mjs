@@ -31,8 +31,8 @@ async function otworzDocproZKontem(page) {
       const writeText = (t) => { window.__schowek = t; return Promise.resolve(); };
       Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     } catch { /* brak schowka — pomiń */ }
-    // Unikamy zmiany planu w otwartym dokumencie; jej skutek (od #1362 blokada sesji wzrastania,
-    // a wtedy applyLoadedData odrzuca rekord) czeka na decyzję właściciela. Fikcyjny plan PRO ma więc
+    // Unikamy zmiany planu w otwartym dokumencie; jej skutku (od #1362 blokada sesji wzrastania,
+    // a wtedy applyLoadedData odrzuca rekord) ten test nie ocenia. Fikcyjny plan PRO ma więc
     // każdy dokument konta od startu, zamiast podmiany hasAccess po kilku sekundach w Free
     // (wzorzec wejdzZPro w otylosc-monitor-siatka.mjs).
     const activate = () => {

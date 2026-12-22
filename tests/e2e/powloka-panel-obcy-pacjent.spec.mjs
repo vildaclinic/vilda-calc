@@ -432,7 +432,7 @@ test.describe('panel powłoki z innym pacjentem', () => {
       page.on('dialog', (d) => { natywne.push(d.message()); d.dismiss().catch(() => {}); });
       const start = await powlokaZKontem(page);
       // Gabinet wymaga PRO. Unikamy zmiany planu w otwartym dokumencie (dawna podmiana bramki PRO po wczytaniu X
-      // w Free); jej skutek („growth-plan-changed” od #1362) czeka na decyzję właściciela. Plan PRO obowiązuje więc
+      // w Free); jej skutku („growth-plan-changed” od #1362) ten test nie ocenia. Plan PRO obowiązuje więc
       // od początku, jak w teście „kierunek odwrotny”, a X lekarz otwiera z Bazy pacjentów.
       await renewFictionalPlan(page);
       await useSavedFixturePlan(start);
