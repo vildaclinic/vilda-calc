@@ -555,12 +555,12 @@ describe('K13: correction of a row with an unmarked intake copy', () => {
 // measurement typed there used to stay in one table only; a row added with a button reached both.
 describe('the first entry in a row that a reopened visit shows empty', () => {
   const blank = ['', '', '', ''], first = ['10', '0', '141', '33'], older = ['9', '0', '135', '29.9'], uid = 'fictional-first';
-  function visit({ pro = true, advanced = [blank], intake = [blank], metadata = {} } = {}) {
+  function visit({ pro = true, advanced = [blank], intake = [blank], metadata = {}, presence } = {}) {
     const test = harness({ pro });
     test.rows.advanced.length = 0; test.rows.intake.length = 0;
     test.win.addAdvMeasurementRow = () => test.add('advanced', blank);
     advanced.forEach(values => test.add('advanced', values, { ...metadata })); intake.forEach(values => test.add('intake', values));
-    test.commit(test.begin()); test.win._pairAdvancedAndIntakeRowsByOrder();
+    test.commit(test.begin(presence)); test.win._pairAdvancedAndIntakeRowsByOrder();
     // The browser order: the first entry looks for its row in the other table, then this table copies the value.
     function send(source, row, event = {}) {
       test.win.vildaPairFirstGrowthHistoryEntry({ type: 'input', isTrusted: false, target: { closest: () => row }, ...event });
@@ -697,6 +697,21 @@ describe('the first entry in a row that a reopened visit shows empty', () => {
     passive.win.vildaPairFirstGrowthHistoryEntry({ type: 'change', isTrusted: true, target: { closest: () => null } });
     passive.win.vildaPairFirstGrowthHistoryEntry({ type: 'change', isTrusted: true, target: null });
     expect(passive.table('intake')).toEqual([older]);
+  });
+
+  // One saved history or none: the tables are joined by position. A second link changed the order of the rows and
+  // could block the save.
+  it.each([
+    [{ advanced: true, intake: false }], [{ advanced: false, intake: true }], [{ advanced: false, intake: false }],
+  ])('leaves a visit without two saved histories to the pairing by position: %o', presence => {
+    for (const source of ['advanced', 'intake']) {
+      const test = visit({ presence }), [row] = test.rows[source], links = () => [...test.rows.advanced, ...test.rows.intake].map(item => item.dataset.advIntakeSyncId);
+      const before = links();
+      first.forEach((value, i) => { row.inputs[i].value = value; });
+      test.win.vildaPairFirstGrowthHistoryEntry({ type: 'input', isTrusted: false, target: { closest: () => row } });
+      expect(links()).toEqual(before);
+      expect(test.win.vildaCurrentGrowthHistoryRestore().createdPairs).toEqual([]);
+    }
   });
 
   it.each(['suspended', 'another patient'])('leaves the other table alone when the edit does not belong to the open visit: %s', reason => {

@@ -487,8 +487,8 @@ function vildaCreateOwnedGrowthHistoryPair(source){
   try{if(typeof debouncedIntakeCalc==="function")debouncedIntakeCalc()}catch(error){if(typeof vildaLogSwallowedCatch==="function")vildaLogSwallowedCatch("app.js",error,{feature:"growth-history:new-pair-intake-calc"})}
   return true;
 }
-// Restored rows are never paired by position, so a row shown empty stands alone.
-// Its first entry is a new measurement and goes to both histories, like a row added
+// Rows of two saved histories are never paired by position, so a row shown empty stands
+// alone. Its first entry is a new measurement and goes to both histories, like a row added
 // with a button. The first look at a row decides: a row that held a saved measurement
 // then takes no first entry, also after the doctor clears it.
 function vildaEmptyGrowthHistoryRow(row){
@@ -497,7 +497,7 @@ function vildaEmptyGrowthHistoryRow(row){
 }
 function vildaNoteEmptyGrowthHistoryRows(){
   const state=vildaCurrentGrowthHistoryRestore();
-  if(!state||state.loading)return;
+  if(!state||state.loading||!state.presence.advanced||!state.presence.intake)return;
   const paired=new Set(state.createdPairs.flatMap(({advanced,intake})=>[advanced,intake]));
   for(const row of [..._advRows(),..._getIntakeHistoryRows()]){
     if(!state.first.has(row))state.first.set(row,!paired.has(row)&&vildaEmptyGrowthHistoryRow(row));
@@ -509,8 +509,8 @@ function vildaPairFirstGrowthHistoryEntry(event){
   // in Gabinet write all values first and then send these events themselves.
   if(event.type==="input"&&event.isTrusted)return;
   const row=event.target?.closest?.("#advMeasurements .measure-row,#intakeMeasurements .measure-row-intake");
-  const state=vildaCurrentGrowthHistoryRestore();
-  if(!row||!state||state.loading||_isAdvIntakeSyncSuspended()||!state.first.get(row)||!vildaManualGrowthHistoryRow(row))return;
+  const state=row&&vildaCurrentGrowthHistoryRestore();
+  if(!state||state.loading||_isAdvIntakeSyncSuspended()||!state.first.get(row)||!vildaManualGrowthHistoryRow(row))return;
   const [age,height,weight]=vildaGrowthRowMeasurement(row),day=row.dataset.measurementDate;
   if(age===null||!(height>0||weight>0))return;
   state.first.set(row,false);

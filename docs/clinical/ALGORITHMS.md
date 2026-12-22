@@ -57474,7 +57474,8 @@ w jednym widoku. Każdy następny, dodany przyciskiem, trafiał do obu.
 **Zasada.** Pierwszy wpis (wiek oraz wzrost lub masa) w wierszu, który po
 odtworzeniu wizyty był pusty, to nowy pomiar. Trafia do obu widoków, tak jak wiersz
 dodany przyciskiem, i dalej zmienia się oraz znika w obu razem. Działa to w obie
-strony, w PRO i we Free.
+strony, w PRO i we Free, gdy wizyta ma zapisane obie historie. Przy jednej zapisanej
+historii (albo żadnej) aplikacja łączy wiersze po kolejności, jak dotąd.
 - Drugi widok używa swojego pustego wiersza, a gdy go nie ma, dostaje jeden nowy.
 - Gdy drugi widok ma już pomiar w tym wieku (w pełnych miesiącach, bez dwóch różnych
   dni), nie dostaje drugiego wiersza, także gdy zapisany pomiar nie ma masy albo różni
