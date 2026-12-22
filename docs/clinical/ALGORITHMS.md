@@ -22351,7 +22351,7 @@ odświeżony.
 **Klasyfikacja.** Zmiana o znaczeniu klinicznym: w DocPro może się zmienić widoczna ocena „Tempo wzrastania”,
 także u dziecka bez leczenia GH. Wzory, progi, normy, jednostki i dawki bez zmian. Źródło medyczne bez zmian:
 normę według wieku kostnego opisuje GROWTH-TRAJ-BA-WIZYTA (Tanner i Whitehouse 1976, Tanner i Davies 1985).
-Wymaga akceptacji właściciela.
+Do akceptacji właściciela przy PR #1381; decyzję zapisuje opis tego PR.
 
 **Przyczyna.**
 - Punkt GH równy bieżącemu pomiarowi nie dostaje własnego wiersza w ukrytej karcie wzrastania DocPro. Monitor GH
