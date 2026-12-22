@@ -52715,6 +52715,9 @@ Dostęp z planem PRO jest sprawdzany w przeglądarce, tak jak w Karcie i w DocPr
 plan potwierdzony od razu, późno i wcale, odnowienie, wygaśnięcie i utrata, zmiana i zamknięcie karty pacjenta, zmiana konta.
 `tests/unit/gh-wydanie-siatka.test.mjs` — „masa podana po programie i preparacie daje ten sam wynik co masa podana na początku”
 (wszystkie programy i preparaty); wzory pilnuje tam niezmieniony test różnicowy modelu z kalkulatorem DocPro.
+`tests/unit/kalkulator-gh.test.mjs` — blok kalkulatora obok bloku Karty na każdym programie, preparacie i trzech masach: te same
+pola, ostrzeżenia, wydanie leku i tekst zaleceń; reguły zmiany masy i preparatu, granice 2–300 kg; przy otwartej wizycie blok
+nie pyta o dane pacjenta i niczego nie zapisuje.
 `tests/e2e/kalkulator-gh.spec.mjs` — menu, obliczenie przy otwartej karcie bez danych pacjenta, tekst zaleceń, brak zapisu
 w sejfie, Terminarzu i pamięci strony, powrót z innego ekranu, zmiana i zamknięcie karty, „Wyczyść pola” i „Wyczyść” w menu,
 plan PRO, gość, strona otwarta osobno. `tests/e2e/kalkulator-gh-pola.spec.mjs` — sytuacje z tabeli i reguły zmiany masy.
