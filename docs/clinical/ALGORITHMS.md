@@ -15452,10 +15452,19 @@ Otwarte (poza planem): precyzja mediany OLAF BMI do 0,1 kg/m² (audyt, znalezisk
 **Uzupełnienie (22.12.2026): pole nazwy w karcie „Obliczenia wzrostowe” na koncie Free.** Od P-PRO-HISTORY
 karta powstaje dopiero po potwierdzeniu planu konta, a po zmianie konta powstaje od nowa. Podpowiedź pacjentów
 podłączała się tylko raz, przy starcie strony, więc w tym polu nie działała. Teraz podłącza się po każdym
-sygnale `vilda:growth-mode-changed`, a otwarta lista znika razem z kartą. Reguły blokady tożsamości, wczytywanie
-wybranego pacjenta i obliczenia pozostają bez zmian. *Strażnicy:* `tests/unit/tozsamosc-po-wczytaniu.test.mjs`
-(karta dodana po starcie, ponowiony sygnał, nowe pole po zmianie konta) i
-`tests/e2e/compact-start-autocomplete.spec.mjs` („Fikcyjny Antoni” wybrany klawiaturą z pola karty).
+sygnale `vilda:growth-mode-changed`, a otwarta lista znika razem z kartą. Na ten sam sygnał blokada tożsamości
+obejmuje nową kartę, więc u wczytanego pacjenta jej nazwa jest tylko do odczytu.
+
+Wybór z listy nie zmienia już formularza przed wczytaniem. Wcześniej nazwa wybranego pacjenta trafiała do pola
+jeszcze przed pytaniem o niezapisane dane i po „Anuluj” tam zostawała. W karcie „Obliczenia wzrostowe” byłaby
+wtedy na siatce i w zapisanej wizycie, choć Nazwisko i Imię pokazywały właściwą osobę. Teraz nazwę wpisuje
+dopiero przyjęte wczytanie, a po „Anuluj” zostaje nazwa wpisana przez lekarza. Dotyczy to wszystkich pól nazwy.
+Pytanie o niezapisane dane, sposób wczytania i obliczenia pozostają bez zmian.
+
+*Strażnicy:* `tests/unit/tozsamosc-po-wczytaniu.test.mjs` (karta dodana po starcie, ponowiony sygnał, nowe pole po
+zmianie konta, wybór bez zmiany pól) i `tests/e2e/compact-start-autocomplete.spec.mjs` (w polu karty wpisane „Ant”
+i wybrany „Fikcyjny Antoni”: po „Anuluj” zostaje „Ant”, po wczytaniu nazwa jest zablokowana także po zmianie planu
+Free → PRO → Free).
 
 ### P-GH-B64-OKRES
 

@@ -366,17 +366,39 @@ test('konto podstawowe: nazwa w „Obliczeniach wzrostowych” podpowiada pacjen
   await expect(names).toHaveText(['Fikcyjny Beata']);
   await input.press('Escape');
   await expect(suggestions).toBeHidden();
-  await input.fill('');
-  await input.pressSequentially('Ant');
-  await expect(names).toHaveText(['Fikcyjny Antoni']);
-  await input.press('ArrowDown');
-  await input.press('Enter');
-  await expect(suggestions).toBeHidden();
   const guard = page.getByRole('dialog', { name: 'Zapisać wpisane dane przed wczytaniem?' });
+  const identity = () => page.evaluate(() =>
+    ['basicGrowthName', 'name', 'lastName', 'firstName'].map(id => document.getElementById(id).value));
+  async function choose() {
+    await input.fill('');
+    await input.pressSequentially('Ant');
+    await expect(names).toHaveText(['Fikcyjny Antoni']);
+    const typed = await identity();
+    await input.press('ArrowDown');
+    await input.press('Enter');
+    await expect(suggestions).toBeHidden();
+    await expect(guard).toBeVisible();
+    return typed;
+  }
+  // A cancelled choice keeps the typed name. The chart takes its name from this card.
+  const typed = await choose();
+  await guard.getByRole('button', { name: 'Anuluj', exact: true }).click();
+  await expect(guard).toHaveCount(0);
+  expect(await identity()).toEqual(typed);
+  await choose();
   await guard.getByRole('button', { name: 'Odrzuć dane i wczytaj', exact: true }).click();
   await page.locator('#vildaLcmRestore').click();
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.a);
   await expect(page.locator('#firstName')).toHaveValue('Antoni');
+  await expect(input).toHaveValue('Fikcyjny Antoni');
+  await expect(input).not.toBeEditable();
+  // A plan change adds a new card. Its name field stays locked for the loaded patient.
+  await page.evaluate(() => {
+    window.useFictionalPlan(window.VildaProAccess);
+    window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
+  });
+  await expect(input).toHaveCount(0);
+  await page.evaluate(() => { window.VildaProAccess.setPlan('free'); });
   await expect(input).toHaveValue('Fikcyjny Antoni');
   await expect(input).not.toBeEditable();
 });

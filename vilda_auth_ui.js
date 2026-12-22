@@ -8644,7 +8644,14 @@ function wo(patientId, patientLabel, onProceed) {
   if (typeof guard?.run === "function") return guard.run({ reason: "load", onProceed });
   return onProceed();
 }
-function ko(t,a){if(!currentPatientSuggestions(patientSuggestionDirectory)||!Ha.includes(t)||Bz0(a)){Ua();return}var n=t.header&&t.header.name||"";if(a&&n)if(mo[a.id]&&i.document){var r=i.document.getElementById("name");if(r){r.value=n;try{r.dispatchEvent(new i.Event("input",{bubbles:!0}))}catch{}}else a.value=n}else a.value=n;Ua(),ks(t.patientId,n)}function ks(t,a){var n=jt();if(!n||typeof n.getPatient!="function"||!t)return;var patientLoad=patientLoadCapture(t);if(!patientLoadCurrent(patientLoad))return;Promise.resolve(n.getPatient(t)).then(async function(r){
+function ko(t,a){
+  const accepted=currentPatientSuggestions(patientSuggestionDirectory)&&Ha.includes(t)&&!Bz0(a);
+  Ua();
+  // Only an accepted load writes the name. A cancelled one must not leave the
+  // name of another patient in the form, on the chart or in the saved visit.
+  if(accepted)ks(t.patientId,t.header?.name||"");
+}
+function ks(t,a){var n=jt();if(!n||typeof n.getPatient!="function"||!t)return;var patientLoad=patientLoadCapture(t);if(!patientLoadCurrent(patientLoad))return;Promise.resolve(n.getPatient(t)).then(async function(r){
   if(!patientLoadCurrent(patientLoad))return;
   if(patientLoad.token?.prepareMeasurement&&!await patientLoad.token.prepareMeasurement(r))return;
   if(!patientLoadCurrent(patientLoad))return;

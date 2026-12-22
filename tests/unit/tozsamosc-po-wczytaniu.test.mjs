@@ -104,10 +104,11 @@ describe('vilda_pola_tozsamosci.js — reguła blokady', () => {
     expect(obce.pola.sex.disabled).toBe(true);
   });
 
-  it('nasłuchuje zdarzeń wczytania, zapisu, odtworzenia, bazy, wyczyszczenia oraz input/change', () => {
+  it('nasłuchuje zdarzeń wczytania, zapisu, odtworzenia, bazy, wyczyszczenia, planu oraz input/change', () => {
     const { nasluchy } = srodowisko();
     ['vilda:patient-loaded', 'vilda:patient-saved', 'vilda:state-restored', 'vilda:json-imported',
-      'vilda:baseline-refreshed', 'vilda:user-state-cleared', 'input', 'change'].forEach((n) => expect(nasluchy.doc[n], n).toBeTruthy());
+      'vilda:baseline-refreshed', 'vilda:user-state-cleared', 'vilda:growth-mode-changed',
+      'input', 'change'].forEach((n) => expect(nasluchy.doc[n], n).toBeTruthy());
     expect(nasluchy.win['vilda:user-state-cleared']).toBeTruthy();
   });
 
@@ -289,6 +290,26 @@ describe('Podpowiedź pacjenta przy zablokowanym polu tożsamości (P-TOZSAMOSC-
     expect(src).toContain('function bs(t){if(t&&Bz0(t.target)){Ua();return}');
   });
 
+  it('wybór z listy zostawia w formularzu wpisaną nazwę: nazwę pacjenta wpisuje dopiero przyjęte wczytanie', () => {
+    const row = { patientId: 'p-1', header: { name: 'Fikcyjny Antoni' } }, loads = [];
+    let current = true;
+    const fields = Object.fromEntries(['basicGrowthName', 'advName', 'firstName', 'name'].map(id =>
+      [id, Object.assign(new EventTarget(), { id, value: 'Ant' })]));
+    const choose = new Function('i', 'mo', 'Ha', 'Ua', 'ks', 'Bz0', 'currentPatientSuggestions',
+      `var patientSuggestionDirectory = {}; ${wytnij('ko')} return ko;`)(
+      { document: { getElementById: id => fields[id] }, Event }, { firstName: 1 }, [row], () => {},
+      (...load) => loads.push(load), field => !!field.readOnly, () => current,
+    );
+    for (const id of ['basicGrowthName', 'advName', 'firstName']) choose(row, fields[id]);
+    expect(Object.values(fields).map(field => field.value)).toEqual(['Ant', 'Ant', 'Ant', 'Ant']);
+    expect(loads.splice(0)).toEqual(Array(3).fill(['p-1', 'Fikcyjny Antoni']));
+    choose({ ...row }, fields.advName);
+    choose(row, { ...fields.advName, readOnly: true });
+    current = false;
+    choose(row, fields.advName);
+    expect(loads, 'nieaktualna lista i zablokowane pole nie wczytują').toEqual([]);
+  });
+
   it('pole nazwy w „Obliczeniach wzrostowych” dostaje podpowiedź, gdy karta Free pojawia się po potwierdzeniu planu', () => {
     const document = new EventTarget(), win = new EventTarget(), fields = {}, shown = [];
     let free = false, closed = 0;
@@ -317,6 +338,9 @@ describe('Podpowiedź pacjenta przy zablokowanym polu tożsamości (P-TOZSAMOSC-
     free = true;
     planChanged(); planChanged();
     expect(typeIn(card), 'jedna podpowiedź mimo powtórzonego sygnału').toEqual([card]);
+    card.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' }));
+    expect(closed, 'jeden klawisz to jedno działanie').toBe(1);
+    closed = 0;
     expect(typeIn(first)).toEqual([first]);
     // Another account gets a new card, so its name field is a new element.
     const next = add('basicGrowthName');

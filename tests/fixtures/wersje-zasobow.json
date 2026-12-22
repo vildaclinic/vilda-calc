@@ -1173,7 +1173,7 @@
  },
  "vilda_auth_ui.js": {
   "v": 626,
-  "sha256": "3d2347c0bde9654439d1413f00fe61ef6d1c7a58b81b41235ea280f348466ebf"
+  "sha256": "2e4c8c1cb418b8843849c44adc953c9f2a2b28476306aefc60f8e84ce702fa54"
  },
  "vilda_b64_checklist.js": {
   "v": 3,
@@ -2084,8 +2084,8 @@
   "sha256": "5825217d29635afd966269f161feb53469f2617d9ced6f45746fee682c461744"
  },
  "vilda_pola_tozsamosci.js": {
-  "v": 5,
-  "sha256": "298dab775933b4062de399d898ba923fef21c1af173503d4235a7798be14d47f"
+  "v": 6,
+  "sha256": "7423b6e9e9b398cde59f1044f723bb12dd61c2fcefc363229df6617b3918cde8"
  },
  "vilda_postepy_doroslego.js": {
   "v": 8,
