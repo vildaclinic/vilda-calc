@@ -51,9 +51,13 @@ async function ekran(page, klucz) {
 const zapisane = (start, ids) => start.evaluate(async lista => {
   const V = window.VildaVault, pacjenci = [];
   for (const id of lista) pacjenci.push([await V.getPatient(id), await V.getPatientVisits(id), await V.listPatientNotesForPatient(id)]);
-  // Start sam odświeża znacznik czasu swojej sesji, dlatego porównanie go pomija.
-  const { timestampISO, ...sesja } = window.VildaPersistence.readMainSession();
-  void timestampISO;
+  // Po powrocie na swój ekran Start zapisuje sesję od nowa, także gdy kalkulatora nikt nie otwierał: nowy czas, nowy losowy
+  // numer kopii szkicu i „restored” zamiast „loaded” przy pustej ocenie pokwitania w kluczu obliczeń. Reszta ma być ta sama.
+  const sesja = structuredClone(window.VildaPersistence.readMainSession()), wzrastanie = sesja.advanced.data;
+  delete sesja.timestampISO;
+  delete sesja._vildaVisitDraft.copy;
+  wzrastanie.calculationFingerprint = wzrastanie.calculationFingerprint
+    .replace(/("assessmentContext":\{"status":"absent","assessment":null,"legacy":null,"mode":)"(?:loaded|restored)"/, '$1"…"');
   return { pacjenci, sesja, klucze: Object.keys(localStorage).sort() };
 }, Object.values(ids));
 
