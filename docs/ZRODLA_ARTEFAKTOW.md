@@ -6592,3 +6592,33 @@ w `On`, sterowanie banerem i kontrola przeładowania), `inline_ustawienia_07.js`
 (`checkUpdateWindows`, kontrola ważności odpowiedzi). Protokół i ograniczenia
 opisano w `docs/ARCHITECTURE.md`. Próby z rzeczywistym workerem są m.in. w
 `tests/e2e/pwa-update-login.spec.mjs` i `tests/e2e/baner-aktualizacji-bramka.spec.mjs`.
+
+### Łatka P-SPOZYCIE-MIESIAC (2026-12-22)
+
+Pięć plików, po części zminifikowanych, zmieniono bezpośrednio, bez generatora. Opis reguły i przykłady:
+`docs/clinical/ALGORITHMS.md`, sekcja P-SPOZYCIE-MIESIAC. Fragmenty z kolumny „Przed” pochodzą z wydania
+`efc9143b` i występują tam raz, a fragment reguły 12 miesięcy dwa razy (`has12mLossOrangeRisk`, `check12mLossOrange`).
+
+W `vilda_estimated_intake.js` przed `function A(t)` stoi czytelna funkcja `rowsForCalculation(rows,visit)`
+z komentarzem, dopisana do publicznego obiektu modułu. W `app.js` funkcja `intakeRowsForCalculation` tylko ją
+wywołuje, a gdy modułu brak, oddaje wiersze bez zmian.
+
+| Plik | Przed | Po |
+|---|---|---|
+| `vilda_estimated_intake.js` | `b=U(h.buildIntakeIntervals(l,{` | `x=rowsForCalculation(l,y)`, okresy z `x` |
+| `vilda_estimated_intake.js` | `v=l[l.length-1],d=` | `v=x[x.length-1],d=` |
+| `vilda_estimated_intake_input_model.js` | `l.length&&(g=l[l.length-1],` | `g`: ostatni wiersz po regule |
+| `vilda_anorexia_risk.js` | `W(e.history\|\|null)` | `W(hist\|\|null)`, `hist` po regule |
+| `vilda_anorexia_risk.js` | `S(e.history\|\|null)` | `S(hist\|\|null)` |
+| `vilda_diet_plan_ui.js` | `energyTempoUbytkuZHistorii(o):null` | `o` po regule |
+| `app.js` (`hasPotentialIntakeAlerts`) | `l=a[a.length-1]` | `l=w[w.length-1]`, `w` po regule |
+| `app.js` (`hasPotentialIntakeAlerts`) | `buildIntakeIntervals(a,{` | `buildIntakeIntervals(w,{` |
+| `app.js` (zapasowy model wejścia) | `return a.length&&(r=a[a.length-1],` | `r`: ostatni wiersz po regule |
+| `app.js` (reguła 12 miesięcy) | `l.map(t).filter(Boolean)` | `intakeRowsForCalculation(l).map(t)…` |
+
+Bez zmian: `readIntakeRows`, `buildIntakeIntervals`, `commitPlan.rows`, format zapisu i kolejność skryptów na stronach.
+W ocenie ryzyka warunek „co najmniej dwa pomiary” dla „% mediany BMI” nadal liczy pełną historię.
+
+Testy: `tests/unit/spozycie-dwa-pomiary-w-miesiacu.test.mjs` (obliczenie karty wycięte z `app.js` przez
+`tests/support/karta-spozycia.mjs`), `tests/unit/save-status-navigation.test.mjs`
+i `tests/e2e/gabinet-dwie-wizyty-w-miesiacu.spec.mjs`.
