@@ -150,6 +150,16 @@ describe('usunięcie i poprawka widocznej kopii', () => {
     const v = vault(h); expect(await v.save()).toMatchObject({ saved: true });
     expect(v.saved.advanced.data.measurements[0]).toMatchObject({ height: 124, weight: 25, dateISO: '2015-06-18' });
   });
+  it('pomiar bez wspólnego identyfikatora: poprawka i usunięcie w „Spożyciu” nie zmieniają zachowanego wiersza, zapis przechodzi', async () => {
+    const h = env(), rec = withCopies(h);
+    for (const list of [rec.advanced.data.measurements, rec.intake.history]) for (const r of list) delete r.uid;
+    open(h, rec);
+    for (const list of [h.win.intakeHistory, h.intakeDom]) { list[2].height = 142; list.shift(); }
+    expect(adv(h)).toEqual({ measurements: rec.advanced.data.measurements });
+    const v = vault(h); expect(await v.save()).toMatchObject({ saved: true });
+    expect(v.saved.advanced.data.measurements.map(r => [r.ageMonths, r.height])).toEqual([[84, 123.6], [108, 135], [120, 141], [144, 153]]);
+    expect(v.saved.intake.history.map(r => [r.ageMonths, r.height])).toEqual([[108, 135], [120, 142], [144, 153]]);
+  });
   it('ten sam identyfikator użyty dwa razy nie wskazuje wiersza', () => {
     const h = env(), rec = withCopies(h); rec.advanced.data.measurements[1].uid = 'm-1'; open(h, rec); edit(h, 'm-1', { height: 1 }); remove(h, 'm-1');
     expect(adv(h).measurements).toEqual(rec.advanced.data.measurements);
@@ -273,6 +283,12 @@ describe('zapis, F5 i Karta', () => {
       expect([h.api.keptGrowthChanged(z({ measurements: HIST.slice(1) }), null), h.api.keptGrowthChanged(z({ measurements: [] }), undefined)]).toEqual([false, false]);
       h.win.lastLoadedData = null; expect([h.api.keptGrowthChanged(z({ measurements: [] }), klucz), h.api.keptGrowthChanged(z({ measurements: HIST.slice(1) }), klucz)]).toEqual([true, true]);
       expect(h.api.keptGrowthKey({ ...rec, user: { ...rec.user, age: 17 } })).toBeNull(); h.mode = 'free'; expect(h.api.keptGrowthKey(rec)).toBeNull();
+    });
+    it('porównanie dwóch zapisów wizyty: u dziecka i dorosłego liczy się każdy wiersz „Wzrastania”', () => {
+      const h = env(), zapis = (age, rows) => { const rec = record(h, { user: { sex: 'F', age, ageMonths: 0, height: 165, weight: 60, measuredAtISO: '2026-12-01' } }); rec.visit.visitId = 'v-fikcyjna'; rec.advanced.data = { measurements: rows }; return rec; };
+      const inne = HIST.map((r, i) => i ? r : { ...r, height: 124 });
+      for (const wiek of [12, 42]) expect([h.api.sameVisitArchiveContent(zapis(wiek, HIST), zapis(wiek, HIST)), h.api.sameVisitArchiveContent(zapis(wiek, HIST), zapis(wiek, inne)),
+        h.api.sameVisitArchiveContent(zapis(wiek, HIST), zapis(wiek, HIST.slice(1)))]).toEqual([true, false, false]);
     });
     it('korekta pomiaru w Karcie zmienia zapis i formularz razem, więc nie jest niezapisaną zmianą', () => {
       const h = env(), rec = withCopies(h); open(h, rec); const klucz = h.api.keptGrowthKey(rec), next = clone(rec); next.advanced.data.measurements[1].height = 136; next.intake.history[1].height = 136;

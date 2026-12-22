@@ -75,7 +75,7 @@ async function finish(frame, id) {
   await settled(frame);
 }
 
-// Tabela „Szacowanego spożycia energii” jest w zwiniętej karcie Analizy; wiersz wybiera wiek w latach.
+// Tabela „Szacowanego spożycia energii” jest w Gabinecie ukryta; wiersz wybiera wiek w latach.
 const intakeRow = (frame, years, action, value) => frame.evaluate(([age, name, number]) => {
   const row = [...document.querySelectorAll('#intakeMeasurements .measure-row-intake')]
     .find(node => node.dataset.locked !== 'true' && node.querySelector('.intake-ageY').value === age);

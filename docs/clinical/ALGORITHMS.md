@@ -57855,7 +57855,9 @@ powiązanie z punktem GH, wiek kostny i komentarz.
   z tabeli „Wzrastanie” razem z niezapisanymi poprawkami. Gdy wiek spada poniżej
   18 lat, zapis łączy zachowane pomiary z wpisanymi w tabeli. Tabela pokazuje je
   po zapisie albo ponownym otwarciu wizyty. Bez wieku zapis jest, jak dotąd,
-  wstrzymany („uzupełnij: wiek”), a pomiary zostają w szkicu.
+  wstrzymany („uzupełnij: wiek”), a pomiary zostają w szkicu. Ograniczenie: gdy
+  lekarz usunie z tabeli wszystkie pomiary bez identyfikatora i przed zapisem
+  zmieni wiek na 18 lat, zapisane pomiary zostają. Można je usunąć w Karcie.
 - Kopia punktu leczenia GH zostaje, dopóki jej punkt się nie zmieni.
 - Odświeżenie strony w trakcie korekty nie usuwa pomiarów ani nie cofa „×”.
   Zablokowanie sejfu, wczytanie innego pacjenta i „Wyczyść” usuwają je z formularza,
@@ -57876,6 +57878,8 @@ w „Szacowanym spożyciu energii”, dlatego obowiązuje wyjątek.
 - Po obniżeniu wieku poniżej 18 lat nowa sprzeczność w formularzu znów wstrzymuje
   zapis.
 - Dawną różnicę usuwa nowa poprawka tego pomiaru w „Spożyciu” po „Edytuj wizytę”.
+  Gdy właściwa jest wartość, która już tam stoi, trzeba najpierw zapisać inną,
+  a potem właściwą.
   Karta odmawia poprawienia i usunięcia pomiaru, którego kopie mają różne wartości
   albo dni.
 
@@ -57901,6 +57905,7 @@ Zapisana wizyta ma pomiary: 7 l. 0 mies., 123,6 cm, 23,9 kg; 9 l. 0 mies., 135 c
 | nowa wizyta, „Zapisz”, potem „Zakończ wizytę” | cztery pomiary po obu zapisach |
 | „×” przy 7 l. 0 mies. w „Spożyciu”, odświeżenie strony, „Zakończ wizytę” | trzy pomiary |
 | „Edytuj wizytę”, 10 l. 0 mies. w „Spożyciu”: 141 → 142 cm | zachowany pomiar ma 142 cm, wiek kostny 9,5 i komentarz |
+| pomiary bez identyfikatora; 10 l. 0 mies. w „Spożyciu”: 141 → 142 cm | „Spożycie” ma 142 cm, zachowany pomiar nadal 141 cm |
 | zapisane 9 l. 0 mies., 135 cm bez masy; „×” przy tym wierszu | „Niezapisane zmiany”, po „Zakończ wizytę” trzy pomiary |
 | wiek 17 l. 11 mies. → 18 l. 0 mies., zapis, potem znów 17 l. 11 mies. i zapis | cztery pomiary po obu zapisach |
 | zapisane 141 cm we „Wzrastaniu” i 142 cm w „Spożyciu”, korekta masy albo nowa wizyta | zapis bez odmowy, obie wartości bez zmian |
