@@ -652,7 +652,7 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
       // Całą grupę uruchamia wyłącznie kod otyłości i docpro.html; wspólne pliki aplikacji (sejf, app.js, vilda_bmi.js…)
       // uruchamiają tylko siatki monitora.
       expect([...SCENARIUSZE_OTYLOSCI.zrodla].sort()).toEqual(['docpro.html', 'obesity_response_criteria.js',
-        'obesity_therapy.js', 'obesity_therapy_monitor.js', 'vilda_cykle_leczenia.js']);
+        'obesity_therapy.js', 'obesity_therapy_monitor.js', 'vilda_cykle_leczenia.js', 'vilda_skok_docpro.js']);
       for (const regula of REGULY) {
         expect(regula.zrodla.filter((plik) => POZA_ZRODLAMI_OTYLOSCI.includes(plik))).toEqual([]);
       }

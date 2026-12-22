@@ -110,7 +110,7 @@ try {
 } catch (e) { /* bez dokumentu (testy) */ }
 /* P-OTYLOSC-SKOK (etap 2 projektu „Leczenie otyłości — wpisy poza wizytą”, decyzje właściciela 2026-11-19):
    skok z Karty pacjenta — „Edytuj w DocPro →”, „Dodaj ponownie w DocPro →”, „Włączenie w DocPro →”. Pacjenta wczytuje
-   gh_therapy_monitor.js (wpis vilda:gh-jump z polem obesity), potem woła tę funkcję. Tu: karta „Leczenie otyłości”
+   vilda_skok_docpro.js (wpis vilda:gh-jump z polem obesity), potem woła tę funkcję. Tu: karta „Leczenie otyłości”
    na zakładce monitora i
    • edytuj — punkt w trybie edycji (jak ołówek ✎), gdy projekcja dziennika tej pacjentki już go ma;
    • ponownie — pola wypełnione z usuniętego wpisu; zapis przyciskiem rodzaju wizyty dodaje nowy wpis do dziennika;

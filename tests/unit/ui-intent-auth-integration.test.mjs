@@ -352,7 +352,7 @@ describe('static and lazy native handoff dependencies', () => {
       expect(helper, name).toBeGreaterThan(paths.indexOf('vilda_vault.js'));
       expect(helper, name).toBeLessThan(paths.indexOf('vilda_auth_ui.js'));
       expect(scripts[helper], name).toMatch(/^vilda_ui_intents\.js\?v=\d+$/);
-      if (name === 'docpro.html') expect(helper).toBeLessThan(paths.indexOf('gh_therapy_monitor.js'));
+      if (name === 'docpro.html') expect(helper).toBeLessThan(paths.indexOf('vilda_skok_docpro.js'));
     }
   });
 
