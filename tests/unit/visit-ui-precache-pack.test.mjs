@@ -65,7 +65,7 @@ describe('independent visit UI resources in one verified transport', () => {
     const w = worker({ scope }); await w.installUI();
     expect(w.api.VISIT_UI_PRECACHE_PACK).toEqual(config);
     expect(urls).toHaveLength(70);
-    expect(urls).toContain('/vilda_clear_recovery.js?v=1');
+    expect(urls).toContain('/vilda_clear_recovery.js?v=2');
     expect(urls).toContain('/inter-font.css?v=1');
     expect(urls).toContain('/vilda_gh_wydanie.js?v=1');
     expect(urls).toContain('/vilda_gh_wydanie_karta.js?v=3');
@@ -83,8 +83,8 @@ describe('independent visit UI resources in one verified transport', () => {
     expect(urls).toContain('/vilda_home_gabinet_start.css?v=21');
     expect(urls).toContain('/vilda_home_gabinet_quick.js?v=1');
     expect(urls).toContain('/vilda_home_gabinet_start.js?v=30');
-    expect(urls).toContain('/vilda_home_encounter.js?v=39');
-    expect(urls).toContain('/vilda_home_gabinet.js?v=60');
+    expect(urls).toContain('/vilda_home_encounter.js?v=40');
+    expect(urls).toContain('/vilda_home_gabinet.js?v=61');
     expect(urls).toContain('/vilda_home_visit_scene.css?v=3');
     expect(urls).toContain('/vilda_home_visit_detail.css?v=2');
     expect(urls).toContain('/vilda_home_visit_projection.js?v=4');
@@ -131,7 +131,7 @@ describe('independent visit UI resources in one verified transport', () => {
     expect(urls).toContain('/vilda_home_tools_anthropometry.js?v=3');
     expect(urls).toContain('/vilda_home_tools_nutrition.js?v=2');
     expect(urls).toContain('/vilda_home_tools_intake.js?v=5');
-    expect(urls).toContain('/vilda_home_workspace.js?v=16');
+    expect(urls).toContain('/vilda_home_workspace.js?v=17');
     expect(urls).toContain('/vilda_home_workspace.css?v=13');
     expect(w.requests).toHaveLength(1);
     expect(w.requests[0].url).toBe('https://vilda.test' + scope + config.url.slice(1));
