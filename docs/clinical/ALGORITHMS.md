@@ -48281,7 +48281,8 @@ po blokadzie, po wyczyszczeniu ani przy wyłączonych wynikach lekarza (także p
 „Podsumowanie wyników” jest wyłączona w Ustawieniach, siatka pustej wizyty zostaje w osobnym podglądzie.
 Bez podanej płci karta z siatką jest ukryta i widać prośbę o wybór płci. **Zmiana kliniczna: NIE.**
 
-Dopóki Podsumowanie nie ma żadnego wyniku, pokazuje jedno zdanie:
+Dopóki Podsumowanie nie ma żadnego wyniku, pokazuje jedno zdanie (brzmienie przyjął właściciel, 2026-12-21
+i 2026-12-22):
 
 | Wpisano | Zdanie |
 | --- | --- |
