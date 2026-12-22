@@ -364,14 +364,17 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     // P-PRZERWANA-PRACA: vilda_przerwana_praca.js jedzie tą samą paczką, bez własnego żądania.
     // P-GH-WYDANIE-KARTA: vilda_gh_wydanie.js i vilda_gh_wydanie_karta.js (kalkulator dawki w Karcie) w tej samej paczce.
     // P-GH-WSKAZNIKI 4c-2: vilda_gh_wskazniki.js (wskaźniki punktów GH w Karcie) w tej samej paczce — bez własnego żądania instalacji.
+    // P-GH-DO-KARTY 5b: vilda_skok_docpro.js (odbiornik skoku z Karty do DocPro) w tej samej paczce — bez własnego żądania instalacji.
     // Recovery keeps a separate URL without adding an installation request.
-    expect(ZASOBY_WIZYT.size).toBe(70);
+    expect(ZASOBY_WIZYT.size).toBe(71);
     expect(ZASOBY_WIZYT.has('/vilda_clear_recovery.js?v=1')).toBe(true);
     expect(wpisy.has('/vilda_clear_recovery.js?v=1')).toBe(true);
     expect(ZASOBY_WIZYT.has('/inter-font.css?v=1')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_gh_wydanie.js?v=1')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_gh_wydanie_karta.js?v=3')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_gh_wskazniki.js?v=3')).toBe(true);
+    expect(ZASOBY_WIZYT.has('/vilda_skok_docpro.js?v=1')).toBe(true);
+    expect(wpisy.has('/vilda_skok_docpro.js?v=1')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_patient_sga_ui.css?v=1')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_przerwana_praca.js?v=1')).toBe(true);
     expect(wpisy.has('/vilda_przerwana_praca.js?v=1')).toBe(true);
