@@ -12124,7 +12124,7 @@ Treść komunikatów i kolejność pozostałych warunków bez zmian.
 | pusty (`null` lub `''`), 0, `'0'` | 0,0 cm ±6,4 | brak wyniku, komunikat o uzupełnieniu danych |
 | liczba ujemna (−5) | −5,8 cm ±6,4 | brak wyniku, komunikat o uzupełnieniu danych |
 | 150 lub `'150'` | 174,8 cm ±6,4 | 174,8 cm ±6,4 |
-| 150, ale wiek kostny pusty | komunikat o zbyt małym opóźnieniu | komunikat o uzupełnieniu danych |
+| 150, ale wiek kostny pusty (silnik wywołany bezpośrednio) | komunikat o zbyt małym opóźnieniu | komunikat o uzupełnieniu danych |
 
 Karta bez żadnej dostępnej metody pokazuje swój zwykły tekst: „Uzupełnij dane (wzrost, masę, wzrost rodziców,
 wiek kostny), aby policzyć prognozę.”, a wspólny wynik jest pusty (`finalHeightPrediction = null`).
