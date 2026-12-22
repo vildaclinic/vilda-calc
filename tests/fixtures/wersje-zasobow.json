@@ -732,8 +732,8 @@
   "sha256": "9169a6a8512b749bd37b6500c24c614b30334930e97cda6ed793c74e3284fe57"
  },
  "custom-fixes.js": {
-  "v": 96,
-  "sha256": "b9de415ee7b1050ee35bac1004e4e257d24a63e5ca232a70904a157770618895"
+  "v": 97,
+  "sha256": "a9411102bdc38bc7b07400740ee5708c76613ace34e531d6e2ca8b88ca1165e6"
  },
  "docpro_state_persist.js": {
   "v": 11,
