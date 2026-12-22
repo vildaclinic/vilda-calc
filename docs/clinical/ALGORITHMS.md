@@ -58238,10 +58238,22 @@ i treść nowego raportu.
 - U dorosłych ta sama reguła zostawia pomiary z dzieciństwa po korekcie wieku lub
   płci w zapisanej wizycie przy BMI poniżej 25 oraz w nowej wizycie osoby bez daty
   urodzenia, która przy ostatnim zapisie miała najwyżej 18 ukończonych lat.
-- Znane ograniczenie. Poprawienie lub usunięcie pomiaru w Karcie pacjenta obejmuje
-  jego kopię w „Szacowanym spożyciu energii” tylko przy wspólnym identyfikatorze.
-  Kopia bez identyfikatora zachowuje dawną wartość, a następna wizyta liczy z niej
-  wynik i ostrzeżenie. Tak samo jest u pacjentów z datą urodzenia i bez niej.
+- Pomiar poprawiony albo usunięty w Karcie pacjenta zmienia się też w spożyciu, gdy
+  kopia jest pewna („K13 w Karcie pacjenta” niżej). Wizyt, w których obie kopie
+  rozeszły się wcześniej, aplikacja nie zmienia.
+- DocPro bierze historię spożycia z formularza Startu w tle. Wiek wpisany w DocPro
+  opróżniał tam tabelę, więc DocPro odmawiało zapisu nowej wizyty, jeżeli karta
+  spożycia nie rozwinęła się sama. Teraz pomiary zostają i wizyta się zapisuje.
+  Osobnym, starszym przypadkiem jest pacjent bez żadnego wcześniejszego pomiaru.
+- Znane ograniczenie. Karta spożycia rozwija się sama przy nadwadze, otyłości albo
+  ostrzeżeniu. Wcześniej tabela powstawała wtedy od nowa ze „Wzrastania”. Teraz
+  źródłem jest zapisana historia spożycia. Jeżeli brakuje w niej pomiaru, który jest
+  tylko we „Wzrastaniu”, wynik i ostrzeżenie go nie uwzględniają. Tak samo jest
+  u pacjentów z datą urodzenia. Przykład: poprzednia wizyta 13 lat i 3 miesiące,
+  158 cm, 47 kg jest tylko we „Wzrastaniu”, a nowa to 13 lat i 6 miesięcy, 159 cm,
+  41 kg. Wynik to 2189 kcal na dobę bez ostrzeżenia, a wcześniej 1427 kcal na dobę
+  z ostrzeżeniem o szybkiej utracie masy. Obecna wersja zapisuje własny pomiar
+  wizyty w obu miejscach, więc dotyczy to głównie starszych zapisów.
 
 Przykład fikcyjny z `tests/e2e/gabinet-wizyta-doroslego-zapis.spec.mjs`. Ostatnia
 wizyta w wieku 19 lat, 165 cm i 64 kg, oraz cztery pomiary z dzieciństwa (84, 108,
