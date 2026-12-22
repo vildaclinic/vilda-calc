@@ -1064,8 +1064,8 @@
   "sha256": "0a8e1c8a5d6611b0a4c62cbe391ad70d0a88fc21151bbef853e6c21b26d8f82f"
  },
  "obesity_therapy_monitor.js": {
-  "v": 35,
-  "sha256": "acf2b058302537a3a3825fd883dcbf4d0cf621f95d88de33abb67aad8d99430d"
+  "v": 36,
+  "sha256": "1ef16d0a8e7c068638475fa38b3979e92acba941a4cfcd1009dae5fe7132e7cf"
  },
  "pdfmake.min.js": {
   "v": 1,
@@ -1169,11 +1169,11 @@
  },
  "vilda_auth_ui.css": {
   "v": 106,
-  "sha256": "d750f8cdc800d02a57c10da16d02aa4d3b3e4aa6069c2d31e2be7a0b472b4dd7"
+  "sha256": "672ae39990d21b336c088f0d4709d1d49ad312cb097c3ff9729c3195996343ba"
  },
  "vilda_auth_ui.js": {
   "v": 629,
-  "sha256": "ea20bcc1a8f6a964176407eb024597e5e45a115bf5e3d27de1e1cd04af91bef2"
+  "sha256": "30a437cd687074f54da5c72eb024f3b9429f22cfd5829d1c6e3ccd1bcc4e450f"
  },
  "vilda_b64_checklist.js": {
   "v": 3,
@@ -1297,7 +1297,7 @@
  },
  "vilda_chrome.js": {
   "v": 454,
-  "sha256": "8cc11c9bd9f6a2f0cf86974f3ea88cc76a9c1737cc351e7da32423d15a7fb981"
+  "sha256": "ce111fd21c4008bf7433a87b8c60fb8241224c68f91aa33bb5e3f112a13f95b9"
  },
  "vilda_clear_recovery.js": {
   "v": 1,
@@ -1320,8 +1320,8 @@
   "sha256": "326ea4b7ce7710cc24181edcdff104a4d67d83ae56878a552448c30dff0b7e2b"
  },
  "vilda_cykle_leczenia.js": {
-  "v": 18,
-  "sha256": "150796f46056c57f66a237e3fdb44938c66f0b5578447976c342cbf639025328"
+  "v": 19,
+  "sha256": "0d5b3abbbc8de6a98111f7874a99667b7a2f300c37eb3382327b165a774014d2"
  },
  "vilda_data_import_export.js": {
   "v": 174,
@@ -2096,8 +2096,8 @@
   "sha256": "8028885547ac1910fb9609f34fafdfed69efd4e23e2a2cd8f8c30039e5810543"
  },
  "vilda_postepy_doroslego.js": {
-  "v": 8,
-  "sha256": "218d261273d91ea63efb96dc6532674e8461f07bb9ea58a13d7560a49d20215c"
+  "v": 9,
+  "sha256": "1cee8cd144e5cd381bac2c7e4cf7292d2660ac27da36d19ce6b229eed16c92cb"
  },
  "vilda_postepy_doroslego_dane.js": {
   "v": 4,
@@ -2241,7 +2241,7 @@
  },
  "vilda_session_bridge.js": {
   "v": 354,
-  "sha256": "28c7151d94c287efd6a85f55eb1ede9ad7db9aa8f1b635ecf5a1b3a3bab336c6"
+  "sha256": "85b8dd9ba86a6a53d90e18dcdd8257855355263fabffe63fba76fc3ae062a749"
  },
  "vilda_sga_birth_results.css": {
   "v": 1,
