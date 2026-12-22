@@ -7,7 +7,7 @@
   var KEY = 'vilda-search-navigation-v1', SESSION = 'vilda-search-navigation-session-v1';
   var PURPOSE = 'vilda-search-navigation', TTL = 30 * 60 * 1000, MAX_BYTES = 32768;
   var PATHS = ['app.html', 'cukrzyca.html', 'docpro.html', 'genotropin-instrukcja.html', 'homa-ir.html',
-    'index.html', 'instrukcja.html', 'kalkulator-klirens.html', 'kontakt.html', 'materialy-edukacyjne.html',
+    'index.html', 'instrukcja.html', 'kalkulator-gh.html', 'kalkulator-klirens.html', 'kontakt.html', 'materialy-edukacyjne.html',
     'ngenla-instrukcja.html', 'notatki.html', 'o-aplikacji.html', 'omnitrope-instrukcja.html',
     'polityka-prywatnosci.html', 'przelicznik-doposilkowy-instrukcja.html', 'przelicznik-jednostek.html',
     'regulamin.html', 'steroidy.html', 'subskrypcja.html', 'terminarz.html', 'ustawienia.html'];

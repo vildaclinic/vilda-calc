@@ -365,16 +365,22 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     // P-GH-WYDANIE-KARTA: vilda_gh_wydanie.js i vilda_gh_wydanie_karta.js (kalkulator dawki w Karcie) w tej samej paczce.
     // P-GH-WSKAZNIKI 4c-2: vilda_gh_wskazniki.js (wskaźniki punktów GH w Karcie) w tej samej paczce — bez własnego żądania instalacji.
     // P-GH-DO-KARTY 5b: vilda_skok_docpro.js (odbiornik skoku z Karty do DocPro) w tej samej paczce — bez własnego żądania instalacji.
+    // P-GH-KALKULATOR: skrypt i arkusz kalkulatora dawki GH z menu oraz dane programów GH w tej samej paczce. Dane programów
+    // straciły przez to własne żądanie, a sama strona kalkulator-gh.html ma swoje — suma żądań instalacji się nie zmienia.
     // Recovery keeps a separate URL without adding an installation request.
-    expect(ZASOBY_WIZYT.size).toBe(71);
+    expect(ZASOBY_WIZYT.size).toBe(74);
     expect(ZASOBY_WIZYT.has('/vilda_clear_recovery.js?v=1')).toBe(true);
     expect(wpisy.has('/vilda_clear_recovery.js?v=1')).toBe(true);
     expect(ZASOBY_WIZYT.has('/inter-font.css?v=1')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_gh_wydanie.js?v=1')).toBe(true);
-    expect(ZASOBY_WIZYT.has('/vilda_gh_wydanie_karta.js?v=3')).toBe(true);
+    expect(ZASOBY_WIZYT.has('/vilda_gh_wydanie_karta.js?v=4')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_gh_wskazniki.js?v=3')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_skok_docpro.js?v=1')).toBe(true);
     expect(wpisy.has('/vilda_skok_docpro.js?v=1')).toBe(true);
+    for (const plik of ['/vilda_gh_kalkulator.js?v=1', '/vilda_gh_kalkulator.css?v=1', '/vilda_gh_programy_dane.js?v=4']) {
+      expect(ZASOBY_WIZYT.has(plik), plik).toBe(true);
+      expect(wpisy.has(plik), plik).toBe(true);
+    }
     expect(ZASOBY_WIZYT.has('/vilda_patient_sga_ui.css?v=1')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_przerwana_praca.js?v=1')).toBe(true);
     expect(wpisy.has('/vilda_przerwana_praca.js?v=1')).toBe(true);
@@ -387,7 +393,7 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     expect(wpisy.has('/vilda_ui_intents.js?v=9')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_icd10_favorites.js?v=1')).toBe(true);
     expect(wpisy.has('/vilda_icd10_favorites.js?v=1')).toBe(true);
-    for (const resource of ['/vilda_docpro_visit_guard.js?v=11', '/vilda_home_workspace.js?v=16', '/vilda_home_workspace.css?v=13', '/vilda_home_growth_views.js?v=8', '/vilda_home_growth_views.css?v=16', '/vilda_home_growth_charts.js?v=5', '/vilda_home_diet.js?v=10', '/vilda_home_diet_bmi.css?v=1', '/vilda_home_diet.css?v=6', '/vilda_home_dialog_history.js?v=3', '/vilda_home_patient_data.js?v=4', '/vilda_home_patient_note_host.js?v=3', '/vilda_home_patient_note_host.css?v=1', '/vilda_home_patient.js?v=17', '/vilda_home_patient.css?v=2', '/vilda_home_patient_native.js?v=35', '/vilda_home_patient_native.css?v=16', '/vilda_patient_treatment_ui.js?v=38', '/vilda_patient_treatment_ui.css?v=24', '/vilda_home_patient_native_note.js?v=4', '/vilda_icd10_pl_data.js?v=1', '/vilda_icd10_search.js?v=1', '/vilda_icd10_picker.js?v=3', '/vilda_icd10_picker.css?v=5', '/vilda_home_reminders.js?v=5', '/vilda_home_reminders.css?v=5', '/vilda_home_reminders_runtime.js?v=6', '/vilda_home_tools.css?v=7', '/vilda_home_tools.js?v=11', '/vilda_home_tools_vitals.js?v=3', '/vilda_home_tools_anthropometry.js?v=3', '/vilda_home_tools_nutrition.js?v=2', '/vilda_home_tools_intake.js?v=5',
+    for (const resource of ['/vilda_docpro_visit_guard.js?v=11', '/vilda_home_workspace.js?v=16', '/vilda_home_workspace.css?v=13', '/vilda_home_growth_views.js?v=8', '/vilda_home_growth_views.css?v=16', '/vilda_home_growth_charts.js?v=5', '/vilda_home_diet.js?v=10', '/vilda_home_diet_bmi.css?v=1', '/vilda_home_diet.css?v=6', '/vilda_home_dialog_history.js?v=3', '/vilda_home_patient_data.js?v=4', '/vilda_home_patient_note_host.js?v=3', '/vilda_home_patient_note_host.css?v=1', '/vilda_home_patient.js?v=17', '/vilda_home_patient.css?v=2', '/vilda_home_patient_native.js?v=35', '/vilda_home_patient_native.css?v=16', '/vilda_patient_treatment_ui.js?v=39', '/vilda_patient_treatment_ui.css?v=24', '/vilda_home_patient_native_note.js?v=4', '/vilda_icd10_pl_data.js?v=1', '/vilda_icd10_search.js?v=1', '/vilda_icd10_picker.js?v=3', '/vilda_icd10_picker.css?v=5', '/vilda_home_reminders.js?v=5', '/vilda_home_reminders.css?v=5', '/vilda_home_reminders_runtime.js?v=6', '/vilda_home_tools.css?v=7', '/vilda_home_tools.js?v=11', '/vilda_home_tools_vitals.js?v=3', '/vilda_home_tools_anthropometry.js?v=3', '/vilda_home_tools_nutrition.js?v=2', '/vilda_home_tools_intake.js?v=5',
       '/vilda_home_gabinet.css?v=27', '/vilda_home_gabinet_start.css?v=21', '/vilda_home_gabinet_quick.js?v=1',
       '/vilda_home_gabinet_start.js?v=30', '/vilda_home_encounter.js?v=39', '/vilda_home_gabinet.js?v=60',
       '/vilda_home_visit_scene.css?v=3', '/vilda_home_visit_detail.css?v=2', '/vilda_home_visit_projection.js?v=4',
