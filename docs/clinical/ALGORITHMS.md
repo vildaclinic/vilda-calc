@@ -47450,6 +47450,39 @@ wróciłyby na listę z dawną treścią. U tych pacjentów ocena znów liczyła
 byłby widoczny. Jednakowe poprawki i podwójne usunięcia znów byłyby „dwiema wersjami”. Tak samo widzi je urządzenie jeszcze
 niezaktualizowane, dlatego oba urządzenia trzeba zaktualizować razem.
 
+## Leczenie otyłości — redukcja równa progowi jest osiągnięta (P-OTYLOSC-PROG-DOKLADNY, SW 1.1.852, `obesity_response_criteria.js` 7, `vilda_postepy_doroslego.js` 10, 2026-12-22)
+
+**Zmiana kliniczna: TAK** (ocena odpowiedzi wg ChPL przy redukcji równej progowi). Akceptacja właściciela: **do uzyskania**.
+Progi, okna, leki i populacje się nie zmieniają. To poprawka obliczenia: kod od początku miał regułę „co najmniej”.
+
+**Źródło.** ChPL w brzmieniu już przyjętym w P-CHPL i Z17: Saxenda pkt 4.1 (dorośli: zmniejszenie masy „o co najmniej 5%”; 6–17 lat:
+BMI albo BMI z‑score „o co najmniej 4%”), Mysimba pkt 4.1 i 4.2 („co najmniej 5%”), Wegovy pkt 4.1 (12–17 lat: BMI „o co najmniej
+5%”). Pasma i odzysk w „Postępach” — `vilda_postepy_doroslego_dane.js`, bez zmian.
+
+**Dotąd.** Redukcja 112 → 106,4 kg to dokładnie 5%, ale komputer liczy (106,4 − 112) / 112 · 100 = −4,999999999999995. Porównanie
+z progiem wypadało więc „poniżej”. Karta pisała „Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić” i zaraz obok
+„Osiągnięto −5,0%”, a „Postępy”: „brakuje jeszcze 0,0 kg”. Zależało to od samych liczb: 100 → 95 kg działało poprawnie.
+
+**Skala.** Masy 70–180 kg co 0,1 kg: 21 z 56 par dających dokładnie 5% i 42 ze 111 par dających dokładnie 10%. Próg 4% (BMI przy
+stałym wzroście policzony z tych samych par): 19 z 45.
+
+**Teraz.** Porównania z progiem mają zapas 0,000000001 punktu procentowego, taki sam jak statystyki bazy
+(`vilda_patients_list.js`). Obejmuje to ocenę wg ChPL (Karta, DocPro, „Postępy”), pasma i utratę pasma w „Postępach”, kolor zmiany
+masy i BMI oraz alarm „Odzyskano ponad 25 %”, który pojawiał się także przy odzyskaniu dokładnie 25%.
+
+| | Wejście (dorosły, Saxenda 3,0 mg, okno oceny otwarte) | Dotąd | Teraz |
+|---|---|---|---|
+| PD-1 | 112 → 106,4 kg (dokładnie −5%) | „Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić” | „Odpowiedź wystarczająca — kontynuować leczenie” |
+| PD-2 | 112 → 106,5 kg (−4,91%) | niewystarczająca | bez zmian |
+| PD-3 | 100 → 95 kg (dokładnie −5%) | wystarczająca | bez zmian |
+| PD-4 | „Postępy”: 112 → 106,4 kg | pasmo 5% nieosiągnięte, „brakuje jeszcze 0,0 kg” | pasmo 5% osiągnięte, następny próg 10% |
+
+Testy: `tests/unit/kryteria-odpowiedzi-chpl.test.mjs` (wszystkie leki z progiem, każda para mas 40–180 kg i masa o 0,1 kg większa),
+`tests/unit/karta-leczenie.test.mjs` (prawdziwa Karta), `tests/unit/postepy-doroslego-silnik.test.mjs`.
+
+**Granice.** Redukcja naprawdę mniejsza od progu dalej go nie sięga, także gdy po zaokrągleniu wygląda tak samo: 100,8 → 95,8 kg to
+−4,96%, na ekranie „−5,0%”, a ocena „niewystarczająca”. Zapis i dane pacjentów bez zmian.
+
 ## Dziennik zdarzeń: odsyłanie poprawionych wizyt po zastosowaniu zmiany z innego urządzenia — uśpione (P-ZBIEZNOSC-ZDARZEN, E3-PR0c, SW 1.1.552, `vilda_vault.js` 281, 2026-11-17)
 
 **Zmiana kliniczna: NIE (uśpiona).** Wzory, progi, jednostki, interpretacje, reguły scalania (`Le`), format kopii,

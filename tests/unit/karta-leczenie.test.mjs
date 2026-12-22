@@ -193,6 +193,9 @@ const O_BEZ_WZROSTU = [OB('b-w', 'start', '2026-02-17', 17, 2, 91.9, 157, '0,25 
   OB('b-k2', 'continue', '2026-11-10', 17, 11, 80, null, '2,4 mg')];
 // Dorośli: Saxenda (próg z masy, 4 tyg. zwiększania + 12 tyg.) i Wegovy (ocena kliniczna, bez progu).
 const A_SAX = [OB('s-w', 'start', '2026-01-12', 40, 1, 104, 170, '0,6 mg', SAXENDA), OB('s-k', 'continue', '2026-05-12', 40, 5, 97, 170, '3,0 mg', SAXENDA)];
+// P-OTYLOSC-PROG-DOKLADNY: dokładnie −5% (w obliczeniu −4,999999999999995) i o 0,1 kg mniej.
+const A_SAX_5 = [OB('5-w', 'start', '2026-01-12', 40, 1, 112, 170, '0,6 mg', SAXENDA), OB('5-k', 'continue', '2026-05-12', 40, 5, 106.4, 170, '3,0 mg', SAXENDA)];
+const A_SAX_49 = [A_SAX_5[0], { ...A_SAX_5[1], weight: 106.5 }];
 const A_WEG = [OB('a-w', 'start', '2026-01-12', 47, 1, 120, 180, '0,25 mg'), OB('a-k', 'continue', '2026-06-09', 47, 6, 106.2, 180, '2,4 mg')];
 const O_BEZ_STARTU = [OB('n-k1', 'continue', '2026-02-17', 17, 2, 91.9, 157, '1 mg'), OB('n-k2', 'continue', '2026-11-10', 17, 11, 79.4, 157.4, '2,4 mg')];
 const O_DWA_WLACZENIA = [OB('d-w1', 'start', '2026-02-17', 17, 2, 91.9, 157, '0,25 mg'), OB('d-w2', 'start', '2026-06-09', 17, 6, 85, 157, '0,25 mg'),
@@ -392,6 +395,8 @@ describe('P-KARTA-LECZENIE — pigułka oceny (D1): tylko trzy stany, z tytułu 
     ['odpowiedź wystarczająca', O_PASS, GOOD, 'good', 'Odpowiedź wystarczająca — kontynuować leczenie'],
     ['odpowiedź niewystarczająca (twardy próg)', O_FAIL, BAD, 'bad', 'Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić'],
     ['dorosły, Saxenda, wystarczająca', A_SAX, GOOD, 'good', 'Odpowiedź wystarczająca — kontynuować leczenie'],
+    ['dorosły, Saxenda, dokładnie −5% (112 → 106,4 kg)', A_SAX_5, GOOD, 'good', 'Odpowiedź wystarczająca — kontynuować leczenie'],
+    ['dorosły, Saxenda, −4,9% (112 → 106,5 kg)', A_SAX_49, BAD, 'bad', 'Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić'],
   ];
   for (const [opis, punkty, pigulka, klasa, tytul] of przypadki) {
     it(`${opis} → pigułka „${pigulka}”, a pole oceny „${tytul}”`, () => {
