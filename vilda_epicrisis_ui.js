@@ -25,12 +25,19 @@ function formContext() {
   // card, not the general selector for an unobstructed Save action.
   return s.VildaHomeGabinet?.getVisibleFormContext?.();
 }
+// A PRO renewal holds Save until the growth plan is confirmed again; the form
+// itself is unchanged. The dialog is paused meanwhile and every action still
+// needs confirmed access. A plan conflict or any other reason retires it.
+function formReady(api) {
+  const state = api.getSaveReadiness();
+  return state.ready || state.reason === 'growth-plan-pending' && s.VildaProAccess?.isRenewing?.() === true;
+}
 function formKey(id) {
   const api = s.VildaDataImportExport, panel = s.VildaPanelPacjent;
   if (patientId() !== id || panel?.nieaktualny() || panel && panel.wlasciciel() !== id
       || s.VildaSaveStatusIndicator?.getUnboundForm?.()
       || s.__vildaPersistRestoring || s.__vildaLustroWpis || s.VildaPersistence?.isClearInProgress?.()
-      || api && !api.getSaveReadiness().ready) return null;
+      || api && !formReady(api)) return null;
 
   const visit = s.VildaVisitContext.capture(null, { patientId: id, readOnly: true });
   const selected = id && s.VildaHomeEncounter?.state(id);
