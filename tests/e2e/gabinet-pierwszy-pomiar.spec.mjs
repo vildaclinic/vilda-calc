@@ -47,7 +47,8 @@ async function odswiez(page, frame, id) {
   await page.reload({ waitUntil: 'load' });
   await readyForPatient(frame);
   const wroc = frame.getByRole('button', { name: 'Wróć do wizyty', exact: true });
-  await expect(wroc.or(frame.locator(HEADER))).toBeVisible();
+  // Ukryty nagłówek wizyty jest na stronie także przy „Wróć do wizyty”.
+  await expect(wroc.or(frame.locator(HEADER)).filter({ visible: true })).toBeVisible();
   if (await wroc.isVisible()) await wroc.click();
   await quiet(frame, id);
 }
