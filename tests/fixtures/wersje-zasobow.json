@@ -1396,8 +1396,8 @@
   "sha256": "6a21fb547ba6eddfc50bb64cb4dd8679e8d6a12f02710c5f0c5a89eff001967d"
  },
  "vilda_epicrisis_ui.js": {
-  "v": 36,
-  "sha256": "2c09035d807ad6fa9de3d266a3e9d77fbfb523d3620d75260f18ea99a02d5cf3"
+  "v": 37,
+  "sha256": "9f8617db93aa00d869b20f107ae61b804f43c9d087dc6041109759ba486cf10c"
  },
  "vilda_epoch_sync.js": {
   "v": 6,
