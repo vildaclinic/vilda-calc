@@ -225,11 +225,15 @@
   // Bez chwili w identyfikatorze są tylko dawne punkty: najstarsze, między sobą w kolejności listy, a po przeniesieniu
   // w kolejności notatek (przeniesienie zapisuje listę po kolei, więc przerwane zostawia na liście punkty dalsze).
   // Tak samo punkty „Migracji z notatek”, która zapisuje całą listę w jednej chwili.
+  // Porządkuje je najpierw rodzaj: lista na ekranie jest już ułożona regułą, więc jej kolejność nie może zmieniać podziału na cykle.
+  var RODZAJ_Z_MIGRACJI = { continue: 0, end: 1, start: 2 };
   function zMigracji(x) { return /(?:^|-)\d{13}-mig-/.test(String(x.p.id)); }
   function wczesniejZapisany(a, b) {
     if ((a.t == null) !== (b.t == null)) return a.t == null ? -1 : 1;
     if (a.t !== b.t) return a.t - b.t;
-    return (a.t == null || (zMigracji(a) && zMigracji(b)) ? a.kl - b.kl || a.zapas - b.zapas : 0) || (a.p.id < b.p.id ? -1 : a.p.id > b.p.id ? 1 : 0);
+    var zListy = a.t == null || (zMigracji(a) && zMigracji(b));
+    return (a.t != null && zListy ? RODZAJ_Z_MIGRACJI[a.p.type] - RODZAJ_Z_MIGRACJI[b.p.type] : 0) ||
+      (zListy ? a.kl - b.kl || a.zapas - b.zapas : 0) || (a.p.id < b.p.id ? -1 : a.p.id > b.p.id ? 1 : 0);
   }
 
   function pacjentPrzedGabinetem(a, b) {
@@ -436,10 +440,11 @@
       var z = mP[kl(ruch)];
       return blad('polaczenie-cykli', 'Bez tego wpisu ' + { start: 'Włączenie', continue: 'Kontynuacja', end: 'Zakończenie' }[ruch.type] + ' ' + opisPunktu(ruch) +
         (Number(ruch.weight) > 0 ? ', ' + String(Number(ruch.weight)).replace('.', ',') + ' kg,' : '') + ' przeszł' + (ruch.type === 'continue' ? 'aby' : 'oby') +
-        ' z cyklu ' + z + ' do cyklu ' + (z === n1 ? n2 : n1) + '. Najpierw usuń albo popraw tamten wpis.', krotko);
+        ' z cyklu ' + z + ' do cyklu ' + (z === n1 ? n2 : n1) + '. Najpierw popraw datę albo lek tamtego wpisu.', krotko);
     }
 
     // 1. Połączenie dwóch cykli (usunięte albo przesunięte Zakończenie).
+    var scalone = null;
     for (var i = 0; i < wspolne.length; i++) {
       for (var j = i + 1; j < wspolne.length; j++) {
         var a = wspolne[i];
@@ -449,11 +454,16 @@
           var n2 = Math.max(mP[a], mP[b]);
           var c2 = przed.cykle[n2 - 1];
           if (rodzaj === 'usun' && oryg.type !== 'end') return przejscie(n1, n2);
-          // Zakończenie z dnia Włączenia, po którym cykl ciągnie się bez nowego Włączenia, rozdziela jedno leczenie: usunięcie
-          // je scala, i o to chodzi (dopisek o zbędnym Zakończeniu).
+          // Zakończenie z dnia Włączenia, po którym leczenie tym samym lekiem ciągnie się bez nowego Włączenia, rozdziela jedno
+          // leczenie: usunięcie je scala, i o to chodzi (dopisek o zbędnym Zakończeniu). Ocena zmienia się, więc pytamy.
           var c1 = przed.cykle[n1 - 1];
           if (rodzaj === 'usun' && n2 === n1 + 1 && oryg === c1.zakonczenie && c1.wlaczenie && maDate(oryg) &&
-            c1.wlaczenie.dateISO === oryg.dateISO && !c2.wlaczenie) continue;
+            c1.wlaczenie.dateISO === oryg.dateISO && !c2.wlaczenie &&
+            !nowy.cykle[mN[a] - 1].niezgodnosci.some(function (n) { return n.kod === 'zmiana-substancji'; })) {
+            scalone = 'Bez tego Zakończenia cykl ' + n1 + ' i cykl ' + n2 + ' będą jednym leczeniem, a redukcja i ocena wg ChPL policzą się od Włączenia ' +
+              opisPunktu(c1.wlaczenie) + '. Usunąć punkt?';
+            continue;
+          }
           if (rodzaj === 'usun') {
             return blad('polaczenie-cykli', 'Usunięcie tego Zakończenia połączyłoby cykl ' + n1 + ' z cyklem ' + n2 + '. ' +
               (c2 && c2.wlaczenie
@@ -549,6 +559,7 @@
 
     var cN = kand ? cyklPunktu(nowy, kand) : null;
     var wynik = { ok: true, cykl: cN ? { numer: cN.numer, stan: cN.stan } : null };
+    if (scalone) { wynik.potwierdz = scalone; wynik.uwaga = 'scalenie'; }
 
     // 4. Nowy cykl bez Włączenia — tylko świadomie (D2).
     if (kand && rodzaj === 'dodaj' && kand.type === 'continue' && cN && !cN.wlaczenie && cN.punkty.length === 1 && !opcje.bezWlaczenia) {
@@ -567,9 +578,12 @@
       var zN = cN ? cN.punkty.map(kl).filter(function (k) { return k !== kKand; }) : [];
       var wspolnyCzlonek = zP.some(function (k) { return zN.indexOf(k) >= 0; });
       if (zP.length && !wspolnyCzlonek) {
+        // Zmiana leku też może przenieść punkt, a cykle z tego samego dnia mogą się przy tym zamienić miejscami.
+        var co = oryg.dateISO === kand.dateISO && wiekMies(oryg) === wiekMies(kand) ? 'Ta zmiana' : 'Nowa data';
         wynik.potwierdz = zN.length
-          ? 'Nowa data przenosi punkt z cyklu ' + cP.numer + ' do cyklu ' + cN.numer + '. Zapisać zmiany?'
-          : 'Nowa data wyprowadza punkt poza cykl ' + cP.numer + ' — powstanie osobny cykl ' + cN.numer +
+          ? co + ' przenosi punkt ' + (cP.numer === cN.numer ? 'do innego cyklu' + (kand.drug ? ' (' + String(kand.drug).split(' (')[0] + ')' : '')
+            : 'z cyklu ' + cP.numer + ' do cyklu ' + cN.numer) + '. Zapisać zmiany?'
+          : co + ' wyprowadza punkt poza cykl ' + cP.numer + ' — powstanie osobny cykl ' + cN.numer +
             (cN.wlaczenie ? '' : ' bez Włączenia (ocena wg ChPL tego cyklu będzie wstrzymana)') + '. Zapisać zmiany?';
         wynik.uwaga = 'przeniesienie';
       }
@@ -1656,7 +1670,10 @@
     var wpis = function (p) { return p && wpisy.filter(function (x) { return x.punkt === p; })[0]; };
     w.VildaCykleLeczenia.podziel(punkty).cykle.forEach(function (c) {
       var W = wpis(c.wlaczenie), Z = wpis(c.zakonczenie);
-      if (W && Z && W.powtorki.length && W.punkt.dateISO && W.punkt.dateISO === Z.punkt.dateISO) Z.zbedne = true;
+      if (!W || !Z || !W.powtorki.length || !W.punkt.dateISO || W.punkt.dateISO !== Z.punkt.dateISO) return;
+      // Potrzebne jest wtedy, gdy po nim zaczyna się inny lek: bez niego dwa leczenia stałyby w jednym cyklu.
+      var bez = w.VildaCykleLeczenia.podziel(punkty.filter(function (p) { return p !== Z.punkt; })).cykle;
+      if (!bez.some(function (x) { return x.wlaczenie === W.punkt && x.niezgodnosci.some(function (n) { return n.kod === 'zmiana-substancji'; }); })) Z.zbedne = true;
     });
   }
 

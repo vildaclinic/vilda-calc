@@ -106,6 +106,15 @@ describe('Jeden pacjent leczony z powodu otyłości (obesityPatient)', () => {
     expect(pol.windows.m6.pct).toBeCloseTo(-9, 9);
   });
 
+  it('kilka pomiarów z jednego dnia: liczy się ostatni na liście, jak w Karcie (P-OTYLOSC-JEDEN-DZIEN)', () => {
+    const { obesityPatient, deps } = srodowisko();
+    const po = (...masy) => obesityPatient({ user: { sex: 'F' } }, [FELICJA[0], ...masy.map((m) => punkt('continue', '2025-12-24', 20, 7, m, 166, WEGOVY))], deps).windows.w12.pct;
+    expect([po(94.6, 96), po(98.4, 94.8)].map((x) => Math.round(x * 10) / 10)).toEqual([-4, -5.2]);
+    // Różne dni tak samo odległe od 12. tygodnia: nadal wcześniejszy.
+    const rowno = obesityPatient({ user: { sex: 'F' } }, [FELICJA[0], punkt('continue', '2025-12-17', 20, 6, 95, 166, WEGOVY), punkt('continue', '2025-12-31', 20, 7, 93, 166, WEGOVY)], deps);
+    expect(rowno.windows.w12.pct).toBeCloseTo(-5, 9);
+  });
+
   it('dziecko: masa z wpisu bez wzrostu, BMI z najbliższej wizyty ze wzrostem w tym samym oknie', () => {
     const { obesityPatient, deps } = srodowisko();
     const wynik = obesityPatient({ user: { sex: 'M' } }, [

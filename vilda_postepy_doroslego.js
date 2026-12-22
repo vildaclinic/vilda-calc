@@ -287,7 +287,7 @@
            inaczej silnik zacząłby decydować o wyglądzie i dwie warstwy formatowałyby inaczej. */
         typ: 'nadir', tydzien: wynik.nadir.tydzien, dateISO: wynik.nadir.dateISO,
         waga: 'neutralnie', masa: wynik.nadir.masa,
-        opis: 'Najni\u017Csza masa w serii.',
+        opis: wynik.nadir.nizszyPominiety ? 'Najni\u017Cszy wynik dnia (na wykresie jest te\u017C ni\u017Cszy pomiar z jednego dnia).' : 'Najni\u017Csza masa w serii.',
       });
     }
     (wynik.zdarzenia || []).forEach(function (z) {
@@ -727,12 +727,18 @@
       wynik.ostrzezenia.push('Tygodnie policzone z wieku pacjenta — pomiary nie mają kompletu dat, więc oś czasu jest przybliżona.');
     }
 
-    /* Oś z wieku: w tym samym miesiącu życia, gdy wszystkie pomiary mają daty, rozstrzyga data — tak samo układa je lista
-       leczenia (P-OTYLOSC-JEDEN-DZIEN). Bez tego jeden dawny pomiar bez daty odwracał dwie wizyty z jednego miesiąca. */
-    var zDatami = {};
-    seria.forEach(function (p) { var k = klucz(p, os); zDatami[k] = zDatami[k] !== false && p.ms != null; });
+    /* Oś z wieku: w tym samym miesiącu życia pomiary z datami stoją według dat, a pomiar bez daty zostaje na swoim miejscu
+       (P-OTYLOSC-JEDEN-DZIEN). Bez tego jeden dawny pomiar bez daty odwracał dwie wizyty z jednego miesiąca. Wyjątek to miesiąc
+       z wpisem leczenia bez daty: lista leczenia traktuje go w całości jak jeden dzień, więc zostaje jej kolejność. */
     var uporzadkowane = seria.slice().sort(function (a, b) {
-      return klucz(a, os) - klucz(b, os) || (zDatami[klucz(a, os)] ? a.ms - b.ms : 0);
+      return klucz(a, os) - klucz(b, os);
+    });
+    var bezDaty = {}, miesiace = {};
+    normSeria(o.punktyLeczenia).forEach(function (p) { if (p.ms == null) bezDaty[klucz(p, os)] = true; });
+    uporzadkowane.forEach(function (p, n) { var k = klucz(p, os); if (p.ms != null && !bezDaty[k]) (miesiace[k] = miesiace[k] || []).push(n); });
+    Object.keys(miesiace).forEach(function (k) {
+      var te = miesiace[k].map(function (n) { return uporzadkowane[n]; }).sort(function (a, b) { return a.ms - b.ms; });
+      miesiace[k].forEach(function (n, x) { uporzadkowane[n] = te[x]; });
     });
 
     /* Punkt odniesienia: masa w punkcie „Włączenie”, a gdy go nie ma — pierwszy pomiar.
@@ -962,12 +968,13 @@
     };
 
     /* Wynik dnia: z kilku pomiarów z jedną datą liczy się ostatni, tak jak w ocenie wg ChPL (P-OTYLOSC-JEDEN-DZIEN). Różnica
-       między wagą domową a gabinetową z tego samego dnia nie jest osiągnięciem ani utratą pasma, ani odzyskiem masy.
-       W serii i na wykresie zostają wszystkie pomiary. */
-    var wynikiDni = poOdniesieniu.filter(function (s, i) {
-      var nast = poOdniesieniu[i + 1];
-      return !nast || !s.dateISO || nast.dateISO !== s.dateISO;
-    });
+       między wagą domową a gabinetową z tego samego dnia nie jest osiągnięciem ani utratą pasma, ani odzyskiem masy, ani zmianą
+       klasy BMI. Wynikiem dnia odniesienia jest samo odniesienie. W serii i na wykresie zostają wszystkie pomiary. */
+    var wynikDnia = {};
+    poOdniesieniu.forEach(function (s) { if (s.dateISO) wynikDnia[s.dateISO] = s; });
+    var samoOdniesienie = poOdniesieniu.filter(function (s) { return s.dateISO && s.dateISO === odniesienie.dateISO && s.masa === masaOdn; })[0];
+    if (samoOdniesienie) wynikDnia[samoOdniesienie.dateISO] = samoOdniesienie;
+    var wynikiDni = poOdniesieniu.filter(function (s) { return !s.dateISO || wynikDnia[s.dateISO] === s; });
 
     /* Przekroczenia pasm — pierwszy pomiar, który sięgnął pasma. Bez interpolacji. */
     if (zestaw) {
@@ -997,6 +1004,7 @@
       wynik.nadir = {
         tydzien: nadir.tydzien, dateISO: nadir.dateISO, masa: nadir.masa,
         bmi: nadir.bmi, ubytekPct: nadir.ubytekPct, ostatni: nadir === wynikiDni[wynikiDni.length - 1],
+        nizszyPominiety: poOdniesieniu.some(function (s) { return s.masa < nadir.masa; }),
       };
     }
 
@@ -1006,7 +1014,7 @@
        `liniaDoPokazania` = false, dopóki nadirem jest ostatni pomiar. W trakcie redukcji
        `utrzymane` wynosi wtedy z definicji 1,00 i pole niczego nie mierzy; narysowana wtedy
        linia sugerowałaby lekarzowi, że coś jest monitorowane, choć nie ma jeszcze czego. */
-    var ostatni = wynikiDni.length ? wynikiDni[wynikiDni.length - 1] : null;
+    var ostatni = poOdniesieniu.length ? poOdniesieniu[poOdniesieniu.length - 1] : null;
     if (nadir && ostatni && nadir.ubytekPct > 0) {
       var U = (D && D.ODZYSK) || { frakcja: 0.75, nazwa: '', metryka: '', zrodlo: '' };
       var utrzymane = ostatni.ubytekPct / nadir.ubytekPct;
@@ -1027,7 +1035,7 @@
     var poprzednia = null;
     for (var c = 0; c < wynik.seria.length; c++) {
       var kl = wynik.seria[c].klasa;
-      if (!kl) continue;
+      if (!kl || (!wynik.seria[c].przedOdniesieniem && wynikiDni.indexOf(wynik.seria[c]) < 0)) continue;
       if (poprzednia && poprzednia.klasa.klucz !== kl.klucz) {
         var iOd = KOLEJNOSC_KLAS.indexOf(poprzednia.klasa.klucz);
         var iDo = KOLEJNOSC_KLAS.indexOf(kl.klucz);
