@@ -52683,7 +52683,8 @@ kalkulator jest w obu miejscach.
 **Pola.** Program i „Masa ciała”, pod nimi „Preparat”, „Dawka podawana” ⇄ „Dawka na kg”; dalej jak w Karcie: linia dawki,
 notki, ostrzeżenia, „Wydanie leku” (90 dni, 180 dni, „Inny okres”), ilość leku, proponowana data kontroli, „Kopiuj zalecenia”.
 Nie ma „Zaplanuj kontrolę”. Tryb bloku: `ctx.presentation === 'kalkulator'`. Na najwęższych telefonach (320 px) obie dawki stoją
-jedna pod drugą. Na szerokim ekranie (od 1400 px) strona zajmuje też prawą kolumnę, jak Lab i Terminarz: bez skrótu pacjenta.
+jedna pod drugą, a między „Liczba dni” i „Data kontroli” nie ma strzałki, więc mieści się cały rok; do ok. 355 px przyciski
+okresu mają szerokość według napisu. Na szerokim ekranie (od 1400 px) strona zajmuje też prawą kolumnę, jak Lab i Terminarz: bez skrótu pacjenta.
 
 | Sytuacja | Co widzi lekarz |
 |---|---|
@@ -52747,8 +52748,8 @@ zmiany masy i preparatu, granice 2–300 kg; przy otwartej wizycie blok nie pyta
 w sejfie, Terminarzu i pamięci strony, powrót z innego ekranu, zmiana i zamknięcie karty, „Wyczyść pola” i „Wyczyść” w menu,
 plan PRO, gość, strona otwarta osobno, powrót do wizyty, gdy strona się nie wczytała. `tests/e2e/kalkulator-gh-pola.spec.mjs` —
 sytuacje z tabeli i reguły zmiany masy.
-`tests/e2e/kalkulator-gh-mobile.spec.mjs` — telefon (390 i 320 px): pola jedno pod drugim, liczby nieucięte, cele 44 px, bez
-przewijania w bok. `tests/e2e/footer-rail-alignment.spec.mjs` — szeroki ekran bez pustej prawej kolumny. Karta pacjenta bez zmian:
+`tests/e2e/kalkulator-gh-mobile.spec.mjs` — telefon (393, 344 i 320 px): pola jedno pod drugim, liczby i napisy nieucięte, cele
+44 px, bez przewijania w bok. `tests/e2e/footer-rail-alignment.spec.mjs` — szeroki ekran bez pustej prawej kolumny. Karta pacjenta bez zmian:
 `home-gabinet-gh-wydanie*.spec.mjs`.
 
 **Wdrożenie i cofnięcie.** Bez zmiany danych, sejfu, synchronizacji i kopii. Strona, skrypt i arkusz są dostępne offline (paczka

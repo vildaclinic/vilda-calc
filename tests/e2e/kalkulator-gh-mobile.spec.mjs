@@ -39,9 +39,14 @@ test('Pola jedno pod drugim, wartości mieszczą się w polach, bez przewijania 
   await page.getByRole('button', { name: 'Inny okres' }).tap();
   await expect(pole(page, 'dni')).toBeVisible();
   await sprawdz();
-  // Najwęższy telefon albo powiększony ekran iPhone'a (320 px): liczby obok jednostek i napisy przycisków dalej całe.
-  await page.setViewportSize({ width: 320, height: 693 });
-  await sprawdz();
+  // Wąski telefon (344 px), a potem najwęższy albo powiększony ekran iPhone'a (320 px): liczby obok jednostek i napisy
+  // przycisków dalej całe.
+  for (const width of [344, 320]) {
+    await page.setViewportSize({ width, height: 693 });
+    await sprawdz();
+    // Data z całym rokiem i ikona kalendarza zajmują ok. 130 px (obcięcia w polu daty nie widać w scrollWidth).
+    expect((await pole(page, 'data').boundingBox()).width).toBeGreaterThanOrEqual(130);
+  }
   await pole(page, 'preparat').selectOption({ label: 'Omnitrope 10 mg' });
   await wpisz(page, 'masa', '40,2');
   await expect(pole(page, 'kg')).toHaveValue('0,025');
