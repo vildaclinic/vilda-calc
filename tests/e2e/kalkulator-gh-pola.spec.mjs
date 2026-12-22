@@ -78,6 +78,17 @@ test('Dawka wpisana przed masą zostaje; po zmianie masy mg się nie zmieniają,
   await wpisz(page, 'podawana', '0,8');
   await expect(ostrzezenia(page)).toHaveCount(0);
 
+  // Dawka na kg wpisana przed masą zostaje także po zmianie preparatu z ostrzeżenia, razem z ilością leku.
+  await page.getByRole('button', { name: 'Wyczyść pola' }).click();
+  await pole(page, 'preparat').selectOption({ label: 'Genotropin 5,3 mg' });
+  await wpisz(page, 'kg', '0,045');
+  await wpisz(page, 'masa', '60');
+  await page.getByRole('button', { name: 'Zmień na Genotropin 12 mg' }).click();
+  await expect(pole(page, 'preparat')).toHaveValue('Genotropin 12 mg');
+  await expect(pole(page, 'podawana')).toHaveValue('2,70');
+  await expect(pole(page, 'kg')).toHaveValue('0,045');
+  await expect(page.locator('#ghKalkulator .vpt-gw-supply')).toContainText('wkładów: 21');
+
   // Zalecana dawka, której lekarz nie zmieniał, idzie za masą.
   await page.getByRole('button', { name: 'Wyczyść pola' }).click();
   await wpisz(page, 'masa', '40,2');

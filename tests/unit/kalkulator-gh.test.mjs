@@ -65,12 +65,20 @@ describe('pola kalkulatora bez pacjenta', () => {
     ['preparat zmieniony bez masy zostawia wpisane mg', [['podawana', '1,4'], ['preparat', 'Genotropin 5,3 mg']], ['1,4', ''], []],
     ['preparat zmieniony bez masy zostawia wpisaną dawkę na kg', [['kg', '0,03'], ['preparat', 'Genotropin 5,3 mg'], ['masa', '33']], ['1,00', '0,030'], []],
     ['inna jednostka: od zalecanej dawki nowego preparatu', [['podawana', '1,4'], ['preparat', 'Ngenla 24 mg']], ['', '0,66'], []],
+    ['dawka na kg wpisana przed masą zostaje po „Zmień na …”', [['preparat', 'Genotropin 5,3 mg'], ['kg', '0,045'], ['masa', '60'], ['zmien']], ['2,70', '0,045'], []],
+    ['także w preparacie tygodniowym', [['preparat', 'Ngenla 24 mg'], ['kg', '0,5'], ['masa', '60'], ['zmien']], ['30', '0,500'],
+      ['Ngenla: zalecana dawka to 0,66 mg/kg/tydz (u pacjenta: 0,5 mg/kg/tydz).']],
+    ['po zmianie preparatu dalej idzie za masą', [['kg', '0,035'], ['masa', '40,2'], ['preparat', 'Genotropin 5,3 mg'], ['masa', '20']], ['0,70', '0,035'], []],
+    ['i nie zaokrągla się dwa razy', [['kg', '0,03'], ['masa', '78'], ['preparat', 'Genotropin 12 mg']], ['2,40', '0,031'], []],
+    ['zdanie podaje dawkę dla tamtej masy, nie zmniejszoną do limitu', [['program', 'IGF-1'], ['masa', '20'], ['podawana', '2,4'], ['masa', '10']], ['1,2', null], [INNA_MASA('2,4 mg na podanie', '20')]],
+    ['ani zaokrągloną do nowego preparatu', [['masa', '40,2'], ['podawana', '1,4'], ['masa', '32'], ['preparat', 'Genotropin 12 mg']], ['1,35', '0,042'], [INNA_MASA('1,4 mg/d', '40,2')]],
+    ['dawka zaokrąglona do 0 mg nie zostaje: nowa masa zaczyna od zalecanej', [['preparat', 'Genotropin 12 mg'], ['masa', '2'], ['kg', '0,03'], ['masa', '45']], ['1,20', '0,027'], []],
     ['300 kg to jeszcze poprawna masa', [['masa', '300']], ['7,5', '0,025'], []],
     ['300,1 kg już nie', [['masa', '300,1']], ['', '0,025'], [BLEDNA]],
     ['1,9 kg też nie', [['masa', '1,9']], ['', '0,025'], [BLEDNA]],
   ])('%s', (_, kroki, pola, ostrzezenia) => {
     const k = kalkulator();
-    for (const [n, v] of kroki) if (n === 'program' || n === 'preparat') k.wybierz(n, v); else k.pisz(n, v);
+    for (const [n, v] of kroki) if (n === 'zmien') k.q('pen-zmien').click(); else if (n === 'program' || n === 'preparat') k.wybierz(n, v); else k.pisz(n, v);
     expect([k.wartosc('podawana'), k.wartosc('kg')]).toEqual(pola);
     expect(k.teksty('warn').map((t) => t.replace(/\u00a0/g, ' '))).toEqual(ostrzezenia);
     expect(k.mozeKopiowac()).toBe(pola[0] !== '' && kroki.some(([n]) => n === 'masa'));
@@ -107,6 +115,28 @@ describe('ten sam blok co w Karcie pacjenta', () => {
   it('każdy program, preparat i masa: te same pola, ostrzeżenia, wydanie leku i zalecenia', () => {
     const M = kalkulator().w.VildaGhWydanie, roznice = [];
     for (const program of M.programy()) for (const lek of M.preparatyProgramu(program)) for (const masa of [12.4, 40.2, 78]) roznice.push(...porownaj(program, lek, masa));
+    expect(roznice).toEqual([]);
+  });
+  // Kolejność wpisów nie zmienia wyniku: w kalkulatorze dawka przed masą, w Karcie masa jest znana od początku. Dawka na kg
+  // zostaje podstawą także po zmianie preparatu, więc w Karcie odpowiada jej ten sam wpis dla nowego preparatu.
+  it('dawka wpisana przed masą: te same pola, notki i zalecenia, także po każdej zmianie preparatu', () => {
+    const M = kalkulator().w.VildaGhWydanie, roznice = [];
+    for (const program of M.programy()) for (const lek of M.preparatyProgramu(program)) for (const masa of [8.5, 40.2, 78]) {
+      const naKg = program === 'IGF-1' ? 'kgNaPodanie' : 'kg';
+      for (const [pole, dawka] of [[naKg, /Ngenla/.test(lek) ? '0,5' : '0,047'], ['podawana', /Ngenla/.test(lek) ? '20,3' : '1,13']]) {
+        const k = kalkulator(), wKarcie = karta(masa);
+        for (const b of [k, wKarcie]) { b.wybierz('program', program); b.wybierz('preparat', lek); b.pisz(pole, dawka); }
+        k.pisz('masa', String(masa).replace('.', ','));
+        let zostaje = pole === naKg;
+        for (const inny of [lek, ...M.preparatyProgramu(program)]) {
+          for (const b of [k, wKarcie]) b.wybierz('preparat', inny);
+          zostaje &&= /Ngenla/.test(inny) === /Ngenla/.test(lek);
+          if (zostaje) wKarcie.pisz(pole, dawka);
+          for (const b of [k, wKarcie]) b.kopiuj();
+          if (JSON.stringify([k.widok(), k.kopie]) !== JSON.stringify([wKarcie.widok(), wKarcie.kopie])) roznice.push(`${program} | ${lek} → ${inny} | ${pole} ${dawka} | ${masa} kg`);
+        }
+      }
+    }
     expect(roznice).toEqual([]);
   });
   it('kontrola dodatnia: inna masa w Karcie daje różnicę', () => {

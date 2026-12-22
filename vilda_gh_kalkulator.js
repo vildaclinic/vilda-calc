@@ -89,7 +89,11 @@
     nasluchuj(d);
     if (p) nasluchuj(p.document, { signal: koniec.signal });
     w.addEventListener('pagehide', function (e) { if (!e.persisted) koniec.abort(); });
-    w.addEventListener('pageshow', odswiez);
+    // Strona otwarta osobno po „Wstecz” wraca z pamięci przeglądarki razem z poprzednim kontem i wpisami, także po
+    // wylogowaniu. Wczytujemy ją wtedy od nowa. W aplikacji pilnuje tego powłoka.
+    w.addEventListener('pageshow', function (e) {
+      if (e.persisted && !p) { usun(); w.location.reload(); } else odswiez();
+    });
     d.addEventListener('vilda:patient-context-changed', sprawdzPacjenta);
     w.addEventListener('vilda:user-state-cleared', wyczysc);
     d.addEventListener('vilda:user-state-cleared', wyczysc);

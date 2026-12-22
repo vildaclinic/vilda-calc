@@ -48,11 +48,11 @@ function aplikacja({ zalogowany = null, odblokowany = false, gosc = false, dane 
   if (zalogowany) sessionStorage.setItem(SESJA, JSON.stringify({ v: 2, userId: zalogowany }));
   if (gosc) sessionStorage.setItem('VildaGuestMode', '1');
   for (const [k, v] of Object.entries(dane)) localStorage.setItem(k, v);
-  const stan = { konto: zalogowany || LEKARZ, odblokowany, gosc, gotowe: odblokowany || gosc, wstrzymaj: null, znacznik: 1, przyOdblokowaniu: [], przyBlokadzie: [] };
+  const stan = { konto: zalogowany || LEKARZ, odblokowany, gosc, gotowe: odblokowany || gosc, wstrzymaj: null, znacznik: 1, wczytanOdNowa: 0, przyOdblokowaniu: [], przyBlokadzie: [] };
   const w = Object.assign(new EventTarget(), {
     document: dokument(), sessionStorage, localStorage, crypto, atob, btoa, navigator: {}, frameElement: null, AbortController,
     setTimeout: (f, ms) => { const t = setTimeout(f, ms); t.unref(); return t; }, clearTimeout, setInterval() {},
-    fetch: async () => { throw new Error('bez sieci'); },
+    fetch: async () => { throw new Error('bez sieci'); }, location: { reload() { stan.wczytanOdNowa++; } },
     VildaVault: { isUnlocked: () => stan.odblokowany, getCurrentUser: () => stan.odblokowany ? { userId: stan.konto } : null,
       onUnlock: f => stan.przyOdblokowaniu.push(f), onLock: f => stan.przyBlokadzie.push(f),
       getEntitlementSlotId: async () => { await stan.wstrzymaj?.promise; return MIEJSCE; },
@@ -78,7 +78,7 @@ function aplikacja({ zalogowany = null, odblokowany = false, gosc = false, dane 
 // Strona kalkulatora w panelu powłoki albo otwarta osobno. widoki — kolejne widoki, które zobaczyłby użytkownik.
 function strona(app, { osobno = false } = {}) {
   const w = osobno ? app.w : Object.assign(new EventTarget(), { document: dokument(), sessionStorage: app.w.sessionStorage, localStorage: app.w.localStorage,
-    AbortController, frameElement: { matches: s => s === 'iframe.app-pane' }, parent: app.w, top: app.w });
+    AbortController, frameElement: { matches: s => s === 'iframe.app-pane' }, parent: app.w, top: app.w, location: app.w.location });
   if (!osobno) w.VildaSession = sesja(w);
   const zegary = new Map(), bloki = [], widoki = [], elementy = w.document.elementy;
   let numer = 0;
@@ -228,5 +228,21 @@ describe('kalkulator dawki GH / IGF-1: strona otwarta osobno', () => {
     app.wyslij('vilda:auth-loaded'); app.wyslij('vilda:session-changed');
     await chwila();
     expect([s.widok(), s.bloki.length]).toEqual([koniec, pro ? 1 : 0]);
+  });
+
+  // Przeglądarka oddaje stronę z pamięci razem z otwartym kontem i wpisami, także po wylogowaniu na innej stronie.
+  it('po „Wstecz” wczytuje się od nowa i nie pokazuje wpisów; panel w powłoce zostaje', async () => {
+    const app = aplikacja({ zalogowany: LEKARZ, odblokowany: true, powloka: false, dane: { [PODPIS + LEKARZ]: await podpis() } });
+    await app.wczytajPlan();
+    const s = strona(app, { osobno: true });
+    await chwila();
+    s.w.dispatchEvent(zdarzenie('pageshow', { persisted: false }));
+    expect([s.widok(), app.stan.wczytanOdNowa, s.bloki[0].usuniety]).toEqual(['jest', 0, false]);
+    s.w.dispatchEvent(zdarzenie('pageshow', { persisted: true }));
+    expect([app.stan.wczytanOdNowa, s.bloki[0].usuniety, s.elementy.ghKalkulator.dzieci]).toEqual([1, true, []]);
+
+    const wPowloce = await otwarty();
+    wPowloce.s.w.dispatchEvent(zdarzenie('pageshow', { persisted: true }));
+    expect([wPowloce.app.stan.wczytanOdNowa, wPowloce.s.bloki[0].usuniety, wPowloce.s.bloki[0].czyszczen]).toEqual([0, false, 0]);
   });
 });

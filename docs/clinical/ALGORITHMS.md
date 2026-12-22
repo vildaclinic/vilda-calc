@@ -52665,7 +52665,8 @@ kalkulator jest w obu miejscach.
 
 **Pola.** Program i „Masa ciała”, pod nimi „Preparat”, „Dawka podawana” ⇄ „Dawka na kg”; dalej jak w Karcie: linia dawki,
 notki, ostrzeżenia, „Wydanie leku” (90 dni, 180 dni, „Inny okres”), ilość leku, proponowana data kontroli, „Kopiuj zalecenia”.
-Nie ma „Zaplanuj kontrolę”. Tryb bloku: `ctx.presentation === 'kalkulator'`.
+Nie ma „Zaplanuj kontrolę”. Tryb bloku: `ctx.presentation === 'kalkulator'`. Na najwęższych telefonach (320 px) obie dawki stoją
+jedna pod drugą. Na szerokim ekranie (od 1400 px) strona zajmuje też prawą kolumnę, jak Lab i Terminarz: bez skrótu pacjenta.
 
 | Sytuacja | Co widzi lekarz |
 |---|---|
@@ -52674,22 +52675,26 @@ Nie ma „Zaplanuj kontrolę”. Tryb bloku: `ctx.presentation === 'kalkulator'`
 | masa powyżej 300 kg | od razu „Sprawdź masę ciała (2–300 kg).”, bez wyniku i bez kopiowania |
 | masa poniżej 2 kg, ujemna albo nie liczba | to samo, ale po wyjściu z pola (żeby komunikat nie migał przy pisaniu) |
 | zmiana programu | masa zostaje, dawka zaczyna się od zalecanej w nowym programie |
-| zmiana preparatu | jak w Karcie: dawka zostaje przy tej samej jednostce, inaczej zaczyna się od zalecanej |
+| zmiana preparatu (z listy albo „Zmień na …”) | jak w Karcie: dawka zostaje przy tej samej jednostce, także wpisana przed masą; inaczej zaczyna się od zalecanej |
 
 **Dawka a zmiana masy (te same reguły co w Karcie i DocPro, P-GH-DAWKA-PODAWANA).**
 - Dawka zalecana, której lekarz nie zmieniał, idzie za masą.
 - Dawka wpisana w mg albo na kg przy podanej masie jest dawką podawaną: po zmianie masy mg zostają, zmienia się dawka na kg.
   Ponieważ bez pacjenta nowa masa często oznacza inne dziecko, pod dawką stoi wtedy: „Dawka 1,4 mg/d była ustalona dla masy
-  40,2 kg. Jeśli liczysz dla innego pacjenta, kliknij „Wyczyść pola”.” Linia znika po wpisaniu nowej dawki, po powrocie do
+  40,2 kg. Jeśli liczysz dla innego pacjenta, kliknij „Wyczyść pola”.” Linia podaje dawkę ustaloną dla tamtej masy także
+  wtedy, gdy przy nowej masie działa limit Increlexu albo zmienił się preparat. Znika po wpisaniu nowej dawki, po powrocie do
   tamtej masy, po zmianie programu i po „Wyczyść pola”. Dawka w mg wpisana przed masą liczy się jako ustalona dla pierwszej
   podanej masy.
-- Dawka na kg wpisana bez masy zostaje dawką na kg: mg liczą się z każdej podanej masy.
+- Dawka na kg wpisana bez masy zostaje dawką na kg: mg liczą się od wpisu lekarza przy każdej podanej masie, także po zmianie
+  preparatu o tej samej jednostce. Zaokrągla się raz, z tym samym wyjaśnieniem „Wpisano … Zaokrąglono …” co w Karcie.
+- Dawka zaokrąglona do 0 mg (np. 2 kg i Genotropin 12 mg) nie przechodzi na następną masę: liczy się wtedy dawka zalecana.
 
 **Prywatność i czyszczenie.** Kalkulator nie czyta karty pacjenta ani wizyty (także masy), niczego nie zapisuje: ani w wizycie,
 ani w sejfie, ani w Terminarzu, ani w pamięci urządzenia. Przy otwartej karcie pole masy jest puste. Wartości żyją tylko
 w pamięci strony: zostają po przejściu na inny ekran i powrocie, a znikają po „Wyczyść pola”, po „Wyczyść” w menu (gdy nie
 wybrano pacjenta), po otwarciu, zmianie i zamknięciu karty pacjenta, po przejściu do innej wizyty, po zmianie konta, po
-wylogowaniu i po zamknięciu aplikacji — jak HOMA-IR. „Wyczyść pola” dotyczy tylko tego kalkulatora.
+wylogowaniu i po zamknięciu aplikacji — jak HOMA-IR. „Wyczyść pola” dotyczy tylko tego kalkulatora. Strona otwarta osobno
+wczytuje się po „Wstecz” od nowa: przeglądarka oddałaby ją z pamięci razem z wpisami i poprzednim kontem, także po wylogowaniu.
 
 **Dostęp (`vilda_gh_kalkulator.js`).** W aplikacji plan potwierdza powłoka (jej `VildaProAccess`), na stronie otwartej osobno —
 sama strona. Pola powstają dopiero przy potwierdzonym planie. Konto bez planu i gość widzą kartę „Kalkulator dawki GH / IGF-1
@@ -52704,25 +52709,29 @@ Odnowienie planu nie zasłania pól ani nie przerywa wpisywania. Wygaśnięcie i
 | SNP, Omnitrope 10 mg, 40,2 kg | 1,0 mg/d; 0,025 mg/kg/d; 0,174 mg/kg/tydz (0,52 IU/kg/tydz), 7 mg/tydz; 90 dni ≈ 90 mg → 9 wkładów, 2 opakowania (po 5); kontrola 22.03.2027 |
 | Jak wyżej, wpis 1,4 mg/d; potem masa 32 kg | 0,035 mg/kg/d; po zmianie masy dalej 1,4 mg/d, 0,044 mg/kg/d i linia o masie 40,2 kg |
 | SGA, Omnitrope 10 mg, bez masy; potem 20 kg | 0,036 mg/kg/d bez dawki w mg; potem 0,7 mg/d |
+| SNP, Genotropin 5,3 mg, wpis 0,045 mg/kg/d bez masy; potem 60 kg i „Zmień na Genotropin 12 mg” | 2,7 mg/d; po zmianie preparatu dalej 2,7 mg/d i 0,045 mg/kg/d, 21 wkładów na 90 dni |
 | SNP, Ngenla 24 mg, 40,2 kg | 26,6 mg/tydz; 0,66 mg/kg/tydz; ostrzeżenie z „Zmień na Ngenla 60 mg” |
 | Leczenie IGF-1, Increlex 40 mg, 40,2 kg; potem 32 kg | 1,6 mg na podanie 2 razy na dobę, 8 fiolek na 90 dni; potem 1,3 mg na podanie |
+| Leczenie IGF-1, Increlex 40 mg, 20 kg, wpis 2,4 mg na podanie; potem 10 kg | 1,2 mg na podanie (limit 0,12 mg/kg) i linia „Dawka 2,4 mg na podanie była ustalona dla masy 20 kg …” |
 | 1,9 kg albo 301 kg | „Sprawdź masę ciała (2–300 kg).”, bez dawki |
 
 **Ograniczenia.** Jak P-GH-WYDANIE-KARTA. Kalkulator nie zna wieku ani wzrostu, więc nie ocenia wskazań ani kryteriów programu.
 Dostęp z planem PRO jest sprawdzany w przeglądarce, tak jak w Karcie i w DocPro.
 
 **Testy.** `tests/unit/kalkulator-gh-plan.test.mjs` — prawdziwy `vilda_pro_access.js` z fikcyjnym kluczem: konto bez planu, gość,
-plan potwierdzony od razu, późno i wcale, odnowienie, wygaśnięcie i utrata, zmiana i zamknięcie karty pacjenta, zmiana konta.
+plan potwierdzony od razu, późno i wcale, odnowienie, wygaśnięcie i utrata, zmiana i zamknięcie karty pacjenta, zmiana konta,
+powrót strony otwartej osobno z pamięci przeglądarki („Wstecz”).
 `tests/unit/gh-wydanie-siatka.test.mjs` — „masa podana po programie i preparacie daje ten sam wynik co masa podana na początku”
 (wszystkie programy i preparaty); wzory pilnuje tam niezmieniony test różnicowy modelu z kalkulatorem DocPro.
 `tests/unit/kalkulator-gh.test.mjs` — blok kalkulatora obok bloku Karty na każdym programie, preparacie i trzech masach: te same
-pola, ostrzeżenia, wydanie leku i tekst zaleceń; reguły zmiany masy i preparatu, granice 2–300 kg; przy otwartej wizycie blok
-nie pyta o dane pacjenta i niczego nie zapisuje.
+pola, ostrzeżenia, wydanie leku i tekst zaleceń, także gdy dawkę wpisano przed masą i po każdej zmianie preparatu; reguły
+zmiany masy i preparatu, granice 2–300 kg; przy otwartej wizycie blok nie pyta o dane pacjenta i niczego nie zapisuje.
 `tests/e2e/kalkulator-gh.spec.mjs` — menu, obliczenie przy otwartej karcie bez danych pacjenta, tekst zaleceń, brak zapisu
 w sejfie, Terminarzu i pamięci strony, powrót z innego ekranu, zmiana i zamknięcie karty, „Wyczyść pola” i „Wyczyść” w menu,
 plan PRO, gość, strona otwarta osobno. `tests/e2e/kalkulator-gh-pola.spec.mjs` — sytuacje z tabeli i reguły zmiany masy.
-`tests/e2e/kalkulator-gh-mobile.spec.mjs` — telefon: pola jedno pod drugim, cele 44 px, bez przewijania w bok. Karta pacjenta
-bez zmian: `home-gabinet-gh-wydanie*.spec.mjs`.
+`tests/e2e/kalkulator-gh-mobile.spec.mjs` — telefon (390 i 320 px): pola jedno pod drugim, liczby nieucięte, cele 44 px, bez
+przewijania w bok. `tests/e2e/footer-rail-alignment.spec.mjs` — szeroki ekran bez pustej prawej kolumny. Karta pacjenta bez zmian:
+`home-gabinet-gh-wydanie*.spec.mjs`.
 
 **Wdrożenie i cofnięcie.** Bez zmiany danych, sejfu, synchronizacji i kopii. Strona, skrypt i arkusz są dostępne offline (paczka
 interfejsu wizyt; HTML osobno). Cofnięcie = rewert PR.

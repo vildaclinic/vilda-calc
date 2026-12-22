@@ -97,7 +97,7 @@
     masaCiala: 'Masa ciała',
     wpiszMase: 'Wpisz masę ciała, a kalkulator poda dawkę i ilość leku.',
     masaBledna: 'Sprawdź masę ciała (2–300 kg).',
-    dawkaZInnejMasy: function (dawka, kg) { return 'Dawka ' + dawka + ' była ustalona dla masy ' + kg + ' kg. Jeśli liczysz dla innego pacjenta, kliknij „Wyczyść pola”.'; }
+    dawkaZInnejMasy: function (dawka, kg) { return 'Dawka ' + dawka + ' była ustalona dla masy ' + kg + '\u00a0kg. Jeśli liczysz dla innego pacjenta, kliknij „Wyczyść pola”.'; }
   };
   var POLA = ['podawana', 'kg', 'kgNaPodanie'];
   var LIMIT_STANOW = 24;
@@ -406,7 +406,8 @@
 
   function naglowek(c, we, meta) {
     // W zakładce „Wydanie leku” (decyzja 2026-12-09, Z6 p. 5) tytuł tylko dla czytnika — nazwę mówi zakładka.
-    var head = el('div', 'vpt-gw-head'), h = el('h5', c.ctx.zakladka ? 'vpt-gw-title vpt-ghp-sr' : 'vpt-gw-title', TEKSTY.tytul);
+    // Na stronie kalkulatora blok stoi zaraz pod tytułem strony (h1), w Karcie głębiej.
+    var head = el('div', 'vpt-gw-head'), h = el(c.ctx.presentation === 'kalkulator' ? 'h2' : 'h5', c.ctx.zakladka ? 'vpt-gw-title vpt-ghp-sr' : 'vpt-gw-title', TEKSTY.tytul);
     h.id = idPola(c, 'tytul');
     head.appendChild(h);
     if (meta) { var mt = el('p', 'vpt-meta vpt-gw-meta', meta); head.appendChild(mt); c.e.meta = mt; }
@@ -596,8 +597,9 @@
     ustawPole(c, 'masa', B.masaTekst);
     c.e.masa.setAttribute('aria-invalid', B.masaBlad ? 'true' : 'false');
     if (B.masaBlad) tekst = TEKSTY.masaBledna;
-    else if (!bezMasy && s.kotwica === 'podawana' && B.masaDawki > 0 && B.masaDawki !== s.masa) {
-      tekst = TEKSTY.dawkaZInnejMasy(W().fmt(parseFloat(s.pola.podawana), 3) + ' ' + j.podawana + (s.widoczne.kgNaPodanie ? ' na podanie' : ''),
+    else if (B.masaDawki === s.masa) B.mgDawki = parseFloat(s.pola.podawana);
+    else if (!bezMasy && s.kotwica === 'podawana' && B.masaDawki > 0) {
+      tekst = TEKSTY.dawkaZInnejMasy(W().fmt(B.mgDawki, 3) + '\u00a0' + j.podawana + (s.widoczne.kgNaPodanie ? ' na podanie' : ''),
         W().fmt(B.masaDawki, 2));
     }
     // Ta sama treść zostaje w miejscu: czytnik ekranu nie powtarza jej po każdym znaku wpisanym w innym polu.
@@ -793,18 +795,22 @@
   // ---------- kalkulator bez pacjenta: masa ----------
   // Zakres jak w polach masy formularzy (2–300 kg); poza nim nie ma wyniku. Komunikat po wyjściu z pola, a powyżej 300 kg
   // od razu (dalsze cyfry już tego nie poprawią), żeby nie migał przy pisaniu. Dawka podawana ustalona przez lekarza
-  // zostaje przy zmianie masy, jak w Karcie i DocPro; masa, dla której powstała, to B.masaDawki.
+  // zostaje przy zmianie masy, jak w Karcie i DocPro; B.masaDawki to masa, dla której powstała, a B.mgDawki — ta dawka.
+  // Dawka wpisana bez masy (B.wpis) liczy się po każdej zmianie masy i preparatu tak, jakby lekarz wpisał ją teraz: razem
+  // z zaokrągleniem i jego notką. Dawka w mg wiąże się z pierwszą podaną masą, dawka na kg zostaje dawką na kg.
   function masaKalkulatora(B, tekst, gotowe) {
     var m = W(), t = String(tekst || '').trim(), kg = /^\d+(?:[.,]\d*)?$/.test(t) ? parseFloat(doModelu(t)) : NaN;
     var ok = kg >= 2 && kg <= 300;
     B.masaTekst = gotowe && ok ? doPola(kg) : tekst;
     B.masaBlad = t !== '' && !ok && (gotowe || kg > 300);
     B.pomiar = { masa: ok ? kg : null };
-    // Bez masy propozycja programu wraca do pól jak na początku; dawkę wpisaną przez lekarza (w mg albo na kg) zostawiamy.
-    if (!ok && B.s.kotwica !== 'podawana' && B.s.doctorPerKgDose == null) B.s = m.nowy({ program: B.program, lek: B.s.lek, masa: null });
+    // Bez masy propozycja programu wraca do pól jak na początku, a dawka lekarza zostaje. Dawki, która zaokrągliła się do
+    // 0 mg, nie ma czego zostawiać: nowa masa zaczyna od propozycji.
+    var podana = B.s.kotwica === 'podawana', zero = podana && !(parseFloat(B.s.pola.podawana) > 0);
+    if (zero || (!ok && !podana && B.s.doctorPerKgDose == null)) { B.s = m.nowy({ program: B.program, lek: B.s.lek, masa: null }); B.masaDawki = null; }
     m.ustawMase(B.s, B.pomiar.masa);
-    // Dawka w mg wpisana przed masą: pierwsza podana masa jest tą, dla której dawkę ustalono.
-    if (gotowe && ok && B.s.kotwica === 'podawana' && B.masaDawki == null) B.masaDawki = kg;
+    if (B.wpis) m.wpisz(B.s, B.wpis.pole, B.wpis.tekst);
+    if (gotowe && ok && B.wpis && B.wpis.pole === 'podawana') { B.masaDawki = kg; B.wpis = null; }
   }
   // Bez masy mg i mg/kg nie dają się przeliczyć: pokazujemy tylko dawkę, którą wpisał lekarz (drugie pole puste), a bez
   // wpisu — propozycję programu z tyloma miejscami po przecinku, co z masą (SGA: 0,036, nie 0,03571428571428571).
@@ -817,11 +823,16 @@
   }
   function wartoscPola(c, p) { return c.we.kalkulator && c.B.wynik.brakMasy ? poleBezMasy(c.B.s, p) : c.B.s.pola[p]; }
   function podpowiedzKg(s, bezMasy) { return bezMasy && s.kotwica === 'podawana' ? '' : dawkaKg3(s.placeholderKg); }
-  // Zmiana preparatu bez masy: dawka wpisana przez lekarza zostaje, gdy nowy preparat ma tę samą jednostkę (z masą robi
-  // to model, zmienLek).
-  function wpisBezMasy(B) {
-    var s = B.s, pole = s.kotwica === 'podawana' ? 'podawana' : s.doctorPerKgDose != null ? 'kg' : null;
-    return pole && { pole: pole, tekst: pole === 'kg' ? String(s.doctorPerKgDose) : s.pola.podawana, jednostka: jednostki(B)[pole] };
+  // Zmiana preparatu (z listy albo „Zmień na …”): dawka lekarza zostaje, gdy nowy preparat ma tę samą jednostkę. Dawkę
+  // w mg przy podanej masie przenosi model (zmienLek), a dawkę wpisaną bez masy — ta funkcja, z tego, co wpisał lekarz.
+  function zmienPreparat(B, lek) {
+    var m = W(), s = B.s, bezMasy = B.wynik && B.wynik.brakMasy;
+    var wpis = B.wpis || (bezMasy && s.kotwica === 'podawana' ? { pole: 'podawana', tekst: s.pola.podawana } : null);
+    var jednostka = wpis && jednostki(B)[wpis.pole];
+    if (!m.zmienLek(s, lek)) return false;
+    B.tekst = { podawana: null, kg: null, kgNaPodanie: null };
+    if (wpis && jednostka === jednostki(B)[wpis.pole]) m.wpisz(s, wpis.pole, wpis.tekst); else B.wpis = null;
+    return true;
   }
 
   // ---------- zdarzenia ----------
@@ -836,6 +847,7 @@
       B.tekst[n] = t.value;
       m.wpisz(B.s, n, doModelu(t.value));
       B.masaDawki = B.s.masa;
+      B.wpis = c.we.kalkulator && B.s.masa == null ? { pole: n, tekst: doModelu(t.value) } : null;
       poZmianie(c);
     } else if (n === 'dni') {
       B.okres.dni = t.value.trim(); B.okres.zrodlo = 'dni';
@@ -854,7 +866,7 @@
       if (!B.nowe || programy.indexOf(t.value) < 0 || t.value === B.program) return;
       B.program = t.value;
       B.s = m.nowy({ program: B.program, lek: m.preparatDomyslny(B.program), masa: B.pomiar && B.pomiar.masa });
-      B.tekst = { podawana: null, kg: null, kgNaPodanie: null }; B.status = null; B.masaDawki = null;
+      B.tekst = { podawana: null, kg: null, kgNaPodanie: null }; B.status = null; B.masaDawki = null; B.wpis = null;
       m.przelicz(B.s);
       zachowajFokus(c); rysuj(c); przywrocFokus(c);
       zapisz(c);
@@ -862,10 +874,7 @@
     }
     if (n === 'masa') { masaKalkulatora(B, t.value, true); t.value = B.masaTekst; poZmianie(c); return; }
     if (n === 'preparat') {
-      var wpis = B.wynik && B.wynik.brakMasy ? wpisBezMasy(B) : null;
-      if (!m.zmienLek(B.s, t.value)) return;
-      B.tekst = { podawana: null, kg: null, kgNaPodanie: null };
-      if (wpis && wpis.jednostka === jednostki(B)[wpis.pole]) m.wpisz(B.s, wpis.pole, wpis.tekst);
+      if (!zmienPreparat(B, t.value)) return;
       poZmianie(c);
       zapisz(c);
       return;
@@ -910,8 +919,7 @@
       return;
     }
     if (a === 'pen-zmien') {
-      if (!m.zmienLek(B.s, b.dataset.gwLek)) return;
-      B.tekst = { podawana: null, kg: null, kgNaPodanie: null };
+      if (!zmienPreparat(B, b.dataset.gwLek)) return;
       poZmianie(c);
       zapisz(c);
       if (c.e.preparat) c.e.preparat.focus({ preventScroll: true });

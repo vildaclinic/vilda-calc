@@ -16,6 +16,7 @@
 .gh-kalk-head { display: flex; flex-direction: column; gap: 2px; }
 .gh-kalk-head h1 { margin: 0; color: var(--text); font-size: 1.5rem; font-weight: 600; line-height: 1.3; }
 .gh-kalk-head p { margin: 0; color: var(--text-muted); font-size: 15px; }
+.gh-kalk-nw { white-space: nowrap; }
 .gh-kalk-foot {
   display: flex;
   align-items: center;
@@ -35,6 +36,11 @@
 @container vpt-gw (max-width: 560px) {
   .gh-kalk-card .vpt-gw-grid.is-kalkulator > :is(.vpt-gw-f-program, .vpt-gw-f-masa) { grid-column: 1 / -1; }
   .gh-kalk-card .vpt-gw-actions { grid-template-columns: minmax(0, 1fr); }
+}
+/* Najwęższy telefon albo powiększony ekran (320 px): obie dawki jedna pod drugą, żeby liczba obok jednostki była cała. */
+@container vpt-gw (max-width: 279px) {
+  .gh-kalk-card .vpt-gw-grid.is-kalkulator > .vpt-gw-field { grid-column: 1 / -1; }
+  html.vilda-home-workspace .gh-kalk-card.vhome-treatment .vpt-gw .vpt-gw-chip { font-size: 13px; }
 }
 
 /* Karta planu PRO i wczytywanie — wygląd jak w DocPro (inline_docpro_00.css, #proGateBanner i #proGateLoading). */

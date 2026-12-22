@@ -13,7 +13,7 @@ const uklad = page => page.evaluate(() => {
   return {
     kolejnosc: ['program', 'masa', 'preparat', 'podawana', 'kg'].map(n => Math.round(r(blok.querySelector(`[data-gw="${n}"]`)).top)),
     lewe: new Set(['program', 'masa', 'preparat'].map(n => Math.round(r(blok.querySelector(`[data-gw="${n}"]`)).left))).size,
-    ciasne: kontrolki.filter(e => e.matches('input') && e.scrollWidth > e.clientWidth).map(e => e.dataset.gw),
+    ciasne: kontrolki.filter(e => e.matches('input, button') && e.scrollWidth > e.clientWidth).map(e => e.dataset.gw || e.textContent.trim()),
     male: kontrolki.filter(e => r(e).height < 44).map(e => e.dataset.gw || e.textContent.trim()),
     wBok: document.scrollingElement.scrollWidth > document.scrollingElement.clientWidth,
   };
@@ -38,6 +38,13 @@ test('Pola jedno pod drugim, wartości mieszczą się w polach, bez przewijania 
   await pole(page, 'preparat').selectOption({ label: 'Ngenla 24 mg' });
   await page.getByRole('button', { name: 'Inny okres' }).tap();
   await expect(pole(page, 'dni')).toBeVisible();
+  await sprawdz();
+  // Najwęższy telefon albo powiększony ekran iPhone'a (320 px): liczby obok jednostek i napisy przycisków dalej całe.
+  await page.setViewportSize({ width: 320, height: 693 });
+  await sprawdz();
+  await pole(page, 'preparat').selectOption({ label: 'Omnitrope 10 mg' });
+  await wpisz(page, 'masa', '40,2');
+  await expect(pole(page, 'kg')).toHaveValue('0,025');
   await sprawdz();
 });
 
