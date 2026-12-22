@@ -83,7 +83,7 @@
   <link href="vilda_chrome.css?v=75" rel="stylesheet">
   <script src="vilda_logger.js?v=2"></script>
 <script src="vilda_html.js?v=5"></script>
-<script src="vilda_persistence_adapter.js?v=48"></script>
+<script src="vilda_persistence_adapter.js?v=49"></script>
 <script src="vilda_reminders_privacy.js?v=1"></script>
 <script src="vilda_session_bridge.js?v=349"></script>
 <script src="vilda_init.js?v=6"></script>
@@ -1842,7 +1842,7 @@
   </script>
     <!-- Wymiary z wizyty są wejściem kalkulatora. Korekty lokalne nie zmieniają formularza pacjenta. -->
     <!-- Wspólne poprawki i funkcje interfejsu (mini summary, skróty) -->
-    <script defer src="vilda_dymek.js?v=1"></script><script defer src="vilda_tab_guard.js?v=5"></script><script defer src="vilda_visit_context.js?v=7"></script><script src="custom-fixes.js?v=96" defer></script>
+    <script defer src="vilda_dymek.js?v=1"></script><script defer src="vilda_tab_guard.js?v=5"></script><script defer src="vilda_visit_context.js?v=7"></script><script src="custom-fixes.js?v=97" defer></script>
   <script>
     (function () {
       let timer, binding;
@@ -1922,8 +1922,12 @@
           const sourceRowsEl = document.getElementById('sourceRows');
           if (!form || !sourceRowsEl) return;
 
-          const rowsData = Array.isArray(data.rows) ? data.rows : [];
-          if (rowsData.length === 0) return;
+          // Fields used before the visit data arrived keep the newer entry.
+          const touched = context.touched || new Set();
+          const rowsData = !touched.has('sourceRows') && Array.isArray(data.rows) ? data.rows : [];
+          if (rowsData.length === 0 && !touched.size) return;
+          const targetSel = document.getElementById('targetDrug');
+          const chosenTarget = touched.has('targetDrug') ? targetSel?.value : null;
 
           // Upewnij się, że mamy odpowiednią liczbę wierszy
           let domRows = Array.from(sourceRowsEl.querySelectorAll('.dose-row'));
@@ -1963,9 +1967,12 @@
           }
 
           // Ustaw wartości globalne
-          const targetSel = document.getElementById('targetDrug');
-          if (targetSel && data.targetDrug !== undefined) {
+          // A dose and its target share one drug group. When the draft and the newer
+          // entry come from different groups, keep the target that fits the dose.
+          if (targetSel && data.targetDrug !== undefined && targetSel.value !== chosenTarget) {
+            const shown = targetSel.value;
             targetSel.value = data.targetDrug;
+            if (touched.has('sourceRows') && targetSel.selectedIndex < 0) targetSel.value = shown;
           }
 
           // Only local overrides are restored. Version 2 has no provenance,
@@ -1974,6 +1981,7 @@
           const known = data.version === 3 && Array.isArray(data.manual) && data.source;
           const measures = ['weight', 'height'];
           for (const id of measures) {
+            if (touched.has(id)) continue;
             if (known ? data.manual.includes(id) : data[id] != null && data[id] !== context.user[id]) {
               context.manual.add(id);
               document.getElementById(id).value = data[id] ?? '';
@@ -1985,14 +1993,16 @@
           const cycleLenEl = document.getElementById('cycleLen');
           const hptaOnlyEl = document.getElementById('hptaOnly');
 
-          if (cycleLenEl && data.cycleLen !== undefined) cycleLenEl.value = data.cycleLen;
-          if (hptaOnlyEl && typeof data.hptaOnly === 'boolean') hptaOnlyEl.checked = data.hptaOnly;
+          if (cycleLenEl && data.cycleLen !== undefined && !touched.has('cycleLen')) cycleLenEl.value = data.cycleLen;
+          if (hptaOnlyEl && typeof data.hptaOnly === 'boolean' && !touched.has('hptaOnly')) hptaOnlyEl.checked = data.hptaOnly;
+          // The chart-only mode hides other fields. It needs an AAS dose.
+          updateAasFields();
           toggleHptaMode();
           updateRemoveButtons();
 
           // Zaznacz porównywane leki
           const compareSel = document.getElementById('compareDrugs');
-          if (compareSel && Array.isArray(data.compareDrugs)) {
+          if (compareSel && Array.isArray(data.compareDrugs) && !touched.has('compareDrugs')) {
             Array.from(compareSel.options).forEach(opt => {
               opt.selected = data.compareDrugs.includes(opt.value);
             });
@@ -2024,7 +2034,8 @@
       function resetSteroids(previous) {
         clearTimeout(timer);
         const persistence = window.VildaPersistence;
-        if (previous?.restorable && persistence?.readSteroidSession()?.owner === previous.owner) {
+        // Also a draft that still waits for the first confirmed measurements.
+        if (previous && persistence?.readSteroidSession()?.owner === previous.owner) {
           persistence.clearSteroidSession();
         }
 

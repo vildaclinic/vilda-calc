@@ -496,8 +496,6 @@ function getSaveReadiness(){
     else if(!vault.isUnlocked())reason="vault-locked";
     else if(typeof vault.getCurrentUser!=="function"||typeof vault.captureSyncOperationSession!=="function"||typeof vault.assertSyncOperationSession!=="function"||!(vault.getCurrentUser()||{}).userId)reason="owner-unavailable";
     else if(auth&&typeof auth.isBootReady==="function"&&!auth.isBootReady())reason="auth-pending";
-    else if(growthConflict())reason="growth-plan-changed";
-    else if(growthPending())reason="growth-plan-pending";
     else if(mainSessionPanelIsStale())reason="panel-stale";
     else if(mainSessionOwnerConflict)reason="main-session-owner-conflict";
     else if(pendingAcceptedPatientLoad)reason="accepted-load-pending";
@@ -506,6 +504,10 @@ function getSaveReadiness(){
     // An unlocked auth-wait RAF has not started restoring. A successful
     // explicit Save already cancels that older startup request.
     else if(mainSessionRestoreOwner||!explicitSave&&initialMainSessionRestoreQueued())reason="main-session-restore-pending";
+    // Every reason blocks saving. A disputed owner or an unfinished load is
+    // named first, so callers that check only those reasons still see them.
+    else if(growthConflict())reason="growth-plan-changed";
+    else if(growthPending())reason="growth-plan-pending";
     else if(dob&&typeof dob.restorePending==="function"&&dob.restorePending())reason="dob-restore-pending";
     else if(docpro&&(typeof docpro.isRestoring==="function"&&docpro.isRestoring()||typeof docpro.isReady==="function"&&!docpro.isReady()))reason="docpro-restore-pending";
     else{
@@ -954,7 +956,7 @@ function restoredLabVisitDraft(patientId,visitId){
 }
 // The outgoing form must still match the original native write. Compare
 // detached captures only. DocPro has no PAL or diet controls of its own.
-function confirmedDraftFields(route,saved,adapter,shell){
+function confirmedDraftFields(route,saved,adapter,shell,receiver){
   const live=Ee(Ce,CURRENT_USER_READONLY_CAPTURE);
   if(JSON.stringify(live.visit)!==JSON.stringify(saved.visit))return false;
   if(route==="klirens"){
@@ -966,7 +968,10 @@ function confirmedDraftFields(route,saved,adapter,shell){
     return keptRenalFieldsMatch(current,saved,adapter);
   }
   if(saved.clcr!=null){
-    const renal=adapter.readClcrSession();
+    // Klirens compares its own copy itself, in keptRenalSpecimenMatches. It may have
+    // stored its still empty form again by now, and only its controls show that the
+    // form is empty.
+    const renal=receiver==="klirens"?saved.clcr:adapter.readClcrSession();
     if(!renal||JSON.stringify(renal)!==JSON.stringify(saved.clcr))return false;
     if(live.clcr===null)live.clcr=renal;
   }
@@ -980,7 +985,7 @@ function confirmedDraftFields(route,saved,adapter,shell){
 }
 // Compare against the actual confirmed write, never an ambient snapshot.
 // Only the shell can validate the retired document and its successor.
-function confirmedDraftSource(payloadJSON,ownerId){
+function confirmedDraftSource(payloadJSON,ownerId,receiver){
   try{
     const witness=nativeSaveCarryWitness,authority=witness?.authority,scope=witness?.scope;
     if(witness?.kind!=="successful-main-write"||witness.payloadJSON!==payloadJSON||witness.adapter!==Z()
@@ -989,7 +994,7 @@ function confirmedDraftSource(payloadJSON,ownerId){
     const saved=JSON.parse(payloadJSON),visit=r.VildaVisitContext.capture(null,{patientId:null,readOnly:true});
     const writer=authority.panel.previousAnonymousDraftSource(authority.ticket);
     if(!writer||!visit?.visitId||visit.patientId!==null||visit.origin!=="explicit"||JSON.stringify(visit)!==JSON.stringify(saved.visit)
-      ||Bwczytany0()||!confirmedDraftFields(writer.route,saved,witness.adapter,authority.ticket.shell)
+      ||Bwczytany0()||!confirmedDraftFields(writer.route,saved,witness.adapter,authority.ticket.shell,receiver)
       ||JSON.stringify(witness.adapter.readMainSession({strict:true}))!==payloadJSON)return null;
     return nativeSaveCarryWitness===witness&&witness.adapter===Z()&&authority.panel===r.VildaPanelPacjent
       &&saveReceiptScopeCurrent(scope)&&!failedMainSessionWrite&&!pendingAcceptedPatientLoad&&!Bwczytany0()
@@ -3463,12 +3468,24 @@ function keptRenalSpecimenMatches(visible,saved,adapter){
   const renal=visible.clcr;
   if(!renal||typeof adapter?.readClcrSession!=="function")return false;
   const fields=adapter.readClcrSession({fieldsOnly:true});
-  if(saved.clcr!=null){
+  if(saved.clcr!=null&&!emptyClcrWorkingForm(saved.clcr,true)){
     if(!fields||JSON.stringify(adapter.readClcrSession())!==JSON.stringify(saved.clcr))return false;
     const stored=de(saved.clcr);delete stored.savedAtISO;
     return JSON.stringify(renal)===JSON.stringify(stored);
   }
-  if(fields!==null||!emptyClcrWorkingForm(renal,true)||Object.keys(renal.preservedInputs).length)return false;
+  // Klirens may store its own empty form before this comparison, also before
+  // the shared fields arrive, and restoring any own copy at page start keeps the
+  // default control values beside the visible ones. Accept those forms only
+  // without any specimen data and with each person or measurement field blank or
+  // equal to the visible one.
+  const stored=fields===null?null:adapter.readClcrSession();
+  if(!emptyClcrWorkingForm(renal,true)||fields!==null&&!emptyClcrWorkingForm(stored,true))return false;
+  for(const values of [renal.preservedInputs,stored?.inputs,stored?.preservedInputs,saved.clcr?.inputs,saved.clcr?.preservedInputs]){
+    for(const key of values?["fullName","name","age","ageMonths","sex","height","weight"]:[]){
+      const value=String(values[key]??"").trim();
+      if(value&&value!==String(renal.inputs[key]??"").trim())return false;
+    }
+  }
   const name=visible.name||"",user=visible.user;
   for(const key of ["fullName","name","age","ageMonths","sex","height","weight"]){
     if(!Object.prototype.hasOwnProperty.call(renal.inputs,key))continue;
