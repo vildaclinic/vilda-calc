@@ -130,7 +130,8 @@ function VildaGuardCurrentDecision() {
   try {
     var decision = indicator.getCurrentDecision();
     return { ready: !!(decision && decision.ready === true), state: decision && decision.state,
-      scope: decision && decision.scope, indicator: indicator, legacy: false };
+      scope: decision && decision.scope, indicator: indicator, legacy: false,
+      planConflict: decision && decision.ready !== true && decision.planConflict || null };
   } catch (_) { return { ready: false, state: "error", legacy: false }; }
 }
 // P-FORMULARZ-BEZ-KARTY: the indicator's qualifier of the fresh new_patient decision.
@@ -142,6 +143,9 @@ function VildaGuardUnboundForm() {
 }
 function VildaGuardDecisionCurrent(decision, receipt) {
   if (decision.legacy) return true;
+  if (decision.planConflict) {
+    try { return L() === decision.indicator && decision.indicator.isCurrentPlanConflict?.(decision.scope) === true; } catch (_) { return false; }
+  }
   if (!decision.ready || L() !== decision.indicator) return false;
   try {
     return receipt
@@ -167,13 +171,38 @@ function VildaGuardUnavailable(changed, state) {
     if (typeof f.alert === "function") f.alert(message);
   } catch (_) { /* The action remains cancelled if a notification is unavailable. */ }
 }
+// P-PRO-HISTORY (decyzja właściciela 2026-12-22): dane wpisane w innym planie lub
+// przed zalogowaniem można tylko odrzucić. Okno nie pokazuje, czyje to dane.
+function VildaGuardPlanCopy(reason) {
+  var end = reason === "closePatient" ? ["zamknąć kartę", "zamknij"] : reason === "clear" ? ["wyczyścić formularz", "wyczyść"] : ["przejść dalej", "przejdź dalej"];
+  return { variant: "dirty", kicker: "Dane z innego planu lub sprzed zalogowania", title: "Odrzucić te dane i " + end[0] + "?",
+    body: "Wpisano je w innym planie albo przed zalogowaniem na to konto. Nie można ich zapisać ani przenieść. " +
+      "Odrzucenie usunie wszystko z formularza. Zapisane karty pacjentów się nie zmienią.",
+    primary: "", discard: "Odrzuć dane i " + end[1], cancel: "Anuluj" };
+}
+// Blokadę zdejmuje tylko pełne „Wyczyść” tej strony; powłoka powtarza je w swoich
+// panelach. Wynik: "done", "discarded" (wybór trzeba powtórzyć) albo "refused".
+function VildaGuardDiscardPlanDraft(waiting) {
+  var doc = p(), data = f.VildaDataImportExport, clcr = !!doc.getElementById("clcrForm");
+  var button = doc.getElementById(clcr ? "clearBtn" : "clearAllDataBtn");
+  if (!button || typeof data?.discardGrowthConflict !== "function") return "refused";
+  return data.discardGrowthConflict(function () {
+    if (clcr) {
+      var event = new f.MouseEvent("click", { bubbles: true, cancelable: true, view: f });
+      event.clcrClearPatient = true; button.dispatchEvent(event); return;
+    }
+    button.__vugClearBypass = true;
+    try { button.click(); } finally { button.__vugClearBypass = false; }
+  }, waiting);
+}
 function I(options) { return VildaGuardRunDecision(options, VildaGuardCurrentDecision()); }
 function VildaGuardRunDecision(options, decision) {
   options = options || {};
   var proceed = typeof options.onProceed === "function" ? options.onProceed : function () {};
   var cancel = typeof options.onCancel === "function" ? options.onCancel : function () {};
-  if (!decision.ready || !VildaGuardDecisionCurrent(decision)) {
-    cancel(); VildaGuardUnavailable(decision.ready); return;
+  var plan = !decision.ready && !!decision.planConflict;
+  if (!decision.ready && !plan || !VildaGuardDecisionCurrent(decision)) {
+    cancel(); VildaGuardUnavailable(decision.ready || plan); return;
   }
   var reason = options.reason || "load", state = decision.state;
   var rapid = reason === "clear" && options.rapidClear && options.rapidClear.current() ? options.rapidClear : null;
@@ -191,7 +220,23 @@ function VildaGuardRunDecision(options, decision) {
   var visit = reason === "load" && !clcrOnly && !rapid && state !== "new_patient" &&
     options.openVisit && typeof options.openVisit === "object" ? options.openVisit : null;
   if (visit && typeof visit.isCurrent === "function" && !visit.isCurrent()) { cancel(); VildaGuardUnavailable(true); return; }
-  if (!visit && !(closing && options.confirmClean) && (clcrOnly || S(state) === "proceed") && !clcrPending) { proceed(); return; }
+  // P-PRO-HISTORY: „Wyczyść” i zamknięcie karty same zdejmują blokadę. Wczytanie musi
+  // najpierw odrzucić dane; czeka na nie dokładnie ten wybór, który zadał pytanie.
+  var planDraft = plan && !clcrOnly && (decision.planConflict === "draft" || state === "new_patient");
+  var waiting = plan && reason === "load" ? f.VildaDataImportExport?.waitingPatientLoad?.() || null : null;
+  function planProceed(next) {
+    if (reason !== "load") { next(); return; }
+    var result = b ? "refused" : VildaGuardDiscardPlanDraft(waiting);
+    // Wyczyszczony formularz kończy swoje zerowe timery, zanim wypełni go nowy pacjent.
+    if (result === "done") { f.setTimeout(next, 0); return; }
+    cancel();
+    if (result === "discarded") try { f.alert("Dane odrzucono. Wybierz pacjenta ponownie."); } catch (_) {}
+    else VildaGuardUnavailable(true);
+  }
+  if (!planDraft && !visit && !(closing && options.confirmClean) && (clcrOnly || S(state) === "proceed") && !clcrPending) {
+    if (plan && !clcrOnly) planProceed(proceed); else proceed();
+    return;
+  }
   if (decision.legacy) B();
   var doc = p();
   if (!doc || !doc.body) { if (closing) cancel(); else proceed(); return; }
@@ -254,8 +299,10 @@ function VildaGuardRunDecision(options, decision) {
       body: "Wyczyścisz bieżącą pracę. Zapisana dokumentacja pozostanie w bazie.",
       primary: "", discard: "Wyczyść", cancel: "Anuluj" };
   }
+  if (planDraft) { visit = null; isNew = false; patient = null; saveBlocked = false; copy = VildaGuardPlanCopy(reason); }
   if (visit) copy = VildaVisitSwitchCopy(visit, mainDirty, copy);
-  var note = [options.extraNote, clcrPending && mainDirty ? VildaKlirensGuardNote(reason) : "",
+  var note = planDraft ? clcrPending ? "Odrzucenie usunie też niezapisane oznaczenia i wynik Klirensu." : ""
+    : [options.extraNote, clcrPending && mainDirty ? VildaKlirensGuardNote(reason) : "",
     visit && clcrPending && !mainDirty ? "Przejście odrzuci też niezapisane oznaczenia i wynik Klirensu." : ""].filter(Boolean).join(" ");
   P(); b = true;
   var error = n("div", { class: "vug-err", role: "alert" });
@@ -424,7 +471,8 @@ function VildaGuardRunDecision(options, decision) {
     // passes onDiscard learns what this question named for discarding, so the
     // pane loading the next person does not ask about the same changes again.
     var shown = Object.freeze({ changes: mainDirty, clcr: clcrPending });
-    finish(typeof options.onDiscard === "function" ? function () { options.onDiscard(shown); } : proceed);
+    var next = typeof options.onDiscard === "function" ? function () { options.onDiscard(shown); } : proceed;
+    finish(plan && !clcrOnly ? function () { planProceed(next); } : next);
   });
   back.addEventListener("click", function () { if (!back.disabled) finish(cancel); });
   if (dismiss) dismiss.addEventListener("click", function () { if (!dismiss.disabled) finish(cancel); });
@@ -463,7 +511,7 @@ function VildaGuardRunDecision(options, decision) {
 function VildaGuardSamePatientReload(options) {
   options = options || {};
   var decision = VildaGuardCurrentDecision();
-  if (k(decision.state)) {
+  if (k(decision.state) || decision.planConflict) {
     return VildaGuardRunDecision(Object.assign({}, options, { reason: "load" }), decision);
   }
   function cancel(changed) {
@@ -495,7 +543,7 @@ function X(e){e=e||{};var t=typeof e.onProceed=="function"?e.onProceed:function(
       if (typeof event.preventDefault === "function") event.preventDefault();
       if (typeof event.stopImmediatePropagation === "function") event.stopImmediatePropagation();
       var clcrDecision = VildaGuardCurrentDecision();
-      if (!clcrDecision.ready) { VildaGuardUnavailable(false); return; }
+      if (!clcrDecision.ready && !clcrDecision.planConflict) { VildaGuardUnavailable(false); return; }
       VildaGuardRunDecision({ reason: "clear", clcrOnly: true, onProceed: function () {
         try { button.__vugClearBypass = true; button.click(); } catch (_) {}
       } }, clcrDecision);
@@ -513,7 +561,7 @@ function X(e){e=e||{};var t=typeof e.onProceed=="function"?e.onProceed:function(
     if (decision.ready && !k(decision.state) && !VildaKlirensGuardHasPending()) return;
     if (typeof event.preventDefault === "function") event.preventDefault();
     if (typeof event.stopImmediatePropagation === "function") event.stopImmediatePropagation();
-    if (!decision.ready) { VildaGuardUnavailable(false); return; }
+    if (!decision.ready && !decision.planConflict) { VildaGuardUnavailable(false); return; }
     VildaGuardRunDecision({ reason: "clear", onProceed: function () {
       try { button.__vugClearBypass = true; button.click(); } catch (_) {}
     } }, decision);

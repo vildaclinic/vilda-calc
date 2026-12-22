@@ -302,6 +302,31 @@ function visitBisphosBaseline(visit){
     return encounter?.getVisitBisphosBaseline?.(visit.patientId,visit.visitId);
   }catch{return undefined}
 }
+// P-PRO-HISTORY: a lasting plan conflict is not a wait. The decision stays not
+// ready (nothing may be saved, compared or loaded), but the guard can offer to
+// discard the data. Any operation still in progress keeps the ordinary refusal;
+// an unfinished intake calculation is cancelled by the clear itself.
+function decisionPlanConflict(owner){
+  try{
+    if(!owner||owner.guest||!owner.unlocked||n.VildaGrowthMode?.pending?.()!==false||n.VildaPersistence?.isGrowthSessionBlocked?.()!==true)return null;
+    if(n.__vildaPersistRestoring===true||n.__vildaLustroWpis===true)return null;
+    var auth=n.VildaAuthUI,api=n.VildaDataImportExport,dob=n.VildaDobAge,panel=n.VildaPanelPacjent;
+    if(auth?.isBootReady?.()===false||api?.isSaveUserDataPending?.()===true||api?.isMainSessionRestorePending?.()===true||
+      dob?.restorePending?.()===true||panel?.nieaktualny?.()===true)return null;
+    return api?.growthConflictContent?.()||null;
+  }catch{return null}
+}
+// The answer belongs to the same account, patient and plan change. New data
+// found after "nothing to discard" needs its own question.
+function isCurrentPlanConflict(scope){
+  var original=decisionScopes.get(scope);
+  if(!original?.planConflict)return false;
+  try{
+    var content=decisionPlanConflict(original.owner);
+    return !!content&&(content==="empty"||original.planConflict==="draft")&&
+      n.VildaPersistence.growthGeneration()===original.planGeneration&&sameDecisionOwner(original.owner,decisionOwner());
+  }catch{return false}
+}
 function readCurrentDecision(afterSave){
   var owner,generation=statusGeneration,state=i.HIDDEN,reference=null,fingerprint=null,ready=false,readAt=Date.now();
   try{
@@ -333,9 +358,10 @@ function readCurrentDecision(afterSave){
       ready=sameDecisionOwner(owner,decisionOwner())&&generation===statusGeneration&&decisionReady(owner,afterSave);
     }
   }catch{ready=false}
-  var scope=Object.freeze({});
-  decisionScopes.set(scope,{owner:owner,generation:generation,reference:reference,fingerprint:fingerprint,ready:ready,state:state,readAt:readAt});
-  return Object.freeze({ready:ready,state:state,scope:scope});
+  var planConflict=ready?null:decisionPlanConflict(owner),scope=Object.freeze({});
+  decisionScopes.set(scope,{owner:owner,generation:generation,reference:reference,fingerprint:fingerprint,ready:ready,state:state,readAt:readAt,
+    planConflict:planConflict,planGeneration:planConflict?n.VildaPersistence.growthGeneration():null});
+  return Object.freeze(planConflict?{ready:ready,state:state,scope:scope,planConflict:planConflict}:{ready:ready,state:state,scope:scope});
 }
 // P-WIZYTA-PRZYDZIAL (2026-11-19): the read-only decision never allocates an
 // encounter, but autosave and the status checks do (VildaVisitContext.capture)
@@ -1549,4 +1575,4 @@ function F(){
     else if(reason==="clear"&&statusOwnsVisibleForm()&&unboundRecordForm(i.NEW_PATIENT))
       scheduleSharedStatusReconcile();
   }catch{}
-}),typeof n.addEventListener=="function"&&n.addEventListener("vilda:user-state-cleared",function(){try{K()}catch{}});var e=0,t=setInterval(function(){var r=!1;["saveDataBtnSidebar"].forEach(function(a){var u=n.document.getElementById(a);u&&!u.__vildaSSIBound&&(u.addEventListener("click",F),u.__vildaSSIBound=!0,r=!0)}),e++,(r||e>50)&&clearInterval(t)},100)}}function ce(){z||(z=setInterval(function(){(s===i.SAVED||s===i.DIRTY)&&g()},3e4))}function q(){if(typeof n.document>"u"){$();return}if(n.document.readyState==="loading"){n.document.addEventListener("DOMContentLoaded",q,{once:!0});return}$(),se(),ce();var e=n.VildaVault;e&&typeof e.isUnlocked=="function"&&e.isUnlocked()&&V(),typeof n.addEventListener=="function"&&n.addEventListener("load",function(){try{var t=n.VildaVault;t&&typeof t.isUnlocked=="function"&&t.isUnlocked()&&!D?V():g()}catch{}},{once:!0})}n.VildaSaveStatusIndicator={STATES:i,getCurrentDecision:getCurrentDecision,isCurrentDecision:isCurrentDecision,isCurrentDecisionOwner:isCurrentDecisionOwner,isSameDecisionContent:isSameDecisionContent,getUnchangedDecisionAfterSaveError:getUnchangedDecisionAfterSaveError,isCurrentDecisionAfterSave:isCurrentDecisionAfterSave,isSubmittedFormCurrent:isSubmittedFormCurrent,reconcileFromSharedReference:reconcileFromSharedReference,isReadyForSharedReference:isReadyForSharedReference,notifySaveStarted:F,notifySaveCancelled:cancelUnconfirmedSaveStatus,notifyRapidVisitSaved:notifyRapidVisitSaved,notifySaveFailed:function(e){h=e?String(e):null;c(i.ERROR)},getState:function(){return s},getUnboundForm:function(state){return unboundRecordForm(state)},getReferenceFingerprint:function(){return f},getSavedVisitPresentation:getSavedVisitPresentation,getLastSavedAtISO:function(){return l},getLastSnapshotCount:function(){return d},getLastPatientName:function(){return v},notifyExternalChange:function(t){try{if(n.__vildaPersistRestoring===!0)return}catch{}o&&clearTimeout(o),o=setTimeout(ue,400)},_onFormChange:J,_debouncedOnFormChange:w,_onUnlock:V,_onLock:Y,_onPatientSaved:W,_onPatientLoaded:G,_onJsonImported:x,_onStateRestored:Z,_onUserStateCleared:K,_onSaveClicked:F,_computeFormFingerprint:Q,_computeCanonicalFingerprint:E,_reconcileState:j,_readPersistedRef:k,_writePersistedRef:U,_clearPersistedRef:N,_setReferenceFingerprint:function(e){f=e},_forceTransition:function(e){c(e)},_relativeTime:R,_buildTitleAttr:H,_setLastSavedAtISO:function(e){l=e},_setLastSnapshotCount:function(e){d=e},_setLastPatientName:function(e){v=e},_setDirtyStartedAt:function(e){S=e},_setLastError:function(e){h=e}},typeof n<"u"&&(n.__vildaSaveStatusDebug=function(){var e=n.VildaVault,t=n.document&&n.document.getElementById("vildaPatientChip"),r={state:s,vaultUnlocked:!!(e&&typeof e.isUnlocked=="function"&&e.isUnlocked()),myVaultUnlockedFlag:D,referenceFingerprint:f?"["+f.length+" znak\xF3w]":null,lastSavedAtISO:l,lastSnapshotCount:d,lastPatientName:v,chipExists:!!t,chipClasses:t?t.className:null,chipTitle:t?t.getAttribute("title"):null,collectUserDataExists:typeof n.collectUserData,formMostlyEmpty:null};try{if(typeof n.collectUserData=="function"){var a=n.collectUserData({source:"debug"});r.formData=a?{name:a.name,user:a.user}:null,r.formMostlyEmpty=_()}}catch(u){r.formDataError=String(u)}return console.table(r),r}),q()})(typeof window<"u"?window:globalThis);
+}),typeof n.addEventListener=="function"&&n.addEventListener("vilda:user-state-cleared",function(){try{K()}catch{}});var e=0,t=setInterval(function(){var r=!1;["saveDataBtnSidebar"].forEach(function(a){var u=n.document.getElementById(a);u&&!u.__vildaSSIBound&&(u.addEventListener("click",F),u.__vildaSSIBound=!0,r=!0)}),e++,(r||e>50)&&clearInterval(t)},100)}}function ce(){z||(z=setInterval(function(){(s===i.SAVED||s===i.DIRTY)&&g()},3e4))}function q(){if(typeof n.document>"u"){$();return}if(n.document.readyState==="loading"){n.document.addEventListener("DOMContentLoaded",q,{once:!0});return}$(),se(),ce();var e=n.VildaVault;e&&typeof e.isUnlocked=="function"&&e.isUnlocked()&&V(),typeof n.addEventListener=="function"&&n.addEventListener("load",function(){try{var t=n.VildaVault;t&&typeof t.isUnlocked=="function"&&t.isUnlocked()&&!D?V():g()}catch{}},{once:!0})}n.VildaSaveStatusIndicator={STATES:i,getCurrentDecision:getCurrentDecision,isCurrentDecision:isCurrentDecision,isCurrentDecisionOwner:isCurrentDecisionOwner,isCurrentPlanConflict:isCurrentPlanConflict,isSameDecisionContent:isSameDecisionContent,getUnchangedDecisionAfterSaveError:getUnchangedDecisionAfterSaveError,isCurrentDecisionAfterSave:isCurrentDecisionAfterSave,isSubmittedFormCurrent:isSubmittedFormCurrent,reconcileFromSharedReference:reconcileFromSharedReference,isReadyForSharedReference:isReadyForSharedReference,notifySaveStarted:F,notifySaveCancelled:cancelUnconfirmedSaveStatus,notifyRapidVisitSaved:notifyRapidVisitSaved,notifySaveFailed:function(e){h=e?String(e):null;c(i.ERROR)},getState:function(){return s},getUnboundForm:function(state){return unboundRecordForm(state)},getReferenceFingerprint:function(){return f},getSavedVisitPresentation:getSavedVisitPresentation,getLastSavedAtISO:function(){return l},getLastSnapshotCount:function(){return d},getLastPatientName:function(){return v},notifyExternalChange:function(t){try{if(n.__vildaPersistRestoring===!0)return}catch{}o&&clearTimeout(o),o=setTimeout(ue,400)},_onFormChange:J,_debouncedOnFormChange:w,_onUnlock:V,_onLock:Y,_onPatientSaved:W,_onPatientLoaded:G,_onJsonImported:x,_onStateRestored:Z,_onUserStateCleared:K,_onSaveClicked:F,_computeFormFingerprint:Q,_computeCanonicalFingerprint:E,_reconcileState:j,_readPersistedRef:k,_writePersistedRef:U,_clearPersistedRef:N,_setReferenceFingerprint:function(e){f=e},_forceTransition:function(e){c(e)},_relativeTime:R,_buildTitleAttr:H,_setLastSavedAtISO:function(e){l=e},_setLastSnapshotCount:function(e){d=e},_setLastPatientName:function(e){v=e},_setDirtyStartedAt:function(e){S=e},_setLastError:function(e){h=e}},typeof n<"u"&&(n.__vildaSaveStatusDebug=function(){var e=n.VildaVault,t=n.document&&n.document.getElementById("vildaPatientChip"),r={state:s,vaultUnlocked:!!(e&&typeof e.isUnlocked=="function"&&e.isUnlocked()),myVaultUnlockedFlag:D,referenceFingerprint:f?"["+f.length+" znak\xF3w]":null,lastSavedAtISO:l,lastSnapshotCount:d,lastPatientName:v,chipExists:!!t,chipClasses:t?t.className:null,chipTitle:t?t.getAttribute("title"):null,collectUserDataExists:typeof n.collectUserData,formMostlyEmpty:null};try{if(typeof n.collectUserData=="function"){var a=n.collectUserData({source:"debug"});r.formData=a?{name:a.name,user:a.user}:null,r.formMostlyEmpty=_()}}catch(u){r.formDataError=String(u)}return console.table(r),r}),q()})(typeof window<"u"?window:globalThis);
