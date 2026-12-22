@@ -52745,13 +52745,16 @@ pola, ostrzeżenia, wydanie leku i tekst zaleceń, także gdy dawkę wpisano prz
 zmiany masy i preparatu, granice 2–300 kg; przy otwartej wizycie blok nie pyta o dane pacjenta i niczego nie zapisuje.
 `tests/e2e/kalkulator-gh.spec.mjs` — menu, obliczenie przy otwartej karcie bez danych pacjenta, tekst zaleceń, brak zapisu
 w sejfie, Terminarzu i pamięci strony, powrót z innego ekranu, zmiana i zamknięcie karty, „Wyczyść pola” i „Wyczyść” w menu,
-plan PRO, gość, strona otwarta osobno. `tests/e2e/kalkulator-gh-pola.spec.mjs` — sytuacje z tabeli i reguły zmiany masy.
+plan PRO, gość, strona otwarta osobno, powrót do wizyty, gdy strona się nie wczytała. `tests/e2e/kalkulator-gh-pola.spec.mjs` —
+sytuacje z tabeli i reguły zmiany masy.
 `tests/e2e/kalkulator-gh-mobile.spec.mjs` — telefon (390 i 320 px): pola jedno pod drugim, liczby nieucięte, cele 44 px, bez
 przewijania w bok. `tests/e2e/footer-rail-alignment.spec.mjs` — szeroki ekran bez pustej prawej kolumny. Karta pacjenta bez zmian:
 `home-gabinet-gh-wydanie*.spec.mjs`.
 
 **Wdrożenie i cofnięcie.** Bez zmiany danych, sejfu, synchronizacji i kopii. Strona, skrypt i arkusz są dostępne offline (paczka
-interfejsu wizyt; HTML osobno). Cofnięcie = rewert PR.
+interfejsu wizyt; HTML osobno). Zanim nowa wersja się zainstaluje, pozycja w menu może już być widoczna, a strony nie ma jeszcze
+w pamięci offline: bez sieci panel pokazuje „Nie udało się załadować panelu” i od tej zmiany nie blokuje menu (to samo
+dotyczy każdego panelu, który się nie wczyta). Cofnięcie = rewert PR.
 
 ## P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości z przełącznikiem (SW 1.1.565, `vilda_auth_ui.js` 578, `vilda_auth_ui.css` 88, `vilda_cykle_leczenia.js` 13, 2026-11-21)
 

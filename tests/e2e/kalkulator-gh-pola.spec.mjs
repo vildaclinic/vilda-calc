@@ -9,6 +9,18 @@ test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' },
 const INNA_MASA = (dawka, masa) => `Dawka ${dawka} była ustalona dla masy ${masa} kg. Jeśli liczysz dla innego pacjenta, kliknij „Wyczyść pola”.`;
 const BLEDNA_MASA = 'Sprawdź masę ciała (2–300 kg).';
 
+test('Komputer: Program i Masa ciała w jednym rzędzie, Preparat i obie dawki w następnym; na dole stały tekst zamiast okna „Moduł profesjonalny”', async ({ page }) => {
+  await otworzStrone(page);
+  const gora = async nazwa => Math.round((await pole(page, nazwa).boundingBox()).y);
+  const [program, preparat] = [await gora('program'), await gora('preparat')];
+  expect(await gora('masa')).toBe(program);
+  expect([await gora('podawana'), await gora('kg')]).toEqual([preparat, preparat]);
+  expect(preparat).toBeGreaterThan(program);
+  await expect(page.locator('#ghKalkKarta .gh-kalk-foot')).toContainText('Informacje prezentowane w tym kalkulatorze mają charakter wyłącznie edukacyjny i są przeznaczone dla lekarzy. '
+    + 'Nie powinny one stanowić podstawy do podejmowania decyzji diagnostycznych ani terapeutycznych.');
+  await expect(page.locator('#professionalOverlay')).toHaveCount(0);
+});
+
 test('Bez masy jest tylko zalecana dawka na kg; błędna masa nie daje dawki ani zaleceń, a wyjście z pola nie przywraca starej', async ({ page }) => {
   await otworzStrone(page);
   await czysty(page);

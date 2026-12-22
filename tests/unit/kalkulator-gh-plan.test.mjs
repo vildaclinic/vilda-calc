@@ -26,6 +26,8 @@ function magazyn() {
     key: i => [...dane.keys()][i] ?? null, get length() { return dane.size; } };
 }
 const chwila = () => new Promise(gotowe => { setTimeout(gotowe, 40); });
+// Sprawdzenie podpisu trwa różnie długo: na nowy stan czekamy, a stała chwila zostaje tam, gdzie nic nie ma się zmienić.
+const az = odczyt => expect.poll(odczyt, { interval: 5, timeout: 5000 });
 const zdarzenie = (typ, pola) => Object.assign(new Event(typ), pola);
 
 const WIDOKI = { ghKalkWczytywanie: 'czeka', ghKalkPlan: 'brak', ghKalkKarta: 'jest' };
@@ -101,6 +103,7 @@ function strona(app, { osobno = false } = {}) {
 async function otwarty(sekundy) {
   const app = aplikacja({ zalogowany: LEKARZ, odblokowany: true, dane: { [PODPIS + LEKARZ]: await podpis(sekundy) } });
   await app.wczytajPlan();
+  await az(() => app.w.VildaProAccess.hasAccess()).toBe(true);
   const s = strona(app);
   await chwila();
   expect(s.widoki).toEqual(['jest']);
@@ -116,8 +119,8 @@ describe('kalkulator dawki GH / IGF-1: plan PRO w powłoce', () => {
     expect(app.w.VildaProAccess.hasAccess()).toBe(false);
     expect(s.widoki).toEqual(['jest']);
     app.stan.wstrzymaj.resolve(); app.stan.wstrzymaj = null;
+    await az(() => app.w.VildaProAccess.hasAccess()).toBe(true);
     await chwila();
-    expect(app.w.VildaProAccess.hasAccess()).toBe(true);
     expect([s.bloki.length, s.bloki[0].czyszczen, s.bloki[0].usuniety, s.widoki]).toEqual([1, 0, false, ['jest']]);
   });
 
@@ -137,7 +140,7 @@ describe('kalkulator dawki GH / IGF-1: plan PRO w powłoce', () => {
     expect([s.widoki, s.bloki.length, s.zegary.size]).toEqual([['brak'], 0, 0]);
     app.w.localStorage.setItem(PODPIS + LEKARZ, await podpis());
     await app.zaloguj();
-    expect(s.widok()).toBe('jest');
+    await az(() => s.widok()).toBe('jest');
   });
 
   it('cofnięty plan zamyka kalkulator i usuwa pola', async () => {
@@ -168,11 +171,11 @@ describe('kalkulator dawki GH / IGF-1: plan PRO w powłoce', () => {
     await s.minelo8s();
     expect(s.widok()).toBe('brak');
     await app.zaloguj();
-    expect([s.widok(), s.bloki.length]).toEqual(['jest', 1]);
+    await az(() => [s.widok(), s.bloki.length]).toEqual(['jest', 1]);
     // Następne niepotwierdzenie znów zaczyna się od wczytywania, a nie od karty planu.
     app.w.localStorage.setItem(ZNANY + LEKARZ, JSON.stringify({ pro: true, until: Date.now() + 864e5 }));
     await app.nowyPodpis('zly.podpis');
-    expect(s.widok()).toBe('czeka');
+    await az(() => s.widok()).toBe('czeka');
     await s.minelo8s();
     expect(s.widok()).toBe('brak');
   });
@@ -186,9 +189,9 @@ describe('kalkulator dawki GH / IGF-1: plan PRO w powłoce', () => {
     const dotad = s.widoki.length;
     app.stan.wstrzymaj = Promise.withResolvers();
     await app.zaloguj();
-    expect(s.widoki.slice(dotad)).toEqual(['czeka']);
+    await az(() => s.widoki.slice(dotad)).toEqual(['czeka']);
     app.stan.wstrzymaj.resolve(); app.stan.wstrzymaj = null;
-    await chwila();
+    await az(() => s.widok()).toBe('jest');
     expect(s.widoki.slice(dotad)).toEqual(['czeka', 'jest']);
   });
 
@@ -226,8 +229,7 @@ describe('kalkulator dawki GH / IGF-1: strona otwarta osobno', () => {
     expect(s.widok()).toBe('czeka');
     await app.wczytajPlan();
     app.wyslij('vilda:auth-loaded'); app.wyslij('vilda:session-changed');
-    await chwila();
-    expect([s.widok(), s.bloki.length]).toEqual([koniec, pro ? 1 : 0]);
+    await az(() => [s.widok(), s.bloki.length]).toEqual([koniec, pro ? 1 : 0]);
   });
 
   // Przeglądarka oddaje stronę z pamięci razem z otwartym kontem i wpisami, także po wylogowaniu na innej stronie.
@@ -235,7 +237,7 @@ describe('kalkulator dawki GH / IGF-1: strona otwarta osobno', () => {
     const app = aplikacja({ zalogowany: LEKARZ, odblokowany: true, powloka: false, dane: { [PODPIS + LEKARZ]: await podpis() } });
     await app.wczytajPlan();
     const s = strona(app, { osobno: true });
-    await chwila();
+    await az(() => s.widok()).toBe('jest');
     s.w.dispatchEvent(zdarzenie('pageshow', { persisted: false }));
     expect([s.widok(), app.stan.wczytanOdNowa, s.bloki[0].usuniety]).toEqual(['jest', 0, false]);
     s.w.dispatchEvent(zdarzenie('pageshow', { persisted: true }));

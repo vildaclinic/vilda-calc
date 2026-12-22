@@ -176,7 +176,8 @@ function Ch_bindSaveSource(context){
   if(doc===Ch_saveDocument&&chip===Ch_saveChip)return;
   if(Ch_saveObserver)Ch_saveObserver.disconnect();Ch_saveObserver=null;
   clearTimeout(Ch_saveRefreshTimer);Ch_saveRefreshTimer=null;
-  Ch_saveCleanup.forEach(function(remove){remove()});Ch_saveCleanup=[];Ch_saveDocument=doc;Ch_saveChip=chip;
+  // Okno panelu, ktory sie nie wczytal (strona bledu przegladarki), odmawia dostepu; to nie moze zatrzymac menu.
+  Ch_saveCleanup.forEach(function(remove){try{remove()}catch{}});Ch_saveCleanup=[];Ch_saveDocument=doc;Ch_saveChip=chip;
   if(!context)return;
   function listen(target,type){
     var refresh=function(event){
@@ -2951,7 +2952,7 @@ function ye(){if(!Y){Y=!0,Qe();try{var e=o.getElementById("vildaProBadge");e&&ty
   }
   function observeSource(owner,frame,authRoot){
     if(sourceDoc===owner&&sourceFrame===frame&&sourceAuthRoot===authRoot)return;
-    sourceCleanup.forEach(function(remove){remove()});sourceCleanup=[];
+    sourceCleanup.forEach(function(remove){try{remove()}catch{}});sourceCleanup=[];
     sourceDoc=owner;sourceFrame=frame;sourceAuthRoot=authRoot;
     listen(owner.defaultView,"scroll",schedule,{passive:true},sourceCleanup);
     listen(owner.defaultView,"resize",schedule,null,sourceCleanup);

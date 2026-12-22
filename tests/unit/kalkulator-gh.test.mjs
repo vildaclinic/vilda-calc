@@ -98,7 +98,8 @@ describe('ten sam blok co w Karcie pacjenta', () => {
     return Object.assign(k, { obliczenia });
   };
   const KROKI = [() => {}, (b, lek) => b.pisz('podawana', /Ngenla/.test(lek) ? '20' : '1,1'), (b) => b.q('okres-180').click(),
-    (b) => { if (b.wartosc('kg') !== null) b.pisz('kg', '0,03'); }];
+    (b) => { if (b.wartosc('kg') !== null) b.pisz('kg', '0,03'); },
+    (b) => { b.q('okres-inny').click(); b.pisz('dni', '60'); }, (b) => b.pisz('data', '2027-02-15')];
   // Wszystkie widoczne teksty i skopiowane zalecenia po każdym kroku; zwraca opisy różnic.
   function porownaj(program, lek, masa, masaKarty = masa) {
     const k = kalkulator(), wKarcie = karta(masaKarty), roznice = [];

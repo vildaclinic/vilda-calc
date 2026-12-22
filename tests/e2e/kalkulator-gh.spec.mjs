@@ -60,6 +60,9 @@ const zapisane = (start, ids) => start.evaluate(async lista => {
     .replace(/("assessmentContext":\{"status":"absent","assessment":null,"legacy":null,"mode":)"(?:loaded|restored)"/, '$1"…"');
   return { pacjenci, sesja, klucze: Object.keys(localStorage).sort() };
 }, Object.values(ids));
+// Klucze pamięci strony i karty przeglądarki, w których jest wpisana masa 40,2 kg.
+const zWpisanaMasa = page => page.evaluate(() => [localStorage, sessionStorage]
+  .flatMap(pamiec => Object.entries(pamiec)).filter(([, wartosc]) => /40[.,]2/.test(wartosc)).map(([klucz]) => klucz));
 
 test('Pozycja w menu: obliczenie bez danych otwartego pacjenta, zalecenia, nic nie zapisane; zmiana karty czyści pola', async ({ page }) => {
   await przygotuj(page);
@@ -88,6 +91,7 @@ test('Pozycja w menu: obliczenie bez danych otwartego pacjenta, zalecenia, nic n
   expect(await panel.evaluate(() => window.__schowek)).toEqual([ZALECENIA]);
   await wpisz(panel, 'podawana', '1,4');
   await expect(pole(panel, 'kg')).toHaveValue('0,035');
+  expect(await zWpisanaMasa(page)).toEqual([]);
 
   // Inny ekran i powrót: wartości zostają, a w wizycie i w pamięci strony nic nie przybyło.
   await ekran(page, 'homa');
@@ -96,6 +100,7 @@ test('Pozycja w menu: obliczenie bez danych otwartego pacjenta, zalecenia, nic n
   await expect(pole(powrot, 'masa')).toHaveValue('40,2');
   await expect(pole(powrot, 'podawana')).toHaveValue('1,4');
   expect(await zapisane(start, ids)).toEqual(przed);
+  expect(await zWpisanaMasa(page)).toEqual([]);
 
   // Karta innego pacjenta: pola od nowa, bez masy żadnego z pacjentów.
   await ekran(page, 'start');
@@ -190,6 +195,30 @@ test('Plan PRO: konto bez planu widzi kartę planu bez pól; potwierdzenie, odno
   await stan(false, false, 'vildaProAccessChanged');
   await karta.getByRole('link', { name: 'Odblokuj Vilda PRO' }).click();
   await page.waitForURL(/\/subskrypcja\.html$/);
+});
+
+// Strona błędu przeglądarki w panelu jest dla powłoki obcym oknem; nie może zatrzymać lekarza na tym ekranie.
+test('Kalkulator, który się nie wczytał (brak sieci), nie blokuje powrotu do wizyty', async ({ page }) => {
+  await przygotuj(page);
+  const { frame: start, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true },
+    { a: fictionalPatient({ firstName: 'Dawka-A', weight: 46 }), b: fictionalPatient({ firstName: 'Dawka-B', weight: 38 }) });
+  await openPatientOverview(start, ids.a);
+  await openVisitAnalysis(start, 'new');
+  await start.locator('#weight').fill('47.5');
+  await page.route('**/kalkulator-gh.html*', route => route.abort());
+  await wybierzZMenu(page);
+  const ponow = page.getByRole('button', { name: 'Spróbuj ponownie', exact: true });
+  // Powłoka czeka na panel ok. 10 s, zanim pokaże komunikat.
+  await expect(ponow).toBeVisible({ timeout: 30_000 });
+  await (await visibleChromeMenu(page)).locator('a[href="index.html"]').first().click();
+  await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
+  await expect(page.locator(PANEL)).toBeHidden();
+  await expect(start.locator('#weight')).toHaveValue('47.5');
+  // Po powrocie sieci kalkulator otwiera się z tego samego miejsca.
+  await page.unroute('**/kalkulator-gh.html*');
+  await wybierzZMenu(page);
+  await ponow.click();
+  await czysty(page.frameLocator(PANEL));
 });
 
 test('Gość w aplikacji widzi od razu kartę planu PRO', async ({ page }) => {
