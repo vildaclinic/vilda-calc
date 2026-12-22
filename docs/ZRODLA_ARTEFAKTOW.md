@@ -68,6 +68,21 @@ w komunikacie hipoglikemii nadal pochodzi z `readMainSession()`. Komunikat
 odświeża się też po `vilda:growth-mode-changed`. Próby: nowe przypadki
 w `tests/unit/cukrzyca-kontekst.test.mjs`.
 
+**Steroidy i HOMA-IR podczas odnowienia planu (22.12.2026).** Baza: `audyt`
+`0460ccc9d17c072ac1db68ce88c7030e1398d150`. Łatka dotyczy czytelnego bloku
+obu kalkulatorów w `custom-fixes.js`, przed `window.__vildaHomaRehydrate`.
+`readContext()` bierze właściciela z `readMainSessionVisit()`, gdy adapter
+czeka na potwierdzenie planu konta, i nie zwraca wtedy pomiarów. Gość nie
+ma planu, więc jego dane kalkulator odczytuje jak dotąd. `refresh()` osobno
+sprawdza właściciela i pomiary. Nasłuch pól zapamiętuje w `touched` wpisy
+sprzed potwierdzenia, a lista zdarzeń obejmuje `vilda:growth-mode-changed`.
+W `steroidy.html` te wpisy uwzględnia `restoreSteroidSession()`,
+a `resetSteroids()` usuwa szkic tego samego właściciela także wtedy, gdy
+szkic czeka jeszcze na dane wizyty.
+Artefaktu nie przebudowano. Próby:
+`tests/unit/kalkulatory-odnowienie-planu.test.mjs`
+i `tests/e2e/kalkulatory-odnowienie-pro.spec.mjs`.
+
 ## Uprawnienia edytora szablonów Notatnika
 
 Czytelne źródło kontroli zapisu, przypięcia i usunięcia szablonu oraz punkty
@@ -5038,6 +5053,11 @@ Testy: `tests/unit/gh-increlex-masa.test.mjs` (atrapa karty z prawdziwymi plikam
 Decyzja właściciela z 2026-12-01 (D5 c: „czytelny wprost”), ta sama co dla kalkulatora (sekcja wyżej). Od tej zmiany
 `gh_therapy_monitor.js` w `audyt` jest źródłem — zmienia się go jak każdy czytelny plik.
 
+**2026-12-22 (etap 5b):** odbiornik skoku z Karty pacjenta (`ghJump…`, `_consumeGhJump` i jego nasłuchy) przeszedł z tego
+pliku do osobnego czytelnego źródła `vilda_skok_docpro.js`, bez zmian w funkcjach. Opisy łatek odbiornika w tym
+dokumencie (P-OTYLOSC-SKOK i późniejsze) dotyczą dziś tamtego pliku. W `obesity_therapy_monitor.js`
+i `vilda_cykle_leczenia.js` zmieniła się przy tym tylko nazwa pliku w komentarzu.
+
 **Pochodzenie.** Punkt wyjścia: czytelne źródło z 2026-07-07 dostarczone przez właściciela (po `esbuild --minify`
 równoważne artefaktowi `202a3154`). Od tego dnia monitor zmienił się w 45 commitach `audyt` (6 wgrań z 2026-07-08–14
 przebudowanych przez właściciela i 39 łatek w artefakcie, ostatnia #1146). Zamiast przenosić je po kolei, czytelny plik
@@ -5166,7 +5186,7 @@ Odpowiedniki w czytelnym pliku (wszystkie nazwane deklaracje funkcji; `a / b` �
 | `Ye` | `handleGhMonitorUserStateCleared` |
 | `$e` | `handleGhMonitorModuleStateCleared` |
 | `pe` | `_scrollToGhPoint` |
-| `N` | `_consumeGhJump` |
+| `N` | `_consumeGhJump` (od 2026-12-22 w `vilda_skok_docpro.js`) |
 | `o` | `proceed` |
 | `X` | `init` |
 | `n` | `_ghRetroFillDrugs` |
@@ -6160,7 +6180,12 @@ W `vilda_data_import_export.js` funkcje `confirmedDraftSource` i
 `confirmedDraftFields` porównują zapis, jego ponowny odczyt, identyfikator
 wizyty i pola poprzedniej strony. DocPro porównuje też kopię uzupełnioną
 o pola, których nie ma w swoim formularzu. Jeśli zapis zawiera sekcję
-`clcr`, wymagana jest identyczna kopia w osobnej sesji Klirensu.
+`clcr` z wynikiem albo wyborem, wymagana jest identyczna kopia w osobnej
+sesji Klirensu. Gdy wizytę przejmuje sam Klirens (trzeci argument
+`confirmedDraftSource`), poprzednia strona pomija to jedno porównanie,
+a wykonuje je Klirens w `keptRenalSpecimenMatches`. Zdążył już bowiem
+zapisać własny pusty formularz z nowym czasem, a bez jego pól poprzednia
+strona nie odróżni pustej kopii od danych.
 `keptRenalFieldsMatch` służy zarówno do porównania przy otwieraniu
 Klirensu, jak i do potwierdzenia jego zapisu po przejściu do DocPro.
 Porównanie nowego odczytu pól pomija wyłącznie czas utworzenia tej
@@ -6171,6 +6196,21 @@ ukrytej stronie prawa do zapisu. Po odświeżeniu DocPro brak poprzedniego
 dokumentu wyklucza takie potwierdzenie. Wspólne pola bez identyfikatora
 wizyty nie wystarczą. Ochronę sprawdzają `gh-startup-restore.test.mjs`
 i `shell-session-writer-handoff.test.mjs`.
+
+Klirens może zapisać własny pusty formularz, zanim nastąpi porównanie ze szkicem
+ze Startu, także przed odtworzeniem wieku i pomiarów. Przy następnym starcie strony
+odtwarza tę kopię i zachowuje obok pól ich wartości domyślne (`preservedInputs`),
+a po odświeżeniu Startu pusta sekcja `clcr` jest też w głównym szkicu. Puste
+formularze nie wykluczają przejęcia wizyty, jeśli żaden z nich nie zawiera wyniku
+ani wyboru, a ich pola osoby i pomiarów są puste albo zgodne z widocznymi. Wynik
+badania (także zero), wybrany wzór, zachowany wynik albo dane innej osoby nadal je
+wykluczają. Warunek jest w `keptRenalSpecimenMatches`, a przypadki
+w `gh-startup-restore.test.mjs` i `powloka-powrot-bez-animacji.spec.mjs`.
+
+Właściciela szkicu sprawdzamy także przed potwierdzeniem planu i przy konflikcie
+planów. Treść szkicu pozostaje wtedy niedostępna. Gdy zapis blokuje kilka przyczyn,
+konflikt właściciela ma pierwszeństwo przed oczekiwaniem na plan. Sprawdza to
+`klirens-szkic-wlasciciel-plan.test.mjs`.
 
 Przed pierwszym zapisem `prepareNativeSaveCarry` sprawdza, czy pozostała dokładnie
 ta sama kopia. Jeśli `canContinueDraft` odrzuci zapis z aktywnego formularza

@@ -13104,6 +13104,8 @@ Zostaje to zapisane tutaj, żeby podpunkt nie wracał co ratę jako „znane, ni
 
 ### P-NOTATKI rata 3d — skok z monitora GH dociera tam, gdzie miał, i zabiera ze sobą pacjenta (SW 1.0.991, 2026-09-18)
 
+*Uwaga 2026-12-22.* Konsument zamiaru (niżej `N()`, dziś `_consumeGhJump`) i jego nasłuchy są od etapu 5b P-GH-DO-KARTY w osobnym pliku `vilda_skok_docpro.js`; działają tak samo. Od 5a wysyła zamiar tylko skok do leczenia otyłości.
+
 **G27c — skok trafiał do celu przez przypadek (nowe znalezisko z rozpoznania G27b).** Przycisk „↗ Siatki / punkt GH" [od P-KARTA-LECZENIE, etap 3 (2026-11-21): „↗ Trend dawki / punkt GH”; skok z punktem bez zmian] w arkuszu notatki woła `Gr(patientId, ghPointId)`, które zapisuje zamiar w `sessionStorage` pod kluczem `vilda:gh-jump` i ustawia `location.hash = "#/docpro"`. Konsumentem jest `N()` w `gh_therapy_monitor.js`, odpalane z trzech miejsc: start dokumentu (+700 ms), `hashchange` z „docpro" w hashu (+700 ms) i `vilda:patient-loaded` (+350 ms). Zmierzone i rozstrzygające:
 
 - **`gh_therapy_monitor.js` jest wpięty wyłącznie na `docpro.html`** — żadna inna strona go nie ładuje.
@@ -15446,6 +15448,23 @@ Otwarte (poza planem): precyzja mediany OLAF BMI do 0,1 kg/m² (audyt, znalezisk
 **Lista otwarta tuż przed blokadą** (ustalenie przeglądu adwersaryjnego, dwie niezależne soczewki): bramka w `Pi()` działa tylko przy OTWIERANIU listy, więc lista otwarta w oknie „lekarz pisze nazwisko → zapis → blokada" zostawała na ekranie i nadal reagowała na Enter. Trzy tanie zamknięcia: `vilda_pola_tozsamosci.js` (1 → 2) ogłasza każdą ZMIANĘ stanu blokady zdarzeniem `vilda:tozsamosc-zmiana` (detail.zablokowane) i nasłuchuje też `vilda:patient-saved`; podpowiedź chowa listę na to zdarzenie oraz przy `vilda:patient-loaded` / `vilda:patient-saved` (dotąd tylko unieważniała pamięć listy), a `bs()` (klawiatura) na zablokowanym polu chowa listę zamiast wybierać.
 
 *Strażnicy:* `tests/unit/tozsamosc-po-wczytaniu.test.mjs` (+5) — bramka wycięta z pliku produkcyjnego: readOnly/disabled/znacznik, para Nazwisko/Imię, kotwica w `Pi()`; zdarzenie zmiany blokady tylko przy zmianie; trzy zamknięcia otwartej listy. `tests/e2e/podpowiedz-pacjenta-zablokowane-pole.spec.mjs` (2) — prawdziwa strona, zaufane zdarzenia klik/klawiatura, **sonda otwarć** (MutationObserver na `style` listy; samo `toBeHidden()` nie strzegło przebiegu, bo na starym kodzie lista otwierała się po ~200 ms i znikała po ~1,2 s — pobranie kopii zapasowej po zapisie klika programowo w znacznik `<a>`, a podpowiedź chowa się na każdy klik poza listą): po zapisie klik w Nazwisko, Imię i nazwę w karcie zaawansowanej daje zero otwarć; po „Wyczyść" wpisanie „Fik" w karcie i w Nazwisku pokazuje zapisaną pacjentkę (kontrole pozytywne), wybór z listy wczytuje ją, okno „Nowy pomiar / Odtwórz zapis" zamknięte jawnie, potem zero otwarć na klik i na strzałkę + Enter (nic nie wybrane); docpro z kontrolą pozytywną. **Zmierzona czerwień:** e2e na `vilda_auth_ui.js` z `audyt` (z nowym modułem blokady) — sonda liczy otwarcie już przy pierwszym kliknięciu w zablokowane Nazwisko.
+
+**Uzupełnienie (22.12.2026): pole nazwy w karcie „Obliczenia wzrostowe” na koncie Free.** Od P-PRO-HISTORY
+karta powstaje dopiero po potwierdzeniu planu konta, a po zmianie konta powstaje od nowa. Podpowiedź pacjentów
+podłączała się tylko raz, przy starcie strony, więc w tym polu nie działała. Teraz podłącza się po każdym
+sygnale `vilda:growth-mode-changed`, a otwarta lista znika razem z kartą. Na ten sam sygnał blokada tożsamości
+obejmuje nową kartę, więc u wczytanego pacjenta jej nazwa jest tylko do odczytu.
+
+Wybór z listy nie zmienia już formularza przed wczytaniem. Wcześniej nazwa wybranego pacjenta trafiała do pola
+jeszcze przed pytaniem o niezapisane dane i po „Anuluj” tam zostawała. W karcie „Obliczenia wzrostowe” byłaby
+wtedy na siatce i w zapisanej wizycie, choć Nazwisko i Imię pokazywały właściwą osobę. Teraz nazwę wpisuje
+dopiero przyjęte wczytanie, a po „Anuluj” zostaje nazwa wpisana przez lekarza. Dotyczy to wszystkich pól nazwy.
+Pytanie o niezapisane dane, sposób wczytania i obliczenia pozostają bez zmian.
+
+*Strażnicy:* `tests/unit/tozsamosc-po-wczytaniu.test.mjs` (karta dodana po starcie, ponowiony sygnał, nowe pole po
+zmianie konta, wybór bez zmiany pól) i `tests/e2e/compact-start-autocomplete.spec.mjs` (w polu karty wpisane „Ant”
+i wybrany „Fikcyjny Antoni”: po „Anuluj” zostaje „Ant”, po wczytaniu nazwa jest zablokowana także po zmianie planu
+Free → PRO → Free).
 
 ### P-GH-B64-OKRES
 
@@ -24401,7 +24420,8 @@ monitora na `VildaGhPunkty.noweId()`, żeby wszystkie drogi tworzenia punktu w r
 
 `Gpk` to moduł z bramki `Gpa()` (VildaGhPunkty wersji 3 i moduł dawki), sprawdzonej wcześniej w obu miejscach. Bez
 modułu monitor jak dotąd odmawia zapisu (D5, D6), zanim dojdzie do id. W monitorze nie ma już `Math.random()`; jedyne
-`Date.now()` to wiek wpisu skoku z Karty pacjenta (`vilda:gh-jump`). `noweId()` wołają teraz monitor
+`Date.now()` to wiek wpisu skoku z Karty pacjenta (`vilda:gh-jump`; od 2026-12-22 w `vilda_skok_docpro.js`, więc
+w monitorze nie ma już żadnego). `noweId()` wołają teraz monitor
 i `vilda_gh_punkt_z_wiersza.js` (P-GH-PUNKT-Z-WIERSZA), więc w jednej ramce każdy nowy punkt GH dostaje id z jednego
 licznika: ściśle rosnące, bez powtórzeń także w tej samej milisekundzie (P-GH-NOWE-ID). Id ma postać
 `"<Date.now()>.<trzy cyfry>"`. Miejsca czytające id sprawdził P-GH-NOWE-ID: wszystkie porównują `String(id)`. Monitor 60
@@ -37414,8 +37434,18 @@ Zmiana wieku, wzrostu albo masy punktu nie zmienia lustra na Starcie (ustalenie 
 - `retainIntakeObservations(calculated, source, removed)` — wiersz odtworzonej historii bez własnych adnotacji (tylko wiek,
   wzrost, masa) o wartościach usuniętego punktu może nie mieć odpowiednika w historii Startu. Każdy usunięty punkt tłumaczy
   najwyżej jeden taki wiersz. Te wiersze dopasowuje się na końcu, więc pomiar z datą albo identyfikatorem o tych samych
-  wartościach zachowuje własny wiersz i adnotacje. Wiersz z adnotacjami nigdy nie jest traktowany jak lustro;
+  wartościach zachowuje własny wiersz i adnotacje. Wiersz z adnotacjami nigdy nie jest traktowany jak lustro (dla PRO
+  zastąpione 2026-12-22, akapit niżej);
 - każdy inny brakujący wiersz blokuje zapis jak dotąd; bez usuniętego punktu działanie bez zmian.
+
+**PRO: lustro ma identyfikator punktu (2026-12-22).** Od #1362 wiersz lustra w kalkulatorze spożycia PRO ma
+identyfikator swojego punktu GH. Po usunięciu punktu w DocPro wyglądał więc jak zgubiony pomiar i zapis znowu odmawiał.
+W PRO lustro usuniętego punktu rozpoznaje się teraz po tym identyfikatorze. Jeśli wiersz ma też UID albo dzień, muszą
+być zgodne z punktem. Każdy usunięty punkt nadal tłumaczy najwyżej jeden brakujący wiersz, a każdy inny brak zatrzymuje
+zapis. Lustro punktu, który jest na liście, nie może zniknąć. Poza PRO reguła bez zmian. Od 5a (P-GH-DO-KARTY-5A) GH
+w DocPro jest tylko do odczytu, więc ta droga działa dziś tylko w trybie edycji (droga cofnięcia 5a i testy). Usunięcie
+punktu w Karcie pacjenta nie zatrzymywało zapisu z DocPro.
+Testy: `tests/unit/docpro-tozsamosc-historii.test.mjs` i E2E niżej.
 
 **Co się nie zmienia.** W zapisie jest nadal historia policzona przez kalkulator Startu — od chwili usunięcia punktu bez jego
 lustra, bo tak liczy Start. Wzór, PAL, wynik kcal/d, jednostki i progi. Format rekordu i wizyty, sesja główna,
@@ -39054,6 +39084,19 @@ poprawione wartości również dla pomiaru anonimowego.
   w sesji karty. W starszej wersji 2 pochodzenie było nieznane, więc rozbieżne pola
   wymagają sprawdzenia. HOMA-IR i formularz bieżącej dawki w Cukrzycy nadal nie utrwalają
   stężeń i wyniku po przeładowaniu.
+- Ponowne potwierdzanie planu PRO nie jest zmianą pacjenta ani wizyty (22.12.2026). Steroidy
+  i HOMA-IR zachowują wtedy pola, ręczne korekty, dawki i stężenia tej samej wizyty. Pomiary
+  ze szkicu wizyty odczytują dopiero po potwierdzeniu planu, więc do tego czasu otwarty
+  kalkulator pokazuje pomiary i wynik sprzed odnowienia. Zmiana pacjenta, wizyty, konta
+  lub wyboru w powłoce, wylogowanie i blokada sejfu czyszczą kalkulator od razu, także
+  w trakcie potwierdzania.
+- Jeżeli kalkulator otwarto przed potwierdzeniem planu, dane z wizyty pojawiają się
+  po potwierdzeniu bez dodatkowej czynności. Wartość wpisana wcześniej przez lekarza pozostaje,
+  jeżeli kalkulator rozpoznał już konto. Wpisy zrobione jeszcze przed odblokowaniem sejfu
+  w tym panelu są czyszczone, jak dotąd. Gdy wartość różni się od wizyty, lekarz porównuje
+  obie przed przeliczeniem. Gdy jest taka sama, porównanie się nie pojawia. Gdy potwierdzony
+  plan jest inny niż plan szkicu wizyty, dane z wizyty nie są pokazywane, a kalkulator jest
+  czyszczony.
 - W Cukrzycy zmiana masy odświeża istniejący komunikat przy hipoglikemii. Brak masy
   przywraca dotychczasowy wariant ogólny. Aplikacja nie uruchamia obliczania dawki
   i nie nadpisuje przelicznika ani insulinowrażliwości.
@@ -39072,6 +39115,11 @@ obliczeniowe i sprawdzają zapisy wizyt na fikcyjnych danych.
 | Steroidy, 23 mg hydrokortyzonu, ten sam preparat docelowy | 46 kg i 158 cm, 0,500 mg/kg | 37 kg i 147 cm, 0,622 mg/kg również po F5 |
 | HOMA-IR, chłopiec 13 lat, glukoza 90 mg/dL i insulina 12 w jednostce formularza | G1, 2,66, wynik podwyższony | G5, 2,66, interpretacja według dotychczasowych progów dorosłych |
 | Cukrzyca, glikemia przed posiłkiem 63 mg/dl | 46 kg, komunikat z 14 g | 37 kg, komunikat z 11 g, po usunięciu masy 10–20 g |
+
+Przykład odnowienia planu na danych fikcyjnych. Wizyta: 46 kg, 158 cm. Lekarz wpisuje
+w Steroidach 50 kg i dawkę 23 mg hydrokortyzonu. Po odnowieniu planu PRO pozostają 50 kg,
+158 cm i 23 mg, a wynik to nadal 0,460 mg/kg. Sprawdzają to `kalkulatory-odnowienie-planu.test.mjs`
+i `kalkulatory-odnowienie-pro.spec.mjs`.
 
 ### Właściciel danych
 
@@ -39093,8 +39141,14 @@ obliczeniowe i sprawdzają zapisy wizyt na fikcyjnych danych.
   Zmiana kontekstu unieważnia pomiar, dane próbki, bieżący wynik i okno przypięcia. Pakiet badań
   i pasek historii sprawdzają aktualność wyboru również przy opóźnionych odpowiedziach.
 - Steroidy czytają potwierdzoną masę i wzrost. Korekta w kalkulatorze pozostaje lokalna. Opóźniony
-  zapis sesji kalkulatora musi nadal dotyczyć tego samego wyboru. W HOMA-IR czyszczenie obejmuje pomiary,
-  etap dojrzewania oraz interpretację także u osób o zgodnych imionach, nazwiskach, wieku i płci.
+  zapis sesji kalkulatora musi nadal dotyczyć tego samego wyboru. Po otwarciu panelu szkic kalkulatora
+  Steroidy nie jest zapisywany ani odtwarzany, dopóki dane tej wizyty nie zostaną potwierdzone. Potem
+  szkic wraca, z wyjątkiem pól zmienionych wcześniej przez lekarza. Lek docelowy i tryb samego wykresu
+  supresji wracają tylko wtedy, gdy pasują do grupy leku w dawce. Późniejsze odnowienie planu nie
+  przerywa zapisu dawek w tym szkicu. Zmiana pacjenta, wizyty, konta lub wyboru w powłoce, plan Free,
+  wylogowanie, blokada i polecenie „Wyczyść” usuwają także szkic, który czeka na dane wizyty.
+  W HOMA-IR czyszczenie obejmuje pomiary, etap dojrzewania oraz interpretację także u osób o zgodnych
+  imionach, nazwiskach, wieku i płci.
 - W Cukrzycy przeliczniki, składniki i parametry dawki są oddzielone według kontekstu. Wcześniejsze dane
   bez potwierdzonego właściciela nie są automatycznie przypisywane do osoby otwierającej narzędzie.
   Dotyczy to danych w `DIABETES_MEAL_RATIOS`, `DIABETES_MACRO_BT_DRAFT` i `DIABETES_DOSE_SETTINGS`.
@@ -39295,6 +39349,16 @@ runtime i konsumenta `VildaSession`: timer i force, oba aliasy, późniejsze res
 jawne wyczyszczenie, konflikt DOM, brak pola, blokada oraz zmiana `patientId`, także
 przy identycznej nazwie dwóch fikcyjnych osób. Przed poprawką siedem nowych przypadków
 było czerwonych. Wynik końcowej walidacji E2E/PWA i CI podaje PR.
+
+**Uzupełnienie (2026-12-22).** Klirens otwarty przed ustaleniem planu dostaje nazwisko
+razem z pozostałymi wspólnymi polami, dopiero po potwierdzeniu planu. Własny wpis
+Klirensu ma pierwszeństwo. Gdy go nie ma, używamy nazwy z głównej części wspólnych
+danych, bo jest zapisywana od razu. Zapisane pole nazwy ze Startu zastępuje ją tylko
+na zalogowanym koncie i tylko wtedy, gdy główna część straciła nazwę w tle.
+Odtworzenie własnej kopii Klirensu bierze najpierw nazwę z głównej części, a gdy
+jej tam nie ma, na zalogowanym koncie zapisane pole nazwy. Pusta kopia nie usuwa więc
+nazwiska. Gdy nazwa w głównej części jest pusta, zostaje nazwa z własnej kopii.
+Zmiana kliniczna: NIE. Test: `tests/unit/klirens-nazwisko-po-planie.test.mjs`.
 
 ### P-SHARED-FORM-COHERENCE — wiek nie cofa się przy odtworzeniu przed autozapisem, 2026-11-01
 
@@ -47401,7 +47465,7 @@ zakładkę monitora i szukał punktu. Sekcja wyglądała inaczej niż na makieci
     `docpro.html`; Karta otwarta nad DocPro zamyka się i skok rusza po ustaleniu historii przeglądarki).
     Id punktu w monitorze = `entryId` wpisu dziennika, a dla punktu z dawnej wizyty (jeszcze nieprzeniesionego) —
     id punktu z migawki.
-- DocPro (`gh_therapy_monitor.js`): ta sama obsługa skoku co dla punktu GH — po pierwszym odtworzeniu sesji, przez
+- DocPro (`gh_therapy_monitor.js`, od 2026-12-22 `vilda_skok_docpro.js`): ta sama obsługa skoku co dla punktu GH — po pierwszym odtworzeniu sesji, przez
   strażnika niezapisanych zmian, wczytanie ostatniego zapisu pacjenta. Różnice: tryb „wlaczenie” nie wycisza okna
   „Nowy pomiar / Odtwórz zapis”, a na miejscu działa monitor otyłości zamiast podświetlenia punktu GH.
 - Monitor (`obesity_therapy_monitor.js`, `obesityTherapyMonitorSkok`): otwiera kartę „Leczenie otyłości” na zakładce
@@ -52157,7 +52221,7 @@ identyfikatora: „↗ Trend dawki / punkt GH”, jak dotąd — Karta na „Tre
 podświetlony 3 s i dostaje fokus. Gdy punktu nie ma na liście — bursztynowa linia stanu z ikoną „i”: „Tego punktu leczenia
 nie ma już na liście — mógł zostać usunięty albo unieważniony.” (bez podświetlenia). Zamiar `vilda:gh-jump` i jego odbiór
 w monitorze DocPro zostają dla skoku do leczenia otyłości, bez zmian; przeniesienie odbiornika do osobnego pliku —
-pierwszy krok 5b (decyzja właściciela 2026-12-13). Skok i „Dodaj punkt wsteczny” czekają w bloku punktów do 20 s
+pierwszy krok 5b (decyzja właściciela 2026-12-13), wykonane 2026-12-22: `vilda_skok_docpro.js`. Skok i „Dodaj punkt wsteczny” czekają w bloku punktów do 20 s
 (`SKOK_MS`). Gdy Karta buduje się od nowa przy wczytanym już module punktów (np. drugi skok po przejściu na „Analizę”),
 blok rysuje się, zanim gospodarz wstawi go do strony — skok (fokus, podświetlenie 3 s) albo okno kończy się wtedy
 w pierwszej klatce po wstawieniu (`dokonczPoWstawieniu`).
@@ -57442,6 +57506,23 @@ W PRO decyduje teraz identyfikator, który wiersz ma w kalkulatorze spożycia.
 Z poprzedniego zapisu wracają tylko dane pomiaru o tym samym identyfikatorze.
 Poza PRO kalkulator nie zna identyfikatorów i reguła jest dawna.
 
+**Dzień usunięty w Gabinecie (uzupełnienie z 2026-12-22).** Pomiar zapisany
+w obu historiach ma w nich ten sam identyfikator i dzień. Po „Usuń datę” w oknie
+Gabinetu i „Zastosuj dane” zapis z DocPro przywracał dzień z poprzedniego zapisu,
+ale tylko w „Spożyciu”. Nowa i edytowana wizyta dostawały odmowę „Dane tego samego
+pomiaru różnią się…”, choć w Gabinecie oba widoki były zgodne. Teraz identyfikator,
+powiązanie z punktem GH i dzień pomiaru są w zapisie takie jak w kalkulatorze.
+Przykład (osoba fikcyjna): pomiar 11 l. 0 mies., 146 cm, 36 kg z dniem 2024-06-20.
+Po „Usuń datę” i „Zakończ wizytę” w DocPro nowa wizyta ma go bez dnia w obu
+historiach, a poprzednia wizyta nadal z dniem. Wartości pomiarów i wynik kcal/d
+bez zmian.
+
+Znane ograniczenie: przy kilku pomiarach o tych samych liczbach zapis nie zawsze
+wykryje, że w kalkulatorze brakuje jednego z nich. Wizyty zapisane wcześniej
+z powtórzonym identyfikatorem pozostają bez zmian (decyzja właściciela 2026-12-22).
+Testy: `tests/unit/docpro-tozsamosc-historii.test.mjs` i
+`tests/e2e/docpro-rowne-pomiary-zapis.spec.mjs`.
+
 **Przykłady (dane fikcyjne, `gabinet-poprawka-historii.spec.mjs`).**
 
 | wejście | oczekiwany wynik |
@@ -57462,6 +57543,59 @@ Testy: `tests/unit/growth-history-restore-intent.test.mjs` (granica 0,05, każdy
 warunek, zmiana wieku, kilka wierszy naraz, usunięcie, punkt GH), `tests/e2e/gabinet-poprawka-historii.spec.mjs`
 (komputer) i `tests/e2e/gabinet-poprawka-historii-mobile.spec.mjs` (telefon).
 Status: zasady przyjęte przez właściciela 2026-12-21 i 2026-12-22.
+
+### P-PRO-HISTORY • Pierwszy pomiar w ponownie otwartej wizycie (2026-12-22)
+
+**Problem.** Wizyta zapisana bez wcześniejszych pomiarów otwiera się z jednym
+pustym wierszem we „Wzrastaniu” i jednym w „Szacowanym spożyciu energii”.
+Historii odtworzonych z zapisu nie paruje się po kolejności (P-PRO-HISTORY), więc
+te dwa puste wiersze nie były połączone. Pierwszy wpisany pomiar zostawał tylko
+w jednym widoku. Każdy następny, dodany przyciskiem, trafiał do obu.
+
+**Zasada.** Pierwszy wpis (wiek oraz wzrost lub masa) w wierszu, który po
+odtworzeniu wizyty był pusty, to nowy pomiar. Trafia do obu widoków, tak jak wiersz
+dodany przyciskiem, i dalej zmienia się oraz znika w obu razem. Działa to w obie
+strony, w PRO i we Free, gdy wizyta ma zapisane obie historie. Przy jednej zapisanej
+historii (albo żadnej) aplikacja łączy wiersze po kolejności, jak dotąd.
+- Drugi widok używa swojego pustego wiersza, a gdy go nie ma, dostaje jeden nowy.
+- Gdy drugi widok ma już pomiar w tym wieku (w pełnych miesiącach, bez dwóch różnych
+  dni), nie dostaje drugiego wiersza, także gdy zapisany pomiar nie ma masy albo różni
+  się wartością. Dwa pomiary w jednym wieku odbierają tempu wzrastania punkt
+  odniesienia: wynik i ostrzeżenie znikają. Lekarz uzupełnia wtedy lukę z wcześniejszej
+  wizyty. Zgodny wiek i liczby nie łączą tych wierszy (pkt 38 instrukcji EDM): każdy ma
+  własny identyfikator, a późniejsza poprawka zmienia tylko ten widok, w którym ją
+  wpisano.
+- Pusty wiersz to wiersz ręczny bez danych i bez identyfikatora, dnia i pochodzenia
+  pomiaru, który nie jest w parze. Decyduje pierwsze sprawdzenie wiersza po odtworzeniu
+  wizyty; aplikacja pamięta jego wynik tylko w otwartej wizycie.
+- Wiersz zapisanego pomiaru, który lekarz wyczyścił i wypełnił od nowa, nie jest
+  pierwszym wpisem. Nie jest nim też wiersz punktu GH.
+
+**Wizyta bez wizyty źródłowej.** Gdy jedyna wizyta pacjenta jest w koszu, nowa wizyta
+nie ma źródła. Zmiana aktualnej masy lub wzrostu czyściła w niej całe „Szacowane
+spożycie energii”. Pomiar zostawał we „Wzrastaniu”, a po odświeżeniu strony para bez
+drugiej połowy blokowała zapis wizyty. Teraz taka wizyta zachowuje wiersze spożycia
+tak samo jak wizyta ze źródłem, gdy jej identyfikator i pacjent są potwierdzone.
+
+**Wpływ kliniczny.** Szacowane spożycie (kcal/d), wykresy i tempo wzrastania liczą
+się z tego samego zestawu pomiarów. Wzory, progi, jednostki i normy bez zmian.
+Zapisane wizyty się nie zmieniają.
+
+**Przykład (osoba fikcyjna).** Wizyta 13 l. 5 mies. bez wcześniejszych pomiarów,
+otwarta przyciskiem „Edytuj wizytę”. Pomiar 10 l. 0 mies., 141 cm, 33 kg wpisany
+w oknie „Zaawansowane obliczenia wzrostowe” jest po „Zastosuj dane” w obu widokach,
+w kalkulatorze i w zapisie wizyty, z jednym wspólnym identyfikatorem. Ten sam
+pomiar wpisany w „Szacowanym spożyciu energii” trafia też do „Wzrastania”,
+a poprawka masy na 34 kg obejmuje oba. Gdy „Wzrastanie” ma już 8 l. 0 mies.
+i 128 cm bez masy, a „Spożycie” jest puste, wpisanie w „Spożyciu” 8 l. 0 mies.,
+128 cm, 26 kg nie dodaje drugiego wiersza we „Wzrastaniu”. Przy 132 cm w wieku
+9 l. 0 mies. tempo nadal wynosi 4,0 cm/rok, z ostrzeżeniem „poniżej normy”.
+
+Testy: `tests/unit/growth-history-restore-intent.test.mjs` (oba kierunki, PRO
+i Free, niepełny wpis, ten sam wiek w drugim widoku, wyczyszczony pomiar, punkt GH,
+inny pacjent), `tests/unit/intake-input-replay.test.mjs` (wizyta bez źródła),
+`tests/e2e/gabinet-pierwszy-pomiar.spec.mjs`. Status: polecenie właściciela
+z 2026-12-22 („po scaleniu popraw też pierwszy pomiar, który omija „Spożycie””).
 
 ### Ręczne pomiary z różnych dni po korekcie w Karcie pacjenta
 
