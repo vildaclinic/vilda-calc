@@ -2927,6 +2927,8 @@ describe('P-OTYLOSC-PRZYWROC — reguły cykli przy „Przywróć” i „Popraw
       '14.07.2026 jest po Zakończeniu leczenia (01.07.2026). Nowy cykl zaczyna się od Włączenia.'],
     ['przed Włączeniem', (d) => d.popraw('2026-04-14', { ...START, dateISO: '2026-08-03', ageMonths: 7 }),
       '14.07.2026 jest przed Włączeniem leczenia (03.08.2026).'],
+    ['przed Włączeniem przesuniętym na dzień Zakończenia (wpis byłby sam w cyklu)', (d) => { d.dopisz(W('end', '2026-08-03', 7, 76.8)); d.popraw('2026-04-14', { ...START, dateISO: '2026-08-03', ageMonths: 7 }); },
+      '14.07.2026 jest przed Włączeniem leczenia (03.08.2026).'],
     ['w przerwie między cyklami', (d) => { d.dopisz(W('end', '2026-07-01', 6, 76.8)); d.dopisz(W('start', '2026-08-20', 8, 79)); },
       '14.07.2026 wypada w przerwie między cyklami leczenia (Zakończenie 01.07.2026, Włączenie 20.08.2026).'],
     ['inna substancja niż w cyklu', (d) => d.popraw('2026-04-14', { ...START, ...SAXENDA }),
@@ -3174,9 +3176,40 @@ describe('P-OTYLOSC-JEDEN-DZIEN — wpisy z jedną datą: wejście → wynik w K
   it('usunięcie Włączenia nowego cyklu, gdy przesunęłoby wizytę do poprzedniego: prawdziwy powód i wykonalna rada', () => {
     const C = karta({}).okno.VildaCykleLeczenia, lista = kartaPo([...WEG, ...ZMIANA, p('continue', '2026-04-08', 103.6, BEZ_LEKU)]).stan.punkty;
     const wlaczenie = lista.find((x) => x.type === 'start' && x.dateISO === '2026-04-08');
-    expect(C.sprawdz(lista, { rodzaj: 'usun', id: wlaczenie.id }).komunikat).toBe('Bez tego wpisu wizyta 08.04.2026 przeszłaby z cyklu 2 do cyklu 1. Najpierw usuń albo popraw tę wizytę.');
+    expect(C.sprawdz(lista, { rodzaj: 'usun', id: wlaczenie.id }).komunikat).toBe('Bez tego wpisu Kontynuacja 08.04.2026, 103,6 kg, przeszłaby z cyklu 2 do cyklu 1. Najpierw usuń albo popraw tamten wpis.');
     const bezWizyty = lista.filter((x) => x.weight !== 103.6);
     expect(C.sprawdz(bezWizyty, { rodzaj: 'usun', id: wlaczenie.id })).toMatchObject({ ok: true, uwaga: 'utrata-wlaczenia' });
+  });
+
+  it('usunięcie pierwszego Włączenia: powód wskazuje wpis, który naprawdę zmienia cykl; pomiar z dawnym lekiem zostaje przed jego Zakończeniem', () => {
+    const C = karta({}).okno.VildaCykleLeczenia, masy = (r) => C.podziel(r.punkty).cykle.map((c) => c.punkty.map((x) => x.weight).join(' ')).join(' | ');
+    const jeden = kartaPo([WEG[0], { ...ZMIANA[0], ...SAXENDA }, p('continue', '2026-04-08', 104.4, SAXENDA), ZMIANA[1], p('end', '2026-08-12', 98.5, SAXENDA)].map((d) => ({ ...d, ...SAXENDA }))).stan.punkty;
+    expect(C.sprawdz(jeden, { rodzaj: 'usun', id: jeden[0].id }).komunikat).toBe('Bez tego wpisu Kontynuacja 08.04.2026, 104,4 kg, przeszłaby z cyklu 1 do cyklu 2. Najpierw usuń albo popraw tamten wpis.');
+    const dwa = kartaPo([WEG[0], ...ZMIANA, p('continue', '2026-04-08', 104.4, WEGOVY, DOM), p('continue', '2026-08-12', 98.5, SAXENDA)]).stan.punkty;
+    const r = C.sprawdz(dwa, { rodzaj: 'usun', id: dwa[0].id });
+    expect([r.ok, masy(r)]).toEqual([true, '104.4 104 | 104 98.5']);
+  });
+
+  it('dawna lista z samym Zakończeniem po zmianie leku: pomiar z dawnym lekiem z tego dnia da się dopisać i należy do dawnego leczenia', () => {
+    const w = kartaPo([p('continue', '2026-04-08', 104.4, WEGOVY, DOM), p('continue', '2026-08-12', 98.5, SAXENDA)], { lista: ZMIANA.map((d, i) => ({ id: `dawny-${i}`, ...d })) });
+    expect([w.cykle, w.niezgodne, werdykt(w)]).toEqual(['K104.4 Z104 | W104 K98.5', [], WYSTARCZA]);
+  });
+
+  it('dawna lista bez chwili zapisu w identyfikatorach: po pierwszej poprawce kolejność taka, jaką pokazał ekran', () => {
+    const { D } = kartaPo([]), C = karta({}).okno.VildaCykleLeczenia, lista = [{ ...ZMIANA[0], ...SAXENDA }, ZMIANA[1], p('continue', '2026-08-12', 98.5, SAXENDA)].map((d, i) => ({ id: `dawny-${i}`, ...d }));
+    const stan = D.zloz([], lista), dane = { ...lista[1], weight: 103.5 }, dzialanie = { rodzaj: 'edytuj', id: 'dawny-1', punkt: dane };
+    const plan = D.planDzialania(stan, PID, { rodzaj: 'popraw', id: 'dawny-1', dane }, { teraz: new Date('2026-12-22T10:00:00Z') });
+    const notatki = plan.wersje.map((v, i) => { const kiedy = new Date(Date.parse('2026-12-22T10:00:01Z') + i * 50).toISOString(); return { ...D.zakoduj(PID, v), createdAtISO: kiedy, updatedAtISO: kiedy }; });
+    expect(D.zloz(notatki.reverse(), []).punkty.map((x) => x.weight)).toEqual([104, 103.5, 98.5]);
+    expect(C.podziel(C.sprawdz(stan.punkty, dzialanie).punkty).punkty.map((x) => x.weight)).toEqual([104, 103.5, 98.5]);
+  });
+
+  it('lista z „Migracji z notatek” (jedna chwila dla wszystkich): kolejność listy, a nie losowa końcówka identyfikatora', () => {
+    const { D } = kartaPo([]);
+    [['mmmmm', 'zzzzz', 'aaaaa'], ['mmmmm', 'aaaaa', 'zzzzz']].forEach((konc) => {
+      const lista = [LETNI[0], { ...GABINET, weight: 98.4 }, GABINET].map((d, i) => ({ id: `1780000000000-mig-${konc[i]}`, ...d }));
+      expect(D.zloz([], lista).punkty.map((x) => x.weight)).toEqual([100, 98.4, 94.8]);
+    });
   });
 
   it('Kontynuacja z wcześniejszą datą nie rozdziela Włączenia i Zakończenia z jednego dnia', () => {
@@ -3185,6 +3218,14 @@ describe('P-OTYLOSC-JEDEN-DZIEN — wpisy z jedną datą: wejście → wynik w K
     expect(C.sprawdz(w.stan.punkty, { rodzaj: 'dodaj', punkt: KON })).toMatchObject({ ok: false, kod: 'przed-wlaczeniem' });
     const z3 = kartaPo([ZMIANA[1], { ...KON, dateISO: '2026-04-08' }, { ...ZMIANA[0], ...SAXENDA }]);
     expect(C.sprawdz(z3.stan.punkty, { rodzaj: 'edytuj', id: z3.stan.punkty[1].id, punkt: { ...KON } })).toMatchObject({ ok: false, kod: 'przed-wlaczeniem' });
+  });
+
+  it('dawny zapis bez Zakończenia przy zmianie leku: pomiar z dotychczasowym lekiem z dnia zmiany da się dopisać i stoi przed nowym', () => {
+    const C = karta({}).okno.VildaCykleLeczenia, lista = [...SAX, p('continue', '2026-04-08', 104, WEGOVY)].map((d, i) => ({ id: `dawny-${i}`, ...d }));
+    const nowy = p('continue', '2026-04-08', 104.4, SAXENDA), r = C.sprawdz(lista, { rodzaj: 'dodaj', punkt: nowy });
+    expect(r).toMatchObject({ ok: true, cykl: { numer: 1 } });
+    expect(C.podziel(r.punkty).punkty.map((x) => x.weight)).toEqual([112, 106, 104.4, 104]);
+    expect(C.podziel(r.punkty).niezgodnosci.map((n) => n.kod)).toEqual(['zmiana-substancji']);
   });
 
   it('zapis zmienia porządek listy tylko wtedy, gdy dawny czytałby się inaczej', () => {
@@ -3232,6 +3273,21 @@ describe('P-OTYLOSC-JEDEN-DZIEN — wpisy z jedną datą: wejście → wynik w K
     });
   });
 
+  it('trzy Zakończenia i dwa Włączenia jednego dnia: dopisek przy każdym poza pierwszym na liście, niezależnie od kolejności notatek', () => {
+    const { D } = kartaPo([]), C = karta({}).okno.VildaCykleLeczenia;
+    [[[WEG[0], ...[104, 103.8, 103.6].map((weight) => ({ ...ZMIANA[0], weight }))], [103.8, 103.6]], [[LETNI[0], { ...LETNI[0], weight: 99 }, GABINET], [99]]].forEach(([wpisy, zDopiskiem]) => {
+      const w = kartaPo(wpisy);
+      [w.notatki, w.notatki.slice().reverse()].forEach((notatki) => {
+        const stan = D.zloz(notatki, []);
+        expect(stan.punkty.filter((x) => stan.wpisy.find((y) => y.punkt === x).powtarza).map((x) => x.weight)).toEqual(zDopiskiem);
+      });
+      const ostatni = w.stan.punkty.find((x) => x.weight === zDopiskiem[zDopiskiem.length - 1]), r = C.sprawdz(w.stan.punkty, { rodzaj: 'usun', id: ostatni.id });
+      expect([r.ok, r.potwierdz]).toEqual([true, undefined]);
+    });
+    const w = kartaPo([LETNI[0], { ...LETNI[0], weight: 99 }, GABINET]); // zostaje drugie Włączenie, więc ocena nie jest wstrzymana
+    expect(C.sprawdz(w.stan.punkty, { rodzaj: 'usun', id: w.stan.punkty[0].id })).not.toHaveProperty('potwierdz');
+  });
+
   it('możliwa powtórka z innego dnia albo innego rodzaju nie jest nazywana drugim Włączeniem ani Zakończeniem', () => {
     const K = karta({}), D = K.okno.VildaDziennikOtylosci, w = kartaPo([p('start', '2026-04-06', 100, SAXENDA)]), punkt = w.stan.punkty[0];
     const notatka = (v, kiedy) => ({ ...D.zakoduj(PID, v), createdAtISO: kiedy, updatedAtISO: kiedy });
@@ -3255,6 +3311,19 @@ describe('P-OTYLOSC-JEDEN-DZIEN — wpisy z jedną datą: wejście → wynik w K
     expect(zbedne([...zak, ...powtorka, ...w.notatki])).toEqual([true, false]);
     expect(zbedne([...zak, ...w.notatki])).toEqual([false, false]);
     expect(tekst(zbuduj({}, [...zak, ...powtorka, ...w.notatki], { K: karta({}) }).r.tresc)).toContain('Jeżeli dopisano je, żeby rozdzielić powtórzone wpisy, usuń je w DocPro.');
+  });
+
+  it('zbędne Zakończenie da się usunąć także wtedy, gdy są po nim wizyty — cykl i ocena wracają', () => {
+    const w = kartaPo([...LETNI, GABINET]), C = karta({}).okno.VildaCykleLeczenia, id = w.stan.punkty[0].id;
+    const powtorka = w.D.planMigracji({ niezmigrowane: [{ id, punkt: w.stan.punkty[0] }] }, PID).map((v) => ({ ...w.D.zakoduj(PID, v), createdAtISO: '2026-12-02T08:00:00.000Z', updatedAtISO: '2026-12-02T08:00:00.000Z' }));
+    const zak = w.D.planNowego(w.stan, PID, p('end', '2026-04-06', 100, SAXENDA), { teraz: new Date('2026-12-03T08:00:00Z') }).wersje.map((v) => ({ ...w.D.zakoduj(PID, v), createdAtISO: '2026-12-03T08:00:00.000Z', updatedAtISO: '2026-12-03T08:00:00.000Z' }));
+    const stan = w.D.zloz([...zak, ...powtorka, ...w.notatki], []), zbedne = stan.wpisy.find((x) => x.zbedne);
+    expect(zbedne.punkt.type).toBe('end');
+    const r = C.sprawdz(stan.punkty, { rodzaj: 'usun', id: zbedne.punkt.id });
+    expect([r.ok, r.ok && C.podziel(r.punkty).cykle.map((c) => c.punkty.map((x) => x.weight))]).toEqual([true, [[100, 97, 94.8]]]);
+    // Zakończenie, po którym jest nowe Włączenie, nadal dzieli cykle.
+    const dwa = kartaPo([LETNI[0], p('end', '2026-04-06', 100, SAXENDA), { ...LETNI[0], dateISO: '2026-06-08' }]).stan.punkty;
+    expect(C.sprawdz(dwa, { rodzaj: 'usun', id: dwa[1].id })).toMatchObject({ ok: false, kod: 'polaczenie-cykli' });
   });
 
   it('Zakończenie poprzedniego leku z dnia Włączenia z połączoną powtórką jest potrzebne — bez dopisku', () => {

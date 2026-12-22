@@ -72,6 +72,23 @@ describe('„Postępy”: kilka pomiarów z jednego dnia w kolejności listy lec
     expect(analiza(zWizyta)).toEqual(analiza(seria(punkty, [])));
   });
 
+  const wyniki = (punkty, zWizyty = []) => {
+    const a = P.analizuj({ wiekMies: WIEK_MIES, pomiary: seria(punkty, zWizyty), punktyLeczenia: punkty });
+    return { ostatni: a.seria[a.seria.length - 1].masa, seria: a.seria.map((x) => x.masa), nadir: a.nadir.masa, pasma: a.przekroczenia.filter((x) => x.osiagniety).map((x) => x.prog), zdarzenia: a.zdarzenia.map((x) => x.typ) };
+  };
+
+  it('waga domowa niższa niż w gabinecie tego samego dnia: bez alarmu odzysku masy i bez „utraconego pasma”; na wykresie oba pomiary', () => {
+    const punkty = [PRZED[0], p('continue', '2026-08-10', 6, 94.6), p('continue', '2026-08-10', 6, 96)];
+    [[], [punkty[2]]].forEach((zWizyty) => expect(wyniki(punkty, zWizyty)).toEqual({ ostatni: 96, seria: [100, 94.6, 96], nadir: 96, pasma: [], zdarzenia: [] }));
+    // prawdziwy odzysk — inny dzień — dalej jest zdarzeniem
+    expect(wyniki([PRZED[0], p('continue', '2026-08-10', 6, 90), p('continue', '2026-11-10', 9, 96)])).toMatchObject({ ostatni: 96, nadir: 90, zdarzenia: ['pasmo-utracone', 'pasmo-utracone', 'istotny-odzysk'] });
+  });
+
+  it('jeden dawny pomiar bez daty nie odwraca dwóch wizyt z tego samego miesiąca', () => {
+    const punkty = [PRZED[0], p('continue', '2026-08-03', 6, 98.4), p('continue', '2026-08-24', 6, 94.8)], dawny = { ...PRZED[0], dateISO: undefined, ageMonths: 0, weight: 103 };
+    expect(wyniki(punkty, [punkty[2], PRZED[0], dawny])).toMatchObject({ ostatni: 94.8, seria: [103, 100, 98.4, 94.8], zdarzenia: [] });
+  });
+
   it('pomiar z wizyty, którego nie ma na liście leczenia, stoi przed pomiarami leczenia z tego dnia', () => {
     const punkty = [...PRZED, p('continue', '2026-08-10', 6, 94.8)];
     expect(zDnia(seria(punkty, [{ ...punkty[2], weight: 96 }]))).toEqual([96, 94.8]);

@@ -727,8 +727,12 @@
       wynik.ostrzezenia.push('Tygodnie policzone z wieku pacjenta — pomiary nie mają kompletu dat, więc oś czasu jest przybliżona.');
     }
 
+    /* Oś z wieku: w tym samym miesiącu życia, gdy wszystkie pomiary mają daty, rozstrzyga data — tak samo układa je lista
+       leczenia (P-OTYLOSC-JEDEN-DZIEN). Bez tego jeden dawny pomiar bez daty odwracał dwie wizyty z jednego miesiąca. */
+    var zDatami = {};
+    seria.forEach(function (p) { var k = klucz(p, os); zDatami[k] = zDatami[k] !== false && p.ms != null; });
     var uporzadkowane = seria.slice().sort(function (a, b) {
-      return klucz(a, os) - klucz(b, os);
+      return klucz(a, os) - klucz(b, os) || (zDatami[klucz(a, os)] ? a.ms - b.ms : 0);
     });
 
     /* Punkt odniesienia: masa w punkcie „Włączenie”, a gdy go nie ma — pierwszy pomiar.
@@ -957,13 +961,21 @@
       substancja: wynik.punktOdniesienia.substancja || (substancja != null ? String(substancja) : null),
     };
 
+    /* Wynik dnia: z kilku pomiarów z jedną datą liczy się ostatni, tak jak w ocenie wg ChPL (P-OTYLOSC-JEDEN-DZIEN). Różnica
+       między wagą domową a gabinetową z tego samego dnia nie jest osiągnięciem ani utratą pasma, ani odzyskiem masy.
+       W serii i na wykresie zostają wszystkie pomiary. */
+    var wynikiDni = poOdniesieniu.filter(function (s, i) {
+      var nast = poOdniesieniu[i + 1];
+      return !nast || !s.dateISO || nast.dateISO !== s.dateISO;
+    });
+
     /* Przekroczenia pasm — pierwszy pomiar, który sięgnął pasma. Bez interpolacji. */
     if (zestaw) {
       for (var b = 0; b < zestaw.progi.length; b++) {
         var prog = zestaw.progi[b];
         var trafiony = null;
-        for (var k = 0; k < poOdniesieniu.length; k++) {
-          if (poOdniesieniu[k].ubytekPct >= prog) { trafiony = poOdniesieniu[k]; break; }
+        for (var k = 0; k < wynikiDni.length; k++) {
+          if (wynikiDni[k].ubytekPct >= prog) { trafiony = wynikiDni[k]; break; }
         }
         wynik.przekroczenia.push({
           prog: prog,
@@ -978,13 +990,13 @@
 
     /* Nadir — najmniejsza masa od punktu odniesienia wzwyż. */
     var nadir = null;
-    for (var n = 0; n < poOdniesieniu.length; n++) {
-      if (!nadir || poOdniesieniu[n].masa < nadir.masa) nadir = poOdniesieniu[n];
+    for (var n = 0; n < wynikiDni.length; n++) {
+      if (!nadir || wynikiDni[n].masa < nadir.masa) nadir = wynikiDni[n];
     }
     if (nadir) {
       wynik.nadir = {
         tydzien: nadir.tydzien, dateISO: nadir.dateISO, masa: nadir.masa,
-        bmi: nadir.bmi, ubytekPct: nadir.ubytekPct, ostatni: nadir === poOdniesieniu[poOdniesieniu.length - 1],
+        bmi: nadir.bmi, ubytekPct: nadir.ubytekPct, ostatni: nadir === wynikiDni[wynikiDni.length - 1],
       };
     }
 
@@ -994,7 +1006,7 @@
        `liniaDoPokazania` = false, dopóki nadirem jest ostatni pomiar. W trakcie redukcji
        `utrzymane` wynosi wtedy z definicji 1,00 i pole niczego nie mierzy; narysowana wtedy
        linia sugerowałaby lekarzowi, że coś jest monitorowane, choć nie ma jeszcze czego. */
-    var ostatni = poOdniesieniu.length ? poOdniesieniu[poOdniesieniu.length - 1] : null;
+    var ostatni = wynikiDni.length ? wynikiDni[wynikiDni.length - 1] : null;
     if (nadir && ostatni && nadir.ubytekPct > 0) {
       var U = (D && D.ODZYSK) || { frakcja: 0.75, nazwa: '', metryka: '', zrodlo: '' };
       var utrzymane = ostatni.ubytekPct / nadir.ubytekPct;
@@ -1050,8 +1062,8 @@
         var pz = wynik.przekroczenia[z];
         if (!pz.osiagniety) continue;
         var poTrafieniu = false;
-        for (var q = 0; q < poOdniesieniu.length; q++) {
-          var s = poOdniesieniu[q];
+        for (var q = 0; q < wynikiDni.length; q++) {
+          var s = wynikiDni[q];
           if (!poTrafieniu) { if (s.ubytekPct >= pz.prog) poTrafieniu = true; continue; }
           if (s.ubytekPct < pz.prog) {
             wynik.zdarzenia.push({
@@ -1069,8 +1081,8 @@
        z progresją chorób towarzyszących, a nie cel, w którym pacjent ma się mieścić. */
     if (wynik.odzysk && wynik.nadir && !wynik.nadir.ostatni) {
       var poNadirze = false;
-      for (var r = 0; r < poOdniesieniu.length; r++) {
-        var t = poOdniesieniu[r];
+      for (var r = 0; r < wynikiDni.length; r++) {
+        var t = wynikiDni[r];
         if (!poNadirze) { if (t === nadir) poNadirze = true; continue; }
         if (nadir.ubytekPct > 0 && (t.ubytekPct / nadir.ubytekPct) < wynik.odzysk.frakcja) {
           wynik.zdarzenia.push({

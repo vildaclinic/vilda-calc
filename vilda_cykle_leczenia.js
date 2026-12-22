@@ -224,10 +224,11 @@
 
   // Bez chwili w identyfikatorze są tylko dawne punkty: najstarsze, między sobą w kolejności listy, a po przeniesieniu
   // w kolejności notatek (przeniesienie zapisuje listę po kolei, więc przerwane zostawia na liście punkty dalsze).
+  // Tak samo punkty z jednej chwili: „Migracja z notatek” zapisuje całą listę naraz.
   function wczesniejZapisany(a, b) {
     if ((a.t == null) !== (b.t == null)) return a.t == null ? -1 : 1;
     if (a.t !== b.t) return a.t - b.t;
-    return (a.t == null ? a.kl - b.kl || a.zapas - b.zapas : 0) || (a.p.id < b.p.id ? -1 : a.p.id > b.p.id ? 1 : 0);
+    return a.kl - b.kl || a.zapas - b.zapas || (a.p.id < b.p.id ? -1 : a.p.id > b.p.id ? 1 : 0);
   }
 
   function pacjentPrzedGabinetem(a, b) {
@@ -255,7 +256,11 @@
       if (!cykl) {
         // Cykl bez Włączenia zaczęty i zakończony tego dnia, zanim zapisano Włączenie, stoi pierwszy.
         var dawne = function (nast) { return innaNiz(Z[0], substancja(nast.p)) || przed(Z[0], nast); }; // Zakończenie dawnego leczenia
-        if (K.length && (!W.length ? !Z.length || !innaNiz(Z[0], substancja(K[0].p)) : Z.length && przed(K[0], Z[0]) && przed(Z[0], W[0]))) {
+        // Pomiary z jego lekiem należą do niego, a nie do nowego leku.
+        var subZ = Z.length ? substancja(Z[0].p) : null, nowe = W[0] || K.filter(function (k) { return innaNiz(k, subZ); })[0];
+        var jegoK = subZ && nowe && innaNiz(nowe, subZ) ? K.filter(function (k) { return substancja(k.p) === subZ; }).sort(pacjentPrzedGabinetem) : [];
+        if (jegoK.length) wez(K, jegoK[0]);
+        else if (K.length && (!W.length ? !Z.length || !innaNiz(Z[0], substancja(K[0].p)) : Z.length && przed(K[0], Z[0]) && przed(Z[0], W[0]))) {
           wez(K, K.filter(function (k) { return !innaNiz(k, substancja(K[0].p)); }).sort(pacjentPrzedGabinetem)[0]);
         } else if (!W.length || (Z.length && dawne(W[0]))) wez(Z, Z[0]);
         else wez(W, W[0]);
@@ -278,7 +283,9 @@
         if (!nast || przed(k, nast)) nast = k; // cykl zaczęty tego dnia bez Włączenia
         subN = subN || substancja(k.p);
       });
-      jego.sort(pacjentPrzedGabinetem).forEach(function (k) { wez(K, k); });
+      // W zapisie bez Zakończenia przy zmianie leku pomiar z dotychczasowym lekiem stoi przed pomiarem z nowym.
+      var sub = cykl.sub, poZmianie = function (k) { return innaNiz(k, sub) ? 1 : 0; };
+      jego.sort(function (a, b) { return poZmianie(a) - poZmianie(b) || pacjentPrzedGabinetem(a, b); }).forEach(function (k) { wez(K, k); });
       if (z) wez(Z, z);
       else if (W.length) wez(W, W[0]); // Włączenie w trwającym cyklu (dawny zapis) — zostaje niezgodność
       else while (K.length) wez(K, K[0]);
@@ -420,6 +427,17 @@
     przed.punkty.forEach(function (p) { poKluczu[kl(p)] = p; });
     var wspolne = Object.keys(mN).filter(function (k) { return k !== kKand && mP[k] != null; });
 
+    // Usunięcie wpisu innego niż Zakończenie: który z pozostałych przechodzi wtedy do innego cyklu i dokąd.
+    function przejscie(n1, n2) {
+      var koniec = przed.cykle[n1 - 1].zakonczenie, iK = nowy.punkty.indexOf(koniec), krotko = { krotko: 'Połączyłoby cykl ' + n1 + ' z cyklem ' + n2 };
+      var ruch = nowy.punkty.filter(function (p, i) { return p !== koniec && (mP[kl(p)] === n1 ? i > iK : mP[kl(p)] === n2 && i < iK); })[0];
+      if (!ruch) return blad('polaczenie-cykli', 'Usunięcie tego wpisu połączyłoby cykl ' + n1 + ' z cyklem ' + n2 + '.', krotko);
+      var z = mP[kl(ruch)];
+      return blad('polaczenie-cykli', 'Bez tego wpisu ' + { start: 'Włączenie', continue: 'Kontynuacja', end: 'Zakończenie' }[ruch.type] + ' ' + opisPunktu(ruch) +
+        (Number(ruch.weight) > 0 ? ', ' + String(Number(ruch.weight)).replace('.', ',') + ' kg,' : '') + ' przeszł' + (ruch.type === 'continue' ? 'aby' : 'oby') +
+        ' z cyklu ' + z + ' do cyklu ' + (z === n1 ? n2 : n1) + '. Najpierw usuń albo popraw tamten wpis.', krotko);
+    }
+
     // 1. Połączenie dwóch cykli (usunięte albo przesunięte Zakończenie).
     for (var i = 0; i < wspolne.length; i++) {
       for (var j = i + 1; j < wspolne.length; j++) {
@@ -429,10 +447,12 @@
           var n1 = Math.min(mP[a], mP[b]);
           var n2 = Math.max(mP[a], mP[b]);
           var c2 = przed.cykle[n2 - 1];
-          if (rodzaj === 'usun' && oryg.type !== 'end') {
-            return blad('polaczenie-cykli', 'Bez tego wpisu wizyta ' + opisPunktu(poKluczu[mP[a] === n2 ? a : b]) + ' przeszłaby z cyklu ' + n2 +
-              ' do cyklu ' + n1 + '. Najpierw usuń albo popraw tę wizytę.', { krotko: 'Połączyłoby cykl ' + n1 + ' z cyklem ' + n2 });
-          }
+          if (rodzaj === 'usun' && oryg.type !== 'end') return przejscie(n1, n2);
+          // Zakończenie z dnia Włączenia, po którym cykl ciągnie się bez nowego Włączenia, rozdziela jedno leczenie: usunięcie
+          // je scala, i o to chodzi (dopisek o zbędnym Zakończeniu).
+          var c1 = przed.cykle[n1 - 1];
+          if (rodzaj === 'usun' && n2 === n1 + 1 && oryg === c1.zakonczenie && c1.wlaczenie && maDate(oryg) &&
+            c1.wlaczenie.dateISO === oryg.dateISO && !c2.wlaczenie) continue;
           if (rodzaj === 'usun') {
             return blad('polaczenie-cykli', 'Usunięcie tego Zakończenia połączyłoby cykl ' + n1 + ' z cyklem ' + n2 + '. ' +
               (c2 && c2.wlaczenie
@@ -734,7 +754,7 @@
       r.punkty = bez;
       r.indeks = iu;
       var cu = cyklPunktu(przed, usuwany);
-      if (usuwany.type === 'start' && cu && cu.wlaczenie === usuwany) {
+      if (usuwany.type === 'start' && cu && cu.wlaczenie === usuwany && !cu.punkty.some(function (p) { return p !== usuwany && p.type === 'start'; })) {
         r.potwierdz = 'Cykl ' + cu.numer + ' straci punkt odniesienia (Włączenie ' + opisPunktu(usuwany) +
           '). Ocena odpowiedzi wg ChPL tego cyklu w Karcie pacjenta zostanie wstrzymana. Usunąć punkt?';
         r.uwaga = 'utrata-wlaczenia';
@@ -1270,13 +1290,16 @@
   /** Punkty wpisów w kolejności tabeli; wpisy z jedną datą — regułą cykli (DO13), niezależnie od kolejności notatek. */
   function kolejnoscPunktow(wpisy) {
     var C = w.VildaCykleLeczenia;
+    var migracja = function (v) { return v.op === 'migracja'; };
     var zNotatek = function (x) {
-      var t = Math.min.apply(null, x.wersje.filter(function (v) { return !v.zLustra; }).map(chwilaWersji).filter(Boolean));
+      var vs = x.wersje.filter(function (v) { return !v.zLustra; });
+      // Przeniesiony wpis stoi wg chwili przeniesienia: jego pierwsza poprawka ma chwilę wcześniejszą niż przeniesienie reszty listy.
+      var t = Math.min.apply(null, (vs.some(migracja) ? vs.filter(migracja) : vs).map(chwilaWersji).filter(Boolean));
       return isFinite(t) ? t : null;
     };
     return C.ulozWpisy(wpisy.map(function (x, i) {
       var zapisano = zNotatek(x), t = C.chwilaZId(x.punkt.id);
-      if (t == null && !x.wersje.some(function (v) { return v.op === 'migracja'; })) t = zapisano;
+      if (t == null && !x.wersje.some(migracja)) t = zapisano;
       return { p: x.punkt, t: t, kl: zapisano ? 0 : 1, zapas: zapisano || i };
     }));
   }
@@ -1814,17 +1837,16 @@
       osobne.forEach(function (x, i) { mozliwaPowtorka(zlozone[x.entryId], osobne.slice(0, i).map(function (y) { return zlozone[y.entryId]; })); });
     });
     var wpisy = miejsca.map(function (m) { return typeof m === 'string' ? zlozone[m] : wpisZMigawki(m); }).filter(Boolean);
-    wpisy.forEach(function (x, i) {
-      if (x.punkt && !x.powtarza) mozliwaPowtorka(x, wpisy.slice(0, i).filter(function (y) { return y.punkt && y.powtarza !== x.punkt && (toSamoCo(x.punkt, y.punkt) || toSamoZdarzenie(x.punkt, y.punkt)); }));
-    });
     var punkty = kolejnoscPunktow(wpisy.filter(function (x) { return x.punkt; }));
     zbedneZakonczenia(wpisy, punkty);
-    // Z dwóch Zakończeń z jednego dnia usunąć da się tylko późniejsze (wcześniejsze dzieli cykle), więc dopisek stoi przy nim.
-    wpisy.forEach(function (x) {
-      var y = x.powtarza && x.punkt.type === 'end' && wpisy.filter(function (z) { return z.punkt === x.powtarza; })[0];
-      if (!y || !toSamoZdarzenie(x.punkt, y.punkt) || y.powtarza || punkty.indexOf(x.punkt) > punkty.indexOf(y.punkt)) return;
-      y.powtarza = x.punkt;
-      delete x.powtarza;
+    // Dopisek o Włączeniu i Zakończeniu stoi przy późniejszym na liście: pierwsze Włączenie jest punktem odniesienia,
+    // a pierwsze Zakończenie dzieli cykle i nie da się go usunąć. Kontynuacje — w kolejności notatek.
+    wpisy.forEach(function (x) { if (x.powtarza && toSamoZdarzenie(x.punkt, x.powtarza)) delete x.powtarza; });
+    var wpisPunktu = function (p) { return wpisy.filter(function (x) { return x.punkt === p; })[0]; };
+    [wpisy.filter(function (x) { return x.punkt && x.punkt.type === 'continue'; }), punkty.map(wpisPunktu).filter(function (x) { return x.punkt.type !== 'continue'; })].forEach(function (te) {
+      te.forEach(function (x, i) {
+        if (!x.powtarza) mozliwaPowtorka(x, te.slice(0, i).filter(function (y) { return y.powtarza !== x.punkt && (toSamoCo(x.punkt, y.punkt) || toSamoZdarzenie(x.punkt, y.punkt)); }));
+      });
     });
     return {
       wpisy: wpisy,
@@ -3331,14 +3353,16 @@
     if (r.ok) return null;
     var podzial = c.podziel(c.ulozListe(stan.punkty.concat([punkt]), null)), ten = cyklZ(podzial, punkt);
     var poprzedni = podzial.cykle[ten.numer - 2], koniec = poprzedni && poprzedni.zakonczenie;
+    // Włączenie, przed którym stoi wpis: swojego cyklu, a gdy wpis byłby sam w cyklu — najbliższe następne.
+    var wlaczenie = ten.wlaczenie || podzial.cykle.slice(ten.numer).map(function (x) { return x.wlaczenie; }).filter(Boolean)[0];
     var powod = 'wpis nie pasuje do cyklu leczenia.';
     if (r.wybor) {
       if (!koniec) return null;
       if (!(koniec.dateISO > punkt.dateISO)) powod = dzien + ' jest po Zakończeniu leczenia (' + c.opisPunktu(koniec) + '). Nowy cykl zaczyna się od Włączenia.';
-    } else if (r.kod === 'przed-wlaczeniem') {
-      powod = dzien + ' jest przed Włączeniem leczenia (' + c.opisPunktu(ten.wlaczenie) + ').';
-    } else if (r.kod === 'przerwa') {
-      powod = dzien + ' wypada w przerwie między cyklami leczenia (Zakończenie ' + c.opisPunktu(koniec) + ', Włączenie ' + c.opisPunktu(ten.wlaczenie) + ').';
+    } else if (r.kod === 'przed-wlaczeniem' && wlaczenie) {
+      powod = dzien + ' jest przed Włączeniem leczenia (' + c.opisPunktu(wlaczenie) + ').';
+    } else if (r.kod === 'przerwa' && koniec && wlaczenie) {
+      powod = dzien + ' wypada w przerwie między cyklami leczenia (Zakończenie ' + c.opisPunktu(koniec) + ', Włączenie ' + c.opisPunktu(wlaczenie) + ').';
     } else if (r.kod === 'zmiana-substancji') {
       var zLekiem = ten.punkty.filter(function (p) { return p !== punkt && c.substancja(p); });
       var taSama = zLekiem.some(function (p) { return c.substancja(p) === c.substancja(punkt); });
