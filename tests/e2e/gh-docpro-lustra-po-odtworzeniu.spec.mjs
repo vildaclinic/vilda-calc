@@ -1,7 +1,7 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { DOROTA, EDWARD, LENA, oczekujKarty, oczekujStanu, odswiezStrone, odtworzZapis, otworzDocPro, otworzPowloke, przejdz,
-  scenariuszPowrotu, stanKarty, wczytaj } from '../support/gh-docpro-lustra.mjs';
+  scenariuszPowrotu, stanKarty, wczytaj, zapiszOsoby } from '../support/gh-docpro-lustra.mjs';
 import * as karta from '../support/gh-punkty-karta-r3.mjs';
 
 // P-GH-DOCPRO (docs/clinical/ALGORITHMS.md). DocPro wypełnia formularz zapisem wizyty po ustaleniu konta i planu albo po
@@ -62,8 +62,9 @@ test.describe('wizyta pół roku po poprzedniej', () => {
   test('punkt dodany w Karcie pacjenta na tej wizycie nie dubluje jej pomiaru w DocPro', async ({ page }) => {
     const punkty = [karta.point('fikc-lustro-1', 'start', 8, 0, 24, 124, 0.7), karta.point('fikc-lustro-2', 'continue', 9, 3, 26, 130, 0.8),
       karta.point('fikc-lustro-3', 'continue', 11, 3, 33, 142, 1)];
-    const { frame: start, id, ids } = await karta.setup(page, { points: punkty, firstName: 'Lustro-Wizyta', shell: true,
-      others: [{ firstName: 'Lustro-Nastepny' }] });
+    const start = await otworzPowloke(page);
+    const [id, nastepny] = await zapiszOsoby(start, [{ firstName: 'Lustro-Wizyta', gh: punkty }, { firstName: 'Lustro-Nastepny' }]);
+    await openPatientOverview(start, id);
     await karta.newVisit(start, id);
     await karta.addVisitPoint(start, '1,2');
     await karta.quiet(start, id);
@@ -73,7 +74,7 @@ test.describe('wizyta pół roku po poprzedniej', () => {
 
     // Po innym pacjencie formularz DocPro wypełnia dopiero odtworzona sesja, a nie pola wpisane na tej wizycie.
     await karta.finishVisit(start, id);
-    await openPatientOverview(start, ids[1]);
+    await openPatientOverview(start, nastepny);
     await openPatientOverview(start, id);
     const naStart = await stanKarty(start);
     // 5–10 lat: 123,6 cm (84 mies.) → 141 cm (120 mies.) = 17,4 cm w 3 lata; >10 lat: 141 cm → 160,4 cm (162 mies.) = 19,4 cm w 3,5 roku.

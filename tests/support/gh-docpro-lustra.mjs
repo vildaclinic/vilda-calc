@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { visibleChromeMenu } from './chrome-menu-fixture.mjs';
-import { createFictionalAccount, loadPatient, readyForPatient, shellFrame, useSavedFixturePlan } from './centile-live-fixture.mjs';
+import { createFictionalAccount, fictionalPatient, loadPatient, readyForPatient, shellFrame, useSavedFixturePlan } from './centile-live-fixture.mjs';
 import { wczytajHistorieGh } from './gabinet-gh-wzrost.mjs';
 
 // P-GH-DOCPRO (docs/clinical/ALGORITHMS.md): wiersze punktów terapii GH w ukrytej karcie wzrastania DocPro. Fikcyjne
@@ -47,6 +47,12 @@ export async function otworzPowloke(page) {
   return start;
 }
 export const wczytaj = (start, osoba) => wczytajHistorieGh(start, osoba.user, reczneWiersze(osoba), osoba.gh);
+// Same zapisy w sejfie (chłopiec 13 lat, 158 cm, 46 kg, 17 czerwca 2026): Kartę pacjenta otwiera dopiero test.
+export const zapiszOsoby = (start, osoby) => start.evaluate(async zapisy => {
+  const ids = [];
+  for (const zapis of zapisy) ids.push((await window.VildaVault.savePatient(zapis, { dedup: false })).patientId);
+  return ids;
+}, osoby.map(({ firstName, gh = [] }) => ({ ...fictionalPatient({ firstName }), ghTherapyPoints: gh })));
 
 // Samodzielne docpro.html: karta pacjenta z bazy, „Wczytaj tego pacjenta” i „Odtwórz zapis”.
 export async function otworzDocPro(page) {

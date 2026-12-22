@@ -22363,8 +22363,8 @@ monitor jeszcze raz porównuje punkty GH z bieżącym pomiarem i raz przelicza k
   — wg wieku kostnego 9 lat 6 mies.), tak jak przy pierwszym wejściu.
 - *Brak oceny zamiast „Do oceny”.* Dziewczynka 12 lat 6 mies., 153 cm. Rok wcześniej 150 cm, więc tempo
   3,0 cm/rok. Wiek kostny 14 lat, oznaczony pół roku wcześniej. Po powrocie było „Do oceny” (norma ≥4 cm/rok).
-  Teraz tempo jest bez oceny („poza oknem automatycznej oceny normy tempa”), bo normy nie sięgają tego wieku
-  kostnego.
+  Teraz tempo jest bez oceny („poza oknem automatycznej oceny normy tempa”), bo u dziewcząt ocena sięga 13 lat
+  wieku kostnego.
 - *Znacznik wieku kostnego na powiększonej siatce wzrostu.* Dotyczy wieku kostnego wpisanego tylko w punkcie GH
   bieżącej wizyty, a nie w samej wizycie. Przykład: 12 lat 0 mies., 137 cm, wiek kostny 9 lat w punkcie GH.
   DocPro rysował znacznik przy 137 cm z powodu zbędnego wiersza. Teraz go nie rysuje, bo taki wynik nie jest
