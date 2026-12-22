@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.851';
+const SW_VERSION = '1.1.852';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -4987,6 +4987,7 @@ const OPTIONAL_ASSETS = [
   '/obesity_response_criteria.js?v=4',
   '/obesity_response_criteria.js?v=5',
   '/obesity_response_criteria.js?v=6',
+  '/obesity_response_criteria.js?v=7',
   '/gh_therapy_segments.js',
   '/gh_therapy_segments.js?v=1',
   '/gh_therapy_segments.js?v=2',
@@ -6063,6 +6064,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_postepy_doroslego.js?v=7',
   '/vilda_postepy_doroslego.js?v=8',
   '/vilda_postepy_doroslego.js?v=9',
+  '/vilda_postepy_doroslego.js?v=10',
   '/vilda_postepy_doroslego_ui.js?v=1',
   '/vilda_postepy_doroslego_ui.js?v=2',
   '/vilda_postepy_doroslego_ui.js?v=3',
