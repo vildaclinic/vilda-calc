@@ -2,6 +2,32 @@
 
 Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii `vilda-calc` (`audyt`, `main` i 73 gałęzie) oraz prywatnych repozytoriów właściciela dostępnych przez GitHub (P-ZRODLA, polecenie właściciela 2026-09-29).
 
+## P-TEMPO-GH-KOPIA w sejfie (21–22.12.2026)
+
+Czytelnym źródłem aktualnej funkcji `VildaGrowthHistory.tempoMeasurements`
+w `vilda_vault.js` jest `tools/tempo-gh-kopia-vault.fragment.txt`. Narzędzie
+`tools/tempo-gh-kopia-vault-delta.mjs` jest najbardziej zewnętrzną warstwą
+łańcucha: działa po warstwie przywracania sesji (baza `aef299c5…`), zastępuje
+fragment z `tools/tempo-vault-history.fragment.txt`, wiersze osi czasu
+Historii (`MeasurementTimeline`, `MeasurementTimelineVelocity`
+i `clinicalMeasurements`) i dwa miejsca wpisów o leczeniu
+w `listPatientTimelineEvents`, które stawiają dawkę przy wierszu swojego punktu
+(`_ghPointAgeMonths`). Podstawienia poza funkcją są zapisane wprost w narzędziu.
+Warstwa odtwarza poprzedni obraz bajt w bajt. Starszego fragmentu nie edytuj: to zamrożony
+obraz historyczny, od którego zależą przesunięcia bajtów warstwy sesji.
+Plik sejfu odtwarzaj poleceniem
+`node tools/pro-measurement-history-vault-delta.mjs --write`, a potem
+`node tools/update-clinical-workspace-base.mjs --write`. Kontrola bez zapisu:
+
+```sh
+node tools/pro-measurement-history-vault-delta.mjs
+node tools/update-clinical-workspace-base.mjs
+node tools/check_clinical_workspace_boundary.mjs
+```
+
+Blok natywny bez zmian. Testy: `tests/unit/tempo-gh-kopia-sejf.test.mjs`
+i `tests/unit/tempo-gh-kopia-vault-boundary.test.mjs`.
+
 ## P-TEMPO-DATY i przełącznik porównania w PRO (18.12.2026)
 
 Baza to `audyt` na `656a99374a90d3501875de582ee39529f507686c`.
@@ -10,6 +36,9 @@ Dobór źródeł i interfejs korzystają z `vilda_home_visit_comparison_model.js
 `vilda_home_comparison_clinical.js`, `vilda_home_visit_comparison.js` i arkusza
 o tej samej nazwie. Źródła wierszy historii i osi czasu sejfu są w
 `tools/tempo-vault-history.fragment.txt` i `tools/tempo-vault-timeline.fragment.txt`.
+Od P-TEMPO-GH-KOPIA aktualną funkcję `tempoMeasurements` zawiera
+`tools/tempo-gh-kopia-vault.fragment.txt`, a pierwszy z tych plików
+jest zamrożonym obrazem historycznym.
 `tools/tempo-vault-delta.mjs` stosuje odwracalne podstawienia na poprzedniej
 bazie i sprawdza jej SHA-256. Odtworzenie całego łańcucha przebiega przez
 `node tools/pro-measurement-history-vault-delta.mjs --write`. Sprawdzenie bez
@@ -4828,6 +4857,7 @@ Czytelnym źródłem zmian obsługi sesji w `vilda_vault.js` jest
 `tools/session-restore-vault.fragment.txt`. Narzędzie
 `tools/session-restore-vault-delta.mjs` nakłada tę warstwę po warstwie
 tempa wzrastania i odtwarza poprzedni obraz do kontroli historycznych.
+Po niej działa warstwa P-TEMPO-GH-KOPIA (`tools/tempo-gh-kopia-vault-delta.mjs`).
 Sprawdzenie odtwarzalności: `node tools/pro-growth-vault-delta.mjs` oraz
 `node tools/check_clinical_workspace_boundary.mjs`. Blok natywny bez zmian.
 Kontrole FS2–FS2k, `auth-boot-readiness.test.mjs`, `przerwana-praca-adapter.test.mjs`

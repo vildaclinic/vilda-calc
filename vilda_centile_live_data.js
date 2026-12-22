@@ -458,6 +458,13 @@
     return Array.isArray(editor?.measurements) ? editor : null;
   }
 
+  // P-TEMPO-GH-KOPIA: the chart snapshot is a JSON copy, so it reads the bone age that a
+  // treatment point carries to its row before copying. Drawing only, never saved.
+  function growthForChart() {
+    var growth = workingGrowth(), read = w.VildaBoneAge && w.VildaBoneAge.measurementsForReading;
+    return copy(growth && read ? Object.assign({}, growth, { measurements: read(growth.measurements) }) : growth);
+  }
+
   function readTimeline(scope) {
     if (!timelineRequest) {
       var request = Promise.resolve().then(function () {
@@ -498,7 +505,7 @@
     var professionalMode = typeof w.isGrowthResultsProfessionalMode === 'function'
       ? !!w.isGrowthResultsProfessionalMode() : !!(proToggle && proToggle.checked);
     var loaded = scope && scope.mode === 'summary' && scope.kind !== 'new' ? appliedPayload() : null;
-    var growth = copy(workingGrowth());
+    var growth = growthForChart();
     // A restore belongs to the payload applied to this form, never the latest vault head.
     if (!growth && loaded) {
       var history = w.VildaGrowthMode?.free() ? loaded.growthBasic?.data : loaded.advanced?.data;
