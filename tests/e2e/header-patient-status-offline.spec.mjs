@@ -99,19 +99,21 @@ async function deployment() {
         for (const marker of [saveMain, clearMain, saveClcr]) expect(currentTail.split(marker)).toHaveLength(2);
         const readers = currentTail.slice(currentTail.indexOf(clearMain) + clearMain.length, currentTail.indexOf(saveClcr));
         // #1362 (P-PRO-HISTORY) dodał w czytnikach blokadę starszych edytorów
-        // i projekcję szkicu wzrastania wg planu. Blok przypięty z 656a9937.
-        expect(sha256(readers)).toBe('a825a3d5be8c5846a435ee3b7121148f1bf7bc6df1060ed10dd8555dd15dc46c');
+        // i projekcję szkicu wzrastania wg planu (blok z 656a9937).
+        // #1372: readMainSessionVisit w czytnikach. Blok przypięty z ea6932fe.
+        expect(sha256(readers)).toBe('db297aedd945062b9912151be2f84cefd0f8ff60fce50cc4d5f0bff162684372');
         // #1293 added one export next to getTabId.
         const tabExport = 'getTabId:Re,sessionLoadNotice,isIosStandalonePwa:M';
         expect(currentTail.split(tabExport)).toHaveLength(2);
         // #1362: zapis szkicu karty sprawdza plan wzrastania, czyszczenie zamyka
         // edytor wzrastania, a eksport dostał trzy funkcje planu. #1369: eksport
-        // refreshSessionModes. Natywne czyszczenie pozostaje bajt w bajt.
+        // refreshSessionModes. #1372: eksport readMainSessionVisit.
+        // Natywne czyszczenie pozostaje bajt w bajt.
         const reviewedChanges = [
           ['function Fe(e){return A()||Gp5()||!growthMayWrite(e)||!e||typeof e!="object"?!1:writeGrowthDraft("session",a.MAIN_SESSION,e)}',
             'function Fe(e){return A()||Gp5()||!e||typeof e!="object"?!1:N("session",a.MAIN_SESSION,e)}'],
           ['function Xe(e){resetGrowthEditor();', 'function Xe(e){'],
-          ['clearLegacyDocproState:Ve,isGrowthSessionBlocked,growthGeneration:()=>growthGeneration,readMainSession:ke,writeMainSession:Fe,blocksLegacyClinicalRoute,clearMainSession:Se',
+          ['clearLegacyDocproState:Ve,isGrowthSessionBlocked,growthGeneration:()=>growthGeneration,readMainSession:ke,writeMainSession:Fe,readMainSessionVisit,blocksLegacyClinicalRoute,clearMainSession:Se',
             'clearLegacyDocproState:Ve,readMainSession:ke,writeMainSession:Fe,clearMainSession:Se'],
           ['PERSIST_KEY:_,refreshSessionModes,setEphemeralMode:pe', 'PERSIST_KEY:_,setEphemeralMode:pe'],
         ];
