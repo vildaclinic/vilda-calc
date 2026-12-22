@@ -37414,8 +37414,16 @@ Zmiana wieku, wzrostu albo masy punktu nie zmienia lustra na Starcie (ustalenie 
 - `retainIntakeObservations(calculated, source, removed)` — wiersz odtworzonej historii bez własnych adnotacji (tylko wiek,
   wzrost, masa) o wartościach usuniętego punktu może nie mieć odpowiednika w historii Startu. Każdy usunięty punkt tłumaczy
   najwyżej jeden taki wiersz. Te wiersze dopasowuje się na końcu, więc pomiar z datą albo identyfikatorem o tych samych
-  wartościach zachowuje własny wiersz i adnotacje. Wiersz z adnotacjami nigdy nie jest traktowany jak lustro;
+  wartościach zachowuje własny wiersz i adnotacje. Wiersz z adnotacjami nigdy nie jest traktowany jak lustro (dla PRO
+  zastąpione 2026-12-22, akapit niżej);
 - każdy inny brakujący wiersz blokuje zapis jak dotąd; bez usuniętego punktu działanie bez zmian.
+
+**PRO: lustro ma identyfikator punktu (2026-12-22).** Od #1362 wiersz lustra w kalkulatorze spożycia PRO ma
+identyfikator swojego punktu GH. Po usunięciu punktu wyglądał więc jak zgubiony pomiar i zapis znowu odmawiał. W PRO
+lustro usuniętego punktu rozpoznaje się teraz po tym identyfikatorze. Jeśli wiersz ma też UID albo dzień, muszą być
+zgodne z punktem. Każdy usunięty punkt nadal tłumaczy najwyżej jeden brakujący wiersz, a każdy inny brak zatrzymuje
+zapis. Lustro punktu, który jest na liście, nie może zniknąć. Poza PRO reguła bez zmian.
+Testy: `tests/unit/docpro-tozsamosc-historii.test.mjs`.
 
 **Co się nie zmienia.** W zapisie jest nadal historia policzona przez kalkulator Startu — od chwili usunięcia punktu bez jego
 lustra, bo tak liczy Start. Wzór, PAL, wynik kcal/d, jednostki i progi. Format rekordu i wizyty, sesja główna,
@@ -57427,6 +57435,15 @@ pomiar jako poprzedni albo zwrócić identyfikator kopii zostawionej przy punkci
 W PRO decyduje teraz identyfikator, który wiersz ma w kalkulatorze spożycia.
 Z poprzedniego zapisu wracają tylko dane pomiaru o tym samym identyfikatorze.
 Poza PRO kalkulator nie zna identyfikatorów i reguła jest dawna.
+
+Identyfikator pomiaru, powiązanie z punktem GH i dzień są w zapisie takie jak
+w kalkulatorze (uzupełnienie z 2026-12-22). Zapis z DocPro nie przywraca więc
+usuniętego punktu GH ani usuniętego lub poprawionego dnia. Wcześniej dzień wracał
+z poprzedniego zapisu tylko do „Spożycia” i wizyta nie zapisywała się z powodu
+różnych danych tego samego pomiaru. Wartości pomiarów i wynik kcal/d bez zmian.
+Znane ograniczenie: przy kilku pomiarach o tych samych liczbach zapis nie zawsze
+wykryje, że w kalkulatorze brakuje jednego z nich. Wizyty zapisane wcześniej
+z powtórzonym identyfikatorem pozostają bez zmian (decyzja właściciela 2026-12-22).
 
 **Przykłady (dane fikcyjne, `gabinet-poprawka-historii.spec.mjs`).**
 

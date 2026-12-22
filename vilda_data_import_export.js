@@ -1367,9 +1367,9 @@ function intakeFormMeasurements(win){
   for(const id of ["sex","age","ageMonths","height","weight"])values[id]=win.document.getElementById(id)?.value;
   return intakeMeasurements(values);
 }
-// P-GH-USUNIECIE-SPOZYCIE: measurements [months, height, weight] of GH points
-// in the restored visit that no current list keeps. Deleting a point in the
-// open visit also removes its mirror row from the native intake calculator.
+// P-GH-USUNIECIE-SPOZYCIE: GH points of the restored visit that no current list
+// keeps, with their measurement (key: months, height, weight). Deleting a point
+// in the open visit also removes its mirror row from the intake calculator.
 function removedGhPointMeasurements(source,lists){
   if(!Array.isArray(source?.ghTherapyPoints)||!lists.every(Array.isArray))return [];
   const kept=new Set(lists.flat().filter(point=>point&&point.id!=null).map(point=>String(point.id)));
@@ -1377,7 +1377,8 @@ function removedGhPointMeasurements(source,lists){
   for(const point of source.ghTherapyPoints){
     const years=J(point?.ageYears);
     if(!point||point.id==null||kept.has(String(point.id))||years===null)continue;
-    removed.push(JSON.stringify([Math.round(years*12+(J(point.ageMonths)||0)),J(point.height),J(point.weight)]));
+    removed.push({id:String(point.id),uid:point.measurementUid||null,dateISO:point.dateISO||null,
+      key:JSON.stringify([Math.round(years*12+(J(point.ageMonths)||0)),J(point.height),J(point.weight)])});
   }
   return removed;
 }
@@ -1404,6 +1405,14 @@ function intakeIdentity(row){
   const field=["uid","ghId","dateISO"].find(name=>typeof row[name]==="string"&&row[name].trim());
   return field?field+row[field]:"";
 }
+// Only the calculator says which point a measurement mirrors and on which day it was
+// taken. A saved copy must not return a deleted point or a day removed in the form.
+function withIntakeIdentity(observation,row){
+  if(intakeKeepsIdentity())for(const name of ["uid","ghId","dateISO"]){
+    if(row[name])observation[name]=row[name];else delete observation[name];
+  }
+  return observation;
+}
 function retainIntakeObservations(calculated,source,removedGhPoints=[]){
   const original=source.intake?.history;
   if(!Array.isArray(original)||!original.length)return calculated;
@@ -1411,13 +1420,21 @@ function retainIntakeObservations(calculated,source,removedGhPoints=[]){
   const [,years,months,height,weight]=intakeMeasurements(source.user);
   const plain=row=>Object.keys(row).every(key=>["ageMonths","ageYears","months","height","weight"].includes(key));
   const removed=[...removedGhPoints],mirrors=[];
+  // In PRO a mirror names its point and has the UID and day of that point only.
+  // Without any annotation the numbers alone tell which point the row copies.
+  const mirroredPoint=(row,age)=>{
+    const key=JSON.stringify([age,J(row.height),J(row.weight)]);
+    return removed.findIndex(point=>intakeKeepsIdentity()&&row.ghId
+      ?point.id===String(row.ghId)&&(!row.uid||row.uid===point.uid)&&(!row.dateISO||row.dateISO===point.dateISO)
+      :plain(row)&&point.key===key);
+  };
   const retain=(row,age)=>{
     const equal=[...result.keys()].filter(i=>!used.has(i)&&result[i].ageMonths===age&&
       result[i].height===J(row.height)&&result[i].weight===J(row.weight));
     if(!equal.length)return false;
     const own=equal.find(i=>intakeIdentity(result[i])===intakeIdentity(row)),index=own??equal[0];
     used.add(index);
-    if(own!==undefined||!intakeKeepsIdentity())result[index]=Object.assign({},row,result[index]);
+    if(own!==undefined||!intakeKeepsIdentity())result[index]=withIntakeIdentity(Object.assign({},row,result[index]),result[index]);
     return true;
   };
   let current=false;
@@ -1430,15 +1447,15 @@ function retainIntakeObservations(calculated,source,removedGhPoints=[]){
       plain(row)){
       current=true;continue;
     }
-    // A plain copy of a deleted point's measurement is matched last, so an
-    // annotated observation with the same values keeps its own row.
-    if(plain(row)&&removed.includes(JSON.stringify([age,J(row.height),J(row.weight)]))){mirrors.push([row,age]);continue}
+    // A mirror of a deleted point is matched last, so an independent
+    // observation with the same values keeps its own row.
+    if(mirroredPoint(row,age)>=0){mirrors.push([row,age]);continue}
     if(!retain(row,age))return null;
   }
   // Each deleted point accounts for at most one row the calculator dropped.
   for(const [row,age] of mirrors){
     if(retain(row,age))continue;
-    const at=removed.indexOf(JSON.stringify([age,J(row.height),J(row.weight)]));
+    const at=mirroredPoint(row,age);
     if(at<0)return null;
     removed.splice(at,1);
   }
@@ -1474,11 +1491,11 @@ function archivedIntakeObservations(current,archive,working){
     }
     const prior=stored[0],live=draft[0];
     if(["uid","ghId","visitId","snapshotId"].some(id=>live[id]&&live[id]!==prior[id])){
-      result.push(de(live));continue;
+      result.push(withIntakeIdentity(de(live),row));continue;
     }
     const observation=de(prior);
     for(const field of extra(live))observation[field]=live[field];
-    result.push(observation);
+    result.push(withIntakeIdentity(observation,row));
   }
   return result;
 }
