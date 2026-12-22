@@ -2412,7 +2412,7 @@ try{
   const adapter=Z();
   if(adapter&&typeof adapter.clearMainSession==="function"){
     cleared=adapter.clearMainSession()!==false;
-    if(cleared){mainSessionOwnerConflict=false;failedMainSessionWrite=null}
+    if(cleared){mainSessionOwnerConflict=false;failedMainSessionWrite=null;if(authCancelled)supersedeClearedMainSessionRestore()}
     return cleared;
   }
 }catch(error){l("vilda_data_import_export:clearMainSessionStorage",error)}
@@ -3304,6 +3304,15 @@ function mainSessionPendingAuth() {
     return owned ? { patientId: patientId, vault: vault } : null;
   } catch (_) { return null; }
 }
+// A clear (e.g. choosing guest mode on the login screen) supersedes the startup
+// restore still waiting for the plan. Once no draft is stored, nothing older is
+// left for the pre-restore barrier (Gp_k) to protect from this tab's saves.
+function supersedeClearedMainSessionRestore() {
+  try {
+    const adapter = Z();
+    if (typeof adapter?.readRaw === "function" && adapter.readRaw("session", adapter.KEYS?.MAIN_SESSION || la) == null) Ke = !0;
+  } catch (_) { /* A draft that cannot be checked stays protected. */ }
+}
 function cancelPendingMainSessionRestore() {
   const pending = pendingAuthMainSession;
   if (!pending) return;
@@ -3334,6 +3343,11 @@ function deferMainSessionUntilAuth(options) {
     sequence: vildaApplyLoadedDataSequence, options: options, explicit: explicit, cleanup: [], frame: null, usesFrame: false, suspended: false };
   pendingAuthMainSession = pending;
   function cancel() { if (pendingAuthMainSession === pending) cancelPendingMainSessionRestore(); }
+  function cleared() {
+    if (pendingAuthMainSession !== pending) return;
+    cancel();
+    supersedeClearedMainSessionRestore();
+  }
   function resume() {
     pending.frame = null;
     if (pendingAuthMainSession !== pending || pending.suspended) return;
@@ -3362,8 +3376,8 @@ function deferMainSessionUntilAuth(options) {
     listen(doc, "vilda:auth-boot-settled", requestResume);
     listen(doc, "vilda:growth-mode-changed", requestResume);
     listen(doc, "vilda:patient-loaded", cancel);
-    listen(doc, "vilda:user-state-cleared", cancel);
-    listen(r, "vilda:user-state-cleared", cancel);
+    listen(doc, "vilda:user-state-cleared", cleared);
+    listen(r, "vilda:user-state-cleared", cleared);
     listen(r, "pagehide", function () {
       pending.suspended = true;
       if (pending.frame !== null) {
