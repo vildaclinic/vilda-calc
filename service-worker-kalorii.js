@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.851';
+const SW_VERSION = '1.1.852';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -3025,6 +3025,7 @@ const CORE_SHELL_URLS = [
   '/vilda_chrome.js?v=452',
   '/vilda_chrome.js?v=453',
   '/vilda_chrome.js?v=454',
+  '/vilda_chrome.js?v=455',
   '/vilda_realtime.js?v=1',
   '/vilda_realtime.js?v=2',
   '/vilda_realtime.js?v=3',
@@ -3364,6 +3365,7 @@ const CORE_SHELL_URLS = [
   '/vilda_auth_ui.css?v=104',
   '/vilda_auth_ui.css?v=105',
   '/vilda_auth_ui.css?v=106',
+  '/vilda_auth_ui.css?v=107',
   '/vilda_urodzeniowe_rozbieznosc.css?v=1',
   '/vilda_file_export.js',
   '/vilda_file_export.js?v=4',
@@ -4404,6 +4406,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_auth_ui.js?v=627',
   '/vilda_auth_ui.js?v=628',
   '/vilda_auth_ui.js?v=629',
+  '/vilda_auth_ui.js?v=630',
   '/vilda_session_bridge.js?v=148',
   '/vilda_session_bridge.js?v=149',
   '/vilda_session_bridge.js?v=150',
@@ -4611,6 +4614,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_session_bridge.js?v=352',
   '/vilda_session_bridge.js?v=353',
   '/vilda_session_bridge.js?v=354',
+  '/vilda_session_bridge.js?v=355',
   '/vilda_sync.js?v=48',
   '/vilda_sync.js?v=49',
   '/vilda_sync.js?v=50',
