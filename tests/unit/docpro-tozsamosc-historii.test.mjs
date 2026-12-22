@@ -131,18 +131,18 @@ describe('PRO: cały zapis wizyty z DocPro', () => {
     expect(save({ rows, draft, points })).toBeNull();
   });
 
-  it('punkt GH usunięty w Karcie: pomiar zostaje w historii i nie jest już lustrem tego punktu', () => {
-    const manual = row(123, 136, 29, { uid: 'fikc-pomiar', dateISO: '2023-10-01' });
-    const rows = [manual, NOW], archive = [{ ...manual, ghId: 'fikc-p2' }, NOW];
-    for (const mode of ['new', 'edit'])
-      expect(save({ rows, archive, mode, measurements: [manual] })).toEqual({ history: rows, conflict: false });
-  });
+  // Nowa wizyta: archive to zapis poprzedniej wizyty. Edycja: wcześniejsza wersja tej samej wizyty.
+  describe.each([['nowa wizyta', 'new'], ['edytowana wizyta', 'edit']])('%s', (_name, mode) => {
+    const undated = row(123, 136, 29, { uid: 'fikc-pomiar' }), dated = { ...undated, dateISO: '2023-10-01' };
+    it('dzień pomiaru usunięty w Gabinecie: nie wraca z poprzedniego zapisu i nie zatrzymuje wizyty', () => {
+      const rows = [undated, NOW];
+      expect(save({ rows, archive: [dated, NOW], mode, measurements: [undated] })).toEqual({ history: rows, conflict: false });
+    });
 
-  it('dzień pomiaru usunięty w Gabinecie: nie wraca z poprzedniego zapisu i nie zatrzymuje wizyty', () => {
-    const undated = row(123, 136, 29, { uid: 'fikc-pomiar' });
-    const rows = [undated, NOW], archive = [{ ...undated, dateISO: '2023-10-01' }, NOW];
-    for (const mode of ['new', 'edit'])
-      expect(save({ rows, archive, mode, measurements: [undated] })).toEqual({ history: rows, conflict: false });
+    it('punkt GH usunięty w Karcie: pomiar zostaje w historii i nie jest już lustrem tego punktu', () => {
+      const rows = [dated, NOW], archive = [{ ...dated, ghId: 'fikc-p2' }, NOW];
+      expect(save({ rows, archive, mode, measurements: [dated] })).toEqual({ history: rows, conflict: false });
+    });
   });
 });
 

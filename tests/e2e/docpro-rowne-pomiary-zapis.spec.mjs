@@ -4,7 +4,7 @@ import { finishDocProVisit, openPatientOverview, openVisitAnalysis } from '../su
 import { closeChromeMenu, visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { otworzPomiaryWzrostu } from '../support/gabinet-gh-wzrost.mjs';
 import { encounter } from '../support/gh-punkty-karta-r3.mjs';
-import { CHWILA, drugaWizyta, oknoPomiarow, wiersz, zastosuj } from '../support/gabinet-poprawka-historii.mjs';
+import { CHWILA, drugaWizyta, oknoPomiarow, pomiaryW, wiersz, zastosuj } from '../support/gabinet-poprawka-historii.mjs';
 
 // K13, „Zapis wizyty z DocPro (K13-5 4)” przy P-PRO-HISTORY (docs/clinical/ALGORITHMS.md).
 // Fikcyjny pacjent fikstury: wizyta z 17.06.2026, 13 lat 0 mies., 158 cm, 46 kg. Tydzień później ma te same
@@ -75,24 +75,29 @@ test.describe('dzień pomiaru z poprzedniego zapisu', () => {
 
   test('DocPro: dzień pomiaru usunięty w Gabinecie nie wraca do historii i nie zatrzymuje zapisu wizyty', async ({ page }) => {
     test.setTimeout(240_000);
-    // Edytowana wizyta ma ten pomiar we „Wzrastaniu” i w „Spożyciu”, z jednym identyfikatorem i dniem.
+    // Poprzednia wizyta ma ten pomiar we „Wzrastaniu” i w „Spożyciu”, z jednym identyfikatorem i dniem.
     const uid = 'm-fikc-dzien', pomiar = { ageYears: 11, ageMonths: 132, height: 146, weight: 36, uid, dateISO: '2024-06-20' };
-    const { frame, id, druga } = await drugaWizyta(page, { shell: true, edycja: true, obie: [pomiar] });
-    const zapisane = () => frame.evaluate(async ({ id, visitId, uid }) => {
-      const { payload } = (await window.VildaVault.getPatientVisits(id)).find(item => item.visitId === visitId);
-      return [payload.advanced.data.measurements, payload.intake.history].map(rows => rows.filter(row => row.uid === uid)
-        .map(({ height, weight, dateISO = null }) => ({ height, weight, dateISO })));
-    }, { id, visitId: druga, uid });
-    const wObu = dateISO => Array.from({ length: 2 }, () => [{ height: 146, weight: 36, dateISO }]);
-    expect(await zapisane()).toEqual(wObu('2024-06-20'));
-
+    const { frame, id, pierwsza, druga } = await drugaWizyta(page, { shell: true, obie: [pomiar] });
+    const formularz = dzien => {
+      const wiersze = [{ h: 146, w: 36, uid, dzien, gh: '' }];
+      return { wzrastanie: wiersze, spozycie: wiersze, kalkulator: wiersze };
+    };
+    await expect.poll(() => pomiaryW(frame, 132)).toEqual(formularz('2024-06-20'));
     const dialog = await oknoPomiarow(frame), { indeks } = await wiersz(dialog, 11, 0);
     await dialog.locator(`[data-growth-source-index="${indeks}"] [data-growth-calendar]`).click();
     await dialog.getByRole('dialog', { name: 'Data pomiaru' }).getByRole('button', { name: 'Usuń datę', exact: true }).click();
     await zastosuj(frame, dialog);
+    await expect.poll(() => pomiaryW(frame, 132)).toEqual(formularz(''));
 
     await finishDocProVisit(await otworzDocPro(page));
     await expect.poll(async () => (await encounter(frame, id)).mode, { timeout: 60_000 }).toBe('browse');
-    expect(await zapisane()).toEqual(wObu(null));
+    const zapisane = visitId => frame.evaluate(async ({ id, visitId, uid }) => {
+      const { payload } = (await window.VildaVault.getPatientVisits(id)).find(item => item.visitId === visitId);
+      return [payload.advanced.data.measurements, payload.intake.history].map(rows => rows.filter(row => row.uid === uid)
+        .map(({ height, weight, dateISO = null }) => ({ height, weight, dateISO })));
+    }, { id, visitId, uid });
+    const wObu = dateISO => Array.from({ length: 2 }, () => [{ height: 146, weight: 36, dateISO }]);
+    expect(await zapisane(druga)).toEqual(wObu(null));
+    expect(await zapisane(pierwsza)).toEqual(wObu('2024-06-20'));
   });
 });
