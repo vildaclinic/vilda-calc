@@ -9,8 +9,12 @@
   function byId(id) { return d.getElementById(id); }
   function exportOnly() { return w.VildaHomeGabinet?.visitMeasurementsReadOnly?.() === true; }
   function annotations() {
+    // P-TEMPO-GH-KOPIA: kopia punktu GH to ten sam pomiar co jej wiersz historii. Zostaje na liście tylko z włączoną strzałką.
+    var readings = w.VildaBoneAge?.therapyReadings?.();
     return [{ check: byId('advCurrentArrowEnable'), comment: byId('advCurrentArrowComment'), label: 'Bieżący pomiar' }]
-      .concat(Array.from(byId('advMeasurements').querySelectorAll('.measure-row')).map(function (row) {
+      .concat(Array.from(byId('advMeasurements').querySelectorAll('.measure-row')).filter(function (row) {
+        return !readings?.get(row)?.mirror || row.querySelector('.adv-arrow-enable')?.checked;
+      }).map(function (row) {
         var age = row.querySelector('.adv-age-years').value, months = row.querySelector('.adv-age-months').value;
         return { check: row.querySelector('.adv-arrow-enable'), comment: row.querySelector('.adv-arrow-comment'),
           label: (age || '—') + ' lat ' + (months || '0') + ' mies. · ' + (row.querySelector('.adv-height').value || '—') + ' cm' };

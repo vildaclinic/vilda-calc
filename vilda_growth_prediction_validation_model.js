@@ -163,12 +163,16 @@
     }
 
     var gh = Array.isArray(payload.ghTherapyPoints) ? payload.ghTherapyPoints : [];
+    /* P-TEMPO-GH-KOPIA: punkt GH, który reprezentuje wiersz historii, to ten sam pomiar także po
+     * poprawce miesiąca w tym wierszu. Bez tego jeden pomiar dawał dwa punkty prognozy. */
+    var wiersze = new Map(), historia = w.VildaGrowthHistory;
+    if (historia && typeof historia.tempoMeasurements === 'function') historia.tempoMeasurements(payload, wiersze);
     gh.forEach(function (p) {
       if (!p || typeof p !== 'object') return;
       var lata = liczba(p.ageYears), mies = liczba(p.ageMonths);
       if (lata === null && mies === null) return;
       dodaj({
-        ageMonths: Math.round((lata || 0) * 12 + (mies || 0)),
+        ageMonths: wiersze.has(p) ? wiersze.get(p).row.ageMonths : Math.round((lata || 0) * 12 + (mies || 0)),
         height: liczba(p.height), weight: liczba(p.weight), boneAgeYears: dodatnia(p.boneAge), biezacy: false
       });
     });
