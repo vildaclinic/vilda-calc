@@ -55,6 +55,20 @@ describe('retainIntakeObservations po usunięciu punktu GH w otwartej wizycie', 
   const { retainIntakeObservations: retain, removedGhPointMeasurements: removed } = load();
   const deleted = removed(applied([]), [[POINTS[1]], [POINTS[1]]]);
 
+  it('K13-5 4: w PRO adnotacje trafiają tylko do wiersza z tym samym identyfikatorem', () => {
+    const win = load(); win.VildaGrowthMode = { pro: () => true };
+    const zachowaj = win.retainIntakeObservations, earlier = { ...CURRENT, uid: 'fikc-poprzedni', dateISO: '2026-12-03' };
+    for (const history of [[earlier], [CURRENT, earlier]]) {
+      expect(zachowaj([MANUAL, CURRENT, earlier], applied([MANUAL, ...history]))).toEqual([MANUAL, CURRENT, earlier]);
+      expect(zachowaj([MANUAL, earlier, CURRENT], applied([MANUAL, ...history]))).toEqual([MANUAL, earlier, CURRENT]);
+    }
+    // Równe liczby bez tego identyfikatora nadal potwierdzają pomiar, ale go nie podpisują.
+    expect(zachowaj([MANUAL, CURRENT], applied([MANUAL, earlier]))).toEqual([MANUAL, CURRENT]);
+    expect(zachowaj([MANUAL], applied([MANUAL, earlier]))).toBeNull();
+    // Poza PRO kalkulator nie zna identyfikatorów, więc adnotacje wracają z zapisu jak dotąd.
+    expect(retain([MANUAL, CURRENT], applied([MANUAL, earlier]))).toEqual([MANUAL, earlier]);
+  });
+
   it('bez usuniętego punktu brakujący wiersz nadal blokuje (dotychczasowa ochrona)', () => {
     expect(retain([MANUAL, OTHER, CURRENT], applied([MANUAL, MIRROR, OTHER, CURRENT]))).toBeNull();
     expect(retain([MANUAL, OTHER, CURRENT], applied([MANUAL, MIRROR, OTHER, CURRENT]), [])).toBeNull();

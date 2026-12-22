@@ -143,13 +143,26 @@ function newVisit(){if(!statusChoiceCurrent()){if(!direct)p();finishLoadChoicePr
 // The classic adult load keeps height. A new consultation starts with all four
 // measurements blank before any current fields are published to other panes.
 if(direct&&visit&&statusChoiceCurrent()){
-  ["weight","height","waistCm","hipCm"].forEach(function(id){
-    var field=document.getElementById(id);
-    if(!field||field.value==="")return;
-    field.value="";
-    field.dispatchEvent(new Event("input",{bubbles:true}));
-    field.dispatchEvent(new Event("change",{bubbles:true}));
-  });
+  // The archive above has already paired the growth and intake rows. Clearing
+  // the previous height is not an edit by the clinician, so it must not reset
+  // the intake half of those pairs: a visit with a broken pair cannot be saved.
+  // Only the current intake row goes, because its measurements are gone.
+  var keepIntakePairs=window.vildaCurrentGrowthHistoryRestore?.()?.createdPairs.length>0,
+    intakeResetGuard=window.__vildaSuspendIntakeUserReset;
+  if(keepIntakePairs)window.__vildaSuspendIntakeUserReset=true;
+  try{
+    ["weight","height","waistCm","hipCm"].forEach(function(id){
+      var field=document.getElementById(id);
+      if(!field||field.value==="")return;
+      field.value="";
+      field.dispatchEvent(new Event("input",{bubbles:true}));
+      field.dispatchEvent(new Event("change",{bubbles:true}));
+      if(keepIntakePairs&&(id==="weight"||id==="height"))
+        document.querySelector('#intakeMeasurements .measure-row-intake[data-locked="true"]')?.remove();
+    });
+  }finally{
+    if(keepIntakePairs)window.__vildaSuspendIntakeUserReset=intakeResetGuard;
+  }
 }
 // P-WIEK-NOWY-POMIAR: pola nowej wizyty od razu w sesji wspólnej (opis przy publishNewVisitFields).
 publishNewVisitFields();

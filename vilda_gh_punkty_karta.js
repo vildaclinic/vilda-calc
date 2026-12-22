@@ -5779,6 +5779,9 @@
     // zostawiłoby lustro jako ręczny pomiar (jak w D8).
     if (!el.dataset.advIntakeSyncId && typeof w.vildaEnsureAdvancedIntakePairing === 'function') w.vildaEnsureAdvancedIntakePairing();
     if (!el.isConnected) return false;
+    // K13: przy dwóch zapisanych historiach mostek nie dopisuje punktu do „Szacowanego spożycia energii” — zostaje tam
+    // powiązana kopia wiersza jako nieoznaczona kopia punktu (reguła 10 A), więc pomiar jest w historii raz (5A13 4).
+    if (typeof w.vildaReleaseGrowthHistoryCopy === 'function') w.vildaReleaseGrowthHistoryCopy(el);
     w.vildaHandleAdvancedMeasurementRowRemove(el);
     return !el.isConnected;
   }
