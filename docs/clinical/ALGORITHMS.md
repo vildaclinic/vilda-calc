@@ -39389,6 +39389,19 @@ poprawione wartości również dla pomiaru anonimowego.
   w sesji karty. W starszej wersji 2 pochodzenie było nieznane, więc rozbieżne pola
   wymagają sprawdzenia. HOMA-IR i formularz bieżącej dawki w Cukrzycy nadal nie utrwalają
   stężeń i wyniku po przeładowaniu.
+- Ponowne potwierdzanie planu PRO nie jest zmianą pacjenta ani wizyty (22.12.2026). Steroidy
+  i HOMA-IR zachowują wtedy pola, ręczne korekty, dawki i stężenia tej samej wizyty. Pomiary
+  ze szkicu wizyty odczytują dopiero po potwierdzeniu planu, więc do tego czasu otwarty
+  kalkulator pokazuje pomiary i wynik sprzed odnowienia. Zmiana pacjenta, wizyty, konta
+  lub wyboru w powłoce, wylogowanie i blokada sejfu czyszczą kalkulator od razu, także
+  w trakcie potwierdzania.
+- Jeżeli kalkulator otwarto przed potwierdzeniem planu, dane z wizyty pojawiają się
+  po potwierdzeniu bez dodatkowej czynności. Wartość wpisana wcześniej przez lekarza pozostaje,
+  jeżeli kalkulator rozpoznał już konto. Wpisy zrobione jeszcze przed odblokowaniem sejfu
+  w tym panelu są czyszczone, jak dotąd. Gdy wartość różni się od wizyty, lekarz porównuje
+  obie przed przeliczeniem. Gdy jest taka sama, porównanie się nie pojawia. Gdy potwierdzony
+  plan jest inny niż plan szkicu wizyty, dane z wizyty nie są pokazywane, a kalkulator jest
+  czyszczony.
 - W Cukrzycy zmiana masy odświeża istniejący komunikat przy hipoglikemii. Brak masy
   przywraca dotychczasowy wariant ogólny. Aplikacja nie uruchamia obliczania dawki
   i nie nadpisuje przelicznika ani insulinowrażliwości.
@@ -39407,6 +39420,11 @@ obliczeniowe i sprawdzają zapisy wizyt na fikcyjnych danych.
 | Steroidy, 23 mg hydrokortyzonu, ten sam preparat docelowy | 46 kg i 158 cm, 0,500 mg/kg | 37 kg i 147 cm, 0,622 mg/kg również po F5 |
 | HOMA-IR, chłopiec 13 lat, glukoza 90 mg/dL i insulina 12 w jednostce formularza | G1, 2,66, wynik podwyższony | G5, 2,66, interpretacja według dotychczasowych progów dorosłych |
 | Cukrzyca, glikemia przed posiłkiem 63 mg/dl | 46 kg, komunikat z 14 g | 37 kg, komunikat z 11 g, po usunięciu masy 10–20 g |
+
+Przykład odnowienia planu na danych fikcyjnych. Wizyta: 46 kg, 158 cm. Lekarz wpisuje
+w Steroidach 50 kg i dawkę 23 mg hydrokortyzonu. Po odnowieniu planu PRO pozostają 50 kg,
+158 cm i 23 mg, a wynik to nadal 0,460 mg/kg. Sprawdzają to `kalkulatory-odnowienie-planu.test.mjs`
+i `kalkulatory-odnowienie-pro.spec.mjs`.
 
 ### Właściciel danych
 
@@ -39428,8 +39446,14 @@ obliczeniowe i sprawdzają zapisy wizyt na fikcyjnych danych.
   Zmiana kontekstu unieważnia pomiar, dane próbki, bieżący wynik i okno przypięcia. Pakiet badań
   i pasek historii sprawdzają aktualność wyboru również przy opóźnionych odpowiedziach.
 - Steroidy czytają potwierdzoną masę i wzrost. Korekta w kalkulatorze pozostaje lokalna. Opóźniony
-  zapis sesji kalkulatora musi nadal dotyczyć tego samego wyboru. W HOMA-IR czyszczenie obejmuje pomiary,
-  etap dojrzewania oraz interpretację także u osób o zgodnych imionach, nazwiskach, wieku i płci.
+  zapis sesji kalkulatora musi nadal dotyczyć tego samego wyboru. Po otwarciu panelu szkic kalkulatora
+  Steroidy nie jest zapisywany ani odtwarzany, dopóki dane tej wizyty nie zostaną potwierdzone. Potem
+  szkic wraca, z wyjątkiem pól zmienionych wcześniej przez lekarza. Lek docelowy i tryb samego wykresu
+  supresji wracają tylko wtedy, gdy pasują do grupy leku w dawce. Późniejsze odnowienie planu nie
+  przerywa zapisu dawek w tym szkicu. Zmiana pacjenta, wizyty, konta lub wyboru w powłoce, plan Free,
+  wylogowanie, blokada i polecenie „Wyczyść” usuwają także szkic, który czeka na dane wizyty.
+  W HOMA-IR czyszczenie obejmuje pomiary, etap dojrzewania oraz interpretację także u osób o zgodnych
+  imionach, nazwiskach, wieku i płci.
 - W Cukrzycy przeliczniki, składniki i parametry dawki są oddzielone według kontekstu. Wcześniejsze dane
   bez potwierdzonego właściciela nie są automatycznie przypisywane do osoby otwierającej narzędzie.
   Dotyczy to danych w `DIABETES_MEAL_RATIOS`, `DIABETES_MACRO_BT_DRAFT` i `DIABETES_DOSE_SETTINGS`.
@@ -39630,6 +39654,16 @@ runtime i konsumenta `VildaSession`: timer i force, oba aliasy, późniejsze res
 jawne wyczyszczenie, konflikt DOM, brak pola, blokada oraz zmiana `patientId`, także
 przy identycznej nazwie dwóch fikcyjnych osób. Przed poprawką siedem nowych przypadków
 było czerwonych. Wynik końcowej walidacji E2E/PWA i CI podaje PR.
+
+**Uzupełnienie (2026-12-22).** Klirens otwarty przed ustaleniem planu dostaje nazwisko
+razem z pozostałymi wspólnymi polami, dopiero po potwierdzeniu planu. Własny wpis
+Klirensu ma pierwszeństwo. Gdy go nie ma, używamy nazwy z głównej części wspólnych
+danych, bo jest zapisywana od razu. Zapisane pole nazwy ze Startu zastępuje ją tylko
+na zalogowanym koncie i tylko wtedy, gdy główna część straciła nazwę w tle.
+Odtworzenie własnej kopii Klirensu bierze najpierw nazwę z głównej części, a gdy
+jej tam nie ma, na zalogowanym koncie zapisane pole nazwy. Pusta kopia nie usuwa więc
+nazwiska. Gdy nazwa w głównej części jest pusta, zostaje nazwa z własnej kopii.
+Zmiana kliniczna: NIE. Test: `tests/unit/klirens-nazwisko-po-planie.test.mjs`.
 
 ### P-SHARED-FORM-COHERENCE — wiek nie cofa się przy odtworzeniu przed autozapisem, 2026-11-01
 

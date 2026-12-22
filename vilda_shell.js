@@ -431,7 +431,7 @@ function Sw_confirmsDraft(win,payloadJSON){
     const host=Sp_account(a),sender=Sp_account(from),receiver=Sp_account(win);
     if(!next||!host||sender?.userId!==host.userId||receiver?.userId!==host.userId
       ||!entry.loaded||entry.stale||!frame.hidden||frame.isConnected===false)return false;
-    const previous=from.VildaDataImportExport?.confirmedDraftSource?.(payloadJSON,host.userId);
+    const previous=from.VildaDataImportExport?.confirmedDraftSource?.(payloadJSON,host.userId,next.route);
     return !!(Sw_tickets.has(previous)&&prior===Sw_lastClinicalExit&&previous.route===prior.route&&previous.epoch===prior.epoch
       &&previous.entry===entry&&previous.frame===frame&&previous.win===from&&previous.doc===from.document
       &&previous.doc===frame.contentDocument&&previous.doc===entry.loadedDocument&&entry.writerBlockedDocument!==previous.doc
@@ -1536,7 +1536,7 @@ function Sm_labOwnerMatches(home,patientId){
       const state=api.getSaveReadiness();
       if(!state||["main-session-owner-conflict","accepted-load-pending","readiness-unavailable","clear-in-progress"].includes(state.reason))return false;
     }
-    const draft=a.VildaPersistence?.readMainSession?.({strict:true});
+    const draft=a.VildaPersistence?.readMainSession?.({strict:true,ownerOnly:true});
     return (!draft?.patientId||draft.patientId===patientId)&&(!draft?.visit?.patientId||draft.visit.patientId===patientId);
   }catch{return false}
 }
