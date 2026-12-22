@@ -11540,6 +11540,15 @@ blokada i ukrycie ramki unieważniają go wraz z podglądem. Ochrona obejmuje
 także odczyt rozpoczęty przed edycją i zakończony w jej trakcie. Zachowanie
 siatki przy zapisie tej samej wizyty nadal podlega `P-ZAPIS-SIATKA`.
 
+**Miejsce siatki a edycja (2026-12-22).** Zmiana miejsca siatki (osobny podgląd
+albo zakładka) nie zatwierdza pola w trakcie edycji. Niedokończona liczba tej
+samej wizyty czeka na opuszczenie pola lub Enter. Wcześniej pierwsza wpisana
+cyfra mogła przenieść siatkę do zakładki i przez to zatwierdzić niepełną liczbę.
+Wybór zakładki „Siatka centylowa” kończy edycję wzrostu lub masy tak samo jak
+opuszczenie pola. Na iPhonie samo stuknięcie przycisku nie opuszcza pola.
+Testy: `tests/unit/centile-live-data.test.mjs`, `tests/unit/summary-tabs.test.mjs`
+i `tests/e2e/home-gabinet-podsumowanie-porownanie.spec.mjs`.
+
 **Wpływ kliniczny: brak zmiany obliczeń i danych.** Zmienia się moment
 prezentacji bieżącego punktu. Kalkulator nadal otrzymuje normalne zdarzenia
 formularza; kolektor, zapis, synchronizacja, normy i eksport pozostają
@@ -22345,6 +22354,76 @@ wierszu) oraz wiersz-duch po usunięciu ostatniego punktu. Rekordów zmienionych
 odświeżony.
 
 **Co pozostaje decyzją właściciela.** Akceptacja kliniczna, scalenie i wdrożenie.
+
+### P-GH-DOCPRO • Bieżący pomiar i ocena tempa po odtworzeniu karty w DocPro (2026-12-22)
+
+**Klasyfikacja.** Zmiana o znaczeniu klinicznym: w DocPro może się zmienić widoczna ocena „Tempo wzrastania”,
+także u dziecka bez leczenia GH. Wzory, progi, normy, jednostki i dawki bez zmian. Źródło medyczne bez zmian:
+normę według wieku kostnego opisuje GROWTH-TRAJ-BA-WIZYTA (Tanner i Whitehouse 1976, Tanner i Davies 1985).
+Do akceptacji właściciela przy PR #1381; decyzję zapisuje opis tego PR.
+
+**Przyczyna.**
+- Punkt GH równy bieżącemu pomiarowi nie dostaje własnego wiersza w ukrytej karcie wzrastania DocPro. Monitor GH
+  porównuje go z polami formularza.
+- Od P-PRO-HISTORY (#1362) sesja karty odtwarza się dopiero po ustaleniu konta i planu. Monitor zwykle buduje
+  wiersze wcześniej, przy pustych polach. Punkt bieżącej wizyty dostawał wtedy zbędny wiersz, a bieżący pomiar
+  był w obliczeniach dwa razy. Po „Odtwórz zapis” w samodzielnym DocPro zbędny wiersz powstawał już wcześniej.
+- Od P-TEMPO-DATY (#1363) okres ma tempo tylko wtedy, gdy wszystkie jego pośrednie pomiary leżą ściśle między
+  pierwszym a ostatnim (`computePeriodVelocities`). Podwójny ostatni pomiar wykluczał więc okres „>10 lat”.
+  Tabela „Średnie tempo wzrastania (wg okresów)” powstaje od dwóch okresów z wynikiem, dlatego znikała.
+- Przy odtwarzaniu sesji karta liczy się przed wczytaniem wieku kostnego. Po powrocie do otwartego DocPro nic jej
+  potem nie przeliczało, więc ocena tempa pomijała wiek kostny. Ten błąd jest starszy niż #1362.
+
+**Jak długo trwał błąd.** Zbędny wiersz zostawał po pierwszym wejściu do DocPro i po odświeżeniu strony, do
+ponownego wejścia do DocPro albo do zmiany w monitorze GH. Zależało to od kolejności wczytywania, więc nie
+występowało za każdym razem. Wiersz nie powstawał, gdy lekarz wpisał bieżący pomiar w tej samej sesji. Ocena tempa
+bez wieku kostnego zostawała po powrocie do DocPro. Po pierwszym wejściu i po odświeżeniu strony była widoczna
+tylko przez chwilę, do następnego przeliczenia.
+
+**Zmiana.** Po odtworzeniu sesji (`vilda:main-session-restored`) i po „Odtwórz zapis” (`vilda:state-restored`)
+monitor jeszcze raz porównuje punkty GH z bieżącym pomiarem i raz przelicza kartę
+(`syncTherapyToAdvancedGrowth`). Lista punktów i tabela monitora bez zmian.
+
+**Co lekarz zobaczy inaczej w DocPro** (osoby fikcyjne; po zmianie tak samo jak na Start).
+- *Ocena „Do oceny” zamiast „W normie”.* Dziewczynka 12 lat 0 mies., 140 cm, bez punktów GH. Rok wcześniej
+  135,5 cm, więc tempo 4,5 cm/rok. Wiek kostny 9 lat 6 mies., oznaczony pół roku wcześniej. Po powrocie do
+  otwartego DocPro było „W normie” (norma ≥4 cm/rok, okres okołopokwitaniowy). Jest „Do oceny” (norma ≥5 cm/rok
+  — wg wieku kostnego 9 lat 6 mies.), tak jak przy pierwszym wejściu.
+- *Brak oceny zamiast „Do oceny”.* Dziewczynka 12 lat 6 mies., 153 cm. Rok wcześniej 150 cm, więc tempo
+  3,0 cm/rok. Wiek kostny 14 lat, oznaczony pół roku wcześniej. Po powrocie było „Do oceny” (norma ≥4 cm/rok).
+  Teraz tempo jest bez oceny („poza oknem automatycznej oceny normy tempa”), bo u dziewcząt ocena sięga 13 lat
+  wieku kostnego.
+- *Znacznik wieku kostnego na powiększonej siatce wzrostu.* Dotyczy wieku kostnego wpisanego tylko w punkcie GH
+  bieżącej wizyty, a nie w samej wizycie. Przykład: 12 lat 0 mies., 137 cm, wiek kostny 9 lat w punkcie GH.
+  DocPro rysował znacznik przy 137 cm z powodu zbędnego wiersza. Teraz go nie rysuje, bo taki wynik nie jest
+  badaniem bieżącej wizyty (GROWTH-TRAJ-BA-WIZYTA). Znaczniki wcześniejszych punktów oraz wieku kostnego
+  wpisanego w wizycie zostają.
+- Tabela średniego tempa wraca do ukrytej karty wzrastania, której DocPro nie pokazuje.
+
+**Zapis wizyty.** Pomiary, punkty GH i historia spożycia bez zmian. W wizycie zapisanej z DocPro mogą się zmienić
+pola wyliczone: ocena tempa (np. „W normie” → „Do oceny”), podstawa i opis normy tempa, tempo według okresów
+i odcisk obliczeń.
+
+**Ograniczenie.** Gdy lekarz zmieni bieżący pomiar, np. masę 52 → 53 kg, punkt GH tej wizyty nie jest mu już
+równy i dostaje własny wiersz. Dwa różne pomiary w tym samym wieku na końcu okresu wykluczają jego tempo
+(P-TEMPO-DATY), więc tabeli nie ma. Tej reguły zmiana nie rusza.
+
+**Strażnik.**
+- `tests/unit/gh-docpro-lustra-po-odtworzeniu.test.mjs` (10; prawdziwy monitor, każdy przypadek po obu
+  zdarzeniach): bieżący pomiar bez drugiego wiersza i jedno przeliczenie karty, zmiana pacjenta, dzień
+  i identyfikator pomiaru w wierszu punktu, własny wiersz punktu różnego od bieżącego pomiaru.
+- `tests/e2e/gh-docpro-lustra-po-odtworzeniu.spec.mjs` (5) i wersja na telefon (1): pierwsze wejście, powrót
+  i odświeżenie strony, zmiana pacjenta, „Odtwórz zapis”, ocena tempa u dziecka bez punktów GH, punkt dodany
+  w Karcie pacjenta.
+- `tests/e2e/spozycie-petla-odtworz.spec.mjs`: karta odtworzona w DocPro jest taka sama jak po odświeżeniu
+  monitora.
+
+**Zmierzone czerwone** bez nasłuchu: 8 z 10 testów jednostkowych, 5 z 5 E2E na komputerze i 1 z 3
+w `spozycie-petla-odtworz`. Zbędny wiersz zależy od kolejności wczytywania, więc E2E pierwszego wejścia bywa bez
+nasłuchu zielone. Test jednostkowy wymusza tę kolejność.
+
+**Poza zakresem.** Karta nadal liczy się przed wczytaniem wieku kostnego, a nasłuch dokłada przeliczenie po nim.
+Zanim odtwarzanie się skończy, ocena tempa może więc przez chwilę pomijać wiek kostny, jak przy pierwszym wejściu.
 
 ## Wiersze punktów terapii GH na stronie głównej tylko do odczytu (P-GH-BLOKADA, SW 1.1.136, `vilda_advanced_growth.js` 74, 2026-09-30)
 
@@ -48280,6 +48359,56 @@ Dawny zapis może zawierać pomiary i techniczną datę zapisania danych, bez po
 **Naprawa.** Gdy w dokumencie jest karta `#vhomeVisitComparison` (Gabinet otwarty na koncie z dostępem PRO), Podsumowanie nie oddaje wierszy dawnej karcie, a zakładki nie rezerwują dla niej miejsca. Klasyczny kalkulator (gość, konto bez PRO) i DocPro działają jak dotąd według P-OSTATNI-2a.
 
 **Testy.** `tests/e2e/home-gabinet-podsumowanie-porownanie.spec.mjs`: nowa wizyta z pomiarami przy 1440 i 390 px, przełączanie zakładek oraz F5 w trakcie nowej wizyty. `tests/unit/summary-tabs.test.mjs`: brak rezerwacji w Gabinecie. Bez poprawki oba testy E2E kończą się błędem, bo karta Podsumowania jest ukryta.
+
+**Pusta nowa wizyta (decyzja właściciela 2026-12-21).** Nowa wizyta zapisanego pacjenta w Gabinecie ma zakładki
+Podsumowanie i Siatka centylowa zawsze, gdy siatka tej wizyty jest dostępna, także przed wpisaniem pierwszego pomiaru.
+Wpisanie lub usunięcie pomiaru nie zmienia wybranej zakładki. Krótkie ponowne sprawdzanie tej samej wizyty i błąd
+odczytu nie zabierają zakładek. Zakładek nie ma przed pierwszym pomiarem u dorosłego, przy niedostępnej siatce,
+po blokadzie, po wyczyszczeniu ani przy wyłączonych wynikach lekarza (także po wygaśnięciu PRO). Gdy karta
+„Podsumowanie wyników” jest wyłączona w Ustawieniach, siatka pustej wizyty zostaje w osobnym podglądzie.
+Bez podanej płci karta z siatką jest ukryta i widać prośbę o wybór płci. **Zmiana kliniczna: NIE.**
+
+Dopóki Podsumowanie nie ma żadnego wyniku, pokazuje jedno zdanie (brzmienie przyjął właściciel, 2026-12-21
+i 2026-12-22):
+
+| Wpisano | Zdanie |
+| --- | --- |
+| nic albo tylko ciśnienie lub wiek kostny | „Wpisz pomiary z wizyty, aby zobaczyć podsumowanie.” |
+| tylko masę | „Wpisz także wzrost, aby zobaczyć podsumowanie.” |
+| tylko wzrost | „Wpisz także masę, aby zobaczyć podsumowanie.” |
+
+Zdanie nie stoi obok wyników ani zamiast nich. Nie ma go więc po wpisaniu samego obwodu głowy lub klatki piersiowej,
+bo te pomiary mają własny wiersz. Nie ma go też po wpisaniu samego wzrostu dziecka z wcześniejszym pomiarem, bo powstaje
+tempo wzrastania, a przy znanym wzroście rodziców także hSDS − mpSDS. Wiersze masy i wzrostu powstają dopiero z kompletu
+obu pomiarów.
+
+**Zapisana wizyta bez pomiarów działa jak dotąd (decyzja właściciela 2026-12-22):** zakładki pojawiają się dopiero
+z pierwszym wynikiem. Tak samo wygląda wizyta zakończona bez pomiarów, bo jest już zapisana i tylko do odczytu. Zakładki
+i zdanie znikają od razu po „Zakończ wizytę” i nie wracają po „Edytuj wizytę”. Siatka właśnie zakończonej wizyty stoi na
+komputerze w osobnym podglądzie, a na telefonie jej nie widać, tak jak przed tą zmianą. Wizyta zakończona z wynikami
+zachowuje zakładki.
+
+**Uwaga dla dzieci młodszych niż 2 lata** powstaje przy komplecie pomiarów i tylko z nim jest widoczna. Bez niego jej
+tekst zostawał z poprzedniego przeliczenia, więc pusta wizyta starszego dziecka pokazałaby uwagę po niemowlęciu albo
+po dawnej wizycie tego samego dziecka. Czyści ją teraz `vildaUpdatePrepZerujPochodneBmi()`, razem z wartościami
+z P-COLE-RESET i P-CENTYLE-RESET: przy niekompletnym pomiarze, wartości spoza zakresu, „Wyczyść” i wczytaniu
+innej osoby.
+
+W klasycznym formularzu i w DocPro zasady zakładek się nie zmieniły.
+
+Zakładki zależały dotąd od tego, czy Podsumowanie ma choć jeden wiersz wyniku. Po usunięciu wiersza tempa z wizyty bez
+pomiaru (P-TEMPO-DATY) pusta wizyta nie miała żadnego, więc karta znikała, a na telefonie razem z nią siatka.
+
+Testy pustej wizyty:
+- `tests/e2e/home-gabinet-podsumowanie-porownanie.spec.mjs`, przy 1440 i 390 px: zdanie i historia na siatce, wpis
+  i usunięcie wzrostu przy otwartej siatce, wybór siatki w trakcie wpisu, samo ciśnienie, sama masa i sam wzrost,
+  zmiana pacjenta, F5, blokada, brak płci, wygaśnięcie PRO w otwartej wizycie i po przejściu do kalkulatora
+  podstawowego, uwaga dla dzieci młodszych niż 2 lata. Na telefonie także przewinięcie po powrocie z innego panelu
+  oraz podczas wpisywania wzrostu i masy. Wpisywanie wieku nie jest tu sprawdzane: ekran przeskakuje wtedy tak samo
+  bez tych zakładek.
+- `tests/e2e/home-gabinet-overview.spec.mjs`: wizyta zakończona bez pomiarów.
+- `tests/unit/summary-tabs.test.mjs`: stany karty i zakładek, w tym zapisana i zakończona wizyta bez pomiarów.
+- `tests/unit/uwaga-do-2-lat.test.mjs`: kiedy znika uwaga dla dzieci młodszych niż 2 lata.
 
 ### P-GABINET-OTWARCIE-KARTY — szybsze otwarcie karty pacjenta z Gabinetu (SW 1.1.683, `vilda_home_encounter.js` 18, `vilda_dob_age.js` 16, `vilda_summary_layout.js` 4, 2026-12-03, zgłoszenie właściciela)
 

@@ -752,8 +752,8 @@
   "sha256": "6da50b0657a990df59f8bcc50c048a63f89c1bf3051813f31a09387141e98b07"
  },
  "gh_therapy_monitor.js": {
-  "v": 82,
-  "sha256": "f83d6699380b41d0243daf406895ab240e094e3958202d3100c2a774450b6c71"
+  "v": 83,
+  "sha256": "aad1eb9150f22d3d066d4a8e63a40708c5156f509ad943971d884d6cd6e97584"
  },
  "gh_therapy_segments.js": {
   "v": 8,
@@ -1264,16 +1264,16 @@
   "sha256": "cf140c2b4ddd456d56308af8c9cfe83d826bff4bfb941989038a2e02bae08ee4"
  },
  "vilda_centile_live_data.js": {
-  "v": 12,
-  "sha256": "5047cfdc1af0f49227fb22b90f9cbadaf190889b32dc843c8b46df651443a0a3"
+  "v": 13,
+  "sha256": "f0b69aa5d20d96e18b52268805e0979176015677f271af2c41501a211decbafe"
  },
  "vilda_centile_live_host.js": {
   "v": 1,
   "sha256": "829ca071b952af19b843089212d626172072038d8667942d8d2416c87d5467f7"
  },
  "vilda_centile_live_panel.css": {
-  "v": 8,
-  "sha256": "ce9eafae81872430d9d6703a52bd3099b0caa6b7ea73a3d6654238cbf61e5787"
+  "v": 9,
+  "sha256": "04d5945ab38795493fb286aef66e062e95a38f7d96da676ebc4a19ef438f12b4"
  },
  "vilda_centile_live_panel.js": {
   "v": 10,
@@ -2288,8 +2288,8 @@
   "sha256": "190a280a322799971f9d761a403ea637b122b0b8ba5e5e4393febea91c2682ba"
  },
  "vilda_summary_tabs.js": {
-  "v": 5,
-  "sha256": "a786c51aa13d6702c1571e062f753820081ce710a82c55542d9adc0fc2120e67"
+  "v": 6,
+  "sha256": "7794e12670de56ecaf14b82ed93e105f959e9564729c28606c841abbb4424405"
  },
  "vilda_sync.js": {
   "v": 65,
@@ -2340,8 +2340,8 @@
   "sha256": "24c58ed5ec36bb21278feeb35441df3ccddfbde2b018c2f2fd2aca8f9e5f2e1f"
  },
  "vilda_update_prep.js": {
-  "v": 101,
-  "sha256": "b72e3d4a4cbc4133d5706ec1cc57d5215e8cab68c3bf571de1a123518c1471a0"
+  "v": 102,
+  "sha256": "32f4cdf7d57903bc83b7b6f4ebf379b5e90946184a712af63a736340d95fe27c"
  },
  "vilda_urodzeniowe_rozbieznosc.css": {
   "v": 1,
