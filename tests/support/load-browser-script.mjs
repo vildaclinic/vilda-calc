@@ -72,6 +72,14 @@ const ZALEZNOSCI = {
   // z VildaTrajectoryAnalysis.ghKursy; bez nich wiersze są bez tempa i w jednym kursie — cicho, więc test bez tych
   // plików sprawdzałby uboższy wynik zamiast reguły z produkcji.
   'vilda_gh_wskazniki.js': ['vilda_tempo_wzrastania.js', 'vilda_trajectory_analysis.js'],
+  // P-SPOZYCIE-MIESIAC: z kilku pomiarów z jednego miesiąca wieku liczy się najpóźniejszy. Wybiera go
+  // VildaEstimatedIntake.rowsForCalculation, a dni porównuje VildaTempoWzrastania.porownaj. Ocena ryzyka, model wejścia
+  // karty i plan diety bez tej funkcji biorą ostatni wiersz tabeli, czyli masę z poprzedniej wizyty — cicho, więc test
+  // bez tych plików sprawdzałby dawny błąd zamiast reguły z produkcji (strony ładują je wszystkie).
+  'vilda_estimated_intake.js': ['vilda_tempo_wzrastania.js'],
+  'vilda_estimated_intake_input_model.js': ['vilda_estimated_intake.js'],
+  'vilda_anorexia_risk.js': ['vilda_estimated_intake.js'],
+  'vilda_diet_plan_ui.js': ['vilda_estimated_intake.js'],
 };
 
 // Zaleznosci sa PRZECHODNIE i wykonywane RAZ na dane okno.

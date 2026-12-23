@@ -432,9 +432,9 @@ html.vilda-home-workspace #vhomeVisitTrashConfirm .vhome-dialog-apply { backgrou
 #gbRapidMatches::backdrop, #gbGrowthReview::backdrop { background: rgb(18 42 49 / 36%); }
 #gbGrowthReview h2 { margin: 0; color: var(--text-heading); font-size: 1.22rem; text-align: start; }
 #gbGrowthReview fieldset { margin: var(--space-12px) 0; padding: var(--space-10px) var(--space-14px); min-width: 0; }
-#gbGrowthReview legend { font-weight: 650; }
+#gbGrowthReview legend { position: static; padding: 0; background: none; font-weight: 650; }
 #gbGrowthReview fieldset p { margin: var(--space-6px) 0; font-size: .94rem; overflow-wrap: anywhere; }
-#gbGrowthReview label { display: flex; gap: var(--space-8px); align-items: center; min-height: 44px; margin: 0; cursor: pointer; }
+#gbGrowthReview label { display: flex; gap: var(--space-8px); align-items: center; min-height: 44px; margin: 0; padding: var(--space-4px) 0; box-sizing: border-box; cursor: pointer; }
 #gbGrowthReview input { width: 18px; height: 18px; accent-color: var(--primary); margin: 0; flex: none; }
 #gbGrowthReview .gb-growth-actions { display: flex; align-items: center; gap: var(--space-8px); flex-wrap: wrap; }
 #gbGrowthReview button { flex: 1 1 12rem; margin: 0; min-height: 44px; font-size: .95rem; }

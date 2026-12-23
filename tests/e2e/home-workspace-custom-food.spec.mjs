@@ -132,8 +132,15 @@ test('własne produkty zachowują dane z etykiety po zastosowaniu i odtworzeniu 
 });
 
 test('przywraca 128 pozycji formularza w jednym przebiegu, zachowując produkt i ilość', async ({ page }) => {
+  // Fikcyjna akceptacja regulaminu, aby jego okno nie zasłaniało wejścia gościa.
+  await page.addInitScript(() => localStorage.setItem('vilda-terms-accepted-v1',
+    JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() })));
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => window.VildaDataImportExport && window.VildaMacroPractice && document.getElementById('foodList'));
+  // Bez konta i bez trybu gościa plan wzrastania jest nieustalony, a wczytanie danych
+  // czeka na jego ustalenie (P-PRO-HISTORY, #1362). Przywracamy więc w trybie gościa (Free).
+  await page.getByRole('button', { name: 'Korzystaj bez logowania', exact: true }).click();
+  await page.waitForFunction(() => window.VildaGrowthMode?.free());
   const runs = await page.evaluate(() => {
     const catalogue = Object.keys(window.VildaFoodData.foods).filter(key => !window.VildaFoodData.foods[key].hiddenInFoodSelector);
     const items = Array.from({ length: 128 }, (_, i) => ({ key: catalogue[i % catalogue.length], qty: 1 + i % 5 }));

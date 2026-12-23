@@ -1,6 +1,6 @@
 import { ustawOcenePokwitania } from '../support/gabinet-ocena-pokwitania.mjs';
 import { expect, test } from '../support/test-czas.mjs';
-import { createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, loadPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 
 // LAB-PAKIETY PR7 w powłoce app.html — tak lekarz wpisuje wyniki przyniesione na wizytę. Formularz główny
 // prowadzi ocenę pokwitania DZISIEJSZEJ wizyty. Przy pobraniu sprzed kilku tygodni pakiet nie przypisuje jej
@@ -26,6 +26,9 @@ test('powłoka: stadium dzisiejszej wizyty przy dawnej próbce wymaga jednego po
 
   await page.locator('aside.sidebar-v2 a[href="przelicznik-jednostek.html"]').click();
   const lab = await shellFrame(page, 'Jednostki laboratoryjne');
+  // Nowy dokument Lab odtwarza wizytę konta PRO i odblokowuje pakiet dopiero po
+  // potwierdzeniu planu w tym dokumencie (P-PRO-HISTORY, #1362; #1367).
+  await useSavedFixturePlan(lab);
   await lab.waitForFunction(() => Boolean(window.VildaLabPubertyRuntime && window.VildaLabConverterRuntime && window.VildaLabConverterRuntime.packagePuberty));
   await lab.locator('#labModePackage').click();
   await expect(lab.locator('#labPkgSelect')).toBeVisible();

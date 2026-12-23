@@ -92,6 +92,9 @@ async function domyslne(ctx) {
 // zapisanego stanu kart. Lekarz nie pisze w pierwszej sekundzie po otwarciu strony — test czeka na koniec okna,
 // jak readyForPatient w fiksturze.
 async function docproGotowe(ctx, patientId, masa) {
+  // Od P-PRO-HISTORY (#1362) DocPro odtwarza sesję dopiero przy potwierdzonym planie w swoim dokumencie
+  // (VildaGrowthMode). Nowy dokument DocPro (pierwsze wejście, F5) dostaje fikcyjny plan przed czekaniem na odtworzenie.
+  await useSavedFixturePlan(ctx);
   await ctx.waitForFunction(id => document.readyState === 'complete'
     && sessionStorage.getItem('vildaCurrentPatientId') === id
     && !window.VildaPanelPacjent?.nieaktualny()
@@ -99,7 +102,6 @@ async function docproGotowe(ctx, patientId, masa) {
     && window.VildaDataImportExport && !window.VildaDataImportExport.isMainSessionRestorePending()
     && !window.VildaPersistence.isAutosaveSuppressed() && !window.VildaPersistence.isClearInProgress()
     && !window.__vildaPersistRestoring, patientId, { timeout: 60_000 });
-  await useSavedFixturePlan(ctx);
   const potwierdzenie = ctx.locator('#professionalConfirmBtn');
   if (await potwierdzenie.isVisible()) await potwierdzenie.click();
   // Dawka domyślna zależy od masy — kalkulator czytamy dopiero, gdy DocPro ma masę tego pacjenta.

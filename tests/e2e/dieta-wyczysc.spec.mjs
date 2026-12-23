@@ -32,8 +32,13 @@ async function otworz(page, strona = 'index.html') {
     await page.waitForFunction(() => typeof window.update === 'function' && Boolean(window.VildaBmi)
       && typeof window.updatePlanFromDiet === 'function');
   }
+  // P-PRO-HISTORY (#1362): bez znanego planu applyLoadedData odrzuca zapis, a zablokowana strona bez konta
+  // planu nie rozstrzyga. Plan Free daje „Korzystaj bez logowania”, jak w raport-wizyta-rata-t3.spec.mjs.
+  await page.waitForFunction(() => window.VildaAuthUI?.isBootReady?.());
+  const gosc = page.getByRole('button', { name: 'Korzystaj bez logowania', exact: true });
+  if (await gosc.isVisible()) await gosc.click();
+  await page.waitForFunction(() => window.VildaGrowthMode?.free());
   await page.waitForTimeout(800);
-  await page.evaluate(() => document.documentElement.classList.remove('vilda-auth-locked'));
 }
 
 async function wpisz(ctx, { sex, age, months = 0, weight, height }) {

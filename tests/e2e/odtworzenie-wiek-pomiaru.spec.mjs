@@ -96,6 +96,8 @@ const stan = (page, { wzrost, masa, plec }) => page.evaluate(({ h, m, s }) => {
 async function zapiszPacjenta(page, pola) {
   await wpisz(page, pola);
   await page.waitForTimeout(800);
+  // Na wolnej maszynie odtworzenie daty urodzenia trwa dłużej; aplikacja odmawia wtedy zapisu (dob-restore-pending).
+  await page.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready, null, { timeout: 10_000 });
   expect(await page.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
   let pid = null;
   await expect.poll(async () => {

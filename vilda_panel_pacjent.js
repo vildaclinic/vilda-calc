@@ -360,6 +360,20 @@
       return true;
     } catch (_) { return false; }
   }
+  // P-PRO-HISTORY: a confirmed discard of another plan's data clears the form
+  // before the chosen patient is loaded. Only this clear may move the unused
+  // ticket to the empty form; the account, document and target stay the same.
+  function adoptAcceptedLoadClear(ticket) {
+    var load = acceptedLoads.get(ticket);
+    try {
+      if (!load || load.phase !== 'captured' || pacjentKarty() !== null || ocen()) return false;
+      var source = load.sourceId, generation = load.generation;
+      load.sourceId = null; load.generation = writeGeneration;
+      if (acceptedLoadCurrent(load, false)) return true;
+      load.sourceId = source; load.generation = generation;
+    } catch (_) { /* fail closed */ }
+    return false;
+  }
   function beginAcceptedLoadAuthority(ticket) {
     var load = acceptedLoads.get(ticket);
     if (!load || load.phase !== 'captured') return false;
@@ -399,6 +413,7 @@
     captureAcceptedLoadAuthority: captureAcceptedLoadAuthority,
     isAcceptedLoadAuthorityCurrent: isAcceptedLoadAuthorityCurrent,
     adoptAcceptedLoadOwnSave: adoptAcceptedLoadOwnSave,
+    adoptAcceptedLoadClear: adoptAcceptedLoadClear,
     beginAcceptedLoadAuthority: beginAcceptedLoadAuthority,
     isAcceptedLoadAuthorityApplied: isAcceptedLoadAuthorityApplied,
     publishAcceptedLoadAuthority: publishAcceptedLoadAuthority,
