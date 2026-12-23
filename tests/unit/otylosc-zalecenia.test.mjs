@@ -1,39 +1,20 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
+import { zaladujZalecenia } from '../support/zalecenia-otylosci.mjs';
 
 // „Zalecenia" leczenia otyłości — poprawki tekstów wg ChPL (Z1–Z3, Z5, Z10–Z19), 2026-12-16,
 // decyzje właściciela z 2026-12-16 (plan `docs/OTYLOSC_DO_KARTY_PLAN.md`, tabela Z).
 // Źródło: ChPL z EMA (EPAR), wersje dokumentów: Wegovy 26.10.2026, Saxenda 31.07.2025,
 // Mysimba 07.10.2026, Mounjaro 21.09.2026 — pobrane 2026-12-16 (szczegóły w ALGORITHMS).
 //
-// Test woła PRAWDZIWĄ funkcję produkcyjną, która składa „Zalecenia" (`me` w
-// `obesity_therapy.js`). Plik jest IIFE bez eksportów, więc test wycina jego treść między
-// dwiema stałymi kotwicami i zwraca `me` — bez kopii tekstów ani logiki. Gdy kotwice się
-// zmienią, test pada głośno (a nie przechodzi po cichu na starej kopii).
+// Test woła PRAWDZIWĄ funkcję produkcyjną, która składa „Zalecenia" (`buildPlan` w `obesity_therapy.js`), przez
+// wspólne wczytanie z `tests/support/zalecenia-otylosci.mjs` — bez kopii tekstów ani logiki.
 //
 // Wszystkie dane pacjentów są syntetyczne.
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const POCZATEK = '(function(){"use strict";';
-const KONIEC =
-  'typeof window<"u"&&typeof window.vildaOnReady=="function"?window.vildaOnReady("obesity-therapy:init",Z)';
-
 function zaladuj({ zKryteriami = true } = {}) {
   const okno = zKryteriami ? loadBrowserScript('obesity_response_criteria.js', {}) : {};
-  const src = fs.readFileSync(path.join(ROOT, 'obesity_therapy.js'), 'utf8');
-  if (!src.startsWith(POCZATEK) || src.split(KONIEC).length !== 2) {
-    throw new Error('obesity_therapy.js: zmieniły się kotwice IIFE — zaktualizuj ten test');
-  }
-  const cialo = src.slice(POCZATEK.length, src.indexOf(KONIEC));
-  const api = new Function('window', 'document', 'navigator', `"use strict";${cialo}\nreturn { me, C };`)(
-    okno,
-    {},
-    {},
-  );
-  return { ...api, okno };
+  return { ...zaladujZalecenia(okno), okno };
 }
 
 const PRZYPADKI = {
@@ -65,7 +46,7 @@ beforeAll(() => {
 function zalecenia(nazwa, api = API, opcje = { offLabel: false }) {
   const [substancja, preparat, wiek, masa, wzrost] = PRZYPADKI[nazwa];
   const bmi = masa && wzrost ? masa / (wzrost / 100) ** 2 : null;
-  return api.me(substancja, preparat, { ageYears: wiek, weightKg: masa, heightCm: wzrost, bmi }, opcje);
+  return api.buildPlan(substancja, preparat, { ageYears: wiek, weightKg: masa, heightCm: wzrost, bmi }, opcje);
 }
 
 // Punkty numerowane „Zaleceń" (bez nagłówka i punktorów pod punktami).

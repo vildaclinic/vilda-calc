@@ -730,7 +730,7 @@ kliniczne zamrożone we wzorcach i decyzje właściciela z 2026-12-16 — sekcja
 
 Krok 2a — dane (nie wymaga DO9):
 
-- Katalog leków (4 preparaty) istnieje w całości tylko w zminifikowanym `obesity_therapy.js` i nie jest czystymi danymi:
+- Katalog leków (4 preparaty) istnieje w całości tylko w `obesity_therapy.js` i nie jest czystymi danymi:
   ma w sobie funkcje uwag kwalifikacyjnych. Do pliku danych przechodzi 1:1 tabela: klucz, nazwa, substancja, częstość,
   dawki, wiek minimalny — z polem źródła: u Wegovy i Saxendy wersja dokumentu z `docs/clinical/ALGORITHMS.md`, u Mysimby
   i Mounjaro data dokumentu na stronie EMA i data pobrania (DO10, przyjęte 2026-12-16). Tabel dawek nie porównano w
@@ -746,6 +746,8 @@ droga W2) i przepięcie „Zaleceń” na ten sam plik danych, z dowodem równow
 zmieniają tylko małe poprawki tekstów Z1–Z3, Z5, Z10–Z16, Z18 i Z19 (sekcja „Osobliwości zamrożone w siatkach”) oraz
 Z20–Z27 (przyjęte 2026-12-16, jeden mały PR po scaleniu #1321). Krok jest warunkiem etapu 7b i usunięcia kodu „Ustaw” w
 8b.
+
+**Część pierwsza kroku 2b (czytelne źródło z dowodem) wykonana 2026-12-23; zostaje przepięcie na plik danych.**
 
 Krok 3 — czytelne funkcje w module Karty, każda z testem różnicowym wobec monitora: wiersz tabeli (wiek, BMI, redukcja
 masy i BMI od Włączenia cyklu), sprawdzenie pól wpisu, przydział wpisu do cyklu. Sondy pokazały różnice na brzegach —
@@ -1015,9 +1017,8 @@ do „Narzędzi klinicznych” w kroku 5b (decyzje D2 i E5 11); krok 5b nie jest
   uwagi kwalifikacyjne mówią „Dorośli…”, tekst zaleceń jest dla dzieci i młodzieży (poza zdaniem Z10 Mysimby — zdanie
   dorosłych, PR #1321), a podział leków daje pustą listę i nie pyta o stosowanie poza ChPL (przegląd PR #1321). Test:
   ageYears undefined i NaN dają ten sam wynik co null.
-- **Skąd kod:** z czytelnego źródła `obesity_therapy.js` (krok 2b etapu 3, DO9). Bez niego etap nie rusza: progi uwag
-  kwalifikacyjnych są dziś tylko w zminifikowanym pliku, a wzoru ani progu nie odtwarza się z domysłu (`AGENTS.md` §
-  2). Sam czytelny plik nie wystarczy: ładuje go dziś tylko `docpro.html`, nie wystawia żadnej funkcji, a wiek, masę i
+- **Skąd kod:** z czytelnego źródła `obesity_therapy.js` (krok 2b etapu 3, DO9). Warunek spełniony
+  2026-12-23. Sam czytelny plik nie wystarczy: ładuje go dziś tylko `docpro.html`, nie wystawia żadnej funkcji, a wiek, masę i
   wzrost czyta z pól formularza DocPro. Etap wydziela więc funkcje uwag kwalifikacyjnych i tekstu zaleceń do jednego
   czytelnego pliku, z którego korzystają i Karta, i zakładka w DocPro (plik wybrany tak jak plik danych z kroku 2a
   etapu 3, bez nowego żądania instalacji). Drugiej kopii progów nie ma, a test woła tę samą funkcję, której używa
@@ -1106,8 +1107,8 @@ po 8b kartę-wskazówkę z „Otwórz Kartę pacjenta”, jak w GH po kroku 5b (
   `tests/fixtures/style-elementow.json`. Znikają też zapamiętany stan zakładki monitora (`docpro_state_persist.js`) i
   licznik zakładki (`obesityTabMonCount`). Znika też plakietka liczby punktów na przycisku „Leczenie otyłości”
   (`vilda_module_monitor_badges.js`), bo w DocPro nie będzie już listy punktów (DO11 d, 2026-12-16).
-- **Kod „Ustaw” i listy leków monitora** siedzi w zminifikowanym `obesity_therapy.js`, który zostaje. Jego usunięcie
-  wymaga czytelnego źródła tego pliku (krok 2b etapu 3); bez niego zostaje martwy kod.
+- **Kod „Ustaw” i listy leków monitora** siedzi w `obesity_therapy.js`, który zostaje. Plik jest czytelny od
+  2026-12-23 (krok 2b etapu 3), więc ten kod można usunąć.
 - **Pamięć offline.** Monitor ma w tablicach pamięci offline 35 wpisów (2 adresy bez wersji i `?v=1…33`). Żądanie
   instalacji zwalnia się tylko po usunięciu wszystkich, a historyczne adresy są chronione (`AGENTS.md` § 6). Adresy
   zostają (DO11 e, przyjęta 2026-12-16). Ich usunięcie wymagałoby udokumentowanej migracji i decyzji właściciela.
@@ -1157,9 +1158,12 @@ praktyce, właściciel wraca do etapu 9 wcześniej.
 2026-11-28 (#1100) i od tego dnia żaden plik otyłości się nie zmienił, więc nie trzeba ich zamrażać.
 
 Narzędzie dowodu równoważności z GH (porównanie drzew składni po tej samej minifikacji) działa na plikach otyłości bez
-zmian — sprawdzono na czterech dzisiejszych plikach. Nie jest plikiem w repozytorium, tylko listingiem w
-`docs/ZRODLA_ARTEFAKTOW.md`, a esbuild nie jest zależnością repozytorium (zgodność bajt w bajt potwierdzono czterema
-wersjami esbuild uruchomionymi z katalogu roboczego).
+zmian — sprawdzono na czterech dzisiejszych plikach. Od 2026-12-23 jest w repozytorium jako
+`tools/rownowaznosc-js.mjs`, z własnym testem; esbuild nie jest zależnością repozytorium (zgodność bajt w bajt
+potwierdzono czterema wersjami esbuild uruchomionymi z katalogu roboczego).
+
+**2026-12-23 — krok 2b, część pierwsza:** `obesity_therapy.js` jest czytelnym źródłem, równoważnym artefaktowi
+`b25896637`. Pochodzenie, dowód i tabela nazw: `docs/ZRODLA_ARTEFAKTOW.md`. Tabela wyżej opisuje stan sprzed tej zmiany.
 
 Możliwe drogi:
 
@@ -1897,8 +1901,6 @@ dzisiejszy”; wartości z „ok.” to szacunki. Testy kilku urządzeń z sond 
 - Merytoryki progów i tabel dawek — nie porównywano ich z ChPL w całości. Zdania „Zaleceń dla pacjenta” i „Informacji
   dodatkowych” porównano z ChPL 2026-12-16 (sekcja „Osobliwości zamrożone w siatkach”: Z1, Z2 i Z10–Z19).
 - Monitora bisfosfonianów.
-- Czy czytelne źródło `obesity_therapy.js` da się złożyć z wersji czytelnej i późniejszych zmian bez niespodzianek —
-  sprawdzono mechanikę dowodu, nie wykonano odtworzenia.
 - Czasu pracy. Szacunek autora wariantu M1: 40–50% pracy GH, 12–18 PR; niepoparty pomiarem.
 - Pomiarów zapisu wizyty nie powtórzono po #1289 (`404d8c1d`, tożsamość wizyty przy zapisie); sprawdzono tylko, że
   cytowane wiersze kodu mają tę samą treść.
@@ -1907,7 +1909,8 @@ dzisiejszy”; wartości z „ok.” to szacunki. Testy kilku urządzeń z sond 
 
 Z = tylko w zminifikowanym kodzie, C = czytelna część pliku, D = delegowane do innego modułu (nr 15, 20, 24 —
 czytelnego; nr 9 — do zminifikowanej linii `obesity_response_criteria.js`). Nazwy funkcji to krótkie nazwy z
-artefaktu. Spis wykonano jednym przejściem. Drugie, osobne przejście potwierdziło nazwy funkcji, pliki i sumy, a
+artefaktu. Od 2026-12-23 `obesity_therapy.js` jest w całości czytelny, więc oznaczenia Z przy nim (wiersze 1–12)
+opisują stan sprzed kroku 2b; dzisiejsze nazwy funkcji podaje tabela w `docs/ZRODLA_ARTEFAKTOW.md`. Spis wykonano jednym przejściem. Drugie, osobne przejście potwierdziło nazwy funkcji, pliki i sumy, a
 poprawiło wiersze 6–8, 9, 10, 14, 19, 21–22, 25–27, 33–36, 39 i 43.
 
 | Nr | Pozycja | Plik · funkcja | Kod |
@@ -1995,7 +1998,7 @@ Jednostkowe (`tests/unit`, 76 plików):
 | Grupa | Pliki | Klasyfikacja |
 |---|---|---|
 | Tekst monitora (7) | `monitor-otylosci-lek`, `monitor-otylosci-r6`, `otylosc-edycja-punktu`, `bmi-karta-monitor`, `format-sds-zero`, `otylosc-skok`, `otylosc-skok-lifetime` | TXT. Pięć pierwszych wycina funkcje o krótkich nazwach — wyrocznia etapu 3; logika PK, reszta WY. Dwa ostatnie dotyczą skoku — w 8a tryb edycji przełącznikiem testowym, WY w 8b |
-| Tekst `obesity_therapy.js` (4) | `otylosc-dawka`, `kryteria-odpowiedzi-chpl`, `kotwica-okna-chpl`, `schowek-his-przyciski` | TXT; do przepięcia przy czytelnym źródle — razem z pojedynczymi testami w `monitor-otylosci-lek` i `karta-leczenie` |
+| Tekst `obesity_therapy.js` (4) | `otylosc-dawka`, `kryteria-odpowiedzi-chpl`, `kotwica-okna-chpl`, `schowek-his-przyciski` | TXT; przepięte 2026-12-23 (krok 2b, część pierwsza): `otylosc-dawka`, `kotwica-okna-chpl` i test częstości w `karta-leczenie` biorą katalog leków z pliku przez `tests/support/zalecenia-otylosci.mjs`. Tekst pliku nadal czytają `kryteria-odpowiedzi-chpl`, `schowek-his-przyciski` oraz pojedyncze asercje w `otylosc-dawka` i `monitor-otylosci-lek` |
 | Silniki przez API (10) | `cykle-leczenia` (76 testów), `farmakoterapia-kwalifikacja`, `baza-statystyki-otylosc`, `baza-statystyki-eksport`, `trajektoria-dziennik`, `otylosc-strona`, `werdykt-kursy-rata-6`, `werdykt-krotkie-okno-rata-7`, `postepy-doroslego-silnik`, `postepy-doroslego-cykle` | BZ; wyjątki: `postepy-doroslego-cykle` sprawdza ostrzeżenie odsyłające do monitora DocPro (zmiana tekstu w 8a), `otylosc-strona` ma też testy TXT |
 | Statystyki Bazy — pozostałe (4) | `baza-statystyki-rozpoznania`, `baza-statystyki-sekcje`, `baza-statystyki-zakres`, `baza-statystyki-grupy` | BZ |
 | Dziennik (2) | `dziennik-otylosci`, `postepy-listy-dziennik` | zmiana z DO1–DO3 (reguła „Włączenie i Zakończenie — w DocPro”) |
