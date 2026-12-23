@@ -12106,6 +12106,38 @@ Zapis na przyszłość: obie sprawy wyszły z przeglądu („double check") funk
 - *Strażnicy:* `tests/unit/reinehr-2019-audyt.test.mjs` (nowy, 11): 21 opublikowanych komórek Table 2 z flagami (transkrypcja), węzeł zbiorczy (flaga, silnik 10,5/10,75/11,0, grupa <2 bez flagi), 6,4 z meta i ze źródłem, poziom „obniżony" przy ekstrapolacji (14,75; 14,25) i „umiarkowany" przy 14,0, powód węzła zbiorczego bez obniżenia, tekst zakresu, akapit w Szczegółach (wiersz ±6,4; zdania warunkowe). `prognoza-bledy-systematyczne` i `prognoza-audyt-poprawki`: pięć oczekiwań 5,7 → 6,4. **Zmierzone czerwone na kodzie sprzed zmiany: 9 z 11** (dwa zielone to strażnik transkrypcji grupy <2 lat i kontrola negatywna „bez Reinehra").
 - Wersje: `reinehr_cdgp_data.js` `?v=2`, `advanced_growth_kowd.js` `?v=4`, `vilda_growth_card_c.js` 13 (`?v=14`); `SW_VERSION` 1.0.893.
 
+**Bez aktualnego wzrostu nie ma prognozy (poprawka zaakceptowana przez właściciela 2026-12-22).**
+
+*Problem.* U chłopca od 12 lat z profilem KOWD-like i wiekiem kostnym opóźnionym o ponad rok puste pole wzrostu
+trafiało do silnika jako `null`. Zamiana na liczbę daje wtedy 0, a warunek braku danych sprawdzał tylko, czy to
+liczba. Model liczył więc 0 / (odsetek/100) i karta pokazywała „0,0 cm ±6,4 cm”. Pozostałe metody bez wzrostu
+odmawiają wyniku, dlatego zero nie mieszało się z ich liczbami: było jedyną metodą, a więc całym wspólnym wynikiem
+(`finalHeightPrediction.cm = 0`). Trafiało do karty, „Podsumowania wyników” i danych zapisywanych z wizytą.
+
+*Zasada.* `advGrowthCalculateReinehrCdgpPrediction` wymaga wzrostu i wieku kostnego większych od zera, tak jak
+Bayley–Pinneau, RWT, Khamis–Roche, Blum/ISS i TW Mark II. W innym razie zwraca `available:false` z istniejącym
+komunikatem. Przy braku wieku kostnego silnik mówi teraz o uzupełnieniu danych, a nie o zbyt małym opóźnieniu.
+Treść komunikatów i kolejność pozostałych warunków bez zmian.
+
+| Chłopiec 14 lat, wiek kostny 12 lat, opóźnienie 2 lata; wzrost | Przedtem | Teraz |
+|---|---|---|
+| pusty (`null` lub `''`), 0, `'0'` | 0,0 cm ±6,4 | brak wyniku, komunikat o uzupełnieniu danych |
+| liczba ujemna (−5) | −5,8 cm ±6,4 | brak wyniku, komunikat o uzupełnieniu danych |
+| 150 lub `'150'` | 174,8 cm ±6,4 | 174,8 cm ±6,4 |
+| 150, ale wiek kostny pusty (silnik wywołany bezpośrednio) | komunikat o zbyt małym opóźnieniu | komunikat o uzupełnieniu danych |
+
+Karta bez żadnej dostępnej metody pokazuje swój zwykły tekst: „Uzupełnij dane (wzrost, masę, wzrost rodziców,
+wiek kostny), aby policzyć prognozę.”, a wspólny wynik jest pusty (`finalHeightPrediction = null`).
+
+*Wpływ kliniczny: tak* — znika fałszywy wynik policzony bez wzrostu. Wzory, tabele, progi, przedział ±6,4 cm, wagi
+i wyniki dla kompletnych danych bez zmian. Dawnych zapisów nie zmieniamy; otwarcie wizyty przelicza prognozę od nowa.
+Wyjątek poza tą poprawką: Karta pacjenta → „Leczenie” → „Analiza” (leczenie GH) czyta zapis bez przeliczenia, więc
+przy dawnym zapisie z zerem nadal pokaże „Reinehr 0 cm”, dopóki wizyta nie zostanie zapisana ponownie.
+
+- *Strażnicy:* `tests/unit/prognoza-bez-wzrostu.test.mjs` — silnik, karta i `calculateGrowthAdvanced` (pole puste →
+  wpisane → skasowane) oraz pozostałe metody dla `null`, `''` i 0.
+- *Status:* poprawka zaakceptowana przez właściciela 2026-12-22; przegląd kliniczny PR należy do właściciela.
+
 ### GROWTH-PRED-BP-SIGN — znak korekty błędu średniego Bayley–Pinneau, reguła RWT „przed 13/8 rokiem", noty z prac źródłowych (SW 1.0.892, 2026-09-11, decyzja właściciela)
 
 **Zgłoszenie.** Punkty 9–10 audytu (GROWTH-PRED-AUDYT1) rozstrzygnięte na podstawie oryginałów udostępnionych przez właściciela poza repozytorium (prawa autorskie): Bayley N, Pinneau SR. *Tables for predicting adult height from skeletal age: revised for use with the Greulich-Pyle hand standards.* J Pediatr 1952;40:423–441 (PMID 14918032) oraz Roche AF, Wainer H, Thissen D. *The RWT method for the prediction of adult stature.* Pediatrics 1975;56:1026–1033 (PMID 172855).

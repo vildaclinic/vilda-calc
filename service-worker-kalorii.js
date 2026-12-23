@@ -5643,6 +5643,7 @@ const OPTIONAL_ASSETS = [
   '/reinehr_cdgp_data.js?v=2',
   '/advanced_growth_kowd.js?v=4',
   '/advanced_growth_kowd.js?v=5',
+  '/advanced_growth_kowd.js?v=6',
   '/vilda_blum_iss.js?v=1',
   '/vilda_patient_narrative.js?v=2',
   '/vilda_patient_narrative_ui.js?v=2',
