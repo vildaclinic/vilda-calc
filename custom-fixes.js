@@ -147,9 +147,13 @@ if(direct&&visit&&statusChoiceCurrent()){
   // the previous height is not an edit by the clinician, so it must not reset
   // the intake half of those pairs: a visit with a broken pair cannot be saved.
   // Only the current intake row goes, because its measurements are gone.
-  var keepIntakePairs=window.vildaCurrentGrowthHistoryRestore?.()?.createdPairs.length>0,
+  // An older save can lack the intake history itself. The table then holds only
+  // rows made by the app. Emptying it here and rebuilding it later would make
+  // the empty visit look edited.
+  var intakeRestore=window.vildaCurrentGrowthHistoryRestore?.(),
+    keepIntakeRows=intakeRestore?.createdPairs.length>0||intakeRestore?.presence?.intake===false,
     intakeResetGuard=window.__vildaSuspendIntakeUserReset;
-  if(keepIntakePairs)window.__vildaSuspendIntakeUserReset=true;
+  if(keepIntakeRows)window.__vildaSuspendIntakeUserReset=true;
   try{
     ["weight","height","waistCm","hipCm"].forEach(function(id){
       var field=document.getElementById(id);
@@ -157,11 +161,11 @@ if(direct&&visit&&statusChoiceCurrent()){
       field.value="";
       field.dispatchEvent(new Event("input",{bubbles:true}));
       field.dispatchEvent(new Event("change",{bubbles:true}));
-      if(keepIntakePairs&&(id==="weight"||id==="height"))
+      if(keepIntakeRows&&(id==="weight"||id==="height"))
         document.querySelector('#intakeMeasurements .measure-row-intake[data-locked="true"]')?.remove();
     });
   }finally{
-    if(keepIntakePairs)window.__vildaSuspendIntakeUserReset=intakeResetGuard;
+    if(keepIntakeRows)window.__vildaSuspendIntakeUserReset=intakeResetGuard;
   }
 }
 // P-WIEK-NOWY-POMIAR: pola nowej wizyty od razu w sesji wspólnej (opis przy publishNewVisitFields).
