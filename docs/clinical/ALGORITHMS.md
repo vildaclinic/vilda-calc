@@ -49872,17 +49872,17 @@ W aplikacji przejście wprost z A do B przez „Bazę pacjentów” pytało już
 
 **Wdrożenie.** Od razu przy wydaniu; zapis danych i sejf bez zmian. **Cofnięcie** = rewert PR.
 
-## Leczenie otyłości — teksty wg ChPL, część 3: Mysimba przy chorobie nerek i wątroby, wiek od 75 lat, BMI na początku leczenia, ocena u dzieci, próg 25 % (P-OTYLOSC-CHPL-3, Z28–Z31, SW 1.1.883, `obesity_therapy.js` 18, `lab_clinical_panels.js` 144, `vilda_postepy_doroslego_dane.js` 5, 2026-12-23)
+## Leczenie otyłości — teksty wg ChPL, część 3: Mysimba przy chorobie nerek i wątroby, wiek od 75 lat, BMI na początku leczenia, ocena u dzieci, próg 25 % (P-OTYLOSC-CHPL-3, Z28–Z31 i Z36, SW 1.1.883, `obesity_therapy.js` 18, `lab_clinical_panels.js` 144, `vilda_postepy_doroslego_dane.js` 5, 2026-12-23)
 
 **Podstawa.** Ustalenia Z28–Z31 z porównania aplikacji z ChPL (plan `docs/OTYLOSC_DO_KARTY_PLAN.md`, „Ustalenia z
-porównania z ChPL”). Właściciel przyjął propozycje 2026-12-23. Dokładne brzmienia z tabeli niżej wymagają jego akceptacji
-klinicznej w PR.
+porównania z ChPL”). Właściciel przyjął propozycje 2026-12-23, a brzmienia z tabeli niżej (także dopisane ponad
+propozycje i Z36) zaakceptował klinicznie tego samego dnia: „Akceptuję teksty 1427”.
 
 **Źródła.** ChPL (Aneks I) ze stron EMA, polska wersja językowa, pobrane 2026-12-23: Mysimba 07.10.2026, Saxenda
 31.07.2025, Wegovy 26.10.2026, Mounjaro 16.12.2026 (rozmiary i sumy: P-OTYLOSC-LEKI-DANE). Dokumentów nie dołączono do
 repozytorium.
 
-**Populacja i jednostki.** Dorośli (Z28, Z29, Z31) i młodzież od 12 lat (Z30), wskazanie „kontrola masy ciała”. Mysimba w
+**Populacja i jednostki.** Dorośli (Z28, Z29, Z31) i młodzież od 12 lat (Z30, Z36), wskazanie „kontrola masy ciała”. Mysimba w
 tabletkach na dobę; BMI w kg/m²; Z-score BMI w odchyleniach standardowych; zmniejszenie BMI w procentach wartości z
 początku leczenia.
 
