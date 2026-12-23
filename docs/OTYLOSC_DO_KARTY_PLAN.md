@@ -1416,8 +1416,8 @@ Monitor:
 ### Ustalenia z porównania z ChPL (Z28–Z34, 2026-12-23)
 
 Krok 2a etapu 3 porównał z ChPL całą tabelę dawek i zdania aplikacji o czterech lekach (wersje dokumentów:
-`ALGORITHMS.md`, P-OTYLOSC-LEKI-DANE). Dawki się zgadzają. Poniższe pozycje **czekają na decyzję właściciela**; kod się
-nie zmienił. Dokładne brzmienia właściciel zatwierdza w PR z daną zmianą.
+`ALGORITHMS.md`, P-OTYLOSC-LEKI-DANE). Dawki się zgadzają. Pozycje Z28–Z34 **czekają na decyzję właściciela**; kod się
+w nich nie zmienił. Z35 przyjęte 2026-12-23, w osobnym PR. Dokładne brzmienia właściciel zatwierdza w PR z daną zmianą.
 
 | Nr | Ustalenie | Propozycja | Kiedy |
 |---|---|---|---|
@@ -1428,7 +1428,7 @@ nie zmienił. Dokładne brzmienia właściciel zatwierdza w PR z daną zmianą.
 | Z32 | Ocena odpowiedzi liczy 12 tygodni od nominalnego końca zwiększania dawki (P-KOTWICA). Gdy dawkę zwiększano wolniej, wynik „odstawić” może paść za wcześnie: 14 lat, Wegovy, 28. tydzień, BMI −3%, na 2,4 mg od 4 tygodni → dziś „odstawić”. Podobnie dorosły na Saxendzie, który nie doszedł do 3,0 mg (16. tydzień, masa −4%), choć kryterium ChPL dotyczy dawki 3,0 mg | brać datę pierwszego wpisu z dawką podtrzymującą z dziennika; gdy wpisy z dawkami jej nie zawierają, zamiast „odstawić” pokazać, że za wcześnie na ocenę | osobny PR kliniczny z tabelą przypadków |
 | Z33 | Aplikacja nie podaje reguł ChPL o przerwaniu leczenia i ostrożności: zapalenie trzustki (Wegovy, Saxenda, Mounjaro), ciąża i planowanie ciąży, dodatkowa antykoncepcja przez 4 tygodnie po rozpoczęciu i każdym zwiększeniu dawki przy tabletkach antykoncepcyjnych (Mounjaro), eGFR lub klirens <30 (Wegovy, Saxenda — niezalecane), insulina i pochodne sulfonylomocznika, przeciwwskazania Mysimby (m.in. drgawki, niewyrównane nadciśnienie, bulimia lub jadłowstręt, opioidy, inhibitory MAO) | jeden krótki blok „Przeciwwskazania i ostrożność” dla lekarza i zdania dla pacjenta, najpierw na makiecie | etap 7b, z „Zaleceniami” w Karcie |
 | Z34 | ChPL Wegovy obejmuje też tabletki raz na dobę (tylko dorośli; 1,5 → 4 → 9 → 25 mg). Aplikacja zna tylko wstrzyknięcia, więc „Wegovy” zawsze opisuje „1×/tydz.” | na razie nie dodawać; dodać jako osobny lek, gdy będzie potrzebny w praktyce | na życzenie właściciela |
-| Z35 | (Nie z ChPL; znalezione przy kroku 2b.) Zgoda na lek poza ChPL w „Zaleceniach” DocPro jest pamiętana dla leku, nie dla pacjenta. Po „Wyczyść” albo „Zamknij kartę” i wczytaniu następnego dziecka, też poza wskazaniem, wybór tego samego leku nie pyta o zgodę (zmierzone: 10 lat → 9 lat, Wegovy). Przy przejściu wprost z „Bazy pacjentów” pyta. Ramka „Kwalifikacja / uwagi wg ChPL” i zdanie „Stosowanie poza wskazaniami…” są zawsze. Tak było też przed krokiem 2b | zgoda znika, gdy wybór leku zostaje wyczyszczony, więc przy każdym następnym pacjencie aplikacja pyta od nowa; skutek uboczny: ponowny wybór tego samego leku u tego samego pacjenta też pyta | osobny mały PR po kroku 2b, z akceptacją właściciela (zmiana ostrzeżenia) |
+| Z35 | (Nie z ChPL; znalezione przy kroku 2b.) Zgoda na lek poza ChPL w „Zaleceniach” DocPro jest pamiętana dla leku, nie dla pacjenta. Po „Wyczyść” albo „Zamknij kartę” i wczytaniu następnego dziecka, też poza wskazaniem, wybór tego samego leku nie pyta o zgodę (zmierzone: 10 lat → 9 lat, Wegovy). Przy przejściu wprost z „Bazy pacjentów” pyta w aplikacji, a na samodzielnej `docpro.html` nie pyta. Ramka „Kwalifikacja / uwagi wg ChPL” i zdanie „Stosowanie poza wskazaniami…” są zawsze. Tak było też przed krokiem 2b | zgoda znika, gdy wybór leku zostaje wyczyszczony, więc przy każdym następnym pacjencie aplikacja pyta od nowa; skutek uboczny: ponowny wybór tego samego leku u tego samego pacjenta też pyta | przyjęte 2026-12-23 („Przygotuj poprawkę zgody”); P-OTYLOSC-ZGODA-CHPL w `ALGORITHMS.md`, PR #1423, akceptacja kliniczna 2026-12-23 („Akceptuję, scal 1423”) |
 
 ### Zadania poza planem (przyjęte 2026-12-16)
 
