@@ -57550,6 +57550,7 @@ zmieniają.
 - W powłoce „Odrzuć” czyści też formularze pozostałych paneli. Dlatego aplikacja pyta
   także wtedy, gdy dane są tylko w innym panelu, na przykład w Starcie, a lekarz wybiera
   pacjenta w Klirensie.
+- Otwarcie kolejnego panelu po zmianie planu nie usuwa danych z innego planu.
 - Dane z innego planu to nie wczytywanie. Menu nie czeka wtedy na formularz, a „Wyczyść”
   działa od razu.
 - Niektórych czynności nie da się dokończyć po wyczyszczeniu formularza, na przykład

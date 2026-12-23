@@ -85,6 +85,8 @@ wpisanymi ręcznie. Nie odtwarza ich `tools/apply-growth-persistence.mjs`.
   `discardGrowthConflict()` działa tylko przy ustalonym planie.
   Czyści stronę jej własnym „Wyczyść” i odnawia wybór pacjenta, który czekał na
   odpowiedź. Nieaktualny wybór niczego nie usuwa.
+- `restoreSharedStateImmediately()` w `vilda_persist_runtime.js`: panel otwarty po
+  zmianie planu nie usuwa szkicu z innego planu. Usuwa tylko szkic bez danych pacjenta.
 - `getCurrentDecision()` w `vilda_save_status_indicator.js`: w konflikcie nadal
   `ready:false`, z dodatkowym polem `planConflict`.
 - `VildaGuardDiscardPlanDraft()` w `vilda_unsaved_guard.js`: teksty i przebieg okna.
