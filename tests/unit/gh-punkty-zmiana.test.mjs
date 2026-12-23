@@ -35,12 +35,12 @@ const BEZ_WLACZENIA = 'Nie zapisano: kurs leczenia zostałby bez „Włączenia 
 const BEZ_WLACZENIA_USUNIECIE = 'Nie usunięto: to jedyne „Włączenie leczenia” kursu, który ma inne punkty. Popraw je w edycji albo najpierw usuń pozostałe punkty kursu.';
 const PUNKT_BEZ_WLACZENIA = 'Ten punkt należy do kursu z „Włączeniem leczenia” i nie może przejść do kursu bez Włączenia.';
 // P-GH-DO-KARTY etap 4a, rata 3 (decyzje właściciela 2026-12-03, P-7 i P-8): każda odmowa usunięcia zaczyna się od
-// „Nie usunięto:”; odmowa reguły kursów dla punktu kursu zamkniętego przed późniejszym kursem kończy się zdaniem DOCPRO.
+// „Nie usunięto:”; odmowa reguły kursów dla punktu kursu zamkniętego przed późniejszym kursem kończy się zdaniem POZNIEJSZE.
 const SPRZECZNE_US = 'Nie usunięto: kursy leczenia stałyby się sprzeczne.';
 const BRAK_PUNKTU_US = 'Nie usunięto: tego punktu nie ma już na liście punktów leczenia.';
 const POWTORZONE_ID_US = 'Nie usunięto: dwa punkty na liście punktów leczenia mają ten sam identyfikator, więc nie da się bezpiecznie sprawdzić zmiany.';
 const ODSWIEZ_US = 'Nie usunięto: aplikacja nie wczytała się w całości. Odśwież stronę i spróbuj ponownie.';
-const DOCPRO = 'Taki kurs usuniesz na razie w DocPro.';
+const POZNIEJSZE = 'Ten kurs usuniesz po usunięciu późniejszych kursów.'; // od 5C 4 (2026-12-23)
 
 const TYP = { W: 'start', K: 'continue', Z: 'end' };
 // Fikcyjny punkt w kształcie zapisu (15 kluczy). Wiek w miesiącach.
@@ -58,10 +58,10 @@ const bezPunktu = ({ punkt: p, ...reszta }) => ({ ...reszta, ...(p ? { punktId: 
 const sprzeczne = (nazwa, wiekTekst, tekst) => `${SPRZECZNE} Punkt „${nazwa}” (${wiekTekst}): ${tekst}`;
 // Ta sama odmowa przy usunięciu (P-7); docpro — punkt kursu zamkniętego przed późniejszym kursem (P-8).
 const sprzeczneUs = (nazwa, wiekTekst, tekst, docpro = false) => `${SPRZECZNE_US} Punkt „${nazwa}” (${wiekTekst}): ${tekst}`
-  + (docpro ? ` ${DOCPRO}` : '');
+  + (docpro ? ` ${POZNIEJSZE}` : '');
 // Odmowa niezmiennika „kurs nie traci Włączenia” (bez referencji punktu): punktId — Włączenie z listy „przed”.
 const bezWl = (punktId, kurs, komunikat = BEZ_WLACZENIA) => ({ ok: false, kod: 'kurs-bez-wlaczenia', komunikat, punktId, kurs });
-const bezWlUs = (punktId, kurs, docpro = false) => bezWl(punktId, kurs, BEZ_WLACZENIA_USUNIECIE + (docpro ? ` ${DOCPRO}` : ''));
+const bezWlUs = (punktId, kurs, docpro = false) => bezWl(punktId, kurs, BEZ_WLACZENIA_USUNIECIE + (docpro ? ` ${POZNIEJSZE}` : ''));
 
 describe('API wersji 5: nowe funkcje i teksty', () => {
   it('wersja 5, funkcje sprawdzZmiane, sprawdzUsuniecie, usun, podawanaZPunktu; nowe teksty dosłownie', () => {
@@ -73,7 +73,7 @@ describe('API wersji 5: nowe funkcje i teksty', () => {
     expect(A.KOMUNIKATY.kursBezWlaczenia).toBe(BEZ_WLACZENIA);
     expect(A.KOMUNIKATY.kursBezWlaczeniaUsuniecie).toBe(BEZ_WLACZENIA_USUNIECIE);
     expect(A.KOMUNIKATY.punktBezWlaczenia).toBe(PUNKT_BEZ_WLACZENIA);
-    expect(A.KOMUNIKATY.kursZamknietyUsuniecie).toBe(DOCPRO);
+    expect(A.KOMUNIKATY.kursZamknietyUsuniecie).toBe(POZNIEJSZE);
   });
 });
 
@@ -82,7 +82,7 @@ describe('Usuwanie — przypadki z mapy punktów §5.2 (wejście → wynik)', ()
   const PRZYPADKI = [
     // [lista, usuwany, oczekiwany wynik]
     // W7: K8 i Z9 zostałyby w kursie bez Włączenia (dawniej: Z9 „musi być ostatnim punktem kursu”).
-    // Kurs 1 zamknięty Z9, potem kurs 2 (W10) — odmowa kończy się zdaniem o DocPro (P-8).
+    // Kurs 1 zamknięty Z9, potem kurs 2 (W10) — odmowa kończy się zdaniem o późniejszych kursach (P-8).
     [WZNOWIENIE, 'W7', bezWlUs('W7', 1, true)],
     [WZNOWIENIE, 'K8', null],
     [WZNOWIENIE, 'Z9', { kod: 'kursy-sprzeczne', regula: 'drugie-wlaczenie', punktId: 'W7',
@@ -330,10 +330,10 @@ describe('Recenzja raty 1, B1 — para id + kod; znane ograniczenia', () => {
     const z = L[1];
     expect(A.sprawdzRodzaj(L.filter((p) => p !== z), 'end', { wiekM: 84 }).kod).toBe('zakonczenie-nie-ostatnie');
     const r = A.sprawdzUsuniecie(L, 'k');
-    // K 84 i Z 84 to kurs 1 (zamknięty), W 84 — kurs 2: odmowa usunięcia z przedrostkiem i zdaniem o DocPro (P-7, P-8).
+    // K 84 i Z 84 to kurs 1 (zamknięty), W 84 — kurs 2: odmowa usunięcia z przedrostkiem i zdaniem o późniejszych kursach (P-7, P-8).
     expect(bezPunktu(r)).toEqual({ ok: false, kod: 'kursy-sprzeczne', regula: 'zakonczenie-ten-sam-miesiac', punktId: 'z',
       komunikat: sprzeczneUs('Zakończenie leczenia', '7 l. 0 mies.', ZAKONCZENIE_TEN_SAM_MIESIAC, true) });
-    // sprawdzZmiane na tej samej zmianie — tekst zapisu bez zdania o DocPro.
+    // sprawdzZmiane na tej samej zmianie — tekst zapisu bez zdania o późniejszych kursach.
     expect(A.sprawdzZmiane(L, A.usun(L, 'k')).komunikat).toBe(sprzeczne('Zakończenie leczenia', '7 l. 0 mies.', ZAKONCZENIE_TEN_SAM_MIESIAC));
   });
   it('W 84, Z 90, W 96, K 96: W 84 → K 96 (przechodzi sprawdzRodzaj(pomin)) i usunięcie W 84 — Z 90 traci Włączenie', () => {
@@ -352,15 +352,15 @@ describe('Recenzja raty 1, B1 — para id + kod; znane ograniczenia', () => {
     const L = [punkt('w1', 'W', 84), punkt('z1', 'Z', 90), punkt('w2', 'W', 96)];
     expect(A.sprawdzUsuniecie(L, 'w1').kod).toBe('kurs-bez-wlaczenia');
     expect(A.sprawdzUsuniecie(L, 'z1').regula).toBe('drugie-wlaczenie');
-    // Rata 3 (P-8): obie odmowy kończą się zdaniem, że taki kurs usuniesz na razie w DocPro; przedrostek „Nie usunięto:” (P-7).
-    expect(A.sprawdzUsuniecie(L, 'w1').komunikat).toBe(`${BEZ_WLACZENIA_USUNIECIE} ${DOCPRO}`);
+    // Rata 3 (P-8): obie odmowy kończą się zdaniem, że ten kurs usuniesz po usunięciu późniejszych kursów; przedrostek „Nie usunięto:” (P-7).
+    expect(A.sprawdzUsuniecie(L, 'w1').komunikat).toBe(`${BEZ_WLACZENIA_USUNIECIE} ${POZNIEJSZE}`);
     expect(A.sprawdzUsuniecie(L, 'z1').komunikat).toBe(sprzeczneUs('Włączenie leczenia', '7 l. 0 mies.', DRUGIE_WLACZENIE, true));
-    // Późniejszy kurs (W 96) — ostatni: jego usunięcie przechodzi, więc bez zdania o DocPro.
+    // Późniejszy kurs (W 96) — ostatni: jego usunięcie przechodzi, więc bez tego zdania.
     expect(A.sprawdzUsuniecie(L, 'w2')).toEqual({ ok: true });
     // Rada z tekstu usunięcia („najpierw usuń pozostałe punkty kursu”) jest tu nieosiągalna: Kontynuację da się usunąć,
     // ale usunięcie Zakończenia scala kursy (drugie Włączenie).
     const L2 = [punkt('w1', 'W', 84), punkt('k1', 'K', 90), punkt('z1', 'Z', 96), punkt('w2', 'W', 102), punkt('k2', 'K', 108)];
-    expect(A.sprawdzUsuniecie(L2, 'w1').komunikat).toBe(`${BEZ_WLACZENIA_USUNIECIE} ${DOCPRO}`);
+    expect(A.sprawdzUsuniecie(L2, 'w1').komunikat).toBe(`${BEZ_WLACZENIA_USUNIECIE} ${POZNIEJSZE}`);
     expect(A.sprawdzUsuniecie(L2, 'k1')).toEqual({ ok: true });
     expect(A.sprawdzUsuniecie(A.usun(L2, 'k1'), 'z1').regula).toBe('drugie-wlaczenie');
     // Jedyna droga punkt po punkcie: najpierw późniejszy kurs (od końca), potem ten kurs.
@@ -381,7 +381,7 @@ describe('Recenzja raty 1, B1 — para id + kod; znane ograniczenia', () => {
     // W 84, Z 90, W 96, K 102, W 108, K 114 − W 96: kurs 2 zaczynałby się od Kontynuacji K 102 (Włączeniem zostaje W 108).
     const L = [punkt('w1', 'W', 84), punkt('z1', 'Z', 90), punkt('w2', 'W', 96), punkt('k2', 'K', 102), punkt('w3', 'W', 108), punkt('k3', 'K', 114)];
     const r = A.sprawdzUsuniecie(L, 'w2');
-    // W 96 należy do ostatniego kursu — tylko przedrostek usunięcia, bez zdania o DocPro.
+    // W 96 należy do ostatniego kursu — tylko przedrostek usunięcia, bez zdania o późniejszych kursach.
     expect(bezPunktu(r)).toEqual({ ok: false, kod: 'kursy-sprzeczne', regula: 'zakonczenie-nie-ostatnie', punktId: 'z1',
       komunikat: sprzeczneUs('Zakończenie leczenia', '7 l. 6 mies.', ZAKONCZENIE_NIE_OSTATNIE) });
   });
@@ -565,10 +565,10 @@ describe('Siatka list osiągalnych — niezmiennik reguły zmiany', () => {
         const usuniecie = A.sprawdzUsuniecie(L, p.id);
         const poUsunieciu = A.usun(L, p.id);
         const zmianaUs = A.sprawdzZmiane(L, poUsunieciu);
-        // Rata 3 (P-8): punkt kursu, po którym jest późniejszy kurs (ghKursy liczone tu niezależnie) — zdanie o DocPro.
+        // Rata 3 (P-8): punkt kursu, po którym jest późniejszy kurs (ghKursy liczone tu niezależnie) — zdanie o późniejszych kursach.
         const kursyL = G.ghKursy(L);
         const przedKolejnym = kursyL.slice(0, -1).some((k) => k.punkty.includes(p));
-        const docpro = przedKolejnym ? ` ${DOCPRO}` : '';
+        const docpro = przedKolejnym ? ` ${POZNIEJSZE}` : '';
         if (zmianaUs.kod === 'kurs-bez-wlaczenia') {
           kody.usuniecieBezWlaczenia += 1;
           if (przedKolejnym) kody.usuniecieDocPro += 1;
@@ -608,7 +608,7 @@ describe('Siatka list osiągalnych — niezmiennik reguły zmiany', () => {
     expect(kody['kurs-bez-wlaczenia']).toBeGreaterThan(1000);
     expect(kody['punkt-bez-wlaczenia']).toBeGreaterThan(50);
     expect(kody.usuniecieBezWlaczenia).toBeGreaterThan(1000);
-    // Rata 3 (P-8): odmowy usunięcia ze zdaniem o DocPro występują w siatce (sonda: 391 odmów jedynego Włączenia).
+    // Rata 3 (P-8): odmowy usunięcia ze zdaniem o późniejszych kursach występują w siatce (sonda: 391 odmów jedynego Włączenia).
     expect(kody.usuniecieDocPro).toBeGreaterThan(100);
   }, 120_000);
 
