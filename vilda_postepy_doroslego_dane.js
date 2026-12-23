@@ -25,10 +25,10 @@
  * Drabinka OGÓLNA (5/10/15/20/25 %) NIE JEST cytatem z żadnej ChPL — i to była moja pomyłka
  * w racie 1, skorygowana w racie 1b po przeglądzie piśmiennictwa (ten nagłówek doprowadzony
  * do zgodności z danymi w audycie 2026-09-20). Ugruntowany jest wyłącznie najniższy szczebel
- * 5 %; wyższe szczeble badania fazy 3 dobierają osobno pod moc leku i ŻADEN pojedynczy
- * dokument nie zawiera tej drabinki w całości. Żadna z czterech ChPL nie ustala progu 25 %;
- * ChPL Wegovy (STEP UP) i Mounjaro (SURMOUNT-5) podają w pkt 5.1 tylko odsetek pacjentów,
- * którzy go osiągnęli (P-OTYLOSC-CHPL-3, 2026-12-23). Pełne uzasadnienie każdego
+ * 5 %; wyższe szczeble badania fazy 3 dobierają osobno pod moc leku. Wszystkie pięć podaje np.
+ * STEP UP (ChPL Wegovy, pkt 5.1, tabela 11). Żadna z czterech ChPL nie ustala
+ * progu 25 %: ChPL Wegovy podaje odsetek pacjentów, którzy go osiągnęli, a ChPL Mounjaro tylko
+ * przewagę nad semaglutydem, bez liczby (P-OTYLOSC-CHPL-3, 2026-12-23). Pełne uzasadnienie każdego
  * szczebla stoi w polu `zrodlo` zestawu niżej i trafia pod wykres, gdzie lekarz je zobaczy.
  */
 (function (w) {
@@ -46,12 +46,12 @@
         + '(kryterium skuteczności przyjmowane przy rejestracji leków przeciwotyłościowych; cel 5–10 % '
         + 'w wytycznych postępowania w otyłości u dorosłych). Szczeble wyższe są w badaniach fazy 3 '
         + 'dobierane osobno pod moc leku: SCALE 5/10, STEP 3 5/10/15, SURMOUNT-1 5/…/20, '
-        + 'STEP UP 5/10/15/20/25, SURMOUNT-5 10/15/20/25. ŻADEN pojedynczy dokument nie zawiera '
-        + 'tej drabinki w całości.',
+        + 'STEP UP 5/10/15/20/25, SURMOUNT-5 10/15/20/25. Wszystkie pięć szczebli podaje '
+        + 'np. STEP UP (ChPL Wegovy, pkt 5.1).',
       uwaga: 'Pasmo 25 % dołożone 2026-09-20: przy tirzepatydzie i przy semaglutydzie 7,2 mg pasmo 20 % '
         + 'przestaje różnicować, bo przekracza je duża część pacjentów. Żadna z czterech ChPL nie '
-        + 'ustala progu 25 %; ChPL Wegovy (STEP UP) i Mounjaro (SURMOUNT-5) podają w pkt 5.1 tylko, u ilu '
-        + 'pacjentów go osiągnięto.',
+        + 'ustala progu 25 %. ChPL Wegovy podaje w pkt 5.1, jaki odsetek pacjentów go osiągnął (STEP UP), '
+        + 'a ChPL Mounjaro tylko tyle, że był on większy niż przy semaglutydzie (SURMOUNT-5).',
       /* OPIS SZCZEBLI NALEŻY DO DRABINKI, NIE JEST WSPÓLNY (P-WIZUAL 2026-09-20).
          Wspólny opis tłumaczyłby pacjentowi na liraglutydzie progi 15/20/25 %, których na jego
          wykresie NIE MA — a to dokładnie ta wada, przez którą stary akapit wyleciał z PDF-ów:
@@ -62,11 +62,12 @@
           + 'otyłości u dorosłych.' },
         { mocne: 'Progi 10–25 % nie mają jednego wspólnego źródła.', tresc: 'Każde badanie fazy 3 '
           + 'dobierało własne szczeble pod moc leku: SCALE 5/10, STEP 3 5/10/15, SURMOUNT-1 do 20 %, '
-          + 'STEP UP 5/10/15/20/25, SURMOUNT-5 10/15/20/25. Żaden pojedynczy dokument nie zawiera '
-          + 'całej drabinki.' },
-        { mocne: 'ChPL nie ustala progu 25 %.', tresc: 'ChPL Wegovy i Mounjaro podają tylko, jaki '
-          + 'odsetek pacjentów go osiągnął w badaniach (STEP UP, SURMOUNT-5). Dołożony 20.09.2026, bo przy tirzepatydzie i semaglutydzie '
-          + '7,2 mg próg 20 % przestał różnicować — przekracza go duża część leczonych.' },
+          + 'STEP UP 5/10/15/20/25, SURMOUNT-5 10/15/20/25. Wszystkie pięć szczebli podaje '
+          + 'np. STEP UP (ChPL Wegovy, pkt 5.1).' },
+        { mocne: 'ChPL nie ustala progu 25 %.', tresc: 'ChPL Wegovy podaje, jaki odsetek '
+          + 'pacjentów go osiągnął (STEP UP), a ChPL Mounjaro tylko tyle, że był on większy niż przy '
+          + 'semaglutydzie (SURMOUNT-5). Próg 25 % dodano do wykresu 20.09.2026, bo przy tirzepatydzie '
+          + 'i semaglutydzie 7,2 mg próg 20 % przestał różnicować — przekracza go duża część leczonych.' },
       ],
     },
     LIRAGLUTYD: {

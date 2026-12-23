@@ -18,12 +18,23 @@ describe('Z30 — panel „Otyłość” u dzieci: ocena po 12 tygodniach', () =
   it('trzy miejsca panelu podają próg osobno dla każdego leku', () => {
     expect(zdania).toHaveLength(3);
     for (const t of zdania) {
+      expect(t, 'panel nie zamienia gwiazdek na pogrubienie').not.toContain('**');
       expect(t).toMatch(/Wegovy/);
       expect(t).toMatch(/Saxenda/);
       expect(t).toMatch(/BMI (nie zmniejszyło się )?o ≥ 5%/);
       expect(t).toMatch(/BMI lub Z-score BMI o ≥ 4%/);
       expect(t).toMatch(/przerwać i ocenić/);
       expect(t).toMatch(/maksymalnej tolerowanej|maks\. dawka tolerowana/);
+    }
+  });
+
+  it('Saxenda od 12 lat: BMI według IOTF, nie 95. percentyl (Z36; ChPL Saxendy pkt 4.1, tabela 1)', () => {
+    const okno = loadBrowserScript('lab_clinical_panels.js', {});
+    const kwalifikacja = teksty(okno.LabClinicalPanels.data).filter((t) => /[Ll]iraglutyd.*młodzież?y? ≥ 12|Liraglutyd: EMA/.test(t) && /60 kg/.test(t));
+    expect(kwalifikacja).toHaveLength(2);
+    for (const t of kwalifikacja) {
+      expect(t).toMatch(/BMI odpowiadającym ≥ 30 kg\/m² u dorosłych \(punkty odcięcia IOTF\)/);
+      expect(t).not.toMatch(/percentyl/);
     }
   });
 

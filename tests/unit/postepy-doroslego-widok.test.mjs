@@ -620,8 +620,9 @@ describe('P-WIZUAL — kafelki i opis', () => {
 
     const ogol = U.buildHtml(P.analizuj({ wiekLat: 47, lek: 'Wegovy', pomiary: SERIA_REDUKCJA }));
     expect(ogol, 'drabinka ogólna: pełne uzasadnienie szczebli').toContain('ChPL nie ustala progu 25 %.');
-    // Z29: ChPL Wegovy i Mounjaro (pkt 5.1) podają odsetek pacjentów z ubytkiem ≥25 %, więc „nie ma w żadnej” było nieprawdą.
-    expect(ogol).toContain('ChPL Wegovy i Mounjaro podają tylko, jaki odsetek pacjentów go osiągnął w badaniach (STEP UP, SURMOUNT-5).');
-    expect(ogol).not.toContain('nie ma w żadnej ChPL');
+    // Z29: ChPL Wegovy (pkt 5.1, tabela 11) podaje odsetek pacjentów z ubytkiem ≥25 %, a ChPL Mounjaro tylko przewagę nad semaglutydem, bez liczby.
+    expect(ogol).toContain('ChPL Wegovy podaje, jaki odsetek pacjentów go osiągnął (STEP UP), a ChPL Mounjaro tylko tyle, że był on większy niż przy semaglutydzie (SURMOUNT-5).');
+    expect(ogol).toContain('Wszystkie pięć szczebli podaje np. STEP UP (ChPL Wegovy, pkt 5.1).');
+    expect(ogol).not.toMatch(/nie ma w żadnej ChPL|Żaden pojedynczy dokument/);
   });
 });

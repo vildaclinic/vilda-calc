@@ -140,7 +140,7 @@ describe('Z10 + Z17 — Mysimba: ocena po 16 tygodniach i raz w roku, z modułu 
       'Mysimba (naltrekson/bupropion) – lek należy przyjmować:',
       'Dawka początkowa to 1 tabletka rano przez 1 tydzień.',
       'Dawkę należy stopniowo zwiększać w ciągu 4 tygodni do dawki docelowej 2 tabletki rano i 2 tabletki wieczorem (maks. 4 tabletki/dobę) wg następującego schematu:',
-      'O chorobie nerek lub wątroby należy powiedzieć lekarzowi przed rozpoczęciem leczenia: dawka może być wtedy mniejsza albo leku nie można stosować.',
+      'O chorobie nerek lub wątroby należy powiedzieć lekarzowi przed rozpoczęciem leczenia. Zależnie od jej nasilenia lekarz może zalecić mniejszą dawkę albo zdecydować, że ten lek nie jest odpowiedni.',
       'Jeśli pominięto dawkę: pominiętej dawki nie przyjmować, a kolejną dawkę przyjąć o zwykłej porze. Nie należy stosować dawki podwójnej w celu uzupełnienia pominiętej dawki.',
       'Terapię należy traktować jako uzupełnienie leczenia choroby otyłościowej obok diety z deficytem kalorycznym oraz zwiększonej aktywności fizycznej.',
     ]);
@@ -430,29 +430,40 @@ describe('Z20–Z27 — tabela przypadków', () => {
 // P-OTYLOSC-CHPL-3 (Z28, Z31) — propozycje przyjęte przez właściciela 2026-12-23. Źródło: ChPL Mysimba 07.10.2026
 // pkt 4.1–4.3, Saxenda 31.07.2025 pkt 4.2, wskazania dorosłych pkt 4.1 (BMI „wyjściowe”).
 describe('Z28 — Mysimba: nerki, wątroba i wiek; Saxenda od 75 lat', () => {
-  const NERKI = 'Umiarkowane lub ciężkie zaburzenia czynności nerek albo lekkie zaburzenia czynności wątroby: maks. 2 tabl./dobę (1 rano + 1 wieczorem) (ChPL, pkt 4.2).';
-  const PRZECIW = 'Przeciwwskazanie: schyłkowa niewydolność nerek, ciężkie zaburzenia czynności wątroby (ChPL, pkt 4.3). Umiarkowane zaburzenia czynności wątroby: stosowanie niezalecane (ChPL, pkt 4.2).';
-  const WIEK = 'Wiek powyżej 65 lat: stosować ostrożnie; powyżej 75 lat: stosowanie niezalecane (ChPL, pkt 4.2).';
+  const NOWE = [
+    'Nerki: umiarkowane lub ciężkie zaburzenia czynności – maks. 2 tabl./dobę (ChPL, pkt 4.2); schyłkowa niewydolność – przeciwwskazanie (ChPL, pkt 4.3).',
+    'Wątroba (skala Childa-Pugha): lekkie zaburzenia czynności – maks. 2 tabl./dobę; umiarkowane – stosowanie niezalecane (ChPL, pkt 4.2); ciężkie – przeciwwskazanie (ChPL, pkt 4.3).',
+    'Schemat przy maks. 2 tabl./dobę: 1. tydzień 1 tabl. rano, od 2. tygodnia 1 rano + 1 wieczorem, bez dalszego zwiększania (ChPL, pkt 4.2).',
+    'Wiek powyżej 65 lat: stosować ostrożnie; powyżej 75 lat: stosowanie niezalecane (ChPL, pkt 4.2).',
+    'Pozostałe przeciwwskazania: ChPL, pkt 4.3.',
+  ];
+  const RAMKA = 'Zaburzenia czynności nerek lub wątroby mogą wymagać mniejszej dawki (maks. 2 tabl./dobę) albo wykluczać lek (ChPL, pkt 4.2 i 4.3). „Zalecenia” podają zwykły schemat – wtedy trzeba go zmienić przed wydaniem pacjentowi.';
   const MYS_75 = 'Uwaga: powyżej 75 lat stosowanie Mysimby jest niezalecane (ChPL, pkt 4.2).';
   const SAX_75 = 'Uwaga: w wieku 75 lat i powyżej nie zaleca się stosowania Saxendy – ograniczone doświadczenie (ChPL, pkt 4.2).';
   const uwagi = (sub, ageYears, bmi = 35) => API.OBESITY_THERAPIES[sub].eligibility({ ageYears, bmi, weightKg: 100 });
 
-  it('„Informacje dodatkowe” Mysimby mają trzy ograniczenia, każde raz', () => {
+  it('„Informacje dodatkowe” Mysimby mają pięć nowych zdań, każde raz', () => {
     const lista = zalecenia('mysimbaDorosly').infoList;
-    for (const zdanie of [NERKI, PRZECIW, WIEK]) expect(lista.filter((x) => x === zdanie), zdanie).toHaveLength(1);
+    for (const zdanie of NOWE) expect(lista.filter((x) => x === zdanie), zdanie).toHaveLength(1);
   });
 
   it('ograniczeń Mysimby nie ma przy innych lekach', () => {
     for (const nazwa of ['wegovyDorosly', 'saxendaDorosly', 'mounjaroDorosly']) {
       const tekst = zalecenia(nazwa).infoList.join('\n');
-      for (const zdanie of [NERKI, PRZECIW, WIEK]) expect(tekst, nazwa).not.toContain(zdanie);
+      for (const zdanie of NOWE) expect(tekst, nazwa).not.toContain(zdanie);
     }
   });
 
   it('zdanie dla pacjenta o chorobie nerek lub wątroby jest tylko w „Zaleceniach” Mysimby', () => {
-    const zdanie = 'O chorobie nerek lub wątroby należy powiedzieć lekarzowi przed rozpoczęciem leczenia: dawka może być wtedy mniejsza albo leku nie można stosować.';
+    const zdanie = 'O chorobie nerek lub wątroby należy powiedzieć lekarzowi przed rozpoczęciem leczenia. Zależnie od jej nasilenia lekarz może zalecić mniejszą dawkę albo zdecydować, że ten lek nie jest odpowiedni.';
     expect(punkty(zalecenia('mysimbaDorosly'))).toContain(`4. ${zdanie}`);
     for (const nazwa of ['wegovyDorosly', 'saxendaDorosly', 'mounjaroDorosly']) expect(zalecenia(nazwa).plainText, nazwa).not.toContain(zdanie);
+  });
+
+  it('ramka kwalifikacji Mysimby u dorosłych przypomina o mniejszej dawce; poniżej 18 lat i przy innych lekach nie', () => {
+    for (const wiek of [18, 40, 80]) expect(uwagi('naltrexone_bupropion', wiek).filter((x) => x === RAMKA), String(wiek)).toHaveLength(1);
+    expect(uwagi('naltrexone_bupropion', 17)).not.toContain(RAMKA);
+    for (const sub of ['semaglutide', 'liraglutide', 'tirzepatide']) expect(uwagi(sub, 40), sub).not.toContain(RAMKA);
   });
 
   it.each([[74, false], [75, true], [76, true], [80, true]])('wiek %i: uwaga o wieku w kwalifikacji — %s', (wiek, jest) => {
