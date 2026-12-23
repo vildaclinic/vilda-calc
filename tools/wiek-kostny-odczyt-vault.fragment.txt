@@ -1,0 +1,77 @@
+// P-WIEK-KOSTNY-ODCZYT. The vault keeps no rules of its own: vilda_tempo_wzrastania.js says which bone age counts for
+// the visit, or for another measurement of the record. Null in Free, before earlier measurements are checked and on a
+// page without that rule. Everything then stays as it was.
+function MeasurementStudies(payload, assessed) {
+  if (!payload || MeasurementUseBasic() || MeasurementIncomplete(payload)) return null;
+  return v.VildaTempoWzrastania?.badaniaZapisu?.(payload, assessed) ?? null;
+}
+// An observation from tempoMeasurements that is this group.
+function MeasurementOf(group) {
+  return p => !p.ghId && (group.uid ? p.uid === group.uid
+    : !p.uid && Me(p) === group.key && MeasurementDay(p.dateISO) === group.day);
+}
+// The treatment points of the visit's own measurement, each with {row, key, dot} as in tempoMeasurements. Its rule
+// for a point and its row finds them when the visit's measurement stands among the rows.
+function MeasurementVisitPoints(payload) {
+  const points = new Map(), user = payload?.user;
+  if (!user || !MeasurementStudies(payload)) return points;
+  const uid = MeasurementCurrentUid(payload) || 'm-visit', rows = br(payload)[0] || [];
+  const own = {uid, ageMonths: Bag(user.age, user.ageMonths), height: user.height, weight: user.weight, dateISO: user.measuredAtISO};
+  v.VildaGrowthHistory.tempoMeasurements({...payload, user: null,
+    advanced: {data: {measurements: [...rows.filter(row => row?.uid !== uid), own]}}}, points);
+  for (const [point, {row}] of points) if (row.uid !== uid) points.delete(point);
+  return points;
+}
+// Those that add no height or weight to the visit: point ID and its chart key. The current entry shows them.
+function MeasurementVisitCopies(payload) {
+  return new Map([...MeasurementVisitPoints(payload)].filter(([, {key}]) => key).map(([point, {key}]) => [String(point.id), key]));
+}
+// Different bone ages of one measurement, also of a row later than a visit entered with an earlier date.
+function MeasurementStudyConflicts(payload, observations) {
+  const known = MeasurementStudies(payload)?.konflikty || [];
+  const later = MeasurementStudies(payload, {ageMonths: Math.max(...observations.map(p => p.ageMonths))})?.konflikty || [];
+  return known.concat(later.filter(next => !known.some(({punkty}) => String(punkty) === String(next.punkty))));
+}
+// In the bone age context of a visit `current` is the study of its own measurement and `last` repeats an earlier one
+// without its ID. Both follow a measurement the doctor corrects or removes. Called before the change, returns the step
+// after it. `bone`: the bone age entered now (undefined: left alone, null: cleared), for a removed current measurement
+// the dated one of the row that takes its place. A value of unknown time belongs to no measurement and never moves.
+function MeasurementStudyFollow(payload, group) {
+  const user = payload.user, row = group.copies[0]?.row, month = row ? tn(row) : null, rowDay = row?.dateISO;
+  const age = () => Bag(user.age, user.ageMonths), visit = age(), visitDay = user.measuredAtISO;
+  const undated = BbaLata(payload.advanced) ?? BbaLata({boneAgeYears: payload.advanced?.data?.boneAgeMonths / 12});
+  const saved = BAK_kontekst(payload.advanced) || {version: 1, last: null,
+    current: undated === null ? null : {years: undated, atAgeMonths: visit, dateISO: null, source: 'legacy'}};
+  const years = !row || MeasurementUseBasic() ? null : BbaLata(row)
+    ?? v.VildaGrowthHistory.tempoMeasurements(payload).find(MeasurementOf(group))?.boneAgeYears ?? null;
+  const dated = (study, at) => !!study && study.source !== 'legacy' && study.atAgeMonths === at;
+  const moved = (study, value, at, day, before) => ({...study, years: value, atAgeMonths: at,
+    dateISO: at === study.atAgeMonths && day === before ? study.dateISO ?? null : study.dateISO && day || null});
+  return function (bone, removed) {
+    if (MeasurementUseBasic()) return;
+    let {current = null, last = null} = saved;
+    if (years !== null && dated(last, month)) {
+      const value = removed ? null : bone === undefined ? years : bone;
+      if (value === null || group.current && bone != null) last = null;
+      else if (last.years === years) last = moved(last, value, tn(row), row.dateISO, rowDay);
+      // Hidden until now by the other value of this row. It must not come back when the row leaves the month.
+      else if (tn(row) !== month) last = null;
+    }
+    if (group.current) {
+      if (removed && current?.source !== 'legacy' || bone === null && dated(current, visit)) current = null;
+      else if (dated(current, visit)) current = moved(current, current.years, age(), user.measuredAtISO, visitDay);
+      if (bone != null && !(dated(current, age()) && current.years === bone)) {
+        if (dated(last, age()) && removed && last.years === bone) last = null;
+        if (current?.source === 'legacy') last ||= current;
+        current = {years: bone, atAgeMonths: age(), dateISO: null, source: 'measured', id: ne()};
+      }
+    }
+    if (JSON.stringify([current, last]) === JSON.stringify([saved.current ?? null, saved.last ?? null])) return;
+    const advanced = payload.advanced ||= {}, data = advanced.data ||= {}, latest = current || last;
+    advanced.boneAgeYears = current?.years ?? null;
+    advanced.boneAgeContext = {...saved, current, last};
+    data.boneAgeContext = JSON.parse(JSON.stringify(advanced.boneAgeContext));
+    data.boneAgeMonths = latest ? Math.round(latest.years * 12) : null;
+  };
+}
+

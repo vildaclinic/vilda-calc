@@ -5,13 +5,15 @@ import { applyTempoGhCopyVaultDelta, restoreTempoGhCopyVaultBaseline } from '../
 import { restoreIntakeCopyVaultBaseline } from '../../tools/intake-copy-correction-vault-delta.mjs';
 import { restoreBoneAgeWriteVaultBaseline } from '../../tools/wiek-kostny-zapis-vault-delta.mjs';
 import { restoreMeasurementPairVaultBaseline } from '../../tools/para-pomiaru-vault-delta.mjs';
+import { restoreBoneAgeReadVaultBaseline } from '../../tools/wiek-kostny-odczyt-vault-delta.mjs';
 import { restoreSessionRestoreVaultBaseline } from '../../tools/session-restore-vault-delta.mjs';
 
 const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
 const digest = value => createHash('sha256').update(value).digest('hex');
 const published = read('vilda_vault.js');
 // Nad tą warstwą leżą późniejsze: poprawka pomiaru w Karcie i jego kopia w historii spożycia, a potem P-WIEK-KOSTNY-ZAPIS i P-PARA-POMIARU.
-const vault = restoreIntakeCopyVaultBaseline(restoreBoneAgeWriteVaultBaseline(restoreMeasurementPairVaultBaseline(published)));
+const vault = restoreIntakeCopyVaultBaseline(restoreBoneAgeWriteVaultBaseline(
+  restoreMeasurementPairVaultBaseline(restoreBoneAgeReadVaultBaseline(published))));
 const previous = read('tools/tempo-vault-history.fragment.txt');
 const current = read('tools/tempo-gh-kopia-vault.fragment.txt');
 const manifest = JSON.parse(read('runtime/clinical-workspace-v1/manifest.json'));

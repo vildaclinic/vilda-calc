@@ -1,0 +1,97 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+
+// P-WIEK-KOSTNY-ODCZYT (stage 3 of the bone age rule). The outermost public vault layer,
+// applied after P-PARA-POMIARU. Historia, its chart dot and its automatic observation read
+// the visit's bone age from the one shared rule. A measurement corrected or removed in the
+// chart takes its study along. Reviewed in the readable fragment.
+const base = '8f3666a0300665151b706bfc0c10313c49a1c04be10896751a42dc0fafd885ce';
+const integrated = '5b7e985e38ec941744d4e5869cbaf8f7815b0bacaed07f320c91778d287c6755';
+const hash = source => createHash('sha256').update(source).digest('hex');
+const fragment = readFileSync(new URL('./wiek-kostny-odczyt-vault.fragment.txt', import.meta.url), 'utf8');
+const marker = 'P-WIEK-KOSTNY-ODCZYT';
+const timeline = 'async function MeasurementTimeline(points, head, session) {';
+const edits = [
+  [timeline, fragment + timeline],
+  // Historia: one entry for the visit's measurement, with its bone age and the conflict of its values.
+  ['  const therapy = observations.filter(p => p.ghId);\n  const rows = [];',
+    `  // P-WIEK-KOSTNY-ODCZYT: a treatment point of the visit's own measurement is its current entry, not one more.
+  const hidden = MeasurementVisitCopies(head.payload), study = MeasurementStudies(head.payload);
+  const conflicts = MeasurementStudyConflicts(head.payload, observations);
+  for (const key of hidden.values()) represented.add(key);
+  const therapy = observations.filter(p => p.ghId && !hidden.has(p.ghId));
+  const rows = [];`],
+  [`observations.filter(p => !p.ghId && (group.uid ? p.uid === group.uid
+          : !p.uid && Me(p) === group.key && MeasurementDay(p.dateISO) === group.day));`,
+    'observations.filter(MeasurementOf(group));'],
+  ['        event.boneAgeYears = boneAge?.row.boneAgeYears ?? null;\n      }\n      rows.push(event);',
+    `        event.boneAgeYears = boneAge?.row.boneAgeYears ?? null;
+      }
+      const conflict = conflicts.find(({gdzie, pomiar}) => gdzie === 'wizyta' ? group.current : MeasurementOf(group)(pomiar));
+      if (study && group.current) event.boneAgeYears = study.wizyta?.lata ??
+        (conflict ? null : group.copies.map(({row}) => BbaLata(row)).find(Boolean) ?? null);
+      if (conflict) event.boneAgeConflict = {liczona: conflict.liczona, wPunktach: conflict.wPunktach};
+      rows.push(event);`],
+  ['MeasurementUseBasic()||v.VildaGrowthHistory.tempoMeasurements(s?.payload,GhCopied);\n',
+    'MeasurementUseBasic()||v.VildaGrowthHistory.tempoMeasurements(s?.payload,GhCopied);\nfor(const [k,copy] of MeasurementVisitPoints(s?.payload))GhCopied.set(k,copy);\n'],
+  ['    points = v.VildaGrowthHistory.tempoMeasurements(payload);\n',
+    `    const hidden = MeasurementVisitCopies(payload);
+    points = v.VildaGrowthHistory.tempoMeasurements(payload).filter(p => !hidden.has(p.ghId));
+`],
+  // The chart dot of the visit, also for a patient without treatment records.
+  ['    if (treated && matches.length) {',
+    `    // P-WIEK-KOSTNY-ODCZYT: except the dot of the visit's own measurement, which takes its bone age.
+    if (matches.length && (treated || !MeasurementUseBasic() && matches.some(row => row.rowRef?.current && row.boneAgeYears > 0))) {`],
+  // The automatic observation judges the newest measurement with the study that counts for it.
+  ['Vr(measurements,t,s?.payload?.user?.sex)', 'Vr(measurements,t,s?.payload?.user?.sex,s?.payload)'],
+  ['function Vr(r,e,patientSex){', 'function Vr(r,e,patientSex,payload){'],
+  ['const ctx=Number.isFinite(l.boneAgeYears)?{boneAge:{baMonths:Math.round(l.boneAgeYears*12),atAgeMonths:l.ageMonths}}:null;\n',
+    `// P-WIEK-KOSTNY-ODCZYT: the study that counts for this measurement. The stage of puberty belongs to the visit, so
+// it is used as in the patient chart and only when this is the visit's own measurement.
+const visit=l.rowRef?.current===true,study=MeasurementStudies(payload,visit?undefined:l);
+const ctx=study?{boneAge:study.norma}:Number.isFinite(l.boneAgeYears)?{boneAge:{baMonths:Math.round(l.boneAgeYears*12),atAgeMonths:l.ageMonths}}:null;
+const stage=study&&visit?v.VildaPubertyAssessment?.gonadalContext?.(payload.user,{sex,currentAgeMonths:l.ageMonths,measuredAtISO:payload.user.measuredAtISO,scope:"growth"}):null;
+if(stage?.usableForGrowth===true)Object.assign(ctx,{tannerStage:stage.stage,tannerKind:stage.kind,tannerAtAgeMonths:stage.ageMonths});
+`],
+  // The doctor's correction and removal of a measurement.
+  ["  if (day === false) throw new Error('Sprawdź datę pomiaru.');\n",
+    `  if (day === false) throw new Error('Sprawdź datę pomiaru.');
+  // P-WIEK-KOSTNY-ODCZYT: a number of years, null clears it, undefined leaves it alone.
+  const bone = edit.boneAgeYears, follow = MeasurementStudyFollow(payload, group);
+  if (bone != null && (typeof bone !== 'number' || BbaLata(edit) === null))
+    throw new Error('Wiek kostny musi być większy od 0 i nie większy niż 20 lat.');
+`],
+  ['    if (Number.isFinite(edit.boneAgeYears)) row.boneAgeYears = edit.boneAgeYears;\n',
+    `    if (bone != null) row.boneAgeYears = bone;
+    else if (bone === null) delete row.boneAgeYears;
+`],
+  ['    Pr(payload);\n  }\n  return {updated: true};', '    Pr(payload);\n  }\n  follow(bone);\n  return {updated: true};'],
+  ['  const payload = record.snapshots[0].payload;\n  for (const {list, row} of group.copies) list.splice(',
+    '  const payload = record.snapshots[0].payload, follow = MeasurementStudyFollow(payload, group);\n  let bone;\n  for (const {list, row} of group.copies) list.splice('],
+  ["    if (!latest) throw new Error('To jedyny pomiar pacjenta. Możesz poprawić jego wartości przyciskiem „Edytuj”.');\n",
+    `    if (!latest) throw new Error('To jedyny pomiar pacjenta. Możesz poprawić jego wartości przyciskiem „Edytuj”.');
+    // P-WIEK-KOSTNY-ODCZYT: this row becomes the visit's measurement. Its own dated bone age becomes the visit's.
+    const study = MeasurementStudies({...payload, user: null}, latest)?.badanie;
+    if (study && study.lata === BbaLata(latest) && study.atAgeMonths === tn(latest) && study.uid === (latest.uid || null)) bone = study.lata;
+`],
+  ['    Bzw_dataAwansu(payload, latest, record);\n    Pr(payload);\n  }\n', '    Bzw_dataAwansu(payload, latest, record);\n    Pr(payload);\n  }\n  follow(bone, true);\n'],
+];
+
+function transform(source, reverse) {
+  if (hash(source) !== (reverse ? integrated : base)) throw new Error('Unexpected bone age read vault input ' + hash(source));
+  for (const [before, after] of reverse ? edits.slice().reverse() : edits) {
+    const from = reverse ? after : before, to = reverse ? before : after;
+    if (source.split(from).length !== 2) throw new Error('Unexpected bone age read vault hook ' + from.slice(0, 80));
+    source = source.replace(from, () => to);
+  }
+  if (hash(source) !== (reverse ? base : integrated)) throw new Error('Unexpected bone age read vault output ' + hash(source));
+  return source;
+}
+
+export function restoreBoneAgeReadVaultBaseline(source) {
+  return source.includes(marker) ? transform(source, true) : source;
+}
+
+export function applyBoneAgeReadVaultDelta(source) {
+  return transform(source, false);
+}
