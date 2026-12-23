@@ -58381,6 +58381,8 @@ spożycia tej samej, najnowszej wizyty, gdy kopia jest pewna.
 - Pomiar ma wiek, wzrost i masę. Kopia ma ten sam wiek w pełnych miesiącach oraz wzrost
   i masę różne najwyżej o 0,05 (cm, kg). Nie ma innego identyfikatora, dnia ani
   pochodzenia. Drugiego takiego pomiaru nie ma ani w spożyciu, ani we „Wzrastaniu”.
+  Wiersz spożycia z numerem wizyty jest kopią tylko wtedy, gdy wiadomo, że pomiar
+  pochodzi z tej samej wizyty.
 - Pomiar własny wizyty: inny pomiar z tego samego miesiąca ani punkt GH nie przeszkadza.
   Ten wiersz zapisał formularz razem z pomiarem wizyty, więc wiadomo, skąd pochodzi.
 - Pomiar wcześniejszy: w tym wieku spożycie ma tylko ten jeden wiersz. Wiersz własnego

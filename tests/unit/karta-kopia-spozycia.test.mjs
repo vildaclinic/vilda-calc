@@ -164,6 +164,17 @@ describe('K13 w Karcie • niezależny pomiar o tych samych liczbach', () => {
   });
 });
 
+describe('K13 w Karcie • kopia z numerem wizyty', () => {
+  it.each([['bez numeru', {}], ['z numerem', {visitId}]])('zmienia się, gdy to ta sama wizyta (wiersz „Wzrastania” %s)', async (_, source) => {
+    const now = plain(159, 158, 74);
+    const {current, edit, head} = await chart(visit({user:{measurementUid:own}, growth:[...older(), {...now, uid:own, dateISO:'2026-09-20', ...source}], intake:[...older(), {...now, visitId}]}));
+    const item = await current();
+    expect(item.rowRef.intakeCopy).toBe('copy');
+    await edit(item, {weight:47});
+    expect((await head()).intake.history.at(-1)).toMatchObject({weight:47, visitId});
+  });
+});
+
 describe('K13 w Karcie • kopia niepewna zostaje bez zmian', () => {
   const now = plain(159, 158, 74), row = {uid:'m-past', dateISO:'2026-06-17'};
   const gh = more => ({ghTherapyPoints:[{id:'gh-1', ageYears:13, ageMonths:3, height:158, weight:74, ...more}]});
@@ -175,6 +186,8 @@ describe('K13 w Karcie • kopia niepewna zostaje bez zmian', () => {
     ['inny identyfikator', 'current', {intake:[{...now, uid:'m-other'}]}],
     ['inny dzień', 'current', {intake:[{...now, dateISO:'2026-09-01'}]}],
     ['inna wizyta', 'current', {intake:[{...now, visitId:'00000000-0000-4000-8000-000000000099'}]}],
+    ['inna wizyta, a wiersz „Wzrastania” swojej wizyty nie podaje', 'current', {user:{measurementUid:own}, growth:[...older(), {...now, uid:own, dateISO:'2026-09-20'}], intake:[{...now, visitId:'00000000-0000-4000-8000-000000000099'}]}],
+    ['wcześniejszy pomiar bez numeru wizyty, a wiersz spożycia z numerem', '156|', {growth:pastGrowth, intake:[past({visitId:'00000000-0000-4000-8000-000000000099'}), now]}],
     ['wiersz punktu GH', 'current', {intake:[{...now, ghId:'gh-1', ghSync:true}]}],
     ['ten sam pomiar także we „Wzrastaniu”', 'current', {growth:[...older(), {...now, uid:'m-past', dateISO:'2026-09-05'}]}],
     ['kilka pomiarów spożycia z miesiąca wcześniejszego pomiaru', '156|', {growth:pastGrowth, intake:[past(), plain(156, 157.5, 45), now]}],

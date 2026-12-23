@@ -29,7 +29,8 @@ function MeasurementIntakeCopy(payload, group) {
   const apart = uid => group.current || group.uid && uid === group.uid;
   const separate = row => row && !known(row) && !((row.ghId || row.ghSync) && apart(row.uid));
   const rows = month.filter(separate), equal = rows.filter(row => near(point(row), from));
-  const row = equal[0], origin = source || payload.visit || {};
+  // A row that names its visit is the copy only when the measurement is known to come from that visit.
+  const row = equal[0], origin = key => source?.[key] || group.current && payload.visit?.[key];
   const others = br(payload).flat().filter(separate).map(item => point(item))
     .concat([].concat(payload.ghTherapyPoints || []).filter(item => item && !apart(item.measurementUid))
       .map(item => point(item, Bag(item.ageYears, item.ageMonths))));
@@ -37,6 +38,6 @@ function MeasurementIntakeCopy(payload, group) {
   return equal.length === 1 && (group.current ? !linked || written(row) : rows.length === 1)
     && !row.ghId && !row.ghSync && (!row.uid || row.uid === group.uid)
     && (!row.dateISO || MeasurementDay(row.dateISO) === group.day)
-    && ['visitId', 'snapshotId'].every(key => !row[key] || !origin[key] || row[key] === origin[key])
+    && ['visitId', 'snapshotId'].every(key => !row[key] || row[key] === origin(key))
     && !others.some(other => near(other, from)) ? {kind: 'copy', row} : verdict('other');
 }
