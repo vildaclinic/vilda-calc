@@ -598,7 +598,8 @@
   /* we.wizyta    — oceniany pomiar { ageMonths, height, weight, dateISO, uid };
    * we.kontekst  — boneAgeContext w wersji 1 albo null; we.skalar — dawna wartość bez kontekstu, zapisana przy wizycie
    *                w miesiącu we.skalarMiesiac (domyślnie: miesiąc ocenianego pomiaru);
-   * we.pomiary   — pomiary historii, jeden wpis na pomiar (tempoMeasurements albo measurementsForReading);
+   * we.pomiary   — pomiary historii, jeden wpis na pomiar (tempoMeasurements albo measurementsForReading); null, gdy
+   *                historii nie wolno czytać: zostaje wtedy sam kontekst;
    * we.punkty    — zapisane punkty leczenia GH; we.pary — [{ punkt, pomiar }], punkty, które są danym pomiarem;
    * we.bezWymiarow — wpisy z samym wiekiem kostnym, bez wzrostu i masy. */
   function badaniaKostne(we) {
@@ -707,13 +708,12 @@
       if (x.lata != null) badania.push(opis);
       else if (!x.przepisana && x.wPunktach.length > 1) sporne.push(opis);
     });
-    // Kopia odczytana kiedyś z przepisanego wiersza (`history`) nie jest badaniem, także gdy wiersza już nie ma.
+    // Źródło `history` to kopia odczytana kiedyś z wiersza albo punktu GH. Gdy mamy samą historię, liczy się oryginał:
+    // po jego poprawce, usunięciu albo rozpoznaniu wartości przepisanej kopia nie wraca jako badanie.
     [biezace, ostatnie].forEach(function (o) {
       if (!datowane(o) || o === biezace && pole != null) return;
       var miesiac = miesiacBadania(o.atAgeMonths);
-      if (o.source === 'history' && bezCzasu.some(function (dawna) {
-        return dawna.lata === lataKostne(o.years) && (dawna.miesiac == null || miesiac <= dawna.miesiac);
-      })) return;
+      if (o.source === 'history' && we.pomiary) return;
       if (!nieZaPozno({}, miesiac) || badania.some(function (b) { return b.atAgeMonths === miesiac; })) return;
       badania.push({ lata: lataKostne(o.years), atAgeMonths: miesiac, ageMonths: miesiac, dateISO: o.dateISO || null,
         uid: null, zrodlo: 'wczesniejsza-wizyta' });
@@ -785,7 +785,7 @@
     return badaniaKostne({
       wizyta: oceniany ? { ageMonths: wiek(oceniany), dateISO: oceniany.dateISO || null } : pomiarBiezacy,
       kontekst: kontekst, skalar: skalar, skalarMiesiac: miesiacWizyty,
-      pomiary: pomiary, punkty: punkty, pary: paryPunktow, bezWymiarow: dodatkowe
+      pomiary: doSprawdzenia ? null : pomiary, punkty: punkty, pary: paryPunktow, bezWymiarow: dodatkowe
     });
   }
 

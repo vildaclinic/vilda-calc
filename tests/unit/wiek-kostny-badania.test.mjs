@@ -135,9 +135,18 @@ describe('Dawna wartość bez czasu oznaczenia', () => {
       expect(badaniaZapisu(karta({rows, context:zapisana}))).toMatchObject({badanie:null, bezCzasu:9, norma:{baMonths:108, atAgeMonths:null}});
       expect(wolne({rows, context:zapisana})).toBe(false);
     }
-    expect(badanie({context:ctx(legacy(9, 138), st(8.5, 132, 'history'))})).toEqual([8.5, 132, 'wczesniejsza-wizyta']);
     // Badanie wpisane przez lekarza w polu wcześniejszej wizyty zostaje badaniem, choć liczba jest ta sama.
     expect(badanie({rows:[row(126, 9), row(132, 9)], context:ctx(legacy(9, 138), st(9, 132))})).toEqual([9, 132, 'historia']);
+  });
+  it('kopia z historii nie zastępuje poprawionego albo usuniętego oryginału', () => {
+    const context = ctx(null, st(9, 126, 'history'));
+    expect(badanie({context, rows:[row(126, 9)]})).toEqual([9, 126, 'historia']);
+    expect(badanie({context, rows:[row(126, 11)]})).toEqual([11, 126, 'historia']);
+    expect(badanie({context, points:[gh('a', 118, 9)]})).toEqual([9, 118, 'gh']);
+    expect(badanie({context, rows:[row(126)]})).toBe(null);
+    // Dopóki historia czeka na sprawdzenie, jej wierszy nie czytamy i zostaje sam kontekst.
+    const sprawdzana = {...karta({context, rows:[row(126, 9)]}), growthHistoryReviewRequired:true};
+    expect(skrot(badaniaZapisu(sprawdzana).badanie)).toEqual([9, 126, 'wczesniejsza-wizyta']);
   });
   it('wskazuje wiersze, które nie wchodzą do przyrostu wieku kostnego', () => {
     const wynik = badaniaZapisu(karta({rows:[row(120, 8), row(126, 12), row(132, 12)], context:ctx(st(12.5, 138), legacy(12, 132))}));

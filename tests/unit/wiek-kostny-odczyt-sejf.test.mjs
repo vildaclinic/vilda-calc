@@ -120,14 +120,14 @@ describe('Historia: wiek kostny pomiaru tej wizyty', () => {
     expect(h.obserwacje).toEqual([]);
   });
 
-  it('pomiar, który przejął miejsce wizyty: wpis pokazuje wartość jego wiersza, chyba że punkty GH mają różny wynik', async () => {
+  it('pomiar, który przejął miejsce wizyty: wpis pokazuje wartość jego wiersza, także gdy punkty GH mają inny wynik', async () => {
     const rows = [row(114, {height:128.5}), {uid:'m-w', ageMonths:138, height:138, weight:29.5, dateISO:dni[138], boneAgeYears:9}];
     const punkt = (id, ba) => gh(id, 138, ba, {measurementUid:'m-w'});
     const sam = await zapisz({rows, user:{measurementUid:'m-w'}});
     expect((await sam.historia()).wpisy).toEqual([[138, 138, 9], [114, 128.5, null]]);
     await sprzatnij();
     const rozne = await zapisz({rows, user:{measurementUid:'m-w'}, points:[punkt('a', 9.5), punkt('b', 8)]});
-    expect(await rozne.historia()).toMatchObject({wpisy:[[138, 138, null], [114, 128.5, null]], konflikty:[['m-w', {liczona:null, wPunktach:[9.5, 8]}]]});
+    expect(await rozne.historia()).toMatchObject({wpisy:[[138, 138, 9], [114, 128.5, null]], konflikty:[['m-w', {liczona:9, wPunktach:[9.5, 8]}]]});
   });
 
   it('wartość bez czasu oznaczenia nie należy do pomiaru wizyty', async () => {
