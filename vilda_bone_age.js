@@ -103,6 +103,11 @@
     return rule() ? w.VildaTempoWzrastania.zachowajBezDaty?.(before, next) || next : next;
   }
 
+  // Kopie według wierszy sprzed poprawki, która właśnie się zapisuje.
+  function copiesBefore() {
+    return formReading(false, true)?.kopie || null;
+  }
+
   function contextFrom(data) {
     if (!data || typeof data !== 'object') return null;
     return normaliseContext(data.boneAgeContext)
@@ -234,7 +239,7 @@
 
   function formatAge(months) {
     var n = age(months);
-    return n === null ? '' : Math.floor(n / 12) + ' lat ' + (n % 12) + ' mies.';
+    return n === null ? '' : Math.floor(n / 12) + (n >= 12 && n < 24 ? ' roku ' : ' lat ') + (n % 12) + ' mies.';
   }
 
   // ── Otwarty formularz (P-WIEK-KOSTNY-ODCZYT) ──
@@ -270,7 +275,8 @@
 
   // Pomiary historii i punkty leczenia, jeden wpis na pomiar. Punkty czytamy z ich listy, a nie z ich wierszy w tabeli:
   // most dopisuje i usuwa te wiersze dopiero po zmianie listy.
-  function formMeasurements() {
+  // `settled`: wiersze z wartościami sprzed poprawki, która właśnie się zapisuje.
+  function formMeasurements(settled) {
     var points = Array.isArray(w.ghTherapyPoints) && w.ghTherapyPoints !== oldPoints ? w.ghTherapyPoints.filter(active) : [];
     var all = historyRows(), nodes = all.filter(function (node) { return !(oldRows && oldRows.has(node)); });
     var collected = (w.collectAdvancedMeasurements?.(false) || []).filter(function (row) {
@@ -287,6 +293,10 @@
       if (row) pairs.push({ punkt: point, pomiar: row });
     });
     nodes.forEach(noteRow);
+    if (settled) rows.forEach(function (row) {
+      var noted = rowStudies.get(row.rowNode), was = noted && noted.settled;
+      if (was) Object.assign(row, { ageMonths: was.at, boneAgeYears: was.years, dateISO: was.dateISO, uid: was.uid });
+    });
     var known = rows.concat(points.filter(function (point) { return !copies.has(point); }).map(function (point) {
       return { ghId: point.id, uid: point.measurementUid || null, dateISO: point.dateISO || null, ageMonths: pointAge(point),
         height: number(point.height), weight: number(point.weight), boneAgeYears: point.boneAge };
@@ -298,11 +308,11 @@
     };
   }
 
-  function formReading(contextOnly) {
+  function formReading(contextOnly, settled) {
     var count = rule();
     if (!count || !state) return null;
     var height = field('height'), weight = field('weight');
-    var known = contextOnly || w.VildaGrowthHistory?.pending?.() === true || !w.document?.querySelectorAll ? {} : formMeasurements();
+    var known = contextOnly || w.VildaGrowthHistory?.pending?.() === true || !w.document?.querySelectorAll ? {} : formMeasurements(settled);
     return count(Object.assign({
       wizyta: {
         ageMonths: currentAge(), height: number(height && height.value), weight: number(weight && weight.value),
@@ -324,7 +334,8 @@
   }
 
   function yearsText(value) {
-    return String(value).replace('.', ',') + ' lat';
+    var few = value % 10 >= 2 && value % 10 <= 4 && (value < 10 || value > 20);
+    return String(value).replace('.', ',') + (value % 1 ? ' roku' : value === 1 ? ' rok' : few ? ' lata' : ' lat');
   }
 
   function lastText(last) {
@@ -340,7 +351,8 @@
   }
 
   function confirmText() {
-    return rule() ? 'Gdy wiesz, z którego jest pomiaru, potwierdź to w Gabinecie, w „Dane i pomiary”.'
+    var found = formReading();
+    return found ? 'Gdy wiesz, z którego jest pomiaru, ' + (found.doWskazania.length ? 'potwierdź to' : 'wpisz go przy tym pomiarze') + ' w Gabinecie, w „Dane i pomiary”.'
       : 'Jeśli to badanie z tej wizyty, wpisz wynik ponownie.';
   }
 
@@ -389,9 +401,10 @@
     var later = found.badanie ? null : laterStudy();
     if (later) return 'Wiek kostny ' + yearsText(later.years) + ' oznaczono przy wieku ' + formatAge(later.atAgeMonths) +
       ', późniejszym niż wiek tej wizyty, dlatego nie wchodzi do obliczeń. Jeśli dotyczy tej wizyty, wpisz go ponownie.';
-    if (state.last && state.last.source === 'legacy' && found.bezCzasu !== null) return lastText(state.last);
-    return state.current && state.current.source === 'legacy' && found.bezCzasu !== null ? 'Wynik z pola zapisano bez daty badania. ' +
-      'Dlatego nie wchodzi do prognozy wzrostu ani do normy tempa. Jeśli to badanie z tej wizyty, potwierdź to w Gabinecie, w „Dane i pomiary”.' : '';
+    if (found.bezCzasu === null) return '';
+    return state.current && state.current.source === 'legacy' && !(state.last && state.last.source === 'legacy') ? 'Wynik z pola zapisano bez daty badania. ' +
+      'Dlatego nie wchodzi do prognozy wzrostu ani do normy tempa. Jeśli to badanie z tej wizyty, potwierdź to w Gabinecie, w „Dane i pomiary”.'
+      : lastText({ years: found.bezCzasu, source: 'legacy' });
   }
 
   function updateInfo(contextOnly) {
@@ -417,7 +430,7 @@
   function rowStudy(node) {
     function read(selector) { return number(node.querySelector(selector)?.value); }
     return { at: pointAge({ ageYears: read('.adv-age-years'), ageMonths: read('.adv-age-months') }), years: years(read('.adv-bone-age')),
-      dateISO: node.getAttribute('data-measurement-date') };
+      dateISO: node.getAttribute('data-measurement-date'), uid: node.getAttribute('data-measurement-uid') || null };
   }
 
   // Wiersz z własnym wiekiem kostnym w miesiącu, z którego jest state.last.
@@ -431,7 +444,7 @@
   function noteRow(node) {
     if (rowStudies.has(node) || node.getAttribute('data-gh-id') || node.getAttribute('data-gh-sync') === 'true') return;
     var study = rowStudy(node);
-    rowStudies.set(node, { study: study, first: study.years, isLast: isLast(study) });
+    rowStudies.set(node, { study: study, settled: study, first: study.years, isLast: isLast(study) });
   }
 
   function followRow(before, after) {
@@ -447,45 +460,32 @@
   // ── Pomiar wartości bez czasu oznaczenia ──
   // Z którego pomiaru jest taka wartość, wie tylko lekarz. Wskazuje go przyciskiem w „Dane i pomiary” albo wpisując tę liczbę
   // przy pomiarze, przy którym jej nie było. Pozostałe wiersze z tą samą liczbą zostają jej kopiami bez czasu.
-  function confirmed(study) {
-    return !!state && (state.undated || []).some(function (item) { return item.years === study.years && item.confirmed.indexOf(study.at) >= 0; });
-  }
+  function rowPoint(study) { return study && { years: study.years, uid: study.uid, atAgeMonths: study.at }; }
 
-  function confirmRow(study) {
-    state = w.VildaTempoWzrastania.potwierdzBadanie(state, { years: study.years, atAgeMonths: study.at, dateISO: study.dateISO });
-    // Wskazane badanie mogło zostać „ostatnim znanym”: dalsze poprawki jego wiersza muszą je zabrać ze sobą.
-    historyRows().forEach(function (node) {
-      var noted = rowStudies.get(node);
-      if (noted && noted.study.at === study.at && noted.study.years === study.years) noted.isLast = isLast(noted.study);
-    });
-    persist();
-  }
-
-  // Potwierdzenie idzie za wierszem. Wraca, gdy lekarz w trakcie poprawki na chwilę opróżnił wiek albo wartość.
-  function moveConfirmed(noted, after) {
-    var before = noted.study;
-    if (confirmed(before)) noted.confirmed = before.years;
-    else if (after && after.at !== null && after.years !== null && after.years === noted.confirmed) return confirmRow(after);
-    state = w.VildaTempoWzrastania.przeniesPotwierdzenie(state, { month: before.at, years: before.years },
-      after && { month: after.at, years: after.years });
-    persist();
-  }
-
-  // `committed`: lekarz skończył wpisywać (zdarzenie change), a nie jest w połowie liczby.
+  // `committed`: lekarz skończył wpisywać (zdarzenie change). Kopie i potwierdzenia porównują wtedy wiersz sprzed poprawki
+  // z gotowym; liczba albo wiek w połowie pisania ich nie zmienia. „Ostatni znany” idzie za wierszem od razu.
   function rowsEdited(committed) {
     if (w.__vildaPersistRestoring) { rowStudies = new WeakMap(); return; }
     if (!rule() || !state) return;
+    var settled = [];
     historyRows().forEach(function (node) {
       var noted = rowStudies.get(node);
       if (!noted) return;
       var before = noted.study, after = rowStudy(node);
-      if (before.at !== after.at || before.years !== after.years || before.dateISO !== after.dateISO) {
-        moveConfirmed(noted, after);
-        followRow(noted.isLast ? before : null, after);
-        noted.study = after;
-      }
-      if (committed === true && after.at !== null && after.years !== null && after.years !== noted.first) confirmRow(after);
+      if (committed === true && JSON.stringify(noted.settled) !== JSON.stringify(after)) settled.push([noted, after]);
+      if (before.at === after.at && before.years === after.years && before.dateISO === after.dateISO) return;
+      followRow(noted.isLast ? before : null, after);
+      noted.study = after;
     });
+    if (!settled.length) return;
+    var engine = w.VildaTempoWzrastania, copies = copiesBefore();
+    settled.forEach(function (item) {
+      var noted = item[0], after = item[1];
+      state = engine.poprawionyPomiar(state, rowPoint(noted.settled), rowPoint(after), copies);
+      if (after.at !== null && after.years !== null && after.years !== noted.first) state = engine.potwierdzBadanie(state, rowPoint(after), copies);
+    });
+    settled.forEach(function (item) { item[0].settled = item[1]; });
+    persist();
   }
 
   function rowRemoved(node) {
@@ -493,27 +493,26 @@
     noteRow(node);
     var noted = rowStudies.get(node);
     if (!noted) return;
-    moveConfirmed(noted, null);
+    state = w.VildaTempoWzrastania.poprawionyPomiar(state, rowPoint(noted.settled), null, copiesBefore());
     followRow(noted.isLast ? noted.study : null, null);
+    persist();
   }
 
   // „To badanie jest z tego pomiaru”: wiersz historii albo punktu leczenia GH. Bez wiersza: wartość z pola jest z tej wizyty.
   function confirmStudy(node) {
     if (!rule()) return false;
     sync();
-    var before = clone(state), at = currentAge();
+    var before = clone(state), at = currentAge(), engine = w.VildaTempoWzrastania;
     if (node) {
       var item = formReading().doWskazania.filter(function (own) {
         return own.pomiar.rowNode === node || own.pomiar.ghId != null && String(own.pomiar.ghId) === node.getAttribute('data-gh-id');
       })[0];
-      if (item) confirmRow({ years: item.lata, at: item.atAgeMonths, dateISO: item.pomiar.dateISO });
+      if (item) state = engine.potwierdzBadanie(state, { years: item.lata, uid: item.pomiar.uid, atAgeMonths: item.atAgeMonths }, copiesBefore());
     } else if (state.current && state.current.source === 'legacy' && at !== null) {
-      var value = state.current.years;
-      state = w.VildaTempoWzrastania.potwierdzBadanie(state, { years: value, atAgeMonths: at });
-      state.current = newObservation(value);
-      state.last = before.last && !(before.last.source === 'legacy' && before.last.years === value) ? before.last : null;
-      persist();
+      state = engine.potwierdzBadanie(state, { years: state.current.years, atAgeMonths: at }, copiesBefore());
+      state.current = newObservation(state.current.years);
     }
+    persist();
     updateInfo();
     return JSON.stringify(before) !== JSON.stringify(state);
   }
@@ -600,7 +599,9 @@
     var value = capture(), found = formReading();
     if (!found) return clone(value.current || value.last);
     var counted = found.badanie, known = [value.current, value.last].filter(Boolean);
-    if (!counted) return !found.niepewne && found.bezCzasu !== null && known.filter(function (item) { return item.source === 'legacy'; })[0] || null;
+    if (!counted) return !found.niepewne && found.bezCzasu !== null && known.filter(function (item) {
+      return item.source === 'legacy' && item.years === found.bezCzasu;
+    })[0] || null;
     return known.filter(function (item) {
       return item.source !== 'legacy' && item.years === counted.lata && item.atAgeMonths === counted.atAgeMonths;
     })[0] || observation({ years: counted.lata, atAgeMonths: counted.atAgeMonths, dateISO: counted.dateISO, source: 'history' });

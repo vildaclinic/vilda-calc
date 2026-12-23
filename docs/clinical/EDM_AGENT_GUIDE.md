@@ -337,7 +337,7 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     oznaczenia nie przypisuj sam do żadnego pomiaru i nie przenoś jej za poprawką.
     Pomiar wskazuje lekarz przyciskiem „To badanie jest z tego pomiaru” albo wpisując
     wynik przy pomiarze. Zapis tej decyzji to pole `undated` w `advanced.boneAgeContext`
-    (wartość, miesiąc zapisu, miesiące wskazanych pomiarów). Pole jest dodatkowe:
+    (wartość, miesiąc zapisu, spis pomiarów z jej kopią i pomiary wskazane). Pole jest dodatkowe:
     starsze zapisy go nie mają i nadal się czytają, nowa wersja go nie usuwa. Odczyt
     ani ostrzeżenie o dwóch różnych wartościach nie zmieniają zapisu; o wartości
     rozstrzyga lekarz. Poprzednia treść wizyty nadal nie jest przechowywana (R-14).

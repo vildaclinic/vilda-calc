@@ -343,6 +343,51 @@ describe('„To badanie jest z tego pomiaru” w „Danych i pomiarach”', () =
     expect(badania(u)).toEqual([null, [120]]);
   });
 
+  it('wyczyszczony wiek kostny tego wiersza kończy potwierdzenie', () => {
+    const o = okno(DAWNA);
+    kliknij(o, 0);
+    o.wpisz(o.poleWiersza(4), '');
+    expect(przyciski(o)).toEqual(['To badanie jest z tego pomiaru']);
+    o.zastosuj();
+    expect(badania(o)).toEqual([null, [120]]);
+  });
+
+  it('po poprawie samego wieku potwierdzonego pomiaru nie pyta o niego drugi raz', () => {
+    const o = okno(DAWNA);
+    kliknij(o, 0); o.zastosuj(); o.otworz();
+    expect(przyciski(o)).toHaveLength(1);
+    o.wpisz(o.poleWiersza(1), '5');
+    expect(przyciski(o)).toHaveLength(1);
+    o.zastosuj();
+    expect(badania(o)).toEqual([[9, 125], [120]]);
+  });
+
+  it('nowy wynik w polu wizyty zostawia pytania przy wierszach, „Cofnij” też', () => {
+    const o = okno({...DAWNA, pole:st(9, 138, 'legacy')});
+    expect(pytania(o)).toHaveLength(3);
+    o.wpisz(o.poleWizyty(), '11');
+    expect(przyciski(o)).toEqual(['To badanie jest z tego pomiaru', 'To badanie jest z tego pomiaru']);
+    kliknij(o, 0); kliknij(o, 0);
+    expect(przyciski(o)).toEqual(['To badanie jest z tego pomiaru', 'To badanie jest z tego pomiaru']);
+    o.zastosuj();
+    expect(badania(o)).toEqual([[11, 138], [120, 126]]);
+  });
+
+  it('ta sama liczba zapisana inaczej („9.0”) nie jest potwierdzeniem', () => {
+    const o = okno({...DAWNA, pole:st(9, 138, 'legacy')});
+    o.wpisz(o.poleWiersza(4), '9.0'); o.wpisz(o.poleWizyty(), '9.0');
+    expect(pytania(o)).toHaveLength(3);
+  });
+
+  it('gdy wiersz tej wizyty jest już wskazany, pole o tę samą liczbę nie pyta', () => {
+    const o = okno({pole:st(9, 138, 'legacy'), wiersze:[wizyty('9')]});
+    expect(przyciski(o)).toEqual(['To badanie jest z tej wizyty', 'To badanie jest z tego pomiaru']);
+    kliknij(o, 1); o.zastosuj();
+    expect(badania(o)).toEqual([[9, 138], []]);
+    o.otworz();
+    expect(pytania(o)).toEqual([]);
+  });
+
   it('wartość z pola dawnej wizyty: „To badanie jest z tej wizyty”', () => {
     const o = okno({pole:st(9, 138, 'legacy')});
     expect(przyciski(o)).toEqual(['To badanie jest z tej wizyty']);

@@ -176,6 +176,31 @@ describe('Karta leczenia GH: kafel „Wiek kostny (ost.)”', () => {
     expect(widok(zPrognoza(kontekst(null), [wiersz(113, 129, 27, 9)]), {free:true})).toEqual([[true, true], []]);
   });
 
+  // Starsza wersja liczyła prognozę z wartości zapamiętanej w formularzu, a nie z badania, które się teraz liczy.
+  it('zapisana prognoza policzona z innego wieku kostnego niż ten, który się liczy, znika z powodem', () => {
+    const widok = (lata, ctx, rows = [], rwt = {enteredBoneAgeYears:lata}) => {
+      const K = karta(), rekord = pacjent(punkty(), rows, ctx);
+      Object.assign(rekord.advanced.data, {bayleyPinneau:{available:true, predictedAdultHeightCm:172.4, requestedBoneAgeYears:lata},
+        rwt:{available:true, predictedAdultHeightCm:170.1, ...rwt}, reinehr:{available:true, predictedAdultHeightCm:168.7, profileModel:{boneAgeYears:lata}}});
+      const el = K.Kl_leczenie({patientId:'fikc-pacjent', rekord, plec:'M', zaawansowane:rekord.advanced, siatka:null, notatki:[], user:rekord.user,
+        zakladka:'<span>Leczenie</span>', badania:K.w.VildaTempoWzrastania.badaniaZapisu(rekord)}).tresc;
+      expect(K.bledy).toEqual([]);
+      const linia = el.querySelectorAll('.vilda-gha-sub').filter((x) => x.getAttribute('data-kg-prognoza-wiek-kostny') !== null).map((x) => x.textContent);
+      return [['172,4', '170,1', '168,7'].map((t) => el.textContent.includes(t)), [...new Set(linia)]];
+    };
+    const BRAK = [false, false, false], powod = (t) => ['Bez prognoz z wieku kostnego: ' + t + '.'];
+    const swiezy = wiersz(118, 130, 27.5, 10);
+    expect(widok(10, kontekst(null), [swiezy])).toEqual([[true, true, true], []]);
+    const inny = powod('zapisany wynik policzono z wieku kostnego 9,0 l., a do tej wizyty liczy się 10,0 l. Prognoza policzy się ponownie po otwarciu wizyty');
+    expect(widok(9, kontekst(null, badanie(9, 111)), [swiezy])).toEqual([BRAK, inny]);
+    expect(widok(9, kontekst(null, badanie(9, 120, 'legacy')), [swiezy])).toEqual([BRAK, inny]);
+    expect(widok(9, kontekst(null), [wiersz(118, 130, 27.5, 9), {...swiezy, uid:'m-inny', height:130.4}]))
+      .toEqual([BRAK, powod('są różne wieki kostne z jednego miesiąca albo pomiaru')]);
+    expect(widok(9, kontekst(null, badanie(9, 129)))).toEqual([BRAK, powod('karta nie ma badania oznaczonego najpóźniej w dniu tej wizyty')]);
+    // RWT policzone bez wieku kostnego, z wieku metrykalnego, nie zależy od badania.
+    expect(widok(9, kontekst(null), [swiezy], {usedChronologicalAgeAsSkeletalAge:true})[0]).toEqual([false, true, false]);
+  });
+
   it('Karta oddaje liście punktów pokazanej wersji wieki kostne ich pomiarów', () => {
     const rekord = pacjent(punkty({k2:{measurementUid:'m-120'}}), [wiersz(120, 132.4, 29.8, 9)]), {K} = pokaz(rekord, {gabinet:true});
     const wieki = K.w.VildaKartaGh.wiekiKostne('fikc-pacjent');

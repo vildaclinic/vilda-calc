@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 // chart, or accepted from the database when a visit is saved, takes its study along.
 // Reviewed in the readable fragment.
 const base = '8f3666a0300665151b706bfc0c10313c49a1c04be10896751a42dc0fafd885ce';
-const integrated = 'e299c3669aeecde6bb112e0f2c3001fa5a57c9fa36c8f9163a5c81f7eaeaf640';
+const integrated = 'f4baffb1597d41eabd07ecb47f14fc97b38fce4258be771d0bffe551f0d0dfdf';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./wiek-kostny-odczyt-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'P-WIEK-KOSTNY-ODCZYT';
@@ -58,6 +58,10 @@ const ctx=study?{boneAge:study.norma}:Number.isFinite(l.boneAgeYears)?{boneAge:{
 const stage=study&&visit?v.VildaPubertyAssessment?.gonadalContext?.(payload.user,{sex,currentAgeMonths:l.ageMonths,measuredAtISO:payload.user.measuredAtISO,scope:"growth"}):null;
 if(stage?.usableForGrowth===true)Object.assign(ctx,{tannerStage:stage.stage,tannerKind:stage.kind,tannerAtAgeMonths:stage.ageMonths});
 `],
+  // The patient's markers of a value of unknown time outlive a visit saved without them, and a merge of two records.
+  ['  const kontekst=BAK_kontekst(t)||BAK_kontekst(e),wynik=BAK_legacyNo(t,e,Ba1);\n',
+    '  const kontekst=MeasurementStudyKept(BAK_kontekst(t),BAK_kontekst(e)),wynik=BAK_legacyNo(t,e,Ba1);\n'],
+  ['(n[c]=JSON.parse(JSON.stringify(r[c])))});return{payload:n,stats:o}}', '(n[c]=JSON.parse(JSON.stringify(r[c])))});MeasurementStudyMerge(n,t,r);return{payload:n,stats:o}}'],
   // Rows accepted from the database, then the doctor's own correction and removal of a measurement.
   ['BpaKopie(e,p,[a,n]);p.forEach(function(c){', 'BpaKopie(e,p,[a,n]);MeasurementStudyAccept(e,p);p.forEach(function(c){'],
   ["  if (day === false) throw new Error('Sprawdź datę pomiaru.');\n",

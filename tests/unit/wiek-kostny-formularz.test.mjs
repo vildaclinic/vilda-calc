@@ -48,7 +48,7 @@ describe('które badanie liczy się w formularzu', () => {
     expect(sama.kosc.effective()).toMatchObject({ years: 12, source: 'legacy' });
     expect(sama.kosc.normContext()).toEqual({ baMonths: 144, atAgeMonths: null });
     expect(sama.napis()).toBe('Ostatni znany wiek kostny: 12 lat (czas oznaczenia nieznany). Dlatego nie wchodzi do prognozy wzrostu ani do normy tempa. ' +
-      'Gdy wiesz, z którego jest pomiaru, potwierdź to w Gabinecie, w „Dane i pomiary”.');
+      'Gdy wiesz, z którego jest pomiaru, wpisz go przy tym pomiarze w Gabinecie, w „Dane i pomiary”.');
   });
 
   it('dwa różne badania jednego miesiąca bez dnia: brak wartości, także tej bez daty, i jasny napis', () => {

@@ -63,8 +63,10 @@ test('dawna wartość 9 l. bez daty: „To badanie jest z tego pomiaru” nadaje
   await okno.locator('.vhome-dialog-cancel').click();
   await finishVisit(frame, id);
   const zapis = (await patientRecord(frame, id)).snapshots[0].payload;
-  expect(zapis.advanced.boneAgeContext).toMatchObject({ current: null, last: { years: 9, atAgeMonths: 126, source: 'measured' },
-    undated: [{ years: 9, atAgeMonths: 135, confirmed: [126] }] });
+  // Dawna wartość zostaje bez daty, a zapis mówi, które pomiary są jej kopiami i który wskazał lekarz.
+  const [{ copies, named, ...znacznik }] = zapis.advanced.boneAgeContext.undated;
+  expect(zapis.advanced.boneAgeContext).toMatchObject({ current: null, last: { years: 9, atAgeMonths: 135, source: 'legacy' } });
+  expect([znacznik, copies.map(w => w.atAgeMonths).sort(), named.map(w => w.atAgeMonths)]).toEqual([{ years: 9, atAgeMonths: 135 }, [120, 126, 132], [126]]);
   expect(zapis.advanced.data.bayleyPinneau.predictedAdultHeightCm).toBeGreaterThan(0);
 });
 
@@ -75,7 +77,7 @@ test('badanie sprzed 18 miesięcy: bez prognozy z wieku kostnego, z wyjaśnienie
   expect(await wynik(frame)).toEqual({ prognoza: null, badanie: [8.5, 120], przepisane: [] });
   let okno = await oknoDanych(frame);
   await okno.getByRole('tab', { name: 'Prognozy', exact: true }).click();
-  const POWOD = 'Wiek kostny 8,5 lat oznaczono 18 mies. temu. Prognoza korzysta tylko z badania nie starszego niż 12 miesięcy.';
+  const POWOD = 'Wiek kostny 8,5 roku oznaczono 18 mies. temu. Prognoza korzysta tylko z badania nie starszego niż 12 miesięcy.';
   await expect(okno.getByText(POWOD, { exact: true }).filter({ visible: true }).first()).toBeVisible();
   await okno.locator('.vhome-dialog-cancel').click();
   okno = await oknoDanych(frame);

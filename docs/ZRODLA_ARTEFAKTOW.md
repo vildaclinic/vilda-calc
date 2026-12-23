@@ -18,8 +18,8 @@ wprost w narzędziu. Zmieniają one:
 
 Sejf nie ma własnej reguły wieku kostnego. Woła `badaniaZapisu`
 z `vilda_tempo_wzrastania.js`, wykonywanego bezpośrednio. Ten sam moduł prowadzi pole
-`undated` w `boneAgeContext` (`zachowajBezDaty`, `przeniesPotwierdzenie`,
-`potwierdzBadanie`); sejf tylko je zapisuje.
+`undated` w `boneAgeContext` (`zachowajBezDaty`, `zapamietajKopie`, `poprawionyPomiar`,
+`potwierdzBadanie`, `zeWszystkimi`); sejf tylko je zapisuje i łączy.
 
 Po zmianie fragmentu albo podstawienia policz na nowo `integrated` w narzędziu, a potem uruchom:
 

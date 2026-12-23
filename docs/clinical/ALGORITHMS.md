@@ -16213,7 +16213,11 @@ w `vilda_tempo_wzrastania.js`. Otwarty formularz czyta ją przez
    odczycie wizyty, i używa go także wtedy, gdy ocenia inny pomiar.
    Pomiar takiej wartości może wskazać lekarz („To badanie jest z tego
    pomiaru”). Wskazany pomiar jest wtedy badaniem ze swoim miesiącem, a inne
-   wiersze z tą liczbą zostają kopiami bez czasu.
+   wiersze z tą liczbą zostają kopiami bez czasu. Przed pierwszą zmianą
+   któregokolwiek pomiaru aplikacja spisuje, które pomiary są kopiami. Od tej
+   chwili decyduje spis, a nie układ liczb w wierszach, więc późniejsza
+   poprawka wieku, daty albo wartości nie zamienia kopii w badanie ani badania
+   w kopię.
 5. *Badanie zapamiętane.* Wynik z pola „ostatni znany” dochodzi tylko wtedy,
    gdy żaden pomiar z tego miesiąca nie ma wartości.
 6. *Wybór.* Najnowsze badanie, nie późniejsze niż oceniany pomiar. Porównuje się
@@ -16271,10 +16275,12 @@ pierwszeństwo przed innym pomiarem z tego samego miesiąca.
   linii nie ma.
 - *Karta, „Prognoza wzrostu ostatecznego” w leczeniu GH.* Wynik zapisany przy
   wizycie z badania starszego niż 12 miesięcy albo bez czasu znika, z podanym
-  powodem. Zapis wizyty się nie zmienia. Bez wspólnego odczytu (Free) jak dotąd.
+  powodem. Tak samo znika wynik policzony z innego wieku kostnego niż ten, który
+  liczy się do tej wizyty. RWT policzone z wieku metrykalnego zostaje. Zapis
+  wizyty się nie zmienia. Bez wspólnego odczytu (Free) jak dotąd.
 - *Opis pacjenta (narracja).* W przebiegu prognozy dzisiejszy wzrost łączy się
   tylko z badaniem z tej wizyty. Starsze badanie bierze udział ze swoim
-  pomiarem.
+  pomiarem, a zdanie podaje wtedy także wiek drugiej oceny.
 - *Ściąga B.64.* Kryterium wieku kostnego podaje wiek w dniu oznaczenia. Próg
   bez zmian.
 - *Karta, kafelek „Wiek kostny (ost.)”.* Badanie z całej karty, a nie tylko
@@ -16306,16 +16312,25 @@ pierwszeństwo przed innym pomiarem z tego samego miesiąca.
 - Odczyt niczego nie zmienia. Otwarcie i obejrzenie starej wizyty nie zmienia
   jej zapisu.
 - `boneAgeContext` może mieć nowe pole `undated`: lista
-  `{ years, atAgeMonths, confirmed }`. `years` to dawna wartość bez czasu,
-  `atAgeMonths` miesiąc wizyty, przy której ją zapisano, a `confirmed` miesiące
-  pomiarów wskazanych przez lekarza. Pole powstaje dopiero, gdy nowe badanie
-  zajmuje miejsce dawnej wartości, lekarz wskazuje jej pomiar albo poprawia
-  jedną z jej kopii. Bez niego kopie w starszych wierszach stawały się po nowym
-  badaniu badaniami z datą.
-- Potwierdzenie nie zmienia wiersza. Idzie za jego poprawionym wiekiem albo datą
-  i znika z usuniętą lub zmienioną wartością. Ta liczba wpisana przy pomiarze,
-  który jej nie miał (w tabeli albo w „Edytuj”), też jest potwierdzeniem.
-  Przepisana liczba skasowana i wpisana z powrotem nim nie jest.
+  `{ years, atAgeMonths, copies, named }`. `years` to dawna wartość bez czasu,
+  `atAgeMonths` miesiąc wizyty, przy której ją zapisano. `copies` to pomiary,
+  do których starsza wersja ją przepisała, `named` to pomiary wskazane przez
+  lekarza. Pomiar jest zapisany identyfikatorem i miesiącem; bez identyfikatora
+  samym miesiącem. Wskazanie ma pierwszeństwo przed kopią. Pole powstaje dopiero,
+  gdy nowe badanie zajmuje miejsce dawnej wartości, lekarz wskazuje jej pomiar
+  albo zmienia się któryś pomiar. Bez niego kopie w starszych wierszach stawały
+  się po nowym badaniu badaniami z datą.
+- Znacznik bez spisu `copies` (historia czekała wtedy na „Sprawdź pomiary”)
+  czyta się według układu liczb, jak w kroku 4, do miesiąca `atAgeMonths`.
+- Listy tylko rosną. Dwa urządzenia i „Scal pacjentów” łączą je bez utraty
+  wskazań. Wpis pomiaru, który ma dziś inną liczbę albo został usunięty, nic nie
+  robi.
+- Potwierdzenie nie zmienia wiersza ani dawnej wartości. Idzie za poprawionym
+  wiekiem albo datą pomiaru i kończy się z usuniętą lub zmienioną liczbą; dawna
+  wartość wraca wtedy jako „ostatni znany”, bez daty. Ta liczba wpisana przy
+  pomiarze, który jej nie miał (w tabeli, w polu wizyty albo w „Edytuj”), też
+  jest potwierdzeniem. W tabeli „Dane i pomiary” przepisana liczba skasowana
+  i wpisana z powrotem nim nie jest.
 - Przy otwarciu następnej wizyty wiersz poprzedniego pomiaru dostaje tylko wynik
   o znanym czasie. Wartość bez czasu zostaje w karcie jako „ostatni znany”, bez
   daty (`boneAgeContext.last`, `source: 'legacy'`).
@@ -16419,6 +16434,8 @@ norma jest liczona bez wieku kostnego, a powód stoi pod polem (decyzja g).
     wchodzi do prognozy wzrostu ani do normy tempa. Gdy wiesz, z którego jest
     pomiaru, potwierdź to w Gabinecie, w „Dane i pomiary”.” W Free zamiast
     ostatniego zdania: „Jeśli to badanie z tej wizyty, wpisz wynik ponownie.”
+    Gdy żaden pomiar nie ma tej liczby, zamiast „potwierdź to…”: „wpisz go przy
+    tym pomiarze w Gabinecie, w „Dane i pomiary”.”
   - przy dawnej wizycie z wartością w polu: „Wynik z pola zapisano bez daty
     badania. Dlatego nie wchodzi do prognozy wzrostu ani do normy tempa. Jeśli to
     badanie z tej wizyty, potwierdź to w Gabinecie, w „Dane i pomiary”.”
@@ -16439,7 +16456,8 @@ norma jest liczona bez wieku kostnego, a powód stoi pod polem (decyzja g).
   42 mies. temu. Prognoza korzysta tylko z badania nie starszego niż
   12 miesięcy.” albo „Wiek kostny 9 lat nie ma daty badania, dlatego nie wchodzi
   do prognozy. Gdy wiesz, z którego jest pomiaru, potwierdź to w Gabinecie,
-  w „Dane i pomiary”.”
+  w „Dane i pomiary”.” (albo „wpisz go przy tym pomiarze…”, jak wyżej). W oknie
+  wizyty otwartej do podglądu: „… potwierdź to po wybraniu „Edytuj wizytę”.”
 - *„Dane i pomiary”, potwierdzenie:* „Wiek kostny 9 l. zapisano tu bez daty
   badania, dlatego nie wchodzi do prognozy ani do normy tempa.” i przycisk „To
   badanie jest z tego pomiaru” (przy polu „To badanie jest z tej wizyty”). Po
@@ -16447,7 +16465,12 @@ norma jest liczona bez wieku kostnego, a powód stoi pod polem (decyzja g).
   pomiaru.” i przycisk „Cofnij”.
 - *Karta, leczenie GH, pod prognozami:* „Bez prognoz z wieku kostnego: wiek
   kostny oznaczono więcej niż 12 miesięcy przed tą wizytą.” albo „Bez prognoz
-  z wieku kostnego: czas oznaczenia wieku kostnego jest nieznany.”
+  z wieku kostnego: czas oznaczenia wieku kostnego jest nieznany.” Gdy zapisany
+  wynik policzono z innego wieku kostnego: „… zapisany wynik policzono z wieku
+  kostnego 9,0 l., a do tej wizyty liczy się 10,0 l. Prognoza policzy się ponownie
+  po otwarciu wizyty.”, „… są różne wieki kostne z jednego miesiąca albo
+  pomiaru.” albo „… karta nie ma badania oznaczonego najpóźniej w dniu tej
+  wizyty.”
 - *„Dane i pomiary”, ostrzeżenie:*
   - przy wierszu: „Dwa różne wieki kostne tego pomiaru: tutaj 9,0 l., w punkcie
     leczenia GH 9,5 l. Obliczenia korzystają z 9,0 l. Sprawdź wynik badania
@@ -16514,6 +16537,11 @@ wieku kostnego: woła `badaniaZapisu`. Blok natywny bez zmian.
 - karty, w których nowe badanie zajęło miejsce dawnej wartości przed tą wersją:
   nie mają pola `undated`, więc kopii w starszych wierszach nie da się odróżnić
   od badań;
+- starsza wersja aplikacji na drugim urządzeniu: przy zapisie pomija pole
+  `undated`, więc wskazany pomiar trzeba potwierdzić ponownie;
+- sama data wiersza poprawiona na innym urządzeniu: przy zapisie wizyty otwartej
+  wcześniej aplikacja o nią nie pyta i zostaje dzień z formularza, z wiekiem
+  kostnym włącznie. Tak było też przed zmianą;
 - „ostatni znany” wynik po poprawieniu albo usunięciu samego punktu GH: idzie
   tylko za wierszem historii;
 - dwa punkty GH z jednym identyfikatorem w różnych miesiącach (uszkodzony albo
@@ -16544,6 +16572,8 @@ wieku kostnego: woła `badaniaZapisu`. Blok natywny bez zmian.
   `wiek-kostny-odczyt-przyjete.test.mjs`
   i `wiek-kostny-odczyt-vault-boundary.test.mjs`: Historia, korekta, usunięcie,
   „Przyjmij dane z bazy” i warstwa sejfu;
+- `tests/unit/wiek-kostny-spis-kopii.test.mjs`: kopie i wskazany pomiar po
+  zapisie z drugiego urządzenia i po „Scal pacjentów”;
 - `tests/unit/wiek-kostny-zapis-wizyty.test.mjs`: co trafia do wiersza
   poprzedniej wizyty;
 - `tests/unit/native-save-owned-carry.test.mjs`: po „Przyjmij dane z bazy”
@@ -16583,9 +16613,11 @@ Czekają na akceptację, wdrożone jako rekomendacja:
 - l) Granica obejmuje wszystkie metody z wieku kostnego, profil KOWD i badanie
   użyte przy menarche. Nie obejmuje pola „Wiek kostny przy menarche”,
   wcześniejszego badania do przyrostu w TW Mark II ani profilu pokwitania.
-- m) Karta leczenia GH ukrywa prognozy zapisane z takiego badania.
+- m) Karta leczenia GH ukrywa prognozy zapisane z takiego badania, a także
+  policzone z innego wieku kostnego niż ten, który się teraz liczy.
 - n) Ta sama granica w kalkulatorze Free.
-- o) Teksty i działanie potwierdzenia, jak wyżej.
+- o) Teksty i działanie potwierdzenia, jak wyżej. Dawna wartość wpisana przy
+  złym pomiarze i skasowana wraca jako „ostatni znany”, bez daty.
 
 **Pytanie otwarte.** Bayley–Pinneau (`Bn` w `vilda_advanced_growth.js`) i karta
 prognozy (`vilda_growth_card_c.js`) wybierają grupę — przyspieszona, średnia
