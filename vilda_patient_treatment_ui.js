@@ -38,6 +38,17 @@
   // podświetlony: Start, Terminarz, Notatki) albo { patientId, until, measurement } („Dodaj punkt wsteczny” z pomiarem
   // wiersza Startu). Bierze go Karta w Gabinecie tego pacjenta i przekazuje blokowi punktów (VildaGhPunktyKarta).
   var ghJump = null, GH_JUMP_MS = 20000;
+  // P-OTYLOSC-DO-KARTY, etap 2 (DO7; makieta przyjęta w całości 2026-12-23): „Leczenie otyłości” ma własną pozycję w oknie wyboru
+  // i na liście leczeń oraz własną sekcję z jednym nagłówkiem. Moduł z polem `slot` to sekcja, w której stoi żywa karta
+  // gospodarza (view.legacy) obok .vpt-content — render czyści .vpt-content, a karta z wykresem i zakładkami ma przetrwać.
+  // slot(view) → stan pozycji albo null; sekcja niczego nie liczy ani nie zapisuje. Starszy vilda_cykle_leczenia.js (bez
+  // leczenie()) — moduł niedostępny i dawny układ: karta otyłości pod treścią, zawsze widoczna.
+  var OBESITY_MODULE = 'otylosc', OBESITY_NAME = 'Leczenie otyłości';
+  // Pusta sekcja otwarta z okna wyboru — per pacjent, jak ghOpened: { patientId → id modułu }.
+  var slotOpened = new Map();
+  // „Wpisy leczenia otyłości (N) — Leczenie →” z Notatek: { card, until } — Karta, w której kliknięto; otyłość ma być wybrana,
+  // zanim vilda_auth_ui.js przewinie do „Wpisów” i ustawi na nich fokus.
+  var obesityJump = null;
   var therapyModules = [
     { id: GH_MODULE, name: GH_NAME, icon: 'syringe',
       available: function (view) { return !!view.gh; },
@@ -47,6 +58,15 @@
         return gh ? (gh.active ? 'Aktywne' : 'Zakończone') + ' · pokaż przebieg leczenia' : 'Program lekowy · Włączenie leczenia w rozpoczętej wizycie';
       },
       open: function (view) { openGhSection(view); } },
+    { id: OBESITY_MODULE, name: OBESITY_NAME, icon: 'scale', slot: obesityState,
+      available: function (view) { return !!obesityApi() && typeof view.options.cardPresentation === 'string'; },
+      present: function (view) { return !!obesityState(view); },
+      describe: function (view) {
+        var state = obesityState(view);
+        if (!state) return 'Lek i kontrole masy · Włączenie na razie w DocPro';
+        return (state.course ? (state.closed ? 'Zakończone' : 'Aktywne') + (state.notes ? ' wg notatek' : '') + ' · ' : '') + 'pokaż przebieg leczenia';
+      },
+      open: function (view) { openSlot(view, OBESITY_MODULE); } },
     { id: 'other', name: 'Inne leczenie', icon: 'file',
       available: function () { return true; },
       present: function () { return false; },
@@ -366,6 +386,7 @@
       .filter(Boolean).join(' · ');
   }
   var icons = {
+    scale: ['M12 3v2', 'M5 7h14l2 12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2L5 7', 'M8.5 12a4.5 4.5 0 0 1 7 0', 'm12 14 1.6-2.6'],
     syringe: ['m18 2 4 4', 'm17 7 3-3', 'M19 9 8.7 19.3c-1 1-2.5 1-3.4 0l-.6-.6c-1-1-1-2.5 0-3.4L15 5', 'm9 11 4 4', 'm5 19-3 3', 'm14 4 6 6'],
     file: ['M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z', 'M14 2v4a2 2 0 0 0 2 2h4', 'M16 13H8', 'M16 17H8'],
     chevron: ['m9 18 6-6-6-6'], more: ['M5 12h.01', 'M12 12h.01', 'M19 12h.01'], close: ['M18 6 6 18', 'm6 6 12 12'], external: ['M7 7h10v10', 'M7 17 17 7']
@@ -664,10 +685,15 @@
     } catch (_) { closeChooser(state, false); episodeEditor(owner, null, opener); }
   }
   function ghSection(view) { return view.root ? view.root.querySelector('[data-treatment-module="' + GH_MODULE + '"]') : null; }
-  function revealGh(view) {
-    var section = ghSection(view);
+  function revealGh(view) { revealSection(ghSection(view)); }
+  // Karta w oknie przewija się wewnątrz okna, a podmieniony scrollIntoView (custom-fixes.js) przewijałby stronę pod nim
+  // (telefon: nic) — „Przebieg” zostawiał sekcję poza ekranem. W Gabinecie przewija przeglądarka, jak dotąd.
+  function revealSection(section) {
     if (!section) return;
     section.focus({ preventScroll: true });
+    var dialog = section.closest('[role="dialog"]'), box = dialog && section.parentElement;
+    while (box && !(box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(w.getComputedStyle(box).overflowY))) box = box === dialog ? null : box.parentElement;
+    if (box) { box.scrollTo({ top: box.scrollTop + section.getBoundingClientRect().top - box.getBoundingClientRect().top - 16, behavior: 'instant' }); return; }
     try { section.scrollIntoView({ block: 'start', behavior: 'instant' }); } catch (_) { section.scrollIntoView(true); }
   }
   function openGhSection(view) {
@@ -678,17 +704,33 @@
   }
   // Przełącznik leczeń (Wariant A, plansza stanów, panel 2): zastępuje kafle z „Przebiegiem”, gdy leczeń jest co najmniej
   // dwa. Aktywne mają własne pozycje; zakończone — jedną „Zakończone (n)”, a przy n > 1 drugi rząd z ich nazwami.
-  function itemId(entry) { return entry.gh || entry.ghPending ? GH_SELECTED : entry.episode.id; }
+  function itemId(entry) { return entry.slot ? entry.slot.key : entry.gh || entry.ghPending ? GH_SELECTED : entry.episode.id; }
   function shortTitle(entry) {
+    if (entry.slot) return entry.slot.state && entry.slot.state.short || 'Otyłość';
     if (!entry.gh && !entry.ghPending) return entry.title;
     var match = /\(([^)]+)\)\s*$/.exec(entry.title); return match ? match[1] : entry.title;
   }
-  function switchTab(view, entry, label, state, selected, panelId) {
+  // Kolejność (pytanie 3 makiety, 2026-12-23): trwające przed zakończonymi, a wśród nich GH, leczenie otyłości, wpisy ręczne.
+  // Sekcja bez wpisów leczenia (otwarta z okna wyboru albo same usunięte wpisy) jest ostatnia: Karta otwiera się na leczeniu.
+  function itemRank(entry) {
+    if (entry.ghPending || entry.slot && !(entry.slot.state && entry.slot.state.course)) return 3;
+    return entry.gh ? 0 : entry.slot ? 1 : 2;
+  }
+  function warned(entry) { return !!(entry.slot && entry.slot.state && entry.slot.state.warn); }
+  function switchTab(view, entry, label, state, selected, panelId, warn) {
     var tab = button(view, '', 'select-therapy', itemId(entry), function () { view.selected = itemId(entry); render(view); });
     tab.className = 'vpt-switch'; tab.setAttribute('role', 'tab'); tab.setAttribute('aria-selected', selected ? 'true' : 'false');
     tab.setAttribute('aria-controls', panelId); tab.tabIndex = selected ? 0 : -1;
     var dot = node('span', 'vpt-switch-dot'); dot.setAttribute('aria-hidden', 'true'); if (state === 'closed') dot.dataset.closed = '';
-    tab.append(dot, node('span', 'vpt-switch-name', label)); if (state === 'active') tab.appendChild(node('span', 'vpt-switch-state', '· aktywne'));
+    tab.append(dot, node('span', 'vpt-switch-name', label));
+    var slot = entry.slot, note = !slot ? (state === 'active' ? 'aktywne' : '') : !slot.state ? '' : slot.state.notes ? 'wg notatek'
+      : !slot.state.course ? slot.state.tag : state === 'active' ? 'aktywne' : '';
+    if (warn) {
+      // Pytanie 5 makiety: ostrzeżenie karty (wpis z dwiema wersjami) widać także wtedy, gdy wybrane jest inne leczenie.
+      dot.className = 'vpt-switch-alert'; dot.textContent = '!'; tab.dataset.warn = ''; tab.title = 'Wpis leczenia ma dwie wersje. Wybierz prawidłową.';
+      tab.appendChild(node('span', 'vpt-switch-warn', '· sprawdź'));
+    } else if (note) tab.appendChild(node('span', 'vpt-switch-state', '· ' + note));
+    if (!warn && slot && !(slot.state && slot.state.course)) dot.dataset.closed = '';
     return tab;
   }
   function tabKeys(list) {
@@ -707,16 +749,16 @@
     var group = active.length > 0 && closed.length > 0, list = node('div', 'vpt-switcher-tabs'); list.setAttribute('role', 'tablist'); list.setAttribute('aria-labelledby', labelId);
     var selectedClosed = closed.some(function (entry) { return itemId(entry) === view.selected; });
     (group ? active : items).forEach(function (entry) {
-      list.appendChild(switchTab(view, entry, shortTitle(entry), entry.closed ? 'closed' : 'active', itemId(entry) === view.selected, panelId));
+      list.appendChild(switchTab(view, entry, shortTitle(entry), entry.closed ? 'closed' : 'active', itemId(entry) === view.selected, panelId, warned(entry)));
     });
     if (group) {
-      var first = closed[0], all = switchTab(view, first, 'Zakończone (' + closed.length + ')', 'closed', selectedClosed, panelId);
+      var first = closed[0], all = switchTab(view, first, 'Zakończone (' + closed.length + ')', 'closed', selectedClosed, panelId, closed.some(warned));
       all.dataset.treatmentId = 'closed-group'; list.appendChild(all);
     }
     tabKeys(list); wrap.appendChild(list);
     if (group && selectedClosed && closed.length > 1) {
       var sub = node('div', 'vpt-switcher-tabs vpt-switcher-sub'); sub.setAttribute('role', 'tablist'); sub.setAttribute('aria-label', 'Leczenia zakończone');
-      closed.forEach(function (entry) { sub.appendChild(switchTab(view, entry, shortTitle(entry), 'closed', itemId(entry) === view.selected, panelId)); });
+      closed.forEach(function (entry) { sub.appendChild(switchTab(view, entry, shortTitle(entry), 'closed', itemId(entry) === view.selected, panelId, warned(entry))); });
       tabKeys(sub); wrap.appendChild(sub);
     }
     return wrap;
@@ -733,6 +775,180 @@
     var box = node('div', 'vpt-no-therapy'); box.appendChild(node('p', '', 'Nie zapisano jeszcze leczenia.'));
     box.appendChild(addTherapyButton(view, button(view, 'Dodaj leczenie', 'new-therapy', null, function (control) { addTherapy(view, control); }, true)));
     return box;
+  }
+  // --- P-OTYLOSC-DO-KARTY, etap 2: sekcja modułu z żywą kartą gospodarza ---
+  function obesityApi() {
+    var api = w.VildaDziennikOtylosciUI;
+    return api && typeof api.leczenie === 'function' && typeof api.wlaczenieWDocPro === 'function' ? api : null;
+  }
+  function obesityPanel(view) {
+    for (var i = 0; i < view.legacyNodes.length; i += 1) {
+      var panel = view.legacyNodes[i].querySelector('.vilda-ob-dz');
+      if (panel && panel.firstChild) return panel;
+    }
+    return null;
+  }
+  function entriesLabel(count) {
+    var tens = count % 100, units = count % 10;
+    return count + '\u00a0' + (count === 1 ? 'wpis' : units >= 2 && units <= 4 && (tens < 12 || tens > 14) ? 'wpisy' : 'wpisów');
+  }
+  // Stan pozycji = stan, z którego karta pod nią się narysowała (VildaDziennikOtylosciUI.leczenie). Karta „wg notatek” powstaje
+  // w vilda_auth_ui.js bez wpisów i bez danych do odczytu — jej lek i stan są w jej nagłówku. course — jest leczenie (z wpisów
+  // albo wg notatek); own — nagłówek sekcji zastępuje nagłówek karty; bez tego karta zostaje ze swoim.
+  function obesityState(view) {
+    var api = obesityApi(), panel = api ? obesityPanel(view) : null;
+    if (!panel) return null;
+    var entries = panel.querySelector('.vdo'), data = entries ? api.leczenie(entries) : null;
+    var badge = panel.querySelector('.vilda-gh-summary-badge');
+    if (data && data.stan) {
+      var closed = data.stan === 'zakonczony', from = data.wlaczenieISO ? dateLabel(data.wlaczenieISO) : '', to = closed && data.zakonczenieISO ? dateLabel(data.zakonczenieISO) : '';
+      var many = data.zCykli > 1;
+      return { course: true, own: true, closed: closed, notes: false, warn: data.konflikty > 0, drug: data.lek, short: data.lek, from: from, started: data.wlaczenie,
+        last: data.ostatniISO ? dateLabel(data.ostatniISO) : '',
+        meta: [data.lek, many ? 'cykl\u00a0' + data.cykl + '\u00a0z\u00a0' + data.zCykli : '', from && to ? from + ' –\u00a0' + to : from ? 'od\u00a0' + from : to ? 'do\u00a0' + to : '',
+          many ? '' : entriesLabel(data.wpisy)].filter(Boolean).join(' · ') };
+    }
+    var notes = badge && /^Leczenie otyłości(?: — (.+?))? \(wg notatek\)$/.exec(badge.textContent.trim());
+    if (notes) {
+      var chip = panel.querySelector('.vilda-gh-summary-chip');
+      return { course: true, own: true, closed: !!chip && /^przerwane/.test(chip.textContent.trim()), notes: true, warn: false, drug: notes[1] || '', short: notes[1] || '',
+        from: '', last: '', meta: [notes[1] || '', 'dane tylko z notatek o lekach'].filter(Boolean).join(' · ') };
+    }
+    if (data) return { course: false, own: true, closed: false, notes: false, warn: false, drug: '', short: '', from: '', last: '', tag: 'usunięte wpisy', meta: 'Nie ma teraz żadnego wpisu leczenia.' };
+    return { course: false, own: false, closed: false, notes: false, warn: false, drug: '', short: '', from: '', last: '', tag: '', meta: '' };
+  }
+  function slotStates(view) {
+    return therapyModules.filter(function (entry) { return entry.slot && entry.available(view); }).map(function (entry) {
+      var state = entry.slot(view);
+      if (state && slotOpened.get(view.patientId) === entry.id) { slotOpened.delete(view.patientId); view.slotCheck = null; }
+      return { entry: entry, key: 'module:' + entry.id, state: state };
+    }).filter(function (slot) { return slot.state || slotOpened.get(view.patientId) === slot.entry.id; });
+  }
+  function slotsMark(slots) {
+    return slots.map(function (slot) {
+      var state = slot.state;
+      return slot.key + (state ? [state.course, state.own, state.closed, state.notes, state.warn, state.drug, state.last, state.meta].join('|') : '');
+    }).join('\n');
+  }
+  function slotSection(view, id) { return view.root ? view.root.querySelector(':scope > [data-treatment-module="' + id + '"]') : null; }
+  function openSlot(view, id) {
+    if (!current(view)) return;
+    if (!slotStates(view).some(function (slot) { return slot.entry.id === id && slot.state; })) { slotOpened.set(view.patientId, id); view.slotCheck = null; }
+    if (view.options.compact) view.selected = 'module:' + id;
+    render(view);
+    revealSection(slotSection(view, id));
+  }
+  function cancelSlot(view) {
+    slotOpened.delete(view.patientId); view.slotCheck = null; view.selected = null; render(view);
+    focusHint(view, { action: 'new-therapy' }) || focusHint(view, { action: 'treatment-menu' });
+  }
+  // Karta otyłości nie powstaje także wtedy, gdy wpisów nie dało się odczytać. Pusta sekcja sprawdza to raz, zanim napisze, że
+  // wpisów nie ma. Wynik: 'reading' | 'empty' | 'error' (odczyt się nie udał albo są wpisy, których Karta nie pokazuje).
+  function checkSlot(view) {
+    var check = view.slotCheck = view.slotCheck || { state: 'reading' }, api = w.VildaDziennikOtylosci, id = view.patientId;
+    var read = check.read = {};
+    Promise.resolve().then(function () { return api.wczytaj(id, [], { vault: view.vault }); }).then(function (stan) {
+      return stan.wpisy.length || stan.nieczytelne.length ? 'error' : 'empty';
+    }).catch(function () { return 'error'; }).then(function (state) {
+      if (view.slotCheck !== check || check.read !== read || check.state === state) return;
+      check.state = state;
+      if (current(view) && view.phase === 'ready' && slotOpened.has(id)) render(view);
+    });
+  }
+  // „Tylko odczyt” tego pacjenta: monitor DocPro ma wtedy zablokowane pola, więc przejście byłoby ślepym zaułkiem.
+  function visitClosed(view) {
+    try {
+      var encounter = w.VildaHomeEncounter;
+      if (selectedPatient() !== view.patientId || !encounter || typeof encounter.state !== 'function') return false;
+      var mode = encounter.state(view.patientId).mode;
+      return mode !== 'new' && mode !== 'edit';
+    } catch (_) { return false; }
+  }
+  function renderSlotEmpty(view) {
+    if (!view.slotCheck) checkSlot(view);
+    var state = view.slotCheck.state, box = node('div', 'vpt-slot-empty'), actions = node('div', 'vpt-slot-actions');
+    var cancel = button(view, 'Anuluj', 'slot-cancel', null, function () { cancelSlot(view); });
+    if (state === 'reading') { actions.appendChild(cancel); box.appendChild(actions); return box; }
+    if (state === 'error') {
+      box.appendChild(node('p', '', 'Ten pacjent może mieć wpisy, których teraz nie widać. Nie dodawaj Włączenia, dopóki się nie wczytają.'));
+      actions.append(button(view, 'Spróbuj ponownie', 'slot-retry', null, function () {
+        view.slotCheck = null; render(view); slotSection(view, OBESITY_MODULE)?.focus({ preventScroll: true });
+        if (typeof view.options.onChange === 'function') view.options.onChange(summary(view));
+      }, true), cancel);
+      box.appendChild(actions); return box;
+    }
+    box.appendChild(node('p', '', 'Pierwszym wpisem jest Włączenie. Dodaje się je na razie w DocPro, w rozpoczętej wizycie. Kolejne wpisy dodasz już tutaj przyciskiem „+\u00a0Kontynuacja”.'));
+    var closed = visitClosed(view), message = node('p', 'vpt-meta vpt-slot-why', closed ? 'Rozpocznij wizytę, aby dodać Włączenie.' : '');
+    message.id = 'vptSlotWhy-' + view.serial; message.hidden = !closed; message.setAttribute('role', 'status');
+    var go = button(view, 'Włączenie w DocPro →', 'slot-docpro', null, function () {
+      obesityApi()?.wlaczenieWDocPro({ patientId: view.patientId, isCurrent: function () { return current(view) && view.phase === 'ready'; },
+        navigationError: function (text) { if (message.isConnected) { message.textContent = text; message.hidden = false; } } });
+    }, true);
+    go.disabled = closed; if (closed) go.setAttribute('aria-describedby', message.id);
+    actions.append(go, cancel); box.append(actions, message); return box;
+  }
+  function slotHeading(slot) {
+    var state = slot.state, head;
+    if (state && state.course) {
+      head = titledHeading(slot.entry.name, state.meta, null, state.closed ? 'closed' : 'active');
+      if (state.notes) head.querySelector('.vpt-badge').textContent += ' (wg notatek)';
+      return head;
+    }
+    return heading(slot.entry.name, state ? state.meta : '');
+  }
+  // Sekcja jest dzieckiem korzenia zaraz po .vpt-content i przechodzi przez każde rysowanie jako ten sam element (fokus,
+  // wykres i wybrana zakładka karty zostają); wymienia się tylko jej nagłówek i treść bez wpisów. shown(slot) — czy ją widać.
+  function placeSlots(view, slots, shown, count, panelId) {
+    view.slotsMark = slotsMark(slots);
+    therapyModules.forEach(function (entry) {
+      if (!entry.slot) return;
+      var slot = slots.find(function (candidate) { return candidate.entry === entry; }), section = slotSection(view, entry.id);
+      if (!slot) {
+        if (!section) return;
+        if (view.legacy && section.contains(view.legacy)) { view.legacy.setAttribute('aria-label', 'Monitorowanie leczenia'); moveNode(view.root, view.legacy, section.nextSibling); }
+        section.remove(); wipe(section); return;
+      }
+      var headingId = 'vptSlotHeading-' + entry.id + '-' + view.serial, old = section && section.querySelector(':scope > .vpt-heading');
+      if (!section) {
+        section = node('section', 'vpt-section vpt-slot'); section.dataset.treatmentModule = entry.id; section.tabIndex = -1;
+        section.setAttribute('aria-labelledby', headingId); view.root.insertBefore(section, view.content.nextSibling);
+      }
+      var empty = section.querySelector(':scope > .vpt-slot-empty'), body = null;
+      if (empty) { empty.remove(); wipe(empty); }
+      if (slot.state) {
+        if (view.legacy.parentNode !== section) moveNode(section, view.legacy, null);
+        view.legacy.removeAttribute('aria-label');
+      } else section.appendChild(body = renderSlotEmpty(view));
+      var head = slotHeading(slot), checked = view.slotCheck && view.slotCheck.state;
+      if (body) head.firstChild.appendChild(node('p', 'vpt-meta', checked === 'error' ? 'Nie udało się odczytać wpisów leczenia.'
+        : checked === 'empty' ? 'Nie zapisano jeszcze wpisów leczenia.' : 'Wczytywanie wpisów leczenia…'));
+      head.querySelector('h4').id = headingId;
+      if (old) old.replaceWith(head); else section.prepend(head);
+      section.toggleAttribute('data-own-heading', !!(slot.state && slot.state.own));
+      if (!view.options.compact) return;
+      section.hidden = !shown(slot);
+      if (section.hidden || !panelId) { section.removeAttribute('id'); section.removeAttribute('role'); return; }
+      section.id = panelId;
+      if (count > 1) section.setAttribute('role', 'tabpanel'); else section.removeAttribute('role');
+    });
+  }
+  function renderSlotTile(view, slot) {
+    var state = slot.state, card = node('article', 'vpt-section vpt-episode-card'); card.dataset.treatmentTherapyModule = slot.entry.id;
+    var head = heading(slot.entry.name, state.drug); if (state.course) head.appendChild(treatmentStatus(state.closed ? 'closed' : 'active')); card.appendChild(head);
+    card.appendChild(node('p', 'vpt-meta', state.notes ? 'Dane tylko z notatek o lekach' : state.course ? 'Wpisy leczenia zapisane w Karcie' : state.meta));
+    if (state.course && !state.notes) {
+      var dates = node('div', 'vpt-episode-dates'), start = node('div'), latest = node('div');
+      start.append(node('span', 'vpt-meta', 'Włączenie'), node('strong', '', state.from || (state.started ? 'Brak daty' : 'Brak wpisu')));
+      latest.append(node('span', 'vpt-meta', 'Ostatni wpis'), node('strong', '', state.last || 'Brak daty'));
+      dates.append(start, latest); card.appendChild(dates);
+    }
+    var actions = node('div', 'vpt-actions'); actions.appendChild(button(view, 'Przebieg', 'show-module', slot.entry.id, function () { openSlot(view, slot.entry.id); }));
+    card.appendChild(actions); return card;
+  }
+  function takeObesityJump(view) {
+    if (!obesityJump || Date.now() > obesityJump.until) { obesityJump = null; return false; }
+    if (!view.options.compact || view.host.closest('.vilda-auth-patient-card') !== obesityJump.card || !obesityApi() || !obesityState(view)) return false;
+    obesityJump = null; view.selected = 'module:' + OBESITY_MODULE; return true;
   }
   function renderGhEpisode(view, gh) {
     var compact = view.options.compact, selected = view.selected === GH_SELECTED;
@@ -1232,7 +1448,16 @@
     view.renderAbort.abort(); view.renderAbort = new w.AbortController();
     if (section) Array.from(view.content.childNodes).forEach(function (child) { if (child !== section) { child.remove(); if (child.nodeType === 1) wipe(child); } });
     else wipe(view.content);
+    var slots = slotStates(view);
+    takeObesityJump(view);
     if (view.phase !== 'ready') {
+      // Karta otyłości nie zależy od dokumentacji leczenia, więc po błędzie odczytu zostaje widoczna przy każdym wyborze (nie ma
+      // wtedy przełącznika). W trakcie wczytywania ustępuje tylko leczeniu, które za chwilę będzie wybrane.
+      var loadingGh = view.phase === 'loading' ? ghState(view) : null;
+      placeSlots(view, slots.filter(function (slot) { return slot.state; }), function (slot) {
+        if (view.phase === 'error') return true;
+        return view.selected ? view.selected === slot.key : !loadingGh || !loadingGh.active && slot.state.course && !slot.state.closed;
+      }, 0, null);
       view.content.appendChild(blank(view.phase === 'error' ? 'Nie udało się odczytać dokumentacji leczenia.' : 'Wczytywanie dokumentacji leczenia…'));
       if (view.phase === 'error') {
         var retry = node('button', 'vpt-button', 'Spróbuj ponownie'); retry.type = 'button';
@@ -1265,9 +1490,13 @@
     var items = episodes.map(function (entry) { return { episode: entry, closed: entry.context.status === 'closed', title: entry.context.title }; });
     if (gh) items.push({ gh: gh, closed: !gh.active, title: gh.name });
     else if (compactView && opened) items.push({ ghPending: true, closed: false, title: GH_NAME });
-    items.sort(function (a, b) { return a.closed - b.closed || a.title.localeCompare(b.title, 'pl'); });
+    slots.forEach(function (slot) {
+      if (slot.state || compactView) items.push({ slot: slot, closed: !!(slot.state && slot.state.closed), title: slot.entry.name });
+    });
+    items.sort(function (a, b) { return a.closed - b.closed || itemRank(a) - itemRank(b) || a.title.localeCompare(b.title, 'pl'); });
     if (view.focusId && episodes.some(function (entry) { return entry.id === view.focusId; })) view.selected = view.focusId;
-    if (view.selected === GH_SELECTED ? !(gh || compactView && opened) : view.selected && !episodes.some(function (entry) { return entry.id === view.selected; })) view.selected = null;
+    if (view.selected === GH_SELECTED ? !(gh || compactView && opened) : view.selected && !episodes.some(function (entry) { return entry.id === view.selected; })
+      && !(compactView && slots.some(function (slot) { return slot.key === view.selected; }))) view.selected = null;
     if (view.options.compact) {
       if (!view.selected) view.selected = items[0] ? itemId(items[0]) : null;
       view.options.onSelection?.(view.selected);
@@ -1282,10 +1511,10 @@
       else if (noTherapy) out.push(renderNoTherapy(view));
     } else if (items.length) {
       var grid = node('div', 'vpt-episode-grid');
-      items.forEach(function (entry) { grid.appendChild(entry.gh ? renderGhEpisode(view, entry.gh) : renderEpisode(view, entry.episode)); });
+      items.forEach(function (entry) { grid.appendChild(entry.slot ? renderSlotTile(view, entry.slot) : entry.gh ? renderGhEpisode(view, entry.gh) : renderEpisode(view, entry.episode)); });
       out.push(grid);
       var chosen = episodes.find(function (entry) { return entry.id === view.selected; }); if (chosen) out.push(renderDetail(view, chosen));
-    } else if (!view.legacyNodes.length && !opened) out.push(blank('Nie zapisano jeszcze leczenia.'));
+    } else if (!view.legacyNodes.length && !opened && !slots.length) out.push(blank('Nie zapisano jeszcze leczenia.'));
     var ghCard = null;
     if (section) {
       out.forEach(function (child) { if (child) view.content.insertBefore(child, section); });
@@ -1302,6 +1531,7 @@
       if (ghCard.hidden) { ghCard.removeAttribute('id'); ghCard.removeAttribute('role'); }
       else { ghCard.id = panelId; if (items.length > 1) ghCard.setAttribute('role', 'tabpanel'); else ghCard.removeAttribute('role'); }
     }
+    placeSlots(view, slots, function (slot) { return view.selected === slot.key; }, items.length, panelId);
     if (switcher) revealSelectedTab(switcher);
     adoptGh(view);
     // Focus that stayed on its element (a kept GH block) stays there; otherwise the hint or the record focus applies.
@@ -1343,6 +1573,8 @@
       if (!view.scope) view.scope = w.VildaPatientTreatmentStore.createScope({ vault: view.vault, patientId: view.patientId, isCurrent: function () { return current(view); } });
       var next = await view.scope.read();
       if (!current(view) || read !== view.readGeneration) return false;
+      // Notatka zapisana albo zsynchronizowana przy otwartej pustej sekcji mogła być wpisem leczenia.
+      if (soft && view.slotCheck && slotOpened.has(view.patientId)) checkSlot(view);
       if (soft && view.data && !view.pendingRender && !view.restoreHint && !view.focusId && sameTreatmentData(view.data, next)) return true;
       view.data = next; view.phase = 'ready'; view.root.removeAttribute('aria-busy'); render(view); emitSummary(view); return true;
     } catch (_) {
@@ -1689,6 +1921,7 @@
     if (view.gh && view.gh.panel && !view.root.contains(view.gh.panel)) wipe(view.gh.panel);
     clearFocusHint(view); view.renderAbort.abort(); view.ownerAbort.abort(); if (view.scope) view.scope.dispose();
     wipe(view.root); view.root.remove(); view.data = null; view.legacyNodes = []; view.options = {}; view.scope = null;
+    view.slotsMark = null; view.slotCheck = null;
     view.root = null; view.host = null; view.content = null; view.status = null; view.add = null; view.gh = null; view.legacy = null;
     view.patientId = ''; view.userId = ''; view.token = null; view.vault = null;
     instances.delete(view);
@@ -1699,8 +1932,14 @@
       if (view.parked) return;
       if (view.wasConnected && !view.root.isConnected) destroy(view);
       else if (!actorCurrent(view)) { if (!renewal(view)) destroy(view); }
-      else if (view.root.isConnected) { view.wasConnected = true; adoptGh(view); if (view.pendingRefresh && !view.refreshQueued) requestRefresh(view); }
+      else if (view.root.isConnected) { view.wasConnected = true; adoptGh(view); redrawSlots(view); if (view.pendingRefresh && !view.refreshQueued) requestRefresh(view); }
     });
+  }
+  // Karta otyłości rysuje się sama po zapisie wpisu (vilda_auth_ui.js): lista leczeń i nagłówek sekcji idą za nią, gdy zmienił się
+  // skrót leczenia. Otwarty formularz leczenia odkłada to do pierwszej zmiany dokumentu po jego zamknięciu.
+  function redrawSlots(view) {
+    if (view.slotsMark == null || view.phase !== 'ready' || ghEditing(view) || activeEditor && activeEditor.owner === view || !current(view)) return;
+    if (slotsMark(slotStates(view)) !== view.slotsMark) render(view);
   }
   function observeVault(vault) {
     if (watchedVaults.has(vault)) return; watchedVaults.add(vault);
@@ -1791,7 +2030,7 @@
       disposed: false, phase: 'loading', data: null, readGeneration: 0, pendingRefresh: true, refreshQueued: false, selected: options.selectedEpisodeId || null, restoreHint: null, cancelFocus: null, restoringFocus: false,
       focusId: typeof options.focusNoteId === 'string' ? options.focusNoteId : null,
       legacyNodes: Array.isArray(options.legacyPanels) ? options.legacyPanels.filter(function (entry) { return entry && entry.nodeType === 1; }) : [], renderAbort: new w.AbortController(), ownerAbort: new w.AbortController(), wasConnected: false, scope: null,
-      serial: ++chooserSerial, legacy: null, gh: ghOption(options.ghTherapy), pendingRender: false, parked: false };
+      serial: ++chooserSerial, legacy: null, slotsMark: null, slotCheck: null, gh: ghOption(options.ghTherapy), pendingRender: false, parked: false };
     if (options.compact) options.titleNode?.remove();
     else {
       var toolbar = node('div', 'vpt-toolbar'), toolbarCopy = node('div', 'vpt-toolbar-copy');
@@ -1868,12 +2107,21 @@
     var detail = event && event.detail;
     if (event.type === 'vilda:patient-loaded' && detail && detail.source === 'save') return;
     var keep = event.type === 'vilda:patient-loaded' && detail && detail.patientId ? String(detail.patientId) : null;
-    Array.from(ghOpened.keys()).forEach(function (id) { if (id !== keep) ghOpened.delete(id); });
+    [ghOpened, slotOpened].forEach(function (map) { Array.from(map.keys()).forEach(function (id) { if (id !== keep) map.delete(id); }); });
     if (ghJump && ghJump.patientId !== keep) ghJump = null;
   }
   d.addEventListener('vilda:patient-loaded', forgetGhOpened);
   d.addEventListener('vilda:user-state-cleared', forgetGhOpened);
   w.addEventListener('vilda:user-state-cleared', forgetGhOpened);
+  // Skok z Notatek: przed obsługą kliknięcia w vilda_auth_ui.js (otwiera „Leczenie”, a po chwili „Wpisy” karty). Karta jeszcze
+  // niezamontowana albo w trakcie wczytywania weźmie skok przy pierwszym rysowaniu (takeObesityJump).
+  d.addEventListener('click', function (event) {
+    var link = event.target && typeof event.target.closest === 'function' ? event.target.closest('.vilda-ob-dz-notes-link button') : null;
+    var card = link && link.closest('.vilda-auth-patient-card');
+    if (!card) return;
+    obesityJump = { card: card, until: Date.now() + 5000 };
+    Array.from(instances).forEach(function (view) { if (obesityJump && !view.parked && view.root.isConnected && card.contains(view.root) && !ghEditing(view)) render(view); });
+  }, true);
   // 5a (E5 9): skok do punktu leczenia — Karta pacjenta w Gabinecie pokaże „Punkty leczenia” z podświetlonym wierszem punktu.
   // Wołający otwiera potem Kartę na sekcji „Leczenie” (VildaHomeGabinet.openOverview('treatment') albo otwarcie pacjenta).
   function showGhPoint(patientId, pointId) {

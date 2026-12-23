@@ -88,10 +88,12 @@ test('wybór z klawiatury: okno z nazwą, fokus na pierwszej pozycji, fokus w ok
     .toHaveAccessibleDescription('Wpis ręczny: nazwa leczenia, metoda, preparat i dawka');
   // Tab and Shift+Tab cycle inside the window only.
   const order = [];
-  for (let step = 0; step < 4; step += 1) { await page.keyboard.press('Tab'); order.push(await focusedName(frame)); }
-  expect(order).toEqual(['other', 'Zamknij wybór leczenia', 'gh-igf', 'other']);
+  // P-OTYLOSC-DO-KARTY, etap 2: „Leczenie otyłości” między GH a „Innym leczeniem”.
+  for (let step = 0; step < 5; step += 1) { await page.keyboard.press('Tab'); order.push(await focusedName(frame)); }
+  expect(order).toEqual(['otylosc', 'other', 'Zamknij wybór leczenia', 'gh-igf', 'otylosc']);
   await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Shift+Tab');
   expect(await focusedName(frame)).toBe('Zamknij wybór leczenia');
+  await expect(chooser.getByRole('button', { name: 'Leczenie otyłości', exact: true })).toHaveAccessibleDescription('Lek i kontrole masy · Włączenie na razie w DocPro');
   await page.keyboard.press('Escape');
   await expect(frame.locator(CHOOSER)).toHaveCount(0);
   await expect(add).toBeFocused();
@@ -110,7 +112,7 @@ test('„Inne leczenie” otwiera dzisiejszy formularz; po jego zamknięciu foku
   const add = frame.locator(`${TREATMENT} [data-treatment-action="new-therapy"]`);
   await add.focus(); await page.keyboard.press('Enter');
   await expect(frame.locator(CHOOSER)).toBeVisible();
-  await page.keyboard.press('Tab'); await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab'); await page.keyboard.press('Tab'); await page.keyboard.press('Enter');
   const editor = frame.locator(EDITOR);
   await expect(editor).toBeVisible(); await expect(frame.locator(CHOOSER)).toHaveCount(0);
   await expect(editor.locator('#vhomePatientTreatmentTitle')).toHaveText('Dodaj leczenie');
@@ -184,14 +186,18 @@ test('pacjent leczony: sekcja GH od wejścia z dzisiejszym panelem, pozycja na l
   // Today's panel switch keeps working inside the section.
   await panel.getByRole('tab', { name: 'Analiza', exact: true }).click();
   await expect(panel.getByRole('tab', { name: 'Analiza', exact: true })).toHaveAttribute('aria-selected', 'true');
-  // Obesity stays in the monitoring block below; GH left it.
-  const legacy = frame.locator(`${TREATMENT} .vpt-legacy[aria-label="Monitorowanie leczenia"]`);
-  await expect(legacy.locator('.vilda-ko-karta')).toBeVisible();
-  await expect(legacy.locator('.vilda-kg-karta')).toHaveCount(0);
-  // GH derived from points, without a stored episode. P-LECZENIE-WARIANT-A: one therapy — no tile with „Przebieg”
-  // and no switcher; state and start age stand in the section heading; „Dodaj leczenie” is in the „⋯” menu.
+  // P-OTYLOSC-DO-KARTY, etap 2: the obesity card has its own section and place on the list; GH is selected first.
+  const obesity = frame.locator(`${TREATMENT} [data-treatment-module="otylosc"]`), tabs = frame.locator(`${TREATMENT} .vpt-switcher [role="tab"]`);
+  await expect(tabs).toHaveText(['rhGH· aktywne', 'Wegovy· aktywne']);
+  await expect(obesity).toBeHidden();
+  await expect(obesity.locator('.vilda-kg-karta')).toHaveCount(0);
+  await tabs.nth(1).click();
+  await expect(obesity.locator('.vilda-ko-karta')).toBeVisible(); await expect(section).toBeHidden();
+  await tabs.nth(0).click();
+  await expect(section).toBeVisible(); await expect(obesity).toBeHidden();
+  // Therapies derived from points, without a stored episode. P-LECZENIE-WARIANT-A: no tile with „Przebieg”;
+  // state and start age stand in the section heading; „Dodaj leczenie” is in the „⋯” menu.
   await expect(frame.locator(`${TREATMENT} .vpt-gh-card`)).toHaveCount(0);
-  await expect(frame.locator(`${TREATMENT} .vpt-switcher`)).toHaveCount(0);
   await expect(section.locator('.vpt-title-row .vpt-badge')).toHaveText('Aktywne');
   await treatmentMenuAction(frame, TREATMENT, 'new-therapy');
   const option = frame.locator(CHOOSER).getByRole('button', { name: 'Leczenie hormonem wzrostu / IGF-1' });

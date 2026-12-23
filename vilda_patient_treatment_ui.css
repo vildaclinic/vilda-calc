@@ -1001,6 +1001,12 @@ html.vilda-home-workspace .vhome-treatment .vpt-ghp-edit[aria-disabled="true"] {
 }
 .vhome-treatment .vpt-ghp-tip::after { content: ""; position: absolute; left: 0; right: 0; top: -10px; height: 10px; }
 .vhome-treatment .vpt-ghp-tipwrap:is(:hover, :focus-within, .is-tip-open):not(.is-tip-closed) > .vpt-ghp-tip { visibility: visible; opacity: 1; pointer-events: auto; }
+/* Pusta sekcja GH: „Anuluj” stoi pod przyciskami, a po wyborze w oknie „Wybierz rodzaj leczenia” kursor zostaje nad nieaktywnym
+ * przyciskiem — dymek pod nim zasłaniałby „Anuluj”, więc otwiera się w górę. */
+@media (min-width: 681px) {
+  .vhome-treatment .vpt-gh:has(.vpt-gh-footer) .vpt-ghp-start > .vpt-ghp-tipwrap > .vpt-ghp-tip { top: auto; bottom: calc(100% + 8px); }
+  .vhome-treatment .vpt-gh:has(.vpt-gh-footer) .vpt-ghp-start > .vpt-ghp-tipwrap > .vpt-ghp-tip::after { top: auto; bottom: -10px; }
+}
 /* Ostatni przycisk nagłówka listy i „Edytuj” — dymek od prawej krawędzi (nie wychodzi poza Kartę). */
 .vhome-treatment .vpt-ghp-actions > .vpt-ghp-tipwrap:last-child > .vpt-ghp-tip,
 .vhome-treatment .vpt-ghp-c-akcje .vpt-ghp-tip { left: auto; right: 0; }
@@ -2051,6 +2057,101 @@ html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-no-therapy > p { mar
 }
 @media (max-width: 380px) {
   html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-dx-line:has(> .vpt-menu-wrap) > .vpt-dx-chips:has(> .vpt-dx-none) { flex-basis: 100%; }
+}
+
+/* P-OTYLOSC-DO-KARTY, etap 2 (makieta przyjęta 2026-12-23): sekcja modułu z żywą kartą gospodarza. Jeden nagłówek — nazwa,
+ * stan, lek i daty z sekcji; z nagłówka karty zostają przyciski („+ Kontynuacja”), w tym samym wierszu. Karta stoi kilka
+ * poziomów niżej, więc jej opakowania oddają dzieci siatce sekcji (display: contents). Bez data-own-heading (karta bez
+ * rozpoznanego stanu) nagłówek karty zostaje. */
+.vhome-treatment > .vpt-slot { scroll-margin-top: 16px; }
+.vhome-treatment > .vpt-slot:focus-visible { outline: var(--border-emphasis) solid var(--vpt-accent); outline-offset: -2px; }
+.vhome-treatment > .vpt-slot:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-16px); }
+.vhome-treatment > .vpt-slot > * { grid-column: 1 / -1; min-width: 0; }
+.vhome-treatment > .vpt-slot > .vpt-heading { align-self: start; margin-bottom: var(--space-12px); }
+.vhome-treatment > .vpt-slot .vpt-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6px) var(--space-10px); }
+.vhome-treatment > .vpt-slot[data-own-heading] > .vpt-heading { grid-column: 1; }
+.vhome-treatment > .vpt-slot :is(.vpt-legacy, .vilda-kl-tresc, .vilda-ob-dz):not([hidden]) { display: contents; }
+html.vilda-home-workspace .vhome-native-patient-card .vhome-treatment > .vpt-slot .vpt-legacy .vilda-gh-summary { display: contents; }
+.vhome-treatment > .vpt-slot :is(.vilda-ob-dz, .vilda-gh-summary) > * { grid-column: 1 / -1; min-width: 0; }
+.vhome-treatment > .vpt-slot .vilda-gh-summary > .vilda-ko-seg { justify-self: start; max-width: 100%; }
+html.vilda-home-workspace .vhome-native-patient-card .vhome-treatment > .vpt-slot[data-own-heading] .vpt-legacy .vilda-gh-summary-head {
+  display: flex;
+  grid-column: 2;
+  grid-row: 1;
+  align-self: start;
+  margin: 0 0 var(--space-12px);
+}
+html.vilda-home-workspace .vhome-native-patient-card .vhome-treatment > .vpt-slot[data-own-heading] .vpt-legacy .vilda-gh-summary-head > :not(.vdo-head-actions),
+html.vilda-home-workspace .vhome-native-patient-card .vhome-treatment > .vpt-slot[data-own-heading] .vpt-legacy .vilda-gh-summary-head:not(:has(> .vdo-head-actions)) { display: none; }
+/* Bez aktywnego cyklu przyciski są dwa, z wyjaśnieniem pod nimi — osobny wiersz pod nagłówkiem. */
+html.vilda-home-workspace .vhome-native-patient-card .vhome-treatment > .vpt-slot[data-own-heading] .vpt-legacy .vilda-gh-summary-head:has(.vdo-btn-docpro) { grid-column: 1 / -1; grid-row: auto; }
+html.vilda-home-workspace .vhome-native-patient-card .vhome-treatment > .vpt-slot[data-own-heading] .vpt-legacy .vilda-gh-summary-head:has(.vdo-btn-docpro) > .vdo-head-actions { align-items: flex-start; margin-left: 0; }
+/* Same usunięte wpisy: „Wpisy leczenia” bez własnej ramki w ramce sekcji. */
+html.vilda-home-workspace .vhome-native-patient-card .vhome-treatment > .vpt-slot .vilda-ob-dz > .vdo:not(.vdo-karta) {
+  margin: 0;
+  padding: var(--space-12px) 0 0;
+  border: 0;
+  border-top: var(--border-hairline) solid var(--vpt-line);
+  border-radius: 0;
+  background: transparent;
+}
+.vhome-treatment .vpt-slot-empty { display: grid; gap: var(--space-12px); }
+.vhome-treatment .vpt-slot-empty > p { margin: 0; }
+.vhome-treatment .vpt-slot-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8px) var(--space-12px); }
+/* Lista leczeń: ostrzeżenie karty otyłości widać też przy wybranym innym leczeniu. */
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-switch-warn { color: #a32c1f; font-weight: 600; white-space: nowrap; }
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-switch-alert {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-circle);
+  background: #b3372a;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+/* Pasek oceny i łącza karty otyłości w Gabinecie jak w Karcie w oknie: reguły vilda_auth_ui.css działają tylko pod .vilda-auth-root,
+ * więc „Szczegóły oceny” dostawało tu wygląd dużego przycisku i rozpychało pasek na telefonie (pytanie 6 makiety). */
+.vhome-treatment.vpt-compact .vpt-legacy :is(.vilda-ko-link, .vdo-jak, .vdo-more) {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: var(--space-4px) !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: var(--radius-4) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  filter: none !important;
+  color: #006b72 !important;
+  font: inherit;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  line-height: 1.35 !important;
+  letter-spacing: normal !important;
+  text-transform: none !important;
+  white-space: nowrap;
+  cursor: pointer !important;
+  transform: none !important;
+}
+.vhome-treatment.vpt-compact .vpt-legacy :is(.vilda-ko-link, .vdo-jak, .vdo-more):hover { text-decoration: underline; }
+.vhome-treatment.vpt-compact .vpt-legacy .vdo-more { min-height: 32px !important; margin: -5px 0 !important; }
+.vhome-treatment.vpt-compact .vpt-legacy .vilda-ko-werdykt-link { flex: 0 0 auto; margin-left: auto !important; }
+@media (max-width: 560px) {
+  .vhome-treatment > .vpt-slot:not([hidden]) { column-gap: var(--space-8px); }
+  .vhome-treatment .vpt-slot-actions > .vpt-button { flex: 1 1 100%; }
+  html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-switch { gap: var(--space-6px); padding-inline: 11px; }
+  .vhome-treatment.vpt-compact .vpt-legacy :is(.vilda-ko-link, .vdo-jak) { min-height: 44px !important; margin: -10px 0 !important; white-space: normal; }
+  .vhome-treatment.vpt-compact .vpt-legacy .vdo-more { min-height: 44px !important; }
+  .vhome-treatment.vpt-compact .vpt-legacy .vilda-ko-werdykt-link { grid-column: 2; justify-self: start; margin: -8px 0 -12px !important; }
 }
 
 /* F2 (decyzje właściciela 2026-12-10): na czas przerysowania sekcji GH po zapisie (vilda_patient_treatment_ui.js, keepGhPlace)

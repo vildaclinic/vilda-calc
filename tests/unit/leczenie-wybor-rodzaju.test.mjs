@@ -14,10 +14,11 @@ const point = (id, type, ageYears, ageMonths, extra = {}) => ({ id, type, ageYea
   drug: 'Omnitrope 10 mg', program: 'SNP', dose: 0.03, doseAbs: 0.75, doseUnit: 'mg/kg/d', ...extra });
 
 describe('rejestr modułów leczenia', () => {
-  it('ma dwa wpisy: leczenie GH / IGF-1 i dotychczasowe „Inne leczenie”', () => {
+  it('ma trzy wpisy: leczenie GH / IGF-1, leczenie otyłości i dotychczasowe „Inne leczenie”', () => {
     const api = browser().VildaPatientTreatment;
     expect(api.modules.map(entry => [entry.id, entry.name])).toEqual([
       ['gh-igf', 'Leczenie hormonem wzrostu / IGF-1'],
+      ['otylosc', 'Leczenie otyłości'],
       ['other', 'Inne leczenie'],
     ]);
     expect(Object.isFrozen(api.modules)).toBe(true);

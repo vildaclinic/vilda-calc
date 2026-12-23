@@ -3490,6 +3490,65 @@
     return o;
   }
 
+  // ── Pozycja „Leczenie otyłości” w Karcie ─────────────────────────────────────────
+
+  // P-OTYLOSC-DO-KARTY, etap 2 (DO7; makieta przyjęta 2026-12-23): „Leczenie otyłości” jest osobną pozycją na liście
+  // leczeń Karty. Pozycja mówi to samo co karta pod nią, bo bierze stan, z którego karta się właśnie narysowała: sekcja()
+  // zapamiętuje go przy oddanym węźle, a leczenie(węzeł) oddaje skrót. Bez odczytu sejfu, bez zapisu, bez nowych obliczeń.
+  var stanySekcji = typeof w.WeakMap === 'function' ? new w.WeakMap() : null;
+
+  function zeStanem(wezel, stan) {
+    if (stanySekcji) stanySekcji.set(wezel, { stan: stan, skrot: null });
+    return wezel;
+  }
+
+  /** Nazwa leku jak w nagłówku karty leczenia (vilda_auth_ui.js, Fe i Vr): bez substancji w nawiasie i bez opisu podania. */
+  function lekKarty(cykl) {
+    function wybrany(p) { var t = p && p.drug != null ? String(p.drug).trim() : ''; return t === '– wybierz –' ? '' : t; }
+    var pelna = wybrany(cykl.punkty[cykl.punkty.length - 1]) || wybrany(cykl.wlaczenie || cykl.punkty[0]);
+    return pelna.split(' (')[0].split(' –')[0].split(' - ')[0].trim() || pelna;
+  }
+
+  /**
+   * Skrót leczenia dla listy leczeń Karty; wezel — sekcja „Wpisy leczenia” oddana przez sekcja(). null — nieznany węzeł.
+   *   stan — 'aktywny' | 'zakonczony' (ostatni cykl) | null (same usunięte wpisy); lek; wlaczenie (czy jest),
+   *   wlaczenieISO i zakonczenieISO ostatniego cyklu; ostatniISO — najnowszy wpis; cykl i zCykli; wpisy, usuniete, konflikty — liczby.
+   */
+  function leczenie(wezel) {
+    var z = stanySekcji && wezel ? stanySekcji.get(wezel) : null;
+    if (!z) return null;
+    if (z.skrot) return z.skrot;
+    var stan = z.stan, cs = cykle(stan), c = cs[cs.length - 1] || null;
+    var widoczne = stan.wpisy.filter(function (x) { return x.punkt; });
+    z.skrot = Object.freeze({
+      stan: c ? (c.stan === 'zakonczony' ? 'zakonczony' : 'aktywny') : null,
+      lek: c ? lekKarty(c) : '',
+      wlaczenie: !!(c && c.wlaczenie),
+      wlaczenieISO: c && c.wlaczenie && c.wlaczenie.dateISO || '',
+      zakonczenieISO: c && c.zakonczenie && c.zakonczenie.dateISO || '',
+      ostatniISO: widoczne.reduce(function (m, x) { return (x.punkt.dateISO || '') > m ? x.punkt.dateISO : m; }, ''),
+      cykl: c ? cs.length : 0,
+      zCykli: cs.length,
+      wpisy: widoczne.length,
+      usuniete: stan.wpisy.filter(function (x) { return x.stan === 'usuniety'; }).length,
+      konflikty: stan.konflikty.length
+    });
+    return z.skrot;
+  }
+
+  /** „Włączenie w DocPro →” dla pacjenta bez wpisów (sekcja z okna „Wybierz rodzaj leczenia”): ta sama droga co przycisk karty.
+   *  opcje: patientId, isCurrent() — czy Karta wołającego nadal obowiązuje, navigationError(tekst). */
+  function wlaczenieWDocPro(opcje) {
+    var o = opcje || {};
+    if (!o.patientId || typeof o.isCurrent !== 'function') return Promise.resolve(false);
+    return doDocPro({
+      patientId: o.patientId, homeContext: null, navigationError: o.navigationError,
+      captureNavigation: function () {
+        return { isCurrent: function () { return o.isCurrent() === true; }, closeForNavigation: function () { return false; }, dispose: function () {} };
+      }
+    }, 'wlaczenie', null);
+  }
+
   // ── Sekcja w Karcie ──────────────────────────────────────────────────────────────
 
   function wyborWersji(ctx, wpis, opis) {
@@ -3725,14 +3784,14 @@
         o.wyjscie.liczba = widoczne.length;
         o.wyjscie.pasek = pasek;
       }
-      return el('section', { class: 'vdo vdo-karta', 'aria-label': 'Wpisy leczenia' }, [
+      return zeStanem(el('section', { class: 'vdo vdo-karta', 'aria-label': 'Wpisy leczenia' }, [
         jakDziala(o.patientId, [wstep, podpowiedz, dawne]),
         cofnij,
         msg,
         lista
-      ].concat(dolne));
+      ].concat(dolne)), stan);
     }
-    return el('section', { class: 'vdo', 'aria-labelledby': 'vdoTytul-' + o.patientId }, [
+    return zeStanem(el('section', { class: 'vdo', 'aria-labelledby': 'vdoTytul-' + o.patientId }, [
       el('div', { class: 'vdo-head' }, [
         el('div', {}, [
           el('h3', { id: 'vdoTytul-' + o.patientId, class: 'vdo-title', text: 'Wpisy leczenia' }),
@@ -3745,7 +3804,7 @@
       cofnij,
       msg,
       lista
-    ].concat(dolne));
+    ].concat(dolne)), stan);
   }
 
   // P-KARTA-LECZENIE, etap 2: objaśnienia sekcji w karcie — pod łączem rozwijanym (stan per pacjent, jak „Pokaż
@@ -3771,6 +3830,8 @@
   w.VildaDziennikOtylosciUI = Object.freeze({
     VERSION: VERSION,
     sekcja: sekcja,
+    leczenie: leczenie,
+    wlaczenieWDocPro: wlaczenieWDocPro,
     _internal: Object.freeze({ podpowiedzOkna: podpowiedzOkna, aktywnyCykl: aktywnyCykl, celSkoku: celSkoku, powodKrotki: powodKrotki })
   });
 }(typeof window !== 'undefined' ? window : this));
