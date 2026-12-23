@@ -25,6 +25,9 @@ function okno(dodatki = {}) {
     ...dodatki,
   };
   for (const plik of PLIKI) loadBrowserScript(plik, w);
+  // P-WIEK-KOSTNY-ODCZYT: badanie tej wizyty ze znanym czasem oznaczenia (kontrakt VildaBoneAge.visitYearsFor).
+  w.VildaBoneAge.visitYearsFor ||= (advanced, at) => (advanced?.boneAgeContext?.current?.source === 'legacy' ? null
+    : w.VildaBoneAge.currentYearsFor(advanced, at));
   const przed = sluchacze.length;
   loadBrowserScript('vilda_gh_punkty_karta.js', w);
   return { w, sluchacze, wlasne: sluchacze.slice(przed) };
@@ -374,12 +377,15 @@ describe('pomiar wizyty i komunikaty', () => {
     }
   });
 
-  it('pomiarZSnapshotu: wiek z lat i miesięcy, liczby, wiek kostny TEJ wizyty (VildaBoneAge.currentYearsFor)', () => {
+  it('pomiarZSnapshotu: wiek z lat i miesięcy, liczby, wiek kostny TEJ wizyty (VildaBoneAge.visitYearsFor)', () => {
     const snap = { user: { age: 13, ageMonths: 5, height: 160.4, weight: 47.6 },
       advanced: { boneAgeYears: 12.5, boneAgeContext: { version: 1, current: { years: 12.5, atAgeMonths: 161, source: 'measured' }, last: null } } };
     expect(M.pomiarZSnapshotu(snap)).toMatchObject({ gotowy: true, kompletny: true, wiekMies: 161, wzrost: 160.4, masa: 47.6, wiekKostny: 12.5 });
     const starsze = { ...snap, advanced: { boneAgeYears: 12, boneAgeContext: { version: 1, current: null, last: { years: 12, atAgeMonths: 150, source: 'measured' } } } };
     expect(M.pomiarZSnapshotu(starsze).wiekKostny).toBeNull();
+    // P-WIEK-KOSTNY-ODCZYT: wartość bez czasu oznaczenia (source: legacy) nie trafia do punktu z tej wizyty.
+    const bezCzasu = { ...snap, advanced: { boneAgeYears: 12, boneAgeContext: { version: 1, current: { years: 12, atAgeMonths: 161, source: 'legacy' }, last: null } } };
+    expect(M.pomiarZSnapshotu(bezCzasu).wiekKostny).toBeNull();
     expect(M.pomiarZSnapshotu({ user: { age: 13, ageMonths: 5, height: null, weight: 47.6 } }).kompletny).toBe(false);
   });
   it('kluczPomiaru: zmiana masy zmienia klucz (S8)', () => {
@@ -2403,7 +2409,7 @@ describe('rata 3 — wierszeHistorii („Wybierz z historii pomiarów”, decyzj
   const Z = (zrodlo, visitId) => ({ zrodlo, visitId });
   const OCZEKIWANE = [
     { zrodlo: 'wizyta', visitId: 'fikc-a2', zrodla: [Z('wizyta', 'fikc-a2'), Z('karta', 'fikc-a2')], dataISO: '2026-06-17', dateISO: '2026-06-17', wiekMies: 117, wzrost: 129, masa: 26.4, wiekKostny: 8.5, zajety: true,
-      powod: ZAJETY_WIEK('9 l. 9 mies.'), tekst: '17.06.2026 · 9 l. 9 mies. · 129,0 cm · 26,4 kg',
+      powod: ZAJETY_WIEK('9 l. 9 mies.'), tekst: '17.06.2026 · 9 l. 9 mies. · 129,0 cm · 26,4 kg · wiek kostny 8,5 l.',
       pola: { lata: '9', miesiace: '9', wzrost: '129,0', masa: '26,4', wiekKostny: '8,5' } },
     { zrodlo: 'wizyta', visitId: 'fikc-a1', zrodla: [Z('wizyta', 'fikc-a1')], dataISO: '2025-12-17', wiekMies: 111, wzrost: 125.9, masa: 25.1, wiekKostny: null, zajety: true,
       powod: ZAJETY_WIEK('9 l. 3 mies.'), tekst: '17.12.2025 · 9 l. 3 mies. · 125,9 cm · 25,1 kg',
@@ -2413,7 +2419,7 @@ describe('rata 3 — wierszeHistorii („Wybierz z historii pomiarów”, decyzj
     { zrodlo: 'wizyta', visitId: 'fikc-a0', zrodla: [Z('wizyta', 'fikc-a0'), Z('karta', 'fikc-a2')], dataISO: '2025-06-17', dateISO: '2025-06-17', wiekMies: 102, wzrost: 123.5, masa: 24.1, wiekKostny: null, zajety: false,
       powod: null, tekst: '17.06.2025 · 8 l. 6 mies. · 123,5 cm · 24,1 kg', pola: { lata: '8', miesiace: '6', wzrost: '123,5', masa: '24,1', wiekKostny: '' } },
     { zrodlo: 'karta', visitId: 'fikc-a2', zrodla: [Z('karta', 'fikc-a2')], dataISO: '2025-03-17', dateISO: '2025-03-17', wiekMies: 87, wzrost: 118.9, masa: 20.6, wiekKostny: 6.5, zajety: false,
-      powod: null, tekst: '17.03.2025 · 7 l. 3 mies. · 118,9 cm · 20,6 kg', pola: { lata: '7', miesiace: '3', wzrost: '118,9', masa: '20,6', wiekKostny: '6,5' } },
+      powod: null, tekst: '17.03.2025 · 7 l. 3 mies. · 118,9 cm · 20,6 kg · wiek kostny 6,5 l.', pola: { lata: '7', miesiace: '3', wzrost: '118,9', masa: '20,6', wiekKostny: '6,5' } },
   ];
   it('pomiary wizyt i wiersze karty zaawansowanej NAJNOWSZEJ wizyty; bez luster GH, kosza, obcego pacjenta i wizyty obcego', () => {
     expect(M.wierszeHistorii(WIZYTY, PID_A, R1)).toEqual(OCZEKIWANE);
@@ -2475,8 +2481,8 @@ describe('rata 3 — wierszeHistorii („Wybierz z historii pomiarów”, decyzj
     const user = { age: 9, ageMonths: 0, height: 128, weight: 26 };
     const dawna = wiersz(PID_A, 'fikc-bk', 1, { user, advanced: { boneAgeYears: 6 } });
     expect(M.wierszeHistorii([dawna], PID_A, [])[0]).toMatchObject({ wiekMies: 108, wiekKostny: null, pola: { wiekKostny: '' } });
-    // Pomiar OTWARTEJ wizyty (rata 2, pomiarZSnapshotu) bierze dawny format jak monitor DocPro — w historii świadomie nie.
-    expect(M.pomiarZSnapshotu({ user, advanced: { boneAgeYears: 6 } }).wiekKostny).toBe(6);
+    // Pomiar OTWARTEJ wizyty — ta sama reguła (P-WIEK-KOSTNY-ODCZYT): wartość bez czasu oznaczenia nie jest badaniem tej wizyty.
+    expect(M.pomiarZSnapshotu({ user, advanced: { boneAgeYears: 6 } }).wiekKostny).toBeNull();
     // Kontekst z miesiąca pomiaru — także zapisany w advanced.data.
     const zKontekstem = wiersz(PID_A, 'fikc-bk2', 1, { user, advanced: { boneAgeYears: 6, data: { boneAgeContext: kontekstBk(7.5, 108) } } });
     expect(M.wierszeHistorii([zKontekstem], PID_A, [])[0].wiekKostny).toBe(7.5);

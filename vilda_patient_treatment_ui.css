@@ -962,6 +962,9 @@ html.vilda-home-workspace .vhome-treatment .vpt-ghp-edit:disabled { cursor: defa
  * pod wiekiem w wierszu (w liście dwuliniowej komórka wieku jest elementem flex, więc dopisek zostaje pod wiekiem). */
 .vhome-treatment .vpt-ghp-fix { display: flex; flex-wrap: wrap; gap: var(--space-8px); }
 .vhome-treatment .vpt-ghp-dup { display: block; margin-top: var(--space-2px, 2px); color: var(--warning); font-size: 13px; font-weight: 400; line-height: 1.45; white-space: nowrap; }
+/* P-WIEK-KOSTNY-ODCZYT: wiek kostny pomiaru ze źródłem i druga, różna wartość (kolor ostrzeżenia) — zawijają się w komórce. */
+.vhome-treatment .vpt-ghp-table .vpt-ghp-dop-long { width: auto; white-space: normal; }
+.vhome-treatment .vpt-ghp-table .vpt-ghp-dop-warn { margin-top: var(--space-2px, 2px); color: var(--warning); }
 .vhome-treatment .vpt-ghp-status:focus-visible { outline: var(--border-emphasis) solid var(--vpt-accent); outline-offset: 2px; }
 /* Fokus po zapisie i po przebudowie Karty przewija blok do widoku (block: nearest) — z dala od paska i dolnego menu powłoki
  * oraz od dymku „Zapisano · godzina” po zapisie wizyty (vilda_save_feedback.css: min. 48px, 10px nad dolnym menu). */

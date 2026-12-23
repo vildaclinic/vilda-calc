@@ -2238,7 +2238,46 @@ ${perKgFormatted} mg/kg/d`;
     select.value = r.domyslny;
     return true;
   }
+  /* P-WIEK-KOSTNY-ODCZYT: kolumna „Wiek kostny” pokazuje wartość zapisaną w punkcie, a bez niej wiek kostny jego pomiaru ze
+     źródłem. Dwie różne wartości jednego pomiaru: ostrzeżenie nad listą i dopisek przy punkcie. Odczyt z otwartego formularza
+     (VildaGhPunkty.wiekKostny), odświeżany po zmianie pól karty zaawansowanej bez przebudowy tabeli; niczego nie zapisuje. */
+  let ghKomorkiKostne = [];
+  function ghOdswiezWiekKostny() {
+    const api = window.VildaGhPunkty && window.VildaGhPunkty.wiekKostny,
+      tbody = document.getElementById('ghTherapyTbody');
+    if (!tbody || !ghKomorkiKostne.length || !api) {
+      return;
+    }
+    const wieki = api.listy(window.ghTherapyPoints);
+    ghKomorkiKostne.forEach(({ pt, td }) => {
+      const wiek = wieki.get(pt),
+        dopisek = wiek ? api.dopisek(pt, wiek) : '';
+      let text = pt.boneAge != null ? fmtNum(pt.boneAge, 2) : '\u2014';
+      if (pt.boneAge == null && wiek && wiek.lata != null) {
+        text = fmtNum(wiek.lata, 2) + (wiek.skad === 'wizyta' ? ' (z tej wizyty)' : ' (z historii pomiar\xF3w)');
+      }
+      td.textContent = text;
+      if (dopisek) {
+        const note = document.createElement('span');
+        note.className = 'gh-bone-conflict-note';
+        note.textContent = dopisek;
+        td.appendChild(note);
+      }
+    });
+    tbody.querySelectorAll('.gh-bone-conflict-row').forEach((row) => row.remove());
+    const first = tbody.firstChild;
+    api.rozbieznosci(wieki).forEach((k) => {
+      const tr = document.createElement('tr'),
+        td = document.createElement('td');
+      tr.classList.add('gh-bone-conflict-row');
+      td.colSpan = 9;
+      td.textContent = '\u26A0 ' + api.opis(k);
+      tr.appendChild(td);
+      tbody.insertBefore(tr, first);
+    });
+  }
   function renderTherapyTable() {
+    ghKomorkiKostne = [];
     try {
       var _ghCnt = validTherapyPoints().length,
         _ghCntEl = document.getElementById('ghTabMonCount');
@@ -2418,6 +2457,7 @@ ${perKgFormatted} mg/kg/d`;
       appendTextCell(weightStr);
       appendTextCell(heightStr);
       appendTextCell(boneAgeStr);
+      ghKomorkiKostne.push({ pt, td: tr.lastChild });
       appendTextCell(pt.drug ? pt.drug : '\u2014');
       appendTextCell(doseStr);
       if (tr.lastChild) {
@@ -2545,6 +2585,11 @@ ${perKgFormatted} mg/kg/d`;
       if (typeof syncTherapyToAdvancedGrowth === 'function') {
         syncTherapyToAdvancedGrowth();
       }
+    } catch (error) {
+      logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+    }
+    try {
+      ghOdswiezWiekKostny();
     } catch (error) {
       logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
     }
@@ -3211,17 +3256,15 @@ ${perKgFormatted} mg/kg/d`;
       height = parseFloat((document.getElementById('height') || {}).value);
       const boneAgeValRaw = (document.getElementById('advBoneAge') || {}).value;
       boneAge = boneAgeValRaw !== '' && boneAgeValRaw !== undefined ? parseFloat(boneAgeValRaw) : null;
-      // P-WIEK-KOSTNY-WIZYTA: punkt GH dostaje wyłącznie badanie tej wizyty.
+      // P-WIEK-KOSTNY-WIZYTA, P-WIEK-KOSTNY-ODCZYT: punkt GH dostaje wyłącznie badanie tej wizyty ze znanym czasem
+      // oznaczenia (jak w Karcie) — wartość bez czasu mogła zostać z dawnego badania.
       if (
         window.VildaBoneAge &&
-        typeof window.VildaBoneAge.currentYearsFor === 'function' &&
+        typeof window.VildaBoneAge.visitYearsFor === 'function' &&
         typeof window.VildaBoneAge.capture === 'function'
       ) {
-        boneAge = window.VildaBoneAge.currentYearsFor(
-          {
-            boneAgeYears: boneAge,
-            boneAgeContext: window.VildaBoneAge.capture(),
-          },
+        boneAge = window.VildaBoneAge.visitYearsFor(
+          { boneAgeContext: window.VildaBoneAge.capture() },
           Math.round(ageYears * 12 + ageMonthsVal),
         );
       }
@@ -3481,6 +3524,9 @@ ${perKgFormatted} mg/kg/d`;
         #ghTherapyMonitorCard .gh-dawka-komorka{ white-space:pre-line; }
         /* P-GH-WZNOWIENIE czesc 2: wiersz \u201EKurs k \u2014 \u2026\u201D przed kazdym kursem od drugiego (tabela punktow i metryk). */
         #ghTherapyMonitorCard tr.gh-kurs-row > td{ font-weight:600; text-align:left; padding:0.45rem 0.6rem; background:#E1F5EE; color:#04342C; border-top:2px solid #0F6E56; }
+        /* P-WIEK-KOSTNY-ODCZYT: dwa r\xF3\u017Cne wieki kostne jednego pomiaru \u2014 wiersz nad list\u0105 i dopisek przy punkcie. */
+        #ghTherapyMonitorCard tr.gh-bone-conflict-row > td{ font-weight:600; text-align:left; padding:0.45rem 0.6rem; background:#FFF4E5; color:#8A4B08; }
+        #ghTherapyMonitorCard .gh-bone-conflict-note{ display:block; color:#8A4B08; }
         #ghTherapyMonitorCard table{ width:100%; border-collapse:collapse; }
         /* Wrappery tabel: poziome przewijanie WEWN\u0104TRZ karty (nie ca\u0142ej strony). */
         #ghTherapyMonitorCard .gh-monitor-tablewrap{ width:100%; max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
@@ -4153,6 +4199,13 @@ ${perKgFormatted} mg/kg/d`;
     raz. Lista punktow i tabela monitora bez zmian. */
     ['vilda:main-session-restored', 'vilda:state-restored'].forEach((name) => {
       document.addEventListener(name, () => syncTherapyToAdvancedGrowth());
+      document.addEventListener(name, () => ghOdswiezWiekKostny());
+    });
+    document.addEventListener('change', (ev) => {
+      const pole = ev && ev.target;
+      if (pole && typeof pole.closest === 'function' && pole.closest('#advBoneAge, #advMeasurements .measure-row')) {
+        ghOdswiezWiekKostny();
+      }
     });
     window.ghAddTherapyPoint = function (type) {
       addTherapyPoint(type);

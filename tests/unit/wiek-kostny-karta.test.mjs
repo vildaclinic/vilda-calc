@@ -1,0 +1,158 @@
+import fs from 'node:fs';
+import {afterAll, beforeAll, describe, expect, it} from 'vitest';
+import {atrapaDokumentu} from '../support/atrapa-dom-lekka.mjs';
+import {loadBrowserScript} from '../support/load-browser-script.mjs';
+
+// P-WIEK-KOSTNY-ODCZYT w Karcie pacjenta: norma tempa, trajektoria i kafel „Wiek kostny (ost.)” biorą jedno badanie
+// (VildaTempoWzrastania.badaniaZapisu). Kod Karty wycięty z vilda_auth_ui.js. Dane wyłącznie fikcyjne.
+const AUTH = fs.readFileSync(new URL('../../vilda_auth_ui.js', import.meta.url), 'utf8');
+function fragment(od, doTekstu) {
+  const i = AUTH.indexOf(od), j = AUTH.indexOf(doTekstu, i + od.length);
+  if (i < 0 || j < 0 || AUTH.indexOf(od, i + 1) > -1) throw new Error('vilda_auth_ui.js: brak jednego fragmentu ' + od);
+  return AUTH.slice(i, j);
+}
+beforeAll(() => { globalThis.calcPercentileStats = (h, _plec, wiek) => ({sd:(h - (77 + 6 * wiek)) / 5.5}); });
+afterAll(() => { delete globalThis.calcPercentileStats; });
+
+const tryb = (nazwa) => ({pro:() => nazwa === 'pro', free:() => nazwa === 'free', pending:() => false});
+const kontekst = (current, last = null) => ({version:1, current, last});
+const badanie = (years, atAgeMonths, source = 'measured') => ({years, atAgeMonths, dateISO:null, source});
+const wiersz = (ageMonths, height, weight, boneAgeYears, extra = {}) =>
+  ({uid:'m-' + ageMonths, ageMonths, ageYears:ageMonths / 12, height, weight, dateISO:null, boneAgeYears, ...extra});
+const gh = (id, type, ageYears, ageMonths, weight, height, extra = {}) => ({id, type, ageYears, ageMonths, weight, height, boneAge:null,
+  dose:0.03, doseUnit:'mg/kg/d', drug:'Omnitrope 10 mg', program:'SNP', ...extra});
+// Chłopiec fikcyjny: leczenie od 7 l., wizyta w wieku 10 l. 6 mies.
+const punkty = (z = {}) => [gh('g-w', 'start', 7, 0, 18, 110, z.w), gh('g-k1', 'continue', 8, 0, 21.3, 118.7, z.k1), gh('g-k2', 'continue', 10, 0, 29.8, 132.4, z.k2)];
+const pacjent = (ghTherapyPoints, rows = [], boneAgeContext = kontekst(null), advanced = {}) => ({plec:'M',
+  visit:{version:1, visitId:'fikc-wizyta', patientId:'fikc-pacjent'},
+  user:{sex:'M', age:10, ageMonths:6, height:135.1, weight:31, measurementUid:'m-teraz', measuredAtISO:'2026-06-17'},
+  advanced:{...(boneAgeContext ? {boneAgeContext} : {}), ...advanced, data:{measurements:rows}}, ghTherapyPoints});
+const historia = (v) => { const w = loadBrowserScript('vilda_vault.js', {VildaGrowthMode:tryb(v)}); loadBrowserScript('vilda_tempo_wzrastania.js', w); return w; };
+
+describe('Karta: norma tempa i trajektoria z jednego badania', () => {
+  const TEMPO = fragment('const tempoFree = i.VildaGrowthMode?.free();', 'var Tm=patientVelocity()');
+  const CHIP = fragment('var _b9=null;for(var _i9=0;', '/* P-POKWITANIE-UI: saved axis');
+  // Dziewczynka fikcyjna: wizyta w wieku 11 l., pomiary w wieku 10 l. i 10 l. 10 mies.
+  function karta(payload, nazwa = 'pro') {
+    const w = historia(nazwa), os = [];
+    loadBrowserScript('vilda_bone_age.js', Object.assign(w, {addEventListener() {}, document:w.document || {readyState:'complete', getElementById:() => null, addEventListener() {}}}));
+    const silnik = w.VildaTempoWzrastania, policz = silnik.policz;
+    silnik.policz = (rows, teraz, plec, ctx) => { os.push(ctx.boneAge ?? null); return policz(rows, teraz, plec, ctx); };
+    const przed = JSON.stringify(payload), user = payload.user, H = w.VildaGrowthHistory.tempoMeasurements(payload).map((r) => ({...r, ageYears:r.ageMonths / 12}));
+    const wynik = new Function('i', 'k', 's', 'b', 'I', 'm', 'D', 'M', 'y', 'S', 'H', 'ae',
+      `${TEMPO}\nconst tempo=patientVelocity();var _cx9;${CHIP};return {tempo, trajektoria:_cx9.boneAge ?? null};`)(
+      w, {measurements:H}, payload, user.age * 12 + user.ageMonths, user.age * 12 + user.ageMonths, user, user.height, user.weight, payload.advanced, user.sex, H, {});
+    expect(JSON.stringify(payload), 'odczyt nie zmienia zapisu').toBe(przed);
+    return {norma:os[0], trajektoria:wynik.trajektoria, basis:wynik.tempo && wynik.tempo.basis};
+  }
+  const zapis = (rows, boneAgeContext, advanced = {}, ghTherapyPoints = []) => ({visit:{version:1, visitId:'fikc-w', patientId:'fikc-p'},
+    user:{sex:'F', age:11, ageMonths:0, height:134.8, weight:28, measuredAtISO:'2026-06-17', measurementUid:'m-teraz'},
+    advanced:{...(boneAgeContext ? {boneAgeContext} : {}), ...advanced, data:{measurements:rows}}, ghTherapyPoints});
+  const obie = (norma) => ({norma, trajektoria:norma});
+
+  it('nowszy wiersz historii zastępuje „ostatni znany” z wcześniejszej wizyty', () => {
+    expect(karta(zapis([wiersz(120, 128, 25, 8.5), wiersz(130, 133.5, 27.5, 9)], kontekst(null, badanie(8.5, 120)))))
+      .toMatchObject({...obie({baMonths:108, atAgeMonths:130}), basis:'boneAge'});
+  });
+  it('wartość bez czasu oznaczenia nie zasłania wiersza o znanym czasie', () => {
+    const oczekiwane = {...obie({baMonths:108, atAgeMonths:130}), basis:'boneAge'};
+    expect(karta(zapis([wiersz(120, 128, 25, null), wiersz(130, 133.5, 27.5, 9)], null, {boneAgeYears:12}))).toMatchObject(oczekiwane);
+    expect(karta(zapis([wiersz(120, 128, 25, null), wiersz(130, 133.5, 27.5, 9)], kontekst(badanie(12, 132, 'legacy'))))).toMatchObject(oczekiwane);
+  });
+  it('wiek kostny zapisany tylko w punkcie leczenia GH tej wizyty wchodzi do obu wyników', () => {
+    const punkt = gh('g-1', 'continue', 11, 0, 28, 134.8, {boneAge:9.5, measurementUid:'m-teraz'});
+    expect(karta(zapis([wiersz(120, 128, 25, null)], kontekst(null), {}, [punkt]))).toMatchObject(obie({baMonths:114, atAgeMonths:132}));
+  });
+  it('dwa różne wyniki z jednego miesiąca: żaden wynik nie dostaje wieku kostnego', () => {
+    const sporne = [wiersz(120, 128, 25, 8), wiersz(130, 133.5, 27.5, 9), wiersz(130, 133.5, 27.6, 10, {uid:'m-130b'})];
+    expect(karta(zapis(sporne, kontekst(null)))).toMatchObject({...obie(null), basis:'generic'});
+  });
+  it('wcześniejsza wizyta nie korzysta z późniejszych wierszy', () => {
+    expect(karta(zapis([wiersz(120, 128, 25, 8.5), wiersz(140, 138, 30, 11)], kontekst(null)))).toMatchObject(obie({baMonths:102, atAgeMonths:120}));
+  });
+  it('w trybie Free wybór badania bez zmian', () => {
+    const p = zapis([wiersz(120, 128, 25, 8.5), wiersz(130, 133.5, 27.5, 9)], kontekst(null, badanie(8.5, 120)));
+    expect(karta(p, 'free')).toMatchObject(obie({baMonths:102, atAgeMonths:120}));
+  });
+});
+
+describe('Karta leczenia GH: kafel „Wiek kostny (ost.)”', () => {
+  const KOD = [fragment('function e(t,a,n){', 'function un('), fragment('function Tt(', 'function Pl('),
+    fragment('function Pl(', '/* P-GH-DO-KARTY 5a (decyzja E5 9'), fragment('function bi(', 'function ro(')].join('\n');
+  function karta() {
+    const doc = atrapaDokumentu(), proto = Object.getPrototypeOf(doc.createElement('div')), bledy = [];
+    if (!Object.getOwnPropertyDescriptor(proto, 'firstElementChild')) Object.defineProperty(proto, 'firstElementChild', {get() { return this.children[0] || null; }});
+    if (!Object.getOwnPropertyDescriptor(proto, 'childNodes')) Object.defineProperty(proto, 'childNodes', {get() { return this.children; }});
+    doc.createTextNode = (t) => { const n = doc.createElement('#text'); n.textContent = t; return n; };
+    doc.head = doc.documentElement;
+    const w = {document:doc};
+    for (const plik of ['vilda_cykle_leczenia.js', 'vilda_tempo_wzrastania.js', 'vilda_gh_wskazniki.js', 'vilda_gh_response_b64.js', 'vilda_trajectory_analysis.js',
+      'vilda_gh_opakowania_dane.js', 'vilda_gh_dawka_dane.js', 'vilda_gh_programy_dane.js', 'vilda_gh_dawka.js', 'vilda_gh_punkty.js']) loadBrowserScript(plik, w);
+    w.VildaGrowthHistory = historia('pro').VildaGrowthHistory;
+    const K = new Function('i', 'jt', 'Ot', 'oe', `${KOD}\nreturn {Kl_leczenie};`)(w, () => null, (g, b) => bledy.push(`${g}: ${b && b.message}`),
+      (t) => { if (t) while (t.firstChild) t.removeChild(t.firstChild); });
+    return {...K, w, bledy};
+  }
+  const kafle = (el) => el.querySelectorAll('.vilda-gha-k').filter((k) => k.textContent === 'Wiek kostny (ost.)').map((k) => {
+    const t = k.parentNode, sub = t.querySelector('.vilda-gha-sub');
+    return [t.querySelector('.vilda-gha-v').textContent, ...(sub ? (sub.children.length ? sub.children.map((x) => x.textContent) : [sub.textContent]) : [])];
+  });
+  function pokaz(rekord, opcje = {}) {
+    const K = opcje.K || karta(), przed = JSON.stringify(rekord);
+    const badania = opcje.free ? null : K.w.VildaTempoWzrastania.badaniaZapisu(rekord);
+    const r = K.Kl_leczenie({patientId:'fikc-pacjent', rekord, plec:'M', zaawansowane:rekord.advanced, siatka:null, notatki:[], user:rekord.user,
+      zakladka:'<span>Leczenie</span>', badania, ...(opcje.gabinet ? {homeContext:{patientId:'fikc-pacjent'}} : {})});
+    expect(K.bledy).toEqual([]);
+    expect(JSON.stringify(rekord), 'pokazanie Karty nie zmienia zapisu').toBe(przed);
+    // Kafel bywa w dwóch widokach karty GH; każdy ma ten sam tekst.
+    const wynik = [...new Set(kafle(r.tresc).map((x) => JSON.stringify(x)))].map((x) => JSON.parse(x));
+    return {K, kafel:wynik.length ? wynik[0] : null, ile:wynik.length};
+  }
+
+  it.each([
+    ['tylko wiersz historii', pacjent(punkty(), [wiersz(114, 129, 27, 9)]), ['9 l', '−0,5 l vs metrykalny', 'z wieku 9 l. 6 mies. · z historii pomiarów']],
+    ['tylko badanie tej wizyty', pacjent(punkty(), [], kontekst(badanie(9.5, 126))), ['9,5 l', '−1,0 l vs metrykalny', 'z wieku 10 l. 6 mies. · z tej wizyty']],
+    ['starszy punkt i nowszy wiersz', pacjent(punkty({k1:{boneAge:7}}), [wiersz(114, 129, 27, 9)]), ['9 l', '−0,5 l vs metrykalny', 'z wieku 9 l. 6 mies. · z historii pomiarów']],
+    ['starszy punkt i „ostatni znany”', pacjent(punkty({k1:{boneAge:7}}), [], kontekst(null, badanie(9.25, 123))), ['9,3 l', '−1,0 l vs metrykalny', 'z wieku 10 l. 3 mies. · z wcześniejszej wizyty']],
+    ['wiersz i jego punkt różnią się', pacjent(punkty({k2:{boneAge:9.5, measurementUid:'m-120'}}), [wiersz(120, 132.4, 29.8, 9)]), ['9 l', '−1,0 l vs metrykalny', 'z wieku 10 l. 0 mies. · z historii pomiarów']],
+    ['wartość bez czasu nie zasłania punktu', pacjent(punkty({k1:{boneAge:7}}), [], null, {boneAgeYears:9.5}), ['7 l', '−1,0 l vs metrykalny', 'z wieku 8 l. 0 mies. · z punktu leczenia GH']],
+    ['punkt tej wizyty', pacjent([...punkty(), gh('g-n', 'continue', 10, 6, 31, 135.1, {boneAge:9.5, measurementUid:'m-teraz'})]), ['9,5 l', '−1,0 l vs metrykalny', 'z wieku 10 l. 6 mies. · z punktu leczenia GH']],
+    ['tylko wartość bez czasu', pacjent(punkty(), [], null, {boneAgeYears:9.5}), null],
+    ['wartość spoza zakresu w punkcie', pacjent(punkty({k2:{boneAge:114}})), null],
+  ])('%s', (_, rekord, oczekiwany) => {
+    expect(pokaz(rekord).kafel).toEqual(oczekiwany);
+  });
+
+  it('nie da się ustalić najnowszego badania: kreska z powodem zamiast wartości', () => {
+    const miesiac = pokaz(pacjent(punkty({k1:{boneAge:7}}), [wiersz(114, 129, 27, 9), wiersz(114, 129, 27.1, 10, {uid:'m-114b'})]));
+    expect(miesiac.kafel).toEqual(['—', 'Dwa różne wieki kostne z tego samego miesiąca. Podaj dzień badania albo popraw wartość.']);
+    const sporne = {boneAge:9.5, measurementUid:'m-114', ageYears:9, ageMonths:6, height:129, weight:27};
+    const punktow = pokaz(pacjent([...punkty({k1:{boneAge:7}}), gh('g-a', 'continue', 9, 6, 27, 129, sporne), gh('g-b', 'continue', 9, 6, 27, 129, {...sporne, boneAge:8})],
+      [wiersz(114, 129, 27, null)]));
+    expect(punktow.kafel).toEqual(['—', 'Punkty leczenia tego pomiaru mają różny wiek kostny: 9,5 l. i 8,0 l. Do czasu poprawy pomiar jest liczony bez wieku kostnego.']);
+  });
+
+  it('bez wspólnego odczytu (tryb Free) kafel jak dotąd: ostatni punkt z wiekiem kostnym', () => {
+    expect(pokaz(pacjent(punkty({k1:{boneAge:7}}), [wiersz(114, 129, 27, 9)]), {free:true}).kafel).toEqual(['7 l', '−1,0 l vs metrykalny']);
+  });
+
+  it('po zapisaniu punktu kafel zostaje przy badaniu z historii i czyta otwarty formularz', () => {
+    const rekord = pacjent(punkty({k1:{boneAge:7}}), [wiersz(114, 129, 27, 9)]), {K} = pokaz(rekord, {gabinet:true});
+    const nowe = [...rekord.ghTherapyPoints, gh('g-n', 'continue', 10, 6, 31, 135.1, {measurementUid:'m-teraz'})];
+    K.w.VildaBoneAge = {study:() => K.w.VildaTempoWzrastania.badaniaZapisu({...rekord, ghTherapyPoints:nowe})};
+    const kafel = () => kafle(K.w.VildaKartaGh.zbuduj('fikc-pacjent', nowe, {}))[0];
+    expect(kafel()).toEqual(['9 l', '−0,5 l vs metrykalny', 'z wieku 9 l. 6 mies. · z historii pomiarów']);
+    rekord.advanced.data.measurements[0].boneAgeYears = 9.5;
+    expect(kafel()[0]).toBe('9,5 l');
+    expect(K.bledy).toEqual([]);
+  });
+
+  it('Karta oddaje liście punktów pokazanej wersji wieki kostne ich pomiarów', () => {
+    const rekord = pacjent(punkty({k2:{measurementUid:'m-120'}}), [wiersz(120, 132.4, 29.8, 9)]), {K} = pokaz(rekord, {gabinet:true});
+    const wieki = K.w.VildaKartaGh.wiekiKostne('fikc-pacjent');
+    expect(rekord.ghTherapyPoints.map((p) => [wieki.get(p).lata, wieki.get(p).skad])).toEqual([[null, null], [null, null], [9, 'historia']]);
+    expect(K.w.VildaKartaGh.wiekiKostne('inny-pacjent')).toBeNull();
+    const wolne = pokaz(rekord, {gabinet:true, free:true}).K;
+    expect(wolne.w.VildaKartaGh.wiekiKostne('fikc-pacjent')).toBeNull();
+  });
+});
