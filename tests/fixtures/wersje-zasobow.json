@@ -736,8 +736,8 @@
   "sha256": "71f5a586671ca1478e91b1bf6593bc7215f142dd1dd6ad8b8c6488d499369fff"
  },
  "docpro_state_persist.js": {
-  "v": 12,
-  "sha256": "58f9fd35c9c7d12af07390537538d777c2e97b3672a380b6f4689f96102bf6f1"
+  "v": 13,
+  "sha256": "fc00675481bc5b634e67b511e25a6db0e4be5bd2c0aa14a9a7b370f90f3f10b9"
  },
  "ds_lms.js": {
   "v": 4,

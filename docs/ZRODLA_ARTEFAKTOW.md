@@ -6862,7 +6862,7 @@ Reguły i testy: `docs/clinical/ALGORITHMS.md`, „P-GH-TREND-TELEFON”. Nowy b
 **Granice.** Punkty, procenty, sejf, zapis i synchronizacja bez zmian. Wersje `?v=`, precache i `SW_VERSION` ustawił
 `npm run podbij-wersje`; po nim `node tools/clinical-audit-auth-delta.mjs --write`, bo zmienił się `vilda_auth_ui.js`.
 
-## Łatka P-OTYLOSC-FORMULARZ-PACJENT — formularz punktu nie przechodzi na następnego pacjenta (`obesity_therapy_monitor.js` 38 → 39, `docpro_state_persist.js` 11 → 12)
+## Łatka P-OTYLOSC-FORMULARZ-PACJENT — formularz punktu nie przechodzi na następnego pacjenta (`obesity_therapy_monitor.js` 38 → 39, `docpro_state_persist.js` 12 → 13)
 
 Zmiany wprost w publikowanych plikach, bez ponownej minifikacji. Opis i przypadki: `docs/clinical/ALGORITHMS.md`,
 P-OTYLOSC-FORMULARZ-PACJENT.

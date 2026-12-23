@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.865';
+const SW_VERSION = '1.1.866';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -5069,6 +5069,7 @@ const OPTIONAL_ASSETS = [
   '/docpro_state_persist.js?v=10',
   '/docpro_state_persist.js?v=11',
   '/docpro_state_persist.js?v=12',
+  '/docpro_state_persist.js?v=13',
   '/lab_units_data.js',
   '/lab_units_data.js?v=1',
   '/lab_units_data.js?v=35',
