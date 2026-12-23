@@ -6203,7 +6203,7 @@ Testy: `tests/unit/spozycie-f5-historia.test.mjs`, `tests/e2e/spozycie-f5-po-pom
 
 Wersje: `npm run podbij-wersje` względem `audyt` `f80501b`: `vilda_data_import_export.js` 176, SW 1.1.856 → 1.1.857.
 
-## Łatka P-SPOZYCIE-F5-WIERSZ — wynik spożycia sprzed usunięcia lub zmiany wiersza nie trafia do sesji (`app.js` 256 → 257, `vilda_data_import_export.js` 180 → 181, SW 1.1.867, 2026-12-23, zlecenie właściciela)
+## Łatka P-SPOZYCIE-F5-WIERSZ — wynik spożycia sprzed usunięcia lub zmiany wiersza nie trafia do sesji (`app.js` 258 → 259, `vilda_data_import_export.js` 180 → 181, SW 1.1.872, 2026-12-23, zlecenie właściciela)
 
 Zlecenie właściciela (2026-12-22): pomiar usunięty tuż przed F5 wracał w „Szacowanym spożyciu energii”.
 **Zmiana kliniczna: NIE** (integralność sesji roboczej). Przyczyna, reguła, przypadki i testy:
@@ -6218,7 +6218,7 @@ Zlecenie właściciela (2026-12-22): pomiar usunięty tuż przed F5 wracał w �
 Testy: `tests/e2e/spozycie-f5-po-pomiarze.spec.mjs`, `tests/unit/spozycie-f5-historia.test.mjs`,
 `tests/unit/intake-restore-readiness.test.mjs`.
 
-Wersje: `app.js` 256 → 257, `vilda_data_import_export.js` 180 → 181 (`index.html`, `docpro.html`, `kalkulator-klirens.html`, `vilda_smoke_tests.js`); precache append-only; `SW_VERSION` 1.1.866 → 1.1.867; `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje` względem `audyt` `f474bca`.
+Wersje: `app.js` 258 → 259, `vilda_data_import_export.js` 180 → 181 (`index.html`, `docpro.html`, `kalkulator-klirens.html`, `vilda_smoke_tests.js`); precache append-only; `SW_VERSION` 1.1.871 → 1.1.872; `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje` względem `audyt` `71d4719`.
 
 ## Łatka P-ZAKONCZ-WIZYTE-ODCISK — porównanie archiwum wizyty pomija odcisk obliczeń zaawansowanego wzrastania (`vilda_data_import_export.js` 146 → 147, SW 1.1.763, 2026-12-14, decyzja właściciela)
 
