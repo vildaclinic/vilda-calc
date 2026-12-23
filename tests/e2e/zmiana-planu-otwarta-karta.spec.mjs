@@ -194,11 +194,13 @@ test('wizyta w edycji po wygaśnięciu i odnowieniu PRO: „Zakończ wizytę” 
     return Number(window.VildaPersistence.readMainSession()?.user?.weight);
   })).toBe(47.5);
   await ustawPlan('free', page);
+  // Po wygaśnięciu PRO Gabinet zamyka kartę wizyty i wraca na Start. Dopiero potem plan zostaje odnowiony.
+  await page.waitForFunction(() => window.VildaHomeGabinet.getVisibleFormContext() === null);
   await ustawPlan('pro', page);
   const przed = await stan(page);
   expect(przed).toMatchObject({ blokada: true, gotowe: false, pacjent: ids.a });
 
-  await page.locator('#vhomeGabinetHeader').getByRole('button', { name: 'Zakończ wizytę', exact: true }).click();
+  await page.locator('.vgs-open-card').getByRole('button', { name: 'Zakończ wizytę', exact: true }).click();
   await expect(page.locator('#vildaDymek')).toContainText('Dane wpisano w innym planie lub przed zalogowaniem');
   expect(await kartoteka(page)).toEqual(zapisane);
 
