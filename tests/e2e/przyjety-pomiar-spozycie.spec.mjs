@@ -139,6 +139,10 @@ test('DocPro: po przyjęciu poprawionego pomiaru autozapis, następne zapisy, po
   const koniec = await wizyta(start, id, visitId);
   expect(koniec.user).toMatchObject({ height: 160.4, weight: 48 });
   expect(wartosci(koniec)).toEqual(wObu(PRZYJETY));
+  // Granica opisana w ALGORITHMS.md: wynik dla 48 kg policzył ukryty Start z dawnych 43 kg.
+  // Gabinet po wczytaniu zakończonej wizyty liczy go z 44,5 kg.
+  expect(koniec.intake.estKcalPerDay).toBe(2423);
+  await expect.poll(() => kalkulator(start)).toEqual({ masa: '44.5', kcal: 2408 });
 });
 
 // Karta bez historii spożycia: aplikacja tworzy ją z pomiarów „Wzrastania”, więc obie mają te same wiersze. Gdy historia

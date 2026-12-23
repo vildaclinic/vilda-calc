@@ -1555,6 +1555,14 @@ describe('immediate native Save uses only the exact accepted main-session restor
       expect(recalculate).toHaveBeenCalledOnce();
     });
 
+    it('zablokowany wiersz bieżącego pomiaru zostaje bez zmian, także z tym samym identyfikatorem i danymi', async () => {
+      const accepted = { ...form, weight: 41.5 }, { h, rows } = await acceptedCorrection(accepted), locked = tableRow(form);
+      locked.dataset.locked = 'true';
+      rows.unshift(locked);
+      expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true, acceptedHistory: true });
+      expect(rows.map(shown)).toEqual([form, other, accepted].map(expectedCells));
+    });
+
     it('wynik spożycia przelicza się z przyjętej wartości przed końcem zapisu i trafia do kopii roboczej', async () => {
       const accepted = { ...form, weight: 41.5 }, { h, rows, recalculate } = await acceptedCorrection(accepted);
       const flushed = [];
@@ -1691,6 +1699,19 @@ describe('immediate native Save uses only the exact accepted main-session restor
         expect(h.write()).toBe(true);
         expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
         for (const payload of [h.main(), h.snapshots()[1]]) expect(bothIdentified(payload)).toEqual([[other, form], [other, form]]);
+      });
+
+      // Kalkulator ukrytego Startu nie zna zmiany wpisanej w DocPro. Gdy karta ma już przyjętą wartość, sprawdzenie
+      // przed zapisem zatrzymuje go tak samo jak sam zapis.
+      it.each([
+        ['odtworzona sesja', true], ['wczytana karta', false],
+      ])('%s: sprawdzenie przed zapisem po zmianie tego pomiaru w DocPro daje ten sam wynik co zapis (%s)', async (source, passes) => {
+        const { h } = await docpro({ source });
+        await accept(h);
+        expect(ready(h)).toBe(true);
+        table(h, [other, form]);
+        expect(ready(h)).toBe(passes);
+        expect((await h.save())?.saved === true).toBe(passes);
       });
 
       it('pomiar usunięty w DocPro po przyjęciu: do historii spożycia nie wraca dawna wartość', async () => {
@@ -1852,11 +1873,12 @@ describe('immediate native Save uses only the exact accepted main-session restor
     it.each([
       ['wiersz poprawiony podczas zapisu', { whileSaving(h, rows) {
         rows[1].inputs.wt.value = '42'; h.win.intakeHistory[1].weight = 42;
-      } }, { ...form, weight: 42 }],
-      ['zapis bez zgodnej kopii', { confirmed: { ...form, weight: 40 } }, form],
-    ])('%s: spożycie bez zmian', async (_name, options, expected) => {
-      const { h, rows } = await acceptedCorrection({ ...form, weight: 41.5 }, options);
+      } }, { ...form, weight: 42 }, 1],
+      ['zapis bez zgodnej kopii', { confirmed: { ...form, weight: 40 } }, form, 0],
+    ])('%s: spożycie bez zmian', async (_name, options, expected, recalculations) => {
+      const { h, rows, recalculate } = await acceptedCorrection({ ...form, weight: 41.5 }, options);
       expect(await h.save()).toMatchObject({ saved: true });
+      expect(recalculate).toHaveBeenCalledTimes(recalculations);
       expect(shown(rows[1])).toEqual(expectedCells(expected));
       expect(h.win.intakeHistory).toEqual([other, expected]);
       expect((await h.save())?.saved).not.toBe(true);

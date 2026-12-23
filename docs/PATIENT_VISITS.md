@@ -33,6 +33,8 @@ Przed aktualizacją formularza aplikacja sprawdza konto, pacjenta i identyfikato
 
 Jeśli podczas kończenia wizyty w Gabinecie lub DocPro przyjmiesz pomiary z bazy, formularz pokaże uzupełnioną historię. Gabinet może zakończyć wizytę, gdy pełna treść formularza odpowiada potwierdzonej wersji tej samej wizyty w sejfie i status wskazuje zapis. Jeżeli w tym czasie zmienisz jeszcze inne pole, wizyta pozostanie otwarta. Przed kolejnym zapisem sprawdź bieżące wartości.
 
+Przyjęta poprawka pomiaru może zmienić wynik „Szacowanego spożycia energii”. Jeśli stanie się to podczas kończenia wizyty w Gabinecie, zobaczysz komunikat „Wizyta pozostaje otwarta. Sprawdź aktualne zmiany przed zakończeniem.”. Sprawdź nowy wynik i ponownie wybierz „Zakończ wizytę”. DocPro zapisuje przyjęty pomiar, ale wynik spożycia nadal liczy z jego dawnej wartości. Aby zapisać w karcie wynik z przyjętej wartości, otwórz tę wizytę do edycji w Gabinecie i wybierz „Zapisz zmiany”.
+
 ### Kopia robocza po odświeżeniu (2026-12-15)
 
 Przy wznowieniu edycji Gabinet sprawdza pacjenta, wizytę, wersję i skrót treści zapisu w sejfie. Sprawdza też, czy kopia formularza należy do tej wersji. Identyfikator `draftId` jest w szyfrowanej sesji edycji. Pole `_vildaVisitDraft` w kopii przeglądarki zawiera losowe identyfikatory wersji i konkretnej kopii. Przy potwierdzeniu zapisu zmienia się identyfikator wersji. Jeżeli formularz przekazano już narzędziu, potwierdzenie może objąć dokładnie tę kopię. Znaczniki pozostają poza zapisem wizyty.

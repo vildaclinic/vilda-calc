@@ -57399,10 +57399,15 @@ i treść nowego raportu.
   otwarta z komunikatem „Wizyta pozostaje otwarta. Sprawdź aktualne zmiany
   przed zakończeniem.”. Ponowne „Zakończ wizytę” zapisuje nowy wynik i kończy
   wizytę.
-  W DocPro wynik spożycia pozostaje z poprzedniego przeliczenia, dopóki nie
-  przeliczy go Gabinet, także wtedy, gdy wizytę zakończono w DocPro. Przyjęta
-  wartość obowiązuje w DocPro również po powrocie z innego narzędzia do tej
-  samej wizyty. Późniejsza zmiana tego pomiaru przez lekarza ma pierwszeństwo.
+  W DocPro wynik spożycia nadal liczy się z dawnej wartości tego pomiaru,
+  także po zmianie masy lub wzrostu bieżącej wizyty w DocPro. Taki wynik trafia
+  do karty obok historii z przyjętą wartością, również gdy wizytę zakończono
+  w DocPro. Z przyjętej wartości spożycie przelicza się dopiero, gdy Gabinet
+  ponownie wczyta tę wizytę, na przykład po jej otwarciu w Gabinecie albo po
+  odświeżeniu strony. Do karty nowy wynik trafia przy kolejnym zapisie.
+  Przyjęta wartość obowiązuje w DocPro również po powrocie z innego narzędzia
+  do tej samej wizyty. Późniejsza zmiana tego pomiaru przez lekarza ma
+  pierwszeństwo.
   Wzory i progi się nie zmieniły.
 
 Przykład fikcyjny z `tests/e2e/gabinet-wizyta-doroslego-zapis.spec.mjs`. Ostatnia
@@ -57416,7 +57421,11 @@ w wieku 13 lat i 5 miesięcy, 160,4 cm i 47,6 kg, PAL 1,6. Wcześniejszy pomiar
 z 12 lat i 6 miesięcy ma 155 cm i 43 kg, a w drugim oknie poprawiono masę
 na 44,5 kg. Po „Przyjmij dane z bazy” obie historie mają 44,5 kg. Zapis przy
 przyjęciu ma jeszcze wynik 2409 kcal/d. Gabinet przelicza go na 2393 kcal/d
-i zapisuje przy kolejnym zapisie albo przy „Zakończ wizytę”.
+i zapisuje przy kolejnym zapisie albo przy „Zakończ wizytę”. Jeżeli po
+przyjęciu w DocPro zmieniono tam bieżącą masę na 48 kg i zakończono wizytę,
+w karcie jest 2423 kcal/d (liczone od 43 kg). Gabinet po wczytaniu tej wizyty
+pokazuje 2408 kcal/d (liczone od 44,5 kg) i zapisuje ten wynik przy kolejnym
+zapisie.
 
 Przykład fikcyjny z `tests/e2e/pro-wspolny-pomiar.spec.mjs`. Jedna historia,
 wiek 108 miesięcy, 135 cm i 29,1 kg. Po zmianie na 20 kg i ponownym otwarciu
