@@ -129,6 +129,14 @@ test('pierwszy pomiar i punkt GH z tej wizyty: zapis z DocPro jest taki sam jak 
     await expect.poll(() => app.state(id), { timeout: 60_000 }).toMatchObject({ revision: 0, busy: false });
     if (docpro) {
       await app.docpro();
+      // Po oknie punktu GH Start czasem zdąży przeliczyć tabelę. Test sprawdza zapis przed przeliczeniem:
+      // w tabeli jest bieżący pomiar, a historii jeszcze nie ma.
+      expect(await app.start.evaluate(() => {
+        window.vildaFlushPendingIntakeForVisit();
+        window.intakeHistory = null;
+        window.intakeEstimatedKcalPerDay = null;
+        return window.readIntakeRows().length;
+      })).toBe(1);
       await app.save(id, 1);
     }
     const visit = await app.visit(id, visitId);

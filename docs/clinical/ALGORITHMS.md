@@ -58827,7 +58827,7 @@ z dniem pomiaru i identyfikatorem wizyty.
   własnego spożycia lub we „Wzrastaniu” na Starcie, którego kopii Start jeszcze nie
   dopisał. Zwykle taka historia nie została jeszcze wczytana. Odmowa obejmuje też
   wcześniejszy pomiar, który lekarz usunął na Starcie przed wpisaniem bieżącego
-  (ograniczenie sprzed tej zmiany).
+  (ograniczenie sprzed tej zmiany). Start taki zapis przyjmuje.
 - Wyjątek 1: zapisana wizyta ma w spożyciu tylko własny pomiar, a lekarz go poprawia.
   Dawna wartość została zastąpiona, więc nie jest brakującą historią.
 - Wyjątek 2: poprawka wizyty osoby od 18 lat. Start nie pokazuje wtedy „Wzrastania”
@@ -58864,7 +58864,7 @@ pomiarów. Zostają we wcześniejszej wizycie.
 | Zapis z DocPro | Przed zmianą | Po zmianie |
 |---|---|---|
 | pierwszy pomiar | odmowa, brak wizyty w sejfie | pomiar i PAL 1,6, spożycie bez innych pomiarów, jak na Starcie |
-| pierwszy pomiar i punkt GH z tej wizyty | odmowa | tak samo jak na Starcie |
+| pierwszy pomiar i punkt GH z tej wizyty | odmowa, gdy Start nie przeliczył jeszcze tabeli | tak samo jak na Starcie |
 | 150 cm i 62 kg (karta otwiera się sama) | historia z jednym pomiarem | bez zmian |
 | w karcie pomiar 12 l. 6 mies., Start go nie wczytał | odmowa | odmowa |
 
