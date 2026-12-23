@@ -178,9 +178,20 @@ export async function createFictionalAccount(page, { shell = false, waitForAccou
   await page.goto(shell ? '/app.html#/start' : '/index.html', { waitUntil: 'load' });
   let frame = shell ? await shellFrame(page) : page;
   await frame.waitForFunction(() => Boolean(window.VildaVault));
-  const created = await frame.evaluate(password => window.VildaVault.createUser(password, {
-    label: 'Fikcyjny sejf testu panelu siatek', iterations: 10000,
-  }), PASSWORD);
+  const created = await frame.evaluate(async ({ password, pro }) => {
+    const account = await window.VildaVault.createUser(password, {
+      label: 'Fikcyjny sejf testu panelu siatek', iterations: 10000,
+    });
+    // Konto PRO ma plan od pierwszej chwili po rejestracji: unikamy zmiany planu
+    // w otwartym dokumencie (inaczej dokument rejestracji na moment otwiera formularz
+    // Free). Skutku takiej zmiany (od #1362 szkic z innego planu blokuje po
+    // przeładowaniu sesję wzrastania PRO) testy z tym pomocnikiem nie oceniają.
+    if (pro) {
+      const access = window.useFictionalPlan(window.VildaProAccess);
+      access.setPlan('pro', '2099-12-31T23:59:59.000Z');
+    }
+    return account;
+  }, { password: PASSWORD, pro });
   // Fixed-date fixtures use the reload to reset temporary clear/autosave guards.
   // Waiting for those timestamp guards before reloading is opt-in.
   if (waitForAccountReadyBeforeReload) {
