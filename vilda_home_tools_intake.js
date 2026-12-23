@@ -299,6 +299,7 @@
       if (!isCurrent() || !node.isConnected) return false;
       fieldControl(node, 'intake-ageY').dispatchEvent(event('input'));
     }
+    w.VildaBoneAge?.rowsEdited?.(true);
     if (!isCurrent()) return false;
     if (palChanged) pal.dispatchEvent(event('change'));
     if (!isCurrent()) return false;

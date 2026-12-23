@@ -335,14 +335,16 @@ describe('Poprawka pomiaru: wiek kostny tej wizyty', () => {
     await sprzatnij();
     const dawna = await zapisz({current:legacy(9, 138)}), przed = await dawna.kontekst();
     await dawna.popraw(UID, {ageMonths:137, dateISO:dni[137]});
-    expect(await dawna.kontekst()).toEqual(przed);
+    // Dawna wartość bez zmian. Obok powstaje spis pomiarów, do których ją przepisano (tu żadnego poza pomiarem wizyty).
+    expect(await dawna.kontekst()).toEqual({...przed, undated:[{years:9, atAgeMonths:138, copies:[], named:[]}]});
   });
 
   it('nowe badanie nie kasuje wartości bez czasu oznaczenia, także w karcie bez kontekstu wizyty', async () => {
     for (const opis of [{current:legacy(12, 138)}, {bez:true, advanced:{boneAgeYears:12}}]) {
       const k = await zapisz(opis);
       await k.popraw(UID, {boneAgeYears:9});
-      expect(await k.kontekst()).toEqual({version:1, current:st(9, 138, {id:expect.any(String)}), last:legacy(12, 138)});
+      expect(await k.kontekst()).toEqual({version:1, current:st(9, 138, {id:expect.any(String)}), last:legacy(12, 138),
+        undated:[{years:12, atAgeMonths:138, copies:[], named:[]}]});
       expect(await k.badanie()).toEqual([9, 138, 'wizyta']);
       await sprzatnij();
     }

@@ -65,7 +65,13 @@ class El {
   querySelector(s) { return this.querySelectorAll(s)[0] ?? null; }
   addEventListener(typ, fn) { this.sluchacze.push([typ, fn]); }
   removeEventListener() {}
-  dispatchEvent(e) { e.target = this; for (let x = this; x; x = x.parentElement) x.sluchacze.filter(([t]) => t === e.type).forEach(([, fn]) => fn(e)); return true; }
+  // Faza przechwytywania tylko na dokumencie: tak słucha vilda_bone_age.js.
+  dispatchEvent(e) {
+    const przodkowie = []; for (let x = this; x; x = x.parentElement) przodkowie.push(x);
+    e.target = this;
+    [przodkowie.at(-1).przechwyt || [], ...przodkowie.map(x => x.sluchacze)].forEach(lista => lista.filter(([t]) => t === e.type).forEach(([, fn]) => fn(e)));
+    return true;
+  }
   click() { this.dispatchEvent({type:'click', preventDefault() {}, stopImmediatePropagation() {}}); }
   cloneNode() { const x = new El(this.tagName); x.wartosc = this.wartosc; this.attrs.forEach((v, n) => x.setAttribute(n, v));
     x.append(...this.childNodes.map(y => y instanceof El ? y.cloneNode(true) : new Tekst(y.textContent))); return x; }
@@ -103,7 +109,7 @@ const ROZNE = {wiersze:[w('9')], punkty:[p('a', 9.5)]};
 
 // Dziewczynka 11 lat 6 mies., 138 cm, 29,5 kg. Wiersz historii: 10 lat 6 mies., 131,5 cm, 26,5 kg.
 function okno({wiersze = [], punkty = [], pole = null, ostatni = null, free = false, doSprawdzenia = () => false} = {}) {
-  const html = new El('html'); html.classList.add('vilda-home-workspace');
+  const html = new El('html'); html.classList.add('vilda-home-workspace'); html.przechwyt = [];
   const body = html.appendChild(new El('body')), sluchacze = [];
   const nowy = (tag, id, rodzic = body) => { const x = rodzic.appendChild(new El(tag)); x.id = id; return x; };
   const wartosci = {age:'11', ageMonths:'6', height:'138', weight:'29.5', sex:'F', firstName:'Fikcyjna', advBoneAge:pole ? String(pole.years) : ''};
@@ -117,7 +123,7 @@ function okno({wiersze = [], punkty = [], pole = null, ostatni = null, free = fa
     const x = new El('div'); x.className = 'measure-row';
     KLASY.forEach((k, i) => { const y = x.appendChild(new El('input')); y.className = k.slice(1); y.value = [r.lata, r.mies, r.wzrost, r.masa, r.kostny][i]; });
     x.appendChild(new El('button')).className = 'remove-measure';
-    x.querySelector('button').addEventListener('click', () => x.remove());
+    x.querySelector('button').addEventListener('click', () => { win.VildaBoneAge.rowRemoved(x); x.remove(); });
     if (r.uid) x.setAttribute('data-measurement-uid', r.uid);
     if (r.data) x.setAttribute('data-measurement-date', r.data);
     if (r.ghId) x.setAttribute('data-gh-id', r.ghId);
@@ -127,7 +133,7 @@ function okno({wiersze = [], punkty = [], pole = null, ostatni = null, free = fa
   const historia = {state:null, pushState(s) { this.state = s; }, replaceState(s) { this.state = s; }, back() { this.state = null; }};
   const document = {documentElement:html, body, readyState:'complete', createElement:t => new El(t), createElementNS:(_, t) => new El(t), createTextNode:t => new Tekst(t),
     getElementById:id => html.potomkowie().find(x => x.id === id) ?? null, querySelector:s => html.querySelector(s), querySelectorAll:s => html.querySelectorAll(s),
-    addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; }};
+    addEventListener(typ, fn, przechwyt) { (przechwyt ? html.przechwyt : html.sluchacze).push([typ, fn]); }, removeEventListener() {}, dispatchEvent() { return true; }};
   const tak = () => true, nie = () => false;
   const win = {__VILDA_HOME_WORKSPACE_PREVIEW__:true, document, history:historia, location:{href:'http://fikcja/'}, sessionStorage:{getItem:() => null},
     ghTherapyPoints:punkty, vildaBoneAgeContext:{version:1, current:pole, last:ostatni},
@@ -386,6 +392,56 @@ describe('„To badanie jest z tego pomiaru” w „Danych i pomiarach”', () =
     expect(badania(o)).toEqual([[9, 138], []]);
     o.otworz();
     expect(pytania(o)).toEqual([]);
+  });
+
+  it('wskazany pomiar z wiekiem późniejszym niż wizyta: wskazanie idzie za poprawionym wiekiem', () => {
+    const o = okno(DAWNA);
+    kliknij(o, 0);
+    o.wpisz(o.poleWiersza(0), '11'); o.wpisz(o.poleWiersza(1), '9');
+    expect(przyciski(o)[0]).toBe('Cofnij');
+    o.zastosuj();
+    expect(badania(o)).toEqual([null, [120]]);
+    o.otworz();
+    o.wpisz(o.poleWiersza(1), '3');
+    expect(przyciski(o)).toEqual(['To badanie jest z tego pomiaru']);
+    o.zastosuj();
+    expect(badania(o)).toEqual([[9, 135], [120]]);
+  });
+
+  it('bez wieku pomiaru okno niczego nie obiecuje, a po jego wpisaniu pyta ponownie', () => {
+    const o = okno(DAWNA);
+    kliknij(o, 0);
+    o.wpisz(o.poleWiersza(0), ''); o.wpisz(o.poleWiersza(1), '');
+    expect(przyciski(o)).toEqual(['To badanie jest z tego pomiaru']);
+    o.wpisz(o.poleWiersza(0), '10');
+    expect(przyciski(o)[0]).toBe('Cofnij');
+    o.wpisz(o.poleWiersza(0), '');
+    o.zastosuj();
+    expect(badania(o)).toEqual([null, [120]]);
+    o.otworz();
+    // Pomiar bez wieku stoi teraz na końcu listy.
+    expect(o.poleWiersza(0, 1).value).toBe('');
+    o.wpisz(o.poleWiersza(0, 1), '10'); o.wpisz(o.poleWiersza(1, 1), '6');
+    o.zastosuj();
+    expect(badania(o)).toEqual([null, [120, 126]]);
+  });
+
+  it.each(['', '10'])('skasowana (%j) i wpisana z powrotem liczba: okno od razu pyta, tak jak potem formularz', posrednia => {
+    const o = okno({...DAWNA, punkty:[p('a', 9.5)]});
+    o.wpisz(o.poleWiersza(4), posrednia); o.zastosuj(); o.otworz();
+    o.wpisz(o.poleWiersza(4), '9');
+    const teksty = o.teksty();
+    expect(teksty.join()).toContain('Obliczenia korzystają z 9,5 l.');
+    o.zastosuj();
+    expect(badania(o)).toEqual([[9.5, 126], [120]]);
+    o.otworz();
+    expect(o.teksty()).toEqual(teksty);
+    const bez = okno(DAWNA);
+    bez.wpisz(bez.poleWiersza(4), posrednia); bez.zastosuj(); bez.otworz();
+    bez.wpisz(bez.poleWiersza(4), '9');
+    expect(przyciski(bez)).toHaveLength(2);
+    kliknij(bez, 0); bez.zastosuj();
+    expect(badania(bez)).toEqual([[9, 126], [120]]);
   });
 
   it('wartość z pola dawnej wizyty: „To badanie jest z tej wizyty”', () => {

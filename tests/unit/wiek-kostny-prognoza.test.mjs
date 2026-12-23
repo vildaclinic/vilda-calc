@@ -17,9 +17,10 @@ const powod = h => (h.html.match(/data-bone-age-excluded>([^<]*)/) || [])[1] ?? 
 const BRAK = { bp: null, rwt: null, reinehr: null, wynik: null };
 const przepisane = h => h.kosc.study().przepisane.map(r => r.ageMonths);
 const badanieKarty = h => { const b = h.kosc.study().badanie; return b && [b.lata, b.atAgeMonths]; };
+const koniecPisania = (h, target) => h.doc.dispatchEvent({ type: 'change', target, isTrusted: true });
 const zmien = (h, nr, wartosc) => {
   h.popraw(h.wiersze[nr], { '.adv-bone-age': wartosc });
-  h.doc.dispatchEvent({ type: 'change', target: h.wiersze[nr].querySelector('.adv-bone-age'), isTrusted: true });
+  koniecPisania(h, h.wiersze[nr].querySelector('.adv-bone-age'));
 };
 
 describe('prognoza tylko z badania nie starszego niż 12 miesięcy', () => {
@@ -241,14 +242,91 @@ describe('dawna wartość bez daty badania', () => {
     expect([badanieKarty(u), przepisane(u)]).toEqual([[9, 120], [130]]);
   });
 
+  it('liczba w połowie pisania w polu wizyty niczego nie potwierdza', () => {
+    const gotowe = { punkty: [punkt('g', TERAZ, 9, { measurementUid: 'm-wizyta', height: 138, weight: 29.5 })] };
+    const zrodla = [[[], gotowe], [[wiersz(TERAZ, 9, { uid: 'm-wizyta', height: 138, weight: 29.5 })], {}]];
+    for (const [rows, opcje] of zrodla) for (const wpisy of [['9', '9.', '9.5'], ['9.5']]) {
+      const h = formularz({ silniki: true, ...opcje });
+      h.win.VildaDataImportExport.currentMeasurementUid = () => 'm-wizyta';
+      h.wczytaj(kontekst(badanie(9, TERAZ, 'legacy')), rows, { restore: true });
+      wpisy.forEach(tekst => h.wpisz('advBoneAge', tekst));
+      koniecPisania(h, h.pola.get('advBoneAge'));
+      expect([badanieKarty(h), h.kosc.study().konflikty, h.win.vildaBoneAgeContext.undated], wpisy.join()).toEqual([[9.5, TERAZ], [], undefined]);
+      h.wpisz('advBoneAge', '');
+      koniecPisania(h, h.pola.get('advBoneAge'));
+      expect([badanieKarty(h), metody(h)]).toEqual([null, BRAK]);
+    }
+  });
+
+  it('dokończona liczba potwierdza wizytę także po wcześniejszych znakach, a nowy pacjent niczego nie dziedziczy', () => {
+    const h = otworz(kontekst(badanie(9, TERAZ, 'legacy')), [wiersz(126, 9)]);
+    ['8', '', '9'].forEach(tekst => h.wpisz('advBoneAge', tekst));
+    koniecPisania(h, h.pola.get('advBoneAge'));
+    expect([badanieKarty(h), przepisane(h), metody(h).bp]).toEqual([[9, TERAZ], [126], 164.6]);
+    h.wpisz('advBoneAge', '10');
+    h.wczytaj(kontekst(), [], { restore: true });
+    h.wpisz('advBoneAge', '10.5');
+    expect(h.win.vildaBoneAgeContext).not.toHaveProperty('undated');
+  });
+
+  it('wiek poprawiony w „Szacowanym spożyciu energii”: kopia zostaje kopią, badanie badaniem', () => {
+    const spozycie = (h, nr, miesiace) => {
+      h.wiersze[nr].querySelector('.adv-age-months').value = miesiace;
+      h.kosc.rowsEdited();
+      const rzad = {};
+      rzad.closest = selektor => selektor === '#intakeMeasurements .measure-row-intake' ? rzad : null;
+      koniecPisania(h, rzad);
+    };
+    const kopie = otworz(kontekst(null, badanie(9, 126, 'legacy')), [wiersz(114, 9), wiersz(126, 9)]);
+    kopie.kosc.study();
+    spozycie(kopie, 1, '8');
+    expect([badanieKarty(kopie), przepisane(kopie), metody(kopie)]).toEqual([null, [114, 128], BRAK]);
+    const wlasne = otworz(kontekst(null, badanie(9, 126, 'legacy')), [wiersz(128, 9)]);
+    expect(badanieKarty(wlasne)).toEqual([9, 128]);
+    spozycie(wlasne, 0, '5');
+    expect([badanieKarty(wlasne), przepisane(wlasne)]).toEqual([[9, 125], []]);
+  });
+
+  it('dawny punkt GH bez identyfikatora pomiaru zostaje kopią po poprawie jego wieku', () => {
+    const h = otworz(DAWNA(), [wiersz(120, 9)], { punkty: [punkt('g', 126, 9)] });
+    h.kosc.study();
+    h.popraw(h.wiersze[0], { '.adv-age-months': '1' });
+    koniecPisania(h, h.wiersze[0].querySelector('.adv-age-months'));
+    const poprawiony = uid => { h.win.ghTherapyPoints = [punkt('g', 127, 9, uid)]; };
+    poprawiony();
+    expect([badanieKarty(h), przepisane(h), metody(h)]).toEqual([null, [121, 127], BRAK]);
+    poprawiony({ measurementUid: 'm-nadany' });
+    expect([badanieKarty(h), przepisane(h)]).toEqual([null, [121, 127]]);
+  });
+
+  it('kopia z wyczyszczonym i wpisanym ponownie wiekiem pomiaru zostaje kopią', () => {
+    const h = otworz(DAWNA(), [wiersz(126, 9)]);
+    h.kosc.study();
+    // „Zastosuj dane” wpisuje oba pola wieku, zanim wyśle zdarzenia.
+    const wiek = (lata, miesiace) => {
+      h.wiersze[0].querySelector('.adv-age-years').value = lata;
+      h.popraw(h.wiersze[0], { '.adv-age-months': miesiace });
+      koniecPisania(h, h.wiersze[0].querySelector('.adv-age-months'));
+    };
+    wiek('', '');
+    wiek('11', '0');
+    expect([badanieKarty(h), przepisane(h), metody(h)]).toEqual([null, [132], BRAK]);
+  });
+
   it('historia do sprawdzenia: znacznik bez spisu, a kopie rozpoznaje się po jej sprawdzeniu', () => {
     const h = formularz({ silniki: true });
     const doSprawdzenia = tak => { h.win.VildaGrowthHistory = { ...h.win.VildaGrowthHistory, pending: () => tak }; };
     doSprawdzenia(true);
     h.wczytaj(kontekst(badanie(9, TERAZ, 'legacy')), [wiersz(120, 9), wiersz(126, 9)], { restore: true });
     h.wpisz('advBoneAge', '10');
+    expect(h.win.vildaBoneAgeContext).toMatchObject({ current: { years: 10 }, last: badanie(9, TERAZ, 'legacy') });
+    // Następna wizyta z zapisu, którego historii nie wolno jeszcze czytać.
+    const zapis = { user: { age: 11, ageMonths: 6, height: 138 }, growthHistoryReviewRequired: true,
+      advanced: { boneAgeContext: kopia(h.win.vildaBoneAgeContext), data: { measurements: [wiersz(120, 9), wiersz(126, 9)] } } };
+    h.kosc.load(zapis);
     expect(h.win.vildaBoneAgeContext.undated).toEqual([{ years: 9, atAgeMonths: TERAZ, named: [] }]);
     doSprawdzenia(false);
+    h.tabela(wiersz(120, 9), wiersz(126, 9));
     expect([badanieKarty(h), przepisane(h)]).toEqual([[10, TERAZ], [120, 126]]);
   });
 

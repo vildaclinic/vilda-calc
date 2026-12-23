@@ -100,7 +100,18 @@
   // Wartość bez czasu oznaczenia ustępuje nowemu badaniu, ale zostaje po niej znacznik: jej kopie w wierszach historii nie
   // stają się przez to badaniami. `before` to kontekst sprzed zmiany.
   function keepUndated(before, next) {
-    return rule() ? w.VildaTempoWzrastania.zachowajBezDaty?.(before, next) || next : next;
+    var uid = w.VildaDataImportExport?.currentMeasurementUid?.();
+    return rule() ? w.VildaTempoWzrastania.zachowajBezDaty?.(before, next, uid, uid) || next : next;
+  }
+
+  // Kontekst wizyty, po której otwiera się następna. Spis kopii powstaje z jej zapisu, zanim jej pomiar stanie się wierszem
+  // historii: wiersz z nowym badaniem wyglądałby jak koniec przepisanych wartości.
+  function closedVisit(payload) {
+    var context = readPayload(payload), engine = w.VildaTempoWzrastania, user = payload && payload.user || {}, visit = payload && payload.visit;
+    if (!rule() || !engine.zapamietajKopie) return context;
+    var uid = typeof user.measurementUid === 'string' && user.measurementUid.trim() ? user.measurementUid
+      : visit && visit.visitId ? 'm-visit-' + visit.visitId : null;
+    return engine.zachowajBezDaty(context, engine.zapamietajKopie(context, engine.badaniaZapisu(payload).kopie), uid, uid);
   }
 
   // Kopie według wierszy sprzed poprawki, która właśnie się zapisuje.
@@ -206,6 +217,13 @@
     fieldSnapshot = input ? String(input.value || '') : state.current ? String(state.current.years) : '';
   }
 
+  // Nowy wynik w polu. Dawna wartość bez czasu zostaje w karcie jako „ostatni znany”, tak samo jak po „Edytuj” w Historii.
+  function enter(ba) {
+    var replaced = state.current;
+    state.current = ba === null ? null : newObservation(ba);
+    if (rule() && ba !== null && replaced && replaced.source === 'legacy') state.last = state.last || replaced;
+  }
+
   function newObservation(ba) {
     var id;
     if (w.crypto && typeof w.crypto.randomUUID === 'function') id = w.crypto.randomUUID();
@@ -220,8 +238,7 @@
     var value = input ? String(input.value || '') : fieldSnapshot;
     if (input && value !== fieldSnapshot) {
       var ba = years(value);
-      if (ba === null) state.current = null;
-      else if (!state.current || state.current.years !== ba) state.current = newObservation(ba);
+      if (ba === null || !state.current || state.current.years !== ba) enter(ba);
       fieldSnapshot = value;
     }
     var at = currentAge();
@@ -293,6 +310,11 @@
       if (row) pairs.push({ punkt: point, pomiar: row });
     });
     nodes.forEach(noteRow);
+    // Wiersz bez wieku nie trafia do zebranych. Przed poprawką miał wiek i mógł być kopią, więc spis musi go objąć.
+    if (settled) nodes.forEach(function (node) {
+      var noted = rowStudies.get(node);
+      if (noted && noted.settled.at !== null && !collected.some(function (row) { return row.rowNode === node; })) rows.push({ rowNode: node });
+    });
     if (settled) rows.forEach(function (row) {
       var noted = rowStudies.get(row.rowNode), was = noted && noted.settled;
       if (was) Object.assign(row, { ageMonths: was.at, boneAgeYears: was.years, dateISO: was.dateISO, uid: was.uid });
@@ -488,6 +510,13 @@
     persist();
   }
 
+  // Liczba, którą wiersz miał przy pierwszym odczycie. Wpisana z powrotem niczego nie potwierdza.
+  function firstYears(node) {
+    noteRow(node);
+    var noted = rowStudies.get(node);
+    return noted ? noted.first : null;
+  }
+
   function rowRemoved(node) {
     if (w.__vildaPersistRestoring || !rule() || !state) return;
     noteRow(node);
@@ -507,10 +536,13 @@
       var item = formReading().doWskazania.filter(function (own) {
         return own.pomiar.rowNode === node || own.pomiar.ghId != null && String(own.pomiar.ghId) === node.getAttribute('data-gh-id');
       })[0];
-      if (item) state = engine.potwierdzBadanie(state, { years: item.lata, uid: item.pomiar.uid, atAgeMonths: item.atAgeMonths }, copiesBefore());
+      // Pomiaru z wiekiem późniejszym niż wizyta nie ma wśród ocenianych. Wskazanie idzie potem za jego poprawionym wiekiem.
+      var own = item ? { years: item.lata, uid: item.uid, atAgeMonths: item.atAgeMonths } : rowPoint(rowStudy(node));
+      if (own.years !== null) state = engine.potwierdzBadanie(state, own, copiesBefore());
     } else if (state.current && state.current.source === 'legacy' && at !== null) {
-      state = engine.potwierdzBadanie(state, { years: state.current.years, atAgeMonths: at }, copiesBefore());
-      state.current = newObservation(state.current.years);
+      var uid = w.VildaDataImportExport?.currentMeasurementUid?.() || null;
+      state = engine.potwierdzBadanie(state, { years: state.current.years, uid: uid, atAgeMonths: at }, copiesBefore());
+      enter(state.current.years);
     }
     persist();
     updateInfo();
@@ -532,6 +564,7 @@
   // Nowe dane w formularzu. Napis powstaje z samego kontekstu, a tabelę i punkty czyta najbliższe przeliczenie.
   function startForm(next) {
     state = next;
+    typing = null;
     formContexts = new WeakSet();
     rowStudies = new WeakMap();
     writeField();
@@ -578,8 +611,11 @@
   }
 
   function load(payload, options) {
-    var next = readPayload(payload);
-    if (!(options && options.restore === true)) next = keepUndated(next, { version: 1, current: null, last: clone(next.current || next.last) });
+    var next = readPayload(payload), closed = options && options.restore === true ? null : closedVisit(payload);
+    if (closed) {
+      next = { version: 1, current: null, last: clone(closed.current || closed.last) };
+      if (rule()) next = w.VildaTempoWzrastania.zachowajBezDaty?.(closed, next) || next;
+    }
     replacePatient(next);
     return clone(state);
   }
@@ -770,22 +806,34 @@
     });
   }
 
+  // Pole wizyty przed wpisywaniem. Liczba w połowie pisania („9” przed „9,5”) nie jest jeszcze badaniem: każdy znak liczymy
+  // od tego stanu, a kończy go zdarzenie change albo wpis w innym polu. Zmiana znaczników z innego miejsca zaczyna od nowa.
+  var typing = null;
+  function typed() {
+    if (!typing || typing.marks !== JSON.stringify(state.undated)) typing = { before: clone(state) };
+    return typing.before;
+  }
+
   function historyRow(target) {
     return target && target.closest?.('#advMeasurements .measure-row') || null;
   }
 
   function onInput(event) {
     var target = event && event.target;
+    if (!target || target.id !== 'advBoneAge') typing = null;
     if (historyRow(target)) rowsEdited(event.type === 'change');
     if (!target || ['advBoneAge', 'age', 'ageMonths'].indexOf(target.id) < 0) return;
     if (target.id === 'advBoneAge' && !applying && !w.__vildaPersistRestoring) {
       ensure();
-      var ba = years(target.value), before = clone(state);
-      if (ba === null) state.current = null;
-      else if (!state.current || state.current.years !== ba || (state.current.source === 'legacy' && event.isTrusted !== false)) {
-        state.current = newObservation(ba);
+      var ba = years(target.value), before = typed(), entered = state.current;
+      state = clone(before);
+      if (ba === null || !state.current || state.current.years !== ba || (state.current.source === 'legacy' && event.isTrusted !== false)) {
+        enter(ba);
+        // Ten sam wynik z poprzedniego znaku albo z samego zatwierdzenia pola to jedno badanie.
+        if (ba !== null && entered && entered.source === 'measured' && entered.years === ba && entered.atAgeMonths === state.current.atAgeMonths) state.current = entered;
       }
       state = keepUndated(before, state);
+      typing = event.type === 'change' ? null : { before: before, marks: JSON.stringify(state.undated) };
       fieldSnapshot = String(target.value || '');
     }
     capture();
@@ -795,6 +843,10 @@
     if (!w.document || !w.document.addEventListener) return;
     w.document.addEventListener('input', onInput, true);
     w.document.addEventListener('change', onInput, true);
+    // Tabela „Szacowane spożycie energii” przepisuje pomiar do połączonego wiersza, zanim to zdarzenie dojdzie tutaj.
+    w.document.addEventListener('change', function (event) {
+      if (event.target?.closest?.('#intakeMeasurements .measure-row-intake')) rowsEdited(true);
+    });
     w.document.addEventListener('focusin', function (event) {
       var row = historyRow(event.target);
       if (row && rule()) { ensure(); noteRow(row); }
@@ -808,6 +860,7 @@
   w.VildaBoneAge = {
     VERSION: '1',
     readPayload: readPayload,
+    closedVisit: closedVisit,
     normaliseContext: normaliseContext,
     load: load,
     restoreContext: restoreContext,
@@ -830,6 +883,7 @@
     pointCopies: pointCopies,
     rowCopies: rowCopies,
     rowsEdited: rowsEdited,
+    firstYears: firstYears,
     rowRemoved: rowRemoved,
     confirmStudy: confirmStudy,
     acceptLast: acceptLast,

@@ -448,7 +448,7 @@
     // Te same kroki, które po „Zastosuj dane” wykona formularz (vilda_bone_age.js): najpierw spis kopii wartości bez daty.
     var context = rule.zapamietajKopie(bone.capture(), study.kopie), visit = boneYears(draft.values.advBoneAge);
     if (draft.confirmed.has('visit') || visit !== boneYears(value('advBoneAge')))
-      context = rule.zachowajBezDaty(context, Object.assign({}, context, { current: visit && { years: visit, atAgeMonths: at, source: 'measured' } }));
+      context = rule.zachowajBezDaty(context, Object.assign({}, context, { current: visit && { years: visit, atAgeMonths: at, source: 'measured' } }), uid, uid);
     var measurements = listedRows(therapyReadings()).map(function (row) {
       var values = correctedMeasurement(row), measurement = { rowNode: row.node, uid: row.uid, dateISO: row.dateISO,
         ghId: row.protected ? row.node.getAttribute('data-gh-id') : null,
@@ -458,7 +458,7 @@
       var was = { years: before ? boneYears(before[4]) : null, uid: row.uid, atAgeMonths: before ? 12 * Number(before[0]) + Number(before[1]) : null };
       if (!row.protected) context = rule.poprawionyPomiar(context, was, after);
       if (draft.confirmed.has(row.key)) context = rule.potwierdzBadanie(context, Object.assign(after, { years: draft.confirmed.get(row.key) }));
-      else if (!row.protected && after.years !== null && after.years !== was.years) context = rule.potwierdzBadanie(context, after);
+      else if (!row.protected && after.years !== null && after.years !== was.years && after.years !== (row.node ? bone.firstYears(row.node) : null)) context = rule.potwierdzBadanie(context, after);
       copies.forEach(function (node, point) {
         if (node && node === row.node && keepsPoint(row, !!row.uid && point.measurementUid === row.uid)) pairs.push({ punkt: point, pomiar: measurement });
       });
@@ -527,8 +527,9 @@
       draft.confirmed.forEach(function (years, name) {
         var row = draft.rows.find(function (r) { return r.key === name; }), own = boneYears(name === 'visit' ? draft.values.advBoneAge : row ? row.values[4] : '');
         // Pusty wiek kostny ma wiersz, przy którym liczbę podaje tylko punkt leczenia GH. Wyczyszczony w szkicu nim nie jest.
-        if (own === years || own === null && row && row.node && !rowValues(row.node)[4]) values.set(name, years);
-        else draft.confirmed.delete(name);
+        if (own !== years && !(own === null && row && row.node && !rowValues(row.node)[4])) draft.confirmed.delete(name);
+        // Bez wieku pomiaru nie ma czego obiecać; wskazanie wraca, gdy wiek jest znów wpisany.
+        else if (!row || correctedMeasurement(row)[0] !== null) values.set(name, years);
       });
       reading.doWskazania.forEach(function (item) {
         var row = draft.rows.find(function (r) {

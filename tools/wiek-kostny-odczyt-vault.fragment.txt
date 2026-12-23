@@ -95,6 +95,9 @@ function MeasurementStudyMerge(payload, own, other) {
   const [ours, theirs] = [own, other].map(record => rule.zapamietajKopie(MeasurementStudySaved(record), MeasurementStudyCopies(record)));
   const context = rule.zachowajBezDaty(theirs, ours);
   if (!context.undated) return;
+  // The other record's value of unknown time stays visible as the last known one.
+  const legacy = [theirs.current, theirs.last].find(study => study?.source === 'legacy');
+  if (legacy && !context.last && context.current?.source !== 'legacy') context.last = {...legacy};
   payload.advanced.boneAgeContext = context;
   (payload.advanced.data ||= {}).boneAgeContext = JSON.parse(JSON.stringify(context));
 }
@@ -105,7 +108,8 @@ function MeasurementStudyWrite(payload, saved, current, last, moves, copies, nam
   const rule = v.VildaTempoWzrastania, point = facts => facts && {years: facts.years, uid: facts.uid, atAgeMonths: facts.month};
   let context = {...saved, current, last};
   if (rule?.zachowajBezDaty) {
-    context = rule.zachowajBezDaty(saved, context);
+    const uid = MeasurementCurrentUid(payload);
+    context = rule.zapamietajKopie(rule.zachowajBezDaty(saved, context, uid, uid), copies);
     for (const {before, after} of moves) context = rule.poprawionyPomiar(context, point(before), point(after), copies);
     if (named) context = rule.potwierdzBadanie(context, point(named), copies);
   }
@@ -126,7 +130,10 @@ function MeasurementStudyFollow(payload, group) {
   const user = payload.user, row = group.copies[0]?.row, before = row && MeasurementStudyFacts(payload, row);
   const now = () => ({month: Bag(user.age, user.ageMonths), day: user.measuredAtISO || null}), visit = now();
   const saved = MeasurementStudySaved(payload), copies = MeasurementStudyCopies(payload), uid = MeasurementCurrentUid(payload) || null;
+  // Height or weight alone says nothing about the studies.
+  const place = () => JSON.stringify([now(), row && [tn(row), row.dateISO || null]]), start = place();
   return function (bone, removed) {
+    if (bone === undefined && !removed && place() === start) return;
     let {current = null, last = null} = saved;
     const after = !row || removed || group.current && bone != null ? null
       : {month: tn(row), day: row.dateISO || null, uid: row.uid || null, years: bone === undefined ? before.years : bone};

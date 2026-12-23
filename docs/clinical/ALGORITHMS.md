@@ -16315,16 +16315,27 @@ pierwszeństwo przed innym pomiarem z tego samego miesiąca.
   `{ years, atAgeMonths, copies, named }`. `years` to dawna wartość bez czasu,
   `atAgeMonths` miesiąc wizyty, przy której ją zapisano. `copies` to pomiary,
   do których starsza wersja ją przepisała, `named` to pomiary wskazane przez
-  lekarza. Pomiar jest zapisany identyfikatorem i miesiącem; bez identyfikatora
-  samym miesiącem. Wskazanie ma pierwszeństwo przed kopią. Pole powstaje dopiero,
-  gdy nowe badanie zajmuje miejsce dawnej wartości, lekarz wskazuje jej pomiar
-  albo zmienia się któryś pomiar. Bez niego kopie w starszych wierszach stawały
-  się po nowym badaniu badaniami z datą.
+  lekarza. Pomiar jest zapisany identyfikatorem i miesiącem, dawny punkt GH bez
+  identyfikatora pomiaru numerem punktu (`gh-…`), a inny pomiar bez
+  identyfikatora samym miesiącem. Wpis z identyfikatorem ma pierwszeństwo przed
+  wpisem z samym miesiącem, a przy równej dokładności wskazanie przed kopią.
+- Pole `undated` powstaje dopiero, gdy nowe badanie zajmuje miejsce dawnej
+  wartości albo ma tę samą liczbę, lekarz wskazuje jej pomiar, zmienia się
+  któryś pomiar (także sam pomiar wizyty: „Edytuj”, „Usuń pomiar”) albo otwiera
+  się następna wizyta. Bez niego kopie w starszych wierszach stawały się po
+  nowym badaniu badaniami z datą. Poprawka samego wzrostu albo masy go nie
+  tworzy.
 - Znacznik bez spisu `copies` (historia czekała wtedy na „Sprawdź pomiary”)
   czyta się według układu liczb, jak w kroku 4, do miesiąca `atAgeMonths`.
 - Listy tylko rosną. Dwa urządzenia i „Scal pacjentów” łączą je bez utraty
   wskazań. Wpis pomiaru, który ma dziś inną liczbę albo został usunięty, nic nie
-  robi.
+  robi. Dawna wartość drugiej karty zostaje po „Scal pacjentów” jako „ostatni
+  znany”, jeśli karta docelowa nie ma własnego wyniku w tym miejscu.
+- Liczba wpisywana w polu wizyty liczy się dopiero w całości: „9” na początku
+  „9,5” niczego nie potwierdza. Dawna wartość, którą nowa liczba zastąpiła
+  w polu, zostaje jako „ostatni znany” i wraca po skasowaniu nowej.
+- Dwóch pomiarów bez identyfikatora z tego samego miesiąca i z tą samą liczbą
+  nie da się rozróżnić: wskazanie jednego obejmuje oba.
 - Potwierdzenie nie zmienia wiersza ani dawnej wartości. Idzie za poprawionym
   wiekiem albo datą pomiaru i kończy się z usuniętą lub zmienioną liczbą; dawna
   wartość wraca wtedy jako „ostatni znany”, bez daty. Ta liczba wpisana przy
@@ -16573,7 +16584,8 @@ wieku kostnego: woła `badaniaZapisu`. Blok natywny bez zmian.
   i `wiek-kostny-odczyt-vault-boundary.test.mjs`: Historia, korekta, usunięcie,
   „Przyjmij dane z bazy” i warstwa sejfu;
 - `tests/unit/wiek-kostny-spis-kopii.test.mjs`: kopie i wskazany pomiar po
-  zapisie z drugiego urządzenia i po „Scal pacjentów”;
+  zapisie z drugiego urządzenia, po „Scal pacjentów”, po poprawce albo usunięciu
+  pomiaru wizyty i po otwarciu następnej wizyty;
 - `tests/unit/wiek-kostny-zapis-wizyty.test.mjs`: co trafia do wiersza
   poprzedniej wizyty;
 - `tests/unit/native-save-owned-carry.test.mjs`: po „Przyjmij dane z bazy”
