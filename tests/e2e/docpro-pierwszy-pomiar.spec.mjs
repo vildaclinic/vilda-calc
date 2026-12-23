@@ -2,6 +2,7 @@ import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { finishDocProVisit, openPatientOverview, openVisitAnalysis, runCardAction } from '../support/gabinet-visit-navigation.mjs';
 import { closeChromeMenu, visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
+import { BLOCK, DIALOG, HEADER, NATIVE, TREATMENT } from '../support/gh-punkty-karta-r3.mjs';
 
 // P-DOCPRO-PIERWSZY-POMIAR (docs/clinical/ALGORITHMS.md). Karta „Szacowane spożycie energii” bez pomiarów zostaje
 // na Starcie zamknięta i pusta. DocPro zapisuje wtedy pomiar tak samo jak Start.
@@ -103,6 +104,45 @@ test('pierwszy pomiar zapisany w DocPro jest taki sam jak zapisany na Starcie', 
   const corrected = await app.visit(app.ids.b, visitId);
   expect(corrected.payload.user).toMatchObject({ height: 160.4, weight: 47.9, measuredAtISO: '2026-11-18' });
   expect(corrected.payload.intake).toEqual(withWeight(47.9).intake);
+});
+
+// Karta → Leczenie → „Włącz leczenie z tej wizyty”. Okno punktu od razu zapisuje wizytę ze Startu.
+async function startGhTreatment(start) {
+  await start.locator(HEADER).getByRole('tab', { name: 'Przegląd', exact: true }).click();
+  await start.locator(`${NATIVE} .vhome-b1-nav [data-tab="treatment"]`).click();
+  await start.locator(`${TREATMENT} [data-treatment-action="new-therapy"]`).click();
+  await start.locator('#vhomePatientTreatmentChooser').getByRole('button', { name: 'Leczenie hormonem wzrostu / IGF-1' }).click();
+  await start.locator(BLOCK).getByRole('button', { name: 'Włącz leczenie z tej wizyty' }).click();
+  const dialog = start.locator(DIALOG);
+  await dialog.getByLabel('Dawka podawana (mg/dobę)').fill('0,7');
+  await dialog.getByRole('button', { name: 'Zapisz Włączenie', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
+test('pierwszy pomiar i punkt GH z tej wizyty: zapis z DocPro jest taki sam jak ze Startu', async ({ page }) => {
+  const app = await account(page, { a: withoutMeasurements(), b: withoutMeasurements() });
+  // Wizyta zapisana ze Startu albo potem jeszcze raz z DocPro. Punkty mają własne identyfikatory i identyfikator swojej wizyty.
+  const saved = async (id, docpro) => {
+    const visitId = await app.open(id);
+    await app.measure(app.start, '160.4', '47.6');
+    await startGhTreatment(app.start);
+    await expect.poll(() => app.state(id), { timeout: 60_000 }).toMatchObject({ revision: 0, busy: false });
+    if (docpro) {
+      await app.docpro();
+      await app.save(id, 1);
+    }
+    const visit = await app.visit(id, visitId);
+    return { ...measured(visit), points: visit.payload.ghTherapyPoints.map(({ id: pointId, measurementUid, ...point }) =>
+      ({ ...point, named: !!pointId, ofVisit: measurementUid === `m-visit-${visitId}` })) };
+  };
+  const expected = await saved(app.ids.a, false);
+  expect(expected.intake).toMatchObject({ history: [{ ageMonths: 161, height: 160.4, weight: 47.6 }], estKcalPerDay: null });
+  expect(expected.points).toMatchObject([{ type: 'start', ageYears: 13, ageMonths: 5, height: 160.4, weight: 47.6, doseAbs: 0.7,
+    dateISO: '2026-11-18', named: true, ofVisit: true }]);
+  await runCardAction(app.start, 'finish');
+  await expect.poll(async () => (await app.state(app.ids.a)).mode, { timeout: 60_000 }).toBe('browse');
+
+  expect(await saved(app.ids.b, true)).toEqual(expected);
 });
 
 test('DocPro nie zapisuje wizyty, gdy Start nie ma pomiarów „Spożycia” z karty', async ({ page }) => {

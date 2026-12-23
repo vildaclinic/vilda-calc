@@ -6,7 +6,9 @@ import { describe, expect, it } from 'vitest';
 // Porównanie z zapisem na Starcie w przeglądarce: tests/e2e/docpro-pierwszy-pomiar.spec.mjs. Dane są fikcyjne.
 const SOURCE = fs.readFileSync('vilda_data_import_export.js', 'utf8')
   .replace('function applyDocProVisitIntake(', 'window.applyDocProVisitIntake=applyDocProVisitIntake;function applyDocProVisitIntake(')
-  .replace('function prepareWorkingVisitIntake(', 'window.prepareWorkingVisitIntake=prepareWorkingVisitIntake;function prepareWorkingVisitIntake(');
+  .replace('function prepareWorkingVisitIntake(', 'window.prepareWorkingVisitIntake=prepareWorkingVisitIntake;function prepareWorkingVisitIntake(')
+  .replace('function rememberCommittedSave(', `window.confirmSave=result=>rememberCommittedSave(
+    captureSaveReceiptScope(r.VildaVault,vildaApplyLoadedDataSequence),result,latestCommittedSaveSequence);function rememberCommittedSave(`);
 const RUNTIME = fs.readFileSync('vilda_estimated_intake_runtime.js', 'utf8');
 const VISIT = { patientId: 'fikc-pacjent', visitId: 'fikc-wizyta-1' };
 const USER = { sex: 'M', age: 13, ageMonths: 5, height: 160.4, weight: 47.6 };
@@ -33,14 +35,17 @@ function panel(fields) {
 // rows: tabela „Szacowanego spożycia” na Starcie, growth: tabela „Wzrastania” na Starcie,
 // intake: spożycie w karcie lub szkicu, z którego korzysta DocPro, archive: spożycie zapisane w sejfie,
 // inherited: pomiary „Wzrastania” z karty bez własnego spożycia (nowa wizyta), chart: „Wzrastanie” poprawianej wizyty,
-// supplied: karta podała Startowi spożycie (także puste),
+// supplied: karta podała Startowi spożycie (także puste), draft: dane pacjenta w szkicu, z którym otworzył się DocPro,
+// loaded: dane pacjenta w zapisanej wizycie, którą Start otworzył do poprawki,
+// confirmed: dane pacjenta w potwierdzonym poprzednim zapisie tej wizyty,
 // history: historia policzona przez Start, gdy inna niż tabela, uncalculated: historia, którą Start zapisałby bez obliczenia.
 function open({ user = USER, startUser = user, rows = [], growth = [], intake, archive = null, inherited = null, chart, supplied = false,
-  mode = 'new', kcal = null, history, uncalculated = null, readiness = null, flush = true, writer = true, otherVisit = null, restoring = false, encounter = {}, shell = true, visit = VISIT } = {}) {
+  mode = 'new', kcal = null, history, uncalculated = null, readiness = null, flush = true, writer = true, otherVisit = null, restoring = false, encounter = {}, shell = true, visit = VISIT,
+  draft = mode === 'edit' ? { ...USER, weight: 47 } : {}, loaded, confirmed } = {}) {
   const docpro = panel(user), home = panel({ ...startUser, intakePal: '1.6', intakeMeasurements: '', intakeResults: '' });
   new Function('window', 'globalThis', 'setTimeout', 'clearTimeout', SOURCE)(docpro, docpro, docpro.setTimeout, docpro.clearTimeout);
   new Function('window', 'globalThis', RUNTIME)(home, home);
-  const saved = mode === 'edit', state = { mode, visitId: VISIT.visitId, snapshotId: saved ? 'fikc-zapis' : null, revision: saved ? 0 : null };
+  const saved = mode === 'edit' || !!confirmed, state = { mode, visitId: VISIT.visitId, snapshotId: saved ? 'fikc-zapis' : null, revision: saved ? 0 : null };
   Object.assign(home, {
     VildaVisitContext: { capture: () => otherVisit || VISIT }, VildaDobAge: { restorePending: () => false },
     VildaDataImportExport: { isMainSessionRestorePending: () => restoring, uncalculatedIntakeHistory: () => clone(uncalculated) },
@@ -50,14 +55,23 @@ function open({ user = USER, startUser = user, rows = [], growth = [], intake, a
     vildaGetIntakeRestoreReadiness: () => readiness, vildaFlushPendingIntakeForVisit: () => flush,
     vildaCurrentGrowthHistoryRestore: () => ({ presence: { advanced: true, intake: supplied }, loading: false }),
     collectAdvancedMeasurements: () => clone(growth),
+    ...(loaded ? { lastLoadedData: { visit: VISIT, user: clone(loaded) } } : {}),
   });
   Object.assign(docpro, {
     __VILDA_HOME_GABINET_PREVIEW__: true, VildaDocproStatePersistence: {}, ghTherapyPoints: [],
     parent: shell && { VildaShell: { captureHomeVisitWriter: () => ({ home, isCurrent: () => writer,
       encounter: { state: () => state, archivedIntakeForVisit: () => clone(archive), inheritedIntakeForVisit: () => clone(inherited), ...encounter } }) } },
-    lastLoadedData: { visit: VISIT, user: saved ? { ...USER, weight: 47 } : {}, ghTherapyPoints: [], ...(intake === undefined ? {} : { intake: clone(intake) }),
+    lastLoadedData: { visit: VISIT, user: clone(draft), ghTherapyPoints: [], ...(intake === undefined ? {} : { intake: clone(intake) }),
       ...(chart ? { advanced: { data: { measurements: clone(chart) } } } : {}) },
   });
+  if (confirmed) {
+    // Sejf zwraca treść wizyty, którą przed chwilą zapisał, a DocPro pamięta ją jako potwierdzony zapis.
+    docpro.VildaGrowthHistory = { clean: () => true };
+    docpro.VildaVault = { isUnlocked: () => true, getCurrentUser: () => ({ userId: 'fikc-konto' }),
+      captureSyncOperationSession: () => 'fikc-sesja', assertSyncOperationSession() {},
+      getCommittedSavePayload: () => ({ visit: VISIT, user: clone(confirmed), intake: { history: clone(archive) } }) };
+    expect(docpro.confirmSave({ patientId: VISIT.patientId, snapshotId: state.snapshotId })).not.toBeNull();
+  }
   return {
     // Wynik zapisu: spożycie w zapisywanej wizycie albo null, gdy DocPro odmawia.
     save() {
@@ -83,6 +97,13 @@ describe('DocPro: pomiar pacjenta bez pomiarów w „Szacowanym spożyciu energi
     ['poprawka wizyty dorosłego bez spożycia w karcie, z pomiarami z dzieciństwa', { mode: 'edit', chart: [OLD],
       user: { sex: 'F', age: 32, ageMonths: 0, height: 168, weight: 61 } }],
     ['bieżący pomiar w tabeli Startu, bez przeliczenia (punkt GH)', { rows: [NOW], history: null }],
+    ['drugi zapis nowej wizyty, po poprawieniu masy', { confirmed: { ...USER, weight: 47 }, archive: [REPLACED] }],
+    ['poprawka jedynego pomiaru zmienionego już na Starcie, przed przejściem do DocPro', { mode: 'edit', archive: [REPLACED],
+      supplied: true, loaded: { ...USER, weight: 47 }, draft: { ...USER, weight: 47.3 } }],
+    ['poprawka wizyty dziecka: spożycie w karcie puste, pomiary tylko we „Wzrastaniu”', { mode: 'edit', chart: [OLD], growth: [OLD],
+      intake: { pal: '1.6', history: null }, supplied: true }],
+    ['poprawka wizyty dziecka: całe spożycie w karcie równe null, pomiary tylko we „Wzrastaniu”', { mode: 'edit', chart: [OLD],
+      growth: [OLD], intake: null, supplied: true }],
   ])('%s: zapis bez historii spożycia, jak na Starcie', (_name, options) => {
     expect(outcome(options)).toEqual([true, EMPTY]);
   });
@@ -114,6 +135,8 @@ describe('DocPro: historia spożycia, której Start jeszcze nie ma, nadal zatrzy
     ['pomiar w zapisanej karcie', { archive: [OLD] }],
     ['pomiar w szkicu tej wizyty', { intake: { history: [OLD] } }],
     ['pomiar tej wizyty w szkicu', { intake: { history: [NOW] } }],
+    // Poprzednia wizyta w tym samym miesiącu wieku miała te same wartości. Lekarz usunął jej pomiar z tabeli Startu.
+    ['nowa wizyta przed pierwszym zapisem, w karcie tylko pomiar poprzedniej wizyty', { archive: [NOW], supplied: true, draft: USER }],
     ['pomiar „Wzrastania” z karty bez spożycia', { inherited: [OLD] }],
     ['pomiar „Wzrastania” na Starcie bez kopii w spożyciu', { growth: [OLD] }],
     ['poprawka wizyty z innym pomiarem w zapisanym spożyciu', { mode: 'edit', archive: [OLD, REPLACED] }],

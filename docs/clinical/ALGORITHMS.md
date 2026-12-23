@@ -58825,7 +58825,9 @@ z dniem pomiaru i identyfikatorem wizyty.
 - Odmowa zostaje, gdy Start nie ma historii, a pomiar ze wzrostem i masą jest
   w spożyciu zapisanym w karcie pacjenta albo w szkicu, we „Wzrastaniu” z karty bez
   własnego spożycia lub we „Wzrastaniu” na Starcie, którego kopii Start jeszcze nie
-  dopisał. Taka historia nie została jeszcze wczytana.
+  dopisał. Zwykle taka historia nie została jeszcze wczytana. Odmowa obejmuje też
+  wcześniejszy pomiar, który lekarz usunął na Starcie przed wpisaniem bieżącego
+  (ograniczenie sprzed tej zmiany).
 - Wyjątek 1: zapisana wizyta ma w spożyciu tylko własny pomiar, a lekarz go poprawia.
   Dawna wartość została zastąpiona, więc nie jest brakującą historią.
 - Wyjątek 2: poprawka wizyty osoby od 18 lat. Start nie pokazuje wtedy „Wzrastania”
@@ -58837,7 +58839,8 @@ z dniem pomiaru i identyfikatorem wizyty.
   z historią policzoną przez Start.
 - Bez zmian zostają kontrole osoby, wizyty, trybu, wersji, konta i planu, zgodności
   obu formularzy, trwającego odtwarzania i niezakończonego przeliczenia.
-- Start niczego nie dopisuje. Zamknięta, pusta karta zostaje pusta.
+- Zapis z DocPro niczego nie dopisuje do tabeli Startu. Zamknięta, pusta karta zostaje
+  pusta, dopóki lekarz nie wróci z DocPro na Start; potem tabela ma bieżący pomiar.
 - Szkic wizyty dostaje z DocPro także PAL z karty Startu. Dotąd w tych samych
   sytuacjach zostawał w nim PAL sprzed wpisania pomiaru, a Start po powrocie z DocPro
   traktował go jak wybór lekarza.
@@ -58847,7 +58850,8 @@ i kolejne wizyty bez historii spożycia można zapisać z DocPro. Wzory, progi, 
 i normy bez zmian. Szacowane spożycie nie powstaje z jednego pomiaru, więc
 `estKcalPerDay` jest puste. Po powrocie z DocPro na Start zostaje PAL dobrany do
 wpisanego wzrostu i masy, tak jak przy wpisaniu ich na Starcie. Zmienia to wynik kcal,
-gdy lekarz dopisze potem wcześniejszy pomiar (przykład niżej).
+gdy lekarz dopisze potem wcześniejszy pomiar: w przykładzie niżej PAL 1,4 → 1,6
+(2112 → 2400 kcal na dobę).
 Populacja: dzieci i dorośli w PRO.
 
 **Ograniczenie, takie samo jak na Starcie.** Nowa wizyta dorosłego, który ma pomiary
@@ -58871,7 +58875,8 @@ Na Starcie po tym samym wpisie wzrostu i masy PAL wynosi 1,6.
 
 Testy: `tests/unit/docpro-pierwszy-pomiar.test.mjs` (zapis i odmowy),
 `tests/e2e/docpro-pierwszy-pomiar.spec.mjs` (zapis z DocPro równy zapisowi ze Startu,
-drugi zapis, „Zakończ wizytę”, odmowa bez historii, PAL po powrocie na Start).
+drugi zapis, „Zakończ wizytę”, punkt GH z tej wizyty, odmowa bez historii, PAL po powrocie
+na Start).
 Status: zgoda właściciela na naprawę z 2026-12-23.
 
 ### P-PRO-HISTORY • Odświeżenie strony poza Startem (2026-12-22)
