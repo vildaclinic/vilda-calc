@@ -16003,7 +16003,8 @@ odległe o 6 miesięcy wieku, ale o 176 dni (5 marca i 28 sierpnia, 141 i 144 cm
 dają więc tempo dopiero przy następnym pomiarze, jeśli nie ma wcześniejszego.
 Dotąd wychodziło 6,0 cm/rok. Tak samo jest u pacjenta bez leczenia GH i przy
 nowszych punktach GH, które mają dzień (P-PRO-HISTORY).
-**Ten skutek wymaga akceptacji właściciela przed scaleniem.**
+**Akceptacja właściciela (23.12.2026, „Akceptuję obie decyzje”):** przy dawnym
+punkcie GH tempo liczy się od dnia wizyty, a nie z miesięcy wieku.
 W statystykach listy pacjentów „tempo przed leczeniem” liczy dawny punkt GH
 i jego wiersz jako jeden pomiar.
 
