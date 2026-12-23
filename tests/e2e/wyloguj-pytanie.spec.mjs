@@ -1,0 +1,262 @@
+import { expect, test } from '@playwright/test';
+import { createFictionalAccount, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { signIn } from '../support/bezczynnosc-karta.mjs';
+import { openAnonymousForm, openPatientOverview, runCardAction } from '../support/gabinet-visit-navigation.mjs';
+import { clickSignOut, signOutQuestion } from '../support/wylogowanie.mjs';
+
+// P-WYLOGUJ-PYTANIE (decyzja właściciela 2026-12-23): „Wyloguj się” pyta o niezapisane zmiany,
+// a automatyczna blokada po bezczynności nie pyta. Wyłącznie fikcyjne konto i fikcyjna pacjentka.
+test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', actionTimeout: 20_000 });
+test.setTimeout(120_000);
+
+const SAVED = 29.5, TYPED = '31.5';
+const SAVE = 'Zapisz i wyloguj się', DISCARD = 'Odrzuć zmiany i wyloguj się';
+
+async function addPatient(frame) {
+  return frame.evaluate(async record => {
+    record.visit = window.VildaVisitContext.create({ clinicalDateISO: record.user.measuredAtISO });
+    return (await window.VildaVault.savePatient(record, { dedup: false })).patientId;
+  }, (() => {
+    const record = fictionalPatient({ firstName: 'Lena', sex: 'F', age: 11, height: 138, weight: SAVED });
+    delete record.chartCreator;
+    record.advanced.data.measurements = [{ ageMonths: 96, height: 126, weight: 24 }, { ageMonths: 120, height: 134, weight: 27.5 }];
+    return record;
+  })());
+}
+async function typeWeight(page, frame, value = TYPED) {
+  await frame.locator('#weight').click({ clickCount: 3 });
+  await page.keyboard.type(value);
+  await page.keyboard.press('Tab');
+  await expect.poll(() => frame.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state)).toMatch(/dirty|new_patient/);
+}
+// Gabinet w powłoce: otwarta zapisana wizyta w korekcie.
+async function openVisit(page) {
+  const frame = await createFictionalAccount(page, { shell: true, pro: true });
+  const id = await addPatient(frame);
+  await openPatientOverview(frame, id);
+  await runCardAction(frame, 'edit');
+  await expect(frame.locator('#weight')).toHaveValue(String(SAVED));
+  await expect.poll(() => frame.evaluate(() => { const now = window.VildaSaveStatusIndicator.getCurrentDecision(); return now.ready && now.state; })).toBe('saved');
+  return { frame, id };
+}
+const unlocked = page => page.evaluate(() => window.VildaVault?.isUnlocked() === true);
+async function expectSignedOut(page) {
+  await expect(page.locator('.vilda-auth-login:visible, .vilda-auth-screen:visible').first()).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => unlocked(page).catch(() => null)).toBe(false);
+  // Żadnych danych pacjentki w pamięci przeglądarki: ani jawnych, ani odłożonych na później.
+  // Dwukropek przed „31.5” to sekundy w znaczniku czasu, a nie masa.
+  expect(await page.evaluate(() => [sessionStorage, localStorage].flatMap(store => Object.keys(store)
+    .filter(key => /Fikcyjny|Lena|(?<![\d:])31[.,]5(?!\d)/.test(store.getItem(key)) || /vildaCurrentPatientId|vildaMainSessionV1|vilda-save-ref-v1/.test(key) && store.getItem(key))))).toEqual([]);
+}
+async function savedWeights(page) {
+  await signIn(page);
+  const frame = new URL(page.url()).pathname === '/app.html' ? await shellFrame(page) : page;
+  await frame.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
+  // Zaraz po zalogowaniu panel potrafi jeszcze zmienić sesję sejfu i odrzucić odczyt; wtedy czytamy ponownie.
+  let weights = null;
+  await expect.poll(async () => (weights = await frame.evaluate(async () => {
+    const people = await window.VildaVault.listPatients();
+    const records = await Promise.all(people.map(person => window.VildaVault.getPatient(person.patientId || person.id)));
+    return records.map(record => record.snapshots[0].payload.user.weight);
+  }).catch(() => null)), { timeout: 15_000 }).not.toBeNull();
+  return weights;
+}
+
+test('Gabinet: bez zmian nie pyta; „Wróć” i Escape niczego nie zmieniają, „Zapisz i wyloguj się” zapisuje wizytę', async ({ page }) => {
+  const { frame } = await openVisit(page);
+  await typeWeight(page, frame);
+  const question = signOutQuestion(page);
+  for (const leave of [() => question.getByRole('button', { name: 'Wróć', exact: true }).click(), () => page.keyboard.press('Escape')]) {
+    await clickSignOut(page);
+    await expect(question).toHaveAccessibleName('Zapisać zmiany przed wylogowaniem?');
+    await expect(question).toHaveAccessibleDescription(/przepadną/);
+    await expect(question.getByRole('button', { name: SAVE })).toBeFocused();
+    await leave();
+    await expect(question).toHaveCount(0);
+    expect(await unlocked(page)).toBe(true);
+    await expect(frame.locator('#weight')).toHaveValue(TYPED);
+    await expect(page.locator('button.chrome-menu-logout:visible').first()).toBeFocused();
+  }
+  // Pierwszy zapis odrzucony: ten sam przycisk od razu próbuje jeszcze raz, bez nowego pytania.
+  await frame.evaluate(() => {
+    const vault = window.VildaVault, write = vault.updateSnapshotPayload;
+    vault.updateSnapshotPayload = () => { vault.updateSnapshotPayload = write; return Promise.reject(new Error('Fikcyjna odmowa zapisu')); };
+  });
+  await clickSignOut(page);
+  await question.getByRole('button', { name: SAVE }).click();
+  await expect(question.getByRole('alert')).toContainText('Nie potwierdzono zapisu danych', { timeout: 15_000 });
+  await question.getByRole('button', { name: SAVE }).click();
+  await expectSignedOut(page);
+  expect(await savedWeights(page)).toEqual([31.5]);
+  // Po zalogowaniu nie ma otwartej pracy, więc drugie wylogowanie niczego nie pyta.
+  await clickSignOut(page);
+  await expectSignedOut(page);
+});
+
+test('Podwójne kliknięcie „Wyloguj się” zostawia pytanie na ekranie', async ({ page }) => {
+  const { frame } = await openVisit(page);
+  await typeWeight(page, frame);
+  const spot = await page.locator('button.chrome-menu-logout:visible').first().boundingBox();
+  const question = signOutQuestion(page);
+  const click = () => page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
+  for (const gap of [40, 250]) {
+    // Drugie kliknięcie w to samo miejsce trafia już w przyciemnione tło okna.
+    await click(); await page.waitForTimeout(gap); await click();
+    await page.waitForTimeout(800);
+    await expect(question).toBeVisible();
+    // Późniejsze kliknięcie obok okna to „Wróć”, tak jak w innych oknach strażnika.
+    await click();
+    await expect(question).toHaveCount(0);
+  }
+  expect(await unlocked(page)).toBe(true);
+  await expect(frame.locator('#weight')).toHaveValue(TYPED);
+});
+
+test('Gabinet: odmowa zapisu zostawia lekarza w karcie z komunikatem, a wylogowanie bez zapisu nadal działa', async ({ page }) => {
+  const { frame } = await openVisit(page);
+  await typeWeight(page, frame);
+  // Korekta zapisanej wizyty idzie przez updateSnapshotPayload, pierwszy zapis przez savePatient.
+  await frame.evaluate(() => {
+    for (const write of ['updateSnapshotPayload', 'savePatient']) window.VildaVault[write] = () => Promise.reject(new Error('Fikcyjna odmowa zapisu'));
+  });
+  await clickSignOut(page);
+  const question = signOutQuestion(page);
+  await question.getByRole('button', { name: SAVE }).click();
+  await expect(question.getByRole('alert')).toContainText('Nie potwierdzono zapisu danych', { timeout: 15_000 });
+  expect(await unlocked(page)).toBe(true);
+  await expect(frame.locator('#weight')).toHaveValue(TYPED);
+  await question.getByRole('button', { name: DISCARD }).click();
+  await expectSignedOut(page);
+  expect(await savedWeights(page)).toEqual([SAVED]);
+});
+
+test('Inny panel: pytanie widać nad Terminarzem, a „Zapisz” zapisuje wizytę ze schowanego formularza', async ({ page }) => {
+  const { frame } = await openVisit(page);
+  await typeWeight(page, frame);
+  await page.evaluate(() => window.VildaShell.navigate('terminarz'));
+  await shellFrame(page, 'Terminarz');
+  await expect.poll(() => page.evaluate(() => window.VildaShell.canSaveMenuVisit())).toBe(true);
+  await clickSignOut(page);
+  const question = signOutQuestion(page);
+  await expect(question.getByRole('button', { name: SAVE })).toBeInViewport();
+  // Odmowa zapisu z menu też zostawia lekarza przy oknie; dopiero udany zapis wylogowuje.
+  await frame.evaluate(() => {
+    const vault = window.VildaVault, write = vault.updateSnapshotPayload;
+    vault.updateSnapshotPayload = () => { vault.updateSnapshotPayload = write; return Promise.reject(new Error('Fikcyjna odmowa zapisu')); };
+  });
+  await question.getByRole('button', { name: SAVE }).click();
+  await expect(question.getByRole('alert')).toContainText('Nie potwierdzono zapisu danych', { timeout: 15_000 });
+  expect(await unlocked(page)).toBe(true);
+  await question.getByRole('button', { name: SAVE }).click();
+  await expectSignedOut(page);
+  expect(await savedWeights(page)).toEqual([31.5]);
+});
+
+test('Panel, którego nie da się odczytać, nie blokuje wylogowania ani nie pomija pytania', async ({ page }) => {
+  const { frame } = await openVisit(page);
+  await typeWeight(page, frame);
+  await frame.evaluate(() => { window.VildaSaveStatusIndicator.getCurrentDecision = () => { throw new Error('Fikcyjna awaria panelu'); }; });
+  await page.context().setOffline(true);
+  await clickSignOut(page);
+  const question = signOutQuestion(page);
+  await expect(question).toBeVisible();
+  await expect(question.getByRole('button', { name: /^Zapisz/ })).toHaveCount(0);
+  await expect(question.getByRole('button', { name: 'Wróć', exact: true })).toBeFocused();
+  await page.context().setOffline(false);
+  await question.getByRole('button', { name: DISCARD }).click();
+  await expectSignedOut(page);
+});
+
+test('Blokada po bezczynności nie pyta o niezapisane zmiany', async ({ page }) => {
+  const { frame } = await openVisit(page);
+  await typeWeight(page, frame);
+  const idle = ms => page.evaluate(timeout => {
+    const views = [window, ...document.querySelectorAll('iframe.app-pane')].map(item => item.contentWindow || item);
+    new MutationObserver(() => { if (document.querySelector('[data-vilda-sign-out]')) sessionStorage.setItem('__e2eAsked', '1'); })
+      .observe(document.body, { childList: true });
+    views.filter(view => view.VildaVault?.isUnlocked()).forEach(view => { view.VildaVault.DEFAULT_IDLE_LOCK_MS = timeout; view.VildaVault.startIdleTimer(timeout); });
+  }, ms);
+  await idle(5000);
+  await expectSignedOut(page);
+  expect(await page.evaluate(() => sessionStorage.getItem('__e2eAsked'))).toBeNull();
+  expect(await savedWeights(page)).toEqual([SAVED]);
+});
+
+test('Otwarte okno pytania znika, gdy sejf zablokuje bezczynność', async ({ page }) => {
+  const { frame } = await openVisit(page);
+  await typeWeight(page, frame);
+  await clickSignOut(page);
+  await expect(signOutQuestion(page)).toBeVisible();
+  await page.evaluate(() => [window, ...document.querySelectorAll('iframe.app-pane')].map(item => item.contentWindow || item)
+    .filter(view => view.VildaVault?.isUnlocked()).forEach(view => { view.VildaVault.DEFAULT_IDLE_LOCK_MS = 4000; view.VildaVault.startIdleTimer(4000); }));
+  await expectSignedOut(page);
+  await expect(signOutQuestion(page)).toHaveCount(0);
+  expect(await savedWeights(page)).toEqual([SAVED]);
+});
+
+test('Nowy pacjent w Szybkiej ścieżce: „Zapisz nowego i wyloguj się” zakłada kartę przed wylogowaniem', async ({ page }) => {
+  const frame = await createFictionalAccount(page, { shell: true, pro: true });
+  await openAnonymousForm(frame);
+  for (const [field, value] of [['#lastName', 'Fikcyjny'], ['#firstName', 'Nowa'], ['#age', '11'], ['#height', '138']]) await frame.locator(field).fill(value);
+  await frame.locator('#sex').selectOption('F').catch(() => {});
+  await typeWeight(page, frame);
+  await clickSignOut(page);
+  const question = signOutQuestion(page);
+  await expect(question).toHaveAccessibleName('Zapisać wpisane dane przed wylogowaniem?');
+  await question.getByRole('button', { name: 'Zapisz nowego i wyloguj się' }).click();
+  await expectSignedOut(page);
+  expect(await savedWeights(page)).toEqual([31.5]);
+});
+
+test('Klirens: niezapisane obliczenie jest nazwane, a po wyborze nie ma drugiego pytania przeglądarki', async ({ page }) => {
+  const native = [];
+  page.on('dialog', dialog => { native.push(dialog.type()); dialog.accept().catch(() => {}); });
+  await openVisit(page);
+  await page.evaluate(() => window.VildaShell.navigate('klirens'));
+  const klirens = await shellFrame(page, 'Kalkulator klirensu');
+  await klirens.waitForFunction(() => window.ClcrUiWorkflow?.selectFormula);
+  await klirens.evaluate(() => window.ClcrUiWorkflow.selectFormula('ckid_u25'));
+  await klirens.locator('#Scr').fill('0.6');
+  await expect.poll(() => klirens.evaluate(() => window.ClcrVisitSave.hasUnsavedMeasurement())).toBe(true);
+  await clickSignOut(page);
+  const question = signOutQuestion(page);
+  await expect(question).toContainText('obliczenie Klirensu');
+  // Start po chwili uznaje obliczenie także za zmianę pacjentki i wtedy okno nazywa jedno i drugie.
+  await question.getByRole('button', { name: /^(?:Wyloguj się bez zapisu|Odrzuć zmiany i wyloguj się)$/ }).click();
+  await expectSignedOut(page);
+  expect(native).toEqual([]);
+});
+
+test('Strona Start poza powłoką (konto Free) pyta tak samo', async ({ page }) => {
+  await createFictionalAccount(page, { shell: false, pro: false });
+  await readyForPatient(page);
+  await loadPatient(page, await addPatient(page), 'restore');
+  await typeWeight(page, page);
+  await clickSignOut(page);
+  await signOutQuestion(page).getByRole('button', { name: SAVE }).click();
+  await expectSignedOut(page);
+  expect(await savedWeights(page)).toEqual([31.5]);
+});
+
+test('Strona bez okna pytania i bez internetu: o niezapisane zmiany pyta przeglądarka', async ({ page }) => {
+  const native = []; let answer = false;
+  page.on('dialog', dialog => {
+    if (dialog.type() !== 'confirm') { dialog.accept().catch(() => {}); return; }
+    native.push(dialog.message()); (answer ? dialog.accept() : dialog.dismiss()).catch(() => {});
+  });
+  await createFictionalAccount(page, { shell: false, pro: true });
+  await readyForPatient(page);
+  await loadPatient(page, await addPatient(page), 'restore');
+  await typeWeight(page, page);
+  await page.goto('/steroidy.html', { waitUntil: 'load' });
+  await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
+  await page.route(/vilda_unsaved_guard\.js/, route => route.abort());
+  await clickSignOut(page);
+  await expect.poll(() => native.length).toBe(1);
+  expect(native[0]).toContain('Niezapisane dane przepadną.');
+  expect(await unlocked(page)).toBe(true);
+  answer = true;
+  await clickSignOut(page);
+  await expect.poll(() => page.evaluate(() => window.VildaVault?.isUnlocked()).catch(() => null)).toBe(false);
+  expect(native).toHaveLength(2);
+});

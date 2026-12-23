@@ -328,6 +328,15 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     opiera się na osobnym polu `planConflict`. Nadal obowiązują pkt 33, 34 i 38
     oraz P-PRO-HISTORY.
 
+42. **„Wyloguj się” pyta o niezapisane zmiany (23.12.2026).**
+    Właściciel zdecydował, że wylogowanie wybrane przez lekarza pyta
+    o niezapisane zmiany, a automatyczna blokada po bezczynności nie pyta.
+    W razie wątpliwości lepiej ostrzec niż zgubić wpis. „Zapisz i wyloguj się”
+    wylogowuje dopiero po potwierdzonym zapisie. Pytanie nie może zablokować
+    wylogowania ani zostawić danych pacjenta w pamięci przeglądarki. Nową drogę
+    wylogowania wybieraną przez lekarza prowadź przez `VildaUnsavedGuard.signOut`,
+    a wymuszoną wprost przez sejf. Szczegóły: P-WYLOGUJ-PYTANIE.
+
 ## 3. Reguły do brania pod uwagę
 
 Skrót najważniejszych przepisów. „Rozporządzenie” to rozporządzenie MZ w sprawie rodzajów, zakresu i wzorów

@@ -59879,6 +59879,71 @@ nowa wizyta i korekta, „Zapisz” i „Zakończ wizytę”, „×” i poprawk
 DocPro, wstrzymany pierwszy zapis). Status: zgoda właściciela z 2026-12-22 na
 zachowanie pomiarów i na wyjątek dla różnicy, która jest już w zapisie.
 
+### P-WYLOGUJ-PYTANIE • „Wyloguj się” pyta o niezapisane zmiany (2026-12-23)
+
+**Zmiana kliniczna: NIE.** Wzory, progi, normy, treść wizyty i zapis do sejfu
+bez zmian.
+
+**Objaw.** Lekarz zmieniał masę z 29,5 na 31,5 kg i wybierał „Wyloguj się”.
+Aplikacja wylogowywała bez pytania, choć przy nazwisku widać było „Niezapisane
+zmiany”. Po ponownym zalogowaniu w kartotece było 29,5 kg. Tak samo działało to
+w Gabinecie, na Starcie, w DocPro, na koncie Free i u nowego pacjenta bez karty.
+
+**Decyzja właściciela (23.12.2026).** „Wyloguj się” pyta o niezapisane zmiany.
+Automatyczna blokada po bezczynności działa bez pytania. W razie wątpliwości
+lepiej ostrzec niż zgubić wpis. Wygląd i tekst okna właściciel przyjął tego samego
+dnia na podstawie obrazów z komputera i telefonu.
+
+**Kiedy pyta.** Tylko po kliknięciu „Wyloguj się” w tej karcie przeglądarki,
+także w trybach „Komputer w pracy” i „Zaloguj jednorazowo”. Nie pyta blokada po
+bezczynności, usunięcie konta, zmiana hasła lub odebranie dostępu na innym
+urządzeniu ani wylogowanie w innej karcie przeglądarki. Te drogi wywołują sejf
+bezpośrednio.
+
+| Stan | Co widzi lekarz |
+|---|---|
+| Brak zmian | Wylogowanie od razu, bez okna |
+| Niezapisane zmiany | „Zapisz i wyloguj się”, „Odrzuć zmiany i wyloguj się”, „Wróć” |
+| Nowy pacjent bez karty | „Zapisz nowego i wyloguj się”, „Odrzuć dane i wyloguj się”, „Wróć” |
+| Tylko inna praca: obliczenie Klirensu, wyniki w Jednostkach lab., otwarte okno edycji | Okno wymienia tę pracę: „Wyloguj się bez zapisu”, „Wróć” |
+| Trwa zapis lub wczytywanie | Do 0,6 s czekania, potem ostrzeżenie. Po potwierdzeniu zapisu wylogowanie następuje samo |
+| Dane z innego planu lub sprzed zalogowania (P-PRO-HISTORY) | Jedno pytanie: „Odrzucić te dane i wylogować się?” |
+
+**Zasady.**
+
+- Okno i zapis są te same, co przy zmianie pacjenta (`VildaUnsavedGuard`).
+- „Zapisz i wyloguj się” wylogowuje dopiero po potwierdzeniu zapisu. Po odmowie,
+  błędzie lub braku odpowiedzi lekarz zostaje w karcie z komunikatem i nadal może
+  wybrać wylogowanie bez zapisu.
+- „Wróć” i Escape niczego nie zmieniają. Fokus wraca na „Wyloguj się”.
+- Podwójne kliknięcie „Wyloguj się” zostawia okno na ekranie: przez pierwsze
+  0,7 s kliknięcie w tło nie jest odpowiedzią. Później znaczy „Wróć”.
+- W powłoce okno otwiera się w głównym dokumencie, nie w ramce panelu, więc widać
+  je także z Terminarza lub Klirensu, a na telefonie zakrywa dolne menu.
+  Formularz w innym panelu zapisuje to samo polecenie, co „Zapisz zmiany” w menu.
+  Gdy z danego panelu nie da się zapisać, okno odsyła do formularza.
+- Gdy panel nie odpowiada, o pytaniu decyduje znacznik niezapisanych zmian tej
+  karty. Wylogować można się zawsze.
+- W „Komputer w pracy” i „Zaloguj jednorazowo” zapis istnieje tylko w sesji, więc
+  okno czeka, aż dane trafią do chmury. Bez internetu mówi, że wylogowanie je
+  usunie. Po „Wróć” kolejne „Wyloguj się” znowu wysyła dane i pyta, dopóki nie
+  dotrą do chmury.
+- Blokada sejfu zamyka otwarte pytanie bez wyboru. Pytanie niczego nie zapisuje
+  w pamięci przeglądarki, a wylogowanie czyści stan karty jak dotąd.
+- Karta przeglądarki ma własną sesję. Wylogowanie w jednej nie zamyka drugiej ani
+  nie usuwa jej niezapisanych zmian, więc okno o nich nie mówi.
+
+**Pliki.** `vilda_unsaved_guard.js` (`signOut`), `vilda_shell.js`
+(`getSignOutSource`), `vilda_chrome.js` (`Cm_signOut`). Strony bez strażnika
+wczytują go przy kliknięciu; gdy się nie wczyta w 4 s (np. bez internetu),
+o niezapisane albo niepewne dane pyta samo okno przeglądarki.
+
+**Testy.** `tests/unit/wyloguj-pytanie.test.mjs`,
+`tests/e2e/wyloguj-pytanie.spec.mjs` i, dla telefonu,
+`tests/e2e/wyloguj-pytanie-mobile.spec.mjs`. Przypadek: fikcyjna Lena, zapisana masa
+29,5 kg, wpisana 31,5 kg. Zapis daje w kartotece 31,5 kg, odrzucenie i blokada po
+bezczynności 29,5 kg.
+
 ### P-PRO-HISTORY • Zmiana planu lub konta w otwartej karcie przeglądarki (2026-12-22)
 
 Właściciel zdecydował, że niezapisane dane z innego planu lub konta zostają

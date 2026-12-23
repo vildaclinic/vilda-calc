@@ -1296,8 +1296,8 @@
   "sha256": "9ac6d28b26b80f703bc7783fa56d18fe2b6c87aae71d62748152968d9a4462a1"
  },
  "vilda_chrome.js": {
-  "v": 463,
-  "sha256": "4c5d995c8374b4c8185fa302abc58632074ca1eeff9fc88092ae227633cf3d54"
+  "v": 464,
+  "sha256": "aba3efe19713dc3f65b4cd0f55d5a6d167eb8af938e8c27417f74ff41f999ffb"
  },
  "vilda_clear_recovery.js": {
   "v": 2,
@@ -2256,8 +2256,8 @@
   "sha256": "acb4370512f753de7a6fed1b98422a18b346d003e0e6490b8a02616245710771"
  },
  "vilda_shell.js": {
-  "v": 131,
-  "sha256": "4a57beb4707cd504d221762f1f9ed52f87902a306b0ee13a2989f2c413b570be"
+  "v": 132,
+  "sha256": "f858c3c9d4a0f1fc4783c8d1fc7f90738da2f9d3bb76b479f1406f10d645173a"
  },
  "vilda_skok_docpro.js": {
   "v": 2,
@@ -2332,8 +2332,8 @@
   "sha256": "3cfed2de75bc1993c043205795175f348bfe0b13cdb1cf2fe8102cee8ced3b49"
  },
  "vilda_unsaved_guard.js": {
-  "v": 24,
-  "sha256": "3b05389779b7b8724121a7c607b0eb6c08300f51f1450652eef305dce0dc3b62"
+  "v": 25,
+  "sha256": "d81e0c389c8973456af8b0752cff6b931a8db628dbe573967ce3ce80325d56ad"
  },
  "vilda_update_hooks.js": {
   "v": 7,
