@@ -324,6 +324,7 @@ function Pp_cancelWait(){
   document.removeEventListener?.("vilda:growth-mode-changed",Pp_resume);
   document.removeEventListener?.("vilda:user-state-cleared",Pp_cancelWait);
   document.removeEventListener?.("vilda:patient-loaded",Pp_cancelWait);
+  document.removeEventListener?.("vilda:growth-editor-released",Pp_cancelWait);
 }
 function Pp_resume(){
   if(Pp_waiting&&!Pp_pending()){Pp_cancelWait();Ye()}
@@ -335,6 +336,7 @@ function restoreSharedStateImmediately(){
       document.addEventListener("vilda:growth-mode-changed",Pp_resume);
       document.addEventListener("vilda:user-state-cleared",Pp_cancelWait);
       document.addEventListener("vilda:patient-loaded",Pp_cancelWait);
+      document.addEventListener("vilda:growth-editor-released",Pp_cancelWait);
     }
     return;
   }

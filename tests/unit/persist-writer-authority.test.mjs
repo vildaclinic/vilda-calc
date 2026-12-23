@@ -128,7 +128,13 @@ describe('queued shared state retains its document and visit authority', () => {
       if (!entered) {
         entered = true;
         if (change === 'visit') h.nextVisit();
-        else h.win.VildaVault.getCurrentUser = () => ({ userId: 'fictional-next-owner' });
+        else {
+          h.win.VildaVault.getCurrentUser = () => ({ userId: 'fictional-next-owner' });
+          // P-PRO-HISTORY: the next account may write only after the previous account's form is cleared.
+          expect(h.win.VildaPersistence.writeClcrSession(freshRenal)).toBe(false);
+          native.write.mockClear();
+          h.win.VildaPersistence.releaseClearedGrowthEditor();
+        }
         current = h.seed({ ...h.base, weight: '50' });
         h.win.VildaPersistence.writeClcrSession(freshRenal);
       }
@@ -712,6 +718,21 @@ describe('PRO and Free session boundaries', () => {
       expect(adapter.readDocproUi()).toEqual(ui);
       expect(h.win.vildaSgaBirthPersistApi.restoreUiState).not.toHaveBeenCalled();
     });
+
+  it('a restore that waited behind an empty block never overwrites what was typed after its release', () => {
+    const h = harness('free'), p = h.win.VildaPersistence;
+    h.select('pro');
+    h.win.vildaPersistRestoreAll();
+    p.clearShared({ markClear: false });
+    expect(p.releaseClearedGrowthEditor()).toBe(true);
+    h.document.dispatchEvent({ type: 'vilda:growth-editor-released' });
+    h.seed({ ...h.base, weight: '47', _vildaPersist: { byId: { ...h.base._vildaPersist.byId, weight: '47' } } });
+    h.fields.weight.value = '49'; // Newer than the autosaved copy.
+    h.select('pro');
+    vi.advanceTimersByTime(800);
+    expect(h.fields.weight.value).toBe('49');
+    expect(p.isGrowthSessionBlocked()).toBe(false);
+  });
 
   it.each(['pro', 'free'])('a pending renewal suspends %s writes and never resurrects an old queue', mode => {
     const h = harness(mode), p = h.win.VildaPersistence;

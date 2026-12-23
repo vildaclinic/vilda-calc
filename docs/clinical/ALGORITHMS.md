@@ -60475,13 +60475,75 @@ zmieniają.
 - Potwierdzanie planu i odtwarzanie strony po odświeżeniu to stany przejściowe. Aplikacja
   zatrzymuje wtedy czynność, prosi o chwilę cierpliwości i niczego nie usuwa.
 
-Testy: `tests/unit/zmiana-planu-odrzucenie-danych.test.mjs` (odrzucenie, ocena treści
+Pytanie po otwarciu strony. Po odświeżeniu lub otwarciu Startu, DocPro albo Klirensu
+niezapisany szkic z innego planu lub sprzed zalogowania nadal blokuje zapis. Aplikacja
+pyta o niego od razu, zanim lekarz wpisze dane, których nie da się zapisać.
+
+- „Odrzuć szkic” usuwa niezapisany szkic, także Szybkiej ścieżki, czyści formularz i zdejmuje
+  blokadę. Czyści też inne kalkulatory: otwarte panele oraz dane, które czekają w pamięci
+  karty przeglądarki, na przykład tabelę przeliczników w Cukrzycy, dawki w Steroidach, punkty
+  leczenia oraz dawkę GH i dane urodzeniowe w DocPro. Gdy są w nich dane albo coś jest już w formularzu, okno
+  mówi, że znikną także one, również wtedy, gdy panel nie jest otwarty, na przykład po
+  odświeżeniu strony. To samo zdanie mają okna przy czynnościach. Niezapisane wyniki w Jednostkach lab.
+  zatrzymują odrzucenie. Jeżeli w czasie pytania zmienił się plan, konto albo wybrany pacjent,
+  aplikacja niczego nie usuwa i prosi o powtórzenie czynności.
+- „Zostaw”, Esc i kliknięcie obok okna niczego nie usuwają. Blokada zostaje. Nowych danych
+  nie można zapisać i nie trafiają do szkicu, także z Klirensu. Szkic z PRO wraca po
+  odnowieniu PRO i odświeżeniu strony. Wylogowanie, także automatyczne po bezczynności,
+  oraz zamknięcie karty przeglądarki usuwają szkic wcześniej. Okno mówi o tym wprost.
+- Okno otwiera się samo, więc nie może przerwać pisania ani wziąć przypadkowego dotyku za
+  odpowiedź. Czeka na dwie sekundy przerwy w pisaniu. Przyciski są przygaszone i nie działają,
+  dopóki od pokazania okna nie minie sekunda bez dotyku i klawisza. Zbyt wczesny dotyk lub
+  klawisz zaczyna tę sekundę od nowa. Fokus ma samo okno, a nie przycisk, i wraca do niego po
+  każdej literze i cyfrze. Podwójne kliknięcie i przytrzymany klawisz nie są odpowiedzią.
+- „Zostaw” obowiązuje na wszystkich stronach w tej karcie przeglądarki, dopóki szkic, plan
+  i konto są te same. Potem aplikacja pyta ponownie. Zapamiętany wybór nie zawiera danych
+  pacjenta. Czynności wymagające odrzucenia danych nadal pytają osobno. Gdy zapis blokuje sam
+  szkic, okno mówi o szkicu, a nie o danych z formularza, bo te wpisano już w bieżącym planie.
+  Uprzedza, że odrzucenie usunie jedno i drugie. Gdy poprzedni plan wrócił w otwartej stronie, okno mówi, że
+  do szkicu wraca się przez „Anuluj” i odświeżenie strony.
+- Okno czeka na potwierdzenie planu, koniec logowania, odtwarzania i wczytywania pacjenta
+  oraz na zamknięcie innych okien, w DocPro także okna „Moduł profesjonalny”. W powłoce pyta
+  tylko widoczny panel. Otwarte pytanie znika bez wyboru, gdy pojawi się inne okno, lekarz
+  przejdzie do innego panelu albo odpowie w nim. Jeżeli nadal jest o co pytać, wraca później.
+- Okno mówi, czy szkic jest z planu PRO, z planu bezpłatnego czy sprzed zalogowania. Nie
+  pokazuje nazwiska ani treści, bo szkic mogła wpisać inna osoba. Dane kalkulatorów nie mają
+  oznaczenia planu. Gdy szkic formularza jest pusty, a dane są tylko w kalkulatorach, okno mówi,
+  że mogą pochodzić z poprzedniego planu, i nie podaje tego jako faktu.
+- Odpowiedź dotyczy szkicu, o który pyta okno. Gdy w pamięci karty przeglądarki jest już inny
+  szkic, pytanie znika i pojawia się od nowa, a przy czynności aplikacja prosi o jej powtórzenie.
+- Szkic gościa ma własne oznaczenie. Po zalogowaniu na konto Free i odświeżeniu strony nie
+  wchodzi do formularza konta. Szkic gościa zapisany przed tą zmianą nie ma tego oznaczenia.
+- Dane widoczne w formularzu po zmianie planu bez odświeżenia mają pytanie dopiero przy
+  czynności, która ich dotyczy. Gdy formularze są puste, a dane ma tylko szkic, aplikacja pyta
+  o szkic tak jak po otwarciu strony.
+
+Blokada bez danych. Gdy w żadnym formularzu ani szkicu na pewno nie ma danych pacjenta,
+blokada niczego nie chroni. Aplikacja zdejmuje ją sama przy zmianie planu, przy otwarciu
+strony i jeszcze raz tuż przed pierwszym wpisem. Usuwa wtedy puste szkice, także szkic
+Klirensu. Danych innych kalkulatorów nie usuwa. Jeżeli czekają w pamięci karty przeglądarki,
+blokada zostaje i aplikacja pyta, bo bez szkicu lekarz straciłby do nich dostęp. Wartości
+domyślne, na przykład pusty wiersz posiłku w Cukrzycy, się nie liczą. Dane wpisane później
+należą do bieżącego planu. Należy do niego również wpis zaczęty na tej stronie, zanim plan
+się potwierdził, jeżeli strona nie znała wcześniej innego planu ani konta. Taki wpis nie
+zatrzymuje zdjęcia blokady i zostaje w formularzu. Blokada zostaje, gdy treści nie da się
+ocenić, otwarta jest karta pacjenta, trwa zapis lub wczytywanie, czeka Szybka ścieżka, panel
+powłoki nie jest gotowy albo ma inny plan, a także gdy w narzędziu, na przykład w
+Steroidach, jest wypełnione pole. Pola Ustawień, Terminarza, Notatnika i Subskrypcji nie są
+danymi formularza pacjenta. Nie liczą się też wartości, które panel wpisuje sam: w Cukrzycy
+dwie daty i dwa ustawienia dawki, a w kalkulatorze GH dawka domyślna.
+
+Testy: `tests/unit/zmiana-planu-szkic-po-otwarciu.test.mjs` (pytanie po otwarciu strony
+i blokada bez danych), `tests/e2e/stary-szkic-pytanie.spec.mjs` (to samo na stronach,
+w powłoce i po odświeżeniu, z odczytem pamięci i sejfu),
+`tests/unit/zmiana-planu-odrzucenie-danych.test.mjs` (odrzucenie, ocena treści
 i zdjęcie blokady), `tests/unit/zmiana-planu-okno.test.mjs` (teksty i przyciski okna),
 `tests/unit/zmiana-planu-czynnosci.test.mjs` (czynności po odrzuceniu),
 `tests/unit/sidebar-navigation-presentation.test.mjs` (menu po zmianie planu),
 `tests/e2e/zmiana-planu-otwarta-karta.spec.mjs` i
 `tests/e2e/zmiana-planu-powloka.spec.mjs` (praca na stronie i w powłoce). Status:
-decyzja właściciela z 2026-12-22 (wariant „odizolować i zapytać o odrzucenie”).
+decyzja właściciela z 2026-12-22 (wariant „odizolować i zapytać o odrzucenie” oraz pytanie
+od razu po otwarciu strony: „Odrzuć szkic” albo „Zostaw”).
 
 ### Ręczne pomiary z różnych dni po korekcie w Karcie pacjenta
 
