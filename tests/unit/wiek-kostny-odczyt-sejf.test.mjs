@@ -10,7 +10,7 @@ const mode = name => ({pro:() => name === 'pro', free:() => name === 'free', pen
 const VID = '11111111-2222-4333-8444-555555555555', UID = 'm-visit-' + VID;
 const st = (years, atAgeMonths, extra = {}) => ({years, atAgeMonths, dateISO:null, source:'measured', ...extra});
 const legacy = (years, atAgeMonths) => st(years, atAgeMonths, {source:'legacy'});
-const dni = {114:'2024-06-17', 120:'2024-12-17', 126:'2025-06-17', 137:'2026-05-17', 138:'2026-06-17', 144:'2026-12-17'};
+const dni = {114:'2024-06-17', 120:'2024-12-17', 126:'2025-06-17', 130:'2025-10-17', 137:'2026-05-17', 138:'2026-06-17', 144:'2026-12-17'};
 const row = (ageMonths, extra = {}) => ({uid:'m-' + ageMonths, ageMonths, height:133.5, weight:26.5, dateISO:dni[ageMonths], ...extra});
 const gh = (id, m, boneAge, extra = {}) => ({id, type:'continue', ageYears:Math.floor(m / 12), ageMonths:m % 12,
   height:138, weight:29.5, boneAge, dose:0.7, ...extra});
@@ -130,6 +130,24 @@ describe('Historia: wiek kostny pomiaru tej wizyty', () => {
     expect(await rozne.historia()).toMatchObject({wpisy:[[138, 138, 9], [114, 128.5, null]], konflikty:[['m-w', {liczona:9, wPunktach:[9.5, 8]}]]});
   });
 
+  it('wiersz historii z identyfikatorem pomiaru wizyty: przy pustym polu jego wartość jest wiekiem kostnym wizyty', async () => {
+    const rows = [row(126), {uid:UID, ageMonths:138, height:138, weight:29.5, dateISO:dni[138], boneAgeYears:9}];
+    const pusty = await zapisz({rows}), h = await pusty.historia();
+    expect(h.wpisy).toEqual([[138, 138, 9], [126, 133.5, null]]);
+    expect(h.kropki).toEqual(h.wpisy);
+    expect(h.obserwacje).toEqual(['growth-slowdown']);
+    expect(await pusty.ocena()).toMatchObject({basis:'boneAge', slow:true});
+    await sprzatnij();
+    const wPolu = await zapisz({rows, current:st(11, 138)});
+    expect(await wPolu.historia()).toMatchObject({wpisy:[[138, 138, 11], [126, 133.5, null]], obserwacje:[]});
+    await sprzatnij();
+    // Ta sama liczba bez czasu oznaczenia, przepisana kiedyś do tego wiersza, nie jest badaniem tej wizyty.
+    const dawna = await zapisz({rows, current:legacy(9, 138)}), d = await dawna.historia();
+    expect(d.wpisy).toEqual([[138, 138, null], [126, 133.5, null]]);
+    expect(d.kropki).toEqual(d.wpisy);
+    expect(d.obserwacje).toEqual([]);
+  });
+
   it('wartość bez czasu oznaczenia nie należy do pomiaru wizyty', async () => {
     const k = await zapisz({current:legacy(9, 138)}), h = await k.historia();
     expect(h.wpisy).toEqual([[138, 138, null], [126, 133.5, null]]);
@@ -161,6 +179,24 @@ describe('Historia: różne wieki kostne wcześniejszego pomiaru', () => {
   });
 });
 
+describe('Historia: kilka punktów GH jednego pomiaru, który nie ma wiersza', () => {
+  const para = lata => lata.map((ba, i) => gh('p' + i, 130, ba, {height:135, weight:27, measurementUid:'m-gh'}));
+  it.each([[[9, 11]], [[11, 9]]])('różne wartości %j: wpis bez wartości i z konfliktem', async lata => {
+    const k = await zapisz({points:para(lata), rows:[row(126, {boneAgeYears:8.5})]}), h = await k.historia();
+    expect(h.wpisy).toEqual([[138, 138, null], [130, 135, null], [126, 133.5, 8.5]]);
+    expect(h.kropki).toEqual(h.wpisy);
+    expect(h.konflikty).toEqual([['m-gh', {liczona:null, wPunktach:lata}]]);
+    expect(h.obserwacje).toEqual([]);
+  });
+
+  it.each([[[null, 9]], [[9, null]], [['9,0', 9]]])('zgodne wartości %j: jeden wpis z 9', async lata => {
+    const k = await zapisz({points:para(lata)}), h = await k.historia();
+    expect(h.wpisy).toEqual([[138, 138, null], [130, 135, 9], [126, 133.5, null]]);
+    expect(h.kropki).toEqual(h.wpisy);
+    expect(h.konflikty).toEqual([]);
+  });
+});
+
 describe('Automatyczna obserwacja: badanie, które się liczy dla najnowszego pomiaru', () => {
   it.each([
     ['wiersz sprzed 12 miesięcy', {rows:[row(126, {boneAgeYears:9})]}, true],
@@ -182,6 +218,19 @@ describe('Automatyczna obserwacja: badanie, które się liczy dla najnowszego po
     // Bez własnego badania liczy się badanie sprzed 12 miesięcy, z wizyty. Stadium wizyty nie należy do tego pomiaru.
     const wizyty = await zapisz({user:{...wstecz, ...stadium(4, 126)}, current:st(9, 126), rows:rows({})});
     expect((await wizyty.historia()).opis).toContain('≥5 cm/rok — wg wieku kostnego 9 lat');
+  });
+
+  it('wizyta z datą wsteczną, której punkty GH mają różny wynik: najnowszy pomiar nie dostaje starszego badania', async () => {
+    const opis = lata => ({user:{age:10, ageMonths:10, height:135, weight:27, measuredAtISO:dni[130]},
+      rows:[row(126, {boneAgeYears:9}), row(138, {height:138, weight:29.5})],
+      points:lata.map((ba, i) => gh('p' + i, 130, ba, {height:135, weight:27, measurementUid:UID}))});
+    const rozne = await zapisz(opis([9.5, 11])), h = await rozne.historia();
+    expect(h.wpisy).toEqual([[138, 138, null], [130, 135, null], [126, 133.5, 9]]);
+    expect(h.konflikty).toEqual([[UID, {liczona:null, wPunktach:[9.5, 11]}]]);
+    expect(h.obserwacje).toEqual([]);
+    await sprzatnij();
+    const zgodne = await zapisz(opis([9.5, 9.5]));
+    expect((await zgodne.historia()).opis).toContain('≥5 cm/rok — wg wieku kostnego 9 lat 6 mies.');
   });
 
   it('stadium pokwitania tej wizyty liczy się tak jak w Karcie', async () => {

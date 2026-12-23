@@ -4,9 +4,10 @@ import { readFileSync } from 'node:fs';
 // P-WIEK-KOSTNY-ODCZYT (stage 3 of the bone age rule). The outermost public vault layer,
 // applied after P-PARA-POMIARU. Historia, its chart dot and its automatic observation read
 // the visit's bone age from the one shared rule. A measurement corrected or removed in the
-// chart takes its study along. Reviewed in the readable fragment.
+// chart, or accepted from the database when a visit is saved, takes its study along.
+// Reviewed in the readable fragment.
 const base = '8f3666a0300665151b706bfc0c10313c49a1c04be10896751a42dc0fafd885ce';
-const integrated = '5b7e985e38ec941744d4e5869cbaf8f7815b0bacaed07f320c91778d287c6755';
+const integrated = '495d4234e5d58614bc83f77f7a31baba496073d615ec4352d7fd26a5e3c179e6';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./wiek-kostny-odczyt-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'P-WIEK-KOSTNY-ODCZYT';
@@ -28,10 +29,11 @@ const edits = [
     `        event.boneAgeYears = boneAge?.row.boneAgeYears ?? null;
       }
       const conflict = conflicts.find(({gdzie, pomiar}) => gdzie === 'wizyta' ? group.current : MeasurementOf(group)(pomiar));
-      if (study && group.current) event.boneAgeYears = study.wizyta?.lata ??
-        (conflict ? null : group.copies.map(({row}) => BbaLata(row)).find(Boolean) ?? null);
+      if (study && group.current) event.boneAgeYears = study.wizyta?.lata ?? null;
       if (conflict) event.boneAgeConflict = {liczona: conflict.liczona, wPunktach: conflict.wPunktach};
       rows.push(event);`],
+  ['rows.push({...point,boneAgeYears:null,...gh});',
+    'rows.push({...point,boneAgeYears:null,...gh,...(study && MeasurementPointStudy(head.payload, gh))});'],
   ['MeasurementUseBasic()||v.VildaGrowthHistory.tempoMeasurements(s?.payload,GhCopied);\n',
     'MeasurementUseBasic()||v.VildaGrowthHistory.tempoMeasurements(s?.payload,GhCopied);\nfor(const [k,copy] of MeasurementVisitPoints(s?.payload))GhCopied.set(k,copy);\n'],
   ['    points = v.VildaGrowthHistory.tempoMeasurements(payload);\n',
@@ -41,7 +43,7 @@ const edits = [
   // The chart dot of the visit, also for a patient without treatment records.
   ['    if (treated && matches.length) {',
     `    // P-WIEK-KOSTNY-ODCZYT: except the dot of the visit's own measurement, which takes its bone age.
-    if (matches.length && (treated || !MeasurementUseBasic() && matches.some(row => row.rowRef?.current && row.boneAgeYears > 0))) {`],
+    if (matches.length && (treated || !MeasurementUseBasic() && matches.some(row => row.rowRef?.current))) {`],
   // The automatic observation judges the newest measurement with the study that counts for it.
   ['Vr(measurements,t,s?.payload?.user?.sex)', 'Vr(measurements,t,s?.payload?.user?.sex,s?.payload)'],
   ['function Vr(r,e,patientSex){', 'function Vr(r,e,patientSex,payload){'],
@@ -53,7 +55,8 @@ const ctx=study?{boneAge:study.norma}:Number.isFinite(l.boneAgeYears)?{boneAge:{
 const stage=study&&visit?v.VildaPubertyAssessment?.gonadalContext?.(payload.user,{sex,currentAgeMonths:l.ageMonths,measuredAtISO:payload.user.measuredAtISO,scope:"growth"}):null;
 if(stage?.usableForGrowth===true)Object.assign(ctx,{tannerStage:stage.stage,tannerKind:stage.kind,tannerAtAgeMonths:stage.ageMonths});
 `],
-  // The doctor's correction and removal of a measurement.
+  // Rows accepted from the database, then the doctor's own correction and removal of a measurement.
+  ['BpaKopie(e,p,[a,n]);p.forEach(function(c){', 'BpaKopie(e,p,[a,n]);MeasurementStudyAccept(e,p);p.forEach(function(c){'],
   ["  if (day === false) throw new Error('Sprawdź datę pomiaru.');\n",
     `  if (day === false) throw new Error('Sprawdź datę pomiaru.');
   // P-WIEK-KOSTNY-ODCZYT: a number of years, null clears it, undefined leaves it alone.
