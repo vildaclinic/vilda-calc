@@ -53870,6 +53870,45 @@ Tabela trendu w ramce dziedziczy rozmiar tekstu komórek z motywu strony, jak w 
 **Wdrożenie.** Od razu przy wydaniu; dane, sejf, zapis i synchronizacja bez zmian. **Cofnięcie** = rewert PR: GH znów
 podsumowanie z polami i belka „Dane analityczne”, trend w „Siatkach centylowych”, przycisk notatki „↗ Siatki / punkt GH”.
 
+## P-GH-TREND-TELEFON — „Trend dawki” na telefonie i tablecie: osobny wykres dawki i osobny IGF-1 (`vilda_auth_ui.js`, `vilda_auth_ui.css`, 2026-12-23)
+
+**Zmiana kliniczna: NIE — ta sama treść w czytelnym układzie.** Punkty, „% dawki zalecanej”, dawki w mg/kg i IGF-1 są te
+same, które dostaje dotychczasowy wykres; bez nowych obliczeń, progów i zapisu. Jedyna zmiana także na komputerze: linia
+IGF-1 nie łączy dwóch kursów leczenia.
+
+**Decyzje właściciela (2026-12-23, „TD według rekomendacji”, makieta etapu 4c, plansze TD1–TD6).** 1 — dwa wykresy zamiast
+jednego; 2 — część podpisów przy wielu punktach; 3 — „% zalecanej” w tabeli i mniejszy tekst; 4 — przerwa w linii IGF-1
+między kursami, także na komputerze; 5 — tablet jak telefon, komputer poza punktem 4 bez zmian.
+
+**Dlaczego.** Wykres z dwiema skalami (rysunek 620 × 266) zmniejszał się razem z napisami: na telefonie do 4–6 px, na
+tablecie do 8–11 px.
+
+**Reguły.**
+- Nowy układ (`Td_wykresy`, `Td_tabela`) działa tylko w karcie leczenia (`Pl` z `{ karta: true }`), gdy na wykres jest mniej niż
+  560 px (`Td_PROG`). Mierzy się miejsce na wykres (`ResizeObserver`), nie ekran, więc obrót telefonu i wąskie okno na komputerze też
+  zmieniają układ. Bez `ResizeObserver` i w „Siatkach centylowych” (trend z samego Terminarza) — układ dotychczasowy.
+- Rysunek jest w skali 1:1 (napisy osi 12 px, wartości 13 px). Oba wykresy mają tę samą oś wieku i to samo miejsce na opisy
+  z lewej (większe z dwóch), więc ta sama wizyta stoi w jednej linii: pełne lata, a gdy w okresie
+  leczenia są mniej niż dwa — wiek pierwszego i ostatniego punktu.
+- Dawka: „% zalecanej” z linią 100%, a gdy program nie ma dawki zalecanej — mg/kg (Increlex na podanie) z opcjonalnym pasem
+  „typowy zakres”. Dawka obowiązuje do następnego punktu (schodki); bez odcinka między kursami i przez punkt bez „% zalecanej”;
+  zmiana preparatu — 🔄 i kolor preparatu.
+- IGF-1: odcinki między kolejnymi wynikami tego samego kursu. Bez wyników — jeden wykres i „IGF-1 — brak danych”.
+- Podpisy: zawsze ostatni i pierwszy (pierwszy, o ile nie nachodzi na ostatni), potem największy, najmniejszy i pozostałe od
+  najnowszego, o ile nie nachodzą na wybrane. Podpis nie zasłania innego punktu i stoi po tej stronie linii 100%, po której jest
+  dawka; gdy nie ma takiego miejsca, dodatkowego podpisu nie ma (wartość jest w tabeli).
+- Tabela: „NN% zalecanej” pod dawką (tylko gdy procent istnieje), jednostka IGF-1 w nagłówku; wartości jak w dotychczasowej.
+- `gl` i `ml` (układ dla komputera): jedna linia IGF-1 na kurs (`Td_kursami`); jeden kurs — ta sama linia co dotąd.
+- Kolejność punktów: wiek, a przy równym wieku numer kursu. Zakończenie i następne Włączenie w jednym miesiącu (dawne albo
+  scalone dane) dają jedną przerwę bez względu na kolejność zapisu.
+
+**Testy.** `tests/unit/karta-leczenie.test.mjs` („P-GH-TREND-TELEFON …”); `tests/e2e/karta-gh-trend-telefon-mobile.spec.mjs`
+(320, 360, 390, 820, 1024 i 1280 px: liczba wykresów, najmniejszy napis, nachodzenie na napisy i punkty, przewijanie w bok, lek raz w tygodniu, przerwa między kursami).
+Zmienione oczekiwania z tej zmiany: `karta-leczenie-etap3-mobile` (na telefonie układ `.vilda-kg-trend-waski`, wszystkie
+wykresy w ramce), `karta-gh-preparat-biezacy-mobile` („% zalecanej” w komórce dawki). Safari na iPhonie nie sprawdzono.
+
+**Cofnięcie** = rewert PR: jeden wykres z dwiema skalami na każdej szerokości.
+
 ## P-GH-ODCISK-PUNKTU — porównanie punktów GH bez pól zagnieżdżonych zostaje (decyzja właściciela 2026-12-11, bez zmiany działania; komentarze w `vilda_gh_punkty_karta.js` v14 i `vilda_patient_treatment_ui.js` v27, SW 1.1.744)
 
 **Decyzja właściciela (2026-12-11).** Po poprawce „Napraw identyfikatory” w PR #1260 (kopia = te same dane we wszystkich

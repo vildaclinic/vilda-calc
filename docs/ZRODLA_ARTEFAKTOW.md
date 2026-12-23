@@ -6773,3 +6773,20 @@ Plansze K4 i K5 („Przywróć”, pytanie w oknie wpisu) wchodzą w trzecim PR 
 `tests/unit/otylosc-skok-lifetime.test.mjs` uruchamia wycinek monitora bez bloku dziennika i podstawia mu `Dzplan`. Wersje `?v=`,
 precache i `SW_VERSION` ustawił `npm run podbij-wersje`; po nim `node tools/clinical-audit-auth-delta.mjs --write`, bo zmienił się
 `vilda_auth_ui.js`.
+
+## Łatka P-GH-TREND-TELEFON — „Trend dawki” na telefonie i tablecie (`vilda_auth_ui.js`, `vilda_auth_ui.css`, 2026-12-23, decyzje właściciela TD 1–5)
+
+Reguły i testy: `docs/clinical/ALGORITHMS.md`, „P-GH-TREND-TELEFON”. Nowy blok `Td_*` jest czytelny i stoi tuż przed `Pl`
+(`Td_wykresy`, `Td_panel`, `Td_lewy`, `Td_podpisy`, `Td_lata`, `Td_tabela`, `Td_obserwuj`, `Td_kursami`). Miejsca w części minifikowanej:
+
+| Kotwica | Było | Jest | Dlaczego |
+|---|---|---|---|
+| `gl(t,a)`, linia IGF-1 | `V.appendChild(Tt("polyline",{points:ut.map(…)…}))` | `Td_kursami(ut).forEach(function(Td_g){V.appendChild(Tt("polyline",{points:Td_g.map(…)…}))})` | Linia nie łączy dwóch kursów leczenia (decyzja 4). |
+| `ml(t,a)`, linia IGF-1 | `$.appendChild(Tt("polyline",{points:ot.map(…)…}))` | to samo przez `Td_kursami(ot)` | jw. |
+| `Pl`, kolejność punktów | `.sort(function(u,h){return u.ageM-h.ageM})` | `…return u.ageM-h.ageM\|\|(u.Gw_kurs\|\|0)-(h.Gw_kurs\|\|0)…` | Zakończenie i następne Włączenie w jednym miesiącu: jedna przerwa bez względu na kolejność zapisu. |
+| `Pl`, `o(u,h,v)` | legenda `n.appendChild(e("div",…,x))`, tabela `n.appendChild(xl(u,h))` | `Td_leg=…`, `Td_tab=…` i `Td_sz=0` (szerokość wąskiego miejsca, 0 — układ dla komputera) | Legendę chowa, a tabelę podmienia zmiana układu. |
+| `Pl`, `S()` | `W.appendChild(m?gl(u):ml(…,{refRange:…}))` | `W.appendChild(Td_sz?Td_wykresy(Td_u,Td_sz,{pct:m,podanie:Gi,pasmo:Td_p}):m?gl(u):ml(Td_u,{refRange:Td_p}))` | Jedno miejsce rysowania dla obu układów; `Td_u` i `Td_p` to dotychczasowe argumenty `ml`. |
+| `Pl`, po tabeli | — | `Kg_k&&Td_obserwuj(n,function(Td_w){…})` | Zmiana układu przy progu 560 px, tylko w karcie leczenia. |
+
+**Granice.** Punkty, procenty, sejf, zapis i synchronizacja bez zmian. Wersje `?v=`, precache i `SW_VERSION` ustawił
+`npm run podbij-wersje`; po nim `node tools/clinical-audit-auth-delta.mjs --write`, bo zmienił się `vilda_auth_ui.js`.
