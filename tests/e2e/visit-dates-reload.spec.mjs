@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { loadPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { choosePatient, prepareGabinet } from '../support/gabinet-patient-fixture.mjs';
 
@@ -14,6 +14,10 @@ const records = (frame, ids) => frame.evaluate(async ({ a, b }) => ({
 
 async function restored(page, title, payload) {
   const frame = await shellFrame(page, title);
+  // Dokumenty po F5 nie dostają fikcyjnego planu z init-skryptu. Bez potwierdzonego planu Start
+  // i inne panele czekają z odtworzeniem wizyty (growth-plan-pending, P-PRO-HISTORY, #1362).
+  const start = title === 'Start' ? frame : await shellFrame(page, 'Start');
+  await useSavedFixturePlan(...new Set([frame, start]));
   await frame.waitForFunction(() => window.VildaAuthUI?.isBootReady() && window.VildaVault?.isUnlocked() &&
     window.VildaSaveStatusIndicator?.getCurrentDecision().ready && !window.__vildaPersistRestoring);
   await expect(status(page)).toHaveAttribute('data-save-state', 'saved');
@@ -71,6 +75,8 @@ test('Klirens po zapisie korekty z menu zachowuje datę przyjętego pomiaru tak�
   const title = 'Kalkulator klirensu';
   const renal = await shellFrame(page, title);
   await renal.waitForFunction(() => window.VildaAuthUI?.isBootReady() && window.VildaVault.isUnlocked());
+  // Ramka Klirensu powstała przed kontem; zapis z menu wymaga potwierdzonego planu także w niej (#1362).
+  await useSavedFixturePlan(renal);
   await page.locator('#saveDataBtnSidebar').click();
   await expect(status(page)).toHaveAttribute('data-save-state', 'saved');
   const after = await records(frame, ids);

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { shellFrame } from '../support/centile-live-fixture.mjs';
+import { shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { choosePatient, prepareGabinet } from '../support/gabinet-patient-fixture.mjs';
 import { runCardAction } from '../support/gabinet-visit-navigation.mjs';
@@ -16,10 +16,18 @@ test('przejścia Notatnik → Terminarz → Notatnik zachowują status szkicu wi
   await wrocNaStart(start, ids.a, szkic);
   const menu = await visibleChromeMenu(page);
   const status = menu.locator('[data-menu-save-status]');
+  const potwierdzone = new Set();
   for (const [plik, tytul] of [['notatki', 'Notatnik'], ['terminarz', 'Terminarz'], ['notatki', 'Notatnik']]) {
     await menu.locator(`a[href="${plik}.html"]`).click();
     await expect(page.locator(`iframe.app-pane[title="${tytul}"]`)).toBeVisible();
     const widok = await shellFrame(page, tytul);
+    // Nowy dokument panelu potwierdza zapisany fikcyjny plan PRO raz, przy pierwszym wejściu
+    // (jak Lab w #1365 i #1367). Od #1362 bez planu szkic wizyty czeka na VildaGrowthMode.
+    // Powrót do tego samego dokumentu sprawdzamy bez pomocy testu.
+    if (!potwierdzone.has(tytul)) {
+      await useSavedFixturePlan(widok);
+      potwierdzone.add(tytul);
+    }
     await widok.waitForFunction(() => window.VildaAuthUI?.isBootReady() && window.VildaVault?.isUnlocked()
       && window.VildaSaveStatusIndicator?.isReadyForSharedReference?.());
     await expect(menu.locator('[data-menu-patient-name]')).toContainText('Antoni');
