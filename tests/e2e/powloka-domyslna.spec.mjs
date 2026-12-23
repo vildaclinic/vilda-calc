@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 import { prepareGabinet } from '../support/gabinet-patient-fixture.mjs';
 import { createFictionalAccount, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { signIn } from '../support/bezczynnosc-karta.mjs';
@@ -198,6 +199,7 @@ test('wybór pacjenta z „Pacjenci” na samodzielnej stronie kończy w powłoc
   await page.evaluate(() => window.VildaVault.createUser('Fikcyjne#Przejscie!2026', { label: 'Fikcyjne konto przejścia', iterations: 10000, deferServerContact: true }));
   await page.reload({ waitUntil: 'load' });
   await ready(page);
+  await czekajNaPlanKonta(page);
   const ids = await page.evaluate(async ([a, b]) => {
     const savedA = await window.VildaVault.savePatient(a, { dedup: false });
     const savedB = await window.VildaVault.savePatient(b, { dedup: false });

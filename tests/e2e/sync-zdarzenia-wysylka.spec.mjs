@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { utworzAtrapeWorkera } from '../support/atrapa-workera-sync.mjs';
 import { podlaczAtrapeDoKontekstu } from '../support/atrapa-workera-route.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // E2-PR4b (P-SYNC-ZDARZENIA) — wysyłka zdarzeń dziennika i włącznik dziennika na prawdziwej przeglądarce: prawdziwy sejf
 // (kolejka w IndexedDB) i prawdziwe vilda_sync.js na „Komputerze prywatnym”, serwer synchronizacji to atrapa workera v37a
@@ -52,6 +53,7 @@ async function przygotuj(page, context, flaga) {
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked() && Boolean(window.VildaSync && window.VildaSync.detectApi));
+  await czekajNaPlanKonta(page);
   const start = await page.evaluate(async () => {
     await window.VildaVault.savePatient({
       name: 'Testowy Jan',
@@ -157,6 +159,7 @@ async function przygotujNadawce(page, context, flaga) {
   const userId = await page.evaluate(async (pw) => (await window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 })).userId, HASLO);
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => window.VildaAuthUI?.isBootReady() && window.VildaVault?.isUnlocked() && Boolean(window.VildaSync?.detectApi));
+  await czekajNaPlanKonta(page);
   const start = await page.evaluate(async () => {
     const push = await window.VildaSync.syncPush();
     const api = await window.VildaSync.detectApi();
@@ -198,6 +201,7 @@ test("E2-PR4d: vilda-event-log-v1 = '1' — flushOutbox wysyła kolejkę, druga 
   const page2 = await context.newPage();
   await zalogujStrone(page2, '1', { inicjuj: false });
   await page2.evaluate(async ([u, pw]) => { await window.VildaVault.unlockUser(u, pw); await window.VildaSync.detectApi(); }, [userId, HASLO]);
+  await czekajNaPlanKonta(page2);
   expect(await page2.evaluate(() => window.VildaSync.isEventLogEnabled())).toBe(true);
   expect(await zapiszKarteNadawcy(page2, 'Adam')).toBeGreaterThan(0);
   const przed = zadaniaEvents(atrapa).length;

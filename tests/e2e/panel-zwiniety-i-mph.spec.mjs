@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-PANEL-ZWINIETY / P-MPH-KOLOR (decyzje właściciela 2026-09-16) — na PRAWDZIWYCH stronach:
 //   • po wczytaniu pacjenta z danymi pokwitaniowymi panel „Dane pokwitaniowe" zostaje zwinięty
@@ -29,6 +30,7 @@ async function otworzZKontem(page, url = '/index.html') {
 async function gotowe(page) {
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await page.waitForFunction(() => typeof window.applyLoadedData === 'function' && typeof window.updateTannerVisibility === 'function');
   await page.waitForTimeout(1200);
 }
