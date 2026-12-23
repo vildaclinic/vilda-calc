@@ -12131,12 +12131,46 @@ wiek kostny), aby policzyć prognozę.”, a wspólny wynik jest pusty (`finalHe
 
 *Wpływ kliniczny: tak* — znika fałszywy wynik policzony bez wzrostu. Wzory, tabele, progi, przedział ±6,4 cm, wagi
 i wyniki dla kompletnych danych bez zmian. Dawnych zapisów nie zmieniamy; otwarcie wizyty przelicza prognozę od nowa.
-Wyjątek poza tą poprawką: Karta pacjenta → „Leczenie” → „Analiza” (leczenie GH) czyta zapis bez przeliczenia, więc
-przy dawnym zapisie z zerem nadal pokaże „Reinehr 0 cm”, dopóki wizyta nie zostanie zapisana ponownie.
+Karta pacjenta → „Leczenie” → „Analiza” (leczenie GH) czyta zapis bez przeliczenia; dawne zero pomija (niżej).
 
 - *Strażnicy:* `tests/unit/prognoza-bez-wzrostu.test.mjs` — silnik, karta i `calculateGrowthAdvanced` (pole puste →
   wpisane → skasowane) oraz pozostałe metody dla `null`, `''` i 0.
 - *Status:* poprawka zaakceptowana przez właściciela 2026-12-22; przegląd kliniczny PR należy do właściciela.
+
+**Zero to brak danych: wzrost rodzica 0 cm i zapisana prognoza 0 cm (zgoda właściciela 2026-12-23).**
+
+*Problem.* Wzrost matki lub ojca równy 0 liczył się jak prawdziwy. Potencjał genetyczny wzrostu (MPH) wychodził
+około dwa razy za niski i jako kotwica obniżał wspólną prognozę. RWT, Khamis–Roche i Blum/ISS już pomijały zero.
+Zaniżony MPH szedł dalej: u dziecka z nadmiarem masy, które nie ma prognozy (np. bez wieku kostnego), wyłączał
+stabilizację masy („nie zdąży wyrosnąć z otyłości”) i wymuszał redukcję, a w „Raporcie po wizycie” dawał zdanie,
+że dziecko jest wyższe, niż wynika ze wzrostu rodziców.
+Osobno: „Analiza” leczenia GH w Karcie pokazywała „Reinehr 0 cm” z wizyt zapisanych przed poprawką powyżej.
+
+*Zasada.* Wzrost rodzica jest daną tylko wtedy, gdy jest większy od zera. Zero i liczba ujemna znaczą to samo co
+puste pole: te same wyniki i te same komunikaty. Dotyczy to karty „Zaawansowane obliczenia wzrostowe”, „Raportu
+wzrastania”, analizy punktu z historii, opisu pacjenta, mpSDS w porównaniach i w Karcie oraz monitora GH.
+Zakresu dla wartości większych od zera nie ma: 1–99 cm liczy się jak dotąd. „Analiza” w Karcie pokazuje zapisaną
+prognozę Bayley–Pinneau, RWT i Reinehra tylko wtedy, gdy jest większa od zera.
+
+| Chłopiec 14 lat, 150 cm, 40 kg, wiek kostny 12 lat; matka / ojciec | Przedtem: MPH; wspólna prognoza | Teraz |
+|---|---|---|
+| 165 / 178 cm | 178,0 cm; 175,8 cm | bez zmian |
+| pusto / 178 cm | brak; 175,1 cm | bez zmian |
+| 0 / 178 cm | 95,5 cm; 159,2 cm | brak; 175,1 cm |
+| 165 / 0 cm | 89,0 cm; 157,9 cm | brak; 175,1 cm |
+| 0 / 0 cm | 6,5 cm; 141,5 cm | brak; 175,1 cm |
+
+*Wpływ kliniczny: tak* — przy zerze w polu wzrostu rodzica znikają zaniżony MPH i zaniżona wspólna prognoza oraz to,
+co z nich wynikało: mpSDS i hSDS − mpSDS, ocena toru wzrastania względem rodziców, zdania w raporcie i epikryzie
+oraz domyślna strategia żywieniowa. Przykład: chłopiec 8 lat, 130 cm, 34 kg, bez wieku kostnego, matka 0, ojciec
+178 cm — dotąd redukcja masy, do 1800 kcal/dzień; teraz stabilizacja, do 1950 kcal/dzień, jak przy pustym polu.
+Wzory, wagi i wyniki dla prawdziwych wzrostów rodziców bez zmian. Zapisanych wizyt nie zmieniamy: wpisane 0 zostaje
+w zapisie i w „Porównaniu” wizyt, a otwarcie wizyty liczy ją od nowa.
+
+- *Strażnicy:* `tests/unit/wzrost-rodzica-zero.test.mjs` (rodzic 0 = pole puste, także dla wyboru między
+  stabilizacją a redukcją masy; prawdziwi rodzice co do cyfry)
+  i `tests/unit/karta-leczenie.test.mjs` („Analiza”: zapisana prognoza 0 cm i wzrost rodzica 0 cm).
+- *Status:* zgoda właściciela na zakres 2026-12-23; przegląd kliniczny PR należy do właściciela.
 
 ### GROWTH-PRED-BP-SIGN — znak korekty błędu średniego Bayley–Pinneau, reguła RWT „przed 13/8 rokiem", noty z prac źródłowych (SW 1.0.892, 2026-09-11, decyzja właściciela)
 
@@ -47982,7 +48016,7 @@ Testy: `tests/unit/kryteria-odpowiedzi-chpl.test.mjs` (wszystkie leki z progiem,
 **Granice.** Redukcja naprawdę mniejsza od progu dalej go nie sięga, także gdy po zaokrągleniu wygląda tak samo: 100,8 → 95,8 kg to
 −4,96%, na ekranie „−5,0%”, a ocena „niewystarczająca”. Zapis i dane pacjentów bez zmian.
 
-## Leczenie otyłości — własna sekcja i pozycja na liście leczeń w Karcie (P-OTYLOSC-SEKCJA, SW 1.1.870, `vilda_cykle_leczenia.js` 22, `vilda_patient_treatment_ui.js` 42, 2026-12-23)
+## Leczenie otyłości — własna sekcja i pozycja na liście leczeń w Karcie (P-OTYLOSC-SEKCJA, SW 1.1.871, `vilda_cykle_leczenia.js` 22, `vilda_patient_treatment_ui.js` 42, 2026-12-23)
 
 Etap 2 planu `docs/OTYLOSC_DO_KARTY_PLAN.md` (DO7). Makieta i sześć odpowiedzi przyjęte przez właściciela 2026-12-23.
 **Zmiana kliniczna: NIE.** Obliczenia, progi, ocena wg ChPL, reguły cykli, zapis wpisu, okno „+ Kontynuacja” i treść karty
