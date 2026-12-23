@@ -40402,7 +40402,7 @@ wczytanie w tym samym dokumencie), ten sam pacjent po F5 i po własnym zapisie, 
 kalkulator-klirens, lista smoke), precache (append-only), `SW_VERSION` 1.1.628 → 1.1.629 (+ pin), fixture wersji —
 ustawione przez `npm run podbij-wersje`.
 
-## P-DOCPRO-WSTECZ — po „Wstecz” przeglądarka nie wpisuje do kart DocPro danych poprzedniego pacjenta (SW @SW@, `antibiotic_therapy.js` @ABX@, `gh_therapy_monitor.js` @GH@, 2026-12-23)
+## P-DOCPRO-WSTECZ — po „Wstecz” przeglądarka nie wpisuje do kart DocPro danych poprzedniego pacjenta (SW 1.1.867, `antibiotic_therapy.js` 16, `gh_therapy_monitor.js` 84, 2026-12-23)
 
 **Zakres.** Uzupełnienie P-DOCPRO-PACJENT o pola, które wypełnia sama przeglądarka. Polecenie właściciela z 2026-12-23
 („Popraw pozostałe karty”), po takiej samej poprawce formularza leczenia otyłości (P-OTYLOSC-FORMULARZ-PACJENT, PR #1408).
