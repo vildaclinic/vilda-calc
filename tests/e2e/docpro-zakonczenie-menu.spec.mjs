@@ -122,14 +122,21 @@ test('DocPro — pomiar bez lat, daty i identyfikatora po przyjęciu z bazy i F5
   const other = await context.newPage();
   await other.goto('/index.html', { waitUntil: 'load' });
   await other.waitForFunction(() => Boolean(window.VildaVault));
-  await other.evaluate(async ({ id, password, row }) => {
+  await other.evaluate(async password => {
     const vault = window.VildaVault;
     const [account] = await vault.listUsers();
     await vault.unlockUser(account.userId, password);
+  }, FICTIONAL_VAULT_PASSWORD);
+  // Drugie okno potwierdza zapisany fikcyjny plan PRO i zapisuje dopiero w trybie PRO.
+  // Od #1362 zapis do sejfu w nieustalonym trybie wzrastania kończy się VISIT_REVISION_CHANGED.
+  await useSavedFixturePlan(other);
+  await other.waitForFunction(() => window.VildaGrowthMode?.pro());
+  await other.evaluate(async ({ id, row }) => {
+    const vault = window.VildaVault;
     const payload = (await vault.getPatient(id)).snapshots[0].payload;
     payload.advanced.data.measurements.push(row);
     await vault.savePatient(payload, { patientId: id });
-  }, { id: ids.a, password: FICTIONAL_VAULT_PASSWORD, row: legacy });
+  }, { id: ids.a, row: legacy });
   await other.close();
   await page.bringToFront();
   const snapshots = async () => (await patientRecord(start, ids.a)).snapshots;

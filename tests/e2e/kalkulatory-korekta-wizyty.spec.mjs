@@ -3,6 +3,7 @@ import { loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { prepareGabinet } from '../support/gabinet-patient-fixture.mjs';
 import { ustawOcenePokwitania } from '../support/gabinet-ocena-pokwitania.mjs';
 import { expectNoHorizontalOverflow } from '../support/visit-identity-fixture.mjs';
+import { oczekujPlanuPanelu, planPaneluPrzyStarcie } from '../support/plan-panelu-przy-starcie.mjs';
 
 test.use({
   reducedMotion: 'reduce', serviceWorkers: 'block',
@@ -17,6 +18,7 @@ async function show(page, route) {
   await expect(page.locator('iframe.app-pane[title="' + title + '"]')).toBeVisible();
   const panel = await shellFrame(page, title);
   await panel.waitForFunction(() => window.VildaVault.isUnlocked() && window.VildaAuthUI?.isBootReady());
+  if (route !== 'start') await oczekujPlanuPanelu(panel);
   return panel;
 }
 
@@ -37,6 +39,8 @@ async function measurements(panel, weight, height) {
 
 test('korekta tej samej wizyty w Gabinecie odświeża trzy otwarte narzędzia i zachowuje tylko bieżący wynik po F5', async ({ page }) => {
   test.setTimeout(360_000);
+  // Nowe dokumenty narzędzi (także po F5) czytają wizytę konta PRO przy potwierdzonym planie (#1362).
+  await planPaneluPrzyStarcie(page, ['steroidy.html', 'homa-ir.html', 'cukrzyca.html']);
   const { frame, ids } = await prepareGabinet(page);
   await loadPatient(frame, ids.a, 'restore');
   const records = () => frame.evaluate(async ids => Promise.all(
@@ -95,6 +99,7 @@ test('korekta tej samej wizyty w Gabinecie odświeża trzy otwarte narzędzia i 
   expect(await records()).toEqual(corrected);
   await page.reload();
   const restored = await shellFrame(page, 'Steroidy');
+  await oczekujPlanuPanelu(restored);
   await measurements(restored, '37', '147');
   await expect(restored.locator('.srcDose')).toHaveValue('23');
   await expect(restored.locator('#textResult')).toContainText('mg/kg: 0.622');

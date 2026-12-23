@@ -1,5 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { fictionalPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { fictionalPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { choosePatient, prepareGabinet, startAnonymousMeasurement } from '../support/gabinet-patient-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { createList, openWaitlists, waitlistCard } from '../support/terminarz-waitlist-fixture.mjs';
@@ -20,6 +20,9 @@ async function calendar(page) {
   await go('terminarz');
   const panel = await shellFrame(page, 'Terminarz');
   await panel.waitForFunction(() => window.VildaAuthUI?.isBootReady() && window.VildaVault?.isUnlocked() && window.VildaTerminarz);
+  // Ramka Terminarza powstała przed kontem. Zapis osoby wymaga potwierdzonego planu także w tym
+  // dokumencie (P-PRO-HISTORY, #1362); używamy zapisanego fikcyjnego planu Startu, jak Lab w #1367.
+  await useSavedFixturePlan(panel);
   const title = panel.locator('#tzNtTitle');
   const field = panel.locator('#tzNtSearch');
   const save = panel.locator('#tzNtSave:visible,#tzNtSaveTop:visible').first();

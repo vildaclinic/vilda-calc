@@ -40,6 +40,18 @@ async function openIndex(page) {
   await page.waitForFunction(() => typeof window.update === 'function');
 }
 
+// P-PRO-HISTORY (#1362): bez znanego planu applyLoadedData odrzuca zapis, a zablokowana strona bez konta
+// planu nie rozstrzyga. Plan Free daje „Korzystaj bez logowania”, jak w raport-wizyta-rata-t3.spec.mjs.
+async function openIndexBezLogowania(page) {
+  await page.addInitScript(() => localStorage.setItem('vilda-terms-accepted-v1',
+    JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() })));
+  await openIndex(page);
+  await page.waitForFunction(() => window.VildaAuthUI?.isBootReady?.());
+  const gosc = page.getByRole('button', { name: 'Korzystaj bez logowania', exact: true });
+  if (await gosc.isVisible()) await gosc.click();
+  await page.waitForFunction(() => window.VildaGrowthMode?.free());
+}
+
 test('PLAN-S1-ADULT-TARGET: dorosły dostaje liczbowy czas do granicy normy (cel 24,9 jak w Drodze do normy)', async ({ page }) => {
   test.setTimeout(90_000);
   await openIndex(page);
@@ -475,7 +487,7 @@ test('PLAN-PAL-TOUCHED-KEPT: jawny wybór 1,8 u nastolatka przeżywa kolejne prz
 
 test('PLAN-PAL-RESTORE-KEPT: wczytany zapis nastolatka z PAL 1,8 nie jest nadpisywany wartością domyślną 1,4', async ({ page }) => {
   test.setTimeout(90_000);
-  await openIndex(page);
+  await openIndexBezLogowania(page);
   await renderPlan(page, { age: 12, months: 0, sex: 'M', weight: 70, height: 150 });
   const out = await page.evaluate(() => {
     // Ścieżka produkcyjna wczytania zapisu (pacjent/JSON/sesja): applyLoadedData

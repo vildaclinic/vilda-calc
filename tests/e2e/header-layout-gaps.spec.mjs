@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { LAYOUT_ROUTES, prepareLayoutRoute, headerLayout, expectHeaderAlignment,
   expectBell, expectDesktopSearchControl, expectReachableFooter } from '../support/header-layout-fixture.mjs';
-import { loadPatient } from '../support/centile-live-fixture.mjs';
+import { loadPatient, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(180_000);
@@ -9,6 +9,9 @@ test.setTimeout(180_000);
 for (const shell of [false, true]) for (const route of LAYOUT_ROUTES) {
   test(`${shell ? 'shell' : 'standalone'} ${route.title}: real cards, 12px gaps, reserved right rail and aligned header survive resize`, async ({ page }, testInfo) => {
     const { owner, ids } = await prepareLayoutRoute(page, shell, route);
+    // Nowy dokument Klirensu w powłoce sam potwierdza fikcyjny plan PRO. Bez tego od
+    // #1362 tryb wzrastania zostaje „pending” i panel nie otwiera karty pacjenta w Start.
+    if (shell && route.route === 'klirens') await useSavedFixturePlan(owner);
     if (route.route === 'docpro') {
       await expect(owner.locator('#currentSummaryCard')).toBeHidden();
       await expectHeaderAlignment(page); // Empty second track is a supported initial state.

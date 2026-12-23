@@ -91,6 +91,9 @@ async function offlineLabVisit(browser, previous) {
     await page.locator('aside.sidebar-v2 a[href="przelicznik-jednostek.html"]').click();
     const lab = await shellFrame(page, 'Jednostki laboratoryjne');
     await lab.waitForFunction(() => window.VildaLabPubertyRuntime && window.VildaAuthUI?.isBootReady());
+    // Bieżące wydanie: nowy dokument Lab odtwarza wizytę konta PRO dopiero po
+    // potwierdzeniu planu w tym dokumencie (P-PRO-HISTORY, #1362), także offline.
+    if (!previous) await useSavedFixturePlan(lab);
     const recorded = await snapshots(start, ids.a);
     expect(recorded).toEqual(before);
     if (!previous) {
@@ -112,7 +115,10 @@ async function offlineLabVisit(browser, previous) {
     await expect(badge).toHaveAttribute('data-save-state', 'dirty');
     expect(await snapshots(lab, ids.a)).toEqual(recorded);
     await page.reload({ waitUntil: 'load' });
-    await shellFrame(page, 'Jednostki laboratoryjne');
+    const reloadedLab = await shellFrame(page, 'Jednostki laboratoryjne');
+    // Po F5 Lab jest nowym dokumentem: stan wizyty pokazuje dopiero po
+    // potwierdzeniu planu również w nim (P-PRO-HISTORY, #1362).
+    if (!previous) await useSavedFixturePlan(reloadedLab);
     await expect(badge).toHaveAttribute('data-save-state', 'dirty');
     const menu = page.locator('aside.sidebar-v2');
     if (previous) await menu.locator('a[href="index.html"]').click();
