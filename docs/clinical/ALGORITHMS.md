@@ -47242,7 +47242,7 @@ PO-8), a wpis usunięty na obu urządzeniach zniknie z leczenia i z oceny (PO-7)
    ma dwie treści pod tym samym numerem wersji („Scal pacjentów”), zapisuje się ta, przy której lekarz kliknął „Zostaw tę wersję”.
 4. *Wersja, której tu nie ma* (DO14 e). Trzy przypadki:
    - zapis wizyty wskazuje wersję, o której nie mówi żadna notatka, z innym pomiarem albo leczeniem niż bieżąca;
-   - lista ma pod tą samą wersją inny pomiar niż notatki tego wpisu i jego powtórek *(od SW 1.1.855; w wersjach 1.1.851–1.1.854 zasłaniał to taki
+   - lista ma pod tą samą wersją inny pomiar niż notatki tego wpisu i jego powtórek *(od SW 1.1.856; w wersjach 1.1.851–1.1.855 zasłaniał to taki
      sam pomiar innego wpisu z tego dnia)*;
    - lista mówi, że przy zapisie wizyty wpis miał jeszcze inną wersję (pole `dziennik.inne` z numerami; w dawnych listach samo
      `konflikt`, a gdy numeru nie znamy — `dziennik.brakuje`), a jej notatki nie ma. Treści tej wersji lista nie podaje, więc nie
@@ -47452,7 +47452,7 @@ wróciłyby na listę z dawną treścią. U tych pacjentów ocena znów liczyła
 byłby widoczny. Jednakowe poprawki i podwójne usunięcia znów byłyby „dwiema wersjami”. Tak samo widzi je urządzenie jeszcze
 niezaktualizowane, dlatego oba urządzenia trzeba zaktualizować razem.
 
-## Leczenie otyłości — „Przywróć” sprawdza reguły cykli, a „Popraw” pyta przy zmianie cyklu (P-OTYLOSC-PRZYWROC, SW 1.1.855, `vilda_cykle_leczenia.js` 20, `vilda_auth_ui.css` 108, 2026-12-22)
+## Leczenie otyłości — „Przywróć” sprawdza reguły cykli, a „Popraw” pyta przy zmianie cyklu (P-OTYLOSC-PRZYWROC, SW 1.1.856, `vilda_cykle_leczenia.js` 20, `vilda_auth_ui.css` 109, 2026-12-22)
 
 Etap 1 planu `docs/OTYLOSC_DO_KARTY_PLAN.md`, PR 3 (punkt 8). Makieta: plansze K4 i K5 (komputer i telefon), przyjęte przez
 właściciela 2026-12-22. Dotyczy tylko Kontynuacji w Karcie pacjenta. Reguły cykli R1–R9 (P-OTYLOSC-CYKLE), progi, ocena wg
@@ -47508,7 +47508,7 @@ Gdy Zakończenie i Włączenie mają tę samą datę (zmiana leku bez przerwy), 
 Zakończeniem. „Cofnij” i „Przywróć” wpisu z nowego cyklu mogą wtedy odmówić, z powodem „po Zakończeniu leczenia”; dotąd też nie
 przywracały. Usuwa to reguła kolejności wpisów z jednego dnia (DO13, PR 2). Nie sprawdzono Safari ani prawdziwych danych.
 
-## Leczenie otyłości — lek z „Ustaw” zostaje na dawnych punktach (P-OTYLOSC-USTAW-LEK, SW 1.1.855, `obesity_therapy_monitor.js` 37, 2026-12-22)
+## Leczenie otyłości — lek z „Ustaw” zostaje na dawnych punktach (P-OTYLOSC-USTAW-LEK, SW 1.1.856, `obesity_therapy_monitor.js` 37, 2026-12-22)
 
 **Zmiana kliniczna: NIE** (progi, reguły cykli i ocena wg ChPL bez zmian; poprawka błędu zapisu).
 
@@ -58241,7 +58241,8 @@ Przy tworzeniu dwóch kopii jednego pomiaru obie otrzymują wspólny
 identyfikator. Przy braku dnia pomiaru pole pozostaje puste. Identyfikatora
 nie wyznacza się na podstawie podobieństwa wierszy w istniejących tabelach.
 Potwierdzona korekta tego samego pomiaru dotyczy także jego kopii z takim
-samym identyfikatorem w historii spożycia. Nie zmieniono wzorów, jednostek,
+samym identyfikatorem w historii spożycia. Kopię bez identyfikatora obejmuje
+od 22.12.2026 „K13 w Karcie pacjenta” niżej. Nie zmieniono wzorów, jednostek,
 progów ani zasad interpretacji. Poprawny wybór obserwacji może mieć wpływ
 na wartości przekazywane do obliczeń.
 
@@ -58377,7 +58378,8 @@ z dwóch widoków obejmuje oba.
   uznaje ją za kopię punktu. Wcześniej pomiar znikał ze „Spożycia” razem
   z wierszem, także przy nowym wierszu dodanym w tej wizycie.
 
-**Zakres.** Tylko okno Gabinetu. Klasyczny Start, Free, DocPro i samo narzędzie
+**Zakres.** Okno Gabinetu oraz „Edytuj” i „Usuń pomiar” w Historii Karty pacjenta
+(„K13 w Karcie pacjenta” niżej). Poza nimi klasyczny Start, Free, DocPro i samo narzędzie
 „Szacowane spożycie energii” nie łączą wierszy po wartościach. Wiersze powiązane
 wcześniej (np. nowy pomiar w pierwszej wizycie) zmieniają się razem jak dotąd,
 a linia w oknie też o tym mówi. Wcześniej zapisane wizyty się nie zmieniają. „Wybierz z historii pomiarów” w oknie punktu GH pokazuje
@@ -58434,6 +58436,79 @@ Testy: `tests/unit/growth-history-restore-intent.test.mjs` (granica 0,05, każdy
 warunek, zmiana wieku, kilka wierszy naraz, usunięcie, punkt GH), `tests/e2e/gabinet-poprawka-historii.spec.mjs`
 (komputer) i `tests/e2e/gabinet-poprawka-historii-mobile.spec.mjs` (telefon).
 Status: zasady przyjęte przez właściciela 2026-12-21 i 2026-12-22.
+
+### K13 w Karcie pacjenta • Poprawka i usunięcie obejmują kopię pomiaru w spożyciu (2026-12-22)
+
+Decyzja właściciela z 2026-12-22 rozszerza wyjątek K13 na „Edytuj” i „Usuń pomiar”
+w Historii Karty pacjenta (pkt 38 instrukcji EDM).
+
+**Problem.** Korekta w Karcie zmieniała „Wzrastanie” i bieżące wymiary wizyty. Kopia
+tego pomiaru w „Szacowanym spożyciu energii” zostawała z dawną wartością, bo zwykła
+wizyta zapisuje tam własny pomiar bez identyfikatora. Następna wizyta przejmowała tę
+tabelę. Liczyła więc spożycie i spadek masy z wartości, którą lekarz już poprawił albo
+usunął, i zapisywała ją ponownie.
+
+**Zasada.** „Zapisz korektę” i „Usuń pomiar” obejmują też kopię pomiaru w historii
+spożycia tej samej, najnowszej wizyty, gdy kopia jest pewna.
+- Pomiar ma wiek, wzrost i masę. Kopia ma ten sam wiek w pełnych miesiącach oraz wzrost
+  i masę różne najwyżej o 0,05 (cm, kg). Nie ma innego identyfikatora, dnia ani
+  pochodzenia. Drugiego takiego pomiaru nie ma ani w spożyciu, ani we „Wzrastaniu”.
+  Wiersz spożycia z numerem wizyty jest kopią tylko wtedy, gdy wiadomo, że pomiar
+  pochodzi z tej samej wizyty.
+- Pomiar własny wizyty: inny pomiar z tego samego miesiąca ani punkt GH nie przeszkadza.
+  Ten wiersz zapisał formularz razem z pomiarem wizyty, więc wiadomo, skąd pochodzi.
+- Pomiar wcześniejszy: w tym wieku spożycie ma tylko ten jeden wiersz. Wiersz własnego
+  pomiaru tej wizyty (same liczby, bez dnia i identyfikatora) się nie liczy, jak w K13.
+  Gdy pomiar ma już w spożyciu kopię z tym samym identyfikatorem, zmienia się tylko ona.
+  Drugi wiersz o tych samych liczbach jest wtedy osobnym pomiarem.
+- Punkty GH zostają bez zmian. Punkt zapisany z poprawianego pomiaru (ten sam
+  identyfikator) nie jest drugą kopią. Punkt bez tego identyfikatora (starszy albo
+  z DocPro) o liczbach wcześniejszego pomiaru zatrzymuje jego kopię. W oknie Gabinetu
+  kopia zawsze zostaje przy punkcie o tych samych liczbach.
+- Zmieniają się wiek, wzrost i masa kopii. Kopia nie dostaje identyfikatora ani dnia;
+  poprawiony dzień dostaje tylko kopia, która dzień już miała. Kopia ze wspólnym
+  identyfikatorem zmienia się w całości, jak dotąd.
+- Ograniczenie: gdy historia spożycia ma obok kopii osobny, oznaczony wiersz punktu GH
+  z tego samego miesiąca, ten wiersz zostaje, a wynik liczy się nadal z jego masy.
+- Lekarz czyta to przed zatwierdzeniem. Okno „Popraw pomiar”: „Poprawka obejmie też ten
+  pomiar w historii pomiarów (Spożycie, wykresy).”. Pytanie przed usunięciem: „Zniknie
+  też z historii pomiarów (Spożycie, wykresy).”.
+- Gdy kopia nie jest pewna, spożycie zostaje bez zmian. Linia brzmi „Historia pomiarów
+  (Spożycie, wykresy) ma w tym wieku kilka pomiarów, inny pomiar albo punkt GH, więc
+  poprawka obejmie tylko ten pomiar.” (przy usuwaniu „… więc usunięcie …”). Gdy spożycie
+  nie ma w tym wieku żadnego pomiaru, linii nie ma.
+- Wynik „Szac. spożycie” (kcal/d) zapisany w tej wizycie policzono z dawnej masy. Karta
+  go usuwa i nie liczy nowego. Aplikacja liczy go po otwarciu wizyty i zapisuje przy
+  jej następnym zapisie. Wyniki wzrastania jak dotąd: przy innych pomiarach aplikacja
+  ich nie pokazuje.
+
+**Zakres.** PRO i Free, dzieci i dorośli, najnowsza zapisana wizyta (tylko jej pomiary
+zmienia Karta). Wcześniejsze wizyty i punkty GH zostają bez zmian. Zapisy, w których obie
+historie różniły się już wcześniej, też. Szkic nowej wizyty otwarty w chwili korekty
+zachowuje wartości wczytane przed nią, tak jak dotąd.
+
+**Wpływ kliniczny.** Szacowane spożycie (kcal/d), ostrzeżenie o ryzyku zaburzeń
+odżywiania i wykresy następnej wizyty liczą się z poprawionej wartości. Wzory, progi,
+jednostki i normy bez zmian.
+
+**Przykłady (osoba fikcyjna, chłopiec; wcześniej 141 cm, 33 kg w wieku 10 lat i 153 cm,
+40 kg w wieku 12 lat).**
+
+| wejście | dawniej | teraz |
+|---|---|---|
+| 13 l. 0 mies. 158 cm, 46 kg; 13 l. 6 mies. 159 cm, 74 kg poprawione w Karcie na 47 kg; następna wizyta 14 l. 0 mies., 162 cm, 49 kg | 1132 kcal/d i „Szybka utrata masy ≥ 20% w 6 mies.” | 2467 kcal/d, bez ostrzeżenia |
+| 13 l. 3 mies. 158 cm, 42 kg poprawione na 47 kg; następna wizyta 13 l. 6 mies., 159 cm, 41 kg | 2126 kcal/d, bez ostrzeżenia | 1427 kcal/d i „Szybka utrata masy ≥ 20% w 6 mies.” |
+| omyłkowy pomiar 13 l. 1 mies. 158 cm, 70 kg usunięty w Karcie; następna wizyta | pomiar wraca i zapisuje się w nowej wizycie | nowa wizyta nie ma go w żadnej historii |
+| 13 l. 3 mies. 158 cm, 74 kg poprawione na 47 kg, potem wiek tej wizyty zmieniony na 13 l. 4 mies. | pomiar liczy się drugi raz z 74 kg, wynik −4675 kcal/d | jeden pomiar z 47 kg, 2359 kcal/d |
+| pierwszy przykład, a wizyta ma też punkt GH 159 cm, 74 kg (z identyfikatorem pomiaru albo bez), który nie ma osobnego wiersza w spożyciu | 1132 kcal/d i fałszywe ostrzeżenie | 2467 kcal/d, bez ostrzeżenia; punkt GH nadal 74 kg |
+
+Testy: `tests/unit/karta-kopia-spozycia.test.mjs` (prawdziwy sejf: każdy warunek, wiek 0
+mies., brak dnia, dorosły, punkty GH, usunięcie z awansem, Free, dwa urządzenia)
+i `tests/e2e/karta-kopia-spozycia.spec.mjs` (cztery pierwsze przykłady z tabeli zwykłymi oknami).
+Status: rozszerzenie K13 na Kartę przyjęte przez właściciela 2026-12-22. Tego samego dnia
+właściciel potwierdził trzy granice szersze niż w oknie Gabinetu (własny pomiar wizyty obok
+innego pomiaru z tego samego miesiąca, pomiar będący też punktem GH, konto Free) oraz
+brzmienie linii o niezmienionej historii pomiarów.
 
 ### P-PRO-HISTORY • Pierwszy pomiar w ponownie otwartej wizycie (2026-12-22)
 
