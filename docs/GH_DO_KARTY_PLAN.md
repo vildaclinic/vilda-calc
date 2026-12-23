@@ -1,8 +1,9 @@
 # Leczenie hormonem wzrostu / IGF-1 w Karcie pacjenta — plan przeniesienia z DocPro (P-GH-DO-KARTY)
 
 Stan na 2026-12-22: **etapy 1–4, krok 5-0 i etap 5a są scalone (od #1139 do #1276; przebieg i decyzje — sekcja „Etapy”):
-leczenie GH prowadzi się w Karcie pacjenta, a moduł GH w DocPro jest od 2026-12-14 tylko do odczytu. Etap 5b w toku —
-„Etap 5b: kolejność i stan” na końcu etapu 5.**
+leczenie GH prowadzi się w Karcie pacjenta, a moduł GH w DocPro jest od 2026-12-14 tylko do odczytu. Etap 5b: kroki 1 i 2
+wykonane 2026-12-22 (kalkulator dawki bez pacjenta w menu i odbiornik skoku do leczenia otyłości w osobnym pliku), krok 3
+— wyłączenie GH w DocPro — czeka na osobne słowo właściciela; „Etap 5b: kolejność i stan” na końcu etapu 5.**
 Dokument utrwala analizę, pomiary i proponowane etapy, żeby kolejne PR-y i inne wątki nie odtwarzały ich z rozmowy.
 Decyzje właściciela z 2026-12-01: D1 = B; D9 = propozycja z planu (potwierdzone po przeglądzie etapu 1), odstępstwa
 etapu 1 od makiety przyjęte; D2–D8, D10, D11 i reguła CI siatki — sekcja „Decyzje do podjęcia” (rozstrzygnięcia
@@ -116,7 +117,7 @@ i nie jest objęta etapem 1.
 | 4a | Wpis w Karcie: pierwsze Włączenie i punkt z pomiaru bieżącej wizyty | funkcjonalna: te same reguły `VildaGhPunkty`; makieta | po etapie 1; D11 = tak, z makietą do akceptacji (2026-12-01); makieta zaakceptowana 2026-12-01, decyzje 2026-12-02; rata 1 (reguły i dane) scalona (#1185); rata 2 (lista, „z tej wizyty”, Włączenie) scalona (#1189); rata 3 (punkt wsteczny, edycja, usuwanie, „Tylko odczyt”) scalona (#1205); notka bez linków wizyty (2026-12-05) scalona (#1209); R-01 — bez zmian punktów poza wizytą (2026-12-07) scalone (#1220) |
 | 4b | Pozostałe działania na punktach z DocPro w Karcie (edycja, usuwanie i punkt wsteczny przeniesione do 4a 2026-12-01) | funkcjonalna | bez osobnego PR: działania z DocPro weszły w 4a, a późniejsze działania na punktach i kursach są scalone (#1236, #1259, #1260, #1261, #1263, krok 5-0: #1267, #1272) |
 | 4c | Czytelna tabela punktów i wskaźniki | refaktoryzacja z testem różnicowym (§3) | po etapie 2; scalony 2026-12-10 (#1244, #1247, #1252) |
-| 5 | Odnośniki z Karty przestają prowadzić do DocPro; GH w DocPro najpierw tylko do odczytu, potem wyłączone. Z przekazania wizyty Karta → DocPro (#1120) znika tylko część GH | brak | po etapie 4; 5a scalony 2026-12-14 (#1276); 5b w toku |
+| 5 | Odnośniki z Karty przestają prowadzić do DocPro; GH w DocPro najpierw tylko do odczytu, potem wyłączone. Z przekazania wizyty Karta → DocPro (#1120) znika tylko część GH | brak | po etapie 4; 5a scalony 2026-12-14 (#1276); 5b: kroki 1 i 2 wykonane 2026-12-22, krok 3 czeka na słowo właściciela |
 | 6 | Ten sam wzorzec dla leczenia otyłości, potem bisfosfonianów | osobna ocena | otyłość: równolegle z krokiem 5b; bisfosfoniany: po etapie 5 i po etapie 8a planu otyłości (DO12 w `docs/OTYLOSC_DO_KARTY_PLAN.md`, 2026-12-15) |
 
 Każdy etap to osobny PR (albo kilka) do `audyt`, z własną makietą tam, gdzie zmienia się układ (`AGENTS.md` §5).
@@ -910,8 +911,16 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
   z DocPro dobiera teraz dane po identyfikatorze pomiaru, nie po liczbach. Zasady i przykłady: sekcja „K13” przy P-PRO-HISTORY
   w `docs/clinical/ALGORITHMS.md`.
 - **Etap 5b: kolejność i stan (właściciel, 2026-12-22, „Zacznij oba kroki” — zgoda na 1 i 2).**
-  1. **Kalkulator dawki GH bez pacjenta w „Narzędziach klinicznych”** (E5 11) — najpierw makieta miejsca w menu,
-     kod po jej przyjęciu. Niczego w DocPro nie wyłącza.
+  1. **Kalkulator dawki GH bez pacjenta w „Narzędziach klinicznych”** (E5 11) — wykonane. Decyzje właściciela 5B 1–3
+     (2026-12-22, „5B według rekomendacji”, makieta etapu 4c, plansze 5B-1 – 5B-6): 1 — „Pozostałe kalkulatory” → „Dawka
+     GH / IGF-1”, pierwsza pozycja, widoczna dla każdego; konto bez planu PRO widzi po kliknięciu kartę planu; 2 —
+     wystarcza plan Vilda PRO, jak dla „Wydania leku” w Karcie, bez numeru PWZ i okna „Moduł profesjonalny” (jego tekst
+     stoi na stałe na dole kalkulatora); 3 — wygląd i zachowanie z plansz 5B-2 – 5B-5: masa wpisywana ręcznie (2–300 kg),
+     po zmianie masy mg zostają, z linią, dla jakiej masy je ustalono, wartości zostają po przejściu na inny ekran,
+     a znikają przy zmianie karty pacjenta, nic się nie zapisuje. Strona `kalkulator-gh.html` rysuje blok „Wydanie leku”
+     Karty w trybie `kalkulator`; reguły i testy: P-GH-KALKULATOR w `docs/clinical/ALGORITHMS.md`. DocPro bez zmian: do
+     kroku 3 kalkulator jest w obu miejscach. Zakładki „Zalecenia” z leczenia otyłości ten krok nie obejmował (osobna
+     decyzja, DO8 c w `docs/OTYLOSC_DO_KARTY_PLAN.md`).
   2. **Odbiornik skoku do leczenia otyłości w osobnym pliku** (decyzja 2026-12-13, „Pierwszy krok 5b”) — wykonane:
      `vilda_skok_docpro.js`, ładowany tylko na `docpro.html`, a offline w paczce interfejsu wizyt (D10). Funkcje
      odbiornika przeniesione z `gh_therapy_monitor.js` bez zmian (razem z gałęziami dawnego skoku do punktu GH, których

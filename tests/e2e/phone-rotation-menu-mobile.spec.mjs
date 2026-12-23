@@ -18,7 +18,7 @@ const COLLAPSED_MENU_CONTROLS = [
   'index.html', 'docpro.html', 'przelicznik-jednostek.html', 'calculators',
   'materialy-edukacyjne.html', 'account', 'ustawienia.html', 'logout', 'save-status', 'pro', 'sync',
 ];
-const CALCULATOR_DESTINATIONS = ['homa-ir.html', 'kalkulator-klirens.html', 'steroidy.html'];
+const CALCULATOR_DESTINATIONS = ['kalkulator-gh.html', 'homa-ir.html', 'kalkulator-klirens.html', 'steroidy.html'];
 
 async function instrumentMotion(page) {
   await page.addInitScript(() => {
@@ -247,7 +247,7 @@ async function assertMenu(page, { width, height, left, right, top, bottom, lands
   await expect(calculators).toHaveAttribute('id', 'chrome-drawer-calculators');
   if (expanded) await expect(calculators).toBeVisible();
   else await expect(calculators).toBeHidden();
-  await expect(calculators.locator('a')).toHaveCount(3);
+  await expect(calculators.locator('a')).toHaveCount(4);
   await expect(panel.locator('[data-menu-patient-name]')).toHaveText('Wybierz pacjenta');
   await expect(panel.locator('[data-menu-patient-change]')).toHaveCount(0);
   await expect(panel.locator('[data-menu-clear]')).toHaveCount(1);

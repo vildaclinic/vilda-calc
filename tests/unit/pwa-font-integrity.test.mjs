@@ -18,7 +18,7 @@ it('kalkulatory i powłoka ładują z wydania przypięty arkusz i lokalny font I
   expect(sources).toEqual([expect.stringMatching(/^data:font\/woff2;base64,/)]);
 
   const fontPages = new Set([
-    'app.html', 'docpro.html', 'homa-ir.html', 'index.html', 'kalkulator-klirens.html',
+    'app.html', 'docpro.html', 'homa-ir.html', 'index.html', 'kalkulator-gh.html', 'kalkulator-klirens.html',
     'notatki.html', 'przelicznik-jednostek.html', 'subskrypcja.html', 'terminarz.html', 'ustawienia.html',
   ]);
   for (const page of readdirSync(root).filter(name => name.endsWith('.html'))) {

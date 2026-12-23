@@ -2,6 +2,32 @@
 
 Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii `vilda-calc` (`audyt`, `main` i 73 gałęzie) oraz prywatnych repozytoriów właściciela dostępnych przez GitHub (P-ZRODLA, polecenie właściciela 2026-09-29).
 
+## P-TEMPO-GH-KOPIA w sejfie (21–22.12.2026)
+
+Czytelnym źródłem aktualnej funkcji `VildaGrowthHistory.tempoMeasurements`
+w `vilda_vault.js` jest `tools/tempo-gh-kopia-vault.fragment.txt`. Narzędzie
+`tools/tempo-gh-kopia-vault-delta.mjs` jest najbardziej zewnętrzną warstwą
+łańcucha: działa po warstwie przywracania sesji (baza `aef299c5…`), zastępuje
+fragment z `tools/tempo-vault-history.fragment.txt`, wiersze osi czasu
+Historii (`MeasurementTimeline`, `MeasurementTimelineVelocity`
+i `clinicalMeasurements`) i dwa miejsca wpisów o leczeniu
+w `listPatientTimelineEvents`, które stawiają dawkę przy wierszu swojego punktu
+(`_ghPointAgeMonths`). Podstawienia poza funkcją są zapisane wprost w narzędziu.
+Warstwa odtwarza poprzedni obraz bajt w bajt. Starszego fragmentu nie edytuj: to zamrożony
+obraz historyczny, od którego zależą przesunięcia bajtów warstwy sesji.
+Plik sejfu odtwarzaj poleceniem
+`node tools/pro-measurement-history-vault-delta.mjs --write`, a potem
+`node tools/update-clinical-workspace-base.mjs --write`. Kontrola bez zapisu:
+
+```sh
+node tools/pro-measurement-history-vault-delta.mjs
+node tools/update-clinical-workspace-base.mjs
+node tools/check_clinical_workspace_boundary.mjs
+```
+
+Blok natywny bez zmian. Testy: `tests/unit/tempo-gh-kopia-sejf.test.mjs`
+i `tests/unit/tempo-gh-kopia-vault-boundary.test.mjs`.
+
 ## P-TEMPO-DATY i przełącznik porównania w PRO (18.12.2026)
 
 Baza to `audyt` na `656a99374a90d3501875de582ee39529f507686c`.
@@ -10,6 +36,9 @@ Dobór źródeł i interfejs korzystają z `vilda_home_visit_comparison_model.js
 `vilda_home_comparison_clinical.js`, `vilda_home_visit_comparison.js` i arkusza
 o tej samej nazwie. Źródła wierszy historii i osi czasu sejfu są w
 `tools/tempo-vault-history.fragment.txt` i `tools/tempo-vault-timeline.fragment.txt`.
+Od P-TEMPO-GH-KOPIA aktualną funkcję `tempoMeasurements` zawiera
+`tools/tempo-gh-kopia-vault.fragment.txt`, a pierwszy z tych plików
+jest zamrożonym obrazem historycznym.
 `tools/tempo-vault-delta.mjs` stosuje odwracalne podstawienia na poprzedniej
 bazie i sprawdza jej SHA-256. Odtworzenie całego łańcucha przebiega przez
 `node tools/pro-measurement-history-vault-delta.mjs --write`. Sprawdzenie bez
@@ -2265,6 +2294,7 @@ Opis działania i przypadki: `docs/clinical/ALGORITHMS.md`, „Leczenie otyłoś
 // 3. werdykt wstrzymany przy konflikcie w oknie oceny — za blokiem wstrzymania D5, przed zakończonym cyklem
 //    było:  /* Zakonczony cykl: … */if(Ob_m.end&&gt){
 //    jest:  /* Zakonczony cykl: … */Ob_dzs&&typeof Ob_dzk=="function"&&(gt=Ob_dzk(Ob_dzs,Ob_m,it)||gt);if(Ob_m.end&&gt){
+//    (od P-OTYLOSC-PORZADEK, 2026-12-22, wynik Ob_dzk trzyma zmienna Ob_cz — patrz łatka na końcu pliku)
 // 4. Notatki: wersje wpisów dziennika schowane za jedną linią
 //    po:    c=(c||[]).filter(function(S){return!(S&&S.ghPointId)||!!(options&&options.focusNoteId===S.id)});
 //    dochodzi linia:  if(typeof Ob_dzNotatki=="function")c=Ob_dzNotatki(t,c);
@@ -4828,6 +4858,7 @@ Czytelnym źródłem zmian obsługi sesji w `vilda_vault.js` jest
 `tools/session-restore-vault.fragment.txt`. Narzędzie
 `tools/session-restore-vault-delta.mjs` nakłada tę warstwę po warstwie
 tempa wzrastania i odtwarza poprzedni obraz do kontroli historycznych.
+Po niej działa warstwa P-TEMPO-GH-KOPIA (`tools/tempo-gh-kopia-vault-delta.mjs`).
 Sprawdzenie odtwarzalności: `node tools/pro-growth-vault-delta.mjs` oraz
 `node tools/check_clinical_workspace_boundary.mjs`. Blok natywny bez zmian.
 Kontrole FS2–FS2k, `auth-boot-readiness.test.mjs`, `przerwana-praca-adapter.test.mjs`
@@ -5695,6 +5726,33 @@ function vildaReloadShellAtStart(location) { /* i.history.replaceState(null, "",
 Nazwy z artefaktu użyte w nowym kodzie: `i` — okno, `a` — powód blokady, `r` — `i.location`.
 
 **Granice.** Oba pomocniki zostają w wycinku od `var authBootReady=false;` do `function uo(` (jak pomocnicy P-BEZCZYNNOSC-KARTA; ten fragment wycinają uprzęże `tests/unit/auth-boot-readiness.test.mjs`, `tests/unit/sejf-usun-konto-karty-2.test.mjs` i `tests/unit/bezczynnosc-karta.test.mjs`). Miejsce wywołania i położenie pomocników przypina `tests/unit/blokada-powloki.test.mjs`. `vilda_shell.js`, `vilda_frame_sync.js`, `vilda_vault.js` i kolejność skryptów bez zmian; strony ładujące `vilda_auth_ui.js` i wpisy precache zmieniają tylko `?v=` (`npm run podbij-wersje`). Warstwa bieżąca łańcucha dowodowego Karty odtworzona przez `node tools/clinical-audit-auth-delta.mjs --write`.
+
+## Łatka P-WSTECZ-PO-WYLOGOWANIU — strona z pamięci przeglądarki po „Wyloguj się” (`vilda_auth_ui.js` 626 → 627, 2026-12-22, decyzja właściciela)
+
+Opis działania i walidacja: `docs/clinical/ALGORITHMS.md`, „„Wstecz” po „Wyloguj się” nie otwiera bazy pacjentów”. Czytelny blok wstawiony wprost do artefaktu, bez ponownej minifikacji; w części zminifikowanej zmieniają się trzy dokładne ciągi.
+
+```js
+// vilda_auth_ui.js — czytelny blok bezpośrednio przed „async function Ei()”
+let vildaPageRetired=false;
+function vildaRetireRestoredPage(){ /* okna karty: to okno i vildaTabPeers(). Żaden otwarty sejf nie odmawia
+  refreshPersistedSession(true) → false. Panel przed powłoką → true bez działania. Inaczej: wszystkim oknom
+  odebrany zapis do Storage i pytanie przy wyjściu (BeforeUnloadEvent), lock("idle"), pusta strona, nazwa okna bieżącej sesji
+  jednorazowej (vilda-eph-tab-v1), wczytanie od nowa → true. Strona już opróżniona → tylko dwa ostatnie kroki */ }
+
+// vilda_auth_ui.js, część zminifikowana — nasłuch w us():
+//    było:  try{…"visibilitychange",function(){…==="visible"&&lo()})}catch{}try{i.addEventListener("pageshow",function(t){t&&t.persisted&&lo()})}catch{}
+//    jest:  let stored=!1;try{…"visibilitychange",function(){…==="visible"&&!stored&&lo()})}catch{}
+//           try{i.addEventListener("pagehide",function(t){stored=!!(t&&t.persisted)}),
+//           i.addEventListener("pageshow",function(t){stored=!1;if(!t||!t.persisted)return;if(vildaRetireRestoredPage()){t.stopImmediatePropagation();return}lo()},!0)}catch{}
+// us() wołane także na końcu modułu, przy wczytaniu:
+//    było:  if(i.VildaAuthUI=zs,i.document)if(…    jest:  if(i.VildaAuthUI=zs,us(),i.document)if(…
+// nasłuch onLock w Ei, przed „if(Vn()){Gn();return}”:
+//    dodane: if(vildaPageRetired)return;
+```
+
+Nazwy z artefaktu: `i` — okno, `jt()` — sejf, `lo` — sprawdzenie bezczynności po powrocie, `Vn` — tryb gościa, `Gn` — odsłonięcie strony, `me` — ekran logowania.
+
+**Granice.** Pomocnik zostaje w wycinku od `var authBootReady=false;` do `function uo(` (jak pomocnicy P-BEZCZYNNOSC-KARTA i P-BLOKADA-POWLOKI). Zapis do magazynów trzeba odebrać przed blokadą, bo zamknięcie sejfu uruchamia sprzątanie w każdym module strony. Odebranie działa na prototypie `Storage`, więc kod strony nie może pisać do magazynów przez przypisanie własności (dziś nigdzie tego nie robi). `vilda_vault.js`, `vilda_shell.js`, `vilda_frame_sync.js`, `vilda_tab_guard.js` i kolejność skryptów bez zmian. Warstwa bieżąca łańcucha dowodowego Karty odtworzona przez `node tools/clinical-audit-auth-delta.mjs --write`.
 
 ## Łatka P-POWLOKA-DOMYSLNA — strona główna otwiera się w powłoce (`vilda_shell.js` 103 → 104, `vilda_chrome.js` 387 → 388, `ios26-ui.js` 49 → 50, 2026-12-05, decyzja właściciela)
 
@@ -6592,3 +6650,90 @@ w `On`, sterowanie banerem i kontrola przeładowania), `inline_ustawienia_07.js`
 (`checkUpdateWindows`, kontrola ważności odpowiedzi). Protokół i ograniczenia
 opisano w `docs/ARCHITECTURE.md`. Próby z rzeczywistym workerem są m.in. w
 `tests/e2e/pwa-update-login.spec.mjs` i `tests/e2e/baner-aktualizacji-bramka.spec.mjs`.
+
+### Kalkulator dawki GH / IGF-1 w menu (P-GH-KALKULATOR, 2026-12-22)
+
+`kalkulator-gh.html`, `vilda_gh_kalkulator.js` i `vilda_gh_kalkulator.css` to czytelne źródła, bez generatora; liczy
+`vilda_gh_wydanie_karta.js` w trybie `kalkulator`. Ręczne łatki w plikach zminifikowanych:
+
+- `vilda_shell.js` (128 → 129) — trasa `gh`: wpis w tabeli tras w pierwszej linii, `case "gh"` i rozpoznanie adresu
+  `kalkulator-gh.html` obok `homa`; `gh` w `Sc_privateTools` (panel narzędzia zaczyna od nowa po zmianie pacjenta, konta
+  albo wizyty) i na liście tras bez sejfu w `Sn_patientSourceAccount`. `Gp_f` (zapis przed opuszczeniem panelu): panel, który
+  się nie wczytał, nie ma czego zapisać, więc nie zatrzymuje przejścia na inny ekran.
+- `vilda_chrome.js` (450 → 451) — pozycja „Dawka GH / IGF-1” w tabeli menu w pierwszej linii i `Cm_menuRow` przed HOMA-IR
+  w „Pozostałych kalkulatorach”; `gh` w wyrażeniu trasy startowej, w `Cm_localClear` („Wyczyść” w menu klika „Wyczyść
+  pola”) i w `trailPages`. Zdejmowanie nasłuchów (`Ch_saveCleanup`, `sourceCleanup`) nie przerywa już pracy menu, gdy w panelu
+  stoi strona błędu przeglądarki.
+- `vilda_search_navigation.js` (1 → 2) — strona na liście `PATHS`, żeby wyszukiwarka i Terminarz mogły do niej wrócić.
+
+## Łatka P-OTYLOSC-PORZADEK — dziennik leczenia otyłości porządkuje się sam (`vilda_cykle_leczenia.js` 18 → 19, `vilda_auth_ui.js` 628 → 629, `vilda_auth_ui.css` 105 → 106, `obesity_therapy_monitor.js` 35 → 36, `vilda_postepy_doroslego.js` 8 → 9, SW 1.1.851, 2026-12-22, decyzja właściciela)
+
+Polecenie właściciela z 2026-12-22: „tak, zrób to automatycznie, bez raportu”. Reguły, przypadki „przed → po” i granice:
+`docs/clinical/ALGORITHMS.md`, wpis P-OTYLOSC-PORZADEK. Czytelne źródła: `vilda_cykle_leczenia.js` (blok „Porządek bez
+pytań”: lustra, powtórki, dwie wersje, plany zapisu) i `vilda_postepy_doroslego.js` (powód wstrzymania w „Postępach”).
+W dwóch pozostałych plikach zmiana jest wprost w artefakcie, bez ponownej minifikacji. Każda kotwica występuje raz.
+
+**`vilda_auth_ui.js`**
+
+| Kotwica | Było | Jest | Dlaczego |
+|---|---|---|---|
+| czytelna funkcja `Ob_dzk(stan, Ob_m, it)` | werdykt czekał, gdy wersja pokazana na liście miała datę w oknie oceny | czytelny blok `Ob_dzCzeka` (które niepewne wpisy wstrzymują ocenę), `Ob_dzk` (pole oceny; czym wersje się różnią, mówi `VildaDziennikOtylosci.roznice`), `Ob_dzPoliczy` i `Ob_dzPoWpisie` (kiedy wolno obiecać „ocena policzy się sama”: w polu oceny i w dopisku przy wpisie), `Ob_dzKryterium` (kryterium ChPL cyklu, jak w panelu), `Ob_dzOcena` (od czego zależy ocena; liczą to funkcje panelu `Ob_cy`, `K.getCriterion`, `K.punktOceny`, `K.evaluate`, bez własnych progów) i `Ob_dzTenCykl` (ten sam cykl na liście z inną wersją) | Konflikt poza oknem (np. dwie wersje Włączenia) i wersja, której nie ma na urządzeniu, zmieniały ocenę bez słowa. |
+| ten sam blok | — | `Ob_dzCykl(stan, cykl)` | Brak Włączenia albo „zapis do uporządkowania” bywa tylko skutkiem niepewnej wersji. Zamiast rady „dodaj Włączenie” jest wtedy zdanie o wersji. |
+| `Ob_dz(…)`, kafelek | `Cl(punkty, wy.podsumowanie)` | `Cl(punkty, wy.podsumowanie, stan)` | Nagłówek karty leczenia zna stan dziennika. |
+| `Ob_dz(…)`, wywołanie `Ui.sekcja({…})` | — | opcja `ocenaPoWpisie:function(x){return Ob_dzPoWpisie(stan,x);}` | Dopisek o brakującej wersji (K1) obiecuje ocenę tylko wtedy, gdy to prawda; rozstrzyga Karta, bo zna kryteria. |
+| czytelna funkcja `Ko_karta` | pod nagłówkiem `sek.komunikat` | `sek.pasek` pod nagłówkiem, za komunikatem | Zdanie o dwóch wersjach z „Wybierz wersję” (K1) stoi nad przełącznikiem, więc widać je w każdym widoku. |
+| `Cl(t,Kl_wy)` | `text:Ob_n(…)`, `text:Ob_bn(Ob_k)`, `Ob_u=Ob_k.bad&&Ob_k.bad.length?…` | trzeci argument `Ob_dzs`; `Ob_dc=typeof Ob_dzCykl=="function"?Ob_dzCykl(Ob_dzs,Ob_k):null`; `text:Ob_dc\|\|Ob_n(…)`, `text:Ob_dc\|\|Ob_bn(Ob_k)`; druga uwaga nie dochodzi, gdy pierwsza mówi już o wersji | jw. |
+| `Ml(…)`, wskazówka przy jednym punkcie bez Włączenia | `"Jeden punkt terapii bez…"` | `Ob_dzCykl(Ob_dzs,Ob_m)\|\|"Jeden punkt terapii bez…"` | jw. |
+| `Ml(…)`, wstrzymanie i zakończony cykl | `Ob_dzs&&typeof Ob_dzk=="function"&&(gt=Ob_dzk(Ob_dzs,Ob_m,it)\|\|gt)`, potem tytuł i opis „Cykl zakończony …” | `var Ob_cz=…Ob_dzk(Ob_dzs,Ob_m,it):null;gt=Ob_cz\|\|gt`; przy `Ob_cz` zostaje jego tytuł, a zdanie `Ob_kz` („Cykl zakończony … — ocena na dzień Zakończenia, bez zaleceń na dziś.”) stoi na końcu opisu | Po Zakończeniu wstrzymanie znikało pod tytułem „Cykl zakończony przed oknem oceny”. |
+| `Ml(…)`, to samo miejsce, za `gt=Ob_cz\|\|gt;` | — | `if(Ob_cz)ot=ot.filter(function(x){return x!==Kl_red&&x!==Ko_prog});` | Gdy ocena czeka, nie ma „Redukcji do oceny” (kafelka, wartości na pasku leczenia i „ocena: …” w „Przeglądzie”) ani progu ChPL (kafelka i „próg ChPL …” w „Przeglądzie”). |
+| `Ml(…)`, obiekt dla „Przeglądu” | `opis:gt.desc\|\|""` | `opis:Ob_cz&&Ob_cz.linia!=null?Ob_cz.linia:gt.desc\|\|""` | Przy dwóch wersjach linia oceny ma sam tytuł (`linia:""`), bo powód stoi na pasku. |
+
+**`obesity_therapy_monitor.js`** — czytelny blok dziennika przed kodem minifikowanym (`Dz…`):
+
+| Funkcja | Co robi | Dlaczego |
+|---|---|---|
+| `Dzcz`, `Dzz`, `Dzkolej`, `Dzjedno` | jedna kolejka: najpierw działania lekarza po kolei, potem ponowienia, zawsze najwyżej jeden zapis naraz (`Dztrwa`); dziennik jest czytany tuż przed zapisem, a wiersz sprawdza `VildaDziennikOtylosci.wskazanyWpis` | Zmiana sprzed odczytu dziennika przepadała bez komunikatu, ✕ przy powtórce usuwał jedyny pomiar, a poprawka wpisu zmienionego w tym czasie w Karcie dawała „dwie wersje”. |
+| `Dznie`, `Dzniep`, `Dzpisze`, `Dzponow`, `Dzpozniej` | zapis, który się nie udał albo trwa dłużej niż 20 s, zostaje na liście i ponawia się co 20 s, przy następnej zmianie i po zapisie wizyty (gdy skończy się później, lista się odświeża); zablokowany sejf przeczekuje, a po ostatecznej odmowie sejfu (`wersja` przy błędzie `zapisz`) przestaje próbować | Dotąd znikał przy następnym odczycie dziennika. „Zapisz dane” bez zmian w wizycie niczego nie zapisuje, więc samo nie wznawiało zapisu. |
+| `DZOK`, `DZPOZNIEJ`, `DZNIE`, `DZZOSTAJE`, `DZPOPRZEDNI`, `Dznapis`, `Dzkom`, `Dzblad` | teksty wyniku zapisu i jedna reguła: wynik zastępuje puste miejsce, wcześniejszy wynik i to, co stało przy samym działaniu, a nie odmowę, pytanie ani błąd w polu; o pierwszej nieudanej próbie monitor mówi zawsze | „Zapisano…” po ponowieniu zasłaniało odmowę dotyczącą innej zmiany, a lekarz mógł stracić przycisk „Zapisz jako Włączenie…”, gdy właśnie na niego odpowiadał. |
+| `Dzinny`, `Dzstart`, nasłuch `vilda:user-state-cleared` (na `window`) | niezapisana zmiana należy do jednego pacjenta; u następnego i po „Wyczyść” monitor mówi, że nie zapisała się u poprzedniego | Zmiana nie może trafić do innego pacjenta ani przepaść bez słowa. |
+| `Dzczas` | odczyt dziennika dłuższy niż 10 s liczy się jak nieudany; gdy skończy się później, lista się odświeża | Odczyt bez końca zatrzymywał kolejkę bez komunikatu. |
+| `Dznumer` | numer nowego punktu — od razu ten, pod którym zapisze go dziennik (`nowyId`); u nowego pacjenta bez karty jak dotąd | Wizyta zapisana przed dziennikiem niosła inny numer, więc ten sam pomiar zapisywał się w dzienniku dwa razy. |
+| `Dzw`, `Dzodc` | odczyt z opcjami `najnowszaWizyta` i `niezapisane`; starszy odczyt nie zastępuje nowszej listy | Monitor i Karta znają te same wersje. |
+| `Dzrysuj`, `Dzwroc`, `Dzlek` | lista na ekranie = dziennik, ale nie w trakcie edycji i nie przed zapisem czekającej zmiany; lek z przycisku „Ustaw” zostaje przy wpisie, który ma tę samą wersję i nie ma leku | Dziennik czyta się teraz częściej, a lek z „Ustaw” jest tylko na liście — znikałby przed zapisem wizyty. |
+| `Dzlista`, `Dzzew`, `Dzkop`, `Dzwid` | lista ustawiona z zewnątrz: edycja punktu, którego na niej nie ma, kończy się razem ze swoimi polami (`Ec` oraz wiek i lek), a czekające działania dostają znacznik `innaLista`, żeby powiedzieć, gdy ich punktu nie ma w otwartym zapisie wizyty; lista, na której lekarz zaczął zmianę | Następny odczyt zastępował nową listę wpisami z poprzedniego wczytania, a wiek, masa, data i lek poprzedniego pacjenta zostawały w formularzu. |
+| `Dzplan` i trzy nowe zdarzenia (`vilda:main-session-restored`, `vilda:state-restored`, `vilda:persist-restored`) | odczyt dziennika także po odtworzeniu pacjenta przez powłokę | DocPro wczytany w tle, zanim wybrano pacjenta, nie czytał dziennika. |
+| `obesityTherapyMonitorSkok` (blok P-OTYLOSC-SKOK) | „Edytuj w DocPro →” czyta dziennik od nowa, także gdy pacjent był już wczytany | Monitor nie znał wersji, którą Karta już pokazywała. |
+
+Miejsca w części minifikowanej:
+
+| Kotwica | Było | Jest |
+|---|---|---|
+| `Q(t)`, koniec | `Dzz({rodzaj:"usun",id:t})` | `Dzz({rodzaj:"usun",id:t,widziane:e})` |
+| `CyX(t,e)` | `…if(!s)return;` i koniec `T(),l(),q("obesity-point-edited")}` | `…if(!s)return;var Dzwb=Dzkop();` i `…,typeof Dzz=="function"&&Dzz({rodzaj:"popraw",id:o.id,dane:o,widziane:Dzwb})}` — naprawa z banera „Zmień … na Kontynuację” trafiała tylko na listę formularza |
+| `vt(t,Co)` (nowy punkt) | `Cp={id:String(Date.now())+"-"+Math.random()…,type:t,…},Cr=Ck({rodzaj:"dodaj",punkt:Cp}` | `Cp={id:"",type:t,…},Cr=(Cp.id=Dznumer(Cp),Ck({rodzaj:"dodaj",punkt:Cp}` |
+| `Ee(t)` / `Eb` | `Es=String(e.id);` / `dane:b.point});` | `Es=String(e.id);Dzwid=Dzkop();` / `dane:b.point,widziane:Dzwid});` |
+| „Anuluj edycję” i `obesityCancelTherapyPointEdit` | `Ec()` / `=Ec,` | `Ec();Dzrysuj()` / `=function(){Ec();Dzrysuj()},` — dziennik odczytany w trakcie edycji pokazuje się po jej zakończeniu |
+| `z()` | `Cc();try{…` | `Cc();Dzs=null;try{…` |
+| `obesityTherapyMonitorSetPoints` | `window.obesityTherapyPoints=R(…),T();` | `window.obesityTherapyPoints=R(…),Dzzew(),T();` |
+| `O()` (punkty z sejfu, gdy lista jest pusta) | `…,T();try{l()}catch(u){d(u)}}` | `…,Dzzew(),T();try{l()}catch(u){d(u)}Dzplan(50)}` |
+| `j()` — początek i końcowy `setTimeout` (pusta lista po starcie) | `z(),l()…` / `z();try{l()}` | `z(),Dzlista(),l()…` / `z(),Dzlista();try{l()}` |
+| zdarzenie `storage` | `…setTimeout(O,350),U()` | `…setTimeout(O,350),U(),Dzplan(450)` |
+
+**`vilda_cykle_leczenia.js`, `VildaDziennikOtylosciUI`.** Okno „Wybierz wersję” pokazuje też „Rodzaj” i „Lek”, a wersję bez nazwy
+urządzenia podpisuje „Zapis wizyty” albo „Dawna wizyta”. Wpis z dwiema wersjami albo z brakującą jest na liście „Wpisy leczenia”
+zawsze, także poza pięcioma ostatnimi. Ekrany K1–K3 z makiety przyjętej 2026-12-22: `sekcja` oddaje karcie w `wyjscie.pasek` zdania
+o dwóch wersjach (`zdanieOWersjach`), a przy wpisie i na dole listy rysuje `dopisekBrakuje`, `dopisekPowtorka` i `polaczonePowtorki`.
+Bez opcji `uklad:'karta'` sekcja ma jak dotąd komunikat nad listą. Styl: klasy `.vdo-wersje`, `.vdo-dop`, `.vdo-item-copy` i `.vdo-more`
+w `vilda_auth_ui.css`. Nowe w API modułu dziennika: `roznice` (czym wersje się różnią, słownie), `doWyboru` (wersje o różnej treści),
+pole wpisu `powtarza` (możliwa powtórka), `wskazanyWpis`, `zInnaWersja`, `nowyId` (numer nowego wpisu),
+trzeci argument `wczytaj` (`najnowszaWizyta`, `niezapisane`), `planNowego` z numerem wpisu (`id`), `liczbaZRoznica` (tyle miejsc
+po przecinku, ile trzeba, żeby różne wartości nie wyglądały tak samo), `zapisane` przy błędzie `zapisz` (co weszło przed błędem).
+`planRozstrzygniecia` przyjmuje jako wybór także samą wersję, nie tylko jej numer: lista może mieć dwie treści pod tym samym
+numerem, a zapisać ma się ta, przy której lekarz kliknął.
+
+**Granice.** Sejf, kształt zapisanych notatek i synchronizacja bez zmian. Dochodzą trzy pola, które wcześniejsza wersja aplikacji
+pomija: `widziane` w notatce oraz `dziennik.inne` i `dziennik.brakuje` przy punkcie listy. Pole `powtarza` jest tylko w pamięci.
+Plansze K4 i K5 („Przywróć”, pytanie w oknie wpisu) wchodzą w trzecim PR etapu 1. Testy wymienia wpis w `docs/clinical/ALGORITHMS.md`.
+`tests/unit/otylosc-skok-lifetime.test.mjs` uruchamia wycinek monitora bez bloku dziennika i podstawia mu `Dzplan`. Wersje `?v=`,
+precache i `SW_VERSION` ustawił `npm run podbij-wersje`; po nim `node tools/clinical-audit-auth-delta.mjs --write`, bo zmienił się
+`vilda_auth_ui.js`.

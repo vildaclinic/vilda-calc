@@ -27,7 +27,7 @@
   // P-GH-DO-KARTY etap 3: blok „Dawka i wydanie leku” pod kaflami (model vilda_gh_wydanie.js, widok
   // vilda_gh_wydanie_karta.js) — ładowany po bloku punktów (program i preparat kursu: VildaGhPunktyKarta.model), tylko
   // w Karcie Gabinetu i tylko u pacjenta z punktami leczenia. Wersja modułu i GH_WYDANIE_VERSION zmieniają się razem.
-  var GH_WYDANIE_SRC = 'vilda_gh_wydanie.js?v=1', GH_WYDANIE_UI_SRC = 'vilda_gh_wydanie_karta.js?v=3', GH_WYDANIE_VERSION = 1;
+  var GH_WYDANIE_SRC = 'vilda_gh_wydanie.js?v=1', GH_WYDANIE_UI_SRC = 'vilda_gh_wydanie_karta.js?v=4', GH_WYDANIE_VERSION = 1;
   var ghWydanieLoading = null;
   // Rozstrzygnięcia raty 2 czekające na odpowiedź właściciela (Q3, Q4) — jedna linia na decyzję.
   var GH_STALE_TILES_NOTE = true; // Q3: zdanie nad kaflami, gdy lista robocza nowej wizyty różni się od pokazanej wersji

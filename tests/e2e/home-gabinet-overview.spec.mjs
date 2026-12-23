@@ -2577,6 +2577,12 @@ test('a saved consultation without measurements stays read-only until a new visi
   await recordTannerGenitalStage(frame, 3);
   await expect(frame.locator('#height')).toHaveValue('');
   await expect(frame.locator('#weight')).toHaveValue('');
+  // P-GABINET-PODSUMOWANIE: an open visit invites to enter measurements beside its chart tab.
+  const chart = frame.locator('.vilda-centile-live-card svg.vilda-centile-live-preview');
+  const invitation = frame.getByText('Wpisz pomiary z wizyty, aby zobaczyć podsumowanie.', { exact: true });
+  const summaryTabs = frame.getByRole('tablist', { name: 'Widok wyników pacjenta', exact: true });
+  await expect(invitation).toBeVisible();
+  await expect(summaryTabs).toBeVisible();
   await expect(finish).toBeEnabled();
   await finish.click();
   await frame.waitForFunction(({ patientId, visitId }) => {
@@ -2584,6 +2590,12 @@ test('a saved consultation without measurements stays read-only until a new visi
     return visit.mode === 'browse' && !visit.busy && visit.visitId === visitId && !!visit.snapshotId;
   }, { patientId: ids.a, visitId: consultationId }, { timeout: 30_000 });
   await expect(header.getByRole('button', { name: 'Nowa wizyta' })).toBeVisible();
+  // The finished visit is read-only, so it looks like any saved visit: no tabs, no request to
+  // enter measurements, and the chart in its own slot.
+  await expect(summaryTabs).toBeHidden();
+  await expect(invitation).toHaveCount(0);
+  await expect(chart).toBeVisible();
+  await expect(frame.locator('#vildaSummaryChartPanel #vildaCentileLiveMount')).toHaveCount(0);
   const decision = () => frame.evaluate(() => {
     const state = window.VildaSaveStatusIndicator.getCurrentDecision();
     return state.ready ? state.state : 'pending';
