@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.879';
+const SW_VERSION = '1.1.880';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -5711,6 +5711,7 @@ const OPTIONAL_ASSETS = [
   '/obesity_therapy_monitor.js?v=37',
   '/obesity_therapy_monitor.js?v=38',
   '/obesity_therapy_monitor.js?v=39',
+  '/obesity_therapy_monitor.js?v=40',
   '/vilda_cykle_leczenia.js?v=1',
   '/vilda_cykle_leczenia.js?v=2',
   '/vilda_cykle_leczenia.js?v=3',
@@ -5813,6 +5814,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_patient_narrative.js?v=21',
   '/vilda_patient_narrative.js?v=22',
   '/vilda_patient_narrative.js?v=23',
+  '/vilda_patient_narrative.js?v=24',
   '/vilda_patient_narrative_ui.js?v=10',
   '/vilda_patient_narrative_ui.js?v=11',
   '/vilda_patient_narrative_ui.js?v=12',
@@ -9244,8 +9246,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-d0ed1c419ac1.json",
-  "sha256": "d0ed1c419ac14d4d53e74c0ff1bdc2c96a222b9fb8a9e5249a9651ad91146e95",
+  "url": "/runtime/visit-ui-precache/precache-29cf45eb752a.json",
+  "sha256": "29cf45eb752aa8cb83c0d596bc04451be463604eecef50bafda868d88c0e741f",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -9301,7 +9303,7 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
     },
     {
       "url": "/vilda_home_growth.js?v=23",
-      "sha256": "439bad054a75185dd6cea080a35a9d9191b6866711123562500f3d81a0cf9f1d"
+      "sha256": "a9c9d5caee64276218f539b30f51291c06a2e2655ac37c24c3a31714ce7e5ffb"
     },
     {
       "url": "/vilda_home_growth_views.js?v=9",
@@ -9309,7 +9311,7 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
     },
     {
       "url": "/vilda_home_growth_views.css?v=18",
-      "sha256": "e34a954f57d392ab8ae8843ad10409aeb2a18f2d01e7a26e4f01a6731642675b"
+      "sha256": "2347e7f5ca73b181eae7acaeb6246d9c6e55673b4132dca33729c78dd106eb0b"
     },
     {
       "url": "/vilda_home_growth_charts.js?v=6",

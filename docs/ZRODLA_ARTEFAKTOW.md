@@ -6996,3 +6996,16 @@ w `antibiotic_therapy.js` jest czytelny i stoi tuż przed `captureAntibioticPers
 
 `gh_therapy_monitor.js` (plik czytelny): `autocomplete="off"` na polach `ghEdit*` i `ghRetro*`. `docpro.html`:
 `autocomplete="off"` na formularzu `calcForm`. Wersje `?v=`, precache i `SW_VERSION` ustawił `npm run podbij-wersje`.
+
+## Łatka P-OTYLOSC-FORMULARZ-KOPIA — dodana wizyta nie wraca do formularza po F5 (`obesity_therapy_monitor.js` 39 → 40)
+
+Zmiana wprost w publikowanym pliku, bez ponownej minifikacji. Opis i przypadki: `docs/clinical/ALGORITHMS.md`,
+P-OTYLOSC-FORMULARZ-KOPIA. `vilda_persist_runtime.js` bez zmian.
+
+| Miejsce w `obesity_therapy_monitor.js` | Było | Jest |
+|---|---|---|
+| `vt()`, koniec dodawania punktu | `…k&&(k.value="")}),CyS(),CsK()` | `…k&&(k.value="")}),Fkopia(),CyS(),CsK()` |
+| `Ec()` — zapis i anulowanie edycji, „Wyczyść pola”, reset pól kart | `…e&&(e.value="")});Eu();CyS()` | `…e&&(e.value="")});Fkopia();Eu();CyS()` |
+| czytelny blok po `obesityTherapyMonitorZakonczEdycje` | — | `Fkopia` (zgłasza kopii roboczej siedem pól), `Fksprawdz` (ponowienie po przerwie autozapisu), `Fkprzerwa`, `Fkpuste`, `Fkzglos` |
+
+Test źródła `tests/unit/monitor-otylosci-r6.test.mjs` porównuje dosłowny koniec `vt()`, więc zna nowe wywołanie.

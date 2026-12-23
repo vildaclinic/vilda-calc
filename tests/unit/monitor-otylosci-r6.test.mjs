@@ -528,7 +528,8 @@ describe('strażniki tekstowe monitora (R6)', () => {
 
   it('vt: po udanym dodaniu punktu przypomnienie o kroku 2 poprawki R6 (CsK), po odświeżeniu podglądu', () => {
     const vt = bezKomentarzy(funkcjaZ(MON, 'vt'));
-    expect(vt).toContain('k&&(k.value="")}),CyS(),CsK()}}');
+    // Fkopia: czyszczenie pól trafia też do kopii roboczej (P-OTYLOSC-FORMULARZ-KOPIA).
+    expect(vt).toContain('k&&(k.value="")}),Fkopia(),CyS(),CsK()}}');
     expect((MON.match(/[^ ]CsK\(\)/g) || []).length, 'jedno wywołanie — tylko w zapisie dodawania').toBe(1);
   });
 
