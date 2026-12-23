@@ -185,7 +185,9 @@ test('Gabinet pokazuje konsensus i MPH, a wartości z publikacji udostępnia w z
   await wczytajWizyteWzrostowa(page, {
     name: 'Testowa Arleta',
     user: { firstName: 'Arleta', lastName: 'Testowa', sex: 'F', age: 10, ageMonths: 0, height: 145, weight: 38.5, measuredAtISO },
-    advanced: { motherHeight: 165, fatherHeight: 178, boneAgeYears: 9, data: { boneAgeMonths: 108, measurements: [] } },
+    // Badanie z tej wizyty. Bez `boneAgeContext` byłaby to dawna wartość bez daty, a ta nie wchodzi do prognozy.
+    advanced: { motherHeight: 165, fatherHeight: 178, boneAgeYears: 9, data: { boneAgeMonths: 108, measurements: [] },
+      boneAgeContext: { version: 1, current: { years: 9, atAgeMonths: 120, dateISO: measuredAtISO, source: 'measured' }, last: null } },
   });
   await expect.poll(async () => (await prognozyZModelu(page)).pozostale.length).toBeGreaterThanOrEqual(2);
   const expected = await prognozyZModelu(page);
