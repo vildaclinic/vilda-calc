@@ -1,7 +1,7 @@
 import { exposeFictionalPlan, registerFictionalPlan } from './fictional-pro-fixture.mjs';
 import { expect, test } from './test-czas.mjs';
 import { visibleChromeMenu } from './chrome-menu-fixture.mjs';
-import { fixturePreferences, loadPatient as loadPatientBase, readyForPatient, shellFrame } from './centile-live-fixture.mjs';
+import { fixturePreferences, loadPatient as loadPatientBase, readyForPatient, shellFrame, useSavedFixturePlan } from './centile-live-fixture.mjs';
 
 const PASSWORD = 'Fikcyjny#ClearCurrent2026!aA';
 export const CLEAR_DIALOG = /^Zapisać (wpisane dane|zmiany) przed wyczyszczeniem\?$/u;
@@ -175,6 +175,9 @@ export async function openFictionalClearAccount(page, context, { path = '/index.
   if (shell) {
     await page.goto(path === '/docpro.html' ? '/app.html#/docpro' : '/app.html#/start', { waitUntil: 'load' });
     owner = await shellFrame(page, path === '/docpro.html' ? 'DocPro' : 'Start');
+    // Ramki powłoki nie dostają fikcyjnego planu z fixturePreferences. Od #1362 szkic sesji
+    // czeka na ustalenie planu (VildaGrowthMode), więc konto PRO potwierdza go w każdej ramce.
+    if (pro) await useSavedFixturePlan(owner);
     if (path === '/index.html') await readyForPatient(owner);
     await readyClearPage(owner);
   } else if (path !== '/index.html') { await page.goto(path, { waitUntil: 'load' }); await readyClearPage(page); }
@@ -187,7 +190,9 @@ export async function openFictionalClearAccount(page, context, { path = '/index.
     const panes = page.locator('iframe.app-pane[title="Start"],iframe.app-pane[title="DocPro"],iframe.app-pane[title="Kalkulator klirensu"]');
     for (const pane of await panes.elementHandles()) {
       const sibling = await pane.contentFrame();
-      if (sibling && sibling !== owner) await readyClearPage(sibling);
+      if (!sibling || sibling === owner) continue;
+      if (pro) await useSavedFixturePlan(sibling);
+      await readyClearPage(sibling);
     }
   }
   await expect.poll(() => owner.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('hidden');
@@ -293,16 +298,20 @@ export async function readyClearPage(page) {
 
 export async function prepareDocProUserFlow(owner) {
   await owner.evaluate(exposeFictionalPlan);
-  // Existing DocPro/shell fixtures wait for its own persistence boot, then grant
-  // the fictional entitlement and acknowledge the actual professional overlay.
-  await readyClearPage(owner);
-  await owner.waitForFunction(() => window.VildaInit?.isInitialized('app:professional-module')
-    && window.VildaDocproStatePersistence?.isReady()
-    && !window.VildaDocproStatePersistence.isRestoring());
+  // Fikcyjny plan dostaje dokument DocPro jeszcze przed czekaniem na odtworzenie sesji.
+  // Od #1362 (P-PRO-HISTORY) szkic odtwarza się dopiero po ustaleniu planu
+  // (VildaGrowthMode), a ramka powłoki nie dostaje planu z fixturePreferences.
+  await owner.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady()
+    && Boolean(window.VildaProAccess));
   await owner.evaluate(() => {
     window.useFictionalPlan(window.VildaProAccess);
     window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
   });
+  // Potem własne odtworzenie dokumentu i potwierdzenie prawdziwej nakładki modułu lekarskiego.
+  await readyClearPage(owner);
+  await owner.waitForFunction(() => window.VildaInit?.isInitialized('app:professional-module')
+    && window.VildaDocproStatePersistence?.isReady()
+    && !window.VildaDocproStatePersistence.isRestoring());
   const confirmation = owner.locator('#professionalConfirmBtn');
   if (await confirmation.isVisible()) await confirmation.click();
   await expect(owner.locator('#professionalOverlay')).toBeHidden();
@@ -442,11 +451,11 @@ export async function expectPubertyCleared(page) {
   await expect(page.locator('#tannerToggleBtn')).toHaveAttribute('aria-expanded', 'false');
 }
 
-export async function cancelThenDiscard(page, { invalidSave = false, catchUpDebounce = false } = {}) {
+export async function cancelThenDiscard(page, { invalidSave = false, catchUpDebounce = false, dialogName = CLEAR_DIALOG } = {}) {
   await auditSynchronousCurrentDecision(page);
   const before = await patientState(page);
   await page.locator('#clearAllDataBtn').click();
-  const dialog = page.getByRole('dialog', { name: CLEAR_DIALOG });
+  const dialog = page.getByRole('dialog', { name: dialogName });
   await expect(dialog).toBeVisible();
   expect(await page.evaluate(() => window.__clearTrustedClicks.at(-1).trusted)).toBe(true);
   await expectPatientUnchangedAfterNativeAction(page, before);
