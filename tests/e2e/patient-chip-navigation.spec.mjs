@@ -92,21 +92,23 @@ for (const shell of [false, true]) {
 
       await page.reload({ waitUntil: 'load' });
       owner = shell ? await shellFrame(page, 'Start') : page;
+      // Po F5 każdy dokument sprawdza uprawnienia osobno, a ramki powłoki nie mają
+      // dostawcy fikcyjnego planu. Od #1362 (P-PRO-HISTORY) karta PRO odtwarza szkic
+      // dopiero po potwierdzeniu planu w tym dokumencie. Sam dostawca nie zmienia
+      // danych formularza (w przeciwieństwie do readyForPatient()).
+      if (shell) await useSavedFixturePlan(page, owner);
       await settled(owner);
       await expectStatus(page, owner, startStatus, 'po F5');
 
       if (shell) {
-        // Po F5 każdy dokument sprawdza uprawnienia osobno. Przywracamy
-        // dostawcę fikcyjnego PRO dopiero po sprawdzeniu statusu odtworzonej karty.
-        await useSavedFixturePlan(page, owner);
         await page.evaluate(() => window.VildaShell.navigate('docpro'));
         owner = await shellFrame(page, 'DocPro');
         await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible();
       } else {
         await page.goto('/docpro.html', { waitUntil: 'load' });
       }
-      await settled(owner);
       if (shell) await useSavedFixturePlan(owner);
+      await settled(owner);
       await confirmProfessional(owner);
       // The shell shares the active visit writer with DocPro. The standalone
       // document displays the patient's saved chart without owning that visit.
@@ -136,12 +138,12 @@ for (const shell of [false, true]) {
 
       await page.reload({ waitUntil: 'load' });
       owner = shell ? await shellFrame(page, 'Start') : page;
+      if (shell) await useSavedFixturePlan(page, owner);
       await settled(owner);
       await expect(owner.locator('#weight')).toHaveValue(editedWeight);
       await expectStatus(page, owner, 'dirty', 'niezapisana edycja po F5');
 
       if (choice === 'new') {
-        if (shell) await useSavedFixturePlan(page, owner);
         await showResumedVisitAnalysis(owner);
         await owner.locator('#weight').fill(originalWeight);
         await owner.locator('#weight').blur();

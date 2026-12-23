@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { openPatientDocuments, closePatientDocuments, DOCUMENTS_DIALOG } from '../support/patient-documents-ui.mjs';
+import { createFictionalAccount } from '../support/centile-live-fixture.mjs';
 
 // P-OSTATNI-2a na PRAWDZIWEJ stronie: po ścieżce Wczytaj pacjenta → „Co chcesz zrobić?" → Nowy pomiar
 // jest JEDNA karta „Porównanie z poprzednim pomiarem" na całą szerokość formularza (pod obiema
@@ -42,7 +43,7 @@ async function ustawPro(page, wlaczony) {
   }, wlaczony, { timeout: 15000 });
 }
 
-async function pierwszaWizytaIWczytanie(page, pierwszy) {
+async function pierwszaWizytaIWczytanie(page, pierwszy, { pro = false } = {}) {
   await page.addInitScript(() => {
     try {
       window.localStorage.setItem('vilda-terms-accepted-v1',
@@ -50,10 +51,21 @@ async function pierwszaWizytaIWczytanie(page, pierwszy) {
     } catch (_) { /* brak storage — pomiń */ }
     try { navigator.clipboard.writeText = () => Promise.resolve(); } catch (_) { /* brak schowka */ }
   });
-  await page.goto('/index.html', { waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault));
-  await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  if (pro) {
+    // Konto PRO na dotychczasowej stronie Start: dokument bez włączonego nowego Gabinetu, jak
+    // w home-workspace-puberty. Plan PRO od rejestracji: unikamy zmiany planu w otwartym dokumencie;
+    // jej skutku (od #1362 „growth-plan-changed” i brak siatki) ten test nie ocenia.
+    await page.addInitScript(() => {
+      Object.defineProperty(window, '__VILDA_HOME_WORKSPACE_PREVIEW__', { value: false });
+      Object.defineProperty(window, '__VILDA_HOME_GABINET_PREVIEW__', { value: false });
+    });
+    await createFictionalAccount(page);
+  } else {
+    await page.goto('/index.html', { waitUntil: 'load' });
+    await page.waitForFunction(() => Boolean(window.VildaVault));
+    await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
+    await page.reload({ waitUntil: 'load' });
+  }
   await page.waitForFunction(() => window.VildaVault.isUnlocked() && typeof window.update === 'function'
     && typeof window.saveUserData === 'function' && Boolean(window.VildaSummaryCards));
   await page.evaluate(() => { const a = document.getElementById('vilda-auth-ui-root'); if (a) a.style.display = 'none'; });
@@ -240,7 +252,7 @@ test.describe('desktop', () => {
 
   test('dziecko: siatka zastępuje Przypomnienia z odstępem 1rem; po ukończeniu 18 lat wraca ta sama notatka', async ({ page }) => {
     test.setTimeout(150_000);
-    const pid = await pierwszaWizytaIWczytanie(page, DZIECKO_1);
+    const pid = await pierwszaWizytaIWczytanie(page, DZIECKO_1, { pro: true });
     await wpisz(page, DZIECKO_2);
     await dodajPrzypomnienieNaDzis(page, pid);
     const notatki = await odczytajPrzypomnienia(page);

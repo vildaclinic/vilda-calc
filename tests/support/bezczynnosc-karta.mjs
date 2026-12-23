@@ -89,7 +89,7 @@ export function tabState(page, patientId = '') {
     for (let index = 0; index < sessionStorage.length; index += 1) {
       const key = sessionStorage.key(index), value = String(sessionStorage.getItem(key) || '');
       if (key.startsWith('__e2e')) continue;
-      if (/Zmyslona|Weronika|2014-11-10/.test(value) || (id && value.includes(id))) withPatient.push(key);
+      if (/Zmyslona|Weronika|2014-11-10|2026-05-10/.test(value) || (id && value.includes(id))) withPatient.push(key);
     }
     const unlocked = [window, ...Array.from({ length: window.frames.length }, (_, index) => window.frames[index])]
       .filter(view => { try { return view.VildaVault?.isUnlocked(); } catch (_) { return false; } }).length;
@@ -119,7 +119,7 @@ export async function watchTabLocks(page, { idleMs = null, onlyFrame = null, pat
         const unlockedLeft = all.filter(other => { try { return other.VildaVault?.isUnlocked(); } catch (_) { return false; } }).length;
         const patientKeys = Object.keys(sessionStorage).filter(key => {
           const value = String(sessionStorage.getItem(key));
-          return !key.startsWith('__e2e') && (/Zmyslona|Weronika|2014-11-10/.test(value) || (id && value.includes(id))
+          return !key.startsWith('__e2e') && (/Zmyslona|Weronika|2014-11-10|2026-05-10/.test(value) || (id && value.includes(id))
             || (key === homaRef && value !== ''));
         });
         log.push({ path: view.location.pathname, reason, at: Date.now(), unlockedLeft, patientKeys });
@@ -185,8 +185,68 @@ export async function startForm(page) {
   return start;
 }
 
+// Autozapis formularza Start ustalony: plan znany, odtworzenia zakończone, żaden zapis nie czeka w kolejce.
+const startAutosaveSettled = () => {
+  const persistence = window.VildaPersistence, io = window.VildaDataImportExport;
+  const timers = window.vildaGetPersistAutosaveCoalescingSnapshot?.();
+  return Boolean(window.VildaGrowthMode && !window.VildaGrowthMode.pending() && persistence && io && timers)
+    && !persistence.isRestoring() && !persistence.isAutosaveSuppressed()
+    && !io.isMainSessionRestorePending() && !io.isMainSessionAutosavePaused()
+    && !window.__vildaPersistRestoring && !window.__vildaLustroWpis && !window.VildaDobAge?.restorePending?.()
+    && !timers.hasPendingSaveTimer && !timers.hasPendingForceSaveTimer && !timers.hasPendingElementRefreshTimer;
+};
+
+// Formularz Start i znaczniki pacjenta: nazwisko, imię, wzrost, masa, wiek, data urodzenia, płeć,
+// nośnik oceny pokwitania, wczytany pacjent. Płeć pustego formularza to domyślne 'M' (pacjentka ma 'F').
+const startFormPatient = start => start.evaluate(() => ({
+  fields: ['lastName', 'firstName', 'height', 'weight', 'age', 'ageMonths', 'dobInput'].map(id => document.getElementById(id)?.value ?? null),
+  sex: document.getElementById('sex')?.value ?? null,
+  carrier: window.VildaPubertyAssessmentState.capture().present,
+  id: window._vildaCurrentPatientId || sessionStorage.getItem('vildaCurrentPatientId'),
+}));
+
+// Szkic formularza w sharedUserData (jeśli jest): pola, które niosą dane fikcyjnej pacjentki. Sprawdzamy
+// po nazwach pól w całym drzewie szkicu (korzeń, _vildaPersist.byId, wiersze tabel pomiarów), a nie gołe liczby w surowym JSON, bo te
+// trafiałyby np. w znaczniki czasu. Daty urodzenia i pomiaru łapie też wyrażenie w tabState. Płeć 'F'
+// pacjentki odróżnia się od domyślnego 'M' pustego formularza.
+const sharedDraftPatientFields = start => start.evaluate(({ sex, numbers, dates }) => {
+  const raw = sessionStorage.getItem('sharedUserData');
+  if (raw == null) return [];
+  let root;
+  try { root = JSON.parse(raw); } catch (_) { return ['sharedUserData: niepoprawny JSON']; }
+  const found = [];
+  const walk = (value, path) => {
+    if (!value || typeof value !== 'object') return;
+    for (const [key, item] of Object.entries(value)) {
+      const where = path + '.' + key;
+      if (Object.hasOwn(numbers, key) && item !== '' && item != null && numbers[key].includes(Number(item))) found.push(where);
+      else if (typeof item === 'string' && dates.some(date => item.includes(date))) found.push(where);
+      else if (key === 'sex' && item === sex) found.push(where);
+      else if (key === 'pubertyAssessment' && item && typeof item === 'object'
+        && Object.values(item.observations || {}).some(observation => observation != null)) found.push(where);
+      walk(item, where);
+    }
+  };
+  walk(root, 'sharedUserData');
+  return found;
+}, { sex: PATIENT.user.sex,
+  // Te same dane pod nazwami z formularza, z wierszy tabel (ht, wt, ageY, ageM), z historii pomiarów
+  // (ageMonths jako pełne miesiące) i z „Obliczeń wzrostowych” (current…).
+  numbers: {
+    height: [PATIENT.user.height], ht: [PATIENT.user.height], currentHeight: [PATIENT.user.height],
+    weight: [PATIENT.user.weight], wt: [PATIENT.user.weight], currentWeight: [PATIENT.user.weight],
+    age: [PATIENT.user.age], ageY: [PATIENT.user.age], ageM: [PATIENT.user.ageMonths],
+    ageMonths: [PATIENT.user.ageMonths, PATIENT.user.age * 12 + PATIENT.user.ageMonths],
+    currentAgeMonths: [PATIENT.user.age * 12 + PATIENT.user.ageMonths],
+  },
+  dates: [PATIENT.user.dobISO, '10.11.2014', PATIENT.user.measuredAtISO, '10.05.2026'] });
+
 // Po zalogowaniu: pusty formularz, brak oceny pokwitania i wczytanego pacjenta, pamięć karty bez danych pacjentki.
 export async function expectNoPatientAfterSignIn(page, patientId) {
+  // Zaraz po zalogowaniu, przed odnowieniem planu: bez potwierdzonego planu PRO Start nie zapisuje szkicu,
+  // więc pamięć karty nie ma żadnego klucza stanu roboczego ani danych pacjentki.
+  const signedIn = await tabState(page, patientId);
+  expect({ keys: signedIn.keys, withPatient: signedIn.withPatient }).toEqual({ keys: [], withPatient: [] });
   // Wylogowanie usuwa również potwierdzenie planu. Po ponownym logowaniu
   // sprawdzamy pusty formularz przy takim samym dostępie jak przed blokadą.
   await renewFictionalPlan(page);
@@ -195,6 +255,16 @@ export async function expectNoPatientAfterSignIn(page, patientId) {
   await expect(start.locator('#lastName')).toHaveValue('');
   expect(await start.evaluate(() => ({ carrier: window.VildaPubertyAssessmentState.capture().present,
     id: window._vildaCurrentPatientId || sessionStorage.getItem('vildaCurrentPatientId') }))).toEqual({ carrier: false, id: null });
-  const state = await tabState(page, patientId);
-  expect({ keys: state.keys, withPatient: state.withPatient }).toEqual({ keys: [], withPatient: [] });
+  // Potwierdzony plan PRO uruchamia zwykły autozapis formularza (#1362): ok. 1 s później sharedUserData
+  // dostaje szkic pustego formularza. P-BEZCZYNNOSC-KARTA wymaga braku danych pacjentki, a nie braku kluczy.
+  // Po ustaleniu autozapisu: formularz nadal pusty, w żadnym kluczu danych pacjentki, a poza szkicem
+  // formularza żadnego innego klucza stanu roboczego.
+  await start.waitForFunction(startAutosaveSettled);
+  expect(await startFormPatient(start)).toEqual({ fields: ['', '', '', '', '', '', ''], sex: 'M', carrier: false, id: null });
+  // Zwolniony z wymogu braku klucza szkic formularza sprawdzamy w treści: wzrost, masa, wiek, płeć,
+  // data urodzenia, data pomiaru i ocena pokwitania pacjentki nie mogą w nim zostać.
+  expect(await sharedDraftPatientFields(start), 'szkic sharedUserData bez danych fikcyjnej pacjentki').toEqual([]);
+  const settled = await tabState(page, patientId);
+  expect({ keys: settled.keys.filter(key => key !== 'sharedUserData'), withPatient: settled.withPatient })
+    .toEqual({ keys: [], withPatient: [] });
 }

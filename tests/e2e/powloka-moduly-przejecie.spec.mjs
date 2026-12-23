@@ -1,6 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { acceptPatientInForm, activeShellFrame as ramka } from '../support/accepted-patient-load.mjs';
-import { createFictionalVault, fictionalPatient, NOTE_B, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, fictionalPatient, NOTE_B, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { openAnonymousForm, openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { clearFromMenu, CLOSE_PATIENT, prepareDocProUserFlow } from '../support/clear-current-state-fixture.mjs';
 import { openPatientDocuments } from '../support/patient-documents-ui.mjs';
@@ -198,6 +198,9 @@ test.describe('Start: epikryza i podział nazwiska po zmianie osoby z DocPro', (
     expect(await epikryzaUrodzenie(start, ids.a), 'kontrola: epikryza A').toEqual(daneA);
 
     const docpro = await panel(page, 'docpro', 'DocPro');
+    // Nowy dokument DocPro odtwarza wizytę konta PRO dopiero po potwierdzeniu
+    // planu w tym dokumencie (P-PRO-HISTORY, #1362).
+    await useSavedFixturePlan(docpro);
     await prepareDocProUserFlow(docpro);
     await expect(docpro.locator('#firstName')).toHaveValue('Antoni');
     // Wywołanie bazy z DocPro prowadzi w Gabinecie do wyboru karty na Start.
