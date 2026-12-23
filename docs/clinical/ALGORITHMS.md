@@ -16345,10 +16345,12 @@ pierwszeństwo przed innym pomiarem z tego samego miesiąca.
   cofnąć.
 - *Siatki.* Znacznik przy tej wizycie rysuje jej własne badanie: z pola, z jej
   wiersza albo z jej punktu GH. Kopia i wartość bez czasu nie rysują znacznika.
-- *Widoki Gabinetu i zapisana wizyta.* Przy starszym badaniu wiek w dniu
-  oznaczenia, przy przyjętej dacie „daty badania nie zapisano”, przy kopii
-  z wcześniejszego pomiaru „z wcześniejszego badania”, przy wartości bez czasu
-  „czas oznaczenia nieznany”.
+- *Widoki Gabinetu i panel trajektorii.* Przy starszym badaniu wiek w dniu
+  oznaczenia, przy przyjętej dacie „daty badania nie zapisano”, przy wartości
+  bez czasu „czas oznaczenia nieznany”.
+- *Podgląd zapisanej wizyty.* Sama liczba, gdy badanie jest z tej wizyty, także
+  z przyjętą datą. Przy kopii „z wcześniejszego badania”, a gdy wcześniejszego
+  badania nie ma, „czas oznaczenia nieznany”.
 
 **Co się zapisuje, a co nie.**
 - Odczyt niczego nie zmienia. Otwarcie i obejrzenie starej wizyty nie zmienia
@@ -16362,7 +16364,10 @@ pierwszeństwo przed innym pomiarem z tego samego miesiąca.
   miesiącem. Dawny punkt GH bez identyfikatora pomiaru ma też własny wpis
   z numerem punktu (`gh-…`), bo po poprawce wiersza nic innego ich nie łączy.
   Wpis z identyfikatorem ma pierwszeństwo przed wpisem z samym miesiącem, a przy
-  równej dokładności wskazanie przed pierwszym pomiarem i kopią.
+  równej dokładności wskazanie przed pierwszym pomiarem i kopią. Wpis w `named`
+  z `przyjete: true` nie jest wskazaniem lekarza: to pierwszy pomiar bez
+  identyfikatora po poprawce wieku. Jego data nadal jest przyjęta, dopóki lekarz
+  go nie wskaże.
 - Pole `undated` powstaje dopiero, gdy nowe badanie zajmuje miejsce dawnej
   wartości albo ma tę samą liczbę, lekarz wskazuje jej pomiar, zmienia się
   któryś pomiar (także sam pomiar wizyty: „Edytuj”, „Usuń pomiar”) albo otwiera
@@ -16370,6 +16375,8 @@ pierwszeństwo przed innym pomiarem z tego samego miesiąca.
   nowym badaniu osobnymi badaniami. Poprawka samego wzrostu albo masy go nie
   tworzy. Samo przypisanie do pierwszego pomiaru też niczego nie zapisuje.
   Gdy tę liczbę ma tylko bieżąca wizyta, kopii nie ma i spis nie powstaje.
+  Powstaje jednak, gdy ma ją też punkt GH tej wizyty: po usunięciu pomiaru albo
+  liczby z pola punkt nadal ją ma, a daty badania nadal nikt nie zapisał.
 - Znacznik bez spisu `copies` (historia czekała wtedy na „Sprawdź pomiary”)
   czyta się według układu liczb, jak w kroku 4, do miesiąca `atAgeMonths`.
 - Listy `copies` i `named` tylko rosną, a w `first` zostaje najwcześniejszy
@@ -16381,9 +16388,11 @@ pierwszeństwo przed innym pomiarem z tego samego miesiąca.
 - „Scal pacjentów”: pomiar ostatniej wizyty karty źródłowej nie staje się
   wierszem historii, więc jej wiek kostny zostaje w karcie docelowej jako
   „ostatni znany”, ze swoim wiekiem i datą. Dotyczy to badania z datą i dawnej
-  wartości. Gdy karta docelowa ma już własny „ostatni znany”, zostaje jej
-  własny. Dawna liczba, którą mają obie karty, należy do najwcześniejszego
-  pomiaru z obu. Wynik nie zależy od tego, którą kartę wchłania która.
+  wartości. Miejsce na „ostatni znany” jest jedno. Gdy karta docelowa ma już
+  własny, zostaje ten, z którego jest nowsze badanie na dzień późniejszej wizyty.
+  Dawna liczba, którą mają obie karty, należy do najwcześniejszego pomiaru z obu.
+  Wynik nie zależy od tego, którą kartę wchłania która. Badanie, które nie
+  zmieściło się w karcie, zostaje w zapisie swojej wizyty, na liście wizyt.
 - Liczba wpisywana w polu wizyty liczy się dopiero w całości: „9” na początku
   „9,5” niczego nie potwierdza. Dawna wartość zastąpiona w polu nowym wynikiem
   zostaje w karcie tylko wtedy, gdy stoi też przy innym pomiarze. Gdy miała ją
@@ -16405,6 +16414,8 @@ pierwszeństwo przed innym pomiarem z tego samego miesiąca.
   liczbę, która przy każdym nowym pomiarze wyglądała na jego wynik. Kopii do
   wiersza aplikacja nie wpisuje. Dawna wartość zostaje w karcie jako „ostatni znany”
   (`boneAgeContext.last`, `source: 'legacy'`), a pomiar ustala zasada z kroku 4.
+  Badanie znane tylko z „ostatniego znanego” (po „Scal pacjentów”) nie ustępuje
+  wartości z zamykanej wizyty, gdy to ono się liczy albo jest od niej późniejsze.
 - Gdy wizyta ma już własny wiersz historii z inną wartością niż pole, liczy się
   pole i jest ostrzeżenie. Przy otwarciu następnej wizyty wiersz dostaje wartość
   z pola.
@@ -16647,9 +16658,9 @@ wieku kostnego: woła `badaniaZapisu`. Blok natywny bez zmian.
   kostnym włącznie. Tak było też przed zmianą;
 - „ostatni znany” wynik z datą po poprawieniu albo usunięciu samego punktu GH:
   idzie tylko za wierszem historii;
-- „Scal pacjentów”, gdy obie karty mają własny „ostatni znany”: zostaje ten
-  z karty docelowej, także gdy drugi jest nowszy. Badanie widać wtedy w Historii
-  przy przejętej wizycie;
+- „Scal pacjentów”: pomiar ostatniej wizyty karty źródłowej nie wchodzi do
+  historii pomiarów ani do tempa wzrastania karty docelowej, tak jak przed
+  zmianą. Wizyta zostaje na liście wizyt;
 - dwa punkty GH z jednym identyfikatorem w różnych miesiącach (uszkodzony albo
   importowany zapis): Karta i Historia widzą tylko pierwszy;
 - własny wiersz wizyty bez daty: Historia pokazuje go jako osobny wpis;
@@ -16738,8 +16749,8 @@ Czekają na akceptację, wdrożone jako rekomendacja:
 - n) Ta sama granica w kalkulatorze Free.
 - o) Teksty i działanie przycisku „To badanie jest z tego pomiaru”, jak wyżej.
 - p) Przyjęta data jest oznaczona słowami „daty badania nie zapisano” pod polem,
-  na karcie prognozy, na kafelku, w Gabinecie, w raporcie PDF, epikryzie, opisie
-  pacjenta i ściądze B.64. Epikryza podaje wtedy opóźnienie, ale nie używa go
+  na karcie prognozy, na kafelku, w Gabinecie, w panelu trajektorii, w raporcie
+  PDF, epikryzie, opisie pacjenta i ściądze B.64. Epikryza podaje wtedy opóźnienie, ale nie używa go
   jako argumentu za KOWD.
 - q) Liczba przerwana innym wynikiem (9; 8,5; 9; 9) to dwa badania: pierwsze
   9 lat i dawna wartość od drugiego 9. Pomiary jednego miesiąca bez dni są

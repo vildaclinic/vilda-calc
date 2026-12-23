@@ -600,6 +600,7 @@
   // ── Wartość bez daty badania i jej pomiary (pole undated w kontekście) ──
   // undated: [{ years, atAgeMonths, copies, first, named }]. copies — wszystkie pomiary, przy których stoi ta liczba bez daty;
   // first — najwcześniejszy z nich, czyli badanie; named — pomiary, które lekarz wskazał jako badanie. Wpis: { uid, atAgeMonths }.
+  // Wpis w named z `przyjete` to pierwszy pomiar bez identyfikatora po poprawce wieku: nadal badanie z przyjętą datą.
   // Listy zapisuje się raz: zanim pierwsza zmiana poruszy któryś pomiar. Dzięki temu poprawka jednego pomiaru, nowe badanie
   // ani następna wizyta nie zmieniają odczytu pozostałych, a skasowanie liczby przy pierwszym z nich nie robi badania
   // z następnego. Listy copies i named tylko rosną, a w first zostaje najwcześniejszy pomiar, więc zapisy z dwóch urządzeń
@@ -608,21 +609,26 @@
   // bieżącej wizycie, a przy żadnym innym pomiarze, znacznik nie powstaje: nie ma kopii, których trzeba pilnować. Znacznik bez
   // listy copies powstał, gdy historii nie wolno było czytać: pomiary ustala wtedy nadal ciąg tej liczby kończący się
   // w atAgeMonths.
-  function pomiarZListy(p) { return { uid: p && p.uid || null, atAgeMonths: miesiacBadania(p && p.atAgeMonths) }; }
+  function pomiarZListy(p) {
+    return Object.assign({ uid: p && p.uid || null, atAgeMonths: miesiacBadania(p && p.atAgeMonths) }, p && p.przyjete === true && { przyjete: true });
+  }
+  function wskazanyPrzezLekarza(p) { return !p.przyjete; }
   // Dawny punkt leczenia GH bez identyfikatora pomiaru rozpoznajemy po numerze punktu: poprawka jego wieku nie zmienia odczytu.
   function numerPunktu(r) { return r.ghId != null ? 'gh-' + r.ghId : null; }
   // Listy, na których jest pomiar, od najważniejszej: named, first, copies. Rozstrzyga identyfikator, potem wpis z samym
   // miesiącem, na końcu miesiąc wpisu z identyfikatorem, gdy pomiar własnego nie ma albo wpis jest numerem dawnego punktu GH.
   // Wpis dokładniejszy wygrywa: wskazanie znane samym miesiącem nie obejmuje kopii zapisanej identyfikatorem.
   function listyPomiaru(z, r, miesiac) {
-    var znane = [r.uid, numerPunktu(r)].filter(Boolean), wynik = [];
+    var znane = [r.uid, numerPunktu(r)].filter(Boolean), wynik = [], wskazane = z.named || [];
+    var listy = { named: wskazane.filter(wskazanyPrzezLekarza), copies: z.copies || [],
+      first: (z.first || []).concat(wskazane.filter(function (p) { return p.przyjete; })) };
     function wMiesiacu(p) { return p.atAgeMonths != null && p.atAgeMonths === miesiac; }
     [
       function (p) { return !!p.uid && znane.indexOf(p.uid) >= 0; },
       function (p) { return !p.uid && wMiesiacu(p); },
       function (p) { return !!p.uid && (!znane.length || r.ghId == null && p.uid.indexOf('gh-') === 0) && wMiesiacu(p); }
     ].some(function (pasuje) {
-      wynik = ['named', 'first', 'copies'].filter(function (nazwa) { return (z[nazwa] || []).some(pasuje); });
+      wynik = ['named', 'first', 'copies'].filter(function (nazwa) { return listy[nazwa].some(pasuje); });
       return wynik.length > 0;
     });
     return wynik;
@@ -630,6 +636,7 @@
   function dopiszPomiar(lista, p) {
     var nowy = pomiarZListy(p);
     var jest = lista.filter(function (x) { return x.uid === nowy.uid && (nowy.uid || x.atAgeMonths === nowy.atAgeMonths); })[0];
+    if (jest && !nowy.przyjete) delete jest.przyjete;
     if (!jest) { if (nowy.uid || nowy.atAgeMonths != null) lista.push(nowy); }
     // Najwcześniejszy zapisany miesiąc: wynik nie zależy od kolejności łączenia zapisów z dwóch urządzeń.
     else if (nowy.atAgeMonths != null && !(jest.atAgeMonths <= nowy.atAgeMonths && jest.atAgeMonths != null)) jest.atAgeMonths = nowy.atAgeMonths;
@@ -733,8 +740,8 @@
 
   // Poprawka pomiaru historii: { years, uid, atAgeMonths } przed nią i po niej (null: pomiar usunięty). Pomiar z tą samą
   // liczbą zostaje tym, czym był, także przy nowym wieku. Pierwszy z nich rozpoznajemy dalej po identyfikatorze. Gdy go nie
-  // ma, zapisujemy go wprost jako badanie, bo po poprawce nie musi już być najwcześniejszy, a gdy jego źródłem jest pomiar
-  // wskazany wcześniej, jako kopię.
+  // ma, zapisujemy go wprost jako badanie z przyjętą datą, bo po poprawce nie musi już być najwcześniejszy, a gdy jego
+  // źródłem jest pomiar wskazany wcześniej, jako kopię.
   function poprawionyPomiar(kontekst, przed, po, kopie) {
     if (!kontekst || przed.years == null && !(po && po.years != null)) return kontekst;
     var lista = zeWszystkimi(kontekst, kopie);
@@ -742,10 +749,10 @@
     if (po && po.years === przed.years) lista.forEach(function (z) {
       if (z.years !== po.years) return;
       var znany = miesiacBadania(po.atAgeMonths) === miesiacBadania(przed.atAgeMonths) || !!po.uid && (z.first || []).some(function (p) { return p.uid === po.uid; });
-      var kopia = (z.first || []).some(function (f) { return z.named.some(function (p) { return p.atAgeMonths != null && p.atAgeMonths < f.atAgeMonths; }); });
+      var kopia = (z.first || []).some(function (f) { return z.named.some(function (p) { return wskazanyPrzezLekarza(p) && p.atAgeMonths != null && p.atAgeMonths < f.atAgeMonths; }); });
       listyPomiaru(z, przed, miesiacBadania(przed.atAgeMonths)).forEach(function (nazwa) {
         if (nazwa !== 'first') dopiszPomiar(z[nazwa], po);
-        else if (!znany) dopiszPomiar(z[kopia ? 'copies' : 'named'], po);
+        else if (!znany) dopiszPomiar(z[kopia ? 'copies' : 'named'], kopia ? po : Object.assign({}, po, { przyjete: true }));
       });
     });
     return zeZnacznikami(kontekst, lista);
@@ -764,7 +771,9 @@
       if (!p.measurementUid && listyPomiaru(z, {}, miesiac).length) return;
       var byl = (Array.isArray(przed) ? przed : []).filter(function (x) { return aktywny(x) && String(x.id) === String(p.id) && lataKostne(x.boneAge) === lata; })[0];
       var nowy = { uid: p.measurementUid || numerPunktu({ ghId: p.id }), atAgeMonths: miesiac };
-      (byl ? listyPomiaru(z, {}, miesiacPunktu(byl)) : ['named']).forEach(function (nazwa) { dopiszPomiar(z[nazwa === 'first' ? 'named' : nazwa], nowy); });
+      (byl ? listyPomiaru(z, {}, miesiacPunktu(byl)) : ['named']).forEach(function (nazwa) {
+        dopiszPomiar(z[nazwa === 'first' ? 'named' : nazwa], nazwa === 'first' ? Object.assign({}, nowy, { przyjete: true }) : nowy);
+      });
     });
     return zeZnacznikami(kontekst, lista);
   }
@@ -848,7 +857,7 @@
     // Wcześniejsze badanie z tą samą liczbą, wskazane przez lekarza albo zapisane z datą, jest źródłem dawnej wartości.
     function maWczesniejszeZrodlo(lata, miesiac) {
       var z = znacznik(lata);
-      return !!z && z.named.some(function (p) {
+      return !!z && z.named.filter(wskazanyPrzezLekarza).some(function (p) {
         if (p.uid && (z.first || []).some(function (f) { return f.uid === p.uid; })) return false;
         var jego = miesiacWskazanego(p, lata);
         return jego != null && jego < miesiac;
@@ -966,14 +975,16 @@
         x.r.ghId == null && bezIdentyfikatora(x.punkty));
     }).concat(Object.keys(stanWizyty).filter(function (v) { return stanWizyty[v] === 'pierwszy' || stanWizyty[v] === 'kopia'; }).map(function (v) {
       return Object.assign({ lata: Number(v), uid: wizyta.uid || null, atAgeMonths: at, wizyta: true }, stanWizyty[v] === 'pierwszy' && { pierwsza: true },
-        !historia.some(function (x) { return x.wartosc === Number(v); }) && { jedyna: true }, bezIdentyfikatora(wizytyGh));
+        // Punkt GH tej wizyty zostaje z tą liczbą, gdy lekarz usunie jej pomiar albo wpis w polu, więc też trzeba go spisać.
+        !historia.some(function (x) { return x.wartosc === Number(v); }) &&
+          !wizytyGh.some(function (p) { return lataKostne(p.boneAge) === Number(v); }) && { jedyna: true }, bezIdentyfikatora(wizytyGh));
     }));
     // Dawna wartość, której nie ma przy żadnym pomiarze: badanie z wizyty, w której ją zapisano. Nie, gdy ten pomiar był,
     // a lekarz usunął go albo jego wiek kostny. Wizyta przejęta ze scalonej karty zostaje badaniem także obok późniejszych kopii.
     var zWizyt = we.zWizyt || (we.pomiary ? dawneWartosci : []).filter(function (d) {
       var z = znacznik(d.lata), spis = z && z.copies ? z.copies : kopie.filter(function (k) { return k.lata === d.lata; });
       // Wizyta ma jeden wiek kostny: ten z jej pola. Druga dawna wartość z tego samego miesiąca nie jest wtedy jej badaniem.
-      var przejeta = !!z && z.named.some(function (p) { return !p.uid && p.atAgeMonths === d.miesiac; });
+      var przejeta = !!z && z.named.some(function (p) { return !p.uid && wskazanyPrzezLekarza(p) && p.atAgeMonths === d.miesiac; });
       return d.miesiac != null && (!spis.length || przejeta) && !maWczesniejszeZrodlo(d.lata, d.miesiac) &&
         !(bezDaty(biezace) && d !== dawneWartosci[0] && d.miesiac === dawneWartosci[0].miesiac);
     });
@@ -1090,6 +1101,17 @@
     return { wynik: wynik, pierwsze: pierwsze, zWizyt: zWizyt, punktyWizyty: wizytyGh };
   }
 
+  // Kontekst wizyty, po której otwiera się następna, ze spisanymi kopiami jej dawnych wartości. Jej własny wynik stoi odtąd
+  // w wierszu jej pomiaru, więc jako „ostatni znany” ustępuje badaniu, które zna tylko kontekst (po „Scal pacjentów” to
+  // badanie z wizyty drugiej karty): gdy to ono się liczy albo jest późniejsze niż ta wizyta.
+  function zakonczonaWizyta(kontekst, odczyt, miesiac, uid) {
+    var k = zachowajBezDaty(kontekst, zapamietajKopie(kontekst, odczyt.kopie), uid, uid), l = k.last, b = odczyt.badanie;
+    var z = l && l.source !== 'history' && lataKostne(l.years) != null ? miesiacBadania(l.atAgeMonths) : null;
+    if (!k.current || z == null || !(z > miesiac || b && b.zrodlo === 'wczesniejsza-wizyta' && b.lata === lataKostne(l.years) && b.atAgeMonths === z)) return k;
+    var kopie = odczyt.kopie && odczyt.kopie.map(function (x) { return Object.assign({}, x, { jedyna: false }); });
+    return zachowajBezDaty(k, Object.assign({}, k, { current: null }), uid, uid, kopie);
+  }
+
   // Okno „+ Nowy pomiar” (DocPro, Terminarz, Notatnik) zapisuje następną wizytę w kopii tej karty. Kończy ją tak samo jak
   // Gabinet: wiek kostny idzie do wiersza jej pomiaru, jeśli to ona jest badaniem, a w karcie zostaje „ostatni znany” z jej
   // wiekiem. Sama liczba bez niego wyglądałaby jak wynik nowej wizyty. Zmienia `payload` i zwraca wartość do wiersza.
@@ -1101,11 +1123,11 @@
       if (k.skalar == null) return null;
       kontekst = { version: 1, current: { years: k.skalar, atAgeMonths: k.wiek, dateISO: null, source: 'legacy' }, last: null };
     }
-    kontekst = zachowajBezDaty(kontekst, zapamietajKopie(kontekst, odczyt.kopie), k.uid, k.uid);
     var z = kontekst.current;
+    kontekst = zakonczonaWizyta(kontekst, odczyt, k.wiek, k.uid);
     var wlasny = datowane(z) && miesiacBadania(z.atAgeMonths) === k.wiek ? lataKostne(z.years)
       : odczyt.wizyta && odczyt.wizyta.zrodlo === 'wizyta' ? odczyt.wizyta.lata : null;
-    var nowy = Object.assign({}, kontekst, { current: null, last: z || kontekst.last || null });
+    var nowy = Object.assign({}, kontekst, { current: null, last: kontekst.current || kontekst.last || null });
     dane.data = dane.data || {};
     dane.boneAgeContext = nowy;
     dane.data.boneAgeContext = JSON.parse(JSON.stringify(nowy));
@@ -1222,6 +1244,7 @@
     daneTempa: daneTempa,
     badaniaKostne: badaniaKostne,
     badaniaZapisu: badaniaZapisu,
+    zakonczonaWizyta: zakonczonaWizyta,
     zamknijWizyte: zamknijWizyte,
     pozaPrognoza: pozaPrognoza,
     znacznikiBezDaty: znaczniki,

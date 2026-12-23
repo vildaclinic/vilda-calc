@@ -88,7 +88,7 @@
       String(value).trim().replace('.', ',') + ' lat' : '';
     const saved = years(payload.advanced?.boneAgeYears);
     const reading = w.VildaGrowthMode?.free?.() ? null : w.VildaTempoWzrastania?.badaniaZapisu?.(payload), own = reading?.wizyta;
-    const other = saved && reading ? saved + (reading.kopiaPola?.zPomiaru ? ' (z wcześniejszego badania)' : reading.bezCzasu !== null ? ' (czas oznaczenia nieznany)' : '') : '';
+    const other = saved && reading ? saved + (reading.kopiaPola?.zPomiaru ? ' (z wcześniejszego badania)' : reading.kopiaPola || reading.bezCzasu !== null ? ' (czas oznaczenia nieznany)' : '') : '';
     if (!own) return other || saved;
     return years(own.lata) + (own.zrodlo === 'gh' && other && saved !== years(own.lata) ? '; ' + other : '');
   }

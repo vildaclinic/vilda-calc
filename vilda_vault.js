@@ -14733,8 +14733,9 @@ function MeasurementStudyKept(context, stored) {
 }
 // „Scal pacjentów”: rows taken over from the other record may repeat its undated value, whatever this one has. Which rows of
 // each record hold it is read before their rows are joined. The measurement of the other record's last visit does not become
-// a row, so its bone age stays, with its age, as the last known one (`last`), unless this record has its own. The number
-// alone, without its context, would read as a result of this record's visit.
+// a row, so its bone age stays, with its age, as the last known one (`last`). When this record has its own `last`, the one
+// that makes the newer study stays, whichever record is merged into the other. The number alone, without its context, would
+// read as a result of this record's visit.
 function MeasurementStudyMerge(payload, own, other) {
   const rule = v.VildaTempoWzrastania;
   if (MeasurementUseBasic() || !rule?.zapamietajKopie || !other.advanced) return;
@@ -14748,15 +14749,20 @@ function MeasurementStudyMerge(payload, own, other) {
   let context = rule.zachowajBezDaty(theirs, ours);
   if (!known && !context.undated) return;
   // Both visits hold the same undated value: it stays with the earlier one.
-  const repeated = known?.source === 'legacy' && ours.current?.source === 'legacy' && known.years === ours.current.years &&
-    known.atAgeMonths >= ours.current.atAgeMonths;
-  if (known && !context.last && !repeated) {
-    context.last = {...known};
-    // Their visit held this undated value before any measurement of either record: it is the study, the later ones are copies.
-    if (known.source === 'legacy' && !theirCopies?.some(copy => copy.lata === known.years && !(copy.wizyta && copy.pierwsza)) &&
-        ourCopies?.some(copy => copy.lata === known.years) &&
-        ourCopies.every(copy => copy.lata !== known.years || copy.atAgeMonths > known.atAgeMonths)) {
-      context = rule.potwierdzBadanie(context, {years: known.years, uid: null, atAgeMonths: known.atAgeMonths}, ourCopies);
+  const sameUndated = study => known.source === 'legacy' && study?.source === 'legacy' && known.years === study.years;
+  if (known && !(sameUndated(ours.current) && known.atAgeMonths >= ours.current.atAgeMonths)) {
+    const mine = context.last, visits = [own, other].map(({user} = {}) => Bag(user?.age, user?.ageMonths)).filter(Number.isFinite);
+    // The month of the study that counts on the day of the later visit, with this `last`.
+    const counted = last => MeasurementStudies({...payload, advanced: {...payload.advanced, boneAgeYears: null,
+      boneAgeContext: {...context, current: null, last}}}, {ageMonths: Math.max(...visits)})?.badanie?.atAgeMonths ?? -1;
+    const [theirStudy, ourStudy] = mine ? [counted(known), counted(mine)] : [0, -1];
+    // Neither value is a study (nobody knows which measurement it is from): this record keeps its own.
+    if (mine && sameUndated(mine) ? known.atAgeMonths < mine.atAgeMonths
+      : theirStudy > ourStudy || ourStudy >= 0 && theirStudy === ourStudy && known.atAgeMonths > mine.atAgeMonths) context.last = {...known};
+    // A visit held this undated value before any measurement of either record: it is the study, the later ones are copies.
+    const {last} = context, copies = [...ourCopies || [], ...theirRows || []].filter(copy => copy.lata === last.years);
+    if (last.source === 'legacy' && copies.length && copies.every(copy => copy.atAgeMonths > last.atAgeMonths)) {
+      context = rule.potwierdzBadanie(context, {years: last.years, uid: null, atAgeMonths: last.atAgeMonths}, copies);
     }
   }
   MeasurementStudySet(payload, context);

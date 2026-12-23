@@ -108,10 +108,10 @@
   // historii: wiersz z nowym badaniem wyglądałby jak koniec przepisanych wartości.
   function closedVisit(payload) {
     var context = readPayload(payload), engine = w.VildaTempoWzrastania, user = payload && payload.user || {}, visit = payload && payload.visit;
-    if (!rule() || !engine.zapamietajKopie) return context;
+    if (!rule() || !engine.zakonczonaWizyta) return context;
     var uid = typeof user.measurementUid === 'string' && user.measurementUid.trim() ? user.measurementUid
       : visit && visit.visitId ? 'm-visit-' + visit.visitId : null;
-    return engine.zachowajBezDaty(context, engine.zapamietajKopie(context, engine.badaniaZapisu(payload).kopie), uid, uid);
+    return engine.zakonczonaWizyta(context, engine.badaniaZapisu(payload), payloadAge(payload), uid);
   }
 
   // Kopie według wierszy sprzed poprawki, która właśnie się zapisuje. `points`: punkty GH sprzed ich zmiany.
