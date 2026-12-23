@@ -31,7 +31,9 @@ Jeśli podczas pracy inna osoba dopisze pomiar, opcja „Przyjmij dane z bazy”
 
 Okno pojawia się także wtedy, gdy w innym oknie lub na innym urządzeniu poprawiono tylko wiek albo dzień pomiaru, i pokazuje dzień po obu stronach. W PRO dotyczy to też pomiaru z ostatniej wizyty, razem ze wzrostem i masą. „Przyjmij dane z bazy” bierze tylko to, co zmieniono gdzie indziej. Własna poprawka innej wartości tego pomiaru zostaje. „Zapisz to, co w formularzu” zostawia wersję z formularza, a „Anuluj zapis” niczego nie zapisuje. Dzień dopisany gdzie indziej do pomiaru bez dnia zostaje w zapisie bez pytania.
 
-W „Jednostkach lab.” to okno się nie otwiera, bo formularz wizyty jest wtedy ukryty. Jeśli pomiary pacjenta zmieniono gdzie indziej, wyniki się nie zapisują, a komunikat prosi o „Wróć do wizyty” i „Zapisz zmiany”. Wpisane wyniki zostają w „Jednostkach lab.”. Po zapisaniu wizyty wróć tam i zapisz je jeszcze raz. Tak samo jest z wynikiem dopisywanym w oknie przypomnień: najpierw zapisz wizytę, a potem dodaj wpis jeszcze raz. Przy zapisie notatki okno pojawia się nad notatką.
+W „Jednostkach lab.” to okno się nie otwiera, bo formularz wizyty jest wtedy ukryty. Jeśli pomiary pacjenta zmieniono gdzie indziej, wyniki się nie zapisują, a komunikat prosi o „Wróć do wizyty” i „Zapisz zmiany”. Wpisane wyniki zostają w „Jednostkach lab.”. Po zapisaniu wizyty wróć tam i zapisz je jeszcze raz. Tak samo jest z wynikiem dopisywanym w oknie przypomnień oraz z notatką i opisem wyniku w Karcie otwartej lupą w nagłówku: najpierw zapisz wizytę, a potem dodaj wpis jeszcze raz. Przy zapisie notatki w otwartej wizycie okno pojawia się nad notatką.
+
+Okno pojawia się też nad oknem zmiany pacjenta („Zapisz, zakończ wizytę i przejdź”) i zamykania karty („Zapisz i zamknij”). Po „Przyjmij dane z bazy” albo „Zapisz to, co w formularzu” aplikacja zapisuje wizytę i otwiera wybranego pacjenta albo zamyka kartę. Po „Anuluj zapis” niczego nie zapisuje i wraca do poprzedniego okna.
 
 Jeśli pytanie pojawi się podczas kończenia wizyty, zobaczysz komunikat „Wizyta pozostaje otwarta. Sprawdź aktualne zmiany przed zakończeniem.”. Sprawdź nowy wynik i ponownie wybierz „Zakończ wizytę”.
 

@@ -451,20 +451,32 @@ describe('P-BRAMA-WIEK-DZIEN • treść okna', () => {
     expect(wstep([item, item])).toContain('pojawiły się zmiany zapisane gdzie indziej — w innym oknie, na innym urządzeniu albo przez synchronizację.');
   });
 
-  // Zapis może ruszyć z notatki albo innego okna nad formularzem: pytanie staje nad nim, a Escape niczego nie zapisuje.
-  it.each([[false, 'div'], [true, 'dialog']])('okno otwarte nad formularzem: %s', async (zajete, tag) => {
-    const dodane = [], sluchacze = {};
-    const body = { appendChild: node => { node.parentNode = body; dodane.push(node); }, classList: { add() {}, remove() {} },
-      removeChild: node => dodane.splice(dodane.indexOf(node), 1) };
-    const e = (nazwa, pola, dzieci = []) => ({ tag: nazwa, ...pola, dzieci, focus() {}, appendChild(node) { this.dzieci.push(node); },
+  // Zapis może ruszyć z notatki, z okna zmiany pacjenta albo z innego okna nad formularzem: pytanie staje nad nim,
+  // a Escape niczego nie zapisuje. Okno, które ruszyło zapis, wie, kiedy zapis czeka na lekarza (vilda:save-question).
+  it.each([
+    ['nic nie leży nad pytaniem', null, 'pytanie', 'div'],
+    ['przeglądarka nie podaje, co jest na wierzchu', null, null, 'div'],
+    ['edytor notatki', '.vilda-patient-note-editor-overlay', 'pytanie', 'dialog'],
+    ['okno modalne', 'dialog[open]', 'pytanie', 'dialog'],
+    ['okno niezapisanych zmian', '.vug-backdrop', 'pytanie', 'dialog'],
+    ['inna warstwa nad pytaniem', null, {}, 'dialog'],
+  ])('okno nad formularzem: %s', async (_, warstwaNad, wierzch, tag) => {
+    const dodane = [], sluchacze = {}, zdarzenia = [], zajete = tag === 'dialog';
+    const wyjmij = node => { const i = dodane.indexOf(node); if (i >= 0) dodane.splice(i, 1); };
+    const body = { appendChild: node => { node.parentNode = body; dodane.push(node); }, classList: { add() {}, remove() {} }, removeChild: wyjmij };
+    const e = (nazwa, pola, dzieci = []) => ({ tag: nazwa, ...pola, dzieci, focus() {}, appendChild(node) { wyjmij(node); this.dzieci.push(node); },
       contains(node) { return this === node || this.dzieci.some(child => child === node || child.contains?.(node)); },
       ...(nazwa === 'dialog' && { showModal: vi.fn(), addEventListener: (typ, f) => { sluchacze[typ] = f; } }) });
-    const okno = { document: { body, querySelector: () => zajete ? {} : null }, klawisze: [],
+    const okno = { innerWidth: 1200, innerHeight: 800, CustomEvent: class { constructor(type, { detail }) { Object.assign(this, { type, detail }); } },
+      document: { body, querySelector: css => warstwaNad && css.split(',').includes(warstwaNad) ? {} : null,
+        elementFromPoint: (x, y) => { expect([x, y]).toEqual([600, 400]); return wierzch === 'pytanie' ? dodane[0].dzieci[0] : wierzch; },
+        dispatchEvent: ({ type, detail }) => zdarzenia.push([type, detail.open, dodane.length]) }, klawisze: [],
       addEventListener: (typ, f, faza) => { expect([typ, faza]).toEqual(['keydown', true]); okno.klawisze.push(f); },
       removeEventListener: (typ, f) => { okno.klawisze = okno.klawisze.filter(item => item !== f); } };
     const odpowiedz = Function('i', 'e', 'Gr4', 'Gs_przyBlokadzie', 'conflictLines', wytnijFunkcje(src, 'Gh2') + '\nreturn Gh2')(
       okno, e, String, () => () => {}, linie)({ foreign: [zmieniony(wiersz({ dateISO: '2026-06-20' }), wiersz({ dateISO: DZIEN }))] });
     expect(dodane.map(node => node.tag)).toEqual([tag]);
+    expect(zdarzenia).toEqual([['vilda:save-question', true, 1]]);
     expect(okno.klawisze).toHaveLength(zajete ? 1 : 0);
     const warstwa = zajete ? dodane[0].dzieci[0] : dodane[0], arkusz = warstwa.dzieci[0];
     expect(arkusz.role).toBe('alertdialog');
@@ -480,6 +492,7 @@ describe('P-BRAMA-WIEK-DZIEN • treść okna', () => {
     } else arkusz.dzieci.at(-1).dzieci.at(-1).onclick();
     expect(await odpowiedz).toBe('anuluj');
     expect([dodane, okno.klawisze]).toEqual([[], []]);
+    expect(zdarzenia.slice(1)).toEqual([['vilda:save-question', false, 0]]);
   });
 
   it('więcej niż trzy pomiary przesunięte o tyle samo miesięcy to jeden wiersz', () => {

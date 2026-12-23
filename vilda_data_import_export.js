@@ -2274,6 +2274,16 @@ function usesHomeVisitForm(){
   try{return !!(r.frameElement?.classList.contains('app-pane')&&r.frameElement.title==='DocPro'&&
     (mainSessionPatientId()||r.parent.VildaShell?.hasHomePatientNavigation()));}catch{return false}
 }
+// A window or a screen of this page lies over the form.
+function formCovered(page,options){
+  for(const layer of page?.querySelectorAll?.('#vilda-auth-ui-root, .vilda-edit2, dialog[open], [role="dialog"][aria-modal="true"]')||[]){
+    if(layer.closest?.('[data-vilda-chrome-drawer]')||options?.documents&&
+      (layer.id==="patientDocumentsDialog"||layer.matches?.('.patient-report-pdf-choice-dialog')))continue;
+    if(layer.id==="vilda-auth-ui-root"&&!layer.querySelector('.vilda-auth-screen,.vilda-auth-overlay,.vilda-auth-patients,.vilda-auth-patient-card'))continue;
+    if(layer.getClientRects?.().length)return true;
+  }
+  return false;
+}
 // A session can retain a visit while a different task is on screen. Only the
 // visible form may receive a manual Save or supply the patient's documents.
 function getVisibleFormContext(options){
@@ -2284,15 +2294,7 @@ function getVisibleFormContext(options){
   if(r.frameElement?.matches?.('iframe.app-pane[hidden]'))return "preparing";
   const documents=[doc];
   try{if(r.frameElement?.matches?.('iframe.app-pane')&&r.parent?.VildaShell)documents.push(r.parent.document)}catch{return "preparing"}
-  for(const page of documents){
-    const layers=page?.querySelectorAll?.('#vilda-auth-ui-root, .vilda-edit2, dialog[open], [role="dialog"][aria-modal="true"]')||[];
-    for(const layer of layers){
-      if(layer.closest?.('[data-vilda-chrome-drawer]')||options?.documents&&
-        (layer.id==="patientDocumentsDialog"||layer.matches?.('.patient-report-pdf-choice-dialog')))continue;
-      if(layer.id==="vilda-auth-ui-root"&&!layer.querySelector('.vilda-auth-screen,.vilda-auth-overlay,.vilda-auth-patients,.vilda-auth-patient-card'))continue;
-      if(layer.getClientRects?.().length)return "separate";
-    }
-  }
+  if(documents.some(page=>formCovered(page,options)))return "separate";
   if(context)return context;
   const screen=doc?.querySelector?.('.main-content[data-vhome-screen]')?.dataset?.vhomeScreen;
   if(screen==="start"||screen==="office"||screen==="registration"||screen==="history")return "separate";
@@ -2328,8 +2330,40 @@ if(r.__VILDA_HOME_GABINET_PREVIEW__===true&&r.MutationObserver){
     doc.addEventListener("focusin",queue);
     queue();
   }
-  if(doc.readyState==="loading")doc.addEventListener("DOMContentLoaded",watchActionContext,{once:true});
-  else if(doc.body)watchActionContext();
+  // A window of the shell covers the form as well. A save started there (a note in a patient card)
+  // repaints the action as unavailable, so repaint it again once the shell shows the form.
+  function watchShellWindows(){
+    let page=null,covered=false,queued=false,authRoot=null;
+    try{if(r.frameElement?.matches?.('iframe.app-pane'))page=r.parent.document}catch{}
+    if(!page?.body)return;
+    function queue(){
+      if(queued)return;
+      queued=true;
+      r.requestAnimationFrame(function(){
+        queued=false;
+        const root=page.getElementById("vilda-auth-ui-root");
+        if(root&&root!==authRoot){
+          authRoot=root;
+          observer.observe(root,{childList:true,attributes:true,attributeFilter:["class","style","hidden"]});
+        }
+        const before=covered;
+        covered=formCovered(page);
+        if(before&&!covered)doc.dispatchEvent(new r.CustomEvent("vilda:form-action-overlay-changed"));
+      });
+    }
+    const observer=new r.MutationObserver(queue);
+    observer.observe(page.body,{childList:true});
+    page.addEventListener("toggle",queue,true);
+    r.addEventListener("pagehide",function(event){
+      if(event.persisted)return;
+      observer.disconnect();
+      page.removeEventListener("toggle",queue,true);
+    });
+    queue();
+  }
+  function watchForm(){watchActionContext();watchShellWindows()}
+  if(doc.readyState==="loading")doc.addEventListener("DOMContentLoaded",watchForm,{once:true});
+  else if(doc.body)watchForm();
 }
 // A restored encounter must not fall through to the independent calculator
 // while the office or its encrypted intent is still being opened.
@@ -2389,12 +2423,12 @@ function finishWorkingVisit(){
   return !!encounter?.canSave(action.patientId)&&encounter.state(action.patientId).visitId===action.visitId&&
     (writer?writer.encounter.finish(action.patientId,r):encounter.finish(action.patientId));
 }
-// The save question opens in this document. A hidden panel, or a panel under a modal
-// window of the shell, cannot show it, so such a save must not wait for an answer.
+// The save question opens in this document. A hidden panel, or a panel under a window of the
+// shell (reminders, a patient card opened there), cannot show it, so such a save must not wait.
 function saveQuestionHidden(){
   try{
     const frame=r.frameElement;
-    return !!frame&&(frame.hidden===true||!!frame.ownerDocument.querySelector('dialog:modal'));
+    return !!frame&&(frame.hidden===true||formCovered(frame.ownerDocument));
   }catch{return false}
 }
 function saveFormAction(options){
@@ -2719,7 +2753,7 @@ const d=s&&s.header&&s.header.name?s.header.name:a.name,Bz5=s&&s.collision&&s.co
   }
 }
 }finally{committedVisitPublication=null}
-}).catch(function(s){saveReceipt={saved:false,reason:"not-confirmed"};if(saveReceiptScope&&!saveReceiptScopeCurrent(saveReceiptScope))return;/* P-SESJA-ZAPISU: zapis przerwany blokada sejfu albo zmiana konta nalezal do poprzedniej sesji — bez komunikatu i bez czerwonego wskaznika. */if(s&&s.code==="SESSION_CHANGED"){l("vilda_data_import_export:saveUserData:session-changed",s);return}if(s&&s.code==="VISIT_REVISION_CHANGED"){saveReceipt.reason="visit-revision-changed";BsaveNotifyFailed(t,s.message);O(o,s.message,t,{ton:"uwaga"});return}if(s&&s.code==="SAVE_NOT_READY"){saveReceipt.reason="not-ready";BsaveNotifyFailed(t,s.message);O(o,s.message,t,{ton:"uwaga"});return}if(s&&s.code==="MEASUREMENTS_CHANGED_ELSEWHERE"){saveReceipt.reason="measurements-changed";O(o,"Nie zapisano wizyty, bo pomiary tego pacjenta zmieniono w innym oknie, na innym urządzeniu albo przez synchronizację. Kliknij „Wróć do wizyty”, a potem „Zapisz zmiany”.",t,{ton:"uwaga"});return}if(s&&s.vildaSaveAborted===!0){O(o,"Zapis anulowany \u2014 nic nie zmieniono.",t,{ton:"info"});return}/* P-ZAPISY-DWIE-KARTY: po 30 s czekania na zapis w innej karcie sejf niczego nie zapisal; formularz zostaje, chip przechodzi w blad. *//* P-ZAPIS-USUNIETEJ (A13): sejf odmowil zapisu do karty usunietej albo scalonej. Nic nie zapisano; formularz i baza zostaja. Okno przestaje celowac w te karte (klucze czyszczone tylko, gdy wskazuja wlasnie ja). Pamietamy odmowe dla tej samej bazy formularza: nastepny „Zapisz dane” trafi do karty docelowej scalenia (gdy tozsamosc sie zgadza), do zwyklego dopasowania (karta usunieta albo nieznany cel) albo nie zapisze nic (inna tozsamosc karty docelowej). */if(s&&s.code==="PATIENT_DELETED"){const saveFailureCurrent=BsaveFeedbackCurrent(t);const rejectedCarry=nativeSave?captureOwnRejectedSaveCarry(s,submittedSaveFailure,saveReceiptScope,saveWriterAuthority):null;Bzu_odm={x:s.patientId||null,y:s.mergedIntoPatientId||null,tenSam:s.mergedIntoSameIdentity===!0,lld:r.lastLoadedData,blad:s};
+}).catch(function(s){saveReceipt={saved:false,reason:"not-confirmed"};if(saveReceiptScope&&!saveReceiptScopeCurrent(saveReceiptScope))return;/* P-SESJA-ZAPISU: zapis przerwany blokada sejfu albo zmiana konta nalezal do poprzedniej sesji — bez komunikatu i bez czerwonego wskaznika. */if(s&&s.code==="SESSION_CHANGED"){l("vilda_data_import_export:saveUserData:session-changed",s);return}if(s&&s.code==="VISIT_REVISION_CHANGED"){saveReceipt.reason="visit-revision-changed";BsaveNotifyFailed(t,s.message);O(o,s.message,t,{ton:"uwaga"});return}if(s&&s.code==="SAVE_NOT_READY"){saveReceipt.reason="not-ready";BsaveNotifyFailed(t,s.message);O(o,s.message,t,{ton:"uwaga"});return}if(s&&s.code==="MEASUREMENTS_CHANGED_ELSEWHERE"){saveReceipt.reason="measurements-changed";O(o,"Nie zapisano wizyty, bo pomiary tego pacjenta zmieniono w innym oknie, na innym urządzeniu albo przez synchronizację. Kliknij „Wróć do wizyty”, a potem „Zapisz zmiany”.",t,{ton:"uwaga"});return}if(s&&s.vildaSaveAborted===!0){saveReceipt.reason="cancelled";O(o,"Zapis anulowany \u2014 nic nie zmieniono.",t,{ton:"info"});return}/* P-ZAPISY-DWIE-KARTY: po 30 s czekania na zapis w innej karcie sejf niczego nie zapisal; formularz zostaje, chip przechodzi w blad. *//* P-ZAPIS-USUNIETEJ (A13): sejf odmowil zapisu do karty usunietej albo scalonej. Nic nie zapisano; formularz i baza zostaja. Okno przestaje celowac w te karte (klucze czyszczone tylko, gdy wskazuja wlasnie ja). Pamietamy odmowe dla tej samej bazy formularza: nastepny „Zapisz dane” trafi do karty docelowej scalenia (gdy tozsamosc sie zgadza), do zwyklego dopasowania (karta usunieta albo nieznany cel) albo nie zapisze nic (inna tozsamosc karty docelowej). */if(s&&s.code==="PATIENT_DELETED"){const saveFailureCurrent=BsaveFeedbackCurrent(t);const rejectedCarry=nativeSave?captureOwnRejectedSaveCarry(s,submittedSaveFailure,saveReceiptScope,saveWriterAuthority):null;Bzu_odm={x:s.patientId||null,y:s.mergedIntoPatientId||null,tenSam:s.mergedIntoSameIdentity===!0,lld:r.lastLoadedData,blad:s};
 let patientSelectionRemoved=false;
 try{
   if(s.patientId&&r._vildaCurrentPatientId===s.patientId)r._vildaCurrentPatientId=null;

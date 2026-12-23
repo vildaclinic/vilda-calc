@@ -313,13 +313,16 @@ test('notatka z Karty: pytanie jest nad edytorem, Escape niczego nie zapisuje, a
   await expect(okno).toHaveCount(0);
 });
 
+const zlecenie = (karta, patientId, title) => karta.evaluate(item => window.VildaVault.savePatientNoteOnce({ id: crypto.randomUUID(), ...item,
+  body: 'Fikcyjne.', category: 'wynik-badania', dueDateISO: '2026-11-18', reminderContext: { version: 1, kind: 'reminder' } }), { patientId, title });
+const ODMOWA_WPISU = 'Wpisu nie zapisano, bo ' + POWOD + 'Zapisz najpierw wizytę w jej formularzu, a potem dodaj wpis jeszcze raz.';
+
 // Okno przypomnień należy do powłoki i zasłania cały panel z wizytą. Pytania pod nim nie widać, więc zapis podaje powód.
 test('wynik przypomnienia: zapis nie czeka na niewidoczne pytanie, a opis zostaje w oknie', async ({ page, context }) => {
   const tytul = 'Fikcyjne zlecenie wyniku', row = { ...POMIAR, uid: UID, dateISO: '2025-12-17' };
   const { start, id, visitId, okno } = await otworz(page, context, row, async (karta, patientId) => {
     await popraw(row, { dateISO: '2025-12-20' })(karta, patientId);
-    await karta.evaluate(({ patientId, title }) => window.VildaVault.savePatientNoteOnce({ id: crypto.randomUUID(), patientId, title,
-      body: 'Fikcyjne.', category: 'wynik-badania', dueDateISO: '2026-11-18', reminderContext: { version: 1, kind: 'reminder' } }), { patientId, title: tytul });
+    await zlecenie(karta, patientId, tytul);
   }, { shell: true });
   await page.bringToFront();
   await start.locator('#vhomeGabinetHeader').getByRole('tab', { name: 'Przegląd', exact: true }).click();
@@ -329,11 +332,128 @@ test('wynik przypomnienia: zapis nie czeka na niewidoczne pytanie, a opis zostaj
   const wynik = page.getByRole('dialog', { name: 'Dodaj wynik do kartoteki', exact: true });
   await wynik.getByLabel('Opis otrzymanego wyniku', { exact: true }).fill('Fikcyjny wynik.');
   await wynik.getByRole('button', { name: 'Zapisz wynik', exact: true }).click();
-  await expect(wynik.getByRole('alert')).toHaveText('Wpisu nie zapisano, bo ' + POWOD +
-    'Zapisz najpierw wizytę w jej formularzu, a potem dodaj wpis jeszcze raz.', { timeout: 60_000 });
+  await expect(wynik.getByRole('alert')).toHaveText(ODMOWA_WPISU, { timeout: 60_000 });
   await expect(wynik.getByLabel('Opis otrzymanego wyniku', { exact: true })).toHaveValue('Fikcyjny wynik.');
   await expect(okno).toHaveCount(0);
   expect(await wizyta(start, id, visitId)).toBeUndefined();
+});
+
+// Karta otwarta lupą w nagłówku należy do powłoki i zasłania cały panel z wizytą, tak jak okno przypomnień.
+test('notatka i opis wyniku z Karty otwartej lupą: zapis podaje powód, treść zostaje, a po decyzji w wizycie notatka się zapisuje', async ({ page, context }) => {
+  const tytul = 'Fikcyjne zlecenie wyniku', row = { ...POMIAR, uid: UID, dateISO: '2025-12-17' };
+  const { start, id, visitId, okno } = await otworz(page, context, row, async (karta, patientId) => {
+    await popraw(row, { dateISO: '2025-12-20' })(karta, patientId);
+    await zlecenie(karta, patientId, tytul);
+  }, { shell: true });
+  await page.bringToFront();
+  const szukaj = page.locator('dialog.vb22-modal'), kartaPowloki = page.locator('.vilda-auth-patient-card');
+  const otworzKarte = async () => {
+    await page.locator('#vildaHeaderSearchBtn').click();
+    await szukaj.getByRole('searchbox', { name: 'Szukaj we wszystkich pacjentach i sprawach', exact: true }).fill(tytul);
+    await szukaj.locator('.vgs-row').filter({ hasText: tytul }).first().click();
+    await szukaj.getByRole('button', { name: 'Otwórz w karcie pacjenta ↗', exact: true }).click();
+    await expect(kartaPowloki).toBeVisible();
+  };
+  const edytor = page.locator('.vilda-patient-note-editor-overlay'), dodaj = edytor.getByRole('button', { name: 'Dodaj notatkę', exact: true });
+  const nowaNotatka = async () => {
+    await kartaPowloki.locator('.vilda-patient-tab[data-tab="notes"]').click();
+    await kartaPowloki.getByRole('button', { name: '+ Dodaj notatkę', exact: true }).click();
+    await edytor.locator('textarea').first().fill('Fikcyjna notatka z Karty.');
+    await dodaj.click();
+  };
+  const notatki = () => start.evaluate(async patientId => (await window.VildaVault.listPatientNotesForPatient(patientId))
+    .filter(note => note.body.includes('Fikcyjna notatka')).map(note => [note.body, note.visitContext?.visitId]), id);
+
+  await otworzKarte();
+  await nowaNotatka();
+  await expect(edytor.getByText(ODMOWA_WPISU, { exact: false })).toBeVisible({ timeout: 60_000 });
+  await expect(dodaj).toBeEnabled();
+  await expect(edytor.locator('textarea').first()).toHaveValue('Fikcyjna notatka z Karty.');
+  await expect(okno).toHaveCount(0);
+  page.on('dialog', dialog => dialog.accept());
+  await edytor.getByRole('button', { name: 'Anuluj', exact: true }).click();
+  await expect(edytor).toHaveCount(0);
+
+  await kartaPowloki.locator('.vilda-patient-tab[data-tab="lab"]').click();
+  await kartaPowloki.getByRole('button', { name: 'Opisz wynik', exact: true }).click();
+  const opis = page.getByRole('dialog', { name: 'Opisz wynik', exact: true }), pole = opis.getByLabel('Opis otrzymanego wyniku', { exact: true });
+  await pole.fill('Fikcyjny opis.');
+  await opis.getByRole('button', { name: 'Zapisz opis', exact: true }).click();
+  await expect(opis.getByRole('alert')).toHaveText(ODMOWA_WPISU, { timeout: 60_000 });
+  await expect(pole).toHaveValue('Fikcyjny opis.');
+  await expect(okno).toHaveCount(0);
+  await opis.getByRole('button', { name: 'Anuluj', exact: true }).click();
+  expect([await wizyta(start, id, visitId), await notatki()]).toEqual([undefined, []]);
+
+  await kartaPowloki.getByRole('button', { name: /Wróć do Szukaj/ }).click();
+  await szukaj.getByRole('button', { name: 'Zamknij Przypomnienia', exact: true }).click();
+  await expect(szukaj).toHaveCount(0);
+  await zapisz(page);
+  await wybierz(okno, 'Przyjmij dane z bazy');
+  const nowy = [150, 155, 43, '2025-12-20'];
+  const oczekiwane = { wzrastanie: [nowy, Object.values(OSTATNI)], spozycie: [nowy] };
+  expect(await zapisana(start, id, visitId, 0)).toEqual(oczekiwane);
+  await otworzKarte();
+  await nowaNotatka();
+  await expect(edytor).toHaveCount(0, { timeout: 60_000 });
+  expect(await notatki()).toEqual([['Fikcyjna notatka z Karty.', visitId]]);
+  expect(historie(await wizyta(start, id, visitId))).toEqual(oczekiwane);
+});
+
+// Okno niezapisanych zmian czeka na zapis najwyżej 8 s. Pytanie staje nad nim, a czas lekarza nie liczy się do tego limitu.
+const DLUZEJ_NIZ_LIMIT = 9_000;
+async function innyPacjent(page, start, id) {
+  const drugi = await start.evaluate(async patientId => (await window.VildaVault.listPatients()).find(item => item.patientId !== patientId).patientId, id);
+  await (await visibleChromeMenu(page)).getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
+  await start.waitForFunction(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready);
+  await start.locator(`.vilda-patient-database .pt-row[data-patient-id="${drugi}"] .pt-row-open`).click();
+  return drugi;
+}
+
+test('„Zapisz, zakończ wizytę i przejdź”: pytanie jest nad oknem zmiany pacjenta, a po odpowiedzi otwiera się wybrany pacjent', async ({ page, context }) => {
+  const row = { ...POMIAR, uid: UID, dateISO: '2025-12-17' };
+  const { start, id, visitId, okno } = await otworz(page, context, row, popraw(row, { dateISO: '2025-12-20' }), { shell: true });
+  await page.bringToFront();
+  const drugi = await innyPacjent(page, start, id);
+  const przejscie = start.getByRole('dialog', { name: 'Zakończ wizytę, zanim otworzysz innego pacjenta', exact: true });
+  const zapiszIPrzejdz = przejscie.getByRole('button', { name: 'Zapisz, zakończ wizytę i przejdź', exact: true });
+  const wybrany = () => start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
+  await zapiszIPrzejdz.click();
+  await expect(okno.locator('li')).toHaveCount(1, { timeout: 60_000 });
+  await page.waitForTimeout(DLUZEJ_NIZ_LIMIT);
+  await expect(przejscie.getByRole('alert')).toBeHidden();
+  await wybierz(okno, 'Anuluj zapis');
+  await expect(przejscie.getByRole('alert')).toHaveText('Zapis anulowany — nic nie zmieniono.');
+  await expect(zapiszIPrzejdz).toBeEnabled();
+  await expect(zapiszIPrzejdz).toBeFocused();
+  expect([await wizyta(start, id, visitId), await wybrany()]).toEqual([undefined, id]);
+
+  await zapiszIPrzejdz.click();
+  await expect(okno).toBeVisible({ timeout: 60_000 });
+  await wybierz(okno, 'Przyjmij dane z bazy');
+  await expect.poll(wybrany, { timeout: 60_000 }).toBe(drugi);
+  await expect(przejscie).toHaveCount(0);
+  await expect(start.locator('#vhomeGabinetHeader').getByRole('heading', { name: /Beata/ })).toBeVisible({ timeout: 60_000 });
+  const nowy = [150, 155, 43, '2025-12-20'];
+  expect(historie(await wizyta(start, id, visitId))).toEqual({ wzrastanie: [nowy, Object.values(OSTATNI)], spozycie: [nowy] });
+  expect(await start.evaluate(async patientId => (await window.VildaVault.getPatientVisits(patientId)).map(item => item.payload.user.height), drugi)).toEqual([150]);
+});
+
+test('„Zapisz i zamknij”: pytanie jest nad oknem zamykania karty, a po odpowiedzi karta się zamyka', async ({ page, context }) => {
+  const row = { ...POMIAR, uid: UID, dateISO: '2025-12-17' };
+  const { start, id, visitId, okno } = await otworz(page, context, row, popraw(row, { dateISO: '2025-12-20' }), { shell: true });
+  await page.bringToFront();
+  await start.locator('#vhomeGabinetHeader').getByRole('button', { name: 'Zamknij kartę pacjenta', exact: true }).click();
+  const zamykanie = start.getByRole('dialog', { name: 'Zamknąć kartę pacjenta?', exact: true });
+  await zamykanie.getByRole('button', { name: 'Zapisz i zamknij', exact: true }).click();
+  await expect(okno.locator('li')).toHaveCount(1, { timeout: 60_000 });
+  await page.waitForTimeout(DLUZEJ_NIZ_LIMIT);
+  await expect(zamykanie.getByRole('alert')).toBeHidden();
+  await wybierz(okno, 'Przyjmij dane z bazy');
+  await expect(zamykanie).toHaveCount(0, { timeout: 60_000 });
+  await expect.poll(() => start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId')), { timeout: 60_000 }).toBeNull();
+  const nowy = [150, 155, 43, '2025-12-20'];
+  expect(historie(await wizyta(start, id, visitId))).toEqual({ wzrastanie: [nowy, Object.values(OSTATNI)], spozycie: [nowy] });
 });
 
 // Jak lekarz: „Edytuj wizytę” w drugim oknie, puste pola wzrostu i masy, zapis. Taka wizyta nie ma już pomiaru.

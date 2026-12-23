@@ -2762,13 +2762,22 @@ describe('native patient-load menu presentation', () => {
 
 // P-BRAMA-WIEK-DZIEN: sejf nie otwiera pytania, którego lekarz by nie zobaczył. Zapis kończy się wtedy powodem zamiast czekać.
 describe('zapis, przy którym pytania o zmiany zrobione gdzie indziej nie widać', () => {
-  const ramka = (hidden, modalne) => ({ hidden, ownerDocument: { querySelector: css => css === 'dialog:modal' && modalne ? {} : null } });
+  const warstwa = (css, { widoczna = true, menu = false, karta = false } = {}) => ({ css, id: css.startsWith('#') ? css.slice(1) : '',
+    closest: selector => menu && selector === '[data-vilda-chrome-drawer]' ? {} : null, matches: () => false,
+    querySelector: () => karta ? {} : null, getClientRects: () => widoczna ? [{}] : [] });
+  const ramka = (hidden, ...warstwy) => ({ hidden, matches: () => false, ownerDocument: {
+    querySelectorAll: css => warstwy.filter(item => css.split(', ').includes(item.css)) } });
+  const KONTO = '#vilda-auth-ui-root', OKNO = '[role="dialog"][aria-modal="true"]';
 
   it.each([
-    ['widoczny formularz', () => ramka(false, false), false],
+    ['widoczny formularz', () => ramka(false), false],
     ['strona bez powłoki', () => null, false],
-    ['ukryty panel', () => ramka(true, false), true],
-    ['panel pod oknem powłoki', () => ramka(false, true), true],
+    ['ukryty panel', () => ramka(true), true],
+    ['panel pod oknem powłoki', () => ramka(false, warstwa('dialog[open]')), true],
+    ['panel pod Kartą pacjenta otwartą w powłoce', () => ramka(false, warstwa(KONTO, { karta: true })), true],
+    ['zamknięta Karta w powłoce', () => ramka(false, warstwa(KONTO)), false],
+    ['niewidoczne okno w powłoce', () => ramka(false, warstwa(OKNO, { widoczna: false })), false],
+    ['menu powłoki, z którego lekarz właśnie zapisuje', () => ramka(false, warstwa(OKNO, { menu: true })), false],
   ])('%s', async (_, frameElement, bezOkna) => {
     const h = environment();
     h.win.frameElement = frameElement();

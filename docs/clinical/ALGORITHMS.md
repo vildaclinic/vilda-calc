@@ -19246,11 +19246,25 @@ w nowej wizycie, w której niczego jeszcze nie wpisano. „Zapisz zmiany” z me
 na ekranie „Rozpocznij pracę”, po zmianie zrobionej gdzie indziej też nie zapisuje nowej wizyty i nie pyta. Tak było
 dotąd: komunikat „Nie udało się potwierdzić zapisu. Sprawdź otwartą wizytę.” kieruje do formularza.
 
-**Zapis wpisu z okna nad wizytą.** Notatka, wynik przypomnienia i leczenie też zapisują najpierw szkic wizyty. Gdy ich
-okno leży na tej samej stronie co formularz wizyty, pytanie staje nad nim. Klawisz Escape znaczy w nim „Anuluj zapis”,
-a wpisany tekst zostaje w oknie. Okno przypomnień należy do powłoki i zasłania cały formularz, więc pytania nie byłoby
-widać. Taki zapis niczego nie zapisuje i pisze: „Wpisu nie zapisano, bo pomiary tego pacjenta zmieniono w innym oknie,
-na innym urządzeniu albo przez synchronizację. Zapisz najpierw wizytę w jej formularzu, a potem dodaj wpis jeszcze raz.”
+**Zapis wpisu z okna nad wizytą.** Notatka, rozpoznanie, leczenie i wynik przypomnienia dodawane do otwartej wizyty
+zapisują najpierw jej szkic. Gdy ich okno leży na tej samej stronie co formularz wizyty, pytanie staje nad nim. Klawisz
+Escape znaczy w nim „Anuluj zapis”, a wpisany tekst zostaje w oknie. Okno przypomnień i Karta otwarta lupą w nagłówku
+należą do powłoki i zasłaniają formularz, więc przy wyniku i notatce pytania nie byłoby widać. Taki zapis niczego nie
+zapisuje i pisze: „Wpisu nie zapisano, bo pomiary tego pacjenta zmieniono w innym oknie, na innym urządzeniu albo przez
+synchronizację. Zapisz najpierw wizytę w jej formularzu, a potem dodaj wpis jeszcze raz.” Treść wpisu zostaje w oknie.
+Po zamknięciu tych okien „Zapisz zmiany” w menu od razu znów działa. Rozpoznanie dodane w Karcie otwartej lupą nie
+należy do wizyty, więc zapisuje się od razu, jak dotąd.
+
+**Zapis z okna niezapisanych zmian.** „Zapisz, zakończ wizytę i przejdź”, „Zapisz i zamknij” i pozostałe przyciski
+zapisu w tym oknie zapisują otwartą wizytę, zanim aplikacja przejdzie dalej. Pytanie otwierało się pod tym oknem: lekarz
+widział „Zapisywanie…”, a po 8 sekundach komunikat o niepotwierdzonym zapisie. Teraz pytanie staje nad nim. Limit
+8 sekund mierzy sam zapis i nie obejmuje czasu na odpowiedź.
+
+- „Przyjmij dane z bazy” i „Zapisz to, co w formularzu” kończą zapis, a potem aplikacja otwiera wybranego pacjenta albo
+  zamyka kartę. Po przyjęciu danych robi to tylko wtedy, gdy cały formularz jest taki sam jak zapisany rekord. Dane
+  zmienione w trakcie zapisu zatrzymują przejście, jak dotąd.
+- „Anuluj zapis” zostawia otwarte okno z komunikatem „Zapis anulowany — nic nie zmieniono.”. Można zapisać jeszcze raz,
+  odrzucić zmiany albo wrócić do wizyty.
 
 **Teksty okna.** Dzień stoi na końcu opisu pomiaru: „poprawiony gdzie indziej: wiek 12 lat 6 mies., wzrost 155 cm, masa
 43 kg, dzień pomiaru 20.12.2025 (wzrastanie, tryb zaawansowany) — w formularzu: wiek 12 lat 6 mies., wzrost 155 cm, masa
@@ -19304,8 +19318,11 @@ dnia i wymiarów, które lekarz wybrał w oknie, a nie z tych, które formularz 
 
 Strażnicy: `tests/unit/brama-wiek-dzien.test.mjs` (prawdziwy sejf, PRO i Free, treść okna, warstwa sejfu),
 `tests/unit/para-pomiaru-sejf.test.mjs` (dwa urządzenia, kopia w „Spożyciu”),
-`tests/unit/home-encounter-resume.test.mjs` (wyniki czekające na zapis wizyty)
-i `tests/e2e/brama-p14-wiek-dzien.spec.mjs` (dwa okna, DocPro, „Jednostki lab.”). Warstwa sejfu: `docs/ZRODLA_ARTEFAKTOW.md`.
+`tests/unit/home-encounter-resume.test.mjs` (wyniki czekające na zapis wizyty),
+`tests/unit/native-save-owned-carry.test.mjs` (zapis bez widocznego formularza),
+`tests/unit/unsaved-live-action-guard.test.mjs` i `tests/unit/save-status-current-decision.test.mjs` (okno niezapisanych
+zmian) i `tests/e2e/brama-p14-wiek-dzien.spec.mjs` (dwa okna, DocPro, „Jednostki lab.”, Karta w powłoce, zmiana
+pacjenta). Warstwa sejfu: `docs/ZRODLA_ARTEFAKTOW.md`.
 
 ## Masa ciała dostaje silnik; zdanie o rozjeździe masa↔BMI (P-MASA etapy 1–2, SW 1.0.993, 2026-09-18)
 

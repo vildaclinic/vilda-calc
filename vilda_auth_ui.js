@@ -6973,15 +6973,22 @@ function Gh4(t,drugi){var a=t&&typeof t=="object"?t:{},n=[],r=Le(conflictMonths(
 // nim pokazujemy obie wartosci, zeby lekarz wiedzial, co komu ustepuje. Tak samo, gdy pomiar
 // pokazuje w formularzu tylko punkt GH z innym wiekiem kostnym (wPunkcie).
 function Gh1(t){return(t&&(t.rodzaj==="zmieniony"||GhBa(t.wPunkcie)!==null)?"poprawiony":"dopisany")+" gdzie indziej: "+conflictDetails(t)}
-/* P-BRAMA-WIEK-DZIEN: zapis wizyty rusza tez z okna nad formularzem (notatka, wynik, leczenie). Pytanie dolaczone do strony
-   lezaloby pod takim oknem, wiec staje nad nim jako okno modalne (Gh_nad). Klawisze zostaja wtedy w pytaniu, bo edytor
-   notatki sam lapie Tab i Escape; Escape znaczy tu „Anuluj zapis”. */
+/* P-BRAMA-WIEK-DZIEN: zapis wizyty rusza tez z okna nad formularzem (notatka, wynik, leczenie, zmiana pacjenta, zamykanie
+   karty). Pytanie dolaczone do strony lezaloby pod takim oknem, wiec staje nad nim jako okno modalne (Gh_nad). Klawisze
+   zostaja wtedy w pytaniu, bo edytor notatki sam lapie Tab i Escape; Escape znaczy tu „Anuluj zapis”. Zdarzenie
+   vilda:save-question mowi oknu, ktore ruszylo zapis, ze zapis czeka na lekarza (Gh_czeka). */
 function Gh2(t){return new Promise(function(a){var n=i.document&&i.document.body;if(!n){a("scal");return}var r=t&&Array.isArray(t.foreign)?t.foreign:[],o=t&&t.headSavedAtISO?Gr4(t.headSavedAtISO):"",l=null,Gs_x=null;
 function Gh_klawisz(g){l&&l.contains(g.target)&&g.stopPropagation()}
+function Gh_czeka(g){try{i.document.dispatchEvent(new i.CustomEvent("vilda:save-question",{detail:{open:g}}))}catch{}}
+function Gh_zasloniete(){
+  if(i.document.querySelector("dialog[open],.vilda-patient-note-editor-overlay,.vug-backdrop"))return true;
+  var g=typeof i.document.elementFromPoint==="function"?i.document.elementFromPoint(i.innerWidth/2,i.innerHeight/2):null;
+  return !!g&&!l.contains(g);
+}
 function Gh_nad(){
   var g=null;
   try{
-    if(!i.document.querySelector("dialog[open],.vilda-patient-note-editor-overlay"))return null;
+    if(!Gh_zasloniete())return null;
     g=e("dialog",{class:"vilda-auth-conflict-dialog"});
     if(typeof g.showModal!=="function")return null;
     n.appendChild(g);g.showModal();
@@ -6990,7 +6997,7 @@ function Gh_nad(){
     return g;
   }catch{try{g&&g.remove()}catch{}return null}
 }
-function d(g){Gs_x&&(Gs_x(),Gs_x=null);try{i.removeEventListener("keydown",Gh_klawisz,!0)}catch{}if(l){try{l.parentNode&&l.parentNode.removeChild(l)}catch{}l=null}try{n.classList.remove("vilda-modal-alert-open")}catch{}a(g)}var c=e("ul",{class:"vilda-auth-conflict-list"},conflictLines(r).map(function(g){return e("li",{text:g})})),w=e("button",{class:"vilda-auth-btn vilda-auth-btn-primary",type:"button",text:"Przyjmij dane z bazy",onclick:function(){d("scal")}}),S=e("button",{class:"vilda-auth-btn vilda-auth-btn-ghost",type:"button",text:"Zapisz to, co w formularzu",onclick:function(){d("nadpisz")}}),z=e("button",{class:"vilda-auth-btn vilda-auth-btn-ghost",type:"button",text:"Anuluj zapis",onclick:function(){d("anuluj")}}),F=e("div",{class:"vilda-auth-sheet vilda-auth-sheet-conflict",role:"alertdialog","aria-modal":"true","aria-label":"Kto\u015B inny zmieni\u0142 ten rekord po wczytaniu danych"},[e("h3",{class:"vilda-auth-sheet-title",text:"Kto\u015B inny zmieni\u0142 ten rekord po wczytaniu danych"}),e("p",{class:"vilda-auth-sheet-body",text:"Od chwili wczytania danych do formularza w rekordzie tego pacjenta "+(r.length===1?"pojawi\u0142a si\u0119 zmiana zapisana":"pojawi\u0142y si\u0119 zmiany zapisane")+" gdzie indziej \u2014 w innym oknie, na innym urz\u0105dzeniu albo przez synchronizacj\u0119"+(o?" (ostatni zapis: "+o+")":"")+". Zapis w obecnej postaci by "+(r.length===1?"j\u0105":"je")+" cofn\u0105\u0142."}),c,e("div",{class:"vilda-auth-password-warning"},[e("strong",{text:"Co robi\u0105 przyciski:"}),e("span",{text:" \u201EPrzyjmij dane z bazy\u201D \u2014 zapisuje formularz razem z tymi zmianami: dopisane pomiary dochodz\u0105, poprawione zast\u0119puj\u0105 wersj\u0119 z formularza. \u201EZapisz to, co w formularzu\u201D \u2014 zapisuje wy\u0142\u0105cznie zawarto\u015B\u0107 formularza; te zmiany znikn\u0105 z bie\u017C\u0105cej wersji rekordu (zostan\u0105 w historii wersji). \u201EAnuluj zapis\u201D \u2014 nie zmienia niczego."})]),e("div",{class:"vilda-auth-sheet-actions"},[w,S,z])]);l=e("div",{class:"vilda-auth-overlay vilda-auth-overlay-sheet"},[F]);var Gh_o=Gh_nad();Gh_o?(Gh_o.appendChild(l),l=Gh_o):n.appendChild(l);try{n.classList.add("vilda-modal-alert-open")}catch{}Gs_x=Gs_przyBlokadzie(function(){d("anuluj")});try{w.focus()}catch{}})}
+function d(g){Gs_x&&(Gs_x(),Gs_x=null);try{i.removeEventListener("keydown",Gh_klawisz,!0)}catch{}if(l){try{l.parentNode&&l.parentNode.removeChild(l)}catch{}l=null;Gh_czeka(!1)}try{n.classList.remove("vilda-modal-alert-open")}catch{}a(g)}var c=e("ul",{class:"vilda-auth-conflict-list"},conflictLines(r).map(function(g){return e("li",{text:g})})),w=e("button",{class:"vilda-auth-btn vilda-auth-btn-primary",type:"button",text:"Przyjmij dane z bazy",onclick:function(){d("scal")}}),S=e("button",{class:"vilda-auth-btn vilda-auth-btn-ghost",type:"button",text:"Zapisz to, co w formularzu",onclick:function(){d("nadpisz")}}),z=e("button",{class:"vilda-auth-btn vilda-auth-btn-ghost",type:"button",text:"Anuluj zapis",onclick:function(){d("anuluj")}}),F=e("div",{class:"vilda-auth-sheet vilda-auth-sheet-conflict",role:"alertdialog","aria-modal":"true","aria-label":"Kto\u015B inny zmieni\u0142 ten rekord po wczytaniu danych"},[e("h3",{class:"vilda-auth-sheet-title",text:"Kto\u015B inny zmieni\u0142 ten rekord po wczytaniu danych"}),e("p",{class:"vilda-auth-sheet-body",text:"Od chwili wczytania danych do formularza w rekordzie tego pacjenta "+(r.length===1?"pojawi\u0142a si\u0119 zmiana zapisana":"pojawi\u0142y si\u0119 zmiany zapisane")+" gdzie indziej \u2014 w innym oknie, na innym urz\u0105dzeniu albo przez synchronizacj\u0119"+(o?" (ostatni zapis: "+o+")":"")+". Zapis w obecnej postaci by "+(r.length===1?"j\u0105":"je")+" cofn\u0105\u0142."}),c,e("div",{class:"vilda-auth-password-warning"},[e("strong",{text:"Co robi\u0105 przyciski:"}),e("span",{text:" \u201EPrzyjmij dane z bazy\u201D \u2014 zapisuje formularz razem z tymi zmianami: dopisane pomiary dochodz\u0105, poprawione zast\u0119puj\u0105 wersj\u0119 z formularza. \u201EZapisz to, co w formularzu\u201D \u2014 zapisuje wy\u0142\u0105cznie zawarto\u015B\u0107 formularza; te zmiany znikn\u0105 z bie\u017C\u0105cej wersji rekordu (zostan\u0105 w historii wersji). \u201EAnuluj zapis\u201D \u2014 nie zmienia niczego."})]),e("div",{class:"vilda-auth-sheet-actions"},[w,S,z])]);l=e("div",{class:"vilda-auth-overlay vilda-auth-overlay-sheet"},[F]);n.appendChild(l);var Gh_o=Gh_nad();Gh_o&&(Gh_o.appendChild(l),l=Gh_o);Gh_czeka(!0);try{n.classList.add("vilda-modal-alert-open")}catch{}Gs_x=Gs_przyBlokadzie(function(){d("anuluj")});try{w.focus()}catch{}})}
 /* P-TOZSAMOSC-PYTAJ (zlecenie wlasciciela 2026-09-14) — okno „Ktory to pacjent?".
  *
  * Sejf dopasowuje pacjenta po znormalizowanym nazwisku. Dwa ukladu zostawiaja go bez

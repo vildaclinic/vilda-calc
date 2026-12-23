@@ -407,6 +407,10 @@ function VildaGuardRunDecision(options, decision) {
       doc.removeEventListener("vilda:dob-restored", request.restoreListener);
       request.restoreListener = null;
     }
+    if (request.questionListener) {
+      doc.removeEventListener("vilda:save-question", request.questionListener);
+      request.questionListener = null;
+    }
   }
   function close() {
     if (closed) return;
@@ -439,24 +443,38 @@ function VildaGuardRunDecision(options, decision) {
     decision.scope = fresh.scope;
     return true;
   }
-  function failedWrite(message) {
-    failedCloseSave = closing;
+  function failedWrite(message, cancelled) {
+    failedCloseSave = closing || cancelled === true;
     saving(false); showError(message);
+    // The question took the focus and is gone; without it Tab would leave this dialog.
+    if (cancelled) try { save.focus(); } catch (_) {}
   }
   function startOwnSave() {
     var api = f.VildaDataImportExport;
     if (!api || typeof api.saveUserDataWithReceipt !== "function") {
       saving(false); showError("Nie udało się uruchomić zapisu. Odśwież aplikację i spróbuj ponownie."); return;
     }
-    var request = { timer: null, receipt: null, restoreListener: null }; pending = request;
+    var request = { timer: null, receipt: null, restoreListener: null, questionListener: null }; pending = request;
     function active() { return !closed && pending === request; }
-    request.timer = f.setTimeout(function () {
-      if (!settled()) return;
-      if (request.receipt) { finish(cancel); VildaGuardUnavailable(false); return; }
-      if (!VildaGuardDecisionOwner(decision)) { stale(); return; }
-      saving(false);
-      showError("Nie udało się potwierdzić zapisu w wyznaczonym czasie. Sprawdź dane i spróbuj ponownie.");
-    }, H);
+    function startLimit() {
+      request.timer = f.setTimeout(function () {
+        if (!settled()) return;
+        if (request.receipt) { finish(cancel); VildaGuardUnavailable(false); return; }
+        if (!VildaGuardDecisionOwner(decision)) { stale(); return; }
+        saving(false);
+        showError("Nie udało się potwierdzić zapisu w wyznaczonym czasie. Sprawdź dane i spróbuj ponownie.");
+      }, H);
+    }
+    // P-BRAMA-WIEK-DZIEN: the save can stop to ask the doctor about measurements changed
+    // elsewhere. The limit measures the save alone: it pauses for the question and starts
+    // again with the answer.
+    request.questionListener = function (event) {
+      if (!active()) return;
+      f.clearTimeout(request.timer);
+      if (event.detail && event.detail.open === false) startLimit();
+    };
+    doc.addEventListener("vilda:save-question", request.questionListener);
+    startLimit();
     function settled() {
       if (!active()) return false;
       releaseRequest(request); pending = null; return true;
@@ -501,7 +519,9 @@ function VildaGuardRunDecision(options, decision) {
       if (!receipt || receipt.saved !== true || typeof receipt.patientId !== "string" || !receipt.patientId) {
         if (!settled()) return;
         if (!VildaGuardDecisionOwner(decision)) { stale(); return; }
-        failedWrite("Nie potwierdzono zapisu danych. Sprawdź formularz i spróbuj ponownie."); return;
+        var cancelled = !!receipt && receipt.reason === "cancelled";
+        failedWrite(cancelled ? "Zapis anulowany — nic nie zmieniono."
+          : "Nie potwierdzono zapisu danych. Sprawdź formularz i spróbuj ponownie.", cancelled); return;
       }
       request.receipt = receipt;
       continueAfterSave();
