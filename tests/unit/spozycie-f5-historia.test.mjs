@@ -18,7 +18,7 @@ const point = (ageMonths, height, weight, extra) => ({ ageMonths, ageYears: ageM
 const HISTORY = [point(96, 125, 25), point(126, 139.5, 33.4, { uid: 'fikcyjny-pomiar' })];
 const CURRENT = point(147, 150, 41);
 
-function collect(rows, { history = null, form = {}, pro = true, page = {} } = {}) {
+function collectIntake(rows, { history = null, kcal = null, outdated = false, form = {}, pro = true, page = {} } = {}) {
   const values = { name: 'Fikcyjny Zenon', sex: 'M', age: '12', ageMonths: '3', height: '150', weight: '41', intakePal: '1.4', ...form };
   const element = id => ({ id, value: values[id] ?? '', style: {}, dataset: {}, tagName: 'INPUT', addEventListener() {},
     setAttribute() {}, removeAttribute() {}, getAttribute: () => null, classList: { add() {}, remove() {}, contains: () => false } });
@@ -35,16 +35,22 @@ function collect(rows, { history = null, form = {}, pro = true, page = {} } = {}
     // Ten sam wynik daje app.js: tożsamość tylko w PRO i nigdy w wierszu bieżącego pomiaru.
     vildaIntakeObservationMetadata: item => pro && item.dataset.locked !== 'true' && item.dataset.measurementUid
       ? { uid: item.dataset.measurementUid } : {},
-    intakeHistory: history, intakeEstimatedKcalPerDay: null,
+    intakeHistory: history, intakeEstimatedKcalPerDay: kcal,
+    // Tak app.js oznacza wynik sprzed zmiany wiersza (debouncedIntakeCalc).
+    ...(outdated ? { vildaOutdatedIntakeHistories: new WeakSet([history]) } : {}),
   };
   for (const file of ['vilda_estimated_intake.js', 'vilda_estimated_intake_runtime.js', 'vilda_data_import_export.js']) loadBrowserScript(file, win);
   Object.assign(win, page);
   const intake = win.collectUserData().intake;
   // Odczyt porównawczy (stan zapisu, zgodność sesji) widzi to samo co zapis.
   expect(win.VildaDataImportExport.captureCurrentUserDataReadOnly({}).intake).toEqual(intake);
-  expect(intake.estKcalPerDay).toBeNull();
-  return JSON.parse(JSON.stringify(intake.history));
+  return JSON.parse(JSON.stringify({ history: intake.history, kcal: intake.estKcalPerDay }));
 }
+const collect = (rows, options) => {
+  const { history, kcal } = collectIntake(rows, options);
+  expect(kcal).toBeNull();
+  return history;
+};
 
 describe('P-SPOZYCIE-F5: historia spożycia zebrana przed końcem obliczenia', () => {
   it('ma wszystkie wiersze tabeli z ich tożsamością i bieżący pomiar z formularza, nie z nieaktualnego wiersza', () => {
@@ -82,5 +88,41 @@ describe('P-SPOZYCIE-F5: historia spożycia zebrana przed końcem obliczenia', (
     expect(collect([OLDER], { page: { VildaEstimatedIntake: undefined } })).toBeNull();
     expect(collect([OLDER], { page: { VildaEstimatedIntakeRuntime: undefined } })).toBeNull();
     expect(collect([OLDER], { page: { VildaEstimatedIntake: { readIntakeRows() { throw new Error('test'); } } } })).toBeNull();
+  });
+});
+
+describe('P-SPOZYCIE-F5-WIERSZ: wynik sprzed usunięcia lub poprawienia wiersza', () => {
+  const before = { history: [...HISTORY, CURRENT], kcal: 2100, outdated: true };
+
+  it('ustępuje wierszom tabeli, a kcal/d policzone z innych wierszy znika', () => {
+    expect(collectIntake([STALE_CURRENT, OLDER], before)).toEqual({ history: [HISTORY[0], CURRENT], kcal: null });
+    const corrected = row([10, 6, 139.5, 34], { uid: 'fikcyjny-pomiar' });
+    expect(collectIntake([STALE_CURRENT, corrected, OLDER], before))
+      .toEqual({ history: [HISTORY[0], point(126, 139.5, 34, { uid: 'fikcyjny-pomiar' }), CURRENT], kcal: null });
+    expect(collectIntake([], { ...before, form: { height: '', weight: '' } })).toEqual({ history: null, kcal: null });
+  });
+
+  it('pozostaje w całości, gdy tabela ma te same wiersze (np. ponowne „change” bez zmiany)', () => {
+    expect(collectIntake([STALE_CURRENT, LATER, OLDER], before)).toEqual({ history: before.history, kcal: 2100 });
+    expect(collectIntake([], { history: [], outdated: true, form: { height: '', weight: '' } })).toEqual({ history: [], kcal: null });
+  });
+
+  it('po usunięciu wszystkich wcześniejszych pomiarów zostaje bieżący, tak samo jak przy zwiniętej karcie bez wyniku', () => {
+    expect(collectIntake([STALE_CURRENT], before)).toEqual({ history: [CURRENT], kcal: null });
+    // Kalkulator nie liczył: wizyta zachowuje własny pomiar (P-SPOZYCIE-F5, uzupełnienie z 2026-12-23).
+    expect(collectIntake([])).toEqual({ history: [CURRENT], kcal: null });
+  });
+
+  it('nie ginie, gdy tabeli nie da się odczytać', () => {
+    for (const page of [{ VildaEstimatedIntake: undefined }, { VildaEstimatedIntakeRuntime: undefined },
+      { VildaEstimatedIntake: { readIntakeRows() { throw new Error('test'); } } }]) {
+      expect(collectIntake([OLDER], { ...before, page })).toEqual({ history: before.history, kcal: 2100 });
+    }
+  });
+
+  it('nowa tablica (wynik, wczytany zapis, „Wyczyść”) ma pierwszeństwo także po oznaczeniu poprzedniej', () => {
+    const page = { vildaOutdatedIntakeHistories: new WeakSet([[...HISTORY]]) };
+    expect(collectIntake([STALE_CURRENT, OLDER], { history: before.history, kcal: 2100, page })).toEqual({ history: before.history, kcal: 2100 });
+    expect(collectIntake([STALE_CURRENT, OLDER], { history: [], page })).toEqual({ history: [], kcal: null });
   });
 });
