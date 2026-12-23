@@ -2045,7 +2045,7 @@ body.liquid-ios26:is(.high-contrast-level-1, .high-contrast-level-2, .high-contr
 
 .vilda-quick-measure-copy {
   margin: 0;
-  color: #0f2b33;
+  color: var(--text-strong);
   font-size: .82rem;
   line-height: 1.4
 }
