@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-BLOKADA-IMPORT (zlecenie właściciela 2026-10-07, przegląd „co dalej po #518”, punkt 4, część 2) — import karty
 // z pliku pod blokadą pacjenta, na prawdziwych Web Locks w dwóch kartach przeglądarki.
@@ -27,6 +28,7 @@ async function regulamin(page) {
 async function gotowa(page) {
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await page.waitForFunction(() => Boolean(window.VildaAuthUI)
     && typeof window.VildaVault.setSaveConflictResolver === 'function');
   await page.waitForTimeout(1200); // kaskady odtwarzania po starcie strony

@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-PRZYPOMNIENIA-RECZNIE (decyzja właściciela 2026-10-28): okno otwierane
 // wyłącznie świadomie. Zastępuje wcześniejszą regułę „odłóż, nie porzuć”.
@@ -36,6 +37,7 @@ async function kontoZNotatkaNaDzis(page) {
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
   await page.waitForFunction(() => window.VildaVault.isUnlocked());
+  await czekajNaPlanKonta(page);
 
   // Bez notatki z terminem NA DZIŚ arkusz nie ma czego pokazać — oba testy byłyby puste.
   const patientId = await page.evaluate(async () => {

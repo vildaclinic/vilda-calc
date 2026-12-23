@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { naDrugimProfilu } from '../support/synchronizacja-profili.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-SYNC-WLASCICIEL. Wspólny punkt wyjścia to stan IndexedDB. Potem dwa
 // fikcyjne profile wykonują własne zapisy. Po eksporcie nie podmieniamy
@@ -23,6 +24,7 @@ async function otworzSejf(page, userId) {
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady()
     && !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   expect(await page.evaluate(() => typeof navigator.locks?.request)).toBe('function');
 }
 

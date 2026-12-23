@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { expect, test } from '../support/test-czas.mjs';
 import { quickSelect, closePatientEditor, expectAutomaticReference } from '../support/lab-puberty-quick.mjs';
 import { kliknij } from '../support/uklad-czekanie.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // Fictional patients only. Dates are entered in the actual main form; neither
 // source ranges nor derived neonatal ages are injected into the application.
@@ -40,6 +41,7 @@ async function mainPatient(page, { sex = 'M', days = 90, months = 3, ga = 40 } =
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaDobAge && window.VildaLabNeonatalContext
     && typeof window.applyLoadedData === 'function' && !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await page.waitForFunction(() => {
     const state = window.vildaGetPersistAutosaveCoalescingSnapshot?.();
     return !state || !state.hasPendingSaveTimer && !state.hasPendingForceSaveTimer && !state.hasPendingElementRefreshTimer;

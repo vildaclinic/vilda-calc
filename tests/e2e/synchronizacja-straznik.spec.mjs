@@ -1,5 +1,6 @@
 import { fictionalSnapshotHead, fictionalSnapshotResponse, fictionalSnapshotCommit } from '../support/fictional-snapshot.mjs';
 import { expect, test } from '@playwright/test';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-SYNC-STRAZNIK (decyzja właściciela 2026-10-05) — wysyłka nie nadpisuje chmury bez scalenia, na prawdziwej
 // przeglądarce: prawdziwy sejf, prawdziwe Web Locks w dwóch kartach, prawdziwe vilda_sync.js; serwer
@@ -149,6 +150,7 @@ async function dopiszNaInnymUrzadzeniu(browser, baseURL, page, srv, patientId) {
     await other.evaluate(() => window.VildaSync.syncPull());
     const przyjete = await other.evaluate(async () => (await window.VildaVault.listPatients()).map(p => p.patientId));
     expect(przyjete).toEqual([patientId]);
+    await czekajNaPlanKonta(other);
     const id = await other.evaluate(async () => {
       const wpis = await window.VildaVault.savePatient({
         name:'Testowa Ewa', user:{lastName:'Testowa',firstName:'Ewa',sex:'F',age:5,height:110,weight:19},

@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-OTYLOSC-SIATKI (temat C projektu „Leczenie otyłości — wpisy poza wizytą”; decyzje właściciela 2026-11-19:
 // analiza trajektorii także z masą od pacjenta — wariant B; wpis z gabinetu jak wizyta; romb w „Porównaj 2 pomiary”;
@@ -37,6 +38,7 @@ async function otworz(page) {
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await page.waitForFunction(() => Boolean(window.VildaAuthUI) && Boolean(window.VildaDziennikOtylosci) && Boolean(window.VildaTrajectoryAnalysis));
 }
 

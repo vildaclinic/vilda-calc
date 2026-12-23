@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { initializeStorage } from './insl3-age-source.mjs';
-import { czekajNaOdtworzenieSesji } from './sesja-czekanie.mjs';
+import { czekajNaOdtworzenieSesji, czekajNaPlanKonta } from './sesja-czekanie.mjs';
 import { loadPatient } from './centile-live-fixture.mjs';
 
 export { initializeStorage };
@@ -102,6 +102,7 @@ export async function mainPatient(page, { days = 300, ga = 40, gnrhaStatus = '',
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady() && window.VildaDobAge
     && window.VildaLabNeonatalContext && window.applyLoadedData
     && !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await czekajNaOdtworzenieSesji(page);
   await page.waitForFunction(() => {
     const state = window.vildaGetPersistAutosaveCoalescingSnapshot?.();
