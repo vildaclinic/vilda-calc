@@ -558,6 +558,200 @@
     };
   }
 
+  // ── Wiek kostny: które badanie się liczy (P-WIEK-KOSTNY-ODCZYT) ──
+  //
+  // Jedna reguła dla formularza, sejfu, Karty, Historii, prognoz i wydruków. Czysty odczyt: niczego nie zapisuje.
+  //   1. Jeden pomiar, jeden wiek kostny. Pole wizyty należy do pomiaru tej wizyty, tak samo jak jej punkt leczenia GH.
+  //   2. Liczy się najnowsze badanie o znanym czasie, nigdy późniejsze niż oceniany pomiar. Każde zachowuje swój wiek
+  //      oznaczenia; granicę 12 miesięcy dla normy tempa sprawdza wyłącznie ocen().
+  //   3. Dwie różne wartości jednego pomiaru: liczy się wiersz historii albo pole wizyty, a różnica trafia do `konflikty`.
+  //   4. Wartość bez czasu oznaczenia nie należy do żadnego pomiaru i nie zasłania badań o znanym czasie.
+  // Gdy nie da się ustalić, które badanie jest najnowsze, wynik to `niepewne` bez wartości, a nie starsze badanie.
+
+  function lataKostne(v) {
+    var n = v == null || String(v).trim() === '' ? NaN : Number(String(v).replace(',', '.'));
+    return n > 0 && n <= 20 ? n : null;
+  }
+
+  function miesiacBadania(v) {
+    return typeof v === 'number' && isFinite(v) && v >= 0 ? Math.round(v) : null;
+  }
+
+  function miesiacPunktu(p) {
+    if (p.ageYears == null && p.ageMonths == null) return null;
+    return miesiacBadania(Number(p.ageYears || 0) * 12 + Number(p.ageMonths || 0));
+  }
+
+  function rozne(wartosci) {
+    return wartosci.filter(function (v, i) { return v != null && wartosci.indexOf(v) === i; });
+  }
+
+  function jedyna(wartosci) {
+    var znane = rozne(wartosci);
+    return znane.length === 1 ? znane[0] : null;
+  }
+
+  function aktywny(p) {
+    return !!p && typeof p === 'object' && !p.deletedAtISO && !p.invalidatedAtISO && !p.voidedAtISO;
+  }
+
+  /* we.wizyta    — oceniany pomiar { ageMonths, height, weight, dateISO, uid };
+   * we.kontekst  — boneAgeContext w wersji 1 albo null; we.skalar — dawna wartość bez kontekstu;
+   * we.pomiary   — pomiary historii, jeden wpis na pomiar (tempoMeasurements albo measurementsForReading);
+   * we.punkty    — zapisane punkty leczenia GH; we.pary — [{ punkt, pomiar }], punkty, które są danym pomiarem;
+   * we.bezWymiarow — wpisy z samym wiekiem kostnym, bez wzrostu i masy. */
+  function badaniaKostne(we) {
+    we = we || {};
+    var wizyta = we.wizyta || {}, at = miesiacBadania(wizyta.ageMonths), kontekst = we.kontekst || null;
+    var punkty = (we.punkty || []).filter(aktywny), pary = we.pary || [];
+    var pomiary = (we.pomiary || []).concat(we.bezWymiarow || []).filter(aktywny);
+    var biezace = kontekst && kontekst.current || null, ostatnie = kontekst && kontekst.last || null;
+    var konflikty = [];
+
+    function blisko(a, b) { return a > 0 && b > 0 && Math.abs(a - b) <= 0.11; }
+    function rowny(p, miesiac) {
+      return at != null && miesiac === at && blisko(p.height, wizyta.height) &&
+        (!(p.weight > 0) || !(wizyta.weight > 0) || blisko(p.weight, wizyta.weight)) &&
+        (!p.dateISO || p.dateISO === wizyta.dateISO);
+    }
+    function datowane(o) {
+      return !!o && o.source !== 'legacy' && miesiacBadania(o.atAgeMonths) != null && lataKostne(o.years) != null;
+    }
+    function nieZaPozno(p, miesiac) {
+      return at == null || miesiac <= at && !(porownaj({ ageMonths: miesiac, dateISO: p.dateISO },
+        { ageMonths: at, dateISO: wizyta.dateISO }) > 0);
+    }
+
+    // Wartości bez czasu oznaczenia i miesiąc wizyty, przy której je zapisano.
+    var bezCzasu = [biezace, ostatnie].filter(function (o) { return o && o.source === 'legacy' && lataKostne(o.years) != null; })
+      .map(function (o) { return { lata: lataKostne(o.years), miesiac: miesiacBadania(o.atAgeMonths) }; });
+    if (!kontekst && lataKostne(we.skalar) != null) bezCzasu.push({ lata: lataKostne(we.skalar), miesiac: at });
+
+    // Punkty leczenia tej wizyty. Dawny punkt bez identyfikatora tylko wtedy, gdy jest jedyny taki
+    // i nie ma równego mu wiersza historii.
+    var wizytyGh = wizyta.uid ? punkty.filter(function (p) { return p.measurementUid === wizyta.uid; }) : [];
+    if (!wizytyGh.length) {
+      var dawne = punkty.filter(function (p) { return !p.measurementUid && rowny(p, miesiacPunktu(p)); });
+      var wiersz = pomiary.some(function (r) { return r.ghId == null && rowny(r, miesiacBadania(r.ageMonths)); });
+      if (dawne.length === 1 && !wiersz) wizytyGh = dawne;
+    }
+
+    // Każdy wcześniejszy pomiar z jego własną wartością i wartościami jego punktów leczenia.
+    var historia = pomiary.map(function (r) {
+      var wlasne = pary.filter(function (para) { return para.pomiar === r; }).map(function (para) { return para.punkt; });
+      var zapisany = r.ghId == null ? null : punkty.filter(function (p) { return String(p.id) === String(r.ghId); })[0];
+      var lata = lataKostne(r.boneAgeYears);
+      if (lata == null && zapisany) lata = lataKostne(zapisany.boneAge);
+      return {
+        r: r, miesiac: miesiacBadania(r.ageMonths), wpis: lata, lata: lata, punkty: wlasne,
+        wPunktach: rozne(wlasne.map(function (p) { return lataKostne(p.boneAge); }))
+      };
+    }).filter(function (x) {
+      return x.miesiac != null && nieZaPozno(x.r, x.miesiac) && !(wizyta.uid && x.r.uid === wizyta.uid) &&
+        !(x.r.ghId != null && wizytyGh.some(function (p) { return String(p.id) === String(x.r.ghId); }));
+    }).sort(function (a, b) { return a.miesiac - b.miesiac; });
+
+    // Starsze wersje przepisywały wartość bez czasu do kolejnych wierszy. Nieprzerwany ciąg tej samej liczby kończący się
+    // w miesiącu, przy którym ją zapisano, nie jest ciągiem badań. Zapis zostaje bez zmian, zmienia się tylko jego odczyt.
+    bezCzasu.forEach(function (dawna) {
+      var doMiesiaca = dawna.miesiac == null ? at : dawna.miesiac;
+      var wczesniejsze = historia.filter(function (x) { return x.wpis != null && (doMiesiaca == null || x.miesiac <= doMiesiaca); });
+      while (wczesniejsze.length && wczesniejsze[wczesniejsze.length - 1].wpis === dawna.lata) {
+        var x = wczesniejsze.pop();
+        x.przepisana = true;
+        x.lata = jedyna(x.wPunktach.filter(function (v) { return v !== dawna.lata; }));
+      }
+    });
+
+    // 1. Pomiar ocenianej wizyty.
+    var pole = datowane(biezace) && miesiacBadania(biezace.atAgeMonths) === at ? lataKostne(biezace.years) : null;
+    var zPunktow = rozne(wizytyGh.map(function (p) { return lataKostne(p.boneAge); })).filter(function (v) {
+      return !bezCzasu.some(function (dawna) { return dawna.lata === v && (dawna.miesiac == null || dawna.miesiac === at); });
+    });
+    var liczona = pole != null ? pole : jedyna(zPunktow);
+    if (zPunktow.some(function (v) { return v !== liczona; })) konflikty.push({
+      gdzie: 'wizyta', uid: wizyta.uid || null, atAgeMonths: at, liczona: liczona, wPunktach: zPunktow,
+      punkty: wizytyGh.map(function (p) { return p.id; })
+    });
+    var tejWizyty = liczona == null ? null : {
+      lata: liczona, atAgeMonths: at, dateISO: wizyta.dateISO || null, uid: wizyta.uid || null, zrodlo: pole != null ? 'wizyta' : 'gh'
+    };
+
+    // 2. Wcześniejsze pomiary. „Ostatni znany” z kontekstu to kopia bez identyfikatora: ustępuje pomiarowi z tego miesiąca.
+    var badania = [], sporne = [];
+    historia.forEach(function (x) {
+      var wartosci = rozne([x.przepisana ? null : x.wpis].concat(x.wPunktach));
+      if (wartosci.length > 1 || x.przepisana && x.wPunktach.some(function (v) { return v !== x.wpis; })) konflikty.push({
+        gdzie: 'historia', pomiar: x.r, uid: x.r.uid || null, atAgeMonths: x.miesiac, liczona: x.lata, wiersz: x.wpis, wPunktach: x.wPunktach,
+        punkty: x.punkty.map(function (p) { return p.id; })
+      });
+      var opis = { lata: x.lata, atAgeMonths: x.miesiac, ageMonths: x.miesiac, dateISO: x.r.dateISO || null,
+        uid: x.r.uid || null, zrodlo: x.r.ghId != null ? 'gh' : 'historia' };
+      if (x.lata != null) badania.push(opis);
+      else if (!x.przepisana && x.wPunktach.length > 1) sporne.push(opis);
+    });
+    [biezace, ostatnie].forEach(function (o) {
+      if (!datowane(o) || o === biezace && pole != null) return;
+      var miesiac = miesiacBadania(o.atAgeMonths);
+      if (!nieZaPozno({}, miesiac) || badania.some(function (b) { return b.atAgeMonths === miesiac; })) return;
+      badania.push({ lata: lataKostne(o.years), atAgeMonths: miesiac, ageMonths: miesiac, dateISO: o.dateISO || null,
+        uid: null, zrodlo: 'wczesniejsza-wizyta' });
+    });
+    badania = uporzadkuj(badania);
+    var najnowsze = badania[badania.length - 1] || null;
+    var nierozstrzygniete = badania.slice(0, -1).some(function (b) {
+      return b.lata !== najnowsze.lata && !(porownaj(b, najnowsze) < 0);
+    }) || sporne.some(function (b) { return !najnowsze || !(porownaj(b, najnowsze) < 0); });
+
+    var niepewne = !tejWizyty && (zPunktow.length > 1 || nierozstrzygniete);
+    var badanie = tejWizyty || (niepewne ? null : najnowsze);
+    var dawna = bezCzasu.length ? bezCzasu[0].lata : null;
+    return {
+      wizyta: tejWizyty,
+      badanie: badanie,
+      poprzednie: nierozstrzygniete ? null : najnowsze,
+      niepewne: niepewne,
+      bezCzasu: dawna,
+      konflikty: konflikty,
+      norma: badanie ? { baMonths: Math.round(badanie.lata * 12), atAgeMonths: badanie.atAgeMonths }
+        : !niepewne && dawna != null ? { baMonths: Math.round(dawna * 12), atAgeMonths: null } : null
+    };
+  }
+
+  // Ten sam odczyt z zapisanej karty pacjenta. Pary punkt–wiersz ustala sejf, tak jak dla tempa.
+  // `oceniany`: inny pomiar tej karty niż bieżąca wizyta, np. najnowszy pomiar Historii przy wizycie wpisanej z datą
+  // wsteczną. Wszystkie pomiary, także pomiar wizyty, są wtedy zwykłymi pomiarami nie późniejszymi niż oceniany.
+  function badaniaZapisu(payload, oceniany) {
+    if (!payload || typeof payload !== 'object') return badaniaKostne({});
+    var user = payload.user || {}, dane = payload.advanced || {}, historia = w.VildaGrowthHistory;
+    var doSprawdzenia = payload.growthHistoryReviewRequired === true, pary = new Map();
+    var pacjent = payload.visit && payload.visit.patientId;
+    function jego(p) { return aktywny(p) && (!pacjent || !p.patientId || p.patientId === pacjent); }
+    var wiersze = !doSprawdzenia && dane.data && Array.isArray(dane.data.measurements) ? dane.data.measurements.filter(jego) : [];
+    var punkty = !doSprawdzenia && Array.isArray(payload.ghTherapyPoints) ? payload.ghTherapyPoints.filter(jego) : [];
+    var pomiary = historia && typeof historia.tempoMeasurements === 'function' ? historia.tempoMeasurements(payload, pary) : [];
+    function bezWymiarow(p) { return !(num(p.height) > 0) && !(num(p.weight) > 0); }
+    var lat = num(user.age), mies = num(user.ageMonths);
+    var kontekst = [dane.boneAgeContext, dane.data && dane.data.boneAgeContext].filter(function (k) { return k && k.version === 1; })[0] || null;
+    var skalar = lataKostne(dane.boneAgeYears);
+    if (skalar == null && dane.data && num(dane.data.boneAgeMonths) != null) skalar = lataKostne(num(dane.data.boneAgeMonths) / 12);
+    var uid = typeof user.measurementUid === 'string' && user.measurementUid.trim() ? user.measurementUid
+      : payload.visit && payload.visit.visitId ? 'm-visit-' + payload.visit.visitId : null;
+    var pomiarWizyty = oceniany ? badaniaZapisu(payload).wizyta : null;
+    return badaniaKostne({
+      wizyta: oceniany ? { ageMonths: wiek(oceniany), dateISO: oceniany.dateISO || null } : {
+        ageMonths: lat == null && mies == null ? null : Math.round((lat || 0) * 12 + (mies || 0)),
+        height: num(user.height), weight: num(user.weight), dateISO: user.measuredAtISO || null, uid: uid
+      },
+      kontekst: kontekst, skalar: skalar, pomiary: pomiary, punkty: punkty,
+      pary: Array.from(pary, function (para) { return { punkt: para[0], pomiar: para[1].row }; }),
+      bezWymiarow: wiersze.filter(function (r) { return r.ghId == null && bezWymiarow(r); }).concat(
+        punkty.filter(function (p) { return bezWymiarow(p) && !(uid && p.measurementUid === uid); }).map(function (p) {
+          return { ghId: p.id, ageMonths: miesiacPunktu(p), dateISO: p.dateISO || null, boneAgeYears: p.boneAge, uid: p.measurementUid || null };
+        }), pomiarWizyty ? [{ ageMonths: pomiarWizyty.atAgeMonths, dateISO: pomiarWizyty.dateISO, boneAgeYears: pomiarWizyty.lata, uid: uid }] : [])
+    });
+  }
+
   // Starszy zapis może zawierać tylko liczbę i odstęp. Gdy karta
   // przekazała nowszy model (także null przy braku pary), wszystkie
   // teksty muszą użyć właśnie jego. Nie modyfikuj danych wizyty.
@@ -588,6 +782,8 @@
     uporzadkuj: uporzadkuj,
     opisPary: opisPary,
     daneTempa: daneTempa,
+    badaniaKostne: badaniaKostne,
+    badaniaZapisu: badaniaZapisu,
     odcinki: odcinki,
     ocenaTekst: ocenaTekst,
     odstepTekst: odstepTekst,

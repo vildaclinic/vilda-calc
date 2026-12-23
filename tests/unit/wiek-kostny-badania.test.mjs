@@ -1,0 +1,166 @@
+import {describe, expect, it} from 'vitest';
+import {loadBrowserScript} from '../support/load-browser-script.mjs';
+
+// P-WIEK-KOSTNY-ODCZYT: jedna reguła, które badanie wieku kostnego się liczy. Prawdziwy sejf (pary punkt–wiersz)
+// i prawdziwy silnik tempa. Dane wyłącznie fikcyjne.
+const win = loadBrowserScript('vilda_vault.js', {VildaGrowthMode:{pro:() => true, free:() => false, pending:() => false}});
+loadBrowserScript('vilda_tempo_wzrastania.js', win);
+const {badaniaZapisu, badaniaKostne, ocen} = win.VildaTempoWzrastania;
+
+const VID = '11111111-2222-4333-8444-555555555555', UID = 'm-visit-' + VID;
+const ctx = (current, last = null) => ({version:1, current, last});
+const st = (years, atAgeMonths, source = 'measured') => ({years, atAgeMonths, dateISO:null, source});
+const legacy = (years, atAgeMonths) => st(years, atAgeMonths, 'legacy');
+const row = (ageMonths, ba, e = {}) => ({uid:'m-' + ageMonths, ageMonths, height:100 + ageMonths / 4, weight:26.5,
+  ...(ba == null ? {} : {boneAgeYears:ba}), ...e});
+const gh = (id, m, boneAge, e = {}) => ({id, type:'continue', ageYears:Math.floor(m / 12), ageMonths:m % 12,
+  height:100 + m / 4, weight:26.5, boneAge, ...e});
+const WIZYTY = {height:138, weight:29.5, measurementUid:UID};
+// Wizyta: dziewczynka 11 lat 6 mies. (138 mies.), 138 cm, 29,5 kg, 17.06.2026.
+const karta = ({rows = [], points = [], context = ctx(null), user = {}, skalar, payload = {}} = {}) => ({
+  visit:{version:1, visitId:VID, patientId:null, clinicalDateISO:'2026-06-17', createdAtISO:'2026-06-17T08:00:00.000Z', origin:'explicit'},
+  user:{sex:'F', age:11, ageMonths:6, height:138, weight:29.5, measuredAtISO:'2026-06-17', ...user},
+  advanced:{...(context ? {boneAgeContext:context} : {}), ...(skalar == null ? {} : {boneAgeYears:skalar}), data:{measurements:rows}},
+  ghTherapyPoints:points, ...payload,
+});
+const skrot = b => b && [b.lata, b.atAgeMonths, b.zrodlo];
+const badanie = opis => skrot(badaniaZapisu(karta(opis)).badanie);
+const norma = opis => badaniaZapisu(karta(opis)).norma;
+// Tempo 4,5 cm/rok: norma „≥5 cm/rok” przy wieku kostnym poniżej 10 lat daje „do oceny”, norma ogólna „≥4” nie.
+const wolne = opis => ocen(4.5, 138, 'F', {boneAge:norma(opis)}, true).slow;
+
+describe('Najnowsze badanie o znanym czasie', () => {
+  it.each([
+    ['tylko punkt GH', {points:[gh('a', 130, 10)]}, [10, 130, 'gh']],
+    ['punkt GH zapisany tekstem', {points:[gh('a', 130, '9,5')]}, [9.5, 130, 'gh']],
+    ['tylko wiersz historii', {rows:[row(130, 10)]}, [10, 130, 'historia']],
+    ['wiersz nowszy niż ostatni znany', {rows:[row(130, 9)], context:ctx(null, st(8.5, 120))}, [9, 130, 'historia']],
+    ['ostatni znany nowszy niż wiersz', {rows:[row(120, 8.5)], context:ctx(null, st(9, 130))}, [9, 130, 'wczesniejsza-wizyta']],
+    ['poprawiony wiersz zamiast kopii w kontekście', {rows:[row(126, 10.5)], context:ctx(null, st(9, 126))}, [10.5, 126, 'historia']],
+    ['pole tej wizyty', {rows:[row(130, 9)], context:ctx(st(9.5, 138), st(9, 130))}, [9.5, 138, 'wizyta']],
+    ['pole tej wizyty przed punktem GH', {points:[gh('n', 138, 9.5, WIZYTY)], context:ctx(st(11, 138))}, [11, 138, 'wizyta']],
+    ['punkt GH tej wizyty', {rows:[row(130, 9)], points:[gh('n', 138, 9.5, WIZYTY)]}, [9.5, 138, 'gh']],
+    ['dawny punkt GH równy pomiarowi wizyty', {points:[gh('o', 138, 9.5, {height:138, weight:29.5})]}, [9.5, 138, 'gh']],
+    ['punkt GH tej wizyty po korekcie wzrostu', {points:[gh('n', 138, 9.5, WIZYTY)], user:{height:138.4}}, [9.5, 138, 'gh']],
+    ['punkt GH tej wizyty z samym wiekiem kostnym', {points:[gh('n', 138, 9, {height:null, weight:null, measurementUid:UID})]}, [9, 138, 'gh']],
+    ['wiersz bez wzrostu i masy', {rows:[row(120, 8.5), {uid:'m-130', ageMonths:130, boneAgeYears:9}]}, [9, 130, 'historia']],
+    ['punkt GH bez wzrostu i masy', {rows:[row(120, 8.5)], points:[gh('a', 130, 9, {height:null, weight:null})]}, [9, 130, 'gh']],
+    ['dwa punkty jednego wiersza z tą samą wartością', {rows:[row(130)], points:['a', 'b'].map(id => gh(id, 130, 9, {measurementUid:'m-130'}))}, [9, 130, 'historia']],
+    ['dwa dni jednego miesiąca', {rows:[row(126, 9, {dateISO:'2025-06-05'}), row(126, 10, {uid:'m-x', height:131, dateISO:'2025-06-20'})]}, [10, 126, 'historia']],
+  ])('%s', (_, opis, wynik) => expect(badanie(opis)).toEqual(wynik));
+
+  it.each([
+    ['wiersz z późniejszego miesiąca', {rows:[row(120, 8.5), row(144, 11)]}, [8.5, 120, 'historia']],
+    ['wiersz z późniejszego dnia tego samego miesiąca', {rows:[row(130, 8.5), row(138, 11, {dateISO:'2026-06-20'})]}, [8.5, 130, 'historia']],
+    ['późniejsze „ostatnie znane”', {rows:[row(130, 8.5)], context:ctx(null, st(11, 144))}, [8.5, 130, 'historia']],
+    ['wartość spoza zakresu', {rows:[row(120, 8.5)], points:[gh('a', 130, 114)]}, [8.5, 120, 'historia']],
+    ['unieważniony punkt GH', {rows:[row(120, 8.5)], points:[gh('a', 130, 9, {invalidatedAtISO:'2026-06-01'})]}, [8.5, 120, 'historia']],
+    ['usunięty wiersz', {rows:[row(120, 8.5), row(130, 9, {deletedAtISO:'2026-06-01'})]}, [8.5, 120, 'historia']],
+    ['wiersz innego pacjenta', {rows:[row(120, 8.5), row(130, 9, {patientId:'p-obcy'})], payload:{visit:{version:1, visitId:VID, patientId:'p-fikc'}}}, [8.5, 120, 'historia']],
+  ])('pomija: %s', (_, opis, wynik) => expect(badanie(opis)).toEqual(wynik));
+
+  it('kolejność wierszy i punktów nie ma znaczenia', () => {
+    const rows = [row(120, 8.5), row(126), row(130, 9)], points = [gh('a', 126, 8.7), gh('b', 132, 9.2), gh('n', 138, 9.5, WIZYTY)];
+    const wynik = badaniaZapisu(karta({rows, points}));
+    expect(badaniaZapisu(karta({rows:[...rows].reverse(), points:[...points].reverse()}))).toEqual(wynik);
+    expect([skrot(wynik.badanie), skrot(wynik.poprzednie)]).toEqual([[9.5, 138, 'gh'], [9.2, 132, 'gh']]);
+  });
+
+  it('nowsze badanie zmienia ocenę tempa, a badanie starsze niż 12 miesięcy nie wchodzi do normy', () => {
+    expect(wolne({context:ctx(null, st(8.5, 120))})).toBe(false);
+    expect(wolne({rows:[row(130, 9)], context:ctx(null, st(8.5, 120))})).toBe(true);
+    expect([126, 125].map(m => wolne({rows:[row(m, 9)]}))).toEqual([true, false]);
+    expect(norma({rows:[row(125, 9)]})).toEqual({baMonths:108, atAgeMonths:125});
+  });
+});
+
+describe('Dwie różne wartości jednego pomiaru', () => {
+  const konflikty = opis => badaniaZapisu(karta(opis)).konflikty.map(k => [k.gdzie, k.atAgeMonths, k.liczona, k.wPunktach]);
+  it('wiersz historii i punkt GH: liczy się wiersz, różnica jest zgłoszona', () => {
+    const opis = {rows:[row(126, 9)], points:[gh('a', 126, 9.5, {measurementUid:'m-126'})]};
+    expect([badanie(opis), konflikty(opis)]).toEqual([[9, 126, 'historia'], [['historia', 126, 9, [9.5]]]]);
+    expect(konflikty({...opis, points:[gh('a', 126, 9.5)]})).toEqual([['historia', 126, 9, [9.5]]]);
+    expect(konflikty({...opis, points:[gh('a', 126, '9,0')]})).toEqual([]);
+    expect(konflikty({...opis, points:[gh('a', 126, null)]})).toEqual([]);
+  });
+  it('pole wizyty i punkt GH tej wizyty: liczy się pole', () => {
+    const opis = {points:[gh('n', 138, 9.5, WIZYTY)], context:ctx(st(11, 138))};
+    expect([badanie(opis), konflikty(opis)]).toEqual([[11, 138, 'wizyta'], [['wizyta', 138, 11, [9.5]]]]);
+  });
+  it('najnowszy pomiar jest sporny: brak wartości, a nie starsze badanie', () => {
+    const wiersz = {rows:[row(120, 8.5), row(130)], points:[9, 11].map((ba, i) => gh('p' + i, 130, ba, {measurementUid:'m-130'}))};
+    const wizyta = {rows:[row(130, 8.5)], points:[9, 11].map((ba, i) => gh('p' + i, 138, ba, WIZYTY))};
+    for (const opis of [wiersz, wizyta]) {
+      expect(badaniaZapisu(karta(opis))).toMatchObject({badanie:null, norma:null, niepewne:true});
+      expect(wolne(opis)).toBe(false);
+      expect(badaniaZapisu(karta({...opis, context:ctx(null, legacy(12, 110))})).norma).toBe(null);
+    }
+    expect(konflikty(wiersz)).toEqual([['historia', 130, null, [9, 11]]]);
+    expect(konflikty(wizyta)).toEqual([['wizyta', 138, null, [9, 11]]]);
+    expect(badanie({...wiersz, rows:[...wiersz.rows, row(134, 9.2)]})).toEqual([9.2, 134, 'historia']);
+    expect(badanie({...wiersz, context:ctx(st(9.5, 138))})).toEqual([9.5, 138, 'wizyta']);
+  });
+  it('dwa pomiary jednego miesiąca bez dnia i z różnym wynikiem: brak wartości', () => {
+    const drugi = ba => row(126, ba, {uid:'m-x', height:131});
+    expect(badaniaZapisu(karta({rows:[row(126, 9), drugi(10)]}))).toMatchObject({badanie:null, niepewne:true, konflikty:[]});
+    expect(badanie({rows:[row(126, 9), drugi(9)]})).toEqual([9, 126, 'historia']);
+    expect(badanie({rows:[row(126, 9, {dateISO:'2025-06-05'}), drugi(10)]})).toBe(null);
+  });
+});
+
+describe('Dawna wartość bez czasu oznaczenia', () => {
+  it('nie zasłania badania o znanym czasie i sama nie dostaje czasu', () => {
+    expect(badanie({rows:[row(130, 10)], context:ctx(null, legacy(12, 133))})).toEqual([10, 130, 'historia']);
+    expect(badanie({rows:[row(130, 9)], context:null, skalar:12})).toEqual([9, 130, 'historia']);
+    expect(badanie({rows:[row(96, 8)], context:ctx(null, legacy(12, 133))})).toEqual([8, 96, 'historia']);
+    for (const opis of [{context:null, skalar:12}, {context:ctx(legacy(12, 138))}, {context:ctx(null, legacy(12, 133))}]) {
+      expect(badaniaZapisu(karta(opis))).toMatchObject({badanie:null, bezCzasu:12, norma:{baMonths:144, atAgeMonths:null}});
+    }
+  });
+  it('przepisana do kolejnych wierszy nadal nie jest badaniem', () => {
+    const rows = [120, 126, 132].map(m => row(m, 9));
+    for (const opis of [{rows, context:ctx(null, legacy(9, 132))}, {rows, context:null, skalar:9}]) {
+      expect(badaniaZapisu(karta(opis))).toMatchObject({badanie:null, bezCzasu:9, norma:{baMonths:108, atAgeMonths:null}});
+      expect(wolne(opis)).toBe(false);
+    }
+    expect(wolne({rows})).toBe(true);
+    // Ciąg kończy się na pierwszej innej wartości, a wiersz po miesiącu dawnej wartości to osobne badanie.
+    expect(badanie({rows:[row(114, 8), row(120, 9), row(126, 9)], context:ctx(null, legacy(9, 126))})).toEqual([8, 114, 'historia']);
+    expect(badanie({rows:[row(126, 9), row(134, 9)], context:ctx(null, legacy(9, 126))})).toEqual([9, 134, 'historia']);
+  });
+  it('przepisana do wiersza ustępuje wartości z jego punktu GH', () => {
+    const opis = {rows:[row(132, 12)], points:[gh('a', 132, 9.5, {measurementUid:'m-132'})], context:ctx(null, legacy(12, 132))};
+    const wynik = badaniaZapisu(karta(opis));
+    expect(skrot(wynik.badanie)).toEqual([9.5, 132, 'historia']);
+    expect(wynik.konflikty).toMatchObject([{gdzie:'historia', liczona:9.5, wiersz:12, wPunktach:[9.5]}]);
+  });
+  it('przepisana do punktu GH tej wizyty nie staje się badaniem tej wizyty', () => {
+    expect(badanie({points:[gh('n', 138, 12, WIZYTY)], context:ctx(legacy(12, 138))})).toBe(null);
+    expect(badanie({points:[gh('n', 138, 9.5, WIZYTY)], context:ctx(legacy(12, 138))})).toEqual([9.5, 138, 'gh']);
+  });
+});
+
+describe('Odczyt zapisanej karty', () => {
+  it('ocena innego pomiaru niż wizyta bierze badania nie późniejsze niż ten pomiar', () => {
+    const wsteczna = karta({user:{age:10, ageMonths:6, height:131.5, measuredAtISO:'2025-06-17'}, context:ctx(st(9, 126)),
+      rows:[row(138, 11, {dateISO:'2026-06-17'})], points:[]});
+    expect(skrot(badaniaZapisu(wsteczna).badanie)).toEqual([9, 126, 'wizyta']);
+    expect(skrot(badaniaZapisu(wsteczna, {ageMonths:138, dateISO:'2026-06-17', uid:'m-138'}).badanie)).toEqual([11, 138, 'historia']);
+    const bezWlasnego = {...wsteczna, advanced:{...wsteczna.advanced, data:{measurements:[row(138, null, {dateISO:'2026-06-17'})]}}};
+    expect(badaniaZapisu(bezWlasnego, {ageMonths:138, dateISO:'2026-06-17'}).badanie).toMatchObject({lata:9, atAgeMonths:126});
+    const zPunktu = karta({user:{age:10, ageMonths:6, height:131.5, measuredAtISO:'2025-06-17'},
+      points:[gh('n', 126, 9.5, {height:131.5, measurementUid:UID})], rows:[row(138, null, {dateISO:'2026-06-17'})]});
+    expect(badaniaZapisu(zPunktu, {ageMonths:138, dateISO:'2026-06-17'}).badanie).toMatchObject({lata:9.5, atAgeMonths:126});
+  });
+  it('historia do sprawdzenia: liczy się tylko zapisany kontekst', () => {
+    const opis = {rows:[row(130, 9)], points:[gh('n', 138, 9.5, WIZYTY)], context:ctx(null, st(8.5, 120)), payload:{growthHistoryReviewRequired:true}};
+    expect(badaniaZapisu(karta(opis))).toMatchObject({badanie:{lata:8.5, atAgeMonths:120}, wizyta:null, konflikty:[]});
+  });
+  it('nie zmienia zapisu i przyjmuje puste dane', () => {
+    const opis = karta({rows:[row(132, 12), row(126)], points:[gh('a', 126, 9)], context:ctx(null, legacy(12, 132))}), przed = JSON.stringify(opis);
+    badaniaZapisu(opis);
+    expect(JSON.stringify(opis)).toBe(przed);
+    for (const p of [null, {}, {user:{}, advanced:null}]) expect(badaniaZapisu(p)).toMatchObject({badanie:null, norma:null, niepewne:false, konflikty:[]});
+    expect(badaniaKostne()).toMatchObject({badanie:null, wizyta:null, poprzednie:null, bezCzasu:null});
+  });
+});
