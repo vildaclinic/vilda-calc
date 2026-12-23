@@ -153,6 +153,39 @@ Artefaktu nie przebudowano. Próby:
 `tests/unit/kalkulatory-odnowienie-planu.test.mjs`
 i `tests/e2e/kalkulatory-odnowienie-pro.spec.mjs`.
 
+**Zmiana planu w otwartej karcie (22.12.2026).** Baza: `audyt`
+`950340d6` z PR #1379 (`7c8699b2`). Zmiany są czytelnymi fragmentami
+wpisanymi ręcznie. Nie odtwarza ich `tools/apply-growth-persistence.mjs`.
+
+- `releaseClearedGrowthEditor()` w `vilda_persistence_adapter.js`: po „Wyczyść”
+  zdejmuje blokadę tylko wtedy, gdy w pamięci karty przeglądarki nie ma już
+  szkicu. Okno powłoki wywołuje ją po „Wyczyść” w otwartym panelu.
+- `growthConflictContent()` w `vilda_data_import_export.js`: podaje, czy są dane
+  do odrzucenia (`draft`), czy ich nie ma (`empty`). Gdy nie da się tego ocenić,
+  podaje `draft`. W powłoce pyta też pozostałe panele przez `pageHoldsEntries()`,
+  bo „Wyczyść” obejmuje je wszystkie, a w blokadzie ich pola nie trafiają do
+  wspólnego szkicu. Bieżące pola strony ocenia ta sama reguła co szkic
+  (`payloadMayHoldData()`), więc liczy się też samo ciśnienie albo obwód.
+  Wartości domyślne pustego Klirensu i karty bisfosfonianów się nie liczą.
+  `discardGrowthConflict()` działa tylko przy ustalonym planie.
+  Czyści stronę jej własnym „Wyczyść” i odnawia wybór pacjenta, który czekał na
+  odpowiedź. Nieaktualny wybór niczego nie usuwa.
+- `restoreSharedStateImmediately()` w `vilda_persist_runtime.js`: panel otwarty po
+  zmianie planu nie usuwa szkicu z innego planu. Usuwa tylko szkic bez danych pacjenta.
+- `getCurrentDecision()` w `vilda_save_status_indicator.js`: w konflikcie nadal
+  `ready:false`, z dodatkowym polem `planConflict`.
+- `VildaGuardDiscardPlanDraft()` w `vilda_unsaved_guard.js`: teksty i przebieg okna.
+- `saveReadinessMessage()` w `vilda_data_import_export.js`: powód, dla którego nie
+  można zapisać danych. Nowa wizyta (`manualSaveReason()`) podaje w konflikcie ten
+  sam tekst zamiast prośby o czekanie.
+- Pacjent wybrany w Klirensie lub DocPro otwiera się na stronie Start. Po
+  odrzuceniu danych `Sn_homePatient()` w `vilda_shell.js` czeka, aż Start odtworzy
+  datę urodzenia. „Wyczyść” w jednym panelu każe pozostałym sprawdzić logowanie.
+  `bindPatientLoadPresentation()` w `vilda_data_import_export.js` przerywa z tego
+  powodu wczytywanie tylko po zmianie konta lub sesji.
+- Próby: `tests/unit/zmiana-planu-*.test.mjs`
+  i `tests/e2e/zmiana-planu-*.spec.mjs`.
+
 ## Uprawnienia edytora szablonów Notatnika
 
 Czytelne źródło kontroli zapisu, przypięcia i usunięcia szablonu oraz punkty
