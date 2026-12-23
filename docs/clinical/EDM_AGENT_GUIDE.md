@@ -273,7 +273,8 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     identyfikatora. Warunki obowiązują razem. Lekarz widzi przed kliknięciem,
     że zmiana obejmie historię pomiarów. Każda strona ma dokładnie jeden taki
     pomiar. Żaden identyfikator ani dzień temu nie przeczy. Szczegóły są
-    w sekcji „K13” przy P-PRO-HISTORY w ALGORITHMS.md.
+    w sekcji „K13” przy P-PRO-HISTORY w ALGORITHMS.md. Różnicę kopii w wizycie
+    osoby dorosłej opisuje pkt 40.
 
 39. **Dziennik leczenia otyłości porządkuje się sam (22.12.2026).** Właściciel zrezygnował z raportu stanu danych
     i z pytań do użytkownika: „tak, zrób to automatycznie, bez raportu” (zmiana DO14 a–c w
@@ -288,6 +289,22 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     niepewną pokaż dopiskiem „Możliwa powtórka wpisu z …”; usuwa ją lekarz, zwykłym „Usuń”. Zmiana lekarza nie może
     przepaść bez słowa ani trafić w inny wiersz niż ten na ekranie: gdy zapis się nie udał, zostaje na liście i jest
     ponawiana, a gdy lista była starsza niż dziennik, nic się nie zapisuje i lekarz widzi aktualną listę (R-13).
+
+40. **Pomiary z dzieciństwa w wizycie osoby dorosłej (22.12.2026).** Właściciel
+    zaakceptował, że kolejny zapis i korekta tej samej wizyty PRO zachowują
+    pomiary, których formularz osoby dorosłej nie pokazuje, ze wszystkimi polami.
+    Nie dopisuj do nich wyników, tempa, prognoz ani odcisku obliczeń. Nie przenoś
+    ich do innej wizyty, pacjenta ani konta, ani między Free i PRO. Usunięcie
+    („×”) i poprawka kopii w „Szacowanym spożyciu energii” obejmują też zachowany
+    pomiar, gdy łączy je jednoznaczny identyfikator. Brak pomiaru w formularzu nie
+    dowodzi, że usunął go lekarz. Wyjątek od pkt 38: różnica między kopiami, która
+    jest już w zapisie, nie wstrzymuje zapisu wizyty osoby dorosłej, także
+    pierwszego zapisu nowej wizyty, bo formularz jej nie pokazuje. Obie wartości
+    zostają. Nowa poprawka wpisana przed pierwszym zapisem nowej wizyty nadal go
+    wstrzymuje. Poprzednia treść wizyty nadal nie jest przechowywana (R-14).
+    Przykład fikcyjny. Wizyta w wieku 18 lat i 6 miesięcy ma pomiar z 10 lat:
+    141 cm, 33 kg i wiek kostny 9,5 roku. Po korekcie masy z 58 na 61 kg ten
+    pomiar zostaje bez zmian. Poza tym obowiązują pkt 33 i 38 oraz P-PRO-HISTORY.
 
 ## 3. Reguły do brania pod uwagę
 
