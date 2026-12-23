@@ -1465,6 +1465,8 @@ function restoreAcceptedMergeHistory(submitted,result,scope,authority){
         if(!rows.length||manual.length!==rows.filter(row=>!row.ghSync).length)return false;
       }
       if(!current()||JSON.stringify(r[name]?.measurements)!==JSON.stringify(rows))return false;
+      // P-WIEK-KOSTNY-ODCZYT: the study of an accepted row went with it in the saved record.
+      if(!basic)r.VildaBoneAge?.acceptLast?.(submitted.boneAge,saved.advanced.boneAgeContext);
     }
     if(r.VildaGrowthMode?.pro())
       recalculate=[restoreAcceptedIntakeCopies(r,result.przyjeteZBazy),restoreAcceptedHomeIntake(saved,result.przyjeteZBazy)];
@@ -1488,12 +1490,20 @@ function carryAcceptedHistory(draft,authority){
     const data=pub.payload[section].data;
     draft[section]??={};
     draft[section].data={...draft[section].data,measurements:de(data.measurements)};
+    // P-WIEK-KOSTNY-ODCZYT: and so does the study of an accepted row. This visit's own bone age stays.
+    if(section==="advanced"&&!freeGrowth())carryAcceptedStudy(draft.advanced,pub.payload.advanced.boneAgeContext);
   }
   // The intake copies follow the accepted growth rows (P-PARA-POMIARU).
   const history=pub.payload.intake?.history;
   if(r.VildaGrowthMode?.pro()&&accepted.sections.has("advanced")&&!f("intakeMeasurements")&&Array.isArray(history))
     draft.intake={...draft.intake,history:de(history),estKcalPerDay:pub.payload.intake.estKcalPerDay??null};
   return true;
+}
+function carryAcceptedStudy(advanced,saved){
+  if(saved?.version!==1||advanced.boneAgeContext?.version!==1)return;
+  const context={...advanced.boneAgeContext,last:de(saved.last??null)},known=context.current||context.last;
+  advanced.boneAgeContext=context;
+  Object.assign(advanced.data,{boneAgeContext:de(context),boneAgeMonths:known?Math.round(known.years*12):null});
 }
 function ownsGhVisit(record,visit){
   return !!record&&sameIdentifiedVisit(record.visit,visit)&&record.vault===r.VildaVault&&
@@ -2367,7 +2377,7 @@ if(!acceptsGrowthWrite(a)){
   O(o,"Nie można potwierdzić źródła pomiarów. Otwórz ponownie właściwą wizytę.",t,{ton:"uwaga"});return null;
 }
 const savePayloadKey=BsavePayloadKey(a);
-const submittedMergeHistory=nativeSave?{history:mergeHistoryState(),visitId:a.visit?.visitId}:null;
+const submittedMergeHistory=nativeSave?{history:mergeHistoryState(),visitId:a.visit?.visitId,boneAge:de(a.advanced?.boneAgeContext)}:null;
 const collectedReadiness=getSaveReadiness(EXPLICIT_SAVE_READINESS);
 if(!collectedReadiness.ready||saveReceiptScope&&!saveReceiptScopeCurrent(saveReceiptScope)){O(o,saveReadinessMessage(collectedReadiness.reason||"owner-unavailable"),t,{ton:"uwaga"});return null}
 if(t.__vildaSaveFeedbackScope&&savePayloadKey!==null&&BsaveInFlight&&BsaveInFlight.payloadKey===savePayloadKey&&(!BsaveInFlight.scope||saveReceiptScopeCurrent(BsaveInFlight.scope))&&BsaveFeedbackCurrent(BsaveInFlight.options))return BsaveInFlight.promise;
@@ -4440,7 +4450,12 @@ function aa(e,original=e){if(!e||typeof e!="object"||growthPending())return;var 
       if(!Array.isArray(data.measurements)) data.measurements=[];
       const rows=data.measurements;
       // Repeating the same archive must not replace another observation.
-      if (observation.uid && rows.some(row=>row?.uid===observation.uid)) return;
+      const own=observation.uid&&rows.find(row=>row?.uid===observation.uid);
+      if (own) {
+        // P-WIEK-KOSTNY-ODCZYT: except this visit's own dated bone age, which counts before the one of its row.
+        if(visitBoneAge!==null&&!freeGrowth())own.boneAgeYears=visitBoneAge;
+        return;
+      }
       const previous=freeGrowth()?monthlyArchiveSlot(rows,s):null;
       if(previous) {
         rows[rows.indexOf(previous)]={...observation};

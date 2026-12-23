@@ -472,10 +472,15 @@
       + ' Do czasu poprawy pomiar jest liczony bez wieku kostnego.';
     var visit = conflict.gdzie === 'wizyta', here = visit ? conflict.liczona : conflict.wiersz;
     var other = conflict.wPunktach.filter(function (years) { return years !== here; }), one = other.length === 1;
-    return visit
-      ? (one ? 'Punkt leczenia GH z tej wizyty ma' : 'Punkty leczenia GH z tej wizyty mają') + ' wiek kostny ' + list(other)
-        + ' Obliczenia korzystają z wartości z tego pola.'
-      : (one ? 'Dwa różne' : 'Różne') + ' wieki kostne tego pomiaru: tutaj ' + list([here]) + (one ? ', w punkcie' : ', w punktach')
+    if (visit) {
+      // Pole ma pierwszeństwo przed wierszem historii tej samej wizyty, a wiersz przed jej punktami leczenia.
+      var row = conflict.wiersz != null && conflict.wiersz !== here;
+      return (row ? 'Wiersz historii tej wizyty ma wiek kostny ' + list([conflict.wiersz]) : '')
+        + (row && other.length ? ', a ' + (one ? 'punkt' : 'punkty') + ' leczenia GH ' + list(other) : '')
+        + (row ? '' : (one ? 'Punkt leczenia GH z tej wizyty ma' : 'Punkty leczenia GH z tej wizyty mają') + ' wiek kostny ' + list(other))
+        + ' Obliczenia korzystają z ' + (draft.values.advBoneAge ? 'wartości z tego pola.' : list([here]) + ' z historii pomiarów.');
+    }
+    return (one ? 'Dwa różne' : 'Różne') + ' wieki kostne tego pomiaru: tutaj ' + list([here]) + (one ? ', w punkcie' : ', w punktach')
         + ' leczenia GH ' + list(other) + ' Obliczenia korzystają z ' + list([conflict.liczona]) + ' Sprawdź wynik badania i popraw błędną wartość.';
   }
   function refreshBoneAgeConflicts() {

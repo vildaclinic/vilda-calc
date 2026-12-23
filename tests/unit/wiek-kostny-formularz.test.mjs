@@ -257,6 +257,62 @@ describe('„ostatni znany” wiek kostny po poprawce wiersza, z którego pochod
     expect(ostatni(h)).toEqual(badanie(9.5, 126));
   });
 
+  it('wiersz, który ma miesiąc „ostatniego znanego” tylko w trakcie wpisywania wieku, nie rusza go', () => {
+    // Badanie 9 lat w 132. miesiącu nie ma swojego wiersza (wizyta bez wzrostu i masy). Lekarz poprawia inny wiersz: 12 lat 0 mies. → 11 lat 10 mies.
+    for (const [lata, wpisane] of [[9.5, 9.5], [9, 9]]) {
+      const h = otwarty(kontekst(null, badanie(9, 132)), [wiersz(108, 8.5), wiersz(144, lata)], { pola: { age: 12 } });
+      h.licz();
+      h.popraw(h.wiersze[1], { '.adv-age-years': '11' });
+      expect(ostatni(h)).toEqual(badanie(9, 132));
+      h.licz();
+      h.popraw(h.wiersze[1], { '.adv-age-months': '10' });
+      expect(ostatni(h)).toEqual(badanie(9, 132));
+      expect(skrot(h.kosc.study().badanie)).toEqual([wpisane, 142, 'historia']);
+      h.kosc.rowRemoved(h.wiersze[1]);
+      h.wiersze = [h.wiersze[0]];
+      expect(skrot(h.kosc.study().badanie)).toEqual([9, 132, 'wczesniejsza-wizyta']);
+    }
+  });
+
+  it('wiersz dopisany w tym formularzu nie jest źródłem wcześniejszego badania; o źródle decyduje stan przy wejściu do wiersza', () => {
+    let h = otwarty(kontekst(null, badanie(9, 126)), []);
+    h.licz();
+    const nowy = h.tabela({ ageMonths: 0 })[0];
+    h.licz();
+    h.popraw(nowy, { '.adv-age-years': '10', '.adv-age-months': '6', '.adv-height': '131.5', '.adv-bone-age': '9' });
+    h.kosc.rowRemoved(nowy);
+    expect(ostatni(h)).toEqual(badanie(9, 126));
+
+    // Bez wcześniejszego przeliczenia: wejście do pola zapamiętuje wiersz sprzed poprawki.
+    h = otwarty(kontekst(null, badanie(9, 126)), [wiersz(126, 9)]);
+    h.doc.dispatchEvent({ type: 'focusin', target: h.wiersze[0].querySelector('.adv-bone-age') });
+    h.popraw(h.wiersze[0], { '.adv-bone-age': '9.5' });
+    expect(ostatni(h)).toEqual(badanie(9.5, 126));
+  });
+
+  it('po „Przyjmij dane z bazy” bierze badanie z zapisanej karty, chyba że w formularzu jest już inne', () => {
+    const wyslany = kontekst(null, badanie(9, 126)), przyjety = kontekst(null, badanie(9, 122));
+    let h = zWierszem();
+    h.kosc.acceptLast(wyslany, przyjety);
+    expect(ostatni(h)).toEqual(badanie(9, 122));
+    h.kosc.acceptLast(przyjety, kontekst());
+    expect(ostatni(h)).toBeNull();
+
+    h = zWierszem();
+    h.wpisz('advBoneAge', '10');
+    h.kosc.acceptLast(wyslany, kontekst());
+    expect(h.kosc.capture()).toMatchObject({ current: { years: 10, atAgeMonths: 138 }, last: null });
+
+    h = zWierszem();
+    h.popraw(h.wiersze[1], { '.adv-bone-age': '9.5' });
+    h.kosc.acceptLast(wyslany, kontekst());
+    expect(ostatni(h)).toEqual(badanie(9.5, 126));
+
+    h = zWierszem({ free: true });
+    h.kosc.acceptLast(wyslany, kontekst());
+    expect(ostatni(h)).toEqual(badanie(9, 126));
+  });
+
   it('usunięty wiersz zabiera swoje badanie, inny wiersz nie', () => {
     const h = zWierszem(), [starszy, zrodlo] = h.wiersze;
     h.kosc.rowRemoved(starszy);
@@ -421,6 +477,23 @@ describe('badanie z wiekiem późniejszym niż wiek wizyty', () => {
     expect(poPoprawieWieku([wiersz(120, 8)]).napis())
       .toBe('Ostatni znany wiek kostny: 8 lat, oznaczony przy wieku 10 lat 0 mies. (17 mies. temu). Wynik pozostaje dostępny dla obliczeń.');
     expect(poPoprawieWieku([], { free: true }).napis()).toMatch(/^Ostatni znany wiek kostny: 9 lat, oznaczony przy wieku 11 lat 6 mies\./);
+  });
+});
+
+describe('napis pod polem wieku kostnego', () => {
+  it('sprzeczne punkty GH wcześniejszego pomiaru: powód ten sam co przy wierszu, a nie prośba o dzień badania', () => {
+    const dwa = ['a', 'b'].map((id, i) => punkt(id, 130, [9, 9.5][i], { measurementUid: 'm-130' }));
+    const h = otwarty(kontekst(), [wiersz(130)], { punkty: dwa });
+    h.licz();
+    h.kosc.capture();
+    expect(h.napis()).toBe('Punkty leczenia tego pomiaru mają różny wiek kostny: 9,0 l. i 9,5 l. Do czasu poprawy pomiar jest liczony bez wieku kostnego.');
+  });
+
+  it('wartość bez czasu przy badaniu tej wizyty: napis nie mówi, że jest dostępna dla obliczeń', () => {
+    const h = otwarty(kontekst(badanie(11, 138), badanie(9, 138, 'legacy')), []);
+    h.licz();
+    h.kosc.capture();
+    expect(h.napis()).toBe('W karcie jest też 9 lat o nieznanym czasie oznaczenia.');
   });
 });
 

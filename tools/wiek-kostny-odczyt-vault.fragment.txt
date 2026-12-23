@@ -26,17 +26,24 @@ function MeasurementVisitPoints(payload) {
 function MeasurementVisitCopies(payload) {
   return new Map([...MeasurementVisitPoints(payload)].filter(([, {key}]) => key).map(([point, {key}]) => [String(point.id), key]));
 }
-// Different bone ages of one measurement, also of a row later than a visit entered with an earlier date.
-function MeasurementStudyConflicts(payload, observations) {
-  const known = MeasurementStudies(payload)?.konflikty || [];
-  const later = MeasurementStudies(payload, {ageMonths: Math.max(...observations.map(p => p.ageMonths))})?.konflikty || [];
-  return known.concat(later.filter(next => !known.some(({punkty}) => String(punkty) === String(next.punkty))));
+// Different bone ages of one measurement and measurements that hold only a copied value of unknown time, also when the
+// row is later than a visit entered with an earlier date.
+function MeasurementStudyNotes(payload, observations) {
+  const {konflikty = [], przepisane = []} = MeasurementStudies(payload) || {};
+  const later = MeasurementStudies(payload, {ageMonths: Math.max(...observations.map(p => p.ageMonths))}) || {};
+  return {copied: przepisane.concat(later.przepisane || []), conflicts: konflikty.concat((later.konflikty || [])
+    .filter(next => !konflikty.some(({punkty}) => String(punkty) === String(next.punkty))))};
+}
+// What Historia shows at one entry: the value that counts, the values at its treatment points and the row's own one
+// when another counts.
+function MeasurementStudyConflict({liczona, wiersz, wPunktach}) {
+  return {liczona, wPunktach, ...(wiersz != null && wiersz !== liczona && {wiersz})};
 }
 // Treatment points of one measurement that has no row are one entry of Historia, with a bone age when they agree.
 function MeasurementPointStudy(payload, point) {
   const {badanie, konflikty: [conflict]} = v.VildaTempoWzrastania.badaniaKostne({pomiary: [point], punkty: payload.ghTherapyPoints,
     wizyta: {ageMonths: point.ageMonths, dateISO: point.dateISO}});
-  return {boneAgeYears: badanie?.lata ?? null, ...(conflict && {boneAgeConflict: {liczona: conflict.liczona, wPunktach: conflict.wPunktach}})};
+  return {boneAgeYears: badanie?.lata ?? null, ...(conflict && {boneAgeConflict: MeasurementStudyConflict(conflict)})};
 }
 // In the bone age context of a visit `current` is the study of its own measurement and `last` repeats an earlier one
 // without its ID. Both follow their measurement when it is corrected or removed. A value of unknown time belongs to no

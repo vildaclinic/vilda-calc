@@ -858,6 +858,7 @@
   // pomiaru: wiersza historii ('historia') albo badania tej wizyty ('wizyta'). rozny — wpis `konflikty` wspólnego odczytu,
   // gdy ten sam pomiar ma dwie różne wartości; wtedy o tym, która się liczy, mówi rozny.liczona.
   // Wartości bez znanego czasu oznaczenia (odczyt.bezCzasu) lista nie przypisuje pomiarowi punktu.
+  function wartoscPomiaru(k) { return k.gdzie === 'wizyta' ? k.liczona : k.wiersz; }
   function wiekiPomiarow(lista, odczyt, latWiersza) {
     var wynik = new Map(), wizyta = odczyt && odczyt.wizyta, konflikty = odczyt && odczyt.konflikty || [];
     (Array.isArray(lista) ? lista : []).forEach(function (p) {
@@ -870,7 +871,8 @@
         else lata = null;
       }
       wynik.set(p, { lata: lata, skad: skad, rozny: konflikty.filter(function (k) {
-        return k.punkty.some(function (id) { return String(id) === String(p.id); });
+        return k.punkty.some(function (id) { return String(id) === String(p.id); }) &&
+          (k.liczona == null || k.wPunktach.some(function (v) { return v !== wartoscPomiaru(k); }));
       })[0] || null });
     });
     return wynik;
@@ -914,17 +916,17 @@
     var wiek = 'Wiek ' + Math.floor(k.atAgeMonths / 12) + ' l. ' + k.atAgeMonths % 12 + ' mies. ';
     if (k.liczona == null) return wiek + 'Punkty leczenia tego pomiaru mają różny wiek kostny: ' + spis(k.wPunktach) +
       ' Do czasu poprawy pomiar jest liczony bez wieku kostnego.';
-    var tutaj = k.gdzie === 'wizyta' ? k.liczona : k.wiersz, inne = k.wPunktach.filter(function (v) { return v !== tutaj; });
+    var tutaj = wartoscPomiaru(k), inne = k.wPunktach.filter(function (v) { return v !== tutaj; });
     return wiek + (inne.length === 1 ? 'Punkt leczenia ma' : 'Punkty leczenia mają') + ' wiek kostny ' + spis(inne) +
-      (k.gdzie === 'wizyta' ? ', a pole wieku kostnego tej wizyty ' : ', a historia pomiarów ') + lataTekst(tutaj) +
+      (k.gdzie === 'wizyta' && k.wiersz !== k.liczona ? ', a pole wieku kostnego tej wizyty ' : ', a historia pomiarów ') + lataTekst(tutaj) +
       ' Obliczenia korzystają z ' + lataTekst(k.liczona) + ' Sprawdź wynik badania i popraw błędną wartość.';
   }
   // Dopisek przy samym punkcie: tylko gdy różni się wartość tego punktu.
   function dopisekRozbieznosci(p, x) {
-    var k = x && x.rozny, tutaj = k && (k.gdzie === 'wizyta' ? k.liczona : k.wiersz), wlasny = lataKostne(p && p.boneAge);
+    var k = x && x.rozny, tutaj = k && wartoscPomiaru(k), wlasny = lataKostne(p && p.boneAge);
     if (!k || wlasny == null || k.liczona != null && wlasny === tutaj) return '';
     return k.liczona == null ? 'inny punkt tego pomiaru ma inny wiek kostny'
-      : (k.gdzie === 'wizyta' ? 'w polu tej wizyty ' : 'w historii pomiarów ') + lataTekst(tutaj);
+      : (k.gdzie === 'wizyta' && k.wiersz !== k.liczona ? 'w polu tej wizyty ' : 'w historii pomiarów ') + lataTekst(tutaj);
   }
 
   // Czy zależności są dostępne: braki blokują zapis przez API; kanał i tabId tylko informacyjnie. opcje.kursy

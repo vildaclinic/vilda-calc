@@ -21,6 +21,17 @@ describe('prognoza korzysta z najnowszego badania o znanym czasie', () => {
     expect(prognozaBP(otwarty(kontekst(null, badanie(9, 123)), [wiersz(130, 10)]))).toBe(158.5);
   });
 
+  it('tryb Free: norma tempa jak dotąd bierze najpóźniejszą wartość z wierszy historii', () => {
+    const norma = opcje => {
+      const h = otwarty(kontekst(), [wiersz(120, 8), wiersz(126, 9)], opcje), { analyze } = h.win.VildaTrajectoryAnalysis;
+      let wynik;
+      h.win.VildaTrajectoryAnalysis.analyze = dane => { wynik = dane.context.boneAge; return analyze(dane); };
+      h.licz();
+      return wynik;
+    };
+    for (const opcje of [{ free: true }, { bezReguly: true }, {}]) expect(norma(opcje)).toEqual({ baMonths: 108, atAgeMonths: 126 });
+  });
+
   it('wartość bez daty ustępuje badaniu o znanym czasie, sama liczy się jak dotąd', () => {
     const bezDaty = badanie(12, 133, 'legacy');
     expect(prognozaBP(otwarty(kontekst(null, bezDaty), []))).toBe(150.2);

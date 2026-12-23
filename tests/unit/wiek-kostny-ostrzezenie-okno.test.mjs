@@ -95,6 +95,7 @@ const p = (id, boneAge, e = {}) => ({id, type:'continue', ageYears:10, ageMonths
 const bezUid = {uid:''}, dawny = {measurementUid:undefined};
 const WIZYTY = {ageYears:11, ageMonths:6, height:138, weight:29.5, measurementUid:VID};
 const st = (years, atAgeMonths, source = 'measured') => ({years, atAgeMonths, dateISO:null, source});
+const wizyty = kostny => w(kostny, {uid:VID, lata:'11', mies:'6', wzrost:'138', masa:'29.5'});
 const ROZNE = {wiersze:[w('9')], punkty:[p('a', 9.5)]};
 
 // Dziewczynka 11 lat 6 mies., 138 cm, 29,5 kg. Wiersz historii: 10 lat 6 mies., 131,5 cm, 26,5 kg.
@@ -186,6 +187,11 @@ describe('Ostrzeżenie w „Dane i pomiary”', () => {
     ['pole wizyty i punkt GH tej wizyty', {pole:st(11, 138), punkty:[p('n', 9.5, WIZYTY)]}, [POLE('9,5')]],
     ['pole wizyty i dwa punkty GH tej wizyty', {pole:st(11, 138), punkty:[p('n', 9.5, WIZYTY), p('m', 8, WIZYTY)]},
       ['Punkty leczenia GH z tej wizyty mają wiek kostny 9,5 l. i 8,0 l. Obliczenia korzystają z wartości z tego pola.']],
+    ['pole wizyty i jej własny wiersz historii', {pole:st(11, 138), wiersze:[wizyty('9')]}, ['Wiersz historii tej wizyty ma wiek kostny 9,0 l. Obliczenia korzystają z wartości z tego pola.']],
+    ['pole wizyty, jej wiersz i jej punkt GH', {pole:st(11, 138), wiersze:[wizyty('9')], punkty:[p('n', 9.5, WIZYTY)]},
+      ['Wiersz historii tej wizyty ma wiek kostny 9,0 l., a punkt leczenia GH 9,5 l. Obliczenia korzystają z wartości z tego pola.']],
+    ['puste pole, wiersz wizyty i jej punkt GH', {wiersze:[wizyty('9')], punkty:[p('n', 9.5, WIZYTY)]},
+      ['Punkt leczenia GH z tej wizyty ma wiek kostny 9,5 l. Obliczenia korzystają z 9,0 l. z historii pomiarów.']],
     ['różne punkty tej wizyty przy pustym polu', {punkty:[p('n', 9.5, WIZYTY), p('m', 8, WIZYTY)]}, [PUNKTY]],
     ['pole i wiersz naraz: każde przy swojej kontrolce', {pole:st(11, 138), wiersze:[w('9')], punkty:[p('n', 9.5, WIZYTY), p('a', 9.5)]}, [POLE('9,5'), WIERSZ('9,0', '9,5')]],
     ['wartość bez czasu przepisana do wiersza: liczy się punkt', {ostatni:st(12, 126, 'legacy'), wiersze:[w('12')], punkty:[p('a', 9.5)]}, [WIERSZ('12,0', '9,5', '9,5')]],

@@ -172,6 +172,31 @@ describe('Historia: różne wieki kostne wcześniejszego pomiaru', () => {
     expect((await zgodne.historia()).konflikty).toEqual([]);
   });
 
+  it('przepisana wartość bez czasu: wpis i wykres bez wieku kostnego albo z wartością punktu GH', async () => {
+    const rows = [row(114, {boneAgeYears:8}), row(126, {boneAgeYears:12})];
+    const k = await zapisz({rows, last:legacy(12, 138)}), h = await k.historia();
+    expect(h.wpisy).toEqual([[138, 138, null], [126, 133.5, null], [114, 133.5, 8]]);
+    expect(h.kropki).toEqual(h.wpisy);
+    expect((await k.glowa()).advanced.data.measurements.map(r => r.boneAgeYears)).toEqual([8, 12]);
+    await sprzatnij();
+    const zPunktem = await zapisz({rows, last:legacy(12, 138), points:[punkt('a', 9.5, {measurementUid:'m-126'})]}), z = await zPunktem.historia();
+    expect(z.wpisy).toEqual([[138, 138, null], [126, 133.5, 9.5], [114, 133.5, 8]]);
+    expect(z.kropki).toEqual(z.wpisy);
+    expect(z.konflikty).toEqual([['m-126', {liczona:9.5, wPunktach:[9.5], wiersz:12}]]);
+    await sprzatnij();
+    // Pomiar późniejszy niż wizyta wpisana z datą wsteczną.
+    const pozniejszy = await zapisz({rows:[row(138, {boneAgeYears:12})], user:wstecz, current:legacy(12, 138)});
+    expect((await pozniejszy.historia()).wpisy).toEqual([[138, 133.5, null], [126, 133.5, null]]);
+    await sprzatnij();
+    const free = await zapisz({rows, last:legacy(12, 138)}, 'free');
+    expect((await free.d.v.listPatientTimelineEvents(free.patientId)).filter(e => e.boneAgeConflict)).toEqual([]);
+  });
+
+  it('pole wizyty i jej własny wiersz z inną wartością: wpis wizyty pokazuje obie', async () => {
+    const k = await zapisz({rows:[row(126), {uid:UID, ageMonths:138, height:138, weight:29.5, dateISO:dni[138], boneAgeYears:9}], current:st(11, 138)});
+    expect((await k.historia()).konflikty).toEqual([[UID, {liczona:11, wPunktach:[], wiersz:9}]]);
+  });
+
   it('także przy pomiarze późniejszym niż wizyta wpisana z datą wsteczną', async () => {
     const k = await zapisz({user:wstecz, rows:[row(114, {height:128.5}), row(138, {height:138, weight:29.5, boneAgeYears:11})],
       points:[gh('a', 138, 9.5, {measurementUid:'m-138'})]});

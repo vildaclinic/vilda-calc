@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 // chart, or accepted from the database when a visit is saved, takes its study along.
 // Reviewed in the readable fragment.
 const base = '8f3666a0300665151b706bfc0c10313c49a1c04be10896751a42dc0fafd885ce';
-const integrated = '495d4234e5d58614bc83f77f7a31baba496073d615ec4352d7fd26a5e3c179e6';
+const integrated = '7daf587a0c6c424abb1522eb29b260cabaa88c81ff700a0200d50bf2cb9c22eb';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./wiek-kostny-odczyt-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'P-WIEK-KOSTNY-ODCZYT';
@@ -18,7 +18,7 @@ const edits = [
   ['  const therapy = observations.filter(p => p.ghId);\n  const rows = [];',
     `  // P-WIEK-KOSTNY-ODCZYT: a treatment point of the visit's own measurement is its current entry, not one more.
   const hidden = MeasurementVisitCopies(head.payload), study = MeasurementStudies(head.payload);
-  const conflicts = MeasurementStudyConflicts(head.payload, observations);
+  const {conflicts, copied: undated} = MeasurementStudyNotes(head.payload, observations);
   for (const key of hidden.values()) represented.add(key);
   const therapy = observations.filter(p => p.ghId && !hidden.has(p.ghId));
   const rows = [];`],
@@ -30,7 +30,8 @@ const edits = [
       }
       const conflict = conflicts.find(({gdzie, pomiar}) => gdzie === 'wizyta' ? group.current : MeasurementOf(group)(pomiar));
       if (study && group.current) event.boneAgeYears = study.wizyta?.lata ?? null;
-      if (conflict) event.boneAgeConflict = {liczona: conflict.liczona, wPunktach: conflict.wPunktach};
+      else if (conflict || undated.some(MeasurementOf(group))) event.boneAgeYears = conflict?.liczona ?? null;
+      if (conflict) event.boneAgeConflict = MeasurementStudyConflict(conflict);
       rows.push(event);`],
   ['rows.push({...point,boneAgeYears:null,...gh});',
     'rows.push({...point,boneAgeYears:null,...gh,...(study && MeasurementPointStudy(head.payload, gh))});'],
@@ -42,8 +43,10 @@ const edits = [
 `],
   // The chart dot of the visit, also for a patient without treatment records.
   ['    if (treated && matches.length) {',
-    `    // P-WIEK-KOSTNY-ODCZYT: except the dot of the visit's own measurement, which takes its bone age.
-    if (matches.length && (treated || !MeasurementUseBasic() && matches.some(row => row.rowRef?.current))) {`],
+    `    // P-WIEK-KOSTNY-ODCZYT: except the dot of the visit's own measurement and of a row that holds only a copied value
+    // of unknown time. Both take the bone age of their entry.
+    if (matches.length && (treated || !MeasurementUseBasic() &&
+      matches.some(row => row.rowRef?.current || row.boneAgeYears === null && dot.boneAgeYears != null))) {`],
   // The automatic observation judges the newest measurement with the study that counts for it.
   ['Vr(measurements,t,s?.payload?.user?.sex)', 'Vr(measurements,t,s?.payload?.user?.sex,s?.payload)'],
   ['function Vr(r,e,patientSex){', 'function Vr(r,e,patientSex,payload){'],

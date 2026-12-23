@@ -200,6 +200,21 @@ describe('P-WIEK-KOSTNY-WIZYTA — badanie należy do wizyty, a poprzednie BA po
     expect(old.growthBasic.data.measurements[0].boneAgeYears).toBe(9);
   });
 
+  it('ponowne przeniesienie wizyty do historii wpisuje jej wiek kostny do wiersza, który już stoi pod jej identyfikatorem', () => {
+    const env = environment(), wiersz = { uid: 'm-wizyta', ageYears: 10.25, ageMonths: 123, height: 141, weight: 32, boneAgeYears: 8, dateISO: '2026-03-10' };
+    const poPrzeniesieniu = (current) => {
+      const payload = record({ boneAgeContext: context(current), data: { measurements: [clone(wiersz)] } });
+      Object.assign(payload.user, { measurementUid: 'm-wizyta', measuredAtISO: '2026-03-10' });
+      env.win.VildaGrowthMode = { free: () => false, pro: () => true, pending: () => false };
+      env.api._ensureCurrentMeasurementInHistory(payload);
+      return payload.advanced.data.measurements;
+    };
+    expect(poPrzeniesieniu(study())).toEqual([{ ...wiersz, boneAgeYears: 9 }]);
+    // Puste pole i wartość bez czasu oznaczenia nie zmieniają wiersza.
+    expect(poPrzeniesieniu(null)).toEqual([wiersz]);
+    expect(poPrzeniesieniu({ ...study(), source: 'legacy' })).toEqual([wiersz]);
+  });
+
   it('Wyczyść wszystkie pola usuwa również kontekst wcześniejszego pacjenta', () => {
     const env = environment();
     env.api.applyLoadedData(record(), options);

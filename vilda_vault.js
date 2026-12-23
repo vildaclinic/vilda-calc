@@ -14670,17 +14670,24 @@ function MeasurementVisitPoints(payload) {
 function MeasurementVisitCopies(payload) {
   return new Map([...MeasurementVisitPoints(payload)].filter(([, {key}]) => key).map(([point, {key}]) => [String(point.id), key]));
 }
-// Different bone ages of one measurement, also of a row later than a visit entered with an earlier date.
-function MeasurementStudyConflicts(payload, observations) {
-  const known = MeasurementStudies(payload)?.konflikty || [];
-  const later = MeasurementStudies(payload, {ageMonths: Math.max(...observations.map(p => p.ageMonths))})?.konflikty || [];
-  return known.concat(later.filter(next => !known.some(({punkty}) => String(punkty) === String(next.punkty))));
+// Different bone ages of one measurement and measurements that hold only a copied value of unknown time, also when the
+// row is later than a visit entered with an earlier date.
+function MeasurementStudyNotes(payload, observations) {
+  const {konflikty = [], przepisane = []} = MeasurementStudies(payload) || {};
+  const later = MeasurementStudies(payload, {ageMonths: Math.max(...observations.map(p => p.ageMonths))}) || {};
+  return {copied: przepisane.concat(later.przepisane || []), conflicts: konflikty.concat((later.konflikty || [])
+    .filter(next => !konflikty.some(({punkty}) => String(punkty) === String(next.punkty))))};
+}
+// What Historia shows at one entry: the value that counts, the values at its treatment points and the row's own one
+// when another counts.
+function MeasurementStudyConflict({liczona, wiersz, wPunktach}) {
+  return {liczona, wPunktach, ...(wiersz != null && wiersz !== liczona && {wiersz})};
 }
 // Treatment points of one measurement that has no row are one entry of Historia, with a bone age when they agree.
 function MeasurementPointStudy(payload, point) {
   const {badanie, konflikty: [conflict]} = v.VildaTempoWzrastania.badaniaKostne({pomiary: [point], punkty: payload.ghTherapyPoints,
     wizyta: {ageMonths: point.ageMonths, dateISO: point.dateISO}});
-  return {boneAgeYears: badanie?.lata ?? null, ...(conflict && {boneAgeConflict: {liczona: conflict.liczona, wPunktach: conflict.wPunktach}})};
+  return {boneAgeYears: badanie?.lata ?? null, ...(conflict && {boneAgeConflict: MeasurementStudyConflict(conflict)})};
 }
 // In the bone age context of a visit `current` is the study of its own measurement and `last` repeats an earlier one
 // without its ID. Both follow their measurement when it is corrected or removed. A value of unknown time belongs to no
@@ -14777,7 +14784,7 @@ async function MeasurementTimeline(points, head, session) {
     .map(copy => copy.key));
   // P-WIEK-KOSTNY-ODCZYT: a treatment point of the visit's own measurement is its current entry, not one more.
   const hidden = MeasurementVisitCopies(head.payload), study = MeasurementStudies(head.payload);
-  const conflicts = MeasurementStudyConflicts(head.payload, observations);
+  const {conflicts, copied: undated} = MeasurementStudyNotes(head.payload, observations);
   for (const key of hidden.values()) represented.add(key);
   const therapy = observations.filter(p => p.ghId && !hidden.has(p.ghId));
   const rows = [];
@@ -14813,7 +14820,8 @@ async function MeasurementTimeline(points, head, session) {
       }
       const conflict = conflicts.find(({gdzie, pomiar}) => gdzie === 'wizyta' ? group.current : MeasurementOf(group)(pomiar));
       if (study && group.current) event.boneAgeYears = study.wizyta?.lata ?? null;
-      if (conflict) event.boneAgeConflict = {liczona: conflict.liczona, wPunktach: conflict.wPunktach};
+      else if (conflict || undated.some(MeasurementOf(group))) event.boneAgeYears = conflict?.liczona ?? null;
+      if (conflict) event.boneAgeConflict = MeasurementStudyConflict(conflict);
       rows.push(event);
     }
   }
@@ -18236,8 +18244,10 @@ function MeasurementTimelineVelocity(rows, dots, payload) {
   const treated = !MeasurementUseBasic() && Array.isArray(payload?.ghTherapyPoints) && payload.ghTherapyPoints.length > 0;
   for (const dot of dots) {
     const matches = rows.filter(row => row.rowKey === dot.rowKey);
-    // P-WIEK-KOSTNY-ODCZYT: except the dot of the visit's own measurement, which takes its bone age.
-    if (matches.length && (treated || !MeasurementUseBasic() && matches.some(row => row.rowRef?.current))) {
+    // P-WIEK-KOSTNY-ODCZYT: except the dot of the visit's own measurement and of a row that holds only a copied value
+    // of unknown time. Both take the bone age of their entry.
+    if (matches.length && (treated || !MeasurementUseBasic() &&
+      matches.some(row => row.rowRef?.current || row.boneAgeYears === null && dot.boneAgeYears != null))) {
       const known = matches.filter(row => row.boneAgeYears > 0);
       const own = known.filter(row => row.rowRef).sort((a,b) => (b.dateISO || '').localeCompare(a.dateISO || ''))[0];
       dot.boneAgeYears = own ? own.boneAgeYears : new Set(known.map(row => row.boneAgeYears)).size === 1 ? known[0].boneAgeYears : null;

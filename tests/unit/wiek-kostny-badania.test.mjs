@@ -212,6 +212,51 @@ describe('Odczyt zapisanej karty', () => {
     expect(badanie({rows, context:ctx(st(9.5, 138))})).toEqual([9.5, 138, 'wizyta']);
     expect(badanie({rows, context:ctx(legacy(9, 138))})).toBe(null);
   });
+  it('pole wizyty i jej własny wiersz historii z inną wartością: liczy się pole, a różnica jest zgłoszona', () => {
+    const wlasny = [row(130, 8.5), {...row(138, 9), uid:UID}], odczyt = badaniaZapisu(karta({rows:wlasny, context:ctx(st(11, 138))}));
+    expect(skrot(odczyt.badanie)).toEqual([11, 138, 'wizyta']);
+    expect(odczyt.konflikty).toMatchObject([{gdzie:'wizyta', liczona:11, wiersz:9, wPunktach:[], punkty:[]}]);
+    expect(badaniaZapisu(karta({rows:wlasny, context:ctx(st(9, 138))})).konflikty).toEqual([]);
+    // Ocena późniejszego pomiaru: wartość pola, a nie dwa sprzeczne badania jednego miesiąca.
+    const pozniej = badaniaZapisu(karta({rows:[...wlasny, row(144)], context:ctx(st(11, 138))}), {ageMonths:144});
+    expect([skrot(pozniej.badanie), pozniej.niepewne]).toEqual([[11, 138, 'historia'], false]);
+  });
+
+  it('wiersz tej wizyty z przepisaną wartością bez czasu jest na liście przepisanych', () => {
+    const wlasny = {...row(138, 12), uid:UID};
+    expect(badaniaZapisu(karta({rows:[row(126, 11), wlasny], context:ctx(null, legacy(12, 138))})))
+      .toMatchObject({badanie:{lata:11, atAgeMonths:126}, przepisane:[wlasny]});
+  });
+
+  it('ciąg przepisanych wartości nie zależy od ocenianego pomiaru', () => {
+    // 138 = 13 przerywa ciąg liczb 12, więc 126 = 12 jest badaniem także wtedy, gdy oceniamy pomiar z 126 miesiąca.
+    const zapis = karta({rows:[row(126, 12), row(138, 13)], context:null, skalar:12, user:{age:12, ageMonths:6}});
+    expect(badaniaZapisu(zapis).przepisane).toEqual([]);
+    expect(skrot(badaniaZapisu(zapis, {ageMonths:126}).badanie)).toEqual([12, 126, 'historia']);
+    const ciag = karta({rows:[row(126, 12), row(138, 12)], context:null, skalar:12, user:{age:12, ageMonths:6}});
+    expect(badaniaZapisu(ciag, {ageMonths:126})).toMatchObject({badanie:null, przepisane:[{uid:'m-126'}]});
+  });
+
+  it('wskazuje sprzeczne punkty GH, które odebrały wynik, a nie te sprzed nowszego badania', () => {
+    const dwa = (m, a, b) => [gh('a' + m, m, a, {measurementUid:'m-' + m}), gh('b' + m, m, b, {measurementUid:'m-' + m})];
+    expect(badaniaZapisu(karta({rows:[row(130)], points:dwa(130, 9, 9.5)})).sporny).toMatchObject({gdzie:'historia', atAgeMonths:130, wPunktach:[9, 9.5]});
+    expect(badaniaZapisu(karta({points:[gh('n', 138, 9, WIZYTY), gh('m', 138, 9.5, WIZYTY)]})).sporny).toMatchObject({gdzie:'wizyta', wPunktach:[9, 9.5]});
+    expect(badaniaZapisu(karta({rows:[row(120), row(130, 9)], points:dwa(120, 8, 8.5)}))).toMatchObject({niepewne:false, sporny:null, badanie:{lata:9}});
+    const dwaPomiary = [row(130, 9), row(130, 10, {uid:'m-x', height:131})];
+    expect(badaniaZapisu(karta({rows:[row(120), ...dwaPomiary], points:dwa(120, 8, 8.5)}))).toMatchObject({niepewne:true, sporny:null});
+    // Wiersz z przepisaną liczbą 12 i dwa punkty z innymi wartościami: też niepewne, a nie starsze badanie.
+    expect(badaniaZapisu(karta({rows:[row(120, 8), row(130, 12)], points:dwa(130, 9, 9.5), context:ctx(null, legacy(12, 138))})))
+      .toMatchObject({niepewne:true, badanie:null, sporny:{atAgeMonths:130}});
+  });
+
+  it('jeden identyfikator w dwóch miesiącach nie łączy punktów GH', () => {
+    const punkty = [gh('a', 134, null, {measurementUid:'m-ten-sam'}), gh('b', 126, 9.5, {measurementUid:'m-ten-sam'})];
+    const pomiary = punkty.map(p => ({ghId:p.id, uid:p.measurementUid, ageMonths:p.ageYears * 12 + p.ageMonths, height:p.height, weight:p.weight, boneAgeYears:p.boneAge}));
+    for (const lista of [pomiary, pomiary.slice().reverse()]) {
+      expect(skrot(badaniaKostne({wizyta:{ageMonths:138}, pomiary:lista, punkty}).badanie)).toEqual([9.5, 126, 'gh']);
+    }
+  });
+
   it('unieważniony punkt w parze z wierszem nie daje ostrzeżenia', () => {
     const pomiar = row(126, 9), punkt = gh('a', 126, 9.5, {invalidatedAtISO:'2026-06-01'});
     expect(badaniaKostne({wizyta:{ageMonths:138}, pomiary:[pomiar], punkty:[punkt], pary:[{punkt, pomiar}]}).konflikty).toEqual([]);

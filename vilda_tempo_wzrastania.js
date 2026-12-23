@@ -645,7 +645,8 @@
     var historia = pomiary.map(function (r) {
       // Pomiar, który ma tylko punkty leczenia: jeden wiersz może reprezentować kilka punktów o tym samym identyfikatorze.
       var zPunktu = r.ghId == null ? [] : punkty.filter(function (p) {
-        return String(p.id) === String(r.ghId) || !!p.measurementUid && p.measurementUid === r.uid;
+        return String(p.id) === String(r.ghId) ||
+          !!p.measurementUid && p.measurementUid === r.uid && miesiacPunktu(p) === miesiacBadania(r.ageMonths);
       });
       var wlasne = pary.filter(function (para) { return para.pomiar === r && zPunktu.indexOf(para.punkt) < 0; })
         .map(function (para) { return para.punkt; }).concat(zPunktu);
@@ -656,7 +657,7 @@
     });
     var wlasnyWiersz = historia.filter(function (x) { return wizyta.uid && x.r.uid === wizyta.uid && x.r.ghId == null && x.miesiac === at; })[0] || null;
     historia = historia.filter(function (x) {
-      return x.miesiac != null && nieZaPozno(x.r, x.miesiac) && !(wizyta.uid && x.r.uid === wizyta.uid) &&
+      return x.miesiac != null && !(wizyta.uid && x.r.uid === wizyta.uid) &&
         !(x.r.ghId != null && wizytyGh.some(function (p) { return String(p.id) === String(x.r.ghId); }));
     }).sort(function (a, b) { return a.miesiac - b.miesiac; });
 
@@ -678,16 +679,19 @@
         x.lata = jedyna(x.wPunktach.filter(function (v) { return v !== dawna.lata; }));
       }
     });
+    // Dopiero teraz odpadają pomiary późniejsze niż oceniany: ciąg przepisanych wartości nie zależy od tego, co oceniamy.
+    historia = historia.filter(function (x) { return nieZaPozno(x.r, x.miesiac); });
 
     // 1. Pomiar ocenianej wizyty.
     var pole = datowane(biezace) && miesiacBadania(biezace.atAgeMonths) === at ? lataKostne(biezace.years) : null;
     var zPunktow = rozne(wizytyGh.map(function (p) { return lataKostne(p.boneAge); })).filter(function (v) {
       return !bezCzasu.some(function (dawna) { return dawna.lata === v && (dawna.miesiac == null || dawna.miesiac === at); });
     });
-    var zWiersza = wlasnyWiersz && !bezCzasu.some(function (dawna) { return dawna.lata === wlasnyWiersz.wpis; }) ? wlasnyWiersz.wpis : null;
+    var wlasnaPrzepisana = !!wlasnyWiersz && bezCzasu.some(function (dawna) { return dawna.lata === wlasnyWiersz.wpis; });
+    var zWiersza = wlasnyWiersz && !wlasnaPrzepisana ? wlasnyWiersz.wpis : null;
     var liczona = pole != null ? pole : zWiersza != null ? zWiersza : jedyna(zPunktow);
-    if (zPunktow.some(function (v) { return v !== liczona; })) konflikty.push({
-      gdzie: 'wizyta', uid: wizyta.uid || null, atAgeMonths: at, liczona: liczona, wPunktach: zPunktow,
+    if (zPunktow.some(function (v) { return v !== liczona; }) || zWiersza != null && zWiersza !== liczona) konflikty.push({
+      gdzie: 'wizyta', uid: wizyta.uid || null, atAgeMonths: at, liczona: liczona, wiersz: zWiersza, wPunktach: zPunktow,
       punkty: wizytyGh.map(function (p) { return p.id; })
     });
     var tejWizyty = liczona == null ? null : {
@@ -699,14 +703,15 @@
     var badania = [], sporne = [];
     historia.forEach(function (x) {
       var wartosci = rozne([x.przepisana ? null : x.wpis].concat(x.wPunktach));
-      if (wartosci.length > 1 || x.przepisana && x.wPunktach.some(function (v) { return v !== x.wpis; })) konflikty.push({
+      var konflikt = wartosci.length > 1 || x.przepisana && x.wPunktach.some(function (v) { return v !== x.wpis; }) ? {
         gdzie: 'historia', pomiar: x.r, uid: x.r.uid || null, atAgeMonths: x.miesiac, liczona: x.lata, wiersz: x.wpis, wPunktach: x.wPunktach,
         punkty: x.punkty.map(function (p) { return p.id; })
-      });
+      } : null;
+      if (konflikt) konflikty.push(konflikt);
       var opis = { lata: x.lata, atAgeMonths: x.miesiac, ageMonths: x.miesiac, dateISO: x.r.dateISO || null,
         uid: x.r.uid || null, zrodlo: x.r.ghId != null ? 'gh' : 'historia' };
       if (x.lata != null) badania.push(opis);
-      else if (!x.przepisana && x.wPunktach.length > 1) sporne.push(opis);
+      else if (x.wPunktach.filter(function (v) { return !x.przepisana || v !== x.wpis; }).length > 1) sporne.push(Object.assign(opis, { konflikt: konflikt }));
     });
     // Źródło `history` to kopia odczytana kiedyś z wiersza albo punktu GH. Gdy mamy samą historię, liczy się oryginał:
     // po jego poprawce, usunięciu albo rozpoznaniu wartości przepisanej kopia nie wraca jako badanie.
@@ -722,7 +727,11 @@
     var najnowsze = badania[badania.length - 1] || null;
     var nierozstrzygniete = badania.slice(0, -1).some(function (b) {
       return b.lata !== najnowsze.lata && !(porownaj(b, najnowsze) < 0);
-    }) || sporne.some(function (b) { return !najnowsze || !(porownaj(b, najnowsze) < 0); });
+    });
+    sporne = sporne.filter(function (b) { return !najnowsze || !(porownaj(b, najnowsze) < 0); });
+    nierozstrzygniete = nierozstrzygniete || sporne.length > 0;
+    // Punkty leczenia jednego pomiaru z różnymi wartościami, które odebrały wynik. Null, gdy różnią się dwa pomiary.
+    var sporny = rozne(zPunktow).length > 1 ? konflikty[0] : sporne.length ? sporne[sporne.length - 1].konflikt : null;
 
     var niepewne = !tejWizyty && (rozne(zPunktow).length > 1 || nierozstrzygniete);
     var badanie = tejWizyty || (niepewne ? null : najnowsze);
@@ -732,10 +741,12 @@
       badanie: badanie,
       poprzednie: nierozstrzygniete ? null : najnowsze,
       niepewne: niepewne,
+      sporny: niepewne ? sporny : null,
       bezCzasu: dawna,
       konflikty: konflikty,
       // Pomiary, przy których stoi tylko przepisana wartość bez czasu: nie wchodzą też do przyrostu wieku kostnego.
-      przepisane: historia.filter(function (x) { return x.przepisana && x.lata == null; }).map(function (x) { return x.r; }),
+      przepisane: historia.filter(function (x) { return x.przepisana && x.lata == null; })
+        .concat(wlasnaPrzepisana ? wlasnyWiersz : []).map(function (x) { return x.r; }),
       norma: badanie ? { baMonths: Math.round(badanie.lata * 12), atAgeMonths: badanie.atAgeMonths }
         : !niepewne && dawna != null ? { baMonths: Math.round(dawna * 12), atAgeMonths: null } : null
     };
@@ -775,6 +786,8 @@
     if (oceniany) {
       var odczyt = badaniaZapisu(payload), sporna = odczyt.konflikty.filter(function (k) { return k.gdzie === 'wizyta' && k.liczona == null; })[0];
       if (odczyt.wizyta || sporna) {
+        // Jej własny wiersz historii jest już policzony w odczycie wizyty.
+        dodatkowe = dodatkowe.filter(function (r) { return r.ghId != null || !uid || r.uid !== uid; });
         var pomiarWizyty = { ageMonths: miesiacWizyty, dateISO: pomiarBiezacy.dateISO, boneAgeYears: odczyt.wizyta && odczyt.wizyta.lata, uid: uid };
         dodatkowe.push(pomiarWizyty);
         if (sporna) punkty.forEach(function (p) {

@@ -1201,7 +1201,7 @@
     if (!study) return '';
     var counted = study.badanie;
     return '#' + JSON.stringify([counted && [counted.lata, counted.atAgeMonths, counted.zrodlo], study.niepewne, study.bezCzasu,
-      study.konflikty.map(function (item) { return [item.gdzie, item.atAgeMonths, item.liczona, item.wPunktach]; })]);
+      study.konflikty.map(function (item) { return [item.gdzie, item.atAgeMonths, item.liczona, item.wiersz, item.wPunktach]; })]);
   }
   // The panel the section shows: the host's panel of the shown version, or — when the open visit's working list differs from
   // it — the host's card built from the working list (decision 1; the first point of a patient without points, decision 7).

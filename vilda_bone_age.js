@@ -15,7 +15,7 @@
   // Wiersze (po wyczyszczeniu także punkty GH) poprzedniego pacjenta: do końca przebudowy formularza stoją jeszcze na stronie.
   var oldRows = null;
   var oldPoints = null;
-  // Wiek kostny i miesiąc każdego wiersza historii sprzed poprawki lekarza.
+  // Każdy wiersz historii widziany od wczytania. Wartość ma tylko ten, z którego pochodzi state.last.
   var rowStudies = new WeakMap();
 
   function number(value) {
@@ -315,9 +315,13 @@
     })[0] || null;
   }
 
+  function undatedText(value) {
+    return 'W karcie jest też ' + yearsText(value) + ' o nieznanym czasie oznaczenia.';
+  }
+
   function studyText(found) {
     if (found.niepewne) {
-      var points = found.konflikty.filter(function (item) { return item.gdzie === 'wizyta' && item.liczona === null; })[0];
+      var points = found.sporny;
       if (!points) return 'Dwa różne wieki kostne z tego samego miesiąca. Podaj dzień badania albo popraw wartość.';
       var values = points.wPunktach.map(function (value) { return value.toFixed(1).replace('.', ',') + ' l.'; });
       return 'Punkty leczenia tego pomiaru mają różny wiek kostny: ' + values.slice(0, -1).join(', ') + ' i ' + values[values.length - 1] +
@@ -325,7 +329,8 @@
     }
     var last = found.wizyta && found.wizyta.zrodlo === 'gh' ? found.wizyta : found.poprzednie;
     if (last) return lastText({ years: last.lata, atAgeMonths: last.atAgeMonths }) +
-      (found.bezCzasu === null ? '' : ' W karcie jest też ' + yearsText(found.bezCzasu) + ' o nieznanym czasie oznaczenia.');
+      (found.bezCzasu === null ? '' : ' ' + undatedText(found.bezCzasu));
+    if (found.wizyta && found.bezCzasu !== null) return undatedText(found.bezCzasu);
     var later = found.badanie ? null : laterStudy();
     if (later) return 'Wiek kostny ' + yearsText(later.years) + ' oznaczono przy wieku ' + formatAge(later.atAgeMonths) +
       ', późniejszym niż wiek tej wizyty, dlatego nie wchodzi do obliczeń. Jeśli dotyczy tej wizyty, wpisz go ponownie.';
@@ -363,10 +368,12 @@
     return !!last && last.source !== 'legacy' && row.years !== null && row.at !== null && row.at === last.atAgeMonths;
   }
 
-  // Wartość sprzed poprawki zostaje do zdarzenia, które ją ogłasza: okno „Dane i pomiary” przelicza kartę już wcześniej.
+  // O tym, z którego wiersza jest state.last, decyduje stan wiersza przed poprawką: przy pierwszym odczycie po wczytaniu albo
+  // przy wejściu do wiersza. Wiersz, który ma ten miesiąc tylko w trakcie wpisywania wieku, nie jest jego źródłem.
   function noteRow(node) {
-    var known = rowStudies.get(node), therapy = node.getAttribute('data-gh-id') || node.getAttribute('data-gh-sync') === 'true';
-    if (!therapy && (!known || !isLast(known))) rowStudies.set(node, rowStudy(node));
+    if (rowStudies.has(node) || node.getAttribute('data-gh-id') || node.getAttribute('data-gh-sync') === 'true') return;
+    var study = rowStudy(node);
+    rowStudies.set(node, isLast(study) ? study : null);
   }
 
   function followRow(before, after) {
@@ -390,7 +397,18 @@
   }
 
   function rowRemoved(node) {
-    if (!w.__vildaPersistRestoring) followRow(rowStudies.get(node) || rowStudy(node), null);
+    if (w.__vildaPersistRestoring) return;
+    noteRow(node);
+    followRow(rowStudies.get(node), null);
+  }
+
+  // „Przyjmij dane z bazy”: przyjęte pomiary mogły zabrać ze sobą badanie, z którego jest state.last. Formularz bierze wtedy
+  // `last` z zapisanej karty, inaczej następny zapis przywróciłby dawne. Pole tej wizyty zostaje bez zmian.
+  function acceptLast(submitted, saved) {
+    var before = normaliseContext(submitted), after = normaliseContext(saved);
+    if (!rule() || !before || !after || !state || JSON.stringify(state.last) !== JSON.stringify(before.last)) return;
+    state.last = after.last;
+    persist();
   }
 
   // Nowe dane w formularzu. Napis powstaje z samego kontekstu, a tabelę i punkty czyta najbliższe przeliczenie.
@@ -632,9 +650,13 @@
     });
   }
 
+  function historyRow(target) {
+    return target && target.closest?.('#advMeasurements .measure-row') || null;
+  }
+
   function onInput(event) {
     var target = event && event.target;
-    if (target && target.closest?.('#advMeasurements .measure-row')) rowsEdited();
+    if (historyRow(target)) rowsEdited();
     if (!target || ['advBoneAge', 'age', 'ageMonths'].indexOf(target.id) < 0) return;
     if (target.id === 'advBoneAge' && !applying && !w.__vildaPersistRestoring) {
       ensure();
@@ -652,6 +674,10 @@
     if (!w.document || !w.document.addEventListener) return;
     w.document.addEventListener('input', onInput, true);
     w.document.addEventListener('change', onInput, true);
+    w.document.addEventListener('focusin', function (event) {
+      var row = historyRow(event.target);
+      if (row && rule()) { ensure(); noteRow(row); }
+    }, true);
     w.document.addEventListener('vilda:patient-choice', function () { capture(); });
     if (w.addEventListener) w.addEventListener('vilda:user-state-cleared', clear);
     // Persistence restores globals/fields after scripts boot; defer hydration to
@@ -681,6 +707,7 @@
     measurementsForReading: measurementsForReading,
     rowsEdited: rowsEdited,
     rowRemoved: rowRemoved,
+    acceptLast: acceptLast,
     clear: clear
   };
   boot();

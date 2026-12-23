@@ -140,6 +140,17 @@ describe('listy punktów GH: wiek kostny pomiaru i ostrzeżenie o dwóch wartoś
     expect([puste.ostrzezenia(), puste.wiersze()[0]]).toEqual([[], ['g-t', ['wiek kostny 9,0 l. (z tej wizyty)'], false]]);
   });
 
+  it('pole wizyty różni się tylko od jej wiersza historii: punkt GH zgodny z polem jest bez ostrzeżenia', () => {
+    const tej = (boneAge) => [START, gh('g-t', 'continue', 11, 0, 28, 134.8, {measurementUid:'m-teraz', boneAge})];
+    const wiersze = [wiersz(132, 134.8, 28, 8, {uid:'m-teraz'})], pole = kontekst(badanie(9, 132));
+    const zgodny = strona({punkty:tej(9), wiersze, kontekstBadania:pole});
+    expect(zgodny.win.VildaBoneAge.study().konflikty).toMatchObject([{gdzie:'wizyta', liczona:9, wiersz:8, wPunktach:[9]}]);
+    expect([karta(zgodny).ostrzezenia(), karta(zgodny).wiersze()[0]]).toEqual([[], ['g-t', ['wiek kostny 9,0 l.'], false]]);
+    // Puste pole: liczy się wiersz tej wizyty, więc tekst mówi o historii pomiarów.
+    expect(karta(strona({punkty:tej(9), wiersze})).ostrzezenia()[0][1]).toBe('Wiek 11 l. 0 mies. Punkt leczenia ma wiek kostny 9,0 l., '
+      + 'a historia pomiarów 8,0 l. Obliczenia korzystają z 8,0 l. Sprawdź wynik badania i popraw błędną wartość.');
+  });
+
   it('wartość bez czasu oznaczenia nie trafia do żadnego punktu', () => {
     const k = karta(strona({punkty:[START, gh('g-t', 'continue', 11, 0, 28, 134.8, {measurementUid:'m-teraz'}), K123({measurementUid:'m-123'})],
       wiersze:[W123(null)], kontekstBadania:kontekst(badanie(8, 132, 'legacy'))}));

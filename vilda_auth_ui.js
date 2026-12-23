@@ -3583,7 +3583,7 @@ var Wk_ZRODLA={wizyta:"z tej wizyty",historia:"z historii pomiar\xF3w",gh:"z pun
 /* „9,0 l.”, „9,25 l.” — zapis wieku kostnego w ostrzezeniach i w Historii. */
 function Wk_lata(t){return(Number(t.toFixed(1))===t?t.toFixed(1):String(t)).replace(".",",")+" l."}
 function Wk_kafel(b){
-  var x=b.badanie,sporny=(b.konflikty||[]).filter(function(k){return k.liczona==null})[0];
+  var x=b.badanie,sporny=b.sporny;
   if(!x)return b.niepewne?fe("warn","Wiek kostny (ost.)","\u2014","",sporny?"Punkty leczenia tego pomiaru maj\u0105 r\xF3\u017Cny wiek kostny: "+
     sporny.wPunktach.map(Wk_lata).join(" i ")+" Do czasu poprawy pomiar jest liczony bez wieku kostnego.":
     "Dwa r\xF3\u017Cne wieki kostne z tego samego miesi\u0105ca. Podaj dzie\u0144 badania albo popraw warto\u015B\u0107."):null;
@@ -6920,7 +6920,7 @@ function GhL(t){return String(t).replace(".",",")}
 function Wk_ostrzezenieHistorii(t){
   const c=t&&t.boneAgeConflict;
   if(!c||i.VildaGrowthMode?.free())return"";
-  const lata=(Array.isArray(c)?c:[c.wiersz??c.liczona].concat(c.wPunktach||[])).map(v=>GhBa({boneAgeYears:v}))
+  const lata=(Array.isArray(c)?c:[c.wiersz,c.liczona].concat(c.wPunktach||[])).map(v=>GhBa({boneAgeYears:v}))
     .filter((v,n,l)=>v!==null&&l.indexOf(v)===n).map(Wk_lata);
   return"\u26A0 "+(lata.length>1?"Różne wieki kostne tego pomiaru: "+lata.slice(0,-1).join(", ")+" i "+lata[lata.length-1]:"Różne wieki kostne tego pomiaru.")+" Sprawdź wynik badania.";
 }
