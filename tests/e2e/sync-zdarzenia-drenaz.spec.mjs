@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { utworzAtrapeWorkera } from '../support/atrapa-workera-sync.mjs';
 import { podlaczAtrapeDoKontekstu } from '../support/atrapa-workera-route.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // E2-PR4c (P-SYNC-DRENAZ-ZDARZEN) — drenaż zdarzeń z kwarantanną na prawdziwej przeglądarce: prawdziwy sejf (kwarantanna
 // w IndexedDB) i prawdziwe vilda_sync.js na „Komputerze prywatnym”, serwer synchronizacji to atrapa workera v37a
@@ -57,6 +58,7 @@ async function przygotuj(page, context, flaga) {
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked() && Boolean(window.VildaSync && window.VildaSync.detectApi));
+  await czekajNaPlanKonta(page);
   const start = await page.evaluate(async () => {
     window.VILDA_EVENT_LOG = true; // kopertę zdarzenia daje kolejka tej strony także przy fladze wyłączonej (tylko budowa wiersza)
     const patient = await window.VildaVault.savePatient({
@@ -163,6 +165,7 @@ async function przygotujOdsylanie(page, context, browser, klucz) {
   const userId = (await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO)).userId;
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked() && Boolean(window.VildaSync && window.VildaSync.detectApi));
+  await czekajNaPlanKonta(page);
   const start = await page.evaluate(async () => {
     window.VILDA_EVENT_LOG = true; // koperta rozruchu z kolejki tej strony (przed pierwszym health z „events”)
     const r = await window.VildaVault.savePatient({
@@ -191,12 +194,15 @@ async function przygotujOdsylanie(page, context, browser, klucz) {
   const pageB = await ctxB.newPage();
   await pageB.goto('/index.html', { waitUntil: 'load' });
   await pageB.waitForFunction(() => Boolean(window.VildaVault));
-  await pageB.evaluate(async ([u, pw, P, v]) => {
+  await pageB.evaluate(async ([u, pw]) => {
     window.VILDA_EVENT_LOG = true;
     if (!window.VildaVault.isUnlocked()) await window.VildaVault.unlockUser(u, pw);
+  }, [userId, HASLO]);
+  await czekajNaPlanKonta(pageB);
+  await pageB.evaluate(async ([P, v]) => {
     const s = (await window.VildaVault.getPatient(P)).snapshots.find((x) => x.snapshotId === v);
     await window.VildaVault.updateSnapshotPayload(P, v, { ...s.payload, user: { ...s.payload.user, weight: 17.2 } }, { preserveSavedAt: true });
-  }, [userId, HASLO, start.P, start.v]);
+  }, [start.P, start.v]);
   const envB=await takeMutation(pageB,'snap',start.P+'/'+start.v);
   // A: gwiazdka v (wiersz gwiazdki z kolejki — wysłany), potem koperta B w dzienniku atrapy.
   const pusta = await page.evaluate(async ([P, v]) => {
@@ -282,6 +288,7 @@ async function przygotujOdsylanieKosza(page, context, browser, klucz) {
   const userId = (await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO)).userId;
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked() && Boolean(window.VildaSync && window.VildaSync.detectApi));
+  await czekajNaPlanKonta(page);
   const start = await page.evaluate(async () => {
     window.VILDA_EVENT_LOG = true; // koperta rozruchu z kolejki tej strony (przed pierwszym health z „events”)
     const naglowek = (masa) => ({ name: 'Testowy Jan', user: { lastName: 'Testowy', firstName: 'Jan', sex: 'M', age: 6, ageMonths: 2, height: 127, weight: masa } });
@@ -309,11 +316,14 @@ async function przygotujOdsylanieKosza(page, context, browser, klucz) {
   const pageB = await ctxB.newPage();
   await pageB.goto('/index.html', { waitUntil: 'load' });
   await pageB.waitForFunction(() => Boolean(window.VildaVault));
-  await pageB.evaluate(async ([u, pw, P, v]) => {
+  await pageB.evaluate(async ([u, pw]) => {
     window.VILDA_EVENT_LOG = true;
     if (!window.VildaVault.isUnlocked()) await window.VildaVault.unlockUser(u, pw);
+  }, [userId, HASLO]);
+  await czekajNaPlanKonta(pageB);
+  await pageB.evaluate(async ([P, v]) => {
     await window.VildaVault.setSnapshotPinned(P, v, true);
-  }, [userId, HASLO, start.P, start.v]);
+  }, [start.P, start.v]);
   const envB=await takeMutation(pageB,'snap',start.P+'/'+start.v);
   // A: v do Kosza (później niż gwiazdka B; wiersz Kosza z kolejki — wysłany), potem koperta B w dzienniku atrapy.
   const pusta = await page.evaluate(async ([P, v]) => {
@@ -400,6 +410,7 @@ async function przygotujUkrytyWpis(page, context, browser) {
   const userId = (await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO)).userId;
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked() && Boolean(window.VildaSync && window.VildaSync.detectApi));
+  await czekajNaPlanKonta(page);
   const start = await page.evaluate(async () => {
     window.VILDA_EVENT_LOG = true; // koperta rozruchu z kolejki tej strony (przed pierwszym health z „events”)
     const naglowek = (masa) => ({ name: 'Testowy Jan', user: { lastName: 'Testowy', firstName: 'Jan', sex: 'M', age: 6, ageMonths: 2, height: 127, weight: masa } });

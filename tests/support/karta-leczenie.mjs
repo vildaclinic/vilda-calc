@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { czekajNaPlanKonta } from './sesja-czekanie.mjs';
 
 /**
  * P-KARTA-LECZENIE, etap 1 — wspólne dane i pomocnicy specyfikacji karta-leczenie.spec.mjs (komputer) i
@@ -122,6 +123,7 @@ export async function otworz(page) {
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await page.waitForFunction(() => Boolean(window.VildaAuthUI) && Boolean(window.VildaDziennikOtylosciUI) && Boolean(window.ObesityResponseCriteria));
 }
 export const zapisz = (page, rekord) => page.evaluate(async (r) => (await window.VildaVault.savePatient(r, { dedup: false })).patientId, rekord);

@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-OTYLOSC-CYKLE rata 3 (decyzja właściciela 2026-09-30: rekomendacje D1–D8 projektu „Cykle leczenia
 // otyłości” przyjęte; „ruszaj z ratą 3”). Karta pacjenta liczy leczenie otyłości w CYKLACH ze wspólnego
@@ -27,6 +28,7 @@ async function otworzZKontem(page) {
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await page.waitForFunction(() => Boolean(window.VildaAuthUI) && Boolean(window.ObesityResponseCriteria) && Boolean(window.VildaCykleLeczenia));
 }
 
