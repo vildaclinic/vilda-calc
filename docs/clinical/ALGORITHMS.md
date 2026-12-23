@@ -38693,7 +38693,8 @@ Ten sam `null` zostawał tam tylko wtedy, gdy obliczenia po odtworzeniu stanu ni
 3. kształt, kolejność i tożsamość pomiarów takie, jakie zatwierdzi obliczenie
    (`VildaEstimatedIntakeRuntime.buildEstimatedIntakeWindowHistory`).
 
-Tablica w `window.intakeHistory` ma zawsze pierwszeństwo, także pusta `[]`. Usuniętego wiersza nie ma w tabeli, więc nie
+Tablica w `window.intakeHistory` ma zawsze pierwszeństwo, także pusta `[]` (wyjątek od następnej zmiany:
+P-SPOZYCIE-F5-WIERSZ niżej). Usuniętego wiersza nie ma w tabeli, więc nie
 wraca. Pusta tabela bez pełnego bieżącego pomiaru daje `null`, jak dotąd. Pusta tabela z pełnym bieżącym pomiarem daje
 ten jeden pomiar. Wynik kcal/d nie jest zgadywany: w sesji pozostaje `estKcalPerDay: null`, a po przeładowaniu liczy go
 kalkulator.
@@ -38744,7 +38745,7 @@ ich pomiary są nadal w „Wzrastaniu”. Źródło medyczne: nie dotyczy.
   F5 wykonanym po 6 s, ale nie od razu po wpisie; #1383 z tą poprawką w obu przypadkach. Zmiany się uzupełniają.
 - **Usunięcie wiersza i F5 w ciągu ok. 200 ms.** Usunięcie wiersza nie zeruje `window.intakeHistory`, więc sesja dostaje
   jeszcze starą tablicę i wiersz wraca w „Spożyciu”, a w „Wzrastaniu” go nie ma. Zachowanie identyczne na `audyt`.
-  Zgłoszone właścicielowi jako osobny błąd.
+  Zgłoszone właścicielowi jako osobny błąd, naprawiony w P-SPOZYCIE-F5-WIERSZ niżej.
 
 **Uzupełnienie (2026-12-23): zwinięta, pusta karta.** Karta „Szacowane spożycie energii” zostaje zwinięta i pusta, gdy
 BMI i Cole są w normie, a nikt jej nie otworzył. Kalkulator wtedy nie liczy, więc `window.intakeHistory` jest `null`
@@ -38799,6 +38800,77 @@ do jego decyzji reguła modułu ryzyka zostaje bez zmian.
 „NIE SCALAĆ”: „Potwierdzam, zdejmij”.
 
 **Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Czy zlecić osobny błąd z usuniętym wierszem.
+
+## Kalkulator i Gabinet: pomiar usunięty lub poprawiony tuż przed F5 nie wraca w „Szacowanym spożyciu energii” (P-SPOZYCIE-F5-WIERSZ, SW 1.1.875, `app.js` 259, `vilda_data_import_export.js` 181, 2026-12-23)
+
+**Skąd.** Błąd znaleziony przy P-SPOZYCIE-F5 i zlecony przez właściciela 2026-12-22. Istnieje na `audyt` `9e528f3`.
+Zmiana korzysta z funkcji dodanej w P-SPOZYCIE-F5 (#1393). Kolejność przyjął właściciel: praca na bazie #1393,
+scalenie po nim.
+
+**Objaw.** Samodzielny `index.html`, wizyta dziecka z historią pomiarów i policzonym wynikiem. Lekarz usuwa wcześniejszy
+pomiar i w ciągu ok. 200 ms strona zostaje przeładowana. Po F5 pomiar jest z powrotem w „Spożyciu”, a we „Wzrastaniu”
+go nie ma. Wynik kcal/d liczy się z usuniętego pomiaru. Po poprawieniu masy ten sam pomiar ma po F5 w obu tabelach różne
+wartości. Objaw jest ten sam, gdy lekarz zmienia wiersz we „Wzrastaniu”.
+
+**Przyczyna.** Usunięcie i zmiana wiersza planują tylko opóźnione obliczenie (`debouncedIntakeCalc`, 200 ms). Do jego
+końca `window.intakeHistory` zawiera wynik sprzed zmiany. Kolektor daje tej tablicy pierwszeństwo, więc zapis sesji przy
+zamykaniu strony utrwala stary wiersz. Zapis wizyty był bezpieczny, bo najpierw kończy obliczenie.
+
+**Reguła** (komentarze `P-SPOZYCIE-F5-WIERSZ`):
+
+1. `debouncedIntakeCalc` (`app.js`) oznacza dotychczasową tablicę jako nieaktualną
+   (`window.vildaOutdatedIntakeHistories`, `WeakSet`, tylko pamięć karty). Oznaczenie dotyczy tej jednej tablicy. Nowy
+   wynik, „Wyczyść” i wczytany zapis tworzą nową tablicę, więc mają pierwszeństwo jak dotąd. Po nieudanym obliczeniu
+   oznaczenie zostaje.
+2. Gdy tablica jest nieaktualna, `collectUserData` bierze wiersze tabeli i bieżący pomiar z formularza, tą samą funkcją
+   co P-SPOZYCIE-F5 (`uncalculatedIntakeHistory`).
+3. Jeżeli wiersze różnią się od tablicy, wynik kcal/d w sesji to `null`, bo policzono go z innych pomiarów. Po
+   przeładowaniu liczy go kalkulator. Te same wiersze (np. zmiana PAL albo „change” bez zmiany wartości) zostawiają
+   historię i wynik bez zmian.
+4. Gdy tabeli nie da się odczytać (brak modułów, błąd), zostaje dotychczasowa tablica. Historia nie ginie.
+5. Gdy kalkulator nic nie policzył, także przy zwiniętej, pustej karcie, obowiązuje P-SPOZYCIE-F5 bez zmian: wizyta
+   zachowuje własny pomiar. W trakcie prac ta zmiana miała w tym stanie zapisywać `null`, bo zachowanie z #1393 uznano za
+   błąd. Właściciel przyjął je 2026-12-23 (uzupełnienie P-SPOZYCIE-F5, #1415), więc tę część usunięto przed scaleniem.
+
+**Dlaczego nie zerujemy tablicy.** `window.intakeHistory = null` po zmianie wiersza zobaczyłyby też ocena ryzyka zaburzeń
+odżywiania, plan diety i karta leczenia GH. Do końca obliczenia działałyby bez historii. Oznaczenie czyta tylko kolektor.
+
+**Skutki dla stanu zapisu i zapisu wizyty.** Wskaźnik pomija kcal/d i kopie pomiarów z „Wzrastania”, więc nowe `null` nie
+tworzy pozornej zmiany. Po F5 nadal pokazuje „Niezapisane zmiany”, bo pomiar rzeczywiście zmieniono. Zapis wizyty,
+także z menu i z DocPro, nadal najpierw kończy obliczenie i dostaje jego wynik.
+
+**Co się nie zmienia.** Wzory, PAL, sposób liczenia kcal/d, progi i jednostki. Reguły parowania wierszy (P-TEMPO-GH-KOPIA,
+K13). Odtwarzanie sesji i znaczenie `null` oraz `[]`. Format sesji, rekordu i wizyty, sejf, synchronizacja, wygląd.
+
+**Klasyfikacja i wpływ kliniczny.** Zmiana funkcjonalna (integralność sesji roboczej), nie kliniczna w rozumieniu
+AGENTS § 3. Skutek dla lekarza jest widoczny: po F5 wynik kcal/d, ocena ryzyka i plan diety powstają z pomiarów, które
+lekarz zostawił. Wizyty zapisane wcześniej z przywróconym pomiarem nie są naprawiane. Źródło medyczne: nie dotyczy.
+
+**Przypadek `wejście → oczekiwany wynik`** (dane fikcyjne; Antoni z P-SPOZYCIE-F5, 160 cm i 48 kg, policzone 2436 kcal/d).
+
+| Zmiana i F5 przed końcem obliczenia | `audyt` | Po zmianie (jak bez F5) |
+| --- | --- | --- |
+| usunięty pomiar 13 l. 158 cm/46 kg | „Spożycie” z pomiarem, „Wzrastanie” bez; 2436 kcal/d | oba bez pomiaru; 2378 kcal/d |
+| ten pomiar poprawiony na 44 kg | „Spożycie” 46 kg, „Wzrastanie” 44 kg; 2436 kcal/d | 44 kg w obu; 2495 kcal/d |
+
+**Strażnicy.**
+- `tests/e2e/spozycie-f5-po-pomiarze.spec.mjs` (+3): usunięcie, dwa F5 i zapis wizyty; poprawienie i usunięcie z obu
+  tabel; „Wyczyść” zaraz po usunięciu. Obliczenie jest wstrzymane tylko w zamykanym dokumencie.
+- `tests/unit/spozycie-f5-historia.test.mjs` (+5) i `tests/unit/intake-restore-readiness.test.mjs` (+3): pierwszeństwo
+  wierszy, wynik przy tych samych wierszach, usunięte wszystkie wcześniejsze pomiary, brak modułów, nowa tablica, nieudane
+  obliczenie, DocPro bez karty.
+- Punktu 5 pilnują testy z #1415: `tests/e2e/cole-reset-pacjent.spec.mjs` i
+  `tests/e2e/gabinet-spozycie-zwinieta-karta.spec.mjs` (42 → 36 kg: 1280 kcal/d i ostrzeżenie), oba bez zmian.
+- Kontrola negatywna (`app.js` i `vilda_data_import_export.js` z `audyt` `dd949d7`): przeglądarkowe czerwone 2 z 3
+  nowych, jednostkowe 4 z 8. „Wyczyść” i pozostałe jednostkowe opisują zachowanie, które się nie zmienia.
+- Sprawdzone ręcznie w przeglądarce, z żywym kalkulatorem: F5 od razu, po 120 ms i po 260 ms; usunięcie wszystkich
+  wcześniejszych pomiarów; zmiana PAL; konto Free; powłoka `app.html`; korekta zapisanej wizyty.
+
+**Wersje.** `app.js` 258 → 259, `vilda_data_import_export.js` 180 → 181 (`index.html`, `docpro.html`, `kalkulator-klirens.html`, `vilda_smoke_tests.js`); precache append-only; `SW_VERSION` 1.1.874 → 1.1.875; `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje` względem `audyt` `dd949d7`.
+
+**Decyzja właściciela (2026-12-23):** zmiana funkcjonalna, nie kliniczna.
+
+**Co pozostaje decyzją właściciela.** Scalenie i wdrożenie.
 
 ## Gabinet: „Zakończ wizytę” zamyka nową wizytę za pierwszym kliknięciem także na wolnym urządzeniu (P-ZAKONCZ-WIZYTE-ODCISK, SW 1.1.763, `vilda_data_import_export.js` 147, 2026-12-14)
 
@@ -48430,7 +48502,7 @@ całym kontrolerze DocPro: `tests/unit/docpro-karty-zmiana-pacjenta.test.mjs`.
   P-OTYLOSC-FORMULARZ-KOPIA (niżej).
 - Zmierzone w Chromium (komputer i telefon). Safari / iOS niezmierzone.
 
-## Leczenie otyłości — dodana wizyta nie wraca do formularza po F5 (P-OTYLOSC-FORMULARZ-KOPIA, SW 1.1.875, `obesity_therapy_monitor.js` 40, 2026-12-23)
+## Leczenie otyłości — dodana wizyta nie wraca do formularza po F5 (P-OTYLOSC-FORMULARZ-KOPIA, SW 1.1.876, `obesity_therapy_monitor.js` 40, 2026-12-23)
 
 **Zmiana kliniczna: NIE** (progi, ocena wg ChPL, reguły cykli i format zapisu bez zmian; integralność danych — ta sama wizyta nie
 trafia do leczenia dwa razy).
