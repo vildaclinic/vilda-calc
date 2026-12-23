@@ -1698,7 +1698,10 @@ function carryVisitGrowth(target){
   const kept=visitGrowth,data=target.advanced?.data;
   // P-SPOZYCIE-DOROSLY: a new visit of an adult keeps the growth rows of its form, as a child's visit does.
   // Their order is the only record of which measurement in the same month of age was the later one.
-  if(!data&&target.advanced&&target.user?.age>=18&&target.visit&&r.VildaGrowthMode?.pro()&&!ownsGhVisit(kept,target.visit)){
+  // A visit already saved in the vault, or a form with another person's name, never takes the table for its history.
+  if(!data&&target.advanced&&target.user?.age>=18&&target.visit&&r.VildaGrowthMode?.pro()&&
+     ![kept,r.lastLoadedData].some(record=>sameIdentifiedVisit(record?.visit,target.visit))){
+    if((target.visit.patientId||null)!==mainSessionPatientId())return;
     const rows=(r.collectAdvancedMeasurements?.(false)||[]).filter(row=>row&&row.ghSync!==true);
     if(rows.length)target.advanced.data={measurements:de(rows)};
     return;

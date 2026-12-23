@@ -75,6 +75,12 @@ describe.each([['bez wierszy w formularzu', []], ['z wierszami w formularzu', HI
     }
     expect(r.saved).toBe(false); expect(r.alert).toContain(ODMOWA); expect(await w.stan()).toBeUndefined();
   });
+  // Wyjątek opisany w ALGORITHMS.md: pusta lista wygląda dla ochrony sejfu jak utrata historii, nie jak jej usunięcie.
+  it('„×” przy wszystkich pomiarach: „Spożycie” zostaje puste, a „Wzrastanie” z poprzedniej wizyty przywraca sejf', async () => {
+    const w = await nowa(); for (const uid of CZTERY) usunWTabelach(w.h, uid);
+    expect(await save(w.h)).toMatchObject({ saved: true }); const p = await w.stan();
+    expect([p.intake.history, pomiary(p).map(r => r.uid)]).toEqual([[], CZTERY]);
+  });
   it('dawna różnica kopii nie wstrzymuje zapisu; obie wartości zostają, a nowa poprawka po zapisie trafia do obu', async () => {
     const w = await nowa({ kopie: ROZNE });
     expect(await save(w.h)).toMatchObject({ saved: true }); expect(wzrost(await w.stan(), 'm-3')).toEqual([141, 142]);

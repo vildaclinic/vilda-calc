@@ -111,6 +111,23 @@ describe('nic nie przechodzi poza tę samą wizytę', () => {
     const c = env(); open(c, record(c)); const second = record(c); second.advanced.data = null; open(c, second); expect(adv(c)).toBeNull();
     const klirens = env({ table: false }); open(klirens, record(klirens)); expect(adv(klirens)).toBeNull();
   });
+  // P-SPOZYCIE-DOROSLY: same wiersze w tabeli nie wystarczają. Nowa wizyta bierze je tylko dla osoby otwartej w tej karcie
+  // przeglądarki, a zapisana wizyta nie zastępuje nimi pomiarów, których w tej chwili nie może odczytać.
+  it.each([['nowa wizyta', true], ['zapisana wizyta z dopisanym pomiarem', false]])('wiersze w tabeli formularza, %s: inne nazwisko i inny pacjent', (_, fresh) => {
+    const start = () => {
+      const h = env(), nowy = row('m-9', 500, 165, 57.5); open(h, withCopies(h));
+      if (fresh) { h.win.VildaVisitContext.beginNew({ patientId: PID }); h.table = clone(HIST); } else { h.table = [nowy]; h.win.intakeHistory.push(clone(nowy)); h.intakeDom.push(clone(nowy)); }
+      expect(uids(h)).toEqual(['m-1', 'm-2', 'm-3', 'm-4', ...fresh ? [] : ['m-9']]); return h;
+    };
+    const o = start(); o.fields.get('name').value = 'Inna Fikcyjna Osoba'; expect(o.api.collectUserData().visit?.patientId ?? null).toBeNull(); expect(adv(o)).toBeNull();
+    const p = start(); p.storage.set('vildaCurrentPatientId', 'inny-fikcyjny'); expect(adv(p)).toBeNull();
+    if (fresh) return;
+    const l = start(); l.unlocked = false; expect(adv(l)).toBeNull(); l.unlocked = true; expect(uids(l)).toHaveLength(5);
+  });
+  it('pierwsza wizyta nowej osoby, jeszcze bez karty: dopisane starsze pomiary zostają', () => {
+    const h = env({ storage: new Map() }); h.table = [row('m-1', 480, 165, 60)];
+    expect(h.api.collectUserData().visit?.patientId ?? null).toBeNull(); expect(uids(h)).toEqual(['m-1']);
+  });
   it('plan nieustalony i odnowienie PRO: po powrocie PRO wiersze są, w międzyczasie odczyt ich nie dodaje', () => {
     const h = env(); open(h, record(h)); h.mode = 'pending'; const during = adv(h); h.mode = 'pro';
     expect([during, uids(h)]).toEqual([null, ['m-1', 'm-2', 'm-3', 'm-4']]);
@@ -257,6 +274,15 @@ describe('zapis, F5 i Karta', () => {
     remove(z, 'm-9'); expect(uids(z)).toEqual(['m-1', 'm-2', 'm-3', 'm-4']);
     remove(h, 'm-9'); expect(uids(h)).toEqual(['m-1', 'm-2', 'm-3', 'm-4']);
   });
+  // Wizyta sprzed P-SPOZYCIE-DOROSLY ma pomiary tylko w „Spożyciu”. Same dopisane dałyby Karcie niepełną listę.
+  it('zapisana wizyta bez wierszy „Wzrastania”: otwarcie, odświeżenie i dopisane pomiary nie tworzą niepełnej listy', async () => {
+    const h = env({ age: 42, ageMonths: 7 }), rec = withCopies(h); rec.advanced.data = null; open(h, rec);
+    expect([adv(h), h.api.visitGrowthRows()]).toEqual([null, null]); expect(adv(f5(h, rec))).toBeNull();
+    for (const r of [row('m-8', 510, 165, 60), row('m-9', 510, 165, 57.5)]) { h.table.push(clone(r)); h.win.intakeHistory.push(clone(r)); h.intakeDom.push(clone(r)); }
+    expect([adv(h), h.api.visitGrowthRows()]).toEqual([null, null]);
+    const z = f5(h, rec), v = vault(z); expect(await v.save()).toMatchObject({ saved: true });
+    expect([v.saved.advanced.data, v.saved.intake.history.map(r => r.uid)]).toEqual([null, ['m-1', 'm-2', 'm-3', 'm-4', 'm-8', 'm-9']]);
+  });
   it('pomiar dopisany po „Zapisz” zostaje w następnym zapisie; wiersz z tabeli bez kopii w „Spożyciu” nie wraca', async () => {
     const h = env(), prev = withCopies(h); open(h, prev); h.win.VildaVisitContext.beginNew({ patientId: PID }); h.table = clone(HIST);
     const v = vault(h); expect(await v.save()).toMatchObject({ saved: true });
@@ -391,6 +417,7 @@ describe('zapis, F5 i Karta', () => {
   it('zablokowanie sejfu usuwa zapamiętane wiersze; ten sam identyfikator wizyty bez ponownego wczytania ich nie przywraca', () => {
     const locks = [], h = env({ onLock: fn => locks.push(fn), gabinet: true }), rec = record(h); open(h, rec); expect(uids(h)).toHaveLength(4);
     for (const fn of locks) fn(); expect(adv(h)).toBeNull(); h.win.VildaVisitContext.load(rec); expect(adv(h)).toBeNull();
+    h.table = [row('m-9', 500, 165, 57.5)]; expect(adv(h)).toBeNull(); // sam wiersz z tabeli nie zastępuje czterech zapisanych
   });
   it('dorosły -> 17 lat, „Zapisz” i kolejny zapis z tego samego formularza: ukryte wiersze zostają w obu', async () => {
     const h = env(); open(h, withCopies(h)); age(h, 17, 11); h.win.advancedGrowthData = { measurements: [row('m-nowy', 180, 160, 50)] };

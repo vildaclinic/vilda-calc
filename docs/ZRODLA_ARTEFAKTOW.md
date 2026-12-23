@@ -7105,7 +7105,8 @@ i pomiarach z dzieciństwa u osoby dorosłej).
 - `app.js`, `vildaUpdateIntakeCurrentRowFromBasicEvent`: przy zamkniętej, pustej karcie komplet danych osoby od 216.
   miesiąca życia tworzy wiersz bieżącego pomiaru.
 - `vilda_data_import_export.js`, `carryVisitGrowth`: nowa wizyta osoby dorosłej w PRO zapisuje wiersze „Wzrastania”
-  z formularza. Do otwartej wizyty dochodzą wiersze z nowym identyfikatorem i kopią w „Spożyciu”.
+  z formularza, gdy należy do pacjenta otwartego w karcie przeglądarki. Do otwartej wizyty dochodzą wiersze z nowym
+  identyfikatorem i kopią w „Spożyciu”, o ile jej zapis ma „Wzrastanie”.
 - `vilda_data_import_export.js`, `visitGrowthRows`: nowy odczyt wierszy, które zachowałby zapis otwartej wizyty.
   Niczego nie zmienia.
 - `vilda_estimated_intake.js`, `growthHistory(visit)`: kolejność pomiarów osoby dorosłej. Najpierw wiersze

@@ -60162,6 +60162,21 @@ i treść nowego raportu.
   u dziecka. „Wyczyść” i wybór innej osoby nadal usuwają całą tabelę.
   Konto Free działa jak dotąd. Wizyty zapisane wcześniej nie są zmieniane ani
   uzupełniane.
+  Znane ograniczenia:
+  - Każda wizyta ma własną kopię wcześniejszych pomiarów. Korekta dawnej wizyty przez
+    „Edytuj wizytę” nie zmienia jej pomiaru w wizytach późniejszych, a następna nowa
+    wizyta liczy ze starej wartości. U dziecka jest tak samo. U dorosłych to nowe, bo
+    dotąd późniejsza wizyta miała zwykle tylko swój pomiar. Przykład (K 42 lata, 165 cm,
+    PAL 1,6, historia 60 i 64 kg): wizyty 66 kg (42;6) i 65 kg (42;7). Po korekcie
+    pierwszej na 63 kg ma ona 2096 kcal/d. Druga ma nadal w historii 66 kg i 1911 kcal/d.
+    Nowa wizyta 64,5 kg (42;8) ma 66 kg i 2028 kcal/d. Wiersz trzeba więc poprawić także
+    w „Szacowanym spożyciu energii” nowej wizyty.
+  - „Szybka ścieżka” z wyborem istniejącego pacjenta nie przenosi do nowej wizyty
+    wcześniejszych pomiarów „Szacowanego spożycia energii”, u dorosłych i u dzieci,
+    jak dotąd. Do „Wzrastania” trafiają pomiar poprzedniej wizyty i jej „Wzrastanie”.
+    Pozostałe pomiary są nadal w poprzednich wizytach.
+  - Gdy kopie nie mają wspólnego identyfikatora, „×” w „Spożyciu” usuwa tylko tę kopię.
+    Pomiar zostaje we „Wzrastaniu” zapisu. W „Spożyciu” nie wraca i nie wpływa na kcal/d.
 - Uzupełnienie (22.12.2026). Pozycja wiersza w tabeli nie jest daną pomiaru.
   Pomiar przyjęty z bazy lub dopisany na dole staje po ponownym otwarciu wizyty
   na miejscu według wieku. Sama różnica pozycji nie oznacza niezapisanych zmian.
@@ -60696,9 +60711,17 @@ powiązanie z punktem GH, wiek kostny i komentarz.
   zaczęła, tak jak nowa wizyta dziecka (P-SPOZYCIE-DOROSLY, 2026-12-22). Ich kolejność
   mówi, który z dwóch pomiarów z jednego miesiąca wieku był późniejszy. Kopii
   punktów leczenia GH wtedy nie zapisuje, bo formularz odtwarza je z punktów.
+- Wiersze z formularza trafiają tylko do nowej wizyty pacjenta otwartego w tej karcie
+  przeglądarki. Zapis pod innym nazwiskiem ich nie dostaje. Zapisana wizyta, której
+  pomiarów formularz nie pamięta, też nie, żeby część nie zastąpiła całości.
 - Pomiar, który lekarz dopisze w otwartej wizycie osoby dorosłej po odświeżeniu strony
   albo po „Zapisz”, trafia do obu kopii, tak jak pomiar dopisany wcześniej. Dotąd był
-  tylko w „Spożyciu”.
+  tylko w „Spożyciu”. Wyjątek: wizyta osoby dorosłej zapisana bez „Wzrastania”. Pomiar
+  dopisany w jej korekcie jest tylko w „Spożyciu”, jak dotąd. Druga kopia dałaby Karcie
+  niepełną listę. Przykład: w „Spożyciu” 62 kg (40;0), 61 kg (42;0) i 57,3 kg (42;7),
+  dopisane 60 i 57,5 kg (42;6). „Postępy” liczyłyby zmianę od 60 kg jako pierwszego
+  zapisanego pomiaru, choć najstarszy to 62 kg. Wynik spożycia jest w obu wariantach
+  taki sam, 2007 kcal/d, także po odświeżeniu strony i w zapisie.
 - Aplikacja nie dopisuje do nich tempa wzrastania, prognoz, SDS ani odcisku
   obliczeń. Formularz i wyniki osoby dorosłej są takie jak dotąd. W trakcie edycji
   lista „Inny pomiar” w porównaniu ma te same pozycje co w podglądzie tej wizyty.
@@ -60740,6 +60763,8 @@ w „Szacowanym spożyciu energii”, dlatego obowiązuje wyjątek.
 - Nowa poprawka i „×” w „Spożyciu” przed pierwszym zapisem nowej wizyty obejmują
   obie kopie, tak jak u dziecka, także po odświeżeniu strony (P-SPOZYCIE-DOROSLY,
   decyzja właściciela 2026-12-22). Wcześniej taka poprawka wstrzymywała zapis.
+  Wyjątek: gdy przed pierwszym zapisem usunięto „×” wszystkie pomiary, ochrona sejfu
+  przywraca „Wzrastanie” z poprzedniej wizyty. Można je usunąć w Karcie.
 - Zapis jest nadal wstrzymywany, gdy poprawionego pomiaru nie ma we „Wzrastaniu”
   formularza, a sejf przywraca go z poprzedniej wizyty, oraz gdy lekarz przed
   pierwszym zapisem poprawi pomiar, którego kopie różniły się już wcześniej. Trzeba
@@ -60768,6 +60793,10 @@ wcześniejszych wizyt, bez powtórzeń, a „Postępy” rysują się od dwóch 
 Wcześniej był tam tylko ostatni pomiar. „Postępy” osoby bez leczenia liczą zmianę od
 pierwszego zapisanego pomiaru, także z dzieciństwa. Ta reguła się nie zmieniła, ale
 dotyczy teraz również osób z zapisanym wzrostem rodziców.
+Karta nie pokazuje pomiaru, który pacjent ma tylko w „Szacowanym spożyciu energii”,
+a „Postępy” go nie liczą, tak jak dotąd. Przykład: w „Spożyciu” 60 kg (40;0) i 64 kg
+(42;0), potem wizyty 66, 65 i 64,5 kg. „Postępy” liczą zmianę od 64 kg (+0,5 kg),
+a nie od 60 kg.
 
 **Przykłady (dane fikcyjne).** Joanna Fikcyjny, 18 l. 6 mies., 165 cm, 58 kg.
 Zapisana wizyta ma pomiary: 7 l. 0 mies., 123,6 cm, 23,9 kg; 9 l. 0 mies., 135 cm,
