@@ -1391,6 +1391,48 @@ describe('immediate native Save uses only the exact accepted main-session restor
       return { h, rows, model };
     }
 
+    // P-WIEK-KOSTNY-ZAPIS: sejf zmienil w zapisie tylko wiek kostny wiersza i oddal go w przyjeteZBazy. Reszta to prawdziwy formularz.
+    // Uprzaz przywraca szkic tylko w Free; odbudowa tabeli „advanced” to ten sam kod w PRO.
+    it.each([['Free', 9.5, null], ['Free', null, 9.5], ['Free', 9.5, 9]])(
+      '%s: przyjety sam wiek kostny (%s zamiast %s) trafia do formularza, a drugi zapis go nie cofa', async (tryb, wBazie, wFormularzu) => {
+      const pole = v => ({ value: v == null ? '' : String(v) });
+      const h = restoredStart({ prepare(value, source) {
+        value.win.crypto = { randomUUID: () => otherVisit };
+        loadBrowserScript('vilda_bone_age.js', value.win);
+        loadBrowserScript('vilda_visit_context.js', value.win);
+        value.win.__VILDA_HOME_GABINET_PREVIEW__ = true;
+        source.visit = clone(visit);
+        source.advanced.data.measurements = [{ uid: 'fictional-g19', ageMonths: 144, ageYears: 12, height: 151, weight: 41, dateISO: '2025-06-17', boneAgeYears: wFormularzu }];
+      } });
+      await vi.advanceTimersByTimeAsync(5);
+      h.win.lastLoadedData = clone(h.source);
+      h.fields.get('weight').value = '48';
+      const wiersz = () => { const pola = {}; return { pola, dataset: {}, setAttribute() {}, querySelector: s => /^\.adv-(bone-age|height|weight|age-years|age-months)$/.test(s) ? pola[s] = pola[s] || pole('') : null }; };
+      const rows = [wiersz()]; rows[0].querySelector('.adv-bone-age').value = wFormularzu == null ? '' : String(wFormularzu);
+      const table = { querySelectorAll: s => s.startsWith('.measure-row[') ? [] : s.startsWith('.measure-row') ? rows : rows.flatMap(r => Object.values(r.pola)) };
+      h.fields.set('advMeasurements', table);
+      h.win.vildaAppClearHtml = node => { if (node === table) rows.length = 0; };
+      h.win.addAdvMeasurementRow = () => rows.push(wiersz());
+      const save = h.vault.savePatient.getMockImplementation();
+      h.vault.savePatient.mockImplementationOnce(async (payload, options) => {
+        payload.advanced.data.measurements[0].boneAgeYears = wBazie; // tak zmienia ladunek brama po „Przyjmij dane z bazy”
+        const result = await save(payload, options);
+        return Object.assign(result, { przyjeteZBazy: [{ gdzie: 'advanced', pomiar: clone(payload.advanced.data.measurements[0]) }] });
+      });
+      const pierwszy = await h.api.saveUserDataWithReceipt({ ...h.options });
+      expect(pierwszy).toMatchObject({ saved: true, referenceVerified: true, acceptedHistory: true });
+      expect(rows).toHaveLength(1);
+      expect(String(rows[0].pola['.adv-bone-age'].value)).toBe(wBazie == null ? '' : String(wBazie)); // pole, ktore widzi lekarz
+      for (const copy of [h.win.advancedGrowthData, h.win.lastLoadedData.advanced.data, h.main().advanced.data])
+        expect(copy.measurements.map(r => [r.uid, r.height, r.boneAgeYears ?? null])).toEqual([['fictional-g19', 151, wBazie]]);
+      h.fields.get('weight').value = '49';
+      expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
+      const [ladunek, opcje] = h.vault.savePatient.mock.calls[1];
+      expect(ladunek.advanced.data.measurements.map(r => r.boneAgeYears ?? null)).toEqual([wBazie]);
+      expect(opcje.baselinePayload.advanced.data.measurements.map(r => r.boneAgeYears ?? null)).toEqual([wBazie]);
+      expect(h.snapshots()[1].advanced.data.measurements[0].boneAgeYears ?? null).toBe(wBazie);
+    });
+
     it.each(['growthBasic', 'advanced'])('odtwarza %s, a potem respektuje usunięcie pomiaru', async section => {
       const { h, rows, model } = await ordinarySave({ section });
       // The advanced editor normalizes age and optional columns during load.

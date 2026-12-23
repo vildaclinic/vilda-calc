@@ -1849,6 +1849,9 @@ if(c&&c!==t)Dpd_invalidate();if(c&&c!==t){Sn_cancelRequest(Sn_keepRequest);Sn_cl
 // must not hide shell navigation; real overlays still use the geometry check.
 if(el.closest&&el.closest(".vilda-lab-point-preview"))continue;
 var cs=w.getComputedStyle(el);if(cs.position==="fixed"&&cs.display!=="none"&&cs.visibility!=="hidden"&&(Number(cs.opacity)!==0||el.tagName==="DIALOG"&&el.open)){
+// "Sprawdź pomiary" stays below 90% of a narrow phone, and the bar covered its
+// confirm button. It owns the whole interaction as well.
+if(el.tagName==="DIALOG"&&el.open&&el.id==="gbGrowthReview"){n=true;break}
 // The results dialog owns the entire interaction as soon as it opens.
 // Its scale animation can start below the width threshold. There is no
 // further DOM mutation when the final width is reached.

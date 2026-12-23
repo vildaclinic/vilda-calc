@@ -341,6 +341,7 @@ function zapisOkna({ ocena = { ok: true }, modul = true, usuwa = true } = {}) {
     przyciskiZmiany: () => {}, zapamietajWlasne: () => null, cofniecieWlasnych: () => { kolejnosc.push('cofniecie'); },
     odmowaPoNotatkach: () => { kolejnosc.push('odmowa'); }, cofnijPoZamknieciu: () => {}, zamknijWymuszone: () => {},
     usunWierszZrodlowy: vi.fn(() => { kolejnosc.push('usunWiersz'); return usuwa; }),
+    kostnyWierszaWizyty: () => { kolejnosc.push('kostny'); },
     lustraWizyty: () => { kolejnosc.push('lustra'); }, rodzajZmiany: (r) => r, kopiaDanych: (x) => JSON.parse(JSON.stringify(x)),
     zamknijOkno: () => { kolejnosc.push('zamknij'); }, poZapisieKolejnego: () => { kolejnosc.push('kolejny'); },
     zaplanujRysowanie: () => {},
@@ -395,6 +396,9 @@ describe('Poprawka D: kolejność w zapiszKanalemWizyty', () => {
     bez.o.zWiersza = null;
     bez.kontekst.zapiszKanalemWizyty(bez.o, 'wsteczny', false, {});
     for (const z of [edycja, bez]) { expect(z.usun).not.toHaveBeenCalled(); expect(z.kolejnosc).toContain('importDoKarty'); }
+    // P-WIEK-KOSTNY-ZAPIS: tylko „Edytuj” przenosi wiek kostny do wiersza pomiaru, po trwałym zapisie punktu i przed mostkiem.
+    expect(edycja.kolejnosc.slice(0, 3)).toEqual(['zapisz', 'kostny', 'importDoKarty']);
+    expect(bez.kolejnosc).not.toContain('kostny');
   });
 });
 
