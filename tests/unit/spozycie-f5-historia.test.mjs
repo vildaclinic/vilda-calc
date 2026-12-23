@@ -42,6 +42,7 @@ function collect(rows, { history = null, form = {}, pro = true, page = {} } = {}
   const intake = win.collectUserData().intake;
   // Odczyt porównawczy (stan zapisu, zgodność sesji) widzi to samo co zapis.
   expect(win.VildaDataImportExport.captureCurrentUserDataReadOnly({}).intake).toEqual(intake);
+  expect(intake.estKcalPerDay).toBeNull();
   return JSON.parse(JSON.stringify(intake.history));
 }
 
@@ -64,6 +65,12 @@ describe('P-SPOZYCIE-F5: historia spożycia zebrana przed końcem obliczenia', (
   it('usunięty wiersz nie wraca, a pusta tabela pozostaje bez historii', () => {
     expect(collect([STALE_CURRENT, OLDER])).toEqual([HISTORY[0], CURRENT]);
     expect(collect([], { form: { height: '', weight: '' } })).toBeNull();
+  });
+
+  it('przy zwiniętej, pustej karcie ma sam bieżący pomiar, bez wyniku kcal', () => {
+    const empty = [row(['', '', '', '']), row(['', '', '', ''], { locked: true })];
+    for (const rows of [[], empty]) for (const pro of [true, false]) expect(collect(rows, { pro })).toEqual([CURRENT]);
+    expect(collect(empty, { form: { weight: '' } })).toBeNull();
   });
 
   it('zatwierdzony wynik obliczenia ma pierwszeństwo przed tabelą, także pusty', () => {

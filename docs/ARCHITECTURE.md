@@ -328,7 +328,8 @@ Lokalne `hidden` nie uprawnia do usunięcia referencji.
 porównuje wspólną sesję bez zapisywania formularza. Dotyczy to również ponownego
 zapisu tego samego pacjenta w innej ramce. Uzgodnienie czeka na odtworzenie
 sesji i zakończenie publikacji bazy, nie anuluje kolejki rzeczywistej edycji
-i zachowuje stan trwającego zapisu lub błędu. Powłoka odzwierciedla gotowy
+i zachowuje stan trwającego zapisu lub błędu. Zmiana użytkownika sprzed publikacji
+bazy nie wchodzi do niej: bazą jest odczyt formularza sprzed tej zmiany. Powłoka odzwierciedla gotowy
 wskaźnik właściwego pacjenta także na trasach bez własnego wskaźnika;
 nie wymusza stanów ukrytych ramek przez `_forceTransition()`.
 Autosave importera również sprawdza `VildaPanelPacjent.nieaktualny()` przed
@@ -825,8 +826,9 @@ lub tablicą ma pierwszeństwo przed przejściowym `window.intakeHistory`:
 `applyLoadedData` przekazuje je jawnie do `rehydrateIntakeFromState`.
 `null` i `[]` oznaczają brak zapisanej historii, więc pośrednie przeliczenie
 starszych wspólnych danych nie może dopisać ich jako pomiaru historycznego.
-Przy zapisie `null` w `window.intakeHistory` znaczy tylko „jeszcze nie policzono”:
-do końca obliczenia `collectUserData` bierze historię z wierszy tabeli
+Przy zapisie `null` w `window.intakeHistory` znaczy tylko „nie policzono”:
+obliczenie jeszcze trwa albo karta „Szacowane spożycie energii” jest zwinięta
+i pusta, więc nie ruszyło. `collectUserData` bierze wtedy historię z wierszy tabeli
 i bieżącego pomiaru (P-SPOZYCIE-F5). Policzona tablica, także `[]`, ma pierwszeństwo.
 Przy pełnych danych bieżący wiersz korzysta z wieku, wzrostu i masy
 z `user` tego samego zapisu. W trakcie F5 widoczny wiek z daty urodzenia może

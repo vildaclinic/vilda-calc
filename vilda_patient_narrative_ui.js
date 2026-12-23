@@ -32,10 +32,11 @@
     return typeof v === 'number' && isFinite(v) ? v : null;
   }
 
-  function polePliku(id) {
-    if (!w.document || typeof w.document.getElementById !== 'function') return null;
-    var el = w.document.getElementById(id);
-    return el ? num(el.value) : null;
+  // Wzrost rodzica z danych karty albo z pola; 0 cm znaczy „brak danych”, tak jak puste pole.
+  function wzrostRodzica(x, id) {
+    var el = w.document && typeof w.document.getElementById === 'function' ? w.document.getElementById(id) : null;
+    var v = num(x), pole = el ? num(el.value) : null;
+    return v > 0 ? v : (pole > 0 ? pole : null);
   }
 
   // Etykiety metod, gdy karta nie dala wlasnych (predictionReliability obejmuje BP,
@@ -267,8 +268,8 @@
       ? d.finalHeightPrediction.agreementLabel
       : (d.predictionReliability && d.predictionReliability.agreementLabel) || null;
     return {
-      motherHeight: num(d.motherHeight) != null ? num(d.motherHeight) : polePliku('advMotherHeight'),
-      fatherHeight: num(d.fatherHeight) != null ? num(d.fatherHeight) : polePliku('advFatherHeight'),
+      motherHeight: wzrostRodzica(d.motherHeight, 'advMotherHeight'),
+      fatherHeight: wzrostRodzica(d.fatherHeight, 'advFatherHeight'),
       mph: num(d.targetHeight),
       mphSds: mpSds,
       boneAgeYears: wk.years,

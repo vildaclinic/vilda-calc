@@ -6915,3 +6915,27 @@ if (alertBelow(cfg.intake.adultAlertBelowBmi) && intakeKcalPerDay && (bmr || pal
 ```
 
 Testy: `tests/unit/ryzyko-dorosly-bmi25.test.mjs` i `tests/unit/dieta-audyt2-rata2.test.mjs`.
+
+## Łatka P-OTYLOSC-FORMULARZ-PACJENT — formularz punktu nie przechodzi na następnego pacjenta (`obesity_therapy_monitor.js` 38 → 39, `docpro_state_persist.js` 12 → 13)
+
+Zmiany wprost w publikowanych plikach, bez ponownej minifikacji. Opis i przypadki: `docs/clinical/ALGORITHMS.md`,
+P-OTYLOSC-FORMULARZ-PACJENT.
+
+| Plik | Miejsce | Zmiana |
+|---|---|---|
+| `obesity_therapy_monitor.js` | czytelny blok między nasłuchami dziennika a P-OTYLOSC-SKOK | nowe `window.obesityTherapyMonitorZakonczEdycje`: gdy trwa edycja (`Es`), woła `Ec()`; bez `Dzrysuj()`, które po zmianie pacjenta w innej ramce zapisałoby listę poprzedniego pacjenta we wspólnym magazynie karty |
+| `docpro_state_persist.js` | `Tr()` (reset pól kart), po pętli czyszczącej pola | wywołanie powyższej funkcji — po czyszczeniu, bo zdarzenia pól przeliczają podgląd wizyty |
+| `docpro.html` | formularz monitora otyłości | `autocomplete="off"` na siedmiu polach; cztery leki także jako `<option>` w znacznikach (`fe()` w `obesity_therapy.js` dalej wypełnia listę od nowa i zachowuje wybór) |
+
+## Łatka P-DOCPRO-WSTECZ — po „Wstecz” karty DocPro bez danych poprzedniego pacjenta (2026-12-23): `antibiotic_therapy.js`, `gh_therapy_monitor.js`, `docpro.html`
+
+Reguła, pomiary i testy: `docs/clinical/ALGORITHMS.md`, „P-DOCPRO-WSTECZ”. Nowy blok `Aw_zachowajPrzyOdtwarzaniu`
+w `antibiotic_therapy.js` jest czytelny i stoi tuż przed `captureAntibioticPersistState`. Miejsca w części minifikowanej:
+
+| Kotwica (`attachEventListeners`) | Było | Jest | Dlaczego |
+|---|---|---|---|
+| nasłuch `input` pola `weight` | treść nasłuchu wykonana wprost | ta sama treść w `Aw_zachowajPrzyOdtwarzaniu(()=>{…})` | Masa wpisana podczas odtwarzania nie zmienia wybranej postaci, dawki i czasu |
+| nasłuchy `input` pól `age` i `ageMonths` | jw. | jw. | Wiek wpisany podczas odtwarzania nie zmienia wybranego leku |
+
+`gh_therapy_monitor.js` (plik czytelny): `autocomplete="off"` na polach `ghEdit*` i `ghRetro*`. `docpro.html`:
+`autocomplete="off"` na formularzu `calcForm`. Wersje `?v=`, precache i `SW_VERSION` ustawił `npm run podbij-wersje`.
