@@ -229,3 +229,39 @@ describe('Tempo', () => {
     expect(we).toEqual(kopia);
   });
 });
+
+// P-WIEK-KOSTNY-ODCZYT: ΔBA/ΔCA powstaje między dwoma badaniami, a nie między badaniem i dniem wizyty.
+describe('ΔBA/ΔCA od dnia liczonego badania', () => {
+  // Chłopiec 11 lat (132 mies.), badania: 9,5 w wieku 9 lat i 11,5 w wieku 10 lat.
+  const we = (extra) => ocen({ plec: 'M', wiekLat: 11, etap: 2, wiekStartuLat: 9.5, wiekKostnyLat: 11.5,
+    historia: [{ ageMonths: 108, boneAgeYears: 9.5 }, { ageMonths: 120, boneAgeYears: 11.5 }], ...extra });
+
+  it('ostatnie badanie sprzed roku nie jest porównywane samo ze sobą: tempo szybkie zamiast wolnego', () => {
+    const r = we({ wiekKostnyMies: 120 });
+    expect(r.wskazniki.dBAdCA).toBeCloseTo(2, 5);
+    expect(r.tempo).toBe('szybkie');
+    const dowody = r.dowody.join(' | ');
+    expect(dowody).toContain('ΔBA/ΔCA 2 z 12 mies. między badaniami, ostatnie w wieku 10 l (> 1,2; Helvacioglu 2026)');
+    expect(dowody).not.toContain('z ostatnich');
+  });
+
+  it('czas badania nieznany: brak ΔBA/ΔCA, także jako dowodu tempa wolnego', () => {
+    const r = we({ wiekKostnyMies: null });
+    expect(r.wskazniki.dBAdCA).toBeNull();
+    expect(r.dowody.join(' | ')).not.toContain('ΔBA/ΔCA');
+  });
+
+  it('własne okno 6–24 mies. dotyczy odstępu między badaniami', () => {
+    const jedno = (ageMonths) => we({ wiekKostnyMies: 120, historia: [{ ageMonths, boneAgeYears: 9.5 }] }).wskazniki.dBAdCA;
+    expect(jedno(115)).toBeNull();
+    expect(jedno(114)).toBeCloseTo(4, 5);
+    expect(jedno(96)).toBeCloseTo(1, 5);
+    expect(jedno(95)).toBeNull();
+  });
+
+  it('badanie z tej wizyty i dawne wywołanie bez pola dają ten sam wynik co dotąd', () => {
+    const dawne = we({ wiekKostnyLat: 12.5 });
+    expect(we({ wiekKostnyLat: 12.5, wiekKostnyMies: 132 })).toEqual(dawne);
+    expect(dawne.dowody.join(' | ')).toContain('z ostatnich 12 mies.');
+  });
+});

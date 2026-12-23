@@ -81,6 +81,18 @@
     return value && value !== '—' ? [value, unit].filter(Boolean).join(' ') : '—';
   }
 
+  // P-WIEK-KOSTNY-ODCZYT: wiek kostny pomiaru tej wizyty, także z jej punktu leczenia GH. Dawna wartość bez czasu
+  // oznaczenia nie jest badaniem tej wizyty i ma o tym dopisek. W trybie Free zostaje zapisana liczba.
+  function boneAge(payload) {
+    const years = value => typeof value === 'string' && value.trim() || Number.isFinite(value) ?
+      String(value).trim().replace('.', ',') + ' lat' : '';
+    const saved = years(payload.advanced?.boneAgeYears);
+    const reading = w.VildaGrowthMode?.free?.() ? null : w.VildaTempoWzrastania?.badaniaZapisu?.(payload), own = reading?.wizyta;
+    const undated = saved && reading && reading.bezCzasu !== null ? saved + ' (czas oznaczenia nieznany)' : '';
+    if (!own) return undated || saved;
+    return years(own.lata) + (own.zrodlo === 'gh' && undated ? '; ' + undated : '');
+  }
+
   function facts(row) {
     const user = row.payload?.user || {};
     const advanced = row.payload?.advanced || {};
@@ -108,7 +120,7 @@
     add('Obwód talii', user.waist, 'cm');
     add('Obwód bioder', user.hip, 'cm');
     add('Stopień Tannera', user.tannerStage);
-    add('Zapisany wiek kostny', advanced.boneAgeYears, 'lat');
+    add('Zapisany wiek kostny', boneAge(row.payload || {}));
     add('Wzrost matki', advanced.motherHeight, 'cm');
     add('Wzrost ojca', advanced.fatherHeight, 'cm');
     add('Ciśnienie skurczowe', vitals?.systolic, 'mmHg');

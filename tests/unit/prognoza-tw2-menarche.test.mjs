@@ -389,3 +389,40 @@ describe('GROWTH-PRED-TW2D — równania dziewcząt z przyrostami (tab. 3.2a/3.2
   });
 });
 
+// P-WIEK-KOSTNY-ODCZYT: przyrost wieku kostnego tylko między dwoma badaniami, przez odstęp między nimi.
+describe('TW2 — przyrost wieku kostnego liczony od badania, nie od dnia wizyty', () => {
+  const S = win.selectTW2HeightIncrement;
+  // Dziewczynka 12 lat 6 mies. (150 mies.) po menarche, 150 cm; pomiar sprzed roku ma wiek kostny 12.
+  const we = (extra) => S({ sex: 'F', currentAgeMonths: 150, currentHeightCm: 150, currentBoneAgeYears: 12,
+    measurements: [{ ageMonths: 138, height: 144.5, boneAgeYears: 12 }], ...extra });
+
+  it('badanie porównane samo ze sobą nie daje przyrostu 0; przyrost wzrostu zostaje', () => {
+    const r = we({ currentBoneAgeAtMonths: 138 });
+    expect(r).toMatchObject({ available: true, incrementCmPerYear: 5.5, intervalMonths: 12, fromBoneAgeYears: 12 });
+    expect(r.boneAgeIncrementYearsPerYear).toBeNull();
+    const wynik = (przyrost) => T({ sex: 'F', chronologicalAgeMonths: 150, currentHeightCm: 150, boneAgeYears: 12,
+      postmenarcheal: true, menarcheAgeYears: 12, heightIncrementCmPerYear: 5.5, heightIncrementIntervalYears: 1,
+      heightIncrementFromAgeMonths: 138, boneAgeIncrementYearsPerYear: przyrost }).predictedAdultHeightCm;
+    expect(wynik(0)).toBeCloseTo(153.1, 1);
+    expect(wynik(r.boneAgeIncrementYearsPerYear)).toBeCloseTo(154.8, 1);
+  });
+
+  it('czas badania nieznany (null) albo nieczytelny: bez przyrostu wieku kostnego', () => {
+    expect(we({ currentBoneAgeYears: 13, currentBoneAgeAtMonths: null }).boneAgeIncrementYearsPerYear).toBeNull();
+    expect(we({ currentBoneAgeYears: 13, currentBoneAgeAtMonths: '' }).boneAgeIncrementYearsPerYear).toBeNull();
+  });
+
+  it('dzieli przez odstęp między badaniami i trzyma go w oknie przyrostu wzrostu', () => {
+    // Wizyta 12 mies. po tamtym pomiarze, badania co 11 mies. (0,917 roku): 1 rok / 0,917 = 1,1 na rok.
+    expect(we({ currentBoneAgeYears: 13, currentBoneAgeAtMonths: 149 }).boneAgeIncrementYearsPerYear).toBeCloseTo(1.1, 5);
+    // 10 mies. (0,83 roku) mieści się w oknie chłopców 0,83–1,12, a nie dziewcząt 0,88–1,12; 6 mies. w żadnym.
+    expect(we({ currentBoneAgeYears: 13, currentBoneAgeAtMonths: 148 }).boneAgeIncrementYearsPerYear).toBeNull();
+    expect(we({ sex: 'M', currentBoneAgeYears: 13, currentBoneAgeAtMonths: 148 }).boneAgeIncrementYearsPerYear).toBeCloseTo(1.2, 5);
+    expect(we({ sex: 'M', currentBoneAgeYears: 13, currentBoneAgeAtMonths: 144 }).boneAgeIncrementYearsPerYear).toBeNull();
+  });
+
+  it('badanie z tej wizyty i dawne wywołanie bez pola dają ten sam wynik co dotąd', () => {
+    expect(we({ currentBoneAgeYears: 13.2, currentBoneAgeAtMonths: 150 })).toEqual(we({ currentBoneAgeYears: 13.2 }));
+    expect(we({ currentBoneAgeYears: 13.2 }).boneAgeIncrementYearsPerYear).toBeCloseTo(1.2, 5);
+  });
+});

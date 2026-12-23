@@ -47,6 +47,7 @@
    *
    *   model  — model trajektorii (metrics, velocity, source, sex)
    *   adv    — advancedGrowthData (boneAgeMonths)
+   *   badanie — liczone badanie wieku kostnego { baMonths, atAgeMonths } z VildaBoneAge (albo null)
    *   karta  — stan karty SGA (captureState)
    *   sds    — wynik VildaSgaBirth.compute dla wybranego zrodla (albo null)
    *   imie, plecFormularza — z formularza pacjenta
@@ -70,7 +71,8 @@
       else if (t === 'F' || t === 'K' || t === 'FEMALE') plec = 'F';
     }
 
-    var baM = num(s.adv ? s.adv.boneAgeMonths : null);
+    var badanie = s.badanie && num(s.badanie.baMonths) != null ? s.badanie : null;
+    var baM = badanie ? num(badanie.baMonths) : num(s.adv ? s.adv.boneAgeMonths : null);
 
     var urodzenie = null;
     if (karta || sds) {
@@ -92,6 +94,8 @@
       centyl: ost ? num(ost.c) : null,
       zrodloSiatek: model && model.source ? model.source : null,
       wiekKostnyLat: baM != null && baM > 0 ? baM / 12 : null,
+      // Wiek w dniu badania; null, gdy czas oznaczenia jest nieznany (P-WIEK-KOSTNY-ODCZYT).
+      wiekKostnyMies: badanie ? num(badanie.atAgeMonths) : null,
       tempoCmRok: v ? num(v.cmPerYear) : null,
       tempoOknoMies: v ? num(v.gapM) : null,
       tempoOknoDni: v ? num(v.gapDays) : null,
@@ -167,9 +171,12 @@
     var m = model();
     var plecFormularza = pole('sex');
     var u = urodzeniowe(plecNorm(plecFormularza) || plecNorm(m ? m.sex : null));
+    var K = w.VildaBoneAge, adv = w.advancedGrowthData || null, ost = metryka(m, 'height');
     return zbierzZeZrodel({
       model: m,
-      adv: w.advancedGrowthData || null,
+      adv: adv,
+      badanie: adv && K && typeof K.normContextFor === 'function'
+        ? K.normContextFor(adv, ost && ost.last ? ost.last.ageMonths : null) : null,
       karta: u.karta,
       sds: u.sds,
       imie: pole('name') || pole('advName') || pole('fullName'),

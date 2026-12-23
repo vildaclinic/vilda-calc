@@ -207,8 +207,12 @@
       return poz(5, tytul, ST.BRAK_DANYCH,
         fmt(ba, 1) + ' roku', 'Brak płci — próg zależy od płci dziecka.');
     }
+    // P-WIEK-KOSTNY-ODCZYT: badanie starsze niż bieżąca wizyta ma podany wiek w dniu oznaczenia. Próg bez zmian.
+    var przy = num(input.wiekKostnyMies), teraz = num(input.wiekMies), czas = '';
+    if (input.wiekKostnyMies === null) czas = ', czas oznaczenia nieznany';
+    else if (przy != null && (teraz == null || Math.round(przy) !== Math.round(teraz))) czas = ', oznaczony w wieku ' + lata(przy);
     return poz(5, tytul, ba < prog ? ST.SPELNIONE : ST.NIESPELNIONE,
-      fmt(ba, 1) + ' roku (próg ' + prog + ' lat)');
+      fmt(ba, 1) + ' roku' + czas + ' (próg ' + prog + ' lat)');
   }
 
   function pozaAplikacja() {
