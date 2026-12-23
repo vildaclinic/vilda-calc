@@ -1056,8 +1056,8 @@
   "sha256": "4510b8d08138d9790e9d7634e8d50bff0aeb5fd56c06001b406b6505ebe78f71"
  },
  "obesity_response_criteria.js": {
-  "v": 6,
-  "sha256": "e83b6529de2f8b21ede88aac227c45c8a48cb6667dab48d1a241564d412aa1e9"
+  "v": 7,
+  "sha256": "e9fc6bc6d985a2ddd3b9b0a5ac5d6d00043ad393dbb093b4e8a1a775a0acbca0"
  },
  "obesity_therapy.js": {
   "v": 14,
@@ -2096,8 +2096,8 @@
   "sha256": "8028885547ac1910fb9609f34fafdfed69efd4e23e2a2cd8f8c30039e5810543"
  },
  "vilda_postepy_doroslego.js": {
-  "v": 10,
-  "sha256": "03a3f122b065bf41cd6cd3c1d776878024dc3bcbdedf7ca072071c01f2bdbf16"
+  "v": 11,
+  "sha256": "35a402bc887b7fe355cc5cdd425b040283775788997d381204f853ead6776e00"
  },
  "vilda_postepy_doroslego_dane.js": {
   "v": 4,
