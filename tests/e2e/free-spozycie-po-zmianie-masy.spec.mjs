@@ -94,3 +94,20 @@ test('Free: inny pacjent i osoba wpisana po „Wyczyść” nie dziedziczą zach
   await page.evaluate(() => { if (document.getElementById('intakeCard').style.display !== 'block') document.getElementById('toggleIntakeCard').click(); });
   await expect.poll(async () => (await stan(page)).rows).toEqual(['11|0|144|36']);
 });
+
+// Pomiar 12 lat i 6 miesięcy jest tylko we „Wzrastaniu” z zapisu PRO. Zmiana wzrostu i masy, w dowolnej kolejności, nie
+// dopisuje go do historii spożycia na koncie Free. Skutek dla ostrzeżeń opisuje ALGORITHMS.md („Znane ograniczenie na
+// koncie Free” w P-PRO-HISTORY).
+test('Free: po zmianie wzrostu i masy wynik liczy się tylko z zapisanej historii spożycia', async ({ page }) => {
+  const patients = pacjenci();
+  patients.a = dziecko({ age: 13, height: 158, weight: 46 }, [pomiar(144, 153, 38)]);
+  patients.a.advanced.data.measurements.push(pomiar(150, 156, 50));
+  const { ids } = await createFictionalVault(page, { pro: false, waitForAccountReadyBeforeReload: true }, patients);
+  const zmiany = [['#height', '159'], ['#weight', '41']];
+  for (const kolejnosc of [zmiany, [...zmiany].reverse()]) {
+    await loadPatient(page, ids.a, 'restore', { clear: true });
+    await expect.poll(async () => (await stan(page)).rows).toEqual(['13|0|158|46', '12|0|153|38']);
+    for (const [id, value] of kolejnosc) await wpisz(page, id, value);
+    await expect.poll(() => stan(page)).toEqual({ rows: ['13|6|159|41', '12|0|153|38'], kcal: 2192, status: 'dirty', header: 'dirty' });
+  }
+});

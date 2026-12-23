@@ -245,6 +245,7 @@ describe('estimated intake: replay is not a patient edit', () => {
 
   it.each([
     ['age without a birth date in the record', { dob: '' }, 'age'],
+    ['age counted from a birth date that is not from the record', { dob: 'typed' }, 'age'],
     ['sex', {}, h => h.event('sex', 'input', 'F')],
     ['weight after an age changed without its own event', {}, h => { h.elements.get('age').value = '11'; h.event('weight', 'input', '43'); }],
     ['weight without an age', {}, h => { noAge(h, ''); FREE.weight(h); }],
