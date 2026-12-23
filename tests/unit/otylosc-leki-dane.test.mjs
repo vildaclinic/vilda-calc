@@ -3,9 +3,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
+import { zaladujZalecenia } from '../support/zalecenia-otylosci.mjs';
 
 // P-OTYLOSC-LEKI-DANE (plan docs/OTYLOSC_DO_KARTY_PLAN.md, etap 3, krok 2a; decyzja właściciela DO10, 2026-12-16).
-// Tabela czterech leków przeszła 1:1 z obesity_therapy.js do vilda_otylosc_leki_dane.js. Do kroku 2b oba miejsca
+// Tabela czterech leków przeszła 1:1 z obesity_therapy.js do vilda_otylosc_leki_dane.js. Do drugiej części kroku 2b oba miejsca
 // istnieją obok siebie i ten test pilnuje, że są takie same. Druga część porównuje tabelę z liczbami przepisanymi
 // z ChPL (EMA, pobrane 2026-12-23; wersje w ALGORITHMS.md, P-OTYLOSC-LEKI-DANE), a trzecia — z kopiami częstości,
 // nazw i wieku, które są w innych plikach (kopii nie scalamy — DO10). Bez danych pacjentów.
@@ -16,19 +17,8 @@ const czytaj = (plik) => fs.readFileSync(path.join(ROOT, plik), 'utf8');
 const DANE = loadBrowserScript('vilda_otylosc_leki_dane.js', {}).VildaOtyloscLekiDane;
 const lek = (klucz) => DANE.leki.find((l) => l.klucz === klucz);
 
-// Katalog z produkcyjnego obesity_therapy.js (IIFE bez eksportów): treść między stałymi kotwicami, jak w
-// otylosc-zalecenia.test.mjs. Zmiana kotwic kończy test błędem, a nie cichym przejściem.
-function katalogZalecen() {
-  const POCZATEK = '(function(){"use strict";';
-  const KONIEC =
-    'typeof window<"u"&&typeof window.vildaOnReady=="function"?window.vildaOnReady("obesity-therapy:init",Z)';
-  const src = czytaj('obesity_therapy.js');
-  if (!src.startsWith(POCZATEK) || src.split(KONIEC).length !== 2) {
-    throw new Error('obesity_therapy.js: zmieniły się kotwice IIFE — zaktualizuj ten test');
-  }
-  const cialo = src.slice(POCZATEK.length, src.indexOf(KONIEC));
-  return new Function('window', 'document', 'navigator', `"use strict";${cialo}\nreturn C;`)({}, {}, {});
-}
+// Katalog wykonany z produkcyjnego obesity_therapy.js.
+const katalogZalecen = () => zaladujZalecenia().OBESITY_THERAPIES;
 
 describe('VildaOtyloscLekiDane — tabela 1:1 z katalogiem „Zaleceń”', () => {
   it('te same leki w tej samej kolejności, z tymi samymi nazwami, wiekiem, częstością i dawkami', () => {

@@ -1,39 +1,20 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
+import { zaladujZalecenia } from '../support/zalecenia-otylosci.mjs';
 
 // „Zalecenia" leczenia otyłości — poprawki tekstów wg ChPL (Z1–Z3, Z5, Z10–Z19), 2026-12-16, oraz Z20–Z27,
 // 2026-12-17; decyzje właściciela z 2026-12-16 (plan `docs/OTYLOSC_DO_KARTY_PLAN.md`, tabela Z).
 // Źródło: ChPL z EMA (EPAR), wersje dokumentów: Wegovy 26.10.2026, Saxenda 31.07.2025,
 // Mysimba 07.10.2026, Mounjaro 21.09.2026 — pobrane 2026-12-16 (szczegóły w ALGORITHMS).
 //
-// Test woła PRAWDZIWĄ funkcję produkcyjną, która składa „Zalecenia" (`me` w
-// `obesity_therapy.js`). Plik jest IIFE bez eksportów, więc test wycina jego treść między
-// dwiema stałymi kotwicami i zwraca `me` — bez kopii tekstów ani logiki. Gdy kotwice się
-// zmienią, test pada głośno (a nie przechodzi po cichu na starej kopii).
+// Test woła PRAWDZIWĄ funkcję produkcyjną, która składa „Zalecenia" (`buildPlan` w `obesity_therapy.js`), przez
+// wspólne wczytanie z `tests/support/zalecenia-otylosci.mjs` — bez kopii tekstów ani logiki.
 //
 // Wszystkie dane pacjentów są syntetyczne.
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const POCZATEK = '(function(){"use strict";';
-const KONIEC =
-  'typeof window<"u"&&typeof window.vildaOnReady=="function"?window.vildaOnReady("obesity-therapy:init",Z)';
-
 function zaladuj({ zKryteriami = true } = {}) {
   const okno = zKryteriami ? loadBrowserScript('obesity_response_criteria.js', {}) : {};
-  const src = fs.readFileSync(path.join(ROOT, 'obesity_therapy.js'), 'utf8');
-  if (!src.startsWith(POCZATEK) || src.split(KONIEC).length !== 2) {
-    throw new Error('obesity_therapy.js: zmieniły się kotwice IIFE — zaktualizuj ten test');
-  }
-  const cialo = src.slice(POCZATEK.length, src.indexOf(KONIEC));
-  const api = new Function('window', 'document', 'navigator', `"use strict";${cialo}\nreturn { me, C };`)(
-    okno,
-    {},
-    {},
-  );
-  return { ...api, okno };
+  return { ...zaladujZalecenia(okno), okno };
 }
 
 const PRZYPADKI = {
@@ -65,7 +46,7 @@ beforeAll(() => {
 function zalecenia(nazwa, api = API, opcje = { offLabel: false }) {
   const [substancja, preparat, wiek, masa, wzrost] = PRZYPADKI[nazwa];
   const bmi = masa && wzrost ? masa / (wzrost / 100) ** 2 : null;
-  return api.me(substancja, preparat, { ageYears: wiek, weightKg: masa, heightCm: wzrost, bmi }, opcje);
+  return api.buildPlan(substancja, preparat, { ageYears: wiek, weightKg: masa, heightCm: wzrost, bmi }, opcje);
 }
 
 // Punkty numerowane „Zaleceń" (bez nagłówka i punktorów pod punktami).
@@ -405,7 +386,7 @@ describe('Z20–Z27 — tabela przypadków', () => {
     ['Z24 — dorosły bez zmian', 'saxenda18', OSTATNI_PUNKT, Z_NOWE.Z24_DOR, 'zdrowego sposobu odżywiania'],
     // Poniżej 6 lat (Saxenda poza ChPL) ChPL nie ma własnego brzmienia — brzmienie dla dzieci 6–<12 lat.
     ['Z24 — poniżej 6 lat (poza ChPL) jak dzieci', 'saxenda5', OSTATNI_PUNKT, Z_NOWE.Z24_DZ, 'deficytem kalorycznym'],
-    // Wiek nieznany = null (Y() w DocPro daje null albo liczbę skończoną).
+    // Wiek nieznany = null (getUserContext() w DocPro daje null albo liczbę skończoną).
     ['Z24 — wiek nieznany jak u dorosłego', 'saxendaBezWieku', OSTATNI_PUNKT, Z_NOWE.Z24_DOR, 'zdrowego sposobu odżywiania'],
     ['Z24 — Wegovy 12–17 bez zmian (ChPL: dieta o obniżonej wartości kalorycznej)', 'wegovyMlodziez', ZALECENIA, Z_NOWE.Z24_DOR, 'zdrowego sposobu odżywiania'],
     ['Z24 — Mounjaro poniżej 18 bez zmian', 'mounjaroMlodziez', ZALECENIA, Z_NOWE.Z24_DOR, 'zdrowego sposobu odżywiania'],
@@ -430,16 +411,16 @@ describe('Z20–Z27 — tabela przypadków', () => {
   });
 
   it('Z26 i Z27 są też w ramce „Kwalifikacja / uwagi wg ChPL” (ta sama funkcja kwalifikacji)', () => {
-    expect(API.C.tirzepatide.eligibility({ ageYears: 15, bmi: 30 })).toEqual([
+    expect(API.OBESITY_THERAPIES.tirzepatide.eligibility({ ageYears: 15, bmi: 30 })).toEqual([
       'Tirzepatyd (Mounjaro) nie jest zarejestrowany do leczenia otyłości < 18 r.ż. (ChPL, pkt 4.1).',
       Z_NOWE.Z26,
     ]);
-    expect(API.C.naltrexone_bupropion.eligibility({ ageYears: 15, bmi: 30 })).toEqual([Z_NOWE.Z27]);
+    expect(API.OBESITY_THERAPIES.naltrexone_bupropion.eligibility({ ageYears: 15, bmi: 30 })).toEqual([Z_NOWE.Z27]);
   });
 
   it('Z22: BMI 27–29,9 i ≥30 bez uwagi o BMI <27', () => {
     for (const [sub, bmi] of [['semaglutide', 28], ['liraglutide', 31], ['naltrexone_bupropion', 28], ['tirzepatide', 31]]) {
-      expect(API.C[sub].eligibility({ ageYears: 40, bmi }).join('\n'), `${sub} ${bmi}`).not.toContain('BMI <27');
+      expect(API.OBESITY_THERAPIES[sub].eligibility({ ageYears: 40, bmi }).join('\n'), `${sub} ${bmi}`).not.toContain('BMI <27');
     }
   });
 });

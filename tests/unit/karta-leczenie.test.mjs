@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { atrapaDokumentu } from '../support/atrapa-dom-lekka.mjs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
+import { preparatyZalecen } from '../support/zalecenia-otylosci.mjs';
 
 // P-KARTA-LECZENIE, etap 1 (decyzje właściciela 2026-11-19, D1–D5; docs/KARTA_LECZENIE_PLAN.md). Zakładka „Leczenie”
 // i pasek leczenia nad zakładkami Karty pacjenta. Testy wołają PRAWDZIWE funkcje Karty wycięte z produkcyjnego
@@ -984,11 +985,8 @@ describe('P-KARTA-LECZENIE, etap 2 — przypadki „Przeglądu” (wartości z t
 
   it('częstość podania: lek rozpoznany jak w ocenie ChPL, wartości jak products[…].frequency w katalogu obesity_therapy.js', () => {
     const { Ko_CZESTOSC } = karta();
-    const katalog = fs.readFileSync(path.join(korzen, 'obesity_therapy.js'), 'utf8');
-    const czestosc = (klucz) => {
-      const m = new RegExp(`${klucz}:\\{key:"${klucz}",label:"[^"]*",route:"[^"]*",frequency:("[^"]*")`).exec(katalog);
-      return m ? JSON.parse(m[1].replace(/\\x([0-9A-Fa-f]{2})/g, '\\u00$1')) : null;
-    };
+    const preparaty = preparatyZalecen();
+    const czestosc = (klucz) => preparaty.find((p) => p.key === klucz)?.frequency;
     expect(Object.keys(Ko_CZESTOSC).sort()).toEqual(['mounjaro', 'saxenda', 'wegovy']);
     for (const lek of Object.keys(Ko_CZESTOSC)) expect(Ko_CZESTOSC[lek]).toBe(czestosc(lek));
     expect(czestosc('mysimba')).toBe('wg titracji'); // bez jednej częstości — bez części w podpisie

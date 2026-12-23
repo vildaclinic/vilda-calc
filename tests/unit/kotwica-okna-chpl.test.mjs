@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { zrodlo } from '../support/silnik-bmi.mjs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
+import { preparatyZalecen } from '../support/zalecenia-otylosci.mjs';
 
 // P-KOTWICA (2026-09-20, akceptacja kliniczna właściciela).
 //
@@ -108,18 +109,15 @@ describe('P-KOTWICA — nominalny czas titracji zgadza się z tabelą dawkowania
   // Strażnik MIĘDZY PLIKAMI. `titrationWeeksNominal` w kryteriach i tabela `escalation`
   // w `obesity_therapy.js` opisują ten sam fakt z ChPL. Rozjazd między nimi nie wywaliłby
   // żadnego testu funkcjonalnego — zmieniłby tylko moment, w którym aplikacja każe odstawić lek.
-  const TER = zrodlo('obesity_therapy.js').replace(/\\u([0-9a-fA-F]{4})/g, (_, h) =>
-    String.fromCharCode(parseInt(h, 16)));
+  const PREPARATY = preparatyZalecen();
 
   /** Tydzień, w którym wg tabeli dawkowania zaczyna się dawka podtrzymująca. */
   function tydzienDawkiPodtrzymujacej(klucz) {
-    const i = TER.indexOf(klucz + ':{');
-    expect(i, 'preparat ' + klucz + ' jest w tabelach dawkowania').toBeGreaterThan(-1);
-    const blok = TER.slice(i, i + 3000);
-    const wiersze = blok.match(/\{label:"[^"]*",dose:"[^"]*",note:"[^"]*"\}/g) || [];
-    const podtrzymujaca = wiersze.find((w) => /note:"dawka podtrzymuj/.test(w));
+    const preparat = PREPARATY.find((p) => p.key === klucz);
+    expect(preparat, 'preparat ' + klucz + ' jest w tabelach dawkowania').toBeTruthy();
+    const podtrzymujaca = preparat.dosing.escalation.find((w) => /^dawka podtrzymuj/.test(w.note));
     expect(podtrzymujaca, 'w tabeli ' + klucz + ' jest wiersz dawki podtrzymującej').toBeTruthy();
-    const label = podtrzymujaca.match(/label:"([^"]*)"/)[1];
+    const label = podtrzymujaca.label;
     const liczby = label.match(/\d+/g);
     expect(liczby, 'etykieta „' + label + '" niesie numer tygodnia').toBeTruthy();
     return Number(liczby[liczby.length - 1]);
