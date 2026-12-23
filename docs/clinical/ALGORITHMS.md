@@ -32,7 +32,7 @@ Rejestr jest inwentaryzacją techniczną. Nie nadaje opisanym modułom statusu w
 | LAB-HISTORY | Historia i porównanie zapisanych wyników badań (model bez UI) | `vilda_lab_history.js` | `lab-history-view.test.mjs`, `lab-history-vault.test.mjs` | test regresyjny modelu; moduł jeszcze nieładowany przez strony (PR1 planu historii) |
 | LAB-PANELS | Panele i interpretacje laboratoryjne | `lab_clinical_panels.js`, `lab_pin_result.js` | kontrola składni; brak dedykowanej regresji interpretacji klinicznych | wysoki priorytet; brak pełnego pokrycia klinicznego |
 | GH-IGF | Dawkowanie i monitorowanie GH/IGF-1 | `gh_igf_therapy.js`, `gh_therapy_monitor.js`, `gh_therapy_segments.js`, `vilda_gh_opakowania_dane.js`, `vilda_gh_opakowania.js`, `vilda_gh_dawka_dane.js`, `vilda_gh_dawka.js`; Karta pacjenta i kalkulator bez pacjenta (`kalkulator-gh.html`): `vilda_gh_wydanie.js`, `vilda_gh_wydanie_karta.js`, `vilda_gh_programy_dane.js`, `vilda_gh_kalkulator.js` | kontrola składni; testy PRO dotyczą uprawnień, nie dawkowania ani terapii; liczba wkładów, wstrzykiwaczy i fiolek: `gh-opakowania-waznosc` (Vitest + E2E, P-GH-WAZNOSC); dawka podawana, krok i limit jednego wstrzyknięcia: `gh-dawka-podawana` (Vitest + E2E, P-GH-DAWKA-PODAWANA); Increlex — dawka na podanie, krok 0,1 mg, nie więcej niż 0,12 mg/kg: `gh-dawka-podawana` (Vitest + E2E, P-GH-INCRELEX-PODANIE); „Aktualna dawka” Increlex w Karcie pacjenta: `karta-gh-increlex-dawka` (E2E, P-GH-INCRELEX-KARTA); pozostałe widoki dawki Increlex w Karcie pacjenta: `karta-gh-increlex-widoki` (E2E, P-GH-INCRELEX-WIDOKI); tytuł wpisów Increlex: `karta-pacjenta-historia-automat` (Vitest) i `gh-dawka-podawana` (E2E, P-GH-INCRELEX-TYTUL); zalecenia dla pacjenta i liczba iniekcji z podziałem dawki: `gh-dawka-podawana` (Vitest) i `gh-iniekcje-zalecenia` (E2E, P-GH-INIEKCJE-ZALECENIA); dawka domyślna niezależna od sposobu wpisania masy i program kursu ustawiany przez monitor: `gh-dawka-domyslna` (Vitest + E2E) i `gh-kalkulator-zmiana-pacjenta` K3 (E2E, P-GH-DAWKA-DOMYSLNA); edycja punktu nie zmienia leku ani dawki w karcie: `gh-edycja-karta` (Vitest + E2E, P-GH-EDYCJA-KARTA); wpis Increlexu przy zmianie masy i limit 0,12 mg/kg: `gh-increlex-masa` (Vitest + E2E, P-GH-INCRELEX-MASA); dawka i wydanie leku w Karcie: `gh-wydanie-siatka`, `gh-wydanie-karta` (Vitest), `home-gabinet-gh-wydanie` (E2E, P-GH-WYDANIE-KARTA); kalkulator bez pacjenta: `kalkulator-gh-plan` (Vitest), `kalkulator-gh*` (E2E, P-GH-KALKULATOR) | wysoki priorytet przeglądu klinicznego |
-| OBESITY-RX | Farmakoterapia i odpowiedź w otyłości | `obesity_therapy.js`, `obesity_therapy_monitor.js`, `obesity_response_criteria.js` | testy jednostkowe kryteriów ChPL, dawek i „Zaleceń”; siatki E2E monitora i „Zaleceń” | wysoki priorytet przeglądu klinicznego |
+| OBESITY-RX | Farmakoterapia i odpowiedź w otyłości | `obesity_therapy.js`, `obesity_therapy_monitor.js`, `obesity_response_criteria.js`, `vilda_otylosc_leki_dane.js` | testy jednostkowe kryteriów ChPL, dawek i „Zaleceń”; siatki E2E monitora i „Zaleceń” | wysoki priorytet przeglądu klinicznego |
 | ANTIBIOTIC-RX | Schematy antybiotykoterapii | `antibiotic_therapy.js` | kontrola składni; brak dedykowanej regresji dawkowania | wymaga ponownego przeglądu mapowania źródeł |
 | BISPHOS-RX | Bisfosfoniany | `bisphos_therapy.js`, `bisphos_therapy_monitor.js` | kontrola składni; brak dedykowanej regresji dawkowania | zinwentaryzowane; dawki i limity do rejestru szczegółowego |
 | OTHER-RX | Grypa, nadciśnienie i tarczyca | `flu_therapy.js`, `hypertension_therapy.js`, `thyroid_cancer_kids.js` | kontrola składni; brak dedykowanej regresji dawkowania | źródło do weryfikacji per moduł |
@@ -49754,6 +49754,63 @@ Mounjaro i Mysimba są zawsze poza ChPL, a bez potwierdzenia sekcja jest ukryta)
 - Bez zmian: dawki, schematy dawkowania, progi, werdykty, monitor, Karta pacjenta, sejf, dziennik leczenia.
 
 **Wdrożenie.** Od razu przy wydaniu; sejf bez zmian. **Cofnięcie** = rewert PR.
+
+## Leczenie otyłości — tabela czterech leków jako dane (P-OTYLOSC-LEKI-DANE, `vilda_otylosc_leki_dane.js`, 2026-12-23)
+
+**Podstawa.** Plan `docs/OTYLOSC_DO_KARTY_PLAN.md`, etap 3, krok 2a; decyzja właściciela DO10 z 2026-12-16: tabela
+przechodzi 1:1 do pliku danych z polem źródła, a wersję źródła wyznacza data dokumentu na stronie EMA i data pobrania.
+
+**Co powstało.** `VildaOtyloscLekiDane` — klucz, nazwa, substancja, częstość, najniższy wiek i wiersze dawek Wegovy,
+Saxendy, Mysimby i Mounjaro. Wartości przepisano znak w znak z katalogu w `obesity_therapy.js`. Ten plik zostaje bez
+zmian do kroku 2b, a test pilnuje, że obie tabele są takie same. Pliku nie ładuje jeszcze żadna strona, więc aplikacja
+działa jak dotąd. Uwagi kwalifikacyjne, reguły pominiętej dawki i teksty „Zaleceń” zostają w `obesity_therapy.js`.
+
+**Populacja i jednostki.** Wskazanie „kontrola masy ciała” w Unii Europejskiej: Wegovy od 12 lat, Saxenda od 6 lat,
+Mysimba i Mounjaro od 18 lat. Dawki w mg (Wegovy i Mounjaro raz na tydzień, Saxenda raz na dobę), Mysimba w tabletkach
+na dobę. Tabela podaje zwykły schemat; wyjątków dla chorych na nerki lub wątrobę i dla osób starszych w niej nie ma.
+
+**Źródła.** ChPL (Aneks I) ze stron EMA, wersja polska, angielska do porównania; pobrane 2026-12-23. Dokumentów nie
+dołączono do repozytorium (prawa autorskie).
+
+| Lek | Data dokumentu na stronie EMA | Plik PL: rozmiar, SHA-256 (początek) | Wobec wersji z 2026-12-16 |
+|---|---|---|---|
+| Wegovy (semaglutyd), wstrzyknięcia | 26.10.2026 | 1 837 897 B, `dc0cd95ae66bc6a3` | ten sam plik |
+| Saxenda (liraglutyd) | 31.07.2025 | 631 810 B, `d700a92c3e546ebd` | ten sam plik |
+| Mysimba (naltrekson/bupropion) | 07.10.2026 | 658 668 B, `5eb3ba68613ff7b1` | ten sam plik |
+| Mounjaro (tirzepatyd) | 16.12.2026 | 4 290 514 B, `50ce2053f212a5bb` | **nowy plik** (poprzedni: 21.09.2026) |
+
+**Porównanie z ChPL (pkt 4.1 i 4.2).** Każde pole tabeli porównano z polską i angielską ChPL, a wynik sprawdziła
+niezależna próba obalenia. Wszystkie wieki, tygodnie i dawki się zgadzają:
+
+| Lek | Wiek | Częstość | Schemat |
+|---|---|---|---|
+| Wegovy | ≥12 lat | raz na tydzień | tyg. 1–4: 0,25 mg; 5–8: 0,5 mg; 9–12: 1 mg; 13–16: 1,7 mg; dalej 2,4 mg; u dorosłych z wyjściowym BMI ≥30 w razie potrzeby 7,2 mg po ≥4 tyg. na 2,4 mg |
+| Saxenda | ≥6 lat | raz na dobę | po tygodniu 0,6 → 1,2 → 1,8 → 2,4 mg; od 5. tygodnia 3,0 mg |
+| Mysimba | ≥18 lat | 1. tydzień raz, potem dwa razy na dobę | rano + wieczorem: 1+0, 1+1, 2+1, od 4. tygodnia 2+2; maks. 4 tabl. |
+| Mounjaro | ≥18 lat | raz na tydzień | 4 tyg. 2,5 mg, potem 5 mg; dalej o 2,5 mg po ≥4 tyg.; podtrzymująco 5, 10 lub 15 mg; maks. 15 mg |
+
+Różnice zapisu, bez różnicy dawki: „1,0 mg” (ChPL: „1 mg”); „Tyg. 17+” Wegovy (tak w ulotce, w ChPL wiersz „Dawka
+podtrzymująca”); częstość Mysimby „wg titracji” nie mówi, że od 2. tygodnia lek bierze się dwa razy na dobę; Mounjaro
+nie wymienia dawek pośrednich 7,5 i 12,5 mg, więc monitor podpowiada tylko 2,5 i 5 mg. Reguły pominiętej dawki (poza
+plikiem danych) też porównano: zgadzają się (Mysimba od poprawki Z23, PR #1343), a „96 h” i „72 h” przy Mounjaro to
+przeliczenie dni.
+
+**Nowa ChPL Mounjaro (16.12.2026).** Zdania aplikacji o Mounjaro sprawdzono na nowym pliku. Z2, Z16 i Z18 z PR #1321
+oraz Z20, Z21 i Z26 z PR #1343 są nadal prawdziwe. Co zmieniło się wobec poprzedniej wersji (pkt 4.5, antykoncepcja),
+opisuje wpis „część 2 (Z20–Z27)”; aplikacja o tym nie mówi (Z33 w planie).
+
+**Czego tabela i aplikacja nie mówią.** Porównanie wykazało też reguły ChPL, których w aplikacji nie ma, i kilka zdań
+wymagających poprawki: Z28–Z34 w planie, „Ustalenia z porównania z ChPL”. Ten PR niczego w nich nie zmienia; każda
+zmiana wymaga decyzji i akceptacji klinicznej właściciela.
+
+**Testy.** `tests/unit/otylosc-leki-dane.test.mjs`, 13 testów, dane fikcyjne: równość z katalogiem wykonanego
+`obesity_therapy.js`; te same podpowiedzi dawek z produkcyjnego `podpowiedziDawek`; tygodnie, dawki, wiek i częstość
+wobec liczb przepisanych z ChPL (tabela wyżej); zgodność z listą leków w `docpro.html`, z wiekiem i czasem zwiększania
+dawki w `obesity_response_criteria.js` oraz z kopiami częstości w Karcie i sejfie. Osiem próbnych zmian (dawka, wiek,
+klucz, uwaga, katalog, nazwa w DocPro, częstość w Karcie, tygodnie w kryteriach) — każdą test wykrywa.
+
+**Wpływ kliniczny.** Brak: żadna wartość, tekst ani obliczenie w aplikacji się nie zmienia. Zgodność z ChPL nie oznacza
+walidacji klinicznej.
 
 ## Pomiary z dziennika leczenia na siatkach i w analizie trajektorii Karty pacjenta (P-OTYLOSC-SIATKI, SW 1.1.559, `vilda_cykle_leczenia.js` 11, `vilda_trajectory_analysis.js` 46, `vilda_auth_ui.js` 574, `vilda_auth_ui.css` 86, 2026-11-19)
 
