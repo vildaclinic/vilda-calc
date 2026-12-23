@@ -280,7 +280,7 @@ describe('the intake history of an open visit after a change of the current data
     Object.assign(win.document, { addEventListener() {}, querySelector: () => null });
     vm.runInContext('let vildaIntakeUserResetBasis=null, intakeAutofilledOnce=false;', win);
     for (const name of ['vildaRememberIntakeUserResetBasis', 'shouldSuspendIntakeUserReset', 'resetIntakeCard',
-      'vildaIntakeFormShowsSavedVisit', 'wireAutosyncIntakeWithUserData']) {
+      'vildaIntakeFormHasChosenVisit', 'wireAutosyncIntakeWithUserData']) {
       vm.runInContext(funkcjaZ(appSrc, name), win, { filename: `app.js:${name}` });
     }
     win.wireAutosyncIntakeWithUserData();

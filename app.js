@@ -778,12 +778,13 @@ function vildaRememberIntakeUserResetBasis(expected){
   vildaIntakeUserResetBasis=current;
   return current!==null;
 }
-// The same session keys as in vilda_dob_age.js: a restored visit or one saved in
-// this tab. "New measurement" and a chooser closed without a choice are neither.
-function vildaIntakeFormShowsSavedVisit(){
+// The same session keys as in vilda_dob_age.js. The doctor restored the visit of
+// the loaded patient, started a new measurement or saved a visit in this tab.
+// A chooser closed without a choice gives none of them.
+function vildaIntakeFormHasChosenVisit(){
   try{
-    const session=window.sessionStorage;
-    return session.getItem("vildaLoadChoiceV1")==="restore"||session.getItem("vildaDobAgeZapisV1")==="1";
+    const session=window.sessionStorage,choice=session.getItem("vildaLoadChoiceV1");
+    return choice==="restore"||choice==="new"||session.getItem("vildaDobAgeZapisV1")==="1";
   }catch{return false}
 }
 function wireAutosyncIntakeWithUserData(){
@@ -812,15 +813,16 @@ function wireAutosyncIntakeWithUserData(){
       const measured=!dimensions&&sameVisit&&!restored?.loading&&!window.VildaGrowthMode?.free()&&
         _getIntakeHistoryRows().some(row=>_intakeRowHasAnyData(row)||restored?.createdPairs.some(pair=>pair.intake===row));
       // A Free account has no Gabinet visit. Rows restored from the loaded record
-      // of a child stay with that child when the weight or height of the saved visit
-      // changes, and when the app then counts the age again from the birth date of
-      // the record. Name, sex and that date are read-only here. A new measurement,
-      // an adult, a missing age, a table without an earlier measurement and a plan
-      // changed in the open tab keep the reset.
+      // of a child stay with that child when the weight or height of the restored
+      // visit or of a new measurement changes, and when the app then counts the age
+      // again from the birth date of the record. Name, sex and that date are
+      // read-only here. A chooser closed without a choice, an adult, a missing age,
+      // a table without an earlier measurement and a plan changed in the open tab
+      // keep the reset.
       const [years,months]=current.values;
       const recordAge=/^age/.test(event?.target?.id)&&document.getElementById("dobInput")?.dataset?.dobSource==="record";
       const freeRecord=window.VildaGrowthMode?.free()===true&&(dimensions||recordAge)&&restored?.loading===false&&
-        !window.VildaPersistence?.isGrowthSessionBlocked?.()&&vildaIntakeFormShowsSavedVisit()&&
+        !window.VildaPersistence?.isGrowthSessionBlocked?.()&&vildaIntakeFormHasChosenVisit()&&
         (years[0]==="number"||months[1]>0)&&12*(years[1]||0)+(months[1]||0)<216&&
         _getIntakeHistoryRows().some(_intakeRowHasAnyData);
       const keep=dimensions?[0,3]:freeRecord?[2,3]:[0,0];

@@ -161,7 +161,7 @@ const stanSpozycia = (page) => page.evaluate(() => {
     widoki: window.__kartaSpozycia.slice(),
     widoczna: getComputedStyle(document.getElementById('intakeCard')).display !== 'none',
     historia: intake.history ?? null,
-    // Kalkulator nie zaczął liczyć: zwinięta karta nie dostała bieżącego wiersza.
+    // Historia z kalkulatora; null, gdy karta jest zwinięta i pusta.
     policzona: window.intakeHistory ?? null,
     kcal: intake.estKcalPerDay ?? null,
   };
@@ -194,6 +194,9 @@ test.describe('Cole i rodzina BMI nie przechodzą na następnego pacjenta', () =
     await expect(page.locator('#weight')).toHaveValue('');
     expect(await pochodne(page), '„Nowy pomiar” B: puste pola, brak wartości pochodnych').toEqual(PUSTE);
 
+    // „Nowy pomiar” zostawia wcześniejsze pomiary tej samej pacjentki (P-PRO-HISTORY, decyzja z 2026-12-23):
+    // zapisany przed chwilą pomiar B i bieżący, z tego samego dnia. Pomiaru A (52 kg) nie ma.
+    const pomiaryB = [...tylkoBiezacy(140, B.masa), ...tylkoBiezacy(140, B.masa)];
     await sledzKarteSpozycia(page);
     await wpiszKlawiszami(page, B.masa, '150');
     await expect.poll(() => cole(page), { message: 'Cole liczony z pól B' }).toBeCloseTo(colePacjentkiB, 1);
@@ -203,17 +206,17 @@ test.describe('Cole i rodzina BMI nie przechodzą na następnego pacjenta', () =
     const przedBlur = await stanSpozycia(page);
     expect(przedBlur.widoki, 'karta spożycia ani razu nie rozwinięta').not.toContain('block');
     expect(przedBlur.widoczna).toBe(false);
-    expect(przedBlur.policzona, 'window.intakeHistory przed opuszczeniem pola').toBeNull();
-    expect(przedBlur.historia, 'collectUserData().intake.history przed opuszczeniem pola: tylko pomiar B')
-      .toEqual(tylkoBiezacy(140, B.masa));
+    expect(przedBlur.policzona, 'window.intakeHistory przed opuszczeniem pola: tylko pomiary B').toEqual(pomiaryB);
+    expect(przedBlur.historia, 'collectUserData().intake.history przed opuszczeniem pola: tylko pomiary B')
+      .toEqual(pomiaryB);
     expect(przedBlur.kcal).toBeNull();
 
     await page.keyboard.press('Tab');
     await page.waitForTimeout(1500);
     const poBlur = await stanSpozycia(page);
     expect(poBlur.widoczna).toBe(false);
-    expect(poBlur.policzona).toBeNull();
-    expect(poBlur.historia).toEqual(tylkoBiezacy(140, B.masa));
+    expect(poBlur.policzona).toEqual(pomiaryB);
+    expect(poBlur.historia).toEqual(pomiaryB);
     expect(await cole(page)).toBeCloseTo(colePacjentkiB, 1);
   });
 
