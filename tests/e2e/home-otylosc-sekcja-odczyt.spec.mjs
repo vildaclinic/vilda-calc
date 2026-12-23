@@ -159,21 +159,23 @@ test('Karta w oknie po chwilowym błędzie odczytu wpisów: otwarcie sekcji i �
     const D = window.VildaDziennikOtylosci, V = window.VildaVault;
     const plan = D.planNowego(await D.wczytaj(id, []), id, { type: 'start', dateISO: '2026-06-17', ageYears: 13, ageMonths: 0, weight: 70.4, height: 148.4, drug: 'Wegovy (semaglutyd) – s.c. 1×/tydz.', dose: '0,25 mg / tydz.' }, {});
     await D.zapisz(id, plan.wersje);
-    const odczyt = V.listPatientNotesForPatient; window.fikcyjnyBladNotatek = false;
-    V.listPatientNotesForPatient = function () { return window.fikcyjnyBladNotatek ? Promise.reject(new Error('fikcyjny błąd odczytu')) : odczyt.apply(V, arguments); };
+    // Karta w oknie czyta notatki sprzed wpisu i sama się już nie odświeża; ponowienie całej dokumentacji mają testy niżej.
+    const odczyt = V.listPatientNotesForPatient; window.fikcyjnieBezWpisow = false;
+    V.listPatientNotesForPatient = async function () {
+      const notatki = await odczyt.apply(V, arguments);
+      return window.fikcyjnieBezWpisow ? notatki.filter(n => n.category !== D.KATEGORIA) : notatki;
+    };
     const wczytaj = D.wczytaj; window.fikcyjnyBladDziennika = false;
     window.VildaDziennikOtylosci = Object.freeze({ ...D, wczytaj: (...a) => (window.fikcyjnyBladDziennika ? Promise.reject(new Error('fikcyjny błąd odczytu')) : wczytaj(...a)) });
   } });
-  await frame.evaluate(() => { window.fikcyjnyBladNotatek = true; });
+  await frame.evaluate(() => { window.fikcyjnieBezWpisow = true; window.fikcyjnyBladDziennika = true; });
   await otworzOkno(frame, id);
   const okno = frame.locator(OKNO), korzen = okno.locator('[data-treatment-root]');
-  await expect(korzen).toContainText('Nie udało się odczytać dokumentacji leczenia.');
-  await frame.evaluate(() => { window.fikcyjnyBladNotatek = false; window.fikcyjnyBladDziennika = true; });
-  await korzen.locator('.vpt-content > .vpt-button', { hasText: 'Spróbuj ponownie' }).click();
+  await expect(korzen).not.toHaveAttribute('aria-busy', 'true'); await expect(korzen.locator('[data-treatment-module="otylosc"]')).toHaveCount(0);
   await okno.locator('[data-treatment-action="new-therapy"]').first().click(); await wOknie(frame).click();
   const sekcja = wKarcieWOknie(frame);
   await expect(sekcja).toContainText('Nie udało się odczytać wpisów leczenia.');
-  await frame.evaluate(() => { window.fikcyjnyBladDziennika = false; });
+  await frame.evaluate(() => { window.fikcyjnieBezWpisow = false; window.fikcyjnyBladDziennika = false; });
   await sekcja.getByRole('button', { name: 'Spróbuj ponownie', exact: true }).click();
   await expect(sekcja.locator('.vpt-heading .vpt-meta')).toHaveText('Wegovy · od 17.06.2026 · 1 wpis', { timeout: 15_000 });
   await expect(sekcja.locator('.vpt-slot-empty')).toHaveCount(0);
@@ -211,7 +213,8 @@ test('Karta w oknie, wpisy zapisane podczas błędu dokumentacji: po „Spróbuj
   await expect(okno.locator('[data-treatment-root]')).toContainText('Nie udało się odczytać dokumentacji leczenia.', { timeout: 15_000 });
   await frame.evaluate(() => { window.fikcyjnyBladOdczytu = false; });
   const ponow = okno.locator('.vpt-content > .vpt-button', { hasText: 'Spróbuj ponownie' });
-  if (await ponow.count()) await ponow.click();
+  // Karta mogła już sama wczytać się ponownie i przycisk znika; o wyniku mówi nagłówek sekcji niżej.
+  if (await ponow.count()) await ponow.click({ timeout: 3000 }).catch(() => {});
   await expect(sekcja.locator('.vpt-heading .vpt-meta')).toHaveText('Wegovy · od 17.01.2026 · 3 wpisy', { timeout: 15_000 });
   await expect(sekcja).not.toContainText('Nie zapisano jeszcze wpisów leczenia.');
 });
