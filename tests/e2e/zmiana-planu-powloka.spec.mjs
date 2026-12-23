@@ -2,7 +2,7 @@ import { expect, test } from '../support/test-czas.mjs';
 import { expectShellSignIn, shellDocument, signIn } from '../support/bezczynnosc-karta.mjs';
 import { shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
-import { anuluj, bezStarychDanych, kartaOtwarta, kartoteka, konto, odrzuc, otworzBaze, sprawdzOkno, stan, SZKIC,
+import { anuluj, bezStarychDanych, kartaOtwarta, kartoteka, konto, odrzuc, otworzBaze, sprawdzOkno, stan, stanPoWczytaniu, SZKIC,
   ustawPlanPowloki, wpisz, wybierzZBazy } from '../support/zmiana-planu-okno.mjs';
 
 // P-PRO-HISTORY (decyzja właściciela 2026-12-22): zmiana planu albo konta przy otwartej powłoce.
@@ -126,7 +126,7 @@ test('gość po zalogowaniu na konto Free: „Wyczyść” usuwa dane gościa ze
   await odrzuc(formularz, 'wyczysc');
   await bezPytan(page);
   await bezStarychDanych(formularz);
-  await expect.poll(async () => (await stan(formularz)).pola).toEqual({ lastName: '', firstName: '', age: '', height: '', weight: '' });
+  await expect.poll(async () => (await stanPoWczytaniu(formularz)).pola).toEqual({ lastName: '', firstName: '', age: '', height: '', weight: '' });
   const klirens = await panel(page, 'klirens');
   await bezStarychDanych(klirens);
   expect((await stan(klirens)).pola).toMatchObject({ height: '', weight: '' });
@@ -177,7 +177,7 @@ test('wygaśnięcie PRO: „Wyczyść” w Klirensie pyta o dane wpisane potem t
   expect(await stan(start)).toEqual(przedStart);
   await (await visibleChromeMenu(page)).locator('[data-menu-clear]').click();
   await odrzuc(klirens, 'wyczysc');
-  await expect.poll(async () => (await stan(start)).pola, { timeout: 30_000 })
+  await expect.poll(async () => (await stanPoWczytaniu(start)).pola, { timeout: 30_000 })
     .toEqual({ lastName: '', firstName: '', age: '', height: '', weight: '' });
   await bezPytan(page);
   await bezStarychDanych(start);

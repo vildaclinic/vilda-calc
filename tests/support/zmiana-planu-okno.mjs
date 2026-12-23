@@ -52,20 +52,8 @@ export async function planPrzyStarcie(page, plan) {
   }, [plan, PRO_DO]);
 }
 // Plan konta dotyczy wszystkich paneli powłoki, także tych, które wczytają się dopiero potem.
-// Bez tego panel otwierany w tle zaczynałby od planu ustawionego przy zakładaniu konta.
-const planNowychPaneli = new WeakSet();
+// Panel wczytany w tle bierze go na starcie z `__e2ePlanPowloki` (fixturePreferences).
 export async function ustawPlanPowloki(page, plan) {
-  if (!planNowychPaneli.has(page)) {
-    planNowychPaneli.add(page);
-    await page.addInitScript(doKiedy => {
-      document.addEventListener('DOMContentLoaded', () => {
-        const nazwa = window.top.__e2ePlanPowloki;
-        if (!nazwa || !window.VildaProAccess) return;
-        window.useFictionalPlan(window.VildaProAccess);
-        window.VildaProAccess.setPlan(nazwa, nazwa === 'pro' ? doKiedy : undefined);
-      }, { once: true });
-    }, PRO_DO);
-  }
   await page.evaluate(nazwa => { window.__e2ePlanPowloki = nazwa; }, plan);
   for (const dokument of page.frames()) {
     if (await dokument.evaluate(() => !!window.VildaGrowthMode && !!window.useFictionalPlan)) await ustawPlan(plan, dokument);
@@ -106,6 +94,8 @@ export const stan = strona => strona.evaluate(() => ({
   szkic: sessionStorage.getItem('vildaMainSessionV1'),
   pola: Object.fromEntries(['lastName', 'firstName', 'age', 'height', 'weight'].map(id => [id, document.getElementById(id)?.value ?? null])),
 }));
+// Po „Odrzuć” powłoka może wczytać pozostałe panele od nowa. Panel w trakcie wczytywania nie ma jeszcze stanu.
+export const stanPoWczytaniu = strona => stan(strona).catch(() => ({}));
 // Wizyta jest wczytana i niczego w niej nie zmieniono. Dopiero wtedy wpis jest zmianą tej wizyty.
 export const bezZmian = strona => strona.waitForFunction(() => {
   const stanZapisu = window.VildaSaveStatusIndicator, decyzja = stanZapisu.getCurrentDecision();
@@ -141,7 +131,7 @@ export async function odrzuc(strona, rodzaj) {
 // Po odrzuceniu blokady nie ma, a w pamięci karty przeglądarki nie ma nic z poprzedniego planu.
 export async function bezStarychDanych(strona, dane = SZKIC) {
   await expect.poll(async () => {
-    const { blokada, szkic } = await stan(strona);
+    const { blokada, szkic } = await stanPoWczytaniu(strona);
     return { blokada, stare: [dane.lastName, `"weight":${dane.weight}`].filter(tekst => (szkic || '').includes(tekst)) };
   }, { timeout: 30_000 }).toEqual({ blokada: false, stare: [] });
 }
