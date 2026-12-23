@@ -1,6 +1,6 @@
 {
   "baseSHA256": "acc666b0348ff4f405f4466aacad3f555ce2b10c47db30d5ccf424b0a9077241",
-  "integratedSHA256": "edcb1f78854c4df561f31677b5f87599fc71b62c58b02717935b53a69a46d875",
+  "integratedSHA256": "e78862955a08dfbb496bbb8e84bf4086165d8f395c4d7c27ff73b707af3afd3f",
   "changes": [
     {
       "offset": 2607,
@@ -701,6 +701,16 @@
       "offset": 721836,
       "before": "",
       "after": "i.VildaGrowthMode?.free()&&"
+    },
+    {
+      "offset": 722337,
+      "before": "function Gh4(t){var a=t&&typeof t==\"object\"?t:{},n=[],r=typeof a.ageMonths==\"number\"?Le(a.ageMonths):\"\";return r&&n.push(\"wiek \"+r),typeof a.height==\"number\"&&isFinite(a.height)&&n.push(\"wzrost \"+a.height+\" cm\"),typeof a.weight==\"number\"&&isFinite(a.weight)&&n.push(\"masa \"+a.weight+\" kg",
+      "after": "// Wiek kostny nazywamy, gdy ma go ktorakolwiek wersja wiersza: przy poprawce samego wieku kostnego oba opisy bylyby rowne.\nfunction GhBa(t){var b=t&&t.boneAgeYears,n=b==null||String(b).trim()===\"\"?NaN:Number(String(b).replace(\",\",\".\"));return n>0&&n<=20?n:null}\nfunction GhL(t){return String(t).replace(\".\",\",\")}\nfunction Gh4(t,drugi){var a=t&&typeof t==\"object\"?t:{},n=[],r=typeof a.ageMonths==\"number\"?Le(a.ageMonths):\"\";return r&&n.push(\"wiek \"+r),typeof a.height==\"number\"&&isFinite(a.height)&&n.push(\"wzrost \"+a.height+\" cm\"),typeof a.weight==\"number\"&&isFinite(a.weight)&&n.push(\"masa \"+a.weight+\" kg\"),GhBa(a)!==null?n.push(\"wiek kostny \"+GhL(GhBa(a))+\" l.\"):GhBa(drugi)!==null&&n.push(\"bez wieku kostnego"
+    },
+    {
+      "offset": 722913,
+      "before": "\nfunction Gh1(t){var a=Gh4(t&&t.pomiar),n=t&&t.gdzie===\"growthBasic\"?\" (wzrastanie, tryb podstawowy)\":\" (wzrastanie, tryb zaawansowany)\";return t&&t.rodzaj===\"zmieniony\"?\"poprawiony gdzie indziej: \"+a+n+\" \\u2014 w formularzu: \"+Gh4(t.wZapisie)",
+      "after": " Tak samo, gdy pomiar\n// pokazuje w formularzu tylko punkt GH z innym wiekiem kostnym (wPunkcie).\nfunction Gh1(t){var a=Gh4(t&&t.pomiar,t&&t.wZapisie),n=t&&t.gdzie===\"growthBasic\"?\" (wzrastanie, tryb podstawowy)\":\" (wzrastanie, tryb zaawansowany)\";return t&&t.rodzaj===\"zmieniony\"?\"poprawiony gdzie indziej: \"+a+n+\" \\u2014 w formularzu: \"+Gh4(t.wZapisie,t.pomiar):t&&GhBa(t.wPunkcie)!==null?\"poprawiony gdzie indziej: \"+a+n+\" \\u2014 w formularzu: punkt leczenia GH, wiek kostny \"+GhL(GhBa(t.wPunkcie))+\" l.\""
     },
     {
       "offset": 788471,

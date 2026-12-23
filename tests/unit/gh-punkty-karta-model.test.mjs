@@ -501,7 +501,9 @@ describe('rata 3 — API modelu (wersja 2) i teksty', () => {
       'obecneLeczenie', 'tekstZasadyKursu', 'ocenWczesniejszegoKursu', 'tekstPoKursieWczesniejszym',
       // Decyzja 5A13 12 (2026-12-14): bieżąca karta „Zaawansowane obliczenia wzrostowe” w regułach 10 A i 12 A; odczyt
       // bieżącej karty (przegląd poprawki E).
-      'wierszeKartyStartu', 'kartaStartu']);
+      'wierszeKartyStartu', 'kartaStartu',
+      // P-WIEK-KOSTNY-ZAPIS (22.12.2026): wiek kostny zmieniony w „Edytuj” w wierszu historii tego pomiaru.
+      'kostnyWiersza']);
     for (const k of Object.keys(M)) if (!['TEKSTY', 'DECYZJE'].includes(k)) expect(typeof M[k], k).toBe('function');
   });
 

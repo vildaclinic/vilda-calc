@@ -1,0 +1,41 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { applyBoneAgeWriteVaultDelta, restoreBoneAgeWriteVaultBaseline } from '../../tools/wiek-kostny-zapis-vault-delta.mjs';
+import { applySessionRestoreVaultDelta, restoreSessionRestoreVaultBaseline } from '../../tools/session-restore-vault-delta.mjs';
+
+const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+const digest = value => createHash('sha256').update(value).digest('hex');
+const vault = read('vilda_vault.js');
+const manifest = JSON.parse(read('runtime/clinical-workspace-v1/manifest.json'));
+const native = source => source.slice(source.indexOf('BEGIN VILDA CLINICAL WORKSPACE NATIVE V1'),
+  source.indexOf('END VILDA CLINICAL WORKSPACE NATIVE V1'));
+
+describe('P-WIEK-KOSTNY-ZAPIS • warstwa sejfu nad kopią pomiaru w spożyciu', () => {
+  it('odtwarza poprzedni obraz bajt w bajt i nie zmienia fragmentu natywnego', () => {
+    const base = restoreBoneAgeWriteVaultBaseline(vault);
+    expect(digest(vault)).toBe(manifest.publicVaultSHA256);
+    expect(digest(base)).toBe('61c5fb1c90ec50153606810370bc5e7de66308b4f9fbb0fd224003f990ebb7c0');
+    expect(base).not.toContain('P-WIEK-KOSTNY-ZAPIS');
+    expect(restoreBoneAgeWriteVaultBaseline(base)).toBe(base);
+    expect(applyBoneAgeWriteVaultDelta(base)).toBe(vault);
+    expect(native(vault)).toBe(native(base));
+    expect(native(vault).length).toBeGreaterThan(1000);
+  });
+
+  it('łańcuch warstw zdejmuje ją pierwszą i nakłada ostatnią', () => {
+    const base = restoreSessionRestoreVaultBaseline(vault);
+    expect(digest(base)).toBe('bbdd6e0c1e53df91647d7a2bc67ee8978aaa536b1d6404612afc784058191c29');
+    expect(applySessionRestoreVaultDelta(base)).toBe(vault);
+  });
+
+  it('odrzuca zmienione wejście, zmieniony tekst warstwy i podwójne nałożenie', () => {
+    const base = restoreBoneAgeWriteVaultBaseline(vault);
+    expect(() => applyBoneAgeWriteVaultDelta(base + '\n')).toThrow();
+    expect(() => applyBoneAgeWriteVaultDelta(vault)).toThrow();
+    for (const altered of [vault + '\n', vault.replace('boneAgeYears:bone}', 'boneAgeYears:null}')]) {
+      expect(altered).not.toBe(vault);
+      expect(() => restoreBoneAgeWriteVaultBaseline(altered)).toThrow();
+    }
+  });
+});

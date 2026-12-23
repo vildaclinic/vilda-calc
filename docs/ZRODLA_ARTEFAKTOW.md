@@ -2,12 +2,25 @@
 
 Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii `vilda-calc` (`audyt`, `main` i 73 gałęzie) oraz prywatnych repozytoriów właściciela dostępnych przez GitHub (P-ZRODLA, polecenie właściciela 2026-09-29).
 
+## P-WIEK-KOSTNY-ZAPIS w sejfie (22.12.2026)
+
+Najbardziej zewnętrzna warstwa łańcucha to
+`tools/wiek-kostny-zapis-vault-delta.mjs`. Działa po „Kopii pomiaru w spożyciu
+przy korekcie w Karcie” (baza `61c5fb1c…`); nakłada ją i zdejmuje
+`tools/session-restore-vault-delta.mjs`. Zmienia bramę zapisu P14
+(`Bb6`), przegląd „Sprawdź pomiary” (`VildaGrowthHistory.review` i `resolve`)
+i dodaje funkcje `BbaLata`, `BbaZ`, `BbaJeden`, `BbaDawny` i `BbaWizyta`,
+których czytelnym źródłem jest `tools/wiek-kostny-zapis-vault.fragment.txt`.
+Pozostałe podstawienia są zapisane wprost w narzędziu. Warstwa odtwarza
+poprzedni obraz bajt w bajt. Polecenia zapisu i kontroli są te same co niżej.
+Blok natywny bez zmian. Test: `tests/unit/wiek-kostny-zapis-vault-boundary.test.mjs`.
+
 ## P-TEMPO-GH-KOPIA w sejfie (21–22.12.2026)
 
 Czytelnym źródłem aktualnej funkcji `VildaGrowthHistory.tempoMeasurements`
 w `vilda_vault.js` jest `tools/tempo-gh-kopia-vault.fragment.txt`. Narzędzie
-`tools/tempo-gh-kopia-vault-delta.mjs` jest przedostatnią warstwą łańcucha. Nad nią
-leży tylko „Kopia pomiaru w spożyciu przy korekcie w Karcie”, opisana niżej. Warstwa
+`tools/tempo-gh-kopia-vault-delta.mjs` nakłada warstwę, nad którą leżą kolejno
+„Kopia pomiaru w spożyciu przy korekcie w Karcie” i P-WIEK-KOSTNY-ZAPIS. Warstwa
 działa po warstwie przywracania sesji (baza `aef299c5…`), zastępuje
 fragment z `tools/tempo-vault-history.fragment.txt`, wiersze osi czasu
 Historii (`MeasurementTimeline`, `MeasurementTimelineVelocity`
@@ -33,9 +46,9 @@ i `tests/unit/tempo-gh-kopia-vault-boundary.test.mjs`.
 
 Czytelnym źródłem funkcji `MeasurementIntakeCopy` w `vilda_vault.js` jest
 `tools/intake-copy-correction-vault.fragment.txt`. Narzędzie
-`tools/intake-copy-correction-vault-delta.mjs` jest najbardziej zewnętrzną warstwą
-łańcucha: przy zdejmowaniu idzie pierwsze, przy nakładaniu ostatnie, na wynik warstwy
-P-TEMPO-GH-KOPIA (baza `9130a999…`, wynik `4f65fd7e…`). Zmienia też wskazanie kopii
+`tools/intake-copy-correction-vault-delta.mjs` jest przedostatnią warstwą
+łańcucha: nakłada się na wynik warstwy P-TEMPO-GH-KOPIA (baza `9130a999…`, wynik
+`61c5fb1c…`), a nad nią leży już tylko P-WIEK-KOSTNY-ZAPIS. Zmienia też wskazanie kopii
 w osi czasu (`intakeCopy`) oraz `MeasurementMutation`, `MeasurementEdit`
 i `MeasurementRemove`. Reguła: „K13 w Karcie pacjenta” w `docs/clinical/ALGORITHMS.md`.
 
@@ -4875,7 +4888,8 @@ Czytelnym źródłem zmian obsługi sesji w `vilda_vault.js` jest
 `tools/session-restore-vault-delta.mjs` nakłada tę warstwę po warstwie
 tempa wzrastania i odtwarza poprzedni obraz do kontroli historycznych.
 Po niej działają kolejno warstwy P-TEMPO-GH-KOPIA (`tools/tempo-gh-kopia-vault-delta.mjs`)
-i kopii pomiaru w spożyciu (`tools/intake-copy-correction-vault-delta.mjs`).
+kopii pomiaru w spożyciu (`tools/intake-copy-correction-vault-delta.mjs`)
+i P-WIEK-KOSTNY-ZAPIS (`tools/wiek-kostny-zapis-vault-delta.mjs`).
 Sprawdzenie odtwarzalności: `node tools/pro-growth-vault-delta.mjs` oraz
 `node tools/check_clinical_workspace_boundary.mjs`. Blok natywny bez zmian.
 Kontrole FS2–FS2k, `auth-boot-readiness.test.mjs`, `przerwana-praca-adapter.test.mjs`
@@ -6498,7 +6512,8 @@ W `vilda_data_import_export.js` operacja `_ensureCurrentMeasurementInHistory`
 kopie wiersza w tabelach `advanced` i `growthBasic`. Do `dateISO` trafia
 tylko poprawny dzień z `user.measuredAtISO`. Brakującej daty nie uzupełniamy
 datą konsultacji, zapisu ani dniem obliczonym z wieku. Reguła GH
-P-GH-NOWY-POMIAR nadal zapobiega dopisaniu ręcznego wiersza punktu GH.
+P-GH-NOWY-POMIAR nadal zapobiega dopisaniu ręcznego wiersza punktu GH,
+chyba że punkt nie ma wieku kostnego tej wizyty (P-WIEK-KOSTNY-ZAPIS).
 W `Lt` pomijamy pojedynczą automatyczną kopię bieżącego pomiaru z tym
 samym potwierdzonym dniem, miesiącem wieku, wzrostem i masą (10 A).
 Odtwarzanie chroni niezależne wiersze z własnym identyfikatorem, datą,
