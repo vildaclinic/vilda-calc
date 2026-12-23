@@ -4758,7 +4758,7 @@ textarea.vdo-input {
 
   /* hSDS i tempo stoją obok siebie — odstęp zostaje, żeby „+0,39” i „0,0” nie zlały się w jedną liczbę. */
   .vilda-kw-tab :is(th, td):nth-child(2) {
-    padding-right: 6px;
+    padding-right: var(--space-6px);
   }
 }
 
@@ -4769,7 +4769,7 @@ textarea.vdo-input {
   }
 
   .vilda-kw-tab :is(th, td):nth-child(2) {
-    padding-right: 6px;
+    padding-right: var(--space-6px);
   }
 
   .vilda-kw-tab th {
