@@ -344,6 +344,9 @@ function restoreSharedStateImmediately(){
 // valid main draft, or another pane's load choice and comparison anchors.
 if(!ze(e,{skipDomCollect:true})){
   if(!Pp_canWrite()||Pp_hasRestorableMainSession())return;
+  // P-PRO-HISTORY: only that read shows a draft of another plan. Its data stay
+  // until the doctor discards them. A preference-only draft is still removed.
+  if(Pp_pending()&&window.VildaDataImportExport?.growthConflictContent?.()!=="empty")return;
   te("app:persistence-empty-restore");Y();e=V({});t=e[b]||{};a={};
 }
 // Ta sama zwalidowana baza, której poniżej używa podsumowanie, musi poprzedzić

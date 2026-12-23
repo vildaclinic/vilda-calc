@@ -3,6 +3,7 @@ import { expect, test } from '../support/test-czas.mjs';
 // P-OTYLOSC-DZIENNIK na telefonie (projekt mobile-chromium): sekcja „Wpisy leczenia” i okno „+ Kontynuacja” mieszczą się
 // na ekranie bez przewijania w bok, cele dotyku mają co najmniej 44 px, a wpis z masą od pacjenta zapisuje się z telefonu.
 // P-OTYLOSC-PORZADEK (makieta T1–T3): tak samo pasek i okno wyboru wersji oraz listy powtórek.
+// P-OTYLOSC-PRZYWROC (makieta T4 i T5): powód przy nieaktywnym „Przywróć” i pytanie o datę w oknie „Popraw”.
 // Dane wyłącznie FIKCYJNE; sejf zakładany na potrzeby testu.
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', chwila: '2026-11-18T12:00:00Z' });
 test.setTimeout(150_000);
@@ -171,4 +172,43 @@ test('telefon: połączone i możliwe powtórki bez przewijania w bok', async ({
   await expect(polaczone).toContainText('Liczy się raz, jako wpis z 10.11.2026.');
   expect(await wEkranie(polaczone)).toBe(true);
   expect(await bezPrzewijaniaWBok(page)).toBe(true);
+});
+
+test('telefon: powód przy „Przywróć” i pytanie o datę bez przewijania w bok, przyciski co najmniej 44 px', async ({ page }) => {
+  await otworzKarte(page, async (id) => {
+    const D = window.VildaDziennikOtylosci;
+    const migawka = (await window.VildaVault.getPatient(id)).snapshots[0].payload.obesityTherapyPoints;
+    const dane = { ageYears: 13, ageMonths: 6, weight: 74.1, height: 163.4, drug: migawka[0].drug, dose: '2,4 mg / tydz.' };
+    const dodaj = async (d) => { const p = D.planNowego(await D.wczytaj(id, migawka), id, { ...dane, ...d }); await D.zapisz(id, p.wersje); return p.entryId; };
+    const usuniety = await dodaj({ type: 'continue', dateISO: '2026-11-12' });
+    await D.zapisz(id, D.planUsuniecia(await D.wczytaj(id, migawka), id, usuniety).wersje);
+    await dodaj({ type: 'end', dateISO: '2026-10-20' });
+    await dodaj({ type: 'start', dateISO: '2026-11-14' });
+    await dodaj({ type: 'continue', dateISO: '2026-11-17' });
+  });
+  await widok(page, /^Wpisy/).click();
+  await page.getByRole('button', { name: /^Usunięte wpisy \(1\)/ }).click();
+  const usuniete = page.locator('.vdo-list-deleted'), przywroc = usuniete.getByRole('button', { name: 'Przywróć' });
+  await przywroc.scrollIntoViewIfNeeded();
+  await expect(przywroc).toBeDisabled();
+  await expect(usuniete.locator('.vdo-dop')).toHaveText('Nie można przywrócić: 12.11.2026 wypada w przerwie między cyklami leczenia (Zakończenie 20.10.2026, Włączenie 14.11.2026).');
+  expect(await wysokosc(przywroc)).toBeGreaterThanOrEqual(44);
+  expect(await wEkranie(usuniete)).toBe(true);
+  expect(await bezPrzewijaniaWBok(page)).toBe(true);
+
+  await page.getByRole('button', { name: 'Popraw wpis z 17.11.2026' }).click();
+  const okno = page.locator('.vdo-dialog'), pytanie = okno.locator('.vdo-msg-warn');
+  await okno.locator('#vdoDate').fill('2026-10-17');
+  await okno.getByRole('button', { name: 'Zapisz poprawkę' }).click();
+  await expect(pytanie).toContainText('Nowa data przenosi wpis z cyklu 2 do cyklu 1 (Wegovy, 14.04–20.10.2026). Zapisać poprawkę?');
+  for (const nazwa of ['Popraw datę', 'Zapisz mimo to']) {
+    const przycisk = pytanie.getByRole('button', { name: nazwa });
+    await expect(przycisk).toBeInViewport();
+    expect(await wysokosc(przycisk)).toBeGreaterThanOrEqual(44);
+  }
+  expect(await wEkranie(pytanie)).toBe(true);
+  expect(await okno.evaluate((x) => x.scrollWidth <= x.clientWidth + 1)).toBe(true);
+  await pytanie.getByRole('button', { name: 'Zapisz mimo to' }).click();
+  await expect(okno).toBeHidden();
+  await expect(page.locator('.vdo-list:not(.vdo-list-deleted) .vdo-date')).toHaveText(['14.11.2026', '20.10.2026', '17.10.2026', '13.10.2026', '14.04.2026']);
 });

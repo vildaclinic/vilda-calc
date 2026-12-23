@@ -23,15 +23,18 @@ async function konto(page) {
     JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() })));
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => window.VildaVault && window.VildaAuthUI?.isBootReady());
-  return page.evaluate(async ({ haslo, pacjenci }) => {
-    await window.VildaVault.createUser(haslo,
-      { label: 'Fikcyjne konto E2E intencji powłoki', iterations: 10000 });
+  await page.evaluate(haslo => window.VildaVault.createUser(haslo,
+    { label: 'Fikcyjne konto E2E intencji powłoki', iterations: 10000 }), HASLO);
+  // Nowe konto Free montuje formularz wzrastania po rejestracji. Zapis do sejfu
+  // przed rozstrzygnięciem planu odrzuca strażnik wizyty (P-PRO-HISTORY, #1362).
+  await page.waitForFunction(() => window.VildaGrowthMode?.free());
+  return page.evaluate(async ({ pacjenci }) => {
     const ids = [];
     for (const p of pacjenci) ids.push((await window.VildaVault.savePatient(p, { dedup: false })).patientId);
     sessionStorage.setItem('vildaCurrentPatientId', ids[0]);
     sessionStorage.setItem('vildaCurrentPatientName', pacjenci[0].name);
     return ids;
-  }, { haslo: HASLO, pacjenci: PACJENCI });
+  }, { pacjenci: PACJENCI });
 }
 
 async function start(page, gotowy = true) {

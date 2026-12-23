@@ -229,6 +229,8 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     powiązaniu wymagają decyzji w otwartej wizycie. Przechowuj zaszyfrowany
     oryginał i zapis decyzji razem z wersją, identyfikatorem konta i czasem
     systemowym. Porównanie ani odroczenie decyzji nie zmieniają kartoteki.
+    Wiek kostny, który ma tylko dawny zapis, trafia do pomiaru PRO wyłącznie
+    po decyzji lekarza (P-WIEK-KOSTNY-ZAPIS).
     Zakres tej ochrony obejmuje przejście ze starszego formatu historii.
     Pozostałe ograniczenia R-04, R-06 i R-14 mają nadal zastosowanie.
 
@@ -276,6 +278,10 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     formularz zapisuje w spożyciu bez identyfikatora. Karta nie nadaje kopii
     identyfikatora i usuwa wynik kcal/d policzony z dawnej masy. Gdy kopia nie
     jest pewna, spożycie zostaje bez zmian, a okno mówi o tym lekarzowi.
+    Ta sama zasada obowiązuje przy „Przyjmij dane z bazy” podczas zapisu wizyty
+    (decyzja właściciela z 2026-12-23): kopia przyjętego pomiaru zmienia się razem
+    z nim w tej samej wizycie, a gdy nie jest pewna, zostaje bez zmian. Wcześniej
+    zapisanych wizyt nie poprawiaj (P-PARA-POMIARU w ALGORITHMS.md).
     Odczytu, synchronizacji ani otwarcia nowej wizyty wyjątek nie obejmuje.
     Szczegóły są w sekcjach „K13” i „K13 w Karcie pacjenta” przy P-PRO-HISTORY
     w ALGORITHMS.md. Różnicę kopii w wizycie osoby dorosłej opisuje
@@ -310,6 +316,17 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     Przykład fikcyjny. Wizyta w wieku 18 lat i 6 miesięcy ma pomiar z 10 lat:
     141 cm, 33 kg i wiek kostny 9,5 roku. Po korekcie masy z 58 na 61 kg ten
     pomiar zostaje bez zmian. Poza tym obowiązują pkt 33 i 38 oraz P-PRO-HISTORY.
+
+41. **Zmiana planu lub konta w otwartej karcie przeglądarki (22.12.2026).**
+    Właściciel zdecydował, że niezapisane dane z innego planu lub sprzed
+    zalogowania zostają odizolowane. Dotyczy to zakupu PRO, wygaśnięcia PRO
+    i przejścia z trybu gościa na konto. Nie przenoś, nie zapisuj i nie
+    przypisuj takich danych do karty, wizyty ani konta. Lekarz może tylko je
+    odrzucić albo anulować czynność. Odrzucenie nie zmienia zapisanej
+    dokumentacji. Nie proponuj odrzucenia, gdy plan jest dopiero potwierdzany.
+    Decyzja o konflikcie pozostaje niegotowa do zapisu (`ready:false`), a okno
+    opiera się na osobnym polu `planConflict`. Nadal obowiązują pkt 33, 34 i 38
+    oraz P-PRO-HISTORY.
 
 ## 3. Reguły do brania pod uwagę
 

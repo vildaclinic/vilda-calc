@@ -271,9 +271,17 @@ function vildaPlanGrowthHistoryCopies(changes){
   const growth=_advRows(),history=_getIntakeHistoryRows().filter(row=>complete(ofIntake(row)));
   // An equal manual row hides the row of a GH point, so the list of points counts too.
   const points=(Array.isArray(window.ghTherapyPoints)?window.ghTherapyPoints:[]).filter(Boolean)
-    .map(point=>[12*(point.ageYears||0)+Number(point.ageMonths||0),Number(point.height),Number(point.weight)]);
-  const elsewhere=(advanced,intake)=>points.some(point=>near(point,ofIntake(intake)))||
-    growth.some(row=>row!==advanced&&near(ofAdvanced(row),ofIntake(intake)));
+    .map(point=>Object.assign([12*(point.ageYears||0)+Number(point.ageMonths||0),Number(point.height),Number(point.weight)],
+      {uid:point.measurementUid}));
+  // K13 3 (owner decision 2026-12-22): a GH point that carries the identifier of the corrected
+  // row was saved from this very measurement. It is not another one, so the copy follows the
+  // row. A removed or cleared row still leaves the copy to its point.
+  const correctedUids=changes.filter(([advanced,next])=>next&&complete(next)&&vildaManualGrowthHistoryRow(advanced)&&
+    advanced.dataset.measurementUid?.trim()&&growth.filter(row=>vildaManualGrowthHistoryRow(row)&&
+      row.dataset.measurementUid===advanced.dataset.measurementUid).length===1).map(([advanced])=>advanced.dataset.measurementUid);
+  const ownPoint=(uid,advanced)=>!!uid&&uid===advanced?.dataset.measurementUid&&correctedUids.includes(uid);
+  const elsewhere=(advanced,intake)=>points.some(point=>!ownPoint(point.uid,advanced)&&near(point,ofIntake(intake)))||
+    growth.some(row=>row!==advanced&&!(row.dataset.ghId&&ownPoint(row.dataset.measurementUid,advanced))&&near(ofAdvanced(row),ofIntake(intake)));
   const owned=intake=>!!state&&state.createdPairs.some(pair=>pair.intake===intake);
   // The row that already follows a changed one, found as in the edit handlers. Outside
   // two saved histories a correction reaches it only through a shared identifier.
@@ -288,15 +296,16 @@ function vildaPlanGrowthHistoryCopies(changes){
   // (perhaps with another day) fits its copy both times.
   const after=new Map(history.map(row=>[row,ofIntake(row)]));
   followers.forEach((linked,index)=>{if(linked)after.set(linked,changes[index][1])});
-  const stays=points.map(point=>[point,point]).concat(growth.map(row=>{
+  const stays=points.map(point=>[point,point,point.uid])
+    .concat(growth.map(row=>{
     const change=changes.find(([advanced])=>advanced===row);
-    return [change?change[1]:ofAdvanced(row),ofAdvanced(row)];
+    return [change?change[1]:ofAdvanced(row),ofAdvanced(row),row.dataset.ghId&&row.dataset.measurementUid];
   }).filter(([then])=>then));
   // A measurement that stays needs one copy. If the last one would leave, it is left there.
   // The copy of a removed row goes first: the row that is only corrected keeps its own.
   const left=new Set(),copies=followers.map((copy,index)=>({copy,removed:!changes[index][1]}))
     .filter(({copy})=>copy).reverse().sort((a,b)=>b.removed-a.removed).map(({copy})=>copy);
-  const needed=copy=>complete(ofIntake(copy))&&stays.some(([then,now])=>near(then,ofIntake(copy))&&
+  const needed=copy=>complete(ofIntake(copy))&&stays.some(([then,now,uid])=>!ownPoint(uid,changes[followers.indexOf(copy)][0])&&near(then,ofIntake(copy))&&
     near(now,ofIntake(copy))&&![...after.values()].some(value=>value&&near(value,then)));
   let last=twoHistories&&copies.find(needed);
   while(last){
