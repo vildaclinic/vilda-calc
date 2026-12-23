@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-WIEK-POMIARU (decyzja właściciela 2026-10-13, wariant B): zapisany pomiar liczy się w wieku z dnia TEGO pomiaru.
 //
@@ -32,6 +33,7 @@ async function otworzZKontem(page) {
     && !document.documentElement.classList.contains('vilda-auth-locked')
     && Boolean(window.VildaAuthUI) && typeof window.calcPercentileStats === 'function'
     && Boolean(window.VildaPatientSummaryCopy) && Boolean(window.VildaDobAge), null, { timeout: 30000 });
+  await czekajNaPlanKonta(page);
 }
 
 // Zapis pomiaru tak, jak trzyma go sejf: wiek z chwili pomiaru, data pomiaru, źródło siatek.

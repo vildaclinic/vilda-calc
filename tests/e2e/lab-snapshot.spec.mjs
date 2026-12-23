@@ -1,5 +1,6 @@
 import { wczytajPacjenta } from '../support/lab-pakiet-dane.mjs';
 import { expect, test } from '../support/test-czas.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // PR2 transport regressions remain independent of the new form. PR3 loads the
 // engine on the converter; other pages only read snapshots and need a synthetic
@@ -29,6 +30,7 @@ async function openVault(page, path = '/index.html') {
   const converter = path === '/przelicznik-jednostek.html';
   expect(await page.evaluate(() => ({ engine: typeof window.VildaLabPuberty, data: typeof window.VildaLabPubertyData })))
     .toEqual({ engine: converter ? 'object' : 'undefined', data: converter ? 'object' : 'undefined' });
+  await czekajNaPlanKonta(page);
   return page.evaluate(async () => (await window.VildaVault.savePatient({
     name: 'Fikcyjny LHFSH', user: { name: 'Fikcyjny LHFSH', sex: 'M', age: 6, ageMonths: 0, height: 115, weight: 20 },
   }, { dedup: false })).patientId);
