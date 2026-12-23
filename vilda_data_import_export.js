@@ -4406,11 +4406,15 @@ function aa(e,original=e){if(!e||typeof e!="object"||growthPending())return;var 
     var h = null, BaAdvanced = e.advanced || {},
       BaContext = BaAdvanced.boneAgeContext || (BaAdvanced.data && BaAdvanced.data.boneAgeContext),
       BaVersioned = !!(BaContext && BaContext.version === 1);
-    if (r.VildaBoneAge && typeof r.VildaBoneAge.currentYearsFor === "function")
+    // P-WIEK-KOSTNY-ODCZYT: wartość o nieznanym czasie oznaczenia nie należy do żadnego pomiaru.
+    // Nie wpisujemy jej do wiersza historii; zostaje w karcie jako boneAgeContext.last bez daty.
+    if (!freeGrowth())
+      h = r.VildaBoneAge?.visitYearsFor?.(BaAdvanced, s) ?? null;
+    else if (r.VildaBoneAge && typeof r.VildaBoneAge.currentYearsFor === "function")
       h = r.VildaBoneAge.currentYearsFor(BaAdvanced, s);
     else if (!BaVersioned && typeof BaAdvanced.boneAgeYears === "number" && Number.isFinite(BaAdvanced.boneAgeYears))
       h = BaAdvanced.boneAgeYears;
-    if (h == null && !BaVersioned && BaAdvanced.data && typeof BaAdvanced.data.boneAgeMonths === "number" && Number.isFinite(BaAdvanced.data.boneAgeMonths))
+    if (h == null && freeGrowth() && !BaVersioned && BaAdvanced.data && typeof BaAdvanced.data.boneAgeMonths === "number" && Number.isFinite(BaAdvanced.data.boneAgeMonths))
       h = BaAdvanced.data.boneAgeMonths / 12;
     if (typeof h !== "number" || !Number.isFinite(h)) h = null;
     var S=e.advanced&&e.advanced.data?e.advanced.data:null,g=!!(S&&S.currentArrowEnabled),M=g&&S&&typeof S.currentArrowComment=="string"?S.currentArrowComment.trim():"";

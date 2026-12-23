@@ -172,14 +172,32 @@ describe('P-WIEK-KOSTNY-WIZYTA — badanie należy do wizyty, a poprzednie BA po
     expect(saved.advanced.data.boneAgeMonths).toBe(114);
   });
 
-  it('historyczny payload bez kontekstu zachowuje dotychczasowy zapis BA', () => {
+  // P-WIEK-KOSTNY-ODCZYT: czas takiego badania jest nieznany, więc nie jest ono badaniem tego pomiaru.
+  it('historyczny payload bez kontekstu: BA nie trafia do wiersza historii i zostaje w karcie bez daty', () => {
     const env = environment();
     const payload = record();
     env.api._ensureCurrentMeasurementInHistory(payload);
-    expect(payload.advanced.data.measurements[0].boneAgeYears).toBe(9);
-    delete payload.advanced.boneAgeYears;
-    env.api._ensureCurrentMeasurementInHistory(payload);
-    expect(payload.advanced.data.measurements[0].boneAgeYears).toBe(9);
+    expect(payload.advanced.data.measurements).toEqual([{ ageYears: 10.25, ageMonths: 123, height: 141, weight: 32 }]);
+    expect(payload.advanced.boneAgeYears).toBe(9);
+    env.api.applyLoadedData(payload, options);
+    expect(env.ba.capture()).toEqual({ version: 1, current: null, last: { years: 9, atAgeMonths: 123, dateISO: null, source: 'legacy' } });
+  });
+
+  it('wartość bez daty zapisana z kontekstem też nie trafia do wiersza, a datowana trafia; Free bez zmian', () => {
+    const env = environment(), undated = { ...study(), source: 'legacy' };
+    const archived = (current) => {
+      const payload = record({ boneAgeContext: context(current) });
+      env.api._ensureCurrentMeasurementInHistory(payload);
+      return payload;
+    };
+    expect(archived(undated).advanced.data.measurements[0]).not.toHaveProperty('boneAgeYears');
+    expect(archived(undated).advanced.boneAgeContext.current).toEqual(undated);
+    expect(archived(study()).advanced.data.measurements[0].boneAgeYears).toBe(9);
+    env.win.VildaGrowthMode = { free: () => true, pro: () => false, pending: () => false };
+    expect(archived(undated).growthBasic.data.measurements[0].boneAgeYears).toBe(9);
+    const old = record();
+    env.api._ensureCurrentMeasurementInHistory(old);
+    expect(old.growthBasic.data.measurements[0].boneAgeYears).toBe(9);
   });
 
   it('Wyczyść wszystkie pola usuwa również kontekst wcześniejszego pacjenta', () => {
