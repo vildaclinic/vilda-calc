@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, loadPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { expectPatientChipStatus, expectWorkingVisit } from '../support/gabinet-visit-navigation.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 
@@ -9,6 +9,10 @@ test.setTimeout(180_000);
 // Production load flow, a real encrypted fictional vault and native timers.
 // Readiness checks observe restoration; they do not persist or recollect a form.
 async function settled(owner) {
+  // Panel powłoki po F5 i nowy dokument Klirensu potwierdzają fikcyjny plan PRO
+  // sami. Bez tego tryb wzrastania zostaje „pending”, a odtworzenie sesji czeka
+  // (P-PRO-HISTORY, #1362; jak w patient-chip-klirens-load-origin.spec.mjs).
+  await useSavedFixturePlan(owner);
   await owner.waitForFunction(() => window.VildaVault?.isUnlocked()
     && window.VildaAuthUI?.isBootReady?.()
     && typeof window.collectUserData === 'function'

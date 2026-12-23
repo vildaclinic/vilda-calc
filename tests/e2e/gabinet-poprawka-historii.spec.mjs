@@ -39,7 +39,7 @@ async function punktZWiersza(frame, lata, miesiace) {
   await okno.locator('[data-gh-field="podawana"]').fill('0.9');
   await okno.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
   await expect(okno).toHaveCount(0, { timeout: 30_000 });
-  await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toContainText('Zapisano punkt');
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toContainText('Zapisano punkt', { timeout: 30_000 });
 }
 
 test('poprawka masy: linia przed kliknięciem, jeden pomiar w obu historiach także w kolejnej wizycie, punkt GH bez odmowy', async ({ page }) => {

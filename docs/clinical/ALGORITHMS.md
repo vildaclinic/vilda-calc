@@ -21840,7 +21840,7 @@ Zakończeniu).
   Kontynuacji; R9 — wzrost przy Włączeniu i przy Zakończeniu cyklu dziecka, Kontynuacja bez wzrostu.*
 
 **Kolejność i granice.** Kolejność jak w tabeli monitora i w Karcie pacjenta: po datach, gdy datę ma każdy punkt, inaczej
-po wieku w miesiącach; remisy w kolejności tablicy. Granicę cyklu wyznacza **wyłącznie Zakończenie** — dwa Włączenia bez
+po wieku w miesiącach; remisy w kolejności tablicy *(od 2026-12-22 wpisy z jedną datą układa reguła P-OTYLOSC-JEDEN-DZIEN)*. Granicę cyklu wyznacza **wyłącznie Zakończenie** — dwa Włączenia bez
 Zakończenia między nimi to jeden cykl z niezgodnością `dwa-wlaczenia` (tak jak bieżący kurs wyznacza `Ob_ks`), a nie dwa
 cykle. Niezgodności starego zapisu (`dwa-wlaczenia`, `wlaczenie-nie-pierwsze`, `zakonczenie-bez-wizyt`) **nie blokują**
 innych akcji; blokowana jest akcja, która wprowadza nową niezgodność albo łączy lub rozcina istniejące cykle.
@@ -38039,6 +38039,9 @@ rekordy bez zmian. Na `audyt`: alert „Formularz zmienił się. Wykonaj tę czy
 - Uzupełnienie (P-SPOZYCIE-SESJA, 2026-12-14): od tej zmiany wariant „od razu” nie wywołuje już warunku błędu (sesja
   główna ma historię Startu już przy przejściu). Kontrolę przejął nowy wariant „odtworzenie” (komputer i telefon): wpis
   w trakcie obliczenia po odtworzeniu stanu, którego przejście nie kończy. Szczegóły: P-SPOZYCIE-SESJA.
+- Uzupełnienie (P-SPOZYCIE-F5, 2026-12-22): także ta droga zostawia już w sesji głównej wiersze tabeli zamiast `null`.
+  Wariant „odtworzenie” ustawia więc historię `null` sam (na czas zapisu przy przejściu tabeli nie da się odczytać).
+  Reguła i jej kontrola bez zmian: taką sesję mogła zostawić wcześniejsza wersja aplikacji.
 - Kontrola negatywna (`vilda_data_import_export.js` z `audyt`): wariant „od razu” czerwony 6 z 6 (komputer 3, telefon 3;
   treść alertu w komunikacie porażki). Wariant ze zgłoszenia zależy od wyścigu z kalkulatorem: w kolejnych seriach
   czerwony od 0 z 3 do 8 z 8. Na poprawce: 12 z 12 (4 serie po 3 testy: oba warianty na komputerze i telefon).
@@ -38128,6 +38131,8 @@ wizyty) A nie kończy: `vildaFlushPendingIntakeForVisit` świadomie je pomija i 
 i przejdzie do DocPro przed końcem takiego obliczenia, sesja główna nadal ma `null`. Tę drogę obsługuje
 P-DOCPRO-ZAPISZ-ZAMKNIJ (DocPro bierze historię z kalkulatora Startu) i pilnuje jej wariant „odtworzenie” testu #1280.
 B uzupełni sesję, jeśli Start pozostanie aktywny.
+Uzupełnienie (P-SPOZYCIE-F5, 2026-12-22): zapis sesji sprzed końca obliczenia niesie już wiersze tabeli zamiast `null`,
+nadal bez wyniku kcal/d. B dopisuje wynik. Test B sprawdza teraz właśnie to dopisanie.
 
 **Co się nie zmienia.** Wzory, PAL, sposób liczenia kcal/d, progi i jednostki. Format sesji, rekordu i wizyty;
 `vilda_data_import_export.js`, wskaźnik stanu zapisu, strażnik niezapisanych zmian, synchronizacja, sejf i zminifikowany
@@ -38180,6 +38185,84 @@ czekać na zapis.
 
 **Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Czy zlecić osobne zadanie dla
 `home-gabinet-gh-punkty-edycja.spec.mjs:334`.
+
+## Kalkulator i Gabinet: F5 zaraz po wpisaniu pomiaru zachowuje historię „Szacowanego spożycia energii” (P-SPOZYCIE-F5, SW 1.1.857, `vilda_data_import_export.js` 176, 2026-12-22)
+
+**Skąd.** Zlecenie właściciela z 2026-12-22. Błąd istnieje na `audyt` `68eebb2`. Sprawdzone osobno na otwartych #1383,
+#1388 i #1390: żaden go nie usuwa.
+
+**Objaw.** Samodzielny `index.html`, Gabinet (PRO), nowa wizyta zapisanego dziecka z historią pomiarów. Lekarz wpisuje
+dzisiejszy wzrost lub masę, a strona zostaje przeładowana (F5, odrzucenie karty przez przeglądarkę), zanim kalkulator
+skończy liczyć. Po przeładowaniu w tabeli „Szacowane spożycie energii” zostaje tylko bieżący pomiar i nie ma wyniku
+kcal/d. Tabela „Wzrastanie” jest pełna. Zakończona potem wizyta zapisuje się w tym stanie bez ostrzeżenia.
+
+**Przyczyna.** Zmiana pomiaru ustawia `window.intakeHistory = null`, a nowy wynik powstaje po 200 ms
+(`debouncedIntakeCalc`) i po obliczeniu. Sesja główna zapisana w tym czasie dostaje `intake.history: null`. Przy
+odtworzeniu `null` znaczy „brak historii” (`docs/ARCHITECTURE.md`), więc tabela zostaje pusta. W powłoce `app.html`
+zwykłe F5 było bezpieczne, bo powłoka kończy zaplanowane obliczenie przed zapisem przy zamykaniu (P-SPOZYCIE-SESJA, A).
+Ten sam `null` zostawał tam tylko wtedy, gdy obliczenia po odtworzeniu stanu nie dało się zakończyć (granica A).
+
+**Reguła** (komentarz `P-SPOZYCIE-F5`, funkcja `uncalculatedIntakeHistory` w `collectUserData`). Gdy
+`window.intakeHistory` nie jest tablicą, kolektor bierze historię z formularza:
+
+1. wcześniejsze pomiary z wierszy tabeli „Szacowane spożycie energii”, czytane tą samą funkcją co obliczenie
+   (`VildaEstimatedIntake.readIntakeRows`), więc niepełne wiersze są pomijane;
+2. bieżący pomiar z pól wieku, wzrostu i masy. Zablokowany pierwszy wiersz tabeli może jeszcze pokazywać poprzednią
+   wartość. Bez wieku, wzrostu lub masy bieżący pomiar nie jest dopisywany;
+3. kształt, kolejność i tożsamość pomiarów takie, jakie zatwierdzi obliczenie
+   (`VildaEstimatedIntakeRuntime.buildEstimatedIntakeWindowHistory`).
+
+Tablica w `window.intakeHistory` ma zawsze pierwszeństwo, także pusta `[]`. Usuniętego wiersza nie ma w tabeli, więc nie
+wraca. Pusta tabela bez bieżącego pomiaru daje `null`, jak dotąd. Wynik kcal/d nie jest zgadywany: w sesji pozostaje
+`estKcalPerDay: null`, a po przeładowaniu liczy go kalkulator.
+
+**Dlaczego w kolektorze.** `collectUserData` zasila sesję główną, zapis wizyty i porównania wskaźnika stanu zapisu. Obie
+strony porównania widzą więc te same wiersze. Zapis wizyty i tak najpierw kończy obliczenie, więc treść zwykłych
+wizyt się nie zmienia. Wzrastanie osoby dorosłej (`carryVisitGrowth`, #1390) porównuje zapisane pomiary z kopiami
+w „Spożyciu”. W czasie obliczenia dostaje teraz te same wiersze z historii co po jego zakończeniu. Dla niepełnego
+wiersza nadal czyta tabelę samo.
+
+**Co się nie zmienia.** Wzory, PAL, sposób liczenia kcal/d, progi i jednostki. Reguły parowania wierszy „Wzrastania”
+i „Spożycia” (P-TEMPO-GH-KOPIA, K13). Odtwarzanie sesji i znaczenie `null` oraz `[]`. Format sesji, rekordu i wizyty,
+sejf, synchronizacja, wygląd. Warstwy „Szacowanego spożycia energii” (AGENTS § 5) i ich pliki.
+
+**Klasyfikacja i wpływ kliniczny.** Zmiana funkcjonalna (integralność sesji roboczej), nie kliniczna w rozumieniu
+AGENTS § 3. Skutek dla lekarza jest jednak widoczny: po F5 wynik kcal/d, ocena ryzyka zaburzeń odżywiania i plan diety
+powstają z pełnej historii, a nie z jednego pomiaru. Wizyty zapisane wcześniej bez historii spożycia nie są naprawiane;
+ich pomiary są nadal w „Wzrastaniu”. Źródło medyczne: nie dotyczy.
+
+**Przypadek `wejście → oczekiwany wynik`** (dane fikcyjne). Fikcyjny Antoni, ur. 2013-06-17, wcześniejsze pomiary:
+7 l. 123,6 cm 23,9 kg; 9 l. 135 cm 29,9 kg; 10 l. 141 cm 33 kg; 12 l. 153 cm 40 kg; 13 l. 158 cm 46 kg. Nowa wizyta
+2026-12-22 (13 l. 6 mies.), 160 cm i 48 kg, F5 przed końcem obliczenia.
+- Oczekiwany wynik: pięć wcześniejszych wierszy i bieżący 160 cm/48 kg, 2436 kcal/d, tak samo jak bez przeładowania.
+  Zakończona wizyta ma sześć pomiarów i 2436 kcal/d.
+- Na `audyt`: tylko bieżący wiersz, brak kcal/d; zakończona wizyta ma jeden pomiar i `estKcalPerDay: null`.
+
+**Strażnicy.**
+- `tests/e2e/spozycie-f5-po-pomiarze.spec.mjs` (2; komputer; prawdziwy `index.html`, sejf efemeryczny, sieć tylko
+  127.0.0.1): wpis i F5, drugie F5 w trakcie odtwarzania, zapis wizyty; usunięty pomiar nie wraca, a „Wyczyść” usuwa
+  wszystko. Obliczenie jest wstrzymane tylko w zamykanym dokumencie, więc wynik nie zależy od szybkości przeglądarki.
+- `tests/unit/spozycie-f5-historia.test.mjs` (6): tożsamość pomiarów, Free, niepełne dane, usunięty wiersz i pusta
+  tabela, pierwszeństwo zatwierdzonego wyniku, brak modułów kalkulatora.
+- Kontrola negatywna (`vilda_data_import_export.js` z `audyt` `68eebb2`): przeglądarkowe czerwone 2 z 2, jednostkowe
+  4 z 6. Dwa zielone opisują zachowanie, które się nie zmienia (pierwszeństwo tablicy, brak modułów).
+- Zmienione pomocniki: `tests/support/spozycie-sesja-glowna.mjs` (test B) i `tests/support/docpro-zapisz-i-zamknij.mjs`
+  (wariant „odtworzenie”). Powód: uzupełnienia w P-SPOZYCIE-SESJA i P-DOCPRO-ZAPISZ-ZAMKNIJ.
+
+**Czego ta zmiana nie obejmuje.**
+- **Poprawianie zapisanej wizyty.** Tam tabela „Spożycia” jest po F5 pusta także po zakończonym obliczeniu, z innej
+  przyczyny (wyzerowanie karty po zmianie wieku). Naprawia to #1383. Sprawdzone razem: samo #1383 zachowuje historię po
+  F5 wykonanym po 6 s, ale nie od razu po wpisie; #1383 z tą poprawką w obu przypadkach. Zmiany się uzupełniają.
+- **Usunięcie wiersza i F5 w ciągu ok. 200 ms.** Usunięcie wiersza nie zeruje `window.intakeHistory`, więc sesja dostaje
+  jeszcze starą tablicę i wiersz wraca w „Spożyciu”, a w „Wzrastaniu” go nie ma. Zachowanie identyczne na `audyt`.
+  Zgłoszone właścicielowi jako osobny błąd.
+
+**Wersje.** `vilda_data_import_export.js` 175 → 176 (`index.html`, `docpro.html`, `kalkulator-klirens.html`, `vilda_smoke_tests.js`); precache append-only; `SW_VERSION` 1.1.856 → 1.1.857 (+ pin w `tests/unit/klirens-ui-model.test.mjs`); `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje` względem `audyt` `f80501b`.
+
+**Akceptacja właściciela** (2026-12-23, PR #1393): na pytanie, czy to zmiana funkcjonalna, a nie kliniczna, i czy zdjąć
+„NIE SCALAĆ”: „Potwierdzam, zdejmij”.
+
+**Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Czy zlecić osobny błąd z usuniętym wierszem.
 
 ## Gabinet: „Zakończ wizytę” zamyka nową wizytę za pierwszym kliknięciem także na wolnym urządzeniu (P-ZAKONCZ-WIZYTE-ODCISK, SW 1.1.763, `vilda_data_import_export.js` 147, 2026-12-14)
 
@@ -47099,7 +47182,8 @@ z etapu 1 — i wykres), karta porównania, Historia oraz monitor DocPro wczytan
 
 **Karta pacjenta — sekcja „Wpisy leczenia”** (między kafelkiem a panelem; `VildaDziennikOtylosciUI`): wpisy od najnowszego
 (5 + „Pokaż wszystkie”), masa i wzrost ze źródłem („gabinet”/„pacjent”), BMI, dawka, „Popraw”, „Usuń” (z „Cofnij” i listą
-usuniętych z „Przywróć”), „Wybierz wersję” przy konflikcie. Przycisk **„+ Kontynuacja”** otwiera okno bez wczytywania
+usuniętych z „Przywróć”), „Wybierz wersję” przy konflikcie. *(Od 2026-12-22, P-OTYLOSC-PRZYWROC:
+„Przywróć” sprawdza reguły cykli, a „Popraw” pyta, gdy nowa data przenosi wpis do innego cyklu.)* Przycisk **„+ Kontynuacja”** otwiera okno bez wczytywania
 pacjenta: data pomiaru (obowiązkowa, pusta przy otwarciu), masa (obowiązkowa) ze źródłem (domyślnie „Pacjent”), wzrost
 opcjonalny ze źródłem, lek z ostatniego wpisu (zmiana leku — w DocPro), dawka podpowiedziana z ostatniego wpisu,
 komentarz. Pod masą zmiana od poprzedniego wpisu; przy wzroście — podpowiedź okna oceny ChPL u dziecka („Trwa okno oceny
@@ -47241,7 +47325,8 @@ PO-8), a wpis usunięty na obu urządzeniach zniknie z leczenia i z oceny (PO-7)
    ma dwie treści pod tym samym numerem wersji („Scal pacjentów”), zapisuje się ta, przy której lekarz kliknął „Zostaw tę wersję”.
 4. *Wersja, której tu nie ma* (DO14 e). Trzy przypadki:
    - zapis wizyty wskazuje wersję, o której nie mówi żadna notatka, z innym pomiarem albo leczeniem niż bieżąca;
-   - lista ma pod tą samą wersją inny pomiar niż notatki;
+   - lista ma pod tą samą wersją inny pomiar niż notatki tego wpisu i jego powtórek *(od SW 1.1.858; w wersjach 1.1.851–1.1.857 zasłaniał to taki
+     sam pomiar innego wpisu z tego dnia)*;
    - lista mówi, że przy zapisie wizyty wpis miał jeszcze inną wersję (pole `dziennik.inne` z numerami; w dawnych listach samo
      `konflikt`, a gdy numeru nie znamy — `dziennik.brakuje`), a jej notatki nie ma. Treści tej wersji lista nie podaje, więc nie
      da się sprawdzić, czy zmieniłaby ocenę. Gdy dawna lista mówi `konflikt`, a w notatkach są już dwie bieżące wersje, w tym ta
@@ -47450,9 +47535,9 @@ wróciłyby na listę z dawną treścią. U tych pacjentów ocena znów liczyła
 byłby widoczny. Jednakowe poprawki i podwójne usunięcia znów byłyby „dwiema wersjami”. Tak samo widzi je urządzenie jeszcze
 niezaktualizowane, dlatego oba urządzenia trzeba zaktualizować razem.
 
-## Leczenie otyłości — redukcja równa progowi jest osiągnięta (P-OTYLOSC-PROG-DOKLADNY, SW 1.1.853, `obesity_response_criteria.js` 7, `vilda_postepy_doroslego.js` 10, 2026-12-22)
+## Leczenie otyłości — redukcja równa progowi jest osiągnięta (P-OTYLOSC-PROG-DOKLADNY, SW 1.1.859, `obesity_response_criteria.js` 7, `vilda_postepy_doroslego.js` 10, 2026-12-22)
 
-**Zmiana kliniczna: TAK** (ocena odpowiedzi wg ChPL przy redukcji równej progowi). Akceptacja właściciela: **do uzyskania**.
+**Zmiana kliniczna: TAK** (ocena odpowiedzi wg ChPL przy redukcji równej progowi). Przypadki PD-1…PD-4 właściciel przyjął klinicznie 2026-12-23.
 Progi, okna, leki i populacje się nie zmieniają. To poprawka obliczenia: kod od początku miał regułę „co najmniej”.
 
 **Źródło.** ChPL w brzmieniu już przyjętym w P-CHPL i Z17: Saxenda pkt 4.1 (dorośli: zmniejszenie masy „o co najmniej 5%”; 6–17 lat:
@@ -47482,6 +47567,181 @@ Testy: `tests/unit/kryteria-odpowiedzi-chpl.test.mjs` (wszystkie leki z progiem,
 
 **Granice.** Redukcja naprawdę mniejsza od progu dalej go nie sięga, także gdy po zaokrągleniu wygląda tak samo: 100,8 → 95,8 kg to
 −4,96%, na ekranie „−5,0%”, a ocena „niewystarczająca”. Zapis i dane pacjentów bez zmian.
+
+## Leczenie otyłości — „Przywróć” sprawdza reguły cykli, a „Popraw” pyta przy zmianie cyklu (P-OTYLOSC-PRZYWROC, SW 1.1.858, `vilda_cykle_leczenia.js` 20, `vilda_auth_ui.css` 109, 2026-12-22)
+
+Etap 1 planu `docs/OTYLOSC_DO_KARTY_PLAN.md`, PR 3 (punkt 8). Makieta: plansze K4 i K5 (komputer i telefon), przyjęte przez
+właściciela 2026-12-22. Dotyczy tylko Kontynuacji w Karcie pacjenta. Reguły cykli R1–R9 (P-OTYLOSC-CYKLE), progi, ocena wg
+ChPL, zapis wpisu i sejf się nie zmieniają.
+
+**Dotąd.** Przy usuniętej Kontynuacji, która nie pasowała już do cykli, stało „Dodaj ponownie w DocPro →” bez powodu, a „Cofnij”
+kończyło się odmową. „Przywróć” samo reguł cykli nie sprawdzało, ale pokazywało się tylko tam, gdzie wpis do nich pasował (na ok.
+56 tys. losowych układów ani jednego wyjątku). „Popraw” przenosiło wpis do innego cyklu bez słowa, np. po pomyłce w miesiącu,
+a od wpisów cyklu zależą redukcja i ocena wg ChPL.
+
+**„Przywróć” (K4).**
+
+1. Przywracany wpis przechodzi te same reguły co nowa Kontynuacja z tą datą (`VildaCykleLeczenia.sprawdz`, `dodaj`).
+2. Gdy nie pasuje, „Przywróć” jest nieaktywne, a pod nim stoi powód: „Nie można przywrócić: …” — data po Zakończeniu leczenia,
+   data przed Włączeniem, przerwa między cyklami albo inny lek niż w cyklu. Zastępuje to „Dodaj ponownie w DocPro →”. Przy
+   przerwie, dacie przed Włączeniem i innym leku monitor w DocPro i tak odmawia. Przy dacie po Zakończeniu monitor pozwala
+   zapisać wpis jako Włączenie nowego cyklu albo cykl bez Włączenia; ta droga nadal jest, ale już nie z listy usuniętych, więc
+   pomiar trzeba wpisać od nowa (tak pokazuje przyjęta plansza K4). Nowy cykl zaczyna „Włączenie w DocPro →” w nagłówku karty.
+3. „Dodaj ponownie w DocPro →” zostaje przy usuniętym Włączeniu i Zakończeniu, przy Kontynuacji, która byłaby pierwszym wpisem
+   cyklu bez Włączenia (także gdy nie ma już innych wpisów), i gdy leku jej albo poprzedniego wpisu nie da się rozpoznać.
+4. „Cofnij” tuż po usunięciu działa dla każdego wpisu z datą, poza jednym układem: Zakończenie i Włączenie z tego samego dnia
+   (niżej, „Granice”). Znika, gdy potem przebieg się zmienił i wpis już nie pasuje; powód stoi wtedy przy wpisie w „Usuniętych
+   wpisach”.
+5. Dawnego wpisu bez daty te reguły nie sprawdzają. Wraca, gdy według wieku stoi po wpisie z tym samym lekiem, jak dotąd.
+
+**„Popraw” (K5).**
+
+1. Gdy nowa data przenosi wpis do innego cyklu, okno pyta: „Nowa data przenosi wpis z cyklu 2 do cyklu 1 (Wegovy,
+   10.01–01.03.2026). Zapisać poprawkę?”. „Popraw datę” wraca do pola daty i niczego nie zapisuje. „Zapisz mimo to” zapisuje.
+2. Zgoda dotyczy jednego pytania: data z jeszcze innego cyklu pyta od nowa. Poprawka bez zmiany daty nigdy o cykl nie pyta.
+3. Data, przy której wpis zostałby sam w nowym cyklu (po Zakończeniu leczenia), jest odrzucana tym samym zdaniem co przy
+   „+ Kontynuacja”: „Ta data nie należy do aktywnego cyklu leczenia. Nowy cykl zaczyna się od Włączenia — dodaj je w DocPro przy
+   wizycie.”. Makieta tego przypadku nie pokazywała.
+4. Pytania w oknie wpisu (także o datę z przyszłości i o drugi wpis z tą samą datą i masą) przewijają okno tak, żeby przyciski było widać
+   na telefonie.
+5. Główne przyciski okna wpisu („Zapisz wpis”, „Zapisz poprawkę”, „Zapisz mimo to”) są w kolorze, jak na planszy; dotąd wybielał je
+   ogólny styl przycisków.
+
+**Przypadki** (dane fikcyjne; testy `tests/unit/karta-leczenie.test.mjs`, „P-OTYLOSC-PRZYWROC”, i
+`tests/e2e/otylosc-dziennik-karta*.spec.mjs`):
+
+| Wejście | Dotąd | Teraz |
+|---|---|---|
+| Włączenie 14.04.2026; Kontynuacja 14.07.2026 usunięta; potem Zakończenie 01.07.2026 | „Dodaj ponownie w DocPro →”, bez powodu | „Przywróć” nieaktywne; „14.07.2026 jest po Zakończeniu leczenia (01.07.2026). Nowy cykl zaczyna się od Włączenia.” |
+| cykl 1: 10.01–01.03.2026, cykl 2 od 14.04.2026; Kontynuacja z 14.07.2026 dostaje datę 14.02.2026 | zapis bez pytania | pytanie; zapis dopiero po „Zapisz mimo to” |
+| Włączenie 14.04.2026, Zakończenie 01.09.2026; Kontynuacja z 14.07.2026 dostaje datę 05.10.2026 | zapis: cykl 2 bez Włączenia | odmowa, wpis bez zmian |
+| ta sama data albo inna w tym samym cyklu | zapis | zapis bez pytania |
+
+**Wpływ kliniczny.** Żaden wynik nie jest liczony inaczej. Zmienia się to, które poprawki i przywrócenia dochodzą do skutku.
+
+**Granice.** Monitor w DocPro ma własne pytania i odmowy, bez zmian. Wpis zapisany wcześniej poza cyklem zostaje tam, gdzie jest.
+Gdy Zakończenie i Włączenie mają tę samą datę (zmiana leku bez przerwy), odczyt dziennika bywa odwrotny i Włączenie staje przed
+Zakończeniem. „Cofnij” i „Przywróć” wpisu z nowego cyklu mogą wtedy odmówić, z powodem „po Zakończeniu leczenia”; dotąd też nie
+przywracały. *(Usunięte regułą kolejności: P-OTYLOSC-JEDEN-DZIEN, następny wpis.)* Nie sprawdzono Safari ani prawdziwych danych.
+
+## Leczenie otyłości — kolejność wpisów z jednego dnia (P-OTYLOSC-JEDEN-DZIEN, SW 1.1.859, `vilda_cykle_leczenia.js` 21, `obesity_therapy_monitor.js` 38, `vilda_postepy_doroslego.js` 10, 2026-12-22)
+
+**Zmiana kliniczna: TAK** (podział na cykle, punkt odniesienia i ocena wg ChPL u pacjentów z kilkoma wpisami z jedną datą).
+Etap 1 planu `docs/OTYLOSC_DO_KARTY_PLAN.md`, PR 2 (punkt 7; decyzja DO13, wariant A, wybrany przez właściciela 2026-12-15).
+Przypadki K-1…K-9 i zasady kolejności właściciel przyjął klinicznie 2026-12-23. Progi, okna i kryteria ChPL się nie zmieniają, więc nie ma nowego
+źródła medycznego; to reguła porządkowania zapisu.
+
+**Dotąd.** Wpisy z jedną datą stały w kolejności notatek, a sejf oddaje notatki od najnowszej. Zmiana leku jednego dnia
+(Zakończenie, potem Włączenie) czytała się więc odwrotnie: nowe Włączenie wpadało do starego cyklu, a dalsze leczenie było
+„cyklem bez Włączenia” z oceną niedostępną. Przy dwóch pomiarach z jednego dnia liczył się ten zapisany wcześniej.
+
+**Reguła** (`VildaCykleLeczenia.ulozWpisy`; ta sama przy zapisie — `sprawdz` — i przy odczycie — `VildaDziennikOtylosci.zloz`):
+
+1. *Trwa leczenie:* Kontynuacje tego cyklu, jego Zakończenie, potem następny cykl.
+2. *Nie trwa:* Włączenie, Kontynuacje, Zakończenie. Samotne Zakończenie z innym lekiem albo zapisane przed Włączeniem stoi
+   pierwsze, bo dotyczy dawnego leczenia — także wtedy, gdy tego dnia są już wizyty nowego cyklu. Cykl bez Włączenia zaczęty
+   i zakończony, zanim zapisano Włączenie, też stoi pierwszy.
+3. *Kontynuacja z dnia zmiany leku* należy do cyklu swojej substancji — także do dawnego leczenia, z którego zostało samo
+   Zakończenie. Gdy substancji nie rozpoznano albo oba cykle mają tę
+   samą — według chwili zapisu względem nowego Włączenia.
+4. *Kilka Kontynuacji jednego cyklu:* pomiar od pacjenta przed pomiarem z gabinetu, więc ocenę liczy gabinet; przy tym samym
+   źródle ostatni jest wpis zapisany później.
+5. *Chwila zapisu* to chwila powstania wpisu, z jego identyfikatora. Poprawka wpisu jej nie zmienia, a każde urządzenie
+   liczy ją tak samo. Dawne punkty bez chwili są najstarsze, w kolejności dawnej listy; punkty zapisane
+   jednocześnie („Migracja z notatek”) też stoją w kolejności listy.
+
+Reguły cykli oceniają teraz dokładnie ten układ, który potem się odczyta; podgląd w DocPro i okno wpisu w Karcie tak samo.
+Dotąd przyjmowały wpis, gdy pasował w dowolnym miejscu wśród wpisów z tej daty, a potem mógł się on odczytać inaczej. Dlatego
+część rzadkich poprawek kilku wpisów z jednego dnia jest teraz odrzucana z powodem. Na listach ułożonych nowymi regułami,
+z najwyżej dwoma wpisami z tego dnia i bez wizyt z późniejszych dni, dopisanie trzeciego przechodzi tak jak dotąd (5316 prób).
+Odrzucane jest teraz:
+
+- na dawnej liście z samym Zakończeniem z tego dnia — druga taka sama wizyta, np. drugie Włączenie. Pierwsze Włączenie nie
+  przejdzie też, gdy jest już pomiar z tego dnia, a lek Włączenia jest ten sam albo któregoś leku brakuje (we Włączeniu,
+  w Zakończeniu lub w pomiarze): droga to data dzień późniejsza albo uzupełnienie leku;
+- Kontynuacja z dawnym lekiem z dnia, w którym nowe Włączenie nie ma leku, a późniejsza wizyta ma inny lek: trzeba najpierw
+  uzupełnić lek we Włączeniu;
+- „Popraw”, które stawia dwa cykle w jednym dniu, w rzadszych układach: Zakończenie przesunięte na dzień następnego cyklu, gdy ten
+  cykl nie ma Włączenia, gdy Kontynuację z tego dnia zapisano przed Włączeniem albo gdy dawny cykl to samo Zakończenie zapisane po
+  tym Włączeniu (droga: dzień wcześniej); Włączenie przesunięte na dzień własnego Zakończenia, gdy zapisano je po tym Zakończeniu;
+  zmiana leku łącząca dwa cykle. Zwykłe przesunięcie Zakończenia na dzień następnego Włączenia przechodzi;
+- brakujące Włączenie dopisane do cyklu, który cały zmieścił się w jednym dniu, gdy po nim jest już następny cykl. Droga
+  zostaje: „Popraw” pierwszej Kontynuacji na Włączenie albo Włączenie z datą dzień wcześniejszą;
+- usunięcie Włączenia albo pierwszej Kontynuacji cyklu bez Włączenia, po którym inny wpis z tego dnia przeszedłby do sąsiedniego
+  cyklu. Powód wskazuje ten wpis i kierunek: „Bez tego wpisu Kontynuacja 08.04.2026, 103,6 kg, przeszłaby z cyklu 2 do cyklu 1.
+  Najpierw popraw datę albo lek tamtego wpisu.” Gdy w cyklu zostałoby samo Zakończenie, jest tylko ten powód, bez rady.
+
+Porządek listy w zapisie wizyty zmienia się tylko wtedy, gdy dawny czytałby się inaczej. Pytanie o utratę punktu odniesienia przy
+usuwaniu Włączenia nie pojawia się, gdy w cyklu zostaje drugie Włączenie.
+
+**„Postępy” dorosłego** biorą pomiary z jednego dnia w kolejności listy leczenia, tak jak Karta. Dotąd pomiar znany też
+z zapisanej wizyty stawał przed pozostałymi, więc przy K-6 „Postępy” pokazałyby −1,6% i odzysk masy, a Karta −5,2%. Pomiar
+z wizyty, którego nie ma na liście leczenia, stoi przed pomiarami leczenia z tego dnia. Pasma, najniższa masa, odzysk masy,
+klasy BMI i zdarzenia liczą się z **jednego wyniku na dzień** — ostatniego, a w dniu odniesienia z samej masy odniesienia: różnica
+między wagą domową a gabinetową z tego samego dnia nie jest odzyskiem masy (K-9) ani „wyjściem z otyłości”. Na wykresie zostają
+wszystkie pomiary; gdy jest wśród nich niższy niż najniższy wynik dnia, a po nim są dalsze pomiary, opis kamienia to mówi. Klasę
+BMI daje masa wyniku dnia; gdy ten wpis nie ma wzrostu (w Karcie jest nieobowiązkowy), wzrost bierze się z innego pomiaru z tego dnia. Gdy choć jeden pomiar pacjenta nie
+ma daty, oś idzie według wieku; dwie wizyty z tego samego miesiąca stoją wtedy według dat (dotąd mogły stanąć odwrotnie i dać
+fałszywy odzysk masy). W miesiącu z wpisem leczenia bez daty pomiary z listy leczenia stoją w jej kolejności, a pomiar spoza listy
+zostaje na swoim miejscu.
+
+**Statystyki bazy** (`vilda_patients_list.js`, leczenie otyłości po 12 tygodniach i 6 miesiącach) z kilku pomiarów z jednego dnia
+biorą ostatni na liście, jak Karta; dotąd liczyły pierwszy. Wybór dnia w oknie się nie zmienia.
+
+**Dopiski w Karcie** (oceny nie wstrzymują, nic nie usuwają):
+
+- „Drugie Zakończenie z 08.04.2026. Jeżeli to ten sam zapis z innego urządzenia, usuń jeden z nich w DocPro.” — dwa Zakończenia
+  albo dwa Włączenia z jednego dnia o różnej masie i bez różnicy leku. Stoi przy każdym poza pierwszym na liście: pierwsze
+  Włączenie jest punktem odniesienia, a pierwszego Zakończenia nie da się usunąć. Przy tej samej masie, innym dniu albo innym rodzaju zostaje „Możliwa powtórka”.
+- „To Zakończenie ma datę Włączenia, którego powtórkę aplikacja liczy już raz. Jeżeli dopisano je, żeby rozdzielić powtórzone
+  wpisy, usuń je w DocPro.” — dawna podpowiedź monitora „Dopisz Zakończenie przed …” po połączeniu powtórek jest zbędna.
+  Takie Zakończenie da się usunąć także wtedy, gdy są po nim wizyty z tym samym lekiem. Dwa cykle stają się wtedy jednym
+  leczeniem i zmienia się ocena, więc aplikacja najpierw pyta: „Bez tego Zakończenia cykl 1 i cykl 2 będą jednym leczeniem,
+  a redukcja i ocena wg ChPL policzą się od Włączenia 06.04.2026. Usunąć punkt?” Gdy po Zakończeniu zaczyna się inny lek niż
+  ostatni znany lek zamykanego cyklu (także wtedy, gdy zna go tylko Zakończenie), dopisku nie ma, a usunięcia nie da się wykonać: dwa leki stanęłyby w jednym cyklu. Tak samo Zakończenie poprzedniego leku z tego dnia.
+
+**Monitor w DocPro (M11).** Kolumny „Redukcja masy” i „Redukcja BMI” oraz wynik w nagłówku cyklu liczą tylko wizyty **po**
+Włączeniu. Wizyta z dnia Włączenia albo wcześniejsza ma „—”; dotąd pokazywała np. −0,9% z jednego dnia albo +1,0% na czerwono.
+
+**Przypadki „przed → po”** (dorosły 170 cm, dane fikcyjne; W — Włączenie, K — Kontynuacja, Z — Zakończenie, masy w kg; wynik
+z prawdziwej Karty, notatki w kolejności sejfu, test `tests/unit/karta-leczenie.test.mjs`, „P-OTYLOSC-JEDEN-DZIEN”):
+
+| | Wejście | Dotąd | Teraz |
+|---|---|---|---|
+| K-1 | W 01.10.2025 112 Wegovy, K 07.01.2026 106; 08.04.2026 Z 104 Wegovy i W 104 Saxenda; K 12.08.2026 99 | cykl bez Włączenia, ocena niedostępna | od 104: −4,8%, niewystarczająca |
+| K-2 | W 112 Saxenda, K 106; 08.04 Z 104 i W 104, oba Saxenda; K 12.08 98,5 | cykl bez Włączenia, ocena niedostępna | od 104: −5,3%, wystarczająca |
+| K-3 | W 112 Wegovy, K 106; 08.04 K 104,4 i Z 104 | „aktywne”, cykl z samą Kontynuacją | „leczenie zakończone”, −7,1% |
+| K-4 | jak K-1, a 08.04 jeszcze K 104,4 bez leku; K 12.08 98,5 | cykl bez Włączenia, ocena niedostępna | od 104: −5,3%, wystarczająca |
+| K-5 | W 06.04.2026 100 Saxenda, K 08.06 97; 10.08 gabinet 94,8 i dom 95,4 | −5,2% wystarczająca albo −4,6% niewystarczająca, zależnie od kolejności zapisu | −5,2%, wystarczająca |
+| K-6 | W 06.04 100 Saxenda; 10.08 K 98,4, potem K 94,8, oba z gabinetu | −1,6%, niewystarczająca | −5,2%, wystarczająca |
+| K-7 | 06.04 W 100 Saxenda i K 99,6 z domu; K 10.08 94 | „Zapis cyklu wymaga uporządkowania”, ocena wstrzymana | −6,0%, wystarczająca |
+| K-8 | dawna lista: 08.04 Z 104 Wegovy i W 104 Saxenda; K 12.08 98,5 (także z K 08.04 103,6 z domu) | po pierwszym nowym wpisie: cykl bez Włączenia, ocena niedostępna (wcześniej, z samej dawnej listy: −5,3%) | od 104: −5,3%, wystarczająca |
+| K-9 („Postępy”) | W 06.04 100 Saxenda; 10.08 dom 94,6 i gabinet 96 | −5,4% z pasmem 5% albo −4,0% z alarmem odzysku masy, zależnie od kolejności zapisu | −4,0% jak w Karcie, bez pasma 5% i bez alarmu odzysku masy |
+
+**Sprawdzenie wyczerpujące.** 28 002 układy do czterech wpisów z jedną datą, przyjęte przez dotychczasowe reguły: 22 434 czytały
+się źle i teraz czytają się tak, jak je zapisano. W 5180 podział na cykle był dobry już dotąd, ale w 5002 zmienia się kolejność
+w cyklu (jak w K-7), a w 2647 ostatni pomiar, od którego zależy ocena (jak w K-6). Podział na cykle nie pogorszył się w żadnym. 388 (po
+cztery wpisy jednego dnia, bez trwającego leczenia) czyta się źle tak jak dotąd, zawsze z ostrzeżeniem o niezgodności.
+
+**Granice.** Dwa pełne przebiegi z jednego dnia tego samego leku, wpisane na dwóch urządzeniach z różną masą, zostają dwoma
+cyklami; mówi o nich dopisek. Sejf liczy listy pacjentów z zapisu ostatniej wizyty, więc poprawią się przy najbliższym zapisie
+wizyty. Kafelki Karty liczą zmianę „od włączenia” także dla pomiaru z dnia Włączenia, jak dotąd. Cykl bez Włączenia liczy się od
+pierwszego pomiaru dnia, więc od domowego, gdy tego dnia są oba. Wpis leczenia bez daty sprawia, że cały jego miesiąc życia czyta
+się jak jeden dzień (tak jak dotąd). Nie sprawdzono Safari ani prawdziwych danych.
+
+## Leczenie otyłości — lek z „Ustaw” zostaje na dawnych punktach (P-OTYLOSC-USTAW-LEK, SW 1.1.858, `obesity_therapy_monitor.js` 37, 2026-12-22)
+
+**Zmiana kliniczna: NIE** (progi, reguły cykli i ocena wg ChPL bez zmian; poprawka błędu zapisu).
+
+**Dotąd.** „Ustaw” w DocPro dopisuje wybrany lek punktom, które go nie mają. U pacjenta bez dziennika leczenia lek znikał z tych
+punktów po następnym dodaniu albo usunięciu wpisu: odczyt dziennika brał listę sprzed „Ustaw” i bez leku przenosił ją do
+dziennika. Bez leku ocena wg ChPL jest niedostępna.
+
+**Teraz.** „Ustaw” dopisuje lek także na liście, do której dziennik dokłada wpisy (`Dzustaw`). Lek zostaje na punkcie i przechodzi
+z nim do dziennika. Wpisy, które są już w dzienniku, działają jak dotąd: lek trzyma się wersji wpisu do zapisu wizyty (P-OTYLOSC-PORZADEK).
+
+**Przypadek** (dane fikcyjne; `tests/unit/monitor-otylosci-dziennik.test.mjs`): dawne punkty 14.04.2026 80 kg i 04.08.2026 77 kg bez
+leku, „Ustaw” Wegovy, potem Kontynuacja 13.10.2026 75,2 kg. Dotąd oba dawne punkty znów bez leku; teraz oba z Wegovy, także w dzienniku.
 
 ## Dziennik zdarzeń: odsyłanie poprawionych wizyt po zastosowaniu zmiany z innego urządzenia — uśpione (P-ZBIEZNOSC-ZDARZEN, E3-PR0c, SW 1.1.552, `vilda_vault.js` 281, 2026-11-17)
 
@@ -58202,7 +58462,8 @@ Przy tworzeniu dwóch kopii jednego pomiaru obie otrzymują wspólny
 identyfikator. Przy braku dnia pomiaru pole pozostaje puste. Identyfikatora
 nie wyznacza się na podstawie podobieństwa wierszy w istniejących tabelach.
 Potwierdzona korekta tego samego pomiaru dotyczy także jego kopii z takim
-samym identyfikatorem w historii spożycia. Nie zmieniono wzorów, jednostek,
+samym identyfikatorem w historii spożycia. Kopię bez identyfikatora obejmuje
+od 22.12.2026 „K13 w Karcie pacjenta” niżej. Nie zmieniono wzorów, jednostek,
 progów ani zasad interpretacji. Poprawny wybór obserwacji może mieć wpływ
 na wartości przekazywane do obliczeń.
 
@@ -58252,7 +58513,15 @@ i treść nowego raportu.
   spożycia energii” znika tylko wiersz bieżącego pomiaru. Wcześniej tabela
   spożycia była opróżniana i tworzona od nowa z tych samych wartości, ale
   powiązanie pomiarów się zrywało i nowej wizyty nie można było zapisać.
-  Gdy powiązanych pomiarów nie ma, działanie jest takie jak dotąd.
+  Tabela zostaje także wtedy, gdy poprzednia wizyta nie ma zapisanej historii
+  spożycia: aplikacja jej nie opróżnia, a pusta nowa wizyta nie ma niezapisanych
+  zmian. Gdy poprzednia wizyta ma własną, niepowiązaną historię spożycia, tabela
+  nowej wizyty zaczyna się pusta, tak jak dotąd.
+- Uzupełnienie (22.12.2026). Pozycja wiersza w tabeli nie jest daną pomiaru.
+  Pomiar przyjęty z bazy lub dopisany na dole staje po ponownym otwarciu wizyty
+  na miejscu według wieku. Sama różnica pozycji nie oznacza niezapisanych zmian.
+  Zmiana wartości, wieku, dnia, identyfikatora, notatki lub liczby pomiarów nadal
+  je oznacza, tak samo zamiana miejscami dwóch pomiarów z tego samego miesiąca.
 
 Przykład fikcyjny z `tests/e2e/gabinet-wizyta-doroslego-zapis.spec.mjs`. Ostatnia
 wizyta w wieku 19 lat, 165 cm i 64 kg, oraz cztery pomiary z dzieciństwa (84, 108,
@@ -58330,7 +58599,8 @@ z dwóch widoków obejmuje oba.
   uznaje ją za kopię punktu. Wcześniej pomiar znikał ze „Spożycia” razem
   z wierszem, także przy nowym wierszu dodanym w tej wizycie.
 
-**Zakres.** Tylko okno Gabinetu. Klasyczny Start, Free, DocPro i samo narzędzie
+**Zakres.** Okno Gabinetu oraz „Edytuj” i „Usuń pomiar” w Historii Karty pacjenta
+(„K13 w Karcie pacjenta” niżej). Poza nimi klasyczny Start, Free, DocPro i samo narzędzie
 „Szacowane spożycie energii” nie łączą wierszy po wartościach. Wiersze powiązane
 wcześniej (np. nowy pomiar w pierwszej wizycie) zmieniają się razem jak dotąd,
 a linia w oknie też o tym mówi. Wcześniej zapisane wizyty się nie zmieniają. „Wybierz z historii pomiarów” w oknie punktu GH pokazuje
@@ -58387,6 +58657,79 @@ Testy: `tests/unit/growth-history-restore-intent.test.mjs` (granica 0,05, każdy
 warunek, zmiana wieku, kilka wierszy naraz, usunięcie, punkt GH), `tests/e2e/gabinet-poprawka-historii.spec.mjs`
 (komputer) i `tests/e2e/gabinet-poprawka-historii-mobile.spec.mjs` (telefon).
 Status: zasady przyjęte przez właściciela 2026-12-21 i 2026-12-22.
+
+### K13 w Karcie pacjenta • Poprawka i usunięcie obejmują kopię pomiaru w spożyciu (2026-12-22)
+
+Decyzja właściciela z 2026-12-22 rozszerza wyjątek K13 na „Edytuj” i „Usuń pomiar”
+w Historii Karty pacjenta (pkt 38 instrukcji EDM).
+
+**Problem.** Korekta w Karcie zmieniała „Wzrastanie” i bieżące wymiary wizyty. Kopia
+tego pomiaru w „Szacowanym spożyciu energii” zostawała z dawną wartością, bo zwykła
+wizyta zapisuje tam własny pomiar bez identyfikatora. Następna wizyta przejmowała tę
+tabelę. Liczyła więc spożycie i spadek masy z wartości, którą lekarz już poprawił albo
+usunął, i zapisywała ją ponownie.
+
+**Zasada.** „Zapisz korektę” i „Usuń pomiar” obejmują też kopię pomiaru w historii
+spożycia tej samej, najnowszej wizyty, gdy kopia jest pewna.
+- Pomiar ma wiek, wzrost i masę. Kopia ma ten sam wiek w pełnych miesiącach oraz wzrost
+  i masę różne najwyżej o 0,05 (cm, kg). Nie ma innego identyfikatora, dnia ani
+  pochodzenia. Drugiego takiego pomiaru nie ma ani w spożyciu, ani we „Wzrastaniu”.
+  Wiersz spożycia z numerem wizyty jest kopią tylko wtedy, gdy wiadomo, że pomiar
+  pochodzi z tej samej wizyty.
+- Pomiar własny wizyty: inny pomiar z tego samego miesiąca ani punkt GH nie przeszkadza.
+  Ten wiersz zapisał formularz razem z pomiarem wizyty, więc wiadomo, skąd pochodzi.
+- Pomiar wcześniejszy: w tym wieku spożycie ma tylko ten jeden wiersz. Wiersz własnego
+  pomiaru tej wizyty (same liczby, bez dnia i identyfikatora) się nie liczy, jak w K13.
+  Gdy pomiar ma już w spożyciu kopię z tym samym identyfikatorem, zmienia się tylko ona.
+  Drugi wiersz o tych samych liczbach jest wtedy osobnym pomiarem.
+- Punkty GH zostają bez zmian. Punkt zapisany z poprawianego pomiaru (ten sam
+  identyfikator) nie jest drugą kopią. Punkt bez tego identyfikatora (starszy albo
+  z DocPro) o liczbach wcześniejszego pomiaru zatrzymuje jego kopię. W oknie Gabinetu
+  kopia zawsze zostaje przy punkcie o tych samych liczbach.
+- Zmieniają się wiek, wzrost i masa kopii. Kopia nie dostaje identyfikatora ani dnia;
+  poprawiony dzień dostaje tylko kopia, która dzień już miała. Kopia ze wspólnym
+  identyfikatorem zmienia się w całości, jak dotąd.
+- Ograniczenie: gdy historia spożycia ma obok kopii osobny, oznaczony wiersz punktu GH
+  z tego samego miesiąca, ten wiersz zostaje, a wynik liczy się nadal z jego masy.
+- Lekarz czyta to przed zatwierdzeniem. Okno „Popraw pomiar”: „Poprawka obejmie też ten
+  pomiar w historii pomiarów (Spożycie, wykresy).”. Pytanie przed usunięciem: „Zniknie
+  też z historii pomiarów (Spożycie, wykresy).”.
+- Gdy kopia nie jest pewna, spożycie zostaje bez zmian. Linia brzmi „Historia pomiarów
+  (Spożycie, wykresy) ma w tym wieku kilka pomiarów, inny pomiar albo punkt GH, więc
+  poprawka obejmie tylko ten pomiar.” (przy usuwaniu „… więc usunięcie …”). Gdy spożycie
+  nie ma w tym wieku żadnego pomiaru, linii nie ma.
+- Wynik „Szac. spożycie” (kcal/d) zapisany w tej wizycie policzono z dawnej masy. Karta
+  go usuwa i nie liczy nowego. Aplikacja liczy go po otwarciu wizyty i zapisuje przy
+  jej następnym zapisie. Wyniki wzrastania jak dotąd: przy innych pomiarach aplikacja
+  ich nie pokazuje.
+
+**Zakres.** PRO i Free, dzieci i dorośli, najnowsza zapisana wizyta (tylko jej pomiary
+zmienia Karta). Wcześniejsze wizyty i punkty GH zostają bez zmian. Zapisy, w których obie
+historie różniły się już wcześniej, też. Szkic nowej wizyty otwarty w chwili korekty
+zachowuje wartości wczytane przed nią, tak jak dotąd.
+
+**Wpływ kliniczny.** Szacowane spożycie (kcal/d), ostrzeżenie o ryzyku zaburzeń
+odżywiania i wykresy następnej wizyty liczą się z poprawionej wartości. Wzory, progi,
+jednostki i normy bez zmian.
+
+**Przykłady (osoba fikcyjna, chłopiec; wcześniej 141 cm, 33 kg w wieku 10 lat i 153 cm,
+40 kg w wieku 12 lat).**
+
+| wejście | dawniej | teraz |
+|---|---|---|
+| 13 l. 0 mies. 158 cm, 46 kg; 13 l. 6 mies. 159 cm, 74 kg poprawione w Karcie na 47 kg; następna wizyta 14 l. 0 mies., 162 cm, 49 kg | 1132 kcal/d i „Szybka utrata masy ≥ 20% w 6 mies.” | 2467 kcal/d, bez ostrzeżenia |
+| 13 l. 3 mies. 158 cm, 42 kg poprawione na 47 kg; następna wizyta 13 l. 6 mies., 159 cm, 41 kg | 2126 kcal/d, bez ostrzeżenia | 1427 kcal/d i „Szybka utrata masy ≥ 20% w 6 mies.” |
+| omyłkowy pomiar 13 l. 1 mies. 158 cm, 70 kg usunięty w Karcie; następna wizyta | pomiar wraca i zapisuje się w nowej wizycie | nowa wizyta nie ma go w żadnej historii |
+| 13 l. 3 mies. 158 cm, 74 kg poprawione na 47 kg, potem wiek tej wizyty zmieniony na 13 l. 4 mies. | pomiar liczy się drugi raz z 74 kg, wynik −4675 kcal/d | jeden pomiar z 47 kg, 2359 kcal/d |
+| pierwszy przykład, a wizyta ma też punkt GH 159 cm, 74 kg (z identyfikatorem pomiaru albo bez), który nie ma osobnego wiersza w spożyciu | 1132 kcal/d i fałszywe ostrzeżenie | 2467 kcal/d, bez ostrzeżenia; punkt GH nadal 74 kg |
+
+Testy: `tests/unit/karta-kopia-spozycia.test.mjs` (prawdziwy sejf: każdy warunek, wiek 0
+mies., brak dnia, dorosły, punkty GH, usunięcie z awansem, Free, dwa urządzenia)
+i `tests/e2e/karta-kopia-spozycia.spec.mjs` (cztery pierwsze przykłady z tabeli zwykłymi oknami).
+Status: rozszerzenie K13 na Kartę przyjęte przez właściciela 2026-12-22. Tego samego dnia
+właściciel potwierdził trzy granice szersze niż w oknie Gabinetu (własny pomiar wizyty obok
+innego pomiaru z tego samego miesiąca, pomiar będący też punktem GH, konto Free) oraz
+brzmienie linii o niezmienionej historii pomiarów.
 
 ### P-PRO-HISTORY • Pierwszy pomiar w ponownie otwartej wizycie (2026-12-22)
 
