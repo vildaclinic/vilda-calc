@@ -1714,6 +1714,7 @@ html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-course-card input { margin-to
 .vhome-treatment .vpt-gw-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-4px) var(--space-12px); min-width: 0; }
 .vhome-treatment .vpt-gw-title { margin: 0; color: var(--vpt-ink); font-size: 16px; font-weight: 600; line-height: 1.4; }
 .vhome-treatment .vpt-gw-meta { margin: 0; }
+.vhome-treatment .vpt-gw-last-point { flex: 0 0 100%; margin: 0; color: var(--vpt-ink); font-size: 14px; font-weight: 600; line-height: 1.5; }
 html.vilda-home-workspace .vhome-treatment .vpt-gw-toggle { align-self: center; margin-left: auto; }
 .vhome-treatment .vpt-gw-body { display: flex; flex-direction: column; gap: var(--space-14px); min-width: 0; }
 .vhome-treatment .vpt-gw-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) 28px minmax(0, 1fr); gap: var(--space-12px); align-items: end; min-width: 0; }

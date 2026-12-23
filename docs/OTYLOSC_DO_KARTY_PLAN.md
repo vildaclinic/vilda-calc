@@ -1175,7 +1175,7 @@ potwierdzono czterema wersjami esbuild uruchomionymi z katalogu roboczego).
 
 **2026-12-23 — krok 2b, część pierwsza:** `obesity_therapy.js` jest czytelnym źródłem, równoważnym artefaktowi
 `0f7b47ccf` (z tekstami Z20–Z27). Pochodzenie, dowód i tabela nazw: `docs/ZRODLA_ARTEFAKTOW.md`. Tabela wyżej opisuje stan sprzed tej zmiany.
-Część druga (tabela leków z pliku danych) zmieniła potem treść pliku, więc dowód dotyczy wersji sprzed niej.
+Dowód dotyczy wersji 16. Potem treść pliku zmieniły PR #1423 (zgoda na lek poza ChPL) i część druga (tabela leków z pliku danych).
 
 Możliwe drogi:
 
