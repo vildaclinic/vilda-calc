@@ -949,7 +949,8 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
   Tylko układ; obliczenia i zapis bez zmian. 1 — zamiast jednego zmniejszonego wykresu dwa, dawka i pod nią IGF-1; 2 — przy
   wielu punktach podpisana część wartości, pierwsza i ostatnia zawsze, wszystkie są w tabeli; 3 — w tabeli „% zalecanej” pod
   dawką i mniejszy tekst; 4 — linia IGF-1 przerwana między dwoma kursami leczenia, także na komputerze; 5 — tablet jak
-  telefon (nowy układ, gdy na wykres jest mniej niż 560 px), komputer poza punktem 4 bez zmian. Szczegóły:
+  telefon (nowy układ, gdy na wykres jest mniej niż 560 px), komputer poza punktem 4 bez zmian (przy dawnych danych także
+  kolejność: Zakończenie przed nowym Włączeniem z tego samego miesiąca). Szczegóły:
   `docs/clinical/ALGORITHMS.md`, „P-GH-TREND-TELEFON”. Testy: `karta-gh-trend-telefon-mobile.spec.mjs` (320–1280 px;
   Chromium, Safari na iPhonie nie sprawdzono).
 

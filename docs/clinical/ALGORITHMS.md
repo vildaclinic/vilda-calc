@@ -54158,8 +54158,8 @@ podsumowanie z polami i belka „Dane analityczne”, trend w „Siatkach centyl
 ## P-GH-TREND-TELEFON — „Trend dawki” na telefonie i tablecie: osobny wykres dawki i osobny IGF-1 (`vilda_auth_ui.js`, `vilda_auth_ui.css`, 2026-12-23)
 
 **Zmiana kliniczna: NIE — ta sama treść w czytelnym układzie.** Punkty, „% dawki zalecanej”, dawki w mg/kg i IGF-1 są te
-same, które dostaje dotychczasowy wykres; bez nowych obliczeń, progów i zapisu. Jedyna zmiana także na komputerze: linia
-IGF-1 nie łączy dwóch kursów leczenia.
+same, które dostaje dotychczasowy wykres; bez nowych obliczeń, progów i zapisu. Zmiany także na komputerze: linia
+IGF-1 nie łączy dwóch kursów leczenia, a Zakończenie stoi przed nowym Włączeniem z tego samego miesiąca.
 
 **Decyzje właściciela (2026-12-23, „TD według rekomendacji”, makieta etapu 4c, plansze TD1–TD6).** 1 — dwa wykresy zamiast
 jednego; 2 — część podpisów przy wielu punktach; 3 — „% zalecanej” w tabeli i mniejszy tekst; 4 — przerwa w linii IGF-1
@@ -54181,11 +54181,12 @@ tablecie do 8–11 px.
 - IGF-1: odcinki między kolejnymi wynikami tego samego kursu. Bez wyników — jeden wykres i „IGF-1 — brak danych”.
 - Podpisy: zawsze ostatni i pierwszy (pierwszy, o ile nie nachodzi na ostatni), potem największy, najmniejszy i pozostałe od
   najnowszego, o ile nie nachodzą na wybrane. Podpis nie zasłania innego punktu i stoi po tej stronie linii 100%, po której jest
-  dawka; gdy nie ma takiego miejsca, dodatkowego podpisu nie ma (wartość jest w tabeli).
+  dawka. Gdy nie ma takiego miejsca, dodatkowego podpisu nie ma (wartość jest w tabeli), a pierwszy i ostatni stają w miejscu
+  najmniej kolidującym — zdarza się to przy bardzo gęstych wizytach.
 - Tabela: „NN% zalecanej” pod dawką (tylko gdy procent istnieje), jednostka IGF-1 w nagłówku; wartości jak w dotychczasowej.
 - `gl` i `ml` (układ dla komputera): jedna linia IGF-1 na kurs (`Td_kursami`); jeden kurs — ta sama linia co dotąd.
 - Kolejność punktów: wiek, a przy równym wieku numer kursu. Zakończenie i następne Włączenie w jednym miesiącu (dawne albo
-  scalone dane) dają jedną przerwę bez względu na kolejność zapisu.
+  scalone dane) dają jedną przerwę bez względu na kolejność zapisu, także na komputerze (tabela i linia dawki).
 
 **Testy.** `tests/unit/karta-leczenie.test.mjs` („P-GH-TREND-TELEFON …”); `tests/e2e/karta-gh-trend-telefon-mobile.spec.mjs`
 (320, 360, 390, 820, 1024 i 1280 px: liczba wykresów, najmniejszy napis, nachodzenie na napisy i punkty, przewijanie w bok, lek raz w tygodniu, przerwa między kursami).

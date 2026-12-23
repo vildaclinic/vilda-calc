@@ -6176,7 +6176,8 @@ function Td_podpisy(p, o) {
     if (wybrane.some(function (w) { return Math.abs(w.q.tx - q.tx) < w.q.hw + q.hw + 3 && Math.abs(w.y - y) < 14; })) return 100;
     o.zajete.forEach(function (z) { if (Math.abs(z.x - q.tx) < q.hw + z.r && z.y > g - z.r && z.y < d + z.r) ile += 10; });
     if (o.sto != null && (o.sto > g - 2 && o.sto < d + 2 || (y - o.sto) * (q.y - o.sto) < 0)) ile += 5; // po tej stronie linii 100%, co punkt
-    [p[j - 1], o.schodki ? null : p[j + 1]].forEach(function (s) { if (s && (nad ? s.y < q.y - 1 : s.y > q.y + 1)) ile += 1; }); // linia
+    // linia do sąsiednich punktów; dawka: schodek do następnego punktu tylko wtedy, gdy napis nie stoi obok niego
+    [p[j - 1], q.obok ? null : p[j + 1]].forEach(function (s) { if (s && (nad ? s.y < q.y - 1 : s.y > q.y + 1)) ile += 1; });
     return ile;
   }
   kolejka.forEach(function (j, nr) {
@@ -6240,7 +6241,8 @@ function Td_panel(u, w, L, o) {
   });
   p.forEach(function (q, j) {
     // Dawka: gdy napis mieści się przy swoim odcinku, stoi obok schodka, a nie na nim. Zawsze w granicach rysunku.
-    if (o.schodki && p[j + 1] && p[j + 1].x - q.x > 2 * q.hw + 8) q.tx += q.hw + 3;
+    q.obok = !!(o.schodki && p[j + 1] && p[j + 1].x - q.x > 2 * q.hw + 8);
+    if (q.obok) q.tx += q.hw + 3;
     q.tx = Math.min(Math.max(q.tx, L + 2 + q.hw), w - q.hw - 1);
   });
   for (var k = 1; k < p.length; k++) {
@@ -6254,14 +6256,14 @@ function Td_panel(u, w, L, o) {
     if (zmiana) {
       var sr = (a.x + b.x) / 2;
       linia(sr, G - 4, sr, D, "#B45309", { "stroke-width": "1.3", "stroke-dasharray": "4 4" });
-      svg.appendChild(Td_napis(sr, G - 7, "middle", "\u{1F504}"));
-      zajete.push({ x: sr, y: G - 11, r: 7 });
+      svg.appendChild(Td_napis(sr, G - 10, "middle", "\u{1F504}"));
+      zajete.push({ x: sr, y: G - 15, r: 6 });
     }
   }
   p.forEach(function (q) {
     svg.appendChild(Tt("circle", { cx: q.x.toFixed(1), cy: q.y.toFixed(1), r: "4.5", fill: o.kolor(q.q), stroke: "#fff", "stroke-width": "1.5" }));
   });
-  Td_podpisy(p, { zajete: zajete, sto: sto, dol: D, schodki: o.schodki }).forEach(function (n) {
+  Td_podpisy(p, { zajete: zajete, sto: sto, dol: D }).forEach(function (n) {
     svg.appendChild(Td_napis(n.q.tx, n.y, "middle", n.q.t, { "font-size": "13", "font-weight": "700", fill: "#14393d", stroke: "#fff", "stroke-width": "3.5", "stroke-linejoin": "round", "paint-order": "stroke" }));
   });
   return svg;
@@ -6298,9 +6300,9 @@ function Td_wykresy(u, w, o) {
   var ig = u.filter(function (q) { return q.igf1 != null; }).map(function (q) { return q.igf1; });
   if (ig.length) {
     var min = Math.min.apply(null, ig), max = Math.max.apply(null, ig), zapas = Math.max((max - min) * 0.32, 15);
-    min = Math.max(0, min - zapas);
+    min -= zapas; // miejsce na podpis pod najniższym wynikiem; opisy osi od 0
     max += zapas;
-    igf = { h: 142, min: min, max: max, tiki: an(min, max, 3), tik: function (v) { return String(Math.round(v)); }, v: function (q) { return q.igf1; },
+    igf = { h: 142, min: min, max: max, tiki: an(Math.max(0, min), max, 3), tik: function (v) { return String(Math.round(v)); }, v: function (q) { return q.igf1; },
       txt: function (v) { return qt(v, 1); }, kolor: function () { return "#7F77DD"; }, opis: "Wykres IGF-1 w ng/ml — wartości w tabeli niżej" };
   }
   L = Math.max(Td_lewy(dawka), igf ? Td_lewy(igf) : 0);

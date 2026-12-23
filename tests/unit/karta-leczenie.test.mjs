@@ -3166,7 +3166,8 @@ describe('P-GH-TREND-TELEFON — „Trend dawki” na wąskim miejscu', () => {
     expect(tekst(el.children[0])).toContain('% dawki zalecanej');
     expect(uklad()).toEqual(komputer);
     // dawka w mg/kg: między legendą a wykresem stoi przełącznik „typowy zakres” — legenda wraca przed niego
-    const mgKg = trend(BEZ_PROGRAMU), przed = mgKg.el.children.slice(0, -1).map(drzewo);
+    const mgKg = trend(ZIGF, { opcje: {} }), przed = mgKg.el.children.slice(0, -1).map(drzewo);
+    expect(mgKg.el.querySelectorAll('span[role="button"]')).toHaveLength(1);
     [320, 288, 620].forEach((px) => mgKg.szerokosc(px));
     expect(mgKg.el.children.slice(0, -1).map(drzewo)).toEqual(przed);
   });
@@ -3239,15 +3240,21 @@ describe('P-GH-TREND-TELEFON — „Trend dawki” na wąskim miejscu', () => {
     // dwa punkty w jednym miesiącu wieku (dawne dane)
     const jedenMiesiac = waski(leczenie([[9, 0, 0.02, 100], [9, 0, 0.034, 600]])).el.querySelectorAll('svg');
     expect(podpisy(jedenMiesiac[1]).map((n) => n.t).sort()).toEqual(['100', '600']);
+    // szesnaście wizyt, z tego sześć w pierwszym roku — pierwszy podpis nie znika, choć miejsca przy nim jest najmniej
+    const ciasno = [[4, 10, 133], [5, 1, 189], [5, 2, 245], [5, 3, 271], [5, 6, 322], [5, 7, 373], [5, 10, 436], [6, 1, 493], [6, 5, null], [6, 8, 480],
+      [6, 11, 499], [7, 3, 524], [7, 9, 525], [8, 3, 590], [8, 4, 580], [8, 10, 601]].map(([lata, mies, igf1]) => [lata, mies, 0.03, igf1]);
+    expect(podpisy(waski(leczenie(ciasno), 218).el.querySelectorAll('svg')[1]).map((n) => n.t)).toEqual(expect.arrayContaining(['133', '601']));
   });
 
   it('podpis nie zasłania innego punktu (kontrole co 1–3 miesiące na początku leczenia)', () => {
     for (const wiersze of [
       [[6, 0, 0.0204, 80], [6, 1, 0.0272, 130], [6, 3, 0.034, 220], [7, 0, 0.034, 260], [9, 0, 0.034, 280], [12, 0, 0.034, 300]],
       [[9, 0, 0.0204, 80], [9, 3, 0.0272, 130], [10, 0, 0.0272, 180], [11, 9, 0.0272, 220]],
-    ]) for (const px of [218, 258, 288, 546]) {
+      [[9, 0, 0.0204, 100], [9, 3, 0.0306, 240], [11, 0, 0.0323, 320], [14, 0, 0.0323, 560]], // pierwszy IGF-1 dużo niższy od największego
+    ]) for (const px of [218, 258, 288, 326, 546]) {
       const { el } = waski(leczenie(wiersze), px);
       el.querySelectorAll('svg').forEach((svg) => expect(zasloniete(svg), `${px} px`).toEqual([]));
+      expect(napisy(el.querySelectorAll('svg')[1]).filter((t) => t.startsWith('-')), 'oś IGF-1 od zera').toEqual([]);
       expect(podpisy(el.querySelector('svg'))[1].t, 'pierwsza dawka podpisana').toBe('60%');
     }
   });
@@ -3258,6 +3265,21 @@ describe('P-GH-TREND-TELEFON — „Trend dawki” na wąskim miejscu', () => {
     const strony = podpisy(svg).map((n) => [parseInt(n.t, 10) < 100 ? 'pod' : 'nad', n.y > linia ? 'pod' : 'nad']);
     expect(strony.length).toBeGreaterThan(4);
     strony.forEach(([dawka, napis]) => expect(napis).toBe(dawka));
+    // zmiana leku na ostatniej wizycie: znak zmiany stoi tuż nad punktem, a „109%” i tak zostaje nad linią
+    const NGENLA = leczenie([[8, 0, 0.026, 90], [8, 6, 0.029, 120], [9, 0, 0.031, 150], [9, 6, 0.032, 170], [9, 9, 0.72, 210]])
+      .map((p, j) => (j < 4 ? p : { ...p, drug: 'Ngenla 60 mg', doseUnit: 'mg/kg/tydz' }));
+    for (const px of [218, 288, 326, 390, 546]) {
+      const wykres = waski(NGENLA, px).el.querySelector('svg'), ostatni = podpisy(wykres).find((n) => n.t === '109%');
+      expect(ostatni, `${px} px`).toBeTruthy();
+      expect(ostatni.y, `${px} px`).toBeLessThan(+wykres.querySelector('line[stroke-width="1.4"]').getAttribute('y1'));
+    }
+  });
+
+  it('dawka zwiększona po 1–3 miesiącach: podpis pierwszej dawki pod punktem, nie na schodku', () => {
+    for (const mies of [1, 3]) for (const px of [218, 288, 326]) {
+      const svg = waski(leczenie([[6, 0, 0.0214, 100], [6, mies, 0.0303, 150], [8, 0, 0.0313, 200], [10, 0, 0.0323, 240]]), px).el.querySelector('svg');
+      expect(podpisy(svg).find((n) => n.t === '63%').y, `${mies} mies., ${px} px`).toBeGreaterThan(kolka(svg)[0].y + 9);
+    }
   });
 
   it('ta sama wizyta stoi w obu wykresach w jednej linii, także przy opisach osi różnej długości', () => {

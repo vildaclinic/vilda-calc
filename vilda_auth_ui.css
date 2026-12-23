@@ -4061,6 +4061,7 @@ textarea.vdo-input {
    i zwarta tabela z „% zalecanej” pod dawką. Układ wybiera Pl po zmierzeniu miejsca, nie szerokość ekranu. */
 .vilda-kg-trend-waski svg {
   display: block;
+  overflow: visible;
   max-width: 100%;
 }
 
