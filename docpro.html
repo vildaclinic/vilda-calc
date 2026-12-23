@@ -209,7 +209,7 @@
 <script defer src="vilda_persistence_adapter.js?v=50"></script>
 <script src="vilda_reminders_privacy.js?v=1"></script>
 <script defer src="vilda_panel_pacjent.js?v=8"></script>
-<script defer src="vilda_session_bridge.js?v=364"></script>
+<script defer src="vilda_session_bridge.js?v=365"></script>
 <script defer src="vilda_docpro_visit_guard.js?v=11"></script>
 <script defer src="vilda_init.js?v=6"></script>
 <script defer src="vilda_crypto.js?v=20"></script>
@@ -277,7 +277,7 @@
 <script defer src="vilda_ui_intents.js?v=9"></script>
 <script defer src="vilda_patients_list.js?v=23"></script>
 <script defer src="vilda_visit_context.js?v=7"></script>
-<script defer src="vilda_auth_ui.js?v=634"></script>
+<script defer src="vilda_auth_ui.js?v=635"></script>
 <script defer src="vilda_przerwana_praca.js?v=1"></script>
 <script defer src="vilda_urodzeniowe_rozbieznosc.js?v=1"></script>
 <script defer src="vilda_name_fix.js?v=7"></script>
@@ -335,7 +335,7 @@
 <script defer src="vilda_sds_wzrostu.js?v=5"></script>
 <script defer src="vilda_bmi.js?v=10"></script><script defer src="vilda_masa.js?v=1"></script><script defer src="vilda_farmakoterapia.js?v=1"></script><script defer src="vilda_raport_plan.js?v=22"></script>
 <script defer src="vilda_tempo_wzrastania.js?v=4"></script>
-<script defer src="vilda_trajectory_analysis.js?v=51"></script>
+<script defer src="vilda_trajectory_analysis.js?v=52"></script>
 <script defer src="vilda_gh_wskazniki.js?v=3"></script>
 <script defer src="vilda_prediction_drift.js?v=1"></script>
 <script defer src="hv_donald_data.js?v=2"></script>
@@ -352,13 +352,13 @@
 <script defer src="vilda_ds_source.js?v=7"></script>
 <script defer src="vilda_sga_catchup.js?v=2"></script>
 <script defer src="vilda_patient_narrative.js?v=23"></script>
-<script defer src="vilda_patient_narrative_ui.js?v=15"></script>
-<script defer src="vilda_advanced_growth.js?v=92"></script>
+<script defer src="vilda_patient_narrative_ui.js?v=16"></script>
+<script defer src="vilda_advanced_growth.js?v=93"></script>
 <script defer src="vilda_growth_method_ledger.js?v=2"></script>
 <script defer src="vilda_growth_prediction_validation_model.js?v=5"></script>
 <script defer src="vilda_spreadsheet_export.js?v=1"></script>
 <script defer src="vilda_growth_prediction_validation.js?v=18"></script>
-<script defer src="vilda_estimated_intake.js?v=4"></script>
+<script defer src="vilda_estimated_intake.js?v=5"></script>
 <script src="vilda_update_prep.js?v=102" defer></script>
 
 <script defer src="inline_docpro_00.js?v=1"></script>
@@ -451,7 +451,7 @@
            user data fields into two columns on larger screens and hide the
            standard results section that is not relevant to the professional
            module. -->
-<script defer src="vilda_chrome.js?v=462"></script>
+<script defer src="vilda_chrome.js?v=463"></script>
 <link href="vilda_lab_assessment_ui.css?v=13" rel="stylesheet">
 <link href="vilda_lab_history_tab.css?v=14" rel="stylesheet">
   <link rel="stylesheet" href="vilda_centile_live_panel.css?v=9">
@@ -1228,18 +1228,29 @@
         <button type="button" id="obesityPrefillBtn" class="igf-btn">Uzupełnij z formularza</button>
         <span class="obm-prefill-hint">Wiek, masa i wzrost z kalkulatora oraz data pomiaru tej wizyty (gdy nie jest pewna — dzisiejsza); przy kontynuacji również lek z poprzedniego punktu.</span>
       </div>
+      <!-- P-OTYLOSC-FORMULARZ-PACJENT: autocomplete="off" — po „Wstecz” przeglądarka sama wpisywała tu to, co stało w polach
+           przed wyjściem ze strony, także gdy w międzyczasie wczytano innego pacjenta. Niedodane wartości TEGO SAMEGO
+           pacjenta przywraca aplikacja z kopii roboczej (vilda_persist_runtime.js). -->
       <div class="obm-fgrid">
-        <label>Wiek (lata)<input id="obesityAge" inputmode="numeric" placeholder="np. 15"></label>
-        <label>Wiek — mies.<input id="obesityAgeMonths" inputmode="numeric" placeholder="0–11"></label>
-        <label>Masa (kg)<input id="obesityWeight" inputmode="decimal" placeholder="np. 85,5"></label>
+        <label>Wiek (lata)<input id="obesityAge" autocomplete="off" inputmode="numeric" placeholder="np. 15"></label>
+        <label>Wiek — mies.<input id="obesityAgeMonths" autocomplete="off" inputmode="numeric" placeholder="0–11"></label>
+        <label>Masa (kg)<input id="obesityWeight" autocomplete="off" inputmode="decimal" placeholder="np. 85,5"></label>
         <!-- P-OTYLOSC-WZROST: wzrost wymagany przy Włączeniu i Zakończeniu cyklu dziecka, przy Kontynuacji opcjonalny; pod polem ostatni zapisany wzrost (treść ustawia obesity_therapy_monitor.js). -->
-        <label>Wzrost (cm) — opcjonalnie<input id="obesityHeight" inputmode="decimal" placeholder="np. 166" aria-describedby="obesityHeightLast"><small id="obesityHeightLast" class="obm-hlast" hidden></small></label>
+        <label>Wzrost (cm) — opcjonalnie<input id="obesityHeight" autocomplete="off" inputmode="decimal" placeholder="np. 166" aria-describedby="obesityHeightLast"><small id="obesityHeightLast" class="obm-hlast" hidden></small></label>
         <!-- Fix 2 (2026-07-04): monitor ma WŁASNY wybór leku (dokumentuje stan
              faktyczny — celowo bez age-gate i bez confirmu poza-ChPL). Opcje
-             wypełnia obesity_therapy.js (populateMonitorDrugSelect). -->
-        <label>Lek<select id="obesityMonDrug"><option value="">– wybierz –</option></select></label>
-        <label>Dawka<input id="obesityDose" placeholder="np. 2,4 mg"></label>
-        <label><span>Data wizyty <span class="obm-req" aria-hidden="true">*</span></span><input id="obesityDate" type="date" aria-required="true"></label>
+             wypełnia obesity_therapy.js (populateMonitorDrugSelect).
+             P-OTYLOSC-FORMULARZ-PACJENT: te same opcje stoją też w znacznikach. Kopia robocza bywa odtwarzana, zanim moduł
+             wypełni listę — bez opcji lek wybrany u tego samego pacjenta znikał po F5 i po powrocie do DocPro. -->
+        <label>Lek<select id="obesityMonDrug" autocomplete="off">
+          <option value="">– wybierz –</option>
+          <option value="wegovy">Wegovy (semaglutyd) – s.c. 1×/tydz.</option>
+          <option value="saxenda">Saxenda (liraglutyd) – s.c. 1×/dobę</option>
+          <option value="mysimba">Mysimba (naltrekson/bupropion) – p.o.</option>
+          <option value="mounjaro">Mounjaro (tirzepatyd) – s.c. 1×/tydz.</option>
+        </select></label>
+        <label>Dawka<input id="obesityDose" autocomplete="off" placeholder="np. 2,4 mg"></label>
+        <label><span>Data wizyty <span class="obm-req" aria-hidden="true">*</span></span><input id="obesityDate" type="date" autocomplete="off" aria-required="true"></label>
       </div>
       <!-- P-OTYLOSC-DAWKA: dawki z tabeli ChPL wybranego leku — kliknięcie wpisuje dawkę w pole „Dawka” (treść ustawia obesity_therapy_monitor.js). -->
       <div id="obesityDoseHints" class="obm-dawki" role="group" aria-label="Podpowiedzi dawki" hidden></div>
@@ -3060,7 +3071,7 @@
 <!-- Load Down syndrome growth tables before app.js; these define DS datasets as global variables -->
 <script src="ds_lms.js?v=4" defer></script>
 <script defer src="vilda_down_syndrome.js?v=6"></script>
-<script defer src="vilda_anorexia_risk.js?v=5"></script>
+<script defer src="vilda_anorexia_risk.js?v=7"></script>
 <!-- Palczewska centile data (weight, height, BMI) for 0–18 years. Loaded before app.js so it attaches centileData to window. -->
 <script src="centile_data.js" defer></script>
 <!-- Wspólny interpolator PCHIP krzywych centylowych Palczewskiej (ten sam moduł co na index.html).
@@ -3071,7 +3082,7 @@
 <script src="bayley_pinneau_data.js" defer></script>
 <script src="rwt_data.js" defer></script>
 <script defer src="reinehr_cdgp_data.js?v=2"></script>
-<script defer src="advanced_growth_kowd.js?v=5"></script>
+<script defer src="advanced_growth_kowd.js?v=6"></script>
 <!-- PERF: biblioteka XLSX (SheetJS) NIE jest już ładowana synchronicznie tutaj.
      Była potrzebna wyłącznie do wsadowego importu/eksportu Z-score (rzadka akcja),
      a blokowała start strony przy każdej wizycie. Teraz ładowana leniwie z CDN
@@ -3086,12 +3097,12 @@
 <script defer src="vilda_professional_summary_rules.js?v=1"></script>
 <script defer src="vilda_professional_summary.js?v=6"></script>
 <script defer src="vilda_ree_rownania_data.js?v=3"></script>
-<script defer src="vilda_diet_plan_ui.js?v=47"></script>
+<script defer src="vilda_diet_plan_ui.js?v=49"></script>
 <script defer src="vilda_estimated_intake_ui.js?v=3"></script>
 <script defer src="vilda_estimated_intake_runtime.js?v=2"></script>
-<script defer src="vilda_estimated_intake_input_model.js?v=1"></script>
+<script defer src="vilda_estimated_intake_input_model.js?v=2"></script>
 <script defer src="vilda_estimated_intake_dom_mount.js?v=1"></script>
-<script src="app.js?v=256" defer></script>
+<script src="app.js?v=258" defer></script>
 <script src="vilda_diet_recommendations.js?v=71" defer></script>
 <script src="vilda_patient_report.js?v=53" defer></script>
 <!-- po app.js -->
@@ -3114,7 +3125,7 @@
 <script src="obesity_therapy.js?v=14" defer></script>
 <!-- P-OTYLOSC-CYKLE rata 1: reguły cykli leczenia (jedno Włączenie, jedno Zakończenie, nowy cykl po Zakończeniu) — czysty moduł, wołany przez monitor otyłości. -->
 <script src="vilda_cykle_leczenia.js?v=21" defer></script>
-<script src="obesity_therapy_monitor.js?v=38" defer></script>
+<script src="obesity_therapy_monitor.js?v=39" defer></script>
 <script src="hypertension_therapy.js?v=11" defer></script>
 <script src="thyroid_cancer_kids.js?v=5" defer></script>
 
@@ -3259,7 +3270,7 @@
        Plik custom-fixes.js implementuje te funkcje poprzez
        obserwację DOM i modyfikację scrollIntoView. -->
   <script defer src="vilda_tab_guard.js?v=5"></script><script src="custom-fixes.js?v=98" defer></script>
-  <script src="docpro_state_persist.js?v=12" defer></script>
+  <script src="docpro_state_persist.js?v=13" defer></script>
 
     <!-- Overlay for Z‑score batch conversion loading animation.  When the user starts
          the batch Z‑score calculation, this overlay is displayed for a short

@@ -12106,6 +12106,72 @@ Zapis na przyszłość: obie sprawy wyszły z przeglądu („double check") funk
 - *Strażnicy:* `tests/unit/reinehr-2019-audyt.test.mjs` (nowy, 11): 21 opublikowanych komórek Table 2 z flagami (transkrypcja), węzeł zbiorczy (flaga, silnik 10,5/10,75/11,0, grupa <2 bez flagi), 6,4 z meta i ze źródłem, poziom „obniżony" przy ekstrapolacji (14,75; 14,25) i „umiarkowany" przy 14,0, powód węzła zbiorczego bez obniżenia, tekst zakresu, akapit w Szczegółach (wiersz ±6,4; zdania warunkowe). `prognoza-bledy-systematyczne` i `prognoza-audyt-poprawki`: pięć oczekiwań 5,7 → 6,4. **Zmierzone czerwone na kodzie sprzed zmiany: 9 z 11** (dwa zielone to strażnik transkrypcji grupy <2 lat i kontrola negatywna „bez Reinehra").
 - Wersje: `reinehr_cdgp_data.js` `?v=2`, `advanced_growth_kowd.js` `?v=4`, `vilda_growth_card_c.js` 13 (`?v=14`); `SW_VERSION` 1.0.893.
 
+**Bez aktualnego wzrostu nie ma prognozy (poprawka zaakceptowana przez właściciela 2026-12-22).**
+
+*Problem.* U chłopca od 12 lat z profilem KOWD-like i wiekiem kostnym opóźnionym o ponad rok puste pole wzrostu
+trafiało do silnika jako `null`. Zamiana na liczbę daje wtedy 0, a warunek braku danych sprawdzał tylko, czy to
+liczba. Model liczył więc 0 / (odsetek/100) i karta pokazywała „0,0 cm ±6,4 cm”. Pozostałe metody bez wzrostu
+odmawiają wyniku, dlatego zero nie mieszało się z ich liczbami: było jedyną metodą, a więc całym wspólnym wynikiem
+(`finalHeightPrediction.cm = 0`). Trafiało do karty, „Podsumowania wyników” i danych zapisywanych z wizytą.
+
+*Zasada.* `advGrowthCalculateReinehrCdgpPrediction` wymaga wzrostu i wieku kostnego większych od zera, tak jak
+Bayley–Pinneau, RWT, Khamis–Roche, Blum/ISS i TW Mark II. W innym razie zwraca `available:false` z istniejącym
+komunikatem. Przy braku wieku kostnego silnik mówi teraz o uzupełnieniu danych, a nie o zbyt małym opóźnieniu.
+Treść komunikatów i kolejność pozostałych warunków bez zmian.
+
+| Chłopiec 14 lat, wiek kostny 12 lat, opóźnienie 2 lata; wzrost | Przedtem | Teraz |
+|---|---|---|
+| pusty (`null` lub `''`), 0, `'0'` | 0,0 cm ±6,4 | brak wyniku, komunikat o uzupełnieniu danych |
+| liczba ujemna (−5) | −5,8 cm ±6,4 | brak wyniku, komunikat o uzupełnieniu danych |
+| 150 lub `'150'` | 174,8 cm ±6,4 | 174,8 cm ±6,4 |
+| 150, ale wiek kostny pusty (silnik wywołany bezpośrednio) | komunikat o zbyt małym opóźnieniu | komunikat o uzupełnieniu danych |
+
+Karta bez żadnej dostępnej metody pokazuje swój zwykły tekst: „Uzupełnij dane (wzrost, masę, wzrost rodziców,
+wiek kostny), aby policzyć prognozę.”, a wspólny wynik jest pusty (`finalHeightPrediction = null`).
+
+*Wpływ kliniczny: tak* — znika fałszywy wynik policzony bez wzrostu. Wzory, tabele, progi, przedział ±6,4 cm, wagi
+i wyniki dla kompletnych danych bez zmian. Dawnych zapisów nie zmieniamy; otwarcie wizyty przelicza prognozę od nowa.
+Karta pacjenta → „Leczenie” → „Analiza” (leczenie GH) czyta zapis bez przeliczenia; dawne zero pomija (niżej).
+
+- *Strażnicy:* `tests/unit/prognoza-bez-wzrostu.test.mjs` — silnik, karta i `calculateGrowthAdvanced` (pole puste →
+  wpisane → skasowane) oraz pozostałe metody dla `null`, `''` i 0.
+- *Status:* poprawka zaakceptowana przez właściciela 2026-12-22; przegląd kliniczny PR należy do właściciela.
+
+**Zero to brak danych: wzrost rodzica 0 cm i zapisana prognoza 0 cm (zgoda właściciela 2026-12-23).**
+
+*Problem.* Wzrost matki lub ojca równy 0 liczył się jak prawdziwy. Potencjał genetyczny wzrostu (MPH) wychodził
+około dwa razy za niski i jako kotwica obniżał wspólną prognozę. RWT, Khamis–Roche i Blum/ISS już pomijały zero.
+Zaniżony MPH szedł dalej: u dziecka z nadmiarem masy, które nie ma prognozy (np. bez wieku kostnego), wyłączał
+stabilizację masy („nie zdąży wyrosnąć z otyłości”) i wymuszał redukcję, a w „Raporcie po wizycie” dawał zdanie,
+że dziecko jest wyższe, niż wynika ze wzrostu rodziców.
+Osobno: „Analiza” leczenia GH w Karcie pokazywała „Reinehr 0 cm” z wizyt zapisanych przed poprawką powyżej.
+
+*Zasada.* Wzrost rodzica jest daną tylko wtedy, gdy jest większy od zera. Zero i liczba ujemna znaczą to samo co
+puste pole: te same wyniki i te same komunikaty. Dotyczy to karty „Zaawansowane obliczenia wzrostowe”, „Raportu
+wzrastania”, analizy punktu z historii, opisu pacjenta, mpSDS w porównaniach i w Karcie oraz monitora GH.
+Zakresu dla wartości większych od zera nie ma: 1–99 cm liczy się jak dotąd. „Analiza” w Karcie pokazuje zapisaną
+prognozę Bayley–Pinneau, RWT i Reinehra tylko wtedy, gdy jest większa od zera.
+
+| Chłopiec 14 lat, 150 cm, 40 kg, wiek kostny 12 lat; matka / ojciec | Przedtem: MPH; wspólna prognoza | Teraz |
+|---|---|---|
+| 165 / 178 cm | 178,0 cm; 175,8 cm | bez zmian |
+| pusto / 178 cm | brak; 175,1 cm | bez zmian |
+| 0 / 178 cm | 95,5 cm; 159,2 cm | brak; 175,1 cm |
+| 165 / 0 cm | 89,0 cm; 157,9 cm | brak; 175,1 cm |
+| 0 / 0 cm | 6,5 cm; 141,5 cm | brak; 175,1 cm |
+
+*Wpływ kliniczny: tak* — przy zerze w polu wzrostu rodzica znikają zaniżony MPH i zaniżona wspólna prognoza oraz to,
+co z nich wynikało: mpSDS i hSDS − mpSDS, ocena toru wzrastania względem rodziców, zdania w raporcie i epikryzie
+oraz domyślna strategia żywieniowa. Przykład: chłopiec 8 lat, 130 cm, 34 kg, bez wieku kostnego, matka 0, ojciec
+178 cm — dotąd redukcja masy, do 1800 kcal/dzień; teraz stabilizacja, do 1950 kcal/dzień, jak przy pustym polu.
+Wzory, wagi i wyniki dla prawdziwych wzrostów rodziców bez zmian. Zapisanych wizyt nie zmieniamy: wpisane 0 zostaje
+w zapisie i w „Porównaniu” wizyt, a otwarcie wizyty liczy ją od nowa.
+
+- *Strażnicy:* `tests/unit/wzrost-rodzica-zero.test.mjs` (rodzic 0 = pole puste, także dla wyboru między
+  stabilizacją a redukcją masy; prawdziwi rodzice co do cyfry)
+  i `tests/unit/karta-leczenie.test.mjs` („Analiza”: zapisana prognoza 0 cm i wzrost rodzica 0 cm).
+- *Status:* zgoda właściciela na zakres 2026-12-23; przegląd kliniczny PR należy do właściciela.
+
 ### GROWTH-PRED-BP-SIGN — znak korekty błędu średniego Bayley–Pinneau, reguła RWT „przed 13/8 rokiem", noty z prac źródłowych (SW 1.0.892, 2026-09-11, decyzja właściciela)
 
 **Zgłoszenie.** Punkty 9–10 audytu (GROWTH-PRED-AUDYT1) rozstrzygnięte na podstawie oryginałów udostępnionych przez właściciela poza repozytorium (prawa autorskie): Bayley N, Pinneau SR. *Tables for predicting adult height from skeletal age: revised for use with the Greulich-Pyle hand standards.* J Pediatr 1952;40:423–441 (PMID 14918032) oraz Roche AF, Wainer H, Thissen D. *The RWT method for the prediction of adult stature.* Pediatrics 1975;56:1026–1033 (PMID 172855).
@@ -15554,7 +15620,8 @@ Data konsultacji, pobrania krwi, zapisania rekordu lub synchronizacji nie
 uzupełnia dnia pomiaru. Ten sam pomiar, błędna data lub niedodatni odstęp
 wykluczają wynik. Porządek wierszy nie rozstrzyga remisu. Odrębne obserwacje
 w tym samym wieku zostają w historii. Wybór automatyczny wymaga rozstrzygnięcia
-kolejności potrzebnej do wskazania konkretnej pary.
+kolejności potrzebnej do wskazania konkretnej pary. Karta „Szacowane spożycie
+energii” ma dla kilku mas z jednego miesiąca wieku osobną regułę (P-SPOZYCIE-MIESIAC).
 
 **Granice i przeznaczenie.** Przy dwóch dniach granica pełnego miesiąca
 przypada w tym samym dniu miesiąca docelowego, a gdy go brakuje, pierwszego
@@ -21531,7 +21598,10 @@ E2E `tests/e2e/dieta-b5-przejscie.spec.mjs` (4 przypadki na prawdziwej stronie; 
 
 **Pliki.** `vilda_diet_plan_ui.js`, `vilda_diet_recommendations.js`, `vilda_raport_plan.js`, `vilda_update_prep.js`, `style.css`; `?v=` 43 / 68 / 22 / 93, SW 1.1.133 → 1.1.134 (PR #510); notka B5-c: `vilda_diet_plan_ui.js` 44, `vilda_diet_recommendations.js` 69, `style.css` 86, SW 1.1.137 → 1.1.138 (1.1.135–1.1.137 zajęły #511, #514 i #515; numery nadane `npm run podbij-wersje`).
 
-**Co pozostaje decyzją właściciela.** Akceptacja kliniczna; wariant B (ścieżka dorosła po zakończeniu wzrastania — nowe pole stanu pacjenta); pozostałe punkty części B (Z1/Z2 — zasada domyślnego PAL i strategia przy nadwadze, B9 — seniorzy, zakres × 0,85 u dorosłych 19–64 lat, definicja „praktycznie zakończonego” wzrastania).
+**Co pozostaje decyzją właściciela.** Akceptacja kliniczna; wariant B (ścieżka dorosła po zakończeniu wzrastania — nowe
+pole stanu pacjenta); pozostałe punkty części B (Z1/Z2 — zasada domyślnego PAL i strategia przy nadwadze, B9 — seniorzy,
+zakres × 0,85 u dorosłych 19–64 lat [rozstrzygnięte 2026-12-22: P-RYZYKO-DOROSLY-BMI25], definicja „praktycznie
+zakończonego” wzrastania).
 
 ## Czas dojścia do normy BMI: wzrastanie wg mediany siatki i dwa scenariusze stabilizacji (P-DIETA-B8, SW 1.1.132, 2026-09-30)
 
@@ -21651,6 +21721,77 @@ Siatka wyników (wzrost = mediana OLAF, masa z centyla BMI; S1/S2 w mies.; „br
 
 Testy zaktualizowane pod S1/S2: `dieta-audyt2`, `rata-x-czas-do-normy-wzrastanie`, `raport-plan-stabilizacja-rata-g2`. E2E: `tests/e2e/dieta-b8-wzrastanie.spec.mjs`.
 
+## Dorosły z BMI od 25: szybki spadek masy nie jest powodem ostrzeżenia (P-RYZYKO-DOROSLY-BMI25, 2026-12-22)
+
+**Decyzja właściciela (2026-12-22, zmiana kliniczna).** Dorosły z nadwagą albo otyłością zwykle chudnie celowo. Przy BMI
+od 25 samo tempo spadku masy nie wywołuje ostrzeżenia ani korekty −15% zapotrzebowania. Przy BMI poniżej 25 wszystko
+zostaje bez zmian.
+
+| Wiek | BMI bieżącej wizyty | Szybki spadek masy |
+|---|---|---|
+| do 17 lat 11 mies. | każde | bez zmian |
+| 18–64 lata | poniżej 25 | bez zmian: ostrzeżenie i zapotrzebowanie × 0,85 |
+| 18–64 lata | 25 i więcej | bez ostrzeżenia i bez × 0,85 |
+| od 65 lat | każde | bez zmian: ostrzeżenie zostaje, zapotrzebowanie bez obniżki (P-DIETA-AUDYT2, R2-1) |
+
+**Dlaczego.** U osoby leczonej z powodu nadmiaru masy spadek jest celem. Dieta umiarkowana i intensywna z aplikacji
+planują u dorosłych ok. 0,5–0,9% masy na tydzień, a ostrzeżenie pojawia się od 0,5%. Osoba, która realizowała plan,
+dostawała więc ostrzeżenie i jeszcze niższą kaloryczność.
+
+**Zakres i jednostki.**
+- BMI w kg/m² z masy i wzrostu bieżącej wizyty, granica 25,0 włącznie. Porównanie jest takie samo jak w opisie BMI,
+  w planie diety i w „Celu własnym”, więc przy progu wszystkie stoją po tej samej stronie. BMI 24,96 (na ekranie 25,0)
+  jest poniżej granicy. Tak samo 64 kg i 160 cm, bo komputer liczy tu 24,999…, a aplikacja pokazuje „Prawidłowe”.
+  Bez wzrostu albo masy nie ma BMI i ocena się nie zmienia.
+- Progi tempa bez zmian: spadek od 0,5% masy na tydzień lub 3% na miesiąc („szybki”) i od 1% lub 5% („gwałtowny”).
+- Razem z tempem pomija się dwa powody „Spożycie < 60% TEE” i „Spożycie < BMR”. Aplikacja liczy spożycie z tego samego
+  spadku masy i nie ma innego pomiaru, więc wróciłoby to samo ostrzeżenie i −15%. Samo oszacowanie w kcal/d zostaje
+  na karcie i liczy się bez × 0,85, dlatego jest wyższe niż dotąd.
+- Progi są danymi w `vilda_anorexia_risk.js`: `adult.lossAlertBelowBmi` (25), `adult.lossAlertFromAge` (65)
+  i `intake.adultAlertBelowBmi` (25, tylko powody ze spożycia; `Infinity` przywraca je bez innych zmian).
+
+**Co zostaje.** Ostrzeżenia przy BMI poniżej 18,5, 17,5 i 13. Przypomnienie o spadku ponad 8 kg w ok. 12 miesięcy, bez
+względu na BMI. Alarm zbyt szybkiego ubytku u 18-latka z nadmiarem masy (`tempoZaSzybkie`). Cała ocena dzieci.
+
+**Gdzie to widać.** Jedna funkcja `detectAnRisk` ocenia ryzyko w karcie „Szacowane spożycie” (także przy jej samoczynnym
+rozwijaniu), w planie diety, w zaleceniach, w „Celu własnym” i w narzędziach Gabinetu. „Droga do normy BMI” w zwykłym
+widoku nie używa historii masy, więc przy BMI od 25 pokazuje teraz tę samą kaloryczność co plan diety.
+
+**Źródła i ograniczenia.**
+- Jensen MD i wsp., wytyczne AHA/ACC/TOS 2013, Circulation 2014;129(25 Suppl 2):S102–38 (dane publikacji
+  za PubMed, zalecenia z pełnego tekstu PMC5819889),
+  [DOI 10.1161/01.cir.0000437739.71477.ee](https://doi.org/10.1161/01.cir.0000437739.71477.ee): przy nadwadze i otyłości
+  deficyt 500–750 kcal/d i cel początkowy 5–10% masy w 6 miesięcy. Wytyczne nie podają progu, od którego należy
+  wyłączyć ostrzeżenie. Granica BMI 25 jest decyzją właściciela.
+- Od 65 lat ostrzeżenie zostaje, jak w decyzji właściciela R2-1 z 2026-09-30. Zgodne z tym są wytyczne ESPEN:
+  Volkert D i wsp., Clin Nutr 2019;38(1):10–47 (opis za PubMed),
+  [DOI 10.1016/j.clnu.2018.05.024](https://doi.org/10.1016/j.clnu.2018.05.024): u osób starszych dieta odchudzająca
+  tylko przy otyłości z powikłaniami zależnymi od masy i razem z ruchem, a każdą osobę starszą trzeba rutynowo oceniać
+  pod kątem niedożywienia.
+- Aplikacja nie wie, czy spadek jest zamierzony. Bardzo szybki spadek przy BMI od 25 u osoby do 65 lat nie da
+  ostrzeżenia. Przykład: M 40 l. 2 mies., 170 cm, 130 → 110 kg w 2 miesiące: oszacowane spożycie 481 kcal/d bez
+  ostrzeżenia. Ocena przyczyny należy do lekarza.
+- Gdy pacjent zejdzie poniżej BMI 25 i nadal szybko chudnie, ostrzeżenie i −15% wracają.
+- Gdy w tabeli jest pomiar późniejszy niż otwarta wizyta, karta „Szacowane spożycie” ocenia ten pomiar, a plan diety
+  i zalecenia masę z formularza (jak w P-SPOZYCIE-MIESIAC). Przy BMI po dwóch stronach 25 karta i plan mogą się więc
+  różnić. Przykład: M 40 l. 2 mies., 175 cm, PAL 1,4, w tabeli 85 kg (40;0), 80 kg (otwarta wizyta) i 76 kg (40;3).
+  Karta ostrzega (76 kg, BMI 24,8), plan nie (80 kg, BMI 26,1; utrzymanie 2410, dotąd 2049 z ostrzeżeniem).
+
+**Przykłady `wejście → wynik`** (osoby fikcyjne, prawdziwe moduły, kcal/d; „utrzymanie” to zapotrzebowanie w planie):
+
+| Osoba | Dotąd | Jest |
+|---|---|---|
+| M 40 l. 2 mies., 175 cm, PAL 1,4, 110 → 104 kg w 2 mies. (BMI 34,0) | spożycie 1656, „Szybki spadek masy”, utrzymanie 2374, diety ≤ 2000 / 1850 / 1650 | spożycie 2082, bez ostrzeżenia, utrzymanie 2793, diety ≤ 2350 / 2150 / 1950 |
+| K, te same liczby | spożycie 1314, ostrzeżenie, utrzymanie 2044, diety ≤ 1700 / 1550 / 1400 | spożycie 1680, bez ostrzeżenia, utrzymanie 2405, diety ≤ 2000 / 1850 / 1650 |
+| M 175 cm, PAL 1,4, 81,5 → 76,6 kg w 2 mies. (BMI 25,01) | spożycie 1416, ostrzeżenie, utrzymanie 2003 | spożycie 1775, bez ostrzeżenia, utrzymanie 2356 |
+| M 175 cm, PAL 1,4, 81,53 → 76,56 kg w 2 mies. (BMI 24,999, na ekranie 25,0) | spożycie 1407, ostrzeżenie, utrzymanie 2002 | bez zmian |
+| M 175 cm, PAL 1,4, 81,2 → 76,26 kg w 2 mies. (BMI 24,9) | spożycie 1407, ostrzeżenie, utrzymanie 1998 | bez zmian |
+| K 64 l. 11 mies., 165 cm, PAL 1,4, 84 → 80 kg w miesiąc (BMI 29,4) | „Gwałtowny spadek masy”, utrzymanie 1650 | bez ostrzeżenia, utrzymanie 1942 |
+| K 65 l. 0 mies., te same liczby | ostrzeżenie, utrzymanie 1942 | bez zmian |
+| Chłopiec 14 l. 2 mies., 165 cm, PAL 1,4, 90,51 → 85 kg w 2 mies. | ostrzeżenie i alarm 2,75 kg/mies. (limit 2), utrzymanie 2615 | bez zmian |
+
+Testy: `tests/unit/ryzyko-dorosly-bmi25.test.mjs` i `tests/unit/dieta-audyt2-rata2.test.mjs`.
+
 ## Audyt zaleceń dietetycznych — rata 2: bezpieczeństwo i teksty, bez obniżania kcal (P-DIETA-AUDYT2 rata 2, SW 1.1.126, 2026-09-30)
 
 **Zlecenie właściciela (2026-09-30).** Po przeglądzie części B audytu (rekomendacje dla progów B1–B9) właściciel zlecił
@@ -21661,7 +21802,7 @@ Decyzje o progach (zasada domyślnego PAL, strategia przy nadwadze, model wzrast
 
 | # | Było | Jest |
 |---|---|---|
-| R2-1 | sygnał ryzyka zaburzeń odżywiania z historii masy mnożył bazę planu × 0,85 (`vilda_anorexia_risk.js`, `correction.teeFactor`) także u dziecka realizującego plan: 8-latka 61,7 → 59,6 kg w 42 dni (1,5 kg/mies., zgodnie z planem) dostawała 1868 zamiast 2197 kcal i tylko dietę lekką ≤ 1600 | u dziecka z nadmiarem masy (od 2 lat) i u osoby ≥ 65 lat baza planu bez obniżki, ostrzeżenie zostaje (`riskBezKorekty`, notka w karcie planu); dorośli 19–64 lat bez zmian (decyzja właściciela). Nowy alarm, gdy ubytek z historii (odstęp ≥ 14 dni) przekracza najwyższy sufit tempa wiersza (6–11 l. ≥ 99. c. i otyłość 12–18 l.: 2 kg/mies.; 6–11 l. < 99. c.: 0,5; nadwaga 12–18 l.: 1,5; 2–5 l.: 0,45 kg/mies. = 1 lb/mies., Barlow 2007): „Oceń przyczynę zbyt szybkiego ubytku; nie pogłębiaj deficytu” (`tempoZaSzybkie`). Karta spożycia liczy tak samo (parytet z P-SPOZYCIE-REE) |
+| R2-1 | sygnał ryzyka zaburzeń odżywiania z historii masy mnożył bazę planu × 0,85 (`vilda_anorexia_risk.js`, `correction.teeFactor`) także u dziecka realizującego plan: 8-latka 61,7 → 59,6 kg w 42 dni (1,5 kg/mies., zgodnie z planem) dostawała 1868 zamiast 2197 kcal i tylko dietę lekką ≤ 1600 | u dziecka z nadmiarem masy (od 2 lat) i u osoby ≥ 65 lat baza planu bez obniżki, ostrzeżenie zostaje (`riskBezKorekty`, notka w karcie planu); dorośli 19–64 lat bez zmian (decyzja właściciela; od 2026-12-22 tylko przy BMI < 25: P-RYZYKO-DOROSLY-BMI25). Nowy alarm, gdy ubytek z historii (odstęp ≥ 14 dni) przekracza najwyższy sufit tempa wiersza (6–11 l. ≥ 99. c. i otyłość 12–18 l.: 2 kg/mies.; 6–11 l. < 99. c.: 0,5; nadwaga 12–18 l.: 1,5; 2–5 l.: 0,45 kg/mies. = 1 lb/mies., Barlow 2007): „Oceń przyczynę zbyt szybkiego ubytku; nie pogłębiaj deficytu” (`tempoZaSzybkie`). Karta spożycia liczy tak samo (parytet z P-SPOZYCIE-REE) |
 | R2-2 | „prawidłowo prowadzona dieta nie spowalnia wzrastania” | „zbyt szybkie odchudzanie może spowolnić wzrastanie, dlatego tempo jest ograniczone i sprawdzane na każdej wizycie” (Dietz 1985; Mazur 2022 §4.1) |
 | R2-3 | notka pod dietą i punkt diety (karta planu, „Droga do normy”) opisywały „masa docelowa − 200–500 kcal (Mazur 2022)”, choć przy wiążącym limicie tempa dieta = zapotrzebowanie przy obecnej masie − limit (np. 8-latka 61,7 kg: nota „1573 kcal − 200”, dieta ≤ 1950) | gdy limit wiąże we wszystkich dietach: „dieta liczona od zapotrzebowania przy obecnej masie ciała: ok. 2244 kcal/dzień przy PAL 1,4, pomniejszonego tak, by ubytek nie przekraczał 1–2 kg/mies. — reguła „masa docelowa − 200–500 kcal” (Mazur 2022) dałaby tu szybszy ubytek”, z masą docelową na końcu; punkt diety: „limit tempa ok. X kg/mies. (reguła „masa docelowa − D kcal”, Mazur 2022, dałaby tu szybszy ubytek)”. Bez limitu — jak dotąd |
 | R2-4 | plakietka „PAL 1,4 … typowa przy otyłości (Ekelund 2002)” także przy nadwadze (Ekelund: BMI > 30) | przy nadwadze: „przyjęto jak przy otyłości — brak pomiarów PAL dla samej nadwagi; przy aktywnym dziecku wybierz PAL wg wywiadu” (`energyBadgeWgKlasy`) |
@@ -21685,7 +21826,9 @@ Decyzje o progach (zasada domyślnego PAL, strategia przy nadwadze, model wzrast
 **Przypadki `wejście → oczekiwany wynik`** (`tests/unit/dieta-audyt2-rata2.test.mjs`, 19 przypadków; na kodzie sprzed zmiany 10 przypadków poprawek czerwonych, 9 przypadków mapy zielonych):
 - dz. 8;0, 130 cm, 59,6 kg, historia 61,7 → 59,6 kg w 42 dni → utrzymanie 2197 (dotąd 1868), diety ≤ 1900/1800/1650, `riskBezKorekty` true, tempo obserwowane 1,52 kg/mies., bez alarmu;
 - ta sama, historia 63,7 → 59,6 kg → alarm {2,97 kg/mies.; limit 2; 42 dni}, plan bez obniżki;
-- K 40 l., 165 cm, 80 kg, historia 84 → 80 kg → bez zmian: umiarkowana ≤ 1800 → ≤ 1550 (× 0,85);
+- K 40 l., 165 cm, 80 kg, historia 84 → 80 kg → bez zmian: umiarkowana ≤ 1800 → ≤ 1550 (× 0,85); od 2026-12-22 przy
+  tym BMI (29,4) ≤ 1800 bez × 0,85, a korektę sprawdza K 40 l., 165 cm, 71,4 → 67,8 kg (BMI 24,9;
+  P-RYZYKO-DOROSLY-BMI25);
 - K 70 l., 165 cm, 80 kg, ta sama historia → diety jak bez historii, ostrzeżenie zostaje;
 - dz. 17;6, 145 cm, 61 kg → minimum 1200 bez „spoczynkowej przemiany materii” (REE Molnára 1117);
 - M 18;0, 175/79 → podpis „BMI 24,9”; M 13;0, 168/76 → „85. centyl BMI”;
@@ -21698,7 +21841,8 @@ SW 1.1.125 → 1.1.126 (po P-NAME-FIX-WYSCIG i P-SPOJNOSC-ZAPISOW), precache app
 `dieta-rata-u`, `dieta-dziecko-otylosc`, `dieta-audyt2` (e2e).
 
 **Co pozostaje decyzją właściciela.** Akceptacja kliniczna raty 2; zasady części B (domyślny PAL wg klasy BMI, strategia przy
-nadwadze), model wzrastania w symulacji (B8), ścieżka seniorów (B9), zakres korekty × 0,85 u dorosłych 19–64 lat.
+nadwadze), model wzrastania w symulacji (B8), ścieżka seniorów (B9), zakres korekty × 0,85 u dorosłych 19–64 lat
+(rozstrzygnięte 2026-12-22: P-RYZYKO-DOROSLY-BMI25).
 
 ## Audyt zaleceń dietetycznych — rata 1: błędy kodu i niespójności (P-DIETA-AUDYT2 rata 1, SW 1.1.106, 2026-09-29)
 
@@ -25116,6 +25260,133 @@ spożycia liczy z tej podstawy także spożycie z trendu masy (podstawa + nadwy�
 PAL karty spożycia po wczytaniu pacjenta ustępuje PAL-owi planu (wybór PAL planu zachowuje P-PAL-ZAPIS).
 
 **Co pozostaje decyzją właściciela.** Akceptacja kliniczna; scalenie i wdrożenie.
+
+## „Szacowane spożycie energii” przy kilku pomiarach z jednego miesiąca wieku (P-SPOZYCIE-MIESIAC, 2026-12-22)
+
+**Status.** Decyzja właściciela z 2026-12-22 (P2 i pięć odpowiedzi o szczegółach): z miesiąca liczy się późniejszy
+pomiar, tak samo w następnej wizycie; bez znanych dni późniejszy jest dopisany później; w koncie Free i u dorosłych
+liczy się pomiar z ostatniej wizyty; pomiar z historii późniejszy od otwartej wizyty ocenia karta, a plan diety ocenia
+masę z formularza. Punkty 4 i 6 reguły wykonują te odpowiedzi. Sytuacje, w których wynik jest gorszy niż przed
+zmianą, są w „Ograniczeniach”.
+
+**Usterka.** Karta „Szacowane spożycie energii”, ostrzeżenie o ryzyku zaburzeń odżywiania i plan diety oceniały
+ostatni wiersz tabeli spożycia. Wiersze są ułożone tylko według wieku w miesiącach, a bieżąca wizyta stoi przed
+wcześniejszymi pomiarami z tego samego miesiąca. Przy dwóch wizytach w jednym miesiącu wieku oceniana była więc masa
+z poprzedniej wizyty. W następnym miesiącu okres zaczynał się od starszej masy i wynik był fałszywy, na przykład
+−436 kcal/d.
+
+**Zmiana kliniczna: TAK.** Zmienia się pomiar wzięty do obliczeń. Wzory, progi, współczynniki, zaokrąglenia i jednostki
+zostają takie same.
+
+**Reguła.** Z kilku pomiarów z jednego miesiąca wieku do obliczeń wchodzi jeden, najpóźniejszy.
+
+1. Gdy znane są dni obu pomiarów i są różne, późniejszy jest ten z późniejszym dniem.
+2. W miesiącu bieżącej wizyty jej pomiar jest ostatni, chyba że inny ma znany, późniejszy dzień.
+3. W pozostałych przypadkach decyduje kolejność dopisania do historii „Wzrastania”. We wcześniejszym miesiącu
+   muszą być w tej historii wszystkie pomiary z tego miesiąca.
+4. Wpis ręczny dodany do „Wzrastania” po wizycie bywa od niej nowszy albo starszy, na przykład gdy lekarz przepisuje
+   dawne pomiary. W tej parze późniejszy jest pomiar, który stoi niżej w tabeli „Szacowanego spożycia energii”.
+5. Punkt leczenia GH bez dnia nie wskazuje kolejności, bo import dopisuje go na końcu listy.
+6. Jeżeli „Wzrastanie” ma z wcześniejszego miesiąca tylko jeden pomiar i na pewno jest on z ostatniej wizyty, liczy się
+   on. W koncie Free tak jest od 16 grudnia 2026: lista trzyma z miesiąca ostatnią zapisaną wizytę (P-BRAMA-MIESIAC).
+   U dorosłego w PRO pewna jest tylko ostatnia ze wszystkich wizyt. Nowa wizyta dopisuje ją do „Wzrastania”, ale zapis
+   wizyty tej listy nie przechowuje.
+7. Ten sam pomiar zapisany raz z dniem i raz bez dnia to jeden pomiar.
+8. Gdy kolejność jest nieznana albo dni i kolejność dopisania przeczą sobie, wynik jest taki jak przed zmianą.
+
+**Gdzie działa.** Karta i narzędzie „Szacowane spożycie energii” (kcal/d, okresy, oceniany pomiar, samoczynne
+rozwinięcie karty), ocena ryzyka, plan diety (tempo ubytku masy, blokada celu własnego) i ostrzeżenie o spadku
+ponad 8 kg w około 12 miesięcy. Wszystkie korzystają z jednej funkcji `rowsForCalculation`
+w `vilda_estimated_intake.js`. Tabela na karcie, `intake.history` w zapisie wizyty i kolejność wierszy się nie
+zmieniają. Zostają tam wszystkie pomiary.
+
+**Źródło.** To reguła porządkowa aplikacji, a nie zalecenie z wytycznych. Obliczenia używają dotychczasowych źródeł:
+spoczynkowa przemiana materii według Henry’ego (Public Health Nutr 2005;8(7A):1133–52, doi:10.1079/phn2005801),
+u dziecka z nadmiarem masy w wieku 10–18 lat według Molnára 1995 (P-SPOZYCIE-REE), 7700 kcal na kilogram masy ciała,
+progi ryzyka z `vilda_anorexia_risk.js`.
+
+**Populacja.** Dzieci, młodzież i dorośli z co najmniej dwoma pomiarami masy w tym samym miesiącu wieku. U pozostałych
+osób żaden wynik się nie zmienia.
+
+**Jednostki.** Wiek w pełnych miesiącach, masa w kg, wzrost w cm, spożycie w kcal/d, tempo w %/tydz. i %/mies.
+
+**Różnica wobec P-TEMPO-DATY.** Tempo wzrastania przy nieznanej kolejności pomiarów nie ma wyniku, więc porządek
+wierszy nie jest tam dowodem. Szacowane spożycie ma wynik zawsze. Bez punktu 3 reguły brałby się on z przypadkowego
+wiersza tabeli.
+
+**Przykłady.** Osoby są fikcyjne. Zapis 13;6 znaczy 13 lat i 6 miesięcy. „Powody” to pozycje na liście ostrzeżenia.
+W przykładach 1–10 dziewczynka ma 158 cm i PAL 1,6, a wcześniej miała 36 kg (11;0, 147 cm) i 46 kg (13;0).
+W przykładach 11 i 12 kobieta ma 165 cm i PAL 1,6, a wcześniej miała 60 kg (40;0) i 64 kg (42;0). W przykładzie 13
+tabela „Szacowanego spożycia energii” ma wszystkie pomiary, a „Wzrastanie” tylko 57,5 kg z poprzedniej wizyty.
+
+| Nr | Wejście | Wynik dziś | Wynik po |
+|---|---|---|---|
+| 1 | 13;6: jedna wizyta, 38 kg | 1380 kcal/d, 3 powody | bez zmian |
+| 2 | 13;6: 46, potem 38 kg | 1683 kcal/d, bez ostrzeżenia | **1380 kcal/d, 3 powody** |
+| 3 | 13;6: 38, potem 46 kg | 1769 kcal/d, 3 fałszywe powody | **2081 kcal/d, bez ostrzeżenia** |
+| 4 | 13;6: 46 i 38 kg, 13;7: 37,5 kg | −436 kcal/d, 8 powodów | **1536 kcal/d, 2 powody** |
+| 5 | jak nr 4, tego samego dnia druga wizyta, 40 kg | 212 kcal/d, 8 powodów | **2185 kcal/d, 2 powody** |
+| 6 | 13;6: 38 i 46 kg, 13;7: 46 kg | 4044 kcal/d | **2081 kcal/d, bez ostrzeżenia** |
+| 7 | 13;6: 46 kg z dniem, dopisane 44 kg bez dnia, 13;7: 43,5 kg | 1920 kcal/d | bez zmian |
+| 8 | jak nr 2, a w historii punkt GH 13;7 z 37,5 kg | −436 kcal/d, 8 powodów | **1536 kcal/d, 2 powody** |
+| 9 | wizyta 38 kg z 3 grudnia, w historii 46 kg z 20 grudnia | 1683 kcal/d | **2081 kcal/d**, karta ocenia 46 kg |
+| 10 | 13;6: 44, 43, 42, 41 kg, 13;7: 40,5 i 40 kg | 705 kcal/d, 7 powodów | **1445 kcal/d, 3 powody** |
+| 11 | 42;6: 64, potem 52 kg | 1560 kcal/d, bez ostrzeżenia | **1250 kcal/d**, szybki spadek 3,1%/mies. |
+| 12 | 42;6: 52, potem 64 kg | 1823 kcal/d, cel własny zablokowany | **2144 kcal/d**, cel własny dostępny |
+| 13 | 165 cm: 62 (40;0), 61 (42;0), 60 i 57,5 (42;6), 57,3 kg (42;7) | 1080 kcal/d, 3 powody | **2007 kcal/d** |
+| 14 | 165 cm, tylko 42;0: 60, potem 60,5 kg | „Gwałtowny spadek masy: 5,8%/tydz.” | **bez ostrzeżenia** |
+| 15 | 130 cm: 62,5 (7;11), 62, potem 59 kg (8;0) | tempo 0,5 kg/mies., bez alarmu | **3,5 kg/mies., alarm** |
+| 16 | 165 cm: 80 (42;0), 79, potem 71,5 kg (43;0) | spadek 1 kg w roku | **8,5 kg w roku, ostrzeżenie** |
+| 17 | niemowlę: 7,8 (6 mies.), 8,4, potem 8,1 kg (8 mies.) | ocena masy 8,4 kg | **ocena masy 8,1 kg** |
+| 18 | 46 i 44 (13;0) bez „Wzrastania”, 45 kg (13;6) | 2105 kcal/d | bez zmian, kolejność nieznana |
+| 19 | jak nr 13, pomiary wpisane w nowej wizycie ręcznie, po kolei | 2007 kcal/d | bez zmian |
+| 20 | 165 cm: 60 (17;6), 60, potem 52 (17;11), 51,5 kg (18;0) | −292 kcal/d, 3 powody | **1999 kcal/d** |
+
+W przykładzie 9 plan diety nadal ocenia masę z formularza (38 kg).
+
+**Rachunek ręczny do przykładu 4.** Zapotrzebowanie dziewczynki w wieku 10–18 lat to
+(9,40 × masa + 249 × wzrost w metrach + 462) × PAL × 1,01. Mnożnik 1,01 to dodatek na wzrastanie.
+
+- 38 kg: (357,2 + 393,4 + 462) × 1,6 × 1,01 = 1959,6 kcal/d. 37,5 kg: 1952,0 kcal/d. Średnia 1955,8 kcal/d.
+- Przy ostrzeżeniu zapotrzebowanie mnoży się przez 0,85: 1662,4 kcal/d.
+- Zmiana masy: −0,5 kg × 7700 / 30,4375 dnia = −126,5 kcal/d.
+- Spożycie: 1662,4 − 126,5 = 1536 kcal/d. Przed zmianą okres liczył się od 46 kg: 1714,1 − 2150,3 = −436 kcal/d.
+
+**Ograniczenia.**
+
+- Nieznana kolejność daje wynik jak przed zmianą. Dotyczy to między innymi punktów GH bez dnia, pomiarów, których
+  nie ma we „Wzrastaniu”, i wizyt zapisanych w koncie Free przed 16 grudnia 2026.
+- Starszy pomiar dopisany ręcznie bez dnia po nowszej wizycie, na końcu tabeli, jest uznawany za późniejszy. Przed
+  zmianą było tak samo.
+- Nowszy pomiar dopisany ręcznie bez dnia podczas poprawiania zapisanej wizyty jest w następnym miesiącu pomijany.
+  Zapis wygląda tak samo jak po dopisaniu starszego pomiaru w trakcie wizyty. Po wizycie 46 kg (13;6) i dopisanych
+  44 kg wizyta 43,5 kg (13;7) daje 1120 zamiast 1920 kcal/d i fałszywe ostrzeżenie. Przed zmianą wynik był dobry.
+- W koncie Free dotyczy to każdego nowszego pomiaru dopisanego ręcznie do tabeli po wizycie, a u dorosłego w PRO także
+  podglądu w narzędziu „Szacowane spożycie energii” do chwili wybrania „Zastosuj dane”.
+- Za ostatnią może uchodzić starsza wizyta: w koncie Free po okresie PRO, bo jego „Wzrastanie” nie zna wizyt z PRO,
+  i u dorosłego, gdy na poprzedniej wizycie nie wpisano masy ani wzrostu.
+- Dorosły w koncie Free nie ma historii „Wzrastania”, więc reguła działa tylko w miesiącu bieżącej wizyty.
+- U dorosłego w PRO kolejność we wcześniejszym miesiącu jest nieznana po ponownym otwarciu wizyty i w drugiej wizycie
+  w następnym miesiącu. Wynik jest wtedy jak przed zmianą. W przykładzie 13 jest to 1080 zamiast 2007 kcal/d,
+  a w drugiej wizycie w 42;7 (57,1 kg) 1028 zamiast 1955 kcal/d, w obu z fałszywym ostrzeżeniem.
+- Pomiary łączy zgodny wiek, masa i wzrost. Pomiar poprawiony tylko we „Wzrastaniu” albo punkt GH różny o 0,1 kg
+  od wizyty dają wynik jak przed zmianą.
+- Masa powtórzona w jednym miesiącu (46, 38, 46 kg), gdy ma odpis bez dnia, jest traktowana jak jeden pomiar.
+- Karta nie pisze, że pominęła starszy pomiar. Jest on nadal widoczny w tabeli.
+- W obrębie jednego miesiąca wieku aplikacja nie liczy tempa zmiany masy, nawet gdy pomiary dzieli kilka tygodni.
+- Wizyta zapisana przed zmianą pokazuje po otwarciu nową liczbę kcal/d. Nie jest to „Niezapisana zmiana”.
+- Gdy `vilda_estimated_intake.js` się nie wczyta, zapasowe obliczenia w `app.js` liczą jak przed zmianą.
+
+**Wpływ kliniczny.** Przy kilku pomiarach z jednego miesiąca wieku mogą się zmienić kcal/d, lista powodów ostrzeżenia,
+korekta zapotrzebowania × 0,85, tempo ubytku masy w planie i dostępność celu własnego. Dotyczy to bieżącej wizyty
+i wizyt w następnych miesiącach. Pominięte dotąd ostrzeżenie może się pojawić, a fałszywe zniknąć.
+
+**Testy.** `tests/unit/spozycie-dwa-pomiary-w-miesiacu.test.mjs` uruchamia prawdziwe moduły i obliczenie karty
+z `app.js`: przykłady 1–20, wpisy ręczne, konto Free, treść zapisu i losowe historie porównane z niezależnym
+wzorcem.
+`tests/unit/save-status-navigation.test.mjs` sprawdza, że inna liczba kcal/d nie jest „Niezapisaną zmianą”.
+`tests/e2e/gabinet-dwie-wizyty-w-miesiacu.spec.mjs` powtarza przykłady 2, 3, 4 i 7 w Gabinecie, z zapisem
+i ponownym otwarciem wizyty.
 
 ## Ostrzeżenie o rozbieżnych danych urodzeniowych w karcie SGA, Karcie Pacjenta i epikryzie (P-URODZENIOWE-ROZBIEZNOSC, SW 1.1.127, `vilda_urodzeniowe_rozbieznosc.js` 1, 2026-09-30)
 
@@ -40392,6 +40663,8 @@ po zmianie pacjenta albo po „Wyczyść”: 2 (ten sam plik). Bez resetu w żyj
   (zachowanie modułu, bez wartości pacjenta).
 - Pola kart w żyjącym panelu DocPro, którego powłoka nie przeładowuje, bo pacjent się nie zmienił (ponowne wczytanie tego
   samego pacjenta na Start), zostają na ekranie do odświeżenia strony.
+- *(2026-12-23)* „Wstecz” w przeglądarce na samodzielnej `docpro.html` odtwarza pola poza kontrolą aplikacji. Naprawione dla
+  formularza leczenia otyłości (P-OTYLOSC-FORMULARZ-PACJENT); pozostałe karty — do decyzji właściciela.
 
 **Walidacja.** `npm test` zielone (wyniki w PR); oba pliki e2e z tabeli w Chromium (komputer) na poprawce zielone, na bazie jak w tabeli;
 istniejące spec-e DocPro i zmiany pacjenta — wyniki w PR. Pomiary w przeglądarce, dane fikcyjne: drogi zmiany pacjenta
@@ -47970,6 +48243,57 @@ z nim do dziennika. Wpisy, które są już w dzienniku, działają jak dotąd: l
 
 **Przypadek** (dane fikcyjne; `tests/unit/monitor-otylosci-dziennik.test.mjs`): dawne punkty 14.04.2026 80 kg i 04.08.2026 77 kg bez
 leku, „Ustaw” Wegovy, potem Kontynuacja 13.10.2026 75,2 kg. Dotąd oba dawne punkty znów bez leku; teraz oba z Wegovy, także w dzienniku.
+
+## Leczenie otyłości — formularz punktu w DocPro nie przechodzi na następnego pacjenta (P-OTYLOSC-FORMULARZ-PACJENT, SW 1.1.871, `obesity_therapy_monitor.js` 39, `docpro_state_persist.js` 13, 2026-12-23)
+
+**Zmiana kliniczna: NIE** (progi, ocena wg ChPL, reguły cykli i format zapisu bez zmian; integralność danych). Uzupełnia
+P-DOCPRO-PACJENT o dwie drogi, których tamta zmiana nie obejmowała.
+
+**Dotąd.**
+- *„Wstecz” na samodzielnej stronie.* W `docpro.html` wpisano wizytę pacjenta A i jej nie dodano, na `index.html` wczytano B,
+  „Wstecz” w przeglądarce. DocPro pokazywała B i jego punkty, a w formularzu stało wszystkie siedem wartości A (wiek, miesiące,
+  masa, wzrost, data, dawka, lek). Wpisywała je sama przeglądarka: po powrocie odtwarza pola strony, bez zdarzeń i bez pytania,
+  czyj to wpis. Aplikacja nic o tym nie wiedziała — jej kopia robocza była już pusta.
+- *Niedokończona edycja punktu.* Reset przy wczytaniu pacjenta czyścił pola, ale nie kończył edycji, gdy punkt o tym samym numerze
+  był też na nowej liście: ten sam pacjent po „Wczytaj ponownie” albo osobna karta z kopią punktów. Nowa wizyta wpisana w puste pola
+  nadpisywała wtedy punkt edytowany wcześniej — tamten pomiar znikał z listy.
+- *Lek po F5 (ten sam pacjent).* Kopia robocza bywa odtwarzana, zanim `obesity_therapy.js` wypełni listę leków. Lek wybrany, a jeszcze
+  niedodany, wtedy przepadał, choć pozostałe sześć pól wracało.
+
+**Teraz.**
+- Siedem pól formularza ma `autocomplete="off"`, więc przeglądarka ich nie odtwarza. Niedodany wpis **tego samego** pacjenta wraca
+  z kopii roboczej aplikacji, która przy zmianie pacjenta jest czyszczona.
+- Reset pól kart (`vildaDocproKartyApi.resetFields`: wczytanie pacjenta, „Wyczyść”, zmiana pacjenta w innej ramce) kończy też edycję
+  punktu (`obesityTherapyMonitorZakonczEdycje`). Niczego przy tym nie zapisuje i nie rysuje listy z dziennika, bo lista może jeszcze
+  należeć do poprzedniego pacjenta. Bez trwającej edycji nic nie robi — komunikat o nieudanym zapisie zostaje.
+- Odświeżenie danych tego samego pacjenta (zapis wizyty, synchronizacja, dziennik) nie woła resetu: wpis i edycja zostają.
+- Cztery leki stoją też w znacznikach strony; test pilnuje, że są te same co w katalogu.
+
+**Przypadki** (dane fikcyjne; samodzielna strona, komputer i telefon: `otylosc-formularz-pacjent.spec.mjs`, `…-mobile.spec.mjs`; niedodany
+wpis A: 13 lat 7 mies., 74,3 kg, 163,4 cm, 16.06.2026, 2,4 mg / tydz., Wegovy).
+
+| Przypadek | Oczekiwany wynik | Na bazie `009b0b4` |
+|---|---|---|
+| FP-1, FP-2: A z niedodanym wpisem, potem B („Odtwórz zapis”, „Nowy pomiar”) | formularz pusty od razu i po opóźnionych odświeżeniach; „Kontynuacja leczenia” niczego nie dodaje; „Uzupełnij z formularza” wpisuje dane B | przechodzi (P-DOCPRO-PACJENT) |
+| FP-3: punkt dodany u A, potem B | pusty także wiek i lek | przechodzi |
+| FP-4: „Edytuj w DocPro →” z Karty B | w formularzu tylko punkt B | przechodzi |
+| FP-5a, FP-5b: „Wyczyść”, powrót do DocPro („Wstecz” / zwykłe wejście), potem B | pusty bez pacjenta i u B | przechodzi |
+| FP-6: B wczytany na Start, „Wstecz” do DocPro | formularz pusty | **pada**: siedem wartości A |
+| FP-7: ten sam pacjent — odświeżenie danych, „Wstecz”, trzy razy F5 | cały niedodany wpis zostaje, z podpowiedziami dawki | **pada**: po F5 bez leku |
+| FP-8: edycja Kontynuacji 14.05.2026 76 kg, „Wczytaj ponownie”, nowa wizyta | trzy punkty: 80, 76 i 74,3 kg | **pada**: 76 kg zastąpione przez 74,3 |
+| FP-9: to samo, wczytany inny pacjent z punktami o tych samych numerach | jak wyżej, u tamtego pacjenta | **pada** jak wyżej |
+
+Wynik na bazie jest taki sam na komputerze i na telefonie. Kontrola testów przechodzących na bazie: po wyłączeniu istniejącego
+czyszczenia pól (`Tr`) padają FP-1, FP-2 i FP-3. FP-4 i FP-5 przechodzą także wtedy: skok wpisuje w pola punkt B, a „Wyczyść” na
+samodzielnej stronie przechodzi do Gabinetu. Jednostkowo na całym monitorze: `tests/unit/monitor-otylosci-dziennik.test.mjs`; na
+całym kontrolerze DocPro: `tests/unit/docpro-karty-zmiana-pacjenta.test.mjs`.
+
+**Granice.**
+- „Wstecz” dotyczy tak samo pozostałych kart DocPro z polami wpisywanymi ręcznie (zmierzone: ciśnienie w karcie nadciśnienia, masa
+  w monitorze bisfosfonianów). Ta zmiana ich nie obejmuje — do decyzji właściciela.
+- W powłoce `app.html` pacjenta wybiera się na Start i DocPro ładuje się od nowa; tej drogi usterka nie dotyczyła.
+- Po dodaniu punktu i F5 u tego samego pacjenta kopia robocza przywraca do formularza wartości właśnie dodane (jak dotąd).
+- Zmierzone w Chromium (komputer i telefon). Safari / iOS niezmierzone.
 
 ## Dziennik zdarzeń: odsyłanie poprawionych wizyt po zastosowaniu zmiany z innego urządzenia — uśpione (P-ZBIEZNOSC-ZDARZEN, E3-PR0c, SW 1.1.552, `vilda_vault.js` 281, 2026-11-17)
 
@@ -59409,6 +59733,7 @@ Przy odtwarzaniu kalkulator spożycia nadal łączy identyczne trójki wieku,
 wzrostu i masy w zapisanej projekcji. Po przeliczeniu bufor obejmuje oba
 ręczne wpisy w wieku 120 miesięcy oraz bieżący pomiar w wieku 156 miesięcy
 (158 cm i 46 kg). Dwa wpisy w tym samym wieku nie tworzą dodatkowego okresu.
+Gdy mają różną masę, do obliczeń wchodzi najpóźniejszy (P-SPOZYCIE-MIESIAC).
 W tym przypadku przed poprawką i po niej kalkulator pokazuje jeden okres
 1096 dni, przyrost masy 12 kg i szacowane spożycie 2221 kcal/d przy PAL 1,6.
 
