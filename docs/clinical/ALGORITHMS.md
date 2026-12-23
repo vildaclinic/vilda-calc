@@ -47535,7 +47535,7 @@ wróciłyby na listę z dawną treścią. U tych pacjentów ocena znów liczyła
 byłby widoczny. Jednakowe poprawki i podwójne usunięcia znów byłyby „dwiema wersjami”. Tak samo widzi je urządzenie jeszcze
 niezaktualizowane, dlatego oba urządzenia trzeba zaktualizować razem.
 
-## Leczenie otyłości — redukcja równa progowi jest osiągnięta (P-OTYLOSC-PROG-DOKLADNY, SW 1.1.859, `obesity_response_criteria.js` 7, `vilda_postepy_doroslego.js` 10, 2026-12-22)
+## Leczenie otyłości — redukcja równa progowi jest osiągnięta (P-OTYLOSC-PROG-DOKLADNY, SW 1.1.860, `obesity_response_criteria.js` 7, `vilda_postepy_doroslego.js` 11, 2026-12-22)
 
 **Zmiana kliniczna: TAK** (ocena odpowiedzi wg ChPL przy redukcji równej progowi). Przypadki PD-1…PD-4 właściciel przyjął klinicznie 2026-12-23.
 Progi, okna, leki i populacje się nie zmieniają. To poprawka obliczenia: kod od początku miał regułę „co najmniej”.
@@ -47563,7 +47563,8 @@ masy i BMI oraz alarm „Odzyskano ponad 25 %”, który pojawiał się także p
 | PD-4 | „Postępy”: 112 → 106,4 kg | pasmo 5% nieosiągnięte, „brakuje jeszcze 0,0 kg” | pasmo 5% osiągnięte, następny próg 10% |
 
 Testy: `tests/unit/kryteria-odpowiedzi-chpl.test.mjs` (wszystkie leki z progiem, każda para mas 40–180 kg i masa o 0,1 kg większa),
-`tests/unit/karta-leczenie.test.mjs` (prawdziwa Karta), `tests/unit/postepy-doroslego-silnik.test.mjs`.
+`tests/unit/karta-leczenie.test.mjs` (prawdziwa Karta), `tests/unit/postepy-doroslego-silnik.test.mjs`,
+`tests/unit/postepy-listy-dziennik.test.mjs` (dwa pomiary z jednego dnia, wynik dnia na progu).
 
 **Granice.** Redukcja naprawdę mniejsza od progu dalej go nie sięga, także gdy po zaokrągleniu wygląda tak samo: 100,8 → 95,8 kg to
 −4,96%, na ekranie „−5,0%”, a ocena „niewystarczająca”. Zapis i dane pacjentów bez zmian.
