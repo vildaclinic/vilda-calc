@@ -5043,6 +5043,7 @@ const OPTIONAL_ASSETS = [
   '/obesity_therapy.js?v=14',
   '/obesity_therapy.js?v=15',
   '/obesity_therapy.js?v=16',
+  '/obesity_therapy.js?v=17',
   '/obesity_therapy_monitor.js',
   '/obesity_therapy_monitor.js?v=1',
   '/obesity_therapy_monitor.js?v=2',
