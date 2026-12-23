@@ -1446,7 +1446,7 @@ describe('immediate native Save uses only the exact accepted main-session restor
       const tableRow = (selectors, item, list) => {
         const values = item ? [Math.floor(item.ageMonths / 12), item.ageMonths % 12, item.height, item.weight] : ['', '', '', ''];
         const fields = Object.fromEntries(selectors.map((selector, i) => [selector, { value: String(values[i] ?? '') }]));
-        const dataset = item?.uid ? { measurementUid: item.uid, measurementDate: item.dateISO, ...item.ghId && { ghId: item.ghId } } : {};
+        const dataset = { ...item?.uid && { measurementUid: item.uid }, ...item?.dateISO && { measurementDate: item.dateISO }, ...item?.ghId && { ghId: item.ghId } };
         return { fields, dataset, querySelector: selector => fields[selector] || null, setAttribute(name, value) {
           dataset[name.slice(5).replace(/-(.)/g, (_, letter) => letter.toUpperCase())] = value;
         }, remove() { list.splice(list.indexOf(this), 1); } };
@@ -1568,16 +1568,19 @@ describe('immediate native Save uses only the exact accepted main-session restor
         }
       });
 
-      it('obok kopii z identyfikatorem stoi równy wiersz bez niego: zmienia się tylko kopia, a następny zapis przechodzi', async () => {
-        const four = { months: 144, ...bare(measurement) }, pair = list => list.map(row => [row.uid ?? null, Number(row.weight)]).sort((x, y) => x[1] - y[1]);
-        const { h, intakeRows } = await pairedStart({ copies: [other, { months: 144, ...measurement }, four] });
-        const expected = [[null, 33], [null, 41], [uid, 41.6]];
+      it.each([
+        ['kopia z identyfikatorem, obok wiersz bez identyfikatora i dnia', row => row, bare],
+        ['kopia z identyfikatorem, obok wiersz z tym samym dniem', row => row, ({ uid: _uid, ...row }) => row],
+      ])('dwa równe wiersze w „Spożyciu” (%s): zmienia się tylko kopia, a następny zapis przechodzi', async (_name, copy, next) => {
+        const four = { months: 144, ...measurement }, key = row => [row.uid ?? null, row.dateISO ?? null, Number(row.weight)];
+        const { h, intakeRows } = await pairedStart({ copies: [other, copy(four), next(four)] });
+        const expected = [key(other), key({ ...copy(four), weight: 41.6 }), key(next(four))];
         expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true, acceptedHistory: true });
         expect(intakeRows.map(row => String(row.fields['.intake-wt'].value))).toEqual(['33', '41.6', '41']);
-        for (const list of [h.win.intakeHistory, h.main().intake.history]) expect(pair(list)).toEqual(expected);
+        for (const list of [h.win.intakeHistory, h.main().intake.history]) expect(list.map(key)).toEqual(expected);
         h.fields.get('weight').value = '49';
         expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
-        expect(pair(h.vault.savePatient.mock.calls[1][0].intake.history)).toEqual(expected);
+        expect(h.vault.savePatient.mock.calls[1][0].intake.history.map(key)).toEqual(expected);
       });
 
       it.each([['bez identyfikatora', bare], ['z tym samym identyfikatorem', row => row]])('zablokowany wiersz dzisiejszego pomiaru o tych samych liczbach zostaje (%s)', async (_name, copy) => {
@@ -1708,6 +1711,9 @@ describe('immediate native Save uses only the exact accepted main-session restor
         ['sejf zostawił kopię bez zmian, bo ma inną masę', { copy: row => ({ ...bare(row), weight: 40.5 }) }, '40.5'],
         ['lekarz zmienił kopię bez identyfikatora w trakcie zapisu', { copy: bare, edit: (_h, rows) => { rows[1].fields['.intake-wt'].value = '42'; } }, '42'],
         ['lekarz zmienił ją w trakcie zapisu', { edit: (_h, rows) => { rows[1].fields['.intake-wt'].value = '42'; } }, '42'],
+        ['sejf nie wie, który z dwóch wierszy jest kopią: drugi ma inny dzień', { copies: [other, { months: 144, ...bare(measurement) },
+          { months: 144, ...bare(measurement), dateISO: '2025-06-20' }] }, '41'],
+        ['lekarz usunął jej dzień w trakcie zapisu', { edit: (_h, rows) => { delete rows[1].dataset.measurementDate; } }, '41'],
         ['wiersz stał się lustrem punktu GH', { edit: (_h, rows) => { rows[1].dataset.ghId = 'fictional-gh'; } }, '41'],
         ['lekarz wpisał w trakcie zapisu drugi taki sam pomiar', { copy: bare, edit: (_h, rows) => {
           for (const [key, field] of Object.entries(rows[1].fields)) rows[0].fields[key].value = field.value; } }, '41'],
