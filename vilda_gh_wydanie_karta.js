@@ -53,6 +53,11 @@
     bezMasyPo: ').',
     bezMasyOdczyt: 'W pomiarze tej wizyty nie ma masy.',
     masa: function (kg, skad) { return 'Masa ' + kg + ' kg · ' + skad; },
+    // 5C 7 (decyzja właściciela 2026-12-23): dawka, którą pacjent dostaje; pola bloku dalej zaczynają od dawki z programu.
+    ostatniPunkt: function (wiek, dawka, naKg) {
+      function razem(t) { return String(t).replace(/ /g, '\u00a0'); } // liczba z jednostką w jednym wierszu
+      return 'Ostatni punkt leczenia (' + razem(wiek) + '): ' + razem(dawka) + ' · ' + razem(naKg);
+    },
     pomiarTejWizyty: function (data) { return 'pomiar z tej wizyty' + (data ? ' (' + data + ')' : ''); },
     pomiarWizyty: function (data) { return data ? 'pomiar z wizyty ' + data : 'pomiar z ostatniej wizyty'; },
     wczytywanie: 'Wczytywanie danych wizyty…',
@@ -427,10 +432,21 @@
     return we.nowe ? TEKSTY.noweLeczenie(kg, skad) : TEKSTY.masa(kg, skad);
   }
 
+  // Ten sam punkt co „Aktualna dawka” Karty (najstarszy wiek, przy remisie późniejszy wpis); teksty jak w jego wierszu
+  // w „Punktach leczenia”; '' bez punktów albo bez dawki.
+  function ostatniPunktTekst(lista) {
+    try {
+      var M = modelPunktow(), zWiekiem = obiekty(lista).filter(function (p) { return M.wierszListy(p).wiekM > 0; });
+      var x = zWiekiem.length ? M.wierszListy(w.VildaGhPunktZWiersza.ostatniPunkt(zWiekiem)) : null;
+      return x && x.naKg ? TEKSTY.ostatniPunkt(x.wiek, x.dawka, x.naKg) : '';
+    } catch (e) { return ''; }
+  }
+
   function zbudujPelny(c, we) {
-    var B = c.B, root = c.root, zwiniety = !!we.koniec && !B.rozwiniety;
-    root.appendChild(naglowek(c, we, zwiniety || we.kalkulator ? null : masaTekst(we)));
+    var B = c.B, root = c.root, zwiniety = !!we.koniec && !B.rozwiniety, head = naglowek(c, we, zwiniety || we.kalkulator ? null : masaTekst(we));
+    root.appendChild(head);
     if (zwiniety) return;
+    if (!we.kalkulator) c.e.ostatni = head.appendChild(el('p', 'vpt-gw-last-point'));
     var tresc = el('div', 'vpt-gw-body');
     tresc.id = idPola(c, 'tresc');
     var grid = el('div', 'vpt-gw-grid');
@@ -619,6 +635,10 @@
     var B = c.B, we = c.we, wy = B.wynik, s = B.s, j = jednostki(B), odczyt = we.tryb !== 'wizyta';
     if (!c.e.preparat) return;
     if (c.e.meta) c.e.meta.textContent = masaTekst(we);
+    if (c.e.ostatni) {
+      c.e.ostatni.textContent = ostatniPunktTekst(we.lista);
+      c.e.ostatni.hidden = !c.e.ostatni.textContent;
+    }
     if (c.e.preparat.value !== s.lek) c.e.preparat.value = s.lek;
     c.e.podawanaPole.hidden = !s.widoczne.podawana;
     c.e.kgPole.hidden = !s.widoczne.kg;
