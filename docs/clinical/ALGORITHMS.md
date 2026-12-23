@@ -58780,12 +58780,12 @@ i treść nowego raportu.
   dzień pomiaru. Gdy znane są obie daty, wiek wynika z daty urodzenia i dnia
   pomiaru. Dzień można poprawić albo usunąć w kalendarzu „Wzrastania”.
 - Wpisanie wieku lub korekta płci podczas tej samej potwierdzonej wizyty PRO
-  unieważnia stary wynik spożycia i jego dane obliczeniowe. Powiązane pomiary
-  historyczne pozostają w obu formularzach. Zachowanie tych wierszy wymaga
-  zgodności sesji, pacjenta i wizyty. Po usunięciu bieżącego wieku, wzrostu
-  lub masy kalkulator może używać kompletnych pomiarów historycznych. Bieżący
-  wiersz wraca do obliczeń po uzupełnieniu tych pól. Jawne wyczyszczenie
-  nadal usuwa dane.
+  unieważnia stary wynik spożycia i jego dane obliczeniowe. Pomiary historyczne
+  pozostają w obu formularzach, powiązane i bez powiązania. Zachowanie tych
+  wierszy wymaga zgodności sesji, pacjenta i wizyty. Po usunięciu bieżącego
+  wieku, wzrostu lub masy kalkulator może używać kompletnych pomiarów
+  historycznych. Bieżący wiersz wraca do obliczeń po uzupełnieniu tych pól.
+  Jawne wyczyszczenie nadal usuwa dane.
 - Uzupełnienie (22.12.2026). Nowa wizyta osoby, która przy ostatnim zapisie
   miała co najmniej 19 lat, zaczyna się od wyczyszczenia wzrostu i obwodów
   z tamtej wizyty. To czynność aplikacji, nie korekta lekarza. Powiązane
@@ -58802,12 +58802,58 @@ i treść nowego raportu.
   na miejscu według wieku. Sama różnica pozycji nie oznacza niezapisanych zmian.
   Zmiana wartości, wieku, dnia, identyfikatora, notatki lub liczby pomiarów nadal
   je oznacza, tak samo zamiana miejscami dwóch pomiarów z tego samego miesiąca.
+- Uzupełnienie (22.12.2026). Reguła o zmianie wieku i płci obejmuje też pomiary
+  bez powiązania (zapisane, zanim pomiary dostały identyfikatory), pusty wiersz
+  dodany przed wpisaniem wieku oraz czas ponownego potwierdzania planu PRO.
+  Wcześniej tabela spożycia była wtedy opróżniana. U pacjenta bez daty urodzenia
+  działo się to w każdej wizycie z takimi pomiarami, bo wiek wpisuje w niej
+  lekarz. Jeżeli karta „Szacowane spożycie energii” pozostała zwinięta, wizyta
+  zapisywała się bez wcześniejszych pomiarów spożycia i bez wyniku, a korekta
+  wieku usuwała je z zapisanej wizyty. Po rozwinięciu karty tabela powstawała
+  od nowa ze „Wzrastania”. Przy powiązanych pomiarach opróżnienie tabeli
+  wstrzymywało zapis. Zachowane pomiary wchodzą do obliczeń na dotychczasowych
+  zasadach. U tych pacjentów pojawia się więc szacowane spożycie, a przy spadku
+  masy także ostrzeżenie. Wzory i progi się nie zmieniają. Free, formularz bez
+  otwartej wizyty i inna wizyta działają jak dotąd.
+  Test: `tests/unit/growth-history-restore-intent.test.mjs`.
+- U dorosłych ta sama reguła zostawia pomiary z dzieciństwa po korekcie wieku lub
+  płci w zapisanej wizycie przy BMI poniżej 25 oraz w nowej wizycie osoby bez daty
+  urodzenia, która przy ostatnim zapisie miała najwyżej 18 ukończonych lat.
+- Pomiar poprawiony albo usunięty w Karcie pacjenta zmienia się też w spożyciu, gdy
+  kopia jest pewna („K13 w Karcie pacjenta” niżej). Wizyt, w których obie kopie
+  rozeszły się wcześniej, aplikacja nie zmienia.
+- DocPro bierze historię spożycia z formularza Startu w tle. Wiek wpisany w DocPro
+  opróżniał tam tabelę, więc DocPro odmawiało zapisu nowej wizyty, jeżeli karta
+  spożycia nie rozwinęła się sama. Teraz pomiary zostają i wizyta się zapisuje.
+  Osobnym, starszym przypadkiem jest pacjent bez żadnego wcześniejszego pomiaru.
+- Znane ograniczenie. Karta spożycia rozwija się sama przy nadwadze, otyłości albo
+  ostrzeżeniu, także na chwilę, gdy przy wpisanym wzroście masa jest wpisywana cyfra
+  po cyfrze. Wcześniej tabela powstawała wtedy od nowa ze „Wzrastania”. Teraz
+  źródłem jest zapisana historia spożycia. Jeżeli brakuje w niej pomiaru, który jest
+  tylko we „Wzrastaniu”, wynik i ostrzeżenie go nie uwzględniają. Tak samo jest
+  u pacjentów z datą urodzenia. Przykład: poprzednia wizyta 13 lat i 3 miesiące,
+  158 cm, 47 kg jest tylko we „Wzrastaniu”, a nowa to 13 lat i 6 miesięcy, 159 cm,
+  41 kg. Wynik to 2189 kcal na dobę bez ostrzeżenia, a wcześniej 1427 kcal na dobę
+  z ostrzeżeniem o szybkiej utracie masy. Obecna wersja zapisuje własny pomiar
+  wizyty w obu miejscach, więc dotyczy to głównie starszych zapisów. „Szybka ścieżka”
+  zapisuje wizytę bez historii spożycia, a następna wizyta tworzy ją ze „Wzrastania”,
+  więc ostrzeżenie zostaje.
 
 Przykład fikcyjny z `tests/e2e/gabinet-wizyta-doroslego-zapis.spec.mjs`. Ostatnia
 wizyta w wieku 19 lat, 165 cm i 64 kg, oraz cztery pomiary z dzieciństwa (84, 108,
 120 i 144 miesiące). Po otwarciu nowej wizyty oba formularze mają te same pięć
 pomiarów. Po wpisaniu 166 cm i 66 kg oraz odświeżeniu strony wartości zostają,
 a zapisana wizyta ma całą historię. Poprzednia wizyta pozostaje bez zmian.
+
+Przykład fikcyjny z `tests/e2e/gabinet-wizyta-bez-daty-urodzenia.spec.mjs`. Pacjent
+bez daty urodzenia ma dwa pomiary bez powiązania: 120 miesięcy, 141 cm i 33 kg
+oraz 144 miesiące, 153 cm i 40 kg. W nowej wizycie lekarz wpisuje 13 lat
+i 6 miesięcy, 159 cm i 47 kg. Oba pomiary zostają w „Szacowanym spożyciu energii”,
+a wizyta zapisuje je razem z bieżącym i wynik 2349 kcal na dobę. Tyle samo wychodzi
+u pacjenta z datą urodzenia. Wcześniej, przy zwiniętej karcie spożycia, wizyta
+zapisywała się bez tych pomiarów i bez wyniku. Historia spożycia w tym przykładzie
+nie zawiera pomiaru ostatniej wizyty (13 lat, 158 cm, 46 kg). Z nim wynik to
+2379 kcal na dobę.
 
 Przykład fikcyjny z `tests/e2e/pro-wspolny-pomiar.spec.mjs`. Jedna historia,
 wiek 108 miesięcy, 135 cm i 29,1 kg. Po zmianie na 20 kg i ponownym otwarciu

@@ -138,33 +138,37 @@ describe('estimated intake: replay is not a patient edit', () => {
     },
   );
 
+  // The rows belong to the open visit, linked with the growth table or not. Clearing them would store the visit without
+  // them, and a linked row lost from one table only would block the save.
+  const KEPT = ['current', 'plan being confirmed', 'unlinked', 'linked blank'];
   it.each([
     ['new', 'age', 'current'], ['new', 'ageMonths', 'current'], ['edit', 'sex', 'current'],
+    ['new', 'age', 'plan being confirmed'], ['edit', 'ageMonths', 'plan being confirmed'],
+    ['new', 'age', 'unlinked'], ['edit', 'ageMonths', 'unlinked'], ['new', 'age', 'linked blank'],
     ['new', 'age', 'other visit'], ['new', 'age', 'other patient'], ['edit', 'age', 'other snapshot'],
     ['new', 'age', 'other session'], ['new', 'age', 'other load'], ['edit', 'age', 'loading'],
-    ['new', 'age', 'detached'], ['new', 'age', 'empty'], ['new', 'age', 'Free'],
-  ])('invalidates the estimate and keeps linked rows only in the same PRO visit (%s, %s, %s)', (mode, field, kind) => {
-    const h = harness(), before = h.state();
+    ['new', 'age', 'detached'], ['new', 'age', 'unlinked blank'], ['new', 'age', 'Free'],
+  ])('invalidates the estimate and keeps the rows only in the same PRO visit (%s, %s, %s)', (mode, field, kind) => {
+    const h = harness(), before = h.state(), kept = KEPT.includes(kind);
     h.win.VildaHomeEncounter = { state: () => ({ mode, visitId: 'visit-A',
       snapshotId: 'record-A', sourceSnapshotId: kind === 'other snapshot' ? 'record-B' : 'record-A' }) };
     h.win.VildaVisitContext = { capture: () => ({
       patientId: kind === 'other patient' ? 'different' : h.scope.patientId,
       visitId: kind === 'other visit' ? 'visit-B' : 'visit-A',
     }) };
-    h.win.VildaGrowthMode = { pro: () => kind !== 'Free' };
+    h.win.VildaGrowthMode = { pro: () => !['Free', 'plan being confirmed'].includes(kind), free: () => kind === 'Free' };
     const intake = {};
     h.win.vildaCurrentGrowthHistoryRestore = () => ({
       loading: kind === 'loading',
-      createdPairs: [{ id: 'one', intake }],
+      createdPairs: kind.startsWith('unlinked') ? [] : [{ id: 'one', intake }],
     });
-    h.win.vildaFindCreatedGrowthHistoryPair = (id, side) =>
-      id === 'one' && side === 'intake' && kind !== 'detached' ? intake : null;
-    h.win._intakeRowHasAnyData = () => kind !== 'empty';
+    h.win._getIntakeHistoryRows = () => kind === 'detached' ? [] : [intake];
+    h.win._intakeRowHasAnyData = () => !kind.endsWith('blank');
     if (kind === 'other session') h.scope.sessionGeneration++;
     if (kind === 'other load') h.scope.sequence++;
     h.event(field, 'input', field === 'sex' ? 'F' : '3');
-    expect(h.state()).toEqual({ history: null, kcal: null, rows: kind === 'current' ? before.rows : '', result: '' });
-    expect(h.win.debouncedIntakeCalc).toHaveBeenCalledTimes(kind === 'current' ? 1 : 0);
+    expect(h.state()).toEqual({ history: null, kcal: null, rows: kept ? before.rows : '', result: '' });
+    expect(h.win.debouncedIntakeCalc).toHaveBeenCalledTimes(kept ? 1 : 0);
   });
 
   it.each(['age', 'height', 'weight'])('drops only the stale current row while %s is blank', field => {
@@ -173,9 +177,9 @@ describe('estimated intake: replay is not a patient edit', () => {
       selector === '#intakeMeasurements .measure-row-intake[data-locked="true"]' ? { remove } : null;
     h.win.VildaHomeEncounter = { state: () => ({ mode: 'new', visitId: 'v', sourceSnapshotId: 's' }) };
     h.win.VildaVisitContext = { capture: () => ({ patientId: h.scope.patientId, visitId: 'v' }) };
-    h.win.VildaGrowthMode = { pro: () => true };
+    h.win.VildaGrowthMode = { pro: () => true, free: () => false };
     h.win.vildaCurrentGrowthHistoryRestore = () => ({ createdPairs: [{ id: 'one', intake }] });
-    h.win.vildaFindCreatedGrowthHistoryPair = () => intake;
+    h.win._getIntakeHistoryRows = () => [intake];
     h.win._intakeRowHasAnyData = () => true;
     if (field === 'age') h.event('ageMonths', 'input', '');
     expect(remove).not.toHaveBeenCalled();
