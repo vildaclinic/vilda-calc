@@ -7,10 +7,13 @@ import { fictionalEpicrisis } from '../support/fictional-epicrisis.mjs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
 // P-WIEK-KOSTNY-ODCZYT w opisach i widokach: opóźnienie wieku kostnego liczy się od dnia BADANIA, starsze badanie ma
-// podany wiek w dniu oznaczenia, a dawna wartość bez czasu oznaczenia nie ma opóźnienia. Dane wyłącznie fikcyjne.
+// podany wiek w dniu oznaczenia, a wartość bez czasu oznaczenia nie ma opóźnienia. Dawna wartość z przyjętą datą badania
+// ma dopisek „daty badania nie zapisano”. Dane wyłącznie fikcyjne.
 const korzen = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 // Odczyt karty otwartej: VildaBoneAge.normContextFor należy do innego modułu, tu liczy się tylko jego wynik.
-const odczyt = (years, atAgeMonths) => ({ normContextFor: () => (years == null ? null : { baMonths: Math.round(years * 12), atAgeMonths }) });
+const odczyt = (years, atAgeMonths, przyjete) => ({ normContextFor: () => (years == null ? null :
+  { baMonths: Math.round(years * 12), atAgeMonths, ...(przyjete && { przyjete }) }) });
+const NOTA = 'daty badania nie zapisano';
 
 describe('Epikryza', () => {
   const api = fictionalEpicrisis();
@@ -27,9 +30,9 @@ describe('Epikryza', () => {
     return zrodlo.slice(start, i + 1);
   }
   const kolektor = new Function('s', 'document', funkcja('function X(e){') + funkcja('function Te(){') + ';return Te();');
-  const zbierz = (wiekMies, lata, kiedy) => kolektor({ VildaBoneAge: odczyt(lata, kiedy),
+  const zbierz = (wiekMies, lata, kiedy, przyjete) => kolektor({ VildaBoneAge: odczyt(lata, kiedy, przyjete),
     advancedGrowthData: { sex: 'M', currentAgeMonths: wiekMies, boneAgeMonths: lata == null ? null : lata * 12 } }, { getElementById: () => null });
-  const opis = (wiekMies, lata, kiedy, odpowiedzi = {}) => api.generate(zbierz(wiekMies, lata, kiedy), odpowiedzi).text;
+  const opis = (wiekMies, lata, kiedy, odpowiedzi = {}, przyjete = false) => api.generate(zbierz(wiekMies, lata, kiedy, przyjete), odpowiedzi).text;
 
   it('9 lat oznaczone w wieku 10 lat 3 mies., wizyta 11 lat 6 mies.: opóźnienie z dnia badania, nie z dnia wizyty', () => {
     expect(zbierz(138, 9, 123).boneAgeDelay).toBeCloseTo(1.25, 6);
@@ -57,6 +60,17 @@ describe('Epikryza', () => {
     expect(t).not.toMatch(/opóźniony o|opóźnienie wieku kostnego/);
   });
 
+  it('dawna wartość z przyjętą datą: opóźnienie z tego dnia i dopisek po wieku', () => {
+    expect(opis(138, 9, 123, {}, true))
+      .toMatch(/ w wieku 10 lat i 3 miesięcy \(daty badania nie zapisano\); był on wówczas opóźniony o 1,5 roku w stosunku do wieku metrykalnego\./);
+    // Przyjęto tę wizytę: zdanie nie podaje wieku oznaczenia, ale dopisek ma.
+    expect(opis(138, 9, 138, {}, true)).toContain(`(${NOTA})`);
+  });
+
+  it('badanie z datą i wartość bez czasu oznaczenia nie mają dopisku o dacie', () => {
+    for (const kiedy of [123, 138, null]) expect(opis(138, 9, kiedy)).not.toContain(NOTA);
+  });
+
   it('badanie z tej wizyty i dane bez nowego pola: zdanie jak dotąd', () => {
     const t = opis(138, 9, 138);
     expect(t).toContain('; jest on opóźniony o 2,5 roku w stosunku do wieku metrykalnego.');
@@ -65,6 +79,22 @@ describe('Epikryza', () => {
     delete dawne.boneAgeAtAgeMonths;
     expect(api.generate(dawne, {}).text).toBe(t);
   });
+});
+
+describe('Opis pacjenta — zdanie o wieku kostnym', () => {
+  function zdanie(lata, kiedy, przyjete) {
+    const win = { document: null, navigator: {}, VildaBoneAge: odczyt(lata, kiedy, przyjete) };
+    for (const plik of ['vilda_patient_narrative.js', 'vilda_patient_narrative_ui.js']) loadBrowserScript(plik, win);
+    const model = { sex: 'M', metrics: [{ metric: 'height', first: { ageMonths: 126, value: 133 }, last: { ageMonths: 138, value: 138, sd: -1.2, c: 12 }, segments: [] }] };
+    const opis = win.VildaPatientNarrative.compose(model, win.VildaPatientNarrativeUI.buildInput({ boneAgeMonths: lata * 12, measurements: [] }, model));
+    return opis.sentences.find((z) => z.id === 'wiekKostny').text;
+  }
+  it.each([
+    ['przyjęty wcześniejszy pomiar', [9, 123, true], `9 lat przy wieku metrykalnym 10 lat i 3 miesięcy (${NOTA}); był on opóźniony o 1 rok i 3 miesiące.`],
+    ['przyjęta ta wizyta', [9, 138, true], `9 lat przy wieku metrykalnym 11 lat i 6 miesięcy (${NOTA}); jest on opóźniony o 2 lata i 6 miesięcy.`],
+    ['badanie z datą: bez dopisku', [9, 123], '9 lat przy wieku metrykalnym 10 lat i 3 miesięcy; był on opóźniony o 1 rok i 3 miesiące.'],
+    ['bez czasu oznaczenia: bez wieku i bez dopisku o dacie', [9, null], '9 lat; czas oznaczenia nieznany.'],
+  ])('%s', (_, badanie, tekst) => expect(zdanie(...badanie)).toBe('Wiek kostny oceniono na ' + tekst));
 });
 
 describe('Opis pacjenta — rozjazd prognozy', () => {
@@ -87,8 +117,8 @@ describe('Opis pacjenta — rozjazd prognozy', () => {
 });
 
 describe('Ściąga B.64', () => {
-  function kryterium(lata, kiedy) {
-    const doc = atrapaDokumentu(), win = { document: doc, VildaBoneAge: odczyt(lata, kiedy),
+  function kryterium(lata, kiedy, przyjete) {
+    const doc = atrapaDokumentu(), win = { document: doc, VildaBoneAge: odczyt(lata, kiedy, przyjete),
       advancedGrowthTrajectory: { sex: 'M', source: 'OLAF', metrics: [{ metric: 'height', last: { value: 130, sd: -2.3, c: 1, ageMonths: 138 } }] },
       advancedGrowthData: { boneAgeMonths: lata * 12 } };
     loadBrowserScript('vilda_b64_checklist.js', win);
@@ -100,7 +130,9 @@ describe('Ściąga B.64', () => {
     ['starsze badanie: wiek w dniu oznaczenia', 9, 123, '9,0 roku, oznaczony w wieku 10 lat 3 mies. (próg 16 lat)'],
     ['bez czasu oznaczenia', 9, null, '9,0 roku, czas oznaczenia nieznany (próg 16 lat)'],
     ['badanie z tej wizyty: jak dotąd', 9, 138, '9,0 roku (próg 16 lat)'],
-  ])('%s', (_, lata, kiedy, tekst) => expect(kryterium(lata, kiedy).szczegol).toBe(tekst));
+    ['przyjęty wcześniejszy pomiar', 9, 123, `9,0 roku, oznaczony w wieku 10 lat 3 mies., ${NOTA} (próg 16 lat)`, true],
+    ['przyjęta ta wizyta', 9, 138, `9,0 roku, ${NOTA} (próg 16 lat)`, true],
+  ])('%s', (_, lata, kiedy, tekst, przyjete) => expect(kryterium(lata, kiedy, przyjete).szczegol).toBe(tekst));
 
   it('próg się nie zmienia: 16,5 roku nie spełnia kryterium także bez czasu oznaczenia', () => {
     expect(kryterium(16.5, null).stan).toBe('niespelnione');
@@ -198,12 +230,27 @@ describe('Zapisana wizyta', () => {
     return tekst;
   }
   const ctx = (current, last = null) => ({ boneAgeContext: { version: 1, current, last } });
+  // Dawna wartość 10 lat: przepisana z wiersza sprzed roku, w historii do sprawdzenia, skasowana w tym wierszu, a zostawiona w polu.
+  const wiersz = (ageMonths, boneAgeYears) => ({ uid: 'm-' + ageMonths, ageMonths, height: 133.5, weight: 27, dateISO: null, ...(boneAgeYears && { boneAgeYears }) });
+  const zWierszem = (p, boneAgeYears) => { p.advanced.data.measurements = [wiersz(126, boneAgeYears)]; return p; };
+  const doSprawdzenia = (p) => ({ ...p, growthHistoryReviewRequired: true });
+  const pierwszy = { uid: 'm-126', atAgeMonths: 126 };
+  const skasowana = { boneAgeContext: { version: 1, current: st(10, 'legacy'), last: null,
+    undated: [{ years: 10, atAgeMonths: 138, copies: [pierwszy, { uid: UID, atAgeMonths: 138 }], first: [pierwszy], named: [] }] }, boneAgeYears: 10 };
+  const DAWNA = { bez: { boneAgeYears: 10 }, w: { ...ctx(st(10, 'legacy')), boneAgeYears: 10 } };
   const przypadki = [
     ['pole tej wizyty: jak dotąd', payload({ ...ctx(st(9.5)), boneAgeYears: '9.5' }), '9,5 lat'],
-    ['dawna wartość bez kontekstu', payload({ boneAgeYears: 10 }), '10 lat (czas oznaczenia nieznany)'],
-    ['dawna wartość w kontekście', payload({ ...ctx(st(10, 'legacy')), boneAgeYears: 10 }), '10 lat (czas oznaczenia nieznany)'],
+    ['dawna wartość bez kontekstu, zapisana tylko tu', payload(DAWNA.bez), '10 lat'],
+    ['dawna wartość w kontekście, zapisana tylko tu', payload(DAWNA.w), '10 lat'],
+    ['dawna wartość bez kontekstu, przepisana z wcześniejszego pomiaru', zWierszem(payload(DAWNA.bez), 10), '10 lat (z wcześniejszego badania)'],
+    ['dawna wartość w kontekście, przepisana z wcześniejszego pomiaru', zWierszem(payload(DAWNA.w), 10), '10 lat (z wcześniejszego badania)'],
+    ['dawna wartość bez kontekstu, historia do sprawdzenia', doSprawdzenia(payload(DAWNA.bez)), '10 lat (czas oznaczenia nieznany)'],
+    ['dawna wartość w kontekście, historia do sprawdzenia', doSprawdzenia(payload(DAWNA.w)), '10 lat (czas oznaczenia nieznany)'],
+    ['dawna wartość skasowana przy pierwszym pomiarze', zWierszem(payload(skasowana)), '10 lat (czas oznaczenia nieznany)'],
     ['punkt leczenia GH tej wizyty', payload(ctx(null), [gh(9.5)]), '9,5 lat'],
-    ['punkt leczenia GH obok dawnej wartości', payload({ boneAgeYears: 10 }, [gh(9.5)]), '9,5 lat; 10 lat (czas oznaczenia nieznany)'],
+    ['pole z dawną wartością przed punktem leczenia GH', payload(DAWNA.bez, [gh(9.5)]), '10 lat'],
+    ['punkt leczenia GH obok kopii dawnej wartości', zWierszem(payload(DAWNA.bez, [gh(9.5)]), 10), '9,5 lat; 10 lat (z wcześniejszego badania)'],
+    ['punkt leczenia GH obok wartości bez czasu', zWierszem(payload(skasowana, [gh(9.5)])), '9,5 lat; 10 lat (czas oznaczenia nieznany)'],
     ['pole przed punktem leczenia', payload({ ...ctx(st(9)), boneAgeYears: 9 }, [gh(9.5)]), '9 lat'],
     ['starsze badanie nie jest wynikiem tej wizyty', payload(ctx(null, { ...st(9), atAgeMonths: 123 })), null],
   ];

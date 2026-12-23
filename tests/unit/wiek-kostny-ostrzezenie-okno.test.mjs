@@ -106,6 +106,8 @@ const WIZYTY = {ageYears:11, ageMonths:6, height:138, weight:29.5, measurementUi
 const st = (years, atAgeMonths, source = 'measured') => ({years, atAgeMonths, dateISO:null, source});
 const wizyty = (kostny, uid = VID) => w(kostny, {uid, lata:'11', mies:'6', wzrost:'138', masa:'29.5'});
 const ROZNE = {wiersze:[w('9')], punkty:[p('a', 9.5)]};
+const w120 = kostny => w(kostny, {uid:'m-120', mies:'0', wzrost:'128'}), w132 = kostny => w(kostny, {uid:'m-132', lata:'11', mies:'0', wzrost:'134.5'});
+const P132 = {ageYears:11, ageMonths:0, height:134.5, measurementUid:'m-132'};
 
 // Dziewczynka 11 lat 6 mies., 138 cm, 29,5 kg. Wiersz historii: 10 lat 6 mies., 131,5 cm, 26,5 kg.
 function okno({wiersze = [], punkty = [], pole = null, ostatni = null, free = false, doSprawdzenia = () => false} = {}) {
@@ -189,13 +191,17 @@ describe('Ostrzeżenie w „Dane i pomiary”', () => {
       ['Wiersz historii tej wizyty ma wiek kostny 9,0 l., a punkt leczenia GH 9,5 l. Obliczenia korzystają z wartości z tego pola.']],
     ['puste pole, wiersz wizyty i jej punkt GH', {wiersze:[wizyty('9')], punkty:[p('n', 9.5, WIZYTY)]},
       ['Punkt leczenia GH z tej wizyty ma wiek kostny 9,5 l. Obliczenia korzystają z 9,0 l. z historii pomiarów.']],
-    ['dawna wartość bez czasu w polu, wiersz wizyty i jej punkt GH', {pole:st(12, 138, 'legacy'), wiersze:[wizyty('9')], punkty:[p('n', 9.5, WIZYTY)]},
+    ['kopia dawnej wartości w polu, wiersz wizyty i jej punkt GH', {pole:st(12, 138, 'legacy'), wiersze:[w('12'), wizyty('9')], punkty:[p('n', 9.5, WIZYTY)]},
       ['Punkt leczenia GH z tej wizyty ma wiek kostny 9,5 l. Obliczenia korzystają z 9,0 l. z historii pomiarów.']],
+    ['dawna wartość stoi tylko w polu: jest badaniem tej wizyty', {pole:st(12, 138, 'legacy'), wiersze:[wizyty('9')], punkty:[p('n', 9.5, WIZYTY)]},
+      ['Wiersz historii tej wizyty ma wiek kostny 9,0 l., a punkt leczenia GH 9,5 l. Obliczenia korzystają z wartości z tego pola.']],
+    ['dawna wartość tylko w polu i punkt GH tej wizyty', {pole:st(12, 138, 'legacy'), punkty:[p('n', 9.5, WIZYTY)]}, [POLE('9,5')]],
     ['wiersz innego pomiaru równy pomiarowi wizyty i dawny punkt GH bez identyfikatora', {wiersze:[wizyty('11', 'm-inny')], punkty:[p('o', 9, {...WIZYTY, ...dawny})]},
       [WIERSZ('11,0', '9,0')]],
     ['różne punkty tej wizyty przy pustym polu', {punkty:[p('n', 9.5, WIZYTY), p('m', 8, WIZYTY)]}, [PUNKTY]],
     ['pole i wiersz naraz: każde przy swojej kontrolce', {pole:st(11, 138), wiersze:[w('9')], punkty:[p('n', 9.5, WIZYTY), p('a', 9.5)]}, [POLE('9,5'), WIERSZ('9,0', '9,5')]],
-    ['wartość bez czasu przepisana do wiersza: liczy się punkt', {ostatni:st(12, 126, 'legacy'), wiersze:[w('12')], punkty:[p('a', 9.5)]}, [WIERSZ('12,0', '9,5', '9,5')]],
+    ['kopia dawnej wartości w wierszu: liczy się punkt', {ostatni:st(12, 126, 'legacy'), wiersze:[w120('12'), w('12')], punkty:[p('a', 9.5)]}, [WIERSZ('12,0', '9,5', '9,5')]],
+    ['pierwszy pomiar z dawną wartością: liczy się wiersz', {ostatni:st(12, 126, 'legacy'), wiersze:[w('12')], punkty:[p('a', 9.5)]}, [WIERSZ('12,0', '9,5')]],
   ])('%s', (_, dane, teksty) => expect(okno(dane).teksty()).toEqual(teksty));
 
   it.each([
@@ -206,7 +212,7 @@ describe('Ostrzeżenie w „Dane i pomiary”', () => {
     ['tylko punkt tej wizyty', {punkty:[p('n', 9.5, WIZYTY)]}],
     ['wartość spoza zakresu w punkcie', {wiersze:[w('9')], punkty:[p('a', 95)]}],
     ['wartość spoza zakresu w wierszu', {wiersze:[w('95')], punkty:[p('a', 9.5)]}],
-    ['wartość bez czasu w polu wizyty', {pole:st(12, 138, 'legacy'), punkty:[p('n', 9.5, WIZYTY)]}],
+    ['kopia dawnej wartości w polu wizyty', {pole:st(12, 138, 'legacy'), wiersze:[w('12')], punkty:[p('n', 9.5, WIZYTY)]}],
     ['punkt innego pomiaru', {wiersze:[w('9', bezUid)], punkty:[p('a', 9.5, {...dawny, height:133})]}],
     ['dwa osobne pomiary jednego miesiąca', {wiersze:[w('9'), w('10', {uid:'m-inny', wzrost:'132'})]}],
     ['tryb Free', {free:true, wiersze:[w('9')], punkty:[p('a', 9.5)]}],
@@ -267,14 +273,19 @@ describe('Poprawka w oknie', () => {
     expect(uid.teksty()).toEqual([WIERSZ('9,0', '9,5')]);
   });
   it('niezastosowana zmiana innego pola nie zmienia ostrzeżeń, a usunięcie wiersza zabiera jego ostrzeżenie', () => {
-    const o = okno({pole:st(11, 138), wiersze:[w('12', {lata:'10', mies:'0', wzrost:'128', uid:'m-120'}), w('12')], ostatni:st(12, 126, 'legacy'),
-      punkty:[p('n', 9.5, WIZYTY), p('a', 9.5), p('c', 8.5, {ageMonths:0, height:128, measurementUid:'m-120'})]});
-    const przed = o.teksty();
-    expect(przed).toEqual([POLE('9,5'), WIERSZ('12,0', '9,5', '9,5'), WIERSZ('12,0', '8,5', '8,5')]);
+    const dane = {pole:st(11, 138), wiersze:[w120('12'), w('12')], ostatni:st(12, 126, 'legacy'),
+      punkty:[p('n', 9.5, WIZYTY), p('a', 9.5), p('c', 8.5, {ageMonths:0, height:128, measurementUid:'m-120'})]};
+    const o = okno(dane), przed = o.teksty();
+    // Pierwszy pomiar z dawną wartością (10 l. 0 mies.) liczy się z wiersza, a kopia (10 l. 6 mies.) z punktu GH.
+    expect(przed).toEqual([POLE('9,5'), WIERSZ('12,0', '9,5', '9,5'), WIERSZ('12,0', '8,5')]);
     o.wpisz(o.poleWizyty('advMotherHeight'), '164');
     expect(o.teksty()).toEqual(przed);
     o.dialog.querySelectorAll('.vhome-growth-remove')[0].click();
     expect(o.teksty()).toEqual([przed[0], przed[2]]);
+    // Po usunięciu pierwszego pomiaru kopia zostaje kopią.
+    const u = okno(dane);
+    u.dialog.querySelectorAll('.vhome-growth-remove')[1].click();
+    expect(u.teksty()).toEqual([przed[0], przed[1]]);
   });
 });
 
@@ -303,21 +314,28 @@ describe('Ostrzeżenie tylko informuje', () => {
   });
 });
 
-// Decyzja właściciela z 23.12.2026: dawną wartość bez daty badania lekarz może przypisać do pomiaru, z którego jest.
+// Decyzja właściciela z 23.12.2026: dawna wartość bez daty badania należy do pierwszego pomiaru z tą liczbą. Pozostałe pomiary
+// to jej kopie i tylko przy nich stoi przycisk, którym lekarz wskazuje inny pomiar.
 describe('„To badanie jest z tego pomiaru” w „Danych i pomiarach”', () => {
-  const DAWNA = {ostatni:st(9, 132, 'legacy'), wiersze:[w('9', {uid:'m-120', mies:'0', wzrost:'128'}), w('9')]};
-  const PRZED = 'Wiek kostny 9 l. zapisano tu bez daty badania, dlatego nie wchodzi do prognozy ani do normy tempa.';
+  // 9 lat przy trzech pomiarach: 10 l. 0 mies. (badanie), 10 l. 6 mies. i 11 l. 0 mies. (kopie). W oknie najnowszy jest pierwszy.
+  const DAWNA = {ostatni:st(9, 132, 'legacy'), wiersze:[w120('9'), w('9'), w132('9')]};
+  const KOPIA = 'Wiek kostny 9 l. przepisano tu z wcześniejszego pomiaru, więc nie liczy się jako nowe badanie.';
+  const BEZ_DATY = 'Wiek kostny 9 l. zapisano tu bez daty badania, dlatego nie wchodzi do prognozy ani do normy tempa.';
   const pytania = o => o.dialog.querySelectorAll('[data-growth-bone-confirm]').filter(x => !x.hidden);
   const przyciski = o => pytania(o).map(x => x.querySelector('button').textContent);
+  const noty = o => pytania(o).map(x => x.querySelector('span').textContent);
+  // Miesiąc wieku wiersza, przy którym stoi nota, albo „wizyta” przy polu.
+  const miejsca = o => pytania(o).map(x => x.closest('.vhome-growth-entry')).map(x => x ? 12 * x.querySelector('[data-growth-history-field="0"]').value
+    + Number(x.querySelector('[data-growth-history-field="1"]').value) : 'wizyta');
   const kliknij = (o, nr) => pytania(o)[nr].querySelector('button').click();
   const badania = o => { const r = o.win.VildaBoneAge.study(); return [r.badanie && [r.badanie.lata, r.badanie.atAgeMonths], r.przepisane.map(x => x.ageMonths)]; };
   const zastosuj = o => o.dialog.querySelector('.vhome-dialog-apply');
 
-  it('przycisk stoi przy każdym pomiarze z przepisaną wartością i tylko tam', () => {
+  it('przycisk stoi przy każdej kopii dawnej wartości i tylko tam', () => {
     const o = okno({...DAWNA, wiersze:[...DAWNA.wiersze, w('8.5', {uid:'m-114', lata:'9', wzrost:'125'}), w('', {uid:'m-108', lata:'9', mies:'0', wzrost:'122'})]});
-    expect(pytania(o).map(x => x.querySelector('span').textContent)).toEqual([PRZED, PRZED]);
+    expect([miejsca(o), noty(o)]).toEqual([[132, 126], [KOPIA, KOPIA]]);
     expect(przyciski(o)).toEqual(['To badanie jest z tego pomiaru', 'To badanie jest z tego pomiaru']);
-    expect(pytania(okno({wiersze:[w('9')]}))).toEqual([]);
+    expect(pytania(okno({wiersze:[w120('9'), w('9')]}))).toEqual([]);
     expect(pytania(okno({...DAWNA, free:true}))).toEqual([]);
   });
 
@@ -333,7 +351,7 @@ describe('„To badanie jest z tego pomiaru” w „Danych i pomiarach”', () =
     kliknij(o, 0);
     expect(kontekst()).toBe(przed);
     o.zastosuj();
-    expect(badania(o)).toEqual([[9, 126], [120]]);
+    expect(badania(o)).toEqual([[9, 132], [126]]);
   });
 
   it('inna liczba wpisana w tym wierszu albo usunięty wiersz kończą potwierdzenie', () => {
@@ -346,7 +364,7 @@ describe('„To badanie jest z tego pomiaru” w „Danych i pomiarach”', () =
     u.dialog.querySelector('.vhome-growth-remove').click();
     expect(przyciski(u)).toEqual(['To badanie jest z tego pomiaru']);
     u.zastosuj();
-    expect(badania(u)).toEqual([null, [120]]);
+    expect(badania(u)).toEqual([[9, 120], [126]]);
   });
 
   it('wyczyszczony wiek kostny tego wiersza kończy potwierdzenie', () => {
@@ -355,17 +373,17 @@ describe('„To badanie jest z tego pomiaru” w „Danych i pomiarach”', () =
     o.wpisz(o.poleWiersza(4), '');
     expect(przyciski(o)).toEqual(['To badanie jest z tego pomiaru']);
     o.zastosuj();
-    expect(badania(o)).toEqual([null, [120]]);
+    expect(badania(o)).toEqual([[9, 120], [126]]);
   });
 
   it('po poprawie samego wieku potwierdzonego pomiaru nie pyta o niego drugi raz', () => {
     const o = okno(DAWNA);
     kliknij(o, 0); o.zastosuj(); o.otworz();
     expect(przyciski(o)).toHaveLength(1);
-    o.wpisz(o.poleWiersza(1), '5');
+    o.wpisz(o.poleWiersza(1), '1');
     expect(przyciski(o)).toHaveLength(1);
     o.zastosuj();
-    expect(badania(o)).toEqual([[9, 125], [120]]);
+    expect(badania(o)).toEqual([[9, 133], [126]]);
   });
 
   it('nowy wynik w polu wizyty zostawia pytania przy wierszach, „Cofnij” też', () => {
@@ -376,7 +394,7 @@ describe('„To badanie jest z tego pomiaru” w „Danych i pomiarach”', () =
     kliknij(o, 0); kliknij(o, 0);
     expect(przyciski(o)).toEqual(['To badanie jest z tego pomiaru', 'To badanie jest z tego pomiaru']);
     o.zastosuj();
-    expect(badania(o)).toEqual([[11, 138], [120, 126]]);
+    expect(badania(o)).toEqual([[11, 138], [126, 132]]);
   });
 
   it('ta sama liczba zapisana inaczej („9.0”) nie jest potwierdzeniem', () => {
@@ -386,7 +404,7 @@ describe('„To badanie jest z tego pomiaru” w „Danych i pomiarach”', () =
   });
 
   it('gdy wiersz tej wizyty jest już wskazany, pole o tę samą liczbę nie pyta', () => {
-    const o = okno({pole:st(9, 138, 'legacy'), wiersze:[wizyty('9')]});
+    const o = okno({pole:st(9, 138, 'legacy'), wiersze:[w('9'), wizyty('9')]});
     expect(przyciski(o)).toEqual(['To badanie jest z tej wizyty', 'To badanie jest z tego pomiaru']);
     kliknij(o, 1); o.zastosuj();
     expect(badania(o)).toEqual([[9, 138], []]);
@@ -397,15 +415,16 @@ describe('„To badanie jest z tego pomiaru” w „Danych i pomiarach”', () =
   it('wskazany pomiar z wiekiem późniejszym niż wizyta: wskazanie idzie za poprawionym wiekiem', () => {
     const o = okno(DAWNA);
     kliknij(o, 0);
-    o.wpisz(o.poleWiersza(0), '11'); o.wpisz(o.poleWiersza(1), '9');
+    o.wpisz(o.poleWiersza(1), '9');
     expect(przyciski(o)[0]).toBe('Cofnij');
     o.zastosuj();
-    expect(badania(o)).toEqual([null, [120]]);
+    // Do poprawy wieku liczy się pierwszy pomiar.
+    expect(badania(o)).toEqual([[9, 120], [126]]);
     o.otworz();
     o.wpisz(o.poleWiersza(1), '3');
     expect(przyciski(o)).toEqual(['To badanie jest z tego pomiaru']);
     o.zastosuj();
-    expect(badania(o)).toEqual([[9, 135], [120]]);
+    expect(badania(o)).toEqual([[9, 135], [126]]);
   });
 
   it('bez wieku pomiaru okno niczego nie obiecuje, a po jego wpisaniu pyta ponownie', () => {
@@ -413,27 +432,28 @@ describe('„To badanie jest z tego pomiaru” w „Danych i pomiarach”', () =
     kliknij(o, 0);
     o.wpisz(o.poleWiersza(0), ''); o.wpisz(o.poleWiersza(1), '');
     expect(przyciski(o)).toEqual(['To badanie jest z tego pomiaru']);
-    o.wpisz(o.poleWiersza(0), '10');
+    o.wpisz(o.poleWiersza(0), '11');
     expect(przyciski(o)[0]).toBe('Cofnij');
     o.wpisz(o.poleWiersza(0), '');
     o.zastosuj();
-    expect(badania(o)).toEqual([null, [120]]);
+    expect(badania(o)).toEqual([[9, 120], [126]]);
     o.otworz();
     // Pomiar bez wieku stoi teraz na końcu listy.
-    expect(o.poleWiersza(0, 1).value).toBe('');
-    o.wpisz(o.poleWiersza(0, 1), '10'); o.wpisz(o.poleWiersza(1, 1), '6');
+    expect(o.poleWiersza(0, 2).value).toBe('');
+    o.wpisz(o.poleWiersza(0, 2), '11'); o.wpisz(o.poleWiersza(1, 2), '0');
+    expect(miejsca(o)).toEqual([126, 132]);
     o.zastosuj();
-    expect(badania(o)).toEqual([null, [120, 126]]);
+    expect(badania(o)).toEqual([[9, 120], [126, 132]]);
   });
 
-  it.each(['', '10'])('skasowana (%j) i wpisana z powrotem liczba: okno od razu pyta, tak jak potem formularz', posrednia => {
-    const o = okno({...DAWNA, punkty:[p('a', 9.5)]});
+  it.each(['', '10'])('skasowana (%j) i wpisana z powrotem kopia: okno od razu pyta, tak jak potem formularz', posrednia => {
+    const o = okno({...DAWNA, punkty:[p('a', 9.5, P132)]});
     o.wpisz(o.poleWiersza(4), posrednia); o.zastosuj(); o.otworz();
     o.wpisz(o.poleWiersza(4), '9');
     const teksty = o.teksty();
     expect(teksty.join()).toContain('Obliczenia korzystają z 9,5 l.');
     o.zastosuj();
-    expect(badania(o)).toEqual([[9.5, 126], [120]]);
+    expect(badania(o)).toEqual([[9.5, 132], [126]]);
     o.otworz();
     expect(o.teksty()).toEqual(teksty);
     const bez = okno(DAWNA);
@@ -441,22 +461,165 @@ describe('„To badanie jest z tego pomiaru” w „Danych i pomiarach”', () =
     bez.wpisz(bez.poleWiersza(4), '9');
     expect(przyciski(bez)).toHaveLength(2);
     kliknij(bez, 0); bez.zastosuj();
-    expect(badania(bez)).toEqual([[9, 126], [120]]);
+    expect(badania(bez)).toEqual([[9, 132], [126]]);
   });
 
-  it('wartość z pola dawnej wizyty: „To badanie jest z tej wizyty”', () => {
-    const o = okno({pole:st(9, 138, 'legacy')});
-    expect(przyciski(o)).toEqual(['To badanie jest z tej wizyty']);
+  it('pole dawnej wizyty z kopią: „To badanie jest z tej wizyty”', () => {
+    const o = okno({pole:st(9, 138, 'legacy'), wiersze:[w('9')]});
+    expect([miejsca(o), noty(o), przyciski(o)]).toEqual([['wizyta'], [KOPIA], ['To badanie jest z tej wizyty']]);
+    kliknij(o, 0);
+    expect([noty(o), przyciski(o)]).toEqual([['Po zastosowaniu danych wiek kostny 9 l. będzie badaniem z tej wizyty.'], ['Cofnij']]);
+    kliknij(o, 0);
+    expect([noty(o), przyciski(o), zastosuj(o).disabled]).toEqual([[KOPIA], ['To badanie jest z tej wizyty'], true]);
     kliknij(o, 0);
     o.zastosuj();
     expect(badania(o)).toEqual([[9, 138], []]);
   });
 
-  it('przepisana wartość przy punkcie leczenia GH bez wiersza historii', () => {
-    const o = okno({ostatni:st(9, 132, 'legacy'), wiersze:[w('9', {uid:'', ghId:'a'})], punkty:[p('a', 9, {measurementUid:undefined})]});
-    expect(przyciski(o)).toEqual(['To badanie jest z tego pomiaru']);
+  it('kopia przy punkcie leczenia GH bez wiersza historii', () => {
+    const o = okno({ostatni:st(9, 132, 'legacy'), wiersze:[w120('9'), w('9', {uid:'', ghId:'a'})], punkty:[p('a', 9, dawny)]});
+    expect([miejsca(o), noty(o), przyciski(o)]).toEqual([[126], [KOPIA], ['To badanie jest z tego pomiaru']]);
     kliknij(o, 0);
+    expect(przyciski(o)).toEqual(['Cofnij']);
     o.zastosuj();
     expect(badania(o)).toEqual([[9, 126], []]);
+  });
+
+  it.each([
+    ['wiersz historii', {ostatni:st(9, 132, 'legacy'), wiersze:[w('9')]}, 126],
+    ['dawny wiersz bez identyfikatora', {ostatni:st(9, 132, 'legacy'), wiersze:[w('9', bezUid)]}, 126],
+    ['punkt leczenia GH bez wiersza', {ostatni:st(9, 132, 'legacy'), wiersze:[w('9', {uid:'', ghId:'a'})], punkty:[p('a', 9, dawny)]}, 126],
+    ['pole dawnej wizyty', {pole:st(9, 138, 'legacy')}, 138],
+    ['pole dawnej wizyty i jej własny wiersz', {pole:st(9, 138, 'legacy'), wiersze:[wizyty('9')]}, 138],
+    ['dwa pomiary jednego miesiąca bez dni', {ostatni:st(9, 132, 'legacy'), wiersze:[w('9'), w('9', {uid:'m-inny', wzrost:'131.9'})]}, 126],
+    ['ta sama liczba przed innym wynikiem', {ostatni:st(9, 132, 'legacy'), wiersze:[w120('9'), w('8.5'), w132('9')]}, 132],
+  ])('przy pierwszym pomiarze nie ma noty ani przycisku: %s', (_, dane, miesiac) => {
+    const o = okno(dane), przed = JSON.stringify(o.win.VildaBoneAge.capture());
+    expect(noty(o)).toEqual([]);
+    o.wpisz(o.poleWizyty('advMotherHeight'), '164');
+    expect(noty(o)).toEqual([]);
+    o.zastosuj();
+    // To przyjęta data, więc nic się nie zapisuje.
+    expect([badania(o), o.win.VildaBoneAge.study().badanie.przyjete, JSON.stringify(o.win.VildaBoneAge.capture())]).toEqual([[[9, miesiac], []], true, przed]);
+  });
+
+  it.each([
+    ['skasowana liczba', o => o.wpisz(o.poleWiersza(4, 2), ''), null],
+    ['inna liczba', o => o.wpisz(o.poleWiersza(4, 2), '10'), [10, 120]],
+    ['usunięty wiersz', o => o.dialog.querySelectorAll('.vhome-growth-remove')[2].click(), null],
+  ])('gdy pierwszy pomiar nie ma już tej liczby, nota mówi o braku daty: %s', (_, zmien, badanie) => {
+    const o = okno({...DAWNA, pole:st(9, 138, 'legacy')});
+    expect([miejsca(o), noty(o)]).toEqual([['wizyta', 132, 126], [KOPIA, KOPIA, KOPIA]]);
+    zmien(o);
+    expect([miejsca(o), noty(o)]).toEqual([['wizyta', 132, 126], [BEZ_DATY, BEZ_DATY, BEZ_DATY]]);
+    o.zastosuj();
+    // Następny pomiar z tą liczbą nie zajmuje miejsca pierwszego.
+    expect([badania(o), o.win.VildaBoneAge.study().bezCzasu]).toEqual([[badanie, [126, 132]], 9]);
+    o.otworz();
+    expect(noty(o)).toEqual([BEZ_DATY, BEZ_DATY, BEZ_DATY]);
+  });
+
+  it('liczba wpisana z powrotem przy pierwszym pomiarze znowu jest jego badaniem', () => {
+    const o = okno(DAWNA);
+    o.wpisz(o.poleWiersza(4, 2), ''); o.zastosuj(); o.otworz();
+    o.wpisz(o.poleWiersza(4, 2), '9');
+    expect([miejsca(o), noty(o)]).toEqual([[132, 126], [KOPIA, KOPIA]]);
+    o.zastosuj();
+    expect(badania(o)).toEqual([[9, 120], [126, 132]]);
+  });
+
+  it('wartość z nieznanej wizyty: przy pomiarach decyduje pierwszy, a bez nich nie ma przy czym stać nocie', () => {
+    const kopia = okno({ostatni:st(9, null, 'legacy'), wiersze:[w120('9'), w('9')]}), sama = okno({ostatni:st(9, null, 'legacy'), wiersze:[w('')]});
+    expect([miejsca(kopia), noty(kopia), noty(sama)]).toEqual([[126], [KOPIA], []]);
+    expect([badania(sama), sama.win.VildaBoneAge.study().bezCzasu]).toEqual([[null, []], 9]);
+    sama.wpisz(sama.poleWiersza(4), '9');
+    expect(noty(sama)).toEqual([]);
+    sama.zastosuj();
+    expect(badania(sama)).toEqual([[9, 126], []]);
+  });
+
+  it('gdy historia czeka na sprawdzenie, okno o nic nie pyta', () => {
+    let czeka = false;
+    const o = okno({...DAWNA, doSprawdzenia:() => czeka});
+    expect(noty(o)).toHaveLength(2);
+    czeka = true;
+    o.wpisz(o.poleWizyty('advMotherHeight'), '164');
+    expect(noty(o)).toEqual([]);
+  });
+
+  it('wskazany późniejszy pomiar jest badaniem, dopóki ma tę liczbę; potem znowu pierwszy', () => {
+    const o = okno(DAWNA);
+    kliknij(o, 0); o.zastosuj(); o.otworz();
+    expect([badania(o), miejsca(o), noty(o)]).toEqual([[[9, 132], [126]], [126], [KOPIA]]);
+    o.wpisz(o.poleWiersza(4), ''); o.zastosuj(); o.otworz();
+    expect([badania(o), miejsca(o), noty(o)]).toEqual([[[9, 120], [126]], [126], [KOPIA]]);
+  });
+
+  it.each([
+    // Kopia sprzed badania nie może być z niego przepisana, więc jej opis nie mówi o wcześniejszym pomiarze.
+    ['pierwszy pomiar na późniejszy niż kopia', 2, ['10', '9'], [9, 129], [126, 132], [BEZ_DATY, KOPIA]],
+    ['pierwszy pomiar na wcześniejszy', 2, ['9', '2'], [9, 110], [126, 132], [KOPIA, KOPIA]],
+    ['kopia na wcześniejszą niż pierwszy pomiar', 1, ['9', '0'], [9, 120], [108, 132], [BEZ_DATY, KOPIA]],
+  ])('poprawiony wiek nie zamienia badania w kopię ani kopii w badanie: %s', (_, nr, [lata, mies], badanie, kopie, opisy) => {
+    const o = okno(DAWNA);
+    o.wpisz(o.poleWiersza(0, nr), lata); o.wpisz(o.poleWiersza(1, nr), mies);
+    const opisane = () => { const m = miejsca(o), n = noty(o); return kopie.map(wiek => [wiek, n[m.indexOf(wiek)]]); };
+    const oczekiwane = kopie.map((wiek, i) => [wiek, opisy[i]]);
+    expect([miejsca(o).sort(), opisane()]).toEqual([kopie, oczekiwane]);
+    o.zastosuj();
+    expect(badania(o)).toEqual([badanie, kopie]);
+    o.otworz();
+    expect([miejsca(o).sort(), opisane()]).toEqual([kopie, oczekiwane]);
+  });
+
+  it('liczba wpisana przy wcześniejszym pomiarze: dotychczasowy pierwszy od razu jest kopią', () => {
+    const dane = {ostatni:st(9, 132, 'legacy'), wiersze:[w120(''), w('9'), w132('9')]};
+    const o = okno(dane), gh = okno({...dane, punkty:[p('a', 9.5)]});
+    expect([miejsca(o), gh.teksty()]).toEqual([[132], [WIERSZ('9,0', '9,5')]]);
+    for (const x of [o, gh]) x.wpisz(x.poleWiersza(4, 2), '9');
+    const szkic = [miejsca(o), noty(o), gh.teksty()];
+    for (const x of [o, gh]) { x.zastosuj(); x.otworz(); }
+    expect([badania(o), badania(gh)]).toEqual([[[9, 120], [126, 132]], [[9.5, 126], [132]]]);
+    expect([miejsca(o), noty(o), gh.teksty()]).toEqual([[132, 126], [KOPIA, KOPIA], [WIERSZ('9,0', '9,5', '9,5')]]);
+    expect(szkic).toEqual([[132, 126], [KOPIA, KOPIA], [WIERSZ('9,0', '9,5', '9,5')]]);
+  });
+
+  it.each([
+    ['wskazany punkt leczenia GH', {ostatni:st(9, 132, 'legacy'), wiersze:[w120('9'), w('9', {uid:'', ghId:'a'}), w132('9')], punkty:[p('a', 9, dawny)]},
+      o => kliknij(o, 1), [[132], [KOPIA]]],
+    ['nowy wynik w polu wizyty', {...DAWNA, pole:st(9, 138, 'legacy')}, o => o.wpisz(o.poleWizyty(), '11'), [[132, 126], [BEZ_DATY, BEZ_DATY]]],
+  ])('szkic pokazuje to samo co okno po „Zastosuj dane”, gdy pierwszy pomiar stracił liczbę: %s', (_, dane, zmien, wynik) => {
+    const o = okno(dane), stan = () => [miejsca(o), noty(o)].map(x => x.filter((_, i) => przyciski(o)[i] !== 'Cofnij'));
+    o.wpisz(o.poleWiersza(4, 2), '');
+    zmien(o);
+    const szkic = stan();
+    o.zastosuj(); o.otworz();
+    expect([szkic, stan()]).toEqual([wynik, wynik]);
+  });
+
+  it('„przepisano z wcześniejszego pomiaru” stoi tylko tam, gdzie wcześniejszy pomiar ma tę liczbę', () => {
+    const o = okno(DAWNA);
+    o.wpisz(o.poleWiersza(4, 2), ''); kliknij(o, 0);
+    const szkic = noty(o)[1];
+    o.zastosuj(); o.otworz();
+    // Badanie jest teraz z 11 l. 0 mies., a kopia stoi przy 10 l. 6 mies.
+    expect([badania(o), miejsca(o)]).toEqual([[[9, 132], [126]], [126]]);
+    expect([szkic, ...noty(o)]).toEqual([BEZ_DATY, BEZ_DATY]);
+  });
+
+  it('otwarcie okna i zmiana innych danych nie zapisują przypisania do pierwszego pomiaru', () => {
+    const o = okno({...DAWNA, pole:st(9, 138, 'legacy')}), kontekst = () => JSON.stringify(o.win.vildaBoneAgeContext), przed = kontekst();
+    o.wpisz(o.poleWizyty('advMotherHeight'), '164'); o.wpisz(o.poleWiersza(2, 2), '128.5');
+    o.zastosuj(); o.otworz();
+    expect([o.tabela.querySelector('.adv-height').value, kontekst(), noty(o)]).toEqual(['128.5', przed, [KOPIA, KOPIA, KOPIA]]);
+  });
+
+  it('w trybie Free nie ma not ani przycisków, także po zmianie w oknie', () => {
+    const o = okno({...DAWNA, pole:st(9, 138, 'legacy'), punkty:[p('a', 9.5, P132)], free:true});
+    expect([noty(o), o.teksty()]).toEqual([[], []]);
+    o.wpisz(o.poleWiersza(4, 2), '');
+    expect([noty(o), o.teksty()]).toEqual([[], []]);
+    o.zastosuj(); o.otworz();
+    expect([noty(o), o.teksty()]).toEqual([[], []]);
   });
 });

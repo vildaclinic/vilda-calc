@@ -26,7 +26,7 @@ function MeasurementVisitPoints(payload) {
 function MeasurementVisitCopies(payload) {
   return new Map([...MeasurementVisitPoints(payload)].filter(([, {key}]) => key).map(([point, {key}]) => [String(point.id), key]));
 }
-// Different bone ages of one measurement and measurements that hold only a copied value of unknown time, also when the
+// Different bone ages of one measurement and measurements that hold only a copy of an older undated value, also when the
 // row is later than a visit entered with an earlier date.
 function MeasurementStudyNotes(payload, observations) {
   const {konflikty = [], przepisane = []} = MeasurementStudies(payload) || {};
@@ -40,7 +40,7 @@ function MeasurementStudyConflict({liczona, wiersz, wPunktach}) {
   return {liczona, wPunktach, ...(wiersz != null && wiersz !== liczona && {wiersz})};
 }
 // Treatment points of one measurement that has no row are one entry of Historia, with a bone age when they agree and it is
-// not a copied value of unknown time.
+// not a copy of an older undated value.
 function MeasurementPointStudy(payload, point, copied) {
   if (copied.some(p => p.ghId != null && String(p.ghId) === String(point.ghId))) return {boneAgeYears: null};
   const {badanie, konflikty: [conflict]} = v.VildaTempoWzrastania.badaniaKostne({pomiary: [point], punkty: payload.ghTherapyPoints,
@@ -48,8 +48,8 @@ function MeasurementPointStudy(payload, point, copied) {
   return {boneAgeYears: badanie?.lata ?? null, ...(conflict && {boneAgeConflict: MeasurementStudyConflict(conflict)})};
 }
 // In the bone age context of a visit `current` is the study of its own measurement and `last` repeats an earlier one
-// without its ID. Both follow their measurement when it is corrected or removed. A value of unknown time belongs to no
-// measurement and never moves.
+// without its ID. Both follow their measurement when it is corrected or removed. An undated value in `last` stays: the
+// lists in `undated` say which measurements hold it.
 function MeasurementStudyDated(study, month) {
   return !!study && study.source !== 'legacy' && study.atAgeMonths === month;
 }
@@ -77,7 +77,7 @@ function MeasurementStudySaved(payload) {
   return BAK_kontekst(advanced) || {version: 1, last: null,
     current: years === null ? null : {years, atAgeMonths: Bag(user?.age, user?.ageMonths), dateISO: null, source: 'legacy'}};
 }
-// Measurements that hold only a copied value of unknown time. Null when the record may not be read yet.
+// Measurements that hold an undated value, the first of them marked. Null when the record may not be read yet.
 function MeasurementStudyCopies(payload) {
   return MeasurementStudies(payload)?.kopie ?? null;
 }
@@ -87,44 +87,61 @@ function MeasurementStudyKept(context, stored) {
   const rule = v.VildaTempoWzrastania;
   return context && stored && !MeasurementUseBasic() && rule?.zachowajBezDaty ? rule.zachowajBezDaty(stored, context) : context || stored;
 }
-// „Scal pacjentów”: rows taken over from the other record may repeat its value of unknown time, whatever this one has.
-// Which rows of each record hold only such a copy is read before their rows are joined.
+// „Scal pacjentów”: rows taken over from the other record may repeat its undated value, whatever this one has. Which rows of
+// each record hold it is read before their rows are joined. The measurement of the other record's last visit does not become
+// a row, so its bone age stays, with its age, as the last known one (`last`), unless this record has its own. The number
+// alone, without its context, would read as a result of this record's visit.
 function MeasurementStudyMerge(payload, own, other) {
   const rule = v.VildaTempoWzrastania;
-  if (MeasurementUseBasic() || !rule?.zapamietajKopie || !own?.advanced || !other.advanced) return;
-  const [ours, theirs] = [own, other].map(record => rule.zapamietajKopie(MeasurementStudySaved(record), MeasurementStudyCopies(record)));
-  const context = rule.zachowajBezDaty(theirs, ours);
-  if (!context.undated) return;
-  // The other record's value of unknown time stays visible as the last known one.
-  const legacy = [theirs.current, theirs.last].find(study => study?.source === 'legacy');
-  if (legacy && !context.last && context.current?.source !== 'legacy') context.last = {...legacy};
-  payload.advanced.boneAgeContext = context;
-  (payload.advanced.data ||= {}).boneAgeContext = JSON.parse(JSON.stringify(context));
+  if (MeasurementUseBasic() || !rule?.zapamietajKopie || !other.advanced) return;
+  const theirCopies = MeasurementStudyCopies(other), theirRows = theirCopies?.filter(copy => !copy.wizyta) ?? null;
+  // A value held only by this visit is no longer the only one when their rows repeat it.
+  const ourCopies = MeasurementStudyCopies(own || {})?.map(copy => copy.jedyna && theirRows?.some(row => row.lata === copy.lata)
+    ? {...copy, jedyna: false} : copy) ?? null;
+  const ours = rule.zapamietajKopie(MeasurementStudySaved(own || {}), ourCopies);
+  const theirs = rule.zapamietajKopie(MeasurementStudySaved(other), theirRows);
+  const known = [theirs.current, theirs.last].find(study => study && study.source !== 'history');
+  let context = rule.zachowajBezDaty(theirs, ours);
+  if (!known && !context.undated) return;
+  // Both visits hold the same undated value: it stays with the earlier one.
+  const repeated = known?.source === 'legacy' && ours.current?.source === 'legacy' && known.years === ours.current.years &&
+    known.atAgeMonths >= ours.current.atAgeMonths;
+  if (known && !context.last && !repeated) {
+    context.last = {...known};
+    // Their visit held this undated value before any measurement of either record: it is the study, the later ones are copies.
+    if (known.source === 'legacy' && !theirCopies?.some(copy => copy.lata === known.years && !(copy.wizyta && copy.pierwsza)) &&
+        ourCopies?.some(copy => copy.lata === known.years) &&
+        ourCopies.every(copy => copy.lata !== known.years || copy.atAgeMonths > known.atAgeMonths)) {
+      context = rule.potwierdzBadanie(context, {years: known.years, uid: null, atAgeMonths: known.atAgeMonths}, ourCopies);
+    }
+  }
+  MeasurementStudySet(payload, context);
 }
-// Which rows only copy a value of unknown time is written down before the first change of a measurement: `copies`, read
-// before it. `moves` holds {before, after} of each changed measurement, `named` the one where the doctor has just entered
-// that value, which makes it a study.
-function MeasurementStudyWrite(payload, saved, current, last, moves, copies, named) {
+function MeasurementStudySet(payload, context) {
+  const advanced = payload.advanced ||= {}, data = advanced.data ||= {}, latest = context.current || context.last;
+  advanced.boneAgeYears = context.current?.years ?? null;
+  advanced.boneAgeContext = context;
+  data.boneAgeContext = JSON.parse(JSON.stringify(context));
+  data.boneAgeMonths = latest ? Math.round(latest.years * 12) : null;
+}
+// Which measurements hold an undated value is written down before the first change of any of them: `copies`, read before
+// it. `moves` holds {before, after} of each changed measurement, `named` the one where the doctor has just entered
+// that value, which makes it a study. `was`: the visit's measurement before the change, when another one takes its place.
+function MeasurementStudyWrite(payload, saved, current, last, moves, copies, named, was) {
   const rule = v.VildaTempoWzrastania, point = facts => facts && {years: facts.years, uid: facts.uid, atAgeMonths: facts.month};
   let context = {...saved, current, last};
   if (rule?.zachowajBezDaty) {
     const uid = MeasurementCurrentUid(payload);
-    context = rule.zapamietajKopie(rule.zachowajBezDaty(saved, context, uid, uid), copies);
+    context = rule.zapamietajKopie(rule.zachowajBezDaty(saved, context, was || uid, uid, copies), copies);
     for (const {before, after} of moves) context = rule.poprawionyPomiar(context, point(before), point(after), copies);
     if (named) context = rule.potwierdzBadanie(context, point(named), copies);
   }
-  ({current, last} = context);
   const facts = ({current, last, undated}) => JSON.stringify([current ?? null, last ?? null, undated ?? []]);
-  if (facts(context) === facts(saved)) return;
-  const advanced = payload.advanced ||= {}, data = advanced.data ||= {}, latest = current || last;
-  advanced.boneAgeYears = current?.years ?? null;
-  advanced.boneAgeContext = context;
-  data.boneAgeContext = JSON.parse(JSON.stringify(advanced.boneAgeContext));
-  data.boneAgeMonths = latest ? Math.round(latest.years * 12) : null;
+  if (facts(context) !== facts(saved)) MeasurementStudySet(payload, context);
 }
 // The doctor's correction or removal of one measurement. Called before the change, returns the step after it. `bone`:
-// the bone age entered now (undefined: left alone, null: cleared), for a removed current measurement the dated one of
-// the row that takes its place.
+// the bone age entered now (undefined: left alone, null: cleared), for a removed current measurement the study of the row
+// that takes its place (`assumed`: that study has no saved date).
 function MeasurementStudyFollow(payload, group) {
   if (MeasurementUseBasic()) return () => {};
   const user = payload.user, row = group.copies[0]?.row, before = row && MeasurementStudyFacts(payload, row);
@@ -132,7 +149,9 @@ function MeasurementStudyFollow(payload, group) {
   const saved = MeasurementStudySaved(payload), copies = MeasurementStudyCopies(payload), uid = MeasurementCurrentUid(payload) || null;
   // Height or weight alone says nothing about the studies.
   const place = () => JSON.stringify([now(), row && [tn(row), row.dateISO || null]]), start = place();
-  return function (bone, removed) {
+  // An undated value held only by the visit is its own result, so it goes with it. A copy stays with the other measurements.
+  const held = ({years}) => !copies || copies.some(copy => copy.lata === years && !copy.jedyna);
+  return function (bone, removed, assumed) {
     if (bone === undefined && !removed && place() === start) return;
     let {current = null, last = null} = saved;
     const after = !row || removed || group.current && bone != null ? null
@@ -141,18 +160,21 @@ function MeasurementStudyFollow(payload, group) {
     let named = bone != null && after;
     if (row) last = MeasurementStudyLast(last, before, after);
     if (group.current) {
-      const {month, day} = now(), own = MeasurementStudyDated(current, visit.month) && {month: visit.month, uid, years: current.years};
-      if (removed && current?.source !== 'legacy' || bone === null && MeasurementStudyDated(current, visit.month)) current = null;
-      else if (MeasurementStudyDated(current, visit.month)) current = MeasurementStudyMoved(current, visit, {month, day, years: current.years});
+      // The field of the visit, dated or not, belongs to the visit's own measurement.
+      const {month, day} = now(), own = current?.atAgeMonths === visit.month && {month: visit.month, uid, years: current.years};
+      if (removed || own && bone === null) {
+        if (current?.source === 'legacy' && removed && held(current)) last ||= current;
+        current = null;
+      } else if (own) current = MeasurementStudyMoved(current, visit, {month, day, years: current.years});
       if (bone != null && !(MeasurementStudyDated(current, month) && current.years === bone)) {
         if (MeasurementStudyDated(last, month) && removed && last.years === bone) last = null;
-        if (current?.source === 'legacy') last ||= current;
-        current = {years: bone, atAgeMonths: month, dateISO: null, source: 'measured', id: ne()};
+        if (current?.source === 'legacy' && held(current)) last ||= current;
+        current = {years: bone, atAgeMonths: month, dateISO: null, ...(assumed ? {source: 'legacy'} : {source: 'measured', id: ne()})};
       }
       if (own) moves.push({before: own, after: removed || !current ? null : {month, uid, years: current.years}});
       if (bone != null && !removed) named = {month, uid, years: bone};
     }
-    MeasurementStudyWrite(payload, saved, current, last, moves, copies, named);
+    MeasurementStudyWrite(payload, saved, current, last, moves, copies, named, uid);
   };
 }
 // Accepting rows from the database is the same correction, made on another device: the submitted `last` follows the row

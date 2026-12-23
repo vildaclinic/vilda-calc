@@ -102,9 +102,10 @@
     if (!study && finite(data.boneAgeMonths)) study = { baMonths: data.boneAgeMonths, atAgeMonths: null };
     if (!study || !finite(study.baMonths)) return { value: null, note: '' };
     var at = finite(study.atAgeMonths) ? Math.round(study.atAgeMonths) : null, years = Math.floor(at / 12);
-    return { value: study.baMonths / 12, note: at === null ? 'czas oznaczenia nieznany'
+    var when = at === null ? 'czas oznaczenia nieznany'
       : finite(data.currentAgeMonths) && Math.round(data.currentAgeMonths) === at ? ''
-        : 'oznaczony w wieku ' + (years === 1 ? '1 roku' : years + ' lat') + (at % 12 ? ' ' + at % 12 + ' mies.' : '') };
+        : 'oznaczony w wieku ' + (years === 1 ? '1 roku' : years + ' lat') + (at % 12 ? ' ' + at % 12 + ' mies.' : '');
+    return { value: study.baMonths / 12, note: [when, study.przyjete && 'daty badania nie zapisano'].filter(Boolean).join(', ') };
   }
   function contextRow(list, label, value, notes) {
     var details = (notes || []).filter(Boolean);

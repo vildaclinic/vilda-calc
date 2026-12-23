@@ -37,27 +37,42 @@ describe('które badanie liczy się w formularzu', () => {
     expect(h.kosc.study().konflikty).toMatchObject([{ gdzie: 'wizyta', liczona: 10, wPunktach: [9.5], punkty: ['g'] }]);
   });
 
-  it('wartość bez daty nie zasłania badania o znanym czasie; sama nadal się liczy', () => {
-    const h = otwarty(kontekst(null, badanie(12, 133, 'legacy')), [wiersz(96, 8)]);
+  it('wartość, której nie da się przypisać do pomiaru ani wizyty, nie zasłania badania o znanym czasie; sama zostaje widoczna', () => {
+    const bezWizyty = kontekst(null, badanie(12, null, 'legacy'));
+    const h = otwarty(bezWizyty, [wiersz(96, 8)]);
     expect(h.kosc.effective()).toMatchObject({ years: 8, atAgeMonths: 96 });
     expect(h.kosc.normContext()).toEqual({ baMonths: 96, atAgeMonths: 96 });
     expect(h.napis()).toBe('Ostatni znany wiek kostny: 8 lat, oznaczony przy wieku 8 lat 0 mies. (42 mies. temu). Jest starszy niż 12 miesięcy, dlatego nie wchodzi do prognozy wzrostu ani do normy tempa.' +
       ' W karcie jest też 12 lat o nieznanym czasie oznaczenia.');
 
-    const sama = otwarty(kontekst(null, badanie(12, 133, 'legacy')), []);
+    const sama = otwarty(bezWizyty, []);
     expect(sama.kosc.effective()).toMatchObject({ years: 12, source: 'legacy' });
     expect(sama.kosc.normContext()).toEqual({ baMonths: 144, atAgeMonths: null });
     expect(sama.napis()).toBe('Ostatni znany wiek kostny: 12 lat (czas oznaczenia nieznany). Dlatego nie wchodzi do prognozy wzrostu ani do normy tempa. ' +
       'Gdy wiesz, z którego jest pomiaru, wpisz go przy tym pomiarze w Gabinecie, w „Dane i pomiary”.');
   });
 
-  it('dwa różne badania jednego miesiąca bez dnia: brak wartości, także tej bez daty, i jasny napis', () => {
-    const h = otwarty(kontekst(null, badanie(12, 133, 'legacy')), [wiersz(120, 8), wiersz(130, 9), wiersz(130, 10, { uid: 'm-inny', height: 131 })]);
-    expect(h.kosc.effective()).toBeNull();
-    expect(h.kosc.normContext()).toBeNull();
-    expect(h.kosc.study().niepewne).toBe(true);
-    expect(h.napis()).toBe('Wiek 10 l. 10 mies. Dwa różne wieki kostne z tego samego miesiąca. Podaj dzień badania albo popraw wartość.');
-    expect(h.pola.get('advBoneAgeLastInfo').hidden).toBe(false);
+  it('dawna wartość ze znanej wizyty jest jej badaniem: nowsza od wiersza liczy się, starsza ustępuje wierszowi', () => {
+    const zWizyty = mies => otwarty(kontekst(null, badanie(12, mies, 'legacy')), [wiersz(130, 9)]);
+    const nowsza = zWizyty(133), starsza = zWizyty(127);
+    expect(nowsza.kosc.study()).toMatchObject({ badanie: { lata: 12, atAgeMonths: 133, przyjete: true }, bezCzasu: null });
+    expect(nowsza.kosc.effective()).toMatchObject({ years: 12, atAgeMonths: 133 });
+    expect(nowsza.kosc.normContext()).toEqual({ baMonths: 144, atAgeMonths: 133, przyjete: true });
+    expect(starsza.kosc.study()).toMatchObject({ badanie: { lata: 9, atAgeMonths: 130 }, bezCzasu: null });
+    expect(starsza.kosc.normContext()).toEqual({ baMonths: 108, atAgeMonths: 130 });
+  });
+
+  it('dwa różne badania jednego miesiąca bez dnia: brak wartości, także dawnej, starszej albo bez czasu, i jasny napis', () => {
+    const wiersze = [wiersz(120, 8), wiersz(130, 9), wiersz(130, 10, { uid: 'm-inny', height: 131 })];
+    for (const mies of [null, 127]) {
+      const h = otwarty(kontekst(null, badanie(12, mies, 'legacy')), wiersze);
+      expect(h.kosc.effective()).toBeNull();
+      expect(h.kosc.normContext()).toBeNull();
+      expect(h.kosc.study().niepewne).toBe(true);
+      expect(h.napis()).toBe('Wiek 10 l. 10 mies. Dwa różne wieki kostne z tego samego miesiąca. Podaj dzień badania albo popraw wartość.');
+      expect(h.pola.get('advBoneAgeLastInfo').hidden).toBe(false);
+    }
+    expect(skrot(otwarty(kontekst(null, badanie(12, 133, 'legacy')), wiersze).kosc.study().badanie), 'badanie nowsze niż sporny miesiąc').toEqual([12, 133, 'wczesniejsza-wizyta']);
   });
 
   it('niezgodne punkty leczenia tej wizyty przy pustym polu: brak wartości i napis z obiema', () => {
@@ -96,9 +111,10 @@ describe('które badanie liczy się w formularzu', () => {
     const h = formularz();
     h.win.VildaDobAge = { measurementDayForVelocity: () => '2025-06-10' };
     h.win.VildaDataImportExport.currentMeasurementUid = () => 'm-wizyta';
-    const wynik = r => [skrot(r.wizyta), r.badanie && [r.badanie.lata, r.badanie.atAgeMonths], r.poprzednie && r.poprzednie.lata, r.niepewne, r.bezCzasu, r.norma,
+    const wynik = r => [skrot(r.wizyta), r.badanie && [r.badanie.lata, r.badanie.atAgeMonths, !!r.badanie.przyjete], r.poprzednie && r.poprzednie.lata, r.niepewne, r.bezCzasu, r.norma,
+      r.przepisane.map(p => p.ageMonths).sort(), r.kopie.map(k => JSON.stringify([k.lata, k.uid, k.atAgeMonths, !!k.pierwsza])).sort(),
       r.konflikty.map(k => JSON.stringify([k.gdzie, k.atAgeMonths, k.liczona, k.wPunktach, k.punkty])).sort()];
-    let niepewne = 0, konflikty = 0;
+    let niepewne = 0, konflikty = 0, przyjete = 0, kopie = 0, bezCzasu = 0;
     for (let i = 0; i < 1500; i += 1) {
       const wiersze = Array.from({ length: los(4) }, (_, j) => {
         const mies = wybor(miesiace);
@@ -117,8 +133,11 @@ describe('które badanie liczy się w formularzu', () => {
           { dateISO: wybor(dni), ...(uid ? { measurementUid: uid } : {}), ...(los(9) ? {} : { invalidatedAtISO: '2026-01-01' }) }));
       });
       const obserwacja = mies => los(2) ? badanie(wybor([9, 10, 12]), mies, wybor(['measured', 'legacy', 'history'])) : null;
+      const ostatnie = obserwacja(wybor(miesiace));
+      // Czasem nie wiadomo, w której wizycie zapisano dawną wartość.
+      if (ostatnie?.source === 'legacy' && los(2)) ostatnie.atAgeMonths = null;
       const zapis = { user: { age: 11, ageMonths: 6, height: 138, weight: 29.5, measuredAtISO: '2025-06-10', measurementUid: 'm-wizyta' },
-        advanced: { boneAgeContext: kontekst(obserwacja(138), obserwacja(wybor(miesiace))), data: { measurements: wiersze } }, ghTherapyPoints: punkty };
+        advanced: { boneAgeContext: kontekst(obserwacja(138), ostatnie), data: { measurements: wiersze } }, ghTherapyPoints: punkty };
       h.win.ghTherapyPoints = kopia(punkty);
       h.kosc.load(kopia(zapis), { restore: true });
       // Most GH dopisuje do tabeli wiersze punktów; odczyt nie liczy ich drugi raz.
@@ -128,9 +147,11 @@ describe('które badanie liczy się w formularzu', () => {
       expect(wynik(zFormularza), JSON.stringify(zapis)).toEqual(wynik(zKarty));
       if (zFormularza.niepewne) niepewne += 1;
       if (zFormularza.konflikty.length) konflikty += 1;
+      if (zFormularza.badanie?.przyjete) przyjete += 1;
+      if (zFormularza.kopie.some(k => !k.pierwsza)) kopie += 1;
+      if (zFormularza.bezCzasu != null) bezCzasu += 1;
     }
-    expect(niepewne).toBeGreaterThan(30);
-    expect(konflikty).toBeGreaterThan(30);
+    for (const ile of [niepewne, konflikty, przyjete, kopie, bezCzasu]) expect(ile).toBeGreaterThan(30);
   });
 });
 
@@ -203,14 +224,15 @@ describe('zapis i granice odczytu', () => {
     expect(h.kosc.effective()).toMatchObject({ years: 9, atAgeMonths: 123 });
   });
 
-  it('odtworzony zapis bez kontekstu: wartość bez daty przepisana do wierszy historii nie staje się datowanym badaniem', () => {
+  it('odtworzony zapis bez kontekstu: wartość bez daty jest jednym badaniem z pierwszego wiersza, a nie z ostatniego ani z tej wizyty', () => {
     const h = formularz(), wiersze = [wiersz(120, 8), wiersz(126, 12), wiersz(132, 12)];
     const zapis = { user: { age: 11, ageMonths: 6, height: 138, weight: 29.5 }, advanced: { boneAgeYears: 12, data: { measurements: wiersze } } };
     h.kosc.load(kopia(zapis), { restore: true });
     h.tabela(...wiersze);
-    expect(h.kosc.effective()).toMatchObject({ years: 8, atAgeMonths: 120 });
-    expect(h.kosc.study()).toMatchObject({ bezCzasu: 12, badanie: { lata: 8 } });
-    expect(h.win.VildaTempoWzrastania.badaniaZapisu(zapis)).toMatchObject({ bezCzasu: 12, badanie: { lata: 8 } });
+    expect(h.kosc.effective()).toMatchObject({ years: 12, atAgeMonths: 126 });
+    const wynik = { wizyta: null, badanie: { lata: 12, atAgeMonths: 126, przyjete: true }, przepisane: [{ ageMonths: 132 }], bezCzasu: null };
+    expect(h.kosc.study()).toMatchObject(wynik);
+    expect(h.win.VildaTempoWzrastania.badaniaZapisu(zapis)).toMatchObject(wynik);
   });
 
   it('zapis bez kontekstu: usunięty, unieważniony i późniejszy pomiar nie jest ostatnim znanym badaniem', () => {
@@ -431,28 +453,28 @@ describe('„ostatni znany” wiek kostny zasłonięty inną wartością wiersza
   });
 });
 
-describe('wartość bez czasu oznaczenia przepisana do wierszy historii', () => {
+describe('dawna wartość przepisana do kolejnych wierszy historii', () => {
   const bezDaty = kontekst(null, badanie(12, 138, 'legacy'));
   const odczyt = (h, pomiary) => h.kosc.measurementsForReading(pomiary || h.win.collectAdvancedMeasurements(false)).map(m => [m.ageMonths, m.boneAgeYears]);
 
-  it('odczyt do obliczeń i wykresów pomija ją, wiersze i dane do zapisu zostają', () => {
+  it('odczyt do obliczeń i wykresów zostawia ją w pierwszym wierszu i pomija kopie; wiersze i dane do zapisu zostają', () => {
     const h = otwarty(bezDaty, [wiersz(114, 9), wiersz(120, 12), wiersz(126, 12)]), przed = JSON.stringify(h.win.collectAdvancedMeasurements(true));
     const dane = h.licz(), zebrane = h.win.collectAdvancedMeasurements(false);
-    expect(odczyt(h, zebrane)).toEqual([[114, 9], [120, null], [126, null]]);
+    expect(odczyt(h, zebrane)).toEqual([[114, 9], [120, 12], [126, null]]);
     expect(zebrane.map(m => m.boneAgeYears)).toEqual([9, 12, 12]);
     // Dane karty po dopisaniu wiersza nie znają już pozycji w tabeli, a siatka na żywo dostaje ich kopię.
-    expect(odczyt(h, kopia(dane.measurements).map(({ domIndex: _pozycja, ...pomiar }) => pomiar))).toEqual([[114, 9], [120, null], [126, null]]);
+    expect(odczyt(h, kopia(dane.measurements).map(({ domIndex: _pozycja, ...pomiar }) => pomiar))).toEqual([[114, 9], [120, 12], [126, null]]);
     expect(dane.measurements.map(m => m.boneAgeYears)).toEqual([9, 12, 12]);
     expect(JSON.stringify(h.win.collectAdvancedMeasurements(true))).toBe(przed);
     expect(h.wiersze.map(w => w.querySelector('.adv-bone-age').value)).toEqual(['9', '12', '12']);
     expect(h.aktualne()).toBe(true);
   });
 
-  it('wiersz z punktem leczenia GH o innym wieku kostnym ma wartość punktu, a wiersz samego punktu jest bez wartości', () => {
-    const h = otwarty(bezDaty, [wiersz(120, 12), wiersz(126, 12)], { punkty: [punkt('g', 120, 9.5, { measurementUid: 'm-120' }), punkt('s', 130, 12)] });
-    h.tabela(wiersz(120, 12), wiersz(126, 12), wiersz(120, 9.5, { ghId: 'g', uid: 'm-120' }), wiersz(130, 12, { ghId: 's', uid: null }));
-    expect(h.kosc.study()).toMatchObject({ badanie: { lata: 9.5, atAgeMonths: 120 }, bezCzasu: 12 });
-    expect(odczyt(h)).toEqual([[120, 9.5], [126, null], [130, null]]);
+  it('kopia z punktem leczenia GH o innym wieku kostnym ma wartość punktu, a wiersz samego punktu z kopią jest bez wartości', () => {
+    const h = otwarty(bezDaty, [wiersz(120, 12), wiersz(126, 12)], { punkty: [punkt('g', 126, 9.5, { measurementUid: 'm-126' }), punkt('s', 130, 12)] });
+    h.tabela(wiersz(120, 12), wiersz(126, 12), wiersz(126, 9.5, { ghId: 'g', uid: 'm-126' }), wiersz(130, 12, { ghId: 's', uid: null }));
+    expect(h.kosc.study()).toMatchObject({ badanie: { lata: 9.5, atAgeMonths: 126 }, bezCzasu: null });
+    expect(odczyt(h)).toEqual([[120, 12], [126, 9.5], [130, null]]);
   });
 
   it('badania o znanym czasie i tryb Free: odczyt bez zmian', () => {
@@ -514,19 +536,82 @@ describe('napis pod polem wieku kostnego', () => {
   });
 
   it('wartość bez czasu przy badaniu tej wizyty: napis nie mówi, że jest dostępna dla obliczeń', () => {
-    const h = otwarty(kontekst(badanie(11, 138), badanie(9, 138, 'legacy')), []);
-    h.licz();
+    const napis = mies => {
+      const h = otwarty(kontekst(badanie(11, 138), badanie(9, mies, 'legacy')), []);
+      h.licz();
+      h.kosc.capture();
+      return h.napis();
+    };
+    expect(napis(null)).toBe('W karcie jest też 9 lat o nieznanym czasie oznaczenia.');
+    // Zapisana w tej samej wizycie ustępuje jej badaniu, a z wcześniejszej jest badaniem z tamtej wizyty.
+    expect(napis(138)).toBe('');
+    expect(napis(132)).toContain('9 lat, oznaczony przy wieku 11 lat 0 mies. (6 mies. temu). Daty badania nie zapisano, przyjęto wizytę, w której wpisano ten wynik.');
+  });
+});
+
+describe('napis pod polem: skąd aplikacja wzięła datę dawnej wartości', () => {
+  const dawna = (lata, miesiac) => badanie(lata, miesiac, 'legacy');
+  const PIERWSZY = 'Daty badania nie zapisano, przyjęto pierwszy pomiar z tą liczbą. ', WIZYTA = 'Daty badania nie zapisano, przyjęto wizytę, w której wpisano ten wynik. ';
+  const TA_WIZYTA = 'Daty badania nie zapisano, przyjęto, że wynik 9 lat jest z tej wizyty.';
+  const DOSTEPNY = 'Wynik pozostaje dostępny dla obliczeń.', STARY = 'Jest starszy niż 12 miesięcy, dlatego nie wchodzi do prognozy wzrostu ani do normy tempa.';
+  const oznaczony = (lata, wiek, temu) => `Ostatni znany wiek kostny: ${lata} lat, oznaczony przy wieku ${wiek} (${temu} mies. temu). `;
+  const PRZYKLADY = [
+    ['pierwszy pomiar z tą liczbą', kontekst(null, dawna(9, 132)), [wiersz(120), wiersz(132, 9)], oznaczony(9, '11 lat 0 mies.', 6) + PIERWSZY + DOSTEPNY],
+    ['pierwszy pomiar starszy niż 12 miesięcy, dalej kopie', kontekst(null, dawna(9, 132)), [wiersz(120, 9), wiersz(132, 9)], oznaczony(9, '10 lat 0 mies.', 18) + PIERWSZY + STARY],
+    ['pierwszy pomiar to punkt leczenia GH', kontekst(null, dawna(9, 132)), [], oznaczony(9, '10 lat 10 mies.', 8) + PIERWSZY + DOSTEPNY, [punkt('g', 130, 9)]],
+    ['liczba w polu jest kopią', kontekst(dawna(9, 138)), [wiersz(120, 9)], oznaczony(9, '10 lat 0 mies.', 18) + PIERWSZY + STARY],
+    ['wizyta, w której ją wpisano', kontekst(null, dawna(9, 132)), [wiersz(120)], oznaczony(9, '11 lat 0 mies.', 6) + WIZYTA + DOSTEPNY],
+    ['taka wizyta sprzed ponad 12 miesięcy', kontekst(null, dawna(9, 120)), [wiersz(114)], oznaczony(9, '10 lat 0 mies.', 18) + WIZYTA + STARY],
+    ['ta wizyta', kontekst(dawna(9, 138)), [wiersz(120)], TA_WIZYTA],
+    ['ta wizyta, a obok starsze badanie', kontekst(dawna(9, 138)), [wiersz(96, 8)], TA_WIZYTA + ' ' + oznaczony(8, '8 lat 0 mies.', 42) + STARY],
+    ['wizyta późniejsza niż ta', kontekst(null, dawna(9, 141)), [],
+      'Wiek kostny 9 lat oznaczono przy wieku 11 lat 9 mies., późniejszym niż wiek tej wizyty, dlatego nie wchodzi do obliczeń. Jeśli dotyczy tej wizyty, wpisz go ponownie.']
+  ];
+
+  it.each(PRZYKLADY)('%s', (_, ctx, wiersze, napis, punkty) => {
+    const h = otwarty(ctx, wiersze, { punkty });
     h.kosc.capture();
-    expect(h.napis()).toBe('W karcie jest też 9 lat o nieznanym czasie oznaczenia.');
+    expect(h.napis()).toBe(napis);
+    expect(h.pola.get('advBoneAgeLastInfo').hidden).toBe(false);
+  });
+
+  it('historia do sprawdzenia: wynik z pola zostaje bez daty, a napis mówi, jak ją potwierdzić', () => {
+    const h = formularz();
+    h.win.VildaGrowthHistory = { ...h.win.VildaGrowthHistory, pending: () => true };
+    h.wczytaj(kontekst(dawna(9, 138)), [], { restore: true });
+    h.kosc.capture();
+    expect(h.napis()).toBe('Wynik z pola zapisano bez daty badania. Dlatego nie wchodzi do prognozy wzrostu ani do normy tempa. ' +
+      'Jeśli to badanie z tej wizyty, potwierdź to w Gabinecie, w „Dane i pomiary”.');
+  });
+
+  it('zanim powstanie tabela wierszy, napis nie pokazuje „czas oznaczenia nieznany” ani innej daty', () => {
+    const zapis = (ctx, wiersze) => ({ user: { age: 11, ageMonths: 6 }, advanced: { boneAgeContext: ctx, data: { measurements: kopia(wiersze) } } });
+    for (const [nazwa, ctx, wiersze, napis, punkty] of PRZYKLADY) for (const wczytaj of [h => h.kosc.load(zapis(ctx, wiersze), { restore: true }), h => h.kosc.restoreContext(ctx)]) {
+      const h = formularz({ punkty });
+      wczytaj(h);
+      expect([h.napis(), h.pola.get('advBoneAgeLastInfo').hidden], nazwa).toEqual(['', true]);
+      h.tabela(...wiersze);
+      h.licz();
+      expect(h.napis(), nazwa).toBe(napis);
+    }
+    // Badanie z datą i tryb Free nie czekają na tabelę.
+    const zData = formularz(), free = formularz({ free: true });
+    zData.kosc.load(zapis(kontekst(null, badanie(9, 132)), []), { restore: true });
+    free.kosc.load(zapis(kontekst(null, dawna(9, 132)), []), { restore: true });
+    expect([zData.napis(), free.napis()]).toEqual([oznaczony(9, '11 lat 0 mies.', 6) + DOSTEPNY, expect.stringContaining('9 lat (czas oznaczenia nieznany)')]);
   });
 });
 
 describe('znacznik wieku kostnego bieżącego pomiaru na siatce', () => {
-  it('pole wizyty albo punkt leczenia GH tej wizyty; bez znacznika dla wartości bez daty i starszego badania', () => {
+  it('pole wizyty, także dawna wartość bez daty, albo punkt leczenia GH tej wizyty; bez znacznika dla kopii, wartości bez czasu i starszego badania', () => {
     const znacznik = h => { h.licz(); return h.kosc.chartBoneAgeMonths(h.win.advancedGrowthData, 138); };
     expect(znacznik(otwarty(kontekst(badanie(9, 138))))).toBe(108);
     expect(znacznik(otwarty(kontekst(), [], { punkty: [tejWizyty('g', 9.5)] }))).toBe(114);
-    expect(znacznik(otwarty(kontekst(badanie(9, 138, 'legacy'))))).toBeNull();
+    expect(znacznik(otwarty(kontekst(badanie(9, 138, 'legacy'))))).toBe(108);
+    expect(znacznik(otwarty(kontekst(badanie(9, 138, 'legacy')), [wiersz(130, 9)])), 'kopia').toBeNull();
+    const doSprawdzenia = otwarty(kontekst(badanie(9, 138, 'legacy')));
+    doSprawdzenia.win.VildaGrowthHistory = { ...doSprawdzenia.win.VildaGrowthHistory, pending: () => true };
+    expect(znacznik(doSprawdzenia), 'wartość bez czasu').toBeNull();
     expect(znacznik(otwarty(kontekst(), [wiersz(130, 9)]))).toBeNull();
     const { kosc } = formularz();
     expect(kosc.chartBoneAgeMonths({ boneAgeContext: kontekst(badanie(9, 138, 'legacy')) }, 138)).toBeNull();

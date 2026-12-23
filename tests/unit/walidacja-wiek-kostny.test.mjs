@@ -45,27 +45,56 @@ describe('Walidacja — jeden pomiar na miesiąc, bez mieszania pól różnych p
   });
 });
 
-describe('Walidacja — wartość bez czasu oznaczenia nie jest badaniem', () => {
-  it.each([
+describe('Walidacja — dawna wartość bez daty należy do pierwszego pomiaru, przy którym stoi', () => {
+  // Zapis starszej wersji: sama liczba albo liczba w kontekście bez daty badania.
+  const DAWNE = [
     ['dawna wartość karty bez kontekstu', { bezKontekstu: true, advanced: { boneAgeYears: 10 } }],
     ['dawna wartość w kontekście', { current: st(10, 138, 'legacy'), advanced: { boneAgeYears: 10 } }],
-  ])('%s: punkt wizyty bez wieku kostnego i bez Bayley–Pinneau', (_, opis) => {
-    const p = punkt({ rows: [row(126)], ...opis }, 138);
+  ];
+  const bezPrognozyBP = (p) => {
     expect(p.boneAgeYears).toBeNull();
     expect(p.preds.bp).toBeUndefined();
     expect(p.konsensus).toBeTruthy();
+  };
+
+  it.each(DAWNE)('%s, historia do sprawdzenia: punkt wizyty bez wieku kostnego i bez Bayley–Pinneau', (_, opis) => {
+    // Do czasu „Sprawdź pomiary” nie wiadomo, z którego pomiaru jest ta wartość.
+    bezPrognozyBP(punkt({ rows: [row(126)], ...opis, payload: { growthHistoryReviewRequired: true } }, 138));
   });
 
-  it('kopia tej wartości w starszych wierszach też nie jest badaniem', () => {
-    expect(kostny({ rows: [row(120, 8), row(126, 10), row(132, 10)], current: st(10, 138, 'legacy') }, 132)).toBeNull();
-    expect(kostny({ rows: [row(120, 8), row(126, 10), row(132, 10)], current: st(10, 138, 'legacy') }, 120)).toBe(8);
+  it.each(DAWNE)('%s stoi też przy wcześniejszym pomiarze: wiek kostny i Bayley–Pinneau tylko przy nim', (_, opis) => {
+    const karta = { rows: [row(120), row(126, 10), row(132, 10)], ...opis };
+    expect(licz(karta).points.map((p) => [p.ageMonths, p.boneAgeYears])).toEqual([[120, null], [126, 10], [132, null], [138, null]]);
+    expect(punkt(karta, 126).preds.bp.publikacja).toBe(153.5);
+    for (const mies of [132, 138]) bezPrognozyBP(punkt(karta, mies));
   });
 
-  it('nie przełącza karty w tryb walidacji: 14 lat, 152 cm, wartość 15 bez daty', () => {
-    const user = { age: 14, ageMonths: 0, height: 152, weight: 45 }, rows = [row(144, 12, { height: 145 }), row(156, 13, { height: 149 })];
-    expect(licz({ rows, user, bezKontekstu: true, advanced: { boneAgeYears: 15 } }).mode).toBe('prognosis');
-    // Kontrola: to samo 15 oznaczone przy tej wizycie jest końcem wzrastania jak dotąd.
+  it.each(DAWNE)('%s stoi tylko przy wizycie: badanie z tej wizyty, wynik jak dotąd', (_, opis) => {
+    const p = punkt({ rows: [row(126)], ...opis }, 138);
+    expect([p.boneAgeYears, p.preds.bp.publikacja]).toEqual([10, 158.5]);
+    expect(p).toEqual(punkt({ rows: [row(126)], current: st(10, 138), advanced: { boneAgeYears: 10 } }, 138));
+  });
+
+  it('kopia tej wartości w starszych wierszach nie jest badaniem i nie rusza innych badań', () => {
+    const opis = { rows: [row(120, 8), row(126, 10), row(132, 10)], current: st(10, 138, 'legacy') };
+    expect([120, 126, 132].map((mies) => kostny(opis, mies))).toEqual([8, 10, null]);
+  });
+
+  it('liczba skasowana przy pierwszym pomiarze: kopie zostają bez wieku kostnego', () => {
+    const wpis = (mies) => ({ uid: 'm-' + mies, atAgeMonths: mies });
+    const undated = [{ years: 10, atAgeMonths: 132, copies: [wpis(126), wpis(132)], first: [wpis(126)], named: [] }];
+    const opis = { rows: [row(126), row(132, 10)], advanced: { boneAgeContext: { version: 1, current: null, last: st(10, 132, 'legacy'), undated } } };
+    expect(licz(opis).points.map((p) => p.boneAgeYears)).toEqual([null, null, null]);
+  });
+
+  it('kopia i wartość bez czasu nie przełączają karty w tryb walidacji: 14 lat, 152 cm, wartość 15 bez daty', () => {
+    const user = { age: 14, ageMonths: 0, height: 152, weight: 45 }, advanced = { boneAgeYears: 15 }, rows = [row(144, 12, { height: 145 }), row(156, 13, { height: 149 })];
+    const kopia = [rows[0], row(156, 15, { height: 149 })];
+    expect(licz({ rows: kopia, user, bezKontekstu: true, advanced }).mode).toBe('prognosis');
+    expect(licz({ rows, user, bezKontekstu: true, advanced, payload: { growthHistoryReviewRequired: true } }).mode).toBe('prognosis');
+    // Kontrola: 15 oznaczone przy tej wizycie albo zapisane tylko przy niej jest końcem wzrastania jak dotąd.
     expect(licz({ rows, user, current: st(15, 168) }).mode).toBe('validation');
+    expect(licz({ rows, user, bezKontekstu: true, advanced }).mode).toBe('validation');
   });
 });
 

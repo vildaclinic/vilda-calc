@@ -21,7 +21,7 @@ function target() {
     dispatchEvent(event) { (listeners.get(event.type) || []).forEach((fn) => fn(event)); return true; },
   };
 }
-function environment(withGh = false) {
+function environment(withGh = false, withRule = false) {
   const fields = new Map();
   const doc = { ...target(), readyState: 'complete', activeElement: null, querySelector: () => null, querySelectorAll: () => [], getElementById: (id) => fields.get(id) || null };
   const element = (id = '') => {
@@ -57,6 +57,12 @@ function environment(withGh = false) {
   win.window = win; win.self = win; win.parent = win; win.top = win; win.globalThis = win;
   loadBrowserScript('vilda_bone_age.js', win);
   loadBrowserScript('vilda_data_import_export.js', win);
+  if (withRule) {
+    // Jak na stronie PRO: który pomiar ma dawną wartość bez daty, mówi wspólna reguła odczytu nad historią z sejfu.
+    win.VildaGrowthMode = { free: () => false, pro: () => true, pending: () => false };
+    loadBrowserScript('vilda_vault.js', win);
+    loadBrowserScript('vilda_tempo_wzrastania.js', win);
+  }
   if (withGh) {
     // Jak docpro.html: wspólne API punktów GH (z modułem dawki) przed monitorem; bez niego monitor nie zapisuje punktu
     // (P-GH-PUNKTY-API rata 3). Od P-GH-WZNOWIENIE, część 2 reguła rodzaju punktu liczy kursy z modułu trajektorii
@@ -172,8 +178,34 @@ describe('P-WIEK-KOSTNY-WIZYTA — badanie należy do wizyty, a poprzednie BA po
     expect(saved.advanced.data.boneAgeMonths).toBe(114);
   });
 
-  // P-WIEK-KOSTNY-ODCZYT: czas takiego badania jest nieznany, więc nie jest ono badaniem tego pomiaru.
-  it('historyczny payload bez kontekstu: BA nie trafia do wiersza historii i zostaje w karcie bez daty', () => {
+  // P-WIEK-KOSTNY-ODCZYT: dawna wartość bez daty badania należy do pierwszego pomiaru, przy którym stoi. Do wiersza poprzedniej
+  // wizyty trafia więc tylko wtedy, gdy to ona nim jest. Kopii się nie wpisuje.
+  it.each([
+    ['historyczny payload bez kontekstu', {}],
+    ['wartość bez daty zapisana z kontekstem', { boneAgeContext: context({ ...study(), source: 'legacy' }) }],
+  ])('%s: BA trafia do wiersza historii tylko przy pierwszym pomiarze, a w karcie zostaje bez daty', (_nazwa, advanced) => {
+    const wiersz = (ageMonths, boneAgeYears, height) => ({ uid: 'm-' + ageMonths, ageYears: ageMonths / 12, ageMonths, height, weight: 27, ...(boneAgeYears && { boneAgeYears }) });
+    const visit = { version: 1, visitId: 'fikcyjna', clinicalDateISO: '2026-03-10', createdAtISO: '2026-03-10T08:00:00.000Z', origin: 'explicit' };
+    const pierwszy = { uid: 'm-111', atAgeMonths: 111 }, wizyta = { uid: 'm-visit-fikcyjna', atAgeMonths: 123 };
+    // Liczba, którą ma tylko ta wizyta, spisu nie potrzebuje. Każda inna tak: po następnym wyniku nie byłoby wiadomo, gdzie stała.
+    for (const [measurements, wWierszu, spis] of [
+      [[wiersz(111, null, 135)], 9, null],
+      [[wiersz(111, 9, 135)], undefined, { copies: [pierwszy, wizyta], first: [pierwszy] }],
+      [[wiersz(111, 9, 135), wiersz(117, 8.5, 138)], 9, { copies: [wizyta], first: [wizyta] }], // inny wynik kończy ciąg tej liczby
+    ]) {
+      const env = environment(false, true), payload = { ...record({ ...advanced, data: { boneAgeMonths: 108, measurements } }), visit };
+      const przed = clone(payload.advanced);
+      env.api.applyLoadedData(clone(payload), options);
+      env.api._ensureCurrentMeasurementInHistory(payload);
+      expect(payload.advanced.data.measurements.map((row) => [row.uid, row.boneAgeYears]))
+        .toEqual([...measurements.map((row) => [row.uid, row.boneAgeYears]), ['m-visit-fikcyjna', wWierszu]]);
+      expect({ ...payload.advanced, data: null }).toEqual({ ...przed, data: null });
+      expect(env.ba.capture()).toEqual({ version: 1, current: null, last: { ...study(), source: 'legacy' },
+        ...(spis && { undated: [{ years: 9, atAgeMonths: 123, named: [], ...spis }] }) });
+    }
+  });
+
+  it('strona bez wspólnej reguły odczytu: historyczny payload bez kontekstu nie wpisuje BA do wiersza historii i zostawia je w karcie bez daty', () => {
     const env = environment();
     const payload = record();
     env.api._ensureCurrentMeasurementInHistory(payload);
@@ -183,7 +215,7 @@ describe('P-WIEK-KOSTNY-WIZYTA — badanie należy do wizyty, a poprzednie BA po
     expect(env.ba.capture()).toEqual({ version: 1, current: null, last: { years: 9, atAgeMonths: 123, dateISO: null, source: 'legacy' } });
   });
 
-  it('wartość bez daty zapisana z kontekstem też nie trafia do wiersza, a datowana trafia; Free bez zmian', () => {
+  it('strona bez wspólnej reguły odczytu: wartość bez daty zapisana z kontekstem też nie trafia do wiersza, a datowana trafia; Free bez zmian', () => {
     const env = environment(), undated = { ...study(), source: 'legacy' };
     const archived = (current) => {
       const payload = record({ boneAgeContext: context(current) });
@@ -201,18 +233,20 @@ describe('P-WIEK-KOSTNY-WIZYTA — badanie należy do wizyty, a poprzednie BA po
   });
 
   it('ponowne przeniesienie wizyty do historii wpisuje jej wiek kostny do wiersza, który już stoi pod jej identyfikatorem', () => {
-    const env = environment(), wiersz = { uid: 'm-wizyta', ageYears: 10.25, ageMonths: 123, height: 141, weight: 32, boneAgeYears: 8, dateISO: '2026-03-10' };
-    const poPrzeniesieniu = (current) => {
-      const payload = record({ boneAgeContext: context(current), data: { measurements: [clone(wiersz)] } });
+    const env = environment(false, true), wiersz = { uid: 'm-wizyta', ageYears: 10.25, ageMonths: 123, height: 141, weight: 32, boneAgeYears: 8, dateISO: '2026-03-10' };
+    const poPrzeniesieniu = (current, wczesniej = []) => {
+      const payload = record({ boneAgeContext: context(current), data: { measurements: [...wczesniej, clone(wiersz)] } });
       Object.assign(payload.user, { measurementUid: 'm-wizyta', measuredAtISO: '2026-03-10' });
-      env.win.VildaGrowthMode = { free: () => false, pro: () => true, pending: () => false };
       env.api._ensureCurrentMeasurementInHistory(payload);
       return payload.advanced.data.measurements;
     };
     expect(poPrzeniesieniu(study())).toEqual([{ ...wiersz, boneAgeYears: 9 }]);
-    // Puste pole i wartość bez czasu oznaczenia nie zmieniają wiersza.
+    // Tak samo dawna wartość bez daty, gdy ta wizyta jest jej pierwszym pomiarem.
+    const dawna = { ...study(), source: 'legacy' }, pierwszy = { uid: 'm-111', ageYears: 9.25, ageMonths: 111, height: 135, weight: 27, boneAgeYears: 9 };
+    expect(poPrzeniesieniu(dawna)).toEqual([{ ...wiersz, boneAgeYears: 9 }]);
+    // Puste pole i kopia wartości z wcześniejszego pomiaru nie zmieniają wiersza.
     expect(poPrzeniesieniu(null)).toEqual([wiersz]);
-    expect(poPrzeniesieniu({ ...study(), source: 'legacy' })).toEqual([wiersz]);
+    expect(poPrzeniesieniu(dawna, [clone(pierwszy)])).toEqual([pierwszy, wiersz]);
     // Wiersz z tym identyfikatorem przy innym wieku to inny pomiar.
     Object.assign(wiersz, { ageYears: 122 / 12, ageMonths: 122 });
     expect(poPrzeniesieniu(study())).toEqual([wiersz]);

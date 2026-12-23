@@ -1,4 +1,4 @@
-// P-WIEK-KOSTNY-ODCZYT na telefonie, w powłoce app.html: zdanie o wartości bez daty badania i przycisk „To badanie jest z tego
+// P-WIEK-KOSTNY-ODCZYT na telefonie, w powłoce app.html: zdanie o wartości przepisanej z wcześniejszego pomiaru i przycisk „To badanie jest z tego
 // pomiaru” mieszczą się w szerokości ekranu, a przycisk da się nacisnąć palcem. Działanie: wiek-kostny-potwierdzenie.spec.mjs.
 // Dane fikcyjne; sejf efemeryczny.
 import { expect, test } from '../support/test-czas.mjs';

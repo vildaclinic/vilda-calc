@@ -211,6 +211,7 @@
     var przy = num(input.wiekKostnyMies), teraz = num(input.wiekMies), czas = '';
     if (input.wiekKostnyMies === null) czas = ', czas oznaczenia nieznany';
     else if (przy != null && (teraz == null || Math.round(przy) !== Math.round(teraz))) czas = ', oznaczony w wieku ' + lata(przy);
+    if (input.wiekKostnyPrzyjety) czas += ', daty badania nie zapisano';
     return poz(5, tytul, ba < prog ? ST.SPELNIONE : ST.NIESPELNIONE,
       fmt(ba, 1) + ' roku' + czas + ' (próg ' + prog + ' lat)');
   }

@@ -347,7 +347,7 @@ test('normy tempa i prognoza używają ostatniego badania przy 12 miesiącach, p
   expect((await markerySiatki(page)).length).toBe(1);
 });
 
-test('dawny zapis bez pochodzenia badania pozostaje legacy po Odtwórz zapis, F5 i przejściu do DocPro', async ({ page }) => {
+test('dawny zapis bez pochodzenia badania: wynik jest z wizyty, w której go wpisano, a zapis pozostaje legacy po Odtwórz zapis, F5 i przejściu do DocPro', async ({ page }) => {
   test.setTimeout(300_000);
   await otworzKonto(page);
   await page.evaluate(async () => {
@@ -367,12 +367,10 @@ test('dawny zapis bez pochodzenia badania pozostaje legacy po Odtwórz zapis, F5
     const wynik = await stan(page);
     expect(wynik.current).toBe(9);
     expect(wynik.context.current).toMatchObject({ years: 9, source: 'legacy', atAgeMonths: 123 });
-    expect(wynik.trajectoryBoneAge).toEqual({ baMonths: 108, atAgeMonths: null });
-    expect(wynik.velocity.basis).toBe('generic');
-    expect(wynik.velocity.boneAgeOmittedReason).toBe('unknown-time');
-    // P-WIEK-KOSTNY-ODCZYT, zasada 4: wartość bez czasu oznaczenia nie należy do tego pomiaru, więc siatka nie rysuje jej
-    // znacznika przy wieku wizyty (wcześniej rysowała, jakby badanie zrobiono tego dnia).
-    expect((await markerySiatki(page)).length).toBe(0);
+    // P-WIEK-KOSTNY-ODCZYT, zasada 4: żaden wcześniejszy pomiar nie ma tej liczby, więc badanie jest z tej wizyty.
+    expect(wynik.trajectoryBoneAge).toEqual({ baMonths: 108, atAgeMonths: 123 });
+    expect(wynik.velocity.basis).toBe('boneAge');
+    expect((await markerySiatki(page)).length).toBe(1);
   };
   await sprawdzLegacy();
   await page.reload({ waitUntil: 'load' });

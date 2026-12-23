@@ -96,6 +96,8 @@
       wiekKostnyLat: baM != null && baM > 0 ? baM / 12 : null,
       // Wiek w dniu badania; null, gdy czas oznaczenia jest nieznany (P-WIEK-KOSTNY-ODCZYT).
       wiekKostnyMies: badanie ? num(badanie.atAgeMonths) : null,
+      // Daty badania nie zapisano: przyjęto pierwszy pomiar z tą liczbą.
+      wiekKostnyPrzyjety: !!badanie && badanie.przyjete === true,
       tempoCmRok: v ? num(v.cmPerYear) : null,
       tempoOknoMies: v ? num(v.gapM) : null,
       tempoOknoDni: v ? num(v.gapDays) : null,

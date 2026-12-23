@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 // chart, or accepted from the database when a visit is saved, takes its study along.
 // Reviewed in the readable fragment.
 const base = '8f3666a0300665151b706bfc0c10313c49a1c04be10896751a42dc0fafd885ce';
-const integrated = 'b7879ca38fbae8ba8f6be3e2acda9ee37f786ae578074d224e39131b26fbb832';
+const integrated = 'a41a95443e6c42e9d1623ffc99f75b07a79075d0ab2430c94612d90d29bc95cf';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./wiek-kostny-odczyt-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'P-WIEK-KOSTNY-ODCZYT';
@@ -58,7 +58,7 @@ const ctx=study?{boneAge:study.norma}:Number.isFinite(l.boneAgeYears)?{boneAge:{
 const stage=study&&visit?v.VildaPubertyAssessment?.gonadalContext?.(payload.user,{sex,currentAgeMonths:l.ageMonths,measuredAtISO:payload.user.measuredAtISO,scope:"growth"}):null;
 if(stage?.usableForGrowth===true)Object.assign(ctx,{tannerStage:stage.stage,tannerKind:stage.kind,tannerAtAgeMonths:stage.ageMonths});
 `],
-  // The patient's markers of a value of unknown time outlive a visit saved without them, and a merge of two records.
+  // The patient's lists of measurements with an undated value outlive a visit saved without them, and a merge of two records.
   ['  const kontekst=BAK_kontekst(t)||BAK_kontekst(e),wynik=BAK_legacyNo(t,e,Ba1);\n',
     '  const kontekst=MeasurementStudyKept(BAK_kontekst(t),BAK_kontekst(e)),wynik=BAK_legacyNo(t,e,Ba1);\n'],
   ['(n[c]=JSON.parse(JSON.stringify(r[c])))});return{payload:n,stats:o}}', '(n[c]=JSON.parse(JSON.stringify(r[c])))});MeasurementStudyMerge(n,t,r);return{payload:n,stats:o}}'],
@@ -77,14 +77,15 @@ if(stage?.usableForGrowth===true)Object.assign(ctx,{tannerStage:stage.stage,tann
 `],
   ['    Pr(payload);\n  }\n  return {updated: true};', '    Pr(payload);\n  }\n  follow(bone);\n  return {updated: true};'],
   ['  const payload = record.snapshots[0].payload;\n  for (const {list, row} of group.copies) list.splice(',
-    '  const payload = record.snapshots[0].payload, follow = MeasurementStudyFollow(payload, group);\n  let bone;\n  for (const {list, row} of group.copies) list.splice('],
+    '  const payload = record.snapshots[0].payload, follow = MeasurementStudyFollow(payload, group);\n  let bone, assumed;\n  for (const {list, row} of group.copies) list.splice('],
   ["    if (!latest) throw new Error('To jedyny pomiar pacjenta. Możesz poprawić jego wartości przyciskiem „Edytuj”.');\n",
     `    if (!latest) throw new Error('To jedyny pomiar pacjenta. Możesz poprawić jego wartości przyciskiem „Edytuj”.');
-    // P-WIEK-KOSTNY-ODCZYT: this row becomes the visit's measurement. Its own dated bone age becomes the visit's.
+    // P-WIEK-KOSTNY-ODCZYT: this row becomes the visit's measurement. Its own study becomes the visit's.
     const study = MeasurementStudies({...payload, user: null}, latest)?.badanie;
-    if (study && study.lata === BbaLata(latest) && study.atAgeMonths === tn(latest) && study.uid === (latest.uid || null)) bone = study.lata;
+    if (study && study.lata === BbaLata(latest) && study.atAgeMonths === tn(latest) && study.uid === (latest.uid || null))
+      [bone, assumed] = [study.lata, study.przyjete];
 `],
-  ['    Bzw_dataAwansu(payload, latest, record);\n    Pr(payload);\n  }\n', '    Bzw_dataAwansu(payload, latest, record);\n    Pr(payload);\n  }\n  follow(bone, true);\n'],
+  ['    Bzw_dataAwansu(payload, latest, record);\n    Pr(payload);\n  }\n', '    Bzw_dataAwansu(payload, latest, record);\n    Pr(payload);\n  }\n  follow(bone, true, assumed);\n'],
 ];
 
 function transform(source, reverse) {

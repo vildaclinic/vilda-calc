@@ -141,17 +141,27 @@ describe('Historia: wiek kostny pomiaru tej wizyty', () => {
     const wPolu = await zapisz({rows, current:st(11, 138)});
     expect(await wPolu.historia()).toMatchObject({wpisy:[[138, 138, 11], [126, 133.5, null]], obserwacje:[]});
     await sprzatnij();
-    // Ta sama liczba bez czasu oznaczenia, przepisana kiedyś do tego wiersza, nie jest badaniem tej wizyty.
-    const dawna = await zapisz({rows, current:legacy(9, 138)}), d = await dawna.historia();
-    expect(d.wpisy).toEqual([[138, 138, null], [126, 133.5, null]]);
+    // Ta sama liczba bez daty badania, przepisana do tego wiersza z pomiaru sprzed dwóch lat, nie jest badaniem tej wizyty.
+    const dawna = await zapisz({rows:[row(114, {height:128.5, boneAgeYears:9}), ...rows], current:legacy(9, 138)}), d = await dawna.historia();
+    expect(d.wpisy).toEqual([[138, 138, null], [126, 133.5, null], [114, 128.5, 9]]);
     expect(d.kropki).toEqual(d.wpisy);
     expect(d.obserwacje).toEqual([]);
   });
 
-  it('wartość bez czasu oznaczenia nie należy do pomiaru wizyty', async () => {
+  it('dawna wartość bez daty z pola wizyty jest jej badaniem, gdy ta liczba nie stoi przy wcześniejszym pomiarze', async () => {
     const k = await zapisz({current:legacy(9, 138)}), h = await k.historia();
-    expect(h.wpisy).toEqual([[138, 138, null], [126, 133.5, null]]);
-    expect(h.obserwacje).toEqual([]);
+    expect(h.wpisy).toEqual([[138, 138, 9], [126, 133.5, null]]);
+    expect(h.kropki).toEqual(h.wpisy);
+    expect(h.obserwacje).toEqual(['growth-slowdown']);
+    await sprzatnij();
+    // Kopia z pomiaru sprzed dwóch lat i wartość, o której nie wiadomo, w której wizycie ją zapisano.
+    for (const [opis, wczesniej] of [[{rows:[row(114, {height:128.5, boneAgeYears:9}), row(126)], current:legacy(9, 138)}, 9],
+      [{rows:[row(114, {height:128.5}), row(126)], last:legacy(9, null)}, null]]) {
+      const inna = await zapisz(opis), i = await inna.historia();
+      expect(i.wpisy).toEqual([[138, 138, null], [126, 133.5, null], [114, 128.5, wczesniej]]);
+      expect(i.obserwacje).toEqual([]);
+      await sprzatnij();
+    }
   });
 });
 
@@ -172,33 +182,35 @@ describe('Historia: różne wieki kostne wcześniejszego pomiaru', () => {
     expect((await zgodne.historia()).konflikty).toEqual([]);
   });
 
-  it('przepisana wartość bez czasu: wpis i wykres bez wieku kostnego albo z wartością punktu GH', async () => {
-    const rows = [row(114, {boneAgeYears:8}), row(126, {boneAgeYears:12})];
+  it('dawna wartość bez daty: wiek kostny pokazuje jej pierwszy pomiar, a kopia nic albo wartość swojego punktu GH', async () => {
+    const rows = [row(114, {boneAgeYears:8}), row(120, {boneAgeYears:12, height:130}), row(126, {boneAgeYears:12})];
     const k = await zapisz({rows, last:legacy(12, 138)}), h = await k.historia();
-    expect(h.wpisy).toEqual([[138, 138, null], [126, 133.5, null], [114, 133.5, 8]]);
+    expect(h.wpisy).toEqual([[138, 138, null], [126, 133.5, null], [120, 130, 12], [114, 133.5, 8]]);
     expect(h.kropki).toEqual(h.wpisy);
-    expect((await k.glowa()).advanced.data.measurements.map(r => r.boneAgeYears)).toEqual([8, 12]);
+    expect((await k.glowa()).advanced.data.measurements.map(r => r.boneAgeYears)).toEqual([8, 12, 12]);
     await sprzatnij();
     const zPunktem = await zapisz({rows, last:legacy(12, 138), points:[punkt('a', 9.5, {measurementUid:'m-126'})]}), z = await zPunktem.historia();
-    expect(z.wpisy).toEqual([[138, 138, null], [126, 133.5, 9.5], [114, 133.5, 8]]);
+    expect(z.wpisy).toEqual([[138, 138, null], [126, 133.5, 9.5], [120, 130, 12], [114, 133.5, 8]]);
     expect(z.kropki).toEqual(z.wpisy);
     expect(z.konflikty).toEqual([['m-126', {liczona:9.5, wPunktach:[9.5], wiersz:12}]]);
     await sprzatnij();
-    // Pomiar późniejszy niż wizyta wpisana z datą wsteczną.
-    const pozniejszy = await zapisz({rows:[row(138, {boneAgeYears:12})], user:wstecz, current:legacy(12, 138)});
-    expect((await pozniejszy.historia()).wpisy).toEqual([[138, 133.5, null], [126, 133.5, null]]);
+    // Kopia przy pomiarze późniejszym niż wizyta wpisana z datą wsteczną.
+    const pozniejszy = await zapisz({rows:[row(120, {boneAgeYears:12, height:130}), row(138, {boneAgeYears:12})], user:wstecz, last:legacy(12, 138)});
+    expect((await pozniejszy.historia()).wpisy).toEqual([[138, 133.5, null], [126, 133.5, null], [120, 130, 12]]);
     await sprzatnij();
     const free = await zapisz({rows, last:legacy(12, 138)}, 'free');
     expect((await free.d.v.listPatientTimelineEvents(free.patientId)).filter(e => e.boneAgeConflict)).toEqual([]);
   });
 
-  it('punkt GH bez wiersza z przepisaną wartością bez czasu: wpis bez wieku kostnego, inna wartość zostaje', async () => {
-    const bezWiersza = {measurementUid:undefined, ageYears:10, ageMonths:0, height:130, weight:25};
-    const k = await zapisz({rows:[row(114, {boneAgeYears:8})], last:legacy(12, 138), points:[punkt('a', 12, bezWiersza)]});
-    expect((await k.historia()).wpisy).toEqual([[138, 138, null], [120, 130, null], [114, 133.5, 8]]);
+  it('dawna wartość bez daty w punktach GH bez wiersza: pokazuje ją pierwszy punkt, kopia nie, inna wartość zostaje', async () => {
+    const pierwszy = punkt('a', 12, {ageYears:10, ageMonths:0, height:130, weight:25});
+    const kolejny = ba => punkt('b', ba, {ageMonths:10, height:135, weight:27});
+    const k = await zapisz({rows:[row(114, {boneAgeYears:8})], last:legacy(12, 138), points:[pierwszy, kolejny(12)]}), h = await k.historia();
+    expect(h.wpisy).toEqual([[138, 138, null], [130, 135, null], [120, 130, 12], [114, 133.5, 8]]);
+    expect(h.kropki).toEqual(h.wpisy);
     await sprzatnij();
-    const inny = await zapisz({rows:[row(114, {boneAgeYears:8})], last:legacy(12, 138), points:[punkt('a', 9.5, bezWiersza)]});
-    expect((await inny.historia()).wpisy).toEqual([[138, 138, null], [120, 130, 9.5], [114, 133.5, 8]]);
+    const inny = await zapisz({rows:[row(114, {boneAgeYears:8})], last:legacy(12, 138), points:[pierwszy, kolejny(9.5)]});
+    expect((await inny.historia()).wpisy).toEqual([[138, 138, null], [130, 135, 9.5], [120, 130, 12], [114, 133.5, 8]]);
   });
 
   it('pole wizyty i jej własny wiersz z inną wartością: wpis wizyty pokazuje obie', async () => {
@@ -236,7 +248,10 @@ describe('Automatyczna obserwacja: badanie, które się liczy dla najnowszego po
     ['wiersz sprzed 12 miesięcy', {rows:[row(126, {boneAgeYears:9})]}, true],
     ['ostatni znany sprzed 12 miesięcy', {last:st(9, 126)}, true],
     ['ostatni znany sprzed 13 miesięcy', {last:st(9, 125)}, false],
-    ['wartość bez czasu oznaczenia', {last:legacy(9, 126)}, false],
+    ['dawna wartość bez daty z wizyty sprzed 12 miesięcy', {last:legacy(9, 126)}, true],
+    ['dawna wartość bez daty z wizyty sprzed 13 miesięcy', {last:legacy(9, 125)}, false],
+    ['kopia sprzed 12 miesięcy, pierwszy pomiar sprzed 18', {rows:[row(120, {boneAgeYears:9, height:130}), row(126, {boneAgeYears:9})], last:legacy(9, 138)}, false],
+    ['dawna wartość, o której nie wiadomo, w której wizycie ją zapisano', {last:legacy(9, null)}, false],
     ['badanie późniejsze niż pomiar', {last:st(9, 144)}, false],
   ])('%s', async (_, opis, wolne) => {
     const k = await zapisz(opis);
@@ -293,6 +308,22 @@ describe('Granice odczytu', () => {
     expect(await k.v.getPatient(k.patientId)).toEqual(przed);
   });
 
+  it('odczyt przypisuje dawną wartość do pierwszego pomiaru, ale niczego przy tym nie zapisuje', async () => {
+    for (const opis of [{rows:[row(120, {boneAgeYears:9, height:130}), row(126, {boneAgeYears:9})], current:legacy(9, 138)}, {bez:true, advanced:{boneAgeYears:9}}]) {
+      const k = await zapisz(opis), przed = await k.v.getPatient(k.patientId), wizyty = await k.v.getPatientVisits(k.patientId);
+      const karta = await k.glowa(), kopia = JSON.stringify(karta);
+      expect(k.T.badaniaZapisu(karta).badanie).toMatchObject({lata:9, atAgeMonths:opis.bez ? 138 : 120, przyjete:true});
+      k.T.badaniaZapisu(karta, {ageMonths:130, height:135, weight:27});
+      expect(JSON.stringify(karta)).toBe(kopia);
+      await k.historia();
+      await k.ocena();
+      expect(await k.v.getPatient(k.patientId)).toEqual(przed);
+      expect(await k.v.getPatientVisits(k.patientId)).toEqual(wizyty);
+      expect(JSON.stringify(przed)).not.toContain('undated');
+      await sprzatnij();
+    }
+  });
+
   it('Free i strona bez wspólnej reguły: wynik jak dotąd', async () => {
     const opis = {current:st(9, 138), points:[gh('o', 138, 9.5)], user:stadium(4)};
     const bez = await zapisz(opis, 'pro', true), h = await bez.historia();
@@ -326,26 +357,43 @@ describe('Poprawka pomiaru: wiek kostny tej wizyty', () => {
     expect(await k.kontekst()).toEqual({version:1, current:st(9, 137, {id:'b-1', dateISO:dni[137]}), last:st(8, 120)});
   });
 
-  it('zmiana daty zabiera badanie wizyty, a wartość bez czasu oznaczenia zostaje na miejscu', async () => {
+  it('zmiana daty zabiera badanie wizyty, także dawną wartość bez daty, która jest badaniem tej wizyty', async () => {
     const k = await zapisz({current:st(9, 138, {id:'b-1', dateISO:dni[138]}), last:st(8, 120)});
     await k.popraw(UID, {ageMonths:137, dateISO:dni[137]});
     expect(await k.kontekst()).toEqual({version:1, current:st(9, 137, {id:'b-1', dateISO:dni[137]}), last:st(8, 120)});
     expect((await k.glowa()).advanced.boneAgeYears).toBe(9);
     expect((await k.historia()).opis).toContain('≥5 cm/rok — wg wieku kostnego 9 lat');
     await sprzatnij();
-    const dawna = await zapisz({current:legacy(9, 138)}), przed = await dawna.kontekst();
+    const dawna = await zapisz({current:legacy(9, 138)});
     await dawna.popraw(UID, {ageMonths:137, dateISO:dni[137]});
-    // Dawna wartość bez zmian. Obok powstaje spis pomiarów, do których ją przepisano (tu żadnego poza pomiarem wizyty).
-    expect(await dawna.kontekst()).toEqual({...przed, undated:[{years:9, atAgeMonths:138, copies:[], named:[]}]});
+    expect(await dawna.kontekst()).toEqual({version:1, current:legacy(9, 137), last:null});
+    expect(await dawna.badanie()).toEqual([9, 137, 'wizyta']);
+    expect((await dawna.historia()).wpisy).toEqual([[137, 138, 9], [126, 133.5, null]]);
   });
 
-  it('nowe badanie nie kasuje wartości bez czasu oznaczenia, także w karcie bez kontekstu wizyty', async () => {
+  it('zmiana daty wizyty, której pole ma tylko kopię: badaniem zostaje pierwszy pomiar', async () => {
+    const k = await zapisz({rows:[row(114, {height:128.5, boneAgeYears:9}), row(126)], current:legacy(9, 138)});
+    await k.popraw(UID, {ageMonths:137, dateISO:dni[137]});
+    expect((await k.kontekst()).current).toEqual(legacy(9, 137));
+    expect(await k.badanie()).toEqual([9, 114, 'historia']);
+    expect((await k.historia()).wpisy).toEqual([[137, 138, null], [126, 133.5, null], [114, 128.5, 9]]);
+  });
+
+  it('nowe badanie zastępuje dawną wartość, którą miała tylko ta wizyta; gdy stoi też przy innym pomiarze, zostaje w karcie', async () => {
     for (const opis of [{current:legacy(12, 138)}, {bez:true, advanced:{boneAgeYears:12}}]) {
       const k = await zapisz(opis);
       await k.popraw(UID, {boneAgeYears:9});
-      expect(await k.kontekst()).toEqual({version:1, current:st(9, 138, {id:expect.any(String)}), last:legacy(12, 138),
-        undated:[{years:12, atAgeMonths:138, copies:[], named:[]}]});
+      expect(await k.kontekst()).toEqual({version:1, current:st(9, 138, {id:expect.any(String)}), last:null});
       expect(await k.badanie()).toEqual([9, 138, 'wizyta']);
+      await k.popraw(UID, {boneAgeYears:null});
+      expect([await k.badanie(), (await k.historia()).wpisy]).toEqual([null, [[138, 138, null], [126, 133.5, null]]]);
+      await sprzatnij();
+      const obok = await zapisz({...opis, rows:[row(126, {boneAgeYears:12})]});
+      await obok.popraw(UID, {boneAgeYears:9});
+      expect(await obok.kontekst()).toEqual({version:1, current:st(9, 138, {id:expect.any(String)}), last:legacy(12, 138),
+        undated:[{years:12, atAgeMonths:138, copies:[{uid:'m-126', atAgeMonths:126}, {uid:UID, atAgeMonths:138}], first:[{uid:'m-126', atAgeMonths:126}], named:[]}]});
+      await obok.popraw(UID, {boneAgeYears:null});
+      expect(await obok.badanie()).toEqual([12, 126, 'historia']);
       await sprzatnij();
     }
   });
@@ -410,13 +458,18 @@ describe('Poprawka i usunięcie wcześniejszego pomiaru: „ostatni znany” idz
     }
   });
 
-  it('wartość bez czasu oznaczenia i badanie innego miesiąca zostają bez zmian', async () => {
-    // Przy wartości bez czasu dochodzi tylko spis pomiarów, które ją przepisały.
-    for (const [last, spis] of [[legacy(9, 126), {undated:[expect.objectContaining({years:9, named:[]})]}], [st(9, 130), {}]]) {
-      const k = await zapisz({...opis, last}), przed = await k.kontekst();
-      await k.popraw('m-126', {ageMonths:120, dateISO:dni[120]});
-      await k.popraw('m-126', {boneAgeYears:null});
-      await k.usun('m-126');
+  it('dawna wartość bez daty i badanie innego miesiąca zostają w „ostatnim znanym” bez zmian', async () => {
+    // Za pomiarem idzie odczyt dawnej wartości: poprawiony pomiar jest jej badaniem, a skasowana wszędzie już nie wraca.
+    // Dochodzi tylko spis pomiarów z tą liczbą.
+    for (const [last, po, spis] of [[legacy(9, 126), [[9, 120, 'historia'], null, null], {undated:[expect.objectContaining({years:9, copies:[{uid:'m-126', atAgeMonths:120}]})]}],
+      [st(9, 130), [[9, 130, 'wczesniejsza-wizyta'], [9, 130, 'wczesniejsza-wizyta'], [9, 130, 'wczesniejsza-wizyta']], {}]]) {
+      const k = await zapisz({...opis, last}), przed = await k.kontekst(), wyniki = [];
+      for (const zmien of [() => k.popraw('m-126', {ageMonths:120, dateISO:dni[120]}), () => k.popraw('m-126', {boneAgeYears:null}), () => k.usun('m-126')]) {
+        await zmien();
+        wyniki.push(await k.badanie());
+      }
+      expect(wyniki).toEqual(po);
+      expect(k.T.badaniaZapisu(await k.glowa()).bezCzasu).toBe(null);
       expect(await k.kontekst()).toEqual({...przed, ...spis});
       await sprzatnij();
     }
@@ -440,12 +493,24 @@ describe('Usunięcie pomiaru tej wizyty', () => {
     expect((await k.glowa()).advanced).toMatchObject({boneAgeYears:null, data:{boneAgeMonths:null}});
   });
 
-  it('wartość bez czasu oznaczenia przepisana do wiersza nie staje się badaniem', async () => {
-    for (const opis of [{last:legacy(12, 126)}, {bez:true, advanced:{boneAgeYears:12}}]) {
-      const k = await zapisz({...opis, rows:[row(126, {boneAgeYears:12})]});
+  it('dawna wartość w wierszu, który zajmuje miejsce wizyty: pierwszy pomiar jest badaniem, a kopia nie', async () => {
+    const pierwszy = {boneAgeYears:12, height:130}, dawne = [{last:legacy(12, 126)}, {current:legacy(12, 138)}, {bez:true, advanced:{boneAgeYears:12}}];
+    for (const opis of dawne) {
+      const sam = await zapisz({...opis, rows:[row(126, {boneAgeYears:12})]});
+      await sam.usun(UID);
+      expect(sam.T.badaniaZapisu(await sam.glowa())).toMatchObject({badanie:{lata:12, atAgeMonths:126, przyjete:true}, wizyta:{lata:12}, bezCzasu:null});
+      expect((await sam.historia()).wpisy).toEqual([[126, 133.5, 12]]);
+      await sprzatnij();
+      const k = await zapisz({...opis, rows:[row(120, pierwszy), row(126, {boneAgeYears:12})]});
       await k.usun(UID);
-      expect(await k.badanie()).toBe(null);
-      expect(k.T.badaniaZapisu(await k.glowa()).bezCzasu).toBe(12);
+      expect(k.T.badaniaZapisu(await k.glowa())).toMatchObject({badanie:{lata:12, atAgeMonths:120, przyjete:true}, wizyta:null, bezCzasu:null});
+      expect((await k.historia()).wpisy).toEqual([[126, 133.5, null], [120, 130, 12]]);
+      await sprzatnij();
+      // Liczba skasowana wcześniej przy pierwszym pomiarze: kopia, która zajmuje miejsce wizyty, nie staje się przez to badaniem.
+      const bez = await zapisz({...opis, rows:[row(120, pierwszy), row(126, {boneAgeYears:12})]});
+      await bez.popraw('m-120', {boneAgeYears:null});
+      await bez.usun(UID);
+      expect(bez.T.badaniaZapisu(await bez.glowa())).toMatchObject({badanie:null, wizyta:null, bezCzasu:12, doPrognozy:null});
       await sprzatnij();
     }
   });
@@ -470,37 +535,82 @@ describe('Wartości, których sejf nie przyjmuje, i tryb Free', () => {
   });
 });
 
-// Decyzja właściciela z 23.12.2026: dawna wartość bez daty badania zostaje bez daty, dopóki lekarz nie wskaże jej pomiaru.
-describe('Wartość bez czasu oznaczenia i jej wskazany pomiar', () => {
+// Decyzja właściciela z 23.12.2026: dawna wartość bez daty badania należy do pierwszego pomiaru z tą liczbą („Przypisz do pierwszego”).
+// Inny pomiar może wskazać lekarz.
+describe('Dawna wartość bez daty: pierwszy pomiar, kopie i pomiar wskazany przez lekarza', () => {
   const p = m => ({uid:'m-' + m, atAgeMonths:m});
-  // copies — pomiary z przepisaną liczbą, named — wskazane jako badanie.
-  const znacznik = (copies, named = []) => [{years:9, atAgeMonths:132, copies:copies.map(p), named:named.map(p)}];
-  const kopie = () => [row(120, {boneAgeYears:9, height:130}), row(126, {boneAgeYears:9})];
+  // copies — pomiary z tą liczbą, first — najwcześniejszy z nich, named — wskazane jako badanie.
+  const znacznik = (copies, named = []) => [{years:9, atAgeMonths:132, copies:copies.map(p), first:copies.slice(0, 1).map(p), named:named.map(p)}];
+  // Pierwszy pomiar (114 mies.) i dwie kopie.
+  const kopie = () => [row(114, {boneAgeYears:9, height:128}), row(120, {boneAgeYears:9, height:130}), row(126, {boneAgeYears:9})];
   const przepisane = async k => k.T.badaniaZapisu(await k.glowa()).przepisane.map(r => r.ageMonths);
   const undated = async k => (await k.kontekst()).undated;
-  const wskazana = () => ({rows:kopie(), advanced:{boneAgeContext:{version:1, current:null, last:legacy(9, 132), undated:znacznik([120, 126], [126])}}});
+  const wskazana = () => ({rows:kopie(), advanced:{boneAgeContext:{version:1, current:null, last:legacy(9, 132), undated:znacznik([114, 120, 126], [126])}}});
   const stan = async k => [await k.badanie(), await przepisane(k)];
+  const bezCzasu = async k => k.T.badaniaZapisu(await k.glowa()).bezCzasu;
+
+  // „Edytuj” i „Usuń pomiar” przy pierwszym pomiarze.
+  it('poprawiony wiek pierwszego pomiaru nie zabiera mu badania, także gdy nie jest już najwcześniejszy', async () => {
+    for (const [ageMonths, dateISO] of [[116, '2024-08-17'], [130, dni[130]]]) {
+      const k = await zapisz({rows:kopie(), last:legacy(9, 132)});
+      await k.popraw('m-114', {ageMonths, dateISO});
+      expect(await stan(k)).toEqual([[9, ageMonths, 'historia'], [120, 126]]);
+      expect((await k.historia()).wpisy.filter(w => w[2] !== null)).toEqual([[ageMonths, 128, 9]]);
+      await sprzatnij();
+    }
+  });
+
+  it.each([['skasowany wiek kostny', k => k.popraw('m-114', {boneAgeYears:null})], ['usunięty pomiar', k => k.usun('m-114')]])(
+    'pierwszy pomiar, %s, a kopie zostały: żadna nie staje się badaniem, a wartości nie da się przypisać', async (_, zmien) => {
+      for (const opis of [{last:legacy(9, 132)}, {current:legacy(9, 138)}]) {
+        const k = await zapisz({rows:kopie(), ...opis});
+        await zmien(k);
+        expect(k.T.badaniaZapisu(await k.glowa())).toMatchObject({badanie:null, wizyta:null, doPrognozy:null, bezCzasu:9});
+        expect(await przepisane(k)).toEqual([120, 126]);
+        expect((await k.historia()).wpisy.map(w => w[2]).filter(v => v !== null)).toEqual([]);
+        expect((await k.ocena()).basis).not.toBe('boneAge');
+        expect((await k.glowa()).advanced.data.measurements.filter(w => w.uid !== 'm-114').map(w => w.boneAgeYears)).toEqual([9, 9]);
+        // Skasowana przy wszystkich pomiarach, także w polu wizyty, już nie wraca.
+        await k.popraw('m-120', {boneAgeYears:null});
+        await k.usun('m-126');
+        if (opis.current) {
+          expect([...await stan(k), await bezCzasu(k)]).toEqual([null, [], 9]);
+          await k.popraw(UID, {boneAgeYears:null});
+        }
+        expect([...await stan(k), await bezCzasu(k)]).toEqual([null, [], null]);
+        await sprzatnij();
+      }
+    });
+
+  it('inny wynik wpisany przy pierwszym pomiarze zostaje przy nim, a kopie nie stają się badaniami', async () => {
+    const k = await zapisz({rows:kopie(), last:legacy(9, 132)});
+    await k.popraw('m-114', {boneAgeYears:8.5});
+    expect([...await stan(k), await bezCzasu(k)]).toEqual([[8.5, 114, 'historia'], [120, 126], 9]);
+  });
 
   it('nowe badanie wpisane w Historii nie zamienia jej kopii w badania', async () => {
     const k = await zapisz({rows:kopie(), current:legacy(9, 138)});
-    expect(await przepisane(k)).toEqual([120, 126]);
+    expect(await stan(k)).toEqual([[9, 114, 'historia'], [120, 126]]);
     await k.popraw(UID, {boneAgeYears:10});
     expect(await k.badanie()).toEqual([10, 138, 'wizyta']);
     expect(await przepisane(k)).toEqual([120, 126]);
   });
 
   it('ta liczba wpisana w Historii przy pomiarze bez wieku kostnego jest jego badaniem', async () => {
-    const k = await zapisz({rows:[row(120, {boneAgeYears:9, height:130}), row(126)], last:legacy(9, 132)});
+    const k = await zapisz({rows:[...kopie().slice(0, 2), row(126)], last:legacy(9, 132)});
     await k.popraw('m-126', {boneAgeYears:9});
     expect(await k.badanie()).toEqual([9, 126, 'historia']);
     expect(await przepisane(k)).toEqual([120]);
-    expect(await undated(k)).toEqual(znacznik([120], [126]));
+    expect(await undated(k)).toEqual(znacznik([114, 120], [126]));
   });
 
   it('przepisana liczba nie jest pokazana w Historii, a wpisana tam przez lekarza wskazuje pomiar', async () => {
-    const k = await zapisz({rows:kopie(), last:legacy(9, 132)});
+    const k = await zapisz({rows:kopie(), last:legacy(9, 132)}), wpisy = async () => (await k.historia()).wpisy.map(w => [w[0], w[2]]);
+    expect(await wpisy()).toEqual([[138, null], [126, null], [120, null], [114, 9]]);
     await k.popraw('m-126', {boneAgeYears:9});
-    expect([...await stan(k), await undated(k)]).toEqual([[9, 126, 'historia'], [120], znacznik([120, 126], [126])]);
+    expect([...await stan(k), await undated(k)]).toEqual([[9, 126, 'historia'], [120], znacznik([114, 120, 126], [126])]);
+    // Wskazany pomiar jest nowszym badaniem, a pierwszy zostaje wcześniejszym.
+    expect(await wpisy()).toEqual([[138, null], [126, 9], [120, null], [114, 9]]);
   });
 
   it('poprawienie jednej z kopii w Historii nie zamienia wcześniejszych w badania', async () => {
@@ -511,29 +621,36 @@ describe('Wartość bez czasu oznaczenia i jej wskazany pomiar', () => {
 
   it('potwierdzenie idzie za poprawioną datą i znika z wyczyszczoną wartością albo usuniętym pomiarem', async () => {
     const k = await zapisz(wskazana());
-    const bezCzasu = async z => z.T.badaniaZapisu(await z.glowa()).bezCzasu;
     expect([...await stan(k), await bezCzasu(k)]).toEqual([[9, 126, 'historia'], [120], null]);
     await k.popraw('m-126', {ageMonths:130, dateISO:dni[130]});
     expect([...await stan(k), await bezCzasu(k)]).toEqual([[9, 130, 'historia'], [120], null]);
     await k.popraw('m-126', {ageMonths:130, dateISO:dni[130], boneAgeYears:null});
-    // Dawna wartość nie ginie: znów jest „ostatnią znaną” bez daty.
-    expect([...await stan(k), await bezCzasu(k)]).toEqual([null, [120], 9]);
+    // Badaniem jest znowu pierwszy pomiar.
+    expect([...await stan(k), await bezCzasu(k)]).toEqual([[9, 114, 'historia'], [120], null]);
     const u = await zapisz(wskazana());
     await u.usun('m-126');
+    expect([...await stan(u), await bezCzasu(u)]).toEqual([[9, 114, 'historia'], [120], null]);
+    // Gdy pierwszy też stracił tę liczbę, dawna wartość nie ginie, ale nie wiadomo, z którego jest pomiaru.
+    await u.popraw('m-114', {boneAgeYears:null});
     expect([...await stan(u), await bezCzasu(u)]).toEqual([null, [120], 9]);
   });
 
   it('ta liczba wpisana przy złym pomiarze i skasowana nie znika z karty', async () => {
-    const k = await zapisz({rows:[row(120, {height:130}), row(126)], last:legacy(9, 132)});
-    await k.popraw('m-120', {boneAgeYears:9});
-    expect(await stan(k)).toEqual([[9, 120, 'historia'], []]);
-    await k.popraw('m-120', {boneAgeYears:null});
-    expect((await k.kontekst()).last).toEqual(legacy(9, 132));
-    expect(k.T.badaniaZapisu(await k.glowa())).toMatchObject({badanie:null, bezCzasu:9});
+    // Liczby nie ma przy żadnym pomiarze: jest badaniem z wizyty, w której ją zapisano. Bez miesiąca tej wizyty nie da się jej przypisać.
+    for (const [miesiac, wynik] of [[132, [[9, 132, 'wczesniejsza-wizyta'], [], null]], [null, [null, [], 9]]]) {
+      const k = await zapisz({rows:[row(120, {height:130}), row(126)], last:legacy(9, miesiac)});
+      expect([...await stan(k), await bezCzasu(k)]).toEqual(wynik);
+      await k.popraw('m-120', {boneAgeYears:9});
+      expect([...await stan(k), await bezCzasu(k)]).toEqual([[9, 120, 'historia'], [], null]);
+      await k.popraw('m-120', {boneAgeYears:null});
+      expect((await k.kontekst()).last).toEqual(legacy(9, miesiac));
+      expect([...await stan(k), await bezCzasu(k)]).toEqual(wynik);
+      await sprzatnij();
+    }
   });
 
   it('inna liczba wpisana w pustym pomiarze pośrodku nie zamienia wcześniejszych kopii w badania', async () => {
-    const k = await zapisz({rows:[row(120, {boneAgeYears:9, height:130}), row(126), row(130, {boneAgeYears:9, height:134})], last:legacy(9, 132)});
+    const k = await zapisz({rows:[...kopie().slice(0, 2), row(126), row(130, {boneAgeYears:9, height:134})], last:legacy(9, 132)});
     expect(await przepisane(k)).toEqual([120, 130]);
     await k.popraw('m-126', {boneAgeYears:9.5});
     expect(await stan(k)).toEqual([[9.5, 126, 'historia'], [120, 130]]);
@@ -542,28 +659,33 @@ describe('Wartość bez czasu oznaczenia i jej wskazany pomiar', () => {
   it('kopia z poprawioną datą zostaje kopią, także po miesiącu, w którym zapisano wartość', async () => {
     const k = await zapisz({rows:kopie(), last:legacy(9, 126)});
     await k.popraw('m-126', {ageMonths:137, dateISO:dni[137]});
-    expect(await stan(k)).toEqual([null, [120, 137]]);
+    expect(await stan(k)).toEqual([[9, 114, 'historia'], [120, 137]]);
   });
 
   it('dwa pomiary jednego miesiąca: usunięcie jednego nie rusza wskazanego', async () => {
     const drugi = {...row(126, {boneAgeYears:9, height:134}), uid:'m-drugi', dateISO:'2025-06-20'}, opis = wskazana();
     const k = await zapisz({...opis, rows:[...opis.rows, drugi], advanced:{boneAgeContext:{...opis.advanced.boneAgeContext,
-      undated:[{...znacznik([120, 126], [126])[0], copies:[p(120), p(126), {uid:'m-drugi', atAgeMonths:126}]}]}}});
+      undated:[{...znacznik([114, 120, 126], [126])[0], copies:[p(114), p(120), p(126), {uid:'m-drugi', atAgeMonths:126}]}]}}});
     expect(await stan(k)).toEqual([[9, 126, 'historia'], [120, 126]]);
     await k.usun('m-drugi');
     expect(await stan(k)).toEqual([[9, 126, 'historia'], [120]]);
   });
 
   it('starsze badanie z tą samą liczbą, oddzielone inną, zostaje badaniem po poprawce kopii', async () => {
-    const k = await zapisz({rows:[row(114, {boneAgeYears:9, height:128}), row(120, {boneAgeYears:9.5, height:130}), row(126, {boneAgeYears:9})], last:legacy(9, 132)});
-    expect(await przepisane(k)).toEqual([126]);
-    await k.popraw('m-126', {boneAgeYears:10});
-    expect(await stan(k)).toEqual([[10, 126, 'historia'], []]);
+    // 9; 9,5; 9; 9: dwa badania po 9 lat, pierwsze ze 114 mies. i dawna wartość od 126 mies.
+    const k = await zapisz({rows:[row(114, {boneAgeYears:9, height:128}), row(120, {boneAgeYears:9.5, height:130}), row(126, {boneAgeYears:9}),
+      row(130, {boneAgeYears:9, height:134})], last:legacy(9, 132)});
+    expect(await stan(k)).toEqual([[9, 126, 'historia'], [130]]);
+    await k.popraw('m-130', {boneAgeYears:10});
+    expect(await stan(k)).toEqual([[10, 130, 'historia'], []]);
+    // Bez liczby 9,5 ciąg wyglądałby na nieprzerwany. Ze spisu wiadomo, że to nadal dwa badania.
+    await k.popraw('m-120', {boneAgeYears:null});
+    expect((await k.historia()).wpisy.map(w => w[2])).toEqual([null, 10, 9, null, 9]);
   });
 
   it('wskazane badanie tej wizyty idzie za poprawioną datą wizyty i zostaje badaniem po następnym', async () => {
-    const k = await zapisz({rows:[row(126, {boneAgeYears:9})], advanced:{boneAgeContext:{version:1, current:st(9, 138), last:null,
-      undated:[{years:9, atAgeMonths:138, copies:[p(126)], named:[{uid:null, atAgeMonths:138}]}]}}});
+    const wizyta = {uid:null, atAgeMonths:138}, k = await zapisz({rows:kopie().slice(1), advanced:{boneAgeContext:{version:1, current:st(9, 138), last:null,
+      undated:[{years:9, atAgeMonths:138, copies:[p(120), p(126), wizyta], first:[p(120)], named:[wizyta]}]}}});
     await k.popraw(UID, {ageMonths:137, dateISO:dni[137]});
     expect(await stan(k)).toEqual([[9, 137, 'wizyta'], [126]]);
     // Następna wizyta: pomiar tej stoi w historii ze swoim identyfikatorem i datą.

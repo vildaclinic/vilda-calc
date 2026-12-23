@@ -456,8 +456,10 @@
       // Liczba wpisana w oknie przy pomiarze jest jego badaniem tak samo jak potwierdzona przyciskiem.
       var before = row.node && rowValues(row.node), after = { years: boneYears(row.values[4]), uid: row.uid, atAgeMonths: values[0] };
       var was = { years: before ? boneYears(before[4]) : null, uid: row.uid, atAgeMonths: before ? 12 * Number(before[0]) + Number(before[1]) : null };
-      if (!row.protected) context = rule.poprawionyPomiar(context, was, after);
-      if (draft.confirmed.has(row.key)) context = rule.potwierdzBadanie(context, Object.assign(after, { years: draft.confirmed.get(row.key) }));
+      // Jak w formularzu: tylko zmieniony wiersz.
+      if (!row.protected && !(before && [0, 1, 4].every(function (i) { return before[i] === row.values[i]; }))) context = rule.poprawionyPomiar(context, was, after);
+      if (draft.confirmed.has(row.key)) context = rule.potwierdzBadanie(context, Object.assign(after, { years: draft.confirmed.get(row.key),
+        uid: row.uid || (measurement.ghId ? 'gh-' + measurement.ghId : null) }));
       else if (!row.protected && after.years !== null && after.years !== was.years && after.years !== (row.node ? bone.firstYears(row.node) : null)) context = rule.potwierdzBadanie(context, after);
       copies.forEach(function (node, point) {
         if (node && node === row.node && keepsPoint(row, !!row.uid && point.measurementUid === row.uid)) pairs.push({ punkt: point, pomiar: measurement });
@@ -505,7 +507,7 @@
       describe(note.closest('.vhome-growth-entry, label').querySelector('[data-growth-history-field="4"], [data-growth-field]'), note.id, !!text);
     });
   }
-  // Wartość bez daty badania, przepisana dawniej do pomiaru: lekarz może wskazać, że badanie jest właśnie z niego. Do
+  // Wartość przepisana dawniej z wcześniejszego pomiaru: lekarz może wskazać, że badanie jest właśnie z tego. Do
   // „Zastosuj dane” to część szkicu, więc da się ją cofnąć.
   function boneAgeConfirmation(tag, name) {
     var node = el(tag, 'vhome-growth-bone-confirm'), text = el('span'), button = el('button', 'vhome-growth-text-action');
@@ -521,7 +523,7 @@
     return node;
   }
   function refreshBoneAgeConfirmations(reading) {
-    var values = new Map(), visit = w.VildaBoneAge?.capture?.()?.current;
+    var values = new Map(), copied = new Set(), visit = w.VildaBoneAge?.capture?.()?.current;
     if (reading && !measurementsReadOnly()) {
       // Potwierdzenie dotyczy tej liczby przy tym pomiarze: inna liczba albo usunięty wiersz je kończy.
       draft.confirmed.forEach(function (years, name) {
@@ -536,7 +538,9 @@
           return r.node && (r.node === item.pomiar.rowNode || item.pomiar.ghId != null && r.node.getAttribute('data-gh-id') === String(item.pomiar.ghId));
         });
         if (row) values.set(row.key, item.lata);
+        if (row && item.zPomiaru) copied.add(row.key);
       });
+      if (reading.kopiaPola?.zPomiaru) copied.add('visit');
       // Pole tej wizyty pyta, dopóki jego liczba nie jest badaniem także z jej wiersza historii albo punktu leczenia GH.
       if (visit?.source === 'legacy' && boneYears(draft.values.advBoneAge) === visit.years && (draft.confirmed.has('visit') || reading.wizyta?.lata !== visit.years))
         values.set('visit', visit.years);
@@ -548,7 +552,8 @@
       node.dataset.years = String(years);
       var shown = String(years).replace('.', ',') + ' l.';
       setText(node.querySelector('span'), chosen ? 'Po zastosowaniu danych wiek kostny ' + shown + ' będzie badaniem z ' + here + '.'
-        : 'Wiek kostny ' + shown + ' zapisano tu bez daty badania, dlatego nie wchodzi do prognozy ani do normy tempa.');
+        : copied.has(name) ? 'Wiek kostny ' + shown + ' przepisano tu z wcześniejszego pomiaru, więc nie liczy się jako nowe badanie.'
+          : 'Wiek kostny ' + shown + ' zapisano tu bez daty badania, dlatego nie wchodzi do prognozy ani do normy tempa.');
       setText(node.querySelector('button'), chosen ? 'Cofnij' : 'To badanie jest z ' + here);
     });
   }

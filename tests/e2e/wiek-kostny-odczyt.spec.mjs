@@ -1,7 +1,8 @@
 // P-WIEK-KOSTNY-ODCZYT (docs/clinical/ALGORITHMS.md) — jedna zasada wieku kostnego w całej aplikacji:
 //   1) jeden pomiar, jeden wiek kostny; 2) liczy się najnowsze badanie o znanym czasie, nie późniejsze niż pomiar, i każde
 //   zachowuje swój wiek oznaczenia; 3) dwie różne wartości jednego pomiaru: ostrzeżenie, a do wyjaśnienia liczy się wiersz
-//   historii albo pole wizyty; 4) wartość bez czasu oznaczenia nie należy do żadnego pomiaru i nie zasłania badań z datą.
+//   historii albo pole wizyty; 4) dawna wartość bez daty należy do pierwszego pomiaru z tą liczbą, a gdy nie ma jej przy żadnym,
+//   do wizyty, w której ją zapisano. Pozostałe pomiary z tą liczbą to kopie.
 //
 // Ten plik sprawdza w przeglądarce, że Analiza, karta leczenia GH, lista „Punkty leczenia” i Historia mówią o tym samym
 // badaniu: przed zapisem, po „Zakończ wizytę”, po ponownym otwarciu i po F5, a także po poprawce wieku innego pomiaru
@@ -130,7 +131,7 @@ const pomiarHistorii = (lista, wzrost) => lista.getByRole('button', { name: 'Akc
   .filter({ hasText: `Wzrost ${wzrost} cm` });
 const ostrzezeniaHistorii = lista => lista.locator('.vilda-timeline-bone-warning');
 
-const napis = (lata, przy, temu) => `Ostatni znany wiek kostny: ${lata} ${lata.includes(',') ? 'roku' : 'lat'}, oznaczony przy wieku ${przy} (${temu} mies. temu). Wynik pozostaje dostępny dla obliczeń.`;
+const napis = (lata, przy, temu, dopisek = '') => `Ostatni znany wiek kostny: ${lata} ${lata.includes(',') ? 'roku' : 'lat'}, oznaczony przy wieku ${przy} (${temu} mies. temu). ${dopisek}Wynik pozostaje dostępny dla obliczeń.`;
 const norma = frame => frame.evaluate(() => window.advancedGrowthData?.tempo?.normLabel ?? null);
 
 /**
@@ -158,7 +159,7 @@ const UWAGA_9_I_95 = {
   lista: 'Wiek 11 l. 0 mies. Punkt leczenia ma wiek kostny 9,5 l., a historia pomiarów 9,0 l. Obliczenia korzystają z 9,0 l. Sprawdź wynik badania i popraw błędną wartość.',
   historia: '⚠ Różne wieki kostne tego pomiaru: 9,0 l. i 9,5 l. Sprawdź wynik badania.',
 };
-const NORMA_5 = '≥5 cm/rok — wg wieku kostnego ';
+const NORMA_5 = '≥5 cm/rok — wg wieku kostnego ', NORMA_12 = '≥4 cm/rok — wg wieku kostnego 12 lat (okres okołopokwitaniowy)';
 const BADANIE_9 = { normaTempa: NORMA_5 + '9 lat', napisPola: napis('9', '11 lat 0 mies.', 6), pomiar: '134.8', wHistorii: 'Wiek kostny 9,0 l.' };
 const KAFEL = (zrodlo, lata = '9', roznica = '−2,0') => `Wiek kostny (ost.)${lata} l${roznica} l vs metrykalnyz wieku 11 l. 0 mies. · ${zrodlo}`;
 
@@ -230,18 +231,20 @@ for (const { gdzie, popraw, po } of [
   await sprawdzWszedzie(frame, po);
 });
 
-test('3. dawna wartość 12 l. bez czasu oznaczenia i badanie 8 l. z historii: liczy się badanie, napis mówi o obu, a zapis nie wpisuje 12 do żadnego pomiaru', async ({ page }) => {
+test('3. dawna wartość 12 l. z pola poprzedniej wizyty i starsze badanie 8 l.: liczy się 12 l. z tamtej wizyty z dopiskiem o dacie, a zapis wpisuje je tylko do jej pomiaru', async ({ page }) => {
   const frame = await createFictionalAccount(page);
   const id = await zapisz(frame, pacjentka({ imie: 'Iza', rows: wiersze({ 1: 8 }), kontekst: null, dawna: 12 }));
-  const oczekiwane = { normaTempa: NORMA_5 + '8 lat', napisPola: napis('8', '10 lat 6 mies.', 12) + ' W karcie jest też 12 lat o nieznanym czasie oznaczenia.',
-    kafelTekst: 'Wiek kostny (ost.)8 l−2,5 l vs metrykalnyz wieku 10 l. 6 mies. · z historii pomiarów', pomiar: '131.5', wHistorii: 'Wiek kostny 8,0 l.' };
+  // Karta czyta zapis: przed „Zakończ wizytę” wynik stoi w polu tamtej wizyty, potem w wierszu jej pomiaru.
+  const kafel12 = zrodlo => `Wiek kostny (ost.)12 l+0,8 l vs metrykalnyz wieku 11 l. 3 mies. · ${zrodlo} · daty badania nie zapisano`;
+  const oczekiwane = { normaTempa: NORMA_12, napisPola: napis('12', '11 lat 3 mies.', 3, 'Daty badania nie zapisano, przyjęto pierwszy pomiar z tą liczbą. '),
+    pomiar: '136.4', wHistorii: 'Wiek kostny 12,0 l.' };
   await nowaWizyta(frame, id);
-  await sprawdzWszedzie(frame, oczekiwane);
+  await sprawdzWszedzie(frame, { ...oczekiwane, kafelTekst: kafel12('z tej wizyty') });
   await finishVisit(frame, id);
-  await sprawdzWszedzie(frame, oczekiwane);
-  // Pomiar poprzedniej wizyty (11 lat 3 mies.), przy której zapisano dawną wartość, trafia do historii bez wieku kostnego.
+  await sprawdzWszedzie(frame, { ...oczekiwane, kafelTekst: kafel12('z historii pomiarów') });
+  // Pomiar poprzedniej wizyty (11 lat 3 mies.) jest pierwszym z tą liczbą, więc trafia do historii razem z nią.
   const zapis = await najnowszy(frame, id);
-  expect(wZapisie(zapis)).toEqual([[120, null], [126, 8], [132, null], [135, null]]);
+  expect(wZapisie(zapis)).toEqual([[120, null], [126, 8], [132, null], [135, 12]]);
   expect(zapis.ghTherapyPoints.map(p => p.boneAge)).toEqual([null, null, null]);
   expect(zapis.advanced.boneAgeYears ?? null).toBeNull();
   expect(zapis.advanced.boneAgeContext).toMatchObject({ current: null, last: { years: 12, source: 'legacy' } });
@@ -249,14 +252,15 @@ test('3. dawna wartość 12 l. bez czasu oznaczenia i badanie 8 l. z historii: l
 
 test('4. otwarcie i obejrzenie starego zapisu nie zmienia wizyty', async ({ page }) => {
   const frame = await createFictionalAccount(page);
-  // Zapis starszej wersji ze wszystkim naraz: 12 l. bez czasu, przepisane do ostatniego wiersza, a w jego punkcie 9,5 l.
+  // Zapis starszej wersji ze wszystkim naraz: dawne 12 l. w polu wizyty i w ostatnim wierszu, a w punkcie tego wiersza 9,5 l.
+  // Badaniem jest wiersz (pierwszy pomiar z tą liczbą), pole wizyty ma kopię, a różnica z punktem daje ostrzeżenie.
   const id = await zapisz(frame, pacjentka({ imie: 'Lena', rows: wiersze({ 1: 8, 2: 12 }), gh: punkty({ 2: 9.5 }), kontekst: null, dawna: 12 }));
   const przed = await patientRecord(frame, id);
   await openPatientOverview(frame, id);
   await openVisitAnalysis(frame, 'restore');
   await quiet(frame, id);
   expect((await encounter(frame, id)).mode).toBe('edit');
-  await expect.poll(() => norma(frame), { timeout: 30_000 }).toContain('wg wieku kostnego 9 lat 6 mies.');
+  await expect.poll(() => norma(frame), { timeout: 30_000 }).toBe(NORMA_12);
   const okno = await otworzDane(frame);
   await expect(poleWizyty(okno).locator('input')).toHaveValue('12');
   await expect(ostrzezeniaOkna(okno)).toHaveCount(1);
@@ -265,7 +269,7 @@ test('4. otwarcie i obejrzenie starego zapisu nie zmienia wizyty', async ({ page
   await anuluj(okno);
   expect(await stanZapisu(frame)).toBe('saved');
   await leczenie(frame, 'Analiza');
-  await expect(kafel(frame)).toContainText('9,5 l');
+  await expect(kafel(frame)).toHaveText(KAFEL('z historii pomiarów · daty badania nie zapisano', '12', '+1,0'));
   await leczenie(frame, 'Punkty leczenia');
   await expect(ostrzezeniaListy(frame)).toHaveCount(1);
   await expect(ostrzezeniaHistorii(await historia(frame))).toHaveCount(1);
@@ -382,21 +386,22 @@ test('7. F5 w trakcie wizyty: to samo badanie i te same ostrzeżenia, także prz
 
 // ── Poprawki po kontroli całości ──
 
-/** Zapis starszej wersji: 12 l. bez czasu oznaczenia, przepisane także do wiersza 11 l. 0 mies. (134,8 cm). */
+/** Zapis starszej wersji: 12 l. bez daty badania przy 10 l. 6 mies. (131,5 cm), przepisane do wiersza 11 l. 0 mies. (134,8 cm) i pola wizyty. */
 for (const { opis, imie, gh, wHistorii, uwagi } of [
-  { opis: 'Historia nie pokazuje przy nim wieku kostnego', imie: 'Kasia', gh: punkty(), wHistorii: null, uwagi: [] },
-  { opis: 'a jego punkt GH ma 9,5 l.: Historia pokazuje 9,5 l. i ostrzeżenie z obiema wartościami', imie: 'Hela', gh: punkty({ 2: 9.5 }),
+  { opis: 'Historia pokazuje ją tylko przy pierwszym pomiarze', imie: 'Kasia', gh: punkty(), wHistorii: null, uwagi: [] },
+  { opis: 'a punkt GH kopii ma 9,5 l.: Historia pokazuje przy niej 9,5 l. i ostrzeżenie z obiema wartościami', imie: 'Hela', gh: punkty({ 2: 9.5 }),
     wHistorii: 'Wiek kostny 9,5 l.', uwagi: ['⚠ Różne wieki kostne tego pomiaru: 12,0 l. i 9,5 l. Sprawdź wynik badania.'] },
-]) test(`8. dawna wartość 12 l. bez czasu oznaczenia przepisana do wiersza historii, ${opis}`, async ({ page }) => {
+]) test(`8. dawna wartość 12 l. bez daty badania przepisana do kolejnego wiersza historii, ${opis}`, async ({ page }) => {
   const frame = await createFictionalAccount(page);
-  const id = await zapisz(frame, pacjentka({ imie, rows: wiersze({ 2: 12 }), gh, kontekst: null, dawna: 12 }));
+  const id = await zapisz(frame, pacjentka({ imie, rows: wiersze({ 1: 12, 2: 12 }), gh, kontekst: null, dawna: 12 }));
   const sprawdz = async () => {
     const lista = await historia(frame), pomiar = pomiarHistorii(lista, '134.8');
     await expect(pomiar).toHaveCount(1);
     if (wHistorii) await expect(pomiar).toContainText(wHistorii);
     else await expect(pomiar).not.toContainText(/wiek kostny/i);
     await expect(ostrzezeniaHistorii(lista)).toHaveText(uwagi);
-    await expect(lista).not.toContainText('Wiek kostny 12');
+    await expect(pomiarHistorii(lista, '131.5')).toContainText('Wiek kostny 12,0 l.');
+    await expect(lista.getByText('Wiek kostny 12,0 l.')).toHaveCount(1);
   };
   await openPatientOverview(frame, id);
   await sprawdz();
@@ -405,8 +410,8 @@ for (const { opis, imie, gh, wHistorii, uwagi } of [
   await wpiszPomiar(frame, '138', '29.5');
   await finishVisit(frame, id);
   await sprawdz();
-  // Zapisany wiersz zostaje bez zmian. Pomiar poprzedniej wizyty trafia do historii bez dawnej wartości.
-  expect(wZapisie(await najnowszy(frame, id))).toEqual([[120, null], [126, null], [132, 12], [135, null]]);
+  // Zapisane wiersze zostają bez zmian. Pomiar poprzedniej wizyty miał kopię, więc trafia do historii bez niej.
+  expect(wZapisie(await najnowszy(frame, id))).toEqual([[120, null], [126, 12], [132, 12], [135, null]]);
 });
 
 // Badanie 9 l. przy wieku 10 l. 10 mies. nie ma swojego wiersza historii. Oba wiersze mają źle wpisany wiek: lekarz poprawia

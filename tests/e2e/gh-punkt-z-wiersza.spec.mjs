@@ -1609,6 +1609,8 @@ przedGabinetem('Cofnięcie wydania — zmiana pacjenta (3/3): „Wyczyść wszys
   await page.click('#ghZWierszaZapisz');
   await expect(page.locator('#ghZWierszaStatus')).toHaveText(ZAPISANO);
   expect(await znacznik(page)).toBeNull();
+  // W czasie przywracania sesji „Wyczyść” odmawia z komunikatem „Spróbuj ponownie za chwilę”.
+  await page.waitForFunction(() => !window.VildaDataImportExport.isMainSessionRestorePending());
   await page.click('#clearAllDataBtn');
   const straznik = page.locator('.vug-btn.vug-danger');
   if (await straznik.isVisible({ timeout: 2000 }).catch(() => false)) await straznik.click();

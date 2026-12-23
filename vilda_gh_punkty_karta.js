@@ -2380,6 +2380,9 @@
       api._ensureCurrentMeasurementInHistory(archiwum);
       const wpis = archiwum.advanced.data.measurements[0];
       if (!wpis || wpis.uid !== uid) continue;
+      // P-WIEK-KOSTNY-ODCZYT: czy dawna wartość bez daty jest z tej wizyty, widać tylko w całej jej historii pomiarów.
+      const odczyt = w.VildaTempoWzrastania?.badaniaZapisu?.(p);
+      if (odczyt && odczyt.wizyta?.zrodlo !== 'wizyta') delete wpis.boneAgeYears;
       wynik.push(wpis);
     }
     return wynik;
@@ -2497,6 +2500,14 @@
       payload.advanced.data ??= {};
       payload.advanced.data.measurements = [...reczne, ...brakujace].sort((a, b) => a?.ageMonths - b?.ageMonths);
     }
+    // P-WIEK-KOSTNY-ODCZYT: przed zmianą punktu karta spisuje pomiary z dawną wartością bez daty, jak przy „Edytuj” w Historii.
+    const kontekst = w.VildaBoneAge?.correctedPoints?.(row.payload, bazowa, ocena.lista);
+    if (kontekst) {
+      payload.advanced ??= {};
+      payload.advanced.data ??= {};
+      payload.advanced.boneAgeContext = kontekst;
+      payload.advanced.data.boneAgeContext = kopiaDanych(kontekst);
+    }
     return { ok: true, payload: payload, ocena: ocena };
   }
   // Kontekst danych reguł 10 A i 12 A z zapisanych wizyt pacjenta pid (kanał „poprawka”; kanał „wizyta” — daneKanaluWizyty
@@ -2528,7 +2539,7 @@
   }
   // Wiek kostny pomiaru wizyty — otwartej (pomiarZSnapshotu) i zapisanej — wyłącznie z kontekstu badania (boneAgeContext)
   // z miesiąca wieku pomiaru i ze znanym czasem oznaczenia (P-2, P-WIEK-KOSTNY-WIZYTA, P-WIEK-KOSTNY-ODCZYT:
-  // VildaBoneAge.visitYearsFor). Dawna wartość bez czasu mogła przejść z badania wcześniejszej wizyty, więc nie trafia do
+  // VildaBoneAge.visitYearsFor). Dawna wartość bez daty mogła przejść z badania wcześniejszej wizyty, więc nie trafia do
   // punktu tej wizyty (pole opcjonalne zostaje puste).
   function wiekKostnyWizyty(advanced, wiek) {
     var B = w.VildaBoneAge, a = Object(advanced) === advanced ? advanced : null;

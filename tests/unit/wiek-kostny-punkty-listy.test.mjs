@@ -151,10 +151,16 @@ describe('listy punktów GH: wiek kostny pomiaru i ostrzeżenie o dwóch wartoś
       + 'a historia pomiarów 8,0 l. Obliczenia korzystają z 8,0 l. Sprawdź wynik badania i popraw błędną wartość.');
   });
 
-  it('wartość bez czasu oznaczenia nie trafia do żadnego punktu', () => {
-    const k = karta(strona({punkty:[START, gh('g-t', 'continue', 11, 0, 28, 134.8, {measurementUid:'m-teraz'}), K123({measurementUid:'m-123'})],
-      wiersze:[W123(null)], kontekstBadania:kontekst(badanie(8, 132, 'legacy'))}));
-    expect([k.ostrzezenia(), k.wiersze().map((r) => r[1])]).toEqual([[], [[], [], []]]);
+  // Dawne 8 lat bez daty badania: punkt tej wizyty (11 l. 0 mies.) i punkt z 10 l. 3 mies., oba bez własnej wartości.
+  it.each([
+    ['kopia przy tej wizycie: tylko punkt pierwszego pomiaru', 8, kontekst(badanie(8, 132, 'legacy')), [], ['wiek kostny 8,0 l. (z historii pomiarów)']],
+    ['stoi tylko w polu tej wizyty: jej punkt', null, kontekst(badanie(8, 132, 'legacy')), ['wiek kostny 8,0 l. (z tej wizyty)'], []],
+    ['nie wiadomo, z której wizyty: żaden punkt', null, kontekst(null, badanie(8, null, 'legacy')), [], []],
+  ])('dawna wartość bez daty badania, %s', (_, wWierszu, kontekstBadania, tejWizyty, wczesniejszy) => {
+    const s = strona({punkty:[START, gh('g-t', 'continue', 11, 0, 28, 134.8, {measurementUid:'m-teraz'}), K123({measurementUid:'m-123'})],
+      wiersze:[W123(wWierszu)], kontekstBadania}), k = karta(s);
+    expect([k.ostrzezenia(), k.wiersze().map((r) => r[1])]).toEqual([[], [tejWizyty, wczesniejszy, []]]);
+    expect(s.win.VildaBoneAge.study().bezCzasu).toBe(tejWizyty.length + wczesniejszy.length ? null : 8);
   });
 
   it('pokazana wersja czyta wieki kostne z zapisu Karty, a bez wspólnego odczytu (tryb Free) lista jak dotąd', () => {

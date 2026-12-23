@@ -81,16 +81,16 @@
     return value && value !== '—' ? [value, unit].filter(Boolean).join(' ') : '—';
   }
 
-  // P-WIEK-KOSTNY-ODCZYT: wiek kostny pomiaru tej wizyty, także z jej punktu leczenia GH. Dawna wartość bez czasu
-  // oznaczenia nie jest badaniem tej wizyty i ma o tym dopisek. W trybie Free zostaje zapisana liczba.
+  // P-WIEK-KOSTNY-ODCZYT: wiek kostny pomiaru tej wizyty, także z jej punktu leczenia GH. Wartość przepisana z wcześniejszego
+  // pomiaru albo bez daty nie jest badaniem tej wizyty i ma o tym dopisek. W trybie Free zostaje zapisana liczba.
   function boneAge(payload) {
     const years = value => typeof value === 'string' && value.trim() || Number.isFinite(value) ?
       String(value).trim().replace('.', ',') + ' lat' : '';
     const saved = years(payload.advanced?.boneAgeYears);
     const reading = w.VildaGrowthMode?.free?.() ? null : w.VildaTempoWzrastania?.badaniaZapisu?.(payload), own = reading?.wizyta;
-    const undated = saved && reading && reading.bezCzasu !== null ? saved + ' (czas oznaczenia nieznany)' : '';
-    if (!own) return undated || saved;
-    return years(own.lata) + (own.zrodlo === 'gh' && undated ? '; ' + undated : '');
+    const other = saved && reading ? saved + (reading.kopiaPola?.zPomiaru ? ' (z wcześniejszego badania)' : reading.bezCzasu !== null ? ' (czas oznaczenia nieznany)' : '') : '';
+    if (!own) return other || saved;
+    return years(own.lata) + (own.zrodlo === 'gh' && other && saved !== years(own.lata) ? '; ' + other : '');
   }
 
   function facts(row) {

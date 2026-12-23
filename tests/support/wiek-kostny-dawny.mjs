@@ -4,7 +4,7 @@ import { expect } from '@playwright/test';
 import { fictionalPatient } from './centile-live-fixture.mjs';
 import { HEADER } from './gh-punkty-karta-r3.mjs';
 
-export const PRZEPISANA = 'Wiek kostny 9 l. zapisano tu bez daty badania, dlatego nie wchodzi do prognozy ani do normy tempa.';
+export const PRZEPISANA = 'Wiek kostny 9 l. przepisano tu z wcześniejszego pomiaru, więc nie liczy się jako nowe badanie.';
 
 export function dawnaPacjentka(imie, { kostny = { 120: 9, 126: 9, 132: 9 }, kontekst = null } = {}) {
   const r = fictionalPatient({ firstName: imie, sex: 'F', age: 11, height: 136.4, weight: 28.8 });

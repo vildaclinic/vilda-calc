@@ -19,6 +19,8 @@ afterAll(() => { delete globalThis.calcPercentileStats; });
 const tryb = (nazwa) => ({pro:() => nazwa === 'pro', free:() => nazwa === 'free', pending:() => false});
 const kontekst = (current, last = null) => ({version:1, current, last});
 const badanie = (years, atAgeMonths, source = 'measured') => ({years, atAgeMonths, dateISO:null, source});
+// Dawna wartość bez daty badania: `mies` to miesiąc wizyty, w której ją zapisano. Bez niego i bez wiersza z tą liczbą nie da się jej przypisać.
+const dawna = (years, mies = null) => badanie(years, mies, 'legacy');
 const wiersz = (ageMonths, height, weight, boneAgeYears, extra = {}) =>
   ({uid:'m-' + ageMonths, ageMonths, ageYears:ageMonths / 12, height, weight, dateISO:null, boneAgeYears, ...extra});
 const gh = (id, type, ageYears, ageMonths, weight, height, extra = {}) => ({id, type, ageYears, ageMonths, weight, height, boneAge:null,
@@ -56,10 +58,24 @@ describe('Karta: norma tempa i trajektoria z jednego badania', () => {
     expect(karta(zapis([wiersz(120, 128, 25, 8.5), wiersz(130, 133.5, 27.5, 9)], kontekst(null, badanie(8.5, 120)))))
       .toMatchObject({...obie({baMonths:108, atAgeMonths:130}), basis:'boneAge'});
   });
-  it('wartość bez czasu oznaczenia nie zasłania wiersza o znanym czasie', () => {
+  it('dawna wartość, której nie da się przypisać, nie zasłania wiersza o znanym czasie', () => {
     const oczekiwane = {...obie({baMonths:108, atAgeMonths:130}), basis:'boneAge'};
-    expect(karta(zapis([wiersz(120, 128, 25, null), wiersz(130, 133.5, 27.5, 9)], null, {boneAgeYears:12}))).toMatchObject(oczekiwane);
-    expect(karta(zapis([wiersz(120, 128, 25, null), wiersz(130, 133.5, 27.5, 9)], kontekst(badanie(12, 132, 'legacy'))))).toMatchObject(oczekiwane);
+    const rows = [wiersz(120, 128, 25, null), wiersz(130, 133.5, 27.5, 9)];
+    expect(karta(zapis(rows, kontekst(null, dawna(12))))).toMatchObject(oczekiwane);
+    // Liczba skasowana przy pierwszym pomiarze, a zostawiona przy kopii z tej wizyty.
+    const undated = [{years:12, atAgeMonths:132, copies:[{uid:'m-120', atAgeMonths:120}, {uid:'m-teraz', atAgeMonths:132}], first:[{uid:'m-120', atAgeMonths:120}], named:[]}];
+    expect(karta(zapis(rows, {...kontekst(dawna(12, 132)), undated}))).toMatchObject(oczekiwane);
+  });
+  it('dawna wartość zapisana tylko przy tej wizycie jest jej badaniem i liczy się przed starszym wierszem', () => {
+    const oczekiwane = {...obie({baMonths:144, atAgeMonths:132, przyjete:true}), basis:'boneAgeGeneric'};
+    const rows = [wiersz(120, 128, 25, null), wiersz(130, 133.5, 27.5, 9)];
+    expect(karta(zapis(rows, null, {boneAgeYears:12}))).toMatchObject(oczekiwane);
+    expect(karta(zapis(rows, kontekst(dawna(12, 132))))).toMatchObject(oczekiwane);
+  });
+  it('dawna wartość przepisana z wiersza do wiersza: norma liczy ją od pierwszego pomiaru, do 12 miesięcy', () => {
+    const norma = (pierwszy) => karta(zapis([wiersz(pierwszy, 127, 25, 9), wiersz(130, 133.5, 27.5, 9)], kontekst(dawna(9, 132))));
+    expect(norma(120)).toMatchObject({...obie({baMonths:108, atAgeMonths:120, przyjete:true}), basis:'boneAge'});
+    expect(norma(119)).toMatchObject({...obie({baMonths:108, atAgeMonths:119, przyjete:true}), basis:'generic'});
   });
   it('wiek kostny zapisany tylko w punkcie leczenia GH tej wizyty wchodzi do obu wyników', () => {
     const punkt = gh('g-1', 'continue', 11, 0, 28, 134.8, {boneAge:9.5, measurementUid:'m-teraz'});
@@ -111,15 +127,26 @@ describe('Karta leczenia GH: kafel „Wiek kostny (ost.)”', () => {
     return {K, kafel:wynik.length ? wynik[0] : null, ile:wynik.length};
   }
 
+  const BEZ_DATY = ' · daty badania nie zapisano';
   it.each([
     ['tylko wiersz historii', pacjent(punkty(), [wiersz(114, 129, 27, 9)]), ['9 l', '−0,5 l vs metrykalny', 'z wieku 9 l. 6 mies. · z historii pomiarów']],
     ['tylko badanie tej wizyty', pacjent(punkty(), [], kontekst(badanie(9.5, 126))), ['9,5 l', '−1,0 l vs metrykalny', 'z wieku 10 l. 6 mies. · z tej wizyty']],
     ['starszy punkt i nowszy wiersz', pacjent(punkty({k1:{boneAge:7}}), [wiersz(114, 129, 27, 9)]), ['9 l', '−0,5 l vs metrykalny', 'z wieku 9 l. 6 mies. · z historii pomiarów']],
     ['starszy punkt i „ostatni znany”', pacjent(punkty({k1:{boneAge:7}}), [], kontekst(null, badanie(9.25, 123))), ['9,3 l', '−1,0 l vs metrykalny', 'z wieku 10 l. 3 mies. · z wcześniejszej wizyty']],
     ['wiersz i jego punkt różnią się', pacjent(punkty({k2:{boneAge:9.5, measurementUid:'m-120'}}), [wiersz(120, 132.4, 29.8, 9)]), ['9 l', '−1,0 l vs metrykalny', 'z wieku 10 l. 0 mies. · z historii pomiarów']],
-    ['wartość bez czasu nie zasłania punktu', pacjent(punkty({k1:{boneAge:7}}), [], null, {boneAgeYears:9.5}), ['7 l', '−1,0 l vs metrykalny', 'z wieku 8 l. 0 mies. · z punktu leczenia GH']],
+    ['wartość bez czasu nie zasłania punktu', pacjent(punkty({k1:{boneAge:7}}), [], kontekst(null, dawna(9.5))), ['7 l', '−1,0 l vs metrykalny', 'z wieku 8 l. 0 mies. · z punktu leczenia GH']],
     ['punkt tej wizyty', pacjent([...punkty(), gh('g-n', 'continue', 10, 6, 31, 135.1, {boneAge:9.5, measurementUid:'m-teraz'})]), ['9,5 l', '−1,0 l vs metrykalny', 'z wieku 10 l. 6 mies. · z punktu leczenia GH']],
-    ['tylko wartość bez czasu', pacjent(punkty(), [], null, {boneAgeYears:9.5}), null],
+    ['tylko wartość bez czasu', pacjent(punkty(), [], kontekst(null, dawna(9.5))), null],
+    ['dawna wartość zapisana tylko przy tej wizycie', pacjent(punkty({k1:{boneAge:7}}), [], null, {boneAgeYears:9.5}),
+      ['9,5 l', '−1,0 l vs metrykalny', `z wieku 10 l. 6 mies. · z tej wizyty${BEZ_DATY}`]],
+    ['dawna wartość przepisana do wierszy: jej pierwszy pomiar', pacjent(punkty({k1:{boneAge:7}}), [wiersz(114, 129, 27, 9), wiersz(122, 133, 30, 9)], kontekst(dawna(9, 126))),
+      ['9 l', '−0,5 l vs metrykalny', `z wieku 9 l. 6 mies. · z historii pomiarów${BEZ_DATY}`]],
+    ['dawna wartość przepisana do punktów GH: jej pierwszy punkt', pacjent(punkty({k1:{boneAge:7}, k2:{boneAge:7}}), [], kontekst(null, dawna(7, 120))),
+      ['7 l', '−1,0 l vs metrykalny', `z wieku 8 l. 0 mies. · z punktu leczenia GH${BEZ_DATY}`]],
+    ['dawna wartość z wizyty, której pomiaru już nie ma', pacjent(punkty(), [], kontekst(null, dawna(9.25, 123))),
+      ['9,3 l', '−1,0 l vs metrykalny', `z wieku 10 l. 3 mies. · z wcześniejszej wizyty${BEZ_DATY}`]],
+    ['nowsze badanie z datą obok dawnej wartości: bez dopisku', pacjent(punkty(), [wiersz(114, 129, 27, 9)], kontekst(badanie(9.5, 126), dawna(9, 114))),
+      ['9,5 l', '−1,0 l vs metrykalny', 'z wieku 10 l. 6 mies. · z tej wizyty']],
     ['wartość spoza zakresu w punkcie', pacjent(punkty({k2:{boneAge:114}})), null],
   ])('%s', (_, rekord, oczekiwany) => {
     expect(pokaz(rekord).kafel).toEqual(oczekiwany);
@@ -150,7 +177,7 @@ describe('Karta leczenia GH: kafel „Wiek kostny (ost.)”', () => {
   });
 
   // Decyzja właściciela z 23.12.2026: prognoza tylko z badania nie starszego niż 12 miesięcy w dniu wizyty.
-  it('zapisana prognoza z wieku kostnego: znika z powodem, gdy badanie jest starsze niż 12 miesięcy albo bez daty', () => {
+  it('zapisana prognoza z wieku kostnego: znika z powodem, gdy badanie jest starsze niż 12 miesięcy albo bez czasu', () => {
     const zPrognoza = (ctx, rows = []) => {
       const r = pacjent(punkty(), rows, ctx);
       Object.assign(r.advanced.data, {bayleyPinneau:{available:true, predictedAdultHeightCm:172.4}, rwt:{available:true, predictedAdultHeightCm:170.1}});
@@ -167,10 +194,15 @@ describe('Karta leczenia GH: kafel „Wiek kostny (ost.)”', () => {
     // Wizyta w wieku 10 l. 6 mies. (126 mies.).
     expect(widok(zPrognoza(kontekst(badanie(9, 126))))).toEqual([[true, true], []]);
     expect(widok(zPrognoza(kontekst(null), [wiersz(114, 129, 27, 9)]))).toEqual([[true, true], []]);
-    expect(widok(zPrognoza(kontekst(null), [wiersz(113, 129, 27, 9)])))
-      .toEqual([[false, false], ['Bez prognoz z wieku kostnego: wiek kostny oznaczono więcej niż 12 miesięcy przed tą wizytą.']]);
-    expect(widok(zPrognoza(kontekst(null, badanie(9, 120, 'legacy')))))
+    const STARE = [[false, false], ['Bez prognoz z wieku kostnego: wiek kostny oznaczono więcej niż 12 miesięcy przed tą wizytą.']];
+    expect(widok(zPrognoza(kontekst(null), [wiersz(113, 129, 27, 9)]))).toEqual(STARE);
+    expect(widok(zPrognoza(kontekst(null, dawna(9)))))
       .toEqual([[false, false], ['Bez prognoz z wieku kostnego: czas oznaczenia wieku kostnego jest nieznany.']]);
+    // Dawna wartość bez daty ma wiek z wizyty, w której ją zapisano, albo z pierwszego pomiaru z tą liczbą. Kopia w polu go nie odmładza.
+    expect(widok(zPrognoza(kontekst(null, dawna(9, 120))))).toEqual([[true, true], []]);
+    expect(widok(zPrognoza(kontekst(null, dawna(9, 113))))).toEqual(STARE);
+    expect(widok(zPrognoza(kontekst(dawna(9, 126)), [wiersz(114, 129, 27, 9), wiersz(122, 133, 30, 9)]))).toEqual([[true, true], []]);
+    expect(widok(zPrognoza(kontekst(dawna(9, 126)), [wiersz(113, 129, 27, 9), wiersz(122, 133, 30, 9)]))).toEqual(STARE);
     // Karta bez wieku kostnego i tryb Free: jak dotąd.
     expect(widok(zPrognoza(kontekst(null)))[0]).toEqual([true, true]);
     expect(widok(zPrognoza(kontekst(null), [wiersz(113, 129, 27, 9)]), {free:true})).toEqual([[true, true], []]);
@@ -193,7 +225,10 @@ describe('Karta leczenia GH: kafel „Wiek kostny (ost.)”', () => {
     expect(widok(10, kontekst(null), [swiezy])).toEqual([[true, true, true], []]);
     const inny = powod('zapisany wynik policzono z wieku kostnego 9,0 l., a do tej wizyty liczy się 10,0 l. Prognoza policzy się ponownie po otwarciu wizyty');
     expect(widok(9, kontekst(null, badanie(9, 111)), [swiezy])).toEqual([BRAK, inny]);
-    expect(widok(9, kontekst(null, badanie(9, 120, 'legacy')), [swiezy])).toEqual([BRAK, inny]);
+    // Dawne 9 lat bez czasu albo z wizyty przed badaniem 10 lat nie liczy się do tej wizyty, a z wizyty po nim tak.
+    expect(widok(9, kontekst(null, dawna(9)), [swiezy])).toEqual([BRAK, inny]);
+    expect(widok(9, kontekst(null, dawna(9, 116)), [swiezy])).toEqual([BRAK, inny]);
+    expect(widok(9, kontekst(null, dawna(9, 120)), [swiezy])).toEqual([[true, true, true], []]);
     expect(widok(9, kontekst(null), [wiersz(118, 130, 27.5, 9), {...swiezy, uid:'m-inny', height:130.4}]))
       .toEqual([BRAK, powod('są różne wieki kostne z jednego miesiąca albo pomiaru')]);
     expect(widok(9, kontekst(null, badanie(9, 129)))).toEqual([BRAK, powod('karta nie ma badania oznaczonego najpóźniej w dniu tej wizyty')]);

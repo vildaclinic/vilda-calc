@@ -258,7 +258,7 @@
     var cbM = cb ? num(cb.baMonths) : null;
     if (cbM == null || cbM <= 0) return { years: null, atAgeMonths: null, monthsAgo: null };
     var at = num(cb.atAgeMonths);
-    return { years: cbM / 12, atAgeMonths: at, monthsAgo: at != null && teraz != null ? teraz - at : null };
+    return { years: cbM / 12, atAgeMonths: at, monthsAgo: at != null && teraz != null ? teraz - at : null, assumed: cb.przyjete === true };
   }
 
   function buildInput(d, model) {
@@ -278,6 +278,7 @@
       // Wiek oznaczenia BA pozostaje wiekiem badania, nie wiekiem obecnej wizyty.
       boneAgeAtAgeMonths: wk.atAgeMonths,
       boneAgeMonthsAgo: wk.monthsAgo,
+      boneAgeDateAssumed: wk.assumed,
       lastMeasuredMonthsAgo: null,
       predictions: prognozy(d),
       predictionAgreement: zgodnosc || null,

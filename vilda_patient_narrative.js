@@ -766,7 +766,7 @@
       id: 'wiekKostny',
       tone: 'plain',
       text: kropka('Wiek kostny oceniono na ' + trwanie(baM) + ' przy wieku metrykalnym '
-        + wiekDop(przy) + '; ' + opis)
+        + wiekDop(przy) + (extra.boneAgeDateAssumed ? ' (daty badania nie zapisano)' : '') + '; ' + opis)
     };
   }
 

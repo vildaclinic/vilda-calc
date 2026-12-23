@@ -4434,10 +4434,12 @@ function aa(e,original=e){if(!e||typeof e!="object"||growthPending())return;var 
     var h = null, BaAdvanced = e.advanced || {},
       BaContext = BaAdvanced.boneAgeContext || (BaAdvanced.data && BaAdvanced.data.boneAgeContext),
       BaVersioned = !!(BaContext && BaContext.version === 1);
-    // P-WIEK-KOSTNY-ODCZYT: wartość o nieznanym czasie oznaczenia nie należy do żadnego pomiaru.
-    // Nie wpisujemy jej do wiersza historii; zostaje w karcie jako boneAgeContext.last bez daty.
-    if (!freeGrowth())
-      h = r.VildaBoneAge?.visitYearsFor?.(BaAdvanced, s) ?? null;
+    // P-WIEK-KOSTNY-ODCZYT: dawna wartość bez daty badania należy do pierwszego pomiaru, przy którym stoi.
+    // Do wiersza historii trafia tylko wtedy, gdy jest nim ta wizyta. Jej kopii nie wpisujemy.
+    if (!freeGrowth()) {
+      const BaStudy = r.VildaTempoWzrastania?.badaniaZapisu?.(e)?.wizyta;
+      h = r.VildaBoneAge?.visitYearsFor?.(BaAdvanced, s) ?? (BaStudy?.zrodlo === "wizyta" ? BaStudy.lata : null);
+    }
     else if (r.VildaBoneAge && typeof r.VildaBoneAge.currentYearsFor === "function")
       h = r.VildaBoneAge.currentYearsFor(BaAdvanced, s);
     else if (!BaVersioned && typeof BaAdvanced.boneAgeYears === "number" && Number.isFinite(BaAdvanced.boneAgeYears))
@@ -4452,10 +4454,10 @@ function aa(e,original=e){if(!e||typeof e!="object"||growthPending())return;var 
     archiveObservation(e, original, observation);
     // P-GH-NOWY-POMIAR. Leave an existing GH point to the therapy
     // bridge instead of appending a second manual advanced row. Exception:
-    // the point lacks this visit's dated bone age or has another one. Then
-    // only a row can keep it, provided that the two still count as one
-    // measurement (P-TEMPO-GH-KOPIA). An undated legacy value adds no row.
-    const visitBoneAge=BaVersioned&&BaContext.current?.source!=="legacy"?h:null;
+    // the point lacks this visit's bone age or has another one. Then only a
+    // row can keep it, provided that the two still count as one measurement
+    // (P-TEMPO-GH-KOPIA). A copy of an older undated value adds no row.
+    const visitBoneAge=!freeGrowth()||BaVersioned&&BaContext.current?.source!=="legacy"?h:null;
     let ghCopy=false;
     const matchesGh=(function(){var L=e.ghTherapyPoints;if(!Array.isArray(L)||n===null)return!1;for(var x=0;x<L.length;x+=1){var q=L[x];if(!q||typeof q!="object")continue;var qm=Math.round((Number(q.ageYears)||0)*12+(Number(q.ageMonths)||0));if(qm!==s)continue;var qh=q.height!=null&&Number.isFinite(Number(q.height))?Number(q.height):null,qw=q.weight!=null&&Number.isFinite(Number(q.weight))?Number(q.weight):null;if(qh===null||Math.abs(qh-n)>.11)continue;if(qw!==null&&i!==null&&Math.abs(qw-i)>.11)continue;
       ghCopy=true;
@@ -4470,7 +4472,7 @@ function aa(e,original=e){if(!e||typeof e!="object"||growthPending())return;var 
       // Repeating the same archive must not replace another observation.
       const own=observation.uid&&rows.find(row=>row?.uid===observation.uid);
       if (own) {
-        // P-WIEK-KOSTNY-ODCZYT: except this visit's own dated bone age, which counts before the one of its row.
+        // P-WIEK-KOSTNY-ODCZYT: except this visit's own bone age, which counts before the one of its row.
         if(visitBoneAge!==null&&!freeGrowth()&&Math.round(Number(own.ageMonths))===s)own.boneAgeYears=visitBoneAge;
         return;
       }

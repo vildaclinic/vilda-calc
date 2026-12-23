@@ -97,11 +97,11 @@
     return out;
   }
 
-  // Wartość bez czasu oznaczenia ustępuje nowemu badaniu, ale zostaje po niej znacznik: jej kopie w wierszach historii nie
-  // stają się przez to badaniami. `before` to kontekst sprzed zmiany.
+  // Wartość bez daty ustępuje nowemu badaniu, ale zostaje po niej spis pomiarów, przy których stała: jej kopie w wierszach
+  // historii nie stają się przez to badaniami. `before` to kontekst sprzed zmiany.
   function keepUndated(before, next) {
     var uid = w.VildaDataImportExport?.currentMeasurementUid?.();
-    return rule() ? w.VildaTempoWzrastania.zachowajBezDaty?.(before, next, uid, uid) || next : next;
+    return rule() ? w.VildaTempoWzrastania.zachowajBezDaty?.(before, next, uid, uid, function () { return copiesOf(before); }) || next : next;
   }
 
   // Kontekst wizyty, po której otwiera się następna. Spis kopii powstaje z jej zapisu, zanim jej pomiar stanie się wierszem
@@ -114,9 +114,14 @@
     return engine.zachowajBezDaty(context, engine.zapamietajKopie(context, engine.badaniaZapisu(payload).kopie), uid, uid);
   }
 
-  // Kopie według wierszy sprzed poprawki, która właśnie się zapisuje.
-  function copiesBefore() {
-    return formReading(false, true)?.kopie || null;
+  // Kopie według wierszy sprzed poprawki, która właśnie się zapisuje. `points`: punkty GH sprzed ich zmiany.
+  function copiesBefore(points) {
+    return formReading(false, true, null, points)?.kopie || null;
+  }
+
+  // Kopie według otwartych wierszy i kontekstu sprzed zmiany pola wizyty.
+  function copiesOf(context) {
+    return formReading(false, false, context)?.kopie || null;
   }
 
   function contextFrom(data) {
@@ -217,11 +222,13 @@
     fieldSnapshot = input ? String(input.value || '') : state.current ? String(state.current.years) : '';
   }
 
-  // Nowy wynik w polu. Dawna wartość bez czasu zostaje w karcie jako „ostatni znany”, tak samo jak po „Edytuj” w Historii.
+  // Nowy wynik w polu. Dawna wartość bez daty zostaje w karcie jako „ostatni znany”, gdy stoi też przy innym pomiarze. Ta
+  // tylko z tej wizyty była jej wynikiem, więc nowy ją zastępuje. Tak samo działa „Edytuj” w Historii.
   function enter(ba) {
-    var replaced = state.current;
+    var replaced = state.current, kept = rule() && ba !== null && replaced && replaced.source === 'legacy' && !state.last;
+    var copies = kept && copiesOf(state);
     state.current = ba === null ? null : newObservation(ba);
-    if (rule() && ba !== null && replaced && replaced.source === 'legacy') state.last = state.last || replaced;
+    if (kept && (!copies || copies.some(function (item) { return item.lata === replaced.years && !item.jedyna; }))) state.last = replaced;
   }
 
   function newObservation(ba) {
@@ -293,8 +300,8 @@
   // Pomiary historii i punkty leczenia, jeden wpis na pomiar. Punkty czytamy z ich listy, a nie z ich wierszy w tabeli:
   // most dopisuje i usuwa te wiersze dopiero po zmianie listy.
   // `settled`: wiersze z wartościami sprzed poprawki, która właśnie się zapisuje.
-  function formMeasurements(settled) {
-    var points = Array.isArray(w.ghTherapyPoints) && w.ghTherapyPoints !== oldPoints ? w.ghTherapyPoints.filter(active) : [];
+  function formMeasurements(settled, before) {
+    var points = before ? before.filter(active) : Array.isArray(w.ghTherapyPoints) && w.ghTherapyPoints !== oldPoints ? w.ghTherapyPoints.filter(active) : [];
     var all = historyRows(), nodes = all.filter(function (node) { return !(oldRows && oldRows.has(node)); });
     var collected = (w.collectAdvancedMeasurements?.(false) || []).filter(function (row) {
       Object.defineProperty(row, 'rowNode', { value: all[row.domIndex], configurable: true });
@@ -330,17 +337,17 @@
     };
   }
 
-  function formReading(contextOnly, settled) {
+  function formReading(contextOnly, settled, context, points) {
     var count = rule();
-    if (!count || !state) return null;
+    if (!count || !(context || state)) return null;
     var height = field('height'), weight = field('weight');
-    var known = contextOnly || w.VildaGrowthHistory?.pending?.() === true || !w.document?.querySelectorAll ? {} : formMeasurements(settled);
+    var known = contextOnly || w.VildaGrowthHistory?.pending?.() === true || !w.document?.querySelectorAll ? {} : formMeasurements(settled, points);
     return count(Object.assign({
       wizyta: {
         ageMonths: currentAge(), height: number(height && height.value), weight: number(weight && weight.value),
         dateISO: w.VildaDobAge?.measurementDayForVelocity?.() || null, uid: w.VildaDataImportExport?.currentMeasurementUid?.() || null
       },
-      kontekst: state
+      kontekst: context || state
     }, known));
   }
 
@@ -367,9 +374,13 @@
       var at = currentAge();
       if (at !== null && at >= last.atAgeMonths) text += ' (' + (at - last.atAgeMonths) + ' mies. temu)';
     } else text += ' (czas oznaczenia nieznany)';
-    return text + '. ' + (forecastExclusion(last) === 'stare' ? 'Jest starszy niż 12 miesięcy, dlatego nie wchodzi do prognozy wzrostu ani do normy tempa.'
+    return text + '. ' + (last.assumed ? assumedText(last.fromVisit) + ' ' : '') + (forecastExclusion(last) === 'stare' ? 'Jest starszy niż 12 miesięcy, dlatego nie wchodzi do prognozy wzrostu ani do normy tempa.'
       : last.source === 'legacy' ? 'Dlatego nie wchodzi do prognozy wzrostu ani do normy tempa. ' + confirmText()
         : 'Wynik pozostaje dostępny dla obliczeń.');
+  }
+
+  function assumedText(fromVisit) {
+    return 'Daty badania nie zapisano, przyjęto ' + (fromVisit ? 'wizytę, w której wpisano ten wynik.' : 'pierwszy pomiar z tą liczbą.');
   }
 
   function confirmText() {
@@ -390,16 +401,20 @@
   function forecast() {
     var known = effective(), excluded = known && forecastExclusion(known);
     if (!excluded) return { years: known ? known.years : null, excluded: null, text: '' };
+    var found = formReading(), study = found && found.badanie;
     return { years: null, excluded: excluded, text: 'Wiek kostny ' + yearsText(known.years) + (excluded === 'stare'
       ? ' oznaczono ' + (currentAge() - known.atAgeMonths) + ' mies. temu. Prognoza korzysta tylko z badania nie starszego niż 12 miesięcy.'
+        + (study && study.przyjete ? ' ' + assumedText(study.zrodlo === 'wczesniejsza-wizyta') + ' Jeśli wynik jest z innego pomiaru, '
+          + (found.doWskazania.length || found.kopiaPola ? 'wskaż go' : 'wpisz go przy tym pomiarze') + ' w Gabinecie, w „Dane i pomiary”.' : '')
       : ' nie ma daty badania, dlatego nie wchodzi do prognozy. ' + confirmText()) };
   }
 
   // Badanie z wiekiem późniejszym niż wiek wizyty, np. po poprawie wieku albo daty urodzenia. Zostaje przy swoim wieku.
-  function laterStudy() {
+  // Dawna wartość z takiej wizyty tak samo, chyba że nadal jest bez daty (`undated`).
+  function laterStudy(undated) {
     var at = field('age') && String(field('age').value).trim() ? currentAge() : null;
     return at === null ? null : [state.current, state.last].filter(function (item) {
-      return item && item.source === 'measured' && item.atAgeMonths > at;
+      return item && (item.source === 'measured' || item.source === 'legacy' && !undated) && item.atAgeMonths > at;
     })[0] || null;
   }
 
@@ -416,11 +431,11 @@
       return where + 'Punkty leczenia tego pomiaru mają różny wiek kostny: ' + values.slice(0, -1).join(', ') + ' i ' + values[values.length - 1] +
         ' Do czasu poprawy pomiar jest liczony bez wieku kostnego.';
     }
-    var last = found.wizyta && found.wizyta.zrodlo === 'gh' ? found.wizyta : found.poprzednie;
-    if (last) return lastText({ years: last.lata, atAgeMonths: last.atAgeMonths }) +
-      (found.bezCzasu === null ? '' : ' ' + undatedText(found.bezCzasu));
-    if (found.wizyta && found.bezCzasu !== null) return undatedText(found.bezCzasu);
-    var later = found.badanie ? null : laterStudy();
+    var ofVisit = found.wizyta && found.wizyta.przyjete ? 'Daty badania nie zapisano, przyjęto, że wynik ' + yearsText(found.wizyta.lata) + ' jest z tej wizyty.' : '';
+    var last = found.wizyta && found.wizyta.zrodlo === 'gh' && !ofVisit ? found.wizyta : found.poprzednie;
+    if (last || ofVisit || found.wizyta && found.bezCzasu !== null) return [ofVisit, last && lastText({ years: last.lata, atAgeMonths: last.atAgeMonths,
+      assumed: last.przyjete, fromVisit: last.zrodlo === 'wczesniejsza-wizyta' }), found.bezCzasu !== null && undatedText(found.bezCzasu)].filter(Boolean).join(' ');
+    var later = found.badanie ? null : laterStudy(found.bezCzasu !== null);
     if (later) return 'Wiek kostny ' + yearsText(later.years) + ' oznaczono przy wieku ' + formatAge(later.atAgeMonths) +
       ', późniejszym niż wiek tej wizyty, dlatego nie wchodzi do obliczeń. Jeśli dotyczy tej wizyty, wpisz go ponownie.';
     if (found.bezCzasu === null) return '';
@@ -433,7 +448,9 @@
     var info = field('advBoneAgeLastInfo');
     if (!info || !state) return;
     var found = formReading(contextOnly);
-    var text = found ? studyText(found) : state.last ? lastText(state.last) : '';
+    // Z którego pomiaru jest dawna wartość bez daty, wiadomo dopiero po odczycie tabeli.
+    var waits = contextOnly && found && found.bezCzasu !== null && w.VildaGrowthHistory?.pending?.() !== true;
+    var text = waits ? '' : found ? studyText(found) : state.last ? lastText(state.last) : '';
     info.hidden = !text;
     info.textContent = text;
     info.classList?.toggle('adv-bone-age-uncertain', !!found && found.niepewne);
@@ -506,7 +523,8 @@
       state = engine.poprawionyPomiar(state, rowPoint(noted.settled), rowPoint(after), copies);
       if (after.at !== null && after.years !== null && after.years !== noted.first) state = engine.potwierdzBadanie(state, rowPoint(after), copies);
     });
-    settled.forEach(function (item) { item[0].settled = item[1]; });
+    // Wiersz z wyczyszczonym wiekiem zostaje sobą z ostatniego znanego wieku: bez identyfikatora tylko po nim da się go rozpoznać.
+    settled.forEach(function (item) { if (item[1].at !== null) item[0].settled = item[1]; });
     persist();
   }
 
@@ -525,6 +543,24 @@
     state = w.VildaTempoWzrastania.poprawionyPomiar(state, rowPoint(noted.settled), null, copiesBefore());
     followRow(noted.isLast ? noted.study : null, null);
     persist();
+  }
+
+  // Zmieniona lista punktów leczenia GH w otwartej wizycie: `before` to lista sprzed zmiany.
+  function pointsChanged(before, after) {
+    var engine = w.VildaTempoWzrastania;
+    if (w.__vildaPersistRestoring || !rule() || !engine.zmienionePunkty) return;
+    sync();
+    state = engine.zmienionePunkty(state, before, after, function () { return copiesBefore(before); });
+    persist();
+  }
+
+  // To samo dla punktu poprawionego w zapisanej karcie. Zwraca kontekst do zapisu albo null, gdy nic się w nim nie zmienia.
+  function correctedPoints(payload, before, after) {
+    var engine = w.VildaTempoWzrastania, saved = contextFrom(payload && payload.advanced);
+    if (!rule() || !engine.zmienionePunkty) return null;
+    var context = saved || Object.assign(readPayload(payload), { last: null });
+    var next = engine.zmienionePunkty(context, before, after, engine.badaniaZapisu(payload).kopie);
+    return JSON.stringify(next.undated) === JSON.stringify(context.undated) ? null : next;
   }
 
   // „To badanie jest z tego pomiaru”: wiersz historii albo punktu leczenia GH. Bez wiersza: wartość z pola jest z tej wizyty.
@@ -650,7 +686,7 @@
     return ctx.current && at !== null && ctx.current.atAgeMonths === at ? ctx.current.years : null;
   }
 
-  // Badanie tej wizyty o znanym czasie. Dawna wartość bez czasu oznaczenia nie należy do żadnego pomiaru.
+  // Badanie tej wizyty zapisane z datą. Czy dawna wartość bez daty jest z tej wizyty, mówi dopiero odczyt całej historii.
   function visitYearsFor(advanced, atAgeMonths) {
     var ctx = contextFrom(advanced);
     return ctx && ctx.current && ctx.current.source !== 'legacy' ? currentYearsFor(advanced, atAgeMonths) : null;
@@ -796,7 +832,9 @@
     }));
     var found = undated && study();
     if (!found) return list;
-    var counted = found.przepisane.map(function (row) { return { row: row, years: null }; })
+    // Kopia nie ma wieku kostnego także przy pomiarze późniejszym niż ta wizyta, wpisana z wcześniejszą datą.
+    var counted = found.lataKopii.map(function (item) { return { row: item.pomiar, years: item.lata }; })
+      .concat(found.wpisyKopii.map(function (row) { return { row: row, years: null }; }))
       .concat(found.konflikty.filter(function (item) { return item.pomiar && item.liczona !== item.wiersz; }).map(function (item) {
         return { row: item.pomiar, years: item.liczona };
       }));
@@ -886,6 +924,8 @@
     firstYears: firstYears,
     rowRemoved: rowRemoved,
     confirmStudy: confirmStudy,
+    pointsChanged: pointsChanged,
+    correctedPoints: correctedPoints,
     acceptLast: acceptLast,
     clear: clear
   };
