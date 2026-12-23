@@ -2359,17 +2359,41 @@
       if (!wspolne.length) continue;
       // Te same kryteria co w „Nowym pomiarze”. Tylko pomiar pominięty
       // ze względu na ten punkt może się pojawić po jego odłączeniu.
+      // Pierwsza próba bez wieku kostnego: dawniej pomiar był pomijany
+      // także wtedy, gdy punkt nie miał wieku kostnego tej wizyty.
       const archiwum = {visit: p.visit, user: u, ghTherapyPoints: wspolne,
-        advanced: {...p.advanced, data: {...p.advanced?.data, measurements: []}}};
+        advanced: {data: {measurements: []}}};
       api._ensureCurrentMeasurementInHistory(archiwum);
       if (archiwum.advanced.data.measurements.length) continue;
       archiwum.ghTherapyPoints = po;
+      archiwum.advanced = {...p.advanced, data: {...p.advanced?.data, measurements: []}};
       api._ensureCurrentMeasurementInHistory(archiwum);
       const wpis = archiwum.advanced.data.measurements[0];
       if (!wpis || wpis.uid !== uid) continue;
       wynik.push(wpis);
     }
     return wynik;
+  }
+  // P-WIEK-KOSTNY-ZAPIS: jeden pomiar ma jeden wiek kostny. Punkt GH i jego wiersz historii to jeden pomiar, a liczy się
+  // wartość wiersza (zasada 3). Dlatego wiek kostny zmieniony w oknie punktu przechodzi do wiersza, który ma własny.
+  // Wiersz bez własnego i tak czyta go z punktu. Gdy punkt i wiersz różniły się już przed zmianą, wiersz zostaje.
+  // przed — lista punktów sprzed zmiany, nowy — punkt po zmianie. Wynik: null albo { indeks, wiekKostny }.
+  function kostnyWiersza(przed, nowy, wiersze) {
+    const historia = w.VildaGrowthHistory, stare = punktyOId(przed, nowy?.id);
+    if (stare.length !== 1 || !w.VildaGrowthMode?.pro() || !historia?.tempoMeasurements) return null;
+    const lata = v => { const n = liczbaPola(v); return n > 0 && n <= 20 ? n : null; };
+    const byl = lata(stare[0].boneAge), jest = lata(nowy.boneAge);
+    if (byl === jest) return null;
+    const kopie = new Map();
+    historia.tempoMeasurements({ghTherapyPoints: przed, advanced: {data: {measurements: wiersze}}}, kopie);
+    const pomiar = kopie.get(stare[0])?.row;
+    if (!pomiar) return null;
+    const pasuje = r => Object(r) === r && !r.ghSync && pustePole(r.ghId) && (pomiar.uid ? r.uid === pomiar.uid :
+      pustePole(r.uid) && pomiarWierszaHistorii(r).m === pomiar.ageMonths && r.height === pomiar.height && r.weight === pomiar.weight);
+    const indeks = wiersze.findIndex(pasuje);
+    if (indeks < 0 || wiersze.filter(pasuje).length !== 1) return null;
+    const wlasny = lata(wiersze[indeks].boneAgeYears);
+    return wlasny === null || wlasny === jest || byl !== null && wlasny !== byl ? null : { indeks, wiekKostny: jest };
   }
   // Kopie pomiaru punktu w ładunku poprawki (decyzja właściciela 2026-12-04, 10 A; kanał „poprawka”, w zbudujPoprawke):
   // payload.intake.history według planKopii — ta sama reguła co kanał „wizyta”
@@ -2451,8 +2475,11 @@
     catch (e) { return odmowaOkna('kopia', TEKSTY.poprawkaBlad); }
     payload = lustraPomiaru(payload, { rodzaj: op.rodzaj, przed: bazowa, po: ocena.lista, punkt: ocena.punkt,
       prawdziwy: pz ? prawdziwyPomiar(pz.stary, dane) : true });
-    const reczne = payload.advanced?.data?.measurements ?? [];
+    let reczne = payload.advanced?.data?.measurements ?? [];
     if (!Array.isArray(reczne)) return odmowaOkna('dane', TEKSTY.poprawkaBlad);
+    const kostny = op.rodzaj === 'edycja' && !payload.growthHistoryReviewRequired ? kostnyWiersza(bazowa, ocena.punkt, reczne) : null;
+    if (kostny) payload.advanced.data.measurements = reczne =
+      reczne.map((r, i) => i === kostny.indeks ? {...r, boneAgeYears: kostny.wiekKostny} : r);
     const brakujace = pomiaryPoOdpieciuGH({pid, visitId:row.visitId, dataISO:row.clinicalDateISO},
       o.wizyty, bazowa, ocena.lista, new Set([payload.user?.measurementUid, ...reczne.map(r => r?.uid)]));
     if (brakujace.length) {
@@ -5683,6 +5710,23 @@
     if (pomiary.length) w.calculateGrowthAdvanced();
   }
 
+  // Wiek kostny zmieniony w oknie punktu w otwartej wizycie (kostnyWiersza). Zdarzenia jak przy wpisaniu w polu wiersza.
+  function kostnyWierszaWizyty(dane, przed, nowy) {
+    if (!dane.startGotowy || w.VildaGrowthHistory?.pending?.()) return;
+    const karty = wierszeTabeli('#advMeasurements .measure-row', el => el)
+      .filter(el => !el.dataset.ghId && el.dataset.ghSync !== 'true');
+    const zmiana = kostnyWiersza(przed, nowy, karty.map(el => {
+      const p = polaWierszaKarty(el), lata = liczbaPola(p.lata), mies = liczbaPola(p.miesiace);
+      return { uid: el.dataset.measurementUid, dateISO: el.dataset.measurementDate,
+        ageMonths: lata == null && mies == null ? null : Math.round((lata || 0) * 12 + (mies || 0)),
+        height: liczbaPola(p.wzrost), weight: liczbaPola(p.masa), boneAgeYears: liczbaPola(p.wiekKostny) };
+    }));
+    const pole = zmiana && karty[zmiana.indeks].querySelector('.adv-bone-age');
+    if (!pole) return;
+    pole.value = zmiana.wiekKostny == null ? '' : String(zmiana.wiekKostny);
+    for (const typ of ['input', 'change']) pole.dispatchEvent(new w.Event(typ, { bubbles: true }));
+  }
+
   // ---- poprawka D (decyzje właściciela 5A13 4–11, 2026-12-14; plansza 5A10): wiersz ręczny Startu po zapisie punktu ----
   // „Dodaj punkt GH w Karcie pacjenta” przy wierszu ręcznym karty „Zaawansowane obliczenia wzrostowe” otwiera tu okno punktu
   // wstecznego z pomiarem wiersza. Po udanym zapisie punktu ten DOKŁADNIE wiersz znika razem z kopią w tabeli spożycia (te
@@ -6426,6 +6470,7 @@
       try { usunWierszZrodlowy(zrodlowy, punkt, dane, op.pomiar); } catch (e) { /* wiersz zostaje — pomiar co najmniej raz */ }
     }
     zachowajPomiaryWizyt(o, dane, L, r.lista);
+    if (rodzaj === 'edycja') kostnyWierszaWizyty(dane, L, punkt);
     var zwloka = z.Z.importDoKarty();
     try {
       var S = w.VildaSaveStatusIndicator;
@@ -7729,7 +7774,9 @@
       // Decyzja właściciela 5A13 12 (2026-12-14): bieżąca karta „Zaawansowane obliczenia wzrostowe” w regułach 10 A i 12 A.
       wierszeKartyStartu: wierszeKartyStartu,
       // Odczyt bieżącej karty (kolektor aplikacji albo zapas z pól wierszy) — tylko odczyt; przegląd poprawki E (2026-12-14).
-      kartaStartu: kartaStartu
+      kartaStartu: kartaStartu,
+      // P-WIEK-KOSTNY-ZAPIS: wiek kostny zmieniony w „Edytuj” punktu w wierszu historii tego pomiaru.
+      kostnyWiersza: kostnyWiersza
     })
   });
 })(typeof window !== 'undefined' ? window : null);

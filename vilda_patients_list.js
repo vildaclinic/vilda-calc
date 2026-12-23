@@ -244,7 +244,12 @@
       if (ageMonths !== null && ageMonths < startAge) earlier.push(measured(point, Math.round(ageMonths)));
     };
     const rows = (value) => Array.isArray(value) ? value : [];
-    rows(data.ghTherapyPoints).forEach((point) => { if (point) keep(point); });
+    // Punkt, który jest kopią wiersza historii (P-TEMPO-GH-KOPIA), to nie drugi pomiar. Zostaje, gdy tylko on ma wzrost.
+    const copies = tools.kopie?.(data);
+    rows(data.ghTherapyPoints).forEach((point) => {
+      const row = point && copies?.get(point)?.row;
+      if (point && (!row || row.height == null)) keep(point);
+    });
     // dateISO w leczeniu otyłości oznacza datę wizyty. Sam dzień pomiaru
     // można stamtąd przyjąć tylko wtedy, gdy jest podany osobno.
     rows(data.obesityTherapyPoints).forEach((point) => {
@@ -2124,7 +2129,9 @@
         const outcome = engine.policz(input);
         return outcome && typeof outcome.sds === 'number' && Number.isFinite(outcome.sds) ? outcome.sds : null;
       } : null;
+      const read = win.VildaGrowthHistory?.tempoMeasurements;
       return {
+        kopie: typeof read === 'function' ? (payload) => { const copied = new Map(); read(payload, copied); return copied; } : null,
         tempo, kursy: trajectory && typeof trajectory.ghKursy === 'function' ? trajectory.ghKursy : null, sds,
         defaultSource: typeof win.bmiSource === 'string' && win.bmiSource ? win.bmiSource.toUpperCase() : null,
         // Tablice siatek wzrostu ładuje tylko część stron; bez nich hSDS milczy u każdego pacjenta.

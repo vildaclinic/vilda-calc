@@ -1649,7 +1649,11 @@
       data.measurements = entered.concat(prior.filter(row => {
         const index = unmatched.findIndex(item => same(item, row));
         if (index < 0) return true;
-        unmatched.splice(index, 1);
+        const [item] = unmatched.splice(index, 1), years = bone.currentYearsFor({boneAgeYears:row.boneAgeYears});
+        // The same observation without its bone age must not erase the one already in the chart.
+        if (years !== null && bone.currentYearsFor({boneAgeYears:item.boneAgeYears}) === null) {
+          entered[entered.indexOf(item)] = {...item, boneAgeYears:years};
+        }
         return false;
       }));
     }
