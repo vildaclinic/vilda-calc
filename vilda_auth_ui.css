@@ -4057,6 +4057,109 @@ textarea.vdo-input {
   color: var(--text-strong) !important;
 }
 
+/* Trend dawki na telefonie i tablecie (P-GH-TREND-TELEFON, decyzje TD 1–3, 2026-12-23): dwa wykresy w skali 1:1
+   i zwarta tabela z „% zalecanej” pod dawką. Układ wybiera Pl po zmierzeniu miejsca, nie szerokość ekranu. */
+.vilda-kg-trend-waski svg {
+  display: block;
+  overflow: visible;
+  max-width: 100%;
+}
+
+.vilda-kg-trend-naglowek {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--space-14px);
+  color: #33464e;
+  font-size: 12.5px;
+}
+
+.vilda-kg-trend-naglowek strong {
+  flex: 1 0 100%;
+  color: var(--text-heading);
+  font-size: 14px;
+}
+
+.vilda-kg-trend-waski svg ~ .vilda-kg-trend-naglowek {
+  margin-top: var(--space-10px);
+}
+
+.vilda-kg-trend-klucz {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6px);
+}
+
+.vilda-kg-trend-klucz > span:first-child {
+  flex: none;
+  width: 16px;
+}
+
+.vilda-kg-trend-os,
+.vilda-kg-trend-brak {
+  margin: 0;
+  color: #5b6672;
+  font-size: 12px;
+}
+
+.vilda-kg-trend-os {
+  text-align: center;
+}
+
+.vilda-kg-trend-brak {
+  margin-top: var(--space-6px);
+}
+
+.vilda-kg-trend-tabela {
+  width: 100%;
+  margin-top: var(--space-10px);
+  border-collapse: collapse;
+}
+
+.vilda-kg-trend-tabela th,
+.vilda-kg-trend-tabela td {
+  padding: var(--space-6px);
+  border: 0;
+  border-bottom: var(--border-hairline) solid #e8f0f1;
+  color: #1a2b30;
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: left;
+  vertical-align: top;
+}
+
+.vilda-kg-trend-tabela th {
+  border-bottom-color: #d5e7e8;
+  font-size: 12.5px;
+  font-weight: 600;
+  vertical-align: bottom;
+}
+
+.vilda-kg-trend-tabela th:last-child,
+.vilda-kg-trend-tabela td:last-child {
+  text-align: right;
+}
+
+.vilda-kg-trend-tabela small {
+  display: block;
+  white-space: nowrap;
+  color: #5b6672;
+  font-size: 12px;
+}
+
+.vilda-kg-trend-ciag {
+  white-space: nowrap;
+}
+
+.vilda-kg-trend-tabela--wiek2 td:first-child .vilda-kg-trend-ciag {
+  display: block;
+}
+
+.vilda-kg-trend-tabela--wiek2 th,
+.vilda-kg-trend-tabela--wiek2 td {
+  padding-inline: var(--space-4px);
+}
+
 /* Analiza: panel „Dane analityczne” bez belki i bez własnego pudełka; cicha linia (.vilda-ko-cicha) nad nim */
 .vilda-kg-widok--analiza .vilda-gha-panel {
   margin: 0;

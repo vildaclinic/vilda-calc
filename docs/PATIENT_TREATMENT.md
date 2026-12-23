@@ -199,7 +199,8 @@ i jej panel są te same — zmienia się tylko, gdzie stoją.
   a bez daty początku „do <koniec>” — osobnego wiersza „Zakończenie” tu nie ma; poprawka
   z przeglądu PR #1255) i liczbą wpisów (bez „0 wpisów”), dalej to, co dotąd otwierał „Przebieg”. Sekcja GH
   przy wyborze innego leczenia jest schowana (`hidden`), nie usunięta — jej panel, wybrana
-  zakładka i wykres „Trend dawki” zostają. Nagłówek sekcji GH ma stan i dopisek
+  zakładka i wykres „Trend dawki” zostają (gdy na wykres jest mniej niż 560 px — telefon i tablet — dawka i IGF-1 mają
+  osobne wykresy, P-GH-TREND-TELEFON). Nagłówek sekcji GH ma stan i dopisek
   „od <wiek Włączenia>” z dawnego kafla.
 - **Pacjent bez leczenia** (bez panelu „Monitorowania leczenia”): „Nie zapisano jeszcze
   leczenia.” z widocznym „Dodaj leczenie”.
