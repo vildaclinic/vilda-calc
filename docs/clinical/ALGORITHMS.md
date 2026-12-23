@@ -38441,7 +38441,7 @@ ich pomiary są nadal w „Wzrastaniu”. Źródło medyczne: nie dotyczy.
 
 **Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Czy zlecić osobny błąd z usuniętym wierszem.
 
-## Kalkulator i Gabinet: pomiar usunięty lub poprawiony tuż przed F5 nie wraca w „Szacowanym spożyciu energii” (P-SPOZYCIE-F5-WIERSZ, SW 1.1.864, `app.js` 255, `vilda_data_import_export.js` 179, 2026-12-23)
+## Kalkulator i Gabinet: pomiar usunięty lub poprawiony tuż przed F5 nie wraca w „Szacowanym spożyciu energii” (P-SPOZYCIE-F5-WIERSZ, SW 1.1.865, `app.js` 256, `vilda_data_import_export.js` 180, 2026-12-23)
 
 **Skąd.** Błąd znaleziony przy P-SPOZYCIE-F5 i zlecony przez właściciela 2026-12-22. Istnieje na `audyt` `9e528f3`.
 Zmiana korzysta z funkcji dodanej w P-SPOZYCIE-F5 (#1393). Kolejność przyjął właściciel: praca na bazie #1393,
@@ -38506,7 +38506,7 @@ lekarz zostawił. Wizyty zapisane wcześniej z przywróconym pomiarem nie są na
 - Sprawdzone ręcznie w przeglądarce, z żywym kalkulatorem: F5 od razu, po 120 ms i po 260 ms; usunięcie wszystkich
   wcześniejszych pomiarów; zmiana PAL; konto Free; powłoka `app.html`; korekta zapisanej wizyty.
 
-**Wersje.** `app.js` 254 → 255, `vilda_data_import_export.js` 178 → 179 (`index.html`, `docpro.html`, `kalkulator-klirens.html`, `vilda_smoke_tests.js`); precache append-only; `SW_VERSION` 1.1.863 → 1.1.864; `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje` względem `audyt` `7674341`.
+**Wersje.** `app.js` 255 → 256, `vilda_data_import_export.js` 179 → 180 (`index.html`, `docpro.html`, `kalkulator-klirens.html`, `vilda_smoke_tests.js`); precache append-only; `SW_VERSION` 1.1.864 → 1.1.865; `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje` względem `audyt` `7996aad`.
 
 **Decyzja właściciela (2026-12-23):** zmiana funkcjonalna, nie kliniczna.
 
