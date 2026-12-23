@@ -454,10 +454,24 @@ describe('5. zmiana pacjenta w innej ramce (zdarzenie storage)', () => {
 });
 
 describe('6. reset pól kart (vildaDocproKartyApi.resetFields)', () => {
-  it('API jest zamrożone i wystawia reset pól oraz reset układu', () => {
+  it('API jest zamrożone i wystawia reset pól, reset układu oraz odczyt „czy coś wpisano”', () => {
     const h = harness();
     expect(Object.isFrozen(h.karty())).toBe(true);
-    expect(Object.keys(h.karty()).sort()).toEqual(['resetFields', 'resetLayout']);
+    expect(Object.keys(h.karty()).sort()).toEqual(['hasEntries', 'resetFields', 'resetLayout']);
+  });
+
+  it('odczyt „czy coś wpisano” widzi te same pola, które czyści reset, i niczego nie zmienia', () => {
+    const h = harness({ pola: polaKart() });
+    h.start();
+    const przed = wartosciPol(h);
+    expect(h.karty().hasEntries()).toBe(true);
+    expect(wartosciPol(h)).toEqual(przed);
+    h.karty().resetFields();
+    // Pole spoza kart nadal ma wartość; nie należy do tego odczytu.
+    expect(h.els.fikcyjnePoleFormularza.value).toBe('46');
+    expect(h.karty().hasEntries()).toBe(false);
+    h.els.ghRetroType.value = 'continue';
+    expect(h.karty().hasEntries()).toBe(true);
   });
 
   it('pole karty wraca do wartości ze znacznika strony; input i change dostaje tylko pole, którego wartość się zmieniła', () => {

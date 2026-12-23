@@ -1629,6 +1629,55 @@ function BbaWizyta(a, F, e, n) {
     ...(MeasurementDay(u.measuredAtISO) ? {dateISO: u.measuredAtISO} : {}), boneAgeYears: lata});
   return zapis ? [zapis.row] : [];
 }
+// P-PARA-POMIARU (K13). When the doctor accepts measurements corrected elsewhere, the certain copy of each one in the
+// estimated intake history follows. The patient chart's own rule names that copy (MeasurementIntakeCopy), asked about
+// the submitted record before any row is replaced. The copy keeps its shape, as after a correction in the chart.
+// item.kopia tells the form which row changed: `przed` became `po` (null: removed) with the growth row `wiersz`.
+function BpaKopie(payload, items, others = []) {
+  const history = payload.intake?.history, rows = payload.advanced?.data?.measurements;
+  if (MeasurementUseBasic() || !Array.isArray(history) || !Array.isArray(rows)) return;
+  const groups = MeasurementGroups(payload), found = [];
+  for (const item of items) {
+    const next = item.pomiar;
+    if (item.gdzie !== 'advanced' || item.rodzaj !== 'zmieniony' || next.ghId || next.ghSync) continue;
+    // Two measurements under one identity, in any of the compared records: the accepted one can be the other of them.
+    if (!BbaJeden(Bb7(next), [payload, ...others].map(p => p?.advanced))) continue;
+    const old = rows.find(row => row && row.ghSync !== true && Bb7(row) === Bb7(next)); // the row replaced below
+    const group = groups.find(({copies}) => copies.some(({row}) => row === old));
+    if (!group || group.ambiguous) continue;
+    // A copy with the shared ID is already in the group. The rule names the one without an ID. The open visit keeps
+    // its own height and weight, so its own row in the intake history stays too.
+    const linked = group.copies.find(({list}) => list === history)?.row;
+    const copy = linked || !group.current && MeasurementIntakeCopy(payload, group).row;
+    if (copy) found.push({item, old, copy});
+  }
+  const numbers = row => String([tn(row), row.height ?? null, row.weight ?? null]), changed = new Map();
+  for (const {item, old, copy} of found) {
+    const next = item.pomiar, age = tn(next), moved = numbers(next) !== numbers(old);
+    let after = {...copy};
+    if (age === null || found.filter(other => other.copy === copy).length > 1) continue;
+    if (moved && !(next.height > 0 && next.weight > 0)) {
+      // The calculator keeps only complete measurements. A copy without the shared ID stays, as in the form.
+      if (!copy.uid) continue;
+      after = null;
+    } else {
+      if (moved) Object.assign(after, {height: next.height, weight: next.weight});
+      if (moved && age !== tn(copy)) Object.assign(after, {ageMonths: age, ageYears: age / 12}, copy.months != null && {months: age});
+      if (!next.dateISO) delete after.dateISO;
+      else if (copy.uid || copy.dateISO) after.dateISO = next.dateISO;
+    }
+    if (JSON.stringify(after) === JSON.stringify(copy)) continue;
+    changed.set(copy, after);
+    item.kopia = JSON.parse(JSON.stringify({wiersz: old, przed: copy, po: after}));
+  }
+  if (!changed.size) return;
+  // New containers: the form may still hold the submitted ones.
+  const list = history.flatMap(row => changed.has(row) ? changed.get(row) || [] : [row]), pairs = [...changed];
+  if (pairs.some(([copy, after]) => after && tn(after) !== tn(copy))) list.sort((a, b) => tn(a) - tn(b));
+  payload.intake = {...payload.intake, history: list};
+  // The saved energy intake was calculated from the previous measurements.
+  if (payload.intake.estKcalPerDay != null && pairs.some(([copy, after]) => !after || numbers(after) !== numbers(copy))) payload.intake.estKcalPerDay = null;
+}
 function Bb3(t){const e={};return qe(t).forEach(function(n){const r=Bb7(n);r&&(e[r]=n)}),e}
 function Bb5(t){const e=new Error(t||"Zapis anulowany.");return e.vildaSaveAborted=!0,e}
 async function Bb6(t,e,n,r,o,Bdo,Bzr){const a=r&&r.payload?r.payload:null;if(!a)return null;const c={};o&&o.patientId===t&&Array.isArray(o.wiersze)&&o.wiersze.forEach(function(l){l&&l.gdzie&&(c[l.gdzie+"|"+Bb7(l.pomiar)]=!0)});const i=[],y=[];if(Bdo)Bdo_dopisz(i,e,n,a),Bdo_sekcje(e,n,a);else GrowthTables().forEach(function(l){const d=Bb3(n?n[l]:null),p=Bb3(e?e[l]:null);const pewnosc=BbaPewnosc(r,n,Bzr);qe(a[l]).concat(l==="advanced"&&pewnosc===2?BbaWizyta(a,p,e,n):[]).forEach(function(w){const S=Bb7(w);if(!S)return;const {z,F}=!d[S]&&!p[S]&&BbaDawny(w,a[l],e[l],n&&n[l])||{z:d[S],F:p[S]};// Wiersz, ktory lekarz JUZ raz przyjal z bazy: nie ma go w formularzu, bo formularz
@@ -1638,7 +1687,7 @@ if(c[l+"|"+S]&&!F){y.push({gdzie:l,rodzaj:"dodany",pomiar:w});return}if(!z&&!F){
 const hw=!Bb4(w,F)&&!!z&&Bb4(F,z),jeden=BbaJeden(S,[a[l],e[l],n&&n[l]]),ba=jeden&&BbaInny(w,F,z,pewnosc);
 // Przyjecie bierze z bazy tylko to, co zmieniono gdzie indziej: wlasny wiek kostny albo wymiary lekarza zostaja.
 (hw||ba)&&i.push({gdzie:l,rodzaj:"zmieniony",pomiar:jeden?BbaZ(hw?w:F,ba?w:F):w,wZapisie:F})})});if(!i.length&&!y.length)return null;let d="scal";if(i.length&&Bb9&&!Bdo)try{const l=await Bb9({patientId:t,foreign:JSON.parse(JSON.stringify(i)),headSnapshotId:r.snapshotId||null,headSavedAtISO:r.savedAtISO||null});l==="nadpisz"||l==="anuluj"||l==="scal"?d=l:d="scal"}catch{d="scal"}
-if(d==="anuluj")throw Bb5("Zapis anulowany \u2014 nic nie zmieniono.");const p=d==="nadpisz"?y:y.concat(i);if(!p.length)return{decyzja:"nadpisz",liczba:0,wiersze:[]};p.forEach(function(c){const l=c.gdzie;(!e[l]||typeof e[l]!="object")&&(e[l]={}),(!e[l].data||typeof e[l].data!="object")&&(e[l].data={}),Array.isArray(e[l].data.measurements)||(e[l].data.measurements=[]);const y=e[l].data.measurements,d=JSON.parse(JSON.stringify(c.pomiar));if(c.rodzaj==="zmieniony"){let p=-1;for(let w=0;w<y.length;w+=1)if(y[w]&&y[w].ghSync!==!0&&Bb7(y[w])===Bb7(c.pomiar)){p=w;break}p>=0?y[p]=d:y.push(d)}else y.push(d)}), GrowthTables().forEach(function(c){try{e[c]&&e[c].data&&Array.isArray(e[c].data.measurements)&&e[c].data.measurements.sort(function(l,y){return(l.ageMonths||0)-(y.ageMonths||0)})}catch{}});try{typeof console<"u"&&console.warn&&console.warn("[vault] zapis na starszej kopii \u2014 przyjeto z bazy:",p.length)}catch{}return{decyzja:d,liczba:d==="scal"?i.length:0,wiersze:p.map(function(c){return{gdzie:c.gdzie,pomiar:c.pomiar}})}}
+if(d==="anuluj")throw Bb5("Zapis anulowany \u2014 nic nie zmieniono.");const p=d==="nadpisz"?y:y.concat(i);if(!p.length)return{decyzja:"nadpisz",liczba:0,wiersze:[]};BpaKopie(e,p,[a,n]);p.forEach(function(c){const l=c.gdzie;(!e[l]||typeof e[l]!="object")&&(e[l]={}),(!e[l].data||typeof e[l].data!="object")&&(e[l].data={}),Array.isArray(e[l].data.measurements)||(e[l].data.measurements=[]);const y=e[l].data.measurements,d=JSON.parse(JSON.stringify(c.pomiar));if(c.rodzaj==="zmieniony"){let p=-1;for(let w=0;w<y.length;w+=1)if(y[w]&&y[w].ghSync!==!0&&Bb7(y[w])===Bb7(c.pomiar)){p=w;break}p>=0?y[p]=d:y.push(d)}else y.push(d)}), GrowthTables().forEach(function(c){try{e[c]&&e[c].data&&Array.isArray(e[c].data.measurements)&&e[c].data.measurements.sort(function(l,y){return(l.ageMonths||0)-(y.ageMonths||0)})}catch{}});try{typeof console<"u"&&console.warn&&console.warn("[vault] zapis na starszej kopii \u2014 przyjeto z bazy:",p.length)}catch{}return{decyzja:d,liczba:d==="scal"?i.length:0,wiersze:p.map(function(c){return{gdzie:c.gdzie,pomiar:c.pomiar,...(c.kopia&&{kopia:c.kopia})}})}}
 /* P-WIEK-KOSTNY-WIZYTY: kontekst v1 odroznia badanie biezace od ostatniego.
    Anti-clobber nadal chroni legacy oraz pomiary, ale nie zamienia jawnego current:null
    w poprzednia BA. Strona bez obslugi v1 zachowuje zapisany kontekst i jego pochodzenie. */

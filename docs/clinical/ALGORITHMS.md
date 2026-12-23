@@ -15809,7 +15809,8 @@ z 12 miesięcy.
 
 **Kopia zostawiona przy punkcie (K13).** W wizycie z dwiema zapisanymi
 historiami poprawka wiersza zostawia jedyną kopię w „Spożyciu” z dawną wartością,
-gdy ta kopia pasuje też do punktu GH (decyzja K13 3, bez zmian). Kalkulator
+gdy ta kopia pasuje też do dawnego punktu GH bez identyfikatora (K13 3; punkt
+z identyfikatorem wiersza od 22.12.2026 nie zatrzymuje kopii). Kalkulator
 spożycia pamiętał ją dotąd z identyfikatorem poprawionego wiersza, więc
 „Zakończ wizytę” odmawiało zapisu: „Dane tego samego pomiaru różnią się.”.
 Działo się tak np. po poprawieniu wiersza, z którego w Karcie zapisano punkt
@@ -16041,11 +16042,6 @@ w `tools/wiek-kostny-zapis-vault.fragment.txt`. Blok natywny bez zmian.
   do poprawienia punktu są to dwa pomiary i tempo może się nie policzyć;
 - dawny wiersz bez identyfikatora, któremu gdzie indziej poprawiono wzrost
   albo masę: po przyjęciu zmiany stoi w historii dwa razy;
-- wzrost, masa albo wiek pomiaru poprawione gdzie indziej, gdy ten pomiar ma
-  powiązaną kopię w „Szacowanym spożyciu energii”: „Przyjmij dane z bazy”
-  zmienia tylko wiersz wzrastania i zapis odmawia („Dane tego samego pomiaru
-  różnią się”). Tak jest od 20.12.2026 (#1370). Dane w bazie zostają. Naprawa
-  w osobnej zmianie;
 - ponowienie zapisu po „Scal pacjentów”: niczego nie zastępuje i nie pyta;
 - okno „+ Nowy pomiar” poza Gabinetem (samodzielny DocPro, konto bez PRO)
   zapisuje pomiar poprzedniej wizyty bez jej wieku kostnego;
@@ -47715,6 +47711,40 @@ wróciłyby na listę z dawną treścią. U tych pacjentów ocena znów liczyła
 byłby widoczny. Jednakowe poprawki i podwójne usunięcia znów byłyby „dwiema wersjami”. Tak samo widzi je urządzenie jeszcze
 niezaktualizowane, dlatego oba urządzenia trzeba zaktualizować razem.
 
+## Leczenie otyłości — redukcja równa progowi jest osiągnięta (P-OTYLOSC-PROG-DOKLADNY, SW 1.1.863, `obesity_response_criteria.js` 7, `vilda_postepy_doroslego.js` 11, 2026-12-22)
+
+**Zmiana kliniczna: TAK** (ocena odpowiedzi wg ChPL przy redukcji równej progowi). Przypadki PD-1…PD-4 właściciel przyjął klinicznie 2026-12-23.
+Progi, okna, leki i populacje się nie zmieniają. To poprawka obliczenia: kod od początku miał regułę „co najmniej”.
+
+**Źródło.** ChPL w brzmieniu już przyjętym w P-CHPL i Z17: Saxenda pkt 4.1 (dorośli: zmniejszenie masy „o co najmniej 5%”; 6–17 lat:
+BMI albo BMI z‑score „o co najmniej 4%”), Mysimba pkt 4.1 i 4.2 („co najmniej 5%”), Wegovy pkt 4.1 (12–17 lat: BMI „o co najmniej
+5%”). Pasma i odzysk w „Postępach” — `vilda_postepy_doroslego_dane.js`, bez zmian.
+
+**Dotąd.** Redukcja 112 → 106,4 kg to dokładnie 5%, ale komputer liczy (106,4 − 112) / 112 · 100 = −4,999999999999995. Porównanie
+z progiem wypadało więc „poniżej”. Karta pisała „Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić” i zaraz obok
+„Osiągnięto −5,0%”, a „Postępy”: „brakuje jeszcze 0,0 kg”. Zależało to od samych liczb: 100 → 95 kg działało poprawnie.
+
+**Skala.** Masy 70–180 kg co 0,1 kg: 21 z 56 par dających dokładnie 5% i 42 ze 111 par dających dokładnie 10%. Próg 4% (BMI przy
+stałym wzroście policzony z tych samych par): 19 z 45.
+
+**Teraz.** Porównania z progiem mają zapas 0,000000001 punktu procentowego, taki sam jak statystyki bazy
+(`vilda_patients_list.js`). Obejmuje to ocenę wg ChPL (Karta, DocPro, „Postępy”), pasma i utratę pasma w „Postępach”, kolor zmiany
+masy i BMI oraz alarm „Odzyskano ponad 25 %”, który pojawiał się także przy odzyskaniu dokładnie 25%.
+
+| | Wejście (dorosły, Saxenda 3,0 mg, okno oceny otwarte) | Dotąd | Teraz |
+|---|---|---|---|
+| PD-1 | 112 → 106,4 kg (dokładnie −5%) | „Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić” | „Odpowiedź wystarczająca — kontynuować leczenie” |
+| PD-2 | 112 → 106,5 kg (−4,91%) | niewystarczająca | bez zmian |
+| PD-3 | 100 → 95 kg (dokładnie −5%) | wystarczająca | bez zmian |
+| PD-4 | „Postępy”: 112 → 106,4 kg | pasmo 5% nieosiągnięte, „brakuje jeszcze 0,0 kg” | pasmo 5% osiągnięte, następny próg 10% |
+
+Testy: `tests/unit/kryteria-odpowiedzi-chpl.test.mjs` (wszystkie leki z progiem, każda para mas 40–180 kg i masa o 0,1 kg większa),
+`tests/unit/karta-leczenie.test.mjs` (prawdziwa Karta), `tests/unit/postepy-doroslego-silnik.test.mjs`,
+`tests/unit/postepy-listy-dziennik.test.mjs` (dwa pomiary z jednego dnia, wynik dnia na progu).
+
+**Granice.** Redukcja naprawdę mniejsza od progu dalej go nie sięga, także gdy po zaokrągleniu wygląda tak samo: 100,8 → 95,8 kg to
+−4,96%, na ekranie „−5,0%”, a ocena „niewystarczająca”. Zapis i dane pacjentów bez zmian.
+
 ## Leczenie otyłości — „Przywróć” sprawdza reguły cykli, a „Popraw” pyta przy zmianie cyklu (P-OTYLOSC-PRZYWROC, SW 1.1.858, `vilda_cykle_leczenia.js` 20, `vilda_auth_ui.css` 109, 2026-12-22)
 
 Etap 1 planu `docs/OTYLOSC_DO_KARTY_PLAN.md`, PR 3 (punkt 8). Makieta: plansze K4 i K5 (komputer i telefon), przyjęte przez
@@ -54155,6 +54185,46 @@ Tabela trendu w ramce dziedziczy rozmiar tekstu komórek z motywu strony, jak w 
 **Wdrożenie.** Od razu przy wydaniu; dane, sejf, zapis i synchronizacja bez zmian. **Cofnięcie** = rewert PR: GH znów
 podsumowanie z polami i belka „Dane analityczne”, trend w „Siatkach centylowych”, przycisk notatki „↗ Siatki / punkt GH”.
 
+## P-GH-TREND-TELEFON — „Trend dawki” na telefonie i tablecie: osobny wykres dawki i osobny IGF-1 (`vilda_auth_ui.js`, `vilda_auth_ui.css`, 2026-12-23)
+
+**Zmiana kliniczna: NIE — ta sama treść w czytelnym układzie.** Punkty, „% dawki zalecanej”, dawki w mg/kg i IGF-1 są te
+same, które dostaje dotychczasowy wykres; bez nowych obliczeń, progów i zapisu. Zmiany także na komputerze: linia
+IGF-1 nie łączy dwóch kursów leczenia, a Zakończenie stoi przed nowym Włączeniem z tego samego miesiąca.
+
+**Decyzje właściciela (2026-12-23, „TD według rekomendacji”, makieta etapu 4c, plansze TD1–TD6).** 1 — dwa wykresy zamiast
+jednego; 2 — część podpisów przy wielu punktach; 3 — „% zalecanej” w tabeli i mniejszy tekst; 4 — przerwa w linii IGF-1
+między kursami, także na komputerze; 5 — tablet jak telefon, komputer poza punktem 4 bez zmian.
+
+**Dlaczego.** Wykres z dwiema skalami (rysunek 620 × 266) zmniejszał się razem z napisami: na telefonie do 4–6 px, na
+tablecie do 8–11 px.
+
+**Reguły.**
+- Nowy układ (`Td_wykresy`, `Td_tabela`) działa tylko w karcie leczenia (`Pl` z `{ karta: true }`), gdy na wykres jest mniej niż
+  560 px (`Td_PROG`). Mierzy się miejsce na wykres (`ResizeObserver`), nie ekran, więc obrót telefonu i wąskie okno na komputerze też
+  zmieniają układ. Bez `ResizeObserver` i w „Siatkach centylowych” (trend z samego Terminarza) — układ dotychczasowy.
+- Rysunek jest w skali 1:1 (napisy osi 12 px, wartości 13 px). Oba wykresy mają tę samą oś wieku i to samo miejsce na opisy
+  z lewej (większe z dwóch), więc ta sama wizyta stoi w jednej linii: pełne lata, a gdy w okresie
+  leczenia są mniej niż dwa — wiek pierwszego i ostatniego punktu.
+- Dawka: „% zalecanej” z linią 100%, a gdy program nie ma dawki zalecanej — mg/kg (Increlex na podanie) z opcjonalnym pasem
+  „typowy zakres”. Dawka obowiązuje do następnego punktu (schodki); bez odcinka między kursami i przez punkt bez „% zalecanej”;
+  zmiana preparatu — 🔄 i kolor preparatu.
+- IGF-1: odcinki między kolejnymi wynikami tego samego kursu. Bez wyników — jeden wykres i „IGF-1 — brak danych”.
+- Podpisy: zawsze ostatni i pierwszy (pierwszy, o ile nie nachodzi na ostatni), potem największy, najmniejszy i pozostałe od
+  najnowszego, o ile nie nachodzą na wybrane. Podpis nie zasłania innego punktu i stoi po tej stronie linii 100%, po której jest
+  dawka. Gdy nie ma takiego miejsca, dodatkowego podpisu nie ma (wartość jest w tabeli), a pierwszy i ostatni stają w miejscu
+  najmniej kolidującym — zdarza się to przy bardzo gęstych wizytach.
+- Tabela: „NN% zalecanej” pod dawką (tylko gdy procent istnieje), jednostka IGF-1 w nagłówku; wartości jak w dotychczasowej.
+- `gl` i `ml` (układ dla komputera): jedna linia IGF-1 na kurs (`Td_kursami`); jeden kurs — ta sama linia co dotąd.
+- Kolejność punktów: wiek, a przy równym wieku numer kursu. Zakończenie i następne Włączenie w jednym miesiącu (dawne albo
+  scalone dane) dają jedną przerwę bez względu na kolejność zapisu, także na komputerze (tabela i linia dawki).
+
+**Testy.** `tests/unit/karta-leczenie.test.mjs` („P-GH-TREND-TELEFON …”); `tests/e2e/karta-gh-trend-telefon-mobile.spec.mjs`
+(320, 360, 390, 820, 1024 i 1280 px: liczba wykresów, najmniejszy napis, nachodzenie na napisy i punkty, przewijanie w bok, lek raz w tygodniu, przerwa między kursami).
+Zmienione oczekiwania z tej zmiany: `karta-leczenie-etap3-mobile` (na telefonie układ `.vilda-kg-trend-waski`, wszystkie
+wykresy w ramce), `karta-gh-preparat-biezacy-mobile` („% zalecanej” w komórce dawki). Safari na iPhonie nie sprawdzono.
+
+**Cofnięcie** = rewert PR: jeden wykres z dwiema skalami na każdej szerokości.
+
 ## P-GH-ODCISK-PUNKTU — porównanie punktów GH bez pól zagnieżdżonych zostaje (decyzja właściciela 2026-12-11, bez zmiany działania; komentarze w `vilda_gh_punkty_karta.js` v14 i `vilda_patient_treatment_ui.js` v27, SW 1.1.744)
 
 **Decyzja właściciela (2026-12-11).** Po poprawce „Napraw identyfikatory” w PR #1260 (kopia = te same dane we wszystkich
@@ -58782,12 +58852,12 @@ i treść nowego raportu.
   dzień pomiaru. Gdy znane są obie daty, wiek wynika z daty urodzenia i dnia
   pomiaru. Dzień można poprawić albo usunąć w kalendarzu „Wzrastania”.
 - Wpisanie wieku lub korekta płci podczas tej samej potwierdzonej wizyty PRO
-  unieważnia stary wynik spożycia i jego dane obliczeniowe. Powiązane pomiary
-  historyczne pozostają w obu formularzach. Zachowanie tych wierszy wymaga
-  zgodności sesji, pacjenta i wizyty. Po usunięciu bieżącego wieku, wzrostu
-  lub masy kalkulator może używać kompletnych pomiarów historycznych. Bieżący
-  wiersz wraca do obliczeń po uzupełnieniu tych pól. Jawne wyczyszczenie
-  nadal usuwa dane.
+  unieważnia stary wynik spożycia i jego dane obliczeniowe. Pomiary historyczne
+  pozostają w obu formularzach, powiązane i bez powiązania. Zachowanie tych
+  wierszy wymaga zgodności sesji, pacjenta i wizyty. Po usunięciu bieżącego
+  wieku, wzrostu lub masy kalkulator może używać kompletnych pomiarów
+  historycznych. Bieżący wiersz wraca do obliczeń po uzupełnieniu tych pól.
+  Jawne wyczyszczenie nadal usuwa dane.
 - Uzupełnienie (22.12.2026). Nowa wizyta osoby, która przy ostatnim zapisie
   miała co najmniej 19 lat, zaczyna się od wyczyszczenia wzrostu i obwodów
   z tamtej wizyty. To czynność aplikacji, nie korekta lekarza. Powiązane
@@ -58804,12 +58874,58 @@ i treść nowego raportu.
   na miejscu według wieku. Sama różnica pozycji nie oznacza niezapisanych zmian.
   Zmiana wartości, wieku, dnia, identyfikatora, notatki lub liczby pomiarów nadal
   je oznacza, tak samo zamiana miejscami dwóch pomiarów z tego samego miesiąca.
+- Uzupełnienie (22.12.2026). Reguła o zmianie wieku i płci obejmuje też pomiary
+  bez powiązania (zapisane, zanim pomiary dostały identyfikatory), pusty wiersz
+  dodany przed wpisaniem wieku oraz czas ponownego potwierdzania planu PRO.
+  Wcześniej tabela spożycia była wtedy opróżniana. U pacjenta bez daty urodzenia
+  działo się to w każdej wizycie z takimi pomiarami, bo wiek wpisuje w niej
+  lekarz. Jeżeli karta „Szacowane spożycie energii” pozostała zwinięta, wizyta
+  zapisywała się bez wcześniejszych pomiarów spożycia i bez wyniku, a korekta
+  wieku usuwała je z zapisanej wizyty. Po rozwinięciu karty tabela powstawała
+  od nowa ze „Wzrastania”. Przy powiązanych pomiarach opróżnienie tabeli
+  wstrzymywało zapis. Zachowane pomiary wchodzą do obliczeń na dotychczasowych
+  zasadach. U tych pacjentów pojawia się więc szacowane spożycie, a przy spadku
+  masy także ostrzeżenie. Wzory i progi się nie zmieniają. Free, formularz bez
+  otwartej wizyty i inna wizyta działają jak dotąd.
+  Test: `tests/unit/growth-history-restore-intent.test.mjs`.
+- U dorosłych ta sama reguła zostawia pomiary z dzieciństwa po korekcie wieku lub
+  płci w zapisanej wizycie przy BMI poniżej 25 oraz w nowej wizycie osoby bez daty
+  urodzenia, która przy ostatnim zapisie miała najwyżej 18 ukończonych lat.
+- Pomiar poprawiony albo usunięty w Karcie pacjenta zmienia się też w spożyciu, gdy
+  kopia jest pewna („K13 w Karcie pacjenta” niżej). Wizyt, w których obie kopie
+  rozeszły się wcześniej, aplikacja nie zmienia.
+- DocPro bierze historię spożycia z formularza Startu w tle. Wiek wpisany w DocPro
+  opróżniał tam tabelę, więc DocPro odmawiało zapisu nowej wizyty, jeżeli karta
+  spożycia nie rozwinęła się sama. Teraz pomiary zostają i wizyta się zapisuje.
+  Osobnym, starszym przypadkiem jest pacjent bez żadnego wcześniejszego pomiaru.
+- Znane ograniczenie. Karta spożycia rozwija się sama przy nadwadze, otyłości albo
+  ostrzeżeniu, także na chwilę, gdy przy wpisanym wzroście masa jest wpisywana cyfra
+  po cyfrze. Wcześniej tabela powstawała wtedy od nowa ze „Wzrastania”. Teraz
+  źródłem jest zapisana historia spożycia. Jeżeli brakuje w niej pomiaru, który jest
+  tylko we „Wzrastaniu”, wynik i ostrzeżenie go nie uwzględniają. Tak samo jest
+  u pacjentów z datą urodzenia. Przykład: poprzednia wizyta 13 lat i 3 miesiące,
+  158 cm, 47 kg jest tylko we „Wzrastaniu”, a nowa to 13 lat i 6 miesięcy, 159 cm,
+  41 kg. Wynik to 2189 kcal na dobę bez ostrzeżenia, a wcześniej 1427 kcal na dobę
+  z ostrzeżeniem o szybkiej utracie masy. Obecna wersja zapisuje własny pomiar
+  wizyty w obu miejscach, więc dotyczy to głównie starszych zapisów. „Szybka ścieżka”
+  zapisuje wizytę bez historii spożycia, a następna wizyta tworzy ją ze „Wzrastania”,
+  więc ostrzeżenie zostaje.
 
 Przykład fikcyjny z `tests/e2e/gabinet-wizyta-doroslego-zapis.spec.mjs`. Ostatnia
 wizyta w wieku 19 lat, 165 cm i 64 kg, oraz cztery pomiary z dzieciństwa (84, 108,
 120 i 144 miesiące). Po otwarciu nowej wizyty oba formularze mają te same pięć
 pomiarów. Po wpisaniu 166 cm i 66 kg oraz odświeżeniu strony wartości zostają,
 a zapisana wizyta ma całą historię. Poprzednia wizyta pozostaje bez zmian.
+
+Przykład fikcyjny z `tests/e2e/gabinet-wizyta-bez-daty-urodzenia.spec.mjs`. Pacjent
+bez daty urodzenia ma dwa pomiary bez powiązania: 120 miesięcy, 141 cm i 33 kg
+oraz 144 miesiące, 153 cm i 40 kg. W nowej wizycie lekarz wpisuje 13 lat
+i 6 miesięcy, 159 cm i 47 kg. Oba pomiary zostają w „Szacowanym spożyciu energii”,
+a wizyta zapisuje je razem z bieżącym i wynik 2349 kcal na dobę. Tyle samo wychodzi
+u pacjenta z datą urodzenia. Wcześniej, przy zwiniętej karcie spożycia, wizyta
+zapisywała się bez tych pomiarów i bez wyniku. Historia spożycia w tym przykładzie
+nie zawiera pomiaru ostatniej wizyty (13 lat, 158 cm, 46 kg). Z nim wynik to
+2379 kcal na dobę.
 
 Przykład fikcyjny z `tests/e2e/pro-wspolny-pomiar.spec.mjs`. Jedna historia,
 wiek 108 miesięcy, 135 cm i 29,1 kg. Po zmianie na 20 kg i ponownym otwarciu
@@ -58851,6 +58967,18 @@ z dwóch widoków obejmuje oba.
   poprawka obejmie tylko ten wiersz.” (przy usuwaniu „… więc usunięcie …”).
   Punkt GH liczy się z listy punktów leczenia, bo ręczny wiersz o tych samych
   wartościach zasłania jego wiersz w tabeli.
+- **Punkt GH zapisany z poprawianego wiersza** (decyzja właściciela z 22.12.2026,
+  zmienia K13 3). Punkt wybrany przez „Wybierz z historii pomiarów” dostaje
+  identyfikator wiersza, jeśli wiersz go ma. Dla tego wiersza nie jest więc
+  kolejnym pomiarem w tym wieku. Poprawka obejmuje wiersz i jego kopię
+  w „Spożyciu”, także gdy punkt nadal ma dawne wartości. Punktu GH poprawka nie
+  zmienia. Po usunięciu wiersza albo wyczyszczeniu wzrostu lub masy kopia zostaje
+  przy punkcie, jak dotąd. Dla każdego innego wiersza ten punkt jest osobnym
+  pomiarem: gdy lekarz usuwa albo poprawia drugi, równy wiersz, kopia zostaje przy
+  punkcie, także w jednym „Zastosuj dane” z poprawką jego własnego wiersza.
+  Linię „… ma kilka pomiarów …” dają nadal: punkt bez identyfikatora (dawny,
+  wpisany ręcznie albo zapisany dziś z dawnego wiersza bez identyfikatora), drugi
+  równy pomiar i identyfikator powtórzony w kilku wierszach.
 - To samo dotyczy wiersza już powiązanego, gdy jego jedyna kopia pasuje też do
   punktu GH albo do drugiego, niezmienianego wiersza „Wzrastania”. Kopia traci
   wtedy powiązanie i zostaje w historii przy tamtym pomiarze. Przy kilku równych
@@ -58913,6 +59041,69 @@ Po „Usuń datę” i „Zakończ wizytę” w DocPro nowa wizyta ma go bez dni
 historiach, a poprzednia wizyta nadal z dniem. Wartości pomiarów i wynik kcal/d
 bez zmian.
 
+**Pomiar poprawiony na innym urządzeniu (P-PARA-POMIARU, 2026-12-23).** Przy
+zapisie nowej wizyty okno „Ktoś inny zmienił ten rekord…” pyta o taki pomiar.
+„Przyjmij dane z bazy” zmieniało tylko wiersz „Wzrastania”. Kopia w „Spożyciu”
+zostawała ze starą wartością. Gdy miała wspólny identyfikator, zapis odmawiał
+(„Dane tego samego pomiaru różnią się…”). Gdy go nie miała, wizyta zapisywała się
+bez ostrzeżenia, a spożycie i spadek masy liczyły się z dawnej wartości. Teraz kopia
+idzie za przyjętym pomiarem: w zapisie, w otwartym formularzu i przy następnym
+zapisie, także z DocPro.
+- Zmienia się tylko pewna kopia. Rozstrzyga ta sama zasada co przy korekcie
+  w Historii („K13 w Karcie pacjenta” niżej). Aplikacja stosuje ją do zapisywanej
+  wizyty, zanim zmieni w niej pomiar. Każdy inny wiersz zostaje bez zmian, a przy
+  niezgodnej parze ze wspólnym identyfikatorem zapis nadal odmawia.
+- Kopia ze wspólnym identyfikatorem dostaje wiek, wzrost, masę i dzień. Kopia bez
+  identyfikatora dostaje wiek, wzrost i masę, a dzień tylko wtedy, gdy już go miała.
+- Dwa pomiary o jednej tożsamości (dawne wiersze z jednego miesiąca bez identyfikatora
+  albo identyfikator powtórzony) w bazie, w formularzu albo we wczytanej kopii: nie
+  wiadomo, którego dotyczy przyjęta wartość, więc „Spożycie” zostaje bez zmian.
+- Własny pomiar otwartej wizyty (cztery liczby) nie jest kopią wcześniejszego pomiaru.
+  Zostaje zawsze, bo „Przyjmij dane z bazy” nie zmienia bieżących wymiarów wizyty.
+  Punkty GH zostają bez zmian. Zostaje też wiersz, który lekarz zmienił w formularzu
+  po kliknięciu „Zapisz”.
+- Gdy przyjęty pomiar nie ma już wzrostu albo masy, jego kopia ze wspólnym
+  identyfikatorem znika ze „Spożycia”, bo kalkulator liczy tylko z pełnych pomiarów.
+  We „Wzrastaniu” pomiar zostaje. Kopia bez identyfikatora zostaje bez zmian, tak jak
+  przy wyczyszczeniu tych pól w formularzu.
+- Gdy zmienił się tylko wiek kostny, „Spożycie” zostaje bez zmian.
+- Wynik kcal/d policzony z poprzedniej wartości znika z tego zapisu. Formularz
+  od razu liczy nowy, a następny zapis wizyty go zachowuje.
+- Gdy pytanie pojawiło się po „Zakończ wizytę”, wizyta jest zapisana, ale zostaje
+  otwarta z komunikatem „Wizyta pozostaje otwarta. Sprawdź aktualne zmiany przed
+  zakończeniem.”. Lekarz widzi nowy wynik, a ponowne „Zakończ wizytę” go zapisuje
+  i kończy wizytę. Tak samo w Gabinecie i w DocPro.
+- Przyjęta wartość obowiązuje też w Gabinecie otwartym pod DocPro. Późniejszą
+  poprawkę tego pomiaru, także powrót do dawnej wartości, robi się w Gabinecie.
+  Poprawka w samym DocPro kończy się odmową zapisu, tak jak bez „Przyjmij dane z bazy”.
+- „Zapisz to, co w formularzu”, „Anuluj zapis” i konta Free działają jak dotąd.
+
+Przykład (osoba fikcyjna): pomiar 13 l. 0 mies., 158 cm, 46 kg jest w obu
+historiach. Na drugim urządzeniu masa zmienia się na 46,5 kg. Na pierwszym,
+z formularzem otwartym wcześniej, lekarz zapisuje nową wizytę i wybiera „Przyjmij
+dane z bazy”. Wizyta się zapisuje, a obie historie mają 46,5 kg.
+
+Drugi przykład (osoba fikcyjna): wcześniejsza wizyta zapisała pomiar 13 l. 5 mies.,
+160,4 cm, 47,6 kg, a po niej zapisano jeszcze jedną. W „Spożyciu” pomiar nie ma
+identyfikatora. Na pierwszym urządzeniu jest już otwarta kolejna wizyta, a na drugim
+lekarz poprawia w Historii masę na 46,7 kg. Pierwsze urządzenie zapisuje i przyjmuje
+dane z bazy. Dawniej „Wzrastanie” miało 46,7 kg, a „Spożycie” nadal 47,6 kg. Teraz
+oba miejsca mają 46,7 kg.
+
+Trzeci przykład (osoba fikcyjna, wynik kcal/d): chłopiec 13 l. 5 mies., 160,4 cm,
+47,6 kg, PAL 1,6. Pomiar 12 l. 6 mies., 155 cm poprawiono w drugim oknie z 43 na
+44,5 kg. Po „Przyjmij dane z bazy” spożycie zmienia się z 2409 na 2393 kcal/d.
+Gdy potem w DocPro bieżąca masa zmieni się na 48 kg, w karcie jest 2408 kcal/d,
+czyli wynik z 44,5 kg. Gabinet po wczytaniu tej wizyty pokazuje to samo.
+
+Własny pomiar ostatniej zapisanej wizyty nie wywołuje pytania. Zapis z formularza
+otwartego przed poprawką cofa ją w obu historiach (znane ograniczenie,
+P-WIEK-KOSTNY-ZAPIS, „Poza zakresem”).
+Testy: `tests/unit/para-pomiaru-sejf.test.mjs`,
+`tests/unit/native-save-owned-carry.test.mjs`,
+`tests/e2e/przyjety-pomiar-spozycie.spec.mjs`
+i `tests/e2e/brama-p14-miesiac-wieku.spec.mjs` (3, 5, 6, 7 i 8).
+
 Znane ograniczenie: przy kilku pomiarach o tych samych liczbach zapis nie zawsze
 wykryje, że w kalkulatorze brakuje jednego z nich. Wizyty zapisane wcześniej
 z powtórzonym identyfikatorem pozostają bez zmian (decyzja właściciela 2026-12-22).
@@ -58927,6 +59118,7 @@ Testy: `tests/unit/docpro-tozsamosc-historii.test.mjs` i
 | w następnej wizycie „Spożycie” 31 → 32 kg | „Wzrastanie” też 32 kg, ten sam identyfikator |
 | punkt GH „Kontynuacja leczenia” 0,9 mg/d z tego wiersza | zapisany bez odmowy; „Spożycie” ma pomiar raz (135 cm, 32 kg) |
 | pomiar poprzedniej wizyty 13 l. 5 mies., 160,4 cm, masa 47,6 → 48,6 kg | kopia dostaje 48,6 kg, identyfikator i dzień 2026-12-03 |
+| ostatni pomiar przed wizytą 13 l. 0 mies., 158 cm, masa 46 → 48 kg, z niego zapisany punkt GH; wizyta 160,8 cm, 48 kg | obie historie 48 kg, szacowane spożycie 2378 zamiast 2454 kcal/d; punkt GH nadal 46 kg |
 | wiek 9 l. 0 mies. → 9 l. 1 mies. | oba wiersze w 109. miesiącu, w 108. żadnego |
 | „×” przy 9 l. 0 mies. | pomiar znika z obu historii i z zapisu wizyty |
 | „×” przy 10 l. 0 mies. (141 cm, 33 kg) i 9 l. 0 mies. poprawione na te wartości | oba widoki mają ten pomiar raz, ze wspólnym identyfikatorem |
@@ -58967,7 +59159,11 @@ spożycia tej samej, najnowszej wizyty, gdy kopia jest pewna.
 - Punkty GH zostają bez zmian. Punkt zapisany z poprawianego pomiaru (ten sam
   identyfikator) nie jest drugą kopią. Punkt bez tego identyfikatora (starszy albo
   z DocPro) o liczbach wcześniejszego pomiaru zatrzymuje jego kopię. W oknie Gabinetu
-  kopia zawsze zostaje przy punkcie o tych samych liczbach.
+  punkt z identyfikatorem poprawianego wiersza też nie zatrzymuje kopii (K13 3 wyżej),
+  a po usunięciu wiersza kopia zostaje przy punkcie o tych samych liczbach.
+  Różnica: kopię ze wspólnym identyfikatorem Karta zmienia zawsze. Gabinet zostawia
+  ją przy punkcie bez tego identyfikatora albo przy drugim równym wierszu, gdy jest
+  jedyną kopią.
 - Zmieniają się wiek, wzrost i masa kopii. Kopia nie dostaje identyfikatora ani dnia;
   poprawiony dzień dostaje tylko kopia, która dzień już miała. Kopia ze wspólnym
   identyfikatorem zmienia się w całości, jak dotąd.
@@ -58988,7 +59184,9 @@ spożycia tej samej, najnowszej wizyty, gdy kopia jest pewna.
 **Zakres.** PRO i Free, dzieci i dorośli, najnowsza zapisana wizyta (tylko jej pomiary
 zmienia Karta). Wcześniejsze wizyty i punkty GH zostają bez zmian. Zapisy, w których obie
 historie różniły się już wcześniej, też. Szkic nowej wizyty otwarty w chwili korekty
-zachowuje wartości wczytane przed nią, tak jak dotąd.
+zachowuje wartości wczytane przed nią, tak jak dotąd. Przy jego zapisie w PRO kopia
+pomiaru wcześniejszego niż ostatnia zapisana wizyta zmienia się po „Przyjmij dane
+z bazy” (P-PARA-POMIARU wyżej).
 
 **Wpływ kliniczny.** Szacowane spożycie (kcal/d), ostrzeżenie o ryzyku zaburzeń
 odżywiania i wykresy następnej wizyty liczą się z poprawionej wartości. Wzory, progi,
@@ -59171,6 +59369,48 @@ odświeżenie, granica 18 lat, starsze zapisy, Karta),
 nowa wizyta i korekta, „Zapisz” i „Zakończ wizytę”, „×” i poprawka z odświeżeniem,
 DocPro, wstrzymany pierwszy zapis). Status: zgoda właściciela z 2026-12-22 na
 zachowanie pomiarów i na wyjątek dla różnicy, która jest już w zapisie.
+
+### P-PRO-HISTORY • Zmiana planu lub konta w otwartej karcie przeglądarki (2026-12-22)
+
+Właściciel zdecydował, że niezapisane dane z innego planu lub konta zostają
+odizolowane. PRO nie bierze danych z Free, a Free nie bierze danych z PRO. Aplikacja
+niczego nie przenosi. Zapisane karty pacjentów, wzory, normy, progi i wyniki się nie
+zmieniają.
+
+- Zakup PRO. Dane z Free zostają odizolowane, a w miejscu formularza pojawia się
+  Gabinet. Przy wczytaniu pacjenta, otwarciu karty, wyborze wizyty, Szybkiej ścieżce
+  lub „Wyczyść” lekarz decyduje, czy odrzucić te dane.
+- Wygaśnięcie PRO. Formularz pozostaje widoczny, ale danych z PRO nie można zapisać
+  w Free. Powrót PRO w tej samej karcie przeglądarki nie zdejmuje blokady. Jeżeli
+  lekarz nie odrzucił danych, po odnowieniu PRO i odświeżeniu strony aplikacja odtwarza
+  ich ostatnią kopię z PRO. Zmiany wpisane w czasie blokady do niej nie trafiają.
+- Gość i konto. Dane wpisane przez gościa nie są przypisywane do konta, także gdy konto
+  ma plan Free. Ekran logowania na stronie Start czyści formularz. W powłoce dane mogą
+  pozostać na ekranie do czasu odrzucenia.
+- Okno ma tylko „Odrzuć…” i „Anuluj”. „Anuluj” niczego nie zmienia. „Odrzuć” usuwa
+  wszystkie dane z formularza, zdejmuje blokadę i kontynuuje wybraną czynność. Jeżeli
+  nie ma danych z innego planu, aplikacja o nie nie pyta. Gdy nie da się ocenić treści,
+  pyta. Liczy się każda wpisana dana pacjenta, także samo ciśnienie, tętno, obwód albo
+  data urodzenia. Wartości domyślne pól i ustawienia strony się nie liczą.
+- W powłoce „Odrzuć” czyści też formularze pozostałych paneli. Dlatego aplikacja pyta
+  także wtedy, gdy dane są tylko w innym panelu, na przykład w Starcie, a lekarz wybiera
+  pacjenta w Klirensie.
+- Otwarcie kolejnego panelu po zmianie planu nie usuwa danych z innego planu.
+- Dane z innego planu to nie wczytywanie. Menu nie czeka wtedy na formularz, a „Wyczyść”
+  działa od razu.
+- Niektórych czynności nie da się dokończyć po wyczyszczeniu formularza, na przykład
+  przejścia do leczenia w DocPro albo przywrócenia wizyty z kosza. Aplikacja informuje
+  o tym, a lekarz wybiera pacjenta lub wizytę ponownie.
+- Potwierdzanie planu i odtwarzanie strony po odświeżeniu to stany przejściowe. Aplikacja
+  zatrzymuje wtedy czynność, prosi o chwilę cierpliwości i niczego nie usuwa.
+
+Testy: `tests/unit/zmiana-planu-odrzucenie-danych.test.mjs` (odrzucenie, ocena treści
+i zdjęcie blokady), `tests/unit/zmiana-planu-okno.test.mjs` (teksty i przyciski okna),
+`tests/unit/zmiana-planu-czynnosci.test.mjs` (czynności po odrzuceniu),
+`tests/unit/sidebar-navigation-presentation.test.mjs` (menu po zmianie planu),
+`tests/e2e/zmiana-planu-otwarta-karta.spec.mjs` i
+`tests/e2e/zmiana-planu-powloka.spec.mjs` (praca na stronie i w powłoce). Status:
+decyzja właściciela z 2026-12-22 (wariant „odizolować i zapytać o odrzucenie”).
 
 ### Ręczne pomiary z różnych dni po korekcie w Karcie pacjenta
 

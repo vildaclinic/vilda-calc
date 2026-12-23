@@ -30,7 +30,8 @@ test.describe('Karta pacjenta — leczenie GH po zmianie preparatu (telefon)', (
     await widokGh(page, 'trend').click();
     await expect.poll(() => k.locator('.vilda-kg-trend tr').count()).toBe(4);
     expect(await k.locator('.vilda-kg-trend tr').evaluateAll((rs) => rs.slice(1).map((r) => r.children[1].textContent.trim())))
-      .toEqual(['2 × 0,72 mg na dobę (0,04 mg/kg na podanie)', '0,033 mg/kg/d', '0,033 mg/kg/d']);
+      // „% zalecanej” pod dawką — tabela trendu na telefonie (P-GH-TREND-TELEFON, decyzja TD 3)
+      .toEqual(['2 × 0,72 mg na dobę (0,04 mg/kg na podanie)33% zalecanej', '0,033 mg/kg/d97% zalecanej', '0,033 mg/kg/d97% zalecanej']);
     expect(await bezPrzewijaniaWBok(page), 'trend bez poziomego przewijania strony').toBe(true);
   });
 });
