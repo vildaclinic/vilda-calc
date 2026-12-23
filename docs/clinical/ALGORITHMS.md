@@ -16938,6 +16938,20 @@ aktualny pomiar. Otwarcie karty, dodawanie historii i odtwarzanie korzystają
 z dotychczasowego aktualizatora bez tego ograniczenia. Nie zmienia się próg
 Cole ani reguła automatycznego rozwijania karty.
 
+**Wyjątek u dorosłych (P-SPOZYCIE-DOROSLY, decyzja właściciela 2026-12-22).** Karta spożycia dorosłego z BMI poniżej 25
+i bez wcześniejszej historii jest zamknięta. Gdy lekarz wpisywał masę, a potem wzrost, bieżący pomiar nie trafiał do
+tabeli formularza, a DocPro odmawiał zapisu takiej nowej wizyty („Nie udało się potwierdzić historii pomiarów”).
+Od 18 lat, także w zespole Downa, wpisanie kompletu bieżących danych (wiek, wzrost i masa) dodaje bieżący pomiar do
+historii także przy zamkniętej, pustej karcie, bez względu na kolejność wpisywania, w PRO i w koncie Free. Karta zostaje
+zamknięta. Bez wieku, wzrostu albo masy nic nie powstaje. U dzieci reguła się nie zmienia, bo ich pomiary zachowuje
+„Wzrastanie”. Wizyty zapisane wcześniej bez historii nie są uzupełniane, a ich otwarcie nie daje „Niezapisanych zmian”.
+
+Przykład (osoba fikcyjna, PRO): K, 165 cm, PAL 1,6, zapis 42 l. 0 mies. z masą 64 kg i bez historii spożycia. Nowe
+wizyty: 42 l. 1 mies. 63 kg, 42 l. 2 mies. 62 kg, 42 l. 3 mies. 61 kg. Zapisana historia ma po nich 1, 2 i 3 pomiary,
+a oszacowane spożycie to kolejno: brak, 1872 i 1859 kcal/d. Dotąd każda z tych wizyt miała w historii tylko swój
+pomiar, a wyniku nie było. Pierwszy pomiar (64 kg) nie wraca, bo jego wizyta nie zapisała go w historii spożycia.
+Testy: `tests/unit/intake-passive-current-row.test.mjs` i `tests/e2e/gabinet-kolejne-wizyty-doroslego.spec.mjs`.
+
 Brak bieżącego wzrostu lub masy nie może zastąpić pierwszego archiwalnego
 pomiaru pustymi polami. `null` nie jest liczbą zero; jawne numeryczne zero nadal
 zachowuje swój kontrakt. Późniejsze uzupełnienie wieku z DOB aktualizuje
@@ -25469,8 +25483,9 @@ zostają takie same.
 5. Punkt leczenia GH bez dnia nie wskazuje kolejności, bo import dopisuje go na końcu listy.
 6. Jeżeli „Wzrastanie” ma z wcześniejszego miesiąca tylko jeden pomiar i na pewno jest on z ostatniej wizyty, liczy się
    on. W koncie Free tak jest od 16 grudnia 2026: lista trzyma z miesiąca ostatnią zapisaną wizytę (P-BRAMA-MIESIAC).
-   U dorosłego w PRO pewna jest tylko ostatnia ze wszystkich wizyt. Nowa wizyta dopisuje ją do „Wzrastania”, ale zapis
-   wizyty tej listy nie przechowuje.
+   U dorosłego w PRO wizyta zapisuje „Wzrastanie” ze swojego formularza od P-SPOZYCIE-DOROSLY (2026-12-22), więc
+   kolejność jest znana także po odświeżeniu strony i po ponownym otwarciu. Gdy w historii są wizyty sprzed tej
+   zmiany, pewna jest tylko ostatnia ze wszystkich wizyt.
 7. Ten sam pomiar zapisany raz z dniem i raz bez dnia to jeden pomiar.
 8. Gdy kolejność jest nieznana albo dni i kolejność dopisania przeczą sobie, wynik jest taki jak przed zmianą.
 
@@ -25542,13 +25557,17 @@ W przykładzie 9 plan diety nadal ocenia masę z formularza (38 kg).
   Zapis wygląda tak samo jak po dopisaniu starszego pomiaru w trakcie wizyty. Po wizycie 46 kg (13;6) i dopisanych
   44 kg wizyta 43,5 kg (13;7) daje 1120 zamiast 1920 kcal/d i fałszywe ostrzeżenie. Przed zmianą wynik był dobry.
 - W koncie Free dotyczy to każdego nowszego pomiaru dopisanego ręcznie do tabeli po wizycie, a u dorosłego w PRO także
-  podglądu w narzędziu „Szacowane spożycie energii” do chwili wybrania „Zastosuj dane”.
+  podglądu w narzędziu „Szacowane spożycie energii” do chwili wybrania „Zastosuj dane”. P-SPOZYCIE-DOROSLY tego nie
+  zmienia. Przykład (165 cm, PAL 1,6): zapisane 62 (40;0), 61 (42;0) i 60 kg (42;6), wizyta 57,3 kg (42;7), w narzędziu
+  dopisane 57,5 kg (42;6). Podgląd pokazuje 1080 kcal/d i 3 fałszywe powody. Po „Zastosuj dane” wynik na karcie, po
+  odświeżeniu strony i w zapisie to 2007 kcal/d bez ostrzeżenia.
 - Za ostatnią może uchodzić starsza wizyta: w koncie Free po okresie PRO, bo jego „Wzrastanie” nie zna wizyt z PRO,
   i u dorosłego, gdy na poprzedniej wizycie nie wpisano masy ani wzrostu.
 - Dorosły w koncie Free nie ma historii „Wzrastania”, więc reguła działa tylko w miesiącu bieżącej wizyty.
-- U dorosłego w PRO kolejność we wcześniejszym miesiącu jest nieznana po ponownym otwarciu wizyty i w drugiej wizycie
-  w następnym miesiącu. Wynik jest wtedy jak przed zmianą. W przykładzie 13 jest to 1080 zamiast 2007 kcal/d,
-  a w drugiej wizycie w 42;7 (57,1 kg) 1028 zamiast 1955 kcal/d, w obu z fałszywym ostrzeżeniem.
+- Dorosły w PRO, wizyty zapisane przed P-SPOZYCIE-DOROSLY: kolejność we wcześniejszym miesiącu jest nieznana po
+  ponownym otwarciu wizyty i w drugiej wizycie w następnym miesiącu. Wynik jest wtedy jak przed zmianą. W przykładzie 13
+  jest to 1080 zamiast 2007 kcal/d, a w drugiej wizycie w 42;7 (57,1 kg) 1028 zamiast 1955 kcal/d, w obu z fałszywym
+  ostrzeżeniem. Gdy wszystkie te wizyty powstały po zmianie, wyniki to 2007 i 1955 kcal/d bez ostrzeżenia.
 - Pomiary łączy zgodny wiek, masa i wzrost. Pomiar poprawiony tylko we „Wzrastaniu” albo punkt GH różny o 0,1 kg
   od wizyty dają wynik jak przed zmianą.
 - Masa powtórzona w jednym miesiącu (46, 38, 46 kg), gdy ma odpis bez dnia, jest traktowana jak jeden pomiar.
@@ -44510,6 +44529,9 @@ i przygotowane zalecenia pokazują utrzymanie masy bez poprzedniego deficytu
 w kcal/d. Test w `tests/e2e/home-workspace-diet.spec.mjs` sprawdza również liczbę
 zapisanych wersji karty. Wynik techniczny nie zastępuje walidacji klinicznej.
 
+Od 2026-12-22 (P-SPOZYCIE-DOROSLY) wcześniejsze pomiary zostają w kolejnych wizytach dorosłego także
+bez ręcznego wpisywania historii, więc tę samą blokadę może dać spadek masy między dwiema zwykłymi wizytami.
+
 ### Reguła celu własnego (2026-09-21)
 
 **Status:** zmiana kliniczna — nowa strategia generatora zaleceń energetycznych (`cel-wlasny`), nowe pole
@@ -60128,10 +60150,18 @@ i treść nowego raportu.
   spożycia energii” znika tylko wiersz bieżącego pomiaru. Wcześniej tabela
   spożycia była opróżniana i tworzona od nowa z tych samych wartości, ale
   powiązanie pomiarów się zrywało i nowej wizyty nie można było zapisać.
-  Tabela zostaje także wtedy, gdy poprzednia wizyta nie ma zapisanej historii
-  spożycia: aplikacja jej nie opróżnia, a pusta nowa wizyta nie ma niezapisanych
-  zmian. Gdy poprzednia wizyta ma własną, niepowiązaną historię spożycia, tabela
-  nowej wizyty zaczyna się pusta, tak jak dotąd.
+- P-SPOZYCIE-DOROSLY, „Zachowuj u dorosłych” (decyzja właściciela 22.12.2026).
+  To samo dotyczy każdej nowej wizyty dorosłego w PRO, także bez powiązanych
+  pomiarów. Druga i każda następna nowa wizyta zachowuje wcześniejsze pomiary
+  w „Szacowanym spożyciu energii”, tak jak u dzieci. Dotąd zostawały tylko
+  pomiary powiązane z „Wzrastaniem”, więc kolejna nowa wizyta dorosłego
+  zaczynała zwykle od pustej tabeli. Lekarz może każdy wiersz poprawić albo
+  usunąć i jest to zwykła zmiana tej wizyty („Niezapisane zmiany”), także gdy ten
+  sam pomiar jest we „Wzrastaniu”. Gdy obie kopie łączy wspólny identyfikator,
+  zwykle przy pomiarze z dzieciństwa, poprawka i usunięcie obejmują obie, tak jak
+  u dziecka. „Wyczyść” i wybór innej osoby nadal usuwają całą tabelę.
+  Konto Free działa jak dotąd. Wizyty zapisane wcześniej nie są zmieniane ani
+  uzupełniane.
 - Uzupełnienie (22.12.2026). Pozycja wiersza w tabeli nie jest daną pomiaru.
   Pomiar przyjęty z bazy lub dopisany na dole staje po ponownym otwarciu wizyty
   na miejscu według wieku. Sama różnica pozycji nie oznacza niezapisanych zmian.
@@ -60240,6 +60270,14 @@ wizyta w wieku 19 lat, 165 cm i 64 kg, oraz cztery pomiary z dzieciństwa (84, 1
 120 i 144 miesiące). Po otwarciu nowej wizyty oba formularze mają te same pięć
 pomiarów. Po wpisaniu 166 cm i 66 kg oraz odświeżeniu strony wartości zostają,
 a zapisana wizyta ma całą historię. Poprzednia wizyta pozostaje bez zmian.
+
+Przykład fikcyjny dla „Zachowuj u dorosłych” z
+`tests/e2e/gabinet-kolejne-wizyty-doroslego.spec.mjs`. K 42 lata, 165 cm,
+PAL 1,6, zapis z pomiarami 60 kg (40 lat) i 64 kg (42 lata), bez „Wzrastania”.
+Pusta nowa wizyta ma w tabeli oba pomiary i stan „Zapisane”. Po wpisaniu
+165 cm i 66 kg pół roku później zapisana historia ma trzy pomiary, a wynik
+to 2242 kcal/d. Następna nowa wizyta ma w tabeli wszystkie trzy. Dotąd taka
+nowa wizyta zaczynała od pustej tabeli.
 
 Przykład fikcyjny z `tests/e2e/gabinet-wizyta-bez-daty-urodzenia.spec.mjs`. Pacjent
 bez daty urodzenia ma dwa pomiary bez powiązania: 120 miesięcy, 141 cm i 33 kg
@@ -60653,7 +60691,14 @@ wizytę, więc pomiary znikały z „Historii” i z „Postępów”.
 nie pokazuje, ze wszystkimi polami: wiek, wzrost, masa, dzień, identyfikator,
 powiązanie z punktem GH, wiek kostny i komentarz.
 - Dotyczy to tylko tej samej wizyty tego samego pacjenta i konta. Formularz nie
-  przenosi tych pomiarów do nowej wizyty, do innego pacjenta ani między Free i PRO.
+  przenosi tych pomiarów do innego pacjenta ani między Free i PRO.
+- Nowa wizyta osoby dorosłej w PRO zapisuje wiersze „Wzrastania”, z którymi się
+  zaczęła, tak jak nowa wizyta dziecka (P-SPOZYCIE-DOROSLY, 2026-12-22). Ich kolejność
+  mówi, który z dwóch pomiarów z jednego miesiąca wieku był późniejszy. Kopii
+  punktów leczenia GH wtedy nie zapisuje, bo formularz odtwarza je z punktów.
+- Pomiar, który lekarz dopisze w otwartej wizycie osoby dorosłej po odświeżeniu strony
+  albo po „Zapisz”, trafia do obu kopii, tak jak pomiar dopisany wcześniej. Dotąd był
+  tylko w „Spożyciu”.
 - Aplikacja nie dopisuje do nich tempa wzrastania, prognoz, SDS ani odcisku
   obliczeń. Formularz i wyniki osoby dorosłej są takie jak dotąd. W trakcie edycji
   lista „Inny pomiar” w porównaniu ma te same pozycje co w podglądzie tej wizyty.
@@ -60692,11 +60737,14 @@ w „Szacowanym spożyciu energii”, dlatego obowiązuje wyjątek.
   wstrzymuje zapisu wizyty osoby dorosłej. Obie wartości zostają bez zmian. Korekta
   zapisanej wizyty przechodziła tak już wcześniej. Pierwszy zapis nowej wizyty był
   dotąd wstrzymywany, a teraz przechodzi.
-- Wyjątek nie obejmuje nowej poprawki. Gdy lekarz poprawi pomiar w „Spożyciu”
-  w nowej wizycie przed jej pierwszym zapisem, zapis jest wstrzymywany tak jak
-  dotąd, także po odświeżeniu strony i w DocPro. Trzeba wrócić do poprzedniej
-  wartości, zapisać wizytę i poprawić pomiar przez „Edytuj wizytę”. Poprawka trafia
-  wtedy do obu kopii.
+- Nowa poprawka i „×” w „Spożyciu” przed pierwszym zapisem nowej wizyty obejmują
+  obie kopie, tak jak u dziecka, także po odświeżeniu strony (P-SPOZYCIE-DOROSLY,
+  decyzja właściciela 2026-12-22). Wcześniej taka poprawka wstrzymywała zapis.
+- Zapis jest nadal wstrzymywany, gdy poprawionego pomiaru nie ma we „Wzrastaniu”
+  formularza, a sejf przywraca go z poprzedniej wizyty, oraz gdy lekarz przed
+  pierwszym zapisem poprawi pomiar, którego kopie różniły się już wcześniej. Trzeba
+  wtedy wrócić do poprzedniej wartości, zapisać wizytę i poprawić pomiar przez
+  „Edytuj wizytę”.
 - Po obniżeniu wieku poniżej 18 lat nowa sprzeczność w formularzu znów wstrzymuje
   zapis.
 - Dawną różnicę usuwa nowa poprawka tego pomiaru w „Spożyciu” po „Edytuj wizytę”.
@@ -60706,17 +60754,20 @@ w „Szacowanym spożyciu energii”, dlatego obowiązuje wyjątek.
   albo dni.
 
 **Zakres.** PRO: Start i DocPro; kalkulator klirensu przekazuje pomiary w szkicu
-wizyty. Bez zmian działa Free oraz zapis wczytanego pliku bez karty pacjenta. Bez
-zmian jest też zestaw pomiarów w pierwszym zapisie nowej wizyty: pomiar usunięty
-wcześniej „×” przywraca ochrona sejfu i można go usunąć w Karcie. Gdy pacjent ma
-zapisany wzrost rodziców, nowa wizyta osoby dorosłej zaczyna, jak dotąd, bez pomiarów
-z dzieciństwa. Zostają wtedy w poprzedniej wizycie. Pomiary utracone
-przed tą poprawką nie wracają same. Mogą być w poprzedniej wizycie pacjenta albo
-w kopii zapasowej.
+wizyty. Bez zmian działa Free oraz zapis wczytanego pliku bez karty pacjenta.
+Nowa wizyta osoby dorosłej zapisuje pomiary z dzieciństwa we „Wzrastaniu” także wtedy,
+gdy pacjent ma zapisany wzrost rodziców (P-SPOZYCIE-DOROSLY, 2026-12-22). Dotąd zostawały
+wtedy tylko w poprzedniej wizycie. Pomiary utracone przed tą poprawką nie wracają same.
+Mogą być w poprzedniej wizycie pacjenta albo w kopii zapasowej.
 
 **Wpływ kliniczny.** Po korekcie Karta nadal pokazuje wcześniejsze pomiary,
 a w miesiącu 18 l. 0 mies. także siatki i tempo wzrastania. Wzory, normy, progi
 i jednostki bez zmian.
+Po kolejnej nowej wizycie „Historia” w Karcie pokazuje u osoby dorosłej także pomiary
+wcześniejszych wizyt, bez powtórzeń, a „Postępy” rysują się od dwóch pomiarów masy.
+Wcześniej był tam tylko ostatni pomiar. „Postępy” osoby bez leczenia liczą zmianę od
+pierwszego zapisanego pomiaru, także z dzieciństwa. Ta reguła się nie zmieniła, ale
+dotyczy teraz również osób z zapisanym wzrostem rodziców.
 
 **Przykłady (dane fikcyjne).** Joanna Fikcyjny, 18 l. 6 mies., 165 cm, 58 kg.
 Zapisana wizyta ma pomiary: 7 l. 0 mies., 123,6 cm, 23,9 kg; 9 l. 0 mies., 135 cm,
@@ -60733,7 +60784,7 @@ Zapisana wizyta ma pomiary: 7 l. 0 mies., 123,6 cm, 23,9 kg; 9 l. 0 mies., 135 c
 | zapisane 9 l. 0 mies., 135 cm bez masy; „×” przy tym wierszu | „Niezapisane zmiany”, po „Zakończ wizytę” trzy pomiary |
 | wiek 17 l. 11 mies. → 18 l. 0 mies., zapis, potem znów 17 l. 11 mies. i zapis | cztery pomiary po obu zapisach |
 | zapisane 141 cm we „Wzrastaniu” i 142 cm w „Spożyciu”, korekta masy albo nowa wizyta | zapis bez odmowy, obie wartości bez zmian |
-| nowa wizyta, 10 l. 0 mies. w „Spożyciu”: 141 → 142 cm przed pierwszym zapisem | zapis wstrzymany, nic nie zapisano |
+| nowa wizyta, „Spożycie” 10 l. 0 mies.: 141 → 142 cm przed zapisem | 142 cm w obu kopiach, w poprzedniej wizycie 141 |
 | wiek 18 l. 6 mies. → 17 l. 11 mies., 10 l. 0 mies.: 143 cm w tabeli i 141 cm w „Spożyciu” | zapis wstrzymany |
 
 Testy: `tests/unit/wzrastanie-doroslego-zapis.test.mjs` (odczyt formularza),
@@ -60743,7 +60794,7 @@ odświeżenie, granica 18 lat, starsze zapisy, Karta),
 `tests/unit/wzrastanie-doroslego-porownanie.test.mjs` (porównanie wizyt),
 `tests/e2e/gabinet-dorosly-pomiary-z-dziecinstwa.spec.mjs` (Szybka ścieżka i korekta,
 nowa wizyta i korekta, „Zapisz” i „Zakończ wizytę”, „×” i poprawka z odświeżeniem,
-DocPro, wstrzymany pierwszy zapis). Status: zgoda właściciela z 2026-12-22 na
+DocPro, poprawka przed pierwszym zapisem). Status: zgoda właściciela z 2026-12-22 na
 zachowanie pomiarów i na wyjątek dla różnicy, która jest już w zapisie.
 
 ### P-PRO-HISTORY • Zmiana planu lub konta w otwartej karcie przeglądarki (2026-12-22)

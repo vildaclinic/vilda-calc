@@ -1,6 +1,6 @@
 // Pomiary z dzieciństwa w wizycie osoby dorosłej: zapis przez prawdziwy sejf i prawdziwy moduł formularza.
 // Dane wyłącznie fikcyjne.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { sprzatnij } from './sesja-zapisu-uprzaz.mjs';
 import { HIST, clone, edit, encounter, env, open, plain, pro, save, saved, setAge } from './dorosly-wizyta-uprzaz.mjs';
 
@@ -20,6 +20,11 @@ const zmienione = (uid, change) => HIST.map(plain).map(r => r.uid === uid ? { ..
 const ROZNE = zmienione('m-3', { height: 142 });
 const CZTERY = ['m-1', 'm-2', 'm-3', 'm-4'];
 
+// Tabela „Wzrastania” w nowej wizycie: na stronie ma wiersze poprzedniej wizyty, a bez nich uzupełnia je sejf. Po odświeżeniu jest pusta.
+let wierszeFormularza = [];
+// Formularz z wierszami w obu tabelach łączy zgodne kopie, więc poprawka i „×” w „Spożyciu” zmieniają obie.
+const wTabelach = (h, uid, change) => { edit(h, uid, change); const row = h.table.find(r => r.uid === uid); if (row) Object.assign(row, change); };
+const usunWTabelach = (h, uid) => { for (const list of [h.win.intakeHistory, h.intakeDom, h.table]) { const i = list.findIndex(r => r.uid === uid); if (i >= 0) list.splice(i, 1); } h.api.forgetVisitGrowthRow(uid); };
 // Wizyta z 17 l. 11 mies. w sejfie i otwarta „Nowa wizyta” w wieku 18 l. 6 mies.
 async function nowa({ kopie = HIST.map(plain), wiek = [18, 6], przed = [17, 11] } = {}) {
   const { win, v } = await pro();
@@ -29,7 +34,7 @@ async function nowa({ kopie = HIST.map(plain), wiek = [18, 6], przed = [17, 11] 
   const h = start();
   open(h, source.payload);
   const { visitId } = h.win.VildaVisitContext.beginNew({ patientId });
-  h.win.intakeHistory = clone(kopie); h.intakeDom = clone(kopie);
+  h.win.intakeHistory = clone(kopie); h.intakeDom = clone(kopie); h.table = clone(wierszeFormularza);
   // Otwarcie karty wpisało wiek z poprzedniej wizyty. Lekarz podaje dzisiejszy wiek i masę.
   setAge(h, ...wiek); h.fields.get('weight').value = '60';
   await encounter(h, v, patientId, { source, visitId });
@@ -55,11 +60,19 @@ async function edycja({ wiersze = HIST, kopie = wiersze.map(plain), wiek = [18, 
   return { h, v, patientId, stan: () => saved(v, patientId, row.visitId) };
 }
 
-describe('pierwszy zapis nowej wizyty osoby dorosłej', () => {
-  it('nowa poprawka w „Spożyciu” wstrzymuje zapis i nic nie zostaje zapisane', async () => {
-    const w = await nowa(); edit(w.h, 'm-3', { height: 142 });
+describe.each([['bez wierszy w formularzu', []], ['z wierszami w formularzu', HIST]])('pierwszy zapis nowej wizyty osoby dorosłej, %s', (_, wiersze) => {
+  beforeEach(() => { wierszeFormularza = wiersze; });
+  afterEach(() => { wierszeFormularza = []; });
+  it(wiersze.length ? 'nowa poprawka i „×” w „Spożyciu” obejmują obie kopie' : 'nowa poprawka w „Spożyciu” wstrzymuje zapis i nic nie zostaje zapisane', async () => {
+    const w = await nowa(); wTabelach(w.h, 'm-3', { height: 142 });
     expect(w.h.api.collectUserData().user).toMatchObject({ age: 18, ageMonths: 6 });
+    if (wiersze.length) usunWTabelach(w.h, 'm-1');
     const r = await save(w.h);
+    if (wiersze.length) {
+      expect(r).toMatchObject({ saved: true }); const p = await w.stan();
+      expect(wzrost(p, 'm-3')).toEqual([142, 142]); for (const list of [pomiary(p), p.intake.history]) expect(list.map(x => x.uid)).toEqual(['m-2', 'm-3', 'm-4']);
+      return;
+    }
     expect(r.saved).toBe(false); expect(r.alert).toContain(ODMOWA); expect(await w.stan()).toBeUndefined();
   });
   it('dawna różnica kopii nie wstrzymuje zapisu; obie wartości zostają, a nowa poprawka po zapisie trafia do obu', async () => {
@@ -94,11 +107,19 @@ describe('pierwszy zapis nowej wizyty osoby dorosłej', () => {
   });
 });
 
-describe('odświeżenie strony przed pierwszym zapisem nowej wizyty', () => {
-  for (const [kiedy, przed] of [['przed odświeżeniem', true], ['po odświeżeniu', false]]) it('nowa poprawka ' + kiedy + ' wstrzymuje zapis, powrót do zapisanej wartości go odblokowuje', async () => {
-    const w = await nowa(); if (przed) edit(w.h, 'm-3', { height: 142 });
-    const n = await w.f5(w.h); if (!przed) edit(n, 'm-3', { height: 142 });
+describe.each([['bez wierszy w formularzu', []], ['z wierszami w formularzu', HIST]])('odświeżenie strony przed pierwszym zapisem nowej wizyty, %s', (_, wiersze) => {
+  beforeEach(() => { wierszeFormularza = wiersze; });
+  afterEach(() => { wierszeFormularza = []; });
+  for (const [kiedy, przed] of [['przed odświeżeniem', true], ['po odświeżeniu', false]]) it('nowa poprawka ' + kiedy + (wiersze.length ? ' i „×” obejmują obie kopie' : ' wstrzymuje zapis, powrót do zapisanej wartości go odblokowuje'), async () => {
+    const w = await nowa(), zmien = h => { wTabelach(h, 'm-3', { height: 142 }); if (wiersze.length) usunWTabelach(h, 'm-1'); };
+    if (przed) zmien(w.h);
+    const n = await w.f5(w.h); if (!przed) zmien(n);
     const r = await save(n);
+    if (wiersze.length) {
+      expect(r).toMatchObject({ saved: true }); const p = await w.stan();
+      expect(wzrost(p, 'm-3')).toEqual([142, 142]); for (const list of [pomiary(p), p.intake.history]) expect(list.map(x => x.uid)).toEqual(['m-2', 'm-3', 'm-4']);
+      return;
+    }
     expect(r.saved).toBe(false); expect(r.alert).toContain(ODMOWA); expect(await w.stan()).toBeUndefined();
     edit(n, 'm-3', { height: 141 });
     expect(await save(n)).toMatchObject({ saved: true }); expect(wzrost(await w.stan(), 'm-3')).toEqual([141, 141]);
