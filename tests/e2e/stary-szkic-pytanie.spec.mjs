@@ -173,28 +173,31 @@ for (const [opis, pole, poczatek, dalej] of [
   expect((await stan(page)).pola).toMatchObject(wpis);
 });
 
-test('pusty szkic z PRO i wpis zaczęty przed potwierdzeniem planu: bez pytania, a wpis zapisuje się w Free', async ({ page }) => {
-  const { komunikaty } = await konto(page, 'pro');
-  await openAnonymousForm(page);
-  // Szkic z PRO ma same ustawienia. Zapisany wprost, bo nietknięty formularz nie zapisuje szkicu.
-  await page.evaluate(() => sessionStorage.setItem('vildaMainSessionV1', JSON.stringify({ version: 1, name: '', user: { sex: 'F' }, _vildaGrowthPlan: 'pro' })));
-  await planPoOdswiezeniu(page, 'free');
-  await planCzeka(page);
-  await page.locator('#lastName').click();
-  await page.keyboard.type('Fikc', { delay: 120 });
-  await potwierdzPlan(page, 'free');
-  await page.keyboard.type('yjna', { delay: 120 });
-  await expect.poll(async () => (await stan(page)).blokada, { timeout: 20_000 }).toBe(false);
-  await bezPytania(page);
-  await expect(page.locator('#lastName')).toHaveValue('Fikcyjna');
-  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('vildaMainSessionV1') || '')).toContain('Fikcyjna');
-  expect(JSON.parse((await pamiec(page))[0])._vildaGrowthPlan).toBe('free');
-  for (const [id, wartosc] of Object.entries(NOWY)) await page.locator('#' + id).fill(wartosc);
-  await page.locator('#weight').blur();
-  await page.locator('#saveDataBtnSidebar').click();
-  await expect.poll(async () => (await kartoteka(page)).map(karta => karta.snapshots[0].payload.user.firstName).sort(), { timeout: 30_000 }).toEqual(['Antoni', 'Beata', 'Zofia']);
-  expect(komunikaty).toEqual([]);
-});
+// Drugi wariant: po zdjęciu blokady nie ma już żadnego znaku, więc szkic musi zapisać się sam.
+for (const [kiedy, przed, po] of [['zaczęty', 'Fikc', 'yjna'], ['skończony', 'Fikcyjna', '']]) {
+  test(`pusty szkic z PRO i wpis ${kiedy} przed potwierdzeniem planu: bez pytania, a wpis zapisuje się w Free`, async ({ page }) => {
+    const { komunikaty } = await konto(page, 'pro');
+    await openAnonymousForm(page);
+    // Szkic z PRO ma same ustawienia. Zapisany wprost, bo nietknięty formularz nie zapisuje szkicu.
+    await page.evaluate(() => sessionStorage.setItem('vildaMainSessionV1', JSON.stringify({ version: 1, name: '', user: { sex: 'F' }, _vildaGrowthPlan: 'pro' })));
+    await planPoOdswiezeniu(page, 'free');
+    await planCzeka(page);
+    await page.locator('#lastName').click();
+    await page.keyboard.type(przed, { delay: 120 });
+    await potwierdzPlan(page, 'free');
+    if (po) await page.keyboard.type(po, { delay: 120 });
+    await expect.poll(async () => (await stan(page)).blokada, { timeout: 20_000 }).toBe(false);
+    await bezPytania(page);
+    await expect(page.locator('#lastName')).toHaveValue('Fikcyjna');
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem('vildaMainSessionV1') || '')).toContain('Fikcyjna');
+    expect(JSON.parse((await pamiec(page))[0])._vildaGrowthPlan).toBe('free');
+    for (const [id, wartosc] of Object.entries(NOWY)) await page.locator('#' + id).fill(wartosc);
+    await page.locator('#weight').blur();
+    await page.locator('#saveDataBtnSidebar').click();
+    await expect.poll(async () => (await kartoteka(page)).map(karta => karta.snapshots[0].payload.user.firstName).sort(), { timeout: 30_000 }).toEqual(['Antoni', 'Beata', 'Zofia']);
+    expect(komunikaty).toEqual([]);
+  });
+}
 
 for (const [nazwa, adres] of [['DocPro', '/docpro.html'], ['Klirens', '/kalkulator-klirens.html']]) {
   test(`${nazwa} otwarty po zmianie planu: pytanie czeka na odsłonięcie strony, a odrzucenie działa`, async ({ page }) => {
