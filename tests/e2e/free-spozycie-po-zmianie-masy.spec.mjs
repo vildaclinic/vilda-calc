@@ -1,8 +1,8 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
 
-// Konto Free, dziecko zapisane wcześniej w PRO. Zmiana masy albo wzrostu nie usuwa wcześniejszych pomiarów
-// z „Szacowanego spożycia energii” (P-PRO-HISTORY, decyzja P5 z 22.12.2026). Dane są wyłącznie fikcyjne.
+// Konto Free, dziecko zapisane wcześniej w PRO. Zmiana masy albo wzrostu odtworzonej wizyty nie usuwa wcześniejszych
+// pomiarów z „Szacowanego spożycia energii” (P-PRO-HISTORY, decyzja P5 z 22.12.2026). Dane są wyłącznie fikcyjne.
 // Dzień testu jest pół roku po pomiarze z karty: zmieniony pomiar jest nowy, więc aplikacja liczy też wiek od nowa.
 test.use({ chwila: '2026-12-21T12:00:00Z', serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(180_000);
@@ -55,7 +55,11 @@ test('Free: po zmianie masy zostają wcześniejsze pomiary, także w sejfie i po
   await expect.poll(async () => (await stan(page)).rows).toEqual(['13|6|159|46', ...WCZESNIEJSZE]);
   await wpisz(page, '#height', '158');
   await expect.poll(() => stan(page)).toEqual(zapisane);
+  await wpisz(page, '#weight', '41');
+  await expect.poll(() => stan(page)).toEqual(poZmianie);
   await odswiez(page);
+  await expect.poll(() => stan(page)).toEqual(poZmianie);
+  await wpisz(page, '#weight', '46');
   await expect.poll(() => stan(page)).toEqual(zapisane);
 
   await wpisz(page, '#weight', '41');
@@ -69,12 +73,11 @@ test('Free: po zmianie masy zostają wcześniejsze pomiary, także w sejfie i po
   await expect.poll(() => stan(page)).toEqual({ ...poZmianie, status: 'saved' });
 });
 
-test('Free: „Nowy pomiar” zachowuje historię, a inny pacjent i „Wyczyść” jej nie dziedziczą', async ({ page }) => {
+test('Free: inny pacjent i osoba wpisana po „Wyczyść” nie dziedziczą zachowanych pomiarów', async ({ page }) => {
   const { ids } = await createFictionalVault(page, { pro: false, waitForAccountReadyBeforeReload: true }, pacjenci());
-  await loadPatient(page, ids.a, 'new', { clear: true });
-  await wpisz(page, '#height', '159');
+  await loadPatient(page, ids.a, 'restore', { clear: true });
   await wpisz(page, '#weight', '42');
-  await expect.poll(async () => (await stan(page)).rows).toEqual(['13|6|159|42', ...WCZESNIEJSZE, '13|0|158|46']);
+  await expect.poll(async () => (await stan(page)).rows).toEqual(['13|6|158|42', ...WCZESNIEJSZE]);
 
   // Inny pacjent w tej samej karcie ma tylko swoje pomiary, także po zmianie masy.
   await loadPatient(page, ids.b, 'restore');

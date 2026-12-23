@@ -33,7 +33,7 @@ function harness({ pro = false } = {}) {
     document: { getElementById: id => elements.get(id) || null,
       querySelectorAll: selector => selector === '#intakeMeasurements .measure-row-intake' ? rows.intake :
         selector === '#advMeasurements .measure-row' ? rows.advanced : [] },
-    sessionStorage: { getItem: () => scope.patient }, VildaVault: vault,
+    sessionStorage: { getItem: key => key === 'vildaLoadChoiceV1' ? 'restore' : scope.patient }, VildaVault: vault,
     VildaDataImportExport: { getApplyLoadedDataSequence: () => scope.apply },
     _refreshAdvIntakeRowUi: vi.fn(),
     vildaCancelIntakeRestoreCalculation: vi.fn(),
@@ -280,7 +280,7 @@ describe('the intake history of an open visit after a change of the current data
     Object.assign(win.document, { addEventListener() {}, querySelector: () => null });
     vm.runInContext('let vildaIntakeUserResetBasis=null, intakeAutofilledOnce=false;', win);
     for (const name of ['vildaRememberIntakeUserResetBasis', 'shouldSuspendIntakeUserReset', 'resetIntakeCard',
-      'wireAutosyncIntakeWithUserData']) {
+      'vildaIntakeFormShowsSavedVisit', 'wireAutosyncIntakeWithUserData']) {
       vm.runInContext(funkcjaZ(appSrc, name), win, { filename: `app.js:${name}` });
     }
     win.wireAutosyncIntakeWithUserData();

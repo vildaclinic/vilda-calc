@@ -59350,29 +59350,41 @@ i treść nowego raportu.
   więc ostrzeżenie zostaje.
 - Uzupełnienie (23.12.2026, decyzja właściciela P5 z 22.12.2026). Konto Free, osoba
   poniżej 18 lat wczytana z kartoteki, z wcześniejszymi pomiarami w „Szacowanym
-  spożyciu energii”. Zmiana masy albo wzrostu nie usuwa tych pomiarów. Unieważnia
-  tylko stary wynik i wiersz bieżącego pomiaru. Zmieniony pomiar jest nowy, więc
-  aplikacja liczy też wiek na dziś z daty urodzenia z kartoteki. Ta zmiana wieku
-  również nie usuwa pomiarów. Tak samo działa „Nowy pomiar”.
+  spożyciu energii”. Zmiana masy albo wzrostu w odtworzonej wizycie („Odtwórz zapis”)
+  lub w wizycie zapisanej w tej karcie przeglądarki nie usuwa tych pomiarów.
+  Unieważnia tylko stary wynik i wiersz bieżącego pomiaru. Zmieniony pomiar jest
+  nowy, więc aplikacja liczy też wiek na dziś z daty urodzenia z kartoteki. Ta
+  zmiana wieku również nie usuwa pomiarów.
   - Wcześniej tabela była opróżniana. Gdy karta spożycia pozostała zwinięta, wizyta
     zapisywała się bez wcześniejszych pomiarów, a po cofnięciu zmiany zostawał stan
     „Niezapisane zmiany”. Wzory i progi się nie zmieniają.
   - Warunki razem: ta sama sesja, konto, pacjent i wczytanie, zakończone odtwarzanie
-    zapisu, plan niezmieniony w otwartej karcie, ta sama płeć. Przy zmianie masy
-    albo wzrostu także ten sam wiek.
-  - Jak dotąd tabelę opróżnia wiek wpisany ręcznie (bez daty urodzenia w kartotece),
+    zapisu, plan niezmieniony w otwartej karcie, znany wiek i ta sama płeć. Przy
+    zmianie masy albo wzrostu także ten sam wiek.
+  - Jak dotąd tabelę opróżnia „Nowy pomiar” (do chwili zapisu), okno wyboru zamknięte
+    bez decyzji, wiek wpisany ręcznie (bez daty urodzenia w kartotece), brak wieku,
     zmiana płci i osoba dorosła, także gdy 18 lat kończy przy tym przeliczeniu.
     Gość, osoba jeszcze niezapisana i PRO działają bez zmian. Free nie dostaje nowego
     dostępu do historii „Wzrastania” PRO.
   - Poprawka daty urodzenia w Karcie pacjenta też zostawia pomiary, z zapisanym przy
     nich wiekiem. Dotąd działo się tak tylko wtedy, gdy formularz nie miał zmian.
-  - Skutek dla ostrzeżeń. Tempo spadku masy liczy się od ostatniego wcześniejszego
-    pomiaru (sprzed co najmniej 14 dni). Teraz jest nim pomiar z ostatniej wizyty,
-    tak jak w PRO. Wcześniej „Nowy pomiar” na Free go pomijał, a tabela powstawała
-    od nowa ze „Wzrastania”. Dlatego część ostrzeżeń się pojawia, a część znika.
-    Znane ograniczenie z poprzedniego punktu dotyczy też Free.
+  - Skutek dla wyniku i ostrzeżeń. Wynik liczy się z zapisanej historii spożycia, tak
+    jak przed zmianą masy. Wcześniej przy zwiniętej karcie nie było wyniku, a po jej
+    ręcznym rozwinięciu tabela powstawała od nowa ze „Wzrastania”. Jeżeli pomiar jest
+    tylko we „Wzrastaniu”, wynik może się więc różnić (trzeci przykład niżej).
+    Gdy jest ostrzeżenie, karta rozwija się sama. Wynik i ostrzeżenia były wtedy takie
+    same przed poprawką i po niej. Znane ograniczenie z poprzedniego punktu dotyczy
+    też Free.
   - Testy: `tests/unit/intake-input-replay.test.mjs`,
     `tests/e2e/free-spozycie-po-zmianie-masy.spec.mjs`.
+- Do decyzji właściciela: „Nowy pomiar” na koncie Free. Pierwszy wpis nadal opróżnia
+  tabelę, a przy zwiniętej karcie wizyta zapisuje się bez wcześniejszych pomiarów
+  spożycia. Zachowanie ich dałoby te same wyniki co w PRO, ale zmieniłoby ostrzeżenia
+  w obie strony. Przykłady: ostatnia wizyta 13 lat i 5 miesięcy, 158 cm, 48 kg,
+  miesiąc później 45 kg: dziś 2283 kcal na dobę bez ostrzeżenia, po takiej zmianie
+  1225 z ostrzeżeniem o szybkiej utracie masy. Ostatnia wizyta 13 lat, 158 cm, 46 kg,
+  pomiar 12 lat i 6 miesięcy, 156 cm, 46 kg tylko we „Wzrastaniu”, pół roku później
+  159 cm i 41 kg: dziś 1813 z ostrzeżeniem, po takiej zmianie 2050 bez ostrzeżenia.
 
 Przykład fikcyjny z `tests/e2e/gabinet-wizyta-doroslego-zapis.spec.mjs`. Ostatnia
 wizyta w wieku 19 lat, 165 cm i 64 kg, oraz cztery pomiary z dzieciństwa (84, 108,
@@ -59390,22 +59402,21 @@ zapisywała się bez tych pomiarów i bez wyniku. Historia spożycia w tym przyk
 nie zawiera pomiaru ostatniej wizyty (13 lat, 158 cm, 46 kg). Z nim wynik to
 2379 kcal na dobę.
 
-Przykłady fikcyjne, konto Free (23.12.2026). Chłopiec, PAL 1,6, nowy pomiar w wieku
-13 lat i 6 miesięcy. Pierwszy jest w `tests/e2e/free-spozycie-po-zmianie-masy.spec.mjs`,
-pozostałe sprawdzono jednorazowo w przeglądarce.
+Przykłady fikcyjne, konto Free (23.12.2026). Chłopiec, PAL 1,6, „Odtwórz zapis”
+i zmiana masy w wieku 13 lat i 6 miesięcy. Dwa pierwsze są
+w `tests/e2e/free-spozycie-po-zmianie-masy.spec.mjs`, pozostałe sprawdzono
+jednorazowo w przeglądarce.
 
-| Wcześniejsze pomiary (wiek, wzrost, masa) | Zmiana na Free | Przed poprawką | Po poprawce |
+| Pomiary w historii spożycia (wiek, wzrost, masa) | Masa | Przed poprawką | Po poprawce |
 | --- | --- | --- | --- |
-| 10 l. 141/33, 12 l. 153/40, wizyta 13 l. 158/46 | masa 46 → 41 | pusto, w sejfie bez historii | 2187 kcal/d |
-| te same, po zmianie masy z powrotem 46 | masa 41 → 46 | pusto, „Niezapisane zmiany” | 2362, „Zapisane” |
-| te same, ostatnia wizyta 13 l. 5 m. 158/46 | „Nowy pomiar” 158/43,5 | pusto, bez ostrzeżenia | 1314 z ostrzeżeniem |
-| 12 l. 153/43,5, wizyta 13 l. 158/43 | „Nowy pomiar” 159/43 | 1900 z ostrzeżeniem | 2249 bez |
-| 12 l. 153/60, wizyta 13 l. 158/62 (a) | „Nowy pomiar” 159/60 | 2020 z ostrzeżeniem | 2082 bez |
+| 10 l. 141/33, 12 l. 153/40, wizyta 13 l. 158/46 | 46 → 41 | pusto, w sejfie bez historii | 2187 kcal/d |
+| te same, po zmianie masy z powrotem 46 | 41 → 46 | pusto, „Niezapisane zmiany” | 2362, „Zapisane” |
+| 12 l. 153/40, wizyta 13 l. 158/46 (a) | 46 → 43 | pusto, po rozwinięciu karty 2217 | 2240 |
+| 12 l. 153/47, wizyta 13 l. 6 mies. 158/48 | 48 → 42 | 1862 z ostrzeżeniem | bez zmian |
 
-(a) Pomiar 12 l. 6 mies. 156/70 jest tylko we „Wzrastaniu”. Gdy jest też w historii
-spożycia, ostrzeżenie o spadku o 10 kg w około 12 miesięcy pozostaje (2082 kcal/d).
-W trzecim wierszu ostrzeżenie dotyczy spadku masy o 5,4% na miesiąc, w czwartym braku
-przyrostu masy od 12. roku życia.
+(a) Pomiary 10 l. 141/33 i 12 l. 6 mies. 156/46 są tylko we „Wzrastaniu”. Bez
+ostrzeżenia przed poprawką i po niej. W czwartym wierszu karta rozwija się sama,
+a ostrzeżenie dotyczy braku przyrostu masy od 12. roku życia.
 
 Przykład fikcyjny z `tests/e2e/pro-wspolny-pomiar.spec.mjs`. Jedna historia,
 wiek 108 miesięcy, 135 cm i 29,1 kg. Po zmianie na 20 kg i ponownym otwarciu
