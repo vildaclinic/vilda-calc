@@ -10,11 +10,11 @@ const start = source.indexOf('if(direct&&visit&&statusChoiceCurrent()){\n  // Th
 const end = source.indexOf('// P-WIEK-NOWY-POMIAR: pola nowej wizyty od razu', start);
 const code = source.slice(start, end);
 
-function run({ fields, pairs, guard, failOn } = {}) {
+function run({ fields, pairs, guard, failOn, presence } = {}) {
   const events = [], removed = [];
   const window = {};
   if (guard !== undefined) window.__vildaSuspendIntakeUserReset = guard;
-  if (pairs !== undefined) window.vildaCurrentGrowthHistoryRestore = () => pairs === null ? null : { createdPairs: Array(pairs).fill({}) };
+  if (pairs !== undefined) window.vildaCurrentGrowthHistoryRestore = () => pairs === null ? null : { createdPairs: Array(pairs).fill({}), presence };
   const elements = Object.fromEntries(Object.entries(fields).map(([id, value]) => [id, {
     value,
     dispatchEvent(event) {
@@ -67,6 +67,22 @@ describe('Nowa wizyta: programowe czyszczenie pomiarów a powiązana historia sp
       expect(result.removed).toEqual([]);
       expect(result.window).not.toHaveProperty('__vildaSuspendIntakeUserReset');
     });
+
+  // Starszy zapis bez historii spożycia: w tabeli są tylko wiersze utworzone przez aplikację.
+  it.each([[false], [true]])('zapis bez historii spożycia (historia wzrastania: %s) zachowuje wiersz poprzedniego pomiaru', advanced => {
+    const result = run({ fields: ADULT, pairs: 0, presence: { advanced, intake: false } });
+    expect(result.error).toBeNull();
+    expect(result.events.map(event => event[3])).toEqual(Array(6).fill(true));
+    expect(result.removed).toEqual([CURRENT_ROW]);
+    expect(result.window.__vildaSuspendIntakeUserReset).toBeUndefined();
+  });
+
+  it.each([[false], [true]])('zapis z własną historią spożycia bez par (historia wzrastania: %s) działa jak dotąd', advanced => {
+    const result = run({ fields: ADULT, pairs: 0, presence: { advanced, intake: true } });
+    expect(result.events.map(event => event[3])).toEqual(Array(6).fill(false));
+    expect(result.removed).toEqual([]);
+    expect(result.window).not.toHaveProperty('__vildaSuspendIntakeUserReset');
+  });
 
   it('dziecko ma te pola już puste: nie ma zdarzeń i wiersz bieżący zostaje', () => {
     const result = run({ fields: { weight: '', height: '', waistCm: '', hipCm: '' }, pairs: 5 });
