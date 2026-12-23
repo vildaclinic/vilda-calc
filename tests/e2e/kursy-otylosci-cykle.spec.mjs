@@ -1,6 +1,7 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { fixturePreferences, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-OTYLOSC-CYKLE rata 4, obszar trajektorii (decyzje właściciela 2026-09-30, D1 i D6: dla otyłości granicą kursu są
 // Zakończenie i Włączenie, bez progu przerwy 3 mies.; GH bez zmian). PRAWDZIWE strony: karta „Zaawansowane obliczenia
@@ -54,6 +55,7 @@ async function otworzZKontem(page) {
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await page.waitForFunction(() => Boolean(window.VildaAuthUI) && Boolean(window.VildaCykleLeczenia));
   await gotowa(page);
 }

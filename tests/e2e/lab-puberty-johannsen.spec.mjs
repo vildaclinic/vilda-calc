@@ -258,6 +258,7 @@ test('clearing the main-form date for the same patient removes borrowed day prec
   await expectAxes(page, [second()], 3.6);
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaDobAge && !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   // Restoring can still suppress autosave after its queued timers finish. Wait
   // for the form to accept edits before clearing the date and entering the age.
   await page.waitForFunction(() => {

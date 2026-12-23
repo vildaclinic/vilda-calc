@@ -20761,8 +20761,12 @@ Po drugim scaleniu `origin/audyt` (79b72204, P-GH-BLOKADA): `npm test` — **400
 | 2, z poprawką | wszystkie testy z plików wykrytych i niejednoznacznych (571) | 6 plików: dalszy zapis po ponownym otwarciu strony, w drugiej karcie albo na drugim urządzeniu |
 | 3, z poprawką | pozostałe pliki, w których zapis stoi tuż po otwarciu strony (442) | 5 plików |
 | 4, z poprawką | wszystkie testy z plików wykrytych w rundach 2–3 i DZ-5a (76) | 0 |
+| 5, z poprawką | w plikach zmierzonych dotąd tylko pierwszym testem: po jednym teście na każdy inny ciąg przygotowania (221) | 9 plików |
+| 6, z poprawką | wszystkie testy z plików wykrytych w rundzie 5 i korzystających z tych samych pomocników (59) | 0 |
 
-**Ograniczenie.** Runda 1 obejmowała po jednym teście z pliku i tylko pierwszy zapis. Test, który nie zapisuje tuż po otwarciu strony, a używa innego przygotowania niż pierwszy test w swoim pliku, mógł nie zostać wykryty.
+**Dodatkowo.** `lab-puberty-johannsen.spec.mjs` („clearing the main-form date…”) nie zapisuje wprost w sejfie, ale zmienia formularz po drugim otwarciu strony głównej, zanim plan jest ustalony. Na czystym `audyt` padał lokalnie 3 na 6 prób; z tym samym czekaniem przeszedł 8 na 8.
+
+**Ograniczenie.** Ciągi przygotowania do rundy 5 wybrano skryptem z tekstu testów, więc pojedynczy nietypowy test mógł zostać pominięty. Trzy zestawy porównań siatkowych (`gh-kalkulator-siatka`, `otylosc-monitor-siatka`, `otylosc-zalecenia-siatka`) mają stały adres serwera, więc spóźniony moduł ich nie obejmował.
 
 **Dla nowych testów:** przed zapisem wprost w sejfie po `goto`, `reload`, założeniu konta albo odblokowaniu wołaj `czekajNaPlanKonta(page)`.
 
