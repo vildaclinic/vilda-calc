@@ -21360,7 +21360,10 @@ E2E `tests/e2e/dieta-b5-przejscie.spec.mjs` (4 przypadki na prawdziwej stronie; 
 
 **Pliki.** `vilda_diet_plan_ui.js`, `vilda_diet_recommendations.js`, `vilda_raport_plan.js`, `vilda_update_prep.js`, `style.css`; `?v=` 43 / 68 / 22 / 93, SW 1.1.133 → 1.1.134 (PR #510); notka B5-c: `vilda_diet_plan_ui.js` 44, `vilda_diet_recommendations.js` 69, `style.css` 86, SW 1.1.137 → 1.1.138 (1.1.135–1.1.137 zajęły #511, #514 i #515; numery nadane `npm run podbij-wersje`).
 
-**Co pozostaje decyzją właściciela.** Akceptacja kliniczna; wariant B (ścieżka dorosła po zakończeniu wzrastania — nowe pole stanu pacjenta); pozostałe punkty części B (Z1/Z2 — zasada domyślnego PAL i strategia przy nadwadze, B9 — seniorzy, zakres × 0,85 u dorosłych 19–64 lat, definicja „praktycznie zakończonego” wzrastania).
+**Co pozostaje decyzją właściciela.** Akceptacja kliniczna; wariant B (ścieżka dorosła po zakończeniu wzrastania — nowe
+pole stanu pacjenta); pozostałe punkty części B (Z1/Z2 — zasada domyślnego PAL i strategia przy nadwadze, B9 — seniorzy,
+zakres × 0,85 u dorosłych 19–64 lat [rozstrzygnięte 2026-12-22: P-RYZYKO-DOROSLY-BMI25], definicja „praktycznie
+zakończonego” wzrastania).
 
 ## Czas dojścia do normy BMI: wzrastanie wg mediany siatki i dwa scenariusze stabilizacji (P-DIETA-B8, SW 1.1.132, 2026-09-30)
 
@@ -21520,17 +21523,21 @@ widoku nie używa historii masy, więc przy BMI od 25 pokazuje teraz tę samą k
 - Jensen MD i wsp., wytyczne AHA/ACC/TOS 2013, Circulation 2014;129(25 Suppl 2):S102–38 (dane publikacji
   za PubMed, zalecenia z pełnego tekstu PMC5819889),
   [DOI 10.1161/01.cir.0000437739.71477.ee](https://doi.org/10.1161/01.cir.0000437739.71477.ee): przy nadwadze i otyłości
-  deficyt 500–750 kcal/d i cel początkowy 5–10% masy w 6 miesięcy. Wytyczne nie podają progu, od którego należy wyłączyć ostrzeżenie.
-  Granica BMI 25 jest decyzją właściciela.
+  deficyt 500–750 kcal/d i cel początkowy 5–10% masy w 6 miesięcy. Wytyczne nie podają progu, od którego należy
+  wyłączyć ostrzeżenie. Granica BMI 25 jest decyzją właściciela.
 - Od 65 lat ostrzeżenie zostaje, jak w decyzji właściciela R2-1 z 2026-09-30. Zgodne z tym są wytyczne ESPEN:
   Volkert D i wsp., Clin Nutr 2019;38(1):10–47 (opis za PubMed),
-  [DOI 10.1016/j.clnu.2018.05.024](https://doi.org/10.1016/j.clnu.2018.05.024): u osób starszych dieta odchudzająca tylko
-  przy otyłości z powikłaniami zależnymi od masy i razem z ruchem, a każdą osobę starszą trzeba rutynowo oceniać pod kątem
-  niedożywienia.
+  [DOI 10.1016/j.clnu.2018.05.024](https://doi.org/10.1016/j.clnu.2018.05.024): u osób starszych dieta odchudzająca
+  tylko przy otyłości z powikłaniami zależnymi od masy i razem z ruchem, a każdą osobę starszą trzeba rutynowo oceniać
+  pod kątem niedożywienia.
 - Aplikacja nie wie, czy spadek jest zamierzony. Bardzo szybki spadek przy BMI od 25 u osoby do 65 lat nie da
   ostrzeżenia. Przykład: M 40 l. 2 mies., 170 cm, 130 → 110 kg w 2 miesiące: oszacowane spożycie 481 kcal/d bez
   ostrzeżenia. Ocena przyczyny należy do lekarza.
 - Gdy pacjent zejdzie poniżej BMI 25 i nadal szybko chudnie, ostrzeżenie i −15% wracają.
+- Gdy w tabeli jest pomiar późniejszy niż otwarta wizyta, karta „Szacowane spożycie” ocenia ten pomiar, a plan diety
+  i zalecenia masę z formularza (jak w P-SPOZYCIE-MIESIAC). Przy BMI po dwóch stronach 25 karta i plan mogą się więc
+  różnić. Przykład: M 40 l. 2 mies., 175 cm, PAL 1,4, w tabeli 85 kg (40;0), 80 kg (otwarta wizyta) i 76 kg (40;3).
+  Karta ostrzega (76 kg, BMI 24,8), plan nie (80 kg, BMI 26,1; utrzymanie 2410, dotąd 2049 z ostrzeżeniem).
 
 **Przykłady `wejście → wynik`** (osoby fikcyjne, prawdziwe moduły, kcal/d; „utrzymanie” to zapotrzebowanie w planie):
 
@@ -21538,7 +21545,8 @@ widoku nie używa historii masy, więc przy BMI od 25 pokazuje teraz tę samą k
 |---|---|---|
 | M 40 l. 2 mies., 175 cm, PAL 1,4, 110 → 104 kg w 2 mies. (BMI 34,0) | spożycie 1656, „Szybki spadek masy”, utrzymanie 2374, diety ≤ 2000 / 1850 / 1650 | spożycie 2082, bez ostrzeżenia, utrzymanie 2793, diety ≤ 2350 / 2150 / 1950 |
 | K, te same liczby | spożycie 1314, ostrzeżenie, utrzymanie 2044, diety ≤ 1700 / 1550 / 1400 | spożycie 1680, bez ostrzeżenia, utrzymanie 2405, diety ≤ 2000 / 1850 / 1650 |
-| M 175 cm, PAL 1,4, 81,53 → 76,56 kg w 2 mies. (BMI 25,0) | spożycie 1408, ostrzeżenie, utrzymanie 2002 | spożycie 1767, bez ostrzeżenia, utrzymanie 2356 |
+| M 175 cm, PAL 1,4, 81,5 → 76,6 kg w 2 mies. (BMI 25,01) | spożycie 1416, ostrzeżenie, utrzymanie 2003 | spożycie 1775, bez ostrzeżenia, utrzymanie 2356 |
+| M 175 cm, PAL 1,4, 81,53 → 76,56 kg w 2 mies. (BMI 24,999, na ekranie 25,0) | spożycie 1407, ostrzeżenie, utrzymanie 2002 | bez zmian |
 | M 175 cm, PAL 1,4, 81,2 → 76,26 kg w 2 mies. (BMI 24,9) | spożycie 1407, ostrzeżenie, utrzymanie 1998 | bez zmian |
 | K 64 l. 11 mies., 165 cm, PAL 1,4, 84 → 80 kg w miesiąc (BMI 29,4) | „Gwałtowny spadek masy”, utrzymanie 1650 | bez ostrzeżenia, utrzymanie 1942 |
 | K 65 l. 0 mies., te same liczby | ostrzeżenie, utrzymanie 1942 | bez zmian |
@@ -21580,8 +21588,9 @@ Decyzje o progach (zasada domyślnego PAL, strategia przy nadwadze, model wzrast
 **Przypadki `wejście → oczekiwany wynik`** (`tests/unit/dieta-audyt2-rata2.test.mjs`, 19 przypadków; na kodzie sprzed zmiany 10 przypadków poprawek czerwonych, 9 przypadków mapy zielonych):
 - dz. 8;0, 130 cm, 59,6 kg, historia 61,7 → 59,6 kg w 42 dni → utrzymanie 2197 (dotąd 1868), diety ≤ 1900/1800/1650, `riskBezKorekty` true, tempo obserwowane 1,52 kg/mies., bez alarmu;
 - ta sama, historia 63,7 → 59,6 kg → alarm {2,97 kg/mies.; limit 2; 42 dni}, plan bez obniżki;
-- K 40 l., 165 cm, 80 kg, historia 84 → 80 kg → bez zmian: umiarkowana ≤ 1800 → ≤ 1550 (× 0,85); od 2026-12-22 przy tym BMI
-  (29,4) ≤ 1800 bez × 0,85, a korektę sprawdza K 40 l., 165 cm, 71,4 → 67,8 kg (BMI 24,9; P-RYZYKO-DOROSLY-BMI25);
+- K 40 l., 165 cm, 80 kg, historia 84 → 80 kg → bez zmian: umiarkowana ≤ 1800 → ≤ 1550 (× 0,85); od 2026-12-22 przy
+  tym BMI (29,4) ≤ 1800 bez × 0,85, a korektę sprawdza K 40 l., 165 cm, 71,4 → 67,8 kg (BMI 24,9;
+  P-RYZYKO-DOROSLY-BMI25);
 - K 70 l., 165 cm, 80 kg, ta sama historia → diety jak bez historii, ostrzeżenie zostaje;
 - dz. 17;6, 145 cm, 61 kg → minimum 1200 bez „spoczynkowej przemiany materii” (REE Molnára 1117);
 - M 18;0, 175/79 → podpis „BMI 24,9”; M 13;0, 168/76 → „85. centyl BMI”;
@@ -21594,7 +21603,8 @@ SW 1.1.125 → 1.1.126 (po P-NAME-FIX-WYSCIG i P-SPOJNOSC-ZAPISOW), precache app
 `dieta-rata-u`, `dieta-dziecko-otylosc`, `dieta-audyt2` (e2e).
 
 **Co pozostaje decyzją właściciela.** Akceptacja kliniczna raty 2; zasady części B (domyślny PAL wg klasy BMI, strategia przy
-nadwadze), model wzrastania w symulacji (B8), ścieżka seniorów (B9), zakres korekty × 0,85 u dorosłych 19–64 lat (rozstrzygnięte 2026-12-22: P-RYZYKO-DOROSLY-BMI25).
+nadwadze), model wzrastania w symulacji (B8), ścieżka seniorów (B9), zakres korekty × 0,85 u dorosłych 19–64 lat
+(rozstrzygnięte 2026-12-22: P-RYZYKO-DOROSLY-BMI25).
 
 ## Audyt zaleceń dietetycznych — rata 1: błędy kodu i niespójności (P-DIETA-AUDYT2 rata 1, SW 1.1.106, 2026-09-29)
 

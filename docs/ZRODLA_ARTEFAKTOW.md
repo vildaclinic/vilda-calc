@@ -6780,7 +6780,8 @@ Reguła i przykłady: `docs/clinical/ALGORITHMS.md`, sekcja P-RYZYKO-DOROSLY-BMI
 | `const l=S(…)` | `const alertBelow=…,l=alertBelow(a.adult.lossAlertBelowBmi)?S(…):null` |
 | `e.intakeKcalPerDay&&(…)` | `alertBelow(a.intake.adultAlertBelowBmi)&&e.intakeKcalPerDay&&(…)` |
 
-Postać czytelna (w artefakcie: `d` dorosły od 216 miesięcy, `s` wiek w miesiącach, `r` BMI z bieżącej masy i wzrostu, `S` tempo spadku masy):
+Postać czytelna (w artefakcie: `d` dorosły od 216 miesięcy, `s` wiek w miesiącach, `r` BMI z bieżącej masy i wzrostu,
+`S` tempo spadku masy):
 
 ```js
 // Fałsz tylko u dorosłego do 65. roku życia z BMI od progu. Bez BMI ocena się nie zmienia.

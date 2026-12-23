@@ -1,4 +1,5 @@
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { kartaSpozycia, przywrocGlobalne } from '../support/karta-spozycia.mjs';
 import { oknoZSilnikiem, wczytajDoOkna } from '../support/silnik-bmi.mjs';
 
 // P-RYZYKO-DOROSLY-BMI25 (decyzja właściciela 2026-12-22): u dorosłego do 65. roku życia z BMI ≥ 25 samo tempo spadku
@@ -92,5 +93,32 @@ describe('plan diety dorosłego', () => {
     const o = osoba(482, 'M', 175, 76.26), bez = plan(o, null), z = plan(o, 81.2);
     expect(z.riskAdjusted).toBe(true);
     expect(z.teeBaselineKcal).toBeCloseTo(bez.teeRawKcal * 0.85, 6);
+  });
+});
+
+// Liczby z tabeli przykładów w docs/clinical/ALGORITHMS.md, na wejściu takie, jakie lekarz wpisuje w formularzu.
+// kcal/d policzono ręcznie: zapotrzebowanie 30–60 lat (Henry 2005) M (11,4 · masa + 541 · wzrost − 137) · PAL 1,4,
+// K (8,18 · masa + 502 · wzrost − 11,6) · PAL 1,4; spożycie = średnia z obu pomiarów (× 0,85 przy ostrzeżeniu)
+// + zmiana masy · 7700 / 60,875 dnia.
+describe('karta „Szacowane spożycie energii” i plan diety razem', () => {
+  const konta = {};
+  beforeAll(() => { konta.PRO = kartaSpozycia({ pro: true }); konta.Free = kartaSpozycia({ pro: false }); });
+  afterAll(przywrocGlobalne);
+
+  it.each([
+    ['M 110 → 104 kg, BMI 34,0', 'M', 110, 104, false, 2082, 2793],
+    ['K 110 → 104 kg, BMI 34,0', 'F', 110, 104, false, 1680, 2405],
+    ['M 81,5 → 76,6 kg, BMI 25,01', 'M', 81.5, 76.6, false, 1775, 2356],
+    ['M 81,53 → 76,56 kg, BMI 24,999', 'M', 81.53, 76.56, true, 1407, 2002],
+    ['M 81,2 → 76,26 kg, BMI 24,9', 'M', 81.2, 76.26, true, 1407, 1998],
+  ])('%s, 175 cm, 2 mies.', (_, plec, przed, teraz, ostrzezenie, spozycie, utrzymanie) => {
+    const historiaWizyt = [{ m: 480, h: 175, w: przed }];
+    for (const karta of Object.values(konta)) {
+      const r = karta.policz({ teraz: { m: 482, h: 175, w: teraz }, historia: historiaWizyt, wzrastanie: historiaWizyt, plec, pal: 1.4 });
+      expect({ spozycie: r.kcal, korekta: r.korekta, utrzymanie: Math.round(r.plan.utrzymanie) })
+        .toEqual({ spozycie, korekta: ostrzezenie ? 0.85 : 1, utrzymanie });
+      expect(r.powody).toEqual(ostrzezenie ? [expect.stringMatching(/^Szybki spadek masy/), 'Spożycie < 60% TEE (bardzo niskie).', 'Spożycie < BMR (bardzo niskie).'] : []);
+      expect(r.plan.powody).toEqual(r.powody);
+    }
   });
 });
