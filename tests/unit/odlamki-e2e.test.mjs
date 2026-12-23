@@ -689,6 +689,14 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
           + 'także po powtórce (12-08) i dwa razy chwiejny (12-05, 12-14)',
         'home-workspace-b1-obesity-point.spec.mjs': 'czerwony w 15 z 16 nocy nocnej regresji 2026-11-30…12-15 i lokalnie',
         'dieta-dziecko-otylosc.spec.mjs': 'plan odchudzania na index.html (ENERGY-CHILD-OBESITY), bez plików reguły',
+        'home-otylosc-sekcja.spec.mjs': 'lista leczeń, nagłówek i fokus w Karcie (vilda_patient_treatment_ui.js spoza źródeł); '
+          + 'ponad limit czasu grupy, skrót leczenia sprawdza tests/unit/otylosc-sekcja-karty.test.mjs',
+        'home-otylosc-sekcja-odczyt.spec.mjs': 'lista leczeń, nagłówek i fokus w Karcie (vilda_patient_treatment_ui.js spoza źródeł); '
+          + 'ponad limit czasu grupy, skrót leczenia sprawdza tests/unit/otylosc-sekcja-karty.test.mjs',
+        'home-otylosc-sekcja-przejscia.spec.mjs': 'lista leczeń, nagłówek i fokus w Karcie (vilda_patient_treatment_ui.js spoza źródeł); '
+          + 'ponad limit czasu grupy, skrót leczenia sprawdza tests/unit/otylosc-sekcja-karty.test.mjs',
+        'home-otylosc-sekcja-mobile.spec.mjs': 'lista leczeń, nagłówek i fokus w Karcie (vilda_patient_treatment_ui.js spoza źródeł); '
+          + 'ponad limit czasu grupy, skrót leczenia sprawdza tests/unit/otylosc-sekcja-karty.test.mjs',
       };
       for (const plik of Object.keys(POZA_REGULA)) {
         expect(naDysku, `${plik}: nie ma go w tests/e2e (usunięty albo przemianowany) — usuń albo popraw jego wpis `
