@@ -103,12 +103,12 @@ zaktualizuj oba skróty w manifeście przestrzeni klinicznej, a po nadaniu
 wersji zasobów odbuduj też pakiet interfejsu wizyty.
 
 **Przyjęcie poprawionego pomiaru z bazy (22.12.2026).** Baza sejfu ma SHA-256
-`aef299c5de3501166c51c7de92916f15081d31ab0c611532d5915d4ba93b6a05`. Czytelnym
+`61c5fb1c90ec50153606810370bc5e7de66308b4f9fbb0fd224003f990ebb7c0`. Czytelnym
 źródłem zmiany w `vilda_vault.js` jest
 `tools/accepted-measurement-copy-vault.fragment.txt` z funkcją
 `MeasurementAcceptCopy`, którą `Bb6` wywołuje przed zastąpieniem pomiaru.
 `tools/accepted-measurement-copy-vault-delta.mjs` nakłada ją jako ostatnią
-warstwę łańcucha, po obsłudze sesji. Odtworzenie:
+warstwę łańcucha, po poprawce kopii pomiaru z Karty. Odtworzenie:
 `node tools/pro-measurement-history-vault-delta.mjs --write`, potem
 `node tools/update-clinical-workspace-base.mjs --write`. Zmiana formularza
 i DocPro jest w czytelnym bloku `vilda_data_import_export.js` przed
