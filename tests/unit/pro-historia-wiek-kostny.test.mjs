@@ -89,6 +89,12 @@ describe('przegląd wcześniejszych pomiarów: odpowiedź lekarza', () => {
     odmowa(zapis([pro], [{...pomiar, boneAgeYears:9.5}, {...pomiar, boneAgeYears:9.6}]), [{action:'one', target:0}, {action:'one', target:0}]);
     odmowa(zapis([pro], [{...pomiar, boneAgeYears:9.5, ghSync:true, ghId:'gh-1'}]), [{action:'one', target:0}]);
   });
+
+  it('wartości powyżej 20 lat nie przenosi do wersji PRO', () => {
+    const dane = zapis([{...pomiar, uid:'m-pro'}], [{...pomiar, boneAgeYears:25}]);
+    expect(() => historia.resolve(dane, [{action:'one', target:0}])).toThrow('Sprawdź ponownie wszystkie wcześniejsze pomiary.');
+    expect(wiersze(historia.resolve(dane, [{action:'keep', target:0}]))).toEqual([{...pomiar, uid:'m-pro'}]);
+  });
 });
 
 describe('wynik tempa wzrastania w Karcie po odpowiedzi lekarza', () => {
@@ -225,5 +231,9 @@ describe('okno „Sprawdź wcześniejsze pomiary”', () => {
     expect((await otworz(pytania([{...pomiar, height:132}], [{...pomiar}]))).opcje).toEqual(['Zachowaj tę wersję PRO', 'To dwa pomiary']);
     expect((await otworz(pytania([], [{...pomiar, boneAgeYears:9.5}]))).opcje).toEqual(['Przenieś pomiar do PRO', 'Pozostaw tylko w archiwum']);
     expect((await otworz(pytania([{...pomiar}], [{...pomiar, boneAgeYears:9.5, ghSync:true}]))).opcje).toEqual(['Pozostaw tylko w archiwum']);
+  });
+
+  it('wartości powyżej 20 lat okno nie proponuje przenieść', async () => {
+    expect((await otworz(pytania([{...pomiar}], [{...pomiar, boneAgeYears:25}]))).opcje).toEqual(['Zachowaj tę wersję PRO', 'To dwa pomiary']);
   });
 });

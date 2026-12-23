@@ -15,27 +15,56 @@ function BbaZ(t, e) {
 function BbaJeden(S, listy) {
   return listy.every(t => qe(t).filter(x => Bb7(x) === S).length < 2);
 }
-// Dawny wiersz bez uid dostaje je przy pierwszej poprawce w Gabinecie, takze samego wieku kostnego. Ten sam miesiac, dzien
-// i wymiary, jeden taki wiersz bez uid w formularzu i w bazie, a w glowie tylko ten z uid: to ten sam pomiar, a nie drugi.
+// Zapis z bazy nie zawsze jest nowszy od kopii w formularzu: wizyta z wczesniejsza data dopisana pozniej, przywrocona
+// starsza wersja. 2: ta sama wizyta, wiec kazda roznica to zmiana gdzie indziej. 1: inna wizyta, zapisana po tej kopii.
+// 0: kolejnosc nieznana. Brak wieku kostnego w innej wizycie nie dowodzi, ze ktos go usunal.
+function BbaPewnosc(glowa, baza, zrodlo) {
+  const wizyta = p => p?.visit?.visitId || null;
+  if (zrodlo?.snapshotId && zrodlo.snapshotId === glowa.snapshotId) return 2;
+  const pozniej = !!zrodlo?.updatedAtISO && String(glowa.savedAtISO || '') > zrodlo.updatedAtISO;
+  if (wizyta(glowa.payload) === wizyta(baza) && (pozniej || !zrodlo)) return 2;
+  return pozniej ? 1 : 0;
+}
+// w: wiek kostny z bazy, F: z formularza, z: z kopii, z ktorej go otwarto. Wlasna zmiana lekarza (F inne niz z) wygrywa.
+// Wartosc, ktorej formularz nie ma, proponujemy zawsze.
+function BbaInny(w, F, z, pewnosc) {
+  const baza = BbaLata(w), tu = BbaLata(F);
+  return baza !== tu && tu === BbaLata(z) && (tu === null || pewnosc === 2 || baza !== null && pewnosc === 1);
+}
+// Dawny wiersz bez uid dostaje je przy pierwszej poprawce w Gabinecie, takze samego wieku kostnego, na kazdym urzadzeniu
+// inne. Jeden taki wiersz w kopii, z ktorej otwarto formularz, a w glowie tylko ten z uid, o tych samych wymiarach: to ten
+// sam pomiar. Zwraca jego wersje z kopii (z) i z formularza (F; bez F, gdy lekarz go usunal). Bez pewnosci null.
 function BbaDawny(w, glowa, formularz, baza) {
   if (MeasurementUseBasic() || !w.uid) return null;
-  const S = Bb7({...w, uid: null}), ile = t => qe(t).filter(x => Bb7(x) === S).length;
-  return S && !ile(glowa) && ile(formularz) === 1 && ile(baza) === 1 && Bb4(w, Bb3(formularz)[S]) && Bb4(w, Bb3(baza)[S]) &&
-    qe(glowa).filter(x => Bb4(x, w) && Bb7({...x, uid: null}) === S).length === 1 ? S : null;
+  for (const S of new Set([w, {...w, dateISO: null}].map(x => Bb7({...x, uid: null})))) {
+    const pasuje = t => qe(t).filter(x => Bb7(x) === S), z = pasuje(baza), F = pasuje(formularz);
+    if (!S || z.length !== 1 || !Bb4(w, z[0]) || F.length > 1 || pasuje(glowa).length ||
+      qe(glowa).filter(x => tn(x) === tn(w) && Bb4(x, w)).length !== 1) continue;
+    if (F.length) return {z: z[0], F: F[0]};
+    const znane = new Set(qe(baza).concat(qe(glowa)).map(x => x.uid)), obce = qe(formularz).filter(x => x.uid && !znane.has(x.uid)),
+      ten = obce.filter(x => tn(x) === tn(z[0]) || Bb4(x, z[0]));
+    if (ten.length === 1 || !obce.length) return {z: z[0], F: ten[0]};
+  }
+  return null;
 }
-// Pomiar samej wizyty z glowy: w formularzu nowej wizyty jest juz wierszem historii (ten sam uid, miesiac i wymiary).
-// Brama nie widziala go wcale, wiec wynik dopisany w tamtej wizycie znikal z historii nowej.
+// Pomiar samej wizyty z glowy: w formularzu nowej wizyty jest juz wierszem historii o tym samym uid, moze poprawionym.
+// Brama nie widziala go wcale, wiec wynik dopisany w tamtej wizycie znikal z historii nowej. Tylko wizyta, z ktorej
+// otwarto formularz. Wynik z innego miesiaca nie nalezy do tego pomiaru.
 // Gdy pomiar pokazuje w formularzu tylko punkt GH (P-GH-NOWY-POMIAR), a punkt nie ma tego wyniku, dochodzi wiersz:
-// taki sam, jaki archiwizacja utworzylaby, gdyby wynik byl znany przy otwarciu nowej wizyty.
-function BbaWizyta(a, F, e) {
+// taki sam, jaki archiwizacja utworzylaby, gdyby wynik byl znany przy otwarciu nowej wizyty (boneAgeRow). Wiek kostny
+// punktu zmieniony w formularzu to wlasna zmiana lekarza.
+function BbaWizyta(a, F, e, n) {
   const uid = MeasurementUseBasic() ? null : MeasurementCurrentUid(a), k = BAK_kontekst(a.advanced), S = mr(a.user);
-  if (!uid || !k || k.current?.source === 'legacy' || qe(a.advanced).some(x => x.uid === uid)) return [];
-  const w = F['uid:' + uid], u = a.user, m = Bag(u.age, u.ageMonths), lata = k.current?.atAgeMonths === m ? k.current.years : null;
-  if (w) return Me(w) === S ? [{...w, boneAgeYears: lata}] : [];
+  const u = a.user, m = Bag(u?.age, u?.ageMonths), c = k?.current;
+  if (!uid || !k || c && (c.source === 'legacy' || c.atAgeMonths !== m) || qe(a.advanced).some(x => x.uid === uid)) return [];
+  const w = F['uid:' + uid], wiek = q => BbaLata({boneAgeYears: q?.boneAge}), lata = BbaLata({boneAgeYears: c?.years});
+  if (w) return lata !== null || Me(w) === S ? [{...w, boneAgeYears: lata}] : [];
   const blisko = (x, y) => x != null && Math.abs(x - y) <= 0.11, punkty = lata === null || uid === MeasurementCurrentUid(e) ? [] :
     (e.ghTherapyPoints || []).filter(q => q && Bag(q.ageYears, q.ageMonths) === m && blisko(q.height, u.height) &&
       (q.weight == null || u.weight == null || blisko(q.weight, u.weight)));
-  if (!punkty.length || punkty.some(q => BbaLata({boneAgeYears: q.boneAge}) === lata) || qe(e.advanced).some(x => Me(x) === S)) return [];
-  return [{uid, ageMonths: m, ageYears: m / 12, height: u.height, weight: u.weight ?? null,
-    ...(MeasurementDay(u.measuredAtISO) ? {dateISO: u.measuredAtISO} : {}), boneAgeYears: lata}];
+  if (!punkty.length || qe(e.advanced).some(x => Me(x) === S && (x.uid || x.dateISO)) || punkty.some(q => wiek(q) === lata ||
+    wiek(q) !== wiek((n?.ghTherapyPoints || []).find(x => x && x.id === q.id)))) return [];
+  const zapis = v.VildaGrowthHistory.boneAgeRow(e, {uid, ageMonths: m, ageYears: m / 12, height: u.height, weight: u.weight ?? null,
+    ...(MeasurementDay(u.measuredAtISO) ? {dateISO: u.measuredAtISO} : {}), boneAgeYears: lata});
+  return zapis ? [zapis.row] : [];
 }

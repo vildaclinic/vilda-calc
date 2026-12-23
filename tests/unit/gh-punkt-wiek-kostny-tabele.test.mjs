@@ -53,6 +53,7 @@ async function nowyPomiar(poprzednia) {
     VildaGrowthMode: { pro: () => true, free: () => false, pending: () => false } };
   win.window = win; win.self = win; win.globalThis = win;
   loadBrowserScript('vilda_bone_age.js', win);
+  loadBrowserScript('vilda_vault.js', win); // VildaGrowthHistory: kiedy wiersz i punkt GH to jeden pomiar
   loadBrowserScript('vilda_data_import_export.js', win);
   loadBrowserScript('vilda_advanced_growth.js', win);
   win.VildaDataImportExport._ensureCurrentMeasurementInHistory(payload);

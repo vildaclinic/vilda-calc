@@ -15910,6 +15910,13 @@ wiek kostny, którego punkt nie miał, znikał z nowej wizyty. Teraz powstaje
 zwykły wiersz historii, gdy punkt nie ma wieku kostnego tej wizyty albo ma
 inny. Wiersz ma identyfikator i dzień wizyty. Według P-TEMPO-GH-KOPIA wiersz
 i punkt liczą się jako jeden pomiar, z wiekiem kostnym wiersza.
+- Wiersz powstaje tylko wtedy, gdy aplikacja nadal umie ustalić kolejność
+  pomiarów tego miesiąca (`VildaGrowthHistory.boneAgeRow`, ten sam odczyt co
+  w obliczeniach). Drugi równy pomiar bez różnych dni odebrałby dziecku tempo
+  na następnych wizytach. Gdy historia ma już jeden równy wiersz bez
+  identyfikatora i dnia, wiek kostny dostaje ten wiersz. Własnej wartości
+  takiego wiersza nic nie zastępuje. W pozostałych takich przypadkach
+  zostaje jak dotąd: wynik ma tylko wizyta, w której go wpisano.
 - Gdy punkt ma ten sam wiek kostny albo wizyta nie ma żadnego, wiersza
   nie ma, jak dotąd.
 - Dawna wartość bez czasu oznaczenia (`source: 'legacy'`) nie tworzy wiersza
@@ -15933,13 +15940,24 @@ wymiarów:
   a także gdy różnią się tylko sposobem zapisu braku (puste pole, `null`,
   wartość spoza zakresu od 0 do 20 lat);
 - brama porównuje też wynik wpisany w poprzedniej wizycie. W formularzu nowej
-  wizyty jest on już wierszem historii. Gdy tę wizytę pokazuje w formularzu
-  tylko punkt GH bez tego wyniku, okno proponuje dopisanie wiersza;
-- dawny wiersz bez identyfikatora dostaje go przy pierwszej poprawce. Brama
-  rozpoznaje taki wiersz po miesiącu, dniu i wymiarach tylko wtedy, gdy
-  w formularzu i w kopii, z której go otwarto, jest dokładnie jeden taki
-  wiersz, a w bazie jest tylko ten z identyfikatorem. Przedtem po przyjęciu
-  zmiany ten sam pomiar stał w historii dwa razy;
+  wizyty jest on już wierszem historii, także gdy lekarz poprawił w nim
+  wzrost albo masę. Gdy tę wizytę pokazuje w formularzu tylko punkt GH bez
+  tego wyniku, okno proponuje dopisanie wiersza na zasadach z pkt 1. Wiek
+  kostny punktu zmieniony w formularzu to własna zmiana lekarza i wygrywa;
+- zapis w bazie nie zawsze jest nowszy od formularza (dopisana później wizyta
+  z wcześniejszą datą, przywrócona starsza wersja, wizyta przeniesiona do
+  Kosza). Brak wieku kostnego w innej wizycie niż ta, z której otwarto
+  formularz, nie dowodzi, że ktoś go usunął: wartość z formularza zostaje bez
+  pytania. Różną wartość z innej wizyty okno proponuje tylko wtedy, gdy
+  zapisano ją po kopii, z której otwarto formularz. Wartość, której formularz
+  nie ma, proponuje zawsze;
+- dawny wiersz bez identyfikatora dostaje go przy pierwszej poprawce, na
+  każdym urządzeniu inny. Brama rozpoznaje taki wiersz, gdy w kopii, z której
+  otwarto formularz, jest dokładnie jeden wiersz tego miesiąca i tych
+  wymiarów, a w bazie tylko ten z identyfikatorem. Działa też, gdy lekarz
+  sam zmienił ten wiersz albo go usunął, i gdy gdzie indziej dopisano dzień
+  badania. Przedtem po przyjęciu zmiany ten sam pomiar stał w historii dwa
+  razy, a usunięty wiersz wracał;
 - kilka wierszy o tej samej tożsamości: wieku kostnego nie porównuje się,
   zachowanie jest jak dotąd.
 W „Szybkiej ścieżce” ten sam pomiar bez wieku kostnego nie kasuje już wartości
@@ -15949,7 +15967,8 @@ jak dotąd.
 **3. „Sprawdź pomiary”.** Gdy wiek kostny ma tylko dawny zapis podstawowy,
 okno nie pozwalało przenieść go do pomiaru PRO. Teraz lekarz wybiera:
 „To jeden pomiar. Dodaj wiek kostny do wersji PRO”, „Zachowaj tę wersję PRO
-bez wieku kostnego” albo „To dwa pomiary”. Przenosi się tylko wiek kostny.
+bez wieku kostnego” albo „To dwa pomiary”. Przenosi się tylko wiek kostny,
+nie większy niż 20 lat.
 Dzień, wzrost i masa zostają z wersji PRO. Gdy wiek kostny wiersza PRO podaje
 jego punkt GH, okno pokazuje tę wartość i nie proponuje przeniesienia. Dwie
 różne wartości wymagają wyboru jak dotąd. Oryginał i decyzja zostają
@@ -15967,6 +15986,13 @@ nie łączy (K13).
 wchodzi do normy tempa, prognoz i wykresów, więc ich wynik może być inny niż
 wtedy, gdy znikała. Źródła medyczne, wzory, progi, jednostki i zakresy są bez
 zmian. Bez wieku kostnego nic się nie zmienia.
+Przy dawnym punkcie GH bez dnia nowy wiersz wnosi dzień wizyty, więc tempo
+liczy się z dni zamiast z miesięcy wieku. Różnica to zwykle 0,1 cm/rok. Gdy
+w jednym miesiącu były dwie wizyty z równym pomiarem (5 i 26 marca), a dawny
+punkt pochodzi z pierwszej, liczy się pomiar z 26 marca: 7,64 zamiast
+7,2 cm/rok.
+W statystykach listy pacjentów „tempo przed leczeniem” liczy dawny punkt GH
+i jego wiersz jako jeden pomiar.
 
 | przypadek fikcyjny | przed zmianą | oczekiwany wynik |
 |---|---|---|
@@ -15975,6 +16001,8 @@ zmian. Bez wieku kostnego nic się nie zmienia.
 | wiersz 10 l. 6 mies., 131,5 cm, 26,5 kg; na drugim urządzeniu dopisane 9,5 roku; zapis wizyty otwartej wcześniej | zapis bez pytania i bez 9,5 | jedno pytanie; po przyjęciu 9,5 |
 | to samo, a lekarz w formularzu wpisał 10 lat | 10 lat | 10 lat, bez pytania |
 | zapis bez identyfikatorów, wiersz 10 l. 0 mies., 141 cm, 33 kg; „Edytuj wizytę” i sam wiek kostny 9,5 | zapis odrzucony, 9,5 nie trafia do karty | zapisane 141 cm, 33 kg i 9,5 roku |
+| dawny punkt GH 10 l. 3 mies., 141 cm, 32 kg i równy wiersz historii bez identyfikatora; wizyta ma 9 lat; rok później 148,2 cm | pomiar bez wieku kostnego, tempo 7,2 cm/rok | jeden pomiar z 9 lat, tempo 7,2 cm/rok |
+| wizyta z 17.06 z wynikiem 9,5; później dopisana wizyta z datą 20.03; nowa wizyta | 9,5 zostaje | 9,5 zostaje, bez pytania |
 | dawny zapis z 9,5, pomiar PRO bez wieku kostnego, tempo 4,5 cm/rok | przeniesienie niemożliwe; norma ≥4 cm/rok, wynik w normie | po „Dodaj wiek kostny do wersji PRO” norma ≥5 cm/rok, wynik poniżej normy |
 
 **Sejf.** Warstwa `tools/wiek-kostny-zapis-vault-delta.mjs` z czytelnym kodem
@@ -15984,6 +16012,15 @@ w `tools/wiek-kostny-zapis-vault.fragment.txt`. Blok natywny bez zmian.
 - punkt GH zmieniony na innym urządzeniu (dawka, wiek kostny, nowy punkt)
   oraz wzrost i masa poprzedniej wizyty poprawione gdzie indziej: zapis ze
   starszej kopii cofa je bez pytania;
+- wiek kostny usunięty gdzie indziej w nowej wizycie, a nie w tej, z której
+  otwarto formularz: wartość z formularza zostaje bez pytania;
+- wzrost albo masa wiersza zmienione w wizycie zapisanej wcześniej niż
+  formularz: okno pyta o nie jak dotąd, choć formularz ma nowszą wartość;
+- wiek kostny punktu GH poprawiony w Karcie, gdy pomiar ma też wiersz historii
+  z własną wartością: liczy się wartość wiersza (zasada 3), ostrzeżenie
+  dopiero w etapie 3;
+- wzrost poprawiony tylko w wierszu, gdy dawny punkt GH nie ma identyfikatora:
+  do poprawienia punktu są to dwa pomiary i tempo może się nie policzyć;
 - dawny wiersz bez identyfikatora, któremu gdzie indziej poprawiono wzrost
   albo masę: po przyjęciu zmiany stoi w historii dwa razy;
 - wzrost, masa albo wiek pomiaru poprawione gdzie indziej, gdy ten pomiar ma
@@ -16004,9 +16041,10 @@ w `tools/wiek-kostny-zapis-vault.fragment.txt`. Blok natywny bez zmian.
 **Testy.** Na kodzie produkcyjnym: `tests/unit/gh-punkt-wiek-kostny-*.test.mjs`
 (archiwizacja, łańcuch wizyt, tabele, odłączenie punktu, „Szybka ścieżka”),
 `tests/unit/wiek-kostny-zapis-*.test.mjs` (brama we wszystkich trybach, dwa
-urządzenia, pacjent z punktem GH, dawny wiersz, treść okna, granice, warstwa
-sejfu), `tests/unit/pro-historia-wiek-kostny.test.mjs` („Sprawdź pomiary”),
-`tests/unit/native-save-owned-carry.test.mjs` (formularz po przyjęciu).
+urządzenia, kolejność zapisów, pacjent z punktem GH, dawny wiersz, treść
+okna, granice, warstwa sejfu), `tests/unit/pro-historia-wiek-kostny.test.mjs` („Sprawdź pomiary”),
+`tests/unit/native-save-owned-carry.test.mjs` (formularz po przyjęciu),
+`tests/unit/baza-statystyki-gh.test.mjs` (tempo przed leczeniem).
 W przeglądarce: `tests/e2e/gh-nowy-pomiar.spec.mjs`,
 `tests/e2e/wiek-kostny-zapis.spec.mjs`
 i `tests/e2e/pro-historia-izolacja.spec.mjs`.

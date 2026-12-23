@@ -22,6 +22,7 @@ export function formularz(plan) {
     crypto: webcrypto, addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; }, setTimeout: () => 1, clearTimeout() {},
     CustomEvent: class { constructor(type, o) { this.type = type; this.detail = o?.detail; } }, vildaOnReady: (_k, fn) => fn(), VildaGrowthMode: tryb(plan)};
   win.window = win; win.self = win; win.parent = win; win.top = win;
+  loadBrowserScript('vilda_vault.js', win); // VildaGrowthHistory: kiedy wiersz i punkt GH to jeden pomiar
   loadBrowserScript('vilda_bone_age.js', win);
   loadBrowserScript('vilda_data_import_export.js', win);
   return win;

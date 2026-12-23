@@ -17,6 +17,7 @@ function strona() {
     VildaGrowthMode: mode('pro'), advancedGrowthData: {} };
   win.window = win; win.self = win; win.globalThis = win;
   loadBrowserScript('vilda_bone_age.js', win);
+  loadBrowserScript('vilda_vault.js', win); // VildaGrowthHistory: kiedy wiersz i punkt GH to jeden pomiar
   loadBrowserScript('vilda_data_import_export.js', win);
   return win;
 }

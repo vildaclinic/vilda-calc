@@ -4096,10 +4096,12 @@ function aa(e,original=e){if(!e||typeof e!="object"||growthPending())return;var 
     // P-GH-NOWY-POMIAR. Leave an existing GH point to the therapy
     // bridge instead of appending a second manual advanced row. Exception:
     // the point lacks this visit's dated bone age or has another one. Then
-    // only the row can keep it, and the two still count as one measurement
-    // (P-TEMPO-GH-KOPIA). An undated legacy value adds no row.
+    // only a row can keep it, provided that the two still count as one
+    // measurement (P-TEMPO-GH-KOPIA). An undated legacy value adds no row.
     const visitBoneAge=BaVersioned&&BaContext.current?.source!=="legacy"?h:null;
+    let ghCopy=false;
     const matchesGh=(function(){var L=e.ghTherapyPoints;if(!Array.isArray(L)||n===null)return!1;for(var x=0;x<L.length;x+=1){var q=L[x];if(!q||typeof q!="object")continue;var qm=Math.round((Number(q.ageYears)||0)*12+(Number(q.ageMonths)||0));if(qm!==s)continue;var qh=q.height!=null&&Number.isFinite(Number(q.height))?Number(q.height):null,qw=q.weight!=null&&Number.isFinite(Number(q.weight))?Number(q.weight):null;if(qh===null||Math.abs(qh-n)>.11)continue;if(qw!==null&&i!==null&&Math.abs(qw-i)>.11)continue;
+      ghCopy=true;
       if(visitBoneAge!==null&&Number(String(q.boneAge??"").replace(",","."))!==visitBoneAge)continue;
       return!0}return!1})();
     function archiveIn(name) {
@@ -4116,6 +4118,11 @@ function aa(e,original=e){if(!e||typeof e!="object"||growthPending())return;var 
         return;
       }
       if(matchesGh&&name==="advanced")return;
+      if(ghCopy&&name==="advanced"){
+        const kept=r.VildaGrowthHistory?.boneAgeRow?.(e,observation);
+        if(!kept)return;
+        if(kept.replaces){rows[rows.indexOf(kept.replaces)]=kept.row;return}
+      }
       rows.push({...observation});
       rows.sort((a,b)=>ze(a?.ageMonths,a?.ageYears)-ze(b?.ageMonths,b?.ageYears));
     }

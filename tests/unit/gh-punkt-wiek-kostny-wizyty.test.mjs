@@ -23,6 +23,7 @@ function okno({ pro = true } = {}) {
   };
   win.window = win; win.self = win; win.globalThis = win;
   loadBrowserScript('vilda_bone_age.js', win);
+  loadBrowserScript('vilda_vault.js', win); // VildaGrowthHistory: kiedy wiersz i punkt GH to jeden pomiar
   loadBrowserScript('vilda_data_import_export.js', win);
   return win.VildaDataImportExport;
 }
@@ -110,6 +111,48 @@ describe('P-GH-NOWY-POMIAR — wiek kostny wizyty wpisany po dodaniu punktu GH z
     const zaden = wizyta(kontekst(studium(9, 123)), [a, b]);
     api._ensureCurrentMeasurementInHistory(zaden);
     expect(wiersze(zaden)).toEqual([[123, 9, 'm-visit-' + WIZYTA]]);
+  });
+
+  // Wiersz powstaje tylko wtedy, gdy czytniki nadal liczą jeden pomiar (P-TEMPO-GH-KOPIA). Drugi równy pomiar
+  // miesiąca bez różnych dni odebrałby dziecku tempo na następnej wizycie.
+  describe('drugi równy pomiar tego miesiąca', () => {
+    const dawny = zmiany => punkt({ measurementUid: undefined, dateISO: undefined, ...zmiany });
+    const rowny = zmiany => ({ ageYears: 10.25, ageMonths: 123, height: 141, weight: 32, ...zmiany });
+    const INNA = 'm-visit-33333333-3333-4333-8333-333333333333';
+    // Rok później: 11 l. 3 mies., 148,2 cm. Wcześniej 9 l. 9 mies., 137,5 cm.
+    const rokPozniej = p => {
+      const win = {};
+      loadBrowserScript('vilda_vault.js', Object.assign(win, { crypto: globalThis.crypto, VildaGrowthMode: { pro: () => true, free: () => false, pending: () => false } }));
+      loadBrowserScript('vilda_tempo_wzrastania.js', win);
+      const pomiary = win.VildaGrowthHistory.tempoMeasurements({ advanced: p.advanced, ghTherapyPoints: p.ghTherapyPoints });
+      const wynik = win.VildaTempoWzrastania.policz(pomiary, { ageMonths: 135, height: 148.2, dateISO: '2027-03-05', uid: 'm-dzis' }, 'M', {});
+      return { ile: pomiary.filter(m => m.ageMonths === 123).length, tempo: wynik?.cmPerYear ?? null };
+    };
+    it.each([
+      ['dawny punkt i równy wiersz bez identyfikatora: wiersz dostaje wiek kostny wizyty', [dawny()], rowny(), [[123, 9, null]]],
+      ['dawny punkt i równy wiersz z tym samym wiekiem kostnym: bez zmian', [dawny()], rowny({ boneAgeYears: 9 }), [[123, 9, null]]],
+      ['dawny punkt i równy wiersz z innym wiekiem kostnym: zostaje wartość wiersza', [dawny()], rowny({ boneAgeYears: 8.5 }), [[123, 8.5, null]]],
+      ['dawny punkt i równy wiersz innej wizyty: jak dotąd, bez nowego wiersza', [dawny()], rowny({ uid: INNA, dateISO: '2026-03-01' }), [[123, null, INNA]]],
+      ['punkt z identyfikatorem równego wiersza innej wizyty, bez dni: jak dotąd', [punkt({ measurementUid: INNA, dateISO: undefined })], rowny({ uid: INNA }), [[123, null, INNA]]],
+      ['punkt z obcym identyfikatorem: jak dotąd', [punkt({ measurementUid: INNA, dateISO: undefined })], null, []],
+    ])('%s', (_, punkty, wiersz, oczekiwane) => {
+      const api = okno(), p = wizyta(kontekst(studium(9, 123)), punkty);
+      p.advanced.data.measurements = [{ ageYears: 9.75, ageMonths: 117, height: 137.5, weight: 30, dateISO: '2025-09-05' }, ...(wiersz ? [wiersz] : [])];
+      const przed = rokPozniej(p);
+      expect(przed.ile).toBe(1);
+      expect(Math.abs(przed.tempo - 7.2)).toBeLessThan(0.1); // po dniach albo po miesiącach wieku
+      api._ensureCurrentMeasurementInHistory(p);
+      expect(wiersze(p).slice(1)).toEqual(oczekiwane);
+      expect(rokPozniej(p)).toEqual(przed);
+    });
+    it('dwie wizyty z różnych dni: obie w historii, tempo zostaje', () => {
+      const api = okno(), p = wizyta(kontekst(studium(9, 123)), [punkt({ measurementUid: INNA, dateISO: '2026-03-01' })]);
+      p.advanced.data.measurements = [rowny({ uid: INNA, dateISO: '2026-03-01' })];
+      api._ensureCurrentMeasurementInHistory(p);
+      expect(wiersze(p)).toEqual([[123, null, INNA], [123, 9, 'm-visit-' + WIZYTA]]);
+      expect(rokPozniej(p).ile).toBe(2);
+      expect(rokPozniej(p).tempo).toBeCloseTo(7.2, 1);
+    });
   });
 
   it('kalkulator podstawowy (Free): historia growthBasic z wiekiem kostnym jak dotąd, karta zaawansowana bez zmian', () => {

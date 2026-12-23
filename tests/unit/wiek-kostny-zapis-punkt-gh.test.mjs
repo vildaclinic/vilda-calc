@@ -42,6 +42,17 @@ it('„Zapisz to, co w formularzu”: bez wiersza, poprzednia wizyta zachowuje 9
   expect([r.pytania.length, r.wiersze]).toEqual([1, ['126/', '132/']]);
   expect((await r.d.wiersze(r.d.b))[1].payload.advanced.boneAgeContext.current.years).toBe(9.5);
 });
+const DAWNY = {measurementUid: undefined, dateISO: undefined}, rowny = zmiany => ({ageMonths: 138, ageYears: 11.5, height: 138, weight: 29.5, ...zmiany});
+it('dawny punkt i rowny wiersz bez uid: wynik dopisany gdzie indziej trafia do tego wiersza, pomiar zostaje jeden', async () => {
+  const r = await przebieg({punkt: DAWNY, start: p => p.advanced.data.measurements.push(rowny()), naA: p => wynikWizyty(p, 9.5)});
+  expect(r.pytania).toEqual([[['zmieniony', 138, 9.5]]]);
+  expect(r.wiersze).toEqual(['126/', '132/', '138/9.5']);
+  expect(historia.tempoMeasurements(r.g).filter(q => q.ageMonths === 138).map(q => q.boneAgeYears)).toEqual([9.5]);
+});
+it('punkt z identyfikatorem innego pomiaru: brama nie dodaje wiersza, ktorego nie da sie z nim sparowac', async () => {
+  const r = await przebieg({punkt: {measurementUid: 'm-inny', dateISO: undefined}, naA: p => wynikWizyty(p, 9.5)});
+  expect([r.pytania, r.wiersze]).toEqual([[], ['126/', '132/']]);
+});
 it('dawna wartosc bez czasu badania nie jest przypisywana (zasada 4): zmiana dawki na A, bez pytania', async () => {
   const r = await przebieg({start: p => wynikWizyty(p, 9, 'legacy'), naA: p => { p.ghTherapyPoints[0].dose = '0.9'; }});
   expect([r.pytania, r.wiersze]).toEqual([[], ['126/', '132/']]);
