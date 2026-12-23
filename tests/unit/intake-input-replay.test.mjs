@@ -23,7 +23,8 @@ function harness() {
   for (const id of ['intakeCard', 'intakeMeasurements', 'intakeResults']) elements.set(id, new Element(id));
   const doc = new EventTarget();
   doc.getElementById = id => elements.get(id) || null;
-  const scope = { patientId: 'fictional-intake-owner', ownerId: 'fictional-account', sequence: 7, unlocked: true, sessionGeneration: 1 };
+  const scope = { patientId: 'fictional-intake-owner', ownerId: 'fictional-account', sequence: 7, unlocked: true, sessionGeneration: 1,
+    choice: null, savedHere: null };
   function createVault() {
     const tokens = new WeakMap();
     return {
@@ -37,7 +38,8 @@ function harness() {
   }
   const win = {
     document: doc, Event, console,
-    sessionStorage: { getItem: key => key === 'vildaCurrentPatientId' ? scope.patientId : null },
+    sessionStorage: { getItem: key => ({ vildaCurrentPatientId: scope.patientId, vildaLoadChoiceV1: scope.choice,
+      vildaDobAgeZapisV1: scope.savedHere })[key] ?? null },
     VildaVault: createVault(),
     VildaDataImportExport: { getApplyLoadedDataSequence: () => scope.sequence },
     vildaAppClearHtml: el => { el.html = ''; },
@@ -67,7 +69,7 @@ function harness() {
   vm.runInContext('let vildaIntakeUserResetBasis=null; let intakeAutofilledOnce=false;', context);
   for (const name of ['vildaReadIntakeUserResetBasis', 'vildaSameIntakeUserResetBasis',
     'vildaRememberIntakeUserResetBasis', 'vildaCopyVerifiedSaveReceipt', 'resetIntakeCard', 'shouldSuspendIntakeUserReset',
-    'wireAutosyncIntakeWithUserData', 'vildaHasIntakeCalculationDom', 'calcEstimatedIntake']) {
+    'vildaIntakeFormHasChosenVisit', 'wireAutosyncIntakeWithUserData', 'vildaHasIntakeCalculationDom', 'calcEstimatedIntake']) {
     vm.runInContext(funkcjaZ(appSrc, name), context, { filename: `app.js:${name}` });
   }
   win.wireAutosyncIntakeWithUserData();
@@ -170,6 +172,112 @@ describe('estimated intake: replay is not a patient edit', () => {
     expect(h.state()).toEqual({ history: null, kcal: null, rows: kept ? before.rows : '', result: '' });
     expect(h.win.debouncedIntakeCalc).toHaveBeenCalledTimes(kept ? 1 : 0);
   });
+
+  // A Free account has no Gabinet visit. The earlier measurements of a loaded child stay in the restored visit, in the
+  // one saved here and in a new measurement (owner decision 2026-12-23): after a change of weight or height, and when
+  // the app counts the age again from the birth date of the record. Anything else clears the table.
+  const FREE = {
+    weight: h => h.event('weight', 'input', '43'),
+    height: h => h.event('height', 'input', '152'),
+    age: h => { h.elements.get('weight').value = '43'; h.event('ageMonths', 'input', '6'); },
+  };
+  function freeAccount({ dob = 'record', loading = false, blocked = false, rows = true, restored = true, mode = 'free',
+    choice = 'restore', savedHere = null } = {}) {
+    const h = harness();
+    Object.assign(h.scope, { choice, savedHere });
+    Object.assign(h.win, {
+      VildaHomeEncounter: { state: () => ({ mode: 'browse', visitId: null, snapshotId: null, sourceSnapshotId: null }) },
+      VildaVisitContext: { capture: () => ({ patientId: h.scope.patientId, visitId: null }) },
+      VildaGrowthMode: { pro: () => mode === 'pro', free: () => mode === 'free', pending: () => mode === 'pending' },
+      VildaPersistence: { isGrowthSessionBlocked: () => blocked },
+      vildaCurrentGrowthHistoryRestore: () => restored ? { loading, createdPairs: [] } : null,
+      _getIntakeHistoryRows: () => [{}], _intakeRowHasAnyData: () => rows,
+    });
+    h.elements.set('dobInput', { dataset: dob ? { dobSource: dob } : {} });
+    return h;
+  }
+  const CLEARED = { history: null, kcal: null, rows: '', result: '' };
+  // An adult without a birth date can be loaded with a blank age. It never counts as a child.
+  function noAge(h, months) {
+    h.elements.get('age').value = ''; h.elements.get('ageMonths').value = months;
+    h.win.calcEstimatedIntake();
+  }
+
+  it.each([
+    ['a restored visit', {}], ['a new measurement', { choice: 'new' }],
+    ['a new measurement saved in this tab', { choice: 'new', savedHere: '1' }],
+    ['a visit saved in this tab after a chooser closed without a choice', { choice: null, savedHere: '1' }],
+  ])('Free: keeps the earlier measurements of a loaded child, the old result does not stay (%s)', (_name, options) => {
+    for (const change of Object.values(FREE)) {
+      const h = freeAccount(options), before = h.state();
+      change(h);
+      expect(h.state()).toEqual({ ...CLEARED, rows: before.rows });
+      expect(h.win.debouncedIntakeCalc).toHaveBeenCalledOnce();
+      h.win.calcEstimatedIntake();
+      expect(h.state()).toEqual(before);
+    }
+  });
+
+  it.each([
+    ['no loaded record', { restored: false }], ['a record that is still loading', { loading: true }],
+    ['a chooser closed without a choice', { choice: null }], ['an unknown choice', { choice: 'other' }],
+    ['no access to the session of the tab', {}, h => {
+      Object.defineProperty(h.win, 'sessionStorage', { get() { throw new Error('denied'); } });
+      h.win._vildaCurrentPatientId = h.scope.patientId;
+      h.win.vildaRememberIntakeUserResetBasis();
+    }],
+    ['a plan changed in the open tab', { blocked: true }], ['no earlier measurement', { rows: false }],
+    ['a PRO plan without an open visit', { mode: 'pro' }], ['a plan being confirmed', { mode: 'pending' }],
+    ['another patient', {}, h => { h.scope.patientId = 'fictional-other'; }],
+    ['no patient', {}, h => { h.scope.patientId = null; }],
+    ['another account', {}, h => { h.scope.ownerId = 'fictional-other-account'; }],
+    ['another load', {}, h => { h.scope.sequence++; }],
+    ['another session', {}, h => { h.scope.sessionGeneration++; }],
+    ['a locked account', {}, h => { h.scope.unlocked = false; }],
+    ['another sex', {}, h => { h.elements.get('sex').value = 'F'; }],
+    ['an adult', {}, h => { h.elements.get('age').value = '18'; h.win.calcEstimatedIntake(); }],
+  ])('Free: clears the table as before with %s', (_name, options, prepare = () => {}) => {
+    for (const choice of ['restore', 'new']) for (const change of Object.values(FREE)) {
+      const h = freeAccount({ choice, ...options });
+      prepare(h);
+      change(h);
+      expect(h.state()).toEqual(CLEARED);
+    }
+  });
+
+  it.each([
+    ['age without a birth date in the record', { dob: '' }, 'age'],
+    ['age counted from a birth date that is not from the record', { dob: 'typed' }, 'age'],
+    ['sex', {}, h => h.event('sex', 'input', 'F')],
+    ['weight after an age changed without its own event', {}, h => { h.elements.get('age').value = '11'; h.event('weight', 'input', '43'); }],
+    ['weight without an age', {}, h => { noAge(h, ''); FREE.weight(h); }],
+    ['height with zero months and no years', {}, h => { noAge(h, '0'); FREE.height(h); }],
+    ['weight on the day of the 18th birthday', {}, h => { h.elements.get('weight').value = '43'; h.event('age', 'input', '18'); }],
+  ])('Free: clears the table as before after a change of %s', (_name, options, change) => {
+    for (const choice of ['restore', 'new']) {
+      const h = freeAccount({ choice, ...options });
+      (FREE[change] || change)(h);
+      expect(h.state()).toEqual(CLEARED);
+    }
+  });
+
+  // "New measurement" blanks weight and height. The first typed value must not empty the table: the last saved
+  // measurement is an earlier one here. There is no complete current row until both values are in.
+  it.each([['weight', 'height'], ['height', 'weight']])(
+    'Free: a new measurement typed as %s, then %s keeps every earlier measurement', (first, second) => {
+      const h = freeAccount({ choice: 'new' }), rows = h.state().rows, remove = vi.fn(), typed = { weight: '43', height: '152' };
+      h.win.document.querySelector = () => ({ remove });
+      for (const id of [first, second]) h.elements.get(id).value = '';
+      h.win.calcEstimatedIntake();
+      h.event(first, 'input', typed[first]);
+      expect(h.state()).toEqual({ ...CLEARED, rows });
+      expect(remove).toHaveBeenCalledOnce();
+      h.event(second, 'input', typed[second]);
+      expect(h.state()).toEqual({ ...CLEARED, rows });
+      expect(remove).toHaveBeenCalledOnce();
+      expect(h.win.debouncedIntakeCalc).toHaveBeenCalledTimes(2);
+    },
+  );
 
   it.each(['age', 'height', 'weight'])('drops only the stale current row while %s is blank', field => {
     const h = harness(), before = h.state(), intake = {}, remove = vi.fn();

@@ -783,6 +783,15 @@ function vildaRememberIntakeUserResetBasis(expected){
   vildaIntakeUserResetBasis=current;
   return current!==null;
 }
+// The same session keys as in vilda_dob_age.js. The doctor restored the visit of
+// the loaded patient, started a new measurement or saved a visit in this tab.
+// A chooser closed without a choice gives none of them.
+function vildaIntakeFormHasChosenVisit(){
+  try{
+    const session=window.sessionStorage,choice=session.getItem("vildaLoadChoiceV1");
+    return choice==="restore"||choice==="new"||session.getItem("vildaDobAgeZapisV1")==="1";
+  }catch{return false}
+}
 function wireAutosyncIntakeWithUserData(){
   vildaRememberIntakeUserResetBasis();
   const changed=function(event){
@@ -808,15 +817,28 @@ function wireAutosyncIntakeWithUserData(){
       const restored=window.vildaCurrentGrowthHistoryRestore?.();
       const measured=!dimensions&&sameVisit&&!restored?.loading&&!window.VildaGrowthMode?.free()&&
         _getIntakeHistoryRows().some(row=>_intakeRowHasAnyData(row)||restored?.createdPairs.some(pair=>pair.intake===row));
-      const keep=dimensions?3:0;
-      if((dimensions||measured)&&(newVisit||sameCorrection)&&
-        vildaSameIntakeUserResetBasis({...previous,values:previous.values.slice(0,keep)},
-          {...current,values:current.values.slice(0,keep)})){
+      // A Free account has no Gabinet visit. Rows restored from the loaded record
+      // of a child stay with that child when the weight or height of the restored
+      // visit or of a new measurement changes, and when the app then counts the age
+      // again from the birth date of the record. Name, sex and that date are
+      // read-only here. A chooser closed without a choice, an adult, a missing age,
+      // a table without an earlier measurement and a plan changed in the open tab
+      // keep the reset.
+      const [years,months]=current.values;
+      const recordAge=/^age/.test(event?.target?.id)&&document.getElementById("dobInput")?.dataset?.dobSource==="record";
+      const freeRecord=window.VildaGrowthMode?.free()===true&&(dimensions||recordAge)&&restored?.loading===false&&
+        !window.VildaPersistence?.isGrowthSessionBlocked?.()&&vildaIntakeFormHasChosenVisit()&&
+        (years[0]==="number"||months[1]>0)&&12*(years[1]||0)+(months[1]||0)<216&&
+        _getIntakeHistoryRows().some(_intakeRowHasAnyData);
+      const keep=dimensions?[0,3]:freeRecord?[2,3]:[0,0];
+      if((freeRecord||(dimensions||measured)&&(newVisit||sameCorrection))&&
+        vildaSameIntakeUserResetBasis({...previous,values:previous.values.slice(...keep)},
+          {...current,values:current.values.slice(...keep)})){
         // The computed projection and visible estimate are now stale.
         clearEstimatedIntakeWindowState();
         // When an input is cleared mid-edit the current row cannot be
         // refreshed. Never reuse yesterday's values in the next calculation.
-        const [years,months,,weight,height]=current.values;
+        const [,,,weight,height]=current.values;
         if((years[0]!=="number"&&months[0]!=="number")||weight[0]!=="number"||height[0]!=="number"){
           document.querySelector('#intakeMeasurements .measure-row-intake[data-locked="true"]')?.remove();
         }
