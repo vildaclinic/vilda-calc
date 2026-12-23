@@ -4,11 +4,12 @@
 //   historii albo pole wizyty; 4) wartość bez czasu oznaczenia nie należy do żadnego pomiaru i nie zasłania badań z datą.
 //
 // Ten plik sprawdza w przeglądarce, że Analiza, karta leczenia GH, lista „Punkty leczenia” i Historia mówią o tym samym
-// badaniu: przed zapisem, po „Zakończ wizytę”, po ponownym otwarciu i po F5. Regułę sprawdza wiek-kostny-badania.test.mjs,
+// badaniu: przed zapisem, po „Zakończ wizytę”, po ponownym otwarciu i po F5, a także po poprawce wieku innego pomiaru
+// i po „Przyjmij dane z bazy”. Regułę sprawdza wiek-kostny-badania.test.mjs,
 // telefon — wiek-kostny-odczyt-mobile.spec.mjs. Wszystkie osoby, pomiary i punkty leczenia są fikcyjne; sejf efemeryczny.
 import { expect, test } from '../support/test-czas.mjs';
-import { createFictionalAccount, fictionalPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
-import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { createFictionalAccount, FICTIONAL_VAULT_PASSWORD, fictionalPatient, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
+import { openPatientOverview, openVisitAnalysis, showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { BLOCK, GH, HEADER, addVisitPoint, encounter, fill, finishVisit, openEdit, point, quiet, showGhBlock } from '../support/gh-punkty-karta-r3.mjs';
 import { czekajNaHistorie, wybierzZakladkeKarty } from '../support/karta-czekanie.mjs';
 import { clickSave, patientRecord } from '../support/visit-identity-fixture.mjs';
@@ -377,4 +378,273 @@ test('7. F5 w trakcie wizyty: to samo badanie i te same ostrzeżenia, także prz
   await sprawdz();
   await odswiez(page, frame, id);
   await sprawdz();
+});
+
+// ── Poprawki po kontroli całości ──
+
+/** Zapis starszej wersji: 12 l. bez czasu oznaczenia, przepisane także do wiersza 11 l. 0 mies. (134,8 cm). */
+for (const { opis, imie, gh, wHistorii, uwagi } of [
+  { opis: 'Historia nie pokazuje przy nim wieku kostnego', imie: 'Kasia', gh: punkty(), wHistorii: null, uwagi: [] },
+  { opis: 'a jego punkt GH ma 9,5 l.: Historia pokazuje 9,5 l. i ostrzeżenie z obiema wartościami', imie: 'Hela', gh: punkty({ 2: 9.5 }),
+    wHistorii: 'Wiek kostny 9,5 l.', uwagi: ['⚠ Różne wieki kostne tego pomiaru: 12,0 l. i 9,5 l. Sprawdź wynik badania.'] },
+]) test(`8. dawna wartość 12 l. bez czasu oznaczenia przepisana do wiersza historii, ${opis}`, async ({ page }) => {
+  const frame = await createFictionalAccount(page);
+  const id = await zapisz(frame, pacjentka({ imie, rows: wiersze({ 2: 12 }), gh, kontekst: null, dawna: 12 }));
+  const sprawdz = async () => {
+    const lista = await historia(frame), pomiar = pomiarHistorii(lista, '134.8');
+    await expect(pomiar).toHaveCount(1);
+    if (wHistorii) await expect(pomiar).toContainText(wHistorii);
+    else await expect(pomiar).not.toContainText(/wiek kostny/i);
+    await expect(ostrzezeniaHistorii(lista)).toHaveText(uwagi);
+    await expect(lista).not.toContainText('Wiek kostny 12');
+  };
+  await openPatientOverview(frame, id);
+  await sprawdz();
+  await openVisitAnalysis(frame, 'new');
+  await quiet(frame, id);
+  await wpiszPomiar(frame, '138', '29.5');
+  await finishVisit(frame, id);
+  await sprawdz();
+  // Zapisany wiersz zostaje bez zmian. Pomiar poprzedniej wizyty trafia do historii bez dawnej wartości.
+  expect(wZapisie(await najnowszy(frame, id))).toEqual([[120, null], [126, null], [132, 12], [135, null]]);
+});
+
+// Badanie 9 l. przy wieku 10 l. 10 mies. nie ma swojego wiersza historii. Oba wiersze mają źle wpisany wiek: lekarz poprawia
+// najpierw lata, więc w trakcie poprawki wiersz ma na chwilę wiek 10 l. 10 mies.
+const BADANIE_BEZ_WIERSZA = { version: 1, current: null, last: { years: 9, atAgeMonths: 130, dateISO: null, source: 'measured', id: 'fikc-badanie' } };
+const NAPIS_BEZ_WIERSZA = napis('9', '10 lat 10 mies.', 8);
+const zlyWiek = imie => pacjentka({ imie, gh: [], kontekst: BADANIE_BEZ_WIERSZA, rows: [
+  { ageMonths: 106, height: 128.4, weight: 25.1, uid: 'm-fikc-8-10', boneAgeYears: 7.5 },
+  { ageMonths: 118, height: 129, weight: 25.4, uid: 'm-fikc-9-10', boneAgeYears: 8 }] });
+async function sprawdzPoPoprawceWieku(frame, id) {
+  await finishVisit(frame, id);
+  const zapis = await najnowszy(frame, id);
+  expect(wZapisie(zapis)).toEqual([[121, 7.5], [122, 8], [135, null]]);
+  expect(zapis.advanced.boneAgeContext).toEqual(BADANIE_BEZ_WIERSZA);
+  expect(zapis.advanced.data.tempo.normLabel).toBe(NORMA_5 + '9 lat');
+}
+
+test('9. poprawka wieku innego pomiaru w „Dane i pomiary” przez miesiąc ostatniego badania nie zmienia napisu o tym badaniu', async ({ page }) => {
+  const frame = await createFictionalAccount(page), id = await zapisz(frame, zlyWiek('Gaja'));
+  await nowaWizyta(frame, id);
+  let okno = await otworzDane(frame);
+  await expect(poleWizyty(okno)).toContainText(NAPIS_BEZ_WIERSZA);
+  // Lata i miesiące w jednym otwarciu okna.
+  let { pole } = await wpisOkna(okno, 9, 10);
+  await pole(0).fill('10');
+  await expect(poleWizyty(okno)).toContainText(NAPIS_BEZ_WIERSZA);
+  await pole(1).fill('2');
+  await zastosuj(okno);
+  okno = await otworzDane(frame);
+  await expect(poleWizyty(okno)).toContainText(NAPIS_BEZ_WIERSZA);
+  // Najpierw same lata i „Zastosuj dane”, potem miesiące.
+  ({ pole } = await wpisOkna(okno, 8, 10));
+  await pole(0).fill('10');
+  await zastosuj(okno);
+  okno = await otworzDane(frame);
+  ({ pole } = await wpisOkna(okno, 10, 10));
+  await pole(1).fill('1');
+  await zastosuj(okno);
+  okno = await otworzDane(frame);
+  await expect(poleWizyty(okno)).toContainText(NAPIS_BEZ_WIERSZA);
+  await anuluj(okno);
+  await expect.poll(() => norma(frame), { timeout: 30_000 }).toBe(NORMA_5 + '9 lat');
+  await sprawdzPoPoprawceWieku(frame, id);
+});
+
+// Gabinet chowa dawną tabelę wzrastania i sam zmienia jej pola, więc wartość wpisuje tu test, ze zdarzeniami pola formularza.
+test('10. ta sama poprawka w tabeli wzrastania formularza, lata i dopiero po przeliczeniu miesiące, też nie zmienia napisu', async ({ page }) => {
+  const frame = await createFictionalAccount(page), id = await zapisz(frame, zlyWiek('Rita'));
+  await nowaWizyta(frame, id);
+  const napisFormularza = frame.locator('#advBoneAgeLastInfo');
+  await expect(napisFormularza).toHaveText(NAPIS_BEZ_WIERSZA);
+  const wpisz = (uid, pole, wartosc) => frame.locator(`#advMeasurements .measure-row[data-measurement-uid="${uid}"] ${pole}`).evaluate((input, value) => {
+    input.value = value;
+    for (const type of ['input', 'change']) input.dispatchEvent(new Event(type, { bubbles: true }));
+  }, wartosc);
+  const wiekPrzeliczony = () => frame.evaluate(() => window.advancedGrowthData.measurements.map(r => Math.round(r.ageMonths)).sort((a, b) => a - b));
+  await wpisz('m-fikc-9-10', '.adv-age-years', '10');
+  await expect.poll(wiekPrzeliczony, { message: 'przeliczenie z wiekiem 10 l. 10 mies.' }).toEqual([106, 130, 135]);
+  await wpisz('m-fikc-9-10', '.adv-age-months', '2');
+  await expect.poll(wiekPrzeliczony).toEqual([106, 122, 135]);
+  await expect(napisFormularza).toHaveText(NAPIS_BEZ_WIERSZA);
+  await wpisz('m-fikc-8-10', '.adv-age-years', '10');
+  await wpisz('m-fikc-8-10', '.adv-age-months', '1');
+  await expect.poll(wiekPrzeliczony).toEqual([121, 122, 135]);
+  await expect(napisFormularza).toHaveText(NAPIS_BEZ_WIERSZA);
+  await expect.poll(() => norma(frame), { timeout: 30_000 }).toBe(NORMA_5 + '9 lat');
+  await sprawdzPoPoprawceWieku(frame, id);
+});
+
+// Badanie 9 l. pomiaru sprzed dwóch wizyt (10 l. 6 mies.): stoi w wierszu historii i jako „ostatni znany” w zapisie wizyty.
+const BADANIE_10_6 = { version: 1, current: null, last: { years: 9, atAgeMonths: 126, dateISO: null, source: 'measured', id: 'fikc-badanie' } };
+const TYTUL_BRAMY = 'Ktoś inny zmienił ten rekord po wczytaniu danych';
+
+/** Druga karta przeglądarki, to samo konto: „Edytuj” pomiaru 131,5 cm w Historii i wyczyszczony wiek kostny. */
+async function wyczyscWiekKostnyWDrugiejKarcie(context, id) {
+  const karta = await context.newPage();
+  await karta.route(url => url.protocol.startsWith('http') && url.hostname !== '127.0.0.1', route => route.abort());
+  await karta.goto('/index.html', { waitUntil: 'load' });
+  await karta.waitForFunction(() => Boolean(window.VildaVault));
+  await karta.evaluate(async haslo => {
+    const [konto] = await window.VildaVault.listUsers();
+    await window.VildaVault.unlockUser(konto.userId, haslo);
+  }, FICTIONAL_VAULT_PASSWORD);
+  await readyForPatient(karta);
+  // Sejf otworzył kod testu; ekran logowania znika po odświeżeniu.
+  await karta.reload({ waitUntil: 'load' });
+  await readyForPatient(karta);
+  await openPatientOverview(karta, id);
+  const lista = await historia(karta), pomiar = pomiarHistorii(lista, '131.5');
+  await expect(pomiar).toContainText('Wiek kostny 9,0 l.');
+  await pomiar.getByRole('button', { name: 'Akcje dla pomiaru', exact: true }).click();
+  await karta.locator('.vilda-timeline-measure-menu').getByRole('button', { name: 'Edytuj', exact: true }).click();
+  const okno = karta.locator('.vilda-quick-measure-overlay');
+  await okno.getByLabel('Wiek kostny (lata)', { exact: true }).fill('');
+  await okno.getByRole('button', { name: 'Zapisz korektę', exact: true }).click();
+  await expect(okno).toBeHidden();
+  await expect(pomiar).not.toContainText(/wiek kostny/i);
+  const { snapshots: [glowa] } = await patientRecord(karta, id);
+  expect([wZapisie(glowa.payload), glowa.payload.advanced.boneAgeContext]).toEqual([[[120, null], [126, null], [132, null]], PUSTY]);
+  await karta.close();
+}
+async function przyjmijDaneZBazy(frame) {
+  const brama = frame.getByRole('alertdialog', { name: TYTUL_BRAMY });
+  await expect(brama).toBeVisible({ timeout: 60_000 });
+  await expect(brama.locator('.vilda-auth-conflict-list')).toHaveText(/wzrost 131\.5 cm, masa 26\.5 kg, bez wieku kostnego .*w formularzu: .*wiek kostny 9 l\./);
+  await brama.getByRole('button', { name: 'Przyjmij dane z bazy', exact: true }).click();
+  await expect(brama).toHaveCount(0);
+}
+/** Zapisana wersja otwartej wizyty o tym numerze zmiany. */
+async function zapisanaWizyta(start, id, visitId, revision) {
+  await expect.poll(() => encounter(start, id), { timeout: 60_000 }).toMatchObject({ mode: 'new', visitId, revision, busy: false });
+  return (await patientRecord(start, id)).snapshots.find(s => s.payload.visit?.visitId === visitId).payload;
+}
+/** Wyczyszczonego badania nie ma w zapisie: ani w wierszu, ani jako „ostatni znany”, a norma tempa jest z wieku. */
+function sprawdzZapisBezBadania(zapis) {
+  expect(wZapisie(zapis)).toEqual([[120, null], [126, null], [132, null], [135, null]]);
+  expect([zapis.advanced.boneAgeYears ?? null, zapis.advanced.data.boneAgeMonths ?? null, zapis.advanced.boneAgeContext, zapis.advanced.data.boneAgeContext])
+    .toEqual([null, null, PUSTY, PUSTY]);
+}
+/** Ani napisu o ostatnim badaniu, ani normy tempa z wieku kostnego. */
+async function sprawdzAnalizeBezBadania(frame) {
+  await zaklad(frame, 'Analiza').click();
+  await expect.poll(() => norma(frame), { timeout: 30_000 }).toMatch(/^≥(?!.*wieku kostnego)/);
+  const okno = await otworzDane(frame);
+  await expect(poleWizyty(okno)).not.toContainText('Ostatni znany');
+  await expect(poleWizyty(okno).locator('input')).toHaveValue('');
+  await anuluj(okno);
+}
+
+test('11. wiek kostny wyczyszczony w drugiej karcie i „Przyjmij dane z bazy”: następny zapis wizyty nie przywraca badania', async ({ page, context }) => {
+  const frame = await createFictionalAccount(page);
+  const id = await zapisz(frame, pacjentka({ imie: 'Daria', rows: wiersze({ 1: 9 }), kontekst: BADANIE_10_6 }));
+  await nowaWizyta(frame, id);
+  await expect.poll(() => norma(frame), { timeout: 30_000 }).toBe(NORMA_5 + '9 lat');
+  const { visitId } = await encounter(frame, id);
+  await wyczyscWiekKostnyWDrugiejKarcie(context, id);
+
+  await clickSave(page);
+  await przyjmijDaneZBazy(frame);
+  sprawdzZapisBezBadania(await zapisanaWizyta(frame, id, visitId, 0));
+  await sprawdzAnalizeBezBadania(frame);
+
+  await wpiszPomiar(frame, '138', '29.8');
+  await clickSave(page);
+  const drugi = await zapisanaWizyta(frame, id, visitId, 1);
+  expect(drugi.user.weight).toBe(29.8);
+  sprawdzZapisBezBadania(drugi);
+  expect(drugi.advanced.data.tempo.normLabel).not.toContain('wieku kostnego');
+  await expect(frame.getByRole('alertdialog', { name: TYTUL_BRAMY })).toHaveCount(0);
+  await sprawdzAnalizeBezBadania(frame);
+  await finishVisit(frame, id);
+  const lista = await historia(frame);
+  await expect(pomiarHistorii(lista, '131.5')).toHaveCount(1);
+  await expect(lista).not.toContainText(/wiek kostny \d/i);
+});
+
+// Strona Klirensu nie ma tabeli wzrastania: jej szkic wizyty niesie badanie sprzed poprawki, dopóki zapisu nie przyjmie formularz.
+test('12. poprawka z drugiej karty, gdy lekarz jest w Klirensie: zapis czeka na formularz wizyty, a Klirens nie przywraca badania', async ({ page, context }) => {
+  const start = await createFictionalAccount(page, { shell: true, waitForAccountReadyBeforeReload: true });
+  await useSavedFixturePlan(page, start);
+  const id = await zapisz(start, pacjentka({ imie: 'Nina', rows: wiersze({ 1: 9 }), kontekst: BADANIE_10_6 }));
+  await nowaWizyta(start, id);
+  const { visitId } = await encounter(start, id);
+  await wyczyscWiekKostnyWDrugiejKarcie(context, id);
+
+  const doKlirensu = async () => {
+    await page.evaluate(() => { location.hash = '#/klirens'; });
+    await expect(page.locator('iframe.app-pane[title="Kalkulator klirensu"]')).toBeVisible();
+    const klirens = await shellFrame(page, 'Kalkulator klirensu');
+    await useSavedFixturePlan(klirens);
+    await klirens.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
+    expect(await klirens.locator('#advMeasurements').count()).toBe(0);
+    return () => klirens.evaluate(() => window.VildaPersistence.readMainSession().advanced.boneAgeContext);
+  };
+  const doWizyty = async () => {
+    await page.evaluate(() => { location.hash = '#/start'; });
+    await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
+    const wroc = start.getByRole('button', { name: 'Wróć do wizyty', exact: true });
+    await expect(wroc.or(start.locator('#weight')).filter({ visible: true }).first()).toBeVisible();
+    if (await wroc.isVisible()) await wroc.click();
+    await showResumedVisitAnalysis(start);
+  };
+  await doKlirensu();
+  await clickSave(page);
+  await expect(page.getByRole('status').filter({ hasText: 'Nie udało się potwierdzić zapisu. Sprawdź otwartą wizytę.' })).toBeVisible();
+  expect(await encounter(start, id)).toMatchObject({ mode: 'new', visitId, revision: null, busy: false });
+  await doWizyty();
+  await clickSave(page);
+  await przyjmijDaneZBazy(start);
+  sprawdzZapisBezBadania(await zapisanaWizyta(start, id, visitId, 0));
+
+  const szkic = await doKlirensu();
+  await expect.poll(szkic).toEqual(PUSTY);
+  await doWizyty();
+  await wpiszPomiar(start, '138', '29.8');
+  await clickSave(page);
+  const drugi = await zapisanaWizyta(start, id, visitId, 1);
+  expect(drugi.user.weight).toBe(29.8);
+  sprawdzZapisBezBadania(drugi);
+  await sprawdzAnalizeBezBadania(start);
+});
+
+test('13. pole wizyty 10 l., a jej własny wiersz historii 9 l.: ostrzeżenie pod polem, liczy się pole, a nowa wizyta przenosi do wiersza 10 l.', async ({ page }) => {
+  const frame = await createFictionalAccount(page);
+  const dane = pacjentka({ imie: 'Lidia', dawna: 10, rows: [...wiersze(), { ageMonths: 135, height: 136.4, weight: 28.8, dateISO: '2026-03-17', uid: 'm-fikc-wizyta', boneAgeYears: 9 }],
+    kontekst: { version: 1, current: { years: 10, atAgeMonths: 135, dateISO: null, source: 'measured', id: 'fikc-badanie' }, last: null } });
+  dane.user.measurementUid = 'm-fikc-wizyta';
+  const id = await zapisz(frame, dane), przed = await patientRecord(frame, id);
+  await openPatientOverview(frame, id);
+  let lista = await historia(frame);
+  await expect(pomiarHistorii(lista, '136.4')).toHaveCount(1);
+  await expect(pomiarHistorii(lista, '136.4')).toContainText('Wiek kostny 10,0 l.');
+  await expect(ostrzezeniaHistorii(lista)).toHaveText(['⚠ Różne wieki kostne tego pomiaru: 9,0 l. i 10,0 l. Sprawdź wynik badania.']);
+
+  await openVisitAnalysis(frame, 'restore');
+  await quiet(frame, id);
+  const NORMA_10 = '≥4 cm/rok — wg wieku kostnego 10 lat (okres okołopokwitaniowy)';
+  await expect.poll(() => norma(frame), { timeout: 30_000 }).toBe(NORMA_10);
+  let okno = await otworzDane(frame);
+  await expect(poleWizyty(okno).locator('input')).toHaveValue('10');
+  await expect(poleWizyty(okno).locator('[data-growth-bone-conflict]'))
+    .toHaveText('Wiersz historii tej wizyty ma wiek kostny 9,0 l. Obliczenia korzystają z wartości z tego pola.');
+  await expect(ostrzezeniaOkna(okno)).toHaveCount(1);
+  // Pole zgodne z wierszem: bez ostrzeżenia, jeszcze przed „Zastosuj dane”.
+  await poleWizyty(okno).locator('input').fill('9');
+  await expect(ostrzezeniaOkna(okno)).toHaveCount(0);
+  await poleWizyty(okno).locator('input').fill('10');
+  await expect(ostrzezeniaOkna(okno)).toHaveCount(1);
+  await anuluj(okno);
+  expect(await stanZapisu(frame)).toBe('saved');
+  await finishVisit(frame, id);
+  expect(await patientRecord(frame, id)).toEqual(przed);
+
+  await nowaWizyta(frame, id);
+  await finishVisit(frame, id);
+  const zapis = await najnowszy(frame, id);
+  expect(wZapisie(zapis)).toEqual([[120, null], [126, null], [132, null], [135, 10]]);
+  lista = await historia(frame);
+  await expect(pomiarHistorii(lista, '136.4')).toContainText('Wiek kostny 10,0 l.');
+  await expect(ostrzezeniaHistorii(lista)).toHaveCount(0);
 });
