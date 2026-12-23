@@ -15554,7 +15554,8 @@ Data konsultacji, pobrania krwi, zapisania rekordu lub synchronizacji nie
 uzupełnia dnia pomiaru. Ten sam pomiar, błędna data lub niedodatni odstęp
 wykluczają wynik. Porządek wierszy nie rozstrzyga remisu. Odrębne obserwacje
 w tym samym wieku zostają w historii. Wybór automatyczny wymaga rozstrzygnięcia
-kolejności potrzebnej do wskazania konkretnej pary.
+kolejności potrzebnej do wskazania konkretnej pary. Karta „Szacowane spożycie
+energii” ma dla kilku mas z jednego miesiąca wieku osobną regułę (P-SPOZYCIE-MIESIAC).
 
 **Granice i przeznaczenie.** Przy dwóch dniach granica pełnego miesiąca
 przypada w tym samym dniu miesiąca docelowego, a gdy go brakuje, pierwszego
@@ -25116,6 +25117,133 @@ spożycia liczy z tej podstawy także spożycie z trendu masy (podstawa + nadwy�
 PAL karty spożycia po wczytaniu pacjenta ustępuje PAL-owi planu (wybór PAL planu zachowuje P-PAL-ZAPIS).
 
 **Co pozostaje decyzją właściciela.** Akceptacja kliniczna; scalenie i wdrożenie.
+
+## „Szacowane spożycie energii” przy kilku pomiarach z jednego miesiąca wieku (P-SPOZYCIE-MIESIAC, 2026-12-22)
+
+**Status.** Decyzja właściciela z 2026-12-22 (P2 i pięć odpowiedzi o szczegółach): z miesiąca liczy się późniejszy
+pomiar, tak samo w następnej wizycie; bez znanych dni późniejszy jest dopisany później; w koncie Free i u dorosłych
+liczy się pomiar z ostatniej wizyty; pomiar z historii późniejszy od otwartej wizyty ocenia karta, a plan diety ocenia
+masę z formularza. Punkty 4 i 6 reguły wykonują te odpowiedzi. Sytuacje, w których wynik jest gorszy niż przed
+zmianą, są w „Ograniczeniach”.
+
+**Usterka.** Karta „Szacowane spożycie energii”, ostrzeżenie o ryzyku zaburzeń odżywiania i plan diety oceniały
+ostatni wiersz tabeli spożycia. Wiersze są ułożone tylko według wieku w miesiącach, a bieżąca wizyta stoi przed
+wcześniejszymi pomiarami z tego samego miesiąca. Przy dwóch wizytach w jednym miesiącu wieku oceniana była więc masa
+z poprzedniej wizyty. W następnym miesiącu okres zaczynał się od starszej masy i wynik był fałszywy, na przykład
+−436 kcal/d.
+
+**Zmiana kliniczna: TAK.** Zmienia się pomiar wzięty do obliczeń. Wzory, progi, współczynniki, zaokrąglenia i jednostki
+zostają takie same.
+
+**Reguła.** Z kilku pomiarów z jednego miesiąca wieku do obliczeń wchodzi jeden, najpóźniejszy.
+
+1. Gdy znane są dni obu pomiarów i są różne, późniejszy jest ten z późniejszym dniem.
+2. W miesiącu bieżącej wizyty jej pomiar jest ostatni, chyba że inny ma znany, późniejszy dzień.
+3. W pozostałych przypadkach decyduje kolejność dopisania do historii „Wzrastania”. We wcześniejszym miesiącu
+   muszą być w tej historii wszystkie pomiary z tego miesiąca.
+4. Wpis ręczny dodany do „Wzrastania” po wizycie bywa od niej nowszy albo starszy, na przykład gdy lekarz przepisuje
+   dawne pomiary. W tej parze późniejszy jest pomiar, który stoi niżej w tabeli „Szacowanego spożycia energii”.
+5. Punkt leczenia GH bez dnia nie wskazuje kolejności, bo import dopisuje go na końcu listy.
+6. Jeżeli „Wzrastanie” ma z wcześniejszego miesiąca tylko jeden pomiar i na pewno jest on z ostatniej wizyty, liczy się
+   on. W koncie Free tak jest od 16 grudnia 2026: lista trzyma z miesiąca ostatnią zapisaną wizytę (P-BRAMA-MIESIAC).
+   U dorosłego w PRO pewna jest tylko ostatnia ze wszystkich wizyt. Nowa wizyta dopisuje ją do „Wzrastania”, ale zapis
+   wizyty tej listy nie przechowuje.
+7. Ten sam pomiar zapisany raz z dniem i raz bez dnia to jeden pomiar.
+8. Gdy kolejność jest nieznana albo dni i kolejność dopisania przeczą sobie, wynik jest taki jak przed zmianą.
+
+**Gdzie działa.** Karta i narzędzie „Szacowane spożycie energii” (kcal/d, okresy, oceniany pomiar, samoczynne
+rozwinięcie karty), ocena ryzyka, plan diety (tempo ubytku masy, blokada celu własnego) i ostrzeżenie o spadku
+ponad 8 kg w około 12 miesięcy. Wszystkie korzystają z jednej funkcji `rowsForCalculation`
+w `vilda_estimated_intake.js`. Tabela na karcie, `intake.history` w zapisie wizyty i kolejność wierszy się nie
+zmieniają. Zostają tam wszystkie pomiary.
+
+**Źródło.** To reguła porządkowa aplikacji, a nie zalecenie z wytycznych. Obliczenia używają dotychczasowych źródeł:
+spoczynkowa przemiana materii według Henry’ego (Public Health Nutr 2005;8(7A):1133–52, doi:10.1079/phn2005801),
+u dziecka z nadmiarem masy w wieku 10–18 lat według Molnára 1995 (P-SPOZYCIE-REE), 7700 kcal na kilogram masy ciała,
+progi ryzyka z `vilda_anorexia_risk.js`.
+
+**Populacja.** Dzieci, młodzież i dorośli z co najmniej dwoma pomiarami masy w tym samym miesiącu wieku. U pozostałych
+osób żaden wynik się nie zmienia.
+
+**Jednostki.** Wiek w pełnych miesiącach, masa w kg, wzrost w cm, spożycie w kcal/d, tempo w %/tydz. i %/mies.
+
+**Różnica wobec P-TEMPO-DATY.** Tempo wzrastania przy nieznanej kolejności pomiarów nie ma wyniku, więc porządek
+wierszy nie jest tam dowodem. Szacowane spożycie ma wynik zawsze. Bez punktu 3 reguły brałby się on z przypadkowego
+wiersza tabeli.
+
+**Przykłady.** Osoby są fikcyjne. Zapis 13;6 znaczy 13 lat i 6 miesięcy. „Powody” to pozycje na liście ostrzeżenia.
+W przykładach 1–10 dziewczynka ma 158 cm i PAL 1,6, a wcześniej miała 36 kg (11;0, 147 cm) i 46 kg (13;0).
+W przykładach 11 i 12 kobieta ma 165 cm i PAL 1,6, a wcześniej miała 60 kg (40;0) i 64 kg (42;0). W przykładzie 13
+tabela „Szacowanego spożycia energii” ma wszystkie pomiary, a „Wzrastanie” tylko 57,5 kg z poprzedniej wizyty.
+
+| Nr | Wejście | Wynik dziś | Wynik po |
+|---|---|---|---|
+| 1 | 13;6: jedna wizyta, 38 kg | 1380 kcal/d, 3 powody | bez zmian |
+| 2 | 13;6: 46, potem 38 kg | 1683 kcal/d, bez ostrzeżenia | **1380 kcal/d, 3 powody** |
+| 3 | 13;6: 38, potem 46 kg | 1769 kcal/d, 3 fałszywe powody | **2081 kcal/d, bez ostrzeżenia** |
+| 4 | 13;6: 46 i 38 kg, 13;7: 37,5 kg | −436 kcal/d, 8 powodów | **1536 kcal/d, 2 powody** |
+| 5 | jak nr 4, tego samego dnia druga wizyta, 40 kg | 212 kcal/d, 8 powodów | **2185 kcal/d, 2 powody** |
+| 6 | 13;6: 38 i 46 kg, 13;7: 46 kg | 4044 kcal/d | **2081 kcal/d, bez ostrzeżenia** |
+| 7 | 13;6: 46 kg z dniem, dopisane 44 kg bez dnia, 13;7: 43,5 kg | 1920 kcal/d | bez zmian |
+| 8 | jak nr 2, a w historii punkt GH 13;7 z 37,5 kg | −436 kcal/d, 8 powodów | **1536 kcal/d, 2 powody** |
+| 9 | wizyta 38 kg z 3 grudnia, w historii 46 kg z 20 grudnia | 1683 kcal/d | **2081 kcal/d**, karta ocenia 46 kg |
+| 10 | 13;6: 44, 43, 42, 41 kg, 13;7: 40,5 i 40 kg | 705 kcal/d, 7 powodów | **1445 kcal/d, 3 powody** |
+| 11 | 42;6: 64, potem 52 kg | 1560 kcal/d, bez ostrzeżenia | **1250 kcal/d**, szybki spadek 3,1%/mies. |
+| 12 | 42;6: 52, potem 64 kg | 1823 kcal/d, cel własny zablokowany | **2144 kcal/d**, cel własny dostępny |
+| 13 | 165 cm: 62 (40;0), 61 (42;0), 60 i 57,5 (42;6), 57,3 kg (42;7) | 1080 kcal/d, 3 powody | **2007 kcal/d** |
+| 14 | 165 cm, tylko 42;0: 60, potem 60,5 kg | „Gwałtowny spadek masy: 5,8%/tydz.” | **bez ostrzeżenia** |
+| 15 | 130 cm: 62,5 (7;11), 62, potem 59 kg (8;0) | tempo 0,5 kg/mies., bez alarmu | **3,5 kg/mies., alarm** |
+| 16 | 165 cm: 80 (42;0), 79, potem 71,5 kg (43;0) | spadek 1 kg w roku | **8,5 kg w roku, ostrzeżenie** |
+| 17 | niemowlę: 7,8 (6 mies.), 8,4, potem 8,1 kg (8 mies.) | ocena masy 8,4 kg | **ocena masy 8,1 kg** |
+| 18 | 46 i 44 (13;0) bez „Wzrastania”, 45 kg (13;6) | 2105 kcal/d | bez zmian, kolejność nieznana |
+| 19 | jak nr 13, pomiary wpisane w nowej wizycie ręcznie, po kolei | 2007 kcal/d | bez zmian |
+| 20 | 165 cm: 60 (17;6), 60, potem 52 (17;11), 51,5 kg (18;0) | −292 kcal/d, 3 powody | **1999 kcal/d** |
+
+W przykładzie 9 plan diety nadal ocenia masę z formularza (38 kg).
+
+**Rachunek ręczny do przykładu 4.** Zapotrzebowanie dziewczynki w wieku 10–18 lat to
+(9,40 × masa + 249 × wzrost w metrach + 462) × PAL × 1,01. Mnożnik 1,01 to dodatek na wzrastanie.
+
+- 38 kg: (357,2 + 393,4 + 462) × 1,6 × 1,01 = 1959,6 kcal/d. 37,5 kg: 1952,0 kcal/d. Średnia 1955,8 kcal/d.
+- Przy ostrzeżeniu zapotrzebowanie mnoży się przez 0,85: 1662,4 kcal/d.
+- Zmiana masy: −0,5 kg × 7700 / 30,4375 dnia = −126,5 kcal/d.
+- Spożycie: 1662,4 − 126,5 = 1536 kcal/d. Przed zmianą okres liczył się od 46 kg: 1714,1 − 2150,3 = −436 kcal/d.
+
+**Ograniczenia.**
+
+- Nieznana kolejność daje wynik jak przed zmianą. Dotyczy to między innymi punktów GH bez dnia, pomiarów, których
+  nie ma we „Wzrastaniu”, i wizyt zapisanych w koncie Free przed 16 grudnia 2026.
+- Starszy pomiar dopisany ręcznie bez dnia po nowszej wizycie, na końcu tabeli, jest uznawany za późniejszy. Przed
+  zmianą było tak samo.
+- Nowszy pomiar dopisany ręcznie bez dnia podczas poprawiania zapisanej wizyty jest w następnym miesiącu pomijany.
+  Zapis wygląda tak samo jak po dopisaniu starszego pomiaru w trakcie wizyty. Po wizycie 46 kg (13;6) i dopisanych
+  44 kg wizyta 43,5 kg (13;7) daje 1120 zamiast 1920 kcal/d i fałszywe ostrzeżenie. Przed zmianą wynik był dobry.
+- W koncie Free dotyczy to każdego nowszego pomiaru dopisanego ręcznie do tabeli po wizycie, a u dorosłego w PRO także
+  podglądu w narzędziu „Szacowane spożycie energii” do chwili wybrania „Zastosuj dane”.
+- Za ostatnią może uchodzić starsza wizyta: w koncie Free po okresie PRO, bo jego „Wzrastanie” nie zna wizyt z PRO,
+  i u dorosłego, gdy na poprzedniej wizycie nie wpisano masy ani wzrostu.
+- Dorosły w koncie Free nie ma historii „Wzrastania”, więc reguła działa tylko w miesiącu bieżącej wizyty.
+- U dorosłego w PRO kolejność we wcześniejszym miesiącu jest nieznana po ponownym otwarciu wizyty i w drugiej wizycie
+  w następnym miesiącu. Wynik jest wtedy jak przed zmianą. W przykładzie 13 jest to 1080 zamiast 2007 kcal/d,
+  a w drugiej wizycie w 42;7 (57,1 kg) 1028 zamiast 1955 kcal/d, w obu z fałszywym ostrzeżeniem.
+- Pomiary łączy zgodny wiek, masa i wzrost. Pomiar poprawiony tylko we „Wzrastaniu” albo punkt GH różny o 0,1 kg
+  od wizyty dają wynik jak przed zmianą.
+- Masa powtórzona w jednym miesiącu (46, 38, 46 kg), gdy ma odpis bez dnia, jest traktowana jak jeden pomiar.
+- Karta nie pisze, że pominęła starszy pomiar. Jest on nadal widoczny w tabeli.
+- W obrębie jednego miesiąca wieku aplikacja nie liczy tempa zmiany masy, nawet gdy pomiary dzieli kilka tygodni.
+- Wizyta zapisana przed zmianą pokazuje po otwarciu nową liczbę kcal/d. Nie jest to „Niezapisana zmiana”.
+- Gdy `vilda_estimated_intake.js` się nie wczyta, zapasowe obliczenia w `app.js` liczą jak przed zmianą.
+
+**Wpływ kliniczny.** Przy kilku pomiarach z jednego miesiąca wieku mogą się zmienić kcal/d, lista powodów ostrzeżenia,
+korekta zapotrzebowania × 0,85, tempo ubytku masy w planie i dostępność celu własnego. Dotyczy to bieżącej wizyty
+i wizyt w następnych miesiącach. Pominięte dotąd ostrzeżenie może się pojawić, a fałszywe zniknąć.
+
+**Testy.** `tests/unit/spozycie-dwa-pomiary-w-miesiacu.test.mjs` uruchamia prawdziwe moduły i obliczenie karty
+z `app.js`: przykłady 1–20, wpisy ręczne, konto Free, treść zapisu i losowe historie porównane z niezależnym
+wzorcem.
+`tests/unit/save-status-navigation.test.mjs` sprawdza, że inna liczba kcal/d nie jest „Niezapisaną zmianą”.
+`tests/e2e/gabinet-dwie-wizyty-w-miesiacu.spec.mjs` powtarza przykłady 2, 3, 4 i 7 w Gabinecie, z zapisem
+i ponownym otwarciem wizyty.
 
 ## Ostrzeżenie o rozbieżnych danych urodzeniowych w karcie SGA, Karcie Pacjenta i epikryzie (P-URODZENIOWE-ROZBIEZNOSC, SW 1.1.127, `vilda_urodzeniowe_rozbieznosc.js` 1, 2026-09-30)
 
@@ -59411,6 +59539,7 @@ Przy odtwarzaniu kalkulator spożycia nadal łączy identyczne trójki wieku,
 wzrostu i masy w zapisanej projekcji. Po przeliczeniu bufor obejmuje oba
 ręczne wpisy w wieku 120 miesięcy oraz bieżący pomiar w wieku 156 miesięcy
 (158 cm i 46 kg). Dwa wpisy w tym samym wieku nie tworzą dodatkowego okresu.
+Gdy mają różną masę, do obliczeń wchodzi najpóźniejszy (P-SPOZYCIE-MIESIAC).
 W tym przypadku przed poprawką i po niej kalkulator pokazuje jeden okres
 1096 dni, przyrost masy 12 kg i szacowane spożycie 2221 kcal/d przy PAL 1,6.
 
