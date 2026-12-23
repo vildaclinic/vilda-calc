@@ -317,6 +317,17 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     141 cm, 33 kg i wiek kostny 9,5 roku. Po korekcie masy z 58 na 61 kg ten
     pomiar zostaje bez zmian. Poza tym obowiązują pkt 33 i 38 oraz P-PRO-HISTORY.
 
+41. **Zmiana planu lub konta w otwartej karcie przeglądarki (22.12.2026).**
+    Właściciel zdecydował, że niezapisane dane z innego planu lub sprzed
+    zalogowania zostają odizolowane. Dotyczy to zakupu PRO, wygaśnięcia PRO
+    i przejścia z trybu gościa na konto. Nie przenoś, nie zapisuj i nie
+    przypisuj takich danych do karty, wizyty ani konta. Lekarz może tylko je
+    odrzucić albo anulować czynność. Odrzucenie nie zmienia zapisanej
+    dokumentacji. Nie proponuj odrzucenia, gdy plan jest dopiero potwierdzany.
+    Decyzja o konflikcie pozostaje niegotowa do zapisu (`ready:false`), a okno
+    opiera się na osobnym polu `planConflict`. Nadal obowiązują pkt 33, 34 i 38
+    oraz P-PRO-HISTORY.
+
 ## 3. Reguły do brania pod uwagę
 
 Skrót najważniejszych przepisów. „Rozporządzenie” to rozporządzenie MZ w sprawie rodzajów, zakresu i wzorów

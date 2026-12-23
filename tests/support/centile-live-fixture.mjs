@@ -57,9 +57,11 @@ export async function fixturePreferences(page, { pwzNumber = '0000000', pro = tr
     localStorage.setItem('pwzNumber', fixturePwz);
     const proForFictionalAccount = () => {
       const access = window.VildaProAccess;
-      if (!pro || !access) return;
+      // Plan zmieniony w teście dotyczy całej powłoki (ustawPlanPowloki w zmiana-planu-okno.mjs).
+      const plan = window.top.__e2ePlanPowloki || (pro ? 'pro' : null);
+      if (!plan || !access) return;
       window.useFictionalPlan(access);
-      access.setPlan('pro', '2099-12-31T23:59:59.000Z');
+      access.setPlan(plan, plan === 'pro' ? '2099-12-31T23:59:59.000Z' : undefined);
     };
     document.addEventListener('DOMContentLoaded', proForFictionalAccount, { once: true });
     document.addEventListener('vilda:session-changed', proForFictionalAccount);
