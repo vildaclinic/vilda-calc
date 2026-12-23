@@ -20294,7 +20294,7 @@ Wynik niesie odtąd `windowAnchor`, `anchorMode`, `weeksFromStart` i `titrationW
 | `wegovy-12-17` | 16 tyg. | ChPL pkt 4.2: 0,25 → 0,5 → 1,0 → 1,7 mg co 4 tyg., dawka podtrzymująca 2,4 mg od 17. tygodnia |
 | `saxenda-adult`, `saxenda-12-17`, `saxenda-6-11` | 4 tyg. | ChPL pkt 4.2: 0,6 → 1,2 → 1,8 → 2,4 mg co tydzień, dawka podtrzymująca 3,0 mg/dobę od 5. tygodnia |
 
-Obie wartości są **już zapisane w aplikacji** jako tabele dawkowania w `obesity_therapy.js`. Nie powstała druga kopia: test `P-KOTWICA — nominalny czas titracji zgadza się z tabelą dawkowania` parsuje tamtą tabelę, znajduje wiersz z adnotacją „dawka podtrzymująca” i sprawdza, że numer tygodnia minus jeden równa się `titrationWeeksNominal`. Rozjazd między plikami nie przeszedłby żadnego przeglądu, bo zaczerwieniłby test.
+Obie wartości są **już zapisane w aplikacji** jako tabele dawkowania w `obesity_therapy.js` (od P-OTYLOSC-LEKI-DANE: w `vilda_otylosc_leki_dane.js`). Nie powstała druga kopia: test `P-KOTWICA — nominalny czas titracji zgadza się z tabelą dawkowania` parsuje tamtą tabelę, znajduje wiersz z adnotacją „dawka podtrzymująca” i sprawdza, że numer tygodnia minus jeden równa się `titrationWeeksNominal`. Rozjazd między plikami nie przeszedłby żadnego przeglądu, bo zaczerwieniłby test.
 
 Okno liraglutydu 4 + 12 = 16 tygodni zgadza się z odczytem punktu 5.1 zapisanym w P-CHPL („zwiększanie dawki przez 4 tygodnie, a następnie stosowanie dawki terapeutycznej przez 12 tygodni”). Okno semaglutydu u młodzieży 16 + 12 = 28 tygodni wynika z tego samego rozumowania zastosowanego do harmonogramu semaglutydu.
 
@@ -49383,7 +49383,8 @@ tekstu bez zmian. Używają jej:
 
 **Podpowiedzi** — `VildaDziennikOtylosci.podpowiedziDawek(eskalacja, czestosc)`: pod polami formularza monitora
 przyciski z dawkami z tabeli zwiększania dawki ChPL wybranego leku (`products[…].dosing.escalation` i `frequency`
-w `obesity_therapy.js` — to samo źródło co zalecenia w module leczenia otyłości; dane dawek bez zmian):
+w `obesity_therapy.js`, od P-OTYLOSC-LEKI-DANE z tabeli w `vilda_otylosc_leki_dane.js` — to samo źródło co zalecenia w
+module leczenia otyłości; dane dawek bez zmian):
 - wiersz z jedną dawką („0,25 mg”, „3,0 mg / dobę”, „2 tabl. rano + 1 tabl. wieczorem”) — przycisk; lek
   1×/tydz. dostaje „ / tydz.” (jak w zapisie „2,4 mg / tydz.”); kliknięcie wpisuje dawkę w pole „Dawka”, a pasujący
   przycisk jest wciśnięty (`aria-pressed`);
@@ -49873,13 +49874,20 @@ W aplikacji przejście wprost z A do B przez „Bazę pacjentów” pytało już
 
 ## Leczenie otyłości — tabela czterech leków jako dane (P-OTYLOSC-LEKI-DANE, `vilda_otylosc_leki_dane.js`, 2026-12-23)
 
-**Podstawa.** Plan `docs/OTYLOSC_DO_KARTY_PLAN.md`, etap 3, krok 2a; decyzja właściciela DO10 z 2026-12-16: tabela
+**Podstawa.** Plan `docs/OTYLOSC_DO_KARTY_PLAN.md`, etap 3, kroki 2a i 2b; decyzja właściciela DO10 z 2026-12-16: tabela
 przechodzi 1:1 do pliku danych z polem źródła, a wersję źródła wyznacza data dokumentu na stronie EMA i data pobrania.
 
 **Co powstało.** `VildaOtyloscLekiDane` — klucz, nazwa, substancja, częstość, najniższy wiek i wiersze dawek Wegovy,
-Saxendy, Mysimby i Mounjaro. Wartości przepisano znak w znak z katalogu w `obesity_therapy.js`. Katalog zostaje tam
-do drugiej części kroku 2b, a test pilnuje, że obie tabele są takie same. Pliku nie ładuje jeszcze żadna strona, więc aplikacja
-działa jak dotąd. Uwagi kwalifikacyjne, reguły pominiętej dawki i teksty „Zaleceń” zostają w `obesity_therapy.js`.
+Saxendy, Mysimby i Mounjaro. Wartości przepisano znak w znak z katalogu w `obesity_therapy.js` (krok 2a). Uwagi
+kwalifikacyjne, reguły pominiętej dawki i teksty „Zaleceń” zostają w `obesity_therapy.js`.
+
+**Kto czyta tabelę (krok 2b, część druga).** Własnej kopii w `obesity_therapy.js` już nie ma: przy ładowaniu
+`docpro.html` buduje on z tej tabeli „Zalecenia” i listę leków monitora. Gdy tabeli nie wczytano, „Zalecenia” są puste
+i proszą o odświeżenie strony, bez zapasowych dawek. W monitorze zostają wtedy leki ze znaczników strony (nazwa i
+substancja), bez podpowiedzi dawki, więc leczenie da się dalej dokumentować. Tak samo jest z pojedynczym lekiem, którego
+nie ma w tabeli: znika z „Zaleceń”, a na liście monitora zostaje, żeby poprawka jego wpisu nie zapisała leku wybranego
+wcześniej. Oba przypadki dają jeden wpis w dzienniku błędów. Wiek i niektóre dawki stoją też w zdaniach „Zaleceń” i w
+uwagach kwalifikacyjnych, więc zmiana tabeli wymaga ich sprawdzenia; zgodności progu wieku pilnuje test.
 
 **Populacja i jednostki.** Wskazanie „kontrola masy ciała” w Unii Europejskiej: Wegovy od 12 lat, Saxenda od 6 lat,
 Mysimba i Mounjaro od 18 lat. Dawki w mg (Wegovy i Mounjaro raz na tydzień, Saxenda raz na dobę), Mysimba w tabletkach
@@ -49919,11 +49927,16 @@ opisuje wpis „część 2 (Z20–Z27)”; aplikacja o tym nie mówi (Z33 w plan
 wymagających poprawki: Z28–Z34 w planie, „Ustalenia z porównania z ChPL”. Ten PR niczego w nich nie zmienia; każda
 zmiana wymaga decyzji i akceptacji klinicznej właściciela.
 
-**Testy.** `tests/unit/otylosc-leki-dane.test.mjs`, 13 testów, dane fikcyjne: równość z katalogiem wykonanego
-`obesity_therapy.js`; te same podpowiedzi dawek z produkcyjnego `podpowiedziDawek`; tygodnie, dawki, wiek i częstość
-wobec liczb przepisanych z ChPL (tabela wyżej); zgodność z listą leków w `docpro.html`, z wiekiem i czasem zwiększania
-dawki w `obesity_response_criteria.js` oraz z kopiami częstości w Karcie i sejfie. Osiem próbnych zmian (dawka, wiek,
-klucz, uwaga, katalog, nazwa w DocPro, częstość w Karcie, tygodnie w kryteriach) — każdą test wykrywa.
+**Testy.** `tests/unit/otylosc-leki-dane.test.mjs`, dane fikcyjne: treść tabeli i wersje źródeł wobec kopii w teście i
+równość z katalogiem wykonanego `obesity_therapy.js`; te same podpowiedzi dawek z produkcyjnego `podpowiedziDawek`;
+tygodnie, dawki, wiek i częstość wobec liczb przepisanych z ChPL (tabela wyżej); zgodność z listą leków w
+`docpro.html`, z wiekiem i czasem zwiększania dawki w `obesity_response_criteria.js` oraz z kopiami częstości w Karcie
+i sejfie. Osiem próbnych zmian (dawka, wiek, klucz, uwaga, katalog, nazwa w DocPro, częstość w Karcie, tygodnie w
+kryteriach) — każdą test wykrywa. Od części drugiej kroku 2b także: „Zalecenia” bez tabeli i bez jednego leku, próg
+wieku z tabeli wobec uwag kwalifikacyjnych, kolejność skryptów w `docpro.html` i brak drugiej kopii tekstów i dawek w
+`obesity_therapy.js`. Przy przepięciu porównano obie wersje `obesity_therapy.js` (katalog, uwagi i zalecenia czterech
+leków dla wieku, masy i BMI z brzegami progów, z potwierdzeniem poza ChPL i bez): 435 286 porównań, 0 różnic; wzorzec
+siatki „Zaleceń” w przeglądarce bez zmian.
 
 **Wpływ kliniczny.** Brak: żadna wartość, tekst ani obliczenie w aplikacji się nie zmienia. Zgodność z ChPL nie oznacza
 walidacji klinicznej.

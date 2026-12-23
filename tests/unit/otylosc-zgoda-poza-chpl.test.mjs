@@ -32,6 +32,7 @@ function strona() {
     confirm(tekst) { pytania.push(tekst); return odpowiedzi.shift() ?? false; },
   };
   loadBrowserScript('obesity_response_criteria.js', okno);
+  loadBrowserScript('vilda_otylosc_leki_dane.js', okno);
   new Function('window', 'document', 'navigator', 'setInterval', 'setTimeout', ZRODLO)(okno, doc, {}, () => 0, () => 0);
 
   const el = (id) => doc.getElementById(id);

@@ -61,17 +61,17 @@ export const ADRES = 'http://127.0.0.1:4173/docpro.html';
 
 // Pliki repozytorium, od których zależy wynik siatki: monitor i moduły, które liczą lub rozstrzygają za niego — cykle
 // i dziennik (vilda_cykle_leczenia.js), rozpoznanie leku (obesity_response_criteria.js), BMI-SDS i dane LMS
-// (vilda_bmi.js), lista leków z dawkami ChPL (obesity_therapy.js), formularz główny (app.js), data pomiaru wizyty
-// (vilda_dob_age.js), zapis listy (vilda_persistence_adapter.js). Dla trybu dziennika także: sejf (vilda_vault.js),
-// karta pacjenta z „Wczytaj tego pacjenta” (vilda_auth_ui.js), okno „Co chcesz zrobić?” z „Odtwórz zapis”
-// (custom-fixes.js) i samo odtworzenie zapisu — applyLoadedData: lista punktów, płeć w #sex z zamianą „K” → „F”
-// (vilda_data_import_export.js; app.js tylko przekazuje do niego wywołanie). Strona testowa to cały docpro.html
-// (nic z niego nie wycinamy); jego zmianę poza numerami ?v= wykrywa reguła CI osobno (dokumentyBezWersji), więc nie ma
-// go na liście. Błąd strony z innego skryptu docpro.html (ok. 220 plików) też czerwieni siatkę, ale takich plików
-// lista nie obejmuje — wykrywa je nocna regresja.
+// (vilda_bmi.js), lista leków z dawkami ChPL (obesity_therapy.js i jego tabela vilda_otylosc_leki_dane.js), formularz
+// główny (app.js), data pomiaru wizyty (vilda_dob_age.js), zapis listy (vilda_persistence_adapter.js). Dla trybu
+// dziennika także: sejf (vilda_vault.js), karta pacjenta z „Wczytaj tego pacjenta” (vilda_auth_ui.js), okno „Co chcesz
+// zrobić?” z „Odtwórz zapis” (custom-fixes.js) i samo odtworzenie zapisu — applyLoadedData: lista punktów, płeć w #sex
+// z zamianą „K” → „F” (vilda_data_import_export.js; app.js tylko przekazuje do niego wywołanie). Strona testowa to cały
+// docpro.html (nic z niego nie wycinamy); jego zmianę poza numerami ?v= wykrywa reguła CI osobno (dokumentyBezWersji),
+// więc nie ma go na liście. Błąd strony z innego skryptu docpro.html (ok. 220 plików) też czerwieni siatkę, ale takich
+// plików lista nie obejmuje — wykrywa je nocna regresja.
 export const PLIKI = ['obesity_therapy_monitor.js', 'vilda_cykle_leczenia.js', 'obesity_response_criteria.js', 'obesity_therapy.js',
-  'vilda_bmi.js', 'app.js', 'vilda_dob_age.js', 'vilda_persistence_adapter.js', 'vilda_vault.js', 'vilda_auth_ui.js',
-  'custom-fixes.js', 'vilda_data_import_export.js'];
+  'vilda_otylosc_leki_dane.js', 'vilda_bmi.js', 'app.js', 'vilda_dob_age.js', 'vilda_persistence_adapter.js', 'vilda_vault.js',
+  'vilda_auth_ui.js', 'custom-fixes.js', 'vilda_data_import_export.js'];
 
 // Znacznik <script> pliku w docpro.html (adres z ?v=) — do sprawdzenia, że strona ładuje te pliki, bez wpisywania wersji.
 export function wersjaWDocPro(plik) {

@@ -106,8 +106,8 @@ describe('P-KOTWICA — okno liczy się od kotwicy, nie zawsze od włączenia', 
 });
 
 describe('P-KOTWICA — nominalny czas titracji zgadza się z tabelą dawkowania', () => {
-  // Strażnik MIĘDZY PLIKAMI. `titrationWeeksNominal` w kryteriach i tabela `escalation`
-  // w `obesity_therapy.js` opisują ten sam fakt z ChPL. Rozjazd między nimi nie wywaliłby
+  // Strażnik MIĘDZY PLIKAMI. `titrationWeeksNominal` w kryteriach i tabela dawek
+  // w `vilda_otylosc_leki_dane.js` opisują ten sam fakt z ChPL. Rozjazd między nimi nie wywaliłby
   // żadnego testu funkcjonalnego — zmieniłby tylko moment, w którym aplikacja każe odstawić lek.
   const PREPARATY = preparatyZalecen();
 

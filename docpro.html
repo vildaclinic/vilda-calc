@@ -1241,13 +1241,14 @@
              faktyczny — celowo bez age-gate i bez confirmu poza-ChPL). Opcje
              wypełnia obesity_therapy.js (populateMonitorDrugSelect).
              P-OTYLOSC-FORMULARZ-PACJENT: te same opcje stoją też w znacznikach. Kopia robocza bywa odtwarzana, zanim moduł
-             wypełni listę — bez opcji lek wybrany u tego samego pacjenta znikał po F5 i po powrocie do DocPro. -->
+             wypełni listę — bez opcji lek wybrany u tego samego pacjenta znikał po F5 i po powrocie do DocPro.
+             P-OTYLOSC-LEKI-DANE: bez tabeli leków na liście zostają te opcje, a data-substance trafia do wpisu. -->
         <label>Lek<select id="obesityMonDrug" autocomplete="off">
           <option value="">– wybierz –</option>
-          <option value="wegovy">Wegovy (semaglutyd) – s.c. 1×/tydz.</option>
-          <option value="saxenda">Saxenda (liraglutyd) – s.c. 1×/dobę</option>
-          <option value="mysimba">Mysimba (naltrekson/bupropion) – p.o.</option>
-          <option value="mounjaro">Mounjaro (tirzepatyd) – s.c. 1×/tydz.</option>
+          <option value="wegovy" data-substance="Semaglutyd (agonista receptora GLP‑1)">Wegovy (semaglutyd) – s.c. 1×/tydz.</option>
+          <option value="saxenda" data-substance="Liraglutyd (agonista receptora GLP‑1)">Saxenda (liraglutyd) – s.c. 1×/dobę</option>
+          <option value="mysimba" data-substance="Naltrekson + bupropion">Mysimba (naltrekson/bupropion) – p.o.</option>
+          <option value="mounjaro" data-substance="Tirzepatyd (agonista receptorów GIP/GLP‑1)">Mounjaro (tirzepatyd) – s.c. 1×/tydz.</option>
         </select></label>
         <label>Dawka<input id="obesityDose" autocomplete="off" placeholder="np. 2,4 mg"></label>
         <label><span>Data wizyty <span class="obm-req" aria-hidden="true">*</span></span><input id="obesityDate" type="date" autocomplete="off" aria-required="true"></label>
@@ -3122,7 +3123,9 @@
     <!-- Skrypt modułu leczenia grypy.  Ładowany po antybiotykoterapii i przed bisfosfonianami,
          aby korzystał z już zainicjowanych elementów DOM (np. pola wagi i wieku). -->
     <script src="flu_therapy.js?v=9" defer></script>
-<script src="obesity_therapy.js?v=17" defer></script>
+<!-- P-OTYLOSC-LEKI-DANE: nazwy, wiek, częstość i dawki czterech leków jako dane; czyta je przy starcie obesity_therapy.js, więc musi stać przed nim. -->
+<script src="vilda_otylosc_leki_dane.js?v=1" defer></script>
+<script src="obesity_therapy.js?v=18" defer></script>
 <!-- P-OTYLOSC-CYKLE rata 1: reguły cykli leczenia (jedno Włączenie, jedno Zakończenie, nowy cykl po Zakończeniu) — czysty moduł, wołany przez monitor otyłości. -->
 <script src="vilda_cykle_leczenia.js?v=22" defer></script>
 <script src="obesity_therapy_monitor.js?v=40" defer></script>
