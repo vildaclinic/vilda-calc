@@ -857,6 +857,12 @@
     return decision.state === 'dirty' ? null : 'Uzupełnij dane nowej wizyty przed zapisem.';
   }
 
+  // P-PRO-HISTORY: the form of a visit in edit mode keeps data of another plan, so checking it again cannot help.
+  function unconfirmedVisitMessage(api) {
+    return api.getSaveReadiness().reason === 'growth-plan-changed' && api.saveReadinessMessage?.('growth-plan-changed') ||
+      'Nie można potwierdzić danych tej wizyty. Sprawdź formularz przed kolejną próbą.';
+  }
+
   // Native validation still rejects malformed, negative or zero values. Only
   // an intentionally empty control is optional on a known visit of this owner.
   function optionalField(payload, id, formDocument = d) {
@@ -1268,7 +1274,7 @@
       if (menu && !status.isSubmittedFormCurrent(menu.submitted)) return false;
       let archive = menu ? menu.archive : api.captureVisitArchiveSubmission(patientId, scope.visitId);
       if (!archive) {
-        source.VildaDymek?.pokaz('Nie można potwierdzić danych tej wizyty. Sprawdź formularz przed kolejną próbą.', {ton:'info'});
+        source.VildaDymek?.pokaz(unconfirmedVisitMessage(api), {ton:'info'});
         return false;
       }
       let decision = status.getCurrentDecision();

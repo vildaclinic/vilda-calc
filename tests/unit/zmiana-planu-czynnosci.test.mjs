@@ -252,6 +252,18 @@ describe('Gabinet po zmianie planu', () => {
     h.win.__vildaPersistRestoring = true;
     expect(powod()).toBe('Poczekaj na wczytanie danych wizyty.');
   });
+
+  it('zapis i zakończenie wizyty w edycji podają powód zamiast rady, by sprawdzić formularz', () => {
+    const h = kartaPoZmianiePlanu({ plan: 'pro', pacjent: PACJENT });
+    const kontekst = vm.createContext({});
+    vm.runInContext(funkcjaZ(zrodlo('vilda_home_encounter.js'), 'unconfirmedVisitMessage'), kontekst);
+    const komunikat = () => kontekst.unconfirmedVisitMessage(h.win.VildaDataImportExport);
+    expect(h.wpisz()).toBe(true);
+    expect(komunikat()).toBe('Nie można potwierdzić danych tej wizyty. Sprawdź formularz przed kolejną próbą.');
+    h.zmienPlan('free');
+    h.zmienPlan('pro');
+    expect(komunikat()).toBe('Dane wpisano w innym planie lub przed zalogowaniem. Nie można ich zapisać. Wyczyść formularz, aby pracować dalej.');
+  });
 });
 
 describe('czynność, której po odrzuceniu nie da się dokończyć', () => {

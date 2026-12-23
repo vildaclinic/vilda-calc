@@ -183,7 +183,7 @@ test('wygaśnięcie PRO: bez odrzucenia dane z PRO wracają po odnowieniu planu 
   expect(komunikaty).toEqual([]);
 });
 
-test('wizyta w edycji po wygaśnięciu i odnowieniu PRO: wybór innego pacjenta pyta o dane z tej wizyty', async ({ page }) => {
+test('wizyta w edycji po wygaśnięciu i odnowieniu PRO: „Zakończ wizytę” podaje powód, a wybór innego pacjenta pyta o dane z tej wizyty', async ({ page }) => {
   const { ids, komunikaty } = await konto(page, 'pro');
   const zapisane = await kartoteka(page);
   await loadPatient(page, ids.a, 'restore');
@@ -197,6 +197,10 @@ test('wizyta w edycji po wygaśnięciu i odnowieniu PRO: wybór innego pacjenta 
   await ustawPlan('pro', page);
   const przed = await stan(page);
   expect(przed).toMatchObject({ blokada: true, gotowe: false, pacjent: ids.a });
+
+  await page.locator('#vhomeGabinetHeader').getByRole('button', { name: 'Zakończ wizytę', exact: true }).click();
+  await expect(page.locator('#vildaDymek')).toContainText('Dane wpisano w innym planie lub przed zalogowaniem');
+  expect(await kartoteka(page)).toEqual(zapisane);
 
   await otworzBaze(page);
   await wybierzZBazy(page, ids.b);
