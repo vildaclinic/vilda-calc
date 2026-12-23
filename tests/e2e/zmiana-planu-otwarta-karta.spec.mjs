@@ -2,7 +2,7 @@ import { expect, test } from '../support/test-czas.mjs';
 import { loadPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { openAnonymousForm, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
-import { anuluj, BEZ_ZAPISU, bezStarychDanych, kafel, kartaOtwarta, kartoteka, konto, lista, odrzuc, otworzBaze, planPrzyStarcie,
+import { anuluj, BEZ_ZAPISU, bezStarychDanych, bezZmian, kafel, kartaOtwarta, kartoteka, konto, lista, odrzuc, otworzBaze, planPrzyStarcie,
   sprawdzOkno, stan, SZKIC, ustawPlan, wpisz, wybierzZBazy } from '../support/zmiana-planu-okno.mjs';
 
 // P-PRO-HISTORY (decyzja właściciela 2026-12-22): zmiana planu w otwartej karcie przeglądarki.
@@ -130,6 +130,7 @@ test('zakup PRO z wczytanym pacjentem: „Otwórz kartę” pyta raz, a po odrzu
 
   await openVisitAnalysis(page, 'restore');
   await expect(page.locator('#height')).toHaveValue('158');
+  await bezZmian(page);
   await page.locator('#weight').fill('46.5');
   await page.locator('#weight').blur();
   await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state)).toBe('dirty');
@@ -145,6 +146,8 @@ test('wygaśnięcie PRO: zapis wyjaśnia blokadę, a „Wyczyść” ją zdejmuj
   const przed = await stan(page);
   expect(przed).toMatchObject({ blokada: true, gotowe: false, pola: { lastName: 'Testowa', weight: '30' } });
 
+  // Po wygaśnięciu PRO Gabinet jeszcze przez chwilę zamyka swój formularz wizyty.
+  await page.waitForFunction(() => window.VildaHomeGabinet.getVisibleFormContext() === null);
   await page.locator('#saveDataBtnSidebar').click();
   await expect(page.getByText(BEZ_ZAPISU).filter({ visible: true }).first()).toBeVisible();
   expect(await stan(page)).toEqual(przed);
