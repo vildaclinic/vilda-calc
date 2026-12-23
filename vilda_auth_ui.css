@@ -4674,7 +4674,9 @@ textarea.vdo-input {
   }
 
   .vilda-kw-widoki > .vilda-kw-widok {
+    flex: 0 1 auto;
     min-height: 44px !important;
+    white-space: normal !important;
   }
 
   .vilda-kw-tab {
@@ -4708,6 +4710,84 @@ textarea.vdo-input {
 
   .vilda-kw-rodzaj::before {
     content: none;
+  }
+
+  /* Decyzja W 4 (makieta W5): odznaka pod wiekiem — cztery kolumny mieszczą się także po dodaniu punktu z tej wizyty. */
+  .vilda-kw-ta {
+    display: table;
+    margin-left: 0;
+  }
+}
+
+/* Decyzja W 4 (makieta W5): gdy karcie w Gabinecie brakuje miejsca (telefon do 391 px, Karta w oknie do 407 px), tabela jest
+   szersza o odstęp karty z obu stron; Karta bez Gabinetu ma węższy odstęp i więcej miejsca. Potem kolejno: wiek w dwóch
+   liniach („12 l.” i „11 mies.”; telefon do 359 px, okno do 375 px), „Zakończenie” łamane przy miękkim łączniku (do 346
+   i 362 px), ciaśniejsze komórki (do 332 i 348 px) i mniejsze pismo (okno do 335 px). Progi zostawiają tabeli co najmniej
+   8 px zapasu, bo ten sam tekst w innej przeglądarce bywa szerszy (Chromium z hintingiem czcionek — nawet o 10 px). */
+.vilda-kw-rodzaj {
+  hyphens: none;
+}
+
+.vilda-kg-karta[data-kg-gniazda] .vilda-kw {
+  container: vilda-kw / inline-size;
+}
+
+@container vilda-kw (max-width: 279px) {
+  .vilda-kw-przewin {
+    margin-inline: calc(-1 * var(--space-16px));
+  }
+}
+
+@container vilda-kw (max-width: 247px) {
+  .vilda-kw-tab td:first-child {
+    white-space: normal;
+  }
+}
+
+@container vilda-kw (max-width: 234px) {
+  .vilda-kw-rodzaj {
+    hyphens: manual;
+  }
+}
+
+@container vilda-kw (max-width: 220px) {
+  .vilda-kw-tab th,
+  .vilda-kw-tab td {
+    padding-inline: 2px;
+  }
+
+  /* hSDS i tempo stoją obok siebie — odstęp zostaje, żeby „+0,39” i „0,0” nie zlały się w jedną liczbę. */
+  .vilda-kw-tab :is(th, td):nth-child(2) {
+    padding-right: var(--space-6px);
+  }
+}
+
+@container vilda-kw (max-width: 207px) {
+  .vilda-kw-tab th,
+  .vilda-kw-tab td {
+    padding-inline: 1px;
+  }
+
+  .vilda-kw-tab :is(th, td):nth-child(2) {
+    padding-right: var(--space-6px);
+  }
+
+  .vilda-kw-tab th {
+    font-size: 12px;
+  }
+
+  .vilda-kw-tab td {
+    font-size: 14px;
+  }
+
+  .vilda-kw-dop {
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 354px) {
+  .vilda-kw-tab td:first-child {
+    white-space: normal;
   }
 }
 

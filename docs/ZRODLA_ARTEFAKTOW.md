@@ -6108,7 +6108,7 @@ oraz wariant „odtworzenie” w `tests/e2e/docpro-zapisz-i-zamknij*.spec.mjs`.
 
 Wersje: `npm run podbij-wersje` względem `audyt` `5ece6e6`: `app.js` 246, `vilda_shell.js` 107, SW 1.1.758 → 1.1.759.
 
-## Łatka P-SPOZYCIE-F5 — sesja zapisana przed końcem obliczenia spożycia ma wiersze z tabeli (`vilda_data_import_export.js` 175 → 176, SW 1.1.854, 2026-12-22, zlecenie właściciela)
+## Łatka P-SPOZYCIE-F5 — sesja zapisana przed końcem obliczenia spożycia ma wiersze z tabeli (`vilda_data_import_export.js` 175 → 176, SW 1.1.855, 2026-12-22, zlecenie właściciela)
 
 Zlecenie właściciela (2026-12-22): F5 zaraz po wpisaniu pomiaru usuwało historię „Szacowanego spożycia energii”.
 **Zmiana kliniczna: NIE** (integralność sesji roboczej). Przyczyna, reguła, przypadek, granice i testy:
@@ -6124,7 +6124,7 @@ Zlecenie właściciela (2026-12-22): F5 zaraz po wpisaniu pomiaru usuwało histo
 Testy: `tests/unit/spozycie-f5-historia.test.mjs`, `tests/e2e/spozycie-f5-po-pomiarze.spec.mjs`; dostosowane pomocniki
 `tests/support/spozycie-sesja-glowna.mjs` i `tests/support/docpro-zapisz-i-zamknij.mjs`.
 
-Wersje: `npm run podbij-wersje` względem `audyt` `9e528f3`: `vilda_data_import_export.js` 176, SW 1.1.853 → 1.1.854.
+Wersje: `npm run podbij-wersje` względem `audyt` `7a9a0ea`: `vilda_data_import_export.js` 176, SW 1.1.854 → 1.1.855.
 
 ## Łatka P-SPOZYCIE-F5-WIERSZ — wynik spożycia sprzed usunięcia lub zmiany wiersza nie trafia do sesji (`app.js` 254 → 255, `vilda_data_import_export.js` 176, SW 1.1.854, 2026-12-23, zlecenie właściciela)
 
