@@ -216,7 +216,7 @@ describe('okno „Odrzucić te dane…”', () => {
     h.szkicWSesji({ version: 1, _vildaGrowthPlan: 'free', growthBasic: { data: { measurements: [{ ageMonths: 100, height: 130 }] } } });
     expect(h.zapisy.readMainSession()).toBeNull();
     h.straznik.run({ reason: 'load', onProceed() {} });
-    expect(h.przyciski()).toEqual([PRZEJDZ, 'Anuluj']);
+    expect(h.przyciski()).toEqual(['Odrzuć szkic i przejdź dalej', 'Anuluj']);
   });
 });
 

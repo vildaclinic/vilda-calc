@@ -4950,3 +4950,11 @@ textarea.vdo-input {
   font-weight: 600;
   line-height: 1.45;
 }
+
+/* 5D 2 (decyzja właściciela 2026-12-23; makieta 5D-1): zdanie pod polem „IGF-1 (wynik z kontroli)” przy leku tygodniowym. */
+.vilda-pne-igf-doba {
+  margin-top: var(--space-4px);
+  color: #5b6672;
+  font-size: .72rem;
+  line-height: 1.4;
+}

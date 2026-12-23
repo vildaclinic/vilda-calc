@@ -30,7 +30,8 @@ function nasluch() {
   return {
     dodaj(typ, funkcja) { if (!lista.has(typ)) lista.set(typ, new Set()); lista.get(typ).add(funkcja); },
     usun(typ, funkcja) { lista.get(typ)?.delete(funkcja); },
-    zglos(zdarzenie) { for (const funkcja of [...(lista.get(zdarzenie.type) || [])]) funkcja(zdarzenie); return true; },
+    // Zatrzymane zdarzenie nie dochodzi do następnych funkcji, jak po stopImmediatePropagation().
+    zglos(zdarzenie) { for (const funkcja of [...(lista.get(zdarzenie.type) || [])]) { funkcja(zdarzenie); if (zdarzenie.zatrzymane) break; } return true; },
   };
 }
 
@@ -123,5 +124,6 @@ export function kartaPoZmianiePlanu({ plan = 'free', pacjent = null, klirens = f
   };
 }
 
-// Odroczone kroki czyszczenia i wczytania kończą się po zerowych timerach.
-export const chwila = () => new Promise(gotowe => { setTimeout(gotowe, 20); });
+// Odroczone kroki czyszczenia i wczytania kończą się po zerowych timerach. Taki krok może zaplanować
+// następny, więc jedno stałe czekanie na zajętym komputerze czasem kończyło się przed nim.
+export const chwila = async () => { for (let krok = 0; krok < 4; krok++) await new Promise(gotowe => { setTimeout(gotowe, 5); }); };
