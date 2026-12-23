@@ -329,6 +329,23 @@ function projectCurrentOwnedFields(current,base){
   r.VildaDsSource?.carryVisitReference?.(current,base);
   return current;
 }
+// P-SPOZYCIE-F5: a changed weight or height clears window.intakeHistory until the
+// delayed calculation ends. Until then the form rows are the history, in the shape
+// that calculation will commit. A deleted row is not in the table, so it stays
+// deleted. The locked row can still show the previous measurement: take the
+// current one from the form. An empty table keeps null.
+function uncalculatedIntakeHistory(user){
+  try{
+    const read=r.VildaEstimatedIntake?.readIntakeRows,build=r.VildaEstimatedIntakeRuntime?.buildEstimatedIntakeWindowHistory;
+    if(!f("intakeMeasurements")||typeof read!=="function"||typeof build!=="function")return null;
+    const rows=read({document:{querySelectorAll:selector=>Array.from(r.document.querySelectorAll(selector))
+      .filter(row=>row.dataset.locked!=="true")}});
+    const known=user.age!==null||user.ageMonths!==null;
+    const current=known&&Ae({ageMonths:(user.age||0)*12+(user.ageMonths||0),height:user.height,weight:user.weight});
+    if(current)rows.unshift({...current,ageYears:current.ageMonths/12});
+    return rows.length?de(build(rows.sort((a,b)=>a.ageMonths-b.ageMonths))):null;
+  }catch(error){l("vilda_data_import_export:collectUserData:intake-rows",error);return null}
+}
 const CURRENT_USER_READONLY_CAPTURE=Object.freeze({});
 const VISIT_ARCHIVE_READONLY_CAPTURE=Object.freeze({});
 // Only the native collector participates in the partial-page Save projection.
@@ -343,7 +360,7 @@ const readonlyAgeControl=captureMode===CURRENT_USER_READONLY_CAPTURE&&f("age");
 if(readonlyAgeControl&&String(readonlyAgeControl.value??"").trim()===""&&p===null&&(h===null||h===0)&&!Bd1&&Bd3==null)S.age=null;
 const Bmz1=Bmz0();Bmz1&&(S.measuredAtISO=Bmz1);const g={name:E("advName")||i,boneAgeYears:N(Bk2("advBoneAge")),motherHeight:N(E("advMotherHeight")),fatherHeight:N(E("advFatherHeight")),testicularVolume:Bk2("advTesticularVolume"),familyDelayedPuberty:Bk2("advFamilyDelayedPuberty"),growthExclusion:Bk2("advGrowthExclusion"),data:r.advancedGrowthData?de(r.advancedGrowthData):null};try{g.data&&Array.isArray(g.data.measurements)&&(g.data.measurements=g.data.measurements.filter(function(m){return!(m&&m.ghSync===!0)}))}catch{}
 const M=freeGrowth()?{name:E("basicGrowthName")||i,data:r.basicGrowthData?de(r.basicGrowthData):null}:null;
-const B={pal:E("intakePal")||null,history:Array.isArray(r.intakeHistory)?de(r.intakeHistory):null,estKcalPerDay:typeof r.intakeEstimatedKcalPerDay=="number"?r.intakeEstimatedKcalPerDay:null},F=zt(".food-row"),I=F.filter(m=>m&&m.key in o),C=F.filter(m=>m&&m.key in n),custom=readCustomFoodRows(),_={palFactor:N((f("palFactor")||{}).value),/* P-PAL-ZAPIS */palWybrany:r.__vildaPlanPalTouched===!0,...vildaDietPlanForCapture(readOnlyCapture)};/* P-CEL-WLASNY-ZAPIS: tylko strona z polem celu (index, docpro) ma zdanie o celu; na pozostalych (klirens) klucza nie ma. */f("customGoalKg")&&(_.customGoalKg=vildaCelWlasnyZapisu(f("customGoalKg").value));let D=null;try{if(readOnlyCapture){if(f("clcrForm")){const runtime=r.VildaClcrSessionRuntime;if(!runtime||typeof runtime.captureCurrentSessionReadOnly!=="function")throw currentCaptureUnavailable("clcr");D=runtime.captureCurrentSessionReadOnly();if(!D||typeof D!=="object")throw currentCaptureUnavailable("clcr")}}else{const m=ue();if(m&&typeof m.readClcrSession=="function"){const L=m.readClcrSession();L&&typeof L=="object"&&(D=L)}}}catch(m){if(readOnlyCapture)throw m;l("vilda_data_import_export:collectUserData:clcr",m)}const G={heartRate:N(E("heartRate")),temperature:N(E("hrTemperature")),population:E("hrPopulation")||null,systolic:N(E("bpSystolic")),diastolic:N(E("bpDiastolic"))},H={guideline:(function(){const m=f("adultBpGuidelineToggle");return m?m.checked?"ESC":"AHA":null})(),heartRate:N(E("adultHeartRate")),systolic:N(E("adultBpSystolic")),diastolic:N(E("adultBpDiastolic")),athlete:(function(){const m=f("adultHrAthlete");return m?!!m.checked:null})(),betaBlocker:(function(){const m=f("adultHrBetaBlocker");return m?!!m.checked:null})()},u={rate:N(E("respiratoryRateInput")),temperature:N(E("respTemperature")),state:E("respState")||null,population:E("respPopulation")||null},V={head:N(E("headCircumference")),chest:N(E("chestCircumference")),headDs:N(E("headCircumDS"))},Q={isDoctor:(function(){const m=f("isDoctor");return m?!!m.checked:null})(),pwzNumber:(function(){const m=E("pwzNumber");return m&&m.trim().length?m.trim():null})()},te={indication:(function(){const m=f("bisphosIndication");return m&&m.value||null})(),drug:(function(){const m=f("bisphosDrug");return m&&m.value||null})(),doseNumber:(function(){const m=f("bisphosDoseNumber");return m&&m.value||null})()},x={resultsMode:(function(){const m=f("resultsModeToggle");return m?!!m.checked:null})(),dataSource:(function(){try{const m=r.document?r.document.querySelectorAll('input[name="dataSource"]'):[];for(const L of m)if(L.checked)return L.value||null}catch(m){l("vilda_data_import_export:collectUserData:zscoreSource",m)}return null})()},W=(function(){const m=f("bpDataToggle");return m?!!m.checked:null})();
+const B={pal:E("intakePal")||null,history:Array.isArray(r.intakeHistory)?de(r.intakeHistory):uncalculatedIntakeHistory(S),estKcalPerDay:typeof r.intakeEstimatedKcalPerDay=="number"?r.intakeEstimatedKcalPerDay:null},F=zt(".food-row"),I=F.filter(m=>m&&m.key in o),C=F.filter(m=>m&&m.key in n),custom=readCustomFoodRows(),_={palFactor:N((f("palFactor")||{}).value),/* P-PAL-ZAPIS */palWybrany:r.__vildaPlanPalTouched===!0,...vildaDietPlanForCapture(readOnlyCapture)};/* P-CEL-WLASNY-ZAPIS: tylko strona z polem celu (index, docpro) ma zdanie o celu; na pozostalych (klirens) klucza nie ma. */f("customGoalKg")&&(_.customGoalKg=vildaCelWlasnyZapisu(f("customGoalKg").value));let D=null;try{if(readOnlyCapture){if(f("clcrForm")){const runtime=r.VildaClcrSessionRuntime;if(!runtime||typeof runtime.captureCurrentSessionReadOnly!=="function")throw currentCaptureUnavailable("clcr");D=runtime.captureCurrentSessionReadOnly();if(!D||typeof D!=="object")throw currentCaptureUnavailable("clcr")}}else{const m=ue();if(m&&typeof m.readClcrSession=="function"){const L=m.readClcrSession();L&&typeof L=="object"&&(D=L)}}}catch(m){if(readOnlyCapture)throw m;l("vilda_data_import_export:collectUserData:clcr",m)}const G={heartRate:N(E("heartRate")),temperature:N(E("hrTemperature")),population:E("hrPopulation")||null,systolic:N(E("bpSystolic")),diastolic:N(E("bpDiastolic"))},H={guideline:(function(){const m=f("adultBpGuidelineToggle");return m?m.checked?"ESC":"AHA":null})(),heartRate:N(E("adultHeartRate")),systolic:N(E("adultBpSystolic")),diastolic:N(E("adultBpDiastolic")),athlete:(function(){const m=f("adultHrAthlete");return m?!!m.checked:null})(),betaBlocker:(function(){const m=f("adultHrBetaBlocker");return m?!!m.checked:null})()},u={rate:N(E("respiratoryRateInput")),temperature:N(E("respTemperature")),state:E("respState")||null,population:E("respPopulation")||null},V={head:N(E("headCircumference")),chest:N(E("chestCircumference")),headDs:N(E("headCircumDS"))},Q={isDoctor:(function(){const m=f("isDoctor");return m?!!m.checked:null})(),pwzNumber:(function(){const m=E("pwzNumber");return m&&m.trim().length?m.trim():null})()},te={indication:(function(){const m=f("bisphosIndication");return m&&m.value||null})(),drug:(function(){const m=f("bisphosDrug");return m&&m.value||null})(),doseNumber:(function(){const m=f("bisphosDoseNumber");return m&&m.value||null})()},x={resultsMode:(function(){const m=f("resultsModeToggle");return m?!!m.checked:null})(),dataSource:(function(){try{const m=r.document?r.document.querySelectorAll('input[name="dataSource"]'):[];for(const L of m)if(L.checked)return L.value||null}catch(m){l("vilda_data_import_export:collectUserData:zscoreSource",m)}return null})()},W=(function(){const m=f("bpDataToggle");return m?!!m.checked:null})();
     // P-WIEK-KOSTNY-WIZYTA: zapis oddziela wynik tej wizyty od wcześniejszego badania.
     try {
       if(readOnlyCapture&&f("advBoneAge")&&(!r.VildaBoneAge||typeof r.VildaBoneAge.applyToAdvancedReadOnly!=="function"))throw currentCaptureUnavailable("bone-age");
@@ -1333,6 +1350,83 @@ function acceptedVisitCurrent(submitted,saved,scope,result,authority){
       mainSessionWriteAuthorityCurrent(authority)&&mergeHistoryState()===submitted.history;
   }catch(_){return false}
 }
+// P-PARA-POMIARU (K13): with an accepted growth row the vault may have changed its copy in
+// the intake history. It names that copy, so this only repeats the change in the open form;
+// otherwise the next Save would submit the former values. A row that no longer shows the
+// submitted values is the doctor's own change and stays.
+// `view` is this window or, for DocPro, the open chart whose calculator it borrows.
+function restoreAcceptedIntakeCopies(view,accepted){
+  const facts=row=>JSON.stringify([row.uid||null,!!(row.ghId||row.ghSync),ze(row.ageMonths??row.months,row.ageYears),
+    J(row.height),J(row.weight),row.dateISO||null]);
+  const only=(items,source,read)=>{
+    const same=items.filter(item=>{const row=read(item);return !!row&&facts(row)===facts(source)});
+    return same.length===1?same[0]:null;
+  };
+  const nodes=selector=>Array.from(view.document?.querySelectorAll?.(selector)||[]);
+  const table=selectors=>{
+    const fields=row=>selectors.map(selector=>row.querySelector(selector));
+    return {
+      read(row){
+        const d=row.dataset,own=fields(row),[years,months,height,weight]=own.map(field=>J(field?.value));
+        return d.locked==="true"||!own.every(Boolean)?null:{uid:d.measurementUid,dateISO:d.measurementDate,ghId:d.ghId,ghSync:d.ghSync==="true",
+          ageMonths:years===null&&months===null?null:12*(years||0)+(months||0),height,weight};
+      },
+      show(row,source){
+        const own=fields(row),age=ze(source.ageMonths,source.ageYears);
+        [Math.floor(age/12),age%12,source.height??"",source.weight??""].forEach((value,index)=>{own[index].value=value});
+        if(source.dateISO)row.dataset.measurementDate=source.dateISO;
+        else delete row.dataset.measurementDate;
+      },
+    };
+  };
+  const intake=table([".intake-ageY",".intake-ageM",".intake-ht",".intake-wt"]);
+  const growth=table([".adv-age-years",".adv-age-months",".adv-height",".adv-weight"]);
+  const mounted=!!view.document?.getElementById?.("intakeMeasurements"),history=Array.isArray(view.intakeHistory)?view.intakeHistory:[];
+  const intakeRows=nodes("#intakeMeasurements .measure-row-intake");
+  // This window has already rebuilt its growth table. The open chart still shows the former row.
+  const growthRows=view===r?[]:nodes("#advMeasurements .measure-row");
+  // The mounted table decides: the last calculation is empty while a new one is pending, and it
+  // also lists today's measurement, which may equal the former values. Equal rows of that list
+  // are interchangeable, so the first one still free stands for the copy.
+  const taken=new Set(),former=source=>{
+    const row=history.find(item=>item&&!taken.has(item)&&facts(item)===facts(source))||null;
+    if(row)taken.add(row);
+    return row;
+  };
+  // Find every row first: one accepted measurement can take the former values of another.
+  const changes=accepted.filter(item=>item.kopia).map(({pomiar,kopia:{wiersz,przed,po}})=>({pomiar,po,
+    was:former(przed),copy:only(intakeRows,przed,intake.read),growth:only(growthRows,wiersz,growth.read),
+  })).filter(({was,copy})=>mounted?copy:was);
+  for(const {pomiar,po,copy,growth:row} of changes){
+    if(row&&!po)view.vildaReleaseGrowthHistoryCopy?.(row);
+    if(row)growth.show(row,pomiar);
+    if(copy&&po)intake.show(copy,po);
+    else if(copy){copy.remove();view.updateIntakeRemoveButtons?.()}
+  }
+  if(changes.some(({was})=>was)){
+    const next=new Map(changes.filter(({was})=>was).map(({was,po})=>[was,po?[de(po)]:[]]));
+    view.intakeHistory=history.flatMap(row=>next.get(row)||[row])
+      .sort((a,b)=>ze(a.ageMonths??a.months,a.ageYears)-ze(b.ageMonths??b.months,b.ageYears));
+  }
+  return ()=>{
+    if(!changes.length||!mounted)return;
+    view.debouncedIntakeCalc?.();
+    view.vildaFlushPendingIntakeForVisit?.();
+  };
+}
+// DocPro compares the borrowed calculator with the history it restored (docProIntakeForVisit).
+function restoreAcceptedHomeIntake(saved,accepted){
+  const writer=homeVisitWriter(),home=writer?.isCurrent()&&writer.home,visit=saved.visit;
+  if(!home||!sameIdentifiedVisit(visit,home.VildaVisitContext?.capture(null,{patientId:visit?.patientId,readOnly:true})))return ()=>{};
+  const ref=restoredVisitReference,applied=ref&&getRestoredVisitReference(visit.patientId)&&JSON.parse(ref.applied);
+  if(applied?.intake){
+    const base={intakeHistory:applied.intake.history};
+    restoreAcceptedIntakeCopies(base,accepted);
+    applied.intake.history=base.intakeHistory;
+    restoredVisitReference={...ref,applied:JSON.stringify(applied)};
+  }
+  return restoreAcceptedIntakeCopies(home,accepted);
+}
 function restoreAcceptedMergeHistory(submitted,result,scope,authority){
   const receipt=committedSaveWitness;
   const current=()=>receipt&&receipt===committedSaveWitness&&receipt.scope===scope&&
@@ -1343,7 +1437,7 @@ function restoreAcceptedMergeHistory(submitted,result,scope,authority){
   const saved=JSON.parse(receipt.payloadJSON);
   const target=new Set(result.przyjeteZBazy.map(item=>item.gdzie));
   const owner=beginGrowthHistoryRestore(saved);
-  let restored;
+  let restored,recalculate=[];
   try{
     for(const section of target){
       if(!current()||section!=="advanced"&&!(freeGrowth()&&section==="growthBasic"))return false;
@@ -1361,7 +1455,11 @@ function restoreAcceptedMergeHistory(submitted,result,scope,authority){
       }
       if(!current()||JSON.stringify(r[name]?.measurements)!==JSON.stringify(rows))return false;
     }
+    if(r.VildaGrowthMode?.pro())
+      recalculate=[restoreAcceptedIntakeCopies(r,result.przyjeteZBazy),restoreAcceptedHomeIntake(saved,result.przyjeteZBazy)];
   }finally{restored=commitGrowthHistoryRestore(owner)}
+  // Only once both restored histories are paired again.
+  recalculate.forEach(run=>run());
   return restored&&current();
 }
 // A partial page normally carries unmounted histories from the old draft.
@@ -1380,6 +1478,10 @@ function carryAcceptedHistory(draft,authority){
     draft[section]??={};
     draft[section].data={...draft[section].data,measurements:de(data.measurements)};
   }
+  // The intake copies follow the accepted growth rows (P-PARA-POMIARU).
+  const history=pub.payload.intake?.history;
+  if(r.VildaGrowthMode?.pro()&&accepted.sections.has("advanced")&&!f("intakeMeasurements")&&Array.isArray(history))
+    draft.intake={...draft.intake,history:de(history),estKcalPerDay:pub.payload.intake.estKcalPerDay??null};
   return true;
 }
 function ownsGhVisit(record,visit){
@@ -4306,8 +4408,16 @@ function aa(e,original=e){if(!e||typeof e!="object"||growthPending())return;var 
     if(g){observation.arrowEnabled=true;observation.arrowComment=M}
     archiveObservation(e, original, observation);
     // P-GH-NOWY-POMIAR. Leave an existing GH point to the therapy
-    // bridge instead of appending a second manual advanced row.
-    const matchesGh=(function(){var L=e.ghTherapyPoints;if(!Array.isArray(L)||n===null)return!1;for(var x=0;x<L.length;x+=1){var q=L[x];if(!q||typeof q!="object")continue;var qm=Math.round((Number(q.ageYears)||0)*12+(Number(q.ageMonths)||0));if(qm!==s)continue;var qh=q.height!=null&&Number.isFinite(Number(q.height))?Number(q.height):null,qw=q.weight!=null&&Number.isFinite(Number(q.weight))?Number(q.weight):null;if(qh===null||Math.abs(qh-n)>.11)continue;if(qw!==null&&i!==null&&Math.abs(qw-i)>.11)continue;return!0}return!1})();
+    // bridge instead of appending a second manual advanced row. Exception:
+    // the point lacks this visit's dated bone age or has another one. Then
+    // only a row can keep it, provided that the two still count as one
+    // measurement (P-TEMPO-GH-KOPIA). An undated legacy value adds no row.
+    const visitBoneAge=BaVersioned&&BaContext.current?.source!=="legacy"?h:null;
+    let ghCopy=false;
+    const matchesGh=(function(){var L=e.ghTherapyPoints;if(!Array.isArray(L)||n===null)return!1;for(var x=0;x<L.length;x+=1){var q=L[x];if(!q||typeof q!="object")continue;var qm=Math.round((Number(q.ageYears)||0)*12+(Number(q.ageMonths)||0));if(qm!==s)continue;var qh=q.height!=null&&Number.isFinite(Number(q.height))?Number(q.height):null,qw=q.weight!=null&&Number.isFinite(Number(q.weight))?Number(q.weight):null;if(qh===null||Math.abs(qh-n)>.11)continue;if(qw!==null&&i!==null&&Math.abs(qw-i)>.11)continue;
+      ghCopy=true;
+      if(visitBoneAge!==null&&Number(String(q.boneAge??"").replace(",","."))!==visitBoneAge)continue;
+      return!0}return!1})();
     function archiveIn(name) {
       if(!e[name] || typeof e[name]!=="object") e[name]={};
       if(!e[name].data || typeof e[name].data!=="object") e[name].data={};
@@ -4322,6 +4432,11 @@ function aa(e,original=e){if(!e||typeof e!="object"||growthPending())return;var 
         return;
       }
       if(matchesGh&&name==="advanced")return;
+      if(ghCopy&&name==="advanced"){
+        const kept=r.VildaGrowthHistory?.boneAgeRow?.(e,observation);
+        if(!kept)return;
+        if(kept.replaces){rows[rows.indexOf(kept.replaces)]=kept.row;return}
+      }
       rows.push({...observation});
       rows.sort((a,b)=>ze(a?.ageMonths,a?.ageYears)-ze(b?.ageMonths,b?.ageYears));
     }
@@ -4453,19 +4568,26 @@ function advancedHistoryRestoreOptions(owner){
   }
   return options;
 }
-function beginGrowthHistoryRestore(payload){
+function beginGrowthHistoryRestore(payload,sessionRestore){
   try{
     rememberVisitGrowth(payload);
     const begin=r.vildaBeginGrowthHistoryRestore,commit=r.vildaCommitGrowthHistoryRestore;
     if(typeof begin!=="function"||typeof commit!=="function")return null;
     if(payload===null){begin(null);return null}
     const authority=captureMainSessionWriteAuthority();
-    if(!mainSessionWriteAuthorityCurrent(authority))return null;
+    // A hidden Start replays the session draft without the right to write. Both of its
+    // histories are still registered, in this document only. Otherwise pairing by position
+    // would copy the rows of one table to the other.
+    const passive=!authority&&sessionRestore===true&&!mainSessionPanelIsStale();
+    if(!passive&&!mainSessionWriteAuthorityCurrent(authority))return null;
     const own=(object,key)=>!!object&&Object.prototype.hasOwnProperty.call(object,key);
     const present=(name,key)=>own(payload,name)&&(payload[name]===null
       ||typeof payload[name]!=="object"||Array.isArray(payload[name])||own(payload[name],key));
-    const token=begin({advanced:present("advanced","data"),intake:present("intake","history"),basic:freeGrowth()&&present("growthBasic","data")});
-const owner=token?{token:token,commit:commit,authority:authority}:null;
+    // Without intake measurements in the draft, the hidden Start keeps its working copy of the
+    // growth table. An empty intake table there would block the save of the visit in DocPro.
+    const intake=present("intake","history")&&(!passive||payload.intake?.history?.length>0);
+    const token=begin({advanced:present("advanced","data"),intake:intake,basic:freeGrowth()&&present("growthBasic","data")});
+const owner=token?{token:token,commit:commit,authority:authority,passive:passive}:null;
     const load=activeAcceptedPatientLoad,adopt=r.vildaAdoptGrowthHistoryAcceptedLoadScope;
     if(owner&&load&&load.phase==="applying"&&load.payload===payload&&typeof adopt==="function"
       &&acceptedPatientLoadContextCurrent(load,true)){
@@ -4491,6 +4613,8 @@ function continueAcceptedGrowthHistoryRestore(load){
 function commitGrowthHistoryRestore(owner){
   if(!owner)return true;
   try{
+    // A passive replay ends as before, also when a newer restore has replaced its histories.
+    if(owner.passive){owner.commit(owner.token);return true}
     if(r.vildaCommitGrowthHistoryRestore!==owner.commit||!mainSessionWriteAuthorityCurrent(owner.authority))return false;
     return owner.commit(owner.token)===true&&mainSessionWriteAuthorityCurrent(owner.authority);
   }catch(error){l("vilda_data_import_export:history-restore-commit",error);return false}
@@ -4584,7 +4708,7 @@ function restoreExplicitNameParts(payload, savedVisit = false){
 function applyLoadedDataImmediately(e,t){const a=t&&typeof t=="object"?t:{},o=r.document||null,n=typeof r.setTimeout=="function"?r.setTimeout.bind(r):function(v){return typeof v=="function"&&v(),0};if(!e||typeof e!="object")return!1;vildaResetIncomingDietRestore(e.plan);ownSaveBlankAgeWitness=null;const applySequence=++vildaApplyLoadedDataSequence;clearDiscardedClcrCarryOnSessionRestore(e,a);/* P-SWIEZE-WCZYTANIE (2026-10-05): kazde wczytanie pacjenta inne niz samo odtworzenie sesji (lista pacjentow, zamiar wczytania z innej strony, skok do punktu GH, plik, historia wersji) zamyka startowe odtworzenie sesji tej strony (Ke) - swiezo wczytany pacjent wygrywa z migawka sesji zapisana wczesniej. Odtworzenie startuje dopiero dwie klatki animacji po DOMContentLoaded (w karcie w tle duzo pozniej), wiec bez tej blokady potrafilo nalozyc migawke poprzedniego pacjenta na pacjenta wczytanego chwile wczesniej. Odswiezenie strony bez nowego wczytania (P-ODSWIEZENIE) i jawne vildaSession.restore() z powloki (Ke=!1) dzialaja jak dotad; po wczytaniu Gp_k nie blokuje juz zapisu sesji, wiec migawka nalezy do wczytanego pacjenta. Rejestr: docs/clinical/ALGORITHMS.md, P-SWIEZE-WCZYTANIE. */a.isSessionRestore!==!0&&(Ke=!0);try{r.__vildaLoadInFlightUntil=Date.now()+1200}catch{}try{et(e)}catch(c){l("vilda_data_import_export:applyLoadedData:k1v2-strip",c)}try{const c=e.user;if(c&&typeof c=="object"&&c.age==null&&c.ageMonths==null&&c.height==null&&c.weight==null&&c.dobISO){const v=ra(c.dobISO);v&&(c.age=v.years,c.ageMonths=v.months)}}catch(c){l("vilda_data_import_export:applyLoadedData:dob-age",c)}const i=A(a,"syncSharedUserDataFromLoadedData","syncSharedUserDataFromLoadedData")||Xe,s=A(a,"macroPracticeResolveFoodAliasKey","macroPracticeResolveFoodAliasKey")||function(v){return v},d=A(a,"addFoodRow","addFoodRow"),p=A(a,"updateSaveBtnVisibility","updateSaveBtnVisibility")||function(){},h=A(a,"debouncedUpdate","debouncedUpdate"),S=A(a,"showLoadDataMessage","showLoadDataMessage")||function(){},g=A(a,"showRestoreButton","showRestoreButton"),M=A(a,"withHistoryRestoreGuards","withHistoryRestoreGuards")||Ze,B=A(a,"rehydrateAdvancedFromState","vildaRehydrateAdvancedFromState")||Ne,F=A(a,"rehydrateIntakeFromState","vildaRehydrateIntakeFromState")||je,I=A(a,"getVildaPersistenceAdapter","getVildaPersistenceAdapter")||Z||ue,C=A(a,"writeGhTherapyPointsToModuleStorage","writeGhTherapyPointsToModuleStorage"),_=A(a,"clearGhTherapyPointsModuleStorage","clearGhTherapyPointsModuleStorage"),D=a.isSessionRestore?null:A(a,"renderPrevSummary","__renderPrevSummary"),G=a.isSessionRestore?null:A(a,"renderPrevClcrSummary","__renderPrevClcrSummary"),H=A(a,"pickLastMeasurement","__pickLastMeasurement"),u=A(a,"setAutoScrollDisabled","setAutoScrollDisabled"),V=A(a,"closeMenuTooltip","closeMenuTooltip"),Q=A(a,"applyResultsModeRestoreState","applyResultsModeRestoreState")||De,te=A(a,"applyDataSourceRestoreState","applyDataSourceRestoreState")||Ie,x=function(v,w,T,z){if(typeof w=="function")try{return w.apply(r,Array.isArray(T)?T:[])}catch(q){l("vilda_data_import_export:applyLoadedData:"+v,q,z||{});return}},W=function(v){try{return JSON.parse(JSON.stringify(v))}catch(w){return l("vilda_data_import_export:applyLoadedData:clone",w),v}},ie=function(v){const w=String(v??"").trim();return w?/^(f|k)/i.test(w)||/female|kobiet|dziewcz/i.test(w)?"F":"M":""},y=function(v,w){if(!(!v||typeof v.dispatchEvent!="function"))try{let T=null;typeof r.Event=="function"?T=new r.Event(w,{bubbles:!0}):o&&typeof o.createEvent=="function"&&(T=o.createEvent("Event"),T.initEvent(w,!0,!0)),T&&v.dispatchEvent(T)}catch(T){l("vilda_data_import_export:applyLoadedData:dispatch-"+w,T,{elementId:v&&v.id})}},R=function(v,w,T){const z=f(v);if(!z)return null;try{z.value=w==null?"":String(w)}catch(q){l("vilda_data_import_export:applyLoadedData:setField",q,Object.assign({id:v},T||{}))}return z},/* P-KLIRENS-WCZYTANIE (decyzja wlasciciela 2026-12-01): na stronie Klirensu rekord z sekcja clcr wczytuje sie jak na kazdej stronie - reset tozsamosci, dane i wiek pacjenta, nowy pomiar, kopia robocza, punkty terapii, kreator. Podgladem jest wylacznie ostatni wynik klirensu (Bkp): karta „Ostatni pomiar” i „Odtworz”. Jego stare wejscia nie wchodza do pol jako biezacy pomiar, a pola Klirensu czysci sie jak przy rekordzie bez klirensu. Dotad znacznik podgladu obejmowal cale wczytanie; m zostaje stala falszywa dla pozostalych sekcji. Rejestr: docs/clinical/ALGORITHMS.md, P-KLIRENS-WCZYTANIE. */Bkp=!!(f("clcrForm")&&e&&e.clcr&&typeof e.clcr=="object"&&a.clcrPreviewOnly!==!1&&!a.restoreInProgress&&!ve),m=!1;if(!m&&a.isSessionRestore!==!0)rememberIncomingMainSessionCarry(e,!f("dobInput"),true);if(a.isSessionRestore!==!0){const accepted=beginAcceptedPatientLoadApply(e);if(accepted===false)return!1;if(!m&&!accepted)try{const Gq5v=r.VildaPanelPacjent;Gq5v&&typeof Gq5v.wczytanie=="function"&&Gq5v.wczytanie()}catch{}}if(!m&&a.isSessionRestore!==!0)try{const c=I?x("get-persistence-identity-reset",I,[]):ue();sa(c)}catch(c){l("vilda_data_import_export:applyLoadedData:identity-reset",c)}if(!m&&r.VildaVisitContext){
   r.VildaVisitContext.load(e);
   restoreVisitGhCalculation(e,a.isSessionRestore===true);
-}const growthRestoreOwner=!m?beginGrowthHistoryRestore(e):null;if(!m){try{Array.isArray(e.ghTherapyPoints)?(r.ghTherapyPoints=W(e.ghTherapyPoints),C&&x("write-gh-points",C,[e.ghTherapyPoints])):(r.ghTherapyPoints=[],_&&x("clear-gh-points",_,[]))}catch(c){l("vilda_data_import_export:applyLoadedData:gh-points",c);try{r.ghTherapyPoints=[]}catch(v){l("vilda_data_import_export:applyLoadedData:gh-points-reset",v)}_&&x("clear-gh-points-after-error",_,[])}typeof r.refreshGHTherapyMonitor=="function"&&x("refresh-gh-monitor",r.refreshGHTherapyMonitor,[]),Bf2(e,{sessionRestore:a.isSessionRestore===true}),Bk1(e),Bq0(e)}/* P-POWLOKA-OBCY (2026-10-06): odtworzenie sesji (F5, panel powloki przeladowany po zmianie pacjenta w innej ramce, powrot do panelu) przywraca punkty leczenia otylosci i bisfosfonianow z migawki, gdy ta je niesie. Dotad pomijane, wiec panel odtworzony z migawki mial pusta liste, a "Zapisz" kasowalo punkty pacjenta (kolektor bierze je z pamieci panelu). Migawka nalezy do pacjenta karty: nieaktualny panel nie zapisuje stanu karty (adapter, Gp5). Rejestr: docs/clinical/ALGORITHMS.md, P-POWLOKA-OBCY. */if(!m&&(a.isSessionRestore!==!0||Array.isArray(e.obesityTherapyPoints))){try{const c=Array.isArray(e.obesityTherapyPoints)?W(e.obesityTherapyPoints):[];if(typeof r.obesityTherapyMonitorSetPoints=="function")x("set-obesity-points",r.obesityTherapyMonitorSetPoints,[c]);else{r.obesityTherapyPoints=c;try{const v=I?I():null;v&&typeof v.writeModuleJSON=="function"&&v.writeModuleJSON("OBESITY_THERAPY_POINTS",c,{force:!0})}catch(v){l("vilda_data_import_export:applyLoadedData:obesity-points-persist",v)}}}catch(c){l("vilda_data_import_export:applyLoadedData:obesity-points",c);try{r.obesityTherapyPoints=[]}catch(v){l("vilda_data_import_export:applyLoadedData:obesity-points-reset",v)}}typeof r.refreshObesityMonitor=="function"&&x("refresh-obesity-monitor",r.refreshObesityMonitor,[])}if(!m&&(a.isSessionRestore!==!0||Array.isArray(e.bisphosTherapyPoints))){try{const c=Array.isArray(e.bisphosTherapyPoints)?W(e.bisphosTherapyPoints):[];if(typeof r.bisphosTherapyMonitorSetPoints=="function")x("set-bisphos-points",r.bisphosTherapyMonitorSetPoints,[c]);else{r.bisphosTherapyPoints=c;try{const v=I?I():null;v&&typeof v.writeModuleJSON=="function"&&v.writeModuleJSON("BISPHOS_THERAPY_POINTS",c,{force:!0})}catch(v){l("vilda_data_import_export:applyLoadedData:bisphos-points-persist",v)}}}catch(c){l("vilda_data_import_export:applyLoadedData:bisphos-points",c);try{r.bisphosTherapyPoints=[]}catch(v){l("vilda_data_import_export:applyLoadedData:bisphos-points-reset",v)}}typeof r.refreshBisphosMonitor=="function"&&x("refresh-bisphos-monitor",r.refreshBisphosMonitor,[])}/* P-KREATOR-WSPOLNE: pelne wczytanie, takze sesji, nalezy do wskazanego pacjenta. Starszy rekord bez chartCreator nie dziedziczy adnotacji poprzedniej osoby; sam podglad klirensu nie przejmuje stanu pacjenta. */if(!m)try{r.chartCreatorData=e.chartCreator&&typeof e.chartCreator=="object"?W(e.chartCreator)||e.chartCreator:{}}catch(c){l("vilda_data_import_export:applyLoadedData:chart-creator",c)}const L=(e.name||"").trim();if(!m&&L)["name","advName",...(freeGrowth()?["basicGrowthName"]:[]),"fullName"].forEach(function(v){const w=f(v);if(w){try{w.value=L}catch(T){l("vilda_data_import_export:applyLoadedData:name-value",T,{id:v})}try{w.disabled=!0}catch(T){l("vilda_data_import_export:applyLoadedData:name-disabled",T,{id:v})}(v==="advName"||v==="basicGrowthName")&&y(w,"input")}});if(!m&&a.isSessionRestore===true)restoreExplicitNameParts(e);if(!m&&e.user&&(e.user.sex||hasExplicitUnspecifiedSex(e.user))&&f("sex")){const c=f("sex"),v=hasExplicitUnspecifiedSex(e.user)?"":ie(e.user.sex)||"M";try{c.value=v}catch(w){l("vilda_data_import_export:applyLoadedData:sex-value",w)}try{(a.isSessionRestore!==!0||!!mainSessionPatientId()||!!Gt_tozsamosc(e))&&(c.disabled=!!v)}catch(w){l("vilda_data_import_export:applyLoadedData:sex-disabled",w)}y(c,"change")}if(!m&&e.user&&typeof e.user=="object"&&f("tannerStage")){const c=f("tannerStage"),v=e.user.tannerStage!=null&&e.user.tannerStage!==""?String(e.user.tannerStage):"";try{c.value=v}catch(w){l("vilda_data_import_export:applyLoadedData:tanner-value",w)}y(c,"change")}
+}const growthRestoreOwner=!m?beginGrowthHistoryRestore(e,a.isSessionRestore===true):null;if(!m){try{Array.isArray(e.ghTherapyPoints)?(r.ghTherapyPoints=W(e.ghTherapyPoints),C&&x("write-gh-points",C,[e.ghTherapyPoints])):(r.ghTherapyPoints=[],_&&x("clear-gh-points",_,[]))}catch(c){l("vilda_data_import_export:applyLoadedData:gh-points",c);try{r.ghTherapyPoints=[]}catch(v){l("vilda_data_import_export:applyLoadedData:gh-points-reset",v)}_&&x("clear-gh-points-after-error",_,[])}typeof r.refreshGHTherapyMonitor=="function"&&x("refresh-gh-monitor",r.refreshGHTherapyMonitor,[]),Bf2(e,{sessionRestore:a.isSessionRestore===true}),Bk1(e),Bq0(e)}/* P-POWLOKA-OBCY (2026-10-06): odtworzenie sesji (F5, panel powloki przeladowany po zmianie pacjenta w innej ramce, powrot do panelu) przywraca punkty leczenia otylosci i bisfosfonianow z migawki, gdy ta je niesie. Dotad pomijane, wiec panel odtworzony z migawki mial pusta liste, a "Zapisz" kasowalo punkty pacjenta (kolektor bierze je z pamieci panelu). Migawka nalezy do pacjenta karty: nieaktualny panel nie zapisuje stanu karty (adapter, Gp5). Rejestr: docs/clinical/ALGORITHMS.md, P-POWLOKA-OBCY. */if(!m&&(a.isSessionRestore!==!0||Array.isArray(e.obesityTherapyPoints))){try{const c=Array.isArray(e.obesityTherapyPoints)?W(e.obesityTherapyPoints):[];if(typeof r.obesityTherapyMonitorSetPoints=="function")x("set-obesity-points",r.obesityTherapyMonitorSetPoints,[c]);else{r.obesityTherapyPoints=c;try{const v=I?I():null;v&&typeof v.writeModuleJSON=="function"&&v.writeModuleJSON("OBESITY_THERAPY_POINTS",c,{force:!0})}catch(v){l("vilda_data_import_export:applyLoadedData:obesity-points-persist",v)}}}catch(c){l("vilda_data_import_export:applyLoadedData:obesity-points",c);try{r.obesityTherapyPoints=[]}catch(v){l("vilda_data_import_export:applyLoadedData:obesity-points-reset",v)}}typeof r.refreshObesityMonitor=="function"&&x("refresh-obesity-monitor",r.refreshObesityMonitor,[])}if(!m&&(a.isSessionRestore!==!0||Array.isArray(e.bisphosTherapyPoints))){try{const c=Array.isArray(e.bisphosTherapyPoints)?W(e.bisphosTherapyPoints):[];if(typeof r.bisphosTherapyMonitorSetPoints=="function")x("set-bisphos-points",r.bisphosTherapyMonitorSetPoints,[c]);else{r.bisphosTherapyPoints=c;try{const v=I?I():null;v&&typeof v.writeModuleJSON=="function"&&v.writeModuleJSON("BISPHOS_THERAPY_POINTS",c,{force:!0})}catch(v){l("vilda_data_import_export:applyLoadedData:bisphos-points-persist",v)}}}catch(c){l("vilda_data_import_export:applyLoadedData:bisphos-points",c);try{r.bisphosTherapyPoints=[]}catch(v){l("vilda_data_import_export:applyLoadedData:bisphos-points-reset",v)}}typeof r.refreshBisphosMonitor=="function"&&x("refresh-bisphos-monitor",r.refreshBisphosMonitor,[])}/* P-KREATOR-WSPOLNE: pelne wczytanie, takze sesji, nalezy do wskazanego pacjenta. Starszy rekord bez chartCreator nie dziedziczy adnotacji poprzedniej osoby; sam podglad klirensu nie przejmuje stanu pacjenta. */if(!m)try{r.chartCreatorData=e.chartCreator&&typeof e.chartCreator=="object"?W(e.chartCreator)||e.chartCreator:{}}catch(c){l("vilda_data_import_export:applyLoadedData:chart-creator",c)}const L=(e.name||"").trim();if(!m&&L)["name","advName",...(freeGrowth()?["basicGrowthName"]:[]),"fullName"].forEach(function(v){const w=f(v);if(w){try{w.value=L}catch(T){l("vilda_data_import_export:applyLoadedData:name-value",T,{id:v})}try{w.disabled=!0}catch(T){l("vilda_data_import_export:applyLoadedData:name-disabled",T,{id:v})}(v==="advName"||v==="basicGrowthName")&&y(w,"input")}});if(!m&&a.isSessionRestore===true)restoreExplicitNameParts(e);if(!m&&e.user&&(e.user.sex||hasExplicitUnspecifiedSex(e.user))&&f("sex")){const c=f("sex"),v=hasExplicitUnspecifiedSex(e.user)?"":ie(e.user.sex)||"M";try{c.value=v}catch(w){l("vilda_data_import_export:applyLoadedData:sex-value",w)}try{(a.isSessionRestore!==!0||!!mainSessionPatientId()||!!Gt_tozsamosc(e))&&(c.disabled=!!v)}catch(w){l("vilda_data_import_export:applyLoadedData:sex-disabled",w)}y(c,"change")}if(!m&&e.user&&typeof e.user=="object"&&f("tannerStage")){const c=f("tannerStage"),v=e.user.tannerStage!=null&&e.user.tannerStage!==""?String(e.user.tannerStage):"";try{c.value=v}catch(w){l("vilda_data_import_export:applyLoadedData:tanner-value",w)}y(c,"change")}
 // GROWTH-PUB-UI. Panel „Dojrzewanie plciowe" jest jedynym miejscem wpisu, wiec przy
 // wczytaniu rekordu odtwarzamy tu komplet: etap (wyzej) oraz fakty trwale z sekcji
 // `puberty`. Odslanianie panelu wolamy PO nich, zeby zobaczylo wpisane wartosci.

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
+import { funkcjeFormularza, kopieSejfu } from '../support/para-pomiaru.mjs';
 import { powloka } from '../support/powloka-harness.mjs';
 
 const clone = value => value == null ? value : JSON.parse(JSON.stringify(value));
@@ -1390,6 +1391,608 @@ describe('immediate native Save uses only the exact accepted main-session restor
       });
       return { h, rows, model };
     }
+
+    // P-WIEK-KOSTNY-ZAPIS: sejf zmienil w zapisie tylko wiek kostny wiersza i oddal go w przyjeteZBazy. Reszta to prawdziwy formularz.
+    // Uprzaz przywraca szkic tylko w Free; odbudowa tabeli „advanced” to ten sam kod w PRO.
+    it.each([['Free', 9.5, null], ['Free', null, 9.5], ['Free', 9.5, 9]])(
+      '%s: przyjety sam wiek kostny (%s zamiast %s) trafia do formularza, a drugi zapis go nie cofa', async (tryb, wBazie, wFormularzu) => {
+      const pole = v => ({ value: v == null ? '' : String(v) });
+      const h = restoredStart({ prepare(value, source) {
+        value.win.crypto = { randomUUID: () => otherVisit };
+        loadBrowserScript('vilda_bone_age.js', value.win);
+        loadBrowserScript('vilda_visit_context.js', value.win);
+        value.win.__VILDA_HOME_GABINET_PREVIEW__ = true;
+        source.visit = clone(visit);
+        source.advanced.data.measurements = [{ uid: 'fictional-g19', ageMonths: 144, ageYears: 12, height: 151, weight: 41, dateISO: '2025-06-17', boneAgeYears: wFormularzu }];
+      } });
+      await vi.advanceTimersByTimeAsync(5);
+      h.win.lastLoadedData = clone(h.source);
+      h.fields.get('weight').value = '48';
+      const wiersz = () => { const pola = {}; return { pola, dataset: {}, setAttribute() {}, querySelector: s => /^\.adv-(bone-age|height|weight|age-years|age-months)$/.test(s) ? pola[s] = pola[s] || pole('') : null }; };
+      const rows = [wiersz()]; rows[0].querySelector('.adv-bone-age').value = wFormularzu == null ? '' : String(wFormularzu);
+      const table = { querySelectorAll: s => s.startsWith('.measure-row[') ? [] : s.startsWith('.measure-row') ? rows : rows.flatMap(r => Object.values(r.pola)) };
+      h.fields.set('advMeasurements', table);
+      h.win.vildaAppClearHtml = node => { if (node === table) rows.length = 0; };
+      h.win.addAdvMeasurementRow = () => rows.push(wiersz());
+      const save = h.vault.savePatient.getMockImplementation();
+      h.vault.savePatient.mockImplementationOnce(async (payload, options) => {
+        payload.advanced.data.measurements[0].boneAgeYears = wBazie; // tak zmienia ladunek brama po „Przyjmij dane z bazy”
+        const result = await save(payload, options);
+        return Object.assign(result, { przyjeteZBazy: [{ gdzie: 'advanced', pomiar: clone(payload.advanced.data.measurements[0]) }] });
+      });
+      const pierwszy = await h.api.saveUserDataWithReceipt({ ...h.options });
+      expect(pierwszy).toMatchObject({ saved: true, referenceVerified: true, acceptedHistory: true });
+      expect(rows).toHaveLength(1);
+      expect(String(rows[0].pola['.adv-bone-age'].value)).toBe(wBazie == null ? '' : String(wBazie)); // pole, ktore widzi lekarz
+      for (const copy of [h.win.advancedGrowthData, h.win.lastLoadedData.advanced.data, h.main().advanced.data])
+        expect(copy.measurements.map(r => [r.uid, r.height, r.boneAgeYears ?? null])).toEqual([['fictional-g19', 151, wBazie]]);
+      h.fields.get('weight').value = '49';
+      expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
+      const [ladunek, opcje] = h.vault.savePatient.mock.calls[1];
+      expect(ladunek.advanced.data.measurements.map(r => r.boneAgeYears ?? null)).toEqual([wBazie]);
+      expect(opcje.baselinePayload.advanced.data.measurements.map(r => r.boneAgeYears ?? null)).toEqual([wBazie]);
+      expect(h.snapshots()[1].advanced.data.measurements[0].boneAgeYears ?? null).toBe(wBazie);
+    });
+
+    // P-PARA-POMIARU (K13): sejf zapisał przyjęty wiersz razem z kopią w „Spożyciu”. Formularz ma pokazać i zapisać tę samą parę.
+    // O kopii decyduje prawdziwa funkcja sejfu, formularz tylko powtarza jej zmianę.
+    describe('PRO: kopia przyjętego pomiaru w „Szacowanym spożyciu energii”', () => {
+      const uid = 'fictional-pair', day = '2025-06-17';
+      const measurement = { uid, ageMonths: 144, ageYears: 12, height: 151, weight: 41, dateISO: day };
+      const other = { ageMonths: 120, ageYears: 10, months: 120, height: 141, weight: 33 };
+      const facts = rows => rows.filter(row => row.uid === uid).map(row => [row.ageMonths, row.height, row.weight, row.dateISO ?? null]);
+      const bare = ({ uid: _uid, dateISO: _day, ...row }) => row; // tak formularz zapisuje pomiar wizyty: bez identyfikatora i dnia
+      const vaultCopies = kopieSejfu();
+      const tableRow = (selectors, item, list) => {
+        const values = item ? [Math.floor(item.ageMonths / 12), item.ageMonths % 12, item.height, item.weight] : ['', '', '', ''];
+        const fields = Object.fromEntries(selectors.map((selector, i) => [selector, { value: String(values[i] ?? '') }]));
+        const dataset = { ...item?.uid && { measurementUid: item.uid }, ...item?.dateISO && { measurementDate: item.dateISO }, ...item?.ghId && { ghId: item.ghId } };
+        return { fields, dataset, querySelector: selector => fields[selector] || null, setAttribute(name, value) {
+          dataset[name.slice(5).replace(/-(.)/g, (_, letter) => letter.toUpperCase())] = value;
+        }, remove() { list.splice(list.indexOf(this), 1); } };
+      };
+      const growthFields = ['.adv-age-years', '.adv-age-months', '.adv-height', '.adv-weight'];
+      const intakeFields = ['.intake-ageY', '.intake-ageM', '.intake-ht', '.intake-wt'];
+      // Jak readIntakeRows z app.js: tylko pełne wiersze, od najmłodszego wieku.
+      const calculatorRows = rows => rows.filter(({ fields }) => fields['.intake-ht'].value && fields['.intake-wt'].value).map(({ fields, dataset }) => {
+        const [years, months, height, weight] = intakeFields.map(selector => Number(fields[selector].value));
+        return { ageMonths: 12 * years + months, ageYears: years + months / 12, months: 12 * years + months, weight, height,
+          ...(dataset.measurementUid ? { uid: dataset.measurementUid } : {}), ...(dataset.ghId ? { ghId: dataset.ghId } : {}),
+          ...(dataset.measurementDate ? { dateISO: dataset.measurementDate } : {}) };
+      }).sort((a, b) => a.months - b.months);
+
+      async function pairedStart({ mounted = true, accepted = { weight: 41.6 }, copy = row => row, copies, growthRows = [measurement],
+        foreign = [{ ...measurement, ...accepted }], edit, failed = false, start = restoredStart, size = {} } = {}) {
+        const intakes = copies || [other, copy({ months: 144, ...measurement })];
+        const h = start({ prepare(value, source) {
+          Object.assign(source.user, size);
+          value.win.VildaGrowthMode = { free: () => false, pro: () => true, pending: () => false };
+          value.win.VildaGrowthHistory = loadBrowserScript('vilda_vault.js', {}).VildaGrowthHistory;
+          value.win.crypto = { randomUUID: () => otherVisit };
+          loadBrowserScript('vilda_visit_context.js', value.win);
+          value.win.__VILDA_HOME_GABINET_PREVIEW__ = true;
+          source.visit = clone(visit);
+          delete source.growthBasic;
+          source.advanced.data.measurements = growthRows;
+          source.intake.history = intakes;
+        } });
+        await vi.advanceTimersByTimeAsync(5);
+        h.win.lastLoadedData = clone(h.source);
+        h.win.intakeHistory = clone(intakes);
+        h.win.advancedGrowthData = { measurements: clone(growthRows) };
+        h.fields.get('weight').value = '48';
+        const growth = [], intakeRows = [];
+        for (const item of growthRows) growth.push(tableRow(growthFields, item, growth));
+        for (const item of intakes) intakeRows.push(tableRow(intakeFields, item, intakeRows));
+        const growthTable = { querySelectorAll: selector => selector.startsWith('.measure-row[') ? []
+          : selector.startsWith('.measure-row') ? growth : growth.flatMap(row => Object.values(row.fields)) };
+        h.fields.set('advMeasurements', growthTable);
+        h.win.vildaAppClearHtml = node => { if (node === growthTable) growth.length = 0; };
+        h.win.addAdvMeasurementRow = () => growth.push(tableRow(growthFields, null, growth));
+        if (mounted) h.fields.set('intakeMeasurements', h.field('intakeMeasurements'));
+        const query = h.win.document.querySelectorAll;
+        h.win.document.querySelectorAll = selector => selector === '#advMeasurements .measure-row' ? growth
+          : selector === '#intakeMeasurements .measure-row-intake' ? mounted ? intakeRows : [] : query(selector);
+        // The native calculator reads its own rows.
+        h.win.debouncedIntakeCalc = vi.fn();
+        h.win.vildaFlushPendingIntakeForVisit = vi.fn(() => {
+          if (!h.win.debouncedIntakeCalc.mock.calls.length) return true;
+          h.win.intakeHistory = calculatorRows(intakeRows);
+          h.win.intakeEstimatedKcalPerDay = 2222;
+          return true;
+        });
+        const save = h.vault.savePatient.getMockImplementation();
+        // Lekarz wybiera „Przyjmij dane z bazy” dla tych pomiarów.
+        const accept = measurements => h.vault.savePatient.mockImplementationOnce(async (payload, options) => {
+          const items = clone(measurements).map(pomiar => ({ gdzie: 'advanced', rodzaj: 'zmieniony', pomiar }));
+          vaultCopies(payload, items);
+          const rows = payload.advanced.data.measurements;
+          for (const { pomiar } of items) rows[rows.findIndex(row => row.uid === pomiar.uid)] = clone(pomiar);
+          rows.sort((a, b) => a.ageMonths - b.ageMonths);
+          if (failed) throw new Error('Fikcyjny błąd zapisu');
+          // Prawdziwy sejf pyta o to tuż przed zapisem: wizyta ta sama, para zgodna (guardFirstVisitGrowth).
+          if (options.firstVisit?.isCurrent() === false) throw new Error('Fikcyjna zmiana wizyty');
+          const result = await save(payload, options);
+          edit?.(h, intakeRows);
+          return Object.assign(result, { przyjeteZBazy: items.map(({ gdzie, pomiar, kopia }) => ({ gdzie, pomiar: clone(pomiar), ...kopia && { kopia } })) });
+        });
+        accept(foreign);
+        return { h, growth, intakeRows, accept };
+      }
+
+      it.each([
+        ['masa', { weight: 41.6 }, [144, 151, 41.6, day]],
+        ['wzrost, wiek i dzień', { height: 150.2, ageMonths: 143, ageYears: 143 / 12, months: 143, dateISO: '2025-05-17' }, [143, 150.2, 41, '2025-05-17']],
+        ['masa bez dnia', { weight: 41.6, dateISO: undefined }, [144, 151, 41.6, null]],
+        ['wiek ze zmianą kolejności', { ageMonths: 110, ageYears: 110 / 12, height: 136, weight: 30, dateISO: '2022-08-17' }, [110, 136, 30, '2022-08-17']],
+      ])('%s: obie tabele, kalkulator, szkic i następny zapis mają przyjęte wartości', async (_name, accepted, expected) => {
+        const { h, growth, intakeRows } = await pairedStart({ accepted });
+        expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true, acceptedHistory: true });
+        const shown = [String(Math.floor(expected[0] / 12)), String(expected[0] % 12), String(expected[1]), String(expected[2])];
+        for (const row of [growth[0], intakeRows.find(item => item.dataset.measurementUid === uid)]) {
+          expect(Object.values(row.fields).map(field => String(field.value))).toEqual(shown);
+          expect(row.dataset.measurementDate ?? null).toBe(expected[3]);
+        }
+        expect(facts(h.win.intakeHistory)).toEqual([expected]);
+        expect(h.main().intake.history.map(row => row.ageMonths)).toEqual([120, expected[0]].sort((a, b) => a - b));
+        for (const copy of [h.main(), h.win.lastLoadedData]) {
+          expect(facts(copy.intake.history)).toEqual([expected]);
+          expect(facts(copy.advanced.data.measurements)).toEqual([expected]);
+        }
+        expect(h.main().intake.estKcalPerDay).toBe(2222); // przeliczone z przyjętych wartości
+        expect(h.main().intake.history.find(row => !row.uid)).toMatchObject(other);
+        h.fields.get('weight').value = '49';
+        expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
+        const [second, options] = h.vault.savePatient.mock.calls[1];
+        for (const copy of [second, options.baselinePayload]) {
+          expect(facts(copy.intake.history)).toEqual([expected]);
+          expect(facts(copy.advanced.data.measurements)).toEqual([expected]);
+        }
+      });
+
+      // K13: Karta na drugim urządzeniu zmieniła pomiar i jego kopię bez identyfikatora.
+      it('kopia bez identyfikatora: tabela, kalkulator, szkic i następny zapis mają nową masę, a wiersz nie dostaje identyfikatora ani dnia', async () => {
+        const { h, growth, intakeRows } = await pairedStart({ copy: bare }), expected = { months: 144, ...bare(measurement), weight: 41.6 };
+        expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true, acceptedHistory: true });
+        expect(growth[0].fields['.adv-weight'].value).toBe('41.6');
+        expect(Object.values(intakeRows[1].fields).map(field => String(field.value))).toEqual(['12', '0', '151', '41.6']);
+        expect(intakeRows[1].dataset).toEqual({});
+        for (const list of [h.win.intakeHistory, h.main().intake.history, h.win.lastLoadedData.intake.history])
+          expect(list).toEqual([other, expected]);
+        h.fields.get('weight').value = '49';
+        expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
+        const [second, options] = h.vault.savePatient.mock.calls[1];
+        for (const copy of [second, options.baselinePayload]) {
+          expect(copy.intake.history).toEqual([other, expected]);
+          expect(facts(copy.advanced.data.measurements)).toEqual([[144, 151, 41.6, day]]);
+        }
+      });
+
+      it.each([
+        ['kopia z identyfikatorem, obok wiersz bez identyfikatora i dnia', row => row, bare],
+        ['kopia z identyfikatorem, obok wiersz z tym samym dniem', row => row, ({ uid: _uid, ...row }) => row],
+      ])('dwa równe wiersze w „Spożyciu” (%s): zmienia się tylko kopia, a następny zapis przechodzi', async (_name, copy, next) => {
+        const four = { months: 144, ...measurement }, key = row => [row.uid ?? null, row.dateISO ?? null, Number(row.weight)];
+        const { h, intakeRows } = await pairedStart({ copies: [other, copy(four), next(four)] });
+        const expected = [key(other), key({ ...copy(four), weight: 41.6 }), key(next(four))];
+        expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true, acceptedHistory: true });
+        expect(intakeRows.map(row => String(row.fields['.intake-wt'].value))).toEqual(['33', '41.6', '41']);
+        for (const list of [h.win.intakeHistory, h.main().intake.history]) expect(list.map(key)).toEqual(expected);
+        h.fields.get('weight').value = '49';
+        expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
+        expect(h.vault.savePatient.mock.calls[1][0].intake.history.map(key)).toEqual(expected);
+      });
+
+      it.each([['bez identyfikatora', bare], ['z tym samym identyfikatorem', row => row]])('zablokowany wiersz dzisiejszego pomiaru o tych samych liczbach zostaje (%s)', async (_name, copy) => {
+        const { h, intakeRows } = await pairedStart({ copy, edit: (_h, rows) => rows.push({ ...rows[1], dataset: { ...rows[1].dataset, locked: 'true' },
+          fields: Object.fromEntries(Object.entries(rows[1].fields).map(([key, field]) => [key, { ...field }])) }) });
+        expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
+        expect(intakeRows.map(row => String(row.fields['.intake-wt'].value))).toEqual(['33', '41.6', '41']);
+      });
+
+      // Dzisiejszy pomiar wizyty też stoi w „Spożyciu” (zablokowany wiersz) i może mieć dawne wartości poprawionego.
+      it('dzisiejszy pomiar równy dawnemu: zmienia się tylko kopia przyjętego, a następny zapis jej nie cofa', async () => {
+        const four = { months: 144, ...bare(measurement) }, weights = list => list.map(row => Number(row.weight));
+        const { h, intakeRows } = await pairedStart({ copies: [four, four] });
+        intakeRows[1].dataset.locked = 'true';
+        Object.entries({ age: '12', ageMonths: '0', height: '151', weight: '41' }).forEach(([id, value]) => { h.fields.get(id).value = value; });
+        expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
+        expect(weights(h.snapshots()[0].intake.history).sort()).toEqual([41, 41.6]);
+        expect(intakeRows.map(row => String(row.fields['.intake-wt'].value))).toEqual(['41.6', '41']);
+        for (const list of [h.win.intakeHistory, h.main().intake.history]) expect(weights(list).sort()).toEqual([41, 41.6]);
+        expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
+        expect(weights(h.snapshots()[1].intake.history).sort()).toEqual([41, 41.6]);
+      });
+
+      // DocPro porównuje kalkulator z historią, którą odtworzył. Ta kopia nie ma tabeli i może mieć dwa równe wiersze.
+      it('odtworzona historia DocPro z dwoma równymi wierszami: jeden dostaje przyjętą masę, drugi zostaje', () => {
+        const { restoreAcceptedIntakeCopies } = funkcjeFormularza(['restoreAcceptedIntakeCopies']);
+        const four = { months: 144, ...bare(measurement) }, view = { intakeHistory: [other, clone(four), clone(four)] };
+        const item = { gdzie: 'advanced', pomiar: { ...measurement, weight: 41.6 }, kopia: { wiersz: measurement, przed: four, po: { ...four, weight: 41.6 } } };
+        restoreAcceptedIntakeCopies(view, [item]);
+        expect(view.intakeHistory.map(row => row.weight).sort()).toEqual([33, 41, 41.6]);
+        restoreAcceptedIntakeCopies(view, [{ ...item, kopia: { ...item.kopia, przed: { ...four, weight: 40 } } }]);
+        expect(view.intakeHistory.map(row => row.weight).sort()).toEqual([33, 41, 41.6]);
+      });
+
+      // Wpisana masa czyści ostatni wynik kalkulatora do czasu przeliczenia. O kopii decyduje wtedy tabela.
+      it.each([['z identyfikatorem', row => row], ['bez identyfikatora', bare]])('masa bieżąca wpisana w trakcie zapisu, kopia %s: formularz i następny zapis mają przyjętą wartość', async (_name, copy) => {
+        const { h, intakeRows } = await pairedStart({ copy, edit(form) {
+          form.win.intakeHistory = null; form.fields.get('weight').value = '48.5'; form.win.debouncedIntakeCalc();
+        } });
+        const weights = list => list.map(row => Number(row.weight));
+        expect(await h.save()).toMatchObject({ saved: true });
+        expect(intakeRows.map(row => String(row.fields['.intake-wt'].value))).toEqual(['33', '41.6']);
+        expect(weights(h.win.intakeHistory)).toEqual([33, 41.6]);
+        expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
+        expect(h.snapshots()[1].user.weight).toBe(48.5);
+        expect(weights(h.snapshots()[1].intake.history)).toEqual([33, 41.6]);
+        expect(facts(h.snapshots()[1].advanced.data.measurements)).toEqual([[144, 151, 41.6, day]]);
+      });
+
+      it('dwa przyjęte pomiary, z których jeden dostaje dawne wartości drugiego: każda kopia idzie za swoim', async () => {
+        const earlier = { uid: 'fictional-earlier', ageMonths: 138, ageYears: 11.5, height: 148, weight: 38, dateISO: '2024-12-17' };
+        const rows = [earlier, measurement].map(row => ({ months: row.ageMonths, ...bare(row) }));
+        const { h, intakeRows } = await pairedStart({ copies: rows, growthRows: [earlier, measurement], foreign: [
+          { ...earlier, ageMonths: 144, ageYears: 12, height: 151, weight: 41 }, { ...measurement, ageMonths: 150, ageYears: 12.5, height: 154, weight: 44 }] });
+        expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
+        const numbers = list => list.map(row => [row.ageMonths, row.height, row.weight]), expected = [[144, 151, 41], [150, 154, 44]];
+        expect(numbers(h.snapshots()[0].intake.history)).toEqual(expected);
+        expect(numbers(h.win.intakeHistory)).toEqual(expected);
+        expect(intakeRows.map(row => Object.values(row.fields).map(field => String(field.value)))).toEqual([['12', '0', '151', '41'], ['12', '6', '154', '44']]);
+      });
+
+      it.each([['masę', 'weight'], ['wzrost', 'height']])('pomiar, który stracił %s, znika z tabeli „Spożycia”, a zostaje we „Wzrastaniu”', async (_name, field) => {
+        const { h, growth, intakeRows } = await pairedStart({ accepted: { [field]: null } });
+        expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
+        expect(growth[0].fields['.adv-' + field].value).toBe('');
+        expect(intakeRows.map(row => row.dataset.measurementUid)).toEqual([undefined]);
+        expect(facts(h.main().intake.history)).toEqual([]);
+        expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
+        expect(h.snapshots()[1].advanced.data.measurements).toMatchObject([{ uid, [field]: null }]);
+        expect(facts(h.snapshots()[1].intake.history)).toEqual([]);
+      });
+
+      it.each([
+        ['wiek ze zmianą kolejności', { ageMonths: 110, ageYears: 110 / 12, height: 136, weight: 30, dateISO: '2022-08-17' }], ['brak masy', { weight: null }],
+      ])('%s: po przyjęciu wizyta jest „zapisana”, a zmiana masy ją odróżnia', async (_name, accepted) => {
+        const { h } = await pairedStart({ accepted });
+        Object.assign(h.win, { setTimeout, clearTimeout });
+        h.win.document.readyState = 'complete';
+        loadBrowserScript('vilda_save_status_indicator.js', h.win);
+        const status = () => h.win.VildaSaveStatusIndicator.getCurrentDecision();
+        expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true, acceptedHistory: true });
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(status()).toMatchObject({ ready: true, state: 'saved' });
+        h.fields.get('weight').value = '49';
+        expect(status()).toMatchObject({ ready: true, state: 'dirty' });
+      });
+
+      // Drugie okno poprawia pomiar jeszcze raz albo przywraca pierwszą wartość.
+      it.each([41.8, 41])('kolejne przyjęcie tego samego pomiaru (%s kg): tabela i zapis mają ostatnią wartość', async weight => {
+        const { h, intakeRows, accept } = await pairedStart(), expected = [[144, 151, weight, day]];
+        expect(await h.save()).toMatchObject({ saved: true, acceptedHistory: true });
+        accept([{ ...measurement, weight }]);
+        expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true, acceptedHistory: true });
+        expect(String(intakeRows[1].fields['.intake-wt'].value)).toBe(String(weight));
+        expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
+        for (const payload of [h.main(), h.snapshots()[2]])
+          expect([payload.advanced.data.measurements, payload.intake.history].map(facts)).toEqual([expected, expected]);
+      });
+
+      // Nic nie jest wybierane po cichu: różne wartości zatrzymują następny zapis.
+      it.each([
+        ['wiersz poprawiony w trakcie zapisu', { edit(form, rows) { rows[1].fields['.intake-wt'].value = '42'; form.win.intakeHistory[1].weight = 42; } }, 42],
+        ['przyjęty pomiar nie ma wieku, więc sejf nie wskazał kopii', { accepted: { weight: 41.6, ageMonths: undefined, ageYears: undefined } }, 41],
+      ])('%s: „Spożycie” zostaje, a następny zapis odmawia', async (_name, options, weight) => {
+        const { h, intakeRows } = await pairedStart(options);
+        expect(await h.save()).toMatchObject({ saved: true });
+        expect(intakeRows[1].fields['.intake-wt'].value).toBe(String(weight));
+        expect(facts(h.win.intakeHistory)).toEqual([[144, 151, weight, day]]);
+        expect((await h.save())?.saved).not.toBe(true);
+        expect(h.snapshots()).toHaveLength(1);
+      });
+
+      it('strona bez tabeli „Spożycia” przenosi zapisaną historię do szkicu wizyty', async () => {
+        const { h } = await pairedStart({ mounted: false });
+        expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
+        expect(h.win.debouncedIntakeCalc).not.toHaveBeenCalled();
+        expect(facts(h.main().intake.history)).toEqual([[144, 151, 41.6, day]]);
+        expect(h.main().intake.estKcalPerDay).toBeNull(); // bez dawnego wyniku, tak jak w zapisie
+        h.fields.get('weight').value = '49';
+        expect(h.write()).toBe(true);
+        expect(facts(h.main().intake.history)).toEqual([[144, 151, 41.6, day]]);
+        expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
+        expect(facts(h.snapshots()[1].intake.history)).toEqual([[144, 151, 41.6, day]]);
+      });
+
+      it.each([
+        ['sejf zostawił kopię bez zmian, bo ma inny dzień', { copy: row => ({ ...bare(row), dateISO: '2025-06-18' }) }, '41'],
+        ['sejf zostawił kopię bez zmian, bo ma inną masę', { copy: row => ({ ...bare(row), weight: 40.5 }) }, '40.5'],
+        ['lekarz zmienił kopię bez identyfikatora w trakcie zapisu', { copy: bare, edit: (_h, rows) => { rows[1].fields['.intake-wt'].value = '42'; } }, '42'],
+        ['lekarz zmienił ją w trakcie zapisu', { edit: (_h, rows) => { rows[1].fields['.intake-wt'].value = '42'; } }, '42'],
+        ['sejf nie wie, który z dwóch wierszy jest kopią: drugi ma inny dzień', { copies: [other, { months: 144, ...bare(measurement) },
+          { months: 144, ...bare(measurement), dateISO: '2025-06-20' }] }, '41'],
+        ['lekarz usunął jej dzień w trakcie zapisu', { edit: (_h, rows) => { delete rows[1].dataset.measurementDate; } }, '41'],
+        ['wiersz stał się lustrem punktu GH', { edit: (_h, rows) => { rows[1].dataset.ghId = 'fictional-gh'; } }, '41'],
+        ['lekarz wpisał w trakcie zapisu drugi taki sam pomiar', { copy: bare, edit: (_h, rows) => {
+          for (const [key, field] of Object.entries(rows[1].fields)) rows[0].fields[key].value = field.value; } }, '41'],
+      ])('nie rusza wiersza „Spożycia”: %s', async (_name, options, weight) => {
+        const { h, intakeRows } = await pairedStart(options);
+        expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
+        expect(intakeRows[1].fields['.intake-wt'].value).toBe(weight);
+        expect(h.win.debouncedIntakeCalc).not.toHaveBeenCalled();
+      });
+
+      // DocPro nie ma tabeli „Spożycia”. Bierze je z kalkulatora ukrytego Startu, który po przyjęciu też ma nową wartość.
+      // Udawane są okno Startu i kontekst wizyty. Lista kalkulatora, decyzja sejfu i zapis DocPro są prawdziwe.
+      describe('DocPro przy ukrytym Starcie', () => {
+        const sources = ['odtworzona sesja', 'wczytana karta'], foreignVisit = '00000000-0000-4000-8000-000000000003', foreignPatient = 'fikcyjny-inny-pacjent';
+        const pair = payload => [facts(payload.advanced.data.measurements), facts(payload.intake?.history || [])];
+        const ready = (h, visitId = visit.visitId) => h.api.prepareWorkingVisitIntake(PID, visitId);
+
+        async function pairedDocPro({ source = 'odtworzona sesja', during, ...options } = {}) {
+          const { h, accept, growth: ownGrowth } = await pairedStart({ mounted: false, start: restored, growthRows: [other, measurement], edit: () => during && during(docpro), ...options });
+          if (source === 'wczytana karta') { h.api.applyLoadedData(clone(h.source), h.options); h.setFields(); h.win.lastLoadedData = clone(h.source); }
+          const state = { mode: 'new', visitId: visit.visitId, date: visit.clinicalDateISO, snapshotId: null, revision: null };
+          const growth = [], intakeRows = [], field = id => h.fields.get(id), docpro = { h, accept, state, growth, intakeRows, opened: clone(visit), current: true };
+          for (const item of h.source.advanced.data.measurements) growth.push(tableRow(growthFields, item, growth));
+          for (const item of h.source.intake.history) intakeRows.push(tableRow(intakeFields, item, intakeRows));
+          let archive = null, pending = false;
+          // Powłoka przepisuje pola DocPro do Startu, a kalkulator dopisuje z nich dzisiejszy pomiar.
+          const today = () => {
+            const [age, months, height, weight] = ['age', 'ageMonths', 'height', 'weight'].map(id => Number(field(id).value));
+            return height && weight ? [{ ageMonths: 12 * age + months, ageYears: age + months / 12, months: 12 * age + months, height, weight }] : [];
+          };
+          const home = docpro.home = { VildaGrowthMode: h.win.VildaGrowthMode, VildaVisitContext: { capture: () => docpro.opened },
+            VildaDataImportExport: { isMainSessionRestorePending: () => false }, VildaDobAge: { restorePending: () => false },
+            document: {
+              getElementById: id => ['sex', 'age', 'ageMonths', 'height', 'weight'].includes(id) ? field(id)
+                : ({ intakePal: { value: '1.8' }, intakeMeasurements: {}, intakeResults: {} })[id] || null,
+              querySelectorAll: selector => ({ '#advMeasurements .measure-row': growth, '#intakeMeasurements .measure-row-intake': intakeRows })[selector] || [],
+            },
+            ghTherapyPoints: [], readIntakeRows: () => [...calculatorRows(intakeRows), ...today()],
+            vildaReleaseGrowthHistoryCopy: vi.fn(), debouncedIntakeCalc: vi.fn(() => { pending = true; }),
+            vildaFlushPendingIntakeForVisit() { if (pending) calculate(); return true; } };
+          loadBrowserScript('vilda_estimated_intake_runtime.js', home);
+          function calculate() {
+            home.intakeHistory = home.VildaEstimatedIntakeRuntime.buildEstimatedIntakeWindowHistory(home.readIntakeRows());
+            home.intakeEstimatedKcalPerDay = home.debouncedIntakeCalc.mock.calls.length ? 2222 : 2160;
+            pending = false;
+          }
+          calculate();
+          const encounter = { canSave: () => true, state: () => state, manualSaveReason: () => null, optionalField: () => true,
+            sourceVersion: () => ({ patientId: PID }), revisionTarget: () => null, captureReceipt: () => () => true, archivedIntakeForVisit: () => clone(archive),
+            saved(_patientId, snapshotId, _visitId, _revision, payload) { Object.assign(state, { snapshotId, revision: 0 }); archive = clone(payload.intake.history); } };
+          Object.assign(h.win, { VildaDocproStatePersistence: {},
+            frameElement: { title: 'DocPro', classList: { contains: name => name === 'app-pane' }, matches: () => false },
+            parent: { document: h.win.document, VildaShell: { captureHomeVisitWriter: () => ({ home, encounter, isCurrent: () => docpro.current, receiptCurrent: () => true }) } } });
+          h.win.location.pathname = '/docpro.html';
+          h.vault.visitContentDigest = async () => 'fikcyjny-skrot';
+          return Object.assign(docpro, {
+            measure(height, weight) { field('height').value = String(height ?? ''); field('weight').value = String(weight ?? ''); calculate(); },
+            // Te same pomiary w obu tabelach Startu, po poprawce lekarza albo wczytaniu.
+            start(measurements) {
+              for (const [rows, fields] of [[growth, growthFields], [intakeRows, intakeFields]]) rows.splice(0, rows.length, ...measurements.map(item => tableRow(fields, item, rows)));
+              calculate();
+            },
+            // Lekarz zmienia pomiar w tabeli „Wzrastania” DocPro.
+            correct(measurements) {
+              h.win.advancedGrowthData = { ...h.win.advancedGrowthData, measurements: clone(measurements) };
+              ownGrowth.splice(0, ownGrowth.length, ...measurements.map(item => tableRow(growthFields, item, ownGrowth)));
+            },
+            shown: () => [growth, intakeRows].map(rows => rows.filter(row => row.dataset.measurementUid === uid)
+              .map(row => [...Object.values(row.fields).map(item => String(item.value)), row.dataset.measurementDate ?? null])),
+            async back(change) {
+              if (change) h.replaceMain(change(h.main()));
+              h.api.initMainSessionPersistence({ ...h.options, applyLoadedData: (value, more) => h.api.applyLoadedData(value, { ...h.options, ...more }) });
+              expect(h.win.vildaSession.restore()).toBe(true);
+              await vi.advanceTimersByTimeAsync(5);
+            },
+          });
+        }
+        const accepted = async h => expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true, acceptedHistory: true });
+        const saved = async h => expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
+        const cells = ([age, height, weight, date]) => [String(Math.floor(age / 12)), String(age % 12), String(height ?? ''), String(weight ?? ''), date];
+
+        it.each(sources.flatMap(source => [
+          ['masa', { weight: 41.6 }, [144, 151, 41.6, day]],
+          ['wzrost i dzień', { height: 152, dateISO: '2025-06-19' }, [144, 152, 41, '2025-06-19']],
+          ['wiek ze zmianą kolejności', { ageMonths: 110, ageYears: 110 / 12, height: 136, weight: 30, dateISO: '2022-08-17' }, [110, 136, 30, '2022-08-17']],
+          ['brak masy', { weight: null }, [144, 151, null, day]],
+          ['brak wzrostu', { height: null }, [144, null, 41, day]],
+        ].map(item => [source, ...item])))('%s, %s: ukryty Start, autozapis i następny zapis mają przyjęty pomiar', async (source, _name, change, expected) => {
+          const docpro = await pairedDocPro({ source, accepted: change }), { h, home } = docpro;
+          const copy = expected[1] && expected[2] ? [expected] : [];
+          await accepted(h);
+          expect(docpro.shown()).toEqual([[cells(expected)], copy.map(cells)]);
+          expect(facts(home.intakeHistory)).toEqual(copy);
+          expect(home.vildaReleaseGrowthHistoryCopy.mock.calls).toEqual(copy.length ? [] : [[docpro.growth[1]]]); // usunięta kopia nie zostaje w parze
+          expect(pair(h.main())).toEqual([[expected], copy]);
+          docpro.measure(158, 49);
+          expect(ready(h)).toBe(true);
+          expect(h.write()).toBe(true);
+          await saved(h);
+          for (const payload of [h.main(), h.snapshots()[1]]) {
+            expect(pair(payload)).toEqual([[expected], copy]);
+            expect(payload.user.weight).toBe(49);
+            for (const rows of [payload.advanced.data.measurements, payload.intake.history]) {
+              const ages = rows.map(row => row.ageMonths);
+              expect(ages).toEqual([...ages].sort((a, b) => a - b));
+            }
+          }
+          expect(h.snapshots()[1].intake.estKcalPerDay).toBe(2222);
+        });
+
+        // Drugie okno poprawia pomiar jeszcze raz albo przywraca pierwszą wartość.
+        it.each(sources.flatMap(source => [[source, 41.8], [source, 41]]))('%s: kolejne przyjęcie tego samego pomiaru (%s kg) idzie od poprzednio przyjętej wartości', async (source, weight) => {
+          const docpro = await pairedDocPro({ source }), { h } = docpro, expected = [144, 151, weight, day];
+          await accepted(h);
+          docpro.accept([{ ...measurement, weight }]);
+          await accepted(h);
+          expect(docpro.shown()).toEqual([[cells(expected)], [cells(expected)]]);
+          expect(h.write()).toBe(true);
+          await saved(h);
+          for (const payload of [h.main(), h.snapshots()[2]]) expect(pair(payload)).toEqual([[expected], [expected]]);
+        });
+
+        // „Spożycie” poprawia się tylko w Gabinecie, więc zapis odsyła tam każdą poprawkę tego pomiaru z DocPro, także bez przyjęcia.
+        it.each(sources)('%s: świadomy powrót do dawnej wartości w DocPro nie jest cofany, a po tej samej zmianie w Gabinecie zapis ją ma', async source => {
+          const docpro = await pairedDocPro({ source }), { h } = docpro, former = facts([measurement]);
+          await accepted(h);
+          docpro.correct([other, measurement]);
+          expect(h.write()).toBe(true);
+          expect(facts(h.main().advanced.data.measurements)).toEqual(former);
+          expect((await h.save())?.saved).not.toBe(true);
+          expect(h.snapshots()).toHaveLength(1);
+          docpro.start([other, measurement]);
+          await docpro.back(main => { Object.assign(main.intake.history.find(row => row.uid === uid), measurement); return main; });
+          docpro.measure(158, 48);
+          await saved(h);
+          expect(pair(h.snapshots()[1])).toEqual([former, former]);
+        });
+
+        it.each(sources)('%s: pomiar usunięty w DocPro po przyjęciu nie wraca do „Wzrastania”, a do „Spożycia” nie wraca dawna wartość', async source => {
+          const docpro = await pairedDocPro({ source }), { h } = docpro;
+          await accepted(h);
+          docpro.correct([other]);
+          expect(h.write()).toBe(true);
+          await saved(h);
+          for (const payload of [h.main(), h.snapshots()[1]]) expect(pair(payload)).toEqual([[], [[144, 151, 41.6, day]]]);
+        });
+
+        it('wizyta bez wpisanych wymiarów: przyjęta kopia zachowuje swoje pochodzenie', async () => {
+          const origin = { visitId: 'fikc-wizyta-dawna', snapshotId: 'fikc-zapis-dawny' };
+          const docpro = await pairedDocPro({ size: { height: null, weight: null }, copy: row => ({ ...row, ...origin }) }), { h } = docpro;
+          docpro.measure(null, null);
+          await accepted(h);
+          expect(h.write()).toBe(true);
+          await saved(h);
+          for (const payload of [h.main(), ...h.snapshots()])
+            expect(payload.intake.history).toEqual([other, { months: 144, ...measurement, weight: 41.6, ...origin }]);
+        });
+
+        // Powrót z innego narzędzia odtwarza sesję wizyty w DocPro, a ukryty Start zostaje, jaki był.
+        it.each([['masa', { weight: 41.6 }], ['brak masy', { weight: null }]])('%s: powrót do DocPro z innego narzędzia zachowuje przyjęty pomiar', async (_name, change) => {
+          const docpro = await pairedDocPro({ accepted: change }), { h } = docpro;
+          const row = [144, 151, change.weight, day], expected = [[row], change.weight ? [row] : []];
+          await accepted(h);
+          for (const weight of [49, 50]) {
+            expect(h.write()).toBe(true);
+            await docpro.back();
+            docpro.measure(158, weight);
+            expect(ready(h)).toBe(true);
+            await saved(h);
+            expect(h.snapshots().at(-1).user.weight).toBe(weight);
+            for (const payload of [h.main(), h.snapshots().at(-1)]) expect(pair(payload)).toEqual(expected);
+          }
+        });
+
+        // Przyjęcie zmienia tylko ten Start, który pokazuje tę samą wizytę tej samej osoby.
+        const free = { free: () => true, pro: () => false, pending: () => false };
+        it.each([
+          ['Start pokazuje inną wizytę', docpro => { docpro.opened.visitId = foreignVisit; }, true],
+          ['Start pokazuje innego pacjenta', docpro => { docpro.opened.patientId = foreignPatient; }, true],
+          ['DocPro straciło prawo do Startu', docpro => { docpro.current = false; }, true],
+          ['zmiana konta', ({ h }) => h.changeAccount()],
+          ['ponowne logowanie', ({ h }) => h.rotateSession()],
+          ['zmiana pacjenta w DocPro', ({ h }) => h.storage.set('vildaCurrentPatientId', foreignPatient)],
+          ['zmiana wizyty w DocPro', ({ h }) => h.win.VildaVisitContext.load({ visit: { ...visit, visitId: foreignVisit } })],
+          ['utrata PRO', ({ h }) => { h.win.VildaGrowthMode = free; }],
+        ])('%s w trakcie zapisu: ukryty Start nie dostaje przyjętej wartości', async (_name, during, kept = false) => {
+          const docpro = await pairedDocPro({ during }), { h, home } = docpro;
+          docpro.measure(158, 48);
+          const before = clone([docpro.shown(), home.intakeHistory]), former = pair(h.main());
+          expect((await h.save()).acceptedHistory === true).toBe(kept);
+          expect(h.snapshots()).toHaveLength(1);
+          expect([docpro.shown(), home.intakeHistory]).toEqual(before);
+          expect(home.debouncedIntakeCalc).not.toHaveBeenCalled();
+          // Szkic zmienia się tylko wtedy, gdy DocPro nadal ma tę samą wizytę.
+          expect(pair(h.main())).toEqual(kept ? [[[144, 151, 41.6, day]], [[144, 151, 41.6, day]]] : former);
+        });
+
+        const point = { ...measurement, ghId: 'fikc-punkt' }, heavier = { ...measurement, weight: 43 };
+        it.each([
+          ['w trakcie zapisu', 'inną wartość', [heavier]], ['w trakcie zapisu', 'punkt GH', [point]], ['w trakcie zapisu', 'dwa takie wiersze', [measurement, measurement]],
+          ['po przyjęciu', 'inną wartość', [heavier]], ['po przyjęciu', 'punkt GH', [point]], ['po przyjęciu', 'powtórzony identyfikator', [measurement, heavier]],
+        ])('%s ukryty Start ma %s: wiersze zostają, a następny zapis wymaga sprawdzenia', async (when, _name, rows) => {
+          const change = docpro => docpro.start([other, ...rows]), left = Array.from({ length: 2 }, () => rows.flatMap(row => facts([row])).map(cells));
+          const docpro = await pairedDocPro({ during: when === 'w trakcie zapisu' && change }), { h } = docpro;
+          await accepted(h);
+          if (when === 'po przyjęciu') change(docpro);
+          h.write();
+          expect(pair(h.main())).toEqual([[[144, 151, 41.6, day]], [[144, 151, 41.6, day]]]);
+          expect((await h.save())?.saved).not.toBe(true);
+          expect(h.snapshots()).toHaveLength(1);
+          expect(docpro.shown()).toEqual(left);
+        });
+
+        // Po każdej z tych zmian DocPro i karta są zgodne, a Start wczytał dawną wartość. Zapis czeka, nikt jej po cichu nie zamienia.
+        it.each(sources.flatMap(source => [
+          ['inne konto', ({ h }) => h.changeAccount()],
+          ['wylogowanie i ponowne logowanie', ({ h }) => h.rotateSession()],
+          ['inny pacjent', ({ h }) => h.storage.set('vildaCurrentPatientId', foreignPatient)],
+          ['inna wizyta tego pacjenta', ({ h, opened, state }) => {
+            h.win.lastLoadedData.visit.visitId = opened.visitId = state.visitId = foreignVisit; h.win.VildaVisitContext.load({ visit: opened });
+          }],
+          ['przejście przez inną wizytę i powrót', async ({ opened, state, back }) => {
+            for (const visitId of [foreignVisit, visit.visitId]) {
+              opened.visitId = state.visitId = visitId;
+              await back(main => { main.visit.visitId = visitId; return main; });
+            }
+          }],
+          ['„Wyczyść”', ({ h }, card) => {
+            h.api.clearAllData(); h.win.lastLoadedData = clone(card); h.storage.set('vildaCurrentPatientId', PID); h.win.VildaVisitContext.load(clone(card));
+          }],
+          ['ponowne wczytanie karty', ({ h }, card) => { h.api.applyLoadedData(clone(card), h.options); h.win.lastLoadedData = clone(card); }],
+          ['DocPro bez PRO', ({ h }) => { h.win.VildaGrowthMode = free; }],
+        ].map(item => [source, ...item])))('%s, %s po przyjęciu: przyjęta wartość nie zastępuje tej, którą wczytał Start', async (source, _name, change) => {
+          const docpro = await pairedDocPro({ source }), { h, state } = docpro;
+          await accepted(h);
+          expect(ready(h)).toBe(true);
+          await change(docpro, h.snapshots()[0]);
+          h.setFields();
+          docpro.start([other, measurement]);
+          docpro.measure(158, 48);
+          expect(ready(h, state.visitId)).toBe(false);
+          expect(docpro.shown()).toEqual([[cells([144, 151, 41, day])], [cells([144, 151, 41, day])]]);
+          docpro.start([other, { ...measurement, weight: 41.6 }]);
+          expect(ready(h, state.visitId)).toBe(true);
+        });
+
+        it.each([
+          ['inna wartość w spożyciu tej sesji', main => { Object.assign(main.intake.history.find(row => row.uid === uid), measurement); return main; }],
+          ['inna wizyta', (main, { opened, state }) => { main.visit.visitId = opened.visitId = state.visitId = foreignVisit; return main; }],
+          ['inne konto', (main, { h }) => { h.changeAccount(); return main; }],
+          ['ponowne logowanie', (main, { h }) => { h.rotateSession(); return main; }],
+        ])('powrót do DocPro, %s, a Start wczytał dawną wartość: nic się nie zapisuje', async (_name, change) => {
+          const docpro = await pairedDocPro(), { h } = docpro;
+          await accepted(h);
+          docpro.start([other, measurement]);
+          await docpro.back(main => change(main, docpro));
+          docpro.measure(158, 49);
+          expect((await h.save())?.saved).not.toBe(true);
+          expect(h.snapshots()).toHaveLength(1);
+          expect(docpro.shown()).toEqual([[cells([144, 151, 41, day])], [cells([144, 151, 41, day])]]);
+        });
+
+        // Start policzył „Spożycie” dopiero po przejściu do DocPro, więc sesja wizyty go nie ma. Zapis dostaje wtedy samą listę kalkulatora.
+        it.each([
+          ['zapis potwierdzony', null, false], ['zapis potwierdzony, pusta lista', [], false], ['zapis nieudany', null, true],
+        ])('sesja bez historii spożycia, %s: lista kalkulatora nie zmienia się w miejscu, a następny zapis przechodzi', async (_name, history, failed) => {
+          const docpro = await pairedDocPro({ failed }), { h, home } = docpro;
+          await docpro.back(main => { main.intake.history = history; return main; });
+          docpro.measure(158, 48);
+          const list = home.intakeHistory, before = clone(list), expected = [[144, 151, failed ? 41 : 41.6, day]];
+          expect((await h.save())?.saved).toBe(!failed);
+          expect(list).toEqual(before);
+          expect(docpro.shown()).toEqual([expected.map(cells), expected.map(cells)]);
+          expect(ready(h)).toBe(true);
+          await saved(h);
+          expect(pair(h.snapshots().at(-1))).toEqual([expected, expected]);
+        });
+      });
+    });
 
     it.each(['growthBasic', 'advanced'])('odtwarza %s, a potem respektuje usunięcie pomiaru', async section => {
       const { h, rows, model } = await ordinarySave({ section });
