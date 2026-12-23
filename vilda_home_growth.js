@@ -443,7 +443,7 @@
     var bone = w.VildaBoneAge, study = reviewPending() ? null : bone?.study?.();
     if (!study) return [];
     if (!dirty()) return study.konflikty;
-    var points = w.ghTherapyPoints || [], copies = w.VildaAdvancedGrowth?.ghTherapyCopies?.(points, rows()) || new Map();
+    var points = w.ghTherapyPoints || [], copies = bone.pointCopies(points, rows());
     var pairs = [], at = bone.currentAge(), context = bone.capture();
     if (draft.values.advBoneAge !== value('advBoneAge')) context.current = { years: draft.values.advBoneAge, atAgeMonths: at };
     var measurements = listedRows(therapyReadings()).map(function (row) {
@@ -814,7 +814,7 @@
     // Display newest first; retain the canonical array and node order for Apply.
     var readings = therapyReadings(), listed = listedRows(readings);
     // Punkty leczenia, które reprezentuje wiersz historii: ich oznaczenie i Karta stoją przy tym wierszu.
-    var copies = w.VildaAdvancedGrowth?.ghTherapyCopies?.(w.ghTherapyPoints || [], rows()) || new Map();
+    var copies = w.VildaBoneAge?.rowCopies?.(w.ghTherapyPoints || [], rows()) || new Map();
     var ordered = listed.sort(function (a, b) {
       if (!a.node || !b.node) return a.node ? 1 : b.node ? -1 : 0;
       return (Number(b.values[0]) * 12 + Number(b.values[1])) - (Number(a.values[0]) * 12 + Number(a.values[1]));

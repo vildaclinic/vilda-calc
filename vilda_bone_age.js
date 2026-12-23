@@ -239,11 +239,29 @@
     return w.document && w.document.querySelectorAll ? Array.from(w.document.querySelectorAll('#advMeasurements .measure-row')) : [];
   }
 
+  // Punkt leczenia -> wiersz historii tego samego pomiaru, tak jak w tempoMeasurements dla zapisanej karty: punkt równy pomiarowi
+  // wizyty też może należeć do równego mu wiersza. Własny wiersz wizyty ze wzrostem albo masą to ona sama. null: kilka wierszy.
+  function pointCopies(points, nodes) {
+    var growth = w.VildaAdvancedGrowth, height = field('height'), weight = field('weight');
+    if (!points.length || !growth || typeof growth.ghTherapyCopies !== 'function') return new Map();
+    var own = number(height && height.value) > 0 || number(weight && weight.value) > 0 ? w.VildaDataImportExport?.currentMeasurementUid?.() : null;
+    return growth.ghTherapyCopies(points, nodes.filter(function (node) { return !own || node.getAttribute('data-measurement-uid') !== own; }),
+      { getUserBasics: function () { return {}; } });
+  }
+
+  // To samo dla tabeli i „Dane i pomiary”: pary mostu GH oraz dawny punkt równy pomiarowi wizyty, którego wartość stoi przy
+  // równym mu wierszu innego pomiaru.
+  function rowCopies(points, nodes) {
+    var copies = w.VildaAdvancedGrowth?.ghTherapyCopies?.(points, nodes) || new Map();
+    if (rule()) pointCopies(points, nodes).forEach(function (row, point) { if (row && !copies.has(point)) copies.set(point, row); });
+    return copies;
+  }
+
   // Pomiary historii i punkty leczenia, jeden wpis na pomiar. Punkty czytamy z ich listy, a nie z ich wierszy w tabeli:
   // most dopisuje i usuwa te wiersze dopiero po zmianie listy.
   function formMeasurements() {
     var points = Array.isArray(w.ghTherapyPoints) && w.ghTherapyPoints !== oldPoints ? w.ghTherapyPoints.filter(active) : [];
-    var all = historyRows(), nodes = all.filter(function (node) { return !(oldRows && oldRows.has(node)); }), growth = w.VildaAdvancedGrowth;
+    var all = historyRows(), nodes = all.filter(function (node) { return !(oldRows && oldRows.has(node)); });
     var collected = (w.collectAdvancedMeasurements?.(false) || []).filter(function (row) {
       Object.defineProperty(row, 'rowNode', { value: all[row.domIndex], configurable: true });
       return !(oldRows && oldRows.has(row.rowNode));
@@ -252,11 +270,7 @@
     var rows = collected.filter(function (row) {
       return !Array.isArray(w.ghTherapyPoints) || !row.ghSync && row.ghId == null;
     });
-    // Pary jak w tempoMeasurements dla zapisanej karty: punkt równy pomiarowi wizyty też może należeć do równego mu wiersza.
-    var own = w.VildaDataImportExport?.currentMeasurementUid?.(), pairs = [], copies = new Map();
-    if (points.length && typeof growth?.ghTherapyCopies === 'function') copies = growth.ghTherapyCopies(points,
-      nodes.filter(function (node) { return !own || node.getAttribute('data-measurement-uid') !== own; }),
-      { getUserBasics: function () { return {}; } });
+    var pairs = [], copies = pointCopies(points, nodes);
     copies.forEach(function (node, point) {
       var row = node && rows.find(function (own) { return own.rowNode === node; });
       if (row) pairs.push({ punkt: point, pomiar: row });
@@ -576,7 +590,7 @@
     var growth = w.VildaAdvancedGrowth;
     if (!points.length || !growth || typeof growth.ghTherapyCopies !== 'function') return found;
     var nodes = Array.from(rows || w.document.querySelectorAll('#advMeasurements .measure-row'));
-    var copies = growth.ghTherapyCopies(points, nodes);
+    var copies = rowCopies(points, nodes);
     function only(values) {
       var known = Array.from(new Set(values.filter(function (value) { return value !== null; })));
       return known.length === 1 ? known[0] : null;
@@ -712,6 +726,8 @@
     therapyReadings: therapyReadings,
     noteTherapyReading: noteTherapyReading,
     measurementsForReading: measurementsForReading,
+    pointCopies: pointCopies,
+    rowCopies: rowCopies,
     rowsEdited: rowsEdited,
     rowRemoved: rowRemoved,
     acceptLast: acceptLast,

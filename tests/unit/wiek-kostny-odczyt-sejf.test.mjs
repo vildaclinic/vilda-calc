@@ -254,6 +254,13 @@ describe('Automatyczna obserwacja: badanie, które się liczy dla najnowszego po
     expect((await wizyty.historia()).opis).toContain('≥5 cm/rok — wg wieku kostnego 9 lat');
   });
 
+  it('najnowszy wiersz z miesiąca wizyty jest oceniany własnym badaniem, a nie wartością z pola wizyty', async () => {
+    const h = await (await zapisz({rows:[row(126, {height:131.5, dateISO:null}), row(138, {uid:'m-x', height:136.1, weight:28, boneAgeYears:9, dateISO:'2026-06-25'})],
+      current:st(11, 138), user:{height:136, measuredAtISO:'2026-06-10'}})).historia();
+    expect(h.wpisy).toEqual([[138, 136.1, 9], [138, 136, 11], [126, 131.5, null]]);
+    expect(h.opis).toContain('≥5 cm/rok — wg wieku kostnego 9 lat');
+  });
+
   it('wizyta z datą wsteczną, której punkty GH mają różny wynik: najnowszy pomiar nie dostaje starszego badania', async () => {
     const opis = lata => ({user:{age:10, ageMonths:10, height:135, weight:27, measuredAtISO:dni[130]},
       rows:[row(126, {boneAgeYears:9}), row(138, {height:138, weight:29.5})],

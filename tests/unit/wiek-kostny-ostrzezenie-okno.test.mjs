@@ -1,5 +1,7 @@
 import {describe, expect, it} from 'vitest';
+import {readFileSync} from 'node:fs';
 import {loadBrowserScript} from '../support/load-browser-script.mjs';
+import {funkcjaZ} from '../support/silnik-bmi.mjs';
 
 // P-WIEK-KOSTNY-ODCZYT: ostrzeżenie o dwóch różnych wartościach wieku kostnego jednego pomiaru w oknie „Dane i pomiary”
 // (pod wierszem historii i pod polem „Wiek kostny tej wizyty”). Całe produkcyjne okno vilda_home_growth.js z prawdziwymi
@@ -89,13 +91,14 @@ function pasuje(el, s) {
   });
 }
 
+const ZBIERZ = funkcjaZ(readFileSync(new URL('../../app.js', import.meta.url), 'utf8'), 'collectAdvancedMeasurements');
 const VID = 'm-visit-fikc', KLASY = ['.adv-age-years', '.adv-age-months', '.adv-height', '.adv-weight', '.adv-bone-age'];
 const w = (kostny = '', e = {}) => ({lata:'10', mies:'6', wzrost:'131.5', masa:'26.5', kostny, uid:'m-126', ...e});
 const p = (id, boneAge, e = {}) => ({id, type:'continue', ageYears:10, ageMonths:6, height:131.5, weight:26.5, boneAge, measurementUid:'m-126', ...e});
 const bezUid = {uid:''}, dawny = {measurementUid:undefined};
 const WIZYTY = {ageYears:11, ageMonths:6, height:138, weight:29.5, measurementUid:VID};
 const st = (years, atAgeMonths, source = 'measured') => ({years, atAgeMonths, dateISO:null, source});
-const wizyty = kostny => w(kostny, {uid:VID, lata:'11', mies:'6', wzrost:'138', masa:'29.5'});
+const wizyty = (kostny, uid = VID) => w(kostny, {uid, lata:'11', mies:'6', wzrost:'138', masa:'29.5'});
 const ROZNE = {wiersze:[w('9')], punkty:[p('a', 9.5)]};
 
 // Dziewczynka 11 lat 6 mies., 138 cm, 29,5 kg. Wiersz historii: 10 lat 6 mies., 131,5 cm, 26,5 kg.
@@ -132,32 +135,20 @@ function okno({wiersze = [], punkty = [], pole = null, ostatni = null, free = fa
     requestAnimationFrame:() => 0, getComputedStyle:() => ({display:'block'}), confirm:tak, calculateGrowthAdvanced() {}, Event:class { constructor(type) { this.type = type; } },
     MutationObserver:class { observe() {} disconnect() {} },
     VildaVault:{isUnlocked:tak, getCurrentUser:() => ({userId:'fikc-konto'})}, VildaAuthUI:{isBootReady:tak}, VildaProAccess:{hasAccess:tak},
-    VildaGrowthHistory:{pending:() => doSprawdzenia()},
+    VildaGrowthHistory:{pending:() => doSprawdzenia()}, VildaGrowthMode:{free:() => free, pro:() => !free, pending:nie},
     VildaDobAge:{readMeasuredAtISO:() => '2026-06-17', measurementDayForVelocity:() => '2026-06-17', readISO:() => '', localToday:() => new Date('2026-06-17T12:00:00'), formatDobDisplay:x => x || '', parseDobInput:iso => ({iso})},
-    VildaDataImportExport:{isMainSessionRestorePending:nie, getApplyLoadedDataSequence:() => 1, currentMeasurementUid:() => VID, saveMainSessionNow:tak, confirmManualMeasurementDay() {}, newMeasurementUid:() => 'm-nowy'},
+    VildaDataImportExport:{isMainSessionRestorePending:nie, getApplyLoadedDataSequence:() => 1, currentMeasurementUid:() => VID, saveMainSessionNow:tak, confirmManualMeasurementDay() {},
+      manualMeasurementMetadata:x => ({...(x.dataset.measurementUid ? {uid:x.dataset.measurementUid} : {}), ...(x.dataset.measurementDate ? {dateISO:x.dataset.measurementDate} : {})}), newMeasurementUid:() => 'm-nowy'},
     VildaHomeWorkspace:{fitDialog() {}, createDialog({id, onApply, onClose}) {
       const x = nowy('dialog', id), przycisk = (klasa, fn) => { const y = x.appendChild(new El('button')); y.className = klasa; y.addEventListener('click', fn); };
       x.appendChild(new El('div')).className = 'vhome-dialog-body'; przycisk('vhome-dialog-cancel', onClose); przycisk('vhome-dialog-apply', onApply); return x;
     }}};
   ['vilda_tempo_wzrastania.js', 'vilda_bone_age.js', 'vilda_advanced_growth.js'].forEach(plik => loadBrowserScript(plik, win));
   win.VildaAdvancedGrowth = {...win.VildaAdvancedGrowth, advGrowthPredictionsMatchCurrentInput:tak, ensureAdvancedGrowthReportControls() {}};
-  // Umowa z odczytem formularza: VildaBoneAge.study() zwraca wynik badaniaKostne, a pomiar historii niesie niewyliczalny rowNode.
-  const licznik = {study:0};
-  win.VildaBoneAge.study = () => {
-    licznik.study += 1;
-    if (free) return null;
-    const rows = tabela.children, odczyty = win.VildaBoneAge.therapyReadings(rows), num = v => v === '' ? null : Number(v);
-    const zebrane = rows.map(x => {
-      const [lata, mies, height, weight, boneAgeYears] = KLASY.map(k => num(x.querySelector(k).value));
-      const m = {uid:x.dataset.measurementUid ?? null, dateISO:x.dataset.measurementDate ?? null, ghId:x.dataset.ghId ?? null, ageMonths:lata * 12 + mies, height, weight, boneAgeYears};
-      return Object.defineProperty(win.VildaBoneAge.noteTherapyReading(m, odczyty.get(x)), 'rowNode', {value:x});
-    });
-    const pomiary = win.VildaBoneAge.measurementsForReading(zebrane), kopie = win.VildaAdvancedGrowth.ghTherapyCopies(win.ghTherapyPoints, rows);
-    const pole = id => document.getElementById(id).value;
-    return win.VildaTempoWzrastania.badaniaKostne({wizyta:{ageMonths:win.VildaBoneAge.currentAge(), height:Number(pole('height')), weight:Number(pole('weight')), dateISO:'2026-06-17', uid:VID},
-      kontekst:win.VildaBoneAge.capture(), pomiary, punkty:win.ghTherapyPoints,
-      pary:[...kopie].filter(([, x]) => x).map(([punkt, x]) => ({punkt, pomiar:pomiary.find(m => m.rowNode === x)}))});
-  };
+  // Wiersze zbiera prawdziwa funkcja strony, a study() jest prawdziwe; licznik tylko zlicza wywołania.
+  win.collectAdvancedMeasurements = new Function('document', 'globalThis', `return ${ZBIERZ}`)(document, win);
+  const licznik = {study:0}, study = win.VildaBoneAge.study;
+  win.VildaBoneAge.study = () => { licznik.study += 1; return study(); };
   loadBrowserScript('vilda_home_growth.js', win);
   const otworz = () => win.VildaHomeGrowth.open('data');
   expect(otworz()).toBe(true);
@@ -194,6 +185,8 @@ describe('Ostrzeżenie w „Dane i pomiary”', () => {
       ['Punkt leczenia GH z tej wizyty ma wiek kostny 9,5 l. Obliczenia korzystają z 9,0 l. z historii pomiarów.']],
     ['dawna wartość bez czasu w polu, wiersz wizyty i jej punkt GH', {pole:st(12, 138, 'legacy'), wiersze:[wizyty('9')], punkty:[p('n', 9.5, WIZYTY)]},
       ['Punkt leczenia GH z tej wizyty ma wiek kostny 9,5 l. Obliczenia korzystają z 9,0 l. z historii pomiarów.']],
+    ['wiersz innego pomiaru równy pomiarowi wizyty i dawny punkt GH bez identyfikatora', {wiersze:[wizyty('11', 'm-inny')], punkty:[p('o', 9, {...WIZYTY, ...dawny})]},
+      [WIERSZ('11,0', '9,0')]],
     ['różne punkty tej wizyty przy pustym polu', {punkty:[p('n', 9.5, WIZYTY), p('m', 8, WIZYTY)]}, [PUNKTY]],
     ['pole i wiersz naraz: każde przy swojej kontrolce', {pole:st(11, 138), wiersze:[w('9')], punkty:[p('n', 9.5, WIZYTY), p('a', 9.5)]}, [POLE('9,5'), WIERSZ('9,0', '9,5')]],
     ['wartość bez czasu przepisana do wiersza: liczy się punkt', {ostatni:st(12, 126, 'legacy'), wiersze:[w('12')], punkty:[p('a', 9.5)]}, [WIERSZ('12,0', '9,5', '9,5')]],

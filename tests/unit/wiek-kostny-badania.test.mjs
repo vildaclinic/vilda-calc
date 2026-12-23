@@ -256,6 +256,52 @@ describe('Odczyt zapisanej karty', () => {
     expect(badaniaZapisu(zapis, {ageMonths:144})).toMatchObject({niepewne:false, badanie:{lata:11, atAgeMonths:138}});
   });
 
+  it('własny wiersz wizyty z innego miesiąca jest zwykłym pomiarem: przepisana wartość nie wraca, a badanie się liczy', () => {
+    const wlasny = {...row(134, 9), uid:UID}, przepisany = karta({rows:[row(130), wlasny, row(144)], context:ctx(null, legacy(9, 138))});
+    expect(badaniaZapisu(przepisany)).toMatchObject({badanie:null, przepisane:[{uid:UID, ageMonths:134}]});
+    expect(badaniaZapisu(przepisany, {ageMonths:144})).toMatchObject({badanie:null, przepisane:[{uid:UID, ageMonths:134}]});
+    const zapis = karta({rows:[wlasny, row(144)]});
+    expect(skrot(badaniaZapisu(zapis).badanie)).toEqual([9, 134, 'historia']);
+    expect(skrot(badaniaZapisu(zapis, {ageMonths:144}).badanie)).toEqual([9, 134, 'historia']);
+  });
+
+  it('własny wiersz wizyty: ta sama liczba co wartość bez czasu z wcześniejszej wizyty jest osobnym badaniem', () => {
+    const wlasny = {...row(138, 9), uid:UID};
+    expect(badanie({rows:[wlasny], context:ctx(null, legacy(9, 126))})).toEqual([9, 138, 'historia']);
+    expect(badanie({rows:[wlasny], context:ctx(null, legacy(9, 138))})).toBeNull();
+  });
+
+  it('inny pomiar z miesiąca wizyty ma swoje badanie, a nie wartość z jej pola', () => {
+    const inny = (dateISO, ba) => ({uid:'m-inny', ageMonths:138, height:136, weight:28, dateISO, boneAgeYears:ba});
+    const ocena = (dateISO, ba) => skrot(badaniaZapisu(karta({rows:[inny(dateISO, ba)], context:ctx(st(11, 138))}), inny(dateISO, ba)).badanie);
+    expect(ocena('2026-06-25', 9)).toEqual([9, 138, 'historia']);
+    expect(ocena('2026-06-10', 9)).toEqual([9, 138, 'historia']);
+    // Bez własnego badania: wcześniejszy dzień nie zna badania wizyty, a późniejszy je zna.
+    expect(ocena('2026-06-10', null)).toBeNull();
+    expect(ocena('2026-06-25', null)).toEqual([11, 138, 'historia']);
+  });
+
+  it.each([
+    ['ze znanymi dniami', '2025-06-05', '2025-06-20', [12, 126, 'historia']],
+    ['bez dni', null, null, [12, 126, 'historia']],
+  ])('ciąg przepisanych wartości nie zależy od kolejności wierszy jednego miesiąca: %s', (_, wczesniej, pozniej, wynik) => {
+    const a = {...row(126, 12), uid:'m-a', dateISO:wczesniej}, b = {...row(126, 9), uid:'m-b', height:131.4, dateISO:pozniej};
+    for (const rows of [[a, b], [b, a]]) {
+      const zapis = karta({rows:[row(120, 9), ...rows], context:ctx(null, legacy(9, 138))});
+      expect(badaniaZapisu(zapis)).toMatchObject({niepewne:false, przepisane:[{uid:'m-b'}]});
+      expect(skrot(badaniaZapisu(zapis).badanie)).toEqual(wynik);
+    }
+  });
+
+  it('dwie różne wartości bez czasu: każda ma własny ciąg', () => {
+    expect(badanie({rows:[row(126, 9), row(132, 12)], context:ctx(legacy(12, 138), legacy(9, 138))})).toEqual([9, 126, 'historia']);
+  });
+
+  it('wizyta bez wzrostu i masy: jej pole i jej własny wiersz to jeden pomiar', () => {
+    const zapis = karta({rows:[{...row(138, 9), uid:UID}, row(144)], context:ctx(st(10, 138)), user:{height:null, weight:null}});
+    expect(badaniaZapisu(zapis, {ageMonths:144})).toMatchObject({niepewne:false, badanie:{lata:10, atAgeMonths:138}});
+  });
+
   it('losowe karty: wartość przepisana nie jest badaniem przy żadnym ocenianym pomiarze', () => {
     let ziarno = 7;
     const los = n => { ziarno = (ziarno * 48271) % 2147483647; return Math.floor(ziarno / 2147483647 * n); }, wybor = lista => lista[los(lista.length)];

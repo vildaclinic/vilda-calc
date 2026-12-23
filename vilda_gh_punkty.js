@@ -882,9 +882,9 @@
     var B = w.VildaBoneAge, W = w.VildaAdvancedGrowth, odczyt = null, kopie = new Map(), odczyty = new Map();
     try {
       odczyt = B && typeof B.study === 'function' ? B.study() : null;
-      if (odczyt && W && typeof W.ghTherapyCopies === 'function') {
+      if (odczyt && W) {
         var wiersze = Array.from(w.document.querySelectorAll('#advMeasurements .measure-row'));
-        kopie = W.ghTherapyCopies(Array.isArray(lista) ? lista : [], wiersze);
+        kopie = B.rowCopies(Array.isArray(lista) ? lista : [], wiersze);
         odczyty = B.therapyReadings(wiersze);
       }
     } catch (e) { /* bez formularza zostają wartości zapisane w punktach */ }

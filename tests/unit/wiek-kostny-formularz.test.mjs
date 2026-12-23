@@ -298,6 +298,11 @@ describe('„ostatni znany” wiek kostny po poprawce wiersza, z którego pochod
       { punkty: [punkt('g', 138, 9, { height: 138, weight: 29.5 })] });
     h.licz();
     expect(h.kosc.study()).toMatchObject({ niepewne: false, badanie: { lata: 11, atAgeMonths: 138, zrodlo: 'historia' }, konflikty: [{ liczona: 11, wPunktach: [9] }] });
+    // Ta sama para w odczycie tabeli i wykresów: pusty wiersz czyta wartość swojego punktu.
+    const pusty = otwarty(kontekst(), [wiersz(138, undefined, { uid: 'm-inny', height: 138, weight: 29.5 })],
+      { punkty: [punkt('g', 138, 9, { height: 138, weight: 29.5 })] });
+    pusty.licz();
+    expect(pusty.kosc.therapyReadings().get(pusty.win.document.querySelectorAll('#advMeasurements .measure-row')[0])).toMatchObject({ boneAgeYears: 9 });
   });
 
   it('pusty wiersz tej wizyty nie przejmuje w ostrzeżeniu wartości jej punktu GH', () => {

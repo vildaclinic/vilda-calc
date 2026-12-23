@@ -16193,7 +16193,8 @@ w `vilda_tempo_wzrastania.js`. Otwarty formularz czyta ją przez
    ma jej identyfikator. Dawny punkt bez identyfikatora należy do niej tylko
    wtedy, gdy jest jeden, ma ten sam miesiąc wieku, wzrost i masę różne
    najwyżej o 0,11, zgodny dzień (jeśli go ma) i nie ma równego wiersza
-   historii. Zasada 3 mówi o wierszu historii. Przy pomiarze tej wizyty jego
+   innego pomiaru. Wiersz z identyfikatorem wizyty, ale z innym miesiącem
+   wieku, jest osobnym pomiarem. Zasada 3 mówi o wierszu historii. Przy pomiarze tej wizyty jego
    miejsce zajmuje pole, więc przy dwóch różnych wartościach liczy się pole.
 3. *Pomiar wcześniejszy.* Wartość wiersza, a gdy jest pusta, zgodna wartość
    jego punktów GH. Punkty z różnymi wartościami przy pustym wierszu nie dają
@@ -16202,9 +16203,12 @@ w `vilda_tempo_wzrastania.js`. Otwarty formularz czyta ją przez
    przepisywały taką liczbę do kolejnych pomiarów, więc ta sama liczba
    w kolejnych wierszach lub punktach aż do miesiąca, w którym ją zapisano,
    też nie jest badaniem. Ciąg kończy inna liczba albo wiersz potwierdzony
-   badaniem z datą. Aplikacja ustala ciąg raz, przy odczycie wizyty, i używa go
-   także wtedy, gdy ocenia inny pomiar. Ta sama liczba w wierszu późniejszym niż ten miesiąc jest osobnym
-   badaniem. Gdy punkt GH takiego wiersza ma inną wartość, liczy się ona.
+   badaniem z datą. Gdy w jednym miesiącu stoją różne liczby bez znanych dni,
+   przepisana jest tylko ta równa wartości bez czasu i na tym miesiącu ciąg się
+   kończy. Ta sama liczba w wierszu późniejszym niż miesiąc zapisania, także we
+   własnym wierszu wizyty, jest osobnym badaniem. Gdy punkt GH przepisanego
+   wiersza ma inną wartość, liczy się ona. Aplikacja ustala ciąg raz, przy
+   odczycie wizyty, i używa go także wtedy, gdy ocenia inny pomiar.
 5. *Badanie zapamiętane.* Wynik z pola „ostatni znany” dochodzi tylko wtedy,
    gdy żaden pomiar z tego miesiąca nie ma wartości.
 6. *Wybór.* Najnowsze badanie, nie późniejsze niż oceniany pomiar. Porównuje się
@@ -16218,7 +16222,9 @@ w `vilda_tempo_wzrastania.js`. Otwarty formularz czyta ją przez
    się tylko wynik zapamiętany w karcie.
 
 Gdy oceniany jest inny pomiar niż ta wizyta (np. najnowszy wiersz przy wizycie
-z wcześniejszą datą), wizyta staje się jednym z wcześniejszych pomiarów.
+z wcześniejszą datą), wizyta staje się jednym z wcześniejszych pomiarów, a pole
+wizyty nie przechodzi na oceniany pomiar. Własne badanie ocenianego pomiaru ma
+pierwszeństwo przed innym pomiarem z tego samego miesiąca.
 
 **Co czyta każde miejsce.**
 - *Analiza: prognozy Bayley–Pinneau, RWT, TW Mark II i Reinehr 2019.* Badanie
