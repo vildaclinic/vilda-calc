@@ -6996,7 +6996,7 @@ kalkulator (`79a8f6d01`) — jedna różnica, ta opisana wyżej jako zamierzona 
 (2026-07-05). Zostały, żeby plik był
 równoważny; można je usunąć osobną zmianą.
 
-**Testy.** Siedem plików testów zależało od skompresowanego zapisu. Pięć bierze teraz katalog i `buildPlan` z pliku
+**Testy.** Osiem plików testów zależało od skompresowanego zapisu. Sześć bierze teraz katalog i `buildPlan` z pliku
 produkcyjnego przez `tests/support/zalecenia-otylosci.mjs`, dwa (`schowek-his-przyciski`, siatka „Zaleceń” — próba ze
 zmienionym progiem masy) szukają tego samego miejsca w czytelnym zapisie. Sprawdzane wartości się nie zmieniły.
 

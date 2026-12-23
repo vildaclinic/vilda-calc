@@ -13,7 +13,7 @@
 // Granice: komentarze, nazwy funkcji widoczne w stosie błędów i `Function.name` nie są porównywane. Bezpośredni `eval` i
 // `with` kończą się błędem, bo nazw nie da się tam powiązać z deklaracjami. Wynik nie jest dowodem dla lokalnej zmiennej
 // o nazwie `arguments` ani dla różnic, które usuwa sam esbuild (np. odczyt zmiennej przed jej deklaracją).
-// `--bez-minifikacji` zakłada tryb ścisły i nie rozróżnia `{__proto__}` od `{__proto__: __proto__}`.
+// Skrót `{__proto__}` i zapis `{__proto__: __proto__}` są uznawane za to samo. `--bez-minifikacji` zakłada tryb ścisły.
 //
 // esbuild NIE jest zależnością repozytorium (decyzja właściciela: D5 planu GH, DO9 b planu otyłości) — instaluje się go
 // w katalogu roboczym poza repozytorium. Parser i analiza zakresów pochodzą z eslint, który w repozytorium już jest.

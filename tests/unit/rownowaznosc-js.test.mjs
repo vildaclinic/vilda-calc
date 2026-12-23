@@ -123,6 +123,22 @@ describe('rownowaznosc-js — polecenie', () => {
     } finally { fs.rmSync(katalog, { recursive: true, force: true }); }
   });
 
+  it('minifikacja powtarzana do ustalenia się wyniku; bez końca — kod 2', () => {
+    const katalog = fs.mkdtempSync(path.join(os.tmpdir(), 'rownowaznosc-'));
+    try {
+      const plik = (nazwa, tresc, tryb) => { const p = path.join(katalog, nazwa); fs.writeFileSync(p, tresc, { mode: tryb }); return p; };
+      // Atrapa minifikatora: jedno przejście skraca zapis o jeden krok, więc dłuższy plik wymaga dwóch.
+      const atrapa = (nazwa, krok) => plik(nazwa, `#!${process.execPath}\nlet s=require('fs').readFileSync(0,'utf8');${krok};process.stdout.write(s)\n`, 0o755);
+      const a = plik('a.js', 'f(g(g(1)))'), b = plik('b.js', 'f(1)'), c = plik('c.js', 'f(2)');
+      const skraca = atrapa('skraca', "s=s.replace('g(1)','1')");
+      expect(uruchom('--esbuild', skraca, a, b).status).toBe(0);
+      expect(uruchom('--esbuild', skraca, a, c).status).toBe(1);
+      const bezKonca = uruchom('--esbuild', atrapa('bez-konca', "s+=';f()'"), b, b);
+      expect(bezKonca.status).toBe(2);
+      expect(bezKonca.stderr).toContain('nie ustabilizowała');
+    } finally { fs.rmSync(katalog, { recursive: true, force: true }); }
+  });
+
   it('plik z gita: <rewizja>:<plik>', () => {
     const rewizja = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
     expect(uruchom('--bez-minifikacji', `${rewizja}:vilda_schowek.js`, `${rewizja}:vilda_schowek.js`).status).toBe(0);
