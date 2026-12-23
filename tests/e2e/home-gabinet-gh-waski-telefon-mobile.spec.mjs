@@ -75,7 +75,16 @@ const luz = (locator, tekst, zapas) => locator.evaluate((node, [tekst, zapas]) =
 const tabela = (frame, korzen) => frame.evaluate(korzen => {
   const okno = document.querySelector(`${korzen} .vilda-kw-przewin`), ramka = okno.getBoundingClientRect();
   const karta = okno.closest('.vilda-kg-karta').getBoundingClientRect();
-  return { przewijanie: okno.scrollWidth > okno.clientWidth, wKarcie: ramka.left >= karta.left && ramka.right <= karta.right,
+  // Zapas: o ile najwęższa możliwa tabela jest węższa od miejsca. Ten sam tekst w innej przeglądarce bywa szerszy (CI: nawet o 10 px),
+  // więc tabela „na styk” (dawniej 0–2 px przy 320, 332 i 383 px) u części lekarzy przewijałaby się w bok.
+  const tab = okno.querySelector('table'), styl = tab.style.cssText;
+  for (const [cecha, wartosc] of [['width', 'min-content'], ['min-width', '0']]) tab.style.setProperty(cecha, wartosc, 'important');
+  const zapas = Math.round((okno.clientWidth - tab.getBoundingClientRect().width) * 10) / 10;
+  tab.style.cssText = styl;
+  // Liczby w sąsiednich kolumnach nie mogą się zlać („+0,39” i „0,0”).
+  const tekst = komorka => { const zakres = document.createRange(); zakres.selectNodeContents(komorka.firstChild || komorka); return zakres.getBoundingClientRect(); };
+  const odstep = Math.round(Math.min(...[...tab.tBodies[0].rows].flatMap(w => [1, 2, 3].map(i => tekst(w.cells[i]).left - tekst(w.cells[i - 1]).right))) * 10) / 10;
+  return { zapas: zapas >= 2 ? 'jest' : zapas, odstep: odstep >= 6 ? 'jest' : odstep, przewijanie: okno.scrollWidth > okno.clientWidth, wKarcie: ramka.left >= karta.left && ramka.right <= karta.right,
     kolumny: [...okno.querySelectorAll('thead th')].filter(th => th.getBoundingClientRect().right <= ramka.right + 0.5).length,
     // Liczba i jednostka wieku zostają razem: najwyżej dwie linie („12 l.” / „10 mies.”).
     wiekWDwochLiniach: Math.max(...[...okno.querySelectorAll('tbody td:first-child')].map(td => {
@@ -83,7 +92,7 @@ const tabela = (frame, korzen) => frame.evaluate(korzen => {
       return new Set([...zakres.getClientRects()].map(r => Math.round(r.top))).size;
     })) <= 2 };
 }, korzen);
-const TABELA_CALA = { przewijanie: false, wKarcie: true, kolumny: 4, wiekWDwochLiniach: true };
+const TABELA_CALA = { zapas: 'jest', odstep: 'jest', przewijanie: false, wKarcie: true, kolumny: 4, wiekWDwochLiniach: true };
 const wBok = frame => frame.evaluate(() => document.scrollingElement.scrollWidth > document.scrollingElement.clientWidth);
 
 test('W 1–2: „Wydanie leku” i okno kontroli — całe liczby, cała data, całe napisy przycisków', async ({ page }) => {
@@ -118,7 +127,7 @@ test('W 4–5: cztery kolumny wskaźników bez przewijania, moc leku we wcześni
     const zakres = document.createRange(); zakres.selectNodeContents(document.querySelector('.vpt-dx-line .vpt-dx-none'));
     const napis = zakres.getBoundingClientRect(), przycisk = document.querySelector('.vpt-dx-line > .vpt-button').getBoundingClientRect();
     const menu = document.querySelector('.vpt-dx-line > .vpt-menu-wrap').getBoundingClientRect();
-    return { nachodzi: napis.right > przycisk.left + 0.5 && napis.bottom > przycisk.top && przycisk.bottom > napis.top,
+    return { nachodzi: napis.right > przycisk.left - 4 && napis.bottom > przycisk.top && przycisk.bottom > napis.top,
       menuObokPrzycisku: Math.abs((menu.top + menu.bottom) - (przycisk.top + przycisk.bottom)) <= 4, dwaWiersze: przycisk.top >= napis.bottom };
   }), WIERSZ);
   expect(rozpoznania).toEqual(Object.fromEntries(WIERSZ.map(width => [width, { nachodzi: false, menuObokPrzycisku: true, dwaWiersze: width <= 380 }])));
@@ -155,7 +164,7 @@ const ZAKONCZONE = [point('fikc-wz-1', 'start', 11, 10, 38, 146, 1.0), point('fi
 for (const [nazwa, punkty] of [['obecny kurs', LECZENIE], ['zakończony kurs', ZAKONCZONE]]) {
   test(`W 4: ${nazwa}, Gabinet i Karta w oknie — cztery kolumny wskaźników bez przewijania w każdym widoku`, async ({ page }) => {
     const frame = await setup(page, punkty);
-    const SZER = [320, 330, 344, 360, 375, 380, 382, 390, 396, 412], OKNO = '.vilda-auth-card[role="dialog"]';
+    const SZER = [320, 333, 336, 344, 347, 349, 360, 363, 376, 390, 392, 408], OKNO = '.vilda-auth-card[role="dialog"]';
     const widoki = async korzen => {
       for (const widok of ['Zmiana od włączenia', 'Zmiana od poprzedniego punktu', 'Wartości']) {
         await frame.locator(`${korzen} .vilda-kw-widoki`).getByRole('button', { name: widok }).tap();

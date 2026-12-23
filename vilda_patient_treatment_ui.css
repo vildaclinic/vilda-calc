@@ -2037,7 +2037,7 @@ html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-no-therapy > p { mar
   html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-dx-line > .vpt-dx-label { display: none; }
   html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-dx-line:is(:has(> .vpt-growth-reference), :has(> .vpt-button)) { flex-wrap: wrap; }
   /* Decyzja W 5 (makieta W6): „nie uzupełniono” nie wchodzi pod „Dodaj rozpoznanie” — bez miejsca przycisk schodzi niżej,
-     razem z „⋯” (gdy jest menu, próg 380 px niżej; szerszy telefon ma wszystko w jednym wierszu z ciaśniejszym odstępem). */
+     razem z „⋯” (gdy jest menu, próg 380 px niżej; szerszy telefon ma wszystko w jednym wierszu z ciaśniejszymi odstępami). */
   html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-dx-line:has(.vpt-dx-none) { column-gap: var(--space-6px); }
   html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-dx-line:not(:has(> .vpt-menu-wrap)) > .vpt-dx-chips:has(> .vpt-dx-none) { flex: 1 0 auto; }
   html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-dx-chip { max-width: 100%; }
@@ -2045,6 +2045,9 @@ html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-no-therapy > p { mar
   html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-switcher > .vpt-dx-label { display: none; }
   html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-switcher-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
   html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-switch { flex: 0 0 auto; }
+}
+@media (max-width: 420px) {
+  html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-dx-line:has(.vpt-dx-none) > .vpt-button { padding-inline: var(--space-10px); }
 }
 @media (max-width: 380px) {
   html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-dx-line:has(> .vpt-menu-wrap) > .vpt-dx-chips:has(> .vpt-dx-none) { flex-basis: 100%; }

@@ -940,7 +940,7 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
   paska unieważnienia przewija się, a przyciski stoją zawsze pod nią na dole okna, z napisem w dwóch wierszach (W4), także na
   telefonie trzymanym poziomo; pole „Opisz przyczynę” samo wjeżdża w widok po wyborze „Inna przyczyna” i po odmowie; 4 — tabela
   „Wskaźniki w kolejnych punktach” z czterema kolumnami bez przewijania w bok, odznaka „ta wizyta” pod wiekiem (W5), także
-  w Karcie otwartej w oknie i po „Zakończeniu” (na telefonie do 331 px słowo łamie się „Zakoń-czenie”); 5 — „Program” i „Preparat” na całą szerokość w oknie wcześniejszego kursu, „nie uzupełniono”
+  w Karcie otwartej w oknie i po „Zakończeniu” (na telefonie do 346 px słowo łamie się „Zakoń-czenie”), z zapasem co najmniej 8 px na każdej szerokości; 5 — „Program” i „Preparat” na całą szerokość w oknie wcześniejszego kursu, „nie uzupełniono”
   nie nachodzi na „Dodaj rozpoznanie” (W6; na telefonie do 380 px przycisk razem z „⋯” w drugim wierszu, szerzej jeden wiersz); 6 — wykres „Trend dawki” bez zmian, czeka na osobną makietę. Progi szerokości
   „Wydania leku” są wspólne dla Karty i strony `kalkulator-gh.html`. Testy: `home-gabinet-gh-waski-telefon-mobile.spec.mjs`
   (320–430 px i telefon poziomo; Chromium, Safari na iPhonie nie sprawdzono).
