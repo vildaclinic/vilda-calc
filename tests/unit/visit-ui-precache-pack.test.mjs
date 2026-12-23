@@ -65,7 +65,7 @@ describe('independent visit UI resources in one verified transport', () => {
     const w = worker({ scope }); await w.installUI();
     expect(w.api.VISIT_UI_PRECACHE_PACK).toEqual(config);
     expect(urls).toHaveLength(74);
-    expect(urls).toContain('/vilda_clear_recovery.js?v=1');
+    expect(urls).toContain('/vilda_clear_recovery.js?v=2');
     expect(urls).toContain('/inter-font.css?v=1');
     expect(urls).toContain('/vilda_gh_wydanie.js?v=1');
     expect(urls).toContain('/vilda_gh_wydanie_karta.js?v=4');
@@ -80,7 +80,7 @@ describe('independent visit UI resources in one verified transport', () => {
     expect(urls).toContain('/vilda_gh_punkty_karta.js?v=25');
     expect(urls).toContain('/vilda_docpro_visit_guard.js?v=11');
     // P-GH-DO-KARTY 5b: odbiornik skoku z Karty do DocPro, wydzielony z gh_therapy_monitor.js.
-    expect(urls).toContain('/vilda_skok_docpro.js?v=1');
+    expect(urls).toContain('/vilda_skok_docpro.js?v=2');
     // P-GH-KALKULATOR: kalkulator dawki GH z menu (skrypt, arkusz) i dane programów GH.
     expect(urls).toContain('/vilda_gh_kalkulator.js?v=1');
     expect(urls).toContain('/vilda_gh_kalkulator.css?v=2');

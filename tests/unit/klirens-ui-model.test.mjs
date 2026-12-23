@@ -962,7 +962,7 @@ describe('Klirens — centralny model przepływu UI', () => {
     expect(html).toContain('inline_kalkulator_klirens_07.js?v=41');
     expect(html).toContain('clcr_result_reference_data.js?v=7');
     expect(html).toContain('clcr_result_presentation.js?v=8');
-    expect(serviceWorker).toContain("const SW_VERSION = '1.1.855'");
+    expect(serviceWorker).toContain("const SW_VERSION = '1.1.856'");
     expect(html).toContain('clcr_calculation_assumptions.js?v=2');
     expect(serviceWorker).toContain("'/clcr_calculation_assumptions.js?v=2'");
     expect(serviceWorker).toContain("'/clcr_clinical_safety.js?v=14'");
@@ -1001,7 +1001,7 @@ describe('Klirens — centralny model przepływu UI', () => {
     expect(serviceWorker).toContain("'/vilda_unsaved_guard.js?v=20'");
     expect(serviceWorker).toContain("'/vilda_unsaved_guard.js?v=21'");
     expect(serviceWorker).toContain("'/vilda_unsaved_guard.js?v=22'");
-    expect(serviceWorker).toContain("'/vilda_unsaved_guard.js?v=23'");
+    expect(serviceWorker).toContain("'/vilda_unsaved_guard.js?v=24'");
     expect(serviceWorker).toContain("'/vilda_unsaved_guard.js?v=24'");
     for (const file of [
       'clcr_measured_clearance_reference_data.js', 'clcr_measured_clearance_reference.js',
