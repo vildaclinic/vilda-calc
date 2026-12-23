@@ -38039,6 +38039,9 @@ rekordy bez zmian. Na `audyt`: alert „Formularz zmienił się. Wykonaj tę czy
 - Uzupełnienie (P-SPOZYCIE-SESJA, 2026-12-14): od tej zmiany wariant „od razu” nie wywołuje już warunku błędu (sesja
   główna ma historię Startu już przy przejściu). Kontrolę przejął nowy wariant „odtworzenie” (komputer i telefon): wpis
   w trakcie obliczenia po odtworzeniu stanu, którego przejście nie kończy. Szczegóły: P-SPOZYCIE-SESJA.
+- Uzupełnienie (P-SPOZYCIE-F5, 2026-12-22): także ta droga zostawia już w sesji głównej wiersze tabeli zamiast `null`.
+  Wariant „odtworzenie” ustawia więc historię `null` sam (na czas zapisu przy przejściu tabeli nie da się odczytać).
+  Reguła i jej kontrola bez zmian: taką sesję mogła zostawić wcześniejsza wersja aplikacji.
 - Kontrola negatywna (`vilda_data_import_export.js` z `audyt`): wariant „od razu” czerwony 6 z 6 (komputer 3, telefon 3;
   treść alertu w komunikacie porażki). Wariant ze zgłoszenia zależy od wyścigu z kalkulatorem: w kolejnych seriach
   czerwony od 0 z 3 do 8 z 8. Na poprawce: 12 z 12 (4 serie po 3 testy: oba warianty na komputerze i telefon).
@@ -38128,6 +38131,8 @@ wizyty) A nie kończy: `vildaFlushPendingIntakeForVisit` świadomie je pomija i 
 i przejdzie do DocPro przed końcem takiego obliczenia, sesja główna nadal ma `null`. Tę drogę obsługuje
 P-DOCPRO-ZAPISZ-ZAMKNIJ (DocPro bierze historię z kalkulatora Startu) i pilnuje jej wariant „odtworzenie” testu #1280.
 B uzupełni sesję, jeśli Start pozostanie aktywny.
+Uzupełnienie (P-SPOZYCIE-F5, 2026-12-22): zapis sesji sprzed końca obliczenia niesie już wiersze tabeli zamiast `null`,
+nadal bez wyniku kcal/d. B dopisuje wynik. Test B sprawdza teraz właśnie to dopisanie.
 
 **Co się nie zmienia.** Wzory, PAL, sposób liczenia kcal/d, progi i jednostki. Format sesji, rekordu i wizyty;
 `vilda_data_import_export.js`, wskaźnik stanu zapisu, strażnik niezapisanych zmian, synchronizacja, sejf i zminifikowany
@@ -38180,6 +38185,84 @@ czekać na zapis.
 
 **Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Czy zlecić osobne zadanie dla
 `home-gabinet-gh-punkty-edycja.spec.mjs:334`.
+
+## Kalkulator i Gabinet: F5 zaraz po wpisaniu pomiaru zachowuje historię „Szacowanego spożycia energii” (P-SPOZYCIE-F5, SW 1.1.857, `vilda_data_import_export.js` 176, 2026-12-22)
+
+**Skąd.** Zlecenie właściciela z 2026-12-22. Błąd istnieje na `audyt` `68eebb2`. Sprawdzone osobno na otwartych #1383,
+#1388 i #1390: żaden go nie usuwa.
+
+**Objaw.** Samodzielny `index.html`, Gabinet (PRO), nowa wizyta zapisanego dziecka z historią pomiarów. Lekarz wpisuje
+dzisiejszy wzrost lub masę, a strona zostaje przeładowana (F5, odrzucenie karty przez przeglądarkę), zanim kalkulator
+skończy liczyć. Po przeładowaniu w tabeli „Szacowane spożycie energii” zostaje tylko bieżący pomiar i nie ma wyniku
+kcal/d. Tabela „Wzrastanie” jest pełna. Zakończona potem wizyta zapisuje się w tym stanie bez ostrzeżenia.
+
+**Przyczyna.** Zmiana pomiaru ustawia `window.intakeHistory = null`, a nowy wynik powstaje po 200 ms
+(`debouncedIntakeCalc`) i po obliczeniu. Sesja główna zapisana w tym czasie dostaje `intake.history: null`. Przy
+odtworzeniu `null` znaczy „brak historii” (`docs/ARCHITECTURE.md`), więc tabela zostaje pusta. W powłoce `app.html`
+zwykłe F5 było bezpieczne, bo powłoka kończy zaplanowane obliczenie przed zapisem przy zamykaniu (P-SPOZYCIE-SESJA, A).
+Ten sam `null` zostawał tam tylko wtedy, gdy obliczenia po odtworzeniu stanu nie dało się zakończyć (granica A).
+
+**Reguła** (komentarz `P-SPOZYCIE-F5`, funkcja `uncalculatedIntakeHistory` w `collectUserData`). Gdy
+`window.intakeHistory` nie jest tablicą, kolektor bierze historię z formularza:
+
+1. wcześniejsze pomiary z wierszy tabeli „Szacowane spożycie energii”, czytane tą samą funkcją co obliczenie
+   (`VildaEstimatedIntake.readIntakeRows`), więc niepełne wiersze są pomijane;
+2. bieżący pomiar z pól wieku, wzrostu i masy. Zablokowany pierwszy wiersz tabeli może jeszcze pokazywać poprzednią
+   wartość. Bez wieku, wzrostu lub masy bieżący pomiar nie jest dopisywany;
+3. kształt, kolejność i tożsamość pomiarów takie, jakie zatwierdzi obliczenie
+   (`VildaEstimatedIntakeRuntime.buildEstimatedIntakeWindowHistory`).
+
+Tablica w `window.intakeHistory` ma zawsze pierwszeństwo, także pusta `[]`. Usuniętego wiersza nie ma w tabeli, więc nie
+wraca. Pusta tabela bez bieżącego pomiaru daje `null`, jak dotąd. Wynik kcal/d nie jest zgadywany: w sesji pozostaje
+`estKcalPerDay: null`, a po przeładowaniu liczy go kalkulator.
+
+**Dlaczego w kolektorze.** `collectUserData` zasila sesję główną, zapis wizyty i porównania wskaźnika stanu zapisu. Obie
+strony porównania widzą więc te same wiersze. Zapis wizyty i tak najpierw kończy obliczenie, więc treść zwykłych
+wizyt się nie zmienia. Wzrastanie osoby dorosłej (`carryVisitGrowth`, #1390) porównuje zapisane pomiary z kopiami
+w „Spożyciu”. W czasie obliczenia dostaje teraz te same wiersze z historii co po jego zakończeniu. Dla niepełnego
+wiersza nadal czyta tabelę samo.
+
+**Co się nie zmienia.** Wzory, PAL, sposób liczenia kcal/d, progi i jednostki. Reguły parowania wierszy „Wzrastania”
+i „Spożycia” (P-TEMPO-GH-KOPIA, K13). Odtwarzanie sesji i znaczenie `null` oraz `[]`. Format sesji, rekordu i wizyty,
+sejf, synchronizacja, wygląd. Warstwy „Szacowanego spożycia energii” (AGENTS § 5) i ich pliki.
+
+**Klasyfikacja i wpływ kliniczny.** Zmiana funkcjonalna (integralność sesji roboczej), nie kliniczna w rozumieniu
+AGENTS § 3. Skutek dla lekarza jest jednak widoczny: po F5 wynik kcal/d, ocena ryzyka zaburzeń odżywiania i plan diety
+powstają z pełnej historii, a nie z jednego pomiaru. Wizyty zapisane wcześniej bez historii spożycia nie są naprawiane;
+ich pomiary są nadal w „Wzrastaniu”. Źródło medyczne: nie dotyczy.
+
+**Przypadek `wejście → oczekiwany wynik`** (dane fikcyjne). Fikcyjny Antoni, ur. 2013-06-17, wcześniejsze pomiary:
+7 l. 123,6 cm 23,9 kg; 9 l. 135 cm 29,9 kg; 10 l. 141 cm 33 kg; 12 l. 153 cm 40 kg; 13 l. 158 cm 46 kg. Nowa wizyta
+2026-12-22 (13 l. 6 mies.), 160 cm i 48 kg, F5 przed końcem obliczenia.
+- Oczekiwany wynik: pięć wcześniejszych wierszy i bieżący 160 cm/48 kg, 2436 kcal/d, tak samo jak bez przeładowania.
+  Zakończona wizyta ma sześć pomiarów i 2436 kcal/d.
+- Na `audyt`: tylko bieżący wiersz, brak kcal/d; zakończona wizyta ma jeden pomiar i `estKcalPerDay: null`.
+
+**Strażnicy.**
+- `tests/e2e/spozycie-f5-po-pomiarze.spec.mjs` (2; komputer; prawdziwy `index.html`, sejf efemeryczny, sieć tylko
+  127.0.0.1): wpis i F5, drugie F5 w trakcie odtwarzania, zapis wizyty; usunięty pomiar nie wraca, a „Wyczyść” usuwa
+  wszystko. Obliczenie jest wstrzymane tylko w zamykanym dokumencie, więc wynik nie zależy od szybkości przeglądarki.
+- `tests/unit/spozycie-f5-historia.test.mjs` (6): tożsamość pomiarów, Free, niepełne dane, usunięty wiersz i pusta
+  tabela, pierwszeństwo zatwierdzonego wyniku, brak modułów kalkulatora.
+- Kontrola negatywna (`vilda_data_import_export.js` z `audyt` `68eebb2`): przeglądarkowe czerwone 2 z 2, jednostkowe
+  4 z 6. Dwa zielone opisują zachowanie, które się nie zmienia (pierwszeństwo tablicy, brak modułów).
+- Zmienione pomocniki: `tests/support/spozycie-sesja-glowna.mjs` (test B) i `tests/support/docpro-zapisz-i-zamknij.mjs`
+  (wariant „odtworzenie”). Powód: uzupełnienia w P-SPOZYCIE-SESJA i P-DOCPRO-ZAPISZ-ZAMKNIJ.
+
+**Czego ta zmiana nie obejmuje.**
+- **Poprawianie zapisanej wizyty.** Tam tabela „Spożycia” jest po F5 pusta także po zakończonym obliczeniu, z innej
+  przyczyny (wyzerowanie karty po zmianie wieku). Naprawia to #1383. Sprawdzone razem: samo #1383 zachowuje historię po
+  F5 wykonanym po 6 s, ale nie od razu po wpisie; #1383 z tą poprawką w obu przypadkach. Zmiany się uzupełniają.
+- **Usunięcie wiersza i F5 w ciągu ok. 200 ms.** Usunięcie wiersza nie zeruje `window.intakeHistory`, więc sesja dostaje
+  jeszcze starą tablicę i wiersz wraca w „Spożyciu”, a w „Wzrastaniu” go nie ma. Zachowanie identyczne na `audyt`.
+  Zgłoszone właścicielowi jako osobny błąd.
+
+**Wersje.** `vilda_data_import_export.js` 175 → 176 (`index.html`, `docpro.html`, `kalkulator-klirens.html`, `vilda_smoke_tests.js`); precache append-only; `SW_VERSION` 1.1.856 → 1.1.857 (+ pin w `tests/unit/klirens-ui-model.test.mjs`); `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje` względem `audyt` `f80501b`.
+
+**Akceptacja właściciela** (2026-12-23, PR #1393): na pytanie, czy to zmiana funkcjonalna, a nie kliniczna, i czy zdjąć
+„NIE SCALAĆ”: „Potwierdzam, zdejmij”.
+
+**Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Czy zlecić osobny błąd z usuniętym wierszem.
 
 ## Gabinet: „Zakończ wizytę” zamyka nową wizytę za pierwszym kliknięciem także na wolnym urządzeniu (P-ZAKONCZ-WIZYTE-ODCISK, SW 1.1.763, `vilda_data_import_export.js` 147, 2026-12-14)
 
@@ -47099,7 +47182,8 @@ z etapu 1 — i wykres), karta porównania, Historia oraz monitor DocPro wczytan
 
 **Karta pacjenta — sekcja „Wpisy leczenia”** (między kafelkiem a panelem; `VildaDziennikOtylosciUI`): wpisy od najnowszego
 (5 + „Pokaż wszystkie”), masa i wzrost ze źródłem („gabinet”/„pacjent”), BMI, dawka, „Popraw”, „Usuń” (z „Cofnij” i listą
-usuniętych z „Przywróć”), „Wybierz wersję” przy konflikcie. Przycisk **„+ Kontynuacja”** otwiera okno bez wczytywania
+usuniętych z „Przywróć”), „Wybierz wersję” przy konflikcie. *(Od 2026-12-22, P-OTYLOSC-PRZYWROC:
+„Przywróć” sprawdza reguły cykli, a „Popraw” pyta, gdy nowa data przenosi wpis do innego cyklu.)* Przycisk **„+ Kontynuacja”** otwiera okno bez wczytywania
 pacjenta: data pomiaru (obowiązkowa, pusta przy otwarciu), masa (obowiązkowa) ze źródłem (domyślnie „Pacjent”), wzrost
 opcjonalny ze źródłem, lek z ostatniego wpisu (zmiana leku — w DocPro), dawka podpowiedziana z ostatniego wpisu,
 komentarz. Pod masą zmiana od poprzedniego wpisu; przy wzroście — podpowiedź okna oceny ChPL u dziecka („Trwa okno oceny
@@ -47241,7 +47325,8 @@ PO-8), a wpis usunięty na obu urządzeniach zniknie z leczenia i z oceny (PO-7)
    ma dwie treści pod tym samym numerem wersji („Scal pacjentów”), zapisuje się ta, przy której lekarz kliknął „Zostaw tę wersję”.
 4. *Wersja, której tu nie ma* (DO14 e). Trzy przypadki:
    - zapis wizyty wskazuje wersję, o której nie mówi żadna notatka, z innym pomiarem albo leczeniem niż bieżąca;
-   - lista ma pod tą samą wersją inny pomiar niż notatki;
+   - lista ma pod tą samą wersją inny pomiar niż notatki tego wpisu i jego powtórek *(od SW 1.1.856; w wersjach 1.1.851–1.1.855 zasłaniał to taki
+     sam pomiar innego wpisu z tego dnia)*;
    - lista mówi, że przy zapisie wizyty wpis miał jeszcze inną wersję (pole `dziennik.inne` z numerami; w dawnych listach samo
      `konflikt`, a gdy numeru nie znamy — `dziennik.brakuje`), a jej notatki nie ma. Treści tej wersji lista nie podaje, więc nie
      da się sprawdzić, czy zmieniłaby ocenę. Gdy dawna lista mówi `konflikt`, a w notatkach są już dwie bieżące wersje, w tym ta
@@ -47449,6 +47534,76 @@ PO-8), a wpis usunięty na obu urządzeniach zniknie z leczenia i z oceny (PO-7)
 wróciłyby na listę z dawną treścią. U tych pacjentów ocena znów liczyłaby się ze starej masy, a pomiar usunięty w nowej wersji
 byłby widoczny. Jednakowe poprawki i podwójne usunięcia znów byłyby „dwiema wersjami”. Tak samo widzi je urządzenie jeszcze
 niezaktualizowane, dlatego oba urządzenia trzeba zaktualizować razem.
+
+## Leczenie otyłości — „Przywróć” sprawdza reguły cykli, a „Popraw” pyta przy zmianie cyklu (P-OTYLOSC-PRZYWROC, SW 1.1.856, `vilda_cykle_leczenia.js` 20, `vilda_auth_ui.css` 109, 2026-12-22)
+
+Etap 1 planu `docs/OTYLOSC_DO_KARTY_PLAN.md`, PR 3 (punkt 8). Makieta: plansze K4 i K5 (komputer i telefon), przyjęte przez
+właściciela 2026-12-22. Dotyczy tylko Kontynuacji w Karcie pacjenta. Reguły cykli R1–R9 (P-OTYLOSC-CYKLE), progi, ocena wg
+ChPL, zapis wpisu i sejf się nie zmieniają.
+
+**Dotąd.** Przy usuniętej Kontynuacji, która nie pasowała już do cykli, stało „Dodaj ponownie w DocPro →” bez powodu, a „Cofnij”
+kończyło się odmową. „Przywróć” samo reguł cykli nie sprawdzało, ale pokazywało się tylko tam, gdzie wpis do nich pasował (na ok.
+56 tys. losowych układów ani jednego wyjątku). „Popraw” przenosiło wpis do innego cyklu bez słowa, np. po pomyłce w miesiącu,
+a od wpisów cyklu zależą redukcja i ocena wg ChPL.
+
+**„Przywróć” (K4).**
+
+1. Przywracany wpis przechodzi te same reguły co nowa Kontynuacja z tą datą (`VildaCykleLeczenia.sprawdz`, `dodaj`).
+2. Gdy nie pasuje, „Przywróć” jest nieaktywne, a pod nim stoi powód: „Nie można przywrócić: …” — data po Zakończeniu leczenia,
+   data przed Włączeniem, przerwa między cyklami albo inny lek niż w cyklu. Zastępuje to „Dodaj ponownie w DocPro →”. Przy
+   przerwie, dacie przed Włączeniem i innym leku monitor w DocPro i tak odmawia. Przy dacie po Zakończeniu monitor pozwala
+   zapisać wpis jako Włączenie nowego cyklu albo cykl bez Włączenia; ta droga nadal jest, ale już nie z listy usuniętych, więc
+   pomiar trzeba wpisać od nowa (tak pokazuje przyjęta plansza K4). Nowy cykl zaczyna „Włączenie w DocPro →” w nagłówku karty.
+3. „Dodaj ponownie w DocPro →” zostaje przy usuniętym Włączeniu i Zakończeniu, przy Kontynuacji, która byłaby pierwszym wpisem
+   cyklu bez Włączenia (także gdy nie ma już innych wpisów), i gdy leku jej albo poprzedniego wpisu nie da się rozpoznać.
+4. „Cofnij” tuż po usunięciu działa dla każdego wpisu z datą, poza jednym układem: Zakończenie i Włączenie z tego samego dnia
+   (niżej, „Granice”). Znika, gdy potem przebieg się zmienił i wpis już nie pasuje; powód stoi wtedy przy wpisie w „Usuniętych
+   wpisach”.
+5. Dawnego wpisu bez daty te reguły nie sprawdzają. Wraca, gdy według wieku stoi po wpisie z tym samym lekiem, jak dotąd.
+
+**„Popraw” (K5).**
+
+1. Gdy nowa data przenosi wpis do innego cyklu, okno pyta: „Nowa data przenosi wpis z cyklu 2 do cyklu 1 (Wegovy,
+   10.01–01.03.2026). Zapisać poprawkę?”. „Popraw datę” wraca do pola daty i niczego nie zapisuje. „Zapisz mimo to” zapisuje.
+2. Zgoda dotyczy jednego pytania: data z jeszcze innego cyklu pyta od nowa. Poprawka bez zmiany daty nigdy o cykl nie pyta.
+3. Data, przy której wpis zostałby sam w nowym cyklu (po Zakończeniu leczenia), jest odrzucana tym samym zdaniem co przy
+   „+ Kontynuacja”: „Ta data nie należy do aktywnego cyklu leczenia. Nowy cykl zaczyna się od Włączenia — dodaj je w DocPro przy
+   wizycie.”. Makieta tego przypadku nie pokazywała.
+4. Pytania w oknie wpisu (także o datę z przyszłości i o drugi wpis z tą samą datą i masą) przewijają okno tak, żeby przyciski było widać
+   na telefonie.
+5. Główne przyciski okna wpisu („Zapisz wpis”, „Zapisz poprawkę”, „Zapisz mimo to”) są w kolorze, jak na planszy; dotąd wybielał je
+   ogólny styl przycisków.
+
+**Przypadki** (dane fikcyjne; testy `tests/unit/karta-leczenie.test.mjs`, „P-OTYLOSC-PRZYWROC”, i
+`tests/e2e/otylosc-dziennik-karta*.spec.mjs`):
+
+| Wejście | Dotąd | Teraz |
+|---|---|---|
+| Włączenie 14.04.2026; Kontynuacja 14.07.2026 usunięta; potem Zakończenie 01.07.2026 | „Dodaj ponownie w DocPro →”, bez powodu | „Przywróć” nieaktywne; „14.07.2026 jest po Zakończeniu leczenia (01.07.2026). Nowy cykl zaczyna się od Włączenia.” |
+| cykl 1: 10.01–01.03.2026, cykl 2 od 14.04.2026; Kontynuacja z 14.07.2026 dostaje datę 14.02.2026 | zapis bez pytania | pytanie; zapis dopiero po „Zapisz mimo to” |
+| Włączenie 14.04.2026, Zakończenie 01.09.2026; Kontynuacja z 14.07.2026 dostaje datę 05.10.2026 | zapis: cykl 2 bez Włączenia | odmowa, wpis bez zmian |
+| ta sama data albo inna w tym samym cyklu | zapis | zapis bez pytania |
+
+**Wpływ kliniczny.** Żaden wynik nie jest liczony inaczej. Zmienia się to, które poprawki i przywrócenia dochodzą do skutku.
+
+**Granice.** Monitor w DocPro ma własne pytania i odmowy, bez zmian. Wpis zapisany wcześniej poza cyklem zostaje tam, gdzie jest.
+Gdy Zakończenie i Włączenie mają tę samą datę (zmiana leku bez przerwy), odczyt dziennika bywa odwrotny i Włączenie staje przed
+Zakończeniem. „Cofnij” i „Przywróć” wpisu z nowego cyklu mogą wtedy odmówić, z powodem „po Zakończeniu leczenia”; dotąd też nie
+przywracały. Usuwa to reguła kolejności wpisów z jednego dnia (DO13, PR 2). Nie sprawdzono Safari ani prawdziwych danych.
+
+## Leczenie otyłości — lek z „Ustaw” zostaje na dawnych punktach (P-OTYLOSC-USTAW-LEK, SW 1.1.856, `obesity_therapy_monitor.js` 37, 2026-12-22)
+
+**Zmiana kliniczna: NIE** (progi, reguły cykli i ocena wg ChPL bez zmian; poprawka błędu zapisu).
+
+**Dotąd.** „Ustaw” w DocPro dopisuje wybrany lek punktom, które go nie mają. U pacjenta bez dziennika leczenia lek znikał z tych
+punktów po następnym dodaniu albo usunięciu wpisu: odczyt dziennika brał listę sprzed „Ustaw” i bez leku przenosił ją do
+dziennika. Bez leku ocena wg ChPL jest niedostępna.
+
+**Teraz.** „Ustaw” dopisuje lek także na liście, do której dziennik dokłada wpisy (`Dzustaw`). Lek zostaje na punkcie i przechodzi
+z nim do dziennika. Wpisy, które są już w dzienniku, działają jak dotąd: lek trzyma się wersji wpisu do zapisu wizyty (P-OTYLOSC-PORZADEK).
+
+**Przypadek** (dane fikcyjne; `tests/unit/monitor-otylosci-dziennik.test.mjs`): dawne punkty 14.04.2026 80 kg i 04.08.2026 77 kg bez
+leku, „Ustaw” Wegovy, potem Kontynuacja 13.10.2026 75,2 kg. Dotąd oba dawne punkty znów bez leku; teraz oba z Wegovy, także w dzienniku.
 
 ## Dziennik zdarzeń: odsyłanie poprawionych wizyt po zastosowaniu zmiany z innego urządzenia — uśpione (P-ZBIEZNOSC-ZDARZEN, E3-PR0c, SW 1.1.552, `vilda_vault.js` 281, 2026-11-17)
 

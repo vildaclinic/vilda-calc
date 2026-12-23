@@ -1064,8 +1064,8 @@
   "sha256": "0a8e1c8a5d6611b0a4c62cbe391ad70d0a88fc21151bbef853e6c21b26d8f82f"
  },
  "obesity_therapy_monitor.js": {
-  "v": 36,
-  "sha256": "1ef16d0a8e7c068638475fa38b3979e92acba941a4cfcd1009dae5fe7132e7cf"
+  "v": 37,
+  "sha256": "a2d0abd23e98e2ace04874886e90f41ac1de409435cbf25717a55110d660a586"
  },
  "pdfmake.min.js": {
   "v": 1,
@@ -1168,8 +1168,8 @@
   "sha256": "e277d8f3787228ed7bad34ebc873873d7be0147cd43ee7dc3c8f393377c83c5d"
  },
  "vilda_auth_ui.css": {
-  "v": 108,
-  "sha256": "498249045b5b773bcedbb81cc98933d6f4c40035b4fa2c5a5fe28078183d8665"
+  "v": 109,
+  "sha256": "5953bc41f37785126e4e53e110794c6dccce37ba22bea8d2f46281e4b9f72058"
  },
  "vilda_auth_ui.js": {
   "v": 631,
@@ -1296,8 +1296,8 @@
   "sha256": "9ac6d28b26b80f703bc7783fa56d18fe2b6c87aae71d62748152968d9a4462a1"
  },
  "vilda_chrome.js": {
-  "v": 456,
-  "sha256": "5e0524c5c38e80b995ead2c1a12438055b278b0e05495b55e1c497610116250e"
+  "v": 457,
+  "sha256": "9eeb19d747682de5791a04b0a64be757b8a9e8f766f292fab1c2894e2cb39212"
  },
  "vilda_clear_recovery.js": {
   "v": 1,
@@ -1320,12 +1320,12 @@
   "sha256": "326ea4b7ce7710cc24181edcdff104a4d67d83ae56878a552448c30dff0b7e2b"
  },
  "vilda_cykle_leczenia.js": {
-  "v": 19,
-  "sha256": "0d5b3abbbc8de6a98111f7874a99667b7a2f300c37eb3382327b165a774014d2"
+  "v": 20,
+  "sha256": "288e78195c8432eb888ee57d39e65928e96ccf320c97c5a49ce5f9ba328688eb"
  },
  "vilda_data_import_export.js": {
   "v": 176,
-  "sha256": "c375ae39eeeb4715596bce42f403d770ba02eae75a819452948ada91c507e76a"
+  "sha256": "7ce2eaa054cb427c97d44b233aa7c4d90a141c70b9e910916712c5427b055085"
  },
  "vilda_data_safety_explainer.js": {
   "v": 5,
@@ -2240,8 +2240,8 @@
   "sha256": "61fecedd9b2f6ac3d4ee277679b1e6b15e17abf545196657c628d031253d7431"
  },
  "vilda_session_bridge.js": {
-  "v": 358,
-  "sha256": "c2646631ddf33281fbfddef3f8acb96611065711a50bd91558806c5bb93a9422"
+  "v": 359,
+  "sha256": "13be65fa8659e22239955adb8d20f29649c89bc7d81a0b7027d5d15eba5c2f9d"
  },
  "vilda_sga_birth_results.css": {
   "v": 1,

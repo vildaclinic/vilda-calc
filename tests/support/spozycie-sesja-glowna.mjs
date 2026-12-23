@@ -109,10 +109,11 @@ export async function przejscieDoDocProZarazPoWpisie(page) {
 
 // B: widoczny Start. Pod obciążeniem ostatni zapis sesji (wskaźnik stanu zapisu,
 // compareStatusAfterPersist → saveMainSessionNow z force) trafia w chwilę, gdy obliczenie
-// spożycia czeka w kolejce: zapisuje historię null i kasuje odłożony zapis po zdarzeniu.
+// spożycia czeka w kolejce, i kasuje odłożony zapis po zdarzeniu. Od P-SPOZYCIE-F5 taki zapis
+// niesie wiersze z tabeli (wcześniej: null), ale nadal bez wyniku kcal/d.
 // Test ustawia ten układ deterministycznie: ten sam zapis wykonuje się tuż przed obliczeniem
 // (jednorazowe opakowanie calcEstimatedIntake). Przed P-SPOZYCIE-SESJA nic później nie
-// zapisywało wyniku — sesja zostawała z null.
+// zapisywało wyniku.
 export async function zapisSesjiPrzedKoncemObliczenia(page) {
   const { start, dialogi } = await nowaWizyta(page);
   // Lekarz wpisuje pomiar po ponowieniu „change” 3,2 s po wczytaniu wizyty: to ponowienie planuje
@@ -131,7 +132,7 @@ export async function zapisSesjiPrzedKoncemObliczenia(page) {
       window.calcEstimatedIntake = oblicz;
       const zapisano = window.VildaDataImportExport.saveMainSessionNow({ force: true });
       window.__zapisPrzedObliczeniem = { wynikPrzed: window.intakeHistory, zapisano,
-        sesja: window.VildaPersistence.readMainSession()?.intake?.history ?? null };
+        sesja: window.VildaPersistence.readMainSession()?.intake ?? null };
       return oblicz.apply(this, arguments);
     };
     for (const [id, value] of [['weight', masa], ['height', wzrost]]) {
@@ -142,12 +143,13 @@ export async function zapisSesjiPrzedKoncemObliczenia(page) {
     }
   }, [MASA, WZROST]);
   await start.waitForFunction(() => window.__zapisPrzedObliczeniem && Array.isArray(window.intakeHistory));
-  expect(await start.evaluate(() => window.__zapisPrzedObliczeniem), 'zapis sesji w czasie, gdy obliczenie czeka: historia null')
-    .toEqual({ wynikPrzed: null, zapisano: true, sesja: null });
-  await expect.poll(() => start.evaluate(() => {
-    const h = window.VildaPersistence.readMainSession()?.intake?.history;
-    return Array.isArray(h) && JSON.stringify(h) === JSON.stringify(window.intakeHistory) ? h.length : null;
-  }), { timeout: 10_000, message: 'Start uzupełnił sesję główną wynikiem obliczenia' }).toBeGreaterThan(0);
+  const przed = await start.evaluate(() => window.__zapisPrzedObliczeniem);
+  expect(przed, 'zapis sesji w czasie, gdy obliczenie czeka: bez wyniku kcal/d')
+    .toMatchObject({ wynikPrzed: null, zapisano: true, sesja: { estKcalPerDay: null } });
+  expect(przed.sesja.history, 'wiersze z tabeli są już tymi, które zatwierdzi obliczenie')
+    .toEqual(await start.evaluate(() => window.intakeHistory));
+  await expect.poll(() => start.evaluate(() => window.VildaPersistence.readMainSession()?.intake?.estKcalPerDay ?? null),
+    { timeout: 10_000, message: 'Start uzupełnił sesję główną wynikiem obliczenia' }).toBeGreaterThan(0);
   await sesjaMaHistorieStartu(start, start);
   const poWpisie = (await zapisy(page)).slice(odWpisu);
   expect(poWpisie.every(row => row.ramka === 'Start' && !row.ukryta), 'zapisy tylko z aktywnego Startu').toBe(true);
