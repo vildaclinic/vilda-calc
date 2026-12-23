@@ -193,6 +193,8 @@ export const SCENARIUSZE_OTYLOSCI = Object.freeze({
     'otylosc-skok-docpro.spec.mjs', 'otylosc-skok-lifetime.spec.mjs', 'otylosc-docpro-powloka.spec.mjs',
     // Formularz punktu po zmianie pacjenta na samodzielnej stronie DocPro (P-OTYLOSC-FORMULARZ-PACJENT).
     'otylosc-formularz-pacjent.spec.mjs', 'otylosc-formularz-pacjent-mobile.spec.mjs',
+    // Zgoda na lek poza ChPL w „Zaleceniach” przy zmianie pacjenta (P-OTYLOSC-ZGODA-CHPL).
+    'otylosc-zgoda-poza-chpl.spec.mjs',
   ]),
   zrodla: zrodlaOtylosci('obesity_therapy_monitor.js', 'obesity_therapy.js', 'obesity_response_criteria.js',
     'vilda_cykle_leczenia.js', 'vilda_skok_docpro.js', 'docpro.html'),

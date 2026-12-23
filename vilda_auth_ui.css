@@ -4147,8 +4147,31 @@ textarea.vdo-input {
   font-size: 12px;
 }
 
+.vilda-kg-trend-tabela--ciasno small {
+  white-space: normal;
+}
+
 .vilda-kg-trend-ciag {
   white-space: nowrap;
+}
+
+/* IGF-1 w tabeli: doba po dawce, wynik z kontroli i „⚠” przy leku tygodniowym (decyzje 5C 5 i 6, 2026-12-23) */
+.vilda-kg-trend-dop {
+  display: block;
+  color: #5b6672;
+  font-size: 12px;
+}
+
+.vilda-kg-trend-dop--uwaga {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.vilda-kg-trend-przypis {
+  margin: var(--space-8px) 0 0;
+  color: #5b6672;
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 .vilda-kg-trend-tabela--wiek2 td:first-child .vilda-kg-trend-ciag {
@@ -4926,4 +4949,12 @@ textarea.vdo-input {
   font-size: 0.85rem;
   font-weight: 600;
   line-height: 1.45;
+}
+
+/* 5D 2 (decyzja właściciela 2026-12-23; makieta 5D-1): zdanie pod polem „IGF-1 (wynik z kontroli)” przy leku tygodniowym. */
+.vilda-pne-igf-doba {
+  margin-top: var(--space-4px);
+  color: #5b6672;
+  font-size: .72rem;
+  line-height: 1.4;
 }

@@ -501,6 +501,8 @@ describe('rata 3 — API modelu (wersja 2) i teksty', () => {
       // Krok 5-0, A i B (decyzje K5 1–13, 2026-12-12): unieważnienie całego kursu i połączenie kursów.
       'kursZamknietyPunktu', 'zakresKursu', 'planUniewaznieniaKursu', 'planPolaczeniaKursow', 'planyKursu', 'punktyKursuKrotko',
       'tekstPoKursie', 'punktyCyfra', 'ocenOperacji',
+      // 5D 4 (2026-12-23): usunięcie całego kursu dodanego w tej wizycie.
+      'planUsunieciaKursu',
       // Decyzje O 1–4 (2026-12-12): notatki o unieważnieniu jednej próby zapisu i ich cofnięcie.
       'zapiszNotatkiProby', 'cofnijNotatki', 'tekstPoCofnieciu',
       // Krok 5-0, C (decyzje K5 6–10, 2026-12-12): wcześniejszy kurs leczenia.
@@ -1393,25 +1395,25 @@ describe('rata 3 — ocenUsuniecia (sekcja 5.4; teksty P-7, P-8; C3)', () => {
     expect(r).toEqual({ ok: true, punkt: R[6], lista: R.slice(0, 6) });
     expect(r.lista).not.toBe(R);
   });
-  it('D2: jedyne Włączenie kursu z innymi punktami — tekst usunięcia (bez zdania o DocPro: kurs ostatni)', () => {
+  it('D2: jedyne Włączenie kursu z innymi punktami — tekst usunięcia (bez zdania o późniejszych kursach: kurs ostatni)', () => {
     expect(us(R1, 'r1-1')).toEqual({ ok: false, kod: 'kurs-bez-wlaczenia', pola: [],
       komunikat: 'Nie usunięto: to jedyne „Włączenie leczenia” kursu, który ma inne punkty. Popraw je w edycji albo najpierw usuń pozostałe punkty kursu.' });
   });
-  it('D3, D6 (decyzja 6, P-7 + P-8): kurs zamknięty przed późniejszym kursem — „Nie usunięto:” i „Taki kurs usuniesz na razie w DocPro.”', () => {
+  it('D3, D6 (decyzja 6, P-7 + P-8): kurs zamknięty przed późniejszym kursem — „Nie usunięto:” i „Ten kurs usuniesz po usunięciu późniejszych kursów.”', () => {
     expect(us(G, 'g-z9')).toEqual({ ok: false, kod: 'kursy-sprzeczne', pola: [],
       komunikat: 'Nie usunięto: kursy leczenia stałyby się sprzeczne. Punkt „Włączenie leczenia” (7 l. 0 mies.): '
-        + 'Ten kurs leczenia ma już punkt „Włączenie leczenia”. Nowe Włączenie można dodać po „Zakończeniu leczenia”. Taki kurs usuniesz na razie w DocPro.' });
+        + 'Ten kurs leczenia ma już punkt „Włączenie leczenia”. Nowe Włączenie można dodać po „Zakończeniu leczenia”. Ten kurs usuniesz po usunięciu późniejszych kursów.' });
     // Przykład z decyzji właściciela: W 7;0, Z 7;6, potem W 8;0.
     const L = zamroz([punkt('d-w', 'start', 7, 0, 21, 117, 0.5), punkt('d-z', 'end', 7, 6, 22, 119, 0.5), punkt('d-w2', 'start', 8, 0, 23, 120, 0.6)]);
     expect(us(L, 'd-w').komunikat).toBe('Nie usunięto: to jedyne „Włączenie leczenia” kursu, który ma inne punkty. Popraw je w edycji albo '
-      + 'najpierw usuń pozostałe punkty kursu. Taki kurs usuniesz na razie w DocPro.');
+      + 'najpierw usuń pozostałe punkty kursu. Ten kurs usuniesz po usunięciu późniejszych kursów.');
     expect(us(L, 'd-z')).toMatchObject({ ok: false, kod: 'kursy-sprzeczne' });
-    expect(us(L, 'd-z').komunikat.endsWith(' Taki kurs usuniesz na razie w DocPro.')).toBe(true);
+    expect(us(L, 'd-z').komunikat.endsWith(' Ten kurs usuniesz po usunięciu późniejszych kursów.')).toBe(true);
     expect(us(L, 'd-w2')).toMatchObject({ ok: true, lista: [L[0], L[1]] });
-    // Ostatni kurs (W 10;0 w G) — bez zdania o DocPro.
+    // Ostatni kurs (W 10;0 w G) — bez zdania o późniejszych kursach.
     expect(us(G, 'g-w10').komunikat).toBe('Nie usunięto: to jedyne „Włączenie leczenia” kursu, który ma inne punkty. Popraw je w edycji albo najpierw usuń pozostałe punkty kursu.');
   });
-  it('DECYZJE.wariantKursuZamknietego (P-8) działa: false — te same odmowy bez zdania „Taki kurs usuniesz na razie w DocPro.”', () => {
+  it('DECYZJE.wariantKursuZamknietego (P-8) działa: false — te same odmowy bez zdania „Ten kurs usuniesz po usunięciu późniejszych kursów.”', () => {
     // Moduł wykonany ze źródła z przełącznikiem ustawionym na false (jedna linia decyzji), w świeżym oknie.
     const zrodlo = fs.readFileSync(new URL('../../vilda_gh_punkty_karta.js', import.meta.url), 'utf8');
     const linia = /(\n {4}wariantKursuZamknietego: )true,/;
@@ -1427,7 +1429,7 @@ describe('rata 3 — ocenUsuniecia (sekcja 5.4; teksty P-7, P-8; C3)', () => {
     expect(M2.ocenUsuniecia(G, 'g-z9', M2.odciskPunktu(G[2])).komunikat).toBe('Nie usunięto: kursy leczenia stałyby się sprzeczne. Punkt '
       + '„Włączenie leczenia” (7 l. 0 mies.): Ten kurs leczenia ma już punkt „Włączenie leczenia”. Nowe Włączenie można dodać po „Zakończeniu leczenia”.');
     // VildaGhPunkty dopisuje zdanie zawsze (DocPro tej funkcji nie woła); przełącznik jest w Karcie.
-    expect(x.VildaGhPunkty.sprawdzUsuniecie(L, 'd-w').komunikat.endsWith(' Taki kurs usuniesz na razie w DocPro.')).toBe(true);
+    expect(x.VildaGhPunkty.sprawdzUsuniecie(L, 'd-w').komunikat.endsWith(' Ten kurs usuniesz po usunięciu późniejszych kursów.')).toBe(true);
     // Odmowy spoza kursu zamkniętego i zgody — bez zmian.
     for (const [lista, id] of [[R1, 'r1-1'], [R1, 'r1-7'], [G, 'g-w10'], [L, 'd-w2']]) {
       const pk = lista.find((c) => c.id === id);
@@ -1492,6 +1494,8 @@ describe('rata 3 — odmowy usunięcia zawsze „Nie usunięto:” (A6), teksty 
       [Z.TEKSTY.bladZapisu, U.bladListy],
       [A.KOMUNIKATY.odswiez, 'Nie usunięto: aplikacja nie wczytała się w całości. Odśwież stronę i spróbuj ponownie.'],
       [NAPRAWA_W(2), 'Nie usunięto:' + NAPRAWA_W(2).slice('Nie zapisano:'.length)],
+      // 5D 4: „Usuń cały kurs” — odmowa wspólna z unieważnieniem kursu.
+      [T.kursZmieniony, 'Nie usunięto: punkty tego kursu zmieniły się, gdy okno było otwarte. Zamknij okno i otwórz je ponownie.'],
     ];
     for (const [wejscie, wynik] of kanalu) {
       expect(M.tekstUsuniecia(wejscie), wejscie).toBe(wynik);
@@ -2899,11 +2903,11 @@ describe('krok 3 — unieważnienie punktu z wcześniejszej wizyty (R-02)', () =
     expect(M_BEZ.ocenUsuniecia(UW, 'c', M_BEZ.odciskPunktu(UW[2]), { kanal: 'wizyta', wczesniejsze: ['c'] })).toMatchObject({ ok: true });
   });
 
-  it('ocenUniewaznienia: lista „po” jak usunięcie; odmowy reguły kursów z „Nie unieważniono:” i bez zdania o DocPro', () => {
+  it('ocenUniewaznienia: lista „po” jak usunięcie; odmowy reguły kursów z „Nie unieważniono:” i bez zdania o późniejszych kursach', () => {
     expect(M.ocenUniewaznienia(UW, 'c', M.odciskPunktu(UW[2]))).toEqual({ ok: true, punkt: UW[2], lista: UW.slice(0, 2) });
     expect(M.ocenUniewaznienia(UW, 'a', M.odciskPunktu(UW[0]))).toEqual({ ok: false, kod: 'kurs-bez-wlaczenia', pola: [],
       komunikat: 'Nie unieważniono: to jedyne „Włączenie leczenia” kursu, który ma inne punkty. Popraw je w edycji albo najpierw unieważnij pozostałe punkty kursu.' });
-    // Kurs zamknięty przed późniejszym kursem (P-8 w usuwaniu) — bez „Taki kurs usuniesz na razie w DocPro.”.
+    // Kurs zamknięty przed późniejszym kursem (P-8 w usuwaniu) — bez „Ten kurs usuniesz po usunięciu późniejszych kursów.”.
     const r = M.ocenUniewaznienia(G, 'g-z9', M.odciskPunktu(G[2]));
     expect(r).toMatchObject({ ok: false, kod: 'kursy-sprzeczne' });
     expect(r.komunikat.startsWith('Nie unieważniono: kursy leczenia stałyby się sprzeczne.')).toBe(true);
@@ -2914,7 +2918,7 @@ describe('krok 3 — unieważnienie punktu z wcześniejszej wizyty (R-02)', () =
     expect(M.ocenUniewaznienia(UW, 'brak', null).komunikat.startsWith('Nie unieważniono: ')).toBe(true);
   });
 
-  it('tekstUniewaznienia: przedrostek „Nie unieważniono:”, zdanie o DocPro zdjęte, tekst już z przedrostkiem bez zmian', () => {
+  it('tekstUniewaznienia: przedrostek „Nie unieważniono:”, zdanie o późniejszych kursach zdjęte, tekst już z przedrostkiem bez zmian', () => {
     expect(M.tekstUniewaznienia('Nie zapisano: coś.')).toBe('Nie unieważniono: coś.');
     expect(M.tekstUniewaznienia('Nie usunięto: coś. ' + A.KOMUNIKATY.kursZamknietyUsuniecie)).toBe('Nie unieważniono: coś.');
     expect(M.tekstUniewaznienia(T.odmowyUniewaznienia.opis)).toBe(T.odmowyUniewaznienia.opis);

@@ -1,0 +1,109 @@
+import fs from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { atrapaDokumentu } from '../support/atrapa-dom-lekka.mjs';
+import { loadBrowserScript } from '../support/load-browser-script.mjs';
+
+// P-OTYLOSC-ZGODA-CHPL (docs/clinical/ALGORITHMS.md; plan docs/OTYLOSC_DO_KARTY_PLAN.md, Z35): zgoda lekarza na lek poza
+// ChPL trwa, dopóki ten preparat jest wybrany. Zmiana pacjenta czyści listy, więc przy następnym aplikacja pyta od nowa.
+// Test uruchamia cały produkcyjny obesity_therapy.js z jego funkcją startową na lekkiej atrapie strony. Prawdziwe drogi
+// zmiany pacjenta („Baza pacjentów”, „Wyczyść”, „Zamknij kartę”): tests/e2e/otylosc-zgoda-poza-chpl.spec.mjs.
+// Dane wyłącznie FIKCYJNE.
+
+const ZRODLO = fs.readFileSync(new URL('../../obesity_therapy.js', import.meta.url), 'utf8');
+const POLA = ['age', 'weight', 'height'];
+const ELEMENTY = ['obesityButtonWrapper', 'toggleObesityTherapy', 'obesityCard', 'obesityEligibilityBox', 'obesityResult',
+  'obesityCopyRec', 'obesityShowDosing', 'obesityDoseSection', 'obesityDoseContent', 'obesityInfoSection', 'obesityInfoList',
+  'obesityShowSources', 'obesitySourcesSection', 'obesitySourcesList', 'obesityActionsRow', 'obesityShowExtras'];
+
+function strona() {
+  const doc = atrapaDokumentu();
+  const zwykly = doc.createElement;
+  doc.createElement = (tag) => Object.assign(zwykly(tag), { style: {}, dataset: {}, value: '' });
+  const dodaj = (tag, id) => doc.body.appendChild(Object.assign(doc.createElement(tag), { id }));
+  POLA.forEach((id) => dodaj('input', id));
+  ELEMENTY.forEach((id) => dodaj('div', id));
+  ['obesitySubstance', 'obesityBrand'].forEach((id) => dodaj('select', id));
+
+  const odpowiedzi = [];
+  const pytania = [];
+  const okno = {
+    vildaOnReady: (_nazwa, start) => start(),
+    addEventListener() {},
+    confirm(tekst) { pytania.push(tekst); return odpowiedzi.shift() ?? false; },
+  };
+  loadBrowserScript('obesity_response_criteria.js', okno);
+  new Function('window', 'document', 'navigator', 'setInterval', 'setTimeout', ZRODLO)(okno, doc, {}, () => 0, () => 0);
+
+  const el = (id) => doc.getElementById(id);
+  const ustaw = (id, wartosc) => { el(id).value = wartosc; el(id).dispatch('input'); el(id).dispatch('change'); };
+  return {
+    pytania,
+    ustaw,
+    dane: (wiek, masa, wzrost) => [wiek, masa, wzrost].forEach((v, i) => ustaw(POLA[i], v)),
+    // Tak jak reset kart przy zmianie pacjenta (docpro_state_persist.js, Tr): puste pola ze zdarzeniami input i change.
+    wyczysc: () => ['obesitySubstance', 'obesityBrand', ...POLA].forEach((id) => ustaw(id, '')),
+    wybierz(substancja, preparat, zgoda) {
+      if (zgoda !== undefined) odpowiedzi.push(zgoda);
+      el('obesitySubstance').value = substancja; el('obesitySubstance').dispatch('change');
+      el('obesityBrand').value = preparat; el('obesityBrand').dispatch('change');
+    },
+    wynik: () => el('obesityResult').textContent,
+    kopia: () => el('obesityCopyRec').dataset.copyText,
+  };
+}
+const ZALECENIA = 'Zalecenia dla pacjenta – Wegovy (semaglutyd)';
+const ODMOWA = 'Wybór poza ChPL dla tego wieku — zalecenia nie zostały wygenerowane.';
+
+describe('zgoda na lek poza ChPL — „Zalecenia” leczenia otyłości', () => {
+  it('następny pacjent poza wskazaniem dostaje pytanie, choć lek jest ten sam', () => {
+    const s = strona();
+    s.dane('10', '65', '145');
+    s.wybierz('semaglutide', 'wegovy', true);
+    expect(s.pytania).toHaveLength(1);
+    expect(s.wynik()).toContain(ZALECENIA);
+
+    s.wyczysc();
+    s.dane('9', '58', '138');
+    s.wybierz('semaglutide', 'wegovy', false);
+    expect(s.pytania).toHaveLength(2);
+    expect(s.pytania[1]).toContain('Wiek pacjenta (9 l.) jest poza wskazaniem rejestracyjnym ChPL');
+    // Odmowa: bez zaleceń i bez tekstu do skopiowania.
+    expect(s.wynik()).toContain(ODMOWA);
+    expect(s.wynik()).not.toContain(ZALECENIA);
+    expect(s.kopia()).toBe('');
+
+    s.wyczysc();
+    s.dane('11', '70', '150');
+    s.wybierz('semaglutide', 'wegovy', true);
+    expect(s.pytania).toHaveLength(3);
+    expect(s.wynik()).toContain(ZALECENIA);
+  });
+
+  it('ten sam pacjent: zmiana masy, wzrostu i wieku przy wybranym leku nie pyta ponownie', () => {
+    const s = strona();
+    s.dane('10', '65', '145');
+    s.wybierz('semaglutide', 'wegovy', true);
+    s.dane('11', '66', '146');
+    expect(s.pytania).toHaveLength(1);
+    expect(s.wynik()).toContain(ZALECENIA);
+    expect(s.kopia()).toContain('Stosowanie poza wskazaniami rejestracyjnymi ChPL dla wieku pacjenta — decyzja lekarza.');
+  });
+
+  it('ten sam pacjent: wyczyszczenie wyboru i ponowny wybór tego leku pyta jeszcze raz', () => {
+    const s = strona();
+    s.dane('10', '65', '145');
+    s.wybierz('semaglutide', 'wegovy', true);
+    s.ustaw('obesityBrand', '');
+    s.wybierz('semaglutide', 'wegovy', true);
+    expect(s.pytania).toHaveLength(2);
+    expect(s.wynik()).toContain(ZALECENIA);
+  });
+
+  it('lek zgodny z ChPL dla wieku nie pyta', () => {
+    const s = strona();
+    s.dane('13', '70', '160');
+    s.wybierz('semaglutide', 'wegovy');
+    expect(s.pytania).toEqual([]);
+    expect(s.wynik()).toContain(ZALECENIA);
+  });
+});

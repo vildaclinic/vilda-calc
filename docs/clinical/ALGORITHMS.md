@@ -50439,6 +50439,51 @@ Mounjaro i Mysimba są zawsze poza ChPL, a bez potwierdzenia sekcja jest ukryta)
 
 **Wdrożenie.** Od razu przy wydaniu; sejf bez zmian. **Cofnięcie** = rewert PR.
 
+## Leczenie otyłości — „Zalecenia”: zgoda na lek poza ChPL przy każdym pacjencie (P-OTYLOSC-ZGODA-CHPL, SW 1.1.881, `obesity_therapy.js` 17, 2026-12-23)
+
+**Zmiana kliniczna: TAK** (kiedy pojawia się ostrzeżenie; plan, Z35). Granice wieku, dawki i teksty bez zmian. Kierunek
+wybrał właściciel 2026-12-23 („Przygotuj poprawkę zgody”); wersję z PR #1423 zaakceptował klinicznie tego samego dnia
+(„Akceptuję, scal 1423”).
+
+**Dotąd.** Gdy wiek pacjenta jest poniżej wieku z ChPL, „Zalecenia” w DocPro pytają, czy wygenerować je mimo to. Zgoda była
+pamiętana dla leku, nie dla pacjenta. Dopóki strona DocPro nie wczytała się od nowa, następne dziecko poza wskazaniem
+dostawało zalecenia tego samego leku bez pytania. Pozostałe ostrzeżenia były: grupa „⚠️ Poza ChPL dla tego wieku”, ramka
+„Kwalifikacja / uwagi wg ChPL” i pierwszy punkt zaleceń „Stosowanie poza wskazaniami rejestracyjnymi ChPL…”.
+
+**Teraz.** Zgoda trwa, dopóki ten preparat jest wybrany. Zmiana pacjenta, „Wyczyść” i „Zamknij kartę” czyszczą obie listy, więc
+kasują też zgodę. Zmiana masy, wzrostu albo wieku przy wybranym leku zgody nie kasuje, jak dotąd (wyjątki bez zmian: puste
+pole wieku i wiek zgodny z ChPL).
+
+**Źródło.** Wiek ze wskazania w kontroli masy ciała — ChPL pkt 4.1: Wegovy od 12 lat, Saxenda od 6, Mysimba i Mounjaro od 18.
+Wersje dokumentów: P-OTYLOSC-LEKI-DANE (niżej). ChPL nie mówi o potwierdzaniu w programie; pytanie jest zabezpieczeniem
+aplikacji. **Populacja:** dzieci i młodzież poniżej wieku ze wskazania; u dorosłych pytanie się nie pojawia.
+
+**Przypadki** (dane fikcyjne; A 10 lat, 65 kg, 145 cm; B 9 lat, 58 kg, 138 cm; Wegovy, zgoda przy A).
+
+| Przypadek | Oczekiwany wynik | Przed poprawką |
+|---|---|---|
+| ZG-1: samodzielna `docpro.html`, B wczytany z „Bazy pacjentów” | pytanie „Wiek pacjenta (9 l.)…”; po odmowie brak zaleceń i tekstu do skopiowania | **pada**: B dostaje zalecenia bez pytania |
+| ZG-2: aplikacja (`app.html`), „Wyczyść”, potem B | jak wyżej | **pada** jak wyżej |
+| ZG-3: aplikacja, „Zamknij kartę pacjenta”, potem B | jak wyżej | **pada** jak wyżej |
+| ten sam pacjent: masa 65 → 66 kg, wiek 10 → 11 lat | bez pytania, zalecenia zostają | tak samo |
+| ten sam pacjent: preparat wyczyszczony i Wegovy wybrany ponownie; na samodzielnej `docpro.html` także po „Wczytaj ponownie”, bo wczytanie czyści listy | pytanie jeszcze raz (przyjęty skutek uboczny) | bez pytania |
+| 13 lat, Wegovy | bez pytania | tak samo |
+
+W aplikacji przejście wprost z A do B przez „Bazę pacjentów” pytało już wcześniej, bo DocPro wczytuje się wtedy od nowa. Testy:
+`tests/e2e/otylosc-zgoda-poza-chpl.spec.mjs`, `tests/unit/otylosc-zgoda-poza-chpl.test.mjs`.
+
+**Granice.**
+- Nadpisanie wieku wiekiem następnego dziecka, bez „Wyczyść” i bez zmiany pacjenta, nadal nie pyta: aplikacja nie odróżnia
+  tego od poprawki wieku u tego samego pacjenta. Gdy pole wieku zostanie najpierw opróżnione, zgoda znika: przy pustym polu
+  zalecenia jeszcze widać (bez zdania o stosowaniu poza ChPL), a po wpisaniu wieku poza ChPL znikają i ponowny wybór leku pyta.
+  Tak było też przed poprawką.
+- W aplikacji pytanie może pojawić się po powrocie do DocPro bez kliknięcia w listę. Dzieje się tak, gdy lekarz zmienił
+  substancję, wrócił do poprzedniej, nie wybrał preparatu i przeszedł na Start: kopia robocza sama wpisuje dawny preparat.
+  Przed poprawką pokazywały się wtedy zalecenia bez pytania. Po F5 w aplikacji takie okno pojawiało się już wcześniej.
+- Zmierzone w Chromium na komputerze; ZG-1–ZG-3 także w emulacji telefonu. Safari / iOS niezmierzone.
+
+**Wdrożenie.** Od razu przy wydaniu; zapis danych i sejf bez zmian. **Cofnięcie** = rewert PR.
+
 ## Leczenie otyłości — tabela czterech leków jako dane (P-OTYLOSC-LEKI-DANE, `vilda_otylosc_leki_dane.js`, 2026-12-23)
 
 **Podstawa.** Plan `docs/OTYLOSC_DO_KARTY_PLAN.md`, etap 3, krok 2a; decyzja właściciela DO10 z 2026-12-16: tabela
@@ -52448,9 +52493,9 @@ w miesiącach):
 
 | Lista | Zmiana | Wynik |
 |---|---|---|
-| W7 K8 Z9 W10 K11 (wznowienie) | usunięcie W7 | odmowa `kurs-bez-wlaczenia`: „Nie usunięto: to jedyne „Włączenie leczenia” kursu, który ma inne punkty. Popraw je w edycji albo najpierw usuń pozostałe punkty kursu. Taki kurs usuniesz na razie w DocPro.” (punkt W7, kurs 1 zamknięty przed kursem 2 — ostatnie zdanie od decyzji P-8, 2026-12-03) |
+| W7 K8 Z9 W10 K11 (wznowienie) | usunięcie W7 | odmowa `kurs-bez-wlaczenia`: „Nie usunięto: to jedyne „Włączenie leczenia” kursu, który ma inne punkty. Popraw je w edycji albo najpierw usuń pozostałe punkty kursu. Ten kurs usuniesz po usunięciu późniejszych kursów.” (punkt W7, kurs 1 zamknięty przed kursem 2 — ostatnie zdanie od decyzji P-8, 2026-12-03) |
 | | usunięcie K8 / K11 | zgoda |
-| | usunięcie Z9 | odmowa: „Nie usunięto: kursy leczenia stałyby się sprzeczne. Punkt „Włączenie leczenia” (7 l. 0 mies.): Ten kurs leczenia ma już punkt „Włączenie leczenia”. … Taki kurs usuniesz na razie w DocPro.” (kursy scalone; przedrostek i ostatnie zdanie — decyzje P-7, P-8) |
+| | usunięcie Z9 | odmowa: „Nie usunięto: kursy leczenia stałyby się sprzeczne. Punkt „Włączenie leczenia” (7 l. 0 mies.): Ten kurs leczenia ma już punkt „Włączenie leczenia”. … Ten kurs usuniesz po usunięciu późniejszych kursów.” (kursy scalone; przedrostek i ostatnie zdanie — decyzje P-7, P-8) |
 | | usunięcie W10 | odmowa `kurs-bez-wlaczenia` (K11 traci Włączenie; punkt W10, kurs 2) |
 | | edycja Z9 → Kontynuacja / Z9 → wiek 12;0 (każda przechodzi dziś `sprawdzRodzaj(pomin)`) | odmowa: W7 „drugie Włączenie” |
 | | edycja W7 → Kontynuacja (przechodzi dziś `sprawdzRodzaj(pomin)`) | odmowa `kurs-bez-wlaczenia`: „Nie zapisano: kurs leczenia zostałby bez „Włączenia leczenia”, a ma inne punkty. Włączenie można poprawić, ale musi pozostać „Włączeniem leczenia” tego kursu.” |
@@ -52482,7 +52527,7 @@ w miesiącach):
 | K 65, Z 83 | dodanie W 96 | `sprawdzRodzaj` (Karta, DocPro, panel wiersza — decyzja (c)): zgoda; `sprawdzZmiane` (nie stosowane przy dodaniu): odmowa Z 83 „musi być ostatnim” |
 | K 65, Z 83, W 96 (po takim dodaniu w DocPro; Z 83 z odmową „przed”) | poprawka wzrostu W 96 albo Z 83 | zgoda (ta sama odmowa Z 83) |
 | | usunięcie K 65 | odmowa: Z 83 „bez kursu” (inna odmowa niż przed) |
-| K 84, Z 84, W 84 (osiągalna dodaniami; kurs 1 bez Włączenia, Z 84 z odmową „przed”) | usunięcie K 84 | odmowa: „… Punkt „Zakończenie leczenia” (7 l. 0 mies.): „Zakończenie leczenia” nie może być w tym samym miesiącu co „Włączenie leczenia” tego kursu. Taki kurs usuniesz na razie w DocPro.” (Z 84: „nie ostatnie” → „ten sam miesiąc” — inna odmowa, recenzja raty 1, B1) |
+| K 84, Z 84, W 84 (osiągalna dodaniami; kurs 1 bez Włączenia, Z 84 z odmową „przed”) | usunięcie K 84 | odmowa: „… Punkt „Zakończenie leczenia” (7 l. 0 mies.): „Zakończenie leczenia” nie może być w tym samym miesiącu co „Włączenie leczenia” tego kursu. Ten kurs usuniesz po usunięciu późniejszych kursów.” (Z 84: „nie ostatnie” → „ten sam miesiąc” — inna odmowa, recenzja raty 1, B1) |
 | W 84, Z 90, W 96, K 96 (osiągalna dodaniami; Z 90 z odmową „przed”) | W 84 → K 96 (przechodzi `sprawdzRodzaj(pomin)`) / usunięcie W 84 | odmowa `kurs-bez-wlaczenia` (Z 90 traci Włączenie), tekst edycji / usunięcia |
 | W 84, Z 90, W 96 | usunięcie W 84 / usunięcie Z 90 | odmowa: `kurs-bez-wlaczenia` / W 84 „drugie Włączenie” — kurs 1 da się usunąć punkt po punkcie tylko po usunięciu kursu 2: kolejno W 96, Z 90, W 84 — każde zgoda (znane ograniczenie (1), niżej) |
 | W 84, K 90, Z 96, W 102, K 108 (bez odmów przed) | usunięcie W 84 / W 84 → K 84 (przechodzi `sprawdzRodzaj(pomin)`) | odmowa `kurs-bez-wlaczenia`: tekst usunięcia / edycji (dawniej Z 96 „musi być ostatnim punktem kursu”, tekst nieopisujący przyczyny — recenzja raty 1, W1; rozstrzygnięte decyzją (b)) |
@@ -52548,14 +52593,16 @@ akceptacji klinicznej przy PR. Wybory wykonawcy przy wdrożeniu (b) — akapit �
 akceptacji klinicznej przy PR.
 
 **Znane ograniczenia (do akceptacji przy PR).** (1) **Kurs zamknięty Zakończeniem, po którym jest dalszy
-kurs** (np. błędnie wpisany W 84, Z 90 przed wznowieniem W 96): w Karcie da się go usunąć punkt po punkcie tylko po
+kurs** (np. błędnie wpisany W 84, Z 90 przed wznowieniem W 96; od 2026-12-23 kurs dodany w całości w tej wizycie usuwa się
+jednym przyciskiem — P-GH-NGENLA-KONTROLA): w Karcie da się go usunąć punkt po punkcie tylko po
 usunięciu wszystkich późniejszych kursów (i ich ponownym wpisaniu — dawki, IGF-1): usunięcie jego Włączenia zostawia
 kurs bez Włączenia, a usunięcie Zakończenia scala kursy (drugie Włączenie). Rada z tekstu usunięcia („najpierw usuń
 pozostałe punkty kursu”) jest dla takiego kursu nieosiągalna bez usunięcia późniejszych kursów (siatka recenzji: 391
 z 3380 odmów usunięcia jedynego Włączenia, wszystkie tego rodzaju). Wariant tekstu dla takiego kursu — rozstrzygnięty
 2026-12-03 (decyzja właściciela P-8, rata 3 etapu 4a): odmowa `kurs-bez-wlaczenia` albo `kursy-sprzeczne` przy usuwaniu
 punktu kursu zamkniętego Zakończeniem, po którym jest późniejszy kurs (`ghKursy`: kurs inny niż ostatni), kończy się
-zdaniem „Taki kurs usuniesz na razie w DocPro.” (`KOMUNIKATY.kursZamknietyUsuniecie`; w Karcie przełącznik
+zdaniem „Ten kurs usuniesz po usunięciu późniejszych kursów.” (do 2026-12-23: „Taki kurs usuniesz na razie w DocPro.” —
+nieprawdziwe od 5a; decyzja właściciela 5C 4; `KOMUNIKATY.kursZamknietyUsuniecie`; w Karcie przełącznik
 `VildaGhPunktyKarta.model.DECYZJE.wariantKursuZamknietego`). W tabeli przypadków wyżej dotyczy to usunięcia W7 i Z9
 (W7 K8 Z9 W10 K11), Z 100 i W 84 (W 84, K 90, Z 100, W 110, K 115), K 84 (K 84, Z 84, W 84), W 84 (W 84, Z 90, W 96,
 K 96), W 84 i Z 90 (W 84, Z 90, W 96), W 84 oraz — po usunięciu K 90 — Z 96 (W 84, K 90, Z 96, W 102, K 108); odmowy
@@ -52908,8 +52955,8 @@ zalecane”, makieta R1, R5, R9–R12): A1 — „Wybierz z historii pomiarów�
 M mies. · wzrost cm · masa kg”; A2 — źródłem są wyłącznie zapisane wizyty tego pacjenta, bez luster punktów GH; A3 — dawka
 punktu wstecznego zawsze pusta; A4 — własne teksty okna wstecznego w otwartej wizycie; A5 — potwierdzenie usunięcia w nowej
 wizycie kończy się zdaniem o przeliczeniu po zakończeniu wizyty; A6 — każda odmowa usunięcia zaczyna się od „Nie usunięto:”,
-a odmowa usunięcia punktu kursu zamkniętego przed późniejszym kursem kończy się zdaniem „Taki kurs usuniesz na razie
-w DocPro.” (P-7, P-8); A7 — pacjent bez punktów bez „Dodaj punkt wsteczny” (R6); A8 — telefon: edycja i usuwanie w arkuszu;
+a odmowa usunięcia punktu kursu zamkniętego przed późniejszym kursem kończy się zdaniem „Ten kurs usuniesz
+po usunięciu późniejszych kursów.” (P-7, P-8; brzmienie od 2026-12-23, 5C 4); A7 — pacjent bez punktów bez „Dodaj punkt wsteczny” (R6); A8 — telefon: edycja i usuwanie w arkuszu;
 A9 — teksty dosłownie (stała `TEKSTY`). Decyzje z 2026-12-04 („wszystkie zalecane”): 10 A — Karta poprawia kopię pomiaru
 punktu (`intake.history`, `growthBasic`) w tym samym zapisie, w obu kanałach, poza punktem z prawdziwego pomiaru; 12 A —
 odmowa punktu (wstecznego i po edycji) w miesiącu wieku z innym pomiarem; 11 A — usunięcie ostatniego punktu w otwartej
@@ -53225,8 +53272,8 @@ listy.
 | E (bez zmian) | „Zapisz zmiany” z wartościami punktu (także „129”, „26.40”) | bez zapisu (RW-13) |
 | D1 | usunięcie K 9;9 | lista bez punktu |
 | D2 | usunięcie W 7;0 (kurs z innymi punktami, kurs ostatni) | „Nie usunięto: to jedyne „Włączenie leczenia” kursu, który ma inne punkty. Popraw je w edycji albo najpierw usuń pozostałe punkty kursu.” |
-| D3 | W 7;0, Z 7;6, W 8;0 — usunięcie W 7;0 (kurs zamknięty przed późniejszym kursem) | „Nie usunięto: to jedyne „Włączenie leczenia” kursu, który ma inne punkty. Popraw je w edycji albo najpierw usuń pozostałe punkty kursu. Taki kurs usuniesz na razie w DocPro.”; usunięcie W 8;0 — zgoda |
-| D6 | W 7;0, K 8;0, Z 9;0, W 10;0, K 11;0 — usunięcie Z 9;0 / W 10;0 | „Nie usunięto: kursy leczenia stałyby się sprzeczne. Punkt „Włączenie leczenia” (7 l. 0 mies.): Ten kurs leczenia ma już punkt „Włączenie leczenia”. Nowe Włączenie można dodać po „Zakończeniu leczenia”. Taki kurs usuniesz na razie w DocPro.” / tekst D2 bez zdania o DocPro (kurs ostatni) |
+| D3 | W 7;0, Z 7;6, W 8;0 — usunięcie W 7;0 (kurs zamknięty przed późniejszym kursem) | „Nie usunięto: to jedyne „Włączenie leczenia” kursu, który ma inne punkty. Popraw je w edycji albo najpierw usuń pozostałe punkty kursu. Ten kurs usuniesz po usunięciu późniejszych kursów.”; usunięcie W 8;0 — zgoda. Od 2026-12-23: gdy W 7;0 i Z 7;6 dodano w tej wizycie — zamiast odmowy „Usuń cały kurs (2 punkty)” (P-GH-NGENLA-KONTROLA) |
+| D6 | W 7;0, K 8;0, Z 9;0, W 10;0, K 11;0 — usunięcie Z 9;0 / W 10;0 | „Nie usunięto: kursy leczenia stałyby się sprzeczne. Punkt „Włączenie leczenia” (7 l. 0 mies.): Ten kurs leczenia ma już punkt „Włączenie leczenia”. Nowe Włączenie można dodać po „Zakończeniu leczenia”. Ten kurs usuniesz po usunięciu późniejszych kursów.” / tekst D2 bez tego zdania (kurs ostatni) |
 | D5 | jedyny punkt listy: „Tylko odczyt” / otwarta wizyta | usunięty (lista pusta) / „Nie usunięto: ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.” (w oknie „Usuń punkt” nieaktywny z powodem „Ostatni punkt usuniesz…”) [od 2026-12-07: „Tylko odczyt” bez usuwania (R-01); otwarta wizyta — „Nie usunięto: jedynego punktu na liście nie można usunąć.”, powód „Jedynego punktu na liście nie usuniesz. Możesz poprawić jego dane w tym oknie.”] |
 | D (kanał) | „Tylko odczyt”, potwierdzenie usunięcia po zmianie wizyty w innej karcie | „Nie usunięto: wizyta zmieniła się w innym miejscu (inna karta albo urządzenie). Zamknij okno i otwórz wizytę ponownie z historii.”, nic nie usunięto |
 | H1 | historia: wizyty 9;9 (17.06.2026, 129 cm, 26,4 kg, wiek kostny 8,5 z badania 9;9), 9;3 (17.12.2025), 8;6 (17.06.2025), karta zaawansowana najnowszej (7;3 17.03.2025 118,9 cm 20,6 kg; 9;3 126 cm 25 kg bez daty; wiersze GH pominięte), lista R1 | „17.06.2026 · 9 l. 9 mies. · 129,0 cm · 26,4 kg” (nieaktywny — miesiąc z punktem), „17.12.2025 · 9 l. 3 mies. …” (nieaktywny), „9 l. 3 mies. · 126,0 cm · 25,0 kg” (nieaktywny, bez daty), „17.06.2025 · 8 l. 6 mies. · 123,5 cm · 24,1 kg”, „17.03.2025 · 7 l. 3 mies. · 118,9 cm · 20,6 kg” (wiek kostny 6,5) |
@@ -53711,7 +53758,7 @@ węższym; powody nieaktywnych przycisków tylko w dymkach (bez notek).
   usunięcia punktu z wcześniejszej wizyty („Nie usunięto: ten punkt jest z wcześniejszej wizyty — unieważnij go.” —
   obrona w głąb). `ocenUniewaznienia` = ocena usunięcia w kanale „uniewaznienie”: uszkodzone wpisy, odcisk punktu,
   `VildaGhPunkty.sprawdzUsuniecie` (reguła kursów), lista „po” = `usun(lista, id)`; bez odmowy „ostatni w wizycie” i bez
-  zdania P-8 o DocPro. Każda odmowa zaczyna się od „Nie unieważniono:”; jedyne Włączenie kursu z innymi punktami — „Nie
+  zdania P-8 („Ten kurs usuniesz po usunięciu późniejszych kursów.”). Każda odmowa zaczyna się od „Nie unieważniono:”; jedyne Włączenie kursu z innymi punktami — „Nie
   unieważniono: to jedyne „Włączenie leczenia” kursu, który ma inne punkty. Popraw je w edycji albo najpierw unieważnij
   pozostałe punkty kursu.”.
 - *Przyczyna* (`ocenPrzyczyne`): wymagany wybór „Wpis omyłkowy” / „Punkt zdublowany” / „Inna przyczyna”; przy „Inna
@@ -54550,6 +54597,7 @@ z kodem `kurs-bez-wlaczenia` albo `kursy-sprzeczne`, a punkt należy do kursu za
 kolejny kurs (`VildaTrajectoryAnalysis.ghKursy`). Lista z uszkodzonymi wpisami albo powtórzonymi identyfikatorami —
 odmowa jak przy połączeniu punktów (najpierw naprawa, M 1–12). Karta w oknie, „Tylko odczyt” i DocPro — bez zmian.
 Punkt, który da się unieważnić osobno (np. Kontynuacja w środku kursu), dostaje zwykły pasek „Unieważnij punkt”.
+Od 2026-12-23 ten sam warunek przy „Usuń punkt” daje „Usuń cały kurs”, gdy cały kurs dodano w tej wizycie (P-GH-NGENLA-KONTROLA).
 
 **A — „Unieważnij cały kurs” (K5 1–2, `planUniewaznieniaKursu`).** Pasek zamiast odmowy: pytanie „Unieważnić cały kurs
 leczenia 7 l. 0 mies. – 9 l. 0 mies.?”, skutek „Tego punktu nie da się unieważnić osobno — kurs zostałby bez „Włączenia
@@ -55651,6 +55699,103 @@ Zmienione oczekiwania z tej zmiany: `karta-leczenie-etap3-mobile` (na telefonie 
 wykresy w ramce), `karta-gh-preparat-biezacy-mobile` („% zalecanej” w komórce dawki). Safari na iPhonie nie sprawdzono.
 
 **Cofnięcie** = rewert PR: jeden wykres z dwiema skalami na każdej szerokości.
+
+## P-GH-NGENLA-KONTROLA — IGF-1 z wizyty kontrolnej przy leku tygodniowym, etykieta doby i usunięcie kursu dodanego w tej wizycie (`vilda_auth_ui.js`, `vilda_auth_ui.css`, `vilda_gh_punkty_karta.js`, `vilda_gh_punkt_z_wiersza.js`, 2026-12-23)
+
+**Zmiana kliniczna: NIE w obliczeniach, progach i zapisanych polach.** Dochodzi miejsce na wynik, którego przy Ngenli nie było
+gdzie wpisać, i jedna nowa czynność na punktach dodanych w otwartej wizycie.
+
+**Decyzje właściciela (2026-12-23, „5D według rekomendacji”, makieta etapu 4c, plansze 5D-1 – 5D-4).** 5D 1 — pole „IGF-1
+(wynik z kontroli)” w notatce z kontroli także przy Ngenli; 5D 2 — pod nim samo zdanie o 3.–5. dobie, bez osobnego pola na
+dobę; 5D 3 — reguła „puste = 4” zostaje i jest napisana w etykiecie; 5D 4 — kurs dodany pomyłkowo w tej wizycie usuwa się w całości
+jednym przyciskiem, bez przyczyny i bez notatki.
+
+**Reguły — edytor notatki (`Gn_kontrola`).** Notatka z kontroli leczenia GH to notatka z lekiem w `mg/kg/d` (jak dotąd) albo
+w `mg/kg/tydz`, jeśli ma `ghPointId` albo wiersz „Preparat: Ngenla …” w treści (wpis z Terminarza). Sama jednostka tygodniowa nie
+wystarcza: w zwykłej notatce o leku wpisuje ją lekarz (np. metotreksat). Taka notatka ma: „Otwórz kartę pacjenta”, „Pokaż punkt
+leczenia” (bez punktu — „Trend dawki / punkt GH”), pole IGF-1, „Dawka w trakcie leczenia” tylko do wglądu zamiast szablonu leku;
+zapis nie zmienia danych leku. Przy leku tygodniowym pod polem: „Przy leku tygodniowym krew pobiera się w 3.–5. dobie po dawce.”
+Wynik jest w „Historii wyników”, a w „Trendzie dawki” (P-GH-IGF1-W-TRENDZIE) — tylko z notatki powiązanej z punktem (`ghPointId`).
+
+**Reguła — etykieta.** „Dni od dawki (Ngenla: puste = 4)” zamiast „Dni od dawki (opcjonalnie)” we wszystkich oknach punktu
+(z tej wizyty, wsteczny, „Edytuj”). `VildaGhPunkty.dniIgf` i zapisane punkty bez zmian; monitor DocPro (tylko do odczytu) bez zmian.
+
+**Reguły — „Usuń cały kurs” (`planUsunieciaKursu`, okno `o.kurs.usun`).** „Usuń punkt” przy punkcie dodanym w tej wizycie, gdy
+usunięcie samego punktu dałoby odmowę `kurs-bez-wlaczenia` albo `kursy-sprzeczne`, a po tym kursie jest następny:
+- wszystkie punkty kursu dodano w tej wizycie → pasek „Usunąć cały kurs leczenia … – …?” z listą punktów, „Nie usuwaj” (fokus)
+  i „Usuń cały kurs (2 punkty)”. Bez przyczyny, bez notatki, bez „Połącz kursy” (także na Zakończeniu);
+- choć jeden punkt kursu jest z wcześniejszej wizyty albo wizyt nie udało się odczytać → odmowa jak dotąd; punkt z wcześniejszej
+  wizyty dalej ma „Unieważnij cały kurs” z przyczyną i notatkami (P-GH-KURSY-OPERACJE);
+- jeden zapis listy i jeden zapis wizyty. Przed zapisem plan jest liczony ponownie z bieżącej listy (wizyty z chwili otwarcia
+  okna); każda odmowa zaczyna się od „Nie usunięto:”, a punkty zostają. Pomiary usuniętych punktów znikają z historii pomiarów tak jak przy „Usuń punkt” (10 A).
+
+| Przypadek | Wejście | Karta |
+|---|---|---|
+| Kontrola Ngenla | notatka: `mg/kg/tydz`, „Preparat: Ngenla 24 mg.” | pole IGF-1, zdanie o 3.–5. dobie, dawka do wglądu |
+| Metotreksat | notatka: `mg/kg/tydz`, nazwa leku, bez punktu | jak dotąd: szablon leku, bez pola IGF-1 |
+| Pomyłkowy kurs | wizyta: dodane Włączenie 6 l. i Zakończenie 8 l.; wcześniej zapisany kurs od 10 l. | „Usunięto kurs leczenia 6 l. 0 mies. – 8 l. 0 mies. (2 punkty). Wskaźniki przeliczone.”; kurs od 10 l. bez zmian |
+| Kurs mieszany | Włączenie 6 l. i Kontynuacja 7 l. z wcześniejszej wizyty, Zakończenie 8 l. i Włączenie 10 l. z tej | „Usuń punkt” na Zakończeniu: „Nie usunięto: kursy leczenia stałyby się sprzeczne…” |
+
+**Znane ograniczenia (jak dotąd).** Wynik z notatki Ngenla bez `ghPointId` jest tylko w „Historii wyników”. Trend z samych notatek
+Terminarza (pacjent bez punktów leczenia) bierze tylko dawki w `mg/kg/d`.
+
+**Testy.** `gh-punkty-kursy-operacje.test.mjs` („5D 4 …”), `karta-leczenie.test.mjs` („5D 1 …”, „5D 3 …”), `gh-punkty-karta-model.test.mjs`
+(„tekstUsuniecia …”);
+`home-gabinet-gh-punkty-kurs-wczesniejszy.spec.mjs` („5D 4 …”: Włączenie, Zakończenie z nieudanym zapisem, zmiana kursu przy otwartym pasku, kurs mieszany, telefon
+320–390 px i poziomo), `lab-historia-gh-igf1.spec.mjs` („5D 1–2 …”). Safari na iPhonie nie sprawdzono.
+
+**Cofnięcie** = rewert PR; zapisane dane bez zmian.
+
+## P-GH-IGF1-W-TRENDZIE — IGF-1 z dobą po dawce i z wizytą kontrolną w „Trendzie dawki”, linia z ostatniego punktu w „Wydaniu leku” (`vilda_auth_ui.js`, `vilda_auth_ui.css`, `vilda_gh_wydanie_karta.js`, 2026-12-23)
+
+**Zmiana kliniczna: TAK, w sposobie pokazania — bez nowych obliczeń, progów i zapisu.** W tabeli i na wykresie „Trendu dawki”
+wynik IGF-1 zapisany w punkcie leczenia nie jest już zastępowany wynikiem z wizyty kontrolnej.
+
+**Decyzje właściciela (2026-12-23, „5C według rekomendacji”, makieta etapu 4c, plansze 5C-5 i 5C-7).** 5C 5 — doba po dawce
+i ostrzeżenie „⚠” przy leku tygodniowym także w Karcie; 5C 6 — wynik z wizyty kontrolnej osobno, z datą, pod wynikiem punktu;
+5C 7 — w „Wydaniu leku” jedna linia z dawką z ostatniego punktu, dawka początkowa dalej z programu; 5C 4 — zdanie „Ten kurs
+usuniesz po usunięciu późniejszych kursów.” zamiast odesłania do DocPro (P-GH-PUNKTY-ZMIANA). To braki, które trzeba było
+uzupełnić przed wyłączeniem leczenia GH w DocPro (krok 3 etapu 5b).
+
+**Reguły — „Trend dawki” (`Ig_doba`, `Ig_zKontroli`, `Ig_uwaga`, `Ig_komorka`, `Ig_przypis`).**
+- Doba po dawce: `igf1DaysSinceDose` punktu, zaokrąglona do liczby całkowitej („4. doba po dawce”), także przy leku dobowym.
+- „⚠”: lek tygodniowy (jednostka z „tydz”) z wynikiem IGF-1 w punkcie, a doby nie ma albo jest poza 3.–5. Reguła jak
+  `igf1CellInfo` monitora DocPro (`gh_therapy_monitor.js`). Pod tabelą jest wtedy raz: „⚠ Przy preparacie tygodniowym IGF-1
+  pobiera się w 3.–5. dobie po dawce.”
+- Puste pole „Dni od dawki” przy leku tygodniowym zapisuje się jako 4 (`VildaGhPunkty.dniIgf`, reguła sprzed tej zmiany, w
+  DocPro i w Karcie). „⚠ bez doby po dawce” dotyczy więc tylko punktów zapisanych bez tej reguły.
+- Wyniki z wizyt kontrolnych: notatki z `ghPointId` punktu i liczbowym `igf1.value`, od najstarszej („kontrola 17.09.2026:
+  510”). Data jak w „Historii wyników” (6.24): data badania (`clinicalDateISO`), inaczej termin wizyty (`dueDateISO`), który
+  już minął i nie był niestawieniem. Bez żadnej z nich wynik stoi bez daty („kontrola: 300”), na liście według terminu.
+- Punkt bez własnego wyniku: głównym wynikiem (także na wykresie) jest najnowszy wynik z kontroli, z dopiskiem „z kontroli
+  17.09.2026”, bez „⚠” (notatka nie ma doby po dawce). Gdy notatek nie da się odczytać — same wyniki punktów.
+- Trend z samych notatek Terminarza (pacjent bez punktów, „Siatki centylowe”) — bez zmian.
+- Telefon do 360 px (miejsca mniej niż 270 px) i wynik z kontroli: dawka i „% zalecanej” łamią się w dwa wiersze, bo data się
+  nie łamie.
+
+**Reguły — „Wydanie leku” (`ostatniPunktTekst`).** Pod linią masy: „Ostatni punkt leczenia (11 l. 3 mies.): 1,2 mg/d · 0,036
+mg/kg/d”. Punkt = ten sam co „Aktualna dawka” Karty (najstarszy wiek, przy remisie późniejszy wpis), teksty z jego wiersza
+w „Punktach leczenia” (`wierszListy`): lek tygodniowy w mg/tydz, Increlex na podanie. Punkt dodany w tej wizycie też się
+liczy. Bez linii: brak punktów, ostatni punkt bez dawki, zwinięty blok zakończonego kursu, brak masy, Karta w oknie (ostatnie
+obliczenie) i kalkulator bez pacjenta. Pola, liczba opakowań i „Kopiuj zalecenia” bez zmian: zaczynają od dawki z programu
+albo z obliczenia zapisanego w wizycie.
+
+| Przypadek | Wejście | Karta |
+|---|---|---|
+| Ngenla, doba 4 | punkt: IGF-1 212, 4 dni | „212”, „4. doba po dawce” |
+| Ngenla, doba 2 i kontrola | punkt: 298, 2 dni; notatka z 14.05.2026: 510,5 | „298”, „⚠ 2. doba po dawce”, „kontrola 14.05.2026: 510,5”; na wykresie 298; przypis |
+| Ngenla bez doby | punkt: 350, bez doby | „350”, „⚠ bez doby po dawce”; przypis |
+| Punkt bez wyniku | notatki z 02.03.2026: 300 i 17.09.2026: 510 | „510”, „z kontroli 17.09.2026”, „kontrola 02.03.2026: 300”; na wykresie 510 |
+| „Wydanie leku”, Omnitrope 10 mg | ostatni punkt 12 l. 3 mies., 38 kg, 1,1 mg; wizyta 47,6 kg | linia „…: 1,1 mg/d · 0,029 mg/kg/d”; pola dalej 1,2 mg/d i 0,025 mg/kg/d |
+
+**Uzupełnione w P-GH-NGENLA-KONTROLA (2026-12-23).** Edytor notatki z kontroli pokazuje pole „IGF-1 (wynik z kontroli)” także
+przy leku tygodniowym (Ngenla), więc linia „kontrola …” działa dla obu rodzajów leku.
+
+**Testy.** `tests/unit/karta-leczenie.test.mjs` („P-GH-IGF1-W-TRENDZIE …”); `karta-gh-trend-telefon-mobile.spec.mjs` (320–1280 px,
+prawdziwe notatki); `home-gabinet-gh-wydanie.spec.mjs` (E1, E3, E6, „5C 7 …”), `home-gabinet-gh-waski-telefon-mobile.spec.mjs`
+(320–390 px), `kalkulator-gh.spec.mjs` i `gh-docpro-tylko-odczyt.spec.mjs` (bez linii). Safari na iPhonie nie sprawdzono.
+
+**Cofnięcie** = rewert PR; zapisane dane bez zmian.
 
 ## P-GH-ODCISK-PUNKTU — porównanie punktów GH bez pól zagnieżdżonych zostaje (decyzja właściciela 2026-12-11, bez zmiany działania; komentarze w `vilda_gh_punkty_karta.js` v14 i `vilda_patient_treatment_ui.js` v27, SW 1.1.744)
 
@@ -60949,13 +61094,75 @@ zmieniają.
 - Potwierdzanie planu i odtwarzanie strony po odświeżeniu to stany przejściowe. Aplikacja
   zatrzymuje wtedy czynność, prosi o chwilę cierpliwości i niczego nie usuwa.
 
-Testy: `tests/unit/zmiana-planu-odrzucenie-danych.test.mjs` (odrzucenie, ocena treści
+Pytanie po otwarciu strony. Po odświeżeniu lub otwarciu Startu, DocPro albo Klirensu
+niezapisany szkic z innego planu lub sprzed zalogowania nadal blokuje zapis. Aplikacja
+pyta o niego od razu, zanim lekarz wpisze dane, których nie da się zapisać.
+
+- „Odrzuć szkic” usuwa niezapisany szkic, także Szybkiej ścieżki, czyści formularz i zdejmuje
+  blokadę. Czyści też inne kalkulatory: otwarte panele oraz dane, które czekają w pamięci
+  karty przeglądarki, na przykład tabelę przeliczników w Cukrzycy, dawki w Steroidach, punkty
+  leczenia oraz dawkę GH i dane urodzeniowe w DocPro. Gdy są w nich dane albo coś jest już w formularzu, okno
+  mówi, że znikną także one, również wtedy, gdy panel nie jest otwarty, na przykład po
+  odświeżeniu strony. To samo zdanie mają okna przy czynnościach. Niezapisane wyniki w Jednostkach lab.
+  zatrzymują odrzucenie. Jeżeli w czasie pytania zmienił się plan, konto albo wybrany pacjent,
+  aplikacja niczego nie usuwa i prosi o powtórzenie czynności.
+- „Zostaw”, Esc i kliknięcie obok okna niczego nie usuwają. Blokada zostaje. Nowych danych
+  nie można zapisać i nie trafiają do szkicu, także z Klirensu. Szkic z PRO wraca po
+  odnowieniu PRO i odświeżeniu strony. Wylogowanie, także automatyczne po bezczynności,
+  oraz zamknięcie karty przeglądarki usuwają szkic wcześniej. Okno mówi o tym wprost.
+- Okno otwiera się samo, więc nie może przerwać pisania ani wziąć przypadkowego dotyku za
+  odpowiedź. Czeka na dwie sekundy przerwy w pisaniu. Przyciski są przygaszone i nie działają,
+  dopóki od pokazania okna nie minie sekunda bez dotyku i klawisza. Zbyt wczesny dotyk lub
+  klawisz zaczyna tę sekundę od nowa. Fokus ma samo okno, a nie przycisk, i wraca do niego po
+  każdej literze i cyfrze. Podwójne kliknięcie i przytrzymany klawisz nie są odpowiedzią.
+- „Zostaw” obowiązuje na wszystkich stronach w tej karcie przeglądarki, dopóki szkic, plan
+  i konto są te same. Potem aplikacja pyta ponownie. Zapamiętany wybór nie zawiera danych
+  pacjenta. Czynności wymagające odrzucenia danych nadal pytają osobno. Gdy zapis blokuje sam
+  szkic, okno mówi o szkicu, a nie o danych z formularza, bo te wpisano już w bieżącym planie.
+  Uprzedza, że odrzucenie usunie jedno i drugie. Gdy poprzedni plan wrócił w otwartej stronie, okno mówi, że
+  do szkicu wraca się przez „Anuluj” i odświeżenie strony.
+- Okno czeka na potwierdzenie planu, koniec logowania, odtwarzania i wczytywania pacjenta
+  oraz na zamknięcie innych okien, w DocPro także okna „Moduł profesjonalny”. W powłoce pyta
+  tylko widoczny panel. Otwarte pytanie znika bez wyboru, gdy pojawi się inne okno, lekarz
+  przejdzie do innego panelu albo odpowie w nim. Jeżeli nadal jest o co pytać, wraca później.
+- Okno mówi, czy szkic jest z planu PRO, z planu bezpłatnego czy sprzed zalogowania. Nie
+  pokazuje nazwiska ani treści, bo szkic mogła wpisać inna osoba. Dane kalkulatorów nie mają
+  oznaczenia planu. Gdy szkic formularza jest pusty, a dane są tylko w kalkulatorach, okno mówi,
+  że mogą pochodzić z poprzedniego planu, i nie podaje tego jako faktu.
+- Odpowiedź dotyczy szkicu, o który pyta okno. Gdy w pamięci karty przeglądarki jest już inny
+  szkic, pytanie znika i pojawia się od nowa, a przy czynności aplikacja prosi o jej powtórzenie.
+- Szkic gościa ma własne oznaczenie. Po zalogowaniu na konto Free i odświeżeniu strony nie
+  wchodzi do formularza konta. Szkic gościa zapisany przed tą zmianą nie ma tego oznaczenia.
+- Dane widoczne w formularzu po zmianie planu bez odświeżenia mają pytanie dopiero przy
+  czynności, która ich dotyczy. Gdy formularze są puste, a dane ma tylko szkic, aplikacja pyta
+  o szkic tak jak po otwarciu strony.
+
+Blokada bez danych. Gdy w żadnym formularzu ani szkicu na pewno nie ma danych pacjenta,
+blokada niczego nie chroni. Aplikacja zdejmuje ją sama przy zmianie planu, przy otwarciu
+strony i jeszcze raz tuż przed pierwszym wpisem. Usuwa wtedy puste szkice, także szkic
+Klirensu. Danych innych kalkulatorów nie usuwa. Jeżeli czekają w pamięci karty przeglądarki,
+blokada zostaje i aplikacja pyta, bo bez szkicu lekarz straciłby do nich dostęp. Wartości
+domyślne, na przykład pusty wiersz posiłku w Cukrzycy, się nie liczą. Dane wpisane później
+należą do bieżącego planu. Należy do niego również wpis zaczęty na tej stronie, zanim plan
+się potwierdził, jeżeli strona nie znała wcześniej innego planu ani konta. Taki wpis nie
+zatrzymuje zdjęcia blokady i zostaje w formularzu. Blokada zostaje, gdy treści nie da się
+ocenić, otwarta jest karta pacjenta, trwa zapis lub wczytywanie, czeka Szybka ścieżka, panel
+powłoki nie jest gotowy albo ma inny plan, a także gdy w narzędziu, na przykład w
+Steroidach, jest wypełnione pole. Pola Ustawień, Terminarza, Notatnika i Subskrypcji nie są
+danymi formularza pacjenta. Nie liczą się też wartości, które panel wpisuje sam: w Cukrzycy
+dwie daty i dwa ustawienia dawki, a w kalkulatorze GH dawka domyślna.
+
+Testy: `tests/unit/zmiana-planu-szkic-po-otwarciu.test.mjs` (pytanie po otwarciu strony
+i blokada bez danych), `tests/e2e/stary-szkic-pytanie.spec.mjs` (to samo na stronach,
+w powłoce i po odświeżeniu, z odczytem pamięci i sejfu),
+`tests/unit/zmiana-planu-odrzucenie-danych.test.mjs` (odrzucenie, ocena treści
 i zdjęcie blokady), `tests/unit/zmiana-planu-okno.test.mjs` (teksty i przyciski okna),
 `tests/unit/zmiana-planu-czynnosci.test.mjs` (czynności po odrzuceniu),
 `tests/unit/sidebar-navigation-presentation.test.mjs` (menu po zmianie planu),
 `tests/e2e/zmiana-planu-otwarta-karta.spec.mjs` i
 `tests/e2e/zmiana-planu-powloka.spec.mjs` (praca na stronie i w powłoce). Status:
-decyzja właściciela z 2026-12-22 (wariant „odizolować i zapytać o odrzucenie”).
+decyzja właściciela z 2026-12-22 (wariant „odizolować i zapytać o odrzucenie” oraz pytanie
+od razu po otwarciu strony: „Odrzuć szkic” albo „Zostaw”).
 
 ### Ręczne pomiary z różnych dni po korekcie w Karcie pacjenta
 

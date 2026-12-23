@@ -321,13 +321,17 @@ test('GPB-8 G→I z sejfu: wczytanie przy karcie z listą rhGH — IGF-1, Increl
   expect(await page.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('saved');
 });
 
+// Zdarzenie „load” nie znaczy, że nowy dokument wznowił już zalogowaną sesję. Do tego czasu sejf odmawia
+// odczytu („Zaloguj się, by pobrać pacjenta.”), więc test czeka przed pierwszym `getPatient`.
+const czekajNaKonto = (page) => page.waitForFunction(() => window.VildaAuthUI?.isBootReady() && window.VildaVault?.isUnlocked()
+  && window.VildaDataImportExport?.getSaveReadiness().ready);
+
 test('DocPro: samo zdarzenie o wczytaniu pacjenta nie potwierdza zapisu jego kopii', async ({ page }) => {
   test.setTimeout(150_000);
   await zaloguj(page);
   const pid = await page.evaluate(async r => (await window.VildaVault.savePatient(r, { dedup: false })).patientId, G_DO_I);
   await page.goto('/docpro.html', { waitUntil: 'load' });
-  await page.waitForFunction(() => window.VildaAuthUI?.isBootReady() && window.VildaVault.isUnlocked()
-    && window.VildaDataImportExport?.getSaveReadiness().ready);
+  await czekajNaKonto(page);
   await page.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
   const przed = await page.evaluate(async id => {
     const patient = await window.VildaVault.getPatient(id);
@@ -358,6 +362,7 @@ test('DocPro: odrzuca inną osobę w wizycie i spóźniony odczyt A po zmianie o
   const [a, b] = ids;
   expect(a).not.toBe(b);
   await page.goto('/docpro.html', { waitUntil: 'load' });
+  await czekajNaKonto(page);
   const historia = () => page.evaluate(ids => Promise.all(ids.map(async id => (await window.VildaVault.getPatient(id)).snapshots)), ids);
   const przed = await historia();
   await acceptPatientInForm(page, a);

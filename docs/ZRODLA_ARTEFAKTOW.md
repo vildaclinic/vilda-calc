@@ -222,8 +222,27 @@ wpisanymi ręcznie. Nie odtwarza ich `tools/apply-growth-persistence.mjs`.
   datę urodzenia. „Wyczyść” w jednym panelu każe pozostałym sprawdzić logowanie.
   `bindPatientLoadPresentation()` w `vilda_data_import_export.js` przerywa z tego
   powodu wczytywanie tylko po zmianie konta lub sesji.
-- Próby: `tests/unit/zmiana-planu-*.test.mjs`
-  i `tests/e2e/zmiana-planu-*.spec.mjs`.
+- `keptGrowthDraft()` w `vilda_persistence_adapter.js`: mówi, że blokuje sam zachowany
+  szkic, a nie dane wpisane na tej stronie. Podaje oznaczenie szkicu, który blokuje, i identyfikator
+  (konto, plan, oznaczenie, czas zapisu) bez jego treści. Pole `fresh` mówi, że strona nie
+  znała innego planu ani konta. Szkic gościa ma oznaczenie `guest`. W blokadzie
+  `writeClcrSession()` nie zapisuje też szkicu Klirensu.
+- `VildaGuardCheckPlanDraft()` w `vilda_unsaved_guard.js`: pytanie po otwarciu strony.
+  „Zostaw” zapisuje ten identyfikator w `sessionStorage` pod `vilda:planDraftKept`.
+  `VildaGuardCalmAnswer()` odróżnia odpowiedź od pisania i przypadkowego dotyku.
+- `releaseEmptyGrowthConflict()` w `vilda_data_import_export.js`: zdejmuje blokadę bez
+  danych we wszystkich panelach i w powłoce. Zdarzenie `vilda:growth-editor-released`
+  wysyła tylko ta funkcja. Pole `touched` mówi, że lekarz dotknął pola albo ma w nim kursor, więc Start
+  się nie przeładowuje. „Wyczyść” i wczytanie pacjenta go nie wysyłają, bo Start
+  mógłby przeładować stronę w trakcie wczytywania.
+- `storedToolsMayHoldData()` w `vilda_data_import_export.js`: czy w pamięci karty przeglądarki
+  czekają dane kalkulatorów, także bez otwartego panelu. Klucze modułów bierze z
+  `MODULE_KEY_META` w `vilda_persistence_adapter.js` (`kind: "data"`, `patient-scoped`), więc nowy
+  moduł z takim wpisem jest objęty od razu. Wartości domyślne nowego modułu trzeba dopisać,
+  inaczej aplikacja zapyta o nie bez potrzeby. Korzystają z niej `openEntries()` (tekst okna)
+  i `keptDraftMayHoldData()` (czy blokada jest pusta).
+- Próby: `tests/unit/zmiana-planu-*.test.mjs`, `tests/e2e/zmiana-planu-*.spec.mjs`
+  i `tests/e2e/stary-szkic-pytanie.spec.mjs`.
 
 ## Uprawnienia edytora szablonów Notatnika
 

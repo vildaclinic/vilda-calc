@@ -122,8 +122,9 @@
     // Włączenie się nie zmienia (np. przesunięte Zakończenie odcina dalsze punkty kursu).
     punktBezWlaczenia: 'Ten punkt należy do kursu z „Włączeniem leczenia” i nie może przejść do kursu bez Włączenia.',
     // P-GH-DO-KARTY etap 4a, rata 3 (decyzja właściciela 2026-12-03, P-8): ostatnie zdanie odmowy usunięcia punktu kursu
-    // zamkniętego Zakończeniem, po którym jest późniejszy kurs (znane ograniczenie (1) P-GH-PUNKTY-ZMIANA).
-    kursZamknietyUsuniecie: 'Taki kurs usuniesz na razie w DocPro.'
+    // zamkniętego Zakończeniem, po którym jest późniejszy kurs (znane ograniczenie (1) P-GH-PUNKTY-ZMIANA). Tekst od 5C 4
+    // (2026-12-23): DocPro od 5a tylko pokazuje punkty.
+    kursZamknietyUsuniecie: 'Ten kurs usuniesz po usunięciu późniejszych kursów.'
   });
   // Przedrostek odmów usunięcia (decyzja właściciela 2026-12-03, P-7): każda odmowa sprawdzUsuniecie, która przy zapisie
   // zaczyna się od „Nie zapisano:”, zaczyna się od „Nie usunięto:” (reszta tekstu bez zmian; teksty zapisu — jedna kopia).
