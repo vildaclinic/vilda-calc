@@ -866,15 +866,54 @@ function growthConflictContent(){
   if(!growthConflict()||r.VildaGrowthMode?.pending?.()!==false)return null;
   try{return pageHoldsEntries()||otherPanelHoldsEntries()||keptDraftMayHoldData()?"draft":"empty"}catch(_){return "draft"}
 }
-// Sam zachowany szkic, bez względu na to, co jest teraz w formularzach.
+// Wszystko, co zostało zapisane w tej karcie przeglądarki, bez względu na to, co jest teraz w formularzach.
 function keptDraftMayHoldData(){
+  return keptFormMayHoldData()||storedToolsMayHoldData(clcrMayHoldData,docproMayHoldData);
+}
+// Szkic formularza ma oznaczenie planu, w którym powstał.
+function keptFormMayHoldData(){
   try{
-    const adapter=Z(),session=adapter.getStorage("session"),renal=session.getItem(adapter.KEYS.CLCR_SESSION);
+    const adapter=Z(),session=adapter.getStorage("session");
     // Szkic Szybkiej ścieżki jest zaszyfrowany i powstaje dopiero po wpisie lekarza.
     return session.getItem("vilda:rapidDraft")!==null||mainDraftMayHoldData(session.getItem(adapter.KEYS.MAIN_SESSION))
-      ||renal!==null&&clcrMayHoldData(JSON.parse(renal))
       ||sharedDraftMayHoldData(adapter.getStorage("patient-scoped").getItem(adapter.KEYS.SHARED_USER_DATA));
   }catch(_){return true}
+}
+// Klirens, Steroidy, Cukrzyca, karty DocPro i punkty leczenia mają osobne zapisy, bez oznaczenia planu.
+// „Wyczyść” usuwa je wszystkie, także gdy panel nie jest otwarty, np. po odświeżeniu strony. Listę
+// kluczy modułów bierze z rejestru, którego używa clearModuleState().
+function storedToolsMayHoldData(renalCheck,docproCheck){
+  try{
+    const adapter=Z(),session=adapter.getStorage("session"),scoped=adapter.getStorage("patient-scoped");
+    const read=(storage,key)=>JSON.parse(storage.getItem(key));
+    return renalCheck(read(session,adapter.KEYS.CLCR_SESSION))||docproCheck(read(scoped,adapter.KEYS.DOCPRO_UI))
+      ||steroidMayHoldData(read(session,adapter.KEYS.STEROID_SESSION))
+      ||Object.entries(adapter.MODULE_KEY_META).some(([key,meta])=>meta.kind==="data"&&meta.storage==="patient-scoped"&&toolRecordMayHoldData(read(scoped,key)));
+  }catch(_){return true}
+}
+// Cukrzyca sama zapisuje pusty wiersz posiłku i domyślne ustawienia dawki.
+const TOOL_DEFAULTS={correctionThreshold:140,targetGlucose:130,usePracticalValues:true};
+function toolRecordMayHoldData(value,key){
+  if(key==="version"||key==="diabetesContexts")return false;
+  if(Object.hasOwn(TOOL_DEFAULTS,key))return value!==TOOL_DEFAULTS[key];
+  return value&&typeof value==="object"?Object.entries(value).some(([name,entry])=>toolRecordMayHoldData(entry,name)):entered(value);
+}
+// Masę i wzrost Steroidy biorą z formularza. Wpisem jest dopiero wartość poprawiona ręcznie.
+function steroidMayHoldData(value){
+  return value!==null&&(value.version!==3||entered(value.manual)||entered((value.rows||[]).map(row=>row?.dose))
+    ||!["","12"].includes(String(value.cycleLen??"")));
+}
+// Domyślnej dawki GH DocPro nie zapisuje, a domyślną dawkę antybiotyku tak. Liczą się więc dane urodzeniowe,
+// dawka GH, terminy, własna dawka antybiotyku i edytowany punkt terapii.
+function docproMayHoldData(value){
+  const {sgaBirth,ghTherapy,ghMonitor,antibiotic}=value?.moduleStates||{},{weeks,weight,length,head}=sgaBirth||{};
+  return antibiotic?.customDoseActive===true||entered([weeks,weight,length,head,ghTherapy?.dailyDose,ghTherapy?.dailyDoseAbs,ghTherapy?.customDays,ghTherapy?.manualControlDate,ghMonitor]);
+}
+// Imię, wiek, masa i wzrost w Klirensie powtarzają pola formularza. Podsumowanie, np. powierzchnia
+// ciała, jest z nich policzone.
+function renalMayHoldResults(value){
+  const own=fields=>Object.fromEntries(Object.entries(fields||{}).filter(([key])=>!["fullName","name","age","ageMonths","ageDays","weight","height"].includes(key)));
+  return value!==null&&clcrMayHoldData({...value,summary:null,inputs:own(value.inputs),preservedInputs:own(value.preservedInputs)});
 }
 function shellWindow(){
   try{return r.parent!==r&&r.parent.VildaShell?r.parent:null}catch(_){return null}
@@ -883,12 +922,14 @@ function otherPanels(){
   const shell=shellWindow();
   return shell?Array.from(shell.document.querySelectorAll("#appPanes > iframe.app-pane"),frame=>frame.contentWindow).filter(panel=>panel!==r):[];
 }
-// „Odrzuć szkic” czyści tę stronę i pozostałe panele. Pytanie mówi, że usunie także te wpisy.
+// „Odrzuć szkic” czyści tę stronę, pozostałe panele i zapisy kalkulatorów. Pytanie mówi, że usunie
+// także te dane, i nie przypisuje planu danym, które go nie mają. Zapis tej strony nie jest „innym” kalkulatorem.
 function openEntries(){
-  let page=true,others=true;
+  const own=()=>false;let page=true,others=true;
   try{page=pageHoldsEntries()}catch(_){}
-  try{others=otherPanelHoldsEntries()||otherPanels().some(toolPanelMayHoldText)}catch(_){}
-  return {page,others};
+  try{others=otherPanelHoldsEntries()||otherPanels().some(toolPanelMayHoldText)
+    ||storedToolsMayHoldData(f("clcrForm")?own:renalMayHoldResults,r.vildaDocproKartyApi?own:docproMayHoldData)}catch(_){}
+  return {page,others,form:keptFormMayHoldData()};
 }
 // Plan zmienił się, zanim lekarz cokolwiek wpisał, np. przy starcie strony. Blokuje więc sam szkic.
 function detachEmptyForms(){
@@ -917,7 +958,9 @@ function releaseEmptyGrowthConflict(touched){
     if(views.some(view=>view.VildaGrowthMode&&(view.VildaGrowthMode.pending()||view.VildaGrowthMode.free()!==freeGrowth())))return false;
     adapter.clearShared({markClear:false});adapter.clearMainSession();adapter.clearClcrSession();
     const released=views.filter(view=>view.VildaPersistence?.releaseClearedGrowthEditor?.());
-    released.forEach(view=>view.document.dispatchEvent(new view.CustomEvent("vilda:growth-editor-released",{detail:{touched:touched===true&&view===r}})));
+    // Kursor w polu znaczy to samo co dotknięcie: lekarz zaraz zacznie pisać.
+    const typing=touched===true||/^(input|select|textarea)$/i.test(r.document.activeElement?.tagName||"");
+    released.forEach(view=>view.document.dispatchEvent(new view.CustomEvent("vilda:growth-editor-released",{detail:{touched:typing&&view===r}})));
     if(growthConflict())return false;
     if(typed)r.vildaPersistFlushNow?.({force:true});
     return true;

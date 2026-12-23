@@ -9,8 +9,7 @@ import { visibleChromeMenu } from './chrome-menu-fixture.mjs';
 
 export const PRO_DO = '2099-12-31T23:59:59.000Z';
 const NADTYTUL = 'Dane z innego planu lub sprzed zalogowania';
-const TRESC = 'Wpisano je w innym planie albo przed zalogowaniem na to konto. Nie można ich zapisać ani przenieść. ' +
-  'Odrzucenie usunie wszystko z formularza. Zapisane karty pacjentów się nie zmienią.';
+const TRESC = /^Wpisano je w innym planie albo przed zalogowaniem na to konto\. Nie można ich zapisać ani przenieść\. Odrzucenie usunie wszystko z formularza\. (Usunie też dane wpisane w innych kalkulatorach\. )?Zapisane karty pacjentów się nie zmienią\.$/;
 export const BEZ_ZAPISU = 'Dane wpisano w innym planie lub przed zalogowaniem. Nie można ich zapisać. Wyczyść formularz, aby pracować dalej.';
 // Strona otwarta po zmianie planu nie ma danych z poprzedniego planu. Zatrzymuje ją sam szkic.
 const TRESC_SZKICU = /^W tej karcie przeglądarki czeka niezapisany szkic (z planu PRO|z planu bezpłatnego|sprzed zalogowania)\. Dopóki go nie odrzucisz, nie zapiszesz nowych danych\. Odrzucenie usunie szkic i wszystko, co jest teraz w formularzu\. (Usunie też dane wpisane w innych kalkulatorach\. )?Zapisane karty pacjentów się nie zmienią\.$/;

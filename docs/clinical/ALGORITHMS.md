@@ -60264,8 +60264,11 @@ niezapisany szkic z innego planu lub sprzed zalogowania nadal blokuje zapis. Apl
 pyta o niego od razu, zanim lekarz wpisze dane, których nie da się zapisać.
 
 - „Odrzuć szkic” usuwa niezapisany szkic, także Szybkiej ścieżki, czyści formularz i zdejmuje
-  blokadę. Czyści też inne kalkulatory otwarte w aplikacji. Gdy są w nich dane albo coś jest
-  już w formularzu, okno mówi, że znikną także one. Niezapisane wyniki w Jednostkach lab.
+  blokadę. Czyści też inne kalkulatory: otwarte panele oraz dane, które czekają w pamięci
+  karty przeglądarki, na przykład tabelę przeliczników w Cukrzycy, dawki w Steroidach, punkty
+  leczenia oraz dawkę GH i dane urodzeniowe w DocPro. Gdy są w nich dane albo coś jest już w formularzu, okno
+  mówi, że znikną także one, również wtedy, gdy panel nie jest otwarty, na przykład po
+  odświeżeniu strony. To samo zdanie mają okna przy czynnościach. Niezapisane wyniki w Jednostkach lab.
   zatrzymują odrzucenie. Jeżeli w czasie pytania zmienił się plan, konto albo wybrany pacjent,
   aplikacja niczego nie usuwa i prosi o powtórzenie czynności.
 - „Zostaw”, Esc i kliknięcie obok okna niczego nie usuwają. Blokada zostaje. Nowych danych
@@ -60288,7 +60291,11 @@ pyta o niego od razu, zanim lekarz wpisze dane, których nie da się zapisać.
   tylko widoczny panel. Otwarte pytanie znika bez wyboru, gdy pojawi się inne okno, lekarz
   przejdzie do innego panelu albo odpowie w nim. Jeżeli nadal jest o co pytać, wraca później.
 - Okno mówi, czy szkic jest z planu PRO, z planu bezpłatnego czy sprzed zalogowania. Nie
-  pokazuje nazwiska ani treści, bo szkic mogła wpisać inna osoba.
+  pokazuje nazwiska ani treści, bo szkic mogła wpisać inna osoba. Dane kalkulatorów nie mają
+  oznaczenia planu. Gdy szkic formularza jest pusty, a dane są tylko w kalkulatorach, okno mówi,
+  że mogą pochodzić z poprzedniego planu, i nie podaje tego jako faktu.
+- Odpowiedź dotyczy szkicu, o który pyta okno. Gdy w pamięci karty przeglądarki jest już inny
+  szkic, pytanie znika i pojawia się od nowa, a przy czynności aplikacja prosi o jej powtórzenie.
 - Szkic gościa ma własne oznaczenie. Po zalogowaniu na konto Free i odświeżeniu strony nie
   wchodzi do formularza konta. Szkic gościa zapisany przed tą zmianą nie ma tego oznaczenia.
 - Dane widoczne w formularzu po zmianie planu bez odświeżenia mają pytanie dopiero przy
@@ -60298,7 +60305,10 @@ pyta o niego od razu, zanim lekarz wpisze dane, których nie da się zapisać.
 Blokada bez danych. Gdy w żadnym formularzu ani szkicu na pewno nie ma danych pacjenta,
 blokada niczego nie chroni. Aplikacja zdejmuje ją sama przy zmianie planu, przy otwarciu
 strony i jeszcze raz tuż przed pierwszym wpisem. Usuwa wtedy puste szkice, także szkic
-Klirensu. Dane wpisane później należą do bieżącego planu. Należy do niego również wpis zaczęty
+Klirensu. Danych innych kalkulatorów nie usuwa. Jeżeli czekają w pamięci karty przeglądarki,
+blokada zostaje i aplikacja pyta, bo bez szkicu lekarz straciłby do nich dostęp. Wartości
+domyślne, na przykład pusty wiersz posiłku w Cukrzycy, się nie liczą. Dane wpisane później
+należą do bieżącego planu. Należy do niego również wpis zaczęty
 na tej stronie, zanim plan się potwierdził, jeżeli strona nie znała wcześniej innego planu ani
 konta. Taki wpis nie zatrzymuje zdjęcia blokady i zostaje w formularzu. Blokada zostaje, gdy treści nie da się ocenić, otwarta
 jest karta pacjenta, trwa zapis lub wczytywanie, czeka Szybka ścieżka, panel powłoki nie

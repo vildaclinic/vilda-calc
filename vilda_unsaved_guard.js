@@ -176,8 +176,8 @@ function VildaGuardUnavailable(changed, state) {
 // P-PRO-HISTORY (decyzja właściciela 2026-12-22): dane wpisane w innym planie lub
 // przed zalogowaniem można tylko odrzucić. Okno nie pokazuje, czyje to dane.
 function VildaGuardPlanCopy(reason, kept) {
-  var entries = kept && f.VildaDataImportExport?.openEntries?.() || {}, others = entries.others ? "Usunie też dane wpisane w innych kalkulatorach. " : "";
-  if (reason === "opened") return VildaGuardKeptDraftCopy(kept, entries.page, others);
+  var entries = f.VildaDataImportExport?.openEntries?.() || {}, others = entries.others ? "Usunie też dane wpisane w innych kalkulatorach. " : "";
+  if (reason === "opened") return VildaGuardKeptDraftCopy(kept, entries, others);
   var end = reason === "closePatient" ? ["zamknąć kartę", "zamknij"] : reason === "clear" ? ["wyczyścić formularz", "wyczyść"] : ["przejść dalej", "przejdź dalej"];
   // Blokuje sam szkic. To, co jest w formularzu, wpisano już w bieżącym planie. Gdy plan szkicu wrócił
   // w otwartej stronie, szkicu nie trzeba odrzucać, wystarczy odświeżyć stronę.
@@ -189,7 +189,7 @@ function VildaGuardPlanCopy(reason, kept) {
     primary: "", discard: "Odrzuć szkic i " + end[1], cancel: "Anuluj" };
   return { variant: "dirty", kicker: "Dane z innego planu lub sprzed zalogowania", title: "Odrzucić te dane i " + end[0] + "?",
     body: "Wpisano je w innym planie albo przed zalogowaniem na to konto. Nie można ich zapisać ani przenieść. " +
-      "Odrzucenie usunie wszystko z formularza. Zapisane karty pacjentów się nie zmienią.",
+      "Odrzucenie usunie wszystko z formularza. " + others + "Zapisane karty pacjentów się nie zmienią.",
     primary: "", discard: "Odrzuć dane i " + end[1], cancel: "Anuluj" };
 }
 // Niezapisany szkic, który został w tej karcie przeglądarki. Bez nazwiska i bez treści:
@@ -202,15 +202,22 @@ function VildaGuardDraftSource(kept) {
     guest: ["sprzed zalogowania", "wpisano przed zalogowaniem na to konto. Nie można ich na nim zapisać."]
   }[kept.from];
 }
-function VildaGuardKeptDraftCopy(kept, typed, others) {
-  var from = VildaGuardDraftSource(kept);
-  return { variant: "dirty", kicker: "Niezapisany szkic " + from[0], title: "Odrzucić niezapisany szkic?",
-    body: "Te dane " + from[1] + " „Odrzuć szkic” usunie je i " + (typed ? "wszystko, co jest teraz w formularzu. " : "wyczyści formularz. ") +
-      others + "Zapisane karty pacjentów się nie zmienią.",
+// Zapis kalkulatora, np. Klirensu, nie ma oznaczenia planu. Gdy szkic formularza jest pusty, okno nie
+// twierdzi więc, w którym planie wpisano te dane.
+function VildaGuardKeptDraftCopy(kept, entries, others) {
+  var from = VildaGuardDraftSource(kept), tools = entries.form === false;
+  return { variant: "dirty", kicker: "Niezapisany szkic" + (tools ? "" : " " + from[0]), title: "Odrzucić niezapisany szkic?",
+    body: (tools ? "W kalkulatorach są niezapisane dane. Mogą pochodzić " + from[0] + "." : "Te dane " + from[1]) + " „Odrzuć szkic” usunie je i " +
+      (entries.page ? "wszystko, co jest teraz w formularzu. " : "wyczyści formularz. ") + (tools ? "" : others) + "Zapisane karty pacjentów się nie zmienią.",
     note: "„Zostaw” zachowa szkic do wylogowania (także automatycznego) lub zamknięcia tej karty przeglądarki. " + (kept.from === "pro"
       ? "Jeśli wcześniej odnowisz PRO, szkic wróci po odświeżeniu strony. Do tego czasu nie zapiszesz tu nowych danych."
       : "Dopóki go nie odrzucisz, nie zapiszesz tu nowych danych."),
     primary: "", discard: "Odrzuć szkic", cancel: "Zostaw" };
+}
+// Strona przywrócona przez „Wstecz” może mieć otwarte okno o szkicu, na który odpowiedziano już na
+// innej stronie. Nowy szkic ma inny identyfikator, więc wymaga własnego pytania.
+function VildaGuardKeptDraftId() {
+  return f.VildaPersistence?.keptGrowthDraft?.()?.id || null;
 }
 // Blokadę zdejmuje tylko pełne „Wyczyść” tej strony; powłoka powtarza je w swoich
 // panelach. Wynik: "done", "discarded" (wybór trzeba powtórzyć) albo "refused".
@@ -348,6 +355,7 @@ function VildaGuardRunDecision(options, decision) {
       primary: "", discard: "Wyczyść", cancel: "Anuluj" };
   }
   function planCopy() { return VildaGuardPlanCopy(reason, options.keptDraft || f.VildaPersistence?.keptGrowthDraft?.()); }
+  var draftId = planDraft ? VildaGuardKeptDraftId() : null;
   if (planDraft) { visit = null; isNew = false; patient = null; saveBlocked = false; copy = planCopy(); }
   if (visit) copy = VildaVisitSwitchCopy(visit, mainDirty, copy);
   var note = planDraft ? [copy.note, clcrPending && reason !== "opened" ? "Odrzucenie usunie też niezapisane oznaczenia i wynik Klirensu." : ""].filter(Boolean).join(" ")
@@ -516,7 +524,10 @@ function VildaGuardRunDecision(options, decision) {
   discard.addEventListener("click", function () {
     if (discard.disabled) return;
     if (!currentAction()) { stale(); return; }
+    var otherDraft = planDraft && VildaGuardKeptDraftId() !== draftId;
+    if (otherDraft && reason !== "opened") { stale(); return; }
     if (reason === "opened") {
+      if (otherDraft) { close(); VildaGuardPlanLater(0); return; }
       var results = VildaGuardLabResults();
       if (results) { showError(results); return; }
       // Formularz wypełnił się już przy otwartym oknie. Odpowiedź musi dotyczyć prawdziwego tekstu.
@@ -642,8 +653,8 @@ function VildaGuardCheckPlanDraft(touched) {
     var store = f.VildaPersistence, data = f.VildaDataImportExport, memory = store?.getStorage?.("session"), question = openedQuestion;
     function loading() { return data.waitingPatientLoad() || memory.getItem("vilda:pendingPatientLoad") !== null; }
     if (question) {
-      // Odpowiedź w innym panelu, zmiana planu, przejście do innego panelu albo nowe okno: pytanie znika bez wyboru.
-      if (!store.isGrowthSessionBlocked() || store.growthGeneration() !== question.generation || f.frameElement?.hidden ||
+      // Odpowiedź w innym panelu, inny szkic, zmiana planu, przejście do innego panelu albo nowe okno: pytanie znika bez wyboru.
+      if (!store.isGrowthSessionBlocked() || VildaGuardKeptDraftId() !== question.id || store.growthGeneration() !== question.generation || f.frameElement?.hidden ||
           memory.getItem(PLAN_DRAFT_KEPT) === question.id || loading() || VildaGuardPageCovered(question.backdrop)) question.close();
       VildaGuardPlanLater(250);
       return;

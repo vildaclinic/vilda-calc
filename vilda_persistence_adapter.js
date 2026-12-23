@@ -293,12 +293,14 @@ function detachEmptyGrowthEditor(){
 // never held the other plan's data. Return who wrote the draft and an id of
 // this exact draft, account and plan, without any of its content. "fresh" says
 // that this page has known no other plan or account, so its entries are new.
+// When the two drafts come from different plans, the one that blocks is named.
 function keptGrowthDraft(){
   const plan=growthPlan();
   if(!plan||!isGrowthSessionBlocked()||growthEditor&&(growthEditor.plan!==plan||growthEditor.account!==growthAccount()))return null;
   try{
     const main=readSessionDraft(a.MAIN_SESSION),shared=readStoredDraft(f(),a.SHARED_USER_DATA);
-    const from=main?._vildaGrowthPlan||shared?._vildaGrowthPlan;
+    const marks=[main,shared].map(draft=>draft?._vildaGrowthPlan).filter(Boolean);
+    const from=marks.find(mark=>!sameGrowthOwner(mark,plan))||marks[0];
     const returned=!!from&&sameGrowthOwner(from,plan);
     return from&&!(returned&&growthEditor)?{from,returned,fresh:!growthMixed,
       id:JSON.stringify([growthAccount(),plan,from,main?.timestampISO||null,shared?.[_]?.updatedAtISO||null])}:null;

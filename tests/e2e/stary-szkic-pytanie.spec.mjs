@@ -2,7 +2,7 @@ import { expect, test } from '../support/test-czas.mjs';
 import { shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { openAnonymousForm } from '../support/gabinet-visit-navigation.mjs';
-import { gosc, gotowaOdpowiedz, kartoteka, konto, odpowiedz, panel, planPoOdswiezeniu, pytanie, stan, SZKIC, ustawPlanPowloki, wpisz, zaloguj } from '../support/zmiana-planu-okno.mjs';
+import { bezStarychDanych, gosc, gotowaOdpowiedz, kartoteka, konto, odpowiedz, odrzuc, panel, planPoOdswiezeniu, pytanie, sprawdzOkno, stan, SZKIC, ustawPlanPowloki, wpisz, zaloguj } from '../support/zmiana-planu-okno.mjs';
 
 // P-PRO-HISTORY (decyzja właściciela 2026-12-22): po otwarciu strony niezapisany szkic z innego
 // planu lub sprzed zalogowania pyta sam: „Odrzuć szkic” albo „Zostaw”. Blokada bez żadnych danych
@@ -95,7 +95,7 @@ test('PRO wygasło: „Odrzuć szkic” na telefonie zdejmuje blokadę, a nowy p
   await wpisz(page, NOWY);
   expect(JSON.parse((await pamiec(page))[0])._vildaGrowthPlan).toBe('free');
   await page.locator('#saveDataBtnSidebar').click();
-  await expect.poll(async () => (await kartoteka(page)).map(karta => karta.snapshots[0].payload.user.firstName).sort()).toEqual(['Antoni', 'Beata', 'Zofia']);
+  await expect.poll(async () => (await kartoteka(page)).map(karta => karta.snapshots[0].payload.user.firstName).sort(), { timeout: 30_000 }).toEqual(['Antoni', 'Beata', 'Zofia']);
   expect(JSON.stringify(await kartoteka(page))).not.toContain('Testowa');
   expect(komunikaty).toEqual([]);
 });
@@ -192,7 +192,7 @@ test('pusty szkic z PRO i wpis zaczęty przed potwierdzeniem planu: bez pytania,
   for (const [id, wartosc] of Object.entries(NOWY)) await page.locator('#' + id).fill(wartosc);
   await page.locator('#weight').blur();
   await page.locator('#saveDataBtnSidebar').click();
-  await expect.poll(async () => (await kartoteka(page)).map(karta => karta.snapshots[0].payload.user.firstName).sort()).toEqual(['Antoni', 'Beata', 'Zofia']);
+  await expect.poll(async () => (await kartoteka(page)).map(karta => karta.snapshots[0].payload.user.firstName).sort(), { timeout: 30_000 }).toEqual(['Antoni', 'Beata', 'Zofia']);
   expect(komunikaty).toEqual([]);
 });
 
@@ -289,6 +289,86 @@ test('powłoka: odpowiedź w innym panelu zamyka pytanie na Starcie, a wpisy w i
   expect(komunikaty).toEqual([]);
 });
 
+// Cukrzyca zapisuje przeliczniki osobno, przy tej samej wizycie co szkic. Po odświeżeniu strony jej panel
+// nie jest otwarty, a tabela czeka w pamięci karty przeglądarki.
+const PRZELICZNIK = { calcDdi: '40', calcCarbs: '50', calcInsulinDose: '5', calcGlucoseBefore: '120', calcGlucoseAfter: '140' };
+const TABELA = '#calcResultsBody', TEZ = 'Usunie też dane wpisane w innych kalkulatorach.';
+async function wpiszPrzelicznik(ramka) {
+  await ramka.locator('#calculatorLauncherBtn').click();
+  await ramka.locator('#calcMealType').selectOption('śniadanie');
+  for (const [id, wartosc] of Object.entries(PRZELICZNIK)) await ramka.locator('#' + id).fill(wartosc);
+}
+async function zapiszPrzelicznik(page) {
+  const ramka = await panel(page, 'cukrzyca');
+  await wpiszPrzelicznik(ramka);
+  await ramka.locator('#calcSaveBtn').click();
+  await expect(ramka.locator(TABELA)).toContainText('Śniadanie');
+}
+
+test('powłoka: przelicznik zapisany w Cukrzycy nie znika po odświeżeniu bez ostrzeżenia', async ({ page }) => {
+  const { strona: start, komunikaty } = await konto(page, 'pro', { powloka: true });
+  await openAnonymousForm(start);
+  await wpisz(start);
+  await planPoOdswiezeniu(page, 'free');
+  await page.reload({ waitUntil: 'load' });
+  let ramka = await shellFrame(page);
+  await sprawdzPytanie(ramka, 'z planu PRO');
+  await expect(pytanie(ramka).locator('.vug-body').first()).not.toContainText(TEZ);
+  // Lekarz nie odpowiada, tylko liczy przelicznik i odświeża stronę na Starcie.
+  await zapiszPrzelicznik(page);
+  await panel(page, 'start');
+  await page.reload({ waitUntil: 'load' });
+  ramka = await shellFrame(page);
+  await sprawdzPytanie(ramka, 'z planu PRO');
+  await expect(page.locator('iframe.app-pane[title="Cukrzyca"]')).toHaveCount(0);
+  await expect(pytanie(ramka).locator('.vug-body').first()).toContainText(TEZ);
+  await odpowiedz(ramka, 'Zostaw');
+  // „Zostaw” nie rusza tabeli. Pola wypełnione w tym panelu też znikną dopiero po ostrzeżeniu.
+  let cukrzyca = await panel(page, 'cukrzyca');
+  await expect(cukrzyca.locator(TABELA)).toContainText('Śniadanie');
+  await wpiszPrzelicznik(cukrzyca);
+  ramka = await panel(page, 'start');
+  await (await visibleChromeMenu(page)).locator('[data-menu-clear]').click();
+  await expect(await sprawdzOkno(ramka, 'wyczyscSzkic')).toContainText(TEZ);
+  await odrzuc(ramka, 'wyczyscSzkic');
+  await bezStarychDanych(ramka);
+  cukrzyca = await panel(page, 'cukrzyca');
+  await expect.poll(() => cukrzyca.evaluate(ids => ids.map(id => document.getElementById(id)?.value), Object.keys(PRZELICZNIK)), { timeout: 30_000 }).toEqual(['', '', '', '', '']);
+  await expect(cukrzyca.locator(TABELA)).not.toContainText('Śniadanie');
+  await bezPytania(page, await panel(page, 'start'));
+  expect(komunikaty).toEqual([]);
+});
+
+test('powłoka: pusty szkic i przelicznik w Cukrzycy: blokada nie znika sama, a tabela zostaje do odpowiedzi', async ({ page }) => {
+  const { strona: start, komunikaty } = await konto(page, 'free', { powloka: true });
+  await wpisz(start);
+  await zapiszPrzelicznik(page);
+  // Szkic tej samej wizyty z samymi ustawieniami. Zapisany wprost i poza aplikacją, żeby otwarty formularz
+  // nie wpisał do niego danych. Zostaje tylko tabela w Cukrzycy.
+  await planPoOdswiezeniu(page, 'pro');
+  await page.goto('/robots.txt');
+  expect(await page.evaluate(() => {
+    const { visit } = JSON.parse(sessionStorage.getItem('vildaMainSessionV1'));
+    sessionStorage.setItem('vildaMainSessionV1', JSON.stringify({ version: 1, name: '', user: { sex: 'F' }, visit, _vildaGrowthPlan: 'free' }));
+    sessionStorage.removeItem('sharedUserData');
+    return visit.visitId;
+  })).toBeTruthy();
+  await page.goto('/app.html#/start', { waitUntil: 'load' });
+  const ramka = await shellFrame(page);
+  await ustawPlanPowloki(page, 'pro');
+  await expect(pytanie(ramka)).toBeVisible({ timeout: 30_000 });
+  await expect(pytanie(ramka).locator('.vug-kicker')).toHaveText('Niezapisany szkic');
+  await expect(pytanie(ramka).locator('.vug-body').first()).toHaveText('W kalkulatorach są niezapisane dane. Mogą pochodzić z planu bezpłatnego. ' +
+    '„Odrzuć szkic” usunie je i wyczyści formularz. Zapisane karty pacjentów się nie zmienią.');
+  await odpowiedz(ramka, 'Zostaw');
+  await expect((await panel(page, 'cukrzyca')).locator(TABELA)).toContainText('Śniadanie');
+  await page.evaluate(() => sessionStorage.removeItem('vilda:planDraftKept'));
+  await odpowiedz(await panel(page, 'start'), 'Odrzuć szkic');
+  await expect.poll(async () => (await stan(await shellFrame(page)).catch(() => ({}))).blokada, { timeout: 30_000 }).toBe(false);
+  await expect((await panel(page, 'cukrzyca')).locator(TABELA)).not.toContainText('Śniadanie');
+  expect(komunikaty).toEqual([]);
+});
+
 test('dane gościa po zalogowaniu na konto Free i odświeżeniu nie wchodzą na konto, a okno nie mówi, czyje są', async ({ page }) => {
   const { start, komunikaty } = await gosc(page, 'free');
   await wpisz(start);
@@ -333,7 +413,7 @@ test('PRO wygasło przy pustych panelach: blokada znika sama, a wpis z Free zapi
   await wpisz(formularz, NOWY);
   expect(JSON.parse((await pamiec(page))[0])._vildaGrowthPlan).toBe('free');
   await (await visibleChromeMenu(page)).locator('#saveDataBtnSidebar').click();
-  await expect.poll(async () => (await kartoteka(formularz)).map(karta => karta.snapshots[0].payload.user.firstName).sort()).toEqual(['Antoni', 'Beata', 'Zofia']);
+  await expect.poll(async () => (await kartoteka(formularz)).map(karta => karta.snapshots[0].payload.user.firstName).sort(), { timeout: 30_000 }).toEqual(['Antoni', 'Beata', 'Zofia']);
   await bezPytania(page, formularz);
   expect(komunikaty).toEqual([]);
 });

@@ -329,8 +329,10 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     pyta o niezapisany szkic: „Odrzuć szkic” albo „Zostaw”. „Zostaw” zachowuje
     szkic do wylogowania lub zamknięcia tej karty przeglądarki. Nie zapisuj wtedy
     nowych danych i nie dopisuj ich do szkicu. Nie podawaj, czyj to szkic ani co
-    zawiera. Odrzucenie czyści też inne kalkulatory, więc uprzedź o tym. Szkic
-    gościa nie jest szkicem konta Free. Blokada bez żadnych danych
+    zawiera. Odrzucenie czyści też inne kalkulatory, więc uprzedź o tym, także
+    gdy ich panele nie są otwarte, a dane czekają w pamięci tej karty
+    przeglądarki. Danym kalkulatora bez oznaczenia planu nie przypisuj planu.
+    Szkic gościa nie jest szkicem konta Free. Blokada bez żadnych danych
     znika sama przed pierwszym wpisem. Gdy nie da się ocenić, czy są dane, blokada
     zostaje. Nadal obowiązują pkt 33, 34 i 38 oraz P-PRO-HISTORY.
 

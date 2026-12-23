@@ -387,6 +387,7 @@ describe('pytanie znika bez wyboru, gdy przestaje być aktualne', () => {
     ['lekarz przeszedł do innego panelu', h => { h.win.frameElement = { hidden: true }; }, h => { h.win.frameElement.hidden = false; }],
     ['w innym panelu wybrano „Zostaw”', h => { h.session.setItem(PAMIEC, h.zapisy.keptGrowthDraft().id); }],
     ['w innym panelu odrzucono szkic', h => { h.session.removeItem(SZKIC); h.zapisy.releaseClearedGrowthEditor(); }],
+    ['bieżący plan ma już własny szkic', h => { h.szkicWSesji(szkic('free', { name: 'Fikcyjny Jan' })); }],
   ]) it(opis, async () => {
     const h = await zPytaniem(), szkicPrzed = h.session.getItem(SZKIC);
     zmien(h);
@@ -416,6 +417,147 @@ describe('pytanie znika bez wyboru, gdy przestaje być aktualne', () => {
     koniec = { restored: false };
     zdarzenie(h, 'vilda:initial-main-session-restore-settled');
     await vi.waitFor(() => expect(h.okno()).not.toBeNull(), { timeout: 3000 });
+  });
+});
+
+// Strona przywrócona przez „Wstecz” ma jeszcze otwarte okno, a w pamięci karty jest już inny szkic.
+describe('odpowiedź dotyczy tylko szkicu, o który pyta okno', () => {
+  const nowy = h => h.szkicWSesji({ ...szkic('guest', { name: 'Fikcyjny Jan' }), timestampISO: '2026-12-22T12:00:00.000Z' });
+
+  it('pytanie po otwarciu strony: inny szkic dostaje własne pytanie', async () => {
+    const h = await zPytaniem();
+    nowy(h);
+    h.nacisnij('Odrzuć szkic');
+    expect(h.wyczysc).not.toHaveBeenCalled();
+    expect(h.session.getItem(SZKIC)).toContain('Fikcyjny Jan');
+    await vi.waitFor(() => expect(h.okno()).not.toBeNull(), { timeout: 3000 });
+    expect(teksty(h)[0]).toBe('Niezapisany szkic sprzed zalogowania');
+    h.nacisnij('Odrzuć szkic');
+    expect(h.session.getItem(SZKIC)).toBeNull();
+  });
+
+  it('pytanie przy czynności po „Zostaw”: inny szkic zostaje, a czynność trzeba powtórzyć', async () => {
+    const h = await zPytaniem(), dalej = vi.fn();
+    h.nacisnij('Zostaw');
+    h.straznik.run({ reason: 'load', onProceed: dalej });
+    nowy(h);
+    h.nacisnij('Odrzuć szkic i przejdź dalej');
+    expect(h.wyczysc).not.toHaveBeenCalled();
+    expect(dalej).not.toHaveBeenCalled();
+    expect(h.session.getItem(SZKIC)).toContain('Fikcyjny Jan');
+    expect(komunikaty(h)).toEqual(['Formularz zmienił się. Wykonaj tę czynność ponownie.']);
+  });
+
+  it('gdy szkic wizyty i wspólny szkic są z różnych planów, okno podaje ten, który blokuje', async () => {
+    const h = await zPytaniem({ od: 'free', przed: karta => karta.session.setItem(WSPOLNY, JSON.stringify({ name: 'Fikcyjna Ewa', _vildaGrowthPlan: 'pro' })) });
+    expect(teksty(h)[0]).toBe('Niezapisany szkic z planu PRO');
+    expect(h.zapisy.keptGrowthDraft()).toMatchObject({ from: 'pro', returned: false });
+  });
+});
+
+// Po odświeżeniu strony kalkulatory nie są otwarte, ale ich dane są nadal w pamięci karty przeglądarki.
+const MAKRO = 'wagaiwzrost_cukrzyca_macro_bt_draft_v1', DAWKA = 'wagaiwzrost_cukrzyca_dawka_do_posilku_settings_v2';
+const miejsce = dane => ({ diabetesContexts: 1, entries: { 'fikcyjne-miejsce': dane } });
+const STEROIDY = { version: 3, owner: 'fikcyjny-wlasciciel', source: 'steroids', manual: [], review: false, targetDrug: 'pred', weight: '30', height: '135', cycleLen: '12',
+  rows: [{ drugId: 'hc', dose: '', unit: 'mg' }], hptaOnly: false, compareDrugs: [] };
+const DOCPRO = zmiany => ({ version: 2, buttons: {}, moduleStates: { sgaBirth: { sourceChoice: 'niklasson', sourceKeys: ['niklasson'], sex: 'M', weeks: '', days: '0', weight: '', length: '', head: '', hasComputed: false },
+  ghTherapy: { program: 'snp', drug: 'fikcyjny', dailyDose: '', dailyDoseAbs: '', customDays: '', manualControlDate: '' }, antibiotic: { indication: 'a', dose: '50', duration: '5', customDoseActive: false }, ...zmiany } });
+const ZAPISY = [
+  ['tabela przeliczników w Cukrzycy', 'wagaiwzrost_cukrzyca_przeliczniki_doposilkowe_v1', miejsce({ version: 1, days: { '2026-12-22': { date: '2026-12-22', meals: { breakfast: { ratio: 10 } } } } })],
+  ['makroskładniki w Cukrzycy', MAKRO, miejsce({ rows: [{ name: '', mass: '150', carbs100: '', protein100: '', fat100: '' }] })],
+  ['inny próg korekty w Cukrzycy', DAWKA, miejsce({ correctionThreshold: 160, targetGlucose: 130, usePracticalValues: true })],
+  ['wyłączone wartości praktyczne w Cukrzycy', DAWKA, miejsce({ correctionThreshold: 140, targetGlucose: 130, usePracticalValues: false })],
+  ['dawka w Steroidach', 'vildaSteroidsSessionV1', { ...STEROIDY, rows: [{ drugId: 'hc', dose: '44', unit: 'mg' }] }],
+  ['masa poprawiona w Steroidach', 'vildaSteroidsSessionV1', { ...STEROIDY, manual: ['weight'] }],
+  ['inny odstęp dawek w Steroidach', 'vildaSteroidsSessionV1', { ...STEROIDY, cycleLen: '8' }],
+  ['nieznany zapis Steroidów', 'vildaSteroidsSessionV1', { ...STEROIDY, version: 4 }],
+  ['punkt leczenia GH', 'ghTherapyPoints', [{ id: 'fikcyjny-punkt', dose: 0.03 }]],
+  ['masa urodzeniowa w DocPro', 'wagaiwzrost:docproUi:v2', DOCPRO({ sgaBirth: { weeks: '38', days: '0', weight: '2900', length: '', head: '' } })],
+  ['data kontroli GH w DocPro', 'wagaiwzrost:docproUi:v2', DOCPRO({ ghTherapy: { dailyDose: '', manualControlDate: '2026-12-22' } })],
+  ['dawka GH na kilogram w DocPro', 'wagaiwzrost:docproUi:v2', DOCPRO({ ghTherapy: { dailyDose: '0,03', dailyDoseAbs: '' } })],
+  ['dawka podawana GH w DocPro', 'wagaiwzrost:docproUi:v2', DOCPRO({ ghTherapy: { dailyDose: '', dailyDoseAbs: '0,9' } })],
+  ['własna dawka antybiotyku w DocPro', 'wagaiwzrost:docproUi:v2', DOCPRO({ antibiotic: { indication: 'a', dose: '50', customDoseActive: true } })],
+  ['edytowany punkt terapii w DocPro', 'wagaiwzrost:docproUi:v2', DOCPRO({ ghMonitor: { currentEditingId: 'fikcyjny-punkt', fields: { dose: '0,03' } } })],
+  ['kreatynina w Klirensie', 'vildaClcrSessionV1', { inputs: { fullName: 'Fikcyjna Ewa', weight: '30', Scr: '0,6' }, preservedInputs: {} }],
+  ['nieczytelny zapis', MAKRO, '{uszkodzony'],
+];
+const zapisz = (klucz, dane) => h => h.session.setItem(klucz, typeof dane === 'string' ? dane : JSON.stringify(dane));
+const USUNIE_TEZ = 'Usunie też dane wpisane w innych kalkulatorach. ';
+
+describe('zapisane dane kalkulatorów, których panele nie są otwarte', () => {
+  for (const [opis, klucz, dane] of ZAPISY) it(`${opis}: okna uprzedzają o usunięciu, a „Odrzuć szkic” usuwa`, async () => {
+    const h = await zPytaniem({ przed: zapisz(klucz, dane) }), zapis = h.session.getItem(klucz);
+    expect(teksty(h)[2]).toContain('„Odrzuć szkic” usunie je i wyczyści formularz. ' + USUNIE_TEZ + 'Zapisane karty');
+    h.nacisnij('Zostaw');
+    expect(h.session.getItem(klucz)).toBe(zapis);
+    for (const reason of ['load', 'clear', 'closePatient']) {
+      h.straznik.run({ reason, onProceed: vi.fn() });
+      expect(teksty(h)[2]).toContain('Odrzucenie usunie szkic i wszystko, co jest teraz w formularzu. ' + USUNIE_TEZ);
+      h.nacisnij('Anuluj');
+    }
+    h.straznik.run({ reason: 'load', onProceed: vi.fn() });
+    h.nacisnij('Odrzuć szkic i przejdź dalej');
+    expect(h.session.getItem(klucz)).toBeNull();
+  });
+
+  it('uprzedza też, gdy dane z innego planu są w formularzu otwartej strony', async () => {
+    const h = kartaPoZmianiePlanu({ plan: 'pro' }), [, klucz, dane] = ZAPISY[0];
+    h.wpisz();
+    zapisz(klucz, dane)(h);
+    h.zmienPlan('free');
+    h.straznik.run({ reason: 'load', onProceed: vi.fn() });
+    expect(teksty(h)[2]).toContain('Odrzucenie usunie wszystko z formularza. ' + USUNIE_TEZ);
+  });
+
+  it('gdy przybyło ich w czasie pytania, pyta ponownie z prawdziwym tekstem', async () => {
+    const h = await zPytaniem(), [, klucz, dane] = ZAPISY[0];
+    expect(teksty(h)[2]).not.toContain(USUNIE_TEZ);
+    zapisz(klucz, dane)(h);
+    h.nacisnij('Odrzuć szkic');
+    expect(h.wyczysc).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(h.okno()).not.toBeNull(), { timeout: 3000 });
+    expect(teksty(h)[2]).toContain(USUNIE_TEZ);
+  });
+
+  // Te zapisy powstają bez wpisu lekarza: po otwarciu panelu albo z danych formularza.
+  const DOMYSLNE = [
+    ['wagaiwzrost_cukrzyca_przeliczniki_doposilkowe_v1', miejsce({ version: 1, days: {} })],
+    [MAKRO, miejsce({ rows: [{ name: '', mass: '', carbs100: '', protein100: '', fat100: '' }] })],
+    [DAWKA, miejsce({ correctionThreshold: 140, targetGlucose: 130, usePracticalValues: true })],
+    ['vildaSteroidsSessionV1', STEROIDY], ['ghTherapyPoints', []], ['wagaiwzrost:docproUi:v2', DOCPRO()],
+    ['vildaClcrSessionV1', { inputs: { fullName: 'Fikcyjna Ewa', weight: '30', height: '135', urineHours: '24' }, preservedInputs: {},
+      summary: { clcr: [{ text: 'Powierzchnia ciała (Haycock) 1.06 m²', isOut: false }], elec: [] } }],
+  ];
+  it('wartości domyślne i powtórzone z formularza nie są osobnymi danymi', async () => {
+    const h = await zPytaniem({ przed: karta => DOMYSLNE.forEach(([klucz, dane]) => zapisz(klucz, dane)(karta)) });
+    expect(teksty(h)[2]).not.toContain(USUNIE_TEZ);
+  });
+  it('na stronie Klirensu i DocPro ich własny zapis nie jest innym kalkulatorem', async () => {
+    const zapis = nazwa => zapisz(...ZAPISY.find(([opis]) => opis === nazwa).slice(1));
+    expect(teksty(await zPytaniem({ klirens: true, przed: zapis('kreatynina w Klirensie') }))[2]).not.toContain(USUNIE_TEZ);
+    expect(teksty(await zPytaniem({ przed(karta) {
+      karta.win.vildaDocproKartyApi = { hasEntries: () => false };
+      zapis('masa urodzeniowa w DocPro')(karta);
+    } }))[2]).not.toContain(USUNIE_TEZ);
+  });
+
+  // Dane w kalkulatorach są przypisane do tej samej wizyty co szkic. Usunięcie samego szkicu odcięłoby do nich dostęp.
+  for (const [opis, klucz, dane] of ZAPISY) it(`${opis} przy pustym szkicu: blokada nie znika sama, a okno nie zgaduje planu tych danych`, async () => {
+    const h = await pusta(null, { przed: zapisz(klucz, dane) }), przed = [SZKIC, WSPOLNY, klucz].map(nazwa => h.session.getItem(nazwa));
+    await vi.waitFor(() => expect(h.okno()).not.toBeNull(), { timeout: 3000 });
+    expect(h.api.releaseEmptyGrowthConflict()).toBe(false);
+    expect(h.blokada()).toBe(true);
+    expect([SZKIC, WSPOLNY, klucz].map(nazwa => h.session.getItem(nazwa))).toEqual(przed);
+    expect(teksty(h).slice(0, 3)).toEqual(['Niezapisany szkic', 'Odrzucić niezapisany szkic?', 'W kalkulatorach są niezapisane dane. Mogą pochodzić z planu PRO. ' +
+      '„Odrzuć szkic” usunie je i wyczyści formularz. Zapisane karty pacjentów się nie zmienią.']);
+    h.nacisnij('Odrzuć szkic');
+    expect(h.session.getItem(klucz)).toBeNull();
+    expect(h.blokada()).toBe(false);
+  });
+  it('same wartości domyślne w kalkulatorach nie zatrzymują pustej blokady', async () => {
+    const h = await pusta(null, { przed: karta => DOMYSLNE.slice(0, 6).forEach(([klucz, dane]) => zapisz(klucz, dane)(karta)) });
+    expect(h.blokada()).toBe(false);
+    expect(h.okno()).toBeNull();
   });
 });
 
@@ -485,6 +627,20 @@ describe('okno mówi, co usunie', () => {
       h.nacisnij(odpowiedz);
       expect(clear.mock.calls).toEqual(Array(ile).fill(['rapid-draft']));
     }
+  });
+
+  it('rozpoznanie z Szybkiej ścieżki nie przechodzi do pacjenta wczytanego po odrzuceniu', async () => {
+    const h = await zPytaniem(), kolejnosc = [];
+    h.win.VildaUiIntents = { clear: nazwa => { kolejnosc.push(nazwa); } };
+    h.nacisnij('Zostaw');
+    const wybor = h.wybierz();
+    h.straznik.run({ reason: 'load', onProceed: () => { kolejnosc.push('wczytanie'); h.wczytaj(wybor); } });
+    h.nacisnij('Anuluj');
+    expect(kolejnosc).toEqual([]);
+    h.straznik.run({ reason: 'load', onProceed: () => { kolejnosc.push('wczytanie'); h.wczytaj(wybor); } });
+    h.nacisnij('Odrzuć szkic i przejdź dalej');
+    await vi.waitFor(() => expect(h.session.getItem(KARTA)).toBe(PACJENT), { timeout: 3000 });
+    expect(kolejnosc).toEqual(['rapid-draft', 'wczytanie']);
   });
 });
 
@@ -601,16 +757,17 @@ describe('blokada bez żadnych danych', () => {
     expect(h.okno()).toBeNull();
   });
 
-  it('dotknięcie pola nie przeładowuje strony, a zdjęcie blokady z zegara może', async () => {
-    for (const dotyk of [true, false]) {
+  it('dotknięcie pola albo kursor w polu nie przeładowuje strony, a zdjęcie blokady z zegara może', async () => {
+    for (const [dotyk, kursor] of [[true, false], [false, true], [false, false]]) {
       const h = await pusta(null, { przed: karta => { karta.win.__vildaPersistRestoring = true; } }), slady = [];
       h.doc.addEventListener('vilda:growth-editor-released', event => slady.push(event.detail.touched));
       expect(h.blokada()).toBe(true);
       h.win.__vildaPersistRestoring = false;
+      if (kursor) h.pola.weight.focus();
       zdarzenie(h, dotyk ? 'pointerdown' : 'vilda:initial-main-session-restore-settled');
       await chwila();
       expect(h.blokada()).toBe(false);
-      expect(slady).toEqual([dotyk]);
+      expect(slady).toEqual([dotyk || kursor]);
     }
   });
 
@@ -675,6 +832,29 @@ describe('blokada bez żadnych danych', () => {
     await chwila();
     return { h, drugi, okno, narzedzie };
   }
+
+  // Bez wpisu w drugim panelu ten sam wpis na Starcie zdejmuje blokadę (pierwszy krok testu).
+  it('wpis zaczęty przed potwierdzeniem planu nie zdejmuje blokady, gdy inny panel też ma wpis', async () => {
+    for (const inny of ['', 'Fikcyjna Ewa']) {
+      const h = kartaPoZmianiePlanu({ plan: 'pending' }), drugi = kartaPoZmianiePlanu({ plan: 'pending', session: h.session });
+      const okno = kartaPoZmianiePlanu({ plan: 'free', session: h.session });
+      delete okno.win.VildaDataImportExport;
+      okno.win.VildaShell = {};
+      const ramki = [h, drugi].map(panel => ({ hidden: panel !== h, contentWindow: panel.win }));
+      okno.doc.querySelectorAll = selektor => selektor.includes('iframe.app-pane') ? ramki : [];
+      [h, drugi].forEach((panel, numer) => { panel.win.parent = okno.win; panel.win.frameElement = ramki[numer]; });
+      h.win.vildaPersistFlushNow = vi.fn();
+      h.szkicWSesji(szkic('pro', { user: { sex: 'F' } }));
+      h.pola.weight.value = '30';
+      drugi.pola.name.value = inny;
+      for (const panel of [drugi, h]) panel.zmienPlan('free');
+      for (const panel of [drugi, h]) panel.zapisy.readMainSession();
+      expect(h.api.releaseEmptyGrowthConflict()).toBe(!inny);
+      expect(h.blokada()).toBe(!!inny);
+      expect(drugi.pola.name.value).toBe(inny);
+      expect(h.session.getItem(SZKIC) === null).toBe(!inny);
+    }
+  });
 
   it('w powłoce znika we wszystkich oknach naraz', async () => {
     const { h, drugi, okno } = await powloka();
