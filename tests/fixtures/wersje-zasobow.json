@@ -1064,8 +1064,8 @@
   "sha256": "0a8e1c8a5d6611b0a4c62cbe391ad70d0a88fc21151bbef853e6c21b26d8f82f"
  },
  "obesity_therapy_monitor.js": {
-  "v": 37,
-  "sha256": "a2d0abd23e98e2ace04874886e90f41ac1de409435cbf25717a55110d660a586"
+  "v": 38,
+  "sha256": "f77c471ef7f9ce6a8ac7a046c4c480a0a952f508fbf4ba538300f318296a365d"
  },
  "pdfmake.min.js": {
   "v": 1,
@@ -1296,8 +1296,8 @@
   "sha256": "9ac6d28b26b80f703bc7783fa56d18fe2b6c87aae71d62748152968d9a4462a1"
  },
  "vilda_chrome.js": {
-  "v": 458,
-  "sha256": "ca9c9f1c7b6b323c0e2086fdc28b701b1faa23d63182a2bbbc268b06046b2b18"
+  "v": 459,
+  "sha256": "067a5092948a97e92d45f4eeacc4dbf4bdd6a794578359e4b9127ea6a1667bc1"
  },
  "vilda_clear_recovery.js": {
   "v": 1,
@@ -1320,8 +1320,8 @@
   "sha256": "326ea4b7ce7710cc24181edcdff104a4d67d83ae56878a552448c30dff0b7e2b"
  },
  "vilda_cykle_leczenia.js": {
-  "v": 20,
-  "sha256": "288e78195c8432eb888ee57d39e65928e96ccf320c97c5a49ce5f9ba328688eb"
+  "v": 21,
+  "sha256": "91c9934968eb2bbfa2451155a766eedcf24272496963401042d0fbcf972f137b"
  },
  "vilda_data_import_export.js": {
   "v": 177,
@@ -2064,8 +2064,8 @@
   "sha256": "ba6bf23afafe805e1fe8d3247a3c3940c2dcb5d0c2e4e0ceb12c70bf1907fc47"
  },
  "vilda_patients_list.js": {
-  "v": 22,
-  "sha256": "9d0aedf1ce119a0f8f4f1ee23215ae669891c7ffaa748c71d4cc70d994e84190"
+  "v": 23,
+  "sha256": "dd29d17b202e3766388d360a657d27b95dbaba53f6b1fcfc607cd609e89a5066"
  },
  "vilda_perinatal_source.js": {
   "v": 5,
@@ -2096,8 +2096,8 @@
   "sha256": "8028885547ac1910fb9609f34fafdfed69efd4e23e2a2cd8f8c30039e5810543"
  },
  "vilda_postepy_doroslego.js": {
-  "v": 9,
-  "sha256": "1cee8cd144e5cd381bac2c7e4cf7292d2660ac27da36d19ce6b229eed16c92cb"
+  "v": 10,
+  "sha256": "03a3f122b065bf41cd6cd3c1d776878024dc3bcbdedf7ca072071c01f2bdbf16"
  },
  "vilda_postepy_doroslego_dane.js": {
   "v": 4,
@@ -2240,8 +2240,8 @@
   "sha256": "61fecedd9b2f6ac3d4ee277679b1e6b15e17abf545196657c628d031253d7431"
  },
  "vilda_session_bridge.js": {
-  "v": 360,
-  "sha256": "c970d4a0ec742466a5b537b072a78455e44819c0a8f7c80a69c4d316e35c23e4"
+  "v": 361,
+  "sha256": "17e0885e5314ce0b01a36426afa373ef9cef8c25264c42619163a956c59ffa81"
  },
  "vilda_sga_birth_results.css": {
   "v": 1,

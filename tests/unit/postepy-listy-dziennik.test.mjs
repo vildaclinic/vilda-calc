@@ -50,6 +50,106 @@ function zKarty(P, punkty) {
   });
 }
 
+describe('„Postępy”: kilka pomiarów z jednego dnia w kolejności listy leczenia (P-OTYLOSC-JEDEN-DZIEN)', () => {
+  const { P } = moduly();
+  const p = (type, dateISO, mies, weight) => pkt(`${type}-${dateISO}-${weight}`, type, dateISO, weight, SAXENDA, mies, '3 mg / dobę');
+  const PRZED = [p('start', '2026-04-06', 2, 100), p('continue', '2026-06-08', 4, 97)];
+  // `zWizyty` — pomiary, które sejf zna też z zapisanej wizyty (oś czasu pacjenta).
+  const seria = (punkty, zWizyty) => {
+    const ser = P.scalSerie({ pomiary: zWizyty.map((x) => ({ ageMonthsTotal: x.ageYears * 12 + x.ageMonths, weight: x.weight, height: x.height, dateISO: x.dateISO })), punktyLeczenia: punkty });
+    return ser.pomiary.map((c) => ({ ageMonthsTotal: c.wiekMies, weight: c.masa, height: c.wzrost, dateISO: c.dateISO }));
+  };
+  const zDnia = (s) => s.filter((x) => x.dateISO === '2026-08-10').map((x) => x.weight);
+
+  it.each([
+    ['K-5: pomiar od pacjenta i pomiar z gabinetu', [...PRZED, p('continue', '2026-08-10', 6, 95.4), p('continue', '2026-08-10', 6, 94.8)]],
+    ['K-6: dwa pomiary z gabinetu', [PRZED[0], p('continue', '2026-08-10', 6, 98.4), p('continue', '2026-08-10', 6, 94.8)]],
+    ['K-3: Kontynuacja i Zakończenie', [...PRZED, p('continue', '2026-08-10', 6, 95.4), p('end', '2026-08-10', 6, 95)]],
+  ])('%s: zapisana wizyta nie zmienia wyniku', (_nazwa, punkty) => {
+    const ostatni = punkty[punkty.length - 1], analiza = (s) => JSON.parse(JSON.stringify(P.analizuj({ wiekMies: WIEK_MIES, pomiary: s, punktyLeczenia: punkty })));
+    const zWizyta = seria(punkty, [ostatni]);
+    expect(zDnia(zWizyta)).toEqual(punkty.slice(-2).map((x) => x.weight));
+    expect(analiza(zWizyta)).toEqual(analiza(seria(punkty, [])));
+  });
+
+  const wyniki = (punkty, zWizyty = []) => {
+    const a = P.analizuj({ wiekMies: WIEK_MIES, pomiary: seria(punkty, zWizyty), punktyLeczenia: punkty });
+    return { ostatni: a.seria[a.seria.length - 1].masa, seria: a.seria.map((x) => x.masa), nadir: a.nadir.masa, pasma: a.przekroczenia.filter((x) => x.osiagniety).map((x) => x.prog), zdarzenia: a.zdarzenia.map((x) => x.typ) };
+  };
+
+  it('waga domowa niższa niż w gabinecie tego samego dnia: bez alarmu odzysku masy i bez „utraconego pasma”; na wykresie oba pomiary', () => {
+    const punkty = [PRZED[0], p('continue', '2026-08-10', 6, 94.6), p('continue', '2026-08-10', 6, 96)];
+    [[], [punkty[2]]].forEach((zWizyty) => expect(wyniki(punkty, zWizyty)).toEqual({ ostatni: 96, seria: [100, 94.6, 96], nadir: 96, pasma: [], zdarzenia: [] }));
+    // prawdziwy odzysk — inny dzień — dalej jest zdarzeniem
+    expect(wyniki([PRZED[0], p('continue', '2026-08-10', 6, 90), p('continue', '2026-11-10', 9, 96)])).toMatchObject({ ostatni: 96, nadir: 90, zdarzenia: ['pasmo-utracone', 'pasmo-utracone', 'istotny-odzysk'] });
+  });
+
+  it('jeden dawny pomiar bez daty nie odwraca dwóch wizyt z tego samego miesiąca', () => {
+    const punkty = [PRZED[0], p('continue', '2026-08-03', 6, 98.4), p('continue', '2026-08-24', 6, 94.8)], dawny = { ...PRZED[0], dateISO: undefined, ageMonths: 0, weight: 103 };
+    expect(wyniki(punkty, [punkty[2], PRZED[0], dawny])).toMatchObject({ ostatni: 94.8, seria: [103, 100, 98.4, 94.8], zdarzenia: [] });
+  });
+
+  it('pomiar bez daty między dwiema wizytami z jednego miesiąca zostaje na swoim miejscu, a wizyty stoją według dat', () => {
+    const punkty = [PRZED[0], p('continue', '2026-08-03', 6, 98.4), p('continue', '2026-08-24', 6, 94.8)], bezDaty = { ...punkty[1], dateISO: undefined, weight: 97.5 };
+    const w = wyniki(punkty, [punkty[2], bezDaty]);
+    expect([w.ostatni, w.seria.filter((x) => x !== 97.5), w.zdarzenia]).toEqual([94.8, [100, 98.4, 94.8], []]);
+  });
+
+  it('kilka pomiarów z jednego dnia liczy się raz także wtedy, gdy między nimi stoi pomiar bez daty', () => {
+    const punkty = [PRZED[0], p('continue', '2026-08-10', 6, 94.6), p('continue', '2026-08-10', 6, 96)], bezDaty = { ...punkty[1], dateISO: undefined, weight: 97 };
+    const s = seria(punkty, []); s.splice(2, 0, { ageMonthsTotal: s[1].ageMonthsTotal, weight: 97, height: bezDaty.height });
+    const a = P.analizuj({ wiekMies: WIEK_MIES, pomiary: s, punktyLeczenia: punkty });
+    expect([a.nadir.masa, a.przekroczenia.filter((x) => x.osiagniety), a.zdarzenia]).toEqual([96, [], []]);
+  });
+
+  it('dzień Włączenia: wynikiem dnia jest masa odniesienia, a nie pomiar domowy z tego dnia', () => {
+    const w = wyniki([PRZED[0], p('continue', '2026-04-06', 2, 104), p('continue', '2026-06-08', 4, 101)]);
+    expect([w.nadir, w.pasma, w.zdarzenia]).toEqual([100, [], []]);
+    expect(wyniki([PRZED[0], p('continue', '2026-04-06', 2, 94), p('continue', '2026-06-08', 4, 97)])).toMatchObject({ ostatni: 97, nadir: 97, pasma: [], zdarzenia: [] });
+    expect(wyniki([PRZED[0], p('continue', '2026-04-06', 2, 98)])).toMatchObject({ ostatni: 98, seria: [100, 98], zdarzenia: [] });
+  });
+
+  it('klasa BMI z wyniku dnia: waga domowa tuż poniżej 30 kg/m² tego samego dnia nie jest „wyjściem z otyłości”', () => {
+    const wzrost = PRZED[0].height, masa = (bmi) => Math.round(bmi * (wzrost / 100) ** 2 * 10) / 10, dnia = '2026-08-10';
+    const klasy = (bmi) => P.analizuj({ wiekMies: WIEK_MIES, pomiary: seria([p('start', '2026-04-06', 2, masa(32)), ...bmi.map((b) => p('continue', dnia, 6, masa(b)))], []), punktyLeczenia: [p('start', '2026-04-06', 2, masa(32)), ...bmi.map((b) => p('continue', dnia, 6, masa(b)))] });
+    expect([klasy([29.7, 30.4]).klasy, klasy([29.7, 30.4]).zdarzenia]).toEqual([[], []]);
+    expect(klasy([30.4, 29.7]).zdarzenia.map((x) => x.typ)).toEqual(['wyjscie-z-otylosci']);
+  });
+
+  it('klasa BMI, gdy wpis z Karty nie ma wzrostu, a ta sama wizyta na osi czasu go ma', () => {
+    const wzrost = PRZED[0].height, masa = (bmi) => Math.round(bmi * (wzrost / 100) ** 2 * 10) / 10, start = p('start', '2026-04-06', 2, masa(32));
+    const analiza = (bmiWizyty, wpisy, dalej = []) => { const lista = [start, ...wpisy.map((b) => ({ ...p('continue', '2026-08-10', 6, masa(b)), height: null })), ...dalej]; return P.analizuj({ wiekMies: WIEK_MIES, pomiary: seria(lista, [p('continue', '2026-08-10', 6, masa(bmiWizyty))]), punktyLeczenia: lista }); };
+    const wyjscia = (a) => a.zdarzenia.filter((x) => x.typ === 'wyjscie-z-otylosci').map((x) => x.dateISO);
+    [analiza(29.7, [29.7]), analiza(29.7, [29.7], [p('continue', '2026-11-10', 9, masa(29.5))]), analiza(30.4, [29.7])].forEach((a) => expect(wyjscia(a)).toEqual(['2026-08-10']));
+    // Wynik dnia to masa z ostatniego wpisu (BMI 30,4): wcześniejszy, niższy pomiar z tego dnia nie jest wyjściem z otyłości.
+    [analiza(29.7, [30.4]), analiza(29.7, [30.4], [p('continue', '2026-11-10', 9, masa(30.3))])].forEach((a) => { expect(wyjscia(a)).toEqual([]); expect(a.klasy).toEqual([]); });
+  });
+
+  it('wpis leczenia bez daty, który ma datowaną wizytę na osi czasu, nie odwraca wizyt z jednego miesiąca', () => {
+    const lista = [PRZED[0], p('continue', '2026-08-05', 6, 98.4), { ...p('continue', '2026-08-26', 6, 94.8), dateISO: undefined }];
+    const dawny = { ...PRZED[0], dateISO: undefined, ageYears: PRZED[0].ageYears - 2, weight: 104 };
+    expect(wyniki(lista, [p('continue', '2026-08-26', 6, 94.8), dawny])).toMatchObject({ ostatni: 94.8, seria: [104, 100, 98.4, 94.8], pasma: [5], zdarzenia: [] });
+    // Bez daty także na osi: cały miesiąc stoi w kolejności listy leczenia, jak w Karcie.
+    expect(wyniki(lista, [lista[2], dawny])).toMatchObject({ ostatni: 94.8, seria: [104, 100, 98.4, 94.8] });
+    // Wizyta spoza listy leczenia zostaje na swoim miejscu, a nie na początku miesiąca.
+    const bez = { ...p('continue', '2026-08-26', 6, 98.4), dateISO: undefined }, poza = p('measurement', '2026-08-26', 6, 94.8);
+    expect(wyniki([PRZED[0], bez], [bez, poza])).toMatchObject({ ostatni: 94.8, seria: [100, 98.4, 94.8], zdarzenia: [] });
+    expect(wyniki([PRZED[0], { ...bez, weight: 99 }, p('continue', '2026-08-05', 6, 98.4)], [{ ...bez, weight: 99 }, p('continue', '2026-08-05', 6, 98.4), poza])).toMatchObject({ ostatni: 94.8, seria: [100, 99, 98.4, 94.8], zdarzenia: [] });
+  });
+
+  it('opis najniższej masy mówi prawdę, gdy na wykresie jest niższy pomiar domowy z tego samego dnia', () => {
+    const opis = (punkty) => P.analizuj({ wiekMies: WIEK_MIES, pomiary: seria(punkty, []), punktyLeczenia: punkty }).kamienie.filter((x) => x.typ === 'nadir').map((x) => x.opis);
+    const dalej = p('continue', '2026-11-10', 9, 97);
+    expect(opis([PRZED[0], p('continue', '2026-08-10', 6, 94.6), p('continue', '2026-08-10', 6, 96), dalej])).toEqual(['Najniższy wynik dnia (na wykresie jest też niższy pomiar z jednego dnia).']);
+    expect(opis([PRZED[0], p('continue', '2026-08-10', 6, 96), dalej])).toEqual(['Najniższa masa w serii.']);
+  });
+
+  it('pomiar z wizyty, którego nie ma na liście leczenia, stoi przed pomiarami leczenia z tego dnia', () => {
+    const punkty = [...PRZED, p('continue', '2026-08-10', 6, 94.8)];
+    expect(zDnia(seria(punkty, [{ ...punkty[2], weight: 96 }]))).toEqual([96, 94.8]);
+  });
+});
+
 describe('Karta: co wolno poprawić w „Wpisy leczenia” (zmianaPrzebiegu)', () => {
   const { D } = moduly();
   const wpisPunktu = (stan, id) => stan.wpisy.find((x) => x.punkt && x.punkt.id === id);
