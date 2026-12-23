@@ -1,5 +1,6 @@
 import { test } from '../support/test-czas.mjs';
 import {
+  f5PoAnulowaniuEdycji, f5PoDodaniuPunktu, f5PoDodaniuTuzPoStarcie, f5PoZapisieEdycji,
   edycjaNiePrzechodziDoWczytanego, edytujWDocProZKartyB, innyPacjentPoDodaniuPunktu, innyPacjentWTymSamymDokumencie,
   tenSamPacjentZachowujeWpis, wsteczPoZmianiePacjenta, wyczysc,
 } from '../support/otylosc-formularz-pacjent.mjs';
@@ -25,3 +26,9 @@ test('FP-6 „Wstecz” po wczytaniu innego pacjenta na stronie Start: formularz
 test('FP-7 ten sam pacjent: niedodany wpis zostaje po odświeżeniu danych, „Wstecz” i F5', ({ page }) => tenSamPacjentZachowujeWpis(page));
 test('FP-8 edycja punktu, ten sam pacjent wczytany ponownie: nowa wizyta nie nadpisuje punktu', ({ page }) => edycjaNiePrzechodziDoWczytanego(page, 'a'));
 test('FP-9 edycja punktu, inny pacjent z punktami o tych samych numerach: nowa wizyta nie nadpisuje punktu', ({ page }) => edycjaNiePrzechodziDoWczytanego(page, 'kopia'));
+
+// P-OTYLOSC-FORMULARZ-KOPIA: ten sam pacjent, F5 po czyszczeniu pól. Przed poprawką kopia robocza wpisywała je z powrotem.
+test('FP-10 F5 po dodaniu punktu: masa, wzrost i data zostają puste, wizyta nie dodaje się drugi raz', ({ page }) => f5PoDodaniuPunktu(page));
+test('FP-11 F5 po zapisie edycji: poprawione wartości nie wracają do formularza', ({ page }) => f5PoZapisieEdycji(page));
+test('FP-12 F5 po „Anuluj edycję”: formularz zostaje pusty, wizyta bez niezapisanych zmian', ({ page }) => f5PoAnulowaniuEdycji(page));
+test('FP-13 punkt dodany tuż po F5, potem znów F5: pola zostają puste', ({ page }) => f5PoDodaniuTuzPoStarcie(page));
