@@ -58111,6 +58111,7 @@ historie tak samo jak Start otwarty na ekranie.
   tabeli powstaje robocza kopia, jak dotąd. Dotyczy to też „Spożycia” zapisanego
   jako puste: na Starcie otwartym na ekranie zostaje puste, a Start w tle wypełnia je
   pomiarami ze „Wzrastania”. Bez nich DocPro po odświeżeniu odmawiałby zapisu wizyty.
+  „Wzrastanie” zapisane jako puste zostaje puste także w tle, jak na Starcie na ekranie.
 - Zmiana działa tylko w pamięci otwartej strony. Start w tle nadal niczego nie
   zapisuje (P-SPOZYCIE-SESJA).
 - Dotyczy wyłącznie odtworzenia szkicu. Wczytanie pacjenta, przywrócenie wersji

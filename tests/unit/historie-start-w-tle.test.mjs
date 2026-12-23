@@ -172,6 +172,16 @@ describe('Start restored behind another pane keeps both histories of the draft',
     expect(h.writes).toEqual([]);
   });
 
+  // The working copy is for the background only. On screen an empty history stays as the doctor left it.
+  it.each([[null], [[]]])('visible Start keeps an empty intake history (%j) empty', async intake => {
+    const h = start({ draft: session({ growth: marked, intake }), visible: 'start' });
+    expect(await h.restore()).toBe(true);
+    h.win.vildaEnsureAdvancedIntakePairing();
+    expect(h.state().presence).toMatchObject({ advanced: true, intake: true });
+    expect(h.values('advanced')).toEqual(values(marked));
+    expect(h.values('intake').filter(([, height]) => height)).toEqual([]);
+  });
+
   // Only the replay of the session draft of the patient of this tab registers without the right to write.
   it.each([
     ['another patient of this tab', h => { h.win.lastLoadedData = {}; h.win.sessionStorage.setItem('vildaCurrentPatientId', 'fikcyjny-inny'); return h.restore(); }],
@@ -181,6 +191,19 @@ describe('Start restored behind another pane keeps both histories of the draft',
     const h = start({ draft: session({ growth: plain, intake: [plain[4]] }) });
     await act(h);
     expect(h.state()).toBeNull();
+    expect(h.writes).toEqual([]);
+  });
+
+  it('a vault session that changes during the GH import still ends the hidden replay', async () => {
+    let finish;
+    const h = start({ draft: session({ growth: plain, intake: [plain[4]] }), importGh: () => new Promise(resolve => { finish = resolve; }) });
+    expect(await h.restore()).toBe(true);
+    expect(h.win.__vildaSuspendAdvIntakeSync).toBe(true);
+    h.win.VildaVault.assertSyncOperationSession = () => { throw new Error('SESSION_CHANGED'); };
+    finish();
+    await settled();
+    expect(h.win.__vildaSuspendAdvIntakeSync).toBe(false);
+    expect(h.win.__vildaSuspendGrowthHistoryCrossSync).toBeFalsy();
     expect(h.writes).toEqual([]);
   });
 
