@@ -210,11 +210,17 @@ test.describe('Panel zapisuje do rekordu i z niego wraca', () => {
 });
 
 test.describe('HV-SDS w karcie wzrostowej', () => {
+  // Od #1363 (P-TEMPO-DATY) tempo liczy się z bieżącym pomiarem wizyty (currentHeight), a ostatni
+  // wiersz historii nie zastępuje go już po cichu. Ten sam przedział podajemy więc jako historię
+  // i pomiar bieżący, tak jak robi to karta.
   const KARTA = async (page, opcje) => page.evaluate((o) => {
+    const biezacy = o.pomiary[o.pomiary.length - 1];
     const model = window.VildaTrajectoryAnalysis.analyze({
       sex: o.sex,
       currentAgeMonths: o.nowM,
-      measurements: o.pomiary,
+      currentHeight: biezacy.height,
+      currentWeight: biezacy.weight,
+      measurements: o.pomiary.slice(0, -1),
       source: 'PALCZEWSKA',
     });
     return model ? window.VildaTrajectoryAnalysis.buildHtml(model) : null;

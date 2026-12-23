@@ -25,7 +25,7 @@ i wybór wariantu A w DO13 zostają. Opis: „Etap 1” i zapis przy DO14.
 
 **Tego samego dnia właściciel przyjął makietę etapu 1 i jego skutki kliniczne („Przyjmuję całość”):** plansze K1–K5
 (komputer i telefon) oraz dziesięć przypadków „przed → po” PO-1…PO-10 (`ALGORITHMS.md`, P-OTYLOSC-PORZADEK). Ekrany K1–K3 są
-w PR 1 etapu 1, K4 i K5 wchodzą w PR 3.
+w PR 1 etapu 1, a K4 i K5 w PR 3 (P-OTYLOSC-PRZYWROC).
 
 Analizę i pomiary wykonano na `039e277f` (`audyt` z 2026-12-15, PWA 1.1.765). Późniejsze `c8da23f6` (#1287) i
 `404d8c1d` (#1289) nie zmieniają plików otyłości. #1289 zmienia zapis wizyty (tożsamość wizyty przy zapisie;
@@ -319,8 +319,8 @@ etap 1 usuwa te, które da się usunąć bez zdarzeń przebiegu w Karcie.
 | Pomiar z bieżącej wizyty („Uzupełnij z formularza”) | nie ma — okno wpisu nie czyta wizyty |
 | Wiek wpisu podawany ręcznie (pola „Wiek (lata)” i „Wiek — mies.”) | nie ma — Karta liczy wiek z daty urodzenia albo z wcześniejszego wpisu; bez obu bierze wiek ostatniego wpisu albo zapisuje 0 |
 | Wybór leku z listy i podpowiedzi dawek wg ChPL | nie ma — dawka podpowiadana tylko z ostatniego wpisu |
-| Pytanie potwierdzające przy zmianie przebiegu; wybór „cykl bez Włączenia” | reguły zwracają pytanie, ale okno w Karcie go nie obsługuje |
-| Sprawdzenie reguł cykli przy przywracaniu wpisu | „Przywróć” nie woła reguł cykli (dziś dotyczy tylko Kontynuacji) |
+| Pytanie potwierdzające przy zmianie przebiegu; wybór „cykl bez Włączenia” | pytanie przy „Popraw” jest od 2026-12-22 (P-OTYLOSC-PRZYWROC); wyboru „cykl bez Włączenia” nie ma |
+| Sprawdzenie reguł cykli przy przywracaniu wpisu | jest od 2026-12-22, z powodem przy wpisie (P-OTYLOSC-PRZYWROC; dotyczy tylko Kontynuacji) |
 | Pytania przed zapisem poprawki: usunięcie dawki, usunięcie wzrostu, zmiana punktu odniesienia oceny (decyzje z 2026-09-13) | nie ma — są tylko w zminifikowanym kodzie monitora |
 | Podpowiedź przy wpisie „Ta wizyta trafi do cyklu …” | nie ma |
 | Baner „Zapis wymaga uporządkowania.” z naprawą | komunikat i wstrzymana ocena; naprawa w DocPro |
@@ -552,8 +552,11 @@ wersję, oraz U6 poza przyciskiem „Ustaw”, i przygotowuje grunt pod etap 4. 
 - **PR 1 — porządek wpisów** (P-OTYLOSC-PORZADEK; punkty 1–6). Zmiana kliniczna: u pacjenta z powtórkami, dwiema
   wersjami wpisu albo wersją znaną tylko z zapisu wizyty mogą się zmienić cykle, „Postępy” i ocena wg ChPL. Przypadki
   „przed → po” są w `ALGORITHMS.md`; właściciel przyjął je klinicznie 2026-12-22. Zawiera też ekrany K1–K3 z makiety.
-- **PR 2 — kolejność wpisów z jednego dnia** (punkt 7; DO13, wariant A). Zmiana kliniczna, osobna akceptacja.
-- **PR 3 — „Przywróć” i pytanie w oknie wpisu** (punkt 8; plansze K4 i K5, przyjęte 2026-12-22), przed etapem 4.
+- **PR 2 — kolejność wpisów z jednego dnia** (punkt 7; DO13, wariant A). Zmiana kliniczna; przypadki K-1…K-9
+  i zasady kolejności właściciel przyjął klinicznie 2026-12-23. Kod i testy gotowe 2026-12-22 (P-OTYLOSC-JEDEN-DZIEN),
+  potwierdzone na prawdziwej Karcie, razem z M11. PR 3 jest scalony (#1396).
+- **PR 3 — „Przywróć” i pytanie w oknie wpisu** (P-OTYLOSC-PRZYWROC; punkt 8; plansze K4 i K5, przyjęte 2026-12-22),
+  przed etapem 4. Nie zmienia obliczeń; opis w `ALGORITHMS.md`.
 
 Zakres:
 
@@ -627,7 +630,8 @@ Zakres:
    akceptacja właściciela (DO13). Razem z nią M11.
 8. **Reguły, których dziś brakuje w Karcie:** „Przywróć” sprawdza reguły cykli; okno wpisu przy „Popraw” Kontynuacji
    pokazuje pytanie potwierdzające zwracane przez reguły (np. gdy nowa data przenosi wpis do innego cyklu). Wybór
-   „cykl bez Włączenia” (R4) wchodzi dopiero w etapie 5.
+   „cykl bez Włączenia” (R4) wchodzi dopiero w etapie 5; do tego czasu Karta odmawia daty, przy której wpis zostałby sam w
+   nowym cyklu. Zrobione w PR 3 (P-OTYLOSC-PRZYWROC).
 9. **Testy kilku urządzeń** jako stałe testy regresji. Na prawdziwym sejfie (`tests/support/flota-dziennika.mjs`): dwa
    urządzenia w `tests/unit/dziennik-otylosci-porzadek.test.mjs`, trzy, w tym starsza aplikacja, w
    `tests/unit/dziennik-otylosci.test.mjs`. Na samym module: lustro przed notatkami, część notatek, usunięta notatka,

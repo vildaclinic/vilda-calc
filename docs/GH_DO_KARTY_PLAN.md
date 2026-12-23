@@ -933,6 +933,27 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
      E5 14), bez zgłoszeń braków w Karcie i wyłącznie na osobne słowo właściciela. Razem z monitorem znikają gałęzie
      punktu GH w odbiorniku.
 
+- **Leczenie GH na wąskich telefonach (właściciel, 2026-12-22, „Wszystkie poprawki GH” — makieta etapu 4c, plansze W1–W7,
+  pytania 1–6 według rekomendacji).** Tylko układ; obliczenia, zasady i zapis bez zmian. 1 — „Wydanie leku” na telefonach do
+  379 px jak na W2: „Kopiuj zalecenia” na całą szerokość, „Inny okres” według napisu, a na 320–359 px także pola dawki jedno
+  pod drugim i cała data kontroli; 2 — w oknie „Dodaj wizytę kontrolną” cały napis „Dodaj do Terminarza” (W3); 3 — treść
+  paska unieważnienia przewija się, a przyciski stoją zawsze pod nią na dole okna, z napisem w dwóch wierszach (W4), także na
+  telefonie trzymanym poziomo; pole „Opisz przyczynę” samo wjeżdża w widok po wyborze „Inna przyczyna” i po odmowie; 4 — tabela
+  „Wskaźniki w kolejnych punktach” z czterema kolumnami bez przewijania w bok, odznaka „ta wizyta” pod wiekiem (W5), także
+  w Karcie otwartej w oknie i po „Zakończeniu” (na telefonie do 346 px słowo łamie się „Zakoń-czenie”), z zapasem co najmniej 8 px na każdej szerokości; 5 — „Program” i „Preparat” na całą szerokość w oknie wcześniejszego kursu, „nie uzupełniono”
+  nie nachodzi na „Dodaj rozpoznanie” (W6; na telefonie do 380 px przycisk razem z „⋯” w drugim wierszu, szerzej jeden wiersz); 6 — wykres „Trend dawki” bez zmian, czeka na osobną makietę. Progi szerokości
+  „Wydania leku” są wspólne dla Karty i strony `kalkulator-gh.html`. Testy: `home-gabinet-gh-waski-telefon-mobile.spec.mjs`
+  (320–430 px i telefon poziomo; Chromium, Safari na iPhonie nie sprawdzono).
+
+- **Wykres „Trend dawki” na telefonie i tablecie (właściciel, 2026-12-23, „TD według rekomendacji” — plansze TD1–TD6).**
+  Tylko układ; obliczenia i zapis bez zmian. 1 — zamiast jednego zmniejszonego wykresu dwa, dawka i pod nią IGF-1; 2 — przy
+  wielu punktach podpisana część wartości, pierwsza i ostatnia zawsze, wszystkie są w tabeli; 3 — w tabeli „% zalecanej” pod
+  dawką i mniejszy tekst; 4 — linia IGF-1 przerwana między dwoma kursami leczenia, także na komputerze; 5 — tablet jak
+  telefon (nowy układ, gdy na wykres jest mniej niż 560 px), komputer poza punktem 4 bez zmian (przy dawnych danych także
+  kolejność: Zakończenie przed nowym Włączeniem z tego samego miesiąca). Szczegóły:
+  `docs/clinical/ALGORITHMS.md`, „P-GH-TREND-TELEFON”. Testy: `karta-gh-trend-telefon-mobile.spec.mjs` (320–1280 px;
+  Chromium, Safari na iPhonie nie sprawdzono).
+
 ### Etap 6 — kolejne moduły
 
 Leczenie otyłości i bisfosfoniany wchodzą przez ten sam rejestr. Otyłość ma dziś dwa magazyny (punkty wizyty i notatki

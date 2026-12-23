@@ -310,6 +310,27 @@ describe('Podpowiedź pacjenta przy zablokowanym polu tożsamości (P-TOZSAMOSC-
     expect(loads, 'nieaktualna lista i zablokowane pole nie wczytują').toEqual([]);
   });
 
+  it('podpowiedź pacjenta mają wszystkie pola nazwy, także „Imię i nazwisko” obliczeń wzrostowych PRO (advName)', () => {
+    // Lista pól z produkcyjnego pliku: brak pola na liście oznacza brak podpowiedzi, a nie blokadę.
+    const lista = zrodlo('vilda_auth_ui.js').match(/\bvo=(\[[^\]]*\])/);
+    expect(lista, 'lista pól z podpowiedzią w vilda_auth_ui.js').not.toBeNull();
+    const ids = JSON.parse(lista[1]), document = new EventTarget(), win = new EventTarget(), shown = [];
+    expect(ids).toEqual(expect.arrayContaining(['firstName', 'lastName', 'advName', 'basicGrowthName']));
+    const fields = Object.fromEntries(ids.map(id =>
+      [id, Object.assign(new EventTarget(), { id, isConnected: true, setAttribute() {} })]));
+    win.document = document;
+    win.VildaGrowthMode = { free: () => false };
+    document.getElementById = id => fields[id] || null;
+    new Function('i', 'vo', 'kn', 'showPatientSuggestions', 'Ua', 'clearPatientSuggestions',
+      `var yo = false, Xe = null, patientSuggestionChanges = new Set(); function gs() {} function xs() {}
+       ${wytnij('patientSuggestionsChanged')} ${wytnij('Ii')} Ii();`)(
+      win, ids, null, event => shown.push(event.currentTarget.id), () => {}, () => {},
+    );
+    fields.advName.dispatchEvent(new Event('input'));
+    fields.lastName.dispatchEvent(new Event('input'));
+    expect(shown).toEqual(['advName', 'lastName']);
+  });
+
   it('pole nazwy w „Obliczeniach wzrostowych” dostaje podpowiedź, gdy karta Free pojawia się po potwierdzeniu planu', () => {
     const document = new EventTarget(), win = new EventTarget(), fields = {}, shown = [];
     let free = false, closed = 0;

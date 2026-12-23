@@ -2043,6 +2043,13 @@ body.liquid-ios26:is(.high-contrast-level-1, .high-contrast-level-2, .high-contr
   line-height: 1.4
 }
 
+.vilda-quick-measure-copy {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: .82rem;
+  line-height: 1.4
+}
+
 .vilda-timeline-measure-menu {
   position: fixed;
   top: 0;
@@ -2782,6 +2789,11 @@ body.vilda-modal-alert-open #scrollTopBtn {
   background: #f5fafb !important;
 }
 
+/* P-OTYLOSC-PRZYWROC (makieta K4): nieaktywne „Przywróć” nie reaguje na najechanie; wyszarza je ogólna reguła button:disabled. */
+.vdo .vdo-btn:disabled {
+  pointer-events: none;
+}
+
 .vdo .vdo-btn:focus-visible,
 .vdo-zewn .vdo-btn:focus-visible {
   outline: var(--border-emphasis) solid var(--primary);
@@ -3211,6 +3223,18 @@ textarea.vdo-input {
 
 .vdo-actions .vilda-auth-btn {
   min-height: 48px;
+}
+
+/* Makieta K5: główny przycisk okna wpisu w kolorze. Okno stoi poza .vilda-auth-root, więc bez tego wybiela go ogólny styl przycisków. */
+.vdo-dialog .vilda-auth-btn-primary {
+  border-color: var(--primary) !important;
+  background: var(--primary) !important;
+  color: #fff !important;
+}
+
+.vdo-dialog .vilda-auth-btn-primary:hover {
+  border-color: #006d75 !important;
+  background: #006d75 !important;
 }
 
 .vdo-sr {
@@ -4033,6 +4057,109 @@ textarea.vdo-input {
   color: var(--text-strong) !important;
 }
 
+/* Trend dawki na telefonie i tablecie (P-GH-TREND-TELEFON, decyzje TD 1–3, 2026-12-23): dwa wykresy w skali 1:1
+   i zwarta tabela z „% zalecanej” pod dawką. Układ wybiera Pl po zmierzeniu miejsca, nie szerokość ekranu. */
+.vilda-kg-trend-waski svg {
+  display: block;
+  overflow: visible;
+  max-width: 100%;
+}
+
+.vilda-kg-trend-naglowek {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--space-14px);
+  color: #33464e;
+  font-size: 12.5px;
+}
+
+.vilda-kg-trend-naglowek strong {
+  flex: 1 0 100%;
+  color: var(--text-heading);
+  font-size: 14px;
+}
+
+.vilda-kg-trend-waski svg ~ .vilda-kg-trend-naglowek {
+  margin-top: var(--space-10px);
+}
+
+.vilda-kg-trend-klucz {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6px);
+}
+
+.vilda-kg-trend-klucz > span:first-child {
+  flex: none;
+  width: 16px;
+}
+
+.vilda-kg-trend-os,
+.vilda-kg-trend-brak {
+  margin: 0;
+  color: #5b6672;
+  font-size: 12px;
+}
+
+.vilda-kg-trend-os {
+  text-align: center;
+}
+
+.vilda-kg-trend-brak {
+  margin-top: var(--space-6px);
+}
+
+.vilda-kg-trend-tabela {
+  width: 100%;
+  margin-top: var(--space-10px);
+  border-collapse: collapse;
+}
+
+.vilda-kg-trend-tabela th,
+.vilda-kg-trend-tabela td {
+  padding: var(--space-6px);
+  border: 0;
+  border-bottom: var(--border-hairline) solid #e8f0f1;
+  color: #1a2b30;
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: left;
+  vertical-align: top;
+}
+
+.vilda-kg-trend-tabela th {
+  border-bottom-color: #d5e7e8;
+  font-size: 12.5px;
+  font-weight: 600;
+  vertical-align: bottom;
+}
+
+.vilda-kg-trend-tabela th:last-child,
+.vilda-kg-trend-tabela td:last-child {
+  text-align: right;
+}
+
+.vilda-kg-trend-tabela small {
+  display: block;
+  white-space: nowrap;
+  color: #5b6672;
+  font-size: 12px;
+}
+
+.vilda-kg-trend-ciag {
+  white-space: nowrap;
+}
+
+.vilda-kg-trend-tabela--wiek2 td:first-child .vilda-kg-trend-ciag {
+  display: block;
+}
+
+.vilda-kg-trend-tabela--wiek2 th,
+.vilda-kg-trend-tabela--wiek2 td {
+  padding-inline: var(--space-4px);
+}
+
 /* Analiza: panel „Dane analityczne” bez belki i bez własnego pudełka; cicha linia (.vilda-ko-cicha) nad nim */
 .vilda-kg-widok--analiza .vilda-gha-panel {
   margin: 0;
@@ -4674,7 +4801,9 @@ textarea.vdo-input {
   }
 
   .vilda-kw-widoki > .vilda-kw-widok {
+    flex: 0 1 auto;
     min-height: 44px !important;
+    white-space: normal !important;
   }
 
   .vilda-kw-tab {
@@ -4708,6 +4837,84 @@ textarea.vdo-input {
 
   .vilda-kw-rodzaj::before {
     content: none;
+  }
+
+  /* Decyzja W 4 (makieta W5): odznaka pod wiekiem — cztery kolumny mieszczą się także po dodaniu punktu z tej wizyty. */
+  .vilda-kw-ta {
+    display: table;
+    margin-left: 0;
+  }
+}
+
+/* Decyzja W 4 (makieta W5): gdy karcie w Gabinecie brakuje miejsca (telefon do 391 px, Karta w oknie do 407 px), tabela jest
+   szersza o odstęp karty z obu stron; Karta bez Gabinetu ma węższy odstęp i więcej miejsca. Potem kolejno: wiek w dwóch
+   liniach („12 l.” i „11 mies.”; telefon do 359 px, okno do 375 px), „Zakończenie” łamane przy miękkim łączniku (do 346
+   i 362 px), ciaśniejsze komórki (do 332 i 348 px) i mniejsze pismo (okno do 335 px). Progi zostawiają tabeli co najmniej
+   8 px zapasu, bo ten sam tekst w innej przeglądarce bywa szerszy (Chromium z hintingiem czcionek — nawet o 10 px). */
+.vilda-kw-rodzaj {
+  hyphens: none;
+}
+
+.vilda-kg-karta[data-kg-gniazda] .vilda-kw {
+  container: vilda-kw / inline-size;
+}
+
+@container vilda-kw (max-width: 279px) {
+  .vilda-kw-przewin {
+    margin-inline: calc(-1 * var(--space-16px));
+  }
+}
+
+@container vilda-kw (max-width: 247px) {
+  .vilda-kw-tab td:first-child {
+    white-space: normal;
+  }
+}
+
+@container vilda-kw (max-width: 234px) {
+  .vilda-kw-rodzaj {
+    hyphens: manual;
+  }
+}
+
+@container vilda-kw (max-width: 220px) {
+  .vilda-kw-tab th,
+  .vilda-kw-tab td {
+    padding-inline: 2px;
+  }
+
+  /* hSDS i tempo stoją obok siebie — odstęp zostaje, żeby „+0,39” i „0,0” nie zlały się w jedną liczbę. */
+  .vilda-kw-tab :is(th, td):nth-child(2) {
+    padding-right: var(--space-6px);
+  }
+}
+
+@container vilda-kw (max-width: 207px) {
+  .vilda-kw-tab th,
+  .vilda-kw-tab td {
+    padding-inline: 1px;
+  }
+
+  .vilda-kw-tab :is(th, td):nth-child(2) {
+    padding-right: var(--space-6px);
+  }
+
+  .vilda-kw-tab th {
+    font-size: 12px;
+  }
+
+  .vilda-kw-tab td {
+    font-size: 14px;
+  }
+
+  .vilda-kw-dop {
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 354px) {
+  .vilda-kw-tab td:first-child {
+    white-space: normal;
   }
 }
 

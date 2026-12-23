@@ -519,7 +519,12 @@ function Sc_sync(reset,source){
 function Sc_token(){return Sc_sync(false,null)}
 function Sc_watch(entry,doc){
   function observe(){if(entry===l[c]&&entry.frame.contentDocument===doc)Sc_sync(false,entry)}
-  function reset(){if(entry===l[c]&&entry.frame.contentDocument===doc)Sc_sync(true,null)}
+  function reset(){
+    if(entry!==l[c]||entry.frame.contentDocument!==doc)return;
+    // P-PRO-HISTORY: the cleared session also ends the shell's block after a plan change.
+    a.VildaPersistence?.releaseClearedGrowthEditor?.();
+    Sc_sync(true,null);
+  }
   // The shared counter may repeat or be overwritten before storage fires.
   // Revoke the old menu ticket synchronously, including a same-patient reload.
   doc.addEventListener("vilda:explicit-form-load",function(event){
@@ -1136,6 +1141,9 @@ function Sp_presentation(){
     var frame=entry&&entry.frame,win=frame&&frame.contentWindow,api=win&&win.VildaSaveStatusIndicator;
     ready=!!(entry&&entry.loaded&&!entry.stale&&frame&&!frame.hidden&&frame.contentDocument===win.document&&!Gp5_obcy(win)&&
       api&&typeof api.isReadyForSharedReference==="function"&&api.isReadyForSharedReference());
+    // P-PRO-HISTORY: after a plan change this form is not loading. Its own actions answer.
+    if(clinical&&!ready&&entry?.loaded&&!entry.stale&&frame&&!frame.hidden&&frame.contentDocument===win.document&&
+      win.VildaPersistence?.isGrowthSessionBlocked?.()===true&&api?.getCurrentDecision?.()?.planConflict)return Sp_retire();
     // The clinical save reference can settle one paint before Start's Analysis
     // form returns from its explicit loading screen. Keep Clear's presentation
     // until that screen finishes. Its native action still checks the live form.
@@ -1849,6 +1857,9 @@ if(c&&c!==t)Dpd_invalidate();if(c&&c!==t){Sn_cancelRequest(Sn_keepRequest);Sn_cl
 // must not hide shell navigation; real overlays still use the geometry check.
 if(el.closest&&el.closest(".vilda-lab-point-preview"))continue;
 var cs=w.getComputedStyle(el);if(cs.position==="fixed"&&cs.display!=="none"&&cs.visibility!=="hidden"&&(Number(cs.opacity)!==0||el.tagName==="DIALOG"&&el.open)){
+// "Sprawdź pomiary" stays below 90% of a narrow phone, and the bar covered its
+// confirm button. It owns the whole interaction as well.
+if(el.tagName==="DIALOG"&&el.open&&el.id==="gbGrowthReview"){n=true;break}
 // The results dialog owns the entire interaction as soon as it opens.
 // Its scale animation can start below the width threshold. There is no
 // further DOM mutation when the final width is reached.
@@ -2401,6 +2412,7 @@ function Sn_homePatient(kind,id,options,ownSaveCurrent){
         else if(request.leaveAfterRestore)Sn_homeNotice("Nie udało się odtworzyć wizyty. Otwórz Kartę ponownie.");
         else Ft();
       }
+      if(!ok&&request.planDiscarded)Sn_homeNotice("Dane odrzucono. Wybierz pacjenta ponownie.");
       resolve(ok);
       if(ok&&request.leaveAfterRestore&&c==="start"&&Sp_sameAccount(a,owner))request.leaveAfterRestore();
     }
@@ -2412,8 +2424,9 @@ function Sn_homePatient(kind,id,options,ownSaveCurrent){
       var screen=win&&win.document.querySelector("[data-vhome-screen]");
       // Restoring a warm frame may unwind its previous dialog history. Open
       // the directory only after that restore, just as for the selected chart.
+      // With no session left to restore, the date of birth still settles later.
       if(!pane||!scope||typeof win.VildaHomeGabinet?.openPatient!=="function"||!screen||
-        win.__vildaPersistRestoring||win.VildaDataImportExport?.isMainSessionRestorePending?.()){wait();return}
+        win.__vildaPersistRestoring||win.VildaDobAge?.restorePending?.()||win.VildaDataImportExport?.isMainSessionRestorePending?.()){wait();return}
       var isCurrent=function(){return current()&&Sw_current(pane,win)&&Sp_sameAccount(win,scope)};
       if(!isCurrent()){finish(false);return}
       if(kind==="list"){
@@ -2458,9 +2471,11 @@ function Sn_homePatient(kind,id,options,ownSaveCurrent){
         // A discard answered here is handed to Start too (decyzja właściciela 2026-12-08).
         Sn_visitSwitch(id,options.intent,request).then(function(visit){
           if(!current()||source.document.querySelector(".vug-backdrop")){finish(false);return}
+          // P-PRO-HISTORY: data of another plan are gone before Start loads the person.
+          const plan=source.VildaSaveStatusIndicator.getCurrentDecision()?.planConflict==="draft";
           source.VildaUnsavedGuard.run({reason:"load",openVisit:visit||void 0,
             onProceed:function(){if(visit)request.visitEnd=visit;navigate()},
-            onDiscard:function(shown){if(visit){request.visitEnd=visit;try{visit.confirmDiscard?.(shown)}catch{}}navigate()},
+            onDiscard:function(shown){request.planDiscarded=plan;if(visit){request.visitEnd=visit;try{visit.confirmDiscard?.(shown)}catch{}}navigate()},
             onCancel:function(){finish(false)}});
         },function(){finish(false)});
         return;
