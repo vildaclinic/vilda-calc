@@ -47595,7 +47595,7 @@ przywracały. *(Usunięte regułą kolejności: P-OTYLOSC-JEDEN-DZIEN, następny
 
 **Zmiana kliniczna: TAK** (podział na cykle, punkt odniesienia i ocena wg ChPL u pacjentów z kilkoma wpisami z jedną datą).
 Etap 1 planu `docs/OTYLOSC_DO_KARTY_PLAN.md`, PR 2 (punkt 7; decyzja DO13, wariant A, wybrany przez właściciela 2026-12-15).
-Akceptacja kliniczna przypadków K-1…K-9: **do uzyskania**. Progi, okna i kryteria ChPL się nie zmieniają, więc nie ma nowego
+Przypadki K-1…K-9 i zasady kolejności właściciel przyjął klinicznie 2026-12-23. Progi, okna i kryteria ChPL się nie zmieniają, więc nie ma nowego
 źródła medycznego; to reguła porządkowania zapisu.
 
 **Dotąd.** Wpisy z jedną datą stały w kolejności notatek, a sejf oddaje notatki od najnowszej. Zmiana leku jednego dnia
