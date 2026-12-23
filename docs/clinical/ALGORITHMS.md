@@ -58220,7 +58220,15 @@ i treść nowego raportu.
   spożycia energii” znika tylko wiersz bieżącego pomiaru. Wcześniej tabela
   spożycia była opróżniana i tworzona od nowa z tych samych wartości, ale
   powiązanie pomiarów się zrywało i nowej wizyty nie można było zapisać.
-  Gdy powiązanych pomiarów nie ma, działanie jest takie jak dotąd.
+  Tabela zostaje także wtedy, gdy poprzednia wizyta nie ma zapisanej historii
+  spożycia: aplikacja jej nie opróżnia, a pusta nowa wizyta nie ma niezapisanych
+  zmian. Gdy poprzednia wizyta ma własną, niepowiązaną historię spożycia, tabela
+  nowej wizyty zaczyna się pusta, tak jak dotąd.
+- Uzupełnienie (22.12.2026). Pozycja wiersza w tabeli nie jest daną pomiaru.
+  Pomiar przyjęty z bazy lub dopisany na dole staje po ponownym otwarciu wizyty
+  na miejscu według wieku. Sama różnica pozycji nie oznacza niezapisanych zmian.
+  Zmiana wartości, wieku, dnia, identyfikatora, notatki lub liczby pomiarów nadal
+  je oznacza, tak samo zamiana miejscami dwóch pomiarów z tego samego miesiąca.
 - Uzupełnienie (22.12.2026). Reguła o zmianie wieku i płci obejmuje też pomiary
   bez powiązania (zapisane, zanim pomiary dostały identyfikatory), pusty wiersz
   dodany przed wpisaniem wieku oraz czas ponownego potwierdzania planu PRO.
@@ -58246,14 +58254,17 @@ i treść nowego raportu.
   spożycia nie rozwinęła się sama. Teraz pomiary zostają i wizyta się zapisuje.
   Osobnym, starszym przypadkiem jest pacjent bez żadnego wcześniejszego pomiaru.
 - Znane ograniczenie. Karta spożycia rozwija się sama przy nadwadze, otyłości albo
-  ostrzeżeniu. Wcześniej tabela powstawała wtedy od nowa ze „Wzrastania”. Teraz
+  ostrzeżeniu, także na chwilę, gdy przy wpisanym wzroście masa jest wpisywana cyfra
+  po cyfrze. Wcześniej tabela powstawała wtedy od nowa ze „Wzrastania”. Teraz
   źródłem jest zapisana historia spożycia. Jeżeli brakuje w niej pomiaru, który jest
   tylko we „Wzrastaniu”, wynik i ostrzeżenie go nie uwzględniają. Tak samo jest
   u pacjentów z datą urodzenia. Przykład: poprzednia wizyta 13 lat i 3 miesiące,
   158 cm, 47 kg jest tylko we „Wzrastaniu”, a nowa to 13 lat i 6 miesięcy, 159 cm,
   41 kg. Wynik to 2189 kcal na dobę bez ostrzeżenia, a wcześniej 1427 kcal na dobę
   z ostrzeżeniem o szybkiej utracie masy. Obecna wersja zapisuje własny pomiar
-  wizyty w obu miejscach, więc dotyczy to głównie starszych zapisów.
+  wizyty w obu miejscach, więc dotyczy to głównie starszych zapisów. „Szybka ścieżka”
+  zapisuje wizytę bez historii spożycia, a następna wizyta tworzy ją ze „Wzrastania”,
+  więc ostrzeżenie zostaje.
 
 Przykład fikcyjny z `tests/e2e/gabinet-wizyta-doroslego-zapis.spec.mjs`. Ostatnia
 wizyta w wieku 19 lat, 165 cm i 64 kg, oraz cztery pomiary z dzieciństwa (84, 108,
@@ -58416,6 +58427,8 @@ spożycia tej samej, najnowszej wizyty, gdy kopia jest pewna.
 - Pomiar ma wiek, wzrost i masę. Kopia ma ten sam wiek w pełnych miesiącach oraz wzrost
   i masę różne najwyżej o 0,05 (cm, kg). Nie ma innego identyfikatora, dnia ani
   pochodzenia. Drugiego takiego pomiaru nie ma ani w spożyciu, ani we „Wzrastaniu”.
+  Wiersz spożycia z numerem wizyty jest kopią tylko wtedy, gdy wiadomo, że pomiar
+  pochodzi z tej samej wizyty.
 - Pomiar własny wizyty: inny pomiar z tego samego miesiąca ani punkt GH nie przeszkadza.
   Ten wiersz zapisał formularz razem z pomiarem wizyty, więc wiadomo, skąd pochodzi.
 - Pomiar wcześniejszy: w tym wieku spożycie ma tylko ten jeden wiersz. Wiersz własnego

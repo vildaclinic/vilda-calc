@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 // K13 in the patient chart: a corrected or removed measurement takes its certain
 // copy in the intake history of the same visit with it.
 const base = '9130a999038107e1c05c3ebd94b4e931fa4adc8d7e958d4ae3ef1169e315a922';
-const integrated = '4f65fd7eb2a3ba5107bd521a236d8b429354891ccb848a08191e07d8e982752a';
+const integrated = '61c5fb1c90ec50153606810370bc5e7de66308b4f9fbb0fd224003f990ebb7c0';
 const marker = 'function MeasurementIntakeCopy(';
 const fragment = readFileSync(new URL('./intake-copy-correction-vault.fragment.txt', import.meta.url), 'utf8');
 const hash = source => createHash('sha256').update(source).digest('hex');
