@@ -56,10 +56,6 @@ function okno(opcje = {}) {
   if (!Object.getOwnPropertyDescriptor(proto, 'childNodes')) {
     Object.defineProperty(proto, 'childNodes', { get() { return this.children; } });
   }
-  // trend dawki na wąskim miejscu (P-GH-TREND-TELEFON) chowa legendę dawnego wykresu przez style.display
-  if (!Object.getOwnPropertyDescriptor(proto, 'style')) {
-    Object.defineProperty(proto, 'style', { get() { this.stylObiekt = this.stylObiekt || {}; return this.stylObiekt; } });
-  }
   doc.createTextNode = (t) => { const n = doc.createElement('#text'); n.textContent = t; return n; };
   doc.head = doc.documentElement;
   const w = { document: doc };
@@ -3126,7 +3122,7 @@ describe('P-GH-TREND-TELEFON — „Trend dawki” na wąskim miejscu', () => {
   const lamane = (el) => el.querySelectorAll('polyline').map((l) => l.getAttribute('points').split(' ').length);
   const linieIgf = (svg) => svg.querySelectorAll('line[stroke="#7F77DD"]').length;
 
-  it('decyzja 1: dwa wykresy — dawka i pod nią IGF-1, w skali 1:1 (szerokość rysunku = miejsce); legenda dawnego wykresu schowana', () => {
+  it('decyzja 1: dwa wykresy — dawka i pod nią IGF-1, w skali 1:1 (szerokość rysunku = miejsce); bez legendy dawnego wykresu', () => {
     const { el } = waski(ZIGF);
     const svg = el.querySelectorAll('svg');
     expect(svg.map((s) => [s.getAttribute('viewBox'), s.getAttribute('width'), s.getAttribute('aria-label')])).toEqual([
@@ -3137,7 +3133,7 @@ describe('P-GH-TREND-TELEFON — „Trend dawki” na wąskim miejscu', () => {
     expect(napisy(svg[0])).toEqual(['10', '11', '12', '0', '50', '100', '94%', '79%', '88%', '91%']); // lata, skala, wartości
     expect(napisy(svg[1])).toEqual(expect.arrayContaining(['118', '196', '243', '287']));
     expect(linieIgf(svg[1]), 'cztery punkty jednego kursu — trzy odcinki').toBe(3);
-    expect(el.children[0].style.display).toBe('none');
+    expect(tekst(el)).not.toContain('% dawki zalecanej');
     expect(tekst(el.querySelector('.vilda-kg-trend-os'))).toBe('wiek (lata)');
   });
 
@@ -3167,8 +3163,12 @@ describe('P-GH-TREND-TELEFON — „Trend dawki” na wąskim miejscu', () => {
     szerokosc(320); expect(el.querySelectorAll('svg')[0].getAttribute('width')).toBe('320');
     expect(el.querySelectorAll('table'), 'jedna tabela').toHaveLength(1);
     szerokosc(620);
-    expect(el.children[0].style.display).toBe('flex');
+    expect(tekst(el.children[0])).toContain('% dawki zalecanej');
     expect(uklad()).toEqual(komputer);
+    // dawka w mg/kg: między legendą a wykresem stoi przełącznik „typowy zakres” — legenda wraca przed niego
+    const mgKg = trend(BEZ_PROGRAMU), przed = mgKg.el.children.slice(0, -1).map(drzewo);
+    [320, 288, 620].forEach((px) => mgKg.szerokosc(px));
+    expect(mgKg.el.children.slice(0, -1).map(drzewo)).toEqual(przed);
   });
 
   it('nowy układ tylko w karcie leczenia: „Trend leczenia GH” w „Siatkach centylowych” bez obserwatora; bez ResizeObserver karta jak dotąd', () => {
