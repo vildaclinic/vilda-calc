@@ -1227,18 +1227,29 @@
         <button type="button" id="obesityPrefillBtn" class="igf-btn">Uzupełnij z formularza</button>
         <span class="obm-prefill-hint">Wiek, masa i wzrost z kalkulatora oraz data pomiaru tej wizyty (gdy nie jest pewna — dzisiejsza); przy kontynuacji również lek z poprzedniego punktu.</span>
       </div>
+      <!-- P-OTYLOSC-FORMULARZ-PACJENT: autocomplete="off" — po „Wstecz” przeglądarka sama wpisywała tu to, co stało w polach
+           przed wyjściem ze strony, także gdy w międzyczasie wczytano innego pacjenta. Niedodane wartości TEGO SAMEGO
+           pacjenta przywraca aplikacja z kopii roboczej (vilda_persist_runtime.js). -->
       <div class="obm-fgrid">
-        <label>Wiek (lata)<input id="obesityAge" inputmode="numeric" placeholder="np. 15"></label>
-        <label>Wiek — mies.<input id="obesityAgeMonths" inputmode="numeric" placeholder="0–11"></label>
-        <label>Masa (kg)<input id="obesityWeight" inputmode="decimal" placeholder="np. 85,5"></label>
+        <label>Wiek (lata)<input id="obesityAge" autocomplete="off" inputmode="numeric" placeholder="np. 15"></label>
+        <label>Wiek — mies.<input id="obesityAgeMonths" autocomplete="off" inputmode="numeric" placeholder="0–11"></label>
+        <label>Masa (kg)<input id="obesityWeight" autocomplete="off" inputmode="decimal" placeholder="np. 85,5"></label>
         <!-- P-OTYLOSC-WZROST: wzrost wymagany przy Włączeniu i Zakończeniu cyklu dziecka, przy Kontynuacji opcjonalny; pod polem ostatni zapisany wzrost (treść ustawia obesity_therapy_monitor.js). -->
-        <label>Wzrost (cm) — opcjonalnie<input id="obesityHeight" inputmode="decimal" placeholder="np. 166" aria-describedby="obesityHeightLast"><small id="obesityHeightLast" class="obm-hlast" hidden></small></label>
+        <label>Wzrost (cm) — opcjonalnie<input id="obesityHeight" autocomplete="off" inputmode="decimal" placeholder="np. 166" aria-describedby="obesityHeightLast"><small id="obesityHeightLast" class="obm-hlast" hidden></small></label>
         <!-- Fix 2 (2026-07-04): monitor ma WŁASNY wybór leku (dokumentuje stan
              faktyczny — celowo bez age-gate i bez confirmu poza-ChPL). Opcje
-             wypełnia obesity_therapy.js (populateMonitorDrugSelect). -->
-        <label>Lek<select id="obesityMonDrug"><option value="">– wybierz –</option></select></label>
-        <label>Dawka<input id="obesityDose" placeholder="np. 2,4 mg"></label>
-        <label><span>Data wizyty <span class="obm-req" aria-hidden="true">*</span></span><input id="obesityDate" type="date" aria-required="true"></label>
+             wypełnia obesity_therapy.js (populateMonitorDrugSelect).
+             P-OTYLOSC-FORMULARZ-PACJENT: te same opcje stoją też w znacznikach. Kopia robocza bywa odtwarzana, zanim moduł
+             wypełni listę — bez opcji lek wybrany u tego samego pacjenta znikał po F5 i po powrocie do DocPro. -->
+        <label>Lek<select id="obesityMonDrug" autocomplete="off">
+          <option value="">– wybierz –</option>
+          <option value="wegovy">Wegovy (semaglutyd) – s.c. 1×/tydz.</option>
+          <option value="saxenda">Saxenda (liraglutyd) – s.c. 1×/dobę</option>
+          <option value="mysimba">Mysimba (naltrekson/bupropion) – p.o.</option>
+          <option value="mounjaro">Mounjaro (tirzepatyd) – s.c. 1×/tydz.</option>
+        </select></label>
+        <label>Dawka<input id="obesityDose" autocomplete="off" placeholder="np. 2,4 mg"></label>
+        <label><span>Data wizyty <span class="obm-req" aria-hidden="true">*</span></span><input id="obesityDate" type="date" autocomplete="off" aria-required="true"></label>
       </div>
       <!-- P-OTYLOSC-DAWKA: dawki z tabeli ChPL wybranego leku — kliknięcie wpisuje dawkę w pole „Dawka” (treść ustawia obesity_therapy_monitor.js). -->
       <div id="obesityDoseHints" class="obm-dawki" role="group" aria-label="Podpowiedzi dawki" hidden></div>
@@ -3113,7 +3124,7 @@
 <script src="obesity_therapy.js?v=14" defer></script>
 <!-- P-OTYLOSC-CYKLE rata 1: reguły cykli leczenia (jedno Włączenie, jedno Zakończenie, nowy cykl po Zakończeniu) — czysty moduł, wołany przez monitor otyłości. -->
 <script src="vilda_cykle_leczenia.js?v=21" defer></script>
-<script src="obesity_therapy_monitor.js?v=38" defer></script>
+<script src="obesity_therapy_monitor.js?v=39" defer></script>
 <script src="hypertension_therapy.js?v=11" defer></script>
 <script src="thyroid_cancer_kids.js?v=5" defer></script>
 
@@ -3258,7 +3269,7 @@
        Plik custom-fixes.js implementuje te funkcje poprzez
        obserwację DOM i modyfikację scrollIntoView. -->
   <script defer src="vilda_tab_guard.js?v=5"></script><script src="custom-fixes.js?v=98" defer></script>
-  <script src="docpro_state_persist.js?v=12" defer></script>
+  <script src="docpro_state_persist.js?v=13" defer></script>
 
     <!-- Overlay for Z‑score batch conversion loading animation.  When the user starts
          the batch Z‑score calculation, this overlay is displayed for a short

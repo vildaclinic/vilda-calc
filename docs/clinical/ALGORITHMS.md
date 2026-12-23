@@ -40663,6 +40663,8 @@ po zmianie pacjenta albo po „Wyczyść”: 2 (ten sam plik). Bez resetu w żyj
   (zachowanie modułu, bez wartości pacjenta).
 - Pola kart w żyjącym panelu DocPro, którego powłoka nie przeładowuje, bo pacjent się nie zmienił (ponowne wczytanie tego
   samego pacjenta na Start), zostają na ekranie do odświeżenia strony.
+- *(2026-12-23)* „Wstecz” w przeglądarce na samodzielnej `docpro.html` odtwarza pola poza kontrolą aplikacji. Naprawione dla
+  formularza leczenia otyłości (P-OTYLOSC-FORMULARZ-PACJENT); pozostałe karty — do decyzji właściciela.
 
 **Walidacja.** `npm test` zielone (wyniki w PR); oba pliki e2e z tabeli w Chromium (komputer) na poprawce zielone, na bazie jak w tabeli;
 istniejące spec-e DocPro i zmiany pacjenta — wyniki w PR. Pomiary w przeglądarce, dane fikcyjne: drogi zmiany pacjenta
@@ -48190,6 +48192,57 @@ z nim do dziennika. Wpisy, które są już w dzienniku, działają jak dotąd: l
 
 **Przypadek** (dane fikcyjne; `tests/unit/monitor-otylosci-dziennik.test.mjs`): dawne punkty 14.04.2026 80 kg i 04.08.2026 77 kg bez
 leku, „Ustaw” Wegovy, potem Kontynuacja 13.10.2026 75,2 kg. Dotąd oba dawne punkty znów bez leku; teraz oba z Wegovy, także w dzienniku.
+
+## Leczenie otyłości — formularz punktu w DocPro nie przechodzi na następnego pacjenta (P-OTYLOSC-FORMULARZ-PACJENT, SW 1.1.871, `obesity_therapy_monitor.js` 39, `docpro_state_persist.js` 13, 2026-12-23)
+
+**Zmiana kliniczna: NIE** (progi, ocena wg ChPL, reguły cykli i format zapisu bez zmian; integralność danych). Uzupełnia
+P-DOCPRO-PACJENT o dwie drogi, których tamta zmiana nie obejmowała.
+
+**Dotąd.**
+- *„Wstecz” na samodzielnej stronie.* W `docpro.html` wpisano wizytę pacjenta A i jej nie dodano, na `index.html` wczytano B,
+  „Wstecz” w przeglądarce. DocPro pokazywała B i jego punkty, a w formularzu stało wszystkie siedem wartości A (wiek, miesiące,
+  masa, wzrost, data, dawka, lek). Wpisywała je sama przeglądarka: po powrocie odtwarza pola strony, bez zdarzeń i bez pytania,
+  czyj to wpis. Aplikacja nic o tym nie wiedziała — jej kopia robocza była już pusta.
+- *Niedokończona edycja punktu.* Reset przy wczytaniu pacjenta czyścił pola, ale nie kończył edycji, gdy punkt o tym samym numerze
+  był też na nowej liście: ten sam pacjent po „Wczytaj ponownie” albo osobna karta z kopią punktów. Nowa wizyta wpisana w puste pola
+  nadpisywała wtedy punkt edytowany wcześniej — tamten pomiar znikał z listy.
+- *Lek po F5 (ten sam pacjent).* Kopia robocza bywa odtwarzana, zanim `obesity_therapy.js` wypełni listę leków. Lek wybrany, a jeszcze
+  niedodany, wtedy przepadał, choć pozostałe sześć pól wracało.
+
+**Teraz.**
+- Siedem pól formularza ma `autocomplete="off"`, więc przeglądarka ich nie odtwarza. Niedodany wpis **tego samego** pacjenta wraca
+  z kopii roboczej aplikacji, która przy zmianie pacjenta jest czyszczona.
+- Reset pól kart (`vildaDocproKartyApi.resetFields`: wczytanie pacjenta, „Wyczyść”, zmiana pacjenta w innej ramce) kończy też edycję
+  punktu (`obesityTherapyMonitorZakonczEdycje`). Niczego przy tym nie zapisuje i nie rysuje listy z dziennika, bo lista może jeszcze
+  należeć do poprzedniego pacjenta. Bez trwającej edycji nic nie robi — komunikat o nieudanym zapisie zostaje.
+- Odświeżenie danych tego samego pacjenta (zapis wizyty, synchronizacja, dziennik) nie woła resetu: wpis i edycja zostają.
+- Cztery leki stoją też w znacznikach strony; test pilnuje, że są te same co w katalogu.
+
+**Przypadki** (dane fikcyjne; samodzielna strona, komputer i telefon: `otylosc-formularz-pacjent.spec.mjs`, `…-mobile.spec.mjs`; niedodany
+wpis A: 13 lat 7 mies., 74,3 kg, 163,4 cm, 16.06.2026, 2,4 mg / tydz., Wegovy).
+
+| Przypadek | Oczekiwany wynik | Na bazie `009b0b4` |
+|---|---|---|
+| FP-1, FP-2: A z niedodanym wpisem, potem B („Odtwórz zapis”, „Nowy pomiar”) | formularz pusty od razu i po opóźnionych odświeżeniach; „Kontynuacja leczenia” niczego nie dodaje; „Uzupełnij z formularza” wpisuje dane B | przechodzi (P-DOCPRO-PACJENT) |
+| FP-3: punkt dodany u A, potem B | pusty także wiek i lek | przechodzi |
+| FP-4: „Edytuj w DocPro →” z Karty B | w formularzu tylko punkt B | przechodzi |
+| FP-5a, FP-5b: „Wyczyść”, powrót do DocPro („Wstecz” / zwykłe wejście), potem B | pusty bez pacjenta i u B | przechodzi |
+| FP-6: B wczytany na Start, „Wstecz” do DocPro | formularz pusty | **pada**: siedem wartości A |
+| FP-7: ten sam pacjent — odświeżenie danych, „Wstecz”, trzy razy F5 | cały niedodany wpis zostaje, z podpowiedziami dawki | **pada**: po F5 bez leku |
+| FP-8: edycja Kontynuacji 14.05.2026 76 kg, „Wczytaj ponownie”, nowa wizyta | trzy punkty: 80, 76 i 74,3 kg | **pada**: 76 kg zastąpione przez 74,3 |
+| FP-9: to samo, wczytany inny pacjent z punktami o tych samych numerach | jak wyżej, u tamtego pacjenta | **pada** jak wyżej |
+
+Wynik na bazie jest taki sam na komputerze i na telefonie. Kontrola testów przechodzących na bazie: po wyłączeniu istniejącego
+czyszczenia pól (`Tr`) padają FP-1, FP-2 i FP-3. FP-4 i FP-5 przechodzą także wtedy: skok wpisuje w pola punkt B, a „Wyczyść” na
+samodzielnej stronie przechodzi do Gabinetu. Jednostkowo na całym monitorze: `tests/unit/monitor-otylosci-dziennik.test.mjs`; na
+całym kontrolerze DocPro: `tests/unit/docpro-karty-zmiana-pacjenta.test.mjs`.
+
+**Granice.**
+- „Wstecz” dotyczy tak samo pozostałych kart DocPro z polami wpisywanymi ręcznie (zmierzone: ciśnienie w karcie nadciśnienia, masa
+  w monitorze bisfosfonianów). Ta zmiana ich nie obejmuje — do decyzji właściciela.
+- W powłoce `app.html` pacjenta wybiera się na Start i DocPro ładuje się od nowa; tej drogi usterka nie dotyczyła.
+- Po dodaniu punktu i F5 u tego samego pacjenta kopia robocza przywraca do formularza wartości właśnie dodane (jak dotąd).
+- Zmierzone w Chromium (komputer i telefon). Safari / iOS niezmierzone.
 
 ## Dziennik zdarzeń: odsyłanie poprawionych wizyt po zastosowaniu zmiany z innego urządzenia — uśpione (P-ZBIEZNOSC-ZDARZEN, E3-PR0c, SW 1.1.552, `vilda_vault.js` 281, 2026-11-17)
 
