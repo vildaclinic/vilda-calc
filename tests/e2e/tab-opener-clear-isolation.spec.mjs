@@ -55,7 +55,11 @@ test('a native opener copy gets its own tab identity and keeps its dirty draft w
   });
 
   // Only fictional encrypted records in this test's isolated browser context.
-  const fixture = await openCommittedPatient(page, { shell: true });
+  // Konto podstawowe: obie karty mają ten sam ustalony plan. Dawniej druga karta konta PRO działała
+  // bez potwierdzonego planu (zwykły formularz Free). Od #1362 szkic odtwarza się dopiero po ustaleniu
+  // planu (P-PRO-HISTORY), a karta z potwierdzonym PRO jest osobnym stanowiskiem z kartą tylko do
+  // odczytu. Tożsamość karty i izolacja jej szkicu nie zależą od planu.
+  const fixture = await openCommittedPatient(page, { shell: true, pro: false });
   const firstStart = fixture.owner, patientId = fixture.ids.a;
   await ready(firstStart);
   await expect(page.locator('aside.sidebar-v2 [data-menu-save-status]')).toHaveAttribute('data-save-state', 'saved');

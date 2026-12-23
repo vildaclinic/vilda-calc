@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 
 // P-SGA-DNI (zlecenie właściciela 2026-10-06): karta SGA wypełniana z „Danych okołoporodowych" bierze także dni ciąży.
 //
@@ -16,6 +17,7 @@ import { expect, test } from '@playwright/test';
 // SDS liczy produkcyjny silnik karty SGA; liczby w asercjach to wynik tego silnika dla danych z testu.
 // Własne, fikcyjne konto sejfu w efemerycznym profilu przeglądarki; dane jednoznacznie fikcyjne.
 test.use({ serviceWorkers: 'block' });
+test.beforeEach(prepareFictionalPlan);
 
 const HASLO = 'E2e#SgaDniCiazy!26';
 
@@ -29,19 +31,34 @@ async function otworzDocproZKontem(page) {
       const writeText = (t) => { window.__schowek = t; return Promise.resolve(); };
       Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     } catch { /* brak schowka — pomiń */ }
+    // Unikamy zmiany planu w otwartym dokumencie; jej skutku (od #1362 blokada sesji wzrastania,
+    // a wtedy applyLoadedData odrzuca rekord) ten test nie ocenia. Fikcyjny plan PRO ma więc
+    // każdy dokument konta od startu, zamiast podmiany hasAccess po kilku sekundach w Free
+    // (wzorzec wejdzZPro w otylosc-monitor-siatka.mjs).
+    const activate = () => {
+      if (!window.VildaVault?.isUnlocked() || !window.VildaProAccess) return;
+      window.useFictionalPlan(window.VildaProAccess);
+      window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
+    };
+    document.addEventListener('DOMContentLoaded', activate, { once: true });
+    document.addEventListener('vilda:session-changed', activate);
+    document.addEventListener('vilda:auth-boot-settled', activate, { once: true });
   });
   await page.goto('/docpro.html', { waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault));
-  await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
+  await page.waitForFunction(() => Boolean(window.VildaVault && window.VildaProAccess));
+  await page.evaluate(async (pw) => {
+    await window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 });
+    // Plan należy do nowego konta już przed przeładowaniem.
+    window.useFictionalPlan(window.VildaProAccess).setPlan('pro', '2099-12-31T23:59:59.000Z');
+  }, HASLO);
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked()
     && typeof window.applyLoadedData === 'function' && Boolean(window.VildaUrodzeniowaRozbieznosc)
     && Boolean(window.VildaProAccess));
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await page.waitForFunction(() => window.VildaGrowthMode?.pro());
   // Moduł lekarski (z kartą SGA) jest w trybie profesjonalnym — wzorzec z urodzeniowe-rozbieznosc.spec.mjs.
   await page.evaluate(() => {
-    window.VildaProAccess.hasAccess = () => true;
-    document.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro' } }));
     const tryb = document.getElementById('resultsModeToggle');
     if (tryb && !tryb.checked) { tryb.checked = true; tryb.dispatchEvent(new Event('change', { bubbles: true })); }
   });

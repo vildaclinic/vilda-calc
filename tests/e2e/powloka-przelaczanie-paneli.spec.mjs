@@ -86,18 +86,19 @@ async function otworzPowloke(page) {
 // Dziewczynka 14 lat z datą urodzenia, dwie wizyty (149,2 cm / 51,4 kg ostatnia), wiersz ręczny i punkt GH.
 async function pacjentkaWSejfie(page, start) {
   await wpisz(start, { lastName: 'Probna', firstName: 'Alicja', dobInput: await dataUr(start), sex: 'F', height: '148.5', weight: '50.5' });
-  await start.waitForSelector('#toggleAdvancedGrowth[data-vilda-advanced-growth-toggle-attached="true"]', { state: 'attached' });
+  // Konto Free: od #1363 tempo i kafel SDS tempa na Karcie pacjenta liczą się wyłącznie z formularza
+  // wzrastania Free (growthBasic), więc wiersz ręczny wpisujemy tam, a nie w wymuszony formularz PRO.
+  await start.waitForFunction(() => window.VildaGrowthMode?.free() && typeof window.addBasicGrowthMeasurementRow === 'function');
   await start.evaluate(() => {
-    const t = document.getElementById('toggleAdvancedGrowth');
-    const f = document.getElementById('advancedGrowthForm');
-    if (f && getComputedStyle(f).display !== 'none') return;
-    if (t) { t.disabled = false; t.click(); }
+    const f = document.getElementById('growthCalculationsForm');
+    if (f && getComputedStyle(f).display === 'none') document.getElementById('toggleGrowthCalculations').click();
+    if (!document.querySelector('#basicGrowthMeasurements .measure-row')) window.addBasicGrowthMeasurementRow();
   });
-  await start.waitForSelector('#advMeasurements .measure-row', { state: 'attached', timeout: 10000 });
+  await start.waitForSelector('#basicGrowthMeasurements .measure-row', { state: 'attached', timeout: 10000 });
   await start.evaluate(() => {
-    const w = document.querySelector('#advMeasurements .measure-row');
+    const w = document.querySelector('#basicGrowthMeasurements .measure-row');
     const set = (sel, v) => { const e = w.querySelector(sel); if (e) { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); } };
-    set('.adv-age-years', '11'); set('.adv-age-months', '0'); set('.adv-height', '123.9'); set('.adv-weight', '35');
+    set('.bg-age-years', '11'); set('.bg-age-months', '0'); set('.bg-height', '123.9'); set('.bg-weight', '35');
   });
   await start.evaluate((p) => {
     window.VildaPersistence.writeModuleJSON('GH_THERAPY_POINTS', [p], { force: true });

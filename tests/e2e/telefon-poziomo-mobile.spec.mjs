@@ -132,6 +132,8 @@ test('powłoka: zapisany fikcyjny pacjent, Nowy pomiar, 956/844/1080 px i wszyst
   }, ids.a, { timeout: 30_000 });
   const before = await clinicalFingerprint(start, ids.a);
   await rememberInputNodes(start);
+  // Analiza Gabinetu: zakładki Podsumowanie/Siatka są zawsze, gdy siatka jest dostępna,
+  // także przy pustym „Nowym pomiarze” (pacjent ma samo MPH w Podsumowaniu).
   const chartTab = start.getByRole('tab', { name: 'Siatka centylowa', exact: true });
   for (const [width, height] of [[956, 440], [844, 390], [1080, 480]]) {
     await emulatePhone(page, { width, height });
