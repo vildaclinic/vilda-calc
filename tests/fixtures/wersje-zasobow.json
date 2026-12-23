@@ -1020,8 +1020,8 @@
   "sha256": "acc7e41455a80765b5fd9c7ee1b8078a6d160bbbca455aeae854de65c947d59e"
  },
  "lab_clinical_panels.js": {
-  "v": 143,
-  "sha256": "fa7b4bc5c86aad30460f47bded9218ae73106912ed256c8d441143b3a5fd9dcd"
+  "v": 144,
+  "sha256": "a2f87c6cb9397cd0a01771083827dd4b61a8ee263baeea23914bf88d8b4a2de1"
  },
  "lab_history_strip.css": {
   "v": 4,
@@ -1060,8 +1060,8 @@
   "sha256": "e9fc6bc6d985a2ddd3b9b0a5ac5d6d00043ad393dbb093b4e8a1a775a0acbca0"
  },
  "obesity_therapy.js": {
-  "v": 18,
-  "sha256": "ea91f5bf6b69af59510d8dd12f4412aa1b501ee2dcdfd86a5f45ede7b8ecfeb0"
+  "v": 19,
+  "sha256": "1b6c2abe7a91f5415de6d108bf28fa5aac09a43e7668cf40ec60c8ae3517d676"
  },
  "obesity_therapy_monitor.js": {
   "v": 40,
@@ -2104,8 +2104,8 @@
   "sha256": "35a402bc887b7fe355cc5cdd425b040283775788997d381204f853ead6776e00"
  },
  "vilda_postepy_doroslego_dane.js": {
-  "v": 4,
-  "sha256": "2c69d87674dda3ee16299f0c62f95113ea7e203750958ceb6ac501ddb9e5306e"
+  "v": 5,
+  "sha256": "378c51cd184e999fe2122dd794fab8022e34b9d07214f27866d66982d7f70760"
  },
  "vilda_postepy_doroslego_ui.js": {
   "v": 8,

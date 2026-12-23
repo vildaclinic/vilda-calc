@@ -20062,7 +20062,7 @@ Silnik **nie zna** trzech rzeczy i to jest jego architektura, nie niedoróbka:
 
 Dobór wg substancji: semaglutyd i tirzepatyd → `OGOLNY`; liraglutyd → `LIRAGLUTYD`; naltrekson z bupropionem → `OGOLNY`; **brak leku → `OGOLNY`**, bo wykres należy się także pacjentowi nieleczonemu farmakologicznie.
 
-**Progu ≥25 % nie ma w żadnej z czterech ChPL** przekazanych 2026-09-19 — dlatego nie ma go w żadnym zestawie. **[ZASTĄPIONE przez P-POSTEPY rata 1b, 2026-09-20: pasmo 25 % zostało dołożone do zestawu ogólnego. Zdanie o ChPL pozostaje prawdziwe, ale w literaturze rejestracyjnej próg 25 % występuje (STEP UP, SURMOUNT-5).]** Progu **−3 %** nie dokładamy (decyzja właściciela).
+**Progu ≥25 % nie ma w żadnej z czterech ChPL** przekazanych 2026-09-19 — dlatego nie ma go w żadnym zestawie. **[ZASTĄPIONE przez P-POSTEPY rata 1b, 2026-09-20: pasmo 25 % zostało dołożone do zestawu ogólnego. Zdanie o ChPL pozostaje prawdziwe, ale w literaturze rejestracyjnej próg 25 % występuje (STEP UP, SURMOUNT-5). Uściślenie 2026-12-23 (P-OTYLOSC-CHPL-3, Z29): ChPL nie ustala progu 25 %, ale ChPL Wegovy i Mounjaro podają w pkt 5.1 odsetek pacjentów, którzy go osiągnęli.]** Progu **−3 %** nie dokładamy (decyzja właściciela).
 
 **Ograniczenie nazwane wprost:** punkt 5.1 ChPL Mysimby nie został odczytany pod kątem kategorii odpowiedzi. Dla naltreksonu z bupropionem drabinka `OGOLNY` jest więc **konwencją prezentacyjną aplikacji**, nie cytatem z tego dokumentu — i tak jest opisana w polu `uwaga` zestawu.
 
@@ -49871,6 +49871,73 @@ W aplikacji przejście wprost z A do B przez „Bazę pacjentów” pytało już
 - Zmierzone w Chromium na komputerze; ZG-1–ZG-3 także w emulacji telefonu. Safari / iOS niezmierzone.
 
 **Wdrożenie.** Od razu przy wydaniu; zapis danych i sejf bez zmian. **Cofnięcie** = rewert PR.
+
+## Leczenie otyłości — teksty wg ChPL, część 3: Mysimba przy chorobie nerek i wątroby, wiek od 75 lat, BMI na początku leczenia, ocena u dzieci, próg 25 % (P-OTYLOSC-CHPL-3, Z28–Z31, SW 1.1.884, `obesity_therapy.js` 19, `lab_clinical_panels.js` 144, `vilda_postepy_doroslego_dane.js` 5, 2026-12-23)
+
+**Podstawa.** Ustalenia Z28–Z31 z porównania aplikacji z ChPL (plan `docs/OTYLOSC_DO_KARTY_PLAN.md`, „Ustalenia z
+porównania z ChPL”). Właściciel przyjął propozycje 2026-12-23. Dokładne brzmienia z tabeli niżej wymagają jego akceptacji
+klinicznej w PR.
+
+**Źródła.** ChPL (Aneks I) ze stron EMA, polska wersja językowa, pobrane 2026-12-23: Mysimba 07.10.2026, Saxenda
+31.07.2025, Wegovy 26.10.2026, Mounjaro 16.12.2026 (rozmiary i sumy: P-OTYLOSC-LEKI-DANE). Dokumentów nie dołączono do
+repozytorium.
+
+**Populacja i jednostki.** Dorośli (Z28, Z29, Z31) i młodzież od 12 lat (Z30), wskazanie „kontrola masy ciała”. Mysimba w
+tabletkach na dobę; BMI w kg/m²; Z-score BMI w odchyleniach standardowych; zmniejszenie BMI w procentach wartości z
+początku leczenia.
+
+| Z | Miejsce | Przed | Po | ChPL |
+|---|---|---|---|---|
+| Z28 | DocPro, Mysimba, „Informacje dodatkowe” | — | „Umiarkowane lub ciężkie zaburzenia czynności nerek albo lekkie zaburzenia czynności wątroby: maks. 2 tabl./dobę (1 rano + 1 wieczorem) (ChPL, pkt 4.2).” | Mysimba 4.2 |
+| Z28 | j.w. | — | „Przeciwwskazanie: schyłkowa niewydolność nerek, ciężkie zaburzenia czynności wątroby (ChPL, pkt 4.3). Umiarkowane zaburzenia czynności wątroby: stosowanie niezalecane (ChPL, pkt 4.2).” | Mysimba 4.2, 4.3 |
+| Z28 | j.w. | — | „Wiek powyżej 65 lat: stosować ostrożnie; powyżej 75 lat: stosowanie niezalecane (ChPL, pkt 4.2).” | Mysimba 4.2 |
+| Z28 | DocPro, ramka „Kwalifikacja / uwagi wg ChPL”, Mysimba od 75 lat | — | „Uwaga: powyżej 75 lat stosowanie Mysimby jest niezalecane (ChPL, pkt 4.2).” | Mysimba 4.2 |
+| Z28 | ta sama ramka, Saxenda od 75 lat | — | „Uwaga: w wieku 75 lat i powyżej nie zaleca się stosowania Saxendy – ograniczone doświadczenie (ChPL, pkt 4.2).” | Saxenda 4.2 |
+| Z28 | „Zalecenia” dla pacjenta, Mysimba, nowy punkt po schemacie dawek | — | „O chorobie nerek lub wątroby należy powiedzieć lekarzowi przed rozpoczęciem leczenia: dawka może być wtedy mniejsza albo leku nie można stosować.” | Mysimba 4.2, 4.3; ulotka pkt 2 |
+| Z29 | „Postępy” dorosłego, opis szczebli drabinki ogólnej | „Progu 25 % nie ma w żadnej ChPL. Pochodzi z literatury rejestracyjnej (STEP UP, SURMOUNT-5). …” | „ChPL nie ustala progu 25 %. ChPL Wegovy i Mounjaro podają tylko, jaki odsetek pacjentów go osiągnął w badaniach (STEP UP, SURMOUNT-5). …” | Wegovy i Mounjaro 5.1 |
+| Z30 | panel badań „Otyłość” u dzieci, krok „Farmakoterapia ≥ 12 r.ż.” | „Reocena po 12 tyg. — przy braku redukcji BMI ≥ 5% rozważyć odstawienie.” | „Ocena po 12 tyg. na dawce podtrzymującej lub maksymalnej tolerowanej: leczenie przerwać i ocenić, gdy BMI nie zmniejszyło się o ≥ 5% (Wegovy) albo BMI lub Z-score BMI o ≥ 4% (Saxenda).” | Wegovy i Saxenda 4.1 |
+| Z30 | ten sam krok, szczegóły | „Reocena: po 12 tyg. na dawce 2,4 mg (lub max tolerowanej) — przy braku redukcji BMI ≥ 5% rozważyć odstawienie.” | „Ocena po 12 tyg. (ChPL, pkt 4.1): Wegovy 2,4 mg/tydz. lub maks. dawka tolerowana — zmniejszenie BMI o ≥ 5%; Saxenda 3,0 mg/dobę lub maks. dawka tolerowana — zmniejszenie BMI lub Z-score BMI o ≥ 4%. Bez takiego wyniku leczenie przerwać i ocenić.” | j.w. |
+| Z30 | panel, opis leczenia (młodzież) | „Reocena po 12 tygodniach na dawce 2,4 mg (lub max tolerowanej): brak redukcji BMI ≥ 5% → rozważyć odstawienie.” | „Ocena po 12 tygodniach na dawce podtrzymującej lub maksymalnej tolerowanej (ChPL, pkt 4.1): Wegovy — zmniejszenie BMI o ≥ 5%; Saxenda — zmniejszenie BMI lub Z-score BMI o ≥ 4%. Bez takiego wyniku leczenie przerwać i ocenić.” | j.w. |
+| Z31 | ramka „Kwalifikacja / uwagi wg ChPL”, dorosły, BMI <27, cztery leki | „Uwaga: BMI <27 kg/m² – poza wskazaniem ChPL.” | „Uwaga: BMI <27 kg/m² – rozpoczęcie leczenia byłoby poza wskazaniem ChPL. U pacjenta już leczonego liczy się BMI na początku leczenia.” | 4.1 („wyjściowa” wartość BMI) |
+| Z31 | ta sama ramka, BMI 27–29,9 | „BMI 27–29,9 kg/m²: wg ChPL wymagane współistniejące schorzenie związane z masą ciała.” | „BMI 27–29,9 kg/m² na początku leczenia: wg ChPL wymagane współistniejące schorzenie związane z masą ciała.” | 4.1 |
+
+Uwagi o wieku i BMI z ramki pokazują się też w „Informacjach dodatkowych” (ta sama funkcja). Wiersz BMI 27–29,9 nie stał w
+propozycji Z31; dopisano go, bo dotyczy tej samej wartości wyjściowej.
+
+**Ograniczenia.**
+- „Zalecenia” znają tylko pełne lata, więc uwaga przy Mysimbie pojawia się od 75. roku życia, a jej treść mówi „powyżej 75
+  lat” jak ChPL.
+- Aplikacja nie zna eGFR ani oceny w skali Childa-Pugha: przypomina o ograniczeniach, nie sprawdza ich. Tabela dawkowania i
+  schemat w „Zaleceniach” pokazują zwykłe dawkowanie do 4 tabletek.
+- Lista leków nadal dzieli leki według najniższego wieku rejestracji, więc u 80-latka Mysimba i Saxenda stoją w grupie
+  „Zgodne z ChPL”, a uwaga pokazuje się po wyborze leku.
+- Pozostałe przeciwwskazania (Z33) — osobny blok, po makiecie w etapie 7b. Ocena odpowiedzi (Z32) — osobny PR.
+- Panel badań opisuje Saxendę tylko od 12 lat, a ChPL obejmuje dzieci od 6 lat; ten PR tego nie zmienia.
+
+**Przypadki syntetyczne** (dane fikcyjne, `wejście → oczekiwany wynik`):
+
+| Przypadek | Wejście | Wynik |
+|---|---|---|
+| C3-1 | Mysimba, 40 lat, 120 kg, 200 cm | trzy nowe zdania w „Informacjach dodatkowych”, bez uwagi o wieku; zdanie o chorobie nerek lub wątroby jako pkt 4 „Zaleceń” |
+| C3-2 | Mysimba i Saxenda, 74 lata / 75 lat / 80 lat | uwaga o wieku: nie ma / jest / jest |
+| C3-3 | Wegovy i Mounjaro, 80 lat | bez uwagi o wieku |
+| C3-4 | każdy lek, 40 lat, BMI 26,99 / 27 / 29,99 / 30 | „rozpoczęcie leczenia byłoby poza wskazaniem” / „BMI 27–29,9 na początku leczenia” / to samo / bez uwagi |
+| C3-5 | „Postępy”, 47 lat, Wegovy / Saxenda | nowe zdanie o 25 % / brak zdania o 25 % |
+| C3-6 | panel „Otyłość” u dzieci | trzy teksty: Wegovy ≥ 5% BMI, Saxenda ≥ 4% BMI lub Z-score BMI |
+
+**Testy.** `tests/unit/otylosc-zalecenia.test.mjs` (Z28, Z31, brzegi wieku i BMI), `tests/unit/panel-otylosc-dzieci-ocena.test.mjs`
+(Z30, na danych panelu i progach z `obesity_response_criteria.js`), `tests/unit/postepy-doroslego-widok.test.mjs` (Z29).
+Wzorzec siatki „Zaleceń” odtworzony: 300 z 1350 przypadków zmienia się wyłącznie w zdaniach Z28 i Z31
+(porównanie po rozwinięciu słownika wzorca) i w numerach punktów Mysimby; doszły dwa przypadki: Mysimba 80 lat i Saxenda
+75 lat.
+
+**Wpływ kliniczny.** Lekarz widzi przy Mysimbie mniejszą dawkę maksymalną i przeciwwskazania w chorobach nerek i wątroby,
+a przy Mysimbie i Saxendzie uwagę o wieku. Uwaga o BMI nie sugeruje już odstawienia leku u pacjenta, który schudł. U
+młodzieży na Saxendzie panel podaje próg 4% zamiast 5% i mówi „przerwać i ocenić” zamiast „rozważyć odstawienie”. Bez
+zmian: schematy dawek, obliczenia, progi i werdykty, monitor, zapis danych i sejf. Zgodność z ChPL nie oznacza walidacji
+klinicznej.
+
+**Wdrożenie.** Od razu przy wydaniu. **Cofnięcie** = rewert PR.
 
 ## Leczenie otyłości — tabela czterech leków jako dane (P-OTYLOSC-LEKI-DANE, `vilda_otylosc_leki_dane.js`, 2026-12-23)
 

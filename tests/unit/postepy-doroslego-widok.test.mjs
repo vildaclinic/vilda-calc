@@ -616,9 +616,12 @@ describe('P-WIZUAL — kafelki i opis', () => {
     const lira = U.buildHtml(P.analizuj({ wiekLat: 47, lek: 'Saxenda', pomiary: SERIA_REDUKCJA }));
     expect(lira, 'liraglutyd: drabinka 5/10 %').toContain('ChPL liraglutydu');
     expect(lira, 'i nie czyta o progach, których na jego wykresie nie ma')
-      .not.toContain('Progu 25 % nie ma w żadnej ChPL');
+      .not.toContain('ChPL nie ustala progu 25 %');
 
     const ogol = U.buildHtml(P.analizuj({ wiekLat: 47, lek: 'Wegovy', pomiary: SERIA_REDUKCJA }));
-    expect(ogol, 'drabinka ogólna: pełne uzasadnienie szczebli').toContain('Progu 25 % nie ma w żadnej ChPL');
+    expect(ogol, 'drabinka ogólna: pełne uzasadnienie szczebli').toContain('ChPL nie ustala progu 25 %.');
+    // Z29: ChPL Wegovy i Mounjaro (pkt 5.1) podają odsetek pacjentów z ubytkiem ≥25 %, więc „nie ma w żadnej” było nieprawdą.
+    expect(ogol).toContain('ChPL Wegovy i Mounjaro podają tylko, jaki odsetek pacjentów go osiągnął w badaniach (STEP UP, SURMOUNT-5).');
+    expect(ogol).not.toContain('nie ma w żadnej ChPL');
   });
 });

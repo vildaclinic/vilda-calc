@@ -143,7 +143,7 @@ describe('P-POSTEPY — pasma są danymi, nie założeniem silnika', () => {
     expect(D.ZESTAWY.OGOLNY.progi).toContain(25);
     const wszystkie = Object.keys(D.ZESTAWY).flatMap((k) => D.ZESTAWY[k].progi);
     expect(Math.max(...wszystkie), 'wyżej niż 25 % już nic nie stoi').toBe(25);
-    expect(D.ZESTAWY.OGOLNY.uwaga, 'i wiadomo, że to nie jest cytat z ChPL').toContain('W żadnej z czterech ChPL');
+    expect(D.ZESTAWY.OGOLNY.uwaga, 'i wiadomo, że to nie jest cytat z ChPL').toContain('Żadna z czterech ChPL nie ustala progu 25 %');
   });
 
   it('opis drabinki nie udaje cytatu z ChPL', () => {

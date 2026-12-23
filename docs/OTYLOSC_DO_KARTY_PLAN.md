@@ -1422,8 +1422,11 @@ Monitor:
 ### Ustalenia z porównania z ChPL (Z28–Z34, 2026-12-23)
 
 Krok 2a etapu 3 porównał z ChPL całą tabelę dawek i zdania aplikacji o czterech lekach (wersje dokumentów:
-`ALGORITHMS.md`, P-OTYLOSC-LEKI-DANE). Dawki się zgadzają. Pozycje Z28–Z34 **czekają na decyzję właściciela**; kod się
-w nich nie zmienił. Z35 przyjęte 2026-12-23, w osobnym PR. Dokładne brzmienia właściciel zatwierdza w PR z daną zmianą.
+`ALGORITHMS.md`, P-OTYLOSC-LEKI-DANE). Dawki się zgadzają. Właściciel przyjął 2026-12-23
+wszystkie siedem propozycji Z28–Z34 zgodnie z rekomendacjami („przyjmuję wszystkie siedem propozycji zgodnie z
+rekomendacjami”), a Z35 osobno tego samego dnia. To zgoda na przygotowanie zmian: dokładne brzmienia i przypadki
+właściciel zatwierdza w PR z daną zmianą. Z28–Z31: P-OTYLOSC-CHPL-3 w `ALGORITHMS.md`. Z32 — osobny PR. Z33 — makieta w
+etapie 7b. Z34 — na razie nie dodawać.
 
 | Nr | Ustalenie | Propozycja | Kiedy |
 |---|---|---|---|
