@@ -158,14 +158,30 @@ function withoutCurrentMeasurementMirror(current,reference,patientId){
 // Growth controls restore whole months, then derive decimal years. Old
 // observations can lack that projection or store it to two decimal places.
 // Amend only this parsed copy of the reference. The full comparison below
-// still checks the visit, positions, ids, dates, annotations and values.
+// still checks the visit, order, ids, dates, annotations and values.
 function projectSavedGrowthAges(saved,live){
   let changed=false;
   for(const name of statusGrowthSections()){
     const stored=saved[name]?.data?.measurements,rows=live?.[name]?.data?.measurements;
     if(!Array.isArray(stored)||!Array.isArray(rows)||stored.length!==rows.length)continue;
+    // P-STATUS-WIERSZ: the PRO table saves its rows as they stand, so an older
+    // measurement added at the bottom is last. A reopened visit shows them by
+    // age. Give this copy the same order. It is stable: two measurements of one
+    // month that changed places still differ.
+    const byAge=list=>list.every((row,i)=>!i||list[i-1].ageMonths<=row?.ageMonths);
+    if(!byAge(stored)&&byAge(rows)&&stored.every(row=>Number.isSafeInteger(row?.ageMonths)&&row.ageMonths>=0)){
+      stored.sort((a,b)=>a.ageMonths-b.ageMonths);
+      changed=true;
+    }
     for(let i=0;i<stored.length;i++){
       const source=stored[i],row=rows[i],months=source?.ageMonths;
+      // A saved row also keeps its former table position. A measurement accepted
+      // from the database has none until the visit is reopened. Drop only the
+      // saved position of a row that now stands exactly in place.
+      if(Number.isSafeInteger(source?.domIndex)&&source.domIndex>=0&&row&&row.domIndex===undefined){
+        delete source.domIndex;
+        changed=true;
+      }
       if(!Number.isSafeInteger(months)||months<0||row?.ageMonths!==months||
          !(Number.isFinite(source.height)||Number.isFinite(source.weight))||source.ageYears===row.ageYears)continue;
       // Only accept the exact calculation from the form. Rounding two
