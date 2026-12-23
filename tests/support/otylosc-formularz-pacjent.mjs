@@ -258,3 +258,79 @@ async function wczytajPonownie(page, id) {
   await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
   await otworzMonitor(page);
 }
+
+// --- P-OTYLOSC-FORMULARZ-KOPIA: wyczyszczone pola nie wracają po F5 ---------------------------------------------------
+
+async function f5(page) {
+  await page.reload({ waitUntil: 'load' });
+  await gotowa(page);
+  await otworzMonitor(page);
+  await page.waitForTimeout(1500); // opóźnione odtworzenia i odświeżenia monitora
+}
+
+/** Dwa razy F5: formularz jest taki jak przed odświeżeniem, a samo kliknięcie nie dodaje wizyty drugi raz. */
+async function f5NiczegoNiePrzywraca(page, formularz, punkty) {
+  expect(await pola(page), 'formularz przed F5').toEqual(formularz);
+  for (const ktory of [1, 2]) {
+    await f5(page);
+    expect(await pola(page), `po F5 (${ktory})`).toEqual(formularz);
+  }
+  await expect.poll(() => lista(page)).toEqual(punkty);
+  // Bez daty przycisk jest wyszarzony (aria-disabled), ale klikalny — stąd `force`.
+  await przycisk(page, 'Kontynuacja leczenia').click({ force: true });
+  await page.waitForTimeout(300);
+  expect(await lista(page), 'kliknięcie po F5 nie dodaje wizyty drugi raz').toEqual(punkty);
+}
+
+const PO_DODANIU = ['13', '7', '', '', '', '2,4 mg / tydz.', 'wegovy'];
+const TRZY_PUNKTY = ['start 2026-01-14 80', 'continue 2026-05-14 76', 'continue 2026-06-16 74.3'];
+const edytujMaj = page => page.locator('#obesityTherapyTableWrap').getByRole('button', { name: /^Edytuj/ }).nth(1).click();
+
+/** „Kontynuacja leczenia” czyści masę, wzrost i datę; wiek, lek i dawka zostają w formularzu na następną wizytę. */
+export async function f5PoDodaniuPunktu(page) {
+  await docproZPacjentemA(page);
+  await wpiszIPoczekajNaKopie(page);
+  await przycisk(page, 'Kontynuacja leczenia').click();
+  await expect(page.locator('#obesityTherapyActionMsg')).toContainText('Zapisano w dzienniku leczenia', { timeout: 20_000 });
+  await f5NiczegoNiePrzywraca(page, PO_DODANIU, TRZY_PUNKTY);
+}
+
+export async function f5PoZapisieEdycji(page) {
+  await docproZPacjentemA(page);
+  await edytujMaj(page);
+  const zmiana = { obesityWeight: '75,5', obesityHeight: '157,5', obesityDate: '2026-05-15', obesityDose: '1,7 mg / tydz.' };
+  for (const [id, wartosc] of Object.entries(zmiana)) await page.locator(`#${id}`).fill(wartosc);
+  await expect.poll(async () => (await kopiaRobocza(page)).slice(2, 6), { timeout: 10_000 }).toEqual(Object.values(zmiana));
+  await przycisk(page, 'Kontynuacja leczenia').click();
+  await expect(page.locator('#obesityEditBar')).toBeHidden();
+  await expect(page.locator('#obesityTherapyActionMsg')).toContainText('Zapisano w dzienniku leczenia', { timeout: 20_000 });
+  await f5NiczegoNiePrzywraca(page, ['12', '10', '', '', '', '', 'wegovy'], ['start 2026-01-14 80', 'continue 2026-05-15 75.5']);
+}
+
+/** Niedodany wpis, potem edycja punktu (zastępuje go na ekranie) i „Anuluj edycję”. Anulowanie nie jest zmianą wizyty. */
+export async function f5PoAnulowaniuEdycji(page) {
+  await docproZPacjentemA(page);
+  await wpiszIPoczekajNaKopie(page);
+  const stanZapisu = () => page.evaluate(() => window.VildaSaveStatusIndicator.getState());
+  await expect.poll(stanZapisu).toBe('saved');
+  await edytujMaj(page);
+  await page.getByRole('button', { name: 'Anuluj edycję' }).click();
+  await expect(page.locator('#obesityEditBar')).toBeHidden();
+  await page.waitForTimeout(1500);
+  expect(await stanZapisu(), 'wizyta nadal bez niezapisanych zmian').toBe('saved');
+  await f5NiczegoNiePrzywraca(page, ['12', '10', '', '', '', '', 'wegovy'], ['start 2026-01-14 80', 'continue 2026-05-14 76']);
+}
+
+/** Niedodany wpis wraca po F5 i lekarz dodaje go w pierwszej chwili, gdy autozapis po starcie strony jeszcze bywa wstrzymany. */
+export async function f5PoDodaniuTuzPoStarcie(page) {
+  await docproZPacjentemA(page);
+  await wpiszIPoczekajNaKopie(page);
+  await page.reload({ waitUntil: 'commit' });
+  await page.waitForFunction(() => document.getElementById('obesityWeight')?.value === '74,3' && document.getElementById('obesityMonDrug').value === 'wegovy'
+    && typeof window.obesityAddTherapyPoint === 'function' && window.obesityTherapyPoints?.length === 2, null, { polling: 20 });
+  await page.evaluate(() => window.obesityAddTherapyPoint('continue'));
+  await gotowa(page);
+  await otworzMonitor(page);
+  await expect.poll(async () => (await kopiaRobocza(page)).slice(2, 5), { message: 'kopia robocza przyjęła czyszczenie', timeout: 10_000 }).toEqual(['', '', '']);
+  await f5NiczegoNiePrzywraca(page, PO_DODANIU, TRZY_PUNKTY);
+}
