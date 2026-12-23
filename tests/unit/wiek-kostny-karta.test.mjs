@@ -127,11 +127,11 @@ describe('Karta leczenia GH: kafel „Wiek kostny (ost.)”', () => {
 
   it('nie da się ustalić najnowszego badania: kreska z powodem zamiast wartości', () => {
     const miesiac = pokaz(pacjent(punkty({k1:{boneAge:7}}), [wiersz(114, 129, 27, 9), wiersz(114, 129, 27.1, 10, {uid:'m-114b'})]));
-    expect(miesiac.kafel).toEqual(['—', 'Dwa różne wieki kostne z tego samego miesiąca. Podaj dzień badania albo popraw wartość.']);
+    expect(miesiac.kafel).toEqual(['—', 'Wiek 9 l. 6 mies. Dwa różne wieki kostne z tego samego miesiąca. Podaj dzień badania albo popraw wartość.']);
     const sporne = {boneAge:9.5, measurementUid:'m-114', ageYears:9, ageMonths:6, height:129, weight:27};
     const punktow = pokaz(pacjent([...punkty({k1:{boneAge:7}}), gh('g-a', 'continue', 9, 6, 27, 129, sporne), gh('g-b', 'continue', 9, 6, 27, 129, {...sporne, boneAge:8})],
       [wiersz(114, 129, 27, null)]));
-    expect(punktow.kafel).toEqual(['—', 'Punkty leczenia tego pomiaru mają różny wiek kostny: 9,5 l. i 8,0 l. Do czasu poprawy pomiar jest liczony bez wieku kostnego.']);
+    expect(punktow.kafel).toEqual(['—', 'Wiek 9 l. 6 mies. Punkty leczenia tego pomiaru mają różny wiek kostny: 9,5 l. i 8,0 l. Do czasu poprawy pomiar jest liczony bez wieku kostnego.']);
   });
 
   it('bez wspólnego odczytu (tryb Free) kafel jak dotąd: ostatni punkt z wiekiem kostnym', () => {

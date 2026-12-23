@@ -16202,8 +16202,8 @@ w `vilda_tempo_wzrastania.js`. Otwarty formularz czyta ją przez
    przepisywały taką liczbę do kolejnych pomiarów, więc ta sama liczba
    w kolejnych wierszach lub punktach aż do miesiąca, w którym ją zapisano,
    też nie jest badaniem. Ciąg kończy inna liczba albo wiersz potwierdzony
-   badaniem z datą. Aplikacja szuka ciągu, zanim odrzuci pomiary późniejsze niż
-   oceniany. Ta sama liczba w wierszu późniejszym niż ten miesiąc jest osobnym
+   badaniem z datą. Aplikacja ustala ciąg raz, przy odczycie wizyty, i używa go
+   także wtedy, gdy ocenia inny pomiar. Ta sama liczba w wierszu późniejszym niż ten miesiąc jest osobnym
    badaniem. Gdy punkt GH takiego wiersza ma inną wartość, liczy się ona.
 5. *Badanie zapamiętane.* Wynik z pola „ostatni znany” dochodzi tylko wtedy,
    gdy żaden pomiar z tego miesiąca nie ma wartości.
@@ -16375,11 +16375,13 @@ norma jest liczona bez wieku kostnego, a powód stoi pod polem (decyzja g).
   - gdy liczy się badanie z czasem, a karta ma też dawną wartość:
     „W karcie jest też 12 lat o nieznanym czasie oznaczenia.” Stoi po nocie
     o badaniu, a gdy wizyta ma własne badanie, sama.
-  - „Dwa różne wieki kostne z tego samego miesiąca. Podaj dzień badania albo
-    popraw wartość.”
-  - „Punkty leczenia tego pomiaru mają różny wiek kostny: 9,5 l. i 8,0 l.
-    Do czasu poprawy pomiar jest liczony bez wieku kostnego.” Ten sam powód
-    podają wiersz, lista punktów i kafelek.
+  - „Wiek 10 l. 10 mies. Dwa różne wieki kostne z tego samego miesiąca. Podaj
+    dzień badania albo popraw wartość.”
+  - „Wiek 10 l. 10 mies. Punkty leczenia tego pomiaru mają różny wiek kostny:
+    9,5 l. i 8,0 l. Do czasu poprawy pomiar jest liczony bez wieku kostnego.”
+    Ten sam powód podają wiersz, lista punktów i kafelek. Przy wierszu
+    i przy punktach tej wizyty bez wieku na początku. W „Dane i pomiary” oba
+    teksty mają kolor ostrzeżenia.
   - „Wiek kostny 9 lat oznaczono przy wieku 11 lat 9 mies., późniejszym niż wiek
     tej wizyty, dlatego nie wchodzi do obliczeń. Jeśli dotyczy tej wizyty, wpisz
     go ponownie.”
@@ -16443,6 +16445,11 @@ wieku kostnego: woła `badaniaZapisu`. Blok natywny bez zmian.
   prognoza zmieni się dopiero po ponownym otwarciu i zapisaniu wizyty;
 - wartość bez czasu: aplikacja nie zgaduje daty badania. Lekarz może wpisać
   wynik ponownie przy właściwym pomiarze;
+- „ostatni znany” wynik po poprawieniu albo usunięciu samego punktu GH: idzie
+  tylko za wierszem historii;
+- dwa punkty GH z jednym identyfikatorem w różnych miesiącach (uszkodzony albo
+  importowany zapis): Karta i Historia widzą tylko pierwszy;
+- własny wiersz wizyty bez daty: Historia pokazuje go jako osobny wpis;
 - poprzednia wartość po „Edytuj” w Historii: zapis jej nie przechowuje, jak
   przy wzroście i masie (R-14 w `docs/clinical/EDM_ROZBIEZNOSCI.md`);
 - porównanie wizyt PRO przy dawnym punkcie GH równym pomiarowi bieżącej wizyty

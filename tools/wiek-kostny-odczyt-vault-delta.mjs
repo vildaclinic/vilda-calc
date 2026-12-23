@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 // chart, or accepted from the database when a visit is saved, takes its study along.
 // Reviewed in the readable fragment.
 const base = '8f3666a0300665151b706bfc0c10313c49a1c04be10896751a42dc0fafd885ce';
-const integrated = '7daf587a0c6c424abb1522eb29b260cabaa88c81ff700a0200d50bf2cb9c22eb';
+const integrated = '0fb350a5fd890edcaf702922a0736d28e0456cb52963d141484cbca4592008eb';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./wiek-kostny-odczyt-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'P-WIEK-KOSTNY-ODCZYT';
@@ -34,7 +34,7 @@ const edits = [
       if (conflict) event.boneAgeConflict = MeasurementStudyConflict(conflict);
       rows.push(event);`],
   ['rows.push({...point,boneAgeYears:null,...gh});',
-    'rows.push({...point,boneAgeYears:null,...gh,...(study && MeasurementPointStudy(head.payload, gh))});'],
+    'rows.push({...point,boneAgeYears:null,...gh,...(study && MeasurementPointStudy(head.payload, gh, undated))});'],
   ['MeasurementUseBasic()||v.VildaGrowthHistory.tempoMeasurements(s?.payload,GhCopied);\n',
     'MeasurementUseBasic()||v.VildaGrowthHistory.tempoMeasurements(s?.payload,GhCopied);\nfor(const [k,copy] of MeasurementVisitPoints(s?.payload))GhCopied.set(k,copy);\n'],
   ['    points = v.VildaGrowthHistory.tempoMeasurements(payload);\n',

@@ -478,7 +478,7 @@
       return (row ? 'Wiersz historii tej wizyty ma wiek kostny ' + list([conflict.wiersz]) : '')
         + (row && other.length ? ', a ' + (one ? 'punkt' : 'punkty') + ' leczenia GH ' + list(other) : '')
         + (row ? '' : (one ? 'Punkt leczenia GH z tej wizyty ma' : 'Punkty leczenia GH z tej wizyty mają') + ' wiek kostny ' + list(other))
-        + ' Obliczenia korzystają z ' + (draft.values.advBoneAge ? 'wartości z tego pola.' : list([here]) + ' z historii pomiarów.');
+        + ' Obliczenia korzystają z ' + (Number(String(draft.values.advBoneAge).replace(',', '.')) === here ? 'wartości z tego pola.' : list([here]) + ' z historii pomiarów.');
     }
     return (one ? 'Dwa różne' : 'Różne') + ' wieki kostne tego pomiaru: tutaj ' + list([here]) + (one ? ', w punkcie' : ', w punktach')
         + ' leczenia GH ' + list(other) + ' Obliczenia korzystają z ' + list([conflict.liczona]) + ' Sprawdź wynik badania i popraw błędną wartość.';
@@ -586,7 +586,7 @@
     if (entry[0] === 'advGrowthExclusion') note = 'Choroba przewlekła, zaburzenie endokrynologiczne, zespół genetyczny lub leczenie wpływające na wzrastanie. Informacja służy ocenie zakresu zastosowania metod.';
     if (entry[0] === 'pubertyCdgp') note = byId('pubertyCdgpNote').textContent;
     if (entry[0] === 'advBoneAge') note = byId('advBoneAgeLastInfo')?.textContent || 'Wpisz wynik badania odnoszący się do tej wizyty. Wcześniejszy wynik pozostaje w historii.';
-    if (note) { var small = el('small', 'vhome-growth-field-note', note); small.id = 'vhomeGrowthNote-' + entry[0]; label.appendChild(small); label.querySelector('input,select').setAttribute('aria-describedby', small.id); }
+    if (note) { var small = el('small', 'vhome-growth-field-note', note); small.id = 'vhomeGrowthNote-' + entry[0]; if (entry[0] === 'advBoneAge' && byId('advBoneAgeLastInfo')?.classList.contains('adv-bone-age-uncertain')) small.classList.add('vhome-growth-bone-conflict'); label.appendChild(small); label.querySelector('input,select').setAttribute('aria-describedby', small.id); }
   }
   function section(title, parent) { var node = el('section', 'vhome-growth-section'); node.appendChild(el('h3', '', title)); parent.appendChild(node); return node; }
   function renderReportedHistory(refreshNative) {

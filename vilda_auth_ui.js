@@ -3584,9 +3584,9 @@ var Wk_ZRODLA={wizyta:"z tej wizyty",historia:"z historii pomiar\xF3w",gh:"z pun
 function Wk_lata(t){return(Number(t.toFixed(1))===t?t.toFixed(1):String(t)).replace(".",",")+" l."}
 function Wk_kafel(b){
   var x=b.badanie,sporny=b.sporny;
-  if(!x)return b.niepewne?fe("warn","Wiek kostny (ost.)","\u2014","",sporny?"Punkty leczenia tego pomiaru maj\u0105 r\xF3\u017Cny wiek kostny: "+
+  if(!x)return b.niepewne?fe("warn","Wiek kostny (ost.)","\u2014","","Wiek "+ra({ageMonths:b.miesiacSporu})+" "+(sporny?"Punkty leczenia tego pomiaru maj\u0105 r\xF3\u017Cny wiek kostny: "+
     sporny.wPunktach.map(Wk_lata).join(" i ")+" Do czasu poprawy pomiar jest liczony bez wieku kostnego.":
-    "Dwa r\xF3\u017Cne wieki kostne z tego samego miesi\u0105ca. Podaj dzie\u0144 badania albo popraw warto\u015B\u0107."):null;
+    "Dwa r\xF3\u017Cne wieki kostne z tego samego miesi\u0105ca. Podaj dzie\u0144 badania albo popraw warto\u015B\u0107.")):null;
   return fe("warn","Wiek kostny (ost.)",qt(x.lata,1),"l",[e("div",{text:be(x.lata-x.atAgeMonths/12," l",1)+" vs metrykalny"}),
     e("div",{text:"z wieku "+ra({ageMonths:x.atAgeMonths})+" \xB7 "+Wk_ZRODLA[x.zrodlo]})]);
 }

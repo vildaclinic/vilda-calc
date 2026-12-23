@@ -192,6 +192,15 @@ describe('Historia: różne wieki kostne wcześniejszego pomiaru', () => {
     expect((await free.d.v.listPatientTimelineEvents(free.patientId)).filter(e => e.boneAgeConflict)).toEqual([]);
   });
 
+  it('punkt GH bez wiersza z przepisaną wartością bez czasu: wpis bez wieku kostnego, inna wartość zostaje', async () => {
+    const bezWiersza = {measurementUid:undefined, ageYears:10, ageMonths:0, height:130, weight:25};
+    const k = await zapisz({rows:[row(114, {boneAgeYears:8})], last:legacy(12, 138), points:[punkt('a', 12, bezWiersza)]});
+    expect((await k.historia()).wpisy).toEqual([[138, 138, null], [120, 130, null], [114, 133.5, 8]]);
+    await sprzatnij();
+    const inny = await zapisz({rows:[row(114, {boneAgeYears:8})], last:legacy(12, 138), points:[punkt('a', 9.5, bezWiersza)]});
+    expect((await inny.historia()).wpisy).toEqual([[138, 138, null], [120, 130, 9.5], [114, 133.5, 8]]);
+  });
+
   it('pole wizyty i jej własny wiersz z inną wartością: wpis wizyty pokazuje obie', async () => {
     const k = await zapisz({rows:[row(126), {uid:UID, ageMonths:138, height:138, weight:29.5, dateISO:dni[138], boneAgeYears:9}], current:st(11, 138)});
     expect((await k.historia()).konflikty).toEqual([[UID, {liczona:11, wPunktach:[], wiersz:9}]]);

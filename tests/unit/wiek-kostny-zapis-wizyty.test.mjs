@@ -213,6 +213,9 @@ describe('P-WIEK-KOSTNY-WIZYTA — badanie należy do wizyty, a poprzednie BA po
     // Puste pole i wartość bez czasu oznaczenia nie zmieniają wiersza.
     expect(poPrzeniesieniu(null)).toEqual([wiersz]);
     expect(poPrzeniesieniu({ ...study(), source: 'legacy' })).toEqual([wiersz]);
+    // Wiersz z tym identyfikatorem przy innym wieku to inny pomiar.
+    Object.assign(wiersz, { ageYears: 122 / 12, ageMonths: 122 });
+    expect(poPrzeniesieniu(study())).toEqual([wiersz]);
   });
 
   it('Wyczyść wszystkie pola usuwa również kontekst wcześniejszego pacjenta', () => {

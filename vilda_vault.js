@@ -14683,8 +14683,10 @@ function MeasurementStudyNotes(payload, observations) {
 function MeasurementStudyConflict({liczona, wiersz, wPunktach}) {
   return {liczona, wPunktach, ...(wiersz != null && wiersz !== liczona && {wiersz})};
 }
-// Treatment points of one measurement that has no row are one entry of Historia, with a bone age when they agree.
-function MeasurementPointStudy(payload, point) {
+// Treatment points of one measurement that has no row are one entry of Historia, with a bone age when they agree and it is
+// not a copied value of unknown time.
+function MeasurementPointStudy(payload, point, copied) {
+  if (copied.some(p => p.ghId != null && String(p.ghId) === String(point.ghId))) return {boneAgeYears: null};
   const {badanie, konflikty: [conflict]} = v.VildaTempoWzrastania.badaniaKostne({pomiary: [point], punkty: payload.ghTherapyPoints,
     wizyta: {ageMonths: point.ageMonths, dateISO: point.dateISO}});
   return {boneAgeYears: badanie?.lata ?? null, ...(conflict && {boneAgeConflict: MeasurementStudyConflict(conflict)})};
@@ -14792,7 +14794,7 @@ async function MeasurementTimeline(points, head, session) {
     const matches = groups.filter(group => group.key === point.rowKey);
     const linked = therapy.filter(p => Me(p) === point.rowKey);
     // P-TEMPO-GH-KOPIA: a treatment record without its own bone age must not show another one's.
-    for (const gh of linked) rows.push({...point,boneAgeYears:null,...gh,...(study && MeasurementPointStudy(head.payload, gh))});
+    for (const gh of linked) rows.push({...point,boneAgeYears:null,...gh,...(study && MeasurementPointStudy(head.payload, gh, undated))});
     // P-TEMPO-GH-KOPIA: the manual row already shows a treatment point it represents.
     if (!matches.length) { if (!linked.length && !represented.has(point.rowKey)) rows.push(point); continue; }
     for (const group of matches) {

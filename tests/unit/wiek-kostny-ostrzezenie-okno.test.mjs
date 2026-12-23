@@ -192,6 +192,8 @@ describe('Ostrzeżenie w „Dane i pomiary”', () => {
       ['Wiersz historii tej wizyty ma wiek kostny 9,0 l., a punkt leczenia GH 9,5 l. Obliczenia korzystają z wartości z tego pola.']],
     ['puste pole, wiersz wizyty i jej punkt GH', {wiersze:[wizyty('9')], punkty:[p('n', 9.5, WIZYTY)]},
       ['Punkt leczenia GH z tej wizyty ma wiek kostny 9,5 l. Obliczenia korzystają z 9,0 l. z historii pomiarów.']],
+    ['dawna wartość bez czasu w polu, wiersz wizyty i jej punkt GH', {pole:st(12, 138, 'legacy'), wiersze:[wizyty('9')], punkty:[p('n', 9.5, WIZYTY)]},
+      ['Punkt leczenia GH z tej wizyty ma wiek kostny 9,5 l. Obliczenia korzystają z 9,0 l. z historii pomiarów.']],
     ['różne punkty tej wizyty przy pustym polu', {punkty:[p('n', 9.5, WIZYTY), p('m', 8, WIZYTY)]}, [PUNKTY]],
     ['pole i wiersz naraz: każde przy swojej kontrolce', {pole:st(11, 138), wiersze:[w('9')], punkty:[p('n', 9.5, WIZYTY), p('a', 9.5)]}, [POLE('9,5'), WIERSZ('9,0', '9,5')]],
     ['wartość bez czasu przepisana do wiersza: liczy się punkt', {ostatni:st(12, 126, 'legacy'), wiersze:[w('12')], punkty:[p('a', 9.5)]}, [WIERSZ('12,0', '9,5', '9,5')]],

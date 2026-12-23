@@ -55,7 +55,7 @@ describe('które badanie liczy się w formularzu', () => {
     expect(h.kosc.effective()).toBeNull();
     expect(h.kosc.normContext()).toBeNull();
     expect(h.kosc.study().niepewne).toBe(true);
-    expect(h.napis()).toBe('Dwa różne wieki kostne z tego samego miesiąca. Podaj dzień badania albo popraw wartość.');
+    expect(h.napis()).toBe('Wiek 10 l. 10 mies. Dwa różne wieki kostne z tego samego miesiąca. Podaj dzień badania albo popraw wartość.');
     expect(h.pola.get('advBoneAgeLastInfo').hidden).toBe(false);
   });
 
@@ -101,7 +101,10 @@ describe('które badanie liczy się w formularzu', () => {
     for (let i = 0; i < 1500; i += 1) {
       const wiersze = Array.from({ length: los(4) }, (_, j) => {
         const mies = wybor(miesiace);
-        return wiersz(mies, wybor(lata), { uid: `m-${mies}-${j}`, dateISO: wybor(dni), ...(los(8) ? {} : { height: null, weight: null }) });
+        // Co jakiś czas własny wiersz wizyty albo wiersz równy jej pomiarowi, ale z innym identyfikatorem.
+        const wizyty = mies === 138 ? los(3) : 0;
+        return wiersz(mies, wybor(lata), { uid: wizyty === 1 && !j ? 'm-wizyta' : `m-${mies}-${j}`, dateISO: wybor(dni),
+          ...(los(8) ? {} : { height: null, weight: null }), ...(wizyty ? { height: 138, weight: 29.5 } : {}) });
       });
       const zajete = new Set(), punkty = [];
       Array.from({ length: los(4) }).forEach((_, j) => {
@@ -288,6 +291,20 @@ describe('„ostatni znany” wiek kostny po poprawce wiersza, z którego pochod
     h.doc.dispatchEvent({ type: 'focusin', target: h.wiersze[0].querySelector('.adv-bone-age') });
     h.popraw(h.wiersze[0], { '.adv-bone-age': '9.5' });
     expect(ostatni(h)).toEqual(badanie(9.5, 126));
+  });
+
+  it('wiersz równy pomiarowi wizyty i dawny punkt GH bez identyfikatora: jeden pomiar, tak jak w zapisanej karcie', () => {
+    const h = otwarty(kontekst(), [wiersz(138, 11, { uid: 'm-inny', height: 138, weight: 29.5 })],
+      { punkty: [punkt('g', 138, 9, { height: 138, weight: 29.5 })] });
+    h.licz();
+    expect(h.kosc.study()).toMatchObject({ niepewne: false, badanie: { lata: 11, atAgeMonths: 138, zrodlo: 'historia' }, konflikty: [{ liczona: 11, wPunktach: [9] }] });
+  });
+
+  it('pusty wiersz tej wizyty nie przejmuje w ostrzeżeniu wartości jej punktu GH', () => {
+    const h = otwarty(kontekst(badanie(11, 138)), [wiersz(138, undefined, { uid: 'm-wizyta', height: 138, weight: 29.5 })],
+      { punkty: [punkt('g', 138, 9, { height: 138, weight: 29.5, measurementUid: 'm-wizyta' })] });
+    h.win.VildaDataImportExport.currentMeasurementUid = () => 'm-wizyta';
+    expect(h.kosc.study()).toMatchObject({ badanie: { lata: 11, zrodlo: 'wizyta' }, konflikty: [{ gdzie: 'wizyta', liczona: 11, wiersz: null, wPunktach: [9] }] });
   });
 
   it('po „Przyjmij dane z bazy” bierze badanie z zapisanej karty, chyba że w formularzu jest już inne', () => {
@@ -486,7 +503,7 @@ describe('napis pod polem wieku kostnego', () => {
     const h = otwarty(kontekst(), [wiersz(130)], { punkty: dwa });
     h.licz();
     h.kosc.capture();
-    expect(h.napis()).toBe('Punkty leczenia tego pomiaru mają różny wiek kostny: 9,0 l. i 9,5 l. Do czasu poprawy pomiar jest liczony bez wieku kostnego.');
+    expect(h.napis()).toBe('Wiek 10 l. 10 mies. Punkty leczenia tego pomiaru mają różny wiek kostny: 9,0 l. i 9,5 l. Do czasu poprawy pomiar jest liczony bez wieku kostnego.');
   });
 
   it('wartość bez czasu przy badaniu tej wizyty: napis nie mówi, że jest dostępna dla obliczeń', () => {

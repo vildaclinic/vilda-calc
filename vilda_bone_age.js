@@ -248,10 +248,15 @@
       Object.defineProperty(row, 'rowNode', { value: all[row.domIndex], configurable: true });
       return !(oldRows && oldRows.has(row.rowNode));
     });
-    var rows = therapyRows(collected).filter(function (row) {
+    // Wiersze z ich własną wartością; wartość punktu GH dokłada reguła na podstawie par.
+    var rows = collected.filter(function (row) {
       return !Array.isArray(w.ghTherapyPoints) || !row.ghSync && row.ghId == null;
     });
-    var pairs = [], copies = points.length && typeof growth?.ghTherapyCopies === 'function' ? growth.ghTherapyCopies(points, nodes) : new Map();
+    // Pary jak w tempoMeasurements dla zapisanej karty: punkt równy pomiarowi wizyty też może należeć do równego mu wiersza.
+    var own = w.VildaDataImportExport?.currentMeasurementUid?.(), pairs = [], copies = new Map();
+    if (points.length && typeof growth?.ghTherapyCopies === 'function') copies = growth.ghTherapyCopies(points,
+      nodes.filter(function (node) { return !own || node.getAttribute('data-measurement-uid') !== own; }),
+      { getUserBasics: function () { return {}; } });
     copies.forEach(function (node, point) {
       var row = node && rows.find(function (own) { return own.rowNode === node; });
       if (row) pairs.push({ punkt: point, pomiar: row });
@@ -321,10 +326,11 @@
 
   function studyText(found) {
     if (found.niepewne) {
-      var points = found.sporny;
-      if (!points) return 'Dwa różne wieki kostne z tego samego miesiąca. Podaj dzień badania albo popraw wartość.';
+      var points = found.sporny, where = points && points.gdzie === 'wizyta' ? '' :
+        'Wiek ' + Math.floor(found.miesiacSporu / 12) + ' l. ' + found.miesiacSporu % 12 + ' mies. ';
+      if (!points) return where + 'Dwa różne wieki kostne z tego samego miesiąca. Podaj dzień badania albo popraw wartość.';
       var values = points.wPunktach.map(function (value) { return value.toFixed(1).replace('.', ',') + ' l.'; });
-      return 'Punkty leczenia tego pomiaru mają różny wiek kostny: ' + values.slice(0, -1).join(', ') + ' i ' + values[values.length - 1] +
+      return where + 'Punkty leczenia tego pomiaru mają różny wiek kostny: ' + values.slice(0, -1).join(', ') + ' i ' + values[values.length - 1] +
         ' Do czasu poprawy pomiar jest liczony bez wieku kostnego.';
     }
     var last = found.wizyta && found.wizyta.zrodlo === 'gh' ? found.wizyta : found.poprzednie;
@@ -344,6 +350,7 @@
     var text = found ? studyText(found) : state.last ? lastText(state.last) : '';
     info.hidden = !text;
     info.textContent = text;
+    info.classList?.toggle('adv-bone-age-uncertain', !!found && found.niepewne);
   }
 
   function capture() {

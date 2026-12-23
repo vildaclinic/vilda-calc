@@ -4453,7 +4453,7 @@ function aa(e,original=e){if(!e||typeof e!="object"||growthPending())return;var 
       const own=observation.uid&&rows.find(row=>row?.uid===observation.uid);
       if (own) {
         // P-WIEK-KOSTNY-ODCZYT: except this visit's own dated bone age, which counts before the one of its row.
-        if(visitBoneAge!==null&&!freeGrowth())own.boneAgeYears=visitBoneAge;
+        if(visitBoneAge!==null&&!freeGrowth()&&Math.round(Number(own.ageMonths))===s)own.boneAgeYears=visitBoneAge;
         return;
       }
       const previous=freeGrowth()?monthlyArchiveSlot(rows,s):null;
