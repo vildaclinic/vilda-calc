@@ -328,7 +328,8 @@ Lokalne `hidden` nie uprawnia do usunięcia referencji.
 porównuje wspólną sesję bez zapisywania formularza. Dotyczy to również ponownego
 zapisu tego samego pacjenta w innej ramce. Uzgodnienie czeka na odtworzenie
 sesji i zakończenie publikacji bazy, nie anuluje kolejki rzeczywistej edycji
-i zachowuje stan trwającego zapisu lub błędu. Powłoka odzwierciedla gotowy
+i zachowuje stan trwającego zapisu lub błędu. Zmiana użytkownika sprzed publikacji
+bazy nie wchodzi do niej: bazą jest odczyt formularza sprzed tej zmiany. Powłoka odzwierciedla gotowy
 wskaźnik właściwego pacjenta także na trasach bez własnego wskaźnika;
 nie wymusza stanów ukrytych ramek przez `_forceTransition()`.
 Autosave importera również sprawdza `VildaPanelPacjent.nieaktualny()` przed

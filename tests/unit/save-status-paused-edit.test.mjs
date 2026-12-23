@@ -251,7 +251,7 @@ describe('P-KREATOR-ZAPIS-PAUZA — świadoma edycja po opublikowaniu bazy', () 
     expect(env.indicator.getState()).toBe('saved');
   });
 
-  it('przed publikacją bazy nie dodaje kolejki ani nie zmienia istniejącego kontraktu G', () => {
+  it('przed publikacją bazy nie dodaje kolejki ani drugiego zapisu sesji, a zmiana zostaje niezapisana', () => {
     const env = environment({ publish: false });
     env.pause(900);
     env.edit(63);
@@ -261,7 +261,8 @@ describe('P-KREATOR-ZAPIS-PAUZA — świadoma edycja po opublikowaniu bazy', () 
     vi.advanceTimersByTime(900);
     expect(env.save).toHaveBeenCalledTimes(1);
     expect(env.indicator.getReferenceFingerprint()).toBe(reference);
-    expect(env.indicator.getState()).toBe('saved');
+    // P-WPIS-PRZED-BAZA: masa 63 kg wpisana przed bazą nie jest zapisana.
+    expect(env.indicator.getState()).toBe('dirty');
   });
 });
 
@@ -360,7 +361,8 @@ describe('P-KREATOR-ZAPIS-PAUZA — gotowa referencja przed odtworzeniem sesji p
     vi.advanceTimersByTime(900);
     expect(env.save).toHaveBeenCalledTimes(1);
     expect(env.indicator.getReferenceFingerprint()).toBe(reference);
-    expect(env.indicator.getState()).toBe('saved');
+    // P-WPIS-PRZED-BAZA: masa 63 kg wpisana przed bazą nie jest zapisana.
+    expect(env.indicator.getState()).toBe('dirty');
   });
 
   it('nieznana bieżąca sekwencja nie pozwala wymusić zapisu mimo gotowej referencji', () => {
