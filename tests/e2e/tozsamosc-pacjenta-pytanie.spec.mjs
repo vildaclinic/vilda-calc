@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-TOZSAMOSC-PYTAJ (zlecenie właściciela 2026-09-14) — okno „Który to pacjent?".
 //
@@ -38,6 +39,7 @@ async function otworzZKontem(page) {
   );
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
+  await czekajNaPlanKonta(page);
   // Okno rejestruje się w sejfie przy starcie VildaAuthUI — bez tego test mierzyłby ciszę.
   await page.waitForFunction(() => Boolean(window.VildaAuthUI));
 }

@@ -2,6 +2,7 @@ import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { openReminders } from '../support/reminders-header-fixture.mjs';
 import { CHWILE } from '../support/czas.mjs';
 import { expect, test } from '../support/test-czas.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // Audyt karty „Przypomnienia” (2026-09-03), etap 1 — P1, P2, P3.
 //
@@ -46,6 +47,7 @@ async function otworz(page, wpisy, opcje) {
     HASLO,
   );
   await page.waitForFunction(() => window.VildaVault.isUnlocked());
+  await czekajNaPlanKonta(page);
   await page.evaluate(async ({ lista, opts }) => {
     const V = window.VildaVault;
     const p = (n) => String(n).padStart(2, '0');
@@ -218,6 +220,7 @@ test('P2 — licznik i etykieta dostępności odznaki liczą wszystkie notatki, 
     HASLO,
   );
   await page.waitForFunction(() => window.VildaVault.isUnlocked());
+  await czekajNaPlanKonta(page);
   // Pierwsza grupa ma zaległość i trzy notatki, druga — jedną. Przed poprawką sumowanie
   // przerywało się na pierwszej grupie i tytuł mówił „(3 notatki)” zamiast „(4 notatki)”.
   await page.evaluate(async () => {

@@ -21238,6 +21238,33 @@ Po drugim scaleniu `origin/audyt` (79b72204, P-GH-BLOKADA): `npm test` — **400
 5. **Pytanie o produkt, niezbadane.** W aplikacji okno między rejestracją a odtworzeniem sesji to dwie klatki animacji po starcie strony — w widocznej karcie ułamek sekundy, przed jakimkolwiek kliknięciem. Nie sprawdzałem, czy da się w nie trafić w realnym użyciu, np. w ukrytym panelu powłoki `app.html`, w którym przeglądarka może wstrzymywać klatki animacji, a który w tym czasie dostanie pacjenta. Warunek pominięcia odtworzenia w `restoreMainSessionIfAny` przepuszcza odtworzenie, gdy pacjent jest wczytany (`_vildaCurrentPatientId`). To decyzja i analiza po stronie właściciela.
 6. **Niestabilny test jednostkowy spoza zakresu.** Pierwszy pełny `npm test` tej gałęzi dał 3989/3990: `tests/unit/zapisy-dwie-karty.test.mjs` › „formularze z tej samej wersji: drugi zapis widzi pierwszy i pyta…" oczekuje, że o pomiar z pierwszego zapisu (72) zapyta drugi, a pytanie dotyczyło 84 — kolejność dwóch równoległych zapisów się odwróciła. Dane były kompletne (pierwsza asercja, pomiary obu formularzy w bieżącej wersji, przeszła). W izolacji 5/5 zielonych, kolejny pełny `npm test` zielony. Nie badałem, czy test zakłada kolejność, której sejf nie obiecuje, czy kolejka zapisów ma okno przed ustawieniem się w kolejce — to obszar sejfu i osobny wątek. *(Rozstrzygnięte 2026-10-06, P-TEST-DWIE-KARTY: test zakładał kolejność, której sejf nie obiecuje; dane obu zapisów są kompletne w każdej kolejności. Poprawiony test — wpis P-ZAPISY-DWIE-KARTY.)*
 
+## Testy zapisujące pacjenta przed ustaleniem planu konta (P-TESTY-PLAN-KONTA, bez zmiany aplikacji, 2026-12-23)
+
+**Zmiana kliniczna: NIE.** Zmienione są wyłącznie testy. Żaden plik aplikacji, numer `?v=` ani `SW_VERSION` nie był ruszany.
+
+**Skąd znalezisko.** `tests/e2e/otylosc-dziennik-karta.spec.mjs` DZ-5a padł raz na obciążonym komputerze, a w CI i przy powtórzeniach był zielony. Zapis fikcyjnej pacjentki kończył się błędem „Wizyta uległa zmianie. Otwórz ją ponownie z historii.”.
+
+**Przyczyna.** Test zakładał konto, odświeżał `index.html`, czekał na odblokowany sejf i od razu wołał `VildaVault.savePatient`. Sejf wiąże zapis z planem konta (`GrowthCheck` w `vilda_vault.js`) i odmawia, dopóki `VildaGrowthMode.pending()` jest prawdą. Na stronie głównej plan podstawowy ustala się dopiero po doładowaniu `growth-basic-module.js`, więc odblokowany sejf i zdjęty ekran logowania jeszcze go nie gwarantują. Na obciążonym komputerze zmierzono ok. 0,65 s takiego okna. Odmowa sejfu jest zamierzona i zostaje.
+
+**Poprawka.** `czekajNaPlanKonta(page)` w `tests/support/sesja-czekanie.mjs`: synchroniczny warunek „plan ustalony”, bez nadawania planu i bez dłuższych limitów. Stoi po czekaniu na odblokowany sejf, przed pierwszym zapisem w danym dokumencie. Dotyczy to także drugiej karty i drugiego urządzenia: tam odblokowanie i zapis były w jednym `evaluate`, więc są rozdzielone.
+
+**Jak wybrano pliki.** Kopia robocza z serwerem testów, który opóźnia `growth-basic-module.js` o 1,5 s, i z sejfem zgłaszającym każdy zapis w stanie `pending`:
+
+| Runda | Zakres | Zapis przed ustaleniem planu |
+|---|---|---|
+| 1, przed poprawką | po jednym teście z 693 plików zakładających konto i zapisujących (959 testów) | 78 plików, w tym DZ-5a |
+| 2, z poprawką | wszystkie testy z plików wykrytych i niejednoznacznych (571) | 6 plików: dalszy zapis po ponownym otwarciu strony, w drugiej karcie albo na drugim urządzeniu |
+| 3, z poprawką | pozostałe pliki, w których zapis stoi tuż po otwarciu strony (442) | 5 plików |
+| 4, z poprawką | wszystkie testy z plików wykrytych w rundach 2–3 i DZ-5a (76) | 0 |
+| 5, z poprawką | w plikach zmierzonych dotąd tylko pierwszym testem: po jednym teście na każdy inny ciąg przygotowania (221) | 9 plików |
+| 6, z poprawką | wszystkie testy z plików wykrytych w rundzie 5 i korzystających z tych samych pomocników (59) | 0 |
+
+**Dodatkowo.** `lab-puberty-johannsen.spec.mjs` („clearing the main-form date…”) nie zapisuje wprost w sejfie, ale zmienia formularz po drugim otwarciu strony głównej, zanim plan jest ustalony. Na czystym `audyt` padał lokalnie 3 na 6 prób; z tym samym czekaniem przeszedł 8 na 8.
+
+**Ograniczenie.** Ciągi przygotowania do rundy 5 wybrano skryptem z tekstu testów, więc pojedynczy nietypowy test mógł zostać pominięty. Trzy zestawy porównań siatkowych (`gh-kalkulator-siatka`, `otylosc-monitor-siatka`, `otylosc-zalecenia-siatka`) mają stały adres serwera, więc spóźniony moduł ich nie obejmował.
+
+**Dla nowych testów:** przed zapisem wprost w sejfie po `goto`, `reload`, założeniu konta albo odblokowaniu wołaj `czekajNaPlanKonta(page)`.
+
 ## Etykieta pola Klirensu wskazuje pole, a nie przycisk „i" (P-KLIRENS-ETYKIETY, SW 1.1.139, 2026-10-01)
 
 **Zmiana kliniczna: NIE** — żaden wzór, próg, jednostka ani interpretacja. Zmienia się zachowanie interfejsu: co robi kliknięcie w nazwę pola. Zlecenie właściciela po P-BRAMKI-5 (punkt 1 „Do odnotowania").

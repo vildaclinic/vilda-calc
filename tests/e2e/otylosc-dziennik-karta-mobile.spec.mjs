@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-OTYLOSC-DZIENNIK na telefonie (projekt mobile-chromium): sekcja „Wpisy leczenia” i okno „+ Kontynuacja” mieszczą się
 // na ekranie bez przewijania w bok, cele dotyku mają co najmniej 44 px, a wpis z masą od pacjenta zapisuje się z telefonu.
@@ -31,6 +32,7 @@ async function otworzKarte(page, przygotuj) {
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked() && Boolean(window.VildaDziennikOtylosciUI));
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   const pid = await page.evaluate(async (pts) => (await window.VildaVault.savePatient({
     name: 'Testowa Zuzanna',
     user: { lastName: 'Testowa', firstName: 'Zuzanna', sex: 'F', age: 13, ageMonths: 6, height: 162.9, weight: 75.2, dobISO: '2013-04-11' },
