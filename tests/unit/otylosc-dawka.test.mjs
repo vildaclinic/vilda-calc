@@ -1,8 +1,6 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
+import { preparatyZalecen, zrodloZalecen } from '../support/zalecenia-otylosci.mjs';
 
 // P-OTYLOSC-DAWKA (temat B projektu „Leczenie otyłości — wpisy poza wizytą”; decyzja właściciela 2026-11-19:
 // „Przecinek + podpowiedzi”). Na produkcyjnym module: dawkaPL (widok z przecinkiem dziesiętnym; zapis bez zmian)
@@ -10,7 +8,6 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 // wiersze `dosing.escalation` z obesity_therapy.js — test pilnuje też, że są tam nadal takie same.
 // Dane wyłącznie FIKCYJNE.
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const D = loadBrowserScript('vilda_cykle_leczenia.js', {}).VildaDziennikOtylosci;
 
 const WEGOVY = [
@@ -75,15 +72,13 @@ describe('podpowiedziDawek — przyciski pod polem „Dawka” z tabeli ChPL', (
   });
 
   it('tabele w teście = wiersze dosing.escalation w obesity_therapy.js (źródło przycisków w monitorze)', () => {
-    const zrodlo = fs.readFileSync(path.join(ROOT, 'obesity_therapy.js'), 'utf8');
-    // Zminifikowany plik zapisuje znaki jako \uXXXX albo \xXX — JSON zna tylko pierwsze.
-    const odkoduj = (t) => JSON.parse('"' + t.replace(/\\x([0-9a-fA-F]{2})/g, '\\u00$1') + '"');
-    const wiersze = [...zrodlo.matchAll(/\{label:"((?:[^"\\]|\\.)*)",dose:"((?:[^"\\]|\\.)*)",note:"((?:[^"\\]|\\.)*)"\}/g)]
-      .map((m) => ({ label: odkoduj(m[1]), dose: odkoduj(m[2]), note: odkoduj(m[3]) }));
+    const wiersze = preparatyZalecen().flatMap((p) => p.dosing.escalation);
     for (const w of [...WEGOVY, ...MOUNJARO, ...MYSIMBA]) {
       expect(wiersze, `${w.label}: ${w.dose}`).toContainEqual(w);
     }
-    expect(zrodlo, 'opcja listy leku w monitorze niesie tabelę dawek i częstość')
-      .toContain('d.setAttribute("data-dawki",JSON.stringify((r.dosing&&r.dosing.escalation||[]).map(');
+    const zrodlo = zrodloZalecen();
+    expect(zrodlo, 'opcja listy leku w monitorze niesie tabelę dawek')
+      .toContain("opt.setAttribute('data-dawki', JSON.stringify(((p.dosing && p.dosing.escalation) || []).map(");
+    expect(zrodlo, 'i częstość podania').toContain("opt.setAttribute('data-czestosc', p.frequency || '');");
   });
 });
