@@ -338,6 +338,19 @@ describe('the intake history of an open visit after a change of the current data
     expect(h.rows.advanced).toEqual([h.row]);
   });
 
+  it.each(fields.slice(3))('Free: stays after a change of %s only while the loaded record is the open one', (field, value) => {
+    for (const stale of [false, true]) {
+      const h = open(browse, { linked: false });
+      h.plan.mode = 'free';
+      if (stale) {
+        h.scope.patient = 'fictional-other';
+        h.win.vildaRememberIntakeUserResetBasis();
+      }
+      h.change(field, value);
+      expect([h.rows.advanced, h.rows.intake]).toEqual([[h.row], stale ? [] : [h.copy]]);
+    }
+  });
+
   it('keeps an added blank row in both tables, so it does not block the save', () => {
     const h = open(saved);
     h.win.handleAdvancedMeasurementRowRemove(h.row);

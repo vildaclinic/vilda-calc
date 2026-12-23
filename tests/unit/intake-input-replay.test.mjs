@@ -171,6 +171,69 @@ describe('estimated intake: replay is not a patient edit', () => {
     expect(h.win.debouncedIntakeCalc).toHaveBeenCalledTimes(kept ? 1 : 0);
   });
 
+  // A Free account has no Gabinet visit. The earlier measurements of a loaded child stay after a change of weight or
+  // height, and when the app counts the age again from the birth date of the record. Anything else clears the table.
+  const FREE = {
+    weight: h => h.event('weight', 'input', '43'),
+    height: h => h.event('height', 'input', '152'),
+    age: h => { h.elements.get('weight').value = '43'; h.event('ageMonths', 'input', '6'); },
+  };
+  function freeAccount({ dob = 'record', loading = false, blocked = false, rows = true, restored = true, mode = 'free' } = {}) {
+    const h = harness();
+    Object.assign(h.win, {
+      VildaHomeEncounter: { state: () => ({ mode: 'browse', visitId: null, snapshotId: null, sourceSnapshotId: null }) },
+      VildaVisitContext: { capture: () => ({ patientId: h.scope.patientId, visitId: null }) },
+      VildaGrowthMode: { pro: () => mode === 'pro', free: () => mode === 'free', pending: () => mode === 'pending' },
+      VildaPersistence: { isGrowthSessionBlocked: () => blocked },
+      vildaCurrentGrowthHistoryRestore: () => restored ? { loading, createdPairs: [] } : null,
+      _getIntakeHistoryRows: () => [{}], _intakeRowHasAnyData: () => rows,
+    });
+    h.elements.set('dobInput', { dataset: dob ? { dobSource: dob } : {} });
+    return h;
+  }
+  const CLEARED = { history: null, kcal: null, rows: '', result: '' };
+
+  it.each(Object.keys(FREE))('Free: keeps the earlier measurements of a loaded child, the old result does not stay (%s)', change => {
+    const h = freeAccount(), before = h.state();
+    FREE[change](h);
+    expect(h.state()).toEqual({ ...CLEARED, rows: before.rows });
+    expect(h.win.debouncedIntakeCalc).toHaveBeenCalledOnce();
+    h.win.calcEstimatedIntake();
+    expect(h.state()).toEqual(before);
+  });
+
+  it.each([
+    ['no loaded record', { restored: false }], ['a record that is still loading', { loading: true }],
+    ['a plan changed in the open tab', { blocked: true }], ['no earlier measurement', { rows: false }],
+    ['a PRO plan without an open visit', { mode: 'pro' }], ['a plan being confirmed', { mode: 'pending' }],
+    ['another patient', {}, h => { h.scope.patientId = 'fictional-other'; }],
+    ['no patient', {}, h => { h.scope.patientId = null; }],
+    ['another account', {}, h => { h.scope.ownerId = 'fictional-other-account'; }],
+    ['another load', {}, h => { h.scope.sequence++; }],
+    ['another session', {}, h => { h.scope.sessionGeneration++; }],
+    ['a locked account', {}, h => { h.scope.unlocked = false; }],
+    ['another sex', {}, h => { h.elements.get('sex').value = 'F'; }],
+    ['an adult', {}, h => { h.elements.get('age').value = '18'; h.win.calcEstimatedIntake(); }],
+  ])('Free: clears the table as before with %s', (_name, options, prepare = () => {}) => {
+    for (const change of Object.values(FREE)) {
+      const h = freeAccount(options);
+      prepare(h);
+      change(h);
+      expect(h.state()).toEqual(CLEARED);
+    }
+  });
+
+  it.each([
+    ['age without a birth date in the record', { dob: '' }, 'age'],
+    ['sex', {}, h => h.event('sex', 'input', 'F')],
+    ['weight after an age changed without its own event', {}, h => { h.elements.get('age').value = '11'; h.event('weight', 'input', '43'); }],
+    ['weight on the day of the 18th birthday', {}, h => { h.elements.get('weight').value = '43'; h.event('age', 'input', '18'); }],
+  ])('Free: clears the table as before after a change of %s', (_name, options, change) => {
+    const h = freeAccount(options);
+    (FREE[change] || change)(h);
+    expect(h.state()).toEqual(CLEARED);
+  });
+
   it.each(['age', 'height', 'weight'])('drops only the stale current row while %s is blank', field => {
     const h = harness(), before = h.state(), intake = {}, remove = vi.fn();
     h.win.document.querySelector = selector =>

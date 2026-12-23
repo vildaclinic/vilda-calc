@@ -803,15 +803,25 @@ function wireAutosyncIntakeWithUserData(){
       const restored=window.vildaCurrentGrowthHistoryRestore?.();
       const measured=!dimensions&&sameVisit&&!restored?.loading&&!window.VildaGrowthMode?.free()&&
         _getIntakeHistoryRows().some(row=>_intakeRowHasAnyData(row)||restored?.createdPairs.some(pair=>pair.intake===row));
-      const keep=dimensions?3:0;
-      if((dimensions||measured)&&(newVisit||sameCorrection)&&
-        vildaSameIntakeUserResetBasis({...previous,values:previous.values.slice(0,keep)},
-          {...current,values:current.values.slice(0,keep)})){
+      // A Free account has no Gabinet visit. Rows restored from the loaded record
+      // of a child stay with that child when the weight or height changes, and when
+      // the app then counts the age again from the birth date of the record. Name,
+      // sex and that date are read-only here. An adult, a table without an earlier
+      // measurement and a plan changed in the open tab keep the reset.
+      const [years,months]=current.values;
+      const recordAge=/^age/.test(event?.target?.id)&&document.getElementById("dobInput")?.dataset?.dobSource==="record";
+      const freeRecord=window.VildaGrowthMode?.free()===true&&(dimensions||recordAge)&&restored?.loading===false&&
+        !window.VildaPersistence?.isGrowthSessionBlocked?.()&&12*(years[1]||0)+(months[1]||0)<216&&
+        _getIntakeHistoryRows().some(_intakeRowHasAnyData);
+      const keep=dimensions?[0,3]:freeRecord?[2,3]:[0,0];
+      if((freeRecord||(dimensions||measured)&&(newVisit||sameCorrection))&&
+        vildaSameIntakeUserResetBasis({...previous,values:previous.values.slice(...keep)},
+          {...current,values:current.values.slice(...keep)})){
         // The computed projection and visible estimate are now stale.
         clearEstimatedIntakeWindowState();
         // When an input is cleared mid-edit the current row cannot be
         // refreshed. Never reuse yesterday's values in the next calculation.
-        const [years,months,,weight,height]=current.values;
+        const [,,,weight,height]=current.values;
         if((years[0]!=="number"&&months[0]!=="number")||weight[0]!=="number"||height[0]!=="number"){
           document.querySelector('#intakeMeasurements .measure-row-intake[data-locked="true"]')?.remove();
         }
