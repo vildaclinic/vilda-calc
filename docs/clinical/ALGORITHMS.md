@@ -19234,6 +19234,24 @@ energii” idzie za nim według P-PARA-POMIARU, także bez identyfikatora, i zac
 zmian. Wynik kcal/d znika z zapisu tylko wtedy, gdy zmienił się wiek, wzrost albo masa kopii. „Zapisz to, co
 w formularzu” i „Anuluj zapis” działają jak dotąd.
 
+**Zapis wyników z „Jednostek lab.”.** Pierwszy wynik zapisuje najpierw szkic otwartej wizyty, a jej formularz jest wtedy
+ukryty. Pytanie otwierało się w tym ukrytym formularzu: nie było go widać, przycisk zostawał na „Zapisuję…”, a wyniki
+nie trafiały do karty. Ukryty formularz nie przejąłby też przyjętych danych i jego następny zapis cofnąłby je bez
+pytania. Dlatego przy takim zapisie okno się nie otwiera. Gdy byłoby o co pytać albo gdy zapis przyjąłby bez pytania
+dzień dopisany gdzie indziej, niczego nie zapisuje, a „Jednostki lab.” piszą: „Wyników nie zapisano, bo pomiary tego
+pacjenta zmieniono w innym oknie, na innym urządzeniu albo przez synchronizację. Kliknij „Wróć do wizyty”, a potem
+„Zapisz zmiany”. Następnie wróć tutaj i zapisz wyniki jeszcze raz.” Wpisane wyniki zostają i czekają na pierwszy zapis
+tej wizyty. Późniejsza korekta wizyty kończy to czekanie, jak dotąd. Po takiej odmowie „Zapisz zmiany” działa także
+w nowej wizycie, w której niczego jeszcze nie wpisano. „Zapisz zmiany” z menu użyte poza formularzem wizyty, na przykład
+na ekranie „Rozpocznij pracę”, po zmianie zrobionej gdzie indziej też nie zapisuje nowej wizyty i nie pyta. Tak było
+dotąd: komunikat „Nie udało się potwierdzić zapisu. Sprawdź otwartą wizytę.” kieruje do formularza.
+
+**Zapis wpisu z okna nad wizytą.** Notatka, wynik przypomnienia i leczenie też zapisują najpierw szkic wizyty. Gdy ich
+okno leży na tej samej stronie co formularz wizyty, pytanie staje nad nim. Klawisz Escape znaczy w nim „Anuluj zapis”,
+a wpisany tekst zostaje w oknie. Okno przypomnień należy do powłoki i zasłania cały formularz, więc pytania nie byłoby
+widać. Taki zapis niczego nie zapisuje i pisze: „Wpisu nie zapisano, bo pomiary tego pacjenta zmieniono w innym oknie,
+na innym urządzeniu albo przez synchronizację. Zapisz najpierw wizytę w jej formularzu, a potem dodaj wpis jeszcze raz.”
+
 **Teksty okna.** Dzień stoi na końcu opisu pomiaru: „poprawiony gdzie indziej: wiek 12 lat 6 mies., wzrost 155 cm, masa
 43 kg, dzień pomiaru 20.12.2025 (wzrastanie, tryb zaawansowany) — w formularzu: wiek 12 lat 6 mies., wzrost 155 cm, masa
 43 kg, dzień pomiaru 17.12.2025”. Gdy dzień ma tylko jedna wersja, przy drugiej jest „bez dnia pomiaru”. Gdy nie ma go
@@ -19267,7 +19285,16 @@ w Karcie.
 - Wcześniejsza wizyta zapisana po otwarciu formularza może mieć starszą kopię poprawionego pomiaru. Okno wtedy pyta,
   a prawidłową odpowiedzią jest „Zapisz to, co w formularzu”.
 - Dawny pomiar bez identyfikatora, w którym zmieniono naraz wymiary i wiek lub dzień (albo wymiary w obu oknach), jest
-  nadal opisany jako dopisany, a po przyjęciu zostają dwa pomiary.
+  nadal opisany jako dopisany, a po przyjęciu zostają dwa pomiary. Dotyczy to też pomiaru z dniem, ale bez
+  identyfikatora, gdy w formularzu poprawiono jego wzrost lub masę, a w drugim oknie wiek lub dzień.
+- Gdy w drugim oknie usunięto i wzrost, i masę ostatniej wizyty, ta wizyta nie ma już pomiaru, więc okno go nie
+  porównuje. Zapis nowej wizyty zostawia w historii pomiar z formularza, jak przed tą zmianą. Usunięcie tylko jednej
+  z tych wartości daje pytanie.
+- Pomiar usunięty w drugim oknie wraca bez pytania z zapisem otwartego formularza, jak dotąd. Ta reguła dotyczy wartości
+  pomiaru, a nie jego usunięcia.
+- Wiek lub dzień poprawiony we wcześniejszej wizycie na drugim urządzeniu przed otwarciem formularza, ale zsynchronizowany
+  dopiero po nim, liczy się jak zmiana sprzed otwarcia i nie daje pytania. Tak samo działa zegar drugiego urządzenia
+  spóźniony względem tego.
 - Pomiar poprawiony w Karcie w tym samym oknie, przy otwartej nowej wizycie, daje pytanie: formularz ma starą wersję.
 - Zmiana daty urodzenia w kartotece przy otwartej nowej wizycie zatrzymuje zapis wcześniej, komunikatem „Kartoteka
   zmieniła się. Sprawdź dane pacjenta przed zapisaniem nowej wizyty.” (bez zmian).
@@ -19276,8 +19303,9 @@ w Karcie.
 dnia i wymiarów, które lekarz wybrał w oknie, a nie z tych, które formularz przywrócił bez pytania.
 
 Strażnicy: `tests/unit/brama-wiek-dzien.test.mjs` (prawdziwy sejf, PRO i Free, treść okna, warstwa sejfu),
-`tests/unit/para-pomiaru-sejf.test.mjs` (dwa urządzenia, kopia w „Spożyciu”)
-i `tests/e2e/brama-p14-wiek-dzien.spec.mjs` (dwa okna, DocPro). Warstwa sejfu: `docs/ZRODLA_ARTEFAKTOW.md`.
+`tests/unit/para-pomiaru-sejf.test.mjs` (dwa urządzenia, kopia w „Spożyciu”),
+`tests/unit/home-encounter-resume.test.mjs` (wyniki czekające na zapis wizyty)
+i `tests/e2e/brama-p14-wiek-dzien.spec.mjs` (dwa okna, DocPro, „Jednostki lab.”). Warstwa sejfu: `docs/ZRODLA_ARTEFAKTOW.md`.
 
 ## Masa ciała dostaje silnik; zdanie o rozjeździe masa↔BMI (P-MASA etapy 1–2, SW 1.0.993, 2026-09-18)
 

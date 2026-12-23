@@ -2759,3 +2759,28 @@ describe('native patient-load menu presentation', () => {
     expect(h.view()).toBeNull();
   });
 });
+
+// P-BRAMA-WIEK-DZIEN: sejf nie otwiera pytania, którego lekarz by nie zobaczył. Zapis kończy się wtedy powodem zamiast czekać.
+describe('zapis, przy którym pytania o zmiany zrobione gdzie indziej nie widać', () => {
+  const ramka = (hidden, modalne) => ({ hidden, ownerDocument: { querySelector: css => css === 'dialog:modal' && modalne ? {} : null } });
+
+  it.each([
+    ['widoczny formularz', () => ramka(false, false), false],
+    ['strona bez powłoki', () => null, false],
+    ['ukryty panel', () => ramka(true, false), true],
+    ['panel pod oknem powłoki', () => ramka(false, true), true],
+  ])('%s', async (_, frameElement, bezOkna) => {
+    const h = environment();
+    h.win.frameElement = frameElement();
+    h.win.VildaStatusBar = { pokaz: vi.fn(() => true), wyczysc() {} };
+    h.vault.savePatient.mockImplementationOnce(async (_, options) => {
+      expect(!!options.przyjeteZBazy.bezOkna).toBe(bezOkna);
+      throw Object.assign(new Error('Fikcyjna odmowa'), { code: 'MEASUREMENTS_CHANGED_ELSEWHERE', vildaSaveAborted: true });
+    });
+    expect(await h.save()).toEqual({ saved: false, reason: 'measurements-changed' });
+    expect(h.vault.savePatient).toHaveBeenCalledOnce();
+    expect(h.win.VildaStatusBar.pokaz.mock.calls.at(-1)[0].tekst).toBe('Nie zapisano wizyty, bo pomiary tego pacjenta zmieniono w innym oknie, ' +
+      'na innym urządzeniu albo przez synchronizację. Kliknij „Wróć do wizyty”, a potem „Zapisz zmiany”.');
+    expect(h.snapshots()).toEqual([]);
+  });
+});

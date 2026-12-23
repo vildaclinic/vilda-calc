@@ -9,9 +9,10 @@ Działa po P-PARA-POMIARU. Jej baza ma SHA-256
 `8f3666a0300665151b706bfc0c10313c49a1c04be10896751a42dc0fafd885ce`.
 `tools/session-restore-vault-delta.mjs` nakłada ją ostatnią i zdejmuje pierwszą.
 Czytelnym źródłem funkcji `MeasurementSavedSince`, `MeasurementForeignChange`,
-`MeasurementHeadRows` i `MeasurementFormerKey`, których używa brama zapisu P14 (`Bb6`),
-jest `tools/measurement-age-day-vault.fragment.txt`. Podstawienia w `Bb6` i dwa
-w `BpaKopie` (dawny wiersz szukany po wersji z formularza) są zapisane wprost w narzędziu.
+`MeasurementHeadRows`, `MeasurementFormerKey` i `MeasurementChangedElsewhere`, których
+używa brama zapisu P14 (`Bb6`), jest `tools/measurement-age-day-vault.fragment.txt`.
+Podstawienia w `Bb6` i dwa w `BpaKopie` (dawny wiersz szukany po wersji z formularza)
+są zapisane wprost w narzędziu.
 Warstwa odtwarza poprzedni obraz bajt w bajt. Polecenia zapisu i kontroli są te same co
 niżej. Blok natywny bez zmian. Teksty okna są w czytelnym bloku `vilda_auth_ui.js` przed
 `Gh4()`. Reguła: P-BRAMA-WIEK-DZIEN w `docs/clinical/ALGORITHMS.md`. Testy:

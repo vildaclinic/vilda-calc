@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 // the measurement of the latest visit, and recognizes a corrected measurement whose key
 // changed. The copy in the estimated intake history then follows the row the form has.
 const base = '8f3666a0300665151b706bfc0c10313c49a1c04be10896751a42dc0fafd885ce';
-const integrated = '03b9d6e5dababc9a6fc9b873009dc66b07e43d7036f74f17a10f3bc38f13f48f';
+const integrated = 'c0cbe767e96e700b28bc420faa47f125860e3cad07f8790f1272abfaddbfdd5c';
 const marker = 'P-BRAMA-WIEK-DZIEN';
 const fragment = readFileSync(new URL('./measurement-age-day-vault.fragment.txt', import.meta.url), 'utf8');
 const hash = source => createHash('sha256').update(source).digest('hex');
@@ -23,6 +23,8 @@ const edits = [
     'if(!z&&!F){const former=MeasurementFormerKey(w,rows,qe(n&&n[l]),qe(e[l]));if(!former){i.push({gdzie:l,rodzaj:"dodany",pomiar:w,...(l==="advanced"?BbaPunkt(w,e):{})});return}z=d[former];F=p[former]}if(!F)return;\nconst jeden=BbaJeden(S,[a[l],e[l],n&&n[l]]),change=z?MeasurementForeignChange(w,z,F,since||!z.uid&&!!w.uid,jeden):null,ba=jeden&&BbaInny(w,F,z,pewnosc);\n'],
   ['(hw||ba)&&i.push({gdzie:l,rodzaj:"zmieniony",pomiar:jeden?BbaZ(hw?w:F,ba?w:F):w,wZapisie:F})})});',
     '(change||ba)&&(change?.ask===false&&!ba?y:i).push({gdzie:l,rodzaj:"zmieniony",pomiar:jeden?BbaZ(change?change.row:F,ba?w:F):w,wZapisie:F})})});'],
+  ['if(!i.length&&!y.length)return null;let d="scal";',
+    'if(!i.length&&!y.length)return null;if(o?.bezOkna&&!Bdo)throw MeasurementChangedElsewhere();let d="scal";'],
   ['headSavedAtISO:r.savedAtISO||null',
     'headSavedAtISO:r.updatedAtISO||r.savedAtISO||null'],
   ['Bb7(y[w])===Bb7(c.pomiar)){p=w;break}',

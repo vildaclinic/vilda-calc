@@ -6,6 +6,7 @@ import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis, runCardAction } from '../support/gabinet-visit-navigation.mjs';
 import { czekajNaHistorie, wybierzZakladkeKarty } from '../support/karta-czekanie.mjs';
+import { wybierzBadanie } from '../support/lab-historia-dane.mjs';
 import { fillMeasurement } from '../support/visit-identity-fixture.mjs';
 
 // P-BRAMA-WIEK-DZIEN (docs/clinical/ALGORITHMS.md): w drugim oknie poprawiono sam wiek albo dzień pomiaru po otwarciu
@@ -163,6 +164,200 @@ test('zapis z DocPro: poprawiony dawny pomiar jest raz, także po następnym zap
   await zapiszStrone.click();
   expect(await zapisana(start, id, visitId, 2)).toEqual(oczekiwane);
   await expect(okno).toHaveCount(0);
+});
+
+// Wyniki z „Jednostek lab.” zapisują najpierw szkic wizyty, której formularz jest wtedy ukryty. Pytania nie widać i nie da
+// się na nie odpowiedzieć, więc zapis kończy się od razu, mówi, co zrobić, i zostawia wpisane wyniki.
+const POWOD = 'pomiary tego pacjenta zmieniono w innym oknie, na innym urządzeniu albo przez synchronizację. ';
+const ODMOWA = 'Wyników nie zapisano, bo ' + POWOD +
+  'Kliknij „Wróć do wizyty”, a potem „Zapisz zmiany”. Następnie wróć tutaj i zapisz wyniki jeszcze raz.';
+const panel = (page, title) => page.locator(`iframe.app-pane[title="${title}"]`);
+async function doLab(page) {
+  await (await visibleChromeMenu(page)).locator('a[href="przelicznik-jednostek.html"]').click();
+  await expect(panel(page, 'Jednostki laboratoryjne')).toBeVisible();
+  return shellFrame(page, 'Jednostki laboratoryjne');
+}
+async function doWizyty(page, start) {
+  await (await visibleChromeMenu(page)).getByRole('button', { name: /^Wróć do wizyty/ }).click();
+  await expect(panel(page, 'Start')).toBeVisible();
+  await expect(start.locator('#weight')).toBeVisible();
+}
+const wyniki = (start, id) => start.evaluate(async patientId => (await window.VildaVault.listPatientNotesForPatient(patientId))
+  .filter(note => note.labResult).map(note => [note.labResult.testKey, note.visitContext?.visitId]).sort(), id);
+
+test('pakiet w „Jednostkach lab.”: zmieniony gdzie indziej dzień nie zatrzymuje zapisu bez słowa, a wyniki czekają na decyzję w wizycie', async ({ page, context }) => {
+  const row = { ...POMIAR, uid: UID, dateISO: '2025-12-17' };
+  const { start, id, visitId, okno } = await otworz(page, context, row, popraw(row, { dateISO: '2025-12-20' }), { shell: true });
+  await page.bringToFront();
+  const lab = await doLab(page);
+  await useSavedFixturePlan(lab);
+  await lab.locator('#labModePackage').click();
+  await lab.locator('#labPkgValue-tsh').fill('4,1');
+  await lab.locator('#labPkgValue-ft4').fill('1,1');
+  await lab.locator('#labPkgDate').fill('2026-11-17');
+  const odmowa = async () => {
+    await lab.locator('#labPkgSave').click();
+    await expect(lab.getByText(ODMOWA, { exact: true })).toBeVisible({ timeout: 60_000 });
+    await expect(lab.locator('#labPkgSave')).toBeEnabled();
+    await expect(lab.locator('#labPkgValue-tsh')).toHaveValue('4,1');
+    await expect(okno).toHaveCount(0);
+    expect([await wizyta(start, id, visitId), await wyniki(start, id)]).toEqual([undefined, []]);
+  };
+  await odmowa();
+
+  // „Zapisz zmiany” z menu na ekranie „Rozpocznij pracę”, bez formularza wizyty, nie zapisuje jej i nie pyta (jak dotąd).
+  await (await visibleChromeMenu(page)).locator('a[href="index.html"]').first().click();
+  await expect(start.getByRole('heading', { name: 'Rozpocznij pracę', exact: true })).toBeVisible();
+  await zapisz(page);
+  await expect(page.getByText('Nie udało się potwierdzić zapisu. Sprawdź otwartą wizytę.', { exact: true }).first()).toBeVisible();
+  await expect(okno).toHaveCount(0);
+  expect(await wizyta(start, id, visitId)).toBeUndefined();
+
+  // „Anuluj zapis” niczego nie zmienia: wyniki dalej czekają, a następna próba mówi to samo.
+  await start.getByRole('button', { name: 'Wróć do wizyty', exact: true }).click();
+  await expect(start.locator('#weight')).toHaveValue('47.6');
+  await zapisz(page);
+  await expect(okno.locator('li')).toHaveCount(1, { timeout: 60_000 });
+  await wybierz(okno, 'Anuluj zapis');
+  await expect.poll(async () => (await stan(start, id)).busy).toBe(false);
+  await doLab(page);
+  await odmowa();
+
+  await doWizyty(page, start);
+  await zapisz(page);
+  await expect(okno).toBeVisible({ timeout: 60_000 });
+  await wybierz(okno, 'Przyjmij dane z bazy');
+  const nowy = [150, 155, 43, '2025-12-20'];
+  const oczekiwane = { wzrastanie: [nowy, Object.values(OSTATNI)], spozycie: [nowy] };
+  expect(await zapisana(start, id, visitId, 0)).toEqual(oczekiwane);
+  await doLab(page);
+  await expect(lab.locator('#labPkgValue-tsh')).toHaveValue('4,1');
+  await lab.locator('#labPkgSave').click();
+  await expect(lab.locator('#labPkgDone')).toBeVisible({ timeout: 60_000 });
+  expect(await wyniki(start, id)).toEqual([['ft4', visitId], ['tsh', visitId]]);
+
+  await doWizyty(page, start);
+  await fillMeasurement(start, { height: '160.4', weight: '47.8' });
+  await zapisz(page);
+  expect(await zapisana(start, id, visitId, 1)).toEqual(oczekiwane);
+  await expect(okno).toHaveCount(0);
+});
+
+test('przypięty wynik w nietkniętej nowej wizycie: po odmowie wizytę można zapisać i przypiąć ten sam wynik', async ({ page, context }) => {
+  const { start, id, visitId, okno } = await otworz(page, context, POMIAR, popraw(OSTATNI, { weight: 45.2 }, true), { shell: true, przed: async () => {} });
+  await page.bringToFront();
+  const lab = await doLab(page);
+  await useSavedFixturePlan(lab);
+  await wybierzBadanie(lab, 'tsh', 'TSH');
+  await lab.locator('#labUnit').selectOption('mIU/L');
+  await lab.locator('#labValue').fill('3,7');
+  await lab.locator('#labPinResultBtn').click();
+  await lab.locator('#labPinSave').click();
+  await expect(lab.locator('#labPinErr')).toHaveText(ODMOWA, { timeout: 60_000 });
+  await expect(okno).toHaveCount(0);
+  expect([await wizyta(start, id, visitId), await wyniki(start, id)]).toEqual([undefined, []]);
+
+  await doWizyty(page, start);
+  await zapisz(page);
+  await expect(okno.locator('li')).toHaveCount(1, { timeout: 60_000 });
+  await wybierz(okno, 'Przyjmij dane z bazy');
+  const oczekiwane = [[150, 155, 43, null], [156, 158, 45.2, '2026-06-17']];
+  expect((await zapisana(start, id, visitId, 0)).wzrastanie).toEqual(oczekiwane);
+  await doLab(page);
+  await lab.locator('#labPinSave').click();
+  await expect(lab.locator('#labPinOverlay')).toHaveCount(0, { timeout: 60_000 });
+  expect(await wyniki(start, id)).toEqual([['tsh', visitId]]);
+  await doWizyty(page, start);
+  await fillMeasurement(start, { height: '160.4', weight: '47.8' });
+  await zapisz(page);
+  expect((await zapisana(start, id, visitId, 1)).wzrastanie).toEqual(oczekiwane);
+});
+
+// Notatka zapisuje najpierw szkic wizyty. Jej formularz jest na tej samej stronie pod edytorem, więc pytanie staje nad
+// edytorem, da się na nie odpowiedzieć myszą i klawiaturą, a notatka zostaje w edytorze do końca zapisu.
+test('notatka z Karty: pytanie jest nad edytorem, Escape niczego nie zapisuje, a po przyjęciu notatka trafia do wizyty', async ({ page, context }) => {
+  const row = { ...POMIAR, uid: UID, dateISO: '2025-12-17' };
+  const { start, id, visitId, okno } = await otworz(page, context, row, popraw(row, { dateISO: '2025-12-20' }), { shell: true });
+  await page.bringToFront();
+  await start.locator('#vhomeGabinetHeader').getByRole('tab', { name: 'Przegląd', exact: true }).click();
+  await start.getByRole('tab', { name: 'Notatki', exact: true }).click();
+  await start.getByRole('button', { name: /Dodaj notatkę/ }).first().click();
+  const edytor = start.locator('.vilda-patient-note-editor-overlay');
+  await edytor.locator('textarea').first().fill('Fikcyjna notatka.');
+  const dodaj = edytor.getByRole('button', { name: 'Dodaj notatkę', exact: true });
+  const notatki = () => start.evaluate(async patientId => (await window.VildaVault.listPatientNotesForPatient(patientId))
+    .map(note => [note.body, note.visitContext?.visitId]), id);
+  await dodaj.click();
+  await expect(okno.locator('li')).toHaveCount(1, { timeout: 60_000 });
+  const przyciski = okno.getByRole('button');
+  await expect(przyciski.nth(0)).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(przyciski.nth(1)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(okno).toHaveCount(0);
+  await expect(dodaj).toBeEnabled();
+  await expect(edytor.locator('textarea').first()).toHaveValue('Fikcyjna notatka.');
+  expect([await wizyta(start, id, visitId), await notatki()]).toEqual([undefined, []]);
+
+  await dodaj.click();
+  await wybierz(okno, 'Przyjmij dane z bazy');
+  await expect(edytor).toHaveCount(0, { timeout: 60_000 });
+  const nowy = [150, 155, 43, '2025-12-20'];
+  const oczekiwane = { wzrastanie: [nowy, Object.values(OSTATNI)], spozycie: [nowy] };
+  expect(await zapisana(start, id, visitId, 0)).toEqual(oczekiwane);
+  expect(await notatki()).toEqual([['Fikcyjna notatka.', visitId]]);
+  await start.locator('#vhomeGabinetHeader').getByRole('tab', { name: 'Analiza', exact: true }).click();
+  await fillMeasurement(start, { height: '160.4', weight: '47.8' });
+  await zapisz(page);
+  expect(await zapisana(start, id, visitId, 1)).toEqual(oczekiwane);
+  await expect(okno).toHaveCount(0);
+});
+
+// Okno przypomnień należy do powłoki i zasłania cały panel z wizytą. Pytania pod nim nie widać, więc zapis podaje powód.
+test('wynik przypomnienia: zapis nie czeka na niewidoczne pytanie, a opis zostaje w oknie', async ({ page, context }) => {
+  const tytul = 'Fikcyjne zlecenie wyniku', row = { ...POMIAR, uid: UID, dateISO: '2025-12-17' };
+  const { start, id, visitId, okno } = await otworz(page, context, row, async (karta, patientId) => {
+    await popraw(row, { dateISO: '2025-12-20' })(karta, patientId);
+    await karta.evaluate(({ patientId, title }) => window.VildaVault.savePatientNoteOnce({ id: crypto.randomUUID(), patientId, title,
+      body: 'Fikcyjne.', category: 'wynik-badania', dueDateISO: '2026-11-18', reminderContext: { version: 1, kind: 'reminder' } }), { patientId, title: tytul });
+  }, { shell: true });
+  await page.bringToFront();
+  await start.locator('#vhomeGabinetHeader').getByRole('tab', { name: 'Przegląd', exact: true }).click();
+  await start.getByRole('tab', { name: 'Przypomnienia', exact: true }).click();
+  await start.locator('#vhomePatientRemindersSlot').getByRole('button', { name: new RegExp(tytul) }).click();
+  await page.getByRole('button', { name: 'Dodaj wynik do kartoteki', exact: true }).click();
+  const wynik = page.getByRole('dialog', { name: 'Dodaj wynik do kartoteki', exact: true });
+  await wynik.getByLabel('Opis otrzymanego wyniku', { exact: true }).fill('Fikcyjny wynik.');
+  await wynik.getByRole('button', { name: 'Zapisz wynik', exact: true }).click();
+  await expect(wynik.getByRole('alert')).toHaveText('Wpisu nie zapisano, bo ' + POWOD +
+    'Zapisz najpierw wizytę w jej formularzu, a potem dodaj wpis jeszcze raz.', { timeout: 60_000 });
+  await expect(wynik.getByLabel('Opis otrzymanego wyniku', { exact: true })).toHaveValue('Fikcyjny wynik.');
+  await expect(okno).toHaveCount(0);
+  expect(await wizyta(start, id, visitId)).toBeUndefined();
+});
+
+// Jak lekarz: „Edytuj wizytę” w drugim oknie, puste pola wzrostu i masy, zapis. Taka wizyta nie ma już pomiaru.
+test('wzrost i masa usunięte z ostatniej wizyty w drugim oknie: zapis nie tworzy pustego pomiaru i następny zapis działa', async ({ page, context }) => {
+  const praca = await otworz(page, context, POMIAR, async (karta, id) => {
+    await openPatientOverview(karta, id);
+    await openVisitAnalysis(karta, 'restore');
+    await expect(karta.locator('#height')).toHaveValue('158');
+    for (const pole of ['#height', '#weight']) { await karta.locator(pole).fill(''); await karta.locator(pole).blur(); }
+    await karta.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
+    await zapisz(karta);
+    await expect.poll(() => karta.evaluate(async patientId => {
+      const { user } = (await window.VildaVault.getLatestSnapshot(patientId)).payload;
+      return [user.height ?? null, user.weight ?? null];
+    }, id), { timeout: 60_000 }).toEqual([null, null]);
+  });
+  const { start, id, visitId, okno } = praca;
+  await zapisz(page);
+  const oczekiwane = [[150, 155, 43, null], Object.values(OSTATNI)];
+  expect((await zapisana(start, id, visitId, 0)).wzrastanie).toEqual(oczekiwane);
+  await expect(okno).toHaveCount(0);
+  const wiersze = (await wizyta(start, id, visitId)).advanced.data.measurements;
+  expect(wiersze.filter(row => row.height == null && row.weight == null)).toEqual([]);
+  expect((await nastepnyZapis(page, praca)).wzrastanie).toEqual(oczekiwane);
 });
 
 test('dzień pomiaru z ostatniej wizyty: „Anuluj zapis” niczego nie zapisuje, „Zapisz to, co w formularzu” zostawia dzień z formularza', async ({ page, context }) => {

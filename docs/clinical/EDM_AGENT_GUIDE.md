@@ -351,7 +351,13 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     tylko wtedy, gdy możliwa jest dokładnie jedna para. Przy dwóch pomiarach
     o jednej tożsamości nie porównuj wieku ani dnia i żadnego nie zastępuj. Różne
     wartości tego samego pomiaru poprawione w dwóch oknach to osobna, późniejsza
-    poprawka. Reguła: P-BRAMA-WIEK-DZIEN w ALGORITHMS.md.
+    poprawka. Zapis wizyty, której formularz nie jest na ekranie (wyniki
+    z „Jednostek lab.”, „Zapisz zmiany” z menu nad innym narzędziem, wpis z okna
+    powłoki), nigdy nie otwiera pytania i niczego nie przyjmuje bez pytania: nie
+    zapisuje nic, mówi o tym i zostawia wpisane dane do zapisania po decyzji
+    lekarza w wizycie. Nad oknem leżącym na stronie formularza (notatka, leczenie)
+    pytanie otwiera się jako okno modalne.
+    Reguła: P-BRAMA-WIEK-DZIEN w ALGORITHMS.md.
 
 ## 3. Reguły do brania pod uwagę
 

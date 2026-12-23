@@ -2217,6 +2217,24 @@ body.vilda-modal-alert-open #scrollTopBtn {
   pointer-events: none!important
 }
 
+/* P-BRAMA-WIEK-DZIEN: pytanie o zapis nad innym oknem — sama warstwa, wygląd zostaje w .vilda-auth-overlay-sheet. */
+.vilda-auth-conflict-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent
+}
+
+.vilda-auth-conflict-dialog::backdrop {
+  background: transparent
+}
+
 .vilda-auth-sheet-conflict {
   max-height: 86dvh;
   overflow-y: auto;

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { applyMeasurementAgeDayVaultDelta, restoreMeasurementAgeDayVaultBaseline } from '../../tools/measurement-age-day-vault-delta.mjs';
 import { applySessionRestoreVaultDelta, restoreSessionRestoreVaultBaseline } from '../../tools/session-restore-vault-delta.mjs';
 import { sprzatnij, urzadzenie, wytnijFunkcje, zrodlo } from './sesja-zapisu-uprzaz.mjs';
@@ -26,7 +26,7 @@ const klucz = row => `${row.ageMonths}|${row.height.toFixed(2)}|${row.weight.toF
 const widok = rows => rows.map(({ ageMonths, height, weight, dateISO }) => [ageMonths, height, weight, dateISO ?? null]);
 
 // Pierwsze okno wczytało kartę `zapis` i ma w formularzu `formularz(zapis)`. `drugie(v, id)` to praca w drugim oknie.
-async function zapisz({ plan = 'pro', zapis, drugie, formularz = copy, decyzja = 'scal', baza = copy }) {
+async function zapisz({ plan = 'pro', zapis, drugie, formularz = copy, decyzja = 'scal', baza = copy, bezOkna }) {
   const d = await urzadzenie({ krypto: false }), { v } = d;
   d.win.VildaGrowthMode = mode(plan);
   const { patientId } = await v.savePatient(copy(zapis), { dedup: false });
@@ -36,7 +36,8 @@ async function zapisz({ plan = 'pro', zapis, drugie, formularz = copy, decyzja =
   v.setSaveConflictResolver(async pytanie => { pytania.push(pytanie.foreign); return decyzja; });
   const payload = formularz(copy(wczytane));
   payload.visit = wizyta('2026-12-20');
-  const wynik = await v.savePatient(payload, { patientId, baselinePayload: baza(wczytane) }).catch(error => error);
+  const wynik = await v.savePatient(payload, { patientId, baselinePayload: baza(wczytane),
+    ...(bezOkna && { przyjeteZBazy: { patientId: null, wiersze: [], bezOkna } }) }).catch(error => error);
   const zapisane = (await v.getLatestSnapshot(patientId)).payload;
   return { v, patientId, pytania, wynik, zapisane, wiersze: widok(zapisane.advanced.data.measurements),
     spozycie: widok(zapisane.intake.history) };
@@ -182,6 +183,23 @@ describe('P-BRAMA-WIEK-DZIEN • pomiar z ostatniej wizyty', () => {
     zapis.user.weight = null;
     expect((await zapisz({ zapis, formularz: zPomiarem, baza: dane => zPomiarem(copy(dane)),
       drugie: wersja((_rows, payload) => { payload.lab = { TSH: [1, 2] }; }) })).pytania).toEqual([]);
+  });
+
+  // Wizyta bez wzrostu i bez masy nie ma pomiaru. Wiersz z samym wiekiem zatrzymałby następny zapis formularza, więc
+  // zapis nie pyta i zostawia pomiar z formularza, jak przed tą regułą (granica opisana w ALGORITHMS.md).
+  it('wzrost i masa usunięte w drugim oknie: bez pytania i bez pustego pomiaru, także w następnym zapisie', async () => {
+    const { pytania, wiersze, v, patientId } = await zapisz({ zapis: karta([inny]), formularz: zPomiarem, baza: dane => zPomiarem(copy(dane)),
+      drugie: async (sejf, id) => {
+        const { snapshotId, payload } = await sejf.getLatestSnapshot(id), bez = copy(payload);
+        Object.assign(bez.user, { height: null, weight: null });
+        await sejf.updateSnapshotPayload(id, snapshotId, bez);
+      } });
+    expect(pytania).toEqual([]);
+    expect(wiersze).toEqual(widok([inny, ostatni]));
+    const { snapshotId, payload } = await v.getLatestSnapshot(patientId);
+    await v.updateSnapshotPayload(patientId, snapshotId, { ...copy(payload), user: { ...payload.user, weight: 49 } });
+    const po = (await v.getLatestSnapshot(patientId)).payload;
+    expect([po.user.weight, widok(po.advanced.data.measurements)]).toEqual([49, widok([inny, ostatni])]);
   });
 
   it('bez poprawki, choć wizytę zmieniono w drugim oknie: brak pytania', async () => {
@@ -364,6 +382,37 @@ describe('P-BRAMA-WIEK-DZIEN • bez fałszywych pytań', () => {
   });
 });
 
+// Wyniki z „Jednostek lab.” zapisują szkic wizyty, której formularza nie ma na ekranie (`bezOkna`). Nie ma tam gdzie
+// zapytać, a ukryty formularz nie przejąłby przyjętych danych i jego następny zapis cofnąłby je po cichu.
+describe('P-BRAMA-WIEK-DZIEN • zapis bez formularza na ekranie', () => {
+  const row = wiersz({ uid: UID, dateISO: DZIEN }), bezDnia = wiersz({ uid: UID });
+  const dopisany = wiersz({ uid: 'm-nowy', ageMonths: 150, ageYears: 12.5, height: 155, weight: 43 });
+  it.each([
+    ['zmieniony dzień', row, popraw(row, { dateISO: '2026-06-20' })],
+    ['zmieniona masa', row, popraw(row, { weight: 46.5 })],
+    ['dopisany pomiar', row, wersja(rows => { rows.push(dopisany); })],
+    ['dzień dopisany do pomiaru bez dnia, w formularzu przyjmowany bez pytania', bezDnia, popraw(bezDnia, { dateISO: '2026-06-20' })],
+  ])('%s: niczego nie zapisuje, nie otwiera okna i nazywa powód', async (_, pomiar, drugie) => {
+    let przed;
+    const { pytania, wynik, v, patientId, zapisane } = await zapisz({ zapis: karta([inny, pomiar]), bezOkna: true,
+      drugie: async (sejf, id) => { await drugie(sejf, id); przed = await sejf.getLatestSnapshot(id); } });
+    expect(pytania).toEqual([]);
+    expect(wynik).toMatchObject({ code: 'MEASUREMENTS_CHANGED_ELSEWHERE', vildaSaveAborted: true });
+    expect(zapisane).toEqual(przed.payload);
+    expect(await v.getLatestSnapshot(patientId)).toMatchObject({ snapshotId: przed.snapshotId, rev: przed.rev });
+    expect(await v.getPatientVisits(patientId)).toHaveLength(1);
+  });
+
+  it('bez zmiany pomiarów zapisuje jak dotąd, także gdy w drugim oknie zmieniono inne dane', async () => {
+    for (const drugie of [undefined, wersja((_rows, payload) => { payload.lab = { TSH: [1, 2] }; })]) {
+      const { pytania, wynik, wiersze } = await zapisz({ zapis: karta([inny, row]), bezOkna: true, drugie });
+      expect(pytania).toEqual([]);
+      expect(wynik.snapshotId).toEqual(expect.any(String));
+      expect(wiersze).toEqual(widok([inny, row]));
+    }
+  });
+});
+
 describe('P-BRAMA-WIEK-DZIEN • treść okna', () => {
   const src = zrodlo('vilda_auth_ui.js');
   const linie = Function(['conflictDay', 'conflictMonths', 'conflictMeasurement', 'conflictDetails', 'conflictLines', 'Gh4', 'Gh1', 'Le', 'GhBa', 'GhL']
@@ -400,6 +449,37 @@ describe('P-BRAMA-WIEK-DZIEN • treść okna', () => {
     expect(wstep([item])).toBe('Od chwili wczytania danych do formularza w rekordzie tego pacjenta pojawiła się zmiana zapisana gdzie indziej ' +
       '— w innym oknie, na innym urządzeniu albo przez synchronizację. Zapis w obecnej postaci by ją cofnął.');
     expect(wstep([item, item])).toContain('pojawiły się zmiany zapisane gdzie indziej — w innym oknie, na innym urządzeniu albo przez synchronizację.');
+  });
+
+  // Zapis może ruszyć z notatki albo innego okna nad formularzem: pytanie staje nad nim, a Escape niczego nie zapisuje.
+  it.each([[false, 'div'], [true, 'dialog']])('okno otwarte nad formularzem: %s', async (zajete, tag) => {
+    const dodane = [], sluchacze = {};
+    const body = { appendChild: node => { node.parentNode = body; dodane.push(node); }, classList: { add() {}, remove() {} },
+      removeChild: node => dodane.splice(dodane.indexOf(node), 1) };
+    const e = (nazwa, pola, dzieci = []) => ({ tag: nazwa, ...pola, dzieci, focus() {}, appendChild(node) { this.dzieci.push(node); },
+      contains(node) { return this === node || this.dzieci.some(child => child === node || child.contains?.(node)); },
+      ...(nazwa === 'dialog' && { showModal: vi.fn(), addEventListener: (typ, f) => { sluchacze[typ] = f; } }) });
+    const okno = { document: { body, querySelector: () => zajete ? {} : null }, klawisze: [],
+      addEventListener: (typ, f, faza) => { expect([typ, faza]).toEqual(['keydown', true]); okno.klawisze.push(f); },
+      removeEventListener: (typ, f) => { okno.klawisze = okno.klawisze.filter(item => item !== f); } };
+    const odpowiedz = Function('i', 'e', 'Gr4', 'Gs_przyBlokadzie', 'conflictLines', wytnijFunkcje(src, 'Gh2') + '\nreturn Gh2')(
+      okno, e, String, () => () => {}, linie)({ foreign: [zmieniony(wiersz({ dateISO: '2026-06-20' }), wiersz({ dateISO: DZIEN }))] });
+    expect(dodane.map(node => node.tag)).toEqual([tag]);
+    expect(okno.klawisze).toHaveLength(zajete ? 1 : 0);
+    const warstwa = zajete ? dodane[0].dzieci[0] : dodane[0], arkusz = warstwa.dzieci[0];
+    expect(arkusz.role).toBe('alertdialog');
+    if (zajete) {
+      expect(dodane[0].showModal).toHaveBeenCalledOnce();
+      const klawisz = target => ({ target, stopPropagation: vi.fn(), preventDefault: vi.fn() });
+      const wPytaniu = klawisz(arkusz), obok = klawisz({});
+      okno.klawisze.forEach(f => { f(wPytaniu); f(obok); });
+      expect([wPytaniu.stopPropagation.mock.calls.length, obok.stopPropagation.mock.calls.length]).toEqual([1, 0]);
+      const cancel = klawisz();
+      sluchacze.cancel(cancel);
+      expect(cancel.preventDefault).toHaveBeenCalledOnce();
+    } else arkusz.dzieci.at(-1).dzieci.at(-1).onclick();
+    expect(await odpowiedz).toBe('anuluj');
+    expect([dodane, okno.klawisze]).toEqual([[], []]);
   });
 
   it('więcej niż trzy pomiary przesunięte o tyle samo miesięcy to jeden wiersz', () => {
