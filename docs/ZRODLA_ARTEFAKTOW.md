@@ -6926,3 +6926,16 @@ P-OTYLOSC-FORMULARZ-PACJENT.
 | `obesity_therapy_monitor.js` | czytelny blok między nasłuchami dziennika a P-OTYLOSC-SKOK | nowe `window.obesityTherapyMonitorZakonczEdycje`: gdy trwa edycja (`Es`), woła `Ec()`; bez `Dzrysuj()`, które po zmianie pacjenta w innej ramce zapisałoby listę poprzedniego pacjenta we wspólnym magazynie karty |
 | `docpro_state_persist.js` | `Tr()` (reset pól kart), po pętli czyszczącej pola | wywołanie powyższej funkcji — po czyszczeniu, bo zdarzenia pól przeliczają podgląd wizyty |
 | `docpro.html` | formularz monitora otyłości | `autocomplete="off"` na siedmiu polach; cztery leki także jako `<option>` w znacznikach (`fe()` w `obesity_therapy.js` dalej wypełnia listę od nowa i zachowuje wybór) |
+
+## Łatka P-OTYLOSC-FORMULARZ-KOPIA — dodana wizyta nie wraca do formularza po F5 (`obesity_therapy_monitor.js` 39 → 40)
+
+Zmiana wprost w publikowanym pliku, bez ponownej minifikacji. Opis i przypadki: `docs/clinical/ALGORITHMS.md`,
+P-OTYLOSC-FORMULARZ-KOPIA. `vilda_persist_runtime.js` bez zmian.
+
+| Miejsce w `obesity_therapy_monitor.js` | Było | Jest |
+|---|---|---|
+| `vt()`, koniec dodawania punktu | `…k&&(k.value="")}),CyS(),CsK()` | `…k&&(k.value="")}),Fkopia(),CyS(),CsK()` |
+| `Ec()` — zapis i anulowanie edycji, „Wyczyść pola”, reset pól kart | `…e&&(e.value="")});Eu();CyS()` | `…e&&(e.value="")});Fkopia();Eu();CyS()` |
+| czytelny blok po `obesityTherapyMonitorZakonczEdycje` | — | `Fkopia` (zgłasza kopii roboczej siedem pól), `Fksprawdz` (ponowienie po przerwie autozapisu), `Fkprzerwa`, `Fkpuste`, `Fkzglos` |
+
+Test źródła `tests/unit/monitor-otylosci-r6.test.mjs` porównuje dosłowny koniec `vt()`, więc zna nowe wywołanie.

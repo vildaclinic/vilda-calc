@@ -48241,8 +48241,52 @@ całym kontrolerze DocPro: `tests/unit/docpro-karty-zmiana-pacjenta.test.mjs`.
 - „Wstecz” dotyczy tak samo pozostałych kart DocPro z polami wpisywanymi ręcznie (zmierzone: ciśnienie w karcie nadciśnienia, masa
   w monitorze bisfosfonianów). Ta zmiana ich nie obejmuje — do decyzji właściciela.
 - W powłoce `app.html` pacjenta wybiera się na Start i DocPro ładuje się od nowa; tej drogi usterka nie dotyczyła.
-- Po dodaniu punktu i F5 u tego samego pacjenta kopia robocza przywraca do formularza wartości właśnie dodane (jak dotąd).
+- Po dodaniu punktu i F5 u tego samego pacjenta kopia robocza przywracała do formularza wartości właśnie dodane. Naprawia to
+  P-OTYLOSC-FORMULARZ-KOPIA (niżej).
 - Zmierzone w Chromium (komputer i telefon). Safari / iOS niezmierzone.
+
+## Leczenie otyłości — dodana wizyta nie wraca do formularza po F5 (P-OTYLOSC-FORMULARZ-KOPIA, SW 1.1.872, `obesity_therapy_monitor.js` 40, 2026-12-23)
+
+**Zmiana kliniczna: NIE** (progi, ocena wg ChPL, reguły cykli i format zapisu bez zmian; integralność danych — ta sama wizyta nie
+trafia do leczenia dwa razy).
+
+**Dotąd.** „Kontynuacja leczenia” (tak samo „Włączenie” i „Zakończenie”) dodawała punkt i czyściła masę, wzrost i datę. Zapis edycji
+i „Anuluj edycję” czyściły te pola i dawkę. Monitor robił to z kodu, bez zdarzeń pól, więc kopia robocza karty przeglądarki
+(`sharedUserData._vildaPersist.byId`, `vilda_persist_runtime.js`) dalej trzymała poprzednie wartości. Po F5 wpisywała je z powrotem
+i formularz wyglądał jak niedodana wizyta; ponowne kliknięcie dodawało ją drugi raz.
+
+**Teraz.**
+- Po każdym z tych działań monitor zgłasza kopii roboczej bieżący stan siedmiu pól (`Fkopia`, zdarzenie `input`). Po F5 formularz jest
+  taki jak przed F5: po dodaniu zostają wiek, lek i dawka, po edycji i jej anulowaniu — wiek i lek.
+- Autozapis bywa wstrzymany przez kilka sekund po starcie strony i po wczytaniu pacjenta, a zdarzenie z kodu wtedy przepada. Monitor
+  czeka na koniec przerwy (sprawdza co sekundę, najwyżej 8 razy) i zgłasza czyszczenie jeszcze raz — tylko dla pól pustych na ekranie.
+  Pól znowu wypełnionych nie rusza: mogą to być dane edytowanego punktu, które po F5 wyglądałyby jak nowa wizyta.
+- Wartości wpisane, a jeszcze niedodane, wracają po F5 jak dotąd.
+- Czyszczenie nie oznacza wizyty jako zmienionej: wskaźnik niezapisanych zmian pomija zdarzenia wysłane z kodu.
+
+**Przypadki** (dane fikcyjne; pacjent i niedodany wpis jak w P-OTYLOSC-FORMULARZ-PACJENT: 13 lat 7 mies., 74,3 kg, 163,4 cm, 16.06.2026,
+2,4 mg / tydz., Wegovy; w każdym dwa razy F5, potem kliknięcie „Kontynuacja leczenia”, które niczego nie dodaje).
+
+| Przypadek | Formularz po F5 | Przed poprawką |
+|---|---|---|
+| FP-10: punkt dodany | 13 lat 7 mies., dawka i lek; masa, wzrost i data puste; trzy punkty | **pada**: 74,3 kg, 163,4 cm, 16.06.2026 |
+| FP-11: punkt z 14.05.2026 poprawiony na 75,5 kg, 157,5 cm, 15.05.2026, 1,7 mg | 12 lat 10 mies. i lek; reszta pusta | **pada**: 75,5 kg, 157,5 cm, 15.05.2026 |
+| FP-12: niedodany wpis, „Edytuj” punkt z 14.05.2026, „Anuluj edycję” | 12 lat 10 mies. i lek; reszta pusta; wizyta bez niezapisanych zmian | **pada**: cały wcześniejszy wpis |
+| FP-13: niedodany wpis wraca po F5 i jest dodany w pierwszej chwili, przy wstrzymywanym autozapisie | jak FP-10 | **pada**: kopia robocza dalej ma 74,3 kg, 163,4 cm, 16.06.2026 |
+
+Wynik przed poprawką jest taki sam na komputerze i na telefonie (`otylosc-formularz-pacjent.spec.mjs`, `…-mobile.spec.mjs`).
+Jednostkowo na prawdziwym monitorze i prawdziwej kopii roboczej: `tests/unit/otylosc-formularz-kopia.test.mjs` (8 przypadków, bez
+poprawki pada 5; pozostałe 3 pilnują zachowania, które ma zostać: niedodany wpis wraca, dane edytowanego punktu nie trafiają do kopii,
+strona bez kopii roboczej działa jak dotąd).
+
+**Granice.**
+- Dawka po dodaniu punktu zostaje w formularzu na następną wizytę, przed F5 i po nim (jak dotąd).
+- Wartości z „Uzupełnij z formularza” i z „Dodaj ponownie w DocPro →” monitor wpisuje z kodu i kopia robocza ich nie zna: niedodane
+  znikają po F5 (jak dotąd).
+- F5 w trakcie edycji kończy edycję; wracają tylko wartości wpisane ręcznie (jak dotąd).
+- Wartości, które stara wersja zostawiła w kopii roboczej otwartej karty przeglądarki, pojawią się po aktualizacji jeszcze raz — do
+  pierwszego dodania punktu, wczytania pacjenta albo zamknięcia karty.
+- Zmierzone w Chromium (komputer i telefon, samodzielna `docpro.html`; w powłoce `app.html` na komputerze). Safari / iOS niezmierzone.
 
 ## Dziennik zdarzeń: odsyłanie poprawionych wizyt po zastosowaniu zmiany z innego urządzenia — uśpione (P-ZBIEZNOSC-ZDARZEN, E3-PR0c, SW 1.1.552, `vilda_vault.js` 281, 2026-11-17)
 
