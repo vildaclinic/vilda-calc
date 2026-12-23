@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.853';
+const SW_VERSION = '1.1.854';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -3670,6 +3670,7 @@ const CORE_SHELL_URLS = [
   '/vilda_save_status_indicator.js?v=65',
   '/vilda_save_status_indicator.js?v=66',
   '/vilda_save_status_indicator.js?v=67',
+  '/vilda_save_status_indicator.js?v=68',
   '/vilda_unsaved_guard.js?v=1',
   '/vilda_unsaved_guard.js?v=2',
   '/vilda_unsaved_guard.js?v=3',
@@ -4620,6 +4621,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_session_bridge.js?v=354',
   '/vilda_session_bridge.js?v=355',
   '/vilda_session_bridge.js?v=356',
+  '/vilda_session_bridge.js?v=357',
   '/vilda_sync.js?v=48',
   '/vilda_sync.js?v=49',
   '/vilda_sync.js?v=50',
@@ -5547,6 +5549,7 @@ const OPTIONAL_ASSETS = [
   '/custom-fixes.js?v=95',
   '/custom-fixes.js?v=96',
   '/custom-fixes.js?v=97',
+  '/custom-fixes.js?v=98',
   '/reposition.js?v=7',
   '/vilda_klawiatura.js?v=1',
   '/vilda_klawiatura.js?v=2',
@@ -9121,8 +9124,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-9a2e695d30f2.json",
-  "sha256": "9a2e695d30f2f8a429bc55f01fc6df1f94879ac3388e8ac4b92c086cd0461a2f",
+  "url": "/runtime/visit-ui-precache/precache-8474e872874d.json",
+  "sha256": "8474e872874dacdd71fd8307ff62e825a7a4bf1f444b9a2ea487a14e7182b8c0",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -9266,7 +9269,7 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
     },
     {
       "url": "/vilda_patient_treatment_ui.css?v=25",
-      "sha256": "eb5d97fa2b5d61abcb24b42c85df1d28b3db38d12b2318ac94d2b5ca3c333e30"
+      "sha256": "ae91476ba88a2e645fb55ae989cfb702e095def5022f59b9642afc1498f19127"
     },
     {
       "url": "/vilda_gh_punkty_karta.js?v=25",
