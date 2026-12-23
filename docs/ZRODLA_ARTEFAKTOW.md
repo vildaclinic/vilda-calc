@@ -6763,6 +6763,36 @@ opisano w `docs/ARCHITECTURE.md`. Próby z rzeczywistym workerem są m.in. w
   stoi strona błędu przeglądarki.
 - `vilda_search_navigation.js` (1 → 2) — strona na liście `PATHS`, żeby wyszukiwarka i Terminarz mogły do niej wrócić.
 
+### Łatka P-SPOZYCIE-MIESIAC (2026-12-22)
+
+Pięć plików, po części zminifikowanych, zmieniono bezpośrednio, bez generatora. Opis reguły i przykłady:
+`docs/clinical/ALGORITHMS.md`, sekcja P-SPOZYCIE-MIESIAC. Fragmenty z kolumny „Przed” pochodzą z wydania
+`efc9143b` i występują tam raz, a fragment reguły 12 miesięcy dwa razy (`has12mLossOrangeRisk`, `check12mLossOrange`).
+
+W `vilda_estimated_intake.js` przed `function A(t)` stoi czytelna funkcja `rowsForCalculation(rows,visit)`
+z komentarzem, dopisana do publicznego obiektu modułu. W `app.js` funkcja `intakeRowsForCalculation` tylko ją
+wywołuje, a gdy modułu brak, oddaje wiersze bez zmian.
+
+| Plik | Przed | Po |
+|---|---|---|
+| `vilda_estimated_intake.js` | `b=U(h.buildIntakeIntervals(l,{` | `x=rowsForCalculation(l,y)`, okresy z `x` |
+| `vilda_estimated_intake.js` | `v=l[l.length-1],d=` | `v=x[x.length-1],d=` |
+| `vilda_estimated_intake_input_model.js` | `l.length&&(g=l[l.length-1],` | `g`: ostatni wiersz po regule |
+| `vilda_anorexia_risk.js` | `W(e.history\|\|null)` | `W(hist\|\|null)`, `hist` po regule |
+| `vilda_anorexia_risk.js` | `S(e.history\|\|null)` | `S(hist\|\|null)` |
+| `vilda_diet_plan_ui.js` | `energyTempoUbytkuZHistorii(o):null` | `o` po regule |
+| `app.js` (`hasPotentialIntakeAlerts`) | `l=a[a.length-1]` | `l=w[w.length-1]`, `w` po regule |
+| `app.js` (`hasPotentialIntakeAlerts`) | `buildIntakeIntervals(a,{` | `buildIntakeIntervals(w,{` |
+| `app.js` (zapasowy model wejścia) | `return a.length&&(r=a[a.length-1],` | `r`: ostatni wiersz po regule |
+| `app.js` (reguła 12 miesięcy) | `l.map(t).filter(Boolean)` | `intakeRowsForCalculation(l).map(t)…` |
+
+Bez zmian: `readIntakeRows`, `buildIntakeIntervals`, `commitPlan.rows`, format zapisu i kolejność skryptów na stronach.
+W ocenie ryzyka warunek „co najmniej dwa pomiary” dla „% mediany BMI” nadal liczy pełną historię.
+
+Testy: `tests/unit/spozycie-dwa-pomiary-w-miesiacu.test.mjs` (obliczenie karty wycięte z `app.js` przez
+`tests/support/karta-spozycia.mjs`), `tests/unit/save-status-navigation.test.mjs`
+i `tests/e2e/gabinet-dwie-wizyty-w-miesiacu.spec.mjs`.
+
 ## Łatka P-OTYLOSC-PORZADEK — dziennik leczenia otyłości porządkuje się sam (`vilda_cykle_leczenia.js` 18 → 19, `vilda_auth_ui.js` 628 → 629, `vilda_auth_ui.css` 105 → 106, `obesity_therapy_monitor.js` 35 → 36, `vilda_postepy_doroslego.js` 8 → 9, SW 1.1.851, 2026-12-22, decyzja właściciela)
 
 Polecenie właściciela z 2026-12-22: „tak, zrób to automatycznie, bez raportu”. Reguły, przypadki „przed → po” i granice:
@@ -6861,3 +6891,27 @@ Reguły i testy: `docs/clinical/ALGORITHMS.md`, „P-GH-TREND-TELEFON”. Nowy b
 
 **Granice.** Punkty, procenty, sejf, zapis i synchronizacja bez zmian. Wersje `?v=`, precache i `SW_VERSION` ustawił
 `npm run podbij-wersje`; po nim `node tools/clinical-audit-auth-delta.mjs --write`, bo zmienił się `vilda_auth_ui.js`.
+
+## Łatka P-RYZYKO-DOROSLY-BMI25 (2026-12-22)
+
+Zmiana wprost w artefakcie `vilda_anorexia_risk.js`, w jednym wierszu, bez generatora. Miejsce ma komentarz z tym kodem.
+Reguła i przykłady: `docs/clinical/ALGORITHMS.md`, sekcja P-RYZYKO-DOROSLY-BMI25.
+
+| Przed | Po |
+|---|---|
+| `adult:{…,bmiExtreme:13}` | dodane progi `lossAlertBelowBmi:25,lossAlertFromAge:65` |
+| `intake:{…,fracOfBMRWarn:1}` | dodany próg `adultAlertBelowBmi:25` |
+| `const l=S(…)` | `const alertBelow=…,l=alertBelow(a.adult.lossAlertBelowBmi)?S(…):null` |
+| `e.intakeKcalPerDay&&(…)` | `alertBelow(a.intake.adultAlertBelowBmi)&&e.intakeKcalPerDay&&(…)` |
+
+Postać czytelna (w artefakcie: `d` dorosły od 216 miesięcy, `s` wiek w miesiącach, `r` BMI z bieżącej masy i wzrostu,
+`S` tempo spadku masy):
+
+```js
+// Fałsz tylko u dorosłego do 65. roku życia z BMI od progu. Bez BMI ocena się nie zmienia.
+const alertBelow = limit => !(adult && ageMonths < 12 * cfg.adult.lossAlertFromAge && bmi && bmi >= limit);
+const loss = alertBelow(cfg.adult.lossAlertBelowBmi) ? weightLossRate(history) : null;
+if (alertBelow(cfg.intake.adultAlertBelowBmi) && intakeKcalPerDay && (bmr || pal)) { /* < 60% TEE, < BMR */ }
+```
+
+Testy: `tests/unit/ryzyko-dorosly-bmi25.test.mjs` i `tests/unit/dieta-audyt2-rata2.test.mjs`.
