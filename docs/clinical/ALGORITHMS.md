@@ -38186,7 +38186,7 @@ czekać na zapis.
 **Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Czy zlecić osobne zadanie dla
 `home-gabinet-gh-punkty-edycja.spec.mjs:334`.
 
-## Kalkulator i Gabinet: F5 zaraz po wpisaniu pomiaru zachowuje historię „Szacowanego spożycia energii” (P-SPOZYCIE-F5, SW 1.1.853, `vilda_data_import_export.js` 176, 2026-12-22)
+## Kalkulator i Gabinet: F5 zaraz po wpisaniu pomiaru zachowuje historię „Szacowanego spożycia energii” (P-SPOZYCIE-F5, SW 1.1.854, `vilda_data_import_export.js` 176, 2026-12-22)
 
 **Skąd.** Zlecenie właściciela z 2026-12-22. Błąd istnieje na `audyt` `68eebb2`. Sprawdzone osobno na otwartych #1383,
 #1388 i #1390: żaden go nie usuwa.
@@ -38257,7 +38257,7 @@ ich pomiary są nadal w „Wzrastaniu”. Źródło medyczne: nie dotyczy.
   jeszcze starą tablicę i wiersz wraca w „Spożyciu”, a w „Wzrastaniu” go nie ma. Zachowanie identyczne na `audyt`.
   Zgłoszone właścicielowi jako osobny błąd.
 
-**Wersje.** `vilda_data_import_export.js` 175 → 176 (`index.html`, `docpro.html`, `kalkulator-klirens.html`, `vilda_smoke_tests.js`); precache append-only; `SW_VERSION` 1.1.852 → 1.1.853 (+ pin w `tests/unit/klirens-ui-model.test.mjs`); `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje` względem `audyt` `5cdaf43`.
+**Wersje.** `vilda_data_import_export.js` 175 → 176 (`index.html`, `docpro.html`, `kalkulator-klirens.html`, `vilda_smoke_tests.js`); precache append-only; `SW_VERSION` 1.1.853 → 1.1.854 (+ pin w `tests/unit/klirens-ui-model.test.mjs`); `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje` względem `audyt` `9e528f3`.
 
 **Co pozostaje decyzją właściciela.** Potwierdzenie klasyfikacji (zmiana funkcjonalna), scalenie i wdrożenie. Czy
 zlecić osobny błąd z usuniętym wierszem.
@@ -58300,7 +58300,15 @@ i treść nowego raportu.
   spożycia energii” znika tylko wiersz bieżącego pomiaru. Wcześniej tabela
   spożycia była opróżniana i tworzona od nowa z tych samych wartości, ale
   powiązanie pomiarów się zrywało i nowej wizyty nie można było zapisać.
-  Gdy powiązanych pomiarów nie ma, działanie jest takie jak dotąd.
+  Tabela zostaje także wtedy, gdy poprzednia wizyta nie ma zapisanej historii
+  spożycia: aplikacja jej nie opróżnia, a pusta nowa wizyta nie ma niezapisanych
+  zmian. Gdy poprzednia wizyta ma własną, niepowiązaną historię spożycia, tabela
+  nowej wizyty zaczyna się pusta, tak jak dotąd.
+- Uzupełnienie (22.12.2026). Pozycja wiersza w tabeli nie jest daną pomiaru.
+  Pomiar przyjęty z bazy lub dopisany na dole staje po ponownym otwarciu wizyty
+  na miejscu według wieku. Sama różnica pozycji nie oznacza niezapisanych zmian.
+  Zmiana wartości, wieku, dnia, identyfikatora, notatki lub liczby pomiarów nadal
+  je oznacza, tak samo zamiana miejscami dwóch pomiarów z tego samego miesiąca.
 
 Przykład fikcyjny z `tests/e2e/gabinet-wizyta-doroslego-zapis.spec.mjs`. Ostatnia
 wizyta w wieku 19 lat, 165 cm i 64 kg, oraz cztery pomiary z dzieciństwa (84, 108,
