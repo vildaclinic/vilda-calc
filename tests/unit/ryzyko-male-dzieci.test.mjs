@@ -100,6 +100,7 @@ describe('małe dziecko: przypadki z niezależnej kontroli', () => {
 
   it('próg liczy się od procentu, który widzi lekarz; niemowlęcy wiek bez „0 l.”', () => {
     expect(karta([54, 108.4, 17.2], [[53, 107.8, 18.1]]).klasa).toBe(CZERWONE); // 4,97% → „5,0%”
+    expect(karta([54, 108.4, 17.5], [[53, 107.8, 18.4]]).klasa).toBe(INFO); // 4,89% → „4,9%”
     expect(karta([13, 76.9, 9.5], [[11, 75, 10]]).tekst).toMatch(/wcześniej 10,0 kg \(11 mies\.\)/);
   });
 
