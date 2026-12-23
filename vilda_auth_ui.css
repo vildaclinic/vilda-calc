@@ -2043,6 +2043,13 @@ body.liquid-ios26:is(.high-contrast-level-1, .high-contrast-level-2, .high-contr
   line-height: 1.4
 }
 
+.vilda-quick-measure-copy {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: .82rem;
+  line-height: 1.4
+}
+
 .vilda-timeline-measure-menu {
   position: fixed;
   top: 0;
@@ -2694,7 +2701,7 @@ body.vilda-modal-alert-open #scrollTopBtn {
 
 /* P-OTYLOSC-SKOK (etap 2): sekcja jak na makiecie — białe tło i własne, małe przyciski. Klasy vilda-auth-btn
    dostają w Karcie pacjenta (.vilda-auth-root) !important ze stylów ekranu konta: duże zaokrąglenie, wypełnienie
-   14×22 px i cień, więc sekcja ich nie używa (okna wpisu i wyboru wersji — tak, jak dotąd). */
+   14×22 px i cień, więc sekcja i okno wyboru wersji ich nie używają (okno wpisu — tak, jak dotąd). */
 .vdo {
   margin: var(--space-12px) 0;
   padding: var(--space-14px);
@@ -2881,6 +2888,22 @@ body.vilda-modal-alert-open #scrollTopBtn {
   font-weight: 600;
 }
 
+/* P-OTYLOSC-PORZADEK (makieta K1–K3): dopisek przy wpisie i przy połączonej powtórce */
+.vdo-dop {
+  margin: 0;
+  font-size: .82rem;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+.vdo-item-copy {
+  color: var(--text-muted);
+}
+
+.vdo-item-copy > span {
+  font-size: .88rem;
+}
+
 .vdo-row-actions {
   display: flex;
   flex-wrap: wrap;
@@ -2969,6 +2992,36 @@ body.vilda-modal-alert-open #scrollTopBtn {
   gap: var(--space-8px);
 }
 
+/* P-OTYLOSC-PORZADEK (makieta K1): „Wpis z … ma dwie różne wersje” z „Wybierz wersję” pod nagłówkiem karty leczenia */
+.vdo-wersje {
+  gap: var(--space-16px); /* więcej niż między zdaniem a jego przyciskiem: na telefonie stoją pod sobą */
+  color: var(--text-strong);
+}
+
+.vdo-wersje-wpis {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8px) var(--space-14px);
+}
+
+.vdo-wersje-wpis > p {
+  flex: 1 1 220px;
+  min-width: 0;
+  margin: 0;
+}
+
+.vdo-wersje .vdo-btn {
+  margin: 0;
+}
+
+.vdo-wersje .vdo-btn,
+.vdo-wersje .vdo-btn:hover {
+  color: var(--danger) !important;
+  border-color: var(--danger) !important;
+}
+
 /* Okno dialogowe */
 
 .vdo-backdrop {
@@ -3013,12 +3066,15 @@ body.vilda-modal-alert-open #scrollTopBtn {
   color: var(--text-muted);
 }
 
-.vdo-x {
-  min-width: 44px;
+/* „×”: kwadrat 44 px, także na telefonie — style.css rozciąga tam przyciski na całą szerokość */
+.vdo-dialog-head .vdo-btn.vdo-x {
+  flex: none;
+  width: 44px;
   min-height: 44px;
+  margin: 0;
+  padding: 0;
   font-size: 1.25rem;
   line-height: 1;
-  cursor: pointer
 }
 
 .vdo-form {
@@ -3177,6 +3233,13 @@ textarea.vdo-input {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-12px);
+  margin: var(--space-10px) 0;
+}
+
+.vdo-versions .vdo-version .vdo-btn {
+  min-height: 44px;
+  margin: auto 0 0;
+  font-size: 14px;
 }
 
 .vdo-version {
@@ -3196,7 +3259,7 @@ textarea.vdo-input {
 .vdo-version-dl {
   margin: 0;
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   gap: var(--space-4px) var(--space-10px);
   font-size: .85rem;
 }
@@ -3207,11 +3270,12 @@ textarea.vdo-input {
 
 .vdo-version-dl dd {
   margin: 0;
+  overflow-wrap: anywhere; /* wklejony adres w komentarzu nie wychodzi pod sąsiednią wersję */
 }
 
 .vdo-diff {
   font-weight: 700;
-  background: var(--notice-orange-bg);
+  background: #fff4e0; /* --notice-orange-bg jest białe, a różnica ma być widoczna (jak „pacjent” i na makiecie K2) */
   border-radius: var(--radius-8);
   padding: 0 var(--space-4px);
 }
@@ -3510,7 +3574,8 @@ textarea.vdo-input {
 }
 
 .vilda-ko-karta > .vilda-gh-summary-head + .vilda-ko-seg,
-.vilda-ko-karta > .vilda-gh-summary-head + .vdo-msg[hidden] + .vilda-ko-seg {
+.vilda-ko-karta > .vilda-gh-summary-head + .vdo-msg[hidden] + .vilda-ko-seg,
+.vilda-ko-karta > .vdo-wersje + .vilda-ko-seg {
   margin-top: 0;
 }
 
@@ -3660,10 +3725,11 @@ textarea.vdo-input {
   color: #56727b;
 }
 
-/* „Szczegóły oceny” i „Jak działa dziennik leczenia ⌄” — przyciski w wyglądzie łącza; przyciski Karty dostają
+/* „Szczegóły oceny”, „Jak działa dziennik leczenia ⌄” i rozwijane listy na dole „Wpisów” — przyciski w wyglądzie łącza; przyciski Karty dostają
    !important ze skórki szkła i z .vilda-auth-root button — ta sama broń przy szczegółowości 0-2-0 */
 .vilda-auth-root .vilda-ko-link,
-.vilda-auth-root .vdo-jak {
+.vilda-auth-root .vdo-jak,
+.vilda-auth-root .vdo-more {
   display: inline-flex !important;
   align-items: center !important;
   gap: var(--space-4px) !important;
@@ -3689,14 +3755,22 @@ textarea.vdo-input {
 }
 
 .vilda-auth-root .vilda-ko-link:hover,
-.vilda-auth-root .vdo-jak:hover {
+.vilda-auth-root .vdo-jak:hover,
+.vilda-auth-root .vdo-more:hover {
   text-decoration: underline;
 }
 
 .vilda-auth-root .vilda-ko-link:focus-visible,
-.vilda-auth-root .vdo-jak:focus-visible {
+.vilda-auth-root .vdo-jak:focus-visible,
+.vilda-auth-root .vdo-more:focus-visible {
   outline: var(--border-emphasis) solid var(--primary) !important;
   outline-offset: 2px !important;
+}
+
+/* listy stoją jedna pod drugą — większy cel, który nie zachodzi na sąsiedni (odstęp sekcji 10 px) */
+.vilda-auth-root .vdo-more {
+  min-height: 32px !important;
+  margin: -5px 0 !important;
 }
 
 .vilda-auth-root .vilda-ko-werdykt-link {
@@ -3817,6 +3891,10 @@ textarea.vdo-input {
     min-height: 44px !important;
     margin: -10px 0 !important;
     white-space: normal;
+  }
+
+  .vilda-auth-root .vdo-more {
+    min-height: 44px !important;
   }
 
   .vilda-auth-root .vilda-ko-werdykt-link {
@@ -4603,7 +4681,9 @@ textarea.vdo-input {
   }
 
   .vilda-kw-widoki > .vilda-kw-widok {
+    flex: 0 1 auto;
     min-height: 44px !important;
+    white-space: normal !important;
   }
 
   .vilda-kw-tab {
@@ -4637,6 +4717,84 @@ textarea.vdo-input {
 
   .vilda-kw-rodzaj::before {
     content: none;
+  }
+
+  /* Decyzja W 4 (makieta W5): odznaka pod wiekiem — cztery kolumny mieszczą się także po dodaniu punktu z tej wizyty. */
+  .vilda-kw-ta {
+    display: table;
+    margin-left: 0;
+  }
+}
+
+/* Decyzja W 4 (makieta W5): gdy karcie w Gabinecie brakuje miejsca (telefon do 391 px, Karta w oknie do 407 px), tabela jest
+   szersza o odstęp karty z obu stron; Karta bez Gabinetu ma węższy odstęp i więcej miejsca. Potem kolejno: wiek w dwóch
+   liniach („12 l.” i „11 mies.”; telefon do 359 px, okno do 375 px), „Zakończenie” łamane przy miękkim łączniku (do 346
+   i 362 px), ciaśniejsze komórki (do 332 i 348 px) i mniejsze pismo (okno do 335 px). Progi zostawiają tabeli co najmniej
+   8 px zapasu, bo ten sam tekst w innej przeglądarce bywa szerszy (Chromium z hintingiem czcionek — nawet o 10 px). */
+.vilda-kw-rodzaj {
+  hyphens: none;
+}
+
+.vilda-kg-karta[data-kg-gniazda] .vilda-kw {
+  container: vilda-kw / inline-size;
+}
+
+@container vilda-kw (max-width: 279px) {
+  .vilda-kw-przewin {
+    margin-inline: calc(-1 * var(--space-16px));
+  }
+}
+
+@container vilda-kw (max-width: 247px) {
+  .vilda-kw-tab td:first-child {
+    white-space: normal;
+  }
+}
+
+@container vilda-kw (max-width: 234px) {
+  .vilda-kw-rodzaj {
+    hyphens: manual;
+  }
+}
+
+@container vilda-kw (max-width: 220px) {
+  .vilda-kw-tab th,
+  .vilda-kw-tab td {
+    padding-inline: 2px;
+  }
+
+  /* hSDS i tempo stoją obok siebie — odstęp zostaje, żeby „+0,39” i „0,0” nie zlały się w jedną liczbę. */
+  .vilda-kw-tab :is(th, td):nth-child(2) {
+    padding-right: var(--space-6px);
+  }
+}
+
+@container vilda-kw (max-width: 207px) {
+  .vilda-kw-tab th,
+  .vilda-kw-tab td {
+    padding-inline: 1px;
+  }
+
+  .vilda-kw-tab :is(th, td):nth-child(2) {
+    padding-right: var(--space-6px);
+  }
+
+  .vilda-kw-tab th {
+    font-size: 12px;
+  }
+
+  .vilda-kw-tab td {
+    font-size: 14px;
+  }
+
+  .vilda-kw-dop {
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 354px) {
+  .vilda-kw-tab td:first-child {
+    white-space: normal;
   }
 }
 

@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 
 // P-PRO-HISTORY: accepting a corrected measurement also replaces its confirmed
 // copy in the intake history of the visit that is being saved.
-const base = 'aef299c5de3501166c51c7de92916f15081d31ab0c611532d5915d4ba93b6a05';
-const integrated = '0fbef34593c61e5f78964aded86b28a308e4abecf279daa0a4f0f203ec289e63';
+const base = '61c5fb1c90ec50153606810370bc5e7de66308b4f9fbb0fd224003f990ebb7c0';
+const integrated = '38d08bbc9a081c923f4e3fc52792a1dc3bfabbb9675e72cccfc708ea6ffa8620';
 const marker = 'function MeasurementAcceptCopy(';
 const fragment = readFileSync(new URL('./accepted-measurement-copy-vault.fragment.txt', import.meta.url), 'utf8');
 const hash = source => createHash('sha256').update(source).digest('hex');

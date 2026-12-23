@@ -294,13 +294,15 @@
     } catch (_) { return eligibility('error', 'context'); }
   }
 
-  function sameOwnerContext(a, b) {
+  // The same form of the same visit, whichever slot shows it and against
+  // whichever reference population.
+  function sameVisitForm(a, b) {
     return !!(a && b && a.patientId === b.patientId && a.route === b.route
-      && a.applySequence === b.applySequence && a.mode === b.mode && a.kind === b.kind && a.ownerKey === b.ownerKey);
+      && a.applySequence === b.applySequence && a.kind === b.kind && a.ownerKey === b.ownerKey);
   }
 
   function sameContext(a, b) {
-    return sameOwnerContext(a, b) && a.population === b.population;
+    return sameVisitForm(a, b) && a.mode === b.mode && a.population === b.population;
   }
 
   function isCurrent(snapshotOrToken) {
@@ -407,10 +409,11 @@
     var current = context(false, options ? requestedMode(options) : token && token.mode);
     if (!current) return null;
     if (!sameContext(token, current) || token.generation !== generation) {
-      // A reference-population change invalidates the old drawing immediately,
-      // but a half-entered measurement is still a draft until blur/Enter.
-      var continuedEdit = measurementEdit && measurementEdit.dirty && sameOwnerContext(token, current)
-        && token.population !== current.population ? measurementEdit : null;
+      // Another reference population or another chart slot invalidates the old
+      // drawing immediately, but a half-entered measurement of the same visit
+      // is still a draft until blur/Enter (P-SIATKA-PO-EDYCJI).
+      var continuedEdit = measurementEdit && measurementEdit.dirty
+        && sameVisitForm(token, current) ? measurementEdit : null;
       saveRefresh = null;
       measurementEdit = null;
       measurementCommit = null;
@@ -455,6 +458,13 @@
     return Array.isArray(editor?.measurements) ? editor : null;
   }
 
+  // P-TEMPO-GH-KOPIA: the chart snapshot is a JSON copy, so it reads the bone age that a
+  // treatment point carries to its row before copying. Drawing only, never saved.
+  function growthForChart() {
+    var growth = workingGrowth(), read = w.VildaBoneAge && w.VildaBoneAge.measurementsForReading;
+    return copy(growth && read ? Object.assign({}, growth, { measurements: read(growth.measurements) }) : growth);
+  }
+
   function readTimeline(scope) {
     if (!timelineRequest) {
       var request = Promise.resolve().then(function () {
@@ -495,7 +505,7 @@
     var professionalMode = typeof w.isGrowthResultsProfessionalMode === 'function'
       ? !!w.isGrowthResultsProfessionalMode() : !!(proToggle && proToggle.checked);
     var loaded = scope && scope.mode === 'summary' && scope.kind !== 'new' ? appliedPayload() : null;
-    var growth = copy(workingGrowth());
+    var growth = growthForChart();
     // A restore belongs to the payload applied to this form, never the latest vault head.
     if (!growth && loaded) {
       var history = w.VildaGrowthMode?.free() ? loaded.growthBasic?.data : loaded.advanced?.data;

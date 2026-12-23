@@ -289,7 +289,8 @@ describe('PRO • przyjęcie poprawionego pomiaru i historia spożycia', () => {
   // The real check of contradictory copies, which stops the next save of the visit.
   const conflict=(() => {
     const source=zrodlo('vilda_data_import_export.js');
-    const parts=['J','ze','growthPairConflict'].map(name=>wytnijFunkcje(source,name)).join('\n');
+    const parts=['let visitGrowth=null;',...['growthPoint','sameGrowthPoint'].map(name=>source.match(new RegExp('^const '+name+'=.*$','m'))[0]),
+      ...['J','ze','rowsByUid','manualRowsByUid','growthPairConflict'].map(name=>wytnijFunkcje(source,name))].join('\n');
     return Function('r',parts+'\nreturn growthPairConflict')({VildaGrowthMode:mode('pro')});
   })();
   async function accept(measurement,{form=pair,decision='scal',plan='pro'}={}) {

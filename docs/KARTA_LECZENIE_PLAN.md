@@ -93,6 +93,11 @@ Decyzja właściciela: „zaczynaj etap 2” (2026-11-21), według makiety hybry
 - Wybrany widok zostaje po zapisie wpisu, „Pokaż wszystkie”, „Usunięte wpisy” i odświeżeniu po synchronizacji; nowe
   otwarcie Karty — „Przegląd”. „Notatki” → widok „Wpisy”. GH, karta „wg notatek” i pasek leczenia — bez zmian.
 
+*(Uzupełnione 2026-12-22, P-OTYLOSC-PORZADEK, makieta K1–K3 przyjęta przez właściciela: gdy ten sam wpis ma dwie różne
+wersje, między nagłówkiem a przełącznikiem stoi zdanie z przyciskiem „Wybierz wersję”, widoczne w każdym widoku. We
+„Wpisach” doszły dopiski o brakującej wersji i o możliwej powtórce oraz zwijany wiersz „Połączone powtórki (N)”. Gdy
+ocena czeka na wersję wpisu, „Przegląd” nie pokazuje progu ani „Redukcji do oceny”.)*
+
 ## Etap 2 — rozstrzygnięcia wykonawcy (do przeglądu właściciela)
 
 - Pierwsze zdanie opisu oceny kończy kropka (także „.)”) przed wielką literą; separator „ · ” nie kończy zdania, więc

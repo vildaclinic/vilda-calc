@@ -986,6 +986,11 @@ describe('immediate native Save uses only the exact accepted main-session restor
     expect(h.fields.get('weight').value).toBe('');
     expect(h.api.getInitialMainSessionRestoreState()).toEqual({ ready: false, reason: 'main-session-owner-conflict' });
     expect(h.api.getSaveReadiness()).toEqual({ ready: false, reason: 'main-session-owner-conflict' });
+    // A plan check cannot hide that this form belongs to another chart.
+    const growthMode = h.win.VildaGrowthMode;
+    h.win.VildaGrowthMode = { free: () => false, pro: () => false, pending: () => true };
+    expect(h.api.getSaveReadiness()).toEqual({ ready: false, reason: 'main-session-owner-conflict' });
+    h.win.VildaGrowthMode = growthMode;
     expect(h.current()).not.toHaveProperty('hiddenDraftSection');
     expect(h.win.VildaDymek.pokaz).toHaveBeenCalled();
     h.setFields();

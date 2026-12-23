@@ -2,6 +2,7 @@ import { expect, test } from '../support/test-czas.mjs';
 
 // P-OTYLOSC-DZIENNIK na telefonie (projekt mobile-chromium): sekcja „Wpisy leczenia” i okno „+ Kontynuacja” mieszczą się
 // na ekranie bez przewijania w bok, cele dotyku mają co najmniej 44 px, a wpis z masą od pacjenta zapisuje się z telefonu.
+// P-OTYLOSC-PORZADEK (makieta T1–T3): tak samo pasek i okno wyboru wersji oraz listy powtórek.
 // Dane wyłącznie FIKCYJNE; sejf zakładany na potrzeby testu.
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', chwila: '2026-11-18T12:00:00Z' });
 test.setTimeout(150_000);
@@ -18,7 +19,8 @@ const wEkranie = (locator) => locator.evaluate((el) => {
 });
 const wysokosc = (locator) => locator.evaluate((el) => Math.round(el.getBoundingClientRect().height));
 
-test('telefon: „Wpisy leczenia” i okno „+ Kontynuacja” bez przewijania w bok; zapis wpisu od pacjenta', async ({ page }) => {
+/** Sejf i fikcyjna pacjentka z dwoma dawnymi punktami; `przygotuj` dopisuje do jej dziennika, zanim otworzy się Karta. */
+async function otworzKarte(page, przygotuj) {
   await page.addInitScript(() => {
     try { window.localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() })); } catch (_) { /* brak */ }
   });
@@ -33,11 +35,17 @@ test('telefon: „Wpisy leczenia” i okno „+ Kontynuacja” bez przewijania w
     user: { lastName: 'Testowa', firstName: 'Zuzanna', sex: 'F', age: 13, ageMonths: 6, height: 162.9, weight: 75.2, dobISO: '2013-04-11' },
     obesityTherapyPoints: pts,
   }, { dedup: false })).patientId, [P('a', 'start', '2026-04-14', 0, 80, 160, '0,25 mg / tydz.'), P('b', 'continue', '2026-10-13', 6, 75.2, 162.9)]);
+  if (przygotuj) await page.evaluate(przygotuj, pid);
   await page.evaluate((id) => window.VildaAuthUI.showPatientCard(id), pid);
   // P-KARTA-LECZENIE (etap 1): bloki leczenia stoją w zakładce „Leczenie” (druga, po „Status”).
   await page.locator('.vilda-patient-tab[data-tab="leczenie"]').click();
-  // P-KARTA-LECZENIE (etap 2): „Wpisy leczenia” — widok „Wpisy” karty leczenia (domyślnie „Przegląd”).
-  await page.locator('.vilda-ko-seg').getByRole('tab', { name: /^Wpisy/ }).click();
+}
+// P-KARTA-LECZENIE (etap 2): „Wpisy leczenia” — widok „Wpisy” karty leczenia (domyślnie „Przegląd”).
+const widok = (page, nazwa) => page.locator('.vilda-ko-seg').getByRole('tab', { name: nazwa });
+
+test('telefon: „Wpisy leczenia” i okno „+ Kontynuacja” bez przewijania w bok; zapis wpisu od pacjenta', async ({ page }) => {
+  await otworzKarte(page);
+  await widok(page, /^Wpisy/).click();
   const sekcja = page.locator('.vdo');
   await sekcja.scrollIntoViewIfNeeded();
   await expect(sekcja).toBeVisible();
@@ -85,4 +93,82 @@ test('telefon: „Wpisy leczenia” i okno „+ Kontynuacja” bez przewijania w
   expect(wyborMasy).toEqual(['vdoW', 'vdoW']);
   await okno.getByRole('button', { name: 'Anuluj' }).click();
   await expect(okno).toBeHidden();
+});
+
+test('telefon: pasek i okno wyboru wersji bez przewijania w bok, przyciski co najmniej 44 px', async ({ page }) => {
+  await otworzKarte(page, async (id) => {
+    const D = window.VildaDziennikOtylosci;
+    const migawka = (await window.VildaVault.getPatient(id)).snapshots[0].payload.obesityTherapyPoints;
+    const dane = { type: 'continue', dateISO: '2026-11-10', ageYears: 13, ageMonths: 6, weight: 74.6, height: 163.4, drug: migawka[0].drug, dose: '2,4 mg / tydz.' };
+    const nowy = D.planNowego(await D.wczytaj(id, migawka), id, dane);
+    await D.zapisz(id, nowy.wersje);
+    const baza = await D.wczytaj(id, migawka);
+    await D.zapisz(id, D.planPoprawki(baza, id, nowy.entryId, { ...dane, weight: 74.1 }, { urzadzenie: 'komputer' }).wersje);
+    await D.zapisz(id, D.planPoprawki(baza, id, nowy.entryId, { ...dane, weight: 74.4, weightSource: 'pacjent', comment: `https://przyklad.example/${'fikcyjny'.repeat(12)}` }, { urzadzenie: 'telefon' }).wersje);
+    const drugi = baza.wpisy.find((x) => x.punkt.type === 'continue' && x.entryId !== nowy.entryId);
+    for (const [weight, urzadzenie] of [[75.4, 'komputer'], [75.9, 'telefon']]) await D.zapisz(id, D.planPoprawki(baza, id, drugi.entryId, { ...drugi.punkt, weight }, { urzadzenie }).wersje);
+  });
+  const pasek = page.locator('.vilda-ko-karta > .vdo-wersje');
+  await expect(pasek).toContainText('Wpis z 10.11.2026 ma dwie różne wersje');
+  await expect(pasek.locator('.vdo-wersje-wpis')).toHaveCount(2);
+  // Przycisk stoi pod zdaniem, więc musi być wyraźnie bliżej swojego wpisu niż następnego.
+  const odstepy = await pasek.locator('.vdo-wersje-wpis').evaluateAll(([a, b]) => {
+    const przycisk = a.querySelector('button').getBoundingClientRect();
+    return [przycisk.top - a.querySelector('p').getBoundingClientRect().bottom, b.querySelector('p').getBoundingClientRect().top - przycisk.bottom];
+  });
+  expect(odstepy[0]).toBeGreaterThanOrEqual(4);
+  expect(odstepy[1]).toBeGreaterThanOrEqual(odstepy[0] + 6);
+  const wybierz = pasek.getByRole('button', { name: 'Wybierz wersję wpisu z 10.11.2026' });
+  expect(await wEkranie(pasek)).toBe(true);
+  expect(await wysokosc(wybierz)).toBeGreaterThanOrEqual(44);
+  expect(await bezPrzewijaniaWBok(page)).toBe(true);
+  await wybierz.click();
+  const okno = page.getByRole('dialog', { name: 'Ten wpis ma dwie różne wersje', exact: true });
+  await expect(okno.locator('.vdo-version')).toHaveCount(2);
+  expect(await wEkranie(okno)).toBe(true);
+  // „×” to kwadrat obok tytułu; wspólny styl telefonu rozciągał go na połowę okna.
+  expect(await okno.getByRole('button', { name: 'Zamknij' }).evaluate((x) => [x.offsetWidth, x.offsetHeight])).toEqual([44, 44]);
+  const zostaw = okno.getByRole('button', { name: 'Zostaw tę wersję' });
+  for (const i of [0, 1]) expect(await wysokosc(zostaw.nth(i))).toBeGreaterThanOrEqual(44);
+  // Długi adres w komentarzu zawija się: zaznaczenie różnicy nie wychodzi poza swoją wersję.
+  expect(await okno.locator('.vdo-version').evaluateAll((w) => w.every((x) => [...x.querySelectorAll('.vdo-diff')].every((d) => d.getBoundingClientRect().right <= x.getBoundingClientRect().right)))).toBe(true);
+  // Wersje stoją jedna pod drugą.
+  expect(await okno.locator('.vdo-version').evaluateAll(([a, b]) => b.getBoundingClientRect().top - a.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(8);
+  await zostaw.last().scrollIntoViewIfNeeded();
+  await zostaw.last().click();
+  await expect(okno).toBeHidden();
+  await expect(pasek.locator('.vdo-wersje-wpis')).toHaveCount(1);
+  await pasek.getByRole('button', { name: /^Wybierz wersję wpisu z / }).click();
+  await zostaw.first().click();
+  await expect(okno).toBeHidden();
+  await expect(pasek).toHaveCount(0);
+  await widok(page, /^Wpisy/).click();
+  await expect(page.locator('.vdo-list > .vdo-item').first()).toContainText('74,4 kg');
+  expect(await bezPrzewijaniaWBok(page)).toBe(true);
+});
+
+test('telefon: połączone i możliwe powtórki bez przewijania w bok', async ({ page }) => {
+  await otworzKarte(page, async (id) => {
+    const D = window.VildaDziennikOtylosci;
+    const migawka = (await window.VildaVault.getPatient(id)).snapshots[0].payload.obesityTherapyPoints;
+    const dane = { type: 'continue', dateISO: '2026-11-10', ageYears: 13, ageMonths: 6, weight: 74.1, height: 163.4, drug: migawka[0].drug, dose: '2,4 mg / tydz.' };
+    const nowy = D.planNowego(await D.wczytaj(id, migawka), id, dane);
+    await D.zapisz(id, nowy.wersje);
+    const p = (await D.wczytaj(id, migawka)).punkty.find((x) => x.id === nowy.entryId);
+    await D.zapisz(id, D.planMigracji({ niezmigrowane: [{ id: String(p.id), punkt: p }] }, id));
+    await D.zapisz(id, D.planNowego(await D.wczytaj(id, migawka), id, dane).wersje); // ten sam pomiar wpisany drugi raz
+  });
+  await widok(page, /^Wpisy/).click();
+  await expect(widok(page, /^Wpisy/)).toHaveText('Wpisy (4)');
+  const dopisek = page.locator('.vdo-list > .vdo-item .vdo-dop');
+  await expect(dopisek).toHaveText(['Możliwa powtórka wpisu z 10.11.2026. Jeżeli to ten sam pomiar, usuń jeden z nich.']);
+  const rozwin = page.getByRole('button', { name: /^Połączone powtórki \(1\)/ });
+  await rozwin.scrollIntoViewIfNeeded();
+  expect(await wysokosc(rozwin)).toBeGreaterThanOrEqual(44);
+  await rozwin.click();
+  await expect(rozwin).toHaveAttribute('aria-expanded', 'true');
+  const polaczone = page.locator('.vdo-list-copies');
+  await expect(polaczone).toContainText('Liczy się raz, jako wpis z 10.11.2026.');
+  expect(await wEkranie(polaczone)).toBe(true);
+  expect(await bezPrzewijaniaWBok(page)).toBe(true);
 });
