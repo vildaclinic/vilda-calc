@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 import { authProductionFunction, authProductionSource } from '../support/search-return-auth-harness.mjs';
@@ -101,6 +102,14 @@ describe('production encrypted Search UI handoff', () => {
     expect(destination.store.getItem(KEY)).toBe(before); expect(destination.session.getItem(SESSION)).toBe(owner);
     expect(typeof owner).toBe('string'); expect(owner.length).toBeGreaterThan(0);
     expect(await destination.api.read(ticket().id)).toEqual({ ...ticket(), expiresAt: expect.any(Number) });
+  });
+
+  it('every page of the app can be the source of the return', async () => {
+    const root = new URL('../../', import.meta.url);
+    for (const sourcePath of readdirSync(root).filter(name => name.endsWith('.html'))) {
+      const e = await fixture();
+      expect(await e.api.prepare({ ...ticket(), sourcePath }), sourcePath).toEqual({ id: ticket().id });
+    }
   });
 
   it.each(['https://foreign.invalid/index.html', 'javascript:alert(1)', '../index.html', 'index.html?query=Fikcyjna', 'index.html#Fikcyjna', 'unknown.html'])('rejects unapproved source %s before storing anything', async path => {

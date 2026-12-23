@@ -147,9 +147,13 @@ if(direct&&visit&&statusChoiceCurrent()){
   // the previous height is not an edit by the clinician, so it must not reset
   // the intake half of those pairs: a visit with a broken pair cannot be saved.
   // Only the current intake row goes, because its measurements are gone.
-  var keepIntakePairs=window.vildaCurrentGrowthHistoryRestore?.()?.createdPairs.length>0,
+  // An older save can lack the intake history itself. The table then holds only
+  // rows made by the app. Emptying it here and rebuilding it later would make
+  // the empty visit look edited.
+  var intakeRestore=window.vildaCurrentGrowthHistoryRestore?.(),
+    keepIntakeRows=intakeRestore?.createdPairs.length>0||intakeRestore?.presence?.intake===false,
     intakeResetGuard=window.__vildaSuspendIntakeUserReset;
-  if(keepIntakePairs)window.__vildaSuspendIntakeUserReset=true;
+  if(keepIntakeRows)window.__vildaSuspendIntakeUserReset=true;
   try{
     ["weight","height","waistCm","hipCm"].forEach(function(id){
       var field=document.getElementById(id);
@@ -157,11 +161,11 @@ if(direct&&visit&&statusChoiceCurrent()){
       field.value="";
       field.dispatchEvent(new Event("input",{bubbles:true}));
       field.dispatchEvent(new Event("change",{bubbles:true}));
-      if(keepIntakePairs&&(id==="weight"||id==="height"))
+      if(keepIntakeRows&&(id==="weight"||id==="height"))
         document.querySelector('#intakeMeasurements .measure-row-intake[data-locked="true"]')?.remove();
     });
   }finally{
-    if(keepIntakePairs)window.__vildaSuspendIntakeUserReset=intakeResetGuard;
+    if(keepIntakeRows)window.__vildaSuspendIntakeUserReset=intakeResetGuard;
   }
 }
 // P-WIEK-NOWY-POMIAR: pola nowej wizyty od razu w sesji wspólnej (opis przy publishNewVisitFields).
@@ -330,11 +334,20 @@ function mirrorPresentOnce(callback){
       const account = JSON.parse(storage.getItem('vilda-vault-session-v2'))?.userId || null;
       const userId = window.VildaSession?.getCurrentUser()?.userId || null;
       if (account !== userId || (pid && !userId) || (userId && !window.VildaSession.isLoggedIn())) return null;
-      const main = window.VildaPersistence.readMainSession({strict: true});
-      const visit = main?.visit;
+      const adapter = window.VildaPersistence;
+      const main = adapter.readMainSession({strict: true});
+      // The adapter hides an account's draft while its plan is being confirmed.
+      // The visit is still open: its identifiers name the owner now, and the
+      // measurements follow with vilda:growth-mode-changed. A guest has no
+      // plan to wait for.
+      const plan = window.VildaGrowthMode;
+      const waiting = userId && !main && !plan?.free() && !plan?.pro() && !adapter.isGrowthSessionBlocked?.()
+        && adapter.readMainSessionVisit?.() || null;
+      const visit = main?.visit || waiting;
       if ((visit?.patientId || main?.patientId || null) !== pid || (main?.patientId && main.patientId !== pid)) return null;
       const owner = JSON.stringify([userId, pid, visit?.visitId || null]);
       const token = window.parent.VildaShell?.getPatientContextToken?.();
+      if (waiting) return { owner, token, user: null };
       const source = main?.user || (!pid && !userId && window.VildaPersistence.readShared({ensurePersist: false})) || {};
       const user = steroids
         ? { weight: String(source.weight ?? ''), height: String(source.height ?? '') }
@@ -409,16 +422,18 @@ function mirrorPresentOnce(callback){
       byId('calculationSource').textContent = '';
       byId('calculationLocal').textContent = '';
     }
+    function localValue(id) { return id === 'groupToggle' ? byId(id).checked : byId(id).value; }
     function describeLocal() {
       const local = {};
-      for (const id of fields) local[id] = id === 'groupToggle' ? byId(id).checked : byId(id).value;
+      for (const id of fields) local[id] = localValue(id);
       byId('calculationLocal').textContent = 'W kalkulatorze — ' + describe(local) + '.';
     }
     function present() {
       for (const id of fields) {
         if (current.manual.has(id) || current.user[id] === null) continue;
         if (id === 'groupToggle') byId(id).checked = current.user[id];
-        else byId(id).value = current.user[id];
+        // Writing even an equal value would drop an unfinished "46." and move the caret.
+        else if (byId(id).value !== current.user[id]) byId(id).value = current.user[id];
       }
       if (!steroids) byId('childFields').style.maxHeight = byId('groupToggle').checked ? '400px' : '0';
       if (current.review) {
@@ -438,18 +453,25 @@ function mirrorPresentOnce(callback){
       const next = readContext();
       if (current === undefined || current?.owner !== next?.owner || current?.token !== next?.token) {
         clear();
-        if (next) {
-          current = {...next, manual: new Set(), review: false};
-          if (!initialized) restore?.(current);
-          initialized = true;
-          present();
-        }
-      } else if (next && Object.keys(next.user).some(key => current.user[key] !== next.user[key])) {
+        if (next) current = {...next, user: null, manual: new Set(), touched: new Set(), review: false};
+      }
+      // Without confirmed measurements keep the fields and corrections of the same owner.
+      if (next?.user && Object.keys(next.user).some(key => current.user?.[key] !== next.user[key])) {
+        const early = current.user ? null : [...current.manual];
         current.user = next.user;
-        if (current.manual.size) {
+        current.restorable = next.restorable;
+        if (early) {
+          // The saved draft returns, except for what was typed before the
+          // measurements arrived. An equal value needs no comparison.
+          for (const id of early) if (localValue(id) === current.user[id]) current.manual.delete(id);
+          if (!initialized) restore?.(current);
+          if (early.some(id => current.manual.has(id))) current.review = true;
+          pendingReviewSave = !!save && current.touched.size > 0;
+        } else if (current.manual.size) {
           current.review = true;
           pendingReviewSave = !!save;
         }
+        initialized = true;
         present();
       }
       // A second correction can restore the original measurements. Even
@@ -479,7 +501,7 @@ function mirrorPresentOnce(callback){
     byId('confirmLocalData').addEventListener('click', () => confirm(false));
     byId('resetBtn')?.addEventListener('click', resetReview);
     for (const type of ['vilda:patient-context-changed', 'vilda:auth-loaded', 'vilda:auth-boot-settled',
-      'vilda:session-changed', 'vilda:patient-loaded', 'vilda:main-session-restored']) document.addEventListener(type, refresh);
+      'vilda:session-changed', 'vilda:patient-loaded', 'vilda:main-session-restored', 'vilda:growth-mode-changed']) document.addEventListener(type, refresh);
     window.addEventListener('vilda:user-state-cleared', clear);
     window.addEventListener('pageshow', refresh);
     window.addEventListener('focus', refresh);
@@ -495,7 +517,12 @@ function mirrorPresentOnce(callback){
     }
     for (const event of ['input', 'change']) {
       form.addEventListener(event, e => {
-        if (fields.includes(e.target.id)) current?.manual.add(e.target.id);
+        const waiting = current && !current.user;
+        // A mirrored measurement is not the clinician's correction.
+        if (!waiting || window.__vildaLustroWpis !== true) {
+          if (fields.includes(e.target.id)) current?.manual.add(e.target.id);
+          if (waiting) current.touched.add(e.target.closest?.('.dose-row') ? 'sourceRows' : e.target.id);
+        }
         if (refresh()?.review) describeLocal();
       }, true);
     }

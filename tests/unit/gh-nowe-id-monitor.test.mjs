@@ -43,17 +43,21 @@ describe('P-GH-NOWE-ID-MONITOR: monitor GH nadaje id nowym punktom przez VildaGh
     expect(tekst.split(ID_KARTY).length - 1).toBe(1);
     expect(tekst.split(ID_WSTECZNEGO).length - 1).toBe(1);
     expect(tekst).not.toContain('Math.random');
-    // Oba odczyty zegara dotyczą wyłącznie ważności zamiaru GH, nie id punktu:
+    // Od P-GH-DO-KARTY 5b (2026-12-22) odbiornik skoku ma własny plik, więc monitor nie czyta zegara wcale.
+    expect(tekst.split('Date.now()').length - 1).toBe(0);
+    // Oba odczyty zegara w odbiorniku (vilda_skok_docpro.js) dotyczą wyłącznie ważności zamiaru GH, nie id punktu:
     // czasu oczekiwania i zegara aktualnej odszyfrowanej dzierżawy. Transport
     // sprawdza ten sam pierwotny znacznik czasu przed wydaniem dzierżawy.
-    expect(tekst.split('Date.now()').length - 1).toBe(2);
+    const odbiornik = zrodlo('vilda_skok_docpro.js');
+    expect(odbiornik).not.toContain('Math.random');
+    expect(odbiornik.split('Date.now()').length - 1).toBe(2);
     const transport = zrodlo('vilda_ui_intents.js');
     expect(transport.split('GH_TTL = 60000').length - 1).toBe(1);
     expect(transport.split("function expired(kind, value) { return kind === 'gh-jump' && typeof value.ts === 'number' && Date.now() - value.ts > GH_TTL; }").length - 1).toBe(1);
     expect(transport.split("if (expired(kind, value)) { retire(owner, reservation, raw); return null; }").length - 1).toBe(1);
-    expect(tekst.split('claim.transportLease = lease;\n      const intent = lease.value;\n      claim.intent = intent;').length - 1).toBe(1);
-    expect(tekst.split("if (typeof intent.ts === 'number') {\n        claim.expiry = window.setTimeout(\n          function () {\n            ghJumpCancel(claim);\n          },\n          Math.max(0, Math.min(60000, 60000 - (Date.now() - intent.ts))),").length - 1).toBe(1);
-    expect(tekst.split("if (intent && typeof intent.ts === 'number') {\n        claim.expiry = window.setTimeout(cancel, Math.max(0, Math.min(60000, 60000 - (Date.now() - intent.ts))));").length - 1).toBe(1);
+    expect(odbiornik.split('claim.transportLease = lease;\n      const intent = lease.value;\n      claim.intent = intent;').length - 1).toBe(1);
+    expect(odbiornik.split("if (typeof intent.ts === 'number') {\n        claim.expiry = window.setTimeout(\n          function () {\n            ghJumpCancel(claim);\n          },\n          Math.max(0, Math.min(60000, 60000 - (Date.now() - intent.ts))),").length - 1).toBe(1);
+    expect(odbiornik.split("if (intent && typeof intent.ts === 'number') {\n        claim.expiry = window.setTimeout(cancel, Math.max(0, Math.min(60000, 60000 - (Date.now() - intent.ts))));").length - 1).toBe(1);
   });
 
   it('k-ty nowy punkt (z karty albo wsteczny) ma id wydane w tej chwili przez noweId() modułu: idDeterministyczne(k)', () => {

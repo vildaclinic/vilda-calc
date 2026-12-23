@@ -38,8 +38,9 @@ const applied = history => ({ user: USER, ghTherapyPoints: POINTS, intake: { his
 
 describe('removedGhPointMeasurements: punkty wizyty odtworzonej, których nie ma na żadnej bieżącej liście', () => {
   const { removedGhPointMeasurements: removed } = load();
-  it('punkt usunięty z obu list → jego pomiar [miesiące, wzrost, masa]', () => {
-    expect(removed(applied([]), [[POINTS[1]], [POINTS[1]]])).toEqual([JSON.stringify([123, 136, 29])]);
+  it('punkt usunięty z obu list → jego pomiar [miesiące, wzrost, masa] i identyfikator', () => {
+    expect(removed(applied([]), [[POINTS[1]], [POINTS[1]]]))
+      .toEqual([{ id: 'fikc-1', uid: null, dateISO: null, key: JSON.stringify([123, 136, 29]) }]);
   });
   it('punkt obecny choć na jednej liście (DocPro albo Start) nie jest usunięty', () => {
     expect(removed(applied([]), [[POINTS[1]], POINTS])).toEqual([]);

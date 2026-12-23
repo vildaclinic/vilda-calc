@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { transformSource } from './source-byte-delta.mjs';
+import { applyTempoGhCopyVaultDelta, restoreTempoGhCopyVaultBaseline } from './tempo-gh-kopia-vault-delta.mjs';
+import { applyIntakeCopyVaultDelta, restoreIntakeCopyVaultBaseline } from './intake-copy-correction-vault-delta.mjs';
 
 // Keep the pre-fix session functions byte-exact for the historical vault checks.
 // The current implementation is reviewed in the readable fragment.
@@ -21,9 +23,10 @@ const layer = {
 };
 
 export function restoreSessionRestoreVaultBaseline(source) {
+  source = restoreTempoGhCopyVaultBaseline(restoreIntakeCopyVaultBaseline(source));
   return source.includes('function restoreOwnsSession(') ? transformSource(source, true, layer) : source;
 }
 
 export function applySessionRestoreVaultDelta(source) {
-  return transformSource(source, false, layer);
+  return applyIntakeCopyVaultDelta(applyTempoGhCopyVaultDelta(transformSource(source, false, layer)));
 }

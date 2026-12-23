@@ -215,7 +215,7 @@ describe('Chrome: the first document restores its selected patient without an em
     h.win.location.hash = '#/docpro'; h.win.location.href = 'https://fikcyjne.invalid/app.html#/docpro'; h.paint();
     expect(h.statuses[1].button.hidden).toBe(true);
   });
-  it.each(['cukrzyca', 'notatki', 'terminarz', 'lab', 'homa', 'steroidy', 'edu', 'ustawienia'])(
+  it.each(['cukrzyca', 'notatki', 'terminarz', 'lab', 'gh', 'homa', 'steroidy', 'edu', 'ustawienia'])(
     'shows only a temporary status while a tool loads at #/%s, even if its bridge never starts', route => {
       const h = startupMenuEnvironment({ page: 'app.html', hash: '#/' + route });
       h.state.boot = true; h.state.unlocked = true; h.paint();
