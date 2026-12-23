@@ -325,8 +325,16 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     odrzucić albo anulować czynność. Odrzucenie nie zmienia zapisanej
     dokumentacji. Nie proponuj odrzucenia, gdy plan jest dopiero potwierdzany.
     Decyzja o konflikcie pozostaje niegotowa do zapisu (`ready:false`), a okno
-    opiera się na osobnym polu `planConflict`. Nadal obowiązują pkt 33, 34 i 38
-    oraz P-PRO-HISTORY.
+    opiera się na osobnym polu `planConflict`. Po otwarciu strony aplikacja sama
+    pyta o niezapisany szkic: „Odrzuć szkic” albo „Zostaw”. „Zostaw” zachowuje
+    szkic do wylogowania lub zamknięcia tej karty przeglądarki. Nie zapisuj wtedy
+    nowych danych i nie dopisuj ich do szkicu. Nie podawaj, czyj to szkic ani co
+    zawiera. Odrzucenie czyści też inne kalkulatory, więc uprzedź o tym, także
+    gdy ich panele nie są otwarte, a dane czekają w pamięci tej karty
+    przeglądarki. Danym kalkulatora bez oznaczenia planu nie przypisuj planu.
+    Szkic gościa nie jest szkicem konta Free. Blokada bez żadnych danych
+    znika sama przed pierwszym wpisem. Gdy nie da się ocenić, czy są dane, blokada
+    zostaje. Nadal obowiązują pkt 33, 34 i 38 oraz P-PRO-HISTORY.
 
 ## 3. Reguły do brania pod uwagę
 

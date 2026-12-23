@@ -41,6 +41,8 @@ R += ".vug--visit{max-width:580px;padding:24px 26px 20px}.vug--visit .vug-head{m
   ".vug--visit .vug-card{padding:10px 14px}.vug--visit .vug-body{font-size:14px;line-height:20px}" +
   ".vug--visit .vug-actions{flex-direction:column;align-items:stretch;margin-top:14px}.vug--visit .vug-btn{font-size:16px}" +
   ".vug--visit .vug-btn.vug-link{min-height:44px}}";
+// Pytanie zadane przez stronę: przyciski są przygaszone, dopóki nie przyjmują odpowiedzi.
+R += ".vug[tabindex]{outline:none}.vug--wait .vug-btn{opacity:.55;cursor:default}";
 function VildaVisitSwitchCard(label, card, pill) {
   card = card || {};
   return n("div", { class: "vug-card" + (pill ? pill.className === "dirty" ? " is-dirty" : "" : " is-target") }, [
@@ -117,7 +119,7 @@ function VildaKlirensGuardNote(reason) {
     " odrzuci obliczenie także po zapisie danych pacjenta. Wróć do obliczenia, aby je zachować.";
 }
 
-var b=!1;
+var b=!1, openedQuestion = null;
 /* Destructive actions inspect the current form. Reading this decision never
  * flushes autosave, publishes a new saved reference, or waits for debounce. */
 function VildaGuardCurrentDecision() {
@@ -173,12 +175,49 @@ function VildaGuardUnavailable(changed, state) {
 }
 // P-PRO-HISTORY (decyzja właściciela 2026-12-22): dane wpisane w innym planie lub
 // przed zalogowaniem można tylko odrzucić. Okno nie pokazuje, czyje to dane.
-function VildaGuardPlanCopy(reason) {
+function VildaGuardPlanCopy(reason, kept) {
+  var entries = f.VildaDataImportExport?.openEntries?.() || {}, others = entries.others ? "Usunie też dane wpisane w innych kalkulatorach. " : "";
+  if (reason === "opened") return VildaGuardKeptDraftCopy(kept, entries, others);
   var end = reason === "closePatient" ? ["zamknąć kartę", "zamknij"] : reason === "clear" ? ["wyczyścić formularz", "wyczyść"] : ["przejść dalej", "przejdź dalej"];
+  // Blokuje sam szkic. To, co jest w formularzu, wpisano już w bieżącym planie. Gdy plan szkicu wrócił
+  // w otwartej stronie, szkicu nie trzeba odrzucać, wystarczy odświeżyć stronę.
+  if (kept) return { variant: "dirty", kicker: "Niezapisany szkic", title: "Odrzucić szkic i " + end[0] + "?",
+    body: "W tej karcie przeglądarki czeka niezapisany szkic" + (kept.returned
+      ? ". Aby do niego wrócić, wybierz „Anuluj” i odśwież stronę. "
+      : " " + VildaGuardDraftSource(kept)[0] + ". Dopóki go nie odrzucisz, nie zapiszesz nowych danych. ") +
+      "Odrzucenie usunie szkic i wszystko, co jest teraz w formularzu. " + others + "Zapisane karty pacjentów się nie zmienią.",
+    primary: "", discard: "Odrzuć szkic i " + end[1], cancel: "Anuluj" };
   return { variant: "dirty", kicker: "Dane z innego planu lub sprzed zalogowania", title: "Odrzucić te dane i " + end[0] + "?",
     body: "Wpisano je w innym planie albo przed zalogowaniem na to konto. Nie można ich zapisać ani przenieść. " +
-      "Odrzucenie usunie wszystko z formularza. Zapisane karty pacjentów się nie zmienią.",
+      "Odrzucenie usunie wszystko z formularza. " + others + "Zapisane karty pacjentów się nie zmienią.",
     primary: "", discard: "Odrzuć dane i " + end[1], cancel: "Anuluj" };
+}
+// Niezapisany szkic, który został w tej karcie przeglądarki. Bez nazwiska i bez treści:
+// szkic mógł wpisać ktoś, kto pracował tu przed zalogowaniem. Wylogowanie, także po
+// bezczynności, usuwa niezapisaną pracę tej karty przeglądarki (vildaEndTabSession).
+function VildaGuardDraftSource(kept) {
+  return {
+    pro: ["z planu PRO", "wpisano w planie PRO. W planie bezpłatnym nie można ich zapisać."],
+    free: ["z planu bezpłatnego", "wpisano w planie bezpłatnym. Nie można ich przenieść do PRO."],
+    guest: ["sprzed zalogowania", "wpisano przed zalogowaniem na to konto. Nie można ich na nim zapisać."]
+  }[kept.from];
+}
+// Zapis kalkulatora, np. Klirensu, nie ma oznaczenia planu. Gdy szkic formularza jest pusty, okno nie
+// twierdzi więc, w którym planie wpisano te dane.
+function VildaGuardKeptDraftCopy(kept, entries, others) {
+  var from = VildaGuardDraftSource(kept), tools = entries.form === false;
+  return { variant: "dirty", kicker: "Niezapisany szkic" + (tools ? "" : " " + from[0]), title: "Odrzucić niezapisany szkic?",
+    body: (tools ? "W kalkulatorach są niezapisane dane. Mogą pochodzić " + from[0] + "." : "Te dane " + from[1]) + " „Odrzuć szkic” usunie je i " +
+      (entries.page ? "wszystko, co jest teraz w formularzu. " : "wyczyści formularz. ") + (tools ? "" : others) + "Zapisane karty pacjentów się nie zmienią.",
+    note: "„Zostaw” zachowa szkic do wylogowania (także automatycznego) lub zamknięcia tej karty przeglądarki. " + (kept.from === "pro"
+      ? "Jeśli wcześniej odnowisz PRO, szkic wróci po odświeżeniu strony. Do tego czasu nie zapiszesz tu nowych danych."
+      : "Dopóki go nie odrzucisz, nie zapiszesz tu nowych danych."),
+    primary: "", discard: "Odrzuć szkic", cancel: "Zostaw" };
+}
+// Strona przywrócona przez „Wstecz” może mieć otwarte okno o szkicu, na który odpowiedziano już na
+// innej stronie. Nowy szkic ma inny identyfikator, więc wymaga własnego pytania.
+function VildaGuardKeptDraftId() {
+  return f.VildaPersistence?.keptGrowthDraft?.()?.id || null;
 }
 // Blokadę zdejmuje tylko pełne „Wyczyść” tej strony; powłoka powtarza je w swoich
 // panelach. Wynik: "done", "discarded" (wybór trzeba powtórzyć) albo "refused".
@@ -194,6 +233,17 @@ function VildaGuardDiscardPlanDraft(waiting) {
     button.__vugClearBypass = true;
     try { button.click(); } finally { button.__vugClearBypass = false; }
   }, waiting);
+}
+// Rozpoznanie z Szybkiej ścieżki czeka w osobnym szkicu. Należy do odrzuconych danych.
+function VildaGuardDropRapidDraft() {
+  try { if (f.VildaPersistence.isGrowthSessionBlocked() === false) f.VildaUiIntents?.clear?.("rapid-draft"); } catch (_) {}
+}
+// Odrzucenie czyści też „Jednostki lab.”. Niezapisane wyniki zatrzymują je, jak „Wyczyść” z menu.
+function VildaGuardLabResults() {
+  var state = "ready";
+  try { if (f.frameElement?.classList?.contains?.("app-pane")) state = f.parent.VildaShell?.getLabClearState?.() || "ready"; } catch (_) { state = "busy"; }
+  return state === "ready" ? "" : state === "pending" ? "W Jednostkach lab. są niezapisane wyniki. Zapisz je lub wyczyść pola badania."
+    : "Nie można teraz sprawdzić wyników. Dokończ pracę w Jednostkach lab. i spróbuj ponownie.";
 }
 function I(options) { return VildaGuardRunDecision(options, VildaGuardCurrentDecision()); }
 function VildaGuardRunDecision(options, decision) {
@@ -225,9 +275,10 @@ function VildaGuardRunDecision(options, decision) {
   var planDraft = plan && !clcrOnly && (decision.planConflict === "draft" || state === "new_patient");
   var waiting = plan && reason === "load" ? f.VildaDataImportExport?.waitingPatientLoad?.() || null : null;
   function planProceed(next) {
-    if (reason !== "load") { next(); return; }
+    if (reason !== "load") { next(); VildaGuardDropRapidDraft(); return; }
     function again() { cancel(); try { f.alert("Dane odrzucono. Wybierz pacjenta ponownie."); } catch (_) {} }
     var result = b ? "refused" : VildaGuardDiscardPlanDraft(waiting);
+    if (result !== "refused") VildaGuardDropRapidDraft();
     // Wyczyszczony formularz kończy swoje zerowe timery, zanim wypełni go nowy pacjent.
     if (result === "done") f.setTimeout(function () {
       if (waiting && f.VildaDataImportExport?.waitingPatientLoad?.() !== waiting) again(); else next();
@@ -240,6 +291,8 @@ function VildaGuardRunDecision(options, decision) {
     return;
   }
   if (decision.legacy) B();
+  // Czynność lekarza ma własne pytanie. Pytanie zadane po otwarciu strony ustępuje mu bez wyboru.
+  if (openedQuestion) openedQuestion.close();
   var doc = p();
   if (!doc || !doc.body) { if (closing) cancel(); else proceed(); return; }
   if (b) { if (closing) cancel(); return; }
@@ -301,9 +354,11 @@ function VildaGuardRunDecision(options, decision) {
       body: "Wyczyścisz bieżącą pracę. Zapisana dokumentacja pozostanie w bazie.",
       primary: "", discard: "Wyczyść", cancel: "Anuluj" };
   }
-  if (planDraft) { visit = null; isNew = false; patient = null; saveBlocked = false; copy = VildaGuardPlanCopy(reason); }
+  function planCopy() { return VildaGuardPlanCopy(reason, options.keptDraft || f.VildaPersistence?.keptGrowthDraft?.()); }
+  var draftId = planDraft ? VildaGuardKeptDraftId() : null;
+  if (planDraft) { visit = null; isNew = false; patient = null; saveBlocked = false; copy = planCopy(); }
   if (visit) copy = VildaVisitSwitchCopy(visit, mainDirty, copy);
-  var note = planDraft ? clcrPending ? "Odrzucenie usunie też niezapisane oznaczenia i wynik Klirensu." : ""
+  var note = planDraft ? [copy.note, clcrPending && reason !== "opened" ? "Odrzucenie usunie też niezapisane oznaczenia i wynik Klirensu." : ""].filter(Boolean).join(" ")
     : [options.extraNote, clcrPending && mainDirty ? VildaKlirensGuardNote(reason) : "",
     visit && clcrPending && !mainDirty ? "Przejście odrzuci też niezapisane oznaczenia i wynik Klirensu." : ""].filter(Boolean).join(" ");
   P(); b = true;
@@ -324,7 +379,7 @@ function VildaGuardRunDecision(options, decision) {
     : patient ? n("div", { class: "vug-who" }, [n("span", { class: "dot dirty" }), n("span", {}, [n("span", { text: "Otwarty: " }), n("b", { text: patient })])]) : null;
   var actions = !visit ? [save, discard, back]
     : mainDirty ? [save, ret, n("div", { class: "vug-links" }, [discard, back])] : [save, discard, ret, back];
-  var dialog = n("div", { class: "vug" + (clcrPending ? " vug--klirens" : "") + (visit ? " vug--visit" : ""),
+  var dialog = n("div", { class: "vug" + (clcrPending ? " vug--klirens" : "") + (visit ? " vug--visit" : ""), tabindex: reason === "opened" ? "-1" : null,
     role: modalOwner ? null : "dialog", "aria-modal": modalOwner ? null : "true", "aria-label": modalOwner ? null : copy.title }, [
     n("div", { class: "vug-head" }, [visit ? null : n("div", { class: "vug-ic " + copy.variant, "aria-hidden": "true", text: isNew && !unbound ? "＋" : "✎" }),
       n("div", {}, [n("div", { class: "vug-kicker " + copy.variant, text: copy.kicker }), n("div", { class: "vug-ttl", text: copy.title })]), dismiss]),
@@ -355,7 +410,7 @@ function VildaGuardRunDecision(options, decision) {
   }
   function close() {
     if (closed) return;
-    closed = true; b = false;
+    closed = true; b = false; openedQuestion?.release(); openedQuestion = null;
     if (pending) { releaseRequest(pending); pending = null; }
     if (modalOwner) {
       modalOwner.removeEventListener("close", ownerClosed);
@@ -469,6 +524,15 @@ function VildaGuardRunDecision(options, decision) {
   discard.addEventListener("click", function () {
     if (discard.disabled) return;
     if (!currentAction()) { stale(); return; }
+    var otherDraft = planDraft && VildaGuardKeptDraftId() !== draftId;
+    if (otherDraft && reason !== "opened") { stale(); return; }
+    if (reason === "opened") {
+      if (otherDraft) { close(); VildaGuardPlanLater(0); return; }
+      var results = VildaGuardLabResults();
+      if (results) { showError(results); return; }
+      // Formularz wypełnił się już przy otwartym oknie. Odpowiedź musi dotyczyć prawdziwego tekstu.
+      if (planCopy().body !== copy.body) { close(); VildaGuardPlanLater(0); return; }
+    }
     // P-WIZYTA-ZMIANA-PACJENTA (decyzja właściciela 2026-12-08): a caller that
     // passes onDiscard learns what this question named for discarding, so the
     // pane loading the next person does not ask about the same changes again.
@@ -494,10 +558,12 @@ function VildaGuardRunDecision(options, decision) {
       if (!back.disabled) finish(cancel);
     }
   }
+  if (reason === "opened") openedQuestion = { close: close, backdrop: backdrop, id: options.keptDraft.id,
+    generation: f.VildaPersistence.growthGeneration(), release: VildaGuardCalmAnswer(doc, backdrop, dialog) };
   doc.addEventListener("keydown", escape, true);
   backdrop.addEventListener("click", function (event) { if (event.target === backdrop && !back.disabled) finish(cancel); });
   try {
-    (visit ? (mainDirty ? (save.hidden ? ret : save) : discard) : saveBlocked ? back : save.hidden ? discard : save).focus();
+    (visit ? (mainDirty ? (save.hidden ? ret : save) : discard) : reason === "opened" ? dialog : saveBlocked ? back : save.hidden ? discard : save).focus();
   } catch (_) {}
   dialog.addEventListener("keydown", function (event) {
     if (event.key !== "Tab") return;
@@ -506,9 +572,132 @@ function VildaGuardRunDecision(options, decision) {
     });
     if (!buttons.length) return;
     var first = buttons[0], last = buttons[buttons.length - 1], active = doc.activeElement;
-    if (event.shiftKey && active === first) { event.preventDefault(); last.focus(); }
+    // Z samego okna Tab prowadzi do bezpiecznego przycisku.
+    if (active === dialog) { event.preventDefault(); back.focus(); }
+    else if (event.shiftKey && active === first) { event.preventDefault(); last.focus(); }
     else if (!event.shiftKey && active === last) { event.preventDefault(); first.focus(); }
   });
+}
+// Okno, które otwiera się samo, trafia w środek pisania, stuknięcia albo podwójnego kliknięcia. Odpowiedzią
+// jest dopiero dotyk lub klawisz zaczęty po sekundzie spokoju od pokazania okna. Litera albo cyfra znaczy,
+// że lekarz dalej pisze: fokus wraca na samo okno, w którym Enter i Spacja nic nie robią.
+function VildaGuardCalmAnswer(doc, backdrop, dialog) {
+  var timer = null, since = null, painted = false, closed = false, press = planPress ? false : null;
+  var frame = typeof f.requestAnimationFrame === "function" ? function (next) { f.requestAnimationFrame(next); } : function (next) { f.setTimeout(next, 0); };
+  function wait() {
+    if (!painted || closed) return;
+    since = null; dialog.classList.add("vug--wait"); f.clearTimeout(timer);
+    timer = f.setTimeout(function () { since = f.performance?.now?.() || 0; dialog.classList.remove("vug--wait"); }, 1000);
+  }
+  // Dotyk sprzed tej chwili mógł czekać w kolejce, gdy strona była zajęta.
+  function calm(event) { return since !== null && !(event.timeStamp < since); }
+  function stop(event) { event.preventDefault(); event.stopImmediatePropagation(); }
+  function key(event) {
+    if (!event.isTrusted) return;
+    var typed = !event.metaKey && (!event.ctrlKey || event.altKey) &&
+      (event.key !== " " && String(event.key).length === 1 || /^(Backspace|Delete|Dead|Process|Unidentified)$/.test(event.key));
+    var answer = /^(Tab|Enter|Escape| )$/.test(event.key), ready = calm(event);
+    if (ready && !typed && !(answer && event.repeat)) return;
+    wait();
+    if (typed) dialog.focus();
+    if (answer) stop(event);
+  }
+  function point(event) { if (event.isTrusted) { press = calm(event); if (!press) wait(); } }
+  function click(event) {
+    if (!event.isTrusted) return;
+    // Bez dotyku klika klawiatura albo czytnik ekranu.
+    var ready = event.detail > 1 ? false : event.detail > 0 && press !== null ? press : calm(event);
+    press = null;
+    if (!ready) { stop(event); wait(); }
+  }
+  // Stuknięcie, które otworzyło okno, przenosi potem fokus do pola pod oknem.
+  function trap(event) { if (!closed && !backdrop.contains(event.target)) dialog.focus(); }
+  dialog.classList.add("vug--wait");
+  frame(function () { frame(function () { painted = true; wait(); }); });
+  doc.addEventListener("keydown", key, true);
+  doc.addEventListener("focusin", trap, true);
+  backdrop.addEventListener("pointerdown", point, true);
+  backdrop.addEventListener("click", click, true);
+  return function () {
+    closed = true; f.clearTimeout(timer);
+    doc.removeEventListener("keydown", key, true); doc.removeEventListener("focusin", trap, true);
+  };
+}
+// P-PRO-HISTORY (decyzja właściciela 2026-12-22): po otwarciu strony niezapisany szkic z innego
+// planu lub sprzed zalogowania pyta sam, zanim lekarz wpisze dane, których nie zapisze.
+// Blokada bez żadnych danych znika bez pytania. „Zostaw” obowiązuje w tej karcie
+// przeglądarki, dopóki szkic, konto i plan są te same.
+var PLAN_DRAFT_KEPT = "vilda:planDraftKept", planTimer = null, planDelay = 0, planLeft = null, planPress = false, planTyped = 0;
+function VildaGuardPlanLater(delay) {
+  if (planTimer !== null) f.clearTimeout(planTimer);
+  planDelay = delay;
+  planTimer = f.setTimeout(VildaGuardCheckPlanDraft, delay);
+}
+function VildaGuardPlanRetry() { if (planDelay < 16000) VildaGuardPlanLater(planDelay ? planDelay * 2 : 250); }
+function VildaGuardPlanChanged() { planLeft = null; VildaGuardPlanLater(0); }
+// Pytanie nie może zasłonić logowania ani innego okna, także okna powłoki.
+function VildaGuardPageCovered(own) {
+  try {
+    return [f].concat(f.frameElement ? f.parent : []).some(function (view) {
+      var doc = view.document;
+      return !own && doc.visibilityState === "hidden" || doc.documentElement.classList.contains("vilda-auth-locked") ||
+        Array.from(doc.querySelectorAll('dialog[open],[aria-modal="true"],#vilda-auth-ui-root .vilda-auth-screen,#vilda-auth-ui-root .vilda-auth-patients,' +
+          '#vilda-auth-ui-root .vilda-auth-patient-card,#vilda-auth-ui-root .vilda-auth-overlay,#vildaLoadChoiceModal,#professionalOverlay,#rememberPwzOverlay,#zscoreLoadingOverlay'))
+          .some(function (node) { return !own?.contains(node) && node.getClientRects().length > 0 && view.getComputedStyle(node).visibility !== "hidden"; });
+    });
+  } catch (_) { return true; }
+}
+function VildaGuardCheckPlanDraft(touched) {
+  if (planTimer !== null) { f.clearTimeout(planTimer); planTimer = null; }
+  try {
+    var store = f.VildaPersistence, data = f.VildaDataImportExport, memory = store?.getStorage?.("session"), question = openedQuestion;
+    function loading() { return data.waitingPatientLoad() || memory.getItem("vilda:pendingPatientLoad") !== null; }
+    if (question) {
+      // Odpowiedź w innym panelu, inny szkic, zmiana planu, przejście do innego panelu albo nowe okno: pytanie znika bez wyboru.
+      if (!store.isGrowthSessionBlocked() || VildaGuardKeptDraftId() !== question.id || store.growthGeneration() !== question.generation || f.frameElement?.hidden ||
+          memory.getItem(PLAN_DRAFT_KEPT) === question.id || loading() || VildaGuardPageCovered(question.backdrop)) question.close();
+      VildaGuardPlanLater(250);
+      return;
+    }
+    if (b || typeof data?.releaseEmptyGrowthConflict !== "function" || store?.isGrowthSessionBlocked?.() !== true ||
+        f.frameElement?.hidden || planLeft === store.growthGeneration()) return;
+    var kept = store.keptGrowthDraft();
+    function left() { return kept && !kept.returned && memory.getItem(PLAN_DRAFT_KEPT) === kept.id; }
+    if (left()) return;
+    var decision = VildaGuardCurrentDecision();
+    if (decision.planConflict && data.releaseEmptyGrowthConflict(touched === true)) return;
+    if (decision.planConflict === "draft" && !kept && data.detachEmptyForms()) { kept = store.keptGrowthDraft(); if (left()) return; }
+    // Dane widoczne w formularzu mają pytanie przy czynności, która ich dotyczy.
+    if (decision.planConflict === "draft" && (!kept || kept.returned)) { planLeft = store.growthGeneration(); return; }
+    // DocPro pokazuje okno „Moduł profesjonalny” dopiero pod koniec otwierania strony.
+    if (decision.planConflict !== "draft" || !data.keptDraftMayHoldData() || loading() || VildaGuardPageCovered() ||
+        planDelay < 2000 && f.document.getElementById("professionalOverlay") && data.getInitialMainSessionRestoreState() === null) {
+      // Koniec odtwarzania i zamknięcie okna nie zawsze mają zdarzenie. Kliknięcie sprawdza od razu.
+      VildaGuardPlanRetry();
+      return;
+    }
+    // Pytanie nie przerywa pisania. Czeka na dwie sekundy przerwy.
+    if (Date.now() - planTyped < 2000) { VildaGuardPlanLater(2000); return; }
+    VildaGuardRunDecision({ reason: "opened", keptDraft: kept,
+      onProceed: function () { if (data.waitingPatientLoad() || VildaGuardDiscardPlanDraft(null) === "refused") { VildaGuardUnavailable(true); VildaGuardPlanChanged(); } },
+      onCancel: function () {
+        if (VildaGuardDecisionCurrent(decision)) try { memory.setItem(PLAN_DRAFT_KEPT, kept.id); } catch (_) { planLeft = store.growthGeneration(); }
+        else VildaGuardPlanChanged();
+      } }, decision);
+    if (openedQuestion) VildaGuardPlanLater(250);
+  } catch (_) { /* Bez pewnej odpowiedzi blokada zostaje, a pytanie zada czynność lekarza. */ }
+}
+function VildaGuardInstallPlanDraft(doc) {
+  ["vilda:growth-mode-changed", "vilda:auth-boot-settled", "vilda:auth-hidden", "vilda:initial-main-session-restore-settled",
+    "vilda:main-session-restored", "visibilitychange"].forEach(function (type) { doc.addEventListener(type, VildaGuardPlanChanged); });
+  // Ostatnia chwila przed pierwszym wpisem.
+  ["pointerdown", "focusin"].forEach(function (type) { doc.addEventListener(type, function () {
+    if (type === "pointerdown") planPress = true;
+    planDelay = 0; VildaGuardCheckPlanDraft(true);
+  }, true); });
+  ["pointerup", "pointercancel"].forEach(function (type) { doc.addEventListener(type, function () { planPress = false; }, true); });
+  ["keydown", "input"].forEach(function (type) { doc.addEventListener(type, function (event) { if (event.isTrusted) planTyped = Date.now(); }, true); });
+  try { if (f.frameElement) new f.MutationObserver(VildaGuardPlanChanged).observe(f.frameElement, { attributes: true, attributeFilter: ["hidden"] }); } catch (_) {}
 }
 function VildaGuardSamePatientReload(options) {
   options = options || {};
@@ -606,4 +795,4 @@ function D(e){try{/* P-POWLOKA-OBCY (2026-10-06): dokument nieaktualny (inna ram
     if(e)e.returnValue="";
     return "";
   }
-}catch{}}var A=!1;function C(){if(!A){var e=p();if(!(!e||typeof e.addEventListener!="function")){e.addEventListener("click",T,!0),A=!0;try{typeof f.addEventListener=="function"&&f.addEventListener("beforeunload",D)}catch{}}}}try{var z=p();z&&typeof z.addEventListener=="function"&&(z.readyState==="loading"?z.addEventListener("DOMContentLoaded",C,{once:!0}):C())}catch{}var W={run:I,confirmSamePatientReload:VildaGuardSamePatientReload,STYLE_ID:j,install:C,isClearInstalled:function(){return A},_decide:S,_hasPendingKlirens:VildaKlirensGuardHasPending,_hasUnsaved:k,_copy:N,_onClearCaptureClick:T,_onBeforeUnload:D};try{f&&(f.VildaUnsavedGuard=W)}catch{}typeof module<"u"&&module.exports&&(module.exports=W)})(typeof window<"u"?window:typeof globalThis<"u"?globalThis:this);
+}catch{}}var A=!1;function C(){if(!A){var e=p();if(!(!e||typeof e.addEventListener!="function")){e.addEventListener("click",T,!0),A=!0;VildaGuardInstallPlanDraft(e);try{typeof f.addEventListener=="function"&&f.addEventListener("beforeunload",D)}catch{}}}}try{var z=p();z&&typeof z.addEventListener=="function"&&(z.readyState==="loading"?z.addEventListener("DOMContentLoaded",C,{once:!0}):C())}catch{}var W={run:I,confirmSamePatientReload:VildaGuardSamePatientReload,STYLE_ID:j,install:C,isClearInstalled:function(){return A},_decide:S,_hasPendingKlirens:VildaKlirensGuardHasPending,_hasUnsaved:k,_copy:N,_onClearCaptureClick:T,_onBeforeUnload:D};try{f&&(f.VildaUnsavedGuard=W)}catch{}typeof module<"u"&&module.exports&&(module.exports=W)})(typeof window<"u"?window:typeof globalThis<"u"?globalThis:this);

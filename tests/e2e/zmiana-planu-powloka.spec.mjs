@@ -1,9 +1,9 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { expectShellSignIn, shellDocument, signIn } from '../support/bezczynnosc-karta.mjs';
 import { shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
-import { anuluj, bezStarychDanych, kartaOtwarta, kartoteka, konto, odrzuc, otworzBaze, sprawdzOkno, stan, stanPoWczytaniu, SZKIC,
-  ustawPlanPowloki, wpisz, wybierzZBazy } from '../support/zmiana-planu-okno.mjs';
+import { openAnonymousForm } from '../support/gabinet-visit-navigation.mjs';
+import { anuluj, bezStarychDanych, gosc, kartaOtwarta, kartoteka, konto, odpowiedz, odrzuc, otworzBaze, panel, planPoOdswiezeniu, sprawdzOkno, stan, stanPoWczytaniu, SZKIC,
+  ustawPlanPowloki, wpisz, wybierzZBazy, zaloguj } from '../support/zmiana-planu-okno.mjs';
 
 // P-PRO-HISTORY (decyzja właściciela 2026-12-22): zmiana planu albo konta przy otwartej powłoce.
 // Każdy panel trzyma własny formularz, a szkic jest wspólny. Lekarz odpowiada raz, w panelu,
@@ -12,43 +12,8 @@ import { anuluj, bezStarychDanych, kartaOtwarta, kartoteka, konto, odrzuc, otwor
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', actionTimeout: 20_000 });
 test.setTimeout(300_000);
 
-const PANELE = { start: 'Start', docpro: 'DocPro', klirens: 'Kalkulator klirensu', lab: 'Jednostki laboratoryjne' };
 const KLIRENS = 'Odrzucenie usunie też niezapisane oznaczenia i wynik Klirensu.';
 
-async function panel(page, klucz) {
-  await page.evaluate(trasa => window.VildaShell.navigate(trasa), klucz);
-  await expect(page.locator(`iframe.app-pane[title="${PANELE[klucz]}"]`)).toBeVisible({ timeout: 30_000 });
-  const ramka = await shellFrame(page, PANELE[klucz]);
-  await ramka.waitForFunction(() => window.VildaAuthUI?.isBootReady() && !document.documentElement.classList.contains('vilda-auth-locked'));
-  return ramka;
-}
-
-// Konto istnieje, ale karta przeglądarki pracuje bez logowania.
-async function gosc(page, plan) {
-  const { ids, komunikaty } = await konto(page, plan, { powloka: true });
-  const dokument = await shellDocument(page);
-  await page.evaluate(() => window.VildaVault.lock('manual'));
-  await expectShellSignIn(page, dokument);
-  await page.getByRole('button', { name: 'Korzystaj bez logowania', exact: true }).click();
-  await page.waitForFunction(() => window.VildaGuestMode === true && !document.documentElement.classList.contains('vilda-auth-locked'));
-  const start = await shellFrame(page);
-  await start.waitForFunction(() => window.VildaAuthUI?.isBootReady());
-  const wRamce = start.getByRole('button', { name: 'Korzystaj bez logowania', exact: true });
-  if (await wRamce.isVisible()) await wRamce.click();
-  await start.waitForFunction(() => window.VildaGrowthMode.free() && typeof window.collectUserData === 'function' &&
-    !document.documentElement.classList.contains('vilda-auth-locked') && !window.__vildaPersistRestoring &&
-    !window.VildaDataImportExport.isMainSessionRestorePending() && !window.VildaDataImportExport.isMainSessionAutosavePaused() &&
-    !window.VildaPersistence.isAutosaveSuppressed());
-  return { start, ids, komunikaty };
-}
-async function zaloguj(page, plan) {
-  await page.locator('button.chrome-menu-logout:visible').first().click();
-  await expect(page.locator('#vilda-auth-ui-root')).toBeVisible();
-  await signIn(page);
-  await page.waitForFunction(() => [...document.querySelectorAll('iframe.app-pane')].every(ramka =>
-    !ramka.contentWindow?.VildaVault || ramka.contentWindow.VildaVault.isUnlocked()));
-  await ustawPlanPowloki(page, plan);
-}
 async function bezPytan(page) {
   for (const dokument of page.frames()) await expect(dokument.locator('.vug-backdrop')).toHaveCount(0);
 }
@@ -96,9 +61,9 @@ test('gość po zalogowaniu na konto PRO: wybór pacjenta z DocPro pyta raz, a S
   expect(przed).toMatchObject({ blokada: true, gotowe: false, pacjent: null });
   await otworzBaze(page, docpro);
   await wybierzZBazy(docpro, ids.b);
-  await anuluj(docpro, 'dalej', przed);
+  await anuluj(docpro, 'dalejSzkic', przed);
   await wybierzZBazy(docpro, ids.b);
-  await odrzuc(docpro, 'dalej');
+  await odrzuc(docpro, 'dalejSzkic');
 
   const gabinet = await shellFrame(page);
   await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible({ timeout: 60_000 });
@@ -137,46 +102,31 @@ test('gość po zalogowaniu na konto Free: „Wyczyść” usuwa dane gościa ze
   expect(komunikaty).toEqual([]);
 });
 
-// Szkic z PRO ma same ustawienia, więc nie ma w nim czego odrzucać. Zapisany wprost, bo nowe
-// konto przechodzi w teście przez plan Free i aplikacja może wtedy odmówić zapisu szkicu.
-async function pustySzkic(start) {
-  await start.evaluate(() => sessionStorage.setItem('vildaMainSessionV1',
-    JSON.stringify({ version: 1, name: '', user: { sex: 'F' }, _vildaGrowthPlan: 'pro' })));
-}
-
-test('wygaśnięcie PRO przy pustych formularzach: „Wyczyść” w Klirensie o nic nie pyta', async ({ page }) => {
-  const { strona: start, komunikaty } = await konto(page, 'pro', { powloka: true });
-  const docpro = await panel(page, 'docpro'), klirens = await panel(page, 'klirens');
-  await pustySzkic(start);
-  await ustawPlanPowloki(page, 'free');
-  for (const dokument of [start, docpro, klirens]) {
-    await expect.poll(() => dokument.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().planConflict)).toBe('empty');
-  }
-  await (await visibleChromeMenu(page)).locator('[data-menu-clear]').click();
-  for (const dokument of [klirens, start, docpro]) await bezStarychDanych(dokument);
-  await bezPytan(page);
-  expect(komunikaty).toEqual([]);
-});
-
-test('wygaśnięcie PRO: „Wyczyść” w Klirensie pyta o dane wpisane potem tylko w Starcie', async ({ page }) => {
-  const { strona: start, komunikaty } = await konto(page, 'pro', { powloka: true });
-  await pustySzkic(start);
-  await ustawPlanPowloki(page, 'free');
-  for (const [id, wartosc] of Object.entries(SZKIC)) await start.locator('#' + id).fill(wartosc);
+test('po „Zostaw”: „Wyczyść” w Klirensie pyta o szkic i o dane wpisane potem tylko w Starcie', async ({ page }) => {
+  const { strona, komunikaty } = await konto(page, 'pro', { powloka: true });
+  await openAnonymousForm(strona);
+  await wpisz(strona);
+  await planPoOdswiezeniu(page, 'free');
+  await page.reload({ waitUntil: 'load' });
+  const start = await shellFrame(page);
+  await odpowiedz(start, 'Zostaw');
+  for (const [id, wartosc] of Object.entries({ ...SZKIC, lastName: 'Fikcyjna', firstName: 'Zofia', weight: '31' })) await start.locator('#' + id).fill(wartosc);
   await start.locator('#weight').blur();
   const przedStart = await stan(start);
-  expect(przedStart).toMatchObject({ blokada: true, pacjent: null, pola: { lastName: 'Testowa', height: '135', weight: '30' } });
-  expect(przedStart.szkic).not.toContain('Testowa');
+  expect(przedStart).toMatchObject({ blokada: true, pacjent: null, pola: { lastName: 'Fikcyjna', height: '135', weight: '31' } });
+  expect(przedStart.szkic).toContain('Testowa');
+  expect(przedStart.szkic).not.toContain('Fikcyjna');
 
-  // Klirens otwarty dopiero teraz nie dostał tych danych: w blokadzie nie trafiają do szkicu.
+  // Klirens nie dostał tych danych: w blokadzie nie trafiają do szkicu. Pytanie mówi, że znikną także one.
   const klirens = await panel(page, 'klirens');
   const przed = await stan(klirens);
   expect(przed).toMatchObject({ blokada: true, gotowe: false, pacjent: null, pola: { height: '', weight: '' } });
   await (await visibleChromeMenu(page)).locator('[data-menu-clear]').click();
-  await anuluj(klirens, 'wyczysc', przed);
+  await expect(await sprawdzOkno(klirens, 'wyczyscSzkic')).toContainText('Usunie też dane wpisane w innych kalkulatorach.');
+  await anuluj(klirens, 'wyczyscSzkic', przed);
   expect(await stan(start)).toEqual(przedStart);
   await (await visibleChromeMenu(page)).locator('[data-menu-clear]').click();
-  await odrzuc(klirens, 'wyczysc');
+  await odrzuc(klirens, 'wyczyscSzkic');
   await expect.poll(async () => (await stanPoWczytaniu(start)).pola, { timeout: 30_000 })
     .toEqual({ lastName: '', firstName: '', age: '', height: '', weight: '' });
   await bezPytan(page);
