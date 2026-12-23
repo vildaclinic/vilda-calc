@@ -58568,6 +58568,67 @@ swoje miejsce w historii. Obliczenie spożycia, jego jednostki i reguły
 zaokrąglania pozostają zgodne z dotychczasowym algorytmem.
 
 
+### P-PRO-HISTORY • Odświeżenie strony poza Startem (2026-12-22)
+
+**Problem.** Po odświeżeniu strony (F5, aktualizacja aplikacji) wraca ten panel,
+który był otwarty, na przykład DocPro, a Start odtwarza szkic wizyty w tle. Od
+2026-11-07 dwie zapisane historie pomiarów zachowują własne wiersze
+(P-STAN-PRODUCENCI). Zasada nie obejmowała Startu w tle, bo nie ma on prawa zapisu
+(P-SESJA-AKTYWNY-AUTOR). Łączył więc „Wzrastanie” i „Szacowane spożycie energii” po
+kolejności, a krótszą tabelę uzupełniał pomiarami z dłuższej. U pacjenta leczonego
+hormonem wzrostu do „Spożycia” trafiały tak również wiersze podań GH. DocPro liczy
+spożycie z tabeli Startu, dlatego dopisane pomiary zmieniały wynik i ostrzeżenia,
+a po zmianie masy albo zakończeniu wizyty trafiały do szkicu i do zapisu. Gdy pomiar
+miał identyfikator i stał w tabeli dwa razy, DocPro odmawiał zapisu, a „Zakończ
+wizytę” zostawiało wizytę otwartą.
+
+**Zasada.** Gdy szkic ma pomiary „Spożycia”, Start odtwarzany w tle przyjmuje obie
+historie tak samo jak Start otwarty na ekranie.
+- Dwie zapisane historie wracają bez zmian. Żaden pomiar nie przechodzi z jednej
+  tabeli do drugiej i nic nie łączy się po kolejności, także później, gdy lekarz
+  zmienia masę lub wzrost w DocPro. Łączy tylko wspólny identyfikator, jak dotąd.
+- Gdy szkic nie ma pomiarów „Spożycia” albo nie ma historii „Wzrastania”, w drugiej
+  tabeli powstaje robocza kopia, jak dotąd. Dotyczy to też „Spożycia” zapisanego
+  jako puste: na Starcie otwartym na ekranie zostaje puste, a Start w tle wypełnia je
+  pomiarami ze „Wzrastania”. Bez nich DocPro po odświeżeniu odmawiałby zapisu wizyty.
+  „Wzrastanie” zapisane jako puste zostaje puste także w tle, jak na Starcie na ekranie.
+- Zmiana działa tylko w pamięci otwartej strony. Start w tle nadal niczego nie
+  zapisuje (P-SPOZYCIE-SESJA).
+- Dotyczy wyłącznie odtworzenia szkicu. Wczytanie pacjenta, przywrócenie wersji
+  i przyjęcie danych z bazy nadal wymagają prawa zapisu. Bez potwierdzonego planu
+  konta i w panelu z danymi innego pacjenta nic się nie zmienia.
+
+**Wcześniejsze zapisy.** Zapisane wizyty się nie zmieniają. Pomiary dopisane przez ten
+błąd są prawdziwymi pomiarami pacjenta ze „Wzrastania”. Zostają w „Spożyciu” i przechodzą
+do następnej wizyty. Pomiar powtórzony bez identyfikatora po wczytaniu wizyty liczy się
+raz, jak dotąd.
+
+**Wpływ kliniczny: TAK.** Po odświeżeniu strony szacowane spożycie (kcal/d), porównanie
+z oczekiwanym przyrostem i ostrzeżenia o spadku masy liczą się z tych samych pomiarów
+co przed odświeżeniem. Pomiar, który jest tylko we „Wzrastaniu”, nie wpływa na nie ani
+przed odświeżeniem, ani po nim. Wyjątek to puste „Spożycie”: po odświeżeniu wynik liczy
+się, jak dotąd, z kopii pomiarów „Wzrastania”. Wzory, progi, jednostki i normy bez zmian. Populacja:
+dzieci i młodzież w PRO, gdy w „Spożyciu” brakuje części pomiarów ze „Wzrastania”,
+także samych wierszy podań GH.
+
+**Przykład (osoba fikcyjna).** Chłopiec, nowa wizyta 13 l. 5 mies., 160,4 cm, 47,6 kg,
+PAL 1,6. „Spożycie” ma jeden wcześniejszy pomiar: 12 l. 6 mies., 43 kg. „Wzrastanie” ma
+go również, a oprócz niego 7 l. 0 mies. 23,9 kg, 9 l. 0 mies. 29,9 kg, 10 l. 0 mies.
+33 kg, 12 l. 0 mies. 40 kg i 13 l. 0 mies. 46 kg.
+
+| Krok w DocPro | Przed zmianą | Po zmianie |
+|---|---|---|
+| zapis 47,6 kg | 2409 kcal/d z 2 pomiarów | tak samo |
+| odświeżenie strony | 2428 kcal/d z 7 pomiarów, 12 l. 6 mies. dwa razy | 2409 kcal/d z 2 pomiarów |
+| poprawka na 47,7 kg i zapis | 2435 kcal/d, w zapisie 7 pomiarów | 2412 kcal/d, w zapisie 2 pomiary |
+| „Zakończ wizytę” po odświeżeniu, pomiary z identyfikatorem | odmowa zapisu, wizyta zostaje otwarta | wizyta zakończona, zapis bez zmian |
+| odświeżenie, gdy „Wzrastanie” ma też 13 l. 4 mies. 50 kg | 1435 kcal/d, „Wykryto ryzyko zaburzeń odżywiania”, korekta −15% | 2409 kcal/d bez ostrzeżenia, jak przed odświeżeniem |
+
+Testy: `tests/unit/historie-start-w-tle.test.mjs` (Start na ekranie i w tle: krótsza,
+równa, dłuższa i brakująca historia, z identyfikatorami i bez; puste „Spożycie”
+w tle; brak zapisu z tła), `tests/e2e/docpro-odswiezenie-historie.spec.mjs` (zapis i „Zakończ wizytę”
+w DocPro po odświeżeniu). Status: zgoda właściciela na naprawę z 2026-12-22.
+
 ### P-PRO-HISTORY • Pomiar historyczny i źródło danych w PRO (2026-12-17)
 
 Decyzja właściciela z 17 grudnia 2026 r. obejmuje rozdzielenie obliczeń
