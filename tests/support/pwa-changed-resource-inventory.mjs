@@ -13,6 +13,13 @@ export const NON_PRECACHE_DIAGNOSTICS = [
   'vilda_pro_access_l3_regression_test.js',
 ];
 
+// Data tables that are in the repository but that no page loads yet, so there is
+// nothing to install for offline use. Remove a name here in the change that loads
+// the file: it then needs ?v= and a precache entry like any other script. The unit
+// test pwa-changed-resource-inventory fails as soon as a page or script names it.
+// - vilda_otylosc_leki_dane.js: #1418, docs/OTYLOSC_DO_KARTY_PLAN.md, step 2b, part two.
+export const NOT_LOADED_YET = ['vilda_otylosc_leki_dane.js'];
+
 // A URL in the rollback document hash table is not an installation key.
 // Read the same assembled array as the real worker; never dispatch its events.
 export function precacheUrls(tree) {

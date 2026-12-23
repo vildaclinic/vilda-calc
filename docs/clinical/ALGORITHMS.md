@@ -32,7 +32,7 @@ Rejestr jest inwentaryzacją techniczną. Nie nadaje opisanym modułom statusu w
 | LAB-HISTORY | Historia i porównanie zapisanych wyników badań (model bez UI) | `vilda_lab_history.js` | `lab-history-view.test.mjs`, `lab-history-vault.test.mjs` | test regresyjny modelu; moduł jeszcze nieładowany przez strony (PR1 planu historii) |
 | LAB-PANELS | Panele i interpretacje laboratoryjne | `lab_clinical_panels.js`, `lab_pin_result.js` | kontrola składni; brak dedykowanej regresji interpretacji klinicznych | wysoki priorytet; brak pełnego pokrycia klinicznego |
 | GH-IGF | Dawkowanie i monitorowanie GH/IGF-1 | `gh_igf_therapy.js`, `gh_therapy_monitor.js`, `gh_therapy_segments.js`, `vilda_gh_opakowania_dane.js`, `vilda_gh_opakowania.js`, `vilda_gh_dawka_dane.js`, `vilda_gh_dawka.js`; Karta pacjenta i kalkulator bez pacjenta (`kalkulator-gh.html`): `vilda_gh_wydanie.js`, `vilda_gh_wydanie_karta.js`, `vilda_gh_programy_dane.js`, `vilda_gh_kalkulator.js` | kontrola składni; testy PRO dotyczą uprawnień, nie dawkowania ani terapii; liczba wkładów, wstrzykiwaczy i fiolek: `gh-opakowania-waznosc` (Vitest + E2E, P-GH-WAZNOSC); dawka podawana, krok i limit jednego wstrzyknięcia: `gh-dawka-podawana` (Vitest + E2E, P-GH-DAWKA-PODAWANA); Increlex — dawka na podanie, krok 0,1 mg, nie więcej niż 0,12 mg/kg: `gh-dawka-podawana` (Vitest + E2E, P-GH-INCRELEX-PODANIE); „Aktualna dawka” Increlex w Karcie pacjenta: `karta-gh-increlex-dawka` (E2E, P-GH-INCRELEX-KARTA); pozostałe widoki dawki Increlex w Karcie pacjenta: `karta-gh-increlex-widoki` (E2E, P-GH-INCRELEX-WIDOKI); tytuł wpisów Increlex: `karta-pacjenta-historia-automat` (Vitest) i `gh-dawka-podawana` (E2E, P-GH-INCRELEX-TYTUL); zalecenia dla pacjenta i liczba iniekcji z podziałem dawki: `gh-dawka-podawana` (Vitest) i `gh-iniekcje-zalecenia` (E2E, P-GH-INIEKCJE-ZALECENIA); dawka domyślna niezależna od sposobu wpisania masy i program kursu ustawiany przez monitor: `gh-dawka-domyslna` (Vitest + E2E) i `gh-kalkulator-zmiana-pacjenta` K3 (E2E, P-GH-DAWKA-DOMYSLNA); edycja punktu nie zmienia leku ani dawki w karcie: `gh-edycja-karta` (Vitest + E2E, P-GH-EDYCJA-KARTA); wpis Increlexu przy zmianie masy i limit 0,12 mg/kg: `gh-increlex-masa` (Vitest + E2E, P-GH-INCRELEX-MASA); dawka i wydanie leku w Karcie: `gh-wydanie-siatka`, `gh-wydanie-karta` (Vitest), `home-gabinet-gh-wydanie` (E2E, P-GH-WYDANIE-KARTA); kalkulator bez pacjenta: `kalkulator-gh-plan` (Vitest), `kalkulator-gh*` (E2E, P-GH-KALKULATOR) | wysoki priorytet przeglądu klinicznego |
-| OBESITY-RX | Farmakoterapia i odpowiedź w otyłości | `obesity_therapy.js`, `obesity_therapy_monitor.js`, `obesity_response_criteria.js` | testy jednostkowe kryteriów ChPL, dawek i „Zaleceń”; siatki E2E monitora i „Zaleceń” | wysoki priorytet przeglądu klinicznego |
+| OBESITY-RX | Farmakoterapia i odpowiedź w otyłości | `obesity_therapy.js`, `obesity_therapy_monitor.js`, `obesity_response_criteria.js`, `vilda_otylosc_leki_dane.js` | testy jednostkowe kryteriów ChPL, dawek i „Zaleceń”; siatki E2E monitora i „Zaleceń” | wysoki priorytet przeglądu klinicznego |
 | ANTIBIOTIC-RX | Schematy antybiotykoterapii | `antibiotic_therapy.js` | kontrola składni; brak dedykowanej regresji dawkowania | wymaga ponownego przeglądu mapowania źródeł |
 | BISPHOS-RX | Bisfosfoniany | `bisphos_therapy.js`, `bisphos_therapy_monitor.js` | kontrola składni; brak dedykowanej regresji dawkowania | zinwentaryzowane; dawki i limity do rejestru szczegółowego |
 | OTHER-RX | Grypa, nadciśnienie i tarczyca | `flu_therapy.js`, `hypertension_therapy.js`, `thyroid_cancer_kids.js` | kontrola składni; brak dedykowanej regresji dawkowania | źródło do weryfikacji per moduł |
@@ -48535,8 +48535,52 @@ całym kontrolerze DocPro: `tests/unit/docpro-karty-zmiana-pacjenta.test.mjs`.
 - „Wstecz” dotyczy tak samo pozostałych kart DocPro z polami wpisywanymi ręcznie (zmierzone: ciśnienie w karcie nadciśnienia, masa
   w monitorze bisfosfonianów). Ta zmiana ich nie obejmuje — do decyzji właściciela.
 - W powłoce `app.html` pacjenta wybiera się na Start i DocPro ładuje się od nowa; tej drogi usterka nie dotyczyła.
-- Po dodaniu punktu i F5 u tego samego pacjenta kopia robocza przywraca do formularza wartości właśnie dodane (jak dotąd).
+- Po dodaniu punktu i F5 u tego samego pacjenta kopia robocza przywracała do formularza wartości właśnie dodane. Naprawia to
+  P-OTYLOSC-FORMULARZ-KOPIA (niżej).
 - Zmierzone w Chromium (komputer i telefon). Safari / iOS niezmierzone.
+
+## Leczenie otyłości — dodana wizyta nie wraca do formularza po F5 (P-OTYLOSC-FORMULARZ-KOPIA, SW 1.1.879, `obesity_therapy_monitor.js` 40, 2026-12-23)
+
+**Zmiana kliniczna: NIE** (progi, ocena wg ChPL, reguły cykli i format zapisu bez zmian; integralność danych — ta sama wizyta nie
+trafia do leczenia dwa razy).
+
+**Dotąd.** „Kontynuacja leczenia” (tak samo „Włączenie” i „Zakończenie”) dodawała punkt i czyściła masę, wzrost i datę. Zapis edycji
+i „Anuluj edycję” czyściły te pola i dawkę. Monitor robił to z kodu, bez zdarzeń pól, więc kopia robocza karty przeglądarki
+(`sharedUserData._vildaPersist.byId`, `vilda_persist_runtime.js`) dalej trzymała poprzednie wartości. Po F5 wpisywała je z powrotem
+i formularz wyglądał jak niedodana wizyta; ponowne kliknięcie dodawało ją drugi raz.
+
+**Teraz.**
+- Po każdym z tych działań monitor zgłasza kopii roboczej bieżący stan siedmiu pól (`Fkopia`, zdarzenie `input`). Po F5 formularz jest
+  taki jak przed F5: po dodaniu zostają wiek, lek i dawka, po edycji i jej anulowaniu — wiek i lek.
+- Autozapis bywa wstrzymany przez kilka sekund po starcie strony i po wczytaniu pacjenta, a zdarzenie z kodu wtedy przepada. Monitor
+  czeka na koniec przerwy (sprawdza co sekundę, najwyżej 8 razy) i zgłasza czyszczenie jeszcze raz — tylko dla pól pustych na ekranie.
+  Pól znowu wypełnionych nie rusza: mogą to być dane edytowanego punktu, które po F5 wyglądałyby jak nowa wizyta.
+- Wartości wpisane, a jeszcze niedodane, wracają po F5 jak dotąd.
+- Czyszczenie nie oznacza wizyty jako zmienionej: wskaźnik niezapisanych zmian pomija zdarzenia wysłane z kodu.
+
+**Przypadki** (dane fikcyjne; pacjent i niedodany wpis jak w P-OTYLOSC-FORMULARZ-PACJENT: 13 lat 7 mies., 74,3 kg, 163,4 cm, 16.06.2026,
+2,4 mg / tydz., Wegovy; w każdym dwa razy F5, potem kliknięcie „Kontynuacja leczenia”, które niczego nie dodaje).
+
+| Przypadek | Formularz po F5 | Przed poprawką |
+|---|---|---|
+| FP-10: punkt dodany | 13 lat 7 mies., dawka i lek; masa, wzrost i data puste; trzy punkty | **pada**: 74,3 kg, 163,4 cm, 16.06.2026 |
+| FP-11: punkt z 14.05.2026 poprawiony na 75,5 kg, 157,5 cm, 15.05.2026, 1,7 mg | 12 lat 10 mies. i lek; reszta pusta | **pada**: 75,5 kg, 157,5 cm, 15.05.2026 |
+| FP-12: niedodany wpis, „Edytuj” punkt z 14.05.2026, „Anuluj edycję” | 12 lat 10 mies. i lek; reszta pusta; wizyta bez niezapisanych zmian | **pada**: cały wcześniejszy wpis |
+| FP-13: niedodany wpis wraca po F5 i jest dodany w pierwszej chwili, przy wstrzymywanym autozapisie | jak FP-10 | **pada**: kopia robocza dalej ma 74,3 kg, 163,4 cm, 16.06.2026 |
+
+Wynik przed poprawką jest taki sam na komputerze i na telefonie (`otylosc-formularz-pacjent.spec.mjs`, `…-mobile.spec.mjs`).
+Jednostkowo na prawdziwym monitorze i prawdziwej kopii roboczej: `tests/unit/otylosc-formularz-kopia.test.mjs` (8 przypadków, bez
+poprawki pada 5; pozostałe 3 pilnują zachowania, które ma zostać: niedodany wpis wraca, dane edytowanego punktu nie trafiają do kopii,
+strona bez kopii roboczej działa jak dotąd).
+
+**Granice.**
+- Dawka po dodaniu punktu zostaje w formularzu na następną wizytę, przed F5 i po nim (jak dotąd).
+- Wartości z „Uzupełnij z formularza” i z „Dodaj ponownie w DocPro →” monitor wpisuje z kodu i kopia robocza ich nie zna: niedodane
+  znikają po F5 (jak dotąd).
+- F5 w trakcie edycji kończy edycję; wracają tylko wartości wpisane ręcznie (jak dotąd).
+- Wartości, które stara wersja zostawiła w kopii roboczej otwartej karty przeglądarki, pojawią się po aktualizacji jeszcze raz — do
+  pierwszego dodania punktu, wczytania pacjenta albo zamknięcia karty.
+- Zmierzone w Chromium (komputer i telefon, samodzielna `docpro.html`; w powłoce `app.html` na komputerze). Safari / iOS niezmierzone.
 
 ## Dziennik zdarzeń: odsyłanie poprawionych wizyt po zastosowaniu zmiany z innego urządzenia — uśpione (P-ZBIEZNOSC-ZDARZEN, E3-PR0c, SW 1.1.552, `vilda_vault.js` 281, 2026-11-17)
 
@@ -49609,7 +49653,8 @@ Jak to zrobiono w kodzie:
   2026-12-16: „Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie.”, bez progu (zob. „Jak
   to zrobiono”, Z10).
 - Nowe ustalenia spoza tabeli Z (bez zmian w tym PR; w planie Z20–Z27; propozycje z planu przyjęte przez właściciela
-  2026-12-16 — jeden mały PR z tekstami po scaleniu tego PR, z tabelą przypadków):
+  2026-12-16 — teksty wprowadzone 2026-12-17 w PR #1343 i tego dnia zaakceptowane przez właściciela, wpis niżej,
+  „część 2”):
   - Z20 — Mounjaro, „Informacje dodatkowe”: „Nie stosować równocześnie z innymi agonistami receptora GLP‑1.” — tego
     zdania nie ma w ChPL Mounjaro (u Wegovy i Saxendy jest, pod nagłówkiem dotyczącym cukrzycy typu 2);
   - Z21 — „miejsce wstrzyknięcia można zmieniać” — słabiej niż ChPL Saxendy („Należy zawsze zmieniać miejsca
@@ -49692,6 +49737,151 @@ Jak to zrobiono w kodzie:
   sejf, dziennik leczenia.
 
 **Wdrożenie.** Od razu przy wydaniu; sejf bez zmian. **Cofnięcie** = rewert PR.
+
+## Leczenie otyłości — „Zalecenia”: teksty wg ChPL, część 2 (Z20–Z27, SW 1.1.835, `obesity_therapy.js` 15, 2026-12-17)
+
+**Podstawa.** Ustalenia Z20–Z27 z przeglądu PR #1321 (plan `docs/OTYLOSC_DO_KARTY_PLAN.md`, tabela Z; wpis wyżej, „Nowe
+ustalenia spoza tabeli Z”). Decyzja właściciela z 2026-12-16: Z20–Z27 według propozycji z planu, jednym małym PR po
+scaleniu #1321; dokładne brzmienia akceptuje w tym PR, na tabeli przypadków. Akceptacja kliniczna dokładnych brzmień:
+właściciel, 2026-12-17, w PR #1343 („Akceptuję brzmienia”) — brzmienia Z20–Z27 z tabeli przypadków w PR, w tym Z26 z
+dopiskiem „, od 10 lat” i „(ChPL, pkt 4.2)” względem propozycji z planu. Pytanie dotyczyło brzmień, nie miejsca; o
+miejscu właściciel zdecydował osobno, tego samego dnia w PR #1343 („Z26 także w ramce”): zdanie Z26 pokazuje się także w
+ramce „Kwalifikacja / uwagi wg ChPL”, czyli od razu po wyborze Mounjaro poniżej 18 lat, także przed potwierdzeniem
+stosowania poza ChPL i po odmowie (propozycja z planu, przyjęta 2026-12-16, wymieniała tylko „Informacje dodatkowe”;
+zob. „Ograniczenia”). Z27 w ramce odpowiada propozycji (uwaga kwalifikacyjna).
+
+**Źródła.** Te same ChPL z EMA co we wpisie wyżej (Wegovy 26.10.2026, Saxenda 31.07.2025, Mysimba 07.10.2026, Mounjaro
+21.09.2026; pobrane 2026-12-16; polska wersja językowa, u Mysimby także ulotka z tego samego pliku). Dokumentów nie
+dołączono do repozytorium.
+
+2026-12-23 porównano tę ChPL Mounjaro z nową wersją ze strony EMA (data dokumentu 16.12.2026, 4 290 514 B, SHA-256
+`50ce2053f212a5bb`, polska wersja językowa). W pkt 4.1–4.4 tekst się nie zmienił, więc Z20, Z21 i Z26 zostają bez zmian.
+Istotnie zmienił się pkt 4.5: przy doustnej antykoncepcji ChPL zaleca teraz dodatkową metodę barierową przez cztery
+tygodnie po rozpoczęciu leczenia i po każdym zwiększeniu dawki albo metodę inną niż doustna. Aplikacja o tym nie mówi;
+to osobne ustalenie planu, poza tym PR.
+
+**Problem i zmiana.** Dosłowne brzmienie ChPL lub ulotki (z dokładnością do wielkości liter) mają Z21 u Mounjaro
+(„Miejsce wstrzyknięcia każdej dawki należy zmieniać rotacyjnie”, pkt 4.2) i Z23 (ulotka Mysimby, pkt 3). Z24 bierze
+frazę ChPL z pkt 4.1 dla młodzieży i dzieci („uzupełnienie zdrowego sposobu odżywiania i zwiększonego wysiłku
+fizycznego”) do zdania o innej budowie, z „oraz” zamiast „i”. Z21 u Saxendy streszcza pkt 4.2 (zmieniony szyk, liczba
+pojedyncza). Streszczeniami z numerem punktu w zdaniu są Z25, Z26 i Z27.
+
+| Z | Lek, miejsce | Przed | Po | ChPL |
+|---|---|---|---|---|
+| Z20 | Mounjaro, „Informacje dodatkowe” | „Nie stosować równocześnie z innymi agonistami receptora GLP‑1.” | zdanie usunięte (u Wegovy i Saxendy zostaje — ich ChPL je mają) | Mounjaro — brak takiego zdania; Wegovy pkt 4.4 i Saxenda pkt 4.2, w obu pod nagłówkiem „Pacjenci z cukrzycą typu 2” |
+| Z21 | Saxenda, „Zalecenia” pkt 1 | „miejsce wstrzyknięcia można zmieniać.” | „miejsce wstrzyknięcia należy zawsze zmieniać.” | 4.2: „Należy zawsze zmieniać miejsca wstrzyknięć w celu zmniejszenia ryzyka wystąpienia złogów amyloidu w miejscu wstrzyknięcia” |
+| Z21 | Mounjaro, „Zalecenia” pkt 1 | „miejsce wstrzyknięcia można zmieniać; warto wybrać stały dzień tygodnia.” | „miejsce wstrzyknięcia każdej dawki należy zmieniać rotacyjnie; warto wybrać stały dzień tygodnia.” | 4.2 |
+| Z21 | Wegovy | „miejsce wstrzyknięcia można zmieniać; …” | bez zmian | 4.2: „Miejsce wstrzyknięcia można zmieniać.” |
+| Z22 | wszystkie leki, ramka „Kwalifikacja / uwagi wg ChPL” i „Informacje dodatkowe”, dorosły z BMI <27 | „Uwaga: BMI <27 kg/m² – poza wskazaniem ChPL (o ile brak szczególnych przesłanek).” | „Uwaga: BMI <27 kg/m² – poza wskazaniem ChPL.” | 4.1 |
+| Z23 | Mysimba, „Zalecenia” i tabela dawkowania („Postępowanie przy pominięciu dawki”) | „Jeśli pominięto dawkę: nie należy stosować dawki podwójnej; przyjąć następną dawkę o zwykłej porze.” | „Jeśli pominięto dawkę: pominiętej dawki nie przyjmować, a kolejną dawkę przyjąć o zwykłej porze. Nie należy stosować dawki podwójnej w celu uzupełnienia pominiętej dawki.” | ulotka pkt 3 (dosłownie); 4.2 („nie należy przyjmować dawki dodatkowej, a kolejną dawkę przyjąć o zwykłej porze”) |
+| Z24 | Saxenda poniżej 18 lat, „Zalecenia” — ostatni punkt | „Terapię należy traktować jako uzupełnienie leczenia choroby otyłościowej obok diety z deficytem kalorycznym oraz zwiększonej aktywności fizycznej.” | „Terapię należy traktować jako uzupełnienie leczenia choroby otyłościowej obok zdrowego sposobu odżywiania oraz zwiększonego wysiłku fizycznego.” Od 18 lat i przy nieznanym wieku — bez zmian | 4.1 (młodzież ≥12 lat i dzieci 6–<12 lat); u dorosłych 4.1: „wraz z dietą o obniżonej wartości kalorycznej i zwiększonym wysiłkiem fizycznym” |
+| Z25 | Saxenda, „Informacje dodatkowe” | „Zwiększanie dawki zwykle co tydzień (0,6 mg → 3,0 mg).” | „Zwiększanie dawki o 0,6 mg w odstępach co najmniej tygodniowych (0,6 mg → 3,0 mg) (ChPL, pkt 4.2).” | 4.2 (dorośli: „o 0,6 mg na dobę w odstępach wynoszących co najmniej tydzień”; młodzież i dzieci: „podobny harmonogram zwiększania dawki, jak dla osób dorosłych (patrz tabela 3)”) |
+| Z26 | Mounjaro poniżej 18 lat, ramka „Kwalifikacja / uwagi wg ChPL” i „Informacje dodatkowe” | — | nowe zdanie: „Poniżej 18 lat ChPL podaje dawkowanie tylko w cukrzycy typu 2, od 10 lat: maks. 10 mg (ostrożnie przy 10 mg u dzieci <60 kg) (ChPL, pkt 4.2).” Względem propozycji z planu dopisane „, od 10 lat” i „(ChPL, pkt 4.2)” (przegląd PR #1343: bez granicy wieku zdanie u dziecka poniżej 10 lat sugerowało dawkowanie, którego ChPL dla tego wieku nie podaje) | 4.2 („Dzieci i młodzież w wieku 10 lat i starsi (w leczeniu cukrzycy typu 2)… Maksymalna dawka wynosi 10 mg raz w tygodniu”; „…zaleca się ostrożność przy zwiększaniu dawki do 10 mg u dzieci o masie ciała <60 kg”) |
+| Z27 | Mysimba poniżej 18 lat, ramka „Kwalifikacja / uwagi wg ChPL” i „Informacje dodatkowe” | „Mysimba nie jest zarejestrowana do stosowania < 18 r.ż. (wg ChPL).” | „Mysimba: ChPL — nie należy stosować poniżej 18 lat (pkt 4.2).” | 4.2 („…skojarzenia naltrekson + bupropion nie należy stosować u dzieci i młodzieży w wieku poniżej 18 lat”) |
+
+**Jak to zrobiono.** Zmiany tylko w tekstach `obesity_therapy.js`. Z24 — punkt końcowy „Zaleceń” zależy od wieku tylko
+u Saxendy, tą samą regułą wieku co Z11 (poniżej 18 lat — brzmienie dla dzieci i młodzieży; od 18 lat i przy nieznanym
+wieku — dla dorosłych). U Wegovy, Mysimby i Mounjaro punkt bez zmian: ChPL Wegovy u młodzieży też mówi o „diecie o
+obniżonej wartości kalorycznej”, a Mysimba i Mounjaro nie mają wskazania w kontroli masy ciała poniżej 18 lat. Z26 i Z27
+są w funkcji kwalifikacji: w ramce „Kwalifikacja / uwagi wg ChPL” widać je od razu po wyborze leku, także przed
+potwierdzeniem stosowania poza ChPL i po odmowie; w „Informacjach dodatkowych” — po potwierdzeniu (poniżej 18 lat
+Mounjaro i Mysimba są zawsze poza ChPL, a bez potwierdzenia sekcja jest ukryta).
+
+**Ograniczenia.**
+- Z25: zdanie mówi o tempie z pkt 4.2 dla dorosłych; u dzieci i młodzieży ChPL odsyła do „podobnego harmonogramu” jak u
+  dorosłych (tabela 3: po 1 tygodniu na krok). Zdanie widać przy każdym wieku (Z6 — osobny PR).
+- Z24: poniżej 6 lat (Saxenda poza ChPL) pokazuje się brzmienie dla dzieci 6–<12 lat; ChPL nie ma brzmienia dla tego
+  wieku (pkt 4.2: bezpieczeństwa i skuteczności poniżej 6 lat nie określono).
+- Z26: tabela dawkowania i „Zalecenia” Mounjaro poniżej 18 lat (po potwierdzeniu stosowania poza ChPL) dalej podają
+  dorosłe dawki do 15 mg — zmienia się tylko zdanie dla lekarza, w ramce „Kwalifikacja / uwagi wg ChPL” i w
+  „Informacjach dodatkowych”. Propozycja w planie wymieniała „Informacje dodatkowe”; ramka wynika z umieszczenia zdania
+  w funkcji kwalifikacji; właściciel przyjął ją 2026-12-17.
+- Okno „Zaleceń” w DocPro sprawdzono siatką w Chromium; wydruku i schowka na telefonie nie sprawdzano.
+
+**Testy.** Dane wyłącznie fikcyjne.
+- `tests/unit/otylosc-zalecenia.test.mjs`: tabela przypadków Z20–Z27 na produkcyjnej funkcji „Zaleceń” (`me`), każdy
+  wiersz bez okna i po potwierdzeniu stosowania poza ChPL: zdanie, które ma być, i dawne zdanie, którego ma nie być;
+  przypadki kontrolne bez zmian (Z20 Wegovy i Saxenda, Z21 Wegovy, Z24 od 18 lat, przy nieznanym wieku, Wegovy 12–17
+  lat, Mounjaro i Mysimba poniżej 18 lat; Z26 od 18 lat i przy nieznanym wieku; Z27 od 18 lat); Z24 poniżej 6 lat; Z26 u
+  8-latka; Z26 i Z27 w funkcji kwalifikacji; Z22 tylko przy BMI <27. Zaktualizowane dwa wcześniejsze testy (Z23 w liście
+  punktów Mysimby bez modułu kryteriów; Z25 zamiast „zwykle co tydzień”).
+- Wzorzec siatki „Zaleceń” odtworzony: `tests/fixtures/otylosc-zalecenia-wzorzec.json` — 998 z 1350 przypadków (996 z
+  1340 głównych i 2 z 10 sekwencji) zmienia się wyłącznie w zdaniach Z20–Z27 (porównanie po rozwinięciu słownika
+  wzorca), 352 bez zmian. Wzorce monitora bez zmian (nie zawierają zmienianych zdań).
+- Kontrola mutacyjna: 21 mutacji, każda zaczerwienia testy jednostkowe — cofnięcie Z20, Z21 (Saxenda, Mounjaro), Z22
+  (każde z 4 miejsc osobno), Z23, Z24, Z25, Z26 i Z27; Z20 usunięte też u Saxendy; Z24 u każdego wieku, z granicą 17
+  zamiast 18, dla nieznanego wieku jak u dziecka, także u Wegovy, także u Mounjaro i Mysimby; Z26 w brzmieniu propozycji
+  z planu (bez „od 10 lat” i numeru punktu), tylko od 10 lat, także u dorosłych.
+
+**Wpływ kliniczny.**
+- Pacjent (skopiowane lub wydrukowane „Zalecenia”): Saxenda — miejsce wstrzyknięcia „należy zawsze zmieniać”, a poniżej
+  18 lat ostatni punkt mówi o zdrowym sposobie odżywiania i zwiększonym wysiłku fizycznym zamiast o diecie z deficytem
+  kalorycznym; Mounjaro — miejsce wstrzyknięcia każdej dawki zmieniać rotacyjnie; Mysimba — pominiętej dawki nie
+  przyjmować, kolejną o zwykłej porze, bez dawki podwójnej.
+- Lekarz w DocPro: Mounjaro bez zdania o innych agonistach GLP‑1; uwaga o BMI <27 bez „o ile brak szczególnych
+  przesłanek”; Saxenda — tempo zwiększania dawki „co najmniej” co tydzień; Mounjaro poniżej 18 lat — zdanie o dawkowaniu
+  z ChPL tylko w cukrzycy typu 2, od 10 lat (maks. 10 mg); Mysimba poniżej 18 lat — „nie należy stosować” zamiast „nie
+  jest zarejestrowana”.
+- Bez zmian: dawki, schematy dawkowania, progi, werdykty, monitor, Karta pacjenta, sejf, dziennik leczenia.
+
+**Wdrożenie.** Od razu przy wydaniu; sejf bez zmian. **Cofnięcie** = rewert PR.
+
+## Leczenie otyłości — tabela czterech leków jako dane (P-OTYLOSC-LEKI-DANE, `vilda_otylosc_leki_dane.js`, 2026-12-23)
+
+**Podstawa.** Plan `docs/OTYLOSC_DO_KARTY_PLAN.md`, etap 3, krok 2a; decyzja właściciela DO10 z 2026-12-16: tabela
+przechodzi 1:1 do pliku danych z polem źródła, a wersję źródła wyznacza data dokumentu na stronie EMA i data pobrania.
+
+**Co powstało.** `VildaOtyloscLekiDane` — klucz, nazwa, substancja, częstość, najniższy wiek i wiersze dawek Wegovy,
+Saxendy, Mysimby i Mounjaro. Wartości przepisano znak w znak z katalogu w `obesity_therapy.js`. Katalog zostaje tam
+do drugiej części kroku 2b, a test pilnuje, że obie tabele są takie same. Pliku nie ładuje jeszcze żadna strona, więc aplikacja
+działa jak dotąd. Uwagi kwalifikacyjne, reguły pominiętej dawki i teksty „Zaleceń” zostają w `obesity_therapy.js`.
+
+**Populacja i jednostki.** Wskazanie „kontrola masy ciała” w Unii Europejskiej: Wegovy od 12 lat, Saxenda od 6 lat,
+Mysimba i Mounjaro od 18 lat. Dawki w mg (Wegovy i Mounjaro raz na tydzień, Saxenda raz na dobę), Mysimba w tabletkach
+na dobę. Tabela podaje zwykły schemat; wyjątków dla chorych na nerki lub wątrobę i dla osób starszych w niej nie ma.
+
+**Źródła.** ChPL (Aneks I) ze stron EMA, wersja polska, angielska do porównania; pobrane 2026-12-23. Dokumentów nie
+dołączono do repozytorium (prawa autorskie).
+
+| Lek | Data dokumentu na stronie EMA | Plik PL: rozmiar, SHA-256 (początek) | Wobec wersji z 2026-12-16 |
+|---|---|---|---|
+| Wegovy (semaglutyd), wstrzyknięcia | 26.10.2026 | 1 837 897 B, `dc0cd95ae66bc6a3` | ten sam plik |
+| Saxenda (liraglutyd) | 31.07.2025 | 631 810 B, `d700a92c3e546ebd` | ten sam plik |
+| Mysimba (naltrekson/bupropion) | 07.10.2026 | 658 668 B, `5eb3ba68613ff7b1` | ten sam plik |
+| Mounjaro (tirzepatyd) | 16.12.2026 | 4 290 514 B, `50ce2053f212a5bb` | **nowy plik** (poprzedni: 21.09.2026) |
+
+**Porównanie z ChPL (pkt 4.1 i 4.2).** Każde pole tabeli porównano z polską i angielską ChPL, a wynik sprawdziła
+niezależna próba obalenia. Wszystkie wieki, tygodnie i dawki się zgadzają:
+
+| Lek | Wiek | Częstość | Schemat |
+|---|---|---|---|
+| Wegovy | ≥12 lat | raz na tydzień | tyg. 1–4: 0,25 mg; 5–8: 0,5 mg; 9–12: 1 mg; 13–16: 1,7 mg; dalej 2,4 mg; u dorosłych z wyjściowym BMI ≥30 w razie potrzeby 7,2 mg po ≥4 tyg. na 2,4 mg |
+| Saxenda | ≥6 lat | raz na dobę | po tygodniu 0,6 → 1,2 → 1,8 → 2,4 mg; od 5. tygodnia 3,0 mg |
+| Mysimba | ≥18 lat | 1. tydzień raz, potem dwa razy na dobę | rano + wieczorem: 1+0, 1+1, 2+1, od 4. tygodnia 2+2; maks. 4 tabl. |
+| Mounjaro | ≥18 lat | raz na tydzień | 4 tyg. 2,5 mg, potem 5 mg; dalej o 2,5 mg po ≥4 tyg.; podtrzymująco 5, 10 lub 15 mg; maks. 15 mg |
+
+Różnice zapisu, bez różnicy dawki: „1,0 mg” (ChPL: „1 mg”); „Tyg. 17+” Wegovy (tak w ulotce, w ChPL wiersz „Dawka
+podtrzymująca”); częstość Mysimby „wg titracji” nie mówi, że od 2. tygodnia lek bierze się dwa razy na dobę; Mounjaro
+nie wymienia dawek pośrednich 7,5 i 12,5 mg, więc monitor podpowiada tylko 2,5 i 5 mg. Reguły pominiętej dawki (poza
+plikiem danych) też porównano: zgadzają się (Mysimba od poprawki Z23, PR #1343), a „96 h” i „72 h” przy Mounjaro to
+przeliczenie dni.
+
+**Nowa ChPL Mounjaro (16.12.2026).** Zdania aplikacji o Mounjaro sprawdzono na nowym pliku. Z2, Z16 i Z18 z PR #1321
+oraz Z20, Z21 i Z26 z PR #1343 są nadal prawdziwe. Co zmieniło się wobec poprzedniej wersji (pkt 4.5, antykoncepcja),
+opisuje wpis „część 2 (Z20–Z27)”; aplikacja o tym nie mówi (Z33 w planie).
+
+**Czego tabela i aplikacja nie mówią.** Porównanie wykazało też reguły ChPL, których w aplikacji nie ma, i kilka zdań
+wymagających poprawki: Z28–Z34 w planie, „Ustalenia z porównania z ChPL”. Ten PR niczego w nich nie zmienia; każda
+zmiana wymaga decyzji i akceptacji klinicznej właściciela.
+
+**Testy.** `tests/unit/otylosc-leki-dane.test.mjs`, 13 testów, dane fikcyjne: równość z katalogiem wykonanego
+`obesity_therapy.js`; te same podpowiedzi dawek z produkcyjnego `podpowiedziDawek`; tygodnie, dawki, wiek i częstość
+wobec liczb przepisanych z ChPL (tabela wyżej); zgodność z listą leków w `docpro.html`, z wiekiem i czasem zwiększania
+dawki w `obesity_response_criteria.js` oraz z kopiami częstości w Karcie i sejfie. Osiem próbnych zmian (dawka, wiek,
+klucz, uwaga, katalog, nazwa w DocPro, częstość w Karcie, tygodnie w kryteriach) — każdą test wykrywa.
+
+**Wpływ kliniczny.** Brak: żadna wartość, tekst ani obliczenie w aplikacji się nie zmienia. Zgodność z ChPL nie oznacza
+walidacji klinicznej.
 
 ## Pomiary z dziennika leczenia na siatkach i w analizie trajektorii Karty pacjenta (P-OTYLOSC-SIATKI, SW 1.1.559, `vilda_cykle_leczenia.js` 11, `vilda_trajectory_analysis.js` 46, `vilda_auth_ui.js` 574, `vilda_auth_ui.css` 86, 2026-11-19)
 
