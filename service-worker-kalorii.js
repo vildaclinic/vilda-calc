@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.866';
+const SW_VERSION = '1.1.867';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -3510,6 +3510,7 @@ const CORE_SHELL_URLS = [
   '/vilda_estimated_intake.js',
   '/vilda_estimated_intake.js?v=3',
   '/vilda_estimated_intake.js?v=4',
+  '/vilda_estimated_intake.js?v=5',
   '/vilda_growth_reference_data.js',
   '/vilda_growth_reference_data.js?v=1',
   '/vilda_professional_module.js',
@@ -3610,6 +3611,7 @@ const CORE_SHELL_URLS = [
   '/vilda_estimated_intake_runtime.js?v=2',
   '/vilda_estimated_intake_input_model.js',
   '/vilda_estimated_intake_input_model.js?v=1',
+  '/vilda_estimated_intake_input_model.js?v=2',
   '/vilda_estimated_intake_dom_mount.js',
   '/vilda_estimated_intake_dom_mount.js?v=1',
   '/vilda_update_prep.js',
@@ -3773,6 +3775,7 @@ const CORE_SHELL_URLS = [
   '/vilda_anorexia_risk.js?v=3',
   '/vilda_anorexia_risk.js?v=4',
   '/vilda_anorexia_risk.js?v=5',
+  '/vilda_anorexia_risk.js?v=6',
   '/centile_data.js',
   '/bayley_pinneau_data.js',
   '/rwt_data.js',
@@ -6486,6 +6489,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_diet_plan_ui.js?v=45',
   '/vilda_diet_plan_ui.js?v=46',
   '/vilda_diet_plan_ui.js?v=47',
+  '/vilda_diet_plan_ui.js?v=48',
   '/vilda_diet_recommendations.js?v=27',
   '/vilda_diet_recommendations.js?v=28',
   '/vilda_diet_recommendations.js?v=29',
@@ -6686,6 +6690,7 @@ const OPTIONAL_ASSETS = [
   '/app.js?v=254',
   '/app.js?v=255',
   '/app.js?v=256',
+  '/app.js?v=257',
   '/vilda_advanced_growth.js?v=63',
   '/vilda_advanced_growth.js?v=64',
   '/vilda_advanced_growth.js?v=65',
