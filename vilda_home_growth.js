@@ -1136,7 +1136,12 @@
         row.node = rows().find(function (node) { return previous.indexOf(node) < 0; });
         if (!row.node) return;
       }
-      if (row.uid) row.node.dataset.measurementUid = row.uid;
+      if (row.uid && row.node.dataset.measurementUid !== row.uid) {
+        row.node.dataset.measurementUid = row.uid;
+        // The linked intake copy must take the new ID too. A bone age alone sends it no event, and
+        // a save refuses two linked rows with different IDs.
+        notifications.push(row.node.querySelector('.adv-age-years'));
+      }
       if (row.dateISO !== (row.node.dataset.measurementDate || '')) {
         if (row.dateISO) row.node.dataset.measurementDate = row.dateISO;
         else row.node.removeAttribute('data-measurement-date');
