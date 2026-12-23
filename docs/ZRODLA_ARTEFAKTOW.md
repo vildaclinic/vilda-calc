@@ -6218,7 +6218,7 @@ Zlecenie właściciela (2026-12-22): pomiar usunięty tuż przed F5 wracał w �
 Testy: `tests/e2e/spozycie-f5-po-pomiarze.spec.mjs`, `tests/unit/spozycie-f5-historia.test.mjs`,
 `tests/unit/intake-restore-readiness.test.mjs`.
 
-Wersje: `app.js` 258 → 259, `vilda_data_import_export.js` 180 → 181 (`index.html`, `docpro.html`, `kalkulator-klirens.html`, `vilda_smoke_tests.js`); precache append-only; `SW_VERSION` 1.1.874 → 1.1.875; `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje` względem `audyt` `c735e8a`.
+Wersje: `app.js` 258 → 259, `vilda_data_import_export.js` 180 → 181 (`index.html`, `docpro.html`, `kalkulator-klirens.html`, `vilda_smoke_tests.js`); precache append-only; `SW_VERSION` 1.1.874 → 1.1.875; `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje` względem `audyt` `dd949d7`.
 
 ## Łatka P-ZAKONCZ-WIZYTE-ODCISK — porównanie archiwum wizyty pomija odcisk obliczeń zaawansowanego wzrastania (`vilda_data_import_export.js` 146 → 147, SW 1.1.763, 2026-12-14, decyzja właściciela)
 

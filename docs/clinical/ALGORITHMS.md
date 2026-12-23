@@ -38857,16 +38857,16 @@ lekarz zostawił. Wizyty zapisane wcześniej z przywróconym pomiarem nie są na
 - `tests/e2e/spozycie-f5-po-pomiarze.spec.mjs` (+3): usunięcie, dwa F5 i zapis wizyty; poprawienie i usunięcie z obu
   tabel; „Wyczyść” zaraz po usunięciu. Obliczenie jest wstrzymane tylko w zamykanym dokumencie.
 - `tests/unit/spozycie-f5-historia.test.mjs` (+5) i `tests/unit/intake-restore-readiness.test.mjs` (+3): pierwszeństwo
-  wierszy, wynik przy tych samych wierszach, brak wcześniejszych pomiarów, brak modułów, nowa tablica, nieudane
+  wierszy, wynik przy tych samych wierszach, usunięte wszystkie wcześniejsze pomiary, brak modułów, nowa tablica, nieudane
   obliczenie, DocPro bez karty.
 - Punktu 5 pilnują testy z #1415: `tests/e2e/cole-reset-pacjent.spec.mjs` i
   `tests/e2e/gabinet-spozycie-zwinieta-karta.spec.mjs` (42 → 36 kg: 1280 kcal/d i ostrzeżenie), oba bez zmian.
-- Kontrola negatywna (`app.js` i `vilda_data_import_export.js` z #1393, a więc także zachowanie `audyt`): przeglądarkowe
-  czerwone 2 z 3 nowych, jednostkowe 3 z 7. „Wyczyść” i pozostałe jednostkowe opisują zachowanie, które się nie zmienia.
+- Kontrola negatywna (`app.js` i `vilda_data_import_export.js` z `audyt` `dd949d7`): przeglądarkowe czerwone 2 z 3
+  nowych, jednostkowe 4 z 8. „Wyczyść” i pozostałe jednostkowe opisują zachowanie, które się nie zmienia.
 - Sprawdzone ręcznie w przeglądarce, z żywym kalkulatorem: F5 od razu, po 120 ms i po 260 ms; usunięcie wszystkich
   wcześniejszych pomiarów; zmiana PAL; konto Free; powłoka `app.html`; korekta zapisanej wizyty.
 
-**Wersje.** `app.js` 258 → 259, `vilda_data_import_export.js` 180 → 181 (`index.html`, `docpro.html`, `kalkulator-klirens.html`, `vilda_smoke_tests.js`); precache append-only; `SW_VERSION` 1.1.874 → 1.1.875; `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje` względem `audyt` `c735e8a`.
+**Wersje.** `app.js` 258 → 259, `vilda_data_import_export.js` 180 → 181 (`index.html`, `docpro.html`, `kalkulator-klirens.html`, `vilda_smoke_tests.js`); precache append-only; `SW_VERSION` 1.1.874 → 1.1.875; `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje` względem `audyt` `dd949d7`.
 
 **Decyzja właściciela (2026-12-23):** zmiana funkcjonalna, nie kliniczna.
 
