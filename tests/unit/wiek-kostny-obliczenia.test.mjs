@@ -2,6 +2,7 @@
 // zmianie punktu leczenia GH i zdanie w PDF. Pacjenci fikcyjni, wiek wizyty 11 lat 6 mies., jeśli test nie mówi inaczej.
 import { describe, expect, it } from 'vitest';
 import { badanie, formularz, kontekst, kopia, punkt, wiersz } from '../support/formularz-wzrastania.mjs';
+import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
 const tejWizyty = (id, boneAge) => punkt(id, 138, boneAge, { height: 138, weight: 29.5 });
 const otwarty = (ctx, pomiary = [], opcje = {}) => formularz({ silniki: true, ...opcje }).wczytaj(ctx, pomiary, { restore: true });
@@ -90,6 +91,78 @@ describe('wejścia silników: wiek z dnia badania', () => {
     expect(menarche(kontekst(null, badanie(12, 132)))[1]).toBe('current');
     expect(menarche(kontekst(null, badanie(12, 131)))).toEqual(bezBadania);
     expect(menarche(kontekst(badanie(12, 150)))[1]).toBe('current');
+  });
+});
+
+describe('wartość bez czasu oznaczenia przepisana do wierszy historii', () => {
+  // Dziewczynka 12 lat 6 mies., 150 cm, po menarche. Badanie tej wizyty: 13,5 roku. Dawna wartość 12 lat stoi w dwóch wierszach.
+  const wyniki = (last, wartosc, opcje) => {
+    const wiersze = [wiersz(126, wartosc, { height: 139 }), wiersz(138, wartosc, { height: 144.5 })];
+    const h = otwarty(kontekst(badanie(13.5, 150), last), wiersze, { pola: { age: 12, ageMonths: 6, height: 150, weight: 42 }, ...opcje });
+    h.win.VildaPubertalStatus = { dane: () => ({ wiekMenarcheLat: 12 }) };
+    ['vilda_prediction_drift.js', 'vilda_patient_narrative_ui.js'].forEach(plik => loadBrowserScript(plik, h.win));
+    const dane = h.licz();
+    const dryf = h.win.VildaPatientNarrativeUI.buildInput(dane, { sex: 'F', metrics: [{ metric: 'height', last: { ageMonths: 150, value: 150 } }] }).predictionDrift;
+    return { tw2: dane.tw2.predictedAdultHeightCm, przyrost: dane.tw2.boneAgeIncrementYearsPerYear, tempo: dane.pubertyProfile.tempo,
+      dBAdCA: dane.pubertyProfile.wskazniki.dBAdCA, dryf: dryf && dryf.points.map(p => p.ageMonths), zapis: dane.measurements.map(m => m.boneAgeYears ?? null) };
+  };
+  const bezCzasu = badanie(12, 138, 'legacy');
+
+  it('TW2, profil pokwitania i przebieg prognozy nie biorą jej za badanie', () => {
+    const przepisane = wyniki(bezCzasu, 12);
+    expect(przepisane).toEqual({ tw2: 154.8, przyrost: null, tempo: 'wolne', dBAdCA: null, dryf: null, zapis: [12, 12] });
+    expect({ ...przepisane, zapis: null }).toEqual({ ...wyniki(bezCzasu, null), zapis: null });
+  });
+
+  it('te same liczby jako badania z historii i tryb Free: wynik bez zmian', () => {
+    const datowane = { tw2: 153.9, przyrost: 1.5, tempo: 'szybkie', dBAdCA: 1.5, dryf: [126, 138, 150], zapis: [12, 12] };
+    expect(wyniki(null, 12)).toEqual(datowane);
+    expect(wyniki(bezCzasu, 12, { free: true })).toEqual(datowane);
+  });
+});
+
+describe('opóźnienie w profilu KOWD-like i w modelu Reinehra', () => {
+  // Chłopiec 13 lat 6 mies., 145 cm.
+  const wyniki = (ctx, opcje) => {
+    const h = otwarty(ctx, [], { pola: { sex: 'M', age: 13, ageMonths: 6, height: 145, weight: 36 }, ...opcje });
+    loadBrowserScript('reinehr_cdgp_data.js', h.win);
+    globalThis.reinehrCdgpData = h.win.reinehrCdgpData;
+    try {
+      const dane = h.licz(), profil = dane.predictionProfile;
+      return { stan: profil.statusKey, opoznienie: profil.boneAgeDelayYears, zdanie: profil.evidenceItems.find(z => z.startsWith('Wiek kostny')) ?? null,
+        reinehr: dane.reinehr.available ? [dane.reinehr.predictedAdultHeightCm, dane.reinehr.boneAgeDelayYears] : null, pokazany: !!dane.reinehr.displayBlock,
+        pdf: h.win.VildaAdvancedGrowth.advGrowthBuildClinicalContextLines(dane, null, null).find(z => z.startsWith('Wiek kostny')) ?? null };
+    } finally { delete globalThis.reinehrCdgpData; }
+  };
+
+  it('badanie o znanym czasie: oba liczą opóźnienie w dniu badania, tak jak PDF', () => {
+    expect(wyniki(kontekst(null, badanie(11.5, 138)))).toEqual({ stan: 'standard', opoznienie: 0, zdanie: 'Wiek kostny opóźniony o 0,00 roku/lata.',
+      reinehr: null, pokazany: false, pdf: 'Wiek kostny: 11 lat 6 mies., oznaczony w wieku 11 lat 6 mies. (24 mies. temu) — wówczas zgodny z metrykalnym' });
+    expect(wyniki(kontekst(null, badanie(11, 138)))).toMatchObject({ stan: 'standard', opoznienie: 0.5, reinehr: null, pokazany: false });
+    expect(wyniki(kontekst(null, badanie(10.5, 150)))).toMatchObject({ stan: 'possible', opoznienie: 2, reinehr: [178.8, 2],
+      pdf: 'Wiek kostny: 10 lat 6 mies., oznaczony w wieku 12 lat 6 mies. (12 mies. temu) — wówczas opóźniony o 24 mies.' });
+    expect(wyniki(kontekst(badanie(11, 162)))).toMatchObject({ stan: 'possible', opoznienie: 2.5, zdanie: 'Wiek kostny opóźniony o 2,50 roku/lata.', reinehr: [175.5, 2.5] });
+  });
+
+  it('czas oznaczenia nieznany: oba liczą od wieku wizyty, a zdanie profilu to mówi', () => {
+    expect(wyniki(kontekst(null, badanie(11, 150, 'legacy')))).toEqual({ stan: 'possible', opoznienie: 2.5,
+      zdanie: 'Wiek kostny opóźniony o 2,50 roku/lata (czas oznaczenia nieznany).', reinehr: [175.5, 2.5], pokazany: true,
+      pdf: 'Wiek kostny: 11 lat 0 mies. (czas oznaczenia nieznany)' });
+    expect(wyniki(kontekst())).toMatchObject({ stan: 'standard', opoznienie: null, zdanie: null, reinehr: null });
+  });
+
+  it('tryb Free i wywołanie bez pola opóźnienia: wiek wizyty minus wiek kostny, zdanie bez dopisku', () => {
+    for (const ctx of [kontekst(null, badanie(11, 138)), kontekst(null, badanie(11, 150, 'legacy'))]) {
+      expect(wyniki(ctx, { free: true })).toMatchObject({ stan: 'possible', opoznienie: 2.5, zdanie: 'Wiek kostny opóźniony o 2,50 roku/lata.', reinehr: [175.5, 2.5] });
+    }
+    const win = loadBrowserScript('advanced_growth_kowd.js', { reinehrCdgpData: loadBrowserScript('reinehr_cdgp_data.js', {}).reinehrCdgpData });
+    globalThis.reinehrCdgpData = win.reinehrCdgpData;
+    try {
+      const dane = { sex: 'M', chronologicalAgeYears: 13.5, chronologicalAgeMonths: 162, boneAgeYears: 11, currentHeightCm: 145 };
+      const profil = win.advGrowthBuildKowdProfileModel(dane);
+      expect([profil.boneAgeDelayYears, profil.evidenceItems[0]]).toEqual([2.5, 'Wiek kostny opóźniony o 2,50 roku/lata.']);
+      expect(win.advGrowthCalculateReinehrCdgpPrediction({ ...dane, profileModel: profil })).toMatchObject({ boneAgeDelayYears: 2.5, predictedAdultHeightCm: 175.5 });
+    } finally { delete globalThis.reinehrCdgpData; }
   });
 });
 

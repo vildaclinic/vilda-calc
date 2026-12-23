@@ -248,7 +248,7 @@
       Object.defineProperty(row, 'rowNode', { value: all[row.domIndex], configurable: true });
       return !(oldRows && oldRows.has(row.rowNode));
     });
-    var rows = measurementsForReading(collected).filter(function (row) {
+    var rows = therapyRows(collected).filter(function (row) {
       return !Array.isArray(w.ghTherapyPoints) || !row.ghSync && row.ghId == null;
     });
     var pairs = [], copies = points.length && typeof growth?.ghTherapyCopies === 'function' ? growth.ghTherapyCopies(points, nodes) : new Map();
@@ -307,6 +307,14 @@
     return text + '. Wynik pozostaje dostępny dla obliczeń.';
   }
 
+  // Badanie z wiekiem późniejszym niż wiek wizyty, np. po poprawie wieku albo daty urodzenia. Zostaje przy swoim wieku.
+  function laterStudy() {
+    var at = field('age') && String(field('age').value).trim() ? currentAge() : null;
+    return at === null ? null : [state.current, state.last].filter(function (item) {
+      return item && item.source === 'measured' && item.atAgeMonths > at;
+    })[0] || null;
+  }
+
   function studyText(found) {
     if (found.niepewne) {
       var points = found.konflikty.filter(function (item) { return item.gdzie === 'wizyta' && item.liczona === null; })[0];
@@ -318,6 +326,9 @@
     var last = found.wizyta && found.wizyta.zrodlo === 'gh' ? found.wizyta : found.poprzednie;
     if (last) return lastText({ years: last.lata, atAgeMonths: last.atAgeMonths }) +
       (found.bezCzasu === null ? '' : ' W karcie jest też ' + yearsText(found.bezCzasu) + ' o nieznanym czasie oznaczenia.');
+    var later = found.badanie ? null : laterStudy();
+    if (later) return 'Wiek kostny ' + yearsText(later.years) + ' oznaczono przy wieku ' + formatAge(later.atAgeMonths) +
+      ', późniejszym niż wiek tej wizyty, dlatego nie wchodzi do obliczeń. Jeśli dotyczy tej wizyty, wpisz go ponownie.';
     return state.last && state.last.source === 'legacy' ? lastText(state.last) : '';
   }
 
@@ -339,15 +350,17 @@
   // ── Poprawka wiersza historii ──
   // state.last to kopia badania zapisanego przy wcześniejszym pomiarze. Gdy lekarz poprawia albo usuwa ten wiersz, kopia idzie za
   // nim; inaczej poprawione badanie liczyłoby się dalej z dawnym wiekiem. Sam odczyt i odtworzenie zapisu jej nie zmieniają.
+  // Ta sama reguła co MeasurementStudyFollow w sejfie.
   function rowStudy(node) {
     function read(selector) { return number(node.querySelector(selector)?.value); }
     return { at: pointAge({ ageYears: read('.adv-age-years'), ageMonths: read('.adv-age-months') }), years: years(read('.adv-bone-age')),
       dateISO: node.getAttribute('data-measurement-date') };
   }
 
+  // Wiersz z własnym wiekiem kostnym w miesiącu, z którego jest state.last.
   function isLast(row) {
     var last = state && state.last;
-    return !!last && last.source !== 'legacy' && row.years !== null && row.years === last.years && row.at === last.atAgeMonths;
+    return !!last && last.source !== 'legacy' && row.years !== null && row.at !== null && row.at === last.atAgeMonths;
   }
 
   // Wartość sprzed poprawki zostaje do zdarzenia, które ją ogłasza: okno „Dane i pomiary” przelicza kartę już wcześniej.
@@ -358,8 +371,11 @@
 
   function followRow(before, after) {
     if (!rule() || !before || !isLast(before)) return;
-    state.last = after && after.at !== null && after.years !== null ? observation(Object.assign({}, state.last,
-      { years: after.years, atAgeMonths: after.at, dateISO: state.last.dateISO && after.dateISO })) : null;
+    var last = state.last, kept = after && after.at !== null && after.years !== null;
+    if (kept && before.years === last.years) state.last = observation(Object.assign({}, last,
+      { years: after.years, atAgeMonths: after.at, dateISO: last.dateISO && after.dateISO }));
+    // Inną wartość zasłaniał dotąd ten wiersz. Nie może wrócić, gdy wiersz opuszcza jej miesiąc.
+    else if (!kept || after.at !== before.at) state.last = null;
     persist();
   }
 
@@ -566,8 +582,16 @@
     return measurement;
   }
 
-  // Pomiary do obliczeń i rysowania: jeden na wiersz historii i jego punkt. Zwraca kopie; tablica do zapisu zostaje bez zmian.
-  function measurementsForReading(rows) {
+  function readingCopy(row, own) {
+    var copy = Object.create(Object.getPrototypeOf(row), Object.getOwnPropertyDescriptors(row));
+    Object.keys(own).forEach(function (key) {
+      Object.defineProperty(copy, key, { value: own[key], enumerable: true, configurable: true, writable: true });
+    });
+    return copy;
+  }
+
+  // Jeden pomiar na wiersz historii i jego punkt leczenia GH.
+  function therapyRows(rows) {
     if (!Array.isArray(rows)) return rows;
     return rows.filter(function (row) { return !(row && row.ghReading && row.ghReading.copy); }).map(function (row) {
       var reading = row && row.ghReading, own = {};
@@ -579,12 +603,32 @@
         return other && other.arrowEnabled && other.ghReading && other.ghReading.reading === reading;
       });
       if (arrow) { own.arrowEnabled = true; own.arrowComment = arrow.arrowComment; }
-      if (!Object.keys(own).length) return row;
-      var copy = Object.create(Object.getPrototypeOf(row), Object.getOwnPropertyDescriptors(row));
-      Object.keys(own).forEach(function (key) {
-        Object.defineProperty(copy, key, { value: own[key], enumerable: true, configurable: true, writable: true });
-      });
-      return copy;
+      return Object.keys(own).length ? readingCopy(row, own) : row;
+    });
+  }
+
+  function sameMeasurement(a, b) {
+    if (a.ghId != null || b.ghId != null) return String(a.ghId) === String(b.ghId);
+    return ['uid', 'dateISO', 'ageMonths', 'height', 'boneAgeYears'].every(function (key) { return (a[key] ?? null) === (b[key] ?? null); });
+  }
+
+  // Pomiary do obliczeń i rysowania. Zwraca kopie; tablica do zapisu zostaje bez zmian.
+  // P-WIEK-KOSTNY-ODCZYT: wartość bez czasu oznaczenia, przepisana kiedyś do wierszy historii, nie należy do tych pomiarów.
+  // Taki wiersz czytamy bez wieku kostnego albo z wartością jego punktu leczenia GH. Zebrane wiersze nie znają swojego
+  // węzła tabeli (rowNode ma tylko wejście reguły), więc łączy je treść pomiaru.
+  function measurementsForReading(rows) {
+    var list = therapyRows(rows), undated = Array.isArray(list) && rule() && state && [state.current, state.last].some(function (item) {
+      return item && item.source === 'legacy';
+    });
+    var found = undated && study();
+    if (!found) return list;
+    var counted = found.przepisane.map(function (row) { return { row: row, years: null }; })
+      .concat(found.konflikty.filter(function (item) { return item.pomiar && item.liczona !== item.wiersz; }).map(function (item) {
+        return { row: item.pomiar, years: item.liczona };
+      }));
+    return list.map(function (row) {
+      var own = row && counted.filter(function (item) { return sameMeasurement(item.row, row); })[0];
+      return own ? readingCopy(row, { boneAgeYears: own.years }) : row;
     });
   }
 

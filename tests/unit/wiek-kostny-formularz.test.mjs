@@ -290,6 +290,140 @@ describe('„ostatni znany” wiek kostny po poprawce wiersza, z którego pochod
   });
 });
 
+// Ta sama reguła co MeasurementStudyFollow w sejfie. Wiersz z 126 mies. poprawiono wcześniej z 9 na 11 lat, a kontekst nadal ma 9.
+describe('„ostatni znany” wiek kostny zasłonięty inną wartością wiersza z tego samego miesiąca', () => {
+  const poprawiony = (opcje, last = badanie(9, 126)) => {
+    const h = otwarty(kontekst(null, last), [wiersz(120, 8), wiersz(126, 11)], opcje);
+    h.licz();
+    return h;
+  };
+  const wynik = h => [h.kosc.capture().last, h.kosc.effective()?.years ?? null, h.kosc.effective()?.atAgeMonths ?? null];
+
+  it('nie wraca po usunięciu i wyczyszczeniu wiersza ani po zmianie jego wieku', () => {
+    let h = poprawiony();
+    expect(wynik(h)).toEqual([badanie(9, 126), 11, 126]);
+    h.kosc.rowRemoved(h.wiersze[1]);
+    h.wiersze = [h.wiersze[0]];
+    expect(wynik(h)).toEqual([null, 8, 120]);
+
+    h = poprawiony();
+    h.popraw(h.wiersze[1], { '.adv-bone-age': '' });
+    expect(wynik(h)).toEqual([null, 8, 120]);
+
+    h = poprawiony();
+    h.popraw(h.wiersze[1], { '.adv-age-months': '2' });
+    expect(wynik(h)).toEqual([null, 11, 122]);
+  });
+
+  it('okno „Dane i pomiary” przelicza kartę, zanim wyśle zdarzenia pól', () => {
+    const h = poprawiony(), pole = h.wiersze[1].querySelector('.adv-age-months');
+    pole.value = '2';
+    h.licz();
+    h.doc.dispatchEvent({ type: 'input', target: pole, isTrusted: false });
+    expect(wynik(h)).toEqual([null, 11, 122]);
+  });
+
+  it('zostaje, gdy wiersz zostaje w swoim miesiącu: liczy się wiersz', () => {
+    const h = poprawiony();
+    h.popraw(h.wiersze[1], { '.adv-bone-age': '11.5', '.adv-height': '132' });
+    expect(wynik(h)).toEqual([badanie(9, 126), 11.5, 126]);
+  });
+
+  it('wartość bez daty, wiersz bez wieku kostnego, odtworzenie zapisu i tryb Free: bez zmian', () => {
+    let h = poprawiony({}, badanie(9, 126, 'legacy'));
+    h.popraw(h.wiersze[1], { '.adv-bone-age': '' });
+    expect(wynik(h)[0]).toEqual(badanie(9, 126, 'legacy'));
+
+    h = otwarty(kontekst(null, badanie(9, 126)), [wiersz(126)]);
+    h.licz();
+    h.popraw(h.wiersze[0], { '.adv-age-months': '2' });
+    expect(wynik(h)).toEqual([badanie(9, 126), 9, 126]);
+
+    h = poprawiony();
+    h.win.__vildaPersistRestoring = true;
+    h.popraw(h.wiersze[1], { '.adv-bone-age': '' });
+    h.win.__vildaPersistRestoring = false;
+    expect(wynik(h)[0]).toEqual(badanie(9, 126));
+
+    h = poprawiony({ free: true });
+    h.popraw(h.wiersze[1], { '.adv-bone-age': '' });
+    expect(wynik(h)[0]).toEqual(badanie(9, 126));
+  });
+});
+
+describe('wartość bez czasu oznaczenia przepisana do wierszy historii', () => {
+  const bezDaty = kontekst(null, badanie(12, 138, 'legacy'));
+  const odczyt = (h, pomiary) => h.kosc.measurementsForReading(pomiary || h.win.collectAdvancedMeasurements(false)).map(m => [m.ageMonths, m.boneAgeYears]);
+
+  it('odczyt do obliczeń i wykresów pomija ją, wiersze i dane do zapisu zostają', () => {
+    const h = otwarty(bezDaty, [wiersz(114, 9), wiersz(120, 12), wiersz(126, 12)]), przed = JSON.stringify(h.win.collectAdvancedMeasurements(true));
+    const dane = h.licz(), zebrane = h.win.collectAdvancedMeasurements(false);
+    expect(odczyt(h, zebrane)).toEqual([[114, 9], [120, null], [126, null]]);
+    expect(zebrane.map(m => m.boneAgeYears)).toEqual([9, 12, 12]);
+    // Dane karty po dopisaniu wiersza nie znają już pozycji w tabeli, a siatka na żywo dostaje ich kopię.
+    expect(odczyt(h, kopia(dane.measurements).map(({ domIndex: _pozycja, ...pomiar }) => pomiar))).toEqual([[114, 9], [120, null], [126, null]]);
+    expect(dane.measurements.map(m => m.boneAgeYears)).toEqual([9, 12, 12]);
+    expect(JSON.stringify(h.win.collectAdvancedMeasurements(true))).toBe(przed);
+    expect(h.wiersze.map(w => w.querySelector('.adv-bone-age').value)).toEqual(['9', '12', '12']);
+    expect(h.aktualne()).toBe(true);
+  });
+
+  it('wiersz z punktem leczenia GH o innym wieku kostnym ma wartość punktu, a wiersz samego punktu jest bez wartości', () => {
+    const h = otwarty(bezDaty, [wiersz(120, 12), wiersz(126, 12)], { punkty: [punkt('g', 120, 9.5, { measurementUid: 'm-120' }), punkt('s', 130, 12)] });
+    h.tabela(wiersz(120, 12), wiersz(126, 12), wiersz(120, 9.5, { ghId: 'g', uid: 'm-120' }), wiersz(130, 12, { ghId: 's', uid: null }));
+    expect(h.kosc.study()).toMatchObject({ badanie: { lata: 9.5, atAgeMonths: 120 }, bezCzasu: 12 });
+    expect(odczyt(h)).toEqual([[120, 9.5], [126, null], [130, null]]);
+  });
+
+  it('badania o znanym czasie i tryb Free: odczyt bez zmian', () => {
+    expect(odczyt(otwarty(kontekst(null, badanie(12, 126)), [wiersz(120, 12), wiersz(126, 12)]))).toEqual([[120, 12], [126, 12]]);
+    expect(odczyt(otwarty(kontekst(null, badanie(12, 138, 'legacy')), [wiersz(120, 12), wiersz(126, 11)]))).toEqual([[120, 12], [126, 11]]);
+    for (const opcje of [{ free: true }, { bezReguly: true }]) {
+      expect(odczyt(otwarty(bezDaty, [wiersz(120, 12), wiersz(126, 12)], opcje))).toEqual([[120, 12], [126, 12]]);
+    }
+  });
+});
+
+describe('badanie z wiekiem późniejszym niż wiek wizyty', () => {
+  const NAPIS = 'Wiek kostny 9 lat oznaczono przy wieku 11 lat 6 mies., późniejszym niż wiek tej wizyty, dlatego nie wchodzi do obliczeń. ' +
+    'Jeśli dotyczy tej wizyty, wpisz go ponownie.';
+  const poPoprawieWieku = (pomiary = [], opcje) => {
+    const h = otwarty(kontekst(), pomiary, opcje);
+    h.wpisz('advBoneAge', '9');
+    h.wpisz('ageMonths', '5');
+    return h;
+  };
+
+  it('po poprawie wieku na wcześniejszy napis mówi, dlaczego się nie liczy; badanie zostaje przy swoim wieku', () => {
+    const h = poPoprawieWieku();
+    expect(h.napis()).toBe(NAPIS);
+    expect(h.pola.get('advBoneAgeLastInfo').hidden).toBe(false);
+    expect(h.kosc.effective()).toBeNull();
+    expect(h.kosc.capture()).toMatchObject({ current: null, last: { years: 9, atAgeMonths: 138, source: 'measured' } });
+    h.wpisz('ageMonths', '6');
+    expect(h.napis()).toBe('Ostatni znany wiek kostny: 9 lat, oznaczony przy wieku 11 lat 6 mies. (0 mies. temu). Wynik pozostaje dostępny dla obliczeń.');
+  });
+
+  it('ponownie wpisane badanie i pusty wiek: bez tego napisu', () => {
+    let h = poPoprawieWieku();
+    h.wpisz('advBoneAge', '9');
+    expect(h.napis()).toBe('');
+    expect(h.kosc.effective()).toMatchObject({ years: 9, atAgeMonths: 137 });
+
+    h = poPoprawieWieku();
+    h.wpisz('age', '');
+    expect(h.napis()).toBe('');
+    h.wpisz('ageMonths', '');
+    expect(h.napis()).not.toContain('późniejszym');
+  });
+
+  it('gdy liczy się starsze badanie, napis podaje je jak dotąd; w trybie Free napis bez zmian', () => {
+    expect(poPoprawieWieku([wiersz(120, 8)]).napis())
+      .toBe('Ostatni znany wiek kostny: 8 lat, oznaczony przy wieku 10 lat 0 mies. (17 mies. temu). Wynik pozostaje dostępny dla obliczeń.');
+    expect(poPoprawieWieku([], { free: true }).napis()).toMatch(/^Ostatni znany wiek kostny: 9 lat, oznaczony przy wieku 11 lat 6 mies\./);
+  });
+});
+
 describe('znacznik wieku kostnego bieżącego pomiaru na siatce', () => {
   it('pole wizyty albo punkt leczenia GH tej wizyty; bez znacznika dla wartości bez daty i starszego badania', () => {
     const znacznik = h => { h.licz(); return h.kosc.chartBoneAgeMonths(h.win.advancedGrowthData, 138); };

@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 import {atrapaDokumentu} from '../support/atrapa-dom-lekka.mjs';
+import {formularz, punkt as punktGh} from '../support/formularz-wzrastania.mjs';
 import {loadBrowserScript} from '../support/load-browser-script.mjs';
+import {funkcjaZ} from '../support/silnik-bmi.mjs';
 
 // P-WIEK-KOSTNY-ODCZYT w Karcie pacjenta: norma tempa, trajektoria i kafel „Wiek kostny (ost.)” biorą jedno badanie
 // (VildaTempoWzrastania.badaniaZapisu). Kod Karty wycięty z vilda_auth_ui.js. Dane wyłącznie fikcyjne.
@@ -154,5 +156,46 @@ describe('Karta leczenia GH: kafel „Wiek kostny (ost.)”', () => {
     expect(K.w.VildaKartaGh.wiekiKostne('inny-pacjent')).toBeNull();
     const wolne = pokaz(rekord, {gabinet:true, free:true}).K;
     expect(wolne.w.VildaKartaGh.wiekiKostne('fikc-pacjent')).toBeNull();
+  });
+});
+
+// Kod sekcji GH Karty wycięty z vilda_patient_treatment_ui.js, odczyt z prawdziwego otwartego formularza (11 lat 6 mies.).
+describe('Karta GH z listy roboczej otwartej wizyty: przebudowa po zmianie wieku kostnego', () => {
+  const LECZENIE = fs.readFileSync(new URL('../../vilda_patient_treatment_ui.js', import.meta.url), 'utf8');
+  const KARTA_LISTY = LECZENIE.slice(LECZENIE.indexOf('  function ghCardApi() {'), LECZENIE.indexOf('  function dropBuiltGh('));
+  function sekcja(opcje) {
+    const lista = [punktGh('g1', 120, 8), punktGh('g2', 130, null)], budowy = [];
+    const h = formularz({...opcje, punkty:lista}).wczytaj(kontekst(null), [wiersz(114, 129, 27, 9)], {restore:true});
+    h.win.VildaKartaGh = {wersja:2, oznaczWizyte() {}, zbuduj:() => {
+      const panel = {nodeType:1, remove() {}};
+      budowy.push(h.kosc.study()?.badanie?.lata ?? null);
+      return panel;
+    }};
+    const {ghPanelFor} = new Function('w', 'ghVisitPoint', 'dropBuiltGh', 'dateLabel', `${funkcjaZ(LECZENIE, 'ghPointKey')}
+      ${funkcjaZ(LECZENIE, 'sameGhList')}\n${KARTA_LISTY}\nreturn {ghPanelFor};`)(h.win, () => ({id:null}), () => {}, String);
+    const view = {patientId:'fikc-pacjent', gh:{panel:null, points:[]}}, points = {zrodlo:'wizyta', mode:'edit', lista};
+    return {h, budowy, rysuj:() => ghPanelFor(view, points, []).panel};
+  }
+
+  it('sama zmiana pola wizyty albo wiersza historii buduje kartę od nowa, bez zmiany zostaje ta sama', () => {
+    const {h, budowy, rysuj} = sekcja(), pierwsza = rysuj();
+    expect(rysuj()).toBe(pierwsza);
+    expect(budowy).toEqual([8]);
+    h.wpisz('advBoneAge', '10');
+    const poPolu = rysuj();
+    expect(poPolu).not.toBe(pierwsza);
+    expect(rysuj()).toBe(poPolu);
+    h.wpisz('advBoneAge', '');
+    rysuj();
+    h.popraw(h.wiersze[0], {'.adv-age-years':'11', '.adv-age-months':'0'});
+    const poWierszu = rysuj();
+    expect(rysuj()).toBe(poWierszu);
+    expect(budowy).toEqual([8, 10, 8, 9]);
+  });
+  it('w trybie Free zmiana pola nie przebudowuje karty', () => {
+    const {h, budowy, rysuj} = sekcja({free:true}), pierwsza = rysuj();
+    h.wpisz('advBoneAge', '10');
+    expect(rysuj()).toBe(pierwsza);
+    expect(budowy).toEqual([null]);
   });
 });

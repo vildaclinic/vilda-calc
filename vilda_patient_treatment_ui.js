@@ -1193,6 +1193,16 @@
   function ghListKey(list) {
     return (Array.isArray(list) ? list : []).map(function (point) { return Object(point) === point ? String(point.id) + ':' + ghPointKey(point) : '-'; }).join('|');
   }
+  // P-WIEK-KOSTNY-ODCZYT: the card of the working list also shows the bone age counted now in the open form. A changed visit
+  // field or history row changes it without changing the list. Empty in Free, where the card keeps its own rule.
+  function ghBoneAgeKey() {
+    var study = null;
+    try { study = w.VildaBoneAge && typeof w.VildaBoneAge.study === 'function' ? w.VildaBoneAge.study() : null; } catch (_) { /* The card then has no reading either. */ }
+    if (!study) return '';
+    var counted = study.badanie;
+    return '#' + JSON.stringify([counted && [counted.lata, counted.atAgeMonths, counted.zrodlo], study.niepewne, study.bezCzasu,
+      study.konflikty.map(function (item) { return [item.gdzie, item.atAgeMonths, item.liczona, item.wPunktach]; })]);
+  }
   // The panel the section shows: the host's panel of the shown version, or — when the open visit's working list differs from
   // it — the host's card built from the working list (decision 1; the first point of a patient without points, decision 7).
   // The built card is kept for the same list and mode. { panel, first }: first — the first card of a section without one.
@@ -1209,7 +1219,7 @@
   function ghPanelFor(view, points, retired) {
     var gh = view.gh;
     if (points.zrodlo !== 'wizyta' || !points.lista.length || sameGhList(points.lista, gh.points)) { retireBuiltGh(view, retired); return { panel: gh.panel, first: false }; }
-    var key = (points.mode || '') + '#' + ghListKey(points.lista);
+    var key = (points.mode || '') + '#' + ghListKey(points.lista) + ghBoneAgeKey();
     if (gh.built && gh.built.key === key) return { panel: gh.built.panel, first: false };
     var api = ghCardApi(), panel, before = !!gh.built;
     // Decision 3: the prognosis stays from the shown version; in a new visit it says so.
