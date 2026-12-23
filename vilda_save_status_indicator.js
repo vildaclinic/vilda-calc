@@ -566,8 +566,9 @@ function deferStatusEdit(scope){
 }
 // P-CHIP-POWLOKA: odtworzenie i pokazanie panelu czytają wspólną bazę.
 // Nie zapisują formularza ukrytej ramki ani nie uznają bieżącej sesji za zapis.
-function isReadyForSharedReference(){
-  if(!D||n.VildaGuestMode===!0||statusPublicationScope!==null||statusGrowthPending())return false;
+function isReadyForSharedReference(){return statusPublicationScope===null&&statusFormReady()}
+function statusFormReady(){
+  if(!D||n.VildaGuestMode===!0||statusGrowthPending())return false;
   try{
     var vault=n.VildaVault,auth=n.VildaAuthUI,api=n.VildaDataImportExport,dob=n.VildaDobAge,panel=n.VildaPanelPacjent;
     return !(vault&&typeof vault.isUnlocked==="function"&&!vault.isUnlocked())&&
@@ -721,8 +722,45 @@ function publishStatusLater(callback,expectedPatientId,kind){
   n.setTimeout(function(){
     if(statusPublicationScope===publication)statusPublicationScope=null;
     if(generation!==statusGeneration||sequence!==currentApplySequence()||expectedPatientId!==statusPatientId())return;
-    callback();
+    callback(publication);
   },150);
+}
+// P-WPIS-PRZED-BAZA (2026-12-23): po wczytaniu karty baza porównania powstaje
+// z formularza dopiero po chwili, gdy moduły dokończą odtwarzanie. Lekarz może
+// zacząć pisać wcześniej. Tuż przed jego pierwszą zmianą odczytujemy więc bazę
+// tą samą drogą; bez zmiany lekarza baza powstaje jak dotąd na końcu.
+var UNREAD_STATUS_REFERENCE='{"clcr":null,"core":{}}';
+function rememberStatusBeforeEdit(e){
+  var publication=statusPublicationScope;
+  if(!publication||publication.kind!=="load"||publication.edited||statusReadOnly||!e||e.isTrusted!==true)return;
+  // Jedno naciśnięcie daje kilka zdarzeń; wystarcza jeden odczyt.
+  if(publication.before&&Date.now()-publication.before.readAt<50)return;
+  try{
+    var intake=typeof n.vildaGetIntakeRestoreReadiness==="function"?n.vildaGetIntakeRestoreReadiness():null;
+    if(intake&&intake.pending===true||!statusFormReady())return;
+    if(typeof n.saveMainSessionNow!=="function"||!re()||n.saveMainSessionNow({force:true})===false)return;
+    var fingerprint=E();
+    if(fingerprint!==null)publication.before={fingerprint:fingerprint,growth:statusGrowthKey(ie()),readAt:Date.now()};
+  }catch{}
+}
+function markStatusEditBeforeReference(e){
+  var publication=statusPublicationScope,target=e&&e.target;
+  if(!publication||publication.kind!=="load"||!e||e.isTrusted!==true)return;
+  // Wyszukiwarka pacjentów nie jest częścią formularza wizyty.
+  if(target&&typeof target.closest==="function"&&target.closest('.vilda-patient-database,[type="search"]'))return;
+  publication.edited=true;
+}
+function publishLoadedStatus(publication){
+  C();
+  var edited=!!(publication&&publication.edited);
+  if(edited){
+    // Gdy formularz nie był jeszcze gotowy do odczytu, nie wiemy, co było przed
+    // wpisem. Wtedy ostrzegamy: baza, która nie pasuje do żadnej wizyty.
+    f=publication.before?publication.before.fingerprint:UNREAD_STATUS_REFERENCE;
+    savedGrowth=publication.before?publication.before.growth:null;
+  }else captureStatusReference();
+  p=edited;I();markStatusReferenceReady();c(edited?i.DIRTY:i.SAVED);
+  return edited;
 }
 // P-CHIP-NAWIGACJA: porównujemy wejścia pacjenta. Kalkulator spożycia
 // po odtworzeniu dopisuje wynik i kopie pomiarów z innych kart.
@@ -1471,6 +1509,7 @@ function ue(){C(),B()}function J(scope){
 }
 function w(e){
   if(e&&e.isTrusted===!1)return;
+  markStatusEditBeforeReference(e);
   try{if(n.__vildaPersistRestoring===!0)return}catch{}
   var scope=e&&e.isTrusted===!0?captureStatusScope():null;
   if(o){clearTimeout(o);o=null}
@@ -1536,14 +1575,14 @@ function G(e){
   l=e&&e.savedAtISO||null;d=e&&e.snapshotCount||null;v=e&&e.name||null;h=null;
   o&&(clearTimeout(o),o=null);
   var target=e&&typeof e.patientId==="string"?e.patientId:statusPatientId();
-  publishStatusLater(function(){C();captureStatusReference();p=false;I();markStatusReferenceReady();c(i.SAVED);renderCurrentStatusDecision(false)},target,"load");
+  publishStatusLater(function(publication){publishLoadedStatus(publication);renderCurrentStatusDecision(false)},target,"load");
 }function x(e){
   if(statusReadOnly){scheduleSharedStatusReconcile();return}
   if(obsoleteImport(e))return;
   decisionOwnerBoundary();invalidateStatusPublication(),l=null,d=null,v=e&&e.name||null,h=null,N();
   o&&(clearTimeout(o),o=null);
-  publishStatusLater(function(){if(_()){c(i.HIDDEN);return}c(i.NEW_PATIENT)},statusPatientId());
-}function Z(){decisionOwnerBoundary();if(statusReadOnly){scheduleSharedStatusReconcile();return}invalidateStatusPublication(),confirmApplySequence(),h=null,o&&(clearTimeout(o),o=null),publishStatusLater(function(){C(),captureStatusReference(),p=!1,I(),markStatusReferenceReady(),c(i.SAVED)},statusPatientId())}function K(){rapidSaved=null;decisionOwnerBoundary();invalidateStatusPublication(),confirmApplySequence(),N(),l=null,d=null,v=null,S=null,h=null,o&&(clearTimeout(o),o=null),c(i.HIDDEN),setTimeout(function(){s!==i.HIDDEN&&_()&&c(i.HIDDEN)},300)}function cancelUnconfirmedSaveStatus(){
+  publishStatusLater(function(){if(_()){c(i.HIDDEN);return}c(i.NEW_PATIENT)},statusPatientId(),"import");
+}function Z(){decisionOwnerBoundary();if(statusReadOnly){scheduleSharedStatusReconcile();return}invalidateStatusPublication(),confirmApplySequence(),h=null,o&&(clearTimeout(o),o=null),publishStatusLater(function(publication){if(publishLoadedStatus(publication))renderCurrentStatusDecision(false)},statusPatientId())}function K(){rapidSaved=null;decisionOwnerBoundary();invalidateStatusPublication(),confirmApplySequence(),N(),l=null,d=null,v=null,S=null,h=null,o&&(clearTimeout(o),o=null),c(i.HIDDEN),setTimeout(function(){s!==i.HIDDEN&&_()&&c(i.HIDDEN)},300)}function cancelUnconfirmedSaveStatus(){
   if(s!==i.SAVING)return;
   var decision=readCurrentDecision(true);
   if(!decision.ready)return;
@@ -1562,7 +1601,7 @@ function F(){
     }
   }catch{return}
   (s===i.DIRTY||s===i.NEW_PATIENT||s===i.ERROR)&&(invalidateStatusPublication(),c(i.SAVING));
-}function g(){announceUnboundForm();try{n.__vildaSaveStatusState={state:s,lastSavedAtISO:l,lastSnapshotCount:d,lastPatientName:v,dirtyStartedAt:S,lastError:h,relativeTimeStr:l?R(l):null}}catch{}if(!(typeof n.document>"u")){var e=n.document.getElementById("vildaPatientChip");if(e){for(var t=(e.className||"").split(/\s+/),r=[],a=0;a<t.length;a++){var u=t[a];u&&u.indexOf("vilda-save-state--")!==0&&r.push(u)}s&&r.push("vilda-save-state--"+s);var m=r.join(" ");e.className!==m&&(e.className=m);var y=H(s);y?e.getAttribute("title")!==y&&e.setAttribute("title",y):e.hasAttribute("title")&&e.removeAttribute("title")}}}function $(){var e=n.VildaVault;e&&(typeof e.onUnlock=="function"&&e.onUnlock(function(){V()}),typeof e.onLock=="function"&&e.onLock(function(){Y()}),typeof e.onPatientSaved=="function"&&e.onPatientSaved(function(t){W(t)}),/* P-FORMULARZ-BEZ-KARTY: usunięcie pacjenta, którego dane trzyma formularz, zdejmuje identyfikator karty bez zdarzenia storage w tym dokumencie. */typeof e.onPatientDeleted=="function"&&e.onPatientDeleted(function(){scheduleSharedStatusReconcile()}))}function se(){if(!(typeof n.document>"u")){n.document.addEventListener("input",w,!0),n.document.addEventListener("change",w,!0),["saveDataBtnSidebar"].forEach(function(r){var a=n.document.getElementById(r);a&&a.addEventListener("click",F)}),n.document.addEventListener("vilda:patient-loaded",function(r){try{G(r&&r.detail||{})}catch{}}),/* P-PRZEJECIE-MODULY (2026-10-06): panel powloki przejmuje pacjenta wczytanego w innej ramce (vildaPersistRestoreAll, P-POWLOKA-ID) bez vilda:patient-loaded; wskaznik zostawal przy nazwie, numerze zapisu i odcisku formularza poprzedniego pacjenta. Po zmianie pacjenta sesji karty wskaznik zapomina wlasny punkt odniesienia i bierze wspolny (vilda-save-ref-v1), zapisany przez ramke, ktora pacjenta wczytala - jak przy starcie strony. */n.document.addEventListener("vilda:persist-restored",function(){
+}function g(){announceUnboundForm();try{n.__vildaSaveStatusState={state:s,lastSavedAtISO:l,lastSnapshotCount:d,lastPatientName:v,dirtyStartedAt:S,lastError:h,relativeTimeStr:l?R(l):null}}catch{}if(!(typeof n.document>"u")){var e=n.document.getElementById("vildaPatientChip");if(e){for(var t=(e.className||"").split(/\s+/),r=[],a=0;a<t.length;a++){var u=t[a];u&&u.indexOf("vilda-save-state--")!==0&&r.push(u)}s&&r.push("vilda-save-state--"+s);var m=r.join(" ");e.className!==m&&(e.className=m);var y=H(s);y?e.getAttribute("title")!==y&&e.setAttribute("title",y):e.hasAttribute("title")&&e.removeAttribute("title")}}}function $(){var e=n.VildaVault;e&&(typeof e.onUnlock=="function"&&e.onUnlock(function(){V()}),typeof e.onLock=="function"&&e.onLock(function(){Y()}),typeof e.onPatientSaved=="function"&&e.onPatientSaved(function(t){W(t)}),/* P-FORMULARZ-BEZ-KARTY: usunięcie pacjenta, którego dane trzyma formularz, zdejmuje identyfikator karty bez zdarzenia storage w tym dokumencie. */typeof e.onPatientDeleted=="function"&&e.onPatientDeleted(function(){scheduleSharedStatusReconcile()}))}function se(){if(!(typeof n.document>"u")){["pointerdown","keydown","beforeinput","click"].forEach(function(type){n.document.addEventListener(type,rememberStatusBeforeEdit,!0)}),n.document.addEventListener("input",w,!0),n.document.addEventListener("change",w,!0),["saveDataBtnSidebar"].forEach(function(r){var a=n.document.getElementById(r);a&&a.addEventListener("click",F)}),n.document.addEventListener("vilda:patient-loaded",function(r){try{G(r&&r.detail||{})}catch{}}),/* P-PRZEJECIE-MODULY (2026-10-06): panel powloki przejmuje pacjenta wczytanego w innej ramce (vildaPersistRestoreAll, P-POWLOKA-ID) bez vilda:patient-loaded; wskaznik zostawal przy nazwie, numerze zapisu i odcisku formularza poprzedniego pacjenta. Po zmianie pacjenta sesji karty wskaznik zapomina wlasny punkt odniesienia i bierze wspolny (vilda-save-ref-v1), zapisany przez ramke, ktora pacjenta wczytala - jak przy starcie strony. */n.document.addEventListener("vilda:persist-restored",function(){
   // Także zapis tego samego pacjenta w innej ramce zmienia bazę/metadane.
   // Samo odtworzenie nigdy nie usuwa wspólnej referencji.
   try{scheduleSharedStatusReconcile()}catch{}
