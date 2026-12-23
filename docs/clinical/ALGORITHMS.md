@@ -58528,6 +58528,77 @@ swoje miejsce w historii. Obliczenie spożycia, jego jednostki i reguły
 zaokrąglania pozostają zgodne z dotychczasowym algorytmem.
 
 
+### P-PRO-HISTORY • Pierwszy pomiar zapisany w DocPro (P-DOCPRO-PIERWSZY-POMIAR, 2026-12-23)
+
+**Problem.** Lekarz otwierał nową wizytę pacjenta bez pomiarów w „Szacowanym spożyciu
+energii”, przechodził do DocPro, wpisywał wzrost i masę, a zapis kończył się odmową:
+„Nie udało się potwierdzić historii pomiarów”. DocPro bierze spożycie z tabeli Startu
+i wymagał, żeby stał w niej bieżący pomiar. Start celowo go tam nie dopisuje, dopóki
+karta „Szacowane spożycie energii” jest zamknięta i pusta, a wizytę zapisuje mimo to.
+Odmowa dotyczyła więc pierwszego pomiaru, a potem każdej wizyty, przed którą historia
+spożycia została pusta, oraz poprawki wizyty dorosłego z pomiarami z dzieciństwa bez
+spożycia w karcie. Odmowy nie było, gdy karta otworzyła się sama i miała już wiersz
+bieżącego pomiaru: przy nadwadze albo alercie spożycia, także na chwilę, w trakcie
+wpisywania kolejnych cyfr.
+
+**Zasada.** Gdy żadne źródło nie ma pomiaru, który powinien stać w tabeli spożycia,
+a Start nic w niej nie policzył, DocPro zapisuje to samo, co Start: `intake.history`
+takie, jakie zapisałby Start (puste albo sam bieżący pomiar), `estKcalPerDay` puste,
+PAL z karty Startu. Tabela jest wtedy pusta albo ma tylko bieżący pomiar bez
+przeliczenia, na przykład po dodaniu punktu GH. Pomiar jest w danych wizyty (`user`)
+z dniem pomiaru i identyfikatorem wizyty.
+- Odmowa zostaje, gdy Start nie ma historii, a pomiar ze wzrostem i masą jest
+  w spożyciu zapisanym w karcie pacjenta albo w szkicu, we „Wzrastaniu” z karty bez
+  własnego spożycia lub we „Wzrastaniu” na Starcie, którego kopii Start jeszcze nie
+  dopisał. Taka historia nie została jeszcze wczytana.
+- Wyjątek 1: zapisana wizyta ma w spożyciu tylko własny pomiar, a lekarz go poprawia.
+  Dawna wartość została zastąpiona, więc nie jest brakującą historią.
+- Wyjątek 2: poprawka wizyty osoby od 18 lat. Start nie pokazuje wtedy „Wzrastania”
+  i zapisuje poprawkę bez kopii w spożyciu. DocPro robi to samo, a pomiary
+  z dzieciństwa zostają w poprawianej wizycie we „Wzrastaniu”.
+- „Spożycie” zapisane w karcie jako puste jest odpowiedzią, nie brakiem: pomiary
+  „Wzrastania” nie muszą mieć w nim kopii, tak jak na Starcie.
+- Tabela z innym pomiarem nadal musi zawierać też bieżący pomiar i zgadzać się
+  z historią policzoną przez Start.
+- Bez zmian zostają kontrole osoby, wizyty, trybu, wersji, konta i planu, zgodności
+  obu formularzy, trwającego odtwarzania i niezakończonego przeliczenia.
+- Start niczego nie dopisuje. Zamknięta, pusta karta zostaje pusta.
+- Szkic wizyty dostaje z DocPro także PAL z karty Startu. Dotąd w tych samych
+  sytuacjach zostawał w nim PAL sprzed wpisania pomiaru, a Start po powrocie z DocPro
+  traktował go jak wybór lekarza.
+
+**Wpływ kliniczny: TAK (zakres zapisu i PAL po powrocie z DocPro).** Pierwszy pomiar
+i kolejne wizyty bez historii spożycia można zapisać z DocPro. Wzory, progi, jednostki
+i normy bez zmian. Szacowane spożycie nie powstaje z jednego pomiaru, więc
+`estKcalPerDay` jest puste. Po powrocie z DocPro na Start zostaje PAL dobrany do
+wpisanego wzrostu i masy, tak jak przy wpisaniu ich na Starcie. Zmienia to wynik kcal,
+gdy lekarz dopisze potem wcześniejszy pomiar (przykład niżej).
+Populacja: dzieci i dorośli w PRO.
+
+**Ograniczenie, takie samo jak na Starcie.** Nowa wizyta dorosłego, który ma pomiary
+z dzieciństwa tylko we „Wzrastaniu”, a spożycie w karcie puste, zapisuje się bez tych
+pomiarów. Zostają we wcześniejszej wizycie.
+
+**Przykład (osoba fikcyjna).** Chłopiec 13 l. 5 mies., karta bez pomiarów, nowa wizyta
+18.11.2026, 160,4 cm i 47,6 kg.
+
+| Zapis z DocPro | Przed zmianą | Po zmianie |
+|---|---|---|
+| pierwszy pomiar | odmowa, brak wizyty w sejfie | pomiar i PAL 1,6, spożycie bez innych pomiarów, jak na Starcie |
+| pierwszy pomiar i punkt GH z tej wizyty | odmowa | tak samo jak na Starcie |
+| 150 cm i 62 kg (karta otwiera się sama) | historia z jednym pomiarem | bez zmian |
+| w karcie pomiar 12 l. 6 mies., Start go nie wczytał | odmowa | odmowa |
+
+Ten sam chłopiec bez daty urodzenia, pomiar wpisany w DocPro bez zapisu, powrót na Start,
+dopisany pomiar 12 l. 6 mies. 155 cm i 43 kg, wiek zmieniony w DocPro na 13 l. 6 mies.,
+zapis: przed zmianą PAL 1,4 i 2112 kcal na dobę, po zmianie PAL 1,6 i 2400 kcal na dobę.
+Na Starcie po tym samym wpisie wzrostu i masy PAL wynosi 1,6.
+
+Testy: `tests/unit/docpro-pierwszy-pomiar.test.mjs` (zapis i odmowy),
+`tests/e2e/docpro-pierwszy-pomiar.spec.mjs` (zapis z DocPro równy zapisowi ze Startu,
+drugi zapis, „Zakończ wizytę”, odmowa bez historii, PAL po powrocie na Start).
+Status: zgoda właściciela na naprawę z 2026-12-23.
+
 ### P-PRO-HISTORY • Odświeżenie strony poza Startem (2026-12-22)
 
 **Problem.** Po odświeżeniu strony (F5, aktualizacja aplikacji) wraca ten panel,
@@ -58550,7 +58621,8 @@ historie tak samo jak Start otwarty na ekranie.
 - Gdy szkic nie ma pomiarów „Spożycia” albo nie ma historii „Wzrastania”, w drugiej
   tabeli powstaje robocza kopia, jak dotąd. Dotyczy to też „Spożycia” zapisanego
   jako puste: na Starcie otwartym na ekranie zostaje puste, a Start w tle wypełnia je
-  pomiarami ze „Wzrastania”. Bez nich DocPro po odświeżeniu odmawiałby zapisu wizyty.
+  pomiarami ze „Wzrastania”. DocPro przyjmuje zapis także bez tej kopii
+  (P-DOCPRO-PIERWSZY-POMIAR).
   „Wzrastanie” zapisane jako puste zostaje puste także w tle, jak na Starcie na ekranie.
 - Zmiana działa tylko w pamięci otwartej strony. Start w tle nadal niczego nie
   zapisuje (P-SPOZYCIE-SESJA).
