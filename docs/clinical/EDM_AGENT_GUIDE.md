@@ -328,13 +328,17 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     opiera się na osobnym polu `planConflict`. Nadal obowiązują pkt 33, 34 i 38
     oraz P-PRO-HISTORY.
 
-42. **Korekta wieku kostnego w Historii (23.12.2026, szczegóły czekają na akceptację
-    właściciela).** W wersji PRO „Edytuj” w Historii Karty pacjenta może zmienić albo
+42. **Korekta wieku kostnego w Historii (23.12.2026, decyzje właściciela a)–j)
+    w ALGORITHMS.md; potwierdzenie pomiaru w szczegółach czeka na akceptację).** W wersji PRO „Edytuj” w Historii Karty pacjenta może zmienić albo
     usunąć także wiek kostny pomiaru, na zasadach z pkt 26. Wiek kostny punktu
     leczenia GH poprawia się przy punkcie (pkt 1 i 2). Wynik „ostatni znany”
     w karcie jest kopią pomiaru: po korekcie, „Usuń pomiar” albo „Przyjmij dane
     z bazy” zmienia się albo znika razem z nim. Wartości o nieznanym czasie
-    oznaczenia nie przypisuj do żadnego pomiaru i nie przenoś jej za poprawką. Odczyt
+    oznaczenia nie przypisuj sam do żadnego pomiaru i nie przenoś jej za poprawką.
+    Pomiar wskazuje lekarz przyciskiem „To badanie jest z tego pomiaru” albo wpisując
+    wynik przy pomiarze. Zapis tej decyzji to pole `undated` w `advanced.boneAgeContext`
+    (wartość, miesiąc zapisu, miesiące wskazanych pomiarów). Pole jest dodatkowe:
+    starsze zapisy go nie mają i nadal się czytają, nowa wersja go nie usuwa. Odczyt
     ani ostrzeżenie o dwóch różnych wartościach nie zmieniają zapisu; o wartości
     rozstrzyga lekarz. Poprzednia treść wizyty nadal nie jest przechowywana (R-14).
     Reguła: P-WIEK-KOSTNY-ODCZYT w ALGORITHMS.md.

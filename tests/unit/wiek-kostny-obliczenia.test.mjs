@@ -17,8 +17,8 @@ describe('prognoza korzysta z najnowszego badania o znanym czasie', () => {
     expect(prognozaBP(otwarty(kontekst(), [wiersz(118, 8.5)].map(({ boneAgeYears, ...bez }) => bez)))).toBeNull();
     expect(prognozaBP(otwarty(kontekst(), [wiersz(130, 10)]))).toBe(158.5);
     expect(prognozaBP(otwarty(kontekst(), [], { punkty: [punkt('g', 130, 10)] }))).toBe(158.5);
-    expect(prognozaBP(otwarty(kontekst(null, badanie(9, 123)), []))).toBe(164.6);
-    expect(prognozaBP(otwarty(kontekst(null, badanie(9, 123)), [wiersz(130, 10)]))).toBe(158.5);
+    expect(prognozaBP(otwarty(kontekst(null, badanie(9, 126)), []))).toBe(164.6);
+    expect(prognozaBP(otwarty(kontekst(null, badanie(9, 126)), [wiersz(130, 10)]))).toBe(158.5);
   });
 
   it('tryb Free: norma tempa jak dotąd bierze najpóźniejszą wartość z wierszy historii', () => {
@@ -32,10 +32,10 @@ describe('prognoza korzysta z najnowszego badania o znanym czasie', () => {
     for (const opcje of [{ free: true }, { bezReguly: true }, {}]) expect(norma(opcje)).toEqual({ baMonths: 108, atAgeMonths: 126 });
   });
 
-  it('wartość bez daty ustępuje badaniu o znanym czasie, sama liczy się jak dotąd', () => {
+  it('wartość bez daty nie wchodzi do prognozy i nie zasłania badania o znanym czasie', () => {
     const bezDaty = badanie(12, 133, 'legacy');
-    expect(prognozaBP(otwarty(kontekst(null, bezDaty), []))).toBe(150.2);
-    expect(prognozaBP(otwarty(kontekst(null, bezDaty), [wiersz(96, 8)]))).toBe(172.2);
+    expect(prognozaBP(otwarty(kontekst(null, bezDaty), []))).toBeNull();
+    expect(prognozaBP(otwarty(kontekst(null, bezDaty), [wiersz(126, 8)]))).toBe(172.2);
   });
 
   it('niepewne badanie: brak prognozy i brak normy tempa według wieku kostnego', () => {
@@ -79,9 +79,13 @@ describe('wejścia silników: wiek z dnia badania', () => {
     expect(w.kowd.boneAgeDelayYears).toBeCloseTo(2.5, 10);
 
     w = wejscia(otwarty(kontekst(null, badanie(9, 126, 'legacy')), [], chlopiec));
-    expect(w.tw2).toMatchObject({ currentBoneAgeYears: 9, currentBoneAgeAtMonths: null });
     expect(w.profil).toMatchObject({ wiekKostnyLat: 9, wiekKostnyMies: null });
-    expect([w.kowd.boneAgeDelayYears, w.reinehr.boneAgeDelayYears]).toEqual([null, null]);
+    expect([w.tw2.currentBoneAgeYears, w.kowd.boneAgeYears, w.reinehr.boneAgeYears]).toEqual([null, null, null]);
+
+    // Badanie starsze niż 12 miesięcy: profil pokwitania, który ma własne okno między badaniami, nadal je widzi.
+    w = wejscia(otwarty(kontekst(null, badanie(9, 125)), [], chlopiec));
+    expect(w.profil).toMatchObject({ wiekKostnyLat: 9, wiekKostnyMies: 125 });
+    expect([w.tw2.currentBoneAgeYears, w.kowd.boneAgeYears, w.reinehr.boneAgeYears]).toEqual([null, null, null]);
 
     w = wejscia(otwarty(kontekst(null, badanie(9, 126)), [], { ...chlopiec, bezReguly: true }));
     expect(w.tw2.currentBoneAgeAtMonths).toBeUndefined();
@@ -89,7 +93,7 @@ describe('wejścia silników: wiek z dnia badania', () => {
     expect(w.reinehr.boneAgeDelayYears).toBeCloseTo(2.5, 10);
   });
 
-  it('wiek kostny przy menarche: tylko badanie wykonane najwyżej rok od menarche', () => {
+  it('wiek kostny przy menarche: tylko badanie wykonane najwyżej rok od menarche i nie starsze niż 12 miesięcy', () => {
     const menarche = ctx => {
       const h = otwarty(ctx, [wiersz(138, null, { height: 146, weight: 38 })], { pola: { age: 12, ageMonths: 6, height: 150, weight: 42 } });
       h.win.VildaPubertalStatus = { dane: () => ({ wiekMenarcheLat: 12 }) };
@@ -99,8 +103,8 @@ describe('wejścia silników: wiek z dnia badania', () => {
     const bezBadania = menarche(kontekst());
     expect(menarche(kontekst(null, badanie(8, 96)))).toEqual(bezBadania);
     expect(menarche(kontekst(null, badanie(12, 144, 'legacy')))).toEqual(bezBadania);
-    expect(menarche(kontekst(null, badanie(12, 132)))[1]).toBe('current');
-    expect(menarche(kontekst(null, badanie(12, 131)))).toEqual(bezBadania);
+    expect(menarche(kontekst(null, badanie(12, 138)))[1]).toBe('current');
+    expect(menarche(kontekst(null, badanie(12, 137)))).toEqual(bezBadania);
     expect(menarche(kontekst(badanie(12, 150)))[1]).toBe('current');
   });
 });
@@ -147,23 +151,25 @@ describe('opóźnienie w profilu KOWD-like i w modelu Reinehra', () => {
   };
 
   it('badanie o znanym czasie: oba liczą opóźnienie w dniu badania, tak jak PDF', () => {
-    expect(wyniki(kontekst(null, badanie(11.5, 138)))).toEqual({ stan: 'standard', opoznienie: 0, zdanie: 'Wiek kostny opóźniony o 0,00 roku/lata.',
-      reinehr: null, pokazany: false, pdf: 'Wiek kostny: 11 lat 6 mies., oznaczony w wieku 11 lat 6 mies. (24 mies. temu) — wówczas zgodny z metrykalnym' });
-    expect(wyniki(kontekst(null, badanie(11, 138)))).toMatchObject({ stan: 'standard', opoznienie: 0.5, reinehr: null, pokazany: false });
+    expect(wyniki(kontekst(null, badanie(12.5, 150)))).toEqual({ stan: 'standard', opoznienie: 0, zdanie: 'Wiek kostny opóźniony o 0,00 roku/lata.',
+      reinehr: null, pokazany: false, pdf: 'Wiek kostny: 12 lat 6 mies., oznaczony w wieku 12 lat 6 mies. (12 mies. temu) — wówczas zgodny z metrykalnym' });
+    expect(wyniki(kontekst(null, badanie(12, 150)))).toMatchObject({ stan: 'standard', opoznienie: 0.5, reinehr: null, pokazany: false });
     expect(wyniki(kontekst(null, badanie(10.5, 150)))).toMatchObject({ stan: 'possible', opoznienie: 2, reinehr: [178.8, 2],
       pdf: 'Wiek kostny: 10 lat 6 mies., oznaczony w wieku 12 lat 6 mies. (12 mies. temu) — wówczas opóźniony o 24 mies.' });
     expect(wyniki(kontekst(badanie(11, 162)))).toMatchObject({ stan: 'possible', opoznienie: 2.5, zdanie: 'Wiek kostny opóźniony o 2,50 roku/lata.', reinehr: [175.5, 2.5] });
   });
 
-  it('czas oznaczenia nieznany: oba liczą od wieku wizyty, a zdanie profilu to mówi', () => {
-    expect(wyniki(kontekst(null, badanie(11, 150, 'legacy')))).toEqual({ stan: 'possible', opoznienie: 2.5,
-      zdanie: 'Wiek kostny opóźniony o 2,50 roku/lata (czas oznaczenia nieznany).', reinehr: [175.5, 2.5], pokazany: true,
-      pdf: 'Wiek kostny: 11 lat 0 mies. (czas oznaczenia nieznany)' });
+  it('badanie starsze niż 12 miesięcy i wartość bez daty nie wchodzą do żadnego z nich, a PDF to mówi', () => {
+    const bez = { stan: 'standard', opoznienie: null, zdanie: null, reinehr: null, pokazany: false };
+    expect(wyniki(kontekst(null, badanie(10.5, 149)))).toEqual({ ...bez,
+      pdf: 'Wiek kostny: 10 lat 6 mies., oznaczony w wieku 12 lat 5 mies. (13 mies. temu) — wówczas opóźniony o 23 mies. Nie wchodzi do prognozy wzrostu (starszy niż 12 mies.).' });
+    expect(wyniki(kontekst(null, badanie(11, 150, 'legacy')))).toEqual({ ...bez,
+      pdf: 'Wiek kostny: 11 lat 0 mies. (czas oznaczenia nieznany). Nie wchodzi do prognozy wzrostu.' });
     expect(wyniki(kontekst())).toMatchObject({ stan: 'standard', opoznienie: null, zdanie: null, reinehr: null });
   });
 
   it('tryb Free i wywołanie bez pola opóźnienia: wiek wizyty minus wiek kostny, zdanie bez dopisku', () => {
-    for (const ctx of [kontekst(null, badanie(11, 138)), kontekst(null, badanie(11, 150, 'legacy'))]) {
+    for (const ctx of [kontekst(null, badanie(11, 150)), kontekst(badanie(11, 162))]) {
       expect(wyniki(ctx, { free: true })).toMatchObject({ stan: 'possible', opoznienie: 2.5, zdanie: 'Wiek kostny opóźniony o 2,50 roku/lata.', reinehr: [175.5, 2.5] });
     }
     const win = loadBrowserScript('advanced_growth_kowd.js', { reinehrCdgpData: loadBrowserScript('reinehr_cdgp_data.js', {}).reinehrCdgpData });
@@ -198,7 +204,7 @@ describe('odcisk obliczenia i przeliczenie', () => {
     expect(h.aktualne()).toBe(true);
     const pola = h.win.advancedGrowthData.calculationFingerprint.split('~');
     expect(pola.slice(0, 5)).toEqual(['F', '11', '6', '138', '29.5']);
-    expect(JSON.parse(pola.pop())).toEqual(['wiek-kostny-odczyt-1', [9, 123, 'wczesniejsza-wizyta'], false, null]);
+    expect(JSON.parse(pola.pop())).toEqual(['wiek-kostny-odczyt-2', [9, 123, 'wczesniejsza-wizyta'], false, null]);
     h.win.advancedGrowthData.calculationFingerprint = pola.join('~');
     expect(h.aktualne()).toBe(false);
   });
@@ -265,8 +271,8 @@ describe('zdanie o wieku kostnym w PDF', () => {
   const zdania = h => { h.licz(); return h.win.VildaAdvancedGrowth.advGrowthBuildClinicalContextLines(h.win.advancedGrowthData, null, null).filter(z => z.startsWith('Wiek kostny')); };
 
   it('badanie sprzed wizyty opisuje w wieku, w którym je wykonano', () => {
-    expect(zdania(otwarty(kontekst(null, badanie(9, 123))))).toEqual(['Wiek kostny: 9 lat 0 mies., oznaczony w wieku 10 lat 3 mies. (15 mies. temu) — wówczas opóźniony o 15 mies.']);
-    expect(zdania(otwarty(kontekst(null, badanie(12, 123))))).toEqual(['Wiek kostny: 12 lat 0 mies., oznaczony w wieku 10 lat 3 mies. (15 mies. temu) — wówczas przyspieszony o 21 mies.']);
+    expect(zdania(otwarty(kontekst(null, badanie(9, 123))))).toEqual(['Wiek kostny: 9 lat 0 mies., oznaczony w wieku 10 lat 3 mies. (15 mies. temu) — wówczas opóźniony o 15 mies. Nie wchodzi do prognozy wzrostu (starszy niż 12 mies.).']);
+    expect(zdania(otwarty(kontekst(null, badanie(12, 126))))).toEqual(['Wiek kostny: 12 lat 0 mies., oznaczony w wieku 10 lat 6 mies. (12 mies. temu) — wówczas przyspieszony o 18 mies.']);
     expect(zdania(otwarty(kontekst(), [wiersz(130, 10.5)]))).toEqual(['Wiek kostny: 10 lat 6 mies., oznaczony w wieku 10 lat 10 mies. (8 mies. temu) — wówczas zgodny z metrykalnym']);
   });
 
@@ -274,7 +280,7 @@ describe('zdanie o wieku kostnym w PDF', () => {
     const tejWizytyZdanie = ['Wiek kostny: 9 lat 0 mies. wobec metrykalnego 11 lat 6 mies. — opóźniony o 30 mies.'];
     expect(zdania(otwarty(kontekst(badanie(9, 138))))).toEqual(tejWizytyZdanie);
     expect(zdania(otwarty(kontekst(), [], { punkty: [tejWizyty('g', 9)] }))).toEqual(tejWizytyZdanie);
-    expect(zdania(otwarty(kontekst(null, badanie(12, 133, 'legacy'))))).toEqual(['Wiek kostny: 12 lat 0 mies. (czas oznaczenia nieznany)']);
+    expect(zdania(otwarty(kontekst(null, badanie(12, 133, 'legacy'))))).toEqual(['Wiek kostny: 12 lat 0 mies. (czas oznaczenia nieznany). Nie wchodzi do prognozy wzrostu.']);
     expect(zdania(otwarty(kontekst(null, badanie(12, 133, 'legacy')), [wiersz(130, 9), wiersz(130, 10, { uid: 'm-inny' })]))).toEqual([]);
   });
 

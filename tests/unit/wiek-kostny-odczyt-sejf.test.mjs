@@ -466,3 +466,58 @@ describe('Wartości, których sejf nie przyjmuje, i tryb Free', () => {
     expect(await k.kontekst()).toEqual(przed);
   });
 });
+
+// Decyzja właściciela z 23.12.2026: dawna wartość bez daty badania zostaje bez daty, dopóki lekarz nie wskaże jej pomiaru.
+describe('Wartość bez czasu oznaczenia i jej wskazany pomiar', () => {
+  const znacznik = (atAgeMonths, confirmed = []) => [{years:9, atAgeMonths, confirmed}];
+  const kopie = () => [row(120, {boneAgeYears:9, height:130}), row(126, {boneAgeYears:9})];
+  const przepisane = async k => k.T.badaniaZapisu(await k.glowa()).przepisane.map(r => r.ageMonths);
+  const undated = async k => (await k.kontekst()).undated;
+  const wskazana = () => ({rows:kopie(), last:st(9, 126, {dateISO:dni[126]}), advanced:{boneAgeContext:{version:1, current:null, last:st(9, 126, {dateISO:dni[126]}), undated:znacznik(132, [126])}}});
+
+  it('nowe badanie wpisane w Historii nie zamienia jej kopii w badania', async () => {
+    const k = await zapisz({rows:kopie(), current:legacy(9, 138)});
+    expect(await przepisane(k)).toEqual([120, 126]);
+    await k.popraw(UID, {boneAgeYears:10});
+    expect(await k.badanie()).toEqual([10, 138, 'wizyta']);
+    expect(await przepisane(k)).toEqual([120, 126]);
+  });
+
+  it('ta liczba wpisana w Historii przy pomiarze bez wieku kostnego jest jego badaniem', async () => {
+    const k = await zapisz({rows:[row(120, {boneAgeYears:9, height:130}), row(126)], last:legacy(9, 132)});
+    await k.popraw('m-126', {boneAgeYears:9});
+    expect(await k.badanie()).toEqual([9, 126, 'historia']);
+    expect(await przepisane(k)).toEqual([120]);
+    expect(await undated(k)).toEqual(znacznik(132, [126]));
+  });
+
+  it('przepisana liczba nie jest pokazana w Historii, a wpisana tam przez lekarza wskazuje pomiar', async () => {
+    const k = await zapisz({rows:kopie(), last:legacy(9, 132)});
+    await k.popraw('m-126', {boneAgeYears:9});
+    expect([await k.badanie(), await przepisane(k), await undated(k)]).toEqual([[9, 126, 'historia'], [120], znacznik(132, [126])]);
+  });
+
+  it('poprawienie jednej z kopii w Historii nie zamienia wcześniejszych w badania', async () => {
+    const k = await zapisz({rows:kopie(), last:legacy(9, 132)});
+    await k.popraw('m-126', {boneAgeYears:10});
+    expect([await k.badanie(), await przepisane(k)]).toEqual([[10, 126, 'historia'], [120]]);
+  });
+
+  it('potwierdzenie idzie za poprawioną datą i znika z wyczyszczoną wartością albo usuniętym pomiarem', async () => {
+    const k = await zapisz(wskazana());
+    expect([await k.badanie(), await przepisane(k)]).toEqual([[9, 126, 'historia'], [120]]);
+    await k.popraw('m-126', {ageMonths:130, dateISO:dni[130]});
+    expect([await k.badanie(), await przepisane(k), await undated(k)]).toEqual([[9, 130, 'historia'], [120], znacznik(132, [130])]);
+    await k.popraw('m-126', {ageMonths:130, dateISO:dni[130], boneAgeYears:null});
+    expect([await k.badanie(), await przepisane(k), await undated(k)]).toEqual([null, [120], znacznik(132)]);
+    const u = await zapisz(wskazana());
+    await u.usun('m-126');
+    expect([await u.badanie(), await przepisane(u), await undated(u)]).toEqual([null, [120], znacznik(132)]);
+  });
+
+  it('poprawka wzrostu wskazanego pomiaru niczego nie zmienia', async () => {
+    const k = await zapisz(wskazana()), przed = await k.kontekst();
+    await k.popraw('m-126', {height:134});
+    expect(await k.kontekst()).toEqual(przed);
+  });
+});

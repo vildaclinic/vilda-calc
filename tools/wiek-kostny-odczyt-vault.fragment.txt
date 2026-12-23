@@ -71,11 +71,23 @@ function MeasurementStudyLast(last, before, after) {
   // Hidden until now by the other value of this row. It must not come back when the row leaves the month.
   return after.month === before.month ? last : null;
 }
-function MeasurementStudyWrite(payload, saved, current, last) {
-  if (JSON.stringify([current, last]) === JSON.stringify([saved.current ?? null, saved.last ?? null])) return;
+// A value of unknown time that loses its place leaves a marker, so its copies in other rows never pass for studies. The
+// measurement the doctor named for it follows its row: `moves` holds {before, after} of the changed rows and `named` a row
+// where the doctor has just entered that value.
+function MeasurementStudyWrite(payload, saved, current, last, moves, named) {
+  const rule = v.VildaTempoWzrastania;
+  let context = {...saved, current, last};
+  if (rule?.zachowajBezDaty) {
+    context = rule.zachowajBezDaty(saved, context);
+    for (const {before, after} of moves) context = rule.przeniesPotwierdzenie(context, before, after);
+    if (named) context = rule.potwierdzBadanie(context, {years: named.years, atAgeMonths: named.month, dateISO: named.day});
+  }
+  ({current, last} = context);
+  const facts = ({current, last, undated}) => JSON.stringify([current ?? null, last ?? null, undated ?? []]);
+  if (facts(context) === facts(saved)) return;
   const advanced = payload.advanced ||= {}, data = advanced.data ||= {}, latest = current || last;
   advanced.boneAgeYears = current?.years ?? null;
-  advanced.boneAgeContext = {...saved, current, last};
+  advanced.boneAgeContext = context;
   data.boneAgeContext = JSON.parse(JSON.stringify(advanced.boneAgeContext));
   data.boneAgeMonths = latest ? Math.round(latest.years * 12) : null;
 }
@@ -91,8 +103,9 @@ function MeasurementStudyFollow(payload, group) {
     current: undated === null ? null : {years: undated, atAgeMonths: visit.month, dateISO: null, source: 'legacy'}};
   return function (bone, removed) {
     let {current = null, last = null} = saved;
-    if (row) last = MeasurementStudyLast(last, before, removed || group.current && bone != null ? null
-      : {month: tn(row), day: row.dateISO || null, years: bone === undefined ? before.years : bone});
+    const after = !row || removed || group.current && bone != null ? null
+      : {month: tn(row), day: row.dateISO || null, years: bone === undefined ? before.years : bone};
+    if (row) last = MeasurementStudyLast(last, before, after);
     if (group.current) {
       const {month, day} = now();
       if (removed && current?.source !== 'legacy' || bone === null && MeasurementStudyDated(current, visit.month)) current = null;
@@ -103,14 +116,14 @@ function MeasurementStudyFollow(payload, group) {
         current = {years: bone, atAgeMonths: month, dateISO: null, source: 'measured', id: ne()};
       }
     }
-    MeasurementStudyWrite(payload, saved, current, last);
+    MeasurementStudyWrite(payload, saved, current, last, row ? [{before, after}] : [], bone != null && after);
   };
 }
 // Accepting rows from the database is the same correction, made on another device: the submitted `last` follows the row
 // it repeats. Called before the rows are replaced. The bone age entered for the open visit stays.
 function MeasurementStudyAccept(payload, items) {
   const saved = MeasurementUseBasic() ? null : BAK_kontekst(payload.advanced), {current = null, last = null} = saved || {};
-  if (!last) return;
+  if (!last && !saved?.undated) return;
   const changes = [];
   for (const {gdzie, rodzaj, pomiar} of items) {
     const row = gdzie === 'advanced' && rodzaj === 'zmieniony' &&
@@ -123,6 +136,6 @@ function MeasurementStudyAccept(payload, items) {
   // Two measurements of one month: the one with the same bone age.
   const own = changes.find(({before}) => MeasurementStudyDated(last, before.month) && before.years === last.years);
   MeasurementStudyWrite(payload, saved, current, (own ? [own] : changes)
-    .reduce((study, {before, after}) => MeasurementStudyLast(study, before, after), last));
+    .reduce((study, {before, after}) => MeasurementStudyLast(study, before, after), last), changes);
 }
 

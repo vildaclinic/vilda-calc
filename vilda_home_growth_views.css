@@ -211,6 +211,9 @@ html.vilda-home-workspace #vhomeGrowthDialog .vhome-growth-remove { border: 0 !i
 #vhomeGrowthDialog .vhome-growth-bone-conflict { margin: 0; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; color: var(--warning); }
 #vhomeGrowthDialog .vhome-growth-row-tools .vhome-growth-bone-conflict { margin-block-end: var(--space-6px); }
 #vhomeGrowthDialog .vhome-growth-bone-conflict:empty { display: none; }
+/* Wartość bez daty badania: zdanie i przycisk „To badanie jest z tego pomiaru”; na telefonie przycisk przechodzi pod zdanie. */
+#vhomeGrowthDialog .vhome-growth-bone-confirm:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-18px); grid-column: 1 / -1; font-size: 14px; line-height: 1.5; color: var(--vhome-growth-muted); }
+#vhomeGrowthDialog .vhome-growth-bone-confirm .vhome-growth-text-action { min-height: 44px; }
 #vhomeGrowthDialog .vhome-growth-gh-badge { color: var(--primary, #00838d); font-size: 14px; }
 #vhomeGrowthDialog .vhome-growth-text-action, #vhomeGrowthDialog .vhome-a2-link { width: auto; min-height: 40px; margin: 0; padding: 7px 0; border: 0 !important; background: transparent !important; box-shadow: none !important; font: inherit; font-size: 14px; color: var(--primary, #00838d) !important; text-align: left; }
 #vhomeGrowthDialog .vhome-growth-row-origin .vhome-growth-text-action { min-height: 44px; }

@@ -804,7 +804,9 @@
       reinehrExtrapolated: entries.some(function (e) { return e.key === 'reinehr' && e.reinehrExtrapolated; }),
       reinehrPooled: entries.some(function (e) { return e.key === 'reinehr' && e.reinehrPooled; }),
       boneAgeMissing: boneAgeMissing,
-      showBoneAgeHint: boneAgeMissing && entries.some(function (e) { return e.key === 'khamis'; }) && !entries.some(function (e) { return e.key === 'bp'; }),
+      // P-WIEK-KOSTNY-ODCZYT: dlaczego wiek kostny z karty nie wszedł do prognozy (VildaBoneAge.forecast).
+      boneAgeExcluded: input.boneAgeForecast && input.boneAgeForecast.text || '',
+      showBoneAgeHint: boneAgeMissing && !(input.boneAgeForecast && input.boneAgeForecast.text) && entries.some(function (e) { return e.key === 'khamis'; }) && !entries.some(function (e) { return e.key === 'bp'; }),
       profileStatus: rm && rm.profileStatusLabel ? String(rm.profileStatusLabel) : '',
       profileSummary: rm && rm.profileSummaryText ? String(rm.profileSummaryText) : '',
       // GROWTH-PRED-PUB1: profil pokwitaniowy z vilda_puberty_profile.js (adapter → input.pubertyProfile).
@@ -1162,6 +1164,7 @@
     if (!model) return '';
     var html = '<div class="vgcc">' + heroHtml(model) + methodsHtml(model) + mphHtml(model) + targetHtml(model) + statsHtml(model);
     if (model.bpDelayCaution) html += '<p class="vgcc-hint"><span class="vgcc-warn">Uwaga:</span> ' + esc(model.bpDelayCaution) + '</p>';
+    if (model.boneAgeExcluded) html += '<p class="vgcc-hint" data-bone-age-excluded>' + esc(model.boneAgeExcluded) + '</p>';
     if (model.showBoneAgeHint) html += '<p class="vgcc-hint">Część metod (np. Bayley–Pinneau) wymaga wieku kostnego — uzupełnij go, aby sprawdzić dostępność pozostałych prognoz.</p>';
     html += detailsHtml(model);
     html += '</div>';

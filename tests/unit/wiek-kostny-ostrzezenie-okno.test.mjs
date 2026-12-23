@@ -296,3 +296,66 @@ describe('Ostrzeżenie tylko informuje', () => {
     expect(punkt.teksty()).toEqual([]);
   });
 });
+
+// Decyzja właściciela z 23.12.2026: dawną wartość bez daty badania lekarz może przypisać do pomiaru, z którego jest.
+describe('„To badanie jest z tego pomiaru” w „Danych i pomiarach”', () => {
+  const DAWNA = {ostatni:st(9, 132, 'legacy'), wiersze:[w('9', {uid:'m-120', mies:'0', wzrost:'128'}), w('9')]};
+  const PRZED = 'Wiek kostny 9 l. zapisano tu bez daty badania, dlatego nie wchodzi do prognozy ani do normy tempa.';
+  const pytania = o => o.dialog.querySelectorAll('[data-growth-bone-confirm]').filter(x => !x.hidden);
+  const przyciski = o => pytania(o).map(x => x.querySelector('button').textContent);
+  const kliknij = (o, nr) => pytania(o)[nr].querySelector('button').click();
+  const badania = o => { const r = o.win.VildaBoneAge.study(); return [r.badanie && [r.badanie.lata, r.badanie.atAgeMonths], r.przepisane.map(x => x.ageMonths)]; };
+  const zastosuj = o => o.dialog.querySelector('.vhome-dialog-apply');
+
+  it('przycisk stoi przy każdym pomiarze z przepisaną wartością i tylko tam', () => {
+    const o = okno({...DAWNA, wiersze:[...DAWNA.wiersze, w('8.5', {uid:'m-114', lata:'9', wzrost:'125'}), w('', {uid:'m-108', lata:'9', mies:'0', wzrost:'122'})]});
+    expect(pytania(o).map(x => x.querySelector('span').textContent)).toEqual([PRZED, PRZED]);
+    expect(przyciski(o)).toEqual(['To badanie jest z tego pomiaru', 'To badanie jest z tego pomiaru']);
+    expect(pytania(okno({wiersze:[w('9')]}))).toEqual([]);
+    expect(pytania(okno({...DAWNA, free:true}))).toEqual([]);
+  });
+
+  it('kliknięcie jest częścią szkicu: da się je cofnąć, a dane zmienia dopiero „Zastosuj dane”', () => {
+    const o = okno(DAWNA), kontekst = () => JSON.stringify(o.win.VildaBoneAge.capture()), przed = kontekst();
+    expect(zastosuj(o).disabled).toBe(true);
+    kliknij(o, 0);
+    expect(przyciski(o)).toEqual(['Cofnij', 'To badanie jest z tego pomiaru']);
+    expect(pytania(o)[0].querySelector('span').textContent).toBe('Po zastosowaniu danych wiek kostny 9 l. będzie badaniem z tego pomiaru.');
+    expect(zastosuj(o).disabled).toBe(false);
+    kliknij(o, 0);
+    expect([przyciski(o)[0], zastosuj(o).disabled, kontekst()]).toEqual(['To badanie jest z tego pomiaru', true, przed]);
+    kliknij(o, 0);
+    expect(kontekst()).toBe(przed);
+    o.zastosuj();
+    expect(badania(o)).toEqual([[9, 126], [120]]);
+  });
+
+  it('inna liczba wpisana w tym wierszu albo usunięty wiersz kończą potwierdzenie', () => {
+    const o = okno(DAWNA);
+    kliknij(o, 0);
+    o.wpisz(o.poleWiersza(4), '10');
+    expect(przyciski(o)).toEqual(['To badanie jest z tego pomiaru']);
+    const u = okno(DAWNA);
+    kliknij(u, 0);
+    u.dialog.querySelector('.vhome-growth-remove').click();
+    expect(przyciski(u)).toEqual(['To badanie jest z tego pomiaru']);
+    u.zastosuj();
+    expect(badania(u)).toEqual([null, [120]]);
+  });
+
+  it('wartość z pola dawnej wizyty: „To badanie jest z tej wizyty”', () => {
+    const o = okno({pole:st(9, 138, 'legacy')});
+    expect(przyciski(o)).toEqual(['To badanie jest z tej wizyty']);
+    kliknij(o, 0);
+    o.zastosuj();
+    expect(badania(o)).toEqual([[9, 138], []]);
+  });
+
+  it('przepisana wartość przy punkcie leczenia GH bez wiersza historii', () => {
+    const o = okno({ostatni:st(9, 132, 'legacy'), wiersze:[w('9', {uid:'', ghId:'a'})], punkty:[p('a', 9, {measurementUid:undefined})]});
+    expect(przyciski(o)).toEqual(['To badanie jest z tego pomiaru']);
+    kliknij(o, 0);
+    o.zastosuj();
+    expect(badania(o)).toEqual([[9, 126], []]);
+  });
+});

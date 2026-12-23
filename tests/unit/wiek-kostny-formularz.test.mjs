@@ -41,13 +41,14 @@ describe('które badanie liczy się w formularzu', () => {
     const h = otwarty(kontekst(null, badanie(12, 133, 'legacy')), [wiersz(96, 8)]);
     expect(h.kosc.effective()).toMatchObject({ years: 8, atAgeMonths: 96 });
     expect(h.kosc.normContext()).toEqual({ baMonths: 96, atAgeMonths: 96 });
-    expect(h.napis()).toBe('Ostatni znany wiek kostny: 8 lat, oznaczony przy wieku 8 lat 0 mies. (42 mies. temu). Wynik pozostaje dostępny dla obliczeń.' +
+    expect(h.napis()).toBe('Ostatni znany wiek kostny: 8 lat, oznaczony przy wieku 8 lat 0 mies. (42 mies. temu). Jest starszy niż 12 miesięcy, dlatego nie wchodzi do prognozy wzrostu ani do normy tempa.' +
       ' W karcie jest też 12 lat o nieznanym czasie oznaczenia.');
 
     const sama = otwarty(kontekst(null, badanie(12, 133, 'legacy')), []);
     expect(sama.kosc.effective()).toMatchObject({ years: 12, source: 'legacy' });
     expect(sama.kosc.normContext()).toEqual({ baMonths: 144, atAgeMonths: null });
-    expect(sama.napis()).toBe('Ostatni znany wiek kostny: 12 lat (czas oznaczenia nieznany). Wynik pozostaje dostępny dla obliczeń.');
+    expect(sama.napis()).toBe('Ostatni znany wiek kostny: 12 lat (czas oznaczenia nieznany). Dlatego nie wchodzi do prognozy wzrostu ani do normy tempa. ' +
+      'Gdy wiesz, z którego jest pomiaru, potwierdź to w Gabinecie, w „Dane i pomiary”.');
   });
 
   it('dwa różne badania jednego miesiąca bez dnia: brak wartości, także tej bez daty, i jasny napis', () => {
@@ -160,7 +161,8 @@ describe('zapis i granice odczytu', () => {
       expect(h.kosc.study()).toBeNull();
       expect(h.kosc.effective()).toEqual(badanie(9, 123));
       expect(h.kosc.normContext()).toEqual({ baMonths: 108, atAgeMonths: 123 });
-      expect(h.napis()).toBe('Ostatni znany wiek kostny: 9 lat, oznaczony przy wieku 10 lat 3 mies. (15 mies. temu). Wynik pozostaje dostępny dla obliczeń.');
+      expect(h.napis()).toBe('Ostatni znany wiek kostny: 9 lat, oznaczony przy wieku 10 lat 3 mies. (15 mies. temu). ' + (opcje.bezReguly
+        ? 'Wynik pozostaje dostępny dla obliczeń.' : 'Jest starszy niż 12 miesięcy, dlatego nie wchodzi do prognozy wzrostu ani do normy tempa.'));
     }
   });
 
@@ -497,7 +499,7 @@ describe('badanie z wiekiem późniejszym niż wiek wizyty', () => {
 
   it('gdy liczy się starsze badanie, napis podaje je jak dotąd; w trybie Free napis bez zmian', () => {
     expect(poPoprawieWieku([wiersz(120, 8)]).napis())
-      .toBe('Ostatni znany wiek kostny: 8 lat, oznaczony przy wieku 10 lat 0 mies. (17 mies. temu). Wynik pozostaje dostępny dla obliczeń.');
+      .toBe('Ostatni znany wiek kostny: 8 lat, oznaczony przy wieku 10 lat 0 mies. (17 mies. temu). Jest starszy niż 12 miesięcy, dlatego nie wchodzi do prognozy wzrostu ani do normy tempa.');
     expect(poPoprawieWieku([], { free: true }).napis()).toMatch(/^Ostatni znany wiek kostny: 9 lat, oznaczony przy wieku 11 lat 6 mies\./);
   });
 });

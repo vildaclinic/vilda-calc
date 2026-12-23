@@ -1502,6 +1502,7 @@ function carryAcceptedHistory(draft,authority){
 function carryAcceptedStudy(advanced,saved){
   if(saved?.version!==1||advanced.boneAgeContext?.version!==1)return;
   const context={...advanced.boneAgeContext,last:de(saved.last??null)},known=context.current||context.last;
+  if(saved.undated)context.undated=de(saved.undated);else delete context.undated;
   advanced.boneAgeContext=context;
   Object.assign(advanced.data,{boneAgeContext:de(context),boneAgeMonths:known?Math.round(known.years*12):null});
 }

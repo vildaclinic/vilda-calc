@@ -16153,10 +16153,11 @@ i `tests/e2e/pro-historia-izolacja.spec.mjs`.
 
 ### P-WIEK-KOSTNY-ODCZYT — jedna zasada wieku kostnego w całej aplikacji (etap 3, 23.12.2026)
 
-**Status: szkic do akceptacji właściciela.** Cztery zasady niżej właściciel
-przyjął 22.12.2026. Szczegóły, których one nie rozstrzygają, są wdrożone jako
-rekomendacja i czekają na decyzję („Decyzje właściciela do akceptacji”).
-Testy techniczne nie są walidacją kliniczną.
+**Status: decyzje a)–j) przyjęte przez właściciela 23.12.2026, szczegóły k)–o)
+czekają na akceptację.** Cztery zasady niżej właściciel przyjął 22.12.2026.
+Decyzję a) zmienił: wiek kostny użyty do prognozy nie może być starszy niż
+12 miesięcy. Szczegóły, które z tego wynikają, są wdrożone jako rekomendacja
+(„Decyzje właściciela”). Testy techniczne nie są walidacją kliniczną.
 
 **Zasady przyjęte 22.12.2026.**
 1. Jeden pomiar ma jeden wiek kostny, widoczny wszędzie tam, gdzie pomiar.
@@ -16179,8 +16180,8 @@ kostny.
 
 **Kogo dotyczy.** To zmiana kliniczna u dzieci z wpisanym wiekiem kostnym,
 w wersji PRO (Gabinet, DocPro i Karta). Bez wieku kostnego nic się nie zmienia.
-W kalkulatorze Free nic się nie zmienia, także norma tempa, która nadal sięga
-po wiek kostny z wiersza historii.
+W kalkulatorze Free prognoza ma tę samą granicę 12 miesięcy. Reszta się nie
+zmienia, także norma tempa, która nadal sięga po wiek kostny z wiersza historii.
 
 **Zasada krok po kroku.** Regułę ma jedno miejsce: `badaniaKostne`
 w `vilda_tempo_wzrastania.js`. Otwarty formularz czyta ją przez
@@ -16194,8 +16195,9 @@ w `vilda_tempo_wzrastania.js`. Otwarty formularz czyta ją przez
    wtedy, gdy jest jeden, ma ten sam miesiąc wieku, wzrost i masę różne
    najwyżej o 0,11, zgodny dzień (jeśli go ma) i nie ma równego wiersza
    innego pomiaru. Wiersz z identyfikatorem wizyty, ale z innym miesiącem
-   wieku, jest osobnym pomiarem. Zasada 3 mówi o wierszu historii. Przy pomiarze tej wizyty jego
-   miejsce zajmuje pole, więc przy dwóch różnych wartościach liczy się pole.
+   wieku, jest osobnym pomiarem. Zasada 3 mówi o wierszu historii. Przy pomiarze
+   tej wizyty jego miejsce zajmuje pole, więc przy dwóch różnych wartościach
+   liczy się pole.
 3. *Pomiar wcześniejszy.* Wartość wiersza, a gdy jest pusta, zgodna wartość
    jego punktów GH. Punkty z różnymi wartościami przy pustym wierszu nie dają
    żadnej.
@@ -16209,6 +16211,9 @@ w `vilda_tempo_wzrastania.js`. Otwarty formularz czyta ją przez
    własnym wierszu wizyty, jest osobnym badaniem. Gdy punkt GH przepisanego
    wiersza ma inną wartość, liczy się ona. Aplikacja ustala ciąg raz, przy
    odczycie wizyty, i używa go także wtedy, gdy ocenia inny pomiar.
+   Pomiar takiej wartości może wskazać lekarz („To badanie jest z tego
+   pomiaru”). Wskazany pomiar jest wtedy badaniem ze swoim miesiącem, a inne
+   wiersze z tą liczbą zostają kopiami bez czasu.
 5. *Badanie zapamiętane.* Wynik z pola „ostatni znany” dochodzi tylko wtedy,
    gdy żaden pomiar z tego miesiąca nie ma wartości.
 6. *Wybór.* Najnowsze badanie, nie późniejsze niż oceniany pomiar. Porównuje się
@@ -16216,9 +16221,14 @@ w `vilda_tempo_wzrastania.js`. Otwarty formularz czyta ją przez
    (punkty GH mają różne wartości) albo dwa badania z jednego miesiąca mają
    różne wartości i nie wiadomo, które jest późniejsze, wyniku nie ma.
    Aplikacja nie sięga wtedy po starsze badanie ani po wartość bez czasu.
-7. *Wartość bez czasu na końcu.* Wchodzi do obliczeń tylko wtedy, gdy nie ma
-   żadnego badania z czasem. W normie tempa nadal się nie liczy.
-8. *Historia do sprawdzenia („Sprawdź pomiary”).* Do czasu decyzji lekarza liczy
+7. *Wartość bez czasu na końcu.* Aplikacja pokazuje ją tylko wtedy, gdy nie ma
+   żadnego badania z czasem. Do normy tempa i do prognozy nie wchodzi.
+8. *Prognoza wzrostu ostatecznego.* Badanie musi mieć znany czas i w dniu
+   wizyty nie więcej niż 12 miesięcy (12 wchodzi, 13 nie), tak jak w normie
+   tempa. Granicę ma jedno miejsce: `pozaPrognoza` w `vilda_tempo_wzrastania.js`.
+   Bez takiego badania metody, które go wymagają, nie dają wyniku, a aplikacja
+   mówi dlaczego. Metody bez wieku kostnego (np. Khamis–Roche) liczą się dalej.
+9. *Historia do sprawdzenia („Sprawdź pomiary”).* Do czasu decyzji lekarza liczy
    się tylko wynik zapamiętany w karcie.
 
 Gdy oceniany jest inny pomiar niż ta wizyta (np. najnowszy wiersz przy wizycie
@@ -16227,20 +16237,25 @@ wizyty nie przechodzi na oceniany pomiar. Własne badanie ocenianego pomiaru ma
 pierwszeństwo przed innym pomiarem z tego samego miesiąca.
 
 **Co czyta każde miejsce.**
-- *Analiza: prognozy Bayley–Pinneau, RWT, TW Mark II i Reinehr 2019.* Badanie
-  według zasady. Wzory i tabele bez zmian. Wynik policzony przed zmianą badania
-  aplikacja uznaje za nieaktualny i liczy od nowa, także po zmianie samego
+- *Analiza: prognozy Bayley–Pinneau, RWT, TW Mark II i Reinehr 2019, wspólny
+  wynik i wzrost dla wieku kostnego.* Badanie według zasady, nie starsze niż
+  12 miesięcy (krok 8). Wzory i tabele bez zmian. Wynik policzony przed zmianą
+  badania aplikacja uznaje za nieaktualny i liczy od nowa, także po zmianie samego
   punktu GH.
-- *TW Mark II, przyrost wieku kostnego.* Tylko między dwoma różnymi badaniami,
+- *TW Mark II, przyrost wieku kostnego.* Granica 12 miesięcy dotyczy badania,
+  z którego liczy się prognoza. Wcześniejsze badanie do przyrostu jest z natury
+  starsze o około rok i ma okno z publikacji. Tylko między dwoma różnymi badaniami,
   dzielony przez odstęp między nimi. Ten odstęp mieści się w tym samym oknie co
   przyrost wzrostu (dziewczęta 0,88–1,12 roku, chłopcy 0,83–1,12). Badanie bez
   czasu nie daje przyrostu.
 - *Profil pokwitania.* ΔBA/ΔCA między dwoma badaniami odległymi o 6–24 mies.
+  Opisuje tempo dojrzewania, nie jest prognozą, więc granicy 12 miesięcy nie ma.
 - *Profil KOWD i Reinehr 2019.* Opóźnienie z dnia badania: wiek w dniu
-  oznaczenia minus wiek kostny. Przy nieznanym czasie jak dotąd wiek wizyty
-  minus wiek kostny, z dopiskiem.
+  oznaczenia minus wiek kostny. Badanie starsze niż 12 miesięcy i wartość bez
+  czasu nie wchodzą.
 - *Menarche.* Gdy pole „Wiek kostny przy menarche” jest puste, liczy się
-  badanie, jeśli dzieli je od menarche najwyżej rok.
+  badanie nie starsze niż 12 miesięcy, jeśli dzieli je od menarche najwyżej rok.
+  Wartość wpisana w tym polu liczy się bez granicy, bo opisuje dzień menarche.
 - *Norma tempa.* To samo badanie, z granicą 12 miesięcy jak dotąd
   (GROWTH-TRAJ-BA-WIZYTA).
 - *Walidacja prognoz.* Jeden punkt na miesiąc wieku, z polami jednego pomiaru.
@@ -16252,7 +16267,11 @@ pierwszeństwo przed innym pomiarem z tego samego miesiąca.
 - *Epikryza.* Opóźnienie z dnia badania. Bez czasu nie podaje opóźnienia.
   Opóźnienie jest argumentem za KOWD tylko wtedy, gdy znany jest dzień badania.
 - *Wydruk (raport PDF).* Wiek kostny, wiek w dniu oznaczenia i opóźnienie z tego
-  dnia. Bez pewnego wyniku linii nie ma.
+  dnia. Gdy badanie nie wchodzi do prognozy, zdanie to mówi. Bez pewnego wyniku
+  linii nie ma.
+- *Karta, „Prognoza wzrostu ostatecznego” w leczeniu GH.* Wynik zapisany przy
+  wizycie z badania starszego niż 12 miesięcy albo bez czasu znika, z podanym
+  powodem. Zapis wizyty się nie zmienia. Bez wspólnego odczytu (Free) jak dotąd.
 - *Opis pacjenta (narracja).* W przebiegu prognozy dzisiejszy wzrost łączy się
   tylko z badaniem z tej wizyty. Starsze badanie bierze udział ze swoim
   pomiarem.
@@ -16275,7 +16294,9 @@ pierwszeństwo przed innym pomiarem z tego samego miesiąca.
   opróżnionego) wiersza najnowszej wizyty, a nie z dawnej wizyty. Pomiar, który
   ma już punkt GH, jest zajęty także w innym miesiącu.
 - *„Dane i pomiary”.* Ostrzeżenie stoi przy wierszu i pod polem wizyty. Idzie za
-  szkicem, więc znika zaraz po poprawce. Niczego nie blokuje.
+  szkicem, więc znika zaraz po poprawce. Niczego nie blokuje. Przy pomiarze
+  z przepisaną wartością bez czasu, także przy samym punkcie GH, i przy polu
+  dawnej wizyty stoi przycisk potwierdzenia. Do „Zastosuj dane” można je cofnąć.
 - *Siatki.* Znacznik przy tej wizycie rysuje jej własne badanie: z pola, z jej
   wiersza albo z jej punktu GH. Wartość bez czasu nie rysuje znacznika.
 - *Widoki Gabinetu i zapisana wizyta.* Przy starszym badaniu wiek w dniu
@@ -16283,7 +16304,18 @@ pierwszeństwo przed innym pomiarem z tego samego miesiąca.
 
 **Co się zapisuje, a co nie.**
 - Odczyt niczego nie zmienia. Otwarcie i obejrzenie starej wizyty nie zmienia
-  jej zapisu. Format zapisu jest ten sam.
+  jej zapisu.
+- `boneAgeContext` może mieć nowe pole `undated`: lista
+  `{ years, atAgeMonths, confirmed }`. `years` to dawna wartość bez czasu,
+  `atAgeMonths` miesiąc wizyty, przy której ją zapisano, a `confirmed` miesiące
+  pomiarów wskazanych przez lekarza. Pole powstaje dopiero, gdy nowe badanie
+  zajmuje miejsce dawnej wartości, lekarz wskazuje jej pomiar albo poprawia
+  jedną z jej kopii. Bez niego kopie w starszych wierszach stawały się po nowym
+  badaniu badaniami z datą.
+- Potwierdzenie nie zmienia wiersza. Idzie za jego poprawionym wiekiem albo datą
+  i znika z usuniętą lub zmienioną wartością. Ta liczba wpisana przy pomiarze,
+  który jej nie miał (w tabeli albo w „Edytuj”), też jest potwierdzeniem.
+  Przepisana liczba skasowana i wpisana z powrotem nim nie jest.
 - Przy otwarciu następnej wizyty wiersz poprzedniego pomiaru dostaje tylko wynik
   o znanym czasie. Wartość bez czasu zostaje w karcie jako „ostatni znany”, bez
   daty (`boneAgeContext.last`, `source: 'legacy'`).
@@ -16318,17 +16350,20 @@ sprzed zmiany (`71d47191`), „jest” na kodzie etapu 3. „Zapamiętane” ozn
 |---|---|---|
 | wiersz albo punkt GH z 10 l. 10 mies.: 10 lat | brak prognoz BP i RWT | BP 158,5; RWT 165,3 |
 | zapamiętane 9 lat z 10 l. 3 mies., nowszy wiersz z 10 l. 10 mies.: 10 lat | z 9 lat: BP 164,6; RWT 168,5; wspólny wynik 166,1 | z 10 lat: BP 158,5; RWT 165,3; wspólny wynik 161,3 |
-| tylko zapamiętane 9 lat z 10 l. 3 mies. | BP 164,6; raport: „opóźniony o 30 mies.” | BP 164,6; raport: „wówczas opóźniony o 15 mies.” |
-| dawne 12 lat bez czasu i wiersz z 8 l. 0 mies.: 8 lat | z 12 lat: BP 150,2; RWT 158,9; wspólny wynik 154,7 | z 8 lat: BP 172,2; RWT 171,6; wspólny wynik 170,9 |
-| tylko dawne 12 lat bez czasu | BP 150,2; raport: „przyspieszony o 6 mies.” | BP 150,2; raport: „(czas oznaczenia nieznany)” |
+| tylko zapamiętane 9 lat z 10 l. 6 mies. (12 miesięcy) | BP 164,6; RWT 168,5; wspólny wynik 166,1 | bez zmian |
+| tylko zapamiętane 9 lat z 10 l. 3 mies. (15 miesięcy) | BP 164,6; RWT 168,5; wspólny wynik 166,1 | brak wyniku, powód na karcie prognozy |
+| dawne 12 lat bez czasu i wiersz z 8 l. 0 mies.: 8 lat (42 miesiące) | z 12 lat: BP 150,2; RWT 158,9; wspólny wynik 154,7 | brak wyniku, powód na karcie prognozy |
+| tylko dawne 12 lat bez czasu | BP 150,2; RWT 158,9; wspólny wynik 154,7 | brak wyniku, powód na karcie prognozy |
+| dawne 9 lat bez czasu w wierszach z 10 l. 0 mies. i 10 l. 6 mies., lekarz wskazuje drugi | BP 164,6 | BP 164,6 po wskazaniu, wcześniej brak wyniku |
 | punkt GH z tej wizyty: 9 lat | brak BP | BP 164,6; RWT 168,5 |
 | pole wizyty 9 lat, jej punkt GH 9,5 | BP 164,6, bez ostrzeżenia | BP 164,6, ostrzeżenie |
 | wiersz z 10 l. 6 mies. 9 lat, jego punkt GH 9,5 | brak BP | z 9 lat: BP 164,6, ostrzeżenie |
 | dwa wiersze z 10 l. 10 mies.: 9 i 10 lat; zapamiętane 9 lat z 10 l. 3 mies. | BP 164,6 | brak wyniku, powód pod polem |
 | zapamiętane 9 lat z 11 l. 9 mies. (później niż wizyta) | BP 164,6 | brak wyniku, powód pod polem |
 
-W wierszu z dawnymi 12 latami liczy się badanie sprzed 42 miesięcy. Nota pod
-polem podaje jego wiek (decyzja a).
+Dlaczego granica: u dziecka wiek kostny z dawnego badania jest niższy niż
+dzisiejszy, więc prognoza wychodzi za wysoka. U tej samej dziewczynki 8 lat
+sprzed 42 miesięcy dawałoby BP 172,2, a dzisiejsze 11,5 roku daje 151,5.
 
 *TW Mark II, profil pokwitania, KOWD i Reinehr 2019.*
 
@@ -16337,10 +16372,11 @@ polem podaje jego wiek (decyzja a).
 | dziewczynka 12 l. 6 mies., 150 cm, menarche 12 lat; pole 13,5; dawne 12 lat bez czasu przepisane do wierszy z 10 l. 6 mies. (139 cm) i 11 l. 6 mies. (144,5 cm) | TW2 153,9 z przyrostem wieku kostnego 1,5 roku na rok; tempo dojrzewania szybkie | TW2 154,8 bez tego przyrostu; tempo wolne |
 | ta sama, bez nowego badania; 12 lat z 11 l. 6 mies. | TW2 153,1 z przyrostem 0 (badanie porównane samo ze sobą); wspólny wynik 155,9 | TW2 154,8 bez przyrostu; wspólny wynik 157,1 |
 | chłopiec 11 l. 0 mies., 145 cm; 11,5 roku z 10 l. 0 mies. i 9,5 roku z 9 l. 0 mies. | ΔBA/ΔCA 1, tempo wolne | ΔBA/ΔCA 2, tempo szybkie |
-| chłopiec 13 l. 6 mies., 145 cm; 11,5 roku z 11 l. 6 mies. | opóźnienie 2,0 roku, możliwe KOWD; Reinehr 172,4; wspólny wynik 174,4 | opóźnienie 0, profil standardowy; bez Reinehra; wspólny wynik 174,9 |
-| ten sam; 11 lat z 11 l. 6 mies. | opóźnienie 2,5 roku, możliwe KOWD; Reinehr 175,5; wspólny wynik 176,1 | opóźnienie 0,5 roku, profil standardowy; bez Reinehra; wspólny wynik 176,2 |
+| chłopiec 13 l. 6 mies., 145 cm; 11,5 roku z 11 l. 6 mies. (24 miesiące) | opóźnienie 2,0 roku, możliwe KOWD; Reinehr 172,4; wspólny wynik 174,4 | brak prognozy z wieku kostnego, profil standardowy |
+| ten sam; 11 lat z 12 l. 6 mies. | opóźnienie 2,5 roku; Reinehr 175,5; wspólny wynik 176,1 | opóźnienie 1,5 roku; Reinehr 175,8; wspólny wynik 176,1 |
 | ten sam; 10,5 roku z 12 l. 6 mies. | opóźnienie 3,0 roku; Reinehr 178,8 | opóźnienie 2,0 roku; Reinehr 178,8 |
-| ten sam; 11 lat z tej wizyty albo 11 lat bez czasu | opóźnienie 2,5 roku; Reinehr 175,5 | bez zmian; przy braku czasu dopisek |
+| ten sam; 11 lat z tej wizyty | opóźnienie 2,5 roku; Reinehr 175,5 | bez zmian |
+| ten sam; 11 lat bez czasu | opóźnienie 2,5 roku; Reinehr 175,5; wspólny wynik 176,1 | brak prognozy z wieku kostnego, profil standardowy |
 
 *Norma tempa.* Dziewczynka 11 l. 6 mies., 138 cm, rok wcześniej 133,5 cm, tempo
 4,5 cm/rok.
@@ -16376,8 +16412,16 @@ norma jest liczona bez wieku kostnego, a powód stoi pod polem (decyzja g).
 - *Pod polem wieku kostnego (Analiza, „Dane i pomiary”):*
   - „Ostatni znany wiek kostny: 10 lat, oznaczony przy wieku 10 lat 10 mies.
     (8 mies. temu). Wynik pozostaje dostępny dla obliczeń.”
-  - „Ostatni znany wiek kostny: 12 lat (czas oznaczenia nieznany). Wynik
-    pozostaje dostępny dla obliczeń.”
+  - starszy niż 12 miesięcy: „Ostatni znany wiek kostny: 8 lat, oznaczony przy
+    wieku 8 lat 0 mies. (42 mies. temu). Jest starszy niż 12 miesięcy, dlatego
+    nie wchodzi do prognozy wzrostu ani do normy tempa.”
+  - „Ostatni znany wiek kostny: 12 lat (czas oznaczenia nieznany). Dlatego nie
+    wchodzi do prognozy wzrostu ani do normy tempa. Gdy wiesz, z którego jest
+    pomiaru, potwierdź to w Gabinecie, w „Dane i pomiary”.” W Free zamiast
+    ostatniego zdania: „Jeśli to badanie z tej wizyty, wpisz wynik ponownie.”
+  - przy dawnej wizycie z wartością w polu: „Wynik z pola zapisano bez daty
+    badania. Dlatego nie wchodzi do prognozy wzrostu ani do normy tempa. Jeśli to
+    badanie z tej wizyty, potwierdź to w Gabinecie, w „Dane i pomiary”.”
   - gdy liczy się badanie z czasem, a karta ma też dawną wartość:
     „W karcie jest też 12 lat o nieznanym czasie oznaczenia.” Stoi po nocie
     o badaniu, a gdy wizyta ma własne badanie, sama.
@@ -16391,6 +16435,19 @@ norma jest liczona bez wieku kostnego, a powód stoi pod polem (decyzja g).
   - „Wiek kostny 9 lat oznaczono przy wieku 11 lat 9 mies., późniejszym niż wiek
     tej wizyty, dlatego nie wchodzi do obliczeń. Jeśli dotyczy tej wizyty, wpisz
     go ponownie.”
+- *Karta prognozy, gdy badanie do niej nie wchodzi:* „Wiek kostny 8 lat oznaczono
+  42 mies. temu. Prognoza korzysta tylko z badania nie starszego niż
+  12 miesięcy.” albo „Wiek kostny 9 lat nie ma daty badania, dlatego nie wchodzi
+  do prognozy. Gdy wiesz, z którego jest pomiaru, potwierdź to w Gabinecie,
+  w „Dane i pomiary”.”
+- *„Dane i pomiary”, potwierdzenie:* „Wiek kostny 9 l. zapisano tu bez daty
+  badania, dlatego nie wchodzi do prognozy ani do normy tempa.” i przycisk „To
+  badanie jest z tego pomiaru” (przy polu „To badanie jest z tej wizyty”). Po
+  naciśnięciu: „Po zastosowaniu danych wiek kostny 9 l. będzie badaniem z tego
+  pomiaru.” i przycisk „Cofnij”.
+- *Karta, leczenie GH, pod prognozami:* „Bez prognoz z wieku kostnego: wiek
+  kostny oznaczono więcej niż 12 miesięcy przed tą wizytą.” albo „Bez prognoz
+  z wieku kostnego: czas oznaczenia wieku kostnego jest nieznany.”
 - *„Dane i pomiary”, ostrzeżenie:*
   - przy wierszu: „Dwa różne wieki kostne tego pomiaru: tutaj 9,0 l., w punkcie
     leczenia GH 9,5 l. Obliczenia korzystają z 9,0 l. Sprawdź wynik badania
@@ -16425,19 +16482,21 @@ norma jest liczona bez wieku kostnego, a powód stoi pod polem (decyzja g).
   leczenia GH”, „z wcześniejszej wizyty”.
 - *Raport PDF:*
   - „Wiek kostny: 9 lat 0 mies., oznaczony w wieku 10 lat 3 mies. (15 mies.
-    temu) — wówczas opóźniony o 15 mies.” Inne zakończenia: „przyspieszony
-    o 21 mies.”, „zgodny z metrykalnym” (różnica poniżej 6 miesięcy);
+    temu) — wówczas opóźniony o 15 mies. Nie wchodzi do prognozy wzrostu
+    (starszy niż 12 mies.).” Do 12 miesięcy bez ostatniego zdania. Inne
+    zakończenia: „przyspieszony o 21 mies.”, „zgodny z metrykalnym” (różnica
+    poniżej 6 miesięcy);
   - badanie z tej wizyty: „Wiek kostny: 9 lat 0 mies. wobec metrykalnego 11 lat
     6 mies. — opóźniony o 30 mies.”;
-  - „Wiek kostny: 12 lat 0 mies. (czas oznaczenia nieznany)”.
+  - „Wiek kostny: 12 lat 0 mies. (czas oznaczenia nieznany). Nie wchodzi do
+    prognozy wzrostu.”
 - *Epikryza:* „… w wieku 10 lat i 3 miesięcy; był on wówczas opóźniony o 1,5 roku
   w stosunku do wieku metrykalnego.” Bez czasu: „; czas oznaczenia nieznany.”
 - *Ściąga B.64:* „9,0 roku, oznaczony w wieku 10 lat 3 mies. (próg 16 lat)” albo
   „9,0 roku, czas oznaczenia nieznany (próg 16 lat)”.
 - *Gabinet:* „Wiek metrykalny / kostny: 11,5 / 9 lat (kostny: oznaczony w wieku
   10 lat 3 mies.)”. Zapisana wizyta: „10 lat (czas oznaczenia nieznany)”.
-- *Profil KOWD:* „Wiek kostny opóźniony o 2,50 roku/lata (czas oznaczenia
-  nieznany).” *Profil pokwitania:* „ΔBA/ΔCA 2 z 12 mies. między badaniami,
+- *Profil pokwitania:* „ΔBA/ΔCA 2 z 12 mies. między badaniami,
   ostatnie w wieku 10 l”.
 
 **Sejf.** Warstwa `tools/wiek-kostny-odczyt-vault-delta.mjs` z czytelnym kodem
@@ -16448,9 +16507,13 @@ wieku kostnego: woła `badaniaZapisu`. Blok natywny bez zmian.
 - grupa opóźnienia w Bayley–Pinneau („Pytanie otwarte” niżej);
 - wzory, tabele, progi i okno 12 miesięcy normy tempa;
 - wizyty zapisane wcześniej: aplikacja ich nie przepisuje. Zapisana w nich
-  prognoza zmieni się dopiero po ponownym otwarciu i zapisaniu wizyty;
-- wartość bez czasu: aplikacja nie zgaduje daty badania. Lekarz może wpisać
-  wynik ponownie przy właściwym pomiarze;
+  prognoza zmieni się dopiero po ponownym otwarciu i zapisaniu wizyty. Karta
+  leczenia GH ukrywa ją wcześniej, gdy badanie nie nadaje się do prognozy;
+- wartość bez czasu: aplikacja nie zgaduje daty badania, wskazuje ją lekarz.
+  Przycisk jest w Gabinecie, DocPro go nie ma;
+- karty, w których nowe badanie zajęło miejsce dawnej wartości przed tą wersją:
+  nie mają pola `undated`, więc kopii w starszych wierszach nie da się odróżnić
+  od badań;
 - „ostatni znany” wynik po poprawieniu albo usunięciu samego punktu GH: idzie
   tylko za wierszem historii;
 - dwa punkty GH z jednym identyfikatorem w różnych miesiącach (uszkodzony albo
@@ -16466,6 +16529,8 @@ wieku kostnego: woła `badaniaZapisu`. Blok natywny bez zmian.
 - `tests/unit/wiek-kostny-badania.test.mjs`: reguła krok po kroku;
 - `tests/unit/wiek-kostny-formularz.test.mjs`: otwarty formularz i zapisana karta
   dają to samo badanie, także w 1500 losowych układach; znacznik siatki; Free;
+- `tests/unit/wiek-kostny-prognoza.test.mjs`: granica 12 miesięcy, wartość bez
+  czasu i wskazanie jej pomiaru;
 - `tests/unit/wiek-kostny-obliczenia.test.mjs`: prognozy, profile, raport, odcisk
   wyniku; dopisane przypadki w `tests/unit/profil-pokwitania.test.mjs`
   i `tests/unit/prognoza-tw2-menarche.test.mjs`;
@@ -16486,20 +16551,25 @@ wieku kostnego: woła `badaniaZapisu`. Blok natywny bez zmian.
 
 W przeglądarce: `tests/e2e/wiek-kostny-odczyt.spec.mjs` (te same wartości
 i ostrzeżenia w Analizie, Karcie i Historii, zapis, ponowne otwarcie, F5),
-`tests/e2e/wiek-kostny-odczyt-mobile.spec.mjs` (telefon 390 i 320 px)
+`tests/e2e/wiek-kostny-odczyt-mobile.spec.mjs` (telefon 390 i 320 px),
+`tests/e2e/wiek-kostny-potwierdzenie.spec.mjs` i jego wersja na telefon
+(granica prognozy, wskazanie pomiaru, zapis, F5)
 i zmieniony `tests/e2e/wiek-kostny-kolejne-wizyty.spec.mjs`.
 
-**Decyzje właściciela do akceptacji.** Wdrożone jako rekomendacja:
-- a) Prognozy nie mają granicy wieku badania. Nota podaje, ile miesięcy ma
-  wynik.
+**Decyzje właściciela.** Przyjęte 23.12.2026:
+- a) Wiek kostny użyty do prognozy nie może być starszy niż 12 miesięcy.
+  Rekomendacją była prognoza bez granicy, z notą o wieku badania; właściciel
+  wybrał granicę.
 - b) Liczba bez czasu powtórzona w kolejnych wierszach albo punktach nadal nie
-  ma czasu. Nie staje się badaniem przez samo przepisanie.
+  ma czasu. Nie staje się badaniem przez samo przepisanie. Lekarz może wskazać
+  pomiar, z którego jest to badanie.
 - c) „Edytuj” w Historii może zmienić i usunąć wiek kostny pomiaru.
 - d) Obserwacja „Spowolnienie wzrastania” w Historii bierze stadium Tannera, tak
   jak Karta.
 - e) TW Mark II i profil pokwitania nie porównują badania z nim samym.
-- f) Profil KOWD i Reinehr 2019 biorą opóźnienie z dnia badania. Wartość bez
-  czasu liczy się dokładnie jak dotąd. Wzory Bayley–Pinneau i RWT bez zmian.
+- f) Profil KOWD i Reinehr 2019 biorą opóźnienie z dnia badania. Wzory
+  Bayley–Pinneau i RWT bez zmian. Przyjęty tekst mówił też, że wartość bez czasu
+  liczy się jak dotąd; po zmianie decyzji a) zależy to od szczegółu k).
 - g) Sporny najnowszy pomiar albo dwie różne wartości z jednego miesiąca nie dają
   wyniku. Przy menarche liczy się tylko badanie odległe od niej najwyżej o rok.
 - h) Badanie późniejsze niż wiek wizyty dostaje notę i się nie liczy.
@@ -16507,15 +16577,23 @@ i zmieniony `tests/e2e/wiek-kostny-kolejne-wizyty.spec.mjs`.
 - j) Przy pomiarze tej wizyty pierwszeństwo ma jej pole, także przed jej własnym
   wierszem historii i jej punktem GH. Różnica daje ostrzeżenie.
 
+Czekają na akceptację, wdrożone jako rekomendacja:
+- k) Wartość bez czasu nie wchodzi do prognozy, dopóki lekarz nie wskaże jej
+  pomiaru: nie wiadomo, czy ma najwyżej 12 miesięcy.
+- l) Granica obejmuje wszystkie metody z wieku kostnego, profil KOWD i badanie
+  użyte przy menarche. Nie obejmuje pola „Wiek kostny przy menarche”,
+  wcześniejszego badania do przyrostu w TW Mark II ani profilu pokwitania.
+- m) Karta leczenia GH ukrywa prognozy zapisane z takiego badania.
+- n) Ta sama granica w kalkulatorze Free.
+- o) Teksty i działanie potwierdzenia, jak wyżej.
+
 **Pytanie otwarte.** Bayley–Pinneau (`Bn` w `vilda_advanced_growth.js`) i karta
 prognozy (`vilda_growth_card_c.js`) wybierają grupę — przyspieszona, średnia
 albo opóźniona, granica ±12 miesięcy — z różnicy między wiekiem kostnym
-a wiekiem w dniu wizyty, nie w dniu badania. Przy starszym badaniu grupa może być
-„opóźniona”, choć profil KOWD jest standardowy. Przykład: chłopiec 13 l. 6 mies.,
-145 cm, badanie 11,5 roku z 11 l. 6 mies. W grupie opóźnionej wynik to
-174,2 cm, w średniej byłoby 177,1 cm. Drugi: dziewczynka 12 l. 0 mies., 150 cm,
-badanie 12 lat z 10 l. 6 mies. W grupie średniej 163,0 cm, w przyspieszonej
-byłoby 166,8 cm. Tak było też przed zmianą. Czy grupa ma wynikać z dnia badania,
+a wiekiem w dniu wizyty, nie w dniu badania. Przy badaniu sprzed kilku miesięcy grupa może być
+„opóźniona”, choć w dniu badania różnica była mniejsza niż rok. Granica
+12 miesięcy zmniejsza tę rozbieżność, ale jej nie usuwa. Tak było też przed
+zmianą. Czy grupa ma wynikać z dnia badania,
 decyduje właściciel.
 
 ### P-TEMPO-6 — kafelek „Tempo wzrastania" w warstwie GH Karty pacjenta przy odstępie < 6 mies. (SW 1.0.956, 2026-09-15, zgłoszenie właściciela)

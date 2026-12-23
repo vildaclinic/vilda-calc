@@ -149,6 +149,33 @@ describe('Karta leczenia GH: kafel „Wiek kostny (ost.)”', () => {
     expect(K.bledy).toEqual([]);
   });
 
+  // Decyzja właściciela z 23.12.2026: prognoza tylko z badania nie starszego niż 12 miesięcy w dniu wizyty.
+  it('zapisana prognoza z wieku kostnego: znika z powodem, gdy badanie jest starsze niż 12 miesięcy albo bez daty', () => {
+    const zPrognoza = (ctx, rows = []) => {
+      const r = pacjent(punkty(), rows, ctx);
+      Object.assign(r.advanced.data, {bayleyPinneau:{available:true, predictedAdultHeightCm:172.4}, rwt:{available:true, predictedAdultHeightCm:170.1}});
+      return r;
+    };
+    const widok = (rekord, opcje) => {
+      const K = karta(), badania = opcje?.free ? null : K.w.VildaTempoWzrastania.badaniaZapisu(rekord);
+      const el = K.Kl_leczenie({patientId:'fikc-pacjent', rekord, plec:'M', zaawansowane:rekord.advanced, siatka:null, notatki:[], user:rekord.user,
+        zakladka:'<span>Leczenie</span>', badania}).tresc;
+      expect(K.bledy).toEqual([]);
+      const linia = el.querySelectorAll('.vilda-gha-sub').filter((x) => x.getAttribute('data-kg-prognoza-wiek-kostny') !== null).map((x) => x.textContent);
+      return [['172,4', '170,1'].map((t) => el.textContent.includes(t)), [...new Set(linia)]];
+    };
+    // Wizyta w wieku 10 l. 6 mies. (126 mies.).
+    expect(widok(zPrognoza(kontekst(badanie(9, 126))))).toEqual([[true, true], []]);
+    expect(widok(zPrognoza(kontekst(null), [wiersz(114, 129, 27, 9)]))).toEqual([[true, true], []]);
+    expect(widok(zPrognoza(kontekst(null), [wiersz(113, 129, 27, 9)])))
+      .toEqual([[false, false], ['Bez prognoz z wieku kostnego: wiek kostny oznaczono więcej niż 12 miesięcy przed tą wizytą.']]);
+    expect(widok(zPrognoza(kontekst(null, badanie(9, 120, 'legacy')))))
+      .toEqual([[false, false], ['Bez prognoz z wieku kostnego: czas oznaczenia wieku kostnego jest nieznany.']]);
+    // Karta bez wieku kostnego i tryb Free: jak dotąd.
+    expect(widok(zPrognoza(kontekst(null)))[0]).toEqual([true, true]);
+    expect(widok(zPrognoza(kontekst(null), [wiersz(113, 129, 27, 9)]), {free:true})).toEqual([[true, true], []]);
+  });
+
   it('Karta oddaje liście punktów pokazanej wersji wieki kostne ich pomiarów', () => {
     const rekord = pacjent(punkty({k2:{measurementUid:'m-120'}}), [wiersz(120, 132.4, 29.8, 9)]), {K} = pokaz(rekord, {gabinet:true});
     const wieki = K.w.VildaKartaGh.wiekiKostne('fikc-pacjent');

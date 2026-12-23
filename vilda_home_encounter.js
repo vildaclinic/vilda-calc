@@ -1656,13 +1656,17 @@
     // rules as the native new-visit action, including bone age and GH markers.
     w.VildaDataImportExport._ensureCurrentMeasurementInHistory(previous);
     const bone = w.VildaBoneAge, known = bone.readPayload(previous), enteredBone = bone.readPayload(payload);
-    if (payload.advanced && (known.current || known.last)) {
-      const context = {version:1, current:enteredBone.current, last:enteredBone.last || known.current || known.last};
+    if (payload.advanced && (known.current || known.last || known.undated)) {
+      const rule = w.VildaTempoWzrastania;
+      let context = {...enteredBone, version:1, current:enteredBone.current, last:enteredBone.last || known.current || known.last};
+      // P-WIEK-KOSTNY-ODCZYT: the marker of a value of unknown time stays with the patient.
+      context = rule?.zachowajBezDaty?.(known, context) || context;
       payload.advanced.boneAgeContext = context;
       payload.advanced.boneAgeYears = bone.currentYearsFor(payload.advanced, payload.user.age * 12 + (payload.user.ageMonths || 0));
       if (!payload.advanced.data) payload.advanced.data = {};
       payload.advanced.data.boneAgeContext = context;
-      payload.advanced.data.boneAgeMonths = Math.round((context.current || context.last).years * 12);
+      const latest = context.current || context.last;
+      payload.advanced.data.boneAgeMonths = latest ? Math.round(latest.years * 12) : null;
     }
     const prior = previous.advanced?.data?.measurements;
     if (prior?.length) {

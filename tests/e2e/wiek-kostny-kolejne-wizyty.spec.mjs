@@ -318,7 +318,7 @@ test('Odtwórz zapis odtwarza badanie tej samej wizyty, bez dodawania markera', 
   expect((await markerySiatki(page)).length).toBe(1);
 });
 
-test('normy tempa używają ostatniego badania przy 12 miesiącach, pomijają je przy 13 i nie odmładzają wyniku po F5', async ({ page }) => {
+test('normy tempa i prognoza używają ostatniego badania przy 12 miesiącach, pomijają je przy 13 i nie odmładzają wyniku po F5', async ({ page }) => {
   test.setTimeout(360_000);
   const id = await pierwszaWizyta(page);
   await wczytaj(page, id);
@@ -338,7 +338,8 @@ test('normy tempa używają ostatniego badania przy 12 miesiącach, pomijają je
   await wczytaj(page, id, 'restore');
   await ustawPola(page, { age: 11, ageMonths: 4, height: 148.5, weight: 38.5 });
   const trzynascie = await stan(page);
-  ostatnieBadanie(trzynascie);
+  ostatnieBadanie(trzynascie, 123, false);
+  expect(trzynascie.predictedAdultHeightCm, 'prognoza też nie korzysta z badania sprzed 13 miesięcy').toBeNull();
   expect(trzynascie.velocity.basis).toBe('generic');
   expect(trzynascie.velocity.boneAgeOmittedReason).toBe('stale');
   expect(trzynascie.trajectoryBoneAge).toMatchObject({ baMonths: 108, atAgeMonths: 123 });
