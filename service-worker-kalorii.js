@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.882';
+const SW_VERSION = '1.1.883';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -9231,8 +9231,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-6533b2951387.json",
-  "sha256": "6533b2951387d349d9ec6b36c9a6ee311c5c1518af973d50de9adfb1f4f06d59",
+  "url": "/runtime/visit-ui-precache/precache-37fb0fdd0027.json",
+  "sha256": "37fb0fdd002708ba8f44627e4b9a84b9983a56edb4168fbc74d65fa191bcdb23",
   "files": [
     {
       "url": "/inter-font.css?v=1",
