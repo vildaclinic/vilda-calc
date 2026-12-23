@@ -31,7 +31,7 @@ i wybór wariantu A w DO13 zostają. Opis: „Etap 1” i zapis przy DO14.
 w PR 1 etapu 1, a K4 i K5 w PR 3 (P-OTYLOSC-PRZYWROC).
 
 **2026-12-23 właściciel przyjął makietę etapu 2 z sześcioma odpowiedziami („Przyjmuję całość”).** Zapis i stan prac: „Etap 2”.
-Etapy 1 i 2 są w `audyt` (etap 2: PR #1411). Tego samego dnia właściciel polecił zacząć etap 3; krok 2a jest gotowy.
+Etapy 1 i 2 są w `audyt` (etap 2: PR #1411). Tego samego dnia właściciel polecił zacząć etap 3; kroki 2a i 2b są gotowe.
 
 Analizę i pomiary wykonano na `039e277f` (`audyt` z 2026-12-15, PWA 1.1.765). Późniejsze `c8da23f6` (#1287) i
 `404d8c1d` (#1289) nie zmieniają plików otyłości. #1289 zmienia zapis wizyty (tożsamość wizyty przy zapisie;
@@ -734,17 +734,16 @@ kliniczne zamrożone we wzorcach i decyzje właściciela z 2026-12-16 — sekcja
 
 Krok 2a — dane (nie wymaga DO9). **Gotowy 2026-12-23 (P-OTYLOSC-LEKI-DANE w `ALGORITHMS.md`):** tabela czterech leków
 jest w `vilda_otylosc_leki_dane.js`, porównana w całości z ChPL; dawki się zgadzają, a ustalenia obok tabeli to Z28–Z34
-(„Ustalenia z porównania z ChPL”). Rozstrzygnięcie wykonawcy: pliku nie ładuje na razie żadna strona, bo nikt go jeszcze
-nie czyta. Do stron i paczki wizyt dołączy go PR z pierwszym czytelnikiem (krok 2b albo etap 5). Zakres kroku:
+(„Ustalenia z porównania z ChPL”). Pierwszym czytelnikiem jest `obesity_therapy.js` (krok 2b, część druga). Zakres kroku:
 
-- Katalog leków (4 preparaty) istnieje w całości tylko w `obesity_therapy.js` i nie jest czystymi danymi:
-  ma w sobie funkcje uwag kwalifikacyjnych. Do pliku danych przechodzi 1:1 tabela: klucz, nazwa, substancja, częstość,
+- Do kroku 2a katalog leków (4 preparaty) istniał w całości tylko w `obesity_therapy.js` i nie był czystymi danymi:
+  miał w sobie funkcje uwag kwalifikacyjnych. Do pliku danych przechodzi 1:1 tabela: klucz, nazwa, substancja, częstość,
   dawki, wiek minimalny — z polem źródła: u Wegovy i Saxendy wersja dokumentu z `docs/clinical/ALGORITHMS.md`, u Mysimby
   i Mounjaro data dokumentu na stronie EMA i data pobrania (DO10, przyjęte 2026-12-16). Tabel dawek nie porównano w
   całości z ChPL (sekcja „Czego nie sprawdzono”), więc PR z plikiem danych porównuje je ze wskazanymi dokumentami i
   opisuje różnice; wartości przechodzą 1:1. Plik danych to plik już ładowany na obu stronach albo część paczki
-  interfejsu wizyt (bez nowego żądania instalacji). `obesity_therapy.js` zostaje bez zmian do kroku 2b (poza poprawkami
-  tekstów Z opisanymi w kroku 2b), z testem równości obu tabel.
+  interfejsu wizyt (bez nowego żądania instalacji). Do kroku 2b `obesity_therapy.js` miał własną kopię tabeli, z testem
+  równości obu.
 - Monitor czyta dawki i częstość z atrybutów opcji listy leków (`data-dawki`, `data-czestosc`). Częstość ma jeszcze
   dwie ręczne kopie: w `vilda_auth_ui.js` (bez Mysimby) i w osi czasu sejfu. Kopii nie scala się bez decyzji (DO10).
 
@@ -755,7 +754,11 @@ zmieniają tylko małe poprawki tekstów Z1–Z3, Z5, Z10–Z16, Z18 i Z19 (sekc
 Z20–Z27 (przyjęte 2026-12-16, zrobione 2026-12-17 w PR #1343). Krok jest warunkiem etapu 7b i usunięcia kodu „Ustaw” w
 8b.
 
-**Część pierwsza kroku 2b (czytelne źródło z dowodem) wykonana 2026-12-23; zostaje przepięcie na plik danych.**
+**Krok 2b wykonany 2026-12-23.** Część pierwsza: czytelne źródło z dowodem. Część druga: „Zalecenia” i lista leków
+monitora biorą nazwy, wiek, częstość i dawki z `vilda_otylosc_leki_dane.js`, a kopia w `obesity_therapy.js` zniknęła;
+teksty i dawki bez zmian. Plik ładuje tylko `docpro.html`, a offline jest w paczce interfejsu wizyt. Bez tabeli
+„Zalecenia” proszą o odświeżenie strony, a na liście monitora zostają leki ze znaczników strony. Opis i dowód:
+`ALGORITHMS.md`, P-OTYLOSC-LEKI-DANE.
 
 Krok 3 — czytelne funkcje w module Karty, każda z testem różnicowym wobec monitora: wiersz tabeli (wiek, BMI, redukcja
 masy i BMI od Włączenia cyklu), sprawdzenie pól wpisu, przydział wpisu do cyklu. Sondy pokazały różnice na brzegach —
@@ -1172,6 +1175,7 @@ potwierdzono czterema wersjami esbuild uruchomionymi z katalogu roboczego).
 
 **2026-12-23 — krok 2b, część pierwsza:** `obesity_therapy.js` jest czytelnym źródłem, równoważnym artefaktowi
 `0f7b47ccf` (z tekstami Z20–Z27). Pochodzenie, dowód i tabela nazw: `docs/ZRODLA_ARTEFAKTOW.md`. Tabela wyżej opisuje stan sprzed tej zmiany.
+Dowód dotyczy wersji 16. Potem treść pliku zmieniły PR #1423 (zgoda na lek poza ChPL) i część druga (tabela leków z pliku danych).
 
 Możliwe drogi:
 
@@ -1202,7 +1206,9 @@ Propozycja wykonawcy — inaczej niż w GH (DO9 b–d przyjęte 2026-12-16; DO9 
 ## Obliczenia i reguły istniejące tylko w zminifikowanym kodzie
 
 Stan sprzed 2026-12-23. Trzy pierwsze grupy z listy niżej (katalog leków, uwagi kwalifikacyjne, teksty zaleceń) są w
-`obesity_therapy.js`, który od tego dnia jest czytelny (krok 2b etapu 3).
+`obesity_therapy.js`, który od tego dnia jest czytelny (krok 2b etapu 3). Nazwy, wiek, częstość i tabele dawek są od
+części drugiej tego kroku w `vilda_otylosc_leki_dane.js`; pominięta dawka, źródła, uwagi i teksty — w
+`obesity_therapy.js`.
 
 Spis modułu DocPro ma 52 pozycje (podział porządkowy, nie mierzy rozmiaru): 41 tylko w zminifikowanym kodzie (w tym 2
 w nieładowanym pliku), 7 w czytelnych częściach tych plików, 4 delegowane. Z delegowanych 3 idą do czytelnych modułów

@@ -1,10 +1,11 @@
 /* vilda_otylosc_leki_dane.js — leki stosowane w leczeniu otyłości jako dane (VildaOtyloscLekiDane): klucz, nazwa,
  * substancja, częstość podawania, najniższy wiek ze wskazania i tabela dawek czterech leków.
  *
- * P-OTYLOSC-LEKI-DANE (plan docs/OTYLOSC_DO_KARTY_PLAN.md, etap 3, krok 2a; decyzja właściciela DO10 z 2026-12-16).
- * Tabela przeniesiona 1:1 z katalogu leków w obesity_therapy.js (stan `audyt` dd949d73c), bez zmiany żadnej liczby
- * ani słowa. Do kroku 2b oba miejsca istnieją obok siebie, a tests/unit/otylosc-leki-dane.test.mjs pilnuje, że są
- * takie same. Zmiana dawki, wieku albo częstości to zmiana kliniczna (AGENTS.md § 3) i wymaga zmiany w obu miejscach.
+ * P-OTYLOSC-LEKI-DANE (plan docs/OTYLOSC_DO_KARTY_PLAN.md, etap 3, kroki 2a i 2b; decyzja właściciela DO10
+ * z 2026-12-16). Tabela przeniesiona 1:1 z katalogu leków w obesity_therapy.js (stan `audyt` dd949d73c), bez zmiany
+ * żadnej liczby ani słowa. To jedyne miejsce z tabelą dawek: obesity_therapy.js buduje z niej „Zalecenia” i listę leków
+ * monitora w DocPro. Treść zamraża tests/unit/otylosc-leki-dane.test.mjs. Zmiana dawki, wieku albo częstości to zmiana
+ * kliniczna (AGENTS.md § 3); dawki i wiek powtarzają też niektóre zdania w obesity_therapy.js.
  *
  * Pola leku:
  * - klucz — klucz preparatu, ten sam co drugKey w obesity_response_criteria.js;
@@ -16,7 +17,7 @@
  * - zrodlo — dokument, z którym porównano wiek, częstość i dawki.
  *
  * Czego tu nie ma: uwag kwalifikacyjnych z progami masy i BMI, reguły pominiętej dawki i tekstów „Zaleceń”
- * (obesity_therapy.js, do kroku 2b) oraz kryteriów odpowiedzi na leczenie (obesity_response_criteria.js).
+ * (obesity_therapy.js) oraz kryteriów odpowiedzi na leczenie (obesity_response_criteria.js).
  * Tabela podaje zwykły schemat z ChPL. Nie zna wyjątków: u chorych na nerki lub wątrobę maksimum Mysimby to 2, a nie
  * 4 tabletki na dobę. Wyjątki i różnice wobec ChPL: docs/OTYLOSC_DO_KARTY_PLAN.md, „Ustalenia z porównania z ChPL”.
  *
@@ -25,8 +26,8 @@
  * (DO10). Pole `sha256` to początek sumy kontrolnej pobranego pliku. Porównanie: docs/clinical/ALGORITHMS.md,
  * P-OTYLOSC-LEKI-DANE. Zgodność z ChPL nie nadaje tabeli statusu „zwalidowana klinicznie”.
  *
- * Plik nie jest jeszcze ładowany przez żadną stronę: dołączy go PR z pierwszym czytelnikiem (krok 2b albo etap 5).
- * Przy ładowaniu niczego nie czyta i nie zapisuje. Wszystko jest zamrożone.
+ * Ładuje go tylko docpro.html, bezpośrednio przed obesity_therapy.js. Przy ładowaniu niczego nie czyta i nie zapisuje.
+ * Wszystko jest zamrożone.
  */
 (function (w) {
   'use strict';
