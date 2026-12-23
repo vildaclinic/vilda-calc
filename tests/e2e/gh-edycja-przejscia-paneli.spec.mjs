@@ -27,6 +27,12 @@ async function przejdz(page, cel) {
   await page.evaluate((p) => window.VildaShell.navigate(p), cel);
   const fr = await ramka(page, TYTULY[cel]);
   await expect(page.locator(`iframe.app-pane[title="${TYTULY[cel]}"]`)).toBeVisible();
+  // Od P-PRO-HISTORY (#1362) DocPro odtwarza sesję dopiero przy potwierdzonym planie w swoim dokumencie. Nowy dokument
+  // DocPro (pierwsze wejście) dostaje fikcyjny plan konta przed czekaniem na odtworzenie; powłoka trzyma go potem w pamięci.
+  if (cel === 'docpro') {
+    await fr.waitForFunction(() => window.VildaAuthUI?.isBootReady() && Boolean(window.VildaGrowthMode));
+    if (!await fr.evaluate(() => window.VildaGrowthMode.pro())) await useSavedFixturePlan(fr);
+  }
   await fr.waitForFunction(() => window.VildaAuthUI?.isBootReady() && window.VildaVault?.isUnlocked()
     && window.VildaDataImportExport?.getInitialMainSessionRestoreState()?.ready
     && !window.VildaDataImportExport.isMainSessionRestorePending());
@@ -89,7 +95,6 @@ test('pacjent bez sejfu: edycja punktu GH w DocPro przeżywa przejścia Start �
   await otworzPowloke(page);
   let docpro = await przejdz(page, 'docpro');
   await docpro.waitForFunction(() => typeof window.ghAddTherapyPoint === 'function' && Boolean(window.vildaGhIgfPersistApi), null, { timeout: 30000 });
-  await useSavedFixturePlan(docpro);
   await expect(docpro.locator('#proGateBanner')).toBeHidden();
   // Lekarz zmienia punkty GH dopiero, gdy DocPro skończy odtwarzać sesję: do tej chwili blokada wizyty
   // (vilda_docpro_visit_guard.js) wyłącza przyciski GH. Test przenosi kartę poza obszar blokady i dodaje punkt z kodu,

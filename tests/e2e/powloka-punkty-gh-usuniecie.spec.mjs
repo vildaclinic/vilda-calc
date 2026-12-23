@@ -135,6 +135,9 @@ async function sprawdzUsuniecie(page, odDocPro, poprzednieWydanie = false) {
     await poczekajNaPanel(docpro);
     await otworzModulLekarski(docpro);
     startWTle = await shellFrame(page);
+    // Gabinet działa na fikcyjnym koncie PRO. Start w tle odtwarza sesję dopiero po potwierdzeniu planu
+    // w tym dokumencie (P-PRO-HISTORY, #1362), więc plan potwierdzamy przed oczekiwaniem na odtworzenie.
+    if (!poprzednieWydanie) await useSavedFixturePlan(page, startWTle, docpro);
     await startWTle.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
     await poczekajNaPanel(startWTle);
     expect(await startWTle.evaluate(() => window._vildaCurrentPatientId || null)).toBeNull();
@@ -144,7 +147,6 @@ async function sprawdzUsuniecie(page, odDocPro, poprzednieWydanie = false) {
       await odtworzZPodpowiedzi(docpro, id);
       expect(await startWTle.evaluate(() => window._vildaCurrentPatientId || null)).toBeNull();
     } else {
-      await useSavedFixturePlan(page, startWTle, docpro);
       await loadPatient(docpro, id, 'restore');
     }
   } else {
