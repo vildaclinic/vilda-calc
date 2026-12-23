@@ -145,8 +145,8 @@ const potwierdzPlan = (page, plan) => page.evaluate(nazwa => {
 }, plan);
 
 for (const [opis, pole, poczatek, dalej] of [
-  ['nazwisko, Tab i imię ze spacją', '#lastName', ['No', 'wak'], ['Tab', 'Anna Maria']],
-  ['nazwisko, Tab, imię i Enter', '#lastName', ['No', 'wak'], ['Tab', 'Ewa', 'Enter']],
+  ['nazwisko, Tab i imię ze spacją', '#lastName', ['Pr', 'obna'], ['Tab', 'Anna Maria']],
+  ['nazwisko, Tab, imię i Enter', '#lastName', ['Pr', 'obna'], ['Tab', 'Ewa', 'Enter']],
   ['masa, Tab, wzrost i Enter', '#weight', ['31', '.5'], ['Tab', '137', 'Enter']],
 ]) test(`plan potwierdza się w trakcie pisania (${opis}): okno czeka na przerwę, a szkic i wpis zostają`, async ({ page }) => {
   await szkicZPro(page);
@@ -160,7 +160,7 @@ for (const [opis, pole, poczatek, dalej] of [
   for (const tekst of dalej) await pisz(tekst);
   expect(await pamiec(page)).toEqual(szkic);
   const wpis = Object.fromEntries(Object.entries((await stan(page)).pola).filter(([, wartosc]) => wartosc));
-  expect(wpis).toEqual(pole === '#weight' ? { weight: '31.5', height: '137' } : { lastName: 'Nowak', firstName: dalej[1] });
+  expect(wpis).toEqual(pole === '#weight' ? { weight: '31.5', height: '137' } : { lastName: 'Probna', firstName: dalej[1] });
   // Po przerwie strona pyta i mówi też o świeżym wpisie. Pisanie bez patrzenia na okno niczego nie wybiera.
   await sprawdzPytanie(page, 'z planu PRO');
   await expect(pytanie(page).locator('.vug-body').first()).toContainText('„Odrzuć szkic” usunie je i wszystko, co jest teraz w formularzu.');
