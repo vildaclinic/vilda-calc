@@ -6957,6 +6957,19 @@ w `antibiotic_therapy.js` jest czytelny i stoi tuż przed `captureAntibioticPers
 `gh_therapy_monitor.js` (plik czytelny): `autocomplete="off"` na polach `ghEdit*` i `ghRetro*`. `docpro.html`:
 `autocomplete="off"` na formularzu `calcForm`. Wersje `?v=`, precache i `SW_VERSION` ustawił `npm run podbij-wersje`.
 
+## Łatka P-OTYLOSC-FORMULARZ-KOPIA — dodana wizyta nie wraca do formularza po F5 (`obesity_therapy_monitor.js` 39 → 40)
+
+Zmiana wprost w publikowanym pliku, bez ponownej minifikacji. Opis i przypadki: `docs/clinical/ALGORITHMS.md`,
+P-OTYLOSC-FORMULARZ-KOPIA. `vilda_persist_runtime.js` bez zmian.
+
+| Miejsce w `obesity_therapy_monitor.js` | Było | Jest |
+|---|---|---|
+| `vt()`, koniec dodawania punktu | `…k&&(k.value="")}),CyS(),CsK()` | `…k&&(k.value="")}),Fkopia(),CyS(),CsK()` |
+| `Ec()` — zapis i anulowanie edycji, „Wyczyść pola”, reset pól kart | `…e&&(e.value="")});Eu();CyS()` | `…e&&(e.value="")});Fkopia();Eu();CyS()` |
+| czytelny blok po `obesityTherapyMonitorZakonczEdycje` | — | `Fkopia` (zgłasza kopii roboczej siedem pól), `Fksprawdz` (ponowienie po przerwie autozapisu), `Fkprzerwa`, `Fkpuste`, `Fkzglos` |
+
+Test źródła `tests/unit/monitor-otylosci-r6.test.mjs` porównuje dosłowny koniec `vt()`, więc zna nowe wywołanie.
+
 ## `obesity_therapy.js` — czytelne źródło zamiast artefaktu (P-OTYLOSC-DO-KARTY, etap 3, krok 2b; 2026-12-23)
 
 Decyzje właściciela: 2026-12-16 (DO9 b–d: dowód maszynowy wystarcza, czytelny plik jest wdrażany wprost, narzędzie
@@ -6989,12 +7002,12 @@ jest oczekiwana.
 **Narzędzie.** `tools/rownowaznosc-js.mjs` zastępuje listing `alfa.cjs` z sekcji kalkulatora GH; test:
 `tests/unit/rownowaznosc-js.test.mjs`. Listing nie widział zmiany w treści wyrażenia regularnego, zamiany
 nieskończoności na `null` (granica grupy wieku bez górnego końca) ani dziury w tablicy. Narzędzie je wykrywa, a
-minifikację powtarza do skutku, bo artefakt przeszedł ją już raz. Czego nie porównuje, mówi nagłówek pliku. Dowody z GH powtórzono nim 2026-12-23: monitor (`787443716` wobec poprzedniego commita) — równoważne;
-kalkulator (`79a8f6d01`) — jedna różnica, ta opisana wyżej jako zamierzona (`_tzEsc(prog)`).
+minifikację powtarza do skutku, bo artefakt przeszedł ją już raz. Czego nie porównuje, mówi nagłówek pliku. Dowody z GH
+powtórzono nim 2026-12-23: monitor (`787443716` wobec poprzedniego commita) — równoważne; kalkulator (`79a8f6d01`) —
+jedna różnica, ta opisana wyżej jako zamierzona (`_tzEsc(prog)`).
 
 **Kod nieużywany.** `formatBmi` nie ma wywołań w żadnej wersji z historii, a `getTherapiesForAge` od `dadb36019`
-(2026-07-05). Zostały, żeby plik był
-równoważny; można je usunąć osobną zmianą.
+(2026-07-05). Zostały, żeby plik był równoważny; można je usunąć osobną zmianą.
 
 **Testy.** Osiem plików testów zależało od skompresowanego zapisu. Sześć bierze teraz katalog i `buildPlan` z pliku
 produkcyjnego przez `tests/support/zalecenia-otylosci.mjs`, dwa (`schowek-his-przyciski`, siatka „Zaleceń” — próba ze
