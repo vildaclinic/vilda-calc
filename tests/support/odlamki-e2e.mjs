@@ -129,7 +129,10 @@ export const SIATKA_KALKULATORA_GH = Object.freeze({
 //   wspólna dla GH, otyłości i bisfosfonianów), farmakoterapia-modul (osobny silnik vilda_farmakoterapia.js), Karta
 //   leczenia — zakładki, paski i wybór rodzaju (karta-leczenie, karta-leczenie-etap3, home-leczenie-*: vilda_auth_ui.js
 //   i vilda_patient_treatment_ui.js spoza źródeł) — i jej warianty na telefon (karta-leczenie-*-mobile,
-//   status-dziennik-mobile: układ, nie wynik), dieta-dziecko-otylosc (index.html).
+//   status-dziennik-mobile: układ, nie wynik), dieta-dziecko-otylosc (index.html);
+// - sekcja „Leczenie otyłości” w Karcie (home-otylosc-sekcja*, P-OTYLOSC-SEKCJA): lista leczeń, nagłówek i fokus
+//   z vilda_patient_treatment_ui.js spoza źródeł. W CI z 2026-12-23 179–430 s na plik, czyli ponad limity grupy (150 s na plik,
+//   15 min razem). Skrót leczenia z vilda_cykle_leczenia.js sprawdza w każdym PR otylosc-sekcja-karty.test.mjs.
 // Reguły nie zastępują pełnej regresji: nocna regresja Chromium i pelny_e2e przed scaleniem zostają.
 export const POZA_ZRODLAMI_OTYLOSCI = Object.freeze(['vilda_auth_ui.js', 'vilda_patient_treatment_ui.js']);
 const zrodlaOtylosci = (...listy) => Object.freeze([...new Set(listy.flat())]
