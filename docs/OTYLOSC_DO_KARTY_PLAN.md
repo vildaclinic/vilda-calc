@@ -1,7 +1,7 @@
 # Leczenie otyłości w Karcie pacjenta — plan przeniesienia z DocPro (P-OTYLOSC-DO-KARTY)
 
-Stan na 2026-12-22: **decyzje właściciela przyjęte 2026-12-15 i 2026-12-16, zmienione w części etapu 1 2026-12-22 (niżej);
-otwarte: DO2 (d) i DO9 (a). W toku jest etap 1 — jego pierwsza część, „porządek wpisów” (P-OTYLOSC-PORZADEK).** Z etapu 0 wykonano wpisy
+Stan na 2026-12-23: **decyzje właściciela przyjęte 2026-12-15 i 2026-12-16, zmienione w części etapu 1 2026-12-22 (niżej);
+otwarte: DO2 (d) i DO9 (a). W toku jest etap 3.** Z etapu 0 wykonano wpisy
 R-11–R-15 w liście rozbieżności EDM, pytanie prawne w instrukcji EDM § 5, zapis decyzji z 2026-12-15 i 2026-12-16
 (instrukcja EDM § 2 pkt 28 i 29) oraz regułę CI dla otyłości — weszła z PR
 #1295, scalonym do `audyt` 2026-12-16, razem z testami zamrażającymi z kroku 1 etapu 3. Plan powstał na wzór
@@ -28,6 +28,7 @@ i wybór wariantu A w DO13 zostają. Opis: „Etap 1” i zapis przy DO14.
 w PR 1 etapu 1, a K4 i K5 w PR 3 (P-OTYLOSC-PRZYWROC).
 
 **2026-12-23 właściciel przyjął makietę etapu 2 z sześcioma odpowiedziami („Przyjmuję całość”).** Zapis i stan prac: „Etap 2”.
+Etapy 1 i 2 są w `audyt` (etap 2: PR #1411). Tego samego dnia właściciel polecił zacząć etap 3; krok 2a jest gotowy.
 
 Analizę i pomiary wykonano na `039e277f` (`audyt` z 2026-12-15, PWA 1.1.765). Późniejsze `c8da23f6` (#1287) i
 `404d8c1d` (#1289) nie zmieniają plików otyłości. #1289 zmienia zapis wizyty (tożsamość wizyty przy zapisie;
@@ -728,7 +729,10 @@ Przygotowane w PR #1295 (scalony 2026-12-16): trzy siatki z zamrożonym wynikiem
 zapisanym pacjentem i dziennikiem, „Zalecenia”), każda z testem kontrolnym, który psuje kod w kopii strony. Osobliwości
 kliniczne zamrożone we wzorcach i decyzje właściciela z 2026-12-16 — sekcja „Osobliwości zamrożone w siatkach”.
 
-Krok 2a — dane (nie wymaga DO9):
+Krok 2a — dane (nie wymaga DO9). **Gotowy 2026-12-23 (P-OTYLOSC-LEKI-DANE w `ALGORITHMS.md`):** tabela czterech leków
+jest w `vilda_otylosc_leki_dane.js`, porównana w całości z ChPL; dawki się zgadzają, a ustalenia obok tabeli to Z28–Z34
+(„Ustalenia z porównania z ChPL”). Rozstrzygnięcie wykonawcy: pliku nie ładuje na razie żadna strona, bo nikt go jeszcze
+nie czyta. Do stron i paczki wizyt dołączy go PR z pierwszym czytelnikiem (krok 2b albo etap 5). Zakres kroku:
 
 - Katalog leków (4 preparaty) istnieje w całości tylko w zminifikowanym `obesity_therapy.js` i nie jest czystymi danymi:
   ma w sobie funkcje uwag kwalifikacyjnych. Do pliku danych przechodzi 1:1 tabela: klucz, nazwa, substancja, częstość,
@@ -1219,7 +1223,8 @@ Spostrzeżenia (nie oceniano ich merytorycznie; te, które wymagają decyzji, ma
   od dawki podtrzymującej (Wegovy 12–17 lat, Saxenda), okno liczy się więc od czasu nominalnego; w Mysimbie — od
   początku leczenia (otwarte od P-KOTWICA). Przeniesienie Włączenia do Karty tego nie zmienia; zmiana byłaby
   kliniczna.
-- Tabele dawek Mysimby i Mounjaro oraz reguły pominiętej dawki nie mają własnego wpisu ze źródłem w `ALGORITHMS.md`;
+- Tabele dawek Mysimby i Mounjaro oraz reguły pominiętej dawki nie miały własnego wpisu ze źródłem w `ALGORITHMS.md`
+  (jest od 2026-12-23: P-OTYLOSC-LEKI-DANE);
   daty ChPL Mysimby i Mounjaro były tam oznaczone „do uzupełnienia” — sposób zapisu wersji przyjęto 2026-12-16 (DO10);
   daty ChPL z EMA wpisano w PR #1321 (wpis P-CHPL i wpis „Zalecenia” w `ALGORITHMS.md`); wersji plików przekazanych do
   P-CHPL nie ustalono.
@@ -1394,6 +1399,25 @@ Monitor:
 | M13 | konflikt dwóch wersji: brak oznaczenia, usunięcie pyta i odmawia, odrzucona zmiana oznacza wizytę jako zmienioną | poprawić | etap 6 |
 | M14 | dwa Włączenia z nową substancją: brak przycisku naprawy; nagłówek cyklu pokazuje lek pierwszego punktu | poprawić: nagłówek z aktualnego leku, naprawa w Karcie | etap 6 |
 | M15 | `obesityTherapyMonitorAssignDrug` zmienia listę bez oznaczenia wizyty jako zmienionej | nie poprawiać osobno — „Ustaw” nie przechodzi do Karty (DO8 d) | 8a–8b |
+
+### Ustalenia z porównania z ChPL (Z28–Z34, 2026-12-23)
+
+Krok 2a etapu 3 porównał z ChPL całą tabelę dawek i zdania aplikacji o czterech lekach (wersje dokumentów:
+`ALGORITHMS.md`, P-OTYLOSC-LEKI-DANE). Dawki się zgadzają. Poniższe pozycje **czekają na decyzję właściciela**; kod się
+nie zmienił. Dokładne brzmienia właściciel zatwierdza w PR z daną zmianą.
+
+| Nr | Ustalenie | Propozycja | Kiedy |
+|---|---|---|---|
+| Z28 | Mysimba: aplikacja podaje tylko „maks. 4 tabl./dobę”. ChPL pkt 4.2: przy umiarkowanych lub ciężkich zaburzeniach czynności nerek i przy lekkich zaburzeniach czynności wątroby maksimum to 2 tabl./dobę (1 rano + 1 wieczorem); schyłkowa niewydolność nerek i ciężkie zaburzenia czynności wątroby — przeciwwskazanie; umiarkowane zaburzenia czynności wątroby i wiek powyżej 75 lat — niezalecana. Osobie 80-letniej aplikacja pokazuje lek jako „Zgodne z ChPL” | dopisać te ograniczenia w „Informacjach dodatkowych” i krótkie zdanie w „Zaleceniach”; powyżej 75 lat uwaga przy kwalifikacji (tak samo Saxenda od 75 lat) | mały PR kliniczny po #1343 |
+| Z29 | „Postępy”, drabinka ogólna: „Progu 25 % nie ma w żadnej ChPL.” ChPL Wegovy i Mounjaro podają odsetek pacjentów z redukcją ≥25% (pkt 5.1, STEP UP i SURMOUNT-5) | „ChPL nie ustala progu 25 %; ChPL Wegovy i Mounjaro podają tylko, jaki odsetek pacjentów go osiągnął w badaniach.” | ten sam mały PR |
+| Z30 | Panel badań „Otyłość” u dzieci (`lab_clinical_panels.js`): „przy braku redukcji BMI ≥ 5% rozważyć odstawienie” wspólnie dla Wegovy i Saxendy. ChPL Saxendy podaje 4% (BMI lub Z-score BMI), a obie mówią o przerwaniu leczenia i ponownej ocenie | osobno: Wegovy 5%, Saxenda 4%, w brzmieniu z ChPL pkt 4.1 | ten sam mały PR |
+| Z31 | Uwaga „BMI <27 kg/m² – poza wskazaniem ChPL” liczy obecne BMI. Wskazanie dotyczy BMI na początku leczenia, więc u pacjenta, który schudł dzięki leczeniu, uwaga może sugerować odstawienie leku | dopisać, że wskazanie dotyczy BMI na początku leczenia | ten sam mały PR (po Z22 z #1343) |
+| Z32 | Ocena odpowiedzi liczy 12 tygodni od nominalnego końca zwiększania dawki (P-KOTWICA). Gdy dawkę zwiększano wolniej, wynik „odstawić” może paść za wcześnie: 14 lat, Wegovy, 28. tydzień, BMI −3%, na 2,4 mg od 4 tygodni → dziś „odstawić”. Podobnie dorosły na Saxendzie, który nie doszedł do 3,0 mg (16. tydzień, masa −4%), choć kryterium ChPL dotyczy dawki 3,0 mg | brać datę pierwszego wpisu z dawką podtrzymującą z dziennika; gdy wpisy z dawkami jej nie zawierają, zamiast „odstawić” pokazać, że za wcześnie na ocenę | osobny PR kliniczny z tabelą przypadków |
+| Z33 | Aplikacja nie podaje reguł ChPL o przerwaniu leczenia i ostrożności: zapalenie trzustki (Wegovy, Saxenda, Mounjaro), ciąża i planowanie ciąży, dodatkowa antykoncepcja przez 4 tygodnie po rozpoczęciu i każdym zwiększeniu dawki przy tabletkach antykoncepcyjnych (Mounjaro), eGFR lub klirens <30 (Wegovy, Saxenda — niezalecane), insulina i pochodne sulfonylomocznika, przeciwwskazania Mysimby (m.in. drgawki, niewyrównane nadciśnienie, bulimia lub jadłowstręt, opioidy, inhibitory MAO) | jeden krótki blok „Przeciwwskazania i ostrożność” dla lekarza i zdania dla pacjenta, najpierw na makiecie | etap 7b, z „Zaleceniami” w Karcie |
+| Z34 | ChPL Wegovy obejmuje też tabletki raz na dobę (tylko dorośli; 1,5 → 4 → 9 → 25 mg). Aplikacja zna tylko wstrzyknięcia, więc „Wegovy” zawsze opisuje „1×/tydz.” | na razie nie dodawać; dodać jako osobny lek, gdy będzie potrzebny w praktyce | na życzenie właściciela |
+
+Do Z26 (PR #1343): ChPL podaje dawkowanie Mounjaro poniżej 18 lat dopiero od 10 lat, a przyjęte zdanie tej granicy nie
+wymienia. Uzupełnienie „od 10 lat” rozstrzyga PR #1343.
 
 ### Zadania poza planem (przyjęte 2026-12-16)
 
@@ -1894,7 +1918,7 @@ dzisiejszy”; wartości z „ok.” to szacunki. Testy kilku urządzeń z sond 
   `docs/PATIENT_VISITS.md`.
 - Skąd „Zalecenia” w Karcie wezmą wiek, masę i wzrost i czy da to ten sam tekst co zakładka DocPro (etap 7b) — nie
   porównano.
-- Merytoryki progów i tabel dawek — nie porównywano ich z ChPL w całości. Zdania „Zaleceń dla pacjenta” i „Informacji
+- Merytoryki progów — nie porównywano ich z ChPL w całości. Tabelę dawek porównano 2026-12-23 (krok 2a etapu 3). Zdania „Zaleceń dla pacjenta” i „Informacji
   dodatkowych” porównano z ChPL 2026-12-16 (sekcja „Osobliwości zamrożone w siatkach”: Z1, Z2 i Z10–Z19).
 - Monitora bisfosfonianów.
 - Czy czytelne źródło `obesity_therapy.js` da się złożyć z wersji czytelnej i późniejszych zmian bez niespodzianek —
