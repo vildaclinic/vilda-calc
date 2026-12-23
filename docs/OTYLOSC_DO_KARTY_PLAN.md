@@ -705,18 +705,14 @@ Zakres (do narysowania w makiecie, komputer i telefon):
 
 Czego etap nie zmienia: zapisu, obliczeń, okna „+ Kontynuacja”, klasycznej Karty.
 
-W kodzie: gospodarz sekcji „Leczenie” nie ma dziś ogólnego gniazda modułu — obsługa GH to osobny stan i funkcje `gh*`.
-Etap dodaje małe ogólne gniazdo dla kolejnych modułów (otyłość, potem bisfosfoniany) i nie przepisuje działającej
-sekcji GH. Gałęzie układu GH, które dziś reagują na obecność panelu otyłości w bloku gotowych paneli, trzeba
-przejrzeć. Karta nie ma też funkcji otwierającej ją od razu na sekcji otyłości (odpowiednika `showGhPoints`); powstaje
-w 8a, razem z przyciskiem „Otwórz Kartę pacjenta”.
+W kodzie: gospodarz sekcji „Leczenie” ma od tego etapu małe ogólne gniazdo dla kolejnych modułów (otyłość, potem
+bisfosfoniany). Działająca sekcja GH zachowała osobny stan i funkcje `gh*`. Karta nie ma jeszcze funkcji otwierającej ją
+od razu na sekcji otyłości (odpowiednika `showGhPoints`); powstaje w 8a, razem z przyciskiem „Otwórz Kartę pacjenta”.
 
-Etap przejmuje dla otyłości etap 4 planu P-KARTA-LECZENIE („Uzgodnienie z kartą B1”, tam nadal „do zrobienia”). Tamten
-etap i decyzja D5 z 2026-11-19 mówią o kartach leczenia w „Monitorowaniu leczenia” — i tak jest dziś. Etap 2 przenosi
-kartę otyłości do własnej sekcji (jak etap 1 GH po decyzji D9), co właściciel potwierdził 2026-12-16 (DO7). Do
-aktualizacji: `docs/KARTA_LECZENIE_PLAN.md` (stan etapu 4), `docs/PATIENT_TREATMENT.md` („Są dwa wpisy”, „Panel otyłości
-zostaje w „Monitorowaniu leczenia””) i test `tests/unit/leczenie-wybor-rodzaju.test.mjs`, który wymaga dokładnie dwóch
-modułów.
+Etap przejął dla otyłości etap 4 planu P-KARTA-LECZENIE („Uzgodnienie z kartą B1”). Tamten etap i decyzja D5
+z 2026-11-19 umieszczały karty leczenia w „Monitorowaniu leczenia”. Etap 2 przeniósł kartę otyłości do własnej sekcji
+(jak etap 1 GH po decyzji D9), co właściciel potwierdził 2026-12-16 (DO7). Zapisane w `docs/KARTA_LECZENIE_PLAN.md` (D5,
+etap 4) i `docs/PATIENT_TREATMENT.md`.
 
 ### Etap 3 — przygotowanie: testy, dane, czytelne funkcje
 
@@ -1436,8 +1432,8 @@ Monitor:
   zostaje: korzystają z niej m.in. bisfosfoniany, spożycie, pomiary, SGA, Z-score, pokwitanie i cel własny. Zdanie
   planu GH z opisu etapu 6, że ta droga „jest potrzebna do końca tego etapu”, jest więc zbyt optymistyczne — zniknie
   dopiero, gdy DocPro nie będzie zapisywał niczego dla pacjenta.
-- **P-KARTA-LECZENIE, etap 4** („Uzgodnienie z kartą B1”, do zrobienia): etap 2 tego planu przejmuje go dla otyłości i
-  zmienia miejsce karty zapisane w decyzji D5 tamtego planu (DO7).
+- **P-KARTA-LECZENIE, etap 4** („Uzgodnienie z kartą B1”): etap 2 tego planu przejął go dla otyłości i zmienił miejsce
+  karty zapisane w decyzji D5 tamtego planu (DO7).
 - **Etap 5b GH** jest w toku (kroki 1 i 2 mają zgodę właściciela z 2026-12-22); samo wyłączenie GH w DocPro czeka na
   jego osobne słowo. Plan GH umieszczał otyłość „po etapie 5”; właściciel przyjął 2026-12-15, że otyłość nie czeka na 5b (DO12). Technicznie wspólny jest tylko odbiornik skoku. „Zalecenia” przechodzą do „Narzędzi
   klinicznych” razem z kalkulatorem GH w 5b albo po nim; termin — osobną decyzją (DO8 c, przyjęta 2026-12-16).

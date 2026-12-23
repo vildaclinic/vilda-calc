@@ -27,19 +27,19 @@ export const DWA_CYKLE = [
   O('fikc-ob-a', 'start', '2025-02-10', 11, 7, 66, 139, '0,6 mg / dobę', SAXENDA), O('fikc-ob-b', 'end', '2025-08-12', 12, 1, 65, 142, '3,0 mg / dobę', SAXENDA), ...OTYLOSC];
 const PUNKTY_GH = [G('fikc-gh-1', 'start', 11, 0, 56, 132, 1.4), G('fikc-gh-2', 'continue', 12, 0, 66, 141, 1.6), G('fikc-gh-3', 'continue', 13, 0, 70.4, 148.4, 1.8)];
 
-/** Fikcyjny nastolatek; gh — punkty rhGH, otylosc — wpisy leczenia otyłości w zapisie wizyty. */
+/** Fikcyjny nastolatek; gh — punkty rhGH ('zakonczone' — z Zakończeniem), otylosc — wpisy leczenia otyłości w zapisie wizyty. */
 export function nastolatek({ gh = false, otylosc = [] } = {}) {
   const user = { lastName: 'Fikcyjny', firstName: 'Jan-Sekcja', sex: 'M', age: 13, ageMonths: 5, height: 151, weight: 68.5, dobISO: '2013-06-17', measuredAtISO: '2026-11-24' };
   const name = `${user.lastName} ${user.firstName}`;
   return { version: 1, name, user, zscore: { resultsMode: true, dataSource: 'OLAF' },
     advanced: { name, motherHeight: 165, fatherHeight: 180, data: { name, sex: 'M', currentAgeMonths: 161, currentHeight: 151, currentWeight: 68.5,
       motherHeight: 165, fatherHeight: 180, measurements: [{ ageMonths: 120, height: 128, weight: 50 }, { ageMonths: 132, height: 132, weight: 56 }, { ageMonths: 144, height: 141, weight: 66 }] } },
-    ghTherapyPoints: gh ? structuredClone(PUNKTY_GH) : [], obesityTherapyPoints: structuredClone(otylosc) };
+    ghTherapyPoints: gh === 'zakonczone' ? [...PUNKTY_GH.slice(0, 2), { ...PUNKTY_GH[2], type: 'end' }] : gh ? structuredClone(PUNKTY_GH) : [], obesityTherapyPoints: structuredClone(otylosc) };
 }
 export const RECZNE = { title: 'Leczenie otyłości', method: 'nonpharmacological', status: 'active', startDateISO: '2026-02-20', notes: 'Fikcyjny plan postępowania.' };
 export const DIETA = { title: 'Dieta fikcyjna', method: 'nonpharmacological', status: 'active', startDateISO: '2026-02-20' };
 
-/** Karta na zakładce „Leczenie”; przed(patientId) — kod wykonany na stronie po zapisaniu pacjenta, przed otwarciem Karty. */
+/** Karta na zakładce „Leczenie”; przed(patientId) — funkcja (albo jej tekst) wykonana na stronie po zapisaniu pacjenta, przed otwarciem Karty. */
 export async function otworz(page, patient, { episodes = [], przed = null, gotowe = true } = {}) {
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
@@ -54,7 +54,7 @@ export async function otworz(page, patient, { episodes = [], przed = null, gotow
     scope.dispose();
     return patientId;
   }, { patient, episodes });
-  if (przed) await frame.evaluate(przed, id);
+  if (przed) await frame.evaluate(typeof przed === 'string' ? `(${przed})(${JSON.stringify(id)})` : przed, id);
   await openPatientOverview(frame, id);
   await leczenie(frame, gotowe);
   return { ...fixture, frame, id };
@@ -112,6 +112,13 @@ export const WPISY_W_DZIENNIKU = async id => {
     for (const wersja of plan.wersje) await V.savePatientNote({ ...D.zakoduj(id, wersja), patientId: id });
   }
 };
+/** Trzy wpisy w dzienniku i trzy rozpoznania, zapisane przed otwarciem Karty (jej przebudowa po zapisie nie zbiega się z testem). */
+export const WPISY_I_ROZPOZNANIA = `async id => {
+  await (${WPISY_W_DZIENNIKU})(id);
+  const s = window.VildaPatientTreatmentStore.createScope({ vault: window.VildaVault, patientId: id, isCurrent: () => true });
+  for (const name of ['Fikcyjna niedoczynność przysadki', 'Fikcyjna otyłość prosta', 'Fikcyjne nadciśnienie tętnicze']) await s.createDiagnosis({ name, code: '', status: 'active', dateISO: '2026-10-19' });
+  s.dispose();
+}`;
 /** Zakończone leczenie w dzienniku; środkowy wpis poprawiony na dwóch urządzeniach naraz. */
 export const ZAKONCZONE_DWIE_WERSJE = async id => {
   const D = window.VildaDziennikOtylosci, V = window.VildaVault, drug = 'Wegovy (semaglutyd) – s.c. 1×/tydz.';

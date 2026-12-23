@@ -2089,7 +2089,8 @@ html.vilda-home-workspace .vhome-native-patient-card .vhome-treatment > .vpt-slo
 html.vilda-home-workspace .vhome-native-patient-card .vhome-treatment > .vpt-slot[data-own-heading] .vpt-legacy .vilda-gh-summary-head:has(.vdo-btn-docpro) { grid-column: 1 / -1; grid-row: auto; }
 html.vilda-home-workspace .vhome-native-patient-card .vhome-treatment > .vpt-slot[data-own-heading] .vpt-legacy .vilda-gh-summary-head:has(.vdo-btn-docpro) > .vdo-head-actions { align-items: flex-start; margin-left: 0; }
 /* Duży tekst albo powiększona strona na telefonie: „+ Kontynuacja” schodzi pod nagłówek, zanim zasłoni nazwę leczenia (próg w em
-   rośnie razem z tekstem). */
+   rośnie razem z tekstem). Powiększenia samego tekstu przez przeglądarkę em nie widzi — wtedy długie słowo nazwy się łamie. */
+.vhome-treatment > .vpt-slot > .vpt-heading { overflow-wrap: anywhere; }
 .vhome-treatment > .vpt-slot { position: relative; container-type: inline-size; }
 @container (max-width: 17em) {
   html.vilda-home-workspace .vhome-native-patient-card .vhome-treatment > .vpt-slot[data-own-heading] .vpt-legacy .vilda-gh-summary-head { grid-column: 1 / -1; grid-row: auto; }

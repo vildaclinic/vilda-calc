@@ -46,8 +46,9 @@
   var OBESITY_MODULE = 'otylosc', OBESITY_NAME = 'Leczenie otyłości';
   // Pusta sekcja otwarta z okna wyboru — per pacjent, jak ghOpened: { patientId → id modułu }.
   var slotOpened = new Map();
-  // Pacjenci, dla których otwarta pusta sekcja już raz poprosiła Kartę o ponowny odczyt (wpisy są, Karta ich nie pokazuje).
-  var slotReloads = new Set();
+  // Pacjenci, dla których otwarta pusta sekcja już raz poprosiła Kartę o ponowny odczyt (wpisy są, Karta ich nie pokazuje):
+  // { patientId → { seen, focus } } — czy sekcja była wtedy na ekranie i czy miała fokus (Karta w oknie buduje się od nowa).
+  var slotReloads = new Map();
   var SLOT_WAIT_MS = 4000, SLOT_WHY = 'Rozpocznij wizytę, aby dodać Włączenie.';
   // „Wpisy leczenia otyłości (N) — Leczenie →” z Notatek: { card, until } — Karta, w której kliknięto; otyłość ma być wybrana,
   // zanim vilda_auth_ui.js przewinie do „Wpisów” i ustawi na nich fokus.
@@ -704,6 +705,16 @@
   function scrollBoxTo(box, element) {
     box.scrollTo({ top: box.scrollTop + element.getBoundingClientRect().top - box.getBoundingClientRect().top - 16, behavior: 'instant' });
   }
+  // Czy element jest na ekranie: w jego środku nie leży nic innego (stopka okna, dolne menu telefonu).
+  function visible(element) {
+    var rect = element.getBoundingClientRect(), hit = rect.width ? d.elementFromPoint((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2) : null;
+    return !!hit && (element.contains(hit) || hit.contains(element));
+  }
+  // Czy choć kawałek sekcji jest w oknie Karty albo na stronie.
+  function onScreen(section) {
+    var rect = section ? section.getBoundingClientRect() : null, box = rect && rect.height ? dialogScroller(section) : null, frame = box && box.getBoundingClientRect();
+    return !!rect && rect.height > 0 && rect.bottom > (frame ? frame.top : 0) && rect.top < (frame ? frame.bottom : w.innerHeight);
+  }
   function scrollToSection(section) {
     var box = dialogScroller(section);
     if (box) { scrollBoxTo(box, section); return; }
@@ -838,7 +849,12 @@
       return { course: true, own: true, closed: !!chip && /^przerwane/.test(chip.textContent.trim()), notes: true, warn: false, drug: notes[1] || '', short: notes[1] || '',
         from: '', last: '', source: source, meta: [notes[1] || '', source].filter(Boolean).join(' · ') };
     }
-    if (data) return { course: false, own: true, closed: false, notes: false, warn: false, drug: '', short: '', from: '', last: '', tag: 'usunięte wpisy', meta: 'Nie ma teraz żadnego wpisu leczenia.' };
+    if (data) {
+      // Same usunięte wpisy: że innych nie ma, wolno napisać dopiero po sprawdzeniu dziennika i zapisanych wizyt.
+      var found = view.slotCheck || { state: 'reading', date: '' };
+      return { course: false, own: true, closed: false, notes: false, warn: false, drug: '', short: '', from: '', last: '', tag: 'usunięte wpisy',
+        meta: found.state === 'empty' ? 'Nie ma teraz żadnego wpisu leczenia.' : slotTexts(found).filter(Boolean).join(' ') };
+    }
     return { course: false, own: false, closed: false, notes: false, warn: false, drug: '', short: '', from: '', last: '', tag: '', meta: '' };
   }
   function slotStates(view) {
@@ -846,7 +862,7 @@
       var state = entry.slot(view);
       if (state && slotOpened.get(view.patientId) === entry.id) {
         // Karta pokazała wpisy, na które czekała otwarta sekcja (slotArrived → render odda jej fokus po przebudowie Karty w oknie).
-        if (slotReloads.has(view.patientId)) view.slotArrived = entry.id;
+        if (slotReloads.has(view.patientId)) view.slotArrived = Object.assign({ id: entry.id }, slotReloads.get(view.patientId));
         forgetSlot(view);
       }
       return { entry: entry, key: 'module:' + entry.id, state: state };
@@ -872,7 +888,8 @@
     forgetSlot(view); view.selected = null; render(view); focusAddTherapy(view);
   }
   // Karta otyłości nie powstaje także wtedy, gdy wpisów nie dało się odczytać albo są w innej wizycie. Pusta sekcja sprawdza to
-  // raz, zanim napisze, że wpisów nie ma; karta „wg notatek” — zanim napisze, że dane są tylko z notatek. Wynik (slotCheck.state):
+  // raz, zanim napisze, że wpisów nie ma; tak samo karta z samymi usuniętymi wpisami, a karta „wg notatek” — zanim napisze, że
+  // dane są tylko z notatek. Usunięty wpis nie liczy się jako istniejący, także w zapisie wizyty. Wynik (slotCheck.state):
   // 'reading'; 'empty'; 'error' — nie dało się odczytać; 'hidden' — wpisy są w dzienniku, a Karta ich mimo odświeżenia nie pokazała;
   // 'newest' i 'other' — dawne wpisy, bez dziennika, tylko w zapisie najnowszej albo innej wizyty (date).
   function checkSlot(view) {
@@ -883,14 +900,15 @@
       check.state = state; check.date = date || ''; redrawSlots(view);
     }
     Promise.resolve().then(function () { return api.wczytaj(id, [], { vault: view.vault }); }).then(function (stan) {
-      if (stan.wpisy.length) return { state: 'hidden' };
+      if (stan.punkty.length) return { state: 'hidden' };
       if (stan.nieczytelne.length) return { state: 'error' };
       if (typeof view.vault.getPatientVisits !== 'function') return { state: 'empty' };
-      return Promise.resolve(view.vault.getPatientVisits(id)).then(function (rows) {
+      return Promise.all([view.vault.getPatientVisits(id), view.vault.listPatientNotesForPatient(id)]).then(function (saved) {
+        var rows = saved[0], notes = Array.isArray(saved[1]) ? saved[1] : [];
         // Od najnowszej wizyty; każda w ostatniej poprawionej wersji.
         var at = (Array.isArray(rows) ? rows : []).findIndex(function (row) {
           var points = row && row.payload && row.payload.obesityTherapyPoints;
-          return Array.isArray(points) && points.length > 0 && api.zloz([], points).wpisy.length > 0;
+          return Array.isArray(points) && points.length > 0 && api.zloz(notes, points).punkty.length > 0;
         });
         return at < 0 ? { state: 'empty' } : { state: at ? 'other' : 'newest', date: rows[at].clinicalDateISO };
       });
@@ -898,7 +916,8 @@
       if (result.state !== 'hidden' || check.state === 'hidden') { settle(result.state, result.date); return; }
       settle('reading');
       if (view.slotCheck === check && check.read === read && slotOpened.has(id) && !slotReloads.has(id) && current(view)) {
-        slotReloads.add(id);
+        var waiting = slotSection(view, OBESITY_MODULE);
+        slotReloads.set(id, { seen: onScreen(waiting), focus: !!waiting && waiting.contains(d.activeElement) });
         if (typeof view.options.onReload === 'function') view.options.onReload();
       }
       w.setTimeout(function () { settle('hidden'); }, SLOT_WAIT_MS);
@@ -969,7 +988,9 @@
   // Sekcja jest dzieckiem korzenia zaraz po .vpt-content i przechodzi przez każde rysowanie jako ten sam element (fokus,
   // wykres i wybrana zakładka karty zostają); wymienia się tylko jej nagłówek i treść bez wpisów. shown(slot) — czy ją widać.
   function placeSlots(view, slots, shown, count, panelId) {
-    if (!view.slotCheck && slots.some(function (slot) { return !slot.state || slot.state.notes; })) checkSlot(view);
+    // Wynik sprzed pojawienia się wpisów nie może wrócić, gdy ich znowu nie będzie (np. po usunięciu ostatniego).
+    if (!slots.some(function (slot) { return !slot.state || slot.state.notes || slot.state.own && !slot.state.course; })) { if (view.phase === 'ready') view.slotCheck = null; }
+    else if (!view.slotCheck) checkSlot(view);
     view.slotsMark = slotsMark(view, slots);
     therapyModules.forEach(function (entry) {
       if (!entry.slot) return;
@@ -1500,6 +1521,9 @@
     // The GH point window keeps the section beneath it; the render runs after the window closes.
     if (ghEditing(view)) { view.pendingRender = true; return; }
     view.pendingRender = false;
+    // Skok z Notatek trafił na „Wczytywanie…”: gotowa treść stanie nad sekcją i zepchnęłaby ją z ekranu.
+    var jump = view.phase === 'ready' && obesityReveal && obesityReveal.target && view.root.contains(obesityReveal.target) ? obesityReveal : null;
+    if (jump) { obesityReveal = null; if (Date.now() > jump.until || d.activeElement !== jump.target || !visible(jump.target)) jump = null; }
     var focused = d.activeElement, hint = focused && view.root.contains(focused) && focused.matches('button[data-treatment-action]')
       ? { action: focused.dataset.treatmentAction, id: focused.dataset.treatmentId } : view.restoreHint;
     rememberFocusHint(view, hint);
@@ -1531,7 +1555,10 @@
       view.content.appendChild(blank(view.phase === 'error' ? 'Nie udało się odczytać dokumentacji leczenia.' : 'Wczytywanie dokumentacji leczenia…'));
       if (view.phase === 'error') {
         var retry = node('button', 'vpt-button', 'Spróbuj ponownie'); retry.type = 'button';
-        retry.addEventListener('click', function () { refresh(view); }, { signal: view.renderAbort.signal }); view.content.appendChild(retry);
+        // Karta otyłości powstaje u gospodarza z notatek, których odczyt mógł się nie udać w tej samej chwili co dokumentacja.
+        retry.addEventListener('click', function () {
+          refresh(view).then(function (read) { if (read && current(view) && typeof view.options.onReload === 'function') view.options.onReload(); });
+        }, { signal: view.renderAbort.signal }); view.content.appendChild(retry);
       }
       // Karta GH gospodarza stoi w tym samym węźle co karta otyłości. Nie ma jeszcze (albo nie będzie) swojej sekcji, więc dostaje
       // osobne miejsce ze swoim nagłówkiem — pod nagłówkiem „Leczenie otyłości” jej dawka wyglądałaby na dawkę leku na otyłość.
@@ -1576,7 +1603,11 @@
     if (view.selected === GH_SELECTED ? !(gh || compactView && opened) : view.selected && !episodes.some(function (entry) { return entry.id === view.selected; })
       && !(compactView && slots.some(function (slot) { return slot.key === view.selected; }))) view.selected = null;
     if (view.options.compact) {
-      if (!view.selected) view.selected = items[0] ? itemId(items[0]) : null;
+      if (!view.selected) {
+        // Same usunięte wpisy to nie leczenie: Karta otwiera się na nich tylko wtedy, gdy nie ma żadnego innego, także zakończonego.
+        var first = items.find(function (entry) { return !(entry.slot && entry.slot.state && !entry.slot.state.course); }) || items[0];
+        view.selected = first ? itemId(first) : null;
+      }
       view.options.onSelection?.(view.selected);
     }
     var switcher = null, panelId = 'vptTherapyPanel-' + view.serial;
@@ -1612,8 +1643,11 @@
     placeSlots(view, slots, function (slot) { return view.selected === slot.key; }, items.length, panelId);
     if (switcher) revealSelectedTab(switcher);
     if (view.slotArrived) {
-      var arrived = slotSection(view, view.slotArrived); view.slotArrived = null;
-      if (arrived && !arrived.hidden && (!focused || focused === d.body)) revealSection(arrived);
+      // Lekarz, który przewinął gdzie indziej, zostaje tam, gdzie był.
+      var arrival = view.slotArrived, arrived = slotSection(view, arrival.id); view.slotArrived = null;
+      if (arrived && !arrived.hidden && (!focused || focused === d.body)) {
+        if (arrival.seen) revealSection(arrived); else if (arrival.focus) arrived.focus({ preventScroll: true });
+      }
     }
     adoptGh(view);
     // Focus that stayed on its element (a kept GH block) stays there; otherwise the hint or the record focus applies.
@@ -1621,6 +1655,7 @@
     if (!applyRecordFocus(view) && !stayed) focusHint(view, view.restoreHint);
     clearFocusHint(view);
     ghRefreshKept(view);
+    if (jump && d.activeElement === jump.target) revealEntries(jump.target);
   }
   // F: the GH section leaves (no points and not opened from the chooser): its blocks and panels go with it.
   function dropGhSection(view, section) {
@@ -1656,7 +1691,8 @@
       var next = await view.scope.read();
       if (!current(view) || read !== view.readGeneration) return false;
       // Notatka zapisana albo zsynchronizowana przy otwartej pustej sekcji mogła być wpisem leczenia.
-      if (soft && view.slotCheck) checkSlot(view);
+      // Po błędzie odczytu sprawdza się od nowa (render), żeby nie powtórzyć wyniku sprzed błędu.
+      if (!soft) view.slotCheck = null; else if (view.slotCheck) checkSlot(view);
       if (soft && view.data && !view.pendingRender && !view.restoreHint && !view.focusId && sameTreatmentData(view.data, next)) return true;
       view.data = next; view.phase = 'ready'; view.root.removeAttribute('aria-busy'); render(view); emitSummary(view); return true;
     } catch (_) {
@@ -2207,14 +2243,23 @@
     Array.from(instances).forEach(function (view) { if (obesityJump && !view.parked && view.root.isConnected && card.contains(view.root) && !ghEditing(view)) render(view); });
   }, true);
   // Karta w sekcji nie ma własnego pudełka (display: contents), więc vilda_auth_ui.js nie ma jej do czego przewinąć: po fokusie
-  // na „Wpisy”, którym kończy skok, sekcja przewija się tu.
+  // na „Wpisy”, którym kończy skok, sekcja przewija się tu. Gdy okno jest za niskie na nagłówek i „Wpisy” — do samych „Wpisów”.
+  function revealEntries(target) {
+    var section = target.closest('.vpt-slot'); if (!section) return;
+    scrollToSection(section);
+    if (visible(target)) return;
+    var box = dialogScroller(target);
+    if (box) scrollBoxTo(box, target); else target.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }
   d.addEventListener('focusin', function (event) {
     var jump = obesityReveal, target = event.target;
     if (!jump) return;
     if (Date.now() > jump.until) { obesityReveal = null; return; }
     if (!jump.card.contains(target) || !target.matches('.vilda-ko-seg [data-widok="wpisy"], .vdo-title')) return;
-    obesityReveal = null;
-    var section = target.closest('.vpt-slot'); if (section) scrollToSection(section);
+    // W trakcie wczytywania dokumentacji skok wraca jeszcze raz przy pierwszym rysowaniu gotowej treści (render).
+    var loading = Array.from(instances).some(function (view) { return view.phase === 'loading' && view.root.contains(target); });
+    obesityReveal = loading ? { card: jump.card, until: jump.until, target: target } : null;
+    revealEntries(target);
   });
   // 5a (E5 9): skok do punktu leczenia — Karta pacjenta w Gabinecie pokaże „Punkty leczenia” z podświetlonym wierszem punktu.
   // Wołający otwiera potem Kartę na sekcji „Leczenie” (VildaHomeGabinet.openOverview('treatment') albo otwarcie pacjenta).

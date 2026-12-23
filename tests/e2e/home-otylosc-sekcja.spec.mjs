@@ -127,6 +127,15 @@ test('same usunięte wpisy: sekcja bez stanu leczenia, na liście za GH', async 
   await expect(frame.locator(SEKCJA).getByRole('button', { name: /^Usunięte wpisy \(1\)/ })).toBeVisible();
 });
 
+test('zakończone GH i same usunięte wpisy otyłości: Karta otwiera się na GH, nie na pustej otyłości', async ({ page }) => {
+  const { frame } = await otworz(page, nastolatek({ gh: 'zakonczone' }), { przed: USUNIETY_WPIS });
+  await expect(lista(frame)).toHaveText(['Otyłość· usunięte wpisy', 'Zakończone (1)']);
+  await expect(naLiscie(frame, 'Zakończone (1)')).toHaveAttribute('aria-selected', 'true');
+  await expect(frame.locator(GH)).toBeVisible(); await expect(frame.locator(SEKCJA)).toBeHidden();
+  await naLiscie(frame, 'Otyłość').click();
+  await expect(frame.locator(`${NAGLOWEK} .vpt-meta`)).toHaveText('Nie ma teraz żadnego wpisu leczenia.'); await expect(frame.locator(GH)).toBeHidden();
+});
+
 test('Karta w oknie: kafel otyłości z datami i zawsze widoczna sekcja; „Przebieg” przenosi do niej fokus', async ({ page }) => {
   const { frame, id } = await otworz(page, nastolatek({ gh: true, otylosc: OTYLOSC }), { episodes: [DIETA] });
   await otworzOkno(frame, id);

@@ -47769,8 +47769,13 @@ i zapisanych wizyt:
 | żadnego wpisu | „Nie zapisano jeszcze wpisów leczenia.” | tak, w rozpoczętej wizycie |
 | wpisu nie da się odczytać | „Nie udało się odczytać wpisów leczenia. … Nie dodawaj Włączenia, dopóki się nie wczytają.” | nie |
 | wpisy w dzienniku, Karta ich jeszcze nie pokazuje | Karta odczytuje pacjenta ponownie i pokazuje leczenie | nie |
+| jak wyżej, ale ponowny odczyt ich nie pokazał | „Karta nie pokazuje teraz wpisów leczenia. Wpisy tego pacjenta są zapisane. Nie dodawaj Włączenia, dopóki się nie pokażą.” i „Spróbuj ponownie” | nie |
 | dawne wpisy (bez dziennika) tylko w najnowszej wizycie, a otwarta jest starsza | „W tej wizycie nie ma wpisów leczenia. Wpisy są w najnowszej wizycie (01.12.2026). … Nie dodawaj drugiego Włączenia.” | nie |
 | dawne wpisy tylko w innej, nie najnowszej wizycie | „… Wpisy są w wizycie z 01.10.2026. Sprawdź je, zanim dodasz Włączenie. …” | tak, w rozpoczętej wizycie |
+
+Usunięty wpis nie liczy się tu jako istniejący. Gdy pacjent ma w Karcie same usunięte wpisy, nagłówek sekcji przechodzi to samo
+sprawdzenie: „Nie ma teraz żadnego wpisu leczenia.” albo jeden z tekstów z tabeli. Karta pod nim ma wtedy, jak dotąd, własny
+przycisk „Włączenie w DocPro →”.
 
 Drugie Włączenie w tym samym cyklu zmieniłoby punkt odniesienia redukcji i wstrzymało ocenę wg ChPL.
 

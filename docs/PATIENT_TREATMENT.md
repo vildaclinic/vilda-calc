@@ -185,11 +185,15 @@ Karta są bez zmian.
 - **Karta otyłości rysuje się sama** po zapisie wpisu. Lista i nagłówek idą za nią, gdy zmienił się skrót; otwarty formularz
   leczenia odkłada to do swojego zamknięcia.
 - **Pacjent bez wpisów.** Sekcja otwarta z okna wyboru najpierw odczytuje dziennik i zapisane wizyty, dopiero potem pisze „Nie
-  zapisano jeszcze wpisów leczenia.” Pięć możliwych wyników i teksty: P-OTYLOSC-SEKCJA. Gdy wpisy są w dzienniku, a Karta ich
+  zapisano jeszcze wpisów leczenia.” Możliwe wyniki i teksty: P-OTYLOSC-SEKCJA (tak samo przy samych usuniętych wpisach). Gdy wpisy są w dzienniku, a Karta ich
   nie pokazuje, moduł raz prosi gospodarza o ponowny odczyt pacjenta (`onReload` w `vilda_home_patient_native.js`). Wynik
   dostaje też czytnik ekranu, w stałym elemencie `role="status"`.
 - **Błąd odczytu dokumentacji leczenia.** Karta GH stoi w tym samym węźle gospodarza co karta otyłości, a swojej sekcji wtedy nie
-  ma. Dostaje osobne miejsce z własnym nagłówkiem, nigdy pod nagłówkiem „Leczenie otyłości”.
+  ma. Dostaje osobne miejsce z własnym nagłówkiem, nigdy pod nagłówkiem „Leczenie otyłości”. Po udanym „Spróbuj ponownie”
+  moduł prosi gospodarza o ponowny odczyt pacjenta, bo karta otyłości powstaje z notatek, a te mogły się nie wczytać razem
+  z dokumentacją.
+- **Same usunięte wpisy to nie leczenie:** pozycja „Otyłość · usunięte wpisy” jest na liście, ale Karta otwiera się na niej
+  tylko wtedy, gdy nie ma żadnego innego leczenia, także zakończonego.
 - **Skok z Notatek** („Wpisy leczenia otyłości (n) — Leczenie →”) wybiera otyłość także wtedy, gdy ostatnio wybrane było GH.
   Karta w sekcji nie ma własnego pudełka (`display: contents`), więc do sekcji przewija moduł leczenia, nie `vilda_auth_ui.js`.
 - **Starszy `vilda_cykle_leczenia.js`** w trakcie aktualizacji PWA (bez `leczenie`): modułu nie ma, a karta otyłości stoi jak
