@@ -369,7 +369,9 @@ test('dawny zapis bez pochodzenia badania pozostaje legacy po Odtwórz zapis, F5
     expect(wynik.trajectoryBoneAge).toEqual({ baMonths: 108, atAgeMonths: null });
     expect(wynik.velocity.basis).toBe('generic');
     expect(wynik.velocity.boneAgeOmittedReason).toBe('unknown-time');
-    expect((await markerySiatki(page)).length).toBe(1);
+    // P-WIEK-KOSTNY-ODCZYT, zasada 4: wartość bez czasu oznaczenia nie należy do tego pomiaru, więc siatka nie rysuje jej
+    // znacznika przy wieku wizyty (wcześniej rysowała, jakby badanie zrobiono tego dnia).
+    expect((await markerySiatki(page)).length).toBe(0);
   };
   await sprawdzLegacy();
   await page.reload({ waitUntil: 'load' });
