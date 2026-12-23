@@ -107,6 +107,44 @@ describe('czy jest co odrzucać', () => {
     expect(h.api.growthConflictContent()).toBe('empty');
   });
 
+  // Pomiary dodatkowe i data urodzenia nie są danymi podstawowymi, a w blokadzie nie trafiają też do szkicu.
+  const DODATKOWE = ['bpSystolic', 'bpDiastolic', 'heartRate', 'hrTemperature', 'adultBpSystolic', 'adultBpDiastolic', 'adultHeartRate',
+    'respiratoryRateInput', 'respTemperature', 'headCircumference', 'chestCircumference', 'headCircumDS', 'waistCm', 'hipCm', 'customGoalKg'];
+  it('liczy się każdy pomiar wpisany po zmianie planu, także gdy nie ma innych danych', () => {
+    for (const [stary, nowy] of [['free', 'pro'], ['pro', 'free']]) {
+      const h = kartaPoZmianiePlanu({ plan: stary });
+      h.wpisz(); h.zmienPlan(nowy); h.pola.weight.value = ''; h.session.removeItem(SZKIC);
+      for (const id of DODATKOWE) {
+        const pole = h.pole(id);
+        expect(h.api.growthConflictContent()).toBe('empty');
+        pole.value = '37';
+        expect([id, h.api.growthConflictContent()]).toEqual([id, 'draft']);
+        pole.value = '';
+      }
+      let urodzenie = null;
+      h.win.VildaDobAge = { readISO: () => urodzenie, restorePending: () => false };
+      expect(h.api.growthConflictContent()).toBe('empty');
+      urodzenie = '2026-12-01';
+      expect(h.api.growthConflictContent()).toBe('draft');
+    }
+  });
+
+  it('wartości domyślne list i ustawienia strony to nie dane', () => {
+    const h = kartaPoZmianiePlanu();
+    h.wpisz(); h.zmienPlan('pro'); h.pola.weight.value = ''; h.session.removeItem(SZKIC);
+    for (const [id, value] of Object.entries({ sex: 'F', intakePal: '1.4', palFactor: '1.4', hrPopulation: 'healthy', respState: 'awake',
+      respPopulation: 'healthy', bisphosIndication: 'oi', bisphosDoseNumber: 'first', pwzNumber: '0000000' })) h.pole(id).value = value;
+    for (const id of ['isDoctor', 'resultsModeToggle', 'bpDataToggle', 'adultBpGuidelineToggle']) h.pole(id).checked = true;
+    expect(h.api.growthConflictContent()).toBe('empty');
+  });
+
+  it('gdy bieżących pól nie można odczytać, aplikacja pyta', () => {
+    const h = kartaPoZmianiePlanu();
+    h.wpisz(); h.zmienPlan('pro'); h.pola.weight.value = ''; h.session.removeItem(SZKIC);
+    h.win.VildaPubertyAssessmentState = { hasFormData: () => false, captureForUserReadOnly() { throw new Error('fikcyjny błąd odczytu'); } };
+    expect(h.api.growthConflictContent()).toBe('draft');
+  });
+
   // „Wyczyść” obejmuje też ukryte panele powłoki. W blokadzie ich pola nie trafiają do wspólnego szkicu.
   function panele() {
     const start = kartaPoZmianiePlanu({ plan: 'pro' }), klirens = kartaPoZmianiePlanu({ plan: 'pro', klirens: true, session: start.session });
@@ -128,6 +166,9 @@ describe('czy jest co odrzucać', () => {
     expect(klirens.api.growthConflictContent()).toBe('draft');
     start.pola.weight.value = '';
     expect(klirens.api.growthConflictContent()).toBe('empty');
+    const cisnienie = start.pole('bpSystolic'); cisnienie.value = '110';
+    expect(klirens.api.growthConflictContent()).toBe('draft');
+    cisnienie.value = '';
     klirens.win.ClcrVisitSave = { hasUnsavedMeasurement: () => true };
     expect(start.api.growthConflictContent()).toBe('draft');
   });
@@ -140,6 +181,11 @@ describe('czy jest co odrzucać', () => {
       klirens.pola[id].value = '0';
       for (const panel of [start, klirens]) expect(panel.api.growthConflictContent()).toBe('draft');
       klirens.pola[id].value = '';
+    }
+    for (const [id, wartosc] of [['fullName', 'Fikcyjna Ewa'], ['ageDays', '14']]) {
+      const pole = klirens.pole(id); pole.value = wartosc;
+      for (const panel of [start, klirens]) expect(panel.api.growthConflictContent()).toBe('draft');
+      pole.value = '';
     }
     klirens.win.ClcrVisitSave = { hasUnsavedMeasurement: () => true };
     for (const panel of [start, klirens]) expect(panel.api.growthConflictContent()).toBe('draft');

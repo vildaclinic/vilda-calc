@@ -1004,6 +1004,9 @@
     const expected = displayedVisit;
     setVisitMenu(false, true);
     if (!expected || expected.patientId !== id) return false;
+    // A form blocked after a plan change no longer shows that visit. Its exact saved row is read again.
+    if (planBlocked()) return await openPatient(id, {intent: 'edit',
+      savedRow: {visitId: expected.visitId, snapshotId: expected.snapshotId, rev: expected.revision}}) && (!after || showOverview(after));
     historyView?.back();
     const inPatientScreen = capturePatientScreen(id);
     const current = () => inPatientScreen() && !historyView && !selecting;
@@ -1336,8 +1339,9 @@
     // Switching from a chart or a parked draft follows the usual unsaved-work decision.
     // An open visit is ended first (P-WIZYTA-ZMIANA-PACJENTA, decyzja właściciela 2026-12-07).
     // After a reload the draft of another plan stays in the session above empty fields.
+    // While that is still being read the guard asks to wait; nothing is cleared.
     if (selected() || w.VildaDataImportExport.anyDataEntered() ||
-        planBlocked() && w.VildaSaveStatusIndicator?.getCurrentDecision?.()?.planConflict === 'draft') {
+        planBlocked() && w.VildaSaveStatusIndicator?.getCurrentDecision?.()?.planConflict !== 'empty') {
       const openVisit = await w.VildaHomeEncounter.describeVisitSwitch?.(null,
         {target: {name: 'Szybka ścieżka', meta: 'Nowe obliczenie bez karty pacjenta'}});
       if (!allowed()) return false;

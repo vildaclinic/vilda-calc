@@ -65,15 +65,20 @@ function gabinet(h, { dostep = KONTO, ekran = 'overview' } = {}) {
   const kontekst = vm.createContext({
     w: win, d: doc, account: KONTO, access: () => dostep, selecting: false, sequence: 0, screen: ekran, pendingOfficeRecord: null,
     target: session.getItem(KARTA), selected: () => session.getItem(KARTA), owns: id => !!id && dostep === KONTO && session.getItem(KARTA) === id,
-    detach: () => true, leaveRapidIntake: () => true, clearRegistration() {}, patientName: () => 'Fikcyjna Ewa',
+    displayedVisit: null, historyView: null, setVisitMenu() {}, capturePatientScreen: () => () => true,
+    header: { querySelector: () => ({ focus() {} }) }, detach: () => true, leaveRapidIntake: () => true, clearRegistration() {}, patientName: () => 'Fikcyjna Ewa',
     clearDirectoryReturn() {}, schedule() {}, ...ekrany,
   });
   vm.runInContext([jesliJest(plik, 'planBlocked'), funkcjaZ(plik, 'visitUnknown'), funkcjaZ(plik, 'openCard'),
-    'async ' + funkcjaZ(plik, 'openPatient'), 'async ' + funkcjaZ(plik, 'enterRapid')].join('\n'), kontekst);
+    'async ' + funkcjaZ(plik, 'openPatient'), 'async ' + funkcjaZ(plik, 'editDisplayed'), 'async ' + funkcjaZ(plik, 'enterRapid')].join('\n'), kontekst);
   win.VildaHomeGabinet = { capturePatientScreen: () => () => true, openVisitHistory: vi.fn(() => true), openOverview: vi.fn() };
   return { ...ekrany, wizyta: win.VildaHomeEncounter,
     otworzKarte: sekcja => kontekst.openCard(sekcja), otworzPacjenta: (id, opcje) => kontekst.openPatient(id, opcje),
     szybkaSciezka: () => kontekst.enterRapid(),
+    edytujPokazana(po) {
+      kontekst.displayedVisit = { patientId: PACJENT, visitId: WIZYTA, snapshotId: 'fikcyjny-zapis', revision: 2 };
+      return kontekst.editDisplayed(PACJENT, po);
+    },
     historia() {
       expect(win.VildaHomeEncounter.history(session.getItem(KARTA), 'Fikcyjna Ewa')).toBe(true);
       return win.VildaHomeGabinet.openVisitHistory.mock.lastCall[1];
@@ -195,6 +200,57 @@ describe('Gabinet po zmianie planu', () => {
     expect(await bezSzkicu.szybkaSciezka()).toBe(true);
     expect(pusta.okno()).toBeNull();
     expect(bezSzkicu.resetRapidForm).toHaveBeenCalledTimes(1);
+  });
+
+  for (const [opis, trwa, koniec] of [
+    ['formularza', h => { h.win.__vildaPersistRestoring = true; }, h => { h.win.__vildaPersistRestoring = false; }],
+    ['daty urodzenia', h => { h.win.VildaDobAge = { restorePending: () => true }; }, h => { h.win.VildaDobAge = { restorePending: () => false }; }],
+  ]) it('Szybka ścieżka w czasie odtwarzania ' + opis + ' niczego nie usuwa i prosi o chwilę cierpliwości', async () => {
+    const h = poOdswiezeniu(), g = gabinet(h, { ekran: 'start' });
+    trwa(h);
+    expect(await g.szybkaSciezka()).toBe(false);
+    expect(h.okno()).toBeNull();
+    expect(g.resetRapidForm).not.toHaveBeenCalled();
+    expect(h.wyczysc).not.toHaveBeenCalled();
+    expect(h.session.getItem(SZKIC)).toContain('Fikcyjna Ewa');
+    expect(komunikaty(h)).toEqual(['Trwa przygotowanie lub zapis danych. Spróbuj ponownie za chwilę.']);
+    koniec(h);
+    const wejscie = g.szybkaSciezka();
+    await vi.waitFor(() => expect(h.przyciski()).toEqual([PRZEJDZ, 'Anuluj']));
+    h.nacisnij(PRZEJDZ);
+    expect(await wejscie).toBe(true);
+    expect(g.resetRapidForm).toHaveBeenCalledTimes(1);
+  });
+
+  it('„Edytuj wizytę” w otwartej karcie pyta o dane, a po odrzuceniu otwiera tę wizytę do edycji', async () => {
+    const h = przeplanowana({ pacjent: PACJENT }), g = gabinet(h);
+    const pierwsza = g.edytujPokazana();
+    await vi.waitFor(() => expect(h.przyciski()).toEqual([PRZEJDZ, 'Anuluj']));
+    h.nacisnij('Anuluj');
+    expect(await pierwsza).toBe(false);
+    niezmieniona(h, PACJENT);
+    const druga = g.edytujPokazana('treatment');
+    await vi.waitFor(() => expect(h.okno()).not.toBeNull());
+    h.nacisnij(PRZEJDZ);
+    expect(await druga).toBe(true);
+    wczytana(h, g);
+    expect(g.wizyta.state(PACJENT).mode).toBe('edit');
+    expect(g.showAnalysis).toHaveBeenCalledTimes(1);
+    expect(g.showOverview).toHaveBeenLastCalledWith('treatment');
+    expect(g.showMessage.mock.calls.flat().filter(Boolean)).toEqual([]);
+  });
+
+  it('nowa wizyta otwarta przed zmianą planu nie każe czekać, tylko mówi, co zrobić', () => {
+    const h = kartaPoZmianiePlanu({ plan: 'pro', pacjent: PACJENT });
+    const kontekst = vm.createContext({ w: h.win, active: () => true, working: { mode: 'new', snapshotId: null }, conflictSourceMessage: '' });
+    vm.runInContext(funkcjaZ(zrodlo('vilda_home_encounter.js'), 'manualSaveReason'), kontekst);
+    const powod = () => kontekst.manualSaveReason(PACJENT);
+    expect(h.wpisz()).toBe(true);
+    h.zmienPlan('free');
+    h.zmienPlan('pro');
+    expect(powod()).toBe('Dane wpisano w innym planie lub przed zalogowaniem. Nie można ich zapisać. Wyczyść formularz, aby pracować dalej.');
+    h.win.__vildaPersistRestoring = true;
+    expect(powod()).toBe('Poczekaj na wczytanie danych wizyty.');
   });
 });
 

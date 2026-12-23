@@ -116,6 +116,24 @@ describe('okno „Odrzucić te dane…”', () => {
     expect(h.blokada()).toBe(false);
   });
 
+  it('samo ciśnienie wpisane po zmianie planu nie znika bez pytania', async () => {
+    const h = przeplanowana({ plan: 'pro' }, 'free'), dalej = vi.fn(), cisnienie = h.pole('bpSystolic');
+    h.pola.weight.value = ''; h.session.removeItem(SZKIC);
+    expect(h.stan.getCurrentDecision().planConflict).toBe('empty');
+    cisnienie.value = '118';
+    h.klikWyczysc({ isTrusted: true });
+    expect(h.przyciski()).toEqual([WYCZYSC, 'Anuluj']);
+    h.nacisnij('Anuluj');
+    h.straznik.run({ reason: 'load', onProceed: dalej });
+    expect(h.przyciski()).toEqual([PRZEJDZ, 'Anuluj']);
+    h.nacisnij('Anuluj');
+    await chwila();
+    expect(dalej).not.toHaveBeenCalled();
+    expect(h.wyczysc).not.toHaveBeenCalled();
+    expect(cisnienie.value).toBe('118');
+    expect(h.blokada()).toBe(true);
+  });
+
   it('czynność z własną obsługą odrzucenia dostaje ją dopiero po usunięciu danych', async () => {
     const h = przeplanowana(), odrzucono = vi.fn(() => h.blokada()), dalej = vi.fn();
     h.straznik.run({ reason: 'load', onProceed: dalej, onDiscard: odrzucono });

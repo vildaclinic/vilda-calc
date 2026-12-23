@@ -851,7 +851,9 @@
     // this patient's identity and prior history already present. Compare the
     // complete live clinical form, so an edit can consist of more than measures.
     const decision = source.VildaSaveStatusIndicator?.getCurrentDecision();
-    if (!decision?.ready) return 'Poczekaj na wczytanie danych wizyty.';
+    // P-PRO-HISTORY: data of another plan never become ready. Waiting would not help.
+    if (!decision?.ready) return decision?.planConflict && source.VildaDataImportExport?.saveReadinessMessage?.('growth-plan-changed') ||
+      'Poczekaj na wczytanie danych wizyty.';
     return decision.state === 'dirty' ? null : 'Uzupełnij dane nowej wizyty przed zapisem.';
   }
 

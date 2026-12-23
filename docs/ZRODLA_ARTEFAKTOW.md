@@ -79,13 +79,18 @@ wpisanymi ręcznie. Nie odtwarza ich `tools/apply-growth-persistence.mjs`.
   do odrzucenia (`draft`), czy ich nie ma (`empty`). Gdy nie da się tego ocenić,
   podaje `draft`. W powłoce pyta też pozostałe panele przez `pageHoldsEntries()`,
   bo „Wyczyść” obejmuje je wszystkie, a w blokadzie ich pola nie trafiają do
-  wspólnego szkicu. Wartości domyślne pustego Klirensu się nie liczą.
+  wspólnego szkicu. Bieżące pola strony ocenia ta sama reguła co szkic
+  (`payloadMayHoldData()`), więc liczy się też samo ciśnienie albo obwód.
+  Wartości domyślne pustego Klirensu i karty bisfosfonianów się nie liczą.
   `discardGrowthConflict()` działa tylko przy ustalonym planie.
   Czyści stronę jej własnym „Wyczyść” i odnawia wybór pacjenta, który czekał na
   odpowiedź. Nieaktualny wybór niczego nie usuwa.
 - `getCurrentDecision()` w `vilda_save_status_indicator.js`: w konflikcie nadal
   `ready:false`, z dodatkowym polem `planConflict`.
 - `VildaGuardDiscardPlanDraft()` w `vilda_unsaved_guard.js`: teksty i przebieg okna.
+- `saveReadinessMessage()` w `vilda_data_import_export.js`: powód, dla którego nie
+  można zapisać danych. Nowa wizyta (`manualSaveReason()`) podaje w konflikcie ten
+  sam tekst zamiast prośby o czekanie.
 - Pacjent wybrany w Klirensie lub DocPro otwiera się na stronie Start. Po
   odrzuceniu danych `Sn_homePatient()` w `vilda_shell.js` czeka, aż Start odtworzy
   datę urodzenia. „Wyczyść” w jednym panelu każe pozostałym sprawdzić logowanie.
