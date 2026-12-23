@@ -49802,7 +49802,8 @@ Mounjaro i Mysimba są zawsze poza ChPL, a bez potwierdzenia sekcja jest ukryta)
 ## Leczenie otyłości — „Zalecenia”: zgoda na lek poza ChPL przy każdym pacjencie (P-OTYLOSC-ZGODA-CHPL, SW 1.1.881, `obesity_therapy.js` 17, 2026-12-23)
 
 **Zmiana kliniczna: TAK** (kiedy pojawia się ostrzeżenie; plan, Z35). Granice wieku, dawki i teksty bez zmian. Kierunek
-wybrał właściciel 2026-12-23; akceptacja kliniczna w PR.
+wybrał właściciel 2026-12-23 („Przygotuj poprawkę zgody”); wersję z PR #1423 zaakceptował klinicznie tego samego dnia
+(„Akceptuję, scal 1423”).
 
 **Dotąd.** Gdy wiek pacjenta jest poniżej wieku z ChPL, „Zalecenia” w DocPro pytają, czy wygenerować je mimo to. Zgoda była
 pamiętana dla leku, nie dla pacjenta. Dopóki strona DocPro nie wczytała się od nowa, następne dziecko poza wskazaniem
