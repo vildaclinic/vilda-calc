@@ -6002,13 +6002,34 @@
     nie.type = 'button'; nie.dataset.ghPointAction = 'cancel-delete';
     tak.type = 'button'; tak.dataset.ghPointAction = 'confirm-invalidate';
     przyciski.append(nie, tak);
-    pasek.append(gora, fs, przyciski);
+    pasek.append(trescPaska([gora, fs]), przyciski);
     if (o.pasek) o.pasek.remove();
     o.pasek = pasek; o.pasekPole = pole;
     o.stopka.hidden = true;
     o.stopka.after(pasek);
     o.body.inert = true;
     if (fokus) nie.focus({ preventScroll: true });
+  }
+  // Treść paska unieważnienia przewija się na niskim ekranie, para przycisków stoi pod nią (decyzja W 3, makieta W4).
+  function trescPaska(czesci) {
+    var tresc = el('div', 'vpt-ghp-inv-body');
+    tresc.append.apply(tresc, czesci);
+    return tresc;
+  }
+  // Pole paska w widocznej części treści: całe pole, a gdy jest miejsce, także jego etykieta. Przewinięcie wprost, bo
+  // custom-fixes.js wyłącza scrollIntoView na telefonie poza ekranami Gabinetu (okno leży w <body>).
+  function przewinPasek(o, cel) {
+    var tresc = o.pasek && o.pasek.querySelector('.vpt-ghp-inv-body'), odstep = 8;
+    if (!tresc || !cel) return;
+    var ramka = tresc.getBoundingClientRect(), pole = cel.closest('.vpt-ghp-reason') || cel;
+    var dol = pole.getBoundingClientRect().bottom - (ramka.bottom - odstep);
+    var gora = (cel.closest('label') || cel).getBoundingClientRect().top - (ramka.top + odstep);
+    if (dol > 0) tresc.scrollTop += dol;
+    else if (gora < 0) tresc.scrollTop += Math.max(gora, dol);
+  }
+  function fokusPaska(o, cel) {
+    cel.focus({ preventScroll: true });
+    przewinPasek(o, cel);
   }
   // Przyczyna unieważnienia (wymagana; trzy możliwości, „Inna przyczyna” — pole „Opisz przyczynę”) — pasek unieważnienia
   // punktu i pasek kursu (krok 5-0). Wybór z o.przyczynaWybor. { fs, pole }.
@@ -6136,8 +6157,7 @@
     nie.type = 'button'; nie.dataset.ghPointAction = 'cancel-delete';
     tak.type = 'button'; tak.dataset.ghPointAction = 'confirm-course';
     przyciski.append(nie, tak);
-    czesci.push(przyciski);
-    pasek.append.apply(pasek, czesci);
+    pasek.append(trescPaska(czesci), przyciski);
     if (o.pasek) o.pasek.remove();
     o.pasek = pasek; o.pasekPole = fp.pole;
     o.stopka.hidden = true;
@@ -6149,7 +6169,7 @@
   // Pola paska unieważnienia (przechwytPol): wybór przyczyny, pole „Opisz przyczynę” widoczne tylko przy „Inna przyczyna”;
   // w pasku kursu (krok 5-0 B) także wybór „połącz kursy” / „unieważnij kurs” — napis przycisku działania za wyborem.
   function polePaska(o, cel) {
-    var wyb = o.przyczynaWybor;
+    var wyb = o.przyczynaWybor, odsloniete = null;
     if (cel.dataset && cel.dataset.ghCourseChoice != null && cel.checked && o.kurs) {
       o.kurs.wybor = cel.value === 'kurs' ? 'kurs' : 'polacz';
       Array.prototype.forEach.call(o.pasek.querySelectorAll('.vpt-ghp-course-card'), function (l) {
@@ -6167,12 +6187,16 @@
         if (r) r.removeAttribute('aria-invalid');
       });
       var inna = o.pasek.querySelector('.vpt-ghp-reason-other');
-      if (inna) inna.hidden = wyb.przyczyna !== 'inna';
+      if (inna) {
+        inna.hidden = wyb.przyczyna !== 'inna';
+        if (!inna.hidden) odsloniete = inna.querySelector('[data-gh-reason-text]');
+      }
     } else if (cel.dataset && cel.dataset.ghReasonText != null) {
       wyb.opis = cel.value;
       cel.removeAttribute('aria-invalid');
     }
     if (alertOkna(o)) ustawAlert(o, '');
+    if (odsloniete) przewinPasek(o, odsloniete);
   }
   // Odmowa przyczyny (brak wyboru, pusty opis „Inna przyczyna”, konflikt notatki): komunikat okna (odmowaZmiany — jedno
   // miejsce odmów), pasek zostaje, pole z aria-invalid i fokus na nim.
@@ -6185,7 +6209,7 @@
       Array.prototype.forEach.call(o.pasek.querySelectorAll('[data-gh-reason]'), function (x) { x.setAttribute('aria-invalid', 'true'); });
       cel = o.pasek.querySelector('[data-gh-reason]');
     } else if (cel) cel.setAttribute('aria-invalid', 'true');
-    if (cel) cel.focus({ preventScroll: true });
+    if (cel) fokusPaska(o, cel);
   }
   function ukryjPasek(o, fokus) {
     if (!o.potwierdzenie) return;
@@ -6264,7 +6288,7 @@
     if (!o.pasek) return;
     var radia = o.pasek.querySelectorAll('[data-gh-course-choice]');
     Array.prototype.forEach.call(radia, function (x) { x.setAttribute('aria-invalid', 'true'); });
-    if (radia.length) radia[0].focus({ preventScroll: true });
+    if (radia.length) fokusPaska(o, radia[0]);
   }
   // Odmowa w pasku kursu (pasek zostaje): kody 'przyczyna'/'notatka' z polami — jak bladPrzyczyny; inne — odmowaWOknie.
   function odmowaKursu(o, r) {
