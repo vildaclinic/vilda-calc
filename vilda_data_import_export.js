@@ -4601,7 +4601,7 @@ function beginGrowthHistoryRestore(payload,sessionRestore){
     const present=(name,key)=>own(payload,name)&&(payload[name]===null
       ||typeof payload[name]!=="object"||Array.isArray(payload[name])||own(payload[name],key));
     // Without intake measurements in the draft, the hidden Start keeps its working copy of the
-    // growth table. DocPro saves with an empty table too (P-DOCPRO-PIERWSZY-POMIAR).
+    // growth table. An empty intake table there would block the save of the visit in DocPro.
     const intake=present("intake","history")&&(!passive||payload.intake?.history?.length>0);
     const token=begin({advanced:present("advanced","data"),intake:intake,basic:freeGrowth()&&present("growthBasic","data")});
 const owner=token?{token:token,commit:commit,authority:authority,passive:passive}:null;

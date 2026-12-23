@@ -58901,7 +58901,7 @@ historie tak samo jak Start otwarty na ekranie.
 - Gdy szkic nie ma pomiarów „Spożycia” albo nie ma historii „Wzrastania”, w drugiej
   tabeli powstaje robocza kopia, jak dotąd. Dotyczy to też „Spożycia” zapisanego
   jako puste: na Starcie otwartym na ekranie zostaje puste, a Start w tle wypełnia je
-  pomiarami ze „Wzrastania”. DocPro przyjmuje zapis także bez tej kopii
+  pomiarami ze „Wzrastania”. Dopóki tej kopii brakuje, DocPro odmawia zapisu
   (P-DOCPRO-PIERWSZY-POMIAR).
   „Wzrastanie” zapisane jako puste zostaje puste także w tle, jak na Starcie na ekranie.
 - Zmiana działa tylko w pamięci otwartej strony. Start w tle nadal niczego nie
