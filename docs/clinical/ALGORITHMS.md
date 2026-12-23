@@ -50289,8 +50289,8 @@ Mounjaro i Mysimba są zawsze poza ChPL, a bez potwierdzenia sekcja jest ukryta)
 przechodzi 1:1 do pliku danych z polem źródła, a wersję źródła wyznacza data dokumentu na stronie EMA i data pobrania.
 
 **Co powstało.** `VildaOtyloscLekiDane` — klucz, nazwa, substancja, częstość, najniższy wiek i wiersze dawek Wegovy,
-Saxendy, Mysimby i Mounjaro. Wartości przepisano znak w znak z katalogu w `obesity_therapy.js`. Ten plik zostaje bez
-zmian do kroku 2b, a test pilnuje, że obie tabele są takie same. Pliku nie ładuje jeszcze żadna strona, więc aplikacja
+Saxendy, Mysimby i Mounjaro. Wartości przepisano znak w znak z katalogu w `obesity_therapy.js`. Katalog zostaje tam
+do drugiej części kroku 2b, a test pilnuje, że obie tabele są takie same. Pliku nie ładuje jeszcze żadna strona, więc aplikacja
 działa jak dotąd. Uwagi kwalifikacyjne, reguły pominiętej dawki i teksty „Zaleceń” zostają w `obesity_therapy.js`.
 
 **Populacja i jednostki.** Wskazanie „kontrola masy ciała” w Unii Europejskiej: Wegovy od 12 lat, Saxenda od 6 lat,
