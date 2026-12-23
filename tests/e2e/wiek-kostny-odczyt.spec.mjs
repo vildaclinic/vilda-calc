@@ -130,7 +130,7 @@ const pomiarHistorii = (lista, wzrost) => lista.getByRole('button', { name: 'Akc
   .filter({ hasText: `Wzrost ${wzrost} cm` });
 const ostrzezeniaHistorii = lista => lista.locator('.vilda-timeline-bone-warning');
 
-const napis = (lata, przy, temu) => `Ostatni znany wiek kostny: ${lata} lat, oznaczony przy wieku ${przy} (${temu} mies. temu). Wynik pozostaje dostępny dla obliczeń.`;
+const napis = (lata, przy, temu) => `Ostatni znany wiek kostny: ${lata} ${lata.includes(',') ? 'roku' : 'lat'}, oznaczony przy wieku ${przy} (${temu} mies. temu). Wynik pozostaje dostępny dla obliczeń.`;
 const norma = frame => frame.evaluate(() => window.advancedGrowthData?.tempo?.normLabel ?? null);
 
 /**
