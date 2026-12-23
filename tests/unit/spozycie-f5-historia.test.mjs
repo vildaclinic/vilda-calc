@@ -46,7 +46,11 @@ function collectIntake(rows, { history = null, kcal = null, outdated = false, fo
   expect(win.VildaDataImportExport.captureCurrentUserDataReadOnly({}).intake).toEqual(intake);
   return JSON.parse(JSON.stringify({ history: intake.history, kcal: intake.estKcalPerDay }));
 }
-const collect = (rows, options) => collectIntake(rows, options).history;
+const collect = (rows, options) => {
+  const { history, kcal } = collectIntake(rows, options);
+  expect(kcal).toBeNull();
+  return history;
+};
 
 describe('P-SPOZYCIE-F5: historia spożycia zebrana przed końcem obliczenia', () => {
   it('ma wszystkie wiersze tabeli z ich tożsamością i bieżący pomiar z formularza, nie z nieaktualnego wiersza', () => {
@@ -67,6 +71,12 @@ describe('P-SPOZYCIE-F5: historia spożycia zebrana przed końcem obliczenia', (
   it('usunięty wiersz nie wraca, a pusta tabela pozostaje bez historii', () => {
     expect(collect([STALE_CURRENT, OLDER])).toEqual([HISTORY[0], CURRENT]);
     expect(collect([], { form: { height: '', weight: '' } })).toBeNull();
+  });
+
+  it('przy zwiniętej, pustej karcie ma sam bieżący pomiar, bez wyniku kcal', () => {
+    const empty = [row(['', '', '', '']), row(['', '', '', ''], { locked: true })];
+    for (const rows of [[], empty]) for (const pro of [true, false]) expect(collect(rows, { pro })).toEqual([CURRENT]);
+    expect(collect(empty, { form: { weight: '' } })).toBeNull();
   });
 
   it('zatwierdzony wynik obliczenia ma pierwszeństwo przed tabelą, także pusty', () => {
@@ -97,11 +107,10 @@ describe('P-SPOZYCIE-F5-WIERSZ: wynik sprzed usunięcia lub poprawienia wiersza'
     expect(collectIntake([], { history: [], outdated: true, form: { height: '', weight: '' } })).toEqual({ history: [], kcal: null });
   });
 
-  it('po usunięciu wszystkich wcześniejszych pomiarów zostaje bieżący, a bez żadnego wyniku nadal nie ma historii', () => {
+  it('po usunięciu wszystkich wcześniejszych pomiarów zostaje bieżący, tak samo jak przy zwiniętej karcie bez wyniku', () => {
     expect(collectIntake([STALE_CURRENT], before)).toEqual({ history: [CURRENT], kcal: null });
-    // Pacjent bez wcześniejszych pomiarów, kalkulator nie liczył: bieżący pomiar sam nie jest historią.
-    expect(collectIntake([STALE_CURRENT])).toEqual({ history: null, kcal: null });
-    expect(collectIntake([])).toEqual({ history: null, kcal: null });
+    // Kalkulator nie liczył: wizyta zachowuje własny pomiar (P-SPOZYCIE-F5, uzupełnienie z 2026-12-23).
+    expect(collectIntake([])).toEqual({ history: [CURRENT], kcal: null });
   });
 
   it('nie ginie, gdy tabeli nie da się odczytać', () => {

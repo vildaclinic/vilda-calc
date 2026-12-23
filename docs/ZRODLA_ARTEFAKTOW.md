@@ -6212,7 +6212,7 @@ Zlecenie właściciela (2026-12-22): pomiar usunięty tuż przed F5 wracał w �
 | Plik i kotwica | Co wstawiono | Dlaczego |
 |---|---|---|
 | `app.js`, `debouncedIntakeCalc`, za sprawdzeniem `vildaHasIntakeCalculationDom()` | Tablica z `window.intakeHistory` trafia do `window.vildaOutdatedIntakeHistories` (`WeakSet`) | Od zmiany wiersza do końca obliczenia opisuje pomiary sprzed zmiany |
-| `vilda_data_import_export.js`, za `uncalculatedIntakeHistory` | Nowa funkcja `intakeResultForCapture(user)`; `uncalculatedIntakeHistory` zwraca `undefined`, gdy tabeli nie da się odczytać, a `null`, gdy nic nie policzono i tabela nie ma wcześniejszych pomiarów | Historia i kcal/d wybierane razem; brak modułów nie usuwa historii; sam bieżący pomiar nie jest historią |
+| `vilda_data_import_export.js`, za `uncalculatedIntakeHistory` | Nowa funkcja `intakeResultForCapture(user)`; `uncalculatedIntakeHistory` zwraca `undefined`, gdy tabeli nie da się odczytać | Historia i kcal/d wybierane razem; brak modułów nie usuwa historii |
 | `collectUserData` (`Ee`), `const B={pal:…` | `history:…,estKcalPerDay:…` → `...intakeResultForCapture(S)` | Sesja główna i porównania stanu zapisu dostają te same wiersze |
 
 Testy: `tests/e2e/spozycie-f5-po-pomiarze.spec.mjs`, `tests/unit/spozycie-f5-historia.test.mjs`,

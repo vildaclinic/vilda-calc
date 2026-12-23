@@ -12610,19 +12610,26 @@ Niezmiennik: wartość globalna odpowiada bieżącemu formularzowi albo jest `nu
 
 **Wpływ kliniczny.** Klasyfikacja: zmiana funkcjonalna (AGENTS.md § 2), bez zmiany algorytmu. Wzory, progi, tabele i jednostki zostają bez zmian. Przy kompletnym formularzu Cole i BMI mają te same wartości co dotąd. Zmienia się:
 - (a) decyzja o samoczynnym rozwinięciu karty spożycia po zmianie pacjenta. Zapada teraz wyłącznie na danych bieżącego pacjenta.
-- (b) zawartość `collectUserData()` i sesji karty przed opuszczeniem pola: nie ma już `intake.history` z rozwinięcia na cudzym Cole.
+- (b) zawartość `collectUserData()` i sesji karty przed opuszczeniem pola: nie ma już `intake.history` z rozwinięcia
+  na cudzym Cole. Od SW 1.1.857 (P-SPOZYCIE-F5) `intake.history` ma tam bieżący pomiar tej samej osoby także przy
+  zwiniętej karcie. Pomiaru poprzedniej osoby nadal w nim nie ma.
 - (c) nagłówek raportu, epikryza i Podsumowanie. W stanie bez ważnego BMI (puste pola, błąd zakresu) nie pokazują Cole poprzedniego pacjenta ani poprzednich wartości pól.
 
 Cole nie jest utrwalany ani synchronizowany (nie ma go w `collectUserData()` ani w trwałości globali), więc samo zerowanie niczego nie zapisuje.
 
 **Przypadek syntetyczny (wejście → oczekiwany wynik, dane fikcyjne, zegar testów 2026-06-17).**
 - Dane: dwie dziewczynki ur. 1.10.2014 (11 l. 8 mies.), 150 cm. A: 52 kg → Cole 128,7%, centyl BMI 91,5 („Nadwaga”). B: 40 kg → Cole ok. 98%.
-- A „Odtwórz zapis”, potem B „Wczytaj tego pacjenta” → 7 wartości `null`. „Nowy pomiar” → `null`. Masa 40, potem wzrost 150 z klawiatury → karta spożycia ani razu nie rozwinięta, `intake.history` = `null`, Cole = wartość B.
+- A „Odtwórz zapis”, potem B „Wczytaj tego pacjenta” → 7 wartości `null`. „Nowy pomiar” → `null`.
+  Masa 40, potem wzrost 150 z klawiatury → karta spożycia ani razu nie rozwinięta, kalkulator niczego nie policzył
+  (`window.intakeHistory` = `null`), Cole = wartość B. `intake.history` ma tylko pomiar B: 140 mies., 150 cm, 40 kg
+  (do SW 1.1.856: `null`; P-SPOZYCIE-F5).
 - „Wyczyść” → `null` w tym samym zadaniu.
 - Wzrost 39 cm → `null`, nagłówek raportu bez Cole. Wzrost 150 → Cole A wraca. Pusta masa → `null`.
 - Kontrola: A wczytana ponownie i „Odtwórz zapis” → Cole A. F5 → Cole A.
 
 **Strażnicy.** `tests/e2e/cole-reset-pacjent.spec.mjs` (nowy, 4 testy): „Nowy pomiar” innej pacjentki; „Wyczyść” i ręczny wpis; zatrzymane `update()`; kontrola tej samej pacjentki (ponowne wczytanie, F5). **Zmierzone czerwone** na `audyt` 94d7b55: 3 z 3. Na bazie widać też skutki w interfejsie: karta `none → block`, `intake.history` z wierszem B, `cole` w nagłówku raportu. Kontrola jest zielona po obu stronach.
+Od 2026-12-23 test „Nowego pomiaru” i test „Wyczyść” wymagają w `intake.history` wyłącznie bieżącego pomiaru
+bieżącej osoby, a w `window.intakeHistory` nadal `null` (P-SPOZYCIE-F5).
 
 **Czego ta zmiana NIE robi (do decyzji właściciela).**
 - **Kryterium karty spożycia jest o jedno przeliczenie spóźnione.** `shouldAutoExpandEstimatedIntakeCard` czyta Cole w słuchaczu pola, przed `update()`. Przy pierwszym wpisie dziecka z Cole ≥ 110% i BMI poniżej progu nadwagi karta rozwija się dopiero na opuszczeniu pola. Tak samo jest w świeżej karcie. Naprawa to Cole liczony w kryterium z bieżących pól albo ponowna ocena po `update()`. To zmiana funkcjonalna.
@@ -38687,22 +38694,26 @@ Ten sam `null` zostawał tam tylko wtedy, gdy obliczenia po odtworzeniu stanu ni
    (`VildaEstimatedIntakeRuntime.buildEstimatedIntakeWindowHistory`).
 
 Tablica w `window.intakeHistory` ma zawsze pierwszeństwo, także pusta `[]` (wyjątek od następnej zmiany:
-P-SPOZYCIE-F5-WIERSZ niżej). Usuniętego wiersza nie ma w tabeli, więc nie wraca. Tabela bez wcześniejszych pomiarów daje `null`, jak dotąd
-(także gdy jest bieżący pomiar: P-SPOZYCIE-F5-WIERSZ, punkt 5). Wynik kcal/d nie jest zgadywany: w sesji pozostaje
-`estKcalPerDay: null`, a po przeładowaniu liczy go kalkulator.
+P-SPOZYCIE-F5-WIERSZ niżej). Usuniętego wiersza nie ma w tabeli, więc nie
+wraca. Pusta tabela bez pełnego bieżącego pomiaru daje `null`, jak dotąd. Pusta tabela z pełnym bieżącym pomiarem daje
+ten jeden pomiar. Wynik kcal/d nie jest zgadywany: w sesji pozostaje `estKcalPerDay: null`, a po przeładowaniu liczy go
+kalkulator.
 
 **Dlaczego w kolektorze.** `collectUserData` zasila sesję główną, zapis wizyty i porównania wskaźnika stanu zapisu. Obie
-strony porównania widzą więc te same wiersze. Zapis wizyty i tak najpierw kończy obliczenie, więc treść zwykłych
-wizyt się nie zmienia. Wzrastanie osoby dorosłej (`carryVisitGrowth`, #1390) porównuje zapisane pomiary z kopiami
-w „Spożyciu”. W czasie obliczenia dostaje teraz te same wiersze z historii co po jego zakończeniu. Dla niepełnego
-wiersza nadal czyta tabelę samo.
+strony porównania widzą więc te same wiersze. Zapis wizyty najpierw kończy obliczenie, więc przy rozwiniętej albo
+wypełnionej karcie treść wizyty się nie zmienia. Zmienia się przy zwiniętej, pustej karcie: tam obliczenia nie ma
+i `window.intakeHistory` zostaje `null` na stałe (uzupełnienie z 2026-12-23 niżej). Wzrastanie osoby dorosłej
+(`carryVisitGrowth`, #1390) porównuje zapisane pomiary z kopiami w „Spożyciu”. W czasie obliczenia dostaje teraz te
+same wiersze z historii co po jego zakończeniu. Dla niepełnego wiersza nadal czyta tabelę samo.
 
 **Co się nie zmienia.** Wzory, PAL, sposób liczenia kcal/d, progi i jednostki. Reguły parowania wierszy „Wzrastania”
 i „Spożycia” (P-TEMPO-GH-KOPIA, K13). Odtwarzanie sesji i znaczenie `null` oraz `[]`. Format sesji, rekordu i wizyty,
 sejf, synchronizacja, wygląd. Warstwy „Szacowanego spożycia energii” (AGENTS § 5) i ich pliki.
 
 **Klasyfikacja i wpływ kliniczny.** Zmiana funkcjonalna (integralność sesji roboczej), nie kliniczna w rozumieniu
-AGENTS § 3. Skutek dla lekarza jest jednak widoczny: po F5 wynik kcal/d, ocena ryzyka zaburzeń odżywiania i plan diety
+AGENTS § 3. Dotyczy to tylko stanu przejściowego; przy zwiniętej karcie skutek kliniczny jest (uzupełnienie
+z 2026-12-23 niżej). Skutek dla lekarza jest jednak widoczny: po F5 wynik kcal/d, ocena ryzyka zaburzeń odżywiania
+i plan diety
 powstają z pełnej historii, a nie z jednego pomiaru. Wizyty zapisane wcześniej bez historii spożycia nie są naprawiane;
 ich pomiary są nadal w „Wzrastaniu”. Źródło medyczne: nie dotyczy.
 
@@ -38717,8 +38728,12 @@ ich pomiary są nadal w „Wzrastaniu”. Źródło medyczne: nie dotyczy.
 - `tests/e2e/spozycie-f5-po-pomiarze.spec.mjs` (2; komputer; prawdziwy `index.html`, sejf efemeryczny, sieć tylko
   127.0.0.1): wpis i F5, drugie F5 w trakcie odtwarzania, zapis wizyty; usunięty pomiar nie wraca, a „Wyczyść” usuwa
   wszystko. Obliczenie jest wstrzymane tylko w zamykanym dokumencie, więc wynik nie zależy od szybkości przeglądarki.
-- `tests/unit/spozycie-f5-historia.test.mjs` (6): tożsamość pomiarów, Free, niepełne dane, usunięty wiersz i pusta
-  tabela, pierwszeństwo zatwierdzonego wyniku, brak modułów kalkulatora.
+- `tests/unit/spozycie-f5-historia.test.mjs` (7): tożsamość pomiarów, Free, niepełne dane, usunięty wiersz i pusta
+  tabela, zwinięta i pusta karta (od 2026-12-23), pierwszeństwo zatwierdzonego wyniku, brak modułów kalkulatora.
+- `tests/e2e/cole-reset-pacjent.spec.mjs` (od 2026-12-23): przy zwiniętej karcie w `intake.history` jest wyłącznie
+  bieżący pomiar bieżącej osoby, a karta się nie rozwija.
+- `tests/e2e/gabinet-spozycie-zwinieta-karta.spec.mjs` (1, od 2026-12-23): pierwsza wizyta 42 kg przy zwiniętej karcie,
+  druga 36 kg → 1280 kcal/d, trzy powody ostrzeżenia i oba pomiary w zapisie.
 - Kontrola negatywna (`vilda_data_import_export.js` z `audyt` `68eebb2`): przeglądarkowe czerwone 2 z 2, jednostkowe
   4 z 6. Dwa zielone opisują zachowanie, które się nie zmienia (pierwszeństwo tablicy, brak modułów).
 - Zmienione pomocniki: `tests/support/spozycie-sesja-glowna.mjs` (test B) i `tests/support/docpro-zapisz-i-zamknij.mjs`
@@ -38731,6 +38746,53 @@ ich pomiary są nadal w „Wzrastaniu”. Źródło medyczne: nie dotyczy.
 - **Usunięcie wiersza i F5 w ciągu ok. 200 ms.** Usunięcie wiersza nie zeruje `window.intakeHistory`, więc sesja dostaje
   jeszcze starą tablicę i wiersz wraca w „Spożyciu”, a w „Wzrastaniu” go nie ma. Zachowanie identyczne na `audyt`.
   Zgłoszone właścicielowi jako osobny błąd, naprawiony w P-SPOZYCIE-F5-WIERSZ niżej.
+
+**Uzupełnienie (2026-12-23): zwinięta, pusta karta.** Karta „Szacowane spożycie energii” zostaje zwinięta i pusta, gdy
+BMI i Cole są w normie, a nikt jej nie otworzył. Kalkulator wtedy nie liczy, więc `window.intakeHistory` jest `null`
+także po zapisie. Reguła obejmuje i ten stan: zapisana wizyta ma w `intake.history` swój własny pomiar. Zmierzone
+w Gabinecie na osobach fikcyjnych, wartości wstawione w całości (`f80501b` → `6bba661`). Dziewczynka ur. 2014-06-17,
+pierwsza wizyta 12 l. 6 mies., 152 cm i 42 kg:
+
+| Sytuacja | Do SW 1.1.856 | Od SW 1.1.857 |
+|---|---|---|
+| pierwsza wizyta | `intake.history: null` | jeden pomiar: 150 mies., 152 cm, 42 kg; bez kcal/d |
+| druga, 12 l. 10 mies., 154 cm, 43,5 kg | bez pierwszego pomiaru i bez wyniku | 2106 kcal/d, bez ostrzeżenia |
+| druga, 12 l. 10 mies., 153 cm, 36 kg | „Utrzymanie masy: ok. 1909 kcal/d” | −6 kg, 1280 kcal/d, ostrzeżenie o ryzyku |
+
+Rachunek ręczny. Zapotrzebowanie dziewczynki 10–18 lat, PAL 1,6:
+(9,40 × masa + 249 × wzrost w metrach + 462) × 1,6 × 1,01.
+Dla 42 kg to 1996,2 kcal/d, dla 43,5 kg 2027,0, a dla 36 kg 1909,1. Okres 4 mies. = 121,76 dnia, 1 kg = 7700 kcal.
+Wizyta 43,5 kg: średnia 2011,6 + 1,5 × 7700 / 121,76 = 2106 kcal/d. Wizyta 36 kg: średnia 1952,7 × 0,85 (korekta przy
+ryzyku) − 6 × 7700 / 121,76 = 1280 kcal/d.
+
+**Skutek kliniczny: TAK** (AGENTS.md § 3: wynik, który może zmienić decyzję). Przy następnej wizycie dziecka powstaje
+wynik kcal/d i ostrzeżenie o ryzyku także wtedy, gdy dotąd ich nie było. Wzory i progi bez zmian. Akceptacja z #1393
+(niżej) dotyczyła opisu bez tego skutku. Akceptacja kliniczna tego uzupełnienia: właściciel, 2026-12-23 („Przyjmuję
+obie”), po przykładzie 42 → 36 kg w 4 miesiące. Dla małych dzieci (niżej) właściciel zlecił osobną propozycję;
+do jego decyzji reguła modułu ryzyka zostaje bez zmian.
+
+- **Małe dzieci.** Moduł ryzyka przelicza ubytek z jednego miesiąca na 6 miesięcy, więc wystarcza mały spadek. Chłopiec
+  3 l. 6 mies., 96 cm: 14,5 kg, po miesiącu 14,0 kg → 862 kcal/d i „Szybka utrata masy ≥ 20% w 6 mies.”. Do SW 1.1.856
+  było „Utrzymanie masy: ok. 1159 kcal/d”. Reguła modułu się nie zmieniła, ale działa teraz także tutaj.
+- **Osoby pełnoletnie.** Decyduje wiek przy ostatniej zapisanej wizycie. Od 19 lat tabela następnej wizyty zaczyna się
+  pusta (P-PRO-HISTORY), więc wizyta ma swój pomiar, a wynik na ekranie się nie zmienia. Poniżej 19 lat jest jak
+  u dziecka. Kobieta, 168 cm, 61 kg w wieku 18 l. 6 mies., po 3 mies. 54 kg → 1263 kcal/d i „Szybki spadek masy”;
+  do SW 1.1.856 bez wyniku.
+- Dotąd zapis zależał od sposobu wpisania. Wzrost, a po nim masa, wpisane cyfra po cyfrze rozwijały kartę i pomiar był
+  zapisywany. Masa wpisana przed wzrostem (taka jest kolejność pól na stronie) albo wartości wstawione w całości
+  zostawiały `null`. Teraz zapis jest zawsze taki sam.
+- Karta się nie rozwija, a tabela na ekranie zostaje pusta do ponownego wczytania wizyty. Stan „Zapisano” działa jak
+  dotąd. Poprawka i usunięcie pomiaru w Karcie obejmują też ten wiersz (P-PRO-HISTORY, K13). Wyjątek K13 zostaje: gdy
+  tabela ma kilka pomiarów z tego miesiąca wieku, poprawka obejmuje tylko „Wzrastanie”, a okno poprawki o tym pisze.
+- Wizyta zapisana wcześniej z `intake.history: null` zostaje bez zmian, dopóki lekarz nie zapisze jej ponownie. Jej
+  pomiaru nie ma więc w „Spożyciu” następnej wizyty, jest tylko we „Wzrastaniu”.
+- **Dwie wizyty w tym samym miesiącu wieku, SW 1.1.857–1.1.866.** Tabela drugiej wizyty miała już oba pomiary,
+  a kalkulator oceniał masę z pierwszej. Do SW 1.1.856 tak samo było tylko po rozwinięciu karty. Skutki były dwa:
+  - fałszywe ostrzeżenie: 12 l. 6 mies., 42 kg, po 24 dniach 43 kg → „Szybka utrata masy > 1 kg/tydz.”;
+  - brak prawdziwego: 13 l. 7 mies., 155 cm, 42 kg, po 19 dniach 38,5 kg → puste pole wyniku. Do SW 1.1.856 było
+    „Masa < 85% należnej dla wieku/wzrostu (EBW)” i 1662 kcal/d.
+
+  Oba usuwa od SW 1.1.867 reguła P-SPOZYCIE-MIESIAC (#1392). W drugim przykładzie ostrzeżenie wraca.
 
 **Wersje.** `vilda_data_import_export.js` 175 → 176 (`index.html`, `docpro.html`, `kalkulator-klirens.html`, `vilda_smoke_tests.js`); precache append-only; `SW_VERSION` 1.1.856 → 1.1.857 (+ pin w `tests/unit/klirens-ui-model.test.mjs`); `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje` względem `audyt` `f80501b`.
 
@@ -38766,9 +38828,9 @@ zamykaniu strony utrwala stary wiersz. Zapis wizyty był bezpieczny, bo najpierw
    przeładowaniu liczy go kalkulator. Te same wiersze (np. zmiana PAL albo „change” bez zmiany wartości) zostawiają
    historię i wynik bez zmian.
 4. Gdy tabeli nie da się odczytać (brak modułów, błąd), zostaje dotychczasowa tablica. Historia nie ginie.
-5. Gdy kalkulator nic jeszcze nie policzył, a tabela nie ma wcześniejszych pomiarów, historia pozostaje `null`, jak na
-   `audyt`. Sam bieżący pomiar nie jest historią. #1393 zapisywał w tym stanie jeden bieżący pomiar, np. w „Nowym
-   pomiarze” dziecka bez historii, u którego karta „Spożycia” jest ukryta (Cole poniżej 110%).
+5. Gdy kalkulator nic nie policzył, także przy zwiniętej, pustej karcie, obowiązuje P-SPOZYCIE-F5 bez zmian: wizyta
+   zachowuje własny pomiar. W trakcie prac ta zmiana miała w tym stanie zapisywać `null`, bo zachowanie z #1393 uznano za
+   błąd. Właściciel przyjął je 2026-12-23 (uzupełnienie P-SPOZYCIE-F5, #1415), więc tę część usunięto przed scaleniem.
 
 **Dlaczego nie zerujemy tablicy.** `window.intakeHistory = null` po zmianie wiersza zobaczyłyby też ocena ryzyka zaburzeń
 odżywiania, plan diety i karta leczenia GH. Do końca obliczenia działałyby bez historii. Oznaczenie czyta tylko kolektor.
@@ -38797,8 +38859,8 @@ lekarz zostawił. Wizyty zapisane wcześniej z przywróconym pomiarem nie są na
 - `tests/unit/spozycie-f5-historia.test.mjs` (+5) i `tests/unit/intake-restore-readiness.test.mjs` (+3): pierwszeństwo
   wierszy, wynik przy tych samych wierszach, brak wcześniejszych pomiarów, brak modułów, nowa tablica, nieudane
   obliczenie, DocPro bez karty.
-- `tests/e2e/cole-reset-pacjent.spec.mjs` (istniejący, bez zmian) pilnuje punktu 5: testy „Nowy pomiar” i „Wyczyść” są
-  czerwone na samym #1393, a zielone na `audyt` i po tej zmianie. Plik nie należy do zestawu uruchamianego w CI PR-a.
+- Punktu 5 pilnują testy z #1415: `tests/e2e/cole-reset-pacjent.spec.mjs` i
+  `tests/e2e/gabinet-spozycie-zwinieta-karta.spec.mjs` (42 → 36 kg: 1280 kcal/d i ostrzeżenie), oba bez zmian.
 - Kontrola negatywna (`app.js` i `vilda_data_import_export.js` z #1393, a więc także zachowanie `audyt`): przeglądarkowe
   czerwone 2 z 3 nowych, jednostkowe 3 z 7. „Wyczyść” i pozostałe jednostkowe opisują zachowanie, które się nie zmienia.
 - Sprawdzone ręcznie w przeglądarce, z żywym kalkulatorem: F5 od razu, po 120 ms i po 260 ms; usunięcie wszystkich

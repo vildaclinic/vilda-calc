@@ -826,8 +826,9 @@ lub tablicą ma pierwszeństwo przed przejściowym `window.intakeHistory`:
 `applyLoadedData` przekazuje je jawnie do `rehydrateIntakeFromState`.
 `null` i `[]` oznaczają brak zapisanej historii, więc pośrednie przeliczenie
 starszych wspólnych danych nie może dopisać ich jako pomiaru historycznego.
-Przy zapisie `null` w `window.intakeHistory` znaczy tylko „jeszcze nie policzono”:
-do końca obliczenia `collectUserData` bierze historię z wierszy tabeli
+Przy zapisie `null` w `window.intakeHistory` znaczy tylko „nie policzono”:
+obliczenie jeszcze trwa albo karta „Szacowane spożycie energii” jest zwinięta
+i pusta, więc nie ruszyło. `collectUserData` bierze wtedy historię z wierszy tabeli
 i bieżącego pomiaru (P-SPOZYCIE-F5). Policzona tablica, także `[]`, ma pierwszeństwo.
 Wyjątek: tablica z `window.vildaOutdatedIntakeHistories`, czyli wynik sprzed usunięcia
 lub zmiany wiersza. Do końca obliczenia ustępuje wierszom tabeli (P-SPOZYCIE-F5-WIERSZ).

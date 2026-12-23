@@ -333,17 +333,14 @@ function projectCurrentOwnedFields(current,base){
 // delayed calculation ends. Until then the form rows are the history, in the shape
 // that calculation will commit. A deleted row is not in the table, so it stays
 // deleted. The locked row can still show the previous measurement: take the
-// current one from the form. An empty table keeps null; undefined means that the
-// table cannot be read here.
+// current one from the form. Without any measurement the result is null; undefined
+// means that the table cannot be read here.
 function uncalculatedIntakeHistory(user){
   try{
     const read=r.VildaEstimatedIntake?.readIntakeRows,build=r.VildaEstimatedIntakeRuntime?.buildEstimatedIntakeWindowHistory;
     if(!f("intakeMeasurements")||typeof read!=="function"||typeof build!=="function")return undefined;
     const rows=read({document:{querySelectorAll:selector=>Array.from(r.document.querySelectorAll(selector))
       .filter(row=>row.dataset.locked!=="true")}});
-    // Without earlier rows a missing result stays missing: the current measurement
-    // alone is not a history.
-    if(!rows.length&&!Array.isArray(r.intakeHistory))return null;
     const known=user.age!==null||user.ageMonths!==null;
     const current=known&&Ae({ageMonths:(user.age||0)*12+(user.ageMonths||0),height:user.height,weight:user.weight});
     if(current)rows.unshift({...current,ageYears:current.ageMonths/12});
