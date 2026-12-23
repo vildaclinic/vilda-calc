@@ -10,13 +10,15 @@ function rowTime(row){
 function dropFromPeak(rows){
   const valid=(Array.isArray(rows)?rows:[]).filter(row=>Number(row?.weight)>0&&Number.isFinite(rowTime(row)));
   const latest=list=>list.reduce((best,row)=>rowTime(row)>=rowTime(best)?row:best);
-  const last=valid.length?latest(valid):null,earlier=valid.filter(row=>rowTime(row)<rowTime(last));
+  const last=valid.length?latest(valid):null,before=valid.filter(row=>rowTime(row)<rowTime(last));
+  // Same wazenia z jednego miesiaca, ktorych kolejnosci nie da sie ustalic: ostatnie w tabeli kontra najwyzsze z pozostalych.
+  const earlier=before.length?before:valid.filter(row=>row!==last);
   if(!earlier.length)return null;
   const fromKg=Math.max(...earlier.map(row=>Number(row.weight))),toKg=Number(last.weight);
   const peak=latest(earlier.filter(row=>Number(row.weight)===fromKg));
   // Procent zaokraglony tak, jak widzi go lekarz: od niego zaleza progi.
   return {fromKg,toKg,fromMonths:peak.ageMonths??null,toMonths:last.ageMonths??null,kg:fromKg-toKg,
-    pct:Math.round((fromKg-toKg)/fromKg*1000)/10,risenKg:toKg-Number(latest(earlier).weight)};
+    pct:Math.round((fromKg-toKg)/fromKg*1000)/10,risenKg:before.length?toKg-Number(latest(before).weight):0};
 }
 // Dziecko z nadmiarem masy moze chudnac celowo: ubytek liczy sie dopiero przy tempie od progow a.loss.
 function smallChildDrop(user,months,rows){
@@ -29,10 +31,10 @@ function smallChildDrop(user,months,rows){
 }
 function kgText(value){
   const text=String(Math.round(value*100)/100);
-  return `${text.includes(".")?text:`${text}.0`} kg`.replace(".",",");
+  return `${text.includes(".")?text:`${text}.0`}\xA0kg`.replace(".",",");
 }
 function dropText(drop){
-  const age=months=>months==null?"":` (${months>=12?`${Math.floor(months/12)} l. `:""}${Math.floor(months%12)} mies.)`;
+  const age=months=>months==null?"":` (${months>=12?`${Math.floor(months/12)}\xA0l.\xA0`:""}${Math.floor(months%12)}\xA0mies.)`;
   const rise=Math.round(drop.risenKg*100)/100;
   return `wcześniej ${kgText(drop.fromKg)}${age(drop.fromMonths)}, ostatnio ${kgText(drop.toKg)}${age(drop.toMonths)}: mniej o ${kgText(drop.kg)} (${drop.pct.toFixed(1).replace(".",",")}%)${rise>=.05?`; od poprzedniego pomiaru masa wzrosła o ${kgText(rise)}`:""}`;
 }
@@ -42,7 +44,8 @@ function smallChildMarkup(risk){
       <div>Masa ciała: ${dropText(risk.notice)}. Może to być zwykłe wahanie (posiłek, ubranie, inna waga), ale małe dziecko zwykle nie chudnie. Zważ ponownie w tych samych warunkach; jeśli ubytek się potwierdzi, zaplanuj wcześniejszą kontrolę masy. Zapytaj o infekcję, apetyt, pragnienie i oddawanie moczu. Przy pragnieniu lub częstym oddawaniu moczu zbadaj glikemię od razu.</div>
     `;
   const pct=risk.massDrop?.pct??0,falls=pct>=a.smallChild.noticeDropPct;
-  const title=pct>=a.smallChild.alertDropPct?"Znaczny spadek masy ciała":!falls?"Niska masa ciała":risk.lowMass?"Niska masa ciała i spadek masy":"Spadek masy ciała";
+  // Ostatni tytul: jedynym powodem jest spozycie, np. przy kilku wazeniach z miesiaca o nieznanej kolejnosci.
+  const title=pct>=a.smallChild.alertDropPct?"Znaczny spadek masy ciała":risk.lowMass?`Niska masa ciała${falls?" i spadek masy":""}`:falls?"Spadek masy ciała":"Bardzo niskie szacowane spożycie";
   return `
       <div><strong>${title} u małego dziecka – wymaga oceny lekarskiej.</strong></div>
       <ul class="intake-reasons">${risk.reasons.map(reason=>`<li>${reason}</li>`).join("")}</ul>

@@ -10,7 +10,7 @@ test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' },
 test.setTimeout(180_000);
 
 // Karta w Gabinecie jest schowana (jej miejsce zajmuje narzędzie), więc treść czytamy ze znaczników, a nie z innerText.
-const tresc = async komunikat => (await komunikat.evaluate(el => el.innerHTML.replace(/<[^>]+>/g, ' '))).replace(/&lt;/g, '<').replace(/\s+/g, ' ').trim();
+const tresc = async komunikat => (await komunikat.evaluate(el => el.innerHTML.replace(/<[^>]+>/g, ' '))).replace(/&lt;/g, '<').replace(/&nbsp;|\s+/g, ' ').trim();
 const stan = frame => frame.evaluate(() => {
   const wynik = document.getElementById('intakeResults'), komunikat = wynik.querySelector('#an-risk-banner');
   const plan = window.buildDietEnergyRecommendationResult?.()?.dane?.energia;
@@ -23,10 +23,9 @@ const stan = frame => frame.evaluate(() => {
     alarmKarty: ['bmi-danger', 'bmi-warning'].filter(nazwa => wynik.classList.contains(nazwa)),
     kolorJakKarta: styl ? styl.color === getComputedStyle(wynik).color : null,
     gruboscTresci: opis ? getComputedStyle(opis).fontWeight : null,
-    animacja: getComputedStyle(wynik).animationName,
   };
 });
-const INFORMACJA = { rozwinieta: true, kcal: 1037, utrzymanie: 1159, klasa: 'intake-alert info', alarmKarty: [], kolorJakKarta: true, gruboscTresci: '400', animacja: 'none' };
+const INFORMACJA = { rozwinieta: true, kcal: 1037, utrzymanie: 1159, klasa: 'intake-alert info', alarmKarty: [], kolorJakKarta: true, gruboscTresci: '400' };
 const CZERWONE = { rozwinieta: true, kcal: 773, utrzymanie: 1137, klasa: 'intake-alert danger', alarmKarty: ['bmi-danger'], kolorJakKarta: false };
 
 async function narzedzie(frame, sprawdz) {

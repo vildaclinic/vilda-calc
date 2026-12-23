@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { kartaSpozycia, przywrocGlobalne } from '../support/karta-spozycia.mjs';
 
 // P-RYZYKO-MALE-DZIECI (decyzja właściciela 2026-12-23): od 1. do 6. urodzin liczy się zmierzony ubytek od najwyższej
@@ -59,11 +59,16 @@ describe('małe dziecko: karta, plan i podgląd mówią to samo', () => {
     expect([r.kcal, r.korekta, r.rozwinieta, Math.round(r.plan.utrzymanie)]).toEqual([1037, 1, true, 1159]);
   });
 
-  it('informacja nie barwi i nie pulsuje karty; zostaje także w karcie planu', () => {
+  it('informacja nie barwi i nie pulsuje karty; moduł zapisuje ją także w podanym miejscu', () => {
+    const pulsowanie = vi.spyOn(globalThis, 'applyPulse');
     const k = karta([43, 96.5, 14], [[42, 96, 14.5]]), wynik = win.document.getElementById('intakeResults');
     expect([k.klasa, wynik.classList.contains('bmi-danger'), wynik.classList.contains('bmi-warning')]).toEqual([INFO, false, false]);
+    expect(pulsowanie).not.toHaveBeenCalled();
     expect(karta([43, 96.5, 13], [[42, 96, 14.5]]).klasa).toBe(CZERWONE);
-    expect(win.document.getElementById('intakeResults').classList.contains('bmi-danger')).toBe(true);
+    const czerwony = win.document.getElementById('intakeResults');
+    expect(czerwony.classList.contains('bmi-danger')).toBe(true);
+    expect(pulsowanie).toHaveBeenCalledWith(czerwony, 'danger');
+    pulsowanie.mockRestore();
     win.anorexiaRiskAdjust({ user: osoba(43, 14), reeKcal: 828, teeRawKcal: 1159, pal: 1.4, history: [{ ageMonths: 42, weight: 14.5 }, { ageMonths: 43, weight: 14 }], mountId: 'planResults' });
     expect(win.document.getElementById('planResults').children.map((x) => x.className)).toEqual([INFO]);
   });
@@ -74,6 +79,17 @@ describe('małe dziecko: przypadki z niezależnej kontroli', () => {
     const k = karta([48, 104.9, 12.6], [[47, 104.3, 13.1]], 'M', 1.6);
     expect(k).toMatchObject({ klasa: CZERWONE, korekta: 1 });
     expect(k.tekst).toMatch(/Niska masa ciała i spadek masy .* mniej o 0,5 kg \(3,8%\).* wyklucz odwodnienie i cukrzycę/);
+  });
+
+  it.each([
+    ['BMI poniżej 2. centyla', [35, 99, 13.36], [[34, 98.4, 13.91]], 'F', /BMI < 2\. centyla.* mniej o 0,55 kg \(4,0%\)/],
+    ['łagodne niedożywienie', [71, 106.6, 14.98], [[70, 106.1, 15.3]], 'M', /niedożywienie.* mniej o 0,32 kg \(2,1%\)/],
+  ])('niska masa i ubytek 2–<5% to zawsze czerwone, także gdy sama niska masa jest pomarańczowa: %s', (_, teraz, historia, plec, powody) => {
+    const k = karta(teraz, historia, plec), [m, h, w] = teraz;
+    expect(k.klasa).toBe(CZERWONE);
+    expect(k.tekst).toMatch(/Niska masa ciała i spadek masy u małego dziecka/);
+    expect(k.tekst).toMatch(powody);
+    expect(karta(teraz, [[m - 1, h - 0.5, w]], plec).klasa).toBe('intake-alert warn'); // ta sama masa bez ubytku
   });
 
   it('dziecko z nadmiarem masy, szybki ubytek po kawałku: liczy się suma, nie ostatni miesiąc', () => {
@@ -92,12 +108,55 @@ describe('małe dziecko: przypadki z niezależnej kontroli', () => {
   });
 });
 
+describe.each([['PRO', true], ['Free', false]])('małe dziecko: kilka ważeń w jednym miesiącu wieku (%s)', (_konto, pro) => {
+  const { win: okno, policz: karta2 } = kartaSpozycia({ pro });
+  const wynik = (teraz, dzien, historia, wzrastanie = historia) => {
+    const r = karta2({ teraz, dzien, historia, wzrastanie, plec: 'M', pal: 1.4 }), baner = okno.document.getElementById('intakeResults').children.find((x) => x.id === 'an-risk-banner');
+    return { klasa: baner?.className ?? null, rozwinieta: r.rozwinieta, plan: Math.round(r.plan.utrzymanie), tekst: (baner?.innerHTML ?? '').replace(/\s+/g, ' ') };
+  };
+
+  it('nieznana kolejność i nic wcześniejszego: ubytek między nimi nadal ma komunikat', () => {
+    // Poprawiana wizyta z 10.06, późniejsza z 20.06 i wpis bez dnia: nie wiadomo, który pomiar jest ostatni.
+    const wpis = { m: 43, h: 96.5, w: 13.6 }, k = wynik({ m: 43, h: 96.5, w: 13.2 }, '2026-06-10', [{ m: 43, h: 96.5, w: 14.5, d: '2026-06-20', uid: 'm-visit-1' }, wpis]);
+    expect(k).toMatchObject({ klasa: CZERWONE, rozwinieta: true, plan: 1142 });
+    expect(k.tekst).toContain('wcześniej 14,5 kg (3 l. 7 mies.), ostatnio 13,6 kg (3 l. 7 mies.): mniej o 0,9 kg (6,2%).');
+    const gh = wynik({ m: 41, h: 96, w: 15.5 }, '2026-06-01', [{ m: 41, h: 96, w: 16.6, gh: 'gh-1' }, { m: 41, h: 96, w: 16.1, gh: 'gh-2', d: '2026-06-03' }]);
+    expect(gh).toMatchObject({ klasa: INFO, rozwinieta: true });
+    expect(gh.tekst).toContain('mniej o 0,5 kg (3,0%).');
+  });
+
+  it('nieznana kolejność, ale jest pomiar z wcześniejszego miesiąca: liczy się ubytek od niego', () => {
+    const k = wynik({ m: 43, h: 96.5, w: 13.2 }, '2026-06-10', [{ m: 42, h: 96, w: 14 }, { m: 43, h: 96.5, w: 14.5, d: '2026-06-20', uid: 'm-visit-1' }, { m: 43, h: 96.5, w: 13.6 }]);
+    expect(k.klasa).toBe(INFO);
+    expect(k.tekst).toContain('wcześniej 14,0 kg (3 l. 6 mies.), ostatnio 13,6 kg (3 l. 7 mies.): mniej o 0,4 kg (2,9%).');
+  });
+
+  it('nieznana kolejność: tekst nie twierdzi, że masa wzrosła', () => {
+    const k = wynik({ m: 43, h: 96.5, w: 14.5 }, '2026-06-10', [{ m: 43, h: 96.5, w: 13, d: '2026-06-20', uid: 'm-visit-1' }, { m: 43, h: 96.5, w: 13.6 }]);
+    expect(k.klasa).toBe(CZERWONE);
+    expect(k.tekst).toContain('mniej o 0,9 kg (6,2%).');
+  });
+
+  it('znana kolejność i nic wcześniejszego: bez komunikatu, jak dotąd', () => {
+    expect(wynik({ m: 43, h: 96.5, w: 13.4 }, '2026-06-20', [{ m: 43, h: 96.5, w: 14.5, d: '2026-06-10', uid: 'm-visit-1' }])).toMatchObject({ klasa: null, rozwinieta: false });
+  });
+
+  it('dwa wpisy z jednego miesiąca i masa równa ostatniemu z nich: karta z ostrzeżeniem się rozwija', () => {
+    expect(wynik({ m: 43, h: 96.5, w: 13 }, null, [{ m: 42, h: 96, w: 14.5 }, { m: 42, h: 96, w: 13 }], [])).toMatchObject({ klasa: CZERWONE, rozwinieta: true });
+  });
+});
+
 describe('małe dziecko: treść komunikatu zgadza się z danymi', () => {
   const ocena = (m, w, historia, dane = {}, zmiana = {}) => win.detectAnRisk({ ...osoba(m, w), ...zmiana }, { history: historia.map(([ageMonths, weight]) => ({ ageMonths, weight })), ...dane });
-  const tresc = (m, w, historia, dane = {}) => win.VildaAnorexiaRisk.previewRiskAdjustment({ user: osoba(m, w), reeKcal: dane.bmr ?? 800, pal: 1.4, history: historia.map(([ageMonths, weight]) => ({ ageMonths, weight })), ...dane }).html;
+  const tresc = (m, w, historia, dane = {}) => win.VildaAnorexiaRisk.previewRiskAdjustment({ user: osoba(m, w), reeKcal: dane.bmr ?? 800, pal: 1.4, history: historia.map(([ageMonths, weight]) => ({ ageMonths, weight })), ...dane }).html.replace(/\xa0/g, ' ');
 
   it('masa z dwoma miejscami po przecinku jest taka, jak ją wpisano', () => {
     expect(tresc(43, 13.85, [[42, 14.25], [43, 13.85]])).toContain('wcześniej 14,25 kg (3 l. 6 mies.), ostatnio 13,85 kg (3 l. 7 mies.): mniej o 0,4 kg (2,8%)');
+  });
+
+  it('liczba i jednostka nie rozchodzą się do dwóch wierszy', () => {
+    const { html } = win.VildaAnorexiaRisk.previewRiskAdjustment({ user: osoba(43, 14), reeKcal: 800, pal: 1.4, history: [{ ageMonths: 42, weight: 14.5 }, { ageMonths: 43, weight: 14 }] });
+    expect(html).toContain('wcześniej 14,5\xa0kg (3\xa0l.\xa06\xa0mies.), ostatnio 14,0\xa0kg (3\xa0l.\xa07\xa0mies.): mniej o 0,5\xa0kg (3,4%)');
   });
 
   it('przy dwóch równych najwyższych masach podany jest późniejszy pomiar', () => {
@@ -109,6 +168,13 @@ describe('małe dziecko: treść komunikatu zgadza się z danymi', () => {
     expect(html).toContain('<strong>Spadek masy ciała u małego dziecka – wymaga oceny lekarskiej.</strong>');
     expect(html).toContain('mniej o 1,9 kg (4,2%)');
     expect(html).not.toContain('Niska masa');
+  });
+
+  it('samo bardzo niskie szacowane spożycie: ostrzeżenie nie pisze o niskiej masie ani o spadku', () => {
+    const html = tresc(27, 18.1, [[26, 18.1], [27, 18.1]], { bmr: 1424, intakeKcalPerDay: 1118 });
+    expect(html).toContain('<strong>Bardzo niskie szacowane spożycie u małego dziecka – wymaga oceny lekarskiej.</strong>');
+    expect(html).toContain('<li>Spożycie < BMR (bardzo niskie).</li>');
+    expect(html).not.toMatch(/Niska masa|spadek masy/i);
   });
 
   it('braki w danych: bez wzrostu ubytek od 5% nadal ostrzega, a wiersz bez wieku lub masy nie jest najwyższą masą', () => {

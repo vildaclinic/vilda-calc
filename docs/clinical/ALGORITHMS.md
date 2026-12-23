@@ -21877,7 +21877,9 @@ wahanie masy. Zarazem powolny, ale duży ubytek (16,0 → 15,0 kg w pół roku) 
 
 **Reguła.** Ubytek [%] = (najwyższa wcześniejsza masa − ostatnia masa) / najwyższa wcześniejsza masa × 100, zaokrąglony
 do 0,1%, tak jak na ekranie. „Wcześniejsza” znaczy: z wcześniejszego miesiąca wieku. Z jednego miesiąca liczy się
-najpóźniejszy pomiar (P-SPOZYCIE-MIESIAC).
+najpóźniejszy pomiar (P-SPOZYCIE-MIESIAC). Gdy kolejności ważeń z jednego miesiąca nie da się ustalić, a wcześniejszego
+pomiaru nie ma, ostatnie ważenie w tabeli porównuje się z najwyższym z pozostałych. Dzięki temu dotychczasowe
+ostrzeżenie nie znika. Dopisku o wzroście masy wtedy nie ma, bo kolejność jest niepewna.
 
 | Ubytek | Wynik |
 |---|---|
@@ -21885,6 +21887,10 @@ najpóźniejszy pomiar (P-SPOZYCIE-MIESIAC).
 | od 2% do poniżej 5% | informacja „Dziecko waży mniej niż wcześniej – sprawdź pomiar.” (`notice`, poziom `info`, `any: false`) |
 | od 5% | czerwone ostrzeżenie „Znaczny spadek masy ciała u małego dziecka – wymaga oceny lekarskiej.” (`high`) |
 | od 2% do poniżej 5% i inny powód, np. niskie BMI | czerwone ostrzeżenie (`high`), ubytek dopisany do powodów |
+
+Tytuł ostrzeżenia poniżej 5% zależy od powodu: „Niska masa ciała”, „Niska masa ciała i spadek masy”, „Spadek masy ciała”
+albo „Bardzo niskie szacowane spożycie”, z dopiskiem „u małego dziecka – wymaga oceny lekarskiej”. Dwa ostatnie są
+rzadkie: pojawiają się, gdy BMI nie jest niskie, a powodem jest bardzo niskie szacowane spożycie.
 
 **Zakres i jednostki.**
 - Masa w kg, wiek w pełnych miesiącach, ubytek w %, spożycie i zapotrzebowanie w kcal/d. Masa w tekście jest taka, jak
@@ -21901,11 +21907,12 @@ najpóźniejszy pomiar (P-SPOZYCIE-MIESIAC).
 
 **Co zostaje.** Progi mediany BMI i 2. centyla, „Brak spodziewanego przyrostu masy”, powody ze spożycia. Niemowlęta do
 1. urodzin i wszyscy od 6. urodzin: wyniki, teksty i kolory bez zmian (porównanie starego i nowego modułu na 120 000
-losowych historii i 3000 pełnych kart: 0 różnic).
+losowych historii i 21 000 pełnych kart, w tym z kilkoma ważeniami w miesiącu: 0 różnic).
 
-**Gdzie to widać.** Karta „Szacowane spożycie energii” na stronie głównej (rozwija się sama także przy informacji),
-karta planu diety i narzędzie „Szacowane spożycie energii” w Gabinecie. W Gabinecie samej karty nie widać, więc
-komunikat jest po otwarciu narzędzia, jak dotąd w każdym wieku; o ubytku masy pisze tam też „Porównanie pomiarów”.
+**Gdzie to widać.** Karta „Szacowane spożycie energii” na stronie głównej (rozwija się sama także przy informacji)
+i narzędzie „Szacowane spożycie energii” w Gabinecie. W Gabinecie samej karty nie widać, więc komunikat jest po otwarciu
+narzędzia, jak dotąd w każdym wieku; o ubytku masy pisze tam też „Porównanie pomiarów”. Karta planu diety nie pokazuje
+ostrzeżeń o historii masy u dziecka do 6. urodzin, także dotąd: nie ma tam listy diet, a ostrzeżenia są przy niej.
 Informacja ma zwykły kolor tekstu i zwykłą ramkę karty, nie pulsuje. W zaleceniach i planie PDF dla rodzica tych tekstów
 nie ma, zmienia się tam tylko zapotrzebowanie.
 
@@ -21924,6 +21931,7 @@ nie ma, zmienia się tam tylko zapotrzebowanie.
 | chł. 5 l. 11 mies., 115,5 cm, PAL 1,4, 21,5 → 21,0 kg w miesiąc | 1061, pomarańczowe, utrzymanie 1184 | 1270, informacja (2,3%), utrzymanie 1392 |
 | chł. 6 l. 0 mies., 116 cm, PAL 1,4, 21,5 → 21,0 kg w miesiąc | 1063, pomarańczowe, utrzymanie 1185 | bez zmian |
 | dz. 12 l. 10 mies., 153 cm, PAL 1,6, 42 → 36 kg w 4 mies. | 1280, czerwone, utrzymanie 1623 | bez zmian |
+| chł. 3 l. 7 mies., 96,5 cm, PAL 1,4, trzy ważenia w tym miesiącu: 13,2 kg (10.06, ta wizyta), 14,5 kg (20.06) i 13,6 kg bez dnia | czerwone, utrzymanie 970 | czerwone (6,2%, od 14,5 do 13,6 kg), utrzymanie 1142 |
 
 **Rachunek ręczny do pierwszego przykładu.** Zapotrzebowanie przy 14,5 kg to 1167,3, a przy 14,0 kg 1158,8 kcal/d,
 średnia 1163,0. Ubytek: 0,5 kg × 7700 / 30,4375 dnia = 126,5 kcal/d. Jest: 1163,0 − 126,5 = 1037. Dotąd:
@@ -21949,17 +21957,16 @@ nie ma, zmienia się tam tylko zapotrzebowanie.
 **Ograniczenia.**
 - Mały ubytek nie wyklucza choroby: 31 z 73 chorych do 18 lat z nową cukrzycą straciło mniej niż 5% masy (Pocecco M
   i wsp. 1993, PMID 8159583, z opisu). Dlatego informacja pyta o pragnienie i oddawanie moczu. Poniżej 2% nie ma nic.
-- Bez komunikatu, jak dotąd: brak przyrostu bez spadku; dwa ważenia w tym samym miesiącu wieku bez wcześniejszych; jeden
-  pomiar przy prawidłowym BMI; dziecko z nadmiarem masy, które chudnie powoli; niemowlę do 1. urodzin (karta go nie
-  pokazuje).
+- Bez komunikatu, jak dotąd: brak przyrostu bez spadku; ważenia tylko z jednego miesiąca wieku, gdy wiadomo, które jest
+  ostatnie; jeden pomiar przy prawidłowym BMI; dziecko z nadmiarem masy, które chudnie powoli; niemowlę do 1. urodzin
+  (karta go nie pokazuje).
+- Kilka ważeń z jednego miesiąca o nieznanej kolejności i nic wcześniejszego: dotąd ostrzegało już 0,1 kg mniej między
+  dwoma ostatnimi w tabeli. Teraz obowiązuje próg 2%, a za ostatnie uchodzi ważenie, które jest ostatnie w tabeli.
 - Czerwone ostrzeżenie może być na wyrost: w czasie powrotu do masy po chorobie (znika, gdy ubytek spadnie poniżej 5%),
   po leczeniu otyłości, gdy BMI jest już prawidłowe, po ustąpieniu obrzęków i przy błędnie wpisanej wysokiej masie.
   Tekst podaje obie masy i wiek, więc błąd wpisu widać.
 - Wynik zmienia się skokiem w dniu 6. urodzin (przykłady 5 l. 11 mies. i 6 l. 0 mies.). Skok działa też odwrotnie:
   22,0 → 20,5 kg w pół roku (6,8%) jest czerwone w wieku 5 l. 11 mies., a w wieku 6 l. 0 mies. nie ma nic, jak dotąd.
-- Dziecko z nadmiarem masy i ubytkiem od 2% do poniżej 5%: zdanie „Historia masy wykazuje cechy ryzyka…” w karcie planu
-  zastępuje informacja. Okno „Dieta i zalecenia” w Gabinecie nie powtarza komunikatów o masie, więc jej nie pokazuje.
-  Alarm zbyt szybkiego ubytku (`tempoZaSzybkie`) działa jak dotąd.
 
 **Akceptacja kliniczna:** właściciel, 2026-12-23 („Przyjmuję wszystkie trzy”).
 Testy: `tests/unit/ryzyko-male-dzieci.test.mjs`, `tests/e2e/gabinet-spozycie-male-dziecko.spec.mjs`.
