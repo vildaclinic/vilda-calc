@@ -49872,7 +49872,7 @@ W aplikacji przejście wprost z A do B przez „Bazę pacjentów” pytało już
 
 **Wdrożenie.** Od razu przy wydaniu; zapis danych i sejf bez zmian. **Cofnięcie** = rewert PR.
 
-## Leczenie otyłości — teksty wg ChPL, część 3: Mysimba przy chorobie nerek i wątroby, wiek od 75 lat, BMI na początku leczenia, ocena u dzieci, próg 25 % (P-OTYLOSC-CHPL-3, Z28–Z31, SW 1.1.884, `obesity_therapy.js` 19, `lab_clinical_panels.js` 144, `vilda_postepy_doroslego_dane.js` 5, 2026-12-23)
+## Leczenie otyłości — teksty wg ChPL, część 3: Mysimba przy chorobie nerek i wątroby, wiek od 75 lat, BMI na początku leczenia, ocena u dzieci, próg 25 % (P-OTYLOSC-CHPL-3, Z28–Z31, SW 1.1.883, `obesity_therapy.js` 18, `lab_clinical_panels.js` 144, `vilda_postepy_doroslego_dane.js` 5, 2026-12-23)
 
 **Podstawa.** Ustalenia Z28–Z31 z porównania aplikacji z ChPL (plan `docs/OTYLOSC_DO_KARTY_PLAN.md`, „Ustalenia z
 porównania z ChPL”). Właściciel przyjął propozycje 2026-12-23. Dokładne brzmienia z tabeli niżej wymagają jego akceptacji
