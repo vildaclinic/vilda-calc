@@ -1394,6 +1394,59 @@ describe('odczyt, który się nie kończy, i edycja w toku', () => {
     expect(h.lista()).toEqual(['start 2026-05-05 120', 'continue 2026-11-11 115']);
   });
 
+  // P-OTYLOSC-FORMULARZ-PACJENT: tę funkcję woła reset pól kart DocPro (docpro_state_persist.js) przy wczytaniu pacjenta,
+  // po „Wyczyść” i po zmianie pacjenta w innej ramce. Pól wspólnych (wiek, lek) nie czyści — robi to sam reset.
+  it.each([
+    ['ta sama pacjentka wczytana ponownie', PID],
+    ['inny pacjent z punktami o tych samych numerach', 'fikcyjny-pacjent-drugi'],
+  ])('reset pól kart kończy edycję — %s: nowa wizyta nie nadpisuje punktu', async (_, pid) => {
+    const h = strona(); await h.gotowe;
+    h.window.obesityEditTherapyPoint('p-sie');
+    h.window.obesityTherapyMonitorZakonczEdycje();
+    expect(h.window.obesityTherapyPointEditingId()).toBe('');
+    expect(['obesityDate', 'obesityWeight', 'obesityHeight', 'obesityDose'].map((id) => h.document.getElementById(id).value)).toEqual(['', '', '', '']);
+    await h.wczytaj(PUNKTY, pid);
+    await h.dodaj('continue', '2026-11-11', 7, 74, 163);
+    expect(h.lista()).toEqual(['start 2026-04-14 80', 'continue 2026-08-04 77', 'continue 2026-11-11 74']);
+  });
+
+  it('reset pól kart bez trwającej edycji: komunikat o nieudanym zapisie zostaje', async () => {
+    const h = strona(); await h.gotowe;
+    h.psuj();
+    await h.dodaj('continue', '2026-10-13', 6, 75.2, 162.9);
+    h.window.obesityTherapyMonitorZakonczEdycje();
+    expect(h.komunikat()).toBe(ZOSTAJE);
+    expect(h.lista()).toHaveLength(3);
+  });
+
+  it('reset pól kart w trakcie edycji niczego nie zapisuje i nie rusza listy — może ona jeszcze być poprzedniego pacjenta', async () => {
+    const h = strona(); await h.gotowe;
+    h.window.obesityEditTherapyPoint('p-sie');
+    const przed = [JSON.stringify(h.magazyn()), h.s.notatki.length, JSON.stringify(h.window.obesityTherapyPoints)];
+    h.window.obesityTherapyMonitorZakonczEdycje(); await chwila(5);
+    expect([JSON.stringify(h.magazyn()), h.s.notatki.length, JSON.stringify(h.window.obesityTherapyPoints)]).toEqual(przed);
+  });
+
+  // Po „Wstecz” przeglądarka sama wpisuje w pola to, co stało w nich przed wyjściem ze strony — bez zdarzeń i bez pytania,
+  // czyj jest wpis. Powstrzymuje ją tylko autocomplete="off". Wpis tego samego pacjenta przywraca kopia robocza aplikacji.
+  it('pola formularza na stronie mają autocomplete="off"', () => {
+    const html = fs.readFileSync(path.join(ROOT, 'docpro.html'), 'utf8');
+    for (const id of ['obesityAge', 'obesityAgeMonths', 'obesityWeight', 'obesityHeight', 'obesityDate', 'obesityDose', 'obesityMonDrug']) {
+      expect(html.match(new RegExp(`<(?:input|select) id="${id}"[^>]*>`))?.[0], id).toContain('autocomplete="off"');
+    }
+  });
+
+  // Kopia robocza bywa odtwarzana, zanim obesity_therapy.js wypełni listę. Przeglądarka odrzuca wtedy lek, którego nie ma
+  // wśród opcji, więc te same leki muszą stać w znacznikach strony.
+  it('lista leków na stronie ma te same pozycje co katalog leków', () => {
+    const html = fs.readFileSync(path.join(ROOT, 'docpro.html'), 'utf8').match(/<select id="obesityMonDrug"[^>]*>([\s\S]*?)<\/select>/)[1];
+    const katalog = fs.readFileSync(path.join(ROOT, 'obesity_therapy.js'), 'utf8')
+      .replace(/\\u([0-9a-fA-F]{4})|\\x([0-9a-fA-F]{2})/g, (_, u, x) => String.fromCharCode(parseInt(u || x, 16)));
+    const leki = [...katalog.matchAll(/key:"([^"]+)",label:"([^"]+)"/g)].map((m) => [m[1], m[2]]);
+    expect(leki.length).toBeGreaterThan(0);
+    expect([...html.matchAll(/<option value="([^"]*)">([^<]*)<\/option>/g)].map((m) => [m[1], m[2]])).toEqual([['', '– wybierz –'], ...leki]);
+  });
+
   it('zapis u poprzedniego pacjenta zawiódł już po zmianie pacjenta: komunikat mówi, o kogo chodzi', async () => {
     const h = strona(); await h.gotowe;
     let zawiedz; h.psuj(() => new Promise((_ok, nie) => { zawiedz = () => nie(new Error(BRAK_MIEJSCA)); }));
