@@ -28,8 +28,8 @@ async function emptySyntheticAccount(page, shell) {
 
 // Test dotyczy statusu w nagłówku, więc konto podstawowe dostaje rekord z historią pomiarów
 // w formacie Free (growthBasic, #1362). Konto Free z rekordem zapisanym w PRO
-// (advanced.data.measurements) czeka na decyzję właściciela; ten przypadek obejmuje
-// same-patient-reload-guard.spec.mjs.
+// (advanced.data.measurements) sprawdza same-patient-reload-guard.spec.mjs, czerwony do osobnej poprawki
+// (decyzja właściciela z 2026-12-22: zmiana masy lub wzrostu nie usuwa pomiarów ze „Spożycia”).
 function basicPatient() {
   const patient = fictionalPatient();
   const { measurements, ...data } = patient.advanced.data;

@@ -119,7 +119,7 @@ export async function watchTabLocks(page, { idleMs = null, onlyFrame = null, pat
         const unlockedLeft = all.filter(other => { try { return other.VildaVault?.isUnlocked(); } catch (_) { return false; } }).length;
         const patientKeys = Object.keys(sessionStorage).filter(key => {
           const value = String(sessionStorage.getItem(key));
-          return !key.startsWith('__e2e') && (/Zmyslona|Weronika|2014-11-10/.test(value) || (id && value.includes(id))
+          return !key.startsWith('__e2e') && (/Zmyslona|Weronika|2014-11-10|2026-05-10/.test(value) || (id && value.includes(id))
             || (key === homaRef && value !== ''));
         });
         log.push({ path: view.location.pathname, reason, at: Date.now(), unlockedLeft, patientKeys });
@@ -206,7 +206,7 @@ const startFormPatient = start => start.evaluate(() => ({
 }));
 
 // Szkic formularza w sharedUserData (jeśli jest): pola, które niosą dane fikcyjnej pacjentki. Sprawdzamy
-// po nazwach pól w całym drzewie szkicu (korzeń, _vildaPersist.byId), a nie gołe liczby w surowym JSON, bo te
+// po nazwach pól w całym drzewie szkicu (korzeń, _vildaPersist.byId, wiersze tabel pomiarów), a nie gołe liczby w surowym JSON, bo te
 // trafiałyby np. w znaczniki czasu. Daty urodzenia i pomiaru łapie też wyrażenie w tabState. Płeć 'F'
 // pacjentki odróżnia się od domyślnego 'M' pustego formularza.
 const sharedDraftPatientFields = start => start.evaluate(({ sex, numbers, dates }) => {
@@ -219,7 +219,7 @@ const sharedDraftPatientFields = start => start.evaluate(({ sex, numbers, dates 
     if (!value || typeof value !== 'object') return;
     for (const [key, item] of Object.entries(value)) {
       const where = path + '.' + key;
-      if (Object.hasOwn(numbers, key) && item !== '' && item != null && Number(item) === numbers[key]) found.push(where);
+      if (Object.hasOwn(numbers, key) && item !== '' && item != null && numbers[key].includes(Number(item))) found.push(where);
       else if (typeof item === 'string' && dates.some(date => item.includes(date))) found.push(where);
       else if (key === 'sex' && item === sex) found.push(where);
       else if (key === 'pubertyAssessment' && item && typeof item === 'object'
@@ -230,7 +230,15 @@ const sharedDraftPatientFields = start => start.evaluate(({ sex, numbers, dates 
   walk(root, 'sharedUserData');
   return found;
 }, { sex: PATIENT.user.sex,
-  numbers: { height: PATIENT.user.height, weight: PATIENT.user.weight, age: PATIENT.user.age, ageMonths: PATIENT.user.ageMonths },
+  // Te same dane pod nazwami z formularza, z wierszy tabel (ht, wt, ageY, ageM), z historii pomiarów
+  // (ageMonths jako pełne miesiące) i z „Obliczeń wzrostowych” (current…).
+  numbers: {
+    height: [PATIENT.user.height], ht: [PATIENT.user.height], currentHeight: [PATIENT.user.height],
+    weight: [PATIENT.user.weight], wt: [PATIENT.user.weight], currentWeight: [PATIENT.user.weight],
+    age: [PATIENT.user.age], ageY: [PATIENT.user.age], ageM: [PATIENT.user.ageMonths],
+    ageMonths: [PATIENT.user.ageMonths, PATIENT.user.age * 12 + PATIENT.user.ageMonths],
+    currentAgeMonths: [PATIENT.user.age * 12 + PATIENT.user.ageMonths],
+  },
   dates: [PATIENT.user.dobISO, '10.11.2014', PATIENT.user.measuredAtISO, '10.05.2026'] });
 
 // Po zalogowaniu: pusty formularz, brak oceny pokwitania i wczytanego pacjenta, pamięć karty bez danych pacjentki.

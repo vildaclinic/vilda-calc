@@ -50,7 +50,7 @@ function wpisz(page, pola) {
 
 /* Do końca odtwarzania sesji po wczytaniu strony aplikacja odmawia zapisu. */
 async function zapisz(page) {
-  await page.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
+  await page.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready, null, { timeout: 10_000 });
   expect(await page.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
 }
 
@@ -153,7 +153,7 @@ test('zablokowane pole tożsamości nie otwiera podpowiedzi pacjenta; wolne pole
   // Pomiar wpisujemy po natywnej pauzie Clear/restore. Wpisy podczas tej pauzy
   // mogą dostać visitId dopiero przy wyborze podpowiedzi i unieważnić otwarty strażnik.
   await expect.poll(() => page.evaluate(() => window.VildaPersistence.isAutosaveSuppressed()),
-    { message: 'zakończyła się pauza autosave po wyczyszczeniu', timeout: 20_000 }).toBe(false);
+    { message: 'zakończyła się pauza autosave po wyczyszczeniu', timeout: 10_000 }).toBe(false);
   expect((await stan(page)).lastNameRo).toBe(false);
   // Bez danych wizyty sekcja wyników (a z nią karta zaawansowana) jest zwinięta — dajemy same liczby, bez nazwiska.
   await wpisz(page, { sex: 'F', age: '9', ageMonths: '2', weight: '30', height: '134' });
@@ -217,7 +217,7 @@ test('docpro.html: to samo zachowanie na drugiej stronie, z kontrolą pozytywną
   // Kontrola pozytywna na tej stronie: po wyczyszczeniu podpowiedź działa.
   await page.evaluate(() => window.clearAllData());
   await expect.poll(() => page.evaluate(() => window.VildaPersistence.isAutosaveSuppressed()),
-    { message: 'zakończyła się pauza autosave po wyczyszczeniu', timeout: 20_000 }).toBe(false);
+    { message: 'zakończyła się pauza autosave po wyczyszczeniu', timeout: 10_000 }).toBe(false);
   expect((await stan(page)).lastNameRo).toBe(false);
   await page.locator('#lastName').click();
   await page.keyboard.type('Fik');
