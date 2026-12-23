@@ -47711,6 +47711,40 @@ wróciłyby na listę z dawną treścią. U tych pacjentów ocena znów liczyła
 byłby widoczny. Jednakowe poprawki i podwójne usunięcia znów byłyby „dwiema wersjami”. Tak samo widzi je urządzenie jeszcze
 niezaktualizowane, dlatego oba urządzenia trzeba zaktualizować razem.
 
+## Leczenie otyłości — redukcja równa progowi jest osiągnięta (P-OTYLOSC-PROG-DOKLADNY, SW 1.1.863, `obesity_response_criteria.js` 7, `vilda_postepy_doroslego.js` 11, 2026-12-22)
+
+**Zmiana kliniczna: TAK** (ocena odpowiedzi wg ChPL przy redukcji równej progowi). Przypadki PD-1…PD-4 właściciel przyjął klinicznie 2026-12-23.
+Progi, okna, leki i populacje się nie zmieniają. To poprawka obliczenia: kod od początku miał regułę „co najmniej”.
+
+**Źródło.** ChPL w brzmieniu już przyjętym w P-CHPL i Z17: Saxenda pkt 4.1 (dorośli: zmniejszenie masy „o co najmniej 5%”; 6–17 lat:
+BMI albo BMI z‑score „o co najmniej 4%”), Mysimba pkt 4.1 i 4.2 („co najmniej 5%”), Wegovy pkt 4.1 (12–17 lat: BMI „o co najmniej
+5%”). Pasma i odzysk w „Postępach” — `vilda_postepy_doroslego_dane.js`, bez zmian.
+
+**Dotąd.** Redukcja 112 → 106,4 kg to dokładnie 5%, ale komputer liczy (106,4 − 112) / 112 · 100 = −4,999999999999995. Porównanie
+z progiem wypadało więc „poniżej”. Karta pisała „Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić” i zaraz obok
+„Osiągnięto −5,0%”, a „Postępy”: „brakuje jeszcze 0,0 kg”. Zależało to od samych liczb: 100 → 95 kg działało poprawnie.
+
+**Skala.** Masy 70–180 kg co 0,1 kg: 21 z 56 par dających dokładnie 5% i 42 ze 111 par dających dokładnie 10%. Próg 4% (BMI przy
+stałym wzroście policzony z tych samych par): 19 z 45.
+
+**Teraz.** Porównania z progiem mają zapas 0,000000001 punktu procentowego, taki sam jak statystyki bazy
+(`vilda_patients_list.js`). Obejmuje to ocenę wg ChPL (Karta, DocPro, „Postępy”), pasma i utratę pasma w „Postępach”, kolor zmiany
+masy i BMI oraz alarm „Odzyskano ponad 25 %”, który pojawiał się także przy odzyskaniu dokładnie 25%.
+
+| | Wejście (dorosły, Saxenda 3,0 mg, okno oceny otwarte) | Dotąd | Teraz |
+|---|---|---|---|
+| PD-1 | 112 → 106,4 kg (dokładnie −5%) | „Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić” | „Odpowiedź wystarczająca — kontynuować leczenie” |
+| PD-2 | 112 → 106,5 kg (−4,91%) | niewystarczająca | bez zmian |
+| PD-3 | 100 → 95 kg (dokładnie −5%) | wystarczająca | bez zmian |
+| PD-4 | „Postępy”: 112 → 106,4 kg | pasmo 5% nieosiągnięte, „brakuje jeszcze 0,0 kg” | pasmo 5% osiągnięte, następny próg 10% |
+
+Testy: `tests/unit/kryteria-odpowiedzi-chpl.test.mjs` (wszystkie leki z progiem, każda para mas 40–180 kg i masa o 0,1 kg większa),
+`tests/unit/karta-leczenie.test.mjs` (prawdziwa Karta), `tests/unit/postepy-doroslego-silnik.test.mjs`,
+`tests/unit/postepy-listy-dziennik.test.mjs` (dwa pomiary z jednego dnia, wynik dnia na progu).
+
+**Granice.** Redukcja naprawdę mniejsza od progu dalej go nie sięga, także gdy po zaokrągleniu wygląda tak samo: 100,8 → 95,8 kg to
+−4,96%, na ekranie „−5,0%”, a ocena „niewystarczająca”. Zapis i dane pacjentów bez zmian.
+
 ## Leczenie otyłości — „Przywróć” sprawdza reguły cykli, a „Popraw” pyta przy zmianie cyklu (P-OTYLOSC-PRZYWROC, SW 1.1.858, `vilda_cykle_leczenia.js` 20, `vilda_auth_ui.css` 109, 2026-12-22)
 
 Etap 1 planu `docs/OTYLOSC_DO_KARTY_PLAN.md`, PR 3 (punkt 8). Makieta: plansze K4 i K5 (komputer i telefon), przyjęte przez
@@ -54151,6 +54185,46 @@ Tabela trendu w ramce dziedziczy rozmiar tekstu komórek z motywu strony, jak w 
 **Wdrożenie.** Od razu przy wydaniu; dane, sejf, zapis i synchronizacja bez zmian. **Cofnięcie** = rewert PR: GH znów
 podsumowanie z polami i belka „Dane analityczne”, trend w „Siatkach centylowych”, przycisk notatki „↗ Siatki / punkt GH”.
 
+## P-GH-TREND-TELEFON — „Trend dawki” na telefonie i tablecie: osobny wykres dawki i osobny IGF-1 (`vilda_auth_ui.js`, `vilda_auth_ui.css`, 2026-12-23)
+
+**Zmiana kliniczna: NIE — ta sama treść w czytelnym układzie.** Punkty, „% dawki zalecanej”, dawki w mg/kg i IGF-1 są te
+same, które dostaje dotychczasowy wykres; bez nowych obliczeń, progów i zapisu. Zmiany także na komputerze: linia
+IGF-1 nie łączy dwóch kursów leczenia, a Zakończenie stoi przed nowym Włączeniem z tego samego miesiąca.
+
+**Decyzje właściciela (2026-12-23, „TD według rekomendacji”, makieta etapu 4c, plansze TD1–TD6).** 1 — dwa wykresy zamiast
+jednego; 2 — część podpisów przy wielu punktach; 3 — „% zalecanej” w tabeli i mniejszy tekst; 4 — przerwa w linii IGF-1
+między kursami, także na komputerze; 5 — tablet jak telefon, komputer poza punktem 4 bez zmian.
+
+**Dlaczego.** Wykres z dwiema skalami (rysunek 620 × 266) zmniejszał się razem z napisami: na telefonie do 4–6 px, na
+tablecie do 8–11 px.
+
+**Reguły.**
+- Nowy układ (`Td_wykresy`, `Td_tabela`) działa tylko w karcie leczenia (`Pl` z `{ karta: true }`), gdy na wykres jest mniej niż
+  560 px (`Td_PROG`). Mierzy się miejsce na wykres (`ResizeObserver`), nie ekran, więc obrót telefonu i wąskie okno na komputerze też
+  zmieniają układ. Bez `ResizeObserver` i w „Siatkach centylowych” (trend z samego Terminarza) — układ dotychczasowy.
+- Rysunek jest w skali 1:1 (napisy osi 12 px, wartości 13 px). Oba wykresy mają tę samą oś wieku i to samo miejsce na opisy
+  z lewej (większe z dwóch), więc ta sama wizyta stoi w jednej linii: pełne lata, a gdy w okresie
+  leczenia są mniej niż dwa — wiek pierwszego i ostatniego punktu.
+- Dawka: „% zalecanej” z linią 100%, a gdy program nie ma dawki zalecanej — mg/kg (Increlex na podanie) z opcjonalnym pasem
+  „typowy zakres”. Dawka obowiązuje do następnego punktu (schodki); bez odcinka między kursami i przez punkt bez „% zalecanej”;
+  zmiana preparatu — 🔄 i kolor preparatu.
+- IGF-1: odcinki między kolejnymi wynikami tego samego kursu. Bez wyników — jeden wykres i „IGF-1 — brak danych”.
+- Podpisy: zawsze ostatni i pierwszy (pierwszy, o ile nie nachodzi na ostatni), potem największy, najmniejszy i pozostałe od
+  najnowszego, o ile nie nachodzą na wybrane. Podpis nie zasłania innego punktu i stoi po tej stronie linii 100%, po której jest
+  dawka. Gdy nie ma takiego miejsca, dodatkowego podpisu nie ma (wartość jest w tabeli), a pierwszy i ostatni stają w miejscu
+  najmniej kolidującym — zdarza się to przy bardzo gęstych wizytach.
+- Tabela: „NN% zalecanej” pod dawką (tylko gdy procent istnieje), jednostka IGF-1 w nagłówku; wartości jak w dotychczasowej.
+- `gl` i `ml` (układ dla komputera): jedna linia IGF-1 na kurs (`Td_kursami`); jeden kurs — ta sama linia co dotąd.
+- Kolejność punktów: wiek, a przy równym wieku numer kursu. Zakończenie i następne Włączenie w jednym miesiącu (dawne albo
+  scalone dane) dają jedną przerwę bez względu na kolejność zapisu, także na komputerze (tabela i linia dawki).
+
+**Testy.** `tests/unit/karta-leczenie.test.mjs` („P-GH-TREND-TELEFON …”); `tests/e2e/karta-gh-trend-telefon-mobile.spec.mjs`
+(320, 360, 390, 820, 1024 i 1280 px: liczba wykresów, najmniejszy napis, nachodzenie na napisy i punkty, przewijanie w bok, lek raz w tygodniu, przerwa między kursami).
+Zmienione oczekiwania z tej zmiany: `karta-leczenie-etap3-mobile` (na telefonie układ `.vilda-kg-trend-waski`, wszystkie
+wykresy w ramce), `karta-gh-preparat-biezacy-mobile` („% zalecanej” w komórce dawki). Safari na iPhonie nie sprawdzono.
+
+**Cofnięcie** = rewert PR: jeden wykres z dwiema skalami na każdej szerokości.
+
 ## P-GH-ODCISK-PUNKTU — porównanie punktów GH bez pól zagnieżdżonych zostaje (decyzja właściciela 2026-12-11, bez zmiany działania; komentarze w `vilda_gh_punkty_karta.js` v14 i `vilda_patient_treatment_ui.js` v27, SW 1.1.744)
 
 **Decyzja właściciela (2026-12-11).** Po poprawce „Napraw identyfikatory” w PR #1260 (kopia = te same dane we wszystkich
@@ -58523,6 +58597,67 @@ samych liczbach, także kolejny wiersz starego zapisu bez ID, zachowuje
 swoje miejsce w historii. Obliczenie spożycia, jego jednostki i reguły
 zaokrąglania pozostają zgodne z dotychczasowym algorytmem.
 
+
+### P-PRO-HISTORY • Odświeżenie strony poza Startem (2026-12-22)
+
+**Problem.** Po odświeżeniu strony (F5, aktualizacja aplikacji) wraca ten panel,
+który był otwarty, na przykład DocPro, a Start odtwarza szkic wizyty w tle. Od
+2026-11-07 dwie zapisane historie pomiarów zachowują własne wiersze
+(P-STAN-PRODUCENCI). Zasada nie obejmowała Startu w tle, bo nie ma on prawa zapisu
+(P-SESJA-AKTYWNY-AUTOR). Łączył więc „Wzrastanie” i „Szacowane spożycie energii” po
+kolejności, a krótszą tabelę uzupełniał pomiarami z dłuższej. U pacjenta leczonego
+hormonem wzrostu do „Spożycia” trafiały tak również wiersze podań GH. DocPro liczy
+spożycie z tabeli Startu, dlatego dopisane pomiary zmieniały wynik i ostrzeżenia,
+a po zmianie masy albo zakończeniu wizyty trafiały do szkicu i do zapisu. Gdy pomiar
+miał identyfikator i stał w tabeli dwa razy, DocPro odmawiał zapisu, a „Zakończ
+wizytę” zostawiało wizytę otwartą.
+
+**Zasada.** Gdy szkic ma pomiary „Spożycia”, Start odtwarzany w tle przyjmuje obie
+historie tak samo jak Start otwarty na ekranie.
+- Dwie zapisane historie wracają bez zmian. Żaden pomiar nie przechodzi z jednej
+  tabeli do drugiej i nic nie łączy się po kolejności, także później, gdy lekarz
+  zmienia masę lub wzrost w DocPro. Łączy tylko wspólny identyfikator, jak dotąd.
+- Gdy szkic nie ma pomiarów „Spożycia” albo nie ma historii „Wzrastania”, w drugiej
+  tabeli powstaje robocza kopia, jak dotąd. Dotyczy to też „Spożycia” zapisanego
+  jako puste: na Starcie otwartym na ekranie zostaje puste, a Start w tle wypełnia je
+  pomiarami ze „Wzrastania”. Bez nich DocPro po odświeżeniu odmawiałby zapisu wizyty.
+  „Wzrastanie” zapisane jako puste zostaje puste także w tle, jak na Starcie na ekranie.
+- Zmiana działa tylko w pamięci otwartej strony. Start w tle nadal niczego nie
+  zapisuje (P-SPOZYCIE-SESJA).
+- Dotyczy wyłącznie odtworzenia szkicu. Wczytanie pacjenta, przywrócenie wersji
+  i przyjęcie danych z bazy nadal wymagają prawa zapisu. Bez potwierdzonego planu
+  konta i w panelu z danymi innego pacjenta nic się nie zmienia.
+
+**Wcześniejsze zapisy.** Zapisane wizyty się nie zmieniają. Pomiary dopisane przez ten
+błąd są prawdziwymi pomiarami pacjenta ze „Wzrastania”. Zostają w „Spożyciu” i przechodzą
+do następnej wizyty. Pomiar powtórzony bez identyfikatora po wczytaniu wizyty liczy się
+raz, jak dotąd.
+
+**Wpływ kliniczny: TAK.** Po odświeżeniu strony szacowane spożycie (kcal/d), porównanie
+z oczekiwanym przyrostem i ostrzeżenia o spadku masy liczą się z tych samych pomiarów
+co przed odświeżeniem. Pomiar, który jest tylko we „Wzrastaniu”, nie wpływa na nie ani
+przed odświeżeniem, ani po nim. Wyjątek to puste „Spożycie”: po odświeżeniu wynik liczy
+się, jak dotąd, z kopii pomiarów „Wzrastania”. Wzory, progi, jednostki i normy bez zmian. Populacja:
+dzieci i młodzież w PRO, gdy w „Spożyciu” brakuje części pomiarów ze „Wzrastania”,
+także samych wierszy podań GH.
+
+**Przykład (osoba fikcyjna).** Chłopiec, nowa wizyta 13 l. 5 mies., 160,4 cm, 47,6 kg,
+PAL 1,6. „Spożycie” ma jeden wcześniejszy pomiar: 12 l. 6 mies., 43 kg. „Wzrastanie” ma
+go również, a oprócz niego 7 l. 0 mies. 23,9 kg, 9 l. 0 mies. 29,9 kg, 10 l. 0 mies.
+33 kg, 12 l. 0 mies. 40 kg i 13 l. 0 mies. 46 kg.
+
+| Krok w DocPro | Przed zmianą | Po zmianie |
+|---|---|---|
+| zapis 47,6 kg | 2409 kcal/d z 2 pomiarów | tak samo |
+| odświeżenie strony | 2428 kcal/d z 7 pomiarów, 12 l. 6 mies. dwa razy | 2409 kcal/d z 2 pomiarów |
+| poprawka na 47,7 kg i zapis | 2435 kcal/d, w zapisie 7 pomiarów | 2412 kcal/d, w zapisie 2 pomiary |
+| „Zakończ wizytę” po odświeżeniu, pomiary z identyfikatorem | odmowa zapisu, wizyta zostaje otwarta | wizyta zakończona, zapis bez zmian |
+| odświeżenie, gdy „Wzrastanie” ma też 13 l. 4 mies. 50 kg | 1435 kcal/d, „Wykryto ryzyko zaburzeń odżywiania”, korekta −15% | 2409 kcal/d bez ostrzeżenia, jak przed odświeżeniem |
+
+Testy: `tests/unit/historie-start-w-tle.test.mjs` (Start na ekranie i w tle: krótsza,
+równa, dłuższa i brakująca historia, z identyfikatorami i bez; puste „Spożycie”
+w tle; brak zapisu z tła), `tests/e2e/docpro-odswiezenie-historie.spec.mjs` (zapis i „Zakończ wizytę”
+w DocPro po odświeżeniu). Status: zgoda właściciela na naprawę z 2026-12-22.
 
 ### P-PRO-HISTORY • Pomiar historyczny i źródło danych w PRO (2026-12-17)
 

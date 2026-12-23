@@ -195,6 +195,9 @@ const O_BEZ_WZROSTU = [OB('b-w', 'start', '2026-02-17', 17, 2, 91.9, 157, '0,25 
   OB('b-k2', 'continue', '2026-11-10', 17, 11, 80, null, '2,4 mg')];
 // Dorośli: Saxenda (próg z masy, 4 tyg. zwiększania + 12 tyg.) i Wegovy (ocena kliniczna, bez progu).
 const A_SAX = [OB('s-w', 'start', '2026-01-12', 40, 1, 104, 170, '0,6 mg', SAXENDA), OB('s-k', 'continue', '2026-05-12', 40, 5, 97, 170, '3,0 mg', SAXENDA)];
+// P-OTYLOSC-PROG-DOKLADNY: dokładnie −5% (w obliczeniu −4,999999999999995) i o 0,1 kg mniej.
+const A_SAX_5 = [OB('5-w', 'start', '2026-01-12', 40, 1, 112, 170, '0,6 mg', SAXENDA), OB('5-k', 'continue', '2026-05-12', 40, 5, 106.4, 170, '3,0 mg', SAXENDA)];
+const A_SAX_49 = [A_SAX_5[0], { ...A_SAX_5[1], weight: 106.5 }];
 const A_WEG = [OB('a-w', 'start', '2026-01-12', 47, 1, 120, 180, '0,25 mg'), OB('a-k', 'continue', '2026-06-09', 47, 6, 106.2, 180, '2,4 mg')];
 const O_BEZ_STARTU = [OB('n-k1', 'continue', '2026-02-17', 17, 2, 91.9, 157, '1 mg'), OB('n-k2', 'continue', '2026-11-10', 17, 11, 79.4, 157.4, '2,4 mg')];
 const O_DWA_WLACZENIA = [OB('d-w1', 'start', '2026-02-17', 17, 2, 91.9, 157, '0,25 mg'), OB('d-w2', 'start', '2026-06-09', 17, 6, 85, 157, '0,25 mg'),
@@ -394,6 +397,8 @@ describe('P-KARTA-LECZENIE — pigułka oceny (D1): tylko trzy stany, z tytułu 
     ['odpowiedź wystarczająca', O_PASS, GOOD, 'good', 'Odpowiedź wystarczająca — kontynuować leczenie'],
     ['odpowiedź niewystarczająca (twardy próg)', O_FAIL, BAD, 'bad', 'Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić'],
     ['dorosły, Saxenda, wystarczająca', A_SAX, GOOD, 'good', 'Odpowiedź wystarczająca — kontynuować leczenie'],
+    ['dorosły, Saxenda, dokładnie −5% (112 → 106,4 kg)', A_SAX_5, GOOD, 'good', 'Odpowiedź wystarczająca — kontynuować leczenie'],
+    ['dorosły, Saxenda, −4,9% (112 → 106,5 kg)', A_SAX_49, BAD, 'bad', 'Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić'],
   ];
   for (const [opis, punkty, pigulka, klasa, tytul] of przypadki) {
     it(`${opis} → pigułka „${pigulka}”, a pole oceny „${tytul}”`, () => {
@@ -3093,6 +3098,237 @@ describe('P-OTYLOSC-PRZYWROC — reguły cykli przy „Przywróć” i „Popraw
       expect(o.msg()).toEqual(['err', 'Ta data nie należy do aktywnego cyklu leczenia. Nowy cykl zaczyna się od Włączenia — dodaj je w DocPro przy wizycie.']);
       expect(dni(d)).toEqual(['2026-04-14', '2026-07-14', '2026-09-01']);
     });
+  });
+});
+
+// P-GH-TREND-TELEFON (decyzje właściciela TD 1–5, 2026-12-23): „Trend dawki” na telefonie i tablecie — dwa wykresy i tabela
+// z „% zalecanej”, gdy na wykres jest mniej niż 560 px; szerzej wykres i tabela jak dotąd. Przerwa w linii IGF-1 między
+// kursami leczenia obowiązuje w obu układach. Czytelność i szerokości sprawdza e2e (karta-gh-trend-telefon-mobile.spec.mjs).
+describe('P-GH-TREND-TELEFON — „Trend dawki” na wąskim miejscu', () => {
+  const OMN = { drug: 'Omnitrope 10 mg' };
+  const ZIGF = [GHP('t-w', 'start', 9, 3, 26, 126, 0.027, { ...OMN, igf1: 118 }), GHP('t-k1', 'continue', 10, 3, 29, 133, 0.031, { ...OMN, igf1: 196 }),
+    GHP('t-k2', 'continue', 11, 3, 33, 140, 0.03, { ...OMN, igf1: 243 }), GHP('t-k3', 'continue', 12, 3, 38, 147, 0.032, { ...OMN, igf1: 287 })];
+  const KURSY = [[7, 118], [8, 150], [9, 171], [10, 140], [11, 260]].map(([, igf1], j) => ({ ...GR1[j], igf1 }));
+  const BEZ_PROGRAMU = ZIGF.map((p) => ({ ...p, program: null }));
+  /** Trend karty z atrapą ResizeObserver: szerokosc(px) — jak zmiana miejsca na wykres w przeglądarce. */
+  function trend(punkty, { opcje = { odcinki: true }, opcjePl = { karta: true } } = {}) {
+    const K = karta(opcje), obserwowane = [];
+    K.okno.ResizeObserver = class { constructor(f) { this.f = f; } observe(el) { obserwowane.push([el, this.f]); } };
+    const el = K.Pl('pacjent-fikcyjny', punkty, opcjePl);
+    const szerokosc = (px) => obserwowane.forEach(([miara, f]) => {
+      Object.defineProperty(miara, 'clientWidth', { configurable: true, value: px });
+      f();
+    });
+    return { K, el, szerokosc, obserwowane };
+  }
+  const waski = (punkty, px = 288, opcje) => { const t = trend(punkty, opcje); t.szerokosc(px); return t; };
+  const wiersze = (el) => el.querySelectorAll('tr').map((tr) => tr.children.map(tekst));
+  const napisy = (svg) => svg.querySelectorAll('text').map(tekst);
+  const lamane = (el) => el.querySelectorAll('polyline').map((l) => l.getAttribute('points').split(' ').length);
+  const linieIgf = (svg) => svg.querySelectorAll('line[stroke="#7F77DD"]').length;
+
+  it('decyzja 1: dwa wykresy — dawka i pod nią IGF-1, w skali 1:1 (szerokość rysunku = miejsce); bez legendy dawnego wykresu', () => {
+    const { el } = waski(ZIGF);
+    const svg = el.querySelectorAll('svg');
+    expect(svg.map((s) => [s.getAttribute('viewBox'), s.getAttribute('width'), s.getAttribute('aria-label')])).toEqual([
+      ['0 0 288 168', '288', 'Wykres dawki GH w procentach dawki zalecanej — wartości w tabeli niżej'],
+      ['0 0 288 142', '288', 'Wykres IGF-1 w ng/ml — wartości w tabeli niżej']]);
+    expect(el.querySelectorAll('.vilda-kg-trend-naglowek').map((n) => n.children.map(tekst))).toEqual([
+      ['Dawka (% zalecanej)', 'Omnitrope 10 mg', '100% = zalecana'], ['IGF-1 (ng/ml)']]);
+    expect(napisy(svg[0])).toEqual(['10', '11', '12', '0', '50', '100', '94%', '79%', '88%', '91%']); // lata, skala, wartości
+    expect(napisy(svg[1])).toEqual(expect.arrayContaining(['118', '196', '243', '287']));
+    expect(linieIgf(svg[1]), 'cztery punkty jednego kursu — trzy odcinki').toBe(3);
+    expect(tekst(el)).not.toContain('% dawki zalecanej');
+    expect(tekst(el.querySelector('.vilda-kg-trend-os'))).toBe('wiek (lata)');
+  });
+
+  it('decyzja 3: tabela z „% zalecanej” pod dawką i jednostką IGF-1 w nagłówku; bez programu — bez procentów', () => {
+    expect(wiersze(waski(ZIGF).el)).toEqual([['Wiek', 'Dawka', 'IGF-1 (ng/ml)'], ['9 l. 3 mies.', '0,027 mg/kg/d79% zalecanej', '118'],
+      ['10 l. 3 mies.', '0,031 mg/kg/d91% zalecanej', '196'], ['11 l. 3 mies.', '0,03 mg/kg/d88% zalecanej', '243'], ['12 l. 3 mies.', '0,032 mg/kg/d94% zalecanej', '287']]);
+    const { el } = waski(BEZ_PROGRAMU);
+    expect(wiersze(el)[1]).toEqual(['9 l. 3 mies.', '0,027 mg/kg/d', '118']);
+    expect(tekst(el.querySelector('.vilda-kg-trend-naglowek').children[0])).toBe('Dawka (mg/kg/d)');
+    // Increlex: dawka jak w dotychczasowej tabeli — dobowa w mg i na podanie
+    const inc = waski(G_INCRELEX);
+    const dawna = inc.K.Pl('pacjent-fikcyjny', G_INCRELEX).querySelectorAll('tr')[1].children[1].textContent;
+    expect(dawna).toContain('na podanie');
+    expect(wiersze(inc.el)[1][1].startsWith(dawna)).toBe(true);
+  });
+
+  it('decyzja 5: próg 560 px w obie strony; 0 px (zakładka schowana) nic nie zmienia; powrót na szerokie miejsce — układ jak na komputerze', () => {
+    const { K, el, szerokosc } = trend(ZIGF);
+    const komputer = K.Pl('pacjent-fikcyjny', ZIGF).children.slice(1).map(drzewo);
+    const uklad = () => el.children.slice(0, -1).map(drzewo); // bez pustego paska pomiaru
+    const ile = () => el.querySelectorAll('svg').length;
+    expect(uklad()).toEqual(komputer);
+    szerokosc(0); expect(ile()).toBe(1);
+    szerokosc(560); expect(ile()).toBe(1);
+    szerokosc(559); expect(ile()).toBe(2);
+    szerokosc(0); expect(ile(), 'schowanie zakładki zostawia układ').toBe(2);
+    szerokosc(320); expect(el.querySelectorAll('svg')[0].getAttribute('width')).toBe('320');
+    expect(el.querySelectorAll('table'), 'jedna tabela').toHaveLength(1);
+    szerokosc(620);
+    expect(tekst(el.children[0])).toContain('% dawki zalecanej');
+    expect(uklad()).toEqual(komputer);
+    // dawka w mg/kg: między legendą a wykresem stoi przełącznik „typowy zakres” — legenda wraca przed niego
+    const mgKg = trend(ZIGF, { opcje: {} }), przed = mgKg.el.children.slice(0, -1).map(drzewo);
+    expect(mgKg.el.querySelectorAll('span[role="button"]')).toHaveLength(1);
+    [320, 288, 620].forEach((px) => mgKg.szerokosc(px));
+    expect(mgKg.el.children.slice(0, -1).map(drzewo)).toEqual(przed);
+  });
+
+  it('nowy układ tylko w karcie leczenia: „Trend leczenia GH” w „Siatkach centylowych” bez obserwatora; bez ResizeObserver karta jak dotąd', () => {
+    expect(trend(ZIGF, { opcjePl: null }).obserwowane).toHaveLength(0);
+    expect(karta({ odcinki: true }).Pl('pacjent-fikcyjny', ZIGF, { karta: true }).children).toHaveLength(3); // legenda, wykres, tabela
+  });
+
+  it('decyzja 4: linia IGF-1 przerwana między kursami — na wąskim i na szerokim miejscu (% zalecanej i mg/kg); jeden kurs — jedna linia', () => {
+    for (const opcje of [{ odcinki: true }, {}]) {
+      const { el, szerokosc } = trend(KURSY, { opcje });
+      expect(lamane(el), 'komputer: kurs 1 — trzy punkty, kurs 2 — dwa').toEqual([3, 2]);
+      expect(lamane(trend(ZIGF, { opcje }).el)).toEqual([4]);
+      szerokosc(288);
+      expect(linieIgf(el.querySelectorAll('svg')[1]), 'telefon: 2 + 1 odcinki zamiast 4').toBe(3);
+    }
+    // punkty te same co dotąd: połączone linie kursów = wszystkie punkty jednej linii bez podziału
+    const punkty = (p) => karta({ odcinki: true }).Pl('pacjent-fikcyjny', p).querySelectorAll('polyline').map((l) => l.getAttribute('points')).join(' ');
+    expect(punkty(KURSY)).toBe(punkty(KURSY.map((p, j) => ({ ...p, type: j ? 'continue' : 'start' }))));
+  });
+
+  it('dawka na wąskim: przerwa między kursami, 🔄 przy zmianie preparatu, bez odcinka przez punkt bez „% zalecanej”', () => {
+    const schodki = (svg) => svg.querySelectorAll('line[stroke-width="2.4"]').length;
+    expect(schodki(waski(ZIGF).el.querySelector('svg'))).toBe(6);
+    expect(schodki(waski(KURSY).el.querySelector('svg')), 'kursy 3 + 2 punkty — 3 odcinki').toBe(6);
+    const zmiana = waski(ZIGF.map((p, j) => (j > 1 ? { ...p, drug: 'Genotropin 12 mg' } : p))).el.querySelector('svg');
+    expect(napisy(zmiana).filter((t) => t === '🔄')).toHaveLength(1);
+    expect(napisy(waski(ZIGF).el.querySelector('svg'))).not.toContain('🔄');
+    const luka = waski(ZIGF.map((p, j) => (j === 1 ? { ...p, program: null } : p))).el;
+    expect(schodki(luka.querySelector('svg')), 'tylko odcinek między trzecim a czwartym punktem').toBe(2);
+    expect(wiersze(luka)[2][1]).toBe('0,031 mg/kg/d');
+  });
+
+  it('decyzja 2: przy wielu punktach część podpisów — zawsze pierwszy i ostatni, bez nachodzenia na siebie; wszystkie wartości w tabeli', () => {
+    const GESTO = Array.from({ length: 24 }, (_, j) => GHP(`d${j}`, j ? 'continue' : 'start', 6 + Math.floor(j / 4), (j % 4) * 3, 20, 110 + j, 0.025 + j * 0.0004, { ...OMN, igf1: 101 + j * 7 }));
+    const { el } = waski(GESTO, 218);
+    el.querySelectorAll('svg').forEach((svg, nr) => {
+      const podpisy = svg.querySelectorAll('text[font-weight="700"]').map((t) => ({ x: +t.getAttribute('x'), t: tekst(t), kon: +t.getAttribute('x') + t.textContent.length * 4.2, pocz: +t.getAttribute('x') - t.textContent.length * 4.2 }))
+        .sort((a, b) => a.x - b.x);
+      // IGF-1 rośnie co 7 px — podpis środkowego punktu zasłaniałby sąsiedni, zostają pierwszy i ostatni.
+      expect(podpisy.length).toBeGreaterThan(nr ? 1 : 2);
+      expect(podpisy.length).toBeLessThan(24);
+      podpisy.slice(1).forEach((p, j) => expect(p.pocz, `${podpisy[j].t} i ${p.t}`).toBeGreaterThan(podpisy[j].kon));
+      expect(podpisy[0].pocz).toBeGreaterThan(0);
+      expect(podpisy.at(-1).kon).toBeLessThanOrEqual(218);
+    });
+    const igf = el.querySelectorAll('svg')[1].querySelectorAll('text[font-weight="700"]').map(tekst);
+    expect(igf).toContain('101');
+    expect(igf).toContain('262');
+    expect(el.querySelectorAll('circle')).toHaveLength(48);
+    expect(wiersze(el).slice(1).map((w) => w[2])).toEqual(GESTO.map((p) => String(p.igf1)));
+  });
+
+  const podpisy = (svg) => svg.querySelectorAll('text[font-weight="700"]').map((t) => ({ t: tekst(t), x: +t.getAttribute('x'), y: +t.getAttribute('y') }));
+  const kolka = (svg) => svg.querySelectorAll('circle').map((c) => ({ x: +c.getAttribute('cx'), y: +c.getAttribute('cy') }));
+  /** Punkty zasłonięte przez podpisy (napis 13 px: ok. 11 px nad linią pisma, 2 px pod nią). */
+  const zasloniete = (svg) => kolka(svg).filter((c) => podpisy(svg).some((n) => Math.abs(c.x - n.x) < n.t.length * 3.8 + 3 && c.y > n.y - 14 && c.y < n.y + 4));
+  const leczenie = (wiersze) => wiersze.map(([lata, mies, dose, igf1], j) => GHP(`l${j}`, j ? 'continue' : 'start', lata, mies, 20 + j, 110 + 3 * j, dose, { ...OMN, igf1 }));
+
+  it('decyzja 2: pierwsza i ostatnia wartość podpisane także wtedy, gdy nie są największą ani najmniejszą i gdy stoją obok siebie', () => {
+    const IGF = [171, 120, 140, 150, 160, 190, 230, 240, 220, 260, 291, 250];
+    const falujace = podpisy(waski(leczenie(IGF.map((v, j) => [6 + Math.floor(j / 2), (j % 2) * 6, 0.03, v])), 218).el.querySelectorAll('svg')[1]).map((n) => n.t);
+    expect(falujace).toEqual(expect.arrayContaining(['171', '250']));
+    expect(falujace.length).toBeGreaterThan(3);
+    expect(falujace.length).toBeLessThan(12);
+    // dwa wyniki IGF-1 pod koniec długiego leczenia — obok siebie na osi, na różnych wysokościach
+    const koniec = waski(leczenie([[6, 0, 0.03, null], [8, 0, 0.03, null], [10, 0, 0.03, null], [12, 0, 0.03, 480], [12, 4, 0.03, 210]])).el.querySelectorAll('svg')[1];
+    expect(podpisy(koniec).map((n) => n.t).sort()).toEqual(['210', '480']);
+    // dwa punkty w jednym miesiącu wieku (dawne dane)
+    const jedenMiesiac = waski(leczenie([[9, 0, 0.02, 100], [9, 0, 0.034, 600]])).el.querySelectorAll('svg');
+    expect(podpisy(jedenMiesiac[1]).map((n) => n.t).sort()).toEqual(['100', '600']);
+    // szesnaście wizyt, z tego sześć w pierwszym roku — pierwszy podpis nie znika, choć miejsca przy nim jest najmniej
+    const ciasno = [[4, 10, 133], [5, 1, 189], [5, 2, 245], [5, 3, 271], [5, 6, 322], [5, 7, 373], [5, 10, 436], [6, 1, 493], [6, 5, null], [6, 8, 480],
+      [6, 11, 499], [7, 3, 524], [7, 9, 525], [8, 3, 590], [8, 4, 580], [8, 10, 601]].map(([lata, mies, igf1]) => [lata, mies, 0.03, igf1]);
+    expect(podpisy(waski(leczenie(ciasno), 218).el.querySelectorAll('svg')[1]).map((n) => n.t)).toEqual(expect.arrayContaining(['133', '601']));
+  });
+
+  it('podpis nie zasłania innego punktu (kontrole co 1–3 miesiące na początku leczenia)', () => {
+    for (const wiersze of [
+      [[6, 0, 0.0204, 80], [6, 1, 0.0272, 130], [6, 3, 0.034, 220], [7, 0, 0.034, 260], [9, 0, 0.034, 280], [12, 0, 0.034, 300]],
+      [[9, 0, 0.0204, 80], [9, 3, 0.0272, 130], [10, 0, 0.0272, 180], [11, 9, 0.0272, 220]],
+      [[9, 0, 0.0204, 100], [9, 3, 0.0306, 240], [11, 0, 0.0323, 320], [14, 0, 0.0323, 560]], // pierwszy IGF-1 dużo niższy od największego
+    ]) for (const px of [218, 258, 288, 326, 546]) {
+      const { el } = waski(leczenie(wiersze), px);
+      el.querySelectorAll('svg').forEach((svg) => expect(zasloniete(svg), `${px} px`).toEqual([]));
+      expect(napisy(el.querySelectorAll('svg')[1]).filter((t) => t.startsWith('-')), 'oś IGF-1 od zera').toEqual([]);
+      expect(podpisy(el.querySelector('svg'))[1].t, 'pierwsza dawka podpisana').toBe('60%');
+    }
+  });
+
+  it('podpis stoi po tej stronie linii 100% zalecanej, po której jest dawka', () => {
+    const { el } = waski(leczenie([[6, 0, 0.0289, 80], [7, 0, 0.0299, 90], [8, 0, 0.0306, 95], [9, 0, 0.0313, 99], [10, 0, 0.0374, 120], [11, 0, 0.035, 130]]));
+    const svg = el.querySelector('svg'), linia = +svg.querySelector('line[stroke-width="1.4"]').getAttribute('y1');
+    const strony = podpisy(svg).map((n) => [parseInt(n.t, 10) < 100 ? 'pod' : 'nad', n.y > linia ? 'pod' : 'nad']);
+    expect(strony.length).toBeGreaterThan(4);
+    strony.forEach(([dawka, napis]) => expect(napis).toBe(dawka));
+    // zmiana leku na ostatniej wizycie: znak zmiany stoi tuż nad punktem, a „109%” i tak zostaje nad linią
+    const NGENLA = leczenie([[8, 0, 0.026, 90], [8, 6, 0.029, 120], [9, 0, 0.031, 150], [9, 6, 0.032, 170], [9, 9, 0.72, 210]])
+      .map((p, j) => (j < 4 ? p : { ...p, drug: 'Ngenla 60 mg', doseUnit: 'mg/kg/tydz' }));
+    for (const px of [218, 288, 326, 390, 546]) {
+      const wykres = waski(NGENLA, px).el.querySelector('svg'), ostatni = podpisy(wykres).find((n) => n.t === '109%');
+      expect(ostatni, `${px} px`).toBeTruthy();
+      expect(ostatni.y, `${px} px`).toBeLessThan(+wykres.querySelector('line[stroke-width="1.4"]').getAttribute('y1'));
+    }
+  });
+
+  it('dawka zwiększona po 1–3 miesiącach: podpis pierwszej dawki pod punktem, nie na schodku', () => {
+    for (const mies of [1, 3]) for (const px of [218, 288, 326]) {
+      const svg = waski(leczenie([[6, 0, 0.0214, 100], [6, mies, 0.0303, 150], [8, 0, 0.0313, 200], [10, 0, 0.0323, 240]]), px).el.querySelector('svg');
+      expect(podpisy(svg).find((n) => n.t === '63%').y, `${mies} mies., ${px} px`).toBeGreaterThan(kolka(svg)[0].y + 9);
+    }
+  });
+
+  it('ta sama wizyta stoi w obu wykresach w jednej linii, także przy opisach osi różnej długości', () => {
+    const MALE = leczenie([[4, 0, 0.028, 35], [5, 0, 0.03, 52], [6, 2, 0.033, 60]]);
+    for (const p of [MALE, MALE.map((x) => ({ ...x, program: null })), MALE.map((x) => ({ ...x, igf1: x.igf1 * 30 }))]) {
+      const [dawka, igf] = waski(p).el.querySelectorAll('svg').map((svg) => kolka(svg).map((c) => c.x));
+      expect(igf).toEqual(dawka);
+    }
+  });
+
+  it('Zakończenie i nowe Włączenie w jednym miesiącu (dawne dane) — jedna przerwa bez względu na kolejność zapisu', () => {
+    const [w1, k1, z1, w2, k2, k3] = [[8, 'start'], [9, 'continue'], [10, 'end'], [10, 'start'], [11, 'continue'], [12, 'continue']]
+      .map(([lata, typ], j) => GHP(`r${j}`, typ, lata, 0, 20 + j, 110 + 4 * j, 0.03, { ...OMN, igf1: 100 + 20 * j }));
+    for (const lista of [[w1, k1, z1, w2, k2, k3], [w1, k1, w2, z1, k2, k3], [w2, k2, k3, w1, k1, z1]]) {
+      const { el, szerokosc } = trend(lista);
+      expect(lamane(el)).toEqual([3, 3]);
+      szerokosc(288);
+      expect(linieIgf(el.querySelectorAll('svg')[1])).toBe(4);
+    }
+  });
+
+  it('krótkie leczenie (mniej niż dwa pełne lata na osi) — oś podpisana wiekiem punktów; jeden punkt na środku; brak IGF-1 — jeden wykres i „brak danych”', () => {
+    const krotkie = waski([GHP('s1', 'start', 12, 1, 36, 146, 0.025, { ...OMN, igf1: 120 }), GHP('s2', 'continue', 12, 7, 38, 149, 0.034, { ...OMN, igf1: 412.5 })]).el;
+    expect(napisy(krotkie.querySelector('svg')).slice(0, 2)).toEqual(['12 l. 1 mies.', '12 l. 7 mies.']);
+    expect(krotkie.querySelectorAll('.vilda-kg-trend-os')).toHaveLength(0);
+    expect(napisy(krotkie.querySelectorAll('svg')[1])).toContain('412,5');
+    const jeden = waski([ZIGF[0]]).el;
+    expect(jeden.querySelectorAll('circle')).toHaveLength(2);
+    const dwaWJednymWieku = waski([ZIGF[0], { ...ZIGF[1], ageYears: 9 }]).el;
+    for (const el of [krotkie, jeden, dwaWJednymWieku]) expect(drzewo(el)).not.toMatch(/NaN|Infinity|undefined/);
+    const bez = waski(ZIGF.map((p) => ({ ...p, igf1: null }))).el;
+    expect(bez.querySelectorAll('svg')).toHaveLength(1);
+    expect(tekst(bez.querySelector('.vilda-kg-trend-brak'))).toBe('IGF-1 — brak danych');
+    expect(wiersze(bez).slice(1).map((w) => w[2])).toEqual(['—', '—', '—', '—']);
+  });
+
+  it('„Pokaż typowy zakres dawki” działa też na wąskim: pas na wykresie dawki i opis w legendzie', () => {
+    const { el } = waski(ZIGF, 288, { opcje: {} }); // bez modułu odcinków — dawka w mg/kg/d
+    const pas = () => el.querySelectorAll('rect[fill="#E1F5EE"]').length;
+    const klucze = () => el.querySelectorAll('.vilda-kg-trend-klucz').map(tekst);
+    expect([pas(), klucze()]).toEqual([0, ['Omnitrope 10 mg']]);
+    el.querySelector('span[role="button"]').click();
+    expect([pas(), klucze()]).toEqual([1, ['Omnitrope 10 mg', 'typowy zakres']]);
+    expect(el.querySelectorAll('svg')).toHaveLength(2);
   });
 });
 

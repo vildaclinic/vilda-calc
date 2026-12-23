@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.861';
+const SW_VERSION = '1.1.864';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -3035,6 +3035,7 @@ const CORE_SHELL_URLS = [
   '/vilda_chrome.js?v=458',
   '/vilda_chrome.js?v=459',
   '/vilda_chrome.js?v=460',
+  '/vilda_chrome.js?v=461',
   '/vilda_realtime.js?v=1',
   '/vilda_realtime.js?v=2',
   '/vilda_realtime.js?v=3',
@@ -3377,6 +3378,7 @@ const CORE_SHELL_URLS = [
   '/vilda_auth_ui.css?v=107',
   '/vilda_auth_ui.css?v=108',
   '/vilda_auth_ui.css?v=109',
+  '/vilda_auth_ui.css?v=110',
   '/vilda_urodzeniowe_rozbieznosc.css?v=1',
   '/vilda_file_export.js',
   '/vilda_file_export.js?v=4',
@@ -4432,6 +4434,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_auth_ui.js?v=630',
   '/vilda_auth_ui.js?v=631',
   '/vilda_auth_ui.js?v=632',
+  '/vilda_auth_ui.js?v=633',
   '/vilda_session_bridge.js?v=148',
   '/vilda_session_bridge.js?v=149',
   '/vilda_session_bridge.js?v=150',
@@ -4647,6 +4650,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_session_bridge.js?v=360',
   '/vilda_session_bridge.js?v=361',
   '/vilda_session_bridge.js?v=362',
+  '/vilda_session_bridge.js?v=363',
   '/vilda_sync.js?v=48',
   '/vilda_sync.js?v=49',
   '/vilda_sync.js?v=50',
@@ -5024,6 +5028,7 @@ const OPTIONAL_ASSETS = [
   '/obesity_response_criteria.js?v=4',
   '/obesity_response_criteria.js?v=5',
   '/obesity_response_criteria.js?v=6',
+  '/obesity_response_criteria.js?v=7',
   '/gh_therapy_segments.js',
   '/gh_therapy_segments.js?v=1',
   '/gh_therapy_segments.js?v=2',
@@ -6031,6 +6036,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_data_import_export.js?v=176',
   '/vilda_data_import_export.js?v=177',
   '/vilda_data_import_export.js?v=178',
+  '/vilda_data_import_export.js?v=179',
   '/vilda_baseline_pacjenta.js?v=1',
   '/vilda_baseline_pacjenta.js?v=2',
   '/vilda_baseline_pacjenta.js?v=3',
@@ -6112,6 +6118,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_postepy_doroslego.js?v=8',
   '/vilda_postepy_doroslego.js?v=9',
   '/vilda_postepy_doroslego.js?v=10',
+  '/vilda_postepy_doroslego.js?v=11',
   '/vilda_postepy_doroslego_ui.js?v=1',
   '/vilda_postepy_doroslego_ui.js?v=2',
   '/vilda_postepy_doroslego_ui.js?v=3',
