@@ -38186,7 +38186,7 @@ czekać na zapis.
 **Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Czy zlecić osobne zadanie dla
 `home-gabinet-gh-punkty-edycja.spec.mjs:334`.
 
-## Kalkulator i Gabinet: F5 zaraz po wpisaniu pomiaru zachowuje historię „Szacowanego spożycia energii” (P-SPOZYCIE-F5, SW 1.1.856, `vilda_data_import_export.js` 176, 2026-12-22)
+## Kalkulator i Gabinet: F5 zaraz po wpisaniu pomiaru zachowuje historię „Szacowanego spożycia energii” (P-SPOZYCIE-F5, SW 1.1.857, `vilda_data_import_export.js` 176, 2026-12-22)
 
 **Skąd.** Zlecenie właściciela z 2026-12-22. Błąd istnieje na `audyt` `68eebb2`. Sprawdzone osobno na otwartych #1383,
 #1388 i #1390: żaden go nie usuwa.
@@ -38257,7 +38257,7 @@ ich pomiary są nadal w „Wzrastaniu”. Źródło medyczne: nie dotyczy.
   jeszcze starą tablicę i wiersz wraca w „Spożyciu”, a w „Wzrastaniu” go nie ma. Zachowanie identyczne na `audyt`.
   Zgłoszone właścicielowi jako osobny błąd.
 
-**Wersje.** `vilda_data_import_export.js` 175 → 176 (`index.html`, `docpro.html`, `kalkulator-klirens.html`, `vilda_smoke_tests.js`); precache append-only; `SW_VERSION` 1.1.855 → 1.1.856 (+ pin w `tests/unit/klirens-ui-model.test.mjs`); `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje` względem `audyt` `1cbb60d`.
+**Wersje.** `vilda_data_import_export.js` 175 → 176 (`index.html`, `docpro.html`, `kalkulator-klirens.html`, `vilda_smoke_tests.js`); precache append-only; `SW_VERSION` 1.1.856 → 1.1.857 (+ pin w `tests/unit/klirens-ui-model.test.mjs`); `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje` względem `audyt` `f80501b`.
 
 **Akceptacja właściciela** (2026-12-23, PR #1393): na pytanie, czy to zmiana funkcjonalna, a nie kliniczna, i czy zdjąć
 „NIE SCALAĆ”: „Potwierdzam, zdejmij”.
