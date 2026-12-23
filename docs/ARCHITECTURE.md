@@ -828,6 +828,8 @@ starszych wspólnych danych nie może dopisać ich jako pomiaru historycznego.
 Przy zapisie `null` w `window.intakeHistory` znaczy tylko „jeszcze nie policzono”:
 do końca obliczenia `collectUserData` bierze historię z wierszy tabeli
 i bieżącego pomiaru (P-SPOZYCIE-F5). Policzona tablica, także `[]`, ma pierwszeństwo.
+Wyjątek: tablica z `window.vildaOutdatedIntakeHistories`, czyli wynik sprzed usunięcia
+lub zmiany wiersza. Do końca obliczenia ustępuje wierszom tabeli (P-SPOZYCIE-F5-WIERSZ).
 Przy pełnych danych bieżący wiersz korzysta z wieku, wzrostu i masy
 z `user` tego samego zapisu. W trakcie F5 widoczny wiek z daty urodzenia może
 jeszcze odnosić się do dzisiaj. Lista zachowuje liczność wcześniejszych

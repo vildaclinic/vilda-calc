@@ -6126,6 +6126,23 @@ Testy: `tests/unit/spozycie-f5-historia.test.mjs`, `tests/e2e/spozycie-f5-po-pom
 
 Wersje: `npm run podbij-wersje` względem `audyt` `9e528f3`: `vilda_data_import_export.js` 176, SW 1.1.853 → 1.1.854.
 
+## Łatka P-SPOZYCIE-F5-WIERSZ — wynik spożycia sprzed usunięcia lub zmiany wiersza nie trafia do sesji (`app.js` 254 → 255, `vilda_data_import_export.js` 176, SW 1.1.854, 2026-12-23, zlecenie właściciela)
+
+Zlecenie właściciela (2026-12-22): pomiar usunięty tuż przed F5 wracał w „Szacowanym spożyciu energii”.
+**Zmiana kliniczna: NIE** (integralność sesji roboczej). Przyczyna, reguła, przypadki i testy:
+`docs/clinical/ALGORITHMS.md`, P-SPOZYCIE-F5-WIERSZ. Zmiana wprost w czytelnych fragmentach, bez ponownej minifikacji.
+
+| Plik i kotwica | Co wstawiono | Dlaczego |
+|---|---|---|
+| `app.js`, `debouncedIntakeCalc`, za sprawdzeniem `vildaHasIntakeCalculationDom()` | Tablica z `window.intakeHistory` trafia do `window.vildaOutdatedIntakeHistories` (`WeakSet`) | Od zmiany wiersza do końca obliczenia opisuje pomiary sprzed zmiany |
+| `vilda_data_import_export.js`, za `uncalculatedIntakeHistory` | Nowa funkcja `intakeResultForCapture(user)`; `uncalculatedIntakeHistory` zwraca `undefined`, gdy tabeli nie da się odczytać, a `null`, gdy nic nie policzono i tabela nie ma wcześniejszych pomiarów | Historia i kcal/d wybierane razem; brak modułów nie usuwa historii; sam bieżący pomiar nie jest historią |
+| `collectUserData` (`Ee`), `const B={pal:…` | `history:…,estKcalPerDay:…` → `...intakeResultForCapture(S)` | Sesja główna i porównania stanu zapisu dostają te same wiersze |
+
+Testy: `tests/e2e/spozycie-f5-po-pomiarze.spec.mjs`, `tests/unit/spozycie-f5-historia.test.mjs`,
+`tests/unit/intake-restore-readiness.test.mjs`.
+
+Wersje: `app.js` 254 → 255, `vilda_data_import_export.js` 175 → 176 (wspólnie z P-SPOZYCIE-F5; `index.html`, `docpro.html`, `kalkulator-klirens.html`, `vilda_smoke_tests.js`); precache append-only; `SW_VERSION` 1.1.853 → 1.1.854; `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje` względem `audyt` `9e528f3`. Po scaleniu #1393 numery nadaje ponownie ten sam skrypt.
+
 ## Łatka P-ZAKONCZ-WIZYTE-ODCISK — porównanie archiwum wizyty pomija odcisk obliczeń zaawansowanego wzrastania (`vilda_data_import_export.js` 146 → 147, SW 1.1.763, 2026-12-14, decyzja właściciela)
 
 Decyzja właściciela (2026-12-14): „ZW 1–2 według rekomendacji”. **Zmiana kliniczna: NIE.** Przyczyna, reguła, skutki

@@ -709,6 +709,11 @@ function vildaFlushPendingIntakeForVisit(){
 }
 function debouncedIntakeCalc(){
   if(!vildaHasIntakeCalculationDom())return;
+  // P-SPOZYCIE-F5-WIERSZ: the rows may have changed, so this result can still hold
+  // a removed or corrected measurement. collectUserData reads the table until
+  // another array replaces it: a new result, a clear or a loaded record.
+  const history=window.intakeHistory;
+  if(Array.isArray(history))(window.vildaOutdatedIntakeHistories||=new WeakSet()).add(history);
   clearTimeout(intakeTimer);
   const job={};vildaIntakeCalculationJob=job;
   intakeTimer=setTimeout(()=>vildaRunIntakeCalculationJob(job),200);

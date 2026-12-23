@@ -6620,6 +6620,7 @@ const OPTIONAL_ASSETS = [
   '/app.js?v=252',
   '/app.js?v=253',
   '/app.js?v=254',
+  '/app.js?v=255',
   '/vilda_advanced_growth.js?v=63',
   '/vilda_advanced_growth.js?v=64',
   '/vilda_advanced_growth.js?v=65',
