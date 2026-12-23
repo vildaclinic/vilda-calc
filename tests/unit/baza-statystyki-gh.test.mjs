@@ -121,6 +121,9 @@ describe('Jeden pacjent leczony GH (ghPatient)', () => {
       ghTherapyPoints: [{ id: 'a', ...punkt('continue', 10, 3, 141, { weight: 32 }) },
         { id: 'b', ...punkt('start', 11, 3, 146, { weight: 36, measurementUid: 'm-2', dateISO: '2027-03-05' }) }] });
     expect(ghPatient(karta({ height: 141, weight: 32 }), zSejfem).before).toBeCloseTo(5, 1);
+    // Masa tylko w punkcie to nadal jeden pomiar. Wzrost tylko w punkcie: liczy się punkt.
+    expect(ghPatient(karta({ height: 141, weight: null }), zSejfem).before).toBeCloseTo(5, 1);
+    expect(ghPatient(karta({ height: null, weight: 32 }), zSejfem).before).toBeCloseTo(5, 1);
     // Inny wzrost to inny pomiar: bez dni nie wiadomo, od którego liczyć.
     expect(ghPatient(karta({ height: 140.2, weight: 32 }), zSejfem).before).toBeNull();
   });

@@ -1,9 +1,9 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalVault, fictionalPatient, FICTIONAL_VAULT_PASSWORD, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { otworzPomiaryWzrostu } from '../support/gabinet-gh-wzrost.mjs';
-import { wiersz, zastosuj } from '../support/gabinet-poprawka-historii.mjs';
+import { analiza, wiersz, zastosuj } from '../support/gabinet-poprawka-historii.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
-import { addVisitPoint, openTreatment, point, quiet } from '../support/gh-punkty-karta-r3.mjs';
+import { addVisitPoint, editVisit, fill, finishVisit, openEdit, openTreatment, point, quiet } from '../support/gh-punkty-karta-r3.mjs';
 import { chooseVisit, clickSave, expectNoHorizontalOverflow, fillMeasurement, patientRecord } from '../support/visit-identity-fixture.mjs';
 
 // P-WIEK-KOSTNY-ZAPIS (docs/clinical/ALGORITHMS.md) — wiek kostny pomiaru nie ginie przy zapisie wizyty.
@@ -18,6 +18,9 @@ import { chooseVisit, clickSave, expectNoHorizontalOverflow, fillMeasurement, pa
 //   3.  pomiar wizyty A z wiekiem kostnym także w formularzu; „Zapisz to, co w formularzu”.
 // Test 4: jedna karta. Dawny wiersz dostawał identyfikator, a jego kopia w „Szacowanym spożyciu energii” nie, więc zapis
 // samego wieku kostnego był odrzucany komunikatem „Dane tego samego pomiaru różnią się”.
+//
+// Test 5: jedna karta. Wiek kostny zmieniony w „Edytuj” punktu GH zostawał w punkcie, a aplikacja liczyła ze starej wartości
+// w wierszu tego pomiaru.
 //
 // Zmianę wymiarów i wierszy w drugiej karcie sprawdza brama-p14-miesiac-wieku.spec.mjs.
 // Wyłącznie fikcyjny sejf w efemerycznym profilu przeglądarki; dane pacjenta są fikcyjne.
@@ -171,6 +174,27 @@ async function sprawdzOknoNaTelefonie(page, frame) {
   await page.setViewportSize(komputer);
 }
 
+/** Pacjent A leczony GH (Włączenie w wieku 12 l.), pacjentka B bez leczenia. */
+const LECZENI_GH = () => ({
+  a: { ...fictionalPatient(), ghTherapyPoints: [point('fikc-1', 'start', 12, 0, 40, 153, 1)] },
+  b: fictionalPatient({ firstName: 'Beata', sex: 'F', age: 12, height: 150, weight: 41 }),
+});
+async function dodajPunktWizyty(karta, id) {
+  await openTreatment(karta);
+  await addVisitPoint(karta);
+  await quiet(karta, id);
+}
+
+/** Karta › Leczenie › „Edytuj” Kontynuacji „fikc-2”: sam wiek kostny. */
+async function poprawWiekKostnyPunktu(frame, id, lata) {
+  await openTreatment(frame);
+  const dialog = await openEdit(frame, 'fikc-2');
+  await fill(dialog, { wiekKostny: lata });
+  await dialog.getByRole('button', { name: /^Zapisz/ }).first().click();
+  await expect(dialog).toHaveCount(0);
+  await quiet(frame, id);
+}
+
 test.describe('Wiek kostny pomiaru przy zapisie wizyty (P-WIEK-KOSTNY-ZAPIS)', () => {
   for (const { nr, opis, lata, wzrost, masa } of [
     { nr: '1', opis: 'wiersza historii', lata: 13, wzrost: 158, masa: 46 },
@@ -199,15 +223,7 @@ test.describe('Wiek kostny pomiaru przy zapisie wizyty (P-WIEK-KOSTNY-ZAPIS)', (
 
   test('2. pacjent leczony GH: wiek kostny dopisany w drugiej karcie wizycie, którą formularz pokazuje tylko przez punkt GH', async ({ page, context }) => {
     const { frame, ids, a } = await wizytaOtwartaZA(page, {
-      pacjenci: {
-        a: { ...fictionalPatient(), ghTherapyPoints: [point('fikc-1', 'start', 12, 0, 40, 153, 1)] },
-        b: fictionalPatient({ firstName: 'Beata', sex: 'F', age: 12, height: 150, weight: 41 }),
-      },
-      wWizycieA: async (karta, id) => {
-        await openTreatment(karta);
-        await addVisitPoint(karta);
-        await quiet(karta, id);
-      },
+      pacjenci: LECZENI_GH(), wWizycieA: dodajPunktWizyty,
     });
     // Pomiar wizyty A stoi w formularzu wizyty B, ale tylko jako zablokowany wiersz punktu GH.
     expect(await widoczneWpisy(frame, 13, 5)).toEqual([['160.4', '47.6', '']]);
@@ -271,5 +287,36 @@ test.describe('Wiek kostny pomiaru przy zapisie wizyty (P-WIEK-KOSTNY-ZAPIS)', (
     expect(payload.intake.history.filter(row => row.ageMonths === 120).map(row => [row.height, row.weight, row.uid]),
       'kopia w „Szacowanym spożyciu energii” to ten sam pomiar').toEqual([[141, 33, uid]]);
     expect(await widoczneWpisy(frame, 10, 0)).toEqual([['141', '33', '9.5']]);
+  });
+
+  test('5. wiek kostny zmieniony w „Edytuj” punktu GH: jest też w wierszu tego pomiaru, w nowej wizycie i przy „Edytuj wizytę”', async ({ page }) => {
+    const a = fictionalPatient();
+    const badanie = { version: 1, current: { years: 12, atAgeMonths: 156, dateISO: '2026-06-17', source: 'measured' }, last: null };
+    Object.assign(a.advanced, { boneAgeYears: 12, boneAgeContext: badanie });
+    Object.assign(a.advanced.data, { boneAgeMonths: 144, boneAgeContext: badanie });
+    a.ghTherapyPoints = [point('fikc-1', 'start', 12, 0, 40, 153, 1), point('fikc-2', 'continue', 13, 0, 46, 158, 1.2)];
+    const { frame, ids } = await createFictionalVault(page, undefined, { ...LECZENI_GH(), a });
+    const wZapisie = async () => {
+      const { payload } = (await patientRecord(frame, ids.a)).snapshots[0];
+      return { wiersze: zapisanePomiary(payload, 156), punkt: Number(payload.ghTherapyPoints.find(q => q.id === 'fikc-2').boneAge) };
+    };
+    await chooseVisit(frame, ids.a, 'new');
+    await fillMeasurement(frame, { height: '160.4', weight: '47.6' });
+    expect(await widoczneWpisy(frame, 13, 0)).toEqual([['158', '46', '12']]);
+    await zapiszIZobacz(page, frame, ids.a);
+
+    // Po zapisie okna punktu wizyta zapisuje się sama.
+    await poprawWiekKostnyPunktu(frame, ids.a, '12,4');
+    await expect.poll(wZapisie, { timeout: 30_000 }).toEqual({ wiersze: [[158, 46, 12.4]], punkt: 12.4 });
+    await analiza(frame);
+    expect(await widoczneWpisy(frame, 13, 0)).toEqual([['158', '46', '12.4']]);
+
+    // Zakończona wizyta otwarta przez „Edytuj wizytę”: ta sama poprawka.
+    await finishVisit(frame, ids.a);
+    await editVisit(frame, ids.a);
+    await poprawWiekKostnyPunktu(frame, ids.a, '12,8');
+    await expect.poll(wZapisie, { timeout: 30_000 }).toEqual({ wiersze: [[158, 46, 12.8]], punkt: 12.8 });
+    await analiza(frame);
+    expect(await widoczneWpisy(frame, 13, 0)).toEqual([['158', '46', '12.8']]);
   });
 });

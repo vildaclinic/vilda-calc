@@ -244,9 +244,12 @@
       if (ageMonths !== null && ageMonths < startAge) earlier.push(measured(point, Math.round(ageMonths)));
     };
     const rows = (value) => Array.isArray(value) ? value : [];
-    // Punkt, który jest kopią wiersza historii (P-TEMPO-GH-KOPIA), to nie drugi pomiar.
+    // Punkt, który jest kopią wiersza historii (P-TEMPO-GH-KOPIA), to nie drugi pomiar. Zostaje, gdy tylko on ma wzrost.
     const copies = tools.kopie?.(data);
-    rows(data.ghTherapyPoints).forEach((point) => { if (point && copies?.get(point)?.key == null) keep(point); });
+    rows(data.ghTherapyPoints).forEach((point) => {
+      const row = point && copies?.get(point)?.row;
+      if (point && (!row || row.height == null)) keep(point);
+    });
     // dateISO w leczeniu otyłości oznacza datę wizyty. Sam dzień pomiaru
     // można stamtąd przyjąć tylko wtedy, gdy jest podany osobno.
     rows(data.obesityTherapyPoints).forEach((point) => {

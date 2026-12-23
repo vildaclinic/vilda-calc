@@ -120,12 +120,12 @@ describe('P-GH-NOWY-POMIAR — wiek kostny wizyty wpisany po dodaniu punktu GH z
     const rowny = zmiany => ({ ageYears: 10.25, ageMonths: 123, height: 141, weight: 32, ...zmiany });
     const INNA = 'm-visit-33333333-3333-4333-8333-333333333333';
     // Rok później: 11 l. 3 mies., 148,2 cm. Wcześniej 9 l. 9 mies., 137,5 cm.
-    const rokPozniej = p => {
+    const rokPozniej = (p, dzis = { ageMonths: 135, height: 148.2, dateISO: '2027-03-05' }) => {
       const win = {};
       loadBrowserScript('vilda_vault.js', Object.assign(win, { crypto: globalThis.crypto, VildaGrowthMode: { pro: () => true, free: () => false, pending: () => false } }));
       loadBrowserScript('vilda_tempo_wzrastania.js', win);
       const pomiary = win.VildaGrowthHistory.tempoMeasurements({ advanced: p.advanced, ghTherapyPoints: p.ghTherapyPoints });
-      const wynik = win.VildaTempoWzrastania.policz(pomiary, { ageMonths: 135, height: 148.2, dateISO: '2027-03-05', uid: 'm-dzis' }, 'M', {});
+      const wynik = win.VildaTempoWzrastania.policz(pomiary, { ...dzis, uid: 'm-dzis' }, 'M', {});
       return { ile: pomiary.filter(m => m.ageMonths === 123).length, tempo: wynik?.cmPerYear ?? null };
     };
     it.each([
@@ -144,6 +144,25 @@ describe('P-GH-NOWY-POMIAR — wiek kostny wizyty wpisany po dodaniu punktu GH z
       api._ensureCurrentMeasurementInHistory(p);
       expect(wiersze(p).slice(1)).toEqual(oczekiwane);
       expect(rokPozniej(p)).toEqual(przed);
+    });
+    it('w tym miesiącu jest też inny pomiar bez dnia: wiek kostny dostaje równy wiersz, trzeci pomiar nie powstaje', () => {
+      const api = okno(), p = wizyta(kontekst(studium(9, 123)), [dawny()]);
+      p.advanced.data.measurements = [rowny(), rowny({ height: 140.4, weight: 31.6 })];
+      expect(rokPozniej(p).ile).toBe(2);
+      api._ensureCurrentMeasurementInHistory(p);
+      expect(p.advanced.data.measurements.map(r => [r.height, r.boneAgeYears ?? null, r.uid ?? null])).toEqual([[141, 9, null], [140.4, null, null]]);
+      expect(rokPozniej(p).ile).toBe(2);
+    });
+    // Wpływ kliniczny opisany w P-WIEK-KOSTNY-ZAPIS: dawny punkt nie ma dnia, a wiersz ma dzień wizyty, więc odstęp liczy się z dni.
+    it('jedyny wcześniejszy pomiar sprzed 6 miesięcy wieku, ale 176 dni: z dniem wizyty tempa jeszcze nie ma, od pół roku jest', () => {
+      const p = wizyta(kontekst(studium(9, 123)), [dawny()]), dni176 = { ageMonths: 129, height: 144, dateISO: '2026-08-28' };
+      expect(rokPozniej(p, dni176).tempo).toBeCloseTo(6, 6);
+      okno()._ensureCurrentMeasurementInHistory(p);
+      expect(rokPozniej(p, dni176)).toEqual({ ile: 1, tempo: null });
+      expect(rokPozniej(p, { ...dni176, dateISO: '2026-09-05' }).tempo).toBeCloseTo(6, 0);
+      const bezPunktu = wizyta(kontekst(studium(9, 123)), []);
+      okno()._ensureCurrentMeasurementInHistory(bezPunktu);
+      expect(rokPozniej(bezPunktu, dni176).tempo, 'tak samo jak u pacjenta bez leczenia GH').toBeNull();
     });
     it('dwie wizyty z różnych dni: obie w historii, tempo zostaje', () => {
       const api = okno(), p = wizyta(kontekst(studium(9, 123)), [punkt({ measurementUid: INNA, dateISO: '2026-03-01' })]);

@@ -403,12 +403,14 @@ v.VildaGrowthHistory = (() => {
       advanced:{data:{measurements:list}}}).filter(p => p.ageMonths === month(row));
     const ordered = list => list.length < 2 || list.every(p => p.dateISO) && new Set(list.map(p => p.dateISO)).size === list.length;
     const before = read(rows), after = read([...rows,row]);
-    if (after.some(p => own && p.uid === own) && (ordered(after) || !ordered(before))) return {row};
+    const kept = after.some(p => own && p.uid === own);
+    if (kept && ordered(after)) return {row};
     const near = (a,b) => (a ?? null) === (b ?? null) || Math.abs(a - b) <= 0.11;
-    const equalRows = rows.filter(r => record(r) && !id(r) && !r.dateISO && !therapy(r) && month(r) === month(row) &&
-      near(r.height,row.height) && near(r.weight,row.weight));
-    if (before.length !== 1 || equalRows.length !== 1 || equalRows[0].boneAgeYears != null) return null;
-    return {row:{...equalRows[0],boneAgeYears:row.boneAgeYears},replaces:equalRows[0]};
+    const equal = r => near(r.height,row.height) && near(r.weight,row.weight);
+    const equalRows = rows.filter(r => record(r) && !id(r) && !r.dateISO && !therapy(r) && month(r) === month(row) && equal(r));
+    if (before.filter(equal).length === 1 && equalRows.length === 1) return equalRows[0].boneAgeYears != null ? null :
+      {row:{...equalRows[0],boneAgeYears:row.boneAgeYears},replaces:equalRows[0]};
+    return kept && !ordered(before) ? {row} : null;
   }
   return Object.freeze({project,clean,tempoMeasurements,boneAgeRow,hasLegacy:payload => !clean(payload),clinical,review,pending,resolve});
 })();
@@ -1581,6 +1583,15 @@ function BbaInny(w, F, z, pewnosc) {
   const baza = BbaLata(w), tu = BbaLata(F);
   return baza !== tu && tu === BbaLata(z) && (tu === null || pewnosc === 2 || baza !== null && pewnosc === 1);
 }
+// Wiek kostny punktu GH, ktory w formularzu pokazuje ten sam pomiar co wiersz dopisany gdzie indziej, a ma inna wartosc.
+// Okno podaje wtedy obie.
+function BbaPunkt(w, e) {
+  const blisko = (x, y) => x == null || y == null || Math.abs(x - y) <= 0.11;
+  const lata = new Set((e?.ghTherapyPoints || []).filter(q => q && Bag(q.ageYears, q.ageMonths) === tn(w) && q.height != null &&
+    w.height != null && blisko(q.height, w.height) && blisko(q.weight, w.weight)).map(q => BbaLata({boneAgeYears: q.boneAge})));
+  const jeden = lata.size === 1 ? [...lata][0] : null;
+  return jeden === null || BbaLata(w) === null || jeden === BbaLata(w) ? {} : {wPunkcie: {boneAgeYears: jeden}};
+}
 // Dawny wiersz bez uid dostaje je przy pierwszej poprawce w Gabinecie, takze samego wieku kostnego, na kazdym urzadzeniu
 // inne. Jeden taki wiersz w kopii, z ktorej otwarto formularz, a w glowie tylko ten z uid, o tych samych wymiarach: to ten
 // sam pomiar. Zwraca jego wersje z kopii (z) i z formularza (F; bez F, gdy lekarz go usunal). Bez pewnosci null.
@@ -1623,7 +1634,7 @@ function Bb5(t){const e=new Error(t||"Zapis anulowany.");return e.vildaSaveAbort
 async function Bb6(t,e,n,r,o,Bdo,Bzr){const a=r&&r.payload?r.payload:null;if(!a)return null;const c={};o&&o.patientId===t&&Array.isArray(o.wiersze)&&o.wiersze.forEach(function(l){l&&l.gdzie&&(c[l.gdzie+"|"+Bb7(l.pomiar)]=!0)});const i=[],y=[];if(Bdo)Bdo_dopisz(i,e,n,a),Bdo_sekcje(e,n,a);else GrowthTables().forEach(function(l){const d=Bb3(n?n[l]:null),p=Bb3(e?e[l]:null);const pewnosc=BbaPewnosc(r,n,Bzr);qe(a[l]).concat(l==="advanced"&&pewnosc===2?BbaWizyta(a,p,e,n):[]).forEach(function(w){const S=Bb7(w);if(!S)return;const {z,F}=!d[S]&&!p[S]&&BbaDawny(w,a[l],e[l],n&&n[l])||{z:d[S],F:p[S]};// Wiersz, ktory lekarz JUZ raz przyjal z bazy: nie ma go w formularzu, bo formularz
 // pokazuje stan sprzed przyjecia — ale to nie znaczy, ze lekarz go skasowal. Wraca
 // do zapisu po cichu, bez ponownego pytania o to samo.
-if(c[l+"|"+S]&&!F){y.push({gdzie:l,rodzaj:"dodany",pomiar:w});return}if(!z&&!F){i.push({gdzie:l,rodzaj:"dodany",pomiar:w});return}if(!F)return;
+if(c[l+"|"+S]&&!F){y.push({gdzie:l,rodzaj:"dodany",pomiar:w});return}if(!z&&!F){i.push({gdzie:l,rodzaj:"dodany",pomiar:w,...(l==="advanced"?BbaPunkt(w,e):{})});return}if(!F)return;
 const hw=!Bb4(w,F)&&!!z&&Bb4(F,z),jeden=BbaJeden(S,[a[l],e[l],n&&n[l]]),ba=jeden&&BbaInny(w,F,z,pewnosc);
 // Przyjecie bierze z bazy tylko to, co zmieniono gdzie indziej: wlasny wiek kostny albo wymiary lekarza zostaja.
 (hw||ba)&&i.push({gdzie:l,rodzaj:"zmieniony",pomiar:jeden?BbaZ(hw?w:F,ba?w:F):w,wZapisie:F})})});if(!i.length&&!y.length)return null;let d="scal";if(i.length&&Bb9&&!Bdo)try{const l=await Bb9({patientId:t,foreign:JSON.parse(JSON.stringify(i)),headSnapshotId:r.snapshotId||null,headSavedAtISO:r.savedAtISO||null});l==="nadpisz"||l==="anuluj"||l==="scal"?d=l:d="scal"}catch{d="scal"}

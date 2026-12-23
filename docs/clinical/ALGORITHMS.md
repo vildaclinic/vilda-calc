@@ -15910,12 +15910,13 @@ wiek kostny, którego punkt nie miał, znikał z nowej wizyty. Teraz powstaje
 zwykły wiersz historii, gdy punkt nie ma wieku kostnego tej wizyty albo ma
 inny. Wiersz ma identyfikator i dzień wizyty. Według P-TEMPO-GH-KOPIA wiersz
 i punkt liczą się jako jeden pomiar, z wiekiem kostnym wiersza.
-- Wiersz powstaje tylko wtedy, gdy aplikacja nadal umie ustalić kolejność
+- Wiersz nie powstaje, gdy to przez niego aplikacja nie umiałaby ustalić kolejności
   pomiarów tego miesiąca (`VildaGrowthHistory.boneAgeRow`, ten sam odczyt co
   w obliczeniach). Drugi równy pomiar bez różnych dni odebrałby dziecku tempo
   na następnych wizytach. Gdy historia ma już jeden równy wiersz bez
-  identyfikatora i dnia, wiek kostny dostaje ten wiersz. Własnej wartości
-  takiego wiersza nic nie zastępuje. W pozostałych takich przypadkach
+  identyfikatora i dnia, wiek kostny dostaje ten wiersz, także gdy w tym
+  miesiącu jest też inny pomiar bez dnia. Własnej wartości takiego wiersza
+  nic nie zastępuje. W pozostałych takich przypadkach
   zostaje jak dotąd: wynik ma tylko wizyta, w której go wpisano.
 - Gdy punkt ma ten sam wiek kostny albo wizyta nie ma żadnego, wiersza
   nie ma, jak dotąd.
@@ -15923,6 +15924,12 @@ i punkt liczą się jako jeden pomiar, z wiekiem kostnym wiersza.
   i nie jest przypisywana do pomiaru (zasada 4).
 - Pomiar pokazuje edytowalny wiersz historii zamiast zablokowanego wiersza
   punktu. Późniejsza poprawka wzrostu w wierszu nie zmienia punktu GH.
+- Wiek kostny zmieniony albo usunięty w „Edytuj” punktu GH w Karcie
+  przechodzi do wiersza tego pomiaru, w nowej wizycie i przy „Edytuj wizytę”
+  (`kostnyWiersza` w `vilda_gh_punkty_karta.js`). Inaczej poprawka zostawałaby
+  w punkcie, a aplikacja liczyłaby ze starej wartości wiersza. Wiersz bez
+  własnego wieku kostnego zostaje bez zmian, bo czyta go z punktu. Gdy punkt
+  i wiersz różniły się już przed poprawką, liczy się wiersz (zasada 3).
 - Po odłączeniu punktu w Karcie pomiar wcześniejszej wizyty wraca razem ze
   swoim wiekiem kostnym, także w zapisach sprzed tej zmiany.
 
@@ -15942,7 +15949,8 @@ wymiarów:
 - brama porównuje też wynik wpisany w poprzedniej wizycie. W formularzu nowej
   wizyty jest on już wierszem historii, także gdy lekarz poprawił w nim
   wzrost albo masę. Gdy tę wizytę pokazuje w formularzu tylko punkt GH bez
-  tego wyniku, okno proponuje dopisanie wiersza na zasadach z pkt 1. Wiek
+  tego wyniku, okno proponuje dopisanie wiersza na zasadach z pkt 1. Gdy
+  punkt ma inny wiek kostny, okno podaje obie wartości. Wiek
   kostny punktu zmieniony w formularzu to własna zmiana lekarza i wygrywa;
 - zapis w bazie nie zawsze jest nowszy od formularza (dopisana później wizyta
   z wcześniejszą datą, przywrócona starsza wersja, wizyta przeniesiona do
@@ -15990,7 +15998,12 @@ Przy dawnym punkcie GH bez dnia nowy wiersz wnosi dzień wizyty, więc tempo
 liczy się z dni zamiast z miesięcy wieku. Różnica to zwykle 0,1 cm/rok. Gdy
 w jednym miesiącu były dwie wizyty z równym pomiarem (5 i 26 marca), a dawny
 punkt pochodzi z pierwszej, liczy się pomiar z 26 marca: 7,64 zamiast
-7,2 cm/rok.
+7,2 cm/rok. Tempo wymaga co najmniej pół roku między pomiarami. Dwie wizyty
+odległe o 6 miesięcy wieku, ale o 176 dni (5 marca i 28 sierpnia, 141 i 144 cm)
+dają więc tempo dopiero przy następnym pomiarze, jeśli nie ma wcześniejszego.
+Dotąd wychodziło 6,0 cm/rok. Tak samo jest u pacjenta bez leczenia GH i przy
+nowszych punktach GH, które mają dzień (P-PRO-HISTORY).
+**Ten skutek wymaga akceptacji właściciela przed scaleniem.**
 W statystykach listy pacjentów „tempo przed leczeniem” liczy dawny punkt GH
 i jego wiersz jako jeden pomiar.
 
@@ -15998,6 +16011,8 @@ i jego wiersz jako jeden pomiar.
 |---|---|---|
 | wizyta 10 l. 3 mies., 141 cm, 32 kg, punkt GH z niej bez wieku kostnego, potem wpisane 9 lat; następna wizyta | pomiar bez wieku kostnego | jeden pomiar z 9 lat, także w kolejnych wizytach |
 | to samo, punkt ma 8,5 roku | 8,5 roku z punktu | jeden pomiar z 9 lat; punkt zachowuje 8,5 |
+| pomiar z 12 latami i punkt GH bez wieku kostnego; w „Edytuj” punktu wpisane 12,4 | (nowa sytuacja) | 12,4 w punkcie i przy pomiarze |
+| dawny punkt GH 10 l. 3 mies., 141 cm; wizyta z 5.03 ma 9 lat; 28.08 (176 dni) 144 cm | 6,0 cm/rok, bez wieku kostnego | 9 lat, tempo od następnego pomiaru |
 | wiersz 10 l. 6 mies., 131,5 cm, 26,5 kg; na drugim urządzeniu dopisane 9,5 roku; zapis wizyty otwartej wcześniej | zapis bez pytania i bez 9,5 | jedno pytanie; po przyjęciu 9,5 |
 | to samo, a lekarz w formularzu wpisał 10 lat | 10 lat | 10 lat, bez pytania |
 | zapis bez identyfikatorów, wiersz 10 l. 0 mies., 141 cm, 33 kg; „Edytuj wizytę” i sam wiek kostny 9,5 | zapis odrzucony, 9,5 nie trafia do karty | zapisane 141 cm, 33 kg i 9,5 roku |
@@ -16016,9 +16031,11 @@ w `tools/wiek-kostny-zapis-vault.fragment.txt`. Blok natywny bez zmian.
   otwarto formularz: wartość z formularza zostaje bez pytania;
 - wzrost albo masa wiersza zmienione w wizycie zapisanej wcześniej niż
   formularz: okno pyta o nie jak dotąd, choć formularz ma nowszą wartość;
-- wiek kostny punktu GH poprawiony w Karcie, gdy pomiar ma też wiersz historii
-  z własną wartością: liczy się wartość wiersza (zasada 3), ostrzeżenie
-  dopiero w etapie 3;
+- wiek kostny zmieniony gdzie indziej w poprzedniej wizycie, gdy później
+  zapisano jeszcze wizytę z wcześniejszą datą: brama porównuje z tą ostatnio
+  zapisaną, więc zmiany nie widzi;
+- pomiar wpisany ręcznie drugi raz w „Szybkiej ścieżce”: ma własny
+  identyfikator, więc jest drugim wierszem;
 - wzrost poprawiony tylko w wierszu, gdy dawny punkt GH nie ma identyfikatora:
   do poprawienia punktu są to dwa pomiary i tempo może się nie policzyć;
 - dawny wiersz bez identyfikatora, któremu gdzie indziej poprawiono wzrost

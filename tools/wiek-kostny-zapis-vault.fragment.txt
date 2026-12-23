@@ -31,6 +31,15 @@ function BbaInny(w, F, z, pewnosc) {
   const baza = BbaLata(w), tu = BbaLata(F);
   return baza !== tu && tu === BbaLata(z) && (tu === null || pewnosc === 2 || baza !== null && pewnosc === 1);
 }
+// Wiek kostny punktu GH, ktory w formularzu pokazuje ten sam pomiar co wiersz dopisany gdzie indziej, a ma inna wartosc.
+// Okno podaje wtedy obie.
+function BbaPunkt(w, e) {
+  const blisko = (x, y) => x == null || y == null || Math.abs(x - y) <= 0.11;
+  const lata = new Set((e?.ghTherapyPoints || []).filter(q => q && Bag(q.ageYears, q.ageMonths) === tn(w) && q.height != null &&
+    w.height != null && blisko(q.height, w.height) && blisko(q.weight, w.weight)).map(q => BbaLata({boneAgeYears: q.boneAge})));
+  const jeden = lata.size === 1 ? [...lata][0] : null;
+  return jeden === null || BbaLata(w) === null || jeden === BbaLata(w) ? {} : {wPunkcie: {boneAgeYears: jeden}};
+}
 // Dawny wiersz bez uid dostaje je przy pierwszej poprawce w Gabinecie, takze samego wieku kostnego, na kazdym urzadzeniu
 // inne. Jeden taki wiersz w kopii, z ktorej otwarto formularz, a w glowie tylko ten z uid, o tych samych wymiarach: to ten
 // sam pomiar. Zwraca jego wersje z kopii (z) i z formularza (F; bez F, gdy lekarz go usunal). Bez pewnosci null.

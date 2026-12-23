@@ -103,6 +103,15 @@ describe('wiek kostny punktu GH poprzedniej wizyty poprawiony w formularzu nowej
   });
 });
 
+it('punkt GH w formularzu ma 9, a na A wizyta dostala 9,5: pytanie podaje obie wartosci, po „Przyjmij” jest 9,5', async () => {
+  const d = await dwaUrzadzenia(p => { wynikWizyty(p, 9); punktV1(p, 9); });
+  zegar(1); const nowa = await d.otworzNowa(d.b);
+  zegar(2); await d.popraw(d.a, p => wynikWizyty(p, 9.5)); await d.sync(d.a, d.b);
+  zegar(3); await nowa.zapisz();
+  expect(d.pytania.b).toEqual([[expect.objectContaining({rodzaj: 'dodany', wPunkcie: {boneAgeYears: 9}, pomiar: expect.objectContaining({ageMonths: 138, boneAgeYears: 9.5})})]]);
+  expect(historia.tempoMeasurements(await d.glowa(d.b)).filter(q => q.ageMonths === 138).map(q => q.boneAgeYears)).toEqual([9.5]);
+});
+
 describe('wynik dopisany w poprzedniej wizycie, gdy jej wymiary sa juz rozne', () => {
   it.each([['wzrost', {height: 138.4}, [138, 138.4, 29.5, 9.5]], ['masa', {weight: 29.9}, [138, 138, 29.9, 9.5]]])(
     'lekarz na B poprawil jej wiersz (%s): jedno pytanie, po „Przyjmij” sa obie zmiany', async (_n, zmiana, wynik) => {

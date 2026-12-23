@@ -4,7 +4,7 @@ import {expect, it} from 'vitest';
 import {funkcjaZ} from '../support/silnik-bmi.mjs';
 
 const src = readFileSync(new URL('../../vilda_auth_ui.js', import.meta.url), 'utf8');
-const nazwy = ['wiekLataMianownik', 'Le', 'Gh4', 'Gh1', 'GhBa'];
+const nazwy = ['wiekLataMianownik', 'Le', 'Gh4', 'Gh1', 'GhBa', 'GhL'];
 const Gh1 = new Function(nazwy.map(n => funkcjaZ(src, n)).join('\n') + '\nreturn Gh1;')();
 const w = (r = {}) => ({ageMonths: 126, height: 131.5, weight: 26.5, ...r});
 const zmieniony = (pomiar, wZapisie, gdzie = 'advanced') => Gh1({gdzie, rodzaj: 'zmieniony', pomiar, wZapisie});
@@ -18,6 +18,11 @@ it('sam wiek kostny: oba opisy sie roznia i go nazywaja', () => {
 it('dopisany pomiar z wiekiem kostnym: wiek kostny w opisie', () => {
   expect(Gh1({gdzie: 'growthBasic', rodzaj: 'dodany', pomiar: w({boneAgeYears: 9.5})}))
     .toBe('dopisany gdzie indziej: wiek 10 lat 6 mies., wzrost 131.5 cm, masa 26.5 kg, wiek kostny 9,5 l. (wzrastanie, tryb podstawowy)');
+});
+it('pomiar, ktory w formularzu pokazuje tylko punkt GH z innym wiekiem kostnym: obie wartosci', () => {
+  expect(Gh1({gdzie: 'advanced', rodzaj: 'dodany', pomiar: w({boneAgeYears: 9.5}), wPunkcie: {boneAgeYears: 8.4}}))
+    .toBe('poprawiony gdzie indziej: wiek 10 lat 6 mies., wzrost 131.5 cm, masa 26.5 kg, wiek kostny 9,5 l. (wzrastanie, tryb zaawansowany)'
+      + ' — w formularzu: punkt leczenia GH, wiek kostny 8,4 l.');
 });
 it('kontrola: bez wieku kostnego po obu stronach tekst jest dokladnie jak dotad', () => {
   expect(zmieniony(w({height: 131.9, boneAgeYears: 0}), w())).toBe('poprawiony gdzie indziej: wiek 10 lat 6 mies., wzrost 131.9 cm, masa 26.5 kg '

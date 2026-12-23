@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 // changed elsewhere, and "Sprawdź pomiary" can keep a bone age only the older record
 // has. The gate helpers are reviewed in the readable fragment.
 const base = '9130a999038107e1c05c3ebd94b4e931fa4adc8d7e958d4ae3ef1169e315a922';
-const integrated = '6a3bd81966ef132fb63545a23da4d29ca31b72e77afcc81a863a821fcf9ed182';
+const integrated = '9e6026b3f016e9d520ed6f57d896486c80125cd9924c7bc2df8cf239b492d6dd';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./wiek-kostny-zapis-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'P-WIEK-KOSTNY-ZAPIS';
@@ -22,12 +22,14 @@ const reader = `  // P-WIEK-KOSTNY-ZAPIS. \`row\`: a visit's measurement that a 
       advanced:{data:{measurements:list}}}).filter(p => p.ageMonths === month(row));
     const ordered = list => list.length < 2 || list.every(p => p.dateISO) && new Set(list.map(p => p.dateISO)).size === list.length;
     const before = read(rows), after = read([...rows,row]);
-    if (after.some(p => own && p.uid === own) && (ordered(after) || !ordered(before))) return {row};
+    const kept = after.some(p => own && p.uid === own);
+    if (kept && ordered(after)) return {row};
     const near = (a,b) => (a ?? null) === (b ?? null) || Math.abs(a - b) <= 0.11;
-    const equalRows = rows.filter(r => record(r) && !id(r) && !r.dateISO && !therapy(r) && month(r) === month(row) &&
-      near(r.height,row.height) && near(r.weight,row.weight));
-    if (before.length !== 1 || equalRows.length !== 1 || equalRows[0].boneAgeYears != null) return null;
-    return {row:{...equalRows[0],boneAgeYears:row.boneAgeYears},replaces:equalRows[0]};
+    const equal = r => near(r.height,row.height) && near(r.weight,row.weight);
+    const equalRows = rows.filter(r => record(r) && !id(r) && !r.dateISO && !therapy(r) && month(r) === month(row) && equal(r));
+    if (before.filter(equal).length === 1 && equalRows.length === 1) return equalRows[0].boneAgeYears != null ? null :
+      {row:{...equalRows[0],boneAgeYears:row.boneAgeYears},replaces:equalRows[0]};
+    return kept && !ordered(before) ? {row} : null;
   }
 `;
 const exported = "  return Object.freeze({project,clean,tempoMeasurements,";
@@ -66,6 +68,8 @@ const edits = [
     "        if (bone != null) rows[target] = {...rows[target],boneAgeYears:bone};\n"],
   ["qe(a[l]).forEach(function(w){const S=Bb7(w);if(!S)return;const z=d[S],F=p[S];",
     "const pewnosc=BbaPewnosc(r,n,Bzr);qe(a[l]).concat(l===\"advanced\"&&pewnosc===2?BbaWizyta(a,p,e,n):[]).forEach(function(w){const S=Bb7(w);if(!S)return;const {z,F}=!d[S]&&!p[S]&&BbaDawny(w,a[l],e[l],n&&n[l])||{z:d[S],F:p[S]};"],
+  ["if(!z&&!F){i.push({gdzie:l,rodzaj:\"dodany\",pomiar:w});return}",
+    "if(!z&&!F){i.push({gdzie:l,rodzaj:\"dodany\",pomiar:w,...(l===\"advanced\"?BbaPunkt(w,e):{})});return}"],
   ["if(!F||Bb4(w,F))return;z&&Bb4(F,z)&&i.push({gdzie:l,rodzaj:\"zmieniony\",pomiar:w,wZapisie:F})})});",
     "if(!F)return;\n" +
     "const hw=!Bb4(w,F)&&!!z&&Bb4(F,z),jeden=BbaJeden(S,[a[l],e[l],n&&n[l]]),ba=jeden&&BbaInny(w,F,z,pewnosc);\n" +
