@@ -14549,6 +14549,50 @@ function MeasurementSelect(head, ref) {
   return group;
 }
 
+// EDM item 38, exception K13, for the patient chart. The form also saves the measurement
+// of a visit in the intake history, without an ID, and the next visit inherits that row.
+// It follows a corrected or removed measurement only if it can be nothing else: the same
+// age in full months, height and mass within 0.05, no other ID, day or origin.
+// kind: 'none' (no measurement there), 'other' (it stays, and the doctor is told) or
+// 'copy' (row: the copy without an ID; one with the shared ID is already in the group).
+function MeasurementIntakeCopy(payload, group) {
+  const history = payload.intake?.history, user = payload.user || {};
+  if (!Array.isArray(history)) return {kind: 'none'};
+  const known = row => group.copies.some(copy => copy.row === row);
+  const linked = history.some(known), verdict = kind => ({kind: linked ? 'copy' : kind});
+  // An earlier measurement has one copy. Next to the linked one, equal numbers are another observation.
+  if (linked && !group.current) return {kind: 'copy'};
+  const point = (row, age = tn(row)) => [age, row.height, row.weight];
+  const near = (a, b) => a[0] === b[0] && [1, 2].every(i => Math.abs(a[i] - b[i]) <= .05 + 1e-9);
+  const today = point(user, Bag(user.age, user.ageMonths));
+  const source = group.copies[0]?.row, from = source ? point(source) : today;
+  if (from[0] === null || !(from[1] > 0 && from[2] > 0)) return verdict('none');
+  // The form writes the visit's own measurement as four numbers and nothing else.
+  // That row is never the copy of an earlier measurement.
+  const written = row => String(point(row)) === String(today)
+    && !['uid', 'dateISO', 'visitId', 'snapshotId', 'ghId', 'ghSync'].some(key => row[key]);
+  const month = history.filter(row => row && !known(row) && tn(row) === from[0]);
+  const own = group.current ? -1 : month.findIndex(written);
+  if (own >= 0) month.splice(own, 1);
+  if (!month.length) return verdict('none');
+  // GH points have their own list and stay. They do not hide the row of the visit's own measurement.
+  // The row of an earlier one can belong to a point, unless that point was saved from it (shared ID).
+  const apart = uid => group.current || group.uid && uid === group.uid;
+  const separate = row => row && !known(row) && !((row.ghId || row.ghSync) && apart(row.uid));
+  const rows = month.filter(separate), equal = rows.filter(row => near(point(row), from));
+  // A row that names its visit is the copy only when the measurement is known to come from that visit.
+  const row = equal[0], origin = key => source?.[key] || group.current && payload.visit?.[key];
+  const others = br(payload).flat().filter(separate).map(item => point(item))
+    .concat([].concat(payload.ghTherapyPoints || []).filter(item => item && !apart(item.measurementUid))
+      .map(item => point(item, Bag(item.ageYears, item.ageMonths))));
+  // Another measurement of that month does not hide the visit's own row, which the form wrote itself.
+  return equal.length === 1 && (group.current ? !linked || written(row) : rows.length === 1)
+    && !row.ghId && !row.ghSync && (!row.uid || row.uid === group.uid)
+    && (!row.dateISO || MeasurementDay(row.dateISO) === group.day)
+    && ['visitId', 'snapshotId'].every(key => !row[key] || row[key] === origin(key))
+    && !others.some(other => near(other, from)) ? {kind: 'copy', row} : verdict('other');
+}
+
 async function MeasurementTimeline(points, head, session) {
   if (!head?.payload || !points.length) return points;
   const groups = MeasurementGroups(head.payload, head.snapshotId);
@@ -14575,7 +14619,8 @@ async function MeasurementTimeline(points, head, session) {
     for (const group of matches) {
       const rowRef = Object.freeze({patientId: point.patientId, snapshotId: head.snapshotId,
         visitId: head.payload.visit?.visitId, revision: mt(head), contentDigest,
-        uid: group.uid, key: group.key, dateISO: group.day, current: group.current});
+        uid: group.uid, key: group.key, dateISO: group.day, current: group.current,
+        intakeCopy: MeasurementIntakeCopy(head.payload, group).kind});
       MeasurementSessions.set(rowRef, session);
       MeasurementModes.set(rowRef, MeasurementMode());
       const source = group.copies[0]?.row || head.payload.user;
@@ -14642,14 +14687,19 @@ function MeasurementMutation(patientId, reference, changes, options) {
       new Error('Najpierw wybierz „Sprawdź pomiary” w Historii i rozstrzygnij wcześniejsze wpisy.'),
       {code:'MEASUREMENT_AMBIGUOUS'});
     const selected = MeasurementSelect(head, ref);
-    const result = edit ? MeasurementEdit(payload, selected, edit) : MeasurementRemove(record, selected);
+    // Only a reference from the chart proves that the doctor read there what happens to the copy.
+    const copy = ref.intakeCopy === 'copy' ? MeasurementIntakeCopy(payload, selected).row : null;
+    const measured = () => JSON.stringify([mr(payload.user), [].concat(payload.intake?.history || []).map(Me)]), before = measured();
+    const result = edit ? MeasurementEdit(payload, selected, edit, copy) : MeasurementRemove(record, selected, copy);
+    // The saved energy intake was calculated from the previous measurements.
+    if (payload.intake?.estKcalPerDay != null && measured() !== before) payload.intake.estKcalPerDay = null;
     await Bzw_aktualizujWersje(patientId, head.snapshotId, payload,
       {preserveSavedAt: true, promoted: result.deleted && selected.current}, {expected, originals});
     return {patientId, wasCurrent: selected.current, ...result};
   }, options);
 }
 
-function MeasurementEdit(payload, group, edit) {
+function MeasurementEdit(payload, group, edit, copy) {
   const day = MeasurementDay(edit.dateISO);
   const age = MeasurementEditedAge(payload, group, edit, day);
   const clearDay = MeasurementMode() === 'pro' && edit.dateISO === null;
@@ -14667,6 +14717,17 @@ function MeasurementEdit(payload, group, edit) {
     if (day) row.dateISO = day;
     else if (clearDay) delete row.dateISO;
   }
+  // The copy keeps the shape written by the form: it gets no ID and no day of its own.
+  if (copy) {
+    dimensions(copy);
+    if (age != null) {
+      copy.ageMonths = age; copy.ageYears = age / 12;
+      if (copy.months != null) copy.months = age;
+      payload.intake.history.sort((a, b) => tn(a) - tn(b));
+    }
+    if (copy.dateISO && day) copy.dateISO = day;
+    else if (clearDay) delete copy.dateISO;
+  }
   if (group.current) {
     const user = payload.user;
     Bzw_tygodnieKorekty(user, age);
@@ -14680,9 +14741,10 @@ function MeasurementEdit(payload, group, edit) {
   return {updated: true};
 }
 
-function MeasurementRemove(record, group) {
+function MeasurementRemove(record, group, copy) {
   const payload = record.snapshots[0].payload;
   for (const {list, row} of group.copies) list.splice(list.indexOf(row), 1);
+  if (copy) payload.intake.history.splice(payload.intake.history.indexOf(copy), 1);
   const history = Sr(payload) || [];
   if (group.current) {
     const latest = history.filter(row => row && tn(row) != null).sort((a, c) =>

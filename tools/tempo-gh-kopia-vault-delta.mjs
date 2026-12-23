@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { applyBoneAgeWriteVaultDelta, restoreBoneAgeWriteVaultBaseline } from './wiek-kostny-zapis-vault-delta.mjs';
 
 // P-TEMPO-GH-KOPIA. The outermost public vault layer, applied after the
 // session-restore layer. It replaces the tempoMeasurements span that
@@ -112,10 +111,9 @@ function transform(source, reverse) {
 }
 
 export function restoreTempoGhCopyVaultBaseline(source) {
-  source = restoreBoneAgeWriteVaultBaseline(source);
   return source.includes(marker) ? transform(source, true) : source;
 }
 
 export function applyTempoGhCopyVaultDelta(source) {
-  return applyBoneAgeWriteVaultDelta(transform(source, false));
+  return transform(source, false);
 }

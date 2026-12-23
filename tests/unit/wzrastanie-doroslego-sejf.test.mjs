@@ -213,7 +213,8 @@ describe('poprawka i usunięcie pomiaru w Karcie', () => {
   const zgodne = HIST.map(plain), bezKopii = zgodne.filter(r => r.uid !== 'm-3'), bezUid = zgodne.map(({ uid, ...r }) => uid === 'm-3' ? r : { uid, ...r });
   for (const [nazwa, kopie, odmowa, spozycie] of [
     ['zgodne kopie', zgodne, false, [[143], []]], ['różne wartości', ROZNE, true, [[142], [142]]], ['różny dzień', zmienione('m-3', { dateISO: '2018-06-18' }), true, [[141], [141]]],
-    ['kopia bez identyfikatora', bezUid, false, [[141], [141]]], ['brak kopii w „Spożyciu”', bezKopii, false, [[], []]],
+    // „K13 w Karcie pacjenta”: jedyna kopia o tych samych liczbach zmienia się razem z pomiarem, także bez identyfikatora.
+    ['kopia bez identyfikatora', bezUid, false, [[143], []]], ['brak kopii w „Spożyciu”', bezKopii, false, [[], []]],
   ]) it(nazwa + (odmowa ? ': Karta odmawia' : ': Karta zapisuje zmianę'), async () => {
     for (const [i, rob] of [(v, id, ref) => v.updateMeasurementRow(id, ref, { height: 143, weight: 33 }), (v, id, ref) => v.deleteMeasurementRow(id, ref)].entries()) {
       const w = await edycja({ kopie }), e = (await w.v.listPatientTimelineEvents(w.patientId)).find(x => x.type === 'measurement' && x.uid === 'm-3');

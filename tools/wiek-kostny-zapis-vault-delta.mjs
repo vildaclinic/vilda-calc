@@ -2,11 +2,11 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 // P-WIEK-KOSTNY-ZAPIS (stage 2 of the bone age rule). The outermost public vault
-// layer, applied after P-TEMPO-GH-KOPIA: the save gate P14 also notices a bone age
+// layer, applied after the intake copy correction: the save gate P14 also notices a bone age
 // changed elsewhere, and "Sprawdź pomiary" can keep a bone age only the older record
 // has. The gate helpers are reviewed in the readable fragment.
-const base = '9130a999038107e1c05c3ebd94b4e931fa4adc8d7e958d4ae3ef1169e315a922';
-const integrated = '9e6026b3f016e9d520ed6f57d896486c80125cd9924c7bc2df8cf239b492d6dd';
+const base = '61c5fb1c90ec50153606810370bc5e7de66308b4f9fbb0fd224003f990ebb7c0';
+const integrated = 'c52cbcc99cc1a56c12d3efdee3a5ec445cad352d5b3dc96aae8751705f74c6ff';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./wiek-kostny-zapis-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'P-WIEK-KOSTNY-ZAPIS';
