@@ -30,7 +30,8 @@ function nasluch() {
   return {
     dodaj(typ, funkcja) { if (!lista.has(typ)) lista.set(typ, new Set()); lista.get(typ).add(funkcja); },
     usun(typ, funkcja) { lista.get(typ)?.delete(funkcja); },
-    zglos(zdarzenie) { for (const funkcja of [...(lista.get(zdarzenie.type) || [])]) funkcja(zdarzenie); return true; },
+    // Zatrzymane zdarzenie nie dochodzi do następnych funkcji, jak po stopImmediatePropagation().
+    zglos(zdarzenie) { for (const funkcja of [...(lista.get(zdarzenie.type) || [])]) { funkcja(zdarzenie); if (zdarzenie.zatrzymane) break; } return true; },
   };
 }
 

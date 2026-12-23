@@ -2,7 +2,7 @@ import { expect, test } from '../support/test-czas.mjs';
 import { shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { openAnonymousForm } from '../support/gabinet-visit-navigation.mjs';
-import { gosc, kartoteka, konto, odpowiedz, panel, planPoOdswiezeniu, pytanie, stan, SZKIC, ustawPlanPowloki, wpisz, zaloguj } from '../support/zmiana-planu-okno.mjs';
+import { gosc, gotowaOdpowiedz, kartoteka, konto, odpowiedz, panel, planPoOdswiezeniu, pytanie, stan, SZKIC, ustawPlanPowloki, wpisz, zaloguj } from '../support/zmiana-planu-okno.mjs';
 
 // P-PRO-HISTORY (decyzja właściciela 2026-12-22): po otwarciu strony niezapisany szkic z innego
 // planu lub sprzed zalogowania pyta sam: „Odrzuć szkic” albo „Zostaw”. Blokada bez żadnych danych
@@ -13,12 +13,13 @@ test.setTimeout(240_000);
 const NOWY = { ...SZKIC, lastName: 'Fikcyjna', firstName: 'Zofia', weight: '31' };
 const PUSTE = { lastName: '', firstName: '', age: '', height: '', weight: '' };
 const pamiec = strona => strona.evaluate(() => ['vildaMainSessionV1', 'sharedUserData'].map(klucz => sessionStorage.getItem(klucz)));
-// Okno nie pokazuje danych osoby i ma dwa przyciski. Bezpieczny ma fokus.
+// Okno nie pokazuje danych osoby i ma dwa przyciski. Fokus ma samo okno, więc klawisz wciśnięty w trakcie
+// pisania niczego nie wybiera. Pierwszy Tab prowadzi do bezpiecznego przycisku.
 async function sprawdzPytanie(strona, skad) {
   await expect(pytanie(strona)).toBeVisible({ timeout: 30_000 });
   await expect(pytanie(strona).locator('.vug-kicker')).toHaveText('Niezapisany szkic ' + skad);
   await expect(pytanie(strona).getByRole('button').filter({ visible: true })).toHaveText(['Odrzuć szkic', 'Zostaw']);
-  await expect(pytanie(strona).getByRole('button', { name: 'Zostaw', exact: true })).toBeFocused();
+  await expect(pytanie(strona)).toBeFocused();
   await expect(pytanie(strona)).not.toContainText(/Testowa|Ewa|135/);
 }
 // Strona skończyła start, a okna nadal nie ma. Pytanie pojawia się zwykle w pierwszej sekundzie.
@@ -44,6 +45,9 @@ test('PRO wygasło: „Zostaw” zachowuje szkic, pyta raz w tej karcie, a po od
   await sprawdzPytanie(page, 'z planu PRO');
   const szkic = await pamiec(page);
   expect(szkic[0]).toContain('Testowa');
+  await gotowaOdpowiedz(page);
+  await page.keyboard.press('Tab');
+  await expect(pytanie(page).getByRole('button', { name: 'Zostaw', exact: true })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(pytanie(page)).toHaveCount(0);
   expect(await pamiec(page)).toEqual(szkic);
@@ -98,7 +102,7 @@ test('PRO wygasło: „Odrzuć szkic” na telefonie zdejmuje blokadę, a nowy p
 
 test.describe('ekran dotykowy', () => {
   test.use({ hasTouch: true });
-  test('stuknięcie, które otworzyło okno, nie usuwa szkicu', async ({ page }) => {
+  test('podwójne stuknięcie, które otworzyło okno, nie usuwa szkicu', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
     await szkicZPro(page);
     await page.reload({ waitUntil: 'load' });
@@ -108,16 +112,88 @@ test.describe('ekran dotykowy', () => {
     const stuknij = () => page.touchscreen.tap(miejsce.x + miejsce.width / 2, miejsce.y + miejsce.height / 2);
     await odpowiedz(page, 'Zostaw');
     // Pytanie jeszcze nie padło, a lekarz stuka dokładnie tam, gdzie pojawi się „Odrzuć szkic”.
+    // Każde następne stuknięcie zaczęte przed końcem sekundy spokoju też nie jest odpowiedzią.
     await page.evaluate(() => sessionStorage.removeItem('vilda:planDraftKept'));
-    await stuknij();
-    await page.waitForTimeout(700);
+    for (const przerwa of [300, 450, 600, 200]) { await stuknij(); await page.waitForTimeout(przerwa); }
     await expect(pytanie(page)).toBeVisible();
     expect(await pamiec(page)).toEqual(szkic);
-    // Stuknięcie w widoczny przycisk jest odpowiedzią.
+    // Stuknięcie w widoczny, czynny przycisk jest odpowiedzią.
+    await gotowaOdpowiedz(page);
     await stuknij();
     await expect(pytanie(page)).toHaveCount(0);
     await expect.poll(async () => (await stan(page)).blokada).toBe(false);
   });
+});
+
+// Po odświeżeniu plan konta potwierdza się dopiero po odpowiedzi usługi. Lekarz już pisze następnego pacjenta.
+async function planCzeka(page) {
+  await page.addInitScript(() => {
+    let ustaw = window.useFictionalPlan;
+    const czeka = dostep => {
+      const plan = ustaw(dostep), zwykly = plan.getDisplayState;
+      plan.getDisplayState = () => window.__planPotwierdzony ? zwykly() : 'unknown';
+      return plan;
+    };
+    Object.defineProperty(window, 'useFictionalPlan', { configurable: true, get: () => ustaw && czeka, set: funkcja => { ustaw = funkcja; } });
+  });
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => window.VildaAuthUI?.isBootReady() && window.VildaGrowthMode?.pending() &&
+    window.VildaDataImportExport.isMainSessionRestorePending() === false && !window.__vildaPersistRestoring);
+}
+const potwierdzPlan = (page, plan) => page.evaluate(nazwa => {
+  setTimeout(() => { window.__planPotwierdzony = true; window.VildaProAccess.setPlan(nazwa); }, 60);
+}, plan);
+
+for (const [opis, pole, poczatek, dalej] of [
+  ['nazwisko, Tab i imię ze spacją', '#lastName', ['No', 'wak'], ['Tab', 'Anna Maria']],
+  ['nazwisko, Tab, imię i Enter', '#lastName', ['No', 'wak'], ['Tab', 'Ewa', 'Enter']],
+  ['masa, Tab, wzrost i Enter', '#weight', ['31', '.5'], ['Tab', '137', 'Enter']],
+]) test(`plan potwierdza się w trakcie pisania (${opis}): okno czeka na przerwę, a szkic i wpis zostają`, async ({ page }) => {
+  await szkicZPro(page);
+  await planCzeka(page);
+  const szkic = await pamiec(page);
+  await page.locator(pole).click();
+  const pisz = async tekst => { await (['Tab', 'Enter'].includes(tekst) ? page.keyboard.press(tekst, { delay: 60 }) : page.keyboard.type(tekst, { delay: 120 })); };
+  await pisz(poczatek[0]);
+  await potwierdzPlan(page, 'free');
+  await pisz(poczatek[1]);
+  for (const tekst of dalej) await pisz(tekst);
+  expect(await pamiec(page)).toEqual(szkic);
+  const wpis = Object.fromEntries(Object.entries((await stan(page)).pola).filter(([, wartosc]) => wartosc));
+  expect(wpis).toEqual(pole === '#weight' ? { weight: '31.5', height: '137' } : { lastName: 'Nowak', firstName: dalej[1] });
+  // Po przerwie strona pyta i mówi też o świeżym wpisie. Pisanie bez patrzenia na okno niczego nie wybiera.
+  await sprawdzPytanie(page, 'z planu PRO');
+  await expect(pytanie(page).locator('.vug-body').first()).toContainText('„Odrzuć szkic” usunie je i wszystko, co jest teraz w formularzu.');
+  for (const tekst of ['Tab', 'Ewa Maria', 'Tab', '137', 'Enter']) await pisz(tekst);
+  await expect(pytanie(page)).toBeVisible();
+  await expect(pytanie(page)).toBeFocused();
+  expect(await pamiec(page)).toEqual(szkic);
+  await odpowiedz(page, 'Zostaw');
+  expect(await pamiec(page)).toEqual(szkic);
+  expect((await stan(page)).pola).toMatchObject(wpis);
+});
+
+test('pusty szkic z PRO i wpis zaczęty przed potwierdzeniem planu: bez pytania, a wpis zapisuje się w Free', async ({ page }) => {
+  const { komunikaty } = await konto(page, 'pro');
+  await openAnonymousForm(page);
+  // Szkic z PRO ma same ustawienia. Zapisany wprost, bo nietknięty formularz nie zapisuje szkicu.
+  await page.evaluate(() => sessionStorage.setItem('vildaMainSessionV1', JSON.stringify({ version: 1, name: '', user: { sex: 'F' }, _vildaGrowthPlan: 'pro' })));
+  await planPoOdswiezeniu(page, 'free');
+  await planCzeka(page);
+  await page.locator('#lastName').click();
+  await page.keyboard.type('Fikc', { delay: 120 });
+  await potwierdzPlan(page, 'free');
+  await page.keyboard.type('yjna', { delay: 120 });
+  await expect.poll(async () => (await stan(page)).blokada, { timeout: 20_000 }).toBe(false);
+  await bezPytania(page);
+  await expect(page.locator('#lastName')).toHaveValue('Fikcyjna');
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('vildaMainSessionV1') || '')).toContain('Fikcyjna');
+  expect(JSON.parse((await pamiec(page))[0])._vildaGrowthPlan).toBe('free');
+  for (const [id, wartosc] of Object.entries(NOWY)) await page.locator('#' + id).fill(wartosc);
+  await page.locator('#weight').blur();
+  await page.locator('#saveDataBtnSidebar').click();
+  await expect.poll(async () => (await kartoteka(page)).map(karta => karta.snapshots[0].payload.user.firstName).sort()).toEqual(['Antoni', 'Beata', 'Zofia']);
+  expect(komunikaty).toEqual([]);
 });
 
 for (const [nazwa, adres] of [['DocPro', '/docpro.html'], ['Klirens', '/kalkulator-klirens.html']]) {
@@ -169,6 +245,50 @@ test('powłoka: pyta tylko widoczny panel, a „Zostaw” obowiązuje we wszystk
   expect(komunikaty).toEqual([]);
 });
 
+test('powłoka: odpowiedź w innym panelu zamyka pytanie na Starcie, a wpisy w innych kalkulatorach nie znikają bez ostrzeżenia', async ({ page }) => {
+  const { strona: start, komunikaty } = await konto(page, 'pro', { powloka: true });
+  await openAnonymousForm(start);
+  await wpisz(start);
+  await planPoOdswiezeniu(page, 'free');
+  await page.reload({ waitUntil: 'load' });
+  let ramka = await shellFrame(page);
+  await sprawdzPytanie(ramka, 'z planu PRO');
+  const szkic = await pamiec(page);
+  // Lekarz nie odpowiada na Starcie, tylko w Klirensie.
+  const klirens = await panel(page, 'klirens');
+  await sprawdzPytanie(klirens, 'z planu PRO');
+  await expect(pytanie(ramka)).toHaveCount(0);
+  await odpowiedz(klirens, 'Zostaw');
+  await bezPytania(page, ramka = await panel(page, 'start'));
+
+  // Nowe pytanie, gdy w Free wpisano już dane w innych kalkulatorach.
+  const steroidy = await panel(page, 'steroidy');
+  await steroidy.locator('#weight').fill('44');
+  const lab = await panel(page, 'lab');
+  await lab.locator('#labSubstance').fill('Prolaktyna');
+  await lab.locator('#labSubstanceDropdown [data-id="prolactin"]').click();
+  await lab.locator('#labValue').fill('77');
+  await page.evaluate(() => sessionStorage.removeItem('vilda:planDraftKept'));
+  ramka = await panel(page, 'start');
+  await sprawdzPytanie(ramka, 'z planu PRO');
+  await expect(pytanie(ramka).locator('.vug-body').first()).toContainText('Usunie też dane wpisane w innych kalkulatorach.');
+  await gotowaOdpowiedz(ramka);
+  await pytanie(ramka).getByRole('button', { name: 'Odrzuć szkic', exact: true }).click();
+  await expect(pytanie(ramka).locator('.vug-err')).toHaveText('W Jednostkach lab. są niezapisane wyniki. Zapisz je lub wyczyść pola badania.');
+  await expect(lab.locator('#labValue')).toHaveValue('77');
+  await expect(steroidy.locator('#weight')).toHaveValue('44');
+  expect(await pamiec(page)).toEqual(szkic);
+
+  await (await panel(page, 'lab')).locator('#labClearBtn').click();
+  await expect(lab.locator('#labValue')).toHaveValue('');
+  ramka = await panel(page, 'start');
+  await odpowiedz(ramka, 'Odrzuć szkic');
+  await expect.poll(async () => (await stan(ramka).catch(() => ({}))).blokada, { timeout: 30_000 }).toBe(false);
+  await expect.poll(async () => (await shellFrame(page, 'Steroidy')).locator('#weight').inputValue()).toBe('');
+  await bezPytania(page, await panel(page, 'start'));
+  expect(komunikaty).toEqual([]);
+});
+
 test('dane gościa po zalogowaniu na konto Free i odświeżeniu nie wchodzą na konto, a okno nie mówi, czyje są', async ({ page }) => {
   const { start, komunikaty } = await gosc(page, 'free');
   await wpisz(start);
@@ -191,11 +311,11 @@ test('dane gościa po zalogowaniu na konto Free i odświeżeniu nie wchodzą na 
 
 test('PRO wygasło przy pustych panelach: blokada znika sama, a wpis z Free zapisuje się bez pytania', async ({ page }) => {
   const { strona: start, komunikaty } = await konto(page, 'pro', { powloka: true });
-  // Same otwarte panele zapisują wartości domyślne, np. jednostki Klirensu. Steroidy, Cukrzyca i Ustawienia
-  // nie mają własnego odczytu danych, a dwa ostatnie same wypełniają niektóre pola.
-  for (const klucz of ['steroidy', 'cukrzyca', 'ustawienia', 'docpro', 'klirens', 'start']) {
+  // Same otwarte panele zapisują wartości domyślne, np. jednostki Klirensu. Narzędzia nie mają własnego
+  // odczytu danych, a Cukrzyca, kalkulator GH i Ustawienia same wypełniają niektóre pola.
+  for (const klucz of ['steroidy', 'homa', 'lab', 'gh', 'cukrzyca', 'ustawienia', 'docpro', 'klirens', 'start']) {
     const dokument = await panel(page, klucz);
-    if (['steroidy', 'cukrzyca', 'ustawienia'].includes(klucz)) continue;
+    if (!['docpro', 'klirens', 'start'].includes(klucz)) continue;
     await ustawPlanPowloki(page, 'pro');
     await bezPytania(page, dokument);
     await dokument.evaluate(() => window.vildaPersistFlushNow?.({ force: true }));

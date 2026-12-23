@@ -60263,37 +60263,49 @@ Pytanie po otwarciu strony. Po odświeżeniu lub otwarciu Startu, DocPro albo Kl
 niezapisany szkic z innego planu lub sprzed zalogowania nadal blokuje zapis. Aplikacja
 pyta o niego od razu, zanim lekarz wpisze dane, których nie da się zapisać.
 
-- „Odrzuć szkic” usuwa niezapisany szkic, czyści formularz i zdejmuje blokadę. Jeżeli
-  w czasie pytania zmienił się plan, konto albo wybrany pacjent, aplikacja niczego nie
-  usuwa i prosi o powtórzenie czynności.
+- „Odrzuć szkic” usuwa niezapisany szkic, także Szybkiej ścieżki, czyści formularz i zdejmuje
+  blokadę. Czyści też inne kalkulatory otwarte w aplikacji. Gdy są w nich dane albo coś jest
+  już w formularzu, okno mówi, że znikną także one. Niezapisane wyniki w Jednostkach lab.
+  zatrzymują odrzucenie. Jeżeli w czasie pytania zmienił się plan, konto albo wybrany pacjent,
+  aplikacja niczego nie usuwa i prosi o powtórzenie czynności.
 - „Zostaw”, Esc i kliknięcie obok okna niczego nie usuwają. Blokada zostaje. Nowych danych
   nie można zapisać i nie trafiają do szkicu, także z Klirensu. Szkic z PRO wraca po
   odnowieniu PRO i odświeżeniu strony. Wylogowanie, także automatyczne po bezczynności,
   oraz zamknięcie karty przeglądarki usuwają szkic wcześniej. Okno mówi o tym wprost.
-- Okno otwiera się samo, więc stuknięcie zaczęte przed jego pokazaniem nie jest odpowiedzią.
-  Przyciski przyjmują dotyk i klawisz dopiero po 0,4 sekundy.
+- Okno otwiera się samo, więc nie może przerwać pisania ani wziąć przypadkowego dotyku za
+  odpowiedź. Czeka na dwie sekundy przerwy w pisaniu. Przyciski są przygaszone i nie działają,
+  dopóki od pokazania okna nie minie sekunda bez dotyku i klawisza. Zbyt wczesny dotyk lub
+  klawisz zaczyna tę sekundę od nowa. Fokus ma samo okno, a nie przycisk, i wraca do niego po
+  każdej literze i cyfrze. Podwójne kliknięcie i przytrzymany klawisz nie są odpowiedzią.
 - „Zostaw” obowiązuje na wszystkich stronach w tej karcie przeglądarki, dopóki szkic, plan
   i konto są te same. Potem aplikacja pyta ponownie. Zapamiętany wybór nie zawiera danych
-  pacjenta. Czynności wymagające odrzucenia danych nadal pytają osobno i uprzedzają, że
-  usuną też zachowany szkic. Gdy poprzedni plan wrócił w otwartej stronie, okno mówi, że
+  pacjenta. Czynności wymagające odrzucenia danych nadal pytają osobno. Gdy zapis blokuje sam
+  szkic, okno mówi o szkicu, a nie o danych z formularza, bo te wpisano już w bieżącym planie.
+  Uprzedza, że odrzucenie usunie jedno i drugie. Gdy poprzedni plan wrócił w otwartej stronie, okno mówi, że
   do szkicu wraca się przez „Anuluj” i odświeżenie strony.
 - Okno czeka na potwierdzenie planu, koniec logowania, odtwarzania i wczytywania pacjenta
-  oraz na zamknięcie innych okien. W powłoce pyta tylko widoczny panel.
+  oraz na zamknięcie innych okien, w DocPro także okna „Moduł profesjonalny”. W powłoce pyta
+  tylko widoczny panel. Otwarte pytanie znika bez wyboru, gdy pojawi się inne okno, lekarz
+  przejdzie do innego panelu albo odpowie w nim. Jeżeli nadal jest o co pytać, wraca później.
 - Okno mówi, czy szkic jest z planu PRO, z planu bezpłatnego czy sprzed zalogowania. Nie
   pokazuje nazwiska ani treści, bo szkic mogła wpisać inna osoba.
 - Szkic gościa ma własne oznaczenie. Po zalogowaniu na konto Free i odświeżeniu strony nie
   wchodzi do formularza konta. Szkic gościa zapisany przed tą zmianą nie ma tego oznaczenia.
 - Dane widoczne w formularzu po zmianie planu bez odświeżenia mają pytanie dopiero przy
-  czynności, która ich dotyczy.
+  czynności, która ich dotyczy. Gdy formularze są puste, a dane ma tylko szkic, aplikacja pyta
+  o szkic tak jak po otwarciu strony.
 
 Blokada bez danych. Gdy w żadnym formularzu ani szkicu na pewno nie ma danych pacjenta,
 blokada niczego nie chroni. Aplikacja zdejmuje ją sama przy zmianie planu, przy otwarciu
-strony i jeszcze raz tuż przed pierwszym wpisem. Usuwa wtedy oba puste szkice. Dane wpisane
-później należą do bieżącego planu. Blokada zostaje, gdy treści nie da się ocenić, otwarta
+strony i jeszcze raz tuż przed pierwszym wpisem. Usuwa wtedy puste szkice, także szkic
+Klirensu. Dane wpisane później należą do bieżącego planu. Należy do niego również wpis zaczęty
+na tej stronie, zanim plan się potwierdził, jeżeli strona nie znała wcześniej innego planu ani
+konta. Taki wpis nie zatrzymuje zdjęcia blokady i zostaje w formularzu. Blokada zostaje, gdy treści nie da się ocenić, otwarta
 jest karta pacjenta, trwa zapis lub wczytywanie, czeka Szybka ścieżka, panel powłoki nie
 jest gotowy albo ma inny plan, a także gdy w narzędziu, na przykład w Steroidach, jest
-wypełnione pole. Pola Ustawień, Terminarza i Notatnika nie są danymi formularza pacjenta.
-Nie liczą się też dwie daty i dwa ustawienia dawki, które Cukrzyca wpisuje sama.
+wypełnione pole. Pola Ustawień, Terminarza, Notatnika i Subskrypcji nie są danymi formularza
+pacjenta. Nie liczą się też wartości, które panel wpisuje sam: w Cukrzycy dwie daty i dwa
+ustawienia dawki, a w kalkulatorze GH dawka domyślna.
 
 Testy: `tests/unit/zmiana-planu-szkic-po-otwarciu.test.mjs` (pytanie po otwarciu strony
 i blokada bez danych), `tests/e2e/stary-szkic-pytanie.spec.mjs` (to samo na stronach,

@@ -1,7 +1,8 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
-import { anuluj, bezStarychDanych, gosc, kartaOtwarta, kartoteka, konto, odrzuc, otworzBaze, panel, sprawdzOkno, stan, stanPoWczytaniu, SZKIC,
+import { openAnonymousForm } from '../support/gabinet-visit-navigation.mjs';
+import { anuluj, bezStarychDanych, gosc, kartaOtwarta, kartoteka, konto, odpowiedz, odrzuc, otworzBaze, panel, planPoOdswiezeniu, sprawdzOkno, stan, stanPoWczytaniu, SZKIC,
   ustawPlanPowloki, wpisz, wybierzZBazy, zaloguj } from '../support/zmiana-planu-okno.mjs';
 
 // P-PRO-HISTORY (decyzja właściciela 2026-12-22): zmiana planu albo konta przy otwartej powłoce.
@@ -60,9 +61,9 @@ test('gość po zalogowaniu na konto PRO: wybór pacjenta z DocPro pyta raz, a S
   expect(przed).toMatchObject({ blokada: true, gotowe: false, pacjent: null });
   await otworzBaze(page, docpro);
   await wybierzZBazy(docpro, ids.b);
-  await anuluj(docpro, 'dalej', przed);
+  await anuluj(docpro, 'dalejSzkic', przed);
   await wybierzZBazy(docpro, ids.b);
-  await odrzuc(docpro, 'dalej');
+  await odrzuc(docpro, 'dalejSzkic');
 
   const gabinet = await shellFrame(page);
   await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible({ timeout: 60_000 });
@@ -98,6 +99,39 @@ test('gość po zalogowaniu na konto Free: „Wyczyść” usuwa dane gościa ze
   const pusty = await panel(page, 'start');
   await wpisz(pusty, { ...SZKIC, lastName: 'Fikcyjna', firstName: 'Zofia', weight: '31' });
   await expect.poll(() => pusty.evaluate(() => window.VildaDataImportExport.getSaveReadiness())).toEqual({ ready: true, reason: null });
+  expect(komunikaty).toEqual([]);
+});
+
+test('po „Zostaw”: „Wyczyść” w Klirensie pyta o szkic i o dane wpisane potem tylko w Starcie', async ({ page }) => {
+  const { strona, komunikaty } = await konto(page, 'pro', { powloka: true });
+  await openAnonymousForm(strona);
+  await wpisz(strona);
+  await planPoOdswiezeniu(page, 'free');
+  await page.reload({ waitUntil: 'load' });
+  const start = await shellFrame(page);
+  await odpowiedz(start, 'Zostaw');
+  for (const [id, wartosc] of Object.entries({ ...SZKIC, lastName: 'Fikcyjna', firstName: 'Zofia', weight: '31' })) await start.locator('#' + id).fill(wartosc);
+  await start.locator('#weight').blur();
+  const przedStart = await stan(start);
+  expect(przedStart).toMatchObject({ blokada: true, pacjent: null, pola: { lastName: 'Fikcyjna', height: '135', weight: '31' } });
+  expect(przedStart.szkic).toContain('Testowa');
+  expect(przedStart.szkic).not.toContain('Fikcyjna');
+
+  // Klirens nie dostał tych danych: w blokadzie nie trafiają do szkicu. Pytanie mówi, że znikną także one.
+  const klirens = await panel(page, 'klirens');
+  const przed = await stan(klirens);
+  expect(przed).toMatchObject({ blokada: true, gotowe: false, pacjent: null, pola: { height: '', weight: '' } });
+  await (await visibleChromeMenu(page)).locator('[data-menu-clear]').click();
+  await expect(await sprawdzOkno(klirens, 'wyczyscSzkic')).toContainText('Usunie też dane wpisane w innych kalkulatorach.');
+  await anuluj(klirens, 'wyczyscSzkic', przed);
+  expect(await stan(start)).toEqual(przedStart);
+  await (await visibleChromeMenu(page)).locator('[data-menu-clear]').click();
+  await odrzuc(klirens, 'wyczyscSzkic');
+  await expect.poll(async () => (await stanPoWczytaniu(start)).pola, { timeout: 30_000 })
+    .toEqual({ lastName: '', firstName: '', age: '', height: '', weight: '' });
+  await bezPytan(page);
+  await bezStarychDanych(start);
+  await bezStarychDanych(klirens);
   expect(komunikaty).toEqual([]);
 });
 

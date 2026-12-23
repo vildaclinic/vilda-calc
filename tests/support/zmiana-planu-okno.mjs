@@ -12,9 +12,13 @@ const NADTYTUL = 'Dane z innego planu lub sprzed zalogowania';
 const TRESC = 'Wpisano je w innym planie albo przed zalogowaniem na to konto. Nie można ich zapisać ani przenieść. ' +
   'Odrzucenie usunie wszystko z formularza. Zapisane karty pacjentów się nie zmienią.';
 export const BEZ_ZAPISU = 'Dane wpisano w innym planie lub przed zalogowaniem. Nie można ich zapisać. Wyczyść formularz, aby pracować dalej.';
+// Strona otwarta po zmianie planu nie ma danych z poprzedniego planu. Zatrzymuje ją sam szkic.
+const TRESC_SZKICU = /^W tej karcie przeglądarki czeka niezapisany szkic (z planu PRO|z planu bezpłatnego|sprzed zalogowania)\. Dopóki go nie odrzucisz, nie zapiszesz nowych danych\. Odrzucenie usunie szkic i wszystko, co jest teraz w formularzu\. (Usunie też dane wpisane w innych kalkulatorach\. )?Zapisane karty pacjentów się nie zmienią\.$/;
 const OKNA = {
   dalej: { tytul: 'Odrzucić te dane i przejść dalej?', odrzuc: 'Odrzuć dane i przejdź dalej' },
   wyczysc: { tytul: 'Odrzucić te dane i wyczyścić formularz?', odrzuc: 'Odrzuć dane i wyczyść' },
+  dalejSzkic: { tytul: 'Odrzucić szkic i przejść dalej?', odrzuc: 'Odrzuć szkic i przejdź dalej', nadtytul: 'Niezapisany szkic', tresc: TRESC_SZKICU },
+  wyczyscSzkic: { tytul: 'Odrzucić szkic i wyczyścić formularz?', odrzuc: 'Odrzuć szkic i wyczyść', nadtytul: 'Niezapisany szkic', tresc: TRESC_SZKICU },
 };
 export const SZKIC = { lastName: 'Testowa', firstName: 'Ewa', age: '9', ageMonths: '0', height: '135', weight: '30' };
 
@@ -57,15 +61,20 @@ export async function planPoOdswiezeniu(page, plan) {
   if (await page.evaluate(nazwa => { const byl = localStorage.getItem('__e2ePlan'); localStorage.setItem('__e2ePlan', nazwa); return byl; }, plan)) return;
   await page.addInitScript(() => { window.__e2ePlanPowloki = localStorage.getItem('__e2ePlan'); });
 }
-// Pytanie, które strona zadaje sama po otwarciu. Przyciski działają dopiero po chwili, żeby
-// stuknięcie zaczęte przed pokazaniem okna nie było odpowiedzią.
+// Pytanie, które strona zadaje sama po otwarciu. Przyciski działają dopiero po sekundzie spokoju,
+// żeby pisanie albo stuknięcie zaczęte przed pokazaniem okna nie było odpowiedzią.
 export const pytanie = strona => strona.getByRole('dialog', { name: 'Odrzucić niezapisany szkic?', exact: true });
-export async function odpowiedz(strona, tekst) {
+export async function gotowaOdpowiedz(strona) {
   await expect(pytanie(strona)).toBeVisible({ timeout: 30_000 });
+  await expect(pytanie(strona)).not.toHaveClass(/vug--wait/, { timeout: 15_000 });
+}
+export async function odpowiedz(strona, tekst) {
   await expect(async () => {
+    // Zmiana planu albo inne okno może w tej chwili zamknąć pytanie i zadać je od nowa.
+    await gotowaOdpowiedz(strona);
     await pytanie(strona).getByRole('button', { name: tekst, exact: true }).click({ timeout: 2000 });
     await expect(pytanie(strona)).toHaveCount(0, { timeout: 300 });
-  }).toPass({ timeout: 15_000 });
+  }).toPass({ timeout: 45_000 });
 }
 // Plan konta dotyczy wszystkich paneli powłoki, także tych, które wczytają się dopiero potem.
 // Panel wczytany w tle bierze go na starcie z `__e2ePlanPowloki` (fixturePreferences).
@@ -128,8 +137,8 @@ export function okno(strona, rodzaj) { return strona.getByRole('dialog', { name:
 export async function sprawdzOkno(strona, rodzaj) {
   const pytanie = okno(strona, rodzaj);
   await expect(pytanie).toBeVisible({ timeout: 30_000 });
-  await expect(pytanie).toContainText(NADTYTUL);
-  await expect(pytanie).toContainText(TRESC);
+  await expect(pytanie.locator('.vug-kicker')).toHaveText(OKNA[rodzaj].nadtytul || NADTYTUL);
+  await expect(pytanie.locator('.vug-body').first()).toHaveText(OKNA[rodzaj].tresc || TRESC);
   await expect(pytanie.getByRole('button').filter({ visible: true })).toHaveText([OKNA[rodzaj].odrzuc, 'Anuluj']);
   return pytanie;
 }
@@ -177,7 +186,7 @@ export async function kartaOtwarta(strona, id, imie) {
 
 // Powłoka: każdy panel ma własny formularz, a szkic jest wspólny.
 const PANELE = { start: 'Start', docpro: 'DocPro', klirens: 'Kalkulator klirensu', lab: 'Jednostki laboratoryjne', steroidy: 'Steroidy',
-  ustawienia: 'Ustawienia', cukrzyca: 'Cukrzyca' };
+  ustawienia: 'Ustawienia', cukrzyca: 'Cukrzyca', homa: 'HOMA-IR', gh: 'Dawka GH / IGF-1' };
 export async function panel(page, klucz) {
   await page.evaluate(trasa => window.VildaShell.navigate(trasa), klucz);
   await expect(page.locator(`iframe.app-pane[title="${PANELE[klucz]}"]`)).toBeVisible({ timeout: 30_000 });

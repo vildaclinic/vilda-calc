@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { kartaPoZmianiePlanu, chwila, KARTA, PACJENT, SZKIC } from '../support/karta-po-zmianie-planu.mjs';
 import { atrapaDokumentu } from '../support/atrapa-dom-lekka.mjs';
 
@@ -9,7 +9,7 @@ import { atrapaDokumentu } from '../support/atrapa-dom-lekka.mjs';
 const WSPOLNY = 'sharedUserData', PAMIEC = 'vilda:planDraftKept';
 const szkic = (plan, dane = { name: 'Fikcyjna Ewa', user: { age: 9, weight: 30 } }) =>
   ({ version: 1, timestampISO: '2026-12-22T10:00:00.000Z', _vildaGrowthPlan: plan, ...dane });
-const teksty = h => ['vug-kicker', 'vug-ttl', 'vug-body', 'vug-note'].map(klasa => h.okno().querySelector('.' + klasa).textContent);
+const teksty = h => ['vug-kicker', 'vug-ttl', 'vug-body', 'vug-note'].map(klasa => h.okno().querySelector('.' + klasa)?.textContent);
 const komunikaty = h => h.win.alert.mock.calls.flat();
 
 // Strona otwarta (albo odświeżona) w karcie, w której czeka szkic. `przed` działa przed startem strony.
@@ -28,14 +28,38 @@ const zdarzenie = (h, type) => h.doc.dispatchEvent({ type });
 async function otwarta(opcje) { const h = strona(opcje); await chwila(); return h; }
 // Pytanie otwiera się po zerowym timerze, który na zajętym komputerze bywa późniejszy niż stała chwila.
 const zPytaniem = async opcje => { const h = strona(opcje); await vi.waitFor(() => expect(h.okno()).not.toBeNull(), { timeout: 5000 }); return h; };
+const przycisk = (h, tekst) => h.okno().querySelectorAll('button').find(element => element.textContent === tekst);
+const zdarzeniePrzegladarki = (type, dane) => ({ type, isTrusted: true, zatrzymane: false, domyslne: true, stopPropagation() {},
+  stopImmediatePropagation() { this.zatrzymane = true; }, preventDefault() { this.domyslne = false; }, ...dane });
 // Zdarzenie przeglądarki na tle okna: osłona musi je przepuścić albo zatrzymać.
 function naOknie(h, type, dane = {}) {
   let tlo = h.okno();
   while (!tlo.classList.contains('vug-backdrop')) tlo = tlo.parentNode;
-  const event = { type, isTrusted: true, detail: 1, target: h.okno(), stopImmediatePropagation: vi.fn(), ...dane };
-  for (const funkcja of tlo.sluchacze.get(type)) { funkcja(event); if (event.stopImmediatePropagation.mock.calls.length) return false; }
+  const event = zdarzeniePrzegladarki(type, { detail: 1, target: h.okno(), ...dane });
+  for (const funkcja of tlo.sluchacze.get(type)) { funkcja(event); if (event.zatrzymane) return false; }
   return true;
 }
+// Prawdziwy dotyk albo kliknięcie w przycisk: przyciśnięcie, puszczenie i kliknięcie.
+function kliknij(h, tekst, dane = {}) {
+  const cel = przycisk(h, tekst);
+  naOknie(h, 'pointerdown', { target: cel });
+  if (naOknie(h, 'click', { target: cel, ...dane })) cel.click();
+}
+// Prawdziwy klawisz: osłona w dokumencie, potem okno, a na końcu to, co robi sama przeglądarka.
+function klawisz(h, key, dane = {}) {
+  const event = zdarzeniePrzegladarki('keydown', { key, target: h.doc.activeElement, ...dane });
+  h.doc.dispatchEvent(event);
+  const okno = h.okno();
+  if (event.zatrzymane || !okno) return;
+  for (const element of okno.querySelectorAll('button')) element.getClientRects = () => [{}];
+  if (h.doc.activeElement && okno.contains(h.doc.activeElement)) for (const funkcja of okno.sluchacze.get('keydown')) funkcja(event);
+  if (!event.domyslne) return;
+  const lista = okno.querySelectorAll('button').filter(element => !element.hidden), cel = lista.indexOf(h.doc.activeElement);
+  if (key === 'Tab') lista[cel + (dane.shiftKey ? -1 : 1)]?.focus();
+  else if ((key === 'Enter' || key === ' ') && cel !== -1 && naOknie(h, 'click', { detail: 0, target: lista[cel] })) lista[cel].click();
+}
+const pisz = (h, ...klawisze) => { for (const key of klawisze) { klawisz(h, key); vi.advanceTimersByTime(120); } };
+const wFormularzu = (h, key) => h.doc.dispatchEvent(zdarzeniePrzegladarki('keydown', { key, target: h.pola.name }));
 
 describe('pytanie o niezapisany szkic po otwarciu strony', () => {
   const KONIEC = ' „Odrzuć szkic” usunie je i wyczyści formularz. Zapisane karty pacjentów się nie zmienią.';
@@ -52,7 +76,8 @@ describe('pytanie o niezapisany szkic po otwarciu strony', () => {
     expect(teksty(h)).toEqual(['Niezapisany szkic ' + skad, 'Odrzucić niezapisany szkic?', tresc + KONIEC, dopisek]);
     expect(h.okno().textContent).not.toMatch(/Fikcyjna|Ewa/);
     expect(h.przyciski()).toEqual(['Odrzuć szkic', 'Zostaw']);
-    expect(h.doc.activeElement.textContent).toBe('Zostaw');
+    // Fokus ma samo okno. Enter i Spacja wciśnięte w trakcie pisania nie trafiają w żaden przycisk.
+    expect(h.doc.activeElement).toBe(h.okno());
     h.nacisnij('Zostaw');
     expect(h.okno()).toBeNull();
     expect(h.session.getItem(SZKIC)).toBe(przed);
@@ -134,21 +159,6 @@ describe('pytanie o niezapisany szkic po otwarciu strony', () => {
     expect(komunikaty(h)).toEqual([]);
   });
 
-  it('stuknięcie, które otworzyło okno, nie jest odpowiedzią', async () => {
-    const h = await zPytaniem();
-    // Ten sam dotyk trafia w miejsce, w którym właśnie pojawił się przycisk; drugi dotyk jest zbyt szybki.
-    expect(naOknie(h, 'click')).toBe(false);
-    naOknie(h, 'pointerdown');
-    expect(naOknie(h, 'click')).toBe(false);
-    await new Promise(gotowe => { setTimeout(gotowe, 450); });
-    expect(naOknie(h, 'click')).toBe(false);
-    // Klawiatura i dotyk zaczęty w widocznym oknie są odpowiedzią.
-    expect(naOknie(h, 'click', { detail: 0 })).toBe(true);
-    naOknie(h, 'pointerdown');
-    expect(naOknie(h, 'click')).toBe(true);
-    expect(h.session.getItem(SZKIC)).toContain('Fikcyjna Ewa');
-  });
-
   it('po powrocie do karty przeglądarki pyta bez czekania na stuknięcie', async () => {
     const h = await otwarta({ przed: karta => { karta.doc.visibilityState = 'hidden'; } });
     expect(h.okno()).toBeNull();
@@ -163,15 +173,19 @@ describe('pytanie o niezapisany szkic po otwarciu strony', () => {
   it('pytanie przy czynności mówi o zachowanym szkicu, a po powrocie planu – jak do niego wrócić', async () => {
     const h = await zPytaniem(), czynnosc = reason => h.straznik.run({ reason, onProceed: vi.fn() });
     h.nacisnij('Zostaw');
+    // Formularz wypełniono już w bieżącym planie, więc okno nie mówi o nim, że to dane z innego planu.
+    h.pola.weight.value = '30';
     czynnosc('load');
-    expect(teksty(h)[1]).toBe('Odrzucić te dane i przejść dalej?');
-    expect(teksty(h)[3]).toBe('Odrzucenie usunie też niezapisany szkic, który czeka w tej karcie przeglądarki.');
+    expect(teksty(h).slice(0, 3)).toEqual(['Niezapisany szkic', 'Odrzucić szkic i przejść dalej?',
+      'W tej karcie przeglądarki czeka niezapisany szkic z planu PRO. Dopóki go nie odrzucisz, nie zapiszesz nowych danych. ' +
+      'Odrzucenie usunie szkic i wszystko, co jest teraz w formularzu. Zapisane karty pacjentów się nie zmienią.']);
+    expect(h.przyciski()).toEqual(['Odrzuć szkic i przejdź dalej', 'Anuluj']);
     h.nacisnij('Anuluj');
     h.zmienPlan('pro');
     czynnosc('clear');
     expect(['vug-kicker', 'vug-ttl', 'vug-body'].map(klasa => h.okno().querySelector('.' + klasa).textContent)).toEqual(['Niezapisany szkic', 'Odrzucić szkic i wyczyścić formularz?',
       'W tej karcie przeglądarki czeka niezapisany szkic. Aby do niego wrócić, wybierz „Anuluj” i odśwież stronę. ' +
-      'Odrzucenie usunie szkic i wszystko z formularza. Zapisane karty pacjentów się nie zmienią.']);
+      'Odrzucenie usunie szkic i wszystko, co jest teraz w formularzu. Zapisane karty pacjentów się nie zmienią.']);
     expect(h.przyciski()).toEqual(['Odrzuć szkic i wyczyść', 'Anuluj']);
     h.nacisnij('Anuluj');
     expect(h.session.getItem(SZKIC)).toContain('Fikcyjna Ewa');
@@ -204,7 +218,7 @@ describe('pytanie o niezapisany szkic po otwarciu strony', () => {
     const h = await zPytaniem(), dalej = vi.fn(), anuluj = vi.fn();
     h.straznik.run({ reason: 'load', onProceed: dalej, onCancel: anuluj });
     expect(h.doc.body.querySelectorAll('[role="dialog"]')).toHaveLength(1);
-    expect(h.przyciski()).toEqual(['Odrzuć dane i przejdź dalej', 'Anuluj']);
+    expect(h.przyciski()).toEqual(['Odrzuć szkic i przejdź dalej', 'Anuluj']);
     h.nacisnij('Anuluj');
     expect(anuluj).toHaveBeenCalledTimes(1);
     expect(h.session.getItem(PAMIEC)).toBeNull();
@@ -221,6 +235,256 @@ describe('pytanie o niezapisany szkic po otwarciu strony', () => {
     expect(h.okno()).toBeNull();
     expect(h.api.saveReadinessMessage('growth-plan-changed')).toBe('Dane wpisano w innym planie lub przed zalogowaniem. ' +
       'Nie można ich zapisać. Wyczyść formularz, aby pracować dalej.');
+  });
+});
+
+describe('odpowiedzią jest tylko świadomy dotyk albo klawisz', () => {
+  afterEach(() => { vi.useRealTimers(); });
+  // Plan potwierdza się w środku pisania. Formularz ma fokus, a okno otwiera się dopiero po przerwie.
+  function pisanie(opcje) {
+    vi.useFakeTimers();
+    const h = strona({ plan: 'pending', ...opcje });
+    vi.advanceTimersByTime(20);
+    h.pola.name.focus(); h.pola.name.value = 'Now'; wFormularzu(h, 'w');
+    return h;
+  }
+  const otwarte = opcje => { const h = pisanie(opcje); h.zmienPlan('free'); vi.advanceTimersByTime(2100); expect(h.okno()).not.toBeNull(); return h; };
+  const nietkniety = h => {
+    expect(h.wyczysc).not.toHaveBeenCalled();
+    expect(h.session.getItem(SZKIC)).toContain('Fikcyjna Ewa');
+    expect(h.session.getItem(PAMIEC)).toBeNull();
+    expect(h.pola.name.value).toBe('Now');
+  };
+
+  it('okno nie przerywa pisania: czeka na dwie sekundy przerwy', () => {
+    const h = pisanie();
+    h.zmienPlan('free');
+    for (let i = 0; i < 40; i++) { vi.advanceTimersByTime(300); wFormularzu(h, 'a'); if (i % 8 === 0) zdarzenie(h, 'focusin'); }
+    expect(h.okno()).toBeNull();
+    expect(h.doc.activeElement).toBe(h.pola.name);
+    vi.advanceTimersByTime(1900);
+    expect(h.okno()).toBeNull();
+    vi.advanceTimersByTime(2200);
+    expect(h.okno()).not.toBeNull();
+    nietkniety(h);
+  });
+
+  for (const [opis, klawisze] of [
+    ['„Tab, Anna Maria”', ['Tab', 'A', 'n', 'n', 'a', ' ', 'M', 'a', 'r', 'i', 'a']],
+    ['„Tab, Ewa, Enter”', ['Tab', 'E', 'w', 'a', 'Enter']],
+    ['„Tab, 137, Tab, Enter”', ['Tab', '1', '3', '7', 'Tab', 'Enter']],
+    ['„Tab, Tab, Enter”', ['Tab', 'Tab', 'Enter']],
+    ['„Tab, Tab, Spacja”', ['Tab', 'Tab', ' ']],
+    ['„Esc”', ['Escape']],
+  ]) it('dalsze pisanie ' + opis + ' po otwarciu okna niczego nie wybiera', () => {
+    const h = otwarte();
+    pisz(h, ...klawisze);
+    expect(h.okno()).not.toBeNull();
+    expect(h.doc.activeElement).toBe(h.okno());
+    nietkniety(h);
+    // Wolne pisanie po sekundzie spokoju: litera zabiera fokus z przycisku.
+    vi.advanceTimersByTime(1100);
+    klawisz(h, 'Tab');
+    expect(h.doc.activeElement.textContent).toBe('Zostaw');
+    klawisz(h, 'Tab');
+    expect(h.doc.activeElement.textContent).toBe('Odrzuć szkic');
+    for (const key of ['A', ' ', 'Enter']) { klawisz(h, key); vi.advanceTimersByTime(1200); }
+    expect(h.okno()).not.toBeNull();
+    nietkniety(h);
+  });
+
+  it('po sekundzie spokoju klawiatura wybiera, a przytrzymany klawisz nie', () => {
+    let h = otwarte();
+    expect(h.okno().classList.contains('vug--wait')).toBe(true);
+    vi.advanceTimersByTime(1100);
+    expect(h.okno().classList.contains('vug--wait')).toBe(false);
+    klawisz(h, 'Enter'); klawisz(h, ' ');
+    expect(h.okno()).not.toBeNull();
+    klawisz(h, 'Tab', { shiftKey: true });
+    expect(h.doc.activeElement.textContent).toBe('Zostaw');
+    klawisz(h, 'Enter', { repeat: true });
+    expect(h.okno()).not.toBeNull();
+    vi.advanceTimersByTime(1100);
+    klawisz(h, 'Enter');
+    expect(h.okno()).toBeNull();
+    expect(h.session.getItem(PAMIEC)).not.toBeNull();
+    expect(h.session.getItem(SZKIC)).toContain('Fikcyjna Ewa');
+    vi.useRealTimers();
+
+    h = otwarte();
+    vi.advanceTimersByTime(1100);
+    klawisz(h, 'Tab'); klawisz(h, 'Tab'); klawisz(h, ' ');
+    expect(h.wyczysc).toHaveBeenCalledTimes(1);
+    expect(h.session.getItem(SZKIC)).toBeNull();
+    vi.useRealTimers();
+
+    h = otwarte();
+    vi.advanceTimersByTime(1100);
+    klawisz(h, 'Escape');
+    expect(h.okno()).toBeNull();
+    expect(h.session.getItem(SZKIC)).toContain('Fikcyjna Ewa');
+  });
+
+  it('stuknięcie, które otworzyło okno, podwójne kliknięcie i dotyk w pierwszej sekundzie nie są odpowiedzią', () => {
+    vi.useFakeTimers();
+    const h = strona();
+    h.doc.dispatchEvent(zdarzeniePrzegladarki('pointerdown', { target: h.pola.name }));
+    expect(h.okno()).not.toBeNull();
+    vi.advanceTimersByTime(3000); // Palec nadal leży na ekranie.
+    expect(naOknie(h, 'click', { target: przycisk(h, 'Odrzuć szkic') })).toBe(false);
+    h.doc.dispatchEvent(zdarzeniePrzegladarki('pointerup', {}));
+    // Każdy zbyt szybki dotyk zaczyna sekundę od nowa.
+    for (let i = 0; i < 5; i++) { vi.advanceTimersByTime(700); kliknij(h, 'Odrzuć szkic'); kliknij(h, 'Zostaw'); }
+    vi.advanceTimersByTime(1100);
+    kliknij(h, 'Odrzuć szkic', { detail: 2 });
+    expect(h.okno()).not.toBeNull();
+    expect(h.wyczysc).not.toHaveBeenCalled();
+    expect(h.session.getItem(PAMIEC)).toBeNull();
+    vi.advanceTimersByTime(1100);
+    kliknij(h, 'Odrzuć szkic');
+    expect(h.wyczysc).toHaveBeenCalledTimes(1);
+    expect(h.session.getItem(SZKIC)).toBeNull();
+  });
+
+  it('osłona liczy się od pokazania okna, a dotyk z czasu, gdy strona była zajęta, nie jest odpowiedzią', () => {
+    vi.useFakeTimers();
+    const klatki = [], h = strona({ przed: karta => karta.zaslony.push({ getClientRects: () => [{}] }) });
+    vi.advanceTimersByTime(20);
+    const start = Date.now();
+    Object.assign(h.win, { requestAnimationFrame: klatka => klatki.push(klatka), performance: { now: () => Date.now() - start } });
+    h.zaslony.length = 0;
+    vi.advanceTimersByTime(5000); // Okno jest w dokumencie, ale przeglądarka jeszcze go nie narysowała.
+    kliknij(h, 'Odrzuć szkic', { timeStamp: 4900 });
+    klatki.shift()(); klatki.shift()();
+    vi.advanceTimersByTime(1000);
+    const cel = przycisk(h, 'Odrzuć szkic');
+    naOknie(h, 'pointerdown', { target: cel, timeStamp: 5900 });
+    expect(naOknie(h, 'click', { target: cel, timeStamp: 5950 })).toBe(false);
+    expect(h.wyczysc).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1000);
+    naOknie(h, 'pointerdown', { target: cel, timeStamp: 7100 });
+    expect(naOknie(h, 'click', { target: cel, timeStamp: 7150 })).toBe(true);
+  });
+
+  it('fokus nie zostaje w polu pod oknem', async () => {
+    const h = await zPytaniem();
+    h.pola.name.focus();
+    h.doc.dispatchEvent({ type: 'focusin', target: h.pola.name });
+    expect(h.doc.activeElement).toBe(h.okno());
+    // Ekran logowania dostaje fokus bez przeszkód, a pytanie znika.
+    h.zaslony.push({ getClientRects: () => [{}] });
+    h.pola.age.focus();
+    h.doc.dispatchEvent({ type: 'focusin', target: h.pola.age });
+    expect(h.doc.activeElement).toBe(h.pola.age);
+    expect(h.okno()).toBeNull();
+  });
+});
+
+describe('pytanie znika bez wyboru, gdy przestaje być aktualne', () => {
+  for (const [opis, zmien, wraca] of [
+    ['pokazało się inne okno', h => { h.zaslony.push({ getClientRects: () => [{}] }); }, h => { h.zaslony.length = 0; }],
+    ['wybrano pacjenta na innej stronie', h => h.session.setItem('vilda:pendingPatientLoad', 'fikcyjny'), h => h.session.removeItem('vilda:pendingPatientLoad')],
+    ['lekarz przeszedł do innego panelu', h => { h.win.frameElement = { hidden: true }; }, h => { h.win.frameElement.hidden = false; }],
+    ['w innym panelu wybrano „Zostaw”', h => { h.session.setItem(PAMIEC, h.zapisy.keptGrowthDraft().id); }],
+    ['w innym panelu odrzucono szkic', h => { h.session.removeItem(SZKIC); h.zapisy.releaseClearedGrowthEditor(); }],
+  ]) it(opis, async () => {
+    const h = await zPytaniem(), szkicPrzed = h.session.getItem(SZKIC);
+    zmien(h);
+    await vi.waitFor(() => expect(h.okno()).toBeNull(), { timeout: 3000 });
+    expect(h.wyczysc).not.toHaveBeenCalled();
+    expect(komunikaty(h)).toEqual([]);
+    zdarzenie(h, 'focusin');
+    await chwila();
+    expect(h.okno()).toBeNull();
+    if (!wraca) return;
+    expect(h.session.getItem(PAMIEC)).toBeNull();
+    expect(h.session.getItem(SZKIC)).toBe(szkicPrzed);
+    wraca(h);
+    zdarzenie(h, 'focusin');
+    expect(h.przyciski()).toEqual(['Odrzuć szkic', 'Zostaw']);
+  });
+
+  it('w DocPro czeka na okno „Moduł profesjonalny”', async () => {
+    let koniec = null;
+    const h = await otwarta({ przed: karta => {
+      karta.doc.body.appendChild(Object.assign(karta.doc.createElement('div'), { id: 'professionalOverlay' }));
+      karta.win.VildaDataImportExport = { ...karta.api, getInitialMainSessionRestoreState: () => koniec };
+    } });
+    zdarzenie(h, 'focusin');
+    await chwila();
+    expect(h.okno()).toBeNull();
+    koniec = { restored: false };
+    zdarzenie(h, 'vilda:initial-main-session-restore-settled');
+    await vi.waitFor(() => expect(h.okno()).not.toBeNull(), { timeout: 3000 });
+  });
+});
+
+describe('okno mówi, co usunie', () => {
+  // Start z wpisami w ukrytych Steroidach i w Jednostkach lab. Panele mają własne formularze.
+  async function powloka({ steroidy = '', lab = 'ready', ...opcje } = {}) {
+    const okno = kartaPoZmianiePlanu({ plan: 'free' });
+    const narzedzie = { location: { pathname: '/steroidy.html' }, VildaGrowthMode: okno.win.VildaGrowthMode, document: atrapaDokumentu() };
+    const pole = Object.assign(narzedzie.document.createElement('input'), { type: 'text', value: steroidy, defaultValue: '' });
+    narzedzie.document.querySelectorAll = () => [pole];
+    okno.stanLab = lab;
+    okno.win.VildaShell = { getLabClearState: () => okno.stanLab };
+    const h = await zPytaniem({ ...opcje, przed(karta) {
+      const ramka = Object.assign(karta.doc.createElement('iframe'), { hidden: false, contentWindow: karta.win, className: 'app-pane' });
+      okno.doc.querySelectorAll = selektor => selektor.includes('iframe.app-pane') ? [ramka, { hidden: true, contentWindow: narzedzie }] : [];
+      karta.win.parent = okno.win; karta.win.frameElement = ramka;
+      opcje.przed?.(karta);
+    } });
+    return { h, okno, pole };
+  }
+  const tresc = h => teksty(h)[2];
+  const FORMULARZ = '„Odrzuć szkic” usunie je i wszystko, co jest teraz w formularzu. ';
+  const INNE = 'Usunie też dane wpisane w innych kalkulatorach. ';
+
+  it('wpisy w formularzu i w innych kalkulatorach', async () => {
+    expect(tresc((await powloka()).h)).toContain('„Odrzuć szkic” usunie je i wyczyści formularz. Zapisane karty');
+    expect(tresc((await powloka({ steroidy: '44' })).h)).toContain('„Odrzuć szkic” usunie je i wyczyści formularz. ' + INNE + 'Zapisane karty');
+    expect(tresc((await powloka({ przed: h => { h.pola.weight.value = '31'; } })).h)).toContain(FORMULARZ + 'Zapisane karty');
+    const { h } = await powloka({ steroidy: '44', przed: karta => { karta.pola.weight.value = '31'; } });
+    expect(tresc(h)).toContain(FORMULARZ + INNE + 'Zapisane karty');
+    h.nacisnij('Zostaw');
+    h.straznik.run({ reason: 'load', onProceed: vi.fn() });
+    expect(tresc(h)).toContain('Odrzucenie usunie szkic i wszystko, co jest teraz w formularzu. ' + INNE);
+  });
+
+  it('gdy w czasie pytania przybyło wpisów, pyta ponownie z prawdziwym tekstem', async () => {
+    const { h, pole } = await powloka();
+    pole.value = '44';
+    h.nacisnij('Odrzuć szkic');
+    expect(h.wyczysc).not.toHaveBeenCalled();
+    expect(h.session.getItem(PAMIEC)).toBeNull();
+    await vi.waitFor(() => expect(h.okno()).not.toBeNull(), { timeout: 3000 });
+    expect(tresc(h)).toContain(INNE);
+    h.nacisnij('Odrzuć szkic');
+    expect(h.wyczysc).toHaveBeenCalledTimes(1);
+  });
+
+  it('niezapisane wyniki w Jednostkach lab. zatrzymują odrzucenie', async () => {
+    for (const [stan, komunikat] of [['pending', 'W Jednostkach lab. są niezapisane wyniki. Zapisz je lub wyczyść pola badania.'],
+      ['busy', 'Nie można teraz sprawdzić wyników. Dokończ pracę w Jednostkach lab. i spróbuj ponownie.']]) {
+      const { h, okno } = await powloka({ lab: stan });
+      h.nacisnij('Odrzuć szkic');
+      expect(h.okno().querySelector('.vug-err').textContent).toBe(komunikat);
+      expect(h.wyczysc).not.toHaveBeenCalled();
+      expect(h.session.getItem(SZKIC)).toContain('Fikcyjna Ewa');
+      okno.stanLab = 'ready';
+      h.nacisnij('Odrzuć szkic');
+      expect(h.wyczysc).toHaveBeenCalledTimes(1);
+      expect(h.blokada()).toBe(false);
+    }
+  });
+
+  it('odrzucenie usuwa też szkic Szybkiej ścieżki, a „Zostaw” go nie rusza', async () => {
+    for (const [odpowiedz, ile] of [['Zostaw', 0], ['Odrzuć szkic', 1]]) {
+      const h = await zPytaniem(), clear = vi.fn();
+      h.win.VildaUiIntents = { clear };
+      h.nacisnij(odpowiedz);
+      expect(clear.mock.calls).toEqual(Array(ile).fill(['rapid-draft']));
+    }
   });
 });
 
@@ -281,6 +545,75 @@ describe('blokada bez żadnych danych', () => {
     expect(h.przyciski()).toEqual(['Odrzuć szkic', 'Zostaw']);
   });
 
+  it('sprawdza też osobny szkic Klirensu', async () => {
+    const osobny = Scr => h => h.session.setItem('vildaClcrSessionV1', JSON.stringify({ ...kopia(PUSTY.clcr), inputs: { ...PUSTY.clcr.inputs, Scr } }));
+    const zDanymiKlirensu = await pusta(null, { przed: osobny('5,5') });
+    expect(zDanymiKlirensu.blokada()).toBe(true);
+    expect(zDanymiKlirensu.przyciski()).toEqual(['Odrzuć szkic', 'Zostaw']);
+    const bezDanych = await pusta(null, { przed: osobny('') });
+    expect(bezDanych.blokada()).toBe(false);
+    expect(bezDanych.session.getItem('vildaClcrSessionV1')).toBeNull();
+  });
+
+  // Lekarz zaczął pisać, zanim plan się potwierdził. Te dane należą do bieżącego planu.
+  it('znika mimo wpisu zaczętego przed potwierdzeniem planu, a wpis trafia do nowego szkicu', async () => {
+    const h = await pusta(null, { plan: 'pending' });
+    h.win.vildaPersistFlushNow = vi.fn(() => h.wpisz());
+    h.pola.weight.value = '30';
+    h.zmienPlan('free');
+    expect(h.zapisy.readMainSession()).toBeNull();
+    expect(h.blokada()).toBe(true);
+    await chwila();
+    expect(h.okno()).toBeNull();
+    expect(h.blokada()).toBe(false);
+    expect(h.pola.weight.value).toBe('30');
+    expect(h.win.vildaPersistFlushNow).toHaveBeenCalledWith({ force: true });
+    expect(JSON.parse(h.session.getItem(SZKIC))._vildaGrowthPlan).toBe('free');
+  });
+
+  for (const [opis, dalej] of [
+    ['plan zmienił się po wpisie', h => { h.zmienPlan('free'); h.blokada(); h.session.setItem(SZKIC, JSON.stringify({ ...szkic('free', { user: { sex: 'M' } }) })); h.session.removeItem(WSPOLNY); h.zmienPlan('pro'); }],
+    ['konto zmieniło się po wpisie', h => { h.zmienPlan('free'); h.blokada(); h.zmienKonto('fikcyjne-konto-2'); h.zmienPlan('free'); }],
+  ]) it('nie oddaje wpisu innemu planowi ani kontu, gdy ' + opis, async () => {
+    // Drugi panel nie wczytał się do końca, więc blokada nie mogła zniknąć wcześniej.
+    const h = await pusta(null, { plan: 'pending', przed: karta => { karta.session.setItem(KARTA, PACJENT); } });
+    h.win.vildaPersistFlushNow = vi.fn();
+    h.pola.weight.value = '30';
+    dalej(h);
+    h.session.removeItem(KARTA);
+    h.zapisy.readMainSession();
+    expect(h.blokada()).toBe(true);
+    expect(h.api.releaseEmptyGrowthConflict()).toBe(false);
+    zdarzenie(h, 'focusin');
+    await chwila();
+    expect(h.blokada()).toBe(true);
+    expect(h.pola.weight.value).toBe('30');
+    expect(h.win.vildaPersistFlushNow).not.toHaveBeenCalled();
+  });
+
+  it('bez żadnych danych w szkicu nie ma pytania o szkic, nawet gdy blokada musi zostać', async () => {
+    const h = await pusta(null, { plan: 'pending', przed: karta => karta.session.setItem(KARTA, PACJENT) });
+    h.pola.weight.value = '30';
+    h.zmienPlan('free');
+    zdarzenie(h, 'focusin');
+    await chwila();
+    expect(h.blokada()).toBe(true);
+    expect(h.okno()).toBeNull();
+  });
+
+  it('dotknięcie pola nie przeładowuje strony, a zdjęcie blokady z zegara może', async () => {
+    for (const dotyk of [true, false]) {
+      const h = await pusta(null, { przed: karta => { karta.win.__vildaPersistRestoring = true; } }), slady = [];
+      h.doc.addEventListener('vilda:growth-editor-released', event => slady.push(event.detail.touched));
+      expect(h.blokada()).toBe(true);
+      h.win.__vildaPersistRestoring = false;
+      zdarzenie(h, dotyk ? 'pointerdown' : 'vilda:initial-main-session-restore-settled');
+      await chwila();
+      expect(h.blokada()).toBe(false);
+      expect(slady).toEqual([dotyk]);
+    }
+  });
+
   it('zostaje, gdy szkicu nie da się odczytać, czeka Szybka ścieżka albo otwarta jest karta', async () => {
     for (const przed of [h => h.szkicWSesji('{uszkodzony'), h => h.session.setItem(WSPOLNY, '[1]'), h => h.session.setItem('vilda:rapidDraft', 'zaszyfrowany'),
       h => h.session.setItem(KARTA, PACJENT), h => { h.win.VildaPersistence.readShared(); h.szkicWSesji('{'); }]) {
@@ -305,12 +638,32 @@ describe('blokada bez żadnych danych', () => {
     expect(h.stan.getCurrentDecision()).toMatchObject({ ready: true, state: 'new_patient' });
   });
 
+  // Przy starcie plan bywa przez chwilę bezpłatny, zanim usługa potwierdzi PRO. Pusta strona nie ma czego bronić.
+  it('plan bezpłatny przez chwilę przy starcie nie ukrywa pytania o szkic', async () => {
+    const h = strona({ plan: 'pending', od: 'free' });
+    h.zmienPlan('free');
+    expect(h.zapisy.readMainSession()?.name).toBe('Fikcyjna Ewa');
+    h.zmienPlan('pro');
+    expect(h.zapisy.keptGrowthDraft()).toBeNull();
+    await vi.waitFor(() => expect(h.okno()).not.toBeNull(), { timeout: 5000 });
+    expect(teksty(h)[0]).toBe('Niezapisany szkic z planu bezpłatnego');
+    h.nacisnij('Zostaw');
+    zdarzenie(h, 'focusin');
+    await chwila();
+    expect(h.okno()).toBeNull();
+    expect(h.api.saveReadinessMessage('growth-plan-changed')).toContain('czeka niezapisany szkic');
+    expect(h.zapisy.readMainSession()).toBeNull();
+    expect(h.wpisz()).toBe(false);
+    expect(h.session.getItem(SZKIC)).toContain('Fikcyjna Ewa');
+  });
+
   // Dwa panele powłoki i okno powłoki: wspólny magazyn, osobne formularze i osobne blokady.
   async function powloka(zmienPanel) {
     const h = kartaPoZmianiePlanu({ plan: 'pro' }), drugi = kartaPoZmianiePlanu({ plan: 'pro', session: h.session, klirens: true });
     const okno = kartaPoZmianiePlanu({ plan: 'pro', session: h.session });
     delete okno.win.VildaDataImportExport;
-    const narzedzie = { document: Object.assign(atrapaDokumentu(), { querySelectorAll: () => [] }) };
+    // Każdy panel zna plan konta, także Steroidy i Jednostki lab.
+    const narzedzie = { location: { pathname: '/steroidy.html' }, VildaGrowthMode: okno.win.VildaGrowthMode, document: Object.assign(atrapaDokumentu(), { querySelectorAll: () => [] }) };
     const ramka = panel => ({ hidden: panel !== h.win, contentWindow: panel });
     const ramki = [ramka(h.win), ramka(drugi.win), ramka(narzedzie)];
     okno.win.VildaShell = {};
@@ -331,15 +684,17 @@ describe('blokada bez żadnych danych', () => {
   });
 
   // Te panele same wpisują wartości, które nie są danymi pacjenta.
-  for (const [opis, dane, tryb] of [
-    ['Ustawienia mają swoje pola', { type: 'number', id: 'ustawienie', value: '15' }, { pending: () => false, free: () => true }],
+  for (const [opis, dane, adres] of [
+    ['Ustawienia mają swoje pola', { type: 'number', id: 'ustawienie', value: '15' }, '/ustawienia.html'],
+    ['w Notatniku jest otwarta notatka', { type: 'textarea', id: 'noteFieldBody', value: 'Fikcyjna notatka' }, '/notatki.html'],
+    ['kalkulator GH ma dawkę domyślną', { type: 'text', id: 'vptGw1-kg', value: '0,025' }, '/kalkulator-gh.html'],
     ['Cukrzyca ma dzisiejszą datę', { type: 'date', id: 'calcDate', value: '2026-12-22' }],
     ['Cukrzyca ma domyślne ustawienie dawki', { type: 'number', id: 'doseTargetGlucose', value: '130' }],
   ]) it('w powłoce znika, gdy ' + opis, async () => {
     const { h, drugi } = await powloka(({ narzedzie }) => {
       const pole = Object.assign(narzedzie.document.createElement('input'), { defaultValue: '', ...dane });
       narzedzie.document.querySelectorAll = () => [pole];
-      if (tryb) narzedzie.VildaGrowthMode = tryb;
+      if (adres) narzedzie.location.pathname = adres;
     });
     expect(h.blokada()).toBe(false);
     expect(drugi.blokada()).toBe(false);
