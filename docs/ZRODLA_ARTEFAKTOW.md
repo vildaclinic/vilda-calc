@@ -6139,6 +6139,24 @@ oraz wariant „odtworzenie” w `tests/e2e/docpro-zapisz-i-zamknij*.spec.mjs`.
 
 Wersje: `npm run podbij-wersje` względem `audyt` `5ece6e6`: `app.js` 246, `vilda_shell.js` 107, SW 1.1.758 → 1.1.759.
 
+## Łatka P-SPOZYCIE-F5 — sesja zapisana przed końcem obliczenia spożycia ma wiersze z tabeli (`vilda_data_import_export.js` 175 → 176, SW 1.1.857, 2026-12-22, zlecenie właściciela)
+
+Zlecenie właściciela (2026-12-22): F5 zaraz po wpisaniu pomiaru usuwało historię „Szacowanego spożycia energii”.
+**Zmiana kliniczna: NIE** (integralność sesji roboczej). Przyczyna, reguła, przypadek, granice i testy:
+`docs/clinical/ALGORITHMS.md`, P-SPOZYCIE-F5. Zmiana wprost w artefakcie, bez ponownej minifikacji.
+
+### `vilda_data_import_export.js`
+
+| Kotwica | Co wstawiono | Dlaczego |
+|---|---|---|
+| Przed `const CURRENT_USER_READONLY_CAPTURE=Object.freeze({});` (czytelny obszar kolektora) | Nowa funkcja `uncalculatedIntakeHistory(user)` z komentarzem `P-SPOZYCIE-F5`. Czyta niezablokowane wiersze tabeli przez `VildaEstimatedIntake.readIntakeRows`, bieżący pomiar przez `Ae` z zebranych danych `user`, a kształt nadaje `VildaEstimatedIntakeRuntime.buildEstimatedIntakeWindowHistory`. Brak tabeli, modułów albo błąd: `null` | Do końca obliczenia jedynym pełnym zapisem historii jest formularz |
+| `const B={pal:…,history:Array.isArray(r.intakeHistory)?de(r.intakeHistory):` w `collectUserData` (`Ee`) | `null` → `uncalculatedIntakeHistory(S)` | Sesja główna i porównania stanu zapisu dostają te same wiersze, które zatwierdzi obliczenie |
+
+Testy: `tests/unit/spozycie-f5-historia.test.mjs`, `tests/e2e/spozycie-f5-po-pomiarze.spec.mjs`; dostosowane pomocniki
+`tests/support/spozycie-sesja-glowna.mjs` i `tests/support/docpro-zapisz-i-zamknij.mjs`.
+
+Wersje: `npm run podbij-wersje` względem `audyt` `f80501b`: `vilda_data_import_export.js` 176, SW 1.1.856 → 1.1.857.
+
 ## Łatka P-ZAKONCZ-WIZYTE-ODCISK — porównanie archiwum wizyty pomija odcisk obliczeń zaawansowanego wzrastania (`vilda_data_import_export.js` 146 → 147, SW 1.1.763, 2026-12-14, decyzja właściciela)
 
 Decyzja właściciela (2026-12-14): „ZW 1–2 według rekomendacji”. **Zmiana kliniczna: NIE.** Przyczyna, reguła, skutki
