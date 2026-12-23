@@ -91,6 +91,22 @@ describe('Leki z TWARDYM nakazem odstawienia', () => {
     expect(ocen('Mysimba', 40, { weeks: 15, massPct: -4 }).status).toBe('before-window');
   });
 
+  // P-OTYLOSC-PROG-DOKLADNY: (106,4 − 112) / 112 · 100 daje w obliczeniu −4,999999999999995, a ChPL mówi „co najmniej 5%”.
+  it.each([
+    ['Saxenda', 40, 'massPct', 5], ['Mysimba', 40, 'massPct', 5], ['Wegovy', 15, 'bmiPct', 5], ['Saxenda', 15, 'bmiPct', 4], ['Saxenda', 9, 'bmiPct', 4],
+  ])('%s, %i lat: redukcja równa progowi jest osiągnięta przy każdej parze mas, a o 0,1 kg mniejsza — nie', (lek, wiek, pole, prog) => {
+    expect(grupa(lek, wiek).group.thresholdPct).toBe(prog);
+    const status = (przed, po) => ocen(lek, wiek, { weeks: 60, [pole]: ((po - przed) / przed) * 100 }).status;
+    const rowne = [], tuzPonizej = [];
+    for (let a = 400; a <= 1800; a += 1) if (!((a * (100 - prog)) % 100)) { // masy co 0,1 kg, obie dokładne
+      const po = (a * (100 - prog)) / 100;
+      rowne.push(status(a / 10, po / 10)); tuzPonizej.push(status(a / 10, (po + 1) / 10));
+    }
+    expect(rowne.length).toBeGreaterThan(50);
+    expect(new Set(rowne)).toEqual(new Set(['pass']));
+    expect(new Set(tuzPonizej)).toEqual(new Set(['fail-stop']));
+  });
+
   it('żaden dorosły nie dostaje statusu „fail-benefit-risk" — to był ślad reguły spoza ChPL', () => {
     for (const nazwa of ['Wegovy', 'Saxenda', 'Mysimba', 'Mounjaro']) {
       for (const w of [12, 16, 26, 52]) {

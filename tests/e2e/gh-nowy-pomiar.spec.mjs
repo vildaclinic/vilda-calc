@@ -1,6 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { readyForPatient } from '../support/centile-live-fixture.mjs';
-import { openAnonymousForm, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { openAnonymousForm, openVisitAnalysis, runCardAction, showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { otworzPomiaryWzrostu } from '../support/gabinet-gh-wzrost.mjs';
 
 // P-GH-NOWY-POMIAR (2026-10-01). Typowa wizyta: lekarz wpisuje bieżący pomiar i robi z niego punkt terapii GH,
@@ -14,6 +14,10 @@ import { otworzPomiaryWzrostu } from '../support/gabinet-gh-wzrost.mjs';
 //
 // REGUŁA: pomiar, z którego powstał punkt (ten sam miesiąc, wzrost i masa ±0,11 jak w mostku), nie jest dopisywany
 // do historii karty jako nowy wiersz ręczny; w historii jest wiersz punktu. Inne pomiary — jak dotąd.
+//
+// WYJĄTEK (testy D i D2): wiek kostny wizyty wpisany już po utworzeniu punktu. Punkt go nie ma (albo ma inny), więc
+// samo pominięcie wiersza gubiło go razem z wizytą. Taki pomiar dostaje zwykły wiersz z wiekiem kostnym, a wiersz
+// i punkt to nadal jeden pomiar (P-TEMPO-GH-KOPIA).
 // Dane wyłącznie FIKCYJNE; własne konto sejfu w efemerycznym profilu.
 test.use({ serviceWorkers: 'block' });
 
@@ -52,7 +56,7 @@ const lustra = (page) => page.evaluate(() => Array.from(document.querySelectorAl
   }))
   .filter((r) => r.h));
 
-async function wizytaPierwsza(page, punkty) {
+async function wizytaPierwsza(page, punkty, { wiekKostny = null } = {}) {
   await page.addInitScript(() => {
     try {
       window.localStorage.setItem('vilda-terms-accepted-v1',
@@ -82,6 +86,13 @@ async function wizytaPierwsza(page, punkty) {
     window.VildaGhPunkty.zapisz(points);
     return window.importTherapyPointsToAdvancedGrowth();
   }, punkty);
+  if (wiekKostny) {
+    // Kolejność jest istotą testów D: punkt GH już jest, gdy lekarz wpisuje wiek kostny tej wizyty.
+    const dane = await otworzPomiaryWzrostu(page);
+    await dane.locator('[data-growth-field="advBoneAge"]').fill(wiekKostny);
+    await dane.getByRole('button', { name: 'Zastosuj dane', exact: true }).click();
+    await expect(dane).toBeHidden();
+  }
   await page.locator('#vhomeGabinetAnalysis').getByRole('button', { name: 'Zapisz pacjenta', exact: true }).click();
   const receipt = page.locator('[data-rapid-receipt]');
   await expect(receipt).toContainText('Utworzono kartotekę i zapisano pierwszą wizytę.');
@@ -154,4 +165,88 @@ test('C: bez punktu GH — „Nowy pomiar” przenosi bieżący pomiar do histor
   await expect.poll(() => wiersze(page), { timeout: 15000 }).toEqual([
     { wiek: '11/0', h: '123.9', gh: false, blok: false }, { wiek: '13/1', h: '139.9', gh: false, blok: false },
   ]);
+});
+
+// „Dane i pomiary” tak, jak widzi je lekarz: pola każdego wpisu historii, od najstarszego.
+async function daneIPomiary(page) {
+  const dialog = await otworzPomiaryWzrostu(page);
+  await expect(dialog.locator('.vhome-growth-entry').first()).toBeVisible();
+  const wpisy = await dialog.locator('.vhome-growth-entry').evaluateAll((lista) => lista.map((wpis) => {
+    const pole = (nr) => wpis.querySelector(`[data-growth-history-field="${nr}"]`).value;
+    return { wiek: `${pole(0)}/${pole(1)}`, h: pole(2), masa: pole(3), kostny: pole(4) };
+  }).reverse());
+  await dialog.getByRole('button', { name: 'Zamknij zaawansowane obliczenia wzrostowe', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  return wpisy;
+}
+
+// Najnowszy zapis: wiersze historii, punkty GH i pomiary, które z nich odczytuje sejf (wiersz i punkt razem to jeden).
+const kostnyWZapisie = (page, pid) => page.evaluate(async (id) => {
+  const pl = (await window.VildaVault.getPatient(id)).snapshots[0].payload;
+  const wiersz = (m) => `${m.ageMonths}m ${m.height}/${m.weight} kostny ${m.boneAgeYears ?? 'brak'}`;
+  return {
+    wiersze: pl.advanced.data.measurements.map(wiersz),
+    punkty: pl.ghTherapyPoints.map((q) => `${q.ageYears}/${q.ageMonths} ${q.height} kostny ${q.boneAge ?? 'brak'}`),
+    odczyt: window.VildaGrowthHistory.tempoMeasurements(pl).map(wiersz),
+  };
+}, pid);
+
+const stanZapisu = (page) => page.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state);
+
+async function zakonczWizyte(page, pid) {
+  const { visitId } = await page.evaluate((id) => window.VildaHomeEncounter.state(id), pid);
+  await runCardAction(page, 'finish');
+  await expect.poll(() => page.evaluate((id) => {
+    const { mode, busy, visitId: zapisana } = window.VildaHomeEncounter.state(id);
+    return { mode, busy, visitId: zapisana };
+  }, pid), { timeout: 45_000 }).toEqual({ mode: 'browse', busy: false, visitId });
+  expect((await historiaZapisu(page, pid)).visitId).toBe(visitId);
+}
+
+for (const { nazwa, punkt, wPunkcie } of [
+  { nazwa: 'D: wiek kostny wpisany po utworzeniu punktu GH', punkt: PUNKT, wPunkcie: 'brak' },
+  { nazwa: 'D2: punkt GH ma inny wiek kostny (8,5) niż wizyta (9)', punkt: { ...PUNKT, boneAge: 8.5 }, wPunkcie: '8.5' },
+]) test(`${nazwa} — po „Nowym pomiarze” poprzedni pomiar jest raz, z wiekiem kostnym 9: w danych, zapisie, po F5 i w kolejnej wizycie`, async ({ page }) => {
+  test.setTimeout(300_000);
+  const pid = await wizytaPierwsza(page, [punkt], { wiekKostny: '9' });
+  const pierwszy = { wiek: '11/0', h: '123.9', masa: '35', kostny: '' };
+  const poprzedni = { wiek: '13/1', h: '139.9', masa: '45', kostny: '9' };
+  const zapisane = {
+    wiersze: ['132m 123.9/35 kostny brak', '157m 139.9/45 kostny 9'],
+    punkty: [`13/1 139.9 kostny ${wPunkcie}`],
+    odczyt: ['132m 123.9/35 kostny brak', '157m 139.9/45 kostny 9'],
+  };
+
+  await nowyPomiar(page, pid);
+  await expect.poll(() => daneIPomiary(page), { timeout: 20_000 }).toEqual([pierwszy, poprzedni]);
+  await ustawPola(page, { age: '13', ageMonths: '7', height: '144.7', weight: '47.2' });
+  await expect.poll(() => page.evaluate(() => Number(window.advancedGrowthData?.growthVelocityGapM)), { timeout: 15_000 }).toBe(6);
+  await zakonczWizyte(page, pid);
+  expect(await kostnyWZapisie(page, pid)).toEqual(zapisane);
+
+  // Ponowne otwarcie zapisanej wizyty nie jest zmianą do zapisania; F5 odtwarza ją z sesji.
+  const otwartaWizyta = async () => {
+    await expect(page.locator('#height')).toHaveValue('144.7');
+    await expect.poll(() => daneIPomiary(page), { timeout: 20_000 }).toEqual([pierwszy, poprzedni]);
+    await expect.poll(() => stanZapisu(page), { timeout: 15_000 }).toBe('saved');
+  };
+  await openVisitAnalysis(page, 'restore');
+  await otwartaWizyta();
+  await page.reload({ waitUntil: 'load' });
+  await readyForPatient(page);
+  await showResumedVisitAnalysis(page, 'restore');
+  await otwartaWizyta();
+
+  // Wizyta 3: pomiar wizyty 1 nadal jest raz, obok pomiaru wizyty 2, w której wieku kostnego nie oceniano.
+  await zakonczWizyte(page, pid);
+  await nowyPomiar(page, pid);
+  await expect.poll(() => daneIPomiary(page), { timeout: 20_000 })
+    .toEqual([pierwszy, poprzedni, { wiek: '13/7', h: '144.7', masa: '47.2', kostny: '' }]);
+  await ustawPola(page, { age: '14', ageMonths: '1', height: '148.9', weight: '49.5' });
+  await zakonczWizyte(page, pid);
+  expect(await kostnyWZapisie(page, pid)).toEqual({
+    wiersze: [...zapisane.wiersze, '163m 144.7/47.2 kostny brak'],
+    punkty: zapisane.punkty,
+    odczyt: [...zapisane.odczyt, '163m 144.7/47.2 kostny brak'],
+  });
 });

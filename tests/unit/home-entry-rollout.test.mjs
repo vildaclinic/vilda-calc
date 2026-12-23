@@ -7,14 +7,16 @@ const pages = readdirSync(root).filter(name => name.endsWith('.html')).sort();
 const source = readFileSync(new URL('service-worker-kalorii.js', root), 'utf8');
 const self = { location: new URL('https://example.invalid/vilda-calc/service-worker-kalorii.js'),
   registration: { scope: 'https://example.invalid/vilda-calc/' }, addEventListener() {}, crypto: globalThis.crypto };
-const worker = new Function('self', source + '\nreturn { homeNavigationResponse, PREVIOUS_HOME_DOCUMENTS };')(self);
+const worker = new Function('self', source + '\nreturn { homeNavigationResponse, PREVIOUS_HOME_DOCUMENTS, NEWER_HOME_DOCUMENTS };')(self);
 const entryPattern = /<script data-vilda-home-entry>([\s\S]*?)<\/script>/;
 const current = readFileSync(new URL('index.html', root), 'utf8');
 
 describe('Gabinet starts at the accepted document boundary', () => {
   it('every published page runs one identical synchronous bootstrap after its own CSP and before native scripts', () => {
-    expect(pages).toHaveLength(22);
-    expect(Object.keys(worker.PREVIOUS_HOME_DOCUMENTS).sort()).toEqual(pages.map(name => '/' + name));
+    expect(pages).toHaveLength(23);
+    // Strony dodane po PR #1100 nie mają starszego dokumentu, więc nie mają też jego skrótu.
+    expect([...worker.NEWER_HOME_DOCUMENTS]).toEqual(['/kalkulator-gh.html']);
+    expect([...Object.keys(worker.PREVIOUS_HOME_DOCUMENTS), ...worker.NEWER_HOME_DOCUMENTS].sort()).toEqual(pages.map(name => '/' + name));
     for (const name of pages) {
       const html = readFileSync(new URL(name, root), 'utf8');
       const boot = html.match(entryPattern);
@@ -72,6 +74,10 @@ describe('Gabinet starts at the accepted document boundary', () => {
     expect(marked.headers.get('content-security-policy')).toBe(response.headers.get('content-security-policy'));
     expect(await response.clone().text()).toBe(current);
     expect(await worker.homeNavigationResponse(response, '/unknown.html')).toBe(response);
+    // Nowsza strona dostaje ten sam znacznik.
+    const kalkulator = readFileSync(new URL('kalkulator-gh.html', root), 'utf8');
+    const oznaczona = await worker.homeNavigationResponse(new Response(kalkulator, { headers: { 'Content-Type': 'text/html' } }), '/kalkulator-gh.html');
+    expect(await oznaczona.text()).toContain('<script data-vilda-home-entry data-vilda-home-worker>');
     const foreign = new Response('<html><script>example()</script></html>', { headers: { 'Content-Type': 'text/html' } });
     expect(await worker.homeNavigationResponse(foreign, '/docpro.html')).toBe(foreign);
   });

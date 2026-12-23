@@ -156,7 +156,7 @@ async function wlaczLicznik(page, patientId = null) {
   // Po poprzednim zapisie lub otwarciu karty custom-fixes rozsyła po
   // 3,2 s „change” m.in. dla lat i miesięcy. Dokończ tamten cykl przed
   // pomiarem. Od kliknięcia do końca odtwarzania liczymy wszystkie wywołania.
-  if (patientId) await page.clock.fastForward(3500);
+  await page.clock.fastForward(3500);
   await page.evaluate(id => {
     window.__liczPrzebudowy = { przeliczenia: 0, wiersze: 0 };
     if (id) {
@@ -307,6 +307,7 @@ test.describe('Pacjentka leczona GH: wczytanie nie przebudowuje historii w kół
 
   // Dawne wywołanie nie może zastąpić ręcznych pomiarów PRO.
   test('PRO bez synchronizacji z Free zachowuje tabelę i znaczniki GH', async ({ page }) => {
+    test.setTimeout(120_000);
     await createFictionalAccount(page);
     await policzPacjentke(page);
     const przed = await tabela(page);

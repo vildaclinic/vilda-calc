@@ -1,0 +1,42 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { applyMeasurementPairVaultDelta, restoreMeasurementPairVaultBaseline } from '../../tools/para-pomiaru-vault-delta.mjs';
+import { applySessionRestoreVaultDelta, restoreSessionRestoreVaultBaseline } from '../../tools/session-restore-vault-delta.mjs';
+
+const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+const digest = value => createHash('sha256').update(value).digest('hex');
+const vault = read('vilda_vault.js');
+const manifest = JSON.parse(read('runtime/clinical-workspace-v1/manifest.json'));
+const native = source => source.slice(source.indexOf('BEGIN VILDA CLINICAL WORKSPACE NATIVE V1'),
+  source.indexOf('END VILDA CLINICAL WORKSPACE NATIVE V1'));
+
+describe('P-PARA-POMIARU • warstwa sejfu nad P-WIEK-KOSTNY-ZAPIS', () => {
+  it('odtwarza poprzedni obraz bajt w bajt i nie zmienia fragmentu natywnego', () => {
+    const base = restoreMeasurementPairVaultBaseline(vault);
+    expect(digest(vault)).toBe(manifest.publicVaultSHA256);
+    expect(digest(base)).toBe('c52cbcc99cc1a56c12d3efdee3a5ec445cad352d5b3dc96aae8751705f74c6ff');
+    expect(base).not.toContain('P-PARA-POMIARU');
+    expect(base).toContain('P-WIEK-KOSTNY-ZAPIS');
+    expect(restoreMeasurementPairVaultBaseline(base)).toBe(base);
+    expect(applyMeasurementPairVaultDelta(base)).toBe(vault);
+    expect(native(vault)).toBe(native(base));
+    expect(native(vault).length).toBeGreaterThan(1000);
+  });
+
+  it('łańcuch warstw zdejmuje ją pierwszą i nakłada ostatnią', () => {
+    const base = restoreSessionRestoreVaultBaseline(vault);
+    expect(digest(base)).toBe('bbdd6e0c1e53df91647d7a2bc67ee8978aaa536b1d6404612afc784058191c29');
+    expect(applySessionRestoreVaultDelta(base)).toBe(vault);
+  });
+
+  it('odrzuca zmienione wejście, zmieniony tekst warstwy i podwójne nałożenie', () => {
+    const base = restoreMeasurementPairVaultBaseline(vault);
+    expect(() => applyMeasurementPairVaultDelta(base + '\n')).toThrow();
+    expect(() => applyMeasurementPairVaultDelta(vault)).toThrow();
+    for (const altered of [vault + '\n', vault.replace('if (!group || group.ambiguous) continue;', 'if (!group) continue;')]) {
+      expect(altered).not.toBe(vault);
+      expect(() => restoreMeasurementPairVaultBaseline(altered)).toThrow();
+    }
+  });
+});

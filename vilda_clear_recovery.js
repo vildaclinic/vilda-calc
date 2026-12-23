@@ -7,6 +7,12 @@
     return win.frameElement?.matches("iframe.app-pane") ? win.parent : win;
   }
 
+  // A lasting plan conflict is not ready to save either, but the guard can
+  // answer it by asking to discard the data.
+  function answerable(decision) {
+    return decision?.ready === true || !!decision?.planConflict;
+  }
+
   // Only an actual user request can read the fresh decision. Rendering
   // the sidebar checks for the protocol without touching the form.
   function ready(fresh = false) {
@@ -17,7 +23,7 @@
         typeof win.VildaSaveStatusIndicator?.getCurrentDecision === "function" &&
         typeof win.VildaDataImportExport?.clearAllData === "function" &&
         typeof win.vildaExport?.clearAllData === "function" &&
-        (!fresh || win.VildaSaveStatusIndicator.getCurrentDecision()?.ready === true);
+        (!fresh || answerable(win.VildaSaveStatusIndicator.getCurrentDecision()));
     } catch { return false; }
   }
 

@@ -230,6 +230,18 @@ for (const renderer of renderers) {
       ]);
     });
 
+    // P-TEMPO-GH-KOPIA: zebrany pomiar niesie wiek kostny punktu GH, który go powtarza.
+    it('rysuje wiek kostny punktu GH przy wierszu, który ten punkt reprezentuje', () => {
+      const window = loadRenderer(renderer);
+      const data = sampleData();
+      delete data.measurements[0].boneAgeYears;
+      expect(drawMarkers(window, renderer, data)).toEqual([]);
+      window.VildaBoneAge.noteTherapyReading(data.measurements[0], { boneAgeYears: 9, weight: null });
+      const before = JSON.stringify(data);
+      expect(drawMarkers(window, renderer, data)).toEqual([{ baMonths: 108, height: 141 }]);
+      expect(JSON.stringify(data)).toBe(before);
+    });
+
     it('zachowuje dotychczasowe markery danych legacy bez kontekstu wizyty', () => {
       const window = loadRenderer(renderer);
       const data = sampleData();

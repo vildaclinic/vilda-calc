@@ -96,13 +96,13 @@ test('Jeden ręczny pomiar bez daty i bez bieżącej antropometrii. Dwa pobrania
   expect(await labs(frame,id)).toEqual(baseline);
 });
 
-async function olderVisit(frame, linked) {
+async function olderVisit(frame, linked, {ageMonths = 133, height = 146, basic = {}} = {}) {
   const old = fictionalPatient({sex:'F',firstName:'Testowa',age:11,height:148,weight:39});
   Object.assign(old.user,{dobISO:'2015-08-07',measuredAtISO:'2026-12-17',ageMonths:4});
-  const point = {ageMonths:133,ageYears:133/12,height:146,weight:38};
+  const point = {ageMonths,ageYears:ageMonths/12,height,weight:38};
   if (linked) point.uid = 'm-existing-unique';
   old.advanced.data.measurements = [{...point,arrowComment:'Fikcyjny wpis'}];
-  old.growthBasic = {data:{measurements:[point]}};
+  old.growthBasic = {data:{measurements:[{...point,...basic}]}};
   const id = await frame.evaluate(async payload => {
     // Generate a genuine encrypted pre-separation record in this ephemeral fixture.
     const mode = window.VildaGrowthMode;
@@ -159,4 +159,96 @@ test('Stary podwójny wpis. Odroczenie bez zapisu, jawne rozstrzygnięcie i pono
   expect(await reloaded.evaluate(() => window.VildaGrowthMode.pro())).toBe(true);
   expect(rows(await stored(reloaded,id))).toEqual(rows(resolved));
   await expect(reloaded.locator('[data-review-growth]')).toBeHidden();
+});
+
+// Wiek kostny ma tylko dawny zapis podstawowy. Lekarz decyduje, czy należy do pomiaru z wersji PRO.
+// Rok przed wizytą 143,5 cm, na wizycie 148 cm: 4,5 cm/rok Karta oznacza „do oceny” dopiero przy wieku kostnym 9,5.
+const ADD_BONE_AGE = 'To jeden pomiar. Dodaj wiek kostny do wersji PRO';
+const WITHOUT_BONE_AGE = 'Zachowaj tę wersję PRO bez wieku kostnego';
+const yearAgo = basic => ({ageMonths:124,height:143.5,basic:{boneAgeYears:9.5,...basic}});
+const boneAges = payload => rows(payload).map(r => [r.height,r.boneAgeYears ?? null]);
+const velocity = frame => frame.locator('#vhomePatientOverview .vilda-patient-stat').filter({hasText:'Tempo wzrastania'});
+async function openReview(frame) {
+  await openVisitAnalysis(frame,'restore');
+  await button(frame.locator('#vhomeGabinetHeader'),'Sprawdź pomiary').click();
+  const dialog = frame.getByRole('dialog',{name:'Sprawdź wcześniejsze pomiary',exact:true});
+  await expect(dialog.locator('label')).toHaveText([ADD_BONE_AGE,WITHOUT_BONE_AGE,'To dwa pomiary'],{timeout:15000});
+  return dialog;
+}
+async function answerReview(frame, id, dialog, answer) {
+  await dialog.getByRole('radio',{name:answer,exact:true}).check();
+  await button(dialog,'Zatwierdź pomiary').click();
+  await expect(dialog).toHaveCount(0,{timeout:45000});
+  await expect(frame.locator('[data-review-growth]')).toBeHidden();
+  const payload = await stored(frame,id);
+  expect(payload).not.toHaveProperty('growthHistoryReviewRequired');
+  return payload;
+}
+
+test('Wiek kostny tylko w starym zapisie. Lekarz dodaje go do tego samego pomiaru, a Karta i „Dane i pomiary” go pokazują', async ({page}) => {
+  const frame = await account(page);
+  const {id,point} = await olderVisit(frame,false,yearAgo());
+  expect(boneAges(await stored(frame,id))).toEqual([[143.5,null]]);
+  const dialog = await openReview(frame);
+  await expect(dialog.locator('fieldset p')).toHaveText([
+    'Dawny zapis podstawowy · Bez daty · 10 lat 4 mies. · 143,5 cm · 38 kg · Wiek kostny (lata) 9,5',
+    'PRO · Bez daty · 10 lat 4 mies. · 143,5 cm · 38 kg']);
+  const wide = page.viewportSize();
+  for (const width of [390,320]) {
+    await page.setViewportSize({width,height:844});
+    // Na telefonie długie odpowiedzi zawijają się w oknie. Zwraca treść elementów uciętych albo wystających poza okno lub ekran.
+    await expect.poll(() => dialog.evaluate((el,screen) => {
+      const {left,right} = el.getBoundingClientRect();
+      return [el,...el.querySelectorAll('legend,p,label,label span,button')].filter(x => {
+        const box = x.getBoundingClientRect();
+        return x.scrollWidth > x.clientWidth || box.left < Math.max(left,0) || box.right > Math.min(right,screen);
+      }).map(x => x.textContent);
+    },width)).toEqual([]);
+  }
+  // Na wąskim telefonie dolny pasek nie zasłania zatwierdzenia, a nagłówek nie zachodzi na pierwszą linię.
+  for (const [width,height] of [[320,568],[360,740],[375,667]]) {
+    await page.setViewportSize({width,height});
+    await dialog.getByRole('radio',{name:ADD_BONE_AGE,exact:true}).check();
+    const confirm = button(dialog,'Zatwierdź pomiary');
+    await confirm.scrollIntoViewIfNeeded();
+    await confirm.click({trial:true,timeout:10000});
+    expect(await dialog.evaluate(el => el.querySelector('legend').getBoundingClientRect().bottom <=
+      el.querySelector('fieldset p').getBoundingClientRect().top + 1)).toBe(true);
+  }
+  await page.setViewportSize(wide);
+
+  const resolved = await answerReview(frame,id,dialog,ADD_BONE_AGE);
+  expect(rows(resolved)).toEqual([expect.objectContaining({...point,boneAgeYears:9.5,
+    uid:expect.stringMatching(/^m-/),arrowComment:'Fikcyjny wpis'})]);
+  await checkIsolation(frame);
+  const verify = async owner => {
+    await openPatientOverview(owner,id);
+    await expect(velocity(owner)).toHaveText(/4,5 cm\/rok.*do oceny/);
+    await openVisitAnalysis(owner,'restore');
+    const table = await otworzPomiaryWzrostu(owner);
+    await expect(table.locator('[data-growth-history-field="2"]')).toHaveValue('143.5');
+    await expect(table.locator('[data-growth-history-field="4"]')).toHaveValue('9.5');
+    await button(table,'Anuluj').click();
+    await expect(table).toBeHidden();
+    await expect(owner.locator('[data-review-growth]')).toBeHidden();
+    expect(rows(await stored(owner,id))).toEqual(rows(resolved));
+  };
+  await verify(frame);
+  await page.reload({waitUntil:'load'});
+  const reloaded = await shellFrame(page);
+  await readyForPatient(reloaded);
+  await verify(reloaded);
+});
+
+test('Wiek kostny tylko w starym zapisie o innym wzroście. „Bez wieku kostnego” i „To dwa pomiary” zapisują dokładnie to, co wybrano', async ({page}) => {
+  const frame = await account(page);
+  for (const [answer,expected] of [[WITHOUT_BONE_AGE,[[143.5,null]]],['To dwa pomiary',[[143.5,null],[143,9.5]]]]) {
+    const {id} = await olderVisit(frame,false,yearAgo({height:143}));
+    const resolved = await answerReview(frame,id,await openReview(frame),answer);
+    expect(boneAges(resolved)).toEqual(expected);
+    if (answer !== WITHOUT_BONE_AGE) continue;
+    await openPatientOverview(frame,id);
+    await expect(velocity(frame)).toContainText('4,5 cm/rok');
+    await expect(velocity(frame)).not.toContainText('do oceny');
+  }
 });

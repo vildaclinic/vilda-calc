@@ -94,6 +94,10 @@ test('nowa wizyta z okienka: „Zapisz zmiany” jednym dotknięciem, potem „Z
   await page.keyboard.press('Escape');
   await expect(draft).toBeHidden();
   await start.locator('#vhomeGabinetHeader').getByRole('tab', { name: 'Analiza', exact: true }).click();
+  // Pełny pomiar (wzrost i masa): „Dokumenty” wymagają wyników w Podsumowaniu poza samym MPH. Od #1363
+  // bez bieżącego wzrostu nie ma tempa z samej historii (P-TEMPO-DATY), więc sama masa ich nie odblokowuje.
+  await start.locator('#height').fill('159');
+  await start.locator('#height').blur();
   await start.locator('#weight').fill('47');
   await start.locator('#weight').blur();
   await expect(pill.locator('[data-header-save-label]')).toHaveText('Niezapisane zmiany');

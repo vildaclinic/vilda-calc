@@ -100,9 +100,9 @@ const cutAfter = async (frame, text) => {
   const next = first && log.find(entry => entry.t > first.t && entry.via === 'focus');
   return next ? next.t - first.t : null;
 };
-// Mouse click on plain text of the card outside the block (no focusable ancestor): the focus falls to <body> without focusin.
-async function clickPlainTextOutsideBlock(frame) {
-  const text = await frame.evaluate(() => {
+// Zwykły tekst Karty poza blokiem (bez przodka z fokusem), oznaczony data-ghp-plain-text. Zwraca jego treść albo null.
+function markPlainTextOutsideBlock(frame) {
+  return frame.evaluate(() => {
     document.querySelectorAll('[data-ghp-plain-text]').forEach(node => delete node.dataset.ghpPlainText);
     // Sekcja GH (z blokiem „Dawka i wydanie leku”) bywa wyższa niż widok: bez tekstu poza nią w widoku — przewinięcie do
     // pierwszego takiego tekstu Karty.
@@ -125,8 +125,16 @@ async function clickPlainTextOutsideBlock(frame) {
     if (found) found.dataset.ghpPlainText = '';
     return found ? found.textContent.trim() : null;
   });
-  expect(text, 'zwykły tekst Karty poza blokiem').not.toBeNull();
-  await frame.locator('[data-ghp-plain-text]').click({ position: { x: 3, y: 3 } });
+}
+// Mouse click on plain text of the card outside the block (no focusable ancestor): the focus falls to <body> without focusin.
+// Odświeżenie zlecone, gdy Karta jeszcze czyta stan po zapisie, rysuje ją jeszcze raz zaraz po pierwszym rysowaniu:
+// drugie rysowanie po odczycie przerwanym przez refresh() (sameVisit/readInterrupted w vilda_home_patient.js), zależne
+// od czasu, więc bywa już po oznaczeniu tekstu. Nowa Karta nie ma znacznika: tekst jest wtedy oznaczany i klikany ponownie.
+async function clickPlainTextOutsideBlock(frame) {
+  await expect(async () => {
+    expect(await markPlainTextOutsideBlock(frame), 'zwykły tekst Karty poza blokiem').not.toBeNull();
+    await frame.locator('[data-ghp-plain-text]').click({ position: { x: 3, y: 3 }, timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
 }
 
 // Widoczne pola okna: margines etykiety (globalna reguła label z style.css) i odstęp etykieta → pole.

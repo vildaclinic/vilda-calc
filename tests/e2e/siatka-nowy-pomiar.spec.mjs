@@ -191,6 +191,24 @@ test('Start: zapisany pacjent i Nowy pomiar pokazują prawdziwą historię i adn
   await expect(puberty).toBeVisible();
   expect(Math.abs((await card.boundingBox()).height - collapsed.height)).toBeLessThanOrEqual(1);
   await page.setViewportSize({width:1000, height:1120});
+  // Układ po zmianie szerokości ustala się w kilku klatkach: po resize Gabinet włącza
+  // vhome-device-compact (≤1024 px), a ResizeObserver panelu dopasowuje wysokość siatki.
+  // Odczyt tuż po setViewportSize mógł trafić w starą wysokość. Czekamy na tryb kompaktowy
+  // i niezmienną wysokość siatki (oraz niezmienny stan zakładek) w dwóch kolejnych klatkach.
+  // Warunek nie zakłada położenia dołu siatki względem formularza: w zakładce obok
+  // Podsumowania dół siatki leży nad dołem formularza (odstęp karty Podsumowania).
+  await expect.poll(() => page.evaluate(async () => {
+    const measure = () => ({
+      compact: document.documentElement.classList.contains('vhome-device-compact'),
+      height: document.querySelector('.vilda-centile-live-card').getBoundingClientRect().height,
+      tabs: JSON.stringify(window.VildaSummaryTabs?.getState?.() ?? null),
+    });
+    const first = measure();
+    await new Promise(resolve => { requestAnimationFrame(() => requestAnimationFrame(resolve)); });
+    const second = measure();
+    return first.compact && second.compact && first.height > 0
+      && first.height === second.height && first.tabs === second.tabs;
+  }), { message: 'Siatka ma ustaloną wysokość układu kompaktowego przed zamknięciem danych pokwitaniowych' }).toBe(true);
   const narrow = await card.boundingBox();
   await puberty.getByRole('button', {name:'Zamknij dane pokwitaniowe', exact:true}).click();
   await expect(puberty).toBeHidden();

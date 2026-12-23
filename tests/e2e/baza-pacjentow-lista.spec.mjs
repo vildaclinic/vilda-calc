@@ -76,9 +76,12 @@ async function sprawdzUkladKatalogu(page, testInfo, poprzednieWydanie) {
     await menu.locator('a[href="docpro.html"]').click();
     const docpro = await shellFrame(page, 'DocPro');
     await docpro.waitForFunction(() => window.VildaVault.isUnlocked() && window.VildaAuthUI?.isBootReady()
-      && window.parent.VildaShell.captureSessionWriter(window)
-      && window.VildaSaveStatusIndicator.getCurrentDecision().ready && !window.VildaDataImportExport.isMainSessionRestorePending());
+      && window.parent.VildaShell.captureSessionWriter(window));
+    // P-PRO-HISTORY (#1362): odtworzenie sesji i gotowość zapisu czekają na potwierdzony plan
+    // (growth-plan-pending), więc nowy dokument DocPro przyjmuje fikcyjny plan przed tym sygnałem.
     await potwierdzDocPro(docpro);
+    await docpro.waitForFunction(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready
+      && !window.VildaDataImportExport.isMainSessionRestorePending());
     await menu.getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
     ({ frame, database } = await aktywnaBaza(page));
     await database.locator('.pt-seg [data-filter="lists"]').click();

@@ -278,6 +278,22 @@ describe('sidebar presentation: actual production handoff, without action author
     expect(h.clear.click).not.toHaveBeenCalled();
     for (const pane of Object.values(h.panes)) expect(pane.save.click).not.toHaveBeenCalled();
   });
+  it.each([
+    ['klirens', 'hidden', 'empty'], ['docpro', 'hidden', 'draft'], ['klirens', 'saved', 'empty'], ['docpro', 'dirty', 'draft'],
+  ])('po zmianie planu nie przedstawia panelu %s jako wczytywanego (poprzedni stan: %s, dane: %s)', (route, state, planConflict) => {
+    const h = fixture(), source = h.panes.start, target = h.panes[route];
+    source.state.decision = source.state.cached = state;
+    target.state.ready = false; h.navigate(route);
+    expect(h.view()).toMatchObject({ clear: true });
+    // Blokada, której nie da się jeszcze ocenić, jest nadal wczytywaniem.
+    target.win.VildaPersistence = { isGrowthSessionBlocked: () => true };
+    expect(h.view()).toMatchObject({ clear: true });
+    target.api.getCurrentDecision.mockReturnValue({ ready: false, state: 'hidden', scope: {}, planConflict });
+    target.frame.hidden = true; expect(h.view()).toMatchObject({ clear: true });
+    target.frame.hidden = false; expect(h.view()).toBeNull();
+    expect(h.clear.click).not.toHaveBeenCalled();
+    for (const pane of Object.values(h.panes)) expect(pane.save.click).not.toHaveBeenCalled();
+  });
   it.each(['unready', 'stale-scope'])('does not retain an unverified empty-form presentation: %s', reason => {
     const h = fixture(), source = h.panes.start;
     h.setPatient(null); source.state.decision = source.state.cached = 'hidden';

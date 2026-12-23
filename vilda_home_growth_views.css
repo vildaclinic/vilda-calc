@@ -119,6 +119,8 @@ html.vilda-home-workspace #vhomeGrowthDialog .vhome-growth-add { background: var
 #vhomeGrowthDialog [data-growth-label-layout='inline'] td:not(.vhome-growth-age) .vhome-growth-history-unit::before { content: '('; }
 #vhomeGrowthDialog [data-growth-label-layout='inline'] td:not(.vhome-growth-age) .vhome-growth-history-unit::after { content: ')'; }
 #vhomeGrowthDialog .vhome-growth-history-row input { height: 44px; min-height: 44px; font-size: 16px; padding: var(--space-8px); }
+/* P-TEMPO-GH-KOPIA: wartość z punktu GH w pustym polu nie jest wpisana. W „Wysokim kontraście” kolor podpowiedzi prawie równa się wpisanemu. */
+#vhomeGrowthDialog .vhome-growth-history-row input::placeholder { font-style: italic; }
 #vhomeGrowthDialog .vhome-growth-age-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6px); }
 #vhomeGrowthDialog .vhome-growth-age-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-6px); }
 #vhomeGrowthDialog .vhome-growth-day { font-size: 13px; font-weight: 600; color: var(--primary); font-variant-numeric: tabular-nums; }
@@ -199,9 +201,12 @@ html.vilda-home-workspace #vhomeGrowthDialog .vhome-growth-calendar-footer butto
 #vhomeGrowthDialog .vhome-growth-row-remove { justify-self: end; }
 #vhomeGrowthDialog .vhome-growth-remove { width: 44px; min-width: 44px; min-height: 44px; padding: 0; font-size: 23px; line-height: 1; }
 html.vilda-home-workspace #vhomeGrowthDialog .vhome-growth-remove { border: 0 !important; background: transparent !important; }
-#vhomeGrowthDialog .vhome-growth-row-tools { display: block; margin: var(--space-10px) 0 0; padding: var(--space-6px) 0 0; border-top: var(--border-hairline) solid var(--vhome-growth-line); background: transparent; }
+#vhomeGrowthDialog .vhome-growth-row-tools:not([hidden]) { display: block; margin: var(--space-10px) 0 0; padding: var(--space-6px) 0 0; border-top: var(--border-hairline) solid var(--vhome-growth-line); background: transparent; }
 #vhomeGrowthDialog .vhome-growth-row-origin { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6px) var(--space-18px); font-size: 14px; color: var(--vhome-growth-muted); }
 #vhomeGrowthDialog .vhome-growth-row-origin .vhome-growth-gh-badge { flex-basis: 100%; }
+/* K13 (makiety K13-2 i K13-3): poprawka albo usunięcie wiersza obejmie też jego kopię w „Szacowanym spożyciu energii”. */
+#vhomeGrowthDialog .vhome-growth-copy-note { margin: var(--space-6px) 0 0; font-size: 14px; line-height: 1.5; color: var(--vhome-growth-muted); }
+#vhomeGrowthDialog .vhome-growth-copy-note:empty { display: none; }
 #vhomeGrowthDialog .vhome-growth-gh-badge { color: var(--primary, #00838d); font-size: 14px; }
 #vhomeGrowthDialog .vhome-growth-text-action, #vhomeGrowthDialog .vhome-a2-link { width: auto; min-height: 40px; margin: 0; padding: 7px 0; border: 0 !important; background: transparent !important; box-shadow: none !important; font: inherit; font-size: 14px; color: var(--primary, #00838d) !important; text-align: left; }
 #vhomeGrowthDialog .vhome-growth-row-origin .vhome-growth-text-action { min-height: 44px; }

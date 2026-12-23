@@ -53,15 +53,21 @@ describe('R2-1: sygnał ryzyka z historii masy nie pogłębia deficytu u dziecka
     expect(z.maintenanceKcal).toBe(2197);
   });
 
-  it('dorosły 40 lat — bez zmian (decyzja właściciela): korekta × 0,85 nadal działa', () => {
-    const d = { sex: 'F', ageYears: 40, weightKg: 80, heightCm: 165 };
-    const bez = plan(d);
-    const z = plan({ ...d, history: historia(480, 84, 80, 42) });
-    expect(z.riskAdjusted).toBe(true);
-    expect(z.riskBezKorekty).toBe(false);
-    expect(z.teeBaselineKcal).toBeCloseTo(bez.teeRawKcal * 0.85, 6);
+  it('dorosły 40 lat: przy BMI < 25 korekta × 0,85 nadal działa, przy BMI ≥ 25 nie (P-RYZYKO-DOROSLY-BMI25, 2026-12-22)', () => {
+    const d24 = { sex: 'F', ageYears: 40, weightKg: 67.8, heightCm: 165 }; // BMI 24,9
+    const z24 = plan({ ...d24, history: historia(480, 71.4, 67.8, 42) });
+    expect(z24.riskAdjusted).toBe(true);
+    expect(z24.riskBezKorekty).toBe(false);
+    expect(z24.teeBaselineKcal).toBeCloseTo(plan(d24).teeRawKcal * 0.85, 6);
+
+    const d29 = { sex: 'F', ageYears: 40, weightKg: 80, heightCm: 165 }; // BMI 29,4
+    const bez = plan(d29);
+    const z29 = plan({ ...d29, history: historia(480, 84, 80, 42) });
+    expect(z29.risk && z29.risk.any).toBe(false);
+    expect(z29.riskAdjusted).toBe(false);
+    expect(z29.teeBaselineKcal).toBe(bez.teeRawKcal);
     expect(gorna(bez, 'moderate')).toBe(1800);
-    expect(gorna(z, 'moderate')).toBe(1550);
+    expect(gorna(z29, 'moderate')).toBe(1800); // dotąd 1550
   });
 
   it('70-latka z tym samym spadkiem — bez obniżki (ESPEN 2019: ocena niezamierzonego spadku), ostrzeżenie zostaje', () => {

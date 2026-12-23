@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, fixturePreferences, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, fixturePreferences, loadPatient, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 import { captureColdUpgradeRecords, assertLegacyVisitUpgrade, observeColdUpgradeReceipt } from '../support/cold-upgrade-record-proof.mjs';
 
@@ -281,6 +281,9 @@ test('navigation updates real cached assets and preserves the patient through a 
     expect(await owner.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(fixture.ids.a);
     owner = await navigate(page, 'klirens', 'Kalkulator klirensu');
     await owner.waitForFunction(() => window.VildaVault?.isUnlocked() && typeof window.clcrUpdate === 'function');
+    // Nowa ramka Klirensu sama potwierdza plan konta. Od #1362 (P-PRO-HISTORY)
+    // szkic karty PRO jest odczytywany dopiero po tym potwierdzeniu.
+    await useSavedFixturePlan(owner);
     await expect(owner.locator('#height')).toHaveValue(expected.fields.height);
     await expect(owner.locator('#weight')).toHaveValue(expected.fields.weight);
     owner = await navigate(page, 'terminarz', 'Terminarz');

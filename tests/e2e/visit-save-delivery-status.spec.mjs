@@ -51,17 +51,21 @@ test('samodzielny Start rozpoznaje wyłącznie potwierdzoną wysyłkę aktualnej
   const password='E2E#FikcyjnaWysylka!2026';
   await page.goto('/index.html',{waitUntil:'load'});
   await page.waitForFunction(()=>!!window.VildaVault&&!!window.VildaSyncIntegration);
-  const {userId,patientId}=await page.evaluate(async ({payload,password})=>{
-    const user=await window.VildaVault.createUser(password,{label:'Fikcyjne konto potwierdzeń wysyłki',iterations:10000});
-    const saved=await window.VildaVault.savePatient(payload);
-    return {userId:user.userId,patientId:saved.patientId};
-  },{password,payload:fictionalPatient({firstName:'Test',weight:42,height:152})});
+  const {userId}=await page.evaluate(password=>
+    window.VildaVault.createUser(password,{label:'Fikcyjne konto potwierdzeń wysyłki',iterations:10000}),password);
+  // Fikcyjny serwer przyznaje kontu podpisany plan PRO. Sejf przyjmuje zapis pacjenta dopiero
+  // po jego potwierdzeniu; wcześniej formularz bywa chwilowo w trybie Free (P-PRO-HISTORY, #1362).
+  await page.waitForFunction(()=>window.VildaGrowthMode?.pro());
+  const {patientId}=await page.evaluate(payload=>window.VildaVault.savePatient(payload),
+    fictionalPatient({firstName:'Test',weight:42,height:152}));
   const other=await context.newPage();
   await other.goto('/terminarz.html',{waitUntil:'load'});
   await other.waitForFunction(()=>!!window.VildaVault&&!!window.VildaSync);
   await other.evaluate(async ({userId,password})=>{
     if(!window.VildaVault.isUnlocked())await window.VildaVault.unlockUser(userId,password);
   },{userId,password});
+  // Zapis z drugiego dokumentu również czeka na potwierdzony plan tego konta.
+  await other.waitForFunction(()=>window.VildaGrowthMode?.pro());
   await page.evaluate(()=>window.VildaSyncIntegration.setSyncEnabled(true));
   const menu=await visibleChromeMenu(page), sync=menu.locator('[data-menu-sync]');
   // Starting another unlocked tab can register the slot before our first push.

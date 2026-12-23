@@ -382,11 +382,14 @@ test('home growth: mobile uses shared geometry, readable fields, compact card an
   await page.setViewportSize({ width: 390, height: 844 });
   const { frame } = await setup(page, { shell: true });
   const geometry = await frame.locator('#vhomeGrowthCard').evaluate(node => {
-    const sum = Array.from(node.children).reduce((height, child) => {
+    // Ukryty komunikat przeglądu historii (#vhomeGrowthReview, P-PRO-HISTORY, #1362)
+    // ma display: none, więc nie jest elementem układu i nie dostaje odstępu.
+    const children = Array.from(node.children).filter(child => getComputedStyle(child).display !== 'none');
+    const sum = children.reduce((height, child) => {
       const css = getComputedStyle(child); return height + child.getBoundingClientRect().height + parseFloat(css.marginTop) + parseFloat(css.marginBottom);
     }, 0);
     const css = getComputedStyle(node);
-    const spacing = (node.children.length - 1) * parseFloat(css.rowGap)
+    const spacing = (children.length - 1) * parseFloat(css.rowGap)
       + parseFloat(css.paddingTop) + parseFloat(css.paddingBottom)
       + parseFloat(css.borderTopWidth) + parseFloat(css.borderBottomWidth);
     return { height: node.getBoundingClientRect().height, contentHeight: sum + spacing };

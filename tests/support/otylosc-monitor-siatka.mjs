@@ -495,7 +495,7 @@ export function przypadkiDziennika() {
     G('wpis z dwiema wersjami (konflikt): poprawka i usunięcie odrzucone', 'F', dziewczynka(),
       [{ olowek: '2026-11-10' }, { pola: { masa: '74,9' } }, { zapisz: 'continue' }, { usun: '2026-11-10' }],
       { odPacjenta: [WPIS_OD_PACJENTKI], konflikt: { masa: [74.4, 74.8] } }),
-    G('baner „Zmień … na Kontynuację” i obesityTherapyMonitorSetPoints omijają dziennik; potem Kontynuacja', 'F',
+    G('baner „Zmień … na Kontynuację” zapisuje się w dzienniku; lista z obesityTherapyMonitorSetPoints; potem Kontynuacja', 'F',
       [P('p-a', 'start', '2026-01-13', 13, 0, 84, 160, WEGOVY, '0,25 mg'), P('p-b', 'start', '2026-04-14', 13, 3, 81, 161, WEGOVY, '1,0 mg'),
         P('p-c', 'continue', '2026-07-14', 13, 6, 79, 162, WEGOVY, '2,4 mg')],
       [{ baner: 'Zmień 14.04.2026 na Kontynuację' }, pola({ data: '2026-11-10', masa: '77,5' }), { dodaj: 'continue' },
@@ -994,10 +994,11 @@ async function krok(page, k) {
 // Identyfikatory zmienne między przebiegami: nowy punkt formularza (czas + losowy dopisek), wpis i wersja dziennika
 // (czas + losowy dopisek; punkt przeniesiony z migawki — skrót zależny od identyfikatora pacjenta). Zastępujemy je
 // etykietami „id-1”, „id-2”… w kolejności pierwszego pojawienia się w wyniku — także wewnątrz tekstów. Identyfikatory
-// punktów podane w przypadku zostają, dopóki monitor ich nie zmienia.
+// punktów podane w przypadku zostają, dopóki monitor ich nie zmienia. Numery pozostałych wersji wpisu z dwiema wersjami
+// (`dziennik.inne` na liście punktów) dostają etykiety na końcu, bo nie ma ich nigdzie indziej w wyniku.
 const KLUCZE_ID = new Set(['id', 'entryId', 'versionId', 'edycja']);
 export function normalizujId(wynik, znane) {
-  const mapa = new Map();
+  const mapa = new Map(), inneWersje = [];
   const dodaj = (id) => { if (id && !znane.has(id) && !mapa.has(id)) mapa.set(id, 'id-' + (mapa.size + 1)); };
   const zbierz = (w) => {
     if (Array.isArray(w)) { w.forEach(zbierz); return; }
@@ -1005,10 +1006,12 @@ export function normalizujId(wynik, znane) {
     for (const [k, v] of Object.entries(w)) {
       if (k === 'projekcja') v.forEach((r) => dodaj(String(r[0])));
       else if (KLUCZE_ID.has(k) && typeof v === 'string') dodaj(v);
+      else if (k === 'inne') inneWersje.push(...v);
       else zbierz(v);
     }
   };
   zbierz(wynik);
+  inneWersje.forEach(dodaj);
   const tokeny = [...mapa.keys()].sort((x, y) => y.length - x.length);
   const zamien = (s) => tokeny.reduce((acc, tok) => (acc.includes(tok) ? acc.split(tok).join(mapa.get(tok)) : acc), s);
   const przejdz = (w) => {

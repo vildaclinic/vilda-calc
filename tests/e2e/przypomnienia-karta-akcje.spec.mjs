@@ -50,9 +50,13 @@ async function otworzZDanymi(page, previous = false) {
   await page.waitForFunction(() => Boolean(window.VildaVault));
   const zalegla = await dataWPrzegladarce(page, -3);
   const dzis = await dataWPrzegladarce(page, 0);
+  await page.evaluate((pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
+  // Sejf przyjmuje zapis pacjenta dopiero po ustaleniu planu konta (P-PRO-HISTORY, #1362):
+  // nowe konto bez planu zapisuje po zamontowaniu formularza Free. Bramkę PRO karty podmieniamy
+  // dopiero po przeładowaniu (niżej). Poprzednie wydanie nie ma VildaGrowthMode.
+  if (!previous) await page.waitForFunction(() => window.VildaGrowthMode?.free());
   const ids = await page.evaluate(
     async (a) => {
-      await window.VildaVault.createUser(a.pw, { label: 'e2e', iterations: 10000 });
       const pid = (await window.VildaVault.savePatient({ name: 'Densyta Dorota', user: { age: 9, sex: 'F' } })).patientId;
       const obs = (await window.VildaVault.savePatientNote({
         patientId: pid, title: 'Umówić densytometr', body: a.tresc, category: 'observation', dueDateISO: a.zalegla, dueTime: null,

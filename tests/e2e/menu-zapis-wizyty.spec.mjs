@@ -1,5 +1,5 @@
 import { devices, expect, test } from '@playwright/test';
-import { loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { loadPatient, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { holdRealSaveReturn, prepareDocProUserFlow } from '../support/clear-current-state-fixture.mjs';
 import { prepareGabinet } from '../support/gabinet-patient-fixture.mjs';
@@ -116,6 +116,9 @@ async function resumeAfterConfirmation(page, viaDocPro) {
   try {
     if (viaDocPro) {
       const docpro = await navigate(page, 'docpro.html', 'DocPro');
+      // Nowy dokument DocPro potwierdza fikcyjny plan PRO. Od #1362 szkic wizyty
+      // odtwarza się dopiero po ustaleniu planu, a ramka powłoki nie dostaje go sama.
+      await useSavedFixturePlan(docpro);
       await expect(docpro.locator('#weight')).toHaveValue('50');
     }
     await navigate(page, 'terminarz.html', 'Terminarz');
@@ -220,7 +223,10 @@ test('Klirens bez własnego pomiaru pokazuje potwierdzenie zapisu wizyty', async
   await frame.locator('#weight').fill('51');
   await frame.locator('#weight').blur();
   await expect(status).toHaveAttribute('data-save-state', 'dirty');
-  await navigate(page, 'kalkulator-klirens.html', 'Kalkulator klirensu');
+  const klirens = await navigate(page, 'kalkulator-klirens.html', 'Kalkulator klirensu');
+  // Nowy dokument Klirensu potwierdza fikcyjny plan PRO. Od #1362 zapis czeka na ustalenie
+  // planu (getSaveReadiness: growth-plan-pending), a ramka powłoki nie dostaje go sama.
+  await useSavedFixturePlan(klirens);
   await page.locator('#saveDataBtnSidebar').click();
   await expect(status).toHaveAttribute('data-save-state', 'saved', {timeout: 15_000});
   await expect(page).toHaveURL(/#\/klirens$/);

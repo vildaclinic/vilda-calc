@@ -106,9 +106,12 @@ async function bezOdtworzeniaIPorownania(fr, etap) {
   expect.soft(await stanElementow(fr), etap).toEqual({ odtworz: false, porownanie: false });
 }
 
-async function przejdz(page, panel) {
+async function przejdz(page, panel, planPro) {
   await page.evaluate((p) => window.VildaShell.navigate(p), panel);
   const fr = await ramka(page, panel === 'start' ? 'Start' : 'DocPro');
+  // Fikcyjny plan PRO nie ma tokenu, więc nowy dokument panelu potwierdza go sam.
+  // Od #1362 gotowość zapisu czeka na plan wzrastania („growth-plan-pending”).
+  if (planPro) await planPro(fr);
   await page.waitForTimeout(1800); // kaskada persistence, lustro formularza i monitor GH
   // Po wejściu ramka sama jeszcze odtwarza sesję formularza. Na obciążonym runnerze trwa to
   // dłużej niż stała pauza, a jawny zapis w tym oknie jest odrzucany („Trwa przywracanie danych
@@ -207,7 +210,7 @@ test('PRO po „Odtwórz zapis”: edycja historii, cykl GH, przełączanie pane
   await expect(start.locator('#height')).toHaveValue(POMIAR.height);
   await bezOdtworzeniaIPorownania(start, 'bezpośrednio po „Odtwórz zapis”');
 
-  const docpro = await przejdz(page, 'docpro');
+  const docpro = await przejdz(page, 'docpro', fr => useSavedFixturePlan(fr));
   await readyForPatient(docpro);
   const potwierdzenie = docpro.locator('#professionalConfirmBtn');
   if (await potwierdzenie.isVisible()) await potwierdzenie.click();
@@ -238,8 +241,7 @@ test('PRO po „Odtwórz zapis”: edycja historii, cykl GH, przełączanie pane
   await bezOdtworzeniaIPorownania(docpro, 'odtworzony pacjent po ponownym wejściu na DocPro');
 
   await page.reload({ waitUntil: 'load' });
-  const poF5 = await przejdz(page, 'docpro');
-  await useSavedFixturePlan(page, await ramka(page, 'Start'), poF5);
+  const poF5 = await przejdz(page, 'docpro', async fr => useSavedFixturePlan(page, await ramka(page, 'Start'), fr));
   await expect(poF5.locator('#height'), 'F5 odtwarza pomiar').toHaveValue(POMIAR.height);
   await cyklTerapii(poF5);
   await bezOdtworzeniaIPorownania(poF5, 'odtworzony pacjent po F5 i kolejnym odświeżeniu GH');

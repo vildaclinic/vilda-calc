@@ -571,7 +571,9 @@
       return;
     }
     // Expiring an entitlement does not authorize discarding a measurement or
-    // interrupting its save. Let the clinician finish in this same document.
+    // interrupting its save. Data typed in PRO stay visible, but the Basic plan
+    // cannot save them (P-PRO-HISTORY): the clinician discards them, or reloads
+    // this page after PRO returns.
     if (!basicNotice) {
       basicNotice = element('p', 'vhome-basic-notice', 'Dostęp PRO wygasł. ');
       const reopen = element('button', '', 'Otwórz kalkulator podstawowy');

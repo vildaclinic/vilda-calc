@@ -33,6 +33,9 @@ const stan = (page) => page.evaluate(() => {
 });
 
 async function docProGotowe(page, id) {
+  // Od P-PRO-HISTORY (#1362) DocPro odtwarza sesję dopiero przy potwierdzonym planie i na ten czas wstrzymuje zapis
+  // stanu kart. Plan ustawiamy przed czekaniem, żeby wpis testu nie trafił w to okno (jak gh-kalkulator-zmiana-pacjenta).
+  await useSavedFixturePlan(page);
   await page.waitForFunction((pid) => document.readyState === 'complete'
     && sessionStorage.getItem('vildaCurrentPatientId') === pid
     && !window.VildaPanelPacjent?.nieaktualny()
@@ -40,7 +43,6 @@ async function docProGotowe(page, id) {
     && window.VildaDataImportExport && !window.VildaDataImportExport.isMainSessionRestorePending()
     && !window.VildaPersistence.isAutosaveSuppressed() && !window.VildaPersistence.isClearInProgress()
     && !window.__vildaPersistRestoring, id, { timeout: 60_000 });
-  await useSavedFixturePlan(page);
   const potwierdzam = page.locator('#professionalConfirmBtn');
   if (await potwierdzam.isVisible()) await potwierdzam.click();
 }

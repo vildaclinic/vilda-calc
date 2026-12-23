@@ -9,7 +9,17 @@ export async function expectOfflineGrowthSummary(owner, before, readCurrent) {
   const values = /: ([\d,]+) cm \(±([\d,]+) cm\)/u.exec(legacy[0].text);
   expect(values).toBeTruthy();
   const [, value, error] = values;
-  const after = { ...before, rows: before.rows.filter(row => row !== legacy[0]) };
+  // #1363 (P-TEMPO-DATY): podsumowanie podaje parę pomiarów użytą do tempa.
+  // Fikcyjna historia nie ma dni pomiaru, więc okres 144 → 156 mies. jest „wg wieku”.
+  const tempoPair = 'Pomiary do oceny tempa · wg wieku · 12 lat – 13 lat';
+  expect(before.lines).not.toContain(tempoPair);
+  const tempoLine = before.lines.findIndex(line => line.startsWith('SDS tempa:'));
+  expect(tempoLine).toBeGreaterThan(-1);
+  const tempoRow = { key: 'extra', tone: 'normal', assessment: 'unassessed', text: tempoPair,
+    ...('background' in legacy[0] ? { background: 'rgb(255, 255, 255)' } : {}) };
+  const after = { ...before,
+    lines: before.lines.toSpliced(tempoLine + 1, 0, tempoPair),
+    rows: [...before.rows.filter(row => row !== legacy[0]), tempoRow] };
   const consensus = after.rows.find(row => row.key === 'prediction');
   expect(consensus.text.replaceAll('\u00a0', ' ')).toContain(value + ' cm');
   expect(consensus.text.replaceAll('\u00a0', ' ')).toContain('±' + error + ' cm');

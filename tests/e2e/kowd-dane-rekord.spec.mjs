@@ -68,6 +68,12 @@ async function otworz(page, url) {
   await page.goto(url, { waitUntil: 'load' });
   await page.waitForFunction(() => typeof window.collectUserData === 'function'
     && typeof window.applyLoadedData === 'function');
+  // P-PRO-HISTORY (#1362): bez znanego planu applyLoadedData odrzuca rekord. Bez konta plan
+  // rozstrzyga dopiero „Korzystaj bez logowania” (Free), jak w raport-wizyta-rata-t3.spec.mjs.
+  await page.waitForFunction(() => window.VildaAuthUI?.isBootReady?.());
+  const gosc = page.getByRole('button', { name: 'Korzystaj bez logowania', exact: true });
+  if (await gosc.isVisible()) await gosc.click();
+  await page.waitForFunction(() => window.VildaGrowthMode?.free());
 }
 
 const kowd = (zebrane) => ({

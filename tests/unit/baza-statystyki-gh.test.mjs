@@ -113,6 +113,21 @@ describe('Jeden pacjent leczony GH (ghPatient)', () => {
     expect(wynik.firstYear).toBeCloseTo(8.4, 6);
   });
 
+  it('tempo sprzed Włączenia: dawny punkt GH i jego wiersz historii to jeden pomiar (P-TEMPO-GH-KOPIA)', () => {
+    const { ghPatient, deps, win } = srodowisko();
+    loadBrowserScript('vilda_vault.js', Object.assign(win, { crypto: globalThis.crypto, VildaGrowthMode: { pro: () => true, free: () => false, pending: () => false } }));
+    const read = win.VildaGrowthHistory.tempoMeasurements, zSejfem = { ...deps, kopie: p => { const m = new Map(); read(p, m); return m; } };
+    const karta = wiersz => ({ user: { sex: 'M' }, advanced: { data: { measurements: [{ ageMonths: 123, ageYears: 10.25, uid: 'm-1', dateISO: '2026-03-05', boneAgeYears: 9, ...wiersz }] } },
+      ghTherapyPoints: [{ id: 'a', ...punkt('continue', 10, 3, 141, { weight: 32 }) },
+        { id: 'b', ...punkt('start', 11, 3, 146, { weight: 36, measurementUid: 'm-2', dateISO: '2027-03-05' }) }] });
+    expect(ghPatient(karta({ height: 141, weight: 32 }), zSejfem).before).toBeCloseTo(5, 1);
+    // Masa tylko w punkcie to nadal jeden pomiar. Wzrost tylko w punkcie: liczy się punkt.
+    expect(ghPatient(karta({ height: 141, weight: null }), zSejfem).before).toBeCloseTo(5, 1);
+    expect(ghPatient(karta({ height: null, weight: 32 }), zSejfem).before).toBeCloseTo(5, 1);
+    // Inny wzrost to inny pomiar: bez dni nie wiadomo, od którego liczyć.
+    expect(ghPatient(karta({ height: 140.2, weight: 32 }), zSejfem).before).toBeNull();
+  });
+
   it('karta bez punktów GH nie jest „leczona”; pusty i uszkodzony zapis nie rzuca', () => {
     const { ghPatient, deps } = srodowisko();
     for (const zapis of [null, undefined, {}, 'tekst', { ghTherapyPoints: null }, { ghTherapyPoints: [] }, { ghTherapyPoints: [null, { type: 'inne' }] }]) {

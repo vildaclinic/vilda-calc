@@ -302,9 +302,9 @@ describe('shell authorizes the actual restored document on handoff', () => {
       home.VildaVault = vault();
       const ticket = p.shell.captureSessionWriter(home);
       home.VildaDataImportExport = {
-        confirmedDraftSource: (json, account) => {
+        confirmedDraftSource: (json, account, receiver) => {
           if (cause === 'changed key') epoch++;
-          if (json !== 'fictional-draft' || account !== 'fictional-doctor') return null;
+          if (json !== 'fictional-draft' || account !== 'fictional-doctor' || receiver !== 'docpro') return null;
           return cause === 'fake ticket' ? { ...ticket } : ticket;
         },
       };
@@ -343,9 +343,9 @@ describe('shell authorizes the actual restored document on handoff', () => {
       from.VildaVault = vault();
       const ticket = p.shell.captureSessionWriter(from);
       from.VildaDataImportExport = {
-        confirmedDraftSource: (json, account) => {
+        confirmedDraftSource: (json, account, receiver) => {
           if (cause === 'different key') epoch++;
-          if (json !== 'fictional-draft' || account !== 'fictional-doctor') return null;
+          if (json !== 'fictional-draft' || account !== 'fictional-doctor' || receiver !== destination) return null;
           return cause === 'copied ticket' ? { ...ticket } : ticket;
         },
       };

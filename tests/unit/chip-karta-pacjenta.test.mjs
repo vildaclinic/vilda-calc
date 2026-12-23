@@ -222,7 +222,7 @@ function unboundStart({ patientId = null, state = 'new_patient', form = UNBOUND,
   };
   const close = vi.fn(), drawer = vi.fn(), tip = vi.fn();
   const api = new Function('r', 'o', 'h', 'at', 'rt', 'Ce', 'te', 'le', 'Cm_closeDrawer', 'F',
-    `var O=false,Ch_statusAnchor=null,Cm_unavailable='Unavailable';${palette};${saveStateGlobals}${transferObservers}${attributeHelper}${clearProjection}${stateMirror}${menuNavigation}${shellNavigation}${production};Ch_refreshSaveState();return {open:it,refresh:Ch_refreshSaveState,context:Cm_clearUnboundContext,clear:Cm_clearMenu,current:Cm_clearCurrent};`)(
+    `var O=false,Ch_statusAnchor=null,Cm_unavailable='Unavailable',Cm_visible=()=>false;${palette};${saveStateGlobals}${transferObservers}${attributeHelper}${clearProjection}${stateMirror}${menuNavigation}${shellNavigation}${production};Ch_refreshSaveState();return {open:it,refresh:Ch_refreshSaveState,context:Cm_clearUnboundContext,clear:Cm_clearMenu,current:Cm_clearCurrent};`)(
     win, doc, panel, () => {}, () => '', () => storage.get('vildaCurrentPatientId') || null, close, () => {}, drawer, tip,
   );
   return { api, win, doc, vault, indicator, storage, shell, panel, nativeClear, menuStatus, menuLabel, headerStatus, headerLabel, menuClear, close, drawer, tip,
@@ -305,6 +305,63 @@ describe('P-FORMULARZ-BEZ-KARTY — status, Wyczyść i karta w produkcyjnym chr
     env.api.clear(env.menuClear);
     const options = env.win.VildaUnsavedGuard.run.mock.calls[0][0];
     env.storage.set('vildaCurrentPatientId', UNBOUND.patientId);
+    expect(options.isCurrent()).toBe(false);
+    options.onProceed();
+    expect(env.nativeClear.click).not.toHaveBeenCalled();
+  });
+
+  // P-PRO-HISTORY (decyzja właściciela 2026-12-22): dane z innego planu leżą pod ekranem Start.
+  // „Wyczyść” z menu jest wtedy jedyną drogą bez wybierania innego pacjenta.
+  function planStart(patientId = null) {
+    const env = unboundStart({ patientId, form: null, state: 'hidden' });
+    let content = 'draft';
+    env.win.VildaPersistence = { isGrowthSessionBlocked: () => content !== null };
+    env.indicator.getCurrentDecision = () => ({ ready: false, state: 'hidden', scope: {}, ...(content && content !== 'pending' && { planConflict: content }) });
+    env.setContent = value => { content = value; env.api.refresh(); };
+    env.api.refresh();
+    return env;
+  }
+  const mode = env => env.menuClear.getAttribute('data-clear-mode');
+
+  it.each([null, 'fikcyjny-pacjent-A'])('Wyczyść odrzuca dane z innego planu, także z ID karty (%s)', patientId => {
+    const env = planStart(patientId);
+    expect(mode(env)).toBe('unbound');
+    expect(env.menuClear.disabled).toBe(false);
+    expect(env.menuClear.getAttribute('title')).toBe('Odrzuć dane z innego planu lub sprzed zalogowania i wyczyść formularz');
+    env.api.clear(env.menuClear);
+    let options = env.win.VildaUnsavedGuard.run.mock.lastCall[0];
+    expect(options.reason).toBe('clear');
+    expect(options.patientLabel).toBeUndefined();
+    options.onCancel();
+    expect(env.nativeClear.click).not.toHaveBeenCalled();
+    expect(mode(env)).toBe('unbound');
+
+    env.api.clear(env.menuClear);
+    options = env.win.VildaUnsavedGuard.run.mock.lastCall[0];
+    expect(options.isCurrent()).toBe(true);
+    options.onProceed();
+    expect(env.nativeClear.click).toHaveBeenCalledOnce();
+    expect(env.win.VildaClearRecovery.open).not.toHaveBeenCalled();
+  });
+
+  it('Wyczyść nie działa, gdy plan jest dopiero potwierdzany albo nie ma czego odrzucić', () => {
+    const env = planStart();
+    for (const content of ['pending', 'empty', null]) {
+      env.setContent(content);
+      expect(mode(env), String(content)).toBe('blocked');
+    }
+    env.api.clear(env.menuClear);
+    expect(env.win.VildaUnsavedGuard.run).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['zmianie karty', env => env.storage.set('vildaCurrentPatientId', 'fikcyjny-pacjent-B')],
+    ['zdjęciu blokady w innym panelu', env => env.setContent(null)],
+  ])('odpowiedź po %s nie czyści formularza', (_opis, zmien) => {
+    const env = planStart('fikcyjny-pacjent-A');
+    env.api.clear(env.menuClear);
+    const options = env.win.VildaUnsavedGuard.run.mock.lastCall[0];
+    zmien(env);
     expect(options.isCurrent()).toBe(false);
     options.onProceed();
     expect(env.nativeClear.click).not.toHaveBeenCalled();

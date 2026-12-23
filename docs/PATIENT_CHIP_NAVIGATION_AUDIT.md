@@ -267,17 +267,17 @@ która zniknęła już podczas przygotowania scenariusza.
 
 ## Zakres sprawdzenia
 
-Powłoka deklaruje 11 tras: Start, DocPro, Klirens, HOMA, Steroidy, Lab,
-Notatki, Terminarz, Ustawienia, Materiały edukacyjne i Cukrzyca. Zakres regresji
+Powłoka deklaruje 12 tras: Start, DocPro, Klirens, Dawka GH, HOMA, Steroidy,
+Lab, Notatki, Terminarz, Ustawienia, Materiały edukacyjne i Cukrzyca. Zakres regresji
 obejmuje zimne otwarcie, F5 aktywnej trasy, przejścia pomiędzy rozgrzanymi
 trasami, Wstecz/Dalej, nawigację z menu i rzeczywistą edycję danych.
-Test macierzy wykonuje wszystkie 110 skierowanych przejść między różnymi
+Test macierzy wykonuje wszystkie 132 skierowane przejścia między różnymi
 trasami. Osobne scenariusze wczytują rekord na DocPro w trybach „Odtwórz”
 i „Nowy pomiar”, po czym wracają na Start i wykonują F5. Obejmują także starszy
 rekord bez PAL oraz zachowanie pustych pomiarów i niezmienionego sejfu.
 Instrukcje, dokumenty prawne i strony informacyjne otwierane poza tą listą
-nie są dodatkowymi panelami powłoki. Repozytorium ma 22 główne dokumenty HTML:
-host i 21 stron samodzielnych. Wszystkie używają mostka sesji, który na stronach
+nie są dodatkowymi panelami powłoki. Repozytorium ma 23 główne dokumenty HTML:
+host i 22 strony samodzielne. Wszystkie używają mostka sesji, który na stronach
 bez własnego wskaźnika doładowuje jego wersję tylko do odczytu po gotowości auth.
 
 Wyniki końcowych sprawdzeń i dokładny commit są podawane w PR. Zmiana nie

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { wybierzZakladkeKarty } from '../support/karta-czekanie.mjs';
-import { createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, loadPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 
 // P-BADANIA-WEJSCIE na telefonie (projekt mobile-chromium), w prawdziwej powłoce i na fikcyjnym sejfie: jedna akcja
 // na szerokość zakładki, bez poziomego przewijania; wczytanie pacjenta, wybór wizyty i przelicznik z jego wiekiem.
@@ -59,6 +59,9 @@ test('Gabinet na telefonie: wybór osoby i Dodaj wyniki otwierają przelicznik z
   await add.tap();
   await expect(page).toHaveURL(/\/app\.html#\/lab/);
   const lab = await shellFrame(page, 'Jednostki laboratoryjne');
+  // Nowy dokument Lab ma zapisany plan PRO, ale bez potwierdzenia go w tym dokumencie tryb wzrastania
+  // zostaje „pending” i panel nie udostępnia osoby (P-PRO-HISTORY, #1362; jak lab-zmiana-pacjenta, #1367).
+  await useSavedFixturePlan(lab);
   await expect.poll(() => lab.evaluate(() => ({
     id: sessionStorage.getItem('vildaCurrentPatientId'), patient: window.VildaSession?.getPatient(),
   }))).toMatchObject({ id: ids.b, patient: { name: 'Fikcyjny Beata', sex: 'F', age: 12 } });

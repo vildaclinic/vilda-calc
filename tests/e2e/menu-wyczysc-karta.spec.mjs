@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { shellFrame } from '../support/centile-live-fixture.mjs';
+import { shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { closeChromeMenu, visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { prepareGabinet } from '../support/gabinet-patient-fixture.mjs';
 import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
@@ -70,6 +70,9 @@ for (const width of [1440, 390]) {
     const { frame, ids, records, before, current, close } = await fixture(page);
     await (await visibleChromeMenu(page)).locator('a[href="przelicznik-jednostek.html"]').click();
     const lab = await shellFrame(page, 'Jednostki laboratoryjne');
+    // Fikcyjny plan z Gabinetu wymaga potwierdzenia także w nowym dokumencie Lab (#1365, #1367).
+    // Bez niego pakiet czeka na weryfikację planu i blokuje wpis.
+    await useSavedFixturePlan(lab);
     await lab.locator('#labModePackage').click();
     const tsh = lab.locator('#labPkgValue-tsh');
     await tsh.fill('4,1');

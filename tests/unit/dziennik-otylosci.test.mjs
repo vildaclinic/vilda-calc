@@ -1,7 +1,6 @@
-import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { dziennik, krok, urzadzenie, ustawZegar, wymiana, wyslij } from '../support/flota-dziennika.mjs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
-import { zaladuj221, zaladuj276, zaladujRetencjeV1 } from '../support/starsza-aplikacja.mjs';
 
 // P-OTYLOSC-DZIENNIK (etapy 3 i 4 projektu „Leczenie otyłości — wpisy poza wizytą”; decyzje właściciela 2026-11-17/18,
 // „Etap 3 + 4 razem” 2026-11-18). Dziennik leczenia otyłości oddziela wpisy leczenia (np. masę przysłaną przez pacjenta)
@@ -123,7 +122,10 @@ describe('wersje wpisu: poprawka, usunięcie i cofnięcie, konflikt', () => {
     expect(D.planPoprawki(s, PID, id, dane()).bledy).toEqual(['konflikt']);
     expect(D.planUsuniecia(s, PID, id).bledy).toEqual(['konflikt']);
     const wybor = D.planRozstrzygniecia(s, PID, id, s.wpisy[0].liscie.find((v) => v.dane.weight === 74.6).id);
-    expect(wybor.wersje[0].parents).toEqual(s.wpisy[0].liscie.map((v) => v.id));
+    // Wybór zastępuje obie wersje i tę, od której się zaczęły, a z góry także powtórkę, którą wcześniejsza wersja aplikacji
+    // może jeszcze zrobić ze starej listy (P-OTYLOSC-PORZADEK).
+    const powtorka = (x) => D.planMigracji({ niezmigrowane: [{ id: x, punkt: { type: 'start', weight: 70 } }] }, PID)[0].id;
+    expect(wybor.wersje[0].parents).toEqual([...s.wpisy[0].liscie.map((v) => v.id), id, powtorka(id), powtorka(powtorka(id))]);
     const s2 = D.zloz([...razem, ...zapisane(wybor, '2026-11-11T09:00:00.000Z')], []);
     expect(s2.wpisy[0].stan).toBe('ok');
     expect(s2.punkty[0].weight).toBe(74.6);
@@ -180,6 +182,9 @@ describe('dawne punkty z migawki (sprzed dziennika)', () => {
     const s = D.zloz(plan.map((v) => notatka(D.zakoduj(PID, v))), bez);
     expect(s.wpisy.filter((x) => x.stan === 'ok')).toHaveLength(1);
     expect(s.niezmigrowane.map((m) => m.id)).toEqual(['pusty']);
+    // Osobny kod: okno mówi wtedy, że punktu nie da się przenieść, a nie że wpisu nie ma.
+    expect(D.planDzialania(s, PID, { rodzaj: 'usun', id: 'pusty' })).toEqual({ ok: false, bledy: ['bez-masy'] });
+    expect(D.planDzialania(s, PID, { rodzaj: 'usun', id: 'nieznany' })).toEqual({ ok: false, bledy: ['brak-wpisu'] });
   });
 
   it('usunięty po przeniesieniu punkt nie wraca z migawki', () => {
@@ -241,53 +246,8 @@ describe('wiek w dniu pomiaru', () => {
 
 // ── Flota: prawdziwy sejf, kilka urządzeń, także starsze wersje aplikacji ────────────────────────────────────
 
-function magazyn() {
-  const m = Object.create(null);
-  return {
-    getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: (k) => { delete m[k]; },
-    key: (i) => Object.keys(m)[i] || null, get length() { return Object.keys(m).length; },
-  };
-}
-function okno(starsza) {
-  const win = {
-    crypto: globalThis.crypto, TextEncoder, TextDecoder, btoa: globalThis.btoa, atob: globalThis.atob,
-    localStorage: magazyn(), sessionStorage: magazyn(),
-    setTimeout: setTimeout.bind(globalThis), clearTimeout: clearTimeout.bind(globalThis),
-    addEventListener() {}, removeEventListener() {},
-    document: { addEventListener() {}, removeEventListener() {}, hidden: false },
-  };
-  win.window = win; win.self = win; win.top = win;
-  win.localStorage.setItem('vildaRetention', '0');
-  loadBrowserScript('vilda_crypto.js', win);
-  if (starsza) { zaladujRetencjeV1(win); (starsza === '221' ? zaladuj221 : zaladuj276)(win); } else loadBrowserScript('vilda_vault.js', win);
-  loadBrowserScript('vilda_cykle_leczenia.js', win);
-  const vault = win.VildaVault;
-  vault.setStorageAdapter(vault.createInMemoryAdapter());
-  return { win, vault, D: win.VildaDziennikOtylosci };
-}
-let licznik = 0;
-async function urzadzenie(nazwa, starsza = null) {
-  licznik += 1;
-  const u = okno(starsza);
-  u.haslo = `Fikcyjne#Dziennik!${licznik}`;
-  await profilTegoSamegoKonta(u.win, u.haslo, { label: `Fikcyjny ${nazwa} ${licznik}`, iterations: 10000 });
-  u.nazwa = nazwa;
-  return u;
-}
-let teraz = Date.parse('2026-11-18T08:00:00.000Z');
-const krok = (ms = 60e3) => { teraz += ms; vi.setSystemTime(teraz); };
-beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(teraz); });
+beforeEach(ustawZegar);
 afterEach(() => { vi.useRealTimers(); });
-async function wyslij(zrodlo, cel) {
-  const ladunek = JSON.parse(JSON.stringify(await zrodlo.vault.exportSyncPayload()));
-  krok(1000);
-  return cel.vault.mergeSyncPayload(ladunek);
-}
-async function wymiana(urz) { for (const X of urz) for (const Y of urz) if (X !== Y) await wyslij(X, Y); }
-// Dziennik pacjenta na urządzeniu — tylko nowa aplikacja go składa; starsza oddaje surowe notatki.
-async function dziennik(U, patientId, migawka = []) {
-  return U.D.zloz(await U.vault.listPatientNotesForPatient(patientId), migawka);
-}
 const PACJENTKA = { name: 'Fikcyjna Zuzanna', user: { sex: 'F', age: 13, height: 160, weight: 80 } };
 
 describe('flota: wpisy na prawdziwym sejfie, kilka urządzeń', () => {

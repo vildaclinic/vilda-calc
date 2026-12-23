@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { createFictionalVault, fictionalPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { startAnonymousMeasurement } from '../support/gabinet-patient-fixture.mjs';
+import { oczekujPlanuPanelu, planPaneluPrzyStarcie } from '../support/plan-panelu-przy-starcie.mjs';
 
 async function open(page, route) {
   const title = await page.evaluate(key => {
@@ -12,6 +13,7 @@ async function open(page, route) {
   await expect(page.locator('iframe.app-pane[title="' + title + '"]')).toBeVisible();
   const frame = await shellFrame(page, title);
   await frame.waitForFunction(() => window.VildaVault.isUnlocked() && window.VildaAuthUI?.isBootReady());
+  if (route !== 'start') await oczekujPlanuPanelu(frame);
   if (route === 'start') await expect(frame.locator('#vhomeGabinetStart [data-entry="rapid"]')).toBeVisible({ timeout: 15_000 });
   return frame;
 }
@@ -36,6 +38,8 @@ async function expectSteroidInputs(panel, weight, height) {
 test('Steroidy i HOMA zachowują własną wizytę, rozróżniają imienników i czyszczą dane po Szybkiej ścieżce', async ({ page }) => {
   test.setTimeout(240_000);
   await page.route(url => url.hostname !== '127.0.0.1' && !['data:', 'blob:'].includes(url.protocol), route => route.abort());
+  // Nowe dokumenty narzędzi czytają wizytę konta PRO przy potwierdzonym planie (#1362).
+  await planPaneluPrzyStarcie(page, ['homa-ir.html', 'steroidy.html']);
   const b = fictionalPatient({ height: 151, weight: 38, note: 'E2E-LIVE-B' });
   b.user.dobISO = '2013-04-17';
   const { frame, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true },

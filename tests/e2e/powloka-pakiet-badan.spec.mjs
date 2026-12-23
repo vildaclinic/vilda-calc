@@ -1,6 +1,6 @@
 import { createWorkspacePatient } from '../support/gabinet-patient-fixture.mjs';
 import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
-import { loadPatient } from '../support/centile-live-fixture.mjs';
+import { loadPatient, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaBadania, otworzSejf, sekcjaBadan } from '../support/lab-historia-dane.mjs';
 import { kartaPakietu, wynikiBadan } from '../support/lab-pakiet-dane.mjs';
@@ -57,6 +57,9 @@ async function sprawdzPakiet(page, start, patientId, { gabinet }) {
   } else await skrot.click();
   await expect(page).toHaveURL(/\/app\.html#\/lab/);
   const lab = await ramka(page, 'Jednostki laboratoryjne');
+  // Gabinet działa na fikcyjnym koncie PRO. Nowy dokument Lab udostępnia wizytę
+  // dopiero po potwierdzeniu planu w tym dokumencie (P-PRO-HISTORY, #1362).
+  if (gabinet) await useSavedFixturePlan(lab);
   expect(await lab.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(patientId);
   if (gabinet) await lab.locator('#labModePackage').click();
   await expect(lab.locator('#labPkgSelect option:checked')).toHaveText('Tarczyca');

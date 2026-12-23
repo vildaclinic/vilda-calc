@@ -50,7 +50,8 @@
  * (D5: nic nie poprawiamy po cichu; Karta wstrzymuje ocenę wg ChPL tego cyklu). Sygnatura przejścia
  * przy sprawdzaniu akcji to para substancji i numer jej wystąpienia, nie punkty — przesunięcie
  * starego przejścia na inny punkt w tym samym cyklu nie jest nowym przejściem; przeniesienie go
- * (zmianą daty) do cyklu, w którym tej pary nie było — jest. R6 nigdy nie blokuje usunięcia.
+ * (zmianą daty) do cyklu, w którym tej pary nie było — jest. R6 nie blokuje usunięcia, poza Zakończeniem, po którym zaczyna
+ * się inny lek (`innyLekPo`): bez niego dwa leczenia stałyby w jednym cyklu.
  * Zakończenie wpisane tuż przed pierwszym punktem nowej substancji starego zapisu jest poprawką
  * (jak rozdzielenie dwóch Włączeń w racie 2) — odcięta część staje się cyklem bez Włączenia;
  * samo Zakończenie musi i wtedy mieć lek zamykanego cyklu (albo być bez leku).
@@ -198,6 +199,139 @@
     return { tryb: tr, punkty: z.map(function (x) { return x.p; }) };
   }
 
+  // ── Wpisy z jedną datą (DO13, wariant A) ──────────────────────────────────────────────
+  //
+  // Kolejność zależy od rodzaju wpisu i od tego, czy przed tą datą trwa leczenie — nie od kolejności notatek:
+  //   • trwa cykl: jego Kontynuacje, jego Zakończenie, potem następny cykl;
+  //   • nie trwa: Włączenie, Kontynuacje, Zakończenie. Samotne Zakończenie innego leku niż następny wpis albo
+  //     zapisane przed Włączeniem należy do dawnego leczenia i stoi przed nim.
+  // Kontynuacja z dnia zmiany leku należy do cyklu swojej substancji, a gdy jej nie rozpoznano albo oba cykle mają tę
+  // samą — wg chwili zapisu. Wśród Kontynuacji jednego cyklu pomiar od pacjenta stoi przed pomiarem z gabinetu, dalej
+  // wg chwili zapisu: ostatni wpis liczy ocena wg ChPL.
+  // Element: { p — punkt, t — chwila zapisania wpisu albo null, kl i zapas — kolejność zastępcza }.
+
+  /**
+   * Chwila powstania WPISU (nie jego ostatniej wersji), z identyfikatora: wpis dziennika „otyl-<ms, podstawa 36>-…”,
+   * dawny punkt monitora „<ms>-…”, wpis przeniesiony „otylm-<7 znaków>-<id dawnego punktu>”, także wielokrotnie.
+   * Ta sama na każdym urządzeniu; poprawka jej nie zmienia. null — identyfikator bez chwili.
+   */
+  function chwilaZId(id) {
+    var s = String(id == null ? '' : id).replace(/^(?:otylm-[0-9a-z]{7}-)+/, '');
+    var wpis = /^otyl-([0-9a-z]{8})-/.exec(s);
+    var dawny = /^(\d{13})-/.exec(s);
+    var t = wpis ? parseInt(wpis[1], 36) : dawny ? Number(dawny[1]) : NaN;
+    return t >= 1262304000000 && t < 4102444800000 ? t : null; // lata 2010–2100
+  }
+
+  // Bez chwili w identyfikatorze są tylko dawne punkty: najstarsze, między sobą w kolejności listy, a po przeniesieniu
+  // w kolejności notatek (przeniesienie zapisuje listę po kolei, więc przerwane zostawia na liście punkty dalsze).
+  // Tak samo punkty „Migracji z notatek”, która zapisuje całą listę w jednej chwili: rozstrzyga sama kolejność listy, więc
+  // zapisanie listy w kolejności z ekranu niczego już nie przestawia.
+  function zMigracji(x) { return /(?:^|-)\d{13}-mig-/.test(String(x.p.id)); }
+  function wczesniejZapisany(a, b) {
+    if ((a.t == null) !== (b.t == null)) return a.t == null ? -1 : 1;
+    if (a.t !== b.t) return a.t - b.t;
+    var zListy = a.t == null || (zMigracji(a) && zMigracji(b));
+    return (zListy ? a.kl - b.kl || a.zapas - b.zapas : 0) || (a.p.id < b.p.id ? -1 : a.p.id > b.p.id ? 1 : 0);
+  }
+
+  function pacjentPrzedGabinetem(a, b) {
+    return (a.p.weightSource === 'pacjent' ? 0 : 1) - (b.p.weightSource === 'pacjent' ? 0 : 1) || wczesniejZapisany(a, b);
+  }
+
+  // Leczenie po wpisie: null — nie trwa; { sub } — trwa, z ostatnią rozpoznaną substancją.
+  function poWpisie(cykl, p) {
+    if (p.type === 'end') return null;
+    return { sub: substancja(p) || (cykl && p.type !== 'start' ? cykl.sub : null) };
+  }
+
+  // `grupa` — wpisy z jedną datą w kolejności zapisania; `cykl` — leczenie przed tą datą.
+  function ulozJednaDate(grupa, cykl) {
+    function rodzaj(t) { return grupa.filter(function (x) { return x.p.type === t; }); }
+    var W = rodzaj('start'), K = rodzaj('continue'), Z = rodzaj('end'), out = [];
+    function wez(lista, x) {
+      lista.splice(lista.indexOf(x), 1);
+      out.push(x);
+      cykl = poWpisie(cykl, x.p);
+    }
+    function innaNiz(x, sub) { var s = substancja(x.p); return !!(s && sub && s !== sub); }
+    function przed(a, b) { return wczesniejZapisany(a, b) < 0; }
+    while (W.length || K.length || Z.length) {
+      if (!cykl) {
+        // Cykl bez Włączenia zaczęty i zakończony tego dnia, zanim zapisano Włączenie, stoi pierwszy.
+        var dawne = function (nast) { return innaNiz(Z[0], substancja(nast.p)) || przed(Z[0], nast); }; // Zakończenie dawnego leczenia
+        // Pomiary z jego lekiem należą do niego, a nie do nowego leku.
+        var subZ = Z.length ? substancja(Z[0].p) : null, nowe = W[0] || K.filter(function (k) { return innaNiz(k, subZ); })[0];
+        var jegoK = subZ && nowe && innaNiz(nowe, subZ) ? K.filter(function (k) { return substancja(k.p) === subZ; }).sort(pacjentPrzedGabinetem) : [];
+        if (jegoK.length) wez(K, jegoK[0]);
+        else if (K.length && (!W.length ? !Z.length || !innaNiz(Z[0], substancja(K[0].p)) : Z.length && przed(K[0], Z[0]) && przed(Z[0], W[0]))) {
+          wez(K, K.filter(function (k) { return !innaNiz(k, substancja(K[0].p)); }).sort(pacjentPrzedGabinetem)[0]);
+        } else if (!W.length || (Z.length && dawne(W[0]))) wez(Z, Z[0]);
+        else wez(W, W[0]);
+        continue;
+      }
+      var z = Z.filter(function (x) { return !innaNiz(x, cykl.sub); })[0] || Z[0] || null;
+      var nast = W[0] || null; // wpis zaczynający następny cykl
+      var z2 = nast ? Z.filter(function (x) { return x !== z; })[0] : null;
+      var subT = cykl.sub || (z ? substancja(z.p) : null);
+      var subN = nast ? substancja(nast.p) || (z2 ? substancja(z2.p) : null) : null;
+      var jego = [];
+      K.forEach(function (k) {
+        // Inna substancja w dniu Zakończenia albo Włączenia należy do następnego cyklu także wtedy, gdy zapisano ją
+        // wcześniej: tak wygląda dawny zapis po dopisaniu Zakończenia (D5, pierwszy krok poprawki).
+        if (innaNiz(k, subT) && (nast || z) ? false : !nast || innaNiz(k, subN) || przed(k, nast)) {
+          jego.push(k);
+          subT = subT || substancja(k.p);
+          return;
+        }
+        if (!nast || przed(k, nast)) nast = k; // cykl zaczęty tego dnia bez Włączenia
+        subN = subN || substancja(k.p);
+      });
+      // W zapisie bez Zakończenia przy zmianie leku pomiar z dotychczasowym lekiem stoi przed pomiarem z nowym.
+      var sub = cykl.sub, poZmianie = function (k) { return innaNiz(k, sub) ? 1 : 0; };
+      jego.sort(function (a, b) { return poZmianie(a) - poZmianie(b) || pacjentPrzedGabinetem(a, b); }).forEach(function (k) { wez(K, k); });
+      if (z) wez(Z, z);
+      else if (W.length) wez(W, W[0]); // Włączenie w trwającym cyklu (dawny zapis) — zostaje niezgodność
+      else while (K.length) wez(K, K[0]);
+    }
+    return out;
+  }
+
+  /** Elementy (wyżej) → punkty w kolejności: data, a przy tej samej dacie reguła wariantu A. */
+  function ulozWpisy(elementy) {
+    var tr = tryb(elementy.map(function (x) { return x.p; }));
+    var z = elementy.map(function (x) { return { x: x, k: klucz(x.p, tr), d: dataMs(x.p.dateISO) }; });
+    // Lista bez części dat idzie wg wieku; w tym samym miesiącu życia, gdy daty są, najpierw data.
+    var zDatami = Object.create(null);
+    z.forEach(function (y) { zDatami[y.k] = zDatami[y.k] !== false && y.d != null; });
+    z.sort(function (a, b) { return a.k - b.k || (zDatami[a.k] ? a.d - b.d : 0) || wczesniejZapisany(a.x, b.x); });
+    var out = [], cykl = null;
+    for (var i = 0, j; i < z.length; i = j) {
+      for (j = i + 1; j < z.length && z[j].k === z[i].k && (!zDatami[z[i].k] || z[j].d === z[i].d);) j++;
+      var grupa = z.slice(i, j).map(function (y) { return y.x; });
+      (grupa.length > 1 ? ulozJednaDate(grupa, cykl) : grupa).forEach(function (x) { out.push(x.p); cykl = poWpisie(cykl, x.p); });
+    }
+    return out;
+  }
+
+  /**
+   * Lista punktów → kolejność, którą da odczyt dziennika. `nowy` — punkt, który dopiero powstaje: jest zapisany ostatni, chyba
+   * że ma już identyfikator z chwilą. Podgląd w DocPro i okno wpisu w Karcie nadają mu identyfikator zastępczy, bez chwili.
+   */
+  function ulozListe(lista, nowy) {
+    var pts = punktyLeczenia(lista);
+    return ulozWpisy(pts.map(function (p, i) {
+      var t = chwilaZId(p.id);
+      return { p: p, t: p === nowy && t == null ? Infinity : t, kl: 0, zapas: i };
+    })).concat(lista.filter(function (p) { return pts.indexOf(p) < 0; }));
+  }
+
+  // Lista do zapisania: w innym porządku niż dotąd tylko wtedy, gdy dawny porządek czytałby się inaczej.
+  function listaDoZapisu(dotad, nowy) {
+    var u = ulozListe(dotad, nowy), o = uporzadkuj(dotad).punkty;
+    return o.every(function (p, i) { return p === u[i]; }) ? dotad : u;
+  }
+
   function podziel(lista) {
     var u = uporzadkuj(lista);
     var grupy = [];
@@ -280,6 +414,13 @@
     return out;
   }
 
+  // Czy następny cykl zaczyna się innym lekiem niż ostatni znany lek zamykanego cyklu — razem z jego Zakończeniem, bo Włączenie
+  // bywa zapisane bez leku.
+  function innyLekPo(c1, c2) {
+    var z = c1.punkty.map(substancja).filter(Boolean).pop(), na = c2.punkty.map(substancja).filter(Boolean)[0];
+    return !!(z && na && z !== na);
+  }
+
   function ocen(przed, po, kand, oryg, rodzaj, kl, opcje) {
     var nowy = podziel(po);
     var kKand = kand ? kl(kand) : null;
@@ -297,7 +438,22 @@
     przed.punkty.forEach(function (p) { poKluczu[kl(p)] = p; });
     var wspolne = Object.keys(mN).filter(function (k) { return k !== kKand && mP[k] != null; });
 
+    // Usunięcie wpisu innego niż Zakończenie: który z pozostałych przechodzi wtedy do innego cyklu i dokąd.
+    function przejscie(n1, n2) {
+      var koniec = przed.cykle[n1 - 1].zakonczenie, iK = nowy.punkty.indexOf(koniec), krotko = { krotko: 'Połączyłoby cykl ' + n1 + ' z cyklem ' + n2 };
+      var ruch = nowy.punkty.filter(function (p, i) { return p !== koniec && (mP[kl(p)] === n1 ? i > iK : mP[kl(p)] === n2 && i < iK); })[0];
+      if (!ruch) return blad('polaczenie-cykli', 'Usunięcie tego wpisu połączyłoby cykl ' + n1 + ' z cyklem ' + n2 + '.', krotko);
+      if (mP[kl(oryg)] === n1 && przed.cykle[n1 - 1].punkty.every(function (p) { return p === koniec || p === oryg; })) {
+        return blad('polaczenie-cykli', 'Bez tego wpisu w cyklu ' + n1 + ' zostałoby samo Zakończenie (' + opisPunktu(koniec) + ').', krotko);
+      }
+      var z = mP[kl(ruch)];
+      return blad('polaczenie-cykli', 'Bez tego wpisu ' + { start: 'Włączenie', continue: 'Kontynuacja', end: 'Zakończenie' }[ruch.type] + ' ' + opisPunktu(ruch) +
+        (Number(ruch.weight) > 0 ? ', ' + String(Number(ruch.weight)).replace('.', ',') + ' kg,' : '') + ' przeszł' + (ruch.type === 'continue' ? 'aby' : 'oby') +
+        ' z cyklu ' + z + ' do cyklu ' + (z === n1 ? n2 : n1) + '. Najpierw popraw datę albo lek tamtego wpisu.', krotko);
+    }
+
     // 1. Połączenie dwóch cykli (usunięte albo przesunięte Zakończenie).
+    var scalone = null;
     for (var i = 0; i < wspolne.length; i++) {
       for (var j = i + 1; j < wspolne.length; j++) {
         var a = wspolne[i];
@@ -306,6 +462,17 @@
           var n1 = Math.min(mP[a], mP[b]);
           var n2 = Math.max(mP[a], mP[b]);
           var c2 = przed.cykle[n2 - 1];
+          if (rodzaj === 'usun' && oryg.type !== 'end') return przejscie(n1, n2);
+          // Zakończenie z dnia Włączenia, po którym leczenie tym samym lekiem ciągnie się bez nowego Włączenia, rozdziela jedno
+          // leczenie: usunięcie je scala, i o to chodzi (dopisek o zbędnym Zakończeniu). Ocena zmienia się, więc pytamy.
+          var c1 = przed.cykle[n1 - 1];
+          if (rodzaj === 'usun' && n2 === n1 + 1 && oryg === c1.zakonczenie && c1.wlaczenie && maDate(oryg) &&
+            c1.wlaczenie.dateISO === oryg.dateISO && !c2.wlaczenie &&
+            !innyLekPo(c1, c2)) {
+            scalone = 'Bez tego Zakończenia cykl ' + n1 + ' i cykl ' + n2 + ' będą jednym leczeniem, a redukcja i ocena wg ChPL policzą się od Włączenia ' +
+              opisPunktu(c1.wlaczenie) + '. Usunąć punkt?';
+            continue;
+          }
           if (rodzaj === 'usun') {
             return blad('polaczenie-cykli', 'Usunięcie tego Zakończenia połączyłoby cykl ' + n1 + ' z cyklem ' + n2 + '. ' +
               (c2 && c2.wlaczenie
@@ -324,6 +491,7 @@
     //    część zaczyna się od Włączenia — to rozdzielenie dwóch Włączeń starego zapisu na dwa cykle;
     //    albo od pierwszego punktu nowej substancji, która już PRZED akcją zmieniała się w cyklu
     //    (R6) — to poprawka starego zapisu, a odcięta część staje się cyklem bez Włączenia.
+    //    Pierwszy wyjątek nie dotyczy Kontynuacji: jej wcześniejsza data nie może rozdzielić Włączenia i Zakończenia z jednego dnia.
     function pozycjaPo(k) { return nowy.punkty.indexOf(poKluczu[k]); }
     var poczatekNowejSubstancji = {};
     przed.niezgodnosci.forEach(function (n) {
@@ -344,7 +512,7 @@
       var grupy = {};
       odciete.forEach(function (p) { var g = mN[kl(p)]; if (!grupy[g]) grupy[g] = p; });
       var poprawkaStaregoZapisu = Object.keys(grupy).every(function (g) {
-        return grupy[g].type === 'start' || poczatekNowejSubstancji[kl(grupy[g])] === 1;
+        return (grupy[g].type === 'start' && !(kand && kand.type === 'continue')) || poczatekNowejSubstancji[kl(grupy[g])] === 1;
       });
       if (poprawkaStaregoZapisu) continue;
       if (odciete.length === 1 && odciete[0].type === 'end') {
@@ -365,7 +533,7 @@
     //        było przejścia tej pary (zmiana daty nie przenosi starego przejścia do innego cyklu);
     //    (b) jego pierwszym punktem nowej substancji staje się dopiero tą akcją Zakończenie
     //        (Zakończenie ma lek swojego cyklu — także przy poprawce starego zapisu z kroku 2).
-    //    Usunięcia R6 nie blokuje nigdy.
+    //    Usunięcia R6 tu nie blokuje; Zakończenie, po którym zaczyna się inny lek, zatrzymuje krok 1.
     function sygnatury(lista) {
       var ile = {};
       return lista.map(function (n) {
@@ -400,6 +568,7 @@
 
     var cN = kand ? cyklPunktu(nowy, kand) : null;
     var wynik = { ok: true, cykl: cN ? { numer: cN.numer, stan: cN.stan } : null };
+    if (scalone) { wynik.potwierdz = scalone; wynik.uwaga = 'scalenie'; }
 
     // 4. Nowy cykl bez Włączenia — tylko świadomie (D2).
     if (kand && rodzaj === 'dodaj' && kand.type === 'continue' && cN && !cN.wlaczenie && cN.punkty.length === 1 && !opcje.bezWlaczenia) {
@@ -418,9 +587,12 @@
       var zN = cN ? cN.punkty.map(kl).filter(function (k) { return k !== kKand; }) : [];
       var wspolnyCzlonek = zP.some(function (k) { return zN.indexOf(k) >= 0; });
       if (zP.length && !wspolnyCzlonek) {
+        // Zmiana leku też może przenieść punkt, a cykle z tego samego dnia mogą się przy tym zamienić miejscami.
+        var co = oryg.dateISO === kand.dateISO && wiekMies(oryg) === wiekMies(kand) ? 'Ta zmiana' : 'Nowa data';
         wynik.potwierdz = zN.length
-          ? 'Nowa data przenosi punkt z cyklu ' + cP.numer + ' do cyklu ' + cN.numer + '. Zapisać zmiany?'
-          : 'Nowa data wyprowadza punkt poza cykl ' + cP.numer + ' — powstanie osobny cykl ' + cN.numer +
+          ? co + ' przenosi punkt ' + (cP.numer === cN.numer ? 'do innego cyklu' + (kand.drug ? ' (' + String(kand.drug).split(' (')[0] + ')' : '')
+            : 'z cyklu ' + cP.numer + ' do cyklu ' + cN.numer) + '. Zapisać zmiany?'
+          : co + ' wyprowadza punkt poza cykl ' + cP.numer + ' — powstanie osobny cykl ' + cN.numer +
             (cN.wlaczenie ? '' : ' bez Włączenia (ocena wg ChPL tego cyklu będzie wstrzymana)') + '. Zapisać zmiany?';
         wynik.uwaga = 'przeniesienie';
       }
@@ -592,7 +764,7 @@
     punkty.forEach(function (p, i) {
       if (p && typeof p === 'object') ustaw(p, p.id != null && String(p.id) !== '' ? 'id:' + String(p.id) : 'ix:' + i);
     });
-    var przed = podziel(punkty);
+    var przed = podziel(ulozListe(punkty, null));
 
     if (a.rodzaj === 'usun') {
       var iu = indeksId(punkty, a.id);
@@ -600,12 +772,13 @@
       var usuwany = punkty[iu];
       var bez = punkty.slice();
       bez.splice(iu, 1);
+      bez = listaDoZapisu(bez, null);
       var r = ocen(przed, bez, null, usuwany, 'usun', kl, o);
       if (!r.ok) return r;
       r.punkty = bez;
       r.indeks = iu;
       var cu = cyklPunktu(przed, usuwany);
-      if (usuwany.type === 'start' && cu && cu.wlaczenie === usuwany) {
+      if (usuwany.type === 'start' && cu && cu.wlaczenie === usuwany && !cu.punkty.some(function (p) { return p !== usuwany && p.type === 'start'; })) {
         r.potwierdz = 'Cykl ' + cu.numer + ' straci punkt odniesienia (Włączenie ' + opisPunktu(usuwany) +
           '). Ocena odpowiedzi wg ChPL tego cyklu w Karcie pacjenta zostanie wstrzymana. Usunąć punkt?';
         r.uwaga = 'utrata-wlaczenia';
@@ -649,44 +822,50 @@
         { krotko: 'Wymaga daty wizyty' });
     }
 
-    // Gdy żadne miejsce nie przechodzi, oddajemy odmowę z pierwszego (najbardziej naturalnego) —
-    // chyba że któreś odpadło przez zmianę substancji (R6): ta przyczyna nie zależy od miejsca
-    // w remisie, a odmowa z pierwszego miejsca (np. „wypada w trakcie cyklu”) by ją zasłoniła.
-    // Pytanie o cykl bez Włączenia (D2, `wybor`) nie jest odmową — w tym miejscu wizyta przejdzie
-    // po świadomym wyborze (np. Kontynuacja z nowym lekiem w dniu Zakończenia), więc ma
-    // pierwszeństwo przed R6.
+    // Ocenia się dokładnie ten układ, który da potem odczyt dziennika (DO13): inaczej przyjęty wpis z tej samej daty
+    // co inny czytałby się później inaczej, niż pokazał ekran zapisu.
+    var po = listaDoZapisu(baza.slice(0, ie < 0 ? baza.length : ie).concat([kand], ie < 0 ? [] : baza.slice(ie)), a.rodzaj === 'dodaj' && !a.przywracany ? kand : null);
+    var wynik = ocen(przed, po, kand, oryg, a.rodzaj, kl, o);
+    if (wynik.ok) {
+      // R9 dopiero w znanym cyklu: przy Zakończeniu liczy się wiek przy Włączeniu tego cyklu.
+      var rw = brakWzrostu(po, kand, oryg, a.rodzaj);
+      if (rw) return rw;
+      wynik.punkty = po;
+      wynik.indeks = po.indexOf(kand);
+      return wynik;
+    }
+    // Odmowa. Przyczynę podajemy z najbardziej naturalnego miejsca w remisie daty — chyba że któreś odpadło przez
+    // zmianę substancji (R6): ta przyczyna nie zależy od miejsca, a odmowa z pierwszego (np. „wypada w trakcie cyklu”)
+    // by ją zasłoniła. Pytanie o cykl bez Włączenia (D2, `wybor`) nie jest odmową — wizyta przejdzie po świadomym
+    // wyborze (np. Kontynuacja z nowym lekiem w dniu Zakończenia), więc ma pierwszeństwo.
+    if (wynik.wybor) return wynik;
     var miejsca = pozycje(baza, kand, ie);
     var pierwszy = null;
     var substancjaOdmowa = null;
-    var pytanie = null;
     for (var j = 0; j < miejsca.length; j++) {
-      var po = baza.slice();
-      po.splice(miejsca[j], 0, kand);
-      var r2 = ocen(przed, po, kand, oryg, a.rodzaj, kl, o);
-      if (r2.ok) {
-        // R9 dopiero w znanym cyklu: przy Zakończeniu liczy się wiek przy Włączeniu tego cyklu.
-        var rw = brakWzrostu(po, kand, oryg, a.rodzaj);
-        if (rw) return rw;
-        r2.punkty = po;
-        r2.indeks = miejsca[j];
-        return r2;
-      }
+      var proba = baza.slice();
+      proba.splice(miejsca[j], 0, kand);
+      var r2 = ocen(przed, proba, kand, oryg, a.rodzaj, kl, o);
+      if (r2.ok || r2.wybor) return wynik; // przeszłaby w innym miejscu, ale tak by się nie odczytała
       if (!pierwszy) pierwszy = r2;
       if (!substancjaOdmowa && r2.kod === 'zmiana-substancji') substancjaOdmowa = r2;
-      if (!pytanie && r2.wybor) pytanie = r2;
     }
-    return substancjaOdmowa ? pytanie || substancjaOdmowa : pierwszy;
+    return substancjaOdmowa || pierwszy;
   }
 
   w.VildaCykleLeczenia = {
     VERSION: VERSION,
     uporzadkuj: uporzadkuj,
+    ulozWpisy: ulozWpisy,
+    ulozListe: ulozListe,
+    chwilaZId: chwilaZId,
     podziel: podziel,
     sprawdz: sprawdz,
     opisPunktu: opisPunktu,
     substancja: substancja,
     nazwaLeku: nazwaLeku,
-    wzrostWymagany: wzrostWymagany
+    wzrostWymagany: wzrostWymagany,
+    innyLekPo: innyLekPo
   };
 }(typeof window !== 'undefined' ? window : this));
 
@@ -729,7 +908,7 @@
  *   • bieżąca wersja = jedyny „liść” (wersja, której nikt nie zastępuje),
  *   • dwa liście = KONFLIKT (ten sam wpis poprawiony równolegle na dwóch urządzeniach albo
  *     w dwóch kartach) — żadna wersja nie znika, lekarz wybiera; wybór to nowa wersja, która
- *     zastępuje oba liście (odrzucona zostaje w historii wpisu),
+ *     zastępuje oba liście (odrzucona zostaje w danych pacjenta),
  *   • usunięcie = wersja `retracted: true`; „Cofnij” = nowa wersja z treścią sprzed usunięcia.
  * Dwa nowe wpisy z dwóch urządzeń nigdy się nie nadpiszą — mają różne `entryId`. Możliwy
  * duplikat (ta sama data i masa) jest wykrywany przed zapisem (`duplikat`).
@@ -810,6 +989,13 @@
   function liczbaPL(n, miejsca) {
     if (n == null || !isFinite(n)) return '—';
     return (+Number(n).toFixed(miejsca == null ? 1 : miejsca)).toString().replace('.', ',');
+  }
+
+  /** Liczba do porównania wersji wpisu: jedno miejsce po przecinku, a gdy inna z `wszystkie` wyglądałaby tak samo — więcej. */
+  function liczbaZRoznica(n, wszystkie) {
+    var miejsca = 1;
+    while (miejsca < 4 && wszystkie.some(function (x) { return x != null && x !== n && liczbaPL(x, miejsca) === liczbaPL(n, miejsca); })) miejsca += 1;
+    return liczbaPL(n, miejsca);
   }
 
   // ── Dawka (P-OTYLOSC-DAWKA, temat B; decyzja właściciela 2026-11-19: „Przecinek + podpowiedzi”) ─────────────
@@ -950,6 +1136,42 @@
     return czesci.join(' · ');
   }
 
+  /**
+   * Czym różnią się wersje wpisu, słownie (Karta): „74,1 kg i 73,2 kg”, „jedna usunięta, druga 78,4 kg”, a gdy nie tylko masą —
+   * z nazwami pól („masa: 74,6 kg i 76,8 kg; data: 22.10.2026 i 10.08.2026”). Z `pokazana` (dane albo punkt) — czym
+   * `wersje` różnią się od niej; pusty tekst, gdy żadnym z tych pól.
+   */
+  function roznice(wersje, pokazana) {
+    var zywe = wersje.filter(function (v) { return !v.retracted; });
+    var wszystkie = zywe.map(function (v) { return v.dane; }).concat(pokazana || []);
+    var liczbaPola = function (d, pole) { return liczbaZRoznica(d[pole], wszystkie.map(function (x) { return x[pole]; })); };
+    var lek = function (t) { return t && t !== '– wybierz –' ? String(t).split(' (')[0].split(' –')[0].split(' - ')[0].trim() : ''; };
+    var rozne = [
+      ['masa', function (d) { return liczbaPola(d, 'weight') + ' kg'; }],
+      ['wzrost', function (d) { return d.height > 0 ? liczbaPola(d, 'height') + ' cm' : 'brak'; }],
+      ['data', function (d) { return dataPL(d.dateISO) || 'brak'; }],
+      ['wiek', function (d) { return d.ageYears + ' l. ' + d.ageMonths + ' mies.'; }],
+      ['rodzaj', function (d) { return TYPY[d.type]; }],
+      ['lek', function (d) { return lek(d.drug) || lek(d.substance) || 'brak'; }],
+      ['dawka', function (d) { return dawkaPL(d.dose) || 'brak'; }]
+    ].map(function (pole) {
+      var teksty = zywe.map(function (v) { return pole[1](v.dane); }).filter(function (t, k, r) { return r.indexOf(t) === k; });
+      return { nazwa: pole[0], z: pole[1], jest: pokazana ? teksty.join() !== pole[1](pokazana) : teksty.length > 1,
+        tekst: teksty.length > 1 ? teksty.slice(0, -1).join(', ') + ' i ' + teksty[teksty.length - 1] : teksty.join() };
+    }).filter(function (pole, _k, pola) { return pole.jest && !(pole.nazwa === 'wiek' && pola[2].jest); }); // inna data to zwykle i inny wiek
+    var czesci = rozne.length === 1 && rozne[0].nazwa === 'masa' ? [rozne[0].tekst]
+      : rozne.map(function (pole) { return pole.nazwa + ': ' + pole.tekst; });
+    // Dwie wersje, które w wymienionych polach są takie same (przy trzech i więcej — obok innych): czym różnią się jeszcze.
+    var takie = pokazana ? [] : zywe.map(function (v) {
+      return zywe.filter(function (y) { return rozne.every(function (pole) { return pole.z(y.dane) === pole.z(v.dane); }); });
+    }).filter(function (para) { return para.length > 1; })[0] || [];
+    var rozni = function (pole) { return takie.some(function (v) { return v.dane[pole] !== takie[0].dane[pole]; }); };
+    if (takie.length) czesci.push(rozni('comment') ? 'różny komentarz' : rozni('weightSource') || rozni('heightSource') ? 'różne źródło pomiaru'
+      : rozni('ageYears') || rozni('ageMonths') ? 'różny wiek' : 'różny sposób zapisu');
+    if (zywe.length < wersje.length) czesci.push(zywe.length > 1 ? 'jedna wersja usunięta' : 'jedna usunięta, druga ' + liczbaPL(zywe[0].dane.weight, 1) + ' kg');
+    return czesci.join('; ');
+  }
+
   // ── Zapis i odczyt wersji (notatka pacjenta) ─────────────────────────────────────
 
   /**
@@ -969,9 +1191,12 @@
     if (wersja.createdAtISO) meta.createdAtISO = wersja.createdAtISO;
     if (wersja.urzadzenie) meta.urzadzenie = wersja.urzadzenie;
     if (wersja.legacyPointId) meta.legacyPointId = wersja.legacyPointId;
+    if (wersja.widziane && wersja.widziane.length) meta.widziane = wersja.widziane;
     var tytul = 'Leczenie otyłości — ' + TYPY[dane.type] + ' ' + dataPL(dane.dateISO) + (wersja.retracted ? ' (usunięty)' : '');
     var tresc = (wersja.retracted ? 'Usunięty z dziennika: ' : '') + opisDanych(dane) +
-      (dane.comment ? '\n' + dane.comment.replace(/\n/g, ' ') : '') + '\n' + LINIA_OSTRZEZENIA + '\n' + JSON.stringify(meta);
+      (dane.comment ? '\n' + dane.comment.replace(/\n/g, ' ') : '') +
+      (wersja.zListy ? '\nPoprzednio (z listy w zapisie wizyty): ' + wersja.zListy : '') +
+      '\n' + LINIA_OSTRZEZENIA + '\n' + JSON.stringify(meta);
     var wiekMies = Math.round((dane.ageYears || 0) * 12 + (dane.ageMonths || 0));
     var out = {
       id: wersja.id,
@@ -983,6 +1208,10 @@
     };
     if (wiekMies > 0) out.linkedAgeMonths = wiekMies;
     return out;
+  }
+
+  function identyfikatory(l) {
+    return Array.isArray(l) ? l.filter(function (p) { return typeof p === 'string' && p; }) : [];
   }
 
   /** Notatka → wersja albo null (nie wpis dziennika albo treść nieczytelna). */
@@ -1001,12 +1230,12 @@
     var n = normalizuj(meta.dane);
     // Data jest obowiązkowa w nowych wpisach (R8), ale punkt przeniesiony z migawki mógł jej nie mieć.
     if (!n.dane.type || n.dane.weight == null) return null;
-    var parents = Array.isArray(meta.parents) ? meta.parents.filter(function (p) { return typeof p === 'string' && p; }) : [];
     return {
       id: String(notatka.id),
       patientId: notatka.patientId,
       entryId: meta.entryId,
-      parents: parents,
+      parents: identyfikatory(meta.parents),
+      widziane: identyfikatory(meta.widziane),
       op: meta.op,
       retracted: meta.retracted === true,
       dane: n.dane,
@@ -1083,10 +1312,402 @@
     });
   }
 
+  /** Punkty wpisów w kolejności tabeli; wpisy z jedną datą — regułą cykli (DO13), niezależnie od kolejności notatek. */
+  function kolejnoscPunktow(wpisy) {
+    var C = w.VildaCykleLeczenia;
+    var migracja = function (v) { return v.op === 'migracja'; };
+    var zNotatek = function (x) {
+      var vs = x.wersje.filter(function (v) { return !v.zLustra; });
+      // Przeniesiony wpis stoi wg chwili przeniesienia: jego pierwsza poprawka ma chwilę wcześniejszą niż przeniesienie reszty listy.
+      var t = Math.min.apply(null, (vs.some(migracja) ? vs.filter(migracja) : vs).map(chwilaWersji).filter(Boolean));
+      return isFinite(t) ? t : null;
+    };
+    return C.ulozWpisy(wpisy.map(function (x, i) {
+      var zapisano = zNotatek(x), t = C.chwilaZId(x.punkt.id);
+      if (t == null && !x.wersje.some(migracja)) t = zapisano;
+      return { p: x.punkt, t: t, kl: zapisano ? 0 : 1, zapas: zapisano || i };
+    }));
+  }
+
+  // ── Porządek bez pytań (P-OTYLOSC-PORZADEK; decyzja właściciela 2026-12-22: „zrób to automatycznie, bez raportu”) ──
+  //
+  // Wpisy porządkują się same przy każdym odczycie, tak samo na każdym urządzeniu. Żadna notatka nie jest przy tym
+  // zmieniana ani usuwana, a para niepewna zostaje dwoma wpisami, jak dotąd.
+  //   • LUSTRO — punkt listy w zapisie wizyty, który jest odbiciem wpisu dziennika (pole dziennik.entryId albo id
+  //     otyl-… / otylm-…). To nie jest dawny punkt, więc nigdy się nie przenosi. Gdy na urządzeniu są notatki wpisu,
+  //     decydują wyłącznie one. Gdy ich (jeszcze) nie ma, lustro działa jak zwykły wpis: z własnym źródłem masy
+  //     i komentarzem, a „Popraw” i „Usuń” zapisują następną wersję tego samego wpisu.
+  //   • POWTÓRKA — wpis powstały z przeniesienia innego wpisu dziennika (tak robiła wcześniejsza wersja aplikacji na
+  //     urządzeniu, na które dotarła sama wizyta) albo drugi raz z tego samego dawnego punktu (inny skrót karty po
+  //     „Scal pacjentów”). Liczy się raz — reguły przy dolaczPowtorke.
+
+  var ID_WPISU = /^otylm?-./;
+  var PRZENIESIONY = /^otylm-[0-9a-z]{7}-(.+)$/;
+
+  /** Identyfikator punktu w postaci używanej w identyfikatorze przeniesionego wpisu (planMigracji). */
+  function czysteId(id) {
+    return String(id).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 60);
+  }
+
+  /** Lustro → wersja wpisu odtworzona na czas odczytu (nigdy nie jest zapisywana). Dawny punkt → null. */
+  function wersjaZLustra(p) {
+    var d = p.dziennik && typeof p.dziennik === 'object' ? p.dziennik : {};
+    var entryId = typeof d.entryId === 'string' && d.entryId ? d.entryId : p.id != null && ID_WPISU.test(String(p.id)) ? String(p.id) : null;
+    if (!entryId) return null;
+    var h = liczba(p.height);
+    var dane = normalizuj(Object.assign({}, p, { height: h > 0 ? h : null })).dane;
+    if (dane.weight == null) return null; // takie lustro nie powstaje z dziennika
+    var numer = typeof d.versionId === 'string' ? d.versionId : '';
+    return {
+      id: numer || entryId, // bez numeru wersji — pierwsza (jej id = entryId)
+      entryId: entryId,
+      parents: [],
+      op: PRZENIESIONY.test(entryId) ? 'migracja' : 'zapis',
+      retracted: false,
+      dane: dane,
+      createdAtISO: null,
+      urzadzenie: null,
+      legacyPointId: null,
+      zapisanoISO: null,
+      zLustra: true,
+      numer: !!numer,
+      inne: Array.isArray(d.inne) ? identyfikatory(d.inne) : null, // pozostałe wersje, jakie wpis miał przy zapisie wizyty
+      niepewna: d.konflikt === true || d.brakuje === true // miał inną wersję (dawna lista nie podaje jej numeru)
+    };
+  }
+
+  /**
+   * Skąd wziął się wpis: { klucz, stopien }. Klucz jest wspólny dla wpisu i wszystkich jego powtórek (id wpisu, od
+   * którego się zaczęły, albo „punkt:<id dawnego punktu>”); stopien = ile razy go przenoszono (0 — wpis pierwotny).
+   */
+  function pochodzenie(entryId, grupy) {
+    var byly = Object.create(null);
+    for (var stopien = 0; ; stopien++) {
+      var m = byly[entryId] ? null : PRZENIESIONY.exec(entryId);
+      if (!m) return { klucz: entryId, stopien: stopien };
+      byly[entryId] = true;
+      var zrodlo = m[1];
+      (grupy[entryId] || []).forEach(function (v) { if (v.legacyPointId) zrodlo = v.legacyPointId; });
+      if (!ID_WPISU.test(zrodlo)) return { klucz: 'punkt:' + czysteId(zrodlo), stopien: stopien + 1 };
+      entryId = zrodlo;
+    }
+  }
+
+  function dzienWpisu(v) {
+    return v.dane.dateISO + '|' + v.dane.type;
+  }
+
+  // Sam pomiar i leczenie — bez źródła i komentarza, których przeniesienie nie niosło. „– wybierz –” to brak leku
+  // (monitor czyści ten tekst na liście, a w dawnych wpisach dziennika mógł zostać).
+  function trescPomiaru(v) {
+    var d = v.dane;
+    var lek = function (x) { return x === '– wybierz –' ? '' : x; };
+    return JSON.stringify([d.type, d.dateISO, d.ageYears, d.ageMonths, d.weight, d.height, lek(d.drug), lek(d.substance), d.dose]);
+  }
+
+  // Same liczby — porównanie, którego nie zmieni inny zapis leku albo dawki.
+  function liczbyPomiaru(v) {
+    return JSON.stringify([v.dane.type, v.dane.dateISO, v.dane.weight, v.dane.height]);
+  }
+
+  function trescWersji(v) {
+    return JSON.stringify([trescPomiaru(v), v.dane.weightSource, v.dane.heightSource, v.dane.comment]);
+  }
+
+  function zastapioneWersje(wersje) {
+    var z = Object.create(null);
+    wersje.forEach(function (v) { v.parents.forEach(function (id) { z[id] = true; }); });
+    return z;
+  }
+
+  /** Wersje wpisu razem z wersjami dołączonych powtórek. */
+  function wszystkieWersje(wpis) {
+    return (wpis.powtorki || []).reduce(function (r, c) { return r.concat(c.wersje); }, wpis.wersje.slice());
+  }
+
+  /** Bieżące wersje („liście”). Pierwsza wersja wpisu (id = entryId) nie jest bieżąca, gdy jest jakakolwiek inna. */
+  function liscieWersji(entryId, wersje) {
+    var zastapione = zastapioneWersje(wersje);
+    if (wersje.some(function (v) { return v.id !== entryId; })) zastapione[entryId] = true;
+    var liscie = wersje.filter(function (v) { return !zastapione[v.id]; });
+    return liscie.length ? liscie : [wersje[wersje.length - 1]]; // cykl w danych — bierzemy najnowszą
+  }
+
+  /** Kilka liści to konflikt, chyba że wszystkie są usunięte albo wszystkie żywe i jednakowe. */
+  function sprzeczne(liscie) {
+    if (liscie.every(function (v) { return v.retracted; })) return false;
+    var wzor = trescWersji(liscie[0]);
+    return !liscie.every(function (v) { return !v.retracted && trescWersji(v) === wzor; });
+  }
+
+  /** Wersje do wyboru przy konflikcie: bieżące o różnej treści. Tę samą zmianę z dwóch urządzeń widać raz (późniejszą). */
+  function doWyboru(wpis) {
+    var tresc = function (v) { return v.retracted ? 'usunięta' : trescWersji(v); };
+    return wpis.liscie.filter(function (v, i, r) { return !r.slice(i + 1).some(function (p) { return tresc(p) === tresc(v); }); });
+  }
+
+  /**
+   * Czy lekarz widział wpis i jego powtórkę jako dwie różne wizyty (inny dzień albo rodzaj). Idziemy od najnowszej chwili
+   * wstecz i rozstrzyga to, co było później: różny dzień — dwie wizyty, więc poprawka jednej nie może schować drugiej; ten
+   * sam pomiar po obu stronach — dwa jednakowe wiersze, więc poprawka jednego dotyczy tego samego pomiaru (PO-2).
+   * Kopia nie ma własnej chwili, jest stanem początkowym. Wersja nie jest wcześniejsza niż ta, którą zastąpiła, choćby
+   * zegar urządzenia się spóźniał. Gdy nie ma tu wersji, z której powtórka powstała (`zrodlo` = false), dzień pierwszej
+   * wersji wpisu nic nie znaczy: poprawiono go może wcześniej.
+   */
+  function osobneWizyty(wpis, powtorka, zrodlo) {
+    var wszystkie = wpis.concat(powtorka), chwile = Object.create(null);
+    var chwila = function (v) {
+      if (chwile[v.id] === undefined) {
+        chwile[v.id] = v.createdAtISO ? chwilaWersji(v) : 0;
+        wszystkie.forEach(function (p) {
+          if (p.createdAtISO && v.parents.indexOf(p.id) >= 0) chwile[v.id] = Math.max(chwile[v.id], chwila(p) + 1);
+        });
+      }
+      return chwile[v.id];
+    };
+    var poKolei = function (a, b) { return chwila(a) - chwila(b) || (a.id < b.id ? -1 : 1); };
+    var a = wpis.slice().sort(poKolei), b = powtorka.slice().sort(poKolei);
+    var wtedy = function (wersje, t) { return wersje.filter(function (v) { return chwila(v) <= t; }).pop() || wersje[0]; };
+    var osobne = false;
+    wszystkie.map(chwila).sort(function (p, q) { return q - p; }).some(function (t) {
+      var v = wtedy(a, t), z = wtedy(b, t);
+      osobne = dzienWpisu(v) !== dzienWpisu(z) && (zrodlo || v.id !== v.entryId);
+      return osobne || (!v.retracted && !z.retracted && trescPomiaru(v) === trescPomiaru(z));
+    });
+    return osobne;
+  }
+
+  /**
+   * Dołącza powtórkę `c` do wpisu `x` tego samego pochodzenia. Zwraca false, gdy mają zostać osobno, jak dotąd.
+   * Jednym wpisem są tylko wtedy, gdy na pewno chodzi o ten sam pomiar:
+   *   • bieżąca decyzja przy powtórce objęła też wpis (zastepowane) — liczy się ta decyzja, a gdy obie strony mają własny,
+   *     różny komentarz (przy powtórce lekarz nie widział komentarza wpisu) — „Wybierz wersję”;
+   *   • powtórka objęta bieżącą decyzją we wpisie lub w innej jego powtórce — wpis zostaje, jaki jest;
+   *   • powtórka usunięta, a jej treść widać we wpisie (albo wpis z tą samą treścią też usunięto);
+   *   • powtórka ma teraz ten sam dzień, rodzaj i te same liczby co wpis;
+   *   • ten sam dzień i rodzaj, powtórki nikt nie zmieniał — liczy się wpis (z jego późniejszymi poprawkami), chyba że
+   *     lekarz zdecydował o samym wpisie, gdy powtórka stała obok niego w osobnym wierszu — wtedy „Wybierz wersję”;
+   *   • ten sam dzień i rodzaj, poprawiono tylko powtórkę — jej treść jest następną wersją wpisu;
+   *   • ten sam dzień i rodzaj, wpis i powtórkę zmieniono inaczej albo zmienioną powtórkę usunięto i przywrócono obok
+   *     widocznego wpisu — „Wybierz wersję”;
+   *   • jedną stronę usunięto decyzją, która objęła obie, a drugą w tym czasie poprawiono gdzie indziej — „Wybierz
+   *     wersję”, tak samo jak przy wpisie bez powtórki.
+   * Inny dzień albo rodzaj (lekarz mógł przerobić jeden z dwóch widocznych wpisów na inną wizytę) oraz usunięty wpis
+   * przy żywej powtórce (lekarz mógł usunąć jeden z dwóch) — osobno, żeby nie zgubić pomiaru. Wiersze raz rozdzielone
+   * zostają osobno także wtedy, gdy jeden wróci na dzień i rodzaj drugiego, dopóki nie mają znów tego samego pomiaru
+   * (osobneWizyty). Osobny pomiar zostaje osobny także po usunięciu, żeby „Cofnij” i „Przywróć” oddały właśnie jego.
+   */
+  function dolaczPowtorke(x, c) {
+    var pierwsza = c.wersje.filter(function (v) { return v.id === c.entryId; })[0] || null;
+    var jakNaPoczatku = function (v) { return !!pierwsza && !v.retracted && trescPomiaru(v) === trescPomiaru(pierwsza); };
+    // Wersje wpisu, z których mogła powstać powtórka (bez pierwszych wersji innych powtórek — to też kopie).
+    var znane = wszystkieWersje(x);
+    var skopiowane = znane.filter(function (v) {
+      return jakNaPoczatku(v) && !x.powtorki.some(function (p) { return p.entryId === v.id; });
+    });
+    var pozniejsza = function (v, z) { return !!v.createdAtISO && chwilaWersji(v) > chwilaWersji(z); };
+    var przezPowtorke = zastapioneWersje(c.liscie);
+    // Decyzja przy powtórce, która objęła cały wpis, objęła też wersję, z której powtórka powstała: jedyną o tej treści
+    // (druga = osobna decyzja lekarza) i nie zapisaną później.
+    if (skopiowane.length === 1 && c.liscie.some(function (z) {
+      return z.parents.indexOf(x.entryId) >= 0 && !pozniejsza(skopiowane[0], z);
+    })) przezPowtorke[skopiowane[0].id] = true;
+    // Przeniesienie nie niosło komentarza, więc przy powtórce lekarz go nie widział: własny go nie zastępuje.
+    var innyKomentarz = function (v) {
+      return !!v.dane.comment && c.liscie.some(function (z) { return !z.retracted && !!z.dane.comment && z.dane.comment !== v.dane.comment; });
+    };
+    var zostaje = x.liscie.filter(function (v) { return !przezPowtorke[v.id] || innyKomentarz(v); });
+    if (!zostaje.length) {
+      var wzor = x.liscie[x.liscie.length - 1].dane;
+      x.liscie = c.liscie.map(function (v) { return v.retracted ? v : zUzupelnieniem(v, wzor); });
+      x.powtorki.push(c);
+      return true;
+    }
+    if (zostaje.every(function (v) { return przezPowtorke[v.id]; })) { // decyzja objęła cały wpis, zatrzymał go własny komentarz
+      var zKomentarzem = zostaje[zostaje.length - 1].dane;
+      x.liscie = zostaje.concat(c.liscie.map(function (v) { return v.retracted ? v : zUzupelnieniem(v, zKomentarzem); }));
+      x.powtorki.push(c);
+      return true;
+    }
+    x.liscie = zostaje;
+    var zastapione = zastapioneWersje(x.powtorki.reduce(function (r, p) { return r.concat(p.liscie); }, x.liscie));
+    var zywe = c.liscie.filter(function (v) { return !v.retracted && !zastapione[v.id]; });
+    if (zywe.length) {
+      var dzien = dzienWpisu(pierwsza || zywe[0]);
+      var tenSamDzien = function (v) { return dzienWpisu(v) === dzien; };
+      var poKopii = function (v) { return function (s) { return v.parents.indexOf(s.id) >= 0 || pozniejsza(v, s); }; };
+      // Decyzja, która wymienia wpis bez tej powtórki, zapadła, gdy powtórka stała w osobnym wierszu: potem nie wolno jej już
+      // schować jako „niezmienionej” (np. „Przywróć” wpisu obok niej). Przy kopii kopii i dwóch kartach mówi o tym usunięcie.
+      var kopiaWpisu = PRZENIESIONY.exec(c.entryId);
+      var osobnyWiersz = kopiaWpisu && kopiaWpisu[1] === czysteId(x.entryId) ? x.liscie.some(function (v) {
+        return v.parents.length > 1 && v.parents.indexOf(x.entryId) >= 0 && v.parents.indexOf(c.entryId) < 0;
+      }) : x.wersje.some(function (v) {
+        return v.retracted && v.parents.indexOf(c.entryId) < 0 && skopiowane.every(poKopii(v));
+      });
+      var bezZmian = !osobnyWiersz && skopiowane.length > 0 && zywe.every(function (v) { return v === pierwsza; });
+      var obecne = x.liscie.filter(function (v) { return !v.retracted; });
+      if (!obecne.length && zastapione[c.entryId]) {
+        // Usunięcie wpisu objęło też powtórkę, a ją w tym czasie poprawiono gdzie indziej: „Wybierz wersję”, tak samo jak
+        // bez powtórki.
+        var usunieta = x.liscie[x.liscie.length - 1].dane;
+        x.liscie = x.liscie.concat(zywe.map(function (v) { return zUzupelnieniem(v, usunieta); }));
+        x.powtorki.push(c);
+        return true;
+      }
+      var jednakowe = zywe.every(function (v) {
+        return obecne.some(function (o) { return trescPomiaru(o) === trescPomiaru(v); });
+      });
+      var rozdzielone = osobneWizyty(znane.filter(function (v) {
+        return v.createdAtISO || v.entryId === x.entryId; // bez pierwszych wersji innych powtórek
+      }), c.wersje, skopiowane.length > 0);
+      if (!obecne.length || !(jednakowe || (!rozdzielone && (bezZmian ? obecne.some(tenSamDzien) : obecne.concat(zywe).every(function (v) {
+        return dzienWpisu(v) === dzienWpisu(zywe[0]);
+      }))))) {
+        c.liscie = c.liscie.filter(function (v) { return !zastapione[v.id]; }); // bez wersji, które zastąpiła już decyzja we wpisie
+        return false;
+      }
+      if (!bezZmian) {
+        zywe = zywe.map(function (v) { return zUzupelnieniem(v, obecne[obecne.length - 1].dane); });
+        // Poprawionej powtórce ustępuje tylko wersja wpisu, z której powtórka powstała — pod tymi samymi warunkami i gdy
+        // powtórki nigdy nie usunięto (przywrócona obok widocznego wpisu to osobna decyzja, więc rozstrzyga lekarz).
+        var bylaUsunieta = c.wersje.some(function (v) { return v.retracted; });
+        x.liscie = x.liscie.filter(function (v) {
+          return skopiowane.length !== 1 || bylaUsunieta || !jakNaPoczatku(v) || zywe.some(function (z) {
+            return pozniejsza(v, z) || (v.dane.comment && z.dane.comment !== v.dane.comment);
+          });
+        }).concat(zywe);
+      }
+    } else {
+      var widoczne = x.liscie.filter(function (o) { return !o.retracted; });
+      var usuniete = c.liscie.filter(function (v) { return !zastapione[v.id]; });
+      var calyWpis = usuniete.filter(function (v) { return v.parents.indexOf(x.entryId) >= 0; });
+      if (widoczne.length && calyWpis.length) {
+        // Usunięcie przy powtórce objęło cały wpis, a wpis w tym czasie poprawiono gdzie indziej: „Wybierz wersję”, tak samo
+        // jak bez powtórki.
+        x.liscie = x.liscie.concat(calyWpis);
+      } else if (usuniete.some(function (v) {
+        return !(widoczne.length ? widoczne : x.liscie).some(function (o) { return trescWersji(zUzupelnieniem(v, o.dane)) === trescWersji(o); });
+      })) {
+        // Usunięta powtórka nie ma własnego wiersza tylko wtedy, gdy jej treść widać we wpisie (albo gdy wpis z tą samą treścią
+        // też usunięto). Inaczej zostaje wśród usuniętych, żeby „Cofnij” i „Przywróć” oddały właśnie ją — bez wersji, które
+        // zastąpiła już decyzja we wpisie.
+        c.liscie = usuniete;
+        return false;
+      }
+    }
+    x.powtorki.push(c);
+    return true;
+  }
+
+  /**
+   * Lista w zapisie wizyty wskazuje wersję wpisu, o której nie mówi żadna notatka na tym urządzeniu: jeszcze nie dotarła
+   * albo ją usunięto. Tak samo, gdy lista ma pod tym samym identyfikatorem inny pomiar niż notatki (dawny punkt zmieniony
+   * na dwóch kartach albo urządzeniach). Liczy się wtedy wersja, która jest, a ocena wg ChPL czeka (DO14 e) — chyba że
+   * treść jest ta sama.
+   */
+  function brakujeWersji(x, lustro) {
+    var zywe = x.liscie.filter(function (v) { return !v.retracted; });
+    return zywe.length > 0 && !zywe.some(function (v) { return trescPomiaru(v) === trescPomiaru(lustro); });
+  }
+
+  /** Powtórka, która zostaje osobnym wpisem, a nikt jej nie zmienił: źródła i komentarz z ostatniej wersji tego pomiaru. */
+  function zeZrodlem(c, x) {
+    var v = c.liscie[0];
+    if (c.liscie.length !== 1 || v.id !== c.entryId || v.op !== 'migracja') return c;
+    var skad = wszystkieWersje(x).filter(function (o) { return trescPomiaru(o) === trescPomiaru(v); }).pop();
+    return skad ? Object.assign({}, c, { liscie: [zUzupelnieniem(v, skad.dane)] }) : c;
+  }
+
+  // Przeniesienie nie niosło źródła (zawsze „gabinet”) ani komentarza. Czego lekarz na powtórce nie zmienił — z wpisu.
+  function zUzupelnieniem(v, wzor) {
+    var d = Object.assign({}, v.dane);
+    if (d.weightSource === 'gabinet') d.weightSource = wzor.weightSource;
+    if (d.heightSource === 'gabinet' && wzor.heightSource) d.heightSource = wzor.heightSource;
+    if (!d.comment) d.comment = wzor.comment;
+    return Object.assign({}, v, { dane: d });
+  }
+
+  function wpisZWersji(x) {
+    var liscie = x.liscie.slice().sort(poChwili);
+    var biezaca = liscie[liscie.length - 1];
+    var stan = sprzeczne(liscie) ? 'konflikt' : biezaca.retracted ? 'usuniety' : 'ok';
+    if (stan === 'usuniety') {
+      // Usunięty niezależnie na dwóch urządzeniach, a na jednym wcześniej poprawiony: „Przywróć” oddaje poprawioną treść.
+      var pierwsza = x.wersje.filter(function (v) { return v.id === x.entryId; })[0];
+      biezaca = liscie.filter(function (v) { return pierwsza && trescWersji(v) !== trescWersji(pierwsza); }).pop() || biezaca;
+    }
+    var wpis = { entryId: x.entryId, stan: stan, biezaca: biezaca, liscie: liscie, wersje: x.wersje, powtorki: x.powtorki, brakuje: x.brakuje || [], zListy: x.zListy || [], punkt: null };
+    if (stan !== 'usuniety') {
+      // Przy konflikcie projekcja bierze najnowszą nieusuniętą wersję, oznaczoną konfliktem.
+      var zywe = liscie.filter(function (v) { return !v.retracted; });
+      var widoczna = zywe[zywe.length - 1];
+      wpis.punkt = punktZDanych(widoczna.dane, x.entryId, { entryId: x.entryId, versionId: widoczna.id, konflikt: stan === 'konflikt' });
+      if (wpis.brakuje.length) wpis.punkt.dziennik.brakuje = true;
+      // Numery pozostałych wersji idą z listą do zapisu wizyty: inne urządzenie wie wtedy, że którejś jeszcze nie ma.
+      var inne = (stan === 'konflikt' ? liscie : []).concat(wpis.brakuje).map(function (v) { return v.id; })
+        .filter(function (id, i, r) { return id && id !== widoczna.id && r.indexOf(id) === i; });
+      if (inne.length) wpis.punkt.dziennik.inne = inne;
+    }
+    return wpis;
+  }
+
+  /**
+   * Dwa widoczne wpisy, które mogą być tym samym pomiarem: wspólne pochodzenie, ale inny dzień albo rodzaj (dolaczPowtorke),
+   * albo różne pochodzenie i te same liczby jednego dnia (punkt dodany w DocPro w dawnej wersji aplikacji). Aplikacja ich nie
+   * łączy, bo nie ma pewności. `powtarza` — punkt pierwszego z nich — służy tylko dopiskowi w Karcie; lista i ocena bez zmian.
+   */
+  function mozliwaPowtorka(wpis, wczesniejsze) {
+    var pierwszy = wpis.punkt && wczesniejsze.filter(function (y) { return y.punkt; })[0];
+    if (pierwszy) wpis.powtarza = pierwszy.punkt;
+  }
+
+  function toSamoCo(a, b) {
+    return a.type === b.type && !!a.dateISO && a.dateISO === b.dateISO && Number(a.weight) === Number(b.weight) && (Number(a.height) || 0) === (Number(b.height) || 0);
+  }
+
+  // Dwa Włączenia albo dwa Zakończenia tego samego leczenia z jedną datą — zwykle to samo zdarzenie wpisane na dwóch
+  // urządzeniach, każde z własną masą. Reguła kolejności ich nie odróżni od dwóch cykli z jednego dnia.
+  function toSamoZdarzenie(a, b) {
+    if (a.type !== b.type || a.type === 'continue' || !a.dateISO || a.dateISO !== b.dateISO) return false;
+    var sub = w.VildaCykleLeczenia.substancja, x = sub(a), y = sub(b);
+    return !x || !y || x === y;
+  }
+
+  // Zakończenie z dnia Włączenia, którego powtórki aplikacja już połączyła: dopisane, żeby rozdzielić powtórzone Włączenie
+  // („Dopisz Zakończenie przed …” w monitorze), jest zbędne i zamyka cykl w dniu jego rozpoczęcia. Zakończenie poprzedniego
+  // leku z tego samego dnia należy do poprzedniego cyklu i jest potrzebne.
+  function zbedneZakonczenia(wpisy, punkty) {
+    var wpis = function (p) { return p && wpisy.filter(function (x) { return x.punkt === p; })[0]; };
+    w.VildaCykleLeczenia.podziel(punkty).cykle.forEach(function (c, i, cykle) {
+      var W = wpis(c.wlaczenie), Z = wpis(c.zakonczenie);
+      if (!W || !Z || !W.powtorki.length || !W.punkt.dateISO || W.punkt.dateISO !== Z.punkt.dateISO) return;
+      // Potrzebne jest wtedy, gdy po nim zaczyna się inny lek: bez niego dwa leczenia stałyby w jednym cyklu.
+      if (!cykle[i + 1] || !w.VildaCykleLeczenia.innyLekPo(c, cykle[i + 1])) Z.zbedne = true;
+    });
+  }
+
+  function wpisZMigawki(m) {
+    var n = daneZPunktuMigawki(m.punkt);
+    var p = kopia(m.punkt);
+    p.id = m.id;
+    if (n.dane.weightSource) p.weightSource = 'gabinet';
+    if (liczba(p.height) > 0) p.heightSource = 'gabinet';
+    p.dziennik = { entryId: null, versionId: null, konflikt: false, migawka: true };
+    return { entryId: null, stan: 'migawka', biezaca: null, liscie: [], wersje: [], powtorki: [], punkt: p, migawka: m };
+  }
+
+  function poChwili(a, b) {
+    return chwilaWersji(a) - chwilaWersji(b) || (a.id < b.id ? -1 : 1);
+  }
+
   /**
    * Składa dziennik pacjenta z notatek i punktów migawki.
    * Zwraca { wpisy, punkty, konflikty, niezmigrowane, nieczytelne, maDziennik }:
-   *   wpisy[]   — { entryId, stan: 'ok'|'konflikt'|'usuniety'|'migawka', biezaca, liscie, wersje, punkt }
+   *   wpisy[]   — { entryId, stan: 'ok'|'konflikt'|'usuniety'|'migawka', biezaca, liscie, wersje, powtorki, brakuje, punkt }
+   *               powtorki — dołączone powtórki tego wpisu; brakuje — wersje znane tylko z listy wizyty (wpis działa jak
+   *               zwykły, wybierać nie ma czego, ale ocena wg ChPL czeka: punkt ma wtedy dziennik.brakuje)
+   *               powtarza — tylko przy możliwej powtórce, której nie dołączono (mozliwaPowtorka); zbedne — Zakończenie
+   *               z dnia Włączenia, którego powtórki połączono
    *   punkty[]  — projekcja w formacie monitora (bez usuniętych), uporządkowana jak tabela monitora
    *   konflikty — wpisy w stanie 'konflikt'
    */
@@ -1098,69 +1719,261 @@
       var v = odkoduj(n);
       if (v) wersje.push(v); else nieczytelne.push(n);
     });
-    var grupy = {};
-    var kolejnosc = [];
-    wersje.forEach(function (v) {
-      if (!grupy[v.entryId]) { grupy[v.entryId] = []; kolejnosc.push(v.entryId); }
+    var grupy = Object.create(null);
+    var miejsca = []; // kolejność wpisów: najpierw notatki, potem lista z zapisu wizyty
+    var dopisz = function (v) {
+      if (!grupy[v.entryId]) { grupy[v.entryId] = []; miejsca.push(v.entryId); }
       grupy[v.entryId].push(v);
+    };
+    // Które wpisy opisują punkt listy: jego id i każdego, z którego go przeniesiono (także dawnego punktu) → wpisy.
+    // `wprost` — wpis tego punktu, a dla dawnego punktu ten, który z niego przeniesiono; bez tego — tylko powtórka.
+    var opisane = Object.create(null);
+    var lustra = Object.create(null); // odbicia wpisów z listy, których notatek tu nie ma: entryId → wersje
+    var opisz = function (v) {
+      var dodaj = function (id, wprost) {
+        var o = opisane[id] = opisane[id] || [];
+        if (!o.some(function (y) { return y.entryId === v.entryId; })) o.push({ entryId: v.entryId, wprost: wprost });
+      };
+      dodaj(v.entryId, true);
+      var skad = PRZENIESIONY.exec(v.entryId);
+      [v.legacyPointId, skad && skad[1]].forEach(function (id) { if (id) dodaj(id, !ID_WPISU.test(id)); });
+      while (skad && (skad = PRZENIESIONY.exec(skad[1]))) dodaj(skad[1], false);
+    };
+    var znane = Object.create(null); // wersje, o których mówią notatki
+    wersje.forEach(function (v) {
+      dopisz(v);
+      opisz(v);
+      v.parents.concat(v.id, v.widziane).forEach(function (id) { znane[id] = true; });
     });
-    var pokryte = {};
-    var wpisy = kolejnosc.map(function (entryId) {
-      var vs = grupy[entryId].slice().sort(function (a, b) { return chwilaWersji(a) - chwilaWersji(b) || (a.id < b.id ? -1 : 1); });
-      var zastapione = {};
-      vs.forEach(function (v) { v.parents.forEach(function (p) { zastapione[p] = true; }); });
-      var liscie = vs.filter(function (v) { return !zastapione[v.id]; });
-      if (!liscie.length) liscie = [vs[vs.length - 1]]; // cykl w danych — bierzemy najnowszą
-      vs.forEach(function (v) { if (v.legacyPointId) pokryte[v.legacyPointId] = true; });
-      pokryte[entryId] = true;
-      var biezaca = liscie[liscie.length - 1];
-      var stan = liscie.length > 1 ? 'konflikt' : biezaca.retracted ? 'usuniety' : 'ok';
-      var wpis = { entryId: entryId, stan: stan, biezaca: biezaca, liscie: liscie, wersje: vs, punkt: null };
-      if (stan !== 'usuniety') {
-        // Przy konflikcie projekcja bierze najnowszą nieusuniętą wersję, oznaczoną konfliktem.
-        var widoczna = biezaca;
-        if (stan === 'konflikt') {
-          var zywe = liscie.filter(function (v) { return !v.retracted; });
-          widoczna = zywe.length ? zywe[zywe.length - 1] : biezaca;
-        }
-        wpis.punkt = punktZDanych(widoczna.dane, entryId, {
-          entryId: entryId, versionId: widoczna.id, konflikt: stan === 'konflikt'
-        });
-      }
-      return wpis;
-    });
-    var niezmigrowane = [];
+    // Powtórka mówi coś o punkcie listy tylko wtedy, gdy była z tego samego dnia i rodzaju. Wpis przeniesiony na inny
+    // dzień to osobny wiersz, a jego notatki jeszcze nie dotarły.
+    var opisujacy = function (id, v) {
+      return (opisane[id] || opisane[czysteId(id)] || []).filter(function (y) {
+        return y.wprost || (grupy[y.entryId] || []).concat(lustra[y.entryId] || []).some(function (o) { return dzienWpisu(o) === dzienWpisu(v); });
+      }).map(function (y) { return y.entryId; }).sort(function (x, y) { return x.length - y.length || (x < y ? -1 : 1); })[0] || null;
+    };
+    var nieznane = []; // wersje z listy, o których notatki tego wpisu nie mówią
+    // Punkty listy, których wersję tu znamy. Czy lista ma przy nich inny pomiar, wiadomo dopiero po złożeniu wszystkich wersji (niżej).
+    var naLiscie = [];
+    var innyPomiar = function (entryId, idWersji, dane) {
+      if (dane.weight != null) naLiscie.push({ id: null, entryId: entryId, parents: [], retracted: false, dane: dane, zLustra: true, zamiast: idWersji });
+    };
+    // Pozostałe wersje, jakie wpis miał przy zapisie wizyty, a których tu nie ma — bez treści, bo lista jej nie podaje.
+    var bezTresci = function (lustro) {
+      var brak = function (id) { return Object.assign({}, lustro, { id: id, nieznana: true, zamiast: id ? null : lustro.id }); };
+      if (lustro.inne) return lustro.inne.filter(function (id) { return !znane[id]; }).map(brak);
+      return lustro.niepewna ? [brak(null)] : [];
+    };
+    var lista = [];
     (Array.isArray(punktyMigawki) ? punktyMigawki : []).forEach(function (p, i) {
       if (!p || typeof p !== 'object') return;
       if (p.type !== 'start' && p.type !== 'continue' && p.type !== 'end') return;
-      var id = idPunktuMigawki(p, i);
-      if (pokryte[id]) return;
-      niezmigrowane.push({ id: id, punkt: p });
+      var lustro = wersjaZLustra(p);
+      if (!lustro) {
+        var d = daneZPunktuMigawki(p);
+        lista.push({ punkt: { id: idPunktuMigawki(p, i), punkt: p }, dane: d.dane, tresc: trescPomiaru(d) });
+      } else if (opisujacy(lustro.entryId, lustro)) { // są notatki wpisu — decydują one
+        if (!lustro.numer) return;
+        nieznane.push.apply(nieznane, bezTresci(lustro));
+        if (!znane[lustro.id]) nieznane.push(lustro);
+        else innyPomiar(lustro.entryId, lustro.id, lustro.dane);
+      } else lista.push({ lustro: lustro });
     });
-    niezmigrowane.forEach(function (m) {
-      var n = daneZPunktuMigawki(m.punkt);
-      var p = kopia(m.punkt);
-      p.id = m.id;
-      if (n.dane.weightSource) p.weightSource = 'gabinet';
-      if (liczba(p.height) > 0) p.heightSource = 'gabinet';
-      p.dziennik = { entryId: null, versionId: null, konflikt: false, migawka: true };
-      wpisy.push({ entryId: null, stan: 'migawka', biezaca: null, liscie: [], wersje: [], punkt: p, migawka: m });
+    lista.forEach(function (x) {
+      if (!x.lustro) return;
+      opisz(x.lustro);
+      (lustra[x.lustro.entryId] = lustra[x.lustro.entryId] || []).push(x.lustro);
     });
-    var punkty = uporzadkujPunkty(wpisy.filter(function (x) { return x.punkt; }).map(function (x) { return x.punkt; }));
+    // „Scal pacjentów” potrafi zostawić na liście ten sam dawny punkt dwa razy. Bez zmian liczy się raz, a z inną treścią
+    // dostaje własny identyfikator — inaczej przeniesienie zgubiłoby jeden z dwóch pomiarów. Sam identyfikator zostaje przy
+    // treści, którą ma już wpis tego punktu, a bez wpisu — przy tej o mniejszym skrócie: niezależnie od kolejności na liście.
+    // Treść, która jest już wersją wpisu (obie karty miały dziennik), nie staje się drugim wpisem.
+    var dawne = Object.create(null);
+    lista = lista.filter(function (x) {
+      if (x.lustro) return true;
+      var te = dawne[x.punkt.id] = dawne[x.punkt.id] || [];
+      if (te.some(function (y) { return y.tresc === x.tresc; })) return false;
+      te.push(x);
+      return true;
+    });
+    Object.keys(dawne).forEach(function (id) {
+      if (dawne[id].length < 2) return;
+      var opis = (opisane[id] || opisane[czysteId(id)] || []).map(function (y) { return y.entryId; });
+      var tresci = wersje.concat(lista.map(function (x) { return x.lustro; }).filter(Boolean))
+        .filter(function (v) { return opis.indexOf(v.entryId) >= 0; }).map(trescPomiaru);
+      var kolejnosc = function (x) { return (tresci.indexOf(x.tresc) >= 0 ? '0' : '1') + skrot(x.tresc); };
+      dawne[id].sort(function (x, y) { return kolejnosc(x) < kolejnosc(y) ? -1 : 1; }).slice(1).forEach(function (x) {
+        if (tresci.indexOf(x.tresc) >= 0) lista.splice(lista.indexOf(x), 1);
+        else x.punkt.id += '-' + skrot(x.tresc);
+      });
+    });
+    var niezmigrowane = [];
+    lista.forEach(function (x) {
+      var v = x.lustro;
+      if (v) {
+        var toSamo = function (y) { return y.id === v.id && trescWersji(y) === trescWersji(v); };
+        if (!(grupy[v.entryId] || []).some(toSamo)) dopisz(v);
+        return;
+      }
+      var wpis = opisujacy(x.punkt.id, { dane: x.dane });
+      if (wpis) innyPomiar(wpis, wpis, x.dane);
+      else { niezmigrowane.push(x.punkt); miejsca.push(x.punkt); }
+    });
+    // Pomiaru z listy szukamy w tym wpisie i jego powtórkach. Taki sam pomiar innego wpisu z tego dnia nie znaczy, że poprawka dotarła.
+    var obecne = Object.create(null);
+    var klucz = function (entryId, v) { return pochodzenie(entryId, grupy).klucz + '|' + liczbyPomiaru(v); };
+    Object.keys(grupy).forEach(function (entryId) { grupy[entryId].forEach(function (v) { obecne[v.id] = obecne[klucz(entryId, v)] = true; }); });
+    nieznane.push.apply(nieznane, naLiscie.filter(function (l) { return obecne[l.zamiast] && !obecne[klucz(l.entryId, l)]; }));
+    // Wpisy tego samego pochodzenia: najpierw pierwotny (albo najbliższy mu), potem jego powtórki.
+    var rodziny = Object.create(null);
+    miejsca.forEach(function (entryId) {
+      if (typeof entryId !== 'string') return;
+      var vs = grupy[entryId].slice().sort(poChwili);
+      var skad = pochodzenie(entryId, grupy);
+      (rodziny[skad.klucz] = rodziny[skad.klucz] || []).push({ entryId: entryId, stopien: skad.stopien, wersje: vs, liscie: liscieWersji(entryId, vs), powtorki: [] });
+    });
+    var zlozone = Object.create(null);
+    var dodajBrak = function (x, l) {
+      x.brakuje = x.brakuje || [];
+      if (!x.brakuje.some(function (b) { return b.id === l.id && !b.nieznana === !l.nieznana; })) x.brakuje.push(l);
+    };
+    // Numery wersji znanych tylko z listy — wymieni je zapis lekarza („widziane”), żeby ocena już na nie nie czekała.
+    var zListyWizyty = function (x, l) { if (l.id && (x.zListy = x.zListy || []).indexOf(l.id) < 0) x.zListy.push(l.id); };
+    Object.keys(rodziny).forEach(function (klucz) {
+      var osobne = [];
+      rodziny[klucz].sort(function (a, b) { return a.stopien - b.stopien || (a.entryId < b.entryId ? -1 : 1); }).forEach(function (c) {
+        if (!osobne.some(function (x) { return dolaczPowtorke(x, c); })) osobne.push(osobne.length ? zeZrodlem(c, osobne[0]) : c);
+      });
+      // Ustalone przed pętlą: lista może znać kilka wersji wpisu, który tu usunięto, i wszystkie trafiają do wyboru.
+      var usuniete = osobne.filter(function (x) { return x.liscie.every(function (v) { return v.retracted; }); });
+      nieznane.forEach(function (l) {
+        if (pochodzenie(l.entryId, grupy).klucz !== klucz) return;
+        var x = osobne.filter(function (y) { return y.entryId === l.entryId || y.powtorki.some(function (c) { return c.entryId === l.entryId; }); })[0] || osobne[0];
+        zListyWizyty(x, l);
+        if (l.zamiast && !x.liscie.some(function (v) { return v.id === l.zamiast; })) return; // wpis zmieniono później niż listę
+        var usuniety = usuniete.indexOf(x) >= 0;
+        if (l.nieznana) {
+          if (!usuniety && (l.id || x.liscie.length === 1)) dodajBrak(x, l);
+        } else if (!usuniety) {
+          if (brakujeWersji(x, l)) dodajBrak(x, l);
+        } else if (l.id) x.liscie = x.liscie.concat(l); // tu usunięty, a lista zna jego późniejszą wersję — wybiera lekarz
+      });
+      osobne.forEach(function (x) {
+        // Wpis znany tylko z listy: gdy zapisywano wizytę, miał dwie wersje, a tu nie ma notatek żadnej z nich.
+        x.liscie.forEach(function (v) { if (v.zLustra && v.entryId === x.entryId) bezTresci(v).forEach(function (l) { dodajBrak(x, l); zListyWizyty(x, l); }); });
+        zlozone[x.entryId] = wpisZWersji(x);
+      });
+      osobne.forEach(function (x, i) { mozliwaPowtorka(zlozone[x.entryId], osobne.slice(0, i).map(function (y) { return zlozone[y.entryId]; })); });
+    });
+    var wpisy = miejsca.map(function (m) { return typeof m === 'string' ? zlozone[m] : wpisZMigawki(m); }).filter(Boolean);
+    var punkty = kolejnoscPunktow(wpisy.filter(function (x) { return x.punkt; }));
+    zbedneZakonczenia(wpisy, punkty);
+    // Dopisek o Włączeniu i Zakończeniu stoi przy późniejszym na liście: pierwsze Włączenie jest punktem odniesienia,
+    // a pierwsze Zakończenie dzieli cykle i nie da się go usunąć. Kontynuacje — w kolejności notatek.
+    wpisy.forEach(function (x) { if (x.powtarza && toSamoZdarzenie(x.punkt, x.powtarza)) delete x.powtarza; });
+    var wpisPunktu = function (p) { return wpisy.filter(function (x) { return x.punkt === p; })[0]; };
+    [wpisy.filter(function (x) { return x.punkt && x.punkt.type === 'continue'; }), punkty.map(wpisPunktu).filter(function (x) { return x.punkt.type !== 'continue'; })].forEach(function (te) {
+      te.forEach(function (x, i) {
+        if (!x.powtarza) mozliwaPowtorka(x, te.slice(0, i).filter(function (y) { return y.powtarza !== x.punkt && (toSamoCo(x.punkt, y.punkt) || toSamoZdarzenie(x.punkt, y.punkt)); }));
+      });
+    });
     return {
       wpisy: wpisy,
       punkty: punkty,
       konflikty: wpisy.filter(function (x) { return x.stan === 'konflikt'; }),
       niezmigrowane: niezmigrowane,
       nieczytelne: nieczytelne,
-      maDziennik: wersje.length > 0
+      maDziennik: wersje.length > 0 || wpisy.some(function (x) { return x.stan !== 'migawka'; })
     };
   }
 
   function wpisPoId(stan, entryId) {
     var lista = stan && stan.wpisy ? stan.wpisy : [];
     for (var i = 0; i < lista.length; i++) if (lista[i].entryId === entryId) return lista[i];
+    // Okno otwarte na powtórce, zanim dołączyła do wpisu.
+    for (var j = 0; j < lista.length; j++) {
+      if (entryId && (lista[j].powtorki || []).some(function (c) { return c.entryId === entryId; })) return lista[j];
+    }
     return null;
+  }
+
+  /**
+   * Wpis, którego dotyczy wiersz `id` listy na ekranie monitora DocPro, i czy lekarz widział go takim, jaki jest
+   * w dzienniku. Lista na ekranie (`widziane`) bywa od dziennika starsza: to jeszcze lista z zapisu wizyty, z powtórkami
+   * i dawnymi identyfikatorami, albo wpis zmieniono w tym czasie na innym urządzeniu. Wtedy ✕ przy powtórce usunąłby
+   * jedyny pomiar, a poprawka cofnęłaby zmianę, której lekarz nie widział — więc nic nie wolno zapisać.
+   * `zgodny` — wiersz ma tę samą treść co wpis i był na liście jedynym wierszem tego wpisu. Drugi wiersz nie przeszkadza
+   * poprawce (`dane`), która zostawia dzień i rodzaj wizyty: to nadal ten sam pomiar.
+   * Zwraca { wpis, zgodny } albo null, gdy dziennik nie zna takiego wiersza.
+   */
+  function wskazanyWpis(stan, widziane, id, dane) {
+    var wpisWiersza = function (nr) {
+      return wpisPoId(stan, nr) || stan.wpisy.filter(function (x) {
+        return x.stan === 'migawka' ? x.punkt.id === nr : wszystkieWersje(x).some(function (v) { return v.legacyPointId === nr; });
+      })[0] || null;
+    };
+    var wpis = wpisWiersza(String(id));
+    if (!wpis) return null;
+    if (wpis.stan === 'konflikt') return { wpis: wpis, zgodny: true }; // zapisu i tak nie będzie: najpierw „Wybierz wersję”
+    if (!wpis.punkt) return { wpis: wpis, zgodny: false }; // usunięty w innym miejscu
+    var jest = daneZPunktuMigawki(wpis.punkt);
+    var takiSam = function (p) {
+      var v = daneZPunktuMigawki(p);
+      if (!jest.dane.drug && !jest.dane.substance) v.dane.drug = v.dane.substance = ''; // lek z przycisku „Ustaw” jest tylko na liście
+      return trescPomiaru(v) === trescPomiaru(jest);
+    };
+    var wiersze = (Array.isArray(widziane) ? widziane : []).filter(function (p) { return p && wpisWiersza(String(p.id)) === wpis; });
+    var ten = wiersze.filter(function (p) { return String(p.id) === String(id); })[0];
+    var popraw = dane ? daneZPunktuMigawki(dane) : null;
+    var zgodny = !!ten && takiSam(ten) && (wiersze.length === 1 || !!popraw && dzienWpisu(popraw) === dzienWpisu(jest));
+    return { wpis: wpis, zgodny: zgodny || !!dane && takiSam(dane) };
+  }
+
+  /**
+   * Listy punktów, jakie dałyby pozostałe wersje niepewnego wpisu (dwie wersje albo `brakuje`): z każdą z nich zamiast
+   * pokazanej, a przy wersji usuniętej — bez wpisu. Na nich Karta sprawdza, czy wybór wersji zmieniłby ocenę wg ChPL.
+   * Wersji bez treści (`nieznana`) nie da się policzyć na próbę.
+   */
+  function zInnaWersja(stan, wpis) {
+    var inne = stan.punkty.filter(function (p) { return p.id !== wpis.entryId; });
+    var pokazana = wpis.liscie.filter(function (v) { return !v.retracted; }).pop(); // nie po numerze: dwie wersje z listy mogą mieć ten sam
+    return wpis.liscie.concat(wpis.brakuje).filter(function (v) { return !v.nieznana && v !== pokazana; }).map(function (v) {
+      return w.VildaCykleLeczenia.ulozListe(v.retracted ? inne : inne.concat([punktZDanych(v.dane, wpis.entryId, null)]), null);
+    });
+  }
+
+  /**
+   * Co zastępuje następna wersja wpisu: wszystko, co lekarz miał przed oczami — wersje bieżące, dawniejsze i te, na które
+   * one wskazują, razem z powtórkami. Dzięki temu decyzja lekarza jest ostateczna także wtedy, gdy na innym urządzeniu
+   * brakuje wersji ze środka albo dociera ona później.
+   *
+   * Z góry wymienia też to, czego na tym urządzeniu jeszcze nie widać: powtórkę, którą wcześniejsza wersja aplikacji może
+   * dopiero zrobić ze starej listy (jej id wynika z id wpisu), i wpis, z którego powstała widoczna powtórka. Bez tego
+   * usunięty wpis wróciłby razem z nimi. Wpis pokazany w osobnym wierszu zostaje nietknięty — o nim lekarz nie decydował.
+   */
+  function zastepowane(stan, patientId, wpis) {
+    var osobne = Object.create(null);
+    stan.wpisy.forEach(function (x) {
+      if (x === wpis) return;
+      wszystkieWersje(x).forEach(function (v) { osobne[v.entryId] = true; });
+      x.liscie.forEach(function (v) { osobne[v.id] = true; }); // dawniejsze mogła już zastąpić decyzja przy tym wpisie — zostają zastąpione
+    });
+    var ids = [];
+    var dodaj = function (id) { if (!osobne[id] && ids.indexOf(id) < 0) ids.push(id); };
+    var znane = wpis.liscie.concat(wszystkieWersje(wpis));
+    znane.forEach(function (v) { dodaj(v.id); });
+    znane.forEach(function (v) { v.parents.forEach(dodaj); });
+    var rodzina = [];
+    var dopisz = function (id) { if (ID_WPISU.test(id) && !osobne[id] && rodzina.indexOf(id) < 0) rodzina.push(id); };
+    znane.forEach(function (v) {
+      dopisz(v.legacyPointId);
+      for (var id = v.entryId, m; id; id = m && m[1]) { dopisz(id); m = PRZENIESIONY.exec(id); }
+    });
+    for (var i = 0; i < 2; i++) { // powtórka i powtórka powtórki
+      rodzina.slice().forEach(function (id) { dopisz('otylm-' + skrot(patientId) + '-' + czysteId(id)); });
+    }
+    rodzina.forEach(dodaj);
+    return ids;
   }
 
   // ── Plany zapisu (czyste — zwracają wersje do zapisania) ─────────────────────────
@@ -1168,7 +1981,7 @@
   function wersja(entryId, parents, op, dane, opcje) {
     var o = opcje || {};
     var id = o.id || nowyId();
-    return {
+    var nowa = {
       id: id,
       entryId: entryId || id,
       parents: parents || [],
@@ -1179,6 +1992,24 @@
       urzadzenie: o.bezChwili ? null : (o.urzadzenie || urzadzenie()),
       legacyPointId: o.legacyPointId || null
     };
+    if (o.zListy) nowa.zListy = o.zListy;
+    if (o.widziane) nowa.widziane = o.widziane;
+    return nowa;
+  }
+
+  /**
+   * Treść, którą zna tylko lista w zapisie wizyty (notatek tej wersji na urządzeniu nie ma). Odświeżona lista ją zastąpi,
+   * więc wersja, która tę treść zmienia, zapisuje ją czytelnie w swojej notatce — inaczej nie zostałby ślad. Wymienia też
+   * brakującą wersję („widziane”): lekarz sprawdził wpis, więc ocena już na nią nie czeka. Nie zastępuje jej — gdy ta
+   * wersja jeszcze dotrze, a jest inna, będzie „Wybierz wersję”.
+   */
+  function zListy(wpis, dane, opcje) {
+    var nowa = trescWersji({ dane: dane });
+    var opis = wpis.liscie.concat(wpis.brakuje || []).filter(function (v) { return v.zLustra && !v.nieznana && trescWersji(v) !== nowa; })
+      .map(function (v) { return opisDanych(v.dane) + (v.dane.comment ? ' · ' + v.dane.comment.replace(/\n/g, ' ') : ''); })
+      .filter(function (t, i, r) { return r.indexOf(t) === i; }).join('; ');
+    var widziane = (wpis.zListy || []).slice();
+    return opis || widziane.length ? Object.assign({}, opcje || {}, { zListy: opis, widziane: widziane }) : opcje;
   }
 
   /** Wersje przenoszące niezmigrowane punkty migawki (deterministyczne id i treść). */
@@ -1187,17 +2018,24 @@
     (stan && stan.niezmigrowane ? stan.niezmigrowane : []).forEach(function (m) {
       var n = daneZPunktuMigawki(m.punkt);
       if (!n.dane.type || n.dane.weight == null) return; // punkt bez masy albo rodzaju — zostaje w migawce
-      var id = 'otylm-' + skrot(patientId) + '-' + String(m.id).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 60);
+      var id = 'otylm-' + skrot(patientId) + '-' + czysteId(m.id);
       out.push(wersja(id, [], 'migracja', n.dane, { id: id, bezChwili: true, legacyPointId: m.id }));
     });
     return out;
   }
 
+  /**
+   * Nowy wpis. `opcje.id` — numer (nowyId), pod którym monitor DocPro postawił już punkt na liście. Zapis wizyty mógł ją
+   * wziąć, zanim punkt trafił do dziennika, a na inne urządzenie dotrzeć sam. Numer jest ten sam, więc to wszędzie ten sam
+   * wpis: ani tu, ani tam nie zapisze się drugi raz.
+   */
   function planNowego(stan, patientId, dane, opcje) {
     var n = normalizuj(dane);
     if (!n.ok) return { ok: false, bledy: n.bledy };
+    var o = Object.assign({}, opcje || {});
+    if (!ID_WPISU.test(o.id || '')) delete o.id; // dawny numer punktu — wpis dostaje własny
     var plan = planMigracji(stan, patientId);
-    plan.push(wersja(null, [], 'zapis', n.dane, opcje));
+    plan.push(wersja(null, [], 'zapis', n.dane, o));
     return { ok: true, wersje: plan, entryId: plan[plan.length - 1].entryId };
   }
 
@@ -1208,38 +2046,41 @@
     var n = normalizuj(dane);
     if (!n.ok) return { ok: false, bledy: n.bledy };
     var plan = planMigracji(stan, patientId);
-    plan.push(wersja(entryId, [wpis.biezaca.id], 'poprawka', n.dane, opcje));
-    return { ok: true, wersje: plan, entryId: entryId };
+    plan.push(wersja(wpis.entryId, zastepowane(stan, patientId, wpis), 'poprawka', n.dane, zListy(wpis, n.dane, opcje)));
+    return { ok: true, wersje: plan, entryId: wpis.entryId };
   }
 
   function planUsuniecia(stan, patientId, entryId, opcje) {
     var wpis = wpisPoId(stan, entryId);
     if (!wpis || wpis.stan !== 'ok') return { ok: false, bledy: [wpis && wpis.stan === 'konflikt' ? 'konflikt' : 'brak-wpisu'] };
     var plan = planMigracji(stan, patientId);
-    var o = Object.assign({}, opcje || {}, { retracted: true });
-    plan.push(wersja(entryId, [wpis.biezaca.id], 'wycofanie', kopia(wpis.biezaca.dane), o));
-    return { ok: true, wersje: plan, entryId: entryId };
+    var o = Object.assign({}, zListy(wpis, wpis.biezaca.dane, opcje) || {}, { retracted: true });
+    plan.push(wersja(wpis.entryId, zastepowane(stan, patientId, wpis), 'wycofanie', kopia(wpis.biezaca.dane), o));
+    return { ok: true, wersje: plan, entryId: wpis.entryId };
   }
 
   function planPrzywrocenia(stan, patientId, entryId, opcje) {
     var wpis = wpisPoId(stan, entryId);
     if (!wpis || wpis.stan !== 'usuniety') return { ok: false, bledy: ['brak-wpisu'] };
     var plan = planMigracji(stan, patientId);
-    plan.push(wersja(entryId, [wpis.biezaca.id], 'przywrocenie', kopia(wpis.biezaca.dane), opcje));
-    return { ok: true, wersje: plan, entryId: entryId };
+    plan.push(wersja(wpis.entryId, zastepowane(stan, patientId, wpis), 'przywrocenie', kopia(wpis.biezaca.dane), opcje));
+    return { ok: true, wersje: plan, entryId: wpis.entryId };
   }
 
-  /** Rozstrzygnięcie konfliktu: nowa wersja z treścią wybranej, zastępuje wszystkie liście. */
-  function planRozstrzygniecia(stan, patientId, entryId, wybranaId, opcje) {
+  /**
+   * Rozstrzygnięcie konfliktu: nowa wersja z treścią wybranej, zastępuje wszystkie liście. `wybor` — wersja z `liscie` albo
+   * jej numer; okno podaje wersję, bo dwie znane tylko z listy (po „Scal pacjentów”) mogą mieć ten sam numer.
+   */
+  function planRozstrzygniecia(stan, patientId, entryId, wybor, opcje) {
     var wpis = wpisPoId(stan, entryId);
     if (!wpis || wpis.stan !== 'konflikt') return { ok: false, bledy: ['brak-konfliktu'] };
     var wybrana = null;
-    wpis.liscie.forEach(function (v) { if (v.id === wybranaId) wybrana = v; });
+    wpis.liscie.forEach(function (v) { if (v === wybor || v.id === wybor) wybrana = v; });
     if (!wybrana) return { ok: false, bledy: ['brak-wersji'] };
-    var o = Object.assign({}, opcje || {}, { retracted: wybrana.retracted });
+    var o = Object.assign({}, zListy(wpis, wybrana.dane, opcje) || {}, { retracted: wybrana.retracted });
     var plan = planMigracji(stan, patientId);
-    plan.push(wersja(entryId, wpis.liscie.map(function (v) { return v.id; }), 'rozstrzygniecie', kopia(wybrana.dane), o));
-    return { ok: true, wersje: plan, entryId: entryId };
+    plan.push(wersja(wpis.entryId, zastepowane(stan, patientId, wpis), 'rozstrzygniecie', kopia(wybrana.dane), o));
+    return { ok: true, wersje: plan, entryId: wpis.entryId };
   }
 
   /**
@@ -1250,30 +2091,26 @@
   function planDzialania(stan, patientId, akcja, opcje) {
     var a = akcja || {};
     if (a.rodzaj === 'dodaj') return planNowego(stan, patientId, a.dane, opcje);
-    var entryId = a.id;
-    var migracja = [];
-    if (!wpisPoId(stan, entryId)) {
-      migracja = planMigracji(stan, patientId);
-      var przeniesiony = null;
-      migracja.forEach(function (v) { if (v.legacyPointId === String(a.id)) przeniesiony = v; });
-      if (!przeniesiony) return { ok: false, bledy: ['brak-wpisu'] };
-      entryId = przeniesiony.entryId;
-      // Stan po przeniesieniu (bez zapisu) — żeby poprawka i usunięcie wskazały przeniesioną wersję.
-      var notatki = migracja.map(function (v) { return Object.assign(zakoduj(patientId, v), { createdAtISO: null }); });
-      stan = zloz(stan.wpisy.reduce(function (acc, x) {
-        (x.wersje || []).forEach(function (v) { acc.push(Object.assign(zakoduj(patientId, v), { createdAtISO: v.zapisanoISO })); });
-        return acc;
-      }, []).concat(notatki), stan.niezmigrowane.map(function (m) { return Object.assign({}, m.punkt, { id: m.id }); }));
+    if (a.rodzaj !== 'popraw' && a.rodzaj !== 'usun') return { ok: false, bledy: ['zla-akcja'] };
+    if (wpisPoId(stan, a.id)) {
+      return a.rodzaj === 'popraw' ? planPoprawki(stan, patientId, a.id, a.dane, opcje) : planUsuniecia(stan, patientId, a.id, opcje);
     }
-    var plan = a.rodzaj === 'popraw' ? planPoprawki(stan, patientId, entryId, a.dane, opcje)
-      : a.rodzaj === 'usun' ? planUsuniecia(stan, patientId, entryId, opcje)
-        : { ok: false, bledy: ['zla-akcja'] };
-    if (!plan.ok) return plan;
-    // planPoprawki/planUsuniecia dołożyły już migrację pozostałych punktów; przeniesienie tego punktu — na początek.
-    var ids = {};
-    plan.wersje.forEach(function (v) { ids[v.id] = true; });
-    var przed = migracja.filter(function (v) { return !ids[v.id]; });
-    return { ok: true, wersje: przed.concat(plan.wersje), entryId: entryId };
+    // Punkt z dawnej wizyty: jeden plan — najpierw przeniesienie, potem działanie na przeniesionej wersji.
+    var plan = planMigracji(stan, patientId);
+    var przeniesiony = plan.filter(function (v) { return v.legacyPointId === String(a.id); })[0];
+    if (!przeniesiony) {
+      var bezMasy = stan.niezmigrowane.some(function (m) { return m.id === String(a.id); });
+      return { ok: false, bledy: [bezMasy ? 'bez-masy' : 'brak-wpisu'] };
+    }
+    var poprzednie = zastepowane(stan, patientId, { liscie: [przeniesiony], wersje: [] });
+    if (a.rodzaj === 'popraw') {
+      var n = normalizuj(a.dane);
+      if (!n.ok) return { ok: false, bledy: n.bledy };
+      plan.push(wersja(przeniesiony.entryId, poprzednie, 'poprawka', n.dane, opcje));
+    } else {
+      plan.push(wersja(przeniesiony.entryId, poprzednie, 'wycofanie', kopia(przeniesiony.dane), Object.assign({}, opcje || {}, { retracted: true })));
+    }
+    return { ok: true, wersje: plan, entryId: przeniesiony.entryId };
   }
 
   // ── Pomocnicze reguły formularza ─────────────────────────────────────────────────
@@ -1296,13 +2133,13 @@
     if (d.type === 'end') return 'zakonczenie';
     if (d.type !== 'continue') return 'zmiana-leku';
     var wlasneId = wpis.punkt ? wpis.punkt.id : wpis.entryId;
-    var ten = punktZDanych(d, '__vdo_ten__', null);
-    var inne = (stan && Array.isArray(stan.punkty) ? stan.punkty : []).filter(function (p) {
-      return p && p.id !== wlasneId && (!wpis.entryId || p.id !== wpis.entryId);
-    });
-    var lista = uporzadkujPunkty(inne.concat([ten]));
-    var i = -1;
-    for (var k = 0; k < lista.length; k++) if (lista[k] && lista[k].id === '__vdo_ten__') { i = k; break; }
+    var punkty = stan && Array.isArray(stan.punkty) ? stan.punkty.filter(Boolean) : [];
+    var ten = punkty.filter(function (p) { return p.id === wlasneId || (wpis.entryId && p.id === wpis.entryId); })[0];
+    if (!ten) { // usunięty: miejsce, w które by wrócił
+      ten = punktZDanych(d, wlasneId, null);
+      punkty = w.VildaCykleLeczenia.ulozListe(punkty.concat([ten]), null);
+    }
+    var lista = punkty, i = lista.indexOf(ten);
     var poprzedni = i > 0 ? lista[i - 1] : null;
     if (!poprzedni || poprzedni.type === 'end') return 'pierwszy-wpis';
     return kluczLeku(poprzedni) === kluczLeku(d) ? null : 'zmiana-leku';
@@ -1549,7 +2386,7 @@
     var lista = stan && stan.wpisy ? stan.wpisy : [];
     for (var i = 0; i < lista.length; i++) {
       var x = lista[i];
-      if (!x.punkt || (pomijajEntryId && x.entryId === pomijajEntryId)) continue;
+      if (!x.punkt || (pomijajEntryId && x.punkt.id === pomijajEntryId)) continue; // id punktu = entryId, także dawnego punktu
       if (x.punkt.dateISO === d && Math.abs(Number(x.punkt.weight) - m) < 0.05) return x;
     }
     return null;
@@ -1590,33 +2427,86 @@
     return s;
   }
 
+  /**
+   * Lista wizyty wczytanej do formularza, uzupełniona o wpisy dziennika z najnowszego zapisu wizyty — tak samo widzi je
+   * Karta. Gdy wpis nie ma tu notatek, wersja z najnowszego zapisu zastępuje tę ze starszej wizyty (to nie są dwie wersje
+   * do wyboru). Dawnych punktów, spoza dziennika, nie dokładamy: o nich decyduje wczytana wizyta.
+   */
+  function zNajnowszejWizyty(lista, najnowsza, notatki) {
+    var idWpisu = function (p) { var v = p && typeof p === 'object' ? wersjaZLustra(p) : null; return v && v.entryId; };
+    var maNotatki = Object.create(null), nowsze = Object.create(null), wynik = [];
+    notatki.forEach(function (n) { var v = odkoduj(n); if (v) maNotatki[v.entryId] = true; });
+    najnowsza.forEach(function (p) { var id = idWpisu(p); if (id) (nowsze[id] = nowsze[id] || []).push(p); });
+    var dopisane = Object.create(null);
+    var dopisz = function (id) {
+      if (!dopisane[id]) wynik.push.apply(wynik, nowsze[id]);
+      dopisane[id] = true;
+    };
+    (Array.isArray(lista) ? lista : []).forEach(function (p) {
+      var id = idWpisu(p);
+      if (!nowsze[id] || maNotatki[id]) wynik.push(p);
+      if (nowsze[id]) dopisz(id);
+    });
+    Object.keys(nowsze).forEach(dopisz);
+    return wynik;
+  }
+
+  /**
+   * Dziennik pacjenta: notatki z sejfu i lista z zapisu wizyty. Dwie opcje są dla monitora DocPro:
+   *   najnowszaWizyta — monitor ma listę tej wizyty, którą wczytano, a Karta patrzy na najnowszą. Z tą opcją oboje znają
+   *     te same wersje wpisów, więc „Edytuj w DocPro →” i zapis kończą wstrzymanie oceny;
+   *   niezapisane — wersje, których zapis się nie udał: zostają na liście, jakby były już w dzienniku.
+   */
   function wczytaj(patientId, punktyMigawki, opcje) {
-    var s = sejf(opcje && opcje.vault);
+    var o = opcje || {};
+    var s = sejf(o.vault);
     if (!s || !patientId) return Promise.resolve(zloz([], punktyMigawki));
-    return Promise.resolve(s.listPatientNotesForPatient(patientId)).then(function (notatki) {
-      return zloz(notatki, punktyMigawki);
+    var wizyta = o.najnowszaWizyta && typeof s.getPatient === 'function' ? Promise.resolve().then(function () {
+      return s.getPatient(patientId);
+    }).then(function (pac) {
+      var snap = pac && pac.snapshots && pac.snapshots[0];
+      return snap && snap.payload && snap.payload.obesityTherapyPoints;
+    }).catch(function () { return null; }) : null;
+    return Promise.all([s.listPatientNotesForPatient(patientId), wizyta]).then(function (r) {
+      var notatki = Array.isArray(r[0]) ? r[0] : [];
+      (o.niezapisane || []).forEach(function (v) {
+        // Na początku — jak notatka zapisana przed chwilą. Bez powtórzeń: zapis mógł się udać mimo zgłoszonego błędu.
+        if (!notatki.some(function (n) { return n && n.id === v.id; })) notatki = [zakoduj(patientId, v)].concat(notatki);
+      });
+      return zloz(notatki, Array.isArray(r[1]) ? zNajnowszejWizyty(punktyMigawki, r[1], notatki) : punktyMigawki);
     });
   }
 
-  /** Zapisuje wersje po kolei (zapis jednorazowy). Odrzuca, gdy którakolwiek nie weszła. */
+  /**
+   * Zapisuje wersje po kolei (zapis jednorazowy). Odrzuca, gdy którakolwiek nie weszła — poza przeniesieniem dawnego
+   * punktu: gdy jego notatkę wcześniej usunięto (np. „Usuń pacjenta” na drugim urządzeniu) albo ma ona już inną treść,
+   * punkt zostaje w zapisie wizyty, a wpis lekarza zapisuje się normalnie (dotąd każdy zapis takiego pacjenta był
+   * odrzucany). Ponowienie tego samego planu niczego nie dubluje.
+   */
   function zapisz(patientId, wersje, opcje) {
     var s = sejf(opcje && opcje.vault);
     if (!s) return Promise.reject(new Error('Sejf niedostępny — zaloguj się, aby zapisać wpis leczenia.'));
     var zapisane = [];
+    var pominiete = [];
     return (wersje || []).reduce(function (p, v) {
       return p.then(function () {
         return Promise.resolve(s.savePatientNoteOnce(zakoduj(patientId, v))).then(function (r) {
           if (r && (r.saved || r.reused)) { zapisane.push(v.id); return; }
+          if (v.op === 'migracja' && r && (r.reason === 'deleted' || r.reason === 'conflict')) { pominiete.push(v.id); return; }
           var blad = new Error(r && r.reason === 'deleted'
             ? 'Tej wersji wpisu nie można zapisać — jej notatkę usunięto z sejfu.'
             : 'Inna treść pod tym samym identyfikatorem wpisu — nic nie nadpisano.');
           blad.kod = r && r.reason || 'odmowa';
+          blad.wersja = v.id; // odmowa jest ostateczna — monitor nie ponawia tej wersji
           throw blad;
         });
       });
     }, Promise.resolve()).then(function () {
       if (!(opcje && opcje.vault)) odswiezWczytanego();
-      return { zapisane: zapisane };
+      return { zapisane: zapisane, pominiete: pominiete };
+    }, function (blad) {
+      if (blad && typeof blad === 'object') blad.zapisane = zapisane.concat(pominiete); // tych monitor już nie ponawia
+      throw blad;
     });
   }
 
@@ -1827,6 +2717,9 @@
     jestWpisem: jestWpisem,
     zloz: zloz,
     wpisPoId: wpisPoId,
+    wskazanyWpis: wskazanyWpis,
+    nowyId: nowyId,
+    zInnaWersja: zInnaWersja,
     planMigracji: planMigracji,
     planNowego: planNowego,
     planPoprawki: planPoprawki,
@@ -1839,8 +2732,11 @@
     POWODY_DOCPRO: POWODY_DOCPRO,
     wiekNaDzien: wiekNaDzien,
     opisDanych: opisDanych,
+    roznice: roznice,
+    doWyboru: doWyboru,
     dataPL: dataPL,
     liczbaPL: liczbaPL,
+    liczbaZRoznica: liczbaZRoznica,
     dawkaPL: dawkaPL,
     podpowiedziDawek: podpowiedziDawek,
     pomiaryDoSiatek: pomiaryDoSiatek,
@@ -1880,9 +2776,14 @@
  * leczenia otyłości (zakładka „Leczenie” Karty, widok „Wpisy”). Bez nagłówka: tytuł i „+ Kontynuacja” stoją
  * w nagłówku karty. Akcje nagłówka (ten sam przycisk „+ Kontynuacja” z tą samą obsługą; bez aktywnego cyklu także
  * „Włączenie w DocPro →” i wyjaśnienie), komunikat tego przycisku i liczbę wpisów (jak „Pokaż wszystkie wpisy (N)”)
- * sekcja oddaje w opcji wyjscie: { akcje, komunikat, liczba }. Objaśnienia sekcji (wstęp i podpowiedzi) stoją pod
+ * sekcja oddaje w opcji wyjscie: { akcje, komunikat, liczba, pasek }. Objaśnienia sekcji (wstęp i podpowiedzi) stoją pod
  * łączem rozwijanym „Jak działa dziennik leczenia ⌄”. Wpisy, przyciski i komunikaty — bez zmian. Bez opcji uklad
- * sekcja wygląda i działa dokładnie jak dotąd (DocPro, inne miejsca).
+ * sekcja ma własny nagłówek i komunikat o dwóch wersjach nad listą.
+ *
+ * P-OTYLOSC-PORZADEK (makieta K1–K3 zaakceptowana 2026-12-22): `pasek` — zdanie „Wpis z … ma dwie różne wersje: … i …”
+ * z „Wybierz wersję” dla nagłówka karty, żeby było je widać w każdym widoku. Przy wpisie: dopisek o wersji, której nie ma
+ * na tym urządzeniu (`brakuje`), i o możliwej powtórce (`powtarza`); na dole „Połączone powtórki (N) ▾” — co aplikacja
+ * liczy raz. Opcja ocenaPoWpisie(wpis): czy po zapisaniu wpisu ocena wg ChPL policzy się sama (rozstrzyga Karta).
  */
 (function (w) {
   'use strict';
@@ -1891,6 +2792,7 @@
   var POKAZ_NA_START = 5;
   var rozwiniete = {};
   var usunieteRozwiniete = {};
+  var powtorkiRozwiniete = {};
   var jakRozwiniete = {};
   var ostatnieUsuniecie = {};
 
@@ -1904,9 +2806,6 @@
   function aktualny(ctx) {
     if (ctx.homeContext == null) return true;
     try { return ctx.homeContext.actorLifetimeVersion === 1 && typeof ctx.homeContext.isCurrent === 'function' && typeof ctx.homeContext.onDialog === 'function' && ctx.homeContext.isCurrent() === true; } catch (_e) { return false; }
-  }
-  function wymagajAktualnego(ctx) {
-    if (!aktualny(ctx)) throw new Error('Ta karta pacjenta jest już zamknięta.');
   }
 
   // ── DOM ──────────────────────────────────────────────────────────────────────────
@@ -1953,6 +2852,8 @@
   }
 
   function nazwaLeku(p) {
+    var lek = function (x) { return x === '– wybierz –' ? '' : x; }; // brak leku w dawnych wpisach, jak w trescPomiaru
+    p = { drug: lek(p && p.drug), substance: lek(p && p.substance) };
     var c = Cy();
     var n;
     try { n = c && typeof c.nazwaLeku === 'function' ? c.nazwaLeku(p) : ''; } catch (_e) { n = ''; }
@@ -2023,9 +2924,9 @@
     var poprzedni = doc().activeElement;
     var tlo = el('div', { class: 'vdo-backdrop' });
     var naglowekId = 'vdo-tytul-' + Date.now().toString(36);
-    var zamknij = el('button', { type: 'button', class: 'vdo-x', 'aria-label': 'Zamknij', text: '×' });
+    var zamknij = el('button', { type: 'button', class: 'vdo-btn vdo-x', 'aria-label': 'Zamknij', text: '×' });
     var panel = el('div', { class: 'vdo-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': naglowekId }, [
-      el('div', { class: 'vdo-dialog-head' }, [
+      el('div', { class: 'vdo-dialog-head vdo-zewn' }, [
         el('div', {}, [
           el('h2', { id: naglowekId, class: 'vdo-dialog-title', text: tytul }),
           podtytul ? el('p', { class: 'vdo-dialog-sub', text: podtytul }) : null
@@ -2088,6 +2989,12 @@
       })));
     }
     kontener.hidden = false;
+    // Pytanie stoi na dole okna: na telefonie jego przyciski byłyby pod krawędzią. scrollIntoView jest tam wyłączone (custom-fixes.js).
+    var okno = akcje && akcje.length && kontener.closest ? kontener.closest('.vdo-dialog') : null;
+    if (okno && okno.getBoundingClientRect) {
+      var poza = kontener.getBoundingClientRect().bottom - okno.getBoundingClientRect().bottom;
+      if (poza > 0) okno.scrollTop += poza + 12;
+    }
   }
 
   function wyborZrodla(domyslne, etykieta) {
@@ -2112,28 +3019,13 @@
 
   function zapiszPlan(ctx, plan) {
     if (!aktualny(ctx)) return Promise.reject(new Error('Ta karta pacjenta jest już zamknięta.'));
-    if (!plan || !plan.ok) return Promise.reject(new Error('Nie udało się przygotować wpisu.'));
+    if (!plan || !plan.ok) {
+      return Promise.reject(new Error(plan && plan.bledy && plan.bledy[0] === 'bez-masy'
+        ? 'Tego punktu nie da się przenieść do dziennika (brak masy albo rodzaju).' : 'Nie udało się przygotować wpisu.'));
+    }
     return Dz().zapisz(ctx.patientId, plan.wersje).then(function () {
       if (aktualny(ctx) && typeof ctx.onZmiana === 'function') ctx.onZmiana();
       return plan;
-    });
-  }
-
-  /** Wpis z migawki (sprzed dziennika) — najpierw przeniesienie, potem działanie na jego entryId. */
-  function zMigracja(ctx, wpis) {
-    if (!aktualny(ctx)) return Promise.reject(new Error('Ta karta pacjenta jest już zamknięta.'));
-    if (!wpis || wpis.stan !== 'migawka') return Promise.resolve({ stan: ctx.stan, entryId: wpis && wpis.entryId });
-    var plan = Dz().planMigracji(ctx.stan, ctx.patientId);
-    var przeniesiony = null;
-    plan.forEach(function (v) { if (v.legacyPointId === wpis.migawka.id) przeniesiony = v.entryId; });
-    if (!przeniesiony) return Promise.reject(new Error('Tego punktu nie da się przenieść do dziennika (brak masy albo rodzaju).'));
-    return Dz().zapisz(ctx.patientId, plan).then(function () {
-      wymagajAktualnego(ctx);
-      return Dz().wczytaj(ctx.patientId, ctx.migawka || []);
-    }).then(function (stan) {
-      wymagajAktualnego(ctx);
-      ctx.stan = stan;
-      return { stan: stan, entryId: przeniesiony };
     });
   }
 
@@ -2147,7 +3039,7 @@
 
   // P-OTYLOSC-SKOK (etap 2 projektu „Leczenie otyłości — wpisy poza wizytą”, decyzje właściciela 2026-11-19).
   // Włączenie, Zakończenie i zmianę leku edytuje się w monitorze DocPro, więc przycisk przy wpisie przenosi tam od razu.
-  // DocPro wczytuje pacjenta tą samą drogą co skok do punktu GH (gh_therapy_monitor.js czyta wpis sessionStorage
+  // DocPro wczytuje pacjenta tą samą drogą co dawny skok do punktu GH (vilda_skok_docpro.js czyta wpis sessionStorage
   // „vilda:gh-jump”: strażnik niezapisanych zmian, ramki powłoki, „Odtwórz zapis” bez okna wyboru), a monitor
   // (obesity_therapy_monitor.js, obesityTherapyMonitorSkok) otwiera punkt do edycji, wypełnia pola z usuniętego wpisu
   // albo szykuje nowe Włączenie. Tylko „Włączenie w DocPro” pyta „Nowy pomiar / Odtwórz zapis” — nowy cykl zwykle
@@ -2342,6 +3234,17 @@
     }
 
     var potwierdzenia = {};
+    // Jeden plan na całe działanie (dawne punkty + wpis), z wersjami, które lekarz ma na ekranie. Ponowienie po
+    // przerwanym zapisie idzie tym samym planem, więc nie tworzy drugiej wersji; nowy powstaje po zmianie danych.
+    var plan = null, planDla = '';
+    function planWpisu(k) {
+      var tresc = JSON.stringify(k);
+      if (!plan || planDla !== tresc) {
+        plan = Dz().planDzialania(stan, ctx.patientId, popraw ? { rodzaj: 'popraw', id: punkt.id, dane: k } : { rodzaj: 'dodaj', dane: k });
+        planDla = tresc;
+      }
+      return plan;
+    }
     function proba(ev) {
       if (ev) ev.preventDefault();
       if (ctx.homeContext && (!aktualny(ctx) || !o.isCurrent() || zapisz.disabled)) return;
@@ -2371,10 +3274,20 @@
             ? c.sprawdz(stan.punkty, { rodzaj: 'edytuj', id: punkt.id, punkt: k })
             : c.sprawdz(stan.punkty, { rodzaj: 'dodaj', punkt: k });
         } catch (_e) { r = null; }
-        if (r && !r.ok) {
-          komunikat(msg, 'err', r.wybor
+        // Bez nowej daty nie ma o co pytać: miejsce wpisu mógł zmienić najwyżej wiek policzony od nowa, gdy inny wpis nie ma daty.
+        var przenosi = !!(r && r.ok && r.potwierdz && k.dateISO !== punkt.dateISO), pytanie = przenosi ? pytanieOCykl(stan.punkty, r.punkty, k) : null;
+        if (r && (!r.ok || (przenosi && !pytanie))) {
+          komunikat(msg, 'err', r.ok || r.wybor
             ? 'Ta data nie należy do aktywnego cyklu leczenia. Nowy cykl zaczyna się od Włączenia — dodaj je w DocPro przy wizycie.'
             : r.komunikat || 'Tego wpisu nie da się zapisać w tym miejscu cyklu.');
+          return;
+        }
+        // Zgoda dotyczy tego jednego pytania: data, która przenosi wpis do jeszcze innego cyklu, pyta od nowa.
+        if (pytanie && potwierdzenia.cykl !== pytanie) {
+          komunikat(msg, 'warn', pytanie, [
+            { etykieta: 'Popraw datę', run: function () { komunikat(msg, '', ''); pDate.focus(); } },
+            { etykieta: 'Zapisz mimo to', glowny: true, run: function () { potwierdzenia.cykl = pytanie; proba(); } }
+          ]);
           return;
         }
       }
@@ -2398,10 +3311,7 @@
       zapisz.disabled = true;
       anuluj.disabled = true;
       zapisz.textContent = 'Zapisywanie…';
-      var droga = popraw
-        ? zMigracja(ctx, wpis).then(function (r2) { return zapiszPlan(ctx, Dz().planPoprawki(r2.stan, ctx.patientId, r2.entryId, k)); })
-        : zapiszPlan(ctx, Dz().planNowego(stan, ctx.patientId, k));
-      droga.then(function () {
+      zapiszPlan(ctx, planWpisu(k)).then(function () {
         o.zamknij();
       }).catch(function (e) {
         zapisz.disabled = false;
@@ -2430,27 +3340,101 @@
     var zgoda;
     try { zgoda = w.confirm(pytanie); } catch (_e) { zgoda = true; }
     if (!zgoda) return Promise.resolve(null);
-    return zMigracja(ctx, wpis).then(function (r2) {
-      var plan = Dz().planUsuniecia(r2.stan, ctx.patientId, r2.entryId);
-      ostatnieUsuniecie[ctx.patientId] = { entryId: r2.entryId, dateISO: wpis.punkt.dateISO };
-      return zapiszPlan(ctx, plan);
-    });
+    var plan = Dz().planDzialania(ctx.stan, ctx.patientId, { rodzaj: 'usun', id: wpis.punkt.id });
+    if (plan.ok) ostatnieUsuniecie[ctx.patientId] = { entryId: plan.entryId, dateISO: wpis.punkt.dateISO };
+    return zapiszPlan(ctx, plan);
+  }
+
+  function cyklZ(podzial, punkt) {
+    return podzial.cykle.filter(function (c) { return c.punkty.indexOf(punkt) >= 0; })[0] || null;
+  }
+
+  /** „Wegovy, 10.01–01.03.2026” — lek i daty cyklu; trwający: „Wegovy, od 10.01.2026”; bez daty początku lub Zakończenia sam lek. */
+  function opisCyklu(punkty) {
+    var od = dataPL(punkty[0].dateISO), koniec = punkty[punkty.length - 1], trwa = koniec.type !== 'end', doKiedy = trwa ? '' : dataPL(koniec.dateISO);
+    var daty = !od || (!trwa && !doKiedy) ? '' : od === doKiedy ? od : trwa ? 'od ' + od : (od.slice(6) === doKiedy.slice(6) ? od.slice(0, 5) : od) + '–' + doKiedy;
+    return [nazwaLeku(punkty[0]), daty].filter(Boolean).join(', ');
+  }
+
+  /**
+   * Makieta K5 (P-OTYLOSC-PRZYWROC): skutek nowej daty, gdy reguły o nią pytają. `przed` i `po` — punkty przed poprawką i po
+   * niej, `punkt` — poprawiony wpis (w `po`). Zwraca pytanie, gdy wpis przechodzi do innego cyklu, a null, gdy zostałby sam
+   * w nowym: cyklu bez Włączenia Karta nie zaczyna, tak samo przy „+ Kontynuacja” i „Przywróć”.
+   */
+  function pytanieOCykl(przed, po, punkt) {
+    var c = Cy(), stary = cyklZ(c.podziel(przed), przed.filter(function (p) { return p.id === punkt.id; })[0]), nowy = cyklZ(c.podziel(po), punkt);
+    var inne = nowy.punkty.filter(function (p) { return p !== punkt; }), opis = inne.length ? opisCyklu(inne) : '';
+    return inne.length
+      ? 'Nowa data przenosi wpis z cyklu ' + stary.numer + ' do cyklu ' + nowy.numer + (opis ? ' (' + opis + ')' : '') + '. Zapisać poprawkę?'
+      : null;
+  }
+
+  /**
+   * Makieta K4 (P-OTYLOSC-PRZYWROC): powód, dla którego usuniętej Kontynuacji nie da się przywrócić, bo nie pasuje już do
+   * cykli leczenia. null — pasuje albo powodu tu nie ma i o przycisku rozstrzyga wDocPro: Włączenie i Zakończenie, dawny wpis
+   * bez daty (z nim punkty stoją według wieku, bez niego według dat), a także brak Włączenia i Zakończenia przed wpisem — taki
+   * wpis monitor w DocPro zapisze jako Włączenie albo cykl bez Włączenia.
+   */
+  function odmowaPrzywrocenia(stan, wpis) {
+    var c = Cy(), punkt = Object.assign({}, wpis.biezaca.dane, { id: wpis.entryId }), dzien = dataPL(punkt.dateISO);
+    if (!c || punkt.type !== 'continue' || !dzien) return null;
+    var r = c.sprawdz(stan.punkty, { rodzaj: 'dodaj', punkt: punkt, przywracany: true });
+    if (r.ok) return null;
+    var podzial = c.podziel(c.ulozListe(stan.punkty.concat([punkt]), null)), ten = cyklZ(podzial, punkt);
+    var poprzedni = podzial.cykle[ten.numer - 2], koniec = poprzedni && poprzedni.zakonczenie;
+    // Włączenie, przed którym stoi wpis: swojego cyklu, a gdy wpis byłby sam w cyklu — najbliższe następne.
+    var wlaczenie = ten.wlaczenie || podzial.cykle.slice(ten.numer).map(function (x) { return x.wlaczenie; }).filter(Boolean)[0];
+    var powod = 'wpis nie pasuje do cyklu leczenia.';
+    if (r.wybor) {
+      if (!koniec) return null;
+      if (!(koniec.dateISO > punkt.dateISO)) powod = dzien + ' jest po Zakończeniu leczenia (' + c.opisPunktu(koniec) + '). Nowy cykl zaczyna się od Włączenia.';
+    } else if (r.kod === 'przed-wlaczeniem' && wlaczenie) {
+      powod = dzien + ' jest przed Włączeniem leczenia (' + c.opisPunktu(wlaczenie) + ').';
+    } else if (r.kod === 'przerwa' && koniec && wlaczenie) {
+      powod = dzien + ' wypada w przerwie między cyklami leczenia (Zakończenie ' + c.opisPunktu(koniec) + ', Włączenie ' + c.opisPunktu(wlaczenie) + ').';
+    } else if (r.kod === 'zmiana-substancji') {
+      var zLekiem = ten.punkty.filter(function (p) { return p !== punkt && c.substancja(p); });
+      var taSama = zLekiem.some(function (p) { return c.substancja(p) === c.substancja(punkt); });
+      if (zLekiem.length && !taSama) powod = 'wpis ma inny lek (' + nazwaLeku(punkt) + ') niż cykl leczenia (' + nazwaLeku(zLekiem[0]) + ').';
+    }
+    return 'Nie można przywrócić: ' + powod;
   }
 
   function przywroc(ctx, entryId) {
     if (!aktualny(ctx)) return Promise.resolve(null);
     var wpisP = Dz().wpisPoId(ctx.stan, entryId);
+    var odmowa = wpisP ? odmowaPrzywrocenia(ctx.stan, wpisP) : null;
+    if (odmowa) return Promise.reject(new Error(odmowa));
     var docpro = wpisP ? wDocPro(ctx, wpisP) : null;
     if (docpro) return Promise.reject(new Error(docpro.replace('poprawiasz go', 'dodajesz go ponownie')));
     delete ostatnieUsuniecie[ctx.patientId];
     return zapiszPlan(ctx, Dz().planPrzywrocenia(ctx.stan, ctx.patientId, entryId));
   }
 
-  function opisWersji(v) {
+  function zDnia(dateISO) { return dataPL(dateISO) ? 'z ' + dataPL(dateISO) : 'bez daty'; }
+
+  /** „Wpis z 20.11.2026 ma dwie różne wersje: 74,1 kg i 74,4 kg.” — makieta K1. */
+  function zdanieOWersjach(wpis) {
+    var wersje = Dz().doWyboru(wpis), roznice = Dz().roznice(wersje);
+    return 'Wpis ' + zDnia(wpis.punkt.dateISO) + ' ma ' + ileWersji(wersje) + (/^\d|^jedna/.test(roznice) ? ': ' : ' — ') +
+      roznice.replace(/(\d) (?=kg|cm)/g, '$1\u00a0').replace(/\.$/, '') + '.'; // liczba i jednostka w jednej linii; „… / tydz.” kończy zdanie jedną kropką
+  }
+
+  function ileWersji(wersje) {
+    return { 2: 'dwie różne wersje', 3: 'trzy różne wersje', 4: 'cztery różne wersje' }[wersje.length] || wersje.length + ' różnych wersji';
+  }
+
+  // Rodzaj i lek stoją na początku, bo od nich zależy cały cykl: wersje różne tylko tym nie mogą wyglądać tak samo.
+  // Wiek (zwykle wynika z daty, zależy od niego kryterium ChPL) i stan widać w oknie tylko wtedy, gdy się różnią.
+  function opisWersji(v, liscie) {
+    var liczba = function (pole) { return Dz().liczbaZRoznica(v.dane[pole], liscie.map(function (x) { return x.dane[pole]; })); };
     return [
-      ['Masa', liczbaPL(v.dane.weight, 1) + ' kg · ' + v.dane.weightSource],
-      ['Wzrost', v.dane.height != null ? liczbaPL(v.dane.height, 1) + ' cm · ' + v.dane.heightSource : '—'],
+      ['Rodzaj', Dz().TYPY[v.dane.type]],
+      ['Lek', nazwaLeku(v.dane) || '—'],
+      ['Masa', liczba('weight') + ' kg · ' + v.dane.weightSource],
+      ['Wzrost', v.dane.height != null ? liczba('height') + ' cm · ' + v.dane.heightSource : '—'],
       ['Data pomiaru', dataPL(v.dane.dateISO) || '—'],
+      ['Wiek', v.dane.ageYears + ' l. ' + v.dane.ageMonths + ' mies.'],
       ['Dawka', Dz().dawkaPL(v.dane.dose) || '—'],
       ['Komentarz', v.dane.comment || '—'],
       ['Stan', v.retracted ? 'usunięty' : 'w dzienniku']
@@ -2459,39 +3443,43 @@
 
   function konflikt(ctx, wpis) {
     if (!aktualny(ctx)) return null;
-    var liscie = wpis.liscie;
+    var liscie = Dz().doWyboru(wpis), brak = !!(wpis.brakuje && wpis.brakuje.length);
     var rozne = {};
-    var opisy = liscie.map(opisWersji);
+    var opisy = liscie.map(function (v) { return opisWersji(v, liscie); });
     opisy[0].forEach(function (_r, i) {
       var wart = opisy.map(function (o) { return o[i][1]; });
       if (wart.some(function (x) { return x !== wart[0]; })) rozne[i] = true;
     });
     var msg = el('div', { class: 'vdo-msg', role: 'status', 'aria-live': 'polite', hidden: true });
-    var karty = el('div', { class: 'vdo-versions' });
+    var karty = el('div', { class: 'vdo-versions vdo-zewn' });
     var tresc = el('div', {}, [
-      el('p', { class: 'vdo-note', text: 'Żadna wersja nie zniknęła. Wybierz, która jest prawidłowa. Do czasu wyboru ocena odpowiedzi wg ChPL czeka, jeśli wpis leży w oknie oceny.' }),
+      el('p', { class: 'vdo-note', text: (brak ? '' : 'Żadna wersja nie zniknęła. ') + 'Wybierz, która jest prawidłowa.' }),
+      brak ? el('p', { class: 'vdo-hint', text: dopisekJeszcze(wpis) + ' Zwykle dociera z synchronizacją. Z wyborem możesz na nią poczekać.' }) : null,
       karty,
-      el('p', { class: 'vdo-hint', text: 'Różnice są zaznaczone. Odrzucona wersja zostaje w historii wpisu.' }),
+      el('p', { class: 'vdo-hint', text: (Object.keys(rozne).length ? 'Różnice są zaznaczone.' : 'Wersje różnią się tylko sposobem zapisu.') +
+        (liscie.length > 2 ? ' Odrzucone wersje pozostają zapisane' : ' Odrzucona wersja pozostaje zapisana') + ' w danych pacjenta.' }),
       msg
     ]);
-    var o = okno('Wpis z ' + (dataPL(wpis.punkt && wpis.punkt.dateISO) || '—') + ' poprawiono na dwóch urządzeniach', ctx.nazwa || '', tresc, { homeContext: ctx.homeContext });
+    var o = okno('Ten wpis ma ' + ileWersji(liscie), [ctx.nazwa, 'wpis ' + zDnia(wpis.punkt && wpis.punkt.dateISO)].filter(Boolean).join(' · '), tresc, { homeContext: ctx.homeContext });
     if (!o) return null;
     liscie.forEach(function (v, idx) {
-      var b = el('button', { type: 'button', class: 'vilda-auth-btn vilda-auth-btn-primary', text: 'Zostaw tę wersję' });
+      var b = el('button', { type: 'button', class: 'vdo-btn', text: 'Zostaw tę wersję' });
       b.addEventListener('click', function () {
         if (ctx.homeContext && (!aktualny(ctx) || !o.isCurrent() || b.disabled)) return;
         Array.prototype.forEach.call(karty.querySelectorAll('button'), function (x) { x.disabled = true; });
-        zapiszPlan(ctx, Dz().planRozstrzygniecia(ctx.stan, ctx.patientId, wpis.entryId, v.id)).then(function () {
+        zapiszPlan(ctx, Dz().planRozstrzygniecia(ctx.stan, ctx.patientId, wpis.entryId, v)).then(function () {
           o.zamknij();
         }).catch(function (e) {
           Array.prototype.forEach.call(karty.querySelectorAll('button'), function (x) { x.disabled = false; });
           komunikat(msg, 'err', 'Nie zapisano wyboru: ' + (e && e.message ? e.message : 'błąd zapisu'));
         });
       });
-      var kto = (v.urzadzenie ? v.urzadzenie.charAt(0).toUpperCase() + v.urzadzenie.slice(1) : 'Urządzenie') + (v.createdAtISO ? ' · ' + chwilaPL(v.createdAtISO) : '');
+      var kto = (v.urzadzenie ? v.urzadzenie.charAt(0).toUpperCase() + v.urzadzenie.slice(1) : v.zLustra ? 'Zapis wizyty' : v.op === 'migracja' ? 'Dawna wizyta' : 'Urządzenie') +
+        (v.createdAtISO ? ' · ' + chwilaPL(v.createdAtISO) : '');
       karty.appendChild(el('section', { class: 'vdo-version', 'aria-label': 'Wersja ' + (idx + 1) }, [
         el('h3', { class: 'vdo-version-h', text: kto }),
         el('dl', { class: 'vdo-version-dl' }, opisy[idx].reduce(function (acc, r, i) {
+          if ((r[0] === 'Wiek' || r[0] === 'Stan') && !rozne[i]) return acc;
           acc.push(el('dt', { text: r[0] }));
           acc.push(el('dd', { class: rozne[i] ? 'vdo-diff' : null, text: r[1] }));
           return acc;
@@ -2502,7 +3490,120 @@
     return o;
   }
 
+  // ── Pozycja „Leczenie otyłości” w Karcie ─────────────────────────────────────────
+
+  // P-OTYLOSC-DO-KARTY, etap 2 (DO7; makieta przyjęta 2026-12-23): „Leczenie otyłości” jest osobną pozycją na liście
+  // leczeń Karty. Pozycja mówi to samo co karta pod nią, bo bierze stan, z którego karta się właśnie narysowała: sekcja()
+  // zapamiętuje go przy oddanym węźle, a leczenie(węzeł) oddaje skrót. Bez odczytu sejfu, bez zapisu, bez nowych obliczeń.
+  var stanySekcji = typeof w.WeakMap === 'function' ? new w.WeakMap() : null;
+
+  function zeStanem(wezel, stan) {
+    if (stanySekcji) stanySekcji.set(wezel, { stan: stan, skrot: null });
+    return wezel;
+  }
+
+  /** Nazwa leku jak w nagłówku karty leczenia (vilda_auth_ui.js, Fe i Vr): bez substancji w nawiasie i bez opisu podania. */
+  function lekKarty(cykl) {
+    function wybrany(p) { var t = p && p.drug != null ? String(p.drug).trim() : ''; return t === '– wybierz –' ? '' : t; }
+    var pelna = wybrany(cykl.punkty[cykl.punkty.length - 1]) || wybrany(cykl.wlaczenie || cykl.punkty[0]);
+    return pelna.split(' (')[0].split(' –')[0].split(' - ')[0].trim() || pelna;
+  }
+
+  /**
+   * Skrót leczenia dla listy leczeń Karty; wezel — sekcja „Wpisy leczenia” oddana przez sekcja(). null — nieznany węzeł.
+   *   stan — 'aktywny' | 'zakonczony' (ostatni cykl) | null (same usunięte wpisy); lek; wlaczenie (czy jest),
+   *   wlaczenieISO i zakonczenieISO ostatniego cyklu; ostatniISO — data ostatniego wpisu tego cyklu ('' gdy nie ma daty, też gdy
+   *   wcześniejsze ją mają); zmianaLeku — inna substancja w ostatnim cyklu niż przy Włączeniu (dawny zapis: dziś to nowy cykl);
+   *   cykl i zCykli; wpisy, usuniete, konflikty — liczby.
+   */
+  function leczenie(wezel) {
+    var z = stanySekcji && wezel ? stanySekcji.get(wezel) : null;
+    if (!z) return null;
+    if (z.skrot) return z.skrot;
+    var stan = z.stan, cs = cykle(stan), c = cs[cs.length - 1] || null;
+    var widoczne = stan.wpisy.filter(function (x) { return x.punkt; });
+    z.skrot = Object.freeze({
+      stan: c ? (c.stan === 'zakonczony' ? 'zakonczony' : 'aktywny') : null,
+      lek: c ? lekKarty(c) : '',
+      wlaczenie: !!(c && c.wlaczenie),
+      wlaczenieISO: c && c.wlaczenie && c.wlaczenie.dateISO || '',
+      zakonczenieISO: c && c.zakonczenie && c.zakonczenie.dateISO || '',
+      ostatniISO: c && c.punkty[c.punkty.length - 1].dateISO || '',
+      zmianaLeku: !!c && c.niezgodnosci.some(function (n) { return n.kod === 'zmiana-substancji'; }),
+      cykl: c ? cs.length : 0,
+      zCykli: cs.length,
+      wpisy: widoczne.length,
+      usuniete: stan.wpisy.filter(function (x) { return x.stan === 'usuniety'; }).length,
+      konflikty: stan.konflikty.length
+    });
+    return z.skrot;
+  }
+
+  /** „Włączenie w DocPro →” dla pacjenta bez wpisów (sekcja z okna „Wybierz rodzaj leczenia”): ta sama droga co przycisk karty.
+   *  opcje: patientId, isCurrent() — czy Karta wołającego nadal obowiązuje, navigationError(tekst). */
+  function wlaczenieWDocPro(opcje) {
+    var o = opcje || {};
+    if (!o.patientId || typeof o.isCurrent !== 'function') return Promise.resolve(false);
+    return doDocPro({
+      patientId: o.patientId, homeContext: null, navigationError: o.navigationError,
+      captureNavigation: function () {
+        return { isCurrent: function () { return o.isCurrent() === true; }, closeForNavigation: function () { return false; }, dispose: function () {} };
+      }
+    }, 'wlaczenie', null);
+  }
+
   // ── Sekcja w Karcie ──────────────────────────────────────────────────────────────
+
+  function wyborWersji(ctx, wpis, opis) {
+    return el('button', { type: 'button', class: 'vdo-btn', text: 'Wybierz wersję', 'aria-label': opis || null, onclick: function () { konflikt(ctx, wpis); } });
+  }
+
+  function znaneBrakujace(wpis) { return wpis.brakuje.filter(function (v) { return !v.nieznana; }); }
+
+  /** Wpis ma dwie wersje do wyboru, a zapis wizyty zna jeszcze inną. Po wyborze ocena już na nią nie czeka, więc lekarz musi o niej
+      wiedzieć przed wyborem; gdy dotrze później, Karta zapyta o nią jeszcze raz. */
+  function dopisekJeszcze(wpis) {
+    var znane = znaneBrakujace(wpis);
+    return znane.length
+      ? 'W zapisie wizyty jest jeszcze inna wersja tego wpisu (' + (Dz().roznice(znane, wpis.punkt) || 'różny sposób zapisu') + '), której nie ma na tym urządzeniu.'
+      : 'Przy zapisie wizyty ten wpis miał jeszcze inną wersję, której nie ma na tym urządzeniu.';
+  }
+
+  /** Dopisek przy wpisie, którego inną wersję zna tylko zapis wizyty (makieta K1). Wybierać nie ma czego. */
+  function dopisekBrakuje(ctx, wpis, policzySie) {
+    var znane = znaneBrakujace(wpis);
+    var roznice = znane.length ? Dz().roznice(znane, wpis.punkt) : '';
+    return 'Na tym urządzeniu brakuje innej wersji tego wpisu' +
+      (!znane.length ? ' (przy zapisie wizyty miał dwie)' : /^\d/.test(roznice) ? ' (' + roznice + ' w zapisie wizyty)'
+        : ' (w zapisie wizyty — ' + (roznice || 'różny sposób zapisu') + ')') +
+      '. Zwykle dociera z synchronizacją. Jeżeli się nie pojawi, sprawdź wpis i zapisz go' + (wDocPro(ctx, wpis) ? ' w DocPro' : '') +
+      ', nawet bez zmian.' + (policzySie ? ' Wtedy ocena policzy się sama.' : '');
+  }
+
+  function dopisekPowtorka(ctx, wpis) {
+    if (wpis.zbedne) return 'To Zakończenie ma datę Włączenia, którego powtórkę aplikacja liczy już raz. Jeżeli dopisano je, żeby rozdzielić powtórzone wpisy, usuń je w DocPro.';
+    if (wpis.punkt.type !== 'continue' && wpis.punkt.type === wpis.powtarza.type && wpis.punkt.dateISO === wpis.powtarza.dateISO &&
+      Number(wpis.punkt.weight) !== Number(wpis.powtarza.weight)) {
+      return 'Drugie ' + (wpis.punkt.type === 'end' ? 'Zakończenie' : 'Włączenie') + ' ' + zDnia(wpis.powtarza.dateISO) + '. Jeżeli to ten sam zapis z innego urządzenia, usuń jeden z nich w DocPro.';
+    }
+    return 'Możliwa powtórka wpisu ' + zDnia(wpis.powtarza.dateISO) + '. Jeżeli to ten sam pomiar, usuń jeden z nich' +
+      (wDocPro(ctx, wpis) ? ' w DocPro' : '') + '.';
+  }
+
+  /** Co aplikacja liczy raz: powtórki dołączone do widocznych wpisów (makieta K3). Tylko do sprawdzenia, bez przycisków. */
+  function polaczonePowtorki(wpisy) {
+    return wpisy.reduce(function (r, x) {
+      return r.concat((x.powtorki || []).map(function (c) {
+        var v = c.liscie[c.liscie.length - 1], data = zDnia(x.punkt.dateISO);
+        return el('li', { class: 'vdo-item vdo-item-copy' }, [
+          el('span', {}, [(dataPL(v.dane.dateISO) || 'bez daty') + ' · ' + Dz().TYPY[v.dane.type] + ' · ' + liczbaPL(v.dane.weight, 1) + ' kg ', odznaka(v.dane.weightSource)]),
+          el('p', { class: 'vdo-dop', text: v.retracted
+            ? 'Zapisana drugi raz przy synchronizacji, potem usunięta. Liczy się wpis ' + data + '.'
+            : 'Zapisana drugi raz przy synchronizacji. Liczy się raz, jako wpis ' + data + '. Żaden zapis nie został usunięty.' })
+        ]);
+      }));
+    }, []);
+  }
 
   function sekcja(opcje) {
     var o = opcje || {};
@@ -2547,11 +3648,12 @@
     var pokazWszystkie = !!rozwiniete[o.patientId];
     var lista = el('ul', { class: 'vdo-list', 'aria-label': 'Wpisy leczenia, od najnowszego' });
     wiersze.forEach(function (x, idx) {
-      if (!pokazWszystkie && idx >= POKAZ_NA_START) return;
+      // Wpis z dwiema wersjami albo z brakującą jest na liście zawsze: ocena wg ChPL i baner odsyłają właśnie do niego.
+      if (!pokazWszystkie && idx >= POKAZ_NA_START && x.stan !== 'konflikt' && !(x.brakuje && x.brakuje.length)) return;
       var p = x.punkt;
       var akcje = el('div', { class: 'vdo-row-actions' });
       if (x.stan === 'konflikt') {
-        akcje.appendChild(el('button', { type: 'button', class: 'vdo-btn', text: 'Wybierz wersję', onclick: function () { konflikt(ctx, x); } }));
+        akcje.appendChild(wyborWersji(ctx, x));
       } else if (wDocPro(ctx, x)) {
         var idPowodu = 'vdoWhy-' + o.patientId + '-' + idx;
         akcje.appendChild(el('button', { type: 'button', class: 'vdo-btn vdo-btn-docpro', text: 'Edytuj w DocPro →', title: wDocPro(ctx, x), 'aria-describedby': idPowodu, onclick: function () { if (aktualny(ctx)) doDocPro(ctx, 'edytuj', x); } }));
@@ -2571,7 +3673,12 @@
           el('span', { class: 'vdo-meas' }, p.height > 0 ? [liczbaPL(p.height, 1) + ' cm ', odznaka(p.heightSource)] : ['wzrost —']),
           bmi != null ? el('span', { class: 'vdo-bmi', text: 'BMI ' + liczbaPL(bmi, 1) }) : null
         ]),
-        x.stan === 'konflikt' ? el('p', { class: 'vdo-conflict-t', text: 'Dwie wersje tego wpisu (poprawiony na dwóch urządzeniach albo w dwóch kartach). Wybierz prawidłową.' }) : null,
+        x.stan === 'konflikt' ? el('p', { class: 'vdo-conflict-t', text: Dz().doWyboru(x).length > 2
+          ? 'Kilka wersji tego wpisu (poprawiony na kilku urządzeniach albo w kilku kartach). Wybierz prawidłową.'
+          : 'Dwie wersje tego wpisu (poprawiony na dwóch urządzeniach albo w dwóch kartach). Wybierz prawidłową.' }) : null,
+        x.brakuje && x.brakuje.length ? el('p', { class: 'vdo-dop', text: x.stan === 'konflikt' ? dopisekJeszcze(x)
+          : dopisekBrakuje(ctx, x, typeof o.ocenaPoWpisie === 'function' && o.ocenaPoWpisie(x)) }) : null,
+        x.powtarza || x.zbedne ? el('p', { class: 'vdo-dop', text: dopisekPowtorka(ctx, x) }) : null,
         p.comment ? el('p', { class: 'vdo-comment', text: p.comment }) : null,
         akcje
       ]));
@@ -2592,20 +3699,31 @@
       dawne = el('p', { class: 'vdo-hint', text: 'Wpisy z dawnych wizyt przeniesione ze źródłem „gabinet”.' });
       if (!karta) dolne.push(dawne);
     }
-    if (usuniete.length) {
-      var otwarte = !!usunieteRozwiniete[o.patientId];
-      var przyciskU = el('button', { type: 'button', class: 'vdo-more', 'aria-expanded': otwarte ? 'true' : 'false', text: 'Usunięte wpisy (' + usuniete.length + ') ' + (otwarte ? '▴' : '▾') });
-      przyciskU.addEventListener('click', function () {
+    function zwijana(nazwa, liczba, rozwiniete) {
+      var otwarte = !!rozwiniete[o.patientId];
+      var przycisk = el('button', { type: 'button', class: 'vdo-more', 'aria-expanded': otwarte ? 'true' : 'false', text: nazwa + ' (' + liczba + ') ' + (otwarte ? '▴' : '▾') });
+      przycisk.addEventListener('click', function () {
         if (!aktualny(ctx)) return;
-        usunieteRozwiniete[o.patientId] = !usunieteRozwiniete[o.patientId];
+        rozwiniete[o.patientId] = !rozwiniete[o.patientId];
         if (typeof o.onRysuj === 'function') o.onRysuj(); else if (typeof o.onZmiana === 'function') o.onZmiana();
       });
-      dolne.push(przyciskU);
-      if (otwarte) {
+      dolne.push(przycisk);
+      return otwarte;
+    }
+    if (usuniete.length) {
+      if (zwijana('Usunięte wpisy', usuniete.length, usunieteRozwiniete)) {
         dolne.push(el('ul', { class: 'vdo-list vdo-list-deleted' }, usuniete.map(function (x) {
-          var d = x.biezaca.dane;
+          var d = x.biezaca.dane, odmowa = odmowaPrzywrocenia(stan, x);
+          var opis = el('span', { text: (dataPL(d.dateISO) || 'bez daty') + ' · ' + Dz().TYPY[d.type] + ' · ' + liczbaPL(d.weight, 1) + ' kg' });
+          if (odmowa) {
+            var idPowodu = 'vdoOdmowa-' + x.entryId;
+            return el('li', { class: 'vdo-item vdo-item-copy' }, [
+              el('div', { class: 'vdo-item-head' }, [opis, el('button', { type: 'button', class: 'vdo-btn', text: 'Przywróć', disabled: true, 'aria-describedby': idPowodu })]),
+              el('p', { id: idPowodu, class: 'vdo-dop', text: odmowa })
+            ]);
+          }
           return el('li', { class: 'vdo-item vdo-item-deleted' }, [
-            el('span', { text: (dataPL(d.dateISO) || 'bez daty') + ' · ' + Dz().TYPY[d.type] + ' · ' + liczbaPL(d.weight, 1) + ' kg' }),
+            opis,
             wDocPro(ctx, x)
               ? el('button', { type: 'button', class: 'vdo-btn vdo-btn-docpro', text: 'Dodaj ponownie w DocPro →', title: wDocPro(ctx, x).replace('poprawiasz go', 'dodajesz go ponownie'), onclick: function () { if (aktualny(ctx)) doDocPro(ctx, 'ponownie', x); } })
               : el('button', { type: 'button', class: 'vdo-btn', text: 'Przywróć', onclick: function () { zBledem(przywroc(ctx, x.entryId)); } })
@@ -2613,13 +3731,18 @@
         })));
       }
     }
+    var powtorki = polaczonePowtorki(wiersze);
+    if (powtorki.length && zwijana('Połączone powtórki', powtorki.length, powtorkiRozwiniete)) {
+      dolne.push(el('ul', { class: 'vdo-list vdo-list-copies' }, powtorki));
+    }
 
     var cofnij = null;
     var u = ostatnieUsuniecie[o.patientId];
     if (u) {
       var wpisU = Dz().wpisPoId(stan, u.entryId);
       if (wpisU && wpisU.stan === 'usuniety') {
-        cofnij = el('div', { class: 'vdo-msg vdo-msg-info', role: 'status' }, [
+        // Po usunięciu przebieg mógł się zmienić (np. Zakończenie dodane w DocPro). Powód stoi wtedy przy wpisie w „Usuniętych”.
+        if (!odmowaPrzywrocenia(stan, wpisU) && !wDocPro(ctx, wpisU)) cofnij = el('div', { class: 'vdo-msg vdo-msg-info', role: 'status' }, [
           el('span', { class: 'vdo-msg-t', text: 'Wpis z ' + (dataPL(u.dateISO) || 'dziennika') + ' usunięty z dziennika.' }),
           el('div', { class: 'vdo-msg-actions' }, [
             el('button', { type: 'button', class: 'vdo-btn', text: 'Cofnij', onclick: function () { zBledem(przywroc(ctx, u.entryId)); } })
@@ -2630,11 +3753,20 @@
       }
     }
 
-    var konflikty = stan.konflikty.length
+    // W karcie — pasek pod jej nagłówkiem (makieta K1), po jednym zdaniu z przyciskiem na wpis; bez karty — komunikat nad listą.
+    var pasek = karta && stan.konflikty.length
+      ? el('div', { class: 'vdo-msg vdo-msg-err vdo-zewn vdo-wersje', role: 'status' }, wiersze.filter(function (x) { return x.stan === 'konflikt'; }).map(function (x) {
+        return el('div', { class: 'vdo-wersje-wpis' }, [
+          el('p', { text: zdanieOWersjach(x) }),
+          wyborWersji(ctx, x, 'Wybierz wersję wpisu ' + zDnia(x.punkt.dateISO))
+        ]);
+      }))
+      : null;
+    var konflikty = !karta && stan.konflikty.length
       ? el('div', { class: 'vdo-msg vdo-msg-err', role: 'status' }, [
         el('span', { class: 'vdo-msg-t', text: stan.konflikty.length === 1
           ? 'Jeden wpis ma dwie wersje — wybierz prawidłową (przycisk „Wybierz wersję” przy wpisie).'
-          : stan.konflikty.length + ' wpisy mają po dwie wersje — wybierz prawidłowe.' })
+          : stan.konflikty.length + (/(^|[^1])[2-4]$/.test(stan.konflikty.length) ? ' wpisy mają' : ' wpisów ma') + ' po dwie wersje — wybierz prawidłowe.' })
       ])
       : null;
 
@@ -2653,16 +3785,16 @@
         o.wyjscie.akcje = akcje;
         o.wyjscie.komunikat = msgDodaj;
         o.wyjscie.liczba = widoczne.length;
+        o.wyjscie.pasek = pasek;
       }
-      return el('section', { class: 'vdo vdo-karta', 'aria-label': 'Wpisy leczenia' }, [
+      return zeStanem(el('section', { class: 'vdo vdo-karta', 'aria-label': 'Wpisy leczenia' }, [
         jakDziala(o.patientId, [wstep, podpowiedz, dawne]),
-        konflikty,
         cofnij,
         msg,
         lista
-      ].concat(dolne));
+      ].concat(dolne)), stan);
     }
-    return el('section', { class: 'vdo', 'aria-labelledby': 'vdoTytul-' + o.patientId }, [
+    return zeStanem(el('section', { class: 'vdo', 'aria-labelledby': 'vdoTytul-' + o.patientId }, [
       el('div', { class: 'vdo-head' }, [
         el('div', {}, [
           el('h3', { id: 'vdoTytul-' + o.patientId, class: 'vdo-title', text: 'Wpisy leczenia' }),
@@ -2675,7 +3807,7 @@
       cofnij,
       msg,
       lista
-    ].concat(dolne));
+    ].concat(dolne)), stan);
   }
 
   // P-KARTA-LECZENIE, etap 2: objaśnienia sekcji w karcie — pod łączem rozwijanym (stan per pacjent, jak „Pokaż
@@ -2701,6 +3833,8 @@
   w.VildaDziennikOtylosciUI = Object.freeze({
     VERSION: VERSION,
     sekcja: sekcja,
+    leczenie: leczenie,
+    wlaczenieWDocPro: wlaczenieWDocPro,
     _internal: Object.freeze({ podpowiedzOkna: podpowiedzOkna, aktywnyCykl: aktywnyCykl, celSkoku: celSkoku, powodKrotki: powodKrotki })
   });
 }(typeof window !== 'undefined' ? window : this));

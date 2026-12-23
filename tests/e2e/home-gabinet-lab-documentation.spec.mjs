@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { prepareGabinet, choosePatient } from '../support/gabinet-patient-fixture.mjs';
-import { readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { wybierzBadanie } from '../support/lab-historia-dane.mjs';
@@ -31,7 +31,11 @@ async function openLab(page) {
   const menu = await visibleChromeMenu(page);
   await menu.locator('a[href="przelicznik-jednostek.html"]').click();
   await expect(page.locator('iframe.app-pane[title="Jednostki laboratoryjne"]')).toBeVisible();
-  return shellFrame(page, 'Jednostki laboratoryjne');
+  const lab = await shellFrame(page, 'Jednostki laboratoryjne');
+  // Fikcyjny plan Startu wymaga potwierdzenia także w dokumencie Lab: przypięcie wyniku i pakiet
+  // czekają na sprawdzenie planu (#1366, #1367), jak w lab-zmiana-pacjenta.spec.mjs.
+  await useSavedFixturePlan(lab);
+  return lab;
 }
 
 async function fillPackage(lab) {
@@ -128,6 +132,9 @@ test('F5 w Lab po przejściu przez Notatnik zachowuje szkic i przypisuje oba wyn
   await openLab(page);
   await page.reload({waitUntil:'load'});
   const lab = await shellFrame(page, 'Jednostki laboratoryjne');
+  // Po F5 nowe dokumenty Lab i Startu (w tle, potwierdza dane wizyty dla pakietu) potwierdzają
+  // zapisany fikcyjny plan. Bez planu Start czeka z odtworzeniem wizyty (growth-plan-pending, #1362).
+  await useSavedFixturePlan(lab, await shellFrame(page, 'Start'));
   await fillPackage(lab);
   expect(await visits(lab, patientId)).toEqual(before);
   await savePackage(lab);

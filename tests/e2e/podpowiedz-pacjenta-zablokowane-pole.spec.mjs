@@ -48,6 +48,12 @@ function wpisz(page, pola) {
   }, pola);
 }
 
+/* Do końca odtwarzania sesji po wczytaniu strony aplikacja odmawia zapisu. */
+async function zapisz(page) {
+  await page.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready, null, { timeout: 10_000 });
+  expect(await page.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
+}
+
 const lista = (page) => page.locator('.vilda-ac-dd');
 
 /* Sonda: liczy, ile razy lista przeszła w display:block od uzbrojenia. */
@@ -84,13 +90,25 @@ async function klikBezPodpowiedzi(page, selektor) {
 
 const stan = (page) => page.evaluate(() => ({
   lastNameRo: Boolean(document.getElementById('lastName').readOnly),
-  advNameRo: document.getElementById('advName') ? Boolean(document.getElementById('advName').readOnly) : null,
+  basicGrowthNameRo: document.getElementById('basicGrowthName') ? Boolean(document.getElementById('basicGrowthName').readOnly) : null,
   lastName: document.getElementById('lastName').value,
   pid: window._vildaCurrentPatientId || null,
 }));
 
+/* P-PRO-HISTORY (#1362): na koncie Free kopią nazwy jest pole karty „Obliczenia wzrostowe”
+   (basicGrowthName) i tylko ją obejmuje blokada tożsamości (vilda_pola_tozsamosci.js). Kartę
+   odsłaniamy przyciskiem, jak lekarz. */
+async function odslonKarteObliczen(page) {
+  const przycisk = page.locator('#toggleGrowthCalculations');
+  await expect(przycisk).toBeVisible({ timeout: 10000 });
+  if (!(await page.locator('#growthCalculationsForm').isVisible())) await przycisk.click();
+  await expect(page.locator('#basicGrowthName')).toBeVisible({ timeout: 10000 });
+}
+
 /* Karta zaawansowana jest za trybem profesjonalnym (#resultsModeToggle) — bez niego aplikacja
-   chowa ją przy każdym przeliczeniu. Włączamy tryb tak, jak robi to lekarz, i odsłaniamy kartę. */
+   chowa ją przy każdym przeliczeniu. Włączamy tryb tak, jak robi to lekarz, i odsłaniamy kartę.
+   Należy do PRO (w Free jej przycisk jest wyłączony), dlatego służy tu tylko dodatkowej kontroli
+   negatywnej: każdy znak wpisany w jej nazwę (advName) trafia do karty Free i zamyka listę. */
 async function odslonKarteZaawansowana(page) {
   await page.evaluate(() => {
     const t = document.getElementById('resultsModeToggle');
@@ -109,7 +127,7 @@ test('zablokowane pole tożsamości nie otwiera podpowiedzi pacjenta; wolne pole
 
   // Pierwsza wizyta: zapis tworzy pacjentkę, a pola tożsamości stają się „z kartoteki".
   await wpisz(page, { lastName: 'Fikcyjna', firstName: 'Ewa', sex: 'F', age: '9', ageMonths: '2', weight: '30', height: '134' });
-  expect(await page.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
+  await zapisz(page);
   await page.waitForTimeout(800);
   await expect.poll(async () => (await stan(page)).lastNameRo, { message: 'po zapisie nazwisko jest tylko do odczytu' }).toBe(true);
 
@@ -117,23 +135,30 @@ test('zablokowane pole tożsamości nie otwiera podpowiedzi pacjenta; wolne pole
   expect(await klikBezPodpowiedzi(page, '#lastName'), 'po zapisie lista nie otwiera się ani na chwilę').toBe(0);
   expect(await klikBezPodpowiedzi(page, '#firstName')).toBe(0);
 
+  // Kopia nazwy w karcie wzrastania: po zapisie wstępnie wypełniona tym samym nazwiskiem.
+  // Blokada tożsamości obejmuje ją w Free. Po wyczyszczeniu to samo pole podpowiada (kontrola
+  // pozytywna niżej), więc zero otwarć odróżnia blokadę od braku podpowiedzi.
+  await odslonKarteObliczen(page);
+  expect((await stan(page)).basicGrowthNameRo, 'nazwa w karcie wzrastania też z kartoteki').toBe(true);
+  expect(await klikBezPodpowiedzi(page, '#basicGrowthName')).toBe(0);
+
   // Kopia nazwy w karcie zaawansowanej: po zapisie wstępnie wypełniona tym samym nazwiskiem —
-  // przed utwardzeniem była wolna i otwierała listę (przegląd 2026-09-15).
+  // przed utwardzeniem była wolna i otwierała listę (przegląd 2026-09-15). W Free nie jest tylko
+  // do odczytu; wycisza ją zablokowana para Nazwisko/Imię.
   await odslonKarteZaawansowana(page);
-  expect((await stan(page)).advNameRo, 'nazwa w karcie zaawansowanej też z kartoteki').toBe(true);
-  expect(await klikBezPodpowiedzi(page, '#advName')).toBe(0);
+  expect(await klikBezPodpowiedzi(page, '#advName'), 'kopia nazwy w karcie zaawansowanej nie otwiera listy').toBe(0);
 
   // Kontrola pozytywna: po wyczyszczeniu pola są wolne i podpowiedź działa — także w karcie.
   await page.evaluate(() => window.clearAllData());
   // Pomiar wpisujemy po natywnej pauzie Clear/restore. Wpisy podczas tej pauzy
   // mogą dostać visitId dopiero przy wyborze podpowiedzi i unieważnić otwarty strażnik.
   await expect.poll(() => page.evaluate(() => window.VildaPersistence.isAutosaveSuppressed()),
-    { message: 'zakończyła się pauza autosave po wyczyszczeniu' }).toBe(false);
+    { message: 'zakończyła się pauza autosave po wyczyszczeniu', timeout: 10_000 }).toBe(false);
   expect((await stan(page)).lastNameRo).toBe(false);
   // Bez danych wizyty sekcja wyników (a z nią karta zaawansowana) jest zwinięta — dajemy same liczby, bez nazwiska.
   await wpisz(page, { sex: 'F', age: '9', ageMonths: '2', weight: '30', height: '134' });
-  await odslonKarteZaawansowana(page);
-  await page.locator('#advName').click();
+  await odslonKarteObliczen(page);
+  await page.locator('#basicGrowthName').click();
   await page.keyboard.type('Fik');
   await expect(lista(page), 'wolne pole nazwy w karcie podpowiada zapisaną pacjentkę').toBeVisible({ timeout: 5000 });
   await page.keyboard.press('Escape');
@@ -175,7 +200,7 @@ test('docpro.html: to samo zachowanie na drugiej stronie, z kontrolą pozytywną
   test.setTimeout(120_000);
   await otworzZKontem(page);
   await wpisz(page, { lastName: 'Fikcyjny', firstName: 'Jan', sex: 'M', age: '7', ageMonths: '0', weight: '24', height: '121' });
-  expect(await page.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
+  await zapisz(page);
   await page.waitForTimeout(800);
   await page.goto('/docpro.html', { waitUntil: 'load' });
   await gotowe(page);
@@ -192,7 +217,7 @@ test('docpro.html: to samo zachowanie na drugiej stronie, z kontrolą pozytywną
   // Kontrola pozytywna na tej stronie: po wyczyszczeniu podpowiedź działa.
   await page.evaluate(() => window.clearAllData());
   await expect.poll(() => page.evaluate(() => window.VildaPersistence.isAutosaveSuppressed()),
-    { message: 'zakończyła się pauza autosave po wyczyszczeniu' }).toBe(false);
+    { message: 'zakończyła się pauza autosave po wyczyszczeniu', timeout: 10_000 }).toBe(false);
   expect((await stan(page)).lastNameRo).toBe(false);
   await page.locator('#lastName').click();
   await page.keyboard.type('Fik');

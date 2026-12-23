@@ -8,7 +8,7 @@ import { installUiIntentFixture } from '../fixtures/ui-intent-unit-fixture.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const exporterSource=fs.readFileSync(path.join(root,'vilda_data_import_export.js'),'utf8');
 const panelSource=fs.readFileSync(path.join(root,'vilda_panel_pacjent.js'),'utf8');
-const consumerSource=fs.readFileSync(path.join(root,'gh_therapy_monitor.js'),'utf8');
+const consumerSource=fs.readFileSync(path.join(root,'vilda_skok_docpro.js'),'utf8');
 const initSource=fs.readFileSync(path.join(root,'vilda_init.js'),'utf8');
 const customSource=fs.readFileSync(path.join(root,'custom-fixes.js'),'utf8');
 const visitSource=fs.readFileSync(path.join(root,'vilda_visit_context.js'),'utf8');
@@ -70,7 +70,7 @@ function environment({session=X,sourcePatient=ID_X,initialPid=null,publisher=tru
  const initialApply=vi.fn(()=>{win._vildaCurrentPatientId=sourcePatient;return true});
  const options={persistence,collectUserData:()=>clone(current||X),anyDataEntered:()=>false,applyLoadedData:initialApply,vildaAppOnReady:(_name,fn)=>appReady.push(fn)};
  const applied=vi.fn(value=>api.applyLoadedData(value)),highlight=vi.fn();win.applyLoadedData=applied;
- const start=consumerSource.indexOf('// A GH navigation intent waits for the FIRST restore'),end=consumerSource.indexOf('function init() {',start);
+ const start=consumerSource.indexOf('// A GH navigation intent waits for the FIRST restore'),end=consumerSource.indexOf('function start() {',start);
  if(start<0||end<0)throw new Error('Actual consumer source missing');
  const N=new Function('window','document','_scrollToGhPoint','setTimeout',consumerSource.slice(start,end)+';return _consumeGhJump;')(win,doc,highlight,setTimeout);
  const calls=[];let guardMode='cancel';
@@ -342,6 +342,10 @@ describe('native startup of an unassigned visit with a populated form', () => {
       h.persistence.writeMainSession.mockClear();
       const source = h.api.confirmedDraftSource(JSON.stringify(stored), 'fictional-account');
       expect(source).toBe(cause === 'same' || cause === 'no renal section' ? writer : null);
+      expect(h.api.confirmedDraftSource(JSON.stringify(stored), 'fictional-account', 'docpro')).toBe(source);
+      // Klirens judges its own copy itself. Everything else stays exact for it, too.
+      const renalOnly = ['different result', 'different time', 'missing', 'read failed'].includes(cause);
+      expect(h.api.confirmedDraftSource(JSON.stringify(stored), 'fictional-account', 'klirens')).toBe(renalOnly ? writer : source);
       expect(h.win.VildaPanelPacjent.canWriteSession()).toBe(false);
       expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
     },
@@ -378,15 +382,21 @@ describe('native startup of an unassigned visit with a populated form', () => {
   );
 
   it.each(['child', 'adult', 'confirmed result', 'reading error', 'unconfirmed', 'new session', 'account',
-    'person', 'measurement', 'specimen', 'extra result', 'source', 'history', 'changed after read', 'different visit'])(
+    'person', 'measurement', 'specimen', 'extra result', 'source', 'history', 'changed after read', 'different visit',
+    'own empty copy', 'own empty copy of an adult', 'copy with a result', 'copy with zero', 'copy of another person',
+    'copy with another weight', 'copy with a selected formula', 'copy with a preserved value', 'copy with an extra field',
+    'copy with an extra summary', 'withheld copy', 'own blank copy', 'blank copy with zero', 'blank copy with another weight', 'blank copy with another name', 'result in both the form and the copy',
+    'own blank copy restored at start', 'own blank copy restored at start, also in the draft',
+    'blank copy restored at start with a preserved result', 'blank copy restored at start with another preserved name',
+    'blank copy restored at start, another weight in the draft copy', 'blank copy restored at start, result in the draft copy'])(
     'a fresh renal pane can only use an authenticated projection of its own draft (%s)', async cause => {
       const h = anonymousShell();
-      if (cause === 'adult') h.inputs.get('age').value = '32';
+      if (cause === 'adult' || cause === 'own empty copy of an adult') h.inputs.get('age').value = '32';
       const stored = { ...h.api.captureCurrentUserDataReadOnly(), visit: h.visit };
       const renal = {
         version: 2, currentVersion: 'basic', selectedFormula: '', preservedInputs: {},
         inputs: { fullName: stored.name, age: h.inputs.get('age').value, weight: '46', height: '158', sex: 'M' },
-        summary: { clcr: [{ text: `Powierzchnia ciała (${cause === 'adult' ? 'Du Bois' : 'Haycock'}) 1.42\u202fm²`, isOut: false }] },
+        summary: { clcr: [{ text: `Powierzchnia ciała (${cause.endsWith('adult') ? 'Du Bois' : 'Haycock'}) 1.42\u202fm²`, isOut: false }] },
         savedAtISO: '2026-11-04T10:21:11Z',
       };
       h.inputs.set('clcrForm', {});
@@ -404,7 +414,35 @@ describe('native startup of an unassigned visit with a populated form', () => {
         stored.clcr = clone(renal);
         stored.clcr.savedAtISO = '2026-11-04T09:11:10Z';
       }
-      h.persistence.readClcrSession = () => {
+      // Klirens can store its own form before the main session is compared.
+      const copy = { ...clone(renal), savedAtISO: '2026-11-04T10:21:10Z' };
+      if (cause === 'result in both the form and the copy') renal.inputs.Scr = copy.inputs.Scr = '0.72';
+      if (cause === 'copy with a result') copy.inputs.Scr = '0.72';
+      if (cause === 'copy with zero') copy.inputs.Scr = '0';
+      if (cause === 'copy of another person') copy.inputs.fullName = 'Inna osoba';
+      if (cause === 'copy with another weight') copy.inputs.weight = '47';
+      if (cause === 'copy with a selected formula') copy.selectedFormula = 'egfr_cr_cys';
+      if (cause === 'copy with a preserved value') copy.preservedInputs = { Scr: '0.72' };
+      if (cause === 'copy with an extra field') copy.sampleTakenAt = '2026-11-01';
+      if (cause === 'copy with an extra summary') copy.summary.clcr.push({ text: 'ACR', isOut: false });
+      if (cause.includes('blank copy')) {
+        for (const key of ['fullName', 'age', 'weight', 'height', 'sex']) copy.inputs[key] = '';
+        copy.summary.clcr = [];
+      }
+      if (cause === 'blank copy with zero') copy.inputs.Scr = '0';
+      // Restoring any own copy at page start keeps the default control values beside the visible ones.
+      if (cause.includes('restored at start')) Object.assign(renal, { preserveAcrossVersions: true,
+        preservedInputs: { fullName: '', age: renal.inputs.age, weight: '46', height: '158', sex: 'M' } });
+      if (cause.endsWith('with a preserved result')) renal.preservedInputs.Scr = '0.72';
+      if (cause.endsWith('with another preserved name')) renal.preservedInputs.fullName = 'Inna osoba';
+      if (cause.includes('the draft')) stored.clcr = clone(copy);
+      if (cause.endsWith('another weight in the draft copy')) stored.clcr.inputs.weight = '47';
+      if (cause.endsWith('result in the draft copy')) stored.clcr.inputs.Scr = '0.72';
+      if (cause === 'blank copy with another weight') copy.inputs.weight = '47';
+      if (cause === 'blank copy with another name') copy.inputs.fullName = 'Inna osoba';
+      const ownCopy = cause.includes('copy');
+      h.persistence.readClcrSession = options => {
+        if (ownCopy) return options?.fieldsOnly ? { inputs: {}, preservedInputs: {} } : cause === 'withheld copy' ? null : clone(copy);
         if (cause === 'reading error') throw new Error('storage');
         if (cause === 'different visit') return { ...stored.clcr, savedAtISO: '2026-11-03T12:00:00Z' };
         return stored.clcr;
@@ -417,7 +455,8 @@ describe('native startup of an unassigned visit with a populated form', () => {
       };
       h.setSession(stored);
       await h.finishBoot();
-      const accepted = ['child', 'adult', 'confirmed result'].includes(cause);
+      const accepted = ['child', 'adult', 'confirmed result', 'own empty copy', 'own empty copy of an adult', 'own blank copy',
+        'own blank copy restored at start', 'own blank copy restored at start, also in the draft'].includes(cause);
       expect(h.readVisit()).toEqual(accepted ? h.visit : null);
       expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
       expect(h.initialApply).not.toHaveBeenCalled();
@@ -812,6 +851,28 @@ describe('actual GH N handles one intent before its first guard',()=>{
   h.removeModal();h.calls[0].onProceed();expect(h.applied).not.toHaveBeenCalled();expect(h.win._vildaCurrentPatientId).toBe('fictional-unproved-patient');
  });
  it('rejects a late onProceed after the actual session ticket changed',async()=>{const h=environment({initialPid:ID_X});await h.finishBoot();h.guardMode('hold');await h.intent();await h.N();h.lock();h.removeModal();h.calls[0].onProceed();expect(h.applied).not.toHaveBeenCalled()});
+ // P-PRO-HISTORY: „Odrzuć” czyści formularz, a wyczyszczony formularz kończy ten skok. Lekarz musi się o tym dowiedzieć.
+ it.each(['po pytaniu','bez pytania, gdy formularz był pusty'])('mówi raz, że leczenia nie otwarto, gdy wyjście z konfliktu planu wyczyściło formularz %s',async kind=>{
+  const h=environment({initialPid:ID_X});await h.finishBoot();h.win.alert=vi.fn();
+  const clear=()=>{h.ss.removeItem('vildaCurrentPatientId');h.win.dispatchEvent({type:'vilda:user-state-cleared'})};
+  if(kind==='po pytaniu'){
+   h.guardMode('hold');await h.intent();await h.N();expect(h.calls).toHaveLength(1);
+   h.removeModal();clear();await flush();h.calls[0].onProceed();
+  }else{
+   h.win.VildaUnsavedGuard.run=options=>{clear();setTimeout(options.onProceed,0)};
+   await h.intent();await h.N();vi.advanceTimersByTime(0);
+  }
+  await flush();
+  expect(h.win.alert.mock.calls).toEqual([['Nie otwarto wybranego leczenia. Wybierz pacjenta ponownie.']]);
+  expect(h.applied).not.toHaveBeenCalled();expect(h.highlight).not.toHaveBeenCalled();
+  expect(h.ss.getItem('vildaCurrentPatientId')).toBeNull();expect(h.ss.getItem('vilda:gh-jump')).toBeNull();
+ });
+ it.each(['rezygnacja','czyszczenie przed pytaniem'])('nie pokazuje tego komunikatu, gdy skok kończy %s',async kind=>{
+  const h=environment({initialPid:ID_X});h.win.alert=vi.fn();
+  if(kind==='rezygnacja'){await h.finishBoot();h.guardMode('cancel');await h.intent();await h.N();expect(h.calls).toHaveLength(1)}
+  else{await h.intent();const pending=h.N();await flush();h.win.dispatchEvent({type:'vilda:user-state-cleared'});await h.finishBoot();await pending;expect(h.calls).toHaveLength(0)}
+  expect(h.win.alert).not.toHaveBeenCalled();expect(h.applied).not.toHaveBeenCalled();
+ });
  it('fails closed when the guard module is absent',async()=>{const h=environment({initialPid:ID_X});await h.finishBoot();delete h.win.VildaUnsavedGuard;await h.intent();await h.N();expect(h.applied).not.toHaveBeenCalled();expect(h.ss.getItem('vilda:gh-jump')).toBeNull()});
 });
 

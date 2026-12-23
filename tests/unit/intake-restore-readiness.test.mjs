@@ -240,6 +240,43 @@ describe('actual shared-restore finalizer boundary', () => {
   });
 });
 
+// P-SPOZYCIE-F5-WIERSZ: do końca obliczenia window.intakeHistory opisuje wiersze sprzed zmiany.
+// Kolektor (vilda_data_import_export.js) poznaje taką tablicę po oznaczeniu i bierze wtedy wiersze tabeli.
+describe('P-SPOZYCIE-F5-WIERSZ: oznaczenie wyniku sprzed zmiany wiersza', () => {
+  const outdated = h => !!h.win.vildaOutdatedIntakeHistories?.has(h.win.intakeHistory);
+
+  it('marks the previous result until the calculation commits a new one', () => {
+    const h = harness();
+    expect(outdated(h)).toBe(false);
+    h.win.debouncedIntakeCalc();
+    expect(h.win.intakeHistory).toEqual([CURRENT]);
+    expect(outdated(h)).toBe(true);
+    h.run();
+    expect(h.win.intakeHistory).toEqual([HISTORY, CURRENT]);
+    expect(outdated(h)).toBe(false);
+  });
+
+  it('keeps the mark after a failed calculation, and a loaded array is never marked by it', () => {
+    const h = harness();
+    h.data.throwModel = true;
+    h.win.debouncedIntakeCalc(); expect(() => h.run()).toThrow('fictional calculation failure');
+    expect(outdated(h)).toBe(true);
+    h.win.intakeHistory = [clone(HISTORY)];
+    expect(outdated(h)).toBe(false);
+  });
+
+  it('marks nothing without a result or without the intake card (DocPro)', () => {
+    const none = harness();
+    none.win.intakeHistory = null;
+    none.win.debouncedIntakeCalc();
+    expect(none.win.vildaOutdatedIntakeHistories).toBeUndefined();
+    const docpro = harness();
+    docpro.elements.clear();
+    docpro.win.debouncedIntakeCalc();
+    expect(outdated(docpro)).toBe(false);
+  });
+});
+
 // P-SPOZYCIE-SESJA (decyzja właściciela 2026-12-14). B: po zatwierdzonym obliczeniu Start planuje
 // zwykły (nie wymuszony) zapis sesji głównej, gdy jej historia lub kcal/d się różnią. Zapis i jego
 // warunki (aktywny panel, sesja w trakcie odtwarzania) należą do vildaSession.schedule — tu tylko wołanie.

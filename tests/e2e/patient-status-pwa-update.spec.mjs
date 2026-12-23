@@ -162,12 +162,17 @@ for (const { shell, trigger } of [
         // Aktualizacja dotyczy wizyty, która już rozpoczęła się pod kontrolą SW.
         await page.reload({ waitUntil: 'load' });
         owner = shell ? await shellFrame(page, 'Start') : page;
+        // Ramki powłoki po F5 nie mają dostawcy planu testowego, a od #1362
+        // (P-PRO-HISTORY) szkic karty PRO wraca dopiero po potwierdzeniu planu
+        // w danym dokumencie. Zapisany plan konta i pola kliniczne bez zmian.
+        if (shell) await useSavedFixturePlan(page, owner);
         await settled(owner);
 
         if (shell) {
           for (const [route, title] of [['docpro', 'DocPro'], ['klirens', 'Kalkulator klirensu']]) {
             await page.evaluate(value => window.VildaShell.navigate(value), route);
             owner = await shellFrame(page, title);
+            await useSavedFixturePlan(owner);
             await settled(owner);
             const professional = owner.locator('#professionalConfirmBtn');
             if (await professional.isVisible()) await professional.click();
@@ -231,6 +236,7 @@ for (const { shell, trigger } of [
         if (trigger === 'update') expectedCache = await deployAndDefer(page, updateServer);
         await page.reload({ waitUntil: 'load' });
         owner = shell ? await shellFrame(page, 'Start') : page;
+        if (shell) await useSavedFixturePlan(page, owner);
         await settled(owner);
         await expect.poll(async () => {
           const state = await observed(page, owner);

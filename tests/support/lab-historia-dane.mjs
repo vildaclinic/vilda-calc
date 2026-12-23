@@ -31,6 +31,8 @@ export async function otworzSejf(page, sciezka = '/index.html') {
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && Boolean(window.VildaAuthUI));
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  // Zapis do sejfu przed rozstrzygnięciem planu odrzuca strażnik wizyty (P-PRO-HISTORY, #1362).
+  await page.waitForFunction(() => window.VildaGrowthMode && !window.VildaGrowthMode.pending());
   return page.evaluate(async () => (await window.VildaVault.savePatient({
     name: 'Fikcyjna Badaniowa',
     user: { name: 'Fikcyjna Badaniowa', sex: 'F', age: 12, ageMonths: 3, height: 152, weight: 41 },

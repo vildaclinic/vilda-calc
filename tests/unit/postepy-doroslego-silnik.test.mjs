@@ -944,3 +944,34 @@ describe('P-WIZUAL — BMI odniesienia, wskaźniki i dystans do pasma', () => {
     expect(m).toHaveProperty('wskazniki', null);
   });
 });
+
+// Dokładny ubytek 5 % wychodzi z dzielenia jako 4,999999999999995: pasmo zostawało nieosiągnięte, a obok stało „brakuje jeszcze 0,0 kg”.
+describe('P-OTYLOSC-PROG-DOKLADNY — wynik równy progowi', () => {
+  const P = silnik(), analiza = (...masy) => P.analizuj({ ...DOROSLY, pomiary: masy.map((weight, i) => ({ dateISO: `2026-0${1 + 2 * i}-08`, weight, height: 167 })) });
+
+  it('pasma 5 % i 10 % są osiągnięte przy każdej parze mas dającej dokładnie tyle; 0,1 kg mniej — nie', () => {
+    let par = 0;
+    for (const prog of [5, 10]) for (let a = 700; a <= 1800; a += 1) if (!((a * (100 - prog)) % 100)) {
+      const po = (a * (100 - prog)) / 100, stan = (m) => m.przekroczenia.find((x) => x.prog === prog).osiagniety;
+      expect([a / 10, stan(analiza(a / 10, po / 10)), stan(analiza(a / 10, (po + 1) / 10))]).toEqual([a / 10, true, false]);
+      par += 1;
+    }
+    expect(par).toBe(167);
+  });
+
+  it('112 → 106,4 kg: ubytek „dobrze”, następny próg to 10 %; powrót dokładnie na próg nie jest utratą pasma', () => {
+    const m = analiza(112, 106.4);
+    expect([m.wskazniki.zmianaMasy, m.doNastepnegoPasma.prog]).toEqual(['dobrze', 10]);
+    expect(analiza(112, 105, 106.4).zdarzenia.map((z) => z.typ)).not.toContain('pasmo-utracone');
+    expect(analiza(112, 105, 106.5).zdarzenia.map((z) => z.typ)).toContain('pasmo-utracone');
+  });
+
+  it('odzyskane dokładnie 25 % ubytku to jeszcze nie „ponad 25 %”', () => {
+    const alarmy = [];
+    for (let a = 800; a <= 1500; a += 1) for (const ubytek of [40, 80, 120]) {
+      const po = (dodatek) => analiza(a / 10, (a - ubytek) / 10, (a - ubytek * 0.75 + dodatek) / 10);
+      alarmy.push([po(0), po(1)].map((m) => `${m.odzysk.istotny} ${m.zdarzenia.some((z) => z.typ === 'istotny-odzysk')}`).join(' / '));
+    }
+    expect([...new Set(alarmy)]).toEqual(['false false / true true']);
+  });
+});

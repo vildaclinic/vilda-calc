@@ -80,12 +80,10 @@ async function save(frame, record, choice = 'restore') {
   return id;
 }
 
-async function showChart(frame, source = 'DS', { dedicated = false } = {}) {
+async function showChart(frame, source = 'DS') {
   const tab = frame.getByRole('tab', { name: 'Siatka centylowa', exact: true });
-  if (!dedicated) {
-    await expect(tab).toBeVisible({ timeout: 30_000 });
-    await tab.click();
-  }
+  await expect(tab).toBeVisible({ timeout: 30_000 });
+  await tab.click();
   await expect(frame.locator(PREVIEW)).toBeVisible({ timeout: 30_000 });
   await expect(frame.locator(PREVIEW)).toHaveAttribute('data-source', source);
   await expect.poll(() => frame.evaluate(() => window.VildaCentileLivePanel.getState().source)).toBe(source);
@@ -206,8 +204,7 @@ test('checkbox DS zmienia źródło nowych wizyt i zachowuje źródło zapisanyc
 
   async function inspectChart(source) {
     await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
-    const dedicated = await frame.evaluate(() => window.VildaSummaryTabs.getState().mode === 'dedicated');
-    await showChart(frame, source, { dedicated });
+    await showChart(frame, source);
     const points = await frame.evaluate(() => Object.fromEntries(['height', 'weight'].map(metric => {
       const model = window.__zemelPreview[metric];
       const point = model.points.find(item => item.current);

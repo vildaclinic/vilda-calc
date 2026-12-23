@@ -1,0 +1,43 @@
+// EDM item 38, exception K13, for the patient chart. The form also saves the measurement
+// of a visit in the intake history, without an ID, and the next visit inherits that row.
+// It follows a corrected or removed measurement only if it can be nothing else: the same
+// age in full months, height and mass within 0.05, no other ID, day or origin.
+// kind: 'none' (no measurement there), 'other' (it stays, and the doctor is told) or
+// 'copy' (row: the copy without an ID; one with the shared ID is already in the group).
+function MeasurementIntakeCopy(payload, group) {
+  const history = payload.intake?.history, user = payload.user || {};
+  if (!Array.isArray(history)) return {kind: 'none'};
+  const known = row => group.copies.some(copy => copy.row === row);
+  const linked = history.some(known), verdict = kind => ({kind: linked ? 'copy' : kind});
+  // An earlier measurement has one copy. Next to the linked one, equal numbers are another observation.
+  if (linked && !group.current) return {kind: 'copy'};
+  const point = (row, age = tn(row)) => [age, row.height, row.weight];
+  const near = (a, b) => a[0] === b[0] && [1, 2].every(i => Math.abs(a[i] - b[i]) <= .05 + 1e-9);
+  const today = point(user, Bag(user.age, user.ageMonths));
+  const source = group.copies[0]?.row, from = source ? point(source) : today;
+  if (from[0] === null || !(from[1] > 0 && from[2] > 0)) return verdict('none');
+  // The form writes the visit's own measurement as four numbers and nothing else.
+  // That row is never the copy of an earlier measurement.
+  const written = row => String(point(row)) === String(today)
+    && !['uid', 'dateISO', 'visitId', 'snapshotId', 'ghId', 'ghSync'].some(key => row[key]);
+  const month = history.filter(row => row && !known(row) && tn(row) === from[0]);
+  const own = group.current ? -1 : month.findIndex(written);
+  if (own >= 0) month.splice(own, 1);
+  if (!month.length) return verdict('none');
+  // GH points have their own list and stay. They do not hide the row of the visit's own measurement.
+  // The row of an earlier one can belong to a point, unless that point was saved from it (shared ID).
+  const apart = uid => group.current || group.uid && uid === group.uid;
+  const separate = row => row && !known(row) && !((row.ghId || row.ghSync) && apart(row.uid));
+  const rows = month.filter(separate), equal = rows.filter(row => near(point(row), from));
+  // A row that names its visit is the copy only when the measurement is known to come from that visit.
+  const row = equal[0], origin = key => source?.[key] || group.current && payload.visit?.[key];
+  const others = br(payload).flat().filter(separate).map(item => point(item))
+    .concat([].concat(payload.ghTherapyPoints || []).filter(item => item && !apart(item.measurementUid))
+      .map(item => point(item, Bag(item.ageYears, item.ageMonths))));
+  // Another measurement of that month does not hide the visit's own row, which the form wrote itself.
+  return equal.length === 1 && (group.current ? !linked || written(row) : rows.length === 1)
+    && !row.ghId && !row.ghSync && (!row.uid || row.uid === group.uid)
+    && (!row.dateISO || MeasurementDay(row.dateISO) === group.day)
+    && ['visitId', 'snapshotId'].every(key => !row[key] || row[key] === origin(key))
+    && !others.some(other => near(other, from)) ? {kind: 'copy', row} : verdict('other');
+}

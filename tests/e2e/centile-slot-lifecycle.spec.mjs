@@ -162,6 +162,8 @@ test('gość bez wybranego pacjenta nie dostaje miejsca siatki podczas startu, e
   });
   async function guest() {
     const button = page.getByRole('button', { name: 'Korzystaj bez logowania', exact: true });
+    // Okno logowania pojawia się chwilę po wczytaniu strony. Po przeładowaniu gość może wejść bez niego.
+    await expect(button.or(page.locator('html:not(.vilda-auth-locked)')).first()).toBeVisible();
     if (await button.isVisible()) await button.click();
     await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked')
       && typeof window.update === 'function');

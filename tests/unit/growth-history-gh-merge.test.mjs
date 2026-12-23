@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
+import { okno } from './sesja-zapisu-uprzaz.mjs';
 
 // Syntetyczny scenariusz regresyjny (dane w pełni fikcyjne) wzorowany na zgłoszeniu:
 // pacjent leczony GH ma pełną historię wizyt w payload.ghTherapyPoints, a w
@@ -11,9 +12,8 @@ function loadVault() {
   return loadBrowserScript('vilda_vault.js').VildaVault;
 }
 
-function loadGpv() {
+function loadGpv(win = {}) {
   // Zależności modelu (etap 2a) — ta sama kolejność, w jakiej ładują je strony.
-  const win = {};
   loadBrowserScript('vilda_blum_iss.js', win);
   loadBrowserScript('vilda_growth_card_c.js', win);
   loadBrowserScript('vilda_growth_prediction_validation_model.js', win);
@@ -190,6 +190,28 @@ describe('VildaGrowthPredictionValidation.computeForPayload (punkty GH w walidac
     const p86 = result.points.find((p) => p.ageMonths === 86);
     expect(p86.height).toBe(111.7);
     expect(p86.weight).toBe(16.8);
+  });
+
+  // P-TEMPO-GH-KOPIA: punkt utworzony z wiersza historii niesie jego identyfikator. Miesiąc poprawiono potem w wierszu
+  // („Dane i pomiary” albo data w Historii), a kafelek liczył ten sam pomiar dwa razy, w dwóch miesiącach.
+  it('punkt GH i jego wiersz po poprawce miesiąca to jeden punkt, w wieku wiersza i z wiekiem kostnym punktu', () => {
+    const gpv = loadGpv({ VildaGrowthHistory: okno({ krypto: false }).win.VildaGrowthHistory });
+    const payload = ghPatientPayload();
+    const lata = (p) => [p.ageMonths, p.height, p.weight, p.boneAgeYears];
+    const bez = gpv.computeForPayload(payload, {}).points.map(lata);
+    payload.ghTherapyPoints[2].measurementUid = 'm-fikc-92';
+    const wiersz = { ageMonths: 92, height: 115, weight: 18, uid: 'm-fikc-92' };
+    payload.advanced.data.measurements.push(wiersz);
+    expect(gpv.computeForPayload(payload, {}).points.map(lata)).toEqual(bez);
+    wiersz.ageMonths = 91;
+    const oczekiwane = bez.map((p) => (p[0] === 92 ? [91, ...p.slice(1)] : p));
+    expect(gpv.computeForPayload(payload, {}).points.map(lata)).toEqual(oczekiwane);
+    // Własny wiek kostny wiersza ma pierwszeństwo.
+    wiersz.boneAgeYears = 4.5;
+    expect(gpv.computeForPayload(payload, {}).points.find((p) => p.ageMonths === 91).boneAgeYears).toBe(4.5);
+    // Dwa wiersze z tym identyfikatorem nie wskazują pomiaru, więc punkt zostaje w swoim miesiącu.
+    payload.advanced.data.measurements.push({ ...wiersz, ageMonths: 90 });
+    expect(gpv.computeForPayload(payload, {}).points.map((p) => p.ageMonths)).toEqual([78, 86, 90, 91, 92, 98, 104, 110, 116]);
   });
 
   it('starsze payloady z wierszami ghSync w advanced nie dublują punktów GH', () => {

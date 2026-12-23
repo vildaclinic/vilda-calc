@@ -35,7 +35,7 @@ import { KOTWICA_TYLKO_ODCZYT, monitorWTrybieEdycji } from './gh-docpro-tryb.mjs
 // Atrapa NIE ładuje app.js. Nie ma więc echa kanału gh-therapy-sync w tym samym dokumencie: w prawdziwym
 // DocPro po zapisie przychodzi jeszcze odświeżenie monitora i trzecie E. Tu dziennik zapisu kończy się na
 // BC. Zapis, odmowa, edycja, usunięcie i reset nie potrzebują setTimeout. Wywołania setTimeout trafiają do
-// atrapa.timery i nie są wykonywane. Używa ich tylko skok do punktu z Karty pacjenta (vilda:gh-jump).
+// atrapa.timery i nie są wykonywane. Używa ich tylko podświetlenie wiersza po skoku do punktu (_scrollToGhPoint).
 //
 // Wpisy dziennika (atrapa.dziennik, wynik każdego pomocnika i stan().dziennik):
 //   { rodzaj: 'E',  detail, okno }            document 'vilda:therapy-points-changed'; okno = kopia
@@ -57,7 +57,7 @@ export const TAB_ID_DOMYSLNY = 'fikcyjna-karta-1';
 // zmienia krok; 0 — zegar stoi), a Math.random() zawsze LOSOWA. Zegar dostają monitor i moduł VildaGhPunkty, z jednym
 // licznikiem na okno (jak jeden zegar strony).
 // Od P-GH-NOWE-ID-MONITOR id nowemu punktowi (z karty i wstecznemu) nadaje VildaGhPunkty.noweId() i tylko ono woła tu
-// zegar (monitor woła go poza tym przy skoku z Karty pacjenta, w setTimeout, którego atrapa nie wykonuje). Każde
+// zegar (monitor sam go nie woła; wiek wpisu skoku liczy od 5b vilda_skok_docpro.js, którego atrapa nie ładuje). Każde
 // wywołanie to więc nowa milisekunda, w której noweId zaczyna od pozycji Math.floor(LOSOWA · 500) = 125 (P-GH-NOWE-ID):
 // k-ty dodany punkt ma id idDeterministyczne(k), np. "1767225600000.125".
 export const ZEGAR_START = Date.UTC(2026, 0, 1);

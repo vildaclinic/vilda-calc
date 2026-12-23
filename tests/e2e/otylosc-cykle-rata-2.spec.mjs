@@ -185,6 +185,18 @@ test('cykl bez Włączenia po zakończonym: redukcja od jego 1. punktu, z podpis
   expect(await redukcje(blok(page, 2))).toEqual([['—', '—'], ['−6,5%', '−6,5%']]);
 });
 
+// P-OTYLOSC-JEDEN-DZIEN (M11): dotąd −0,9% z jednego dnia, a wizyta sprzed Włączenia +1,0% na czerwono.
+test('wizyta z dnia Włączenia i sprzed niego: „—” w kolumnach redukcji i bez wyniku w nagłówku', async ({ page }) => {
+  test.setTimeout(120_000);
+  const W = P('w', 'start', 40, 3, 100, '2024-04-12');
+  await otworzMonitor(page, [P('przed', 'continue', 40, 2, 101, '2024-03-12'), W, P('ten-dzien', 'continue', 40, 3, 99.1, '2024-04-12')]);
+  expect(await redukcje(blok(page, 1))).toEqual([['—', '—'], ['—', '—'], ['—', '—']]);
+  expect(await naglowek(page, 1)).not.toContain('od Włączenia');
+  await page.evaluate((pts) => window.obesityTherapyMonitorSetPoints(pts), [W, P('po', 'continue', 40, 6, 96, '2024-07-12')]);
+  expect(await redukcje(blok(page, 1))).toEqual([['—', '—'], ['−4,0%', '−4,0%']]);
+  expect(await naglowek(page, 1)).toContain('od Włączenia −4,0%');
+});
+
 test('telefon (390 px): dwa cykle i baner bez poziomego przewijania strony', async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 390, height: 844 });

@@ -31,12 +31,15 @@ async function sprawdzUklad(page) {
 
   await widokGh(page, 'trend').click();
   const ramka = k.locator('.vilda-kg-ramka');
-  await expect(ramka.locator('svg')).toBeVisible();
+  await expect(ramka.locator('svg').first()).toBeVisible();
   await expect.poll(() => ramka.locator('tr').count()).toBeGreaterThan(1);
   const r = await prostokat(ramka);
-  const svg = await prostokat(ramka.locator('svg'));
+  // Na telefonie dawka i IGF-1 mają osobne wykresy (P-GH-TREND-TELEFON); bez IGF-1 jest sam wykres dawki.
+  await expect(ramka.locator('.vilda-kg-trend-waski')).toBeVisible();
+  const wykresy = await ramka.locator('svg').evaluateAll((rysunki) => rysunki.map((x) => x.getBoundingClientRect().right));
   const tabela = await prostokat(ramka.locator('table'));
-  expect(svg.r, 'wykres w ramce').toBeLessThanOrEqual(r.r + 1);
+  expect(wykresy.length).toBeGreaterThan(0);
+  expect(Math.max(...wykresy), 'wykresy w ramce').toBeLessThanOrEqual(r.r + 1);
   expect(tabela.r, 'tabela w ramce').toBeLessThanOrEqual(r.r + 1);
   expect(await bezPrzewijaniaWBok(page), 'trend bez poziomego przewijania strony').toBe(true);
 

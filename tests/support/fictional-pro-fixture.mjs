@@ -2,6 +2,21 @@
 // explicitly choose the fictional provider before an unsigned plan grants access.
 export function exposeFictionalPlan() {
   if (window.useFictionalPlan) return;
+  // Fikcyjny plan nie ma tokenu, więc wewnętrzny weryfikator vilda_pro_access.js (focus, visibilitychange,
+  // storage) liczy „unknown” i np. przy pierwszym focusie okna rozsyła vildaProAccessChanged {state:'unknown'},
+  // choć plan się nie zmienił; Baza pacjentów przerysowuje wtedy wiersze pod kliknięciem. Zweryfikowany token
+  // ogłasza „pro” raz i potem milczy. Dlatego po pierwszym ogłoszeniu aktywnego fikcyjnego planu w dokumencie
+  // zatrzymujemy (przechwytywaniem na window) tylko takie sprzeczne zgłoszenia weryfikatora. Zdarzenia bez
+  // `state` (setPlan, invalidateCache, dispatchEvent testów) i wszystkie przy nieaktywnym planie przechodzą.
+  const providers = new WeakMap();
+  let announced = false;
+  window.addEventListener('vildaProAccessChanged', event => {
+    const access = window.VildaProAccess, active = access && providers.get(access);
+    if (!active || access.hasAccess !== active || !active()) { announced = false; return; }
+    const state = event.detail?.state;
+    if (announced && state !== undefined && state !== 'pro') event.stopImmediatePropagation();
+    else announced = true;
+  }, true);
   // Seed a template on a fictional paid account, then return to the plan the
   // scenario is exercising (including free and unconfirmed). No plan is saved.
   window.saveFictionalLibraryNote = async note => {
@@ -35,6 +50,7 @@ export function exposeFictionalPlan() {
     access.ensureEntitled = async () => active();
     access.getDisplayState = () => active() ? 'pro' : 'free';
     access.proDisplayHint = active;
+    providers.set(access, active);
     return access;
   };
 }

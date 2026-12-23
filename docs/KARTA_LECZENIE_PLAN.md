@@ -25,7 +25,8 @@ Analiza”, dla GH „Przegląd | Trend dawki | Analiza”. Makiety (komputer i 
 - **D4** — pasek zakładek nie może skakać przy przełączaniu zakładek; dlatego pasek leczenia stoi stale nad zakładkami
   (nazwa leczenia jest i na pasku, i w karcie w zakładce).
 - **D5** — hybryda powstaje w obecnej Karcie (`audyt`) jako jeden moduł; nowa strona główna (karta B1) użyje później
-  tych samych kart leczenia w swoim „Monitorowaniu leczenia”.
+  tych samych kart leczenia w swoim „Monitorowaniu leczenia”. *(Zmienione: GH — decyzja D9 planu GH, otyłość — DO7
+  z 2026-12-16; karty są te same, ale stoją we własnych sekcjach.)*
 - Etap 1 zaakceptowany do realizacji („zaczynaj od etapu 1”).
 
 ## Etapy
@@ -35,7 +36,7 @@ Analiza”, dla GH „Przegląd | Trend dawki | Analiza”. Makiety (komputer i 
 | 1 | Zakładka „Leczenie” (druga, tylko przy leczeniu) z dzisiejszymi blokami bez zmian; pasek leczenia nad zakładkami (przycisk otwierający zakładkę, wartości z tych samych danych co bloki, pigułka oceny D1); odnośniki do „Leczenia” (Notatki) | wdrożony w tym PR (SW 1.1.561) |
 | 2 | Karta leczenia otyłości w zakładce: przełącznik „Przegląd \| Wpisy \| Analiza”, „Przegląd” z czterema liczbami i oceną w jednej linii | scalony (SW 1.1.565, #1017) |
 | 3 | Karta GH w zakładce: „Przegląd \| Trend dawki \| Analiza”; „Trend leczenia GH” przeniesiony z „Siatek centylowych” | scalony (SW 1.1.567, #1019) |
-| 4 | Uzgodnienie z kartą B1 nowej strony głównej (D5): te same karty leczenia w „Monitorowaniu leczenia” | do zrobienia, po scaleniu karty B1 |
+| 4 | Uzgodnienie z kartą B1 nowej strony głównej (D5): te same karty leczenia w „Monitorowaniu leczenia” | wykonane inaczej: karty mają w nowej Karcie własne sekcje — GH od P-GH-DO-KARTY (D9), otyłość od etapu 2 `docs/OTYLOSC_DO_KARTY_PLAN.md` (DO7; P-OTYLOSC-SEKCJA, 2026-12-23) |
 
 ## Etap 1 — co zrobiono
 
@@ -93,6 +94,11 @@ Decyzja właściciela: „zaczynaj etap 2” (2026-11-21), według makiety hybry
 - Wybrany widok zostaje po zapisie wpisu, „Pokaż wszystkie”, „Usunięte wpisy” i odświeżeniu po synchronizacji; nowe
   otwarcie Karty — „Przegląd”. „Notatki” → widok „Wpisy”. GH, karta „wg notatek” i pasek leczenia — bez zmian.
 
+*(Uzupełnione 2026-12-22, P-OTYLOSC-PORZADEK, makieta K1–K3 przyjęta przez właściciela: gdy ten sam wpis ma dwie różne
+wersje, między nagłówkiem a przełącznikiem stoi zdanie z przyciskiem „Wybierz wersję”, widoczne w każdym widoku. We
+„Wpisach” doszły dopiski o brakującej wersji i o możliwej powtórce oraz zwijany wiersz „Połączone powtórki (N)”. Gdy
+ocena czeka na wersję wpisu, „Przegląd” nie pokazuje progu ani „Redukcji do oceny”.)*
+
 ## Etap 2 — rozstrzygnięcia wykonawcy (do przeglądu właściciela)
 
 - Pierwsze zdanie opisu oceny kończy kropka (także „.)”) przed wielką literą; separator „ · ” nie kończy zdania, więc
@@ -124,8 +130,8 @@ Decyzja właściciela: „Etap 3, karta leczenia GH” (2026-11-21), według mak
 - Przegląd: kafelki Preparat i dawka, Czas leczenia (bez Włączenia „Czas od 1. punktu”), Tempo wzrastania, Odpowiedź
   (ΔhSDS) — z tych samych obliczeń co pola podsumowania i kafelki panelu (bieżący kurs), komputer 1 × 4, telefon 2 × 2.
 - Trend dawki: dzisiejszy „Trend leczenia GH” w białej ramce, bez własnego nagłówka; znika z „Siatek centylowych”, gdy
-  karta go pokazuje. Analiza: panel „Dane analityczne” rozwinięty, bez belki, z cichą linią „program · preparat ·
-  ostatnia kontrola”.
+  karta go pokazuje; od 2026-12-23 na telefonie i tablecie dwa wykresy i tabela z „% zalecanej” (P-GH-TREND-TELEFON).
+  Analiza: panel „Dane analityczne” rozwinięty, bez belki, z cichą linią „program · preparat · ostatnia kontrola”.
 - Widok zostaje po odświeżeniu po synchronizacji; nowe otwarcie Karty — „Przegląd”. Przycisk notatki GH: „↗ Trend dawki /
   punkt GH” — bez punktu GH zakładka „Leczenie” z kartą na „Trendzie dawki” (bez karty z trendem — „Siatki centylowe”),
   z punktem — DocPro jak dotąd. Karta otyłości, pasek leczenia i reszta Karty bez zmian.

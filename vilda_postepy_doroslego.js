@@ -101,6 +101,10 @@
     return isFinite(t) ? t : null;
   }
 
+  /** Czy ubytek (w %, przy odzysku: część utrzymana) sięga progu. Zapas na zaokrąglenie dzielenia: dokładne 5 % (112 → 106,4 kg)
+      wychodzi w obliczeniu jako 4,999999999999995 (P-OTYLOSC-PROG-DOKLADNY). */
+  function siegaProgu(ubytekPct, prog) { return ubytekPct >= prog - 1e-9; }
+
   function bmiZ(masa, wzrost) {
     var B = w && w.VildaBmi;
     if (B && typeof B.bmi === 'function') {
@@ -187,6 +191,8 @@
       /* P-POSTEPY-DZIENNIK: punkt z projekcji dziennika leczenia, którego wpis ma dwie wersje
          (poprawiony równolegle na dwóch urządzeniach albo w dwóch kartach). */
       konflikt: !!(p.dziennik && p.dziennik.konflikt),
+      /* P-OTYLOSC-PORZADEK (2026-12-22): zapis wizyty zna wersję tego wpisu, której nie ma na tym urządzeniu. */
+      brakuje: !!(p.dziennik && p.dziennik.brakuje),
     };
   }
 
@@ -285,7 +291,7 @@
            inaczej silnik zacząłby decydować o wyglądzie i dwie warstwy formatowałyby inaczej. */
         typ: 'nadir', tydzien: wynik.nadir.tydzien, dateISO: wynik.nadir.dateISO,
         waga: 'neutralnie', masa: wynik.nadir.masa,
-        opis: 'Najni\u017Csza masa w serii.',
+        opis: wynik.nadir.nizszyPominiety ? 'Najni\u017Cszy wynik dnia (na wykresie jest te\u017C ni\u017Cszy pomiar z jednego dnia).' : 'Najni\u017Csza masa w serii.',
       });
     }
     (wynik.zdarzenia || []).forEach(function (z) {
@@ -364,6 +370,7 @@
 
     var mapa = {};
     var kolejnosc = [];
+    var naLiscie = {}; // miejsce na liście leczenia (od 1); 0 — pomiar tylko z osi czasu
     var scalone = 0;
 
     /* Do którego wpisu dołączyć nowy pomiar — albo `null`, gdy to osobna wizyta.
@@ -388,7 +395,7 @@
       return null;
     }
 
-    function dodaj(p, zrodlo) {
+    function dodaj(p, zrodlo, miejsce) {
       var k = dopasuj(p);
       if (k === null) {
         k = kluczZData(p);
@@ -397,11 +404,13 @@
         kopia.zrodlo = zrodlo;
         mapa[k] = kopia;
         kolejnosc.push(k);
+        naLiscie[k] = miejsce;
         return;
       }
       /* Ta sama wizyta z drugiego źródła — uzupełniamy, nie dublujemy. */
       var byl = mapa[k];
       scalone += 1;
+      if (miejsce) naLiscie[k] = miejsce;
       if (!byl.dateISO && p.dateISO) { byl.dateISO = p.dateISO; byl.ms = p.ms; }
       if (byl.wzrost == null && p.wzrost != null) byl.wzrost = p.wzrost;
       if (byl.wiekMies == null && p.wiekMies != null) byl.wiekMies = p.wiekMies;
@@ -409,8 +418,18 @@
       if (byl.zrodlo !== zrodlo) byl.zrodlo = 'oba';
     }
 
-    for (var i = 0; i < zOsi.length; i++) dodaj(zOsi[i], 'os-czasu');
-    for (var j = 0; j < zLeczenia.length; j++) dodaj(zLeczenia[j], 'punkt-leczenia');
+    for (var i = 0; i < zOsi.length; i++) dodaj(zOsi[i], 'os-czasu', 0);
+    for (var j = 0; j < zLeczenia.length; j++) dodaj(zLeczenia[j], 'punkt-leczenia', j + 1);
+
+    /* Kilka pomiarów z jednego dnia stoi w kolejności listy leczenia, tak jak w Karcie (P-OTYLOSC-JEDEN-DZIEN): ostatni z nich
+       jest wynikiem. Bez tego pomiar znany też z zapisu wizyty stawał przed pozostałymi z tego dnia, a „Postępy” pokazywały inny
+       wynik i odzysk masy, którego nie było. Pomiar spoza listy leczenia stoi przed nimi. Kolejność innych dni bez zmian. */
+    var dni = {};
+    kolejnosc.forEach(function (k, n) { var d = mapa[k].dateISO; if (d) (dni[d] = dni[d] || []).push(n); });
+    Object.keys(dni).forEach(function (d) {
+      var klucze = dni[d].map(function (n) { return kolejnosc[n]; }).sort(function (a, b) { return naLiscie[a] - naLiscie[b]; });
+      dni[d].forEach(function (n, x) { kolejnosc[n] = klucze[x]; });
+    });
 
     var wynik = [];
     for (var k2 = 0; k2 < kolejnosc.length; k2++) wynik.push(mapa[kolejnosc[k2]]);
@@ -600,8 +619,14 @@
       return p.typ === 'start' || p.typ === 'continue' || p.typ === 'end';
     });
     var niezgodnyZapis = !!(cyklB && Array.isArray(cyklB.niezgodnosci) && cyklB.niezgodnosci.length);
-    /* P-POSTEPY-DZIENNIK: wpis bieżącego cyklu z dwiema wersjami w dzienniku leczenia. */
-    var konfliktCyklu = punkty.filter(function (p) { return p.konflikt; });
+    /* P-POSTEPY-DZIENNIK: wpis bieżącego cyklu z dwiema wersjami w dzienniku leczenia; P-OTYLOSC-PORZADEK: wpis, którego
+       jednej wersji nie ma na tym urządzeniu (zna ją tylko zapis wizyty). Przy obu nie stawiamy punktu oceny wg ChPL.
+       Zdanie nie mówi „jak w Karcie pacjenta”: kto zaczął leczenie przed 18. rokiem życia, ma w Karcie okno z datą, więc
+       wpis sprzed okna jej tam nie wstrzymuje. Cykl bez Włączenia mógł powstać właśnie z takiego wpisu (nowsza wersja jest Zakończeniem), więc wtedy
+       liczy się też ostatni wpis poprzedniego cyklu. Wcześniejsze wpisy nie mają z tym nic wspólnego. */
+    var niepewne = cyklB && !cyklB.wlaczenie ? normSeria(podzial.wczesniejsze.slice(-1)).concat(punkty) : punkty;
+    var konfliktCyklu = niepewne.filter(function (p) { return p.konflikt; });
+    var brakujeCyklu = niepewne.filter(function (p) { return p.brakuje && !p.konflikt; });
     /* POMIAR WCZEŚNIEJSZEGO CYKLU NIGDY NIE JEST POSTĘPEM BIEŻĄCEGO (rata 4, poprawka po recenzji).
        Zwykle wystarcza ujemny tydzień, ale nie przy remisie: Zakończenie poprzedniego cyklu i
        Włączenie bieżącego bywają zapisane tego samego dnia (CY-8, poprawka dwukrokowa starego
@@ -706,8 +731,25 @@
       wynik.ostrzezenia.push('Tygodnie policzone z wieku pacjenta — pomiary nie mają kompletu dat, więc oś czasu jest przybliżona.');
     }
 
+    /* Oś z wieku: w tym samym miesiącu życia pomiary z datami stoją według dat, a pomiar bez daty zostaje na swoim miejscu
+       (P-OTYLOSC-JEDEN-DZIEN). Bez tego jeden dawny pomiar bez daty odwracał dwie wizyty z jednego miesiąca. Wyjątek to miesiąc
+       z wpisem leczenia, który i po scaleniu nie ma daty: lista leczenia traktuje go w całości jak jeden dzień, więc pomiary
+       z listy stoją w jej kolejności, a pomiar spoza listy zostaje na swoim miejscu. */
     var uporzadkowane = seria.slice().sort(function (a, b) {
       return klucz(a, os) - klucz(b, os);
+    });
+    var bezDaty = {}, miesiace = {}, lista = normSeria(o.punktyLeczenia);
+    var miejsceNaLiscie = function (p) {
+      var j = 0;
+      for (var m = 0; m < lista.length; m++) if (pomiarZCykli(p, [lista[m]]) && (!j || (p.dateISO && lista[m].dateISO === p.dateISO))) j = m + 1;
+      return j;
+    };
+    uporzadkowane.forEach(function (p) { if (p.ms == null && miejsceNaLiscie(p)) bezDaty[klucz(p, os)] = true; });
+    uporzadkowane.forEach(function (p, n) { var k = klucz(p, os); if (bezDaty[k] ? miejsceNaLiscie(p) : p.ms != null) (miesiace[k] = miesiace[k] || []).push(n); });
+    Object.keys(miesiace).forEach(function (k) {
+      var te = miesiace[k].map(function (n) { return uporzadkowane[n]; })
+        .sort(function (a, b) { return bezDaty[k] ? miejsceNaLiscie(a) - miejsceNaLiscie(b) : a.ms - b.ms; });
+      miesiace[k].forEach(function (n, x) { uporzadkowane[n] = te[x]; });
     });
 
     /* Punkt odniesienia: masa w punkcie „Włączenie”, a gdy go nie ma — pierwszy pomiar.
@@ -823,7 +865,7 @@
         wynik.punktDecyzyjny.bezOsi = 'niezgodny-zapis-cyklu';
       }
       wynik.ostrzezenia.push('Zapis bieżącego cyklu leczenia wymaga uporządkowania w monitorze DocPro — punktu oceny wg ChPL nie postawiono (ocena wg ChPL tego cyklu jest wstrzymana, jak w Karcie pacjenta).');
-    } else if (konfliktCyklu.length) {
+    } else if (konfliktCyklu.length || brakujeCyklu.length) {
       /* KONFLIKT WERSJI WPISU (P-POSTEPY-DZIENNIK, decyzja właściciela z etapu 3: „werdykt wstrzymany,
          gdy w oknie oceny jest konflikt dwóch wersji”). U dorosłego ocena wg ChPL liczy się z masy i nie
          ma okna z datą, więc — jak w Karcie pacjenta — wstrzymuje ją każdy konflikt bieżącego cyklu.
@@ -833,12 +875,20 @@
         wynik.punktDecyzyjny.nominalna = false;
         wynik.punktDecyzyjny.bezOsi = 'konflikt-wersji-wpisu';
       }
-      var kDaty = konfliktCyklu.map(function (p) {
-        return p.dateISO ? p.dateISO.slice(8, 10) + '.' + p.dateISO.slice(5, 7) + '.' + p.dateISO.slice(0, 4) : 'bez daty';
-      });
-      wynik.ostrzezenia.push((kDaty.length === 1 ? 'Wpis z ' + kDaty[0] + ' ma' : 'Wpisy z ' + kDaty.join(', ') + ' mają')
+      var zDnia = function (lista, jeden, kilka) {
+        var daty = lista.map(function (p, i) {
+          if (!p.dateISO) return 'bez daty';
+          return (i && lista[i - 1].dateISO ? '' : 'z ') + p.dateISO.slice(8, 10) + '.' + p.dateISO.slice(5, 7) + '.' + p.dateISO.slice(0, 4);
+        });
+        return daty.length === 1 ? jeden + ' ' + daty[0] : kilka + ' ' + daty.slice(0, -1).join(', ') + ' i ' + daty[daty.length - 1];
+      };
+      if (konfliktCyklu.length) wynik.ostrzezenia.push(zDnia(konfliktCyklu, 'Wpis', 'Wpisy') + (konfliktCyklu.length === 1 ? ' ma' : ' mają')
         + ' dwie wersje (poprawione równolegle na dwóch urządzeniach albo w dwóch kartach) — punktu oceny wg ChPL nie postawiono; '
-        + 'wykres pokazuje najnowszą wersję. Wybierz prawidłową w zakładce „Leczenie”, „Wpisy leczenia” (ocena wg ChPL jest wstrzymana, jak w Karcie pacjenta).');
+        + 'wykres pokazuje najnowszą wersję. Wybierz prawidłową w zakładce „Leczenie”, „Wpisy leczenia”.');
+      if (brakujeCyklu.length) wynik.ostrzezenia.push('Na tym urządzeniu brakuje wersji ' + zDnia(brakujeCyklu, 'wpisu', 'wpisów')
+        + ' — punktu oceny wg ChPL nie postawiono; wykres pokazuje ' + (brakujeCyklu.length === 1
+          ? 'wersję, która na nim jest. Brakująca zwykle dociera z synchronizacją. Jeżeli się nie pojawi, otwórz ten wpis w zakładce „Leczenie”, „Wpisy leczenia”, sprawdź go i zapisz'
+          : 'wersje, które na nim są. Brakujące zwykle docierają z synchronizacją. Jeżeli się nie pojawią, otwórz te wpisy w zakładce „Leczenie”, „Wpisy leczenia”, sprawdź je i zapisz') + '.');
     } else if (wynik.punktDecyzyjny && wynik.punktDecyzyjny.jest
         && wynik.punktOdniesienia.zrodlo !== 'start-leczenia') {
       wynik.punktDecyzyjny.tydzienOdOdniesienia = null;
@@ -928,13 +978,22 @@
       substancja: wynik.punktOdniesienia.substancja || (substancja != null ? String(substancja) : null),
     };
 
+    /* Wynik dnia: z kilku pomiarów z jedną datą liczy się ostatni, tak jak w ocenie wg ChPL (P-OTYLOSC-JEDEN-DZIEN). Różnica
+       między wagą domową a gabinetową z tego samego dnia nie jest osiągnięciem ani utratą pasma, ani odzyskiem masy, ani zmianą
+       klasy BMI. Wynikiem dnia odniesienia jest samo odniesienie. W serii i na wykresie zostają wszystkie pomiary. */
+    var wynikDnia = {};
+    poOdniesieniu.forEach(function (s) { if (s.dateISO) wynikDnia[s.dateISO] = s; });
+    var samoOdniesienie = poOdniesieniu.filter(function (s) { return s.dateISO && s.dateISO === odniesienie.dateISO && s.masa === masaOdn; })[0];
+    if (samoOdniesienie) wynikDnia[samoOdniesienie.dateISO] = samoOdniesienie;
+    var wynikiDni = poOdniesieniu.filter(function (s) { return !s.dateISO || wynikDnia[s.dateISO] === s; });
+
     /* Przekroczenia pasm — pierwszy pomiar, który sięgnął pasma. Bez interpolacji. */
     if (zestaw) {
       for (var b = 0; b < zestaw.progi.length; b++) {
         var prog = zestaw.progi[b];
         var trafiony = null;
-        for (var k = 0; k < poOdniesieniu.length; k++) {
-          if (poOdniesieniu[k].ubytekPct >= prog) { trafiony = poOdniesieniu[k]; break; }
+        for (var k = 0; k < wynikiDni.length; k++) {
+          if (siegaProgu(wynikiDni[k].ubytekPct, prog)) { trafiony = wynikiDni[k]; break; }
         }
         wynik.przekroczenia.push({
           prog: prog,
@@ -949,13 +1008,14 @@
 
     /* Nadir — najmniejsza masa od punktu odniesienia wzwyż. */
     var nadir = null;
-    for (var n = 0; n < poOdniesieniu.length; n++) {
-      if (!nadir || poOdniesieniu[n].masa < nadir.masa) nadir = poOdniesieniu[n];
+    for (var n = 0; n < wynikiDni.length; n++) {
+      if (!nadir || wynikiDni[n].masa < nadir.masa) nadir = wynikiDni[n];
     }
     if (nadir) {
       wynik.nadir = {
         tydzien: nadir.tydzien, dateISO: nadir.dateISO, masa: nadir.masa,
-        bmi: nadir.bmi, ubytekPct: nadir.ubytekPct, ostatni: nadir === poOdniesieniu[poOdniesieniu.length - 1],
+        bmi: nadir.bmi, ubytekPct: nadir.ubytekPct, ostatni: nadir === wynikiDni[wynikiDni.length - 1],
+        nizszyPominiety: poOdniesieniu.some(function (s) { return s.masa < nadir.masa; }),
       };
     }
 
@@ -975,7 +1035,7 @@
         metryka: U.metryka,
         zrodlo: U.zrodlo,
         utrzymane: utrzymane,
-        istotny: utrzymane < U.frakcja,
+        istotny: !siegaProgu(utrzymane, U.frakcja),
         masaGraniczna: masaOdn - U.frakcja * (masaOdn - nadir.masa),
         odzyskKg: ostatni.masa - nadir.masa,
         liniaDoPokazania: nadir !== ostatni,
@@ -983,9 +1043,14 @@
     }
 
     /* Przejścia klas BMI — tylko tam, gdzie klucz klasy naprawdę się zmienił. */
-    var poprzednia = null;
+    /* Klasa liczy się z masy wyniku dnia. Wpis z Karty bywa bez wzrostu — wtedy wzrost bierzemy z innego pomiaru z tego dnia. */
+    var poprzednia = null, wzrostDnia = {};
+    poOdniesieniu.forEach(function (s) { if (s.dateISO && s.wzrost) wzrostDnia[s.dateISO] = s.wzrost; });
     for (var c = 0; c < wynik.seria.length; c++) {
       var kl = wynik.seria[c].klasa;
+      if (!wynik.seria[c].przedOdniesieniem) {
+        kl = wynikiDni.indexOf(wynik.seria[c]) < 0 ? null : kl || klasaZ(bmiZ(wynik.seria[c].masa, wzrostDnia[wynik.seria[c].dateISO]));
+      }
       if (!kl) continue;
       if (poprzednia && poprzednia.klasa.klucz !== kl.klucz) {
         var iOd = KOLEJNOSC_KLAS.indexOf(poprzednia.klasa.klucz);
@@ -1012,7 +1077,7 @@
           });
         }
       }
-      poprzednia = wynik.seria[c];
+      poprzednia = { klasa: kl, przedOdniesieniem: wynik.seria[c].przedOdniesieniem };
     }
 
     /* Utrata zdobytego pasma — efekt jo-jo widziany po pasmach, bez nowego progu. */
@@ -1021,10 +1086,10 @@
         var pz = wynik.przekroczenia[z];
         if (!pz.osiagniety) continue;
         var poTrafieniu = false;
-        for (var q = 0; q < poOdniesieniu.length; q++) {
-          var s = poOdniesieniu[q];
-          if (!poTrafieniu) { if (s.ubytekPct >= pz.prog) poTrafieniu = true; continue; }
-          if (s.ubytekPct < pz.prog) {
+        for (var q = 0; q < wynikiDni.length; q++) {
+          var s = wynikiDni[q];
+          if (!poTrafieniu) { if (siegaProgu(s.ubytekPct, pz.prog)) poTrafieniu = true; continue; }
+          if (!siegaProgu(s.ubytekPct, pz.prog)) {
             wynik.zdarzenia.push({
               typ: 'pasmo-utracone', waga: 'uwaga', prog: pz.prog, tydzien: s.tydzien, dateISO: s.dateISO,
               opis: 'Ubytek spadł poniżej osiągniętego wcześniej pasma ' + pz.prog + ' %.',
@@ -1040,10 +1105,10 @@
        z progresją chorób towarzyszących, a nie cel, w którym pacjent ma się mieścić. */
     if (wynik.odzysk && wynik.nadir && !wynik.nadir.ostatni) {
       var poNadirze = false;
-      for (var r = 0; r < poOdniesieniu.length; r++) {
-        var t = poOdniesieniu[r];
+      for (var r = 0; r < wynikiDni.length; r++) {
+        var t = wynikiDni[r];
         if (!poNadirze) { if (t === nadir) poNadirze = true; continue; }
-        if (nadir.ubytekPct > 0 && (t.ubytekPct / nadir.ubytekPct) < wynik.odzysk.frakcja) {
+        if (nadir.ubytekPct > 0 && !siegaProgu(t.ubytekPct / nadir.ubytekPct, wynik.odzysk.frakcja)) {
           wynik.zdarzenia.push({
             typ: 'istotny-odzysk', waga: 'alarm', tydzien: t.tydzien, dateISO: t.dateISO,
             opis: 'Odzyskano ponad ' + Math.round((1 - wynik.odzysk.frakcja) * 100)
@@ -1121,7 +1186,7 @@
     var PW = (D && D.WERDYKT) || { ubytekDobrzePct: 5, przyrostAlarmPct: 5 };
     function wagaZmianyPct(pct) {
       if (typeof pct !== 'number' || !isFinite(pct)) return null;
-      if (pct <= -PW.ubytekDobrzePct) return 'dobrze';
+      if (siegaProgu(-pct, PW.ubytekDobrzePct)) return 'dobrze';
       if (pct < 0) return 'neutralnie';
       if (pct === 0) return 'neutralnie';
       return pct > PW.przyrostAlarmPct ? 'alarm' : 'uwaga';

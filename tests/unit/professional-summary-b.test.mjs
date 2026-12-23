@@ -152,10 +152,11 @@ describe('SUMMARY-B: fresh authoritative numeric context', () => {
   });
   it('native freshness fingerprint permits velocity without parents and rejects edited measurements', () => {
     const { win, fields, doc, get } = provider();
+    loadBrowserScript('vilda_bone_age.js', win);
     const source = zrodlo('vilda_advanced_growth.js');
     const points = [];
     const native = new Function('window', 'document', 'i', 'getAgeDecimal', 'collectAdvancedMeasurements',
-      ['growthObservation', 'tempoFingerprint', 'Fp', 'Ap'].map(name => funkcjaZ(source, name)).join('\n') +
+      ['growthObservation', 'tempoFingerprint', 'rowsForReading', 'Fp', 'Ap'].map(name => funkcjaZ(source, name)).join('\n') +
       '\nreturn { fingerprint: Fp, fresh: Ap };')(
       win, doc, win, () => 12, () => points,
     );
@@ -175,6 +176,11 @@ describe('SUMMARY-B: fresh authoritative numeric context', () => {
     points[0].uid = 'test-2';
     expect(native.fresh()).toBe(false);
     points[0].uid = 'test-1';
+    expect(native.fresh()).toBe(true);
+    // P-TEMPO-GH-KOPIA: wiek kostny punktu GH przy tym wierszu wchodzi do normy, więc jego zmiana unieważnia wynik.
+    points[0].ghReading = { boneAgeYears: 9.5, weight: null };
+    expect(native.fresh()).toBe(false);
+    delete points[0].ghReading;
     expect(native.fresh()).toBe(true);
     fields.height = '156';
     expect(native.fresh()).toBe(false);

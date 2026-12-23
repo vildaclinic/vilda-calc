@@ -15,6 +15,9 @@ async function openLab(page, { saving = false } = {}) {
   await page.locator('aside.sidebar-v2 a[href="przelicznik-jednostek.html"]').click();
   const lab = await shellFrame(page, 'Jednostki laboratoryjne');
   await lab.waitForFunction(() => window.VildaLabPubertyRuntime && window.VildaAuthUI?.isBootReady());
+  // Nowy dokument Lab odtwarza wizytę konta PRO dopiero po potwierdzeniu planu
+  // w tym dokumencie (P-PRO-HISTORY, #1362). Bez tego wspólna ocena nie trafia do sesji.
+  await useSavedFixturePlan(lab);
   if (saving) await expect(save(page)).toBeDisabled();
   else await expect(save(page)).toBeEnabled();
   await lab.locator('#labSubstance').fill('LH');
@@ -94,8 +97,10 @@ for (const scenario of [{ pin: false, reload: false }, { pin: true, reload: true
     }
     if (scenario.reload) {
       await page.reload({ waitUntil: 'load' });
-      await shellFrame(page, 'Jednostki laboratoryjne');
-      await useSavedFixturePlan(page, await shellFrame(page));
+      // Po F5 Lab jest nowym dokumentem: stan wizyty pokazuje dopiero po
+      // potwierdzeniu planu również w nim (P-PRO-HISTORY, #1362).
+      const reloadedLab = await shellFrame(page, 'Jednostki laboratoryjne');
+      await useSavedFixturePlan(page, reloadedLab, await shellFrame(page));
       await expect(badge(page)).toHaveAttribute('data-save-state', 'dirty');
     }
     await page.locator('aside.sidebar-v2').getByRole('button', { name: /^Wróć do wizyty/ }).click();

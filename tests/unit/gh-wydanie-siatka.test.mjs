@@ -114,4 +114,23 @@ describe('VildaGhWydanie = kalkulator DocPro (siatka kalkulatora)', () => {
       expect(roznice.slice(0, 12).join('\n'), `${roznice.length} różnic`).toBe('');
     });
   }
+
+  // Kalkulator bez pacjenta (etap 5b, vilda_gh_wydanie_karta.js, widok „kalkulator”) zaczyna bez masy. Wynik zależy
+  // tylko od tego, co wpisano, a nie od kolejności: masa podana później liczy tak samo jak podana na początku.
+  it('masa podana po programie i preparacie daje ten sam wynik co masa podana na początku', () => {
+    const teraz = new Date(WZORZEC.dzisSiatkiGlownej), roznice = [];
+    const wynik = (s) => { W.przelicz(s); return JSON.stringify([s.pola, s.notatka, W.przelicz(s), W.okres(s, { dni: 90 }, teraz)]); };
+    for (const program of W.programy()) {
+      for (const lek of W.preparatyProgramu(program)) {
+        const bez = W.nowy({ program, lek, masa: null });
+        expect(W.przelicz(bez).brakMasy, `${program} | ${lek}`).toBe(true);
+        for (const masa of [2.5, 12, 33, 40.2, 78]) {
+          const pozniej = W.nowy({ program, lek, masa: null });
+          W.przelicz(pozniej); W.ustawMase(pozniej, masa);
+          if (wynik(pozniej) !== wynik(W.nowy({ program, lek, masa }))) roznice.push(`${program} | ${lek} | ${masa}`);
+        }
+      }
+    }
+    expect(roznice).toEqual([]);
+  });
 });

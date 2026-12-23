@@ -107,6 +107,9 @@ const punkty = ctx => ctx.evaluate(() => ({
 }));
 
 async function docproGotowe(ctx, patientId, masa) {
+  // Plan przed czekaniem na odtworzenie: od #1362 szkic wizyty (np. po F5) odtwarza się
+  // dopiero po ustaleniu planu (VildaGrowthMode), a ramka powłoki nie dostaje go sama.
+  await useSavedFixturePlan(ctx);
   await ctx.waitForFunction(id => document.readyState === 'complete'
     && sessionStorage.getItem('vildaCurrentPatientId') === id
     && !window.VildaPanelPacjent?.nieaktualny()
@@ -114,7 +117,6 @@ async function docproGotowe(ctx, patientId, masa) {
     && window.VildaDataImportExport && !window.VildaDataImportExport.isMainSessionRestorePending()
     && !window.VildaPersistence.isAutosaveSuppressed() && !window.VildaPersistence.isClearInProgress()
     && !window.__vildaPersistRestoring, patientId, { timeout: 60_000 });
-  await useSavedFixturePlan(ctx);
   const potwierdzenie = ctx.locator('#professionalConfirmBtn');
   if (await potwierdzenie.isVisible()) await potwierdzenie.click();
   await expect(ctx.locator('#weight')).toHaveValue(masa);

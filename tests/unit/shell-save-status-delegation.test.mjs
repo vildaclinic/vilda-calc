@@ -87,7 +87,7 @@ function harness() {
 }
 
 describe('shell delegates save status to a ready patient owner', () => {
-  it.each(['terminarz', 'lab', 'homa', 'steroidy', 'notatki', 'ustawienia', 'edu', 'cukrzyca'])('%s keeps dirty status and metadata without a local SSI', route => {
+  it.each(['terminarz', 'lab', 'gh', 'homa', 'steroidy', 'notatki', 'ustawienia', 'edu', 'cukrzyca'])('%s keeps dirty status and metadata without a local SSI', route => {
     const h = harness();
     h.start.state.value = 'dirty';
     h.refresh();

@@ -120,7 +120,7 @@ for (const shell of [false, true]) {
   });
 }
 
-test('shell: rail footer follows the active route and disappears for Lab and Terminarz', async ({ page }) => {
+test('shell: rail footer follows the active route; Lab, GH dose and Terminarz use the rail space', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 800 });
   const { owner: start } = await prepareLayoutRoute(page, true, LAYOUT_ROUTES[0]);
   await expectReachableFooter(page, start);
@@ -129,6 +129,7 @@ test('shell: rail footer follows the active route and disappears for Lab and Ter
   for (const { route, file, painted } of [
     { route: 'lab', file: 'przelicznik-jednostek.html', painted: false },
     { route: 'klirens', file: 'kalkulator-klirens.html', painted: true },
+    { route: 'gh', file: 'kalkulator-gh.html', painted: false },
     { route: 'terminarz', file: 'terminarz.html', painted: false },
     { route: 'docpro', file: 'docpro.html', painted: true },
     { route: 'start', file: 'index.html', painted: false },
@@ -147,6 +148,8 @@ test('shell: rail footer follows the active route and disappears for Lab and Ter
       await owner.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
       await expect(page.locator('#vildaShellDecor')).toBeHidden();
       await expect(page.locator(BAND)).toBeHidden();
+      await expect.poll(async () => { const b = await active.boundingBox(); return 1920 - b.x - b.width; },
+        { message: `${route}: the pane reaches the window edge, without an empty rail` }).toBeLessThan(40);
     }
   }
 });

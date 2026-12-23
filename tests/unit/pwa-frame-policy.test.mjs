@@ -6,7 +6,7 @@ const root = new URL('../../', import.meta.url);
 const source = path => readFileSync(new URL(path, root), 'utf8');
 const self = { location: new URL('https://example.invalid/vilda-calc/service-worker-kalorii.js'), addEventListener() {} };
 const protect = new Function('self', source('service-worker-kalorii.js') + '\nreturn protectDocumentResponse;')(self);
-const panes = ['cukrzyca', 'docpro', 'homa-ir', 'index', 'kalkulator-klirens', 'materialy-edukacyjne', 'notatki', 'przelicznik-jednostek', 'steroidy', 'terminarz', 'ustawienia'];
+const panes = ['cukrzyca', 'docpro', 'homa-ir', 'index', 'kalkulator-gh', 'kalkulator-klirens', 'materialy-edukacyjne', 'notatki', 'przelicznik-jednostek', 'steroidy', 'terminarz', 'ustawienia'];
 const interactive = new Set([...panes, 'app', 'subskrypcja']);
 const entry = /<script data-vilda-frame-access>([\s\S]*?)<\/script>/;
 

@@ -2,7 +2,7 @@
 // fictional Vault. No fixture moves, marks or manually mounts the home card.
 import { expect, test } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
-import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, loadPatient, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { withHomeDeployment, withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { openPatientReminders, openReminderDetail } from '../support/gabinet-reminders-navigation.mjs';
 import { mutatePlan } from '../support/care-plans-fixture.mjs';
@@ -365,7 +365,8 @@ test('selected patient: future matters, history, plans and new reminders stay sc
   // A chart with just the plan reminder contracts below the former 352px slot.
   await frame.evaluate(id => window.VildaVault.completePatientNote(id), notes.bPast);
   await expect(entries).toHaveCount(1);
-  expect((await card.boundingBox()).height).toBeLessThan(Math.min(352, fullHeight));
+  // Karta rysuje się po zmianie od nowa: tuż po niej boundingBox() bywa null.
+  await expect.poll(async () => (await card.boundingBox())?.height ?? Infinity).toBeLessThan(Math.min(352, fullHeight));
 });
 
 test('selected patient: stale actions cannot start a write and an already submitted result stays with its original patient', async ({ page }) => {
@@ -422,7 +423,8 @@ test('selected patient: stale actions cannot start a write and an already submit
 });
 
 test('selected patient: late history, PRO revocation and lock dispose old patient views', async ({ page }) => {
-  const { frame, ids, notes, card } = await setup(page);
+  const fixture = await setup(page), { ids, notes } = fixture;
+  let { frame, card } = fixture;
   await page.evaluate(() => {
     const native = window.VildaVault.listReminderHistory;
     window.VildaVault.listReminderHistory = async function (...args) {
@@ -456,6 +458,12 @@ test('selected patient: late history, PRO revocation and lock dispose old patien
   await expect(page.locator(OUTCOME)).toHaveCount(0); await expect(dialog).toHaveCount(0); await expect(card).toBeHidden();
   await frame.evaluate(() => window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z'));
   await expect(frame.locator('#vhomeGabinetStart [data-entry="office"]')).toBeVisible();
+  // Unikamy dalszej pracy w dokumencie, w którym zmienił się plan: od #1362 jego szkic pozostaje
+  // odizolowany także po powrocie do PRO („Szkic pochodzi z innego planu…”), a skutku takiej zmiany
+  // ten test nie ocenia. Lekarz otwiera więc aplikację ponownie, już w PRO.
+  await page.reload({ waitUntil: 'load' });
+  frame = await shellFrame(page); card = frame.locator(CARD);
+  await useSavedFixturePlan(frame); await settled(frame);
   await openPatientReminders(frame, ids.b);
   await expect(frame.locator('#vhomeGabinetHeader h1')).toContainText('Beata');
   await expect(card).toBeVisible(); dialog = await open(page, card);

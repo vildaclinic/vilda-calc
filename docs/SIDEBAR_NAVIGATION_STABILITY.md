@@ -213,8 +213,9 @@ otwieraniu Dokumentów oraz awarie ładowania. Dane są fikcyjne.
   wymagają dokończenia pracy lub wyczyszczenia pól w Jednostkach lab.
   Wstępne ładowanie laboratorium w tle nie blokuje zamknięcia karty.
   Sprawdzanie pól zaczyna się po pierwszym otwarciu tego panelu.
-- Bez karty osobne obliczenie można wyczyścić w HOMA, Steroidach,
-  pojedynczym badaniu oraz formularzach posiłku i dawki w Cukrzycy.
+- Bez karty osobne obliczenie można wyczyścić w kalkulatorze dawki GH / IGF-1,
+  HOMA, Steroidach, pojedynczym badaniu oraz formularzach posiłku i dawki
+  w Cukrzycy.
   Menu nie usuwa tabeli dnia, notatek ani pozycji terminarza. Bez dostępnego
   formularza „Wyczyść” jest nieaktywne. Dotyczy to również stron
   informacyjnych otwieranych poza powłoką.

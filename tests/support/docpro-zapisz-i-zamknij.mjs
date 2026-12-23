@@ -47,8 +47,10 @@ export function rekordyWizyt(owner, patientId) {
 //   lekarza, ale warunku błędu już nie wywołuje.
 // - wariant 'odtworzenie': to samo w chwili, gdy Start liczy spożycie po odtworzeniu stanu
 //   (bariera vildaBeginIntakeRestoreCalculation / vildaFinishIntakeRestoreCalculation, jak po
-//   wczytaniu wizyty). Takiego obliczenia przejście nie kończy (P-SPOZYCIE-SESJA, granica),
-//   więc sesja główna zostaje z historią null — warunek P-DOCPRO-ZAPISZ-ZAMKNIJ.
+//   wczytaniu wizyty). Takiego obliczenia przejście nie kończy (P-SPOZYCIE-SESJA, granica).
+//   Od P-SPOZYCIE-F5 sesja główna dostaje wtedy wiersze z tabeli. Warunek
+//   P-DOCPRO-ZAPISZ-ZAMKNIJ (historia null) test ustawia więc sam: na czas zapisu przy
+//   przejściu tabeli nie da się odczytać. Taką sesję mogła też zostawić wcześniejsza wersja.
 // - wariant 'gotowosc': przepis ze zgłoszenia — czekanie na gotowość zapisu przed
 //   przejściem. Wynik na `audyt` zależy od wyścigu z kalkulatorem (w pomiarach
 //   padał od 0 z 3 do 8 z 8 przebiegów); test pilnuje, że poprawka go nie psuje.
@@ -81,7 +83,10 @@ export async function przygotujDocPro(page, { wariant = 'natychmiast' } = {}) {
         field.dispatchEvent(new pane.Event('change', { bubbles: true }));
       }
       if (odtworzenie) pane.vildaFinishIntakeRestoreCalculation(token);
+      const tabela = pane.VildaEstimatedIntake;
+      if (odtworzenie) pane.VildaEstimatedIntake = null;
       element.click();
+      pane.VildaEstimatedIntake = tabela;
       return pane.VildaPersistence.readMainSession()?.intake?.history ?? null;
     }, [target, MASA, WZROST, wariant === 'odtworzenie']);
     if (wariant === 'odtworzenie') expect(wSesji, 'warunek P-DOCPRO-ZAPISZ-ZAMKNIJ: sesja główna bez historii spożycia').toBeNull();

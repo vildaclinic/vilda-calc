@@ -97,9 +97,9 @@ export const SIATKA_KALKULATORA_GH = Object.freeze({
 //   2026-12-16, z naprawą nocnej regresji jako pilnym zadaniem (jak pominięcie vilda_auth_ui.js niżej).
 // - SCENARIUSZE_OTYLOSCI (trzy siatki i wybrane scenariusze monitora DocPro, „Zaleceń”, Karty otyłości z dziennikiem
 //   i skoku Karta → monitor) idą, gdy PR zmienia kod otyłości (obesity_therapy_monitor.js, obesity_therapy.js,
-//   obesity_response_criteria.js, vilda_cykle_leczenia.js) albo docpro.html. Wspólne pliki aplikacji z PLIKI siatek
-//   tej grupy nie uruchamiają: sam sejf zmienia się w 14,2% i 20,8% commitów audyt (od 2026-12-01 i od 2026-11-01),
-//   a wspólne pliki sprawdza lista podstawowa i nocna regresja.
+//   obesity_response_criteria.js, vilda_cykle_leczenia.js, od 2026-12-22 także odbiornik skoku vilda_skok_docpro.js)
+//   albo docpro.html. Wspólne pliki aplikacji z PLIKI siatek tej grupy nie uruchamiają: sam sejf zmienia się w 14,2%
+//   i 20,8% commitów audyt (od 2026-12-01 i od 2026-11-01), a wspólne pliki sprawdza lista podstawowa i nocna regresja.
 // Częstość na commitach audyt (pierwszy rodzic, do 404d8c1d; od 2026-12-01: 155 commitów, od 2026-11-01: 371): siatki
 // monitora idą w 30,3% i 39,6% commitów (bez vilda_data_import_export.js i custom-fixes.js byłoby 23,2% i 33,2%), cała
 // grupa w 9,7% i 12,4%, siatka „Zaleceń” w 9,7% i 10,0%.
@@ -129,7 +129,10 @@ export const SIATKA_KALKULATORA_GH = Object.freeze({
 //   wspólna dla GH, otyłości i bisfosfonianów), farmakoterapia-modul (osobny silnik vilda_farmakoterapia.js), Karta
 //   leczenia — zakładki, paski i wybór rodzaju (karta-leczenie, karta-leczenie-etap3, home-leczenie-*: vilda_auth_ui.js
 //   i vilda_patient_treatment_ui.js spoza źródeł) — i jej warianty na telefon (karta-leczenie-*-mobile,
-//   status-dziennik-mobile: układ, nie wynik), dieta-dziecko-otylosc (index.html).
+//   status-dziennik-mobile: układ, nie wynik), dieta-dziecko-otylosc (index.html);
+// - sekcja „Leczenie otyłości” w Karcie (home-otylosc-sekcja*, P-OTYLOSC-SEKCJA): lista leczeń, nagłówek i fokus
+//   z vilda_patient_treatment_ui.js spoza źródeł. W CI z 2026-12-23 179–430 s na plik, czyli ponad limity grupy (150 s na plik,
+//   15 min razem). Skrót leczenia z vilda_cykle_leczenia.js sprawdza w każdym PR otylosc-sekcja-karty.test.mjs.
 // Reguły nie zastępują pełnej regresji: nocna regresja Chromium i pelny_e2e przed scaleniem zostają.
 export const POZA_ZRODLAMI_OTYLOSCI = Object.freeze(['vilda_auth_ui.js', 'vilda_patient_treatment_ui.js']);
 const zrodlaOtylosci = (...listy) => Object.freeze([...new Set(listy.flat())]
@@ -186,11 +189,13 @@ export const SCENARIUSZE_OTYLOSCI = Object.freeze({
     'kotwica-okna-chpl.spec.mjs',
     // Strona główna z pomiarami od pacjenta — konsument dziennika (decyzja właściciela 2026-12-16).
     'otylosc-strona.spec.mjs',
-    // Skok Karta → monitor DocPro.
-    'otylosc-skok-docpro.spec.mjs', 'otylosc-skok-lifetime.spec.mjs',
+    // Skok Karta → monitor DocPro i monitor w powłoce, gdy pacjent wraca do DocPro inną drogą (P-OTYLOSC-PORZADEK).
+    'otylosc-skok-docpro.spec.mjs', 'otylosc-skok-lifetime.spec.mjs', 'otylosc-docpro-powloka.spec.mjs',
+    // Formularz punktu po zmianie pacjenta na samodzielnej stronie DocPro (P-OTYLOSC-FORMULARZ-PACJENT).
+    'otylosc-formularz-pacjent.spec.mjs', 'otylosc-formularz-pacjent-mobile.spec.mjs',
   ]),
   zrodla: zrodlaOtylosci('obesity_therapy_monitor.js', 'obesity_therapy.js', 'obesity_response_criteria.js',
-    'vilda_cykle_leczenia.js', 'docpro.html'),
+    'vilda_cykle_leczenia.js', 'vilda_skok_docpro.js', 'docpro.html'),
   dokumentyBezWersji: Object.freeze(['docpro.html']),
 });
 

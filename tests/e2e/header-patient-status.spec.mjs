@@ -26,6 +26,16 @@ async function emptySyntheticAccount(page, shell) {
   return owner;
 }
 
+// Test dotyczy statusu w nagłówku, więc konto podstawowe dostaje rekord z historią pomiarów
+// w formacie Free (growthBasic, #1362). Konto Free z rekordem zapisanym w PRO
+// (advanced.data.measurements) sprawdza same-patient-reload-guard.spec.mjs, czerwony do osobnej poprawki
+// (decyzja właściciela z 2026-12-22: zmiana masy lub wzrostu nie usuwa pomiarów ze „Spożycia”).
+function basicPatient() {
+  const patient = fictionalPatient();
+  const { measurements, ...data } = patient.advanced.data;
+  return { ...patient, advanced: { ...patient.advanced, data }, growthBasic: { data: { measurements } } };
+}
+
 async function expectState(page, state, visible = true, patient = false) {
   const status = page.locator(STATUS);
   await expect(status).toHaveAttribute('data-save-state', state);
@@ -106,7 +116,7 @@ for (const shell of [false, true]) test(`${shell ? 'shell' : 'standalone'}: basi
   await expectState(page, 'hidden');
   await expectStable(page, empty);
 
-  const patientId = await owner.evaluate(async payload => (await window.VildaVault.savePatient(payload, { dedup: false })).patientId, fictionalPatient());
+  const patientId = await owner.evaluate(async payload => (await window.VildaVault.savePatient(payload, { dedup: false })).patientId, basicPatient());
   await loadPatient(owner, patientId, 'restore', { clear: true });
   await expectState(page, 'saved');
   for (const width of [320, 390, 860, 991, 992, 1280, 1440, 1920]) {

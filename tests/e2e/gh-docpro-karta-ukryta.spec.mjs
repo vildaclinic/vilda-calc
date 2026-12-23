@@ -50,16 +50,22 @@ async function otworz(page) {
   await naStartGotowy(page);
 }
 
-async function naStartGotowy(page) {
-  await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
-  await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+// Jak w testach GH poprawionych w #530: dostęp fikcyjny, bez zależności od zewnętrznego triala.
+async function dostepFikcyjny(page) {
   await page.waitForFunction(() => Boolean(window.VildaProAccess));
-  // Na Start karta wymaga trybu profesjonalnego także po powrocie z DocPro.
-  // Samo disabled=false otwierało ją tylko do następnego update. Jak w testach
-  // GH poprawionych w #530: dostęp fikcyjny, bez zależności od zewnętrznego triala.
   await page.evaluate(() => {
     window.VildaProAccess.hasAccess = () => true;
     document.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro' } }));
+  });
+}
+
+async function naStartGotowy(page) {
+  await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
+  await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  // Na Start karta wymaga trybu profesjonalnego także po powrocie z DocPro.
+  // Samo disabled=false otwierało ją tylko do następnego update.
+  await dostepFikcyjny(page);
+  await page.evaluate(() => {
     const tryb = document.getElementById('resultsModeToggle');
     if (tryb && !tryb.checked) {
       tryb.checked = true;
@@ -71,6 +77,8 @@ async function naStartGotowy(page) {
 async function naDocPro(page) {
   await page.goto('/docpro.html', { waitUntil: 'load' });
   await page.waitForFunction(() => typeof window.refreshGHTherapyMonitor === 'function', null, { timeout: 60000 });
+  // Od P-PRO-HISTORY (#1362) DocPro odtwarza sesję dopiero przy potwierdzonym planie PRO w swoim dokumencie.
+  await dostepFikcyjny(page);
   await page.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
   await page.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready
     && !window.VildaDobAge.restorePending());

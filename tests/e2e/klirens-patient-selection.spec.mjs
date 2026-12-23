@@ -1,7 +1,7 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { czekajNaUstabilizowanyUklad } from '../support/uklad-czekanie.mjs';
-import { createFictionalVault, shellFrame as nativeShellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, shellFrame as nativeShellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import {
   PATIENT_ID, OTHER_PATIENT_ID, openCalculator, openShellCalculator, applyAcr, saveVisible,
   memory, configureMemory, releasePatientReads, selectPatient, installMemoryVault,
@@ -175,9 +175,12 @@ test('deleting the selected persisted card after lookup blocks direct save witho
 });
 
 
-async function wpiszAnonimowyAcr(page) {
+async function wpiszAnonimowyAcr(page, { pro = false } = {}) {
   await goToCalculator(page);
   const calculator = await nativeShellFrame(page, 'Kalkulator klirensu');
+  // Nowy dokument panelu sam potwierdza fikcyjny plan PRO. Bez tego tryb
+  // wzrastania zostaje „pending” i odtworzenie sesji czeka (P-PRO-HISTORY, #1362).
+  if (pro) await useSavedFixturePlan(calculator);
   await calculator.waitForFunction(() => document.documentElement.classList.contains('clcr-workflow-ready')
     && window.ClcrUiWorkflow && window.ClcrVisitSave);
   await calculator.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
@@ -203,7 +206,7 @@ test('Gabinet PRO: anulowanie utrzymuje anonimowe ACR, odrzucenie i wybór pacje
     patient: await window.VildaVault.getPatient(id), notes: await window.VildaVault.listPatientNotesForPatient(id),
   }))), ids);
   const przed = await kartoteki();
-  const calculator = await wpiszAnonimowyAcr(page);
+  const calculator = await wpiszAnonimowyAcr(page, { pro: true });
   await calculator.locator('#clcrChoosePatientBtn').click();
   const katalog = calculator.locator('.vilda-patient-database');
   await katalog.locator(`.pt-row[data-patient-id="${ids.b}"] .pt-row-open`).click();

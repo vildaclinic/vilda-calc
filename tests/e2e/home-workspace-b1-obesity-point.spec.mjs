@@ -1,7 +1,7 @@
 // One actual app shell → accepted homepage B1 → native obesity point → DocPro.
 // Disposable fictional account; no guard/API/crypto/timer/lifetime replacement.
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { prepareDocProUserFlow, readyClearPage } from '../support/clear-current-state-fixture.mjs';
 
@@ -78,7 +78,13 @@ test('home B1 shell: selected patient Leczenie opens its existing obesity Włąc
   });
   for (const pane of await page.locator('iframe.app-pane').elementHandles()) {
     const frame = await pane.contentFrame();
-    if (frame && await frame.evaluate(() => Boolean(window.VildaDataImportExport))) await readyClearPage(frame);
+    if (frame && await frame.evaluate(() => Boolean(window.VildaDataImportExport))) {
+      // Wstępnie załadowane panele nie dostają fikcyjnego planu z init-skryptu; bez niego ich
+      // odtworzenie sesji czeka na plan (growth-plan-pending, #1362). Ten sam zapisany plan co Start.
+      await frame.waitForFunction(() => Boolean(window.VildaProAccess));
+      await useSavedFixturePlan(frame);
+      await readyClearPage(frame);
+    }
     await pane.dispose();
   }
   const nativePwz = preparedDocpro.locator('#pwzNumber');

@@ -501,6 +501,30 @@ describe('queued shared state retains its document and visit authority', () => {
     expect(h.win.VildaPersistence.readMainSession()).toBeNull();
   });
 
+  // P-PRO-HISTORY: panel otwarty dopiero po zmianie planu. Wspólny szkic jest pusty, więc o innym planie mówi tylko szkic główny.
+  it.each([['pro', 'free'], ['free', 'pro']])('empty shared restore keeps the isolated %s draft in a panel opened in %s', (previous, plan) => {
+    const h = harness(plan), session = h.win.sessionStorage;
+    delete h.win.VildaDataImportExport;
+    new Function('window', 'globalThis', 'document', source('vilda_data_import_export.js'))(h.win, h.win, h.document);
+    h.win.VildaPersistence.clearUserState({ includeSessions: true, includeModuleState: false, source: 'fictional-new-panel' });
+    h.document.dispatchEvent({ type: 'vilda:user-state-cleared' });
+    session.removeItem('vildaCurrentPatientId');
+    h.win.VildaPanelPacjent.wczytanie();
+    Object.values(h.fields).forEach(field => { field.value = ''; });
+    const restore = draft => {
+      session.setItem('vildaMainSessionV1', JSON.stringify({ version: 1, _vildaGrowthPlan: previous, ...draft }));
+      h.win.vildaPersistRestoreAll();
+      expect(h.win.VildaPersistence.isGrowthSessionBlocked()).toBe(true);
+      return JSON.parse(session.getItem('vildaMainSessionV1'));
+    };
+    expect(h.win.VildaPersistence.isGrowthSessionBlocked()).toBe(false);
+    expect(restore({ name: 'Fikcyjny Pacjent', user: { age: 13, height: 160, weight: 50 } })?.user.weight).toBe(50);
+    expect(Object.values(h.fields).map(field => field.value)).toEqual(['', '', '', '', '']);
+    h.document.dispatchEvent({ type: 'vilda:user-state-cleared' });
+    expect(h.win.VildaPersistence.isGrowthSessionBlocked()).toBe(false);
+    expect(restore({ name: '', user: { sex: 'F' } })).toBeNull();
+  });
+
   it.each(['captured-ui', 'doctor', 'bp-ui'])('empty shared restore removes only the %s preference-only main residue', kind => {
     const h = harness();
     delete h.win.VildaDataImportExport;

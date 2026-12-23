@@ -18,8 +18,13 @@ async function otworz(page) {
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => typeof window.update === 'function' && typeof window.buildDietEnergyRecommendationResult === 'function'
     && !!window.VildaDataImportExport && typeof window.VildaDataImportExport.applyLoadedData === 'function');
+  // P-PRO-HISTORY (#1362): bez znanego planu applyLoadedData odrzuca zapis, a zablokowana strona bez konta
+  // planu nie rozstrzyga. Plan Free daje „Korzystaj bez logowania”, jak w raport-wizyta-rata-t3.spec.mjs.
+  await page.waitForFunction(() => window.VildaAuthUI?.isBootReady?.());
+  const gosc = page.getByRole('button', { name: 'Korzystaj bez logowania', exact: true });
+  if (await gosc.isVisible()) await gosc.click();
+  await page.waitForFunction(() => window.VildaGrowthMode?.free());
   await page.waitForTimeout(800);
-  await page.evaluate(() => document.documentElement.classList.remove('vilda-auth-locked'));
   // pierwszy wpis jak lekarz — select PAL ma już opcje, zanim wczytamy zapis
   await page.selectOption('#sex', 'M').catch(() => {});
   for (const [id, v] of [['age', '13'], ['ageMonths', '2'], ['weight', '76'], ['height', '168']]) await page.locator(`#${id}`).fill(v);

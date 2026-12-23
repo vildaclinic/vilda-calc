@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, loadPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 
 // P-WIEK-NOWY-POMIAR na telefonie (projekt mobile-chromium), na fikcyjnym sejfie: po „Nowy pomiar” przelicznik
 // otwarty natychmiast ma wiek pacjentki; komunikat o braku wieku mieści się na ekranie.
@@ -16,6 +16,9 @@ test('telefon, powłoka: „Nowy pomiar” u drugiego pacjenta → przelicznik o
   await page.evaluate(() => window.VildaShell.navigate('lab'));
   const lab = await shellFrame(page, 'Jednostki laboratoryjne');
   await lab.waitForLoadState('load');
+  // Nowy dokument Lab ma zapisany plan PRO, ale bez potwierdzenia go w tym dokumencie tryb wzrastania
+  // zostaje „pending” i panel nie udostępnia osoby (P-PRO-HISTORY, #1362; jak lab-zmiana-pacjenta, #1367).
+  await useSavedFixturePlan(lab);
   await expect.poll(() => lab.evaluate(() => window.VildaSession?.getPatient?.()?.age ?? null).catch(() => null)).toBe(12);
   await expect(lab.locator('#labPatientText')).toContainText(/Kobieta · 12(\.\d)? lat · wiek dziecięcy\/młodzieńczy/);
   expect(await bezPrzewijaniaWBok(lab)).toBe(true);

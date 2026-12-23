@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { choosePatient, prepareGabinet } from '../support/gabinet-patient-fixture.mjs';
-import { shellFrame } from '../support/centile-live-fixture.mjs';
+import { shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { runCardAction } from '../support/gabinet-visit-navigation.mjs';
 
 // P-NAGLOWEK-SZYBKI-POWROT: nagłówek telefonu nie gubi pacjenta, gdy po „Wróć do wizyty”
@@ -133,6 +133,9 @@ test('telefon po zmianie osoby pokazuje jej imię także wtedy, gdy Start znikn�
   await menu.locator('#vgs-results').getByRole('button', {name:/Beata/}).click();
   await expect(page).toHaveURL(/#\/docpro$/);
   const docpro = await shellFrame(page, 'DocPro');
+  // Nowy dokument DocPro odtwarza sesję dopiero przy potwierdzonym planie w swoim dokumencie (P-PRO-HISTORY,
+  // #1362). Fikcyjny plan nie ma tokenu, więc test potwierdza go sam; bez tego „growth-plan-pending”.
+  await useSavedFixturePlan(docpro);
   await expect(docpro.locator('#firstName')).toHaveValue('Beata');
   await expect.poll(() => page.evaluate(() => window.VildaShell.getHeaderPatient()?.patientId),
     {timeout:15000}).toBe(ids.b);

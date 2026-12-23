@@ -122,6 +122,10 @@ async function painted(page, count = 20) {
   }), count);
 }
 
+// Ukryte ramki powłoki pobierają pliki także po ostatniej asercji. Bez zdjęcia tras zamykany test przerywał takie
+// pobieranie i padał na „Test ended”, choć wszystkie sprawdzenia były już zaliczone.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
+
 async function prepareDocPro(page, shell, { choice = 'new', route = 'docpro', waitForAccountReadyBeforeReload = false } = {}) {
   await page.addInitScript(installSummaryProbe);
   // Publiczny hook wyłącznie fikcyjnego konta. Uprawnienie powstaje w rzeczywistym

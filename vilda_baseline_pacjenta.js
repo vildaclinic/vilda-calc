@@ -430,6 +430,7 @@
         : tenSam && !!(info && info.isUpdate) && pokazujeWizyteBazy(stara) && wizytaZmieniona(stara, payload);
       var wpisane = [];
       w.lastLoadedData = klon(payload);
+      w.VildaDataImportExport?.refreshVisitGrowth?.(w.lastLoadedData);
       if (tenSam) {
         if (correctionSession && info.snapshotId === snap.snapshotId) {
           w.VildaDataImportExport?.rememberCorrectedHistoryDates?.(stara, w.lastLoadedData);

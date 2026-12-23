@@ -129,6 +129,10 @@ function harness({
     });
   }
   win.ghCancelRetroForm = () => { wywolania.push({ at: now, modul: 'ghMonitor', fn: 'ghCancelRetroForm' }); };
+  // Monitor otyłości: przy wywołaniu zapisuje, co stoi wtedy w polach (kolejność: najpierw pola, potem koniec edycji).
+  win.obesityTherapyMonitorZakonczEdycje = () => {
+    wywolania.push({ at: now, modul: 'obesityMonitor', fn: 'zakonczEdycje', arg: els.obesityDose ? els.obesityDose.value : undefined });
+  };
   class Observer {
     constructor(callback) { this.callback = callback; observers.push(this); }
     observe() {}
@@ -454,10 +458,24 @@ describe('5. zmiana pacjenta w innej ramce (zdarzenie storage)', () => {
 });
 
 describe('6. reset pól kart (vildaDocproKartyApi.resetFields)', () => {
-  it('API jest zamrożone i wystawia reset pól oraz reset układu', () => {
+  it('API jest zamrożone i wystawia reset pól, reset układu oraz odczyt „czy coś wpisano”', () => {
     const h = harness();
     expect(Object.isFrozen(h.karty())).toBe(true);
-    expect(Object.keys(h.karty()).sort()).toEqual(['resetFields', 'resetLayout']);
+    expect(Object.keys(h.karty()).sort()).toEqual(['hasEntries', 'resetFields', 'resetLayout']);
+  });
+
+  it('odczyt „czy coś wpisano” widzi te same pola, które czyści reset, i niczego nie zmienia', () => {
+    const h = harness({ pola: polaKart() });
+    h.start();
+    const przed = wartosciPol(h);
+    expect(h.karty().hasEntries()).toBe(true);
+    expect(wartosciPol(h)).toEqual(przed);
+    h.karty().resetFields();
+    // Pole spoza kart nadal ma wartość; nie należy do tego odczytu.
+    expect(h.els.fikcyjnePoleFormularza.value).toBe('46');
+    expect(h.karty().hasEntries()).toBe(false);
+    h.els.ghRetroType.value = 'continue';
+    expect(h.karty().hasEntries()).toBe(true);
   });
 
   it('pole karty wraca do wartości ze znacznika strony; input i change dostaje tylko pole, którego wartość się zmieniła', () => {
@@ -488,6 +506,15 @@ describe('6. reset pól kart (vildaDocproKartyApi.resetFields)', () => {
     expect(h.els.ghRetroType.value).toBe('start');
     expect(h.els.ghRetroWeight.zdarzenia).toEqual(['input', 'change']);
     expect(h.wywolania.filter(w => w.fn === 'ghCancelRetroForm')).toHaveLength(1);
+  });
+
+  // P-OTYLOSC-FORMULARZ-PACJENT: trwająca edycja punktu przy pustych już polach nadpisywała ten punkt nową wizytą.
+  it('monitor leczenia otyłości: edycja punktu kończy się razem z resetem pól, po ich wyczyszczeniu', () => {
+    const h = harness({ pola: polaKart() });
+    h.start();
+    expect(h.els.obesityDose.value).not.toBe('');
+    h.karty().resetFields();
+    expect(h.wywolania.filter(w => w.modul === 'obesityMonitor')).toEqual([{ at: expect.any(Number), modul: 'obesityMonitor', fn: 'zakonczEdycje', arg: '' }]);
   });
 
   it('karta antybiotyku: reset modułu z ukryciem karty, sekcja gotowych zaleceń usunięta, suwak dawki bez zakresu poprzedniego leku', () => {

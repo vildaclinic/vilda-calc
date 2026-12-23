@@ -50,7 +50,9 @@ test('brak ochrony niezapisanych danych w DocPro blokuje wyczyszczenie także z 
   await expect(link).toHaveAttribute('rel', /noopener/u);
   await context.route(url => url.hostname !== '127.0.0.1' && !['data:', 'blob:'].includes(url.protocol), route => route.abort());
   const [clean] = await Promise.all([context.waitForEvent('page'), link.click()]);
-  await clean.waitForLoadState('domcontentloaded');
+  // Nowa karta zaczyna od pustego dokumentu (about:blank), którego DOMContentLoaded już minął.
+  // Czekamy na właściwy adres Startu, inaczej odczyt trafia w trwającą nawigację.
+  await clean.waitForURL(/\/app\.html#\/start$/u, { waitUntil: 'domcontentloaded' });
   expect(await clean.evaluate(() => [!!window.opener, sessionStorage.getItem('vildaCurrentPatientId')])).toEqual([false, null]);
   await expect(height).toHaveValue('162');
   expect(await panel.evaluate(() => [
