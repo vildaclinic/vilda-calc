@@ -28,6 +28,12 @@ const PUSTE = Object.fromEntries(POCHODNE.map((k) => [k, null]));
 const A = { nazwisko: 'ProbnaOtyla', masa: '52' };
 const B = { nazwisko: 'ProbnaNorma', masa: '40' };
 
+// P-SPOZYCIE-F5: zebrane dane mają bieżący pomiar z formularza także przy zwiniętej karcie.
+// Historia to dokładnie ten jeden pomiar bieżącej osoby, bez pomiarów poprzedniej.
+const tylkoBiezacy = (miesiace, masa) => [
+  { ageMonths: miesiace, ageYears: miesiace / 12, height: 150, weight: Number(masa) },
+];
+
 async function otworz(page) {
   await page.addInitScript(() => {
     try {
@@ -155,6 +161,8 @@ const stanSpozycia = (page) => page.evaluate(() => {
     widoki: window.__kartaSpozycia.slice(),
     widoczna: getComputedStyle(document.getElementById('intakeCard')).display !== 'none',
     historia: intake.history ?? null,
+    // Kalkulator nie zaczął liczyć: zwinięta karta nie dostała bieżącego wiersza.
+    policzona: window.intakeHistory ?? null,
     kcal: intake.estKcalPerDay ?? null,
   };
 });
@@ -195,14 +203,17 @@ test.describe('Cole i rodzina BMI nie przechodzą na następnego pacjenta', () =
     const przedBlur = await stanSpozycia(page);
     expect(przedBlur.widoki, 'karta spożycia ani razu nie rozwinięta').not.toContain('block');
     expect(przedBlur.widoczna).toBe(false);
-    expect(przedBlur.historia, 'collectUserData().intake.history przed opuszczeniem pola').toBeNull();
+    expect(przedBlur.policzona, 'window.intakeHistory przed opuszczeniem pola').toBeNull();
+    expect(przedBlur.historia, 'collectUserData().intake.history przed opuszczeniem pola: tylko pomiar B')
+      .toEqual(tylkoBiezacy(140, B.masa));
     expect(przedBlur.kcal).toBeNull();
 
     await page.keyboard.press('Tab');
     await page.waitForTimeout(1500);
     const poBlur = await stanSpozycia(page);
     expect(poBlur.widoczna).toBe(false);
-    expect(poBlur.historia).toBeNull();
+    expect(poBlur.policzona).toBeNull();
+    expect(poBlur.historia).toEqual(tylkoBiezacy(140, B.masa));
     expect(await cole(page)).toBeCloseTo(colePacjentkiB, 1);
   });
 
@@ -231,7 +242,8 @@ test.describe('Cole i rodzina BMI nie przechodzą na następnego pacjenta', () =
     await page.waitForTimeout(1500);
     const stan = await stanSpozycia(page);
     expect(stan.widoki, 'karta spożycia ani razu nie rozwinięta').not.toContain('block');
-    expect(stan.historia).toBeNull();
+    expect(stan.policzona).toBeNull();
+    expect(stan.historia, 'tylko pomiar dziecka wpisanego ręcznie').toEqual(tylkoBiezacy(144, B.masa));
   });
 
   test('update() zatrzymany na błędzie zakresu albo braku masy nie zostawia Cole w raporcie', async ({ page }) => {
