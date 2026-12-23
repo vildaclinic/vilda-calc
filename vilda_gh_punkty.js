@@ -835,14 +835,15 @@
       try { if (opcje && typeof opcje.blad === 'function') opcje.blad(e); } catch (e2) { /* dziennik nie zatrzymuje zapisu */ }
     }
     // Monitor zmienia listę okna w miejscu. Jej stan sprzed zmiany ma wtedy tylko pamięć modułu.
-    var przed = Array.isArray(w.ghTherapyPoints) && w.ghTherapyPoints !== lista ? w.ghTherapyPoints : wczytaj();
+    var kosc = w.VildaBoneAge && typeof w.VildaBoneAge.pointsChanged === 'function' ? w.VildaBoneAge : null, przed = null;
+    if (kosc) przed = Array.isArray(w.ghTherapyPoints) && w.ghTherapyPoints !== lista ? w.ghTherapyPoints : wczytaj();
     try { if (Array.isArray(lista) && w.ghTherapyPoints !== lista) w.ghTherapyPoints = lista; } catch (e) { /* okno tylko do odczytu */ }
     try {
       var P = persistence();
       if (P && typeof P.writeModuleJSON === 'function') wynik.modul = !!P.writeModuleJSON(KLUCZ_MODULU, L, { force: true });
     } catch (e) { zglos(e); /* jak monitor: wynik zapisu nie zatrzymuje sygnałów */ }
     try {
-      if (wynik.modul && w.VildaBoneAge && typeof w.VildaBoneAge.pointsChanged === 'function') w.VildaBoneAge.pointsChanged(przed, L);
+      if (wynik.modul && kosc) kosc.pointsChanged(przed, L);
     } catch (e) { zglos(e); }
     try {
       w.document.dispatchEvent(new w.CustomEvent('vilda:therapy-points-changed', { detail: { source: 'gh' } }));
