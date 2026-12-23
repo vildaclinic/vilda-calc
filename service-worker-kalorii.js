@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.881';
+const SW_VERSION = '1.1.882';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -2460,6 +2460,7 @@ const CORE_SHELL_URLS = [
   '/vilda_docpro_visit_guard.js?v=11',
   '/vilda_skok_docpro.js?v=1',
   '/vilda_skok_docpro.js?v=2',
+  '/vilda_otylosc_leki_dane.js?v=1',
   '/vilda_home_growth.js?v=1',
   '/vilda_home_growth.js?v=2',
   '/vilda_home_growth.js?v=3',
@@ -5035,6 +5036,7 @@ const OPTIONAL_ASSETS = [
   '/obesity_therapy.js?v=15',
   '/obesity_therapy.js?v=16',
   '/obesity_therapy.js?v=17',
+  '/obesity_therapy.js?v=18',
   '/obesity_therapy_monitor.js',
   '/obesity_therapy_monitor.js?v=1',
   '/obesity_therapy_monitor.js?v=2',
@@ -9217,8 +9219,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-5183595684cd.json",
-  "sha256": "5183595684cde058020b415a80dcce7cc7fc0964f758d26f73b755c2a8f3afc1",
+  "url": "/runtime/visit-ui-precache/precache-682ea582414f.json",
+  "sha256": "682ea582414fe653eba6c5aafd965342aaee84a158789b3f6d1df942454c5612",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -9251,6 +9253,10 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
     {
       "url": "/vilda_skok_docpro.js?v=2",
       "sha256": "17c09caf370bad18f97507e5198e97c47566f223a31a7bec9f21f324fb9e8e33"
+    },
+    {
+      "url": "/vilda_otylosc_leki_dane.js?v=1",
+      "sha256": "6086e45a97de141b880ec818176f45fdfaea188a41e76576dcebaf71d5806a18"
     },
     {
       "url": "/vilda_home_workspace.js?v=17",
@@ -9637,6 +9643,7 @@ function createVisitUIPrecacheState(config = VISIT_UI_PRECACHE_PACK, previousShe
     ['/vilda_clear_recovery.js', 'text/javascript; charset=utf-8'],
     ['/vilda_docpro_visit_guard.js', 'text/javascript; charset=utf-8'],
     ['/vilda_skok_docpro.js', 'text/javascript; charset=utf-8'],
+    ['/vilda_otylosc_leki_dane.js', 'text/javascript; charset=utf-8'],
     ['/vilda_visit_context.js', 'text/javascript; charset=utf-8'],
     ['/vilda_visit_history_ui.js', 'text/javascript; charset=utf-8'],
     ['/vilda_visit_history_ui.css', 'text/css; charset=utf-8'],

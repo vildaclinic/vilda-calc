@@ -1443,7 +1443,7 @@ describe('odczyt, który się nie kończy, i edycja w toku', () => {
     const html = fs.readFileSync(path.join(ROOT, 'docpro.html'), 'utf8').match(/<select id="obesityMonDrug"[^>]*>([\s\S]*?)<\/select>/)[1];
     const leki = preparatyZalecen().map((p) => [p.key, p.label]);
     expect(leki.length).toBeGreaterThan(0);
-    expect([...html.matchAll(/<option value="([^"]*)">([^<]*)<\/option>/g)].map((m) => [m[1], m[2]])).toEqual([['', '– wybierz –'], ...leki]);
+    expect([...html.matchAll(/<option value="([^"]*)"[^>]*>([^<]*)<\/option>/g)].map((m) => [m[1], m[2]])).toEqual([['', '– wybierz –'], ...leki]);
   });
 
   it('zapis u poprzedniego pacjenta zawiódł już po zmianie pacjenta: komunikat mówi, o kogo chodzi', async () => {

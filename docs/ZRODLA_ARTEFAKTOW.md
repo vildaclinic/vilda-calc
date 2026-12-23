@@ -6996,8 +6996,10 @@ RÓWNOWAŻNE (17254 znaczników)
 ```
 
 Osobno siatka „Zaleceń” w przeglądarce (`tests/e2e/otylosc-zalecenia-siatka.spec.mjs`) i testy jednostkowe przechodzą na
-czytelnym pliku bez zmiany wzorca. Polecenie wyżej dotyczy wersji z tego wpisu; po następnej zmianie treści pliku różnica
-jest oczekiwana.
+czytelnym pliku bez zmiany wzorca. Polecenie wyżej dotyczy wersji z tego wpisu (`obesity_therapy.js` 16). Następna
+zmiana (krok 2b, część druga, 2026-12-23) przeniosła nazwy, wiek, częstość i tabele dawek do `vilda_otylosc_leki_dane.js`,
+więc od niej różnica jest oczekiwana; brak zmiany wyników wykazano wtedy osobno (`docs/clinical/ALGORITHMS.md`,
+P-OTYLOSC-LEKI-DANE).
 
 **Narzędzie.** `tools/rownowaznosc-js.mjs` zastępuje listing `alfa.cjs` z sekcji kalkulatora GH; test:
 `tests/unit/rownowaznosc-js.test.mjs`. Listing nie widział zmiany w treści wyrażenia regularnego, zamiany
@@ -7021,7 +7023,7 @@ zmienionym progiem masy) szukają tego samego miejsca w czytelnym zapisie. Spraw
 | `RZ` | `criteriaGroupSentence` |
 | `RZP` | `criteriaPatientSentences` |
 | `RZL` | `criteriaDrugSentences` |
-| `C` | `OBESITY_THERAPIES` |
+| `C` | `OBESITY_THERAPIES` (od kroku 2b, część druga: teksty w `THERAPY_TEXTS`, składa `buildTherapies`) |
 | `c` | `$` |
 | `V` | `safeNumber` |
 | `Y` | `getUserContext` |
