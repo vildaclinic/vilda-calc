@@ -15809,7 +15809,8 @@ z 12 miesięcy.
 
 **Kopia zostawiona przy punkcie (K13).** W wizycie z dwiema zapisanymi
 historiami poprawka wiersza zostawia jedyną kopię w „Spożyciu” z dawną wartością,
-gdy ta kopia pasuje też do punktu GH (decyzja K13 3, bez zmian). Kalkulator
+gdy ta kopia pasuje też do dawnego punktu GH bez identyfikatora (K13 3; punkt
+z identyfikatorem wiersza od 22.12.2026 nie zatrzymuje kopii). Kalkulator
 spożycia pamiętał ją dotąd z identyfikatorem poprawionego wiersza, więc
 „Zakończ wizytę” odmawiało zapisu: „Dane tego samego pomiaru różnią się.”.
 Działo się tak np. po poprawieniu wiersza, z którego w Karcie zapisano punkt
@@ -16041,11 +16042,6 @@ w `tools/wiek-kostny-zapis-vault.fragment.txt`. Blok natywny bez zmian.
   do poprawienia punktu są to dwa pomiary i tempo może się nie policzyć;
 - dawny wiersz bez identyfikatora, któremu gdzie indziej poprawiono wzrost
   albo masę: po przyjęciu zmiany stoi w historii dwa razy;
-- wzrost, masa albo wiek pomiaru poprawione gdzie indziej, gdy ten pomiar ma
-  powiązaną kopię w „Szacowanym spożyciu energii”: „Przyjmij dane z bazy”
-  zmienia tylko wiersz wzrastania i zapis odmawia („Dane tego samego pomiaru
-  różnią się”). Tak jest od 20.12.2026 (#1370). Dane w bazie zostają. Naprawa
-  w osobnej zmianie;
 - ponowienie zapisu po „Scal pacjentów”: niczego nie zastępuje i nie pyta;
 - okno „+ Nowy pomiar” poza Gabinetem (samodzielny DocPro, konto bez PRO)
   zapisuje pomiar poprzedniej wizyty bez jej wieku kostnego;
@@ -58718,6 +58714,18 @@ z dwóch widoków obejmuje oba.
   poprawka obejmie tylko ten wiersz.” (przy usuwaniu „… więc usunięcie …”).
   Punkt GH liczy się z listy punktów leczenia, bo ręczny wiersz o tych samych
   wartościach zasłania jego wiersz w tabeli.
+- **Punkt GH zapisany z poprawianego wiersza** (decyzja właściciela z 22.12.2026,
+  zmienia K13 3). Punkt wybrany przez „Wybierz z historii pomiarów” dostaje
+  identyfikator wiersza, jeśli wiersz go ma. Dla tego wiersza nie jest więc
+  kolejnym pomiarem w tym wieku. Poprawka obejmuje wiersz i jego kopię
+  w „Spożyciu”, także gdy punkt nadal ma dawne wartości. Punktu GH poprawka nie
+  zmienia. Po usunięciu wiersza albo wyczyszczeniu wzrostu lub masy kopia zostaje
+  przy punkcie, jak dotąd. Dla każdego innego wiersza ten punkt jest osobnym
+  pomiarem: gdy lekarz usuwa albo poprawia drugi, równy wiersz, kopia zostaje przy
+  punkcie, także w jednym „Zastosuj dane” z poprawką jego własnego wiersza.
+  Linię „… ma kilka pomiarów …” dają nadal: punkt bez identyfikatora (dawny,
+  wpisany ręcznie albo zapisany dziś z dawnego wiersza bez identyfikatora), drugi
+  równy pomiar i identyfikator powtórzony w kilku wierszach.
 - To samo dotyczy wiersza już powiązanego, gdy jego jedyna kopia pasuje też do
   punktu GH albo do drugiego, niezmienianego wiersza „Wzrastania”. Kopia traci
   wtedy powiązanie i zostaje w historii przy tamtym pomiarze. Przy kilku równych
@@ -58780,6 +58788,69 @@ Po „Usuń datę” i „Zakończ wizytę” w DocPro nowa wizyta ma go bez dni
 historiach, a poprzednia wizyta nadal z dniem. Wartości pomiarów i wynik kcal/d
 bez zmian.
 
+**Pomiar poprawiony na innym urządzeniu (P-PARA-POMIARU, 2026-12-23).** Przy
+zapisie nowej wizyty okno „Ktoś inny zmienił ten rekord…” pyta o taki pomiar.
+„Przyjmij dane z bazy” zmieniało tylko wiersz „Wzrastania”. Kopia w „Spożyciu”
+zostawała ze starą wartością. Gdy miała wspólny identyfikator, zapis odmawiał
+(„Dane tego samego pomiaru różnią się…”). Gdy go nie miała, wizyta zapisywała się
+bez ostrzeżenia, a spożycie i spadek masy liczyły się z dawnej wartości. Teraz kopia
+idzie za przyjętym pomiarem: w zapisie, w otwartym formularzu i przy następnym
+zapisie, także z DocPro.
+- Zmienia się tylko pewna kopia. Rozstrzyga ta sama zasada co przy korekcie
+  w Historii („K13 w Karcie pacjenta” niżej). Aplikacja stosuje ją do zapisywanej
+  wizyty, zanim zmieni w niej pomiar. Każdy inny wiersz zostaje bez zmian, a przy
+  niezgodnej parze ze wspólnym identyfikatorem zapis nadal odmawia.
+- Kopia ze wspólnym identyfikatorem dostaje wiek, wzrost, masę i dzień. Kopia bez
+  identyfikatora dostaje wiek, wzrost i masę, a dzień tylko wtedy, gdy już go miała.
+- Dwa pomiary o jednej tożsamości (dawne wiersze z jednego miesiąca bez identyfikatora
+  albo identyfikator powtórzony) w bazie, w formularzu albo we wczytanej kopii: nie
+  wiadomo, którego dotyczy przyjęta wartość, więc „Spożycie” zostaje bez zmian.
+- Własny pomiar otwartej wizyty (cztery liczby) nie jest kopią wcześniejszego pomiaru.
+  Zostaje zawsze, bo „Przyjmij dane z bazy” nie zmienia bieżących wymiarów wizyty.
+  Punkty GH zostają bez zmian. Zostaje też wiersz, który lekarz zmienił w formularzu
+  po kliknięciu „Zapisz”.
+- Gdy przyjęty pomiar nie ma już wzrostu albo masy, jego kopia ze wspólnym
+  identyfikatorem znika ze „Spożycia”, bo kalkulator liczy tylko z pełnych pomiarów.
+  We „Wzrastaniu” pomiar zostaje. Kopia bez identyfikatora zostaje bez zmian, tak jak
+  przy wyczyszczeniu tych pól w formularzu.
+- Gdy zmienił się tylko wiek kostny, „Spożycie” zostaje bez zmian.
+- Wynik kcal/d policzony z poprzedniej wartości znika z tego zapisu. Formularz
+  od razu liczy nowy, a następny zapis wizyty go zachowuje.
+- Gdy pytanie pojawiło się po „Zakończ wizytę”, wizyta jest zapisana, ale zostaje
+  otwarta z komunikatem „Wizyta pozostaje otwarta. Sprawdź aktualne zmiany przed
+  zakończeniem.”. Lekarz widzi nowy wynik, a ponowne „Zakończ wizytę” go zapisuje
+  i kończy wizytę. Tak samo w Gabinecie i w DocPro.
+- Przyjęta wartość obowiązuje też w Gabinecie otwartym pod DocPro. Późniejszą
+  poprawkę tego pomiaru, także powrót do dawnej wartości, robi się w Gabinecie.
+  Poprawka w samym DocPro kończy się odmową zapisu, tak jak bez „Przyjmij dane z bazy”.
+- „Zapisz to, co w formularzu”, „Anuluj zapis” i konta Free działają jak dotąd.
+
+Przykład (osoba fikcyjna): pomiar 13 l. 0 mies., 158 cm, 46 kg jest w obu
+historiach. Na drugim urządzeniu masa zmienia się na 46,5 kg. Na pierwszym,
+z formularzem otwartym wcześniej, lekarz zapisuje nową wizytę i wybiera „Przyjmij
+dane z bazy”. Wizyta się zapisuje, a obie historie mają 46,5 kg.
+
+Drugi przykład (osoba fikcyjna): wcześniejsza wizyta zapisała pomiar 13 l. 5 mies.,
+160,4 cm, 47,6 kg, a po niej zapisano jeszcze jedną. W „Spożyciu” pomiar nie ma
+identyfikatora. Na pierwszym urządzeniu jest już otwarta kolejna wizyta, a na drugim
+lekarz poprawia w Historii masę na 46,7 kg. Pierwsze urządzenie zapisuje i przyjmuje
+dane z bazy. Dawniej „Wzrastanie” miało 46,7 kg, a „Spożycie” nadal 47,6 kg. Teraz
+oba miejsca mają 46,7 kg.
+
+Trzeci przykład (osoba fikcyjna, wynik kcal/d): chłopiec 13 l. 5 mies., 160,4 cm,
+47,6 kg, PAL 1,6. Pomiar 12 l. 6 mies., 155 cm poprawiono w drugim oknie z 43 na
+44,5 kg. Po „Przyjmij dane z bazy” spożycie zmienia się z 2409 na 2393 kcal/d.
+Gdy potem w DocPro bieżąca masa zmieni się na 48 kg, w karcie jest 2408 kcal/d,
+czyli wynik z 44,5 kg. Gabinet po wczytaniu tej wizyty pokazuje to samo.
+
+Własny pomiar ostatniej zapisanej wizyty nie wywołuje pytania. Zapis z formularza
+otwartego przed poprawką cofa ją w obu historiach (znane ograniczenie,
+P-WIEK-KOSTNY-ZAPIS, „Poza zakresem”).
+Testy: `tests/unit/para-pomiaru-sejf.test.mjs`,
+`tests/unit/native-save-owned-carry.test.mjs`,
+`tests/e2e/przyjety-pomiar-spozycie.spec.mjs`
+i `tests/e2e/brama-p14-miesiac-wieku.spec.mjs` (3, 5, 6, 7 i 8).
+
 Znane ograniczenie: przy kilku pomiarach o tych samych liczbach zapis nie zawsze
 wykryje, że w kalkulatorze brakuje jednego z nich. Wizyty zapisane wcześniej
 z powtórzonym identyfikatorem pozostają bez zmian (decyzja właściciela 2026-12-22).
@@ -58794,6 +58865,7 @@ Testy: `tests/unit/docpro-tozsamosc-historii.test.mjs` i
 | w następnej wizycie „Spożycie” 31 → 32 kg | „Wzrastanie” też 32 kg, ten sam identyfikator |
 | punkt GH „Kontynuacja leczenia” 0,9 mg/d z tego wiersza | zapisany bez odmowy; „Spożycie” ma pomiar raz (135 cm, 32 kg) |
 | pomiar poprzedniej wizyty 13 l. 5 mies., 160,4 cm, masa 47,6 → 48,6 kg | kopia dostaje 48,6 kg, identyfikator i dzień 2026-12-03 |
+| ostatni pomiar przed wizytą 13 l. 0 mies., 158 cm, masa 46 → 48 kg, z niego zapisany punkt GH; wizyta 160,8 cm, 48 kg | obie historie 48 kg, szacowane spożycie 2378 zamiast 2454 kcal/d; punkt GH nadal 46 kg |
 | wiek 9 l. 0 mies. → 9 l. 1 mies. | oba wiersze w 109. miesiącu, w 108. żadnego |
 | „×” przy 9 l. 0 mies. | pomiar znika z obu historii i z zapisu wizyty |
 | „×” przy 10 l. 0 mies. (141 cm, 33 kg) i 9 l. 0 mies. poprawione na te wartości | oba widoki mają ten pomiar raz, ze wspólnym identyfikatorem |
@@ -58834,7 +58906,11 @@ spożycia tej samej, najnowszej wizyty, gdy kopia jest pewna.
 - Punkty GH zostają bez zmian. Punkt zapisany z poprawianego pomiaru (ten sam
   identyfikator) nie jest drugą kopią. Punkt bez tego identyfikatora (starszy albo
   z DocPro) o liczbach wcześniejszego pomiaru zatrzymuje jego kopię. W oknie Gabinetu
-  kopia zawsze zostaje przy punkcie o tych samych liczbach.
+  punkt z identyfikatorem poprawianego wiersza też nie zatrzymuje kopii (K13 3 wyżej),
+  a po usunięciu wiersza kopia zostaje przy punkcie o tych samych liczbach.
+  Różnica: kopię ze wspólnym identyfikatorem Karta zmienia zawsze. Gabinet zostawia
+  ją przy punkcie bez tego identyfikatora albo przy drugim równym wierszu, gdy jest
+  jedyną kopią.
 - Zmieniają się wiek, wzrost i masa kopii. Kopia nie dostaje identyfikatora ani dnia;
   poprawiony dzień dostaje tylko kopia, która dzień już miała. Kopia ze wspólnym
   identyfikatorem zmienia się w całości, jak dotąd.
@@ -58855,7 +58931,9 @@ spożycia tej samej, najnowszej wizyty, gdy kopia jest pewna.
 **Zakres.** PRO i Free, dzieci i dorośli, najnowsza zapisana wizyta (tylko jej pomiary
 zmienia Karta). Wcześniejsze wizyty i punkty GH zostają bez zmian. Zapisy, w których obie
 historie różniły się już wcześniej, też. Szkic nowej wizyty otwarty w chwili korekty
-zachowuje wartości wczytane przed nią, tak jak dotąd.
+zachowuje wartości wczytane przed nią, tak jak dotąd. Przy jego zapisie w PRO kopia
+pomiaru wcześniejszego niż ostatnia zapisana wizyta zmienia się po „Przyjmij dane
+z bazy” (P-PARA-POMIARU wyżej).
 
 **Wpływ kliniczny.** Szacowane spożycie (kcal/d), ostrzeżenie o ryzyku zaburzeń
 odżywiania i wykresy następnej wizyty liczą się z poprawionej wartości. Wzory, progi,
