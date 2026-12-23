@@ -11659,9 +11659,9 @@ Przypadki syntetyczne: TRAJ-VELO-T1 (12 lat, 3,0 cm/rok, Tanner I → alarm); TR
 **Model i jednostki.** `vilda_bone_age.js` udostępnia `VildaBoneAge`. Zapis `advanced.boneAgeContext` i `advanced.data.boneAgeContext` (w obliczeniach `advancedGrowthData.boneAgeContext`) ma postać `{version:1,current,last}`. `current` i `last` są badaniem `{years,atAgeMonths,dateISO,source,id?}` albo `null`: BA w latach, wiek metrykalny (CA) przy oznaczeniu w miesiącach, opcjonalna data ISO i pochodzenie `measured`/`history`/`legacy`. Model przyjmuje skończone BA >0 i ≤20 lat; przeliczenie do miesięcy to `Math.round(years*12)`, wiek oznaczenia jest zaokrąglany do pełnych miesięcy. Wzrost jest w cm, tempo w cm/rok. Zakresy osi poszczególnych siatek i tabele referencyjne pozostają dotychczasowe.
 
 - `current` oznacza badanie bieżącej wizyty, związane z jej wiekiem. Nowy pomiar albo zmiana wieku wizyty przenosi wcześniejsze badanie do `last` i pozostawia puste pole BA; zapis, F5 i przejście Start↔DocPro zachowują jego pierwotny wiek oznaczenia. „Odtwórz zapis” odtwarza badanie zapisanej wizyty. Ponowne wpisanie takiej samej liczby w nowej wizycie jest odrębnym rzeczywistym badaniem.
-- `advanced.boneAgeYears`, historyczny `measurement.boneAgeYears` i `ghTherapyPoints[].boneAge` opisują wynik przypisany do danej wizyty. Przy `current:null` nowy pomiar nie dziedziczy BA z `last`. Bieżący marker siatki jest rysowany tylko dla `current` zgodnego z wiekiem wizyty; markery historyczne pozostają przy swoich pomiarach. Identyczny bieżący i historyczny punkt (wiek+wzrost+BA) jest rysowany raz; równe BA z różnych wizyt są zachowane, bez usuwania danych historii.
-- Efektywne `advancedGrowthData.boneAgeMonths` do prognoz pochodzi z `current || last`. Wzory i tabele prognoz są bez zmian. Ostatni wynik pozostaje dostępny bez automatycznego „postarzania” BA o odstęp do kolejnej wizyty; ta wartość nie stanowi dowodu wykonania nowego badania.
-- Legacy bez schematu v1 zachowuje dotychczasowe wartości i historyczne wpisy. Nie rozpoznajemy ani nie usuwamy automatycznie rzekomych duplikatów dawnych badań. Wartość liczbowa odtwarzana z dawnego zapisu może zachować kotwicę wizyty dla zgodności siatki, ale `source:legacy` nie dowodzi czasu oznaczenia: norma tempa otrzymuje czas nieznany, a opis pacjenta mówi to wprost.
+- `advanced.boneAgeYears`, historyczny `measurement.boneAgeYears` i `ghTherapyPoints[].boneAge` opisują wynik przypisany do danej wizyty. Przy `current:null` nowy pomiar nie dziedziczy BA z `last`. Bieżący marker siatki jest rysowany tylko dla `current` zgodnego z wiekiem wizyty (od 23.12.2026 w wersji PRO także dla wieku kostnego z wiersza albo punktu GH tej wizyty, P-WIEK-KOSTNY-ODCZYT); markery historyczne pozostają przy swoich pomiarach. Identyczny bieżący i historyczny punkt (wiek+wzrost+BA) jest rysowany raz; równe BA z różnych wizyt są zachowane, bez usuwania danych historii.
+- Efektywne `advancedGrowthData.boneAgeMonths` do prognoz pochodzi z `current || last`. Od 23.12.2026 tak jest tylko w Free. W wersji PRO to najnowsze badanie o znanym czasie, także z historii i punktów GH, nie późniejsze niż wizyta (P-WIEK-KOSTNY-ODCZYT). Wzory i tabele prognoz są bez zmian. Ostatni wynik pozostaje dostępny bez automatycznego „postarzania” BA o odstęp do kolejnej wizyty; ta wartość nie stanowi dowodu wykonania nowego badania.
+- Legacy bez schematu v1 zachowuje dotychczasowe wartości i historyczne wpisy. Nie rozpoznajemy ani nie usuwamy automatycznie rzekomych duplikatów dawnych badań. Wartość liczbowa odtwarzana z dawnego zapisu może zachować kotwicę wizyty dla zgodności siatki, ale `source:legacy` nie dowodzi czasu oznaczenia: norma tempa otrzymuje czas nieznany, a opis pacjenta mówi to wprost. Od 23.12.2026 zapisu nadal nie zmieniamy, ale odczyt w wersji PRO nie uznaje za badanie ani wartości `legacy`, ani jej kopii w kolejnych wierszach, i nie rysuje przy niej znacznika (P-WIEK-KOSTNY-ODCZYT).
 
 **Strażnik normy tempa.** W `vilda_tempo_wzrastania.js` gałąź BA od wieku metrykalnego ≥120 mies. jest dostępna po gałęzi Tannera. BA ze znanym czasem oznaczenia jest dopuszczone, gdy `0 ≤ wiek ocenianego pomiaru − atAgeMonths ≤ 12` miesięcy, **12 włącznie**. Przy 13 miesiącach, nieznanym czasie albo oznaczeniu późniejszym niż oceniany pomiar BA zostaje pominięte; wynik zawiera powód `stale`/`unknown-time`/`future-time` i jawną notę w kartach, opisie/epikryzie. W granicach istniejącego okna generycznego wraca dotychczasowa norma ≥4 cm/rok (dziewczęta do 156, chłopcy do 180 mies.); poza nim pozostaje brak odpowiedniej normy. Poniżej 120 mies. obowiązuje dotychczasowa drabinka wieku metrykalnego oraz reguła Tannera IV–V. Samo BA nie rozstrzyga stadium dojrzewania ani wskazań do leczenia.
 
@@ -11934,7 +11934,7 @@ Zapis na przyszłość: obie sprawy wyszły z przeglądu („double check") funk
 **Piśmiennictwo (PubMed).** Wzrost ostateczny bez leczenia zależy od tempa, nie od samego wczesnego startu: przy wolnym przebiegu FH ≈ cel (Palmert 1999, [DOI 10.1210/jcem.84.2.5430](https://doi.org/10.1210/jcem.84.2.5430); Léger 2000, [DOI 10.1067/mpd.2000.109201](https://doi.org/10.1067/mpd.2000.109201) — kryterium „nie leczyć" = przyspieszenie BA < 2 lat, 65 % bez pogorszenia PAH; Lazar 2002, [DOI 10.1210/jcem.87.5.8481](https://doi.org/10.1210/jcem.87.5.8481) — całkowity przyrost pokwitaniowy niezależny od tempa; Bertelloni 2017, [DOI 10.1007/s00431-017-2898-8](https://doi.org/10.1007/s00431-017-2898-8); Jang 2023, [DOI 10.12701/jyms.2023.00801](https://doi.org/10.12701/jyms.2023.00801) — nieleczone 8–9 l: FAH = MPH − 1,0, o 3,5 cm wyżej niż BP), przy szybkim bez leczenia 5–8 cm poniżej celu (Kauli 1997, [DOI 10.1159/000185432](https://doi.org/10.1159/000185432); Lazar 2001 u chłopców, [DOI 10.1210/jcem.86.9.7852](https://doi.org/10.1210/jcem.86.9.7852) — BP w Tanner 3 zawyża). Progi profilu: 8/9 l dziewczęta, 9/10,5 l chłopcy (Latronico 2026, wytyczne Endocrine Society, [DOI 10.1210/clinem/dgag168](https://doi.org/10.1210/clinem/dgag168); Lazar 2001/2002). Tempo: ΔBA/ΔCA > 1,2 (Helvacioglu 2026, [DOI 10.1007/s40618-026-02957-6](https://doi.org/10.1007/s40618-026-02957-6) — próg progresji do CPP), przyspieszenie BA ≥ 24 mies. (Léger 2000), Tanner 2→3 w < 1,3 roku (Lazar 2002). GnRHa: w trakcie i po leczeniu prognoza rezydualnego wzrostu nierzetelna, nasady zamykają się wcześniej (Lazar 2007, [DOI 10.1210/jc.2007-0321](https://doi.org/10.1210/jc.2007-0321)). Metody: RWT i Tanner (Mark I) rażąco zawyżają w przedwczesnym pokwitaniu, BP „rozsądnie trafna" (Zachmann 1978, [DOI 10.1016/s0022-3476(78)81071-3](https://doi.org/10.1016/s0022-3476(78)81071-3)); BP z tablicy przeciętnej, nie przyspieszonej (Kauli 1997; Tanaka 2005, [DOI 10.1210/jc.2004-1863](https://doi.org/10.1210/jc.2004-1863); Brito 2008, [DOI 10.1210/jc.2007-2183](https://doi.org/10.1210/jc.2007-2183); Mul 2005, [DOI 10.1111/j.1365-2265.2005.02323.x](https://doi.org/10.1111/j.1365-2265.2005.02323.x)); BP bez błędu średniego, ale SD 6,6 cm u 6–8-latek (Erkko 2025, [DOI 10.1515/jpem-2024-0608](https://doi.org/10.1515/jpem-2024-0608)); przyspieszenie BA bez aktywacji osi nie obniża FH (Lazar 2010, [DOI 10.1159/000319315](https://doi.org/10.1159/000319315); Oron 2011, [DOI 10.1016/j.jpeds.2011.08.009](https://doi.org/10.1016/j.jpeds.2011.08.009); Holmgren 2017, [DOI 10.1038/pr.2016.253](https://doi.org/10.1038/pr.2016.253)), z aktywacją jest głównym predyktorem straty (Lin 2026, [DOI 10.21037/tp-2026-0254](https://doi.org/10.21037/tp-2026-0254); Sotiriou 2025, [DOI 10.3390/children12070818](https://doi.org/10.3390/children12070818); Knific 2022, [DOI 10.3389/fendo.2022.1008474](https://doi.org/10.3389/fendo.2022.1008474)). Te reguły wag wchodzą w PR 2.
 
 **Zmiana.**
-1. **Nowy moduł `vilda_puberty_profile.js`** — czysta funkcja `ocenProfil(we)` → `{ profil, kategoriaStartu, tempo, wiekStartuLat, zrodloStartu, wskazniki, gnrha, dowody[], braki[], etykieta }`. Profil: `po-menarche` (pierwszeństwo), `przedwczesne`, `wczesne`, `standardowy`, `nieznany`. Wiek startu z pola; bez pola, przy oznakach pokwitania (Tanner ≥ 2, jądra ≥ 4 ml, menarche) — górna granica = wiek obecny (albo wiek menarche); oznaki bez wieku startu u dziecka już poza progiem → `nieznany` z prośbą o wiek startu. Tempo: `szybkie` przy dowolnym z trzech warunków, `wolne` gdy są dane i żaden nie zachodzi, `nieznane` bez wieku kostnego, `nieoceniane` w trakcie GnRHa i poza profilem pokwitaniowym. ΔBA/ΔCA z najświeższego pomiaru historycznego z wiekiem kostnym sprzed 6–24 mies. Progi w `PROGI`.
+1. **Nowy moduł `vilda_puberty_profile.js`** — czysta funkcja `ocenProfil(we)` → `{ profil, kategoriaStartu, tempo, wiekStartuLat, zrodloStartu, wskazniki, gnrha, dowody[], braki[], etykieta }`. Profil: `po-menarche` (pierwszeństwo), `przedwczesne`, `wczesne`, `standardowy`, `nieznany`. Wiek startu z pola; bez pola, przy oznakach pokwitania (Tanner ≥ 2, jądra ≥ 4 ml, menarche) — górna granica = wiek obecny (albo wiek menarche); oznaki bez wieku startu u dziecka już poza progiem → `nieznany` z prośbą o wiek startu. Tempo: `szybkie` przy dowolnym z trzech warunków, `wolne` gdy są dane i żaden nie zachodzi, `nieznane` bez wieku kostnego, `nieoceniane` w trakcie GnRHa i poza profilem pokwitaniowym. ΔBA/ΔCA z najświeższego pomiaru historycznego z wiekiem kostnym sprzed 6–24 mies. (od 23.12.2026 między dwoma różnymi badaniami w tym odstępie, P-WIEK-KOSTNY-ODCZYT). Progi w `PROGI`.
 2. **Pola GnRHa** w panelu „Dane pokwitaniowe": `#pubertyGnrhaStatus` (nie pytano / nie leczono / w trakcie / zakończone), `#pubertyGnrhaStartAge`, `#pubertyGnrhaStopAge` (2–20 l; wiek widoczny tylko przy statusie w trakcie/zakończone, koniec aktywny tylko przy zakończonym). Fakty trwałe sekcji `puberty`: `gnrhaStatus`, `gnrhaStartAgeYears`, `gnrhaStopAgeYears` — `vilda_data_import_export.js` (66 → 67; status ze słownika jak `cdgpDeclared`), `vilda_puberty_source.js` (4 → 5), `vilda_pubertal_status.js` (3 → 4; sprzeczności: koniec przed startem, „w trakcie" z końcem, „zakończone" bez końca, start po wieku obecnym, wiek bez statusu), `inline_index_02.js` (9 → 10), edytor Karty Pacjenta `vilda_auth_ui.js` (426 → 427; odmowy z nazwanym powodem).
 3. **Adapter (`vilda_advanced_growth.js` 46 → 47)** — `advancedGrowthData.pubertyProfile` liczony z `VildaPubertalStatus.dane()`, statusu menarche, bieżącego wieku kostnego i historii pomiarów; przekazany do karty; `finalHeightPrediction.pubertyProfile = { profil, tempo, etykieta, gnrhaStatus }` dla konsumentów.
 4. **Karta (`vilda_growth_card_c.js` 17 → 18)** — etykieta „Profil predykcyjny" bierze profil pokwitaniowy, gdy inny niż standardowy (np. „przedwczesne pokwitanie (tempo szybkie)", „po menarche (start wczesne)", „…, GnRHa w trakcie"); nowy akapit „Profil pokwitaniowy" z dowodami i brakami, nota Lazar 2007 przy GnRHa, zdanie „Reguły wag konsensusu dla tego profilu — w przygotowaniu (GROWTH-PRED-PUB2)".
@@ -11955,7 +11955,7 @@ Zapis na przyszłość: obie sprawy wyszły z przeglądu („double check") funk
 
 **Zmiana.**
 1. **`tw2_data.js`** — `girls.premenarchealHeightIncrement` (3.2a), `postmenarchealHeightIncrement` (3.2b), `premenarchealBothIncrements` (3.3a), `postmenarchealBothIncrements` (3.3b); pola `dh` i `drus`; `incrementWindowYears: [0,88, 1,12]`. Transkrypcja z obrazu druku 230 dpi (OCR mylił m.in. stałe 3.2a 12,0/12,5 „863/803" → 86/80, 3.3b „−JI" → −1).
-2. **`vilda_tw2_prediction.js` (4)** — `selectTW2HeightIncrement` przyjmuje `sex` (okno dziewcząt 0,88–1,12, chłopców 0,83–1,12) i `currentBoneAgeYears`; z **tego samego** pomiaru historycznego (RTG przy tamtej wizycie, pole `.adv-bone-age`) liczy przyrost wieku kostnego przeliczony na rok. `calculateTW2Prediction` u dziewcząt z `heightIncrementCmPerYear` (i ew. `boneAgeIncrementYearsPerYear`) idzie drzewem z ryciny; **jedno odstępstwo**: w 8,0–9,5 l z oboma przyrostami rycina wskazuje 3.1a, silnik bierze 3.2a (przyrost wzrostu jest dostępny, a s. 774 opisuje przewagę równania 2 od 8 lat) — nota w karcie. Po menarche przed 11,5 r.ż. — dwa warianty wiersza 11,5 jak w 3.1c (3.2b/3.3b nie mają członu wieku menarche). Wynik niesie `withoutIncrementCm` (równanie 1 z tej samej ekstrapolacją), `boneAgeIncrementYearsPerYear`, `coefficients.drus`; noty: „równanie „3" (5 zmiennych, tab. 3.3b): przyrost wzrostu … i wieku kostnego …", „przyrost wieku kostnego pominięty — tab. 3.3 obejmuje …", „równanie „1" mimo dostępnego przyrostu — w 13–14,5 l równanie 2 przewiduje gorzej niż 1".
+2. **`vilda_tw2_prediction.js` (4)** — `selectTW2HeightIncrement` przyjmuje `sex` (okno dziewcząt 0,88–1,12, chłopców 0,83–1,12) i `currentBoneAgeYears`; z **tego samego** pomiaru historycznego (RTG przy tamtej wizycie, pole `.adv-bone-age`) liczy przyrost wieku kostnego przeliczony na rok. Od 23.12.2026 przyrost powstaje tylko między dwoma różnymi badaniami i dzieli się przez odstęp między nimi (P-WIEK-KOSTNY-ODCZYT). `calculateTW2Prediction` u dziewcząt z `heightIncrementCmPerYear` (i ew. `boneAgeIncrementYearsPerYear`) idzie drzewem z ryciny; **jedno odstępstwo**: w 8,0–9,5 l z oboma przyrostami rycina wskazuje 3.1a, silnik bierze 3.2a (przyrost wzrostu jest dostępny, a s. 774 opisuje przewagę równania 2 od 8 lat) — nota w karcie. Po menarche przed 11,5 r.ż. — dwa warianty wiersza 11,5 jak w 3.1c (3.2b/3.3b nie mają członu wieku menarche). Wynik niesie `withoutIncrementCm` (równanie 1 z tej samej ekstrapolacją), `boneAgeIncrementYearsPerYear`, `coefficients.drus`; noty: „równanie „3" (5 zmiennych, tab. 3.3b): przyrost wzrostu … i wieku kostnego …", „przyrost wieku kostnego pominięty — tab. 3.3 obejmuje …", „równanie „1" mimo dostępnego przyrostu — w 13–14,5 l równanie 2 przewiduje gorzej niż 1".
 3. **Adapter (`vilda_advanced_growth.js` 45 → 46)** — pomocnik dostaje płeć, listę pomiarów z `boneAgeYears` i bieżący wiek kostny; do silnika idzie `boneAgeIncrementYearsPerYear`.
 4. **Karta (`vilda_growth_card_c.js` 16 → 17)** — akapit TW Mark II nazywa tablice 3.2/3.3 („po/przed menarche; 4 zmienne…/5 zmiennych…").
 
@@ -11976,7 +11976,7 @@ Zapis na przyszłość: obie sprawy wyszły z przeglądu („double check") funk
 **Zmiana.**
 1. **`tw2_data.js`** — `boys.withIncrement` (tab. 2.2, 15 wierszy, pole `dh`; transkrypcja z obrazu druku 230 dpi), `incrementWindowYears: [0,83, 1,12]`.
 2. **`vilda_tw2_prediction.js` (3)** — `selectTW2HeightIncrement({measurements, currentAgeMonths, currentHeightCm})`: z historii wybiera pomiar w oknie 0,83–1,12 roku wstecz najbliższy dokładnie roku, przyrost = Δcm / odstęp w latach (przeliczony na rok); poza oknem `no-measurement-in-window`. `calculateTW2Prediction` u chłopca z `heightIncrementCmPerYear` i najbliższym półroczem ≥ 11,0 liczy tab. 2.2 i zwraca też `withoutIncrementCm` (tab. 2.1) do porównania; powyżej 18,0 l ostatni wiersz z flagą; przed 11 l przyrost ignorowany (2.1). Noty nazywają równanie, przyrost, odstęp i wynik bez przyrostu; bez przyrostu od 11 l — „brak pomiaru sprzed 10–13 mies. w historii".
-3. **Adapter (`vilda_advanced_growth.js` 44 → 45)** — przyrost z tej samej listy pomiarów historycznych, z której liczone jest tempo wzrastania (`Ve`), przekazany do silnika; wiek kostny przy menarche z pola (`boneAgeAtMenarcheSource: 'field'`), a bez pola jak dotąd bieżący RTG przy menarche ≤ 12 mies. (`'current'`).
+3. **Adapter (`vilda_advanced_growth.js` 44 → 45)** — przyrost z tej samej listy pomiarów historycznych, z której liczone jest tempo wzrastania (`Ve`), przekazany do silnika; wiek kostny przy menarche z pola (`boneAgeAtMenarcheSource: 'field'`), a bez pola jak dotąd bieżący RTG przy menarche ≤ 12 mies. (`'current'`; od 23.12.2026 tylko badanie odległe od menarche najwyżej o rok, P-WIEK-KOSTNY-ODCZYT).
 4. **Karta (`vilda_growth_card_c.js` 15 → 16)** — akapit TW Mark II dla tab. 2.2: „4 zmienne: wzrost, wiek metrykalny, wiek kostny, przyrost wzrostu w ostatnim roku"; wiersz niesie `tw2IncrementCmPerYear`, `tw2WithoutIncrementCm`.
 5. **Pole „Wiek kostny przy menarche (lata)"** (`#pubertyMenarcheBoneAge`, 2–20) w panelu „Dane pokwitaniowe" — fakt trwały `puberty.boneAgeAtMenarcheYears`: `vilda_data_import_export.js` (65 → 66), `vilda_puberty_source.js` (3 → 4), `vilda_pubertal_status.js` (2 → 3; sprzeczności: u chłopca, bez wieku menarche), `inline_index_02.js` (8 → 9), edytor Karty Pacjenta `vilda_auth_ui.js` (425 → 426; czwarte pole, odmowy: zakres 2–20, tylko dziewczęta, wymaga wieku menarche).
 
@@ -12105,6 +12105,11 @@ Zapis na przyszłość: obie sprawy wyszły z przeglądu („double check") funk
 
 - *Strażnicy:* `tests/unit/reinehr-2019-audyt.test.mjs` (nowy, 11): 21 opublikowanych komórek Table 2 z flagami (transkrypcja), węzeł zbiorczy (flaga, silnik 10,5/10,75/11,0, grupa <2 bez flagi), 6,4 z meta i ze źródłem, poziom „obniżony" przy ekstrapolacji (14,75; 14,25) i „umiarkowany" przy 14,0, powód węzła zbiorczego bez obniżenia, tekst zakresu, akapit w Szczegółach (wiersz ±6,4; zdania warunkowe). `prognoza-bledy-systematyczne` i `prognoza-audyt-poprawki`: pięć oczekiwań 5,7 → 6,4. **Zmierzone czerwone na kodzie sprzed zmiany: 9 z 11** (dwa zielone to strażnik transkrypcji grupy <2 lat i kontrola negatywna „bez Reinehra").
 - Wersje: `reinehr_cdgp_data.js` `?v=2`, `advanced_growth_kowd.js` `?v=4`, `vilda_growth_card_c.js` 13 (`?v=14`); `SW_VERSION` 1.0.893.
+
+**Opóźnienie z dnia badania (23.12.2026).** W wersji PRO opóźnienie, od którego zależą profil KOWD, dostępność
+modelu i jego grupa, to wiek w dniu oznaczenia minus wiek kostny. Dotąd starszy wynik też porównywano z wiekiem
+wizyty. Tak zostaje tylko wtedy, gdy czas oznaczenia jest nieznany. Tabela modelu, progi i przedział bez zmian
+(P-WIEK-KOSTNY-ODCZYT).
 
 **Bez aktualnego wzrostu nie ma prognozy (poprawka zaakceptowana przez właściciela 2026-12-22).**
 
@@ -15923,12 +15928,14 @@ i wizyta się zapisuje. Kalorie są te same.
   identyfikator. Jest wtedy osobnym pomiarem, więc tempa z tego miesiąca nie da
   się wybrać;
 - dawny punkt równy pomiarowi bieżącej wizyty zostaje na liście obserwacji sejfu.
-  Tempa w Karcie to nie zmienia, ale Historia i porównanie wizyt mogą mieć
-  dodatkowy wiersz. Gdy taki punkt jest równy pomiarowi bieżącej wizyty albo
+  Tempa w Karcie to nie zmienia, ale porównanie wizyt może mieć dodatkowy
+  wiersz (Historia od etapu 3 już nie: P-WIEK-KOSTNY-ODCZYT). Gdy taki punkt jest równy pomiarowi bieżącej wizyty albo
   pomiarowi poprzedniej wizyty, którego kopii nie ma w historii, „Ostatni
-  pomiar” pyta o wybór („Nie można ustalić kolejności pomiarów”);
-- punkt z identyfikatorem bieżącej wizyty po poprawce dzisiejszego pomiaru ma
-  w Historii osobny wpis z dawną wartością (etap 3).
+  pomiar” pyta o wybór („Nie można ustalić kolejności pomiarów”).
+
+Do etapu 3 punkt z identyfikatorem bieżącej wizyty miał w Historii osobny wpis
+z dawną wartością, gdy poprawiono dzisiejszy pomiar. Teraz jest to jeden wpis
+(P-WIEK-KOSTNY-ODCZYT).
 
 **Testy.** Jednostkowe, na kodzie produkcyjnym:
 - `tests/unit/tempo-gh-kopia-sejf.test.mjs`: `tempoMeasurements` i silnik tempa,
@@ -15968,11 +15975,8 @@ pierwsza wersja dopasowania, więc część z nich przechodzi też na kodzie spr
 zmiany.
 
 **Kolejne etapy wieku kostnego (przyjęte 22.12.2026, osobne PR).** Etap 2,
-zapis: P-WIEK-KOSTNY-ZAPIS, niżej. Etap 3, odczyt: prognozy i norma biorą najnowsze badanie o znanym
-czasie, nie późniejsze niż oceniana wizyta; wiek kostny punktu z bieżącej
-wizyty; ostrzeżenie o dwóch wartościach przy jednym pomiarze; wiek kostny na
-liście Historii i w kafelku GH; dawna wartość bez czasu oznaczenia
-nieprzypisana do pomiaru; wiek w dniu badania w raporcie PDF.
+zapis: P-WIEK-KOSTNY-ZAPIS, niżej. Etap 3, odczyt: P-WIEK-KOSTNY-ODCZYT, niżej
+(wdrożony 23.12.2026, szczegóły czekają na akceptację właściciela).
 
 ### P-WIEK-KOSTNY-ZAPIS — wiek kostny nie ginie przy zapisie (etap 2, 22.12.2026)
 
@@ -16133,8 +16137,8 @@ w `tools/wiek-kostny-zapis-vault.fragment.txt`. Blok natywny bez zmian.
   późniejsza nie ma w historii pomiaru drugiej. Obie wizyty są zachowane;
 - wynik dopisany do starszej wizyty, gdy późniejsza jest już zapisana, nie
   trafia do niej sam;
-- dwie różne wartości przy jednym pomiarze nie mają jeszcze ostrzeżenia
-  (etap 3).
+- dwie różne wartości przy jednym pomiarze nie miały w tym etapie ostrzeżenia.
+  Mają je od etapu 3 (P-WIEK-KOSTNY-ODCZYT).
 
 **Testy.** Na kodzie produkcyjnym: `tests/unit/gh-punkt-wiek-kostny-*.test.mjs`
 (archiwizacja, łańcuch wizyt, tabele, odłączenie punktu, „Szybka ścieżka”),
@@ -16146,6 +16150,345 @@ okna, granice, warstwa sejfu), `tests/unit/pro-historia-wiek-kostny.test.mjs` (�
 W przeglądarce: `tests/e2e/gh-nowy-pomiar.spec.mjs`,
 `tests/e2e/wiek-kostny-zapis.spec.mjs`
 i `tests/e2e/pro-historia-izolacja.spec.mjs`.
+
+### P-WIEK-KOSTNY-ODCZYT — jedna zasada wieku kostnego w całej aplikacji (etap 3, 23.12.2026)
+
+**Status: szkic do akceptacji właściciela.** Cztery zasady niżej właściciel
+przyjął 22.12.2026. Szczegóły, których one nie rozstrzygają, są wdrożone jako
+rekomendacja i czekają na decyzję („Decyzje właściciela do akceptacji”).
+Testy techniczne nie są walidacją kliniczną.
+
+**Zasady przyjęte 22.12.2026.**
+1. Jeden pomiar ma jeden wiek kostny, widoczny wszędzie tam, gdzie pomiar.
+   Punkt leczenia GH jest tym samym pomiarem tylko przy jednoznacznym
+   dopasowaniu.
+2. Liczy się najnowsze badanie o znanym czasie, nigdy późniejsze niż oceniana
+   wizyta. Każde badanie zachowuje swój wiek w dniu oznaczenia. Granica
+   12 miesięcy w normie tempa się nie zmienia.
+3. Dwie różne wartości przy jednym pomiarze dają ostrzeżenie. Do czasu
+   poprawy liczy się wiersz historii.
+4. Dawna wartość o nieznanym czasie nie należy do żadnego pomiaru i nie
+   zasłania badań z datą.
+
+**Skąd.** Etap 1 (P-TEMPO-GH-KOPIA) połączył punkt GH z jego pomiarem, etap 2
+(P-WIEK-KOSTNY-ZAPIS) zatrzymał gubienie wyniku przy zapisie. Zostały różne
+odczyty. Prognozy brały wynik z pola albo ostatni zapamiętany w formularzu, więc
+nowsze badanie z historii do nich nie wchodziło. Kafelek „Wiek kostny (ost.)”
+znał tylko punkty GH. Ten sam pacjent miał więc w różnych miejscach różny wiek
+kostny.
+
+**Kogo dotyczy.** To zmiana kliniczna u dzieci z wpisanym wiekiem kostnym,
+w wersji PRO (Gabinet, DocPro i Karta). Bez wieku kostnego nic się nie zmienia.
+W kalkulatorze Free nic się nie zmienia, także norma tempa, która nadal sięga
+po wiek kostny z wiersza historii.
+
+**Zasada krok po kroku.** Regułę ma jedno miejsce: `badaniaKostne`
+w `vilda_tempo_wzrastania.js`. Otwarty formularz czyta ją przez
+`VildaBoneAge.study()`, zapisana karta przez `badaniaZapisu()`.
+1. *Wartość.* Liczba albo tekst („9,5” i „9.5”), większa od 0 i nie większa niż
+   20 lat. Wpisy usunięte, unieważnione i należące do innego pacjenta są
+   pomijane.
+2. *Pomiar tej wizyty.* Pierwsze jest pole wizyty, potem jej własny wiersz
+   historii, potem zgodna wartość jej punktów GH. Punkt należy do wizyty, gdy
+   ma jej identyfikator. Dawny punkt bez identyfikatora należy do niej tylko
+   wtedy, gdy jest jeden, ma ten sam miesiąc wieku, wzrost i masę różne
+   najwyżej o 0,11, zgodny dzień (jeśli go ma) i nie ma równego wiersza
+   historii. Zasada 3 mówi o wierszu historii. Przy pomiarze tej wizyty jego
+   miejsce zajmuje pole, więc przy dwóch różnych wartościach liczy się pole.
+3. *Pomiar wcześniejszy.* Wartość wiersza, a gdy jest pusta, zgodna wartość
+   jego punktów GH. Punkty z różnymi wartościami przy pustym wierszu nie dają
+   żadnej.
+4. *Wartość bez czasu.* To dawny zapis bez wieku oznaczenia. Starsze wersje
+   przepisywały taką liczbę do kolejnych pomiarów, więc ta sama liczba
+   w kolejnych wierszach lub punktach aż do miesiąca, w którym ją zapisano,
+   też nie jest badaniem. Ciąg kończy inna liczba albo wiersz potwierdzony
+   badaniem z datą. Aplikacja szuka ciągu, zanim odrzuci pomiary późniejsze niż
+   oceniany. Ta sama liczba w wierszu późniejszym niż ten miesiąc jest osobnym
+   badaniem. Gdy punkt GH takiego wiersza ma inną wartość, liczy się ona.
+5. *Badanie zapamiętane.* Wynik z pola „ostatni znany” dochodzi tylko wtedy,
+   gdy żaden pomiar z tego miesiąca nie ma wartości.
+6. *Wybór.* Najnowsze badanie, nie późniejsze niż oceniany pomiar. Porównuje się
+   miesiąc wieku, a dzień, gdy oba są znane. Gdy najnowszy pomiar jest sporny
+   (punkty GH mają różne wartości) albo dwa badania z jednego miesiąca mają
+   różne wartości i nie wiadomo, które jest późniejsze, wyniku nie ma.
+   Aplikacja nie sięga wtedy po starsze badanie ani po wartość bez czasu.
+7. *Wartość bez czasu na końcu.* Wchodzi do obliczeń tylko wtedy, gdy nie ma
+   żadnego badania z czasem. W normie tempa nadal się nie liczy.
+8. *Historia do sprawdzenia („Sprawdź pomiary”).* Do czasu decyzji lekarza liczy
+   się tylko wynik zapamiętany w karcie.
+
+Gdy oceniany jest inny pomiar niż ta wizyta (np. najnowszy wiersz przy wizycie
+z wcześniejszą datą), wizyta staje się jednym z wcześniejszych pomiarów.
+
+**Co czyta każde miejsce.**
+- *Analiza: prognozy Bayley–Pinneau, RWT, TW Mark II i Reinehr 2019.* Badanie
+  według zasady. Wzory i tabele bez zmian. Wynik policzony przed zmianą badania
+  aplikacja uznaje za nieaktualny i liczy od nowa, także po zmianie samego
+  punktu GH.
+- *TW Mark II, przyrost wieku kostnego.* Tylko między dwoma różnymi badaniami,
+  dzielony przez odstęp między nimi. Ten odstęp mieści się w tym samym oknie co
+  przyrost wzrostu (dziewczęta 0,88–1,12 roku, chłopcy 0,83–1,12). Badanie bez
+  czasu nie daje przyrostu.
+- *Profil pokwitania.* ΔBA/ΔCA między dwoma badaniami odległymi o 6–24 mies.
+- *Profil KOWD i Reinehr 2019.* Opóźnienie z dnia badania: wiek w dniu
+  oznaczenia minus wiek kostny. Przy nieznanym czasie jak dotąd wiek wizyty
+  minus wiek kostny, z dopiskiem.
+- *Menarche.* Gdy pole „Wiek kostny przy menarche” jest puste, liczy się
+  badanie, jeśli dzieli je od menarche najwyżej rok.
+- *Norma tempa.* To samo badanie, z granicą 12 miesięcy jak dotąd
+  (GROWTH-TRAJ-BA-WIZYTA).
+- *Walidacja prognoz.* Jeden punkt na miesiąc wieku, z polami jednego pomiaru.
+  Pierwszeństwo ma pomiar ze wzrostem, potem bieżąca wizyta, potem pomiar
+  z wiekiem kostnym, potem późniejszy dzień. Wiek kostny pochodzi tylko z tego
+  pomiaru i tylko z badania o znanym czasie. Usunięte wiersze i unieważnione
+  punkty nie są punktami. Wzrost albo masę, której wiersz nie ma, podaje jego
+  punkt GH.
+- *Epikryza.* Opóźnienie z dnia badania. Bez czasu nie podaje opóźnienia.
+  Opóźnienie jest argumentem za KOWD tylko wtedy, gdy znany jest dzień badania.
+- *Wydruk (raport PDF).* Wiek kostny, wiek w dniu oznaczenia i opóźnienie z tego
+  dnia. Bez pewnego wyniku linii nie ma.
+- *Opis pacjenta (narracja).* W przebiegu prognozy dzisiejszy wzrost łączy się
+  tylko z badaniem z tej wizyty. Starsze badanie bierze udział ze swoim
+  pomiarem.
+- *Ściąga B.64.* Kryterium wieku kostnego podaje wiek w dniu oznaczenia. Próg
+  bez zmian.
+- *Karta, kafelek „Wiek kostny (ost.)”.* Badanie z całej karty, a nie tylko
+  z punktów GH, z wiekiem w dniu oznaczenia i źródłem. Bez wyniku kreska
+  i powód. Sama wartość bez czasu nie tworzy kafelka. W Free zostaje ostatni
+  punkt GH z wiekiem kostnym.
+- *Historia.* Wiek kostny stoi przy każdym pomiarze, obok BMI. Gdy punkt GH ma
+  inną wartość, Historia pokazuje tę, która się liczy, i ostrzega. Ostrzeżenie
+  zawsze podaje obie wartości, a przy kilku punktach wszystkie. Wiersz z samą
+  przepisaną wartością bez czasu nie pokazuje wieku kostnego. Punkt GH
+  z tej wizyty nie jest drugim wpisem, chyba że ma wzrost albo masę, których
+  wizyta nie ma. Obserwacja „Spowolnienie wzrastania” bierze badanie, które się
+  liczy, a dla pomiaru tej wizyty także jej stadium Tannera.
+- *Lista punktów GH (Karta i DocPro).* Wartość punktu, a gdy jej nie ma, wartość
+  jego pomiaru ze źródłem. Wartości bez czasu lista nie przypisuje.
+  „Wybierz z historii pomiarów” bierze wiek kostny z poprawionego (także
+  opróżnionego) wiersza najnowszej wizyty, a nie z dawnej wizyty. Pomiar, który
+  ma już punkt GH, jest zajęty także w innym miesiącu.
+- *„Dane i pomiary”.* Ostrzeżenie stoi przy wierszu i pod polem wizyty. Idzie za
+  szkicem, więc znika zaraz po poprawce. Niczego nie blokuje.
+- *Siatki.* Znacznik przy tej wizycie rysuje jej własne badanie: z pola, z jej
+  wiersza albo z jej punktu GH. Wartość bez czasu nie rysuje znacznika.
+- *Widoki Gabinetu i zapisana wizyta.* Przy starszym badaniu wiek w dniu
+  oznaczenia, przy dawnej wartości „czas oznaczenia nieznany”.
+
+**Co się zapisuje, a co nie.**
+- Odczyt niczego nie zmienia. Otwarcie i obejrzenie starej wizyty nie zmienia
+  jej zapisu. Format zapisu jest ten sam.
+- Przy otwarciu następnej wizyty wiersz poprzedniego pomiaru dostaje tylko wynik
+  o znanym czasie. Wartość bez czasu zostaje w karcie jako „ostatni znany”, bez
+  daty (`boneAgeContext.last`, `source: 'legacy'`).
+- Gdy wizyta ma już własny wiersz historii z inną wartością niż pole, liczy się
+  pole i jest ostrzeżenie. Przy otwarciu następnej wizyty wiersz dostaje wartość
+  z pola.
+- „Edytuj” w Historii może zmienić albo usunąć wiek kostny pomiaru. Wiek kostny
+  punktu GH poprawia się przy punkcie.
+- „Ostatni znany” wynik jest kopią pomiaru, więc idzie za nim. Po „Edytuj”,
+  „Usuń pomiar” i „Przyjmij dane z bazy” zmienia się albo znika razem
+  z pomiarem. Po „Przyjmij dane z bazy” przejmuje go też otwarty formularz.
+- Gdy lekarz pisze w wierszu historii, „ostatni znany” wynik może przesunąć albo
+  usunąć tylko ten wiersz, z którego pochodził przy wczytaniu formularza.
+- Wartość bez czasu nigdy nie idzie za żadnym wierszem.
+- Po usunięciu pomiaru wizyty jego miejsce zajmuje wcześniejszy wiersz, razem ze
+  swoim wiekiem kostnym.
+
+**Wpływ kliniczny.** Zmienić się mogą prognozy, wspólny wynik, norma tempa
+i jej ocena, profil KOWD, tempo dojrzewania, obserwacje w Historii oraz teksty.
+Źródła medyczne, wzory, tabele, progi, jednostki i zakresy są bez zmian. Liczby
+w tabelach policzył kod produkcyjny na danych fikcyjnych: „było” na wersji
+sprzed zmiany (`71d47191`), „jest” na kodzie etapu 3. „Zapamiętane” oznacza
+„ostatni znany” wynik karty.
+
+*Prognozy.* Dziewczynka 11 l. 6 mies., 138 cm, 29,5 kg, matka 165 cm, ojciec
+178 cm. Pole wieku kostnego puste, jeśli nie napisano inaczej. Wyniki w cm.
+
+| wejście (wiek kostny) | było | jest |
+|---|---|---|
+| wiersz albo punkt GH z 10 l. 10 mies.: 10 lat | brak prognoz BP i RWT | BP 158,5; RWT 165,3 |
+| zapamiętane 9 lat z 10 l. 3 mies., nowszy wiersz z 10 l. 10 mies.: 10 lat | z 9 lat: BP 164,6; RWT 168,5; wspólny wynik 166,1 | z 10 lat: BP 158,5; RWT 165,3; wspólny wynik 161,3 |
+| tylko zapamiętane 9 lat z 10 l. 3 mies. | BP 164,6; raport: „opóźniony o 30 mies.” | BP 164,6; raport: „wówczas opóźniony o 15 mies.” |
+| dawne 12 lat bez czasu i wiersz z 8 l. 0 mies.: 8 lat | z 12 lat: BP 150,2; RWT 158,9; wspólny wynik 154,7 | z 8 lat: BP 172,2; RWT 171,6; wspólny wynik 170,9 |
+| tylko dawne 12 lat bez czasu | BP 150,2; raport: „przyspieszony o 6 mies.” | BP 150,2; raport: „(czas oznaczenia nieznany)” |
+| punkt GH z tej wizyty: 9 lat | brak BP | BP 164,6; RWT 168,5 |
+| pole wizyty 9 lat, jej punkt GH 9,5 | BP 164,6, bez ostrzeżenia | BP 164,6, ostrzeżenie |
+| wiersz z 10 l. 6 mies. 9 lat, jego punkt GH 9,5 | brak BP | z 9 lat: BP 164,6, ostrzeżenie |
+| dwa wiersze z 10 l. 10 mies.: 9 i 10 lat; zapamiętane 9 lat z 10 l. 3 mies. | BP 164,6 | brak wyniku, powód pod polem |
+| zapamiętane 9 lat z 11 l. 9 mies. (później niż wizyta) | BP 164,6 | brak wyniku, powód pod polem |
+
+W wierszu z dawnymi 12 latami liczy się badanie sprzed 42 miesięcy. Nota pod
+polem podaje jego wiek (decyzja a).
+
+*TW Mark II, profil pokwitania, KOWD i Reinehr 2019.*
+
+| wejście | było | jest |
+|---|---|---|
+| dziewczynka 12 l. 6 mies., 150 cm, menarche 12 lat; pole 13,5; dawne 12 lat bez czasu przepisane do wierszy z 10 l. 6 mies. (139 cm) i 11 l. 6 mies. (144,5 cm) | TW2 153,9 z przyrostem wieku kostnego 1,5 roku na rok; tempo dojrzewania szybkie | TW2 154,8 bez tego przyrostu; tempo wolne |
+| ta sama, bez nowego badania; 12 lat z 11 l. 6 mies. | TW2 153,1 z przyrostem 0 (badanie porównane samo ze sobą); wspólny wynik 155,9 | TW2 154,8 bez przyrostu; wspólny wynik 157,1 |
+| chłopiec 11 l. 0 mies., 145 cm; 11,5 roku z 10 l. 0 mies. i 9,5 roku z 9 l. 0 mies. | ΔBA/ΔCA 1, tempo wolne | ΔBA/ΔCA 2, tempo szybkie |
+| chłopiec 13 l. 6 mies., 145 cm; 11,5 roku z 11 l. 6 mies. | opóźnienie 2,0 roku, możliwe KOWD; Reinehr 172,4; wspólny wynik 174,4 | opóźnienie 0, profil standardowy; bez Reinehra; wspólny wynik 174,9 |
+| ten sam; 11 lat z 11 l. 6 mies. | opóźnienie 2,5 roku, możliwe KOWD; Reinehr 175,5; wspólny wynik 176,1 | opóźnienie 0,5 roku, profil standardowy; bez Reinehra; wspólny wynik 176,2 |
+| ten sam; 10,5 roku z 12 l. 6 mies. | opóźnienie 3,0 roku; Reinehr 178,8 | opóźnienie 2,0 roku; Reinehr 178,8 |
+| ten sam; 11 lat z tej wizyty albo 11 lat bez czasu | opóźnienie 2,5 roku; Reinehr 175,5 | bez zmian; przy braku czasu dopisek |
+
+*Norma tempa.* Dziewczynka 11 l. 6 mies., 138 cm, rok wcześniej 133,5 cm, tempo
+4,5 cm/rok.
+
+| wejście (wiek kostny) | było | jest |
+|---|---|---|
+| zapamiętane 8,5 roku z 10 l. 0 mies., wiersz z 10 l. 10 mies.: 9 lat | norma ≥4, w normie | norma ≥5 wg wieku kostnego 9 lat, do oceny |
+| dawne 12 lat bez czasu, wiersz z 10 l. 10 mies.: 9 lat | norma ≥4, w normie | norma ≥5, do oceny |
+| punkt GH z tej wizyty: 9 lat | norma ≥4, w normie | norma ≥5, do oceny |
+| dwie różne wartości z 10 l. 10 mies., zapamiętane 9 lat z 10 l. 6 mies. | norma ≥5, do oceny | norma ≥4, w normie |
+| zapamiętane 9 lat z 10 l. 6 mies. (12 miesięcy) | norma ≥5 | norma ≥5 |
+| zapamiętane 9 lat z 10 l. 5 mies. (13 miesięcy) | norma ≥4 | norma ≥4 |
+
+W czwartym wierszu znika wynik „do oceny”. Do czasu poprawy jednej z wartości
+norma jest liczona bez wieku kostnego, a powód stoi pod polem (decyzja g).
+
+*Karta i walidacja prognoz.*
+
+| wejście | było | jest |
+|---|---|---|
+| kafelek: chłopiec 10 l. 6 mies., punkt GH z 8 l.: 7 lat, wiersz z 9 l. 6 mies.: 9 lat | „7 l”, „−1,0 l vs metrykalny” | „9 l”, „−0,5 l vs metrykalny”, „z wieku 9 l. 6 mies. · z historii pomiarów” |
+| Historia: dziewczynka wyżej, pole tej wizyty 9 lat | pomiar bez wieku kostnego, bez obserwacji | „Wiek kostny 9,0 l.”, „Spowolnienie wzrastania” |
+| Historia: pole 11 lat, punkt GH tej wizyty 9,5 | 9,5 i „Spowolnienie wzrastania” | 11 bez obserwacji, ostrzeżenie |
+| Historia: dawny punkt GH równy tej wizycie, 9,5 roku | dwa wpisy, bez obserwacji | jeden wpis z 9,5, „Spowolnienie wzrastania” |
+| Historia: ta sama dziewczynka, 136,5 cm (3,0 cm/rok), Tanner IV | „Spowolnienie wzrastania” | bez obserwacji |
+| „Usuń pomiar” na wierszu z 9 latami, z którego pochodził „ostatni znany” wynik | 9 lat zostaje jako „ostatni znany” | znika razem z pomiarem |
+| „Edytuj” tego wiersza: 9 → 10,5 | „ostatni znany” 9 lat | 10,5 roku |
+| walidacja: dwa dni jednego miesiąca, wiek kostny 9,5 tylko w drugim | 131,5 cm i 26,5 kg z pierwszego dnia, 9,5 z drugiego | 132,4 cm, 27,4 kg i 9,5 z jednego pomiaru |
+| walidacja: tylko dawne 10 lat bez czasu przy wizycie | 10 lat, BP 158,5 | bez wieku kostnego i bez BP |
+| walidacja: 14 lat, 152 cm, dawne 15 lat bez czasu | traktowane jak wzrost ostateczny | tryb prognozy |
+
+**Teksty na ekranie.** Przykładowe liczby są fikcyjne.
+- *Pod polem wieku kostnego (Analiza, „Dane i pomiary”):*
+  - „Ostatni znany wiek kostny: 10 lat, oznaczony przy wieku 10 lat 10 mies.
+    (8 mies. temu). Wynik pozostaje dostępny dla obliczeń.”
+  - „Ostatni znany wiek kostny: 12 lat (czas oznaczenia nieznany). Wynik
+    pozostaje dostępny dla obliczeń.”
+  - gdy liczy się badanie z czasem, a karta ma też dawną wartość:
+    „W karcie jest też 12 lat o nieznanym czasie oznaczenia.” Stoi po nocie
+    o badaniu, a gdy wizyta ma własne badanie, sama.
+  - „Dwa różne wieki kostne z tego samego miesiąca. Podaj dzień badania albo
+    popraw wartość.”
+  - „Punkty leczenia tego pomiaru mają różny wiek kostny: 9,5 l. i 8,0 l.
+    Do czasu poprawy pomiar jest liczony bez wieku kostnego.” Ten sam powód
+    podają wiersz, lista punktów i kafelek.
+  - „Wiek kostny 9 lat oznaczono przy wieku 11 lat 9 mies., późniejszym niż wiek
+    tej wizyty, dlatego nie wchodzi do obliczeń. Jeśli dotyczy tej wizyty, wpisz
+    go ponownie.”
+- *„Dane i pomiary”, ostrzeżenie:*
+  - przy wierszu: „Dwa różne wieki kostne tego pomiaru: tutaj 9,0 l., w punkcie
+    leczenia GH 9,5 l. Obliczenia korzystają z 9,0 l. Sprawdź wynik badania
+    i popraw błędną wartość.” Przy kilku punktach zaczyna się od „Różne wieki
+    kostne tego pomiaru”.
+  - pod polem wizyty: „Punkt leczenia GH z tej wizyty ma wiek kostny 9,5 l.
+    Obliczenia korzystają z wartości z tego pola.”
+- *Lista punktów GH:*
+  - nad listą: „Wiek 10 l. 3 mies. Punkt leczenia ma wiek kostny 9,5 l.,
+    a historia pomiarów 9,0 l. Obliczenia korzystają z 9,0 l. Sprawdź wynik
+    badania i popraw błędną wartość.” Dla tej wizyty: „a pole wieku kostnego tej
+    wizyty 9,0 l.”
+  - przy punkcie: „w historii pomiarów 9,0 l.”, „w polu tej wizyty 9,0 l.” albo
+    „inny punkt tego pomiaru ma inny wiek kostny”;
+  - wartość pomiaru: „wiek kostny 9,0 l. (z historii pomiarów)” albo „(z tej
+    wizyty)”; w DocPro „9,00 (z historii pomiarów)”;
+  - „Ten pomiar ma już punkt leczenia GH w wieku 11 l. 0 mies.”
+- *Historia:* „Wiek kostny 9,5 l.” i „⚠ Różne wieki kostne tego pomiaru: 9,0 l.
+  i 9,5 l. Sprawdź wynik badania.” W „Edytuj” pole „Wiek kostny (lata)”
+  z podpisem „Opcjonalnie. Wiek kostny z punktu leczenia GH poprawisz przy tym
+  punkcie.”
+- *Okna z wiekiem kostnym:* „Wiek kostny musi być większy od 0 i nie większy niż
+  20 lat.”
+- *Kafelek „Wiek kostny (ost.)”:* wiek kostny, różnica „vs metrykalny” i „z wieku
+  9 l. 6 mies. · z historii pomiarów”. Inne źródła: „z tej wizyty”, „z punktu
+  leczenia GH”, „z wcześniejszej wizyty”.
+- *Raport PDF:*
+  - „Wiek kostny: 9 lat 0 mies., oznaczony w wieku 10 lat 3 mies. (15 mies.
+    temu) — wówczas opóźniony o 15 mies.” Inne zakończenia: „przyspieszony
+    o 21 mies.”, „zgodny z metrykalnym” (różnica poniżej 6 miesięcy);
+  - badanie z tej wizyty: „Wiek kostny: 9 lat 0 mies. wobec metrykalnego 11 lat
+    6 mies. — opóźniony o 30 mies.”;
+  - „Wiek kostny: 12 lat 0 mies. (czas oznaczenia nieznany)”.
+- *Epikryza:* „… w wieku 10 lat i 3 miesięcy; był on wówczas opóźniony o 1,5 roku
+  w stosunku do wieku metrykalnego.” Bez czasu: „; czas oznaczenia nieznany.”
+- *Ściąga B.64:* „9,0 roku, oznaczony w wieku 10 lat 3 mies. (próg 16 lat)” albo
+  „9,0 roku, czas oznaczenia nieznany (próg 16 lat)”.
+- *Gabinet:* „Wiek metrykalny / kostny: 11,5 / 9 lat (kostny: oznaczony w wieku
+  10 lat 3 mies.)”. Zapisana wizyta: „10 lat (czas oznaczenia nieznany)”.
+- *Profil KOWD:* „Wiek kostny opóźniony o 2,50 roku/lata (czas oznaczenia
+  nieznany).” *Profil pokwitania:* „ΔBA/ΔCA 2 z 12 mies. między badaniami,
+  ostatnie w wieku 10 l”.
+
+**Sejf.** Warstwa `tools/wiek-kostny-odczyt-vault-delta.mjs` z czytelnym kodem
+w `tools/wiek-kostny-odczyt-vault.fragment.txt`. Sejf nie ma własnej reguły
+wieku kostnego: woła `badaniaZapisu`. Blok natywny bez zmian.
+
+**Poza zakresem.** Bez zmian zostają:
+- grupa opóźnienia w Bayley–Pinneau („Pytanie otwarte” niżej);
+- wzory, tabele, progi i okno 12 miesięcy normy tempa;
+- wizyty zapisane wcześniej: aplikacja ich nie przepisuje. Zapisana w nich
+  prognoza zmieni się dopiero po ponownym otwarciu i zapisaniu wizyty;
+- wartość bez czasu: aplikacja nie zgaduje daty badania. Lekarz może wpisać
+  wynik ponownie przy właściwym pomiarze;
+- poprzednia wartość po „Edytuj” w Historii: zapis jej nie przechowuje, jak
+  przy wzroście i masie (R-14 w `docs/clinical/EDM_ROZBIEZNOSCI.md`);
+- porównanie wizyt PRO przy dawnym punkcie GH równym pomiarowi bieżącej wizyty
+  (P-TEMPO-GH-KOPIA, „Poza zakresem”);
+- granice zapisu z dwóch urządzeń opisane w P-WIEK-KOSTNY-ZAPIS.
+
+**Testy.** Na kodzie produkcyjnym:
+- `tests/unit/wiek-kostny-badania.test.mjs`: reguła krok po kroku;
+- `tests/unit/wiek-kostny-formularz.test.mjs`: otwarty formularz i zapisana karta
+  dają to samo badanie, także w 1500 losowych układach; znacznik siatki; Free;
+- `tests/unit/wiek-kostny-obliczenia.test.mjs`: prognozy, profile, raport, odcisk
+  wyniku; dopisane przypadki w `tests/unit/profil-pokwitania.test.mjs`
+  i `tests/unit/prognoza-tw2-menarche.test.mjs`;
+- `tests/unit/walidacja-wiek-kostny.test.mjs`: walidacja prognoz;
+- `tests/unit/wiek-kostny-odczyt-widoki.test.mjs`: epikryza, opis, B.64, widoki
+  Gabinetu, zapisana wizyta;
+- `tests/unit/wiek-kostny-karta.test.mjs`, `wiek-kostny-historia-edycja.test.mjs`,
+  `wiek-kostny-punkty-listy.test.mjs` i `wiek-kostny-ostrzezenie-okno.test.mjs`
+  (w `tests/unit/`): kafelek, „Edytuj”, listy punktów i ostrzeżenia;
+- `tests/unit/wiek-kostny-odczyt-sejf.test.mjs`,
+  `wiek-kostny-odczyt-przyjete.test.mjs`
+  i `wiek-kostny-odczyt-vault-boundary.test.mjs`: Historia, korekta, usunięcie,
+  „Przyjmij dane z bazy” i warstwa sejfu;
+- `tests/unit/wiek-kostny-zapis-wizyty.test.mjs`: co trafia do wiersza
+  poprzedniej wizyty.
+
+W przeglądarce: `tests/e2e/wiek-kostny-odczyt.spec.mjs` (te same wartości
+i ostrzeżenia w Analizie, Karcie i Historii, zapis, ponowne otwarcie, F5),
+`tests/e2e/wiek-kostny-odczyt-mobile.spec.mjs` (telefon 390 i 320 px)
+i zmieniony `tests/e2e/wiek-kostny-kolejne-wizyty.spec.mjs`.
+
+**Decyzje właściciela do akceptacji.** Wdrożone jako rekomendacja:
+- a) Prognozy nie mają granicy wieku badania. Nota podaje, ile miesięcy ma
+  wynik.
+- b) Liczba bez czasu powtórzona w kolejnych wierszach albo punktach nadal nie
+  ma czasu. Nie staje się badaniem przez samo przepisanie.
+- c) „Edytuj” w Historii może zmienić i usunąć wiek kostny pomiaru.
+- d) Obserwacja „Spowolnienie wzrastania” w Historii bierze stadium Tannera, tak
+  jak Karta.
+- e) TW Mark II i profil pokwitania nie porównują badania z nim samym.
+- f) Profil KOWD i Reinehr 2019 biorą opóźnienie z dnia badania. Wartość bez
+  czasu liczy się dokładnie jak dotąd. Wzory Bayley–Pinneau i RWT bez zmian.
+- g) Sporny najnowszy pomiar albo dwie różne wartości z jednego miesiąca nie dają
+  wyniku. Przy menarche liczy się tylko badanie odległe od niej najwyżej o rok.
+- h) Badanie późniejsze niż wiek wizyty dostaje notę i się nie liczy.
+- i) Teksty i miejsca ostrzeżeń, jak wyżej.
+
+**Pytanie otwarte.** Bayley–Pinneau (`Bn` w `vilda_advanced_growth.js`) i karta
+prognozy (`vilda_growth_card_c.js`) wybierają grupę — przyspieszona, przeciętna
+albo opóźniona, granica ±12 miesięcy — z różnicy między wiekiem kostnym
+a wiekiem w dniu wizyty, nie w dniu badania. Przy starszym badaniu grupa może być
+„opóźniona”, choć profil KOWD jest standardowy. Przykład: chłopiec 13 l. 6 mies.,
+145 cm, badanie 11,5 roku z 11 l. 6 mies. W grupie opóźnionej wynik to
+174,2 cm, w przeciętnej byłoby 177,1 cm. Tak było też przed zmianą. Czy grupa ma
+wynikać z dnia badania, decyduje właściciel.
 
 ### P-TEMPO-6 — kafelek „Tempo wzrastania" w warstwie GH Karty pacjenta przy odstępie < 6 mies. (SW 1.0.956, 2026-09-15, zgłoszenie właściciela)
 
@@ -16347,7 +16690,7 @@ Etap 3 planu z P-TEMPO-1. Dwa miejsca, które audyt wskazał jako osobne silniki
 
 - **Karta pacjenta, zakładka Status** (`vilda_auth_ui.js`): kafelek „Tempo wzrastania" (dotąd „Prędkość wzrastania") czyta **zapisany model** tempa (`advanced.data.tempo`, w zapasie `growthBasic.data.tempo`; starsze rekordy — gotową liczbę) i pokazuje odstęp: „7,0 cm/rok (z 12 mies.)", a poza oknem „… (z 36 mies., poza oknem oceny normy)". Flagi: „⚠ tempo poniżej normy" z `alarm` modelu, „⚠ do oceny" dla poziomu czujności, „⚠ deceleracja wzrastania" jak dotąd. **Kafelek „SDS tempa" liczy z tego samego modelu** (`hvSdsKafelek({tempo})` w `vilda_trajectory_analysis.js`, v21) — dotąd liczył tempo z osi czasu sejfu, czyli z innego zestawu punktów niż sąsiedni kafelek; oba kafelki mówią teraz o tym samym odstępie.
 - **Historia, wiersze pomiarów** (`vilda_vault.js`): tempo wiersza liczy `odcinek()`; para to ostatni wcześniejszy wzrost oddalony o ≥ 6 mies. (jak „ostatni odcinek" karty), a gdy takiego nie ma — poprzedni wiersz z flagą `growthVelocityKrotki` (decyzja właściciela 2026-09-15: krótkie odstępy pokazywać z oznaczeniem, bez werdyktu). Wiersz niesie `growthVelocityGapM`; Karta pisze „Tempo 2,9 cm/rok (z 14 mies.)" albo „Tempo 3,6 cm/rok (z 1 mies., krótki odstęp)" zamiast „Prędkość 2.9 cm/rok". Do SW 1.0.945 sejf miał własną regułę „> kwartał wstecz, bez górnej granicy".
-- **Historia, obserwacje automatyczne**: „Spowolnienie wzrastania" stoi na werdykcie normy z modelu karty (`policz()` na ostatnim pomiarze: para 6–15 mies., drabinka wiekowa, hierarchia ≥ 10 lat; kontekst: wiek kostny ostatniego pomiaru, gdy zapisany) — pada tylko dla tempa rocznego poniżej normy, z tym samym zdaniem, co karta („Tempo wzrastania 3,0 cm/rok (z 12 mies.) — poniżej normy dla wieku (norma ≥5 cm/rok); wcześniej 5,0 cm/rok."). **Zniknęła heurystyka „spadek o 20 %"**, która zapalała alarm przy fizjologicznej deceleracji: 9 → 7 cm/rok między 3. a 4. rokiem życia (spadek o 22 %, a 7 cm/rok w wieku 4 lat mieści się w normie ≥6) i po skoku pokwitaniowym. „Zatrzymanie wzrastania" zostaje: tempo ≤ 0 z pary modelu po odcinku, w którym dziecko rosło > 1 cm/rok (nastolatek kończący wzrastanie nadal nie dostaje alarmu). „Zapisany wzrost niższy niż poprzednio" bez zmian. Obserwacje niosą `tempo` (model) do wglądu.
+- **Historia, obserwacje automatyczne**: „Spowolnienie wzrastania" stoi na werdykcie normy z modelu karty (`policz()` na ostatnim pomiarze: para 6–15 mies., drabinka wiekowa, hierarchia ≥ 10 lat; kontekst: wiek kostny ostatniego pomiaru, gdy zapisany; od 23.12.2026 badanie, które się liczy, i stadium Tannera tej wizyty, P-WIEK-KOSTNY-ODCZYT) — pada tylko dla tempa rocznego poniżej normy, z tym samym zdaniem, co karta („Tempo wzrastania 3,0 cm/rok (z 12 mies.) — poniżej normy dla wieku (norma ≥5 cm/rok); wcześniej 5,0 cm/rok."). **Zniknęła heurystyka „spadek o 20 %"**, która zapalała alarm przy fizjologicznej deceleracji: 9 → 7 cm/rok między 3. a 4. rokiem życia (spadek o 22 %, a 7 cm/rok w wieku 4 lat mieści się w normie ≥6) i po skoku pokwitaniowym. „Zatrzymanie wzrastania" zostaje: tempo ≤ 0 z pary modelu po odcinku, w którym dziecko rosło > 1 cm/rok (nastolatek kończący wzrastanie nadal nie dostaje alarmu). „Zapisany wzrost niższy niż poprzednio" bez zmian. Obserwacje niosą `tempo` (model) do wglądu.
 - **Czego etap 3 nie zmienia:** panel trajektorii w zakładce „Siatki centylowe" Karty liczy z osi czasu jak dotąd (to samo `policz()`), warstwa GH w Karcie, panel porównania dwóch pomiarów i monitor GH — etap 4.
 - Wersje: `vilda_vault.js?v=` 182 → 183, `vilda_auth_ui.js?v=` 430 → 431, `vilda_trajectory_analysis.js` 20 → 21 (`?v=` 23 → 24); `SW_VERSION` 1.0.946.
 - *Strażnicy:* `tests/unit/karta-pacjenta-historia-automat.test.mjs` (24 — harness ładuje silnik; „Spowolnienie" ze zdaniem karty i poprzednim tempem, **fizjologiczna deceleracja w normie milczy** (nowy), krótki odstęp z flagą zamiast pustki, kontrola po 14 mies. z odstępem w wierszu); `tests/e2e/karta-pacjenta-tempo.spec.mjs` (nowy — prawdziwa Karta: kafelek Statusu z odstępem, kafelek SDS na tym samym odstępie, wiersz Historii „Tempo … (z N mies.)", obserwacja „Spowolnienie" u dziecka poniżej normy i jej brak u dziecka w normie).
@@ -16500,6 +16843,8 @@ Odmowy z nazwanym powodem: ten sam rekord, brak rekordu, rekord spoza bazy (te s
 4. **Kolumna Reinehr/CDGP nigdy się nie wypełniała.** Silnik startuje dopiero po otrzymaniu `profileModel.shouldShowReinehr`, którego karta nie przekazywała — a opóźnienie wieku kostnego liczyła jako `wiek kostny − metrykalny`, czyli z **odwrotnym znakiem** względem tego, czego silnik oczekuje. Dwie usterki jedna na drugiej: lekarz widział cztery kolumny, a metody były trzy.
 
 **Po zmianie.** Nowy czytelny moduł `vilda_growth_prediction_validation_model.js` (AGENTS.md §2) składa dla każdego punktu wejście karty C i woła `computeFinalHeightPrediction` — tę samą funkcję, którą liczy karta, raport i zalecenia. Nie zna żadnego wzoru medycznego: profil KOWD bierze z produkcyjnego `advGrowthBuildKowdProfileModel`, profil pokwitaniowy z `VildaPubertyProfile.ocenProfil`, hSDS punktu ze zwykłej ścieżki centylowej aplikacji. Stary plik zostaje **powłoką widoku**; `computeForPayload` jest teraz adapterem modelu na kształt, którego używa tabela.
+
+**Punkty od 23.12.2026.** W wersji PRO miesiąc wieku ma jeden punkt, z polami jednego pomiaru. Usunięte wiersze i unieważnione punkty GH nie są punktami, a wiek kostny o nieznanym czasie nie jest badaniem (P-WIEK-KOSTNY-ODCZYT).
 
 **Dwa zestawy liczb.** Każda metoda niesie `publikacja` (to, co widać na obu kartach klinicznych — `GROWTH-PRED-PUBLIKACJA`) i `konsensus` (wartość po naszych korektach, którą algorytm naprawdę policzył). Kafelek podaje MAE dla obu. **Różnica między nimi to jedyne miejsce w aplikacji, w którym widać, czy nasze własne korekty pomagają, czy szkodzą.**
 
@@ -18043,7 +18388,7 @@ Zaokrąglenie nigdy nie daje „0" ani „100", a etykieta nigdy nie mówi czego
 
 **Zgłoszenie.** Etap 4 z siedmiu. Audyt wskazał trzy zestawy danych, które raport **ma pod ręką w `advancedGrowthData` i pomija**.
 
-**1. Wiek kostny i wielkość jego opóźnienia.** Raport drukował ostrzeżenie „Bayley-Pinneau może zawyżać przy opóźnieniu wieku kostnego przekraczającym 2 lata", ale **nigdzie nie podawał ani wieku kostnego, ani opóźnienia** — czytelnik nie wiedział, czy ostrzeżenie dotyczy go w stopniu granicznym (2,0 roku), czy skrajnym (4 lata). Dane były w `boneAgeMonths` i `currentAgeMonths`. Podsumowanie podaje teraz: „Wiek kostny: 7 lat 6 mies. wobec metrykalnego 9 lat 8 mies. — opóźniony o 26 mies.", z rozróżnieniem przyspieszenia i zgodności (próg 6 miesięcy).
+**1. Wiek kostny i wielkość jego opóźnienia.** Raport drukował ostrzeżenie „Bayley-Pinneau może zawyżać przy opóźnieniu wieku kostnego przekraczającym 2 lata", ale **nigdzie nie podawał ani wieku kostnego, ani opóźnienia** — czytelnik nie wiedział, czy ostrzeżenie dotyczy go w stopniu granicznym (2,0 roku), czy skrajnym (4 lata). Dane były w `boneAgeMonths` i `currentAgeMonths`. Podsumowanie podaje teraz: „Wiek kostny: 7 lat 6 mies. wobec metrykalnego 9 lat 8 mies. — opóźniony o 26 mies.", z rozróżnieniem przyspieszenia i zgodności (próg 6 miesięcy). Od 23.12.2026 tak brzmi linia przy badaniu z tej wizyty. Przy starszym badaniu podaje wiek w dniu oznaczenia i opóźnienie z tego dnia: „Wiek kostny: 9 lat 0 mies., oznaczony w wieku 10 lat 3 mies. (15 mies. temu) — wówczas opóźniony o 15 mies.”, a przy dawnej wartości tylko „(czas oznaczenia nieznany)” (P-WIEK-KOSTNY-ODCZYT).
 
 **2. Pasmo celu rodzicielskiego i odniesienie prognozy do celu.** MPH stało jako pojedyncza liczba, bez pasma i bez zestawienia z prognozą, choć karta liczy to w `targetAssessmentFor` i pokazuje („cel ±10 cm", etykiety „niskorosłość dorosła / poniżej celu / w zakresie celu / w normie dorosłych"). Podsumowanie podaje teraz pasmo ±10 cm wokół MPH oraz odległość prognozy od celu wraz z etykietą, czytając `targetAssessment` z modelu karty — bez własnego liczenia. Kierunek jest **nazwany słowem** („2,4 cm poniżej celu" / „6,1 cm powyżej celu"), a nie liczbą ze znakiem.
 
@@ -23030,7 +23375,8 @@ monitor jeszcze raz porównuje punkty GH z bieżącym pomiarem i raz przelicza k
   bieżącej wizyty, a nie w samej wizycie. Przykład: 12 lat 0 mies., 137 cm, wiek kostny 9 lat w punkcie GH.
   DocPro rysował znacznik przy 137 cm z powodu zbędnego wiersza. Teraz go nie rysuje, bo taki wynik nie jest
   badaniem bieżącej wizyty (GROWTH-TRAJ-BA-WIZYTA). Znaczniki wcześniejszych punktów oraz wieku kostnego
-  wpisanego w wizycie zostają.
+  wpisanego w wizycie zostają. Od 23.12.2026 znacznik wraca, rysowany raz: wiek kostny z punktu GH tej
+  wizyty jest jej badaniem (P-WIEK-KOSTNY-ODCZYT).
 - Tabela średniego tempa wraca do ukrytej karty wzrastania, której DocPro nie pokazuje.
 
 **Zapis wizyty.** Pomiary, punkty GH i historia spożycia bez zmian. W wizycie zapisanej z DocPro mogą się zmienić
@@ -51211,7 +51557,8 @@ liczy dokładnie jak dotąd):
 - „Dane analityczne” (`kl`): nagłówek „Wzrastanie — kurs k z N”; wzrost przy włączeniu, przyrost i czas („przez N mies.”),
   tempo (para ≥ 6 mies. albo „krótki odstęp” P-TEMPO-6 — w obrębie kursu), ΔhSDS i kafelki „Odpowiedź na leczenie wg
   preparatu” z punktów bieżącego kursu; W2: „Przyrost od Włączenia —” i ΔhSDS „—” z podpisem „brak Włączenia po
-  Zakończeniu”, tempo z punktów kursu, gdy są ≥ 2; „Wiek kostny (ost.)” — ostatni z całej historii, jak dotąd;
+  Zakończeniu”, tempo z punktów kursu, gdy są ≥ 2; „Wiek kostny (ost.)” — ostatni z całej historii, jak dotąd (od 23.12.2026
+  najnowsze badanie całej karty, nie tylko punktów GH, P-WIEK-KOSTNY-ODCZYT);
 - pasek leczenia i kolejność D2 bez własnej logiki (wartości z `wl`/`kl`);
 - „Trend leczenia GH”: punkty wg wieku; linia dawki (mg/kg/d) i odcinki % dawki zalecanej bez odcinka Zakończenie →
   kolejny kurs; program (typowy zakres dawki) z bieżącego kursu; IGF-1 i tabela bez zmian;
@@ -51243,7 +51590,8 @@ Liczby hSDS w testach jednostkowych z atrapy liniowej siatki, w e2e — z OLAF (
   (cykle otyłości mają tu „zakonczenie-bez-wizyt” — wariant do decyzji właściciela z raty 4).
 - Punkty z wiekiem 0 (bez wieku) nie należą do żadnego kursu (jak dotąd w `therapyIntervals`); przy jednym kursie Karta
   liczy je jak dotąd, przy > 1 kursie liczą się tylko w „M łącznie”.
-- „Wiek kostny (ost.)” i „Preparaty (historia)” w podsumowaniu — z całej historii (nie są wartością kursu); odcinki leków
+- „Wiek kostny (ost.)” i „Preparaty (historia)” w podsumowaniu — z całej historii (nie są wartością kursu;
+  wiek kostny od 23.12.2026 także spoza punktów GH, P-WIEK-KOSTNY-ODCZYT); odcinki leków
   w „Danych analitycznych” — z bieżącego kursu.
 - W trajektorii kurs W2 jest zwykłym kursem (od pierwszej Kontynuacji), jak kurs bez Włączenia w cyklach otyłości
   i jedyny kurs bez Włączenia (P-GH-BEZ-STARTU).
@@ -51816,7 +52164,8 @@ w pełnych miesiącach).
 - Pomiar wizyty: `VildaDataImportExport.captureCurrentUserDataReadOnly()` (tylko gdy `getSaveReadiness().ready`, bez
   odtwarzania stanu i daty urodzenia, a zrzut należy do otwartej wizyty): `user.age`, `user.ageMonths`, `user.height`,
   `user.weight` → `VildaGhPunktZWiersza.pomiarWiersza`; wiek kostny = `VildaBoneAge.currentYearsFor(advanced, wiek)`
-  (tylko badanie z miesiąca wieku pomiaru).
+  (tylko badanie z miesiąca wieku pomiaru; od 23.12.2026 `visitYearsFor`, więc bez wartości o nieznanym czasie,
+  P-WIEK-KOSTNY-ODCZYT).
 - „Najnowsza wizyta” (edycja): `VildaHomeVisitComparisonModel.latest(pid, await VildaVault.getPatientVisits(pid))`.
 
 **Stany bloku (pierwszy spełniony wiersz; teksty dosłownie).**
@@ -52181,7 +52530,9 @@ wieku jest już punkt leczenia GH.”. Wybór wpisuje wartości do pól (dalej e
 Brak wierszy — „Brak zapisanych pomiarów do wyboru.”; błąd odczytu wizyt — „Nie udało się odczytać historii pomiarów.
 Spróbuj ponownie.” (ponowienie: zwinięcie i rozwinięcie listy; tekst przyjęty przez właściciela 2026-12-04). Wiersze
 karty zaawansowanej bez daty — bez członu daty (przyjęte 2026-12-04, ograniczenie (10)); na telefonie wiersze i przycisk
-listy mają 44 px wysokości (R12 rysuje 32 px — odstępstwo przyjęte 2026-12-04).
+listy mają 44 px wysokości (R12 rysuje 32 px — odstępstwo przyjęte 2026-12-04). Od 23.12.2026 wiek kostny z wiersza
+najnowszej wizyty zastępuje wartość dawnej wizyty, a pomiar, który ma już punkt GH, jest nieaktywny także w innym
+miesiącu (P-WIEK-KOSTNY-ODCZYT).
 
 **Ścieżki zapisu.** Wspólne: jeden identyfikator pacjenta przechwycony przy otwarciu okna (`K.pid`) do wszystkich sprawdzeń
 i zapisów; tożsamość (sejf odblokowany ten sam, konto, sesja synchronizacji z chwili otwarcia, pacjent karty, właściciel
@@ -53339,7 +53690,8 @@ Decyzje właściciela 2026-12-10 („1–8 według rekomendacji”, makieta etap
 - **Dopiski przy punkcie (decyzje 5 i 6).** Preparat — tylko gdy kurs punktu ma więcej niż jeden preparat (kursy jak we
   wskaźnikach, `VildaGhWskazniki.grupyKursow`; bez modułu — cała lista jako jeden kurs); wiek kostny — gdy wpisany,
   „wiek kostny X l.” (zapis jak inne miary listy: 12 → „12,0”). Komputer: preparat pod dawką na kilogram, wiek kostny pod
-  pomiarem; telefon: trzecia linia wiersza „preparat · wiek kostny …”.
+  pomiarem; telefon: trzecia linia wiersza „preparat · wiek kostny …”. Od 23.12.2026 punkt bez wpisanego wieku
+  kostnego pokazuje wartość swojego pomiaru ze źródłem (P-WIEK-KOSTNY-ODCZYT).
 
 **Przypadki ekranowe 4c-3 `wejście → wynik`** (dane fikcyjne):
 - Włączenie 7;0 110 cm, kontrole 8;0 118,7 cm i 10;0 132,4 cm; nowa wizyta 10;6, punkt 135,0 cm → bez „Zakończ wizytę”:

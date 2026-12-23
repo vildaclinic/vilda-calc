@@ -328,6 +328,17 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     opiera się na osobnym polu `planConflict`. Nadal obowiązują pkt 33, 34 i 38
     oraz P-PRO-HISTORY.
 
+42. **Korekta wieku kostnego w Historii (23.12.2026, szczegóły czekają na akceptację
+    właściciela).** W wersji PRO „Edytuj” w Historii Karty pacjenta może zmienić albo
+    usunąć także wiek kostny pomiaru, na zasadach z pkt 26. Wiek kostny punktu
+    leczenia GH poprawia się przy punkcie (pkt 1 i 2). Wynik „ostatni znany”
+    w karcie jest kopią pomiaru: po korekcie, „Usuń pomiar” albo „Przyjmij dane
+    z bazy” zmienia się albo znika razem z nim. Wartości o nieznanym czasie
+    oznaczenia nie przypisuj do żadnego pomiaru i nie przenoś jej za poprawką. Odczyt
+    ani ostrzeżenie o dwóch różnych wartościach nie zmieniają zapisu; o wartości
+    rozstrzyga lekarz. Poprzednia treść wizyty nadal nie jest przechowywana (R-14).
+    Reguła: P-WIEK-KOSTNY-ODCZYT w ALGORITHMS.md.
+
 ## 3. Reguły do brania pod uwagę
 
 Skrót najważniejszych przepisów. „Rozporządzenie” to rozporządzenie MZ w sprawie rodzajów, zakresu i wzorów
