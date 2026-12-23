@@ -5,6 +5,7 @@ import { expect, test } from '../support/test-czas.mjs';
 // „+ Kontynuacja” bez wczytywania pacjenta (masa od pacjenta NIE tworzy wersji wizyty), poprawka, usunięcie
 // z „Cofnij”, konflikt dwóch wersji z wyborem i wstrzymaniem oceny wg ChPL w oknie oceny. P-OTYLOSC-PORZADEK (makieta
 // K1–K3, zaakceptowana 2026-12-22): pasek z wyborem wersji w każdym widoku karty, dopisek o brakującej wersji i powtórki.
+// P-OTYLOSC-PRZYWROC (K4 i K5): „Przywróć” z powodem odmowy i pytanie, gdy nowa data przenosi wpis do innego cyklu.
 // Dane pacjentów wyłącznie FIKCYJNE (przykład z makiety: Testowa Zuzanna, 13 l., Wegovy); sejf zakładany w teście.
 test.use({ serviceWorkers: 'block', chwila: '2026-11-18T12:00:00Z' });
 
@@ -57,6 +58,11 @@ const wersjeWizyty = (page, pid) => page.evaluate(async (id) => {
   const p = await window.VildaVault.getPatient(id);
   return p.snapshotCount || (p.snapshots || []).length;
 }, pid);
+/** Wpisy dopisane do dziennika poza ekranem Karty (np. w DocPro), z lekiem i dawką pacjentki. */
+const dopisz = (page, pid, wpisy) => page.evaluate(async ([id, dane]) => {
+  const D = window.VildaDziennikOtylosci, migawka = (await window.VildaVault.getPatient(id)).snapshots[0].payload.obesityTherapyPoints;
+  for (const d of dane) await D.zapisz(id, D.planNowego(await D.wczytaj(id, migawka), id, { drug: migawka[0].drug, dose: '2,4 mg / tydz.', ...d }).wersje);
+}, [pid, wpisy]);
 const notatkiDziennika = (page, pid) => page.evaluate(async (id) => (await window.VildaVault.listPatientNotesForPatient(id))
   .filter((n) => n.category === 'leczenie-otylosci').map((n) => ({ title: n.title, clinicalDateISO: n.clinicalDateISO })), pid);
 
@@ -337,6 +343,60 @@ test.describe('Karta pacjenta — dziennik leczenia otyłości', () => {
     // wyjaśnienie — w komunikacie pod nagłówkiem karty, nie w sekcji (dotąd: .vdo .vdo-msg-warn). Ten sam tekst.
     await expect(page.locator('.vilda-ko-karta .vdo-msg-warn')).toContainText('nowy cykl zaczyna się od Włączenia');
     await expect(page.locator('.vdo-dialog')).toHaveCount(0);
+  });
+
+  // P-OTYLOSC-PRZYWROC (makieta K4): wpis usunięto, a potem leczenie zakończono przed jego datą.
+  test('DZ-5a: usunięty wpis, który nie pasuje już do cyklu — „Przywróć” nieaktywne, pod nim powód; pasujący wraca', async ({ page }) => {
+    test.setTimeout(120_000);
+    await otworz(page);
+    const pid = await pacjentka(page);
+    await dopisz(page, pid, [
+      { type: 'continue', dateISO: '2026-11-10', ageYears: 13, ageMonths: 6, weight: 74.6 }, { type: 'continue', dateISO: '2026-08-11', ageYears: 13, ageMonths: 4, weight: 77.4 },
+    ]);
+    await karta(page, pid);
+    for (const dzien of ['10.11.2026', '11.08.2026']) {
+      page.once('dialog', (d) => d.accept());
+      await wiersze(page).getByRole('button', { name: `Usuń wpis z ${dzien}` }).click();
+      await expect(page.locator('.vdo .vdo-msg-info')).toContainText(`Wpis z ${dzien} usunięty z dziennika.`);
+    }
+    await dopisz(page, pid, [{ type: 'end', dateISO: '2026-11-03', ageYears: 13, ageMonths: 6, weight: 74.9, height: 163 }]);
+    await karta(page, pid);
+    await page.getByRole('button', { name: /^Usunięte wpisy \(2\)/ }).click();
+    const usuniety = (tekst) => page.locator('.vdo-list-deleted > .vdo-item', { hasText: tekst });
+    const listopad = usuniety('10.11.2026 · Kontynuacja · 74,6 kg');
+    await expect(listopad.getByRole('button', { name: 'Przywróć' })).toBeDisabled();
+    await expect(listopad.getByRole('button', { name: 'Przywróć' })).toHaveAccessibleDescription(
+      'Nie można przywrócić: 10.11.2026 jest po Zakończeniu leczenia (03.11.2026). Nowy cykl zaczyna się od Włączenia.');
+    await expect(listopad.locator('.vdo-dop')).toBeVisible();
+
+    await usuniety('11.08.2026 · Kontynuacja · 77,4 kg').getByRole('button', { name: 'Przywróć' }).click();
+    await expect(wiersze(page).locator('.vdo-date')).toHaveText(['03.11.2026', '13.10.2026', '11.08.2026', '14.04.2026']);
+    await expect(page.getByRole('button', { name: /^Usunięte wpisy \(1\)/ })).toBeVisible();
+  });
+
+  // P-OTYLOSC-PRZYWROC (makieta K5): pomyłka w dacie przenosi wpis do poprzedniego cyklu.
+  test('DZ-5b: „Popraw” z datą z innego cyklu pyta przed zapisem; „Popraw datę” wraca do pola', async ({ page }) => {
+    test.setTimeout(120_000);
+    await otworz(page);
+    const pid = await pacjentka(page, [
+      { ...P('p-1', 'start', '2026-01-10', 0, 82, 159, '0,25 mg / tydz.'), ageYears: 12, ageMonths: 9 }, { ...P('p-2', 'end', '2026-03-01', 0, 80, 159.5), ageYears: 12, ageMonths: 10 }, ...MIGAWKA,
+    ]);
+    await karta(page, pid);
+    await wiersze(page).getByRole('button', { name: 'Popraw wpis z 13.10.2026' }).click();
+    const okno = page.getByRole('dialog', { name: /Popraw wpis/ }), pytanie = okno.locator('.vdo-msg-warn');
+    await okno.locator('#vdoDate').fill('2026-02-13');
+    await okno.getByRole('button', { name: 'Zapisz poprawkę' }).click();
+    await expect(pytanie.locator('.vdo-msg-t')).toHaveText('Nowa data przenosi wpis z cyklu 2 do cyklu 1 (Wegovy, 10.01–01.03.2026). Zapisać poprawkę?');
+    await expect(pytanie.getByRole('button')).toHaveText(['Popraw datę', 'Zapisz mimo to']);
+    await expect(pytanie.getByRole('button', { name: 'Zapisz mimo to' }), 'przycisk w kolorze, jak na planszy K5').toHaveCSS('background-color', /^rgb\(0, (131, 141|109, 117)\)$/); // druga wartość: kursor nad przyciskiem
+    await pytanie.getByRole('button', { name: 'Popraw datę' }).click();
+    await expect(pytanie).toBeHidden();
+    await expect(okno.locator('#vdoDate')).toBeFocused();
+    expect(await notatkiDziennika(page, pid), 'bez zgody nic się nie zapisało').toEqual([]);
+    await okno.locator('#vdoDate').fill('2026-10-12');
+    await okno.getByRole('button', { name: 'Zapisz poprawkę' }).click();
+    await expect(okno).toBeHidden();
+    await expect(wiersze(page).locator('.vdo-date')).toHaveText(['12.10.2026', '14.04.2026', '01.03.2026', '10.01.2026']);
   });
 
   test('DZ-6: Notatki chowają wpisy dziennika za jedną linią; Historia pokazuje „Leczenie otyłości” z masą od pacjenta', async ({ page }) => {

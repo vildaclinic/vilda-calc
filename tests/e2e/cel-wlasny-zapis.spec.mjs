@@ -4,6 +4,7 @@ import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { createFictionalAccount, fictionalPatient, loadPatient } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { patientRecord } from '../support/visit-identity-fixture.mjs';
+import { registerFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 
 const previousFormTest = test.extend({ baseURL: withPreviousHomeRelease });
 
@@ -53,6 +54,41 @@ async function otworzZKontem(page) {
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
+  await page.reload({ waitUntil: 'load' });
+  await gotowa(page);
+}
+
+/**
+ * DocPro z F5 w trakcie pracy: fikcyjny plan PRO od rejestracji i w każdym nowym dokumencie po odblokowaniu
+ * sejfu (jak wejdzZPro w tests/support/otylosc-monitor-siatka.mjs). Szkic formularza zapisany w PRO nie wraca
+ * w dokumencie, który startuje jako Free, a podmiana dostępu w gotowa() przychodzi już po odtworzeniu
+ * (P-PRO-HISTORY, #1362).
+ */
+async function planProOdRejestracji(page) {
+  await registerFictionalPlan(page.context());
+  await page.addInitScript(() => {
+    const activate = () => {
+      if (!window.VildaVault?.isUnlocked() || !window.VildaProAccess || !window.useFictionalPlan) return;
+      window.useFictionalPlan(window.VildaProAccess);
+      window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
+    };
+    document.addEventListener('DOMContentLoaded', activate, { once: true });
+    document.addEventListener('vilda:session-changed', activate);
+    document.addEventListener('vilda:auth-boot-settled', activate, { once: true });
+  });
+}
+
+async function kontoProDocPro(page) {
+  await planProOdRejestracji(page);
+  await przygotujKarte(page);
+  await page.goto('/docpro.html', { waitUntil: 'load' });
+  await page.waitForFunction(() => Boolean(window.VildaVault && window.VildaProAccess));
+  await page.evaluate(async (pw) => {
+    await window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 });
+    const access = window.useFictionalPlan(window.VildaProAccess);
+    access.setPlan('pro', '2099-12-31T23:59:59.000Z');
+    if (!access.hasAccess()) throw new Error('Brak fikcyjnego planu PRO po rejestracji');
+  }, HASLO);
   await page.reload({ waitUntil: 'load' });
   await gotowa(page);
 }
@@ -277,12 +313,7 @@ test.describe('Cel własny w rekordzie pacjenta', () => {
     // autouzupełnianie nazwiska z „Odrzuć dane i wczytaj”; okno „Co chcesz zrobić?” lekarz zamyka bez wyboru, jak po
     // dawnym skoku (wybór ręczny).
     test.setTimeout(180_000);
-    await przygotujKarte(page);
-    await page.goto('/docpro.html', { waitUntil: 'load' });
-    await page.waitForFunction(() => Boolean(window.VildaVault));
-    await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-    await page.reload({ waitUntil: 'load' });
-    await gotowa(page);
+    await kontoProDocPro(page);
     await wpiszPacjentke(page, { nazwisko: 'Fikcyjna', imie: 'Beata', wiek: '40', masa: '65' });
     const [beata] = await zapisz(page, 1);
     const notatka = await page.evaluate(async (pid) => {
@@ -363,12 +394,7 @@ test.describe('Cel własny w rekordzie pacjenta', () => {
     // zmian, applyLoadedData + vilda:patient-loaded) zostaje w DocPro dla skoku z Karty do leczenia otyłości
     // (P-OTYLOSC-SKOK). „Włączenie w DocPro →” zostawia okno „Co chcesz zrobić?” do wyboru lekarza — zamyka je bez wyboru.
     test.setTimeout(180_000);
-    await przygotujKarte(page);
-    await page.goto('/docpro.html', { waitUntil: 'load' });
-    await page.waitForFunction(() => Boolean(window.VildaVault));
-    await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-    await page.reload({ waitUntil: 'load' });
-    await gotowa(page);
+    await kontoProDocPro(page);
     const WEGOVY = 'Wegovy (semaglutyd) – s.c. 1×/tydz.';
     const punkt = (id, type, dateISO, weight) => ({ id, type, dateISO, ageYears: 40, ageMonths: 0, weight, height: 164,
       bmi: +(weight / Math.pow(1.64, 2)).toFixed(1), drug: WEGOVY, substance: '', dose: '2,4 mg / tydz.' });

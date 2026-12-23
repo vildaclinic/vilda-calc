@@ -45,12 +45,17 @@ async function przygotuj(page) {
   let start = await ramkaStart(page);
   await start.evaluate(async (pw) => {
     await window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 });
+  }, HASLO);
+  // Tuż po rejestracji plan wzrastania jest jeszcze nierozstrzygnięty, a sejf odrzuca wtedy
+  // zapis pacjenta (P-PRO-HISTORY, #1362). Konto testu jest Free.
+  await start.waitForFunction(() => window.VildaGrowthMode?.free());
+  await start.evaluate(async () => {
     const p = (n) => String(n).padStart(2, '0'); const d = new Date(); d.setDate(d.getDate() - 1);
     const wczoraj = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
     const anna = (await window.VildaVault.savePatient({ name: 'Fikcyjna Anna', user: { age: 8, sex: 'F' } })).patientId;
     await window.VildaVault.savePatient({ name: 'Fikcyjna Beata', user: { age: 10, sex: 'F' } });
     await window.VildaVault.savePatientNote({ patientId: anna, title: 'Kontrola wyników', body: 'Fikcyjna notatka', category: 'followup', dueDateISO: wczoraj, dueTime: null });
-  }, HASLO);
+  });
   await page.reload({ waitUntil: 'load' });
   start = await ramkaStart(page);
   await start.waitForFunction(() => window.VildaVault.isUnlocked() && !document.documentElement.classList.contains('vilda-auth-locked'), null, { timeout: 30000 });
