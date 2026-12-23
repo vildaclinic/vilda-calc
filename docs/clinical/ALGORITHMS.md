@@ -47182,7 +47182,8 @@ z etapu 1 — i wykres), karta porównania, Historia oraz monitor DocPro wczytan
 
 **Karta pacjenta — sekcja „Wpisy leczenia”** (między kafelkiem a panelem; `VildaDziennikOtylosciUI`): wpisy od najnowszego
 (5 + „Pokaż wszystkie”), masa i wzrost ze źródłem („gabinet”/„pacjent”), BMI, dawka, „Popraw”, „Usuń” (z „Cofnij” i listą
-usuniętych z „Przywróć”), „Wybierz wersję” przy konflikcie. Przycisk **„+ Kontynuacja”** otwiera okno bez wczytywania
+usuniętych z „Przywróć”), „Wybierz wersję” przy konflikcie. *(Od 2026-12-22, P-OTYLOSC-PRZYWROC:
+„Przywróć” sprawdza reguły cykli, a „Popraw” pyta, gdy nowa data przenosi wpis do innego cyklu.)* Przycisk **„+ Kontynuacja”** otwiera okno bez wczytywania
 pacjenta: data pomiaru (obowiązkowa, pusta przy otwarciu), masa (obowiązkowa) ze źródłem (domyślnie „Pacjent”), wzrost
 opcjonalny ze źródłem, lek z ostatniego wpisu (zmiana leku — w DocPro), dawka podpowiedziana z ostatniego wpisu,
 komentarz. Pod masą zmiana od poprzedniego wpisu; przy wzroście — podpowiedź okna oceny ChPL u dziecka („Trwa okno oceny
@@ -47324,7 +47325,8 @@ PO-8), a wpis usunięty na obu urządzeniach zniknie z leczenia i z oceny (PO-7)
    ma dwie treści pod tym samym numerem wersji („Scal pacjentów”), zapisuje się ta, przy której lekarz kliknął „Zostaw tę wersję”.
 4. *Wersja, której tu nie ma* (DO14 e). Trzy przypadki:
    - zapis wizyty wskazuje wersję, o której nie mówi żadna notatka, z innym pomiarem albo leczeniem niż bieżąca;
-   - lista ma pod tą samą wersją inny pomiar niż notatki;
+   - lista ma pod tą samą wersją inny pomiar niż notatki tego wpisu i jego powtórek *(od SW 1.1.856; w wersjach 1.1.851–1.1.855 zasłaniał to taki
+     sam pomiar innego wpisu z tego dnia)*;
    - lista mówi, że przy zapisie wizyty wpis miał jeszcze inną wersję (pole `dziennik.inne` z numerami; w dawnych listach samo
      `konflikt`, a gdy numeru nie znamy — `dziennik.brakuje`), a jej notatki nie ma. Treści tej wersji lista nie podaje, więc nie
      da się sprawdzić, czy zmieniłaby ocenę. Gdy dawna lista mówi `konflikt`, a w notatkach są już dwie bieżące wersje, w tym ta
@@ -47532,6 +47534,76 @@ PO-8), a wpis usunięty na obu urządzeniach zniknie z leczenia i z oceny (PO-7)
 wróciłyby na listę z dawną treścią. U tych pacjentów ocena znów liczyłaby się ze starej masy, a pomiar usunięty w nowej wersji
 byłby widoczny. Jednakowe poprawki i podwójne usunięcia znów byłyby „dwiema wersjami”. Tak samo widzi je urządzenie jeszcze
 niezaktualizowane, dlatego oba urządzenia trzeba zaktualizować razem.
+
+## Leczenie otyłości — „Przywróć” sprawdza reguły cykli, a „Popraw” pyta przy zmianie cyklu (P-OTYLOSC-PRZYWROC, SW 1.1.856, `vilda_cykle_leczenia.js` 20, `vilda_auth_ui.css` 109, 2026-12-22)
+
+Etap 1 planu `docs/OTYLOSC_DO_KARTY_PLAN.md`, PR 3 (punkt 8). Makieta: plansze K4 i K5 (komputer i telefon), przyjęte przez
+właściciela 2026-12-22. Dotyczy tylko Kontynuacji w Karcie pacjenta. Reguły cykli R1–R9 (P-OTYLOSC-CYKLE), progi, ocena wg
+ChPL, zapis wpisu i sejf się nie zmieniają.
+
+**Dotąd.** Przy usuniętej Kontynuacji, która nie pasowała już do cykli, stało „Dodaj ponownie w DocPro →” bez powodu, a „Cofnij”
+kończyło się odmową. „Przywróć” samo reguł cykli nie sprawdzało, ale pokazywało się tylko tam, gdzie wpis do nich pasował (na ok.
+56 tys. losowych układów ani jednego wyjątku). „Popraw” przenosiło wpis do innego cyklu bez słowa, np. po pomyłce w miesiącu,
+a od wpisów cyklu zależą redukcja i ocena wg ChPL.
+
+**„Przywróć” (K4).**
+
+1. Przywracany wpis przechodzi te same reguły co nowa Kontynuacja z tą datą (`VildaCykleLeczenia.sprawdz`, `dodaj`).
+2. Gdy nie pasuje, „Przywróć” jest nieaktywne, a pod nim stoi powód: „Nie można przywrócić: …” — data po Zakończeniu leczenia,
+   data przed Włączeniem, przerwa między cyklami albo inny lek niż w cyklu. Zastępuje to „Dodaj ponownie w DocPro →”. Przy
+   przerwie, dacie przed Włączeniem i innym leku monitor w DocPro i tak odmawia. Przy dacie po Zakończeniu monitor pozwala
+   zapisać wpis jako Włączenie nowego cyklu albo cykl bez Włączenia; ta droga nadal jest, ale już nie z listy usuniętych, więc
+   pomiar trzeba wpisać od nowa (tak pokazuje przyjęta plansza K4). Nowy cykl zaczyna „Włączenie w DocPro →” w nagłówku karty.
+3. „Dodaj ponownie w DocPro →” zostaje przy usuniętym Włączeniu i Zakończeniu, przy Kontynuacji, która byłaby pierwszym wpisem
+   cyklu bez Włączenia (także gdy nie ma już innych wpisów), i gdy leku jej albo poprzedniego wpisu nie da się rozpoznać.
+4. „Cofnij” tuż po usunięciu działa dla każdego wpisu z datą, poza jednym układem: Zakończenie i Włączenie z tego samego dnia
+   (niżej, „Granice”). Znika, gdy potem przebieg się zmienił i wpis już nie pasuje; powód stoi wtedy przy wpisie w „Usuniętych
+   wpisach”.
+5. Dawnego wpisu bez daty te reguły nie sprawdzają. Wraca, gdy według wieku stoi po wpisie z tym samym lekiem, jak dotąd.
+
+**„Popraw” (K5).**
+
+1. Gdy nowa data przenosi wpis do innego cyklu, okno pyta: „Nowa data przenosi wpis z cyklu 2 do cyklu 1 (Wegovy,
+   10.01–01.03.2026). Zapisać poprawkę?”. „Popraw datę” wraca do pola daty i niczego nie zapisuje. „Zapisz mimo to” zapisuje.
+2. Zgoda dotyczy jednego pytania: data z jeszcze innego cyklu pyta od nowa. Poprawka bez zmiany daty nigdy o cykl nie pyta.
+3. Data, przy której wpis zostałby sam w nowym cyklu (po Zakończeniu leczenia), jest odrzucana tym samym zdaniem co przy
+   „+ Kontynuacja”: „Ta data nie należy do aktywnego cyklu leczenia. Nowy cykl zaczyna się od Włączenia — dodaj je w DocPro przy
+   wizycie.”. Makieta tego przypadku nie pokazywała.
+4. Pytania w oknie wpisu (także o datę z przyszłości i o drugi wpis z tą samą datą i masą) przewijają okno tak, żeby przyciski było widać
+   na telefonie.
+5. Główne przyciski okna wpisu („Zapisz wpis”, „Zapisz poprawkę”, „Zapisz mimo to”) są w kolorze, jak na planszy; dotąd wybielał je
+   ogólny styl przycisków.
+
+**Przypadki** (dane fikcyjne; testy `tests/unit/karta-leczenie.test.mjs`, „P-OTYLOSC-PRZYWROC”, i
+`tests/e2e/otylosc-dziennik-karta*.spec.mjs`):
+
+| Wejście | Dotąd | Teraz |
+|---|---|---|
+| Włączenie 14.04.2026; Kontynuacja 14.07.2026 usunięta; potem Zakończenie 01.07.2026 | „Dodaj ponownie w DocPro →”, bez powodu | „Przywróć” nieaktywne; „14.07.2026 jest po Zakończeniu leczenia (01.07.2026). Nowy cykl zaczyna się od Włączenia.” |
+| cykl 1: 10.01–01.03.2026, cykl 2 od 14.04.2026; Kontynuacja z 14.07.2026 dostaje datę 14.02.2026 | zapis bez pytania | pytanie; zapis dopiero po „Zapisz mimo to” |
+| Włączenie 14.04.2026, Zakończenie 01.09.2026; Kontynuacja z 14.07.2026 dostaje datę 05.10.2026 | zapis: cykl 2 bez Włączenia | odmowa, wpis bez zmian |
+| ta sama data albo inna w tym samym cyklu | zapis | zapis bez pytania |
+
+**Wpływ kliniczny.** Żaden wynik nie jest liczony inaczej. Zmienia się to, które poprawki i przywrócenia dochodzą do skutku.
+
+**Granice.** Monitor w DocPro ma własne pytania i odmowy, bez zmian. Wpis zapisany wcześniej poza cyklem zostaje tam, gdzie jest.
+Gdy Zakończenie i Włączenie mają tę samą datę (zmiana leku bez przerwy), odczyt dziennika bywa odwrotny i Włączenie staje przed
+Zakończeniem. „Cofnij” i „Przywróć” wpisu z nowego cyklu mogą wtedy odmówić, z powodem „po Zakończeniu leczenia”; dotąd też nie
+przywracały. Usuwa to reguła kolejności wpisów z jednego dnia (DO13, PR 2). Nie sprawdzono Safari ani prawdziwych danych.
+
+## Leczenie otyłości — lek z „Ustaw” zostaje na dawnych punktach (P-OTYLOSC-USTAW-LEK, SW 1.1.856, `obesity_therapy_monitor.js` 37, 2026-12-22)
+
+**Zmiana kliniczna: NIE** (progi, reguły cykli i ocena wg ChPL bez zmian; poprawka błędu zapisu).
+
+**Dotąd.** „Ustaw” w DocPro dopisuje wybrany lek punktom, które go nie mają. U pacjenta bez dziennika leczenia lek znikał z tych
+punktów po następnym dodaniu albo usunięciu wpisu: odczyt dziennika brał listę sprzed „Ustaw” i bez leku przenosił ją do
+dziennika. Bez leku ocena wg ChPL jest niedostępna.
+
+**Teraz.** „Ustaw” dopisuje lek także na liście, do której dziennik dokłada wpisy (`Dzustaw`). Lek zostaje na punkcie i przechodzi
+z nim do dziennika. Wpisy, które są już w dzienniku, działają jak dotąd: lek trzyma się wersji wpisu do zapisu wizyty (P-OTYLOSC-PORZADEK).
+
+**Przypadek** (dane fikcyjne; `tests/unit/monitor-otylosci-dziennik.test.mjs`): dawne punkty 14.04.2026 80 kg i 04.08.2026 77 kg bez
+leku, „Ustaw” Wegovy, potem Kontynuacja 13.10.2026 75,2 kg. Dotąd oba dawne punkty znów bez leku; teraz oba z Wegovy, także w dzienniku.
 
 ## Dziennik zdarzeń: odsyłanie poprawionych wizyt po zastosowaniu zmiany z innego urządzenia — uśpione (P-ZBIEZNOSC-ZDARZEN, E3-PR0c, SW 1.1.552, `vilda_vault.js` 281, 2026-11-17)
 

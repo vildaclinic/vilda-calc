@@ -974,6 +974,22 @@ describe('lista na ekranie starsza niż dziennik — nic nie ginie', () => {
     expect(h.s.notatki).toEqual([]);
   });
 
+  it.each([
+    ['dodanie pomiaru', (h) => h.dodaj('continue', '2026-10-13', 6, 75.2, 162.9), 1],
+    ['zapis wizyty i dodanie pomiaru', async (h) => { await h.zapiszDane(); await h.uruchom(); await h.dodaj('continue', '2026-10-13', 6, 75.2, 162.9); }, 1],
+    ['usunięcie drugiego punktu', (h) => h.usun('p-sie'), 0],
+  ])('dawne punkty bez dziennika: lek z „Ustaw” zostaje i przechodzi do dziennika — %s', async (_, dalej, nowych) => {
+    const h = strona([PUNKTY.map((p) => ({ ...p, drug: '' }))]); await h.gotowe;
+    h.document.getElementById('obesityMonDrug').value = '';
+    expect(h.window.obesityTherapyMonitorAssignDrug(WEGOVY, 'semaglutyd')).toBe(2);
+    await dalej(h);
+    await h.uruchom();
+    const dawne = nowych ? [WEGOVY, WEGOVY] : [WEGOVY], stan = await h.D.wczytaj(PID, [], { vault: h.V });
+    expect(h.leki().slice(0, dawne.length)).toEqual(dawne);
+    expect(stan.punkty.map((p) => p.drug).slice(0, dawne.length)).toEqual(dawne);
+    expect(stan.punkty).toHaveLength(h.lista().length);
+  });
+
   /** Pacjentka z trzema wpisami bez leku: dwa dawne, przeniesione do dziennika, i jeden dodany w DocPro. */
   async function poUstaw() {
     const h = strona([PUNKTY.map((p) => ({ ...p, drug: '' }))]); await h.gotowe;
