@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-OTYLOSC-CYKLE rata 4, Karta pacjenta (decyzje właściciela 2026-09-30: D3 „zmiana substancji czynnej zaczyna nowy
 // cykl” = R6; D5 „stary zapis łamiący reguły nie jest poprawiany sam — werdykt ChPL tego cyklu wstrzymany”).
@@ -32,6 +33,7 @@ async function otworzZKontem(page) {
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await page.waitForFunction(() => Boolean(window.VildaAuthUI) && Boolean(window.ObesityResponseCriteria) && Boolean(window.VildaCykleLeczenia));
 }
 

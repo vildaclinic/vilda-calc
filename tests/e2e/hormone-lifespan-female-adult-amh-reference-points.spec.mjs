@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // Published serum group medians are separate from the illustrative plasma
 // curve and the laboratory range. All main-form patients here are fictional.
@@ -38,6 +39,7 @@ async function prepareMainPatient(page, age, width) {
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaDobAge &&
     typeof window.applyLoadedData === 'function' && !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await page.waitForFunction(() => {
     const state = window.vildaGetPersistAutosaveCoalescingSnapshot?.();
     return !window.__vildaPersistRestoring && (!state || !state.hasPendingSaveTimer &&

@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-OTYLOSC-WZROST, etap 1 projektu „Leczenie otyłości — wpisy poza wizytą” (decyzje właściciela
 // 2026-11-17/18; makieta zaakceptowana 2026-11-18). Rodzic co miesiąc przysyła masę dziecka, a wzrostu
@@ -39,6 +40,7 @@ async function konto(page, strona) {
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
 }
 
 async function otworzMonitor(page, punkty) {

@@ -45,3 +45,30 @@ export async function czekajNaOdtworzenieSesji(page, opcje = {}) {
     window.requestAnimationFrame(() => window.requestAnimationFrame(() => gotowe()));
   }));
 }
+
+/**
+ * Bramka na ustalony plan konta — dla testów, które zaraz po otwarciu strony, odświeżeniu albo założeniu konta
+ * zapisują pacjenta wprost w sejfie (`savePatient`, `updateSnapshotPayload`, `mergePatients`…).
+ *
+ * Sejf wiąże taki zapis z planem konta. Dopóki plan nie jest ustalony (`VildaGrowthMode.pending()`), odmawia błędem
+ * „Wizyta uległa zmianie. Otwórz ją ponownie z historii.” (`GrowthCheck` w `vilda_vault.js`) — tak ma być. Odblokowany
+ * sejf i zdjęty ekran logowania tego nie gwarantują: na stronie głównej plan podstawowy jest ustalony dopiero po
+ * doładowaniu `growth-basic-module.js`. Zwykle to chwila; na obciążonym komputerze zmierzono ok. 0,65 s
+ * (P-TESTY-PLAN-KONTA, 2026-12-23: `otylosc-dziennik-karta.spec.mjs` DZ-5a).
+ *
+ * Stawiać po czekaniu na odblokowany sejf, przed pierwszym zapisem w tym dokumencie. Nie nadaje planu.
+ * Wydanie sprzed `VildaGrowthMode` (testy zgodności) nie wiąże zapisu z planem — wtedy wystarcza `VildaProAccess`
+ * (oba obiekty tworzy ten sam `vilda_pro_access.js`).
+ */
+export async function czekajNaPlanKonta(page, opcje = {}) {
+  try {
+    await page.waitForFunction(
+      () => (window.VildaGrowthMode ? !window.VildaGrowthMode.pending() : Boolean(window.VildaProAccess)),
+      null,
+      { timeout: opcje.timeout || DOMYSLNY_TIMEOUT },
+    );
+  } catch (blad) {
+    blad.message = `bramka planu (plan konta nieustalony): ${blad.message}`;
+    throw blad;
+  }
+}

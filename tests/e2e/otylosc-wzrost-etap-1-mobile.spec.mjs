@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-OTYLOSC-WZROST, etap 1, na telefonie (projekt mobile-chromium). Karta pacjenta: stan „Potrzebny pomiar
 // wzrostu do oceny ChPL” i kafelek „Wzrost do oceny” mieszczą się na ekranie bez przewijania w bok. Monitor DocPro:
@@ -37,6 +38,7 @@ async function konto(page, strona) {
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
 }
 
 test('telefon: Karta — „Potrzebny pomiar wzrostu do oceny ChPL” i kafelek wzrostu bez przewijania w bok', async ({ page }) => {

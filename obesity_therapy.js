@@ -893,10 +893,10 @@
       `, 'obesity-therapy:eligibilityBox');
     }
 
-    // Para „substancja|preparat”, dla której lekarz potwierdził stosowanie poza ChPL. Dopóki jest zapamiętana, ta sama
-    // para nie pyta ponownie — także po ponownym wyborze z listy i po zmianie wieku; zgoda nie jest przypisana do
-    // pacjenta. Zastępuje ją zgoda na inną parę, a kasuje przeliczenie zaleceń dla wyboru zgodnego z ChPL albo bez
-    // wieku. Po odmowie pytanie wraca przy następnym wyborze.
+    // Para „substancja|preparat”, dla której lekarz potwierdził stosowanie poza ChPL. P-OTYLOSC-ZGODA-CHPL: zgoda trwa,
+    // dopóki ten preparat jest wybrany. Zmiana pacjenta, „Wyczyść” i „Zamknij kartę” czyszczą obie listy, więc przy
+    // następnym pacjencie aplikacja pyta od nowa. Zmiana masy, wzrostu i wieku przy wybranym preparacie zgody nie
+    // kasuje — wyjątkiem jest puste pole wieku i wiek zgodny z ChPL. Po odmowie pytanie wraca przy następnym wyborze.
     let confirmedOffLabelKey = null;
 
     // opts.askOffLabel: true tylko po wyborze z listy — zmiana wieku, masy albo wzrostu nie otwiera pytania.
@@ -910,6 +910,7 @@
       updateEligibilityBox();
 
       if (!substanceKey || !brandKey) {
+        confirmedOffLabelKey = null;
         infoSection.style.display = 'none';
         sourcesSection.style.display = 'none';
         dosingSection.style.display = 'none';

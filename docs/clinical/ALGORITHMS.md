@@ -20743,6 +20743,33 @@ Po drugim scaleniu `origin/audyt` (79b72204, P-GH-BLOKADA): `npm test` — **400
 5. **Pytanie o produkt, niezbadane.** W aplikacji okno między rejestracją a odtworzeniem sesji to dwie klatki animacji po starcie strony — w widocznej karcie ułamek sekundy, przed jakimkolwiek kliknięciem. Nie sprawdzałem, czy da się w nie trafić w realnym użyciu, np. w ukrytym panelu powłoki `app.html`, w którym przeglądarka może wstrzymywać klatki animacji, a który w tym czasie dostanie pacjenta. Warunek pominięcia odtworzenia w `restoreMainSessionIfAny` przepuszcza odtworzenie, gdy pacjent jest wczytany (`_vildaCurrentPatientId`). To decyzja i analiza po stronie właściciela.
 6. **Niestabilny test jednostkowy spoza zakresu.** Pierwszy pełny `npm test` tej gałęzi dał 3989/3990: `tests/unit/zapisy-dwie-karty.test.mjs` › „formularze z tej samej wersji: drugi zapis widzi pierwszy i pyta…" oczekuje, że o pomiar z pierwszego zapisu (72) zapyta drugi, a pytanie dotyczyło 84 — kolejność dwóch równoległych zapisów się odwróciła. Dane były kompletne (pierwsza asercja, pomiary obu formularzy w bieżącej wersji, przeszła). W izolacji 5/5 zielonych, kolejny pełny `npm test` zielony. Nie badałem, czy test zakłada kolejność, której sejf nie obiecuje, czy kolejka zapisów ma okno przed ustawieniem się w kolejce — to obszar sejfu i osobny wątek. *(Rozstrzygnięte 2026-10-06, P-TEST-DWIE-KARTY: test zakładał kolejność, której sejf nie obiecuje; dane obu zapisów są kompletne w każdej kolejności. Poprawiony test — wpis P-ZAPISY-DWIE-KARTY.)*
 
+## Testy zapisujące pacjenta przed ustaleniem planu konta (P-TESTY-PLAN-KONTA, bez zmiany aplikacji, 2026-12-23)
+
+**Zmiana kliniczna: NIE.** Zmienione są wyłącznie testy. Żaden plik aplikacji, numer `?v=` ani `SW_VERSION` nie był ruszany.
+
+**Skąd znalezisko.** `tests/e2e/otylosc-dziennik-karta.spec.mjs` DZ-5a padł raz na obciążonym komputerze, a w CI i przy powtórzeniach był zielony. Zapis fikcyjnej pacjentki kończył się błędem „Wizyta uległa zmianie. Otwórz ją ponownie z historii.”.
+
+**Przyczyna.** Test zakładał konto, odświeżał `index.html`, czekał na odblokowany sejf i od razu wołał `VildaVault.savePatient`. Sejf wiąże zapis z planem konta (`GrowthCheck` w `vilda_vault.js`) i odmawia, dopóki `VildaGrowthMode.pending()` jest prawdą. Na stronie głównej plan podstawowy ustala się dopiero po doładowaniu `growth-basic-module.js`, więc odblokowany sejf i zdjęty ekran logowania jeszcze go nie gwarantują. Na obciążonym komputerze zmierzono ok. 0,65 s takiego okna. Odmowa sejfu jest zamierzona i zostaje.
+
+**Poprawka.** `czekajNaPlanKonta(page)` w `tests/support/sesja-czekanie.mjs`: synchroniczny warunek „plan ustalony”, bez nadawania planu i bez dłuższych limitów. Stoi po czekaniu na odblokowany sejf, przed pierwszym zapisem w danym dokumencie. Dotyczy to także drugiej karty i drugiego urządzenia: tam odblokowanie i zapis były w jednym `evaluate`, więc są rozdzielone.
+
+**Jak wybrano pliki.** Kopia robocza z serwerem testów, który opóźnia `growth-basic-module.js` o 1,5 s, i z sejfem zgłaszającym każdy zapis w stanie `pending`:
+
+| Runda | Zakres | Zapis przed ustaleniem planu |
+|---|---|---|
+| 1, przed poprawką | po jednym teście z 693 plików zakładających konto i zapisujących (959 testów) | 78 plików, w tym DZ-5a |
+| 2, z poprawką | wszystkie testy z plików wykrytych i niejednoznacznych (571) | 6 plików: dalszy zapis po ponownym otwarciu strony, w drugiej karcie albo na drugim urządzeniu |
+| 3, z poprawką | pozostałe pliki, w których zapis stoi tuż po otwarciu strony (442) | 5 plików |
+| 4, z poprawką | wszystkie testy z plików wykrytych w rundach 2–3 i DZ-5a (76) | 0 |
+| 5, z poprawką | w plikach zmierzonych dotąd tylko pierwszym testem: po jednym teście na każdy inny ciąg przygotowania (221) | 9 plików |
+| 6, z poprawką | wszystkie testy z plików wykrytych w rundzie 5 i korzystających z tych samych pomocników (59) | 0 |
+
+**Dodatkowo.** `lab-puberty-johannsen.spec.mjs` („clearing the main-form date…”) nie zapisuje wprost w sejfie, ale zmienia formularz po drugim otwarciu strony głównej, zanim plan jest ustalony. Na czystym `audyt` padał lokalnie 3 na 6 prób; z tym samym czekaniem przeszedł 8 na 8.
+
+**Ograniczenie.** Ciągi przygotowania do rundy 5 wybrano skryptem z tekstu testów, więc pojedynczy nietypowy test mógł zostać pominięty. Trzy zestawy porównań siatkowych (`gh-kalkulator-siatka`, `otylosc-monitor-siatka`, `otylosc-zalecenia-siatka`) mają stały adres serwera, więc spóźniony moduł ich nie obejmował.
+
+**Dla nowych testów:** przed zapisem wprost w sejfie po `goto`, `reload`, założeniu konta albo odblokowaniu wołaj `czekajNaPlanKonta(page)`.
+
 ## Etykieta pola Klirensu wskazuje pole, a nie przycisk „i" (P-KLIRENS-ETYKIETY, SW 1.1.139, 2026-10-01)
 
 **Zmiana kliniczna: NIE** — żaden wzór, próg, jednostka ani interpretacja. Zmienia się zachowanie interfejsu: co robi kliknięcie w nazwę pola. Zlecenie właściciela po P-BRAMKI-5 (punkt 1 „Do odnotowania").
@@ -49798,6 +49825,51 @@ Mounjaro i Mysimba są zawsze poza ChPL, a bez potwierdzenia sekcja jest ukryta)
 - Bez zmian: dawki, schematy dawkowania, progi, werdykty, monitor, Karta pacjenta, sejf, dziennik leczenia.
 
 **Wdrożenie.** Od razu przy wydaniu; sejf bez zmian. **Cofnięcie** = rewert PR.
+
+## Leczenie otyłości — „Zalecenia”: zgoda na lek poza ChPL przy każdym pacjencie (P-OTYLOSC-ZGODA-CHPL, SW 1.1.881, `obesity_therapy.js` 17, 2026-12-23)
+
+**Zmiana kliniczna: TAK** (kiedy pojawia się ostrzeżenie; plan, Z35). Granice wieku, dawki i teksty bez zmian. Kierunek
+wybrał właściciel 2026-12-23 („Przygotuj poprawkę zgody”); wersję z PR #1423 zaakceptował klinicznie tego samego dnia
+(„Akceptuję, scal 1423”).
+
+**Dotąd.** Gdy wiek pacjenta jest poniżej wieku z ChPL, „Zalecenia” w DocPro pytają, czy wygenerować je mimo to. Zgoda była
+pamiętana dla leku, nie dla pacjenta. Dopóki strona DocPro nie wczytała się od nowa, następne dziecko poza wskazaniem
+dostawało zalecenia tego samego leku bez pytania. Pozostałe ostrzeżenia były: grupa „⚠️ Poza ChPL dla tego wieku”, ramka
+„Kwalifikacja / uwagi wg ChPL” i pierwszy punkt zaleceń „Stosowanie poza wskazaniami rejestracyjnymi ChPL…”.
+
+**Teraz.** Zgoda trwa, dopóki ten preparat jest wybrany. Zmiana pacjenta, „Wyczyść” i „Zamknij kartę” czyszczą obie listy, więc
+kasują też zgodę. Zmiana masy, wzrostu albo wieku przy wybranym leku zgody nie kasuje, jak dotąd (wyjątki bez zmian: puste
+pole wieku i wiek zgodny z ChPL).
+
+**Źródło.** Wiek ze wskazania w kontroli masy ciała — ChPL pkt 4.1: Wegovy od 12 lat, Saxenda od 6, Mysimba i Mounjaro od 18.
+Wersje dokumentów: P-OTYLOSC-LEKI-DANE (niżej). ChPL nie mówi o potwierdzaniu w programie; pytanie jest zabezpieczeniem
+aplikacji. **Populacja:** dzieci i młodzież poniżej wieku ze wskazania; u dorosłych pytanie się nie pojawia.
+
+**Przypadki** (dane fikcyjne; A 10 lat, 65 kg, 145 cm; B 9 lat, 58 kg, 138 cm; Wegovy, zgoda przy A).
+
+| Przypadek | Oczekiwany wynik | Przed poprawką |
+|---|---|---|
+| ZG-1: samodzielna `docpro.html`, B wczytany z „Bazy pacjentów” | pytanie „Wiek pacjenta (9 l.)…”; po odmowie brak zaleceń i tekstu do skopiowania | **pada**: B dostaje zalecenia bez pytania |
+| ZG-2: aplikacja (`app.html`), „Wyczyść”, potem B | jak wyżej | **pada** jak wyżej |
+| ZG-3: aplikacja, „Zamknij kartę pacjenta”, potem B | jak wyżej | **pada** jak wyżej |
+| ten sam pacjent: masa 65 → 66 kg, wiek 10 → 11 lat | bez pytania, zalecenia zostają | tak samo |
+| ten sam pacjent: preparat wyczyszczony i Wegovy wybrany ponownie; na samodzielnej `docpro.html` także po „Wczytaj ponownie”, bo wczytanie czyści listy | pytanie jeszcze raz (przyjęty skutek uboczny) | bez pytania |
+| 13 lat, Wegovy | bez pytania | tak samo |
+
+W aplikacji przejście wprost z A do B przez „Bazę pacjentów” pytało już wcześniej, bo DocPro wczytuje się wtedy od nowa. Testy:
+`tests/e2e/otylosc-zgoda-poza-chpl.spec.mjs`, `tests/unit/otylosc-zgoda-poza-chpl.test.mjs`.
+
+**Granice.**
+- Nadpisanie wieku wiekiem następnego dziecka, bez „Wyczyść” i bez zmiany pacjenta, nadal nie pyta: aplikacja nie odróżnia
+  tego od poprawki wieku u tego samego pacjenta. Gdy pole wieku zostanie najpierw opróżnione, zgoda znika: przy pustym polu
+  zalecenia jeszcze widać (bez zdania o stosowaniu poza ChPL), a po wpisaniu wieku poza ChPL znikają i ponowny wybór leku pyta.
+  Tak było też przed poprawką.
+- W aplikacji pytanie może pojawić się po powrocie do DocPro bez kliknięcia w listę. Dzieje się tak, gdy lekarz zmienił
+  substancję, wrócił do poprzedniej, nie wybrał preparatu i przeszedł na Start: kopia robocza sama wpisuje dawny preparat.
+  Przed poprawką pokazywały się wtedy zalecenia bez pytania. Po F5 w aplikacji takie okno pojawiało się już wcześniej.
+- Zmierzone w Chromium na komputerze; ZG-1–ZG-3 także w emulacji telefonu. Safari / iOS niezmierzone.
+
+**Wdrożenie.** Od razu przy wydaniu; zapis danych i sejf bez zmian. **Cofnięcie** = rewert PR.
 
 ## Leczenie otyłości — tabela czterech leków jako dane (P-OTYLOSC-LEKI-DANE, `vilda_otylosc_leki_dane.js`, 2026-12-23)
 
