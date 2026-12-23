@@ -1,0 +1,49 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+
+// P-BRAMA-WIEK-DZIEN. The outermost public vault layer, applied after P-PARA-POMIARU: the
+// question before a save (P14) compares the age and the day of a measurement too, also for
+// the measurement of the latest visit, and recognizes a corrected measurement whose key
+// changed. The copy in the estimated intake history then follows the row the form has.
+const base = '8f3666a0300665151b706bfc0c10313c49a1c04be10896751a42dc0fafd885ce';
+const integrated = '03b9d6e5dababc9a6fc9b873009dc66b07e43d7036f74f17a10f3bc38f13f48f';
+const marker = 'P-BRAMA-WIEK-DZIEN';
+const fragment = readFileSync(new URL('./measurement-age-day-vault.fragment.txt', import.meta.url), 'utf8');
+const hash = source => createHash('sha256').update(source).digest('hex');
+const edits = [
+  ['async function Bb6(t,e,n,r,o,Bdo,Bzr){',
+    fragment + 'async function Bb6(t,e,n,r,o,Bdo,Bzr){'],
+  ['if (!BbaJeden(Bb7(next), [payload, ...others].map(p => p?.advanced))) continue;',
+    'if (![next, item.wZapisie].every(row => BbaJeden(Bb7(row), [payload, ...others].map(p => p?.advanced)))) continue;'],
+  ['Bb7(row) === Bb7(next)); // the row replaced below',
+    'Bb7(row) === Bb7(item.wZapisie)); // the row replaced below'],
+  ['qe(a[l]).concat(l==="advanced"&&pewnosc===2?BbaWizyta(a,p,e,n):[]).forEach(function(w){const S=Bb7(w);if(!S)return;const {z,F}=',
+    'const since=MeasurementSavedSince(r,n,Bzr),rows=MeasurementHeadRows(a,l,d,p,since,l==="advanced"&&pewnosc===2?BbaWizyta(a,p,e,n):[]);rows.forEach(function(w){const S=Bb7(w);if(!S)return;let {z,F}='],
+  ['if(!z&&!F){i.push({gdzie:l,rodzaj:"dodany",pomiar:w,...(l==="advanced"?BbaPunkt(w,e):{})});return}if(!F)return;\nconst hw=!Bb4(w,F)&&!!z&&Bb4(F,z),jeden=BbaJeden(S,[a[l],e[l],n&&n[l]]),ba=jeden&&BbaInny(w,F,z,pewnosc);\n',
+    'if(!z&&!F){const former=MeasurementFormerKey(w,rows,qe(n&&n[l]),qe(e[l]));if(!former){i.push({gdzie:l,rodzaj:"dodany",pomiar:w,...(l==="advanced"?BbaPunkt(w,e):{})});return}z=d[former];F=p[former]}if(!F)return;\nconst jeden=BbaJeden(S,[a[l],e[l],n&&n[l]]),change=z?MeasurementForeignChange(w,z,F,since||!z.uid&&!!w.uid,jeden):null,ba=jeden&&BbaInny(w,F,z,pewnosc);\n'],
+  ['(hw||ba)&&i.push({gdzie:l,rodzaj:"zmieniony",pomiar:jeden?BbaZ(hw?w:F,ba?w:F):w,wZapisie:F})})});',
+    '(change||ba)&&(change?.ask===false&&!ba?y:i).push({gdzie:l,rodzaj:"zmieniony",pomiar:jeden?BbaZ(change?change.row:F,ba?w:F):w,wZapisie:F})})});'],
+  ['headSavedAtISO:r.savedAtISO||null',
+    'headSavedAtISO:r.updatedAtISO||r.savedAtISO||null'],
+  ['Bb7(y[w])===Bb7(c.pomiar)){p=w;break}',
+    'Bb7(y[w])===Bb7(c.wZapisie)){p=w;break}'],
+];
+
+function transform(source, reverse) {
+  if (hash(source) !== (reverse ? integrated : base)) throw new Error('Unexpected measurement age and day vault input ' + hash(source));
+  for (const [before, after] of reverse ? edits.slice().reverse() : edits) {
+    const from = reverse ? after : before, to = reverse ? before : after;
+    if (source.split(from).length !== 2) throw new Error('Unexpected measurement age and day vault hook ' + from.slice(0, 80));
+    source = source.replace(from, () => to);
+  }
+  if (hash(source) !== (reverse ? base : integrated)) throw new Error('Unexpected measurement age and day vault output ' + hash(source));
+  return source;
+}
+
+export function restoreMeasurementAgeDayVaultBaseline(source) {
+  return source.includes(marker) ? transform(source, true) : source;
+}
+
+export function applyMeasurementAgeDayVaultDelta(source) {
+  return transform(source, false);
+}

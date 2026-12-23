@@ -6927,16 +6927,53 @@ function Ga1(Sa,Sb){var a=[];function n(o,l,d){var c=l==null||l===""?"\u2014":St
 // mialby usunac pomiar, ktory trafil do rekordu juz po wczytaniu danych do formularza.
 // Rejestrowane w kazdej ramce, bo vilda_auth_ui.js i vilda_vault.js siedza razem na
 // wszystkich stronach — takze w iframe'ach montowanych przez vilda_shell.js.
+// P-BRAMA-WIEK-DZIEN: the day of a measurement closes its description. It is named as
+// missing only when the other version of the same measurement has one.
+function conflictDay(row) {
+  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(row?.dateISO || "");
+  return day ? day.slice(1).reverse().join(".") : "";
+}
+function conflictMonths(row) {
+  const {ageMonths, ageYears} = row || {};
+  return typeof ageMonths === "number" ? ageMonths : typeof ageYears === "number" ? ageYears * 12 : null;
+}
+function conflictMeasurement(row, other) {
+  const day = conflictDay(row);
+  return Gh4(row, other) + (day ? ", dzień pomiaru " + day : conflictDay(other) ? ", bez dnia pomiaru" : "");
+}
+function conflictDetails(item) {
+  const table = item?.gdzie === "growthBasic" ? " (wzrastanie, tryb podstawowy)" : " (wzrastanie, tryb zaawansowany)";
+  const text = conflictMeasurement(item?.pomiar, item?.wZapisie) + table;
+  if (item?.rodzaj === "zmieniony") return text + " — w formularzu: " + conflictMeasurement(item.wZapisie, item.pomiar);
+  const point = GhBa(item?.wPunkcie);
+  return point === null ? text : text + " — w formularzu: punkt leczenia GH, wiek kostny " + GhL(point) + " l.";
+}
+// More than three measurements moved by the same number of months, for example after a
+// corrected birth date, are one line with an example. Any other correction is listed.
+function conflictLines(items) {
+  const lines = [], size = (row, key) => row?.[key] ?? null;
+  const shift = item => conflictMonths(item.pomiar) - conflictMonths(item.wZapisie);
+  const aged = item => item?.rodzaj === "zmieniony" && Le(conflictMonths(item.pomiar)) !== Le(conflictMonths(item.wZapisie)) &&
+    conflictDay(item.pomiar) === conflictDay(item.wZapisie) &&
+    ["height", "weight"].every(key => size(item.pomiar, key) === size(item.wZapisie, key)) && GhBa(item.pomiar) === GhBa(item.wZapisie);
+  for (const table of new Set(items.map(item => item?.gdzie))) {
+    const own = items.filter(item => item?.gdzie === table), moved = own.filter(aged), shifts = moved.map(shift);
+    const grouped = moved.length > 3 && Math.max(...shifts) - Math.min(...shifts) < 1.5;
+    lines.push(...own.filter(item => !grouped || !moved.includes(item)).map(Gh1));
+    if (grouped) lines.push("w " + moved.length + " pomiarach poprawiono gdzie indziej wiek. Przykład: " + conflictDetails(moved[0]));
+  }
+  return lines;
+}
 // Wiek kostny nazywamy, gdy ma go ktorakolwiek wersja wiersza: przy poprawce samego wieku kostnego oba opisy bylyby rowne.
 function GhBa(t){var b=t&&t.boneAgeYears,n=b==null||String(b).trim()===""?NaN:Number(String(b).replace(",","."));return n>0&&n<=20?n:null}
 function GhL(t){return String(t).replace(".",",")}
-function Gh4(t,drugi){var a=t&&typeof t=="object"?t:{},n=[],r=typeof a.ageMonths=="number"?Le(a.ageMonths):"";return r&&n.push("wiek "+r),typeof a.height=="number"&&isFinite(a.height)&&n.push("wzrost "+a.height+" cm"),typeof a.weight=="number"&&isFinite(a.weight)&&n.push("masa "+a.weight+" kg"),GhBa(a)!==null?n.push("wiek kostny "+GhL(GhBa(a))+" l."):GhBa(drugi)!==null&&n.push("bez wieku kostnego"),n.length?n.join(", "):"pomiar bez opisu"}
+function Gh4(t,drugi){var a=t&&typeof t=="object"?t:{},n=[],r=Le(conflictMonths(a));return r&&n.push("wiek "+r),typeof a.height=="number"&&isFinite(a.height)&&n.push("wzrost "+a.height+" cm"),typeof a.weight=="number"&&isFinite(a.weight)&&n.push("masa "+a.weight+" kg"),GhBa(a)!==null?n.push("wiek kostny "+GhL(GhBa(a))+" l."):GhBa(drugi)!==null&&n.push("bez wieku kostnego"),n.length?n.join(", "):"pomiar bez opisu"}
 // Dwa rodzaje rozjazdu czyta sie inaczej: pomiar DOPISANY gdzie indziej po prostu
 // dochodzi, a pomiar POPRAWIONY gdzie indziej zastapi wersje z formularza — wiec przy
 // nim pokazujemy obie wartosci, zeby lekarz wiedzial, co komu ustepuje. Tak samo, gdy pomiar
 // pokazuje w formularzu tylko punkt GH z innym wiekiem kostnym (wPunkcie).
-function Gh1(t){var a=Gh4(t&&t.pomiar,t&&t.wZapisie),n=t&&t.gdzie==="growthBasic"?" (wzrastanie, tryb podstawowy)":" (wzrastanie, tryb zaawansowany)";return t&&t.rodzaj==="zmieniony"?"poprawiony gdzie indziej: "+a+n+" \u2014 w formularzu: "+Gh4(t.wZapisie,t.pomiar):t&&GhBa(t.wPunkcie)!==null?"poprawiony gdzie indziej: "+a+n+" \u2014 w formularzu: punkt leczenia GH, wiek kostny "+GhL(GhBa(t.wPunkcie))+" l.":"dopisany gdzie indziej: "+a+n}
-function Gh2(t){return new Promise(function(a){var n=i.document&&i.document.body;if(!n){a("scal");return}var r=t&&Array.isArray(t.foreign)?t.foreign:[],o=t&&t.headSavedAtISO?Gr4(t.headSavedAtISO):"",l=null,Gs_x=null;function d(g){Gs_x&&(Gs_x(),Gs_x=null);if(l){try{l.parentNode&&l.parentNode.removeChild(l)}catch{}l=null}try{n.classList.remove("vilda-modal-alert-open")}catch{}a(g)}var c=e("ul",{class:"vilda-auth-conflict-list"},r.map(function(g){return e("li",{text:Gh1(g)})})),w=e("button",{class:"vilda-auth-btn vilda-auth-btn-primary",type:"button",text:"Przyjmij dane z bazy",onclick:function(){d("scal")}}),S=e("button",{class:"vilda-auth-btn vilda-auth-btn-ghost",type:"button",text:"Zapisz to, co w formularzu",onclick:function(){d("nadpisz")}}),z=e("button",{class:"vilda-auth-btn vilda-auth-btn-ghost",type:"button",text:"Anuluj zapis",onclick:function(){d("anuluj")}}),F=e("div",{class:"vilda-auth-sheet vilda-auth-sheet-conflict",role:"alertdialog","aria-modal":"true","aria-label":"Kto\u015B inny zmieni\u0142 ten rekord po wczytaniu danych"},[e("h3",{class:"vilda-auth-sheet-title",text:"Kto\u015B inny zmieni\u0142 ten rekord po wczytaniu danych"}),e("p",{class:"vilda-auth-sheet-body",text:"Od chwili wczytania danych do formularza w rekordzie tego pacjenta "+(r.length===1?"pojawi\u0142a si\u0119 zmiana zapisana":"pojawi\u0142y si\u0119 zmiany zapisane")+" gdzie indziej \u2014 na innym urz\u0105dzeniu albo przez synchronizacj\u0119"+(o?" (ostatni zapis: "+o+")":"")+". Zapis w obecnej postaci by "+(r.length===1?"j\u0105":"je")+" cofn\u0105\u0142."}),c,e("div",{class:"vilda-auth-password-warning"},[e("strong",{text:"Co robi\u0105 przyciski:"}),e("span",{text:" \u201EPrzyjmij dane z bazy\u201D \u2014 zapisuje formularz razem z tymi zmianami: dopisane pomiary dochodz\u0105, poprawione zast\u0119puj\u0105 wersj\u0119 z formularza. \u201EZapisz to, co w formularzu\u201D \u2014 zapisuje wy\u0142\u0105cznie zawarto\u015B\u0107 formularza; te zmiany znikn\u0105 z bie\u017C\u0105cej wersji rekordu (zostan\u0105 w historii wersji). \u201EAnuluj zapis\u201D \u2014 nie zmienia niczego."})]),e("div",{class:"vilda-auth-sheet-actions"},[w,S,z])]);l=e("div",{class:"vilda-auth-overlay vilda-auth-overlay-sheet"},[F]),n.appendChild(l);try{n.classList.add("vilda-modal-alert-open")}catch{}Gs_x=Gs_przyBlokadzie(function(){d("anuluj")});try{w.focus()}catch{}})}
+function Gh1(t){return(t&&(t.rodzaj==="zmieniony"||GhBa(t.wPunkcie)!==null)?"poprawiony":"dopisany")+" gdzie indziej: "+conflictDetails(t)}
+function Gh2(t){return new Promise(function(a){var n=i.document&&i.document.body;if(!n){a("scal");return}var r=t&&Array.isArray(t.foreign)?t.foreign:[],o=t&&t.headSavedAtISO?Gr4(t.headSavedAtISO):"",l=null,Gs_x=null;function d(g){Gs_x&&(Gs_x(),Gs_x=null);if(l){try{l.parentNode&&l.parentNode.removeChild(l)}catch{}l=null}try{n.classList.remove("vilda-modal-alert-open")}catch{}a(g)}var c=e("ul",{class:"vilda-auth-conflict-list"},conflictLines(r).map(function(g){return e("li",{text:g})})),w=e("button",{class:"vilda-auth-btn vilda-auth-btn-primary",type:"button",text:"Przyjmij dane z bazy",onclick:function(){d("scal")}}),S=e("button",{class:"vilda-auth-btn vilda-auth-btn-ghost",type:"button",text:"Zapisz to, co w formularzu",onclick:function(){d("nadpisz")}}),z=e("button",{class:"vilda-auth-btn vilda-auth-btn-ghost",type:"button",text:"Anuluj zapis",onclick:function(){d("anuluj")}}),F=e("div",{class:"vilda-auth-sheet vilda-auth-sheet-conflict",role:"alertdialog","aria-modal":"true","aria-label":"Kto\u015B inny zmieni\u0142 ten rekord po wczytaniu danych"},[e("h3",{class:"vilda-auth-sheet-title",text:"Kto\u015B inny zmieni\u0142 ten rekord po wczytaniu danych"}),e("p",{class:"vilda-auth-sheet-body",text:"Od chwili wczytania danych do formularza w rekordzie tego pacjenta "+(r.length===1?"pojawi\u0142a si\u0119 zmiana zapisana":"pojawi\u0142y si\u0119 zmiany zapisane")+" gdzie indziej \u2014 w innym oknie, na innym urz\u0105dzeniu albo przez synchronizacj\u0119"+(o?" (ostatni zapis: "+o+")":"")+". Zapis w obecnej postaci by "+(r.length===1?"j\u0105":"je")+" cofn\u0105\u0142."}),c,e("div",{class:"vilda-auth-password-warning"},[e("strong",{text:"Co robi\u0105 przyciski:"}),e("span",{text:" \u201EPrzyjmij dane z bazy\u201D \u2014 zapisuje formularz razem z tymi zmianami: dopisane pomiary dochodz\u0105, poprawione zast\u0119puj\u0105 wersj\u0119 z formularza. \u201EZapisz to, co w formularzu\u201D \u2014 zapisuje wy\u0142\u0105cznie zawarto\u015B\u0107 formularza; te zmiany znikn\u0105 z bie\u017C\u0105cej wersji rekordu (zostan\u0105 w historii wersji). \u201EAnuluj zapis\u201D \u2014 nie zmienia niczego."})]),e("div",{class:"vilda-auth-sheet-actions"},[w,S,z])]);l=e("div",{class:"vilda-auth-overlay vilda-auth-overlay-sheet"},[F]),n.appendChild(l);try{n.classList.add("vilda-modal-alert-open")}catch{}Gs_x=Gs_przyBlokadzie(function(){d("anuluj")});try{w.focus()}catch{}})}
 /* P-TOZSAMOSC-PYTAJ (zlecenie wlasciciela 2026-09-14) — okno „Ktory to pacjent?".
  *
  * Sejf dopasowuje pacjenta po znormalizowanym nazwisku. Dwa ukladu zostawiaja go bez

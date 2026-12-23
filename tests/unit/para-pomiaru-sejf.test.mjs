@@ -90,13 +90,25 @@ describe('dwa urządzenia: pierwszy zapis nowej wizyty po poprawce zrobionej gdz
     expect(historie(await s.glowa(s.a))).toEqual([[oczekiwany], []]);
   });
 
-  // Brama porównuje wzrost, masę i wiek kostny. Para z formularza zostaje i nadal jest zgodna.
-  it.each([['wiek', {ageMonths: 120}], ['dzień', {dateISO: '2025-12-22'}]])('zmieniony sam %s: jak dotąd, bez pytania', async (_nazwa, zmiana) => {
-    const s = await scena(), dawny = [[132, 134.9, 28, DZIEN]];
+  // P-BRAMA-WIEK-DZIEN (decyzja właściciela 2026-12-23): brama porównuje też wiek i dzień pomiaru.
+  it.each([
+    ['wiek', {ageMonths: 120}, [120, 134.9, 28, DZIEN]],
+    ['dzień', {dateISO: '2025-12-22'}, [132, 134.9, 28, '2025-12-22']],
+    ['usunięty dzień', {dateISO: null}, [132, 134.9, 28, null]],
+  ])('zmieniony sam %s: jedno pytanie i ta sama wartość w obu historiach', async (_nazwa, zmiana, oczekiwany) => {
+    const s = await scena();
     await s.poprawka(zmiana);
     await s.nowa.zapisz();
-    expect(s.pytania.a).toEqual([]);
-    expect(historie(await s.glowa(s.a))).toEqual([dawny, dawny]);
+    expect(s.pytania.a.map(p => p.length)).toEqual([1]);
+    const glowa = await s.glowa(s.a);
+    expect(historie(glowa)).toEqual([[oczekiwany], [oczekiwany]]);
+    expect(growthPairConflict(glowa)).toBe(false);
+    // Wynik kcal/d liczy się z wieku i wymiarów, więc sam dzień go nie unieważnia.
+    expect(glowa.intake.estKcalPerDay).toBe(zmiana.ageMonths ? null : 1900);
+    s.pozniej();
+    await s.popraw(s.a, p => { expect(growthPairConflict(p)).toBe(false); p.user.weight = 30.6; });
+    expect(s.pytania.a).toHaveLength(1);
+    expect(historie(await s.glowa(s.a))).toEqual([[oczekiwany], [oczekiwany]]);
   });
 
   it('„Zapisz to, co w formularzu” zostawia obie dawne wartości, „Anuluj zapis” niczego nie zmienia', async () => {

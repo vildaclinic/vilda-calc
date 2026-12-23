@@ -918,7 +918,8 @@
     if (typeof scope.baseSnapshotId !== 'string' || !scope.baseSnapshotId || !Number.isInteger(scope.baseRevision) ||
       typeof scope.baseUpdatedAtISO !== 'string' || !scope.baseUpdatedAtISO) return null;
     return {patientId: scope.patientId, snapshotId: scope.baseSnapshotId, rev: scope.baseRevision,
-      updatedAtISO: scope.baseUpdatedAtISO, contentDigest: scope.contentDigest, profileRevisionId:scope.profileRevisionId};
+      updatedAtISO: scope.baseUpdatedAtISO, openedAtISO: scope.openedAtISO || null,
+      contentDigest: scope.contentDigest, profileRevisionId:scope.profileRevisionId};
   }
   function getVisitBisphosBaseline(patientId, visitId) {
     if (!active(patientId) || working.mode === 'browse' || working.visitId !== visitId) return undefined;

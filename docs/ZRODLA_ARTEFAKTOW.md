@@ -2,10 +2,25 @@
 
 Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii `vilda-calc` (`audyt`, `main` i 73 gałęzie) oraz prywatnych repozytoriów właściciela dostępnych przez GitHub (P-ZRODLA, polecenie właściciela 2026-09-29).
 
+## P-BRAMA-WIEK-DZIEN w sejfie (23.12.2026)
+
+Najbardziej zewnętrzna warstwa łańcucha to `tools/measurement-age-day-vault-delta.mjs`.
+Działa po P-PARA-POMIARU. Jej baza ma SHA-256
+`8f3666a0300665151b706bfc0c10313c49a1c04be10896751a42dc0fafd885ce`.
+`tools/session-restore-vault-delta.mjs` nakłada ją ostatnią i zdejmuje pierwszą.
+Czytelnym źródłem funkcji `MeasurementSavedSince`, `MeasurementForeignChange`,
+`MeasurementHeadRows` i `MeasurementFormerKey`, których używa brama zapisu P14 (`Bb6`),
+jest `tools/measurement-age-day-vault.fragment.txt`. Podstawienia w `Bb6` i dwa
+w `BpaKopie` (dawny wiersz szukany po wersji z formularza) są zapisane wprost w narzędziu.
+Warstwa odtwarza poprzedni obraz bajt w bajt. Polecenia zapisu i kontroli są te same co
+niżej. Blok natywny bez zmian. Teksty okna są w czytelnym bloku `vilda_auth_ui.js` przed
+`Gh4()`. Reguła: P-BRAMA-WIEK-DZIEN w `docs/clinical/ALGORITHMS.md`. Testy:
+`tests/unit/brama-wiek-dzien.test.mjs` i `tests/e2e/brama-p14-wiek-dzien.spec.mjs`.
+
 ## P-PARA-POMIARU w sejfie (23.12.2026)
 
-Najbardziej zewnętrzna warstwa łańcucha to `tools/para-pomiaru-vault-delta.mjs`.
-Działa po P-WIEK-KOSTNY-ZAPIS (baza `c52cbcc9…`); nakłada ją i zdejmuje
+Warstwa `tools/para-pomiaru-vault-delta.mjs` działa po P-WIEK-KOSTNY-ZAPIS
+(baza `c52cbcc9…`), a nad nią leży tylko P-BRAMA-WIEK-DZIEN. Nakłada ją i zdejmuje
 `tools/session-restore-vault-delta.mjs`. W bramie zapisu P14 (`Bb6`) dodaje jedno wywołanie funkcji `BpaKopie`
 i przekazuje jej decyzję formularzowi w polu `kopia` przyjętego pomiaru. O kopii rozstrzyga `MeasurementIntakeCopy`
 z warstwy „Kopia pomiaru w spożyciu przy korekcie w Karcie”.
@@ -17,8 +32,8 @@ i `tests/unit/para-pomiaru-vault-boundary.test.mjs`.
 ## P-WIEK-KOSTNY-ZAPIS w sejfie (22.12.2026)
 
 Warstwa `tools/wiek-kostny-zapis-vault-delta.mjs` działa po „Kopii pomiaru w spożyciu
-przy korekcie w Karcie” (baza `61c5fb1c…`), a nad nią leży tylko P-PARA-POMIARU.
-Obie nakłada i zdejmuje `tools/session-restore-vault-delta.mjs`. Zmienia bramę zapisu P14
+przy korekcie w Karcie” (baza `61c5fb1c…`), a nad nią leżą P-PARA-POMIARU
+i P-BRAMA-WIEK-DZIEN. Wszystkie nakłada i zdejmuje `tools/session-restore-vault-delta.mjs`. Zmienia bramę zapisu P14
 (`Bb6`), przegląd „Sprawdź pomiary” (`VildaGrowthHistory.review` i `resolve`)
 i dodaje funkcje `BbaLata`, `BbaZ`, `BbaJeden`, `BbaDawny` i `BbaWizyta`,
 których czytelnym źródłem jest `tools/wiek-kostny-zapis-vault.fragment.txt`.
@@ -31,8 +46,8 @@ Blok natywny bez zmian. Test: `tests/unit/wiek-kostny-zapis-vault-boundary.test.
 Czytelnym źródłem aktualnej funkcji `VildaGrowthHistory.tempoMeasurements`
 w `vilda_vault.js` jest `tools/tempo-gh-kopia-vault.fragment.txt`. Narzędzie
 `tools/tempo-gh-kopia-vault-delta.mjs` nakłada warstwę, nad którą leżą kolejno
-„Kopia pomiaru w spożyciu przy korekcie w Karcie”, P-WIEK-KOSTNY-ZAPIS
-i P-PARA-POMIARU. Warstwa
+„Kopia pomiaru w spożyciu przy korekcie w Karcie”, P-WIEK-KOSTNY-ZAPIS,
+P-PARA-POMIARU i P-BRAMA-WIEK-DZIEN. Warstwa
 działa po warstwie przywracania sesji (baza `aef299c5…`), zastępuje
 fragment z `tools/tempo-vault-history.fragment.txt`, wiersze osi czasu
 Historii (`MeasurementTimeline`, `MeasurementTimelineVelocity`
@@ -59,8 +74,8 @@ i `tests/unit/tempo-gh-kopia-vault-boundary.test.mjs`.
 Czytelnym źródłem funkcji `MeasurementIntakeCopy` w `vilda_vault.js` jest
 `tools/intake-copy-correction-vault.fragment.txt`. Narzędzie
 `tools/intake-copy-correction-vault-delta.mjs` nakłada się na wynik warstwy P-TEMPO-GH-KOPIA (baza `9130a999…`, wynik
-`61c5fb1c…`), a nad nią leżą P-WIEK-KOSTNY-ZAPIS
-i P-PARA-POMIARU. Zmienia też wskazanie kopii
+`61c5fb1c…`), a nad nią leżą P-WIEK-KOSTNY-ZAPIS, P-PARA-POMIARU
+i P-BRAMA-WIEK-DZIEN. Zmienia też wskazanie kopii
 w osi czasu (`intakeCopy`) oraz `MeasurementMutation`, `MeasurementEdit`
 i `MeasurementRemove`. Reguła: „K13 w Karcie pacjenta” w `docs/clinical/ALGORITHMS.md`.
 
@@ -4953,8 +4968,9 @@ Czytelnym źródłem zmian obsługi sesji w `vilda_vault.js` jest
 tempa wzrastania i odtwarza poprzedni obraz do kontroli historycznych.
 Po niej działają kolejno warstwy P-TEMPO-GH-KOPIA (`tools/tempo-gh-kopia-vault-delta.mjs`)
 kopii pomiaru w spożyciu (`tools/intake-copy-correction-vault-delta.mjs`),
-P-WIEK-KOSTNY-ZAPIS (`tools/wiek-kostny-zapis-vault-delta.mjs`)
-i P-PARA-POMIARU (`tools/para-pomiaru-vault-delta.mjs`).
+P-WIEK-KOSTNY-ZAPIS (`tools/wiek-kostny-zapis-vault-delta.mjs`),
+P-PARA-POMIARU (`tools/para-pomiaru-vault-delta.mjs`)
+i P-BRAMA-WIEK-DZIEN (`tools/measurement-age-day-vault-delta.mjs`).
 Sprawdzenie odtwarzalności: `node tools/pro-growth-vault-delta.mjs` oraz
 `node tools/check_clinical_workspace_boundary.mjs`. Blok natywny bez zmian.
 Kontrole FS2–FS2k, `auth-boot-readiness.test.mjs`, `przerwana-praca-adapter.test.mjs`

@@ -1504,9 +1504,11 @@ describe('immediate native Save uses only the exact accepted main-session restor
         const save = h.vault.savePatient.getMockImplementation();
         // Lekarz wybiera „Przyjmij dane z bazy” dla tych pomiarów.
         const accept = measurements => h.vault.savePatient.mockImplementationOnce(async (payload, options) => {
-          const items = clone(measurements).map(pomiar => ({ gdzie: 'advanced', rodzaj: 'zmieniony', pomiar }));
-          vaultCopies(payload, items);
+          // Jak w bramie zapisu: „zmieniony” niesie też wersję z formularza, którą zastępuje.
           const rows = payload.advanced.data.measurements;
+          const items = clone(measurements).map(pomiar => ({ gdzie: 'advanced', rodzaj: 'zmieniony', pomiar,
+            wZapisie: clone(rows.find(row => row.uid === pomiar.uid)) }));
+          vaultCopies(payload, items);
           for (const { pomiar } of items) rows[rows.findIndex(row => row.uid === pomiar.uid)] = clone(pomiar);
           rows.sort((a, b) => a.ageMonths - b.ageMonths);
           if (failed) throw new Error('Fikcyjny błąd zapisu');

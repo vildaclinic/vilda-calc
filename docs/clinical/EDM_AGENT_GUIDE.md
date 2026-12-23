@@ -335,6 +335,23 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     Szkic gościa nie jest szkicem konta Free. Blokada bez żadnych danych
     znika sama przed pierwszym wpisem. Gdy nie da się ocenić, czy są dane, blokada
     zostaje. Nadal obowiązują pkt 33, 34 i 38 oraz P-PRO-HISTORY.
+42. **Wiek i dzień pomiaru zmienione w innym oknie (23.12.2026).** Decyzje
+    właściciela z 2026-12-22 i 2026-12-23. Okno „Ktoś inny zmienił ten rekord po
+    wczytaniu danych” pyta także wtedy, gdy gdzie indziej zmieniono tylko wiek
+    albo dzień pomiaru, a w PRO także wzrost lub masę pomiaru z ostatniej wizyty.
+    Pokazuje obie wersje z dniem. Wstęp nazywa inne okno, inne urządzenie
+    i synchronizację. Pytaj wyłącznie, gdy zapis cofnąłby taką zmianę. Własna
+    zmiana lekarza, wiek policzony na nowo z daty urodzenia i punkt GH nie dają
+    pytania. Dzień dopisany do pomiaru bez dnia zachowaj bez pytania. „Przyjmij
+    dane z bazy” bierze tylko to, co zmieniono gdzie indziej: własna poprawka masy
+    zostaje przy przyjęciu cudzego dnia, a okno pokazuje pomiar, który zostanie
+    zapisany. Kopia w „Szacowanym spożyciu energii” idzie za nim według pkt 38.
+    Wiek i dzień wcześniejszej wizyty zapisanej przed otwarciem formularza nie
+    dają pytania. Pomiar, któremu poprawka nadała identyfikator, łącz z dawnym
+    tylko wtedy, gdy możliwa jest dokładnie jedna para. Przy dwóch pomiarach
+    o jednej tożsamości nie porównuj wieku ani dnia i żadnego nie zastępuj. Różne
+    wartości tego samego pomiaru poprawione w dwóch oknach to osobna, późniejsza
+    poprawka. Reguła: P-BRAMA-WIEK-DZIEN w ALGORITHMS.md.
 
 ## 3. Reguły do brania pod uwagę
 

@@ -1,0 +1,57 @@
+/* P-BRAMA-WIEK-DZIEN: the question before a save also protects the age and the day of a
+   measurement. A change made elsewhere counts only when the form still holds the value it
+   was opened with: the save would undo that change. */
+function MeasurementRowDay(row) {
+  return MeasurementDay(row.dateISO) || null;
+}
+// The newest record is not always newer than the form. An earlier visit edited later is the
+// newest record, but it keeps the older copies of measurements corrected in the visit the
+// form was opened from. Its age and day count only if it was saved after that opening.
+function MeasurementSavedSince(head, base, source) {
+  if (!source || head.snapshotId === source.snapshotId) return true;
+  const visitDay = payload => payload?.visit?.clinicalDateISO || '';
+  return visitDay(head.payload) >= visitDay(base) || (head.updatedAtISO || head.savedAtISO || '') > (source.openedAtISO || '');
+}
+// Null when the save undoes nothing. Otherwise `row` takes from the record only what was
+// changed there and keeps the rest of the form. `ask` is false for a day added to an undated
+// measurement: it replaces nothing. `single` is false when one record lists two measurements
+// under this identity: their ages and days cannot be told apart, so only the size counts.
+function MeasurementForeignChange(head, base, form, since, single) {
+  const day = MeasurementRowDay, age = tn(head), sizes = !Bb4(head, form) && Bb4(form, base);
+  if (!single) return sizes ? {row:head, ask:true} : null;
+  // In Free a new measurement can take the place of another one from the same month.
+  const same = !base.uid || base.uid === head.uid, timed = same && since;
+  const otherAge = timed && age !== null && age !== tn(form) && tn(form) === tn(base);
+  const otherDay = timed && day(head) !== day(form) && day(form) === day(base);
+  if (!sizes && !otherAge && !otherDay) return null;
+  const time = !same || timed && (age !== tn(base) || day(head) !== day(base)) ? head : form;
+  const row = {...(Bb4(head, base) ? form : head), ageMonths:time.ageMonths, ageYears:time.ageYears, dateISO:day(time) || undefined};
+  if (head.uid || form.uid) row.uid = head.uid || form.uid;
+  return {row, ask:!(otherDay && !day(form) && age === tn(form) && Bb4(head, base))};
+}
+// The measurement of the latest visit is kept in the data of that visit. A new visit opened
+// from it already lists it among the earlier ones, under the identifier of that visit.
+// `bone` is the same measurement with the bone age of the head (BbaWizyta).
+function MeasurementHeadRows(payload, table, base, form, since, bone) {
+  const rows = qe(payload[table]), user = payload.user, uid = !MeasurementUseBasic() && MeasurementCurrentUid(payload);
+  const listed = uid && base['uid:' + uid] && form['uid:' + uid], age = user && Bag(user.age, user.ageMonths);
+  if (!since || !listed || age == null || rows.some(row => row.uid === uid)) return rows.concat(bone);
+  const size = value => Number.isFinite(value) && value > 0 ? value : null;
+  return [...rows, {...(bone[0] || listed), ageMonths:age, ageYears:age / 12, height:size(user.height), weight:size(user.weight),
+    dateISO:MeasurementDay(user.measuredAtISO) || undefined}];
+}
+// A correction can also change the key of a row: it gives an older measurement its
+// identifier, and in Free the age is the key. It is the same measurement only if exactly
+// one row the form was opened with is gone from the head, the form still has it once, and
+// only this row of the head can replace it. Otherwise nothing in the form is replaced.
+function MeasurementFormerKey(row, rows, opened, form) {
+  const day = MeasurementRowDay, has = (list, item) => list.some(other => Bb7(other) === Bb7(item));
+  function same(now, was) {
+    if (now.ghId || was.ghId) return false;
+    if (was.uid) return now.uid === was.uid;
+    return Bb4(now, was) || tn(now) === tn(was) && (!day(was) || day(now) === day(was));
+  }
+  const gone = opened.filter(was => Bb7(was) && !has(rows, was) && same(row, was));
+  if (gone.length !== 1 || form.filter(item => Bb7(item) === Bb7(gone[0])).length !== 1) return null;
+  return rows.filter(item => same(item, gone[0]) && !has(opened, item) && !has(form, item)).length === 1 ? Bb7(gone[0]) : null;
+}

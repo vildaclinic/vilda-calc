@@ -333,8 +333,11 @@ describe('reopening an encrypted encounter intent after a native restore', () =>
   it('keeps the exact source version of a resumed new visit for the vault gate', async () => {
     const updatedAtISO = '2026-11-18T13:00:00.000Z';
     expect((await resume({ ...draft, sourceUpdatedAtISO: updatedAtISO })).sourceVersion())
-      .toEqual({ patientId: 'A', snapshotId: 'snap-1', rev: 2, updatedAtISO, contentDigest:draft.contentDigest,
+      .toEqual({ patientId: 'A', snapshotId: 'snap-1', rev: 2, updatedAtISO, openedAtISO: null, contentDigest:draft.contentDigest,
         profileRevisionId:draft.profileRevisionId });
+    // P-BRAMA-WIEK-DZIEN: after F5 the vault still knows when the form was opened.
+    const openedAtISO = '2026-11-18T14:00:00.000Z';
+    expect((await resume({ ...draft, sourceUpdatedAtISO: updatedAtISO, openedAtISO })).sourceVersion()).toMatchObject({ openedAtISO });
     // An intent written before this change has no change time: the gate compares content as before.
     expect((await resume(draft)).sourceVersion()).toBeNull();
     expect((await resume({ ...edit, sourceUpdatedAtISO: updatedAtISO })).sourceVersion()).toBeNull();

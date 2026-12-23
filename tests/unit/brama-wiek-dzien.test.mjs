@@ -1,0 +1,449 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { afterEach, describe, expect, it } from 'vitest';
+import { applyMeasurementAgeDayVaultDelta, restoreMeasurementAgeDayVaultBaseline } from '../../tools/measurement-age-day-vault-delta.mjs';
+import { applySessionRestoreVaultDelta, restoreSessionRestoreVaultBaseline } from '../../tools/session-restore-vault-delta.mjs';
+import { sprzatnij, urzadzenie, wytnijFunkcje, zrodlo } from './sesja-zapisu-uprzaz.mjs';
+
+// P-BRAMA-WIEK-DZIEN (docs/clinical/ALGORITHMS.md, decyzje właściciela 2026-12-22 i 2026-12-23): okno „Ktoś inny zmienił
+// ten rekord po wczytaniu danych” pyta także wtedy, gdy w drugim oknie zmieniono tylko wiek albo dzień pomiaru, albo
+// wzrost lub masę pomiaru z ostatniej wizyty, i pokazuje dzień.
+// Prawdziwy sejf, poprawki tą samą funkcją co „Edytuj” w Karcie pacjenta (updateMeasurementRow). Dane fikcyjne.
+afterEach(sprzatnij);
+const mode = name => ({ pro: () => name === 'pro', free: () => name === 'free', pending: () => false });
+const copy = value => structuredClone(value);
+const tidy = value => JSON.parse(JSON.stringify(value));
+const UID = 'm-fikcyjny-157', DZIEN = '2026-06-17';
+const inny = { ageMonths: 120, ageYears: 10, height: 141, weight: 33 };
+const wiersz = (zmiany = {}) => tidy({ ageMonths: 157, ageYears: 157 / 12, height: 158, weight: 46, ...zmiany });
+const wizyta = clinicalDateISO => ({ version: 1, visitId: globalThis.crypto.randomUUID(), clinicalDateISO,
+  createdAtISO: '2026-09-20T10:00:00.000Z', origin: 'explicit' });
+const karta = (measurements, history = measurements) => copy({ name: 'Testowy Jan', visit: wizyta('2026-09-20'),
+  user: { firstName: 'Jan', lastName: 'Testowy', sex: 'M', age: 13, ageMonths: 4, height: 160, weight: 48,
+    dobISO: '2013-05-17', measuredAtISO: '2026-09-20' },
+  advanced: { data: { measurements } }, intake: { pal: '1.6', estKcalPerDay: 2100, history } });
+const klucz = row => `${row.ageMonths}|${row.height.toFixed(2)}|${row.weight.toFixed(2)}`;
+const widok = rows => rows.map(({ ageMonths, height, weight, dateISO }) => [ageMonths, height, weight, dateISO ?? null]);
+
+// Pierwsze okno wczytało kartę `zapis` i ma w formularzu `formularz(zapis)`. `drugie(v, id)` to praca w drugim oknie.
+async function zapisz({ plan = 'pro', zapis, drugie, formularz = copy, decyzja = 'scal', baza = copy }) {
+  const d = await urzadzenie({ krypto: false }), { v } = d;
+  d.win.VildaGrowthMode = mode(plan);
+  const { patientId } = await v.savePatient(copy(zapis), { dedup: false });
+  const wczytane = (await v.getLatestSnapshot(patientId)).payload;
+  if (drugie) await drugie(v, patientId);
+  const pytania = [];
+  v.setSaveConflictResolver(async pytanie => { pytania.push(pytanie.foreign); return decyzja; });
+  const payload = formularz(copy(wczytane));
+  payload.visit = wizyta('2026-12-20');
+  const wynik = await v.savePatient(payload, { patientId, baselinePayload: baza(wczytane) }).catch(error => error);
+  const zapisane = (await v.getLatestSnapshot(patientId)).payload;
+  return { v, patientId, pytania, wynik, zapisane, wiersze: widok(zapisane.advanced.data.measurements),
+    spozycie: widok(zapisane.intake.history) };
+}
+const popraw = (row, zmiany) => async (v, id) => v.updateMeasurementRow(id,
+  { key: klucz(row), ...(row.uid ? { uid: row.uid } : {}), dateISO: row.dateISO ?? null }, { ...tidy(wymiary(row)), ...zmiany });
+const wymiary = ({ ageMonths, height, weight }) => ({ ageMonths, height, weight });
+const wersja = zmien => async (v, id) => {
+  const payload = copy((await v.getLatestSnapshot(id)).payload);
+  zmien(payload.advanced.data.measurements, payload);
+  await v.savePatient(payload, { patientId: id });
+};
+
+describe('P-BRAMA-WIEK-DZIEN • poprawka wieku albo dnia w drugim oknie', () => {
+  const przypadki = [
+    ['sam dzień', { dateISO: DZIEN }, { dateISO: '2026-06-20' }],
+    ['dzień i wiek', { dateISO: DZIEN }, { dateISO: '2026-06-10', ageMonths: 156 }],
+    ['sam wiek', {}, { ageMonths: 156 }],
+  ];
+  it.each(['pro', 'free'].flatMap(plan => przypadki.flatMap(([nazwa, pola, zmiany]) => [
+    [plan, `${nazwa}, pomiar z identyfikatorem`, { uid: UID, ...pola }, zmiany],
+    [plan, `${nazwa}, dawny pomiar bez identyfikatora`, pola, zmiany],
+  ])))('%s: jedno pytanie o ten pomiar i jeden pomiar po przyjęciu (%s)', async (plan, _, pola, zmiany) => {
+    const row = wiersz(pola), nowy = { ...row, ...zmiany };
+    const { pytania, wynik, wiersze } = await zapisz({ plan, zapis: karta([inny, row]), drugie: popraw(row, zmiany) });
+    expect(pytania).toEqual([[expect.objectContaining({ gdzie: 'advanced', rodzaj: 'zmieniony' })]]);
+    expect(widok([pytania[0][0].pomiar, pytania[0][0].wZapisie])).toEqual(widok([nowy, row]));
+    expect(wynik.przyjeteZBazy).toHaveLength(1);
+    expect(wiersze).toEqual(widok([inny, nowy]));
+  });
+
+  it.each(przypadki)('„Zapisz to, co w formularzu” i „Anuluj zapis” działają jak dotąd (%s)', async (_, pola, zmiany) => {
+    for (const uid of [UID, undefined]) {
+      const row = wiersz({ uid, ...pola }), zapis = karta([inny, row]), drugie = popraw(row, zmiany);
+      const nadpisane = await zapisz({ zapis, drugie, decyzja: 'nadpisz' });
+      expect([nadpisane.pytania.length, nadpisane.wiersze, nadpisane.spozycie]).toEqual([1, widok([inny, row]), widok([inny, row])]);
+      const anulowane = await zapisz({ zapis, drugie, decyzja: 'anuluj' });
+      expect(anulowane.wynik).toMatchObject({ vildaSaveAborted: true });
+      expect(anulowane.wiersze).toEqual(widok([inny, { ...row, ...zmiany }]));
+    }
+  });
+
+  it('usunięty w drugim oknie dzień też jest zmianą', async () => {
+    const row = wiersz({ uid: UID, dateISO: DZIEN });
+    const { pytania, wiersze } = await zapisz({ zapis: karta([inny, row]), drugie: popraw(row, { dateISO: null }) });
+    expect(widok([pytania[0][0].pomiar])).toEqual(widok([wiersz()]));
+    expect(wiersze).toEqual(widok([inny, wiersz()]));
+  });
+
+  // Lekarz zmienił w formularzu co innego niż drugie okno. „Przyjmij dane z bazy” bierze tylko to, co zmieniono gdzie
+  // indziej, a okno pokazuje dokładnie ten pomiar, który zostanie zapisany.
+  it.each([
+    ['masa tutaj, dzień tam', { dateISO: DZIEN }, { weight: 47 }, { dateISO: '2026-06-20' }],
+    ['masa tutaj, wiek tam', {}, { weight: 47 }, { ageMonths: 156 }],
+    ['wiek kostny i komentarz tutaj, dzień tam', { dateISO: DZIEN }, { boneAgeYears: 12.5, arrowComment: 'fikcyjny' }, { dateISO: '2026-06-20' }],
+    ['dzień tutaj, masa tam', { dateISO: DZIEN }, { dateISO: '2026-06-22' }, { weight: 46.5 }],
+  ])('własna poprawka zostaje po przyjęciu cudzej (%s)', async (_, pola, wlasne, cudze) => {
+    const row = wiersz({ uid: UID, ...pola }), razem = { ...row, ...wlasne, ...cudze };
+    const { pytania, wiersze, spozycie, zapisane } = await zapisz({ zapis: karta([inny, row]), drugie: popraw(row, cudze),
+      formularz: dane => { for (const rows of [dane.advanced.data.measurements, dane.intake.history]) Object.assign(rows[1], wlasne); return dane; } });
+    expect(widok([pytania[0][0].pomiar, pytania[0][0].wZapisie])).toEqual(widok([razem, { ...row, ...wlasne }]));
+    expect([wiersze, spozycie]).toEqual([widok([inny, razem]), widok([inny, razem])]);
+    if (wlasne.boneAgeYears) expect(zapisane.advanced.data.measurements[1]).toMatchObject(wlasne);
+  });
+
+  it('ten sam wymiar zmieniony w obu oknach: okno pokazuje wersję z bazy i ją przyjmuje', async () => {
+    const row = wiersz({ uid: UID, dateISO: DZIEN }), cudze = { weight: 46.5, dateISO: '2026-06-20' };
+    const { pytania, wiersze } = await zapisz({ zapis: karta([inny, row]), drugie: popraw(row, cudze),
+      formularz: dane => { dane.advanced.data.measurements[1].weight = 47; dane.intake.history[1].weight = 47; return dane; } });
+    expect(widok([pytania[0][0].pomiar])).toEqual(widok([{ ...row, ...cudze }]));
+    expect(wiersze).toEqual(widok([inny, { ...row, ...cudze }]));
+  });
+
+  it('okno dostaje chwilę poprawki, nie chwilę wcześniejszego zapisu wizyty', async () => {
+    const d = await urzadzenie({ krypto: false }), { v } = d, row = wiersz({ uid: UID, dateISO: DZIEN });
+    d.win.VildaGrowthMode = mode('pro');
+    const { patientId } = await v.savePatient(karta([inny, row]), { dedup: false });
+    const { payload, savedAtISO } = await v.getLatestSnapshot(patientId);
+    await new Promise(resolve => { setTimeout(resolve, 5); });
+    await popraw(row, { dateISO: '2026-06-20' })(v, patientId);
+    let chwila;
+    v.setSaveConflictResolver(async pytanie => { chwila = pytanie.headSavedAtISO; return 'anuluj'; });
+    await expect(v.savePatient(copy(payload), { patientId, baselinePayload: payload })).rejects.toMatchObject({ vildaSaveAborted: true });
+    expect(chwila).toBe((await v.getLatestSnapshot(patientId)).updatedAtISO);
+    expect(chwila > savedAtISO).toBe(true);
+  });
+
+  // Kopia idzie za przyjętym pomiarem według P-PARA-POMIARU (K13) i zachowuje swój kształt. Pewna jest także kopia bez
+  // identyfikatora, gdy pasuje do niej tylko ten pomiar. `kopia.wiersz` to wiersz, który formularz ma w tabeli.
+  it.each([
+    ['ze wspólnym identyfikatorem', UID, { uid: UID, dateISO: DZIEN }, [156, 158, 46, '2026-06-10']],
+    ['bez identyfikatora, z dniem', undefined, { dateISO: DZIEN }, [156, 158, 46, '2026-06-10']],
+    ['zapisana jako cztery liczby', undefined, {}, [156, 158, 46, null]],
+    ['zapisana jako cztery liczby, pomiar z identyfikatorem', UID, {}, [156, 158, 46, null]],
+  ])('kopia w historii spożycia (%s) idzie za pomiarem, a następny zapis nie pyta', async (_, uid, pola, kopia) => {
+    const row = wiersz({ uid, dateISO: DZIEN }), zmiany = { dateISO: '2026-06-10', ageMonths: 156 };
+    const { v, patientId, pytania, wynik, zapisane, spozycie } = await zapisz({ zapis: karta([inny, row], [inny, wiersz(pola)]), drugie: popraw(row, zmiany) });
+    expect(spozycie).toEqual([...widok([inny]), kopia]);
+    expect(wynik.przyjeteZBazy.map(item => [item.kopia.wiersz, widok([item.kopia.przed, item.kopia.po])]))
+      .toEqual([[row, [widok([wiersz(pola)])[0], kopia]]]);
+    const drugi = copy(zapisane);
+    drugi.user.weight = 49;
+    await v.savePatient(drugi, { patientId, baselinePayload: zapisane });
+    expect(pytania).toHaveLength(1);
+    const po = (await v.getLatestSnapshot(patientId)).payload;
+    expect([po.user.weight, widok(po.advanced.data.measurements)]).toEqual([49, widok([inny, { ...row, ...zmiany }])]);
+  });
+});
+
+describe('P-BRAMA-WIEK-DZIEN • pomiar z ostatniej wizyty', () => {
+  // „Nowa wizyta” przenosi pomiar poprzedniej wizyty do historii, także w danych porównania formularza.
+  const zPomiarem = dane => {
+    const { user, visit } = dane;
+    dane.advanced.data.measurements.push({ uid: 'm-visit-' + visit.visitId, ageMonths: 160, ageYears: 160 / 12,
+      height: user.height, weight: user.weight, dateISO: user.measuredAtISO });
+    return dane;
+  };
+  const ostatni = { ageMonths: 160, height: 160, weight: 48, dateISO: '2026-09-20' };
+  const poprawBiezacy = zmiany => async (v, id) => {
+    const { visit } = (await v.getLatestSnapshot(id)).payload;
+    await v.updateMeasurementRow(id, { uid: 'm-visit-' + visit.visitId, key: klucz(ostatni), dateISO: ostatni.dateISO, current: true },
+      { ...ostatni, ...zmiany });
+  };
+  it.each([['dzień', { dateISO: '2026-09-25' }], ['dzień i wiek', { dateISO: '2026-08-20', ageMonths: 159 }], ['masa', { weight: 48.5 }]])(
+    'poprawka tego pomiaru w Karcie po otwarciu nowej wizyty daje pytanie (%s)', async (_, zmiany) => {
+      const { pytania, wiersze } = await zapisz({ zapis: karta([inny]), drugie: poprawBiezacy(zmiany),
+        formularz: zPomiarem, baza: dane => zPomiarem(copy(dane)) });
+      expect(pytania).toHaveLength(1);
+      expect(widok([pytania[0][0].pomiar, pytania[0][0].wZapisie])).toEqual(widok([{ ...ostatni, ...zmiany }, ostatni]));
+      expect(wiersze).toEqual(widok([inny, { ...ostatni, ...zmiany }]));
+    });
+
+  it('masa usunięta w drugim oknie też jest zmianą, a brak masy po obu stronach nie', async () => {
+    const wizytaBezMasy = async (v, id) => {
+      const { snapshotId, payload } = await v.getLatestSnapshot(id), bez = copy(payload);
+      bez.user.weight = null;
+      await v.updateSnapshotPayload(id, snapshotId, bez);
+    };
+    const { pytania, wiersze } = await zapisz({ zapis: karta([inny]), drugie: wizytaBezMasy, formularz: zPomiarem, baza: dane => zPomiarem(copy(dane)) });
+    expect(pytania).toHaveLength(1);
+    expect(wiersze).toEqual(widok([inny, { ...ostatni, weight: null }]));
+    const zapis = karta([inny]);
+    zapis.user.weight = null;
+    expect((await zapisz({ zapis, formularz: zPomiarem, baza: dane => zPomiarem(copy(dane)),
+      drugie: wersja((_rows, payload) => { payload.lab = { TSH: [1, 2] }; }) })).pytania).toEqual([]);
+  });
+
+  it('bez poprawki, choć wizytę zmieniono w drugim oknie: brak pytania', async () => {
+    const { pytania, wiersze } = await zapisz({ zapis: karta([inny]), formularz: zPomiarem, baza: dane => zPomiarem(copy(dane)),
+      drugie: async (v, id) => {
+        const { snapshotId, payload } = await v.getLatestSnapshot(id);
+        await v.updateSnapshotPayload(id, snapshotId, { ...copy(payload), lab: { TSH: [1, 2] } });
+      } });
+    expect(pytania).toEqual([]);
+    expect(wiersze).toEqual(widok([inny, ostatni]));
+  });
+});
+
+// Najnowszym zapisem bywa wcześniejsza wizyta, do której lekarz coś dopisał. Jej kopie pomiarów są wtedy starsze niż te
+// w wizycie, z której otwarto formularz. Osoba fikcyjna: wizyty z 1.07 i 20.09.2026, nowa z 20.12.2026.
+describe('P-BRAMA-WIEK-DZIEN • najnowszy zapis to wcześniejsza wizyta', () => {
+  const chwila = () => new Promise(resolve => { setTimeout(resolve, 5); });
+  const zPomiarem = (payload, row) => {
+    const { user } = row.payload;
+    payload.advanced.data.measurements.push({ uid: 'm-visit-' + row.visitId, ageMonths: user.age * 12 + user.ageMonths,
+      ageYears: user.age + user.ageMonths / 12, height: user.height, weight: user.weight, dateISO: user.measuredAtISO });
+    return payload;
+  };
+  async function nowaWizyta({ przed, po, bezChwili }) {
+    const d = await urzadzenie({ krypto: false }), { v } = d, row = wiersz({ uid: UID, dateISO: DZIEN });
+    d.win.VildaGrowthMode = mode('pro');
+    const lipiec = karta([inny, row]);
+    Object.assign(lipiec, { visit: wizyta('2026-07-01') });
+    Object.assign(lipiec.user, { ageMonths: 1, height: 159, weight: 47, measuredAtISO: '2026-07-01' });
+    const { patientId } = await v.savePatient(lipiec, { dedup: false });
+    const [pierwsza] = await v.getPatientVisits(patientId);
+    await chwila();
+    const wrzesien = zPomiarem(copy(pierwsza.payload), pierwsza);
+    wrzesien.visit = wizyta('2026-09-20');
+    Object.assign(wrzesien.user, { ageMonths: 4, height: 160, weight: 48, measuredAtISO: '2026-09-20' });
+    await v.savePatient(wrzesien, { patientId, baselinePayload: copy(wrzesien) });
+    const edytujLipiec = async zmien => {
+      const stara = (await v.getPatientVisits(patientId)).find(item => item.visitId === pierwsza.visitId), payload = copy(stara.payload);
+      zmien(payload);
+      await v.updateSnapshotPayload(patientId, stara.snapshotId, payload);
+    };
+    await chwila();
+    await przed({ v, patientId, row, edytujLipiec });
+    const zrodlo = (await v.getPatientVisits(patientId))[0], formularz = zPomiarem(copy(zrodlo.payload), zrodlo);
+    expect(zrodlo.payload.visit.clinicalDateISO).toBe('2026-09-20');
+    expect((await v.getLatestSnapshot(patientId)).payload.visit.clinicalDateISO).toBe('2026-07-01');
+    await chwila();
+    const openedAtISO = new Date().toISOString();
+    await chwila();
+    if (po) await po({ v, patientId, row, edytujLipiec });
+    const pytania = [];
+    v.setSaveConflictResolver(async pytanie => { pytania.push(pytanie.foreign); return 'scal'; });
+    await v.savePatient({ ...copy(formularz), visit: { ...wizyta('2026-12-20'), patientId } }, { patientId, baselinePayload: formularz,
+      zrodloWizyty: { snapshotId: zrodlo.snapshotId, rev: zrodlo.rev || 0, updatedAtISO: zrodlo.updatedAtISO,
+        contentDigest: await v.visitContentDigest(zrodlo.payload), ...(bezChwili ? {} : { openedAtISO }) } });
+    return { pytania, wiersze: widok((await v.getLatestSnapshot(patientId)).payload.advanced.data.measurements), oczekiwane: widok(formularz.advanced.data.measurements) };
+  }
+  const dzienWKarcie = async ({ v, patientId, row }) => popraw(row, { dateISO: '2026-06-20' })(v, patientId);
+  const badanie = ({ edytujLipiec }) => edytujLipiec(payload => { payload.lab = { TSH: [1, 2] }; });
+
+  it('jeden lekarz i jedno okno: poprawiony wcześniej dzień nie wraca i nie ma pytania', async () => {
+    const { pytania, wiersze, oczekiwane } = await nowaWizyta({ przed: async praca => { await dzienWKarcie(praca); await badanie(praca); } });
+    expect(pytania).toEqual([]);
+    expect(wiersze).toEqual(oczekiwane);
+    expect(wiersze[1]).toEqual([157, 158, 46, '2026-06-20']);
+  });
+
+  it('zmiana zapisana po otwarciu formularza nadal daje pytanie', async () => {
+    const { pytania, wiersze } = await nowaWizyta({ przed: badanie, po: dzienWKarcie });
+    expect(pytania.flat().map(item => item.rodzaj)).toEqual(['zmieniony']);
+    expect(wiersze[1]).toEqual([157, 158, 46, '2026-06-20']);
+  });
+
+  it('bez chwili otwarcia aplikacja woli zapytać, niż cofnąć zmianę po cichu', async () => {
+    const { pytania } = await nowaWizyta({ przed: badanie, po: dzienWKarcie, bezChwili: true });
+    expect(pytania).toHaveLength(1);
+  });
+});
+
+describe('P-BRAMA-WIEK-DZIEN • bez fałszywych pytań', () => {
+  const bezZmian = async (v, id) => wersja((_rows, payload) => { payload.lab = { TSH: [1, 2] }; })(v, id);
+  it.each([
+    ['nikt niczego nie zmienił', wiersz({ uid: UID, dateISO: DZIEN }), undefined],
+    ['w drugim oknie zmieniono tylko inne dane', wiersz({ uid: UID, dateISO: DZIEN }), bezZmian],
+    ['wiek różni się tylko zapisem albo zaokrągleniem', wiersz({ uid: UID }), wersja(rows => { rows[1].ageMonths = 157.4; })],
+    ['zapisano sam wiek w latach', wiersz({ uid: UID }), wersja(rows => { delete rows[1].ageMonths; })],
+    ['punkt leczenia ma inny dzień', wiersz({ ghSync: true, ghId: 'gh-fikcyjny', dateISO: DZIEN }), wersja(rows => { rows[1].dateISO = '2026-06-20'; })],
+  ])('%s', async (_, row, drugie) => {
+    const { pytania } = await zapisz({ zapis: karta([inny, row], [inny]), drugie });
+    expect(pytania).toEqual([]);
+  });
+
+  it.each([['dzień', { dateISO: '2026-06-20' }], ['wiek', { ageMonths: 156, ageYears: 13 }], ['oba', { dateISO: '2026-06-10', ageMonths: 156, ageYears: 13 }]])(
+    'własna zmiana w formularzu, także wiek policzony na nowo z daty urodzenia, zostaje bez pytania (%s)', async (_, zmiany) => {
+      const row = wiersz({ uid: UID, dateISO: DZIEN });
+      const { pytania, wiersze } = await zapisz({ zapis: karta([inny, row]), drugie: bezZmian,
+        formularz: dane => { for (const rows of [dane.advanced.data.measurements, dane.intake.history]) Object.assign(rows[1], zmiany); return dane; } });
+      expect(pytania).toEqual([]);
+      expect(wiersze).toEqual(widok([inny, { ...row, ...zmiany }]));
+    });
+
+  // Free trzyma jeden pomiar na miesiąc wieku. „Nowy pomiar” zastępuje wpis z tego miesiąca pomiarem poprzedniej wizyty,
+  // także w danych porównania formularza. To nie jest zmiana dnia w drugim oknie.
+  it('Free: wpis zastąpiony przez „Nowy pomiar” takim samym pomiarem z dniem', async () => {
+    for (const row of [wiersz(), wiersz({ uid: 'm-archive-dawny', dateISO: DZIEN })]) {
+      const zastap = dane => { dane.advanced.data.measurements[1] = wiersz({ uid: 'm-archive-nowy', dateISO: '2026-06-20' }); return dane; };
+      const { pytania, wiersze } = await zapisz({ plan: 'free', zapis: karta([inny, row]), formularz: zastap, baza: dane => zastap(copy(dane)) });
+      expect(pytania).toEqual([]);
+      expect(wiersze).toEqual(widok([inny, wiersz({ dateISO: '2026-06-20' })]));
+    }
+  });
+
+  it('ta sama poprawka w obu oknach nie daje pytania', async () => {
+    const row = wiersz({ uid: UID, dateISO: DZIEN }), zmiany = { dateISO: '2026-06-10', ageMonths: 156, ageYears: 13 };
+    const { pytania } = await zapisz({ zapis: karta([inny, row]), drugie: popraw(row, { dateISO: '2026-06-10', ageMonths: 156 }),
+      formularz: dane => { for (const rows of [dane.advanced.data.measurements, dane.intake.history]) Object.assign(rows[1], zmiany); return dane; } });
+    expect(pytania).toEqual([]);
+  });
+
+  it.each(['pro', 'free'])('%s: dzień dopisany do pomiaru bez dnia zostaje w zapisie i w kopii spożycia bez pytania', async plan => {
+    for (const uid of [UID, undefined]) {
+      const row = wiersz({ uid });
+      const { pytania, wynik, wiersze, spozycie } = await zapisz({ plan, zapis: karta([inny, row]), drugie: popraw(row, { dateISO: '2026-06-20' }),
+        formularz: dane => { dane.advanced.data.measurements[1].weight = 47; dane.intake.history[1].weight = 47; return dane; } });
+      expect(pytania).toEqual([]);
+      expect(wynik).toMatchObject({ scalonoZBazy: 0, przyjeteZBazy: [{ gdzie: 'advanced' }] });
+      expect(wiersze).toEqual(widok([inny, { ...row, weight: 47, dateISO: '2026-06-20' }]));
+      expect(spozycie[1]).toEqual([157, 158, 47, plan === 'pro' && uid ? '2026-06-20' : null]);
+    }
+  });
+
+  it('pomiar dopisany i pomiar usunięty w drugim oknie nie udają poprawki', async () => {
+    const row = wiersz(), nowy = wiersz({ uid: 'm-nowy', ageMonths: 150, ageYears: 12.5, height: 155, weight: 43 });
+    const { pytania, wiersze } = await zapisz({ zapis: karta([inny, row]), drugie: wersja(rows => { rows.splice(1, 1, nowy); }) });
+    expect(pytania.flat().map(item => item.rodzaj)).toEqual(['dodany']);
+    expect(wiersze).toEqual(widok([inny, nowy, row]));
+  });
+
+  it('dwa możliwe pomiary bez identyfikatora: aplikacja nie zgaduje, który poprawiono', async () => {
+    const row = wiersz({ dateISO: DZIEN }), blizniak = wiersz({ ageMonths: 155, ageYears: 155 / 12, dateISO: '2026-04-20' });
+    const { pytania } = await zapisz({ zapis: karta([blizniak, row]),
+      drugie: wersja(rows => { rows.splice(0, 2, wiersz({ uid: 'm-a', dateISO: '2026-06-20' }), wiersz({ uid: 'm-b', dateISO: '2026-06-21' })); }) });
+    expect(pytania.flat().map(item => item.rodzaj)).toEqual(['dodany', 'dodany']);
+  });
+
+  // Zapis z identyfikatorem powtórzonym w dwóch pomiarach zostaje bez zmian (decyzja właściciela 2026-12-22). Ich wieku ani
+  // dnia nie da się przypisać do jednego z nich, więc o sam wiek i dzień aplikacja nie pyta i żadnego nie zastępuje.
+  it('dwa pomiary o jednym identyfikatorze: bez pytania o dzień, oba zostają', async () => {
+    const para = [wiersz({ uid: UID, dateISO: DZIEN }), wiersz({ uid: UID, ageMonths: 158, ageYears: 158 / 12, dateISO: '2026-07-20' })];
+    const { pytania, wiersze } = await zapisz({ zapis: karta([inny, ...para], [inny]), drugie: bezZmian });
+    expect(pytania).toEqual([]);
+    expect(wiersze).toEqual(widok([inny, ...para]));
+  });
+
+  it('dwa dawne pomiary z jednego miesiąca, bez dnia, w formularzu: poprawiony dochodzi, a żaden nie znika', async () => {
+    const row = wiersz(), drugi = wiersz({ height: 158.4 });
+    const { pytania, wiersze } = await zapisz({ zapis: karta([inny, row]), drugie: popraw(row, { weight: 46.5 }),
+      formularz: dane => { dane.advanced.data.measurements.push(drugi); return dane; } });
+    expect(pytania.flat().map(item => item.rodzaj)).toEqual(['dodany']);
+    expect(wiersze).toHaveLength(4);
+    expect(wiersze).toEqual(expect.arrayContaining(widok([row, drugi, { ...row, weight: 46.5 }])));
+  });
+
+  it('wiersze sprzed dorosłości w wizycie dorosłego są chronione tak samo', async () => {
+    const row = wiersz({ uid: UID, dateISO: DZIEN }), zapis = karta([inny, row], []);
+    Object.assign(zapis.user, { age: 19, ageMonths: 4, dobISO: '2007-05-17', height: 178, weight: 70 });
+    expect((await zapisz({ zapis, drugie: bezZmian })).pytania).toEqual([]);
+    const { pytania, wiersze } = await zapisz({ zapis, drugie: wersja(rows => { rows[1].dateISO = '2026-06-20'; }) });
+    expect(pytania).toHaveLength(1);
+    expect(wiersze).toEqual(widok([inny, { ...row, dateISO: '2026-06-20' }]));
+  });
+
+  it('wiek wielu pomiarów naraz to jedno pytanie', async () => {
+    const rows = Array.from({ length: 12 }, (_, i) => wiersz({ uid: 'm-' + i, ageMonths: 60 + 6 * i, ageYears: 5 + i / 2, height: 110 + 3 * i, weight: 18 + 2 * i }));
+    const { pytania, wiersze } = await zapisz({ zapis: karta(rows),
+      drugie: wersja(list => { for (const row of list) { row.ageMonths -= 1; row.ageYears = row.ageMonths / 12; } }) });
+    expect(pytania).toHaveLength(1);
+    expect(pytania[0]).toHaveLength(12);
+    expect(wiersze.map(([months]) => months)).toEqual(rows.map(row => row.ageMonths - 1));
+  });
+});
+
+describe('P-BRAMA-WIEK-DZIEN • treść okna', () => {
+  const src = zrodlo('vilda_auth_ui.js');
+  const linie = Function(['conflictDay', 'conflictMonths', 'conflictMeasurement', 'conflictDetails', 'conflictLines', 'Gh4', 'Gh1', 'Le', 'GhBa', 'GhL']
+    .map(name => wytnijFunkcje(src, name)).join('\n') + '\nvar wiekLataMianownik=n=>n===1?"rok":n%10>1&&n%10<5&&(n%100<12||n%100>14)?"lata":"lat";return conflictLines')();
+  const zmieniony = (pomiar, wZapisie, gdzie = 'advanced') => ({ gdzie, rodzaj: 'zmieniony', pomiar, wZapisie });
+  const TRYB = ' (wzrastanie, tryb zaawansowany)';
+  it.each([
+    ['sam dzień', zmieniony(wiersz({ dateISO: '2026-06-20' }), wiersz({ dateISO: DZIEN })),
+      `poprawiony gdzie indziej: wiek 13 lat 1 mies., wzrost 158 cm, masa 46 kg, dzień pomiaru 20.06.2026${TRYB} — w formularzu: wiek 13 lat 1 mies., wzrost 158 cm, masa 46 kg, dzień pomiaru 17.06.2026`],
+    ['sam wiek', zmieniony(wiersz({ ageMonths: 156 }), wiersz()),
+      `poprawiony gdzie indziej: wiek 13 lat, wzrost 158 cm, masa 46 kg${TRYB} — w formularzu: wiek 13 lat 1 mies., wzrost 158 cm, masa 46 kg`],
+    ['wiek zapisany tylko w latach', zmieniony(wiersz({ ageMonths: undefined, ageYears: 13 }), wiersz()),
+      `poprawiony gdzie indziej: wiek 13 lat, wzrost 158 cm, masa 46 kg${TRYB} — w formularzu: wiek 13 lat 1 mies., wzrost 158 cm, masa 46 kg`],
+    ['usunięty dzień', zmieniony(wiersz(), wiersz({ dateISO: DZIEN })),
+      `poprawiony gdzie indziej: wiek 13 lat 1 mies., wzrost 158 cm, masa 46 kg, bez dnia pomiaru${TRYB} — w formularzu: wiek 13 lat 1 mies., wzrost 158 cm, masa 46 kg, dzień pomiaru 17.06.2026`],
+    ['masa, ten sam dzień', zmieniony(wiersz({ weight: 46.5, dateISO: DZIEN }), wiersz({ dateISO: DZIEN }), 'growthBasic'),
+      'poprawiony gdzie indziej: wiek 13 lat 1 mies., wzrost 158 cm, masa 46.5 kg, dzień pomiaru 17.06.2026 (wzrastanie, tryb podstawowy) — w formularzu: wiek 13 lat 1 mies., wzrost 158 cm, masa 46 kg, dzień pomiaru 17.06.2026'],
+    ['dopisany pomiar', { gdzie: 'advanced', rodzaj: 'dodany', pomiar: wiersz({ dateISO: DZIEN }) },
+      `dopisany gdzie indziej: wiek 13 lat 1 mies., wzrost 158 cm, masa 46 kg, dzień pomiaru 17.06.2026${TRYB}`],
+    ['pomiar bez dnia po obu stronach', { gdzie: 'advanced', rodzaj: 'dodany', pomiar: wiersz() },
+      `dopisany gdzie indziej: wiek 13 lat 1 mies., wzrost 158 cm, masa 46 kg${TRYB}`],
+  ])('%s', (_, item, tekst) => expect(linie([item])).toEqual([tekst]));
+
+  it('wstęp nazywa drugie okno, drugie urządzenie i synchronizację (decyzja właściciela 2026-12-23)', () => {
+    let okno;
+    const body = { appendChild: node => { okno = node; }, classList: { add() {}, remove() {} } };
+    const e = (tag, pola, dzieci = []) => ({ tag, ...pola, dzieci, focus() {} });
+    const wstep = foreign => {
+      Function('i', 'e', 'Gr4', 'Gs_przyBlokadzie', 'conflictLines', wytnijFunkcje(src, 'Gh2') + '\nreturn Gh2')(
+        { document: { body } }, e, String, () => () => {}, linie)({ foreign });
+      return okno.dzieci[0].dzieci.find(node => node.class === 'vilda-auth-sheet-body').text;
+    };
+    const item = zmieniony(wiersz({ dateISO: '2026-06-20' }), wiersz({ dateISO: DZIEN }));
+    expect(wstep([item])).toBe('Od chwili wczytania danych do formularza w rekordzie tego pacjenta pojawiła się zmiana zapisana gdzie indziej ' +
+      '— w innym oknie, na innym urządzeniu albo przez synchronizację. Zapis w obecnej postaci by ją cofnął.');
+    expect(wstep([item, item])).toContain('pojawiły się zmiany zapisane gdzie indziej — w innym oknie, na innym urządzeniu albo przez synchronizację.');
+  });
+
+  it('więcej niż trzy pomiary przesunięte o tyle samo miesięcy to jeden wiersz', () => {
+    const poprawki = zmiany => Array.from({ length: 12 }, (_, i) => {
+      const row = wiersz({ ageMonths: 61 + 6 * i, height: 110 + 3 * i, weight: 18 + 2 * i, dateISO: DZIEN });
+      return zmieniony({ ...row, ...zmiany(row) }, row);
+    });
+    const wiek = poprawki(row => ({ ageMonths: row.ageMonths - 1 })), masa = zmieniony(wiersz({ weight: 46.5 }), wiersz());
+    expect(linie([...wiek, masa])).toEqual([
+      `poprawiony gdzie indziej: wiek 13 lat 1 mies., wzrost 158 cm, masa 46.5 kg${TRYB} — w formularzu: wiek 13 lat 1 mies., wzrost 158 cm, masa 46 kg`,
+      `w 12 pomiarach poprawiono gdzie indziej wiek. Przykład: wiek 5 lat, wzrost 110 cm, masa 18 kg, dzień pomiaru 17.06.2026${TRYB} — w formularzu: wiek 5 lat 1 mies., wzrost 110 cm, masa 18 kg, dzień pomiaru 17.06.2026`,
+    ]);
+    // Różne przesunięcia i zmienione dni lekarz musi zobaczyć wszystkie.
+    expect(linie(poprawki(() => ({ dateISO: '2026-06-20' })))).toHaveLength(12);
+    expect(linie(poprawki(row => ({ ageMonths: row.ageMonths - (row.height > 120 ? 1 : 5) })))).toHaveLength(12);
+    expect(linie(wiek.slice(0, 3))).toHaveLength(3);
+  });
+});
+
+describe('P-BRAMA-WIEK-DZIEN • warstwa sejfu', () => {
+  const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+  const digest = value => createHash('sha256').update(value).digest('hex');
+  const published = read('vilda_vault.js');
+  const native = source => source.slice(source.indexOf('BEGIN VILDA CLINICAL WORKSPACE NATIVE V1'),
+    source.indexOf('END VILDA CLINICAL WORKSPACE NATIVE V1'));
+  it('odtwarza poprzedni obraz bajt w bajt i odrzuca zmienione wejście', () => {
+    const base = restoreMeasurementAgeDayVaultBaseline(published);
+    expect(digest(published)).toBe(JSON.parse(read('runtime/clinical-workspace-v1/manifest.json')).publicVaultSHA256);
+    expect(digest(base)).toBe('8f3666a0300665151b706bfc0c10313c49a1c04be10896751a42dc0fafd885ce');
+    expect(base).not.toContain('P-BRAMA-WIEK-DZIEN');
+    expect(base).toContain('P-PARA-POMIARU');
+    expect(native(published)).toBe(native(base));
+    expect(native(base).length).toBeGreaterThan(1000);
+    expect(applyMeasurementAgeDayVaultDelta(base)).toBe(published);
+    expect(restoreMeasurementAgeDayVaultBaseline(base)).toBe(base);
+    expect(published.split(read('tools/measurement-age-day-vault.fragment.txt'))).toHaveLength(2);
+    expect(() => applyMeasurementAgeDayVaultDelta(published)).toThrow();
+    expect(() => restoreMeasurementAgeDayVaultBaseline(published + '\n')).toThrow();
+  });
+
+  it('łańcuch warstw zdejmuje ją pierwszą i nakłada ostatnią', () => {
+    const base = restoreSessionRestoreVaultBaseline(published);
+    expect(digest(base)).toBe('bbdd6e0c1e53df91647d7a2bc67ee8978aaa536b1d6404612afc784058191c29');
+    expect(restoreSessionRestoreVaultBaseline(restoreMeasurementAgeDayVaultBaseline(published))).toBe(base);
+    expect(applySessionRestoreVaultDelta(base)).toBe(published);
+  });
+});

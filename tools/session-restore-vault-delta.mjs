@@ -4,6 +4,7 @@ import { applyTempoGhCopyVaultDelta, restoreTempoGhCopyVaultBaseline } from './t
 import { applyIntakeCopyVaultDelta, restoreIntakeCopyVaultBaseline } from './intake-copy-correction-vault-delta.mjs';
 import { applyBoneAgeWriteVaultDelta, restoreBoneAgeWriteVaultBaseline } from './wiek-kostny-zapis-vault-delta.mjs';
 import { applyMeasurementPairVaultDelta, restoreMeasurementPairVaultBaseline } from './para-pomiaru-vault-delta.mjs';
+import { applyMeasurementAgeDayVaultDelta, restoreMeasurementAgeDayVaultBaseline } from './measurement-age-day-vault-delta.mjs';
 
 // Keep the pre-fix session functions byte-exact for the historical vault checks.
 // The current implementation is reviewed in the readable fragment.
@@ -25,11 +26,12 @@ const layer = {
 };
 
 export function restoreSessionRestoreVaultBaseline(source) {
-  source = restoreTempoGhCopyVaultBaseline(restoreIntakeCopyVaultBaseline(restoreBoneAgeWriteVaultBaseline(restoreMeasurementPairVaultBaseline(source))));
+  source = restoreMeasurementPairVaultBaseline(restoreMeasurementAgeDayVaultBaseline(source));
+  source = restoreTempoGhCopyVaultBaseline(restoreIntakeCopyVaultBaseline(restoreBoneAgeWriteVaultBaseline(source)));
   return source.includes('function restoreOwnsSession(') ? transformSource(source, true, layer) : source;
 }
 
 export function applySessionRestoreVaultDelta(source) {
-  return applyMeasurementPairVaultDelta(applyBoneAgeWriteVaultDelta(applyIntakeCopyVaultDelta(applyTempoGhCopyVaultDelta(
-    transformSource(source, false, layer)))));
+  source = applyIntakeCopyVaultDelta(applyTempoGhCopyVaultDelta(transformSource(source, false, layer)));
+  return applyMeasurementAgeDayVaultDelta(applyMeasurementPairVaultDelta(applyBoneAgeWriteVaultDelta(source)));
 }

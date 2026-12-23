@@ -16110,9 +16110,9 @@ i jego wiersz jako jeden pomiar.
 w `tools/wiek-kostny-zapis-vault.fragment.txt`. Blok natywny bez zmian.
 
 **Poza zakresem.** Bez zmian zostają:
-- punkt GH zmieniony na innym urządzeniu (dawka, wiek kostny, nowy punkt)
-  oraz wzrost i masa poprzedniej wizyty poprawione gdzie indziej: zapis ze
-  starszej kopii cofa je bez pytania;
+- punkt GH zmieniony na innym urządzeniu (dawka, wiek kostny, nowy punkt):
+  zapis ze starszej kopii cofa bez pytania. O wzrost i masę poprzedniej
+  wizyty okno w PRO pyta od 2026-12-23 (P-BRAMA-WIEK-DZIEN);
 - wiek kostny usunięty gdzie indziej w nowej wizycie, a nie w tej, z której
   otwarto formularz: wartość z formularza zostaje bez pytania;
 - wzrost albo masa wiersza zmienione w wizycie zapisanej wcześniej niż
@@ -16124,8 +16124,10 @@ w `tools/wiek-kostny-zapis-vault.fragment.txt`. Blok natywny bez zmian.
   identyfikator, więc jest drugim wierszem;
 - wzrost poprawiony tylko w wierszu, gdy dawny punkt GH nie ma identyfikatora:
   do poprawienia punktu są to dwa pomiary i tempo może się nie policzyć;
-- dawny wiersz bez identyfikatora, któremu gdzie indziej poprawiono wzrost
-  albo masę: po przyjęciu zmiany stoi w historii dwa razy;
+- dawny wiersz bez identyfikatora, któremu gdzie indziej poprawiono naraz
+  wymiary i wiek lub dzień: po przyjęciu zmiany stoi w historii dwa razy.
+  Pojedynczą poprawkę okno od 2026-12-23 łączy z tym wierszem
+  (P-BRAMA-WIEK-DZIEN);
 - ponowienie zapisu po „Scal pacjentów”: niczego nie zastępuje i nie pyta;
 - okno „+ Nowy pomiar” poza Gabinetem (samodzielny DocPro, konto bez PRO)
   zapisuje pomiar poprzedniej wizyty bez jej wieku kostnego;
@@ -19043,7 +19045,7 @@ Zmiana to jedna linia wyboru wieku, ale płynie w karcie wszędzie: centyle wzro
 **Kontrola końcowa (SW 1.0.845, PR #209) — cztery znaleziska z przeglądu całości.**
 - **K1.** Scalenie dokładało pomiar do rekordu, ale nie do formularza, więc kolejny „Zapisz" w tej samej wizycie pytał o to samo. Sejf oddaje teraz listę przyjętych wierszy, aplikacja je pamięta — pytanie pada raz. Pamięć jest związana z pacjentem, więc wczytanie innego rekordu unieważnia ją samo z siebie.
 - **K2.** Brama czytała głowę rekordu osobno, a zaraz po niej robiło to stare zabezpieczenie: dwa odszyfrowania całej historii na każdy zapis zamiast jednego.
-- **K3.** Brama porównywała wiersze kluczem `ageMonths|height`, więc poprawka **samej masy** zrobiona na innym urządzeniu była dla niej niewidoczna i zapis cicho ją cofał (masa wracała z 99 na 22). Wiersz ma teraz tożsamość (`ageMonths`) i treść (`height`, `weight`); własna zmiana lekarza dalej wygrywa bez pytania. Od 22.12.2026 do treści należy też wiek kostny, porównywany osobno od wymiarów (P-WIEK-KOSTNY-ZAPIS).
+- **K3.** Brama porównywała wiersze kluczem `ageMonths|height`, więc poprawka **samej masy** zrobiona na innym urządzeniu była dla niej niewidoczna i zapis cicho ją cofał (masa wracała z 99 na 22). Wiersz ma teraz tożsamość (`ageMonths`) i treść (`height`, `weight`); własna zmiana lekarza dalej wygrywa bez pytania. Od 22.12.2026 do treści należy też wiek kostny, porównywany osobno od wymiarów (P-WIEK-KOSTNY-ZAPIS), a od 23.12.2026 wiek i dzień pomiaru (P-BRAMA-WIEK-DZIEN).
 - **K4.** „Zapisz to, co w formularzu" było po cichu cofane przez starą unię u pacjentów z terapią GH — zapisywało się `[50,60,80]` zamiast `[50,60]`. Decyzja lekarza wyłącza teraz tę unię dla tego zapisu.
 - *Strażnik:* `tests/unit/karta-pacjenta-zapis-z-kalkulatora.test.mjs` (7 czerwonych przed poprawką przy 16 zielonych, w tym dwie kontrole negatywne dla K3 i K4) oraz `tests/e2e/karta-pacjenta-zapis-z-kalkulatora.spec.mjs`.
 
@@ -19140,7 +19142,7 @@ porównanie. Bez zmian zostają:
 - poprawki zapisanych wizyt;
 - kolejne zapisy tej samej wizyty;
 - „Zapisz dane” poza Gabinetem;
-- algorytm `Bb6`;
+- algorytm `Bb6` (zmieniony 2026-12-23, P-BRAMA-WIEK-DZIEN niżej);
 - tożsamość wiersza po miesiącu wieku;
 - K1;
 - reguła `aa()`: historia wzrastania trzyma jeden pomiar na miesiąc wieku, nowszy zastępuje starszy. Właściciel
@@ -19172,6 +19174,110 @@ To pole dla wariantu W3 albo W2 z raportu.
 - `tests/e2e/visit-identity.spec.mjs`: test Gabinetu nie oczekuje już fałszywego okna i sprawdza jego brak.
 
 Zmianę sejfu niesie warstwa `tests/fixtures/brama-zrodlo-wizyty-source-delta.json` (zob. `docs/ZRODLA_ARTEFAKTOW.md`).
+
+**Aktualizacja 2026-12-23 — okno „Ktoś inny zmienił ten rekord…” chroni też wiek i dzień pomiaru (P-BRAMA-WIEK-DZIEN).**
+
+Ten sam pacjent bywa otwarty w dwóch oknach albo na dwóch urządzeniach. Poprawka samego wieku albo samego dnia pomiaru,
+zapisana w drugim oknie po otwarciu wizyty, przepadała bez pytania: zapis z pierwszego okna przywracał starą wartość.
+Tak samo przepadała poprawka wzrostu lub masy pomiaru z ostatniej wizyty. Do PR #1362 (18.12.2026) wiek był tożsamością
+wiersza, więc poprawiony pomiar wyglądał jak dopisany i okno pytało, a po przyjęciu zostawały oba. Od #1362 w PRO wiersz
+rozpoznaje się po identyfikatorze, a porównanie treści obejmowało tylko wzrost, masę i później wiek kostny. O dzień okno
+nie pytało nigdy. Wiek i dzień wpływają na centyle i tempo wzrastania.
+
+**Decyzje (właściciel).**
+
+- 2026-12-22: pytać o zmieniony wiek i o zmieniony dzień, a w oknie pokazywać dzień pomiaru.
+- 2026-12-23: pytać także o wzrost i masę pomiaru z ostatniej wizyty.
+- 2026-12-23: różne wartości tego samego pomiaru poprawione w dwóch oknach (w jednym wzrost, w drugim masa) to osobna,
+  późniejsza poprawka. Ta zmiana ich nie obejmuje.
+- 2026-12-23: wstęp okna brzmi „… gdzie indziej — w innym oknie, na innym urządzeniu albo przez synchronizację”.
+
+**Reguła.** Porównywane są trzy wersje pomiaru: w rekordzie (R), wczytana do formularza (W) i z formularza (F).
+
+| Różnica | Warunek pytania |
+|---|---|
+| wzrost lub masa (jak dotąd) | R ≠ F, a F = W (oba wymiary razem) |
+| wiek w pełnych miesiącach | R ≠ F, a F = W |
+| dzień pomiaru, także usunięty | R ≠ F, a F = W |
+
+- Wiek i dzień sprawdza się osobno. Własna zmiana masy w formularzu nie ukrywa więc zmiany dnia zapisanej gdzie indziej.
+- Własna zmiana wieku lub dnia w formularzu wygrywa bez pytania, także wiek policzony na nowo z daty urodzenia. Nie ma
+  pytania, gdy w obu oknach wpisano to samo, ani o różnicę mniejszą niż pełny miesiąc.
+- Dzień dopisany do pomiaru, który go nie miał, niczego nie zastępuje. Gdy poza nim nic się nie różni od wersji
+  wczytanej, a wiek jest ten sam, dzień (i identyfikator nadany przy dopisaniu) trafia do zapisu bez pytania, także
+  po „Zapisz to, co w formularzu” w odpowiedzi na inną zmianę.
+- Punkty GH są poza porównaniem, jak dotąd. Wiek kostny porównuje się osobno (P-WIEK-KOSTNY-ZAPIS). Wszystkie różnice
+  są w jednym oknie i mają jedną odpowiedź.
+- Gdy w rekordzie, w formularzu albo w wersji wczytanej dwa pomiary mają jedną tożsamość (powtórzony identyfikator albo
+  dawne wiersze z jednego miesiąca), nie wiadomo, którego wiek i dzień porównać. Okno pyta wtedy tylko o wzrost i masę,
+  jak dotąd.
+- Najnowszym zapisem w rekordzie bywa wcześniejsza wizyta, do której lekarz coś dopisał. Jej kopie pomiarów mogą być
+  starsze niż te w wizycie, z której otwarto formularz. Wiek i dzień takiego zapisu liczą się tylko wtedy, gdy zapisano
+  go po otwarciu formularza (`zrodloWizyty.openedAtISO`, zachowane też po odświeżeniu strony). Bez tej chwili okno pyta.
+
+**Ten sam pomiar pod innym kluczem.** „Edytuj” w Karcie nadaje dawnemu pomiarowi identyfikator, a we Free kluczem jest
+wiek. Poprawiony pomiar jest tym samym pomiarem tylko wtedy, gdy dokładnie jednego wczytanego wiersza nie ma już
+w rekordzie, formularz ma go dokładnie raz i dokładnie jeden nowy wiersz rekordu może go zastępować: ma ten sam
+identyfikator, a bez niego ten sam wzrost i masę albo ten sam wiek i niesprzeczny dzień. W innym razie pomiar jest
+opisany jako dopisany i po przyjęciu zostają oba, jak dotąd. Wcześniej tak samo opisana była każda poprawka dawnego
+pomiaru.
+
+**Pomiar z ostatniej wizyty.** Rekord ma go w danych tej wizyty (`user`), a formularz nowej wizyty już w historii, pod
+identyfikatorem `m-visit-…`. W PRO okno porównuje go po tym identyfikatorze: wiek, dzień, wzrost, masę i, jak dotąd,
+wiek kostny. To jedno pytanie o jeden pomiar.
+
+**„Przyjmij dane z bazy”** bierze z rekordu tylko to, co zmieniono gdzie indziej: osobno wymiary (wzrost i masę razem),
+osobno wiek z dniem (razem, bo dzień wyznacza wiek), osobno wiek kostny. Reszta wiersza zostaje z formularza. Własna
+poprawka masy nie przepada więc przy przyjęciu cudzego dnia. Gdy to samo zmieniono w obu miejscach, przyjęcie bierze
+wersję z rekordu. Okno pokazuje dokładnie ten pomiar, który zostanie zapisany. Jego pewna kopia w „Szacowanym spożyciu
+energii” idzie za nim według P-PARA-POMIARU, także bez identyfikatora, i zachowuje swój kształt. Niepewna zostaje bez
+zmian. Wynik kcal/d znika z zapisu tylko wtedy, gdy zmienił się wiek, wzrost albo masa kopii. „Zapisz to, co
+w formularzu” i „Anuluj zapis” działają jak dotąd.
+
+**Teksty okna.** Dzień stoi na końcu opisu pomiaru: „poprawiony gdzie indziej: wiek 12 lat 6 mies., wzrost 155 cm, masa
+43 kg, dzień pomiaru 20.12.2025 (wzrastanie, tryb zaawansowany) — w formularzu: wiek 12 lat 6 mies., wzrost 155 cm, masa
+43 kg, dzień pomiaru 17.12.2025”. Gdy dzień ma tylko jedna wersja, przy drugiej jest „bez dnia pomiaru”. Gdy nie ma go
+żadna, opis go pomija. Więcej niż trzy pomiary przesunięte tak samo (do miesiąca różnicy), na przykład po poprawce daty
+urodzenia, to jeden wiersz: „w 12 pomiarach poprawiono gdzie indziej wiek. Przykład: …”. Zmienione dni i różne
+przesunięcia są wypisane wszystkie. „Ostatni zapis” we wstępie to chwila ostatniej zmiany rekordu, także poprawki
+w Karcie.
+
+**Przypadki (osoba fikcyjna, ur. 17.05.2013; formularz otwarty przed poprawką w drugim oknie):**
+
+| Pomiar w formularzu | Poprawka gdzie indziej | Dotąd | Teraz, po „Przyjmij dane z bazy” |
+|---|---|---|---|
+| A: 13 l. 1 mies., 158 cm, 46 kg, dzień 17.06.2026 | dzień 20.06.2026 | bez pytania, 17.06 | pytanie, 20.06 |
+| A | 10.06.2026, czyli 13 l. 0 mies. | bez pytania, 13 l. 1 mies. | pytanie, 13 l. 0 mies. i 10.06 |
+| A, lekarz wpisał 47 kg | dzień 20.06.2026 | bez pytania, 47 kg i 17.06 | pytanie, 47 kg i 20.06 |
+| A, lekarz wpisał dzień 22.06.2026 | masa 46,5 kg | pytanie, 46,5 kg i 17.06 | pytanie, 46,5 kg i 22.06 |
+| ostatnia wizyta: 160 cm, 48 kg | masa 48,5 kg | bez pytania, 48 kg | pytanie, 48,5 kg |
+| A bez dnia | dopisany dzień 20.06.2026 | bez pytania, bez dnia | bez pytania, 20.06 |
+
+„Pytanie” to zawsze jedno okno z jedną pozycją.
+
+**Granice.**
+
+- Free: poprawka pomiaru z ostatniej wizyty nadal nie daje pytania, bo ten pomiar nie ma tam wspólnego identyfikatora
+  z wierszem historii. „Nowy pomiar” zastępuje wpis z tego samego miesiąca także w danych porównania. Inny dzień takiego
+  wpisu nie jest zmianą zapisaną gdzie indziej, więc nie daje pytania.
+- Osoba dorosła: formularz nie ma tabeli wzrastania, a pierwszy zapis nowej wizyty bierze te pomiary z rekordu razem
+  z poprawką. Nie ma czego cofnąć, więc okno się nie pojawia.
+- Gdy drugie okno poprawiło masę, a pierwsze wzrost tego samego pomiaru, okno nie pyta (osobna poprawka, decyzja wyżej).
+- Wzrost i masa wierszy historii są porównywane jak dotąd, także z wcześniejszą wizytą zapisaną później.
+- Wcześniejsza wizyta zapisana po otwarciu formularza może mieć starszą kopię poprawionego pomiaru. Okno wtedy pyta,
+  a prawidłową odpowiedzią jest „Zapisz to, co w formularzu”.
+- Dawny pomiar bez identyfikatora, w którym zmieniono naraz wymiary i wiek lub dzień (albo wymiary w obu oknach), jest
+  nadal opisany jako dopisany, a po przyjęciu zostają dwa pomiary.
+- Pomiar poprawiony w Karcie w tym samym oknie, przy otwartej nowej wizycie, daje pytanie: formularz ma starą wersję.
+- Zmiana daty urodzenia w kartotece przy otwartej nowej wizycie zatrzymuje zapis wcześniej, komunikatem „Kartoteka
+  zmieniła się. Sprawdź dane pacjenta przed zapisaniem nowej wizyty.” (bez zmian).
+
+**Wpływ kliniczny.** Wzory, progi, jednostki i normy się nie zmieniają. Centyle, tempo i spożycie liczą się z wieku,
+dnia i wymiarów, które lekarz wybrał w oknie, a nie z tych, które formularz przywrócił bez pytania.
+
+Strażnicy: `tests/unit/brama-wiek-dzien.test.mjs` (prawdziwy sejf, PRO i Free, treść okna, warstwa sejfu),
+`tests/unit/para-pomiaru-sejf.test.mjs` (dwa urządzenia, kopia w „Spożyciu”)
+i `tests/e2e/brama-p14-wiek-dzien.spec.mjs` (dwa okna, DocPro). Warstwa sejfu: `docs/ZRODLA_ARTEFAKTOW.md`.
 
 ## Masa ciała dostaje silnik; zdanie o rozjeździe masa↔BMI (P-MASA etapy 1–2, SW 1.0.993, 2026-09-18)
 
@@ -37584,8 +37690,8 @@ następnym zapisie), wpisów synchronizacji, edycji wersji w miejscu (`updateSna
 `restoreSnapshotAsNew` ani przenumerowania przy scalaniu duplikatów — te ścieżki nie biorą blokady (końcowy zapis scalania
 idzie przez `savePatient`, więc ją bierze). Dwa równoczesne zapisy NOWEGO pacjenta z dwóch kart nadal mogą założyć duplikat
 (rozpoznanie pacjenta jest poza sekcją). Szybki pomiar w Karcie pacjenta czeka tak samo, ale bez komunikatu „Czekam”.
-Tekst okna bramy („na innym urządzeniu albo przez synchronizację”) przy zmianie z innej karty tej samej przeglądarki
-jest nieprecyzyjny — kandydat do zmiany tekstu (decyzja właściciela). *(Aktualizacja 2026-09-30, P-BLOKADA-ZAPISU-WERSJI: edycja
+Tekst okna bramy nazywa od 2026-12-23 także drugie okno: „w innym oknie, na innym urządzeniu albo przez synchronizację”
+(decyzja właściciela, P-BRAMA-WIEK-DZIEN). *(Aktualizacja 2026-09-30, P-BLOKADA-ZAPISU-WERSJI: edycja
 wersji w miejscu, korekta i usunięcie pomiaru, przypięcie i usunięcie wersji biorą teraz tę samą blokadę — osobny wpis;
 `restoreSnapshotAsNew` brał ją już tutaj, bo kończy się `savePatient`.)*
 
@@ -60120,9 +60226,9 @@ Trzeci przykład (osoba fikcyjna, wynik kcal/d): chłopiec 13 l. 5 mies., 160,4 
 Gdy potem w DocPro bieżąca masa zmieni się na 48 kg, w karcie jest 2408 kcal/d,
 czyli wynik z 44,5 kg. Gabinet po wczytaniu tej wizyty pokazuje to samo.
 
-Własny pomiar ostatniej zapisanej wizyty nie wywołuje pytania. Zapis z formularza
-otwartego przed poprawką cofa ją w obu historiach (znane ograniczenie,
-P-WIEK-KOSTNY-ZAPIS, „Poza zakresem”).
+Od 2026-12-23 okno pyta także o sam wiek i sam dzień pomiaru, a w PRO o własny pomiar
+ostatniej zapisanej wizyty (P-BRAMA-WIEK-DZIEN). Jego kopia w „Spożyciu” idzie za nim
+na tych samych zasadach. Sam dzień nie zmienia wyniku kcal/d, więc wynik zostaje.
 Testy: `tests/unit/para-pomiaru-sejf.test.mjs`,
 `tests/unit/native-save-owned-carry.test.mjs`,
 `tests/e2e/przyjety-pomiar-spozycie.spec.mjs`
@@ -60209,8 +60315,8 @@ spożycia tej samej, najnowszej wizyty, gdy kopia jest pewna.
 zmienia Karta). Wcześniejsze wizyty i punkty GH zostają bez zmian. Zapisy, w których obie
 historie różniły się już wcześniej, też. Szkic nowej wizyty otwarty w chwili korekty
 zachowuje wartości wczytane przed nią, tak jak dotąd. Przy jego zapisie w PRO kopia
-pomiaru wcześniejszego niż ostatnia zapisana wizyta zmienia się po „Przyjmij dane
-z bazy” (P-PARA-POMIARU wyżej).
+pomiaru zmienia się po „Przyjmij dane z bazy”, także pomiaru z ostatniej zapisanej
+wizyty (P-PARA-POMIARU wyżej).
 
 **Wpływ kliniczny.** Szacowane spożycie (kcal/d), ostrzeżenie o ryzyku zaburzeń
 odżywiania i wykresy następnej wizyty liczą się z poprawionej wartości. Wzory, progi,
