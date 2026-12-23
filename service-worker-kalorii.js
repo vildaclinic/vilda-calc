@@ -3885,6 +3885,7 @@ const CORE_SHELL_URLS = [
   '/vilda_gh_punkt_z_wiersza.js?v=12',
   '/vilda_gh_punkt_z_wiersza.js?v=13',
   '/vilda_gh_punkt_z_wiersza.js?v=14',
+  '/vilda_gh_punkt_z_wiersza.js?v=15',
   '/vilda_gh_punkt_z_wiersza.css?v=1',
   '/vilda_gh_punkt_z_wiersza.css?v=2',
   '/antibiotic_therapy.js',
@@ -4203,6 +4204,7 @@ const CORE_SHELL_URLS = [
   '/vilda_gh_punkty_karta.js?v=25',
   '/vilda_gh_punkty_karta.js?v=26',
   '/vilda_gh_punkty_karta.js?v=27',
+  '/vilda_gh_punkty_karta.js?v=28',
   '/vilda_gh_wydanie.js?v=1',
   '/vilda_gh_wydanie_karta.js?v=1',
   '/vilda_gh_wydanie_karta.js?v=2',
@@ -9242,8 +9244,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-da6e6cf71b35.json",
-  "sha256": "da6e6cf71b35cc313e4679ccd5aa7dcbbb3f9de29018c515f58a46376b09b54d",
+  "url": "/runtime/visit-ui-precache/precache-e133b12af9e4.json",
+  "sha256": "e133b12af9e43d15442f20c6a30b4d5031088d43bc345aa606b1f65883325a89",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -9383,15 +9385,15 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
     },
     {
       "url": "/vilda_patient_treatment_ui.js?v=44",
-      "sha256": "710ce09bbf9d9a4928a2ae21a82a0826132190343ffbf158e900256a44616088"
+      "sha256": "866ac7202be9daf6b90828fc41846d49c20678897ec07ec9ce7f00c0876f824d"
     },
     {
       "url": "/vilda_patient_treatment_ui.css?v=27",
       "sha256": "38abdadae8e8f83e4d0f7c31a66dd90b74017bf3cae3cfbe489fc6825baed4b6"
     },
     {
-      "url": "/vilda_gh_punkty_karta.js?v=27",
-      "sha256": "dcdc3e7225b7f93150e582acbcd5e8c34293695eaab6d39eb66c0f267eed626e"
+      "url": "/vilda_gh_punkty_karta.js?v=28",
+      "sha256": "bdc99f89dff53365bab93f6d7e3f8365786ac51b996489c0e37e1468135664e3"
     },
     {
       "url": "/vilda_gh_wydanie.js?v=1",

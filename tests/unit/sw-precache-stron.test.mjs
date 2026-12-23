@@ -388,7 +388,7 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
       expect(ZASOBY_WIZYT.has(script)).toBe(true);
       expect(wpisy.has(script)).toBe(true);
     }
-    expect(ZASOBY_WIZYT.has('/vilda_gh_punkty_karta.js?v=27')).toBe(true);
+    expect(ZASOBY_WIZYT.has('/vilda_gh_punkty_karta.js?v=28')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_ui_intents.js?v=9')).toBe(true);
     expect(wpisy.has('/vilda_ui_intents.js?v=9')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_icd10_favorites.js?v=1')).toBe(true);

@@ -154,6 +154,49 @@ describe('krok 5-0 B — „Połącz kursy” (K5 3–4)', () => {
   });
 });
 
+// 5D 4 (decyzja właściciela 2026-12-23; plansza 5D-3): wcześniejszy kurs dodany pomyłkowo w tej wizycie da się usunąć w całości —
+// bez przyczyny i notatek. Kurs z choć jednym punktem z wcześniejszej wizyty — odmowa jak dotąd.
+describe('5D 4 — „Usuń cały kurs” dodany w tej wizycie', () => {
+  const WCZESNIEJSZE = ['fikc-w10', 'fikc-k11'];
+  it('teksty planszy 5D-3 dosłownie: Włączenie, Zakończenie, przycisk, linia stanu', () => {
+    expect(T.kursUsunPytanie('6 l. 0 mies. – 8 l. 0 mies.')).toBe('Usunąć cały kurs leczenia 6 l. 0 mies. – 8 l. 0 mies.?');
+    expect(T.kursUsunSkutek(true, '10 l. 0 mies.', 0)).toBe('Tego punktu nie da się usunąć osobno — kurs zostałby bez „Włączenia '
+      + 'leczenia”. Wszystkie jego punkty dodano w tej wizycie, więc znikną z listy. Kurs od 10 l. 0 mies. zostaje bez zmian.');
+    expect(T.kursUsunSkutek(false, '10 l. 0 mies.', 2)).toBe('Tego punktu nie da się usunąć osobno — kursy leczenia stałyby się '
+      + 'sprzeczne. Wszystkie punkty tego kursu dodano w tej wizycie, więc znikną z listy. Kurs od 10 l. 0 mies. zostaje bez zmian. '
+      + 'Pomiary tych punktów znikną z historii pomiarów.');
+    expect([2, 5].map(T.kursUsunPrzycisk)).toEqual(['Usuń cały kurs (2\u00a0punkty)', 'Usuń cały kurs (5\u00a0punktów)']);
+    expect(T.kursUsunieto('6 l. 0 mies. – 8 l. 0 mies.', 2)).toBe('Usunięto kurs leczenia 6 l. 0 mies. – 8 l. 0 mies. (2 punkty).');
+  });
+  it('Włączenie i Zakończenie: cały kurs do usunięcia, nic do unieważnienia; lista wejścia nietknięta', () => {
+    for (const [id, kod] of [['fikc-w7', 'kurs-bez-wlaczenia'], ['fikc-z9', 'kursy-sprzeczne']]) {
+      const r = M.planUsunieciaKursu(DWA, id, WCZESNIEJSZE, kod);
+      expect([r.ok, r.tryb, ids(r.punkty), r.uniewaznione, ids(r.lista)])
+        .toEqual([true, 'usun', ['fikc-w7', 'fikc-k8', 'fikc-z9'], [], ['fikc-w10', 'fikc-k11']]);
+      expect(A.sprawdzZmiane(DWA, r.lista).ok).toBe(true);
+      expect(M.tekstPoKursie(r)).toBe('Usunięto kurs leczenia 7 l. 0 mies. – 9 l. 0 mies. (3 punkty).');
+    }
+    expect(ids(DWA)).toEqual(WSZYSTKIE);
+  });
+  it('linia stanu po usunięciu kursu: zapisana wizyta i nieudany zapis wizyty', () => {
+    const r = M.planUsunieciaKursu(DWA, 'fikc-w7', WCZESNIEJSZE, 'kurs-bez-wlaczenia');
+    const zmiana = [{ rodzaj: 'kurs', tryb: r.tryb, punkt: r.punkty[0], tekst: M.tekstPoKursie(r) }];
+    expect(M.komunikatPoZmianie(zmiana, 'edit', true).tekst)
+      .toBe('Usunięto kurs leczenia 7 l. 0 mies. – 9 l. 0 mies. (3 punkty). Wskaźniki przeliczone.');
+    expect(M.komunikatPoZmianie(zmiana, 'edit', false).tekst)
+      .toBe('Usunięcie kursu jest w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.');
+    expect(M.komunikatPoZmianie([{ ...zmiana[0], tryb: 'kurs' }], 'edit', false).tekst)
+      .toBe('Unieważnienie kursu jest w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.');
+  });
+  it('null: punkt kursu z wcześniejszej wizyty, wcześniejsze nieznane, punkt obecnego kursu, inna odmowa, przełącznik wyłączony', () => {
+    expect(M.planUsunieciaKursu(DWA, 'fikc-w7', [...WCZESNIEJSZE, 'fikc-k8'], 'kurs-bez-wlaczenia')).toBeNull();
+    expect(M.planUsunieciaKursu(DWA, 'fikc-w7', null, 'kurs-bez-wlaczenia')).toBeNull();
+    expect(M.planUsunieciaKursu(DWA, 'fikc-w10', [], 'kurs-bez-wlaczenia')).toBeNull();
+    expect(M.planUsunieciaKursu(DWA, 'fikc-w7', WCZESNIEJSZE, 'uszkodzone')).toBeNull();
+    expect(modelZDecyzja('operacjeNaKursach', 'false').planUsunieciaKursu(DWA, 'fikc-w7', WCZESNIEJSZE, 'kurs-bez-wlaczenia')).toBeNull();
+  });
+});
+
 describe('krok 5-0 — K5 5: podpowiedź w odmowie „Edytuj” Włączenia kolejnego kursu', () => {
   const edycjaOp = (L, id, zmianyWyboru) => {
     const p = L.find((x) => String(x.id) === String(id));

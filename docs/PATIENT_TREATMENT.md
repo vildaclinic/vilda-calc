@@ -429,6 +429,10 @@ i „Spróbuj ponownie”; moduł innej wersji — prośbę o odświeżenie apli
   `DECYZJE.usuwanieOstatniegoWWizycie`), a DocPro przy otwartej wizycie od 2026-12-08 też
   (P-GH-JEDYNY-DOCPRO, zdjęte tą zmianą). Od kroku 3 (R-02, niżej) usuwa się tylko punkt
   dodany w tej wizycie; punkt z wcześniejszej wizyty się unieważnia.
+- **Cały kurs dodany pomyłkowo w tej wizycie** (5D 4, decyzja właściciela 2026-12-23, P-GH-NGENLA-KONTROLA). Gdy „Usuń
+  punkt” dałby odmowę, bo kurs zostałby bez Włączenia albo kursy stałyby się sprzeczne, a wszystkie punkty tego kursu
+  dodano w otwartej wizycie, okno proponuje „Usuń cały kurs (2 punkty)” — bez przyczyny i bez notatki. Kurs z choć
+  jednym punktem z wcześniejszej wizyty: odmowa przy „Usuń punkt”, „Unieważnij cały kurs” przy punkcie wcześniejszym.
 - **Unieważnienie punktu z wcześniejszej wizyty** (R-02, decyzje właściciela 2026-12-08,
   P-GH-UNIEWAZNIENIE; `docs/clinical/EDM_AGENT_GUIDE.md`, § 2 pkt 2). W otwartej wizycie punkt,
   którego identyfikator jest na liście innej zapisanej wizyty tego pacjenta (nie w Koszu), ma
