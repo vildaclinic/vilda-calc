@@ -49799,6 +49799,50 @@ Mounjaro i Mysimba są zawsze poza ChPL, a bez potwierdzenia sekcja jest ukryta)
 
 **Wdrożenie.** Od razu przy wydaniu; sejf bez zmian. **Cofnięcie** = rewert PR.
 
+## Leczenie otyłości — „Zalecenia”: zgoda na lek poza ChPL przy każdym pacjencie (P-OTYLOSC-ZGODA-CHPL, SW 1.1.881, `obesity_therapy.js` 17, 2026-12-23)
+
+**Zmiana kliniczna: TAK** (kiedy pojawia się ostrzeżenie; plan, Z35). Granice wieku, dawki i teksty bez zmian. Kierunek
+wybrał właściciel 2026-12-23; akceptacja kliniczna w PR.
+
+**Dotąd.** Gdy wiek pacjenta jest poniżej wieku z ChPL, „Zalecenia” w DocPro pytają, czy wygenerować je mimo to. Zgoda była
+pamiętana dla leku, nie dla pacjenta. Dopóki strona DocPro nie wczytała się od nowa, następne dziecko poza wskazaniem
+dostawało zalecenia tego samego leku bez pytania. Pozostałe ostrzeżenia były: grupa „⚠️ Poza ChPL dla tego wieku”, ramka
+„Kwalifikacja / uwagi wg ChPL” i pierwszy punkt zaleceń „Stosowanie poza wskazaniami rejestracyjnymi ChPL…”.
+
+**Teraz.** Zgoda trwa, dopóki ten preparat jest wybrany. Zmiana pacjenta, „Wyczyść” i „Zamknij kartę” czyszczą obie listy, więc
+kasują też zgodę. Zmiana masy, wzrostu albo wieku przy wybranym leku zgody nie kasuje, jak dotąd (wyjątki bez zmian: puste
+pole wieku i wiek zgodny z ChPL).
+
+**Źródło.** Wiek ze wskazania w kontroli masy ciała — ChPL pkt 4.1: Wegovy od 12 lat, Saxenda od 6, Mysimba i Mounjaro od 18.
+Wersje dokumentów: P-OTYLOSC-LEKI-DANE (niżej). ChPL nie mówi o potwierdzaniu w programie; pytanie jest zabezpieczeniem
+aplikacji. **Populacja:** dzieci i młodzież poniżej wieku ze wskazania; u dorosłych pytanie się nie pojawia.
+
+**Przypadki** (dane fikcyjne; A 10 lat, 65 kg, 145 cm; B 9 lat, 58 kg, 138 cm; Wegovy, zgoda przy A).
+
+| Przypadek | Oczekiwany wynik | Przed poprawką |
+|---|---|---|
+| ZG-1: samodzielna `docpro.html`, B wczytany z „Bazy pacjentów” | pytanie „Wiek pacjenta (9 l.)…”; po odmowie brak zaleceń i tekstu do skopiowania | **pada**: B dostaje zalecenia bez pytania |
+| ZG-2: aplikacja (`app.html`), „Wyczyść”, potem B | jak wyżej | **pada** jak wyżej |
+| ZG-3: aplikacja, „Zamknij kartę pacjenta”, potem B | jak wyżej | **pada** jak wyżej |
+| ten sam pacjent: masa 65 → 66 kg, wiek 10 → 11 lat | bez pytania, zalecenia zostają | tak samo |
+| ten sam pacjent: preparat wyczyszczony i Wegovy wybrany ponownie; na samodzielnej `docpro.html` także po „Wczytaj ponownie”, bo wczytanie czyści listy | pytanie jeszcze raz (przyjęty skutek uboczny) | bez pytania |
+| 13 lat, Wegovy | bez pytania | tak samo |
+
+W aplikacji przejście wprost z A do B przez „Bazę pacjentów” pytało już wcześniej, bo DocPro wczytuje się wtedy od nowa. Testy:
+`tests/e2e/otylosc-zgoda-poza-chpl.spec.mjs`, `tests/unit/otylosc-zgoda-poza-chpl.test.mjs`.
+
+**Granice.**
+- Nadpisanie wieku wiekiem następnego dziecka, bez „Wyczyść” i bez zmiany pacjenta, nadal nie pyta: aplikacja nie odróżnia
+  tego od poprawki wieku u tego samego pacjenta. Gdy pole wieku zostanie najpierw opróżnione, zgoda znika: przy pustym polu
+  zalecenia jeszcze widać (bez zdania o stosowaniu poza ChPL), a po wpisaniu wieku poza ChPL znikają i ponowny wybór leku pyta.
+  Tak było też przed poprawką.
+- W aplikacji pytanie może pojawić się po powrocie do DocPro bez kliknięcia w listę. Dzieje się tak, gdy lekarz zmienił
+  substancję, wrócił do poprzedniej, nie wybrał preparatu i przeszedł na Start: kopia robocza sama wpisuje dawny preparat.
+  Przed poprawką pokazywały się wtedy zalecenia bez pytania. Po F5 w aplikacji takie okno pojawiało się już wcześniej.
+- Zmierzone w Chromium na komputerze; ZG-1–ZG-3 także w emulacji telefonu. Safari / iOS niezmierzone.
+
+**Wdrożenie.** Od razu przy wydaniu; zapis danych i sejf bez zmian. **Cofnięcie** = rewert PR.
+
 ## Leczenie otyłości — tabela czterech leków jako dane (P-OTYLOSC-LEKI-DANE, `vilda_otylosc_leki_dane.js`, 2026-12-23)
 
 **Podstawa.** Plan `docs/OTYLOSC_DO_KARTY_PLAN.md`, etap 3, krok 2a; decyzja właściciela DO10 z 2026-12-16: tabela
