@@ -469,8 +469,11 @@ test('B1 Leczenie preserves genuine GH and obesity monitors without inventing a 
   await expect(gh).toBeVisible();
   await expect(gh.getByRole('tab', { name: 'Przegląd', exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect(gh).toContainText('Leczony hormonem wzrostu (rhGH)');
+  // P-OTYLOSC-SEKCJA: Karta w Gabinecie pokazuje leczenie wybrane na liście, więc obie karty ogląda się po kolei.
   const obesity = treatment.locator('.vilda-ko-karta', { hasText: 'Wegovy' });
-  await expect(obesity).toBeVisible();
+  await expect(obesity).toHaveCount(1); await expect(obesity).toBeHidden();
+  await treatment.locator('.vpt-switcher [role="tab"]', { hasText: 'Wegovy' }).click();
+  await expect(obesity).toBeVisible(); await expect(gh).toBeHidden();
   await expect(obesity.getByRole('tab', { name: 'Przegląd', exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect(obesity).toContainText('Leczenie otyłości');
   const legacyOnly = await treatmentState(frame, id);
