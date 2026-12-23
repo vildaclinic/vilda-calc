@@ -714,7 +714,7 @@ describe('blokada bez żadnych danych', () => {
   // Lekarz zaczął pisać, zanim plan się potwierdził. Te dane należą do bieżącego planu.
   it('znika mimo wpisu zaczętego przed potwierdzeniem planu, a wpis trafia do nowego szkicu', async () => {
     const h = await pusta(null, { plan: 'pending' });
-    h.win.vildaPersistFlushNow = vi.fn(() => h.wpisz());
+    h.win.vildaPersistFlushNow = vi.fn();
     h.pola.weight.value = '30';
     h.zmienPlan('free');
     expect(h.zapisy.readMainSession()).toBeNull();
@@ -724,7 +724,8 @@ describe('blokada bez żadnych danych', () => {
     expect(h.blokada()).toBe(false);
     expect(h.pola.weight.value).toBe('30');
     expect(h.win.vildaPersistFlushNow).toHaveBeenCalledWith({ force: true });
-    expect(JSON.parse(h.session.getItem(SZKIC))._vildaGrowthPlan).toBe('free');
+    // Bez następnego znaku: szkic tej karty też zapisuje się od razu.
+    expect(JSON.parse(h.session.getItem(SZKIC))).toMatchObject({ _vildaGrowthPlan: 'free', user: { weight: 30 } });
   });
 
   for (const [opis, dalej] of [
@@ -734,6 +735,7 @@ describe('blokada bez żadnych danych', () => {
     // Drugi panel nie wczytał się do końca, więc blokada nie mogła zniknąć wcześniej.
     const h = await pusta(null, { plan: 'pending', przed: karta => { karta.session.setItem(KARTA, PACJENT); } });
     h.win.vildaPersistFlushNow = vi.fn();
+    h.win.vildaSession.saveNow = vi.fn();
     h.pola.weight.value = '30';
     dalej(h);
     h.session.removeItem(KARTA);
@@ -745,6 +747,7 @@ describe('blokada bez żadnych danych', () => {
     expect(h.blokada()).toBe(true);
     expect(h.pola.weight.value).toBe('30');
     expect(h.win.vildaPersistFlushNow).not.toHaveBeenCalled();
+    expect(h.win.vildaSession.saveNow).not.toHaveBeenCalled();
   });
 
   it('bez żadnych danych w szkicu nie ma pytania o szkic, nawet gdy blokada musi zostać', async () => {
@@ -852,7 +855,8 @@ describe('blokada bez żadnych danych', () => {
       expect(h.api.releaseEmptyGrowthConflict()).toBe(!inny);
       expect(h.blokada()).toBe(!!inny);
       expect(drugi.pola.name.value).toBe(inny);
-      expect(h.session.getItem(SZKIC) === null).toBe(!inny);
+      const { _vildaGrowthPlan: plan, user } = JSON.parse(h.session.getItem(SZKIC));
+      expect([plan, user.weight ?? null]).toEqual(inny ? ['pro', null] : ['free', 30]);
     }
   });
 

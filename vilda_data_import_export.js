@@ -962,7 +962,8 @@ function releaseEmptyGrowthConflict(touched){
     const typing=touched===true||/^(input|select|textarea)$/i.test(r.document.activeElement?.tagName||"");
     released.forEach(view=>view.document.dispatchEvent(new view.CustomEvent("vilda:growth-editor-released",{detail:{touched:typing&&view===r}})));
     if(growthConflict())return false;
-    if(typed)r.vildaPersistFlushNow?.({force:true});
+    // Zapis czekający od wpisu mógł przepaść razem z blokadą, więc oba szkice zapisują się od razu.
+    if(typed){r.vildaPersistFlushNow?.({force:true});r.vildaSession?.saveNow?.({force:true})}
     return true;
   }catch(error){l("vilda_data_import_export:release-empty-growth-conflict",error);return false}
 }
