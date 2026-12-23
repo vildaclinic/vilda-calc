@@ -2886,3 +2886,47 @@ describe('P-OTYLOSC-PORZADEK — dwie wersje wpisu na ekranie Karty', () => {
     });
   });
 });
+
+// GROWTH-PRED-REINEHR, „Zero to brak danych” (zgoda właściciela 2026-12-23): „Analiza” czyta prognozy zapisane z wizytą bez przeliczenia.
+// Wizyty zapisane przed poprawką „bez aktualnego wzrostu nie ma prognozy” mają Reinehra z wynikiem 0 cm: to brak wyniku.
+describe('„Analiza” GH: zapisana prognoza 0 cm i wzrost rodzica 0 cm to brak danych', () => {
+  const bp = { available: true, predictedAdultHeightCm: 172.4, predictionIntervalLowerCm: 167.1, predictionIntervalUpperCm: 177.7 };
+  const reinehr = (cm) => ({ available: true, predictedAdultHeightCm: cm, currentHeightCm: cm === 0 ? 0 : 150, percentAdultHeight: 85.8 });
+  const RODZICE = { motherHeight: '165', fatherHeight: '180' };
+  function analiza(data, rodzice = RODZICE) {
+    const zaawansowane = { ...rodzice, data };
+    const przed = JSON.stringify(zaawansowane);
+    const K = karta();
+    K.okno.vildaMpSdsStats = (mph) => ({ sd: (mph - 176) / 7, percentile: 50 }); // atrapa rdzenia mpSDS
+    const k = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, { zaawansowane });
+    expect(JSON.stringify(zaawansowane), 'zapis wizyty bez zmian').toBe(przed);
+    return { kafel: k.kafel, tresc: tekst(k.gh.widok('analiza')) };
+  }
+
+  it.each([[0], [-5.8]])('dawny zapis „Reinehr %s cm” nie ma kafla; inne metody i MPH zostają', (cm) => {
+    const a = analiza({ bayleyPinneau: bp, reinehr: reinehr(cm) });
+    expect(a.kafel('Reinehr')).toBeNull();
+    expect(a.kafel('Bayley-Pinneau').v).toContain('172,4');
+    expect(a.kafel('Potencjał genetyczny (MPH)').v).toContain('179');
+    expect(a).toEqual({ ...analiza({ bayleyPinneau: bp }), kafel: expect.any(Function) });
+  });
+
+  it('jedyną zapisaną prognozą jest 0 cm: ta sama wskazówka co bez prognozy', () => {
+    expect(analiza({ reinehr: reinehr(0) }).tresc).toBe(analiza({}).tresc);
+    expect(analiza({ reinehr: reinehr(0) }, {}).tresc).toContain('Prognoza pojawi się tutaj po policzeniu');
+  });
+
+  it('prawdziwa zapisana prognoza zostaje: Reinehr 174,8 cm', () => {
+    expect(analiza({ reinehr: reinehr(174.8) }).kafel('Reinehr').v).toContain('174,8');
+  });
+
+  it.each([['0'], [0], ['-5']])('wzrost rodzica %s: bez MPH, mpSDS i różnicy „vs MPH”, jak przy pustym polu', (brak) => {
+    for (const rodzic of ['motherHeight', 'fatherHeight']) {
+      const zero = analiza({ bayleyPinneau: bp }, { ...RODZICE, [rodzic]: brak });
+      expect(zero.kafel('Potencjał genetyczny (MPH)')).toBeNull();
+      expect(zero.tresc).toBe(analiza({ bayleyPinneau: bp }, { ...RODZICE, [rodzic]: null }).tresc);
+      expect(zero.tresc).toContain('Uzupełnij wzrost rodziców (edycja karty)');
+      expect(zero.tresc).not.toContain('odniesienie do wzrostu rodziców (MPH');
+    }
+  });
+});
