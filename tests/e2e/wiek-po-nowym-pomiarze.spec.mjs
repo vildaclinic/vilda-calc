@@ -1,6 +1,6 @@
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, fictionalPatient, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, fictionalPatient, loadPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 
 // P-WIEK-NOWY-POMIAR (decyzja właściciela 2026-11-15). Po „Nowy pomiar” wiek pacjenta nie trafiał do sesji wspólnej,
 // z której Jednostki lab. czytają pacjenta: przy przejściu w ciągu ok. 3 s, a w powłoce przy drugim i kolejnym
@@ -33,6 +33,9 @@ async function przelicznik(page, shell) {
   else await page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' });
   const lab = shell ? await shellFrame(page, 'Jednostki laboratoryjne') : page;
   await lab.waitForLoadState('load');
+  // Lab w powłoce doładowuje moduł konta po starcie ramki i nie dostaje fikcyjnego planu z init-skryptu.
+  // Pacjenta odczytuje dopiero po potwierdzeniu planu (#1366, #1367) — jak w lab-zmiana-pacjenta.spec.mjs.
+  if (shell) await useSavedFixturePlan(lab);
   await expect.poll(() => lab.evaluate(() => window.VildaSession?.getPatient?.()?.name ?? null).catch(() => null)).toBe('Fikcyjny Beata');
   return lab;
 }
@@ -94,6 +97,7 @@ for (const shell of [true, false]) {
       if (p && p.byId) { delete p.byId.age; delete p.byId.ageMonths; }
     }, { force: true }));
     await lab.goto(lab.url(), { waitUntil: 'load' });
+    if (shell) await useSavedFixturePlan(lab);
     await expect.poll(() => lab.evaluate(() => ({
       patientId: sessionStorage.getItem('vildaCurrentPatientId'), patient: window.VildaSession?.getPatient(),
     }))).toMatchObject({ patientId: fixture.ids.b, patient: { name: 'Fikcyjny Beata', age: null, ageMonths: null } });

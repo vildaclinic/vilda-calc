@@ -75,6 +75,11 @@ describe('P-MODALE: powłoka chowa dock, gdy modal z iframe\'a sięga pod dock',
     expect(projectDock([overlay({ ...details, css: { display: 'none' } })], true)).toBe(false);
     expect(projectDock([overlay({ ...details, id: 'small-dialog' })])).toBe(false);
   });
+  it('hides the dock for „Sprawdź pomiary”, narrower than 90% of the screen on phones up to 375 px, but not after closing', () => {
+    const review = { tagName: 'DIALOG', id: 'gbGrowthReview', width: 345, open: true };
+    expect(projectDock([overlay(review)])).toBe(true);
+    expect(projectDock([overlay({ ...review, open: false })], true)).toBe(false);
+  });
   it('keeps the dock for a closed native dialog or a small non-modal panel', () => {
     expect(projectDock([overlay({ height: 220, tagName: 'DIALOG', open: false })])).toBe(false);
     expect(projectDock([overlay({ height: 220 })])).toBe(false);

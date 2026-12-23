@@ -2,12 +2,37 @@
 
 Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii `vilda-calc` (`audyt`, `main` i 73 gałęzie) oraz prywatnych repozytoriów właściciela dostępnych przez GitHub (P-ZRODLA, polecenie właściciela 2026-09-29).
 
+## P-PARA-POMIARU w sejfie (23.12.2026)
+
+Najbardziej zewnętrzna warstwa łańcucha to `tools/para-pomiaru-vault-delta.mjs`.
+Działa po P-WIEK-KOSTNY-ZAPIS (baza `c52cbcc9…`); nakłada ją i zdejmuje
+`tools/session-restore-vault-delta.mjs`. W bramie zapisu P14 (`Bb6`) dodaje jedno wywołanie funkcji `BpaKopie`
+i przekazuje jej decyzję formularzowi w polu `kopia` przyjętego pomiaru. O kopii rozstrzyga `MeasurementIntakeCopy`
+z warstwy „Kopia pomiaru w spożyciu przy korekcie w Karcie”.
+Czytelnym źródłem `BpaKopie` jest `tools/para-pomiaru-vault.fragment.txt`. Warstwa
+odtwarza poprzedni obraz bajt w bajt. Polecenia zapisu i kontroli są te same co
+niżej. Blok natywny bez zmian. Testy: `tests/unit/para-pomiaru-sejf.test.mjs`
+i `tests/unit/para-pomiaru-vault-boundary.test.mjs`.
+
+## P-WIEK-KOSTNY-ZAPIS w sejfie (22.12.2026)
+
+Warstwa `tools/wiek-kostny-zapis-vault-delta.mjs` działa po „Kopii pomiaru w spożyciu
+przy korekcie w Karcie” (baza `61c5fb1c…`), a nad nią leży tylko P-PARA-POMIARU.
+Obie nakłada i zdejmuje `tools/session-restore-vault-delta.mjs`. Zmienia bramę zapisu P14
+(`Bb6`), przegląd „Sprawdź pomiary” (`VildaGrowthHistory.review` i `resolve`)
+i dodaje funkcje `BbaLata`, `BbaZ`, `BbaJeden`, `BbaDawny` i `BbaWizyta`,
+których czytelnym źródłem jest `tools/wiek-kostny-zapis-vault.fragment.txt`.
+Pozostałe podstawienia są zapisane wprost w narzędziu. Warstwa odtwarza
+poprzedni obraz bajt w bajt. Polecenia zapisu i kontroli są te same co niżej.
+Blok natywny bez zmian. Test: `tests/unit/wiek-kostny-zapis-vault-boundary.test.mjs`.
+
 ## P-TEMPO-GH-KOPIA w sejfie (21–22.12.2026)
 
 Czytelnym źródłem aktualnej funkcji `VildaGrowthHistory.tempoMeasurements`
 w `vilda_vault.js` jest `tools/tempo-gh-kopia-vault.fragment.txt`. Narzędzie
-`tools/tempo-gh-kopia-vault-delta.mjs` jest przedostatnią warstwą łańcucha. Nad nią
-leży tylko „Kopia pomiaru w spożyciu przy korekcie w Karcie”, opisana niżej. Warstwa
+`tools/tempo-gh-kopia-vault-delta.mjs` nakłada warstwę, nad którą leżą kolejno
+„Kopia pomiaru w spożyciu przy korekcie w Karcie”, P-WIEK-KOSTNY-ZAPIS
+i P-PARA-POMIARU. Warstwa
 działa po warstwie przywracania sesji (baza `aef299c5…`), zastępuje
 fragment z `tools/tempo-vault-history.fragment.txt`, wiersze osi czasu
 Historii (`MeasurementTimeline`, `MeasurementTimelineVelocity`
@@ -33,9 +58,9 @@ i `tests/unit/tempo-gh-kopia-vault-boundary.test.mjs`.
 
 Czytelnym źródłem funkcji `MeasurementIntakeCopy` w `vilda_vault.js` jest
 `tools/intake-copy-correction-vault.fragment.txt`. Narzędzie
-`tools/intake-copy-correction-vault-delta.mjs` jest najbardziej zewnętrzną warstwą
-łańcucha: przy zdejmowaniu idzie pierwsze, przy nakładaniu ostatnie, na wynik warstwy
-P-TEMPO-GH-KOPIA (baza `9130a999…`, wynik `4f65fd7e…`). Zmienia też wskazanie kopii
+`tools/intake-copy-correction-vault-delta.mjs` nakłada się na wynik warstwy P-TEMPO-GH-KOPIA (baza `9130a999…`, wynik
+`61c5fb1c…`), a nad nią leżą P-WIEK-KOSTNY-ZAPIS
+i P-PARA-POMIARU. Zmienia też wskazanie kopii
 w osi czasu (`intakeCopy`) oraz `MeasurementMutation`, `MeasurementEdit`
 i `MeasurementRemove`. Reguła: „K13 w Karcie pacjenta” w `docs/clinical/ALGORITHMS.md`.
 
@@ -127,6 +152,39 @@ szkic czeka jeszcze na dane wizyty.
 Artefaktu nie przebudowano. Próby:
 `tests/unit/kalkulatory-odnowienie-planu.test.mjs`
 i `tests/e2e/kalkulatory-odnowienie-pro.spec.mjs`.
+
+**Zmiana planu w otwartej karcie (22.12.2026).** Baza: `audyt`
+`950340d6` z PR #1379 (`7c8699b2`). Zmiany są czytelnymi fragmentami
+wpisanymi ręcznie. Nie odtwarza ich `tools/apply-growth-persistence.mjs`.
+
+- `releaseClearedGrowthEditor()` w `vilda_persistence_adapter.js`: po „Wyczyść”
+  zdejmuje blokadę tylko wtedy, gdy w pamięci karty przeglądarki nie ma już
+  szkicu. Okno powłoki wywołuje ją po „Wyczyść” w otwartym panelu.
+- `growthConflictContent()` w `vilda_data_import_export.js`: podaje, czy są dane
+  do odrzucenia (`draft`), czy ich nie ma (`empty`). Gdy nie da się tego ocenić,
+  podaje `draft`. W powłoce pyta też pozostałe panele przez `pageHoldsEntries()`,
+  bo „Wyczyść” obejmuje je wszystkie, a w blokadzie ich pola nie trafiają do
+  wspólnego szkicu. Bieżące pola strony ocenia ta sama reguła co szkic
+  (`payloadMayHoldData()`), więc liczy się też samo ciśnienie albo obwód.
+  Wartości domyślne pustego Klirensu i karty bisfosfonianów się nie liczą.
+  `discardGrowthConflict()` działa tylko przy ustalonym planie.
+  Czyści stronę jej własnym „Wyczyść” i odnawia wybór pacjenta, który czekał na
+  odpowiedź. Nieaktualny wybór niczego nie usuwa.
+- `restoreSharedStateImmediately()` w `vilda_persist_runtime.js`: panel otwarty po
+  zmianie planu nie usuwa szkicu z innego planu. Usuwa tylko szkic bez danych pacjenta.
+- `getCurrentDecision()` w `vilda_save_status_indicator.js`: w konflikcie nadal
+  `ready:false`, z dodatkowym polem `planConflict`.
+- `VildaGuardDiscardPlanDraft()` w `vilda_unsaved_guard.js`: teksty i przebieg okna.
+- `saveReadinessMessage()` w `vilda_data_import_export.js`: powód, dla którego nie
+  można zapisać danych. Nowa wizyta (`manualSaveReason()`) podaje w konflikcie ten
+  sam tekst zamiast prośby o czekanie.
+- Pacjent wybrany w Klirensie lub DocPro otwiera się na stronie Start. Po
+  odrzuceniu danych `Sn_homePatient()` w `vilda_shell.js` czeka, aż Start odtworzy
+  datę urodzenia. „Wyczyść” w jednym panelu każe pozostałym sprawdzić logowanie.
+  `bindPatientLoadPresentation()` w `vilda_data_import_export.js` przerywa z tego
+  powodu wczytywanie tylko po zmianie konta lub sesji.
+- Próby: `tests/unit/zmiana-planu-*.test.mjs`
+  i `tests/e2e/zmiana-planu-*.spec.mjs`.
 
 ## Uprawnienia edytora szablonów Notatnika
 
@@ -4875,7 +4933,9 @@ Czytelnym źródłem zmian obsługi sesji w `vilda_vault.js` jest
 `tools/session-restore-vault-delta.mjs` nakłada tę warstwę po warstwie
 tempa wzrastania i odtwarza poprzedni obraz do kontroli historycznych.
 Po niej działają kolejno warstwy P-TEMPO-GH-KOPIA (`tools/tempo-gh-kopia-vault-delta.mjs`)
-i kopii pomiaru w spożyciu (`tools/intake-copy-correction-vault-delta.mjs`).
+kopii pomiaru w spożyciu (`tools/intake-copy-correction-vault-delta.mjs`),
+P-WIEK-KOSTNY-ZAPIS (`tools/wiek-kostny-zapis-vault-delta.mjs`)
+i P-PARA-POMIARU (`tools/para-pomiaru-vault-delta.mjs`).
 Sprawdzenie odtwarzalności: `node tools/pro-growth-vault-delta.mjs` oraz
 `node tools/check_clinical_workspace_boundary.mjs`. Blok natywny bez zmian.
 Kontrole FS2–FS2k, `auth-boot-readiness.test.mjs`, `przerwana-praca-adapter.test.mjs`
@@ -6125,6 +6185,24 @@ oraz wariant „odtworzenie” w `tests/e2e/docpro-zapisz-i-zamknij*.spec.mjs`.
 
 Wersje: `npm run podbij-wersje` względem `audyt` `5ece6e6`: `app.js` 246, `vilda_shell.js` 107, SW 1.1.758 → 1.1.759.
 
+## Łatka P-SPOZYCIE-F5 — sesja zapisana przed końcem obliczenia spożycia ma wiersze z tabeli (`vilda_data_import_export.js` 175 → 176, SW 1.1.857, 2026-12-22, zlecenie właściciela)
+
+Zlecenie właściciela (2026-12-22): F5 zaraz po wpisaniu pomiaru usuwało historię „Szacowanego spożycia energii”.
+**Zmiana kliniczna: NIE** (integralność sesji roboczej). Przyczyna, reguła, przypadek, granice i testy:
+`docs/clinical/ALGORITHMS.md`, P-SPOZYCIE-F5. Zmiana wprost w artefakcie, bez ponownej minifikacji.
+
+### `vilda_data_import_export.js`
+
+| Kotwica | Co wstawiono | Dlaczego |
+|---|---|---|
+| Przed `const CURRENT_USER_READONLY_CAPTURE=Object.freeze({});` (czytelny obszar kolektora) | Nowa funkcja `uncalculatedIntakeHistory(user)` z komentarzem `P-SPOZYCIE-F5`. Czyta niezablokowane wiersze tabeli przez `VildaEstimatedIntake.readIntakeRows`, bieżący pomiar przez `Ae` z zebranych danych `user`, a kształt nadaje `VildaEstimatedIntakeRuntime.buildEstimatedIntakeWindowHistory`. Brak tabeli, modułów albo błąd: `null` | Do końca obliczenia jedynym pełnym zapisem historii jest formularz |
+| `const B={pal:…,history:Array.isArray(r.intakeHistory)?de(r.intakeHistory):` w `collectUserData` (`Ee`) | `null` → `uncalculatedIntakeHistory(S)` | Sesja główna i porównania stanu zapisu dostają te same wiersze, które zatwierdzi obliczenie |
+
+Testy: `tests/unit/spozycie-f5-historia.test.mjs`, `tests/e2e/spozycie-f5-po-pomiarze.spec.mjs`; dostosowane pomocniki
+`tests/support/spozycie-sesja-glowna.mjs` i `tests/support/docpro-zapisz-i-zamknij.mjs`.
+
+Wersje: `npm run podbij-wersje` względem `audyt` `f80501b`: `vilda_data_import_export.js` 176, SW 1.1.856 → 1.1.857.
+
 ## Łatka P-ZAKONCZ-WIZYTE-ODCISK — porównanie archiwum wizyty pomija odcisk obliczeń zaawansowanego wzrastania (`vilda_data_import_export.js` 146 → 147, SW 1.1.763, 2026-12-14, decyzja właściciela)
 
 Decyzja właściciela (2026-12-14): „ZW 1–2 według rekomendacji”. **Zmiana kliniczna: NIE.** Przyczyna, reguła, skutki
@@ -6480,7 +6558,8 @@ W `vilda_data_import_export.js` operacja `_ensureCurrentMeasurementInHistory`
 kopie wiersza w tabelach `advanced` i `growthBasic`. Do `dateISO` trafia
 tylko poprawny dzień z `user.measuredAtISO`. Brakującej daty nie uzupełniamy
 datą konsultacji, zapisu ani dniem obliczonym z wieku. Reguła GH
-P-GH-NOWY-POMIAR nadal zapobiega dopisaniu ręcznego wiersza punktu GH.
+P-GH-NOWY-POMIAR nadal zapobiega dopisaniu ręcznego wiersza punktu GH,
+chyba że punkt nie ma wieku kostnego tej wizyty (P-WIEK-KOSTNY-ZAPIS).
 W `Lt` pomijamy pojedynczą automatyczną kopię bieżącego pomiaru z tym
 samym potwierdzonym dniem, miesiącem wieku, wzrostem i masą (10 A).
 Odtwarzanie chroni niezależne wiersze z własnym identyfikatorem, datą,
@@ -6785,3 +6864,30 @@ Plansze K4 i K5 („Przywróć”, pytanie w oknie wpisu) wchodzą w trzecim PR 
 `tests/unit/otylosc-skok-lifetime.test.mjs` uruchamia wycinek monitora bez bloku dziennika i podstawia mu `Dzplan`. Wersje `?v=`,
 precache i `SW_VERSION` ustawił `npm run podbij-wersje`; po nim `node tools/clinical-audit-auth-delta.mjs --write`, bo zmienił się
 `vilda_auth_ui.js`.
+
+## Łatka P-OTYLOSC-PROG-DOKLADNY — redukcja równa progowi jest osiągnięta (`obesity_response_criteria.js` 6 → 7, `vilda_postepy_doroslego.js` 10 → 11, SW 1.1.863, 2026-12-22)
+
+Reguła, przypadki i granice: `docs/clinical/ALGORITHMS.md`, wpis P-OTYLOSC-PROG-DOKLADNY. `vilda_postepy_doroslego.js` jest czytelnym
+źródłem (funkcja `siegaProgu`). W `obesity_response_criteria.js` zmiana jest wprost w artefakcie; każda kotwica występuje raz.
+
+| Kotwica | Było | Jest |
+|---|---|---|
+| `evaluate`, kryterium BMI albo z‑score | `o!=null&&o<=-a.thresholdPct)i=o` | `o!=null&&o<=-a.thresholdPct+1e-9)i=o` |
+| `evaluate`, wynik | `var k=i<=-a.thresholdPct;` | `/* 1e-9: … */var k=i<=-a.thresholdPct+1e-9;` |
+
+## Łatka P-GH-TREND-TELEFON — „Trend dawki” na telefonie i tablecie (`vilda_auth_ui.js`, `vilda_auth_ui.css`, 2026-12-23, decyzje właściciela TD 1–5)
+
+Reguły i testy: `docs/clinical/ALGORITHMS.md`, „P-GH-TREND-TELEFON”. Nowy blok `Td_*` jest czytelny i stoi tuż przed `Pl`
+(`Td_wykresy`, `Td_panel`, `Td_lewy`, `Td_podpisy`, `Td_lata`, `Td_tabela`, `Td_obserwuj`, `Td_kursami`). Miejsca w części minifikowanej:
+
+| Kotwica | Było | Jest | Dlaczego |
+|---|---|---|---|
+| `gl(t,a)`, linia IGF-1 | `V.appendChild(Tt("polyline",{points:ut.map(…)…}))` | `Td_kursami(ut).forEach(function(Td_g){V.appendChild(Tt("polyline",{points:Td_g.map(…)…}))})` | Linia nie łączy dwóch kursów leczenia (decyzja 4). |
+| `ml(t,a)`, linia IGF-1 | `$.appendChild(Tt("polyline",{points:ot.map(…)…}))` | to samo przez `Td_kursami(ot)` | jw. |
+| `Pl`, kolejność punktów | `.sort(function(u,h){return u.ageM-h.ageM})` | `…return u.ageM-h.ageM\|\|(u.Gw_kurs\|\|0)-(h.Gw_kurs\|\|0)…` | Zakończenie i następne Włączenie w jednym miesiącu: jedna przerwa bez względu na kolejność zapisu. |
+| `Pl`, `o(u,h,v)` | legenda `n.appendChild(e("div",…,x))`, tabela `n.appendChild(xl(u,h))` | `Td_leg=…`, `Td_tab=…` i `Td_sz=0` (szerokość wąskiego miejsca, 0 — układ dla komputera) | Legendę zdejmuje, a tabelę podmienia zmiana układu. |
+| `Pl`, `S()` | `W.appendChild(m?gl(u):ml(…,{refRange:…}))` | `W.appendChild(Td_sz?Td_wykresy(Td_u,Td_sz,{pct:m,podanie:Gi,pasmo:Td_p}):m?gl(u):ml(Td_u,{refRange:Td_p}))` | Jedno miejsce rysowania dla obu układów; `Td_u` i `Td_p` to dotychczasowe argumenty `ml`. |
+| `Pl`, po tabeli | — | `Kg_k&&Td_obserwuj(n,function(Td_w){…})` | Zmiana układu przy progu 560 px, tylko w karcie leczenia. |
+
+**Granice.** Punkty, procenty, sejf, zapis i synchronizacja bez zmian. Wersje `?v=`, precache i `SW_VERSION` ustawił
+`npm run podbij-wersje`; po nim `node tools/clinical-audit-auth-delta.mjs --write`, bo zmienił się `vilda_auth_ui.js`.

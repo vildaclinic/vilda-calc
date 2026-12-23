@@ -129,8 +129,8 @@ Decyzja właściciela: „Etap 3, karta leczenia GH” (2026-11-21), według mak
 - Przegląd: kafelki Preparat i dawka, Czas leczenia (bez Włączenia „Czas od 1. punktu”), Tempo wzrastania, Odpowiedź
   (ΔhSDS) — z tych samych obliczeń co pola podsumowania i kafelki panelu (bieżący kurs), komputer 1 × 4, telefon 2 × 2.
 - Trend dawki: dzisiejszy „Trend leczenia GH” w białej ramce, bez własnego nagłówka; znika z „Siatek centylowych”, gdy
-  karta go pokazuje. Analiza: panel „Dane analityczne” rozwinięty, bez belki, z cichą linią „program · preparat ·
-  ostatnia kontrola”.
+  karta go pokazuje; od 2026-12-23 na telefonie i tablecie dwa wykresy i tabela z „% zalecanej” (P-GH-TREND-TELEFON).
+  Analiza: panel „Dane analityczne” rozwinięty, bez belki, z cichą linią „program · preparat · ostatnia kontrola”.
 - Widok zostaje po odświeżeniu po synchronizacji; nowe otwarcie Karty — „Przegląd”. Przycisk notatki GH: „↗ Trend dawki /
   punkt GH” — bez punktu GH zakładka „Leczenie” z kartą na „Trendzie dawki” (bez karty z trendem — „Siatki centylowe”),
   z punktem — DocPro jak dotąd. Karta otyłości, pasek leczenia i reszta Karty bez zmian.
