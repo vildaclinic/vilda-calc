@@ -129,6 +129,10 @@ function harness({
     });
   }
   win.ghCancelRetroForm = () => { wywolania.push({ at: now, modul: 'ghMonitor', fn: 'ghCancelRetroForm' }); };
+  // Monitor otyłości: przy wywołaniu zapisuje, co stoi wtedy w polach (kolejność: najpierw pola, potem koniec edycji).
+  win.obesityTherapyMonitorZakonczEdycje = () => {
+    wywolania.push({ at: now, modul: 'obesityMonitor', fn: 'zakonczEdycje', arg: els.obesityDose ? els.obesityDose.value : undefined });
+  };
   class Observer {
     constructor(callback) { this.callback = callback; observers.push(this); }
     observe() {}
@@ -488,6 +492,15 @@ describe('6. reset pól kart (vildaDocproKartyApi.resetFields)', () => {
     expect(h.els.ghRetroType.value).toBe('start');
     expect(h.els.ghRetroWeight.zdarzenia).toEqual(['input', 'change']);
     expect(h.wywolania.filter(w => w.fn === 'ghCancelRetroForm')).toHaveLength(1);
+  });
+
+  // P-OTYLOSC-FORMULARZ-PACJENT: trwająca edycja punktu przy pustych już polach nadpisywała ten punkt nową wizytą.
+  it('monitor leczenia otyłości: edycja punktu kończy się razem z resetem pól, po ich wyczyszczeniu', () => {
+    const h = harness({ pola: polaKart() });
+    h.start();
+    expect(h.els.obesityDose.value).not.toBe('');
+    h.karty().resetFields();
+    expect(h.wywolania.filter(w => w.modul === 'obesityMonitor')).toEqual([{ at: expect.any(Number), modul: 'obesityMonitor', fn: 'zakonczEdycje', arg: '' }]);
   });
 
   it('karta antybiotyku: reset modułu z ukryciem karty, sekcja gotowych zaleceń usunięta, suwak dawki bez zakresu poprzedniego leku', () => {

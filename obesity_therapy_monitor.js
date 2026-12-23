@@ -338,6 +338,14 @@ try {
   document.addEventListener("vilda:persist-restored", function () { Dzplan(450); });
   setTimeout(Dzstart, 900);
 } catch (e) { /* bez dokumentu (testy) */ }
+/* P-OTYLOSC-FORMULARZ-PACJENT (2026-12-23): reset pól kart (docpro_state_persist.js: wczytanie pacjenta, „Wyczyść”, zmiana
+   pacjenta w innej ramce) kończy też edycję punktu. Dzzew() kończy ją tylko wtedy, gdy punktu nie ma na nowej liście, więc
+   po ponownym wczytaniu tego samego pacjenta albo po wczytaniu kopii jego karty nowa wizyta, wpisana w puste już pola,
+   nadpisywała punkt edytowany wcześniej. Bez rysowania listy z dziennika i bez zapisu: lista może tu jeszcze należeć do
+   poprzedniego pacjenta. Bez edycji nic się nie dzieje — komunikat o nieudanym zapisie ma zostać na ekranie. */
+try {
+  window.obesityTherapyMonitorZakonczEdycje = function () { if (Es) Ec(); };
+} catch (e) { d(e); }
 /* P-OTYLOSC-SKOK (etap 2 projektu „Leczenie otyłości — wpisy poza wizytą”, decyzje właściciela 2026-11-19):
    skok z Karty pacjenta — „Edytuj w DocPro →”, „Dodaj ponownie w DocPro →”, „Włączenie w DocPro →”. Pacjenta wczytuje
    vilda_skok_docpro.js (wpis vilda:gh-jump z polem obesity), potem woła tę funkcję. Tu: karta „Leczenie otyłości”

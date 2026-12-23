@@ -736,8 +736,8 @@
   "sha256": "71f5a586671ca1478e91b1bf6593bc7215f142dd1dd6ad8b8c6488d499369fff"
  },
  "docpro_state_persist.js": {
-  "v": 11,
-  "sha256": "ff2838ab0578fc8da1a73afc6de8a54b53f283170ea3193523648d9046623833"
+  "v": 12,
+  "sha256": "bdaf3eab1bb668331f2b60aab9fbbae7ec80b6402dabd700ee50441c12ea66f0"
  },
  "ds_lms.js": {
   "v": 4,
@@ -1064,8 +1064,8 @@
   "sha256": "0a8e1c8a5d6611b0a4c62cbe391ad70d0a88fc21151bbef853e6c21b26d8f82f"
  },
  "obesity_therapy_monitor.js": {
-  "v": 38,
-  "sha256": "f77c471ef7f9ce6a8ac7a046c4c480a0a952f508fbf4ba538300f318296a365d"
+  "v": 39,
+  "sha256": "ab5290a8ed86e984fce29241dcd2262081479344e3ae64e2f5bbd5c8569c8e0b"
  },
  "pdfmake.min.js": {
   "v": 1,

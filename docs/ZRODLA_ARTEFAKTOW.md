@@ -6788,3 +6788,14 @@ Plansze K4 i K5 („Przywróć”, pytanie w oknie wpisu) wchodzą w trzecim PR 
 `tests/unit/otylosc-skok-lifetime.test.mjs` uruchamia wycinek monitora bez bloku dziennika i podstawia mu `Dzplan`. Wersje `?v=`,
 precache i `SW_VERSION` ustawił `npm run podbij-wersje`; po nim `node tools/clinical-audit-auth-delta.mjs --write`, bo zmienił się
 `vilda_auth_ui.js`.
+
+## Łatka P-OTYLOSC-FORMULARZ-PACJENT — formularz punktu nie przechodzi na następnego pacjenta (`obesity_therapy_monitor.js` 38 → 39, `docpro_state_persist.js` 11 → 12)
+
+Zmiany wprost w publikowanych plikach, bez ponownej minifikacji. Opis i przypadki: `docs/clinical/ALGORITHMS.md`,
+P-OTYLOSC-FORMULARZ-PACJENT.
+
+| Plik | Miejsce | Zmiana |
+|---|---|---|
+| `obesity_therapy_monitor.js` | czytelny blok między nasłuchami dziennika a P-OTYLOSC-SKOK | nowe `window.obesityTherapyMonitorZakonczEdycje`: gdy trwa edycja (`Es`), woła `Ec()`; bez `Dzrysuj()`, które po zmianie pacjenta w innej ramce zapisałoby listę poprzedniego pacjenta we wspólnym magazynie karty |
+| `docpro_state_persist.js` | `Tr()` (reset pól kart), po pętli czyszczącej pola | wywołanie powyższej funkcji — po czyszczeniu, bo zdarzenia pól przeliczają podgląd wizyty |
+| `docpro.html` | formularz monitora otyłości | `autocomplete="off"` na siedmiu polach; cztery leki także jako `<option>` w znacznikach (`fe()` w `obesity_therapy.js` dalej wypełnia listę od nowa i zachowuje wybór) |
