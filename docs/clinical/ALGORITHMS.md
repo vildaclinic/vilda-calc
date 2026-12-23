@@ -60352,14 +60352,14 @@ strony i jeszcze raz tuż przed pierwszym wpisem. Usuwa wtedy puste szkice, tak�
 Klirensu. Danych innych kalkulatorów nie usuwa. Jeżeli czekają w pamięci karty przeglądarki,
 blokada zostaje i aplikacja pyta, bo bez szkicu lekarz straciłby do nich dostęp. Wartości
 domyślne, na przykład pusty wiersz posiłku w Cukrzycy, się nie liczą. Dane wpisane później
-należą do bieżącego planu. Należy do niego również wpis zaczęty
-na tej stronie, zanim plan się potwierdził, jeżeli strona nie znała wcześniej innego planu ani
-konta. Taki wpis nie zatrzymuje zdjęcia blokady i zostaje w formularzu. Blokada zostaje, gdy treści nie da się ocenić, otwarta
-jest karta pacjenta, trwa zapis lub wczytywanie, czeka Szybka ścieżka, panel powłoki nie
-jest gotowy albo ma inny plan, a także gdy w narzędziu, na przykład w Steroidach, jest
-wypełnione pole. Pola Ustawień, Terminarza, Notatnika i Subskrypcji nie są danymi formularza
-pacjenta. Nie liczą się też wartości, które panel wpisuje sam: w Cukrzycy dwie daty i dwa
-ustawienia dawki, a w kalkulatorze GH dawka domyślna.
+należą do bieżącego planu. Należy do niego również wpis zaczęty na tej stronie, zanim plan
+się potwierdził, jeżeli strona nie znała wcześniej innego planu ani konta. Taki wpis nie
+zatrzymuje zdjęcia blokady i zostaje w formularzu. Blokada zostaje, gdy treści nie da się
+ocenić, otwarta jest karta pacjenta, trwa zapis lub wczytywanie, czeka Szybka ścieżka, panel
+powłoki nie jest gotowy albo ma inny plan, a także gdy w narzędziu, na przykład w
+Steroidach, jest wypełnione pole. Pola Ustawień, Terminarza, Notatnika i Subskrypcji nie są
+danymi formularza pacjenta. Nie liczą się też wartości, które panel wpisuje sam: w Cukrzycy
+dwie daty i dwa ustawienia dawki, a w kalkulatorze GH dawka domyślna.
 
 Testy: `tests/unit/zmiana-planu-szkic-po-otwarciu.test.mjs` (pytanie po otwarciu strony
 i blokada bez danych), `tests/e2e/stary-szkic-pytanie.spec.mjs` (to samo na stronach,
