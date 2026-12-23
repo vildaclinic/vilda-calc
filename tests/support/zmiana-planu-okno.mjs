@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
-import { createFictionalAccount, fictionalPatient } from './centile-live-fixture.mjs';
+import { expectShellSignIn, shellDocument, signIn } from './bezczynnosc-karta.mjs';
+import { createFictionalAccount, fictionalPatient, shellFrame } from './centile-live-fixture.mjs';
 import { visibleChromeMenu } from './chrome-menu-fixture.mjs';
 
 // Wspólne kroki testów zmiany planu w otwartej karcie przeglądarki (P-PRO-HISTORY, decyzja
@@ -50,6 +51,21 @@ export async function planPrzyStarcie(page, plan) {
       window.VildaProAccess.setPlan(nazwa, nazwa === 'pro' ? doKiedy : undefined);
     }, { once: true });
   }, [plan, PRO_DO]);
+}
+// To samo dla każdego następnego odświeżenia i każdej strony, także gdy plan zmienia się kilka razy.
+export async function planPoOdswiezeniu(page, plan) {
+  if (await page.evaluate(nazwa => { const byl = localStorage.getItem('__e2ePlan'); localStorage.setItem('__e2ePlan', nazwa); return byl; }, plan)) return;
+  await page.addInitScript(() => { window.__e2ePlanPowloki = localStorage.getItem('__e2ePlan'); });
+}
+// Pytanie, które strona zadaje sama po otwarciu. Przyciski działają dopiero po chwili, żeby
+// stuknięcie zaczęte przed pokazaniem okna nie było odpowiedzią.
+export const pytanie = strona => strona.getByRole('dialog', { name: 'Odrzucić niezapisany szkic?', exact: true });
+export async function odpowiedz(strona, tekst) {
+  await expect(pytanie(strona)).toBeVisible({ timeout: 30_000 });
+  await expect(async () => {
+    await pytanie(strona).getByRole('button', { name: tekst, exact: true }).click({ timeout: 2000 });
+    await expect(pytanie(strona)).toHaveCount(0, { timeout: 300 });
+  }).toPass({ timeout: 15_000 });
 }
 // Plan konta dotyczy wszystkich paneli powłoki, także tych, które wczytają się dopiero potem.
 // Panel wczytany w tle bierze go na starcie z `__e2ePlanPowloki` (fixturePreferences).
@@ -157,4 +173,42 @@ export async function kartaOtwarta(strona, id, imie) {
     !!document.querySelector('#vhomePatientOverview > .vilda-auth-card')?.getClientRects().length &&
     !!window.VildaHomeEncounter.state(pacjent).visitId && !window.VildaHomeEncounter.state(pacjent).busy, id);
   await expect(strona.locator('#vhomeGabinetHeader')).toContainText(imie);
+}
+
+// Powłoka: każdy panel ma własny formularz, a szkic jest wspólny.
+const PANELE = { start: 'Start', docpro: 'DocPro', klirens: 'Kalkulator klirensu', lab: 'Jednostki laboratoryjne', steroidy: 'Steroidy',
+  ustawienia: 'Ustawienia', cukrzyca: 'Cukrzyca' };
+export async function panel(page, klucz) {
+  await page.evaluate(trasa => window.VildaShell.navigate(trasa), klucz);
+  await expect(page.locator(`iframe.app-pane[title="${PANELE[klucz]}"]`)).toBeVisible({ timeout: 30_000 });
+  const ramka = await shellFrame(page, PANELE[klucz]);
+  await ramka.waitForFunction(() => window.VildaAuthUI?.isBootReady() && !document.documentElement.classList.contains('vilda-auth-locked'));
+  return ramka;
+}
+
+// Konto istnieje, ale karta przeglądarki pracuje bez logowania.
+export async function gosc(page, plan) {
+  const { ids, komunikaty } = await konto(page, plan, { powloka: true });
+  const dokument = await shellDocument(page);
+  await page.evaluate(() => window.VildaVault.lock('manual'));
+  await expectShellSignIn(page, dokument);
+  await page.getByRole('button', { name: 'Korzystaj bez logowania', exact: true }).click();
+  await page.waitForFunction(() => window.VildaGuestMode === true && !document.documentElement.classList.contains('vilda-auth-locked'));
+  const start = await shellFrame(page);
+  await start.waitForFunction(() => window.VildaAuthUI?.isBootReady());
+  const wRamce = start.getByRole('button', { name: 'Korzystaj bez logowania', exact: true });
+  if (await wRamce.isVisible()) await wRamce.click();
+  await start.waitForFunction(() => window.VildaGrowthMode.free() && typeof window.collectUserData === 'function' &&
+    !document.documentElement.classList.contains('vilda-auth-locked') && !window.__vildaPersistRestoring &&
+    !window.VildaDataImportExport.isMainSessionRestorePending() && !window.VildaDataImportExport.isMainSessionAutosavePaused() &&
+    !window.VildaPersistence.isAutosaveSuppressed());
+  return { start, ids, komunikaty };
+}
+export async function zaloguj(page, plan) {
+  await page.locator('button.chrome-menu-logout:visible').first().click();
+  await expect(page.locator('#vilda-auth-ui-root')).toBeVisible();
+  await signIn(page);
+  await page.waitForFunction(() => [...document.querySelectorAll('iframe.app-pane')].every(ramka =>
+    !ramka.contentWindow?.VildaVault || ramka.contentWindow.VildaVault.isUnlocked()));
+  await ustawPlanPowloki(page, plan);
 }

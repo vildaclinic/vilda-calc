@@ -183,8 +183,18 @@ wpisanymi ręcznie. Nie odtwarza ich `tools/apply-growth-persistence.mjs`.
   datę urodzenia. „Wyczyść” w jednym panelu każe pozostałym sprawdzić logowanie.
   `bindPatientLoadPresentation()` w `vilda_data_import_export.js` przerywa z tego
   powodu wczytywanie tylko po zmianie konta lub sesji.
-- Próby: `tests/unit/zmiana-planu-*.test.mjs`
-  i `tests/e2e/zmiana-planu-*.spec.mjs`.
+- `keptGrowthDraft()` w `vilda_persistence_adapter.js`: mówi, że blokuje sam zachowany
+  szkic, a nie dane wpisane na tej stronie. Podaje oznaczenie szkicu i identyfikator
+  (konto, plan, oznaczenie, czas zapisu) bez jego treści. Szkic gościa ma oznaczenie
+  `guest`. W blokadzie `writeClcrSession()` nie zapisuje też szkicu Klirensu.
+- `VildaGuardCheckPlanDraft()` w `vilda_unsaved_guard.js`: pytanie po otwarciu strony.
+  „Zostaw” zapisuje ten identyfikator w `sessionStorage` pod `vilda:planDraftKept`.
+- `releaseEmptyGrowthConflict()` w `vilda_data_import_export.js`: zdejmuje blokadę bez
+  danych we wszystkich panelach i w powłoce. Zdarzenie `vilda:growth-editor-released`
+  wysyła tylko ta funkcja. „Wyczyść” i wczytanie pacjenta go nie wysyłają, bo Start
+  mógłby przeładować stronę w trakcie wczytywania.
+- Próby: `tests/unit/zmiana-planu-*.test.mjs`, `tests/e2e/zmiana-planu-*.spec.mjs`
+  i `tests/e2e/stary-szkic-pytanie.spec.mjs`.
 
 ## Uprawnienia edytora szablonów Notatnika
 

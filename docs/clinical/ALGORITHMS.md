@@ -60259,13 +60259,53 @@ zmieniają.
 - Potwierdzanie planu i odtwarzanie strony po odświeżeniu to stany przejściowe. Aplikacja
   zatrzymuje wtedy czynność, prosi o chwilę cierpliwości i niczego nie usuwa.
 
-Testy: `tests/unit/zmiana-planu-odrzucenie-danych.test.mjs` (odrzucenie, ocena treści
+Pytanie po otwarciu strony. Po odświeżeniu lub otwarciu Startu, DocPro albo Klirensu
+niezapisany szkic z innego planu lub sprzed zalogowania nadal blokuje zapis. Aplikacja
+pyta o niego od razu, zanim lekarz wpisze dane, których nie da się zapisać.
+
+- „Odrzuć szkic” usuwa niezapisany szkic, czyści formularz i zdejmuje blokadę. Jeżeli
+  w czasie pytania zmienił się plan, konto albo wybrany pacjent, aplikacja niczego nie
+  usuwa i prosi o powtórzenie czynności.
+- „Zostaw”, Esc i kliknięcie obok okna niczego nie usuwają. Blokada zostaje. Nowych danych
+  nie można zapisać i nie trafiają do szkicu, także z Klirensu. Szkic z PRO wraca po
+  odnowieniu PRO i odświeżeniu strony. Wylogowanie, także automatyczne po bezczynności,
+  oraz zamknięcie karty przeglądarki usuwają szkic wcześniej. Okno mówi o tym wprost.
+- Okno otwiera się samo, więc stuknięcie zaczęte przed jego pokazaniem nie jest odpowiedzią.
+  Przyciski przyjmują dotyk i klawisz dopiero po 0,4 sekundy.
+- „Zostaw” obowiązuje na wszystkich stronach w tej karcie przeglądarki, dopóki szkic, plan
+  i konto są te same. Potem aplikacja pyta ponownie. Zapamiętany wybór nie zawiera danych
+  pacjenta. Czynności wymagające odrzucenia danych nadal pytają osobno i uprzedzają, że
+  usuną też zachowany szkic. Gdy poprzedni plan wrócił w otwartej stronie, okno mówi, że
+  do szkicu wraca się przez „Anuluj” i odświeżenie strony.
+- Okno czeka na potwierdzenie planu, koniec logowania, odtwarzania i wczytywania pacjenta
+  oraz na zamknięcie innych okien. W powłoce pyta tylko widoczny panel.
+- Okno mówi, czy szkic jest z planu PRO, z planu bezpłatnego czy sprzed zalogowania. Nie
+  pokazuje nazwiska ani treści, bo szkic mogła wpisać inna osoba.
+- Szkic gościa ma własne oznaczenie. Po zalogowaniu na konto Free i odświeżeniu strony nie
+  wchodzi do formularza konta. Szkic gościa zapisany przed tą zmianą nie ma tego oznaczenia.
+- Dane widoczne w formularzu po zmianie planu bez odświeżenia mają pytanie dopiero przy
+  czynności, która ich dotyczy.
+
+Blokada bez danych. Gdy w żadnym formularzu ani szkicu na pewno nie ma danych pacjenta,
+blokada niczego nie chroni. Aplikacja zdejmuje ją sama przy zmianie planu, przy otwarciu
+strony i jeszcze raz tuż przed pierwszym wpisem. Usuwa wtedy oba puste szkice. Dane wpisane
+później należą do bieżącego planu. Blokada zostaje, gdy treści nie da się ocenić, otwarta
+jest karta pacjenta, trwa zapis lub wczytywanie, czeka Szybka ścieżka, panel powłoki nie
+jest gotowy albo ma inny plan, a także gdy w narzędziu, na przykład w Steroidach, jest
+wypełnione pole. Pola Ustawień, Terminarza i Notatnika nie są danymi formularza pacjenta.
+Nie liczą się też dwie daty i dwa ustawienia dawki, które Cukrzyca wpisuje sama.
+
+Testy: `tests/unit/zmiana-planu-szkic-po-otwarciu.test.mjs` (pytanie po otwarciu strony
+i blokada bez danych), `tests/e2e/stary-szkic-pytanie.spec.mjs` (to samo na stronach,
+w powłoce i po odświeżeniu, z odczytem pamięci i sejfu),
+`tests/unit/zmiana-planu-odrzucenie-danych.test.mjs` (odrzucenie, ocena treści
 i zdjęcie blokady), `tests/unit/zmiana-planu-okno.test.mjs` (teksty i przyciski okna),
 `tests/unit/zmiana-planu-czynnosci.test.mjs` (czynności po odrzuceniu),
 `tests/unit/sidebar-navigation-presentation.test.mjs` (menu po zmianie planu),
 `tests/e2e/zmiana-planu-otwarta-karta.spec.mjs` i
 `tests/e2e/zmiana-planu-powloka.spec.mjs` (praca na stronie i w powłoce). Status:
-decyzja właściciela z 2026-12-22 (wariant „odizolować i zapytać o odrzucenie”).
+decyzja właściciela z 2026-12-22 (wariant „odizolować i zapytać o odrzucenie” oraz pytanie
+od razu po otwarciu strony: „Odrzuć szkic” albo „Zostaw”).
 
 ### Ręczne pomiary z różnych dni po korekcie w Karcie pacjenta
 

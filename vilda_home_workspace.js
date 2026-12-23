@@ -727,7 +727,7 @@
   if (w.__VILDA_HOME_GABINET_PREVIEW__ === true) {
     for (const event of ['vilda:auth-boot-settled', 'vilda:auth-hidden', 'vilda:auth-loaded',
       'vilda:guest-mode-changed', 'vilda:session-changed', 'vilda:user-state-cleared', 'vildaProAccessChanged',
-      'vilda:initial-main-session-restore-settled']) d.addEventListener(event, accountChanged);
+      'vilda:initial-main-session-restore-settled', 'vilda:growth-editor-released']) d.addEventListener(event, accountChanged);
   }
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', accountChanged, { once: true });
   else accountChanged();

@@ -2,7 +2,7 @@ import { expect, test } from '../support/test-czas.mjs';
 import { loadPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { openAnonymousForm, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
-import { anuluj, BEZ_ZAPISU, bezStarychDanych, bezZmian, kafel, kartaOtwarta, kartoteka, konto, lista, odrzuc, otworzBaze, planPrzyStarcie,
+import { anuluj, BEZ_ZAPISU, bezStarychDanych, bezZmian, kafel, kartaOtwarta, kartoteka, konto, lista, odpowiedz, odrzuc, otworzBaze, planPrzyStarcie,
   sprawdzOkno, stan, SZKIC, ustawPlan, wpisz, wybierzZBazy } from '../support/zmiana-planu-okno.mjs';
 
 // P-PRO-HISTORY (decyzja właściciela 2026-12-22): zmiana planu w otwartej karcie przeglądarki.
@@ -82,6 +82,8 @@ test('po odświeżeniu strony w PRO Szybka ścieżka pyta o szkic z Free, a okno
   const przed = await stan(page);
   expect(przed).toMatchObject({ blokada: true, gotowe: false, pola: { lastName: '', weight: '' } });
   expect(przed.szkic).toContain('Testowa');
+  // Najpierw strona sama pyta o szkic (stary-szkic-pytanie.spec.mjs). Po „Zostaw” pytają czynności.
+  await odpowiedz(page, 'Zostaw');
 
   await kafel(page, 'rapid').click();
   const pytanie = await sprawdzOkno(page, 'dalej');

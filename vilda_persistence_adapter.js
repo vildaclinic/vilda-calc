@@ -244,6 +244,15 @@ function growthPlan(){
 function growthAccount(){
   try{return i.VildaVault?.getCurrentUser?.()?.userId||null}catch{return null}
 }
+// A guest's draft is not a draft of a Free account. After a reload only this
+// marker tells them apart. A guest still reads an older draft marked "free".
+function growthMarker(plan=growthPlan()){
+  return plan==="free"&&!growthAccount()?"guest":plan;
+}
+function sameGrowthOwner(marker,plan){
+  const own=growthMarker(plan);
+  return marker===own||own==="guest"&&marker==="free";
+}
 function isGrowthSessionBlocked(){
   const plan=growthPlan();
   if(plan&&growthEditor&&(growthEditor.plan!==plan||growthEditor.account!==growthAccount()))growthConflict=true;
@@ -264,6 +273,20 @@ function releaseClearedGrowthEditor(){
   if(growthEditor||growthConflict)resetGrowthEditor();
   return true;
 }
+// After a reload the block comes only from the stored draft: this page's form
+// never held the other plan's data. Return who wrote the draft and an id of
+// this exact draft, account and plan, without any of its content.
+function keptGrowthDraft(){
+  const plan=growthPlan();
+  if(!plan||!isGrowthSessionBlocked()||growthEditor&&(growthEditor.plan!==plan||growthEditor.account!==growthAccount()))return null;
+  try{
+    const main=readSessionDraft(a.MAIN_SESSION),shared=readStoredDraft(f(),a.SHARED_USER_DATA);
+    const from=main?._vildaGrowthPlan||shared?._vildaGrowthPlan;
+    const returned=!!from&&sameGrowthOwner(from,plan);
+    return from&&!(returned&&growthEditor)?{from,returned,
+      id:JSON.stringify([growthAccount(),plan,from,main?.timestampISO||null,shared?.[_]?.updatedAtISO||null])}:null;
+  }catch{return null}
+}
 i.addEventListener?.("vilda:user-state-cleared",releaseClearedGrowthEditor);
 i.document?.addEventListener?.("vilda:growth-mode-changed",function(){
   growthGeneration++;
@@ -276,7 +299,7 @@ function bindGrowthEditor(plan){
 // no account in this tab its draft can only come from a guest's Free editor.
 // A PRO draft, or any draft while an account session exists, stays hidden.
 function guestFreeDraft(marker){
-  return marker==="free"&&!i.VildaGrowthMode&&!Bpu();
+  return (marker==="free"||marker==="guest")&&!i.VildaGrowthMode&&!Bpu();
 }
 function growthDraft(value) {
   if(!value||typeof value!=="object"||Array.isArray(value))return value;
@@ -285,7 +308,7 @@ function growthDraft(value) {
   if(marker){
     delete value._vildaGrowthPlan;
     if(!plan){if(!guestFreeDraft(marker))return null}
-    else if(marker!==plan)growthConflict=true;
+    else if(!sameGrowthOwner(marker,plan))growthConflict=true;
   }
   if(isGrowthSessionBlocked())return null;
   if(Object.keys(value).length)bindGrowthEditor(plan);
@@ -309,9 +332,9 @@ function writeGrowthDraft(storage,key,value){
   if(!growthMayWrite(value))return false;
   // A freshly opened tool may try to write before reading its own draft.
   const stored=y(storage,key,null);
-  if(stored?._vildaGrowthPlan&&stored._vildaGrowthPlan!==plan){growthConflict=true;return false}
+  if(stored?._vildaGrowthPlan&&!sameGrowthOwner(stored._vildaGrowthPlan,plan)){growthConflict=true;return false}
   const tick=growthGeneration;
-  const raw=j({...value,_vildaGrowthPlan:plan},{storageType:storage,key});
+  const raw=j({...value,_vildaGrowthPlan:growthMarker(plan)},{storageType:storage,key});
   if(raw==null||tick!==growthGeneration||plan!==growthPlan()||!growthMayWrite(value))return false;
   bindGrowthEditor(plan);
   return b(storage,key,raw);
@@ -328,8 +351,9 @@ function blocksLegacyClinicalRoute(id){
 }
 // Przy weryfikacji pacjenta i usuwaniu starego pomiaru tylko rzeczywisty
 // brak klucza oznacza brak szkicu. Błąd odczytu musi zatrzymać operację.
-function readSessionDraft(key){
-  const raw=B("session").getItem(key);
+function readSessionDraft(key){return readStoredDraft("session",key)}
+function readStoredDraft(storage,key){
+  const raw=B(storage).getItem(key);
   if(raw===null)return null;
   const value=JSON.parse(raw);
   if(!value||typeof value!=="object"||Array.isArray(value))throw new Error("Nieprawidłowy szkic sesji.");
@@ -369,4 +393,6 @@ function Ke(options){
     return null;
   }
 }
-function Je(e){return A()||Gp5()||!e||typeof e!="object"?!1:N("session",a.CLCR_SESSION,e)}function Ee(){return l("session",a.CLCR_SESSION)}function Ze(){return y("session",a.STEROID_SESSION,null)}function xe(e){return A()||Gp5()||!e||typeof e!="object"?!1:N("session",a.STEROID_SESSION,e)}function de(){return l("session",a.STEROID_SESSION)}function Xe(e){resetGrowthEditor();const t=e||{},r=t.durationMs==null?2500:t.durationMs;t.markClear!==!1&&w(r),oe(r),le({markClear:!1}),_e({includeLegacy:!0,markClear:!1});let n=null;return t.includeModuleState!==!1&&(n=ne({scope:t.moduleScope||"all",includePreferences:t.includePreferences===!0,source:t.source||"adapter.clearUserState",dispatchEvent:!1})),t.includeSessions!==!1&&(Se(),Ee(),de()),t.dispatchEvent!==!1&&ce({source:t.source||"adapter.clearUserState",includeSessions:t.includeSessions!==!1,includeModuleState:t.includeModuleState!==!1,moduleScope:t.moduleScope||"all",includePreferences:t.includePreferences===!0,moduleRemovedKeys:n&&n.removedKeys?n.removedKeys:[],durationMs:r}),!0}const fe="__vilda_e5_migration_v1__";function Ie(){try{const e=T("local"),t=i.sessionStorage;if(!e||!t)return{migrated:0,skipped:0,alreadyDone:!1};try{if(e.getItem(fe))return{migrated:0,skipped:0,alreadyDone:!0}}catch(c){}let r=0,n=0;const o=P+"l:";Object.keys(I).forEach(function(c){const u=I[c];if(!u||u.storage!=="local-persistent"&&u.storage!=="cloud-synced")return;const E=o+c;let S=null;try{S=t.getItem(E)}catch(d){}if(S==null)return;let L=null;try{L=e.getItem(c)}catch(d){}if(L!=null){n++;try{t.removeItem(E)}catch(d){}return}try{e.setItem(c,S);try{t.removeItem(E)}catch(d){}r++}catch{n++}});try{e.setItem(fe,"1")}catch(c){}return r>0&&O("Migracja E5 uko\u0144czona: "+r+" kluczy ephemeral \u2192 localStorage"+(n>0?" (pomini\u0119to "+n+" z powodu konfliktu)":""),null,{migrated:r,skipped:n}),{migrated:r,skipped:n,alreadyDone:!1}}catch(e){return O("B\u0142\u0105d migracji E5 (legacy ephemeral preferences)",e,null),{migrated:0,skipped:0,error:!0}}}(function(){Ie()})();const Ae=Object.freeze({__vildaPersistenceAdapter:!0,version:K,KEYS:a,MODULE_KEYS:s,MODULE_KEY_META:I,PERSIST_KEY:_,refreshSessionModes,setEphemeralMode:pe,isEphemeralMode:ye,setCloudOnlyMode:Ne,isCloudOnlyMode:Le,isMemoryPersistenceActive:R,purgeEphemeralData:v,getStorage:B,safeParse:X,safeStringify:j,cloneJSON:Ce,readRaw:G,writeRaw:b,readJSON:y,writeJSON:N,removeKey:l,normalizeModuleKey:p,readModuleRaw:q,writeModuleRaw:ee,readModuleJSON:te,writeModuleJSON:re,removeModuleKey:Be,readPreferenceRaw:z,writePreferenceRaw:U,readPreferenceJSON:ge,writePreferenceJSON:he,readBooleanPreference:He,writeBooleanPreference:Pe,readNumberPreference:ve,writeNumberPreference:Me,onPreferenceWrite:me,applyPreferenceFromCloud:De,migrateLegacyEphemeralPreferences:Ie,clearModuleState:ne,pauseAutosave:oe,markClearInProgress:w,isAutosaveSuppressed:Y,isClearInProgress:A,isRestoring:V,withRestoring:we,dispatchUserStateCleared:ce,dispatchModuleStateCleared:ae,ensurePersistRoot:k,readShared:F,readSharedPersist:We,writeShared:ue,updateShared:ze,clearShared:le,readDocproUi:Ue,writeDocproUi:Ye,clearDocproUi:_e,clearLegacyDocproState:Ve,isGrowthSessionBlocked,releaseClearedGrowthEditor,growthGeneration:()=>growthGeneration,readMainSession:ke,writeMainSession:Fe,readMainSessionVisit,blocksLegacyClinicalRoute,clearMainSession:Se,readClcrSession:Ke,writeClcrSession:Je,clearClcrSession:Ee,readSteroidSession:Ze,writeSteroidSession:xe,clearSteroidSession:de,clearUserState:Xe,getTabId:Re,sessionLoadNotice,isIosStandalonePwa:M,patientScopedStorageType:f,TAB_WORK_KEYS:Bpp_TAB_WORK,DRAFT_KEYS:Bpp_KLUCZE});i.VildaPersistence=Ae,i.vildaPersistence=Ae})(typeof window<"u"?window:typeof globalThis<"u"?globalThis:this);
+// P-PRO-HISTORY: values typed while the draft of another plan is kept must not
+// join that draft. Klirens reads its own session next to the restored person.
+function Je(e){return A()||Gp5()||isGrowthSessionBlocked()||!e||typeof e!="object"?!1:N("session",a.CLCR_SESSION,e)}function Ee(){return l("session",a.CLCR_SESSION)}function Ze(){return y("session",a.STEROID_SESSION,null)}function xe(e){return A()||Gp5()||!e||typeof e!="object"?!1:N("session",a.STEROID_SESSION,e)}function de(){return l("session",a.STEROID_SESSION)}function Xe(e){resetGrowthEditor();const t=e||{},r=t.durationMs==null?2500:t.durationMs;t.markClear!==!1&&w(r),oe(r),le({markClear:!1}),_e({includeLegacy:!0,markClear:!1});let n=null;return t.includeModuleState!==!1&&(n=ne({scope:t.moduleScope||"all",includePreferences:t.includePreferences===!0,source:t.source||"adapter.clearUserState",dispatchEvent:!1})),t.includeSessions!==!1&&(Se(),Ee(),de()),t.dispatchEvent!==!1&&ce({source:t.source||"adapter.clearUserState",includeSessions:t.includeSessions!==!1,includeModuleState:t.includeModuleState!==!1,moduleScope:t.moduleScope||"all",includePreferences:t.includePreferences===!0,moduleRemovedKeys:n&&n.removedKeys?n.removedKeys:[],durationMs:r}),!0}const fe="__vilda_e5_migration_v1__";function Ie(){try{const e=T("local"),t=i.sessionStorage;if(!e||!t)return{migrated:0,skipped:0,alreadyDone:!1};try{if(e.getItem(fe))return{migrated:0,skipped:0,alreadyDone:!0}}catch(c){}let r=0,n=0;const o=P+"l:";Object.keys(I).forEach(function(c){const u=I[c];if(!u||u.storage!=="local-persistent"&&u.storage!=="cloud-synced")return;const E=o+c;let S=null;try{S=t.getItem(E)}catch(d){}if(S==null)return;let L=null;try{L=e.getItem(c)}catch(d){}if(L!=null){n++;try{t.removeItem(E)}catch(d){}return}try{e.setItem(c,S);try{t.removeItem(E)}catch(d){}r++}catch{n++}});try{e.setItem(fe,"1")}catch(c){}return r>0&&O("Migracja E5 uko\u0144czona: "+r+" kluczy ephemeral \u2192 localStorage"+(n>0?" (pomini\u0119to "+n+" z powodu konfliktu)":""),null,{migrated:r,skipped:n}),{migrated:r,skipped:n,alreadyDone:!1}}catch(e){return O("B\u0142\u0105d migracji E5 (legacy ephemeral preferences)",e,null),{migrated:0,skipped:0,error:!0}}}(function(){Ie()})();const Ae=Object.freeze({__vildaPersistenceAdapter:!0,version:K,KEYS:a,MODULE_KEYS:s,MODULE_KEY_META:I,PERSIST_KEY:_,refreshSessionModes,setEphemeralMode:pe,isEphemeralMode:ye,setCloudOnlyMode:Ne,isCloudOnlyMode:Le,isMemoryPersistenceActive:R,purgeEphemeralData:v,getStorage:B,safeParse:X,safeStringify:j,cloneJSON:Ce,readRaw:G,writeRaw:b,readJSON:y,writeJSON:N,removeKey:l,normalizeModuleKey:p,readModuleRaw:q,writeModuleRaw:ee,readModuleJSON:te,writeModuleJSON:re,removeModuleKey:Be,readPreferenceRaw:z,writePreferenceRaw:U,readPreferenceJSON:ge,writePreferenceJSON:he,readBooleanPreference:He,writeBooleanPreference:Pe,readNumberPreference:ve,writeNumberPreference:Me,onPreferenceWrite:me,applyPreferenceFromCloud:De,migrateLegacyEphemeralPreferences:Ie,clearModuleState:ne,pauseAutosave:oe,markClearInProgress:w,isAutosaveSuppressed:Y,isClearInProgress:A,isRestoring:V,withRestoring:we,dispatchUserStateCleared:ce,dispatchModuleStateCleared:ae,ensurePersistRoot:k,readShared:F,readSharedPersist:We,writeShared:ue,updateShared:ze,clearShared:le,readDocproUi:Ue,writeDocproUi:Ye,clearDocproUi:_e,clearLegacyDocproState:Ve,isGrowthSessionBlocked,releaseClearedGrowthEditor,keptGrowthDraft,growthGeneration:()=>growthGeneration,readMainSession:ke,writeMainSession:Fe,readMainSessionVisit,blocksLegacyClinicalRoute,clearMainSession:Se,readClcrSession:Ke,writeClcrSession:Je,clearClcrSession:Ee,readSteroidSession:Ze,writeSteroidSession:xe,clearSteroidSession:de,clearUserState:Xe,getTabId:Re,sessionLoadNotice,isIosStandalonePwa:M,patientScopedStorageType:f,TAB_WORK_KEYS:Bpp_TAB_WORK,DRAFT_KEYS:Bpp_KLUCZE});i.VildaPersistence=Ae,i.vildaPersistence=Ae})(typeof window<"u"?window:typeof globalThis<"u"?globalThis:this);
