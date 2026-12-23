@@ -108,13 +108,14 @@ async function deployment() {
         expect(currentTail.split(tabExport)).toHaveLength(2);
         // #1362: zapis szkicu karty sprawdza plan wzrastania, czyszczenie zamyka
         // edytor wzrastania, a eksport dostał trzy funkcje planu. #1369: eksport
-        // refreshSessionModes. #1372: eksport readMainSessionVisit.
+        // refreshSessionModes. #1372: eksport readMainSessionVisit. #1402: eksport
+        // releaseClearedGrowthEditor.
         // Natywne czyszczenie pozostaje bajt w bajt.
         const reviewedChanges = [
           ['function Fe(e){return A()||Gp5()||!growthMayWrite(e)||!e||typeof e!="object"?!1:writeGrowthDraft("session",a.MAIN_SESSION,e)}',
             'function Fe(e){return A()||Gp5()||!e||typeof e!="object"?!1:N("session",a.MAIN_SESSION,e)}'],
           ['function Xe(e){resetGrowthEditor();', 'function Xe(e){'],
-          ['clearLegacyDocproState:Ve,isGrowthSessionBlocked,growthGeneration:()=>growthGeneration,readMainSession:ke,writeMainSession:Fe,readMainSessionVisit,blocksLegacyClinicalRoute,clearMainSession:Se',
+          ['clearLegacyDocproState:Ve,isGrowthSessionBlocked,releaseClearedGrowthEditor,growthGeneration:()=>growthGeneration,readMainSession:ke,writeMainSession:Fe,readMainSessionVisit,blocksLegacyClinicalRoute,clearMainSession:Se',
             'clearLegacyDocproState:Ve,readMainSession:ke,writeMainSession:Fe,clearMainSession:Se'],
           ['PERSIST_KEY:_,refreshSessionModes,setEphemeralMode:pe', 'PERSIST_KEY:_,setEphemeralMode:pe'],
         ];
