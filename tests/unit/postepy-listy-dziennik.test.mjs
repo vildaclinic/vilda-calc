@@ -84,6 +84,16 @@ describe('„Postępy”: kilka pomiarów z jednego dnia w kolejności listy lec
     expect(wyniki([PRZED[0], p('continue', '2026-08-10', 6, 90), p('continue', '2026-11-10', 9, 96)])).toMatchObject({ ostatni: 96, nadir: 90, zdarzenia: ['pasmo-utracone', 'pasmo-utracone', 'istotny-odzysk'] });
   });
 
+  it('dwa pomiary z jednego dnia i wynik dnia dokładnie na progu 5 % (P-OTYLOSC-PROG-DOKLADNY)', () => {
+    const start = p('start', '2026-04-06', 2, 112), dzien = (...masy) => [start, ...masy.map((m) => p('continue', '2026-08-10', 6, m))];
+    expect(wyniki(dzien(107, 106.4))).toMatchObject({ ostatni: 106.4, nadir: 106.4, pasma: [5], zdarzenia: [] });
+    expect(wyniki(dzien(106.4, 106.5))).toMatchObject({ ostatni: 106.5, nadir: 106.5, pasma: [], zdarzenia: [] });
+    // późniejszy dzień z powrotem dokładnie na progu: pasmo zostaje; 0,1 kg więcej — utracone
+    const potem = (m) => wyniki([...dzien(107, 105), p('continue', '2026-11-10', 9, 104), p('continue', '2026-11-10', 9, m)]);
+    expect(potem(106.4)).toMatchObject({ nadir: 105, pasma: [5], zdarzenia: [] });
+    expect(potem(106.5).zdarzenia).toContain('pasmo-utracone');
+  });
+
   it('jeden dawny pomiar bez daty nie odwraca dwóch wizyt z tego samego miesiąca', () => {
     const punkty = [PRZED[0], p('continue', '2026-08-03', 6, 98.4), p('continue', '2026-08-24', 6, 94.8)], dawny = { ...PRZED[0], dateISO: undefined, ageMonths: 0, weight: 103 };
     expect(wyniki(punkty, [punkty[2], PRZED[0], dawny])).toMatchObject({ ostatni: 94.8, seria: [103, 100, 98.4, 94.8], zdarzenia: [] });

@@ -101,6 +101,10 @@
     return isFinite(t) ? t : null;
   }
 
+  /** Czy ubytek (w %, przy odzysku: część utrzymana) sięga progu. Zapas na zaokrąglenie dzielenia: dokładne 5 % (112 → 106,4 kg)
+      wychodzi w obliczeniu jako 4,999999999999995 (P-OTYLOSC-PROG-DOKLADNY). */
+  function siegaProgu(ubytekPct, prog) { return ubytekPct >= prog - 1e-9; }
+
   function bmiZ(masa, wzrost) {
     var B = w && w.VildaBmi;
     if (B && typeof B.bmi === 'function') {
@@ -989,7 +993,7 @@
         var prog = zestaw.progi[b];
         var trafiony = null;
         for (var k = 0; k < wynikiDni.length; k++) {
-          if (wynikiDni[k].ubytekPct >= prog) { trafiony = wynikiDni[k]; break; }
+          if (siegaProgu(wynikiDni[k].ubytekPct, prog)) { trafiony = wynikiDni[k]; break; }
         }
         wynik.przekroczenia.push({
           prog: prog,
@@ -1031,7 +1035,7 @@
         metryka: U.metryka,
         zrodlo: U.zrodlo,
         utrzymane: utrzymane,
-        istotny: utrzymane < U.frakcja,
+        istotny: !siegaProgu(utrzymane, U.frakcja),
         masaGraniczna: masaOdn - U.frakcja * (masaOdn - nadir.masa),
         odzyskKg: ostatni.masa - nadir.masa,
         liniaDoPokazania: nadir !== ostatni,
@@ -1084,8 +1088,8 @@
         var poTrafieniu = false;
         for (var q = 0; q < wynikiDni.length; q++) {
           var s = wynikiDni[q];
-          if (!poTrafieniu) { if (s.ubytekPct >= pz.prog) poTrafieniu = true; continue; }
-          if (s.ubytekPct < pz.prog) {
+          if (!poTrafieniu) { if (siegaProgu(s.ubytekPct, pz.prog)) poTrafieniu = true; continue; }
+          if (!siegaProgu(s.ubytekPct, pz.prog)) {
             wynik.zdarzenia.push({
               typ: 'pasmo-utracone', waga: 'uwaga', prog: pz.prog, tydzien: s.tydzien, dateISO: s.dateISO,
               opis: 'Ubytek spadł poniżej osiągniętego wcześniej pasma ' + pz.prog + ' %.',
@@ -1104,7 +1108,7 @@
       for (var r = 0; r < wynikiDni.length; r++) {
         var t = wynikiDni[r];
         if (!poNadirze) { if (t === nadir) poNadirze = true; continue; }
-        if (nadir.ubytekPct > 0 && (t.ubytekPct / nadir.ubytekPct) < wynik.odzysk.frakcja) {
+        if (nadir.ubytekPct > 0 && !siegaProgu(t.ubytekPct / nadir.ubytekPct, wynik.odzysk.frakcja)) {
           wynik.zdarzenia.push({
             typ: 'istotny-odzysk', waga: 'alarm', tydzien: t.tydzien, dateISO: t.dateISO,
             opis: 'Odzyskano ponad ' + Math.round((1 - wynik.odzysk.frakcja) * 100)
@@ -1182,7 +1186,7 @@
     var PW = (D && D.WERDYKT) || { ubytekDobrzePct: 5, przyrostAlarmPct: 5 };
     function wagaZmianyPct(pct) {
       if (typeof pct !== 'number' || !isFinite(pct)) return null;
-      if (pct <= -PW.ubytekDobrzePct) return 'dobrze';
+      if (siegaProgu(-pct, PW.ubytekDobrzePct)) return 'dobrze';
       if (pct < 0) return 'neutralnie';
       if (pct === 0) return 'neutralnie';
       return pct > PW.przyrostAlarmPct ? 'alarm' : 'uwaga';
