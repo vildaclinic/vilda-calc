@@ -6965,11 +6965,11 @@ jest źródłem — zmienia się go jak każdy czytelny plik, bez minifikacji. Z
 
 **Pochodzenie.** Punkt wyjścia: ostatnia czytelna wersja właściciela, `bca2a0fdf` (2026-05-11). Jej `esbuild --minify`
 daje bajt w bajt pierwszy artefakt, `f639cd2d6` (2026-06-02), więc jest jego źródłem. Na nią przeniesiono ręcznie to, co
-różni ją od artefaktu z `audyt` (`b25896637`): cztery wgrania właściciela bez źródła (`797ed7dee`, `ba3724f97`,
+różni ją od artefaktu z `audyt` (`0f7b47ccf`): cztery wgrania właściciela bez źródła (`797ed7dee`, `ba3724f97`,
 `dadb36019`, `fc8e8fe22`; 2026-07-04 – 07-05: Mounjaro, podział listy na leki zgodne z ChPL i poza ChPL z pytaniem do
-lekarza, zakładki, lista leków monitora, podpowiedź leku z notatek) i pięć łatek z repozytorium: `7a7d949ed` (P-CHPL),
-`d3c09355d` (P-PRZEJECIE-MODULY), `8c2006b2d` (P-SCHOWEK-HIS-2), `af6a465c2` (P-OTYLOSC-DAWKA) i `b25896637` (Z1–Z3, Z5,
-Z10–Z19). Nazwy i komentarze sprzed maja 2026 są właściciela. Nazwy dwóch funkcji z lipca
+lekarza, zakładki, lista leków monitora, podpowiedź leku z notatek) i sześć łatek z repozytorium: `7a7d949ed` (P-CHPL),
+`d3c09355d` (P-PRZEJECIE-MODULY), `8c2006b2d` (P-SCHOWEK-HIS-2), `af6a465c2` (P-OTYLOSC-DAWKA), `b25896637` (Z1–Z3, Z5,
+Z10–Z19) i `0f7b47ccf` (Z20–Z27). Nazwy i komentarze sprzed maja 2026 są właściciela. Nazwy dwóch funkcji z lipca
 (`populateMonitorDrugSelect`, `maybeSuggestMonitorDrugFromNotes`) wzięto z komentarzy w `docpro.html`; pozostałe nazwy
 z lipca i później nadano przy odtwarzaniu, więc nie muszą być takie jak w zaginionym pliku. Komentarze łatek zostały
 przy kodzie, z polskimi znakami.
@@ -6978,8 +6978,8 @@ przy kodzie, z polskimi znakami.
 repozytorium), a potem porównywane są drzewa składni ze strukturą, literałami, operatorami i wiązaniami identyfikatorów:
 
 ```
-node tools/rownowaznosc-js.mjs --esbuild <ścieżka do esbuild> obesity_therapy.js b25896637:obesity_therapy.js
-RÓWNOWAŻNE (17216 znaczników)
+node tools/rownowaznosc-js.mjs --esbuild <ścieżka do esbuild> obesity_therapy.js 0f7b47ccf:obesity_therapy.js
+RÓWNOWAŻNE (17254 znaczników)
 ```
 
 Osobno siatka „Zaleceń” w przeglądarce (`tests/e2e/otylosc-zalecenia-siatka.spec.mjs`) i testy jednostkowe przechodzą na

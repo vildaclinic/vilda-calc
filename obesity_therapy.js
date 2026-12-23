@@ -112,7 +112,7 @@
         // Dorośli
         msgs.push('Dorośli: wskazanie ChPL – BMI ≥30 kg/m² lub BMI ≥27 kg/m² z co najmniej jednym schorzeniem związanym z masą ciała.');
         if (Number.isFinite(bmi)) {
-          if (bmi < 27) msgs.push('Uwaga: BMI <27 kg/m² – poza wskazaniem ChPL (o ile brak szczególnych przesłanek).');
+          if (bmi < 27) msgs.push('Uwaga: BMI <27 kg/m² – poza wskazaniem ChPL.');
           else if (bmi < 30) msgs.push('BMI 27–29,9 kg/m²: wg ChPL wymagane współistniejące schorzenie związane z masą ciała.');
         }
         return msgs;
@@ -141,7 +141,7 @@
           },
           info: [
             'Podanie podskórne 1×/dobę (brzuch/udo/ramię), o dowolnej porze – niezależnie od posiłków.',
-            'Zwiększanie dawki zwykle co tydzień (0,6 mg → 3,0 mg).',
+            'Zwiększanie dawki o 0,6 mg w odstępach co najmniej tygodniowych (0,6 mg → 3,0 mg) (ChPL, pkt 4.2).',
             'Dorośli: jeśli przez kolejne dwa tygodnie po zwiększeniu dawki produkt jest źle tolerowany, należy rozważyć zakończenie leczenia (ChPL, pkt 4.2).',
             'Dzieci 6–11 lat i młodzież 12–17 lat: dawkę należy stopniowo zwiększać aż do osiągnięcia dawki 3,0 mg (dawka podtrzymująca) lub do maksymalnej dawki tolerowanej przez pacjenta (ChPL, pkt 4.2).',
             'Nie stosować równocześnie z innymi agonistami receptora GLP‑1.'
@@ -187,7 +187,7 @@
         // Dorośli
         msgs.push('Dorośli: wskazanie ChPL – BMI ≥30 kg/m² lub BMI ≥27 kg/m² z co najmniej jednym schorzeniem związanym z masą ciała.');
         if (Number.isFinite(bmi)) {
-          if (bmi < 27) msgs.push('Uwaga: BMI <27 kg/m² – poza wskazaniem ChPL (o ile brak szczególnych przesłanek).');
+          if (bmi < 27) msgs.push('Uwaga: BMI <27 kg/m² – poza wskazaniem ChPL.');
           else if (bmi < 30) msgs.push('BMI 27–29,9 kg/m²: wg ChPL wymagane współistniejące schorzenie związane z masą ciała.');
         }
         (function (sentence) { if (sentence) msgs.push(sentence); })(criteriaGroupSentence('saxenda', ageYears));
@@ -212,7 +212,7 @@
               { label: 'Tydz. 3', dose: '2 tabl. rano + 1 tabl. wieczorem', note: '' },
               { label: 'Tydz. 4+', dose: '2 tabl. rano + 2 tabl. wieczorem', note: 'maks. 4 tabl./dobę' }
             ],
-            missedDose: 'Jeśli pominięto dawkę: nie należy stosować dawki podwójnej; przyjąć następną dawkę o zwykłej porze.'
+            missedDose: 'Jeśli pominięto dawkę: pominiętej dawki nie przyjmować, a kolejną dawkę przyjąć o zwykłej porze. Nie należy stosować dawki podwójnej w celu uzupełnienia pominiętej dawki.'
           },
           info: [
             'Tabletki połykać w całości (nie kruszyć/nie dzielić/nie żuć).',
@@ -234,13 +234,13 @@
         }
 
         if (ageYears < 18) {
-          msgs.push('Mysimba nie jest zarejestrowana do stosowania < 18 r.ż. (wg ChPL).');
+          msgs.push('Mysimba: ChPL — nie należy stosować poniżej 18 lat (pkt 4.2).');
           return msgs;
         }
 
         msgs.push('Dorośli: wskazanie ChPL – BMI ≥30 kg/m² lub BMI ≥27 kg/m² z co najmniej jednym schorzeniem związanym z masą ciała (np. cukrzyca typu 2, dyslipidemia, kontrolowane NT).');
         if (Number.isFinite(bmi)) {
-          if (bmi < 27) msgs.push('Uwaga: BMI <27 kg/m² – poza wskazaniem ChPL (o ile brak szczególnych przesłanek).');
+          if (bmi < 27) msgs.push('Uwaga: BMI <27 kg/m² – poza wskazaniem ChPL.');
           else if (bmi < 30) msgs.push('BMI 27–29,9 kg/m²: wg ChPL wymagane współistniejące schorzenie związane z masą ciała.');
         }
         (function (sentence) { if (sentence) msgs.push(sentence); })(criteriaGroupSentence('mysimba', ageYears));
@@ -269,8 +269,7 @@
           },
           info: [
             'Podanie podskórne w brzuch lub udo; w tylną powierzchnię górnej części ramienia wstrzykuje inna osoba (ChPL, pkt 4.2). Raz na tydzień, o dowolnej porze, z posiłkiem lub bez.',
-            'Brak wskazania w kontroli masy ciała poniżej 18 lat (ChPL, pkt 4.1).',
-            'Nie stosować równocześnie z innymi agonistami receptora GLP‑1.'
+            'Brak wskazania w kontroli masy ciała poniżej 18 lat (ChPL, pkt 4.1).'
           ],
           sources: [
             { label: 'Mounjaro – EMA: Product information (SmPC, Annex I) [PDF]', url: 'https://www.ema.europa.eu/en/documents/product-information/mounjaro-epar-product-information_en.pdf' },
@@ -289,12 +288,13 @@
 
         if (ageYears < 18) {
           msgs.push('Tirzepatyd (Mounjaro) nie jest zarejestrowany do leczenia otyłości < 18 r.ż. (ChPL, pkt 4.1).');
+          msgs.push('Poniżej 18 lat ChPL podaje dawkowanie tylko w cukrzycy typu 2, od 10 lat: maks. 10 mg (ostrożnie przy 10 mg u dzieci <60 kg) (ChPL, pkt 4.2).');
           return msgs;
         }
 
         msgs.push('Dorośli: wskazanie ChPL – BMI ≥30 kg/m² lub BMI ≥27 kg/m² z co najmniej jednym schorzeniem związanym z masą ciała.');
         if (Number.isFinite(bmi)) {
-          if (bmi < 27) msgs.push('Uwaga: BMI <27 kg/m² – poza wskazaniem ChPL (o ile brak szczególnych przesłanek).');
+          if (bmi < 27) msgs.push('Uwaga: BMI <27 kg/m² – poza wskazaniem ChPL.');
           else if (bmi < 30) msgs.push('BMI 27–29,9 kg/m²: wg ChPL wymagane współistniejące schorzenie związane z masą ciała.');
         }
         (function (sentence) { if (sentence) msgs.push(sentence); })(criteriaGroupSentence('mounjaro', ageYears));
@@ -484,7 +484,9 @@
 
     // Domyślny punkt dot. stylu życia (jak w Twoim schemacie)
     const lifestylePoint = {
-      text: 'Terapię należy traktować jako uzupełnienie leczenia choroby otyłościowej obok diety z deficytem kalorycznym oraz zwiększonej aktywności fizycznej.',
+      text: productKey === 'saxenda' && !isAdult
+        ? 'Terapię należy traktować jako uzupełnienie leczenia choroby otyłościowej obok zdrowego sposobu odżywiania oraz zwiększonego wysiłku fizycznego.'
+        : 'Terapię należy traktować jako uzupełnienie leczenia choroby otyłościowej obok diety z deficytem kalorycznym oraz zwiększonej aktywności fizycznej.',
       bold: true
     };
 
@@ -531,7 +533,7 @@
             bullets: [
               'w postaci wstrzyknięć podskórnych raz na dobę o dowolnej porze dnia, niezależnie od posiłku.',
               'podskórnie w brzuch, udo lub ramię.',
-              'miejsce wstrzyknięcia można zmieniać.'
+              'miejsce wstrzyknięcia należy zawsze zmieniać.'
             ]
           },
           { text: `Dawka początkowa to ${firstDaily} raz na dobę.`, bold: true },
@@ -584,7 +586,7 @@
             bullets: [
               'w postaci wstrzyknięć podskórnych raz na tydzień o dowolnej porze dnia, niezależnie od posiłku.',
               'podskórnie w brzuch lub udo; w tylną powierzchnię górnej części ramienia lek powinna wstrzyknąć inna osoba.',
-              'miejsce wstrzyknięcia można zmieniać; warto wybrać stały dzień tygodnia.'
+              'miejsce wstrzyknięcia każdej dawki należy zmieniać rotacyjnie; warto wybrać stały dzień tygodnia.'
             ]
           },
           { text: `Dawka początkowa to ${firstDose} raz na tydzień przez pierwsze 4 tygodnie.`, bold: true },
