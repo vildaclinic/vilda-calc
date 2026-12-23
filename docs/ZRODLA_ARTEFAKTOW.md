@@ -7,7 +7,7 @@ Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii 
 Najbardziej zewnętrzna warstwa łańcucha to `tools/wiek-kostny-odczyt-vault-delta.mjs`.
 Działa po P-PARA-POMIARU (baza `8f3666a0…`); nakłada ją i zdejmuje
 `tools/session-restore-vault-delta.mjs`. Czytelnym źródłem jej funkcji (`MeasurementStudies`,
-`MeasurementStudyConflicts`, `MeasurementStudyFollow`, `MeasurementStudyAccept` i pomocnicze)
+`MeasurementStudyNotes`, `MeasurementStudyFollow`, `MeasurementStudyAccept` i pomocnicze)
 jest `tools/wiek-kostny-odczyt-vault.fragment.txt`. Pozostałe podstawienia są zapisane
 wprost w narzędziu. Zmieniają one:
 - wiersze osi czasu Historii (`MeasurementTimeline` i `listPatientTimelineEvents`)

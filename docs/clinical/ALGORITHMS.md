@@ -16288,9 +16288,12 @@ z wcześniejszą datą), wizyta staje się jednym z wcześniejszych pomiarów.
   punktu GH poprawia się przy punkcie.
 - „Ostatni znany” wynik jest kopią pomiaru, więc idzie za nim. Po „Edytuj”,
   „Usuń pomiar” i „Przyjmij dane z bazy” zmienia się albo znika razem
-  z pomiarem. Po „Przyjmij dane z bazy” przejmuje go też otwarty formularz.
+  z pomiarem. Po „Przyjmij dane z bazy” przejmuje go też otwarty formularz,
+  chyba że lekarz zmienił w nim ten wynik w trakcie zapisu.
 - Gdy lekarz pisze w wierszu historii, „ostatni znany” wynik może przesunąć albo
-  usunąć tylko ten wiersz, z którego pochodził przy wczytaniu formularza.
+  usunąć tylko ten wiersz, z którego wynik pochodził, zanim lekarz zaczął w nim
+  pisać. Wiersz, który ma miesiąc tego badania tylko w trakcie wpisywania wieku,
+  go nie rusza.
 - Wartość bez czasu nigdy nie idzie za żadnym wierszem.
 - Po usunięciu pomiaru wizyty jego miejsce zajmuje wcześniejszy wiersz, razem ze
   swoim wiekiem kostnym.
@@ -16387,6 +16390,12 @@ norma jest liczona bez wieku kostnego, a powód stoi pod polem (decyzja g).
     kostne tego pomiaru”.
   - pod polem wizyty: „Punkt leczenia GH z tej wizyty ma wiek kostny 9,5 l.
     Obliczenia korzystają z wartości z tego pola.”
+  - pod polem wizyty, gdy różni się jej własny wiersz: „Wiersz historii tej wizyty
+    ma wiek kostny 9,0 l. Obliczenia korzystają z wartości z tego pola.” Gdy
+    różni się też punkt GH: „Wiersz historii tej wizyty ma wiek kostny 9,0 l.,
+    a punkt leczenia GH 9,5 l. Obliczenia korzystają z wartości z tego pola.”
+    Przy pustym polu kończy się słowami „Obliczenia korzystają z 9,0 l. z historii
+    pomiarów.”
 - *Lista punktów GH:*
   - nad listą: „Wiek 10 l. 3 mies. Punkt leczenia ma wiek kostny 9,5 l.,
     a historia pomiarów 9,0 l. Obliczenia korzystają z 9,0 l. Sprawdź wynik
@@ -16458,7 +16467,9 @@ wieku kostnego: woła `badaniaZapisu`. Blok natywny bez zmian.
   i `wiek-kostny-odczyt-vault-boundary.test.mjs`: Historia, korekta, usunięcie,
   „Przyjmij dane z bazy” i warstwa sejfu;
 - `tests/unit/wiek-kostny-zapis-wizyty.test.mjs`: co trafia do wiersza
-  poprzedniej wizyty.
+  poprzedniej wizyty;
+- `tests/unit/native-save-owned-carry.test.mjs`: po „Przyjmij dane z bazy”
+  formularz i następny zapis mają badanie z zapisanej karty.
 
 W przeglądarce: `tests/e2e/wiek-kostny-odczyt.spec.mjs` (te same wartości
 i ostrzeżenia w Analizie, Karcie i Historii, zapis, ponowne otwarcie, F5),
@@ -16480,15 +16491,19 @@ i zmieniony `tests/e2e/wiek-kostny-kolejne-wizyty.spec.mjs`.
   wyniku. Przy menarche liczy się tylko badanie odległe od niej najwyżej o rok.
 - h) Badanie późniejsze niż wiek wizyty dostaje notę i się nie liczy.
 - i) Teksty i miejsca ostrzeżeń, jak wyżej.
+- j) Przy pomiarze tej wizyty pierwszeństwo ma jej pole, także przed jej własnym
+  wierszem historii i jej punktem GH. Różnica daje ostrzeżenie.
 
 **Pytanie otwarte.** Bayley–Pinneau (`Bn` w `vilda_advanced_growth.js`) i karta
-prognozy (`vilda_growth_card_c.js`) wybierają grupę — przyspieszona, przeciętna
+prognozy (`vilda_growth_card_c.js`) wybierają grupę — przyspieszona, średnia
 albo opóźniona, granica ±12 miesięcy — z różnicy między wiekiem kostnym
 a wiekiem w dniu wizyty, nie w dniu badania. Przy starszym badaniu grupa może być
 „opóźniona”, choć profil KOWD jest standardowy. Przykład: chłopiec 13 l. 6 mies.,
 145 cm, badanie 11,5 roku z 11 l. 6 mies. W grupie opóźnionej wynik to
-174,2 cm, w przeciętnej byłoby 177,1 cm. Tak było też przed zmianą. Czy grupa ma
-wynikać z dnia badania, decyduje właściciel.
+174,2 cm, w średniej byłoby 177,1 cm. Drugi: dziewczynka 12 l. 0 mies., 150 cm,
+badanie 12 lat z 10 l. 6 mies. W grupie średniej 163,0 cm, w przyspieszonej
+byłoby 166,8 cm. Tak było też przed zmianą. Czy grupa ma wynikać z dnia badania,
+decyduje właściciel.
 
 ### P-TEMPO-6 — kafelek „Tempo wzrastania" w warstwie GH Karty pacjenta przy odstępie < 6 mies. (SW 1.0.956, 2026-09-15, zgłoszenie właściciela)
 
