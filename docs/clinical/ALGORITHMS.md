@@ -38445,7 +38445,7 @@ ich pomiary są nadal w „Wzrastaniu”. Źródło medyczne: nie dotyczy.
 
 **Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Czy zlecić osobny błąd z usuniętym wierszem.
 
-## Kalkulator i Gabinet: pomiar usunięty lub poprawiony tuż przed F5 nie wraca w „Szacowanym spożyciu energii” (P-SPOZYCIE-F5-WIERSZ, SW 1.1.856, `app.js` 255, `vilda_data_import_export.js` 176, 2026-12-23)
+## Kalkulator i Gabinet: pomiar usunięty lub poprawiony tuż przed F5 nie wraca w „Szacowanym spożyciu energii” (P-SPOZYCIE-F5-WIERSZ, SW 1.1.864, `app.js` 255, `vilda_data_import_export.js` 179, 2026-12-23)
 
 **Skąd.** Błąd znaleziony przy P-SPOZYCIE-F5 i zlecony przez właściciela 2026-12-22. Istnieje na `audyt` `9e528f3`.
 Zmiana korzysta z funkcji dodanej w P-SPOZYCIE-F5 (#1393). Kolejność przyjął właściciel: praca na bazie #1393,
@@ -38510,11 +38510,11 @@ lekarz zostawił. Wizyty zapisane wcześniej z przywróconym pomiarem nie są na
 - Sprawdzone ręcznie w przeglądarce, z żywym kalkulatorem: F5 od razu, po 120 ms i po 260 ms; usunięcie wszystkich
   wcześniejszych pomiarów; zmiana PAL; konto Free; powłoka `app.html`; korekta zapisanej wizyty.
 
-**Wersje.** `app.js` 254 → 255, `vilda_data_import_export.js` 175 → 176 (wspólnie z P-SPOZYCIE-F5; `index.html`, `docpro.html`, `kalkulator-klirens.html`, `vilda_smoke_tests.js`); precache append-only; `SW_VERSION` 1.1.855 → 1.1.856; `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje` względem `audyt` `1cbb60d`. Po scaleniu #1393 numery nadaje ponownie ten sam skrypt.
+**Wersje.** `app.js` 254 → 255, `vilda_data_import_export.js` 178 → 179 (`index.html`, `docpro.html`, `kalkulator-klirens.html`, `vilda_smoke_tests.js`); precache append-only; `SW_VERSION` 1.1.863 → 1.1.864; `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje` względem `audyt` `7674341`.
 
 **Decyzja właściciela (2026-12-23):** zmiana funkcjonalna, nie kliniczna.
 
-**Co pozostaje decyzją właściciela.** Scalenie po #1393 i wdrożenie.
+**Co pozostaje decyzją właściciela.** Scalenie i wdrożenie.
 
 ## Gabinet: „Zakończ wizytę” zamyka nową wizytę za pierwszym kliknięciem także na wolnym urządzeniu (P-ZAKONCZ-WIZYTE-ODCISK, SW 1.1.763, `vilda_data_import_export.js` 147, 2026-12-14)
 
