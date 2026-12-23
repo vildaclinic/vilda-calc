@@ -562,6 +562,7 @@
     highlightTherapyButton(null);
   }
   let currentEditingId = null;
+  /* P-DOCPRO-WSTECZ (2026-12-23): pola ghEdit* i ghRetro* maja autocomplete="off", bo stoja poza formularzem calcForm - inaczej przegladarka po "Wstecz" wpisuje do nich wartosci poprzedniego pacjenta. */
   /* P-GH-EDYCJA-LISTA (2026-10-06): edycja punktu GH dotyczy wylacznie punktu z biezacej listy pacjenta sesji karty, przy ktorym ja otwarto. Gdy punktu nie ma na liscie (inna lista, usuniecie) albo pacjent sesji karty jest inny niz przy otwarciu edycji (oba znaczniki niepuste), edycja konczy sie bez zmiany danych: endPointEdit() zeruje tylko stan edycji i chowa formularz - nie dotyka listy, modulu, kanalu ani bazy (to nie jest reset resetGhMonitorPersistState()). Zapis edycji takiego punktu konczy sie komunikatem, bez zapisu. Odswiezenie strony u tego samego pacjenta (ta sama lista) zachowuje edycje. */
   let editPatientId = null;
   /* P-GH-EDYCJA-ODCISK (2026-10-07): odcisk edytowanego punktu z chwili otwarcia edycji (pointFingerprint: JSON z kluczami posortowanymi). Gdy znacznik pacjenta jest pusty przy otwarciu albo przy wczytaniu listy, P-GH-EDYCJA-LISTA nie moze porownac pacjentow; wtedy edycja trwa tylko, gdy punkt o tym id na biezacej liscie jest taki sam jak przy otwarciu. Oba znaczniki niepuste - regula jak dotad. Rejestr: docs/clinical/ALGORITHMS.md, P-GH-EDYCJA-ODCISK. */
@@ -3529,40 +3530,40 @@ ${perKgFormatted} mg/kg/d`;
         <div class="gh-edit-form">
           <div style="display:flex; flex-direction:column;">
             <label for="ghEditAge" style="font-size:0.75rem;">Wiek (lata)</label>
-            <input id="ghEditAge" type="number" min="0" step="1" style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px; width:5rem;" />
+            <input id="ghEditAge" autocomplete="off" type="number" min="0" step="1" style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px; width:5rem;" />
           </div>
           <div style="display:flex; flex-direction:column;">
             <label for="ghEditAgeMonths" style="font-size:0.75rem;">Miesi\u0105ce</label>
-            <input id="ghEditAgeMonths" type="number" min="0" max="11" step="1" style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px; width:5rem;" />
+            <input id="ghEditAgeMonths" autocomplete="off" type="number" min="0" max="11" step="1" style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px; width:5rem;" />
           </div>
           <div style="display:flex; flex-direction:column;">
             <label for="ghEditWeight" style="font-size:0.75rem;">Waga (kg)</label>
-            <input id="ghEditWeight" type="number" min="0" step="0.01" oninput="window.ghEditDoseInfoUpdate && window.ghEditDoseInfoUpdate()" style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px; width:6rem;" />
+            <input id="ghEditWeight" autocomplete="off" type="number" min="0" step="0.01" oninput="window.ghEditDoseInfoUpdate && window.ghEditDoseInfoUpdate()" style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px; width:6rem;" />
           </div>
           <div style="display:flex; flex-direction:column;">
             <label for="ghEditHeight" style="font-size:0.75rem;">Wzrost (cm)</label>
-            <input id="ghEditHeight" type="number" min="0" step="0.01" style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px; width:6rem;" />
+            <input id="ghEditHeight" autocomplete="off" type="number" min="0" step="0.01" style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px; width:6rem;" />
           </div>
           <div style="display:flex; flex-direction:column;">
             <label for="ghEditBoneAge" style="font-size:0.75rem;">Wiek kostny</label>
-            <input id="ghEditBoneAge" type="number" min="0" step="0.01" style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px; width:6rem;" />
+            <input id="ghEditBoneAge" autocomplete="off" type="number" min="0" step="0.01" style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px; width:6rem;" />
           </div>
           <div style="display:flex; flex-direction:column;">
             <label id="ghEditDoseLabel" for="ghEditDose" style="font-size:0.75rem;">Dawka podawana (mg/dob\u0119)</label>
-            <input id="ghEditDose" type="number" min="0" step="0.001" oninput="window.ghEditDoseInfoUpdate && window.ghEditDoseInfoUpdate()" style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px; width:7rem;" />
+            <input id="ghEditDose" autocomplete="off" type="number" min="0" step="0.001" oninput="window.ghEditDoseInfoUpdate && window.ghEditDoseInfoUpdate()" style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px; width:7rem;" />
             <small id="ghEditDoseInfo" class="gh-dawka-info gh-dawka-info--edycja"></small>
           </div>
           <div style="display:flex; flex-direction:column;">
             <label for="ghEditDrug" style="font-size:0.75rem;">Preparat</label>
-            <select id="ghEditDrug" onchange="window.ghEditDoseLabelUpdate && window.ghEditDoseLabelUpdate()" style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px; width:10rem;"></select>
+            <select id="ghEditDrug" autocomplete="off" onchange="window.ghEditDoseLabelUpdate && window.ghEditDoseLabelUpdate()" style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px; width:10rem;"></select>
           </div>
           <div style="display:flex; flex-direction:column;">
             <label for="ghEditIgf1" style="font-size:0.75rem;">IGF\u20111 (ng/mL)</label>
-            <input id="ghEditIgf1" type="number" min="0" step="0.1" placeholder="opc." style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px; width:7rem;" />
+            <input id="ghEditIgf1" autocomplete="off" type="number" min="0" step="0.1" placeholder="opc." style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px; width:7rem;" />
           </div>
           <div style="display:flex; flex-direction:column;">
             <label for="ghEditIgfDays" style="font-size:0.75rem;">Dni od dawki</label>
-            <input id="ghEditIgfDays" type="number" min="0" step="1" placeholder="opc." style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px; width:6rem;" />
+            <input id="ghEditIgfDays" autocomplete="off" type="number" min="0" step="1" placeholder="opc." style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px; width:6rem;" />
           </div>
         </div>
       </div>
@@ -3588,7 +3589,7 @@ ${perKgFormatted} mg/kg/d`;
           <div class="gh-retro-desc">
             <div class="fld">
               <label for="ghRetroType" style="font-size:0.75rem;">Rodzaj wizyty</label>
-              <select id="ghRetroType" style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px;">
+              <select id="ghRetroType" autocomplete="off" style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px;">
                 <option value="start">W\u0142\u0105czenie leczenia</option>
                 <option value="continue">Kontynuacja</option>
                 <option value="end">Zako\u0144czenie</option>
@@ -3596,46 +3597,46 @@ ${perKgFormatted} mg/kg/d`;
             </div>
             <div class="fld">
               <label for="ghRetroProg" style="font-size:0.75rem;">Program</label>
-              <select id="ghRetroProg" style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px;" onchange="window.ghRetroProgramChanged && window.ghRetroProgramChanged()"></select>
+              <select id="ghRetroProg" autocomplete="off" style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px;" onchange="window.ghRetroProgramChanged && window.ghRetroProgramChanged()"></select>
             </div>
             <div class="fld">
               <label for="ghRetroDrug" style="font-size:0.75rem;">Preparat</label>
-              <select id="ghRetroDrug" style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px;" onchange="window.ghRetroDoseLabelUpdate && window.ghRetroDoseLabelUpdate()"></select>
+              <select id="ghRetroDrug" autocomplete="off" style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px;" onchange="window.ghRetroDoseLabelUpdate && window.ghRetroDoseLabelUpdate()"></select>
             </div>
           </div>
           <div class="gh-retro-meas">
             <div class="fld">
               <label for="ghRetroAge" style="font-size:0.75rem;">Wiek (lata)</label>
-              <input id="ghRetroAge" type="number" min="0" step="1" style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px;" />
+              <input id="ghRetroAge" autocomplete="off" type="number" min="0" step="1" style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px;" />
             </div>
             <div class="fld">
               <label for="ghRetroAgeMonths" style="font-size:0.75rem;">Miesi\u0105ce</label>
-              <input id="ghRetroAgeMonths" type="number" min="0" max="11" step="1" style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px;" />
+              <input id="ghRetroAgeMonths" autocomplete="off" type="number" min="0" max="11" step="1" style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px;" />
             </div>
             <div class="fld">
               <label for="ghRetroWeight" style="font-size:0.75rem;">Waga (kg)</label>
-              <input id="ghRetroWeight" type="number" min="0" step="0.01" oninput="window.ghRetroDoseInfoUpdate && window.ghRetroDoseInfoUpdate()" style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px;" />
+              <input id="ghRetroWeight" autocomplete="off" type="number" min="0" step="0.01" oninput="window.ghRetroDoseInfoUpdate && window.ghRetroDoseInfoUpdate()" style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px;" />
             </div>
             <div class="fld">
               <label for="ghRetroHeight" style="font-size:0.75rem;">Wzrost (cm)</label>
-              <input id="ghRetroHeight" type="number" min="0" step="0.01" style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px;" />
+              <input id="ghRetroHeight" autocomplete="off" type="number" min="0" step="0.01" style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px;" />
             </div>
             <div class="fld">
               <label for="ghRetroBoneAge" style="font-size:0.75rem;">Wiek kostny (opc.)</label>
-              <input id="ghRetroBoneAge" type="number" min="0" step="0.01" style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px;" />
+              <input id="ghRetroBoneAge" autocomplete="off" type="number" min="0" step="0.01" style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px;" />
             </div>
             <div class="fld">
               <label id="ghRetroDoseLabel" for="ghRetroDose" style="font-size:0.75rem;">Dawka podawana (mg/dob\u0119)</label>
-              <input id="ghRetroDose" type="number" min="0" step="0.01" placeholder="np. 0,9" oninput="window.ghRetroDoseInfoUpdate && window.ghRetroDoseInfoUpdate()" style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px;" />
+              <input id="ghRetroDose" autocomplete="off" type="number" min="0" step="0.01" placeholder="np. 0,9" oninput="window.ghRetroDoseInfoUpdate && window.ghRetroDoseInfoUpdate()" style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px;" />
               <small id="ghRetroDoseInfo" class="gh-dawka-info"></small>
             </div>
             <div class="fld">
               <label for="ghRetroIgf1" style="font-size:0.75rem;">IGF\u20111 (ng/mL)</label>
-              <input id="ghRetroIgf1" type="number" min="0" step="0.1" placeholder="opc." style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px;" />
+              <input id="ghRetroIgf1" autocomplete="off" type="number" min="0" step="0.1" placeholder="opc." style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px;" />
             </div>
             <div class="fld">
               <label for="ghRetroIgfDays" style="font-size:0.75rem;">Dni od dawki</label>
-              <input id="ghRetroIgfDays" type="number" min="0" step="1" placeholder="opc." style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px;" />
+              <input id="ghRetroIgfDays" autocomplete="off" type="number" min="0" step="1" placeholder="opc." style="padding:0.3rem; border:1px solid var(--border,#ccc); border-radius:6px;" />
             </div>
           </div>
         </div>

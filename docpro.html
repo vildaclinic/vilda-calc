@@ -525,7 +525,8 @@
       </div>
     </div>
     <div class="container">
-<form id="calcForm" onsubmit="return false;">
+<!-- P-DOCPRO-WSTECZ: bez autocomplete="off" przeglądarka po „Wstecz” wpisuje do kart wartości poprzedniego pacjenta. Wpisy bieżącego pacjenta odtwarza aplikacja. -->
+<form id="calcForm" autocomplete="off" onsubmit="return false;">
   <!-- Sekcja danych użytkownika: w module DocPro karta powinna zajmować lewą kolumnę
        w układzie dwukolumnowym, identycznie jak na stronie głównej. -->
   <div id="userSection" class="half">

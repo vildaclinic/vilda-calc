@@ -40402,6 +40402,57 @@ wczytanie w tym samym dokumencie), ten sam pacjent po F5 i po własnym zapisie, 
 kalkulator-klirens, lista smoke), precache (append-only), `SW_VERSION` 1.1.628 → 1.1.629 (+ pin), fixture wersji —
 ustawione przez `npm run podbij-wersje`.
 
+## P-DOCPRO-WSTECZ — po „Wstecz” przeglądarka nie wpisuje do kart DocPro danych poprzedniego pacjenta (SW @SW@, `antibiotic_therapy.js` @ABX@, `gh_therapy_monitor.js` @GH@, 2026-12-23)
+
+**Zakres.** Uzupełnienie P-DOCPRO-PACJENT o pola, które wypełnia sama przeglądarka. Polecenie właściciela z 2026-12-23
+(„Popraw pozostałe karty”), po takiej samej poprawce formularza leczenia otyłości (P-OTYLOSC-FORMULARZ-PACJENT, PR #1408).
+Dotyczy samodzielnej strony `docpro.html`: lekarz wpisuje wartości u pacjenta A, przechodzi na Start, wczytuje tam
+pacjenta B i wraca przyciskiem „Wstecz”.
+
+**Przyczyna.** Po „Wstecz” i po F5 przeglądarka sama wpisuje do pól wartości z poprzedniego pobytu na stronie. Nie wie,
+czyje są. Pola kart nie mają atrybutu `name`, więc dopasowuje je po kolejności. Gdy na stronie była otwarta karta, którą
+moduł tworzy dopiero po kliknięciu (antybiotyk, GH/IGF-1), kolejność jest inna i wartości trafiają do innych pól.
+
+**Zmierzone na `audyt` `231513f9`** (Chromium, dane fikcyjne). U B po „Wstecz” wracało 87 pól: infekcje wirusowe,
+nadciśnienie, tarczyca, monitor bisfosfonianów, monitor otyłości, formularze edycji i „Wsteczny punkt” monitora GH.
+Karta nadciśnienia pokazywała wynik dla ciśnienia A, a „Włączenie leczenia” w bisfosfonianach zapisywało B punkt z danych
+A. Z otwartą kartą antybiotyku dawka antybiotyku (38.04) i czas leczenia (9) stawały się ciśnieniem 38.04/9, a ciśnienie
+157 — wynikiem stymulowanej tyreoglobuliny.
+
+**Reguła.** Pól kart DocPro nie odtwarza przeglądarka. Wpisy bieżącego pacjenta odtwarza tylko aplikacja: z kopii
+roboczej karty przeglądarki i ze stanu kart, oba oznaczone pacjentem (P-DOCPRO-PACJENT).
+
+**Co jest.**
+- `docpro.html`: formularz `calcForm`, w którym stoją wszystkie karty modułów, ma `autocomplete="off"`. Własną wartość
+  (`bday`) zachowuje data urodzenia; ustawia ją aplikacja z rekordu.
+- `gh_therapy_monitor.js`: `autocomplete="off"` na 20 polach `ghEdit*` i `ghRetro*`, które stoją poza formularzem.
+- `antibiotic_therapy.js`, `Aw_zachowajPrzyOdtwarzaniu`: karta odtwarza wybór lekarza wcześniej, niż aplikacja wpisze
+  masę i wiek z rekordu, a zmiana masy albo wieku ustawia pierwszy lek z listy (wiek), pierwszą postać i domyślną dawkę.
+  Po F5 wybrana amoksycylina z kwasem klawulanowym zmieniała się więc bez ostrzeżenia na furazydynę. Usterka jest starsza
+  (na bazie w większości odświeżeń), ale bez odtwarzania pól przez przeglądarkę zdarzałaby się także po „Wstecz”. Teraz
+  masa i wiek wpisane podczas odtwarzania (`__vildaPersistRestoring`, `__vildaSuspendIntakeUserReset`) zachowują wybrany
+  lek, postać, dawkę i czas, o ile lek jest nadal na liście dla wieku pacjenta. Zmiana masy, wieku albo daty urodzenia
+  przez użytkownika działa jak dotąd.
+
+**Wpływ kliniczny.** Zmiana funkcjonalna (integralność danych). Bez zmian wzorów, progów, dawek, list leków, danych
+referencyjnych i formatu zapisu. Karty zaczynają u B od wartości domyślnych, więc wynik ani punkt leczenia B nie powstaje
+z wartości A. Wybór antybiotyku nie zmienia się przy odświeżeniu strony.
+
+**Przypadki (dane fikcyjne).**
+
+| Scenariusz (`docpro-wstecz-pacjent.spec.mjs` — komputer, `-mobile` — telefon) | Oczekiwany wynik | Na bazie |
+|---|---|---|
+| DW-1: A wypełnia karty infekcji, nadciśnienia, tarczycy i monitor bisfosfonianów; B wczytany na Start; „Wstecz” | pola kart jak na świeżej stronie B; karta nadciśnienia bez 157/99; „Włączenie leczenia” nie zapisuje punktu | pada: 20 pól A, wynik z ciśnienia A i punkt z danych A |
+| DW-2: jak DW-1, u A otwarta karta antybiotyku | jak DW-1; żadna wartość w innym polu | pada: 21 pól, dawka antybiotyku w ciśnieniu |
+| DW-3: ten sam pacjent, trzy razy F5 i „Wstecz” | wszystkie wpisy zostają, także lek, postać, dawka i czas antybiotyku | pada: inny antybiotyk po F5 |
+| `docpro-wstecz-pacjent.test.mjs` (13 przypadków; prawdziwe pliki) | skuteczne `autocomplete="off"` na polach kart; antybiotyk: odtworzenie zachowuje wybór, zmiana przez użytkownika działa jak dotąd, lek niedostępny dla wieku nie wraca | 12 pada, 1 kontrola przechodzi |
+
+**Granice.**
+- Zmierzone w Chromium (komputer i telefon). Safari / iOS niezmierzone.
+- Po „Wstecz” przeglądarka nadal odtwarza wybór siatki obwodu głowy (`circNormsSource`): to ustawienie lekarza, nie dana
+  pacjenta, i stoi poza formularzem.
+- Powłoka (`app.html`) przeładowuje panel DocPro przy zmianie pacjenta i tej usterki nie miała.
+
 ## Spóźniona odpowiedź sejfu w korekcie nazwiska nie cofa zmian formularza (P-NAME-FIX-WYSCIG, SW 1.1.124, `vilda_name_fix.js` 3, 2026-09-30)
 
 **Zgłoszenie.** CI PR #493 (commit `fa578176`, odłamek e2e 3/3, run 36695159393): kontrola
