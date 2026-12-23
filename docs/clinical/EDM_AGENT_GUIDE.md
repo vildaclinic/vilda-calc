@@ -229,6 +229,8 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     powiązaniu wymagają decyzji w otwartej wizycie. Przechowuj zaszyfrowany
     oryginał i zapis decyzji razem z wersją, identyfikatorem konta i czasem
     systemowym. Porównanie ani odroczenie decyzji nie zmieniają kartoteki.
+    Wiek kostny, który ma tylko dawny zapis, trafia do pomiaru PRO wyłącznie
+    po decyzji lekarza (P-WIEK-KOSTNY-ZAPIS).
     Zakres tej ochrony obejmuje przejście ze starszego formatu historii.
     Pozostałe ograniczenia R-04, R-06 i R-14 mają nadal zastosowanie.
 

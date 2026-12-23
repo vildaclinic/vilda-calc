@@ -552,7 +552,9 @@ wersję, oraz U6 poza przyciskiem „Ustaw”, i przygotowuje grunt pod etap 4. 
 - **PR 1 — porządek wpisów** (P-OTYLOSC-PORZADEK; punkty 1–6). Zmiana kliniczna: u pacjenta z powtórkami, dwiema
   wersjami wpisu albo wersją znaną tylko z zapisu wizyty mogą się zmienić cykle, „Postępy” i ocena wg ChPL. Przypadki
   „przed → po” są w `ALGORITHMS.md`; właściciel przyjął je klinicznie 2026-12-22. Zawiera też ekrany K1–K3 z makiety.
-- **PR 2 — kolejność wpisów z jednego dnia** (punkt 7; DO13, wariant A). Zmiana kliniczna, osobna akceptacja.
+- **PR 2 — kolejność wpisów z jednego dnia** (punkt 7; DO13, wariant A). Zmiana kliniczna; przypadki K-1…K-9
+  i zasady kolejności właściciel przyjął klinicznie 2026-12-23. Kod i testy gotowe 2026-12-22 (P-OTYLOSC-JEDEN-DZIEN),
+  potwierdzone na prawdziwej Karcie, razem z M11. PR 3 jest scalony (#1396).
 - **PR 3 — „Przywróć” i pytanie w oknie wpisu** (P-OTYLOSC-PRZYWROC; punkt 8; plansze K4 i K5, przyjęte 2026-12-22),
   przed etapem 4. Nie zmienia obliczeń; opis w `ALGORITHMS.md`.
 
