@@ -127,7 +127,11 @@ async function wczytajDoWyboru(page, pid) {
   await expect(okno).toBeVisible();
 }
 
+// Lekarz klika dopiero narysowane okno, a wtedy data urodzenia z kartoteki jest już w formularzu.
+// Sztuczny zegar testu pozwala kliknąć wcześniej, więc czekamy tak jak `loadPatient`.
 async function wybierz(page, przycisk) {
+  await page.waitForFunction(() => !window.VildaDobAge?.restorePending?.());
+  await page.evaluate(() => new Promise((gotowe) => { requestAnimationFrame(() => { requestAnimationFrame(gotowe); }); }));
   await page.locator(przycisk).click();
   await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
 }
