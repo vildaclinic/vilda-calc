@@ -4,7 +4,7 @@
 // a pomiar punktu zostaje. Dane wyłącznie fikcyjne.
 import { expect, test } from '../support/test-czas.mjs';
 import { newVisit, openRetro, openTreatment, point, quiet } from '../support/gh-punkty-karta-r3.mjs';
-import { CHWILA, PUNKTY, analiza, drugaWizyta, oknoPomiarow, pomiaryW, wiersz, zakoncz, zapisW, zastosuj } from '../support/gabinet-poprawka-historii.mjs';
+import { CHWILA, LINIA, PUNKTY, analiza, drugaWizyta, oknoPomiarow, pomiaryW, wiersz, zakoncz, zapisW, zastosuj } from '../support/gabinet-poprawka-historii.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, chwila: CHWILA });
 test.setTimeout(240_000);
@@ -78,7 +78,7 @@ test('poprawka ostatniego pomiaru przed wizytą, równego dawnemu punktowi GH �
 
 // Punkt wsteczny z „Wybierz z historii pomiarów” niesie identyfikator wiersza, a wiersz zostaje w tabeli do poprawiania.
 // Poprawka takiego wiersza blokowała zapis także przed zmianą P-TEMPO-GH-KOPIA.
-test('poprawka wiersza, z którego w Karcie powstał punkt GH — zapis bez odmowy, punkt bez zmian', async ({ page }) => {
+test('poprawka wiersza, z którego w Karcie powstał punkt GH — ta sama wartość w obu historiach, punkt bez zmian', async ({ page }) => {
   const { frame, id } = await drugaWizyta(page, { obie: [{ ageYears: 11, ageMonths: 132, height: 146.5, weight: 37, uid: 'fikc-obs-11-0' }] });
   await openTreatment(frame);
   const okno = await openRetro(frame);
@@ -92,16 +92,46 @@ test('poprawka wiersza, z którego w Karcie powstał punkt GH — zapis bez odmo
   expect(lista).toContainEqual([expect.any(String), 146.5, 37, 'fikc-obs-11-0']);
   await zakoncz(frame, id);
   const trzecia = await newVisit(frame, id, '160.8', '48');
-  await popraw(frame, 11, 0, 38);
+  // K13, decyzja 3 z 22.12.2026: punkt powstał z tego wiersza (ma jego identyfikator), więc poprawka obejmuje też kopię.
+  const dialog = await oknoPomiarow(frame), row = await wiersz(dialog, 11, 0);
+  await row.pole(3).fill('38');
+  await expect(row.linia).toHaveText(LINIA);
+  await zastosuj(frame, dialog);
   const wiersz38 = [{ h: 146.5, w: 38, uid: 'fikc-obs-11-0', gh: '' }];
-  await expect.poll(async () => uporzadkuj(await pomiaryW(frame, 132)).wzrastanie).toEqual(wiersz38);
+  await wTabelach(frame, 132).toEqual({ wzrastanie: wiersz38, spozycie: wiersz38 });
+  await expect.poll(async () => (await pomiaryW(frame, 132)).kalkulator.map(({ w, uid }) => [w, uid])).toEqual([[38, 'fikc-obs-11-0']]);
   await zakoncz(frame, id);
-  const zapis = uporzadkuj(await zapisW(frame, id, trzecia, 132));
-  expect(zapis.wzrastanie).toEqual(wiersz38);
-  // K13, decyzja 3: przy punkcie GH z tym pomiarem poprawka obejmuje sam wiersz, więc „Spożycie” trzyma pomiar punktu.
-  expect(zapis.spozycie.length).toBeGreaterThan(0);
-  expect(zapis.spozycie.every(r => r.h === 146.5 && r.w === 37)).toBe(true);
+  expect(await wZapisie(frame, id, trzecia, 132)).toEqual({ wzrastanie: wiersz38, spozycie: wiersz38 });
   expect(await punkty(frame)).toEqual(lista);
+  await newVisit(frame, id, '161', '48.2');
+  await wTabelach(frame, 132).toEqual({ wzrastanie: wiersz38, spozycie: wiersz38 });
+});
+
+// Ostatni pomiar przed wizytą decyduje o kaloriach. Punkt zapisany z niego nie zatrzymuje dawnej masy w „Spożyciu”.
+test('poprawka ostatniego pomiaru przed wizytą, z którego w Karcie powstał punkt GH — kalorie liczą się z nowej masy', async ({ page }) => {
+  const { frame, id } = await drugaWizyta(page, { bezSpozycia: true, bezPierwszej: true, firstName: 'Poprawka-Punktu' });
+  await openTreatment(frame);
+  const okno = await openRetro(frame);
+  await okno.getByRole('button', { name: 'Wybierz z historii pomiarów' }).click();
+  await okno.locator('.vpt-ghp-history-row').filter({ hasText: '158' }).click();
+  await okno.locator('[data-gh-field="podawana"]').fill('0.9');
+  await okno.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
+  await expect(okno).toHaveCount(0, { timeout: 30_000 });
+  await quiet(frame, id);
+  const lista = await punkty(frame);
+  expect(lista).toContainEqual([expect.any(String), 158, 46, expect.stringMatching(/^m-visit-/)]);
+  await zakoncz(frame, id);
+  const trzecia = await newVisit(frame, id, '160.8', '48');
+  const kalorie = () => frame.evaluate(() => [Math.round(window.intakeEstimatedKcalPerDay), (window.intakeHistory || []).filter(r => Math.round(r.ageMonths) === 156).map(r => r.weight)]);
+  await expect.poll(kalorie, { timeout: 30_000 }).toEqual([2454, [46]]);
+  await popraw(frame, 13, 0, 48);
+  await expect.poll(kalorie, { timeout: 30_000 }).toEqual([2378, [48]]);
+  await zakoncz(frame, id);
+  const zapis = await zapisW(frame, id, trzecia, 156);
+  expect([zapis.wzrastanie, zapis.spozycie].map(rows => rows.map(({ w }) => w))).toEqual([[48], [48]]);
+  expect(await punkty(frame)).toEqual(lista);
+  await newVisit(frame, id, '161', '48.2');
+  await expect.poll(kalorie, { timeout: 30_000 }).toEqual([2392, [48]]);
 });
 
 test('poprawka i usunięcie kopii wiersza w „Szacowanym spożyciu energii” — pomiar punktu GH zostaje', async ({ page }) => {
