@@ -8,8 +8,8 @@
   "sha256": "232740496dc800f50db0637e087cede4bb1a87ca75cd7c18b14e773cad759eac"
  },
  "antibiotic_therapy.js": {
-  "v": 15,
-  "sha256": "a88b9f7e4f42cd1c37279c38873ebf341eb96d08c9370fb451a091632b1130f8"
+  "v": 16,
+  "sha256": "850025ad35af4efecad6503001355298fd2cc1a3d70effe19a4e032a53482e8d"
  },
  "app.js": {
   "v": 258,
@@ -752,8 +752,8 @@
   "sha256": "6da50b0657a990df59f8bcc50c048a63f89c1bf3051813f31a09387141e98b07"
  },
  "gh_therapy_monitor.js": {
-  "v": 84,
-  "sha256": "8a41b4d0d2a3e0f427263e3775185a19e2142576c9a57ccb7a39a392fee64df5"
+  "v": 85,
+  "sha256": "31102f46539d9e16a138845285fed83e041e75149dd26b67552a29f7aed08aef"
  },
  "gh_therapy_segments.js": {
   "v": 8,
