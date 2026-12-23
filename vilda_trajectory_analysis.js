@@ -651,7 +651,7 @@
   }
   function mphFromParents(motherCm, fatherCm, sex) {
     var m = num(motherCm), f = num(fatherCm), g = sexFM(sex);
-    if (m == null || f == null || !g) return null;
+    if (!(m > 0) || !(f > 0) || !g) return null; // 0 cm = brak danych, jak puste pole
     return g === 'F' ? (f - 13 + m) / 2 : (m + 13 + f) / 2;
   }
   function mphStats(mph, sex, source, population) {

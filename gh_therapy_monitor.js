@@ -2622,8 +2622,10 @@ ${perKgFormatted} mg/kg/d`;
       if (mpSds === null) {
         const motherEl = document.getElementById('advMotherHeight'),
           fatherEl = document.getElementById('advFatherHeight');
-        let mVal = motherEl ? parseFloat(motherEl.value) : NaN,
-          fVal = fatherEl ? parseFloat(fatherEl.value) : NaN;
+        // Wzrost rodzica 0 cm znaczy „brak danych”, tak jak puste pole.
+        const wzrostRodzica = (v) => (parseFloat(v) > 0 ? parseFloat(v) : NaN);
+        let mVal = motherEl ? wzrostRodzica(motherEl.value) : NaN,
+          fVal = fatherEl ? wzrostRodzica(fatherEl.value) : NaN;
         try {
           const sharedSnapshot = readSharedPersistSnapshot(),
             shared =
@@ -2639,7 +2641,7 @@ ${perKgFormatted} mg/kg/d`;
                 shared && typeof shared.advMotherHeight !== 'undefined'
                   ? shared.advMotherHeight
                   : sharedById.advMotherHeight,
-              mv = parseFloat(mvRaw);
+              mv = wzrostRodzica(mvRaw);
             if (!isNaN(mv)) {
               mVal = mv;
             }
@@ -2649,7 +2651,7 @@ ${perKgFormatted} mg/kg/d`;
                 shared && typeof shared.advFatherHeight !== 'undefined'
                   ? shared.advFatherHeight
                   : sharedById.advFatherHeight,
-              fv2 = parseFloat(fvRaw);
+              fv2 = wzrostRodzica(fvRaw);
             if (!isNaN(fv2)) {
               fVal = fv2;
             }

@@ -144,6 +144,27 @@ describe('P-CHIP-NAWIGACJA — porównanie wejść po odtworzeniu', () => {
     expect(env.indicator._computeCanonicalFingerprint()).toBe(reference);
   });
 
+  it('P-SPOZYCIE-MIESIAC: inny wynik kcal/d przy dwóch pomiarach z jednego miesiąca nie jest niezapisaną zmianą', () => {
+    // Wizyta zapisana przed zmianą reguły ma −436 kcal/d, a po otwarciu aplikacja liczy 1536 kcal/d z tych samych pomiarów.
+    const initial = fictionalPayload();
+    initial.intake.history = [
+      { ageMonths: 156, ageYears: 13, height: 158, weight: 46 },
+      { ageMonths: 162, ageYears: 13.5, height: 158, weight: 38 },
+      { ageMonths: 162, ageYears: 13.5, height: 158, weight: 46 },
+    ];
+    initial.intake.estKcalPerDay = -436;
+    const env = environment({ initial });
+    const reference = env.indicator.getReferenceFingerprint();
+    env.payload.intake.estKcalPerDay = 1536;
+    env.compare();
+    expect(env.indicator.getState()).toBe('saved');
+    expect(env.indicator.getReferenceFingerprint()).toBe(reference);
+    // Zmiana samego pomiaru z tego miesiąca nadal jest zmianą do zapisania.
+    env.payload.intake.history[1].weight = 38.5;
+    env.compare();
+    expect(env.indicator.getState()).toBe('dirty');
+  });
+
   it('kolejność kluczy obiektów po rekonstrukcji sesji nie jest zmianą danych', () => {
     const env = environment();
     const original = env.payload;
