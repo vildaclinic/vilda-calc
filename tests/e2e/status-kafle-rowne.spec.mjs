@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-STATUS-KAFLE-ROWNE (decyzja właściciela 2026-11-23). Zgłoszenie: w zakładce „Status”
 // Karty pacjenta kafelki sekcji „Pomiar” były szersze od kafelków „Wzrastania”, a kafelki
@@ -31,6 +32,7 @@ async function otworzKarte(page) {
   await page.waitForFunction(
     () => !document.documentElement.classList.contains('vilda-auth-locked'),
   );
+  await czekajNaPlanKonta(page);
   const patientId = await page.evaluate(async () => {
     // Zapisany model tempa, jak go zostawia kalkulator: 6,0 cm/rok z 34 mies., wiek 72 mies.
     const tempo = window.VildaTempoWzrastania.ocenWartosc(6.0, 34, 72, 'K');

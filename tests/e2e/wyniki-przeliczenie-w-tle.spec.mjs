@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-WYNIKI-SPOKOJ (zgłoszenie właściciela 2026-10-12): po P-PANEL-POWROT „to migotanie/skakanie nadal jest, nawet jak
 // strona »nic« nie robi i nie jest na pierwszym planie na macOS/Windows”.
@@ -275,6 +276,7 @@ test('przeliczenie bez zmiany danych: wyniki nie znikają, kafelki i przyciski n
 test('synchronizacja w tle u pacjenta wczytanego z sejfu: karta „Centyle i BMI” i przyciski podsumowania stoją w miejscu', async ({ page }) => {
   test.setTimeout(150_000);
   const start = await otworzPowloke(page);
+  await czekajNaPlanKonta(start);
   const patientId = await start.evaluate(async () => {
     const w = await window.VildaVault.savePatient({
       name: 'Probny Jan',

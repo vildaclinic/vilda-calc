@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-OTYLOSC-CYKLE rata 4 (decyzja właściciela 2026-09-30: rekomendacje D1–D8 projektu „Cykle leczenia
 // otyłości” przyjęte; 2026-10-01: „ruszaj z ratą 4”). Zakładka „Postępy” dorosłego w Karcie pacjenta liczy
@@ -26,6 +27,7 @@ async function otworzZKontem(page) {
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await page.waitForFunction(() => Boolean(window.VildaAuthUI) && Boolean(window.VildaPostepyDoroslego)
     && Boolean(window.VildaPostepyDoroslegoUI) && Boolean(window.VildaCykleLeczenia));
 }

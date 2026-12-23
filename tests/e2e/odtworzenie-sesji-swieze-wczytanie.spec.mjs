@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
+import { czekajNaOdtworzenieSesji, czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-SWIEZE-WCZYTANIE (2026-10-05) — pacjent wczytany po starcie strony nie dostaje na wierzch
 // migawki sesji poprzedniego pacjenta.
@@ -57,6 +57,7 @@ async function otworzZKontem(page) {
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
+  await czekajNaPlanKonta(page);
   await page.waitForFunction(() => typeof window.applyLoadedData === 'function'
     && typeof window.saveUserData === 'function');
   await czekajNaOdtworzenieSesji(page);

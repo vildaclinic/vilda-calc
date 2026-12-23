@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
+import { czekajNaOdtworzenieSesji, czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-SESJA-ZAPISU — okna zapisu przy blokadzie sejfu, na prawdziwej stronie (index.html w Chromium).
 //
@@ -56,6 +56,7 @@ async function regulamin(page) {
 async function gotowa(page) {
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await page.waitForFunction(() => typeof window.saveUserData === 'function'
     && typeof window.collectUserData === 'function' && Boolean(window.VildaAuthUI)
     && typeof window.VildaVault.setPatientIdentityResolver === 'function');
@@ -171,6 +172,7 @@ async function zapisWDrugiejKarcie(context, konto, userId, patientId) {
   await druga.goto('/index.html', { waitUntil: 'load' });
   await druga.waitForFunction(() => Boolean(window.VildaVault));
   await druga.evaluate(async (a) => window.VildaVault.unlockUser(a.userId, a.haslo), { userId, haslo: konto.haslo });
+  await czekajNaPlanKonta(druga);
   await druga.evaluate(async ([pid, rekord]) => {
     const r = JSON.parse(JSON.stringify(rekord));
     r.growthBasic.data.measurements.push({ ageMonths: 80, ageYears: 80 / 12, height: 116, weight: 21 });

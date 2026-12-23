@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { naDrugimProfilu, serwerSynchronizacji } from '../support/synchronizacja-profili.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-SYNC-MOST (decyzja właściciela 2026-10-07) — gzip przed szyfrowaniem pełnej wysyłki i czytelnik gzip,
 // na prawdziwej przeglądarce: prawdziwy sejf, prawdziwe vilda_sync.js, natywne CompressionStream /
@@ -31,6 +32,7 @@ async function regulamin(page) {
 async function gotowa(page) {
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await page.waitForFunction(() => Boolean(window.VildaSync));
   await page.waitForTimeout(1200); // kaskady odtwarzania po starcie strony
 }
