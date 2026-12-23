@@ -482,6 +482,65 @@ describe('K13: correction of a row with an unmarked intake copy', () => {
       expect(test.win.vildaHasGrowthHistoryPairConflict()).toBe(false);
     }
   });
+  // K13 3 (owner decision 2026-12-22). The point saved from a history row carries its identifier; an older one carries none.
+  describe('a GH point saved from the corrected row, still equal to it', () => {
+    const uid = 'm-visit-1', punkt = own => ({ id: 'gh-1', ageYears: 9, ageMonths: 0, height: 135, weight: 29.9, ...(own ? { measurementUid: uid } : {}) });
+    const scene = ({ own = true, linked = false, shown = false, more } = {}) => visit({ advanced: { measurementUid: uid }, intake: linked ? { measurementUid: uid } : {},
+      more: t => { t.win.ghTherapyPoints = [punkt(own)];
+        if (shown) t.add('advanced', [...values, '', ''], { ghId: 'gh-1', ghSync: 'true', ...(own ? { measurementUid: uid } : {}) });
+        more?.(t); } });
+    it.each([[false, false], [false, true], [true, false], [true, true]])('correction reaches the copy (joined earlier: %s, point row drawn: %s)', (linked, shown) => {
+      for (const next of [[108, 135, 31, ''], [109, 135, 29.9, '']]) {
+        const test = scene({ linked, shown });
+        expect(test.plan(next)).toBe(linked ? 'paired' : 'copy');
+        test.link(next);
+        test.row.inputs[1].value = String(next[0] - 108); test.row.inputs[3].value = String(next[2]); test.win._syncAdvRowToIntake(test.row);
+        expect(test.rows.intake.map(row => [Number(row.inputs[1].value), Number(row.inputs[3].value), row.dataset.measurementUid])).toEqual([[next[0] - 108, next[2], uid]]);
+        expect(test.win.vildaHasGrowthHistoryPairConflict()).toBe(false);
+        expect(test.win.ghTherapyPoints).toEqual([punkt(true)]);
+      }
+    });
+    it.each([
+      ['the row is removed', {}, null],
+      ['the mass is cleared', { linked: true }, [108, 135, 0, '']],
+      ['the point has no identifier', { own: false }, next],
+      ['a second point has none', { more: t => t.win.ghTherapyPoints.push({ ...punkt(false), id: 'gh-2' }) }, next],
+      ['another growth row holds this measurement', { more: t => t.add('advanced', [...values, '', ''], { measurementUid: 'm-2' }) }, next],
+      ['two rows repeat the identifier', { more: t => t.add('advanced', ['9', '0', '136', '30', '', ''], { measurementUid: uid }) }, next],
+    ])('the copy stays with the point or the other row when %s', (_name, options, value) => {
+      for (const linked of [false, true]) {
+        // Rows that repeat an identifier are never joined on opening.
+        const test = scene({ linked, ...options }), kind = test.plan(value);
+        expect(['several', 'none']).toContain(kind);
+      }
+    });
+  });
+  // The point saved from a row counts as this measurement only for that row. For another equal row it is a separate one.
+  describe('a GH point saved from one row, another row equal to it', () => {
+    const point = { id: 'gh-1', ageYears: 9, ageMonths: 0, height: 135, weight: 29.9, measurementUid: 'm-1' };
+    const scene = (first, { linked = false } = {}) => visit({ advanced: { measurementUid: 'm-2' }, intake: linked ? { measurementUid: 'm-2' } : {}, more: t => {
+      t.win.ghTherapyPoints = [point];
+      t.add('advanced', [...first, '', ''], { measurementUid: 'm-1' }); t.add('intake', first, { measurementUid: 'm-1' });
+    } });
+    const plan = (test, changes) => test.win.vildaPlanGrowthHistoryCopies(changes).map(item => item.kind);
+    it.each([
+      ['removed', false, null], ['removed', true, null], ['corrected', false, [108, 135, 31, '']], ['corrected', true, [108, 135, 31, '']],
+    ])('the other row %s (joined earlier: %s): the copy stays with the point', (_name, linked, value) => {
+      // The row of the point was corrected in an earlier step and is passed to the plan unchanged.
+      const test = scene(['9', '6', '138', '32'], { linked }), [other, own] = test.rows.advanced;
+      expect(plan(test, [[own, [114, 138, 32, '']], [other, value]])).toEqual(['none', 'several']);
+      expect(plan(test, [[other, value]])).toEqual(['several']);
+    });
+    it('the row of the point corrected and the equal one removed in one step: the last copy stays with the point', () => {
+      const test = scene(values, { linked: true }), [other, own] = test.rows.advanced, changes = [[own, [108, 135, 31, '']], [other, null]];
+      expect(plan(test, changes)).toEqual(['paired', 'several']);
+      test.win.vildaLinkGrowthHistoryCopies(changes);
+      own.inputs[3].value = '31'; test.win.handleAdvancedMeasurementRowRemove(other); test.win._syncAdvRowToIntake(own);
+      expect(test.rows.intake.map(row => Number(row.inputs[3].value)).sort()).toEqual([29.9, 31]);
+      expect(test.win.vildaHasGrowthHistoryPairConflict()).toBe(false);
+      expect(test.win.ghTherapyPoints).toEqual([point]);
+    });
+  });
   it('two equal joined rows removed at once leave the last copy to the GH point', () => {
     const uids = [{ measurementUid: 'm-1' }, { measurementUid: 'm-2' }];
     const test = visit({ advanced: uids[0], intake: uids[0], more: t => { t.add('advanced', [...values, '', ''], uids[1]); t.add('intake', values, uids[1]); } });

@@ -1268,6 +1268,83 @@ function acceptedVisitCurrent(submitted,saved,scope,result,authority){
       mainSessionWriteAuthorityCurrent(authority)&&mergeHistoryState()===submitted.history;
   }catch(_){return false}
 }
+// P-PARA-POMIARU (K13): with an accepted growth row the vault may have changed its copy in
+// the intake history. It names that copy, so this only repeats the change in the open form;
+// otherwise the next Save would submit the former values. A row that no longer shows the
+// submitted values is the doctor's own change and stays.
+// `view` is this window or, for DocPro, the open chart whose calculator it borrows.
+function restoreAcceptedIntakeCopies(view,accepted){
+  const facts=row=>JSON.stringify([row.uid||null,!!(row.ghId||row.ghSync),ze(row.ageMonths??row.months,row.ageYears),
+    J(row.height),J(row.weight),row.dateISO||null]);
+  const only=(items,source,read)=>{
+    const same=items.filter(item=>{const row=read(item);return !!row&&facts(row)===facts(source)});
+    return same.length===1?same[0]:null;
+  };
+  const nodes=selector=>Array.from(view.document?.querySelectorAll?.(selector)||[]);
+  const table=selectors=>{
+    const fields=row=>selectors.map(selector=>row.querySelector(selector));
+    return {
+      read(row){
+        const d=row.dataset,own=fields(row),[years,months,height,weight]=own.map(field=>J(field?.value));
+        return d.locked==="true"||!own.every(Boolean)?null:{uid:d.measurementUid,dateISO:d.measurementDate,ghId:d.ghId,ghSync:d.ghSync==="true",
+          ageMonths:years===null&&months===null?null:12*(years||0)+(months||0),height,weight};
+      },
+      show(row,source){
+        const own=fields(row),age=ze(source.ageMonths,source.ageYears);
+        [Math.floor(age/12),age%12,source.height??"",source.weight??""].forEach((value,index)=>{own[index].value=value});
+        if(source.dateISO)row.dataset.measurementDate=source.dateISO;
+        else delete row.dataset.measurementDate;
+      },
+    };
+  };
+  const intake=table([".intake-ageY",".intake-ageM",".intake-ht",".intake-wt"]);
+  const growth=table([".adv-age-years",".adv-age-months",".adv-height",".adv-weight"]);
+  const mounted=!!view.document?.getElementById?.("intakeMeasurements"),history=Array.isArray(view.intakeHistory)?view.intakeHistory:[];
+  const intakeRows=nodes("#intakeMeasurements .measure-row-intake");
+  // This window has already rebuilt its growth table. The open chart still shows the former row.
+  const growthRows=view===r?[]:nodes("#advMeasurements .measure-row");
+  // The mounted table decides: the last calculation is empty while a new one is pending, and it
+  // also lists today's measurement, which may equal the former values. Equal rows of that list
+  // are interchangeable, so the first one still free stands for the copy.
+  const taken=new Set(),former=source=>{
+    const row=history.find(item=>item&&!taken.has(item)&&facts(item)===facts(source))||null;
+    if(row)taken.add(row);
+    return row;
+  };
+  // Find every row first: one accepted measurement can take the former values of another.
+  const changes=accepted.filter(item=>item.kopia).map(({pomiar,kopia:{wiersz,przed,po}})=>({pomiar,po,
+    was:former(przed),copy:only(intakeRows,przed,intake.read),growth:only(growthRows,wiersz,growth.read),
+  })).filter(({was,copy})=>mounted?copy:was);
+  for(const {pomiar,po,copy,growth:row} of changes){
+    if(row&&!po)view.vildaReleaseGrowthHistoryCopy?.(row);
+    if(row)growth.show(row,pomiar);
+    if(copy&&po)intake.show(copy,po);
+    else if(copy){copy.remove();view.updateIntakeRemoveButtons?.()}
+  }
+  if(changes.some(({was})=>was)){
+    const next=new Map(changes.filter(({was})=>was).map(({was,po})=>[was,po?[de(po)]:[]]));
+    view.intakeHistory=history.flatMap(row=>next.get(row)||[row])
+      .sort((a,b)=>ze(a.ageMonths??a.months,a.ageYears)-ze(b.ageMonths??b.months,b.ageYears));
+  }
+  return ()=>{
+    if(!changes.length||!mounted)return;
+    view.debouncedIntakeCalc?.();
+    view.vildaFlushPendingIntakeForVisit?.();
+  };
+}
+// DocPro compares the borrowed calculator with the history it restored (docProIntakeForVisit).
+function restoreAcceptedHomeIntake(saved,accepted){
+  const writer=homeVisitWriter(),home=writer?.isCurrent()&&writer.home,visit=saved.visit;
+  if(!home||!sameIdentifiedVisit(visit,home.VildaVisitContext?.capture(null,{patientId:visit?.patientId,readOnly:true})))return ()=>{};
+  const ref=restoredVisitReference,applied=ref&&getRestoredVisitReference(visit.patientId)&&JSON.parse(ref.applied);
+  if(applied?.intake){
+    const base={intakeHistory:applied.intake.history};
+    restoreAcceptedIntakeCopies(base,accepted);
+    applied.intake.history=base.intakeHistory;
+    restoredVisitReference={...ref,applied:JSON.stringify(applied)};
+  }
+  return restoreAcceptedIntakeCopies(home,accepted);
+}
 function restoreAcceptedMergeHistory(submitted,result,scope,authority){
   const receipt=committedSaveWitness;
   const current=()=>receipt&&receipt===committedSaveWitness&&receipt.scope===scope&&
@@ -1278,7 +1355,7 @@ function restoreAcceptedMergeHistory(submitted,result,scope,authority){
   const saved=JSON.parse(receipt.payloadJSON);
   const target=new Set(result.przyjeteZBazy.map(item=>item.gdzie));
   const owner=beginGrowthHistoryRestore(saved);
-  let restored;
+  let restored,recalculate=[];
   try{
     for(const section of target){
       if(!current()||section!=="advanced"&&!(freeGrowth()&&section==="growthBasic"))return false;
@@ -1296,7 +1373,11 @@ function restoreAcceptedMergeHistory(submitted,result,scope,authority){
       }
       if(!current()||JSON.stringify(r[name]?.measurements)!==JSON.stringify(rows))return false;
     }
+    if(r.VildaGrowthMode?.pro())
+      recalculate=[restoreAcceptedIntakeCopies(r,result.przyjeteZBazy),restoreAcceptedHomeIntake(saved,result.przyjeteZBazy)];
   }finally{restored=commitGrowthHistoryRestore(owner)}
+  // Only once both restored histories are paired again.
+  recalculate.forEach(run=>run());
   return restored&&current();
 }
 // A partial page normally carries unmounted histories from the old draft.
@@ -1315,6 +1396,10 @@ function carryAcceptedHistory(draft,authority){
     draft[section]??={};
     draft[section].data={...draft[section].data,measurements:de(data.measurements)};
   }
+  // The intake copies follow the accepted growth rows (P-PARA-POMIARU).
+  const history=pub.payload.intake?.history;
+  if(r.VildaGrowthMode?.pro()&&accepted.sections.has("advanced")&&!f("intakeMeasurements")&&Array.isArray(history))
+    draft.intake={...draft.intake,history:de(history),estKcalPerDay:pub.payload.intake.estKcalPerDay??null};
   return true;
 }
 function ownsGhVisit(record,visit){
