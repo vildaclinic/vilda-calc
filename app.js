@@ -796,13 +796,15 @@ function wireAutosyncIntakeWithUserData(){
       // The first visit of a patient has no source visit. Its own ID binds it, too.
       const newVisit=visit?.mode==="new"&&!!(visit.sourceSnapshotId||sameVisit);
       const dimensions=event?.target?.id==="weight"||event?.target?.id==="height";
-      // Entering today's age in a new visit must not detach the intake half
-      // of a restored pair. Only a verified visit can keep these PRO rows.
-      const restored=!dimensions&&sameVisit&&window.VildaGrowthMode?.pro()&&window.vildaCurrentGrowthHistoryRestore?.();
-      const paired=restored&&!restored.loading&&restored.createdPairs.some(pair=>
-        window.vildaFindCreatedGrowthHistoryPair(pair.id,"intake")===pair.intake&&_intakeRowHasAnyData(pair.intake));
+      // Without a birth date the doctor types today's age in every visit. The card
+      // then holds measurements of this visit, linked with growth or not, and a save
+      // would store the visit without them. Only a verified visit can keep them.
+      // A PRO plan that is being confirmed again is still PRO here.
+      const restored=window.vildaCurrentGrowthHistoryRestore?.();
+      const measured=!dimensions&&sameVisit&&!restored?.loading&&!window.VildaGrowthMode?.free()&&
+        _getIntakeHistoryRows().some(row=>_intakeRowHasAnyData(row)||restored?.createdPairs.some(pair=>pair.intake===row));
       const keep=dimensions?3:0;
-      if((dimensions||paired)&&(newVisit||sameCorrection)&&
+      if((dimensions||measured)&&(newVisit||sameCorrection)&&
         vildaSameIntakeUserResetBasis({...previous,values:previous.values.slice(0,keep)},
           {...current,values:current.values.slice(0,keep)})){
         // The computed projection and visible estimate are now stale.
