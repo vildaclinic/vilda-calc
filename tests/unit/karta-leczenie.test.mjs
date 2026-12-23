@@ -1614,7 +1614,7 @@ describe('P-KARTA-LECZENIE, etap 3 — trend rysowany po odczycie notatek (async
     expect(trend.children).toHaveLength(0); // karta nie czeka na trend
     await zakoncz([{ ghPointId: 'g-k2', igf1: { value: 322 } }]);
     expect(zgloszenia).toEqual([4]); // legenda, wykres, tabela … — zgłoszenie raz, po narysowaniu
-    expect(trend.querySelectorAll('tr').map(tekst)[3]).toBe('10 l. 0 mies.0,033 mg/kg/d322 ng/ml');
+    expect(trend.querySelectorAll('tr').map(tekst)[3]).toBe('10 l. 0 mies.0,033 mg/kg/d322 ng/mlz kontroli');
     expect(bledy).toEqual([]);
   });
 
@@ -1640,6 +1640,78 @@ describe('P-KARTA-LECZENIE, etap 3 — trend rysowany po odczycie notatek (async
     expect(b.w.document.activeElement).toBeNull();
     expect(kartaGh(r2.tresc).wybrany).toBe('przeglad');
     expect(bledy).toEqual([]);
+  });
+});
+
+// P-GH-IGF1-W-TRENDZIE (decyzje właściciela 5C 5 i 6, 2026-12-23): komórka IGF-1 w tabeli „Trendu dawki” — doba po dawce,
+// „⚠” przy leku tygodniowym (reguła igf1CellInfo monitora DocPro) i wynik z wizyty kontrolnej osobno, z datą. Dane FIKCYJNE.
+describe('P-GH-IGF1-W-TRENDZIE — wynik IGF-1 z dobą po dawce i z wizytą kontrolną', () => {
+  const NG = { drug: 'Ngenla 24 mg', doseUnit: 'mg/kg/tydz' };
+  const doby = (dni, extra = {}) => GHP(`d-${dni}`, 'continue', 8, 1, 25, 120, 0.66, { igf1: 350, igf1DaysSinceDose: dni, ...extra });
+  const PRZYPIS = '⚠ Przy preparacie tygodniowym IGF-1 pobiera się w 3.–5. dobie po dawce.';
+  /** Komórki IGF-1 (tablice napisów) i przypis po odczycie notatek; blad — odczyt notatek nieudany. */
+  async function trend(punkty, notatki = [], { blad = false, wezszy = false } = {}) {
+    const w = okno(), miary = [];
+    w.ResizeObserver = class { constructor(f) { this.f = f; } observe(el) { miary.push([el, this.f]); } };
+    const K = new Function('i', 'jt', 'Ot', 'oe', `${KOD}\nreturn { Pl };`)(w,
+      () => ({ listPatientNotesForPatient: () => (blad ? Promise.reject(new Error('fikcyjny')) : Promise.resolve(notatki)) }), () => {},
+      (t) => { while (t.firstChild) t.removeChild(t.firstChild); });
+    const el = K.Pl('pacjent-fikcyjny', punkty, { karta: true });
+    await new Promise((r) => { setTimeout(r, 0); });
+    if (wezszy) miary.forEach(([m, f]) => { Object.defineProperty(m, 'clientWidth', { configurable: true, value: 300 }); f(); });
+    const przypisy = el.querySelectorAll('.vilda-kg-trend-przypis').map(tekst);
+    return { el, przypisy, igf: el.querySelectorAll('tr').slice(1).map((tr) => tr.children[2].children.map(tekst)),
+      uwagi: el.querySelectorAll('.vilda-kg-trend-dop--uwaga').map(tekst), wykres: el.querySelectorAll('svg text').map(tekst) };
+  }
+  const kontrola = (ghPointId, value, dueDateISO, extra = {}) => ({ category: 'treatment', ghPointId, dueDateISO, igf1: { value, unit: 'ng/ml' }, ...extra });
+
+  it('5C 5: lek tygodniowy — ostrzeżenie bez doby i poza 3.–5. dobą, jak w monitorze DocPro; lek dobowy — sama doba', async () => {
+    for (const [dni, linia, uwaga] of [[2, '⚠ 2. doba po dawce', true], [3, '3. doba po dawce', false], [4, '4. doba po dawce', false], [5, '5. doba po dawce', false],
+      [6, '⚠ 6. doba po dawce', true], [0, '⚠ 0. doba po dawce', true], [2.6, '3. doba po dawce', false], ['4', '4. doba po dawce', false],
+      [null, '⚠ bez doby po dawce', true], ['', '⚠ bez doby po dawce', true]]) {
+      const t = await trend([doby(dni, NG)]);
+      expect(t.igf, `doba ${dni}`).toEqual([['350 ng/ml', linia]]);
+      expect(t.uwagi, `doba ${dni}`).toEqual(uwaga ? [linia] : []);
+      expect(t.przypisy, `doba ${dni}`).toEqual(uwaga ? [PRZYPIS] : []);
+    }
+    expect((await trend([doby(2), doby(null, { ageMonths: 6 })])).igf).toEqual([['350 ng/ml', '2. doba po dawce'], ['350 ng/ml']]);
+    const bezWyniku = await trend([doby(2, { ...NG, igf1: null })]);
+    expect(bezWyniku.igf).toEqual([['—']]);
+    expect(bezWyniku.przypisy).toEqual([]);
+  });
+
+  it('5C 6: wynik z kontroli pod wynikiem punktu, z datą, kilka — od najstarszego; na wykresie wynik punktu', async () => {
+    const P = [GHP('p-1', 'start', 9, 0, 26, 126, 0.03, { igf1: 118 }), GHP('p-2', 'continue', 10, 0, 29, 133, 0.031, { igf1: 220 })];
+    const t = await trend(P, [kontrola('p-2', 510, '2026-09-17'), kontrola('p-2', 480.5, '2026-06-02'), kontrola('inny', 99, '2026-06-03'),
+      { ghPointId: 'p-1', dueDateISO: '2026-05-01', igf1: null }]);
+    expect(t.igf).toEqual([['118 ng/ml'], ['220 ng/ml', 'kontrola 02.06.2026: 480,5', 'kontrola 17.09.2026: 510']]);
+    expect(t.wykres).toContain('220');
+    expect(t.wykres).not.toContain('510');
+  });
+
+  it('5C 6: punkt bez własnego wyniku — najnowszy wynik z kontroli jako główny (i na wykresie), z datą i bez „⚠”; starsze pod nim', async () => {
+    const P = [GHP('p-1', 'start', 9, 0, 26, 126, 0.66, { ...NG, igf1DaysSinceDose: 1 })];
+    const t = await trend(P, [kontrola('p-1', 510, '2026-09-17'), kontrola('p-1', 300, null, { clinicalDateISO: '2026-03-02' })]);
+    expect(t.igf).toEqual([['510 ng/ml', 'z kontroli 17.09.2026', 'kontrola 02.03.2026: 300']]);
+    expect(t.wykres).toContain('510');
+    expect([t.uwagi, t.przypisy]).toEqual([[], []]);
+  });
+
+  it('5C 6: data badania przed terminem wizyty; termin w przyszłości albo niestawienie — bez daty (jak w „Historii wyników”)', async () => {
+    const P = [GHP('p-1', 'start', 9, 0, 26, 126, 0.03, { igf1: 118 })];
+    const t = await trend(P, [kontrola('p-1', 300, '2999-03-20'), kontrola('p-1', 111, '2026-10-01', { clinicalDateISO: '2026-08-01' }),
+      kontrola('p-1', 510, '2026-09-17', { clinicalDateISO: '2026-09-03' }), kontrola('p-1', 205, '2026-05-04', { noShowAtISO: '2026-05-05T08:00:00Z' })]);
+    expect(t.igf).toEqual([['118 ng/ml', 'kontrola: 205', 'kontrola 01.08.2026: 111', 'kontrola 03.09.2026: 510', 'kontrola: 300']]);
+    const bez = await trend([{ ...P[0], igf1: null }], [kontrola('p-1', 300, '2999-03-20')]);
+    expect(bez.igf).toEqual([['300 ng/ml', 'z kontroli']]);
+  });
+
+  it('wąskie miejsce: te same linie, wartość bez jednostki, jeden przypis; nieudany odczyt notatek — wyniki punktów zostają', async () => {
+    const P = [doby(2, { ...NG, id: 'p-1', type: 'start' })];
+    const t = await trend(P, [kontrola('p-1', 510, '2026-09-17')], { wezszy: true });
+    expect(t.igf).toEqual([['350', '⚠ 2. doba po dawce', 'kontrola 17.09.2026: 510']]);
+    expect(t.przypisy).toEqual([PRZYPIS]);
+    expect((await trend(P, [], { blad: true })).igf).toEqual([['350 ng/ml', '⚠ 2. doba po dawce']]);
   });
 });
 

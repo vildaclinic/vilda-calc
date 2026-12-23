@@ -535,7 +535,7 @@
     // i „…zostaną przeliczone.” w pasku unieważnienia. false — dawne „…przeliczą się po zakończeniu wizyty.”.
     przeliczanieOdRazu: true,
     // P-8: odmowa usunięcia punktu kursu zamkniętego przed późniejszym kursem kończy się zdaniem
-    // VildaGhPunkty.KOMUNIKATY.kursZamknietyUsuniecie („Taki kurs usuniesz na razie w DocPro.”); false — tekst bez tego zdania.
+    // VildaGhPunkty.KOMUNIKATY.kursZamknietyUsuniecie („Ten kurs usuniesz po usunięciu późniejszych kursów.”); false — tekst bez tego zdania.
     wariantKursuZamknietego: true,
     igfRozwinietyPrzyWyniku: true, // RW-11: edycja punktu z wynikiem IGF-1 — sekcja IGF-1 rozwinięta
     // C3, decyzja 11 A (2026-12-04): usunięcie do pustej listy w otwartej wizycie — false: nieaktywne z powodem. Od
@@ -2154,7 +2154,7 @@
     return byly['#' + id] ? null : id;
   }
   // Unieważnienie (projekt jak ocenUsuniecia): uszkodzone → odcisk → sprawdzUsuniecie (reguła kursów) → lista „po” = usun.
-  // Bez odmowy „ostatni w wizycie” i bez zdania P-8 o DocPro (tam punktu z wcześniejszej wizyty się nie usuwa). Każda
+  // Bez odmowy „ostatni w wizycie” i bez zdania P-8 o późniejszych kursach (w DocPro punktu z wcześniejszej wizyty się nie usuwa). Każda
   // odmowa — „Nie unieważniono:”.
   function ocenUniewaznienia(lista, id, odcisk) {
     var r = ocenUsuniecia(lista, id, odcisk, { kanal: 'uniewaznienie' });
