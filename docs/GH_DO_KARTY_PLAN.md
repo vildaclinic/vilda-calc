@@ -950,13 +950,17 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
   **Wykonane 2026-12-23:** punkty 5–7 i zdanie z punktu 4; reguły i testy: P-GH-IGF1-W-TRENDZIE w
   `docs/clinical/ALGORITHMS.md`. DocPro bez zmian.
 
-  **Do decyzji właściciela przed wyłączeniem** (wyszło w przeglądzie tej zmiany; dziś jest tak samo jak przed nią):
-  - Edytor notatki pokazuje pole „IGF-1 (wynik z kontroli)” tylko przy leku w mg/kg/d. Przy Ngenli wyniku z kontroli nie ma
-    tam gdzie wpisać; można go wpisać w punkcie leczenia. Rekomendacja: pokazać pole także przy leku tygodniowym.
-  - Puste „Dni od dawki (opcjonalnie)” przy Ngenli zapisuje się po cichu jako 4, więc „Trend dawki” pokazuje „4. doba po
-    dawce” bez „⚠”. Rekomendacja: napisać to w etykiecie pola, np. „Dni od dawki (Ngenla: puste = 4)”.
-  - Kurs dodany pomyłkowo w tej samej wizycie przed późniejszym kursem da się usunąć dopiero po usunięciu późniejszego.
-    Rekomendacja: „Unieważnij cały kurs” także dla punktów dodanych w tej wizycie.
+  **Decyzje właściciela 5D 1–4 — trzy braki z przeglądu, przed wyłączeniem (2026-12-23, „5D według rekomendacji”, plansze 5D-1 –
+  5D-4):**
+  1. Notatka z kontroli Ngenla ma pole „IGF-1 (wynik z kontroli)” i wygląda jak przy leku dobowym (przyciski do Karty i punktu,
+     dawka tylko do wglądu).
+  2. Pod polem samo zdanie „Przy leku tygodniowym krew pobiera się w 3.–5. dobie po dawce.”, bez osobnego pola na dobę.
+  3. Etykieta „Dni od dawki (Ngenla: puste = 4)”; reguła i zapisane punkty bez zmian.
+  4. Wcześniejszy kurs dodany pomyłkowo w tej wizycie usuwa się w całości jednym przyciskiem, bez przyczyny i notatki. Kurs
+     z punktami z wcześniejszych wizyt bez zmian („Unieważnij cały kurs” z przyczyną i notatką).
+
+  **Wykonane 2026-12-23:** 5D 1–4; reguły i testy: P-GH-NGENLA-KONTROLA w `docs/clinical/ALGORITHMS.md`. To nie jest zgoda na
+  wyłączenie GH w DocPro: ono czeka na osobne słowo właściciela, najwcześniej 28.12.2026.
 
   **Do zrobienia przy wyłączeniu** (sprawdzone na wersji próbnej): monitor dokłada w DocPro pomiary z punktów GH do obliczeń
   wzrastania i przelicza je po przywróceniu sesji. Bez tego DocPro liczy i zapisuje inne tempo, więc ta praca przechodzi do
