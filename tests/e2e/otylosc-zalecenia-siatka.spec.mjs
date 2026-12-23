@@ -102,9 +102,9 @@ test('kontrola siatki: strona testowa ładuje prawdziwe pliki z docpro.html, a z
   let podmienione = 0;
   await page.route('**/obesity_therapy.js*', async (route) => {
     podmienione += 1;
-    const odp = await route.fetch(), zrodlo = await odp.text(), wzor = 't!==null&&t<45&&e.push(';
+    const odp = await route.fetch(), zrodlo = await odp.text(), wzor = 'weightKg !== null && weightKg < 45) {';
     expect(zrodlo.split(wzor).length - 1).toBe(1);
-    await route.fulfill({ response: odp, body: zrodlo.replace(wzor, 't!==null&&t<=45&&e.push(') });
+    await route.fulfill({ response: odp, body: zrodlo.replace(wzor, 'weightKg !== null && weightKg <= 45) {') });
   });
   expect(await wykonaj(page, ponizej, bledy)).toEqual(wzorzec.glowne[ponizej.id]);
   const zmieniony = await wykonaj(page, naProgu, bledy);

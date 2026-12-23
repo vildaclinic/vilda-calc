@@ -1,34 +1,1282 @@
-(function(){"use strict";/* P-CHPL: zdania o ocenie odpowiedzi na leczenie pochodza WYLACZNIE z obesity_response_criteria.js. Ten plik nie trzyma wlasnych kopii — do 1.1.9 trzymal i dwie warstwy mowily lekarzowi dwie rozne rzeczy o odstawieniu leku (liraglutyd: "rozwazyc" tu, hardStop tam), a dla tirzepatydu podawal jako "wg ChPL" regule, ktorej w ChPL nie ma. Brak modulu kryteriow = brak zdania, nigdy stara kopia. */function RZ(lek,wiek){try{var R=typeof window<"u"?window.ObesityResponseCriteria:null;return R&&typeof R.zdanieGrupy=="function"?R.zdanieGrupy(lek,wiek):null}catch{return null}}function RZP(lek,wiek){try{var R=typeof window<"u"?window.ObesityResponseCriteria:null;return R&&typeof R.zdaniaPacjentaLeku=="function"?R.zdaniaPacjentaLeku(lek,wiek)||[]:[]}catch{return[]}}function RZL(lek){try{var R=typeof window<"u"?window.ObesityResponseCriteria:null;return R&&typeof R.zdaniaLeku=="function"?R.zdaniaLeku(lek)||[]:[]}catch{return[]}}const C={semaglutide:{key:"semaglutide",substanceLabel:"Semaglutyd (agonista receptora GLP\u20111)",minAge:12,products:{wegovy:{key:"wegovy",label:"Wegovy (semaglutyd) \u2013 s.c. 1\xD7/tydz.",route:"s.c.",frequency:"1\xD7/tydz.",dosing:{escalation:[{label:"Tyg. 1\u20134",dose:"0,25 mg",note:"dawka pocz\u0105tkowa"},{label:"Tyg. 5\u20138",dose:"0,5 mg",note:""},{label:"Tyg. 9\u201312",dose:"1,0 mg",note:""},{label:"Tyg. 13\u201316",dose:"1,7 mg",note:""},{label:"Tyg. 17+",dose:"2,4 mg",note:"dawka podtrzymująca"},{label:"Opcjonalnie",dose:"7,2 mg",note:"tylko dorośli z wyjściowym BMI ≥30 kg/m², po co najmniej 4 tyg. stosowania dawki 2,4 mg"}],missedDose:"Je\u015Bli pomini\u0119to dawk\u0119: gdy do nast\u0119pnej dawki pozosta\u0142o \u22652 dni (\u226548 h) \u2013 poda\u0107 jak najszybciej; gdy <2 dni \u2013 pomin\u0105\u0107 i wr\xF3ci\u0107 do sta\u0142ego dnia podawania. Jeżeli pominięto więcej dawek, należy rozważyć zmniejszenie dawki, którą ponownie rozpocznie się leczenie."},info:["Podanie podsk\xF3rne (brzuch/udo/rami\u0119). Sta\u0142y dzie\u0144 tygodnia; mo\u017Cna o dowolnej porze, z posi\u0142kiem lub bez.","Zwi\u0119kszanie dawki co 4 tygodnie.","Dorośli: w razie poważnych objawów ze strony układu pokarmowego można rozważyć opóźnienie zwiększenia dawki lub powrót do poprzedniej dawki do czasu złagodzenia objawów (ChPL, pkt 4.2).","Dawkę 7,2 mg można rozważyć u dorosłych z wyjściowym BMI ≥30 kg/m² po co najmniej 4 tyg. stosowania 2,4 mg; przy braku poprawy klinicznej dotyczącej masy ciała podczas stosowania 7,2 mg dawkę należy zmniejszyć do 2,4 mg. U młodzieży dawki >2,4 mg nie są zalecane (ChPL, pkt 4.2).","Nie stosowa\u0107 r\xF3wnocze\u015Bnie z innymi agonistami receptora GLP\u20111."],sources:[{label:"Wegovy \u2013 ChPL (Novo Nordisk Polska) [PDF]",url:"https://www.novonordisk.pl/content/dam/nncorp/pl/pl/pdfs/products/wegovy-chpl.pdf"},{label:"Wegovy \u2013 EMA (EPAR)",url:"https://www.ema.europa.eu/en/medicines/human/EPAR/wegovy"}]}},eligibility:function(o){const e=[],{ageYears:n,weightKg:t,bmi:a}=o;return n===null?(e.push("Uzupe\u0142nij wiek w sekcji \u201EDane u\u017Cytkownika\u201D, aby oceni\u0107 kwalifikacj\u0119 wg ChPL."),e):n<12?(e.push("Semaglutyd (Wegovy) nie jest zarejestrowany do leczenia oty\u0142o\u015Bci < 12 r.\u017C. (wg ChPL)."),e):n>=12&&n<18?(e.push("Wiek 12\u201317 lat: wskazanie ChPL dotyczy oty\u0142o\u015Bci u m\u0142odzie\u017Cy z mas\u0105 cia\u0142a >60 kg (dodatkowo wymagane kryteria oty\u0142o\u015Bci wg norm dla wieku/p\u0142ci)."),Number.isFinite(t)&&t!==null&&t<=60&&e.push("Uwaga: masa cia\u0142a \u226460 kg \u2013 wg ChPL lek jest wskazany u m\u0142odzie\u017Cy z mas\u0105 >60 kg."),(function(q){q&&e.push(q)})(RZ("wegovy",n)),e):(e.push("Doro\u015Bli: wskazanie ChPL \u2013 BMI \u226530 kg/m\xB2 lub BMI \u226527 kg/m\xB2 z co najmniej jednym schorzeniem zwi\u0105zanym z mas\u0105 cia\u0142a."),Number.isFinite(a)&&(a<27?e.push("Uwaga: BMI <27 kg/m² – poza wskazaniem ChPL."):a<30&&e.push("BMI 27\u201329,9 kg/m\xB2: wg ChPL wymagane wsp\xF3\u0142istniej\u0105ce schorzenie zwi\u0105zane z mas\u0105 cia\u0142a.")),e)}},liraglutide:{key:"liraglutide",substanceLabel:"Liraglutyd (agonista receptora GLP\u20111)",minAge:6,products:{saxenda:{key:"saxenda",label:"Saxenda (liraglutyd) \u2013 s.c. 1\xD7/dob\u0119",route:"s.c.",frequency:"1\xD7/dob\u0119",dosing:{escalation:[{label:"Tydz. 1",dose:"0,6 mg / dob\u0119",note:"dawka pocz\u0105tkowa"},{label:"Tydz. 2",dose:"1,2 mg / dob\u0119",note:""},{label:"Tydz. 3",dose:"1,8 mg / dob\u0119",note:""},{label:"Tydz. 4",dose:"2,4 mg / dob\u0119",note:""},{label:"Tydz. 5+",dose:"3,0 mg / dob\u0119",note:"dawka podtrzymuj\u0105ca"}],missedDose:"Je\u015Bli pomini\u0119to dawk\u0119: gdy przypomnienie nast\u0105pi \u226412 h od zwyk\u0142ej pory \u2013 poda\u0107; gdy >12 h \u2013 pomin\u0105\u0107 i przyj\u0105\u0107 kolejn\u0105 dawk\u0119 nast\u0119pnego dnia o zwyk\u0142ej porze (bez dawki podw\xF3jnej)."},info:["Podanie podsk\xF3rne 1\xD7/dob\u0119 (brzuch/udo/rami\u0119), o dowolnej porze \u2013 niezale\u017Cnie od posi\u0142k\xF3w.","Zwiększanie dawki o 0,6 mg w odstępach co najmniej tygodniowych (0,6 mg → 3,0 mg) (ChPL, pkt 4.2).","Dorośli: jeśli przez kolejne dwa tygodnie po zwiększeniu dawki produkt jest źle tolerowany, należy rozważyć zakończenie leczenia (ChPL, pkt 4.2).","Dzieci 6–11 lat i młodzież 12–17 lat: dawkę należy stopniowo zwiększać aż do osiągnięcia dawki 3,0 mg (dawka podtrzymująca) lub do maksymalnej dawki tolerowanej przez pacjenta (ChPL, pkt 4.2).","Nie stosowa\u0107 r\xF3wnocze\u015Bnie z innymi agonistami receptora GLP\u20111."],sources:[{label:"Saxenda \u2013 ChPL (Novo Nordisk Polska) [PDF]",url:"https://www.novonordisk.pl/content/dam/nncorp/pl/pl/pdfs/products/saxenda-chpl.pdf"},{label:"Saxenda \u2013 EMA (EPAR)",url:"https://www.ema.europa.eu/en/medicines/human/EPAR/saxenda"}]}},eligibility:function(o){const e=[],{ageYears:n,weightKg:t,bmi:a}=o;return n===null?(e.push("Uzupe\u0142nij wiek w sekcji \u201EDane u\u017Cytkownika\u201D, aby oceni\u0107 kwalifikacj\u0119 wg ChPL."),e):n<6?(e.push("Liraglutyd (Saxenda) nie jest zarejestrowany do leczenia oty\u0142o\u015Bci < 6 r.\u017C. (wg ChPL)."),e):n>=6&&n<12?(e.push("Dzieci 6\u201311 lat: wg ChPL \u2013 oty\u0142o\u015B\u0107 (wg kryteri\xF3w dla wieku/p\u0142ci) oraz masa cia\u0142a \u226545 kg."),Number.isFinite(t)&&t!==null&&t<45&&e.push("Uwaga: masa cia\u0142a <45 kg \u2013 wg ChPL lek jest wskazany u dzieci z mas\u0105 \u226545 kg."),(function(q){q&&e.push(q)})(RZ("saxenda",n)),e):n>=12&&n<18?(e.push("M\u0142odzie\u017C 12\u201317 lat: wg ChPL \u2013 oty\u0142o\u015B\u0107 oraz masa cia\u0142a >60 kg (wymagane kryteria oty\u0142o\u015Bci wg norm dla wieku/p\u0142ci)."),Number.isFinite(t)&&t!==null&&t<=60&&e.push("Uwaga: masa cia\u0142a \u226460 kg \u2013 wg ChPL lek jest wskazany u m\u0142odzie\u017Cy z mas\u0105 >60 kg."),(function(q){q&&e.push(q)})(RZ("saxenda",n)),e):(e.push("Doro\u015Bli: wskazanie ChPL \u2013 BMI \u226530 kg/m\xB2 lub BMI \u226527 kg/m\xB2 z co najmniej jednym schorzeniem zwi\u0105zanym z mas\u0105 cia\u0142a."),Number.isFinite(a)&&(a<27?e.push("Uwaga: BMI <27 kg/m² – poza wskazaniem ChPL."):a<30&&e.push("BMI 27\u201329,9 kg/m\xB2: wg ChPL wymagane wsp\xF3\u0142istniej\u0105ce schorzenie zwi\u0105zane z mas\u0105 cia\u0142a.")),(function(q){q&&e.push(q)})(RZ("saxenda",n)),e)}},naltrexone_bupropion:{key:"naltrexone_bupropion",substanceLabel:"Naltrekson + bupropion",minAge:18,products:{mysimba:{key:"mysimba",label:"Mysimba (naltrekson/bupropion) \u2013 p.o.",route:"p.o.",frequency:"wg titracji",dosing:{escalation:[{label:"Tydz. 1",dose:"1 tabl. rano",note:""},{label:"Tydz. 2",dose:"1 tabl. rano + 1 tabl. wieczorem",note:""},{label:"Tydz. 3",dose:"2 tabl. rano + 1 tabl. wieczorem",note:""},{label:"Tydz. 4+",dose:"2 tabl. rano + 2 tabl. wieczorem",note:"maks. 4 tabl./dob\u0119"}],missedDose:"Jeśli pominięto dawkę: pominiętej dawki nie przyjmować, a kolejną dawkę przyjąć o zwykłej porze. Nie należy stosować dawki podwójnej w celu uzupełnienia pominiętej dawki."},info:["Tabletki po\u0142yka\u0107 w ca\u0142o\u015Bci (nie kruszy\u0107/nie dzieli\u0107/nie \u017Cu\u0107).","W trakcie leczenia przyjmuj lek regularnie, zgodnie ze schematem zwi\u0119kszania dawki."],sources:[{label:"Mysimba \u2013 EMA: Product information (SmPC, Annex I) [PDF]",url:"https://www.ema.europa.eu/en/documents/product-information/mysimba-epar-product-information_en.pdf"},{label:"URPL \u2013 informacje dot. Mysimba (naltrekson/bupropion)",url:"https://urpl.gov.pl/pl/produkty-lecznicze/mysimba-naltreksonu-hydrochlorideum-bupropionu-hydrochlorideum"}]}},eligibility:function(o){const e=[],{ageYears:n,bmi:t}=o;return n===null?(e.push("Uzupe\u0142nij wiek w sekcji \u201EDane u\u017Cytkownika\u201D, aby oceni\u0107 kwalifikacj\u0119 wg ChPL."),e):n<18?(e.push("Mysimba: ChPL — nie należy stosować poniżej 18 lat (pkt 4.2)."),e):(e.push("Doro\u015Bli: wskazanie ChPL \u2013 BMI \u226530 kg/m\xB2 lub BMI \u226527 kg/m\xB2 z co najmniej jednym schorzeniem zwi\u0105zanym z mas\u0105 cia\u0142a (np. cukrzyca typu 2, dyslipidemia, kontrolowane NT)."),Number.isFinite(t)&&(t<27?e.push("Uwaga: BMI <27 kg/m² – poza wskazaniem ChPL."):t<30&&e.push("BMI 27\u201329,9 kg/m\xB2: wg ChPL wymagane wsp\xF3\u0142istniej\u0105ce schorzenie zwi\u0105zane z mas\u0105 cia\u0142a.")),(function(q){q&&e.push(q)})(RZ("mysimba",n)),e)}},tirzepatide:{key:"tirzepatide",substanceLabel:"Tirzepatyd (agonista receptor\xF3w GIP/GLP\u20111)",minAge:18,products:{mounjaro:{key:"mounjaro",label:"Mounjaro (tirzepatyd) \u2013 s.c. 1\xD7/tydz.",route:"s.c.",frequency:"1\xD7/tydz.",dosing:{escalation:[{label:"Tyg. 1\u20134",dose:"2,5 mg",note:"dawka pocz\u0105tkowa"},{label:"Tyg. 5\u20138",dose:"5 mg",note:""},{label:"Dalej (w razie potrzeby)",dose:"+2,5 mg co \u22654 tyg.",note:"zwi\u0119kszanie nie cz\u0119\u015Bciej ni\u017C co 4 tygodnie"},{label:"Podtrzymuj\u0105co",dose:"5, 10 lub 15 mg",note:"maks. 15 mg 1\xD7/tydz."}],missedDose:"Je\u015Bli pomini\u0119to dawk\u0119: poda\u0107 jak najszybciej w ci\u0105gu 4 dni (96 h) od pomini\u0119tej dawki; je\u015Bli min\u0119\u0142o >4 dni \u2013 pomin\u0105\u0107 dawk\u0119 i poda\u0107 kolejn\u0105 w zwyk\u0142ym dniu. Dzie\u0144 podawania mo\u017Cna zmieni\u0107, je\u015Bli odst\u0119p mi\u0119dzy dawkami wynosi \u22653 dni (72 h)."},info:["Podanie podskórne w brzuch lub udo; w tylną powierzchnię górnej części ramienia wstrzykuje inna osoba (ChPL, pkt 4.2). Raz na tydzień, o dowolnej porze, z posiłkiem lub bez.","Brak wskazania w kontroli masy ciała poniżej 18 lat (ChPL, pkt 4.1)."],sources:[{label:"Mounjaro \u2013 EMA: Product information (SmPC, Annex I) [PDF]",url:"https://www.ema.europa.eu/en/documents/product-information/mounjaro-epar-product-information_en.pdf"},{label:"Mounjaro \u2013 EMA (EPAR)",url:"https://www.ema.europa.eu/en/medicines/human/EPAR/mounjaro"}]}},eligibility:function(o){const e=[],{ageYears:n,bmi:t}=o;return n===null?(e.push("Uzupe\u0142nij wiek w sekcji \u201EDane u\u017Cytkownika\u201D, aby oceni\u0107 kwalifikacj\u0119 wg ChPL."),e):n<18?(e.push("Tirzepatyd (Mounjaro) nie jest zarejestrowany do leczenia otyłości < 18 r.ż. (ChPL, pkt 4.1)."),e.push("Poniżej 18 lat ChPL podaje dawkowanie tylko w cukrzycy typu 2, od 10 lat: maks. 10 mg (ostrożnie przy 10 mg u dzieci <60 kg) (ChPL, pkt 4.2)."),e):(e.push("Doro\u015Bli: wskazanie ChPL \u2013 BMI \u226530 kg/m\xB2 lub BMI \u226527 kg/m\xB2 z co najmniej jednym schorzeniem zwi\u0105zanym z mas\u0105 cia\u0142a."),Number.isFinite(t)&&(t<27?e.push("Uwaga: BMI <27 kg/m² – poza wskazaniem ChPL."):t<30&&e.push("BMI 27\u201329,9 kg/m\xB2: wg ChPL wymagane wsp\xF3\u0142istniej\u0105ce schorzenie zwi\u0105zane z mas\u0105 cia\u0142a.")),(function(q){q&&e.push(q)})(RZ("mounjaro",n)),e)}}};function c(o){return document.getElementById(o)}function V(o){if(o==null)return null;const e=String(o).trim();if(e==="")return null;const n=Number(e.replace(",","."));return Number.isFinite(n)?n:null}function Y(){const o=V(c("age")?.value),e=V(c("weight")?.value),n=V(c("height")?.value);let t=null;if(Number.isFinite(e)&&Number.isFinite(n)&&n>0){const a=n/100;t=e/(a*a)}return{ageYears:o,weightKg:e,heightCm:n,bmi:t}}function M(o,e,n){if(!o)return!1;const t=e==null?"":String(e);try{return typeof window<"u"&&window.VildaHtml&&typeof window.VildaHtml.setTrustedHtml=="function"?window.VildaHtml.setTrustedHtml(o,t,{context:n||"obesityTherapy"}):(o.textContent=t,!0)}catch(a){return typeof globalThis<"u"&&typeof globalThis.vildaLogSwallowedCatch=="function"&&globalThis.vildaLogSwallowedCatch("obesity_therapy.js",a,{helper:"obesityTherapySetTrustedHtml",context:n||""}),!1}}function A(o){if(!o)return!1;try{return typeof window<"u"&&window.VildaHtml&&typeof window.VildaHtml.clearHtml=="function"?window.VildaHtml.clearHtml(o):(o.textContent="",!0)}catch(e){return typeof globalThis<"u"&&typeof globalThis.vildaLogSwallowedCatch=="function"&&globalThis.vildaLogSwallowedCatch("obesity_therapy.js",e,{helper:"obesityTherapyClearHtml"}),!1}}function je(o){return Number.isFinite(o)?(Math.round(o*10)/10).toFixed(1).replace(".",","):null}function v(o){return typeof window<"u"&&window.VildaHtml&&typeof window.VildaHtml.escapeHtml=="function"?window.VildaHtml.escapeHtml(arguments[0]):String(o).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#039;")}function se(o,e){o&&(A(o),(e||[]).forEach(n=>{const t=document.createElement("li");t.textContent=n,o.appendChild(t)}))}function le(o,e){o&&(A(o),(e||[]).forEach(n=>{const t=document.createElement("li"),a=document.createElement("a");a.href=n.url,a.target="_blank",a.rel="noopener",a.textContent=n.label,t.appendChild(a),o.appendChild(t)}))}function xe(o){const e=[];return Object.keys(C).forEach(n=>{const t=C[n];if(o===null){e.push(t);return}o>=t.minAge&&e.push(t)}),e}function re(o){return`<table style="width:100%; border-collapse:collapse; font-size:0.95rem;">
+/* obesity_therapy.js
+ * Moduł: Leczenie otyłości (GLP‑1 RA, tirzepatyd, Mysimba) – wersja PL
+ * - Wybór substancji czynnej → preparatu; dla znanego wieku lista dzieli leki na zgodne z ChPL i poza ChPL
+ *   (wybór poza ChPL wymaga potwierdzenia lekarza)
+ * - Automatyczne generowanie schematu dawkowania wg ChPL / SmPC
+ * - Sekcje: „Informacje dodatkowe”, „Informacje o dawkowaniu”, „Źródła”, przycisk kopiowania zaleceń
+ * - Zakładki „Zalecenia” / „Monitorowanie”, lista leków monitora i podpowiedź leku z notatek pacjenta
+ *
+ * To jest czytelne źródło (od etapu 3, kroku 2b P-OTYLOSC-DO-KARTY) — zmienia się je wprost, bez minifikacji.
+ * Pochodzenie i dowód równoważności: docs/ZRODLA_ARTEFAKTOW.md.
+ */
+
+(function () {
+  'use strict';
+
+  /* P-CHPL: zdania o ocenie odpowiedzi na leczenie pochodzą WYŁĄCZNIE z obesity_response_criteria.js. Ten plik nie
+     trzyma własnych kopii — do 1.1.9 trzymał i dwie warstwy mówiły lekarzowi dwie różne rzeczy o odstawieniu leku
+     (liraglutyd: „rozważyć” tu, hardStop tam), a dla tirzepatydu podawał jako „wg ChPL” regułę, której w ChPL nie ma.
+     Brak modułu kryteriów = brak zdania, nigdy stara kopia. */
+
+  // Zdanie o ocenie odpowiedzi dla leku i wieku (ramka „Kwalifikacja”) albo null
+  function criteriaGroupSentence(drugKey, ageYears) {
+    try {
+      var criteria = typeof window !== 'undefined' ? window.ObesityResponseCriteria : null;
+      return criteria && typeof criteria.zdanieGrupy === 'function' ? criteria.zdanieGrupy(drugKey, ageYears) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // Zdania o ocenie odpowiedzi do tekstu dla pacjenta
+  function criteriaPatientSentences(drugKey, ageYears) {
+    try {
+      var criteria = typeof window !== 'undefined' ? window.ObesityResponseCriteria : null;
+      return criteria && typeof criteria.zdaniaPacjentaLeku === 'function' ? criteria.zdaniaPacjentaLeku(drugKey, ageYears) || [] : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  // Wszystkie zdania o ocenie odpowiedzi dla leku („Informacje dodatkowe”)
+  function criteriaDrugSentences(drugKey) {
+    try {
+      var criteria = typeof window !== 'undefined' ? window.ObesityResponseCriteria : null;
+      return criteria && typeof criteria.zdaniaLeku === 'function' ? criteria.zdaniaLeku(drugKey) || [] : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /* =========================
+   *  Konfiguracja danych (wg ChPL / SmPC)
+   * ========================= */
+  const OBESITY_THERAPIES = {
+    semaglutide: {
+      key: 'semaglutide',
+      substanceLabel: 'Semaglutyd (agonista receptora GLP‑1)',
+      minAge: 12,
+      products: {
+        wegovy: {
+          key: 'wegovy',
+          label: 'Wegovy (semaglutyd) – s.c. 1×/tydz.',
+          route: 's.c.',
+          frequency: '1×/tydz.',
+          dosing: {
+            escalation: [
+              { label: 'Tyg. 1–4', dose: '0,25 mg', note: 'dawka początkowa' },
+              { label: 'Tyg. 5–8', dose: '0,5 mg', note: '' },
+              { label: 'Tyg. 9–12', dose: '1,0 mg', note: '' },
+              { label: 'Tyg. 13–16', dose: '1,7 mg', note: '' },
+              { label: 'Tyg. 17+', dose: '2,4 mg', note: 'dawka podtrzymująca' },
+              { label: 'Opcjonalnie', dose: '7,2 mg', note: 'tylko dorośli z wyjściowym BMI ≥30 kg/m², po co najmniej 4 tyg. stosowania dawki 2,4 mg' }
+            ],
+            missedDose: 'Jeśli pominięto dawkę: gdy do następnej dawki pozostało ≥2 dni (≥48 h) – podać jak najszybciej; gdy <2 dni – pominąć i wrócić do stałego dnia podawania. Jeżeli pominięto więcej dawek, należy rozważyć zmniejszenie dawki, którą ponownie rozpocznie się leczenie.'
+          },
+          info: [
+            'Podanie podskórne (brzuch/udo/ramię). Stały dzień tygodnia; można o dowolnej porze, z posiłkiem lub bez.',
+            'Zwiększanie dawki co 4 tygodnie.',
+            'Dorośli: w razie poważnych objawów ze strony układu pokarmowego można rozważyć opóźnienie zwiększenia dawki lub powrót do poprzedniej dawki do czasu złagodzenia objawów (ChPL, pkt 4.2).',
+            'Dawkę 7,2 mg można rozważyć u dorosłych z wyjściowym BMI ≥30 kg/m² po co najmniej 4 tyg. stosowania 2,4 mg; przy braku poprawy klinicznej dotyczącej masy ciała podczas stosowania 7,2 mg dawkę należy zmniejszyć do 2,4 mg. U młodzieży dawki >2,4 mg nie są zalecane (ChPL, pkt 4.2).',
+            'Nie stosować równocześnie z innymi agonistami receptora GLP‑1.'
+          ],
+          sources: [
+            { label: 'Wegovy – ChPL (Novo Nordisk Polska) [PDF]', url: 'https://www.novonordisk.pl/content/dam/nncorp/pl/pl/pdfs/products/wegovy-chpl.pdf' },
+            { label: 'Wegovy – EMA (EPAR)', url: 'https://www.ema.europa.eu/en/medicines/human/EPAR/wegovy' }
+          ]
+        }
+      },
+      eligibility: function (ctx) {
+        const msgs = [];
+        const { ageYears, weightKg, bmi } = ctx;
+
+        if (ageYears === null) {
+          msgs.push('Uzupełnij wiek w sekcji „Dane użytkownika”, aby ocenić kwalifikację wg ChPL.');
+          return msgs;
+        }
+
+        if (ageYears < 12) {
+          msgs.push('Semaglutyd (Wegovy) nie jest zarejestrowany do leczenia otyłości < 12 r.ż. (wg ChPL).');
+          return msgs;
+        }
+
+        if (ageYears >= 12 && ageYears < 18) {
+          msgs.push('Wiek 12–17 lat: wskazanie ChPL dotyczy otyłości u młodzieży z masą ciała >60 kg (dodatkowo wymagane kryteria otyłości wg norm dla wieku/płci).');
+          if (Number.isFinite(weightKg) && weightKg !== null && weightKg <= 60) {
+            msgs.push('Uwaga: masa ciała ≤60 kg – wg ChPL lek jest wskazany u młodzieży z masą >60 kg.');
+          }
+          (function (sentence) { if (sentence) msgs.push(sentence); })(criteriaGroupSentence('wegovy', ageYears));
+          return msgs;
+        }
+
+        // Dorośli
+        msgs.push('Dorośli: wskazanie ChPL – BMI ≥30 kg/m² lub BMI ≥27 kg/m² z co najmniej jednym schorzeniem związanym z masą ciała.');
+        if (Number.isFinite(bmi)) {
+          if (bmi < 27) msgs.push('Uwaga: BMI <27 kg/m² – poza wskazaniem ChPL.');
+          else if (bmi < 30) msgs.push('BMI 27–29,9 kg/m²: wg ChPL wymagane współistniejące schorzenie związane z masą ciała.');
+        }
+        return msgs;
+      }
+    },
+
+    liraglutide: {
+      key: 'liraglutide',
+      substanceLabel: 'Liraglutyd (agonista receptora GLP‑1)',
+      minAge: 6,
+      products: {
+        saxenda: {
+          key: 'saxenda',
+          label: 'Saxenda (liraglutyd) – s.c. 1×/dobę',
+          route: 's.c.',
+          frequency: '1×/dobę',
+          dosing: {
+            escalation: [
+              { label: 'Tydz. 1', dose: '0,6 mg / dobę', note: 'dawka początkowa' },
+              { label: 'Tydz. 2', dose: '1,2 mg / dobę', note: '' },
+              { label: 'Tydz. 3', dose: '1,8 mg / dobę', note: '' },
+              { label: 'Tydz. 4', dose: '2,4 mg / dobę', note: '' },
+              { label: 'Tydz. 5+', dose: '3,0 mg / dobę', note: 'dawka podtrzymująca' }
+            ],
+            missedDose: 'Jeśli pominięto dawkę: gdy przypomnienie nastąpi ≤12 h od zwykłej pory – podać; gdy >12 h – pominąć i przyjąć kolejną dawkę następnego dnia o zwykłej porze (bez dawki podwójnej).'
+          },
+          info: [
+            'Podanie podskórne 1×/dobę (brzuch/udo/ramię), o dowolnej porze – niezależnie od posiłków.',
+            'Zwiększanie dawki o 0,6 mg w odstępach co najmniej tygodniowych (0,6 mg → 3,0 mg) (ChPL, pkt 4.2).',
+            'Dorośli: jeśli przez kolejne dwa tygodnie po zwiększeniu dawki produkt jest źle tolerowany, należy rozważyć zakończenie leczenia (ChPL, pkt 4.2).',
+            'Dzieci 6–11 lat i młodzież 12–17 lat: dawkę należy stopniowo zwiększać aż do osiągnięcia dawki 3,0 mg (dawka podtrzymująca) lub do maksymalnej dawki tolerowanej przez pacjenta (ChPL, pkt 4.2).',
+            'Nie stosować równocześnie z innymi agonistami receptora GLP‑1.'
+          ],
+          sources: [
+            { label: 'Saxenda – ChPL (Novo Nordisk Polska) [PDF]', url: 'https://www.novonordisk.pl/content/dam/nncorp/pl/pl/pdfs/products/saxenda-chpl.pdf' },
+            { label: 'Saxenda – EMA (EPAR)', url: 'https://www.ema.europa.eu/en/medicines/human/EPAR/saxenda' }
+          ]
+        }
+      },
+      eligibility: function (ctx) {
+        const msgs = [];
+        const { ageYears, weightKg, bmi } = ctx;
+
+        if (ageYears === null) {
+          msgs.push('Uzupełnij wiek w sekcji „Dane użytkownika”, aby ocenić kwalifikację wg ChPL.');
+          return msgs;
+        }
+
+        if (ageYears < 6) {
+          msgs.push('Liraglutyd (Saxenda) nie jest zarejestrowany do leczenia otyłości < 6 r.ż. (wg ChPL).');
+          return msgs;
+        }
+
+        if (ageYears >= 6 && ageYears < 12) {
+          msgs.push('Dzieci 6–11 lat: wg ChPL – otyłość (wg kryteriów dla wieku/płci) oraz masa ciała ≥45 kg.');
+          if (Number.isFinite(weightKg) && weightKg !== null && weightKg < 45) {
+            msgs.push('Uwaga: masa ciała <45 kg – wg ChPL lek jest wskazany u dzieci z masą ≥45 kg.');
+          }
+          (function (sentence) { if (sentence) msgs.push(sentence); })(criteriaGroupSentence('saxenda', ageYears));
+          return msgs;
+        }
+
+        if (ageYears >= 12 && ageYears < 18) {
+          msgs.push('Młodzież 12–17 lat: wg ChPL – otyłość oraz masa ciała >60 kg (wymagane kryteria otyłości wg norm dla wieku/płci).');
+          if (Number.isFinite(weightKg) && weightKg !== null && weightKg <= 60) {
+            msgs.push('Uwaga: masa ciała ≤60 kg – wg ChPL lek jest wskazany u młodzieży z masą >60 kg.');
+          }
+          (function (sentence) { if (sentence) msgs.push(sentence); })(criteriaGroupSentence('saxenda', ageYears));
+          return msgs;
+        }
+
+        // Dorośli
+        msgs.push('Dorośli: wskazanie ChPL – BMI ≥30 kg/m² lub BMI ≥27 kg/m² z co najmniej jednym schorzeniem związanym z masą ciała.');
+        if (Number.isFinite(bmi)) {
+          if (bmi < 27) msgs.push('Uwaga: BMI <27 kg/m² – poza wskazaniem ChPL.');
+          else if (bmi < 30) msgs.push('BMI 27–29,9 kg/m²: wg ChPL wymagane współistniejące schorzenie związane z masą ciała.');
+        }
+        (function (sentence) { if (sentence) msgs.push(sentence); })(criteriaGroupSentence('saxenda', ageYears));
+        return msgs;
+      }
+    },
+
+    naltrexone_bupropion: {
+      key: 'naltrexone_bupropion',
+      substanceLabel: 'Naltrekson + bupropion',
+      minAge: 18,
+      products: {
+        mysimba: {
+          key: 'mysimba',
+          label: 'Mysimba (naltrekson/bupropion) – p.o.',
+          route: 'p.o.',
+          frequency: 'wg titracji',
+          dosing: {
+            escalation: [
+              { label: 'Tydz. 1', dose: '1 tabl. rano', note: '' },
+              { label: 'Tydz. 2', dose: '1 tabl. rano + 1 tabl. wieczorem', note: '' },
+              { label: 'Tydz. 3', dose: '2 tabl. rano + 1 tabl. wieczorem', note: '' },
+              { label: 'Tydz. 4+', dose: '2 tabl. rano + 2 tabl. wieczorem', note: 'maks. 4 tabl./dobę' }
+            ],
+            missedDose: 'Jeśli pominięto dawkę: pominiętej dawki nie przyjmować, a kolejną dawkę przyjąć o zwykłej porze. Nie należy stosować dawki podwójnej w celu uzupełnienia pominiętej dawki.'
+          },
+          info: [
+            'Tabletki połykać w całości (nie kruszyć/nie dzielić/nie żuć).',
+            'W trakcie leczenia przyjmuj lek regularnie, zgodnie ze schematem zwiększania dawki.'
+          ],
+          sources: [
+            { label: 'Mysimba – EMA: Product information (SmPC, Annex I) [PDF]', url: 'https://www.ema.europa.eu/en/documents/product-information/mysimba-epar-product-information_en.pdf' },
+            { label: 'URPL – informacje dot. Mysimba (naltrekson/bupropion)', url: 'https://urpl.gov.pl/pl/produkty-lecznicze/mysimba-naltreksonu-hydrochlorideum-bupropionu-hydrochlorideum' }
+          ]
+        }
+      },
+      eligibility: function (ctx) {
+        const msgs = [];
+        const { ageYears, bmi } = ctx;
+
+        if (ageYears === null) {
+          msgs.push('Uzupełnij wiek w sekcji „Dane użytkownika”, aby ocenić kwalifikację wg ChPL.');
+          return msgs;
+        }
+
+        if (ageYears < 18) {
+          msgs.push('Mysimba: ChPL — nie należy stosować poniżej 18 lat (pkt 4.2).');
+          return msgs;
+        }
+
+        msgs.push('Dorośli: wskazanie ChPL – BMI ≥30 kg/m² lub BMI ≥27 kg/m² z co najmniej jednym schorzeniem związanym z masą ciała (np. cukrzyca typu 2, dyslipidemia, kontrolowane NT).');
+        if (Number.isFinite(bmi)) {
+          if (bmi < 27) msgs.push('Uwaga: BMI <27 kg/m² – poza wskazaniem ChPL.');
+          else if (bmi < 30) msgs.push('BMI 27–29,9 kg/m²: wg ChPL wymagane współistniejące schorzenie związane z masą ciała.');
+        }
+        (function (sentence) { if (sentence) msgs.push(sentence); })(criteriaGroupSentence('mysimba', ageYears));
+        return msgs;
+      }
+    },
+
+    tirzepatide: {
+      key: 'tirzepatide',
+      substanceLabel: 'Tirzepatyd (agonista receptorów GIP/GLP‑1)',
+      minAge: 18,
+      products: {
+        mounjaro: {
+          key: 'mounjaro',
+          label: 'Mounjaro (tirzepatyd) – s.c. 1×/tydz.',
+          route: 's.c.',
+          frequency: '1×/tydz.',
+          dosing: {
+            escalation: [
+              { label: 'Tyg. 1–4', dose: '2,5 mg', note: 'dawka początkowa' },
+              { label: 'Tyg. 5–8', dose: '5 mg', note: '' },
+              { label: 'Dalej (w razie potrzeby)', dose: '+2,5 mg co ≥4 tyg.', note: 'zwiększanie nie częściej niż co 4 tygodnie' },
+              { label: 'Podtrzymująco', dose: '5, 10 lub 15 mg', note: 'maks. 15 mg 1×/tydz.' }
+            ],
+            missedDose: 'Jeśli pominięto dawkę: podać jak najszybciej w ciągu 4 dni (96 h) od pominiętej dawki; jeśli minęło >4 dni – pominąć dawkę i podać kolejną w zwykłym dniu. Dzień podawania można zmienić, jeśli odstęp między dawkami wynosi ≥3 dni (72 h).'
+          },
+          info: [
+            'Podanie podskórne w brzuch lub udo; w tylną powierzchnię górnej części ramienia wstrzykuje inna osoba (ChPL, pkt 4.2). Raz na tydzień, o dowolnej porze, z posiłkiem lub bez.',
+            'Brak wskazania w kontroli masy ciała poniżej 18 lat (ChPL, pkt 4.1).'
+          ],
+          sources: [
+            { label: 'Mounjaro – EMA: Product information (SmPC, Annex I) [PDF]', url: 'https://www.ema.europa.eu/en/documents/product-information/mounjaro-epar-product-information_en.pdf' },
+            { label: 'Mounjaro – EMA (EPAR)', url: 'https://www.ema.europa.eu/en/medicines/human/EPAR/mounjaro' }
+          ]
+        }
+      },
+      eligibility: function (ctx) {
+        const msgs = [];
+        const { ageYears, bmi } = ctx;
+
+        if (ageYears === null) {
+          msgs.push('Uzupełnij wiek w sekcji „Dane użytkownika”, aby ocenić kwalifikację wg ChPL.');
+          return msgs;
+        }
+
+        if (ageYears < 18) {
+          msgs.push('Tirzepatyd (Mounjaro) nie jest zarejestrowany do leczenia otyłości < 18 r.ż. (ChPL, pkt 4.1).');
+          msgs.push('Poniżej 18 lat ChPL podaje dawkowanie tylko w cukrzycy typu 2, od 10 lat: maks. 10 mg (ostrożnie przy 10 mg u dzieci <60 kg) (ChPL, pkt 4.2).');
+          return msgs;
+        }
+
+        msgs.push('Dorośli: wskazanie ChPL – BMI ≥30 kg/m² lub BMI ≥27 kg/m² z co najmniej jednym schorzeniem związanym z masą ciała.');
+        if (Number.isFinite(bmi)) {
+          if (bmi < 27) msgs.push('Uwaga: BMI <27 kg/m² – poza wskazaniem ChPL.');
+          else if (bmi < 30) msgs.push('BMI 27–29,9 kg/m²: wg ChPL wymagane współistniejące schorzenie związane z masą ciała.');
+        }
+        (function (sentence) { if (sentence) msgs.push(sentence); })(criteriaGroupSentence('mounjaro', ageYears));
+        return msgs;
+      }
+    }
+  };
+
+  /* =========================
+   *  Pomocnicze narzędzia
+   * ========================= */
+  function $(id) {
+    return document.getElementById(id);
+  }
+
+  function safeNumber(val) {
+    if (val === null || val === undefined) return null;
+    const s = String(val).trim();
+    if (s === '') return null;
+    const n = Number(s.replace(',', '.'));
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function getUserContext() {
+    const ageYears = safeNumber($('age')?.value);
+    const weightKg = safeNumber($('weight')?.value);
+    const heightCm = safeNumber($('height')?.value);
+
+    let bmi = null;
+    if (Number.isFinite(weightKg) && Number.isFinite(heightCm) && heightCm > 0) {
+      const h = heightCm / 100;
+      bmi = weightKg / (h * h);
+    }
+
+    return { ageYears, weightKg, heightCm, bmi };
+  }
+
+
+  function obesityTherapySetTrustedHtml(element, markup, context) {
+    if (!element) return false;
+    const html = markup == null ? '' : String(markup);
+    try {
+      if (typeof window !== 'undefined' && window.VildaHtml && typeof window.VildaHtml.setTrustedHtml === 'function') {
+        return window.VildaHtml.setTrustedHtml(element, html, { context: context || 'obesityTherapy' });
+      }
+      element.textContent = html;
+      return true;
+    } catch (_) {
+      if (typeof globalThis !== 'undefined' && typeof globalThis.vildaLogSwallowedCatch === 'function') {
+        globalThis.vildaLogSwallowedCatch('obesity_therapy.js', _, { helper: 'obesityTherapySetTrustedHtml', context: context || '' });
+      }
+      return false;
+    }
+  }
+
+  function obesityTherapyClearHtml(element) {
+    if (!element) return false;
+    try {
+      if (typeof window !== 'undefined' && window.VildaHtml && typeof window.VildaHtml.clearHtml === 'function') return window.VildaHtml.clearHtml(element);
+      element.textContent = '';
+      return true;
+    } catch (_) {
+      if (typeof globalThis !== 'undefined' && typeof globalThis.vildaLogSwallowedCatch === 'function') {
+        globalThis.vildaLogSwallowedCatch('obesity_therapy.js', _, { helper: 'obesityTherapyClearHtml' });
+      }
+      return false;
+    }
+  }
+
+  // Nieużywane — zostaje dla równoważności z artefaktem (docs/ZRODLA_ARTEFAKTOW.md)
+  function formatBmi(bmi) {
+    if (!Number.isFinite(bmi)) return null;
+    return (Math.round(bmi * 10) / 10).toFixed(1).replace('.', ',');
+  }
+
+  function escapeHtml(str) {
+    if (typeof window !== 'undefined' && window.VildaHtml && typeof window.VildaHtml.escapeHtml === 'function') {
+      return window.VildaHtml.escapeHtml(arguments[0]);
+    }
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
+  function setList(listEl, items) {
+    if (!listEl) return;
+    obesityTherapyClearHtml(listEl);
+    (items || []).forEach((it) => {
+      const li = document.createElement('li');
+      li.textContent = it;
+      listEl.appendChild(li);
+    });
+  }
+
+  function setSources(listEl, sources) {
+    if (!listEl) return;
+    obesityTherapyClearHtml(listEl);
+    (sources || []).forEach((s) => {
+      const li = document.createElement('li');
+      const a = document.createElement('a');
+      a.href = s.url;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.textContent = s.label;
+      li.appendChild(a);
+      listEl.appendChild(li);
+    });
+  }
+
+  /* =========================
+   *  Budowanie treści zaleceń
+   * ========================= */
+  // Nieużywane — listę leków buduje populateSubstances; zostaje dla równoważności z artefaktem (docs/ZRODLA_ARTEFAKTOW.md)
+  function getTherapiesForAge(ageYears) {
+    const list = [];
+    Object.keys(OBESITY_THERAPIES).forEach((k) => {
+      const t = OBESITY_THERAPIES[k];
+      if (ageYears === null) {
+        // Gdy brak wieku – pokazujemy wszystkie opcje, ale w karcie wyświetlimy komunikat o konieczności uzupełnienia wieku
+        list.push(t);
+        return;
+      }
+      if (ageYears >= t.minAge) list.push(t);
+    });
+    return list;
+  }
+
+  function buildDosingTable(escalationRows) {
+    const rows = escalationRows || [];
+    const tr = rows.map((r) => {
+      const note = r.note ? `<span style="color:#555; font-size:0.9em;">(${escapeHtml(r.note)})</span>` : '';
+      return `<tr>
+        <td style="padding:6px 8px; border-bottom:1px solid #ddd; white-space:nowrap;"><strong>${escapeHtml(r.label)}</strong></td>
+        <td style="padding:6px 8px; border-bottom:1px solid #ddd;">${escapeHtml(r.dose)} ${note}</td>
+      </tr>`;
+    }).join('');
+
+    return `<table style="width:100%; border-collapse:collapse; font-size:0.95rem;">
       <thead>
         <tr>
           <th style="text-align:left; padding:6px 8px; border-bottom:2px solid #ccc;">Okres</th>
           <th style="text-align:left; padding:6px 8px; border-bottom:2px solid #ccc;">Dawka</th>
         </tr>
       </thead>
-      <tbody>${(o||[]).map(t=>{const a=t.note?`<span style="color:#555; font-size:0.9em;">(${v(t.note)})</span>`:"";return`<tr>
-        <td style="padding:6px 8px; border-bottom:1px solid #ddd; white-space:nowrap;"><strong>${v(t.label)}</strong></td>
-        <td style="padding:6px 8px; border-bottom:1px solid #ddd;">${v(t.dose)} ${a}</td>
-      </tr>`}).join("")}</tbody>
-    </table>`}function ce(o){return String(o||"").split("\u2013")[0].trim()}function de(o){return String(o||"").replace(/^Tyg\./,"tyg.").replace(/^Tydz\./,"tydz.").replace(/^Tydz\b/,"tydz.").trim()}function ue(o){return(o||[]).map(e=>{const n=e.note?` (${e.note})`:"",t=String(e.dose||"").replace(/\s*\/\s*dobę/gi," na dob\u0119").trim();return`${de(e.label)}: ${t}${n}`})}function ye(o,e,n,t,a){const u=a?.ageYears,D=u===null?!0:u>=18,X=t.dosing?.escalation||[],mi=X.findIndex(r=>/^dawka podtrzymuj/.test(r&&r.note||"")),z=ce(t.label),k=ue(mi>=0?X.slice(0,mi+1):X),B=X[0]?.dose||"",O=(mi>=0?X[mi]:X.slice(-1)[0])?.dose||"",P={text:e==="saxenda"&&!D?"Terapię należy traktować jako uzupełnienie leczenia choroby otyłościowej obok zdrowego sposobu odżywiania oraz zwiększonego wysiłku fizycznego.":"Terapię należy traktować jako uzupełnienie leczenia choroby otyłościowej obok diety z deficytem kalorycznym oraz zwiększonej aktywności fizycznej.",bold:!0};if(e==="wegovy")return{title:`Zalecenia dla pacjenta \u2013 ${z}`,points:[{text:`${z} \u2013 lek nale\u017Cy podawa\u0107:`,bullets:["w postaci wstrzykni\u0119\u0107 podsk\xF3rnych raz na tydzie\u0144 o dowolnej porze dnia, niezale\u017Cnie od posi\u0142ku.","podsk\xF3rnie w brzuch, udo lub rami\u0119.","wstrzykni\u0119cie trwa oko\u0142o 5\u201310 sekund.","miejsce wstrzykni\u0119cia mo\u017Cna zmienia\u0107; warto wybra\u0107 sta\u0142y dzie\u0144 tygodnia."]},{text:`Dawka pocz\u0105tkowa to ${B} raz na tydzie\u0144.`,bold:!0},{text:`Dawk\u0119 pocz\u0105tkow\u0105 nale\u017Cy stopniowo zwi\u0119ksza\u0107 w czasie 16 tygodni do osi\u0105gni\u0119cia dawki podtrzymuj\u0105cej ${O} raz na tydzie\u0144 wg nast\u0119puj\u0105cego schematu:`,bullets:k},...(D?[{text:"W razie potrzeby, u osób dorosłych z BMI wynoszącym ≥30 kg/m² na początku leczenia, dawkę można zwiększyć do 7,2 mg raz na tydzień po co najmniej 4 tygodniach stosowania dawki 2,4 mg. W przypadku braku poprawy klinicznej dotyczącej masy ciała podczas stosowania dawki 7,2 mg, dawkę należy zmniejszyć do 2,4 mg raz na tydzień."},{text:"W przypadku wystąpienia poważnych objawów ze strony układu pokarmowego, można rozważyć opóźnienie zwiększenia dawki lub powrót do poprzedniej dawki do czasu, aż objawy ulegną złagodzeniu."}]:[{text:"Dawkę należy zwiększać do 2,4 mg (dawka podtrzymująca) lub do maksymalnej dawki tolerowanej przez pacjenta. Nie jest zalecane stosowanie dawek większych niż 2,4 mg na tydzień."}]),{text:t.dosing?.missedDose||"Je\u015Bli pomini\u0119to dawk\u0119: post\u0119puj zgodnie z ChPL."},P]};if(e==="saxenda"){const $=String(B||"").replace(/\s*\/\s*dobę/gi,"").replace(/\s*na\s*dobę/gi,"").trim(),T=String(O||"").replace(/\s*\/\s*dobę/gi,"").replace(/\s*na\s*dobę/gi,"").trim();return{title:`Zalecenia dla pacjenta \u2013 ${z}`,points:[{text:`${z} \u2013 lek nale\u017Cy podawa\u0107:`,bullets:["w postaci wstrzykni\u0119\u0107 podsk\xF3rnych raz na dob\u0119 o dowolnej porze dnia, niezale\u017Cnie od posi\u0142ku.","podskórnie w brzuch, udo lub ramię.","miejsce wstrzyknięcia należy zawsze zmieniać."]},{text:`Dawka pocz\u0105tkowa to ${$} raz na dob\u0119.`,bold:!0},{text:`Dawk\u0119 pocz\u0105tkow\u0105 nale\u017Cy stopniowo zwi\u0119ksza\u0107 w czasie 4 tygodni do osi\u0105gni\u0119cia dawki podtrzymuj\u0105cej ${T} raz na dob\u0119 wg nast\u0119puj\u0105cego schematu:`,bullets:k},{text:D?"Jeśli przez kolejne dwa tygodnie po zwiększeniu dawki produkt jest źle tolerowany, należy rozważyć zakończenie leczenia.":"Dawkę należy stopniowo zwiększać aż do osiągnięcia dawki wynoszącej 3,0 mg (dawka podtrzymująca) lub do maksymalnej dawki tolerowanej przez pacjenta."},{text:t.dosing?.missedDose||"Je\u015Bli pomini\u0119to dawk\u0119: post\u0119puj zgodnie z ChPL."},P]}}return e==="mysimba"?{title:`Zalecenia dla pacjenta \u2013 ${z}`,points:[{text:`${z} \u2013 lek nale\u017Cy przyjmowa\u0107:`,bullets:["doustnie; tabletki po\u0142yka\u0107 w ca\u0142o\u015Bci (nie kruszy\u0107, nie dzieli\u0107, nie \u017Cu\u0107).","rano i wieczorem, zgodnie ze schematem zwi\u0119kszania dawki.","tabletki najlepiej przyjmować podczas posiłku.","przyjmowa\u0107 regularnie o podobnych porach."]},{text:"Dawka pocz\u0105tkowa to 1 tabletka rano przez 1 tydzie\u0144.",bold:!0},{text:"Dawk\u0119 nale\u017Cy stopniowo zwi\u0119ksza\u0107 w ci\u0105gu 4 tygodni do dawki docelowej 2 tabletki rano i 2 tabletki wieczorem (maks. 4 tabletki/dob\u0119) wg nast\u0119puj\u0105cego schematu:",bullets:k},{text:t.dosing?.missedDose||"Je\u015Bli pomini\u0119to dawk\u0119: nie nale\u017Cy stosowa\u0107 dawki podw\xF3jnej."},...RZP("mysimba",u).map(q=>({text:q})),P]}:e==="mounjaro"?{title:`Zalecenia dla pacjenta \u2013 ${z}`,points:[{text:`${z} \u2013 lek nale\u017Cy podawa\u0107:`,bullets:["w postaci wstrzykni\u0119\u0107 podsk\xF3rnych raz na tydzie\u0144 o dowolnej porze dnia, niezale\u017Cnie od posi\u0142ku.","podskórnie w brzuch lub udo; w tylną powierzchnię górnej części ramienia lek powinna wstrzyknąć inna osoba.","miejsce wstrzyknięcia każdej dawki należy zmieniać rotacyjnie; warto wybrać stały dzień tygodnia."]},{text:`Dawka pocz\u0105tkowa to ${B} raz na tydzie\u0144 przez pierwsze 4 tygodnie.`,bold:!0},{text:"Po 4 tygodniach dawk\u0119 zwi\u0119ksza si\u0119 do 5 mg raz na tydzie\u0144; w razie potrzeby dawk\u0119 mo\u017Cna dalej zwi\u0119ksza\u0107 o 2,5 mg nie cz\u0119\u015Bciej ni\u017C co 4 tygodnie, do dawki podtrzymuj\u0105cej 5, 10 lub 15 mg (maksymalnie 15 mg raz na tydzie\u0144) wg nast\u0119puj\u0105cego schematu:",bullets:k},{text:t.dosing?.missedDose||"Je\u015Bli pomini\u0119to dawk\u0119: post\u0119puj zgodnie z ChPL."},P]}:{title:`Zalecenia dla pacjenta \u2013 ${z||n?.substanceLabel||"Leczenie oty\u0142o\u015Bci"}`,points:[{text:"Stosuj lek zgodnie z zaleceniami i schematem dawkowania."},{text:t.dosing?.missedDose||""},P].filter($=>$.text)}}function pe(o,e){const n=[o];return(e||[]).forEach((t,a)=>{n.push(`${a+1}. ${t.text}`),(t.bullets||[]).forEach(u=>n.push(`\u2022	${u}`))}),n.join(`
-`)}function we(o,e){const n=t=>{const a=t.bold?`<strong>${v(t.text)}</strong>`:v(t.text),u=t.bullets&&t.bullets.length?`<ul style="margin:0.35rem 0 0 1.2rem;">
-            ${t.bullets.map(j=>`<li>${v(j)}</li>`).join("")}
-          </ul>`:"";return`<li style="margin-bottom:0.55rem;">${a}${u}</li>`};return`
+      <tbody>${tr}</tbody>
+    </table>`;
+  }
+
+  function productShortName(productLabel) {
+    // np. "Wegovy (semaglutyd) – s.c. 1×/tydz." → "Wegovy (semaglutyd)"
+    return String(productLabel || '').split('–')[0].trim();
+  }
+
+  function normWeekLabel(label) {
+    // Ujednolicenie do formatu "tyg." / "tydz." (jak w zaleceniach dla pacjenta)
+    return String(label || '')
+      .replace(/^Tyg\./, 'tyg.')
+      .replace(/^Tydz\./, 'tydz.')
+      .replace(/^Tydz\b/, 'tydz.')
+      .trim();
+  }
+
+  function escalationBullets(escalationRows) {
+    return (escalationRows || []).map((r) => {
+      const note = r.note ? ` (${r.note})` : '';
+      const doseTxt = String(r.dose || '').replace(/\s*\/\s*dobę/gi, ' na dobę').trim();
+      return `${normWeekLabel(r.label)}: ${doseTxt}${note}`;
+    });
+  }
+
+  function buildPatientRecPlan(substanceKey, productKey, therapy, product, ctx) {
+    const age = ctx?.ageYears;
+    const isAdult = age === null ? true : age >= 18;
+
+    // Schemat dla pacjenta kończy się na dawce podtrzymującej. Wiersze po niej (Wegovy 7,2 mg — opcja dla dorosłych)
+    // nie wchodzą do listy ani do zdania „do osiągnięcia dawki podtrzymującej”.
+    const escalation = product.dosing?.escalation || [];
+    const maintenanceIdx = escalation.findIndex((row) => /^dawka podtrzymuj/.test((row && row.note) || ''));
+
+    const shortName = productShortName(product.label);
+    const bullets = escalationBullets(maintenanceIdx >= 0 ? escalation.slice(0, maintenanceIdx + 1) : escalation);
+    const firstDose = escalation[0]?.dose || '';
+    const lastDose = (maintenanceIdx >= 0 ? escalation[maintenanceIdx] : escalation.slice(-1)[0])?.dose || '';
+
+    // Domyślny punkt dot. stylu życia (jak w Twoim schemacie)
+    const lifestylePoint = {
+      text: productKey === 'saxenda' && !isAdult
+        ? 'Terapię należy traktować jako uzupełnienie leczenia choroby otyłościowej obok zdrowego sposobu odżywiania oraz zwiększonego wysiłku fizycznego.'
+        : 'Terapię należy traktować jako uzupełnienie leczenia choroby otyłościowej obok diety z deficytem kalorycznym oraz zwiększonej aktywności fizycznej.',
+      bold: true
+    };
+
+    if (productKey === 'wegovy') {
+      return {
+        title: `Zalecenia dla pacjenta – ${shortName}`,
+        points: [
+          {
+            text: `${shortName} – lek należy podawać:`,
+            bullets: [
+              'w postaci wstrzyknięć podskórnych raz na tydzień o dowolnej porze dnia, niezależnie od posiłku.',
+              'podskórnie w brzuch, udo lub ramię.',
+              'wstrzyknięcie trwa około 5–10 sekund.',
+              'miejsce wstrzyknięcia można zmieniać; warto wybrać stały dzień tygodnia.'
+            ]
+          },
+          { text: `Dawka początkowa to ${firstDose} raz na tydzień.`, bold: true },
+          {
+            text: `Dawkę początkową należy stopniowo zwiększać w czasie 16 tygodni do osiągnięcia dawki podtrzymującej ${lastDose} raz na tydzień wg następującego schematu:`,
+            bullets
+          },
+          ...(isAdult
+            ? [
+                { text: 'W razie potrzeby, u osób dorosłych z BMI wynoszącym ≥30 kg/m² na początku leczenia, dawkę można zwiększyć do 7,2 mg raz na tydzień po co najmniej 4 tygodniach stosowania dawki 2,4 mg. W przypadku braku poprawy klinicznej dotyczącej masy ciała podczas stosowania dawki 7,2 mg, dawkę należy zmniejszyć do 2,4 mg raz na tydzień.' },
+                { text: 'W przypadku wystąpienia poważnych objawów ze strony układu pokarmowego, można rozważyć opóźnienie zwiększenia dawki lub powrót do poprzedniej dawki do czasu, aż objawy ulegną złagodzeniu.' }
+              ]
+            : [
+                { text: 'Dawkę należy zwiększać do 2,4 mg (dawka podtrzymująca) lub do maksymalnej dawki tolerowanej przez pacjenta. Nie jest zalecane stosowanie dawek większych niż 2,4 mg na tydzień.' }
+              ]),
+          { text: product.dosing?.missedDose || 'Jeśli pominięto dawkę: postępuj zgodnie z ChPL.' },
+          lifestylePoint
+        ]
+      };
+    }
+
+    if (productKey === 'saxenda') {
+      const firstDaily = String(firstDose || '').replace(/\s*\/\s*dobę/gi, '').replace(/\s*na\s*dobę/gi, '').trim();
+      const lastDaily = String(lastDose || '').replace(/\s*\/\s*dobę/gi, '').replace(/\s*na\s*dobę/gi, '').trim();
+      return {
+        title: `Zalecenia dla pacjenta – ${shortName}`,
+        points: [
+          {
+            text: `${shortName} – lek należy podawać:`,
+            bullets: [
+              'w postaci wstrzyknięć podskórnych raz na dobę o dowolnej porze dnia, niezależnie od posiłku.',
+              'podskórnie w brzuch, udo lub ramię.',
+              'miejsce wstrzyknięcia należy zawsze zmieniać.'
+            ]
+          },
+          { text: `Dawka początkowa to ${firstDaily} raz na dobę.`, bold: true },
+          {
+            text: `Dawkę początkową należy stopniowo zwiększać w czasie 4 tygodni do osiągnięcia dawki podtrzymującej ${lastDaily} raz na dobę wg następującego schematu:`,
+            bullets
+          },
+          {
+            text: isAdult
+              ? 'Jeśli przez kolejne dwa tygodnie po zwiększeniu dawki produkt jest źle tolerowany, należy rozważyć zakończenie leczenia.'
+              : 'Dawkę należy stopniowo zwiększać aż do osiągnięcia dawki wynoszącej 3,0 mg (dawka podtrzymująca) lub do maksymalnej dawki tolerowanej przez pacjenta.'
+          },
+          { text: product.dosing?.missedDose || 'Jeśli pominięto dawkę: postępuj zgodnie z ChPL.' },
+          lifestylePoint
+        ]
+      };
+    }
+
+    if (productKey === 'mysimba') {
+      return {
+        title: `Zalecenia dla pacjenta – ${shortName}`,
+        points: [
+          {
+            text: `${shortName} – lek należy przyjmować:`,
+            bullets: [
+              'doustnie; tabletki połykać w całości (nie kruszyć, nie dzielić, nie żuć).',
+              'rano i wieczorem, zgodnie ze schematem zwiększania dawki.',
+              'tabletki najlepiej przyjmować podczas posiłku.',
+              'przyjmować regularnie o podobnych porach.'
+            ]
+          },
+          { text: 'Dawka początkowa to 1 tabletka rano przez 1 tydzień.', bold: true },
+          {
+            text: 'Dawkę należy stopniowo zwiększać w ciągu 4 tygodni do dawki docelowej 2 tabletki rano i 2 tabletki wieczorem (maks. 4 tabletki/dobę) wg następującego schematu:',
+            bullets
+          },
+          { text: product.dosing?.missedDose || 'Jeśli pominięto dawkę: nie należy stosować dawki podwójnej.' },
+          ...criteriaPatientSentences('mysimba', age).map((sentence) => ({ text: sentence })),
+          lifestylePoint
+        ]
+      };
+    }
+
+    if (productKey === 'mounjaro') {
+      return {
+        title: `Zalecenia dla pacjenta – ${shortName}`,
+        points: [
+          {
+            text: `${shortName} – lek należy podawać:`,
+            bullets: [
+              'w postaci wstrzyknięć podskórnych raz na tydzień o dowolnej porze dnia, niezależnie od posiłku.',
+              'podskórnie w brzuch lub udo; w tylną powierzchnię górnej części ramienia lek powinna wstrzyknąć inna osoba.',
+              'miejsce wstrzyknięcia każdej dawki należy zmieniać rotacyjnie; warto wybrać stały dzień tygodnia.'
+            ]
+          },
+          { text: `Dawka początkowa to ${firstDose} raz na tydzień przez pierwsze 4 tygodnie.`, bold: true },
+          {
+            text: 'Po 4 tygodniach dawkę zwiększa się do 5 mg raz na tydzień; w razie potrzeby dawkę można dalej zwiększać o 2,5 mg nie częściej niż co 4 tygodnie, do dawki podtrzymującej 5, 10 lub 15 mg (maksymalnie 15 mg raz na tydzień) wg następującego schematu:',
+            bullets
+          },
+          { text: product.dosing?.missedDose || 'Jeśli pominięto dawkę: postępuj zgodnie z ChPL.' },
+          lifestylePoint
+        ]
+      };
+    }
+
+    // Fallback (gdyby dodano nowe leki później)
+    return {
+      title: `Zalecenia dla pacjenta – ${shortName || therapy?.substanceLabel || 'Leczenie otyłości'}`,
+      points: [
+        { text: `Stosuj lek zgodnie z zaleceniami i schematem dawkowania.` },
+        { text: product.dosing?.missedDose || '' },
+        lifestylePoint
+      ].filter((p) => p.text)
+    };
+  }
+
+  function renderRecPlain(title, points) {
+    const out = [title];
+    (points || []).forEach((p, idx) => {
+      out.push(`${idx + 1}. ${p.text}`);
+      (p.bullets || []).forEach((b) => out.push(`•\t${b}`));
+    });
+    return out.join('\n');
+  }
+
+  function renderRecHtml(title, points) {
+    const li = (p) => {
+      const main = p.bold ? `<strong>${escapeHtml(p.text)}</strong>` : escapeHtml(p.text);
+      const bullets = (p.bullets && p.bullets.length)
+        ? `<ul style="margin:0.35rem 0 0 1.2rem;">
+            ${p.bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join('')}
+          </ul>`
+        : '';
+      return `<li style="margin-bottom:0.55rem;">${main}${bullets}</li>`;
+    };
+
+    return `
       <div style="font-size:1.05rem; line-height:1.45;">
-        <div style="font-weight:700; margin-bottom:0.55rem;">${v(o)}</div>
+        <div style="font-weight:700; margin-bottom:0.55rem;">${escapeHtml(title)}</div>
         <ol style="margin:0 0 0 1.25rem; padding:0;">
-          ${(e||[]).map(n).join("")}
+          ${(points || []).map(li).join('')}
         </ol>
       </div>
-    `}function me(o,e,n,t){const a=C[o];if(!a)return null;const u=a.products?.[e];if(!u)return null;const j=ye(o,e,a,u,n);t&&t.offLabel&&j.points.unshift({text:"Stosowanie poza wskazaniami rejestracyjnymi ChPL dla wieku pacjenta \u2014 decyzja lekarza.",bold:!0});const b=pe(j.title,j.points),N=we(j.title,j.points),L=`
+    `;
+  }
+
+  // opts.offLabel: lekarz potwierdził stosowanie poza ChPL dla wieku pacjenta — zdanie o tym otwiera zalecenia
+  function buildPlan(substanceKey, productKey, ctx, opts) {
+    const therapy = OBESITY_THERAPIES[substanceKey];
+    if (!therapy) return null;
+    const product = therapy.products?.[productKey];
+    if (!product) return null;
+
+    // Zalecenia dla pacjenta (wyświetlane + do kopiowania)
+    const rec = buildPatientRecPlan(substanceKey, productKey, therapy, product, ctx);
+    if (opts && opts.offLabel) {
+      rec.points.unshift({ text: 'Stosowanie poza wskazaniami rejestracyjnymi ChPL dla wieku pacjenta — decyzja lekarza.', bold: true });
+    }
+    const plain = renderRecPlain(rec.title, rec.points);
+    const html = renderRecHtml(rec.title, rec.points);
+
+    const dosingHtml = `
       <div style="font-size:0.98rem; line-height:1.45;">
-        ${re(u.dosing?.escalation)}
-        <p style="margin-top:0.8rem;"><strong>Post\u0119powanie przy pomini\u0119ciu dawki:</strong><br>${v(u.dosing?.missedDose||"")}</p>
+        ${buildDosingTable(product.dosing?.escalation)}
+        <p style="margin-top:0.8rem;"><strong>Postępowanie przy pominięciu dawki:</strong><br>${escapeHtml(product.dosing?.missedDose || '')}</p>
       </div>
-    `,z=[].concat(a.eligibility(n)||[]).concat(u.info||[]).filter(function(x,i,w){return w.indexOf(x)===i}),k=u.sources||[],B=b.replace(/^[^\n]*\n?/,"").trimStart();return{plainText:b,plainCopy:B,html:N,dosingHtml:L,infoList:z,sourcesList:k}}function Z(){const o=c("obesityButtonWrapper"),e=c("toggleObesityTherapy"),n=c("obesityCard"),t=c("obesitySubstance"),a=c("obesityBrand"),u=c("obesityEligibilityBox"),j=c("obesityResult"),b=c("obesityCopyRec"),N=c("obesityShowDosing"),L=c("obesityDoseSection"),z=c("obesityDoseContent"),k=c("obesityInfoSection"),B=c("obesityInfoList"),O=c("obesityShowSources"),P=c("obesitySourcesSection"),$=c("obesitySourcesList"),T=c("obesityActionsRow"),ee=c("obesityShowExtras"),H=c("obesityTabRecBtn"),R=c("obesityTabMonBtn"),te=c("obesityTabRecPanel"),oe=c("obesityTabMonPanel");if(!o||!e||!n||!t||!a||!j)return;const y=document.createElement("div");y.className="menu-tooltip copy-tooltip",y.style.position="fixed",y.style.display="none",y.style.opacity="0",y.style.left="0px",y.style.top="0px",y.style.transform="translate(-50%, -100%) translateY(2px)",document.body.appendChild(y);let K=null,J=null;function G(i,l){try{K&&clearTimeout(K),J&&clearTimeout(J),y.textContent=l;const s=i.getBoundingClientRect(),w=Math.round(s.left+s.width/2),r=Math.round(s.top-10);y.style.left=w+"px",y.style.top=r+"px",y.style.display="block",y.style.opacity="0",y.style.transform="translate(-50%, -100%) translateY(2px)",requestAnimationFrame(()=>{y.style.opacity="1",y.style.transform="translate(-50%, -100%) translateY(0px)"}),K=setTimeout(()=>{y.style.opacity="0",y.style.transform="translate(-50%, -100%) translateY(2px)",J=setTimeout(()=>{y.style.display="none"},220)},1600)}catch(s){typeof globalThis<"u"&&typeof globalThis.vildaLogSwallowedCatch=="function"&&globalThis.vildaLogSwallowedCatch("obesity_therapy.js",s,{line:579})}}function F(i){M(j,`<div style="font-size:0.95rem; color:#444;">${v(i)}</div>`,"obesity-therapy:resultBox")}F("Wybierz substancj\u0119 czynn\u0105 oraz preparat, aby wygenerowa\u0107 zalecenia.");function ne(){const i=c("abxButtonWrapper");i&&i.style.display!=="none"?o.style.display="flex":(o.style.display="none",n.style.display="none",e.classList.remove("active-toggle"))}ne(),setInterval(ne,1e3);function q(){const i=Y(),l=t.value;M(t,'<option value="">\u2013 wybierz \u2013</option>',"obesity-therapy:substance-options");const s=Object.keys(C).map(r=>C[r]),w=(r,d)=>{const p=document.createElement("option");return p.value=r.key,p.textContent=d?r.substanceLabel+" \u2014 ChPL od "+r.minAge+" r.\u017C.":r.substanceLabel,p};if(i.ageYears===null)s.forEach(r=>t.appendChild(w(r,!1)));else{const r=s.filter(p=>i.ageYears>=p.minAge),d=s.filter(p=>i.ageYears<p.minAge);if(r.length){const p=document.createElement("optgroup");p.label="\u2705 Zgodne z ChPL",r.forEach(f=>p.appendChild(w(f,!1))),t.appendChild(p)}if(d.length){const p=document.createElement("optgroup");p.label="\u26A0\uFE0F Poza ChPL dla tego wieku",d.forEach(f=>p.appendChild(w(f,!0))),t.appendChild(p)}}l&&s.some(r=>r.key===l)?t.value=l:t.value=""}function W(){const i=t.value,l=a.value;if(M(a,'<option value="">\u2013 wybierz \u2013</option>',"obesity-therapy:brand-options"),a.disabled=!0,!i)return;const s=C[i];s&&(Object.keys(s.products).forEach(w=>{const r=s.products[w],d=document.createElement("option");d.value=r.key,d.textContent=r.label,a.appendChild(d)}),a.disabled=!1,l&&Object.prototype.hasOwnProperty.call(s.products,l)?a.value=l:a.value="")}function ge(){const i=Y(),l=t.value;if(!l){u.style.display="none",A(u);return}const s=C[l];if(!s)return;const w=s.eligibility(i)||[];if(!w.length){u.style.display="none",A(u);return}u.style.display="block",M(u,`
+    `;
+
+    // Zdanie z ramki „Kwalifikacja” bywa takie samo jak w info — każde pokazujemy raz
+    const infoList = []
+      .concat(therapy.eligibility(ctx) || [])
+      .concat(product.info || [])
+      .filter(function (item, idx, all) { return all.indexOf(item) === idx; });
+
+    const sourcesList = product.sources || [];
+
+    const plainCopy = plain.replace(/^[^\n]*\n?/, '').trimStart();
+
+    return { plainText: plain, plainCopy, html, dosingHtml, infoList, sourcesList };
+  }
+
+  /* =========================
+   *  UI: inicjalizacja i logika
+   * ========================= */
+  function init() {
+    const obesityWrapper = $('obesityButtonWrapper');
+    const obesityBtn = $('toggleObesityTherapy');
+    const obesityCard = $('obesityCard');
+
+    const selSubstance = $('obesitySubstance');
+    const selBrand = $('obesityBrand');
+
+    const eligibilityBox = $('obesityEligibilityBox');
+    const resultBox = $('obesityResult');
+
+    const copyBtn = $('obesityCopyRec');
+
+    const dosingBtn = $('obesityShowDosing');
+    const dosingSection = $('obesityDoseSection');
+    const dosingContent = $('obesityDoseContent');
+
+    const infoSection = $('obesityInfoSection');
+    const infoListEl = $('obesityInfoList');
+
+    const sourcesBtn = $('obesityShowSources');
+    const sourcesSection = $('obesitySourcesSection');
+    const sourcesListEl = $('obesitySourcesList');
+
+    const actionsRow = $('obesityActionsRow');
+    const extrasBtn = $('obesityShowExtras');
+
+    // Zakładki karty: „Zalecenia” i „Monitorowanie”
+    const tabRecBtn = $('obesityTabRecBtn');
+    const tabMonBtn = $('obesityTabMonBtn');
+    const tabRecPanel = $('obesityTabRecPanel');
+    const tabMonPanel = $('obesityTabMonPanel');
+
+    // Brak elementów – nie inicjalizujemy
+    if (!obesityWrapper || !obesityBtn || !obesityCard || !selSubstance || !selBrand || !resultBox) {
+      return;
+    }
+
+    // Tooltip – spójny z innymi tooltipami w aplikacji (.menu-tooltip w style.css)
+    const tooltip = document.createElement('div');
+    tooltip.className = 'menu-tooltip copy-tooltip';
+    tooltip.style.position = 'fixed';
+    tooltip.style.display = 'none';
+    tooltip.style.opacity = '0';
+    tooltip.style.left = '0px';
+    tooltip.style.top = '0px';
+    tooltip.style.transform = 'translate(-50%, -100%) translateY(2px)';
+    document.body.appendChild(tooltip);
+
+    let tooltipTimeout = null;
+    let tooltipHideTimeout = null;
+    function showTooltip(anchorEl, text) {
+      try {
+        if (tooltipTimeout) clearTimeout(tooltipTimeout);
+        if (tooltipHideTimeout) clearTimeout(tooltipHideTimeout);
+
+        tooltip.textContent = text;
+
+        const rect = anchorEl.getBoundingClientRect();
+        const left = Math.round(rect.left + rect.width / 2);
+        const top = Math.round(rect.top - 10);
+
+        tooltip.style.left = left + 'px';
+        tooltip.style.top = top + 'px';
+
+        // przygotuj do animacji
+        tooltip.style.display = 'block';
+        tooltip.style.opacity = '0';
+        tooltip.style.transform = 'translate(-50%, -100%) translateY(2px)';
+
+        requestAnimationFrame(() => {
+          tooltip.style.opacity = '1';
+          tooltip.style.transform = 'translate(-50%, -100%) translateY(0px)';
+        });
+
+        tooltipTimeout = setTimeout(() => {
+          tooltip.style.opacity = '0';
+          tooltip.style.transform = 'translate(-50%, -100%) translateY(2px)';
+          tooltipHideTimeout = setTimeout(() => {
+            tooltip.style.display = 'none';
+          }, 220);
+        }, 1600);
+      } catch (e) {
+        if (typeof globalThis !== 'undefined' && typeof globalThis.vildaLogSwallowedCatch === 'function') {
+          globalThis.vildaLogSwallowedCatch('obesity_therapy.js', e, { line: 579 });
+        }
+      }
+    }
+
+    function setResultEmpty(msg) {
+      obesityTherapySetTrustedHtml(resultBox, `<div style="font-size:0.95rem; color:#444;">${escapeHtml(msg)}</div>`, 'obesity-therapy:resultBox');
+    }
+
+    // Domyślnie czyścimy wynik
+    setResultEmpty('Wybierz substancję czynną oraz preparat, aby wygenerować zalecenia.');
+
+    // Pokaż przycisk tylko wtedy, gdy moduł lekarski jest aktywny
+    function syncVisibilityWithDoctorModule() {
+      const abxWrapper = $('abxButtonWrapper');
+      const doctorOn = abxWrapper && abxWrapper.style.display !== 'none';
+      if (doctorOn) {
+        obesityWrapper.style.display = 'flex';
+      } else {
+        obesityWrapper.style.display = 'none';
+        obesityCard.style.display = 'none';
+        obesityBtn.classList.remove('active-toggle');
+      }
+    }
+
+    // uruchom i odświeżaj okresowo (analogicznie do flu_therapy.js)
+    syncVisibilityWithDoctorModule();
+    setInterval(syncVisibilityWithDoctorModule, 1000);
+
+    // Lista zawsze pokazuje wszystkie leki. Gdy wiek jest znany, dzieli je na zgodne z ChPL i poza ChPL dla tego
+    // wieku; wybór poza ChPL wymaga potwierdzenia lekarza (updatePlanOutput).
+    function populateSubstances() {
+      const ctx = getUserContext();
+      const current = selSubstance.value;
+      obesityTherapySetTrustedHtml(selSubstance, '<option value="">– wybierz –</option>', 'obesity-therapy:substance-options');
+
+      const all = Object.keys(OBESITY_THERAPIES).map((k) => OBESITY_THERAPIES[k]);
+      const createOption = (t, offLabel) => {
+        const opt = document.createElement('option');
+        opt.value = t.key;
+        opt.textContent = offLabel ? t.substanceLabel + ' — ChPL od ' + t.minAge + ' r.ż.' : t.substanceLabel;
+        return opt;
+      };
+
+      if (ctx.ageYears === null) {
+        all.forEach((t) => selSubstance.appendChild(createOption(t, false)));
+      } else {
+        const onLabel = all.filter((t) => ctx.ageYears >= t.minAge);
+        const offLabel = all.filter((t) => ctx.ageYears < t.minAge);
+        if (onLabel.length) {
+          const group = document.createElement('optgroup');
+          group.label = '✅ Zgodne z ChPL';
+          onLabel.forEach((t) => group.appendChild(createOption(t, false)));
+          selSubstance.appendChild(group);
+        }
+        if (offLabel.length) {
+          const group = document.createElement('optgroup');
+          group.label = '⚠️ Poza ChPL dla tego wieku';
+          offLabel.forEach((t) => group.appendChild(createOption(t, true)));
+          selSubstance.appendChild(group);
+        }
+      }
+
+      // Przywróć wybór, jeśli taka substancja jest na liście
+      if (current && all.some((t) => t.key === current)) {
+        selSubstance.value = current;
+      } else {
+        selSubstance.value = '';
+      }
+    }
+
+    function populateBrands() {
+      const substanceKey = selSubstance.value;
+      const currentBrand = selBrand.value;
+
+      obesityTherapySetTrustedHtml(selBrand, '<option value="">– wybierz –</option>', 'obesity-therapy:brand-options');
+      selBrand.disabled = true;
+
+      if (!substanceKey) return;
+
+      const therapy = OBESITY_THERAPIES[substanceKey];
+      if (!therapy) return;
+
+      Object.keys(therapy.products).forEach((pk) => {
+        const p = therapy.products[pk];
+        const opt = document.createElement('option');
+        opt.value = p.key;
+        opt.textContent = p.label;
+        selBrand.appendChild(opt);
+      });
+
+      selBrand.disabled = false;
+
+      // Przywróć wybór preparatu, jeśli nadal dostępny
+      if (currentBrand && Object.prototype.hasOwnProperty.call(therapy.products, currentBrand)) {
+        selBrand.value = currentBrand;
+      } else {
+        selBrand.value = '';
+      }
+    }
+
+    function updateEligibilityBox() {
+      const ctx = getUserContext();
+      const substanceKey = selSubstance.value;
+
+      if (!substanceKey) {
+        eligibilityBox.style.display = 'none';
+        obesityTherapyClearHtml(eligibilityBox);
+        return;
+      }
+
+      const therapy = OBESITY_THERAPIES[substanceKey];
+      if (!therapy) return;
+
+      const msgs = therapy.eligibility(ctx) || [];
+      if (!msgs.length) {
+        eligibilityBox.style.display = 'none';
+        obesityTherapyClearHtml(eligibilityBox);
+        return;
+      }
+
+      eligibilityBox.style.display = 'block';
+      obesityTherapySetTrustedHtml(eligibilityBox, `
         <div style="font-weight:600; margin-bottom:0.4rem;">Kwalifikacja / uwagi wg ChPL:</div>
         <ul style="margin:0 0 0 1.2rem; font-size:0.95rem; line-height:1.45;">
-          ${w.map(r=>`<li>${v(r)}</li>`).join("")}
+          ${msgs.map((m) => `<li>${escapeHtml(m)}</li>`).join('')}
         </ul>
-      `,"obesity-therapy:eligibilityBox")}let Q=null;function I(i){const l=!!(i&&i.askOffLabel),s=t.value,w=a.value,r=Y();if(ge(),!s||!w){k.style.display="none",P.style.display="none",L.style.display="none",T&&(T.style.display="none"),F("Wybierz substancj\u0119 czynn\u0105 oraz preparat, aby wygenerowa\u0107 zalecenia."),b.dataset.copyText="";return}const d=C[s],p=!!(d&&r.ageYears!==null&&r.ageYears<d.minAge);if(p){const D=s+"|"+w;if(Q!==D){let S=!1;if(l)try{S=window.confirm("Wiek pacjenta ("+String(r.ageYears).replace(".",",")+" l.) jest poza wskazaniem rejestracyjnym ChPL dla wybranego leku (zarejestrowany od "+d.minAge+` r.\u017C.).
+      `, 'obesity-therapy:eligibilityBox');
+    }
 
-Wygenerowa\u0107 zalecenia mimo to? Stosowanie poza ChPL to decyzja lekarza.`)}catch{S=!1}if(!S){k.style.display="none",P.style.display="none",L.style.display="none",T&&(T.style.display="none"),F("Wyb\xF3r poza ChPL dla tego wieku \u2014 zalecenia nie zosta\u0142y wygenerowane. Aby je wygenerowa\u0107, wybierz preparat ponownie i potwierd\u017A (stosowanie poza ChPL \u2014 decyzja lekarza). Kwalifikacj\u0119 wg ChPL znajdziesz w ramce powy\u017Cej."),b.dataset.copyText="";return}Q=D}}else Q=null;const f=me(s,w,r,{offLabel:p});if(!f){T&&(T.style.display="none"),F("Nie uda\u0142o si\u0119 wygenerowa\u0107 zalece\u0144 dla wybranej opcji."),b.dataset.copyText="";return}M(j,f.html,"obesity-therapy:resultBox"),b.dataset.copyText=f.plainCopy,z&&M(z,f.dosingHtml||"","obesity-therapy:dosingContent"),se(B,f.infoList||[]),le($,f.sourcesList||[]),k.style.display="none",P.style.display="none",L.style.display="none",T&&(T.style.display="flex")}e.addEventListener("click",function(i){i.preventDefault(),i.stopPropagation(),n.style.display==="block"?(n.style.display="none",e.classList.remove("active-toggle")):(n.style.display="block",e.classList.add("active-toggle"))});const ze=c("age"),be=c("weight"),ke=c("height");[ze,be,ke].forEach(i=>{i&&(i.addEventListener("input",function(){q(),W(),I()}),i.addEventListener("change",function(){q(),W(),I()}))}),t.addEventListener("change",function(){W(),a.value="",I({askOffLabel:!0})}),a.addEventListener("change",function(){I({askOffLabel:!0})}),N.addEventListener("click",function(){const i=L.style.display==="block";L.style.display=i?"none":"block"}),O.addEventListener("click",function(){const i=P.style.display==="block";P.style.display=i?"none":"block"}),ee&&k&&ee.addEventListener("click",function(){const i=k.style.display==="block";k.style.display=i?"none":"block"});const g=c("obesityMonDrug");function fe(){if(!g)return;const i=g.value;M(g,'<option value="">\u2013 wybierz \u2013</option>',"obesity-therapy:mon-drug-options"),Object.keys(C).forEach(l=>{const s=C[l];Object.keys(s.products||{}).forEach(w=>{const r=s.products[w],d=document.createElement("option");d.value=r.key,d.textContent=r.label,d.setAttribute("data-substance",s.substanceLabel),d.setAttribute("data-dawki",JSON.stringify((r.dosing&&r.dosing.escalation||[]).map(function(x){return{label:x.label||"",dose:x.dose||"",note:x.note||""}}))),d.setAttribute("data-czestosc",r.frequency||""),g.appendChild(d)})}),i&&(g.value=i)}const E=c("obesityMonDrugSuggest");let U=!1;function _(){E&&(E.style.display="none",A(E))}/* P-PRZEJECIE-MODULY (2026-10-06): podpowiedz leku z notatek dotyczy pacjenta sesji karty (panel powloki moze miec jeszcze w zmiennej okna poprzedniego - P-POWLOKA-ID); po przejeciu innego pacjenta (vilda:persist-restored) albo jego zmianie w innej ramce znika i liczy sie od nowa, a pacjent bez notatek o leku jej nie dostaje. Wczesniej podpowiedz pacjenta A zostawala przy C, a "Ustaw" przypisywal lek A punktom C. */function Bot_pacjent(){try{return window.sessionStorage.getItem("vildaCurrentPatientId")||window._vildaCurrentPatientId||null}catch{return window._vildaCurrentPatientId||null}}var Bot_ostatni;function Bot_zmianaPacjenta(){var Bot_p=Bot_pacjent();Bot_p!==Bot_ostatni&&(Bot_ostatni=Bot_p,U=!1,_(),setTimeout(ie,400))}async function ie(){try{if(!g||!E||U)return;if(g.value){_();return}let i=Bot_pacjent();Bot_ostatni=i;if(!i){_();return}const l=window.VildaVault;if(!l||typeof l.isUnlocked!="function"||!l.isUnlocked()||typeof l.listPatientNotesForPatient!="function")return;const s=window.ObesityResponseCriteria;if(!s||typeof s.resolveDrug!="function")return;const w=await l.listPatientNotesForPatient(i);if(g.value||U||Bot_pacjent()!==i)return;const r=[];if((w||[]).forEach(m=>{const h=m&&m.medication;if(!h||typeof h.name!="string"||!h.name.trim()||m.ghPointId)return;const x=s.resolveDrug(h.name,"");!x||!x.drugKey||r.push({drugKey:x.drugKey,name:h.name,dose:typeof h.dose=="string"?h.dose:"",when:String(m.clinicalDateISO||m.createdAtISO||m.updatedAtISO||"")})}),!r.length){_();return}r.sort((m,h)=>m.when<h.when?-1:m.when>h.when?1:0);const d=r[r.length-1];if(!Array.prototype.some.call(g.options,m=>m.value===d.drugKey))return;A(E);const f=document.createElement("span");f.textContent="Z notatek pacjenta: "+d.name+(d.dose?" (ostatnia dawka "+d.dose+")":"")+" \u2014 ustawi\u0107 jako lek monitorowania? ";const D=document.createElement("button");D.type="button",D.className="obs-act sec",D.textContent="Ustaw";const S=document.createElement("button");S.type="button",S.className="obs-act ghost",S.style.marginLeft="6px",S.textContent="Odrzu\u0107",D.addEventListener("click",function(){g.value=d.drugKey,_();try{const m=window.obesityTherapyPoints,h=Array.isArray(m)?m.filter(x=>x&&!String(x.drug||"").trim()&&!String(x.substance||"").trim()).length:0;if(h>0&&typeof window.obesityTherapyMonitorAssignDrug=="function"){const x=g.options[g.selectedIndex],ae=x&&x.text||d.name,he=x&&x.getAttribute("data-substance")||"";let X=!1;try{X=window.confirm("Przypisa\u0107 \u201E"+ae+"\u201D do "+h+" istniej\u0105cych punkt\xF3w bez leku?")}catch{X=!1}X&&window.obesityTherapyMonitorAssignDrug(ae,he)}}catch{}}),S.addEventListener("click",function(){U=!0,_()}),E.appendChild(f),E.appendChild(D),E.appendChild(S),E.style.display="block"}catch{}}g&&g.addEventListener("change",function(){g.value&&_()});try{document.addEventListener("vilda:patient-loaded",function(){U=!1,setTimeout(ie,400)}),document.addEventListener("vilda:persist-restored",Bot_zmianaPacjenta),window.addEventListener("storage",function(Bot_e){Bot_e&&Bot_e.key==="vildaCurrentPatientId"&&Bot_zmianaPacjenta()})}catch{}if(H&&R&&te&&oe){const i=l=>{const s=l==="rec";te.style.display=s?"":"none",oe.style.display=s?"none":"",H.classList.toggle("on",s),R.classList.toggle("on",!s),H.setAttribute("aria-selected",s?"true":"false"),R.setAttribute("aria-selected",s?"false":"true"),s||ie()};H.addEventListener("click",function(){i("rec")}),R.addEventListener("click",function(){i("mon")})}b.addEventListener("click",async function(){const i=/* P-SCHOWEK-HIS-2: tekst do schowka bez znaków spoza Windows-1250 — HIS zamieniał je w „?" (vilda_schowek.js) */(function(x){var S=typeof window<"u"?window.VildaSchowek:null;return S&&typeof S.dlaSystemuSzpitalnego=="function"?S.dlaSystemuSzpitalnego(x):x})(b.dataset.copyText||"");if(!i){G(b,"Najpierw wybierz substancj\u0119 i preparat.");return}try{if(navigator.clipboard&&navigator.clipboard.writeText)await navigator.clipboard.writeText(i);else{const l=document.createElement("textarea");l.value=i,l.setAttribute("readonly",""),l.style.position="fixed",l.style.left="-9999px",document.body.appendChild(l),l.select(),document.execCommand("copy"),document.body.removeChild(l)}G(b,"Skopiowano zalecenia do schowka.")}catch{G(b,"Nie uda\u0142o si\u0119 skopiowa\u0107. Skopiuj r\u0119cznie z pola wynik\xF3w.")}}),q(),W(),fe(),I()}[["semaglutide","wegovy"],["liraglutide","saxenda"],["naltrexone_bupropion","mysimba"],["tirzepatide","mounjaro"]].forEach(function(P){try{var pr=C[P[0]]&&C[P[0]].products&&C[P[0]].products[P[1]];if(!pr||!Array.isArray(pr.info))return;RZL(P[1]).forEach(function(zd){pr.info.indexOf(zd)<0&&pr.info.push(zd)})}catch{}});typeof window<"u"&&typeof window.vildaOnReady=="function"?window.vildaOnReady("obesity-therapy:init",Z):document.readyState==="loading"?document.addEventListener("DOMContentLoaded",Z,{once:!0}):Z()})();
+    // Para „substancja|preparat”, dla której lekarz potwierdził stosowanie poza ChPL. Dopóki jest zapamiętana, ta sama
+    // para nie pyta ponownie — także po ponownym wyborze z listy i po zmianie wieku; zgoda nie jest przypisana do
+    // pacjenta. Zastępuje ją zgoda na inną parę, a kasuje przeliczenie zaleceń dla wyboru zgodnego z ChPL albo bez
+    // wieku. Po odmowie pytanie wraca przy następnym wyborze.
+    let confirmedOffLabelKey = null;
+
+    // opts.askOffLabel: true tylko po wyborze z listy — zmiana wieku, masy albo wzrostu nie otwiera pytania.
+    function updatePlanOutput(opts) {
+      const askOffLabel = !!(opts && opts.askOffLabel);
+      const substanceKey = selSubstance.value;
+      const brandKey = selBrand.value;
+      const ctx = getUserContext();
+
+      // Zawsze aktualizuj box kwalifikacji po zmianach
+      updateEligibilityBox();
+
+      if (!substanceKey || !brandKey) {
+        infoSection.style.display = 'none';
+        sourcesSection.style.display = 'none';
+        dosingSection.style.display = 'none';
+        if (actionsRow) actionsRow.style.display = 'none';
+        setResultEmpty('Wybierz substancję czynną oraz preparat, aby wygenerować zalecenia.');
+        copyBtn.dataset.copyText = '';
+        return;
+      }
+
+      const therapy = OBESITY_THERAPIES[substanceKey];
+      const offLabel = !!(therapy && ctx.ageYears !== null && ctx.ageYears < therapy.minAge);
+      if (offLabel) {
+        const selectionKey = substanceKey + '|' + brandKey;
+        if (confirmedOffLabelKey !== selectionKey) {
+          let confirmed = false;
+          if (askOffLabel) {
+            try {
+              confirmed = window.confirm('Wiek pacjenta (' + String(ctx.ageYears).replace('.', ',') + ' l.) jest poza wskazaniem rejestracyjnym ChPL dla wybranego leku (zarejestrowany od ' + therapy.minAge + ' r.ż.).\n\nWygenerować zalecenia mimo to? Stosowanie poza ChPL to decyzja lekarza.');
+            } catch (_) {
+              confirmed = false;
+            }
+          }
+          if (!confirmed) {
+            infoSection.style.display = 'none';
+            sourcesSection.style.display = 'none';
+            dosingSection.style.display = 'none';
+            if (actionsRow) actionsRow.style.display = 'none';
+            setResultEmpty('Wybór poza ChPL dla tego wieku — zalecenia nie zostały wygenerowane. Aby je wygenerować, wybierz preparat ponownie i potwierdź (stosowanie poza ChPL — decyzja lekarza). Kwalifikację wg ChPL znajdziesz w ramce powyżej.');
+            copyBtn.dataset.copyText = '';
+            return;
+          }
+          confirmedOffLabelKey = selectionKey;
+        }
+      } else {
+        confirmedOffLabelKey = null;
+      }
+
+      const plan = buildPlan(substanceKey, brandKey, ctx, { offLabel: offLabel });
+      if (!plan) {
+        if (actionsRow) actionsRow.style.display = 'none';
+        setResultEmpty('Nie udało się wygenerować zaleceń dla wybranej opcji.');
+        copyBtn.dataset.copyText = '';
+        return;
+      }
+
+      obesityTherapySetTrustedHtml(resultBox, plan.html, 'obesity-therapy:resultBox');
+      copyBtn.dataset.copyText = plan.plainCopy;
+
+      // Dawkowanie
+      if (dosingContent) obesityTherapySetTrustedHtml(dosingContent, plan.dosingHtml || '', 'obesity-therapy:dosingContent');
+      // Info + źródła — wypełnione, ale zwinięte; otwierają je przyciski pod wynikiem
+      setList(infoListEl, plan.infoList || []);
+      setSources(sourcesListEl, plan.sourcesList || []);
+      infoSection.style.display = 'none';
+      sourcesSection.style.display = 'none';
+      dosingSection.style.display = 'none';
+      if (actionsRow) actionsRow.style.display = 'flex';
+    }
+
+    // Toggle karty
+    obesityBtn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      const isOpen = obesityCard.style.display === 'block';
+      if (isOpen) {
+        obesityCard.style.display = 'none';
+        obesityBtn.classList.remove('active-toggle');
+      } else {
+        obesityCard.style.display = 'block';
+        obesityBtn.classList.add('active-toggle');
+      }
+    });
+
+    // Zmiana danych użytkownika → aktualizacja opcji i treści
+    const ageEl = $('age');
+    const weightEl = $('weight');
+    const heightEl = $('height');
+
+    [ageEl, weightEl, heightEl].forEach((el) => {
+      if (!el) return;
+      el.addEventListener('input', function () {
+        populateSubstances();
+        populateBrands();
+        updatePlanOutput();
+      });
+      el.addEventListener('change', function () {
+        populateSubstances();
+        populateBrands();
+        updatePlanOutput();
+      });
+    });
+
+    // Selekcje
+    selSubstance.addEventListener('change', function () {
+      populateBrands();
+      // Reset wyboru preparatu po zmianie substancji
+      selBrand.value = '';
+      updatePlanOutput({ askOffLabel: true });
+    });
+
+    selBrand.addEventListener('change', function () {
+      updatePlanOutput({ askOffLabel: true });
+    });
+
+    // Przyciski sekcji
+    dosingBtn.addEventListener('click', function () {
+      const isVisible = dosingSection.style.display === 'block';
+      dosingSection.style.display = isVisible ? 'none' : 'block';
+    });
+
+    sourcesBtn.addEventListener('click', function () {
+      const isVisible = sourcesSection.style.display === 'block';
+      sourcesSection.style.display = isVisible ? 'none' : 'block';
+    });
+
+    if (extrasBtn && infoSection) {
+      extrasBtn.addEventListener('click', function () {
+        const isVisible = infoSection.style.display === 'block';
+        infoSection.style.display = isVisible ? 'none' : 'block';
+      });
+    }
+
+    /* =========================
+     *  Zakładka „Monitorowanie”: lista leków i podpowiedź leku z notatek
+     * ========================= */
+    const monDrugSelect = $('obesityMonDrug');
+
+    function populateMonitorDrugSelect() {
+      if (!monDrugSelect) return;
+      const current = monDrugSelect.value;
+      obesityTherapySetTrustedHtml(monDrugSelect, '<option value="">– wybierz –</option>', 'obesity-therapy:mon-drug-options');
+      Object.keys(OBESITY_THERAPIES).forEach((k) => {
+        const therapy = OBESITY_THERAPIES[k];
+        Object.keys(therapy.products || {}).forEach((pk) => {
+          const p = therapy.products[pk];
+          const opt = document.createElement('option');
+          opt.value = p.key;
+          opt.textContent = p.label;
+          opt.setAttribute('data-substance', therapy.substanceLabel);
+          // P-OTYLOSC-DAWKA: tabela zwiększania dawki i częstość — z nich monitor robi podpowiedzi dawki
+          opt.setAttribute('data-dawki', JSON.stringify(((p.dosing && p.dosing.escalation) || []).map(function (row) {
+            return { label: row.label || '', dose: row.dose || '', note: row.note || '' };
+          })));
+          opt.setAttribute('data-czestosc', p.frequency || '');
+          monDrugSelect.appendChild(opt);
+        });
+      });
+      if (current) monDrugSelect.value = current;
+    }
+
+    const drugSuggestBox = $('obesityMonDrugSuggest');
+    // „Odrzuć” chowa podpowiedź do wczytania albo zmiany pacjenta
+    let suggestionDismissed = false;
+
+    function hideDrugSuggestion() {
+      if (!drugSuggestBox) return;
+      drugSuggestBox.style.display = 'none';
+      obesityTherapyClearHtml(drugSuggestBox);
+    }
+
+    /* P-PRZEJECIE-MODULY (2026-10-06): podpowiedź leku z notatek dotyczy pacjenta sesji karty (panel powłoki może mieć
+       jeszcze w zmiennej okna poprzedniego — P-POWLOKA-ID). Po przejęciu innego pacjenta (vilda:persist-restored) albo
+       jego zmianie w innej ramce znika i liczy się od nowa, a pacjent bez notatek o leku jej nie dostaje. Wcześniej
+       podpowiedź pacjenta A zostawała przy C, a „Ustaw” przypisywał lek A punktom C. */
+    function currentPatientId() {
+      try {
+        return window.sessionStorage.getItem('vildaCurrentPatientId') || window._vildaCurrentPatientId || null;
+      } catch (_) {
+        return window._vildaCurrentPatientId || null;
+      }
+    }
+
+    var suggestionPatientId;
+    function handlePatientChange() {
+      var patientId = currentPatientId();
+      if (patientId === suggestionPatientId) return;
+      suggestionPatientId = patientId;
+      suggestionDismissed = false;
+      hideDrugSuggestion();
+      setTimeout(maybeSuggestMonitorDrugFromNotes, 400);
+    }
+
+    // Ostatni lek z notatek pacjenta → propozycja „Ustaw” dla pustego pola leku w monitorze
+    async function maybeSuggestMonitorDrugFromNotes() {
+      try {
+        if (!monDrugSelect || !drugSuggestBox || suggestionDismissed) return;
+        if (monDrugSelect.value) {
+          hideDrugSuggestion();
+          return;
+        }
+        let patientId = currentPatientId();
+        suggestionPatientId = patientId;
+        if (!patientId) {
+          hideDrugSuggestion();
+          return;
+        }
+        const vault = window.VildaVault;
+        if (!vault || typeof vault.isUnlocked !== 'function' || !vault.isUnlocked() || typeof vault.listPatientNotesForPatient !== 'function') return;
+        const criteria = window.ObesityResponseCriteria;
+        if (!criteria || typeof criteria.resolveDrug !== 'function') return;
+
+        const notes = await vault.listPatientNotesForPatient(patientId);
+        // W trakcie odczytu lekarz mógł wybrać lek, odrzucić podpowiedź albo zmienić pacjenta
+        if (monDrugSelect.value || suggestionDismissed || currentPatientId() !== patientId) return;
+
+        const candidates = [];
+        (notes || []).forEach((note) => {
+          const medication = note && note.medication;
+          if (!medication || typeof medication.name !== 'string' || !medication.name.trim() || note.ghPointId) return;
+          const resolved = criteria.resolveDrug(medication.name, '');
+          if (!resolved || !resolved.drugKey) return;
+          candidates.push({
+            drugKey: resolved.drugKey,
+            name: medication.name,
+            dose: typeof medication.dose === 'string' ? medication.dose : '',
+            when: String(note.clinicalDateISO || note.createdAtISO || note.updatedAtISO || '')
+          });
+        });
+        if (!candidates.length) {
+          hideDrugSuggestion();
+          return;
+        }
+        candidates.sort((a, b) => (a.when < b.when ? -1 : a.when > b.when ? 1 : 0));
+        const latest = candidates[candidates.length - 1];
+        if (!Array.prototype.some.call(monDrugSelect.options, (o) => o.value === latest.drugKey)) return;
+
+        obesityTherapyClearHtml(drugSuggestBox);
+        const text = document.createElement('span');
+        text.textContent = 'Z notatek pacjenta: ' + latest.name + (latest.dose ? ' (ostatnia dawka ' + latest.dose + ')' : '') + ' — ustawić jako lek monitorowania? ';
+        const setBtn = document.createElement('button');
+        setBtn.type = 'button';
+        setBtn.className = 'obs-act sec';
+        setBtn.textContent = 'Ustaw';
+        const dismissBtn = document.createElement('button');
+        dismissBtn.type = 'button';
+        dismissBtn.className = 'obs-act ghost';
+        dismissBtn.style.marginLeft = '6px';
+        dismissBtn.textContent = 'Odrzuć';
+
+        setBtn.addEventListener('click', function () {
+          monDrugSelect.value = latest.drugKey;
+          hideDrugSuggestion();
+          // Punkty bez leku i substancji: osobne pytanie, czy przypisać im ten lek
+          try {
+            const points = window.obesityTherapyPoints;
+            const withoutDrug = Array.isArray(points)
+              ? points.filter((p) => p && !String(p.drug || '').trim() && !String(p.substance || '').trim()).length
+              : 0;
+            if (withoutDrug > 0 && typeof window.obesityTherapyMonitorAssignDrug === 'function') {
+              const opt = monDrugSelect.options[monDrugSelect.selectedIndex];
+              const drugLabel = (opt && opt.text) || latest.name;
+              const substanceLabel = (opt && opt.getAttribute('data-substance')) || '';
+              let assign = false;
+              try {
+                assign = window.confirm('Przypisać „' + drugLabel + '” do ' + withoutDrug + ' istniejących punktów bez leku?');
+              } catch (_) {
+                assign = false;
+              }
+              if (assign) window.obesityTherapyMonitorAssignDrug(drugLabel, substanceLabel);
+            }
+          } catch (_) {}
+        });
+        dismissBtn.addEventListener('click', function () {
+          suggestionDismissed = true;
+          hideDrugSuggestion();
+        });
+
+        drugSuggestBox.appendChild(text);
+        drugSuggestBox.appendChild(setBtn);
+        drugSuggestBox.appendChild(dismissBtn);
+        drugSuggestBox.style.display = 'block';
+      } catch (_) {}
+    }
+
+    if (monDrugSelect) {
+      monDrugSelect.addEventListener('change', function () {
+        if (monDrugSelect.value) hideDrugSuggestion();
+      });
+    }
+
+    try {
+      document.addEventListener('vilda:patient-loaded', function () {
+        suggestionDismissed = false;
+        setTimeout(maybeSuggestMonitorDrugFromNotes, 400);
+      });
+      document.addEventListener('vilda:persist-restored', handlePatientChange);
+      window.addEventListener('storage', function (e) {
+        if (e && e.key === 'vildaCurrentPatientId') handlePatientChange();
+      });
+    } catch (_) {}
+
+    // Przełączanie zakładek
+    if (tabRecBtn && tabMonBtn && tabRecPanel && tabMonPanel) {
+      const showTab = (tab) => {
+        const isRec = tab === 'rec';
+        tabRecPanel.style.display = isRec ? '' : 'none';
+        tabMonPanel.style.display = isRec ? 'none' : '';
+        tabRecBtn.classList.toggle('on', isRec);
+        tabMonBtn.classList.toggle('on', !isRec);
+        tabRecBtn.setAttribute('aria-selected', isRec ? 'true' : 'false');
+        tabMonBtn.setAttribute('aria-selected', isRec ? 'false' : 'true');
+        if (!isRec) maybeSuggestMonitorDrugFromNotes();
+      };
+      tabRecBtn.addEventListener('click', function () {
+        showTab('rec');
+      });
+      tabMonBtn.addEventListener('click', function () {
+        showTab('mon');
+      });
+    }
+
+    // Kopiowanie zaleceń
+    copyBtn.addEventListener('click', async function () {
+      /* P-SCHOWEK-HIS-2: tekst do schowka bez znaków spoza Windows-1250 — HIS zamieniał je w „?” (vilda_schowek.js) */
+      const txt = (function (text) {
+        var schowek = typeof window !== 'undefined' ? window.VildaSchowek : null;
+        return schowek && typeof schowek.dlaSystemuSzpitalnego === 'function' ? schowek.dlaSystemuSzpitalnego(text) : text;
+      })(copyBtn.dataset.copyText || '');
+      if (!txt) {
+        showTooltip(copyBtn, 'Najpierw wybierz substancję i preparat.');
+        return;
+      }
+
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(txt);
+        } else {
+          // Fallback
+          const ta = document.createElement('textarea');
+          ta.value = txt;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.left = '-9999px';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        }
+        showTooltip(copyBtn, 'Skopiowano zalecenia do schowka.');
+      } catch (err) {
+        showTooltip(copyBtn, 'Nie udało się skopiować. Skopiuj ręcznie z pola wyników.');
+      }
+    });
+
+    // Inicjalne wypełnienie
+    populateSubstances();
+    populateBrands();
+    populateMonitorDrugSelect();
+    updatePlanOutput();
+  }
+
+  // Zdania o ocenie odpowiedzi na leczenie w „Informacjach dodatkowych” — z modułu kryteriów, bez powtórzeń
+  [['semaglutide', 'wegovy'], ['liraglutide', 'saxenda'], ['naltrexone_bupropion', 'mysimba'], ['tirzepatide', 'mounjaro']].forEach(function (pair) {
+    try {
+      var product = OBESITY_THERAPIES[pair[0]] && OBESITY_THERAPIES[pair[0]].products && OBESITY_THERAPIES[pair[0]].products[pair[1]];
+      if (!product || !Array.isArray(product.info)) return;
+      criteriaDrugSentences(pair[1]).forEach(function (sentence) {
+        if (product.info.indexOf(sentence) < 0) product.info.push(sentence);
+      });
+    } catch (_) {}
+  });
+
+  if (typeof window !== 'undefined' && typeof window.vildaOnReady === 'function') {
+    window.vildaOnReady('obesity-therapy:init', init);
+  } else if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init, { once: true });
+  } else {
+    init();
+  }
+})();

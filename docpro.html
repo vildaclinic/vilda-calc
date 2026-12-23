@@ -1142,7 +1142,7 @@
   </div>
 
   <!-- Karta leczenia otyłości.  Użytkownik wybiera substancję czynną, a następnie preparat.
-       Lista preparatów jest filtrowana na podstawie wieku (sekcja „Dane użytkownika”).
+       Lista pokazuje wszystkie leki; gdy wiek jest znany, dzieli je na zgodne z ChPL i poza ChPL (wybór poza ChPL wymaga potwierdzenia lekarza).
        Po wyborze preparatu aplikacja automatycznie generuje schemat dawkowania zgodnie z ChPL. -->
   <div id="obesityCard" class="card" style="display:none;">
     <!-- ═══ Przebudowa 2026-07-04 — WARIANT B z makiety
@@ -3122,10 +3122,10 @@
     <!-- Skrypt modułu leczenia grypy.  Ładowany po antybiotykoterapii i przed bisfosfonianami,
          aby korzystał z już zainicjowanych elementów DOM (np. pola wagi i wieku). -->
     <script src="flu_therapy.js?v=9" defer></script>
-<script src="obesity_therapy.js?v=15" defer></script>
+<script src="obesity_therapy.js?v=16" defer></script>
 <!-- P-OTYLOSC-CYKLE rata 1: reguły cykli leczenia (jedno Włączenie, jedno Zakończenie, nowy cykl po Zakończeniu) — czysty moduł, wołany przez monitor otyłości. -->
 <script src="vilda_cykle_leczenia.js?v=22" defer></script>
-<script src="obesity_therapy_monitor.js?v=39" defer></script>
+<script src="obesity_therapy_monitor.js?v=40" defer></script>
 <script src="hypertension_therapy.js?v=11" defer></script>
 <script src="thyroid_cancer_kids.js?v=5" defer></script>
 

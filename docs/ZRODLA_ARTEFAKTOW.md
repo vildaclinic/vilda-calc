@@ -4988,7 +4988,7 @@ programów z zakresem GH (SNP, PNN, ZT, PWS, SGA) — dla nich tekst jest identy
 Bez tej jednej zmiany plik jest równoważny artefaktowi. Kontrola dodatnia: zamiana dwóch zmiennych w jednym wyrażeniu (`wartosc`/`waga`) i odwrócenie
 granic zakresu Increlex są wykrywane. Osobno siatka 651 przypadków (`tests/e2e/gh-kalkulator-siatka.spec.mjs`) i testy
 e2e GH przechodzą na czytelnym pliku bez zmiany wzorca. Skrypt porównania (Node, `espree` i `eslint-scope` z
-`node_modules`, `esbuild` poza zależnościami repozytorium):
+`node_modules`, `esbuild` poza zależnościami repozytorium; od 2026-12-23 zastępuje go `tools/rownowaznosc-js.mjs`):
 
 <details><summary>alfa.cjs — równoważność po minifikacji</summary>
 
@@ -6975,3 +6975,105 @@ w `antibiotic_therapy.js` jest czytelny i stoi tuż przed `captureAntibioticPers
 
 `gh_therapy_monitor.js` (plik czytelny): `autocomplete="off"` na polach `ghEdit*` i `ghRetro*`. `docpro.html`:
 `autocomplete="off"` na formularzu `calcForm`. Wersje `?v=`, precache i `SW_VERSION` ustawił `npm run podbij-wersje`.
+
+## Łatka P-OTYLOSC-FORMULARZ-KOPIA — dodana wizyta nie wraca do formularza po F5 (`obesity_therapy_monitor.js` 39 → 40)
+
+Zmiana wprost w publikowanym pliku, bez ponownej minifikacji. Opis i przypadki: `docs/clinical/ALGORITHMS.md`,
+P-OTYLOSC-FORMULARZ-KOPIA. `vilda_persist_runtime.js` bez zmian.
+
+| Miejsce w `obesity_therapy_monitor.js` | Było | Jest |
+|---|---|---|
+| `vt()`, koniec dodawania punktu | `…k&&(k.value="")}),CyS(),CsK()` | `…k&&(k.value="")}),Fkopia(),CyS(),CsK()` |
+| `Ec()` — zapis i anulowanie edycji, „Wyczyść pola”, reset pól kart | `…e&&(e.value="")});Eu();CyS()` | `…e&&(e.value="")});Fkopia();Eu();CyS()` |
+| czytelny blok po `obesityTherapyMonitorZakonczEdycje` | — | `Fkopia` (zgłasza kopii roboczej siedem pól), `Fksprawdz` (ponowienie po przerwie autozapisu), `Fkprzerwa`, `Fkpuste`, `Fkzglos` |
+
+Test źródła `tests/unit/monitor-otylosci-r6.test.mjs` porównuje dosłowny koniec `vt()`, więc zna nowe wywołanie.
+
+## `obesity_therapy.js` — czytelne źródło zamiast artefaktu (P-OTYLOSC-DO-KARTY, etap 3, krok 2b; 2026-12-23)
+
+Decyzje właściciela: 2026-12-16 (DO9 b–d: dowód maszynowy wystarcza, czytelny plik jest wdrażany wprost, narzędzie
+dowodu wchodzi do `tools/`) i 2026-12-23 (DO9 a: „Odtwórz z historii”). Od tej zmiany `obesity_therapy.js` w `audyt`
+jest źródłem — zmienia się go jak każdy czytelny plik, bez minifikacji. Zachowanie i teksty bez zmian.
+
+**Pochodzenie.** Punkt wyjścia: ostatnia czytelna wersja właściciela, `bca2a0fdf` (2026-05-11). Jej `esbuild --minify`
+daje bajt w bajt pierwszy artefakt, `f639cd2d6` (2026-06-02), więc jest jego źródłem. Na nią przeniesiono ręcznie to, co
+różni ją od artefaktu z `audyt` (`0f7b47ccf`): cztery wgrania właściciela bez źródła (`797ed7dee`, `ba3724f97`,
+`dadb36019`, `fc8e8fe22`; 2026-07-04 – 07-05: Mounjaro, podział listy na leki zgodne z ChPL i poza ChPL z pytaniem do
+lekarza, zakładki, lista leków monitora, podpowiedź leku z notatek) i sześć łatek z repozytorium: `7a7d949ed` (P-CHPL),
+`d3c09355d` (P-PRZEJECIE-MODULY), `8c2006b2d` (P-SCHOWEK-HIS-2), `af6a465c2` (P-OTYLOSC-DAWKA), `b25896637` (Z1–Z3, Z5,
+Z10–Z19) i `0f7b47ccf` (Z20–Z27). Nazwy i komentarze sprzed maja 2026 są właściciela. Nazwy dwóch funkcji z lipca
+(`populateMonitorDrugSelect`, `maybeSuggestMonitorDrugFromNotes`) wzięto z komentarzy w `docpro.html`; pozostałe nazwy
+z lipca i później nadano przy odtwarzaniu, więc nie muszą być takie jak w zaginionym pliku. Komentarze łatek zostały
+przy kodzie, z polskimi znakami.
+
+**Sprawdzenie.** Oba pliki przechodzą przez ten sam `esbuild --minify` (0.25.10, z katalogu roboczego poza
+repozytorium), a potem porównywane są drzewa składni ze strukturą, literałami, operatorami i wiązaniami identyfikatorów:
+
+```
+node tools/rownowaznosc-js.mjs --esbuild <ścieżka do esbuild> obesity_therapy.js 0f7b47ccf:obesity_therapy.js
+RÓWNOWAŻNE (17254 znaczników)
+```
+
+Osobno siatka „Zaleceń” w przeglądarce (`tests/e2e/otylosc-zalecenia-siatka.spec.mjs`) i testy jednostkowe przechodzą na
+czytelnym pliku bez zmiany wzorca. Polecenie wyżej dotyczy wersji z tego wpisu; po następnej zmianie treści pliku różnica
+jest oczekiwana.
+
+**Narzędzie.** `tools/rownowaznosc-js.mjs` zastępuje listing `alfa.cjs` z sekcji kalkulatora GH; test:
+`tests/unit/rownowaznosc-js.test.mjs`. Listing nie widział zmiany w treści wyrażenia regularnego, zamiany
+nieskończoności na `null` (granica grupy wieku bez górnego końca) ani dziury w tablicy. Narzędzie je wykrywa, a
+minifikację powtarza do skutku, bo artefakt przeszedł ją już raz. Czego nie porównuje, mówi nagłówek pliku. Dowody z GH
+powtórzono nim 2026-12-23: monitor (`787443716` wobec poprzedniego commita) — równoważne; kalkulator (`79a8f6d01`) —
+jedna różnica, ta opisana wyżej jako zamierzona (`_tzEsc(prog)`).
+
+**Kod nieużywany.** `formatBmi` nie ma wywołań w żadnej wersji z historii, a `getTherapiesForAge` od `dadb36019`
+(2026-07-05). Zostały, żeby plik był równoważny; można je usunąć osobną zmianą.
+
+**Testy.** Osiem plików testów zależało od skompresowanego zapisu. Sześć bierze teraz katalog i `buildPlan` z pliku
+produkcyjnego przez `tests/support/zalecenia-otylosci.mjs`, dwa (`schowek-his-przyciski`, siatka „Zaleceń” — próba ze
+zmienionym progiem masy) szukają tego samego miejsca w czytelnym zapisie. Sprawdzane wartości się nie zmieniły.
+
+**Nazwy.** Wcześniejsze opisy łatek i wpisy w `docs/clinical/ALGORITHMS.md` oraz spis w załączniku A planu
+`docs/OTYLOSC_DO_KARTY_PLAN.md` używają nazw z artefaktu. Odpowiedniki w czytelnym pliku:
+
+| Artefakt | Czytelny plik |
+| --- | --- |
+| `RZ` | `criteriaGroupSentence` |
+| `RZP` | `criteriaPatientSentences` |
+| `RZL` | `criteriaDrugSentences` |
+| `C` | `OBESITY_THERAPIES` |
+| `c` | `$` |
+| `V` | `safeNumber` |
+| `Y` | `getUserContext` |
+| `M` | `obesityTherapySetTrustedHtml` |
+| `A` | `obesityTherapyClearHtml` |
+| `je` | `formatBmi` |
+| `v` | `escapeHtml` |
+| `se` | `setList` |
+| `le` | `setSources` |
+| `xe` | `getTherapiesForAge` |
+| `re` | `buildDosingTable` |
+| `ce` | `productShortName` |
+| `de` | `normWeekLabel` |
+| `ue` | `escalationBullets` |
+| `ye` | `buildPatientRecPlan` |
+| `pe` | `renderRecPlain` |
+| `we` | `renderRecHtml` |
+| `me` | `buildPlan` |
+| `Z` | `init` |
+| `G` | `showTooltip` |
+| `F` | `setResultEmpty` |
+| `ne` | `syncVisibilityWithDoctorModule` |
+| `q` | `populateSubstances` |
+| `W` | `populateBrands` |
+| `ge` | `updateEligibilityBox` |
+| `Q` | `confirmedOffLabelKey` |
+| `I` | `updatePlanOutput` |
+| `g` | `monDrugSelect` |
+| `fe` | `populateMonitorDrugSelect` |
+| `E` | `drugSuggestBox` |
+| `U` | `suggestionDismissed` |
+| `_` | `hideDrugSuggestion` |
+| `Bot_pacjent` | `currentPatientId` |
+| `Bot_ostatni` | `suggestionPatientId` |
+| `Bot_zmianaPacjenta` | `handlePatientChange` |
+| `ie` | `maybeSuggestMonitorDrugFromNotes` |
