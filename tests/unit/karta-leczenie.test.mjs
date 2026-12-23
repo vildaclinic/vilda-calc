@@ -93,6 +93,8 @@ beforeAll(() => {
 afterAll(() => { delete globalThis.calcPercentileStats; });
 
 const tekst = (el) => (el ? el.textContent : null);
+/** Tekst komórki tabeli wskaźników; twarde spacje w wieku (decyzja W 4 — osobny test niżej) jako zwykłe. */
+const tekstKw = (el) => (el ? el.textContent.replace(/\u00a0/g, ' ').replace(/\u00ad/g, '') : null);
 /** Karta z rekordu (migawka) i notatek; null — brak zakładki. */
 function zbuduj(rekord, notatki = [], opcje, opcjeKarty = {}) {
   const K = (opcje && opcje.K) || karta(opcje);
@@ -1820,7 +1822,7 @@ describe('P-GH-WSKAZNIKI (etap 4c-2) — tabela wskaźników, kafel tempa i zdan
   const WOLNO = [GHP('wl-w', 'start', 10, 0, 28, 130.0, 0.025), GHP('wl-k', 'continue', 10, 6, 28.5, 130.9, 0.025)];
   const tabela = (k) => {
     const an = k.gh.widok('analiza');
-    return an.querySelectorAll('.vilda-kw-tab tbody tr').map((tr) => tr.children.map(tekst));
+    return an.querySelectorAll('.vilda-kw-tab tbody tr').map((tr) => tr.children.map(tekstKw));
   };
   const przyciski = (k) => k.gh.widok('analiza').querySelectorAll('.vilda-kw-widok');
   const zdania = (k) => ({
@@ -1837,6 +1839,9 @@ describe('P-GH-WSKAZNIKI (etap 4c-2) — tabela wskaźników, kafel tempa i zdan
       ['8 l. 0 mies.', '−1,15', '8,7z 12 mies.', '—'],
       ['7 l. 0 mies.Włączenie', '−1,64', '—', '—'],
     ]);
+    // Decyzja W 4 (2026-12-22): na wąskim telefonie wiek łamie się tylko między latami a miesiącami.
+    expect(an.querySelectorAll('.vilda-kw-tab tbody tr').map((tr) => tr.children[0].childNodes[0].textContent)).toEqual(
+      ['10\u00a0l. 0\u00a0mies.', '8\u00a0l. 0\u00a0mies.', '7\u00a0l. 0\u00a0mies.']);
     expect(an.querySelectorAll('.vilda-kw-tab th').map(tekst)).toEqual(['Wiek', 'hSDS', 'Tempo (cm/rok)', 'hSDS − mpSDS']);
     expect(przyciski(k).map((b) => [tekst(b), b.getAttribute('aria-pressed')])).toEqual([
       ['Wartości', 'true'], ['Zmiana od włączenia', 'false'], ['Zmiana od poprzedniego punktu', 'false']]);
@@ -1935,7 +1940,7 @@ describe('P-GH-WSKAZNIKI (etap 4c-3) — karta GH z listy roboczej otwartej wizy
   const K3 = GHP('g-k3', 'continue', 10, 6, 31, 135.0, 0.033);
   const PROGNOZA = { data: { bayleyPinneau: { available: true, predictedAdultHeightCm: 172.4 } } };
   const wiersze = (gh) => gh.widok('analiza').querySelectorAll('.vilda-kw-tab tbody tr')
-    .map((tr) => [tr.className === 'is-this-visit', ...tr.children.map(tekst)]);
+    .map((tr) => [tr.className === 'is-this-visit', ...tr.children.map(tekstKw)]);
   const zListy = (K, punkty, opcje) => {
     const el = K.okno.VildaKartaGh.zbuduj('pacjent-fikcyjny', punkty, opcje);
     if (!el) return null;
@@ -2109,7 +2114,7 @@ describe('P-GH-DO-KARTY 5a, poprawka 15 — skok z notatki do punktu w Karcie be
     expect(podswietlone(k)).toEqual(['s-k2']);
     expect(wiersz(k, 's-k2').getAttribute('tabindex')).toBe('-1');
     expect(wiersz(k, 's-k3').getAttribute('tabindex')).toBeNull();
-    expect(tekst(wiersz(k, 's-k2').children[0])).toBe('9 l. 0 mies.');
+    expect(tekstKw(wiersz(k, 's-k2').children[0])).toBe('9 l. 0 mies.');
     expect(linia(k)).toBeNull();
     vi.advanceTimersByTime(16);
     expect(K.okno.document.activeElement).toBe(wiersz(k, 's-k2'));
