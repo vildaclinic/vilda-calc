@@ -38330,7 +38330,9 @@ lekarz zostawił. Wizyty zapisane wcześniej z przywróconym pomiarem nie są na
 
 **Wersje.** `app.js` 254 → 255, `vilda_data_import_export.js` 175 → 176 (wspólnie z P-SPOZYCIE-F5; `index.html`, `docpro.html`, `kalkulator-klirens.html`, `vilda_smoke_tests.js`); precache append-only; `SW_VERSION` 1.1.855 → 1.1.856; `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje` względem `audyt` `1cbb60d`. Po scaleniu #1393 numery nadaje ponownie ten sam skrypt.
 
-**Co pozostaje decyzją właściciela.** Potwierdzenie klasyfikacji (zmiana funkcjonalna), scalenie po #1393 i wdrożenie.
+**Decyzja właściciela (2026-12-23):** zmiana funkcjonalna, nie kliniczna.
+
+**Co pozostaje decyzją właściciela.** Scalenie po #1393 i wdrożenie.
 
 ## Gabinet: „Zakończ wizytę” zamyka nową wizytę za pierwszym kliknięciem także na wolnym urządzeniu (P-ZAKONCZ-WIZYTE-ODCISK, SW 1.1.763, `vilda_data_import_export.js` 147, 2026-12-14)
 
