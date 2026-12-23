@@ -6892,6 +6892,30 @@ Reguły i testy: `docs/clinical/ALGORITHMS.md`, „P-GH-TREND-TELEFON”. Nowy b
 **Granice.** Punkty, procenty, sejf, zapis i synchronizacja bez zmian. Wersje `?v=`, precache i `SW_VERSION` ustawił
 `npm run podbij-wersje`; po nim `node tools/clinical-audit-auth-delta.mjs --write`, bo zmienił się `vilda_auth_ui.js`.
 
+## Łatka P-RYZYKO-DOROSLY-BMI25 (2026-12-22)
+
+Zmiana wprost w artefakcie `vilda_anorexia_risk.js`, w jednym wierszu, bez generatora. Miejsce ma komentarz z tym kodem.
+Reguła i przykłady: `docs/clinical/ALGORITHMS.md`, sekcja P-RYZYKO-DOROSLY-BMI25.
+
+| Przed | Po |
+|---|---|
+| `adult:{…,bmiExtreme:13}` | dodane progi `lossAlertBelowBmi:25,lossAlertFromAge:65` |
+| `intake:{…,fracOfBMRWarn:1}` | dodany próg `adultAlertBelowBmi:25` |
+| `const l=S(…)` | `const alertBelow=…,l=alertBelow(a.adult.lossAlertBelowBmi)?S(…):null` |
+| `e.intakeKcalPerDay&&(…)` | `alertBelow(a.intake.adultAlertBelowBmi)&&e.intakeKcalPerDay&&(…)` |
+
+Postać czytelna (w artefakcie: `d` dorosły od 216 miesięcy, `s` wiek w miesiącach, `r` BMI z bieżącej masy i wzrostu,
+`S` tempo spadku masy):
+
+```js
+// Fałsz tylko u dorosłego do 65. roku życia z BMI od progu. Bez BMI ocena się nie zmienia.
+const alertBelow = limit => !(adult && ageMonths < 12 * cfg.adult.lossAlertFromAge && bmi && bmi >= limit);
+const loss = alertBelow(cfg.adult.lossAlertBelowBmi) ? weightLossRate(history) : null;
+if (alertBelow(cfg.intake.adultAlertBelowBmi) && intakeKcalPerDay && (bmr || pal)) { /* < 60% TEE, < BMR */ }
+```
+
+Testy: `tests/unit/ryzyko-dorosly-bmi25.test.mjs` i `tests/unit/dieta-audyt2-rata2.test.mjs`.
+
 ## Łatka P-OTYLOSC-FORMULARZ-PACJENT — formularz punktu nie przechodzi na następnego pacjenta (`obesity_therapy_monitor.js` 38 → 39, `docpro_state_persist.js` 12 → 13)
 
 Zmiany wprost w publikowanych plikach, bez ponownej minifikacji. Opis i przypadki: `docs/clinical/ALGORITHMS.md`,
