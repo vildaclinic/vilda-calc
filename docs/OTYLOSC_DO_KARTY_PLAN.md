@@ -1416,9 +1416,6 @@ nie zmienił. Dokładne brzmienia właściciel zatwierdza w PR z daną zmianą.
 | Z33 | Aplikacja nie podaje reguł ChPL o przerwaniu leczenia i ostrożności: zapalenie trzustki (Wegovy, Saxenda, Mounjaro), ciąża i planowanie ciąży, dodatkowa antykoncepcja przez 4 tygodnie po rozpoczęciu i każdym zwiększeniu dawki przy tabletkach antykoncepcyjnych (Mounjaro), eGFR lub klirens <30 (Wegovy, Saxenda — niezalecane), insulina i pochodne sulfonylomocznika, przeciwwskazania Mysimby (m.in. drgawki, niewyrównane nadciśnienie, bulimia lub jadłowstręt, opioidy, inhibitory MAO) | jeden krótki blok „Przeciwwskazania i ostrożność” dla lekarza i zdania dla pacjenta, najpierw na makiecie | etap 7b, z „Zaleceniami” w Karcie |
 | Z34 | ChPL Wegovy obejmuje też tabletki raz na dobę (tylko dorośli; 1,5 → 4 → 9 → 25 mg). Aplikacja zna tylko wstrzyknięcia, więc „Wegovy” zawsze opisuje „1×/tydz.” | na razie nie dodawać; dodać jako osobny lek, gdy będzie potrzebny w praktyce | na życzenie właściciela |
 
-Do Z26 (PR #1343): ChPL podaje dawkowanie Mounjaro poniżej 18 lat dopiero od 10 lat, a przyjęte zdanie tej granicy nie
-wymienia. Uzupełnienie „od 10 lat” rozstrzyga PR #1343.
-
 ### Zadania poza planem (przyjęte 2026-12-16)
 
 - Nocna pełna regresja na `audyt` jest czerwona na wszystkich 12 odłamkach (m.in. testy Powłoki) — pilnie; w tym
