@@ -38259,8 +38259,10 @@ ich pomiary są nadal w „Wzrastaniu”. Źródło medyczne: nie dotyczy.
 
 **Wersje.** `vilda_data_import_export.js` 175 → 176 (`index.html`, `docpro.html`, `kalkulator-klirens.html`, `vilda_smoke_tests.js`); precache append-only; `SW_VERSION` 1.1.855 → 1.1.856 (+ pin w `tests/unit/klirens-ui-model.test.mjs`); `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje` względem `audyt` `1cbb60d`.
 
-**Co pozostaje decyzją właściciela.** Potwierdzenie klasyfikacji (zmiana funkcjonalna), scalenie i wdrożenie. Czy
-zlecić osobny błąd z usuniętym wierszem.
+**Akceptacja właściciela** (2026-12-23, PR #1393): na pytanie, czy to zmiana funkcjonalna, a nie kliniczna, i czy zdjąć
+„NIE SCALAĆ”: „Potwierdzam, zdejmij”.
+
+**Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Czy zlecić osobny błąd z usuniętym wierszem.
 
 ## Gabinet: „Zakończ wizytę” zamyka nową wizytę za pierwszym kliknięciem także na wolnym urządzeniu (P-ZAKONCZ-WIZYTE-ODCISK, SW 1.1.763, `vilda_data_import_export.js` 147, 2026-12-14)
 
