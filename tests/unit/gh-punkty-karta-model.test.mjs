@@ -495,6 +495,8 @@ describe('rata 3 — API modelu (wersja 2) i teksty', () => {
       // Krok 5-0, A i B (decyzje K5 1–13, 2026-12-12): unieważnienie całego kursu i połączenie kursów.
       'kursZamknietyPunktu', 'zakresKursu', 'planUniewaznieniaKursu', 'planPolaczeniaKursow', 'planyKursu', 'punktyKursuKrotko',
       'tekstPoKursie', 'punktyCyfra', 'ocenOperacji',
+      // 5D 4 (2026-12-23): usunięcie całego kursu dodanego w tej wizycie.
+      'planUsunieciaKursu',
       // Decyzje O 1–4 (2026-12-12): notatki o unieważnieniu jednej próby zapisu i ich cofnięcie.
       'zapiszNotatkiProby', 'cofnijNotatki', 'tekstPoCofnieciu',
       // Krok 5-0, C (decyzje K5 6–10, 2026-12-12): wcześniejszy kurs leczenia.
@@ -1486,6 +1488,8 @@ describe('rata 3 — odmowy usunięcia zawsze „Nie usunięto:” (A6), teksty 
       [Z.TEKSTY.bladZapisu, U.bladListy],
       [A.KOMUNIKATY.odswiez, 'Nie usunięto: aplikacja nie wczytała się w całości. Odśwież stronę i spróbuj ponownie.'],
       [NAPRAWA_W(2), 'Nie usunięto:' + NAPRAWA_W(2).slice('Nie zapisano:'.length)],
+      // 5D 4: „Usuń cały kurs” — odmowa wspólna z unieważnieniem kursu.
+      [T.kursZmieniony, 'Nie usunięto: punkty tego kursu zmieniły się, gdy okno było otwarte. Zamknij okno i otwórz je ponownie.'],
     ];
     for (const [wejscie, wynik] of kanalu) {
       expect(M.tekstUsuniecia(wejscie), wejscie).toBe(wynik);

@@ -77,7 +77,7 @@ describe('independent visit UI resources in one verified transport', () => {
     expect(urls).toContain('/vilda_sync_epoch.js?v=4');
     expect(urls).toContain('/vilda_epoch_sync.js?v=6');
     // P-GH-DO-KARTY etap 4a (rata 2): blok punktów leczenia ładowany na żądanie z vilda_patient_treatment_ui.js.
-    expect(urls).toContain('/vilda_gh_punkty_karta.js?v=27');
+    expect(urls).toContain('/vilda_gh_punkty_karta.js?v=28');
     expect(urls).toContain('/vilda_docpro_visit_guard.js?v=11');
     // P-GH-DO-KARTY 5b: odbiornik skoku z Karty do DocPro, wydzielony z gh_therapy_monitor.js.
     expect(urls).toContain('/vilda_skok_docpro.js?v=2');
@@ -122,7 +122,7 @@ describe('independent visit UI resources in one verified transport', () => {
     expect(urls).toContain('/vilda_home_patient.css?v=2');
     expect(urls).toContain('/vilda_home_patient_native.js?v=36');
     expect(urls).toContain('/vilda_home_patient_native.css?v=16');
-    expect(urls).toContain('/vilda_patient_treatment_ui.js?v=43');
+    expect(urls).toContain('/vilda_patient_treatment_ui.js?v=44');
     expect(urls).toContain('/vilda_patient_treatment_ui.css?v=27');
     expect(urls).toContain('/vilda_home_patient_native_note.js?v=4');
     expect(urls).toContain('/vilda_icd10_pl_data.js?v=1');
@@ -139,7 +139,7 @@ describe('independent visit UI resources in one verified transport', () => {
     expect(urls).toContain('/vilda_home_tools_anthropometry.js?v=3');
     expect(urls).toContain('/vilda_home_tools_nutrition.js?v=2');
     expect(urls).toContain('/vilda_home_tools_intake.js?v=5');
-    expect(urls).toContain('/vilda_home_workspace.js?v=17');
+    expect(urls).toContain('/vilda_home_workspace.js?v=18');
     expect(urls).toContain('/vilda_home_workspace.css?v=13');
     expect(w.requests).toHaveLength(1);
     expect(w.requests[0].url).toBe('https://vilda.test' + scope + config.url.slice(1));

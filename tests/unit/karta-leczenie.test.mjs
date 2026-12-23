@@ -44,6 +44,8 @@ const KOD = [
   fragment('function Pl(', '/* P-GH-DO-KARTY 5a (decyzja E5 9'),
   fragment('function bi(', 'function ro('),
 ].join('\n');
+// Rozpoznanie notatki z kontroli leczenia GH (edytor notatek) z odczytem treści Jr().
+const notatkaKontrolna = () => new Function(`${fragment('function Gn_kontrola(', 'function Xr(')}\nreturn Gn_kontrola;`)();
 // Pas leczenia na siatkach Karty (lokalne Lt w showPatientCard; zależy tylko od wieku bieżącego pomiaru I).
 const pasLeczenia = (I) => new Function('I', `var ${fragment('Lt=function(pe,Ga,Tn){', ',Yt=')};return Lt;`)(I);
 
@@ -3769,5 +3771,39 @@ describe('„Analiza” GH: zapisana prognoza 0 cm i wzrost rodzica 0 cm to brak
       expect(zero.tresc).toContain('Uzupełnij wzrost rodziców (edycja karty)');
       expect(zero.tresc).not.toContain('odniesienie do wzrostu rodziców (MPH');
     }
+  });
+});
+
+// 5D 1–2 (decyzje właściciela 2026-12-23): notatka z kontroli leczenia Ngenla ma pole „IGF-1 (wynik z kontroli)” jak przy leku
+// dobowym. Jednostkę w zwykłej notatce o leku wpisuje się ręcznie, więc sama „mg/kg/tydz” nie wystarcza.
+describe('5D 1 — notatka z kontroli leczenia GH w edytorze notatek', () => {
+  const lek = (doseUnit, extra = {}) => ({ category: 'treatment', medication: { action: 'change', doseNum: 0.66, doseUnit, ...extra } });
+  const TRESC = 'Kontrola leczenia hormonem wzrostu / IGF-1.\nPreparat: Ngenla 24 mg.\nProgram: SNP.\nDawka: 0,66 mg/kg/tydz.';
+  it('Ngenla: z identyfikatorem punktu albo z preparatem w treści; lek dobowy jak dotąd', () => {
+    const f = notatkaKontrolna();
+    expect(f({ ...lek('mg/kg/tydz'), ghPointId: 'fikc-n2', body: '' })).toBe(true);
+    expect(f({ ...lek('mg/kg/tydz'), body: TRESC })).toBe(true);
+    expect(f({ ...lek('mg/kg/d'), body: '' })).toBe(true);
+    expect(f({ ...lek('mg/kg/d', { name: 'Somatropina' }), body: '' })).toBe(true);
+  });
+  it('zwykła notatka o leku tygodniowym, inne jednostki i brak danych o leku — nie', () => {
+    const f = notatkaKontrolna();
+    expect(f({ ...lek('mg/kg/tydz', { name: 'Metotreksat' }), body: 'Dawka raz w tygodniu.' })).toBe(false);
+    expect(f({ ...lek('mg/kg/tydz', { name: 'Metotreksat' }), body: 'Preparat: Metotreksat.' })).toBe(false);
+    expect(f({ ...lek('mg'), ghPointId: 'fikc-n2', body: TRESC })).toBe(false);
+    for (const pusta of [null, undefined, {}, { medication: null, ghPointId: 'fikc-n2' }]) expect(f(pusta)).toBeFalsy();
+  });
+});
+
+// 5D 3 (decyzja właściciela 2026-12-23): etykieta mówi, co znaczy puste pole; reguła zapisu (puste = 4 tylko przy leku
+// tygodniowym) bez zmian.
+describe('5D 3 — „Dni od dawki” przy wyniku IGF-1 w punkcie leczenia', () => {
+  it('etykieta i reguła dniIgf mówią to samo', () => {
+    const w = { document: atrapaDokumentu(), addEventListener() {} };
+    loadBrowserScript('vilda_gh_punkty.js', w);
+    loadBrowserScript('vilda_gh_punkt_z_wiersza.js', w);
+    expect(w.VildaGhPunktZWiersza.TEKSTY.dniIgf).toBe('Dni od dawki (Ngenla: puste = 4)');
+    const { dniIgf } = w.VildaGhPunkty;
+    expect([dniIgf(350, null, 'mg/kg/tydz'), dniIgf(350, 2, 'mg/kg/tydz'), dniIgf(350, null, 'mg/kg/d')]).toEqual([4, 2, null]);
   });
 });
