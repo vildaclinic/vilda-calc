@@ -16,7 +16,7 @@ export interface ResultPanelProps {
    * Interpretacja kliniczna (tylko ramka i liczba zmieniają kolor).
    * Klasy na .result-box: (brak) | "bmi-warning" | "bmi-danger" | "whr-warning" | "whr-danger";
    * na #bpResult: "rr-warning" | "rr-danger"; na .adult-vitals-result-box: "adult-vitals-warning" | "adult-vitals-danger";
-   * na .whr-status: "ok" | "warn" | "bad"; na .intake-alert: "warn" | "danger";
+   * na .whr-status: "ok" | "warn" | "bad"; na .intake-alert: "warn" | "danger" | "info";
    * stany PRO: "pro-hidden-border" na .result-box/.result-card, "pro-warning" | "pro-danger" na .result-val.
    */
   severity?: 'ok' | 'warning' | 'danger';
