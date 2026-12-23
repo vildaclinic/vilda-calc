@@ -47892,7 +47892,7 @@ z nim do dziennika. Wpisy, które są już w dzienniku, działają jak dotąd: l
 **Przypadek** (dane fikcyjne; `tests/unit/monitor-otylosci-dziennik.test.mjs`): dawne punkty 14.04.2026 80 kg i 04.08.2026 77 kg bez
 leku, „Ustaw” Wegovy, potem Kontynuacja 13.10.2026 75,2 kg. Dotąd oba dawne punkty znów bez leku; teraz oba z Wegovy, także w dzienniku.
 
-## Leczenie otyłości — formularz punktu w DocPro nie przechodzi na następnego pacjenta (P-OTYLOSC-FORMULARZ-PACJENT, SW 1.1.861, `obesity_therapy_monitor.js` 39, `docpro_state_persist.js` 12, 2026-12-23)
+## Leczenie otyłości — formularz punktu w DocPro nie przechodzi na następnego pacjenta (P-OTYLOSC-FORMULARZ-PACJENT, SW 1.1.862, `obesity_therapy_monitor.js` 39, `docpro_state_persist.js` 12, 2026-12-23)
 
 **Zmiana kliniczna: NIE** (progi, ocena wg ChPL, reguły cykli i format zapisu bez zmian; integralność danych). Uzupełnia
 P-DOCPRO-PACJENT o dwie drogi, których tamta zmiana nie obejmowała.
