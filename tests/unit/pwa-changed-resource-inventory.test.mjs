@@ -3,8 +3,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { changedResources, NOT_LOADED_YET, precacheUrls, upgradeResourceInventories } from '../support/pwa-changed-resource-inventory.mjs';
+import { changedResources, upgradeResourceInventories } from '../support/pwa-changed-resource-inventory.mjs';
 
 const hash = value => createHash('sha256').update(value).digest('hex');
 let directory, baselineTree, currentTree;
@@ -23,17 +22,6 @@ beforeEach(() => {
   write(currentTree, 'new.js', 'newly introduced production bytes');
 });
 afterEach(() => fs.rmSync(directory, { recursive: true, force: true }));
-
-describe('PWA upgrade inventory — files that no page loads yet', () => {
-  const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-  const sources = fs.readdirSync(ROOT).filter(name => /\.(?:html|js|css|webmanifest)$/u.test(name));
-
-  it.each(NOT_LOADED_YET)('%s exists and no page, script or service worker names it — otherwise remove the exception', name => {
-    expect(sources).toContain(name);
-    expect(sources.filter(source => source !== name && fs.readFileSync(path.join(ROOT, source), 'utf8').includes(name))).toEqual([]);
-    expect(precacheUrls(ROOT).filter(url => url.split('?')[0] === '/' + name)).toEqual([]);
-  });
-});
 
 describe('PWA upgrade inventory — changed existing files and genuine additions', () => {
   it('keeps every existing old hash and every current hash while recording actual additions separately', () => {

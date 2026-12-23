@@ -35,6 +35,10 @@
       "sha256": "17c09caf370bad18f97507e5198e97c47566f223a31a7bec9f21f324fb9e8e33"
     },
     {
+      "path": "vilda_otylosc_leki_dane.js?v=1",
+      "sha256": "6086e45a97de141b880ec818176f45fdfaea188a41e76576dcebaf71d5806a18"
+    },
+    {
       "path": "vilda_home_workspace.js?v=18",
       "sha256": "8eaf2bbd28a537b46b402c5bc3d4ebd4752f7de7eee45ccbd19c1e8bdab10a9e"
     },
@@ -300,9 +304,9 @@
     }
   ],
   "pack": {
-    "path": "runtime/visit-ui-precache/precache-e133b12af9e4.json",
-    "sha256": "e133b12af9e43d15442f20c6a30b4d5031088d43bc345aa606b1f65883325a89",
-    "byteLength": 3858520
+    "path": "runtime/visit-ui-precache/precache-2a7eb67b9950.json",
+    "sha256": "2a7eb67b9950a2da5d69ab0a37a8256f9d74682a7ac8e7773e8a301c8eaadb5a",
+    "byteLength": 3864894
   },
   "historicalPacks": [
     {
@@ -1054,6 +1058,11 @@
       "path": "runtime/visit-ui-precache/precache-37fb0fdd0027.json",
       "sha256": "37fb0fdd002708ba8f44627e4b9a84b9983a56edb4168fbc74d65fa191bcdb23",
       "byteLength": 3855011
+    },
+    {
+      "path": "runtime/visit-ui-precache/precache-e133b12af9e4.json",
+      "sha256": "e133b12af9e43d15442f20c6a30b4d5031088d43bc345aa606b1f65883325a89",
+      "byteLength": 3858520
     }
   ]
 }

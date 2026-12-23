@@ -32,7 +32,8 @@ export const ADRES_DOCPRO = 'http://127.0.0.1:4173/docpro.html';
 
 // Skrypty zakładki w kolejności i z atrybutami z docpro.html. Monitor leczenia (obesity_therapy_monitor.js) nie wchodzi:
 // „Zalecenia” liczą bez niego, a siatka zamraża wyłącznie „Zalecenia”.
-export const SKRYPTY = ['vilda_html.js', 'vilda_init.js', 'obesity_response_criteria.js', 'vilda_schowek.js', 'obesity_therapy.js'];
+export const SKRYPTY = ['vilda_html.js', 'vilda_init.js', 'obesity_response_criteria.js', 'vilda_schowek.js', 'vilda_otylosc_leki_dane.js',
+  'obesity_therapy.js'];
 // Pliki repozytorium, od których zależy wynik siatki: skrypty strony testowej i docpro.html, z którego strona jest wycięta.
 export const PLIKI = [...SKRYPTY, 'docpro.html'];
 

@@ -1060,8 +1060,8 @@
   "sha256": "e9fc6bc6d985a2ddd3b9b0a5ac5d6d00043ad393dbb093b4e8a1a775a0acbca0"
  },
  "obesity_therapy.js": {
-  "v": 17,
-  "sha256": "5f3e5eef59ef96f8e6bcc60046f0fa45b50ab7f0b9ba92b278660538c52ba7ee"
+  "v": 18,
+  "sha256": "ea91f5bf6b69af59510d8dd12f4412aa1b501ee2dcdfd86a5f45ede7b8ecfeb0"
  },
  "obesity_therapy_monitor.js": {
   "v": 40,
@@ -1986,6 +1986,10 @@
  "vilda_obwod_talii_dane.js": {
   "v": 1,
   "sha256": "70e9784e63bd9c4ec6c83f3fcd8497b3fc927919981ed47d435d1570403705e6"
+ },
+ "vilda_otylosc_leki_dane.js": {
+  "v": 1,
+  "sha256": "6086e45a97de141b880ec818176f45fdfaea188a41e76576dcebaf71d5806a18"
  },
  "vilda_panel_pacjent.js": {
   "v": 8,

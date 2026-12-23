@@ -6,6 +6,10 @@
  * - Sekcje: „Informacje dodatkowe”, „Informacje o dawkowaniu”, „Źródła”, przycisk kopiowania zaleceń
  * - Zakładki „Zalecenia” / „Monitorowanie”, lista leków monitora i podpowiedź leku z notatek pacjenta
  *
+ * Nazwy, najniższy wiek, częstość i tabele dawek czterech leków są w vilda_otylosc_leki_dane.js (P-OTYLOSC-LEKI-DANE).
+ * Tu zostają teksty „Zaleceń” i uwagi kwalifikacyjne. Niektóre zdania powtarzają wiek albo dawkę — przy zmianie tabeli
+ * trzeba je sprawdzić.
+ *
  * To jest czytelne źródło (od etapu 3, kroku 2b P-OTYLOSC-DO-KARTY) — zmienia się je wprost, bez minifikacji.
  * Pochodzenie i dowód równoważności: docs/ZRODLA_ARTEFAKTOW.md.
  */
@@ -51,40 +55,25 @@
   /* =========================
    *  Konfiguracja danych (wg ChPL / SmPC)
    * ========================= */
-  const OBESITY_THERAPIES = {
+  // Teksty „Zaleceń”. Nazwę, najniższy wiek, częstość i tabelę dawek leku dokłada niżej buildTherapies.
+  const THERAPY_TEXTS = {
     semaglutide: {
       key: 'semaglutide',
-      substanceLabel: 'Semaglutyd (agonista receptora GLP‑1)',
-      minAge: 12,
-      products: {
-        wegovy: {
-          key: 'wegovy',
-          label: 'Wegovy (semaglutyd) – s.c. 1×/tydz.',
-          route: 's.c.',
-          frequency: '1×/tydz.',
-          dosing: {
-            escalation: [
-              { label: 'Tyg. 1–4', dose: '0,25 mg', note: 'dawka początkowa' },
-              { label: 'Tyg. 5–8', dose: '0,5 mg', note: '' },
-              { label: 'Tyg. 9–12', dose: '1,0 mg', note: '' },
-              { label: 'Tyg. 13–16', dose: '1,7 mg', note: '' },
-              { label: 'Tyg. 17+', dose: '2,4 mg', note: 'dawka podtrzymująca' },
-              { label: 'Opcjonalnie', dose: '7,2 mg', note: 'tylko dorośli z wyjściowym BMI ≥30 kg/m², po co najmniej 4 tyg. stosowania dawki 2,4 mg' }
-            ],
-            missedDose: 'Jeśli pominięto dawkę: gdy do następnej dawki pozostało ≥2 dni (≥48 h) – podać jak najszybciej; gdy <2 dni – pominąć i wrócić do stałego dnia podawania. Jeżeli pominięto więcej dawek, należy rozważyć zmniejszenie dawki, którą ponownie rozpocznie się leczenie.'
-          },
-          info: [
-            'Podanie podskórne (brzuch/udo/ramię). Stały dzień tygodnia; można o dowolnej porze, z posiłkiem lub bez.',
-            'Zwiększanie dawki co 4 tygodnie.',
-            'Dorośli: w razie poważnych objawów ze strony układu pokarmowego można rozważyć opóźnienie zwiększenia dawki lub powrót do poprzedniej dawki do czasu złagodzenia objawów (ChPL, pkt 4.2).',
-            'Dawkę 7,2 mg można rozważyć u dorosłych z wyjściowym BMI ≥30 kg/m² po co najmniej 4 tyg. stosowania 2,4 mg; przy braku poprawy klinicznej dotyczącej masy ciała podczas stosowania 7,2 mg dawkę należy zmniejszyć do 2,4 mg. U młodzieży dawki >2,4 mg nie są zalecane (ChPL, pkt 4.2).',
-            'Nie stosować równocześnie z innymi agonistami receptora GLP‑1.'
-          ],
-          sources: [
-            { label: 'Wegovy – ChPL (Novo Nordisk Polska) [PDF]', url: 'https://www.novonordisk.pl/content/dam/nncorp/pl/pl/pdfs/products/wegovy-chpl.pdf' },
-            { label: 'Wegovy – EMA (EPAR)', url: 'https://www.ema.europa.eu/en/medicines/human/EPAR/wegovy' }
-          ]
-        }
+      product: {
+        key: 'wegovy',
+        route: 's.c.',
+        missedDose: 'Jeśli pominięto dawkę: gdy do następnej dawki pozostało ≥2 dni (≥48 h) – podać jak najszybciej; gdy <2 dni – pominąć i wrócić do stałego dnia podawania. Jeżeli pominięto więcej dawek, należy rozważyć zmniejszenie dawki, którą ponownie rozpocznie się leczenie.',
+        info: [
+          'Podanie podskórne (brzuch/udo/ramię). Stały dzień tygodnia; można o dowolnej porze, z posiłkiem lub bez.',
+          'Zwiększanie dawki co 4 tygodnie.',
+          'Dorośli: w razie poważnych objawów ze strony układu pokarmowego można rozważyć opóźnienie zwiększenia dawki lub powrót do poprzedniej dawki do czasu złagodzenia objawów (ChPL, pkt 4.2).',
+          'Dawkę 7,2 mg można rozważyć u dorosłych z wyjściowym BMI ≥30 kg/m² po co najmniej 4 tyg. stosowania 2,4 mg; przy braku poprawy klinicznej dotyczącej masy ciała podczas stosowania 7,2 mg dawkę należy zmniejszyć do 2,4 mg. U młodzieży dawki >2,4 mg nie są zalecane (ChPL, pkt 4.2).',
+          'Nie stosować równocześnie z innymi agonistami receptora GLP‑1.'
+        ],
+        sources: [
+          { label: 'Wegovy – ChPL (Novo Nordisk Polska) [PDF]', url: 'https://www.novonordisk.pl/content/dam/nncorp/pl/pl/pdfs/products/wegovy-chpl.pdf' },
+          { label: 'Wegovy – EMA (EPAR)', url: 'https://www.ema.europa.eu/en/medicines/human/EPAR/wegovy' }
+        ]
       },
       eligibility: function (ctx) {
         const msgs = [];
@@ -121,36 +110,21 @@
 
     liraglutide: {
       key: 'liraglutide',
-      substanceLabel: 'Liraglutyd (agonista receptora GLP‑1)',
-      minAge: 6,
-      products: {
-        saxenda: {
-          key: 'saxenda',
-          label: 'Saxenda (liraglutyd) – s.c. 1×/dobę',
-          route: 's.c.',
-          frequency: '1×/dobę',
-          dosing: {
-            escalation: [
-              { label: 'Tydz. 1', dose: '0,6 mg / dobę', note: 'dawka początkowa' },
-              { label: 'Tydz. 2', dose: '1,2 mg / dobę', note: '' },
-              { label: 'Tydz. 3', dose: '1,8 mg / dobę', note: '' },
-              { label: 'Tydz. 4', dose: '2,4 mg / dobę', note: '' },
-              { label: 'Tydz. 5+', dose: '3,0 mg / dobę', note: 'dawka podtrzymująca' }
-            ],
-            missedDose: 'Jeśli pominięto dawkę: gdy przypomnienie nastąpi ≤12 h od zwykłej pory – podać; gdy >12 h – pominąć i przyjąć kolejną dawkę następnego dnia o zwykłej porze (bez dawki podwójnej).'
-          },
-          info: [
-            'Podanie podskórne 1×/dobę (brzuch/udo/ramię), o dowolnej porze – niezależnie od posiłków.',
-            'Zwiększanie dawki o 0,6 mg w odstępach co najmniej tygodniowych (0,6 mg → 3,0 mg) (ChPL, pkt 4.2).',
-            'Dorośli: jeśli przez kolejne dwa tygodnie po zwiększeniu dawki produkt jest źle tolerowany, należy rozważyć zakończenie leczenia (ChPL, pkt 4.2).',
-            'Dzieci 6–11 lat i młodzież 12–17 lat: dawkę należy stopniowo zwiększać aż do osiągnięcia dawki 3,0 mg (dawka podtrzymująca) lub do maksymalnej dawki tolerowanej przez pacjenta (ChPL, pkt 4.2).',
-            'Nie stosować równocześnie z innymi agonistami receptora GLP‑1.'
-          ],
-          sources: [
-            { label: 'Saxenda – ChPL (Novo Nordisk Polska) [PDF]', url: 'https://www.novonordisk.pl/content/dam/nncorp/pl/pl/pdfs/products/saxenda-chpl.pdf' },
-            { label: 'Saxenda – EMA (EPAR)', url: 'https://www.ema.europa.eu/en/medicines/human/EPAR/saxenda' }
-          ]
-        }
+      product: {
+        key: 'saxenda',
+        route: 's.c.',
+        missedDose: 'Jeśli pominięto dawkę: gdy przypomnienie nastąpi ≤12 h od zwykłej pory – podać; gdy >12 h – pominąć i przyjąć kolejną dawkę następnego dnia o zwykłej porze (bez dawki podwójnej).',
+        info: [
+          'Podanie podskórne 1×/dobę (brzuch/udo/ramię), o dowolnej porze – niezależnie od posiłków.',
+          'Zwiększanie dawki o 0,6 mg w odstępach co najmniej tygodniowych (0,6 mg → 3,0 mg) (ChPL, pkt 4.2).',
+          'Dorośli: jeśli przez kolejne dwa tygodnie po zwiększeniu dawki produkt jest źle tolerowany, należy rozważyć zakończenie leczenia (ChPL, pkt 4.2).',
+          'Dzieci 6–11 lat i młodzież 12–17 lat: dawkę należy stopniowo zwiększać aż do osiągnięcia dawki 3,0 mg (dawka podtrzymująca) lub do maksymalnej dawki tolerowanej przez pacjenta (ChPL, pkt 4.2).',
+          'Nie stosować równocześnie z innymi agonistami receptora GLP‑1.'
+        ],
+        sources: [
+          { label: 'Saxenda – ChPL (Novo Nordisk Polska) [PDF]', url: 'https://www.novonordisk.pl/content/dam/nncorp/pl/pl/pdfs/products/saxenda-chpl.pdf' },
+          { label: 'Saxenda – EMA (EPAR)', url: 'https://www.ema.europa.eu/en/medicines/human/EPAR/saxenda' }
+        ]
       },
       eligibility: function (ctx) {
         const msgs = [];
@@ -197,32 +171,18 @@
 
     naltrexone_bupropion: {
       key: 'naltrexone_bupropion',
-      substanceLabel: 'Naltrekson + bupropion',
-      minAge: 18,
-      products: {
-        mysimba: {
-          key: 'mysimba',
-          label: 'Mysimba (naltrekson/bupropion) – p.o.',
-          route: 'p.o.',
-          frequency: 'wg titracji',
-          dosing: {
-            escalation: [
-              { label: 'Tydz. 1', dose: '1 tabl. rano', note: '' },
-              { label: 'Tydz. 2', dose: '1 tabl. rano + 1 tabl. wieczorem', note: '' },
-              { label: 'Tydz. 3', dose: '2 tabl. rano + 1 tabl. wieczorem', note: '' },
-              { label: 'Tydz. 4+', dose: '2 tabl. rano + 2 tabl. wieczorem', note: 'maks. 4 tabl./dobę' }
-            ],
-            missedDose: 'Jeśli pominięto dawkę: pominiętej dawki nie przyjmować, a kolejną dawkę przyjąć o zwykłej porze. Nie należy stosować dawki podwójnej w celu uzupełnienia pominiętej dawki.'
-          },
-          info: [
-            'Tabletki połykać w całości (nie kruszyć/nie dzielić/nie żuć).',
-            'W trakcie leczenia przyjmuj lek regularnie, zgodnie ze schematem zwiększania dawki.'
-          ],
-          sources: [
-            { label: 'Mysimba – EMA: Product information (SmPC, Annex I) [PDF]', url: 'https://www.ema.europa.eu/en/documents/product-information/mysimba-epar-product-information_en.pdf' },
-            { label: 'URPL – informacje dot. Mysimba (naltrekson/bupropion)', url: 'https://urpl.gov.pl/pl/produkty-lecznicze/mysimba-naltreksonu-hydrochlorideum-bupropionu-hydrochlorideum' }
-          ]
-        }
+      product: {
+        key: 'mysimba',
+        route: 'p.o.',
+        missedDose: 'Jeśli pominięto dawkę: pominiętej dawki nie przyjmować, a kolejną dawkę przyjąć o zwykłej porze. Nie należy stosować dawki podwójnej w celu uzupełnienia pominiętej dawki.',
+        info: [
+          'Tabletki połykać w całości (nie kruszyć/nie dzielić/nie żuć).',
+          'W trakcie leczenia przyjmuj lek regularnie, zgodnie ze schematem zwiększania dawki.'
+        ],
+        sources: [
+          { label: 'Mysimba – EMA: Product information (SmPC, Annex I) [PDF]', url: 'https://www.ema.europa.eu/en/documents/product-information/mysimba-epar-product-information_en.pdf' },
+          { label: 'URPL – informacje dot. Mysimba (naltrekson/bupropion)', url: 'https://urpl.gov.pl/pl/produkty-lecznicze/mysimba-naltreksonu-hydrochlorideum-bupropionu-hydrochlorideum' }
+        ]
       },
       eligibility: function (ctx) {
         const msgs = [];
@@ -250,32 +210,18 @@
 
     tirzepatide: {
       key: 'tirzepatide',
-      substanceLabel: 'Tirzepatyd (agonista receptorów GIP/GLP‑1)',
-      minAge: 18,
-      products: {
-        mounjaro: {
-          key: 'mounjaro',
-          label: 'Mounjaro (tirzepatyd) – s.c. 1×/tydz.',
-          route: 's.c.',
-          frequency: '1×/tydz.',
-          dosing: {
-            escalation: [
-              { label: 'Tyg. 1–4', dose: '2,5 mg', note: 'dawka początkowa' },
-              { label: 'Tyg. 5–8', dose: '5 mg', note: '' },
-              { label: 'Dalej (w razie potrzeby)', dose: '+2,5 mg co ≥4 tyg.', note: 'zwiększanie nie częściej niż co 4 tygodnie' },
-              { label: 'Podtrzymująco', dose: '5, 10 lub 15 mg', note: 'maks. 15 mg 1×/tydz.' }
-            ],
-            missedDose: 'Jeśli pominięto dawkę: podać jak najszybciej w ciągu 4 dni (96 h) od pominiętej dawki; jeśli minęło >4 dni – pominąć dawkę i podać kolejną w zwykłym dniu. Dzień podawania można zmienić, jeśli odstęp między dawkami wynosi ≥3 dni (72 h).'
-          },
-          info: [
-            'Podanie podskórne w brzuch lub udo; w tylną powierzchnię górnej części ramienia wstrzykuje inna osoba (ChPL, pkt 4.2). Raz na tydzień, o dowolnej porze, z posiłkiem lub bez.',
-            'Brak wskazania w kontroli masy ciała poniżej 18 lat (ChPL, pkt 4.1).'
-          ],
-          sources: [
-            { label: 'Mounjaro – EMA: Product information (SmPC, Annex I) [PDF]', url: 'https://www.ema.europa.eu/en/documents/product-information/mounjaro-epar-product-information_en.pdf' },
-            { label: 'Mounjaro – EMA (EPAR)', url: 'https://www.ema.europa.eu/en/medicines/human/EPAR/mounjaro' }
-          ]
-        }
+      product: {
+        key: 'mounjaro',
+        route: 's.c.',
+        missedDose: 'Jeśli pominięto dawkę: podać jak najszybciej w ciągu 4 dni (96 h) od pominiętej dawki; jeśli minęło >4 dni – pominąć dawkę i podać kolejną w zwykłym dniu. Dzień podawania można zmienić, jeśli odstęp między dawkami wynosi ≥3 dni (72 h).',
+        info: [
+          'Podanie podskórne w brzuch lub udo; w tylną powierzchnię górnej części ramienia wstrzykuje inna osoba (ChPL, pkt 4.2). Raz na tydzień, o dowolnej porze, z posiłkiem lub bez.',
+          'Brak wskazania w kontroli masy ciała poniżej 18 lat (ChPL, pkt 4.1).'
+        ],
+        sources: [
+          { label: 'Mounjaro – EMA: Product information (SmPC, Annex I) [PDF]', url: 'https://www.ema.europa.eu/en/documents/product-information/mounjaro-epar-product-information_en.pdf' },
+          { label: 'Mounjaro – EMA (EPAR)', url: 'https://www.ema.europa.eu/en/medicines/human/EPAR/mounjaro' }
+        ]
       },
       eligibility: function (ctx) {
         const msgs = [];
@@ -302,6 +248,46 @@
       }
     }
   };
+
+  // Katalog „Zaleceń”: THERAPY_TEXTS połączone z tabelą leków. Brak tabeli albo leku w tabeli = leku nie ma
+  // w „Zaleceniach”; zapasowej kopii dawek tu nie ma i nie może być.
+  function buildTherapies() {
+    const table = window.VildaOtyloscLekiDane;
+    const drugs = table ? table.leki : [];
+    const therapies = {};
+    Object.values(THERAPY_TEXTS).forEach(({ key, product, eligibility }) => {
+      const drug = drugs.find((d) => d.klucz === product.key);
+      if (!drug) return;
+      therapies[key] = {
+        key,
+        substanceLabel: drug.substancjaNazwa,
+        minAge: drug.wiekMinLata,
+        products: {
+          [product.key]: {
+            key: product.key,
+            label: drug.nazwa,
+            route: product.route,
+            frequency: drug.czestosc,
+            dosing: {
+              escalation: drug.dawki.map((row) => ({ label: row.etykieta, dose: row.dawka, note: row.uwaga })),
+              missedDose: product.missedDose
+            },
+            info: product.info,
+            sources: product.sources
+          }
+        },
+        eligibility
+      };
+    });
+    return therapies;
+  }
+
+  const OBESITY_THERAPIES = buildTherapies();
+  const HAS_THERAPIES = Object.keys(OBESITY_THERAPIES).length > 0;
+  const missingDrugs = Object.values(THERAPY_TEXTS).filter(({ key }) => !OBESITY_THERAPIES[key]).map(({ product }) => product.key);
+  if (missingDrugs.length && typeof globalThis !== 'undefined' && typeof globalThis.vildaLogSwallowedCatch === 'function') {
+    globalThis.vildaLogSwallowedCatch('obesity_therapy.js', new Error('Brak leków w tabeli (vilda_otylosc_leki_dane.js): ' + missingDrugs.join(', ')), { helper: 'buildTherapies' });
+  }
 
   /* =========================
    *  Pomocnicze narzędzia
@@ -772,8 +758,12 @@
       obesityTherapySetTrustedHtml(resultBox, `<div style="font-size:0.95rem; color:#444;">${escapeHtml(msg)}</div>`, 'obesity-therapy:resultBox');
     }
 
+    const noChoiceMsg = HAS_THERAPIES
+      ? 'Wybierz substancję czynną oraz preparat, aby wygenerować zalecenia.'
+      : 'Nie wczytano tabeli leków, więc nie można wygenerować zaleceń. Odśwież stronę.';
+
     // Domyślnie czyścimy wynik
-    setResultEmpty('Wybierz substancję czynną oraz preparat, aby wygenerować zalecenia.');
+    setResultEmpty(noChoiceMsg);
 
     // Pokaż przycisk tylko wtedy, gdy moduł lekarski jest aktywny
     function syncVisibilityWithDoctorModule() {
@@ -915,7 +905,7 @@
         sourcesSection.style.display = 'none';
         dosingSection.style.display = 'none';
         if (actionsRow) actionsRow.style.display = 'none';
-        setResultEmpty('Wybierz substancję czynną oraz preparat, aby wygenerować zalecenia.');
+        setResultEmpty(noChoiceMsg);
         copyBtn.dataset.copyText = '';
         return;
       }
@@ -1039,8 +1029,12 @@
     const monDrugSelect = $('obesityMonDrug');
 
     function populateMonitorDrugSelect() {
-      if (!monDrugSelect) return;
+      // Bez tabeli leków zostaje lista ze znaczników docpro.html, żeby dało się dalej dokumentować leczenie
+      if (!monDrugSelect || !HAS_THERAPIES) return;
       const current = monDrugSelect.value;
+      // Pojedynczy lek spoza tabeli też zostaje na liście ze znaczników, bez podpowiedzi dawki: bez jego opcji poprawka
+      // wpisu z tym lekiem zapisałaby lek wybrany wcześniej
+      const keptOptions = Array.from(monDrugSelect.options).filter((o) => missingDrugs.includes(o.value));
       obesityTherapySetTrustedHtml(monDrugSelect, '<option value="">– wybierz –</option>', 'obesity-therapy:mon-drug-options');
       Object.keys(OBESITY_THERAPIES).forEach((k) => {
         const therapy = OBESITY_THERAPIES[k];
@@ -1058,6 +1052,7 @@
           monDrugSelect.appendChild(opt);
         });
       });
+      keptOptions.forEach((opt) => monDrugSelect.appendChild(opt));
       if (current) monDrugSelect.value = current;
     }
 
