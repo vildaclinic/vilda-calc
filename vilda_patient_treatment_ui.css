@@ -2051,6 +2051,8 @@ html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-no-therapy > p { mar
   html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-switcher > .vpt-dx-label { display: none; }
   html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-switcher-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
   html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-switch { flex: 0 0 auto; }
+  /* Z ostrzeżeniem lista zawija się zamiast przewijać: „!” i „sprawdź” muszą być widoczne bez przesuwania jej w bok. */
+  html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-switcher-tabs:has(.vpt-switch-alert) { flex-wrap: wrap; overflow-x: visible; }
 }
 @media (max-width: 420px) {
   html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-dx-line:has(.vpt-dx-none) > .vpt-button { padding-inline: var(--space-10px); }
@@ -2086,6 +2088,12 @@ html.vilda-home-workspace .vhome-native-patient-card .vhome-treatment > .vpt-slo
 /* Bez aktywnego cyklu przyciski są dwa, z wyjaśnieniem pod nimi — osobny wiersz pod nagłówkiem. */
 html.vilda-home-workspace .vhome-native-patient-card .vhome-treatment > .vpt-slot[data-own-heading] .vpt-legacy .vilda-gh-summary-head:has(.vdo-btn-docpro) { grid-column: 1 / -1; grid-row: auto; }
 html.vilda-home-workspace .vhome-native-patient-card .vhome-treatment > .vpt-slot[data-own-heading] .vpt-legacy .vilda-gh-summary-head:has(.vdo-btn-docpro) > .vdo-head-actions { align-items: flex-start; margin-left: 0; }
+/* Duży tekst albo powiększona strona na telefonie: „+ Kontynuacja” schodzi pod nagłówek, zanim zasłoni nazwę leczenia (próg w em
+   rośnie razem z tekstem). */
+.vhome-treatment > .vpt-slot { position: relative; container-type: inline-size; }
+@container (max-width: 17em) {
+  html.vilda-home-workspace .vhome-native-patient-card .vhome-treatment > .vpt-slot[data-own-heading] .vpt-legacy .vilda-gh-summary-head { grid-column: 1 / -1; grid-row: auto; }
+}
 /* Same usunięte wpisy: „Wpisy leczenia” bez własnej ramki w ramce sekcji. */
 html.vilda-home-workspace .vhome-native-patient-card .vhome-treatment > .vpt-slot .vilda-ob-dz > .vdo:not(.vdo-karta) {
   margin: 0;
@@ -2096,6 +2104,7 @@ html.vilda-home-workspace .vhome-native-patient-card .vhome-treatment > .vpt-slo
   background: transparent;
 }
 .vhome-treatment .vpt-slot-empty { display: grid; gap: var(--space-12px); }
+.vhome-treatment .vpt-slot-live { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .vhome-treatment .vpt-slot-empty > p { margin: 0; }
 .vhome-treatment .vpt-slot-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8px) var(--space-12px); }
 /* Lista leczeń: ostrzeżenie karty otyłości widać też przy wybranym innym leczeniu. */

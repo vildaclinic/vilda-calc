@@ -3512,7 +3512,9 @@
   /**
    * Skrót leczenia dla listy leczeń Karty; wezel — sekcja „Wpisy leczenia” oddana przez sekcja(). null — nieznany węzeł.
    *   stan — 'aktywny' | 'zakonczony' (ostatni cykl) | null (same usunięte wpisy); lek; wlaczenie (czy jest),
-   *   wlaczenieISO i zakonczenieISO ostatniego cyklu; ostatniISO — najnowszy wpis; cykl i zCykli; wpisy, usuniete, konflikty — liczby.
+   *   wlaczenieISO i zakonczenieISO ostatniego cyklu; ostatniISO — data ostatniego wpisu tego cyklu ('' gdy nie ma daty, też gdy
+   *   wcześniejsze ją mają); zmianaLeku — inna substancja w ostatnim cyklu niż przy Włączeniu (dawny zapis: dziś to nowy cykl);
+   *   cykl i zCykli; wpisy, usuniete, konflikty — liczby.
    */
   function leczenie(wezel) {
     var z = stanySekcji && wezel ? stanySekcji.get(wezel) : null;
@@ -3526,7 +3528,8 @@
       wlaczenie: !!(c && c.wlaczenie),
       wlaczenieISO: c && c.wlaczenie && c.wlaczenie.dateISO || '',
       zakonczenieISO: c && c.zakonczenie && c.zakonczenie.dateISO || '',
-      ostatniISO: widoczne.reduce(function (m, x) { return (x.punkt.dateISO || '') > m ? x.punkt.dateISO : m; }, ''),
+      ostatniISO: c && c.punkty[c.punkty.length - 1].dateISO || '',
+      zmianaLeku: !!c && c.niezgodnosci.some(function (n) { return n.kod === 'zmiana-substancji'; }),
       cykl: c ? cs.length : 0,
       zCykli: cs.length,
       wpisy: widoczne.length,

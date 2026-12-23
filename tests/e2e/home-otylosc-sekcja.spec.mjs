@@ -103,7 +103,7 @@ test('wpis z dwiema wersjami: „sprawdź” widać na liście także przy wybra
   await expect(frame.locator(GH)).toBeVisible();
   const pozycja = naLiscie(frame, 'Wegovy');
   await expect(pozycja).toHaveText('!Wegovy· sprawdź');
-  await expect(pozycja).toHaveAttribute('title', 'Wpis leczenia ma dwie wersje. Wybierz prawidłową.');
+  await expect(pozycja).toHaveAttribute('title', 'Wpis leczenia ma różne wersje. Wybierz prawidłową.');
   await pozycja.click();
   await expect(frame.locator(`${SEKCJA} .vdo-wersje`)).toBeVisible();
 });

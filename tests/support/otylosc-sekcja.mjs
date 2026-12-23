@@ -66,13 +66,20 @@ export async function leczenie(frame, gotowe = true) {
   await showCardTab(frame, 'treatment');
   if (gotowe) await waitReady(frame);
 }
-export async function otworzOkno(frame, id) {
+export async function otworzOkno(frame, id, activeTab = 'treatment') {
   await frame.locator(HEADER).getByRole('tab', { name: 'Analiza', exact: true }).click();
   await expect(frame.locator(NATIVE)).toBeHidden();
-  await frame.evaluate(patientId => window.VildaAuthUI.showPatientCard(patientId, null,
-    { homePatientPresentation: true, homePatientOpenerId: 'vhomeGabinetAnalysisTab' }, { activeTab: 'treatment' }), id);
+  await frame.evaluate(({ patientId, activeTab }) => window.VildaAuthUI.showPatientCard(patientId, null,
+    { homePatientPresentation: true, homePatientOpenerId: 'vhomeGabinetAnalysisTab' }, { activeTab }), { patientId: id, activeTab });
   await expect(frame.locator(OKNO)).toBeVisible();
 }
+/** Sekcja otyłości w Karcie w oknie. */
+export const wKarcieWOknie = frame => frame.locator(`${OKNO} [data-treatment-module="otylosc"]`);
+/** Element z fokusem naprawdę widać: w jego środku nie leży nic innego (dolny pasek, krawędź okna). */
+export const fokusWidac = frame => frame.evaluate(() => {
+  const a = document.activeElement, r = a.getBoundingClientRect(), p = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+  return !!(p && (a.contains(p) || p.contains(a)));
+});
 export const lista = frame => frame.locator(`${ROOT} .vpt-switcher [role="tab"]`);
 export const naLiscie = (frame, nazwa) => lista(frame).filter({ hasText: nazwa });
 export const wOknie = (frame, nazwa = 'Leczenie otyłości') => frame.locator(CHOOSER).getByRole('button', { name: nazwa });
@@ -95,6 +102,48 @@ export const USUNIETY_WPIS = async id => {
     drug: 'Wegovy (semaglutyd) – s.c. 1×/tydz.', dose: '0,25 mg / tydz.' }, {}));
   const s = await stan(); await zapisz(D.planUsuniecia(s, id, s.wpisy[0].entryId, {}));
 };
+/** Trzy wpisy tylko w dzienniku (pacjent bez wpisów w zapisie wizyty). */
+export const WPISY_W_DZIENNIKU = async id => {
+  const D = window.VildaDziennikOtylosci, V = window.VildaVault, drug = 'Wegovy (semaglutyd) – s.c. 1×/tydz.';
+  const stan = async () => D.zloz((await V.listPatientNotesForPatient(id)).filter(n => n.category === D.KATEGORIA), []);
+  for (const [type, dateISO, ageYears, ageMonths, weight, height, dose] of [['start', '2026-01-17', 12, 7, 72, 145.5, '0,25 mg / tydz.'],
+    ['continue', '2026-06-17', 13, 0, 70.4, 148.4, '1,7 mg / tydz.'], ['continue', '2026-09-17', 13, 3, 68.9, 150, '2,4 mg / tydz.']]) {
+    const plan = D.planNowego(await stan(), id, { type, dateISO, ageYears, ageMonths, weight, height, dose, drug }, {});
+    for (const wersja of plan.wersje) await V.savePatientNote({ ...D.zakoduj(id, wersja), patientId: id });
+  }
+};
+/** Zakończone leczenie w dzienniku; środkowy wpis poprawiony na dwóch urządzeniach naraz. */
+export const ZAKONCZONE_DWIE_WERSJE = async id => {
+  const D = window.VildaDziennikOtylosci, V = window.VildaVault, drug = 'Wegovy (semaglutyd) – s.c. 1×/tydz.';
+  const stan = async () => D.zloz((await V.listPatientNotesForPatient(id)).filter(n => n.category === D.KATEGORIA), []);
+  const zapisz = async plan => { for (const wersja of plan.wersje) await V.savePatientNote({ ...D.zakoduj(id, wersja), patientId: id }); };
+  for (const [type, dateISO, ageYears, ageMonths, weight, height, dose] of [['start', '2026-01-17', 12, 7, 72, 145.5, '0,25 mg / tydz.'],
+    ['continue', '2026-06-17', 13, 0, 70.4, 148.4, '1,7 mg / tydz.'], ['end', '2026-09-17', 13, 3, 68.9, 150, '2,4 mg / tydz.']]) {
+    await zapisz(D.planNowego(await stan(), id, { type, dateISO, ageYears, ageMonths, weight, height, dose, drug }, {}));
+  }
+  const s = await stan(), wpis = s.wpisy.find(w => w.punkt.dateISO === '2026-06-17');
+  for (const plan of [69.4, 71.8].map(weight => D.planPoprawki(s, id, wpis.entryId, { ...wpis.punkt, weight }, {}))) await zapisz(plan);
+};
+/** Dokumentacji leczenia (epizody, rozpoznania) nie da się odczytać, dopóki window.fikcyjnyBladOdczytu. */
+export const BLAD_DOKUMENTACJI = () => {
+  const store = window.VildaPatientTreatmentStore; window.fikcyjnyBladOdczytu = true;
+  window.VildaPatientTreatmentStore = { ...store, createScope: opcje => {
+    const scope = store.createScope(opcje);
+    return { ...scope, read: () => (window.fikcyjnyBladOdczytu ? Promise.reject(new Error('fikcyjny błąd odczytu')) : scope.read()) };
+  } };
+};
+/** Kolejne wizyty pacjenta: [data, lata, miesiące, wzrost, masa, wpisy otyłości w zapisie wizyty]. Zwraca listę wizyt z sejfu. */
+export const dodajWizyty = (frame, id, wizyty) => frame.evaluate(async ({ id, wizyty }) => {
+  const V = window.VildaVault, zapis = (await V.getPatient(id)).snapshots[0].payload;
+  for (const [dzien, age, ageMonths, height, weight, punkty] of wizyty) {
+    const wizyta = structuredClone(zapis);
+    wizyta.visit = window.VildaVisitContext.create({ patientId: id, clinicalDateISO: dzien });
+    wizyta.user = { ...wizyta.user, measuredAtISO: dzien, age, ageMonths, height, weight };
+    wizyta.obesityTherapyPoints = punkty;
+    await V.savePatient(wizyta, { patientId: id, dedup: false });
+  }
+  return (await V.getPatientVisits(id)).map(w => ({ visitId: w.visitId, dzien: w.clinicalDateISO }));
+}, { id, wizyty });
 /** Te same trzy wpisy w dzienniku (pacjent bez wpisów w zapisie wizyty); ostatni poprawiony na dwóch urządzeniach naraz. */
 export const DWIE_WERSJE = async id => {
   const D = window.VildaDziennikOtylosci, V = window.VildaVault, drug = 'Wegovy (semaglutyd) – s.c. 1×/tydz.';

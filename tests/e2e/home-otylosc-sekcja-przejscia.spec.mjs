@@ -6,7 +6,7 @@ import { runCardAction } from '../support/gabinet-visit-navigation.mjs';
 import { shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { treatmentAdd } from '../support/leczenie-dzialania.mjs';
-import { CHOOSER, CHWILA, NAGLOWEK, NIECZYTELNY_WPIS, OTYLOSC, SEKCJA, USUNIETY_WPIS, leczenie, lista, naLiscie, nastolatek, otworz, wOknie, wSejfie } from '../support/otylosc-sekcja.mjs';
+import { BLAD_DOKUMENTACJI, CHOOSER, CHWILA, NAGLOWEK, NIECZYTELNY_WPIS, OTYLOSC, SEKCJA, USUNIETY_WPIS, leczenie, lista, naLiscie, nastolatek, otworz, wOknie, wSejfie } from '../support/otylosc-sekcja.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, chwila: CHWILA });
 test.setTimeout(240_000);
@@ -136,17 +136,15 @@ test('wpisów nie da się odczytać: sekcja nie twierdzi, że ich nie ma, i nie 
 });
 
 test('błąd odczytu dokumentacji leczenia: karta otyłości zostaje widoczna przy GH; po udanym odczycie wraca lista leczeń', async ({ page }) => {
-  const { frame } = await otworz(page, nastolatek({ gh: true, otylosc: OTYLOSC }), { gotowe: false, przed: () => {
-    const store = window.VildaPatientTreatmentStore; window.fikcyjnyBladOdczytu = true;
-    window.VildaPatientTreatmentStore = { ...store, createScope: opcje => {
-      const scope = store.createScope(opcje);
-      return { ...scope, read: () => (window.fikcyjnyBladOdczytu ? Promise.reject(new Error('fikcyjny błąd odczytu')) : scope.read()) };
-    } };
-  } });
+  const { frame } = await otworz(page, nastolatek({ gh: true, otylosc: OTYLOSC }), { gotowe: false, przed: BLAD_DOKUMENTACJI });
   await expect(frame.locator(ROOT)).toContainText('Nie udało się odczytać dokumentacji leczenia.');
   await expect(frame.locator(`${SEKCJA} .vilda-ko-karta`)).toBeVisible();
   await expect(frame.locator(`${NAGLOWEK} .vpt-meta`)).toHaveText('Wegovy · od 17.01.2026 · 3 wpisy');
   await expect(frame.locator(SEKCJA)).not.toHaveAttribute('role', 'tabpanel');
+  // Karta GH stoi osobno, z własnym nagłówkiem — nie pod nagłówkiem „Leczenie otyłości”.
+  await expect(frame.locator(`${SEKCJA} .vilda-kl-gh`)).toHaveCount(0);
+  await expect(frame.locator(`${ROOT} .vilda-kl-gh .vilda-gh-summary-head`)).toContainText('Leczony hormonem wzrostu (rhGH)');
+  await expect(frame.locator(`${ROOT} .vilda-kl-gh .vilda-gh-summary-head`)).toBeVisible();
   await frame.evaluate(() => { window.fikcyjnyBladOdczytu = false; });
   await frame.locator(`${ROOT} .vpt-content`).getByRole('button', { name: 'Spróbuj ponownie' }).click();
   await expect(lista(frame)).toHaveText(['rhGH· aktywne', 'Wegovy· aktywne']);

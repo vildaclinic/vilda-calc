@@ -328,6 +328,11 @@
       onChange: function (summary) {
         if (!current(view)) return;
         treatmentSummary(view, summary); view.changed(); w.VildaHomePatient?.refresh?.();
+      },
+      // Sekcja leczenia odczytała wpisy, których ta Karta nie pokazuje: ponowny odczyt pacjenta (Karta w Gabinecie albo w oknie).
+      onReload: function () {
+        if (!current(view)) return;
+        if (view.inline) w.VildaHomePatient?.refresh?.(); else view.resumeNativeRefresh?.();
       }
     };
     var carried = view.carriedTreatment;

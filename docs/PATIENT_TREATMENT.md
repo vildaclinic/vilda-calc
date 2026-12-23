@@ -113,8 +113,9 @@ Plan: `docs/GH_DO_KARTY_PLAN.md`. Decyzja właściciela z 2026-12-01: D1 = waria
 (okno z opisami). „Dodaj leczenie” w czytelnym module Karty (`vilda_patient_treatment_ui.js`,
 w Gabinecie i w Karcie w oknie) pyta rejestr modułów leczenia. Wpis rejestru ma
 identyfikator, nazwę, opis zależny od pacjenta, warunek „pacjent ma to leczenie”
-i funkcję otwarcia. Są dwa wpisy: `gh-igf` („Leczenie hormonem wzrostu / IGF-1”)
-i `other` („Inne leczenie” — dotychczasowy formularz bez zmian).
+i funkcję otwarcia. Są trzy wpisy: `gh-igf` („Leczenie hormonem wzrostu / IGF-1”),
+`otylosc` („Leczenie otyłości”, od 2026-12-23 — sekcja niżej) i `other` („Inne
+leczenie” — dotychczasowy formularz bez zmian).
 `VildaPatientTreatment.modules` podaje ich identyfikatory i nazwy tylko do odczytu.
 
 Okno wyboru to `<dialog id="vhomePatientTreatmentChooser">` z nazwą
@@ -154,8 +155,8 @@ dawek i niczego nie zapisuje.
   zapisane w wizycie (z „Kopiuj zalecenia”), a bez niego — „W zapisanych wizytach nie ma
   obliczenia dawki. Dawkę obliczysz w Karcie pacjenta w Gabinecie, w otwartej wizycie.”.
   Leczenie GH jest też pozycją listy leczeń (w Karcie w Gabinecie — przełącznika
-  leczeń, „rhGH”), wyprowadzoną z punktów, bez zapisu w rejestrze leczeń. Panel otyłości zostaje
-  w „Monitorowaniu leczenia”.
+  leczeń, „rhGH”), wyprowadzoną z punktów, bez zapisu w rejestrze leczeń. Panel otyłości ma od
+  2026-12-23 własną sekcję (niżej).
 - Pacjent bez punktów GH: wybór GH otwiera sekcję w stanie początkowym (nagłówek
   „Nie zapisano jeszcze punktów leczenia.”; w otwartej wizycie blok „Dawka i wydanie leku”
   z kalkulatorem nad „Włącz leczenie z tej wizyty” i „Kontynuuj leczenie z tej wizyty” —
@@ -167,6 +168,34 @@ dawek i niczego nie zapisuje.
   (`docs/clinical/ALGORITHMS.md`, P-GH-DO-KARTY-5A).
 
 Klasyczna Karta w `vilda_auth_ui.js` nie zmienia się.
+
+### Sekcja „Leczenie otyłości” (P-OTYLOSC-DO-KARTY, etap 2)
+
+Plan i przyjęte odpowiedzi właściciela (2026-12-23): `docs/OTYLOSC_DO_KARTY_PLAN.md`, „Etap 2”; przypadki:
+`docs/clinical/ALGORITHMS.md`, P-OTYLOSC-SEKCJA. Zapis, obliczenia, okno „+ Kontynuacja”, treść karty otyłości i klasyczna
+Karta są bez zmian.
+
+- **Skąd stan.** `VildaDziennikOtylosciUI.leczenie(węzeł)` (`vilda_cykle_leczenia.js`) oddaje skrót stanu, z którego narysowała
+  się karta pod nagłówkiem: stan ostatniego cyklu, lek, daty, liczbę wpisów i konfliktów. Lista leczeń, nagłówek sekcji,
+  kafel w Karcie w oknie i opis w oknie wyboru biorą go z tego jednego miejsca. Nie ma osobnego odczytu ani zapisu.
+  Karta „wg notatek” nie ma wpisów, więc jej lek i stan są brane z jej nagłówka.
+- **Gniazdo modułu.** Wpis rejestru z polem `slot` ma sekcję z żywą kartą gospodarza. Sekcja stoi zaraz po `.vpt-content`
+  i przechodzi przez każde rysowanie jako ten sam element, więc fokus, wykres i wybrany widok karty zostają. Kolejny moduł
+  (bisfosfoniany) może użyć tego samego gniazda. Sekcja GH zachowuje swój kod.
+- **Karta otyłości rysuje się sama** po zapisie wpisu. Lista i nagłówek idą za nią, gdy zmienił się skrót; otwarty formularz
+  leczenia odkłada to do swojego zamknięcia.
+- **Pacjent bez wpisów.** Sekcja otwarta z okna wyboru najpierw odczytuje dziennik i zapisane wizyty, dopiero potem pisze „Nie
+  zapisano jeszcze wpisów leczenia.” Pięć możliwych wyników i teksty: P-OTYLOSC-SEKCJA. Gdy wpisy są w dzienniku, a Karta ich
+  nie pokazuje, moduł raz prosi gospodarza o ponowny odczyt pacjenta (`onReload` w `vilda_home_patient_native.js`). Wynik
+  dostaje też czytnik ekranu, w stałym elemencie `role="status"`.
+- **Błąd odczytu dokumentacji leczenia.** Karta GH stoi w tym samym węźle gospodarza co karta otyłości, a swojej sekcji wtedy nie
+  ma. Dostaje osobne miejsce z własnym nagłówkiem, nigdy pod nagłówkiem „Leczenie otyłości”.
+- **Skok z Notatek** („Wpisy leczenia otyłości (n) — Leczenie →”) wybiera otyłość także wtedy, gdy ostatnio wybrane było GH.
+  Karta w sekcji nie ma własnego pudełka (`display: contents`), więc do sekcji przewija moduł leczenia, nie `vilda_auth_ui.js`.
+- **Starszy `vilda_cykle_leczenia.js`** w trakcie aktualizacji PWA (bez `leczenie`): modułu nie ma, a karta otyłości stoi jak
+  dawniej pod treścią, zawsze widoczna.
+- **Karta w oknie:** „Przebieg” przewija okno Karty, a nie stronę pod nim, a „Anuluj” pustej sekcji oddaje fokus przyciskowi
+  widocznemu na ekranie. Oba działają tak także przy GH.
 
 ### Układ zakładki „Leczenie” w Karcie w Gabinecie (P-LECZENIE-WARIANT-A)
 
@@ -191,8 +220,9 @@ i jej panel są te same — zmienia się tylko, gdzie stoją.
 - **Przełącznik leczeń** zamiast kafli z „Przebiegiem”, gdy leczeń jest co najmniej dwa
   (`role="tablist"`, strzałki w lewo i w prawo przenoszą fokus): aktywne mają własne
   pozycje z kropką stanu, zakończone — jedną „Zakończone (n)”, a przy n > 1 drugi rząd
-  z ich nazwami. Leczenie GH ma w przełączniku nazwę „rhGH”, inne — swój tytuł (za długi
-  skraca wielokropek). Wybór zostaje przy przejściu na inną zakładkę Karty (jak dotąd
+  z ich nazwami. Leczenie GH ma w przełączniku nazwę „rhGH”, leczenie otyłości — nazwę leku,
+  inne — swój tytuł (za długi skraca wielokropek). Kolejność wśród trwających i wśród
+  zakończonych: GH, otyłość, wpisy ręczne (decyzja z 2026-12-23). Wybór zostaje przy przejściu na inną zakładkę Karty (jak dotąd
   `selectedTreatmentId`). Przy jednym leczeniu przełącznika nie ma.
 - **Wybrane leczenie** stoi pod przełącznikiem. Leczenie inne niż GH: nagłówek z tytułem,
   stanem („Aktywne” / „Zakończone”), metodą, „od <data>” (zakończone: „<początek>–<koniec>”,

@@ -27,6 +27,8 @@ i wybór wariantu A w DO13 zostają. Opis: „Etap 1” i zapis przy DO14.
 (komputer i telefon) oraz dziesięć przypadków „przed → po” PO-1…PO-10 (`ALGORITHMS.md`, P-OTYLOSC-PORZADEK). Ekrany K1–K3 są
 w PR 1 etapu 1, a K4 i K5 w PR 3 (P-OTYLOSC-PRZYWROC).
 
+**2026-12-23 właściciel przyjął makietę etapu 2 z sześcioma odpowiedziami („Przyjmuję całość”).** Zapis i stan prac: „Etap 2”.
+
 Analizę i pomiary wykonano na `039e277f` (`audyt` z 2026-12-15, PWA 1.1.765). Późniejsze `c8da23f6` (#1287) i
 `404d8c1d` (#1289) nie zmieniają plików otyłości. #1289 zmienia zapis wizyty (tożsamość wizyty przy zapisie;
 `vilda_data_import_export.js`, `vilda_home_encounter.js`, `vilda_visit_context.js`) i dodaje odmowy zapisu przy
@@ -670,6 +672,22 @@ w aplikacji nie ma, więc potwierdza to właściciel (DO11 a). Nowa wersja znosi
 przez starszą.
 
 ### Etap 2 — „Leczenie otyłości” w rejestrze modułów
+
+**Makieta (komputer i telefon, 10 plansz) przyjęta przez właściciela 2026-12-23; kod gotowy tego dnia (P-OTYLOSC-SEKCJA
+w `ALGORITHMS.md`).** Przyjęte odpowiedzi:
+
+1. Jeden nagłówek sekcji: nazwa i stan, pod nimi lek, data Włączenia i liczba wpisów; „+ Kontynuacja” obok. Przy kilku
+   cyklach zamiast liczby wpisów jest „cykl n z m”.
+2. Na liście leczeń stoi nazwa leku, np. „Wegovy”; „Otyłość” tylko wtedy, gdy wpis nie ma leku.
+3. Kolejność: GH, leczenie otyłości, wpisy ręczne (także ręczny wpis nazwany „Leczenie otyłości”; nic nie łączy się
+   automatycznie). Karta otwiera się na pierwszym trwającym leczeniu i pamięta wybór, dopóki jest otwarta.
+4. Zakończone leczenie otyłości przy trwającym GH stoi pod „Zakończone (1)”.
+5. Wpis z dwiema wersjami: czerwony znak i „sprawdź” na liście, także przy wybranym innym leczeniu.
+6. Pasek oceny wg ChPL i „Szczegóły oceny” w Karcie w Gabinecie wyglądają jak w Karcie w oknie (sam styl).
+
+Stany opisane w makiecie poza pytaniami: lek znany tylko z notatek ma na liście „wg notatek”; gdy wpisów nie da się
+odczytać, sekcja tego nie przemilcza i nie prowadzi do Włączenia; gdy nie wczyta się dokumentacja leczenia, karta
+otyłości zostaje widoczna także przy GH; „Włączenie w DocPro →” pacjenta bez wpisów jest nieaktywne w „Tylko odczyt”.
 
 Zakres (do narysowania w makiecie, komputer i telefon):
 

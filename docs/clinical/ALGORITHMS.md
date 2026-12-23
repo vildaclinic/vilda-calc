@@ -47745,6 +47745,46 @@ Testy: `tests/unit/kryteria-odpowiedzi-chpl.test.mjs` (wszystkie leki z progiem,
 **Granice.** Redukcja naprawdę mniejsza od progu dalej go nie sięga, także gdy po zaokrągleniu wygląda tak samo: 100,8 → 95,8 kg to
 −4,96%, na ekranie „−5,0%”, a ocena „niewystarczająca”. Zapis i dane pacjentów bez zmian.
 
+## Leczenie otyłości — własna sekcja i pozycja na liście leczeń w Karcie (P-OTYLOSC-SEKCJA, SW @SW@, `vilda_cykle_leczenia.js` @CYK@, `vilda_patient_treatment_ui.js` @PTU@, 2026-12-23)
+
+Etap 2 planu `docs/OTYLOSC_DO_KARTY_PLAN.md` (DO7). Makieta i sześć odpowiedzi przyjęte przez właściciela 2026-12-23.
+**Zmiana kliniczna: NIE.** Obliczenia, progi, ocena wg ChPL, reguły cykli, zapis wpisu, okno „+ Kontynuacja” i treść karty
+„Przegląd | Wpisy | Analiza” się nie zmieniają. Klasyczna Karta też nie. Zmienia się miejsce karty i to, co stoi nad nią.
+
+**Skąd nazwa, stan i daty.** Lista leczeń, nagłówek sekcji i kafel w Karcie w oknie biorą skrót
+`VildaDziennikOtylosciUI.leczenie(węzeł)` z tego stanu wpisów, z którego narysowała się karta. Nie ma drugiego odczytu.
+
+- Stan — ostatni cykl (`VildaCykleLeczenia.podziel`): „Aktywne” albo „Zakończone”. Lek — jak w nagłówku karty: z ostatniego wpisu
+  cyklu, a gdy go nie ma, z Włączenia. Bez leku na liście stoi „Otyłość”.
+- Data — Włączenie ostatniego cyklu, a przy zakończonym także Zakończenie. Gdy dawny zapis ma w jednym cyklu dwie substancje, data
+  stoi z nazwą („Wegovy · Włączenie 17.01.2026”), bo nie jest datą rozpoczęcia leku z nagłówka.
+- „Ostatni wpis” (kafel w oknie) — data ostatniego wpisu cyklu. Dawny wpis bez daty daje „Brak daty”, a nie datę wcześniejszego.
+- Wpis z różnymi wersjami — „!” i „sprawdź” na liście, także przy wybranym innym leczeniu. Na telefonie lista się wtedy zawija.
+
+**Kiedy sekcja mówi, że wpisów nie ma.** „Nie zapisano jeszcze wpisów leczenia.” pojawia się dopiero po odczycie dziennika
+i zapisanych wizyt:
+
+| Co jest w sejfie | Sekcja otwarta z „Wybierz rodzaj leczenia” | „Włączenie w DocPro →” |
+|---|---|---|
+| żadnego wpisu | „Nie zapisano jeszcze wpisów leczenia.” | tak, w rozpoczętej wizycie |
+| wpisu nie da się odczytać | „Nie udało się odczytać wpisów leczenia. … Nie dodawaj Włączenia, dopóki się nie wczytają.” | nie |
+| wpisy w dzienniku, Karta ich jeszcze nie pokazuje | Karta odczytuje pacjenta ponownie i pokazuje leczenie | nie |
+| dawne wpisy (bez dziennika) tylko w najnowszej wizycie, a otwarta jest starsza | „W tej wizycie nie ma wpisów leczenia. Wpisy są w najnowszej wizycie (01.12.2026). … Nie dodawaj drugiego Włączenia.” | nie |
+| dawne wpisy tylko w innej, nie najnowszej wizycie | „… Wpisy są w wizycie z 01.10.2026. Sprawdź je, zanim dodasz Włączenie. …” | tak, w rozpoczętej wizycie |
+
+Drugie Włączenie w tym samym cyklu zmieniłoby punkt odniesienia redukcji i wstrzymało ocenę wg ChPL.
+
+**Leczenie znane tylko z notatek o lekach** ma na liście „wg notatek”, a w nagłówku „dane tylko z notatek o lekach”. Gdy poza
+notatkami są wpisy, których Karta nie pokazuje, albo nie dało się ich odczytać, nagłówek to mówi.
+
+**Błąd odczytu dokumentacji leczenia.** Karta otyłości i karta GH zostają widoczne, każda z własnym nagłówkiem.
+
+**Testy** (dane fikcyjne): `tests/unit/otylosc-sekcja-karty.test.mjs` (skrót na 400 losowych przebiegach mówi to samo co
+nagłówek prawdziwej karty), `tests/e2e/home-otylosc-sekcja*.spec.mjs` (komputer i telefon).
+
+**Granice.** Nie sprawdzono Safari, prawdziwego czytnika ekranu ani synchronizacji między dwoma urządzeniami. DocPro przy starszej
+wizycie nadal samo nie ostrzega przed drugim Włączeniem, gdy dawne wpisy są tylko w najnowszej wizycie.
+
 ## Leczenie otyłości — „Przywróć” sprawdza reguły cykli, a „Popraw” pyta przy zmianie cyklu (P-OTYLOSC-PRZYWROC, SW 1.1.858, `vilda_cykle_leczenia.js` 20, `vilda_auth_ui.css` 109, 2026-12-22)
 
 Etap 1 planu `docs/OTYLOSC_DO_KARTY_PLAN.md`, PR 3 (punkt 8). Makieta: plansze K4 i K5 (komputer i telefon), przyjęte przez

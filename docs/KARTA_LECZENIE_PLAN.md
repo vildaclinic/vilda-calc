@@ -25,7 +25,8 @@ Analiza”, dla GH „Przegląd | Trend dawki | Analiza”. Makiety (komputer i 
 - **D4** — pasek zakładek nie może skakać przy przełączaniu zakładek; dlatego pasek leczenia stoi stale nad zakładkami
   (nazwa leczenia jest i na pasku, i w karcie w zakładce).
 - **D5** — hybryda powstaje w obecnej Karcie (`audyt`) jako jeden moduł; nowa strona główna (karta B1) użyje później
-  tych samych kart leczenia w swoim „Monitorowaniu leczenia”.
+  tych samych kart leczenia w swoim „Monitorowaniu leczenia”. *(Zmienione: GH — decyzja D9 planu GH, otyłość — DO7
+  z 2026-12-16; karty są te same, ale stoją we własnych sekcjach.)*
 - Etap 1 zaakceptowany do realizacji („zaczynaj od etapu 1”).
 
 ## Etapy
@@ -35,7 +36,7 @@ Analiza”, dla GH „Przegląd | Trend dawki | Analiza”. Makiety (komputer i 
 | 1 | Zakładka „Leczenie” (druga, tylko przy leczeniu) z dzisiejszymi blokami bez zmian; pasek leczenia nad zakładkami (przycisk otwierający zakładkę, wartości z tych samych danych co bloki, pigułka oceny D1); odnośniki do „Leczenia” (Notatki) | wdrożony w tym PR (SW 1.1.561) |
 | 2 | Karta leczenia otyłości w zakładce: przełącznik „Przegląd \| Wpisy \| Analiza”, „Przegląd” z czterema liczbami i oceną w jednej linii | scalony (SW 1.1.565, #1017) |
 | 3 | Karta GH w zakładce: „Przegląd \| Trend dawki \| Analiza”; „Trend leczenia GH” przeniesiony z „Siatek centylowych” | scalony (SW 1.1.567, #1019) |
-| 4 | Uzgodnienie z kartą B1 nowej strony głównej (D5): te same karty leczenia w „Monitorowaniu leczenia” | do zrobienia, po scaleniu karty B1 |
+| 4 | Uzgodnienie z kartą B1 nowej strony głównej (D5): te same karty leczenia w „Monitorowaniu leczenia” | wykonane inaczej: karty mają w nowej Karcie własne sekcje — GH od P-GH-DO-KARTY (D9), otyłość od etapu 2 `docs/OTYLOSC_DO_KARTY_PLAN.md` (DO7; P-OTYLOSC-SEKCJA, 2026-12-23) |
 
 ## Etap 1 — co zrobiono
 

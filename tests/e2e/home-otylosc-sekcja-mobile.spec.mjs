@@ -1,9 +1,10 @@
 // P-OTYLOSC-DO-KARTY, etap 2, telefon: sekcja „Leczenie otyłości”, lista leczeń i pasek oceny ChPL w Gabinecie (makieta przyjęta
 // 2026-12-23; pytanie 6 — „Szczegóły oceny” pod tekstem paska, jak w Karcie w oknie). Dane WYŁĄCZNIE fikcyjne.
 import { expect, test } from '../support/test-czas.mjs';
-import { GH, ROOT } from '../support/leczenie-wariant-a.mjs';
+import { GH, NATIVE, ROOT, showCardTab } from '../support/leczenie-wariant-a.mjs';
 import { treatmentAdd } from '../support/leczenie-dzialania.mjs';
-import { CHOOSER, CHWILA, NAGLOWEK, OTYLOSC, SEKCJA, naLiscie, nastolatek, otworz, wOknie } from '../support/otylosc-sekcja.mjs';
+import { CHOOSER, CHWILA, DIETA, NAGLOWEK, OKNO, OTYLOSC, SEKCJA, WPISY_W_DZIENNIKU, ZAKONCZONE_DWIE_WERSJE, fokusWidac, naLiscie, nastolatek, otworz, otworzOkno,
+  wKarcieWOknie, wOknie } from '../support/otylosc-sekcja.mjs';
 
 test.use({ contextOptions: { reducedMotion: 'reduce' }, chwila: CHWILA });
 test.setTimeout(180_000);
@@ -58,4 +59,65 @@ test('telefon, pacjent bez wpisów: pusta sekcja na początku ekranu, przyciski 
   const gora = await sekcja.evaluate(node => node.getBoundingClientRect().top / innerHeight);
   expect(gora).toBeGreaterThanOrEqual(0); expect(gora).toBeLessThan(0.5);
   for (const nazwa of ['Włączenie w DocPro →', 'Anuluj']) expect((await sekcja.getByRole('button', { name: nazwa }).boundingBox()).height).toBeGreaterThanOrEqual(44);
+});
+
+test('telefon, dwie wersje wpisu w zakończonym leczeniu: „!” i „sprawdź” widać bez przewijania listy leczeń', async ({ page }) => {
+  const { frame } = await otworz(page, nastolatek({ gh: true }), { przed: ZAKONCZONE_DWIE_WERSJE, episodes: [DIETA] });
+  await expect(frame.locator(GH)).toBeVisible();
+  for (const width of [430, 393, 360, 320]) {
+    await page.setViewportSize({ width, height: 700 });
+    const pozycja = naLiscie(frame, 'Zakończone (1)');
+    await expect(pozycja).toHaveText('!Zakończone (1)· sprawdź');
+    const widac = await pozycja.evaluate(node => {
+      const lista = node.parentElement, ramka = lista.getBoundingClientRect(), prawa = Math.min(ramka.right, innerWidth) + 1;
+      return { znak: node.querySelector('.vpt-switch-alert').getBoundingClientRect().right <= prawa, slowo: node.querySelector('.vpt-switch-warn').getBoundingClientRect().right <= prawa,
+        przewijanie: lista.scrollWidth - lista.clientWidth, strona: document.documentElement.scrollWidth - innerWidth };
+    });
+    expect(widac, `${width} px`).toEqual({ znak: true, slowo: true, przewijanie: 0, strona: 0 });
+  }
+});
+
+test('telefon, duży tekst i powiększona strona: „+ Kontynuacja” nie zasłania nazwy leczenia', async ({ page }) => {
+  const { frame } = await otworz(page, nastolatek({ otylosc: OTYLOSC }));
+  const nachodzi = () => frame.evaluate(sel => {
+    const h = document.querySelector(`${sel} > .vpt-heading h4`), b = document.querySelector(`${sel} .vdo-btn-add`).getBoundingClientRect(), zakres = document.createRange();
+    zakres.selectNodeContents(h);
+    return [...zakres.getClientRects()].filter(r => r.right > b.left + 1 && r.left < b.right - 1 && r.bottom > b.top + 1 && r.top < b.bottom - 1).length;
+  }, SEKCJA);
+  // Powiększenie strony w przeglądarce telefonu zwęża układ.
+  for (const [width, skala] of [[393, 1], [393, 1.5], [393, 2], [360, 2]]) {
+    await page.setViewportSize({ width: Math.round(width / skala), height: Math.round(800 / skala) });
+    await expect(frame.locator(`${SEKCJA} .vdo-btn-add`)).toBeVisible();
+    expect(await nachodzi(), `${width} px, strona ×${skala}`).toBe(0);
+  }
+  await page.setViewportSize({ width: 393, height: 800 });
+  const wiersz = () => frame.evaluate(sel => Math.abs(document.querySelector(`${sel} .vdo-btn-add`).getBoundingClientRect().top - document.querySelector(`${sel} > .vpt-heading`).getBoundingClientRect().top), SEKCJA);
+  expect(await wiersz(), 'zwykły tekst: przycisk w wierszu nagłówka').toBeLessThan(12);
+  for (const width of [393, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    await frame.evaluate(sel => {
+      const sekcja = document.querySelector(sel), el = [sekcja, ...sekcja.querySelectorAll('*')].filter(n => !n.closest('svg')).map(n => ({ n, f: parseFloat(getComputedStyle(n).fontSize) }));
+      if (!sekcja.dataset.duzy) el.forEach(({ n, f }) => { n.style.setProperty('font-size', `${f * 2}px`, 'important'); n.style.setProperty('line-height', '1.4', 'important'); });
+      sekcja.dataset.duzy = '1';
+    }, SEKCJA);
+    expect(await nachodzi(), `${width} px, tekst ×2`).toBe(0);
+  }
+});
+
+test('telefon, łącze z Notatek: wpisy otyłości na ekranie w Gabinecie (trzy rozpoznania) i w Karcie w oknie', async ({ page }) => {
+  const { frame, id } = await otworz(page, nastolatek({ gh: true }), { przed: WPISY_W_DZIENNIKU });
+  await frame.evaluate(async patientId => {
+    const s = window.VildaPatientTreatmentStore.createScope({ vault: window.VildaVault, patientId, isCurrent: () => true });
+    for (const name of ['Fikcyjna niedoczynność przysadki', 'Fikcyjna otyłość prosta', 'Fikcyjne nadciśnienie tętnicze']) await s.createDiagnosis({ name, code: '', status: 'active', dateISO: '2026-10-19' });
+    s.dispose();
+  }, id);
+  await expect(frame.locator(`${ROOT} .vpt-dx-chip`)).toHaveCount(3);
+  await showCardTab(frame, 'notes');
+  await frame.locator(`${NATIVE} .vilda-ob-dz-notes-link button`).tap();
+  await expect(frame.locator(SEKCJA).getByRole('tab', { name: /^Wpisy/ })).toBeFocused();
+  await expect.poll(() => fokusWidac(frame)).toBe(true); await expect(frame.locator(`${NAGLOWEK} h4`)).toBeInViewport();
+  await otworzOkno(frame, id, 'notes');
+  await frame.locator(`${OKNO} .vilda-ob-dz-notes-link button`).tap();
+  await expect(wKarcieWOknie(frame).getByRole('tab', { name: /^Wpisy/ })).toBeFocused();
+  await expect.poll(() => fokusWidac(frame)).toBe(true); await expect(wKarcieWOknie(frame).locator('.vpt-heading h4')).toBeInViewport();
 });
