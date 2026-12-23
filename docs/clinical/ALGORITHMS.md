@@ -16672,6 +16672,33 @@ Migotanie jest **starsze** od obu zmian, a numer kolejny wersji je złagodził. 
 
 **Zakres i regresje.** Zmienia się wyłącznie śledzenie rzeczywistej edycji po ustaleniu referencji. Bez zmiany pomiarów, norm, centyli, formatu pacjenta i zapisu do sejfu. `tests/unit/save-status-paused-edit.test.mjs` rozdziela formularz od zapisanej migawki sesji i sprawdza starą migawkę przy zwykłej edycji, koniec/przedłużenie pauzy oraz unieważnienie kontekstu przed aktualizacją sesji. `tests/e2e/odtworzenie-wiek-pomiaru.spec.mjs` zawiera dodatkowy scenariusz: zapisany pacjent → pauza → ta sama masa (nadal zapisano) → pauza → nowa masa (niezapisane zmiany).
 
+### P-WPIS-PRZED-BAZA — wartość wpisana zaraz po otwarciu wizyty, 2026-12-23
+
+**Problem.** Po wczytaniu karty wskaźnik zapisu ustala bazę porównania z formularza,
+co najmniej 150 ms po zdarzeniu wczytania albo odtworzenia. Na obciążonym komputerze
+trwało to dłużej. Masa wpisana przed tą chwilą trafiała do bazy i miała stan „Zapisano”,
+choć w kartotece zostawała poprzednia. „Zapisz” i „Zakończ wizytę” użyte później
+zapisywały ją poprawnie. „Zapisz” kliknięte w Gabinecie przed ustaleniem bazy odpowiada
+„Poczekaj chwilę i spróbuj ponownie”, a zaraz potem wizyta miała napis „Zapisano”.
+Zmiana pacjenta, zamknięcie karty i odświeżenie strony nie ostrzegały,
+więc wartość mogła przepaść. Tę granicę zostawiono wcześniej w P-KREATOR-ZAPIS-PAUZA.
+
+**Reguła.** Dopóki baza nie jest ustalona, wskaźnik odczytuje formularz tuż przed
+pierwszą zmianą użytkownika (dotknięcie, klawisz, zapowiedź wpisu). Jeżeli użytkownik
+coś zmienił, bazą jest ten odczyt. Jeżeli niczego nie zmienił, baza powstaje jak dotąd,
+po zakończeniu odtwarzania. Samo kliknięcie, zdarzenia aplikacji i wpis w wyszukiwarce
+pacjentów nie są zmianą. Gdy formularza nie dało się jeszcze odczytać, wpis ma stan
+„Niezapisane zmiany”. Każde kolejne wczytanie zaczyna od nowa.
+
+**Zakres i regresje.** Bez zmiany wzorów, norm, danych pacjenta i zapisu do sejfu.
+Przypadek fikcyjny: masa z wizyty 29,5 kg, wpis 31,5 kg przed ustaleniem bazy —
+oczekiwany stan „Niezapisane zmiany”, w bazie 29,5 kg; powrót do 29,5 kg daje „Zapisano”.
+Zmiana bez zdarzenia wpisu użytkownika (np. „Reset” w SGA) w tym krótkim czasie nadal może wejść do bazy.
+Testy: `tests/unit/save-status-wpis-przed-baza.test.mjs`
+i `tests/e2e/wpis-przed-baza-zapisu.spec.mjs` (test sam zwalnia ustalenie bazy,
+więc nie zależy od szybkości komputera).
+Status: decyzja właściciela z 2026-12-23. W razie wątpliwości wskaźnik ostrzega.
+
 ### P-SESJA-AKTYWNY-AUTOR — ukryty panel nie zastępuje bieżącej wizyty, 2026-11-06
 
 **Przyczyna.** Syntetyczny przypadek „Nowy pomiar” ujawnił zapis ze starszej,
