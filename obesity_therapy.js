@@ -101,8 +101,8 @@
         // Dorośli
         msgs.push('Dorośli: wskazanie ChPL – BMI ≥30 kg/m² lub BMI ≥27 kg/m² z co najmniej jednym schorzeniem związanym z masą ciała.');
         if (Number.isFinite(bmi)) {
-          if (bmi < 27) msgs.push('Uwaga: BMI <27 kg/m² – poza wskazaniem ChPL.');
-          else if (bmi < 30) msgs.push('BMI 27–29,9 kg/m²: wg ChPL wymagane współistniejące schorzenie związane z masą ciała.');
+          if (bmi < 27) msgs.push('Uwaga: BMI <27 kg/m² – rozpoczęcie leczenia byłoby poza wskazaniem ChPL. U pacjenta już leczonego liczy się BMI na początku leczenia.');
+          else if (bmi < 30) msgs.push('BMI 27–29,9 kg/m² na początku leczenia: wg ChPL wymagane współistniejące schorzenie związane z masą ciała.');
         }
         return msgs;
       }
@@ -161,9 +161,10 @@
         // Dorośli
         msgs.push('Dorośli: wskazanie ChPL – BMI ≥30 kg/m² lub BMI ≥27 kg/m² z co najmniej jednym schorzeniem związanym z masą ciała.');
         if (Number.isFinite(bmi)) {
-          if (bmi < 27) msgs.push('Uwaga: BMI <27 kg/m² – poza wskazaniem ChPL.');
-          else if (bmi < 30) msgs.push('BMI 27–29,9 kg/m²: wg ChPL wymagane współistniejące schorzenie związane z masą ciała.');
+          if (bmi < 27) msgs.push('Uwaga: BMI <27 kg/m² – rozpoczęcie leczenia byłoby poza wskazaniem ChPL. U pacjenta już leczonego liczy się BMI na początku leczenia.');
+          else if (bmi < 30) msgs.push('BMI 27–29,9 kg/m² na początku leczenia: wg ChPL wymagane współistniejące schorzenie związane z masą ciała.');
         }
+        if (ageYears >= 75) msgs.push('Uwaga: w wieku 75 lat i powyżej nie zaleca się stosowania Saxendy – ograniczone doświadczenie (ChPL, pkt 4.2).');
         (function (sentence) { if (sentence) msgs.push(sentence); })(criteriaGroupSentence('saxenda', ageYears));
         return msgs;
       }
@@ -177,7 +178,12 @@
         missedDose: 'Jeśli pominięto dawkę: pominiętej dawki nie przyjmować, a kolejną dawkę przyjąć o zwykłej porze. Nie należy stosować dawki podwójnej w celu uzupełnienia pominiętej dawki.',
         info: [
           'Tabletki połykać w całości (nie kruszyć/nie dzielić/nie żuć).',
-          'W trakcie leczenia przyjmuj lek regularnie, zgodnie ze schematem zwiększania dawki.'
+          'W trakcie leczenia przyjmuj lek regularnie, zgodnie ze schematem zwiększania dawki.',
+          'Nerki: umiarkowane lub ciężkie zaburzenia czynności – maks. 2 tabl./dobę (ChPL, pkt 4.2); schyłkowa niewydolność – przeciwwskazanie (ChPL, pkt 4.3).',
+          'Wątroba (skala Childa-Pugha): lekkie zaburzenia czynności – maks. 2 tabl./dobę; umiarkowane – stosowanie niezalecane (ChPL, pkt 4.2); ciężkie – przeciwwskazanie (ChPL, pkt 4.3).',
+          'Schemat przy maks. 2 tabl./dobę: 1. tydzień 1 tabl. rano, od 2. tygodnia 1 rano + 1 wieczorem, bez dalszego zwiększania (ChPL, pkt 4.2).',
+          'Wiek powyżej 65 lat: stosować ostrożnie; powyżej 75 lat: stosowanie niezalecane (ChPL, pkt 4.2).',
+          'Pozostałe przeciwwskazania: ChPL, pkt 4.3.'
         ],
         sources: [
           { label: 'Mysimba – EMA: Product information (SmPC, Annex I) [PDF]', url: 'https://www.ema.europa.eu/en/documents/product-information/mysimba-epar-product-information_en.pdf' },
@@ -200,9 +206,12 @@
 
         msgs.push('Dorośli: wskazanie ChPL – BMI ≥30 kg/m² lub BMI ≥27 kg/m² z co najmniej jednym schorzeniem związanym z masą ciała (np. cukrzyca typu 2, dyslipidemia, kontrolowane NT).');
         if (Number.isFinite(bmi)) {
-          if (bmi < 27) msgs.push('Uwaga: BMI <27 kg/m² – poza wskazaniem ChPL.');
-          else if (bmi < 30) msgs.push('BMI 27–29,9 kg/m²: wg ChPL wymagane współistniejące schorzenie związane z masą ciała.');
+          if (bmi < 27) msgs.push('Uwaga: BMI <27 kg/m² – rozpoczęcie leczenia byłoby poza wskazaniem ChPL. U pacjenta już leczonego liczy się BMI na początku leczenia.');
+          else if (bmi < 30) msgs.push('BMI 27–29,9 kg/m² na początku leczenia: wg ChPL wymagane współistniejące schorzenie związane z masą ciała.');
         }
+        msgs.push('Zaburzenia czynności nerek lub wątroby mogą wymagać mniejszej dawki (maks. 2 tabl./dobę) albo wykluczać lek (ChPL, pkt 4.2 i 4.3). „Zalecenia” podają zwykły schemat – wtedy trzeba go zmienić przed wydaniem pacjentowi.');
+        // Karta zna tu tylko pełne lata, więc uwaga stoi od ukończonych 75 lat, a zdanie mówi „powyżej 75 lat” jak ChPL.
+        if (ageYears >= 75) msgs.push('Uwaga: powyżej 75 lat stosowanie Mysimby jest niezalecane (ChPL, pkt 4.2).');
         (function (sentence) { if (sentence) msgs.push(sentence); })(criteriaGroupSentence('mysimba', ageYears));
         return msgs;
       }
@@ -240,8 +249,8 @@
 
         msgs.push('Dorośli: wskazanie ChPL – BMI ≥30 kg/m² lub BMI ≥27 kg/m² z co najmniej jednym schorzeniem związanym z masą ciała.');
         if (Number.isFinite(bmi)) {
-          if (bmi < 27) msgs.push('Uwaga: BMI <27 kg/m² – poza wskazaniem ChPL.');
-          else if (bmi < 30) msgs.push('BMI 27–29,9 kg/m²: wg ChPL wymagane współistniejące schorzenie związane z masą ciała.');
+          if (bmi < 27) msgs.push('Uwaga: BMI <27 kg/m² – rozpoczęcie leczenia byłoby poza wskazaniem ChPL. U pacjenta już leczonego liczy się BMI na początku leczenia.');
+          else if (bmi < 30) msgs.push('BMI 27–29,9 kg/m² na początku leczenia: wg ChPL wymagane współistniejące schorzenie związane z masą ciała.');
         }
         (function (sentence) { if (sentence) msgs.push(sentence); })(criteriaGroupSentence('mounjaro', ageYears));
         return msgs;
@@ -556,6 +565,7 @@
             text: 'Dawkę należy stopniowo zwiększać w ciągu 4 tygodni do dawki docelowej 2 tabletki rano i 2 tabletki wieczorem (maks. 4 tabletki/dobę) wg następującego schematu:',
             bullets
           },
+          { text: 'O chorobie nerek lub wątroby należy powiedzieć lekarzowi przed rozpoczęciem leczenia. Zależnie od jej nasilenia lekarz może zalecić mniejszą dawkę albo zdecydować, że ten lek nie jest odpowiedni.' },
           { text: product.dosing?.missedDose || 'Jeśli pominięto dawkę: nie należy stosować dawki podwójnej.' },
           ...criteriaPatientSentences('mysimba', age).map((sentence) => ({ text: sentence })),
           lifestylePoint

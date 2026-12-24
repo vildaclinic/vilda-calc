@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.887';
+const SW_VERSION = '1.1.888';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -177,6 +177,7 @@ const CORE_SHELL_URLS = [
   '/style.css?v=101',
   '/lab_clinical_panels.js?v=141',
   '/lab_clinical_panels.js?v=143',
+  '/lab_clinical_panels.js?v=144',
   // DEFER-P1c: bloki inline wyniesione do plików defer (39 szt.)
   '/inline_docpro_00.js?v=1',
   '/inline_docpro_03.js?v=1',
@@ -5065,6 +5066,7 @@ const OPTIONAL_ASSETS = [
   '/obesity_therapy.js?v=16',
   '/obesity_therapy.js?v=17',
   '/obesity_therapy.js?v=18',
+  '/obesity_therapy.js?v=19',
   '/obesity_therapy_monitor.js',
   '/obesity_therapy_monitor.js?v=1',
   '/obesity_therapy_monitor.js?v=2',
@@ -6177,6 +6179,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_postepy_doroslego_dane.js?v=2',
   '/vilda_postepy_doroslego_dane.js?v=3',
   '/vilda_postepy_doroslego_dane.js?v=4',
+  '/vilda_postepy_doroslego_dane.js?v=5',
   '/vilda_obwod_talii_dane.js?v=1',
   '/vilda_obwod_talii.js?v=1',
   '/vilda_postepy_doroslego.js?v=1',
