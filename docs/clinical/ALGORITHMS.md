@@ -19424,20 +19424,21 @@ oknie, a nie tylko w drugim. Było tak od włączenia Gabinetu (29.11.2026).
 
 | Co zmieniono po otwarciu wizyty | Nowa, niezapisana wizyta po odświeżeniu | Korekta wizyty po odświeżeniu |
 |---|---|---|
-| nic albo inną wizytę, bez zmiany danych kartoteki | wraca, jak dotąd | wraca, jak dotąd |
+| nic albo inną wizytę, bez zmiany danych kartoteki i poza przypadkiem z trzeciego wiersza | wraca, jak dotąd | wraca, jak dotąd |
 | wizytę, z której otwarto formularz | wraca; o pomiary pyta przy zapisie brama P14 | wpis widoczny, zapis wyłączony |
-| tę samą albo nowszą wizytę, w Karcie na osobnej stronie „Klirens” (bez powłoki) | wpis widoczny, zapis wyłączony | wpis widoczny, zapis wyłączony, gdy zmieniono tę wizytę |
+| tę samą albo ostatnio zapisaną wizytę, w Karcie na osobnej stronie „Klirens” lub DocPro (bez powłoki) | wpis widoczny, zapis wyłączony | wpis widoczny, zapis wyłączony, gdy zmieniono tę wizytę |
 | dane kartoteki (data urodzenia, imię, nazwisko, płeć, a gdy pacjent nie ma osobno zapisanej kartoteki, także wzrost rodziców i pozostałe dane stałe z wizyty) | wpis widoczny, zapis wyłączony | wraca, jak dotąd |
 | tę wizytę usunięto do kosza albo już zapisano | wpis widoczny, zapis wyłączony | wpis widoczny, zapis wyłączony |
 
 - Nowa wizyta wraca z pierwotną podstawą: sejf dostaje numer wersji i chwilę zmiany, z którymi otwarto formularz, nigdy
   bieżące. Dlatego porównuje obie wersje, a cudza zmiana nie znika bez pytania. Historie z chwili otwarcia pochodzą
   z danych wczytanych wtedy do formularza.
-- Te dane muszą naprawdę pochodzić z chwili otwarcia. Pomiar poprawiony w Karcie na osobnej stronie „Klirens” (aplikacja
-  bez powłoki `app.html`) podmienia je na nową wersję. Sejf uznałby wtedy stary pomiar z formularza za zmianę lekarza
-  i cofnąłby poprawkę bez pytania. Nowa wizyta nie wraca więc do zapisu, gdy wczytane dane należą do innej wizyty, są
-  nowsze niż wersja, z której otwarto formularz, albo takie same jak wersja poprawiona. Dotyczy to także wizyty
-  źródłowej bez zmian: strona „Klirens” wczytuje najnowszą wizytę, również zapisaną w tym czasie w drugim oknie. Chwile
+- Te dane muszą naprawdę pochodzić z chwili otwarcia. Pomiar poprawiony w Karcie na osobnej stronie „Klirens” lub
+  DocPro (aplikacja bez powłoki `app.html`) podmienia je na nową wersję. Sejf uznałby wtedy stary pomiar z formularza
+  za zmianę lekarza i cofnąłby poprawkę bez pytania. Nowa wizyta nie wraca więc do zapisu, gdy wczytane dane należą do
+  innej wizyty, są nowsze niż wersja, z której otwarto formularz, albo takie same jak wersja poprawiona. Dotyczy to
+  także wizyty źródłowej bez zmian: taka strona wczytuje ostatnio zapisaną wizytę, również zapisaną w tym czasie w
+  drugim oknie albo wizytę z wcześniejszą datą. Komunikat mówi wtedy ogólnie, że zapis wizyty uległ zmianie. Chwile
   porównuje się w obrębie jednego zapisu, więc spieszący się zegar drugiego urządzenia nie blokuje wizyty. W powłoce
   Karta otwiera się na Starcie, który swoich danych nie podmienia.
 - Nowa wizyta nie wraca do zapisu, gdy nie ma pewnej podstawy: brak chwili zmiany albo skrótu wersji, brak danych,
@@ -19481,6 +19482,9 @@ wtedy, gdy lekarz nic nie wpisał albo wizyta jest już zapisana: inaczej lekarz
 - W DocPro wpis jest widoczny w jego polach. Powód odmowy pokazuje się na Starcie, więc gdy lekarz odświeżył stronę
   w DocPro, nie widzi go od razu. „Zapisz zmiany” jest wtedy wyłączone, jak dotąd.
 - Konto bez PRO nie ma Gabinetu. Po odświeżeniu formularz wraca i zapis działa, jak dotąd.
+- Chwila zmiany wersji źródłowej obejmuje także przypięcie gwiazdką. Gdy gwiazdka jest późniejsza niż poprawka z
+  drugiego urządzenia, a osobna strona „Klirens” lub DocPro wczytała wersję między nimi, wizyta może wrócić do zapisu z
+  tą wersją jako podstawą. Potrzeba kilku rzadkich zdarzeń naraz; przed tą zmianą nie było tu żadnej ochrony.
 - Gdy przeglądarka nie potrafi odczytać zaszyfrowanej informacji o otwartej wizycie, po odświeżeniu nie ma ani wizyty,
   ani powodu. Zapis jest wtedy wyłączony, jak dotąd.
 
