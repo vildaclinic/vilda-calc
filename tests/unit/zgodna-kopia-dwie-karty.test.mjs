@@ -22,14 +22,15 @@ const kartoteka = (pro, dawne) => ({
 const tylkoPro = d => { d.win.VildaGrowthMode = { pro: () => true, free: () => false, pending: () => false }; };
 
 // Nowa wizyta otwarta z ostatniej zapisanej, z własnym pomiarem 210 mies., 169 cm.
-async function nowaWizyta(v, id) {
+async function nowaWizyta(v, id, zmien = () => {}, dzien = '2026-12-17') {
   const zrodlo = (await v.getPatientVisits(id))[0], contentDigest = await v.visitContentDigest(zrodlo.payload);
   const profil = (await v.getPatient(id)).profile, baza = kopia(zrodlo.payload);
   delete baza._visitCorrection;
   const formularz = kopia(baza);
-  formularz.visit = wizyta('2026-12-17', id);
+  formularz.visit = wizyta(dzien, id);
   Object.assign(formularz.user, { age: 17, ageMonths: 6, height: 169, weight: 58 });
   delete formularz.user.measurementUid;
+  zmien(formularz.advanced.data.measurements);
   return async () => {
     const pytania = [];
     v.setSaveConflictResolver(info => { pytania.push(...info.foreign.map(x => [x.rodzaj, x.pomiar.ageMonths, x.pomiar.height])); return 'scal'; });
@@ -41,6 +42,24 @@ async function nowaWizyta(v, id) {
     return { pytania, zapis };
   };
 }
+
+const wiersze = zapis => zapis.advanced.data.measurements.map(row => [row.ageMonths, row.height, row.weight, row.boneAgeYears]);
+const seriaPro = zDniem => SERIA.map(([ageMonths, height, weight, boneAgeYears], k) => ({ ageMonths, ageYears: ageMonths / 12, height, weight, boneAgeYears,
+  ...(zDniem && { dateISO: `${2020 + 2 * k}-06-17` }) }));
+const seriaDawna = pro => pro.map(({ boneAgeYears, dateISO, ...row }) => row);
+
+// Dwa urządzenia jednego fikcyjnego konta. `starsze` ma sejf sprzed tej warstwy.
+async function urzadzenieKonta(starsze) {
+  const poprzedni = starsze && restoreMatchingCopyVaultBaseline(readFileSync(new URL('../../vilda_vault.js', import.meta.url), 'utf8'));
+  const d = await urzadzenie({ krypto: false, zrodla: starsze && { 'vilda_vault.js': win => {
+    for (const plik of ['vilda_init.js', 'vilda_sync_epoch.js', 'vilda_patient_record_crypto.js', 'vilda_patient_record_history.js']) loadBrowserScript(plik, win);
+    new Function('window', 'globalThis', poprzedni)(win, win);
+  } } });
+  d.v.lock();
+  await profilTegoSamegoKonta(d.win, d.A.haslo, { label: 'Fikcyjna lekarka', iterations: 10000 });
+  return d;
+}
+const przeslij = async (z, na) => na.v.mergeSyncPayload(await z.v.exportSyncPayload());
 
 async function historiaPoPoprawce(poprawka, sprzeczne, zDniem) {
   const d = await urzadzenie({ krypto: false }), v = d.v;
@@ -64,7 +83,7 @@ async function historiaPoPoprawce(poprawka, sprzeczne, zDniem) {
   const tempo = d.win.VildaTempoWzrastania.policz(d.win.VildaGrowthHistory.tempoMeasurements(zapis),
     { ageMonths: 210, height: 169, weight: 58, uid: 'm-visit-' + zapis.visit.visitId, ...(zDniem && { dateISO: '2027-06-17' }) }, 'M');
   const bezUid = JSON.parse(JSON.stringify(tempo, (klucz, wartosc) => klucz === 'uid' ? undefined : wartosc));
-  return { pytania, wiersze: zapis.advanced.data.measurements.map(row => [row.ageMonths, row.height, row.weight, row.boneAgeYears]), tempo: bezUid };
+  return { pytania, wiersze: wiersze(zapis), tempo: bezUid };
 }
 
 describe('P-ZGODNA-KOPIA: poprawka pomiaru podczas otwartej nowej wizyty', () => {
@@ -88,31 +107,61 @@ describe('P-ZGODNA-KOPIA: poprawka pomiaru podczas otwartej nowej wizyty', () =>
   });
 
   // Aktualizacja nie dociera wszędzie naraz. Na starszym urządzeniu lekarz jeszcze odpowiada, a odpowiedź nadaje własne identyfikatory.
-  it('odpowiedź z urządzenia bez aktualizacji nie powiela historii w wizycie otwartej na nowszym', async () => {
-    const urzadzenieKonta = async zrodla => {
-      const d = await urzadzenie({ krypto: false, zrodla });
-      d.v.lock();
-      await profilTegoSamegoKonta(d.win, d.A.haslo, { label: 'Fikcyjna lekarka', iterations: 10000 });
-      return d;
-    };
-    const poprzedni = restoreMatchingCopyVaultBaseline(readFileSync(new URL('../../vilda_vault.js', import.meta.url), 'utf8'));
-    const nowe = await urzadzenieKonta(), starsze = await urzadzenieKonta({ 'vilda_vault.js': win => {
-      for (const plik of ['vilda_init.js', 'vilda_sync_epoch.js', 'vilda_patient_record_crypto.js', 'vilda_patient_record_history.js']) loadBrowserScript(plik, win);
-      new Function('window', 'globalThis', poprzedni)(win, win);
-    } });
-    const pro = SERIA.map(([ageMonths, height, weight, boneAgeYears]) => ({ ageMonths, ageYears: ageMonths / 12, height, weight, boneAgeYears }));
-    const { patientId: id, snapshotId } = await nowe.v.savePatient(kartoteka(pro, pro.map(({ boneAgeYears, ...row }) => row)), { dedup: false });
-    await starsze.v.mergeSyncPayload(await nowe.v.exportSyncPayload());
+  it.each([
+    ['bez zmian: bez pytania i bez powieleń', false, undefined, undefined, [], SERIA],
+    ['wzrost zmieniony w formularzu, wiek kostny poprawiony na starszym: obie zmiany zostają', true, { height: 166.5 }, { boneAgeYears: 16 },
+      [['zmieniony', 198, 166.5]], [...SERIA.slice(0, 3), [198, 166.5, 56, 16]]],
+  ])('odpowiedź z urządzenia bez aktualizacji, %s', async (_, zDniem, wFormularzu, naStarszym, pytaniaZapisu, historia) => {
+    const nowe = await urzadzenieKonta(false), starsze = await urzadzenieKonta(true), pro = seriaPro(zDniem);
+    const { patientId: id, snapshotId } = await nowe.v.savePatient(kartoteka(pro, seriaDawna(pro)), { dedup: false });
+    await przeslij(nowe, starsze);
     tylkoPro(nowe); tylkoPro(starsze);
     expect(await nowe.v.getGrowthReview(id, snapshotId, biezaca)).toBeNull();
-    const zapisz = await nowaWizyta(nowe.v, id);
+    const zapisz = await nowaWizyta(nowe.v, id, rows => Object.assign(rows[3], wFormularzu));
     const pytanie = await starsze.v.getGrowthReview(id, snapshotId, biezaca);
     expect(pytanie.items).toHaveLength(4);
-    await starsze.v.resolveGrowthHistory(id, pytanie.ref, pytanie.items.map(item => ({ action: 'one', target: item.candidates[0].index })), biezaca);
-    await nowe.v.mergeSyncPayload(await starsze.v.exportSyncPayload());
+    await starsze.v.resolveGrowthHistory(id, pytanie.ref, pytanie.items.map(item =>
+      ({ action: item.candidates[0].same ? 'one' : 'keep', target: item.candidates[0].index })), biezaca);
+    if (naStarszym) {
+      const wpis = (await starsze.v.listPatientTimelineEvents(id)).find(e => e.type === 'measurement' && e.ageMonths === 198);
+      await starsze.v.updateMeasurementRow(id, wpis.rowRef, naStarszym);
+    }
+    await przeslij(starsze, nowe);
     expect((await nowe.v.getPatientVisits(id))[0].payload.advanced.data.measurements.every(row => /^m-review-/.test(row.uid))).toBe(true);
     const { pytania, zapis } = await zapisz();
+    expect(pytania).toEqual(pytaniaZapisu);
+    expect(wiersze(zapis)).toEqual(historia);
+  });
+
+  // Najpóźniejsza wizyta ma tylko tabelę PRO, więc jej wiersze zostają bez identyfikatora. Wizyta z wcześniejszą datą, zapisana po niej,
+  // ma obie tabele i dostaje identyfikatory przy odczycie. Brama porównuje formularz właśnie z nią.
+  it('zapisana wizyta z nadanymi identyfikatorami nie powiela historii formularza, który ich nie ma', async () => {
+    const d = await urzadzenie({ krypto: false }), v = d.v, pro = seriaPro();
+    const pozniejsza = kartoteka(pro, []);
+    delete pozniejsza.growthBasic;
+    const { patientId: id } = await v.savePatient(pozniejsza, { dedup: false });
+    await new Promise(resolve => { setTimeout(resolve, 5); });
+    await v.savePatient({ ...kartoteka(pro, seriaDawna(pro)), visit: wizyta('2026-03-17', id) }, { patientId: id, dedup: false });
+    tylkoPro(d);
+    const [zrodlo, wczesniejsza] = await v.getPatientVisits(id);
+    expect(zrodlo.payload.advanced.data.measurements.some(row => row.uid)).toBe(false);
+    expect(wczesniejsza.payload.advanced.data.measurements.every(row => /^m-para-/.test(row.uid))).toBe(true);
+    const { pytania, zapis } = await (await nowaWizyta(v, id))();
     expect(pytania).toEqual([]);
-    expect(zapis.advanced.data.measurements.map(row => [row.ageMonths, row.height, row.weight, row.boneAgeYears])).toEqual(SERIA);
+    expect(wiersze(zapis)).toEqual(SERIA);
+  });
+
+  it('nowy pomiar o tych samych liczbach nie znika, gdy dawny zmienił miesiąc i zachował identyfikator', async () => {
+    const d = await urzadzenie({ krypto: false }), v = d.v, pro = seriaPro();
+    const { patientId: id } = await v.savePatient(kartoteka(pro, seriaDawna(pro)), { dedup: false });
+    tylkoPro(d);
+    const zapisz = await nowaWizyta(v, id);
+    await (await nowaWizyta(v, id, rows => {
+      Object.assign(rows[3], { ageMonths: 197, ageYears: 197 / 12 });
+      rows.push({ ageMonths: 198, ageYears: 16.5, height: 167, weight: 56, uid: 'm-nowy-pomiar' });
+    }, '2026-09-20'))();
+    const { pytania, zapis } = await zapisz();
+    expect(pytania).toEqual([['dodany', 198, 167]]);
+    expect(zapis.advanced.data.measurements.filter(row => row.uid === 'm-nowy-pomiar')).toHaveLength(1);
   });
 });

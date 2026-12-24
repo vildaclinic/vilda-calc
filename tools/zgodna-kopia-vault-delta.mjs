@@ -5,10 +5,10 @@ import { createHash } from 'node:crypto';
 // row when it is the only one of its month, the PRO history also has only one row of
 // that month, and both say the same. The PRO row alone may have the day and the bone
 // age. The accepted record gets the identifiers an answer used to give. The save gate
-// (BbaDawny) treats such an identifier as none. The original still goes to the
-// encrypted archive with the first correction.
+// (BbaDawny) reads such an identifier in the base copy as none. The original still
+// goes to the encrypted archive with the first correction.
 const base = '8f3666a0300665151b706bfc0c10313c49a1c04be10896751a42dc0fafd885ce';
-const integrated = 'efadb71453126a7e118b797c04f946bf7fcb3bbc421419909390c494e53e8733';
+const integrated = '1477a8f3d50b6040fbd6299dc8cddcaef5750c5f260a4a1b9507667077783cc4';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const marker = 'P-ZGODNA-KOPIA';
 const edits = [
@@ -86,10 +86,15 @@ const edits = [
    "    return ((seed ^ seed >>> 13) >>> 0).toString(16).padStart(8,'0');\n" +
    "  }\n"],
   // The save gate. An answer given on a device that is not updated yet has its own identifiers.
-  ["    const pasuje = t => qe(t).filter(x => Bb7(x) === S), z = pasuje(baza), F = pasuje(formularz);\n",
-   "    // P-ZGODNA-KOPIA: identyfikator nadany przy odczycie znaczy tu tyle, co jego brak.\n" +
-   "    const pasuje = t => qe(t).filter(x => Bb7(String(x.uid).startsWith('m-para-') ? {...x, uid: null} : x) === S),\n" +
-   "      z = pasuje(baza), F = pasuje(formularz);\n"],
+  // Only the base copy is read without the given identifier. The form row keeps it.
+  ["    const pasuje = t => qe(t).filter(x => Bb7(x) === S), z = pasuje(baza), F = pasuje(formularz);\n" +
+   "    if (!S || z.length !== 1 || !Bb4(w, z[0]) || F.length > 1 || pasuje(glowa).length ||\n",
+   "    // P-ZGODNA-KOPIA: identyfikator nadany przy odczycie kopii znaczy tyle, co jego brak. Formularz ma go dalej.\n" +
+   "    const pasuje = t => qe(t).filter(x => Bb7(x) === S),\n" +
+   "      z = qe(baza).filter(x => Bb7(String(x.uid).startsWith('m-para-') ? {...x, uid: null} : x) === S), nadany = z[0]?.uid,\n" +
+   "      F = qe(formularz).filter(x => Bb7(x) === S || nadany && x.uid === nadany);\n" +
+   "    if (!S || z.length !== 1 || !Bb4(w, z[0]) || F.length > 1 || pasuje(glowa).length ||\n" +
+   "      nadany && qe(glowa).some(x => x.uid === nadany) ||\n"],
 ];
 
 function transform(source, reverse) {

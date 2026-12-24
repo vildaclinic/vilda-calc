@@ -1647,10 +1647,12 @@ function BbaPunkt(w, e) {
 function BbaDawny(w, glowa, formularz, baza) {
   if (MeasurementUseBasic() || !w.uid) return null;
   for (const S of new Set([w, {...w, dateISO: null}].map(x => Bb7({...x, uid: null})))) {
-    // P-ZGODNA-KOPIA: identyfikator nadany przy odczycie znaczy tu tyle, co jego brak.
-    const pasuje = t => qe(t).filter(x => Bb7(String(x.uid).startsWith('m-para-') ? {...x, uid: null} : x) === S),
-      z = pasuje(baza), F = pasuje(formularz);
+    // P-ZGODNA-KOPIA: identyfikator nadany przy odczycie kopii znaczy tyle, co jego brak. Formularz ma go dalej.
+    const pasuje = t => qe(t).filter(x => Bb7(x) === S),
+      z = qe(baza).filter(x => Bb7(String(x.uid).startsWith('m-para-') ? {...x, uid: null} : x) === S), nadany = z[0]?.uid,
+      F = qe(formularz).filter(x => Bb7(x) === S || nadany && x.uid === nadany);
     if (!S || z.length !== 1 || !Bb4(w, z[0]) || F.length > 1 || pasuje(glowa).length ||
+      nadany && qe(glowa).some(x => x.uid === nadany) ||
       qe(glowa).filter(x => tn(x) === tn(w) && Bb4(x, w)).length !== 1) continue;
     if (F.length) return {z: z[0], F: F[0]};
     const znane = new Set(qe(baza).concat(qe(glowa)).map(x => x.uid)), obce = qe(formularz).filter(x => x.uid && !znane.has(x.uid)),

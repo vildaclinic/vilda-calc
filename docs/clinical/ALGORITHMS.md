@@ -59934,8 +59934,12 @@ Wynika on z pacjenta i treści wiersza (wiek, wzrost, masa, wiek kostny, dzień)
 każda karta i każde urządzenie nadaje ten sam. Własne identyfikatory się nie zmieniają,
 a wierszy z leczenia GH to nie dotyczy. Bez tego pomiar poprawiony w Historii podczas
 otwartej nowej wizyty zostawał w niej w obu wersjach. Urządzenie bez aktualizacji może
-jeszcze nadać tym samym wierszom inne identyfikatory po odpowiedzi lekarza. Brama zapisu
-rozpoznaje je wtedy po treści, jak dawne wiersze bez identyfikatora.
+jeszcze nadać tym samym wierszom inne identyfikatory po odpowiedzi lekarza. Gdy nowa
+wizyta czeka od czasu sprzed tej odpowiedzi, brama zapisu dopasowuje jej wiersze po treści,
+jak dawne wiersze bez identyfikatora. Wiersz formularza poznaje po jego identyfikatorze,
+także gdy lekarz go zmienił. Nie dopasowuje, gdy ten sam identyfikator jest nadal w zapisanej
+wizycie: wtedy to dwa pomiary. Wizyta otwarta już po takiej odpowiedzi ma identyfikatory
+lekarza i porównuje się ją jak dotąd.
 
 **Nadal pytamy**, gdy różni się choć jedna wartość, dzień badania albo wiek kostny jest
 tylko w dawnym zapisie, w miesiącu jest drugi wiersz (a pary nie wskazuje wspólny
