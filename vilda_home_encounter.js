@@ -303,6 +303,12 @@
       if (target) {
         const api = w.VildaDataImportExport;
         const accepted = api?.restoredLabVisitDraft?.(pid, value.visitId)?.();
+        // P-ZGODNA-KOPIA: an updated application can stop asking about the measurements of a visit that
+        // stayed open. Its working copy still holds the calculations back, so the button has to stay.
+        // It then opens the saved visit again (prepareGrowthReview).
+        if (editing && accepted?.growthHistoryReviewRequired === true && !working.growthReview) {
+          working.growthReview = working.growthSettled = true;
+        }
         if (api?.sameVisitArchiveContent?.(accepted, target.payload)) {
           rememberOpenedForm(working);
         }
@@ -418,6 +424,20 @@
     if (!allowed()) throw stale();
     const review = await vault.getGrowthReview(id,snapshotId,{isCurrent:allowed});
     const digest = await contentDigest;
+    if (allowed() && !review && scope.growthSettled) return {items:[], current:allowed, async submit() {
+      const decision = w.VildaSaveStatusIndicator?.getCurrentDecision?.();
+      const live = w.VildaDataImportExport.captureVisitArchiveSubmission(id,visitId);
+      if (!allowed()) throw stale();
+      if (!live || !decision?.ready || decision.state !== 'saved') {
+        throw new Error('Te pomiary nie wymagają już sprawdzenia, ale formularz zawiera zmiany. Porównaj je z zapisaną wizytą i otwórz ją ponownie.');
+      }
+      const exact = () => currentVisit() && live.isCurrent();
+      const saved = (await vault.getPatientVisits(id)).find(item => item.snapshotId === snapshotId &&
+        item.visitId === visitId && item.rev === revision && !item.payload?.growthHistoryReviewRequired);
+      if (!saved || !exact() || hasVisitConflict(saved)) throw stale();
+      if (!await loadVisit(id,'edit',saved,exact,() => current(scope) && selected() === id && w.VildaGrowthMode?.pro())) throw stale();
+      return true;
+    }};
     if (!allowed() || !review?.items?.length || review.ref.snapshotId !== snapshotId ||
         review.ref.revision !== revision || review.ref.visitId !== visitId ||
         !digest || review.ref.contentDigest !== digest) throw stale();

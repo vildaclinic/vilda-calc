@@ -977,7 +977,7 @@
         writing = true;
         commit.disabled = cancel.disabled = true;
         content.inert = true;
-        status.textContent = 'Zapisywanie decyzji…';
+        status.textContent = review.items.length ? 'Zapisywanie decyzji…' : 'Wczytywanie wizyty…';
         try {
           const applied = await review.submit(review.items.map((_,k) => choices.get(k)));
           close();
@@ -999,6 +999,8 @@
           commit.disabled = !review.current();
         }
       };
+      // Nothing to ask about any more: only the open form has to be read again from the saved visit.
+      if (!review.items.length) await commit.onclick();
     } catch (error) {
       if (!visible()) return close();
       status.textContent = error?.message || 'Nie udało się wczytać pomiarów. Sprawdź aktualność zapisu wizyty.';

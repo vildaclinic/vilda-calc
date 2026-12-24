@@ -1,8 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { createFictionalAccount, fictionalPatient, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { wybierzZakladkeKarty, czekajNaHistorie } from '../support/karta-czekanie.mjs';
 import { otworzPomiaryWzrostu } from '../support/gabinet-gh-wzrost.mjs';
+import { saveVisit } from '../support/visit-identity-fixture.mjs';
+import { restoreMatchingCopyVaultBaseline } from '../../tools/zgodna-kopia-vault-delta.mjs';
 
 test.setTimeout(150_000);
 test.beforeEach(async ({page}) => {
@@ -128,9 +131,120 @@ test('Poprawny wpis ze starszej wersji bez daty nie wymaga żadnej decyzji', asy
   expect(await stored(frame,id)).toEqual(before);
 });
 
-test('Stary podwójny wpis. Odroczenie bez zapisu, jawne rozstrzygnięcie i ponowne otwarcie', async ({page}) => {
+// P-ZGODNA-KOPIA. Zgłoszenie właściciela z 24.12.2026: sześć pytań o pomiary, które w obu tabelach są takie same.
+// Układ jak w zgłoszeniu, liczby zmyślone.
+const SERIES = [[80,114,20,5],[104,125,25,7],[126,134,31,9],[150,148,40,11.5],[172,160,48,13.5],[198,167,56,15.5]];
+// Dzień badania zgodny z datą urodzenia 10.06.2009 i wiekiem w pełnych miesiącach.
+const day = ageMonths => `${2009 + Math.floor((ageMonths + 5) / 12)}-${String((ageMonths + 5) % 12 + 1).padStart(2,'0')}-17`;
+async function reportedVisit(frame, dated = false) {
+  const old = fictionalPatient({sex:'M',firstName:'Tadeusz',age:17,height:169,weight:58});
+  Object.assign(old.user,{dobISO:'2009-06-10',measuredAtISO:'2026-12-17',ageMonths:6});
+  old.advanced.data.measurements = SERIES.map(([ageMonths,height,weight,boneAgeYears]) => ({ageMonths,ageYears:ageMonths/12,height,weight,boneAgeYears,
+    ...(dated && {dateISO:day(ageMonths)})}));
+  old.growthBasic = {data:{measurements:SERIES.map(([ageMonths,height,weight]) => ({ageMonths,ageYears:ageMonths/12,height,weight}))}};
+  return frame.evaluate(async payload => {
+    const mode = window.VildaGrowthMode;
+    try {
+      delete window.VildaGrowthMode;
+      payload.visit = window.VildaVisitContext.create({clinicalDateISO:'2026-12-17'});
+      return (await window.VildaVault.savePatient(payload,{dedup:false})).patientId;
+    } finally { window.VildaGrowthMode = mode; }
+  },old);
+}
+const series = payload => rows(payload).map(r => [r.ageMonths,r.height,r.weight,r.boneAgeYears]);
+const pendingReview = (frame,id) => frame.evaluate(pid => [window.VildaGrowthHistory.pending(),
+  window.VildaHomeEncounter.growthReviewPending(pid),window.advancedGrowthData?.growthVelocity ?? null],id);
+
+for (const dated of [false,true]) test(`Zgłoszona historia sześciu takich samych pomiarów${dated ? ', dzień badania tylko w PRO' : ''}. Bez pytań, z tempem wzrastania i z kompletem po korekcie`, async ({page}) => {
   const frame = await account(page);
-  const {id,point} = await olderVisit(frame,false);
+  const id = await reportedVisit(frame,dated);
+  const days = SERIES.map(([ageMonths]) => dated ? day(ageMonths) : undefined);
+  await openPatientOverview(frame,id);
+  const before = await stored(frame,id);
+  expect(before).not.toHaveProperty('growthHistoryReviewRequired');
+  expect(before).not.toHaveProperty('growthBasic');
+  expect(series(before)).toEqual(SERIES);
+  expect(rows(before).map(r => r.dateISO)).toEqual(days);
+  await expect(frame.locator('#vhomeGabinetHeader [data-review-growth]')).toBeHidden();
+  // 167 cm rok przed wizytą, 169 cm na wizycie.
+  await expect(velocity(frame)).toContainText('2,0 cm/rok');
+  await openVisitAnalysis(frame,'restore');
+  // Z dniami: 2 cm w 365 dni, w przeliczeniu na rok 365,25 dnia.
+  await expect.poll(() => pendingReview(frame,id)).toEqual([false,false,expect.closeTo(dated ? 2 * 365.25 / 365 : 2,8)]);
+  await expect(frame.locator('#gbGrowthReview')).toHaveCount(0);
+  const table = await otworzPomiaryWzrostu(frame);
+  await expect(table.locator('[data-growth-history-field="4"]')).toHaveCount(SERIES.length);
+  await button(table,'Anuluj').click();
+  await expect(table).toBeHidden();
+  expect(await stored(frame,id)).toEqual(before);
+  // Pierwsza korekta zapisuje się bez rozstrzygania i odkłada oryginał do archiwum.
+  await frame.locator('#weight').evaluate(field => {
+    field.value = '58.5';
+    for (const type of ['input','change']) field.dispatchEvent(new Event(type,{bubbles:true}));
+  });
+  await expect.poll(() => frame.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state)).toBe('dirty');
+  const corrected = await saveVisit(page,frame,id);
+  expect(corrected.payload.user.weight).toBe(58.5);
+  const after = await stored(frame,id);
+  expect(series(after)).toEqual(SERIES);
+  expect(rows(after).map(r => [r.uid,r.dateISO])).toEqual(rows(before).map((r,k) => [r.uid,days[k]]));
+  const archive = await frame.evaluate(async pid => (await window.VildaVault.exportSyncPayload()).patients
+    .find(p => p.patientId === pid).snapshots[0].payload._visitCorrection.growth.originals,id);
+  expect(archive).toHaveLength(1);
+  expect(archive[0]).toMatchObject({choices:null,original:{growthBasic:{data:{measurements:SERIES.map(([ageMonths]) => ({ageMonths}))}}}});
+  await checkIsolation(frame);
+});
+
+test.describe('Aktualizacja aplikacji, gdy wizyta z dawnym pytaniem jest otwarta', () => {
+  test.use({serviceWorkers:'block'});
+  for (const changed of [false,true]) test(changed ? 'Niezapisana zmiana. Przycisk zostaje, a formularz nie jest nadpisany' :
+    'Jedno kliknięcie „Sprawdź pomiary” wznawia obliczenia bez pytań', async ({page}) => {
+    const file = url => url.pathname.endsWith('/vilda_vault.js');
+    const previous = restoreMatchingCopyVaultBaseline(readFileSync(new URL('../../vilda_vault.js',import.meta.url),'utf8'));
+    await page.route(file, route => route.fulfill({contentType:'text/javascript; charset=utf-8',body:previous}));
+    const frame = await account(page);
+    const id = await reportedVisit(frame);
+    await openPatientOverview(frame,id);
+    await openVisitAnalysis(frame,'restore');
+    await expect.poll(() => pendingReview(frame,id)).toEqual([true,true,null]);
+    const height = changed ? '170' : '169', state = changed ? 'dirty' : 'saved';
+    if (changed) await frame.locator('#height').evaluate((field,value) => {
+      field.value = value;
+      for (const type of ['input','change']) field.dispatchEvent(new Event(type,{bubbles:true}));
+    },height);
+    const saveState = owner => owner.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state);
+    await expect.poll(() => saveState(frame)).toBe(state);
+    await expect.poll(() => frame.evaluate(() => String(window.VildaPersistence.readMainSession().user.height))).toBe(height);
+    await page.unroute(file);
+    await page.reload({waitUntil:'load'});
+    const updated = await shellFrame(page);
+    await readyForPatient(updated);
+    expect(await stored(updated,id)).not.toHaveProperty('growthHistoryReviewRequired');
+    const review = updated.locator('#vhomeGabinetHeader [data-review-growth]');
+    await expect(review).toBeVisible();
+    await expect.poll(() => saveState(updated)).toBe(state);
+    await review.click();
+    const dialog = updated.locator('#gbGrowthReview');
+    if (changed) {
+      await expect(dialog.getByRole('status')).toHaveText('Te pomiary nie wymagają już sprawdzenia, ale formularz zawiera zmiany. Porównaj je z zapisaną wizytą i otwórz ją ponownie.');
+      await button(dialog,'Rozstrzygnę później').click();
+      await expect(dialog).toHaveCount(0);
+      await expect(updated.locator('#height')).toHaveValue(height);
+      await expect(review).toBeVisible();
+    } else {
+      await expect(dialog).toHaveCount(0,{timeout:30000});
+      await expect(review).toBeHidden();
+      await expect.poll(() => pendingReview(updated,id)).toEqual([false,false,2]);
+      await expect(updated.locator('#height')).toHaveValue(height);
+    }
+    expect((await stored(updated,id)).user.height).toBe(169);
+    expect(series(await stored(updated,id))).toEqual(SERIES);
+  });
+});
+
+test('Stary podwójny wpis o innym identyfikatorze. Odroczenie bez zapisu, jawne rozstrzygnięcie i ponowne otwarcie', async ({page}) => {
+  const frame = await account(page);
+  const {id,point} = await olderVisit(frame,true,{basic:{uid:'m-dawny'}});
   const before = await stored(frame,id);
   expect(before).not.toHaveProperty('growthBasic');
   expect(before.growthHistoryReviewRequired).toBe(true);
