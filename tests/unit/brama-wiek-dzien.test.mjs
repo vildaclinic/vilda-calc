@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { applyMeasurementAgeDayVaultDelta, restoreMeasurementAgeDayVaultBaseline } from '../../tools/measurement-age-day-vault-delta.mjs';
+import { restoreMeasurementMergeVaultBaseline } from '../../tools/laczenie-pomiarow-vault-delta.mjs';
 import { applySessionRestoreVaultDelta, restoreSessionRestoreVaultBaseline } from '../../tools/session-restore-vault-delta.mjs';
 import { restoreBoneAgeReadVaultBaseline } from '../../tools/wiek-kostny-odczyt-vault-delta.mjs';
 import { sprzatnij, urzadzenie, wytnijFunkcje, zrodlo } from './sesja-zapisu-uprzaz.mjs';
@@ -911,8 +912,8 @@ describe('P-BRAMA-WIEK-DZIEN • warstwa sejfu', () => {
   const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
   const digest = value => createHash('sha256').update(value).digest('hex');
   const published = read('vilda_vault.js');
-  // Nad tą warstwą leży późniejsza: P-WIEK-KOSTNY-ODCZYT.
-  const vault = restoreBoneAgeReadVaultBaseline(published);
+  // Nad tą warstwą leżą późniejsze: P-LACZENIE-POMIAROW i P-WIEK-KOSTNY-ODCZYT.
+  const vault = restoreMeasurementMergeVaultBaseline(restoreBoneAgeReadVaultBaseline(published));
   const native = source => source.slice(source.indexOf('BEGIN VILDA CLINICAL WORKSPACE NATIVE V1'),
     source.indexOf('END VILDA CLINICAL WORKSPACE NATIVE V1'));
   it('odtwarza poprzedni obraz bajt w bajt i odrzuca zmienione wejście', () => {
@@ -930,7 +931,7 @@ describe('P-BRAMA-WIEK-DZIEN • warstwa sejfu', () => {
     expect(() => restoreMeasurementAgeDayVaultBaseline(vault + '\n')).toThrow();
   });
 
-  it('łańcuch warstw zdejmuje ją i nakłada w swoim miejscu', () => {
+  it('łańcuch warstw nakłada ją i zdejmuje', () => {
     const base = restoreSessionRestoreVaultBaseline(published);
     expect(digest(base)).toBe('bbdd6e0c1e53df91647d7a2bc67ee8978aaa536b1d6404612afc784058191c29');
     expect(restoreSessionRestoreVaultBaseline(restoreMeasurementAgeDayVaultBaseline(vault))).toBe(base);

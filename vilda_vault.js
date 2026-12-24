@@ -1328,7 +1328,7 @@ async function qa(){Bem_krokStart();try{const calendarMigration=Bses_opcje(null)
 // kartoteki „bez danych” (same wartosci domyslne strony) liczy sie jak brak sekcji — P-SCALANIE-SEKCJE pod Bsc1.
 // Zrodlo znika jak przy removePatient (nagrobek, wiec synchronizacja usunie je takze na innych
 // urzadzeniach; przepiete wersje ida z delta celu, bo ta niesie pelna liste jego wersji).
-function Bsc2(t,e){const n=t&&typeof t=="object"?JSON.parse(JSON.stringify(t)):{},r=e&&typeof e=="object"?e:null;if(!r)return{advanced:n,added:0};["motherHeight","fatherHeight","boneAgeYears"].forEach(function(l){!Te(n[l])&&Te(r[l])&&(n[l]=r[l])});const o=qe(r);if(!o.length)return{advanced:n,added:0};(!n.data||typeof n.data!="object")&&(n.data={}),Array.isArray(n.data.measurements)||(n.data.measurements=[]);const a={};n.data.measurements.forEach(function(l){l&&(a[MeasurementUseBasic()?String(l.ageMonths)+"|"+String(l.height)+"|"+String(l.weight):GrowthMergeKey(l)]=!0)});let s=0;o.forEach(function(l){const y=MeasurementUseBasic()?String(l.ageMonths)+"|"+String(l.height)+"|"+String(l.weight):GrowthMergeKey(l);a[y]||(a[y]=!0,n.data.measurements.push(JSON.parse(JSON.stringify(l))),s+=1)});try{n.data.measurements.sort(function(l,y){return(l.ageMonths||0)-(y.ageMonths||0)})}catch{}return{advanced:n,added:s}}
+function Bsc2(t,e){const n=t&&typeof t=="object"?JSON.parse(JSON.stringify(t)):{},r=e&&typeof e=="object"?e:null;if(!r)return{advanced:n,added:0};["motherHeight","fatherHeight","boneAgeYears"].forEach(function(l){!Te(n[l])&&Te(r[l])&&(n[l]=r[l])});const o=qe(r);if(!o.length)return{advanced:n,added:0};(!n.data||typeof n.data!="object")&&(n.data={}),Array.isArray(n.data.measurements)||(n.data.measurements=[]);const a={};n.data.measurements.forEach(function(l){l&&(a[String(l.ageMonths)+"|"+String(l.height)+"|"+String(l.weight)]=!0)});let s=0;(MeasurementUseBasic()?o.filter(function(l){const y=String(l.ageMonths)+"|"+String(l.height)+"|"+String(l.weight);return!a[y]&&(a[y]=!0)}):GrowthMissingRows(n.data.measurements,o.filter(function(l,k){return!l.uid||o.findIndex(function(y){return y.uid===l.uid})===k}))).forEach(function(l){n.data.measurements.push(JSON.parse(JSON.stringify(l))),s+=1});try{n.data.measurements.sort(function(l,y){return(l.ageMonths||0)-(y.ageMonths||0)})}catch{}return{advanced:n,added:s}}
 function Bsc1(t,e){
   if (!MeasurementUseBasic()) {
     t=GrowthClinical(t);e=GrowthClinical(e);
@@ -1893,7 +1893,7 @@ function no(t,e,Ba1){
   }
   return wynik;
 }
-function BAK_legacyNo(t,e,Ba1){if(!fr(e))return{advanced:t,acted:!1,reason:"prev-empty"};if(!fr(t))return{advanced:JSON.parse(JSON.stringify(e)),acted:!0,reason:"total-wipe"};const n=t&&typeof t=="object"?t:{};let r=!1;const o=[];if(["motherHeight","fatherHeight","boneAgeYears"].forEach(function(a){!Te(n[a])&&Te(e[a])&&(n[a]=e[a],r=!0,o.push("parent:"+a))}),(Ba1&&Ba1.force===!0||eo(n))&&!(Ba1&&Ba1.noUnion===!0)&&qe(n).length<qe(e).length){const a={};(n.data&&Array.isArray(n.data.measurements)?n.data.measurements:[]).forEach(function(c){c&&c.ghSync!==!0&&(a[MeasurementUseBasic()?String(c.ageMonths)+"|"+String(c.height):GrowthMergeKey(c)]=!0)});const i=qe(e).filter(function(c){return!a[MeasurementUseBasic()?String(c.ageMonths)+"|"+String(c.height):GrowthMergeKey(c)]});if(i.length){(!n.data||typeof n.data!="object")&&(n.data={}),Array.isArray(n.data.measurements)||(n.data.measurements=[]),i.forEach(function(c){n.data.measurements.push(JSON.parse(JSON.stringify(c)))});try{n.data.measurements.sort(function(c,l){return(c.ageMonths||0)-(l.ageMonths||0)})}catch{}r=!0,o.push("meas-union:"+i.length)}}return{advanced:n,acted:r,reason:o.join(",")}}async function _e(t,e){
+function BAK_legacyNo(t,e,Ba1){if(!fr(e))return{advanced:t,acted:!1,reason:"prev-empty"};if(!fr(t))return{advanced:JSON.parse(JSON.stringify(e)),acted:!0,reason:"total-wipe"};const n=t&&typeof t=="object"?t:{};let r=!1;const o=[];if(["motherHeight","fatherHeight","boneAgeYears"].forEach(function(a){!Te(n[a])&&Te(e[a])&&(n[a]=e[a],r=!0,o.push("parent:"+a))}),(Ba1&&Ba1.force===!0||eo(n))&&!(Ba1&&Ba1.noUnion===!0)&&qe(n).length<qe(e).length){const a={};(n.data&&Array.isArray(n.data.measurements)?n.data.measurements:[]).forEach(function(c){c&&c.ghSync!==!0&&(a[String(c.ageMonths)+"|"+String(c.height)]=!0)});const i=MeasurementUseBasic()?qe(e).filter(function(c){return!a[String(c.ageMonths)+"|"+String(c.height)]}):GrowthMissingRows(qe(n),qe(e));if(i.length){(!n.data||typeof n.data!="object")&&(n.data={}),Array.isArray(n.data.measurements)||(n.data.measurements=[]),i.forEach(function(c){n.data.measurements.push(JSON.parse(JSON.stringify(c)))});try{n.data.measurements.sort(function(c,l){return(c.ageMonths||0)-(l.ageMonths||0)})}catch{}r=!0,o.push("meas-union:"+i.length)}}return{advanced:n,acted:r,reason:o.join(",")}}async function _e(t,e){
   const mode=MeasurementMode();
   GrowthCheck(mode);
   if(mode==='pro' && !e?.[legacyPatientImportCommit]) GrowthAssertClean(t);
@@ -5363,9 +5363,41 @@ async function GrowthResolve(patientId, ref, choices, options) {
       {preserveSavedAt:true,encounterCommitScope:session},{expected,originals});
   },options);
 }
-function GrowthMergeKey(row) {
-  // Unlinked observations are not interchangeable, even on the same day.
-  return row?.uid ? 'uid:' + row.uid : Symbol();
+/* P-LACZENIE-POMIAROW (owner's decision of 2026-12-24). PRO: which rows of `source` the list
+   `target` lacks, when two cards of one patient are merged or a save would drop earlier rows.
+   One identifier is one measurement, as before. Older rows never got an identifier when they
+   were entered, so they pair by content, one to one: two equal rows of one list stay two. */
+function GrowthMissingRows(target, source) {
+  // "Sprawdź pomiary" and the reading of a matching copy (P-ZGODNA-KOPIA) number the rows of
+  // each card on their own. Such an identifier only says that the measurement is an older one.
+  const older = row => !row.uid || /^m-(review|para)-/.test(row.uid);
+  const known = new Set(target.map(row => row?.uid).filter(Boolean));
+  const rows = source.filter(row => !row.uid || !known.has(row.uid));
+  // Exact pairs go first, and the rows are taken by their content: their order in a table changes nothing.
+  const content = row => JSON.stringify([BbaLata(row), MeasurementComment(row), row.uid || '']);
+  const sorted = list => list.sort((a, b) => content(a) < content(b) ? -1 : 1);
+  const free = sorted(target.filter(row => row && row.ghSync !== true && older(row) && !source.some(item => row.uid && item.uid === row.uid)));
+  const ordered = sorted(rows.filter(older)), paired = new Set();
+  for (const exact of [true, false]) for (const row of ordered) {
+    if (paired.has(row)) continue;
+    const at = free.findIndex(item => GrowthSameRow(item, row, exact));
+    if (at < 0) continue;
+    paired.add(row);
+    const [kept] = free.splice(at, 1);
+    if (!kept.uid && row.uid) kept.uid = row.uid;
+    if (BbaLata(kept) === null && BbaLata(row) !== null) kept.boneAgeYears = BbaLata(row);
+    if (!MeasurementComment(kept) && MeasurementComment(row)) Object.assign(kept, {arrowEnabled:row.arrowEnabled, arrowComment:row.arrowComment});
+  }
+  return rows.filter(row => !paired.has(row));
+}
+// The same month, height, weight and day, without any tolerance. A bone age or a comment that only
+// one row has is no difference, unless `exact`. Any other value only one of them has keeps both rows.
+function GrowthSameRow(a, b, exact) {
+  const own = new Set(['uid','domIndex','ageMonths','ageYears','height','weight','dateISO','boneAgeYears','arrowEnabled','arrowComment','ghSync']);
+  const rest = row => JSON.stringify(Object.keys(row).filter(key => !own.has(key) && row[key] != null && row[key] !== '').sort().map(key => [key, row[key]]));
+  const agrees = value => value(a) === value(b) || !exact && (!value(a) || !value(b));
+  return tn(a) !== null && tn(a) === tn(b) && Bb4(a, b) && (a.dateISO || null) === (b.dateISO || null) &&
+    agrees(BbaLata) && agrees(MeasurementComment) && rest(a) === rest(b);
 }
 
 function VisitAssertExpected(scope, expected) {
@@ -14970,19 +15002,39 @@ function MeasurementMergeVisit(payload, own, other, ours, theirs, stats) {
   stats.rows += 1;
   return {uid: added.uid};
 }
+// P-LACZENIE-POMIAROW joins two equal older measurements into one, which keeps this record's identifier. "Sprawdź pomiary" gives
+// such a measurement another one in each record. Returns {the other record's identifier: the kept one} for the lists below.
+function MeasurementMergedUids(payload, other) {
+  const older = row => /^m-(review|para)-/.test(row?.uid || ''), rows = qe(other.advanced).filter(older), uids = {};
+  const free = qe(payload.advanced).filter(row => older(row) && !rows.some(item => item.uid === row.uid));
+  const joined = rows.filter(row => !qe(payload.advanced).some(item => item?.uid === row.uid));
+  for (const exact of [true, false]) for (const row of joined) {
+    const at = uids[row.uid] ? -1 : free.findIndex(item => GrowthSameRow(item, row, exact));
+    if (at >= 0) uids[row.uid] = free.splice(at, 1)[0].uid;
+  }
+  return uids;
+}
 // Its bone age is then read by the same rule as in one record. The lists each record already has stay in force.
 function MeasurementStudyMerge(payload, own, other, stats) {
   if (MeasurementUseBasic()) return;
   const rule = v.VildaTempoWzrastania, saved = record => record?.advanced ? MeasurementStudyCurrent(record, MeasurementStudyCopies(record)) : null;
   let ours = saved(own);
-  const theirs = saved(other), {uid, current} = MeasurementMergeVisit(payload, own, other, ours, theirs, stats);
+  const theirs = saved(other), uids = MeasurementMergedUids(payload, other), theirUid = MeasurementCurrentUid(other);
+  const {uid, current} = MeasurementMergeVisit(payload, own, other, ours, theirs, stats);
+  if (theirUid) uids[theirUid] = uid;
+  // A treatment point of the other record follows its measurement to the kept one. Otherwise the history has it twice.
+  for (const point of payload.ghTherapyPoints || []) {
+    const kept = uids[point?.measurementUid];
+    if (kept) point.measurementUid = kept;
+    else if (kept === null) delete point.measurementUid;
+  }
   // A result this visit's field held from another month stays as the last known one.
   if (current) ours = {version: 1, ...ours, last: ours?.current || ours?.last || null, current};
   const known = theirs && [theirs.current, theirs.last].some(study => study && study.source !== 'history');
   const undated = context => !!context && ([context.current, context.last].some(study => study?.source === 'legacy') || !!context.undated);
   if (!rule?.scalonyKontekst || !known && !undated(theirs) && !undated(ours)) return;
   MeasurementStudySet(payload, rule.scalonyKontekst(payload, {payload: own || {}, kontekst: ours, uid: MeasurementCurrentUid(own)},
-    {payload: other, kontekst: theirs, uid, zapisany: MeasurementCurrentUid(other)}));
+    {payload: other, kontekst: theirs, uid, numery: uids}));
 }
 function MeasurementStudySet(payload, context) {
   const advanced = payload.advanced ||= {}, data = advanced.data ||= {}, latest = context.current || context.last;

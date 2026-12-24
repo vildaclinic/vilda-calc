@@ -217,6 +217,26 @@ describe('pomiar ostatniej wizyty drugiej karty', () => {
     }
   });
 
+  // P-LACZENIE-POMIAROW: dwa takie same dawne pomiary to jeden, z identyfikatorem karty docelowej. Punkt GH drugiej karty idzie za nim.
+  it.each([
+    ['dawny pomiar z „Sprawdź pomiary” w obu kartach', {rows: [wiersz(120, null, {uid: 'm-review-a'})]}, {rows: [wiersz(120, null, {uid: 'm-review-b'})]}, 120, 'm-review-b', 'm-review-a'],
+    ['pomiar ostatniej wizyty, w docelowej wiersz', {rows: [wiersz(130, null, {uid: 'm-x', height: wzrost(130), weight: 29.5})]}, {}, 130, uidWizyty(1), 'm-x'],
+    ['pomiar ostatniej wizyty, w docelowej wiersz bez identyfikatora', {rows: [wiersz(130, null, {uid: undefined, height: wzrost(130), weight: 29.5})]}, {}, 130, uidWizyty(1), undefined],
+    ['pomiar ostatniej wizyty, w docelowej ta sama wizyta', {m: 130}, {}, 130, uidWizyty(1), uidWizyty(2)],
+  ])('punkt GH drugiej karty wskazuje pomiar, który został: %s', async (_nazwa, docelowa, zrodlo, miesiac, przed, po) => {
+    const s = await sejf(), w = (zrodlo.rows || [{height: wzrost(130), weight: 29.5}])[0];
+    const p = punkt('g1', miesiac, 9, {measurementUid: przed, height: w.height, weight: w.weight, dose: 0.03});
+    const c = await s.zapisz({m: 142, ...docelowa}, 2), z = await s.zapisz({m: 130, ...zrodlo, punkty: [p]}, 1);
+    await s.v.mergePatients(z, c);
+    const g = await s.glowa(c);
+    expect(g.ghTherapyPoints[0].measurementUid).toBe(po);
+    expect(s.win.VildaGrowthHistory.tempoMeasurements(g).filter(r => r.ageMonths === miesiac)).toHaveLength(docelowa.m === miesiac ? 0 : 1);
+    // Badanie jest jedno, a wersja zapisana w drugiej karcie zostaje bez zmian.
+    expect(await s.badanie(c, docelowa.m ?? 142)).toEqual([9, miesiac, false]);
+    const wersje = (await s.v.getPatient(c)).snapshots.flatMap(x => x.payload.ghTherapyPoints || []).map(x => x.measurementUid);
+    expect(wersje).toContain(przed);
+  });
+
   it('w Free scalanie zostaje bez zmian', async () => {
     const s = await sejf('free'), z = await s.zapisz({m: 130, ctx: kontekst(badanie(9, 130))}, 1), c = await s.zapisz({m: 142, ctx: kontekst()}, 2);
     expect((await s.v.mergePatients(z, c)).rowsAdded).toBe(0);
@@ -305,6 +325,23 @@ describe('wiek kostny karty po scaleniu', () => {
       await s.v.mergePatients(odwrotnie ? c : z, cel);
       expect(await s.badanie(cel, 142)).toEqual([9, 124, true]);
       expect(s.T.badaniaZapisu(await s.glowa(cel)).kopie.filter(k => !k.pierwsza).map(k => k.atAgeMonths).sort()).toEqual([m, 138]);
+    }
+  });
+
+  // Ten sam pacjent zapisany dwa razy, a „Sprawdź pomiary” nadało dawnym pomiarom w każdej karcie inne identyfikatory.
+  it.each([['„Sprawdź pomiary” w obu kartach', 'm-review-'], ['bez identyfikatorów', null]])('wspólne dawne pomiary (%s): liczba po innym wyniku, który zna tylko druga karta, jest osobnym badaniem', async (_nazwa, numer) => {
+    const s = await sejf(), r = (k, m, lata) => wiersz(m, lata, {uid: numer ? `${numer}${k}-${m}` : undefined});
+    const a = {m: 139, rows: [r('a', 112, 9), r('a', 138, 9)], ctx: kontekst(dawna(9, 139))};
+    const b = {m: 145, rows: [r('b', 112, 9), wiersz(118, 8.5, {uid: undefined}), r('b', 138, 9)], ctx: kontekst(dawna(9, 145))};
+    for (const [zrodlo, cel] of [[[a, 1], [b, 2]], [[b, 2], [a, 1]]]) {
+      const z = await s.zapisz(...zrodlo), c = await s.zapisz(...cel);
+      for (const [id, m] of [[z, zrodlo[0].m], [c, cel[0].m]]) await s.nowaWizyta(id, m + 1); // karta ma już spis kopii
+      const wA = zrodlo[1] === 1 ? z : c;
+      expect(await s.badanie(wA, 140)).toEqual([9, 112, true]); // sama nie zna wyniku 8,5
+      await s.v.mergePatients(z, c);
+      const {advanced: {data: {measurements}}} = await s.glowa(c);
+      expect(measurements.filter(x => x.boneAgeYears).map(x => [x.ageMonths, x.boneAgeYears])).toEqual([[112, 9], [118, 8.5], [138, 9]]);
+      expect(await s.badanie(c, 146)).toEqual([9, 138, true]);
     }
   });
 

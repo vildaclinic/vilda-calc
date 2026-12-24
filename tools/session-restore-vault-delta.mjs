@@ -6,6 +6,7 @@ import { applyBoneAgeWriteVaultDelta, restoreBoneAgeWriteVaultBaseline } from '.
 import { applyMeasurementPairVaultDelta, restoreMeasurementPairVaultBaseline } from './para-pomiaru-vault-delta.mjs';
 import { applyMeasurementAgeDayVaultDelta, restoreMeasurementAgeDayVaultBaseline } from './measurement-age-day-vault-delta.mjs';
 import { applyMatchingCopyVaultDelta, restoreMatchingCopyVaultBaseline } from './zgodna-kopia-vault-delta.mjs';
+import { applyMeasurementMergeVaultDelta, restoreMeasurementMergeVaultBaseline } from './laczenie-pomiarow-vault-delta.mjs';
 import { applyBoneAgeReadVaultDelta, restoreBoneAgeReadVaultBaseline } from './wiek-kostny-odczyt-vault-delta.mjs';
 
 // Keep the pre-fix session functions byte-exact for the historical vault checks.
@@ -28,7 +29,8 @@ const layer = {
 };
 
 export function restoreSessionRestoreVaultBaseline(source) {
-  source = restoreMatchingCopyVaultBaseline(restoreMeasurementAgeDayVaultBaseline(restoreBoneAgeReadVaultBaseline(source)));
+  source = restoreMeasurementMergeVaultBaseline(restoreBoneAgeReadVaultBaseline(source));
+  source = restoreMatchingCopyVaultBaseline(restoreMeasurementAgeDayVaultBaseline(source));
   source = restoreBoneAgeWriteVaultBaseline(restoreMeasurementPairVaultBaseline(source));
   source = restoreTempoGhCopyVaultBaseline(restoreIntakeCopyVaultBaseline(source));
   return source.includes('function restoreOwnsSession(') ? transformSource(source, true, layer) : source;
@@ -37,5 +39,6 @@ export function restoreSessionRestoreVaultBaseline(source) {
 export function applySessionRestoreVaultDelta(source) {
   source = applyIntakeCopyVaultDelta(applyTempoGhCopyVaultDelta(transformSource(source, false, layer)));
   source = applyMeasurementPairVaultDelta(applyBoneAgeWriteVaultDelta(source));
-  return applyBoneAgeReadVaultDelta(applyMeasurementAgeDayVaultDelta(applyMatchingCopyVaultDelta(source)));
+  source = applyMeasurementAgeDayVaultDelta(applyMatchingCopyVaultDelta(source));
+  return applyBoneAgeReadVaultDelta(applyMeasurementMergeVaultDelta(source));
 }

@@ -786,14 +786,14 @@
   // „Scal pacjentów”: kontekst karty docelowej. Pomiar ostatniej wizyty drugiej karty jest już wierszem połączonej historii
   // (`payload`), więc dawną wartość bez daty czytamy tak samo jak w jednej karcie: badanie jest z najwcześniejszego pomiaru jej
   // nieprzerwanego ciągu. Spisy, które karty już mają, zostają w mocy: ich kopia nie staje się badaniem, a pomiar z tą liczbą,
-  // którego spis nie zna, nie staje się kopią. `nasza`, `ich`: { payload, kontekst, uid, zapisany }, każda karta sprzed połączenia
-  // i identyfikator pomiaru jej wizyty. `zapisany`: identyfikator z zapisu drugiej karty, gdy ten pomiar był już w docelowej.
+  // którego spis nie zna, nie staje się kopią. `nasza`, `ich`: { payload, kontekst, uid, numery }, każda karta sprzed połączenia
+  // i identyfikator pomiaru jej wizyty. `numery`: { identyfikator w drugiej karcie: identyfikator tego samego pomiaru po połączeniu }.
   // Karta z „Konfliktem korekt” scala się ze swojej głównej wersji, więc pomiary czytamy z niej (`_visitCorrection: null`).
   function scalonyKontekst(payload, nasza, ich) {
     var strony = [nasza, ich].map(function (s) {
       var k = s.kontekst || {}, znane = [k.current, k.last].filter(Boolean), jej = zbadajZapis(Object.assign({}, s.payload, { advanced: zKontekstem(s.payload, k), _visitCorrection: null }));
       return { znane: znane, dawne: znane.filter(bezDaty), znaczniki: znaczniki(k), uid: s.uid, current: k.current, pomiary: jej.zLiczba, zWizyt: jej.zWizyt,
-        naszPomiar: function (p) { return s.zapisany && p.uid === s.zapisany ? Object.assign({}, p, { uid: s.uid }) : p; } };
+        naszPomiar: function (p) { return p.uid && s.numery && s.numery[p.uid] !== undefined ? Object.assign({}, p, { uid: s.numery[p.uid] }) : p; } };
     });
     var biezacy = strony[0].current || null, dane = payload.advanced || {}, lista = [], calosc = odczyt(null, []);
     function zKontekstem(karta, kontekst) {
@@ -807,6 +807,19 @@
       return p.uid ? p.uid === k.uid || (k.punkty || []).indexOf(p.uid) >= 0 : p.atAgeMonths != null && p.atAgeMonths === k.atAgeMonths;
     }
     function jest(spis, k) { return (spis || []).some(function (p) { return pasuje(p, k); }); }
+    // Kopia według karty `s`, którą druga karta ma jako badanie: zna inny wynik sprzed tego pomiaru, a po jego źródle w karcie `s`.
+    // Karta `s` o nim nie wiedziała, więc jej spis tego nie rozstrzyga.
+    function badanieDrugiejKarty(s, lata, kopia) {
+      function przed(a, b) { return a.atAgeMonths < b.atAgeMonths || a.atAgeMonths === b.atAgeMonths && porownaj(a, b) < 0; }
+      var zrodla = s.pomiary.filter(function (x) { return x.lata === lata && x.stan === 'pierwszy'; });
+      return zrodla.length > 0 && strony.some(function (inna) {
+        return inna !== s && inna.pomiary.some(function (y) {
+          return y.lata === lata && y.stan !== 'kopia' && pasuje(kopia, inna.naszPomiar(y)) && inna.pomiary.some(function (x) {
+            return x.lata !== lata && przed(x, y) && zrodla.every(function (f) { return przed(f, x); });
+          });
+        });
+      });
+    }
     rozne(strony[0].dawne.concat(strony[1].dawne).map(function (o) { return lataKostne(o.years); })
       .concat(strony[0].znaczniki.concat(strony[1].znaczniki).map(function (z) { return z.years; }))).forEach(function (lata) {
       var z = { years: lata, atAgeMonths: null, named: [] }, konce = [], kopieZeSpisow = [], osobne = [], pierwszeKart = [], zapisane = [], pusty = false;
@@ -826,7 +839,7 @@
           // Pomiar, który miał badanie, a nie ma już tej liczby (lekarz go usunął), zostaje na liście, żeby badanie nie wróciło.
           var zyje = function (p) { return s.pomiary.some(function (x) { return x.lata === lata && pasuje(p, x); }); };
           jej.copies.concat(s.pomiary.filter(function (x) { return x.lata === lata && x.stan === 'kopia'; })).forEach(function (p) {
-            if (!jest(jej.named.filter(wskazanyPrzezLekarza), p) && !(jest(jejPierwsze, p) && zyje(p))) kopieZeSpisow.push(s.naszPomiar(p));
+            if (!jest(jej.named.filter(wskazanyPrzezLekarza), p) && !(jest(jejPierwsze, p) && zyje(p)) && !badanieDrugiejKarty(s, lata, s.naszPomiar(p))) kopieZeSpisow.push(s.naszPomiar(p));
           });
           pierwszeKart.push(jejPierwsze.filter(zyje).map(s.naszPomiar));
           osobne = osobne.concat(s.pomiary.filter(function (x) { return x.lata === lata && !x.stan; }).map(s.naszPomiar));
@@ -872,7 +885,7 @@
       function inneMiedzy(od, koniec) { return inneZData.some(function (m) { return m > od && m < koniec; }); }
       // Badanie z datą sprzed takiego wyniku nie jest źródłem późniejszej liczby. Pomiar wskazany w spisie karty zostaje.
       z.named = z.named.filter(function (p) {
-        return !inneMiedzy(p.atAgeMonths, konce[0]) || strony.some(function (s) { return s.znaczniki.some(function (x) { return x.years === lata && jest(x.named, p); }); });
+        return !inneMiedzy(p.atAgeMonths, konce[0]) || strony.some(function (s) { return s.znaczniki.some(function (x) { return x.years === lata && jest(x.named.map(s.naszPomiar), p); }); });
       });
       // Inny wynik po pomiarze `k`, a przed późniejszym z tą samą liczbą (albo z tego samego miesiąca, gdy nie znamy kolejności), kończy
       // ciąg. Reguła jednej karty porównuje pole wizyty całymi miesiącami, a tu może to być miesiąc ostatniej wizyty drugiej karty.

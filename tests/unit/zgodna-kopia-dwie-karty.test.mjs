@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { restoreMeasurementAgeDayVaultBaseline } from '../../tools/measurement-age-day-vault-delta.mjs';
+import { restoreMeasurementMergeVaultBaseline } from '../../tools/laczenie-pomiarow-vault-delta.mjs';
 import { restoreMatchingCopyVaultBaseline } from '../../tools/zgodna-kopia-vault-delta.mjs';
 import { restoreBoneAgeReadVaultBaseline } from '../../tools/wiek-kostny-odczyt-vault-delta.mjs';
 import { sprzatnij, urzadzenie } from './sesja-zapisu-uprzaz.mjs';
@@ -53,7 +54,8 @@ const seriaDawna = pro => pro.map(({ boneAgeYears, dateISO, ...row }) => row);
 // Dwa urządzenia jednego fikcyjnego konta. `starsze` ma sejf sprzed tej warstwy.
 async function urzadzenieKonta(starsze) {
   const poprzedni = starsze && restoreMatchingCopyVaultBaseline(restoreMeasurementAgeDayVaultBaseline(
-    restoreBoneAgeReadVaultBaseline(readFileSync(new URL('../../vilda_vault.js', import.meta.url), 'utf8'))));
+    restoreMeasurementMergeVaultBaseline(restoreBoneAgeReadVaultBaseline(
+      readFileSync(new URL('../../vilda_vault.js', import.meta.url), 'utf8')))));
   const d = await urzadzenie({ krypto: false, zrodla: starsze && { 'vilda_vault.js': win => {
     for (const plik of ['vilda_init.js', 'vilda_sync_epoch.js', 'vilda_patient_record_crypto.js', 'vilda_patient_record_history.js']) loadBrowserScript(plik, win);
     new Function('window', 'globalThis', poprzedni)(win, win);

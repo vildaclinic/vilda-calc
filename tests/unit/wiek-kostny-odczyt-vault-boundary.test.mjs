@@ -10,19 +10,20 @@ const vault = read('vilda_vault.js');
 const manifest = JSON.parse(read('runtime/clinical-workspace-v1/manifest.json'));
 const native = source => source.slice(source.indexOf('BEGIN VILDA CLINICAL WORKSPACE NATIVE V1'),
   source.indexOf('END VILDA CLINICAL WORKSPACE NATIVE V1'));
-// Miejsca, których ta warstwa nie zmienia: pary punkt–wiersz, wiersz dla wieku kostnego, bramka zapisu, kontekst.
+// Miejsca, których ta warstwa nie zmienia: pary punkt–wiersz, wiersz dla wieku kostnego, bramka zapisu, kontekst
+// i łączenie takich samych pomiarów. W `BbaWizyta` zmienia jeden wiersz: wynik usunięty z wizyty zostaje usunięty.
 const between = (source, from, to) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
 const untouched = source => [['  function tempoMeasurements(', '  function boneAgeRow('], ['  function boneAgeRow(', '\n  }\n'],
-  ['function BbaLata(', 'function BbaWizyta('], ['function BbaWizyta(', '\n}\n'], ['function BAK_kontekst(', '\n}\n']]
+  ['function BbaLata(', 'function BbaWizyta('], ['function BAK_kontekst(', '\n}\n'], ['/* P-LACZENIE-POMIAROW', 'function VisitAssertExpected(']]
   .map(([from, to]) => between(source, from, to));
 
-describe('P-WIEK-KOSTNY-ODCZYT • warstwa sejfu nad P-BRAMA-WIEK-DZIEN', () => {
+describe('P-WIEK-KOSTNY-ODCZYT • warstwa sejfu nad P-LACZENIE-POMIAROW', () => {
   it('odtwarza poprzedni obraz bajt w bajt i nie zmienia fragmentu natywnego', () => {
     const base = restoreBoneAgeReadVaultBaseline(vault);
     expect(digest(vault)).toBe(manifest.publicVaultSHA256);
-    expect(digest(base)).toBe('1d59720cccaa23b32260100bd3d5f601a4411b339f3dc7a3876ea5128486a1c6');
+    expect(digest(base)).toBe('9972f631d43f082f5e9990747043daad2919b8eb372331742ffc0d194dd71968');
     expect(base).not.toContain('P-WIEK-KOSTNY-ODCZYT');
-    expect(base).toContain('P-BRAMA-WIEK-DZIEN');
+    expect(base).toContain('P-LACZENIE-POMIAROW');
     expect(restoreBoneAgeReadVaultBaseline(base)).toBe(base);
     expect(applyBoneAgeReadVaultDelta(base)).toBe(vault);
     expect(native(vault)).toBe(native(base));

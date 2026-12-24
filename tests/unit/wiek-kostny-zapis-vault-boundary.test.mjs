@@ -5,15 +5,17 @@ import { applyBoneAgeWriteVaultDelta, restoreBoneAgeWriteVaultBaseline } from '.
 import { restoreMeasurementPairVaultBaseline } from '../../tools/para-pomiaru-vault-delta.mjs';
 import { restoreBoneAgeReadVaultBaseline } from '../../tools/wiek-kostny-odczyt-vault-delta.mjs';
 import { restoreMeasurementAgeDayVaultBaseline } from '../../tools/measurement-age-day-vault-delta.mjs';
+import { restoreMeasurementMergeVaultBaseline } from '../../tools/laczenie-pomiarow-vault-delta.mjs';
 import { restoreMatchingCopyVaultBaseline } from '../../tools/zgodna-kopia-vault-delta.mjs';
 import { applySessionRestoreVaultDelta, restoreSessionRestoreVaultBaseline } from '../../tools/session-restore-vault-delta.mjs';
 
 const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
 const digest = value => createHash('sha256').update(value).digest('hex');
 const published = read('vilda_vault.js');
-// Nad tą warstwą leżą późniejsze: P-PARA-POMIARU, P-ZGODNA-KOPIA, P-BRAMA-WIEK-DZIEN i P-WIEK-KOSTNY-ODCZYT.
-const vault = restoreMeasurementPairVaultBaseline(
-  restoreMatchingCopyVaultBaseline(restoreMeasurementAgeDayVaultBaseline(restoreBoneAgeReadVaultBaseline(published))));
+// Nad tą warstwą leżą późniejsze: P-PARA-POMIARU, P-ZGODNA-KOPIA, P-BRAMA-WIEK-DZIEN, P-LACZENIE-POMIAROW
+// i P-WIEK-KOSTNY-ODCZYT.
+const vault = restoreMeasurementPairVaultBaseline(restoreMatchingCopyVaultBaseline(
+  restoreMeasurementAgeDayVaultBaseline(restoreMeasurementMergeVaultBaseline(restoreBoneAgeReadVaultBaseline(published)))));
 const manifest = JSON.parse(read('runtime/clinical-workspace-v1/manifest.json'));
 const native = source => source.slice(source.indexOf('BEGIN VILDA CLINICAL WORKSPACE NATIVE V1'),
   source.indexOf('END VILDA CLINICAL WORKSPACE NATIVE V1'));

@@ -374,8 +374,18 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     odpowiedź. Po niej aplikacja wykonuje wybraną czynność tylko wtedy, gdy
     formularz nie ma nic niezapisanego.
     Reguła: P-BRAMA-WIEK-DZIEN w ALGORITHMS.md.
+43. **Takie same pomiary przy łączeniu kart w PRO (24.12.2026).** Decyzje
+    właściciela: „Sztuka za sztukę” i „Tak, łącz takie same”. To wyjątek od pkt 34
+    i 38, tylko dla dawnych pomiarów, które nie dostały identyfikatora przy wpisaniu.
+    Przy łączeniu dwóch kart jednej osoby jeden taki pomiar łączy się z najwyżej
+    jednym takim samym z drugiej karty. Identyfikator nadany w „Sprawdź pomiary” albo przy
+    odczycie zgodnej kopii znaczy tyle, co jego brak. Pomiary z identyfikatorem nadanym
+    przy wpisaniu lub poprawce zostają osobno. Przy różnicy wartości, dnia,
+    wieku kostnego albo komentarza zostaw oba. Dawne wersje obu kart zostają
+    bez zmian. Kart połączonych przed tą zmianą nie poprawiaj.
+    Reguła: P-LACZENIE-POMIAROW w ALGORITHMS.md.
 
-43. **Korekta wieku kostnego w Historii (23.12.2026, decyzje właściciela a)–k)
+44. **Korekta wieku kostnego w Historii (23.12.2026, decyzje właściciela a)–k)
     w ALGORITHMS.md; szczegóły l)–u) czekają na akceptację).** W wersji PRO
     „Edytuj” w Historii Karty pacjenta może zmienić albo usunąć także wiek kostny
     pomiaru, na zasadach z pkt 26. Wiek kostny punktu
