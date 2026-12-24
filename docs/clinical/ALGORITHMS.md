@@ -19228,10 +19228,17 @@ wiek kostny. To jedno pytanie o jeden pomiar.
 
 **„Przyjmij dane z bazy”** bierze z rekordu tylko to, co zmieniono gdzie indziej: osobno wymiary (wzrost i masę razem),
 osobno wiek, osobno dzień, osobno wiek kostny. Reszta wiersza zostaje z formularza. Własna poprawka masy nie przepada
-więc przy przyjęciu cudzego dnia, a wiek policzony tutaj z poprawionej daty urodzenia nie wraca do starego. Przykład:
-wczytane 157 mies. i 17.06, tutaj 145 mies. po poprawieniu daty urodzenia, w drugim oknie dzień 20.06; po przyjęciu
-zostaje 145 mies. i 20.06. Gdy to samo zmieniono w obu miejscach, przyjęcie bierze wersję z rekordu. Okno pokazuje
-dokładnie ten pomiar, który zostanie zapisany. Jego pewna kopia w „Szacowanym spożyciu energii” idzie za nim według
+więc przy przyjęciu cudzego dnia. Wiek policzony tutaj z poprawionej daty urodzenia też zostaje, jeśli w drugim oknie
+zmienił się sam dzień. Przykład: wczytane 157 mies. i 17.06, tutaj 145 mies. po poprawieniu daty urodzenia, w drugim
+oknie dzień 20.06; po przyjęciu zostaje 145 mies. i 20.06. Gdy to samo zmieniono w obu miejscach, przyjęcie bierze
+wersję z rekordu. Okno pokazuje dokładnie ten pomiar, który zostanie zapisany.
+
+Granica: przyjęty wiek i przyjęty dzień nie są przeliczane na nowo z daty urodzenia. Gdy nowy dzień przekracza dzień
+miesiąca daty urodzenia, wiek może różnić się od niej o miesiąc (ur. 18.05.2014, 144 mies., przyjęty dzień 20.06.2026:
+z dat wychodzi 145). Gdy poprawka dnia w drugim oknie zmieniła też wiek, przyjęcie bierze wiek z rekordu, policzony ze
+starej daty urodzenia. Okno pokazuje wtedy obie wersje.
+
+Jego pewna kopia w „Szacowanym spożyciu energii” idzie za nim według
 P-PARA-POMIARU, także bez identyfikatora, i zachowuje swój kształt. Niepewna zostaje bez zmian. Wynik kcal/d znika z
 zapisu tylko wtedy, gdy zmienił się wiek, wzrost albo masa kopii. „Zapisz to, co w formularzu” i „Anuluj zapis”
 działają jak dotąd.
@@ -22015,6 +22022,115 @@ widoku nie używa historii masy, więc przy BMI od 25 pokazuje teraz tę samą k
 | Chłopiec 14 l. 2 mies., 165 cm, PAL 1,4, 90,51 → 85 kg w 2 mies. | ostrzeżenie i alarm 2,75 kg/mies. (limit 2), utrzymanie 2615 | bez zmian |
 
 Testy: `tests/unit/ryzyko-dorosly-bmi25.test.mjs` i `tests/unit/dieta-audyt2-rata2.test.mjs`.
+
+## Małe dziecko: spadek masy liczony od najwyższej wcześniejszej masy (P-RYZYKO-MALE-DZIECI, 2026-12-23)
+
+**Decyzja właściciela (2026-12-23, zmiana kliniczna).** Od 1. do 6. urodzin (12–71 pełnych miesięcy) aplikacja nie
+przelicza ubytku masy na pół roku, kwartał ani tydzień. Liczy zmierzony ubytek od najwyższej wcześniejszej masy, nie
+obniża zapotrzebowania o 15% i nie pisze o zaburzeniach odżywiania. Zaakceptowane trzy punkty: zakres wieku; progi 2%
+i 5% razem z tekstami i nowymi ostrzeżeniami przy powolnym chudnięciu; brak −15% także przy czerwonym ostrzeżeniu
+i niskim BMI.
+
+**Dlaczego.** Moduł przeliczał ubytek z jednego miesiąca na 6 miesięcy. U dziecka ważącego 14,5 kg wystarczało ok.
+0,5 kg, żeby pojawiło się „Szybka utrata masy ≥ 20% w 6 mies.” i zapotrzebowanie × 0,85. Tyle potrafi wynieść zwykłe
+wahanie masy. Zarazem powolny, ale duży ubytek (16,0 → 15,0 kg w pół roku) nie dawał żadnego komunikatu.
+
+**Reguła.** Ubytek [%] = (najwyższa wcześniejsza masa − ostatnia masa) / najwyższa wcześniejsza masa × 100, zaokrąglony
+do 0,1%, tak jak na ekranie. „Wcześniejsza” znaczy: z wcześniejszego miesiąca wieku. Z jednego miesiąca liczy się
+najpóźniejszy pomiar (P-SPOZYCIE-MIESIAC). Gdy kolejności ważeń z jednego miesiąca nie da się ustalić, a wcześniejszego
+pomiaru nie ma, ostatnie ważenie w tabeli porównuje się z najwyższym z pozostałych. Dzięki temu dotychczasowe
+ostrzeżenie nie znika. Dopisku o wzroście masy wtedy nie ma, bo kolejność jest niepewna.
+
+| Ubytek | Wynik |
+|---|---|
+| poniżej 2% | bez komunikatu |
+| od 2% do poniżej 5% | informacja „Dziecko waży mniej niż wcześniej – sprawdź pomiar.” (`notice`, poziom `info`, `any: false`) |
+| od 5% | czerwone ostrzeżenie „Znaczny spadek masy ciała u małego dziecka – wymaga oceny lekarskiej.” (`high`) |
+| od 2% do poniżej 5% i inny powód, np. niskie BMI | czerwone ostrzeżenie (`high`), ubytek dopisany do powodów |
+
+Tytuł ostrzeżenia poniżej 5% zależy od powodu: „Niska masa ciała”, „Niska masa ciała i spadek masy”, „Spadek masy ciała”
+albo „Bardzo niskie szacowane spożycie”, z dopiskiem „u małego dziecka – wymaga oceny lekarskiej”. Dwa ostatnie są
+rzadkie: pojawiają się, gdy BMI nie jest niskie, a powodem jest bardzo niskie szacowane spożycie.
+
+**Zakres i jednostki.**
+- Masa w kg, wiek w pełnych miesiącach, ubytek w %, spożycie i zapotrzebowanie w kcal/d. Masa w tekście jest taka, jak
+  ją wpisano (jedno lub dwa miejsca po przecinku).
+- Progi są danymi w `vilda_anorexia_risk.js`: `smallChild.ageFromMonths` (12), `smallChild.ageBelowMonths` (72),
+  `smallChild.noticeDropPct` (2), `smallChild.alertDropPct` (5) i `smallChild.teeFactor` (1, czyli bez obniżki).
+- **Nadmiar masy** (`energyChildBmiClass().overweight` przy ostatniej masie): dziecko może chudnąć celowo. Komunikat
+  jest tylko przy tempie co najmniej 0,5% na tydzień lub 3% na miesiąc od poprzedniego pomiaru, czyli tam, gdzie był
+  dotąd. Ubytek i stopnie liczą się jak wyżej, od najwyższej masy.
+- **Masa już rośnie** (o co najmniej 0,05 kg od poprzedniego pomiaru): komunikat zostaje, z dopiskiem „od poprzedniego
+  pomiaru masa wzrosła o …”.
+- Szacowane spożycie liczy się bez × 0,85, dlatego jest wyższe niż dotąd. Plan diety i PDF biorą to samo
+  zapotrzebowanie.
+
+**Co zostaje.** Progi mediany BMI i 2. centyla, „Brak spodziewanego przyrostu masy”, powody ze spożycia. Niemowlęta do
+1. urodzin i wszyscy od 6. urodzin: wyniki, teksty i kolory bez zmian (porównanie starego i nowego modułu na 120 000
+losowych historii i 21 000 pełnych kart, w tym z kilkoma ważeniami w miesiącu: 0 różnic).
+
+**Gdzie to widać.** Karta „Szacowane spożycie energii” na stronie głównej (rozwija się sama także przy informacji)
+i narzędzie „Szacowane spożycie energii” w Gabinecie. W Gabinecie samej karty nie widać, więc komunikat jest po otwarciu
+narzędzia, jak dotąd w każdym wieku; o ubytku masy pisze tam też „Porównanie pomiarów”. Karta planu diety nie pokazuje
+ostrzeżeń o historii masy u dziecka do 6. urodzin, także dotąd: nie ma tam listy diet, a ostrzeżenia są przy niej.
+Informacja ma zwykły kolor tekstu i zwykłą ramkę karty, nie pulsuje. W zaleceniach i planie PDF dla rodzica tych tekstów
+nie ma, zmienia się tam tylko zapotrzebowanie.
+
+**Przykłady `wejście → wynik`** (osoby fikcyjne, prawdziwe moduły, kcal/d; „utrzymanie” to zapotrzebowanie w planie):
+
+| Dziecko | Dotąd | Jest |
+|---|---|---|
+| chł. 3 l. 7 mies., 96,5 cm, PAL 1,4, 14,5 → 14,0 kg w miesiąc | 862, czerwone, utrzymanie 985 | 1037, informacja (3,4%), utrzymanie 1159 |
+| ten sam, 14,5 → 13,0 kg w miesiąc | 600, czerwone, utrzymanie 967 | 773, czerwone (10,3%), utrzymanie 1137 |
+| chł. 3 l. 8 mies., 97 cm, PAL 1,4, 14,5 → 14,0 → 13,6 kg co miesiąc | 881, pomarańczowe, utrzymanie 980 | 1054, czerwone (6,2%), utrzymanie 1152 |
+| ten sam, 14,5 → 13,0 → 13,6 kg co miesiąc | 1297, bez komunikatu | 1297, czerwone (6,2%) z dopiskiem o wzroście o 0,6 kg |
+| chł. 3 l. 6 mies., 101,3 cm, PAL 1,4, 16,0 → 15,0 kg w 6 mies. | 1162, bez komunikatu | 1162, czerwone (6,3%) |
+| chł. 3 l. 6 mies., 101,3 cm, nadwaga, PAL 1,4, 21,0 → 20,3 → 19,6 kg co miesiąc | 1116, czerwone, utrzymanie 1287 | 1116, czerwone (6,7%), utrzymanie 1287 |
+| chł. 4 l. 0 mies., 104,9 cm, PAL 1,6, 13,1 → 12,6 kg w miesiąc | 939, czerwone, utrzymanie 1133 | 1127, czerwone (niska masa i 3,8%), utrzymanie 1333 |
+| ten sam, jeden pomiar 13,1 kg | pomarańczowe, utrzymanie 1143 | pomarańczowe, utrzymanie 1345 |
+| chł. 5 l. 11 mies., 115,5 cm, PAL 1,4, 21,5 → 21,0 kg w miesiąc | 1061, pomarańczowe, utrzymanie 1184 | 1270, informacja (2,3%), utrzymanie 1392 |
+| chł. 6 l. 0 mies., 116 cm, PAL 1,4, 21,5 → 21,0 kg w miesiąc | 1063, pomarańczowe, utrzymanie 1185 | bez zmian |
+| dz. 12 l. 10 mies., 153 cm, PAL 1,6, 42 → 36 kg w 4 mies. | 1280, czerwone, utrzymanie 1623 | bez zmian |
+| chł. 3 l. 7 mies., 96,5 cm, PAL 1,4, trzy ważenia w tym miesiącu: 13,2 kg (10.06, ta wizyta), 14,5 kg (20.06) i 13,6 kg bez dnia | czerwone, utrzymanie 970 | czerwone (6,2%, od 14,5 do 13,6 kg), utrzymanie 1142 |
+
+**Rachunek ręczny do pierwszego przykładu.** Zapotrzebowanie przy 14,5 kg to 1167,3, a przy 14,0 kg 1158,8 kcal/d,
+średnia 1163,0. Ubytek: 0,5 kg × 7700 / 30,4375 dnia = 126,5 kcal/d. Jest: 1163,0 − 126,5 = 1037. Dotąd:
+1163,0 × 0,85 − 126,5 = 862.
+
+**Źródła.**
+- Becker P i wsp., AND/ASPEN, Nutr Clin Pract 2015;30:147–161,
+  [DOI 10.1177/0884533614557642](https://doi.org/10.1177/0884533614557642): od 2 lat utrata 5% zwykłej masy to łagodne
+  niedożywienie, bez podanego czasu i bez przeliczania. Zgoda ekspertów. Na wiek 1–2 lata próg przeniosła decyzja
+  właściciela, tak samo kolor czerwony.
+- Zwykłe wahania masy: Wright CM i wsp., Arch Dis Child 2025;110(4):283–286,
+  [DOI 10.1136/archdischild-2024-327659](https://doi.org/10.1136/archdischild-2024-327659) (12–35 mies., SD ok. 0,3 kg);
+  Rao i Sastry, Ann Hum Biol 1976;3(1):75–76,
+  [DOI 10.1080/03014467600001161](https://doi.org/10.1080/03014467600001161) (2–6 lat, SD ok. 0,2 kg; z opisu).
+- [NICE NG75](https://www.nice.org.uk/guidance/ng75), zalecenie 1.2.29: utrata masy po pierwszych dniach życia jest
+  nietypowa i może być powodem większej czujności i częstszego ważenia.
+- Wiek zaburzeń odżywiania (z opisów): Madden S i wsp., Med J Aust 2009;190:410–414,
+  [DOI 10.5694/j.1326-5377.2009.tb02487.x](https://doi.org/10.5694/j.1326-5377.2009.tb02487.x), najmłodsze dziecko
+  5,5 roku; Pinhas L i wsp., Arch Pediatr Adolesc Med 2011;165:895–899,
+  [DOI 10.1001/archpediatrics.2011.145](https://doi.org/10.1001/archpediatrics.2011.145), dzieci od 5 lat.
+- Próg 2%, porównanie z najwyższą masą, granica 6 lat i wyjątek dla nadmiaru masy to decyzja właściciela.
+
+**Ograniczenia.**
+- Mały ubytek nie wyklucza choroby: 31 z 73 chorych do 18 lat z nową cukrzycą straciło mniej niż 5% masy (Pocecco M
+  i wsp. 1993, PMID 8159583, z opisu). Dlatego informacja pyta o pragnienie i oddawanie moczu. Poniżej 2% nie ma nic.
+- Bez komunikatu, jak dotąd: brak przyrostu bez spadku; ważenia tylko z jednego miesiąca wieku, gdy wiadomo, które jest
+  ostatnie; jeden pomiar przy prawidłowym BMI; dziecko z nadmiarem masy, które chudnie powoli; niemowlę do 1. urodzin
+  (karta go nie pokazuje).
+- Kilka ważeń z jednego miesiąca o nieznanej kolejności i nic wcześniejszego: dotąd ostrzegało już 0,1 kg mniej między
+  dwoma ostatnimi w tabeli. Teraz obowiązuje próg 2%, a za ostatnie uchodzi ważenie, które jest ostatnie w tabeli.
+- Czerwone ostrzeżenie może być na wyrost: w czasie powrotu do masy po chorobie (znika, gdy ubytek spadnie poniżej 5%),
+  po leczeniu otyłości, gdy BMI jest już prawidłowe, po ustąpieniu obrzęków i przy błędnie wpisanej wysokiej masie.
+  Tekst podaje obie masy i wiek, więc błąd wpisu widać.
+- Wynik zmienia się skokiem w dniu 6. urodzin (przykłady 5 l. 11 mies. i 6 l. 0 mies.). Skok działa też odwrotnie:
+  22,0 → 20,5 kg w pół roku (6,8%) jest czerwone w wieku 5 l. 11 mies., a w wieku 6 l. 0 mies. nie ma nic, jak dotąd.
+
+**Akceptacja kliniczna:** właściciel, 2026-12-23 („Przyjmuję wszystkie trzy”: zakres wieku, progi, brak −15%)
+i 2026-12-24 po obejrzeniu zrzutów („Przyjmuję A i B”: dwa rzadkie tytuły i kilka ważeń z jednego miesiąca bez dni).
+Testy: `tests/unit/ryzyko-male-dzieci.test.mjs`, `tests/e2e/gabinet-spozycie-male-dziecko.spec.mjs`.
 
 ## Audyt zaleceń dietetycznych — rata 2: bezpieczeństwo i teksty, bez obniżania kcal (P-DIETA-AUDYT2 rata 2, SW 1.1.126, 2026-09-30)
 
@@ -38964,6 +39080,8 @@ do jego decyzji reguła modułu ryzyka zostaje bez zmian.
 - **Małe dzieci.** Moduł ryzyka przelicza ubytek z jednego miesiąca na 6 miesięcy, więc wystarcza mały spadek. Chłopiec
   3 l. 6 mies., 96 cm: 14,5 kg, po miesiącu 14,0 kg → 862 kcal/d i „Szybka utrata masy ≥ 20% w 6 mies.”. Do SW 1.1.856
   było „Utrzymanie masy: ok. 1159 kcal/d”. Reguła modułu się nie zmieniła, ale działa teraz także tutaj.
+  [Rozstrzygnięte 2026-12-23, P-RYZYKO-MALE-DZIECI: od 1. do 6. urodzin 1037 kcal/d i informacja „Dziecko waży mniej
+  niż wcześniej – sprawdź pomiar.”, bez −15%.]
 - **Osoby pełnoletnie.** Decyduje wiek przy ostatniej zapisanej wizycie. Od 19 lat tabela następnej wizyty zaczyna się
   pusta (P-PRO-HISTORY), więc wizyta ma swój pomiar, a wynik na ekranie się nie zmienia. Poniżej 19 lat jest jak
   u dziecka. Kobieta, 168 cm, 61 kg w wieku 18 l. 6 mies., po 3 mies. 54 kg → 1263 kcal/d i „Szybki spadek masy”;
