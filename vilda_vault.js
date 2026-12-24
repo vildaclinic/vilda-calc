@@ -189,6 +189,17 @@ v.VildaGrowthHistory = (() => {
       if (key) index(dayMatch,key,n);
       if (safe(r)) index(byMonth,month(r),n);
     });
+    // P-ZGODNA-KOPIA. The only row of a month. A second row of that month, also from GH
+    // treatment or with unusable values, leaves the month undecided.
+    const single = list => {
+      const months = new Map();
+      for (const r of list) months.set(month(r),months.has(month(r)) ? null : r);
+      return months;
+    };
+    const singleSource = single(source), singlePro = single(advanced), patient = payload.visit?.patientId;
+    // As in tempoMeasurements: a removed row, or one of another patient, stands for nothing.
+    const live = r => !r.deletedAtISO && !r.invalidatedAtISO && !r.voidedAtISO &&
+      (!patient || !r.patientId || r.patientId === patient);
     for (const row of source) {
       if (row == null && Array.isArray(old) || record(row) && !therapy(row) && !id(row) && row.boneAgeYears == null &&
           [row.height,row.weight].every(n => n == null || n === '')) continue;
@@ -207,6 +218,13 @@ v.VildaGrowthHistory = (() => {
             (!id(row) || counts.get(row.uid) === 1) &&
             (!id(peer) || byId.get(peer.uid)?.length === 1 && !counts.has(peer.uid))) continue;
       }
+      // P-ZGODNA-KOPIA: the previous application kept every measurement in both tables. When
+      // this month has one row in each and nothing differs, there is nothing to ask about.
+      // A day only one of them has, a bone age only the older row has, or contradictory identifiers still need an answer.
+      const twin = singleSource.get(month(row)) === row && singlePro.get(month(row));
+      if (twin && !linked.length && safe(row) && safe(twin) && live(twin) && equal(row,twin) && !therapy(row) && compatible(row,twin) &&
+          (!id(row) || counts.get(row.uid) === 1) &&
+          (!id(twin) || byId.get(twin.uid).length === 1 && !counts.has(twin.uid))) continue;
       const candidates = [...new Set([...linked,...(byMonth.get(month(row))||[])])]
         .filter(n => safe(advanced[n]) && !therapy(advanced[n]))
         .map(n => {

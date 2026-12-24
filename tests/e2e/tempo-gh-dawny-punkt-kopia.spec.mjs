@@ -93,20 +93,29 @@ test('kopie archiwalne wizyt z UID nie zerują tempa obok dawnych punktów GH', 
   sprawdzTempo(await otworz(frame, id));
 });
 
+// Dawny zapis: ręczne kopie punktów GH bez UID w historii PRO i w kalkulatorze Free.
+const DAWNE = [{ ageMonths: 114, height: 124.5, weight: 23 }, ...kopie()];
+const PUNKTY = [[114, 124.5], ...GH.map(p => [ageM(p), p.height])];
+
+test('takie same kopie bez UID w obu dawnych tabelach nie wymagają pytania, a tempo jest w Analizie', async ({ page }) => {
+  const frame = await createFictionalAccount(page);
+  const id = await zapisz(frame, ala({ rows: DAWNE, growthBasic: structuredClone(DAWNE) }), { przedRozdzieleniem: true });
+  const zapisane = await frame.evaluate(async pid => (await window.VildaVault.getPatient(pid)).snapshots[0].payload, id);
+  expect(zapisane).not.toHaveProperty('growthHistoryReviewRequired');
+  expect(zapisane.advanced.data.measurements.map(r => [r.ageMonths, r.uid ?? null])).toEqual(DAWNE.map(r => [r.ageMonths, null]));
+  sprawdzTempo(await otworz(frame, id), PUNKTY);
+});
+
 test('po przeglądzie „Sprawdź pomiary” z odpowiedzią „To jeden pomiar” tempo pozostaje w Analizie', async ({ page }) => {
   const frame = await createFictionalAccount(page);
-  // Dawny zapis: ręczne kopie punktów GH bez UID w historii PRO i w kalkulatorze Free.
-  const rows = [{ ageMonths: 114, height: 124.5, weight: 23 }, ...kopie()];
-  const id = await zapisz(frame, ala({ rows, growthBasic: structuredClone(rows) }), { przedRozdzieleniem: true });
+  // Wiek kostny ma tylko dawny zapis, więc każdy pomiar wymaga odpowiedzi.
+  const id = await zapisz(frame, ala({ rows: DAWNE, growthBasic: DAWNE.map(r => ({ ...r, boneAgeYears: 9 })) }), { przedRozdzieleniem: true });
   // Ten sam zapis decyzji co „Zatwierdź pomiary” w oknie przeglądu (vilda_home_encounter.js, prepareGrowthReview).
   const odpowiedzi = await frame.evaluate(async pid => {
     const snapshotId = (await window.VildaVault.getPatient(pid)).snapshots[0].snapshotId;
     const current = { isCurrent: () => true };
     const review = await window.VildaVault.getGrowthReview(pid, snapshotId, current);
-    const choices = review.items.map(item => {
-      const same = item.candidates.find(c => c.same);
-      return { action: 'one', target: same.index };
-    });
+    const choices = review.items.map(item => ({ action: 'one', target: item.candidates[0].index }));
     await window.VildaVault.resolveGrowthHistory(pid, review.ref, choices, current);
     return choices.length;
   }, id);
@@ -114,7 +123,7 @@ test('po przeglądzie „Sprawdź pomiary” z odpowiedzią „To jeden pomiar�
   const zapisane = await frame.evaluate(async pid => (await window.VildaVault.getPatient(pid)).snapshots[0].payload, id);
   expect(zapisane.growthHistoryReviewRequired).toBeUndefined();
   expect(zapisane.advanced.data.measurements.every(r => /^m-review-/.test(r.uid))).toBe(true);
-  sprawdzTempo(await otworz(frame, id), [[114, 124.5], ...GH.map(p => [ageM(p), p.height])]);
+  sprawdzTempo(await otworz(frame, id), PUNKTY);
 });
 
 // Karta pacjenta, Historia i porównanie wizyt PRO czytają pomiary z sejfu (VildaGrowthHistory.tempoMeasurements),
