@@ -6,14 +6,14 @@ import {dwaUrzadzenia, koniec, kostne, zegar} from '../support/dwa-urzadzenia-wi
 afterEach(koniec);
 const wiersz126 = p => p.advanced.data.measurements.find(w => w.ageMonths === 126);
 
-it('wzrost poprzedniej wizyty: A poprawia 138 na 138,6; B zapisuje nowa wizyte bez pytania ze starym wzrostem', async () => {
+it('wzrost poprzedniej wizyty: A poprawia 138 na 138,6; zapis nowej wizyty na B pyta i przyjmuje 138,6 (P-BRAMA-WIEK-DZIEN)', async () => {
   const d = await dwaUrzadzenia();
   zegar(1); const nowa = await d.otworzNowa(d.b);
   zegar(2); await d.popraw(d.a, p => { p.user.height = 138.6; });
   await d.sync(d.a, d.b);
   zegar(3); await nowa.zapisz();
-  expect(d.pytania.b).toEqual([]);
-  expect(kostne(await d.glowa(d.b))[2]).toEqual([138, 138, 29.5, null]);
+  expect(d.pytania.b).toHaveLength(1);
+  expect(kostne(await d.glowa(d.b))[2]).toEqual([138, 138.6, 29.5, null]);
   expect((await d.wiersze(d.b))[1].payload.user.height).toBe(138.6);
 });
 
