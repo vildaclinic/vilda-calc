@@ -25,6 +25,8 @@ for (const szerokosc of [390, 320]) test(`telefon ${szerokosc} px: potwierdzenie
   await frame.locator('#weight').blur();
   await quiet(frame, id);
   const okno = await oknoDanych(frame), pytanie = okno.locator('[data-growth-bone-confirm]:visible').first(), przycisk = pytanie.getByRole('button');
+  // Przycisk pod kursorem lekko się powiększa, a Playwright bierze to za ruch i przewija okno w pętli. Na telefonie kursora nie ma.
+  const nacisnij = async () => { await page.mouse.move(1, 1); await przycisk.click(); };
   await expect(pytanie.locator('span')).toHaveText(PRZEPISANA);
   for (const tekst of ['To badanie jest z tego pomiaru', 'Cofnij']) {
     await expect(przycisk).toHaveText(tekst);
@@ -39,9 +41,9 @@ for (const szerokosc of [390, 320]) test(`telefon ${szerokosc} px: potwierdzenie
     expect(uklad.prawa).toBeLessThanOrEqual(uklad.ekran + 0.5);
     expect(uklad.wysokosc).toBeGreaterThanOrEqual(44);
     expect([uklad.zachodzi, uklad.wBok]).toEqual([false, false]);
-    await przycisk.click();
+    await nacisnij();
   }
-  await przycisk.click();
+  await nacisnij();
   await okno.getByRole('button', { name: 'Zastosuj dane', exact: true }).click();
   await expect(okno).toBeHidden();
   await expect.poll(() => frame.evaluate(() => window.VildaBoneAge.study().badanie?.atAgeMonths ?? null)).toBe(132);

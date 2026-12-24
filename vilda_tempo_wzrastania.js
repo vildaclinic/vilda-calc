@@ -764,9 +764,10 @@
   // nieprzerwanego ciągu. Spisy, które karty już mają, zostają w mocy: ich kopia nie staje się badaniem, a pomiar z tą liczbą,
   // którego spis nie zna, nie staje się kopią. `nasza`, `ich`: { payload, kontekst, uid, zapisany }, każda karta sprzed połączenia
   // i identyfikator pomiaru jej wizyty. `zapisany`: identyfikator z zapisu drugiej karty, gdy ten pomiar był już w docelowej.
+  // Karta z „Konfliktem korekt” scala się ze swojej głównej wersji, więc pomiary czytamy z niej (`_visitCorrection: null`).
   function scalonyKontekst(payload, nasza, ich) {
     var strony = [nasza, ich].map(function (s) {
-      var k = s.kontekst || {}, znane = [k.current, k.last].filter(Boolean), jej = zbadajZapis(Object.assign({}, s.payload, { advanced: zKontekstem(s.payload, k) }));
+      var k = s.kontekst || {}, znane = [k.current, k.last].filter(Boolean), jej = zbadajZapis(Object.assign({}, s.payload, { advanced: zKontekstem(s.payload, k), _visitCorrection: null }));
       return { znane: znane, dawne: znane.filter(bezDaty), znaczniki: znaczniki(k), uid: s.uid, current: k.current, pomiary: jej.zLiczba, zWizyt: jej.zWizyt,
         naszPomiar: function (p) { return s.zapisany && p.uid === s.zapisany ? Object.assign({}, p, { uid: s.uid }) : p; } };
     });
@@ -776,7 +777,7 @@
       return Object.assign({}, d, { boneAgeYears: null, boneAgeContext: Object.assign({}, kontekst, { version: 1 }), data: Object.assign({}, d.data, { boneAgeContext: null, boneAgeMonths: null }) });
     }
     function odczyt(last, undated, oceniany) {
-      return zbadajZapis(Object.assign({}, payload, { advanced: zKontekstem({ advanced: dane }, { current: biezacy, last: last, undated: undated }) }), oceniany);
+      return zbadajZapis(Object.assign({}, payload, { advanced: zKontekstem({ advanced: dane }, { current: biezacy, last: last, undated: undated }), _visitCorrection: null }), oceniany);
     }
     function pasuje(p, k) {
       return p.uid ? p.uid === k.uid || (k.punkty || []).indexOf(p.uid) >= 0 : p.atAgeMonths != null && p.atAgeMonths === k.atAgeMonths;
@@ -944,10 +945,13 @@
       if (z.years !== po.years) return;
       var znany = miesiacBadania(po.atAgeMonths) === miesiacBadania(przed.atAgeMonths) || !!po.uid && (z.first || []).some(function (p) { return p.uid === po.uid; });
       var kopia = (z.first || []).some(function (f) { return z.named.some(function (p) { return wskazanyPrzezLekarza(p) && p.atAgeMonths != null && p.atAgeMonths < f.atAgeMonths; }); });
-      listyPomiaru(z, przed, miesiacBadania(przed.atAgeMonths)).forEach(function (nazwa) {
+      var listy = listyPomiaru(z, przed, miesiacBadania(przed.atAgeMonths));
+      listy.forEach(function (nazwa) {
         if (nazwa !== 'first') dopiszPomiar(z[nazwa], po);
         else if (!znany) dopiszPomiar(z[kopia ? 'copies' : 'named'], kopia ? po : Object.assign({}, po, { przyjete: true }));
       });
+      // Osobne badanie zostaje badaniem także wtedy, gdy po poprawce trafia do miesiąca, w którym spis ma kopię.
+      if (!listy.length && po.uid && listyPomiaru(z, po, miesiacBadania(po.atAgeMonths)).length) dopiszPomiar(z.named, po);
     });
     return zeZnacznikami(kontekst, lista);
   }
@@ -1342,7 +1346,8 @@
   function zamknijWizyte(payload) {
     var dane = payload && payload.advanced;
     if (!dane) return null;
-    var odczyt = badaniaZapisu(payload), k = kontekstZapisu(payload), kontekst = k.kontekst;
+    // Nowa wizyta powstaje z głównej wersji wizyty, także z „Konfliktem korekt”, więc jej pomiary trzeba tu przeczytać.
+    var odczyt = badaniaZapisu(Object.assign({}, payload, { _visitCorrection: null })), k = kontekstZapisu(payload), kontekst = k.kontekst;
     if (!kontekst) {
       if (k.skalar == null) return null;
       kontekst = { version: 1, current: { years: k.skalar, atAgeMonths: k.wiek, dateISO: null, source: 'legacy' }, last: null };

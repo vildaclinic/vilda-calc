@@ -16154,7 +16154,7 @@ i `tests/e2e/pro-historia-izolacja.spec.mjs`.
 ### P-WIEK-KOSTNY-ODCZYT — jedna zasada wieku kostnego w całej aplikacji (etap 3, 23.12.2026)
 
 **Status: decyzje a)–j) i k) przyjęte przez właściciela 23.12.2026, szczegóły
-l)–t) czekają na akceptację.** Cztery zasady niżej właściciel przyjął
+l)–u) czekają na akceptację.** Cztery zasady niżej właściciel przyjął
 22.12.2026. Dzień później zmienił dwie rzeczy. Wiek kostny użyty do prognozy
 nie może być starszy niż 12 miesięcy (decyzja a). Dawna wartość bez daty
 należy do pierwszego pomiaru z tą liczbą (decyzja k, zasada 4). Szczegóły,
@@ -16257,8 +16257,8 @@ w `vilda_tempo_wzrastania.js`. Otwarty formularz czyta ją przez
 7. *Wartość, której nie da się przypisać.* Zostaje bez czasu, gdy nie wiadomo,
    w której wizycie ją zapisano, i nie ma jej przy żadnym pomiarze, gdy historia
    czeka na „Sprawdź pomiary” albo wizyta ma „Konflikt korekt” (krok 9), albo gdy
-   lekarz skasował ją przy pierwszym pomiarze, a przy innych została. Aplikacja pokazuje ją tylko wtedy, gdy nie
-   ma żadnego badania z czasem. Do normy tempa i do prognozy nie wchodzi.
+   lekarz skasował ją przy pierwszym pomiarze, a przy innych została. Aplikacja
+   pokazuje ją tylko wtedy, gdy nie ma żadnego badania z czasem. Do normy tempa i do prognozy nie wchodzi.
    Skasowana przy wszystkich pomiarach nie wraca, także po „Usuń pomiar” wizyty
    i przy wierszu bez identyfikatora (zapis sprzed 16.12.2026).
 8. *Prognoza wzrostu ostatecznego.* Badanie musi mieć znany czas i w dniu
@@ -16269,7 +16269,11 @@ w `vilda_tempo_wzrastania.js`. Otwarty formularz czyta ją przez
 9. *Historia do sprawdzenia („Sprawdź pomiary”) i „Konflikt korekt”* (dwa
    urządzenia poprawiły różne pomiary tej samej wizyty). Sejf nie podaje wtedy
    pewnej listy pomiarów. Do czasu decyzji lekarza liczy się tylko wynik
-   zapamiętany w karcie, a dawna wartość bez daty zostaje bez czasu.
+   zapamiętany w karcie, a dawna wartość bez daty zostaje bez czasu. Dotyczy to
+   odczytu. Następna wizyta, „+ Nowy pomiar” i „Scal pacjentów” powstają z głównej
+   wersji wizyty, a konflikt znika z nowego zapisu. Czytają więc jej pomiary jak
+   w karcie bez konfliktu, żeby wiersz zamykanej wizyty dostał jej badanie,
+   a kopia nie stała się badaniem.
 
 Gdy oceniany jest inny pomiar niż ta wizyta (np. najnowszy wiersz przy wizycie
 z wcześniejszą datą), wizyta staje się jednym z wcześniejszych pomiarów, a pole
@@ -16376,8 +16380,10 @@ pierwszeństwo przed innym pomiarem z tego samego miesiąca.
 - Dawny wiersz mógł dostać identyfikator od sejfu: `m-para-…` (P-ZGODNA-KOPIA)
   albo `m-review-…` („Sprawdź pomiary”). Ten sam pomiar z dawnego pliku JSON albo
   z urządzenia bez aktualizacji ma inny numer. Pomiar z takim numerem, którego
-  spis nie zna, dopasowuje się więc po miesiącu. Pomiar z własnym identyfikatorem,
-  którego spis nie zna, jest osobnym badaniem.
+  spis nie zna, dopasowuje się więc po miesiącu. Nie dotyczy to osobnego badania
+  tej samej karty, któremu lekarz poprawił wiek na miesiąc kopii: przy poprawce
+  dostaje ono w spisie własny wpis i zostaje badaniem (krok 4). Pomiar z własnym
+  identyfikatorem, którego spis nie zna, jest osobnym badaniem.
 - Pole `undated` powstaje dopiero, gdy nowe badanie zajmuje miejsce dawnej
   wartości albo ma tę samą liczbę, lekarz wskazuje jej pomiar, zmienia się
   któryś pomiar (także sam pomiar wizyty: „Edytuj”, „Usuń pomiar”) albo otwiera
@@ -16868,6 +16874,8 @@ Czekają na akceptację, wdrożone jako rekomendacja:
   kostny) zostaje w historii pomiarów i wchodzi do tempa wzrastania. Ten sam
   pomiar w obu kartach ma jeden wpis, uzupełniony o to, czego w nim brakowało.
   Gdy karty podają dla tej samej wizyty różne wartości, zostają oba wpisy.
+- u) Gdy wizyta ma „Konflikt korekt”, dawna wartość bez daty jest bez czasu.
+  Karta nie pokazuje wtedy prognozy z niej, dopóki lekarz nie porówna wersji.
 
 **Pytanie otwarte.** Bayley–Pinneau (`Bn` w `vilda_advanced_growth.js`) i karta
 prognozy (`vilda_growth_card_c.js`) wybierają grupę — przyspieszona, średnia
