@@ -236,6 +236,13 @@ function sourceForCurrentAnchor(source, label) {
     ],
     'Readable narrowly scoped owner/auth restoration barrier': [
       ['    if(vault&&r.VildaGrowthMode?.pending())return { patientId, vault };\n',''],
+      // P-SPOZYCIE-F5-PAL: the plan fills its diet list only after the kept form is compared.
+      [`  // Right after a reload the plan has not filled its diet list yet, so the form has no diet. A diet
+  // the doctor did not choose follows from the same inputs and is calculated again (P-SPOZYCIE-F5-PAL).
+  if(f("dietLevel")&&current.plan?.dietLevel===null&&current.plan.dietaWybrana===false
+    &&saved.plan?.dietaWybrana===false&&typeof saved.plan.dietLevel==="string")
+    current.plan.dietLevel=saved.plan.dietLevel;
+`,''],
       // A clear while the plan is unknown (guest choice, Clear) settles it.
       [`// A clear (e.g. choosing guest mode on the login screen) supersedes the startup
 // restore still waiting for the plan. Once no draft is stored, nothing older is
