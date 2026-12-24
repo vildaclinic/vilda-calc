@@ -834,7 +834,7 @@
           return zrodla.length > 0 && jej.some(function (x) { return x.stan === 'kopia' && pasuje(s.naszPomiar(x), k); }) && zrodla.every(function (f) {
             return (jest(kopieZeSpisow, f) || !calosc.zLiczba.some(function (x) { return x.lata === lata && pasuje(f, x); })) &&
               !calosc.zLiczba.some(function (x) { return x.lata !== lata && miedzy(f, x); }) &&
-              !inneZData.some(function (m) { return m > f.atAgeMonths && m < k.atAgeMonths; });
+              !inneMiedzy(f.atAgeMonths, k.atAgeMonths);
           });
         });
       }
@@ -843,14 +843,29 @@
       strony.forEach(function (s) {
         s.znane.forEach(function (o) { if (datowane(o) && o.source !== 'history' && lataKostne(o.years) !== lata) inneZData.push(miesiacBadania(o.atAgeMonths)); });
       });
+      function inneMiedzy(od, koniec) { return inneZData.some(function (m) { return m > od && m < koniec; }); }
+      // Badanie z datą sprzed takiego wyniku nie jest źródłem późniejszej liczby. Pomiar wskazany w spisie karty zostaje.
+      z.named = z.named.filter(function (p) {
+        return !inneMiedzy(p.atAgeMonths, konce[0]) || strony.some(function (s) { return s.znaczniki.some(function (x) { return x.years === lata && jest(x.named, p); }); });
+      });
+      // Inny wynik po pomiarze `k`, a przed późniejszym z tą samą liczbą (albo z tego samego miesiąca, gdy nie znamy kolejności), kończy
+      // ciąg. Reguła jednej karty porównuje pole wizyty całymi miesiącami, a tu może to być miesiąc ostatniej wizyty drugiej karty.
+      function przerwany(k, ciag) {
+        function przed(a, b) { return a.atAgeMonths < b.atAgeMonths || a.atAgeMonths === b.atAgeMonths && porownaj(a, b) < 0; }
+        function jego(p) { return calosc.zLiczba.filter(function (x) { return x.lata === lata && pasuje(p, x); }); }
+        return calosc.zLiczba.some(function (x) {
+          return x.lata !== lata && !jego(x).length && jego(k).some(function (y) { return przed(y, x); }) &&
+            ciag.some(function (p) { return jego(p).some(function (y) { return !przed(y, x); }); });
+        });
+      }
       konce.forEach(function (koniec, i) {
         // Ten koniec leży w ciągu, który już mamy.
         if (i && (spis.some(function (k) { return k.atAgeMonths <= koniec; }) || !spis.length && koniec === konce[0])) return;
         // Pomiar z przyjętą datą nie jest wskazaniem lekarza, więc niczego tu nie rozstrzyga.
-        var ciag = odczyt(null, [{ years: lata, atAgeMonths: koniec, named: z.named.filter(wskazanyPrzezLekarza) }]).wynik.kopie || [];
+        var ciag = odczyt(null, [{ years: lata, atAgeMonths: koniec, named: z.named.filter(function (p) { return wskazanyPrzezLekarza(p) && !inneMiedzy(p.atAgeMonths, koniec); }) }]).wynik.kopie || [];
         ciag = ciag.filter(function (k) { return k.lata === lata && k.atAgeMonths <= koniec; });
         var caly = ciag.length;
-        ciag = ciag.filter(function (k) { return !inneZData.some(function (m) { return m > k.atAgeMonths && m < koniec; }); });
+        ciag = ciag.filter(function (k) { return !przerwany(k, ciag) && !inneMiedzy(k.atAgeMonths, koniec); });
         // Bez pierwszego pomiaru: cały ciąg przepisano z wcześniejszego badania. Po innym wyniku zaczyna się nowe badanie.
         var maPierwszy = ciag.some(function (k) { return k.pierwsza; }) || ciag.length > 0 && ciag.length < caly;
         ciag = ciag.filter(function (k) { return !jest(osobne, k); });
@@ -891,7 +906,7 @@
           var m = miesiacBadania(o.atAgeMonths);
           if (o.source === 'history' || lataKostne(o.years) !== lata || !pierwszy || !(m < pierwszy.atAgeMonths) || calosc.zLiczba.some(function (x) {
             return x.lata === lata ? x.atAgeMonths === m : x.atAgeMonths > m && x.atAgeMonths < pierwszy.atAgeMonths;
-          })) return;
+          }) || inneMiedzy(m, pierwszy.atAgeMonths)) return;
           spis = spis.filter(function (k) { return k !== pierwszy || k.uid !== numerWizyty(k.atAgeMonths); });
           spis.forEach(function (k) { k.pierwsza = false; });
           pierwszy = { uid: bezDaty(o) ? numerWizyty(m) : null, atAgeMonths: m, pierwsza: bezDaty(o) };

@@ -9,7 +9,7 @@ import {sprzatnij, urzadzenie} from './sesja-zapisu-uprzaz.mjs';
 afterEach(sprzatnij);
 const dawna = (lata, miesiac) => badanie(lata, miesiac, 'legacy');
 const wizytaId = nr => `${nr}1111111-2222-4333-8444-555555555555`, uidWizyty = nr => 'm-visit-' + wizytaId(nr);
-const wzrost = miesiac => 100 + miesiac / 4;
+const wzrost = miesiac => 100 + miesiac / 4, BEZ_WYMIAROW = {height: null, weight: null};
 
 // Karta: { m: wiek ostatniej wizyty, rows: [[miesiąc, wiek kostny]], pole: wiek kostny w polu wizyty, ctx, skalar, punkty, user }.
 function karta({m, rows = [], ctx = null, skalar = null, punkty = [], user = {}, data = {}}, nr) {
@@ -362,7 +362,23 @@ describe('wiek kostny karty po scaleniu', () => {
   it.each([
     ['9@110 | 8,5@122 | 9@134', {m: 138, rows: [[110, 9]], ctx: {...kontekst(), last: badanie(8.5, 122)}}, {m: 144, rows: [[134, 9]], skalar: 9}, 144, [9, 134, true]],
     ['8,5@114 | 9@128 | 8,5@138', {m: 136, rows: [[114, 8.5]], ctx: kontekst()}, {m: 138, ctx: {...kontekst(dawna(8.5, 138)), last: badanie(9, 128)}}, 138, [8.5, 138, true]],
+    // Także gdy wcześniejsza taka sama liczba jest znana z datą albo z wizyty bez wymiarów. Niezależna kontrola z 24.12.2026.
+    ['9@116 | 10@128 | 9@132', {m: 132, skalar: 9}, {m: 128, user: BEZ_WYMIAROW, ctx: {...kontekst(badanie(10, 128)), last: badanie(9, 116)}}, 134, [9, 132, true]],
+    ['9@116 w wierszu | 10@128 | 9@132', {m: 132, skalar: 9}, {m: 128, rows: [[116, 9]], user: BEZ_WYMIAROW, ctx: {...kontekst(badanie(10, 128)), last: badanie(9, 116)}}, 134, [9, 132, true]],
+    ['dawne 9@116 | 10@124 | 9@130', {m: 133, rows: [[130, 9]], skalar: 9}, {m: 124, user: BEZ_WYMIAROW, ctx: {...kontekst(badanie(10, 124)), last: dawna(9, 116)}}, 135, [9, 130, true]],
+    ['10@110 | 9@122 | 10@132', {m: 132, ctx: {...kontekst(dawna(10, 132)), last: badanie(9, 122)}}, {m: 133, ctx: {...kontekst(dawna(10, 133)), last: badanie(10, 110)}}, 133, [10, 132, true]],
   ])('inny wynik z datą, znany tylko jako „ostatni znany”, przerywa ciąg tej samej liczby: %s', async (_nazwa, a, b, m, oczekiwane) => {
+    const s = await sejf();
+    for (const c of await obie(s, a, b)) expect(await s.badanie(c, m)).toEqual(oczekiwane);
+  });
+
+  // Inny wynik jest z miesiąca ostatniej wizyty jednej z kart, a ta sama liczba stoi też przy wcześniejszym pomiarze.
+  it.each([
+    ['wcześniejszy dzień', {m: 133, rows: [[122, 9]], skalar: 9, user: {measuredAtISO: '2026-06-28'}}, {m: 133, skalar: 8.5, user: {measuredAtISO: '2026-06-23'}}, 135, [9, 133, true]],
+    ['późniejszy dzień', {m: 138, rows: [wiersz(108, 10), wiersz(126, 10, {dateISO: '2025-08-13'})], skalar: 9, user: {measuredAtISO: '2026-08-05'}},
+      {m: 126, rows: [wiersz(108, 10)], skalar: 9, user: {measuredAtISO: '2025-08-02'}}, 140, [9, 138, true]],
+    ['bez dni', {m: 133, skalar: 9}, {m: 133, rows: [[130, 9]], skalar: 10}, 135, 'spór'],
+  ])('inny wynik z miesiąca ostatniej wizyty przerywa ciąg tej samej liczby: %s', async (_nazwa, a, b, m, oczekiwane) => {
     const s = await sejf();
     for (const c of await obie(s, a, b)) expect(await s.badanie(c, m)).toEqual(oczekiwane);
   });

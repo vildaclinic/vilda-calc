@@ -16433,9 +16433,10 @@ pierwszeństwo przed innym pomiarem z tego samego miesiąca.
   pomiar bez wyniku), liczba zostaje bez czasu. Dwa wyjątki: między nim a kopią
   stoi inny wynik, więc późniejsza liczba jest osobnym badaniem, albo druga karta
   zna tę liczbę z jeszcze wcześniejszej wizyty, więc badanie jest z niej. Wynik
-  nie zależy od tego, którą kartę wchłania która. Wyjątek: dwa różne wyniki z miesiąca ostatniej wizyty,
-  gdy nie mają zapisanych dni. W tej wizycie liczy się jej pole, więc spór widać
-  dopiero w następnej. „Ostatni znany” ma jedno miejsce: zostaje ten, z którego
+  nie zależy od tego, którą kartę wchłania która. Wyjątek: dwa różne wyniki
+  z miesiąca ostatniej wizyty, gdy nie mają zapisanych dni. W tej wizycie liczy
+  się jej pole, więc spór widać dopiero w następnej. Rzadkie układy, których to
+  nie obejmuje, są w „Poza zakresem”. „Ostatni znany” ma jedno miejsce: zostaje ten, z którego
   jest nowsze badanie na dzień późniejszej wizyty.
 - Spisy kopii obu kart obowiązują po scaleniu dalej. Dlatego liczba skasowana
   przy pierwszym pomiarze nie wraca, a pomiar i jego punkt GH zostają jednym
@@ -16751,6 +16752,15 @@ wieku kostnego: woła `badaniaZapisu`. Blok natywny bez zmian.
 - wyniki dwóch scalanych kart z tego samego miesiąca bez zapisanych dni: na
   wizycie karty docelowej z tego miesiąca liczy się jej własny wynik, a na
   następnych jest spór i ostrzeżenie (decyzje g i j);
+- rzadkie układy „Scal pacjentów”, w których wynik nadal zależy od kolejności
+  scalania. Karta źródłowa zna przepisaną liczbę tylko jako „ostatni znany”
+  (z wizyty bez wzrostu i masy), a karta docelowa ma ten sam pierwszy pomiar bez
+  wyniku i wcześniejszą ostatnią wizytę: liczba uchodzi za badanie do pierwszej
+  zapisanej wizyty. Dwa różne wyniki z miesiąca ostatniej wizyty obu kart albo
+  dwie karty, z których każda zna inny wynik jako „ostatni znany”: po następnej
+  wizycie może liczyć się wcześniejsze badanie. To samo dotyczy części scaleń
+  trzech kart. Po scaleniu warto spojrzeć, z którego pomiaru aplikacja bierze
+  wiek kostny;
 - wiersz historii bez wzrostu i punkt GH tego samego pomiaru ze wzrostem i inną
   liczbą: zapisana karta liczy wartość wiersza z ostrzeżeniem, otwarty formularz
   nie liczy żadnej;
@@ -16800,12 +16810,13 @@ wieku kostnego: woła `badaniaZapisu`. Blok natywny bez zmian.
   kolejnościach, w wymienionych układach i w 120 losowych parach; trzy karty,
   pomiar ostatniej wizyty w historii i w tempie, ten sam pomiar w obu kartach
   (także bez masy, z dwoma pasującymi wpisami i z odbiciem punktu GH), wizyta bez
-  wzrostu i masy, formularz otwarty przed scaleniem, wcześniejsza wizyta karty
+  wzrostu i masy, inny wynik z miesiąca ostatniej wizyty, formularz otwarty przed scaleniem, wcześniejsza wizyta karty
   docelowej, pacjent zapisany dwa razy z pomiarem usuniętym w jednej karcie, ten
   sam pomiar z wynikiem tylko w jednej karcie;
 - `tests/unit/wiek-kostny-nadane-identyfikatory-i-konflikt.test.mjs`: dawny plik
-  JSON dopisany do karty, identyfikatory nadane przez sejf i „Konflikt korekt”
-  z dwóch urządzeń; ukryta prognoza w `tests/unit/wiek-kostny-karta.test.mjs`;
+  JSON dopisany do karty, identyfikatory nadane przez sejf (także poprawka wieku
+  na miesiąc kopii) i „Konflikt korekt” z dwóch urządzeń, także następna wizyta
+  i scalanie karty z konfliktem; ukryta prognoza w `tests/unit/wiek-kostny-karta.test.mjs`;
 - `tests/unit/wiek-kostny-koniec-wizyty.test.mjs`: następna wizyta z Gabinetu
   i z ekranu głównego, wiek poprawiony po wpisaniu wyniku, wizyta bez wzrostu
   i masy, wynik poprawiony w punkcie GH;
