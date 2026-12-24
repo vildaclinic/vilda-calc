@@ -60950,9 +60950,10 @@ tolerancji. Free bez zmian (wiek, wzrost i masa).
    zastępuje identyfikator dawnego pomiaru.
 6. Punkt leczenia GH, wiersz historii spożycia i bieżący pomiar, które wskazywały jeden
    z połączonych pomiarów, wskazują ten, który został. Bez tego punkt leczenia byłby
-   w Historii i w tempie drugim pomiarem z tego samego miesiąca.
-7. Pomiar, który w drugiej karcie jest bieżącym pomiarem wizyty, ma tam już swoją parę
-   i nie łączy się z innym.
+   w Historii i w tempie drugim pomiarem z tego samego miesiąca. Dotyczy to łączenia kart,
+   ponowienia zapisu i ochrony wcześniejszych pomiarów przy zapisie.
+7. Pomiar, który w drugiej karcie (przy zapisie: w drugiej wersji karty) jest bieżącym
+   pomiarem wizyty, ma tam już swoją parę i nie łączy się z innym.
 8. Pomiar bez pary przechodzi do wspólnej karty, jak dotąd.
 9. Ponowienie zapisu nie dopisuje pomiarów, które połączyło scalenie. Poprawka i usunięcie
    z formularza zostają. Pomiar zachowuje identyfikator z formularza, a gdy go nie ma,

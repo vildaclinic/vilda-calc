@@ -4,10 +4,10 @@ import { readFileSync } from 'node:fs';
 // P-LACZENIE-POMIAROW (owner's decisions of 2026-12-24). The outermost public vault layer,
 // applied after P-BRAMA-WIEK-DZIEN: in PRO, merging two cards of one patient (Bsc2) and the
 // protection of earlier rows at a save (BAK_legacyNo) no longer double older measurements
-// without an identifier of their own, and whatever names a merged measurement follows it (Bsc1).
+// without an identifier of their own, and whatever names a merged measurement follows it (Bsc1, Bpz_zapisWSesji).
 // Free keeps its keys. The rule is in the readable fragment.
 const base = '1d59720cccaa23b32260100bd3d5f601a4411b339f3dc7a3876ea5128486a1c6';
-const integrated = '55bf16f7f220f51487a09481537681efcefaaafb97b3c3c86257c79743aeec9b';
+const integrated = 'f55e8a0d5179587bce9abc477761f3ef3db98388f6140f0bb6e25fe7646464d4';
 const marker = 'P-LACZENIE-POMIAROW';
 const fragment = readFileSync(new URL('./laczenie-pomiarow-vault.fragment.txt', import.meta.url), 'utf8');
 const hash = source => createHash('sha256').update(source).digest('hex');
@@ -19,7 +19,7 @@ const edits = [
   ['function Bsc2(t,e){const n=', 'function Bsc2(t,e,merge){const n='],
   ['r=e&&typeof e=="object"?e:null,o={rows:0,points:0};if(!r)return{payload:n,stats:o};',
    'r=e&&typeof e=="object"?{...e}:null,o={rows:0,points:0};if(!r)return{payload:n,stats:o};' +
-   'const links=new Map(),merge={links,currents:[MeasurementCurrentUid(n),MeasurementCurrentUid(r)]};'],
+   'const merge=GrowthMerge(n,r),{links}=merge;'],
   ['GrowthTables().forEach(function(c){const l=Bsc2(n[c]&&typeof n[c]=="object"?n[c]:{},r[c]&&typeof r[c]=="object"?r[c]:null);',
    'GrowthTables().forEach(function(c){const l=Bsc2(n[c]&&typeof n[c]=="object"?n[c]:{},r[c]&&typeof r[c]=="object"?r[c]:null,merge);'],
   ['o.rows+=l.added}),["ghTherapyPoints",', 'o.rows+=l.added}),GrowthRelinked(n,links),GrowthRelinked(r,links),["ghTherapyPoints",'],
@@ -32,7 +32,10 @@ const edits = [
   ['c&&c.ghSync!==!0&&(a[MeasurementUseBasic()?String(c.ageMonths)+"|"+String(c.height):GrowthMergeKey(c)]=!0)',
    'c&&c.ghSync!==!0&&(a[String(c.ageMonths)+"|"+String(c.height)]=!0)'],
   ['const i=qe(e).filter(function(c){return!a[MeasurementUseBasic()?String(c.ageMonths)+"|"+String(c.height):GrowthMergeKey(c)]});',
-   'const i=MeasurementUseBasic()?qe(e).filter(function(c){return!a[String(c.ageMonths)+"|"+String(c.height)]}):GrowthMissingRows(qe(n),qe(e));'],
+   'const i=MeasurementUseBasic()?qe(e).filter(function(c){return!a[String(c.ageMonths)+"|"+String(c.height)]}):GrowthMissingRows(qe(n),qe(e),Ba1?.merge);'],
+  ['_=no(t.advanced,E?E.advanced:null,{force:Ba2,noUnion:!!(Bc1&&Bc1.decyzja==="nadpisz")});if(_.acted){t.advanced=_.advanced;',
+   'growthMerge=GrowthMerge(t,E),_=no(t.advanced,E?E.advanced:null,{force:Ba2,noUnion:!!(Bc1&&Bc1.decyzja==="nadpisz"),merge:growthMerge});' +
+   'GrowthRelinked(t,growthMerge.links);if(_.acted){t.advanced=_.advanced;'],
   ['if(Bdo)Bdo_dopisz(i,e,n,a),Bdo_sekcje(e,n,a);else ', 'if(Bdo){const h=GrowthRejoin(e,n,a);Bdo_dopisz(i,e,n,h);Bdo_sekcje(e,n,h)}else '],
 ];
 

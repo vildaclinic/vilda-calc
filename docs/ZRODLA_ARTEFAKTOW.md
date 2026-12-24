@@ -12,7 +12,7 @@ Czytelnym źródłem reguły (`GrowthMissingRows` i `GrowthSameRow`) jest
 `tools/laczenie-pomiarow-vault.fragment.txt`. Zastępuje ona w PRO funkcję `GrowthMergeKey`
 w dwóch miejscach: przy łączeniu kart pacjenta (`Bsc2`) i w ochronie wcześniejszych pomiarów
 przy zapisie (`BAK_legacyNo`). `GrowthRelinked` przenosi wskazania na pomiar, który został
-(`Bsc1`), a `GrowthRejoin` stosuje regułę przy ponowieniu zapisu po scaleniu (`Bb6`, przed
+(`Bsc1` i zapis w `Bpz_zapisWSesji`), a `GrowthRejoin` stosuje regułę przy ponowieniu zapisu po scaleniu (`Bb6`, przed
 `Bdo_dopisz`). Klucze Free są bez zmian. Podstawienia w tych funkcjach są zapisane wprost
 w narzędziu. Warstwa odtwarza poprzedni obraz bajt w bajt.
 Polecenia zapisu i kontroli są te same co niżej. Blok natywny bez zmian.

@@ -4,8 +4,11 @@
    were entered, so they pair by content, one to one: two equal rows of one list stay two.
    At least one row of a pair is an older one: two different identifiers given when a
    measurement was entered or corrected always mean two measurements.
-   `merge` (two cards only): `links` receives each identifier a pair gives up and the one that
+   `merge` (GrowthMerge): `links` receives each identifier a pair gives up and the one that
    stays, `currents` holds the current measurement of the target and of the source. */
+function GrowthMerge(target, source) {
+  return {links:new Map(), currents:[MeasurementCurrentUid(target), MeasurementCurrentUid(source)]};
+}
 function GrowthMissingRows(target, source, merge) {
   // "Sprawdź pomiary" and the reading of a matching copy (P-ZGODNA-KOPIA) number the rows of
   // each card on their own. Such an identifier only says that the measurement is an older one.
@@ -36,7 +39,7 @@ function GrowthMissingRows(target, source, merge) {
   return rows.filter(row => !paired.has(row));
 }
 // A treatment point, the energy intake history and the visit name their measurement by its
-// identifier. After a merge they follow it to the one that stays.
+// identifier. After a merge, and in a protected save, they follow it to the one that stays.
 function GrowthRelinked(payload, links) {
   const follow = (list, key) => list.map(item => links.has(item?.[key]) ? {...item, [key]: links.get(item[key])} : item);
   if (!links.size) return payload;
@@ -52,8 +55,8 @@ function GrowthRelinked(payload, links) {
 function GrowthRejoin(form, base, head) {
   if (MeasurementUseBasic()) return head;
   const rows = payload => qe(payload?.advanced), loaded = rows(base), joined = JSON.parse(JSON.stringify(loaded));
-  const ours = new Set(loaded.map(row => row.uid).filter(Boolean)), links = new Map(), pairs = new Map();
-  const left = new Set(GrowthMissingRows(joined, rows(head), {links, pairs, currents:[MeasurementCurrentUid(base), MeasurementCurrentUid(head)]}));
+  const ours = new Set(loaded.map(row => row.uid).filter(Boolean)), merge = GrowthMerge(base, head), {links} = merge, pairs = new Map();
+  const left = new Set(GrowthMissingRows(joined, rows(head), {...merge, pairs}));
   const among = (item, list) => list.some(other => GrowthSameRow(item, other, true));
   joined.forEach((row, index) => {
     if (!pairs.has(row)) return;

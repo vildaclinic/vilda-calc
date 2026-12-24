@@ -384,7 +384,7 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     z taką samą kopią wpisaną ponownie lub poprawioną i przejmuje jej identyfikator.
     Dwa różne identyfikatory nadane przy wpisaniu lub poprawce to nadal dwa pomiary.
     Punkt leczenia GH, historia spożycia i bieżący pomiar muszą po połączeniu wskazywać
-    pomiar, który został. Przy różnicy wartości, dnia, wieku kostnego albo komentarza
+    pomiar, który został, także przy zapisie na wersji zmienionej w międzyczasie. Przy różnicy wartości, dnia, wieku kostnego albo komentarza
     zostaw oba. Dawne wersje obu kart zostają
     bez zmian. Kart połączonych przed tą zmianą nie poprawiaj.
     Reguła: P-LACZENIE-POMIAROW w ALGORITHMS.md.

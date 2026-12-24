@@ -330,6 +330,40 @@ describe('P-LACZENIE-POMIAROW • zapis na zmienionej wersji w PRO', () => {
     expect(po.filter(row => row.ghSync)).toEqual([gh]);
   });
 
+  it('punkt leczenia, historia spożycia i bieżący pomiar wskazują pomiar, który został', async () => {
+    for (const [wBazie, wFormularzu, zostaje] of [['m-review-a', 'm-1', 'm-1'], ['m-1', 'm-review-a', 'm-1'], ['m-review-a', 'm-review-b', 'm-review-b']]) {
+      const { v, win } = await konto();
+      const pierwszy = await v.savePatient(karta([]), { dedup: false });
+      const id = pierwszy.patientId, zapisz = (rows, uid, reszta) => v.savePatient({
+        ...karta(rows), ghTherapyPoints: [{ id: 'gh-fikcyjny-1', ageYears: 8, ageMonths: 8, height: 129, weight: 26, measurementUid: uid }],
+        intake: { history: [{ months: 104, ageMonths: 104, height: 129, weight: 26, uid }] },
+      }, { patientId: id, dedup: false, ...reszta });
+      await odstep();
+      await zapisz([SERIA[0], { ...D, uid: wBazie }, SERIA[2]], wBazie);
+      await odstep();
+      // Formularz ma mniej wierszy i ten sam pomiar pod innym identyfikatorem, a wskazania jeszcze z bazy.
+      await zapisz([{ ...D, uid: wFormularzu }], wBazie, { baseSnapshotId: pierwszy.snapshotId });
+      const po = await glowa(v, id);
+      expect(pomiary(po).map(row => row.uid)).toEqual([undefined, zostaje, undefined]);
+      expect(po.ghTherapyPoints.map(p => p.measurementUid)).toEqual([zostaje]);
+      expect(po.intake.history.map(row => row.uid)).toEqual([zostaje]);
+      expect(win.VildaGrowthHistory.tempoMeasurements(po).map(row => row.ageMonths)).toEqual([80, 104, 126]);
+    }
+  });
+
+  it('pomiar, który w bazie jest bieżący, nie łączy się z dawnym wierszem tej samej karty', async () => {
+    // W bazie są dwa pomiary: dawny wiersz i bieżący „m-1”. Formularz ma „m-1” już w historii.
+    const { v } = await konto();
+    const pierwszy = await v.savePatient(karta([]), { dedup: false }), id = pierwszy.patientId;
+    await odstep();
+    await v.savePatient(karta(SERIA, { age: 8, ageMonths: 8, height: 129, weight: 26, measurementUid: 'm-1' }), { patientId: id, dedup: false });
+    await odstep();
+    await v.savePatient(karta([{ ...D, uid: 'm-1' }]), { patientId: id, dedup: false, baseSnapshotId: pierwszy.snapshotId });
+    const po = pomiary(await glowa(v, id));
+    expect(po.map(row => row.ageMonths)).toEqual([80, 104, 104, 126]);
+    expect(po.filter(row => row.uid).map(row => [row.ageMonths, row.uid])).toEqual([[104, 'm-1']]);
+  });
+
   it('usunięcie pomiaru na aktualnej wersji dalej działa', async () => {
     expect(await zapis(SERIA, SERIA.slice(0, 2), { baza: false })).toEqual(SERIA.slice(0, 2));
   });
