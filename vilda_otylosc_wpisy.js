@@ -434,10 +434,10 @@
 
   var SKUTEK_USUNIECIA = {
     dawka: 'Usunięcie dawki sprawi, że wpis o leku zniknie z osi czasu Karty Pacjenta — oś czasu bierze tylko punkty ' +
-      'z czytelną dawką.',
+      'z czytelną dawką. Wegovy 12–17 l. i Saxenda: termin oceny wg ChPL może się przesunąć albo ocena się wstrzyma.',
     wzrost: 'Usunięcie wzrostu: punkt straci BMI i BMI-SDS, a u dziecka nie posłuży do oceny odpowiedzi wg ChPL.',
-    data: 'Usunięcie daty przestawi sortowanie tabeli z dat na wiek, a okno oceny 12/16 tyg. policzy się ' +
-      'w przybliżeniu z wieku (dokładność ~miesiąc).'
+    data: 'Usunięcie daty przestawi sortowanie tabeli z dat na wiek. Czas do oceny wg ChPL policzy się w przybliżeniu ' +
+      'z wieku, a gdy to nie wystarczy, Karta wstrzyma ocenę i poprosi o datę.'
   };
 
   // O usunięcie pytamy tylko wtedy, gdy znika wartość, która we wpisie była.

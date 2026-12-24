@@ -195,7 +195,7 @@ test('OBESITY-PREFILL-1: przy kontynuacji lek wraca z poprzedniego punktu, przy 
 
 // OBESITY-EDIT-2 (decyzja właściciela 2026-09-13): wyczyszczenie dawki albo daty ma ciche skutki
 // poza tabelą — wpis o leku znika z osi czasu Karty Pacjenta, a brak daty przestawia sortowanie
-// i degraduje okno oceny 12/16 tygodni. Teraz edycja o to pyta.
+// i utrudnia ustalenie terminu oceny wg ChPL. Teraz edycja o to pyta.
 test('OBESITY-EDIT-2: wyczyszczenie dawki i daty w edycji ostrzega o skutkach', async ({ page }) => {
   test.setTimeout(120_000);
   await otworz(page);
@@ -216,7 +216,9 @@ test('OBESITY-EDIT-2: wyczyszczenie dawki i daty w edycji ostrzega o skutkach', 
 
   const tresc = out.pytania.join(' ');
   expect(tresc).toContain('wpis o leku zniknie z osi czasu Karty Pacjenta');
-  expect(tresc).toContain('okno oceny 12/16 tyg.');
+  // P-OTYLOSC-PRZERWA (Z39): od dawki i daty zależy termin oceny wg ChPL, więc oba ostrzeżenia mówią, co się z nim stanie.
+  expect(tresc).toContain('Wegovy 12–17 l. i Saxenda: termin oceny wg ChPL może się przesunąć albo ocena się wstrzyma.');
+  expect(tresc).toContain('Usunięcie daty przestawi sortowanie tabeli z dat na wiek. Czas do oceny wg ChPL policzy się w przybliżeniu z wieku, a gdy to nie wystarczy, Karta wstrzyma ocenę i poprosi o datę.');
   // Odmowa zostawia punkt nietknięty.
   expect(out.zapisano).toBe(false);
   expect(out.dawka).toBe('3,0 mg');

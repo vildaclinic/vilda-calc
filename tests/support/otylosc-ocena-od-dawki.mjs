@@ -61,6 +61,9 @@ export const PRZERWA = pacjent({ imie: 'Leon', sex: 'M', dob: '1985-06-15', wzro
   ['2026-01-05', '0,6 mg', 120], ['2026-02-02', '3,0 mg', 118.8], ['2026-06-22', '0 mg', 116.4], ['2026-07-20', '0 mg', 116.4]] });
 export const PRZERWA_WCZESNA = pacjent({ imie: 'Marta', sex: 'F', dob: '1985-06-15', wzrost: 170, lek: SAXENDA, wpisy: [
   ['2026-01-05', '0,6 mg', 120], ['2026-02-02', '3,0 mg', 117.6], ['2026-03-30', '0 mg', 117.6], ['2026-04-27', '0 mg', 117.6]] });
+/** P-OTYLOSC-PRZERWA: próg jest osiągnięty (masa −6,0%), a od 22.06.2026 trwa przerwa („0 mg”). */
+export const PRZERWA_PO_PROGU = pacjent({ imie: 'Norbert', sex: 'M', dob: '1985-06-15', wzrost: 175, lek: SAXENDA, wpisy: [
+  ['2026-01-05', '0,6 mg', 120], ['2026-02-02', '3,0 mg', 118], ['2026-04-27', '3,0 mg', 114], ['2026-06-22', '0 mg', 112.8], ['2026-07-20', '0 mg', 112.8]] });
 /** Mysimba, wizyta 111. dnia od Włączenia (dotąd zaokrąglane do 16 tygodni), masa −4,0%. */
 export const MYSIMBA_111 = pacjent({ imie: 'Irena', sex: 'F', dob: '1985-06-15', wzrost: 170, lek: MYSIMBA, wpisy: [['2026-01-05', '1 tabl.', 110], ['2026-04-26', '4 tabl.', 105.6]] });
 
@@ -77,6 +80,23 @@ export async function ocena(page) {
   const [tytul, opis] = [await pole.locator('.vilda-oba-vt').textContent(), await pole.locator('.vilda-oba-vd').textContent()];
   await widokKarty(page, 'przeglad').click();
   return { pigulka, linia, dawka: kafelki[0], tytul, opis };
+}
+
+/** Wykres „Dawka a przebieg leczenia” w „Analizie”: podpisy dawek po kolei, wierzchołki linii dawki [x, y] i podpisy, które na siebie zachodzą. */
+export async function wykresDawki(page) {
+  await widokKarty(page, 'analiza').click();
+  const svg = kartaOtylosci(page).locator('.vilda-oba-chartbox svg');
+  await svg.scrollIntoViewIfNeeded();
+  await expect(svg).toBeVisible();
+  return svg.evaluate((s) => {
+    const T = [...s.querySelectorAll('text')].map((t) => { const { x, y, width, height } = t.getBBox(); return { t: t.textContent, x, y, w: width, h: height }; });
+    const wspolne = (a, b) => [Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)];
+    // 4 jednostki w pionie: pole tekstu z getBBox jest wyższe niż same cyfry.
+    const zachodza = T.flatMap((a, i) => T.slice(i + 1).filter((b) => { const [w, h] = wspolne(a, b); return w > 1 && h > 4; }).map((b) => `${a.t} / ${b.t}`));
+    const r = s.getBoundingClientRect();
+    return { dawki: T.filter((t) => / mg$/.test(t.t)).map((t) => t.t), zachodza, naEkranie: r.width > 0 && r.left >= 0 && r.right <= document.documentElement.clientWidth,
+      linia: [...s.querySelector('path').getAttribute('d').matchAll(/([\d.]+) ([\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]) };
+  });
 }
 
 /** Panel „Postępy” dorosłego: ostrzeżenia i legenda widocznego wykresu masy. */

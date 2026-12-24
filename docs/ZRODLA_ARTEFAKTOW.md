@@ -7230,6 +7230,42 @@ Opis P-OTYLOSC-WZROST wyżej podaje kotwicę „przed notą o kotwicy nominalnej
 testów: `tests/fixtures/otylosc-kryteria-przed-z32.js.txt` (kopia modułu, nie jest ładowana). Wersje `?v=`, precache i `SW_VERSION`
 ustawia `npm run podbij-wersje`; po nim `node tools/clinical-audit-auth-delta.mjs --write`, bo zmienił się `vilda_auth_ui.js`.
 
+## Łatka P-OTYLOSC-PRZERWA — „0 mg” na wykresie dawki, tytuł oceny w przerwie, ostrzeżenia monitora (Z39; `vilda_auth_ui.js`, `obesity_therapy_monitor.js`, 2026-12-24)
+
+Reguły, przypadki i ograniczenia: `docs/clinical/ALGORITHMS.md`, wpis P-OTYLOSC-PRZERWA. Zmiana wprost w publikowanych plikach, bez
+ponownej minifikacji. `obesity_response_criteria.js` bez zmian.
+
+`vilda_auth_ui.js` — nowe czytelne funkcje przed `Ob_poTyg`: `Ob_zeroMg` (dawka „0 mg” według `czytajDawke`), `Ob_przerwa` (pierwszy
+z wpisów „0 mg” na końcu trwającego cyklu albo null), `Ob_dawkaWykresu` (dawka wpisu na wykresie). Zmienione czytelne: `Ob_poTyg`
+(argument `przerwa`), `Ob_dzOcena` (przy `pass` podpis wersji wpisu mówi też o przerwie), `Ko_dawkaOd` (trzeci argument `przerwa`: „0 mg” od
+tego samego dnia co w zdaniu oceny, także przy leku bez okna od dawki). W części zminifikowanej:
+
+| Kotwica | Było | Jest | Dlaczego |
+|---|---|---|---|
+| `Ob_b`, `A` (tygodnie w opisie) | `var A=f&&f.okno?Ob_poTyg(f):` | `var Ob_ps=f&&f.status==="pass"?Ob_przerwa(Ob_m):null,A=f&&f.okno?Ob_poTyg(f,Ob_ps):` | „od Włączenia” zamiast „leczenia”, gdy liczba obejmuje przerwę. |
+| `Ob_b`, `pass` | `gt={cls:"good",ic:"✓",krotko:Kl_k="kontynuować leczenie",title:"Odpowiedź wystarczająca — …",desc:…}` | każde pole zależy od `Ob_ps`: `wait`, ⚖️, „przerwa — ocenia lekarz”, nowy tytuł; do `desc` dochodzi „Dawka 0 mg we wpisach od …” albo „Ostatnia dawka: 0 mg.” | Karta nie pisze „kontynuować leczenie” przy przerwanym leku. |
+| `Ob_b`, po `Ob_od&&(gt=Ob_od);` | — | `Ob_ps&&!Ob_zeroMg(c)&&(gt.linia=gt.desc);` | Puste pole po „0 mg”: kafelek dawki pokazuje „—”, więc zdanie o „0 mg” stoi też w „Przeglądzie”. |
+| `Cl`, `Kl_wy.dawkaOd` | `Ko_dawkaOd(Ob_k.pts,…Ob_okno(Ob_k):null)` | `Ko_dawkaOd(Ob_k.pts,…Ob_okno(Ob_k):null,typeof Ob_przerwa=="function"?Ob_przerwa(Ob_k):null)` | Kafelek i zdanie oceny podają ten sam początek przerwy. |
+| `Al`, dawka punktu | `t.map(function(y){…dose:El(y.dose)…` | `t.map(function(y,j){…dose:Ob_dawkaWykresu(y,j,t)…` | „0 mg” to zero, a nie brak dawki. |
+| `Al`, warunek wykresu | `…length<2)return null` | `…length<2\|\|!o.some(function(y){return y.dose>0}))return null` | Samych zer wykres nie rysuje. |
+| `_l`, przed `_=[]` | — | `Ob_ze=R.indexOf(0)>=0,Ob_np=[]` i funkcja `Ob_ty(A,X)` | Tylko gdy na wykresie jest zero: podpis masy przechodzi na drugą stronę punktu, jeżeli trafiłby na podpis dawki. |
+| `_l`, wysokość podpisu masy (dwa miejsca) | `yt(st)+(X%2?F+14:-(F+7))` i `ft+(…)` | `Ob_ty(A,X)` | Bez zera wartość jest taka jak dotąd. |
+| `_l`, podpis masy | `tt.appendChild(st)` w pętli | przy zerze biała obwódka i `Ob_np.push(st)`, a dopisanie po linii dawki | Pion przerwy przechodzi przez punkt masy. |
+| `_l`, podpis dawki | `x:X.toFixed(1)…"text-anchor":"middle"` | `x:(Ob_z?X-F-4:X).toFixed(1)…"text-anchor":Ob_z?"end":"middle"` | „0 mg” stoi po lewej stronie pionu, a nie na nim. |
+
+`obesity_therapy_monitor.js` — dwa teksty w pytaniu o potwierdzenie przy poprawianiu wpisu, brzmienia z planu (Z39):
+
+| Usuwane pole | Było | Jest |
+|---|---|---|
+| data | „…z dat na wiek, a okno oceny 12/16 tyg. policzy się w przybliżeniu z wieku (dokładność ~miesiąc).” | „…z dat na wiek. Czas do oceny wg ChPL policzy się w przybliżeniu z wieku, a gdy to nie wystarczy, Karta wstrzyma ocenę i poprosi o datę.” |
+| dawka | „…oś czasu bierze tylko punkty z czytelną dawką.” | to samo zdanie i „Wegovy 12–17 l. i Saxenda: termin oceny wg ChPL może się przesunąć albo ocena się wstrzyma.” |
+
+Testy ze źródłem: `tests/unit/kotwica-okna-chpl.test.mjs` zna nowe wywołanie `Ob_poTyg(f,Ob_ps)`; wzorzec
+`tests/fixtures/otylosc-monitor-wzorzec.json` odtworzono przez `OTYLOSC_MONITOR_ZAPISZ=1` (zmieniły się tylko te dwa teksty).
+
+**Granice.** Bez nowego pliku ładowanego przez strony. Sejf, dziennik, zapis, eksport i synchronizacja bez zmian. Wersje `?v=`, precache
+i `SW_VERSION` ustawia `npm run podbij-wersje`; po nim `node tools/clinical-audit-auth-delta.mjs --write`, bo zmienił się `vilda_auth_ui.js`.
+
 ## `vilda_otylosc_wpisy.js` — czytelne odpowiedniki funkcji monitora otyłości (P-OTYLOSC-WPISY-FUNKCJE, 2026-12-24)
 
 Nowy plik jest czytelnym źródłem; żaden artefakt się nie zmienia. Pliku nie ładuje jeszcze żadna strona, więc nie ma

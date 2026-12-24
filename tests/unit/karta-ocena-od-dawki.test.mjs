@@ -96,6 +96,8 @@ const SAX_PELNY = [SAX_START, S('continue', '2026-02-02', '3,0 mg', 111), S('con
 const SAX_PELNY_ZDANIE = 'Pełne 12 tyg. dawki 3,0 mg minęło 27.04.2026. Masa ciała −2,7% (wpis z 25.05.2026), próg 5% nieosiągnięty — ChPL każe wtedy przerwać leczenie.';
 // Od trzeciej rundy poprawek (2026-12-24) „0 mg” po pełnych 12 tygodniach to w Karcie przerwa w leczeniu, a nie zmniejszenie dawki.
 const PRZERWA = 'Leczenie przerwano po pełnych 12 tyg. — ocenia lekarz', PRZERWA_PIGULKA = '⚖️ przerwa — ocenia lekarz';
+// P-OTYLOSC-PRZERWA: próg osiągnięty, a ostatnia dawka to „0 mg” (kierunek przyjęty przez właściciela 2026-12-24).
+const PROG_PRZERWA = 'Próg osiągnięty, leczenie przerwane — ocenia lekarz';
 const SAX_BEZ_ZMIAN = [SAX_START, S('continue', '2026-02-02', '3,0 mg', 111), S('continue', '2026-03-16', 'bez zmian', 110)];
 
 describe('P-OCENA-OD-DAWKI: trwający cykl — wpisy → tytuł, pigułka i zdania', () => {
@@ -373,6 +375,166 @@ describe('P-OCENA-OD-DAWKI: ocena zapada', () => {
 
 // B (2026-12-24): Zakończenie z pustą dawką nie mówi, co pacjent wtedy brał. „(ostatnia: …)” dostaje więc datę, a niższa dawka
 // dziecka, której nic później nie potwierdza, nie jest już opisywana jako „28 tyg.”.
+// P-OTYLOSC-PRZERWA: „kontynuować leczenie” przy leku, którego pacjent nie bierze. Zmienia się tylko to, co Karta pisze; próg, okno
+// i liczby są te same. Tabela PR-1–PR-19: docs/clinical/ALGORITHMS.md.
+describe('P-OTYLOSC-PRZERWA: próg osiągnięty, a ostatnia dawka to „0 mg”', () => {
+  const D8 = punkt('saxenda', 8), KONTYNUOWAC = 'Odpowiedź wystarczająca — kontynuować leczenie', KON_PIGULKA = '✓ kontynuować leczenie';
+  const SAX = [S('start', '2026-01-05', '0,6 mg', 120), S('continue', '2026-02-02', '3,0 mg', 118)], CIAG = [...SAX, S('continue', '2026-04-27', '3,0 mg', 112.8)];
+  const WEG = [W('start', '2026-01-05', '0,25 mg', 90), W('continue', '2026-04-27', '2,4 mg', 87)];
+  const DZIECKO = (P, ile) => [P('start', '2026-01-05', '0,6 mg', ile), P('continue', '2026-02-02', '3,0 mg', ile * 0.98), P('continue', '2026-05-25', '0 mg', ile * 0.94), P('continue', '2026-06-22', '0 mg', ile * 0.94)];
+  const MYS = (dawka) => [M('start', '2026-01-05', '1 tabl.', 110), M('continue', '2026-02-02', '4 tabl.', 108), M('continue', '2026-05-25', dawka, 103.4), M('continue', '2026-06-22', dawka, 103.4)];
+  const od = (data) => ` Dawka 0 mg we wpisach od ${data}.`;
+  const sax0 = (...wpisy) => [...CIAG, S('continue', '2026-06-22', '0 mg', 112.8), ...wpisy];
+
+  it.each([
+    // [przypadek, wpisy, tytuł, początek opisu, koniec opisu]
+    ['PR-1 „0 mg” na samej wizycie oceny', [...SAX, S('continue', '2026-04-27', '0 mg', 112.8)], PROG_PRZERWA, 'Osiągnięto −6,0% (masa ciała) po 12 tyg. stosowania dawki podtrzymującej · ', od('27.04.2026')],
+    ['PR-2 następna wizyta w przerwie', sax0(S('continue', '2026-07-20', '0 mg', 112.8)), PROG_PRZERWA, 'Osiągnięto −6,0% (masa ciała) po 28 tyg. od Włączenia · ', od('22.06.2026')],
+    ['PR-3 puste pole nie kończy przerwy', sax0(S('continue', '2026-07-20', '', 112.8)), PROG_PRZERWA, 'Osiągnięto −6,0% (masa ciała) po 28 tyg. od Włączenia · ', od('22.06.2026')],
+    ['PR-4 powrót do 3,0 mg', sax0(S('continue', '2026-07-20', '3,0 mg', 112.8)), KONTYNUOWAC, 'Osiągnięto −6,0% (masa ciała) po 28 tyg. leczenia · ', ''],
+    ...['', 'odstawiono', '0 mg (przerwa)'].map((d) => [`PR-6 ostatnia dawka „${d}” to nie zero`, [...CIAG, S('continue', '2026-06-22', d, 112.8)], KONTYNUOWAC, 'Osiągnięto −6,0% (masa ciała) po 20 tyg. stosowania dawki podtrzymującej · ', '']),
+    ...['0', '0,0 mg', '0 mg / dobę'].map((d) => [`PR-7 ostatnia dawka „${d}” to zero`, [...CIAG, S('continue', '2026-06-22', d, 112.8)], PROG_PRZERWA, 'Osiągnięto −6,0% (masa ciała) po 20 tyg. stosowania dawki podtrzymującej · ', od('22.06.2026')]),
+    ['PR-9 nastolatek na Wegovy', [...WEG, W('continue', '2026-07-20', '0 mg', 84.6), W('continue', '2026-08-17', '0 mg', 84.6)], PROG_PRZERWA, 'Osiągnięto −6,0% (BMI) po 32 tyg. od Włączenia · ', od('20.07.2026')],
+    ['PR-10 ocena z wpisu ze wzrostem, przerwa wpisana później', [...WEG, W('continue', '2026-07-20', '2,4 mg', 84.6), W('continue', '2026-08-17', '0 mg', 84.6, { height: null })], PROG_PRZERWA,
+      'Osiągnięto −6,0% (BMI) po 12 tyg. stosowania dawki podtrzymującej · ', `${od('17.08.2026')} Ocena z wpisu 20.07.2026 — ostatniego ze wzrostem; nowsze wpisy nie mają wzrostu.`],
+    ['PR-11 Saxenda, 14 lat', DZIECKO(D, 90), PROG_PRZERWA, 'Osiągnięto −6,0% (BMI) po 24 tyg. od Włączenia · ', od('25.05.2026')],
+    ['PR-11 Saxenda, 8 lat', DZIECKO(D8, 60), PROG_PRZERWA, 'Osiągnięto −6,0% (BMI) po 24 tyg. od Włączenia · ', od('25.05.2026')],
+    ['PR-12 Mysimba', MYS('0 mg'), PROG_PRZERWA, 'Osiągnięto −6,0% (masa ciała) po 24 tyg. · ', od('25.05.2026')],
+    ['PR-13 Mysimba, „0 tabl.” jest nieczytelne', MYS('0 tabl.'), KONTYNUOWAC, 'Osiągnięto −6,0% (masa ciała) po 24 tyg. · ', ''],
+    ['PR-15 próg dopiero w przerwie: po pełnych 12 tygodniach było −4,0%', [...SAX, S('continue', '2026-04-27', '0 mg', 115.2), S('continue', '2026-06-22', '0 mg', 113.4)], PROG_PRZERWA, 'Osiągnięto −5,5% (masa ciała) po 24 tyg. od Włączenia · ', od('27.04.2026')],
+    ['PR-16 dawki 3,0 mg nigdy nie było', [SAX[0], S('continue', '2026-02-02', '1,8 mg', 118), S('continue', '2026-04-27', '0 mg', 116.4), S('continue', '2026-06-22', '0 mg', 112.8)], PROG_PRZERWA, 'Osiągnięto −6,0% (masa ciała) po 24 tyg. od Włączenia · ', od('27.04.2026')],
+    ['PR-17 „odstawiono” wpisane po „0 mg” — jak dotąd', sax0(S('continue', '2026-07-20', 'odstawiono', 112.8)), KONTYNUOWAC, 'Osiągnięto −6,0% (masa ciała) po 28 tyg. leczenia · ', ''],
+    ['wpisy bez dat', [S('start', '', '0,6 mg', 120, { mies: 0 }), S('continue', '', '3,0 mg', 118, { mies: 1 }), S('continue', '', '0 mg', 112.8, { mies: 7 }), S('continue', '', '0 mg', 112.8, { mies: 8 })], PROG_PRZERWA,
+      'Osiągnięto −6,0% (masa ciała) po 35 tyg. od Włączenia (z delty wieku, dokładność ~mies.) · ', ' Ostatnia dawka: 0 mg.'],
+    ['jednego dnia „0 mg”, potem 3,0 mg: liczy się ostatnia', sax0(S('continue', '2026-06-22', '3,0 mg', 112.8)), KONTYNUOWAC, 'Osiągnięto −6,0% (masa ciała) po 20 tyg. stosowania dawki podtrzymującej · ', ''],
+    ['„0 mg” tylko przy Włączeniu', [M('start', '2026-01-05', '0 mg', 110), M('continue', '2026-05-25', '', 103.4)], KONTYNUOWAC, 'Osiągnięto −6,0% (masa ciała) po 20 tyg. · ', ''],
+  ])('%s', (_nazwa, wpisy, tytul, poczatek, koniec) => {
+    const k = karta(wpisy, wpisy[wpisy.length - 1].dateISO || '2026-10-12'), przerwa = tytul === PROG_PRZERWA;
+    expect([k.tytul, k.pigulka]).toEqual([tytul, przerwa ? PRZERWA_PIGULKA : KON_PIGULKA]);
+    expect(k.opis.startsWith(`${poczatek}próg ChPL: `), k.opis).toBe(true);
+    if (przerwa) expect(k.opis.endsWith(`.${koniec}`), k.opis).toBe(true);
+    else expect(k.opis).not.toMatch(/0 mg we wpisach|Ostatnia dawka/);
+    // „Przegląd”: ten sam tytuł i pierwsze zdanie; datę przerwy pokazuje obok kafelek „Aktualna dawka”.
+    expect(k.linia.startsWith(`${przerwa ? '⚖️' : '✓'}${tytul}${poczatek}próg ChPL: `), k.linia).toBe(true);
+    if (przerwa) expect(k.calosc).not.toMatch(/kontynuować leczenie|Odpowiedź wystarczająca/);
+    expect(k.r.tresc.querySelector('.vilda-oba-verdict').className).toBe(`vilda-oba-verdict ${przerwa ? 'wait' : 'good'}`);
+  });
+
+  // Kafelek „Aktualna dawka” pokazuje wtedy „—”, więc bez tego zdania „Przegląd” nie mówiłby, skąd wiadomo o przerwie.
+  it('PR-3: puste pole po „0 mg” — zdanie o „0 mg” jest też w „Przeglądzie”', () => {
+    const pusta = karta(sax0(S('continue', '2026-07-20', '', 112.8)), '2026-07-20'), zero = karta(sax0(S('continue', '2026-07-20', '0 mg', 112.8)), '2026-07-20');
+    expect([pusta.dawka, pusta.linia]).toEqual(['—', `⚖️${PROG_PRZERWA}${pusta.opis}`]);
+    expect(pusta.linia).toMatch(/ — inaczej leczenie należy przerwać\. Dawka 0 mg we wpisach od 22\.06\.2026\.$/);
+    expect(zero.dawka).toBe('0 mg1×/dobę · od 22.06.2026');
+    expect(zero.linia).toMatch(/ — inaczej leczenie należy przerwać\.$/);
+  });
+
+  it('PR-19: kafelek „Aktualna dawka” podaje ten sam początek przerwy co zdanie oceny, także przy leku bez okna od dawki', () => {
+    // Mysimba: puste pole i „0” w środku przerwy nie zaczynają jej od nowa (dotąd w kafelku „od 17.08.2026”).
+    const przerwa = (P, dawka) => [P('start', '2026-01-05', dawka, 110), P('continue', '2026-02-02', dawka, 108), P('continue', '2026-05-25', '0 mg', 103.4), P('continue', '2026-06-22', '0', 103.4),
+      P('continue', '2026-07-20', '', 103.4), P('continue', '2026-08-17', '0 mg', 103.4)];
+    const mysimba = karta(przerwa(M, '4 tabl.'), '2026-08-17');
+    expect(mysimba.opis.endsWith(od('25.05.2026')), mysimba.opis).toBe(true);
+    expect(mysimba.dawka).toBe('0 mgod 25.05.2026');
+    expect(karta(przerwa(punkt('mounjaro', 40), '5 mg'), '2026-08-17').dawka).toBe('0 mg1×/tydz. · od 25.05.2026');
+    // Inna dawka przerywa ciąg jak dotąd, a ostatni wpis z pustym polem to dalej „—”.
+    expect(karta([...przerwa(M, '4 tabl.'), M('continue', '2026-09-14', '4 tabl.', 103.4)], '2026-09-14').dawka).toBe('4 tabl.od 14.09.2026');
+    expect(karta(przerwa(M, '4 tabl.').slice(0, 5), '2026-07-20').dawka).toBe('—');
+  });
+
+  it('PR-5: po Zakończeniu tytuł zostaje, także gdy „0 mg” było już wcześniej', () => {
+    for (const wpisy of [sax0(S('end', '2026-07-20', '0 mg', 112.8)), [...CIAG, S('end', '2026-06-22', '0 mg', 112.8)]]) {
+      const k = karta(wpisy);
+      expect([k.tytul, k.pigulka]).toEqual(['Cykl zakończony — odpowiedź była wystarczająca wg ChPL', null]);
+      expect(k.opis).not.toMatch(/przerwan|0 mg we wpisach|od Włączenia/);
+    }
+  });
+
+  it('PR-8, PR-14 i PR-18: próg nieosiągnięty (Z32) i leki bez progu ChPL — tytuł jak dotąd', () => {
+    const nie = karta([S('start', '2026-01-05', '0,6 mg', 120), S('continue', '2026-02-02', '3,0 mg', 118.8), S('continue', '2026-06-22', '0 mg', 116.4), S('continue', '2026-07-20', '0 mg', 116.4)]);
+    expect([nie.tytul, nie.pigulka]).toEqual([PRZERWA, PRZERWA_PIGULKA]);
+    for (const lek of ['mounjaro', 'wegovy']) {
+      const P = punkt(lek, 40), k = karta([P('start', '2026-01-05', '2,4 mg', 110), P('continue', '2026-07-20', '0 mg', 99)]);
+      expect([k.tytul, k.pigulka]).toEqual(['Ocena kliniczna — brak twardego progu SmPC', null]);
+    }
+    // PR-18, ograniczenie: Mysimba w przerwie, po 17 tygodniach −6,0%, a potem masa wróciła do −3,0%.
+    const mys = karta([M('start', '2026-01-05', '1 tabl.', 120), M('continue', '2026-02-02', '4 tabl.', 118), M('continue', '2026-05-04', '4 tabl.', 112.8), M('continue', '2026-06-22', '0 mg', 114), M('continue', '2026-09-14', '0 mg', 116.4)], '2026-09-14');
+    expect([mys.tytul, mys.pigulka]).toEqual(['Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić', '✗ wg ChPL odstawić i ponownie ocenić']);
+  });
+});
+
+// Wykres „Dawka a przebieg leczenia” w „Analizie”. Rysunek ma 620 × 266: oś pozioma biegnie od x = 56 do 564 (wiek w pełnych miesiącach), a zero
+// dawki leży na dolnej osi, y = 222.
+describe('P-OTYLOSC-PRZERWA: „0 mg” na wykresie dawki', () => {
+  const POCZATEK = [S('start', '2026-01-05', '0,6 mg', 120), S('continue', '2026-02-02', '3,0 mg', 118), S('continue', '2026-04-27', '3,0 mg', 112.8)];
+  const wykres = (wpisy) => {
+    const svg = karta(wpisy).r.tresc.querySelectorAll('svg').find((x) => /^Dawka leku/.test(x.getAttribute('aria-label') || ''));
+    if (!svg) return null;
+    const teksty = svg.querySelectorAll('text').map((t) => ({ t: t.textContent, x: +t.getAttribute('x'), y: +t.getAttribute('y'), strona: t.getAttribute('text-anchor'), styl: t.getAttribute('paint-order') }));
+    const elementy = [...svg.children], poLinii = elementy.slice(elementy.indexOf(svg.querySelectorAll('path')[0]) + 1).filter((x) => x.tagName.toLowerCase() === 'text').map((x) => x.textContent);
+    const linia = [...svg.querySelectorAll('path')[0].getAttribute('d').matchAll(/([\d.]+) ([\d.]+)/g)].map((m) => [+m[1], +m[2]]);
+    return { teksty, poLinii, dawki: teksty.filter((t) => / mg$/.test(t.t)), linia, sciezka: svg.querySelectorAll('path')[0].getAttribute('d') };
+  };
+  const OS = 222;
+
+  it('przerwa w środku: linia schodzi do zera w dniu „0 mg” i wraca przy powrocie do dawki', () => {
+    const w = wykres([...POCZATEK, S('continue', '2026-06-22', '0 mg', 113), S('continue', '2026-08-24', '3,0 mg', 111)]);
+    expect(w.dawki.map((d) => d.t)).toEqual(['0,6 mg', '3 mg', '3 mg', '0 mg', '3 mg']);
+    const zero = w.linia.filter(([, y]) => y === OS), pelna = w.linia[2][1];
+    const [zejscie, powrot] = [56 + 5 / 7 * 508, 564];
+    expect(zero.map(([x]) => x)).toEqual([+zejscie.toFixed(1), powrot]);
+    const j = w.linia.findIndex(([, y]) => y === OS);
+    expect(w.linia[j - 1], 'pionowo w dół, bez skosu').toEqual([zero[0][0], pelna]);
+    expect(w.linia[w.linia.length - 1], 'pionowo w górę').toEqual([powrot, pelna]);
+    // Podpis „0 mg” stoi obok pionu, nad osią (podpisy wieku są pod nią).
+    const [podpis] = w.dawki.filter((d) => d.t === '0 mg');
+    expect(podpis).toMatchObject({ strona: 'end', y: OS - 4.6 - 6 });
+    expect(podpis.x).toBeLessThan(zero[0][0]);
+  });
+
+  it('przerwa na końcu: zero trwa do ostatniego wpisu „0 mg”; puste pole linii nie przedłuża', () => {
+    const wpisy = [...POCZATEK, S('continue', '2026-06-22', '0 mg', 113), S('continue', '2026-07-20', '0 mg', 113)], w = wykres(wpisy);
+    expect(w.linia[w.linia.length - 1]).toEqual([564, OS]);
+    expect(w.dawki.filter((d) => d.t === '0 mg')).toHaveLength(2);
+    const pusta = wykres([...wpisy.slice(0, 4), { ...wpisy[4], dose: '' }]);
+    expect(pusta.linia[pusta.linia.length - 1]).toEqual([w.linia.find(([, y]) => y === OS)[0], OS]);
+  });
+
+  it('„0” i „0,0 mg” to też zero; wystarczy jedna dawka i jedno „0 mg”; samych zer wykres nie rysuje', () => {
+    for (const d of ['0', '0,0 mg']) expect(wykres([...POCZATEK, S('continue', '2026-06-22', d, 113)]).dawki.map((x) => x.t)).toEqual(['0,6 mg', '3 mg', '3 mg', '0 mg']);
+    expect(wykres([S('start', '2026-01-05', '3,0 mg', 120), S('continue', '2026-04-27', '0 mg', 113)]).sciezka).toMatch(/^M 56\.0 ([\d.]+) L 564\.0 \1 L 564\.0 222\.0$/);
+    expect(wykres([S('start', '2026-01-05', '0 mg', 120), S('continue', '2026-04-27', '0 mg', 113)])).toBeNull();
+  });
+
+  it('jeden dzień: liczy się ostatnia dawka', () => {
+    const dzien = (a, b) => wykres([...POCZATEK, S('continue', '2026-06-22', a, 113), S('continue', '2026-06-22', b, 113)]);
+    expect(dzien('0 mg', '3,0 mg').dawki.map((d) => d.t)).toEqual(['0,6 mg', '3 mg', '3 mg', '3 mg']);
+    expect(dzien('3,0 mg', '0 mg').linia.slice(-2)).toEqual([[564, dzien('3,0 mg', '0 mg').linia[2][1]], [564, OS]]);
+  });
+
+  // Współrzędne z wersji sprzed zmiany (vilda_auth_ui.js 639): bez „0 mg” w trwającym leczeniu rysunek jest ten sam co do piksela.
+  it.each([
+    ['puste pole', S('continue', '2026-06-22', '', 113)], ['„odstawiono”', S('continue', '2026-06-22', 'odstawiono', 113)],
+    ['zapis nieczytelny', S('continue', '2026-06-22', '0 mg (przerwa)', 113)], ['„0 mg” przy Zakończeniu', S('end', '2026-06-22', '0 mg', 113)],
+  ])('%s: linia dawki kończy się jak dotąd, bez „0 mg”', (_nazwa, ostatni) => {
+    const w = wykres([...POCZATEK, ostatni]);
+    expect(w.sciezka).toBe('M 56.0 192.8 L 157.6 192.8 L 157.6 75.8 L 360.8 75.8 L 360.8 75.8');
+    expect(w.dawki.map((d) => [d.t, d.x, d.y, d.strona])).toEqual([['0,6 mg', 56, 182.2, 'middle'], ['3 mg', 157.6, 65.2, 'middle'], ['3 mg', 360.8, 65.2, 'middle']]);
+    expect(w.teksty.filter((t) => t.styl)).toEqual([]);
+  });
+
+  it('podpis masy nie zachodzi na „0 mg” ani na inną dawkę, choć pion przerwy przechodzi przez punkt masy', () => {
+    for (const [masa, dalej] of [[112.8, 113.5], [112.5, 112.5], [111, 114]]) {
+      const w = wykres([...POCZATEK.slice(0, 2), S('continue', '2026-04-27', '3,0 mg', 114), S('continue', '2026-06-22', '0 mg', masa), S('continue', '2026-08-24', '0 mg', dalej)]);
+      const masy = w.teksty.filter((t) => t.styl);
+      expect(masy).toHaveLength(5);
+      // Podpisy masy są w rysunku za linią dawki, czyli nad nią: inaczej pion przerwy przekreślałby liczbę.
+      expect(w.poLinii.filter((t) => !/ mg$/.test(t))).toEqual(masy.map((m) => m.t));
+      for (const m of masy) for (const d of w.dawki) expect(Math.abs(m.x - d.x) > 40 || Math.abs(m.y - d.y) >= 13, `${m.t} i ${d.t}`).toBe(true);
+    }
+  });
+});
+
 describe('P-OCENA-OD-DAWKI: cykl zakończony — powód, bez rad na przyszłość', () => {
   const BEZ = 'Cykl zakończony — bez oceny wg ChPL', ZA_WCZESNIE = 'Cykl zakończony przed oknem oceny';
   const koniec = (d) => ` Cykl zakończony ${d} — bez zaleceń na dziś.`;
@@ -575,7 +737,11 @@ describe('P-OCENA-OD-DAWKI: losowe cykle — Karta mówi to, co policzył silnik
       const status = r.punkt ? K.evaluate(kryt, { weeks: r.tygodnie, okno: r.okno, massPct: zm(pts[0].weight, r.punkt.weight), bmiPct: zm(bmi(pts[0]), bmi(r.punkt)) }).status : 'wzrost';
       licz[status] = (licz[status] || 0) + 1;
       expect(/odstawić i ponownie|była niewystarczająca/.test(k.tytul), opis).toBe(status === 'fail-stop');
-      expect(/kontynuować leczenie|była wystarczająca/.test(k.tytul), opis).toBe(status === 'pass');
+      // P-OTYLOSC-PRZERWA: przy osiągniętym progu i trwającej przerwie („0 mg” jako ostatnia dawka) tytuł mówi o przerwie, a nie „kontynuować”.
+      const zDawka = pts.slice(1).filter((p) => p.dose).pop(), wPrzerwie = !zakonczony && !!zDawka && zDawka.dose === '0 mg';
+      if (status === 'pass' && wPrzerwie) licz.passPrzerwa = (licz.passPrzerwa || 0) + 1;
+      expect(/kontynuować leczenie|była wystarczająca/.test(k.tytul), opis).toBe(status === 'pass' && !wPrzerwie);
+      expect(k.tytul === PROG_PRZERWA, opis).toBe(status === 'pass' && wPrzerwie);
       if (status === 'fail-stop') expect(r.okno.tygodnieNaDawce, opis).toBeGreaterThanOrEqual(12);
       if (r.okno.pelnyOkres && status === 'lower-dose') {
         // „0 mg” jako ostatnia dawka: od trzeciej rundy poprawek tytuł mówi o przerwie, a nie o zmniejszeniu.
@@ -592,7 +758,7 @@ describe('P-OCENA-OD-DAWKI: losowe cykle — Karta mówi to, co policzył silnik
       expect(k.calosc, opis).not.toMatch(/undefined|NaN|null|Infinity/);
     }
     // Zestaw musi naprawdę zawierać każdy stan, inaczej ten test nic nie sprawdza.
-    for (const s of ['pass', 'fail-stop', 'before-window', 'insufficient-data', 'lower-dose', 'wzrost', 'pelny', 'przerwa']) expect(licz[s] || 0, s).toBeGreaterThan(10);
+    for (const s of ['pass', 'fail-stop', 'before-window', 'insufficient-data', 'lower-dose', 'wzrost', 'pelny', 'przerwa', 'passPrzerwa']) expect(licz[s] || 0, s).toBeGreaterThan(10);
   }, 60_000);
 });
 

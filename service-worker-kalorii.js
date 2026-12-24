@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.897';
+const SW_VERSION = '1.1.898';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -3060,6 +3060,7 @@ const CORE_SHELL_URLS = [
   '/vilda_chrome.js?v=467',
   '/vilda_chrome.js?v=468',
   '/vilda_chrome.js?v=469',
+  '/vilda_chrome.js?v=470',
   '/vilda_realtime.js?v=1',
   '/vilda_realtime.js?v=2',
   '/vilda_realtime.js?v=3',
@@ -4501,6 +4502,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_auth_ui.js?v=637',
   '/vilda_auth_ui.js?v=638',
   '/vilda_auth_ui.js?v=639',
+  '/vilda_auth_ui.js?v=640',
   '/vilda_session_bridge.js?v=148',
   '/vilda_session_bridge.js?v=149',
   '/vilda_session_bridge.js?v=150',
@@ -4726,6 +4728,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_session_bridge.js?v=370',
   '/vilda_session_bridge.js?v=371',
   '/vilda_session_bridge.js?v=372',
+  '/vilda_session_bridge.js?v=373',
   '/vilda_sync.js?v=48',
   '/vilda_sync.js?v=49',
   '/vilda_sync.js?v=50',
@@ -5753,6 +5756,7 @@ const OPTIONAL_ASSETS = [
   '/obesity_therapy_monitor.js?v=39',
   '/obesity_therapy_monitor.js?v=40',
   '/obesity_therapy_monitor.js?v=41',
+  '/obesity_therapy_monitor.js?v=42',
   '/vilda_cykle_leczenia.js?v=1',
   '/vilda_cykle_leczenia.js?v=2',
   '/vilda_cykle_leczenia.js?v=3',

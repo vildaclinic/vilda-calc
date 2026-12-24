@@ -1064,8 +1064,8 @@
   "sha256": "ecb8232508b04000c1510b801e8441fbb71b8640f7818de9b86249a0746f604f"
  },
  "obesity_therapy_monitor.js": {
-  "v": 41,
-  "sha256": "0be77078c299f63d2fc71725a5af3a2cb15b13758e83fb95cf3edc364da77ce9"
+  "v": 42,
+  "sha256": "695984c697f61a053b3dc9c465b407d6d8c50b6701cefa5d4b50dd7f3a1627f3"
  },
  "pdfmake.min.js": {
   "v": 1,
@@ -1172,8 +1172,8 @@
   "sha256": "3dff5721a4ffafd82a5fa941f7cbf64324e66d49731ff28ad1f5d06b0eb889cd"
  },
  "vilda_auth_ui.js": {
-  "v": 639,
-  "sha256": "56f9e0bcf629da8154dd2d4ba7d15838aa6a9896b7f009d5eb69ad225a228b9b"
+  "v": 640,
+  "sha256": "8394d0bdcb92ead3f279e55738ae8863d63db5ac4ffe349861a54caecd76c4ce"
  },
  "vilda_b64_checklist.js": {
   "v": 3,
@@ -1296,8 +1296,8 @@
   "sha256": "9ac6d28b26b80f703bc7783fa56d18fe2b6c87aae71d62748152968d9a4462a1"
  },
  "vilda_chrome.js": {
-  "v": 469,
-  "sha256": "1e4e85993f331827068a45fdc78c9f46fd938e3a3f58c48e757efcf3e79bfc9f"
+  "v": 470,
+  "sha256": "f79b5d8ffcd7cdba284fef91a20057b2dfcdee37402f4093fce6a8b84227cbb0"
  },
  "vilda_clear_recovery.js": {
   "v": 2,
@@ -2244,8 +2244,8 @@
   "sha256": "61fecedd9b2f6ac3d4ee277679b1e6b15e17abf545196657c628d031253d7431"
  },
  "vilda_session_bridge.js": {
-  "v": 372,
-  "sha256": "f0eb4be5506ab3b1ad46e87fad916a73143a2fd9de397cc3f7c33c7781dcbecd"
+  "v": 373,
+  "sha256": "3b02972cbde77cbef111fe36f73015d33f18a0fe51a8838502dada42f270a9f1"
  },
  "vilda_sga_birth_results.css": {
   "v": 1,
