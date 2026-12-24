@@ -73,7 +73,7 @@ button:hover,input[type=submit]:hover,button:focus-visible,input[type=submit]:fo
 #intakeResults .intake-reasons{
   margin:var(--space-0-25) 0 var(--space-0-4) var(--space-1-2);
   padding:0;
-}
+  text-align:left}
 #intakeResults .intake-reasons li{
   margin:.1rem 0}
 .diet-warning{
