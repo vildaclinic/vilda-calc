@@ -3,7 +3,8 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { changedResources, upgradeResourceInventories } from '../support/pwa-changed-resource-inventory.mjs';
+import { fileURLToPath } from 'node:url';
+import { changedResources, NON_PRECACHE_DIAGNOSTICS, NOT_LOADED_YET, precacheUrls, upgradeResourceInventories } from '../support/pwa-changed-resource-inventory.mjs';
 
 const hash = value => createHash('sha256').update(value).digest('hex');
 let directory, baselineTree, currentTree;
@@ -78,5 +79,36 @@ describe('PWA upgrade inventory — changed existing files and genuine additions
   it('continues to use the exact highest numeric current key for an unchanged path', () => {
     write(currentTree, 'service-worker-kalorii.js', "const PRECACHE_URLS = ['/old.js?v=10', '/old.js', '/old.js?v=2'];");
     expect(changedResources(currentTree, ['old.js'])).toEqual([{ url: '/old.js?v=10', sha256: hash('reviewed current bytes'), precached: true }]);
+  });
+
+  it('hashes a file that no page loads yet, but only while nothing in the current tree names it', () => {
+    write(currentTree, 'later.js', 'functions for a later stage');
+    const patch = { names: ['old.js', 'new.js', 'later.js'], addedNames: ['new.js', 'later.js'], notLoadedYet: ['later.js'] };
+    const result = inventory(patch);
+    expect(result.introducedResources.at(-1)).toEqual({ name: 'later.js', existedInBaseline: false, gitAdded: true,
+      current: { url: '/later.js', sha256: hash('functions for a later stage'), precached: false } });
+    expect(() => inventory({ ...patch, notLoadedYet: [] })).toThrow('Changed production asset is missing from precache: later.js');
+    write(currentTree, 'page.html', '<script src="later.js?v=1" defer></script>');
+    expect(() => inventory(patch)).toThrow('File listed as not loaded yet is already in use: later.js (page.html)');
+    fs.unlinkSync(path.join(currentTree, 'page.html'));
+    write(currentTree, 'service-worker-kalorii.js', "const PRECACHE_URLS = ['/old.js?v=2', '/new.js?v=1', '/later.js?v=1'];");
+    expect(() => inventory(patch)).toThrow('File listed as not loaded yet is already in use: later.js (service-worker-kalorii.js)');
+  });
+});
+
+// The offline upgrade specs run only at night. This check runs on every PR, so a new file without a precache entry
+// is found before the merge: P-OTYLOSC-WPISY-FUNKCJE passed PR checks and would have failed only the nightly run.
+describe('every production file of this repository is installed for offline use or is a documented exception', () => {
+  const root = fileURLToPath(new URL('../../', import.meta.url));
+  it('lists exactly the documented exceptions', () => {
+    const installed = new Set(precacheUrls(root).map(url => url.split('?')[0].slice(1)));
+    const files = fs.readdirSync(root).filter(name => /\.(?:html|js|css)$/u.test(name) && name !== 'service-worker-kalorii.js');
+    expect(files.length).toBeGreaterThan(600);
+    expect(files.filter(name => !installed.has(name)).sort()).toEqual([
+      'polityka-prywatnosci.html', 'regulamin.html', // legal texts come from the network
+      'obesity_migration_assist.js', // loaded by no page; its removal is a separate decision in docs/OTYLOSC_DO_KARTY_PLAN.md
+      ...NON_PRECACHE_DIAGNOSTICS, ...NOT_LOADED_YET,
+    ].sort());
+    expect(changedResources(root, NOT_LOADED_YET).map(item => item.precached)).toEqual(NOT_LOADED_YET.map(() => false));
   });
 });
