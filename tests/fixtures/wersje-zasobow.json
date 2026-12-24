@@ -2313,7 +2313,7 @@
  },
  "vilda_tempo_wzrastania.js": {
   "v": 5,
-  "sha256": "5c2ab4d6d2f71d90d296065371163076fac04cc1223ebb02bc65a49b08d163d0"
+  "sha256": "ea0a7415c6301953b46b871671ff14814a084f5cdbffc8e02f4fa98788efd052"
  },
  "vilda_terminarz.js": {
   "v": 208,
@@ -2336,8 +2336,8 @@
   "sha256": "3cfed2de75bc1993c043205795175f348bfe0b13cdb1cf2fe8102cee8ced3b49"
  },
  "vilda_unsaved_guard.js": {
-  "v": 25,
-  "sha256": "9b6d301d12bdf73f78cc81266334c83a546531d1638e0ea5398c5ff9f1165cef"
+  "v": 26,
+  "sha256": "071cf1bf747d83cc52ceb710d3c220830a7da3ebb6dd386bd4d149f0777bba60"
  },
  "vilda_update_hooks.js": {
   "v": 7,

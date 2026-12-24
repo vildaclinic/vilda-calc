@@ -3,6 +3,7 @@ import { openSavedAssessment } from '../support/lab-saved-assessment.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 import { initializeStorage, setCurrentPatient, loadPatient } from '../support/male-e2-age.mjs';
 import { quickFill, quickSelect, closePatientEditor } from '../support/lab-puberty-quick.mjs';
+import { odrzucSzkicGoscia } from '../support/zmiana-planu-okno.mjs';
 
 // All people and vaults below are synthetic. The tests drive the real main
 // form, shared puberty observation, converter, assessment, chart and history.
@@ -107,12 +108,21 @@ async function geometry(page) {
 async function fits(page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 }
-async function vault(page) {
+async function vault(page, { guestDraft = false } = {}) {
   await page.evaluate(() => window.VildaSession.ensureAuthLoaded());
   await page.waitForFunction(() => window.VildaVault);
   await page.evaluate(() => window.VildaVault.createUser('E2e#FictionalLHChildhood!2026', { label: 'Fikcyjny sejf odniesienia LH', iterations: 10000 }));
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && !document.documentElement.classList.contains('vilda-auth-locked'));
+  if (guestDraft) {
+    // The form filled in without an account never enters it. As in the app, it is
+    // discarded on Start before a patient of this account can be loaded. The same
+    // G2 is then recorded on this account with no patient chosen: it stays there.
+    await odrzucSzkicGoscia(page);
+    await mainPatient(page, 'M', 2, 320);
+    await expect(assessment(page).locator('[data-clinical-code="early_development"]')).toBeVisible();
+    await expect(comparison(page)).toHaveCount(0);
+  }
   return loadPatient(page, { age: 4, months: 0 });
 }
 
@@ -245,7 +255,7 @@ test('known G2 retains its timing warning and patient, sex, analyte, loading, hi
     childhoodLhContextAvailable: true, contextBasis: 'sample-date', sampleDateISO: '2020-01-01', measurement: { value: .4, unit: 'IU/L', operator: '=' } }));
   await expect(point(page)).toHaveCount(0);
   await expect(sourceNote(page)).toHaveCount(0);
-  const first = await vault(page);
+  const first = await vault(page, { guestDraft: true });
   await choose(page, '0.4');
   await expectCap(page, 'above');
   const second = await loadPatient(page, { age: 4, months: 0, sex: 'F' });
