@@ -2584,7 +2584,8 @@
   // na liście (opcje.pomin — String(id) punktu pominiętego) — wiersz nieaktywny z Z.TEKSTY.zajetyMiesiac. Najnowsze (wiek)
   // na górze. P-WIEK-KOSTNY-ODCZYT: pomiar z identyfikatorem, który ma też wiersz karty najnowszej wizyty, bierze wiek
   // kostny z tego wiersza, także pusty (późniejsza poprawka zastępuje wartość dawnej wizyty; pomiar samej najnowszej wizyty
-  // zostaje przy swoim polu). Pomiar, którego identyfikator nosi punkt leczenia z listy, jest zajęty także w innym miesiącu
+  // zostaje przy swoim polu). Kopia dawnej wartości bez daty nie jest badaniem tego pomiaru, więc wiersz jej nie podaje.
+  // Pomiar, którego identyfikator nosi punkt leczenia z listy, jest zajęty także w innym miesiącu
   // (TEKSTY.zajetyPomiar). Tekst wiersza kończy wiek kostny, gdy wybór go wpisze. Wiersz:
   // { zrodlo, visitId, zrodla, dataISO, wiekMies, wzrost, masa, wiekKostny, zajety, powod, tekst „DD.MM.RRRR · L l. M mies. ·
   // wzrost cm · masa kg[ · wiek kostny L l.]”, pola (napisy do pól okna) }.
@@ -2629,11 +2630,12 @@
     });
     var a = najnowsza && najnowsza.payload.advanced, dane = a && a.data;
     var wiersze = dane && Array.isArray(dane.measurements) ? dane.measurements : (Array.isArray(dane) ? dane : []);
-    var kostneWierszy = new Map();
+    var kostneWierszy = new Map(), T = w.VildaTempoWzrastania;
+    var kopie = (najnowsza && T && T.badaniaZapisu ? T.badaniaZapisu(najnowsza.payload).doWskazania : null) || [];
     wiersze.forEach(function (r) {
       if (Object(r) !== r || r.ghSync || !pustePole(r.ghId)) return;
       var am = Z.liczba(r.ageMonths), ay = Z.liczba(r.ageYears), bk = Z.liczba(r.boneAgeYears);
-      bk = bk > 0 && bk <= 20 ? bk : null;
+      bk = bk > 0 && bk <= 20 && !kopie.some(function (k) { return k.pomiar === r || !pustePole(r.uid) && k.uid === r.uid; }) ? bk : null;
       // Dwa wiersze z jednym identyfikatorem nie wskazują jednego pomiaru.
       if (!pustePole(r.uid)) kostneWierszy.set(r.uid, kostneWierszy.has(r.uid) ? undefined : bk);
       dodaj({ zrodlo: 'karta', visitId: najnowsza.visitId, dataISO: dzien(r.dateISO), dzien: dzien(r.dateISO), uid: r.uid,

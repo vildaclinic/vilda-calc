@@ -16346,8 +16346,8 @@ pierwszeństwo przed innym pomiarem z tego samego miesiąca.
   jego pomiaru ze źródłem. Kopii dawnej wartości ani wartości bez czasu lista nie
   przypisuje.
   „Wybierz z historii pomiarów” bierze wiek kostny z poprawionego (także
-  opróżnionego) wiersza najnowszej wizyty, a nie z dawnej wizyty. Pomiar, który
-  ma już punkt GH, jest zajęty także w innym miesiącu.
+  opróżnionego) wiersza najnowszej wizyty, a nie z dawnej wizyty. Kopii dawnej
+  wartości nie podpowiada. Pomiar, który ma już punkt GH, jest zajęty także w innym miesiącu.
 - *„Dane i pomiary”.* Ostrzeżenie stoi przy wierszu i pod polem wizyty. Idzie za
   szkicem, więc znika zaraz po poprawce. Niczego nie blokuje. Przy kopii dawnej
   wartości, także przy samym punkcie GH, i przy polu dawnej wizyty z kopią stoi
@@ -16509,7 +16509,8 @@ pierwszeństwo przed innym pomiarem z tego samego miesiąca.
   wieku, liczba zostaje bez czasu. Kopii do wiersza aplikacja nie wpisuje.
   Wyjątek: wizyta była pierwszym pomiarem z dawną liczbą, zanim lekarz wskazał
   wcześniejszy. Jej wiersz zachowuje liczbę, tak jak inne dawne wiersze z kopią,
-  więc gdy lekarz cofnie wskazanie, badaniem jest znowu ona. Dawna wartość
+  więc gdy lekarz cofnie wskazanie, badaniem jest znowu ona. Nie dotyczy to
+  wiersza, który ma już inny wynik: ten wynik zostaje. Dawna wartość
   zostaje w karcie jako „ostatni znany” (`boneAgeContext.last`,
   `source: 'legacy'`), a pomiar ustala zasada z kroku 4.
   Badanie znane tylko z „ostatniego znanego” (np. z wizyty bez wzrostu i masy)
@@ -16810,6 +16811,11 @@ wieku kostnego: woła `badaniaZapisu`. Blok natywny bez zmian.
   karcie: badanie jest to samo, ale może wrócić dopisek o przyjętej dacie. To
   samo dotyczy części scaleń trzech kart. Po scaleniu warto spojrzeć, z którego pomiaru aplikacja bierze
   wiek kostny;
+- wizyta, która po „Usuń pomiar” omyłkowej następnej wizyty ma w historii własny
+  wiersz: gdy lekarz poprawi potem w formularzu jej wiek na inny miesiąc,
+  otwarcie następnej wizyty zostawia w historii wiersz z dawnym wiekiem, a nowy
+  wiek, wzrost i masa do niej nie trafiają. Tak było też przed zmianą. „Edytuj”
+  w Karcie działa poprawnie;
 - wiersz historii bez wzrostu i punkt GH tego samego pomiaru ze wzrostem i inną
   liczbą: zapisana karta liczy wartość wiersza z ostrzeżeniem, otwarty formularz
   nie liczy żadnej;
@@ -16867,8 +16873,9 @@ wieku kostnego: woła `badaniaZapisu`. Blok natywny bez zmian.
   (także bez masy, z dwoma pasującymi wpisami i z odbiciem punktu GH), wspólne
   dawne pomiary z identyfikatorem w obu kartach, w jednej albo w żadnej, także
   nadanym po zapisaniu spisu, wynik skasowany, poprawiony albo usunięty w jednej
-  karcie, dwa takie same pomiary jednego miesiąca, pomiar wskazany przez lekarza, punkt GH i kopia w „Spożyciu” przy takim pomiarze, wizyta bez
-  wzrostu i masy, inny wynik z miesiąca ostatniej wizyty, formularz otwarty przed scaleniem, wcześniejsza wizyta karty
+  karcie, dwa takie same pomiary jednego miesiąca, pomiar wskazany przez
+  lekarza, punkt GH i kopia w „Spożyciu” przy takim pomiarze, wizyta bez wzrostu
+  i masy, inny wynik z miesiąca ostatniej wizyty, formularz otwarty przed scaleniem, wcześniejsza wizyta karty
   docelowej, pacjent zapisany dwa razy z pomiarem usuniętym w jednej karcie, ten
   sam pomiar z wynikiem tylko w jednej karcie;
 - `tests/unit/wiek-kostny-nadane-identyfikatory-i-konflikt.test.mjs`: dawny plik

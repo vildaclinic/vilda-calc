@@ -128,6 +128,30 @@ describe('„+ Nowy pomiar”', () => {
     }
   });
 
+  // Po „Usuń pomiar” omyłkowej wizyty 144 mies. wizyta 138 mies. ma w historii własny wiersz z dawną liczbą. Lekarz wskazuje
+  // wcześniejszy pomiar, a w tabeli wpisuje przy 138 mies. nowy wynik.
+  it('nowy wynik z własnego wiersza wizyty zostaje, choć w jej polu stoi dawna liczba', async () => {
+    const s = await sejf(), id = await s.zapisz(karta(138, {ctx: DAWNA, wiersze: [wiersz(120)]}));
+    await nowyPomiar(s, id, 144);
+    await s.usun(id, 144);
+    await s.popraw(id, 120, {boneAgeYears: 9});
+    const p = await s.glowa(id), h = otwarta(p), i = p.advanced.data.measurements.findIndex(r => r.uid === UID), [w] = await s.d.v.getPatientVisits(id);
+    h.kosc.study();
+    h.popraw(h.wiersze[i], {'.adv-bone-age': 10});
+    h.kosc.rowsEdited(true);
+    h.kosc.applyToAdvanced(p.advanced, 138);
+    p.advanced.data.measurements[i].boneAgeYears = 10;
+    await s.d.v.updateSnapshotPayload(id, w.snapshotId, p, {expectedVisit: {patientId: id, snapshotId: w.snapshotId, visitId: w.visitId, revision: w.rev,
+      contentDigest: await s.d.v.visitContentDigest(w.payload), isCurrent: () => true}});
+    const stan = x => [krotko(s.T.badaniaZapisu(x).badanie), wiersze(x)], wynik = [[10, 138, false], {120: 9, 138: 10}];
+    const przed = await s.glowa(id), gabinet = kopia(przed);
+    expect(stan(przed)).toEqual(wynik);
+    h.win.VildaDataImportExport._ensureCurrentMeasurementInHistory(gabinet);
+    expect(stan(gabinet)).toEqual(wynik);
+    await nowyPomiar(s, id, 146);
+    expect(stan(await s.glowa(id))).toEqual(wynik);
+  });
+
   it.each(BEZ_PUNKTOW)('%s: karta wygląda tak samo jak po następnej wizycie w Gabinecie', async (_nazwa, opis) => {
     const s = await sejf(), id = await s.zapisz(karta(138, opis)), zapis = kopia(await s.glowa(id));
     await nowyPomiar(s, id, 144);

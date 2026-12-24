@@ -202,6 +202,15 @@ describe('„Wybierz z historii pomiarów”: wiek kostny z poprawionego wiersza
     expect(lista([v], [START, punkt])[1]).toEqual([131, null, '', true, 'Ten pomiar ma już punkt leczenia GH w wieku 11 l. 0 mies.', '10.06.2026 · 10 l. 11 mies. · 131,5 cm · 26,5 kg']);
     expect(lista([v])[1][3]).toBe(false);
   });
+  it('kopii dawnej liczby nie podpowiada, a przy pierwszym pomiarze z nią tak', () => {
+    const sejf = loadBrowserScript('vilda_vault.js', {VildaGrowthMode:{pro:() => true, free:() => false, pending:() => false}}), {VildaGrowthHistory:atrapa} = win;
+    win.VildaGrowthHistory = sejf.VildaGrowthHistory;
+    const pomiary = [[114, 9], [120, 9], [126, 9.5]].map(([m, lata]) => ({...zapis('m-' + m, m, lata), height:100 + m / 4}));
+    const v = wizyta('v2', 132, 134.8, 28, 'm-2', '2026-12-10', kontekst(null, badanie(9, 120, 'legacy')), pomiary);
+    const wiersze = lista([v]).map((x) => x.slice(0, 3));
+    win.VildaGrowthHistory = atrapa;
+    expect(wiersze).toEqual([[132, null, ''], [126, 9.5, '9,5'], [120, null, ''], [114, 9, '9']]);
+  });
   it('wartości bez czasu oznaczenia i spoza zakresu nie podpowiada', () => {
     expect(lista([dawna(kontekst(badanie(8.5, 126, 'legacy')))])[0].slice(1, 3)).toEqual([null, '']);
     expect(lista([nowa([zapis('m-1', 126, 114)])])[1].slice(1, 3)).toEqual([null, '']);

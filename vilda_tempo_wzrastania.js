@@ -1371,9 +1371,11 @@
       doWskazania: bezBadania.map(function (x) { return { pomiar: x.r, uid: x.r.uid || numerPunktu(x.r), lata: x.wartosc, atAgeMonths: x.miesiac, zPomiaru: maZrodlo(x.wartosc, x.miesiac) }; }),
       kopiaPola: poleDawne != null && kopiaBezCzasu(poleDawne) ? { lata: poleDawne, zPomiaru: maZrodlo(poleDawne, at) } : null,
       // Liczba do wiersza tej wizyty, gdy otwiera się następna: jej własny wynik. Pierwszy pomiar zachowuje dawną liczbę także
-      // wtedy, gdy ustępuje pomiarowi wskazanemu przez lekarza. Bez niej cofnięcie wskazania zabrałoby kartę bez badania.
+      // wtedy, gdy ustępuje pomiarowi wskazanemu przez lekarza. Bez niej cofnięcie wskazania zostawiłoby kartę bez badania.
+      // Innego wyniku, który ma już własny wiersz wizyty, ta liczba nie zastępuje.
       doWiersza: tejWizyty && tejWizyty.zrodlo === 'wizyta' ? tejWizyty.lata
-        : poleDawne != null && znacznik(poleDawne) && listyPomiaru(znacznik(poleDawne), zNumerami(wizyta, wizytyGh, poleDawne), at).indexOf('first') >= 0 ? poleDawne : null,
+        : poleDawne != null && !(wlasnyWiersz && wlasnyWiersz.wpis != null && wlasnyWiersz.wpis !== poleDawne) &&
+          znacznik(poleDawne) && listyPomiaru(znacznik(poleDawne), zNumerami(wizyta, wizytyGh, poleDawne), at).indexOf('first') >= 0 ? poleDawne : null,
       doPrognozy: badanie && !pozaPrognoza(badanie.atAgeMonths, at) ? badanie : null,
       norma: badanie ? Object.assign({ baMonths: Math.round(badanie.lata * 12), atAgeMonths: badanie.atAgeMonths }, badanie.przyjete && { przyjete: true })
         : !niepewne && dawna != null ? { baMonths: Math.round(dawna * 12), atAgeMonths: null } : null
