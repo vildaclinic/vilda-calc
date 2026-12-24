@@ -71,8 +71,8 @@ describe('Poprawne wcześniejsze wpisy nie wymagają potwierdzania', () => {
     const correct = Array.from({length:40}, (_,i) => ({
       uid:'m-confirmed-'+i,ageMonths:62+i,height:117+i/2,weight:22+i/4
     }));
-    source.advanced.data.measurements = [...correct,{...old}];
-    source.growthBasic.data.measurements = [{...old},...correct.map(row => ({...row})).reverse()];
+    source.advanced.data.measurements = [...correct,{...old,uid:'m-pro'}];
+    source.growthBasic.data.measurements = [{...old,uid:'m-dawny'},...correct.map(row => ({...row})).reverse()];
     const pending = api.review(source);
     expect(pending).toHaveLength(1);
     expect(pending[0].source.ageMonths).toBe(120);
@@ -85,7 +85,9 @@ describe('Poprawne wcześniejsze wpisy nie wymagają potwierdzania', () => {
   it('sprzecznych identyfikatorów i powtarzających się liczb bez pochodzenia nie uznaje za dowód',async () => {
     const api = await policy(),source = automatic();
     delete source.user.height;
-    expect(api.review(source)).toHaveLength(1);
+    expect(api.review(source)).toEqual([]);
+    source.advanced.data.measurements.push({...old,domIndex:1});
+    expect(api.review(source)).toMatchObject([{candidates:[{index:0,same:true},{index:1,same:true}]}]);
     const sample = {ageMonths:120,height:141,dateISO:'2023-06-17'};
     source.advanced.data.measurements = [{...sample,uid:'first'}];
     source.growthBasic.data.measurements = [{...sample,uid:'second'}];
@@ -95,27 +97,39 @@ describe('Poprawne wcześniejsze wpisy nie wymagają potwierdzania', () => {
     const api=await policy(),source=automatic();
     const earlier={ageYears:9,ageMonths:108,height:135,weight:30};
     source.advanced.data.measurements.push({...earlier,domIndex:1});
-    source.advanced.data.calculationFingerprint=fingerprint.replace('33.00/~','33.00/|108/135.00/30.00/~');
-    source.growthBasic.data.measurements.unshift(earlier);
-    source.intake.history.unshift(earlier);
+    // Punkt GH, którego kopię dawna wersja zostawiła tylko w tabeli podstawowej: potwierdza go wyłącznie cała seria.
+    const mirror={ageMonths:111,height:136,weight:29};
+    source.ghTherapyPoints=[{id:'fikcja-gh-3',ageYears:9,ageMonths:3,height:136,weight:29,boneAge:null}];
+    source.advanced.data.calculationFingerprint=fingerprint.replace('33.00/~','33.00/|108/135.00/30.00/|111/136.00/29.00/~');
+    source.growthBasic.data.measurements.unshift(earlier,mirror);
+    source.intake.history.unshift(earlier,mirror);
     const original=JSON.stringify(source);
     expect(api.review(source)).toEqual([]);
     expect(JSON.stringify(source)).toBe(original);
     source.advanced.data.measurements.reverse();
     expect(api.review(source)).toEqual([]);
     source.advanced.data.measurements[0].domIndex=0;
-    expect(api.review(source)).not.toHaveLength(0);
+    expect(api.review(source)).toMatchObject([{source:mirror,candidates:[]}]);
   });
 
   it('wymaga odcisku kompletnych obserwacji i spójnego pomiaru bieżącego',async () => {
     const api=await policy();
+    const onlyTreatment=source=>{
+      source.advanced.data.measurements=[];
+      source.ghTherapyPoints=[{id:'fikcja-gh-4',ageYears:10,ageMonths:0,height:141,weight:33,boneAge:null}];
+      return source;
+    };
     for(const value of [true,'stary',fingerprint.replace('141.00','140.00'),fingerprint.replace('~158~','~159~'),
       fingerprint.replace('33.00/~','33.00/|108/135.00/30.00/~')]){
       const source=automatic();
       source.advanced.data.calculationFingerprint=value;
+      // Zgodną parę w obu tabelach łączy P-ZGODNA-KOPIA. Punkt, który w PRO jest tylko w leczeniu GH, wymaga odcisku.
+      expect(api.review(source)).toEqual([]);
+      onlyTreatment(source);
       expect(api.review(source)).toHaveLength(1);
     }
-    const source=automatic();
+    const source=onlyTreatment(automatic());
+    expect(api.review(source)).toEqual([]);
     source.intake.history[0].height=140;
     expect(api.review(source)).toHaveLength(1);
   });
@@ -144,8 +158,12 @@ describe('Poprawne wcześniejsze wpisy nie wymagają potwierdzania', () => {
     source.ghTherapyPoints[0].weight=31;
     expect(api.review(source)).not.toHaveLength(0);
     source.ghTherapyPoints[0].weight=29;
+    // Kopia także w PRO: obie tabele mówią to samo, a punkt GH nie tworzy drugiego pomiaru w obliczeniach.
     source.advanced.data.measurements.push({...mirror,domIndex:1});
-    expect(api.review(source)).not.toHaveLength(0);
+    expect(api.review(source)).toEqual([]);
+    expect(api.tempoMeasurements(api.clinical(source)).filter(p=>p.ageMonths===111)).toMatchObject([{height:136,weight:29,boneAgeYears:8.5}]);
+    source.advanced.data.measurements.push({...mirror,domIndex:2});
+    expect(api.review(source)).toHaveLength(1);
   });
 
   it('sam monitor GH wystarcza do odtworzenia serii z odcisku, ale nie może przejąć odrębnego wpisu',async () => {

@@ -2,12 +2,12 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 // P-WIEK-KOSTNY-ODCZYT (stage 3 of the bone age rule). The outermost public vault layer,
-// applied after P-PARA-POMIARU. Historia, its chart dot and its automatic observation read
+// applied after P-ZGODNA-KOPIA. Historia, its chart dot and its automatic observation read
 // the visit's bone age from the one shared rule. A measurement corrected or removed in the
 // chart, or accepted from the database when a visit is saved, takes its study along.
 // Reviewed in the readable fragment.
-const base = '8f3666a0300665151b706bfc0c10313c49a1c04be10896751a42dc0fafd885ce';
-const integrated = '9a6b755e82c698c52957686af17d150fbea57ac2135376114bafbff590964c6c';
+const base = '1477a8f3d50b6040fbd6299dc8cddcaef5750c5f260a4a1b9507667077783cc4';
+const integrated = '5a58dc6201a510a17319cc15256c8724ea8702b32e08f0a6ce3ff4f00ccbe75c';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./wiek-kostny-odczyt-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'P-WIEK-KOSTNY-ODCZYT';
