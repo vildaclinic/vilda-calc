@@ -1414,10 +1414,10 @@ Monitor:
 | M9 | po dodaniu punktu czyszczą się masa, wzrost i data, a wiek, lek i dawka zostają | zostawić (DocPro wygaszany) | — |
 | M10 | zakończony cykl zwija się od razu | zostawić; rozstrzyga makieta Karty | etap 7 |
 | M11 | Kontynuacja w dniu Włączenia daje −0,9%; wizyta przed Włączeniem +1,0% w złym kolorze | poprawić | razem z regułą kolejności (etap 1, DO13) |
-| M12 | Kontynuacja bez leku, ale z dawką, przyjmowana | poprawić: odmowa | osobny PR |
+| M12 | Kontynuacja bez leku, ale z dawką, przyjmowana | poprawić: odmowa — zrobione dla każdego rodzaju wizyty, razem z poprawką leku w monitorze (zgoda właściciela 2026-12-23: „Popraw lek w monitorze”; P-OTYLOSC-MONITOR-LEK w `ALGORITHMS.md`); przy poprawce starego wpisu odmowa tylko przy nowej albo zmienionej dawce; gdy w trwającym cyklu ostatni lek jest spoza listy (np. Orlistat), odmowa Kontynuacji kieruje do „+ Kontynuacja” w Karcie; czeka na akceptację właściciela | osobny PR (gałąź `agent/otylosc-monitor-lek`) |
 | M13 | konflikt dwóch wersji: brak oznaczenia, usunięcie pyta i odmawia, odrzucona zmiana oznacza wizytę jako zmienioną | poprawić | etap 6 |
 | M14 | dwa Włączenia z nową substancją: brak przycisku naprawy; nagłówek cyklu pokazuje lek pierwszego punktu | poprawić: nagłówek z aktualnego leku, naprawa w Karcie | etap 6 |
-| M15 | `obesityTherapyMonitorAssignDrug` zmienia listę bez oznaczenia wizyty jako zmienionej | nie poprawiać osobno — „Ustaw” nie przechodzi do Karty (DO8 d) | 8a–8b |
+| M15 | `obesityTherapyMonitorAssignDrug` zmienia listę bez oznaczenia wizyty jako zmienionej | nie poprawiać osobno — „Ustaw” nie przechodzi do Karty (DO8 d); od P-OTYLOSC-MONITOR-LEK samo „Ustaw” działa jak wybór z listy leków | 8a–8b |
 
 ### Ustalenia z porównania z ChPL (Z28–Z40, 2026-12-23, uzupełnione 2026-12-24)
 
@@ -1976,7 +1976,7 @@ poprawiło wiersze 6–8, 9, 10, 14, 19, 21–22, 25–27, 33–36, 39 i 43.
 | 16 | Płeć z formularza albo z sejfu; po zmianie płci w formularzu głównym zapamiętana płeć = płeć z formularza i tabela rysuje się od nowa (M6) | `ot`, `U`, nasłuch w `j` | Z |
 | 17 | Odczyt i sprawdzanie dat | `H`, `K`, `A` | Z, kopia |
 | 18 | Wiek w miesiącach, zapis „X l. Y mies.” | `D`, `ct` | Z, kopia |
-| 19 | Sprawdzenie pól przy dodaniu (masa, wiek, wzrost, data z przyszłości; bez modułu cykli także Włączenie bez daty) | `vt` | Z, wzrost częściowo C (`Hc`, `Hw`) |
+| 19 | Sprawdzenie pól przy dodaniu (masa, wiek, wzrost, dawka bez leku — M12, data z przyszłości; bez modułu cykli także Włączenie bez daty) | `vt`, `Lkbrak` | Z, wzrost częściowo C (`Hc`, `Hw`) |
 | 20 | Reguły cykli przy dodaniu, edycji, usunięciu | `Ck` | D → `VildaCykleLeczenia.sprawdz` |
 | 21–22 | Edycja z zachowaniem identyfikatora, przeliczenie BMI, ostrzeżenia (pytania przed zapisem poprawki z 2026-09-13 — etap 6) | `Ed`, `Eb` | Z, częściowo C i D (`Hw`, `sprawdz`) |
 | 23 | Kolejność punktów: po dacie, inaczej po wieku | `l`, `Eo` | Z, kopia `uporzadkuj` |
@@ -1985,7 +1985,7 @@ poprawiło wiersze 6–8, 9, 10, 14, 19, 21–22, 25–27, 33–36, 39 i 43.
 | 28–29 | Czas cyklu; przerwa między cyklami | `CyC`, `CyG` | Z |
 | 30 | Podpowiedź braku Włączenia | `l` | Z |
 | 31–32 | Baner porządkowania wg kodów niezgodności; przydział wpisu do cyklu na żywo | `CyB`, `CyS` | Z, częściowo D |
-| 33–36 | Lek z ostatniego punktu, który ma lek (`Eo`); dopasowanie listy do leku punktu i lek do zapisu przy edycji (`Eg`, `Eh`); przypisanie leku punktom bez leku (`AssignDrug`); tekst listy „– wybierz –” liczony jak brak leku (`f`) | `Eo`, `Eg`, `Eh`, `AssignDrug`, `f` | Z |
+| 33–36 | Lek z ostatniego punktu, który ma lek (`Eo`); dopasowanie listy do leku punktu i lek do zapisu przy edycji i „Dodaj ponownie” (`Eg`, `Eh`; od P-OTYLOSC-MONITOR-LEK także powrót wyboru sprzed edycji, lek spoza listy i wiersz pod listą leków, który mówi, co się zapisze, `Lk…`); przypisanie leku punktom bez leku (`AssignDrug`); tekst listy „– wybierz –” liczony jak brak leku (`f`) | `Eo`, `Eg`, `Eh`, `AssignDrug`, `f` | Z |
 | 37–38 | Dzisiejsza data; zapasowy odczyt z sejfu | `Et`, `O` | Z |
 | 39 | Dziennik: pacjent strony, wczytanie, zapis — nowy wpis ze źródłem „gabinet”, poprawka zachowuje źródło masy i wzrostu oraz komentarz poprzedniej wersji | `Dzp`, `Dzw`, `Dzdane`, `Dzz` | C, częściowo D |
 | 40 | Skok z Karty: edytuj, dodaj ponownie, Włączenie | `obesityTherapyMonitorSkok` | C |
