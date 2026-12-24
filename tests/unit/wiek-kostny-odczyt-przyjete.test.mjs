@@ -25,13 +25,15 @@ const zapis = (current, last) => ({pole: current?.years ?? null, kontekst: konte
 
 // V1 (138 mies.) ma w historii pomiar 132 mies. z wiekiem kostnym 9 lat, który jest też „ostatnim znanym” badaniem.
 // B otwiera nową wizytę (141 mies.), a A poprawia dane w Karcie. B zapisuje swoją wizytę ze starej kopii.
-async function scena({v1, wFormularzu, last = st(9, 132)} = {}) {
+async function scena({v1, wFormularzu, last = st(9, 132), zasada = false} = {}) {
   const s = await dwaUrzadzenia(p => {
     Object.assign(p.advanced.data.measurements[1], {boneAgeYears: 9, dateISO: DZIEN});
     p.ghTherapyPoints = [];
     wpiszKontekst(p, null, last);
     v1?.(p);
   });
+  // Strona ze wspólną zasadą odczytu: bez niej sejf nie prowadzi spisu pomiarów z dawną liczbą.
+  if (zasada) for (const {win} of [s.A, s.B]) loadBrowserScript('vilda_tempo_wzrastania.js', win);
   zegar(1);
   const nowa = await s.otworzNowa(s.b);
   wFormularzu?.(nowa.f);
@@ -112,6 +114,81 @@ describe('przyjęty pomiar poprawiony na innym urządzeniu', () => {
     const glowa = await s.zapisz();
     expect(s.ile()).toEqual([2]);
     expect(kostny(glowa)).toEqual(zapis(null, st(9, 120)));
+  });
+});
+
+// P-BRAMA-WIEK-DZIEN: przyjęty pomiar może mieć inny wiek, dzień albo identyfikator niż wiersz formularza. Dawna liczba bez daty
+// zostaje przy tych samych pomiarach co po poprawce zrobionej przed otwarciem wizyty.
+describe('dawny wiek kostny bez daty a pomiar przyjęty z innego urządzenia', () => {
+  const dawna = (lata, m) => st(lata, m, {source: 'legacy'});
+  // Dwa pomiary z liczbą 9: badaniem jest pierwszy (126 mies.), drugi (132 mies.) to kopia.
+  const dwa = (bezUid, reszta) => p => {
+    const [a, b] = p.advanced.data.measurements;
+    a.boneAgeYears = b.boneAgeYears = 9; delete b.dateISO;
+    if (bezUid) { delete a.uid; delete b.uid; }
+    reszta?.(p);
+  };
+  const odczyt = p => { const w = okno.VildaTempoWzrastania.badaniaZapisu(p); return {
+    badanie: w.badanie && [w.badanie.lata, w.badanie.atAgeMonths, !!w.badanie.przyjete], kopie: w.przepisane.map(x => x.ageMonths)}; };
+  // Poprawka w Karcie wiersza rozpoznanego po miesiącu: dawny wiersz nie ma identyfikatora.
+  const wMiesiacu = async (s, miesiac, zmiana) => {
+    s.pozniej();
+    const e = (await s.a.listPatientTimelineEvents(s.patientId)).find(x => x.type === 'measurement' && x.rowRef && x.ageMonths === miesiac);
+    await s.a.updateMeasurementRow(s.patientId, e.rowRef, {ageMonths: e.ageMonths, height: e.height, weight: e.weight, ...zmiana});
+  };
+
+  it.each([
+    ['wiek pierwszego pomiaru', 126, {ageMonths: 124}, {badanie: [9, 124, true], kopie: [132]}],
+    ['wiek pierwszego pomiaru na późniejszy niż kopia', 126, {ageMonths: 134}, {badanie: [9, 134, true], kopie: [132]}],
+    ['wiek kopii na wcześniejszy niż badanie', 132, {ageMonths: 124}, {badanie: [9, 126, true], kopie: [124]}],
+    ['sam dzień pierwszego pomiaru', 126, {dateISO: '2025-06-20'}, {badanie: [9, 126, true], kopie: [132]}],
+    ['sam wzrost pierwszego pomiaru', 126, {height: 131.9}, {badanie: [9, 126, true], kopie: [132]}],
+    ['ta sama liczba wpisana przy kopii', 132, {boneAgeYears: 9, height: 135.2}, {badanie: [9, 132, false], kopie: []}],
+  ])('%s', async (_nazwa, miesiac, zmiana, wynik) => {
+    for (const bezUid of [false, true]) {
+      const s = await scena({v1: dwa(bezUid), last: dawna(9, 132), zasada: true});
+      await wMiesiacu(s, miesiac, zmiana);
+      const wzor = odczyt(await s.glowa(s.a)), glowa = await s.zapisz();
+      expect(odczyt(glowa), String(bezUid)).toEqual(wzor);
+      if (!(zmiana.boneAgeYears)) expect(wzor, String(bezUid)).toEqual(wynik);
+      else expect(wzor.badanie, String(bezUid)).toEqual(wynik.badanie);
+      await koniec();
+    }
+  });
+
+  it('pomiar wskazany przez lekarza zostaje badaniem, gdy formularz zapisuje go bez identyfikatora', async () => {
+    const s = await scena({v1: dwa(true), last: dawna(9, 132), zasada: true});
+    await wMiesiacu(s, 132, {boneAgeYears: 9}); // „To badanie jest z tego pomiaru”: ta sama liczba, więc brama o nic nie pyta
+    const wzor = odczyt(await s.glowa(s.a)), glowa = await s.zapisz();
+    expect(wzor.badanie).toEqual([9, 132, false]);
+    expect(odczyt(glowa)).toEqual(wzor);
+  });
+
+  it('liczba wpisana na innym urządzeniu przy wcześniejszym pomiarze jest badaniem, a dawna kopią', async () => {
+    const s = await scena({v1: dwa(true, p => { delete p.advanced.data.measurements[0].boneAgeYears; }), last: dawna(9, 132), zasada: true});
+    await wMiesiacu(s, 126, {boneAgeYears: 9});
+    const wzor = odczyt(await s.glowa(s.a)), glowa = await s.zapisz();
+    expect(wzor).toEqual({badanie: [9, 126, false], kopie: [132]});
+    expect(odczyt(glowa)).toEqual(wzor);
+  });
+
+  it('dawny pomiar bez identyfikatora: badanie z datą idzie za jego nowym wiekiem', async () => {
+    const s = await scena({v1: dwa(true, p => { delete p.advanced.data.measurements[0].boneAgeYears; }), zasada: true});
+    await wMiesiacu(s, 132, {ageMonths: 129});
+    const glowa = await s.zapisz();
+    expect(s.ile()).toEqual([1]);
+    expect(glowa.advanced.boneAgeContext.last).toEqual(st(9, 129));
+    expect(odczyt(glowa)).toEqual({badanie: [9, 129, false], kopie: []});
+  });
+
+  it('wynik wpisany w poprzedniej wizycie na innym urządzeniu jest „ostatnim znanym”', async () => {
+    const s = await scena({v1: dwa(false), last: dawna(9, 132), zasada: true});
+    s.pozniej();
+    await s.popraw(s.a, p => wpiszKontekst(p, st(10.5, 138), klon(p.advanced.boneAgeContext.last)));
+    const glowa = await s.zapisz();
+    expect(s.ile()).toEqual([1]);
+    expect(glowa.advanced.boneAgeContext.last).toMatchObject({years: 10.5, atAgeMonths: 138, source: 'measured'});
+    expect(odczyt(glowa)).toEqual({badanie: [10.5, 138, false], kopie: [132]});
   });
 });
 

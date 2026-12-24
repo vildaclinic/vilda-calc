@@ -341,6 +341,39 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     Szkic gościa nie jest szkicem konta Free. Blokada bez żadnych danych
     znika sama przed pierwszym wpisem. Gdy nie da się ocenić, czy są dane, blokada
     zostaje. Nadal obowiązują pkt 33, 34 i 38 oraz P-PRO-HISTORY.
+42. **Wiek i dzień pomiaru zmienione w innym oknie (23.12.2026).** Decyzje
+    właściciela z 2026-12-22 i 2026-12-23. Okno „Ktoś inny zmienił ten rekord po
+    wczytaniu danych” pyta także wtedy, gdy gdzie indziej zmieniono tylko wiek
+    albo dzień pomiaru, a w PRO także wzrost lub masę pomiaru z ostatniej wizyty.
+    Pokazuje obie wersje z dniem. Wstęp nazywa inne okno, inne urządzenie
+    i synchronizację. Pytaj wyłącznie, gdy zapis cofnąłby taką zmianę. Własna
+    zmiana lekarza, wiek policzony na nowo z daty urodzenia i punkt GH nie dają
+    pytania. Dzień dopisany do pomiaru bez dnia zachowaj bez pytania. „Przyjmij
+    dane z bazy” bierze tylko to, co zmieniono gdzie indziej: własna poprawka masy
+    zostaje przy przyjęciu cudzego dnia, także razem z cudzym wzrostem, a okno
+    pokazuje pomiar, który zostanie zapisany. Wartości z dwóch wersji łącz tylko
+    wtedy, gdy to na pewno jeden pomiar: ten sam klucz nie wystarcza, bo miesiąc
+    usuniętego albo przesuniętego pomiaru może zająć inny. Gdy pomiar ma w rekordzie
+    nowy identyfikator albo wiek, każda wartość zmieniona gdzie indziej ma zostać
+    po przyjęciu: jeśli połączony pomiar jej nie zawiera, zostaw oba pomiary
+    i nazwij drugi dopisanym. Kopia w „Szacowanym
+    spożyciu energii” idzie za nim według pkt 38, razem z identyfikatorem.
+    Wiek i dzień wcześniejszej wizyty zapisanej przed otwarciem formularza nie
+    dają pytania. Pomiar, któremu poprawka nadała identyfikator, łącz z dawnym
+    tylko wtedy, gdy możliwa jest dokładnie jedna para. Przy dwóch pomiarach
+    o jednej tożsamości nie porównuj wieku ani dnia i żadnego nie zastępuj. Różne
+    wartości tego samego pomiaru poprawione w dwóch oknach to osobna, późniejsza
+    poprawka. Zapis wizyty, której formularza nie widać (wyniki z „Jednostek
+    lab.”, „Zapisz zmiany” z menu nad innym narzędziem, wpis do wizyty z okna
+    przypomnień albo z Karty otwartej lupą), nigdy nie otwiera pytania i niczego nie
+    przyjmuje bez pytania: nie zapisuje nic i zostawia wpisane dane do zapisania
+    po decyzji lekarza w wizycie. Powód podają „Jednostki lab.” i okno wpisu,
+    a menu tylko odsyła do otwartej wizyty. Nad oknem leżącym na stronie
+    formularza (notatka, leczenie, zmiana pacjenta, zamykanie karty) pytanie
+    otwiera się jako okno modalne. Limit czasu zapisu nie obejmuje czasu na
+    odpowiedź. Po niej aplikacja wykonuje wybraną czynność tylko wtedy, gdy
+    formularz nie ma nic niezapisanego.
+    Reguła: P-BRAMA-WIEK-DZIEN w ALGORITHMS.md.
 
 42. **Korekta wieku kostnego w Historii (23.12.2026, decyzje właściciela a)–k)
     w ALGORITHMS.md; szczegóły l)–u) czekają na akceptację).** W wersji PRO

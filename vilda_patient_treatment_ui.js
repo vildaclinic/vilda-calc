@@ -176,7 +176,10 @@
     view.status.setAttribute('role', error ? 'alert' : 'status');
     view.status.classList.toggle('is-error', !!error);
   }
+  // The visit was not saved and says why (P-BRAMA-WIEK-DZIEN), so this entry was not written either.
+  function visitRefused(error) { return !!(error && error.forUser && !error.code && error.message); }
   function message(error) {
+    if (visitRefused(error)) return error.message;
     var code = String(error && error.code || '');
     if (code === 'TREATMENT_VISIT_READONLY') return 'Wybierz „Edytuj wizytę” dla daty przypisanej do rozpoznania.';
     if (/CONFLICT|REVISION|CHANGED/.test(code)) return 'Zapis zmienił się w innym miejscu. Zachowaj wpisaną treść, anuluj formularz i otwórz aktualny zapis.';
@@ -1837,7 +1840,7 @@
       if (!editorCurrent(view)) { if (activeEditor === view) closeEditor(view, true, false); return; }
       // A failed post-write reread can leave an unknown outcome. Repeated
       // create would allocate a new note ID; require a fresh explicit editor.
-      view.uncertain = !/INVALID|VALIDATION|TREATMENT_VISIT_READONLY/.test(String(error && error.code || ''));
+      view.uncertain = !visitRefused(error) && !/INVALID|VALIDATION|TREATMENT_VISIT_READONLY/.test(String(error && error.code || ''));
       setWorking(view, false); editorError(view, message(error));
     }
   }

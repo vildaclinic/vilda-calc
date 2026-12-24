@@ -4,7 +4,7 @@ import {expect, it} from 'vitest';
 import {funkcjaZ} from '../support/silnik-bmi.mjs';
 
 const src = readFileSync(new URL('../../vilda_auth_ui.js', import.meta.url), 'utf8');
-const nazwy = ['wiekLataMianownik', 'Le', 'Gh4', 'Gh1', 'GhBa', 'GhL'];
+const nazwy = ['wiekLataMianownik', 'Le', 'conflictDay', 'conflictMonths', 'conflictMeasurement', 'conflictDetails', 'Gh4', 'Gh1', 'GhBa', 'GhL'];
 const Gh1 = new Function(nazwy.map(n => funkcjaZ(src, n)).join('\n') + '\nreturn Gh1;')();
 const w = (r = {}) => ({ageMonths: 126, height: 131.5, weight: 26.5, ...r});
 const zmieniony = (pomiar, wZapisie, gdzie = 'advanced') => Gh1({gdzie, rodzaj: 'zmieniony', pomiar, wZapisie});

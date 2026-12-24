@@ -634,6 +634,8 @@
       wynik = ['named', 'first', 'copies'].filter(function (nazwa) { return listy[nazwa].some(pasuje); });
       return wynik.length > 0;
     });
+    // Lekarz wskazał pomiar na jednym urządzeniu, a formularz otwarty wcześniej na drugim zapisał go bez identyfikatora.
+    if (!znane.length && wynik.length && wynik[0] !== 'named' && listy.named.some(wMiesiacu)) wynik.unshift('named');
     return wynik;
   }
   function dopiszPomiar(lista, p) {
@@ -958,7 +960,9 @@
     if (!lista.length) return kontekst;
     if (po && po.years === przed.years) lista.forEach(function (z) {
       if (z.years !== po.years) return;
-      var znany = miesiacBadania(po.atAgeMonths) === miesiacBadania(przed.atAgeMonths) || !!po.uid && (z.first || []).some(function (p) { return p.uid === po.uid; });
+      // Dawny pomiar bez identyfikatora dostaje go przy pierwszej poprawce, więc sam ten sam miesiąc już go nie wskaże.
+      var znany = miesiacBadania(po.atAgeMonths) === miesiacBadania(przed.atAgeMonths) && (!po.uid || po.uid === przed.uid) ||
+        !!po.uid && (z.first || []).some(function (p) { return p.uid === po.uid; });
       var kopia = (z.first || []).some(function (f) { return z.named.some(function (p) { return wskazanyPrzezLekarza(p) && p.atAgeMonths != null && p.atAgeMonths < f.atAgeMonths; }); });
       var listy = listyPomiaru(z, przed, miesiacBadania(przed.atAgeMonths));
       listy.forEach(function (nazwa) {

@@ -127,6 +127,14 @@ const PACJENT_B = { name: 'Fikcyjna Druga', user: { age: 9, sex: 'F', weight: 30
 const zostaly = (korzen, ids, magazynPol = 'byId') => ids.filter((id) => Object.hasOwn(korzen._vildaPersist[magazynPol], id));
 
 describe('wczytanie innego pacjenta (applyLoadedData) — kopia robocza karty bez pól roboczych kart DocPro', () => {
+  it('ślad PAL wybranego dla poprzedniej osoby znika razem z jej polami PAL (P-SPOZYCIE-F5-PAL)', () => {
+    const korzen = korzenPoPacjencieA(['intakePal', 'palFactor']);
+    korzen._vildaPersist.globals.wybranePal = { intakePal: '1.8', palFactor: '2.0' };
+    expect(oknoFormularza(korzen).applyLoadedData(PACJENT_B)).toBe(true);
+    expect(zostaly(korzen, ['intakePal', 'palFactor'])).toEqual([]);
+    expect(korzen._vildaPersist.globals).not.toHaveProperty('wybranePal');
+  });
+
   it.each(Object.entries(POLA_KART))('%s: pola modułu znikają z byId i datasetById', (_modul, ids) => {
     const korzen = korzenPoPacjencieA();
     const win = oknoFormularza(korzen);

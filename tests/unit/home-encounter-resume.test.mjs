@@ -145,6 +145,53 @@ describe('reopening an encrypted encounter intent after a native restore', () =>
     expect(await pack.ensureRecorded()).toBe(false);
   });
 
+  // P-BRAMA-WIEK-DZIEN: pomiary zmieniono gdzie indziej, więc o pierwszym zapisie wizyty lekarz decyduje w jej formularzu.
+  // Wpisane wyniki czekają na ten zapis, a nietkniętą nową wizytę też da się wtedy zapisać.
+  it('po odmowie zapisu z Lab wyniki czekają na pierwszy zapis wizyty z jej formularza, a nie na późniejsze', async () => {
+    const rows = [original];
+    const {encounter:api, win, form} = await resume(draft, {rows});
+    const {patientId, visitId} = draft;
+    const capture = () => api.captureDocumentationBinding(patientId, {lab:true});
+    const single = capture(), pack = capture(), canReturn = api.captureLabVersion(patientId, visitId);
+    win.VildaSaveStatusIndicator = {getCurrentDecision: () => ({ready:true, state:'saved'})};
+    win.VildaDataImportExport.captureLabVisitDraft = () => () => form;
+    let reason = 'not-confirmed';
+    const save = win.VildaDataImportExport.saveUserDataWithReceipt = vi.fn(async () => ({saved:false, reason}));
+    expect(api.prepareLabDraft(patientId, win)).toBe(true);
+    expect(await pack.ensureRecorded()).toBe(false);
+    expect(api.manualSaveReason(patientId)).toBe('Uzupełnij dane nowej wizyty przed zapisem.');
+    reason = 'measurements-changed';
+    const refusal = {forUser:true, message:'Wyników nie zapisano, bo pomiary tego pacjenta zmieniono w innym oknie, na innym urządzeniu ' +
+      'albo przez synchronizację. Kliknij „Wróć do wizyty”, a potem „Zapisz zmiany”. Następnie wróć tutaj i zapisz wyniki jeszcze raz.'};
+    const both = await Promise.allSettled([pack.ensureRecorded(), single.ensureRecorded()]);
+    expect(both).toEqual([{status:'rejected', reason:expect.objectContaining(refusal)}, {status:'rejected', reason:expect.objectContaining(refusal)}]);
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(api.manualSaveReason(patientId)).toBeNull();
+    expect(canReturn()).toBe(true);
+    const row = {patientId, visitId, snapshotId:'nowy', rev:0, payload:form};
+    rows.push(row);
+    api.saved(patientId, row.snapshotId, visitId, row.rev, form);
+    expect(canReturn()).toBe(true);
+    expect(await pack.ensureRecorded()).toBe(true);
+    row.rev++;
+    api.saved(patientId, row.snapshotId, visitId, row.rev, form);
+    expect(canReturn()).toBe(false);
+    expect(await pack.ensureRecorded()).toBe(false);
+  });
+
+  it('po odmowie zapisu wpisu (notatka, wynik przypomnienia) podaje powód, a wizytę można zapisać z jej formularza', async () => {
+    const {encounter:api, win} = await resume(draft, {rows:[original]});
+    const {patientId} = draft, entry = api.captureDocumentationBinding(patientId);
+    win.VildaSaveStatusIndicator = {getCurrentDecision: () => ({ready:true, state:'saved', scope:{}}), isSubmittedFormCurrent: () => true};
+    win.VildaDataImportExport.saveUserDataWithReceipt = vi.fn(async () => ({saved:false, reason:'not-confirmed'}));
+    expect(await entry.ensureRecorded()).toBe(false);
+    expect(api.manualSaveReason(patientId)).toBe('Uzupełnij dane nowej wizyty przed zapisem.');
+    win.VildaDataImportExport.saveUserDataWithReceipt = vi.fn(async () => ({saved:false, reason:'measurements-changed'}));
+    await expect(entry.ensureRecorded()).rejects.toMatchObject({forUser:true, message:'Wpisu nie zapisano, bo pomiary tego pacjenta ' +
+      'zmieniono w innym oknie, na innym urządzeniu albo przez synchronizację. Zapisz najpierw wizytę w jej formularzu, a potem dodaj wpis jeszcze raz.'});
+    expect(api.manualSaveReason(patientId)).toBeNull();
+  });
+
   it('wstrzymuje rozpoczęte badanie po korekcie bez wychodzenia z Lab, a nowe wiąże z bieżącą wersją', async () => {
     const row = {...original};
     const {encounter:api} = await resume(edit, {rows:[row]});
@@ -333,8 +380,11 @@ describe('reopening an encrypted encounter intent after a native restore', () =>
   it('keeps the exact source version of a resumed new visit for the vault gate', async () => {
     const updatedAtISO = '2026-11-18T13:00:00.000Z';
     expect((await resume({ ...draft, sourceUpdatedAtISO: updatedAtISO })).sourceVersion())
-      .toEqual({ patientId: 'A', snapshotId: 'snap-1', rev: 2, updatedAtISO, contentDigest:draft.contentDigest,
+      .toEqual({ patientId: 'A', snapshotId: 'snap-1', rev: 2, updatedAtISO, openedAtISO: null, contentDigest:draft.contentDigest,
         profileRevisionId:draft.profileRevisionId });
+    // P-BRAMA-WIEK-DZIEN: after F5 the vault still knows when the form was opened.
+    const openedAtISO = '2026-11-18T14:00:00.000Z';
+    expect((await resume({ ...draft, sourceUpdatedAtISO: updatedAtISO, openedAtISO })).sourceVersion()).toMatchObject({ openedAtISO });
     // An intent written before this change has no change time: the gate compares content as before.
     expect((await resume(draft)).sourceVersion()).toBeNull();
     expect((await resume({ ...edit, sourceUpdatedAtISO: updatedAtISO })).sourceVersion()).toBeNull();

@@ -4,6 +4,7 @@ import { applyTempoGhCopyVaultDelta, restoreTempoGhCopyVaultBaseline } from './t
 import { applyIntakeCopyVaultDelta, restoreIntakeCopyVaultBaseline } from './intake-copy-correction-vault-delta.mjs';
 import { applyBoneAgeWriteVaultDelta, restoreBoneAgeWriteVaultBaseline } from './wiek-kostny-zapis-vault-delta.mjs';
 import { applyMeasurementPairVaultDelta, restoreMeasurementPairVaultBaseline } from './para-pomiaru-vault-delta.mjs';
+import { applyMeasurementAgeDayVaultDelta, restoreMeasurementAgeDayVaultBaseline } from './measurement-age-day-vault-delta.mjs';
 import { applyMatchingCopyVaultDelta, restoreMatchingCopyVaultBaseline } from './zgodna-kopia-vault-delta.mjs';
 import { applyBoneAgeReadVaultDelta, restoreBoneAgeReadVaultBaseline } from './wiek-kostny-odczyt-vault-delta.mjs';
 
@@ -27,12 +28,14 @@ const layer = {
 };
 
 export function restoreSessionRestoreVaultBaseline(source) {
-  source = restoreTempoGhCopyVaultBaseline(restoreIntakeCopyVaultBaseline(restoreBoneAgeWriteVaultBaseline(
-    restoreMeasurementPairVaultBaseline(restoreMatchingCopyVaultBaseline(restoreBoneAgeReadVaultBaseline(source))))));
+  source = restoreMatchingCopyVaultBaseline(restoreMeasurementAgeDayVaultBaseline(restoreBoneAgeReadVaultBaseline(source)));
+  source = restoreBoneAgeWriteVaultBaseline(restoreMeasurementPairVaultBaseline(source));
+  source = restoreTempoGhCopyVaultBaseline(restoreIntakeCopyVaultBaseline(source));
   return source.includes('function restoreOwnsSession(') ? transformSource(source, true, layer) : source;
 }
 
 export function applySessionRestoreVaultDelta(source) {
-  return applyBoneAgeReadVaultDelta(applyMatchingCopyVaultDelta(applyMeasurementPairVaultDelta(applyBoneAgeWriteVaultDelta(applyIntakeCopyVaultDelta(
-    applyTempoGhCopyVaultDelta(transformSource(source, false, layer)))))));
+  source = applyIntakeCopyVaultDelta(applyTempoGhCopyVaultDelta(transformSource(source, false, layer)));
+  source = applyMeasurementPairVaultDelta(applyBoneAgeWriteVaultDelta(source));
+  return applyBoneAgeReadVaultDelta(applyMeasurementAgeDayVaultDelta(applyMatchingCopyVaultDelta(source)));
 }

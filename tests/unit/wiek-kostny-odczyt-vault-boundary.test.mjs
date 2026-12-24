@@ -16,13 +16,13 @@ const untouched = source => [['  function tempoMeasurements(', '  function boneA
   ['function BbaLata(', 'function BbaWizyta('], ['function BbaWizyta(', '\n}\n'], ['function BAK_kontekst(', '\n}\n']]
   .map(([from, to]) => between(source, from, to));
 
-describe('P-WIEK-KOSTNY-ODCZYT • warstwa sejfu nad P-ZGODNA-KOPIA', () => {
+describe('P-WIEK-KOSTNY-ODCZYT • warstwa sejfu nad P-BRAMA-WIEK-DZIEN', () => {
   it('odtwarza poprzedni obraz bajt w bajt i nie zmienia fragmentu natywnego', () => {
     const base = restoreBoneAgeReadVaultBaseline(vault);
     expect(digest(vault)).toBe(manifest.publicVaultSHA256);
-    expect(digest(base)).toBe('1477a8f3d50b6040fbd6299dc8cddcaef5750c5f260a4a1b9507667077783cc4');
+    expect(digest(base)).toBe('1d59720cccaa23b32260100bd3d5f601a4411b339f3dc7a3876ea5128486a1c6');
     expect(base).not.toContain('P-WIEK-KOSTNY-ODCZYT');
-    expect(base).toContain('P-ZGODNA-KOPIA');
+    expect(base).toContain('P-BRAMA-WIEK-DZIEN');
     expect(restoreBoneAgeReadVaultBaseline(base)).toBe(base);
     expect(applyBoneAgeReadVaultDelta(base)).toBe(vault);
     expect(native(vault)).toBe(native(base));

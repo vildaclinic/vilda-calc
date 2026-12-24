@@ -139,7 +139,42 @@ function comparisonRestorePending(){
       !!(dob&&typeof dob.restorePending==="function"&&dob.restorePending());
   }catch{return true}
 }
-function st(e){if(!(!e||typeof e!="object")){e.globals=e.globals&&typeof e.globals=="object"?e.globals:{};try{if(typeof window<"u"){const t=!!document.getElementById("advMeasurements"),o=Pp_free()&&!!document.getElementById("basicGrowthMeasurements"),a=!!document.getElementById("intakeMeasurements"),n=!!document.getElementById("foodRowsSection")||!!document.getElementById("addFoodRowBtn");if(t){const r=!!(window.advancedGrowthData&&typeof window.advancedGrowthData=="object"),d=lt(),f=r?ot(window.advancedGrowthData.measurements):[];r&&(e.globals.advancedGrowthData=j(window.advancedGrowthData)),d.length>0?e.globals.advancedGrowthRowsUI=d:f.length===0&&(e.globals.advancedGrowthRowsUI=[])}if(o&&(window.basicGrowthData&&typeof window.basicGrowthData=="object"?e.globals.basicGrowthData=j(window.basicGrowthData):e.globals.basicGrowthData=null),a){const r=Ee(),d=Array.isArray(window.intakeHistory)?ke(window.intakeHistory,{currentBasics:r,omitCurrentDuplicate:!!r}):[];e.globals.intakeHistory=d,typeof window.intakeEstimatedKcalPerDay=="number"&&isFinite(window.intakeEstimatedKcalPerDay)?e.globals.intakeEstimatedKcalPerDay=window.intakeEstimatedKcalPerDay:e.globals.intakeEstimatedKcalPerDay=null;try{const f=[];document.querySelectorAll("#intakeMeasurements .measure-row-intake").forEach(s=>{const c=g=>{const y=s.querySelector(g);return y&&typeof y.value=="string"?y.value:""},u=g=>{const y=s.querySelector(g);return!!(y&&y.disabled)};f.push({ageY:c(".intake-ageY"),ageM:c(".intake-ageM"),ht:c(".intake-ht"),wt:c(".intake-wt"),locked:s.dataset.locked==="true",disabled:{ageY:u(".intake-ageY"),ageM:u(".intake-ageM"),ht:u(".intake-ht"),wt:u(".intake-wt")},...Pp_intakeLink(s),ghId:String(typeof s.getAttribute=="function"&&s.getAttribute("data-gh-id")||"").trim()})});const w=Me(f,{currentBasics:r,omitLockedCurrent:!!r,omitCurrentDuplicate:!!r});w.length>0?e.globals.intakeRowsUI=w:d.length===0&&(e.globals.intakeRowsUI=[])}catch(f){typeof globalThis<"u"&&typeof globalThis.vildaLogSwallowedCatch=="function"&&globalThis.vildaLogSwallowedCatch("app.js",f,{line:38188})}}const i=document.getElementById("dataToggleContainer");if(i&&z(e,i),n)try{const r=[],customIds=new Set();document.querySelectorAll(".food-row").forEach(d=>{
+// P-SPOZYCIE-F5-PAL: PAL wybrany przez lekarza (karta „Szacowane spożycie energii”, „Zalecenia dietetyczne”, „Droga do normy”),
+// gdy pacjent nie ma jeszcze karty w bazie. Bez tego śladu pierwsze przeliczenie po F5 brało go za wartość
+// domyślną i podstawiało swoją. Pacjentowi z kartą PAL oddaje sesja wizyty, więc ślad go nie dotyczy.
+// Kiedy PAL jest „wybrany”, rozstrzygają app.js (karta) i vilda_update_prep.js (plan); tu ta sama reguła.
+const Pp_PAL=[["intakePal","__vildaIntakePalTouched","__vildaIntakePalDefault"],
+  ["palFactor","__vildaPlanPalTouched","__vildaPlanPalDefault"]];
+function Pp_zapiszWybranePal(stan){
+  const globals=stan.globals,wybrane=Pp_pacjent()?{}:{...globals.wybranePal};
+  if(!Pp_pacjent())for(const [id,wybor,domyslna] of Pp_PAL){
+    const pole=document.getElementById(id);
+    if(!pole)continue;
+    const ostatnia=window[domyslna];
+    if(pole.value&&(window[wybor]===true||typeof ostatnia==="string"&&pole.value!==ostatnia)){
+      wybrane[id]=pole.value;
+      // „Droga do normy” i zmiana wieku ustawiają pole bez zdarzenia, więc kopia pól może mieć dawną wartość.
+      stan.byId={...stan.byId,[id]:pole.value};
+    }else delete wybrane[id];
+  }
+  if(Object.keys(wybrane).length)globals.wybranePal=wybrane;
+  else delete globals.wybranePal;
+}
+function Pp_przywrocWybranePal(globals,byId){
+  if(Pp_pacjent())return;
+  for(const [id,wybor,domyslna] of Pp_PAL){
+    const pole=document.getElementById(id),pal=globals.wybranePal?.[id];
+    if(!pole||typeof pal!=="string"||!pal||byId[id]!==pal)continue;
+    // Listę PAL planu wypełnia dopiero pierwsze przeliczenie, dlatego tu powstaje dla odtworzonego wieku.
+    const wiek=document.getElementById("age")?.value;
+    if(id==="palFactor"&&pole.value!==pal&&wiek)window.energyPopulatePlanPalSelect?.(pole,{
+      ageYears:Number(wiek),ageMonthsOpt:Number(document.getElementById("ageMonths")?.value||0),value:Number(pal)});
+    if(pole.value!==pal)continue;
+    window[wybor]=true;
+    window[domyslna]=null;
+  }
+}
+function st(e){if(!(!e||typeof e!="object")){e.globals=e.globals&&typeof e.globals=="object"?e.globals:{};try{Pp_zapiszWybranePal(e)}catch{}try{if(typeof window<"u"){const t=!!document.getElementById("advMeasurements"),o=Pp_free()&&!!document.getElementById("basicGrowthMeasurements"),a=!!document.getElementById("intakeMeasurements"),n=!!document.getElementById("foodRowsSection")||!!document.getElementById("addFoodRowBtn");if(t){const r=!!(window.advancedGrowthData&&typeof window.advancedGrowthData=="object"),d=lt(),f=r?ot(window.advancedGrowthData.measurements):[];r&&(e.globals.advancedGrowthData=j(window.advancedGrowthData)),d.length>0?e.globals.advancedGrowthRowsUI=d:f.length===0&&(e.globals.advancedGrowthRowsUI=[])}if(o&&(window.basicGrowthData&&typeof window.basicGrowthData=="object"?e.globals.basicGrowthData=j(window.basicGrowthData):e.globals.basicGrowthData=null),a){const r=Ee(),d=Array.isArray(window.intakeHistory)?ke(window.intakeHistory,{currentBasics:r,omitCurrentDuplicate:!!r}):[];e.globals.intakeHistory=d,typeof window.intakeEstimatedKcalPerDay=="number"&&isFinite(window.intakeEstimatedKcalPerDay)?e.globals.intakeEstimatedKcalPerDay=window.intakeEstimatedKcalPerDay:e.globals.intakeEstimatedKcalPerDay=null;try{const f=[];document.querySelectorAll("#intakeMeasurements .measure-row-intake").forEach(s=>{const c=g=>{const y=s.querySelector(g);return y&&typeof y.value=="string"?y.value:""},u=g=>{const y=s.querySelector(g);return!!(y&&y.disabled)};f.push({ageY:c(".intake-ageY"),ageM:c(".intake-ageM"),ht:c(".intake-ht"),wt:c(".intake-wt"),locked:s.dataset.locked==="true",disabled:{ageY:u(".intake-ageY"),ageM:u(".intake-ageM"),ht:u(".intake-ht"),wt:u(".intake-wt")},...Pp_intakeLink(s),ghId:String(typeof s.getAttribute=="function"&&s.getAttribute("data-gh-id")||"").trim()})});const w=Me(f,{currentBasics:r,omitLockedCurrent:!!r,omitCurrentDuplicate:!!r});w.length>0?e.globals.intakeRowsUI=w:d.length===0&&(e.globals.intakeRowsUI=[])}catch(f){typeof globalThis<"u"&&typeof globalThis.vildaLogSwallowedCatch=="function"&&globalThis.vildaLogSwallowedCatch("app.js",f,{line:38188})}}const i=document.getElementById("dataToggleContainer");if(i&&z(e,i),n)try{const r=[],customIds=new Set();document.querySelectorAll(".food-row").forEach(d=>{
   if(d.dataset?.foodKind==="custom"){
     const item=window.VildaMacroPractice?.readCustomFoodRow?.(d);
     if(item&&!customIds.has(item.id)){r.push({kind:"custom",...item});customIds.add(item.id)}
@@ -378,6 +413,7 @@ t=Pp_sharedControls(t);
 comparisonRestoreAttempted=true;
 try{window.lastLoadedData=restoredComparison;window.hasUserModifiedAfterLoad=!!(restoredComparison&&a.hasUserModifiedAfterLoad)}catch{}
 try{typeof window<"u"&&(window.__vildaSuspendAdvIntakeSync=!0,window.__vildaSuspendGrowthHistoryCrossSync=!0,window.__vildaPersistRestoring=!0,window.__vildaSuspendIntakeUserReset=!0)}catch(n){typeof globalThis<"u"&&typeof globalThis.vildaLogSwallowedCatch=="function"&&globalThis.vildaLogSwallowedCatch("app.js",n,{line:38473})}B=!0,Ke();try{{const n=t.datasetById&&typeof t.datasetById=="object"?t.datasetById:{};Object.keys(n).forEach(s=>{const c=document.getElementById(s);c&&it(c,n[s])});const i=t.byId&&typeof t.byId=="object"?t.byId:{};Object.keys(i).forEach(s=>{const c=document.getElementById(s);c&&Ge(c,i[s],o)});
+Pp_przywrocWybranePal(a,i);
 /* userData.js reads the shared name once, at DOMContentLoaded, before the plan
    is known. The saved controls keep it only under Start's "name" key, so fill
    the renal alias here, from the same accepted root. The root name is written
