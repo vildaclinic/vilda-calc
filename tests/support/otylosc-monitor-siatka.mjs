@@ -260,7 +260,7 @@ export function przypadkiPol() {
     ...[['S0', 'start', 'Włączenie', S0_DZIECKO], ['S1', 'continue', 'Kontynuacja', S1_PO], ['S1', 'end', 'Zakończenie', S1_PO]]
       .map(([stan, typ, nazwa, pola]) => A(stan, `M12: ${nazwa} z dawką bez leku, potem bez dawki`,
         [{ pola: { ...pola, lek: '' } }, { dodaj: typ }, { pola: { dawka: '' } }, { dodaj: typ }])),
-    A('S1', 'M12: wszystkie wpisy z lekiem spoza listy (Orlistat), dawka bez leku — Kontynuacja z radą o Karcie, Zakończenie bez niej, potem Kontynuacja bez dawki',
+    A('S1', 'M12: wszystkie wpisy z lekiem spoza listy (Orlistat), dawka bez leku — pacjent niezapisany, więc odmowa bez rady o Karcie, potem Kontynuacja bez dawki',
       [s1({ lek: '', dawka: ORLISTAT[1] }), { dodaj: 'continue' }, { dodaj: 'end' }, { pola: { dawka: '' } }, { dodaj: 'continue' }],
       { punkty: STANY.S1.punkty().map((p) => ({ ...p, drug: ORLISTAT[0], dose: ORLISTAT[1] })) }),
     A('S2', 'R4: Kontynuacja po Zakończeniu → „Zapisz jako Włączenie nowego cyklu”', [{ pola: S2_PO }, { dodaj: 'continue' },
