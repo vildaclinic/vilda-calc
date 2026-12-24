@@ -309,7 +309,7 @@ async function fictionalPhDzmAndNotes(page) {
     await restore(page, fields); await expectBlocked(page);
   }
   await page.locator('#clearBtn').click(); await page.waitForFunction(() => window.clcrIsResetting !== true);
-  await installMemoryVault(page); await restore(page);
+  await installMemoryVault(page, { clearGuest: true }); await restore(page);
   const result = await expectResult(page, { guest: false });
   const [note] = await saveVisible(page, '2026-11-06');
   expect(note.labResult.valueNum).toBe(5.2);
