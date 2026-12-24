@@ -1504,7 +1504,8 @@ input[type=submit]:focus-visible {
 
 #intakeResults .intake-reasons {
   margin: var(--space-0-25) 0 var(--space-0-4) var(--space-1-2);
-  padding: 0
+  padding: 0;
+  text-align: left
 }
 
 #intakeResults .intake-reasons li {
