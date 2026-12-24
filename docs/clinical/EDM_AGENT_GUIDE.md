@@ -269,7 +269,7 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     Zachowaj dzień oraz pochodzenie obserwacji. Rozbieżne dane tego samego
     pomiaru wymagają sprawdzenia przed zapisem. Nie łącz niezależnych wpisów
     na podstawie ich wartości. Nadal obowiązują pkt 33 i P-PRO-HISTORY.
-    **Jedyny wyjątek (K13, decyzja właściciela z 2026-12-22).** „Zastosuj dane”
+    **Pierwszy wyjątek (K13, decyzja właściciela z 2026-12-22).** „Zastosuj dane”
     w oknie „Zaawansowane obliczenia wzrostowe” Gabinetu łączy poprawiany albo
     usuwany wiersz z jego kopią w „Szacowanym spożyciu energii” bez
     identyfikatora. Warunki obowiązują razem. Lekarz widzi przed kliknięciem,
@@ -285,6 +285,16 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     z nim w tej samej wizycie, a gdy nie jest pewna, zostaje bez zmian. Wcześniej
     zapisanych wizyt nie poprawiaj (P-PARA-POMIARU w ALGORITHMS.md).
     Odczytu, synchronizacji ani otwarcia nowej wizyty wyjątek nie obejmuje.
+    Drugi wyjątek dotyczy okna „Szacowane spożycie energii” (decyzja właściciela
+    z 2026-12-24, P-SPOZYCIE-OKNO w ALGORITHMS.md). Lekarz wpisuje w nim pomiar,
+    którego okno nie pokazało. We „Wzrastaniu” tej samej wizyty jest już pomiar
+    z tym samym wiekiem w miesiącach, wzrostem i masą. Zostaje wtedy jeden.
+    Masa wpisana do samego wzrostu go uzupełnia. Różne wartości zostają osobnymi
+    pomiarami. Nie dotyczy to punktów GH.
+    Granica: dotyczy to tylko pomiarów, które pojawiają się w tabeli spożycia przy
+    tym dodaniu, czyli nowego pacjenta. Gdy wizyta ma już wczytaną historię
+    spożycia (także pustą), ten sam pomiar zostaje dwa razy. Zmieni to osobna,
+    przyjęta zmiana: okno od razu pokaże pomiary z „Wzrastania”.
     Szczegóły są w sekcjach „K13” i „K13 w Karcie pacjenta” przy P-PRO-HISTORY
     w ALGORITHMS.md. Różnicę kopii w wizycie osoby dorosłej opisuje
     pkt 40.

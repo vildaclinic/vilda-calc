@@ -259,49 +259,87 @@
     return draft.palOptions.some(([value]) => value === draft.pal) && !!planRows(draft, nativeRows());
   }
 
+  function sameMeasurement(live, typed) {
+    const age = values => Number(values.ageYears) * 12 + Number(values.ageMonths);
+    return age(live) === age(typed) && Number(live.height) === Number(typed.height)
+      && (live.weight === '' || Number(live.weight) === Number(typed.weight));
+  }
+
+  // The event copies the values to the growth table. Without them the next pairing
+  // of both tables removes the row as an empty one.
+  function write(node, values) {
+    const live = copyRow(node);
+    if (!node.isConnected || live.locked || live.gh) return false;
+    if (!live.uid && w.VildaGrowthMode?.pro()) {
+      const uid = w.VildaDataImportExport.newMeasurementUid?.();
+      if (!uid) return false;
+      node.dataset.measurementUid = uid;
+    }
+    fields.forEach(([key, className]) => { fieldControl(node, className).value = values[key]; });
+    fieldControl(node, 'intake-ageY').dispatchEvent(event('input'));
+    return true;
+  }
+
+  // One Add can create many rows: it first fills an empty table with the current visit
+  // and the growth history. The requested row is always the last one.
+  function add(values, seen) {
+    if (w.vildaHandleIntakeHistoryAdd() !== true) return false;
+    const created = nativeRows().filter(row => !seen.has(row));
+    const node = created.at(-1);
+    if (!node || !blank(copyRow(node).values)) return false;
+    // The window did not show these rows, so the doctor could enter the same measurement again.
+    const twins = created.filter(row => !copyRow(row).gh && sameMeasurement(copyRow(row).values, values));
+    const twin = twins.find(row => copyRow(row).values.weight !== '') || twins[0];
+    if (twin && copyRow(twin).locked) return true;
+    seen.add(twin || node);
+    return write(twin || node, twin ? { ...copyRow(twin).values, weight: values.weight } : values);
+  }
+
+  function blank(values) {
+    return !Object.values(values).some(Boolean);
+  }
+
+  // Pairing can bring a removed measurement back as a new row, which the doctor must know about.
+  function recreated(removed, seen) {
+    const rows = nativeRows().filter(row => !seen.has(row)).map(copyRow).filter(row => !row.locked && !row.gh);
+    return removed.some(({ row: { values } }) => !blank(values)
+      && rows.some(row => sameMeasurement(row.values, values) && sameMeasurement(values, row.values)));
+  }
+
   function apply(draft, isCurrent) {
     if (!isCurrent() || typeof w.update !== 'function') return false;
     const pal = byId('intakePal');
     if (!pal || !Array.from(pal.options).some(option => option.value === draft.pal)) return false;
     const plan = planRows(draft, nativeRows());
     if (!plan) return false;
-    const pendingFields = plan.edits.slice();
-    for (const values of plan.additions) {
+    // Pairing can fill an empty row with a measurement the window did not show.
+    const seen = new Set(nativeRows().filter(row => !blank(copyRow(row).values)));
+    for (const { node, row, values } of plan.edits) {
       if (!isCurrent()) return false;
-      const before = new Set(nativeRows());
-      if (w.vildaHandleIntakeHistoryAdd() !== true || !isCurrent()) return false;
-      const created = nativeRows().filter(row => !before.has(row) && !copyRow(row).locked && !copyRow(row).gh);
-      if (created.length !== 1) return false;
-      pendingFields.push({ node: created[0], values });
+      // An empty row without its own growth row would be paired with such a measurement too.
+      const free = !blank(row.values) || !!row.syncId && blank(copyRow(node).values);
+      if (free ? !write(node, values) : !add(values, seen)) return false;
+      if (free) seen.add(node);
     }
-    for (const { node } of plan.remove) {
-      if (!isCurrent() || !node.isConnected || copyRow(node).gh) return false;
-      if (w.vildaHandleIntakeHistoryRowRemove(node) !== true) return false;
+    for (const values of plan.additions) {
+      if (!isCurrent() || !add(values, seen)) return false;
     }
-    for (const { node, values } of pendingFields) {
-      if (!isCurrent() || !node.isConnected) return false;
-      const live = copyRow(node);
-      if (live.locked || live.gh) return false;
-      if (!live.uid && w.VildaGrowthMode?.pro()) {
-        const uid = w.VildaDataImportExport.newMeasurementUid?.();
-        if (!uid) return false;
-        node.dataset.measurementUid = uid;
-      }
-      fields.forEach(([key, className]) => { fieldControl(node, className).value = values[key]; });
+    for (const { node, row } of plan.remove) {
+      if (!isCurrent()) return false;
+      const empty = blank(row.values);
+      // Pairing could remove the row, or fill an empty one with a measurement the window did not show.
+      if (!node.isConnected || empty && !blank(copyRow(node).values)) continue;
+      if (copyRow(node).gh) return false;
+      // The table keeps its last empty row, which is not a measurement.
+      if (w.vildaHandleIntakeHistoryRowRemove(node) !== true && !empty) return false;
     }
     if (!isCurrent()) return false;
-    const palChanged = pal.value !== draft.pal;
-    if (palChanged) {
+    if (pal.value !== draft.pal) {
       pal.value = draft.pal;
       w.__vildaIntakePalTouched = true;
       w.__vildaIntakePalDefault = null;
+      pal.dispatchEvent(event('change'));
     }
-    for (const { node } of pendingFields) {
-      if (!isCurrent() || !node.isConnected) return false;
-      fieldControl(node, 'intake-ageY').dispatchEvent(event('input'));
-    }
-    if (!isCurrent()) return false;
-    if (palChanged) pal.dispatchEvent(event('change'));
     if (!isCurrent()) return false;
     w.calcEstimatedIntake();
     if (!isCurrent()) return false;
@@ -311,7 +349,7 @@
     if (!isCurrent()) return false;
     w.vildaPersistScheduleSave();
     w.VildaDataImportExport.scheduleMainSessionSave();
-    return true;
+    return !recreated(plan.remove, seen);
   }
 
   function historyCount(values) {
