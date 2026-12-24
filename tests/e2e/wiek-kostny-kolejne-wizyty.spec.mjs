@@ -368,7 +368,8 @@ test('dawny zapis bez pochodzenia badania: wynik jest z wizyty, w której go wpi
     expect(wynik.current).toBe(9);
     expect(wynik.context.current).toMatchObject({ years: 9, source: 'legacy', atAgeMonths: 123 });
     // P-WIEK-KOSTNY-ODCZYT, zasada 4: żaden wcześniejszy pomiar nie ma tej liczby, więc badanie jest z tej wizyty.
-    expect(wynik.trajectoryBoneAge).toEqual({ baMonths: 108, atAgeMonths: 123 });
+    // Data jest przyjęta, a panel trajektorii o tym wie.
+    expect(wynik.trajectoryBoneAge).toEqual({ baMonths: 108, atAgeMonths: 123, przyjete: true });
     expect(wynik.velocity.basis).toBe('boneAge');
     expect((await markerySiatki(page)).length).toBe(1);
   };
