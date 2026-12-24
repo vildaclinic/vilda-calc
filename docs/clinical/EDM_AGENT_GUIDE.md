@@ -291,6 +291,10 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     z tym samym wiekiem w miesiącach, wzrostem i masą. Zostaje wtedy jeden.
     Masa wpisana do samego wzrostu go uzupełnia. Różne wartości zostają osobnymi
     pomiarami. Nie dotyczy to punktów GH.
+    Granica: dotyczy to tylko pomiarów, które pojawiają się w tabeli spożycia przy
+    tym dodaniu, czyli nowego pacjenta. Gdy wizyta ma już wczytaną historię
+    spożycia (także pustą), ten sam pomiar zostaje dwa razy. Zmieni to osobna,
+    przyjęta zmiana: okno od razu pokaże pomiary z „Wzrastania”.
     Szczegóły są w sekcjach „K13” i „K13 w Karcie pacjenta” przy P-PRO-HISTORY
     w ALGORITHMS.md. Różnicę kopii w wizycie osoby dorosłej opisuje
     pkt 40.

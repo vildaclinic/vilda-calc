@@ -61,7 +61,7 @@ function formularz({ wzrastanie = [], polaczone = false } = {}) {
   win.vildaHandleIntakeHistoryAdd = win.handleIntakeHistoryAdd;
   win.vildaHandleIntakeHistoryRowRemove = win.handleIntakeHistoryRowRemove;
   vm.runInContext(zrodlo('vilda_home_tools_intake.js'), context, { filename: 'vilda_home_tools_intake.js' });
-  for (const wartosci of wzrastanie) wiersz('wzrastanie', wartosci).dataset.measurementUid = `wzrastanie-${wartosci[0]}`;
+  for (const wartosci of wzrastanie) wiersz('wzrastanie', wartosci).dataset.measurementUid = `wzrastanie-${wartosci.join('-')}`;
   if (polaczone) win._pairAdvancedAndIntakeRowsByOrder();
 
   const stan = tabela => tabele[tabela].children.filter(row => row.dataset.locked !== 'true')
@@ -134,6 +134,21 @@ describe('P-SPOZYCIE-OKNO: pomiary dodane w oknie „Szacowane spożycie energii
     expect(test.wynik()).toEqual(tekst(L10, L11));
   });
 
+  it('usuwany pomiar z wiekiem kostnym, który łączenie tabel odtworzyło jako kopię, nie znika po cichu z listy zmian', () => {
+    const test = formularz({ wzrastanie: [L12, L10], polaczone: true }), biezacy = ['13', '0', '158', '46'];
+    for (const [id, tabela, i] of [['advMeasurements', 'wzrastanie', 0], ['intakeMeasurements', 'spozycie', 1]]) {
+      const row = test.win.document.getElementById(id).children[i];
+      delete row.dataset.measurementUid;
+      POLA[tabela].forEach((klasa, pole) => { row.querySelector('.' + klasa).value = biezacy[pole]; });
+    }
+    const kosc = test.win.document.createElement('input');
+    Object.assign(kosc, { className: 'adv-bone-age', value: '12.5' });
+    test.win.document.getElementById('advMeasurements').children[0].appendChild(kosc);
+    // Pomiar z wiekiem kostnym zostaje we „Wzrastaniu”, więc okno odmawia i lekarz dostaje komunikat.
+    expect(test.zastosuj(rows => nowy(L11)(rows.filter(row => row.locked || row.values.ageYears === '10')))).toBe(false);
+    expect(test.widoczne()).toEqual(expect.arrayContaining(tekst(biezacy, L10, L11)));
+  });
+
   it('ten sam pomiar, który jest już we „Wzrastaniu”, a okno go nie pokazało, zostaje jeden', () => {
     const test = formularz({ wzrastanie: [L10] });
     expect(test.zastosuj(nowy(L10, L11))).toBe(true);
@@ -150,6 +165,12 @@ describe('P-SPOZYCIE-OKNO: pomiary dodane w oknie „Szacowane spożycie energii
     const test = formularz({ wzrastanie: [['10', '0', '141', '']] });
     expect(test.zastosuj(nowy(L10))).toBe(true);
     expect(test.wynik()).toEqual(tekst(L10));
+  });
+
+  it('z samego wzrostu i pełnego pomiaru w tym samym wieku wpisany pomiar jest tym pełnym', () => {
+    const test = formularz({ wzrastanie: [['10', '0', '141', ''], L10] });
+    expect(test.zastosuj(nowy(L10))).toBe(true);
+    expect(test.wynik()).toEqual(tekst(['10', '0', '141', ''], L10));
   });
 
   it.each([

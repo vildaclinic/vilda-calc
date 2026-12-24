@@ -39380,12 +39380,13 @@ zmieniony, więc okno uznawało szkic za nieaktualny i zamykało się bez słowa
    usunięcia, PAL, obliczenie.
 3. Okno może nie pokazywać pomiarów, które są już we „Wzrastaniu”, i lekarz może wpisać taki pomiar drugi raz. Ten sam
    wiek w miesiącach, ten sam wzrost i ta sama masa oznaczają wtedy jeden pomiar. Gdy we „Wzrastaniu” jest sam wzrost,
-   wpisana masa go uzupełnia. Tak samo wpisany pomiar bieżącej wizyty nie staje się drugim pomiarem. Zasada dotyczy
+   wpisana masa go uzupełnia. Gdy jest i sam wzrost, i pełny pomiar, wpisany pomiar to ten pełny. Tak samo wpisany pomiar bieżącej wizyty nie staje się drugim pomiarem. Zasada dotyczy
    tylko wierszy, które powstały przy tym dodaniu, więc okno ich nie pokazało. Nie dotyczy punktów GH.
 4. Inne wartości w tym samym wieku nie nadpisują niczego. Zostają oba pomiary, a lekarz widzi je po ponownym otwarciu
    okna.
 5. Gdy zmian nie da się zastosować w całości, okno pokazuje komunikat: „Nie udało się zastosować wszystkich zmian.
-   Otwórz to okno ponownie i sprawdź wpisane dane.”
+   Otwórz to okno ponownie i sprawdź wpisane dane.” Tak samo wtedy, gdy usuwany pomiar zostaje w tabeli: dawna kopia
+   bieżącego pomiaru bez identyfikatora, z wiekiem kostnym we „Wzrastaniu”, którą łączenie tabel tworzy od nowa.
 
 **Co się nie zmienia.** Wzory, PAL, progi, jednostki i to, które pomiary liczą się do spożycia. Parowanie obu tabel
 (P-TEMPO-GH-KOPIA, K13, P-PRO-HISTORY) i usuwanie pustych wierszy. Samo otwarcie okna, „Anuluj” i zamknięcie niczego
@@ -39393,11 +39394,17 @@ nie zapisują. Format wizyty, sejf i synchronizacja. Okno dalej nie pokazuje od 
 „Wzrastaniu”, więc podgląd wyniku przed „Zastosuj dane” może się różnić od wyniku po zatwierdzeniu.
 
 **Granica punktu 3.** Punkt działa, gdy tabela spożycia wypełnia się przy tym dodaniu, czyli u nowego pacjenta. Nie
-działa przy korekcie wizyty, w której „Wzrastanie” ma pomiar, a „Spożycie” zapisało się bez niego (prawidłowe BMI,
-jeden wcześniejszy pomiar, okno spożycia nieużyte). Okno też go wtedy nie pokazuje, a ten sam pomiar wpisany w oknie
-jest potem we „Wzrastaniu” dwa razy i „Tempo wzrastania” przestaje się pokazywać (chłopiec 13 l. 6 mies., 158 cm, 10
-l. 141 cm: „4,9 cm/rok” → „—”). Tak samo było przed tą zmianą. Do osobnej naprawy razem z pokazywaniem w oknie
-pomiarów z „Wzrastania”.
+działa, gdy wizyta ma już wczytaną historię „Spożycia” (także pustą), a pomiar jest tylko we „Wzrastaniu”:
+- przy korekcie takiej wizyty (prawidłowe BMI, jeden wcześniejszy pomiar, okno spożycia nieużyte),
+- w nowej wizycie zapisanego pacjenta, gdy wczytana historia „Spożycia” była pusta,
+- u osoby dorosłej, której wizyta zachowuje pomiary tylko we „Wzrastaniu”.
+
+Okno nie pokazuje wtedy tego pomiaru, a ten sam pomiar wpisany w oknie jest potem we „Wzrastaniu” dwa razy i „Tempo
+wzrastania” może przestać się pokazywać (chłopiec 13 l. 6 mies., 158 cm, 10 l. 141 cm: „4,9 cm/rok” → „—”). Tak samo
+było przed tą zmianą. Do osobnej naprawy razem z pokazywaniem w oknie pomiarów z „Wzrastania”.
+
+**Granica punktu 5.** Komunikat dotyczy „Zastosuj dane”. Gdy formularz zmieni się pod otwartym oknem wcześniej (np.
+wczytanie innych danych), okno zamyka się bez komunikatu, jak dotąd.
 
 **Klasyfikacja i wpływ kliniczny.** Zmiana funkcjonalna (utrata wpisanych danych), nie kliniczna w rozumieniu AGENTS §
 3 (potwierdził właściciel, 2026-12-24). Skutek dla lekarza jest widoczny: kcal/d, ocena ryzyka zaburzeń odżywiania,
@@ -39417,13 +39424,13 @@ odtworzyć. Źródło medyczne: nie dotyczy.
 | brak | 12 l. 6 mies. 156 cm, 59 kg | brak wyniku i ostrzeżenia | 1470 kcal/d i „Szybka utrata masy ≥ 20% w 6 mies.” |
 
 **Strażnicy.**
-- `tests/unit/spozycie-okno-dodane-pomiary.test.mjs` (19): prawdziwe okno i prawdziwe łączenie tabel; dodanie jednego
+- `tests/unit/spozycie-okno-dodane-pomiary.test.mjs` (21): prawdziwe okno i prawdziwe łączenie tabel; dodanie jednego
   i kilku pomiarów, poprawka z usunięciem i PAL, PAL domyślny bez zmian, ten sam pomiar, uzupełnienie masy, inny
   wzrost, masa albo miesiąc w tym samym wieku, punkt GH o tych samych wartościach, wiersz z cudzymi danymi, samo
   otwarcie okna.
 - `tests/e2e/spozycie-okno-dodane-pomiary.spec.mjs` (2): „Szybka ścieżka”, pomiar w oknie, we „Wzrastaniu” i w
   zapisanej wizycie z jednym identyfikatorem; komunikat przy niepełnym zastosowaniu zmian.
-- Kontrola negatywna (oba pliki okna sprzed zmiany): czerwone 17 z 19 jednostkowych i oba przeglądarkowe. Dwa
+- Kontrola negatywna (oba pliki okna sprzed zmiany): czerwone 19 z 21 jednostkowych i oba przeglądarkowe. Dwa
   pozostałe (punkt GH, samo otwarcie okna) opisują zachowanie, które się nie zmienia.
 
 **Wersje.** SW 1.1.895, `vilda_home_tools.js` 12, `vilda_home_tools_intake.js` 7.

@@ -288,7 +288,8 @@
     const node = created.at(-1);
     if (!node || Object.values(copyRow(node).values).some(Boolean)) return false;
     // The window did not show these rows, so the doctor could enter the same measurement again.
-    const twin = created.find(row => !copyRow(row).gh && sameMeasurement(copyRow(row).values, values));
+    const twins = created.filter(row => !copyRow(row).gh && sameMeasurement(copyRow(row).values, values));
+    const twin = twins.find(row => copyRow(row).values.weight !== '') || twins[0];
     if (twin && copyRow(twin).locked) return true;
     seen.add(twin || node);
     return write(twin || node, twin ? { ...copyRow(twin).values, weight: values.weight } : values);
@@ -307,9 +308,13 @@
     for (const values of plan.additions) {
       if (!isCurrent() || !add(values, seen)) return false;
     }
-    for (const { node } of plan.remove) {
+    for (const { node, row } of plan.remove) {
       if (!isCurrent()) return false;
-      if (!node.isConnected) continue;
+      if (!node.isConnected) {
+        // Pairing removed the row itself, or replaced it with a copy that would stay.
+        if (nativeRows().map(copyRow).some(live => !live.locked && sameValues(live.values, row.values))) return false;
+        continue;
+      }
       if (copyRow(node).gh || w.vildaHandleIntakeHistoryRowRemove(node) !== true) return false;
     }
     if (!isCurrent()) return false;
