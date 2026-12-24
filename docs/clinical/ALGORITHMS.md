@@ -15377,7 +15377,7 @@ Otwarte (poza planem): precyzja mediany OLAF BMI do 0,1 kg/m² (audyt, znalezisk
 **Zmiany.**
 - `vilda_auth_ui.js` (?v 437 → 438): **kafelek BMI** — jeden `ocen({bmi, plec, wiekMies: wiek pomiaru, zrodlo: preferowane})` daje centyl i kolor z kategorii silnika (niedowaga < 5 c „improve", < 3 c „alert", nadwaga „improve", otyłość i olbrzymia „alert"); wartość z jednostką „17,0 kg/m²"; **kafelek Cole’a** z `cole()` (ta sama mediana, co karta główna; przy Palczewskiej p50 Palczewskiej) z kolorem z `kategoriaCole`. **Dymek siatki i tryb porównania** (`tabStatsAt`, `statsAt`): statystyka punktu BMI z `policz` na wieku ułamkowym w miesiącach; własny wzór LMS zostaje tylko dla masy; `toneCent("bmi")` koloruje z `kategoriaDziecko` (2 c → „danger", 4 c → „warn"). **Panel otyłości** — `Mn` liczy BMI‑SDS punktu przez `policz` (reguła siatek z łańcuchem: OLAF < 3 lat → Palczewska), wiersz punktu „bmiSDS +2,15 · BMI 33,8 kg/m²" (decyzja 10). **Oś czasu sejfu** — „BMI 17,3 kg/m²" zamiast surowego „BMI 17.3". Dorośli (≥ 18 lat) na kafelkach bez zmian (progi 18,5/25/30 przez dotychczasowe `Y`).
 - `obesity_therapy_monitor.js` (?v 17 → 18): `ut` (BMI‑SDS punktu w monitorze DocPro) przez `policz` — **ta sama droga, co `Mn` w Karcie**; stara droga zostaje jako zapas bez silnika.
-- `obesity_response_criteria.js` (?v 1 → 2) i panel otyłości Karty — **decyzja 9**: ramię z‑score kryterium Saxendy (6–11 i 12–17 lat) przyjmuje **bezwzględną** zmianę `bmiSdsDelta` (ostatni − pierwszy punkt) zamiast względnej zmiany SDS w % (`(k−x)/x·100`), która przy SDS bliskim 0 lub ujemnym nie miała sensu (spadek z +0,20 do +0,10 dawał „−50 %" i automatyczne „pass"). ChPL nie podaje bezwzględnego progu dla z‑score, więc to ramię **nie rozstrzyga automatycznie**: BMI w % ≤ −4 % → „pass" jak dotąd; BMI w % nad progiem, a bmiSDS spada (albo znany jest tylko ΔbmiSDS) → nowy status **`clinical-zscore`** („Próg BMI (%) nieosiągnięty, ale bmiSDS spada — ocena kliniczna", z ΔbmiSDS i BMI %); bmiSDS nie spada → „fail-stop" jak dotąd. Stare pole `bmiZscorePct` nie jest już czytane; wynik niesie `achievedSdsDelta`. Tekst reguły grup Saxendy: „…; ChPL dopuszcza też kryterium BMI z‑score — bez progu bezwzględnego, ΔbmiSDS do oceny klinicznej". **[Tekst reguły zastąpiony przez P-OTYLOSC-OCENA-DAWKA, SW 1.1.896, 2026-12-24:** ChPL podaje 4% także dla Z-score BMI, więc reguła brzmi „redukcja BMI lub Z-score BMI o ≥4% po 12 tyg. dawki 3,0 mg/d (lub maks. tolerowanej) — inaczej odstawić i ponownie ocenić". Decyzja 9 (procentu Z-score aplikacja nie rozstrzyga sama) zostaje.]
+- `obesity_response_criteria.js` (?v 1 → 2) i panel otyłości Karty — **decyzja 9**: ramię z‑score kryterium Saxendy (6–11 i 12–17 lat) przyjmuje **bezwzględną** zmianę `bmiSdsDelta` (ostatni − pierwszy punkt) zamiast względnej zmiany SDS w % (`(k−x)/x·100`), która przy SDS bliskim 0 lub ujemnym nie miała sensu (spadek z +0,20 do +0,10 dawał „−50 %" i automatyczne „pass"). ChPL nie podaje bezwzględnego progu dla z‑score, więc to ramię **nie rozstrzyga automatycznie**: BMI w % ≤ −4 % → „pass" jak dotąd; BMI w % nad progiem, a bmiSDS spada (albo znany jest tylko ΔbmiSDS) → nowy status **`clinical-zscore`** („Próg BMI (%) nieosiągnięty, ale bmiSDS spada — ocena kliniczna", z ΔbmiSDS i BMI %); bmiSDS nie spada → „fail-stop" jak dotąd. Stare pole `bmiZscorePct` nie jest już czytane; wynik niesie `achievedSdsDelta`. Tekst reguły grup Saxendy: „…; ChPL dopuszcza też kryterium BMI z‑score — bez progu bezwzględnego, ΔbmiSDS do oceny klinicznej". **[Tekst reguły zastąpiony przez P-OTYLOSC-OCENA-DAWKA, SW 1.1.897, 2026-12-24:** ChPL podaje 4% także dla Z-score BMI, więc reguła brzmi „redukcja BMI lub Z-score BMI o ≥4% po 12 tyg. dawki 3,0 mg/d (lub maks. tolerowanej) — inaczej odstawić i ponownie ocenić". Decyzja 9 (procentu Z-score aplikacja nie rozstrzyga sama) zostaje.]
 
 **Poza zakresem (świadomie):** analiza trajektorii na Karcie nadal dostaje `ageMonths` zaokrąglone do miesiąca (kontrakt `VildaTrajectoryAnalysis`; jej BMI‑SDS idzie już przez `advHistoryResolveMetric` → silnik od etapu 1); krzywe siatki BMI rysowane z `getLMS` (deleguje do silnika od etapu 1); wsad XLSX i moduły specjalne — etap 4; usunięcie zapasowych dróg — etap 5.
 
@@ -16422,7 +16422,7 @@ Pusta komórka niesie powód **silnika**: model woła `calculateBlumIssPredictio
 **Sejf — `mergePatients(źródło, cel)`** (`vilda_vault.js` 181 → 182):
 
 1. **Wszystkie wersje źródła przechodzą pod cel bez zmiany treści i dat.** Magazyn wersji jest kluczowany po `snapshotId` (indeks `byPatient` jest pomocniczy), więc przepięcie to zmiana pola `patientId` w tym samym wpisie (*od P-SYNC-WLASCICIEL, 2026-10-14, także `rev + 1` — przeniesienie jest nową rewizją rekordu; treść i daty bez zmian*). Numeracja `seq` (P-KOLEJNOSC-WERSJI) jest nadawana od nowa w porządku `savedAtISO`, bez dziur i powtórzeń — historia wersji celu pokazuje potem obie linie chronologicznie.
-2. **Nowa głowa = głowa celu uzupełniona tym, czego w niej nie ma:** data urodzenia, części nazwiska, płeć, tygodnie; wiersze historii wzrastania obu trybów (suma po kluczu wiek|wzrost|masa, wiersze `ghSync` pomijane, sortowanie po wieku); wzrosty rodziców i wiek kostny, gdy cel ich nie ma; punkty terapii GH/otyłość/bisfosfoniany (suma bez duplikatów); sekcje kartoteki (okołoporodowe, pokwitanie, opiekun, lekarz, klirens, dieta) tylko gdy cel ich nie ma (*od P-SCALANIE-SEKCJE, 2026-10-14: także gdy sekcja celu jest bez danych — same wartości domyślne strony; sekcja przechodzi w całości*). **Bieżąca wizyta (wiek, masa, wzrost) zostaje z celu** — to rekord, który lekarz wskazał jako aktualny. Zapis idzie przez `savePatient` z pominięciem anti-clobbera (to świadome scalenie, nie zapis na nieaktualnej kopii); `snapshotCount` główki jest przeliczany z magazynu, bo `savePatient` nie zna przepiętych wersji.
+2. **Nowa głowa = głowa celu uzupełniona tym, czego w niej nie ma:** data urodzenia, części nazwiska, płeć, tygodnie; wiersze historii wzrastania obu trybów (suma po kluczu wiek|wzrost|masa, wiersze `ghSync` pomijane, sortowanie po wieku; *w PRO od 2026-12-24 według P-LACZENIE-POMIAROW*); wzrosty rodziców i wiek kostny, gdy cel ich nie ma; punkty terapii GH/otyłość/bisfosfoniany (suma bez duplikatów); sekcje kartoteki (okołoporodowe, pokwitanie, opiekun, lekarz, klirens, dieta) tylko gdy cel ich nie ma (*od P-SCALANIE-SEKCJE, 2026-10-14: także gdy sekcja celu jest bez danych — same wartości domyślne strony; sekcja przechodzi w całości*). **Bieżąca wizyta (wiek, masa, wzrost) zostaje z celu** — to rekord, który lekarz wskazał jako aktualny. Zapis idzie przez `savePatient` z pominięciem anti-clobbera (to świadome scalenie, nie zapis na nieaktualnej kopii); `snapshotCount` główki jest przeliczany z magazynu, bo `savePatient` nie zna przepiętych wersji.
 3. **Wpisy Terminarza** źródła dostają `patientId` celu tą samą ścieżką, co przy scalaniu osoby spoza bazy (`mergeExternalIntoPatient`); **listy pacjentów** zamieniają źródło na cel w członkach i wykluczeniach.
 4. **Źródło znika jak przy `removePatient`:** nagrobek, więc synchronizacja usunie je także na innych urządzeniach (*od P-ZAPIS-USUNIETEJ, 2026-10-08, zapis do źródła po scaleniu jest odmawiany ze wskazaniem celu — źródło nie wraca*); przepięte wersje idą z deltą celu, bo `buildPatientDelta` niesie pełną listę jego wersji. Powiadomienie `onPatientSaved` odświeża otwarte widoki, a jeżeli cel jest wczytany w formularzu, `vilda_baseline_pacjenta.js` (P-ODSWIEZENIE) podciąga bazę.
 
@@ -20323,7 +20323,7 @@ Identyfikacja wersji czterech ChPL: wpis „Kryteria odpowiedzi sprawdzone wobec
 
 ### Czego silnik świadomie nie robi
 
-**[Zastąpione przez P-KOTWICA, SW 1.1.11, 2026-09-20: punkt jest już osadzany przez NOMINALNY czas zwiększania dawki z danych grupy (`titrationWeeksNominal`), z flagą `nominalna: true`. Akapit poniżej opisuje stan z raty 1. Od P-OTYLOSC-OCENA-DAWKA, SW 1.1.896, punkt stoi w dniu policzonym z dawki we wpisach.]** **Nie osadza na osi punktu decyzyjnego zakotwiczonego w dawce podtrzymującej.** ChPL liraglutydu liczy 12 tygodni **od dawki podtrzymującej 3,0 mg/dobę**, a momentu dojścia do tej dawki rekord pacjenta nie zapisuje. Silnik oddaje więc kotwicę pod nazwą (`kotwica: "dawka-podtrzymujaca"`, `tygodnie: 12`) i zostawia `tydzienOdOdniesienia` pusty. Mysimba kotwiczy w rozpoczęciu leczenia, więc jej punkt (16 tyg.) wolno osadzić. **Otwarte:** czy rekord ma zacząć zapisywać moment osiągnięcia dawki podtrzymującej — to decyzja właściciela.
+**[Zastąpione przez P-KOTWICA, SW 1.1.11, 2026-09-20: punkt jest już osadzany przez NOMINALNY czas zwiększania dawki z danych grupy (`titrationWeeksNominal`), z flagą `nominalna: true`. Akapit poniżej opisuje stan z raty 1. Od P-OTYLOSC-OCENA-DAWKA, SW 1.1.897, punkt stoi w dniu policzonym z dawki we wpisach.]** **Nie osadza na osi punktu decyzyjnego zakotwiczonego w dawce podtrzymującej.** ChPL liraglutydu liczy 12 tygodni **od dawki podtrzymującej 3,0 mg/dobę**, a momentu dojścia do tej dawki rekord pacjenta nie zapisuje. Silnik oddaje więc kotwicę pod nazwą (`kotwica: "dawka-podtrzymujaca"`, `tygodnie: 12`) i zostawia `tydzienOdOdniesienia` pusty. Mysimba kotwiczy w rozpoczęciu leczenia, więc jej punkt (16 tyg.) wolno osadzić. **Otwarte:** czy rekord ma zacząć zapisywać moment osiągnięcia dawki podtrzymującej — to decyzja właściciela.
 
 Dla semaglutydu i tirzepatydu **punktu decyzyjnego nie ma i to jest poprawny wynik**, a nie brak danych (P-CHPL: ChPL nie podaje dla dorosłych ani progu, ani terminu oceny).
 
@@ -20499,7 +20499,7 @@ Sprawdzone na plikach sprzed poprawki: nowy wzorzec wskazał **dokładnie te 9 m
 
 **Zmiana kliniczna. Tak — zmienia się MOMENT, w którym aplikacja orzeka o odstawieniu leku. Akceptacja właściciela: 2026-09-20.**
 
-**[Zastąpione w części przez P-OTYLOSC-OCENA-DAWKA, SW 1.1.896, 2026-12-24.** Dla czterech grup z oceną od dawki podtrzymującej okno liczy się od dawki zapisanej we wpisach, a nie od założonego czasu jej zwiększania. Czas ze schematu ChPL (4 i 16 tygodni) jest już tylko najwcześniejszym terminem. Mysimba dalej liczy się od Włączenia, ale „odstawić” pada dopiero po pełnych 112 dniach (dotąd po zaokrągleniu do 16 tygodni, czyli od 109. dnia). Niżej opisany stan sprzed tej zmiany; liczby z ChPL obowiązują dalej.]
+**[Zastąpione w części przez P-OTYLOSC-OCENA-DAWKA, SW 1.1.897, 2026-12-24.** Dla czterech grup z oceną od dawki podtrzymującej okno liczy się od dawki zapisanej we wpisach, a nie od założonego czasu jej zwiększania. Czas ze schematu ChPL (4 i 16 tygodni) jest już tylko najwcześniejszym terminem. Mysimba dalej liczy się od Włączenia, ale „odstawić” pada dopiero po pełnych 112 dniach (dotąd po zaokrągleniu do 16 tygodni, czyli od 109. dnia). Niżej opisany stan sprzed tej zmiany; liczby z ChPL obowiązują dalej.]
 
 ### Defekt
 
@@ -20538,7 +20538,7 @@ Obie wartości są **już zapisane w aplikacji** jako tabele dawkowania w `obesi
 
 Okno liraglutydu 4 + 12 = 16 tygodni zgadza się z odczytem punktu 5.1 zapisanym w P-CHPL („zwiększanie dawki przez 4 tygodnie, a następnie stosowanie dawki terapeutycznej przez 12 tygodni”). Okno semaglutydu u młodzieży 16 + 12 = 28 tygodni wynika z tego samego rozumowania zastosowanego do harmonogramu semaglutydu.
 
-**Ograniczenie nazwane wprost:** ChPL dopuszcza ocenę na dawce „**lub maksymalnej tolerowanej**”. U pacjenta, który przestał zwiększać dawkę wcześniej, kotwica rzeczywista jest **wcześniejsza** niż nominalna — czyli kotwica nominalna myli się w stronę ostrożniejszą (ocenia później, nigdy wcześniej). W drugą stronę, przy titracji opóźnionej lub przerwanej, kotwica nominalna byłaby za wczesna — dlatego rzeczywista data ma pierwszeństwo, a jej brak jest w interfejsie **nazwany**. **[Zastąpione przez P-OTYLOSC-OCENA-DAWKA, SW 1.1.896:** ta druga strona zdarzała się naprawdę, bo aplikacja nie podawała rzeczywistej daty i u pacjenta zwiększającego dawkę wolniej „odstawić” padało za wcześnie.]
+**Ograniczenie nazwane wprost:** ChPL dopuszcza ocenę na dawce „**lub maksymalnej tolerowanej**”. U pacjenta, który przestał zwiększać dawkę wcześniej, kotwica rzeczywista jest **wcześniejsza** niż nominalna — czyli kotwica nominalna myli się w stronę ostrożniejszą (ocenia później, nigdy wcześniej). W drugą stronę, przy titracji opóźnionej lub przerwanej, kotwica nominalna byłaby za wczesna — dlatego rzeczywista data ma pierwszeństwo, a jej brak jest w interfejsie **nazwany**. **[Zastąpione przez P-OTYLOSC-OCENA-DAWKA, SW 1.1.897:** ta druga strona zdarzała się naprawdę, bo aplikacja nie podawała rzeczywistej daty i u pacjenta zwiększającego dawkę wolniej „odstawić” padało za wcześnie.]
 
 ### Co widzi lekarz
 
@@ -20550,11 +20550,11 @@ Karta Pacjenta przestaje pokazywać goły numer tygodnia, bo po tej zmianie `wee
 
 Bez tego ostatniego zdania werdykt wyglądałby na twardy fakt z rekordu pacjenta, a jest odczytem harmonogramu z ChPL.
 
-**[Zastąpione przez P-OTYLOSC-OCENA-DAWKA, SW 1.1.896:** zdania o trwającym zwiększaniu dawki i o czasie nominalnym zniknęły. Karta podaje dawkę i datę z wpisów, a „N tyg. stosowania dawki podtrzymującej” to rzeczywiste tygodnie.]
+**[Zastąpione przez P-OTYLOSC-OCENA-DAWKA, SW 1.1.897:** zdania o trwającym zwiększaniu dawki i o czasie nominalnym zniknęły. Karta podaje dawkę i datę z wpisów, a „N tyg. stosowania dawki podtrzymującej” to rzeczywiste tygodnie.]
 
 ### Silnik postępów
 
-`vilda_postepy_doroslego.js` (P-POSTEPY rata 1) deklarował, że punktu decyzyjnego kotwiczonego w dawce podtrzymującej **nie osadza na osi**, bo nie ma z czego. Od tej raty osadza go z sumy `windowWeeks + titrationWeeksNominal` (liraglutyd → 16. tydzień, semaglutyd u młodzieży → 28.) i **znaczy to flagą `nominalna: true`**. Bez nominalnej titracji punkt nadal nie powstaje. **[Zastąpione przez P-OTYLOSC-OCENA-DAWKA, SW 1.1.896:** punkt stoi w dniu policzonym z wpisów, a `nominalna: true` znaczy teraz „najwcześniej”.]
+`vilda_postepy_doroslego.js` (P-POSTEPY rata 1) deklarował, że punktu decyzyjnego kotwiczonego w dawce podtrzymującej **nie osadza na osi**, bo nie ma z czego. Od tej raty osadza go z sumy `windowWeeks + titrationWeeksNominal` (liraglutyd → 16. tydzień, semaglutyd u młodzieży → 28.) i **znaczy to flagą `nominalna: true`**. Bez nominalnej titracji punkt nadal nie powstaje. **[Zastąpione przez P-OTYLOSC-OCENA-DAWKA, SW 1.1.897:** punkt stoi w dniu policzonym z wpisów, a `nominalna: true` znaczy teraz „najwcześniej”.]
 
 ### Przypadki `wejście → oczekiwany wynik` (dane fikcyjne)
 
@@ -20578,7 +20578,7 @@ Ten sam pacjent z redukcją 7 % w 16. tygodniu → `pass`. Ten sam pacjent z pod
 
 Rekord pacjenta nadal **nie zapisuje rzeczywistej daty osiągnięcia dawki podtrzymującej**. Warstwa UI mogłaby ją wypełniać z istniejącej osi zdarzeń dawkowych (`VildaVault.listPatientTreatmentPeriods`, pola `doseNum`/`doseUnit`/`fromISO`) — bez nowego pola i bez migracji. To osobna rata; do jej czasu obowiązuje kotwica nominalna, nazwana w interfejsie.
 
-**[Zamknięte przez P-OTYLOSC-OCENA-DAWKA, SW 1.1.896:** datę podają wpisy leczenia (pole „Dawka”), bez nowego pola i bez migracji.]
+**[Zamknięte przez P-OTYLOSC-OCENA-DAWKA, SW 1.1.897:** datę podają wpisy leczenia (pole „Dawka”), bez nowego pola i bez migracji.]
 
 ## Korekta pasm i progu odzysku po przeglądzie piśmiennictwa (P-POSTEPY rata 1b, 2026-09-20)
 
@@ -20686,7 +20686,7 @@ Widok **nie zna żadnego progu ani pasma** — wszystko przychodzi z modelu, i t
 
 - pasma z `zestaw.progi`, etykiety na prawym marginesie **poza obszarem rysowania** (w makiecie linia pacjenta przecinała podpisy — pierwsza uwaga właściciela);
 - linia istotnego odzysku **wyłącznie** przy `odzysk.liniaDoPokazania`;
-- punkt oceny ChPL **wyłącznie** przy `punktDecyzyjny.tydzienOdOdniesienia`, a przy kotwicy nominalnej stopka mówi o założeniu wprost *(od P-OTYLOSC-OCENA-DAWKA, SW 1.1.896: jedno zdanie z datą i dawką z wpisów albo z powodem braku znacznika)*;
+- punkt oceny ChPL **wyłącznie** przy `punktDecyzyjny.tydzienOdOdniesienia`, a przy kotwicy nominalnej stopka mówi o założeniu wprost *(od P-OTYLOSC-OCENA-DAWKA, SW 1.1.897: jedno zdanie z datą i dawką z wpisów albo z powodem braku znacznika)*;
 - okres zwiększania dawki jako zacieniony pas;
 - kolor niosą **zdarzenia**, nie pasma: zielony — wyjście z otyłości, czerwony — istotny odzysk, bursztynowy — utrata pasma.
 
@@ -20707,7 +20707,7 @@ SW 1.1.11 → **1.1.12**; trzy nowe pliki na ośmiu stronach i w precache, `vild
 
 ### Czego ta rata NIE robi
 
-Wykres BMI ze strefami klas i kamienie milowe to **rata 3**; dwa warianty wydruku — **rata 4**. Punkt decyzyjny liraglutydu nadal stoi na kotwicy nominalnej, bo rekord nie zapisuje rzeczywistej daty osiągnięcia dawki podtrzymującej (otwarte od P-KOTWICA). **[Zamknięte przez P-OTYLOSC-OCENA-DAWKA, SW 1.1.896: datę podają wpisy leczenia.]**
+Wykres BMI ze strefami klas i kamienie milowe to **rata 3**; dwa warianty wydruku — **rata 4**. Punkt decyzyjny liraglutydu nadal stoi na kotwicy nominalnej, bo rekord nie zapisuje rzeczywistej daty osiągnięcia dawki podtrzymującej (otwarte od P-KOTWICA). **[Zamknięte przez P-OTYLOSC-OCENA-DAWKA, SW 1.1.897: datę podają wpisy leczenia.]**
 
 ## Wykres BMI ze strefami klas i kamienie milowe (P-POSTEPY rata 3, SW 1.1.13, 2026-09-20)
 
@@ -20767,7 +20767,7 @@ SW 1.1.12 → **1.1.13**; `vilda_postepy_doroslego.js?v=1→2`, `vilda_postepy_d
 
 ### Co zostaje
 
-Rata 4: dwa warianty wydruku do wyboru. Otwarte od P-KOTWICA: rekord nadal nie zapisuje rzeczywistej daty osiągnięcia dawki podtrzymującej, więc punkt oceny liraglutydu stoi na kotwicy nominalnej — nazwanej w interfejsie. **[Zamknięte przez P-OTYLOSC-OCENA-DAWKA, SW 1.1.896: datę podają wpisy leczenia.]**
+Rata 4: dwa warianty wydruku do wyboru. Otwarte od P-KOTWICA: rekord nadal nie zapisuje rzeczywistej daty osiągnięcia dawki podtrzymującej, więc punkt oceny liraglutydu stoi na kotwicy nominalnej — nazwanej w interfejsie. **[Zamknięte przez P-OTYLOSC-OCENA-DAWKA, SW 1.1.897: datę podają wpisy leczenia.]**
 
 ## Dwa warianty wydruku postępów (P-POSTEPY rata 4, SW 1.1.14, 2026-09-20)
 
@@ -20785,7 +20785,7 @@ Rata 4: dwa warianty wydruku do wyboru. Otwarte od P-KOTWICA: rekord nadal nie z
 | tabela pomiarów | nie | tak |
 | kamienie milowe | tak, **bez punktu oceny wg ChPL** | tak, komplet |
 | nazwa leku, wiek | nie | tak |
-| stopka | jedno zdanie, że wykres nie zastępuje porady | pasma i ich źródło, próg odzysku, zastrzeżenie o kotwicy nominalnej *(od P-OTYLOSC-OCENA-DAWKA, SW 1.1.896: zdanie o terminie oceny)*, ostrzeżenia modelu |
+| stopka | jedno zdanie, że wykres nie zastępuje porady | pasma i ich źródło, próg odzysku, zastrzeżenie o kotwicy nominalnej *(od P-OTYLOSC-OCENA-DAWKA, SW 1.1.897: zdanie o terminie oceny)*, ostrzeżenia modelu |
 
 **Dlaczego pacjent nie dostaje punktu ChPL.** „Po 12 tygodniach dawki podtrzymującej ocenić, czy ubytek sięgnął 5 % — inaczej odstawić" to reguła decyzji lekarza o leku, nie informacja, z którą pacjent ma wyjść z gabinetu. Kartka dla pacjenta pokazuje jego własne liczby; kartka do dokumentacji pokazuje także, na jakiej podstawie lekarz decyduje.
 
@@ -20819,7 +20819,7 @@ SW 1.1.13 → **1.1.14**; nowy `vilda_postepy_doroslego_wydruk.js?v=1`, `vilda_p
 
 ### Co zostaje decyzją właściciela
 
-- **Rekord nadal nie zapisuje rzeczywistej daty osiągnięcia dawki podtrzymującej.** Punkt oceny liraglutydu stoi na kotwicy nominalnej — nazwanej i w interfejsie, i w stopce wariantu klinicznego. Dopisanie tej daty do monitora otyłości to osobna decyzja. **[Zamknięte przez P-OTYLOSC-OCENA-DAWKA, SW 1.1.896: datę podają wpisy leczenia, bez nowego pola.]**
+- **Rekord nadal nie zapisuje rzeczywistej daty osiągnięcia dawki podtrzymującej.** Punkt oceny liraglutydu stoi na kotwicy nominalnej — nazwanej i w interfejsie, i w stopce wariantu klinicznego. Dopisanie tej daty do monitora otyłości to osobna decyzja. **[Zamknięte przez P-OTYLOSC-OCENA-DAWKA, SW 1.1.897: datę podają wpisy leczenia, bez nowego pola.]**
 - **Akceptacja kliniczna treści obu kartek** — zwłaszcza tego, że wariant dla pacjenta świadomie pomija regułę ChPL.
 - Plan P-POSTEPY po tej racie jest zamknięty.
 ## Kliknięcie ściga się z płynnym przewijaniem i z domykaniem układu (P-BRAMKI-4, 2026-09-20)
@@ -22499,7 +22499,7 @@ podano inaczej).**
   „Saxenda dorośli”), karta „Włączenie: brak punktu” + nota, „Masa w 1. punkcie 100 kg”, „Redukcja masy −2,0 kg −2,0 %
   od 1. punktu”, „Czas od 1. punktu 16 tyg.”. Na bazie: „odstawić”.
 - OB-1K (kontrola): to samo z pierwszym punktem „Włączenie” → „odstawić”, „nominalnego czasu zwiększania dawki”,
-  „Masa przy włączeniu 100 kg”, „Redukcja do oceny” — jak dotąd (przechodzi też na bazie). *(Od P-OTYLOSC-OCENA-DAWKA, SW 1.1.896: zamiast zdania
+  „Masa przy włączeniu 100 kg”, „Redukcja do oceny” — jak dotąd (przechodzi też na bazie). *(Od P-OTYLOSC-OCENA-DAWKA, SW 1.1.897: zamiast zdania
   o czasie nominalnym — „po 16 tyg. stosowania dawki podtrzymującej”, bo 3,0 mg jest we wpisie od Włączenia.)*
 - OB-2: Mysimba 104 → 98,5 kg w 17 tyg., bez startu → werdykt wstrzymany (na bazie „kontynuować”).
 - OB-3: Wegovy, 15 lat, 82 → 80 kg w 8 tyg., bez startu → werdykt wstrzymany, bez „Trwa zwiększanie dawki”, ΔBMI-SDS
@@ -22536,7 +22536,7 @@ tego PR); `tests/fixtures/wersje-zasobow.json` odświeżony.
   (decyzja „bez nowych liczb” w monitorze).
 - Zakładka „Postępy” dorosłego bierze pierwszy start w historii (bez pojęcia kursu).
 - Znane wcześniej: kotwica dawki podtrzymującej zawsze nominalna (`weeksFromAnchor` nie jest przekazywane) *(od
-  P-OTYLOSC-OCENA-DAWKA, SW 1.1.896: z dawki we wpisach)*; werdykt ocenia ostatni punkt, a nie redukcję w chwili okna.
+  P-OTYLOSC-OCENA-DAWKA, SW 1.1.897: z dawki we wpisach)*; werdykt ocenia ostatni punkt, a nie redukcję w chwili okna.
 
 ## Cykle leczenia otyłości — rata 1: wspólna funkcja cykli i reguły w monitorze (P-OTYLOSC-CYKLE rata 1, SW 1.1.130, `vilda_cykle_leczenia.js` 1, `obesity_therapy_monitor.js` 23, 2026-09-30)
 
@@ -22721,7 +22721,7 @@ brzmi werdykt.
    „Cykl zakończony DD.MM.RRRR — ocena na dzień Zakończenia, bez zaleceń na dziś.”. Pozostałe tytuły (np. „Ocena kliniczna
    — brak twardego progu SmPC”) zostają, z tym samym początkiem opisu. Dotąd zakończone leczenie dostawało „Odpowiedź
    wystarczająca — kontynuować leczenie” albo „… wg ChPL odstawić i ponownie ocenić” / „Przed oknem oceny — oceń po …”.
-   *(Od P-OTYLOSC-OCENA-DAWKA, SW 1.1.896: gdy z dawek we wpisach nie wynika ocena, tytuł brzmi „Cykl zakończony — bez oceny wg ChPL”,
+   *(Od P-OTYLOSC-OCENA-DAWKA, SW 1.1.897: gdy z dawek we wpisach nie wynika ocena, tytuł brzmi „Cykl zakończony — bez oceny wg ChPL”,
    a gdy dawkę zmniejszono po pełnych 12 tygodniach — np. „Cykl zakończony — dawkę 3,0 mg zmniejszono po pełnych 12 tyg.”.)*
 3. **Wykres i kafelki panelu per cykl.** Wykres „Dawka a przebieg leczenia” pokazuje punkty ocenianego cyklu; dotąd —
    wszystkie punkty ze wszystkich kursów. Kafelki i werdykt bieżącego cyklu — liczby jak dotąd (bieżący cykl = dotychczasowy
@@ -22752,7 +22752,7 @@ brzmi werdykt.
 | CK-4 | tylko cykl 1 (zakończony) | „Cykl zakończony — odpowiedź była wystarczająca wg ChPL”, bez przełącznika | „Odpowiedź wystarczająca — kontynuować leczenie” |
 | CK-5 | stary zapis: W 12.01.2024 104, K 12.04.2024 99, W 03.05.2024 99, K 01.09.2024 96 (Saxenda) | „Zapis cyklu wymaga uporządkowania — ocena wg ChPL wstrzymana”, bez „Redukcja do oceny”; nota na karcie; kafelki opisowe od 104 kg (−7,7%) | „Odpowiedź wystarczająca — kontynuować leczenie” (−7,7% od 104 kg po 29 tyg. dawki podtrzymującej) |
 | CK-6 | Saxenda: W 12.01.2024 104, K 12.03.2024 102, Z 10.05.2024 101 | „Cykl zakończony — odpowiedź była niewystarczająca wg ChPL” (−2,9%, okno 16 tyg.) | „Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić” |
-| CK-7 | Saxenda: W 12.01.2024 104, Z 23.02.2024 102 | „Cykl zakończony przed oknem oceny”, opis „Cykl zakończony 23.02.2024 — …” *(od P-OTYLOSC-OCENA-DAWKA, SW 1.1.896: najpierw powód z dawki we wpisach)* | „Przed oknem oceny — oceń po …” |
+| CK-7 | Saxenda: W 12.01.2024 104, Z 23.02.2024 102 | „Cykl zakończony przed oknem oceny”, opis „Cykl zakończony 23.02.2024 — …” *(od P-OTYLOSC-OCENA-DAWKA, SW 1.1.897: najpierw powód z dawki we wpisach)* | „Przed oknem oceny — oceń po …” |
 
 **Testy.** `tests/e2e/karta-otylosc-cykle-rata-3.spec.mjs` 5 (prawdziwa Karta pacjenta z sejfem testowym: CK-1–CK-3,
 CK-5, CK-4, CK-6 i CK-7, telefon 390 px bez poziomego przewijania). Zaktualizowane: `karta-otylosc-bez-punktu-wlaczenia.spec.mjs`
@@ -48210,7 +48210,7 @@ mierzyć dzieci, a dorośli już wcale nie rosną.” Po analizie i makiecie (za
 **Punkt oceny wg ChPL (`ObesityResponseCriteria.punktOceny`, `tygodnieOceny`).** Dla grup ocenianych z BMI (Wegovy
 12–17 l.: redukcja BMI ≥ 5 %; Saxenda 6–11 i 12–17 l.: BMI lub BMI z-score) punkt oceny to:
 - **„ostatni”** — ostatni punkt, jak dotąd, gdy ma BMI albo gdy okno oceny w ostatnim punkcie jeszcze się nie otworzyło
-  (stan „Przed oknem oceny” jak dotąd) *(od P-OTYLOSC-OCENA-DAWKA, SW 1.1.896: „Za wcześnie na ocenę”, a okno — tu i niżej — liczy się od dawki
+  (stan „Przed oknem oceny” jak dotąd) *(od P-OTYLOSC-OCENA-DAWKA, SW 1.1.897: „Za wcześnie na ocenę”, a okno — tu i niżej — liczy się od dawki
   we wpisach)*;
 - **„ostatni-ze-wzrostem”** — ostatni punkt nie ma wzrostu, okno trwa, a ostatni punkt ze wzrostem też leży w oknie:
   ocena (BMI %, ΔbmiSDS, tygodnie) z tego punktu; werdykt dostaje dopisek „Ocena z wpisu DD.MM.RRRR — ostatniego ze
@@ -48221,7 +48221,7 @@ mierzyć dzieci, a dorośli już wcale nie rosną.” Po analizie i makiecie (za
 - **„brak-wzrostu-wlaczenia”** — okno trwa, a Włączenie (stary zapis) nie ma wzrostu: werdykt wstrzymany z prośbą
   o uzupełnienie wzrostu Włączenia.
 Okno ocenia ta sama funkcja kotwicy co `evaluate` (P-KOTWICA; także nominalny czas zwiększania dawki) *(od
-P-OTYLOSC-OCENA-DAWKA, SW 1.1.896: `oknoOceny`, z dawki we wpisach)*. Tygodnie liczą się
+P-OTYLOSC-OCENA-DAWKA, SW 1.1.897: `oknoOceny`, z dawki we wpisach)*. Tygodnie liczą się
 jak w Karcie: z dat obu punktów, a bez nich z różnicy wieku × 4,345. BMI punktu jak w Karcie (`An`): z masy i wzrostu,
 a bez nich z zapisanego BMI. Dorośli (ocena z masy — Saxenda, Mysimba — albo kliniczna — Wegovy, Mounjaro) i cykl bez
 Włączenia: bez zmian. **Progi, okna, kotwice i zdania ChPL bez zmian** (P-CHPL, P-KOTWICA).
@@ -48245,7 +48245,7 @@ Włączenia: bez zmian. **Progi, okna, kotwice i zdania ChPL bez zmian** (P-CHPL
 **Przypadki syntetyczne** (dane fikcyjne; przykład z makiety: Testowa Zuzanna, 13 l., Wegovy; Włączenie 14.04.2026
 80,0 kg, 160,0 cm; okno Wegovy 12–17 l. od 28. tyg. = 27.10.2026):
 
-*(Od P-OTYLOSC-OCENA-DAWKA, SW 1.1.896, WZ-7 wymaga jeszcze wpisu z 2,4 mg co najmniej 12 tygodni przed oceną, w testach 04.08.2026; bez niego Karta
+*(Od P-OTYLOSC-OCENA-DAWKA, SW 1.1.897, WZ-7 wymaga jeszcze wpisu z 2,4 mg co najmniej 12 tygodni przed oceną, w testach 04.08.2026; bez niego Karta
 pokazuje „Za wcześnie na ocenę”. W WZ-9 bez tego wpisu ocena jest ta sama, ale zdanie liczy tygodnie leczenia.)*
 
 | Przypadek | Wejście | Oczekiwany wynik | Przed zmianą |
@@ -48510,7 +48510,7 @@ PO-8), a wpis usunięty na obu urządzeniach zniknie z leczenia i z oceny (PO-7)
    - Gdy okno ma datę (dzieci), czeka, gdy dowolna wersja wpisu leży w oknie, a poza oknem — gdy wybór innej wersji by ją zmienił.
      Karta sprawdza to wprost: układa listę z każdą z pozostałych wersji (`zInnaWersja`; także gdy dwie treści mają ten sam
      numer wersji), dzieli ją na cykle i porównuje to, od czego zależy ocena (kryterium, niezgodności zapisu, Włączenie, Zakończenie, punkt oceny; `Ob_dzOcena`)
-     *(od P-OTYLOSC-OCENA-DAWKA, SW 1.1.896: także stan i datę okna, więc mogą ją wstrzymać wersje różniące się samą dawką)*. Czeka więc także przy
+     *(od P-OTYLOSC-OCENA-DAWKA, SW 1.1.897: także stan i datę okna, więc mogą ją wstrzymać wersje różniące się samą dawką)*. Czeka więc także przy
      dwóch wersjach Włączenia, przy wersji z innym lekiem i przy wersji Zakończenia. Dwie wersje, przy których ocena jest ta sama
      (Kontynuacja sprzed okna; Włączenie, gdy okno się jeszcze nie zaczęło albo gdy innych wpisów nie ma), niczego nie wstrzymują.
    - U wszystkich czeka też przy konflikcie, który zmienia koniec poprzedniego cyklu (Zakończenie w jednej z wersji usunięte,
@@ -49949,7 +49949,7 @@ wpisów i bez obowiązkowej jednostki.
 
 **Zapis bez zmian.** Dawka zapisuje się tak, jak ją wpisano. Z tekstu dawki liczy tylko wykres dawki w Karcie (pierwsza
 liczba, przecinek albo kropka — `El` w `vilda_auth_ui.js`); ocena wg ChPL dawki nie czyta (kotwica dawki
-podtrzymującej nie jest podawana — okno liczy się od czasu nominalnego) *(zastąpione przez P-OTYLOSC-OCENA-DAWKA, SW 1.1.896: ocena
+podtrzymującej nie jest podawana — okno liczy się od czasu nominalnego) *(zastąpione przez P-OTYLOSC-OCENA-DAWKA, SW 1.1.897: ocena
 czterech grup czyta dawkę; tekstu, który nie jest jedną liczbą, nie zgaduje, tylko prosi o poprawę)*. Zmiana dotyczy tylko widoku i wpisywania.
 
 **Widok** — `VildaDziennikOtylosci.dawkaPL`: kropka dziesiętna między cyframi → przecinek („0.25” → „0,25”), reszta
@@ -50215,7 +50215,7 @@ Jak to zrobiono w kodzie:
 | Mounjaro, 15 lat, 80 kg / 170 cm | „Informacje dodatkowe”: „Tirzepatyd (Mounjaro) nie jest zarejestrowany do leczenia otyłości < 18 r.ż. (ChPL, pkt 4.1).” i „Brak wskazania w kontroli masy ciała poniżej 18 lat (ChPL, pkt 4.1).”; w „Zaleceniach” bez zdania o przewodzie pokarmowym |
 
 **Nie sprawdzono / poza zakresem.**
-- Mysimba — werdykt Karty bez zmian *(od P-OTYLOSC-OCENA-DAWKA, SW 1.1.896: „odstawić” od 112. dnia, nie od 109.)* (moduł sprzed i po zmianie, 40 lat: 16 tyg./−6% → pass; 20, 30 i 52 tyg./−4% →
+- Mysimba — werdykt Karty bez zmian *(od P-OTYLOSC-OCENA-DAWKA, SW 1.1.897: „odstawić” od 112. dnia, nie od 109.)* (moduł sprzed i po zmianie, 40 lat: 16 tyg./−6% → pass; 20, 30 i 52 tyg./−4% →
   fail-stop; 60 tyg./−6% → pass). Od 16. tygodnia Karta ocenia ostatni pomiar progiem 5% z `hardStop`; po roku to reguła
   z pkt 4.2. Werdykt „wg ChPL odstawić” zapada też między 16. tygodniem a rokiem u pacjenta, który próg po 16 tygodniach
   spełnił, a potem przybrał — ChPL przewiduje w tym okresie weryfikację raz w roku. Stan sprzed tego PR. Decyzja
@@ -50601,7 +50601,7 @@ siatki „Zaleceń” w przeglądarce bez zmian.
 **Wpływ kliniczny.** Brak: żadna wartość, tekst ani obliczenie w aplikacji się nie zmienia. Zgodność z ChPL nie oznacza
 walidacji klinicznej.
 
-## Leczenie otyłości — ocena odpowiedzi od dawki we wpisach (P-OTYLOSC-OCENA-DAWKA, Z32, SW 1.1.896, `obesity_response_criteria.js` 8, `vilda_auth_ui.js` 639, `vilda_cykle_leczenia.js` 23, `vilda_postepy_doroslego.js` 12, `vilda_postepy_doroslego_ui.js` 9, `vilda_postepy_doroslego_wydruk.js` 7, 2026-12-24)
+## Leczenie otyłości — ocena odpowiedzi od dawki we wpisach (P-OTYLOSC-OCENA-DAWKA, Z32, SW 1.1.897, `obesity_response_criteria.js` 8, `vilda_auth_ui.js` 639, `vilda_cykle_leczenia.js` 23, `vilda_postepy_doroslego.js` 12, `vilda_postepy_doroslego_ui.js` 9, `vilda_postepy_doroslego_wydruk.js` 7, 2026-12-24)
 
 **Zmiana kliniczna: TAK.** Zmienia się dzień, od którego aplikacja może napisać „odstawić”, i teksty przed tym dniem. Dotyczy Wegovy
 u osób 12–17 lat, Saxendy w każdym wieku i Mysimby. Progi (5% masy, 5% BMI, 4% BMI lub Z-score BMI), 12 i 16 tygodni oraz populacje się
@@ -52282,7 +52282,7 @@ nie mieści, pasek przechodzi na dwie linie. Telefon: dwie linie, tekst do 0,8 r
 części — nigdy pigułka. Kliknięcie: zakładka „Leczenie” i przewinięcie (pierwsze leczenie — pasek zakładek u góry
 widoku; kolejne — jego pierwszy blok); położenie paska zakładek w Karcie się nie zmienia.
 
-**Pigułka oceny (D1)** — tylko otyłość, tylko bieżący trwający cykl, tylko trzy stany *(od P-OTYLOSC-OCENA-DAWKA, SW 1.1.896, stan przed oknem
+**Pigułka oceny (D1)** — tylko otyłość, tylko bieżący trwający cykl, tylko trzy stany *(od P-OTYLOSC-OCENA-DAWKA, SW 1.1.897, stan przed oknem
 ma w czterech grupach tytuł i pigułkę z datą, a dochodzą „oceń teraz”, „uzupełnij dawkę”, „popraw dawkę” i „niższa dawka”; wiersz
 `before-window` niżej dotyczy już tylko Mysimby)*:
 
@@ -52315,7 +52315,7 @@ punkt GH” — bez punktu GH otwiera zakładkę „Leczenie” z kartą GH na w
 
 | Przypadek | Wejście | Oczekiwany wynik |
 |---|---|---|
-| O1 | nastolatka 17 l., Wegovy: Włączenie 23.06.2026 91,9 kg / 157 cm, Kontynuacja 10.11.2026 84 kg / 157 cm, 2,4 mg | 7 zakładek, „Status” aktywny; pasek „Leczenie otyłości — Wegovy · aktywne · 2,4 mg · 20 tyg. · BMI −8,6% · ⏳ oceń po 12 tyg.” (komputer 52 px; telefon dwie linie, 13,44 px, nic nie odpada) *(od P-OTYLOSC-OCENA-DAWKA, SW 1.1.896: „⏳ oceń od 02.02.2027”; na telefonie odpada „BMI −8,6%”)* |
+| O1 | nastolatka 17 l., Wegovy: Włączenie 23.06.2026 91,9 kg / 157 cm, Kontynuacja 10.11.2026 84 kg / 157 cm, 2,4 mg | 7 zakładek, „Status” aktywny; pasek „Leczenie otyłości — Wegovy · aktywne · 2,4 mg · 20 tyg. · BMI −8,6% · ⏳ oceń po 12 tyg.” (komputer 52 px; telefon dwie linie, 13,44 px, nic nie odpada) *(od P-OTYLOSC-OCENA-DAWKA, SW 1.1.897: „⏳ oceń od 02.02.2027”; na telefonie odpada „BMI −8,6%”)* |
 | O1 + wpis | „+ Kontynuacja” 17.11.2026, 82,5 kg / 157 cm | grupa przebudowana w zakładce (3 wpisy); pasek „2,4 mg · 21 tyg. · BMI −10,2%”, pigułka bez zmian |
 | O2 | Włączenie 17.02.2026 91,9 kg, Kontynuacja 10.11.2026 79,4 kg / 157,4 cm (+ 3 wpisy od pacjenta) | „2,4 mg · 38 tyg. · BMI −14,0% · ✓ kontynuować leczenie”; telefon: „2,4 mg · 38 tyg.” + pigułka (BMI odpada) |
 | niewystarczająca | jak O2, 10.11.2026 90,5 kg / 157 cm | pigułka „✗ wg ChPL odstawić i ponownie ocenić” = końcówka tytułu |
@@ -55767,7 +55767,7 @@ analityczne — otyłość” (`Ml`, panel zwinięty).
     katalogu `obesity_therapy.js` (Wegovy, Mounjaro „1×/tydz.”, Saxenda „1×/dobę”; Mysimba „wg titracji” i lek
     nierozpoznany — bez częstości). „od” — najwcześniejszy punkt bieżącego cyklu z tą samą dawką (tekst jak w podsumowaniu)
     ciągle do ostatniego punktu; punkt bez dawki albo z inną przerywa ciąg; bez dawki — bez podpisu
-    *(od P-OTYLOSC-OCENA-DAWKA, SW 1.1.896: w czterech grupach przy każdej czytelnej dawce, także niższej — ta sama data co w zdaniu oceny;
+    *(od P-OTYLOSC-OCENA-DAWKA, SW 1.1.897: w czterech grupach przy każdej czytelnej dawce, także niższej — ta sama data co w zdaniu oceny;
     pusta dawka nie przerywa)*;
   - Czas leczenia — kafelek „Czas leczenia” panelu (bez Włączenia „Czas od 1. punktu”, wtedy ta etykieta i bez podpisu);
     podpis „od DD.MM.RRRR (wiek)” z punktu Włączenia (bez daty — „w wieku …”);
@@ -55811,7 +55811,7 @@ analityczne — otyłość” (`Ml`, panel zwinięty).
   dziennik, progi, zdania oceny, skoki do DocPro. Gdy karta się nie złoży (wyjątek) — grupa jak w etapie 1.
 
 **Przypadki syntetyczne** (dane fikcyjne; chwila 19.11.2026; komputer 1440 px, telefon 393 px):
-*(Od P-OTYLOSC-OCENA-DAWKA, SW 1.1.896, tytuł przed oceną w O1 i „dwa cykle” to „Za wcześnie na ocenę — oceń od 02.02.2027”, a zdanie: „Dawka 2,4 mg we wpisach od
+*(Od P-OTYLOSC-OCENA-DAWKA, SW 1.1.897, tytuł przed oceną w O1 i „dwa cykle” to „Za wcześnie na ocenę — oceń od 02.02.2027”, a zdanie: „Dawka 2,4 mg we wpisach od
 10.11.2026.”; w „zakończone” opis zaczyna się od dawki z wpisu.)*
 
 | Przypadek | Wejście | Oczekiwany wynik |
@@ -60795,6 +60795,84 @@ Testy: `tests/unit/zgodna-kopia-pomiaru.test.mjs`, `tests/unit/zgodna-kopia-dwie
 (poprawka w drugiej karcie), `tests/unit/pro-growth-vault.test.mjs`,
 `tests/e2e/pro-historia-izolacja.spec.mjs`, `tests/e2e/tempo-gh-dawny-punkt-kopia.spec.mjs`.
 Warstwa sejfu: `tools/zgodna-kopia-vault-delta.mjs`.
+
+### P-PRO-HISTORY • Takie same pomiary przy łączeniu kart (P-LACZENIE-POMIAROW, 2026-12-24)
+
+**Problem.** „Zostaw ten, scal pozostałe” podwajało w PRO każdy dawny pomiar bez
+identyfikatora: 80, 104 i 126 mies. w obu kartach dawało 80, 80, 104, 104, 126, 126.
+Dwa pomiary z jednego miesiąca bez dni nie pozwalają policzyć tempa wzrastania, więc
+tempo znikało. To samo działo się z pomiarami, którym „Sprawdź pomiary” nadało
+identyfikatory osobno w każdej karcie.
+
+**Decyzje właściciela z 24.12.2026.** „Sztuka za sztukę”: jeden pomiar z jednej karty
+łączy się z najwyżej jednym takim samym z drugiej, a dwa takie same pomiary w jednej
+karcie zostają dwoma. „Tak, łącz takie same”: identyfikator nadany w „Sprawdź pomiary”
+znaczy tylko, że pomiar jest stary. Pomiary z identyfikatorem nadanym przy wpisaniu
+lub poprawce zostają osobno. Odrzucone warianty: łączenie tylko przy równej liczbie
+takich samych pomiarów, identyfikator dopiero przy korekcie, pytanie przy każdym scaleniu.
+
+**Podstawa.** To reguła łączenia zapisów, a nie wytyczna medyczna. Nie była walidowana
+klinicznie.
+
+**Zakres.** PRO: łączenie dwóch kart jednej osoby oraz ochrona wcześniejszych pomiarów
+przy zapisie mniejszej ich liczby na wersji zmienionej w międzyczasie. Wzrost w cm, masa
+w kg, wiek w pełnych miesiącach, wiek kostny w latach. Porównanie jest ścisłe, bez
+tolerancji. Free bez zmian (wiek, wzrost i masa).
+
+**Reguła.**
+
+1. Ten sam identyfikator w obu kartach to jeden pomiar, jak dotąd. Zostaje wersja
+   z karty, która zostaje.
+2. Dawny pomiar to pomiar bez identyfikatora albo z nadanym później: w „Sprawdź pomiary”
+   (`m-review-`) lub przy odczycie zgodnej kopii (`m-para-`, P-ZGODNA-KOPIA). Taki
+   identyfikator jest w każdej karcie inny. Tylko dawne pomiary łączą się po treści,
+   jeden do jednego.
+3. Treść jest taka sama, gdy zgadzają się miesiąc wieku, wzrost, masa i dzień badania.
+   Brak wartości albo dnia po obu stronach też jest zgodny. Wiek kostny lub komentarz
+   ze strzałką może mieć tylko jeden z pomiarów. Każda inna różnica, także wskazanie
+   punktu leczenia GH w jednym z nich, zostawia oba.
+4. Pary zgodne we wszystkim mają pierwszeństwo przed parami, w których wiek kostny
+   lub komentarz ma jedna strona. Wynik nie zależy więc od kolejności wierszy.
+5. Zostaje pomiar z karty, która zostaje. Uzupełnia się w nim tylko to, czego nie ma:
+   identyfikator, wiek kostny i komentarz.
+6. Pomiar bez pary przechodzi do wspólnej karty, jak dotąd.
+
+| Dawna karta (dane fikcyjne) | Karta, która zostaje | Po połączeniu |
+|---|---|---|
+| 80, 104, 126 mies. | 80, 104, 126 mies. | 80, 104, 126 mies., tempo 3,0 cm/rok |
+| 104 i 104 mies. | 104 mies. | 104 i 104 mies. |
+| 104 i 104 mies. | 104 i 104 mies. | 104 i 104 mies. |
+| 104 mies., 129 cm, 26 kg | 104 mies., 129 cm, 26,1 kg | oba |
+| 104 mies., dzień 3.10.2023 | 104 mies., bez dnia | oba |
+| 104 mies., wiek kostny 8 lat | 104 mies., wiek kostny 8,5 roku | oba |
+| 104 mies., wiek kostny 8 lat | 104 mies., bez wieku kostnego | jeden, wiek kostny 8 lat |
+| 104 mies., identyfikator z poprawki lub wpisania | 104 mies., dawny pomiar albo inny identyfikator | oba |
+
+Pierwszy wiersz: 118 cm i 21 kg, 129 cm i 26 kg, 137 cm i 31 kg, a obecny pomiar
+140 cm w 138. miesiącu. Przed zmianą wynik miał sześć pomiarów i nie było tempa.
+
+**Wpływ kliniczny: TAK.** Po połączeniu kart tempo wzrastania, wykres i oceny, które
+korzystają z historii, liczą się z tych samych pomiarów co przed połączeniem. Wzory,
+progi, jednostki i siatki bez zmian. Populacja: użytkownicy PRO z pomiarami sprzed
+nadawania identyfikatorów.
+
+**Ryzyko i ograniczenia.**
+
+- Dwa różne badania z tego samego miesiąca o tych samych wartościach, po jednym
+  w każdej karcie, będą jednym pomiarem. Obie wersje źródłowe zostają w karcie.
+- Dawny pomiar i jego kopia, która dostała identyfikator przy wpisaniu lub poprawce,
+  nadal zostają jako dwa. Zbędny usuwa lekarz.
+- Karty połączone przed tą zmianą nie poprawiają się same. Zbędne pomiary usuwa lekarz.
+
+**Kiedy działa ochrona zapisu.** Deklarację wersji, na której powstał zapis, przekazuje
+w interfejsie tylko dawny ekran „Edytuj pacjenta”. Wszystkie dokumenty aplikacji włączają
+Gabinet, który zamiast niego zapisuje dane kartoteki osobno. W 95 zapisach ze 179 testów
+przeglądarkowych ta droga nie wystąpiła ani razu. W codziennej pracy pomiary podwajało więc
+łączenie kart, a ochrona zapisu to zabezpieczenie w samym sejfie.
+
+Testy: `tests/unit/laczenie-pomiarow.test.mjs` (wszystkie przykłady na prawdziwym sejfie),
+`tests/unit/laczenie-pomiarow-vault-boundary.test.mjs`, `tests/e2e/scalanie-duplikatow.spec.mjs`
+(„Zostaw ten” w PRO). Warstwa sejfu: `tools/laczenie-pomiarow-vault-delta.mjs`.
 
 ### „Nowy pomiar” i korekta dnia w Karcie pacjenta (2026-12-16)
 
