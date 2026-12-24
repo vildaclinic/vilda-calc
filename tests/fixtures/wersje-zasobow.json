@@ -12,8 +12,8 @@
   "sha256": "850025ad35af4efecad6503001355298fd2cc1a3d70effe19a4e032a53482e8d"
  },
  "app.js": {
-  "v": 260,
-  "sha256": "8107a07ff7dab61248d16d10b6dcf4ebeb615cf87c62f31adbbd82b57e106e10"
+  "v": 261,
+  "sha256": "22abc89bd5eef7001deb4d25ed813cd5ec83e937998941e37c6214edacd15142"
  },
  "bisphos_therapy.js": {
   "v": 8,
@@ -1060,7 +1060,7 @@
   "sha256": "e9fc6bc6d985a2ddd3b9b0a5ac5d6d00043ad393dbb093b4e8a1a775a0acbca0"
  },
  "obesity_therapy.js": {
-  "v": 18,
+  "v": 19,
   "sha256": "5be78557abaa93472259c419a900955aaac2adf9028359b49cc304378da98497"
  },
  "obesity_therapy_monitor.js": {
@@ -1096,8 +1096,8 @@
   "sha256": "3745f87e4c24d9cf358d1f49941769ad88f75effb90756bc980dbdd2553ba924"
  },
  "style.css": {
-  "v": 100,
-  "sha256": "16945bedf3bc12cd44e9a334a255b682b4ff2ec9adac54cefa3973bd2ffdbe81"
+  "v": 101,
+  "sha256": "a6b7a52a9522532f631aba9892748eb8225d937e6e95f8e783ce70a916a18c65"
  },
  "thyroid_cancer_kids.js": {
   "v": 5,
@@ -1156,8 +1156,8 @@
   "sha256": "174ca9702d4bb79f3190cffc29199f0bcc56b748f92579b4736d58f53187ea8a"
  },
  "vilda_anorexia_risk.js": {
-  "v": 7,
-  "sha256": "a139c155c2b27482dc1e22e95f9af74bd9ef63fbb16dcaed61d968dfe07c915b"
+  "v": 8,
+  "sha256": "1bdcc77927b87621b4ee704ea9e0593539516fbf1b16ceb9786d8a260eac5fa0"
  },
  "vilda_app_helpers.js": {
   "v": 3,
@@ -1720,8 +1720,8 @@
   "sha256": "b56670ddaf64d4d9b412f6b6bac3aa6d7d8072c3f6826697b1dfd866a4cd5156"
  },
  "vilda_home_tools_intake.js": {
-  "v": 5,
-  "sha256": "b256af8dd914042e712f3cf2683ee30ea47c35e303b9c011ceda98ec94aa3a9e"
+  "v": 6,
+  "sha256": "3fb54310e5701a641d00d0dd5922a92a8ef4148941239239053075e3e0947915"
  },
  "vilda_home_tools_nutrition.js": {
   "v": 2,

@@ -201,12 +201,13 @@
         applyRiskAdjust: true,
       });
       if (risk.riskHtml) {
-        const severity = risk.risk.level === 'high' ? 'danger' : 'warn';
+        // A small-child notice (level „info”) is not a warning: no severity on the result panel.
+        const severity = { high: 'danger', info: 'info' }[risk.risk.level] || 'warn';
         const alert = element(doc, 'div', 'intake-alert ' + severity);
         alert.setAttribute('role', 'status');
         w.VildaHtml.setTrustedHtml(alert, risk.riskHtml, { context: 'home-tools:intake-risk' });
         nativeResult.append(alert);
-        result.severity = severity === 'warn' ? 'warning' : severity;
+        result.severity = { danger: 'danger', warn: 'warning' }[severity] || '';
       }
     }
     return result;

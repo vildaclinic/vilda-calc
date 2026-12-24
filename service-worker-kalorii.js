@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.885';
+const SW_VERSION = '1.1.887';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -174,6 +174,7 @@ const CORE_SHELL_URLS = [
   '/style.css?v=98',
   '/style.css?v=99',
   '/style.css?v=100',
+  '/style.css?v=101',
   '/lab_clinical_panels.js?v=141',
   '/lab_clinical_panels.js?v=143',
   '/lab_clinical_panels.js?v=144',
@@ -2578,6 +2579,7 @@ const CORE_SHELL_URLS = [
   '/vilda_home_tools_intake.js?v=3',
   '/vilda_home_tools_intake.js?v=4',
   '/vilda_home_tools_intake.js?v=5',
+  '/vilda_home_tools_intake.js?v=6',
   '/vilda_home_diet.js?v=1',
   '/vilda_home_diet.js?v=2',
   '/vilda_home_diet.js?v=3',
@@ -3789,6 +3791,7 @@ const CORE_SHELL_URLS = [
   '/vilda_anorexia_risk.js?v=5',
   '/vilda_anorexia_risk.js?v=6',
   '/vilda_anorexia_risk.js?v=7',
+  '/vilda_anorexia_risk.js?v=8',
   '/centile_data.js',
   '/bayley_pinneau_data.js',
   '/rwt_data.js',
@@ -5058,6 +5061,7 @@ const OPTIONAL_ASSETS = [
   '/obesity_therapy.js?v=16',
   '/obesity_therapy.js?v=17',
   '/obesity_therapy.js?v=18',
+  '/obesity_therapy.js?v=19',
   '/obesity_therapy_monitor.js',
   '/obesity_therapy_monitor.js?v=1',
   '/obesity_therapy_monitor.js?v=2',
@@ -6744,6 +6748,7 @@ const OPTIONAL_ASSETS = [
   '/app.js?v=258',
   '/app.js?v=259',
   '/app.js?v=260',
+  '/app.js?v=261',
   '/vilda_advanced_growth.js?v=63',
   '/vilda_advanced_growth.js?v=64',
   '/vilda_advanced_growth.js?v=65',
@@ -9242,8 +9247,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-2a7eb67b9950.json",
-  "sha256": "2a7eb67b9950a2da5d69ab0a37a8256f9d74682a7ac8e7773e8a301c8eaadb5a",
+  "url": "/runtime/visit-ui-precache/precache-64208cf168e4.json",
+  "sha256": "64208cf168e42e9baa330df26ed317f80023abbfa3cc6d3e82fbab22b956946c",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -9338,8 +9343,8 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "3559b77cf58a60195485e4f8e572e35a45cf92b67686a0a07f7da73c1adf48e2"
     },
     {
-      "url": "/vilda_home_tools_intake.js?v=5",
-      "sha256": "b256af8dd914042e712f3cf2683ee30ea47c35e303b9c011ceda98ec94aa3a9e"
+      "url": "/vilda_home_tools_intake.js?v=6",
+      "sha256": "3fb54310e5701a641d00d0dd5922a92a8ef4148941239239053075e3e0947915"
     },
     {
       "url": "/vilda_home_diet.js?v=10",
