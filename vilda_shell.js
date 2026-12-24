@@ -1468,7 +1468,10 @@ async function Sm_saveFromMenu(button){
 function Sm_signOutSource(){
   const visible=c==="start"||c==="docpro",last=Sm_visit?.source.route||Sw_lastClinicalExit?.route;
   const win=Gp_w(visible?c:last==="docpro"?last:"start");
-  return {win:win&&Gp5_obcy(win)?null:win,visible,klirens:c==="klirens"?Gp_w(c):null,
+  // Zapis wizyty z Gabinetu i z DocPro prowadzi Start, dłużej niż trwa sam zapis formularza.
+  let busy=false;
+  try{busy=Gp_w("start")?.VildaHomeEncounter?.state(null)?.busy===true}catch{}
+  return {win:win&&Gp5_obcy(win)?null:win,visible,busy,klirens:c==="klirens"?Gp_w(c):null,
     save:Sm_availableVisit()?function(){return Sm_saveFromMenu(null)}:null};
 }
 function Sm_actionSource(id){

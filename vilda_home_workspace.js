@@ -408,6 +408,11 @@
       } else if (w.visualViewport) height = Math.min(height, w.visualViewport.height);
     } catch (_) { /* A foreign embed cannot expose its viewport. */ }
     if (height > 0) dialog.style.setProperty('--vhome-dialog-viewport-height', height + 'px');
+    // P-WYLOGUJ-PYTANIE: stan pól z chwili otwarcia okna. Pytanie przy „Wyloguj się” rozpoznaje po nim zmianę na
+    // liście, w dacie i w polu wyboru, a pól wypełnionych przez aplikację nie bierze za wpis lekarza.
+    if (dialog.localName === 'dialog' && !dialog.open) dialog.querySelectorAll('input,select,textarea').forEach(function (field) {
+      field.vildaOpened = field.type === 'checkbox' || field.type === 'radio' ? field.checked : field.value;
+    });
   }
   function createDetailDialog(options) {
     var dialog = element('dialog', 'vhome-detail-dialog');

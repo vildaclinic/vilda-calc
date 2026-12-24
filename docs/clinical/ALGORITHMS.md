@@ -59906,7 +59906,7 @@ bezpośrednio.
 | Niezapisane zmiany | „Zapisz i wyloguj się”, „Odrzuć zmiany i wyloguj się”, „Wróć” |
 | Nowy pacjent bez karty | „Zapisz nowego i wyloguj się”, „Odrzuć dane i wyloguj się”, „Wróć” |
 | Tylko inna praca: obliczenie Klirensu, wyniki w Jednostkach lab., otwarte okno edycji | Okno wymienia tę pracę: „Wyloguj się bez zapisu”, „Wróć” |
-| Trwa zapis lub wczytywanie | Do 0,6 s czekania, potem ostrzeżenie. Po potwierdzeniu zapisu wylogowanie następuje samo |
+| Trwa zapis lub wczytywanie, także zwykłe „Zapisz” wybrane tuż przed „Wyloguj się” | Do 0,6 s czekania, potem ostrzeżenie. Po potwierdzeniu zapisu wylogowanie następuje samo |
 | Dane z innego planu lub sprzed zalogowania (P-PRO-HISTORY) | Jedno pytanie: „Odrzucić te dane i wylogować się?” |
 
 **Zasady.**
@@ -59925,16 +59925,24 @@ bezpośrednio.
 - Gdy panel nie odpowiada, o pytaniu decyduje znacznik niezapisanych zmian tej
   karty. Wylogować można się zawsze.
 - W „Komputer w pracy” i „Zaloguj jednorazowo” zapis istnieje tylko w sesji, więc
-  okno czeka, aż dane trafią do chmury. Bez internetu mówi, że wylogowanie je
-  usunie. Po „Wróć” kolejne „Wyloguj się” znowu wysyła dane i pyta, dopóki nie
-  dotrą do chmury.
+  okno czeka, aż dane trafią do chmury. Dotyczy to zapisu z okna i zwykłego zapisu,
+  który kończy się już po wybraniu „Wyloguj się”. Bez internetu okno mówi,
+  że wylogowanie usunie dane. Po „Wróć” kolejne „Wyloguj się” znowu wysyła je
+  i pyta, dopóki nie dotrą do chmury.
+- Otwarte okno edycji liczy się od pierwszej zmiany: wpisanego lub skasowanego
+  tekstu, wyboru z listy, daty, godziny albo pola wyboru. Pola, które aplikacja
+  wypełniła przy otwarciu okna Gabinetu, nie są zmianą. W Karcie, kalkulatorach
+  i na wykresach listy tylko przełączają widok, więc liczy się tam sam tekst.
+- Szybka ścieżka w trakcie zapisu albo z niepotwierdzonym zapisem rozpoznania ma
+  okno „Nie można jeszcze potwierdzić zapisu”, bo karta pacjenta już powstaje.
 - Blokada sejfu zamyka otwarte pytanie bez wyboru. Pytanie niczego nie zapisuje
   w pamięci przeglądarki, a wylogowanie czyści stan karty jak dotąd.
 - Karta przeglądarki ma własną sesję. Wylogowanie w jednej nie zamyka drugiej ani
   nie usuwa jej niezapisanych zmian, więc okno o nich nie mówi.
 
 **Pliki.** `vilda_unsaved_guard.js` (`signOut`), `vilda_shell.js`
-(`getSignOutSource`), `vilda_chrome.js` (`Cm_signOut`). Strony bez strażnika
+(`getSignOutSource`), `vilda_chrome.js` (`Cm_signOut`), `vilda_home_workspace.js`
+(`fitDialog` zapamiętuje stan pól z chwili otwarcia okna). Strony bez strażnika
 wczytują go przy kliknięciu; gdy się nie wczyta w 4 s (np. bez internetu),
 o niezapisane albo niepewne dane pyta samo okno przeglądarki.
 
@@ -59942,7 +59950,8 @@ o niezapisane albo niepewne dane pyta samo okno przeglądarki.
 `tests/e2e/wyloguj-pytanie.spec.mjs` i, dla telefonu,
 `tests/e2e/wyloguj-pytanie-mobile.spec.mjs`. Przypadek: fikcyjna Lena, zapisana masa
 29,5 kg, wpisana 31,5 kg. Zapis daje w kartotece 31,5 kg, odrzucenie i blokada po
-bezczynności 29,5 kg.
+bezczynności 29,5 kg. W „Komputer w pracy” 31,5 kg jest po ponownym zalogowaniu
+w danych pobranych z chmury.
 
 ### P-PRO-HISTORY • Zmiana planu lub konta w otwartej karcie przeglądarki (2026-12-22)
 

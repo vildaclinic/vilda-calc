@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { utworzAtrapeWorkera } from '../support/atrapa-workera-sync.mjs';
+import { podlaczAtrapeDoKontekstu } from '../support/atrapa-workera-route.mjs';
 import { createFictionalAccount, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { signIn } from '../support/bezczynnosc-karta.mjs';
 import { openAnonymousForm, openPatientOverview, runCardAction } from '../support/gabinet-visit-navigation.mjs';
@@ -32,6 +34,9 @@ async function typeWeight(page, frame, value = TYPED) {
 // Gabinet w powłoce: otwarta zapisana wizyta w korekcie.
 async function openVisit(page) {
   const frame = await createFictionalAccount(page, { shell: true, pro: true });
+  return openSavedVisit(frame);
+}
+async function openSavedVisit(frame) {
   const id = await addPatient(frame);
   await openPatientOverview(frame, id);
   await runCardAction(frame, 'edit');
@@ -192,6 +197,69 @@ test('Otwarte okno pytania znika, gdy sejf zablokuje bezczynność', async ({ pa
   await expectSignedOut(page);
   await expect(signOutQuestion(page)).toHaveCount(0);
   expect(await savedWeights(page)).toEqual([SAVED]);
+});
+
+test('Okno edycji: wybór z samej listy pyta, a okno otwarte bez zmian nie', async ({ page }) => {
+  page.on('dialog', dialog => dialog.accept().catch(() => {}));
+  const { frame } = await openVisit(page);
+  // „Dane pokwitaniowe” mają same listy, bez pola tekstowego do wpisania.
+  await frame.locator('#tannerToggleBtn').click();
+  const puberty = frame.locator('#vhomePubertyDialog');
+  await puberty.locator('[data-puberty-select-axis="P"]').selectOption('2');
+  await clickSignOut(page);
+  const question = signOutQuestion(page);
+  await expect(question).toHaveAccessibleName('Wylogować się bez zapisania?');
+  await expect(question).toContainText('zmiany w otwartym oknie edycji');
+  await question.getByRole('button', { name: 'Wróć', exact: true }).click();
+  await expect(puberty.locator('[data-puberty-select-axis="P"]')).toHaveValue('2');
+  expect(await unlocked(page)).toBe(true);
+  await puberty.locator('.vhome-dialog-cancel').click();
+  await expect(puberty).toBeHidden();
+  // „Dane okołoporodowe” aplikacja wypełnia sama: dni ciąży i źródła norm. To nie jest wpis lekarza.
+  await frame.locator('#vhomePerinatalButton').click();
+  await expect(frame.locator('#vhomePerinatalDialog [data-home-birth-field="days"]')).toHaveValue('0');
+  await clickSignOut(page);
+  await expectSignedOut(page);
+});
+
+// „Komputer w pracy” trzyma dane tylko w tej sesji, więc zapis liczy się dopiero po dotarciu do chmury.
+test('„Komputer w pracy”: „Zapisz” i od razu „Wyloguj się” — okno czeka na zapis i wysyła go, zanim wyloguje', async ({ page, context }, info) => {
+  const worker = utworzAtrapeWorkera({ tryb: 'v37a', eventsEnabled: true, originy: [new URL(info.project.use.baseURL).origin], zegar: () => Date.now(), nieznanaTrasa: 'odpowiedz' });
+  await podlaczAtrapeDoKontekstu(context, worker);
+  let frame = await createFictionalAccount(page, { shell: true, pro: true });
+  await frame.evaluate(async () => {
+    localStorage.setItem('vilda-sync-enabled-v1', 'true');
+    await window.VildaVault.setStorageMode(window.VildaVault.getCurrentUser().userId, 'cloud-only');
+  });
+  await clickSignOut(page);
+  await expectSignedOut(page);
+  await signIn(page);
+  frame = await shellFrame(page);
+  await readyForPatient(frame);
+  expect(await frame.evaluate(() => window.VildaVault.isCloudOnlyMode())).toBe(true);
+  await openSavedVisit(frame);
+  const cloudWeight = () => shellFrame(page).then(pane => pane.evaluate(async () => {
+    await window.VildaSync.syncPull();
+    const [person] = await window.VildaVault.listPatients();
+    return (await window.VildaVault.getPatient(person.patientId)).snapshots[0].payload.user.weight;
+  })).catch(() => null);
+  await expect.poll(() => frame.evaluate(() => window.VildaSync.syncPush().then(result => result.action, () => null)), { timeout: 20_000 }).toMatch(/uploaded|up-to-date|merged/);
+  await typeWeight(page, frame);
+  await frame.evaluate(() => {
+    const vault = window.VildaVault, write = vault.updateSnapshotPayload;
+    vault.updateSnapshotPayload = async (...args) => { await new Promise(done => { setTimeout(done, 1500); }); return write.apply(vault, args); };
+  });
+  // Dymek o zapisie zasłania myszy „Wyloguj się”, ale klawiatura i szybka ręka tam trafiają.
+  await page.evaluate(() => {
+    const seen = selector => [...document.querySelectorAll(selector)].find(node => node.getClientRects().length);
+    seen('#saveDataBtnSidebar, .chrome-menu-save').click(); seen('button.chrome-menu-logout').click();
+  });
+  const question = signOutQuestion(page);
+  await expect(question).toHaveAccessibleName('Nie można jeszcze potwierdzić zapisu');
+  await expect(question.getByRole('button', { name: SAVE })).toHaveCount(0);
+  await expectSignedOut(page);
+  await signIn(page);
+  await expect.poll(cloudWeight, { timeout: 20_000 }).toBe(31.5);
 });
 
 test('Nowy pacjent w Szybkiej ścieżce: „Zapisz nowego i wyloguj się” zakłada kartę przed wylogowaniem', async ({ page }) => {

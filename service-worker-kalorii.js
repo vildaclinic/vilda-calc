@@ -2430,6 +2430,7 @@ const CORE_SHELL_URLS = [
   '/vilda_home_workspace.js?v=15',
   '/vilda_home_workspace.js?v=16',
   '/vilda_home_workspace.js?v=17',
+  '/vilda_home_workspace.js?v=18',
   '/vilda_home_workspace.css?v=1',
   '/vilda_home_workspace.css?v=2',
   '/vilda_home_workspace.css?v=3',
@@ -9214,8 +9215,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-5183595684cd.json",
-  "sha256": "5183595684cde058020b415a80dcce7cc7fc0964f758d26f73b755c2a8f3afc1",
+  "url": "/runtime/visit-ui-precache/precache-c4b3f4f0ebda.json",
+  "sha256": "c4b3f4f0ebda22e4d7eef7fd26ef4314c686608be7f3749cfdd091106514a991",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -9250,8 +9251,8 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "17c09caf370bad18f97507e5198e97c47566f223a31a7bec9f21f324fb9e8e33"
     },
     {
-      "url": "/vilda_home_workspace.js?v=17",
-      "sha256": "ab21be83082e8b913773be8cdf183609387f3f8de191c4685991f74c45a19710"
+      "url": "/vilda_home_workspace.js?v=18",
+      "sha256": "9e5b1057ea8fde25d20745aaff66b36acbd9c6ba9a7d810f68b4dea0002f60ca"
     },
     {
       "url": "/vilda_home_workspace.css?v=13",

@@ -1297,7 +1297,7 @@
  },
  "vilda_chrome.js": {
   "v": 464,
-  "sha256": "aba3efe19713dc3f65b4cd0f55d5a6d167eb8af938e8c27417f74ff41f999ffb"
+  "sha256": "4f260db74a1a9894824b7f22893d8bfb19d7dcbcdf6fccab41373f5dcfb974d0"
  },
  "vilda_clear_recovery.js": {
   "v": 2,
@@ -1772,8 +1772,8 @@
   "sha256": "f8ef4b6c108664328aa964134e6dc437a3273bc61826de8c54e36ee981a24585"
  },
  "vilda_home_workspace.js": {
-  "v": 17,
-  "sha256": "ab21be83082e8b913773be8cdf183609387f3f8de191c4685991f74c45a19710"
+  "v": 18,
+  "sha256": "9e5b1057ea8fde25d20745aaff66b36acbd9c6ba9a7d810f68b4dea0002f60ca"
  },
  "vilda_hormone_lifespan.css": {
   "v": 7,
@@ -2257,7 +2257,7 @@
  },
  "vilda_shell.js": {
   "v": 132,
-  "sha256": "f858c3c9d4a0f1fc4783c8d1fc7f90738da2f9d3bb76b479f1406f10d645173a"
+  "sha256": "85aee655c849b7f8d8a57db722794e0baf6a67162d15e520d2513e59ac2cb27e"
  },
  "vilda_skok_docpro.js": {
   "v": 2,
@@ -2333,7 +2333,7 @@
  },
  "vilda_unsaved_guard.js": {
   "v": 25,
-  "sha256": "d81e0c389c8973456af8b0752cff6b931a8db628dbe573967ce3ce80325d56ad"
+  "sha256": "cb2491f8c6c4259677fdb80cf7bf365a800c706b574ebb74451cc4cd66f129b9"
  },
  "vilda_update_hooks.js": {
   "v": 7,

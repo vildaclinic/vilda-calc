@@ -213,6 +213,28 @@ function VildaGuardFormAsks(form, own) {
     });
   } catch (_) { return false; }
 }
+// Tu lista, data i pole wyboru tylko przełączają widok albo kalkulator. Liczy się wpisany tekst.
+var VildaGuardViews = '[data-vhome-screen],#vhomePatientDialog,#vhomeToolDialog,#vhomeGrowthChartsDialog,#vhomeVisitComparisonDialog,#vhomeCompareMeasurements,' +
+  '.vhome-history-detail,.vilda-patient-documents,.vilda-lab-hist,.vilda-centile-live-dialog,[class*="-fullscreen-dialog"]';
+// Zmiana względem chwili otwarcia okna (vildaOpened z VildaHomeWorkspace), a bez niej względem stanu z dokumentu.
+function VildaGuardFieldChanged(field, view) {
+  if (field.disabled || field.readOnly || field.closest("[hidden]")) return false;
+  var tag = field.localName, opened = field.vildaOpened;
+  if (tag === "select") {
+    if (view) return false;
+    if (opened === undefined) {
+      var options = Array.from(field.options);
+      opened = (options.find(function (option) { return option.defaultSelected; }) || options.find(function (option) { return !option.disabled; }) || { value: "" }).value;
+    }
+    return field.value !== opened;
+  }
+  if (tag !== "input" && tag !== "textarea") return !!field.textContent.trim();
+  if (tag === "input" && /^(checkbox|radio)$/.test(field.type)) return !view && field.checked !== (opened === undefined ? field.defaultChecked : opened);
+  if (opened === undefined) opened = field.defaultValue;
+  if (tag === "input" && /^(date|time|month|week|datetime-local)$/.test(field.type)) return !view && field.value !== opened;
+  if (tag === "input" && !/^(text|number|tel|email|url)$/.test(field.type)) return false;
+  return field.value !== opened && !!(field.value.trim() || !view && String(opened).trim());
+}
 // Otwarte okno edycji (notatka, termin, rozpoznanie) ma własny zapis. Puste okno nie jest pracą.
 function VildaGuardOpenEditor() {
   var windows = [f];
@@ -222,11 +244,9 @@ function VildaGuardOpenEditor() {
       if (win.document.querySelector('[data-pne-dirty="1"]') || win.VildaHomePatientNative?.hasOpenInlineEditor?.()) return true;
       return Array.from(win.document.querySelectorAll(VildaGuardEditors)).some(function (editor) {
         if (editor.closest("[hidden],.vug-backdrop")) return false;
-        return Array.from(editor.querySelectorAll('textarea,input,[contenteditable="true"]')).some(function (field) {
-          if (field.disabled || field.readOnly || field.closest("[hidden]")) return false;
-          if (field.localName === "input" && !/^(text|number|tel|email|url)$/.test(field.type)) return false;
-          if (field.localName !== "input" && field.localName !== "textarea") return !!field.textContent.trim();
-          return field.value.trim() !== "" && field.value !== field.defaultValue;
+        var view = editor.matches(VildaGuardViews);
+        return Array.from(editor.querySelectorAll('textarea,input,select,[contenteditable="true"]')).some(function (field) {
+          return VildaGuardFieldChanged(field, view);
         });
       });
     } catch (_) { return false; }
@@ -252,18 +272,22 @@ function VildaGuardFormFilled(win) {
 }
 function VildaGuardSignOutWork() {
   var shell = f.VildaShell, source = null, work = { state: "saved" };
-  try { source = shell ? shell.getSignOutSource() : { win: f, visible: true, save: null, klirens: null }; } catch (_) {}
+  try { source = shell ? shell.getSignOutSource() : { win: f, visible: true, save: null, klirens: null,
+    busy: f.VildaHomeEncounter?.state(null)?.busy === true }; } catch (_) {}
   var win = source && source.win, decision = null, pending = false, session = VildaGuardSessionState();
   try { if (win) decision = VildaGuardCurrentDecision(win); } catch (_) {}
   try { pending = shell?.isMenuSaving?.() === true || win?.VildaDataImportExport?.isSaveUserDataPending?.() === true; } catch (_) {}
   var readable = !!(decision && decision.ready && !decision.legacy);
+  // Zapis wizyty trwa dłużej niż samo „Zapisywanie…” formularza. Do jego końca zmiany są
+  // w drodze: nie przepadły i nie trzeba ich zapisywać drugi raz.
+  if (source && source.busy && (readable && k(decision.state) || VildaGuardSessionOnly(win || f))) pending = true;
   work.clcr = VildaKlirensGuardHasPending();
-  if (readable && k(decision.state)) work.state = decision.state;
+  if (pending && !decision?.planConflict) work.uncertain = true;
+  else if (readable && k(decision.state)) work.state = decision.state;
   else if (decision && decision.planConflict) {
     if (decision.state === "new_patient") work.state = decision.state;
     work.plan = decision.planConflict === "draft" || decision.state === "new_patient";
   }
-  else if (pending) work.uncertain = true;
   else if (source && source.visible && win && !decision?.legacy) {
     // Pusty formularz przed odtworzeniem zapisanej pracy nie ma czego zgubić.
     if (!readable) work.uncertain = session === "unknown" || k(session) || VildaGuardFormFilled(win);
@@ -282,16 +306,24 @@ function VildaGuardSignOutWork() {
   work.decision = decision && !work.unreadable ? decision : { ready: false, state: work.state, win: f, legacy: false };
   work.save = source && source.save || null;
   try { work.rapid = win?.VildaHomeGabinet?.captureRapidClear?.() || null; } catch (_) { work.rapid = null; }
-  if (work.rapid && work.rapid.hasDraft()) { if (readable) work.state = "new_patient"; else work.uncertain = true; }
+  if (work.rapid && work.rapid.hasDraft()) { if (readable) work.state = "new_patient"; else work.uncertain = pending = true; }
+  // Szybka ścieżka w trakcie zapisu albo po zapisie samych pomiarów: karta już powstaje.
+  try {
+    if (!work.rapid && !work.plan && work.state !== "dirty" && source.visible && win.VildaHomeGabinet?.hasRapidDraft?.() === true) {
+      work.state = "saved"; work.hint = null; work.uncertain = pending = true;
+    }
+  } catch (_) {}
   work.savable = !work.unreadable && !!(work.save || work.rapid || source && source.visible);
   work.editor = VildaGuardOpenEditor();
   try {
     // Sam przelicznik jednostek bez pacjenta nie jest niezapisaną pracą.
     var lab = !f.sessionStorage.getItem("vildaCurrentPatientId") ? "ready" : shell ? shell.getLabClearState() : f.VildaLabClearState?.read?.();
     work.lab = lab === "pending";
-    if (lab === "busy" && !k(work.state) && !work.plan) work.uncertain = true;
+    if (lab === "busy") { pending = true; if (!k(work.state) && !work.plan) work.uncertain = true; }
   } catch (_) { work.uncertain = !k(work.state) && !work.plan; }
   work.any = k(work.state) || !!work.plan || !!work.uncertain || work.clcr || work.lab || work.editor;
+  // Były zmiany albo ich zapis: także po nim dane mogą istnieć tylko w tej sesji.
+  work.fresh = k(work.state) || pending || !!work.uncertain && k(session);
   // Zapis z poprzedniej próby nie dotarł do chmury, a lekarz wybrał „Wróć”. Bez wysłania by zniknął.
   if (!work.any && VildaGuardUnsent && VildaGuardSessionOnly(win || f)) work.any = work.saved = true;
   return work;
@@ -359,11 +391,21 @@ function VildaGuardSignOut(options) {
   }
   run.end = end;
   function leave() { f.__vildaSignOutAccepted = Date.now(); end(options.onProceed); }
+  // Nic już nie czeka na zapis. Gdy przed chwilą były zmiany albo ich zapis, w trybach trzymających
+  // dane tylko w tej sesji okno najpierw wysyła je do chmury, tak samo jak po własnym „Zapisz”.
+  function done(work) {
+    if (!run.fresh || !VildaGuardSessionOnly(work.decision && work.decision.win || f)) { leave(); return; }
+    var close = run.close; run.close = null; if (close) close();
+    ask({ state: "saved", saved: true, decision: work.decision });
+  }
   function stay() { end(options.onCancel); }
   function unknown() { return { state: "saved", uncertain: true, any: true, plain: true, decision: { ready: false, state: "error", win: f, legacy: false } }; }
   function look() { try { return VildaGuardSignOutWork(); } catch (_) { return unknown(); } }
   function ask(work, replaced) {
     run.close = null;
+    // Okno niepewnego stanu obiecuje zapis, a odrzucenie samej reszty nie dotyczy zapisanej wizyty.
+    if (work.uncertain) run.fresh = true;
+    var rest = !work.saved && !work.uncertain && !work.plan && !k(work.state);
     // Formularza nadal nie da się odczytać, ale sesja pamięta niezapisane zmiany.
     if (work.hint) {
       work.state = work.hint; work.savable = false;
@@ -371,7 +413,7 @@ function VildaGuardSignOut(options) {
     }
     try {
       VildaGuardRunDecision({ reason: "signOut", leaving: work, replaced: replaced, rapidClear: work.rapid,
-        onOpen: function (close) { run.close = close; run.saving = false; }, onProceed: leave, onCancel: stay,
+        onOpen: function (close) { run.close = close; run.saving = false; }, onProceed: rest ? function () { done(work); } : leave, onCancel: stay,
         onHidden: function (hidden) { run.saving = hidden; },
         onAgain: function () { run.close = null; waited = 0; check(); },
         onRapidSave: function () {
@@ -397,7 +439,7 @@ function VildaGuardSignOut(options) {
       if (!active()) return;
       var work = look();
       if (work.uncertain) { watch(); return; }
-      if (!work.any) { leave(); return; }
+      if (!work.any) { done(work); return; }
       var close = run.close; run.close = null; if (close) close();
       ask(work, true);
     }, 250);
@@ -405,7 +447,8 @@ function VildaGuardSignOut(options) {
   function check() {
     if (!active()) return;
     var work = look();
-    if (!work.any) { leave(); return; }
+    if (!work.any) { done(work); return; }
+    if (work.fresh) run.fresh = true;
     if (work.uncertain && waited < 600) { waited += 100; run.timer = f.setTimeout(check, 100); return; }
     ask(work);
   }

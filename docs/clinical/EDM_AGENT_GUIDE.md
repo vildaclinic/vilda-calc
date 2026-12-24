@@ -332,10 +332,12 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     Właściciel zdecydował, że wylogowanie wybrane przez lekarza pyta
     o niezapisane zmiany, a automatyczna blokada po bezczynności nie pyta.
     W razie wątpliwości lepiej ostrzec niż zgubić wpis. „Zapisz i wyloguj się”
-    wylogowuje dopiero po potwierdzonym zapisie. Pytanie nie może zablokować
-    wylogowania ani zostawić danych pacjenta w pamięci przeglądarki. Nową drogę
-    wylogowania wybieraną przez lekarza prowadź przez `VildaUnsavedGuard.signOut`,
-    a wymuszoną wprost przez sejf. Szczegóły: P-WYLOGUJ-PYTANIE.
+    wylogowuje dopiero po potwierdzonym zapisie, a gdy dane są tylko w tej sesji,
+    po wysłaniu ich do chmury. Dotyczy to też zwykłego zapisu, na który okno
+    czekało. Pytanie nie może zablokować wylogowania ani zostawić danych pacjenta
+    w pamięci przeglądarki. Nową drogę wylogowania wybieraną przez lekarza prowadź
+    przez `VildaUnsavedGuard.signOut`, a wymuszoną wprost przez sejf.
+    Szczegóły: P-WYLOGUJ-PYTANIE.
 
 ## 3. Reguły do brania pod uwagę
 
