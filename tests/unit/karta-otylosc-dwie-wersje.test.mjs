@@ -185,6 +185,22 @@ describe('Karta: niepewna wersja wpisu a ocena wg ChPL (Ob_dzk)', () => {
     expect(tytul(karta(2, { weight: 77 }, { weight: 78.5 }, PRZED_SCHEMATEM)), 'inna masa').toBe('Ocena wstrzymana — dwie wersje wpisu z 10.08.2026');
   });
 
+  // P-OTYLOSC-PRZERWA: próg jest osiągnięty w obu wersjach (BMI −6%), ale przy „0 mg” tytuł i pigułka mówią o przerwie, a przy 1,7 mg
+  // „kontynuować leczenie”. Wpis jest sprzed okna wg schematu (19.10.2026), a 2,4 mg trwało tylko 6 tygodni.
+  it('próg osiągnięty: jedna wersja mówi o przerwie w leczeniu, druga o niższej dawce — ocena czeka', () => {
+    const WPISY = [dane('start', '2026-04-06', 0, 80, 160, { dose: '0,25 mg' }), dane('continue', '2026-06-29', 2, 78, 160, { dose: '2,4 mg' }),
+      dane('continue', '2026-08-10', 4, 76, 160, { dose: '1,7 mg' }), dane('continue', '2026-10-26', 6, 75.2, 160, { dose: '' })];
+    const bez = karta(undefined, undefined, undefined, WPISY);
+    expect([bez.wynik, bez.od]).toEqual([null, '2026-10-19']);
+    expect(K.evaluate(K.getCriterion(WEGOVY, '', 13), { okno: K.punktOceny(K.getCriterion(WEGOVY, '', 13), bez.s.punkty).okno, bmiPct: -6 }).status).toBe('pass');
+    expect(tytul(karta(2, { dose: '0 mg' }, { dose: '1,7 mg', comment: 'kontrola' }, WPISY))).toBe('Ocena wstrzymana — dwie wersje wpisu z 10.08.2026');
+    expect(karta(2, { dose: '0 mg' }, { dose: '0 mg / tydz.' }, WPISY).wynik, 'obie mówią o przerwie').toBeNull();
+    expect(karta(2, { dose: '1,2 mg' }, { dose: '1,7 mg' }, WPISY).wynik, 'obie niższe').toBeNull();
+    // Obie wersje kończą się przerwą, tylko zaczętą innego dnia: ocena jest ta sama, więc na wybór nie czeka (ograniczenie w ALGORITHMS.md).
+    const DO_ZERA = [...WPISY.slice(0, 3), { ...WPISY[3], dose: '0 mg' }];
+    expect(karta(2, { dose: '0 mg' }, { dose: '1,7 mg', comment: 'kontrola' }, DO_ZERA).wynik, 'inny początek przerwy').toBeNull();
+  });
+
   it('Mysimba, wpis bez daty i 4 miesiące różnicy wieku: po wyborze wersji ocena nie policzy się sama, bo brakuje daty', () => {
     const mysimba = (type, dateISO, ageMonths, weight) => ({ type, dateISO, ageYears: 47, ageMonths, weight, height: 170, drug: 'Mysimba (naltrekson/bupropion) – p.o.', dose: '' });
     const obietnica = (mies) => {

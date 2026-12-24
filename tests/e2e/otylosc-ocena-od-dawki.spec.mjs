@@ -1,12 +1,13 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { karta, kartaOtylosci, otworz, paski, widokKarty, zapisz } from '../support/karta-leczenie.mjs';
-import { MYSIMBA_111, NIZSZA, PRZERWA, PRZERWA_WCZESNA, PUSTE, Z32_A, Z32_B, ZMNIEJSZENIE, ZMNIEJSZENIE_DOROSLY, ZMNIEJSZENIE_KONIEC, ZMNIEJSZENIE_WCZESNE, ocena, postepy } from '../support/otylosc-ocena-od-dawki.mjs';
+import { MYSIMBA_111, NIZSZA, PRZERWA, PRZERWA_PO_PROGU, PRZERWA_WCZESNA, PUSTE, Z32_A, Z32_B, ZMNIEJSZENIE, ZMNIEJSZENIE_DOROSLY, ZMNIEJSZENIE_KONIEC, ZMNIEJSZENIE_WCZESNE, ocena, postepy, wykresDawki } from '../support/otylosc-ocena-od-dawki.mjs';
 
 // P-OCENA-OD-DAWKI (Z32, przyjęte przez właściciela 2026-12-23) na PRAWDZIWEJ stronie (komputer). ChPL ocenia odpowiedź po
 // 12 tygodniach dawki podtrzymującej, a Karta liczyła je od końca zwiększania dawki wg schematu. Każdy z tych pacjentów miał
 // więc „odstawić”, choć tych 12 tygodni nie było. OD-6–OD-8: 12 tygodni było, ale dawkę potem zmniejszono — decyduje lekarz,
 // a Karta podaje wynik tamtego okresu. OD-9: Mysimba czeka na pełne 112 dni (decyzja właściciela 2026-12-24). OD-10: tak samo, gdy
 // dawkę zmniejszono przed terminem ze schematu. OD-11 i OD-12: „0 mg” to przerwa w leczeniu, a nie niższa dawka.
+// OD-13 (P-OTYLOSC-PRZERWA): próg osiągnięty, ale trwa przerwa — Karta nie pisze „kontynuować leczenie”, a wykres pokazuje przerwę.
 // Dane wyłącznie FIKCYJNE; sejf zakładany w teście.
 test.use({ serviceWorkers: 'block' });
 test.setTimeout(150_000);
@@ -221,6 +222,31 @@ test.describe('przerwa w leczeniu („0 mg”)', () => {
       expect(o.opis).toBe('Pełne 12 tyg. dawki 3,0 mg minęło 27.04.2026. Masa ciała −3,0% (wpis z 22.06.2026), próg 5% nieosiągnięty — ChPL każe wtedy przerwać leczenie. Ostatnia dawka: 0 mg.');
       expect(o.linia).not.toContain('zmniejszono');
       expect(await postepy(page)).toContain('Punkt oceny wg ChPL: 27.04.2026, 16. tydzień leczenia — 12 tyg. od wpisu z dawką 3,0 mg (02.02.2026).');
+    });
+  });
+  test.describe('próg osiągnięty, wizyta 17.08.2026', () => {
+    test.use({ chwila: '2026-08-17T12:00:00Z' });
+    test('OD-13: „ocenia lekarz”, a linia dawki schodzi do zera; powrót do 3,0 mg — „kontynuować leczenie” i linia wraca', async ({ page }) => {
+      await otworz(page);
+      await karta(page, await zapisz(page, PRZERWA_PO_PROGU));
+      const o = await ocena(page);
+      const zdanie = 'Osiągnięto −6,0% (masa ciała) po 28 tyg. od Włączenia · próg ChPL: redukcja początkowej masy ciała ≥5% po 12 tyg. stosowania dawki 3,0 mg/dobę — inaczej leczenie należy przerwać.';
+      expect(o.tytul).toBe('Próg osiągnięty, leczenie przerwane — ocenia lekarz');
+      expect(o.pigulka).toBe('⚖️ przerwa — ocenia lekarz');
+      expect(o.opis).toBe(`${zdanie} Dawka 0 mg we wpisach od 22.06.2026.`);
+      expect(o.linia).toBe(`⚖️${o.tytul}${zdanie}Szczegóły oceny`);
+      expect(o.dawka).toEqual(['Aktualna dawka', '0 mg', '1×/dobę · od 22.06.2026']);
+      const w = await wykresDawki(page), os = Math.max(...w.linia.map(([, y]) => y));
+      expect(w.dawki).toEqual(['0,6 mg', '3 mg', '3 mg', '0 mg', '0 mg']);
+      expect(w.linia.slice(-3).map(([, y]) => y), 'zero od pierwszego do ostatniego wpisu „0 mg”').toEqual([os, os, os]);
+      expect(w.zachodza).toEqual([]);
+
+      await kontynuacja(page, { data: '2026-08-17', masa: '112,8', wzrost: '175', dawka: '3,0 mg', podpowiedz: '0 mg', razem: 6 });
+      expect((await ocena(page)).tytul).toBe('Odpowiedź wystarczająca — kontynuować leczenie');
+      const po = await wykresDawki(page), pelna = po.linia[2][1];
+      expect(po.dawki).toEqual(['0,6 mg', '3 mg', '3 mg', '0 mg', '0 mg', '3 mg']);
+      expect(po.linia.slice(-2).map(([, y]) => y), 'powrót do poziomu 3 mg w dniu wpisu').toEqual([Math.max(...po.linia.map(([, y]) => y)), pelna]);
+      expect(po.linia[po.linia.length - 1][0]).toBe(po.linia[po.linia.length - 2][0]);
     });
   });
   test.describe('przed upływem 12 tygodni, wizyta 27.04.2026', () => {
