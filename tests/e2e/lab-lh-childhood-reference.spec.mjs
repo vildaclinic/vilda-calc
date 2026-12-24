@@ -114,9 +114,15 @@ async function vault(page, { guestDraft = false } = {}) {
   await page.evaluate(() => window.VildaVault.createUser('E2e#FictionalLHChildhood!2026', { label: 'Fikcyjny sejf odniesienia LH', iterations: 10000 }));
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && !document.documentElement.classList.contains('vilda-auth-locked'));
-  // The form filled in without an account never enters it. As in the app, it is
-  // discarded on Start before a patient of this account can be loaded.
-  if (guestDraft) await odrzucSzkicGoscia(page, '/przelicznik-jednostek.html');
+  if (guestDraft) {
+    // The form filled in without an account never enters it. As in the app, it is
+    // discarded on Start before a patient of this account can be loaded. The same
+    // G2 is then recorded on this account with no patient chosen: it stays there.
+    await odrzucSzkicGoscia(page);
+    await mainPatient(page, 'M', 2, 320);
+    await expect(assessment(page).locator('[data-clinical-code="early_development"]')).toBeVisible();
+    await expect(comparison(page)).toHaveCount(0);
+  }
   return loadPatient(page, { age: 4, months: 0 });
 }
 

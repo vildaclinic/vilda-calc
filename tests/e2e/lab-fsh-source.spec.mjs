@@ -432,10 +432,13 @@ test('FSH source excludes persisted anonymous current GnRHa without lending that
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaFshSourceRuntime
     && !document.documentElement.classList.contains('vilda-auth-locked'));
-  // The account reads nothing of the anonymous form. As in the app, that form is
-  // discarded on Start before a patient of this account can be loaded.
-  await odrzucSzkicGoscia(page, '/przelicznik-jednostek.html');
-  await page.waitForFunction(() => window.VildaFshSourceRuntime);
+  // The account reads nothing of the guest's form. As in the app, that form is
+  // discarded on Start before a patient of this account can be loaded. The same
+  // fact is then entered on this account with no patient chosen: it stays there.
+  await odrzucSzkicGoscia(page);
+  await editCurrentMain('w-trakcie');
+  await returnToFsh();
+  await expectCleared(page);
   await loadPatient(page);
   await choose(page);
   await phase(page).selectOption('follicular');

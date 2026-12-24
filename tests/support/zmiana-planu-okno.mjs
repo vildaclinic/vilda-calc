@@ -76,8 +76,8 @@ export async function odpowiedz(strona, tekst) {
   }).toPass({ timeout: 45_000 });
 }
 // Gość wpisał dane na Starcie, a konto otwarto na stronie bez formularza, np. w „Jednostkach lab.”. Szkic gościa
-// nie wchodzi na konto i blokuje zapis. Lekarz odrzuca go na Starcie, zanim wczyta pacjenta, i wraca na stronę.
-export async function odrzucSzkicGoscia(page, powrot) {
+// nie wchodzi na konto i blokuje zapis. Lekarz odrzuca go na Starcie, zanim wczyta pacjenta. Strona zostaje na Starcie.
+export async function odrzucSzkicGoscia(page) {
   const konto = () => page.evaluate(() => ({
     blokada: window.VildaPersistence.isGrowthSessionBlocked(),
     dane: [window.VildaPersistence.readMainSession(), window.VildaPersistence.readShared()?.sex ?? null],
@@ -86,8 +86,6 @@ export async function odrzucSzkicGoscia(page, powrot) {
   await expect.poll(konto).toEqual({ blokada: true, dane: [null, null], szkicGoscia: true });
   await page.goto('/index.html', { waitUntil: 'load' });
   await odpowiedz(page, 'Odrzuć szkic');
-  await page.goto(powrot, { waitUntil: 'load' });
-  await page.waitForFunction(() => window.VildaVault?.isUnlocked() && !document.documentElement.classList.contains('vilda-auth-locked'));
   await expect.poll(konto).toMatchObject({ blokada: false, szkicGoscia: false });
 }
 // Plan konta dotyczy wszystkich paneli powłoki, także tych, które wczytają się dopiero potem.
