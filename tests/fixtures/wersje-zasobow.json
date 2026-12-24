@@ -1060,12 +1060,12 @@
   "sha256": "e9fc6bc6d985a2ddd3b9b0a5ac5d6d00043ad393dbb093b4e8a1a775a0acbca0"
  },
  "obesity_therapy.js": {
-  "v": 19,
-  "sha256": "5be78557abaa93472259c419a900955aaac2adf9028359b49cc304378da98497"
+  "v": 20,
+  "sha256": "ecb8232508b04000c1510b801e8441fbb71b8640f7818de9b86249a0746f604f"
  },
  "obesity_therapy_monitor.js": {
-  "v": 40,
-  "sha256": "83999ffa7035a69e8b2735a74bf2aa55a0879684eff3cf08cc59d6193045a706"
+  "v": 41,
+  "sha256": "0be77078c299f63d2fc71725a5af3a2cb15b13758e83fb95cf3edc364da77ce9"
  },
  "pdfmake.min.js": {
   "v": 1,
