@@ -161,7 +161,8 @@ function fixture({ choice = false, journal = true, points = [{ id: ENTRY, weight
     getComputedStyle: element => ({ display: element.hidden ? 'none' : 'block' }),
     c: fields, d: report, Dzp: () => win._vildaCurrentPatientId, Dzpid: journal ? PID : 'fictional other',
     Dzs: {}, Dzw: reread, Dzplan: planRead, Es: null, I: () => state.points, Ec: clear, Cc: clearMessage, Ee: edit,
-    Ek: (id, value) => { fields(id).value = String(value); }, Eg: vi.fn(), CyS: vi.fn(), Cm: showMessage });
+    // The fictional drug counts as listed (Eg true, no "off the list" sentence); off-list drugs: monitor-otylosci-lek.test.mjs.
+    Ek: (id, value) => { fields(id).value = String(value); }, Eg: vi.fn(() => true), CyS: vi.fn(), Cm: showMessage });
   vm.runInContext(code, context);
   const monitor = win.obesityTherapyMonitorSkok;
   const complete = vi.fn(() => { state.route = false; });
