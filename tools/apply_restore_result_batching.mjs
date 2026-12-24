@@ -257,6 +257,13 @@ function supersedeClearedMainSessionRestore() {
       ['    listen(doc, "vilda:user-state-cleared", cleared);\n    listen(r, "vilda:user-state-cleared", cleared);\n',
         '    listen(doc, "vilda:user-state-cleared", cancel);\n    listen(r, "vilda:user-state-cleared", cancel);\n'],
       ['    i=activeGrowthPayload(n.readMainSession());','    i=n.readMainSession();'],
+      // P-SPOZYCIE-F5-WIERSZ: the copy of a growth row keeps its identifier and day.
+      [`    // The copy of a growth row can carry its identifier and day. The same values
+    // under them are still that one observation (P-SPOZYCIE-F5-WIERSZ).
+    const isMirror=row=>row&&Object.keys(row).length===4+("uid" in row)+("dateISO" in row)
+`,'    const isMirror=row=>row&&Object.keys(row).length===4\n'],
+      [`point.weight===row.weight
+        &&["uid","dateISO"].every(key=>!(key in row)||row[key]===point[key]));`,'point.weight===row.weight);'],
     ],
     'Explicit session clear cancels a deferred startup restore': [
       ['failedMainSessionWrite=null;if(authCancelled)supersedeClearedMainSessionRestore()}','failedMainSessionWrite=null}'],
