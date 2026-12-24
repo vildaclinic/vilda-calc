@@ -46,9 +46,9 @@ describe('PRO • pojedyncze zdarzenia na osi czasu', () => {
     expect(vault._extractSnapshotMeasurements({payload})).toMatchObject([point('m-free', day)]);
   });
 
-  it.each(['one', 'both'])('po dawnej anonimowej kopii rozstrzygnięcie „%s” przywraca edycję i dostęp do pełnej historii', async action => {
-    const payload = visit([point(), {uid:'m-older', ageMonths:120, height:138, weight:32}]);
-    payload.growthBasic = {data:{measurements:[point()]}};
+  it.each(['one', 'both'])('po dawnej kopii o innym identyfikatorze rozstrzygnięcie „%s” przywraca edycję i dostęp do pełnej historii', async action => {
+    const payload = visit([point('m-pro'), {uid:'m-older', ageMonths:120, height:138, weight:32}]);
+    payload.growthBasic = {data:{measurements:[point('m-dawny')]}};
     const {d, patientId, events, edit, remove, rows, head} = await seed(payload);
     loadBrowserScript('vilda_tempo_wzrastania.js', d.win);
     const before = await events(), [item] = observations(before);
@@ -78,6 +78,21 @@ describe('PRO • pojedyncze zdarzenia na osi czasu', () => {
     await remove(corrected.find(event => event.uid === resolved[0].uid).rowRef);
     expect((await rows()).map(e => e.uid)).toEqual(action === 'both' ? [resolved[1].uid,'m-older'] : ['m-older']);
     expect(await d.v.getGrowthReview(patientId, null, options)).toBeNull();
+  });
+
+  it('po dawnej anonimowej kopii o tych samych wartościach historia, tempo i korekta są dostępne bez pytania', async () => {
+    const payload = visit([point(), {uid:'m-older', ageMonths:120, height:138, weight:32}]);
+    payload.growthBasic = {data:{measurements:[point()]}};
+    const {d, patientId, events, edit, rows} = await seed(payload);
+    loadBrowserScript('vilda_tempo_wzrastania.js', d.win);
+    expect(await d.v.getGrowthReview(patientId, null, {isCurrent:() => true})).toBeNull();
+    const list = await events();
+    expect(list.growthHistoryReviewRequired).toBeUndefined();
+    expect(list.clinicalMeasurements).toHaveLength(2);
+    // 146 − 138 cm w 13 miesięcy.
+    expect(observations(list).map(r => [r.ageMonths, r.growthVelocity])).toEqual([[133,7.4],[120,null]]);
+    await edit(observations(list)[0].rowRef, {height:145});
+    expect(await rows()).toMatchObject([{height:145, uid:expect.stringMatching(/^m-.+/)}, {uid:'m-older', height:138}]);
   });
 
   it('brak pomiaru dzisiaj, jeden ręczny wpis bez daty, korekta daty i wartości oraz usunięcie tylko tego wpisu', async () => {

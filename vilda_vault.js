@@ -161,9 +161,10 @@ v.VildaGrowthHistory = (() => {
     return rows;
   }
   // Only an unambiguous linked observation can be projected automatically.
-  // Age and coordinates can suggest rows for the doctor to compare, never a
-  // reason to eliminate one. Return only clinical values to the review UI.
-  function review(payload) {
+  // Age and coordinates suggest rows for the doctor to compare. They settle a
+  // pair by themselves only under P-ZGODNA-KOPIA below, which reports the PRO
+  // rows it accepted in `paired`. Return only clinical values to the review UI.
+  function review(payload, paired = []) {
     const old = payload?.growthBasic?.data?.measurements ??
       payload?._vildaPersist?.globals?.basicGrowthData?.measurements;
     if (old == null) return [];
@@ -189,6 +190,19 @@ v.VildaGrowthHistory = (() => {
       if (key) index(dayMatch,key,n);
       if (safe(r)) index(byMonth,month(r),n);
     });
+    // P-ZGODNA-KOPIA. The only row of a month. A second row of that month, also from GH
+    // treatment or with unusable values, leaves the month undecided.
+    const single = list => {
+      const months = new Map();
+      for (const r of list) months.set(month(r),months.has(month(r)) ? null : r);
+      return months;
+    };
+    const singleSource = single(source), singlePro = single(advanced), patient = payload.visit?.patientId;
+    // As in tempoMeasurements: a removed row, or one of another patient, stands for nothing.
+    const live = r => !r.deletedAtISO && !r.invalidatedAtISO && !r.voidedAtISO &&
+      (!patient || !r.patientId || r.patientId === patient);
+    // The older table often had no day. The day of the PRO row then stays; a day only the older row has is never dropped.
+    const agrees = (a,b) => equal(a.dateISO ? a : {...a,dateISO:b.dateISO},b);
     for (const row of source) {
       if (row == null && Array.isArray(old) || record(row) && !therapy(row) && !id(row) && row.boneAgeYears == null &&
           [row.height,row.weight].every(n => n == null || n === '')) continue;
@@ -206,6 +220,18 @@ v.VildaGrowthHistory = (() => {
         if (equal(row,peer) && compatible(row,peer) &&
             (!id(row) || counts.get(row.uid) === 1) &&
             (!id(peer) || byId.get(peer.uid)?.length === 1 && !counts.has(peer.uid))) continue;
+      }
+      // P-ZGODNA-KOPIA: the previous application kept every measurement in both tables. When
+      // this month has one row in each, or one identifier names the pair, and nothing differs,
+      // there is nothing to ask about. A day or a bone age only the older row has, or
+      // contradictory identifiers still need an answer.
+      const named = linked.length === 1 && counts.get(row.uid) === 1;
+      const twin = named ? other : !linked.length && singleSource.get(month(row)) === row && singlePro.get(month(row));
+      if (twin && safe(row) && safe(twin) && live(twin) && agrees(row,twin) && !therapy(row) && compatible(row,twin) &&
+          (named || (!id(row) || counts.get(row.uid) === 1) &&
+          (!id(twin) || byId.get(twin.uid).length === 1 && !counts.has(twin.uid)))) {
+        paired.push(twin);
+        continue;
       }
       const candidates = [...new Set([...linked,...(byMonth.get(month(row))||[])])]
         .filter(n => safe(advanced[n]) && !therapy(advanced[n]))
@@ -233,9 +259,32 @@ v.VildaGrowthHistory = (() => {
     return payload?.growthHistoryReviewRequired === true || review(payload).length > 0;
   }
   function clinical(payload) {
-    const result = project(payload);
-    if (payload === result || !pending(payload)) return result;
-    return {...result,growthHistoryReviewRequired:true};
+    const result = project(payload), paired = [];
+    if (payload === result) return result;
+    if (payload.growthHistoryReviewRequired === true || review(payload,paired).length)
+      return {...result,growthHistoryReviewRequired:true};
+    return paired.length ? identified(result) : result;
+  }
+  // P-ZGODNA-KOPIA. An answer in the review gave every PRO row an identifier. Without one, a correction
+  // made in another tab or on another device would leave both versions of the measurement in the history.
+  // The identifier follows from the row, so every reader of the same visit gives the same one.
+  function identified(payload) {
+    const rows = history(payload), used = new Set(rows.map(id)), patient = payload.visit?.patientId || null;
+    const measurements = rows.map(row => {
+      if (id(row) || !safe(row) || therapy(row)) return row;
+      const facts = JSON.stringify([patient,month(row),row.height ?? null,row.weight ?? null,
+        row.boneAgeYears ?? null,row.dateISO || null]);
+      let uid;
+      for (let n = 0; !uid || used.has(uid); n++) uid = 'm-para-' + mark(n + facts,0x811c9dc5) + mark(n + facts,0x9e3779b9);
+      used.add(uid);
+      return {...row,uid};
+    });
+    return {...payload,advanced:{...payload.advanced,data:{...payload.advanced.data,measurements}}};
+  }
+  function mark(text,seed) {
+    for (let n = 0; n < text.length; n++) seed = Math.imul(seed ^ text.charCodeAt(n),0x01000193);
+    seed = Math.imul(seed ^ seed >>> 15,0x85ebca6b);
+    return ((seed ^ seed >>> 13) >>> 0).toString(16).padStart(8,'0');
   }
   function resolve(payload,choices) {
     const items = review(payload);
@@ -1598,8 +1647,12 @@ function BbaPunkt(w, e) {
 function BbaDawny(w, glowa, formularz, baza) {
   if (MeasurementUseBasic() || !w.uid) return null;
   for (const S of new Set([w, {...w, dateISO: null}].map(x => Bb7({...x, uid: null})))) {
-    const pasuje = t => qe(t).filter(x => Bb7(x) === S), z = pasuje(baza), F = pasuje(formularz);
+    // P-ZGODNA-KOPIA: identyfikator nadany przy odczycie kopii znaczy tyle, co jego brak. Formularz ma go dalej.
+    const pasuje = t => qe(t).filter(x => Bb7(x) === S),
+      z = qe(baza).filter(x => Bb7(String(x.uid).startsWith('m-para-') ? {...x, uid: null} : x) === S), nadany = z[0]?.uid,
+      F = qe(formularz).filter(x => Bb7(x) === S || nadany && x.uid === nadany);
     if (!S || z.length !== 1 || !Bb4(w, z[0]) || F.length > 1 || pasuje(glowa).length ||
+      nadany && qe(glowa).some(x => x.uid === nadany) ||
       qe(glowa).filter(x => tn(x) === tn(w) && Bb4(x, w)).length !== 1) continue;
     if (F.length) return {z: z[0], F: F[0]};
     const znane = new Set(qe(baza).concat(qe(glowa)).map(x => x.uid)), obce = qe(formularz).filter(x => x.uid && !znane.has(x.uid)),
