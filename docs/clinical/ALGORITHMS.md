@@ -59822,11 +59822,14 @@ który go nie miał. Gdy pytań nie ma dzięki tej regule, wiersze dostają go p
 Wynika on z pacjenta i treści wiersza (wiek, wzrost, masa, wiek kostny, dzień), więc
 każda karta i każde urządzenie nadaje ten sam. Własne identyfikatory się nie zmieniają,
 a wierszy z leczenia GH to nie dotyczy. Bez tego pomiar poprawiony w Historii podczas
-otwartej nowej wizyty zostawał w niej w obu wersjach.
+otwartej nowej wizyty zostawał w niej w obu wersjach. Urządzenie bez aktualizacji może
+jeszcze nadać tym samym wierszom inne identyfikatory po odpowiedzi lekarza. Brama zapisu
+rozpoznaje je wtedy po treści, jak dawne wiersze bez identyfikatora.
 
 **Nadal pytamy**, gdy różni się choć jedna wartość, dzień badania albo wiek kostny jest
-tylko w dawnym zapisie, w miesiącu jest drugi wiersz albo pomiar ma tylko dawny zapis.
-Pytanie dotyczy wtedy tylko tego pomiaru, a nie całej serii.
+tylko w dawnym zapisie, w miesiącu jest drugi wiersz (a pary nie wskazuje wspólny
+identyfikator) albo pomiar ma tylko dawny zapis. Pytanie dotyczy wtedy tylko tego
+pomiaru, a nie całej serii.
 
 **Wpływ kliniczny.** Wzory, progi i siatki bez zmian. Historia i obliczenia, które
 z niej korzystają (tempo wzrastania, wykres, ocena wieku kostnego), działają od razu,

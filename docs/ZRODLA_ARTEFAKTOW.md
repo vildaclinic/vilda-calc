@@ -7,7 +7,8 @@ Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii 
 Najbardziej zewnętrzna warstwa łańcucha to `tools/zgodna-kopia-vault-delta.mjs`.
 Działa po P-PARA-POMIARU (baza `8f3666a0…`); nakłada ją i zdejmuje
 `tools/session-restore-vault-delta.mjs`. Zmienia tylko przegląd „Sprawdź pomiary”
-i identyfikatory rozpoznanych wierszy (`VildaGrowthHistory`: `review` i `clinical`).
+i identyfikatory rozpoznanych wierszy (`VildaGrowthHistory`: `review` i `clinical`)
+oraz ich rozpoznanie w bramie zapisu (`BbaDawny`).
 Podstawienia są zapisane wprost w narzędziu.
 Warstwa odtwarza poprzedni obraz bajt w bajt. Polecenia zapisu i kontroli są te
 same co niżej. Blok natywny bez zmian. Testy: `tests/unit/zgodna-kopia-pomiaru.test.mjs`,

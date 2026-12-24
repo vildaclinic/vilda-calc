@@ -12,10 +12,11 @@ const native = source => source.slice(source.indexOf('BEGIN VILDA CLINICAL WORKS
   source.indexOf('END VILDA CLINICAL WORKSPACE NATIVE V1'));
 // VildaGrowthHistory: od reguły przeglądu do odpowiedzi lekarza, czyli review, pending i clinical.
 const zakres = source => source.slice(source.indexOf('  // Only an unambiguous linked observation'), source.indexOf('  function resolve(payload,choices) {'));
+const brama = source => source.slice(source.indexOf('function BbaDawny('), source.indexOf('// Pomiar samej wizyty z glowy:'));
 const pending = source => source.slice(source.indexOf('  function pending(payload) {'), source.indexOf('  function clinical(payload) {'));
 
 describe('P-ZGODNA-KOPIA • warstwa sejfu nad P-PARA-POMIARU', () => {
-  it('odtwarza poprzedni obraz bajt w bajt i zmienia tylko przegląd i odczyt historii w VildaGrowthHistory', () => {
+  it('odtwarza poprzedni obraz bajt w bajt i zmienia tylko przegląd i odczyt historii oraz rozpoznanie dawnego wiersza w bramie zapisu', () => {
     const base = restoreMatchingCopyVaultBaseline(vault);
     expect(digest(vault)).toBe(manifest.publicVaultSHA256);
     expect(digest(base)).toBe('8f3666a0300665151b706bfc0c10313c49a1c04be10896751a42dc0fafd885ce');
@@ -24,7 +25,8 @@ describe('P-ZGODNA-KOPIA • warstwa sejfu nad P-PARA-POMIARU', () => {
     expect(restoreMatchingCopyVaultBaseline(base)).toBe(base);
     expect(applyMatchingCopyVaultDelta(base)).toBe(vault);
     expect(zakres(vault)).not.toBe(zakres(base));
-    expect(vault.replace(zakres(vault), () => zakres(base))).toBe(base);
+    expect(vault.replace(zakres(vault), () => zakres(base)).replace(brama(vault), () => brama(base))).toBe(base);
+    expect(brama(base)).toMatch(/return null;\n}\n$/);
     expect(pending(vault)).toBe(pending(base));
     expect(pending(base).length).toBeGreaterThan(100);
     expect(native(vault)).toBe(native(base));

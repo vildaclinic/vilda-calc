@@ -1647,7 +1647,9 @@ function BbaPunkt(w, e) {
 function BbaDawny(w, glowa, formularz, baza) {
   if (MeasurementUseBasic() || !w.uid) return null;
   for (const S of new Set([w, {...w, dateISO: null}].map(x => Bb7({...x, uid: null})))) {
-    const pasuje = t => qe(t).filter(x => Bb7(x) === S), z = pasuje(baza), F = pasuje(formularz);
+    // P-ZGODNA-KOPIA: identyfikator nadany przy odczycie znaczy tu tyle, co jego brak.
+    const pasuje = t => qe(t).filter(x => Bb7(String(x.uid).startsWith('m-para-') ? {...x, uid: null} : x) === S),
+      z = pasuje(baza), F = pasuje(formularz);
     if (!S || z.length !== 1 || !Bb4(w, z[0]) || F.length > 1 || pasuje(glowa).length ||
       qe(glowa).filter(x => tn(x) === tn(w) && Bb4(x, w)).length !== 1) continue;
     if (F.length) return {z: z[0], F: F[0]};

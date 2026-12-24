@@ -4,11 +4,11 @@ import { createHash } from 'node:crypto';
 // applied after P-PARA-POMIARU: "Sprawdź pomiary" no longer asks about an older basic
 // row when it is the only one of its month, the PRO history also has only one row of
 // that month, and both say the same. The PRO row alone may have the day and the bone
-// age. The accepted record gets the identifiers an answer used to give. Only
-// VildaGrowthHistory changes. The original still goes to the encrypted archive with
-// the first correction.
+// age. The accepted record gets the identifiers an answer used to give. The save gate
+// (BbaDawny) treats such an identifier as none. The original still goes to the
+// encrypted archive with the first correction.
 const base = '8f3666a0300665151b706bfc0c10313c49a1c04be10896751a42dc0fafd885ce';
-const integrated = 'd856cbaf9db6f82d4e73d0346f29098a7b0e03592fa3b16f18528ece4dd1242d';
+const integrated = 'efadb71453126a7e118b797c04f946bf7fcb3bbc421419909390c494e53e8733';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const marker = 'P-ZGODNA-KOPIA';
 const edits = [
@@ -85,6 +85,11 @@ const edits = [
    "    seed = Math.imul(seed ^ seed >>> 15,0x85ebca6b);\n" +
    "    return ((seed ^ seed >>> 13) >>> 0).toString(16).padStart(8,'0');\n" +
    "  }\n"],
+  // The save gate. An answer given on a device that is not updated yet has its own identifiers.
+  ["    const pasuje = t => qe(t).filter(x => Bb7(x) === S), z = pasuje(baza), F = pasuje(formularz);\n",
+   "    // P-ZGODNA-KOPIA: identyfikator nadany przy odczycie znaczy tu tyle, co jego brak.\n" +
+   "    const pasuje = t => qe(t).filter(x => Bb7(String(x.uid).startsWith('m-para-') ? {...x, uid: null} : x) === S),\n" +
+   "      z = pasuje(baza), F = pasuje(formularz);\n"],
 ];
 
 function transform(source, reverse) {
