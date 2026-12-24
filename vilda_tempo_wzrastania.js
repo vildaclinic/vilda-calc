@@ -1000,11 +1000,10 @@
       // Dawny pomiar bez identyfikatora dostaje go przy pierwszej poprawce, więc sam ten sam miesiąc już go nie wskaże.
       var znany = miesiacBadania(po.atAgeMonths) === miesiacBadania(przed.atAgeMonths) && (!po.uid || po.uid === przed.uid) ||
         !!po.uid && (z.first || []).some(function (p) { return p.uid === po.uid; });
-      var kopia = (z.first || []).some(function (f) { return z.named.some(function (p) { return wskazanyPrzezLekarza(p) && p.atAgeMonths != null && p.atAgeMonths < f.atAgeMonths; }); });
       var listy = listyPomiaru(z, przed, miesiacBadania(przed.atAgeMonths));
       listy.forEach(function (nazwa) {
         if (nazwa !== 'first') dopiszPomiar(z[nazwa], po);
-        else if (!znany) dopiszPomiar(z[kopia ? 'copies' : 'named'], kopia ? po : Object.assign({}, po, { przyjete: true }));
+        else if (!znany) dopiszPomiar(z.named, Object.assign({}, po, { przyjete: true }));
       });
       // Osobne badanie zostaje badaniem także wtedy, gdy po poprawce trafia do miesiąca, w którym spis ma kopię.
       if (!listy.length && po.uid && listyPomiaru(z, po, miesiacBadania(po.atAgeMonths)).length) dopiszPomiar(z.named, po);
@@ -1371,6 +1370,10 @@
       kopie: we.pomiary ? kopie : null,
       doWskazania: bezBadania.map(function (x) { return { pomiar: x.r, uid: x.r.uid || numerPunktu(x.r), lata: x.wartosc, atAgeMonths: x.miesiac, zPomiaru: maZrodlo(x.wartosc, x.miesiac) }; }),
       kopiaPola: poleDawne != null && kopiaBezCzasu(poleDawne) ? { lata: poleDawne, zPomiaru: maZrodlo(poleDawne, at) } : null,
+      // Liczba do wiersza tej wizyty, gdy otwiera się następna: jej własny wynik. Pierwszy pomiar zachowuje dawną liczbę także
+      // wtedy, gdy ustępuje pomiarowi wskazanemu przez lekarza. Bez niej cofnięcie wskazania zabrałoby kartę bez badania.
+      doWiersza: tejWizyty && tejWizyty.zrodlo === 'wizyta' ? tejWizyty.lata
+        : poleDawne != null && znacznik(poleDawne) && listyPomiaru(znacznik(poleDawne), zNumerami(wizyta, wizytyGh, poleDawne), at).indexOf('first') >= 0 ? poleDawne : null,
       doPrognozy: badanie && !pozaPrognoza(badanie.atAgeMonths, at) ? badanie : null,
       norma: badanie ? Object.assign({ baMonths: Math.round(badanie.lata * 12), atAgeMonths: badanie.atAgeMonths }, badanie.przyjete && { przyjete: true })
         : !niepewne && dawna != null ? { baMonths: Math.round(dawna * 12), atAgeMonths: null } : null
@@ -1410,8 +1413,7 @@
     }
     var z = kontekst.current;
     kontekst = zakonczonaWizyta(kontekst, odczyt, payload.user, k.uid);
-    var wlasny = datowane(z) && miesiacBadania(z.atAgeMonths) === k.wiek ? lataKostne(z.years)
-      : odczyt.wizyta && odczyt.wizyta.zrodlo === 'wizyta' ? odczyt.wizyta.lata : null;
+    var wlasny = datowane(z) && miesiacBadania(z.atAgeMonths) === k.wiek ? lataKostne(z.years) : odczyt.doWiersza;
     var nowy = Object.assign({}, kontekst, { current: null, last: kontekst.current || kontekst.last || null });
     dane.data = dane.data || {};
     dane.boneAgeContext = nowy;

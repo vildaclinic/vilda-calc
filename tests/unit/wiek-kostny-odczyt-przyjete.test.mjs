@@ -264,6 +264,48 @@ describe('dawny wiek kostny bez daty a pomiar przyjęty z innego urządzenia', (
   });
 });
 
+// Wizyta 138 mies. ma w polu dawne 9 lat bez daty. A poprawia pomiary w Karcie przed otwarciem nowej wizyty na B (`przed`) albo po nim.
+describe('dawny wiek kostny bez daty: te same poprawki przed otwarciem następnej wizyty i po nim dają to samo badanie', () => {
+  async function poprawki(wiersze, przed, potem) {
+    const s = await dwaUrzadzenia(p => {
+      wpiszKontekst(p, st(9, 138, {source: 'legacy'}), null);
+      p.advanced.data.measurements = wiersze.map(([m, h, w, lata, bezNumeru]) => ({...wiersz(m, h, w), boneAgeYears: lata, ...(bezNumeru && {uid: undefined})}));
+      p.ghTherapyPoints = [];
+    });
+    for (const win of [s.A.win, s.B.win, s.okno]) loadBrowserScript('vilda_tempo_wzrastania.js', win);
+    let minuta = 0;
+    const popraw = async lista => {
+      for (const [m, zmiana] of lista) {
+        zegar(++minuta);
+        const e = (await s.a.listPatientTimelineEvents(s.patientId)).find(x => x.type === 'measurement' && x.rowRef && x.ageMonths === m);
+        await s.a.updateMeasurementRow(s.patientId, e.rowRef, {ageMonths: e.ageMonths, height: e.height, weight: e.weight, ...zmiana});
+      }
+      await s.sync(s.a, s.b);
+    };
+    await popraw(przed);
+    zegar(++minuta);
+    const nowa = await s.otworzNowa(s.b);
+    await popraw(potem);
+    zegar(++minuta);
+    await nowa.zapisz();
+    const g = await s.glowa(s.b);
+    return {badanie: badanie(g)?.slice(0, 2) ?? null, wiersze: g.advanced.data.measurements.map(r => [r.ageMonths, r.boneAgeYears ?? null])};
+  }
+  // Ta sama liczba wpisana omyłkowo przy starszym pomiarze jest wskazaniem lekarza. Kończy się z poprawką, a wynik wizyty 138 mies. zostaje.
+  const POMYLKA = [128, {boneAgeYears: 9}];
+  it.each([
+    ['poprawiona na 8,5', 8.5, {boneAgeYears: 8.5}, [[128, 8.5], [138, 9]]],
+    ['skasowana', null, {boneAgeYears: null}, [[128, null], [138, 9]]],
+  ])('pomyłka przy starszym pomiarze, %s', async (_nazwa, dotad, zmiana, wiersze) => {
+    for (const ile of [0, 1, 2]) expect(await poprawki([[128, 131.8, 32.7, dotad]], [POMYLKA, [128, zmiana]].slice(0, ile), [POMYLKA, [128, zmiana]].slice(ile))).toEqual({badanie: [9, 138], wiersze});
+  });
+  it.each([[true], [false]])('wcześniejszy pomiar z tą samą liczbą, ale przed innym wynikiem, nie odbiera badania pierwszemu (bez identyfikatora: %s)', async bezNumeru => {
+    const trzy = [[110, 127.3, 30.9, 8], [120, 129.8, 31.9, 8.5], [128, 131.8, 32.7, 9, bezNumeru]], obie = nowe => [[110, {boneAgeYears: 9}], [128, nowe]];
+    for (const ile of [0, 1, 2]) expect((await poprawki(trzy, obie({height: 132.3}).slice(0, ile), obie({height: 132.3}).slice(ile))).badanie).toEqual([9, 128]);
+    expect((await poprawki(trzy, obie({ageMonths: 129}), [])).badanie).toEqual([9, 129]);
+  });
+});
+
 describe('kontekst zapisywanej wizyty zostaje', () => {
   it('wiek kostny wpisany w tej wizycie się nie zmienia, a „ostatni znany” idzie za przyjętym pomiarem', async () => {
     const dzis = st(9.5, 141, {id: 'b-dzis'});

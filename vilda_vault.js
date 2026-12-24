@@ -14992,6 +14992,8 @@ function MeasurementMergeVisit(payload, own, other, ours, theirs, stats) {
       if (years !== null && (BbaLata(row) === null || linked && !qe(own?.advanced).some(item => item?.uid === uid))) row.boneAgeYears = years;
     }
     if (note !== null && !row.arrowEnabled) Object.assign(row, {arrowEnabled: true, arrowComment: note});
+    // Its treatment point needs an identifier to follow. This one still says that the measurement is an older one.
+    if (!row.uid && uid && points.size && payload.ghTherapyPoints.some(point => point?.measurementUid === uid)) row.uid = 'm-para-' + ne();
     return {uid: row.uid ?? null};
   }
   const added = {ageYears: month / 12, ageMonths: month, height, weight, ...(years !== null && {boneAgeYears: years}),
@@ -15002,39 +15004,60 @@ function MeasurementMergeVisit(payload, own, other, ours, theirs, stats) {
   stats.rows += 1;
   return {uid: added.uid};
 }
-// P-LACZENIE-POMIAROW joins two equal older measurements into one, which keeps this record's identifier. "Sprawdź pomiary" gives
-// such a measurement another one in each record. Returns {the other record's identifier: the kept one} for the lists below.
-function MeasurementMergedUids(payload, other) {
-  const older = row => /^m-(review|para)-/.test(row?.uid || ''), rows = qe(other.advanced).filter(older), uids = {};
-  const free = qe(payload.advanced).filter(row => older(row) && !rows.some(item => item.uid === row.uid));
-  const joined = rows.filter(row => !qe(payload.advanced).some(item => item?.uid === row.uid));
-  for (const exact of [true, false]) for (const row of joined) {
-    const at = uids[row.uid] ? -1 : free.findIndex(item => GrowthSameRow(item, row, exact));
-    if (at >= 0) uids[row.uid] = free.splice(at, 1)[0].uid;
+// P-LACZENIE-POMIAROW joins two equal older measurements into one, with the identifier of either record: "Sprawdź pomiary"
+// gives such a measurement another one in each. Pairs every measurement of `record` with the joined one, by the same rule.
+function MeasurementJoined(payload, record) {
+  const older = row => !row.uid || /^m-(review|para)-/.test(row.uid), rows = qe(record?.advanced), pairs = new Map();
+  for (const row of rows) {
+    const same = row.uid && qe(payload.advanced).find(item => item.uid === row.uid);
+    if (same) pairs.set(row, same);
   }
-  return uids;
+  const taken = new Set(pairs.values()), free = qe(payload.advanced).filter(row => older(row) && !taken.has(row));
+  for (const exact of [true, false]) for (const row of rows) {
+    const at = pairs.has(row) || !older(row) ? -1 : free.findIndex(item => GrowthSameRow(item, row, exact));
+    if (at >= 0) pairs.set(row, free.splice(at, 1)[0]);
+  }
+  return pairs;
+}
+// The record as the joined history knows it: a measurement that gained an identifier has it, and the lists name it by it.
+// An entry with a month alone stands for the measurements of that month which the lists do not name by an identifier.
+function MeasurementIdentified(record, context, pairs) {
+  const rows = [...pairs], payload = JSON.parse(JSON.stringify(record || {}));
+  qe(payload.advanced).forEach((row, i) => {
+    const kept = pairs.get(qe(record.advanced)[i]);
+    if (!row.uid && kept?.uid) row.uid = kept.uid;
+  });
+  const undated = (context?.undated || []).map(item => {
+    const named = new Set(['copies', 'first', 'named'].flatMap(key => item[key] || []).map(entry => entry.uid).filter(Boolean));
+    const follow = entry => {
+      const here = entry.uid ? [] : rows.filter(([row]) => tn(row) === entry.atAgeMonths && !named.has(row.uid)).map(([, kept]) => kept.uid);
+      return here.length && here.every(Boolean) ? here.map(uid => ({...entry, uid})) : [entry];
+    };
+    return Object.fromEntries(Object.entries(item).map(([key, value]) => [key, Array.isArray(value) ? value.flatMap(follow) : value]));
+  });
+  return {payload, kontekst: context?.undated ? {...context, undated} : context};
 }
 // Its bone age is then read by the same rule as in one record. The lists each record already has stay in force.
 function MeasurementStudyMerge(payload, own, other, stats) {
   if (MeasurementUseBasic()) return;
   const rule = v.VildaTempoWzrastania, saved = record => record?.advanced ? MeasurementStudyCurrent(record, MeasurementStudyCopies(record)) : null;
   let ours = saved(own);
-  const theirs = saved(other), uids = MeasurementMergedUids(payload, other), theirUid = MeasurementCurrentUid(other);
-  const {uid, current} = MeasurementMergeVisit(payload, own, other, ours, theirs, stats);
+  const theirs = saved(other), ownRows = MeasurementJoined(payload, own), theirRows = MeasurementJoined(payload, other), uids = {};
+  const theirUid = MeasurementCurrentUid(other), {uid, current} = MeasurementMergeVisit(payload, own, other, ours, theirs, stats);
+  // {the other record's identifier: the kept one}
+  for (const [row, kept] of theirRows) if (row.uid) uids[row.uid] = kept.uid;
   if (theirUid) uids[theirUid] = uid;
-  // A treatment point of the other record follows its measurement to the kept one. Otherwise the history has it twice.
-  for (const point of payload.ghTherapyPoints || []) {
-    const kept = uids[point?.measurementUid];
-    if (kept) point.measurementUid = kept;
-    else if (kept === null) delete point.measurementUid;
-  }
+  // A treatment point and the intake copy of the other record follow their measurement to the kept one. Otherwise the history
+  // has it twice, and a later correction leaves the intake copy behind.
+  for (const point of payload.ghTherapyPoints || []) if (uids[point?.measurementUid]) point.measurementUid = uids[point.measurementUid];
+  for (const row of payload.intake?.history || []) if (uids[row?.uid]) row.uid = uids[row.uid];
   // A result this visit's field held from another month stays as the last known one.
   if (current) ours = {version: 1, ...ours, last: ours?.current || ours?.last || null, current};
   const known = theirs && [theirs.current, theirs.last].some(study => study && study.source !== 'history');
   const undated = context => !!context && ([context.current, context.last].some(study => study?.source === 'legacy') || !!context.undated);
   if (!rule?.scalonyKontekst || !known && !undated(theirs) && !undated(ours)) return;
-  MeasurementStudySet(payload, rule.scalonyKontekst(payload, {payload: own || {}, kontekst: ours, uid: MeasurementCurrentUid(own)},
-    {payload: other, kontekst: theirs, uid, numery: uids}));
+  MeasurementStudySet(payload, rule.scalonyKontekst(payload, {...MeasurementIdentified(own, ours, ownRows), uid: MeasurementCurrentUid(own)},
+    {...MeasurementIdentified(other, theirs, theirRows), uid, numery: uids}));
 }
 function MeasurementStudySet(payload, context) {
   const advanced = payload.advanced ||= {}, data = advanced.data ||= {}, latest = context.current || context.last;

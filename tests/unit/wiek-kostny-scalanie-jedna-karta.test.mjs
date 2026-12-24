@@ -12,13 +12,13 @@ const wizytaId = nr => `${nr}1111111-2222-4333-8444-555555555555`, uidWizyty = n
 const wzrost = miesiac => 100 + miesiac / 4, BEZ_WYMIAROW = {height: null, weight: null};
 
 // Karta: { m: wiek ostatniej wizyty, rows: [[miesiąc, wiek kostny]], pole: wiek kostny w polu wizyty, ctx, skalar, punkty, user }.
-function karta({m, rows = [], ctx = null, skalar = null, punkty = [], user = {}, data = {}}, nr) {
+function karta({m, rows = [], ctx = null, skalar = null, punkty = [], user = {}, data = {}, intake}, nr) {
   const boneAgeContext = ctx && {boneAgeContext: ctx}, zapisany = skalar ?? (ctx?.current || ctx?.last)?.years;
   return kopia({name: 'Testowa Kostka', user: {firstName: 'Kostka', lastName: 'Testowa', sex: 'F', age: Math.floor(m / 12), ageMonths: m % 12, height: wzrost(m), weight: 29.5, ...user},
     visit: {version: 1, visitId: wizytaId(nr), patientId: null, clinicalDateISO: '2026-06-17', createdAtISO: '2026-06-17T08:00:00.000Z', origin: 'explicit'},
     advanced: {boneAgeYears: skalar ?? ctx?.current?.years ?? null, ...boneAgeContext, data: {...boneAgeContext, boneAgeMonths: zapisany ? zapisany * 12 : null,
       measurements: rows.map(r => Array.isArray(r) ? wiersz(r[0], r[1] ?? null, {uid: `r${nr}-${r[0]}`}) : r), ...data}},
-    ghTherapyPoints: punkty});
+    ghTherapyPoints: punkty, ...(intake && {intake})});
 }
 async function sejf(plan = 'pro') {
   const d = await urzadzenie({krypto: false});
@@ -221,7 +221,7 @@ describe('pomiar ostatniej wizyty drugiej karty', () => {
   it.each([
     ['dawny pomiar z „Sprawdź pomiary” w obu kartach', {rows: [wiersz(120, null, {uid: 'm-review-a'})]}, {rows: [wiersz(120, null, {uid: 'm-review-b'})]}, 120, 'm-review-b', 'm-review-a'],
     ['pomiar ostatniej wizyty, w docelowej wiersz', {rows: [wiersz(130, null, {uid: 'm-x', height: wzrost(130), weight: 29.5})]}, {}, 130, uidWizyty(1), 'm-x'],
-    ['pomiar ostatniej wizyty, w docelowej wiersz bez identyfikatora', {rows: [wiersz(130, null, {uid: undefined, height: wzrost(130), weight: 29.5})]}, {}, 130, uidWizyty(1), undefined],
+    ['pomiar ostatniej wizyty, w docelowej wiersz bez identyfikatora', {rows: [wiersz(130, null, {uid: undefined, height: wzrost(130), weight: 29.5})]}, {}, 130, uidWizyty(1), expect.stringMatching(/^m-para-/)],
     ['pomiar ostatniej wizyty, w docelowej ta sama wizyta', {m: 130}, {}, 130, uidWizyty(1), uidWizyty(2)],
   ])('punkt GH drugiej karty wskazuje pomiar, który został: %s', async (_nazwa, docelowa, zrodlo, miesiac, przed, po) => {
     const s = await sejf(), w = (zrodlo.rows || [{height: wzrost(130), weight: 29.5}])[0];
@@ -229,12 +229,32 @@ describe('pomiar ostatniej wizyty drugiej karty', () => {
     const c = await s.zapisz({m: 142, ...docelowa}, 2), z = await s.zapisz({m: 130, ...zrodlo, punkty: [p]}, 1);
     await s.v.mergePatients(z, c);
     const g = await s.glowa(c);
-    expect(g.ghTherapyPoints[0].measurementUid).toBe(po);
+    expect(g.ghTherapyPoints[0].measurementUid).toEqual(po);
     expect(s.win.VildaGrowthHistory.tempoMeasurements(g).filter(r => r.ageMonths === miesiac)).toHaveLength(docelowa.m === miesiac ? 0 : 1);
     // Badanie jest jedno, a wersja zapisana w drugiej karcie zostaje bez zmian.
     expect(await s.badanie(c, docelowa.m ?? 142)).toEqual([9, miesiac, false]);
     const wersje = (await s.v.getPatient(c)).snapshots.flatMap(x => x.payload.ghTherapyPoints || []).map(x => x.measurementUid);
     expect(wersje).toContain(przed);
+  });
+
+  // Karta wpisuje do punktu z wizyty jej dzień, a wiersz docelowej dnia nie ma. Dawny pomiar nadal łączy się potem po treści.
+  it.each([['jeden punkt z dniem pomiaru', ['g1']], ['dwa punkty tego pomiaru', ['g1', 'g2']]])('pomiar ostatniej wizyty jest w docelowej wierszem bez identyfikatora: %s, tempo zostaje', async (_nazwa, numery) => {
+    const s = await sejf(), dawny = () => wiersz(130, null, {uid: undefined, height: wzrost(130), weight: 29.5}), miesiace = p => s.win.VildaGrowthHistory.tempoMeasurements(p).map(r => r.ageMonths);
+    const punkty = numery.map(id => punkt(id, 130, null, {measurementUid: uidWizyty(1), height: wzrost(130), weight: 29.5, dose: 0.03, dateISO: '2025-06-17'}));
+    const c = await s.zapisz({m: 142, rows: [dawny()]}, 2), z = await s.zapisz({m: 130, user: {measuredAtISO: '2025-06-17'}, punkty}, 1), trzecia = await s.zapisz({m: 141, rows: [dawny()]}, 3);
+    await s.v.mergePatients(z, c);
+    expect(miesiace(await s.glowa(c))).toEqual([130]);
+    await s.v.mergePatients(trzecia, c);
+    expect(miesiace(await s.glowa(c))).toEqual([130, 141]);
+  });
+
+  it('kopia pomiaru w „Szacowanym spożyciu energii” drugiej karty też idzie za nim, więc obejmuje ją późniejsza poprawka masy', async () => {
+    const s = await sejf(), dawny = uid => wiersz(128, null, {uid, height: 132, weight: 29.5});
+    const z = await s.zapisz({m: 134, rows: [dawny('m-review-b')], intake: {estKcalPerDay: 1800, history: [{uid: 'm-review-b', ageMonths: 128, ageYears: 128 / 12, height: 132, weight: 29.5}]}}, 1);
+    const c = await s.zapisz({m: 140, rows: [dawny('m-review-a')]}, 2);
+    await s.v.mergePatients(z, c);
+    await s.popraw(c, 128, {weight: 27.5});
+    expect((await s.glowa(c)).intake).toMatchObject({estKcalPerDay: null, history: [{uid: 'm-review-a', weight: 27.5}]});
   });
 
   it('w Free scalanie zostaje bez zmian', async () => {
@@ -328,9 +348,10 @@ describe('wiek kostny karty po scaleniu', () => {
     }
   });
 
-  // Ten sam pacjent zapisany dwa razy, a „Sprawdź pomiary” nadało dawnym pomiarom w każdej karcie inne identyfikatory.
-  it.each([['„Sprawdź pomiary” w obu kartach', 'm-review-'], ['bez identyfikatorów', null]])('wspólne dawne pomiary (%s): liczba po innym wyniku, który zna tylko druga karta, jest osobnym badaniem', async (_nazwa, numer) => {
-    const s = await sejf(), r = (k, m, lata) => wiersz(m, lata, {uid: numer ? `${numer}${k}-${m}` : undefined});
+  // Ten sam pacjent zapisany dwa razy, a „Sprawdź pomiary” nadało dawnym pomiarom w każdej karcie inne identyfikatory albo tylko w jednej.
+  const NUMERY = [['„Sprawdź pomiary” w obu kartach', 'ab'], ['bez identyfikatorów', ''], ['„Sprawdź pomiary” tylko w pierwszej', 'a'], ['„Sprawdź pomiary” tylko w drugiej', 'b']];
+  it.each(NUMERY)('wspólne dawne pomiary (%s): liczba po innym wyniku, który zna tylko druga karta, jest osobnym badaniem', async (_nazwa, numery) => {
+    const s = await sejf(), r = (k, m, lata) => wiersz(m, lata, {uid: numery.includes(k) ? `m-review-${k}-${m}` : undefined});
     const a = {m: 139, rows: [r('a', 112, 9), r('a', 138, 9)], ctx: kontekst(dawna(9, 139))};
     const b = {m: 145, rows: [r('b', 112, 9), wiersz(118, 8.5, {uid: undefined}), r('b', 138, 9)], ctx: kontekst(dawna(9, 145))};
     for (const [zrodlo, cel] of [[[a, 1], [b, 2]], [[b, 2], [a, 1]]]) {
@@ -342,6 +363,25 @@ describe('wiek kostny karty po scaleniu', () => {
       const {advanced: {data: {measurements}}} = await s.glowa(c);
       expect(measurements.filter(x => x.boneAgeYears).map(x => [x.ageMonths, x.boneAgeYears])).toEqual([[112, 9], [118, 8.5], [138, 9]]);
       expect(await s.badanie(c, 146)).toEqual([9, 138, true]);
+    }
+  });
+
+  // Druga karta zna ten pomiar jako kopię. Wskazanie lekarza ma pierwszeństwo także wtedy, gdy zapisano je samym miesiącem,
+  // a pomiar dostał identyfikator dopiero później: po „Sprawdź pomiary” albo po scaleniu.
+  it.each([...NUMERY.map(x => [...x, false]), ['„Sprawdź pomiary” w pierwszej dopiero po wskazaniu', 'b', true]])('wspólne dawne pomiary (%s): pomiar wskazany przez lekarza w pierwszej karcie zostaje badaniem', async (_nazwa, numery, potem) => {
+    const s = await sejf(), uid = (k, m) => numery.includes(k) ? `m-review-${k}-${m}` : undefined, rows = k => [120, 134].map(m => wiersz(m, 9, {uid: uid(k, m)}));
+    const a = {m: 142, rows: rows('a'), ctx: kontekst(null, dawna(9, 134))}, b = {m: 138, rows: rows('b'), ctx: kontekst(null, dawna(9, 134))};
+    for (const odwrotnie of [false, true]) {
+      const idA = await s.zapisz(a, 1), idB = await s.zapisz(b, 2), p = kopia(await s.glowa(idA));
+      p.advanced.boneAgeContext = kopia(s.T.potwierdzBadanie(p.advanced.boneAgeContext, {years: 9, uid: uid('a', 134) || null, atAgeMonths: 134}, s.T.badaniaZapisu(p).kopie));
+      p.advanced.data.boneAgeContext = kopia(p.advanced.boneAgeContext);
+      if (potem) p.advanced.data.measurements.forEach(r => { r.uid = 'm-review-a-' + r.ageMonths; });
+      await s.v.savePatient(p, {patientId: idA, dedup: false});
+      await s.nowaWizyta(idB, 139); // karta ma już spis kopii
+      expect([await s.badanie(idA, 142), await s.badanie(idB, 142)]).toEqual([[9, 134, false], [9, 120, true]]);
+      const [z, c] = odwrotnie ? [idA, idB] : [idB, idA];
+      await s.v.mergePatients(z, c);
+      expect(await s.badanie(c, 142)).toEqual([9, 134, false]);
     }
   });
 

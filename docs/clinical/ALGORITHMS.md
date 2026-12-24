@@ -16116,7 +16116,8 @@ w `tools/wiek-kostny-zapis-vault.fragment.txt`. Blok natywny bez zmian.
 **Poza zakresem.** Bez zmian zostają:
 - punkt GH zmieniony na innym urządzeniu (dawka, wiek kostny, nowy punkt):
   zapis ze starszej kopii cofa bez pytania. O wzrost i masę poprzedniej
-  wizyty okno w PRO pyta od 2026-12-23 (P-BRAMA-WIEK-DZIEN);
+  wizyty okno w PRO pyta od 2026-12-23 (P-BRAMA-WIEK-DZIEN), ale nie wtedy, gdy
+  jej pomiar jest punktem leczenia GH (P-WIEK-KOSTNY-ODCZYT, „Poza zakresem”);
 - wiek kostny usunięty gdzie indziej w nowej wizycie, a nie w tej, z której
   otwarto formularz: wartość z formularza zostaje bez pytania;
 - wzrost albo masa wiersza zmienione w wizycie zapisanej wcześniej niż
@@ -16377,8 +16378,9 @@ pierwszeństwo przed innym pomiarem z tego samego miesiąca.
   Wpis z identyfikatorem ma pierwszeństwo przed wpisem z samym miesiącem, a przy
   równej dokładności wskazanie przed pierwszym pomiarem i kopią. Wpis w `named`
   z `przyjete: true` nie jest wskazaniem lekarza: to pierwszy pomiar bez
-  identyfikatora po poprawce wieku. Jego data nadal jest przyjęta, dopóki lekarz
-  go nie wskaże.
+  identyfikatora po poprawce. Jego data nadal jest przyjęta, dopóki lekarz go nie
+  wskaże. Jak każdy pierwszy pomiar ustępuje wcześniejszemu z tą samą liczbą,
+  który lekarz wskazał, chyba że między nimi stoi inny wynik (krok 4).
 - Dawny wiersz mógł dostać identyfikator od sejfu: `m-para-…` (P-ZGODNA-KOPIA)
   albo `m-review-…` („Sprawdź pomiary”). Ten sam pomiar z dawnego pliku JSON albo
   z urządzenia bez aktualizacji ma inny numer. Pomiar z takim numerem, którego
@@ -16468,11 +16470,16 @@ pierwszeństwo przed innym pomiarem z tego samego miesiąca.
   ten inny wynik. Wyjątek: druga karta ma ten sam pomiar z tą liczbą i zna wynik
   sprzed niego. Wtedy ta liczba jest osobnym badaniem, tak jak w drugiej karcie.
 - Takie same dawne pomiary obu kart to jeden pomiar (P-LACZENIE-POMIAROW). „Sprawdź
-  pomiary” nadaje im w każdej karcie inny identyfikator, a po scaleniu zostaje ten
-  z karty docelowej. Spis kopii, wskazanie lekarza i punkt GH drugiej karty
-  przechodzą na ten identyfikator, tak samo jak przy pomiarze ostatniej wizyty.
+  pomiary” nadaje im w każdej karcie inny identyfikator, a po scaleniu zostaje
+  jeden: z karty docelowej, a gdy ona go nie ma, z drugiej. Spis kopii
+  i wskazanie lekarza z obu kart przechodzą na ten identyfikator, także gdy karta
+  zapisała je samym miesiącem. Wynik nie zależy więc od tego, w której karcie
+  użyto „Sprawdź pomiary”. Za pomiarem idą też punkt GH drugiej karty i kopia
+  w „Szacowanym spożyciu energii”, tak samo przy pomiarze jej ostatniej wizyty.
   Inaczej punkt GH i jego pomiar byłyby dwoma pomiarami z jednego miesiąca i tempa
-  wzrastania by nie było.
+  wzrastania by nie było, a poprawka masy omijałaby kopię w „Spożyciu”. Gdy taki
+  pomiar nie ma identyfikatora w żadnej karcie, a wskazuje go punkt GH, dostaje
+  `m-para-…`, czyli nadal łączy się po treści.
 - Liczba wpisywana w polu wizyty liczy się dopiero w całości: „9” na początku
   „9,5” niczego nie potwierdza. Dawna wartość zastąpiona w polu nowym wynikiem
   zostaje w karcie tylko wtedy, gdy stoi też przy innym pomiarze. Gdy miała ją
@@ -16496,8 +16503,12 @@ pierwszeństwo przed innym pomiarem z tego samego miesiąca.
   liczbę, która przy każdym nowym pomiarze wyglądała na jego wynik. Tak samo
   zamyka wizytę bez wzrostu i masy, która nie zostawia wiersza: jej badanie
   zostaje jako „ostatni znany” ze swoim wiekiem. Gdy wizyta nie ma zapisanego
-  wieku, liczba zostaje bez czasu. Kopii do wiersza aplikacja nie wpisuje. Dawna wartość zostaje w karcie jako „ostatni znany”
-  (`boneAgeContext.last`, `source: 'legacy'`), a pomiar ustala zasada z kroku 4.
+  wieku, liczba zostaje bez czasu. Kopii do wiersza aplikacja nie wpisuje.
+  Wyjątek: wizyta była pierwszym pomiarem z dawną liczbą, zanim lekarz wskazał
+  wcześniejszy. Jej wiersz zachowuje liczbę, tak jak inne dawne wiersze z kopią,
+  więc gdy lekarz cofnie wskazanie, badaniem jest znowu ona. Dawna wartość
+  zostaje w karcie jako „ostatni znany” (`boneAgeContext.last`,
+  `source: 'legacy'`), a pomiar ustala zasada z kroku 4.
   Badanie znane tylko z „ostatniego znanego” (np. z wizyty bez wzrostu i masy)
   nie ustępuje wartości z zamykanej wizyty, gdy to ono się liczy.
 - Wiek dziecka poprawiony po wpisaniu wyniku: badanie zapisane z wiekiem
@@ -16798,6 +16809,12 @@ wieku kostnego: woła `badaniaZapisu`. Blok natywny bez zmian.
   nie liczy żadnej;
 - punkty GH zmienione w innym oknie: otwarta wizyta widzi je dopiero po ponownym
   otwarciu;
+- wzrost, masa albo wiek ostatniej wizyty poprawione w innym oknie albo na innym
+  urządzeniu, gdy ten pomiar jest też punktem leczenia GH, a następna wizyta jest
+  już otwarta: jej zapis nie pyta i zostawia w historii dawny wzrost i masę
+  z punktu, także bez wyniku badania wpisanego razem z tą poprawką. Poprawka
+  zostaje tylko w zapisie tamtej wizyty. Tak było przed tą zmianą. Do naprawy
+  osobno, razem z punktem GH zmienionym na innym urządzeniu;
 - dwa punkty GH z jednym identyfikatorem w różnych miesiącach (uszkodzony albo
   importowany zapis): Karta i Historia widzą tylko pierwszy;
 - własny wiersz wizyty bez daty: Historia pokazuje go jako osobny wpis;
@@ -16842,7 +16859,8 @@ wieku kostnego: woła `badaniaZapisu`. Blok natywny bez zmian.
   kolejnościach, w wymienionych układach i w 120 losowych parach; trzy karty,
   pomiar ostatniej wizyty w historii i w tempie, ten sam pomiar w obu kartach
   (także bez masy, z dwoma pasującymi wpisami i z odbiciem punktu GH), wspólne
-  dawne pomiary z różnymi identyfikatorami i punkt GH, który je wskazuje, wizyta bez
+  dawne pomiary z identyfikatorem w obu kartach, w jednej albo w żadnej, pomiar
+  wskazany przez lekarza, punkt GH i kopia w „Spożyciu” przy takim pomiarze, wizyta bez
   wzrostu i masy, inny wynik z miesiąca ostatniej wizyty, formularz otwarty przed scaleniem, wcześniejsza wizyta karty
   docelowej, pacjent zapisany dwa razy z pomiarem usuniętym w jednej karcie, ten
   sam pomiar z wynikiem tylko w jednej karcie;

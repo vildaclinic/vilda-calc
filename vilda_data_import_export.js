@@ -4652,10 +4652,7 @@ function aa(e,original=e){if(!e||typeof e!="object"||growthPending())return;var 
       BaVersioned = !!(BaContext && BaContext.version === 1);
     // P-WIEK-KOSTNY-ODCZYT: dawna wartość bez daty badania należy do pierwszego pomiaru, przy którym stoi.
     // Do wiersza historii trafia tylko wtedy, gdy jest nim ta wizyta. Jej kopii nie wpisujemy.
-    if (!freeGrowth()) {
-      const BaStudy = r.VildaTempoWzrastania?.badaniaZapisu?.(e)?.wizyta;
-      h = r.VildaBoneAge?.visitYearsFor?.(BaAdvanced, s) ?? (BaStudy?.zrodlo === "wizyta" ? BaStudy.lata : null);
-    }
+    if (!freeGrowth()) h = r.VildaBoneAge?.visitYearsFor?.(BaAdvanced, s) ?? r.VildaTempoWzrastania?.badaniaZapisu?.(e)?.doWiersza ?? null;
     else if (r.VildaBoneAge && typeof r.VildaBoneAge.currentYearsFor === "function")
       h = r.VildaBoneAge.currentYearsFor(BaAdvanced, s);
     else if (!BaVersioned && typeof BaAdvanced.boneAgeYears === "number" && Number.isFinite(BaAdvanced.boneAgeYears))
