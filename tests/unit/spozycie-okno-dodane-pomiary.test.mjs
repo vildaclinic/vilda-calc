@@ -121,32 +121,96 @@ describe('P-SPOZYCIE-OKNO: pomiary dodane w oknie „Szacowane spożycie energii
     expect(test.win).toMatchObject({ __vildaIntakePalTouched: true, __vildaIntakePalDefault: null });
   });
 
-  it('usuwany pomiar, który łączenie tabel zdążyło zdjąć samo, nie przerywa reszty zmian', () => {
-    const test = formularz({ wzrastanie: [L12, L10], polaczone: true }), biezacy = ['13', '0', '158', '46'];
-    // Kopia bieżącej wizyty bez identyfikatora, jak w dawnych zapisach. Łączenie tabel usuwa ją przy następnym dodaniu.
+  /** Kopia bieżącej wizyty bez identyfikatora, jak w dawnych zapisach. `kosc`: ma wiek kostny we „Wzrastaniu”. */
+  const BIEZACY = ['13', '0', '158', '46'];
+  function dawnaKopia({ kosc = false, wzrastanie = [L12, L10] } = {}) {
+    const test = formularz({ wzrastanie, polaczone: true });
     for (const [id, tabela, i] of [['advMeasurements', 'wzrastanie', 0], ['intakeMeasurements', 'spozycie', 1]]) {
       const row = test.win.document.getElementById(id).children[i];
       delete row.dataset.measurementUid;
-      POLA[tabela].forEach((klasa, pole) => { row.querySelector('.' + klasa).value = biezacy[pole]; });
+      POLA[tabela].forEach((klasa, pole) => { row.querySelector('.' + klasa).value = BIEZACY[pole]; });
     }
-    expect(test.widoczne()).toEqual(tekst(biezacy, L10));
-    expect(test.zastosuj(rows => nowy(L11)(rows.filter(row => row.locked || row.values.ageYears === '10')))).toBe(true);
+    if (kosc) {
+      const pole = test.win.document.createElement('input');
+      Object.assign(pole, { className: 'adv-bone-age', value: '12.5' });
+      test.win.document.getElementById('advMeasurements').children[0].appendChild(pole);
+    }
+    return test;
+  }
+  const bez = (...lata) => rows => rows.filter(row => row.locked || !lata.includes(row.values.ageYears));
+  const zastosowano = test => [test.pal.value, test.win.calcEstimatedIntake, test.win.update, test.win.vildaPersistScheduleSave,
+    test.win.VildaDataImportExport.scheduleMainSessionSave].map(x => typeof x === 'string' ? x : x.mock.calls.length);
+
+  it('usuwany pomiar, który łączenie tabel zdążyło zdjąć samo, nie przerywa reszty zmian', () => {
+    const test = dawnaKopia();
+    expect(test.widoczne()).toEqual(tekst(BIEZACY, L10));
+    expect(test.zastosuj(rows => nowy(L11)(bez('13')(rows)))).toBe(true);
     expect(test.wynik()).toEqual(tekst(L10, L11));
   });
 
-  it('usuwany pomiar z wiekiem kostnym, który łączenie tabel odtworzyło jako kopię, nie znika po cichu z listy zmian', () => {
-    const test = formularz({ wzrastanie: [L12, L10], polaczone: true }), biezacy = ['13', '0', '158', '46'];
-    for (const [id, tabela, i] of [['advMeasurements', 'wzrastanie', 0], ['intakeMeasurements', 'spozycie', 1]]) {
-      const row = test.win.document.getElementById(id).children[i];
-      delete row.dataset.measurementUid;
-      POLA[tabela].forEach((klasa, pole) => { row.querySelector('.' + klasa).value = biezacy[pole]; });
-    }
-    const kosc = test.win.document.createElement('input');
-    Object.assign(kosc, { className: 'adv-bone-age', value: '12.5' });
-    test.win.document.getElementById('advMeasurements').children[0].appendChild(kosc);
-    // Pomiar z wiekiem kostnym zostaje we „Wzrastaniu”, więc okno odmawia i lekarz dostaje komunikat.
-    expect(test.zastosuj(rows => nowy(L11)(rows.filter(row => row.locked || row.values.ageYears === '10')))).toBe(false);
-    expect(test.widoczne()).toEqual(expect.arrayContaining(tekst(biezacy, L10, L11)));
+  it.each(['46', '46.0'])('usuwany pomiar z wiekiem kostnym, który łączenie tabel odtworzyło: reszta zmian jest zastosowana, a okno mówi o pomiarze (masa %s)', masa => {
+    const test = dawnaKopia({ kosc: true, wzrastanie: [L12, L9, L10] });
+    test.win.document.getElementById('intakeMeasurements').children[1].querySelector('.intake-wt').value = masa;
+    expect(test.zastosuj(rows => nowy(L11)(bez('13', '9')(rows)), '1.8')).toBe(false);
+    expect(test.widoczne().filter(row => row !== '///').sort()).toEqual(tekst(L10, L11, BIEZACY));
+    expect(zastosowano(test)).toEqual(['1.8', 1, 1, 1, 1]);
+    // Po ponownym otwarciu okna usunięcie samej kopii wystarcza.
+    expect(test.zastosuj(bez('13'))).toBe(true);
+    expect(test.wynik()).toEqual(tekst(L10, L11));
+  });
+
+  it('kopia bieżącego pomiaru usunięta obok takiego samego pomiaru z identyfikatorem to nie jest pomiar odtworzony', () => {
+    const test = dawnaKopia({ wzrastanie: [L12, BIEZACY] });
+    let usunieta = false;
+    expect(test.zastosuj(rows => nowy(L11)(rows.filter(row => row.locked || row.uid || (usunieta = true, false))))).toBe(true);
+    expect(usunieta).toBe(true);
+    expect(test.wynik()).toEqual(tekst(L11, BIEZACY));
+  });
+
+  it('kopia bieżącego pomiaru usunięta i wpisana od nowa zostaje jednym pomiarem z identyfikatorem, bez komunikatu', () => {
+    const test = dawnaKopia();
+    expect(test.zastosuj(rows => nowy(BIEZACY)(bez('13')(rows)))).toBe(true);
+    expect(test.wynik()).toEqual(tekst(L10, BIEZACY));
+  });
+
+  it('usunięcie pustego wiersza, gdy zostaje drugi pusty, nie daje komunikatu', () => {
+    const test = formularz({ wzrastanie: [L10] });
+    expect(test.zastosuj(nowy(L10, L9))).toBe(true);
+    test.win.intakeAddRow(); test.win.intakeAddRow();
+    expect(test.widoczne().filter(row => row === '///').length).toBeGreaterThan(1);
+    let puste = 0;
+    expect(test.zastosuj(rows => nowy(L11)(rows.filter(row => row.locked || row.values.ageYears || puste++ > 0)), '1.8')).toBe(true);
+    expect(test.wynik()).toEqual(tekst(L9, L10, L11));
+    expect(test.pal.value).toBe('1.8');
+  });
+
+  it.each([['po pomiarze', false], ['przed pomiarem', true]])('usunięcie jedynego pomiaru i pustego wiersza %s nie daje komunikatu, choć tabela zostawia pusty wiersz', (_opis, najpierwPusty) => {
+    const test = formularz({ wzrastanie: [L10], polaczone: true }), pusty = test.win.intakeAddRow();
+    if (najpierwPusty) pusty.parentNode.insertBefore(pusty, pusty.parentNode.children[1]);
+    expect(test.widoczne()).toEqual(najpierwPusty ? ['///', L10.join('/')] : [L10.join('/'), '///']);
+    expect(test.zastosuj(rows => rows.filter(row => row.locked), '1.8')).toBe(true);
+    expect(test.widoczne()).toEqual(['///']);
+    expect(zastosowano(test)).toEqual(['1.8', 1, 1, 1, 1]);
+  });
+
+  it.each([['z dodanym pomiarem', [L11]], ['bez dodanego', []]])('usunięcie pustego wiersza nie usuwa pomiaru z „Wzrastania”, którego okno nie pokazało: %s', (_opis, dodane) => {
+    const test = formularz({ wzrastanie: [L10] });
+    test.win.intakeAddRow(undefined, { current: true }); test.win.intakeAddRow(); test.win.intakeAddRow();
+    expect(test.widoczne()).toEqual(['///', '///']);
+    let puste = 0;
+    expect(test.zastosuj(rows => nowy(...dodane)(rows.filter(row => row.locked || puste++ > 0)), '1.8')).toBe(true);
+    expect(test.wynik()).toEqual(tekst(L10, ...dodane));
+    expect(test.pal.value).toBe('1.8');
+  });
+
+  it('sam wzrost z „Wzrastania” w wieku usuwanego pomiaru to inny pomiar, więc nie daje komunikatu', () => {
+    const test = formularz({ wzrastanie: [L10], polaczone: true }), wzrost = ['10', '0', '141', ''];
+    const row = test.win.addAdvMeasurementRow();
+    row.dataset.measurementUid = 'wzrastanie-sam-wzrost';
+    POLA.wzrastanie.forEach((klasa, i) => { row.querySelector('.' + klasa).value = wzrost[i]; });
+    expect(test.widoczne()).toEqual(tekst(L10));
+    expect(test.zastosuj(rows => nowy(L11)(bez('10')(rows)))).toBe(true);
+    expect(test.wynik()).toEqual(tekst(wzrost, L11));
   });
 
   it('ten sam pomiar, który jest już we „Wzrastaniu”, a okno go nie pokazało, zostaje jeden', () => {

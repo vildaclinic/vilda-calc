@@ -286,13 +286,24 @@
     if (w.vildaHandleIntakeHistoryAdd() !== true) return false;
     const created = nativeRows().filter(row => !seen.has(row));
     const node = created.at(-1);
-    if (!node || Object.values(copyRow(node).values).some(Boolean)) return false;
+    if (!node || !blank(copyRow(node).values)) return false;
     // The window did not show these rows, so the doctor could enter the same measurement again.
     const twins = created.filter(row => !copyRow(row).gh && sameMeasurement(copyRow(row).values, values));
     const twin = twins.find(row => copyRow(row).values.weight !== '') || twins[0];
     if (twin && copyRow(twin).locked) return true;
     seen.add(twin || node);
     return write(twin || node, twin ? { ...copyRow(twin).values, weight: values.weight } : values);
+  }
+
+  function blank(values) {
+    return !Object.values(values).some(Boolean);
+  }
+
+  // Pairing can bring a removed measurement back as a new row, which the doctor must know about.
+  function recreated(removed, seen) {
+    const rows = nativeRows().filter(row => !seen.has(row)).map(copyRow).filter(row => !row.locked && !row.gh);
+    return removed.some(({ row: { values } }) => !blank(values)
+      && rows.some(row => sameMeasurement(row.values, values) && sameMeasurement(values, row.values)));
   }
 
   function apply(draft, isCurrent) {
@@ -310,12 +321,12 @@
     }
     for (const { node, row } of plan.remove) {
       if (!isCurrent()) return false;
-      if (!node.isConnected) {
-        // Pairing removed the row itself, or replaced it with a copy that would stay.
-        if (nativeRows().map(copyRow).some(live => !live.locked && sameValues(live.values, row.values))) return false;
-        continue;
-      }
-      if (copyRow(node).gh || w.vildaHandleIntakeHistoryRowRemove(node) !== true) return false;
+      const empty = blank(row.values);
+      // Pairing could remove the row, or fill an empty one with a measurement the window did not show.
+      if (!node.isConnected || empty && !blank(copyRow(node).values)) continue;
+      if (copyRow(node).gh) return false;
+      // The table keeps its last empty row, which is not a measurement.
+      if (w.vildaHandleIntakeHistoryRowRemove(node) !== true && !empty) return false;
     }
     if (!isCurrent()) return false;
     if (pal.value !== draft.pal) {
@@ -333,7 +344,7 @@
     if (!isCurrent()) return false;
     w.vildaPersistScheduleSave();
     w.VildaDataImportExport.scheduleMainSessionSave();
-    return true;
+    return !recreated(plan.remove, seen);
   }
 
   function historyCount(values) {

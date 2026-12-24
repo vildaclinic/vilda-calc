@@ -39397,8 +39397,14 @@ zmieniony, więc okno uznawało szkic za nieaktualny i zamykało się bez słowa
 4. Inne wartości w tym samym wieku nie nadpisują niczego. Zostają oba pomiary, a lekarz widzi je po ponownym otwarciu
    okna.
 5. Gdy zmian nie da się zastosować w całości, okno pokazuje komunikat: „Nie udało się zastosować wszystkich zmian.
-   Otwórz to okno ponownie i sprawdź wpisane dane.” Tak samo wtedy, gdy usuwany pomiar zostaje w tabeli: dawna kopia
-   bieżącego pomiaru bez identyfikatora, z wiekiem kostnym we „Wzrastaniu”, którą łączenie tabel tworzy od nowa.
+   Otwórz to okno ponownie i sprawdź wpisane dane.”
+6. Komunikat pojawia się także wtedy, gdy usuwany pomiar zostaje w tabeli. Dotyczy to dawnej kopii bieżącego pomiaru
+   bez identyfikatora, z wiekiem kostnym, strzałką lub komentarzem we „Wzrastaniu”. Gdy w tym samym zatwierdzeniu
+   lekarz doda pomiar albo usunie inny, łączenie tabel tworzy taką kopię od nowa. Reszta zmian jest wtedy zastosowana,
+   razem z PAL, obliczeniem i zapisem szkicu, a po ponownym otwarciu okna wystarczy usunąć samą kopię.
+7. Usunięcie pustego wiersza nie jest usunięciem pomiaru. Tabela może zostawić jeden pusty wiersz i nie jest to powód
+   do komunikatu. Gdy łączenie tabel wpisało w pusty wiersz pomiar z „Wzrastania”, którego okno nie pokazało, wiersz
+   zostaje.
 
 **Co się nie zmienia.** Wzory, PAL, progi, jednostki i to, które pomiary liczą się do spożycia. Parowanie obu tabel
 (P-TEMPO-GH-KOPIA, K13, P-PRO-HISTORY) i usuwanie pustych wierszy. Samo otwarcie okna, „Anuluj” i zamknięcie niczego
@@ -39436,14 +39442,14 @@ odtworzyć. Źródło medyczne: nie dotyczy.
 | brak | 12 l. 6 mies. 156 cm, 59 kg | brak wyniku i ostrzeżenia | 1470 kcal/d i „Szybka utrata masy ≥ 20% w 6 mies.” |
 
 **Strażnicy.**
-- `tests/unit/spozycie-okno-dodane-pomiary.test.mjs` (21): prawdziwe okno i prawdziwe łączenie tabel; dodanie jednego
+- `tests/unit/spozycie-okno-dodane-pomiary.test.mjs` (30): prawdziwe okno i prawdziwe łączenie tabel; dodanie jednego
   i kilku pomiarów, poprawka z usunięciem i PAL, PAL domyślny bez zmian, ten sam pomiar, uzupełnienie masy, inny
-  wzrost, masa albo miesiąc w tym samym wieku, punkt GH o tych samych wartościach, wiersz z cudzymi danymi, samo
-  otwarcie okna.
+  wzrost, masa albo miesiąc w tym samym wieku, punkt GH o tych samych wartościach, wiersz z cudzymi danymi, usuwanie
+  dawnej kopii bieżącego pomiaru i pustych wierszy, samo otwarcie okna.
 - `tests/e2e/spozycie-okno-dodane-pomiary.spec.mjs` (2): „Szybka ścieżka”, pomiar w oknie, we „Wzrastaniu” i w
   zapisanej wizycie z jednym identyfikatorem; komunikat przy niepełnym zastosowaniu zmian.
-- Kontrola negatywna (oba pliki okna sprzed zmiany): czerwone 19 z 21 jednostkowych i oba przeglądarkowe. Dwa
-  pozostałe (punkt GH, samo otwarcie okna) opisują zachowanie, które się nie zmienia.
+- Kontrola negatywna (oba pliki okna sprzed zmiany): czerwone 26 z 30 jednostkowych i oba przeglądarkowe. Cztery
+  pozostałe (punkt GH, samo otwarcie okna, dwa przypadki pustych wierszy) opisują zachowanie, które się nie zmienia.
 
 **Wersje.** SW 1.1.898, `vilda_home_tools.js` 12, `vilda_home_tools_intake.js` 7.
 
