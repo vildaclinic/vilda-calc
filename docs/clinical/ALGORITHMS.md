@@ -51671,6 +51671,112 @@ pierwszy raz w PR.
 wycofanie PR z nowymi numerami wersji; danych nie trzeba poprawiać, bo zmiana niczego nie zapisuje. Po cofnięciu wraca „odstawić” liczone od
 założonego czasu zwiększania dawki, a przy Mysimbie od 109. dnia.
 
+## Leczenie otyłości — tabela wpisów, sprawdzenie wpisu i przydział do cyklu jako czyste funkcje (P-OTYLOSC-WPISY-FUNKCJE, `vilda_otylosc_wpisy.js`, 2026-12-24)
+
+**Podstawa.** Plan `docs/OTYLOSC_DO_KARTY_PLAN.md`, etap 3, krok 3. Refaktoryzacja: reguły, które są dziś tylko
+w monitorze DocPro (`obesity_therapy_monitor.js`, w dużej części zminifikowany), dostają czytelną postać dla Karty
+pacjenta. **Pliku nie ładuje jeszcze żadna strona** i nie ma go w service workerze; monitor liczy nadal własnym kodem.
+
+**Funkcje (`window.VildaOtyloscWpisy`).** Bez DOM, zapisu i sejfu. Wynik 1:1 jak w monitorze.
+
+| Funkcja | Co zwraca |
+|---|---|
+| `tabela(punkty, { plec, siatka, populacja })` | cykle od najnowszego: nagłówek, czas, przerwa, wynik cyklu; w wierszu wiek, masa, wzrost, BMI, BMI-SDS, dawka, redukcja masy i BMI — gotowe teksty i wartości nieprzybliżone |
+| `sprawdzWpis(punkty, wpis, { edytowany, idNowego, bezWlaczenia, dzis })` | odmowa (kod, tekst, pola do poprawy, czasem wybór „Włączenie albo cykl bez Włączenia”) albo wpis do zapisu, lista po zmianie i pytania przed zapisem |
+| `przydzial(punkty, wpis, { edytowany, idNowego })` | zdanie monitora „Ta wizyta trafi do cyklu…” oraz osobne zdanie albo powód odmowy dla Włączenia, Kontynuacji i Zakończenia |
+
+Podział na cykle i reguły R1–R9 liczy nadal `VildaCykleLeczenia`, BMI i BMI-SDS — `VildaBmi`, zapis liczb i dawki —
+`VildaDziennikOtylosci`. Moduł je woła, a nie kopiuje. Substancję dla reguły R6 (zmiana leku w cyklu) rozpoznaje
+`ObesityResponseCriteria`. Bez reguł cykli albo bez rozpoznania substancji moduł odmawia zapisu (`brak-modulu`)
+i przydziału nie podaje. Tabeli nie podaje bez reguł cykli albo bez `VildaBmi`.
+
+**Pola spoza formularza monitora.** Źródło masy i wzrostu oraz komentarz przechodzą do wpisu, gdy okno je poda. Źródło
+masy trzeba podać: w jednym dniu pomiar od pacjenta stoi przed pomiarem z gabinetu. Włączenie 100 kg, 09.06.2026 96 kg
+(gabinet) i tego samego dnia 95 kg: ze źródłem „pacjent” wynik cyklu to −4,0%, z „gabinet” −5,0%. `idNowego` to numer
+z `VildaDziennikOtylosci.nowyId()`; bez niego wpis liczy się jako zapisany ostatni.
+
+**Reguły tabeli.** Punkt odniesienia to Włączenie cyklu, a w cyklu bez Włączenia jego pierwszy wpis. Redukcja:
+(wartość − odniesienie) / odniesienie × 100, z wartości nieprzybliżonych, tylko dla wpisów po odniesieniu: gdy oba mają
+datę — późniejszy dzień, inaczej wiek w pełnych miesiącach nie mniejszy. BMI-SDS: poniżej 216 miesięcy, płeć M albo F,
+z masy i wzrostu tego samego wpisu. Czas: tygodnie od pierwszego do ostatniego wpisu cyklu, gdy wszystkie mają datę,
+inaczej miesiące z wieku. Jednostki: kg, cm, kg/m², tygodnie, miesiące życia. Populacja i siatka jak w `VildaBmi`.
+
+**Nazwane różnice.** Karta i „Postępy” liczą na brzegach inaczej. Ten wpis niczego nie ujednolica (DO10): test zapisuje
+wynik obu stron.
+
+| Nr | Przypadek (dane fikcyjne) | Tabela i monitor | Druga strona |
+|---|---|---|---|
+| T1, P1 | Włączenie i Kontynuacja tego samego dnia, 100 → 99 kg | „—” | nagłówek cyklu, „Analiza” i „Postępy”: −1,0% |
+| T2 | Włączenie 01.05.2024 100 kg, wpis bez daty 98 kg, wpis z 01.03.2024 96 kg | „—” przy ostatnim, cykl bez wyniku | nagłówek i „Analiza”: −4,0% |
+| T2b | wpis bez daty we wcześniejszym cyklu zostawia kolejność z listy (19.03 przed 05.03.2024) | czas „-2 tyg.”, tak samo nagłówek | „Analiza”: „—” |
+| T3 | dziewczynka 14 l., dawny wpis bez wzrostu z zapisanym BMI 29,5 | BMI 29,5, a SDS i redukcja BMI „—” | „Analiza”: SDS +2,20, redukcja BMI −4,4%, ΔBMI-SDS −0,16 |
+| T4 | Kontynuacja 09.01, Włączenie 06.02, Kontynuacja 07.05.2024 | 17 tyg., tak samo nagłówek | „Analiza”: 13 tyg. (od Włączenia) |
+| T4b | wpis bez daty w środku cyklu | 3 mies., tak samo nagłówek | „Analiza”: 13 tyg. (z dwóch dat) |
+| T5 | 06.02 → 08.03.2024 | 4,4 tyg., tak samo nagłówek | „Analiza”: 4 tyg. |
+| T6 | dwa wpisy bez dat w tym samym miesiącu życia | „0 mies.” | „Analiza”: „—” |
+| T7, P6 | dokładnie −0,05% (125 → 124,9375 kg) | „0,0%” | nagłówek i „Analiza” „−0,1%”, „Postępy” „−0,1 %” |
+| T8 | płeć pusta albo „K”, 14 l. 2 mies., 80 kg, 160 cm | SDS „—” | „Analiza” liczy jak dziewczynkę: +2,39 |
+| T9 | chłopiec 14 l. 2 mies., 80 kg, 160 cm | siatka strony (Palczewska): +2,98 | siatka pacjenta (OLAF): +2,27 |
+| T10 | sama substancja bez nazwy leku | „Orlistat (inhibitor lipaz)” | nagłówek: „lek nie podany” |
+| T11 | nazwa leku | „Wegovy (semaglutyd)” | nagłówek: „Wegovy” |
+| P2 | wpis sprzed Włączenia, 101 → 100 → 96 kg | „—” | „Postępy”: punkt +1,0% w −4. tygodniu |
+| P3 | Włączenie bez wzrostu | redukcja BMI „—” | „Postępy” od pierwszego pomiaru ze wzrostem: −4,2% |
+| P4 | Włączenie bez masy | redukcja masy „—” | „Postępy” od pierwszego zapisanego pomiaru: −4,2% |
+| P5 | 200 → 199,9 kg (−0,04999…%) | „0,0%” | „Postępy”: „−0,0 %” |
+| P7 | pomiar 94 kg z wizyty, którego nie ma w dzienniku | −4,0% | „Postępy”: −6,0% |
+| P8 | dziecko 14 l. | pełna tabela | „Postępów” nie ma (dorośli) |
+| F1, F5 | „75,2 kg”, „163 cm” | przyjmuje liczbę | okno Karty: odmowa przy polu |
+| F2 | masa „1 234” | przyjmuje jako 1 kg | odmowa |
+| F3 | masa „0x50” | odmowa | zapisuje 80 kg |
+| F4, Dz1 | 501 kg albo 261 cm | przyjmuje na listę | okno Karty i dziennik: odmowa (granice 500 kg i 260 cm) |
+| F6 | brak masy albo daty | jedno zdanie o wieku i masie; data wymagana regułą cyklu | błąd przy polu |
+| F7 | dawka bez leku | odmowa | zapisuje |
+| F8 | drugi wpis tego dnia z tą samą masą | przyjmuje | pyta o duplikat |
+| F9 | poprawka usuwa dawkę albo wzrost | pyta | zapisuje |
+| F10, F12 | przeniesienie do innego cyklu, data z przyszłości | pyta | pyta innymi słowami |
+| F11 | poprawka wyprowadza Kontynuację za Zakończenie | pyta | odmawia |
+| F13 | wiek wpisu | z pól | z daty urodzenia albo z innych wpisów |
+| Dz2 | dodanie z wiekiem „13,5” l. albo „13” l. i „−1” mies. | 13 l. 6 mies. i 12 l. 11 mies. | dziennik zapisuje 13 l. 0 mies. |
+
+Zgoda modułu (`ok: true`) dotyczy reguł monitora. Granice dziennika sprawdza dopiero `VildaDziennikOtylosci.normalizuj`;
+monitor zapisanego pacjenta pisze wtedy „Nie zapisano w dzienniku leczenia…”, a wpis zostaje tylko na liście wizyty.
+
+Wobec samego monitora moduł różni się tak:
+
+| Nr | Przypadek | Moduł | Monitor |
+|---|---|---|---|
+| Ma | nie wczytał się plik reguł cykli albo `obesity_response_criteria.js` | odmawia | zapisuje; bez drugiego pliku przyjmuje inny lek w tym samym cyklu |
+| Mb | dawka bez leku przy leku spoza listy | „Wybierz lek z listy albo usuń dawkę.” | odsyła do Karty |
+| Mc | zdanie o przydziale | dodatkowo osobne dla każdego rodzaju wpisu | jedno dla wszystkich |
+| Md | pole `bmi` zapisywanego wpisu | nie ma; liczy je projekcja dziennika | dopisuje |
+| Me | dawny lek „– wybierz –” przeniesiony do dziennika | odmowa nazywa substancję: „cyklu 1 (Liraglutyd)” | „cyklu 1 (– wybierz)”; na liście bez dziennika też „(Liraglutyd)” |
+| Mf | poprawka dawnego wpisu z datą „9.6.2026” | czyta datę | pole daty jest puste, więc pyta o usunięcie daty |
+
+**Uwaga do zdania dla rodzaju.** W dniu Zakończenia monitor pisze „Ta wizyta trafi do cyklu 1 (zakończony …).”, a po
+wyborze Włączenia wpis otworzyłby cykl 2. Okno Karty ma pokazać zdanie wybranego rodzaju (etap 5). Zdanie dla
+Zakończenia opisuje cykl już po zapisie: w trwającym cyklu brzmi „Ta wizyta trafi do cyklu 1 (zakończony 08.09.2026).”,
+z datą wpisywanej wizyty. Lekarz może je odczytać tak, że cykl już zakończono, więc etap 5 potrzebuje innego brzmienia.
+
+**Testy.** `tests/unit/otylosc-wpisy-roznicowy.test.mjs` (uprząż `tests/support/otylosc-wpisy.mjs`), dane fikcyjne:
+
+- zrzuty z przeglądarki zamrożone w siatkach monitora: 1379 porównań tabeli, przydziału, dodania i poprawki; jeden
+  przypadek opisany w teście jako wyjątek (lista podstawiona obok dziennika);
+- 9000 losowych przypadków ze stałym ziarnem wobec uruchomionego monitora (po 3000 tabel, wpisów i przydziałów); moduł
+  dostaje listę sprzed wczytania do monitora, z dawnym „– wybierz –” i z numerami wpisów w każdej używanej postaci;
+- każda odmowa, każde pytanie i brzegi tabeli wpisane wprost; różnice z tabel wyżej z wynikiem obu stron;
+  2000 losowych list, na których każda różnica wobec Karty musi mieć nazwę z grupy T;
+- cały wynik tabeli dla trzech cykli, także pola, których monitor nie rysuje (wartości nieprzybliżone, siatka,
+  populacja, dni przerwy, niezgodności); zespół Downa podany jawnie i ze strony; kolejność wpisów z jednego dnia taka
+  jak po zapisie w dzienniku;
+- piętnaście celowych zepsuć modułu — każde wykryte; sprawdzenie, że pliku nie ładuje żadna strona.
+
+Jednorazowo, z innymi ziarnami: 72 000 losowych przypadków w tej uprzęży i 11 000 w prawdziwym `docpro.html`
+w Chromium — 0 różnic. Ze 146 różnych zepsuć modułu uruchomionych poza testem wykrył on 140. Pozostałe sześć nie zmienia
+wyniku: pięć nigdy, a jedno tylko przy wpisie o numerze 0, którego aplikacja nie nadaje.
+
+**Wpływ kliniczny.** Brak: żaden wynik ani tekst w aplikacji się nie zmienia. Zgodność z monitorem nie oznacza walidacji
+klinicznej reguł.
+
 ## Pomiary z dziennika leczenia na siatkach i w analizie trajektorii Karty pacjenta (P-OTYLOSC-SIATKI, SW 1.1.559, `vilda_cykle_leczenia.js` 11, `vilda_trajectory_analysis.js` 46, `vilda_auth_ui.js` 574, `vilda_auth_ui.css` 86, 2026-11-19)
 
 **Decyzje właściciela** (2026-11-19, temat C, makieta „Leczenie otyłości — wpisy z dziennika na siatkach”):
