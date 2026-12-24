@@ -39016,6 +39016,16 @@ lekarz zostawił. Wizyty zapisane wcześniej z przywróconym pomiarem nie są na
 
 **Wersje.** `app.js` 258 → 259, `vilda_data_import_export.js` 180 → 181 (`index.html`, `docpro.html`, `kalkulator-klirens.html`, `vilda_smoke_tests.js`); precache append-only; `SW_VERSION` 1.1.874 → 1.1.875; `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje` względem `audyt` `dd949d7`.
 
+**Uzupełnienie 2026-12-24: „Szybka ścieżka” wraca po F5.** Od SW 1.1.875 rozpoczęty wpis z wcześniejszym pomiarem po
+F5 nie wracał. Lekarz widział „Rozpocznij pracę”, a wpisane dane zostawały w ukrytym formularzu. Po F5 aplikacja oddaje
+wizycie jej numer tylko wtedy, gdy odtworzony formularz jest tym samym szkicem co w sesji (`keptVisitFormFacts`).
+Porównanie pomija kopie pomiarów z „Wzrastania” w „Spożyciu”, ale tylko te złożone z samych czterech liczb. Reguła 2
+sprawiła, że w chwili porównania historia z formularza ma już kopię z identyfikatorem pomiaru, a sesja jeszcze nie.
+Wizyta dostawała więc nowy numer. Tak samo od dawna kończyło się drugie F5, gdy kopię z identyfikatorem miała już sesja.
+Teraz kopia z identyfikatorem lub dniem jest pomijana, gdy pomiar we „Wzrastaniu” ma te same liczby, ten sam
+identyfikator i ten sam dzień. Każda inna różnica nadal oznacza inny szkic. Wzory, zapis i sejf bez zmian. Strażnicy:
+`tests/unit/szybka-sciezka-f5.test.mjs` i `tests/e2e/patient-producer-consistency.spec.mjs` (dwa kolejne F5).
+
 **Decyzja właściciela (2026-12-23):** zmiana funkcjonalna, nie kliniczna.
 
 **Co pozostaje decyzją właściciela.** Scalenie i wdrożenie.
