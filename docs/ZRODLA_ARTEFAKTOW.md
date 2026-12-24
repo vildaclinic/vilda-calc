@@ -7229,3 +7229,19 @@ Opis P-OTYLOSC-WZROST wyżej podaje kotwicę „przed notą o kotwicy nominalnej
 **Granice.** Bez nowego pliku ładowanego przez strony. Sejf, dziennik, zapis, eksport i synchronizacja bez zmian. Wzorzec sprzed zmiany do
 testów: `tests/fixtures/otylosc-kryteria-przed-z32.js.txt` (kopia modułu, nie jest ładowana). Wersje `?v=`, precache i `SW_VERSION`
 ustawia `npm run podbij-wersje`; po nim `node tools/clinical-audit-auth-delta.mjs --write`, bo zmienił się `vilda_auth_ui.js`.
+
+## `vilda_otylosc_wpisy.js` — czytelne odpowiedniki funkcji monitora otyłości (P-OTYLOSC-WPISY-FUNKCJE, 2026-12-24)
+
+Nowy plik jest czytelnym źródłem; żaden artefakt się nie zmienia. Pliku nie ładuje jeszcze żadna strona, więc nie ma
+`?v=`, wpisu precache ani zmiany `SW_VERSION` — dojdą w etapie, który go podłączy. Opis i nazwane różnice:
+`docs/clinical/ALGORITHMS.md`, wpis P-OTYLOSC-WPISY-FUNKCJE. Monitor (`obesity_therapy_monitor.js`) liczy nadal swoim
+kodem i do etapu 8b planu jest wzorcem testu różnicowego: zmiana reguły albo tekstu dotyczy obu miejsc naraz.
+
+| Monitor | `vilda_otylosc_wpisy.js` |
+|---|---|
+| `D`, `ct`, `H`, `K`, `A`, `it`, `at` | `wiekMies`, `wiekTekst`, `dataPL`, `dataISO`, `zeZnakiem`, `zmiana` |
+| `L`, `ut`, `CyW`, `CyP` | `bmiPunktu`, `bmiSds`, `wiersz`, `poOdniesieniu` |
+| `CyC`, `CyL`, `CyM`, `CyN`, `CyG`, `CyT` | `cykl`, `lekCyklu`, `opisMomentu`, `czasCyklu`, `liczbaPunktow`, `przerwaMiedzy` |
+| `x`, `f`, `R`, `Hw`, `Eh` | `liczbaZPola`, `nazwa`, `listaWpisow`, `odczytajPola` |
+| `vt`, `Ed`, `Eb`, `Cw`, `Hk`, `Lkbrak` | `sprawdzWpis`, `kandydat`, `pytania`, `usuniete`, `odmowaRegul`, `dawkaBezLeku` |
+| `CyS` | `przydzial`, `zdaniePrzydzialu` |
