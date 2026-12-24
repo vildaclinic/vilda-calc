@@ -16259,7 +16259,8 @@ w `vilda_tempo_wzrastania.js`. Otwarty formularz czyta ją przez
    czeka na „Sprawdź pomiary”, albo gdy lekarz skasował ją przy pierwszym
    pomiarze, a przy innych została. Aplikacja pokazuje ją tylko wtedy, gdy nie
    ma żadnego badania z czasem. Do normy tempa i do prognozy nie wchodzi.
-   Skasowana przy wszystkich pomiarach nie wraca, także po „Usuń pomiar” wizyty.
+   Skasowana przy wszystkich pomiarach nie wraca, także po „Usuń pomiar” wizyty
+   i przy wierszu bez identyfikatora (zapis sprzed 16.12.2026).
 8. *Prognoza wzrostu ostatecznego.* Badanie musi mieć znany czas i w dniu
    wizyty nie więcej niż 12 miesięcy (12 wchodzi, 13 nie), tak jak w normie
    tempa. Granicę ma jedno miejsce: `pozaPrognoza` w `vilda_tempo_wzrastania.js`.
@@ -16410,11 +16411,17 @@ pierwszeństwo przed innym pomiarem z tego samego miesiąca.
 - Wiek kostny karty po scaleniu czyta ta sama reguła co w jednej karcie ze
   wszystkimi pomiarami (`scalonyKontekst` w `vilda_tempo_wzrastania.js`). Dawna
   liczba, którą mają obie karty, należy do najwcześniejszego pomiaru z obu. Gdy
-  między pomiarami stoi inny wynik, także z pola wizyty drugiej karty, są to dwa
-  badania i liczy się późniejsze. Wynik nie zależy od tego, którą kartę wchłania
-  która. Wyjątek: dwa różne wyniki z miesiąca ostatniej wizyty. W tej wizycie
-  liczy się jej pole, więc spór widać dopiero w następnej. „Ostatni znany” ma jedno miejsce: zostaje ten, z którego jest nowsze
-  badanie na dzień późniejszej wizyty.
+  między pomiarami stoi inny wynik, są to dwa badania i liczy się późniejsze. Tym
+  innym wynikiem może być też pole wizyty drugiej karty albo badanie z datą znane
+  tylko jako „ostatni znany” (z wizyty bez wzrostu i masy). Na dzień wizyty karty
+  docelowej liczy się wynik z jej pola, tak jak przed scaleniem. Kopia nie staje
+  się badaniem przez samo scalenie: gdy pierwszy pomiar stracił swoją liczbę
+  w jednej z kart (lekarz go usunął, skasował wynik albo druga karta ma ten sam
+  pomiar bez wyniku), liczba zostaje bez czasu. Wynik nie zależy od tego, którą
+  kartę wchłania która. Wyjątek: dwa różne wyniki z miesiąca ostatniej wizyty,
+  gdy nie mają zapisanych dni. W tej wizycie liczy się jej pole, więc spór widać
+  dopiero w następnej. „Ostatni znany” ma jedno miejsce: zostaje ten, z którego
+  jest nowsze badanie na dzień późniejszej wizyty.
 - Spisy kopii obu kart obowiązują po scaleniu dalej. Dlatego liczba skasowana
   przy pierwszym pomiarze nie wraca, a pomiar i jego punkt GH zostają jednym
   badaniem. Skutek uboczny jest przy trzech kartach jednego pacjenta: gdy trzecia
@@ -16715,6 +16722,9 @@ wieku kostnego: woła `badaniaZapisu`. Blok natywny bez zmian.
   tego nie naprawimy osobno, lepiej scalać do karty z późniejszą ostatnią wizytą;
 - wiersz karty źródłowej równy ostatniej wizycie karty docelowej: Historia
   pokazuje oba, tak jak przed zmianą;
+- ten sam pomiar (ten sam identyfikator) w historii obu scalanych kart, z wiekiem
+  kostnym tylko w karcie źródłowej: zostaje pomiar karty docelowej, bez wyniku.
+  Tak było też przed zmianą, a aplikacja nie wie, czy wyniku nie skasował lekarz;
 - „Usuń pomiar” bieżącej wizyty, gdy najnowszy wiersz historii ma sam wiek kostny,
   bez wzrostu i masy: wizyta zostaje bez wymiarów. Tak było też przed zmianą,
   a scalanie takiego wiersza nie tworzy;
@@ -16760,7 +16770,7 @@ wieku kostnego: woła `badaniaZapisu`. Blok natywny bez zmian.
 - `tests/unit/wiek-kostny-zmiana-punktu-gh.test.mjs`
   i `wiek-kostny-dawne-punkty-i-usuwanie.test.mjs`: dodany, zmieniony,
   unieważniony i usunięty punkt GH, dawne punkty bez identyfikatora, „Usuń
-  pomiar”, dawna wartość zastąpiona w starszej wersji;
+  pomiar”, dawna wartość zastąpiona w starszej wersji, wiersz bez identyfikatora;
 - `tests/unit/wiek-kostny-nowy-pomiar-i-scalanie.test.mjs`: okno „+ Nowy pomiar”,
   także po wizycie bez wzrostu i masy albo bez wieku, i „Scal pacjentów” w obu
   kolejnościach, z punktem GH ostatniej wizyty i z liczbą przerwaną innym
@@ -16770,7 +16780,8 @@ wieku kostnego: woła `badaniaZapisu`. Blok natywny bez zmian.
   kolejnościach, w wymienionych układach i w 120 losowych parach; trzy karty,
   pomiar ostatniej wizyty w historii i w tempie, ten sam pomiar w obu kartach
   (także bez masy, z dwoma pasującymi wpisami i z odbiciem punktu GH), wizyta bez
-  wzrostu i masy, formularz otwarty przed scaleniem;
+  wzrostu i masy, formularz otwarty przed scaleniem, wcześniejsza wizyta karty
+  docelowej, pacjent zapisany dwa razy z pomiarem usuniętym w jednej karcie;
 - `tests/unit/wiek-kostny-koniec-wizyty.test.mjs`: następna wizyta z Gabinetu
   i z ekranu głównego, wiek poprawiony po wpisaniu wyniku, wizyta bez wzrostu
   i masy, wynik poprawiony w punkcie GH;

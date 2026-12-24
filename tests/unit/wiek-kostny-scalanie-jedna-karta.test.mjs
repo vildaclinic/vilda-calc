@@ -31,6 +31,19 @@ async function sejf(plan = 'pro') {
     zapisz: async (opis, nr) => (await d.v.savePatient(karta(opis, nr), {dedup: false, forceNew: true})).patientId,
     usun: async (id, miesiac) => d.v.deleteMeasurementRow(id, (await wpis(id, miesiac)).rowRef),
     popraw: async (id, miesiac, zmiany) => { const e = await wpis(id, miesiac); await d.v.updateMeasurementRow(id, e.rowRef, {ageMonths: e.ageMonths, height: e.height, weight: e.weight, ...zmiany}); },
+    // Następna wizyta bez nowego wieku kostnego, zapisana jak przez „+ Nowy pomiar”.
+    nowaWizyta: async (id, miesiac) => {
+      const p = kopia(await glowa(id)), {age, ageMonths} = {age: Math.floor(miesiac / 12), ageMonths: miesiac % 12};
+      const h = formularz({pola: {age, ageMonths, height: wzrost(miesiac), weight: 31, advBoneAge: ''}, punkty: []}), visitId = `9${miesiac}1111-2222-4333-8444-555555555555`;
+      h.win.VildaDataImportExport.currentMeasurementUid = () => 'm-visit-' + visitId;
+      h.kosc.load(kopia(p));
+      h.win.VildaDataImportExport._ensureCurrentMeasurementInHistory(p);
+      h.tabela(...p.advanced.data.measurements);
+      Object.assign(p.user, {age, ageMonths, height: wzrost(miesiac), weight: 31, measurementUid: undefined, measuredAtISO: undefined});
+      p.visit = {...p.visit, visitId, patientId: id, clinicalDateISO: '2026-11-17'};
+      h.kosc.applyToAdvanced(p.advanced, miesiac);
+      await d.v.savePatient(p, {patientId: id, dedup: false});
+    },
     // Badanie karty na dzień wizyty w wieku `miesiac`: [lata, miesiąc, czy data jest przyjęta], „spór” albo null.
     badanie: async (id, miesiac) => skrot(T.badaniaZapisu(await glowa(id), {ageMonths: miesiac, height: wzrost(miesiac), weight: 29.5})),
   };
@@ -308,6 +321,59 @@ describe('wiek kostny karty po scaleniu', () => {
 
   // Losowe pary kart (stałe ziarno). Wzór: jedna karta ze wszystkimi pomiarami, w której wcześniejsza wizyta jest wierszem,
   // a jej wiek kostny „ostatnim znanym”, czyli to, co zostaje po zwykłej następnej wizycie.
+  // Wizyta karty docelowej jest wcześniejsza niż wizyta drugiej karty. Na jej własny dzień liczy się wynik z jej pola.
+  it.each([
+    ['10@128, a w drugiej karcie 9@118 i 9@130', {m: 128, ctx: kontekst(dawna(10, 128))}, {m: 134, rows: [[118, 9], [130, 9]], skalar: 10}, [10, 128, true]],
+    ['9@136 po 8,5@108, a w drugiej karcie 8,5@138', {m: 136, rows: [[108, 8.5]], ctx: kontekst(dawna(9, 136))}, {m: 142, rows: [[138, 8.5]], skalar: 9}, [9, 136, true]],
+    ['9@136 z datą, a w drugiej karcie 8,5@138', {m: 136, rows: [[108, 8.5]], ctx: kontekst(badanie(9, 136))}, {m: 142, rows: [[138, 8.5]], skalar: 9}, [9, 136, false]],
+  ])('wynik z pola wcześniejszej wizyty karty docelowej zostaje jej badaniem: %s', async (_nazwa, cel, zrodlo, oczekiwane) => {
+    const s = await sejf(), c = await s.zapisz(cel, 1), z = await s.zapisz(zrodlo, 2);
+    expect(await s.badanie(c, cel.m)).toEqual(oczekiwane);
+    await s.v.mergePatients(z, c);
+    expect(await s.badanie(c, cel.m)).toEqual(oczekiwane);
+    const b = wFormularzu(await s.glowa(c));
+    expect([b.doPrognozy.lata, b.doPrognozy.atAgeMonths]).toEqual(oczekiwane.slice(0, 2));
+  });
+
+  // Dwie kopie tej samej karty: 8@106, 9@110 i dawne 9 w polu wizyty 128. W jednej lekarz usunął pomiar 110 albo jego wynik.
+  it.each([
+    ['usunięty pomiar', s => id => s.usun(id, 110)], ['skasowany wynik', s => id => s.popraw(id, 110, {boneAgeYears: null})],
+  ])('ten sam pacjent zapisany dwa razy, %s w jednej karcie: kopia z pola wizyty nie staje się badaniem', async (_nazwa, zmiana) => {
+    const s = await sejf(), wspolna = {m: 128, rows: [wiersz(106, 8), wiersz(110, 9)], ctx: kontekst(dawna(9, 128))};
+    for (const nowaWizyta of [false, true]) for (const odwrotnie of [false, true]) {
+      const a = await s.zapisz(wspolna, 1), b = await s.zapisz(wspolna, 2);
+      await zmiana(s)(a);
+      if (nowaWizyta) await s.nowaWizyta(a, 133);
+      const [zrodlo, cel] = odwrotnie ? [b, a] : [a, b];
+      await s.v.mergePatients(zrodlo, cel);
+      const r = s.T.badaniaZapisu(await s.glowa(cel));
+      expect([skrot(r), r.doPrognozy, r.bezCzasu], `${nowaWizyta} ${odwrotnie}`).toEqual([[8, 106, false], null, 9]);
+    }
+  });
+
+  it('ten sam pomiar, wynik tylko w karcie źródłowej: kopia z pola jej wizyty nie staje się badaniem', async () => {
+    const s = await sejf(), z = await s.zapisz({m: 126, rows: [wiersz(110, 9)], skalar: 9}, 1), c = await s.zapisz({m: 130, rows: [wiersz(110)], ctx: kontekst()}, 2);
+    await s.v.mergePatients(z, c);
+    const r = s.T.badaniaZapisu(await s.glowa(c));
+    expect([r.badanie, r.doPrognozy, r.bezCzasu]).toEqual([null, null, 9]);
+  });
+
+  // Wizyta bez wzrostu i masy nie ma wiersza, więc jej wynik zna tylko „ostatni znany”. Też oddziela dwa badania z tą samą liczbą.
+  it.each([
+    ['9@110 | 8,5@122 | 9@134', {m: 138, rows: [[110, 9]], ctx: {...kontekst(), last: badanie(8.5, 122)}}, {m: 144, rows: [[134, 9]], skalar: 9}, 144, [9, 134, true]],
+    ['8,5@114 | 9@128 | 8,5@138', {m: 136, rows: [[114, 8.5]], ctx: kontekst()}, {m: 138, ctx: {...kontekst(dawna(8.5, 138)), last: badanie(9, 128)}}, 138, [8.5, 138, true]],
+  ])('inny wynik z datą, znany tylko jako „ostatni znany”, przerywa ciąg tej samej liczby: %s', async (_nazwa, a, b, m, oczekiwane) => {
+    const s = await sejf();
+    for (const c of await obie(s, a, b)) expect(await s.badanie(c, m)).toEqual(oczekiwane);
+  });
+
+  // 10 z 7.04 i 9 z 26.04 tego samego miesiąca (130 mies.), potem 10 na wizycie 142 mies.: dwa osobne badania „10 lat”.
+  it('wyniki jednego miesiąca z zapisanymi dniami: ich kolejność nie zależy od kierunku scalania', async () => {
+    const s = await sejf(), a = {m: 130, skalar: 9, user: {measuredAtISO: '2027-04-26'}}, b = {m: 142, skalar: 10, user: {measuredAtISO: '2028-04-20'},
+      rows: [wiersz(130, 10, {height: 132, dateISO: '2027-04-07'})]};
+    for (const c of await obie(s, a, b)) expect((await s.badanie(c, 142)).slice(0, 2)).toEqual([10, 142]);
+  });
+
   it('losowe pary: karta po scaleniu daje to samo badanie co jedna karta ze wszystkimi pomiarami', async () => {
     let ziarno = 20261224;
     const los = n => { ziarno = (ziarno * 1103515245 + 12345) % 2147483648; return Math.floor(ziarno / 2147483648 * n); };

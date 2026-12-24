@@ -34,7 +34,8 @@ async function karta(rows, zapisany, ghTherapyPoints = []) {
     advanced: {boneAgeYears: ctx.current?.years ?? null, boneAgeContext: ctx, data: {boneAgeContext: kopia(ctx), measurements: rows}}}, {dedup: false});
   const wiersze = () => d.v.getPatientVisits(patientId), glowa = async () => (await d.v.getPatient(patientId)).snapshots[0].payload;
   const pomiary = async () => (await d.v.listPatientTimelineEvents(patientId)).filter(e => e.type === 'measurement');
-  const wpis = async uid => (await pomiary()).find(e => e.rowRef && e.uid === uid);
+  // Pomiar według identyfikatora, a wiersz bez identyfikatora według wieku.
+  const wpis = async uid => (await pomiary()).find(e => e.rowRef && (typeof uid === 'number' ? e.ageMonths : e.uid) === uid);
   // „Edytuj wizytę” i poprawka punktu w Karcie: zapis w miejscu.
   const zapiszPoprawke = async (row, payload) => d.v.updateSnapshotPayload(patientId, row.snapshotId, payload, {expectedVisit: {patientId, snapshotId: row.snapshotId,
     visitId: row.visitId, revision: row.rev, contentDigest: await d.v.visitContentDigest(row.payload), isCurrent: () => true}});
@@ -264,6 +265,24 @@ describe('dawna wartość, której nie ma przy żadnym pomiarze', () => {
     expect((await k.stan()).badanie).toEqual([9, 132, 'data przyjęta']);
     await k.nastepna();
     expect((await k.stan()).badanie).toEqual([9, 132, 'data przyjęta']);
+  });
+});
+
+// Wiersze zapisane przed 16.12.2026 nie mają identyfikatora. Ich badanie zmienia się i znika razem z nimi tak samo jak przy
+// wierszu z identyfikatorem: nie zostaje po nich badanie „z wizyty, której pomiaru karta nie ma”.
+describe('dawna wartość przy wierszu bez identyfikatora', () => {
+  it.each([
+    ['skasowany wiek kostny', k => k.popraw(130, {boneAgeYears: null}), zData(8, 112, [], [[112, 8]])],
+    ['usunięty pomiar', k => k.usun(130), zData(8, 112, [], [[112, 8]])],
+    ['poprawiony wynik', k => k.popraw(130, {boneAgeYears: 8.5}), zData(8.5, 130, [], [[130, 8.5], [112, 8]])],
+    ['poprawiony wiek pomiaru', k => k.popraw(130, {ageMonths: 122}), przyjete(122, [], [[122, 9], [112, 8]])],
+  ])('%s: dawny wynik nie wraca, także po następnej wizycie', async (_nazwa, zmiana, po) => {
+    for (const uid of [undefined, 'm-130']) {
+      const k = await karta([wiersz(112, 8), wiersz(130, 9, {uid})], {last: dawna(9, 130)});
+      expect(await k.stan()).toEqual(przyjete(130, [], [[130, 9], [112, 8]]));
+      await zmiana(k);
+      await takzePotem(k, po);
+    }
   });
 });
 
