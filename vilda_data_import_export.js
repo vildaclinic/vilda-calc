@@ -4083,10 +4083,13 @@ function keptVisitFormFacts(payload){
     const observations=[...rows,{ageMonths:currentAge,height:user.height,weight:user.weight}];
     // Intake's calculated model may duplicate current and growth observations.
     // Keep any independent intake input, including rows with additional fields.
-    const isMirror=row=>row&&Object.keys(row).length===4
+    // The copy of a growth row can carry its identifier and day. The same values
+    // under them are still that one observation (P-SPOZYCIE-F5-WIERSZ).
+    const isMirror=row=>row&&Object.keys(row).length===4+("uid" in row)+("dateISO" in row)
       &&[row.ageMonths,row.ageYears,row.height,row.weight].every(Number.isFinite)
       &&row.ageYears===row.ageMonths/12&&observations.some(point=>point
-        &&point.ageMonths===row.ageMonths&&point.height===row.height&&point.weight===row.weight);
+        &&point.ageMonths===row.ageMonths&&point.height===row.height&&point.weight===row.weight
+        &&["uid","dateISO"].every(key=>!(key in row)||row[key]===point[key]));
     const history=form.intake.history;
     if(history===null||Array.isArray(history))form.intake.history=(history||[]).filter(row=>!isMirror(row));
   }

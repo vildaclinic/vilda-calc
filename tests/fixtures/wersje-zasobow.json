@@ -1096,8 +1096,8 @@
   "sha256": "3745f87e4c24d9cf358d1f49941769ad88f75effb90756bc980dbdd2553ba924"
  },
  "style.css": {
-  "v": 101,
-  "sha256": "a6b7a52a9522532f631aba9892748eb8225d937e6e95f8e783ce70a916a18c65"
+  "v": 102,
+  "sha256": "de4fd3f5be645416d4361b9e06c253cfa5bb240f3c9f7cbdbeb602686f979c7c"
  },
  "thyroid_cancer_kids.js": {
   "v": 5,
@@ -1324,8 +1324,8 @@
   "sha256": "e2040f919d8c525713cec3666168ea668cf054ed648ffe6eda0f8b4b8251911e"
  },
  "vilda_data_import_export.js": {
-  "v": 184,
-  "sha256": "c3eac20f671233034a721e3e685f3dc9bdc3d2e3cf64df12a4c6b2abc8cdf6a7"
+  "v": 185,
+  "sha256": "582838486cb93a336dfdad3a8c2f7c25705b03c417159508c1f1b86f4fa7602c"
  },
  "vilda_data_safety_explainer.js": {
   "v": 5,
@@ -2313,7 +2313,7 @@
  },
  "vilda_tempo_wzrastania.js": {
   "v": 5,
-  "sha256": "02d591bbc58aa6d5e66ee7563c3c0fe82c488fbcb314286a32e8456f1353e1c1"
+  "sha256": "5c2ab4d6d2f71d90d296065371163076fac04cc1223ebb02bc65a49b08d163d0"
  },
  "vilda_terminarz.js": {
   "v": 208,
