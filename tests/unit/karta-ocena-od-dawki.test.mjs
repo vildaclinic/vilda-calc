@@ -470,7 +470,7 @@ describe('P-OTYLOSC-PRZERWA: „0 mg” na wykresie dawki', () => {
   const wykres = (wpisy) => {
     const svg = karta(wpisy).r.tresc.querySelectorAll('svg').find((x) => /^Dawka leku/.test(x.getAttribute('aria-label') || ''));
     if (!svg) return null;
-    const teksty = svg.querySelectorAll('text').map((t) => ({ t: t.textContent, x: +t.getAttribute('x'), y: +t.getAttribute('y'), strona: t.getAttribute('text-anchor'), styl: t.getAttribute('style') }));
+    const teksty = svg.querySelectorAll('text').map((t) => ({ t: t.textContent, x: +t.getAttribute('x'), y: +t.getAttribute('y'), strona: t.getAttribute('text-anchor'), styl: t.getAttribute('paint-order') }));
     const elementy = [...svg.children], poLinii = elementy.slice(elementy.indexOf(svg.querySelectorAll('path')[0]) + 1).filter((x) => x.tagName.toLowerCase() === 'text').map((x) => x.textContent);
     const linia = [...svg.querySelectorAll('path')[0].getAttribute('d').matchAll(/([\d.]+) ([\d.]+)/g)].map((m) => [+m[1], +m[2]]);
     return { teksty, poLinii, dawki: teksty.filter((t) => / mg$/.test(t.t)), linia, sciezka: svg.querySelectorAll('path')[0].getAttribute('d') };
