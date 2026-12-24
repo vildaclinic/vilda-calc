@@ -19228,9 +19228,9 @@ Identyfikator nadany przy odczycie zgodnej kopii (P-ZGODNA-KOPIA) wystarcza po s
 zachowuje. Po stronie rekordu znaczy tyle, co jego brak, gdy rekord ma inny: urządzenie bez aktualizacji mogło nadać
 temu wierszowi własny.
 
-W innym razie nic nie jest łączone. Pomiar bez identyfikatora, którego tutaj nie ruszono, dostaje cały wiersz z rekordu,
-a poza tym okno działa jak dotąd: pyta o wzrost i masę, a wiersz o nowym kluczu nazywa dopisanym i po przyjęciu zostają
-oba.
+W innym razie nic nie jest łączone. Pomiar bez identyfikatora, którego tutaj nie ruszono (także jego wieku kostnego ani
+komentarza), dostaje cały wiersz z rekordu, razem z jego wiekiem kostnym albo bez niego. Poza tym okno działa jak dotąd:
+pyta o wzrost i masę, a wiersz o nowym kluczu nazywa dopisanym i po przyjęciu zostają oba.
 
 **Ten sam pomiar pod innym kluczem.** „Edytuj” w Karcie nadaje dawnemu pomiarowi identyfikator, a we Free kluczem jest
 wiek. Wiersz rekordu zastępuje wtedy wczytany pomiar tylko, gdy dokładnie jednego wczytanego wiersza nie ma już
@@ -19245,6 +19245,8 @@ z niesprzecznym dniem. Przed P-BRAMA-WIEK-DZIEN każda poprawka dawnego pomiaru 
 | 167 cm i 164 cm z jednego miesiąca | wiek drugiego | drugi usunięty | oba: 167 cm bez zmian i 164 cm z nowym wiekiem |
 | 150 mies., 155 cm, 43 kg (Free) | wiek 145 mies. | usunięty, w jego miejsce 161 cm, 52 kg | oba |
 | 150 mies. 155 cm i 163 mies. 162 cm | wiek pierwszego 145 mies. | pierwszy usunięty, drugi na 150 mies. | oba: 145 mies. 155 cm i 150 mies. 162 cm |
+| 150 mies., 148 cm, 40 kg, wiek kostny 11,5 | usunięty, dodany 153 cm, 45 kg, wiek kostny 10 | bez zmian | 153 cm, 45 kg, wiek kostny 10 |
+| 150 mies., 148 cm, 40 kg (identyfikator z odczytu kopii) | usunięty, dodany 153 cm, 45 kg, wiek kostny 10 | wpisany wiek kostny 11,5 | oba, każdy ze swoim wiekiem kostnym |
 
 **Pomiar z ostatniej wizyty.** Rekord ma go w danych tej wizyty (`user`), a formularz nowej wizyty już w historii, pod
 identyfikatorem `m-visit-…`. W PRO okno porównuje go po tym identyfikatorze: wiek, dzień, wzrost, masę i, jak dotąd,
@@ -19345,7 +19347,10 @@ w Karcie.
   w drugim oknie dopisano dzień, a wieku nie zmieniono. Gdy wzrost lub masa się tam zgadza, zostaje jeden pomiar ze
   wszystkimi zmianami. Gdy zmieniono tam i wzrost, i masę, a tutaj nic, zostaje cały wiersz z rekordu.
 - Pomiar bez identyfikatora zastąpiony innym, z tego samego miesiąca i o tym samym wzroście albo masie, wygląda tak samo
-  jak pomiar poprawiony. Aplikacja uznaje go za poprawiony.
+  jak pomiar poprawiony. Aplikacja uznaje go za poprawiony. Dzień dopisany w drugim oknie do pomiaru, który tutaj
+  zastąpiono takim innym, przechodzi więc na ten nowy bez pytania. Przed tą zmianą nie przechodził.
+- Punkt GH zapisany tutaj z dawnego pomiaru zachowuje identyfikator z formularza. Gdy sam pomiar przejmie identyfikator
+  z rekordu, a punkt nie, tempo wzrastania i oś czasu mogą pokazać ten pomiar dwa razy, z równym wzrostem i wiekiem.
 - Sam komentarz zmieniony w drugim oknie nie daje pytania. Gdy okno pyta tylko o wiek kostny, przyjęcie nie bierze
   komentarza z rekordu, jak dotąd.
 - Przy dwóch pomiarach o jednym kluczu okno może porównać nie ten z tym i zapytać ponownie przy następnym zapisie, jak

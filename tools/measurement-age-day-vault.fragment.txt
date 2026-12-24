@@ -36,20 +36,21 @@ function MeasurementComment(row) {
 // when the row of the record replaces it, whichever measurement that is.
 function MeasurementUntouched(form, base) {
   return !MeasurementOwnUid(base).uid && Bb4(form, base) && tn(form) === tn(base) && MeasurementRowDay(form) === MeasurementRowDay(base) &&
-    MeasurementComment(form) === MeasurementComment(base);
+    MeasurementComment(form) === MeasurementComment(base) && BbaLata(form) === BbaLata(base);
 }
 // Null when the save undoes nothing. Otherwise `row` takes from the record only what was
 // changed there and keeps the rest of the form. `ask` is false for a day added to an undated
 // measurement: it replaces nothing. `single` is false when one record lists two measurements
 // under this identity: their ages and days cannot be told apart, so only the size counts.
-// `same` is false when it can be another measurement: the row of the record comes whole or not at all.
+// `same` is false when it can be another measurement: the row of the record comes `whole`, with its own bone age
+// or without any, or not at all.
 function MeasurementForeignChange(head, base, form, since, single, same) {
   const day = MeasurementRowDay, comment = MeasurementComment, age = tn(head), sizes = !Bb4(head, form) && Bb4(form, base);
   if (!single || !same && !MeasurementUntouched(form, base)) return sizes ? {row:head, ask:true} : null;
   const otherAge = since && age !== null && age !== tn(form) && tn(form) === tn(base);
   const otherDay = since && day(head) !== day(form) && day(form) === day(base);
   if (!sizes && !otherAge && !otherDay) return null;
-  if (!same) return {row:head, ask:true};
+  if (!same) return {row:head, ask:true, whole:true};
   // The age and the day are separate: a day corrected there does not undo an age corrected here, and the reverse.
   const taken = (now, was) => since && now !== was ? head : form;
   const aged = taken(age, tn(base)), dated = taken(day(head), day(base));

@@ -1773,20 +1773,21 @@ function MeasurementComment(row) {
 // when the row of the record replaces it, whichever measurement that is.
 function MeasurementUntouched(form, base) {
   return !MeasurementOwnUid(base).uid && Bb4(form, base) && tn(form) === tn(base) && MeasurementRowDay(form) === MeasurementRowDay(base) &&
-    MeasurementComment(form) === MeasurementComment(base);
+    MeasurementComment(form) === MeasurementComment(base) && BbaLata(form) === BbaLata(base);
 }
 // Null when the save undoes nothing. Otherwise `row` takes from the record only what was
 // changed there and keeps the rest of the form. `ask` is false for a day added to an undated
 // measurement: it replaces nothing. `single` is false when one record lists two measurements
 // under this identity: their ages and days cannot be told apart, so only the size counts.
-// `same` is false when it can be another measurement: the row of the record comes whole or not at all.
+// `same` is false when it can be another measurement: the row of the record comes `whole`, with its own bone age
+// or without any, or not at all.
 function MeasurementForeignChange(head, base, form, since, single, same) {
   const day = MeasurementRowDay, comment = MeasurementComment, age = tn(head), sizes = !Bb4(head, form) && Bb4(form, base);
   if (!single || !same && !MeasurementUntouched(form, base)) return sizes ? {row:head, ask:true} : null;
   const otherAge = since && age !== null && age !== tn(form) && tn(form) === tn(base);
   const otherDay = since && day(head) !== day(form) && day(form) === day(base);
   if (!sizes && !otherAge && !otherDay) return null;
-  if (!same) return {row:head, ask:true};
+  if (!same) return {row:head, ask:true, whole:true};
   // The age and the day are separate: a day corrected there does not undo an age corrected here, and the reverse.
   const taken = (now, was) => since && now !== was ? head : form;
   const aged = taken(age, tn(base)), dated = taken(day(head), day(base));
@@ -1857,7 +1858,7 @@ async function Bb6(t,e,n,r,o,Bdo,Bzr){const a=r&&r.payload?r.payload:null;if(!a)
 if(c[l+"|"+S]&&!F){y.push({gdzie:l,rodzaj:"dodany",pomiar:w});return}const dodany=()=>{i.push({gdzie:l,rodzaj:"dodany",pomiar:w,...(l==="advanced"?BbaPunkt(w,e):{})})},opened=qe(n&&n[l]),former=!z&&!F&&MeasurementFormerKey(w,rows,opened,qe(e[l]));if(!z&&!F&&!former)return dodany();if(former){z=d[former];F=p[former]}if(!F)return;
 const jeden=BbaJeden(S,[a[l],e[l],n&&n[l]]),corrected=z&&!MeasurementOwnUid(z).uid&&!!MeasurementOwnUid(w).uid,change=z?MeasurementForeignChange(w,z,F,since||corrected,jeden,MeasurementSame(z,w,F,opened,rows,qe(e[l]))):null;if(former&&!change&&MeasurementSizesApart(w,z,F))return dodany();const ba=jeden&&BbaInny(w,F,z,pewnosc);
 // Przyjecie bierze z bazy tylko to, co zmieniono gdzie indziej: wlasny wiek kostny albo wymiary lekarza zostaja.
-(change||ba)&&(change?.ask===false&&!ba?y:i).push({gdzie:l,rodzaj:"zmieniony",pomiar:jeden?BbaZ(change?change.row:F,ba?w:F):w,wZapisie:F})})});if(!i.length&&!y.length)return null;if(o?.bezOkna&&!Bdo)throw MeasurementChangedElsewhere();let d="scal";if(i.length&&Bb9&&!Bdo)try{const l=await Bb9({patientId:t,foreign:JSON.parse(JSON.stringify(i)),headSnapshotId:r.snapshotId||null,headSavedAtISO:r.updatedAtISO||r.savedAtISO||null});l==="nadpisz"||l==="anuluj"||l==="scal"?d=l:d="scal"}catch{d="scal"}
+(change||ba)&&(change?.ask===false&&!ba?y:i).push({gdzie:l,rodzaj:"zmieniony",pomiar:jeden?BbaZ(change?change.row:F,ba||change?.whole?w:F):w,wZapisie:F})})});if(!i.length&&!y.length)return null;if(o?.bezOkna&&!Bdo)throw MeasurementChangedElsewhere();let d="scal";if(i.length&&Bb9&&!Bdo)try{const l=await Bb9({patientId:t,foreign:JSON.parse(JSON.stringify(i)),headSnapshotId:r.snapshotId||null,headSavedAtISO:r.updatedAtISO||r.savedAtISO||null});l==="nadpisz"||l==="anuluj"||l==="scal"?d=l:d="scal"}catch{d="scal"}
 if(d==="anuluj")throw Bb5("Zapis anulowany \u2014 nic nie zmieniono.");const p=d==="nadpisz"?y:y.concat(i);if(!p.length)return{decyzja:"nadpisz",liczba:0,wiersze:[]};BpaKopie(e,p,[a,n]);p.forEach(function(c){const l=c.gdzie;(!e[l]||typeof e[l]!="object")&&(e[l]={}),(!e[l].data||typeof e[l].data!="object")&&(e[l].data={}),Array.isArray(e[l].data.measurements)||(e[l].data.measurements=[]);const y=e[l].data.measurements,d=JSON.parse(JSON.stringify(c.pomiar));if(c.rodzaj==="zmieniony"){let p=-1;for(let w=0;w<y.length;w+=1)if(y[w]&&y[w].ghSync!==!0&&Bb7(y[w])===Bb7(c.wZapisie)){p=w;break}p>=0?y[p]=d:y.push(d)}else y.push(d)}), GrowthTables().forEach(function(c){try{e[c]&&e[c].data&&Array.isArray(e[c].data.measurements)&&e[c].data.measurements.sort(function(l,y){return(l.ageMonths||0)-(y.ageMonths||0)})}catch{}});try{typeof console<"u"&&console.warn&&console.warn("[vault] zapis na starszej kopii \u2014 przyjeto z bazy:",p.length)}catch{}return{decyzja:d,liczba:d==="scal"?i.length:0,wiersze:p.map(function(c){return{gdzie:c.gdzie,pomiar:c.pomiar,...(c.kopia&&{kopia:c.kopia})}})}}
 /* P-WIEK-KOSTNY-WIZYTY: kontekst v1 odroznia badanie biezace od ostatniego.
    Anti-clobber nadal chroni legacy oraz pomiary, ale nie zamienia jawnego current:null

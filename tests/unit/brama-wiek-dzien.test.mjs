@@ -581,6 +581,31 @@ describe('P-BRAMA-WIEK-DZIEN • bez fałszywych pytań', () => {
     expect(zKomentarzem.zapisane.advanced.data.measurements.map(item => item.arrowComment || '').sort()).toEqual(['', '', 'stąd']);
   });
 
+  // Wiek kostny należy do swojego pomiaru. Inny pomiar z tego miesiąca przychodzi z rekordu z własnym albo bez żadnego,
+  // a wpisany tutaj zatrzymuje pomiar, przy którym stoi. `nowa`: w drugim oknie nowa wizyta, więc jest nowsza.
+  it.each([undefined, 'm-para-fikcyjny'].flatMap(uid => [false, true].flatMap(nowa => [undefined, 10].map(tam => [uid, nowa, tam]))))(
+    'wiek kostny nie przechodzi na inny pomiar, który tam zajął ten miesiąc (%s, nowa wizyta tam: %s, wiek kostny tam: %s)', async (uid, nowa, tam) => {
+      const innyPomiar = wiersz({ uid: 'm-nowy-fikcyjny', height: 164, weight: 55, boneAgeYears: tam });
+      const drugie = wersja((rows, payload) => { rows[1] = innyPomiar; if (nowa) payload.visit = wizyta('2026-10-20'); });
+      const zKoscia = dane => dane.zapisane.advanced.data.measurements.map(({ height, boneAgeYears }) => [height, boneAgeYears ?? null]);
+      const nietkniety = await zapisz({ zapis: karta([inny, wiersz({ uid, boneAgeYears: 11.5 })], [inny]), drugie });
+      expect(nietkniety.pytania.flat().map(({ rodzaj, pomiar }) => [rodzaj, pomiar.height, pomiar.boneAgeYears ?? null])).toEqual([['zmieniony', 164, tam ?? null]]);
+      expect(zKoscia(nietkniety)).toEqual([[141, null], [164, tam ?? null]]);
+      if (!uid) return;
+      const wpisany = await zapisz({ zapis: karta([inny, wiersz({ uid })], [inny]), drugie,
+        formularz: dane => { dane.advanced.data.measurements[1].boneAgeYears = 11.5; return dane; } });
+      expect(wpisany.pytania.flat().map(({ rodzaj, pomiar }) => [rodzaj, pomiar.height, pomiar.boneAgeYears ?? null])).toEqual([['dodany', 164, tam ?? null]]);
+      expect(zKoscia(wpisany).sort()).toEqual([[141, null], [158, 11.5], [164, tam ?? null]]);
+    });
+
+  it('Free, dorosły: gdy tam zniknęły dwa dawne pomiary, inny z tego miesiąca nie zmienia masy wpisanej tutaj', async () => {
+    const rows = pomiary(dorosly).slice(0, 2).map((row, i) => ({ ...row, uid: 'm-para-fikcyjny-' + i }));
+    const nowy = { ...rows[0], uid: 'm-nowy-fikcyjny', weight: 80, dateISO: '2026-06-20' };
+    const { pytania, zapisane } = await zapisz({ plan: 'free', zapis: karta(rows, [inny]), drugie: wersja(list => { list.splice(0, 2, nowy); }),
+      formularz: dane => { dane.advanced.data.measurements[0].weight = 62.5; return dane; } });
+    expect([pytania, widok(zapisane.advanced.data.measurements)]).toEqual([[], widok([{ ...rows[0], weight: 62.5 }, rows[1]])]);
+  });
+
   // Para „Wzrastanie” i „Spożycie” trzyma się na wspólnym identyfikatorze. Gdy po połączeniu pomiar ma identyfikator
   // z bazy, jego kopia dostaje ten sam. Bez tego następna poprawka nie dochodziłaby do „Spożycia”.
   it.each([
@@ -597,6 +622,17 @@ describe('P-BRAMA-WIEK-DZIEN • bez fałszywych pytań', () => {
     const zajety = await zapisz({ ...dane, formularz: wczytane => {
       const gotowe = dane.formularz(wczytane); gotowe.intake.history.push(wiersz({ uid: tam.uid, ageMonths: 140, ageYears: 140 / 12, height: 150, weight: 40 })); return gotowe; } });
     expect(zajety.zapisane.intake.history.map(item => item.uid)).toEqual([undefined, tutaj, tam.uid]);
+  });
+
+  it('kopia bez identyfikatora zostaje bez niego, a następna poprawka obejmuje obie historie', async () => {
+    const row = wiersz(), tam = { uid: 'm-tam-fikcyjny', dateISO: '2026-06-20' };
+    const { v, patientId, pytania, zapisane } = await zapisz({ zapis: karta([inny, row]), drugie: wersja(rows => { Object.assign(rows[1], tam); }),
+      formularz: dane => { for (const list of [dane.advanced.data.measurements, dane.intake.history]) list[1].weight = 47; return dane; } });
+    const pomiar = zapisane.advanced.data.measurements[1];
+    expect([pytania, pomiar.uid, pomiar.weight, zapisane.intake.history.map(item => item.uid)]).toEqual([[], tam.uid, 47, [undefined, undefined]]);
+    await v.updateMeasurementRow(patientId, { key: klucz(pomiar), uid: pomiar.uid, dateISO: pomiar.dateISO, intakeCopy: 'copy' }, { ...wymiary(pomiar), weight: 48 });
+    const po = (await v.getLatestSnapshot(patientId)).payload;
+    expect([po.advanced.data.measurements, po.intake.history].map(rows => rows[1].weight)).toEqual([48, 48]);
   });
 
   it('samo nadanie identyfikatora w drugim oknie nie jest zmianą: masa poprawiona tutaj zostaje bez pytania', async () => {
