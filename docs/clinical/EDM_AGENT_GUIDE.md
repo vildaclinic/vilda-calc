@@ -337,7 +337,7 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     zostaje. Nadal obowiązują pkt 33, 34 i 38 oraz P-PRO-HISTORY.
 
 42. **Korekta wieku kostnego w Historii (23.12.2026, decyzje właściciela a)–k)
-    w ALGORITHMS.md; szczegóły l)–s) czekają na akceptację).** W wersji PRO
+    w ALGORITHMS.md; szczegóły l)–t) czekają na akceptację).** W wersji PRO
     „Edytuj” w Historii Karty pacjenta może zmienić albo usunąć także wiek kostny
     pomiaru, na zasadach z pkt 26. Wiek kostny punktu
     leczenia GH poprawia się przy punkcie (pkt 1 i 2). Wynik „ostatni znany”
@@ -352,7 +352,8 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     potwierdzeniem. Dawna liczba, którą ma tylko bieżąca wizyta, jest zastępowana
     nowym wynikiem jak każda inna wartość pola. Okno „+ Nowy pomiar” i „Scal
     pacjentów” zachowują wiek, przy którym oznaczono wynik, i nie przypisują go
-    nowej wizycie. Zapis tej wiedzy to pole `undated`
+    nowej wizycie. „Scal pacjentów” dopisuje do historii karty docelowej pomiar
+    ostatniej wizyty karty źródłowej; sama wizyta zostaje w karcie bez zmian. Zapis tej wiedzy to pole `undated`
     w `advanced.boneAgeContext` (wartość, miesiąc zapisu, spis pomiarów z tą
     liczbą, pierwszy z nich i pomiary wskazane). Pole jest dodatkowe:
     starsze zapisy go nie mają i nadal się czytają, nowa wersja go nie usuwa. Odczyt

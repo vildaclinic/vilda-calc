@@ -111,7 +111,7 @@
     if (!rule() || !engine.zakonczonaWizyta) return context;
     var uid = typeof user.measurementUid === 'string' && user.measurementUid.trim() ? user.measurementUid
       : visit && visit.visitId ? 'm-visit-' + visit.visitId : null;
-    return engine.zakonczonaWizyta(context, engine.badaniaZapisu(payload), payloadAge(payload), uid);
+    return engine.zakonczonaWizyta(context, engine.badaniaZapisu(payload), user, uid);
   }
 
   // Kopie według wierszy sprzed poprawki, która właśnie się zapisuje. `points`: punkty GH sprzed ich zmiany.
@@ -556,12 +556,15 @@
     persist();
   }
 
-  // To samo dla punktu poprawionego w zapisanej karcie. Zwraca kontekst do zapisu albo null, gdy nic się w nim nie zmienia.
-  function correctedPoints(payload, before, after) {
+  // To samo dla punktu poprawionego w zapisanej karcie. `entered`: pomiar historii, który dostał z niego wiek kostny
+  // ({ years, uid, atAgeMonths }); wpisana liczba jest jego badaniem, jak po „Edytuj” w Historii. Zwraca kontekst do zapisu
+  // albo null, gdy nic się nie zmienia.
+  function correctedPoints(payload, before, after, entered) {
     var engine = w.VildaTempoWzrastania, saved = contextFrom(payload && payload.advanced);
     if (!rule() || !engine.zmienionePunkty) return null;
     var context = saved || Object.assign(readPayload(payload), { last: null });
-    var next = engine.zmienionePunkty(context, before, after, engine.badaniaZapisu(payload).kopie);
+    var copies = engine.badaniaZapisu(payload).kopie, next = engine.zmienionePunkty(context, before, after, copies);
+    if (entered && entered.years !== null) next = engine.potwierdzBadanie(next, entered, copies);
     return JSON.stringify(next.undated) === JSON.stringify(context.undated) ? null : next;
   }
 

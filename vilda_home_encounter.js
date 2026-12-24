@@ -1656,9 +1656,9 @@
     // rules as the native new-visit action, including bone age and GH markers.
     const bone = w.VildaBoneAge, closed = bone.closedVisit(previous);
     w.VildaDataImportExport._ensureCurrentMeasurementInHistory(previous);
-    const known = bone.readPayload(previous), enteredBone = bone.readPayload(payload);
-    // P-WIEK-KOSTNY-ODCZYT: which rows only copy an undated value was read before this visit joined them.
-    if (closed.undated) known.undated = closed.undated;
+    // P-WIEK-KOSTNY-ODCZYT: the same end of the previous visit as in a new visit of the main form. Which rows only copy an
+    // undated value was read before this visit joined them.
+    const known = w.VildaGrowthMode?.free?.() ? bone.readPayload(previous) : closed, enteredBone = bone.readPayload(payload);
     if (payload.advanced && (known.current || known.last || known.undated)) {
       const rule = w.VildaTempoWzrastania;
       let context = {...enteredBone, version:1, current:enteredBone.current, last:enteredBone.last || known.current || known.last};

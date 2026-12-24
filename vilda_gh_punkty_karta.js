@@ -2410,7 +2410,7 @@
   // P-WIEK-KOSTNY-ZAPIS: jeden pomiar ma jeden wiek kostny. Punkt GH i jego wiersz historii to jeden pomiar, a liczy się
   // wartość wiersza (zasada 3). Dlatego wiek kostny zmieniony w oknie punktu przechodzi do wiersza, który ma własny.
   // Wiersz bez własnego i tak czyta go z punktu. Gdy punkt i wiersz różniły się już przed zmianą, wiersz zostaje.
-  // przed — lista punktów sprzed zmiany, nowy — punkt po zmianie. Wynik: null albo { indeks, wiekKostny }.
+  // przed — lista punktów sprzed zmiany, nowy — punkt po zmianie. Wynik: null albo { indeks, wiekKostny, pomiar }; pomiar — opis dla P-WIEK-KOSTNY-ODCZYT.
   function kostnyWiersza(przed, nowy, wiersze) {
     const historia = w.VildaGrowthHistory, stare = punktyOId(przed, nowy?.id);
     if (stare.length !== 1 || !w.VildaGrowthMode?.pro() || !historia?.tempoMeasurements) return null;
@@ -2426,7 +2426,8 @@
     const indeks = wiersze.findIndex(pasuje);
     if (indeks < 0 || wiersze.filter(pasuje).length !== 1) return null;
     const wlasny = lata(wiersze[indeks].boneAgeYears);
-    return wlasny === null || wlasny === jest || byl !== null && wlasny !== byl ? null : { indeks, wiekKostny: jest };
+    return wlasny === null || wlasny === jest || byl !== null && wlasny !== byl ? null
+      : { indeks, wiekKostny: jest, pomiar: { years: jest, uid: pomiar.uid || null, atAgeMonths: pomiar.ageMonths } };
   }
   // Kopie pomiaru punktu w ładunku poprawki (decyzja właściciela 2026-12-04, 10 A; kanał „poprawka”, w zbudujPoprawke):
   // payload.intake.history według planKopii — ta sama reguła co kanał „wizyta”
@@ -2521,7 +2522,7 @@
       payload.advanced.data.measurements = [...reczne, ...brakujace].sort((a, b) => a?.ageMonths - b?.ageMonths);
     }
     // P-WIEK-KOSTNY-ODCZYT: przed zmianą punktu karta spisuje pomiary z dawną wartością bez daty, jak przy „Edytuj” w Historii.
-    const kontekst = w.VildaBoneAge?.correctedPoints?.(row.payload, bazowa, ocena.lista);
+    const kontekst = w.VildaBoneAge?.correctedPoints?.(row.payload, bazowa, ocena.lista, kostny && kostny.pomiar);
     if (kontekst) {
       payload.advanced ??= {};
       payload.advanced.data ??= {};

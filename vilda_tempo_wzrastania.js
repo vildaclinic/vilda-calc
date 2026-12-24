@@ -688,7 +688,7 @@
 
   // Znaczniki kontekstu, także dla jego wartości bez czasu, która go jeszcze nie ma. `kopie` — z odczytu sprzed zmiany;
   // null, gdy historii nie wolno czytać.
-  function zeWszystkimi(kontekst, kopie, scalanie) {
+  function zeWszystkimi(kontekst, kopie) {
     var lista = znaczniki(kontekst);
     [kontekst && kontekst.current, kontekst && kontekst.last].filter(bezDaty).forEach(function (o) {
       var lata = lataKostne(o.years);
@@ -698,9 +698,8 @@
     if (znane) nowe.forEach(function (z) {
       var jej = znane.filter(function (k) { return k.lata === z.years; });
       // Wartość, której nie ma przy żadnym pomiarze, dostaje pusty spis: badaniem jest wizyta, w której ją zapisano, a nie
-      // pomiar, który po późniejszej zmianie zostałby ostatni z tą liczbą. Przy scalaniu jeszcze nie: jej ciąg mogą zacząć
-      // pomiary drugiej karty.
-      z.tylkoWizyta = (jej.length > 0 || !!scalanie) && jej.every(function (k) { return k.jedyna; });
+      // pomiar, który po późniejszej zmianie zostałby ostatni z tą liczbą.
+      z.tylkoWizyta = jej.length > 0 && jej.every(function (k) { return k.jedyna; });
       spisz(z, jej);
     });
     return lista;
@@ -719,9 +718,8 @@
     });
   }
 
-  // Kontekst ze spisanymi kopiami, zanim pomiary dwóch kart połączą się w jedną historię albo okno pokaże szkic poprawek.
-  // `scalanie`: spis przed „Scal pacjentów”.
-  function zapamietajKopie(kontekst, kopie, scalanie) { return zeZnacznikami(kontekst, zeWszystkimi(kontekst, kopie, scalanie)); }
+  // Kontekst ze spisanymi kopiami, zanim okno pokaże szkic poprawek albo wizyta stanie się wierszem historii.
+  function zapamietajKopie(kontekst, kopie) { return zeZnacznikami(kontekst, zeWszystkimi(kontekst, kopie)); }
 
   // Kontekst `po` zmianie, ze znacznikami sprzed niej i ze znacznikiem wartości bez czasu, której zmiana nie zostawiła
   // miejsca albo której liczbę ma nowe badanie. Badanie wpisane z tą samą liczbą co ona jest badaniem ze swojego pomiaru tak samo jak wskazane przyciskiem.
@@ -748,53 +746,139 @@
   }
 
   // Dawna wartość tej wizyty, którą lekarz zastąpił jej nowym wynikiem. Starsze wersje zostawiały ją jako „ostatni znany”. Nie
-  // stoi przy żadnym pomiarze, więc po usunięciu nowego wyniku nie wraca jako badanie. Wizyta przejęta ze scalonej karty zostaje.
+  // stoi przy żadnym pomiarze, więc po usunięciu nowego wyniku nie wraca jako badanie.
   function bezZastapionej(kontekst, kopie) {
     var nowa = kontekst && kontekst.current, dawna = kontekst && kontekst.last;
     if (!kopie || !datowane(nowa) || !bezDaty(dawna) || miesiacBadania(nowa.atAgeMonths) !== miesiacBadania(dawna.atAgeMonths)) return kontekst;
-    var lata = lataKostne(dawna.years), stoi = kopie.some(function (k) { return k.lata === lata; });
-    var przejeta = znaczniki(kontekst).some(function (z) {
-      return z.years === lata && z.named.some(function (p) { return !p.uid && wskazanyPrzezLekarza(p) && p.atAgeMonths === miesiacBadania(dawna.atAgeMonths); });
-    });
-    return stoi || przejeta ? kontekst : Object.assign({}, kontekst, { last: null });
+    return kopie.some(function (k) { return k.lata === lataKostne(dawna.years); }) ? kontekst : Object.assign({}, kontekst, { last: null });
   }
 
-  // „Scal pacjentów”: kontekst karty docelowej ze spisami obu kart, zanim ich pomiary staną się jedną historią. `nasza`, `ich`:
-  // { kontekst, kopie }. Gdy między pomiarami z tą samą dawną liczbą stoi inny wynik, są to dwa badania, tak jak w jednej
-  // karcie: spis prowadzi późniejsze, a pierwszy pomiar wcześniejszego jest badaniem sam. Zwraca też te liczby (`osobne`).
-  function scaloneSpisy(payload, nasza, ich) {
-    var kontekst = zachowajBezDaty(ich.kontekst, nasza.kontekst), lista = znaczniki(kontekst), osobne = [], strony = [nasza, ich];
-    var dane = payload && payload.advanced && payload.advanced.data || {}, wyniki = [];
-    (Array.isArray(dane.measurements) ? dane.measurements : []).filter(aktywny).forEach(function (r) {
-      var m = num(r.ageMonths);
-      wyniki.push({ lata: lataKostne(r.boneAgeYears), miesiac: m != null ? Math.round(m) : num(r.ageYears) == null ? null : Math.round(num(r.ageYears) * 12) });
+  // „Scal pacjentów”: kontekst karty docelowej. Pomiar ostatniej wizyty drugiej karty jest już wierszem połączonej historii
+  // (`payload`), więc dawną wartość bez daty czytamy tak samo jak w jednej karcie: badanie jest z najwcześniejszego pomiaru jej
+  // nieprzerwanego ciągu. Spisy, które karty już mają, zostają w mocy: ich kopia nie staje się badaniem, a pomiar z tą liczbą,
+  // którego spis nie zna, nie staje się kopią. `nasza`, `ich`: { payload, kontekst, uid, zapisany }, każda karta sprzed połączenia
+  // i identyfikator pomiaru jej wizyty. `zapisany`: identyfikator z zapisu drugiej karty, gdy ten pomiar był już w docelowej.
+  function scalonyKontekst(payload, nasza, ich) {
+    var strony = [nasza, ich].map(function (s) {
+      var k = s.kontekst || {}, znane = [k.current, k.last].filter(Boolean), jej = zbadajZapis(Object.assign({}, s.payload, { advanced: zKontekstem(s.payload, k) }));
+      return { znane: znane, dawne: znane.filter(bezDaty), znaczniki: znaczniki(k), uid: s.uid, current: k.current, pomiary: jej.zLiczba, zWizyt: jej.zWizyt,
+        naszPomiar: function (p) { return s.zapisany && p.uid === s.zapisany ? Object.assign({}, p, { uid: s.uid }) : p; } };
     });
-    (Array.isArray(payload && payload.ghTherapyPoints) ? payload.ghTherapyPoints : []).filter(aktywny).forEach(function (p) {
-      wyniki.push({ lata: lataKostne(p.boneAge), miesiac: miesiacPunktu(p) });
-    });
-    strony.forEach(function (s) {
-      [s.kontekst && s.kontekst.current, s.kontekst && s.kontekst.last].filter(datowane).forEach(function (o) {
-        wyniki.push({ lata: lataKostne(o.years), miesiac: miesiacBadania(o.atAgeMonths) });
-      });
-    });
-    function zakres(s, lata) {
-      var dawne = [s.kontekst && s.kontekst.current, s.kontekst && s.kontekst.last].filter(function (o) { return bezDaty(o) && lataKostne(o.years) === lata; });
-      var jej = (s.kopie || []).filter(function (k) { return k.lata === lata; });
-      var miesiace = dawne.concat(jej).map(function (o) { return miesiacBadania(o.atAgeMonths); }).filter(function (m) { return m != null; });
-      return dawne.length && miesiace.length ? { kopie: jej, od: Math.min.apply(null, miesiace), do: Math.max.apply(null, miesiace) } : null;
+    var biezacy = strony[0].current || null, dane = payload.advanced || {}, lista = [], calosc = odczyt(null, []);
+    function zKontekstem(karta, kontekst) {
+      var d = karta.advanced || {};
+      return Object.assign({}, d, { boneAgeYears: null, boneAgeContext: Object.assign({}, kontekst, { version: 1 }), data: Object.assign({}, d.data, { boneAgeContext: null, boneAgeMonths: null }) });
     }
-    rozne([nasza.kontekst && nasza.kontekst.current, nasza.kontekst && nasza.kontekst.last].filter(bezDaty).map(function (o) { return lataKostne(o.years); })).forEach(function (lata) {
-      var dwie = strony.map(function (s) { return zakres(s, lata); });
-      if (!dwie[0] || !dwie[1]) return;
-      dwie.sort(function (a, b) { return a.do - b.do; });
-      if (!wyniki.some(function (x) { return x.lata != null && x.lata !== lata && x.miesiac > dwie[0].do && x.miesiac < dwie[1].od; })) return;
-      osobne.push(lata);
-      var z = lista.filter(function (x) { return x.years === lata; })[0];
-      if (!z) lista.push(z = { years: lata, named: [] });
-      z.atAgeMonths = dwie[1].do;
-      spisz(z, dwie[1].kopie.concat(dwie[0].kopie.filter(function (k) { return !k.pierwsza; })));
+    function odczyt(last, undated, oceniany) {
+      return zbadajZapis(Object.assign({}, payload, { advanced: zKontekstem({ advanced: dane }, { current: biezacy, last: last, undated: undated }) }), oceniany);
+    }
+    function pasuje(p, k) {
+      return p.uid ? p.uid === k.uid || (k.punkty || []).indexOf(p.uid) >= 0 : p.atAgeMonths != null && p.atAgeMonths === k.atAgeMonths;
+    }
+    function jest(spis, k) { return (spis || []).some(function (p) { return pasuje(p, k); }); }
+    rozne(strony[0].dawne.concat(strony[1].dawne).map(function (o) { return lataKostne(o.years); })
+      .concat(strony[0].znaczniki.concat(strony[1].znaczniki).map(function (z) { return z.years; }))).forEach(function (lata) {
+      var z = { years: lata, atAgeMonths: null, named: [] }, konce = [], kopieZeSpisow = [], osobne = [], pierwszeKart = [], zapisane = [], pusty = false;
+      strony.forEach(function (s) {
+        var jej = s.znaczniki.filter(function (x) { return x.years === lata; })[0];
+        var miesiace = s.dawne.filter(function (o) { return lataKostne(o.years) === lata; }).map(function (o) { return miesiacBadania(o.atAgeMonths); });
+        if (jej) {
+          miesiace.push(jej.atAgeMonths);
+          (jej.copies || []).forEach(function (p) { miesiace.push(p.atAgeMonths); });
+          jej.named.forEach(function (p) { dopiszPomiar(z.named, s.naszPomiar(p)); });
+        }
+        if (jej && jej.copies) {
+          pusty = pusty || !jej.copies.length;
+          zapisane = zapisane.concat((jej.first || []).concat(jej.copies).map(s.naszPomiar));
+          // Pomiar, który miał badanie, a nie ma już tej liczby (lekarz go usunął), zostaje na liście, żeby badanie nie wróciło.
+          var zyje = function (p) { return s.pomiary.some(function (x) { return x.lata === lata && pasuje(p, x); }); };
+          jej.copies.concat(s.pomiary.filter(function (x) { return x.lata === lata && x.stan === 'kopia'; })).forEach(function (p) {
+            if (!jest(jej.named, p) && !(jest(jej.first, p) && zyje(p))) kopieZeSpisow.push(s.naszPomiar(p));
+          });
+          pierwszeKart.push((jej.first || []).filter(zyje).map(s.naszPomiar));
+          osobne = osobne.concat(s.pomiary.filter(function (x) { return x.lata === lata && !x.stan; }).map(s.naszPomiar));
+        }
+        // Badanie z datą i z tą samą liczbą jest badaniem swojego pomiaru.
+        s.znane.forEach(function (o) {
+          if (!datowane(o) || o.source === 'history' || lataKostne(o.years) !== lata) return;
+          var uid = o === s.current ? s.uid : null, znany = z.named.some(function (p) { return p.atAgeMonths === miesiacBadania(o.atAgeMonths); });
+          if (uid || !znany) dopiszPomiar(z.named, { uid: uid, atAgeMonths: o.atAgeMonths });
+        });
+        miesiace = miesiace.filter(function (m) { return m != null; });
+        if (miesiace.length) konce.push(Math.max.apply(null, miesiace));
+      });
+      konce.sort(function (a, b) { return b - a; });
+      if (!konce.length) return;
+      z.atAgeMonths = konce[0];
+      var spis = [], tylkoWizyta = true;
+      konce.forEach(function (koniec, i) {
+        // Ten koniec leży w ciągu, który już mamy.
+        if (i && (spis.some(function (k) { return k.atAgeMonths <= koniec; }) || !spis.length && koniec === konce[0])) return;
+        var ciag = odczyt(null, [{ years: lata, atAgeMonths: koniec, named: z.named }]).wynik.kopie || [];
+        ciag = ciag.filter(function (k) { return k.lata === lata && k.atAgeMonths <= koniec; });
+        // Bez pierwszego pomiaru: cały ciąg przepisano z wcześniejszego badania.
+        var maPierwszy = ciag.some(function (k) { return k.pierwsza; });
+        ciag = ciag.filter(function (k) { return !jest(osobne, k); });
+        var mozliwe = maPierwszy ? ciag.filter(function (k) { return !jest(kopieZeSpisow, k); }) : [];
+        var od = Math.min.apply(null, mozliwe.map(function (k) { return k.atAgeMonths; }));
+        ciag.forEach(function (k) {
+          // Dni pomiarów tego miesiąca rozstrzygnęła już reguła, o ile spis nie odebrał jej wyboru.
+          var pierwsza = mozliwe.some(function (x) { return x.pierwsza; }) ? !!k.pierwsza && mozliwe.indexOf(k) >= 0 : mozliwe.indexOf(k) >= 0 && k.atAgeMonths === od;
+          // Badanie wcześniejszego, przerwanego ciągu zostaje samo, a spis prowadzi późniejsze.
+          if (i && pierwsza) return;
+          if (!k.jedyna) tylkoWizyta = false;
+          spis.push(Object.assign({}, k, { pierwsza: pierwsza }));
+        });
+      });
+      // Pomiar i jego punkt GH są jednym badaniem także po poprawieniu wieku jednego z nich.
+      pierwszeKart.forEach(function (jej) {
+        if (jej.length > 1 && spis.some(function (k) { return k.pierwsza && jest(jej, k); })) spis.forEach(function (k) { if (jest(jej, k)) k.pierwsza = true; });
+        // Badanie karty, które po poprawieniu wieku leży poza ciągiem. Obok badania z ciągu jest osobne i nie potrzebuje wpisu.
+        jej.forEach(function (p) {
+          if (spis.some(function (k) { return k.pierwsza || pasuje(p, k); })) return;
+          spis.push(Object.assign({}, p, { pierwsza: true }));
+          tylkoWizyta = false;
+        });
+      });
+      // Wynik, którego nie ma przy żadnym pomiarze, zna tylko „ostatni znany” jednej z kart. Wcześniejszy niż cały ciąg jest
+      // jego źródłem: z datą jest badaniem sam, a bez daty jako pierwszy na liście.
+      var pierwszy = spis.filter(function (k) { return k.pierwsza; })[0];
+      strony.forEach(function (s) {
+        s.zWizyt.map(function (d) { return { years: d.lata, atAgeMonths: d.miesiac, source: 'legacy' }; }).concat(s.znane.filter(datowane)).forEach(function (o) {
+          var m = miesiacBadania(o.atAgeMonths);
+          if (o.source === 'history' || lataKostne(o.years) !== lata || !pierwszy || !(m < pierwszy.atAgeMonths) || calosc.zLiczba.some(function (x) {
+            return x.lata === lata ? x.atAgeMonths === m : x.atAgeMonths > m && x.atAgeMonths < pierwszy.atAgeMonths;
+          })) return;
+          spis = spis.filter(function (k) { return k !== pierwszy || k.uid || k.wizyta; });
+          spis.forEach(function (k) { k.pierwsza = false; });
+          pierwszy = { uid: null, atAgeMonths: m, pierwsza: bezDaty(o) };
+          if (bezDaty(o)) spis.push(pierwszy);
+          tylkoWizyta = false;
+        });
+      });
+      // Miesiąc z listy karty zostaje, choć wiek pomiaru potem poprawiono: po nim widać, które pomiary były pierwsze razem.
+      spisz(z, spis.map(function (k) {
+        var p = zapisane.filter(function (x) { return x.uid && pasuje(x, k); })[0];
+        return p ? Object.assign({}, k, { atAgeMonths: p.atAgeMonths }) : k;
+      }));
+      kopieZeSpisow.forEach(function (p) { dopiszPomiar(z.copies, p); });
+      if (z.named.length || z.copies.length && !(tylkoWizyta && !kopieZeSpisow.length) || pusty) lista.push(z);
     });
-    return { kontekst: zeZnacznikami(kontekst, lista), osobne: osobne };
+    lista = znaczniki({ undated: lista });
+    // „Ostatni znany” ma jedno miejsce. Zajmuje je wynik, z którym liczy się najnowsze badanie, a przy tym samym badaniu ten,
+    // którego nie ma przy żadnym pomiarze. Gdy żadnego nie da się przypisać do pomiaru, karta docelowa zachowuje swój.
+    var dzien = { ageMonths: Math.max.apply(null, [nasza, ich].map(function (s) { return kontekstZapisu(s.payload).wiek; }).filter(function (m) { return m != null; })) };
+    var wybory = [nasza.kontekst && nasza.kontekst.last, strony[1].current, ich.kontekst && ich.kontekst.last].filter(Boolean).map(function (o, i) {
+      var m = miesiacBadania(o.atAgeMonths), liczone = odczyt(o, lista, dzien).wynik.badanie;
+      var jego = m == null || o.source === 'history' ? null : odczyt(o, lista, { ageMonths: m }).wynik.badanie;
+      return { o: o, i: i, waga: [liczone ? liczone.atAgeMonths : -1, jego && jego.zrodlo === 'wczesniejsza-wizyta' && jego.atAgeMonths === m ? 1 : 0,
+        liczone && m != null ? m : -1, bezDaty(o) ? 0 : 1] };
+    });
+    wybory.sort(function (a, b) {
+      for (var n = 0; n < a.waga.length; n += 1) if (a.waga[n] !== b.waga[n]) return b.waga[n] - a.waga[n];
+      return a.i - b.i;
+    });
+    return zeZnacznikami({ version: 1, current: biezacy, last: wybory.length ? wybory[0].o : null }, lista);
   }
 
   // Lekarz wskazał pomiar, z którego jest wartość bez daty: { years, uid, atAgeMonths }. Kopie przy innych pomiarach zostają
@@ -908,7 +992,8 @@
     });
     function wedlugZnacznika(lata, r, miesiac) {
       var z = znacznik(lata), stan = z && { named: 'wskazane', first: 'pierwszy', copies: 'kopia' }[listyPomiaru(z, r, miesiac)[0]] || '';
-      return stan === 'pierwszy' && maWczesniejszeZrodlo(lata, z.first[0].atAgeMonths) ? 'kopia' : stan;
+      // Pierwszy pomiar bez identyfikatora, któremu poprawiono wiek, stoi na liście `named`.
+      return stan === 'pierwszy' && maWczesniejszeZrodlo(lata, (z.first || []).concat(z.named.filter(function (p) { return p.przyjete; }))[0].atAgeMonths) ? 'kopia' : stan;
     }
     // Dzisiejszy miesiąc pomiaru wskazanego przez lekarza, jeśli nadal ma on tę liczbę. Wpisana przy złym pomiarze, a potem
     // skasowana albo zmieniona na inną, niczego nie zmienia.
@@ -917,8 +1002,6 @@
         return y.wartosc === lata && (p.uid ? y.r.uid === p.uid || numerPunktu(y.r) === p.uid || numery(y.punkty, lata).indexOf(p.uid) >= 0 : y.miesiac === p.atAgeMonths);
       })[0];
       if (x) return x.miesiac;
-      // Wizyta przejęta ze scalonej karty: jej pomiaru nie ma w historii, zna go tylko „ostatni znany”.
-      if (!p.uid && dawneWartosci.some(function (d) { return d.lata === lata && d.miesiac != null && d.miesiac === p.atAgeMonths; })) return p.atAgeMonths;
       return (p.uid ? p.uid === wizyta.uid || numery(wizytyGh, lata).indexOf(p.uid) >= 0 : p.atAgeMonths === at) &&
         (przyWizycie.indexOf(lata) >= 0 || datowane(biezace) && lataKostne(biezace.years) === lata) ? at : null;
     }
@@ -927,9 +1010,17 @@
       return lista.filter(function (p) { return !p.measurementUid && p.id != null && lataKostne(p.boneAge) === lata; })
         .map(function (p) { return numerPunktu({ ghId: p.id }); });
     }
-    // Inny wynik między dwoma miesiącami: ta sama liczba przed nim i po nim to dwa badania.
+    // Inny wynik między dwoma miesiącami: ta sama liczba przed nim i po nim to dwa badania. Może to być też wynik tej wizyty,
+    // gdy karta ma pomiary późniejsze niż ona.
+    function innyWynikWizyty(lata) {
+      if (we.innyPomiar) return false;
+      var jej = przyWizycie.concat(datowane(biezace) && miesiacBadania(biezace.atAgeMonths) === at ? lataKostne(biezace.years) : null)
+        .filter(function (v) { return v != null; });
+      return jej.length > 0 && jej.indexOf(lata) < 0;
+    }
     function przerwane(lata, od, koniec) {
-      return historia.some(function (x) { return x.wartosc != null && x.wartosc !== lata && x.miesiac > od && x.miesiac < koniec; });
+      return historia.some(function (x) { return x.wartosc != null && x.wartosc !== lata && x.miesiac > od && x.miesiac < koniec; }) ||
+        at != null && at > od && at < koniec && innyWynikWizyty(lata);
     }
     // Wcześniejsze badanie z tą samą liczbą, wskazane przez lekarza albo zapisane z datą, jest źródłem dawnej wartości, chyba że
     // między nimi stoi inny wynik.
@@ -1018,6 +1109,7 @@
         var ciag = historia.filter(function (x) { return x.wartosc != null && (doMiesiaca == null || x.miesiac <= doMiesiaca); });
         for (var trwa = true; trwa && ciag.length;) {
           var ostatni = ciag[ciag.length - 1];
+          if (at != null && doMiesiaca != null && ostatni.miesiac < at && at < doMiesiaca && innyWynikWizyty(dawna.lata)) break;
           var razem = ciag.filter(function (x) { return x.miesiac === ostatni.miesiac && x.dzien === ostatni.dzien; });
           // Wskazany pomiar jest badaniem, ale ciągu nie przerywa: ta sama liczba przed nim nadal jest bez daty.
           var zTaLiczba = razem.filter(function (x) { return x.wartosc === dawna.lata && (wskazany(x) || !potwierdzone(x)); });
@@ -1026,7 +1118,8 @@
           trwa = zTaLiczba.length === razem.length;
         }
         // Ta sama liczba przy tej wizycie, gdy wartość bez daty zapisano dopiero w niej albo później. Zapisana wcześniej jest jej badaniem.
-        if (przyWizycie.indexOf(dawna.lata) >= 0 && stanWizyty[dawna.lata] !== 'wskazane' && (dawna.miesiac == null || dawna.miesiac >= at)) {
+        if (przyWizycie.indexOf(dawna.lata) >= 0 && stanWizyty[dawna.lata] !== 'wskazane' &&
+          (dawna.miesiac == null || dawna.miesiac >= at && !przerwane(dawna.lata, at, dawna.miesiac))) {
           grupa.push({ wizyta: dawna.lata, miesiac: at, dzien: dzien(wizyta) || '' });
         }
         // Pomiary jednego miesiąca bez dni są pierwsze razem: mają tę samą liczbę i ten sam wiek.
@@ -1060,12 +1153,12 @@
         zPunktu ? { zPunktu: true } : !historia.some(function (x) { return x.wartosc === Number(v); }) && { jedyna: true }, bezIdentyfikatora(wizytyGh));
     }));
     // Dawna wartość, której nie ma przy żadnym pomiarze: badanie z wizyty, w której ją zapisano. Nie, gdy ten pomiar był,
-    // a lekarz usunął go albo jego wiek kostny. Wizyta przejęta ze scalonej karty zostaje badaniem także obok późniejszych kopii.
+    // a lekarz usunął go albo jego wiek kostny.
     var zWizyt = we.zWizyt || (we.pomiary ? dawneWartosci : []).filter(function (d) {
       var z = znacznik(d.lata), spis = z && z.copies ? z.copies : kopie.filter(function (k) { return k.lata === d.lata; });
       // Wizyta ma jeden wiek kostny: ten z jej pola. Druga dawna wartość z tego samego miesiąca nie jest wtedy jej badaniem.
-      var przejeta = !!z && z.named.some(function (p) { return !p.uid && wskazanyPrzezLekarza(p) && p.atAgeMonths === d.miesiac; });
-      return d.miesiac != null && (!spis.length || przejeta) && !maWczesniejszeZrodlo(d.lata, d.miesiac) &&
+      return d.miesiac != null && (!spis.length || !!z && (z.first || []).some(function (p) { return !p.uid && p.atAgeMonths === d.miesiac; })) &&
+        !maWczesniejszeZrodlo(d.lata, d.miesiac) &&
         !(bezDaty(biezace) && d !== dawneWartosci[0] && d.miesiac === dawneWartosci[0].miesiac);
     });
     var wszystkie = historia;
@@ -1178,18 +1271,25 @@
       norma: badanie ? Object.assign({ baMonths: Math.round(badanie.lata * 12), atAgeMonths: badanie.atAgeMonths }, badanie.przyjete && { przyjete: true })
         : !niepewne && dawna != null ? { baMonths: Math.round(dawna * 12), atAgeMonths: null } : null
     };
-    return { wynik: wynik, pierwsze: pierwsze, zWizyt: zWizyt, punktyWizyty: wizytyGh };
+    // Każdy pomiar z wiekiem kostnym, także tej wizyty.
+    var zLiczba = wszystkie.filter(function (x) { return x.wartosc != null; }).map(function (x) {
+      return Object.assign({ lata: x.wartosc, uid: x.r.uid || numerPunktu(x.r), atAgeMonths: x.miesiac, stan: x.stan }, x.r.ghId == null && bezIdentyfikatora(x.punkty));
+    }).concat(rozne(przyWizycie.concat(tejWizyty ? tejWizyty.lata : null)).map(function (v) {
+      return Object.assign({ lata: v, uid: wizyta.uid || null, atAgeMonths: at, stan: stanWizyty[v] || '' }, bezIdentyfikatora(wizytyGh));
+    }));
+    return { wynik: wynik, pierwsze: pierwsze, zWizyt: zWizyt, punktyWizyty: wizytyGh, zLiczba: zLiczba };
   }
 
   // Kontekst wizyty, po której otwiera się następna, ze spisanymi kopiami jej dawnych wartości. Jej własny wynik stoi odtąd
-  // w wierszu jej pomiaru, więc jako „ostatni znany” ustępuje badaniu, które zna tylko kontekst (po „Scal pacjentów” to
-  // badanie z wizyty drugiej karty): gdy to ono się liczy albo jest późniejsze niż ta wizyta.
-  function zakonczonaWizyta(kontekst, odczyt, miesiac, uid) {
-    var k = zachowajBezDaty(kontekst, zapamietajKopie(kontekst, odczyt.kopie), uid, uid), l = k.last, b = odczyt.badanie;
+  // w wierszu jej pomiaru, więc jako „ostatni znany” ustępuje badaniu, które zna tylko kontekst, gdy to ono się liczy.
+  // `user`: dane tej wizyty. Bez wzrostu i masy nie zostawia wiersza, więc nie ma jej też w spisie.
+  function zakonczonaWizyta(kontekst, odczyt, user, uid) {
+    var bezWiersza = !(num(user && user.height) > 0) && !(num(user && user.weight) > 0);
+    var kopie = odczyt.kopie && odczyt.kopie.filter(function (x) { return !(bezWiersza && x.wizyta && !x.zPunktu); });
+    var k = zachowajBezDaty(kontekst, zapamietajKopie(kontekst, kopie), uid, uid), l = k.last, b = odczyt.badanie;
     var z = l && l.source !== 'history' && lataKostne(l.years) != null ? miesiacBadania(l.atAgeMonths) : null;
-    if (!k.current || z == null || !(z > miesiac || b && b.zrodlo === 'wczesniejsza-wizyta' && b.lata === lataKostne(l.years) && b.atAgeMonths === z)) return k;
-    var kopie = odczyt.kopie && odczyt.kopie.map(function (x) { return Object.assign({}, x, { jedyna: false }); });
-    return zachowajBezDaty(k, Object.assign({}, k, { current: null }), uid, uid, kopie);
+    if (!k.current || z == null || !(b && b.zrodlo === 'wczesniejsza-wizyta' && b.lata === lataKostne(l.years) && b.atAgeMonths === z)) return k;
+    return zachowajBezDaty(k, Object.assign({}, k, { current: null }), uid, uid, kopie && kopie.map(function (x) { return Object.assign({}, x, { jedyna: false }); }));
   }
 
   // Okno „+ Nowy pomiar” (DocPro, Terminarz, Notatnik) zapisuje następną wizytę w kopii tej karty. Kończy ją tak samo jak
@@ -1204,7 +1304,7 @@
       kontekst = { version: 1, current: { years: k.skalar, atAgeMonths: k.wiek, dateISO: null, source: 'legacy' }, last: null };
     }
     var z = kontekst.current;
-    kontekst = zakonczonaWizyta(kontekst, odczyt, k.wiek, k.uid);
+    kontekst = zakonczonaWizyta(kontekst, odczyt, payload.user, k.uid);
     var wlasny = datowane(z) && miesiacBadania(z.atAgeMonths) === k.wiek ? lataKostne(z.years)
       : odczyt.wizyta && odczyt.wizyta.zrodlo === 'wizyta' ? odczyt.wizyta.lata : null;
     var nowy = Object.assign({}, kontekst, { current: null, last: kontekst.current || kontekst.last || null });
@@ -1234,7 +1334,10 @@
   // `oceniany`: inny pomiar tej karty niż bieżąca wizyta, np. najnowszy pomiar Historii przy wizycie wpisanej z datą
   // wsteczną. Wszystkie pomiary, także pomiar wizyty, są wtedy zwykłymi pomiarami nie późniejszymi niż oceniany.
   function badaniaZapisu(payload, oceniany) {
-    if (!payload || typeof payload !== 'object') return badaniaKostne({});
+    return payload && typeof payload === 'object' ? zbadajZapis(payload, oceniany).wynik : badaniaKostne({});
+  }
+
+  function zbadajZapis(payload, oceniany) {
     var user = payload.user || {}, dane = payload.advanced || {}, historia = w.VildaGrowthHistory;
     // Bez modułu historii (stara strona) nie wiadomo, które pomiary karta ma: czytamy sam kontekst i nie spisujemy kopii.
     var zHistoria = !!historia && typeof historia.tempoMeasurements === 'function';
@@ -1259,7 +1362,7 @@
     var we = { wizyta: pomiarBiezacy, kontekst: zapis.kontekst, skalar: zapis.skalar, skalarMiesiac: miesiacWizyty,
       pomiary: doSprawdzenia || !zHistoria ? null : pomiary, punkty: punkty, pary: paryPunktow, bezWymiarow: dodatkowe };
     var odczyt = zbadaj(we);
-    if (!oceniany) return odczyt.wynik;
+    if (!oceniany) return odczyt;
     // Przy ocenie innego pomiaru wizyta jest jednym z wcześniejszych: ze swoją wartością albo ze swoimi spornymi punktami.
     // Które wpisy są przepisane i które punkty są jej punktami, wiadomo już z odczytu wizyty.
     var sporna = odczyt.wynik.konflikty.some(function (k) { return k.gdzie === 'wizyta' && k.liczona == null; });
@@ -1289,7 +1392,7 @@
     we.przepisane = odczyt.wynik.wpisyKopii;
     we.pierwsze = odczyt.pierwsze;
     we.zWizyt = odczyt.zWizyt;
-    return zbadaj(we).wynik;
+    return zbadaj(we);
   }
 
   // Starszy zapis może zawierać tylko liczbę i odstęp. Gdy karta
@@ -1329,7 +1432,7 @@
     pozaPrognoza: pozaPrognoza,
     znacznikiBezDaty: znaczniki,
     zapamietajKopie: zapamietajKopie,
-    zachowajBezDaty: zachowajBezDaty, bezZastapionej: bezZastapionej, scaloneSpisy: scaloneSpisy,
+    zachowajBezDaty: zachowajBezDaty, bezZastapionej: bezZastapionej, scalonyKontekst: scalonyKontekst,
     potwierdzBadanie: potwierdzBadanie,
     poprawionyPomiar: poprawionyPomiar,
     zmienionePunkty: zmienionePunkty,

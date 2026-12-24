@@ -129,6 +129,7 @@ describe('„Scal pacjentów”', () => {
   });
 
   // Pierwszy pomiar (120 mies.) stracił tę liczbę w karcie źródłowej, a kopia przy 132 mies. została: wartości nie da się przypisać.
+  // Wizyta karty źródłowej (134 mies.) z tą liczbą w polu staje się wierszem i kolejną jej kopią.
   it.each([
     ['w polu', {current: legacy(9, 134), last: null}, {current: null, last: null}, 9],
     ['jako „ostatni znany”', {current: null, last: legacy(9, 133)}, {current: null, last: null}, 9],
@@ -138,31 +139,32 @@ describe('„Scal pacjentów”', () => {
     const wyslana = {...zrodlo, undated: [{...spis, copies: [p(120), p(132)]}]};
     const scalona = await scal(karta(134, [row(120), row(132, 9)], wyslana, '2014-12-10'), karta(138, [], cel));
     expect(T.badaniaZapisu(scalona).bezCzasu).toBe(wynik);
-    expect(odczyt(scalona)).toEqual([cel.current && [10, 138], [132]]);
+    expect(odczyt(scalona)).toEqual([cel.current && [10, 138], zrodlo.current ? [132, 134] : [132]]);
     expect(scalona.advanced.boneAgeContext.current).toEqual(cel.current);
   });
 
   it.each([
-    ['w polu', {current: legacy(9, 134), last: null}, {current: null, last: null}, [9, 120]],
-    ['jako „ostatni znany”', {current: null, last: legacy(9, 133)}, {current: null, last: null}, [9, 120]],
-    ['a karta docelowa ma własną', {current: legacy(9, 134), last: null}, {current: null, last: legacy(8, 136)}, [8, 136]],
-    ['a karta docelowa ma badanie z datą', {current: legacy(9, 134), last: null}, {current: st(10, 138), last: null}, [10, 138]],
-  ])('dawna wartość z karty źródłowej (%s) zostaje badaniem jej pierwszego pomiaru', async (_nazwa, zrodlo, cel, wynik) => {
+    ['w polu', {current: legacy(9, 134), last: null}, {current: null, last: null}, [9, 120], [132, 134]],
+    ['jako „ostatni znany”', {current: null, last: legacy(9, 133)}, {current: null, last: null}, [9, 120], [132]],
+    ['a karta docelowa ma własną', {current: legacy(9, 134), last: null}, {current: null, last: legacy(8, 136)}, [8, 136], [132, 134]],
+    ['a karta docelowa ma badanie z datą', {current: legacy(9, 134), last: null}, {current: st(10, 138), last: null}, [10, 138], [132, 134]],
+  ])('dawna wartość z karty źródłowej (%s) zostaje badaniem jej pierwszego pomiaru', async (_nazwa, zrodlo, cel, wynik, kopie) => {
     const scalona = await scal(karta(134, [row(120, 9), row(132, 9)], zrodlo, '2014-12-10'), karta(138, [], cel));
-    expect(odczyt(scalona)).toEqual([wynik, [132]]);
+    // Wizyta karty źródłowej (134 mies.) jest teraz wierszem historii. Z dawną liczbą w polu to kolejna jej kopia.
+    expect(odczyt(scalona)).toEqual([wynik, kopie]);
     // Na dzień sprzed ostatniej wizyty karty źródłowej liczy się to badanie, niezależnie od wyników karty docelowej.
     expect(T.badaniaZapisu(scalona, {ageMonths: 133, height: 133, weight: 26}).badanie).toMatchObject({lata: 9, atAgeMonths: 120, przyjete: true});
     expect(scalona.advanced.boneAgeContext.current).toEqual(cel.current);
   });
 
   it.each([
-    ['w polu', {current: legacy(9, 134), last: null}, null, [9, 134]],
-    ['jako „ostatni znany”', {current: null, last: legacy(9, 134)}, null, [9, 134]],
-    ['a karta docelowa ma nowsze badanie', {current: legacy(9, 134), last: null}, st(10, 138), [10, 138]],
-  ])('dawna wartość tylko z ostatniej wizyty karty źródłowej (%s) jest badaniem z tej wizyty', async (_nazwa, zrodlo, current, wynik) => {
+    ['w polu', {current: legacy(9, 134), last: null}, null, [9, 134], 'historia'],
+    ['jako „ostatni znany”', {current: null, last: legacy(9, 134)}, null, [9, 134], 'wczesniejsza-wizyta'],
+    ['a karta docelowa ma nowsze badanie', {current: legacy(9, 134), last: null}, st(10, 138), [10, 138], 'historia'],
+  ])('dawna wartość tylko z ostatniej wizyty karty źródłowej (%s) jest badaniem z tej wizyty', async (_nazwa, zrodlo, current, wynik, zrodloBadania) => {
     const scalona = await scal(karta(134, [row(132)], zrodlo, '2014-12-10'), karta(138, [], {current, last: null}));
     expect(odczyt(scalona)).toEqual([wynik, []]);
-    expect(T.badaniaZapisu(scalona).poprzednie).toMatchObject({lata: 9, atAgeMonths: 134, zrodlo: 'wczesniejsza-wizyta', przyjete: true});
+    expect(T.badaniaZapisu(scalona).poprzednie).toMatchObject({lata: 9, atAgeMonths: 134, zrodlo: zrodloBadania, przyjete: true});
   });
 
   it('własne kopie karty docelowej i osobne badanie z drugiej karty z tą samą liczbą', async () => {

@@ -255,6 +255,9 @@ describe('„Scal pacjentów”', () => {
   ];
   const pary = cele => ZRODLA.flatMap(([z, opisZrodla, przejete]) => cele.map(([c, ...cel]) => [z, c, opisZrodla, przejete, ...cel]));
   const zeZrodla = przejete => [9, 130, przejete.source === 'legacy'];
+  // Po odwrotnym scaleniu wizyta karty docelowej jest wierszem. Gdy ma w polu tę samą dawną liczbę, ten wiersz też jest jej kopią.
+  const zKopiaWizyty = (kopie, {skalar, ctx}, odwrotnie) =>
+    odwrotnie && [skalar, ctx?.current].some(w => w === 9 || w?.source === 'legacy' && w.years === 9) ? [...kopie, 138] : kopie;
   // Te same dwie karty scalone w obu kolejnościach: najpierw źródło do celu, potem cel do źródła.
   async function obieKolejnosci(s, opisZrodla, opisCelu) {
     const wynik = [];
@@ -270,9 +273,9 @@ describe('„Scal pacjentów”', () => {
   it.each(pary([...BEZ_POLA, ...Z_POLEM]))('%s, karta docelowa %s: to samo badanie w obu kolejnościach', async (_z, _c, opisZrodla, przejete, opisCelu, wlasne, kopie) => {
     const s = await sejf(), wynik = wlasne || zeZrodla(przejete), glowy = [];
     for (const id of await obieKolejnosci(s, opisZrodla, opisCelu)) glowy.push(await s.glowa(id));
-    for (const p of glowy) {
+    for (const [i, p] of glowy.entries()) {
       // Na dzień późniejszej z obu wizyt, bo po odwrotnym scaleniu otwarta jest wcześniejsza.
-      expect(odczyt(s.T.badaniaZapisu(p, {ageMonths: 138, height: 134.5, weight: 29.5}))).toEqual({badanie: wynik, prognoza: wynik, kopie, bezCzasu: null});
+      expect(odczyt(s.T.badaniaZapisu(p, {ageMonths: 138, height: 134.5, weight: 29.5}))).toEqual({badanie: wynik, prognoza: wynik, kopie: zKopiaWizyty(kopie, opisCelu, i === 1), bezCzasu: null});
       expect(wFormularzu(p)).toMatchObject(odczyt(s.T.badaniaZapisu(p)));
     }
     const [doCelu, odwrotnie] = glowy, pole = opisCelu.skalar ?? opisCelu.ctx?.current?.years ?? null;
@@ -301,7 +304,9 @@ describe('„Scal pacjentów”', () => {
   it.each(pary([...BEZ_POLA, ...Z_POLEM]))('%s, karta docelowa %s: następna wizyta liczy to samo badanie', async (_z, _c, opisZrodla, przejete, opisCelu, wlasne, kopie) => {
     const s = await sejf(), wynik = wlasne || zeZrodla(przejete);
     // Badanie ze 134 albo 138 mies. ma wtedy do 10 miesięcy, a ze 130 mies. 14, więc nie wchodzi do prognozy.
-    for (const id of await obieKolejnosci(s, opisZrodla, opisCelu)) await poNastepnej(s, id, {badanie: wynik, prognoza: wlasne, kopie, bezCzasu: null});
+    const [doCelu, odwrotnie] = await obieKolejnosci(s, opisZrodla, opisCelu);
+    await poNastepnej(s, doCelu, {badanie: wynik, prognoza: wlasne, kopie, bezCzasu: null});
+    await poNastepnej(s, odwrotnie, {badanie: wynik, prognoza: wlasne, kopie: zKopiaWizyty(kopie, opisCelu, true), bezCzasu: null});
   });
 
   // Karta docelowa ma już swój „ostatni znany” albo inną liczbę w polu, a miejsce na badanie bez wiersza jest jedno.
@@ -310,18 +315,19 @@ describe('„Scal pacjentów”', () => {
     ['starsze badanie w wierszu', Z_DATA_130, {ctx: kontekst(null, badanie(8, 126)), wiersze: [wiersz(126, 8)]}, [9, 130, false]],
     ['starsza dawna wartość bez wiersza', DAWNA_130, {ctx: kontekst(null, dawna(8, 126))}, [9, 130, true]],
     ['ta sama dawna liczba w późniejszym wierszu', DAWNA_130, {ctx: kontekst(null, dawna(9, 138)), wiersze: [wiersz(134, 9)]}, [9, 130, true], [134]],
-    ['ta sama dawna liczba we wcześniejszym wierszu', DAWNA_130, {ctx: kontekst(null, dawna(9, 138)), wiersze: [wiersz(126, 9)]}, [9, 126, true]],
+    ['ta sama dawna liczba we wcześniejszym wierszu', DAWNA_130, {ctx: kontekst(null, dawna(9, 138)), wiersze: [wiersz(126, 9)]}, [9, 126, true], [], [130]],
     ['ta sama dawna liczba wcześniej, a z karty źródłowej badanie z datą', Z_DATA_130, {ctx: kontekst(null, dawna(9, 138)), wiersze: [wiersz(126, 9)]}, [9, 130, false]],
     ['ta sama dawna liczba w polu i wcześniej, a z karty źródłowej badanie z datą', Z_DATA_130, {ctx: kontekst(dawna(9, 138)), wiersze: [wiersz(126, 9)]}, [9, 130, false]],
     ['nowszy wynik z datą w polu, źródło zna swój tylko jako „ostatni znany”', {ctx: kontekst(null, badanie(9, 130))}, {ctx: kontekst(badanie(10, 138))}, [10, 138, false]],
     ['nowszy dawny wynik w polu', DAWNA_130, {ctx: kontekst(dawna(8, 138))}, [8, 138, true]],
     ['nowszy dawny wynik w polu, a z karty źródłowej badanie z datą', Z_DATA_130, {ctx: kontekst(dawna(8, 138))}, [8, 138, true]],
     ['ta sama dawna liczba w polu i w późniejszym wierszu, źródło zna ją jako „ostatni znany”', {ctx: kontekst(null, dawna(9, 130))}, {ctx: kontekst(dawna(9, 138)), wiersze: [wiersz(134, 9)]}, [9, 130, true], [134]],
-  ])('karta docelowa ma już swój wynik (%s): to samo badanie w obu kolejnościach i na następnej wizycie', async (_nazwa, opisZrodla, opisCelu, wynik, kopie = []) => {
+  ])('karta docelowa ma już swój wynik (%s): to samo badanie w obu kolejnościach i na następnej wizycie', async (_nazwa, opisZrodla, opisCelu, wynik, kopie = [], kopiaZrodla = []) => {
     const s = await sejf();
-    for (const id of await obieKolejnosci(s, opisZrodla, opisCelu)) {
-      expect(odczyt(s.T.badaniaZapisu(await s.glowa(id), {ageMonths: 138, height: 134.5, weight: 29.5}))).toEqual({badanie: wynik, prognoza: wynik, kopie, bezCzasu: null});
-      await poNastepnej(s, id, {badanie: wynik, prognoza: wynik[1] < 132 ? null : wynik, kopie, bezCzasu: null});
+    for (const [i, id] of (await obieKolejnosci(s, opisZrodla, opisCelu)).entries()) {
+      const przepisane = i ? zKopiaWizyty(kopie, opisCelu, true) : [...kopie, ...kopiaZrodla];
+      expect(odczyt(s.T.badaniaZapisu(await s.glowa(id), {ageMonths: 138, height: 134.5, weight: 29.5}))).toEqual({badanie: wynik, prognoza: wynik, kopie: przepisane, bezCzasu: null});
+      await poNastepnej(s, id, {badanie: wynik, prognoza: wynik[1] < 132 ? null : wynik, kopie: przepisane, bezCzasu: null});
     }
   });
 

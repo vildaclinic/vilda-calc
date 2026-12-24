@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 // chart, or accepted from the database when a visit is saved, takes its study along.
 // Reviewed in the readable fragment.
 const base = '8f3666a0300665151b706bfc0c10313c49a1c04be10896751a42dc0fafd885ce';
-const integrated = '1c40db6e0a16e9bbb7cc0f709cfc2d667082ea4cb4c5cf8e39bcb842aacc3ff1';
+const integrated = 'c68e3d1de39b38ee7189a1b683c4148ffb2e392545ddc3ff227c5e9d655cb5aa';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./wiek-kostny-odczyt-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'P-WIEK-KOSTNY-ODCZYT';
@@ -61,7 +61,7 @@ if(stage?.usableForGrowth===true)Object.assign(ctx,{tannerStage:stage.stage,tann
   // The patient's lists of measurements with an undated value outlive a visit saved without them, and a merge of two records.
   ['  const kontekst=BAK_kontekst(t)||BAK_kontekst(e),wynik=BAK_legacyNo(t,e,Ba1);\n',
     '  const kontekst=MeasurementStudyKept(BAK_kontekst(t),BAK_kontekst(e)),wynik=BAK_legacyNo(t,e,Ba1);\n'],
-  ['(n[c]=JSON.parse(JSON.stringify(r[c])))});return{payload:n,stats:o}}', '(n[c]=JSON.parse(JSON.stringify(r[c])))});MeasurementStudyMerge(n,t,r);return{payload:n,stats:o}}'],
+  ['(n[c]=JSON.parse(JSON.stringify(r[c])))});return{payload:n,stats:o}}', '(n[c]=JSON.parse(JSON.stringify(r[c])))});MeasurementStudyMerge(n,t,r,o);return{payload:n,stats:o}}'],
   // Rows accepted from the database, then the doctor's own correction and removal of a measurement.
   ['BpaKopie(e,p,[a,n]);p.forEach(function(c){', 'BpaKopie(e,p,[a,n]);MeasurementStudyAccept(e,p);p.forEach(function(c){'],
   ["  if (day === false) throw new Error('Sprawdź datę pomiaru.');\n",
