@@ -5,6 +5,7 @@ import { applyIntakeCopyVaultDelta, restoreIntakeCopyVaultBaseline } from './int
 import { applyBoneAgeWriteVaultDelta, restoreBoneAgeWriteVaultBaseline } from './wiek-kostny-zapis-vault-delta.mjs';
 import { applyMeasurementPairVaultDelta, restoreMeasurementPairVaultBaseline } from './para-pomiaru-vault-delta.mjs';
 import { applyMeasurementAgeDayVaultDelta, restoreMeasurementAgeDayVaultBaseline } from './measurement-age-day-vault-delta.mjs';
+import { applyMeasurementRemovedVaultDelta, restoreMeasurementRemovedVaultBaseline } from './measurement-removed-vault-delta.mjs';
 import { applyMeasurementTwoWindowsVaultDelta, restoreMeasurementTwoWindowsVaultBaseline } from './measurement-two-windows-vault-delta.mjs';
 import { applyMatchingCopyVaultDelta, restoreMatchingCopyVaultBaseline } from './zgodna-kopia-vault-delta.mjs';
 
@@ -28,8 +29,8 @@ const layer = {
 };
 
 export function restoreSessionRestoreVaultBaseline(source) {
-  source = restoreMeasurementAgeDayVaultBaseline(restoreMeasurementTwoWindowsVaultBaseline(source));
-  source = restoreMatchingCopyVaultBaseline(source);
+  source = restoreMeasurementTwoWindowsVaultBaseline(restoreMeasurementRemovedVaultBaseline(source));
+  source = restoreMatchingCopyVaultBaseline(restoreMeasurementAgeDayVaultBaseline(source));
   source = restoreBoneAgeWriteVaultBaseline(restoreMeasurementPairVaultBaseline(source));
   source = restoreTempoGhCopyVaultBaseline(restoreIntakeCopyVaultBaseline(source));
   return source.includes('function restoreOwnsSession(') ? transformSource(source, true, layer) : source;
@@ -39,5 +40,5 @@ export function applySessionRestoreVaultDelta(source) {
   source = applyIntakeCopyVaultDelta(applyTempoGhCopyVaultDelta(transformSource(source, false, layer)));
   source = applyMeasurementPairVaultDelta(applyBoneAgeWriteVaultDelta(source));
   source = applyMeasurementAgeDayVaultDelta(applyMatchingCopyVaultDelta(source));
-  return applyMeasurementTwoWindowsVaultDelta(source);
+  return applyMeasurementRemovedVaultDelta(applyMeasurementTwoWindowsVaultDelta(source));
 }

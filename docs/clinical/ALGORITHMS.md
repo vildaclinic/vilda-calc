@@ -19059,7 +19059,7 @@ Zmiana to jedna linia wyboru wieku, ale płynie w karcie wszędzie: centyle wzro
 **Kontrola końcowa (SW 1.0.845, PR #209) — cztery znaleziska z przeglądu całości.**
 - **K1.** Scalenie dokładało pomiar do rekordu, ale nie do formularza, więc kolejny „Zapisz" w tej samej wizycie pytał o to samo. Sejf oddaje teraz listę przyjętych wierszy, aplikacja je pamięta — pytanie pada raz. Pamięć jest związana z pacjentem, więc wczytanie innego rekordu unieważnia ją samo z siebie.
 - **K2.** Brama czytała głowę rekordu osobno, a zaraz po niej robiło to stare zabezpieczenie: dwa odszyfrowania całej historii na każdy zapis zamiast jednego.
-- **K3.** Brama porównywała wiersze kluczem `ageMonths|height`, więc poprawka **samej masy** zrobiona na innym urządzeniu była dla niej niewidoczna i zapis cicho ją cofał (masa wracała z 99 na 22). Wiersz ma teraz tożsamość (`ageMonths`) i treść (`height`, `weight`); własna zmiana lekarza dalej wygrywa bez pytania. Od 22.12.2026 do treści należy też wiek kostny, porównywany osobno od wymiarów (P-WIEK-KOSTNY-ZAPIS), a od 23.12.2026 wiek i dzień pomiaru (P-BRAMA-WIEK-DZIEN). Od 24.12.2026 brama pyta także wtedy, gdy ten sam pomiar poprawiono i w formularzu, i w rekordzie (P-BRAMA-DWA-OKNA).
+- **K3.** Brama porównywała wiersze kluczem `ageMonths|height`, więc poprawka **samej masy** zrobiona na innym urządzeniu była dla niej niewidoczna i zapis cicho ją cofał (masa wracała z 99 na 22). Wiersz ma teraz tożsamość (`ageMonths`) i treść (`height`, `weight`); własna zmiana lekarza dalej wygrywa bez pytania. Od 22.12.2026 do treści należy też wiek kostny, porównywany osobno od wymiarów (P-WIEK-KOSTNY-ZAPIS), a od 23.12.2026 wiek i dzień pomiaru (P-BRAMA-WIEK-DZIEN). Od 24.12.2026 brama pyta także wtedy, gdy ten sam pomiar poprawiono i w formularzu, i w rekordzie (P-BRAMA-DWA-OKNA), oraz o pomiar usunięty w rekordzie (P-BRAMA-USUNIETY).
 - **K4.** „Zapisz to, co w formularzu" było po cichu cofane przez starą unię u pacjentów z terapią GH — zapisywało się `[50,60,80]` zamiast `[50,60]`. Decyzja lekarza wyłącza teraz tę unię dla tego zapisu.
 - *Strażnik:* `tests/unit/karta-pacjenta-zapis-z-kalkulatora.test.mjs` (7 czerwonych przed poprawką przy 16 zielonych, w tym dwie kontrole negatywne dla K3 i K4) oraz `tests/e2e/karta-pacjenta-zapis-z-kalkulatora.spec.mjs`.
 
@@ -19156,7 +19156,7 @@ porównanie. Bez zmian zostają:
 - poprawki zapisanych wizyt;
 - kolejne zapisy tej samej wizyty;
 - „Zapisz dane” poza Gabinetem;
-- algorytm `Bb6` (zmieniony 2026-12-23 i 2026-12-24, P-BRAMA-WIEK-DZIEN i P-BRAMA-DWA-OKNA niżej);
+- algorytm `Bb6` (zmieniony 2026-12-23 i 2026-12-24: P-BRAMA-WIEK-DZIEN, P-BRAMA-DWA-OKNA i P-BRAMA-USUNIETY niżej);
 - tożsamość wiersza po miesiącu wieku;
 - K1;
 - reguła `aa()`: historia wzrastania trzyma jeden pomiar na miesiąc wieku, nowszy zastępuje starszy. Właściciel
@@ -19388,8 +19388,7 @@ w Karcie.
 - Gdy w drugim oknie usunięto i wzrost, i masę ostatniej wizyty, ta wizyta nie ma już pomiaru, więc okno go nie
   porównuje. Zapis nowej wizyty zostawia w historii pomiar z formularza, jak przed tą zmianą. Usunięcie tylko jednej
   z tych wartości daje pytanie.
-- Pomiar usunięty w drugim oknie wraca bez pytania z zapisem otwartego formularza, jak dotąd. Ta reguła dotyczy wartości
-  pomiaru, a nie jego usunięcia.
+- Pomiar usunięty w drugim oknie to nie jest zmiana wartości. Opisuje go P-BRAMA-USUNIETY niżej.
 - Wiek lub dzień poprawiony we wcześniejszej wizycie na drugim urządzeniu przed otwarciem formularza,
   ale zsynchronizowany dopiero po nim, liczy się jak zmiana sprzed otwarcia i nie daje pytania. Tak samo działa zegar
   drugiego urządzenia spóźniony względem tego.
@@ -19490,8 +19489,8 @@ z formularza.”
 
 - Wiek kostny poprawiony inaczej w obu oknach: zostaje wartość z formularza bez pytania (P-WIEK-KOSTNY-ZAPIS). Gdy okno
   pyta o inną wartość tego pomiaru, pokazuje oba wieki kostne i ten, który zostanie.
-- Pomiar usunięty w drugim oknie wraca bez pytania, a pomiar usunięty w formularzu znika bez pytania, choćby gdzie
-  indziej go poprawiono. Bez zmian.
+- Pomiar usunięty w formularzu znika bez pytania, choćby gdzie indziej go poprawiono. Bez zmian. Pomiar usunięty
+  w drugim oknie opisuje P-BRAMA-USUNIETY niżej.
 - DocPro: poprawka masy, wzrostu lub wieku pomiaru, który ma wspólny identyfikator z kopią w „Szacowanym spożyciu
   energii”, nadal kończy się odmową zapisu („Dane tego samego pomiaru różnią się…”), zanim okno zdąży zapytać. Nic nie
   ginie.
@@ -19513,6 +19512,60 @@ którą lekarz wybrał po zobaczeniu obu, a nie z tej, którą zapisano ostatnio
 Strażnicy: `tests/unit/brama-dwa-okna.test.mjs` (prawdziwy sejf, PRO i Free, fałszywe pytania, treść okna, warstwa
 sejfu) i `tests/e2e/brama-p14-dwa-okna.spec.mjs` (dwa okna: Gabinet, DocPro, konto Free). Warstwa sejfu:
 `docs/ZRODLA_ARTEFAKTOW.md`.
+
+**Aktualizacja 2026-12-24 — pomiar usunięty w drugim oknie (P-BRAMA-USUNIETY).**
+
+Pomiar usunięty w drugim oknie, choćby jako pomyłka, wracał do rekordu bez pytania, gdy zapisano formularz otwarty przed
+usunięciem. Wracał do „Wzrastania” i do „Szacowanego spożycia energii”.
+
+**Decyzja (właściciel, 2026-12-24).** Okno pyta też o pomiar usunięty w drugim oknie i mówi, co zrobi każdy przycisk.
+
+**Reguła.** Zapis pyta, gdy pomiar był w wersji, z której otwarto formularz, formularz nadal go ma, a zapis zrobiony
+po jego otwarciu już nie. Dotyczy to PRO i Free, także pomiaru poprawionego w formularzu: okno pokazuje wtedy wersję
+z formularza.
+
+- „Przyjmij dane z bazy”: pomiar znika ze „Wzrastania”. W PRO znika też jego pewna kopia w „Szacowanym spożyciu
+  energii”, tak jak po „Usuń pomiar” w Karcie, a wynik policzony z tej kopii wymaga ponownego policzenia. Kopia, która
+  w rekordzie została, zostaje. Free zostawia kopię, jak dotąd.
+- „Zapisz to, co w formularzu”: pomiar zostaje, z wartościami z formularza.
+- „Anuluj zapis”: nic się nie zmienia, a następny zapis pyta ponownie.
+- Gdy okno nie mogło się pokazać albo zgłosiło błąd, pomiar zostaje: bez odpowiedzi lekarza niczego nie usuwaj.
+- Zapis wizyty, której formularza nie widać, niczego nie zapisuje, jak w P-BRAMA-WIEK-DZIEN.
+
+**Tekst okna.** Dzień pomiaru stoi, jak zwykle, na końcu opisu, gdy pomiar go ma.
+
+```text
+usunięty gdzie indziej: wiek 12 lat 6 mies., wzrost 155 cm, masa 43 kg (wzrastanie, tryb zaawansowany)
+Po „Przyjmij dane z bazy” ten pomiar zniknie.
+Po „Zapisz to, co w formularzu” ten pomiar zostanie.
+```
+
+Ramka „Co robią przyciski” dopowiada przy „Przyjmij dane z bazy”: „usunięte znikają”.
+
+**Kiedy okno nie pyta.**
+
+- Najnowszy zapis to wizyta wcześniejsza niż ta, z której otwarto formularz. Nie musi mieć późniejszych pomiarów.
+- Pomiar jest w rekordzie: poprawiony, jako punkt GH albo jako pomiar tamtej wizyty.
+- W rekordzie jest wiersz, który może być tym samym pomiarem: punkt GH albo pomiar bez identyfikatora z tego samego
+  miesiąca, a gdy usunięty nie miał identyfikatora, także pomiar z tego miesiąca, o tym samym wzroście albo o tej samej
+  masie. Wyjątkiem jest inny pomiar, który formularz już zna.
+- W ostatniej wizycie skasowano wzrost i masę, ale wizyta została (P-BRAMA-WIEK-DZIEN).
+- Najnowszy zapis nie ma całej tabeli pomiarów. Starsza wersja aplikacji gubiła ją u dorosłych.
+- Pomiar dopisano tylko w formularzu, usunięto go także w nim albo w jego miejsce wpisano tutaj inny.
+
+**Granice.**
+
+- Pomiar usunięty w formularzu, a poprawiony gdzie indziej, znika bez pytania. Bez zmian.
+- Free: gdy w miejsce usuniętego pomiaru wpisano tam inny z tego samego miesiąca, okno ma jedną pozycję „poprawiony gdzie
+  indziej” z obiema wersjami. Po przyjęciu zostaje nowy pomiar.
+- Gdy po przyjęciu w formularzu nie zostałby żaden pomiar, a w rekordzie jakiś jest, sejf zostawia tabelę z rekordu.
+  To dawna ochrona przed skasowaniem całej historii. Może wtedy wrócić pomiar usunięty także tutaj.
+
+**Wpływ kliniczny.** Wzory, progi i normy się nie zmieniają. Pomiar uznany za pomyłkę nie wraca do centyli, tempa ani
+spożycia bez zgody lekarza.
+
+Strażnicy: `tests/unit/brama-usuniety-pomiar.test.mjs` i `tests/e2e/brama-p14-dwa-okna.spec.mjs` („usunięty w drugim
+oknie”). Warstwa sejfu: `docs/ZRODLA_ARTEFAKTOW.md`.
 
 ## Masa ciała dostaje silnik; zdanie o rozjeździe masa↔BMI (P-MASA etapy 1–2, SW 1.0.993, 2026-09-18)
 

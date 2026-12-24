@@ -82,6 +82,22 @@ async function wGabinecie(start, poprawki) {
   }
   await zastosuj(start, dialog);
 }
+// Jak lekarz: Historia w Karcie, „Usuń pomiar” przy dawnym pomiarze i potwierdzenie.
+const usunWKarcie = id => async karta => {
+  await openPatientOverview(karta, id);
+  await wybierzZakladkeKarty(karta, 'timeline');
+  await czekajNaHistorie(karta);
+  const akcje = karta.locator('.vilda-patient-timeline-list').getByRole('button', { name: 'Akcje dla pomiaru', exact: true });
+  await akcje.locator('..').filter({ hasText: '155' }).getByRole('button', { name: 'Akcje dla pomiaru', exact: true }).click();
+  karta.once('dialog', dialog => dialog.accept());
+  await karta.locator('.vilda-timeline-measure-menu').getByRole('button', { name: 'Usuń pomiar', exact: true }).click();
+  await expect.poll(async () => (await glowa(karta, id)).wzrastanie, { timeout: 30_000 }).toEqual([]);
+};
+// Ta sama funkcja sejfu, której używa „Usuń pomiar”.
+const usun = (id, months) => karta => karta.evaluate(async ({ id, months }) => {
+  const refs = (await window.VildaVault.listPatientTimelineEvents(id)).map(event => event.rowRef).filter(Boolean);
+  await window.VildaVault.deleteMeasurementRow(id, refs.find(ref => ref.key.startsWith(months + '|')));
+}, { id, months });
 const zapisz = async page => (await visibleChromeMenu(page)).getByRole('button', { name: 'Zapisz zmiany', exact: true }).click();
 const wybierz = async (okno, przycisk) => {
   await okno.getByRole('button', { name: przycisk, exact: true }).click();
@@ -237,4 +253,60 @@ test('konto Free: pytanie o ten sam pomiar i jeden pomiar po przyjęciu', async 
   await start.evaluate(() => window.__zapisTestu);
   await expect(okno).toHaveCount(0);
   expect((await glowa(start, id)).wzrastanie).toEqual([[150, 155, 44.5, null]]);
+});
+
+// P-BRAMA-USUNIETY: pomiar usunięty w drugim oknie po otwarciu formularza.
+const usuniety = dzien => [`usunięty gdzie indziej: wiek 12 lat 6 mies., wzrost 155 cm, masa 43 kg${dzien} (wzrastanie, tryb zaawansowany)`,
+  'Po „Przyjmij dane z bazy” ten pomiar zniknie.', 'Po „Zapisz to, co w formularzu” ten pomiar zostanie.'].join('\n');
+
+test('Gabinet: pomiar usunięty w drugim oknie – pytanie, a po przyjęciu nie wraca także przy następnym zapisie', async ({ page, context }) => {
+  const { start, id, visitId, okno } = await nowaWizyta(page, Z_DNIEM);
+  await wDrugimOknie(page, context, start, usunWKarcie(id));
+  for (const przycisk of ['Anuluj zapis', 'Przyjmij dane z bazy']) {
+    await zapisz(page);
+    await expect(okno.locator('li')).toHaveText([usuniety(', dzień pomiaru 17.12.2025')], { timeout: 60_000 });
+    await wybierz(okno, przycisk);
+    await expect.poll(async () => (await stan(start, id)).busy).toBe(false);
+  }
+  const oczekiwane = { wzrastanie: [OSTATNI], spozycie: [] };
+  expect(await zapisana(start, id, visitId, 0)).toEqual(oczekiwane);
+  await expect.poll(async () => historie(await start.evaluate(() => window.VildaPersistence.readMainSession()))).toEqual(oczekiwane);
+  await fillMeasurement(start, { height: '160.4', weight: '47.8' });
+  await zapisz(page);
+  expect(await zapisana(start, id, visitId, 1)).toEqual(oczekiwane);
+  await expect(okno).toHaveCount(0);
+});
+
+test('DocPro: pomiar usunięty w drugim oknie – po przyjęciu nie wraca także z Gabinetu', async ({ page, context }) => {
+  const { start, id, visitId } = await nowaWizyta(page, Z_DNIEM, { shell: true, waitForAccountReadyBeforeReload: true });
+  const docpro = await docProWizyta(page);
+  await wDrugimOknie(page, context, start, usun(id, 150));
+  await docpro.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
+  const zapiszStrone = page.locator('#saveDataBtnSidebar'), okno = docpro.getByRole('alertdialog', { name: TYTUL });
+  await zapiszStrone.click();
+  await expect(okno.locator('li')).toHaveText([usuniety(', dzień pomiaru 17.12.2025')], { timeout: 60_000 });
+  await wybierz(okno, 'Przyjmij dane z bazy');
+  const oczekiwane = { wzrastanie: [OSTATNI], spozycie: [] };
+  expect(await zapisana(start, id, visitId, 0)).toEqual(oczekiwane);
+  await naStart(page, start);
+  await fillMeasurement(start, { height: '160.4', weight: '47.9' });
+  await zapiszStrone.click();
+  expect(await zapisana(start, id, visitId, 1)).toEqual(oczekiwane);
+});
+
+test('konto Free: pomiar usunięty w drugim oknie – pytanie, a po przyjęciu nie wraca', async ({ page, context }) => {
+  const { start, id, okno, zapiszKarte, migawka } = await kartaFree(page);
+  await wDrugimOknie(page, context, start, usun(id, 150), false);
+  const przed = await migawka();
+  await zapiszKarte();
+  await expect(okno.locator('li')).toHaveText([usuniety('')], { timeout: 60_000 });
+  await wybierz(okno, 'Przyjmij dane z bazy');
+  await expect.poll(migawka, { timeout: 60_000 }).not.toBe(przed);
+  await start.evaluate(() => window.__zapisTestu);
+  expect((await glowa(start, id)).wzrastanie).toEqual([]);
+  await fillMeasurement(start, { height: '160.4', weight: '47.8' });
+  await zapiszKarte();
+  await start.evaluate(() => window.__zapisTestu);
+  await expect(okno).toHaveCount(0);
+  expect((await glowa(start, id)).wzrastanie).toEqual([]);
 });

@@ -4,6 +4,7 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { restoreMeasurementAgeDayVaultBaseline } from '../../tools/measurement-age-day-vault-delta.mjs';
 import { restoreMeasurementTwoWindowsVaultBaseline } from '../../tools/measurement-two-windows-vault-delta.mjs';
+import { restoreMeasurementRemovedVaultBaseline } from '../../tools/measurement-removed-vault-delta.mjs';
 import { restoreMatchingCopyVaultBaseline } from '../../tools/zgodna-kopia-vault-delta.mjs';
 import { sprzatnij, urzadzenie } from './sesja-zapisu-uprzaz.mjs';
 
@@ -54,7 +55,7 @@ const seriaDawna = pro => pro.map(({ boneAgeYears, dateISO, ...row }) => row);
 async function urzadzenieKonta(starsze) {
   const poprzedni = starsze && restoreMatchingCopyVaultBaseline(
     restoreMeasurementAgeDayVaultBaseline(restoreMeasurementTwoWindowsVaultBaseline(
-      readFileSync(new URL('../../vilda_vault.js', import.meta.url), 'utf8'))));
+      restoreMeasurementRemovedVaultBaseline(readFileSync(new URL('../../vilda_vault.js', import.meta.url), 'utf8')))));
   const d = await urzadzenie({ krypto: false, zrodla: starsze && { 'vilda_vault.js': win => {
     for (const plik of ['vilda_init.js', 'vilda_sync_epoch.js', 'vilda_patient_record_crypto.js', 'vilda_patient_record_history.js']) loadBrowserScript(plik, win);
     new Function('window', 'globalThis', poprzedni)(win, win);

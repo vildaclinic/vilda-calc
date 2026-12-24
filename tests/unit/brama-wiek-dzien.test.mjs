@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { applyMeasurementAgeDayVaultDelta, restoreMeasurementAgeDayVaultBaseline } from '../../tools/measurement-age-day-vault-delta.mjs';
 import { restoreMeasurementTwoWindowsVaultBaseline } from '../../tools/measurement-two-windows-vault-delta.mjs';
+import { restoreMeasurementRemovedVaultBaseline } from '../../tools/measurement-removed-vault-delta.mjs';
 import { applySessionRestoreVaultDelta, restoreSessionRestoreVaultBaseline } from '../../tools/session-restore-vault-delta.mjs';
 import { sprzatnij, urzadzenie, wytnijFunkcje, zrodlo } from './sesja-zapisu-uprzaz.mjs';
 
@@ -408,16 +409,17 @@ describe('P-BRAMA-WIEK-DZIEN • bez fałszywych pytań', () => {
   it('pomiar dopisany i pomiar usunięty w drugim oknie nie udają poprawki', async () => {
     const row = wiersz(), nowy = wiersz({ uid: 'm-nowy', ageMonths: 150, ageYears: 12.5, height: 155, weight: 43 });
     const { pytania, wiersze } = await zapisz({ zapis: karta([inny, row]), drugie: wersja(rows => { rows.splice(1, 1, nowy); }) });
-    expect(pytania.flat().map(item => item.rodzaj)).toEqual(['dodany']);
-    expect(wiersze).toEqual(widok([inny, nowy, row]));
+    // O usunięciu mówi P-BRAMA-USUNIETY: to osobna pozycja, a nie poprawka.
+    expect(pytania.flat().map(item => item.rodzaj)).toEqual(['dodany', 'usuniety']);
+    expect(wiersze).toEqual(widok([inny, nowy]));
   });
 
   it('pomiar usunięty i inny pomiar z tego samego miesiąca dopisany w drugim oknie nie udają poprawki', async () => {
     const row = wiersz({ uid: UID }), nowy = wiersz({ uid: 'm-nowy', height: 159 });
     const { pytania, wiersze } = await zapisz({ zapis: karta([inny, row]), drugie: wersja(rows => { rows.splice(1, 1, nowy); }) });
-    expect(pytania.flat().map(item => item.rodzaj)).toEqual(['dodany']);
-    expect(wiersze).toHaveLength(3);
-    expect(wiersze).toEqual(expect.arrayContaining(widok([row, nowy])));
+    // O usunięciu mówi P-BRAMA-USUNIETY.
+    expect(pytania.flat().map(item => [item.rodzaj, ...widok([item.pomiar])])).toEqual([['dodany', ...widok([nowy])], ['usuniety', ...widok([row])]]);
+    expect(wiersze).toEqual(widok([inny, nowy]));
   });
 
   it('Free: komentarz wpisany tutaj nie przechodzi na inny pomiar, który tam zajął ten miesiąc', async () => {
@@ -469,11 +471,14 @@ describe('P-BRAMA-WIEK-DZIEN • bez fałszywych pytań', () => {
       // Każdy zapisany pomiar jest z bazy albo z formularza, a żadna zmiana z bazy nie znika.
       const znane = widok([inny, row, poprawiony, starszy]).map(String);
       expect(wiersze.map(String).filter(item => !znane.includes(item))).toEqual([]);
-      expect(wiersze.map(String)).toEqual(expect.arrayContaining(widok([inny, row, ...tam]).map(String)));
-      expect(pytania.flat().every(item => item.rodzaj === 'dodany')).toBe(true);
+      expect(wiersze.map(String)).toEqual(expect.arrayContaining(widok([inny, ...tam]).map(String)));
+      // Pierwszy pomiar, którego tam już nie ma, usunięto (P-BRAMA-USUNIETY). Poprawiony tam zostaje obok poprawki.
+      const usuniete = tam.length === 1 ? widok([row]) : [], [dodane, inne] = [true, false].map(tak => pytania.flat().filter(item => (item.rodzaj === 'dodany') === tak));
+      expect(inne.map(item => [item.rodzaj, ...widok([item.pomiar])])).toEqual(usuniete.map(item => ['usuniety', item]));
+      expect(wiersze.map(String).includes(String(widok([row])[0]))).toBe(!usuniete.length);
       // We Free ta sama poprawka w obu oknach ma jeden klucz, więc nie ma o co pytać.
       const bezPytania = tutaj === 'poprawiony tak samo' && plan === 'free' && tam.length === 1;
-      expect(pytania.flat().length > 0).toBe(!bezPytania);
+      expect(dodane.length > 0).toBe(!bezPytania);
     }
   });
 
@@ -919,8 +924,9 @@ describe('P-BRAMA-WIEK-DZIEN • treść okna', () => {
 describe('P-BRAMA-WIEK-DZIEN • warstwa sejfu', () => {
   const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
   const digest = value => createHash('sha256').update(value).digest('hex');
-  // Nad tą warstwą leży późniejsza: P-BRAMA-DWA-OKNA.
-  const current = read('vilda_vault.js'), published = restoreMeasurementTwoWindowsVaultBaseline(current);
+  // Nad tą warstwą leżą późniejsze: P-BRAMA-DWA-OKNA i P-BRAMA-USUNIETY.
+  const current = read('vilda_vault.js');
+  const published = restoreMeasurementTwoWindowsVaultBaseline(restoreMeasurementRemovedVaultBaseline(current));
   const native = source => source.slice(source.indexOf('BEGIN VILDA CLINICAL WORKSPACE NATIVE V1'),
     source.indexOf('END VILDA CLINICAL WORKSPACE NATIVE V1'));
   it('odtwarza poprzedni obraz bajt w bajt i odrzuca zmienione wejście', () => {
@@ -938,7 +944,7 @@ describe('P-BRAMA-WIEK-DZIEN • warstwa sejfu', () => {
     expect(() => restoreMeasurementAgeDayVaultBaseline(published + '\n')).toThrow();
   });
 
-  it('łańcuch warstw zdejmuje ją po późniejszej i nakłada przed nią', () => {
+  it('łańcuch warstw zdejmuje ją po późniejszych i nakłada przed nimi', () => {
     const base = restoreSessionRestoreVaultBaseline(current);
     expect(digest(base)).toBe('bbdd6e0c1e53df91647d7a2bc67ee8978aaa536b1d6404612afc784058191c29');
     expect(restoreSessionRestoreVaultBaseline(restoreMeasurementAgeDayVaultBaseline(published))).toBe(base);

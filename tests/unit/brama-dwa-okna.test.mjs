@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { applyMeasurementTwoWindowsVaultDelta, restoreMeasurementTwoWindowsVaultBaseline } from '../../tools/measurement-two-windows-vault-delta.mjs';
+import { restoreMeasurementRemovedVaultBaseline } from '../../tools/measurement-removed-vault-delta.mjs';
 import { sprzatnij, urzadzenie, wytnijFunkcje, zrodlo } from './sesja-zapisu-uprzaz.mjs';
 
 // P-BRAMA-DWA-OKNA (docs/clinical/ALGORITHMS.md, decyzja właściciela 2026-12-24): ten sam pomiar poprawiono w formularzu
@@ -240,8 +241,10 @@ describe('P-BRAMA-DWA-OKNA • ta sama wartość poprawiona inaczej w dwóch okn
     const drugi = wiersz({ height: 151, weight: 39 }), row = wiersz(), poprawiony = { ...row, ...tam, uid: 'm-tam' };
     const { pytania, wiersze } = await zapisz({ plan, zapis: karta([drugi, row], [inny]), drugie: wersja(rows => { rows.splice(0, 2, poprawiony); }),
       formularz: dane => { dane.advanced.data.measurements.splice(0, 2, { ...drugi, ...tutaj }); return dane; } });
-    expect(pytania.flat().map(item => item.rodzaj)).toEqual(['dodany']);
-    expect(wiersze).toEqual(widok([{ ...drugi, ...tutaj }, poprawiony]));
+    // Drugiego pomiaru w rekordzie już nie ma. Nieruszony tutaj na pewno usunięto (P-BRAMA-USUNIETY).
+    const usuniety = !tutaj.weight;
+    expect(pytania.flat().map(item => item.rodzaj)).toEqual(usuniety ? ['dodany', 'usuniety'] : ['dodany']);
+    expect(wiersze).toEqual(widok(usuniety ? [poprawiony] : [{ ...drugi, ...tutaj }, poprawiony]));
   });
 
   // Bez identyfikatora i dnia wiersze łączy tylko miesiąc. Z dwoma dniami albo bez wspólnego wymiaru to mogą być dwa pomiary.
@@ -571,9 +574,9 @@ describe('P-BRAMA-DWA-OKNA • treść okna', () => {
 describe('P-BRAMA-DWA-OKNA • warstwa sejfu', () => {
   const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
   const digest = value => createHash('sha256').update(value).digest('hex');
-  const published = read('vilda_vault.js');
-  it('leży na wierzchu i cofa się do wersji z P-BRAMA-WIEK-DZIEN', () => {
-    expect(digest(published)).toBe(JSON.parse(read('runtime/clinical-workspace-v1/manifest.json')).publicVaultSHA256);
+  // Nad tą warstwą leży późniejsza: P-BRAMA-USUNIETY.
+  const published = restoreMeasurementRemovedVaultBaseline(read('vilda_vault.js'));
+  it('leży pod P-BRAMA-USUNIETY i cofa się do wersji z P-BRAMA-WIEK-DZIEN', () => {
     const before = restoreMeasurementTwoWindowsVaultBaseline(published);
     expect(digest(before)).toBe('1d59720cccaa23b32260100bd3d5f601a4411b339f3dc7a3876ea5128486a1c6');
     expect(applyMeasurementTwoWindowsVaultDelta(before)).toBe(published);

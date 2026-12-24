@@ -388,6 +388,12 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     wersji. Zapis bez widocznego formularza działa według pkt 42. Wiek kostny
     poprawiony inaczej w obu oknach to osobna, następna zmiana.
     Reguła: P-BRAMA-DWA-OKNA w ALGORITHMS.md.
+45. **Pomiar usunięty w drugim oknie (24.12.2026).** Decyzja właściciela
+    z 2026-12-24. Gdy formularz otwarto przed usunięciem i nadal ma ten pomiar,
+    zapytaj, zanim zapis go przywróci. Podaj, co zrobi każdy przycisk. Bez
+    odpowiedzi lekarza niczego nie usuwaj. Gdy nie ma pewności, że to usunięcie,
+    a nie poprawka albo wcześniejsza wizyta, nie pytaj i zostaw pomiar. Usunięty
+    pomiar zostaje w historii wersji. Reguła: P-BRAMA-USUNIETY w ALGORITHMS.md.
 
 ## 3. Reguły do brania pod uwagę
 
