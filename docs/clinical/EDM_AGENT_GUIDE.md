@@ -307,14 +307,18 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     zaakceptował, że kolejny zapis i korekta tej samej wizyty PRO zachowują
     pomiary, których formularz osoby dorosłej nie pokazuje, ze wszystkimi polami.
     Nie dopisuj do nich wyników, tempa, prognoz ani odcisku obliczeń. Nie przenoś
-    ich do innej wizyty, pacjenta ani konta, ani między Free i PRO. Usunięcie
+    ich do innego pacjenta ani konta, ani między Free i PRO. Do nowej wizyty tego
+    pacjenta trafiają tylko wiersze „Wzrastania”, z którymi formularz ją zaczął,
+    tak jak u dziecka (P-SPOZYCIE-DOROSLY, decyzja właściciela z 22.12.2026). Usunięcie
     („×”) i poprawka kopii w „Szacowanym spożyciu energii” obejmują też zachowany
     pomiar, gdy łączy je jednoznaczny identyfikator. Brak pomiaru w formularzu nie
     dowodzi, że usunął go lekarz. Wyjątek od pkt 38: różnica między kopiami, która
     jest już w zapisie, nie wstrzymuje zapisu wizyty osoby dorosłej, także
     pierwszego zapisu nowej wizyty, bo formularz jej nie pokazuje. Obie wartości
-    zostają. Nowa poprawka wpisana przed pierwszym zapisem nowej wizyty nadal go
-    wstrzymuje. Poprzednia treść wizyty nadal nie jest przechowywana (R-14).
+    zostają. Nowa poprawka i „×” przed pierwszym zapisem nowej wizyty obejmują obie
+    kopie, tak jak u dziecka (ta sama decyzja). Gdy formularz nie ma pomiaru we
+    „Wzrastaniu”, a ma go zapis w sejfie, poprawka nadal wstrzymuje zapis.
+    Poprzednia treść wizyty nadal nie jest przechowywana (R-14).
     Przykład fikcyjny. Wizyta w wieku 18 lat i 6 miesięcy ma pomiar z 10 lat:
     141 cm, 33 kg i wiek kostny 9,5 roku. Po korekcie masy z 58 na 61 kg ten
     pomiar zostaje bez zmian. Poza tym obowiązują pkt 33 i 38 oraz P-PRO-HISTORY.

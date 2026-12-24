@@ -7135,3 +7135,25 @@ zmienionym progiem masy) szukają tego samego miejsca w czytelnym zapisie. Spraw
 | `Bot_ostatni` | `suggestionPatientId` |
 | `Bot_zmianaPacjenta` | `handlePatientChange` |
 | `ie` | `maybeSuggestMonitorDrugFromNotes` |
+
+## Łatka P-SPOZYCIE-DOROSLY (2026-12-22)
+
+Zmiana wprost w czterech plikach, bez generatora. Wszystkie fragmenty są czytelne i mają komentarze. Reguła i przykłady:
+`docs/clinical/ALGORITHMS.md`, wpisy z kodem P-SPOZYCIE-DOROSLY (w sekcjach o karcie spożycia, nowej wizycie
+i pomiarach z dzieciństwa u osoby dorosłej).
+
+- `custom-fixes.js`, `newVisit()`: czyszczenie pól nowej wizyty zawsze wstrzymuje opróżnianie tabeli spożycia
+  i zdejmuje tylko wiersz bieżącego pomiaru. Zniknął warunek `keepIntakeRows`.
+- `app.js`, `vildaUpdateIntakeCurrentRowFromBasicEvent`: przy zamkniętej, pustej karcie komplet danych osoby od 216.
+  miesiąca życia tworzy wiersz bieżącego pomiaru.
+- `vilda_data_import_export.js`, `carryVisitGrowth`: nowa wizyta osoby dorosłej w PRO zapisuje wiersze „Wzrastania”
+  z formularza, gdy należy do pacjenta otwartego w karcie przeglądarki. Do otwartej wizyty dochodzą wiersze z nowym
+  identyfikatorem i kopią w „Spożyciu”, o ile jej zapis ma „Wzrastanie”.
+- `vilda_data_import_export.js`, `visitGrowthRows`: nowy odczyt wierszy, które zachowałby zapis otwartej wizyty.
+  Niczego nie zmienia.
+- `vilda_estimated_intake.js`, `growthHistory(visit)`: kolejność pomiarów osoby dorosłej. Najpierw wiersze
+  z `visitGrowthRows`, po nich brakujące wiersze tabeli.
+
+Testy: `tests/unit/nowa-wizyta-doroslego-pary.test.mjs`, `tests/unit/intake-passive-current-row.test.mjs`,
+`tests/unit/kolejnosc-pomiarow-doroslego.test.mjs`, `tests/unit/wzrastanie-doroslego-zapis.test.mjs`,
+`tests/unit/wzrastanie-doroslego-sejf.test.mjs` i `tests/e2e/gabinet-kolejne-wizyty-doroslego.spec.mjs`.
