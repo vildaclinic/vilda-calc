@@ -20765,7 +20765,7 @@ Silnik **nie zna** trzech rzeczy i to jest jego architektura, nie niedoróbka:
 
 Dobór wg substancji: semaglutyd i tirzepatyd → `OGOLNY`; liraglutyd → `LIRAGLUTYD`; naltrekson z bupropionem → `OGOLNY`; **brak leku → `OGOLNY`**, bo wykres należy się także pacjentowi nieleczonemu farmakologicznie.
 
-**Progu ≥25 % nie ma w żadnej z czterech ChPL** przekazanych 2026-09-19 — dlatego nie ma go w żadnym zestawie. **[ZASTĄPIONE przez P-POSTEPY rata 1b, 2026-09-20: pasmo 25 % zostało dołożone do zestawu ogólnego. Zdanie o ChPL pozostaje prawdziwe, ale w literaturze rejestracyjnej próg 25 % występuje (STEP UP, SURMOUNT-5).]** Progu **−3 %** nie dokładamy (decyzja właściciela).
+**Progu ≥25 % nie ma w żadnej z czterech ChPL** przekazanych 2026-09-19 — dlatego nie ma go w żadnym zestawie. **[ZASTĄPIONE przez P-POSTEPY rata 1b, 2026-09-20: pasmo 25 % zostało dołożone do zestawu ogólnego. Zdanie o ChPL pozostaje prawdziwe, ale w literaturze rejestracyjnej próg 25 % występuje (STEP UP, SURMOUNT-5). Uściślenie 2026-12-23 (P-OTYLOSC-CHPL-3, Z29): ChPL nie ustala progu 25 %, ale ChPL Wegovy podaje w pkt 5.1 odsetek pacjentów, którzy go osiągnęli, a ChPL Mounjaro — przewagę nad semaglutydem w tym odsetku, bez liczby.]** Progu **−3 %** nie dokładamy (decyzja właściciela).
 
 **Ograniczenie nazwane wprost:** punkt 5.1 ChPL Mysimby nie został odczytany pod kątem kategorii odpowiedzi. Dla naltreksonu z bupropionem drabinka `OGOLNY` jest więc **konwencją prezentacyjną aplikacji**, nie cytatem z tego dokumentu — i tak jest opisana w polu `uwaga` zestawu.
 
@@ -21086,7 +21086,7 @@ Rekord pacjenta nadal **nie zapisuje rzeczywistej daty osiągnięcia dawki podtr
 | STEP UP (semaglutyd 7,2 mg) | 5 / 10 / 15 / 20 / **25** |
 | SURMOUNT-5 | 10 / 15 / 20 / **25** (bez 5 %) |
 
-**Żaden pojedynczy dokument nie zawiera drabinki 5/10/15/20 w całości.** Zestaw zostaje — jest wewnętrznie spójny — ale pole `zrodlo` mówi odtąd wprost, że jest **konwencją prezentacyjną aplikacji**, i wymienia, skąd pochodzą poszczególne szczeble.
+**Żaden pojedynczy dokument nie zawiera drabinki 5/10/15/20 w całości.** **[Uściślenie 2026-12-23, P-OTYLOSC-CHPL-3: nieprawda od ChPL Wegovy z 26.10.2026 — tabela 11 (STEP UP) podaje odsetki dla ≥5, ≥10, ≥15, ≥20 i ≥25 %. Drabinka pozostaje konwencją prezentacyjną, bo pozostałe badania dobierały krótsze.]** Zestaw zostaje — jest wewnętrznie spójny — ale pole `zrodlo` mówi odtąd wprost, że jest **konwencją prezentacyjną aplikacji**, i wymienia, skąd pochodzą poszczególne szczeble.
 
 **Znika też zastrzeżenie o Mysimbie** wpisane w racie 1 („dla naltreksonu z bupropionem drabinka jest konwencją, a nie cytatem"). Było oparte na fałszywym założeniu, że dla pozostałych leków drabinka jest skądś cytowana. Skoro nie jest — zastrzeżenie nie ma przedmiotu.
 
@@ -22565,6 +22565,115 @@ widoku nie używa historii masy, więc przy BMI od 25 pokazuje teraz tę samą k
 | Chłopiec 14 l. 2 mies., 165 cm, PAL 1,4, 90,51 → 85 kg w 2 mies. | ostrzeżenie i alarm 2,75 kg/mies. (limit 2), utrzymanie 2615 | bez zmian |
 
 Testy: `tests/unit/ryzyko-dorosly-bmi25.test.mjs` i `tests/unit/dieta-audyt2-rata2.test.mjs`.
+
+## Małe dziecko: spadek masy liczony od najwyższej wcześniejszej masy (P-RYZYKO-MALE-DZIECI, 2026-12-23)
+
+**Decyzja właściciela (2026-12-23, zmiana kliniczna).** Od 1. do 6. urodzin (12–71 pełnych miesięcy) aplikacja nie
+przelicza ubytku masy na pół roku, kwartał ani tydzień. Liczy zmierzony ubytek od najwyższej wcześniejszej masy, nie
+obniża zapotrzebowania o 15% i nie pisze o zaburzeniach odżywiania. Zaakceptowane trzy punkty: zakres wieku; progi 2%
+i 5% razem z tekstami i nowymi ostrzeżeniami przy powolnym chudnięciu; brak −15% także przy czerwonym ostrzeżeniu
+i niskim BMI.
+
+**Dlaczego.** Moduł przeliczał ubytek z jednego miesiąca na 6 miesięcy. U dziecka ważącego 14,5 kg wystarczało ok.
+0,5 kg, żeby pojawiło się „Szybka utrata masy ≥ 20% w 6 mies.” i zapotrzebowanie × 0,85. Tyle potrafi wynieść zwykłe
+wahanie masy. Zarazem powolny, ale duży ubytek (16,0 → 15,0 kg w pół roku) nie dawał żadnego komunikatu.
+
+**Reguła.** Ubytek [%] = (najwyższa wcześniejsza masa − ostatnia masa) / najwyższa wcześniejsza masa × 100, zaokrąglony
+do 0,1%, tak jak na ekranie. „Wcześniejsza” znaczy: z wcześniejszego miesiąca wieku. Z jednego miesiąca liczy się
+najpóźniejszy pomiar (P-SPOZYCIE-MIESIAC). Gdy kolejności ważeń z jednego miesiąca nie da się ustalić, a wcześniejszego
+pomiaru nie ma, ostatnie ważenie w tabeli porównuje się z najwyższym z pozostałych. Dzięki temu dotychczasowe
+ostrzeżenie nie znika. Dopisku o wzroście masy wtedy nie ma, bo kolejność jest niepewna.
+
+| Ubytek | Wynik |
+|---|---|
+| poniżej 2% | bez komunikatu |
+| od 2% do poniżej 5% | informacja „Dziecko waży mniej niż wcześniej – sprawdź pomiar.” (`notice`, poziom `info`, `any: false`) |
+| od 5% | czerwone ostrzeżenie „Znaczny spadek masy ciała u małego dziecka – wymaga oceny lekarskiej.” (`high`) |
+| od 2% do poniżej 5% i inny powód, np. niskie BMI | czerwone ostrzeżenie (`high`), ubytek dopisany do powodów |
+
+Tytuł ostrzeżenia poniżej 5% zależy od powodu: „Niska masa ciała”, „Niska masa ciała i spadek masy”, „Spadek masy ciała”
+albo „Bardzo niskie szacowane spożycie”, z dopiskiem „u małego dziecka – wymaga oceny lekarskiej”. Dwa ostatnie są
+rzadkie: pojawiają się, gdy BMI nie jest niskie, a powodem jest bardzo niskie szacowane spożycie.
+
+**Zakres i jednostki.**
+- Masa w kg, wiek w pełnych miesiącach, ubytek w %, spożycie i zapotrzebowanie w kcal/d. Masa w tekście jest taka, jak
+  ją wpisano (jedno lub dwa miejsca po przecinku).
+- Progi są danymi w `vilda_anorexia_risk.js`: `smallChild.ageFromMonths` (12), `smallChild.ageBelowMonths` (72),
+  `smallChild.noticeDropPct` (2), `smallChild.alertDropPct` (5) i `smallChild.teeFactor` (1, czyli bez obniżki).
+- **Nadmiar masy** (`energyChildBmiClass().overweight` przy ostatniej masie): dziecko może chudnąć celowo. Komunikat
+  jest tylko przy tempie co najmniej 0,5% na tydzień lub 3% na miesiąc od poprzedniego pomiaru, czyli tam, gdzie był
+  dotąd. Ubytek i stopnie liczą się jak wyżej, od najwyższej masy.
+- **Masa już rośnie** (o co najmniej 0,05 kg od poprzedniego pomiaru): komunikat zostaje, z dopiskiem „od poprzedniego
+  pomiaru masa wzrosła o …”.
+- Szacowane spożycie liczy się bez × 0,85, dlatego jest wyższe niż dotąd. Plan diety i PDF biorą to samo
+  zapotrzebowanie.
+
+**Co zostaje.** Progi mediany BMI i 2. centyla, „Brak spodziewanego przyrostu masy”, powody ze spożycia. Niemowlęta do
+1. urodzin i wszyscy od 6. urodzin: wyniki, teksty i kolory bez zmian (porównanie starego i nowego modułu na 120 000
+losowych historii i 21 000 pełnych kart, w tym z kilkoma ważeniami w miesiącu: 0 różnic).
+
+**Gdzie to widać.** Karta „Szacowane spożycie energii” na stronie głównej (rozwija się sama także przy informacji)
+i narzędzie „Szacowane spożycie energii” w Gabinecie. W Gabinecie samej karty nie widać, więc komunikat jest po otwarciu
+narzędzia, jak dotąd w każdym wieku; o ubytku masy pisze tam też „Porównanie pomiarów”. Karta planu diety nie pokazuje
+ostrzeżeń o historii masy u dziecka do 6. urodzin, także dotąd: nie ma tam listy diet, a ostrzeżenia są przy niej.
+Informacja ma zwykły kolor tekstu i zwykłą ramkę karty, nie pulsuje. W zaleceniach i planie PDF dla rodzica tych tekstów
+nie ma, zmienia się tam tylko zapotrzebowanie.
+
+**Przykłady `wejście → wynik`** (osoby fikcyjne, prawdziwe moduły, kcal/d; „utrzymanie” to zapotrzebowanie w planie):
+
+| Dziecko | Dotąd | Jest |
+|---|---|---|
+| chł. 3 l. 7 mies., 96,5 cm, PAL 1,4, 14,5 → 14,0 kg w miesiąc | 862, czerwone, utrzymanie 985 | 1037, informacja (3,4%), utrzymanie 1159 |
+| ten sam, 14,5 → 13,0 kg w miesiąc | 600, czerwone, utrzymanie 967 | 773, czerwone (10,3%), utrzymanie 1137 |
+| chł. 3 l. 8 mies., 97 cm, PAL 1,4, 14,5 → 14,0 → 13,6 kg co miesiąc | 881, pomarańczowe, utrzymanie 980 | 1054, czerwone (6,2%), utrzymanie 1152 |
+| ten sam, 14,5 → 13,0 → 13,6 kg co miesiąc | 1297, bez komunikatu | 1297, czerwone (6,2%) z dopiskiem o wzroście o 0,6 kg |
+| chł. 3 l. 6 mies., 101,3 cm, PAL 1,4, 16,0 → 15,0 kg w 6 mies. | 1162, bez komunikatu | 1162, czerwone (6,3%) |
+| chł. 3 l. 6 mies., 101,3 cm, nadwaga, PAL 1,4, 21,0 → 20,3 → 19,6 kg co miesiąc | 1116, czerwone, utrzymanie 1287 | 1116, czerwone (6,7%), utrzymanie 1287 |
+| chł. 4 l. 0 mies., 104,9 cm, PAL 1,6, 13,1 → 12,6 kg w miesiąc | 939, czerwone, utrzymanie 1133 | 1127, czerwone (niska masa i 3,8%), utrzymanie 1333 |
+| ten sam, jeden pomiar 13,1 kg | pomarańczowe, utrzymanie 1143 | pomarańczowe, utrzymanie 1345 |
+| chł. 5 l. 11 mies., 115,5 cm, PAL 1,4, 21,5 → 21,0 kg w miesiąc | 1061, pomarańczowe, utrzymanie 1184 | 1270, informacja (2,3%), utrzymanie 1392 |
+| chł. 6 l. 0 mies., 116 cm, PAL 1,4, 21,5 → 21,0 kg w miesiąc | 1063, pomarańczowe, utrzymanie 1185 | bez zmian |
+| dz. 12 l. 10 mies., 153 cm, PAL 1,6, 42 → 36 kg w 4 mies. | 1280, czerwone, utrzymanie 1623 | bez zmian |
+| chł. 3 l. 7 mies., 96,5 cm, PAL 1,4, trzy ważenia w tym miesiącu: 13,2 kg (10.06, ta wizyta), 14,5 kg (20.06) i 13,6 kg bez dnia | czerwone, utrzymanie 970 | czerwone (6,2%, od 14,5 do 13,6 kg), utrzymanie 1142 |
+
+**Rachunek ręczny do pierwszego przykładu.** Zapotrzebowanie przy 14,5 kg to 1167,3, a przy 14,0 kg 1158,8 kcal/d,
+średnia 1163,0. Ubytek: 0,5 kg × 7700 / 30,4375 dnia = 126,5 kcal/d. Jest: 1163,0 − 126,5 = 1037. Dotąd:
+1163,0 × 0,85 − 126,5 = 862.
+
+**Źródła.**
+- Becker P i wsp., AND/ASPEN, Nutr Clin Pract 2015;30:147–161,
+  [DOI 10.1177/0884533614557642](https://doi.org/10.1177/0884533614557642): od 2 lat utrata 5% zwykłej masy to łagodne
+  niedożywienie, bez podanego czasu i bez przeliczania. Zgoda ekspertów. Na wiek 1–2 lata próg przeniosła decyzja
+  właściciela, tak samo kolor czerwony.
+- Zwykłe wahania masy: Wright CM i wsp., Arch Dis Child 2025;110(4):283–286,
+  [DOI 10.1136/archdischild-2024-327659](https://doi.org/10.1136/archdischild-2024-327659) (12–35 mies., SD ok. 0,3 kg);
+  Rao i Sastry, Ann Hum Biol 1976;3(1):75–76,
+  [DOI 10.1080/03014467600001161](https://doi.org/10.1080/03014467600001161) (2–6 lat, SD ok. 0,2 kg; z opisu).
+- [NICE NG75](https://www.nice.org.uk/guidance/ng75), zalecenie 1.2.29: utrata masy po pierwszych dniach życia jest
+  nietypowa i może być powodem większej czujności i częstszego ważenia.
+- Wiek zaburzeń odżywiania (z opisów): Madden S i wsp., Med J Aust 2009;190:410–414,
+  [DOI 10.5694/j.1326-5377.2009.tb02487.x](https://doi.org/10.5694/j.1326-5377.2009.tb02487.x), najmłodsze dziecko
+  5,5 roku; Pinhas L i wsp., Arch Pediatr Adolesc Med 2011;165:895–899,
+  [DOI 10.1001/archpediatrics.2011.145](https://doi.org/10.1001/archpediatrics.2011.145), dzieci od 5 lat.
+- Próg 2%, porównanie z najwyższą masą, granica 6 lat i wyjątek dla nadmiaru masy to decyzja właściciela.
+
+**Ograniczenia.**
+- Mały ubytek nie wyklucza choroby: 31 z 73 chorych do 18 lat z nową cukrzycą straciło mniej niż 5% masy (Pocecco M
+  i wsp. 1993, PMID 8159583, z opisu). Dlatego informacja pyta o pragnienie i oddawanie moczu. Poniżej 2% nie ma nic.
+- Bez komunikatu, jak dotąd: brak przyrostu bez spadku; ważenia tylko z jednego miesiąca wieku, gdy wiadomo, które jest
+  ostatnie; jeden pomiar przy prawidłowym BMI; dziecko z nadmiarem masy, które chudnie powoli; niemowlę do 1. urodzin
+  (karta go nie pokazuje).
+- Kilka ważeń z jednego miesiąca o nieznanej kolejności i nic wcześniejszego: dotąd ostrzegało już 0,1 kg mniej między
+  dwoma ostatnimi w tabeli. Teraz obowiązuje próg 2%, a za ostatnie uchodzi ważenie, które jest ostatnie w tabeli.
+- Czerwone ostrzeżenie może być na wyrost: w czasie powrotu do masy po chorobie (znika, gdy ubytek spadnie poniżej 5%),
+  po leczeniu otyłości, gdy BMI jest już prawidłowe, po ustąpieniu obrzęków i przy błędnie wpisanej wysokiej masie.
+  Tekst podaje obie masy i wiek, więc błąd wpisu widać.
+- Wynik zmienia się skokiem w dniu 6. urodzin (przykłady 5 l. 11 mies. i 6 l. 0 mies.). Skok działa też odwrotnie:
+  22,0 → 20,5 kg w pół roku (6,8%) jest czerwone w wieku 5 l. 11 mies., a w wieku 6 l. 0 mies. nie ma nic, jak dotąd.
+
+**Akceptacja kliniczna:** właściciel, 2026-12-23 („Przyjmuję wszystkie trzy”: zakres wieku, progi, brak −15%)
+i 2026-12-24 po obejrzeniu zrzutów („Przyjmuję A i B”: dwa rzadkie tytuły i kilka ważeń z jednego miesiąca bez dni).
+Testy: `tests/unit/ryzyko-male-dzieci.test.mjs`, `tests/e2e/gabinet-spozycie-male-dziecko.spec.mjs`.
 
 ## Audyt zaleceń dietetycznych — rata 2: bezpieczeństwo i teksty, bez obniżania kcal (P-DIETA-AUDYT2 rata 2, SW 1.1.126, 2026-09-30)
 
@@ -39515,6 +39624,8 @@ do jego decyzji reguła modułu ryzyka zostaje bez zmian.
 - **Małe dzieci.** Moduł ryzyka przelicza ubytek z jednego miesiąca na 6 miesięcy, więc wystarcza mały spadek. Chłopiec
   3 l. 6 mies., 96 cm: 14,5 kg, po miesiącu 14,0 kg → 862 kcal/d i „Szybka utrata masy ≥ 20% w 6 mies.”. Do SW 1.1.856
   było „Utrzymanie masy: ok. 1159 kcal/d”. Reguła modułu się nie zmieniła, ale działa teraz także tutaj.
+  [Rozstrzygnięte 2026-12-23, P-RYZYKO-MALE-DZIECI: od 1. do 6. urodzin 1037 kcal/d i informacja „Dziecko waży mniej
+  niż wcześniej – sprawdź pomiar.”, bez −15%.]
 - **Osoby pełnoletnie.** Decyduje wiek przy ostatniej zapisanej wizycie. Od 19 lat tabela następnej wizyty zaczyna się
   pusta (P-PRO-HISTORY), więc wizyta ma swój pomiar, a wynik na ekranie się nie zmienia. Poniżej 19 lat jest jak
   u dziecka. Kobieta, 168 cm, 61 kg w wieku 18 l. 6 mies., po 3 mies. 54 kg → 1263 kcal/d i „Szybki spadek masy”;
@@ -50575,6 +50686,89 @@ W aplikacji przejście wprost z A do B przez „Bazę pacjentów” pytało już
 - Zmierzone w Chromium na komputerze; ZG-1–ZG-3 także w emulacji telefonu. Safari / iOS niezmierzone.
 
 **Wdrożenie.** Od razu przy wydaniu; zapis danych i sejf bez zmian. **Cofnięcie** = rewert PR.
+
+## Leczenie otyłości — teksty wg ChPL, część 3: Mysimba przy chorobie nerek i wątroby, wiek od 75 lat, BMI na początku leczenia, ocena u dzieci, próg 25 % (P-OTYLOSC-CHPL-3, Z28–Z31 i Z36, SW 1.1.887, `obesity_therapy.js` 19, `lab_clinical_panels.js` 144, `vilda_postepy_doroslego_dane.js` 5, 2026-12-23)
+
+**Podstawa.** Ustalenia Z28–Z31 z porównania aplikacji z ChPL (plan `docs/OTYLOSC_DO_KARTY_PLAN.md`, „Ustalenia z
+porównania z ChPL”). Właściciel przyjął propozycje 2026-12-23, a brzmienia z tabeli niżej (także dopisane ponad
+propozycje i Z36) zaakceptował klinicznie tego samego dnia: „Akceptuję teksty 1427”.
+
+**Źródła.** ChPL (Aneks I) ze stron EMA, polska wersja językowa, pobrane 2026-12-23: Mysimba 07.10.2026, Saxenda
+31.07.2025, Wegovy 26.10.2026, Mounjaro 16.12.2026 (rozmiary i sumy: P-OTYLOSC-LEKI-DANE). Dokumentów nie dołączono do
+repozytorium.
+
+**Populacja i jednostki.** Dorośli (Z28, Z29, Z31) i młodzież od 12 lat (Z30, Z36), wskazanie „kontrola masy ciała”. Mysimba w
+tabletkach na dobę; BMI w kg/m²; Z-score BMI w odchyleniach standardowych; zmniejszenie BMI w procentach wartości z
+początku leczenia.
+
+| Z | Miejsce | Przed | Po | ChPL |
+|---|---|---|---|---|
+| Z28 | DocPro, Mysimba, „Informacje dodatkowe” | — | „Nerki: umiarkowane lub ciężkie zaburzenia czynności – maks. 2 tabl./dobę (ChPL, pkt 4.2); schyłkowa niewydolność – przeciwwskazanie (ChPL, pkt 4.3).” | Mysimba 4.2, 4.3 |
+| Z28 | j.w. | — | „Wątroba (skala Childa-Pugha): lekkie zaburzenia czynności – maks. 2 tabl./dobę; umiarkowane – stosowanie niezalecane (ChPL, pkt 4.2); ciężkie – przeciwwskazanie (ChPL, pkt 4.3).” | Mysimba 4.2, 4.3 |
+| Z28 | j.w. | — | „Schemat przy maks. 2 tabl./dobę: 1. tydzień 1 tabl. rano, od 2. tygodnia 1 rano + 1 wieczorem, bez dalszego zwiększania (ChPL, pkt 4.2).” | Mysimba 4.2 |
+| Z28 | j.w. | — | „Wiek powyżej 65 lat: stosować ostrożnie; powyżej 75 lat: stosowanie niezalecane (ChPL, pkt 4.2).” | Mysimba 4.2 |
+| Z28 | j.w. | — | „Pozostałe przeciwwskazania: ChPL, pkt 4.3.” | Mysimba 4.3 |
+| Z28 | DocPro, ramka „Kwalifikacja / uwagi wg ChPL”, Mysimba od 18 lat | — | „Zaburzenia czynności nerek lub wątroby mogą wymagać mniejszej dawki (maks. 2 tabl./dobę) albo wykluczać lek (ChPL, pkt 4.2 i 4.3). „Zalecenia” podają zwykły schemat – wtedy trzeba go zmienić przed wydaniem pacjentowi.” | Mysimba 4.2, 4.3 |
+| Z28 | DocPro, ramka „Kwalifikacja / uwagi wg ChPL”, Mysimba od 75 lat | — | „Uwaga: powyżej 75 lat stosowanie Mysimby jest niezalecane (ChPL, pkt 4.2).” | Mysimba 4.2 |
+| Z28 | ta sama ramka, Saxenda od 75 lat | — | „Uwaga: w wieku 75 lat i powyżej nie zaleca się stosowania Saxendy – ograniczone doświadczenie (ChPL, pkt 4.2).” | Saxenda 4.2 |
+| Z28 | „Zalecenia” dla pacjenta, Mysimba, nowy punkt po schemacie dawek | — | „O chorobie nerek lub wątroby należy powiedzieć lekarzowi przed rozpoczęciem leczenia. Zależnie od jej nasilenia lekarz może zalecić mniejszą dawkę albo zdecydować, że ten lek nie jest odpowiedni.” | Mysimba 4.2, 4.3; ulotka pkt 3 |
+| Z29 | „Postępy” dorosłego, opis szczebli drabinki ogólnej | „Progu 25 % nie ma w żadnej ChPL. Pochodzi z literatury rejestracyjnej (STEP UP, SURMOUNT-5). …” | „ChPL nie ustala progu 25 %. ChPL Wegovy podaje, jaki odsetek pacjentów go osiągnął (STEP UP), a ChPL Mounjaro tylko tyle, że był on większy niż przy semaglutydzie (SURMOUNT-5). Próg 25 % dodano do wykresu 20.09.2026, bo …” | Wegovy i Mounjaro 5.1 |
+| Z29 | j.w., szczeble 10–25 % | „… Żaden pojedynczy dokument nie zawiera całej drabinki.” | „… Wszystkie pięć szczebli podaje np. STEP UP (ChPL Wegovy, pkt 5.1).” | Wegovy 5.1, tabela 11 |
+| Z30 | panel badań „Otyłość” u dzieci, krok „Farmakoterapia ≥ 12 r.ż.” | „Reocena po 12 tyg. — przy braku redukcji BMI ≥ 5% rozważyć odstawienie.” | „Ocena po 12 tyg. na dawce podtrzymującej lub maksymalnej tolerowanej: leczenie przerwać i ocenić, gdy BMI nie zmniejszyło się o ≥ 5% (Wegovy) albo BMI lub Z-score BMI o ≥ 4% (Saxenda).” | Wegovy i Saxenda 4.1 |
+| Z30 | ten sam krok, szczegóły | „Reocena: po 12 tyg. na dawce 2,4 mg (lub max tolerowanej) — przy braku redukcji BMI ≥ 5% rozważyć odstawienie.” | „Ocena po 12 tyg. (ChPL, pkt 4.1): Wegovy 2,4 mg/tydz. lub maks. dawka tolerowana — zmniejszenie BMI o ≥ 5%; Saxenda 3,0 mg/dobę lub maks. dawka tolerowana — zmniejszenie BMI lub Z-score BMI o ≥ 4%. Bez takiego wyniku leczenie przerwać i ocenić.” | j.w. |
+| Z30 | panel, opis leczenia (młodzież) | „Reocena po 12 tygodniach na dawce 2,4 mg (lub max tolerowanej): brak redukcji BMI ≥ 5% → rozważyć odstawienie.” | „Ocena po 12 tygodniach na dawce podtrzymującej lub maksymalnej tolerowanej (ChPL, pkt 4.1): Wegovy — zmniejszenie BMI o ≥ 5%; Saxenda — zmniejszenie BMI lub Z-score BMI o ≥ 4%. Bez takiego wyniku leczenie przerwać i ocenić.” | j.w. |
+| Z36 | ten sam krok, szczegóły, Saxenda | „Liraglutyd: EMA — młodzież ≥ 12 r.ż. z BMI ≥ 95. percentyla, masa > 60 kg.” | „Liraglutyd: EMA — młodzież ≥ 12 r.ż. z BMI odpowiadającym ≥ 30 kg/m² u dorosłych (punkty odcięcia IOTF), masa > 60 kg (ChPL, pkt 4.1).” | Saxenda 4.1, tabela 1 |
+| Z36 | panel, opis leczenia (młodzież), Saxenda | „… EMA 2021 dla młodzieży ≥ 12 r.ż. z BMI ≥ 95. percentyla i masą > 60 kg.” | „… z BMI odpowiadającym ≥ 30 kg/m² u dorosłych (punkty odcięcia IOTF) i masą > 60 kg (ChPL, pkt 4.1).” | j.w. |
+| Z31 | ramka „Kwalifikacja / uwagi wg ChPL”, dorosły, BMI <27, cztery leki | „Uwaga: BMI <27 kg/m² – poza wskazaniem ChPL.” | „Uwaga: BMI <27 kg/m² – rozpoczęcie leczenia byłoby poza wskazaniem ChPL. U pacjenta już leczonego liczy się BMI na początku leczenia.” | 4.1 („wyjściowa” wartość BMI) |
+| Z31 | ta sama ramka, BMI 27–29,9 | „BMI 27–29,9 kg/m²: wg ChPL wymagane współistniejące schorzenie związane z masą ciała.” | „BMI 27–29,9 kg/m² na początku leczenia: wg ChPL wymagane współistniejące schorzenie związane z masą ciała.” | 4.1 |
+
+Zdania z ramki pokazują się też w „Informacjach dodatkowych” (ta sama funkcja). Ponad przyjęte propozycje dopisano:
+wiersz BMI 27–29,9 (ta sama wartość wyjściowa co w Z31), zdanie w ramce Mysimby i schemat przy 2 tabletkach (bez nich
+pacjent z ograniczeniem mógłby dostać zwykły schemat do 4 tabletek), odesłanie do pozostałych przeciwwskazań,
+poprawkę zdania o drabince oraz kryterium BMI Saxendy u młodzieży w panelu (Z36: chłopiec 14 lat z BMI 26,5 i masą 65 kg
+przekracza 95. percentyl CDC 26,0, ale nie próg IOTF 27,63, więc panel wskazywał lek poza wskazaniem). Propozycja Z29 mówiła, że odsetek podają obie ChPL; ChPL Mounjaro podaje tylko przewagę nad
+semaglutydem, bez liczby, więc brzmienie poprawiono.
+
+**Ograniczenia.**
+- „Zalecenia” znają tylko pełne lata, więc uwaga przy Mysimbie pojawia się od ukończonych 75 lat, a jej treść mówi
+  „powyżej 75 lat” jak ChPL.
+- Aplikacja nie zna eGFR ani oceny w skali Childa-Pugha: przypomina o ograniczeniach, nie sprawdza ich. Tabela dawkowania i
+  schemat w „Zaleceniach” pokazują zwykłe dawkowanie do 4 tabletek.
+- Lista leków nadal dzieli leki według najniższego wieku rejestracji, więc u 80-latka Mysimba i Saxenda stoją w grupie
+  „Zgodne z ChPL”, a uwaga pokazuje się po wyborze leku.
+- „Informacje dodatkowe” są zwinięte po wyborze leku. Bez rozwinięcia widać zdanie w ramce i zdanie dla pacjenta.
+- Ograniczenia w chorobach nerek i wątroby ma na razie tylko Mysimba. ChPL (pkt 4.2) nie zaleca też Wegovy przy eGFR <30
+  ml/min/1,73 m² ani Saxendy przy klirensie kreatyniny <30 ml/min i w ciężkich zaburzeniach czynności wątroby; te zdania
+  i pozostałe przeciwwskazania wejdą z Z33 (etap 7b, po makiecie). Ocena odpowiedzi (Z32) — osobny PR.
+- Karta nie rozstrzyga ramienia Z-score BMI Saxendy (4%): gdy BMI nie spadło o 4%, a Z-score spada, pokazuje „ocena
+  kliniczna” (decyzja nr 9, P-BMI-3). Panel podaje próg 4% za ChPL. Uzgodnienie zdań w PR Z32.
+- Panel badań opisuje Saxendę tylko od 12 lat, a ChPL obejmuje dzieci od 6 lat; ten PR tego nie zmienia.
+
+**Przypadki syntetyczne** (dane fikcyjne, `wejście → oczekiwany wynik`):
+
+| Przypadek | Wejście | Wynik |
+|---|---|---|
+| C3-1 | Mysimba, 40 lat, 120 kg, 200 cm | pięć nowych zdań w „Informacjach dodatkowych”, zdanie o mniejszej dawce w ramce, bez uwagi o wieku; zdanie o chorobie nerek lub wątroby jako pkt 4 „Zaleceń” |
+| C3-2 | Mysimba i Saxenda, 74 lata / 75 lat / 80 lat | uwaga o wieku: nie ma / jest / jest |
+| C3-3 | Wegovy i Mounjaro, 80 lat | bez uwagi o wieku |
+| C3-4 | każdy lek, 40 lat, BMI 26,99 / 27 / 29,99 / 30 | „rozpoczęcie leczenia byłoby poza wskazaniem” / „BMI 27–29,9 na początku leczenia” / to samo / bez uwagi |
+| C3-5 | „Postępy”, 47 lat, Wegovy / Saxenda | nowe zdanie o 25 % / brak zdania o 25 % |
+| C3-6 | panel „Otyłość” u dzieci | trzy teksty: Wegovy ≥ 5% BMI, Saxenda ≥ 4% BMI lub Z-score BMI; dwa teksty o Saxendzie: BMI według IOTF, bez 95. percentyla |
+
+**Testy.** `tests/unit/otylosc-zalecenia.test.mjs` (Z28, Z31, brzegi wieku i BMI), `tests/unit/panel-otylosc-dzieci-ocena.test.mjs`
+(Z30 i Z36, na danych panelu i progach z `obesity_response_criteria.js`), `tests/unit/postepy-doroslego-widok.test.mjs` (Z29).
+Wzorzec siatki „Zaleceń” odtworzony: 300 z 1350 przypadków zmienia się wyłącznie w zdaniach Z28 i Z31
+(porównanie po rozwinięciu słownika wzorca) i w numerach punktów Mysimby; doszły dwa przypadki: Mysimba 80 lat i Saxenda
+75 lat.
+
+**Wpływ kliniczny.** Przy Mysimbie ramka przypomina o mniejszej dawce lub wykluczeniu leku w chorobach nerek i wątroby (stopnie po
+rozwinięciu „Informacji dodatkowych”), a przy Mysimbie i Saxendzie pokazuje uwagę o wieku od ukończonych 75 lat. Uwaga o BMI nie sugeruje już odstawienia leku u pacjenta, który schudł. U
+młodzieży na Saxendzie panel podaje próg 4% zamiast 5% i mówi „przerwać i ocenić” zamiast „rozważyć odstawienie”, a do włączenia Saxendy od 12 lat wymaga BMI według IOTF zamiast
+95. percentyla. Bez
+zmian: schematy dawek, obliczenia, progi i werdykty, monitor, zapis danych i sejf. Zgodność z ChPL nie oznacza walidacji
+klinicznej.
+
+**Wdrożenie.** Od razu przy wydaniu. **Cofnięcie** = rewert PR.
 
 ## Leczenie otyłości — tabela czterech leków jako dane (P-OTYLOSC-LEKI-DANE, `vilda_otylosc_leki_dane.js`, 2026-12-23)
 

@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.886';
+const SW_VERSION = '1.1.888';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -174,8 +174,10 @@ const CORE_SHELL_URLS = [
   '/style.css?v=98',
   '/style.css?v=99',
   '/style.css?v=100',
+  '/style.css?v=101',
   '/lab_clinical_panels.js?v=141',
   '/lab_clinical_panels.js?v=143',
+  '/lab_clinical_panels.js?v=144',
   // DEFER-P1c: bloki inline wyniesione do plików defer (39 szt.)
   '/inline_docpro_00.js?v=1',
   '/inline_docpro_03.js?v=1',
@@ -2585,6 +2587,7 @@ const CORE_SHELL_URLS = [
   '/vilda_home_tools_intake.js?v=4',
   '/vilda_home_tools_intake.js?v=5',
   '/vilda_home_tools_intake.js?v=6',
+  '/vilda_home_tools_intake.js?v=7',
   '/vilda_home_diet.js?v=1',
   '/vilda_home_diet.js?v=2',
   '/vilda_home_diet.js?v=3',
@@ -3797,6 +3800,7 @@ const CORE_SHELL_URLS = [
   '/vilda_anorexia_risk.js?v=5',
   '/vilda_anorexia_risk.js?v=6',
   '/vilda_anorexia_risk.js?v=7',
+  '/vilda_anorexia_risk.js?v=8',
   '/centile_data.js',
   '/bayley_pinneau_data.js',
   '/rwt_data.js',
@@ -5074,6 +5078,7 @@ const OPTIONAL_ASSETS = [
   '/obesity_therapy.js?v=16',
   '/obesity_therapy.js?v=17',
   '/obesity_therapy.js?v=18',
+  '/obesity_therapy.js?v=19',
   '/obesity_therapy_monitor.js',
   '/obesity_therapy_monitor.js?v=1',
   '/obesity_therapy_monitor.js?v=2',
@@ -6196,6 +6201,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_postepy_doroslego_dane.js?v=2',
   '/vilda_postepy_doroslego_dane.js?v=3',
   '/vilda_postepy_doroslego_dane.js?v=4',
+  '/vilda_postepy_doroslego_dane.js?v=5',
   '/vilda_obwod_talii_dane.js?v=1',
   '/vilda_obwod_talii.js?v=1',
   '/vilda_postepy_doroslego.js?v=1',
@@ -6774,6 +6780,7 @@ const OPTIONAL_ASSETS = [
   '/app.js?v=258',
   '/app.js?v=259',
   '/app.js?v=260',
+  '/app.js?v=261',
   '/vilda_advanced_growth.js?v=63',
   '/vilda_advanced_growth.js?v=64',
   '/vilda_advanced_growth.js?v=65',
@@ -9273,8 +9280,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-f89f7fe71c8e.json",
-  "sha256": "f89f7fe71c8ee67f9f5d50994753f4ee9ec6768cd5b6f6ecde1dca8d410d6f21",
+  "url": "/runtime/visit-ui-precache/precache-2a5fa7e21111.json",
+  "sha256": "2a5fa7e21111b212196a193be2295fe68944d7ca6bbeae1d1081804052d86b42",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -9369,8 +9376,8 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "3559b77cf58a60195485e4f8e572e35a45cf92b67686a0a07f7da73c1adf48e2"
     },
     {
-      "url": "/vilda_home_tools_intake.js?v=6",
-      "sha256": "6664585fa7f23b79274e67f4e0015bab13af87c322eb1794da46cbc7fa865acb"
+      "url": "/vilda_home_tools_intake.js?v=7",
+      "sha256": "33e0754218d792bd48ed82bc4bedf38614a1ee41fd9be733c86fb87283dd771f"
     },
     {
       "url": "/vilda_home_diet.js?v=10",

@@ -169,6 +169,10 @@ export function przypadkiSekwencji() {
       kroki: [...dane('-1', '20', '110'), ...lek('liraglutide', 'saxenda')], odpowiedzi: ['tak'] },
     { id: 'S10 wiek ułamkowy 17.5 wpisany ręcznie | wegovy | bez okna (zdanie o objawach ze strony przewodu pokarmowego)',
       kroki: [...dane('17.5', '70', '170'), ...lek('semaglutide', 'wegovy')], odpowiedzi: [] },
+    { id: 'S11 wiek 80 l. | mysimba | uwaga o wieku powyżej 75 lat (Z28)',
+      kroki: [...dane('80', '95', '170'), ...lek('naltrexone_bupropion', 'mysimba')], odpowiedzi: [] },
+    { id: 'S12 wiek 75 l. | saxenda | uwaga o wieku od 75 lat (Z28)',
+      kroki: [...dane('75', '95', '170'), ...lek('liraglutide', 'saxenda')], odpowiedzi: [] },
   ];
 }
 
