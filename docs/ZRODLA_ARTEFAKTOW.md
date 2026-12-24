@@ -6364,6 +6364,9 @@ w `energyBuildPlanReductionState`, czy Start miał ten poziom jako rekomendowany
 albo jedyny dostępny. Używa trybu podglądu bez zmian w interfejsie i zapisie.
 Nie zmienia obliczeń ani zaleceń. Przejście przez menu i powrót z tym samym
 identyfikatorem wizyty sprawdza `powloka-powrot-bez-animacji.spec.mjs`.
+Tuż po F5 Start nie ma jeszcze żadnej diety, bo listę wypełnia pierwsze
+przeliczenie planu. `sameKeptVisitForm` pomija wtedy dietę domyślną z sesji,
+ale nie dietę wybraną przez lekarza (P-SPOZYCIE-F5-PAL w `ALGORITHMS.md`).
 Po zmianie tego fragmentu aktualizujemy też wzorzec w
 `tools/apply_restore_result_batching.mjs` i sprawdzamy go z opcją `--check`.
 

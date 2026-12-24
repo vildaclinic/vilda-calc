@@ -39052,6 +39052,84 @@ identyfikator i ten sam dzień. Każda inna różnica nadal oznacza inny szkic. 
 
 **Co pozostaje decyzją właściciela.** Scalenie i wdrożenie.
 
+## „Szybka ścieżka” i Start: PAL wybrany przez lekarza i rozpoczęty wpis wracają po F5 (P-SPOZYCIE-F5-PAL, 2026-12-24)
+
+**Skąd.** Błąd znaleziony 2026-12-24 przy kontroli P-SPOZYCIE-F5-WIERSZ. Dotyczy tylko pacjenta, który nie ma jeszcze
+karty w bazie.
+
+**Objaw.** „Szybka ścieżka”, nowy pacjent. W „Szacowanym spożyciu energii” lekarz zmienia PAL z domyślnego 1,6 na 1,8
+i odświeża stronę. Zamiast „Analizy” widzi „Rozpocznij pracę”. PAL wraca do 1,6, a wynik z 2642 do 2362 kcal/d. Wpisu
+nie da się już zapisać: „Zapisz zmiany” jest nieczynne, a ponowne „Szybka ścieżka” proponuje tylko odrzucenie danych.
+Tak samo ginie PAL zmieniony w „Zaleceniach dietetycznych”. U pacjenta z nadmiarem masy wpis nie wracał nawet wtedy, gdy
+lekarz nie dotknął PAL. Na koncie Free i u gościa PAL też wraca do domyślnego, w karcie i w „Drodze do normy”.
+
+**Przyczyna.** Od #1362 (P-PRO-HISTORY, 2026-12-18) wspólne pola wracają dopiero po ustaleniu planu konta, czyli do
+formularza, którego nic jeszcze nie przeliczyło. Skutki są dwa (1 i 2). Trzecia przyczyna jest starsza niż #1362.
+
+1. PAL wybrany a domyślny odróżniały tylko zmienne w pamięci strony (`__vildaIntakePalTouched`,
+   `__vildaPlanPalTouched`) i porównanie z ostatnią wartością domyślną. Po F5 nie ma ani jednego, ani drugiego.
+   Pierwsze przeliczenie karty (`app.js`, `refreshEstimatedIntakeVisibility`) i planu
+   (`vildaUpdatePrepResolvePlanPalValue`) bierze więc odtworzone 1,8 za wartość domyślną i podstawia własną. Formularz
+   (1,6) różni się wtedy od szkicu w sesji (1,8), więc `sameKeptVisitForm` słusznie nie oddaje mu numeru wizyty.
+2. Listę diety plan wypełnia po porównaniu szkicu. Formularz nie ma w tej chwili diety, a sesja ma dietę domyślną, np.
+   „light”. Dietę aplikacja proponuje tylko przy nadmiarze masy, stąd ta grupa pacjentów.
+3. „Droga do normy” (`vilda_bmi_journey.js`) i skrócenie listy PAL po zmianie wieku ustawiają pole bez zdarzenia
+   `change`. Kopia pól formularza (`byId`) nie ma więc tej wartości albo ma dawną.
+
+**Reguła** (komentarze `P-SPOZYCIE-F5-PAL`):
+
+1. Autozapis wspólnych pól zapamiętuje PAL wybrany przez lekarza (`_vildaPersist.globals.wybranePal`, osobno karta
+   i plan; `vilda_persist_runtime.js`) i dopisuje go do kopii pól, także gdy pole zmieniło się bez zdarzenia („Droga do
+   normy”, zmiana wieku). „Wybrany” znaczy to samo co dotąd: pole zmienione przez lekarza albo wartość inna niż ostatnia
+   domyślna.
+2. Po F5 taki PAL jest od razu znów „wybrany”, jeśli odtworzony formularz ma tę samą wartość. Listę PAL planu wypełnia
+   wtedy ta sama funkcja co zwykle (`energyPopulatePlanPalSelect`), dla odtworzonego wieku.
+3. PAL domyślny nie zostawia śladu. Po F5 dalej idzie za wiekiem i masą.
+4. Pacjent z kartą w bazie: ślad nie powstaje, a dawny znika. Jego PAL oddaje sesja wizyty, tak jak dotąd.
+5. „Wyczyść” i wczytanie innej osoby usuwają ślad razem ze wspólnymi polami. Strona bez pól PAL (DocPro, Klirens)
+   zostawia go bez zmian.
+6. Porównanie szkicu (`sameKeptVisitForm`) pomija dietę tylko wtedy, gdy formularz nie ma jeszcze żadnej, a dieta
+   w sesji nie była wybrana przez lekarza. Dieta wybrana przez lekarza i każda inna różnica nadal oznaczają inny szkic.
+
+**Co się nie zmienia.** Wzory, wartości domyślne PAL, listy PAL dla wieku, sposób liczenia kcal/d, diety i ostrzeżenia.
+Format zapisanej wizyty, sejf, synchronizacja, pliki i wygląd. Ślad leży razem ze wspólnymi polami: w pamięci karty
+przeglądarki, a w aplikacji z ekranu początkowego iPhone'a w jej pamięci lokalnej.
+
+**Klasyfikacja i wpływ kliniczny.** Zmiana funkcjonalna (integralność sesji roboczej), nie kliniczna w rozumieniu
+AGENTS § 3. Skutek dla lekarza jest widoczny: po F5 wynik kcal/d liczy się z PAL, który wybrał, a nie z domyślnego.
+Zapisane wizyty nie są zmieniane. Źródło medyczne: nie dotyczy.
+
+**Przypadek `wejście → oczekiwany wynik`** (dane fikcyjne; chłopiec, 13 l. 0 mies., nowy pacjent, „Szybka ścieżka”).
+
+| Wpis i F5 | Przed zmianą | Po zmianie (jak bez F5) |
+| --- | --- | --- |
+| 158 cm, 46 kg, dawniej 141/33 i 153/40; PAL 1,8 w „Szacowanym spożyciu” | „Rozpocznij pracę”; PAL 1,6; 2362 kcal/d | „Analiza”; PAL 1,8; 2642 kcal/d; ta sama wizyta |
+| 168 cm, 76 kg, PAL bez zmian (1,4) | „Rozpocznij pracę” | „Analiza”; PAL 1,4; ta sama wizyta |
+| 168 cm, 52 kg, PAL bez zmian (1,6), po F5 masa 76 kg | „Analiza”; PAL 1,4 | „Analiza”; PAL 1,4 |
+
+Konto Free, Start, mężczyzna 40 lat, 180 cm, 95 kg, PAL 2,0 wybrany w „Drodze do normy”: przed F5 ≤ 3050 kcal/d. Po F5
+przed zmianą PAL 1,6 i ≤ 2350 kcal/d, po zmianie PAL 2,0 i ≤ 3050 kcal/d.
+
+**Strażnicy.**
+- `tests/unit/spozycie-f5-pal.test.mjs` (20): PAL karty, planu i „Drogi do normy” po F5, zmiana masy i wieku, wartości
+  domyślne u dziecka i dorosłego, strona bez pól PAL, pacjent z kartą, usunięcie śladu, ślad niezgodny z zapisanym
+  polem, porównanie diety.
+- `tests/unit/docpro-karty-reset-tozsamosci.test.mjs`: wczytanie innej osoby w DocPro usuwa ślad.
+- `tests/e2e/spozycie-f5-pal.spec.mjs` (3): dwa F5 i zapis pacjenta z PAL 1,8; nadmiar masy, PAL domyślny za masą i PAL
+  z „Zaleceń dietetycznych”; konto Free, PAL 2,0 z „Drogi do normy” i limit kcal/d.
+- Kontrola negatywna (`vilda_persist_runtime.js` i `vilda_data_import_export.js` sprzed zmiany): przeglądarkowe czerwone
+  wszystkie, jednostkowe 7 z 20. Pozostałe opisują zachowanie, które się nie zmienia.
+
+**Granice.** Dieta i strategia („Redukcja masy”) wybrane przez lekarza w „Zaleceniach dietetycznych” u pacjenta bez
+karty nadal nie wracają po F5. Przy wybranej diecie nie wraca też wpis. Przy wybranej strategii wpis wraca, ale ze
+strategią domyślną. Tak było przed #1362 i wymaga osobnej zmiany. Szkic zapisany przed tą zmianą nie ma śladu, więc
+jego pierwsze F5 zachowa się jeszcze po staremu. Nowa wizyta zapisanego pacjenta zaczyna się od PAL domyślnego, jak
+dotąd. Wpis „Szybkiej ścieżki” nadal nie wraca po F5, gdy imię lub nazwisko wpisano albo poprawiono po pomiarach, a
+potem nic już nie przeliczyło wyników: kopia nazwiska w wynikach wzrastania jest wtedy starsza niż w formularzu (tak
+samo przed #1362).
+
+**Co pozostaje decyzją właściciela.** Klasyfikacja, scalenie i wdrożenie.
+
 ## Gabinet: „Zakończ wizytę” zamyka nową wizytę za pierwszym kliknięciem także na wolnym urządzeniu (P-ZAKONCZ-WIZYTE-ODCISK, SW 1.1.763, `vilda_data_import_export.js` 147, 2026-12-14)
 
 **Skąd.** Czerwone CI PR #1276 (etap 5a, odłamek E2E 2/3: `home-gabinet-overview.spec.mjs` „saved Gabinet measurements
