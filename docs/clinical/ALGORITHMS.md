@@ -39086,7 +39086,8 @@ formularza, którego nic jeszcze nie przeliczyło. Skutki są dwa (1 i 2). Trzec
    wtedy ta sama funkcja co zwykle (`energyPopulatePlanPalSelect`), dla odtworzonego wieku.
 3. PAL domyślny nie zostawia śladu. Po F5 dalej idzie za wiekiem i masą.
 4. Pacjent z kartą w bazie: ślad nie powstaje, a dawny znika. Jego PAL oddaje sesja wizyty, tak jak dotąd.
-5. „Wyczyść” usuwa ślad razem ze wspólnymi polami. Strona bez pól PAL (DocPro, Klirens) zostawia go bez zmian.
+5. „Wyczyść” i wczytanie innej osoby usuwają ślad razem ze wspólnymi polami. Strona bez pól PAL (DocPro, Klirens)
+   zostawia go bez zmian.
 6. Porównanie szkicu (`sameKeptVisitForm`) pomija dietę tylko wtedy, gdy formularz nie ma jeszcze żadnej, a dieta
    w sesji nie była wybrana przez lekarza. Dieta wybrana przez lekarza i każda inna różnica nadal oznaczają inny szkic.
 
@@ -39113,6 +39114,7 @@ przed zmianą PAL 1,6 i ≤ 2350 kcal/d, po zmianie PAL 2,0 i ≤ 3050 kcal/d.
 - `tests/unit/spozycie-f5-pal.test.mjs` (20): PAL karty, planu i „Drogi do normy” po F5, zmiana masy i wieku, wartości
   domyślne u dziecka i dorosłego, strona bez pól PAL, pacjent z kartą, usunięcie śladu, ślad niezgodny z zapisanym
   polem, porównanie diety.
+- `tests/unit/docpro-karty-reset-tozsamosci.test.mjs`: wczytanie innej osoby w DocPro usuwa ślad.
 - `tests/e2e/spozycie-f5-pal.spec.mjs` (3): dwa F5 i zapis pacjenta z PAL 1,8; nadmiar masy, PAL domyślny za masą i PAL
   z „Zaleceń dietetycznych”; konto Free, PAL 2,0 z „Drogi do normy” i limit kcal/d.
 - Kontrola negatywna (`vilda_persist_runtime.js` i `vilda_data_import_export.js` sprzed zmiany): przeglądarkowe czerwone
