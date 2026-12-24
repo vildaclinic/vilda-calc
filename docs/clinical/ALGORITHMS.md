@@ -19226,12 +19226,13 @@ pomiaru.
 identyfikatorem `m-visit-…`. W PRO okno porównuje go po tym identyfikatorze: wiek, dzień, wzrost, masę i, jak dotąd,
 wiek kostny. To jedno pytanie o jeden pomiar.
 
-**„Przyjmij dane z bazy”** bierze z rekordu tylko to, co zmieniono gdzie indziej: osobno wymiary (wzrost i masę razem),
-osobno wiek, osobno dzień, osobno wiek kostny. Reszta wiersza zostaje z formularza. Własna poprawka masy nie przepada
-więc przy przyjęciu cudzego dnia. Wiek policzony tutaj z poprawionej daty urodzenia też zostaje, jeśli w drugim oknie
-zmienił się sam dzień. Przykład: wczytane 157 mies. i 17.06, tutaj 145 mies. po poprawieniu daty urodzenia, w drugim
-oknie dzień 20.06; po przyjęciu zostaje 145 mies. i 20.06. Gdy to samo zmieniono w obu miejscach, przyjęcie bierze
-wersję z rekordu. Okno pokazuje dokładnie ten pomiar, który zostanie zapisany.
+**„Przyjmij dane z bazy”** bierze z rekordu tylko to, co zmieniono gdzie indziej: osobno wzrost, osobno masę, osobno
+wiek, osobno dzień, osobno wiek kostny. Reszta wiersza zostaje z formularza, także komentarz zmieniony tutaj. Własna
+poprawka masy nie przepada więc przy przyjęciu cudzego dnia ani cudzego wzrostu z dniem. Wiek policzony tutaj z
+poprawionej daty urodzenia też zostaje, jeśli w drugim oknie zmienił się sam dzień. Przykład: wczytane 157 mies. i
+17.06, tutaj 145 mies. po poprawieniu daty urodzenia, w drugim oknie dzień 20.06; po przyjęciu zostaje 145 mies. i
+20.06. Gdy to samo zmieniono w obu miejscach, przyjęcie bierze wersję z rekordu. Okno pokazuje dokładnie ten pomiar,
+który zostanie zapisany.
 
 Granica: przyjęty wiek i przyjęty dzień nie są przeliczane na nowo z daty urodzenia. Gdy nowy dzień przekracza dzień
 miesiąca daty urodzenia, wiek może różnić się od niej o miesiąc (ur. 18.05.2014, 144 mies., przyjęty dzień 20.06.2026:
@@ -19291,6 +19292,7 @@ w Karcie.
 | A | 10.06.2026, czyli 13 l. 0 mies. | bez pytania, 13 l. 1 mies. | pytanie, 13 l. 0 mies. i 10.06 |
 | A, lekarz wpisał 47 kg | dzień 20.06.2026 | bez pytania, 47 kg i 17.06 | pytanie, 47 kg i 20.06 |
 | A, lekarz wpisał dzień 22.06.2026 | masa 46,5 kg | pytanie, 46,5 kg i 17.06 | pytanie, 46,5 kg i 22.06 |
+| A, lekarz wpisał 47 kg | wzrost 159 cm i dzień 20.06.2026 | bez pytania, 158 cm, 47 kg i 17.06 | pytanie, 159 cm, 47 kg i 20.06 |
 | ostatnia wizyta: 160 cm, 48 kg | masa 48,5 kg | bez pytania, 48 kg | pytanie, 48,5 kg |
 | A bez dnia | dopisany dzień 20.06.2026 | bez pytania, bez dnia | bez pytania, 20.06 |
 

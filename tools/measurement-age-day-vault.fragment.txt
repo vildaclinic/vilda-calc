@@ -27,7 +27,12 @@ function MeasurementForeignChange(head, base, form, since, single) {
   // The age and the day are separate: a day corrected there does not undo an age corrected here, and the reverse.
   const taken = (now, was) => !same || timed && now !== was ? head : form;
   const aged = taken(age, tn(base)), dated = taken(day(head), day(base));
-  const row = {...(Bb4(head, base) ? form : head), ageMonths:aged.ageMonths, ageYears:aged.ageYears, dateISO:day(dated) || undefined};
+  // So are the height and the weight, and a comment typed here stays.
+  const number = value => Number.isFinite(value) ? value : null, comment = row => row.arrowComment || '';
+  const size = key => (!same || number(head[key]) !== number(base[key]) ? head : form)[key];
+  const row = {...(Bb4(head, base) ? form : head), height:size('height'), weight:size('weight'),
+    ageMonths:aged.ageMonths, ageYears:aged.ageYears, dateISO:day(dated) || undefined};
+  if (same && comment(form) !== comment(base)) row.arrowComment = form.arrowComment;
   if (head.uid || form.uid) row.uid = head.uid || form.uid;
   return {row, ask:!(otherDay && !day(form) && age === tn(form) && Bb4(head, base))};
 }

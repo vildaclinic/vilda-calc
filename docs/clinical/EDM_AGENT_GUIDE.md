@@ -344,7 +344,7 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     zmiana lekarza, wiek policzony na nowo z daty urodzenia i punkt GH nie dają
     pytania. Dzień dopisany do pomiaru bez dnia zachowaj bez pytania. „Przyjmij
     dane z bazy” bierze tylko to, co zmieniono gdzie indziej: własna poprawka masy
-    zostaje przy przyjęciu cudzego dnia, a okno pokazuje pomiar, który zostanie
+    zostaje przy przyjęciu cudzego dnia, także razem z cudzym wzrostem, a okno pokazuje pomiar, który zostanie
     zapisany. Kopia w „Szacowanym spożyciu energii” idzie za nim według pkt 38.
     Wiek i dzień wcześniejszej wizyty zapisanej przed otwarciem formularza nie
     dają pytania. Pomiar, któremu poprawka nadała identyfikator, łącz z dawnym

@@ -96,13 +96,16 @@ describe('P-BRAMA-WIEK-DZIEN • poprawka wieku albo dnia w drugim oknie', () =>
     ['dzień tutaj, masa tam', { dateISO: DZIEN }, { dateISO: '2026-06-22' }, { weight: 46.5 }],
     ['wiek z poprawionej daty urodzenia tutaj, dzień tam', { dateISO: DZIEN }, { ageMonths: 145, ageYears: 145 / 12 }, { dateISO: '2026-06-20' }],
     ['wiek tutaj, dzień i masa tam', { dateISO: DZIEN }, { ageMonths: 145, ageYears: 145 / 12 }, { dateISO: '2026-06-20', weight: 46.5 }],
+    ['masa tutaj, dzień i wzrost tam', { dateISO: DZIEN }, { weight: 47 }, { dateISO: '2026-06-20', height: 159 }],
+    ['wzrost tutaj, wiek i masa tam', {}, { height: 159 }, { ageMonths: 156, weight: 46.5 }],
+    ['masa i komentarz tutaj, dzień i wzrost tam', { dateISO: DZIEN }, { weight: 47, arrowComment: 'fikcyjny' }, { dateISO: '2026-06-20', height: 159 }],
   ])('własna poprawka zostaje po przyjęciu cudzej (%s)', async (_, pola, wlasne, cudze) => {
     const row = wiersz({ uid: UID, ...pola }), razem = { ...row, ...wlasne, ...cudze };
     const { pytania, wiersze, spozycie, zapisane } = await zapisz({ zapis: karta([inny, row]), drugie: popraw(row, cudze),
       formularz: dane => { for (const rows of [dane.advanced.data.measurements, dane.intake.history]) Object.assign(rows[1], wlasne); return dane; } });
     expect(widok([pytania[0][0].pomiar, pytania[0][0].wZapisie])).toEqual(widok([razem, { ...row, ...wlasne }]));
     expect([wiersze, spozycie]).toEqual([widok([inny, razem]), widok([inny, razem])]);
-    if (wlasne.boneAgeYears) expect(zapisane.advanced.data.measurements[1]).toMatchObject(wlasne);
+    if (wlasne.arrowComment) expect(zapisane.advanced.data.measurements[1]).toMatchObject(wlasne);
   });
 
   // Wiek i dzień to dwie osobne wartości: poprawka daty urodzenia tam nie cofa dnia poprawionego tutaj.
