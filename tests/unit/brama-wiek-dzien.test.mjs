@@ -263,8 +263,8 @@ describe('P-BRAMA-WIEK-DZIEN • najnowszy zapis to wcześniejsza wizyta', () =>
       ageYears: user.age + user.ageMonths / 12, height: user.height, weight: user.weight, dateISO: user.measuredAtISO });
     return payload;
   };
-  async function nowaWizyta({ przed, po, bezChwili }) {
-    const d = await urzadzenie({ krypto: false }), { v } = d, row = wiersz({ uid: UID, dateISO: DZIEN });
+  async function nowaWizyta({ przed, po, bezChwili, pola }) {
+    const d = await urzadzenie({ krypto: false }), { v } = d, row = wiersz({ uid: UID, dateISO: DZIEN, ...pola });
     d.win.VildaGrowthMode = mode('pro');
     const lipiec = karta([inny, row]);
     Object.assign(lipiec, { visit: wizyta('2026-07-01') });
@@ -305,6 +305,17 @@ describe('P-BRAMA-WIEK-DZIEN • najnowszy zapis to wcześniejsza wizyta', () =>
     expect(pytania).toEqual([]);
     expect(wiersze).toEqual(oczekiwane);
     expect(wiersze[1]).toEqual([157, 158, 46, '2026-06-20']);
+  });
+
+  // Identyfikator nadany przy odczycie zgodnej kopii znaczy tyle, co jego brak, po obu stronach porównania.
+  it.each([
+    ['nadany po obu stronach', { uid: 'm-para-fikcyjny' }, {}, []],
+    ['nadany tylko w zapisie', {}, { uid: 'm-para-fikcyjny' }, []],
+    ['własny identyfikator zapisu, w formularzu nadany', { uid: 'm-para-fikcyjny' }, { uid: 'm-gabinet-fikcyjny' }, ['zmieniony']],
+  ])('wcześniejsza wizyta ze starszym dniem: identyfikator %s', async (_, wczytany, zapisany, rodzaje) => {
+    const { pytania } = await nowaWizyta({ pola: { uid: undefined, ...wczytany }, przed: async ({ edytujLipiec }) => {
+      await edytujLipiec(payload => { Object.assign(payload.advanced.data.measurements[1], { dateISO: '2026-06-20' }, zapisany); }); } });
+    expect(pytania.flat().map(item => item.rodzaj)).toEqual(rodzaje);
   });
 
   it('zmiana zapisana po otwarciu formularza nadal daje pytanie', async () => {
@@ -413,6 +424,71 @@ describe('P-BRAMA-WIEK-DZIEN • bez fałszywych pytań', () => {
     // Ta sama poprawka w obu oknach to nadal jeden pomiar i nie ma o co pytać.
     const zgodne = await zapisz({ ...dane, formularz: wczytane => { Object.assign(wczytane.advanced.data.measurements[1], tam); return wczytane; } });
     expect([zgodne.pytania, zgodne.wiersze]).toEqual([[], widok([inny, nowy])]);
+  });
+
+  // Dwa dawne pomiary z jednego miesiąca mają jeden klucz, a we Free mają go zawsze. Gdy jeden z nich usunięto albo
+  // poprawiono tutaj, pod kluczem zostaje drugi. Poprawka pierwszego nie może trafić do niego.
+  it.each([
+    ['pro', 'usunięty tutaj', false], ['free', 'usunięty tutaj', false], ['free', 'usunięty tutaj', true],
+    ['pro', 'poprawiony tak samo', false], ['free', 'poprawiony tak samo', false], ['free', 'poprawiony tak samo', true],
+  ])('%s: dwa pomiary z jednego miesiąca, drugi %s (z dniami i identyfikatorami: %s)', async (plan, tutaj, opisane) => {
+    const row = wiersz(opisane ? { uid: UID, dateISO: DZIEN } : {});
+    const drugi = wiersz({ height: 155, weight: 43, ...(opisane && { uid: 'm-drugi-fikcyjny', dateISO: '2026-06-02' }) });
+    const poprawiony = { ...drugi, uid: 'm-drugi-fikcyjny', ageMonths: 150, ageYears: 12.5, ...(opisane && { dateISO: '2025-11-20' }) };
+    const starszy = { ...row, uid: row.uid || 'm-pierwszy-fikcyjny', ageMonths: 156, ageYears: 13 };
+    for (const tam of [[poprawiony], [poprawiony, starszy]]) {
+      const { pytania, wiersze } = await zapisz({ plan, zapis: karta([inny, row, drugi], [inny]), drugie: wersja(rows => { rows.splice(1, 2, ...tam); }),
+        formularz: dane => { const rows = dane.advanced.data.measurements, i = rows.findIndex(item => item.height === 155);
+          if (tutaj === 'usunięty tutaj') rows.splice(i, 1);
+          else Object.assign(rows[i], poprawiony, { uid: rows[i].uid });
+          return dane; } });
+      // Każdy zapisany pomiar jest z bazy albo z formularza, a żadna zmiana z bazy nie znika.
+      const znane = widok([inny, row, poprawiony, starszy]).map(String);
+      expect(wiersze.map(String).filter(item => !znane.includes(item))).toEqual([]);
+      expect(wiersze.map(String)).toEqual(expect.arrayContaining(widok([inny, row, ...tam]).map(String)));
+      expect(pytania.flat().every(item => item.rodzaj === 'dodany')).toBe(true);
+      // We Free ta sama poprawka w obu oknach ma jeden klucz, więc nie ma o co pytać.
+      const bezPytania = tutaj === 'poprawiony tak samo' && plan === 'free' && tam.length === 1;
+      expect(pytania.flat().length > 0).toBe(!bezPytania);
+    }
+  });
+
+  it('Free: poprawka z drugiego okna nie trafia do innego pomiaru wpisanego tutaj w tym samym miesiącu', async () => {
+    const row = wiersz({ uid: UID }), nowy = wiersz({ uid: 'm-nowy-fikcyjny', height: 160, weight: 50 });
+    const poprawiony = { ...row, ageMonths: 150, ageYears: 12.5 };
+    const { pytania, wiersze } = await zapisz({ plan: 'free', zapis: karta([inny, row], [inny]), drugie: wersja(rows => { rows[1] = poprawiony; }),
+      formularz: dane => { dane.advanced.data.measurements[1] = nowy; return dane; } });
+    expect(pytania.flat().map(item => item.rodzaj)).toEqual(['dodany']);
+    expect(wiersze.map(String).sort()).toEqual(widok([inny, poprawiony, nowy]).map(String).sort());
+  });
+
+  it('samo nadanie identyfikatora w drugim oknie nie jest zmianą: masa poprawiona tutaj zostaje bez pytania', async () => {
+    const row = wiersz();
+    const { pytania, wiersze } = await zapisz({ zapis: karta([inny, row]), drugie: wersja(rows => { rows[1].uid = 'm-gabinet-fikcyjny'; }),
+      formularz: dane => { dane.advanced.data.measurements[1].weight = 47; return dane; } });
+    expect([pytania, wiersze]).toEqual([[], widok([inny, { ...row, weight: 47 }])]);
+  });
+
+  it('dzień dopisany i wzrost poprawiony tam, masa tutaj: jeden pomiar ze wszystkimi zmianami', async () => {
+    const row = wiersz(), tam = { uid: 'm-gabinet-fikcyjny', dateISO: '2026-06-20', height: 159 };
+    const { pytania, wiersze } = await zapisz({ zapis: karta([inny, row]), drugie: wersja(rows => { Object.assign(rows[1], tam); }),
+      formularz: dane => { dane.advanced.data.measurements[1].weight = 47; return dane; } });
+    expect(pytania.flat().map(item => item.rodzaj)).toEqual(['zmieniony']);
+    expect(wiersze).toEqual(widok([inny, { ...row, ...tam, weight: 47 }]));
+  });
+
+  // Osobna, następna poprawka (decyzja właściciela 2026-12-23) zmieni ten wynik.
+  it('ten sam identyfikator, wzrost tam, masa tutaj: jak dotąd bez pytania i bez drugiego pomiaru', async () => {
+    const row = wiersz({ uid: UID });
+    const { pytania, wiersze } = await zapisz({ zapis: karta([inny, row]), drugie: wersja(rows => { rows[1].height = 159; }),
+      formularz: dane => { dane.advanced.data.measurements[1].weight = 47; return dane; } });
+    expect([pytania, wiersze]).toEqual([[], widok([inny, { ...row, weight: 47 }])]);
+  });
+
+  it('punkt leczenia z tego samego miesiąca nie zastępuje usuniętego pomiaru', async () => {
+    const row = wiersz(), punkt = wiersz({ ghId: 'gh-fikcyjny', uid: 'm-punkt-fikcyjny', height: 159 });
+    const { pytania } = await zapisz({ zapis: karta([inny, row]), drugie: wersja(rows => { rows.splice(1, 1, punkt); }) });
+    expect(pytania.flat().map(item => item.rodzaj)).toEqual(['dodany']);
   });
 
   it('inny pomiar z tego samego miesiąca, obecny w obu kopiach, nie przeszkadza rozpoznać poprawionego', async () => {

@@ -1792,8 +1792,8 @@ function MeasurementOwnUid(row) {
 }
 // A correction can also change the key of a row: it gives an older measurement its
 // identifier, and in Free the age is the key. It is the same measurement only if exactly
-// one row the form was opened with is gone from the head, the form still has it once, and
-// only this row of the head can replace it. Otherwise nothing in the form is replaced.
+// one row the form was opened with is gone from the head, that copy and the form have it
+// once, and only this row of the head can replace it. Otherwise nothing in the form is replaced.
 function MeasurementFormerKey(row, rows, opened, form) {
   const day = MeasurementRowDay, has = (list, item) => list.some(other => Bb7(other) === Bb7(item));
   function same(now, given) {
@@ -1803,7 +1803,11 @@ function MeasurementFormerKey(row, rows, opened, form) {
     return Bb4(now, was) || tn(now) === tn(was) && (!day(was) || day(now) === day(was));
   }
   const gone = opened.filter(was => Bb7(was) && !has(rows, was) && same(row, was));
-  if (gone.length !== 1 || form.filter(item => Bb7(item) === Bb7(gone[0])).length !== 1) return null;
+  if (gone.length !== 1) return null;
+  // Two old measurements from one month share the key. With one of them removed here, the key would name the other one.
+  const [was, now] = [opened, form].map(list => list.filter(item => Bb7(item) === Bb7(gone[0])));
+  if (was.length !== 1 || now.length !== 1) return null;
+  if (MeasurementOwnUid(was[0]).uid && now[0].uid && was[0].uid !== now[0].uid) return null;
   return rows.filter(item => same(item, gone[0]) && !has(opened, item) && !has(form, item)).length === 1 ? Bb7(gone[0]) : null;
 }
 // A row found by MeasurementFormerKey whose size was corrected both here and there. When nothing
