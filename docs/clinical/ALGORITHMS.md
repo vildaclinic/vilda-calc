@@ -21968,7 +21968,8 @@ nie ma, zmienia się tam tylko zapotrzebowanie.
 - Wynik zmienia się skokiem w dniu 6. urodzin (przykłady 5 l. 11 mies. i 6 l. 0 mies.). Skok działa też odwrotnie:
   22,0 → 20,5 kg w pół roku (6,8%) jest czerwone w wieku 5 l. 11 mies., a w wieku 6 l. 0 mies. nie ma nic, jak dotąd.
 
-**Akceptacja kliniczna:** właściciel, 2026-12-23 („Przyjmuję wszystkie trzy”).
+**Akceptacja kliniczna:** właściciel, 2026-12-23 („Przyjmuję wszystkie trzy”: zakres wieku, progi, brak −15%)
+i 2026-12-24 po obejrzeniu zrzutów („Przyjmuję A i B”: dwa rzadkie tytuły i kilka ważeń z jednego miesiąca bez dni).
 Testy: `tests/unit/ryzyko-male-dzieci.test.mjs`, `tests/e2e/gabinet-spozycie-male-dziecko.spec.mjs`.
 
 ## Audyt zaleceń dietetycznych — rata 2: bezpieczeństwo i teksty, bez obniżania kcal (P-DIETA-AUDYT2 rata 2, SW 1.1.126, 2026-09-30)
