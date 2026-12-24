@@ -15004,34 +15004,42 @@ function MeasurementMergeVisit(payload, own, other, ours, theirs, stats) {
   stats.rows += 1;
   return {uid: added.uid};
 }
-// P-LACZENIE-POMIAROW joins two equal older measurements into one, with the identifier of either record: "Sprawdź pomiary"
-// gives such a measurement another one in each. Pairs every measurement of `record` with the joined one, by the same rule.
+// P-LACZENIE-POMIAROW: a measurement without an identifier of its own. "Sprawdź pomiary" gives it another one in each record.
+function MeasurementOlder(row) { return !row.uid || /^m-(review|para)-/.test(row.uid); }
+// Two equal older measurements are joined into one, with the identifier of either record. Pairs every measurement of `record`
+// with the joined one, by the same rule and in the same order. The joined one holds the bone age and the comment of both.
 function MeasurementJoined(payload, record) {
-  const older = row => !row.uid || /^m-(review|para)-/.test(row.uid), rows = qe(record?.advanced), pairs = new Map();
+  const content = row => JSON.stringify([BbaLata(row), MeasurementComment(row), row.uid || '']);
+  const sorted = list => list.sort((a, b) => content(a) < content(b) ? -1 : 1), rows = sorted([...qe(record?.advanced)]), pairs = new Map();
   for (const row of rows) {
     const same = row.uid && qe(payload.advanced).find(item => item.uid === row.uid);
     if (same) pairs.set(row, same);
   }
-  const taken = new Set(pairs.values()), free = qe(payload.advanced).filter(row => older(row) && !taken.has(row));
+  const taken = new Set(pairs.values()), free = sorted(qe(payload.advanced).filter(row => MeasurementOlder(row) && !taken.has(row)));
+  const holds = (item, row) => [BbaLata, MeasurementComment].every(value => !value(row) || value(row) === value(item));
   for (const exact of [true, false]) for (const row of rows) {
-    const at = pairs.has(row) || !older(row) ? -1 : free.findIndex(item => GrowthSameRow(item, row, exact));
+    const at = pairs.has(row) || !MeasurementOlder(row) ? -1 : free.findIndex(item => GrowthSameRow(item, row, exact) && holds(item, row));
     if (at >= 0) pairs.set(row, free.splice(at, 1)[0]);
   }
   return pairs;
 }
 // The record as the joined history knows it: a measurement that gained an identifier has it, and the lists name it by it.
-// An entry with a month alone stands for the measurements of that month which the lists do not name by an identifier.
+// An entry with a month alone stands for the older measurements of that month which hold the number and which the lists do not
+// name by an identifier. An entry of a measurement that lost the number here (corrected, cleared or gone) keeps the month
+// alone: the other record may still have that measurement as it was, under another identifier.
 function MeasurementIdentified(record, context, pairs) {
-  const rows = [...pairs], payload = JSON.parse(JSON.stringify(record || {}));
-  qe(payload.advanced).forEach((row, i) => {
+  const payload = JSON.parse(JSON.stringify(record || {})), rows = qe(payload.advanced);
+  rows.forEach((row, i) => {
     const kept = pairs.get(qe(record.advanced)[i]);
     if (!row.uid && kept?.uid) row.uid = kept.uid;
   });
   const undated = (context?.undated || []).map(item => {
     const named = new Set(['copies', 'first', 'named'].flatMap(key => item[key] || []).map(entry => entry.uid).filter(Boolean));
+    const holding = rows.filter(row => MeasurementOlder(row) && BbaLata(row) === item.years);
     const follow = entry => {
-      const here = entry.uid ? [] : rows.filter(([row]) => tn(row) === entry.atAgeMonths && !named.has(row.uid)).map(([, kept]) => kept.uid);
-      return here.length && here.every(Boolean) ? here.map(uid => ({...entry, uid})) : [entry];
+      if (entry.uid) return [MeasurementOlder(entry) && !holding.some(row => row.uid === entry.uid) ? {...entry, uid: null} : entry];
+      const here = holding.filter(row => tn(row) === entry.atAgeMonths && !named.has(row.uid));
+      return here.length && here.every(row => row.uid) ? here.map(({uid}) => ({...entry, uid})) : [entry];
     };
     return Object.fromEntries(Object.entries(item).map(([key, value]) => [key, Array.isArray(value) ? value.flatMap(follow) : value]));
   });

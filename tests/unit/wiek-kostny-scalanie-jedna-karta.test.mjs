@@ -385,6 +385,52 @@ describe('wiek kostny karty po scaleniu', () => {
     }
   });
 
+  // Lekarz zmienił w pierwszej karcie pierwszy pomiar z dawną liczbą, a druga karta ma go jeszcze po staremu.
+  it.each(NUMERY.flatMap(([nazwa, numery]) => [
+    [nazwa, 'skasowany wynik', numery, (s, id) => s.popraw(id, 110, {boneAgeYears: null}), [8, 106, false]],
+    [nazwa, 'usunięty pomiar', numery, (s, id) => s.usun(id, 110), [8, 106, false]],
+    [nazwa, 'wynik poprawiony na 9,5', numery, (s, id) => s.popraw(id, 110, {boneAgeYears: 9.5}), [9.5, 110, false]],
+  ]))('wspólne dawne pomiary (%s): %s w pierwszej karcie nie wraca z drugiej', async (_nazwa, _co, numery, zmien, wynik) => {
+    const karta = k => ({m: 128, rows: [[106, 8], [110, 9], [118, 9]].map(([m, lata]) => wiersz(m, lata, {uid: numery.includes(k) ? `m-review-${k}-${m}` : undefined})), ctx: kontekst(dawna(9, 128))});
+    const s = await sejf();
+    for (const odwrotnie of [false, true]) {
+      const a = await s.zapisz(karta('a'), 1), b = await s.zapisz(karta('b'), 2);
+      await zmien(s, a);
+      expect([await s.badanie(a, 133), await s.badanie(b, 133)]).toEqual([wynik, [9, 110, true]]);
+      const [z, c] = odwrotnie ? [a, b] : [b, a];
+      await s.v.mergePatients(z, c);
+      expect(await s.badanie(c, 133)).toEqual(wynik);
+    }
+  });
+
+  it.each([['a', false], ['b', false], ['ab', false], ['a', true], ['ab', true]])('„Sprawdź pomiary” użyte dopiero po zapisaniu spisu (karty: %s): badanie nie ginie, a poprawione nie wraca (poprawka: %s)', async (ktore, poprawka) => {
+    const s = await sejf(), karta = {m: 128, rows: [[106, 8], [118, 9]].map(([m, lata]) => wiersz(m, lata, {uid: undefined})), ctx: kontekst(dawna(9, 128))};
+    for (const odwrotnie of [false, true]) {
+      const id = {a: await s.zapisz(karta, 1), b: await s.zapisz(karta, 2)};
+      for (const k of 'ab') {
+        await s.nowaWizyta(id[k], 131);
+        if (!ktore.includes(k)) continue;
+        const p = kopia(await s.glowa(id[k]));
+        expect(p.advanced.boneAgeContext.undated[0].first).toEqual([{uid: null, atAgeMonths: 118}]);
+        for (const r of p.advanced.data.measurements) r.uid ||= `m-review-${k}-${r.ageMonths}`;
+        await s.v.savePatient(p, {patientId: id[k], dedup: false});
+      }
+      if (poprawka) await s.popraw(id.a, 118, {boneAgeYears: 9.5});
+      const [z, c] = odwrotnie ? [id.a, id.b] : [id.b, id.a];
+      await s.v.mergePatients(z, c);
+      expect(await s.badanie(c, 133)).toEqual(poprawka ? [9.5, 118, false] : [9, 118, true]);
+    }
+  });
+
+  it.each([[false], [true]])('dwa takie same pomiary jednego miesiąca: punkt GH idzie do tego, z którym połączył się jego pomiar (odwrotna kolejność: %s)', async odwrotnie => {
+    const w = (uid, lata, uwaga) => wiersz(130, lata, {uid, height: 132.5, weight: 28, ...(uwaga && {arrowEnabled: true, arrowComment: 'uwaga'})});
+    const s = await sejf(), rows = [w('m-review-a1', null, true), w('m-review-a2', 9, true)], c = await s.zapisz({m: 142, rows: odwrotnie ? rows.reverse() : rows}, 2);
+    const z = await s.zapisz({m: 138, rows: [w('m-review-x', 9)], punkty: [punkt('g1', 130, 9.5, {height: 132.5, weight: 28, dose: 0.03, measurementUid: 'm-review-x'})]}, 1);
+    await s.v.mergePatients(z, c);
+    expect((await s.glowa(c)).ghTherapyPoints[0].measurementUid).toBe('m-review-a2');
+    expect(await s.badanie(c, 143)).toEqual([9, 130, false]);
+  });
+
   it('badanie przy pomiarze z poprawionym wiekiem, poza ciągiem swojej liczby, nie wraca pod dawnym wiekiem', async () => {
     const s = await sejf(), a = await s.zapisz({m: 145, rows: [[126, 8.5], [130, 10]], ctx: kontekst(null, dawna(10, 130))}, 1), b = await s.zapisz({m: 136, ctx: kontekst()}, 2);
     await s.popraw(a, 130, {ageMonths: 117});

@@ -16473,8 +16473,11 @@ pierwszeństwo przed innym pomiarem z tego samego miesiąca.
   pomiary” nadaje im w każdej karcie inny identyfikator, a po scaleniu zostaje
   jeden: z karty docelowej, a gdy ona go nie ma, z drugiej. Spis kopii
   i wskazanie lekarza z obu kart przechodzą na ten identyfikator, także gdy karta
-  zapisała je samym miesiącem. Wynik nie zależy więc od tego, w której karcie
-  użyto „Sprawdź pomiary”. Za pomiarem idą też punkt GH drugiej karty i kopia
+  zapisała je samym miesiącem. Dotyczy to pomiaru, przy którym liczba nadal stoi.
+  Gdy lekarz w jednej z kart skasował ją, poprawił albo usunął pomiar, wpis
+  zostaje przy miesiącu, więc ta sama liczba z drugiej karty nie wraca jako
+  badanie. Wynik nie zależy od tego, w której karcie i kiedy użyto „Sprawdź
+  pomiary”. Za pomiarem idą też punkt GH drugiej karty i kopia
   w „Szacowanym spożyciu energii”, tak samo przy pomiarze jej ostatniej wizyty.
   Inaczej punkt GH i jego pomiar byłyby dwoma pomiarami z jednego miesiąca i tempa
   wzrastania by nie było, a poprawka masy omijałaby kopię w „Spożyciu”. Gdy taki
@@ -16801,8 +16804,11 @@ wieku kostnego: woła `badaniaZapisu`. Blok natywny bez zmian.
   wyniku i wcześniejszą ostatnią wizytę: liczba uchodzi za badanie do pierwszej
   zapisanej wizyty. Dwa różne wyniki z miesiąca ostatniej wizyty obu kart albo
   dwie karty, z których każda zna inny wynik jako „ostatni znany”: po następnej
-  wizycie może liczyć się wcześniejsze badanie. To samo dotyczy części scaleń
-  trzech kart. Po scaleniu warto spojrzeć, z którego pomiaru aplikacja bierze
+  wizycie może liczyć się wcześniejsze badanie. Punkt GH ostatniej wizyty karty
+  docelowej ma inną liczbę niż pole tej wizyty, a druga karta ma tę liczbę
+  z późniejszej wizyty. Pomiar wskazany przez lekarza, a potem usunięty w jednej
+  karcie: badanie jest to samo, ale może wrócić dopisek o przyjętej dacie. To
+  samo dotyczy części scaleń trzech kart. Po scaleniu warto spojrzeć, z którego pomiaru aplikacja bierze
   wiek kostny;
 - wiersz historii bez wzrostu i punkt GH tego samego pomiaru ze wzrostem i inną
   liczbą: zapisana karta liczy wartość wiersza z ostrzeżeniem, otwarty formularz
@@ -16859,8 +16865,9 @@ wieku kostnego: woła `badaniaZapisu`. Blok natywny bez zmian.
   kolejnościach, w wymienionych układach i w 120 losowych parach; trzy karty,
   pomiar ostatniej wizyty w historii i w tempie, ten sam pomiar w obu kartach
   (także bez masy, z dwoma pasującymi wpisami i z odbiciem punktu GH), wspólne
-  dawne pomiary z identyfikatorem w obu kartach, w jednej albo w żadnej, pomiar
-  wskazany przez lekarza, punkt GH i kopia w „Spożyciu” przy takim pomiarze, wizyta bez
+  dawne pomiary z identyfikatorem w obu kartach, w jednej albo w żadnej, także
+  nadanym po zapisaniu spisu, wynik skasowany, poprawiony albo usunięty w jednej
+  karcie, dwa takie same pomiary jednego miesiąca, pomiar wskazany przez lekarza, punkt GH i kopia w „Spożyciu” przy takim pomiarze, wizyta bez
   wzrostu i masy, inny wynik z miesiąca ostatniej wizyty, formularz otwarty przed scaleniem, wcześniejsza wizyta karty
   docelowej, pacjent zapisany dwa razy z pomiarem usuniętym w jednej karcie, ten
   sam pomiar z wynikiem tylko w jednej karcie;
