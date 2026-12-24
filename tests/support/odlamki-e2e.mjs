@@ -188,6 +188,8 @@ export const SCENARIUSZE_OTYLOSCI = Object.freeze({
     'otylosc-dziennik-karta.spec.mjs', 'otylosc-dziennik-karta-mobile.spec.mjs', 'karta-otylosc-cykle-rata-3.spec.mjs',
     'karta-otylosc-cykle-rata-4.spec.mjs', 'karta-leczenie-etap2.spec.mjs', 'status-dziennik.spec.mjs',
     'kotwica-okna-chpl.spec.mjs',
+    // Ocena od dawki we wpisach: ten sam termin w Karcie, w „+ Kontynuacja” i w „Postępach” (P-OTYLOSC-OCENA-DAWKA).
+    'otylosc-ocena-od-dawki.spec.mjs', 'otylosc-ocena-od-dawki-mobile.spec.mjs',
     // Strona główna z pomiarami od pacjenta — konsument dziennika (decyzja właściciela 2026-12-16).
     'otylosc-strona.spec.mjs',
     // Skok Karta → monitor DocPro i monitor w powłoce, gdy pacjent wraca do DocPro inną drogą (P-OTYLOSC-PORZADEK).

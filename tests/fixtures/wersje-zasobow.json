@@ -1056,8 +1056,8 @@
   "sha256": "4510b8d08138d9790e9d7634e8d50bff0aeb5fd56c06001b406b6505ebe78f71"
  },
  "obesity_response_criteria.js": {
-  "v": 7,
-  "sha256": "e9fc6bc6d985a2ddd3b9b0a5ac5d6d00043ad393dbb093b4e8a1a775a0acbca0"
+  "v": 8,
+  "sha256": "629d3b4c7ac3a655c84eced12e6664136cbf4c083e188f99b4abd78adf388c6d"
  },
  "obesity_therapy.js": {
   "v": 20,
@@ -1172,8 +1172,8 @@
   "sha256": "3dff5721a4ffafd82a5fa941f7cbf64324e66d49731ff28ad1f5d06b0eb889cd"
  },
  "vilda_auth_ui.js": {
-  "v": 639,
-  "sha256": "869e9a8d0be9e192ce91c2a98efd4535ee85126437df099535415adabb743dd0"
+  "v": 640,
+  "sha256": "a575c4f0f30778e388597d12d2a5abcec81573c756fbd50dd53a2b773941594b"
  },
  "vilda_b64_checklist.js": {
   "v": 4,
@@ -1296,8 +1296,8 @@
   "sha256": "9ac6d28b26b80f703bc7783fa56d18fe2b6c87aae71d62748152968d9a4462a1"
  },
  "vilda_chrome.js": {
-  "v": 469,
-  "sha256": "78e7d3661847fd0fa6a168626a513458efa437520184041c19a6abd5822241a2"
+  "v": 470,
+  "sha256": "b3ae18c1800589c606c48d69e24c449b25de6d6025e61040ce0ddfabff9a73b6"
  },
  "vilda_clear_recovery.js": {
   "v": 2,
@@ -1320,8 +1320,8 @@
   "sha256": "326ea4b7ce7710cc24181edcdff104a4d67d83ae56878a552448c30dff0b7e2b"
  },
  "vilda_cykle_leczenia.js": {
-  "v": 22,
-  "sha256": "e2040f919d8c525713cec3666168ea668cf054ed648ffe6eda0f8b4b8251911e"
+  "v": 23,
+  "sha256": "c7828b2a1e3784bdc81ff6721146b0e1404519bd8ec95388c7aca73374163fe0"
  },
  "vilda_data_import_export.js": {
   "v": 188,
@@ -2100,20 +2100,20 @@
   "sha256": "8028885547ac1910fb9609f34fafdfed69efd4e23e2a2cd8f8c30039e5810543"
  },
  "vilda_postepy_doroslego.js": {
-  "v": 11,
-  "sha256": "35a402bc887b7fe355cc5cdd425b040283775788997d381204f853ead6776e00"
+  "v": 12,
+  "sha256": "7c82096fbedce91e9f1ac6adee183207cb81abecb4d1bb7cff2a7e67cc3b2de6"
  },
  "vilda_postepy_doroslego_dane.js": {
   "v": 5,
   "sha256": "57700f15156203986b3d6ecf8b26bee3130883c2703d3020002048f21f524f49"
  },
  "vilda_postepy_doroslego_ui.js": {
-  "v": 8,
-  "sha256": "e3ced722de1564486bbf9b97073d34055281a952cb23d6ef02dea0c1ea560497"
+  "v": 9,
+  "sha256": "91965041286d547faba80b5067df0725de15a021fcc508c343b7b73aea465c9f"
  },
  "vilda_postepy_doroslego_wydruk.js": {
-  "v": 6,
-  "sha256": "20a301cd4c6cb5e51b48ad4192d620f48cd0dcfa61bfbcf1ef4435a83846ed0e"
+  "v": 7,
+  "sha256": "e8db1a7c9e87cef0893633859ad12b3fa0d7cc5dbcf4e8b456e8583a7e430879"
  },
  "vilda_prediction_drift.js": {
   "v": 1,
@@ -2244,8 +2244,8 @@
   "sha256": "61fecedd9b2f6ac3d4ee277679b1e6b15e17abf545196657c628d031253d7431"
  },
  "vilda_session_bridge.js": {
-  "v": 372,
-  "sha256": "b4ad3d94f02c36e0dfa2dda07a0546d7cd71ee74e50e2e872e20e8a92c717187"
+  "v": 373,
+  "sha256": "bb4ab398ceaf28db59cedd372aa61e01ef05d1ee9a8cbbc91a250ca4c631b634"
  },
  "vilda_sga_birth_results.css": {
   "v": 1,

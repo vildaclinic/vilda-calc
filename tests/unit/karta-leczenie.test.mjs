@@ -98,13 +98,15 @@ afterAll(() => { delete globalThis.calcPercentileStats; });
 const tekst = (el) => (el ? el.textContent : null);
 /** Tekst komórki tabeli wskaźników; twarde spacje w wieku (decyzja W 4 — osobny test niżej) jako zwykłe. */
 const tekstKw = (el) => (el ? el.textContent.replace(/\u00a0/g, ' ').replace(/\u00ad/g, '') : null);
-/** Karta z rekordu (migawka) i notatek; null — brak zakładki. */
+/** Karta z rekordu (migawka) i notatek; null — brak zakładki. „Dziś” jest ustalone (P-OCENA-OD-DAWKI): po dacie okna tytuł
+    brzmi „Czas na ocenę…”, więc bez tego wynik zależałby od dnia uruchomienia testów. */
+const DZIS = '2026-11-18';
 function zbuduj(rekord, notatki = [], opcje, opcjeKarty = {}) {
   const K = (opcje && opcje.K) || karta(opcje);
   bledy.length = 0;
   const r = K.Kl_leczenie({
     patientId: 'pacjent-fikcyjny', rekord, plec: rekord.plec || 'F', zaawansowane: {}, siatka: null, notatki,
-    user: {}, zakladka: '<span class="vilda-patient-tab-lbl">Leczenie</span>', ...opcjeKarty,
+    user: {}, zakladka: '<span class="vilda-patient-tab-lbl">Leczenie</span>', dzis: DZIS, ...opcjeKarty,
   });
   expect(bledy, 'Karta nie zgłasza błędów rysunku').toEqual([]);
   if (!r) return null;
@@ -188,19 +190,22 @@ const WEGOVY = { drug: 'Wegovy (semaglutyd) – s.c. 1×/tydz.', substance: 'Sem
 const SAXENDA = { drug: 'Saxenda (liraglutyd) – s.c. 1×/dobę', substance: 'Liraglutyd (agonista receptora GLP‑1)' };
 const OB = (id, type, dateISO, lata, mies, weight, height, dose, lek = WEGOVY) =>
   ({ id, type, dateISO, ageYears: lata, ageMonths: mies, weight, height, ...lek, dose });
-// O1 (makieta): nastolatka, Wegovy od 23.06.2026, 20 tyg. — przed oknem oceny (16 tyg. zwiększania + 12 tyg.).
+// O1 (makieta): nastolatka, Wegovy od 23.06.2026, 20 tyg., 2,4 mg od ostatniego wpisu — za wcześnie na ocenę (12 tyg. tej dawki).
 const O1 = [OB('o1-w', 'start', '2026-06-23', 17, 6, 91.9, 157, '0,25 mg'), OB('o1-k', 'continue', '2026-11-10', 17, 11, 84, 157, '2,4 mg')];
-// Okno otwarte (38 tyg.): redukcja BMI ≥ 5% — wystarczająca; −1,5% — niewystarczająca (grupa z twardym progiem).
+// 38 tyg. leczenia: redukcja BMI ≥ 5% — wystarczająca, także przed 12 tyg. pełnej dawki; −1,5% po 22 tyg. dawki 2,4 mg —
+// niewystarczająca (grupa z twardym progiem). P-OCENA-OD-DAWKI (Z32): bez wpisu z 09.06.2026 byłoby „za wcześnie na ocenę”.
 const O_PASS = [OB('p-w', 'start', '2026-02-17', 17, 2, 91.9, 157, '0,25 mg'), OB('p-k', 'continue', '2026-11-10', 17, 11, 79.4, 157.4, '2,4 mg')];
-const O_FAIL = [OB('f-w', 'start', '2026-02-17', 17, 2, 91.9, 157, '0,25 mg'), OB('f-k', 'continue', '2026-11-10', 17, 11, 90.5, 157, '2,4 mg')];
+const O_FAIL = [OB('f-w', 'start', '2026-02-17', 17, 2, 91.9, 157, '0,25 mg'), OB('f-k1', 'continue', '2026-06-09', 17, 6, 91, 157, '2,4 mg'),
+  OB('f-k', 'continue', '2026-11-10', 17, 11, 90.5, 157, '2,4 mg')];
 // Okno otwarte, ostatni wpis bez wzrostu, w oknie żadnego wzrostu — „Potrzebny pomiar wzrostu”.
 const O_BEZ_WZROSTU = [OB('b-w', 'start', '2026-02-17', 17, 2, 91.9, 157, '0,25 mg'), OB('b-k1', 'continue', '2026-06-09', 17, 6, 85, 157, '2,4 mg'),
   OB('b-k2', 'continue', '2026-11-10', 17, 11, 80, null, '2,4 mg')];
 // Dorośli: Saxenda (próg z masy, 4 tyg. zwiększania + 12 tyg.) i Wegovy (ocena kliniczna, bez progu).
 const A_SAX = [OB('s-w', 'start', '2026-01-12', 40, 1, 104, 170, '0,6 mg', SAXENDA), OB('s-k', 'continue', '2026-05-12', 40, 5, 97, 170, '3,0 mg', SAXENDA)];
-// P-OTYLOSC-PROG-DOKLADNY: dokładnie −5% (w obliczeniu −4,999999999999995) i o 0,1 kg mniej.
-const A_SAX_5 = [OB('5-w', 'start', '2026-01-12', 40, 1, 112, 170, '0,6 mg', SAXENDA), OB('5-k', 'continue', '2026-05-12', 40, 5, 106.4, 170, '3,0 mg', SAXENDA)];
-const A_SAX_49 = [A_SAX_5[0], { ...A_SAX_5[1], weight: 106.5 }];
+// P-OTYLOSC-PROG-DOKLADNY: dokładnie −5% (w obliczeniu −4,999999999999995) i o 0,1 kg mniej; 3,0 mg od 09.02.2026 (13 tyg.).
+const A_SAX_5 = [OB('5-w', 'start', '2026-01-12', 40, 1, 112, 170, '0,6 mg', SAXENDA), OB('5-k1', 'continue', '2026-02-09', 40, 2, 110, 170, '3,0 mg', SAXENDA),
+  OB('5-k', 'continue', '2026-05-12', 40, 5, 106.4, 170, '3,0 mg', SAXENDA)];
+const A_SAX_49 = [A_SAX_5[0], A_SAX_5[1], { ...A_SAX_5[2], weight: 106.5 }];
 const A_WEG = [OB('a-w', 'start', '2026-01-12', 47, 1, 120, 180, '0,25 mg'), OB('a-k', 'continue', '2026-06-09', 47, 6, 106.2, 180, '2,4 mg')];
 const O_BEZ_STARTU = [OB('n-k1', 'continue', '2026-02-17', 17, 2, 91.9, 157, '1 mg'), OB('n-k2', 'continue', '2026-11-10', 17, 11, 79.4, 157.4, '2,4 mg')];
 const O_DWA_WLACZENIA = [OB('d-w1', 'start', '2026-02-17', 17, 2, 91.9, 157, '0,25 mg'), OB('d-w2', 'start', '2026-06-09', 17, 6, 85, 157, '0,25 mg'),
@@ -218,7 +223,7 @@ const G_INCRELEX = [GHP('gi-w', 'start', 7, 6, 19, 108, 1.6 / 19, { ...INC, dose
 const G_ZAKONCZONE = [GHP('x-w', 'start', 9, 0, 24, 121, 0.025), GHP('x-k1', 'continue', 11, 0, 36, 137.5, 0.03), GHP('x-k2', 'continue', 13, 0, 55, 153, 0.03),
   GHP('x-z', 'end', 15, 0, 78, 166.5, 0.025)];
 
-const WAIT = '⏳ oceń po 12 tyg.';
+const WAIT = '⏳ oceń od 02.02.2027'; // P-OCENA-OD-DAWKI: data 12 tyg. od wpisu z 2,4 mg (10.11.2026), dotąd „oceń po 12 tyg.”
 const GOOD = '✓ kontynuować leczenie';
 const BAD = '✗ wg ChPL odstawić i ponownie ocenić';
 
@@ -396,7 +401,7 @@ describe('P-KARTA-LECZENIE — wartości paska GH z tego samego rysunku co bloki
 
 describe('P-KARTA-LECZENIE — pigułka oceny (D1): tylko trzy stany, z tytułu pola oceny', () => {
   const przypadki = [
-    ['przed oknem oceny (O1)', O1, WAIT, 'wait', 'Przed oknem oceny — oceń po 12 tyg.'],
+    ['przed oknem oceny (O1)', O1, WAIT, 'wait', 'Za wcześnie na ocenę — oceń od 02.02.2027'],
     ['odpowiedź wystarczająca', O_PASS, GOOD, 'good', 'Odpowiedź wystarczająca — kontynuować leczenie'],
     ['odpowiedź niewystarczająca (twardy próg)', O_FAIL, BAD, 'bad', 'Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić'],
     ['dorosły, Saxenda, wystarczająca', A_SAX, GOOD, 'good', 'Odpowiedź wystarczająca — kontynuować leczenie'],
@@ -413,6 +418,18 @@ describe('P-KARTA-LECZENIE — pigułka oceny (D1): tylko trzy stany, z tytułu 
       expect(pigulka.slice(2)).toBe(tytul.slice(tytul.indexOf(' — ') + 3));
     });
   }
+  // P-OCENA-OD-DAWKI, trzecia runda poprawek (2026-12-24): tu pigułka jest krótsza niż tytuł, a kolor ma jak „za wcześnie”.
+  const SAX = (id, type, dateISO, mies, weight, dose) => OB(id, type, dateISO, 40, mies, weight, 170, dose, SAXENDA);
+  const MYSIMBA = { drug: 'Mysimba (naltrekson/bupropion) – p.o.', substance: 'Naltrekson/bupropion' };
+  it.each([
+    ['przerwa w leczeniu po pełnych 12 tyg. dawki', [SAX('q-w', 'start', '2026-01-12', 1, 112, '0,6 mg'), SAX('q-k1', 'continue', '2026-02-09', 2, 110, '3,0 mg'), SAX('q-k2', 'continue', '2026-06-08', 6, 109, '0 mg'), SAX('q-k3', 'continue', '2026-07-06', 7, 110, '0 mg')],
+      '⚖️ przerwa — ocenia lekarz', 'Leczenie przerwano po pełnych 12 tyg. — ocenia lekarz'],
+    ['Mysimba, 112 dni od Włączenia minęło bez wpisu', [OB('m-w', 'start', '2026-01-12', 40, 1, 112, 170, '', MYSIMBA), OB('m-k', 'continue', '2026-03-09', 40, 3, 110, 170, '', MYSIMBA)],
+      '⏳ oceń teraz (od 04.05.2026)', 'Czas na ocenę wg ChPL — dodaj wpis z pomiarem'],
+  ])('%s → pigułka krótsza niż tytuł', (_opis, punkty, pigulka, tytul) => {
+    const k = zbuduj({ obesityTherapyPoints: punkty });
+    expect([k.tytul, k.paski[0].pigulka, k.paski[0].pigulkaKlasa]).toEqual([tytul, pigulka, 'vilda-kl-pigulka vilda-kl-pigulka--wait']);
+  });
 
   const bez = [
     ['ocena kliniczna (dorosły, Wegovy)', A_WEG, 'Ocena kliniczna — brak twardego progu SmPC'],
@@ -796,14 +813,16 @@ describe('P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości: nagłówek, pr
     expect(kafelPanelu(k, 'Próg ChPL')).toEqual({ v: '≥5 %', sub: 'Wegovy 12–17 l.' });
   });
 
-  it('O1 linia oceny: „⏳ Przed oknem oceny — oceń po 12 tyg. Obecnie 4. tydz. stosowania dawki podtrzymującej. Szczegóły oceny” = tytuł i 1. zdanie pola oceny', () => {
+  // P-OCENA-OD-DAWKI: dotąd „Przed oknem oceny — oceń po 12 tyg. Obecnie 4. tydz. stosowania dawki podtrzymującej.” — tygodnie liczone
+  // z założenia, a dawkę 2,4 mg wpisano dopiero 10.11.2026.
+  it('O1 linia oceny: „⏳ Za wcześnie na ocenę — oceń od 02.02.2027 Dawka 2,4 mg we wpisach od 10.11.2026. Szczegóły oceny” = tytuł i 1. zdanie pola oceny', () => {
     const k = zbuduj({ obesityTherapyPoints: O1 });
     const linia = k.karta.el.querySelector('.vilda-ko-werdykt');
     expect(k.karta.liniaKlasa).toBe('vilda-ko-werdykt vilda-ko-werdykt--wait');
     expect([tekst(linia.children[0]), tekst(linia.children[1].children[0]), tekst(linia.children[1].children[1]), tekst(linia.children[2])])
-      .toEqual(['⏳', 'Przed oknem oceny — oceń po 12 tyg.', 'Obecnie 4. tydz. stosowania dawki podtrzymującej.', 'Szczegóły oceny']);
-    expect([ikonaPola(k), tytulPola(k)]).toEqual(['⏳', 'Przed oknem oceny — oceń po 12 tyg.']);
-    expect(opisPola(k).startsWith('Obecnie 4. tydz. stosowania dawki podtrzymującej. Próg (Wegovy 12–17 l.): ')).toBe(true);
+      .toEqual(['⏳', 'Za wcześnie na ocenę — oceń od 02.02.2027', 'Dawka 2,4 mg we wpisach od 10.11.2026.', 'Szczegóły oceny']);
+    expect([ikonaPola(k), tytulPola(k)]).toEqual(['⏳', 'Za wcześnie na ocenę — oceń od 02.02.2027']);
+    expect(opisPola(k).startsWith('Dawka 2,4 mg we wpisach od 10.11.2026. Ocena po 12 tyg. tej dawki. Próg (Wegovy 12–17 l.): ')).toBe(true);
     expect(linia.children[2].tagName).toBe('BUTTON');
   });
 
@@ -855,11 +874,12 @@ describe('P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości: nagłówek, pr
 });
 
 describe('P-KARTA-LECZENIE, etap 2 — przypadki „Przeglądu” (wartości z tych samych obliczeń co panel)', () => {
+  // P-OCENA-OD-DAWKI: dotąd „po 22 tyg. stosowania dawki podtrzymującej”, choć 2,4 mg wpisano dopiero w dniu oceny.
   it('O2 (wystarczająca): linia „✓ Odpowiedź wystarczająca — kontynuować leczenie” + 1. zdanie pola oceny; 38 tyg., BMI −14,0%', () => {
     const k = zbuduj({ obesityTherapyPoints: O_PASS });
     expect(k.karta.liniaKlasa).toBe('vilda-ko-werdykt vilda-ko-werdykt--good');
     expect(k.karta.linia).toBe('✓Odpowiedź wystarczająca — kontynuować leczenie'
-      + 'Osiągnięto −14,0% (BMI) po 22 tyg. stosowania dawki podtrzymującej · próg ChPL: redukcja BMI ≥5% po 12 tyg. dawki 2,4 mg/tydz. (lub maks. tolerowanej) — inaczej odstawić i ponownie ocenić.'
+      + 'Osiągnięto −14,0% (BMI) po 38 tyg. leczenia · próg ChPL: redukcja BMI ≥5% po 12 tyg. dawki 2,4 mg/tydz. (lub maks. tolerowanej) — inaczej odstawić i ponownie ocenić.'
       + 'Szczegóły oceny');
     expect(k.karta.kafelki.map((x) => [x.v, x.sub])).toEqual([['2,4 mg', '1×/tydz. · od 10.11.2026'], ['38 tyg.', 'od 17.02.2026 (17 l. 2 mies.)'],
       ['79,4 kg', '−12,5 kg (−13,6%) od włączenia'], ['32', '−14,0% od włączenia · próg ChPL ≥5%']]);
@@ -868,7 +888,7 @@ describe('P-KARTA-LECZENIE, etap 2 — przypadki „Przeglądu” (wartości z t
   it('niewystarczająca: linia czerwona „✗ Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić”', () => {
     const k = zbuduj({ obesityTherapyPoints: O_FAIL });
     expect(k.karta.liniaKlasa).toBe('vilda-ko-werdykt vilda-ko-werdykt--bad');
-    expect(k.karta.linia.startsWith('✗Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenićOsiągnięto −1,5% (BMI) po 22 tyg.')).toBe(true);
+    expect(k.karta.linia.startsWith('✗Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenićOsiągnięto −1,5% (BMI) po 22 tyg. stosowania dawki podtrzymującej · ')).toBe(true);
   });
 
   it('dorosły, Saxenda (ocena z masy): „próg ChPL ≥5%” w kafelku Masa, nie BMI; 3,0 mg (1×/dobę · od 12.05.2026)', () => {
@@ -1113,10 +1133,10 @@ describe('P-KARTA-LECZENIE, etap 2 — poprawki po przeglądzie', () => {
     cykle()[1].click();
     expect(tytulPola(k)).toMatch(/^Cykl zakończony/);
     c.zakladki[0].click();
-    expect(tekst(c.el.querySelector('.vilda-ko-werdykt-t'))).toBe('Przed oknem oceny — oceń po 12 tyg.');
+    expect(tekst(c.el.querySelector('.vilda-ko-werdykt-t'))).toBe('Za wcześnie na ocenę — oceń od 02.02.2027');
     c.el.querySelector('.vilda-ko-werdykt-link').click();
     expect(kartaOtylosci(k.r.tresc).wybrany).toBe('analiza');
-    expect(tytulPola(k)).toBe('Przed oknem oceny — oceń po 12 tyg.');
+    expect(tytulPola(k)).toBe('Za wcześnie na ocenę — oceń od 02.02.2027');
     expect(cykle().map((b) => b.getAttribute('aria-selected'))).toEqual(['true', 'false']);
     const pole = c.widok('analiza').querySelector('.vilda-oba-verdict');
     expect(pole.ownerDocument.activeElement).toBe(pole);
@@ -2532,10 +2552,12 @@ describe('P-OTYLOSC-PORZADEK — dwie wersje wpisu na ekranie Karty', () => {
       + 'Cykl zakończony 02.09.2026 — ocena na dzień Zakończenia, bez zaleceń na dziś.');
   });
 
-  it('cykl zakończony bez dwóch wersji: tytuły i zdania jak dotąd', () => {
+  it('cykl zakończony bez dwóch wersji: tytuły jak dotąd, a przed oknem najpierw powód', () => {
     const przed = kartaZ([LECZENIE[0], LECZENIE[1], W('end', '2026-09-01', 5, 76.5, 161)]);
     expect(przed.tytul).toBe('Cykl zakończony przed oknem oceny');
-    expect(opis(przed)).toMatch(/^Cykl zakończony 01\.09\.2026 — ocena na dzień Zakończenia, bez zaleceń na dziś\. Obecnie/);
+    // P-OCENA-OD-DAWKI: dotąd „…bez zaleceń na dziś. Obecnie 5. tydz.” — a 2,4 mg stoi we wpisach od Włączenia, czyli 21 tygodni.
+    expect(opis(przed)).toBe('Dawka 2,4 mg we wpisach od 06.04.2026 (21 tyg.), a ChPL ocenia nie wcześniej niż w 28. tydz. leczenia '
+      + '(16 tyg. zwiększania dawki wg ChPL + 12 tyg.). Cykl zakończony 01.09.2026 — bez zaleceń na dziś.');
     expect(kartaZ([...LECZENIE.slice(0, 2), W('end', '2026-11-16', 7, 74, 162)]).tytul).toBe('Cykl zakończony — odpowiedź była wystarczająca wg ChPL');
   });
 
@@ -3427,7 +3449,7 @@ describe('P-OTYLOSC-JEDEN-DZIEN — wpisy z jedną datą: wejście → wynik w K
     const stan = D.zloz(notatki, lista), podzial = K.okno.VildaCykleLeczenia.podziel(stan.punkty);
     return { k, D, stan, notatki, cykle: podzial.cykle.map((c) => c.punkty.map((x) => `${{ start: 'W', continue: 'K', end: 'Z' }[x.type]}${x.weight}`).join(' ')).join(' | '), niezgodne: podzial.niezgodnosci.map((n) => n.kod) };
   }
-  const werdykt = (w) => (w.k.karta.linia || '').replace(/Osiągnięto.*$|ChPL ocenia.*$|Cykl zakończony.*$/s, '');
+  const werdykt = (w) => (w.k.karta.linia || '').replace(/Osiągnięto.*$|ChPL ocenia.*$|Cykl zakończony.*$|We wpisach.*$/s, '');
   const pasek = (w) => [w.k.paski[0].odznaka, w.k.paski[0].stan, w.k.paski[0].wartosci].join('; ');
   const WYSTARCZA = '✓Odpowiedź wystarczająca — kontynuować leczenie', NIE_WYSTARCZA = '✗Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić';
   const WEG = [p('start', '2025-10-01', 112, WEGOVY), p('continue', '2026-01-07', 106, WEGOVY)], SAX = WEG.map((d) => ({ ...d, ...SAXENDA }));
@@ -3436,8 +3458,9 @@ describe('P-OTYLOSC-JEDEN-DZIEN — wpisy z jedną datą: wejście → wynik w K
   const GABINET = p('continue', '2026-08-10', 94.8, SAXENDA), DOMOWY = p('continue', '2026-08-10', 95.4, SAXENDA, DOM);
 
   it.each([
-    // dotąd: cykl bez Włączenia, ocena niedostępna
-    ['K-1: zmiana leku jednego dnia', [...WEG, ...ZMIANA, p('continue', '2026-08-12', 99, SAXENDA)], 'W112 K106 Z104 | W104 K99', 'Saxenda; aktywne; 18 tyg. · masa −4,8%', NIE_WYSTARCZA],
+    // dotąd: cykl bez Włączenia, ocena niedostępna; od P-OCENA-OD-DAWKI „odstawić” wymaga dawki we wpisach
+    ['K-1: zmiana leku jednego dnia', [...WEG, ZMIANA[0], { ...ZMIANA[1], dose: '3,0 mg' }, p('continue', '2026-08-12', 99, SAXENDA, { dose: '3,0 mg' })], 'W112 K106 Z104 | W104 K99', 'Saxenda; aktywne; 3,0 mg · 18 tyg. · masa −4,8%', NIE_WYSTARCZA],
+    ['K-1 z pustymi dawkami', [...WEG, ...ZMIANA, p('continue', '2026-08-12', 99, SAXENDA)], 'W112 K106 Z104 | W104 K99', 'Saxenda; aktywne; 18 tyg. · masa −4,8%', '⏳Za mało danych do oceny'],
     ['K-2: ten sam lek zakończony i włączony jednego dnia', [...SAX, { ...ZMIANA[0], ...SAXENDA }, ZMIANA[1], p('continue', '2026-08-12', 98.5, SAXENDA)], 'W112 K106 Z104 | W104 K98.5', 'Saxenda; aktywne; 18 tyg. · masa −5,3%', WYSTARCZA],
     // dotąd: „aktywne”, Kontynuacja po Zakończeniu
     ['K-3: Kontynuacja i Zakończenie jednego dnia', [...WEG, p('continue', '2026-04-08', 104.4, WEGOVY), ZMIANA[0]], 'W112 K106 K104.4 Z104', 'Wegovy; leczenie zakończone; 27 tyg. · masa −7,1%', 'ℹ️Ocena kliniczna — brak twardego progu SmPC'],

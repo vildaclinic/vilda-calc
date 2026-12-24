@@ -15,12 +15,13 @@ const punkt = (id, type, dateISO, lata, mies, weight, height, dose) => ({
   id, type, dateISO, ageYears: lata, ageMonths: mies, weight, height, bmi: +(weight / Math.pow(height / 100, 2)).toFixed(1), ...LEK, dose,
 });
 
+// Karta A: 2,4 mg od Włączenia, więc okno oceny trwa wg schematu od 27.10.2026 (P-OCENA-OD-DAWKI, Z32: liczy się dawka z wpisów).
 export const A = {
   rekord: {
     name: 'Testowa Zuzanna',
     user: { lastName: 'Testowa', firstName: 'Zuzanna', sex: 'F', age: 13, ageMonths: 6, height: 162.9, weight: 75.2, dobISO: DOB_DZIECKA, measuredAtISO: '2026-10-13' },
     advanced: { data: { measurements: POMIARY } },
-    obesityTherapyPoints: [punkt('a-start', 'start', '2026-04-14', 13, 0, 80, 160, '0,25 mg'), punkt('a-paz', 'continue', '2026-10-13', 13, 6, 75.2, 162.9, '2,4 mg')],
+    obesityTherapyPoints: [punkt('a-start', 'start', '2026-04-14', 13, 0, 80, 160, '2,4 mg'), punkt('a-paz', 'continue', '2026-10-13', 13, 6, 75.2, 162.9, '2,4 mg')],
   },
   wpisy: [{ dateISO: '2026-11-12', ageYears: 13, ageMonths: 7, weight: 73.4, dose: '2,4 mg' }],
 };

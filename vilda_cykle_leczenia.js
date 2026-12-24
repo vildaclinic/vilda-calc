@@ -2886,6 +2886,12 @@
     return pts.length ? pts[pts.length - 1] : null;
   }
 
+  /** Zmiana BMI w % między wpisami: z masy i wzrostu, a bez nich z zapisanego BMI — jak w Karcie i w kryteriach. */
+  function zmianaBmi(a, b) {
+    var bmi = function (p) { return p.weight > 0 && p.height > 0 ? p.weight / Math.pow(p.height / 100, 2) : Number(p.bmi) || null; };
+    return bmi(a) && bmi(b) ? (bmi(b) / bmi(a) - 1) * 100 : null;
+  }
+
   /** Podpowiedź o oknie oceny ChPL i wzroście dla kandydata (null, gdy nic do powiedzenia). */
   function podpowiedzOkna(stan, kandydat, pomijajEntryId) {
     var K = Kr(), c = Cy();
@@ -2902,16 +2908,25 @@
     var kryt = K.getCriterion(start.drug || kandydat.drug || '', start.substance || '', ((start.ageYears || 0) * 12 + (start.ageMonths || 0)) / 12);
     if (!kryt) return null;
     var r = K.punktOceny(kryt, pts);
-    if (!r || !r.metrykaBmi || r.punkt === kandydat) return null;
+    if (!r || !r.metrykaBmi || (r.punkt === kandydat && !r.prosOWzrost)) return null;
     var zw = r.ostatniZeWzrostem;
     var ostatni = zw && zw !== kandydat ? ' Ostatni wzrost: ' + liczbaPL(zw.height, 1) + ' cm z ' + dataPL(zw.dateISO) : '';
     if (r.tryb === 'potrzebny-wzrost') {
       return 'Trwa okno oceny ChPL' + (r.oknoOdISO ? ' (od ' + dataPL(r.oknoOdISO) + ')' : '') + '.' +
         (ostatni ? ostatni + ' — przed oknem.' : ' Po Włączeniu nie zapisano wzrostu.') +
-        ' Wpisz wzrost, jeśli pacjent go zmierzył; bez niego ocena odpowiedzi poczeka.';
+        ' Wpisz wzrost, jeśli pacjent go zmierzył; bez niego ' + (r.okno.ostatniaDawka.rodzaj === 'inna'
+          ? 'nie da się policzyć wyniku ' + kryt.group.windowWeeks + ' tyg. dawki ' + r.okno.dawka.okresTekst + '.' : 'ocena odpowiedzi poczeka.');
     }
+    // P-OCENA-OD-DAWKI: dziecko od 12 tyg. na tej samej niższej dawce ocenia lekarz, ale i on potrzebuje BMI.
+    var niska = r.okno && r.okno.nizszaDawka;
+    var nizsza = niska ? 'Dawka ' + niska.mgTekst + ' we wpisach' + (niska.dateISO ? ' od ' + dataPL(niska.dateISO) : ' od co najmniej 12 tyg.') + ' — odpowiedź ocenia lekarz.' : '';
     if (r.tryb === 'ostatni-ze-wzrostem' && r.punkt) {
-      return 'Ocena odpowiedzi wg ChPL liczy się z wpisu ' + dataPL(r.punkt.dateISO) + ' (ostatni ze wzrostem). Wpisz wzrost, jeśli pacjent go zmierzył.';
+      // Próg osiągnięty: Karta pisze „kontynuować leczenie”, a nie „ocenia lekarz”.
+      if (nizsza && K.evaluate(kryt, { okno: r.okno, bmiPct: zmianaBmi(start, r.punkt) }).status === 'pass') nizsza = '';
+      return (nizsza ? nizsza + ' Zmiana BMI' : 'Ocena odpowiedzi wg ChPL') + ' liczy się z wpisu ' + dataPL(r.punkt.dateISO) + ' (ostatni ze wzrostem). Wpisz wzrost, jeśli pacjent go zmierzył.';
+    }
+    if (nizsza && r.prosOWzrost) {
+      return nizsza + (ostatni ? ostatni + '.' : ' Po Włączeniu nie zapisano wzrostu.') + ' Wpisz wzrost, jeśli pacjent go zmierzył; bez niego nie da się policzyć obecnej zmiany BMI.';
     }
     return null;
   }
@@ -3224,7 +3239,8 @@
       hInfo.textContent = tekst || '';
       hInfo.hidden = !tekst;
     }
-    [pDate, pW, pH].forEach(function (p) { p.addEventListener('input', odswiezPodpowiedzi); p.addEventListener('change', odswiezPodpowiedzi); });
+    // Także dawka: od niej liczy się okno oceny wg ChPL (P-OCENA-OD-DAWKI).
+    [pDate, pW, pH, pDose].forEach(function (p) { p.addEventListener('input', odswiezPodpowiedzi); p.addEventListener('change', odswiezPodpowiedzi); });
     odswiezPodpowiedzi();
 
     function blad(pole, span, tekst) {
