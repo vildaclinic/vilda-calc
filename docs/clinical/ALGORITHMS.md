@@ -60913,14 +60913,17 @@ identyfikatory osobno w każdej karcie.
 **Decyzje właściciela z 24.12.2026.** „Sztuka za sztukę”: jeden pomiar z jednej karty
 łączy się z najwyżej jednym takim samym z drugiej, a dwa takie same pomiary w jednej
 karcie zostają dwoma. „Tak, łącz takie same”: identyfikator nadany w „Sprawdź pomiary”
-znaczy tylko, że pomiar jest stary. Pomiary z identyfikatorem nadanym przy wpisaniu
-lub poprawce zostają osobno. Odrzucone warianty: łączenie tylko przy równej liczbie
+znaczy tylko, że pomiar jest stary. „Łącz też takie kopie”: dawny pomiar łączy się także
+z taką samą kopią, która dostała identyfikator przy ponownym wpisaniu lub poprawce
+(rozszerza wcześniejszą decyzję z tego samego dnia, że takie pomiary zostają osobno).
+Odrzucone warianty: łączenie tylko przy równej liczbie
 takich samych pomiarów, identyfikator dopiero przy korekcie, pytanie przy każdym scaleniu.
 
 **Podstawa.** To reguła łączenia zapisów, a nie wytyczna medyczna. Nie była walidowana
 klinicznie.
 
-**Zakres.** PRO: łączenie dwóch kart jednej osoby oraz ochrona wcześniejszych pomiarów
+**Zakres.** PRO: łączenie dwóch kart jednej osoby, ponowienie zapisu z formularza, który
+trzymał kartę scaloną w innym oknie (P-ZAPIS-USUNIETEJ), oraz ochrona wcześniejszych pomiarów
 przy zapisie mniejszej ich liczby na wersji zmienionej w międzyczasie. Wzrost w cm, masa
 w kg, wiek w pełnych miesiącach, wiek kostny w latach. Porównanie jest ścisłe, bez
 tolerancji. Free bez zmian (wiek, wzrost i masa).
@@ -60931,17 +60934,31 @@ tolerancji. Free bez zmian (wiek, wzrost i masa).
    z karty, która zostaje.
 2. Dawny pomiar to pomiar bez identyfikatora albo z nadanym później: w „Sprawdź pomiary”
    (`m-review-`) lub przy odczycie zgodnej kopii (`m-para-`, P-ZGODNA-KOPIA). Taki
-   identyfikator jest w każdej karcie inny. Tylko dawne pomiary łączą się po treści,
-   jeden do jednego.
+   identyfikator jest w każdej karcie inny. Po treści, jeden do jednego, łączą się dwa
+   dawne pomiary albo dawny pomiar i kopia z identyfikatorem nadanym przy wpisaniu lub
+   poprawce. Dwa różne identyfikatory nadane przy wpisaniu lub poprawce to zawsze dwa pomiary.
 3. Treść jest taka sama, gdy zgadzają się miesiąc wieku, wzrost, masa i dzień badania.
    Brak wartości albo dnia po obu stronach też jest zgodny. Wiek kostny lub komentarz
    ze strzałką może mieć tylko jeden z pomiarów. Każda inna różnica, także wskazanie
    punktu leczenia GH w jednym z nich, zostawia oba.
 4. Pary zgodne we wszystkim mają pierwszeństwo przed parami, w których wiek kostny
-   lub komentarz ma jedna strona. Wynik nie zależy więc od kolejności wierszy.
+   lub komentarz ma jedna strona. Potem idą pary z identyfikatorem nadanym przy wpisaniu
+   lub poprawce, żeby nie zostało więcej pomiarów, niż trzeba. Wynik nie zależy od
+   kolejności wierszy.
 5. Zostaje pomiar z karty, która zostaje. Uzupełnia się w nim tylko to, czego nie ma:
-   identyfikator, wiek kostny i komentarz.
-6. Pomiar bez pary przechodzi do wspólnej karty, jak dotąd.
+   identyfikator, wiek kostny i komentarz. Identyfikator nadany przy wpisaniu lub poprawce
+   zastępuje identyfikator dawnego pomiaru.
+6. Punkt leczenia GH, wiersz historii spożycia i bieżący pomiar, które wskazywały jeden
+   z połączonych pomiarów, wskazują ten, który został. Bez tego punkt leczenia byłby
+   w Historii i w tempie drugim pomiarem z tego samego miesiąca. Dotyczy to łączenia kart,
+   ponowienia zapisu i ochrony wcześniejszych pomiarów przy zapisie.
+7. Pomiar, który w drugiej karcie (przy zapisie: w drugiej wersji karty) jest bieżącym
+   pomiarem wizyty, ma tam już swoją parę i nie łączy się z innym.
+8. Pomiar bez pary przechodzi do wspólnej karty, jak dotąd.
+9. Ponowienie zapisu nie dopisuje pomiarów, które połączyło scalenie. Poprawka i usunięcie
+   z formularza zostają. Pomiar zachowuje identyfikator z formularza, a gdy go nie ma,
+   dostaje identyfikator ze wspólnej karty. Gdy w formularzu wpisano inny wiek kostny lub
+   komentarz niż we wspólnej karcie albo pary nie da się wskazać na pewno, zostają oba.
 
 | Dawna karta (dane fikcyjne) | Karta, która zostaje | Po połączeniu |
 |---|---|---|
@@ -60952,7 +60969,9 @@ tolerancji. Free bez zmian (wiek, wzrost i masa).
 | 104 mies., dzień 3.10.2023 | 104 mies., bez dnia | oba |
 | 104 mies., wiek kostny 8 lat | 104 mies., wiek kostny 8,5 roku | oba |
 | 104 mies., wiek kostny 8 lat | 104 mies., bez wieku kostnego | jeden, wiek kostny 8 lat |
-| 104 mies., identyfikator z poprawki lub wpisania | 104 mies., dawny pomiar albo inny identyfikator | oba |
+| 104 mies., identyfikator z poprawki lub wpisania | 104 mies., dawny pomiar | jeden, z tym identyfikatorem |
+| 104 mies., identyfikator z poprawki lub wpisania | 104 mies., inny taki identyfikator | oba |
+| 104 mies., sprawdzony, z punktem leczenia GH | 104 mies., sprawdzony osobno | jeden, punkt leczenia wskazuje właśnie jego |
 
 Pierwszy wiersz: 118 cm i 21 kg, 129 cm i 26 kg, 137 cm i 31 kg, a obecny pomiar
 140 cm w 138. miesiącu. Przed zmianą wynik miał sześć pomiarów i nie było tempa.
@@ -60966,8 +60985,10 @@ nadawania identyfikatorów.
 
 - Dwa różne badania z tego samego miesiąca o tych samych wartościach, po jednym
   w każdej karcie, będą jednym pomiarem. Obie wersje źródłowe zostają w karcie.
-- Dawny pomiar i jego kopia, która dostała identyfikator przy wpisaniu lub poprawce,
-  nadal zostają jako dwa. Zbędny usuwa lekarz.
+- Ta sama historia wpisana ręcznie po 17.12.2026 w obu kartach ma w każdej własne
+  identyfikatory, więc zostaje podwójna. Zbędne pomiary usuwa lekarz.
+- Dawny pomiar bez dnia i jego kopia, w której zapisano dzień (np. pomiar z dawnej wizyty),
+  zostają jako dwa: dzień jest wtedy tylko po jednej stronie.
 - Karty połączone przed tą zmianą nie poprawiają się same. Zbędne pomiary usuwa lekarz.
 
 **Kiedy działa ochrona zapisu.** Deklarację wersji, na której powstał zapis, przekazuje

@@ -375,13 +375,17 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     formularz nie ma nic niezapisanego.
     Reguła: P-BRAMA-WIEK-DZIEN w ALGORITHMS.md.
 43. **Takie same pomiary przy łączeniu kart w PRO (24.12.2026).** Decyzje
-    właściciela: „Sztuka za sztukę” i „Tak, łącz takie same”. To wyjątek od pkt 34
-    i 38, tylko dla dawnych pomiarów, które nie dostały identyfikatora przy wpisaniu.
+    właściciela: „Sztuka za sztukę”, „Tak, łącz takie same” i „Łącz też takie kopie”.
+    To wyjątek od pkt 34 i 38, tylko dla dawnych pomiarów, które nie dostały
+    identyfikatora przy wpisaniu.
     Przy łączeniu dwóch kart jednej osoby jeden taki pomiar łączy się z najwyżej
     jednym takim samym z drugiej karty. Identyfikator nadany w „Sprawdź pomiary” albo przy
-    odczycie zgodnej kopii znaczy tyle, co jego brak. Pomiary z identyfikatorem nadanym
-    przy wpisaniu lub poprawce zostają osobno. Przy różnicy wartości, dnia,
-    wieku kostnego albo komentarza zostaw oba. Dawne wersje obu kart zostają
+    odczycie zgodnej kopii znaczy tyle, co jego brak. Dawny pomiar łączy się też
+    z taką samą kopią wpisaną ponownie lub poprawioną i przejmuje jej identyfikator.
+    Dwa różne identyfikatory nadane przy wpisaniu lub poprawce to nadal dwa pomiary.
+    Punkt leczenia GH, historia spożycia i bieżący pomiar muszą po połączeniu wskazywać
+    pomiar, który został, także przy zapisie na wersji zmienionej w międzyczasie. Przy różnicy wartości, dnia, wieku kostnego albo komentarza
+    zostaw oba. Dawne wersje obu kart zostają
     bez zmian. Kart połączonych przed tą zmianą nie poprawiaj.
     Reguła: P-LACZENIE-POMIAROW w ALGORITHMS.md.
 
