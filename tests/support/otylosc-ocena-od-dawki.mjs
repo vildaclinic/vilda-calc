@@ -38,6 +38,15 @@ export const PUSTE = pacjent({ imie: 'Dorota', sex: 'F', dob: '1985-06-15', wzro
   ['2026-01-05', '', 112], ['2026-03-02', '', 109.5], ['2026-04-27', '', 107.5]] });
 
 /**
+ * P-OTYLOSC-WIEK-WLACZENIA (Z37): leczenie włączone w wieku 17 lat, 18. urodziny 15.06.2026, ostatnia wizyta 20.07.2026, po
+ * pełnych 12 tygodniach dawki z ChPL. Wegovy: BMI −3,0%. Saxenda: BMI −4,5%, czyli między progiem 4% BMI (12–17 l.) a 5% masy (dorośli).
+ */
+export const OD_17_WEGOVY = pacjent({ imie: 'Olga', sex: 'F', dob: '2008-06-15', wzrost: 165, lek: WEGOVY, wpisy: [
+  ['2026-01-05', '0,25 mg', 100], ['2026-04-27', '2,4 mg', 98], ['2026-07-20', '2,4 mg', 97]] });
+export const OD_17_SAXENDA = pacjent({ imie: 'Paweł', sex: 'M', dob: '2008-06-15', wzrost: 175, lek: SAXENDA, wpisy: [
+  ['2026-01-05', '0,6 mg', 110], ['2026-02-02', '3,0 mg', 108], ['2026-07-20', '3,0 mg', 105]] });
+
+/**
  * Dawkę zmniejszono po pełnych 12 tygodniach bez efektu. Nastolatek: 2,4 mg od 27.04.2026, na wizycie oceny 20.07.2026 dawka
  * zmniejszona do 1,7 mg, BMI −3,0%.
  */
