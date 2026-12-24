@@ -1,0 +1,54 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { applyBoneAgeReadVaultDelta, restoreBoneAgeReadVaultBaseline } from '../../tools/wiek-kostny-odczyt-vault-delta.mjs';
+import { applySessionRestoreVaultDelta, restoreSessionRestoreVaultBaseline } from '../../tools/session-restore-vault-delta.mjs';
+
+const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+const digest = value => createHash('sha256').update(value).digest('hex');
+const vault = read('vilda_vault.js');
+const manifest = JSON.parse(read('runtime/clinical-workspace-v1/manifest.json'));
+const native = source => source.slice(source.indexOf('BEGIN VILDA CLINICAL WORKSPACE NATIVE V1'),
+  source.indexOf('END VILDA CLINICAL WORKSPACE NATIVE V1'));
+// Miejsca, których ta warstwa nie zmienia: pary punkt–wiersz, wiersz dla wieku kostnego, bramka zapisu, kontekst
+// i łączenie takich samych pomiarów. W `BbaWizyta` zmienia jeden wiersz: wynik usunięty z wizyty zostaje usunięty.
+const between = (source, from, to) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
+const untouched = source => [['  function tempoMeasurements(', '  function boneAgeRow('], ['  function boneAgeRow(', '\n  }\n'],
+  ['function BbaLata(', 'function BbaWizyta('], ['function BAK_kontekst(', '\n}\n'], ['/* P-LACZENIE-POMIAROW', 'function VisitAssertExpected(']]
+  .map(([from, to]) => between(source, from, to));
+
+describe('P-WIEK-KOSTNY-ODCZYT • warstwa sejfu nad P-LACZENIE-POMIAROW', () => {
+  it('odtwarza poprzedni obraz bajt w bajt i nie zmienia fragmentu natywnego', () => {
+    const base = restoreBoneAgeReadVaultBaseline(vault);
+    expect(digest(vault)).toBe(manifest.publicVaultSHA256);
+    expect(digest(base)).toBe('9972f631d43f082f5e9990747043daad2919b8eb372331742ffc0d194dd71968');
+    expect(base).not.toContain('P-WIEK-KOSTNY-ODCZYT');
+    expect(base).toContain('P-LACZENIE-POMIAROW');
+    expect(restoreBoneAgeReadVaultBaseline(base)).toBe(base);
+    expect(applyBoneAgeReadVaultDelta(base)).toBe(vault);
+    expect(native(vault)).toBe(native(base));
+    expect(native(vault).length).toBeGreaterThan(1000);
+  });
+
+  it('nie zmienia dopasowania punktów GH do wierszy ani bramki zapisu wieku kostnego', () => {
+    const parts = untouched(vault);
+    for (const part of parts) expect(part.length).toBeGreaterThan(100);
+    expect(parts).toEqual(untouched(restoreBoneAgeReadVaultBaseline(vault)));
+  });
+
+  it('łańcuch warstw zdejmuje ją pierwszą i nakłada ostatnią', () => {
+    const base = restoreSessionRestoreVaultBaseline(vault);
+    expect(digest(base)).toBe('bbdd6e0c1e53df91647d7a2bc67ee8978aaa536b1d6404612afc784058191c29');
+    expect(applySessionRestoreVaultDelta(base)).toBe(vault);
+  });
+
+  it('odrzuca zmienione wejście, zmieniony tekst warstwy i podwójne nałożenie', () => {
+    const base = restoreBoneAgeReadVaultBaseline(vault);
+    expect(() => applyBoneAgeReadVaultDelta(base + '\n')).toThrow();
+    expect(() => applyBoneAgeReadVaultDelta(vault)).toThrow();
+    for (const altered of [vault + '\n', vault.replace('MeasurementStudies(payload,visit?undefined:l)', 'MeasurementStudies(payload)')]) {
+      expect(altered).not.toBe(vault);
+      expect(() => restoreBoneAgeReadVaultBaseline(altered)).toThrow();
+    }
+  });
+});

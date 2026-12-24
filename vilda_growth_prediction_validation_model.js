@@ -142,9 +142,73 @@
 
   /* ——— punkty pomiarowe ——— */
 
+  /* P-WIEK-KOSTNY-ODCZYT: jeden punkt to jeden pomiar. Listę pomiarów daje historia wzrastania, a wiek kostny
+   * wspólna reguła (badaniaZapisu): tylko badanie o znanym czasie i tylko tego pomiaru. Z kilku pomiarów jednego
+   * miesiąca zostaje jeden, z własnymi wartościami; pola różnych pomiarów się nie mieszają. Null = brak wspólnego
+   * odczytu albo tryb Free: punkty powstają wtedy jak dotąd. */
+  function punktyZOdczytu(payload) {
+    var T = w.VildaTempoWzrastania, H = w.VildaGrowthHistory, tryb = w.VildaGrowthMode;
+    if (!T || typeof T.badaniaZapisu !== 'function' || !H || typeof H.tempoMeasurements !== 'function' ||
+      (tryb && typeof tryb.free === 'function' && tryb.free())) return null;
+    var user = payload.user || {}, dane = payload.advanced && payload.advanced.data || {}, wizyta = payload.visit || {};
+    var kopie = new Map(), pokazane = Object.create(null), wg = Object.create(null);
+    function wazny(p) {
+      return p && typeof p === 'object' && !p.deletedAtISO && !p.invalidatedAtISO && !p.voidedAtISO &&
+        (!wizyta.patientId || !p.patientId || p.patientId === wizyta.patientId);
+    }
+    function kostny(p) {
+      var b = T.badaniaZapisu(payload, p).badanie, uid = p.uid || null;
+      return b && b.atAgeMonths === Math.round(p.ageMonths) && b.uid === uid && (uid || dodatnia(p.boneAgeYears) !== null) ? b.lata : null;
+    }
+    // Pierwszeństwo w miesiącu: pomiar ze wzrostem, bieżąca wizyta, pomiar z wiekiem kostnym, późniejszy dzień.
+    function dodaj(p, boneAgeYears, biezacy) {
+      if (p.ageMonths === null || !(p.ageMonths > 0)) return;
+      var n = { ageMonths: Math.round(p.ageMonths), height: liczba(p.height), weight: liczba(p.weight),
+        boneAgeYears: boneAgeYears, biezacy: biezacy };
+      if (n.height === null && n.weight === null && !biezacy) return;
+      var waga = (n.height !== null ? 4 : 0) + (biezacy ? 2 : 0) + (boneAgeYears !== null ? 1 : 0);
+      var jest = wg[n.ageMonths], dzien = p.dateISO || '';
+      if (!jest || waga > jest.waga || (waga === jest.waga && dzien > jest.dzien)) wg[n.ageMonths] = { punkt: n, waga: waga, dzien: dzien };
+    }
+
+    var lata = liczba(user.age), mies = liczba(user.ageMonths);
+    var teraz = lata === null && mies === null ? null : Math.round((lata || 0) * 12 + (mies || 0));
+    var badanie = T.badaniaZapisu(payload).wizyta, uidWizyty = user.measurementUid
+      || (wizyta.visitId ? 'm-visit-' + wizyta.visitId : null);
+    dodaj({ ageMonths: teraz, height: user.height, weight: user.weight, dateISO: user.measuredAtISO }, badanie ? badanie.lata : null, true);
+
+    var historia = H.tempoMeasurements(payload, kopie), korekta = payload._visitCorrection;
+    // Historia do sprawdzenia albo konflikt korekt: wpisy zostają punktami jak dotąd, a wiek kostny rozstrzyga wspólna reguła.
+    if (payload.growthHistoryReviewRequired || (korekta && korekta.alternatives && korekta.alternatives.length)) {
+      historia = (Array.isArray(dane.measurements) ? dane.measurements : []).filter(function (p) {
+        return wazny(p) && p.ghSync !== true && liczba(p.ageMonths) !== null;
+      });
+    }
+    historia.forEach(function (p) {
+      if (p.ghId != null) pokazane[p.ghId] = true;
+      // Wymiar, którego wiersz nie ma, a ma jego punkt leczenia, należy do tego samego pomiaru.
+      dodaj({ ageMonths: liczba(p.ageMonths), height: liczba(p.height) === null ? p.ghHeight : p.height,
+        weight: liczba(p.weight) === null ? p.ghWeight : p.weight, dateISO: p.dateISO }, kostny(p), false);
+    });
+    // Punkt leczenia, którego historia nie pokazała ani nie połączyła z wierszem, zostaje w swoim miesiącu.
+    (Array.isArray(payload.ghTherapyPoints) ? payload.ghTherapyPoints : []).forEach(function (p) {
+      if (!wazny(p) || kopie.has(p) || pokazane[p.id]) return;
+      var y = liczba(p.ageYears), m = liczba(p.ageMonths);
+      if (y === null && m === null) return;
+      if (uidWizyty && p.measurementUid === uidWizyty) {
+        dodaj({ ageMonths: teraz, height: p.height, weight: p.weight, dateISO: p.dateISO }, badanie ? badanie.lata : null, false);
+        return;
+      }
+      var pomiar = { ageMonths: Math.round((y || 0) * 12 + (m || 0)), height: p.height, weight: p.weight, dateISO: p.dateISO,
+        uid: p.measurementUid || (p.id != null ? 'gh-' + p.id : null), boneAgeYears: p.boneAge };
+      dodaj(pomiar, kostny(pomiar), false);
+    });
+    return Object.keys(wg).map(function (k) { return wg[k].punkt; });
+  }
+
   /* Oś czasu: pomiary karty zaawansowanej + punkty terapii GH + pomiar bieżący, scalane po
    * wieku w miesiącach (jeden punkt na wiek, później wpisane pola uzupełniają wcześniejsze). */
-  function punktyZPayloadu(payload) {
+  function scalPunkty(payload) {
     var user = payload.user || {};
     var adv = payload.advanced || {};
     var dane = adv.data && typeof adv.data === 'object' ? adv.data : {};
@@ -192,8 +256,11 @@
         weight: liczba(user.weight), boneAgeYears: dodatnia(adv.boneAgeYears), biezacy: true });
     }
 
-    return Object.keys(wg).map(function (k) {
-      var p = wg[k];
+    return Object.keys(wg).map(function (k) { return wg[k]; });
+  }
+
+  function punktyZPayloadu(payload) {
+    return (punktyZOdczytu(payload) || scalPunkty(payload)).map(function (p) {
       p.ageYears = p.ageMonths / 12;
       p.boneAgeMonths = p.boneAgeYears !== null ? Math.round(p.boneAgeYears * 12) : null;
       p.key = String(p.ageMonths);

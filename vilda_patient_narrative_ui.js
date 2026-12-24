@@ -100,10 +100,12 @@
     // Wiek kostny punktu GH, który reprezentuje wiersz historii (P-TEMPO-GH-KOPIA).
     var czytaj = w.VildaBoneAge && w.VildaBoneAge.measurementsForReading;
     var pomiary = Array.isArray(d.measurements) ? (czytaj ? czytaj(d.measurements) : d.measurements) : [];
-    var baM = num(d.boneAgeMonths);
+    // P-WIEK-KOSTNY-ODCZYT: dzisiejszy wzrost łączy się tylko z badaniem z tej wizyty. Starsze badanie bierze
+    // udział ze swoim pomiarem w historii, a wartość bez czasu oznaczenia nie należy do żadnego pomiaru.
+    var wk = wiekKostny(d, model);
     var h = model && model.metrics ? metrykaWzrostu(model) : null;
-    var teraz = h && baM != null && baM > 0
-      ? { ageMonths: h.ageMonths, height: h.value, boneAgeYears: baM / 12 }
+    var teraz = h && wk.years != null && wk.atAgeMonths != null && Math.round(h.ageMonths) === Math.round(wk.atAgeMonths)
+      ? { ageMonths: h.ageMonths, height: h.value, boneAgeYears: wk.years }
       : null;
     try {
       return D.analyze({
@@ -256,7 +258,7 @@
     var cbM = cb ? num(cb.baMonths) : null;
     if (cbM == null || cbM <= 0) return { years: null, atAgeMonths: null, monthsAgo: null };
     var at = num(cb.atAgeMonths);
-    return { years: cbM / 12, atAgeMonths: at, monthsAgo: at != null && teraz != null ? teraz - at : null };
+    return { years: cbM / 12, atAgeMonths: at, monthsAgo: at != null && teraz != null ? teraz - at : null, assumed: cb.przyjete === true };
   }
 
   function buildInput(d, model) {
@@ -276,6 +278,7 @@
       // Wiek oznaczenia BA pozostaje wiekiem badania, nie wiekiem obecnej wizyty.
       boneAgeAtAgeMonths: wk.atAgeMonths,
       boneAgeMonthsAgo: wk.monthsAgo,
+      boneAgeDateAssumed: wk.assumed,
       lastMeasuredMonthsAgo: null,
       predictions: prognozy(d),
       predictionAgreement: zgodnosc || null,

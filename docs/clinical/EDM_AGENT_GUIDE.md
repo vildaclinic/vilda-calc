@@ -385,6 +385,32 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     bez zmian. Kart połączonych przed tą zmianą nie poprawiaj.
     Reguła: P-LACZENIE-POMIAROW w ALGORITHMS.md.
 
+44. **Korekta wieku kostnego w Historii (23.12.2026, decyzje właściciela a)–k)
+    w ALGORITHMS.md; szczegóły l)–u) przyjęte 24.12.2026).** W wersji PRO
+    „Edytuj” w Historii Karty pacjenta może zmienić albo usunąć także wiek kostny
+    pomiaru, na zasadach z pkt 26. Wiek kostny punktu
+    leczenia GH poprawia się przy punkcie (pkt 1 i 2). Wynik „ostatni znany”
+    w karcie jest kopią pomiaru: po korekcie, „Usuń pomiar” albo „Przyjmij dane
+    z bazy” zmienia się albo znika razem z nim. Dawną wartość bez daty badania
+    aplikacja przypisuje przy odczycie do pierwszego pomiaru z tą liczbą, a gdy
+    nie stoi przy żadnym, do wizyty, w której ją zapisano (decyzja k). To
+    założenie, więc oznaczaj je („daty badania nie zapisano”) i nie zapisuj go do
+    karty jako potwierdzonej daty. Kopii tej liczby nie zamieniaj w badania. Inny
+    pomiar wskazuje lekarz przyciskiem „To badanie jest z tego pomiaru” albo
+    wpisując wynik przy pomiarze; poprawka wieku albo daty pomiaru nie jest
+    potwierdzeniem. Dawna liczba, którą ma tylko bieżąca wizyta, jest zastępowana
+    nowym wynikiem jak każda inna wartość pola. Okno „+ Nowy pomiar” i „Scal
+    pacjentów” zachowują wiek, przy którym oznaczono wynik, i nie przypisują go
+    nowej wizycie. „Scal pacjentów” dopisuje do historii karty docelowej pomiar
+    ostatniej wizyty karty źródłowej, a pomiar, który ta karta już ma, tylko uzupełnia;
+    różnych wartości nie nadpisuje. Sama wizyta zostaje w karcie bez zmian. Zapis tej wiedzy to pole `undated`
+    w `advanced.boneAgeContext` (wartość, miesiąc zapisu, spis pomiarów z tą
+    liczbą, pierwszy z nich i pomiary wskazane). Pole jest dodatkowe:
+    starsze zapisy go nie mają i nadal się czytają, nowa wersja go nie usuwa. Odczyt
+    ani ostrzeżenie o dwóch różnych wartościach nie zmieniają zapisu; o wartości
+    rozstrzyga lekarz. Poprzednia treść wizyty nadal nie jest przechowywana (R-14).
+    Reguła: P-WIEK-KOSTNY-ODCZYT w ALGORITHMS.md.
+
 ## 3. Reguły do brania pod uwagę
 
 Skrót najważniejszych przepisów. „Rozporządzenie” to rozporządzenie MZ w sprawie rodzajów, zakresu i wzorów

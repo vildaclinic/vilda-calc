@@ -41,7 +41,7 @@
  *     porównania; po menarche przed 11,5 r.ż. — dwa warianty jak w 3.1c (bez członu wieku menarche).
  *
  *   selectTW2HeightIncrement({ measurements:[{ageMonths, height, boneAgeYears?}], currentAgeMonths,
- *     currentHeightCm, currentBoneAgeYears?, sex? })
+ *     currentHeightCm, currentBoneAgeYears?, currentBoneAgeAtMonths?, sex? })
  *   → { available:true, incrementCmPerYear, intervalYears, intervalMonths, fromAgeMonths, fromHeightCm,
  *       deltaCm, boneAgeIncrementYearsPerYear|null, fromBoneAgeYears|null }
  *     lub { available:false, reason:'missing-input'|'no-measurement-in-window' }
@@ -49,6 +49,10 @@
  *     (tab. 3.2/3.3, „±6 tygodni"); wybierany pomiar najbliższy dokładnie roku; przyrosty przeliczone
  *     na tempo roczne (Δ / odstęp w latach). Przyrost wieku kostnego tylko z TEGO SAMEGO pomiaru
  *     (RTG przy tamtej wizycie) i bieżącego wieku kostnego.
+ *   • P-WIEK-KOSTNY-ODCZYT: currentBoneAgeAtMonths to wiek (mies.) w dniu liczonego badania. Przyrost wieku
+ *     kostnego powstaje tylko między dwoma różnymi badaniami, dzielony przez odstęp MIĘDZY NIMI, a ten odstęp
+ *     musi mieścić się w tym samym oknie co przyrost wzrostu. null = czas badania nieznany, bez przyrostu;
+ *     brak pola = badanie z bieżącej wizyty.
  *   • Wiek: chronologicalAgeMonths (łączne miesiące) ma pierwszeństwo; lata to fallback.
  *   • Wiersz = najbliższy półroczny punkt wieku; w równaniu wiek DOKŁADNY (praca, s. 768).
  *   • Wiek kostny GP jest tylko PRZYBLIŻENIEM RUS — flaga boneAgeSource + nota; 3.1c ma mały
@@ -134,7 +138,10 @@
     }
     if (!best) return { available: false, reason: 'no-measurement-in-window', windowYears: win.slice() };
     var delta = h - best.mh;
-    var dba = (curBa !== null && curBa > 0 && best.ba !== null && best.ba > 0) ? Math.round((curBa - best.ba) / best.dy * 10) / 10 : null;
+    var baAt = input.currentBoneAgeAtMonths === undefined ? cur : num(input.currentBoneAgeAtMonths);
+    var baDy = baAt === null ? null : Math.round(baAt) === Math.round(cur) ? best.dy : (baAt - best.am) / 12;
+    var dba = (curBa !== null && curBa > 0 && best.ba !== null && best.ba > 0 &&
+      baDy !== null && baDy >= win[0] - 1e-9 && baDy <= win[1] + 1e-9) ? Math.round((curBa - best.ba) / baDy * 10) / 10 : null;
     return {
       available: true,
       incrementCmPerYear: Math.round(delta / best.dy * 10) / 10,

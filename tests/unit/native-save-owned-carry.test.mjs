@@ -1462,7 +1462,7 @@ describe('immediate native Save uses only the exact accepted main-session restor
       }).sort((a, b) => a.months - b.months);
 
       async function pairedStart({ mounted = true, accepted = { weight: 41.6 }, copy = row => row, copies, growthRows = [measurement],
-        foreign = [{ ...measurement, ...accepted }], edit, failed = false, start = restoredStart, size = {}, replaced } = {}) {
+        foreign = [{ ...measurement, ...accepted }], gate, edit, failed = false, start = restoredStart, size = {}, replaced } = {}) {
         const intakes = copies || [other, copy({ months: 144, ...measurement })];
         const h = start({ prepare(value, source) {
           Object.assign(source.user, size);
@@ -1511,6 +1511,7 @@ describe('immediate native Save uses only the exact accepted main-session restor
           vaultCopies(payload, items);
           for (const { pomiar, wZapisie } of items) rows[rows.findIndex(row => row.uid === wZapisie.uid)] = clone(pomiar);
           rows.sort((a, b) => a.ageMonths - b.ageMonths);
+          gate?.(payload);
           if (failed) throw new Error('Fikcyjny błąd zapisu');
           // Prawdziwy sejf pyta o to tuż przed zapisem: wizyta ta sama, para zgodna (guardFirstVisitGrowth).
           if (options.firstVisit?.isCurrent() === false) throw new Error('Fikcyjna zmiana wizyty');
@@ -1552,6 +1553,37 @@ describe('immediate native Save uses only the exact accepted main-session restor
         }
       });
 
+      // P-WIEK-KOSTNY-ODCZYT: badanie przyjętego pomiaru idzie za nim już w zapisie (MeasurementStudyAccept w sejfie). Otwarty
+      // formularz i szkic strony bez tabeli biorą je stamtąd, więc następny zapis nie przywraca dawnego.
+      it.each([
+        ['wyczyszczone, formularz z tabelą', true, null], ['przeniesione, formularz z tabelą', true, 132],
+        ['wyczyszczone, strona bez tabeli', false, null], ['przeniesione, strona bez tabeli', false, 132],
+      ])('badanie przyjętego pomiaru %s', async (_name, table, month) => {
+        const study = at => at === null ? null : { years: 9, atAgeMonths: at, dateISO: null, source: 'measured' };
+        const context = last => ({ version: 1, current: null, last }), before = study(144), after = study(month);
+        const set = (advanced, last) => { Object.assign(advanced, { boneAgeYears: null, boneAgeContext: context(last) });
+          Object.assign(advanced.data, { boneAgeContext: context(last), boneAgeMonths: last ? 108 : null }); };
+        const { h } = await pairedStart({ gate: payload => {
+          expect(payload.advanced.boneAgeContext.last).toEqual(before);
+          set(payload.advanced, after);
+        }, start: options => restoredStart({ prepare(value, source) {
+          options.prepare(value, source);
+          loadBrowserScript('vilda_tempo_wzrastania.js', value.win);
+          loadBrowserScript('vilda_bone_age.js', value.win);
+          set(source.advanced, before);
+        } }) });
+        h.win.vildaBoneAgeContext = context(before);
+        if (table) h.fields.set('advBoneAge', h.field('advBoneAge')); // tabela i pole wieku kostnego stoją zawsze razem
+        else h.fields.delete('advMeasurements');
+        expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true, acceptedHistory: true });
+        for (const copy of [h.main(), h.win.lastLoadedData, h.snapshots()[0]]) {
+          expect(copy.advanced.boneAgeContext).toEqual(context(after));
+          expect(copy.advanced.data).toMatchObject({ boneAgeContext: context(after), boneAgeMonths: after ? 108 : null });
+        }
+        h.fields.get('weight').value = '49';
+        expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
+        expect(h.vault.savePatient.mock.calls[1][0].advanced.boneAgeContext).toEqual(context(after));
+      });
       // P-BRAMA-WIEK-DZIEN: dawny pomiar dostał identyfikator w obu oknach, w każdym inny. Zostaje ten z bazy.
       it('przyjęty pomiar z innym identyfikatorem: kopia w „Spożyciu” ma ten sam, także w następnym zapisie', async () => {
         const next = 'fictional-elsewhere', { h, intakeRows } = await pairedStart({ accepted: { uid: next }, replaced: uid });

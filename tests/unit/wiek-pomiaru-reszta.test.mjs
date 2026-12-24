@@ -260,7 +260,7 @@ describe('Masa poniżej 3 lat przy OLAF na Palczewskiej — jak formularz (decyz
 
 describe('Wiek kostny to wiek odniesienia, nie wiek z formularza: jawne pełne miesiące', () => {
   it('wzrost dla wieku kostnego (karta zaawansowana → prognoza wzrostu ostatecznego)', () => {
-    expect(zrodlo('vilda_advanced_growth.js')).toContain('heightSdsForBoneAge:(function(){try{if(isNaN(se)||se<=0||isNaN(V)||V<=0)return null;');
-    expect(zrodlo('vilda_advanced_growth.js')).toContain('var hb=u(V,ae,se,"HT",{wiekMies:null});');
+    expect(zrodlo('vilda_advanced_growth.js')).toContain('heightSdsForBoneAge:(function(){try{if(fba===null||fba<=0||isNaN(V)||V<=0)return null;');
+    expect(zrodlo('vilda_advanced_growth.js')).toContain('var hb=u(V,ae,fba,"HT",{wiekMies:null});');
   });
 });

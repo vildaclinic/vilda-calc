@@ -56,7 +56,7 @@ function nativePanelArguments(requested = false, withTreatment = true) {
     // P-GH-DO-KARTY-5A, 5A18 4: skok z notatki, gdy karty GH nie ma — tylko w Karcie bez Gabinetu.
     Kg_skokBezKarty: (tresc, zakladka, punkty) => ({ skokBezKarty: true, tresc, zakladka, punkty }),
     O: node('native patient heading'), s: { ghTherapyPoints: [], timestampISO: '2026-11-19T12:00:00Z' },
-    S: {}, y: {}, h: {}, t: 'fictional-diary-patient', GdNotatki: [], m: {},
+    S: {}, y: {}, h: {}, boneStudies: null, t: 'fictional-diary-patient', GdNotatki: [], m: {},
     Ob_dz: (...args) => { diaryArguments = args; return withTreatment ? expected.diary : null; },
     Ot: (_label, error) => { throw error; },
     Ft: node('native tab navigation'), Nt: node('native Status panel'), Ct: node('native trajectory panel'),

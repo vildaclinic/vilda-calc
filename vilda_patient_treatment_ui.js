@@ -23,7 +23,7 @@
   // (zasada 7 planu). Moduł z innej wersji (dokument sprzed aktualizacji) nie jest używany — prośba o odświeżenie.
   // Rata 3 (RW-22): moduł w wersji 2 (punkt wsteczny, edycja, usuwanie) — wersja modułu i GH_POINTS_VERSION zmieniają się
   // razem (test krzyżowy w tests/unit/gh-punkty-karta-model.test.mjs); ?v= ustawia skrypt wersji.
-  var GH_POINTS_SRC = 'vilda_gh_punkty_karta.js?v=28', GH_POINTS_VERSION = 2, ghPointsLoading = null;
+  var GH_POINTS_SRC = 'vilda_gh_punkty_karta.js?v=29', GH_POINTS_VERSION = 2, ghPointsLoading = null;
   // P-GH-DO-KARTY etap 3: blok „Dawka i wydanie leku” pod kaflami (model vilda_gh_wydanie.js, widok
   // vilda_gh_wydanie_karta.js) — ładowany po bloku punktów (program i preparat kursu: VildaGhPunktyKarta.model), tylko
   // w Karcie Gabinetu i tylko u pacjenta z punktami leczenia. Wersja modułu i GH_WYDANIE_VERSION zmieniają się razem.
@@ -1196,6 +1196,16 @@
   function ghListKey(list) {
     return (Array.isArray(list) ? list : []).map(function (point) { return Object(point) === point ? String(point.id) + ':' + ghPointKey(point) : '-'; }).join('|');
   }
+  // P-WIEK-KOSTNY-ODCZYT: the card of the working list also shows the bone age counted now in the open form. A changed visit
+  // field or history row changes it without changing the list. Empty in Free, where the card keeps its own rule.
+  function ghBoneAgeKey() {
+    var study = null;
+    try { study = w.VildaBoneAge && typeof w.VildaBoneAge.study === 'function' ? w.VildaBoneAge.study() : null; } catch (_) { /* The card then has no reading either. */ }
+    if (!study) return '';
+    var counted = study.badanie;
+    return '#' + JSON.stringify([counted && [counted.lata, counted.atAgeMonths, counted.zrodlo], study.niepewne, study.bezCzasu,
+      study.konflikty.map(function (item) { return [item.gdzie, item.atAgeMonths, item.liczona, item.wiersz, item.wPunktach]; })]);
+  }
   // The panel the section shows: the host's panel of the shown version, or — when the open visit's working list differs from
   // it — the host's card built from the working list (decision 1; the first point of a patient without points, decision 7).
   // The built card is kept for the same list and mode. { panel, first }: first — the first card of a section without one.
@@ -1212,7 +1222,7 @@
   function ghPanelFor(view, points, retired) {
     var gh = view.gh;
     if (points.zrodlo !== 'wizyta' || !points.lista.length || sameGhList(points.lista, gh.points)) { retireBuiltGh(view, retired); return { panel: gh.panel, first: false }; }
-    var key = (points.mode || '') + '#' + ghListKey(points.lista);
+    var key = (points.mode || '') + '#' + ghListKey(points.lista) + ghBoneAgeKey();
     if (gh.built && gh.built.key === key) return { panel: gh.built.panel, first: false };
     var api = ghCardApi(), panel, before = !!gh.built;
     // Decision 3: the prognosis stays from the shown version; in a new visit it says so.

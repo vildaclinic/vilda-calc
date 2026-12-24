@@ -1600,6 +1600,8 @@ function restoreAcceptedMergeHistory(submitted,result,scope,authority){
         if(!rows.length||manual.length!==rows.filter(row=>!row.ghSync).length)return false;
       }
       if(!current()||JSON.stringify(r[name]?.measurements)!==JSON.stringify(rows))return false;
+      // P-WIEK-KOSTNY-ODCZYT: the study of an accepted row went with it in the saved record.
+      if(!basic)r.VildaBoneAge?.acceptLast?.(submitted.boneAge,saved.advanced.boneAgeContext);
     }
     if(r.VildaGrowthMode?.pro())
       recalculate=[restoreAcceptedIntakeCopies(r,result.przyjeteZBazy),restoreAcceptedHomeIntake(saved,result.przyjeteZBazy)];
@@ -1613,7 +1615,7 @@ function restoreAcceptedMergeHistory(submitted,result,scope,authority){
 // only the accepted lists, never another visit, editor or draft generation.
 function carryAcceptedHistory(draft,authority){
   const pub=committedVisitPublication,accepted=pub?.acceptedHistory;
-  if(!accepted)return true;
+  if(!accepted){carrySavedStudyLists(draft,pub);return true}
   if(accepted.authority!==authority)return false;
   if(pub.scope!==committedSaveWitness?.scope||pub.result.snapshotId!==committedSaveWitness.snapshotId||
      !saveReceiptScopeCurrent(pub.scope,pub.result)||!sameIdentifiedVisit(draft.visit,pub.payload.visit))return false;
@@ -1623,12 +1625,29 @@ function carryAcceptedHistory(draft,authority){
     const data=pub.payload[section].data;
     draft[section]??={};
     draft[section].data={...draft[section].data,measurements:de(data.measurements)};
+    // P-WIEK-KOSTNY-ODCZYT: and so does the study of an accepted row. This visit's own bone age stays.
+    if(section==="advanced"&&!freeGrowth())carryAcceptedStudy(draft.advanced,pub.payload.advanced.boneAgeContext);
   }
   // The intake copies follow the accepted growth rows (P-PARA-POMIARU).
   const history=pub.payload.intake?.history;
   if(r.VildaGrowthMode?.pro()&&accepted.sections.has("advanced")&&!f("intakeMeasurements")&&Array.isArray(history))
     draft.intake={...draft.intake,history:de(history),estKcalPerDay:pub.payload.intake.estKcalPerDay??null};
   return true;
+}
+// P-WIEK-KOSTNY-ODCZYT: a page without the growth form publishes the visit from its old draft. The lists this save added
+// to the record have to stay in it, or the visit's next save would drop them.
+function carrySavedStudyLists(draft,pub){
+  const saved=pub?.payload.advanced?.boneAgeContext,context=draft.advanced?.boneAgeContext;
+  if(!saved?.undated||context?.version!==1||f("advBoneAge")||freeGrowth()||!sameIdentifiedVisit(draft.visit,pub.payload.visit)||
+     pub.scope!==committedSaveWitness?.scope||!saveReceiptScopeCurrent(pub.scope,pub.result))return;
+  for(const place of [draft.advanced,draft.advanced.data])if(place?.boneAgeContext)place.boneAgeContext={...place.boneAgeContext,undated:de(saved.undated)};
+}
+function carryAcceptedStudy(advanced,saved){
+  if(saved?.version!==1||advanced.boneAgeContext?.version!==1)return;
+  const context={...advanced.boneAgeContext,last:de(saved.last??null)},known=context.current||context.last;
+  if(saved.undated)context.undated=de(saved.undated);else delete context.undated;
+  advanced.boneAgeContext=context;
+  Object.assign(advanced.data,{boneAgeContext:de(context),boneAgeMonths:known?Math.round(known.years*12):null});
 }
 function ownsGhVisit(record,visit){
   return !!record&&sameIdentifiedVisit(record.visit,visit)&&record.vault===r.VildaVault&&
@@ -2581,7 +2600,7 @@ if(!acceptsGrowthWrite(a)){
   O(o,"Nie można potwierdzić źródła pomiarów. Otwórz ponownie właściwą wizytę.",t,{ton:"uwaga"});return null;
 }
 const savePayloadKey=BsavePayloadKey(a);
-const submittedMergeHistory=nativeSave?{history:mergeHistoryState(),visitId:a.visit?.visitId}:null;
+const submittedMergeHistory=nativeSave?{history:mergeHistoryState(),visitId:a.visit?.visitId,boneAge:de(a.advanced?.boneAgeContext)}:null;
 const collectedReadiness=getSaveReadiness(EXPLICIT_SAVE_READINESS);
 if(!collectedReadiness.ready||saveReceiptScope&&!saveReceiptScopeCurrent(saveReceiptScope)){O(o,saveReadinessMessage(collectedReadiness.reason||"owner-unavailable"),t,{ton:"uwaga"});return null}
 if(t.__vildaSaveFeedbackScope&&savePayloadKey!==null&&BsaveInFlight&&BsaveInFlight.payloadKey===savePayloadKey&&(!BsaveInFlight.scope||saveReceiptScopeCurrent(BsaveInFlight.scope))&&BsaveFeedbackCurrent(BsaveInFlight.options))return BsaveInFlight.promise;
@@ -2600,7 +2619,7 @@ if(homeEncounter&&(typeof sameVisit!=="function"||typeof r.VildaVault.visitConte
   return null;
 }
 const operationSequence=++saveOperationSequence;
-let submittedSaveFailure=null,firstClcrSave=false,clcrRetry=false,acceptedHistory=false;
+let submittedSaveFailure=null,firstClcrSave=false,clcrRetry=false,acceptedHistory=false,savedStudyLists=false;
 let saveReceipt={saved:false,reason:saveReceiptScope?"not-confirmed":"scope-unavailable"};
 const saveOperation=Promise.resolve().then(async function(){
 // A queued save still belongs to its captured owner, panel and patient.
@@ -2686,6 +2705,7 @@ if(s&&s.patientId&&saveReceiptScopeCurrent(saveReceiptScope,s)){
         if(visitGhRecord.saved||visitGhRecord.result)notifyVisitGhCalculation();
       }
       a.visit=visit;
+      if(!freeGrowth())savedStudyLists=r.VildaBoneAge?.keepSavedLists?.(committed.advanced?.boneAgeContext)===true;
       if(homeEncounter){
         const source = committedSaveWitness.committedSource;
         const digest = saveReceiptScope.vault.visitContentDigest?.(source).catch(() => null);
@@ -2765,6 +2785,8 @@ const d=s&&s.header&&s.header.name?s.header.name:a.name,Bz5=s&&s.collision&&s.co
 }else{
   O(o,h,t,{ton:Bs3,success:!!(s&&s.patientId),patientId:s&&s.patientId||null,patientName:d,kiedy:s&&s.savedAtISO?new Date(s.savedAtISO):new Date()});
   if(saveReceipt.referenceVerified){adoptAcceptedPatientLoadAfterOwnSave(saveReceiptScope,s);adoptNativeSaveCarryAfterOwnSave(saveReceiptScope,s);rememberOwnSaveBlankAge(saveBlankAgeStart,saveReceiptScope,s,JSON.parse(committedSaveWitness.payloadJSON));}
+  // P-WIEK-KOSTNY-ODCZYT: the record knew a study pointed out on another device. The open visit now counts it too.
+  if(savedStudyLists&&!acceptedHistory)try{r.calculateGrowthAdvanced?.()}catch(error){l("vilda_data_import_export:saved-study-lists",error)}
   // Publish the new generation immediately, even when the last keystroke's
   // autosave has already run. Hidden menu and Lab sources must never write.
   if(nativeSave&&!acceptedHistory&&(homeEncounter?.draftForSession||firstClcrSave||clcrRetry)&&saveReceipt.referenceVerified&&
@@ -4628,11 +4650,14 @@ function aa(e,original=e){if(!e||typeof e!="object"||growthPending())return;var 
     var h = null, BaAdvanced = e.advanced || {},
       BaContext = BaAdvanced.boneAgeContext || (BaAdvanced.data && BaAdvanced.data.boneAgeContext),
       BaVersioned = !!(BaContext && BaContext.version === 1);
-    if (r.VildaBoneAge && typeof r.VildaBoneAge.currentYearsFor === "function")
+    // P-WIEK-KOSTNY-ODCZYT: dawna wartość bez daty badania należy do pierwszego pomiaru, przy którym stoi.
+    // Do wiersza historii trafia tylko wtedy, gdy jest nim ta wizyta. Jej kopii nie wpisujemy.
+    if (!freeGrowth()) h = r.VildaBoneAge?.visitYearsFor?.(BaAdvanced, s) ?? r.VildaTempoWzrastania?.badaniaZapisu?.(e)?.doWiersza ?? null;
+    else if (r.VildaBoneAge && typeof r.VildaBoneAge.currentYearsFor === "function")
       h = r.VildaBoneAge.currentYearsFor(BaAdvanced, s);
     else if (!BaVersioned && typeof BaAdvanced.boneAgeYears === "number" && Number.isFinite(BaAdvanced.boneAgeYears))
       h = BaAdvanced.boneAgeYears;
-    if (h == null && !BaVersioned && BaAdvanced.data && typeof BaAdvanced.data.boneAgeMonths === "number" && Number.isFinite(BaAdvanced.data.boneAgeMonths))
+    if (h == null && freeGrowth() && !BaVersioned && BaAdvanced.data && typeof BaAdvanced.data.boneAgeMonths === "number" && Number.isFinite(BaAdvanced.data.boneAgeMonths))
       h = BaAdvanced.data.boneAgeMonths / 12;
     if (typeof h !== "number" || !Number.isFinite(h)) h = null;
     var S=e.advanced&&e.advanced.data?e.advanced.data:null,g=!!(S&&S.currentArrowEnabled),M=g&&S&&typeof S.currentArrowComment=="string"?S.currentArrowComment.trim():"";
@@ -4642,10 +4667,10 @@ function aa(e,original=e){if(!e||typeof e!="object"||growthPending())return;var 
     archiveObservation(e, original, observation);
     // P-GH-NOWY-POMIAR. Leave an existing GH point to the therapy
     // bridge instead of appending a second manual advanced row. Exception:
-    // the point lacks this visit's dated bone age or has another one. Then
-    // only a row can keep it, provided that the two still count as one
-    // measurement (P-TEMPO-GH-KOPIA). An undated legacy value adds no row.
-    const visitBoneAge=BaVersioned&&BaContext.current?.source!=="legacy"?h:null;
+    // the point lacks this visit's bone age or has another one. Then only a
+    // row can keep it, provided that the two still count as one measurement
+    // (P-TEMPO-GH-KOPIA). A copy of an older undated value adds no row.
+    const visitBoneAge=!freeGrowth()||BaVersioned&&BaContext.current?.source!=="legacy"?h:null;
     let ghCopy=false;
     const matchesGh=(function(){var L=e.ghTherapyPoints;if(!Array.isArray(L)||n===null)return!1;for(var x=0;x<L.length;x+=1){var q=L[x];if(!q||typeof q!="object")continue;var qm=Math.round((Number(q.ageYears)||0)*12+(Number(q.ageMonths)||0));if(qm!==s)continue;var qh=q.height!=null&&Number.isFinite(Number(q.height))?Number(q.height):null,qw=q.weight!=null&&Number.isFinite(Number(q.weight))?Number(q.weight):null;if(qh===null||Math.abs(qh-n)>.11)continue;if(qw!==null&&i!==null&&Math.abs(qw-i)>.11)continue;
       ghCopy=true;
@@ -4658,7 +4683,12 @@ function aa(e,original=e){if(!e||typeof e!="object"||growthPending())return;var 
       if(!Array.isArray(data.measurements)) data.measurements=[];
       const rows=data.measurements;
       // Repeating the same archive must not replace another observation.
-      if (observation.uid && rows.some(row=>row?.uid===observation.uid)) return;
+      const own=observation.uid&&rows.find(row=>row?.uid===observation.uid);
+      if (own) {
+        // P-WIEK-KOSTNY-ODCZYT: except this visit's own bone age, which counts before the one of its row.
+        if(visitBoneAge!==null&&!freeGrowth()&&Math.round(Number(own.ageMonths))===s)own.boneAgeYears=visitBoneAge;
+        return;
+      }
       const previous=freeGrowth()?monthlyArchiveSlot(rows,s):null;
       if(previous) {
         rows[rows.indexOf(previous)]={...observation};

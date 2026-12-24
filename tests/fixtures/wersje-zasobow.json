@@ -4,8 +4,8 @@
   "sha256": "0e4e1d814a10edab935c0426c6ef4ee2905a9fbb8f38665fbcc0196d0d39da2a"
  },
  "advanced_growth_kowd.js": {
-  "v": 6,
-  "sha256": "232740496dc800f50db0637e087cede4bb1a87ca75cd7c18b14e773cad759eac"
+  "v": 7,
+  "sha256": "2c0a5d7f5969302b89b0b19745f3a2010ccef8265d51e2dbdd3280c4ccb6be0f"
  },
  "antibiotic_therapy.js": {
   "v": 16,
@@ -752,8 +752,8 @@
   "sha256": "6da50b0657a990df59f8bcc50c048a63f89c1bf3051813f31a09387141e98b07"
  },
  "gh_therapy_monitor.js": {
-  "v": 85,
-  "sha256": "31102f46539d9e16a138845285fed83e041e75149dd26b67552a29f7aed08aef"
+  "v": 86,
+  "sha256": "eed3320c7008ee918eaed55b8bc20be5d7e0a5e31411fb39cba7a86a1f79f02a"
  },
  "gh_therapy_segments.js": {
   "v": 8,
@@ -1128,8 +1128,8 @@
   "sha256": "41b71165f880cf5a5810da5629a86a6aef5b77471306e3e0719ef5073b5595c4"
  },
  "vilda_advanced_growth.js": {
-  "v": 93,
-  "sha256": "5d2c7edbf6de8341d35c5c21e3a0dbed7e970cf3f7afd5f52c753a63b829723f"
+  "v": 94,
+  "sha256": "cd5c1965e0a9ce01ad959df374552dc69fde799f1d590111f3452b053ea484c0"
  },
  "vilda_amh_age_reference.js": {
   "v": 1,
@@ -1172,16 +1172,16 @@
   "sha256": "3dff5721a4ffafd82a5fa941f7cbf64324e66d49731ff28ad1f5d06b0eb889cd"
  },
  "vilda_auth_ui.js": {
-  "v": 639,
-  "sha256": "56f9e0bcf629da8154dd2d4ba7d15838aa6a9896b7f009d5eb69ad225a228b9b"
+  "v": 640,
+  "sha256": "a575c4f0f30778e388597d12d2a5abcec81573c756fbd50dd53a2b773941594b"
  },
  "vilda_b64_checklist.js": {
-  "v": 3,
-  "sha256": "5db3b1571bc6437df8a738ce2540e91d75d522b787227c1e61695016afca4bb6"
+  "v": 4,
+  "sha256": "e75becb97816147d76b9571a1e185867cfa7a12b4eba3c85a6c9f4651d895d0b"
  },
  "vilda_b64_checklist_ui.js": {
-  "v": 6,
-  "sha256": "d497405916bf10d44d4aead6e550d0955b053495223aca9cfbdd9f9401a0b754"
+  "v": 7,
+  "sha256": "1f73f834206001259e2e124355df2302e884a845ad2542c116a2c55e1d996ccc"
  },
  "vilda_baseline_pacjenta.js": {
   "v": 9,
@@ -1204,8 +1204,8 @@
   "sha256": "c2be116c44e76026fda00aead9c3eb403d9b036765d963f983e926090efd89c6"
  },
  "vilda_bone_age.js": {
-  "v": 4,
-  "sha256": "77f8c45f60f3a2c9157ae93c61a6c257e5711688f03e583125580cbbfbed5339"
+  "v": 5,
+  "sha256": "8066eef233107940fa6b8b0ccca128331d8c5860c0fa17dc244b5b24d9bd7ccb"
  },
  "vilda_care_plan_model.js": {
   "v": 3,
@@ -1284,8 +1284,8 @@
   "sha256": "d8baf62287cf77c14445fb36279485749bccbc92d020f5d960ca607ac1ebcf13"
  },
  "vilda_centile_live_render.js": {
-  "v": 6,
-  "sha256": "c63fac7bde39f96a3afff55430a0f8d3a91c81c126490b9aea4bac96de9da4f1"
+  "v": 7,
+  "sha256": "909202e51c1ea386713fbadc63b97d0dab39c7766f42d99d45c7ca6ace39be98"
  },
  "vilda_centile_live_view.js": {
   "v": 6,
@@ -1296,8 +1296,8 @@
   "sha256": "9ac6d28b26b80f703bc7783fa56d18fe2b6c87aae71d62748152968d9a4462a1"
  },
  "vilda_chrome.js": {
-  "v": 469,
-  "sha256": "1e4e85993f331827068a45fdc78c9f46fd938e3a3f58c48e757efcf3e79bfc9f"
+  "v": 470,
+  "sha256": "b3ae18c1800589c606c48d69e24c449b25de6d6025e61040ce0ddfabff9a73b6"
  },
  "vilda_clear_recovery.js": {
   "v": 2,
@@ -1324,8 +1324,8 @@
   "sha256": "c7828b2a1e3784bdc81ff6721146b0e1404519bd8ec95388c7aca73374163fe0"
  },
  "vilda_data_import_export.js": {
-  "v": 187,
-  "sha256": "4d3b632253772094b791b961e654894d8240878d5853d3900ffac69c5532b616"
+  "v": 188,
+  "sha256": "339731b17f4db5b62881b0d8bcd5de43d213c29be8c47e38a545129e7e220e5c"
  },
  "vilda_data_safety_explainer.js": {
   "v": 5,
@@ -1392,12 +1392,12 @@
   "sha256": "e4260690eeb2fee98b127f7bb12bedf7e67d7c34b7276a19df0ff9f54e27a9ae"
  },
  "vilda_epicrisis.js": {
-  "v": 29,
-  "sha256": "6a21fb547ba6eddfc50bb64cb4dd8679e8d6a12f02710c5f0c5a89eff001967d"
+  "v": 30,
+  "sha256": "d9a0ab63498b706b8a73de4c596a221404910ae38fd8b39ad59bedd878fa457e"
  },
  "vilda_epicrisis_ui.js": {
-  "v": 37,
-  "sha256": "9f8617db93aa00d869b20f107ae61b804f43c9d087dc6041109759ba486cf10c"
+  "v": 38,
+  "sha256": "3ccabddf1df73c73aa4c9665470d0119abc4a641bc5549041cbd4cd8ba4dbd3f"
  },
  "vilda_epoch_sync.js": {
   "v": 6,
@@ -1532,12 +1532,12 @@
   "sha256": "cd4d5bd3d43cc23e6c198e87a57c22269078893067311b1b156b13c0df790d62"
  },
  "vilda_gh_punkty.js": {
-  "v": 11,
-  "sha256": "f59672ea2ea448ea9e5b2a141e96ac4124d335b94de68437cc2011415b72801e"
+  "v": 12,
+  "sha256": "6ef431602af8f498ee55e200c35b9aecab5b3426213cdd3a1b25054e9b459dda"
  },
  "vilda_gh_punkty_karta.js": {
-  "v": 28,
-  "sha256": "bdc99f89dff53365bab93f6d7e3f8365786ac51b996489c0e37e1468135664e3"
+  "v": 29,
+  "sha256": "387c36798887052ab2b3ad72001e6b6c2ad955b421cb11b8e8a0bc345c32dfc9"
  },
  "vilda_gh_response_b64.js": {
   "v": 6,
@@ -1572,8 +1572,8 @@
   "sha256": "4b8820ecf558e053a757a0335ba601e0186410d9677f925c165ec1160961df24"
  },
  "vilda_growth_card_c.js": {
-  "v": 27,
-  "sha256": "4fa5815e6128b0435deba3e96b5e895c7ff5d9630996193d9e7e963b22c91ef4"
+  "v": 28,
+  "sha256": "3d02588e658225cba3b5e40a600109228362f6fb8790f6da04cdf209816eb993"
  },
  "vilda_growth_method_ledger.js": {
   "v": 2,
@@ -1588,8 +1588,8 @@
   "sha256": "0bf01ae989dde4fb4a1d80ea7bbad8925182f1a902ce8564d40dbb72c4fead64"
  },
  "vilda_growth_prediction_validation_model.js": {
-  "v": 5,
-  "sha256": "adb3d30b0a6eae9743861875fce954ec901131f4162add60b794250fbba4b9f2"
+  "v": 6,
+  "sha256": "88b1b9d0279e1c14f3d15ff4b443c99c848cd2382b096e8e6a50d483be0bea74"
  },
  "vilda_growth_reference_data.js": {
   "v": 1,
@@ -1620,8 +1620,8 @@
   "sha256": "b0e200f45ae28d4bf016b2e8a1d3de3a58b3d0f6da5b6beea6c88297c0b6af33"
  },
  "vilda_home_encounter.js": {
-  "v": 43,
-  "sha256": "7dc33f7e12571fc0f35a67d70e75e653f54808aaf313cb1f33a933463b03cda5"
+  "v": 44,
+  "sha256": "6058c639dbdf847f5875e0edc06673f32a1a17a2b8226ef518da4e4ece979871"
  },
  "vilda_home_gabinet.css": {
   "v": 28,
@@ -1644,20 +1644,20 @@
   "sha256": "e73012ae0f6edc607a6b6a4975cb4b60c19c01b7ff712bdf7848c000e65ba031"
  },
  "vilda_home_growth.js": {
-  "v": 22,
-  "sha256": "d85f7cb85954ffe84faeae1404967c894e3c958cb00147ae57aeded7083f93d9"
+  "v": 23,
+  "sha256": "8046ea76a066b35fbc0a235dae8f037f2574d967c23921f60ddbca10a042c02f"
  },
  "vilda_home_growth_charts.js": {
   "v": 6,
   "sha256": "0457eaceff133a70d71c3c455c8b0bed4dd3f58df7063ab630a3a39fec700b37"
  },
  "vilda_home_growth_views.css": {
-  "v": 17,
-  "sha256": "6425af666a8e05eb840d8d3a7ca3d8880ad5d9055e043a3aa09785df9a6ce938"
+  "v": 18,
+  "sha256": "2347e7f5ca73b181eae7acaeb6246d9c6e55673b4132dca33729c78dd106eb0b"
  },
  "vilda_home_growth_views.js": {
-  "v": 8,
-  "sha256": "8a6ce4f98719bba3a4495c83c806ecf7681b839b3c7b2ac734f0f34bb07fbfbb"
+  "v": 9,
+  "sha256": "fab900528c6ea32b1107a18cb44ec87427174af8e031eed878c356c78c908971"
  },
  "vilda_home_patient.css": {
   "v": 2,
@@ -1720,8 +1720,8 @@
   "sha256": "b56670ddaf64d4d9b412f6b6bac3aa6d7d8072c3f6826697b1dfd866a4cd5156"
  },
  "vilda_home_tools_intake.js": {
-  "v": 6,
-  "sha256": "3fb54310e5701a641d00d0dd5922a92a8ef4148941239239053075e3e0947915"
+  "v": 7,
+  "sha256": "33e0754218d792bd48ed82bc4bedf38614a1ee41fd9be733c86fb87283dd771f"
  },
  "vilda_home_tools_nutrition.js": {
   "v": 2,
@@ -1748,8 +1748,8 @@
   "sha256": "d4198efea2b878ba6c31e51c67eed2f9a0b9c4f361970bb34c179c88978512d5"
  },
  "vilda_home_visit_detail.js": {
-  "v": 7,
-  "sha256": "58ad75f575d8922ee4f06be927f0c5b2d2d7e5997fd8a31f078315c0590636a5"
+  "v": 8,
+  "sha256": "a2998bc9f5c82ce7becdb293f2e863d201b001fad585c34e97475f9c6b56573d"
  },
  "vilda_home_visit_history.js": {
   "v": 8,
@@ -2020,12 +2020,12 @@
   "sha256": "bcd3b701ba1f734fa17a67c6ac6f1d1937e7634d21f52b65445d09ea8a82aafa"
  },
  "vilda_patient_narrative.js": {
-  "v": 23,
-  "sha256": "bf5826f27d5603c94ec2d7acb4359ab94be1deddd298712e2dcdd76ac69de08e"
+  "v": 24,
+  "sha256": "245ba69e2d18ab250991412b03d8f88bda056b1e5f57741eb8d71c5bd77e3152"
  },
  "vilda_patient_narrative_ui.js": {
-  "v": 16,
-  "sha256": "648c48b037c3253bb2850f7b20eda1b1d27f48681d4ec07f2eb62cad696d182b"
+  "v": 17,
+  "sha256": "d51e31713a85e8d5c134f6c3d23ef87449b5b204807604b346003d018070e6eb"
  },
  "vilda_patient_record_crypto.js": {
   "v": 1,
@@ -2056,12 +2056,12 @@
   "sha256": "1572fb130c8dcc91d0389a3bc2afc57e085de5bc8a7a2596bd1d8bbf14c64fb3"
  },
  "vilda_patient_treatment_ui.css": {
-  "v": 27,
-  "sha256": "38abdadae8e8f83e4d0f7c31a66dd90b74017bf3cae3cfbe489fc6825baed4b6"
+  "v": 28,
+  "sha256": "5fc0be67e8e81c136bf217c4877515f5a4f5e3cf0d3911b61dac7f8066a83e0f"
  },
  "vilda_patient_treatment_ui.js": {
-  "v": 45,
-  "sha256": "ae570db26281d03e13d0ae87b4475f3a88b95be09d4b8e6cb5e9fab1b2ca3da3"
+  "v": 46,
+  "sha256": "15f2761b266e35043ec0961f18b65ca2fe6cf8e537cef909caddf8469bfd5d53"
  },
  "vilda_patients_list.css": {
   "v": 17,
@@ -2172,8 +2172,8 @@
   "sha256": "7619e9b1e6376463f8b10dab24fc67de9eb96ec3220591cd3e7f9ac696dd1bf4"
  },
  "vilda_puberty_profile.js": {
-  "v": 3,
-  "sha256": "3279056c8359e03fd1e8a480ec1ed22a5e48418695494d84ac3ee4718ae29e73"
+  "v": 4,
+  "sha256": "942ea96c0346df4620afaf1ea9aeed2082dbd2174b04089cb9c37d93bd836297"
  },
  "vilda_puberty_source.js": {
   "v": 15,
@@ -2244,8 +2244,8 @@
   "sha256": "61fecedd9b2f6ac3d4ee277679b1e6b15e17abf545196657c628d031253d7431"
  },
  "vilda_session_bridge.js": {
-  "v": 372,
-  "sha256": "f0eb4be5506ab3b1ad46e87fad916a73143a2fd9de397cc3f7c33c7781dcbecd"
+  "v": 373,
+  "sha256": "bb4ab398ceaf28db59cedd372aa61e01ef05d1ee9a8cbbc91a250ca4c631b634"
  },
  "vilda_sga_birth_results.css": {
   "v": 1,
@@ -2312,8 +2312,8 @@
   "sha256": "eb8e4d6298ab9f24ea9395986d663a7479253665e95b94fb4a28ccea750dfd04"
  },
  "vilda_tempo_wzrastania.js": {
-  "v": 4,
-  "sha256": "1c4eee0a9f8ee94365d5d220c5b2c8c56a8f03f3bc1d58d330264d4a77b87a38"
+  "v": 5,
+  "sha256": "0ade977320db22daf18b9cea5ab46efad0c1747e9cd9c2379eb0440e93af75d7"
  },
  "vilda_terminarz.js": {
   "v": 208,
@@ -2324,12 +2324,12 @@
   "sha256": "872eda8f28b9c101af73ddecb52ad605d15678a0d1e168745be89ef558fb470e"
  },
  "vilda_trajectory_analysis.js": {
-  "v": 52,
-  "sha256": "5cc78bd6c6406085b514a38f15fb54f0f7bef2438315b4f35c02e22653432b7f"
+  "v": 53,
+  "sha256": "269528439b7552789c16bde5c2910e02083b03205da9b7da79a6d18a57d0278a"
  },
  "vilda_tw2_prediction.js": {
-  "v": 4,
-  "sha256": "3a9bbaf88de76369f2c62c68e43081d506ea0e2f6662f6e7f34b1bb304e4892d"
+  "v": 5,
+  "sha256": "ceeab1b95317b8ad4b3f3d76ba90303afba627c3b1783aca994cd1350e2e971c"
  },
  "vilda_ui_intents.js": {
   "v": 9,
@@ -2356,8 +2356,8 @@
   "sha256": "59ee39776162dde3f0f8beb5d779ae68323128e2d7bd4c4fa21ce897f56f942e"
  },
  "vilda_vault.js": {
-  "v": 334,
-  "sha256": "9972f631d43f082f5e9990747043daad2919b8eb372331742ffc0d194dd71968"
+  "v": 335,
+  "sha256": "4b0e2f4728be27e09b465f35e0a0c0559a0246378bec8a2522503cfab08ff2ad"
  },
  "vilda_vault_protocol.js": {
   "v": 1,
@@ -2376,8 +2376,8 @@
   "sha256": "97ee23baf0a0f1e35ab2aa2cdbce998a7633a916e08b09d96e6fa5810e67d3f8"
  },
  "vilda_visit_history_ui.js": {
-  "v": 3,
-  "sha256": "f65c146a8bfbaacdcd8af91f319bc20c851f683f1f3e3a8c0c24ecffb33f2c15"
+  "v": 4,
+  "sha256": "4b2459846d90850d7e35eaa051185e9cceb7486b19d63f021bbca5046ccdcac6"
  },
  "vilda_werdykt.js": {
   "v": 7,

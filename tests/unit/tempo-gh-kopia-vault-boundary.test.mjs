@@ -5,6 +5,7 @@ import { applyTempoGhCopyVaultDelta, restoreTempoGhCopyVaultBaseline } from '../
 import { restoreIntakeCopyVaultBaseline } from '../../tools/intake-copy-correction-vault-delta.mjs';
 import { restoreBoneAgeWriteVaultBaseline } from '../../tools/wiek-kostny-zapis-vault-delta.mjs';
 import { restoreMeasurementPairVaultBaseline } from '../../tools/para-pomiaru-vault-delta.mjs';
+import { restoreBoneAgeReadVaultBaseline } from '../../tools/wiek-kostny-odczyt-vault-delta.mjs';
 import { restoreMeasurementAgeDayVaultBaseline } from '../../tools/measurement-age-day-vault-delta.mjs';
 import { restoreMeasurementMergeVaultBaseline } from '../../tools/laczenie-pomiarow-vault-delta.mjs';
 import { restoreMatchingCopyVaultBaseline } from '../../tools/zgodna-kopia-vault-delta.mjs';
@@ -13,10 +14,10 @@ import { restoreSessionRestoreVaultBaseline } from '../../tools/session-restore-
 const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
 const digest = value => createHash('sha256').update(value).digest('hex');
 const published = read('vilda_vault.js');
-// Nad tą warstwą leżą późniejsze: poprawka pomiaru w Karcie i jego kopia w historii spożycia, a potem
-// P-WIEK-KOSTNY-ZAPIS, P-PARA-POMIARU, P-ZGODNA-KOPIA, P-BRAMA-WIEK-DZIEN i P-LACZENIE-POMIAROW.
+// Nad tą warstwą leżą późniejsze: poprawka pomiaru w Karcie i jego kopia w historii spożycia, a potem P-WIEK-KOSTNY-ZAPIS,
+// P-PARA-POMIARU, P-ZGODNA-KOPIA, P-BRAMA-WIEK-DZIEN, P-LACZENIE-POMIAROW i P-WIEK-KOSTNY-ODCZYT.
 const vault = restoreIntakeCopyVaultBaseline(restoreBoneAgeWriteVaultBaseline(restoreMeasurementPairVaultBaseline(
-  restoreMatchingCopyVaultBaseline(restoreMeasurementAgeDayVaultBaseline(restoreMeasurementMergeVaultBaseline(published))))));
+  restoreMatchingCopyVaultBaseline(restoreMeasurementAgeDayVaultBaseline(restoreMeasurementMergeVaultBaseline(restoreBoneAgeReadVaultBaseline(published)))))));
 const previous = read('tools/tempo-vault-history.fragment.txt');
 const current = read('tools/tempo-gh-kopia-vault.fragment.txt');
 const manifest = JSON.parse(read('runtime/clinical-workspace-v1/manifest.json'));

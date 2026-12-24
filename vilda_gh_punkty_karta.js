@@ -89,6 +89,10 @@
     pokazMniej: 'pokaż mniej',
     // 4c-3 (decyzja 5): wiek kostny punktu pod pomiarem — „wiek kostny 12,0 l.”.
     wiekKostnyPunktu: function (lata) { return 'wiek kostny ' + lata + ' l.'; },
+    // P-WIEK-KOSTNY-ODCZYT: wiek kostny pomiaru, którego punkt sam nie ma; odmowa okna; pomiar z punktem w „Wybierz z historii”.
+    zrodloWieku: Object.freeze({ historia: 'z historii pomiarów', wizyta: 'z tej wizyty' }),
+    wiekKostnyZakres: 'Wiek kostny musi być większy od 0 i nie większy niż 20 lat.',
+    zajetyPomiar: function (wiek) { return 'Ten pomiar ma już punkt leczenia GH w wieku ' + wiek; },
     taWizyta: 'ta wizyta',
     kolumny: Object.freeze({ wiek: 'Wiek', rodzaj: 'Rodzaj', dawka: 'Dawka', naKg: 'Dawka na kilogram', pomiar: 'Pomiar',
       dzialania: 'Działania' }),
@@ -815,16 +819,12 @@
   }
 
   // Pomiar wizyty ze zrzutu formularza (captureCurrentUserDataReadOnly): wiek, wzrost, masa i wiek kostny TEJ wizyty
-  // (VildaBoneAge.currentYearsFor — badanie z miesiąca wieku pomiaru, P-WIEK-KOSTNY-WIZYTA).
+  // (wiekKostnyWizyty — badanie z miesiąca wieku pomiaru, P-WIEK-KOSTNY-WIZYTA).
   function pomiarZSnapshotu(snap) {
     var u = snap && snap.user || {};
     var lata = Number(u.age), mies = Number(u.ageMonths) || 0;
     var wiek = isFinite(lata) ? Math.round(lata * 12 + mies) : null;
-    var bk = null;
-    try {
-      var B = w.VildaBoneAge;
-      if (wiek != null && B && typeof B.currentYearsFor === 'function') bk = B.currentYearsFor(snap.advanced || null, wiek);
-    } catch (e) { bk = null; }
+    var bk = snap ? wiekKostnyWizyty(snap.advanced, wiek) : null;
     var pm = w.VildaGhPunktZWiersza.pomiarWiersza({ lata: u.age, miesiace: u.ageMonths || 0, wzrost: u.height, masa: u.weight,
       wiekKostny: bk == null ? '' : bk, dateISO: u.measuredAtISO, measurementUid: u.measurementUid });
     pm.gotowy = true;
@@ -1530,6 +1530,14 @@
       : odmowaOkna('wartosci', zal().A.KOMUNIKATY.wartosci, pola);
   }
 
+  // P-WIEK-KOSTNY-ODCZYT: wiek kostny wpisany w oknie ma ten sam zakres co w każdym odczycie. Wartość zapisana wcześniej
+  // w punkcie i niezmieniona w oknie nie zatrzymuje poprawki innego pola.
+  function odmowaWiekuKostnego(pm, zapisany) {
+    var bk = pm.wiekKostny;
+    return bk == null || bk > 0 && bk <= 20 || bk === liczbaPola(zapisany) ? null
+      : odmowaOkna('wiek-kostny', TEKSTY.wiekKostnyZakres, ['wiekKostny']);
+  }
+
   // Odcisk punktu — ta sama reguła co ghPointKey w vilda_patient_treatment_ui.js: JSON z kluczami najwyższego poziomu
   // posortowanymi. To nie jest odcisk całej treści: JSON.stringify z listą kluczy filtruje nią także obiekty zagnieżdżone
   // (różnica tylko w obcym polu-obiekcie daje ten sam odcisk), a NaN i null dają to samo. Punkty VildaGhPunkty i monitora
@@ -1992,7 +2000,8 @@
   }
 
   // Punkt wsteczny (dodanie: tylko sprawdzRodzaj — decyzja (c) 2026-12-02). Kolejność: uszkodzone wpisy → wszystkie złe
-  // pola naraz (odmowaPol: napisy nieczytelne, pomiar niekompletny, rodzaj, dawka; pola do aria-invalid) → zajęty miesiąc
+  // pola naraz (odmowaPol: napisy nieczytelne, pomiar niekompletny, rodzaj, dawka; pola do aria-invalid) → wiek kostny poza
+  // zakresem (odmowaWiekuKostnego) → zajęty miesiąc
   // wieku (decyzja 4) → kolizjaPomiaru (12 A; dane — kontekst danych kanału, bez nich bez sprawdzenia) → program i preparat →
   // VildaGhPunktZWiersza.przygotujPunkt (sprawdzRodzaj z wiekiem z pól → polaZPodawanej('wsteczny') →
   // punkt(noweId())) → lista „po” = lista + punkt (na końcu, jak DocPro). Wynik { ok, punkt, lista } albo odmowa
@@ -2001,7 +2010,7 @@
     var z = zal(), A = z.A, L = Array.isArray(lista) ? lista : [];
     var n = A.uszkodzone(L).length;
     if (n) return odmowaOkna('uszkodzone', trescUszkodzonych(n, true));
-    var pm = pomiarOkna(pomiar), wb = wyborOkna(wybor), zlePola = odmowaPol(pm, wb);
+    var pm = pomiarOkna(pomiar), wb = wyborOkna(wybor), zlePola = odmowaPol(pm, wb) || odmowaWiekuKostnego(pm, null);
     if (zlePola) return zlePola;
     if (z.Z.zajetyMiesiac(L, pm.wiekMies)) return odmowaOkna('zajety-miesiac', tekstZajetegoWieku(A, z.Z, L, pm.wiekMies, wb.typ, wczesniejsze), ['lata', 'miesiace']);
     var kolizja = odmowaKolizji(L, pm, { rodzaj: 'wsteczny', id: null, dane: dane });
@@ -2016,7 +2025,8 @@
 
   // Edycja punktu (reguła zmiany 2026-12-02, ALGORITHMS.md P-GH-PUNKTY-ZMIANA; projekt raty 3, sekcja 5.3). Kolejność:
   // uszkodzone → punkt o String(id): brak / powtórzony → odcisk ≠ odcisk z otwarcia okna (T17) → pola bez zmian (RW-13:
-  // { ok:true, bezZmian:true }, bez zapisu) → program i preparat → wszystkie złe pola naraz (odmowaPol) → zmiana
+  // { ok:true, bezZmian:true }, bez zapisu) → program i preparat → wszystkie złe pola naraz (odmowaPol) → zmieniony wiek
+  // kostny poza zakresem (odmowaWiekuKostnego) → zmiana
   // MIESIĄCA wieku: zajetyMiesiac na liście bez punktu (dawne duble z DocPro nie blokują poprawki wartości) →
   // kolizjaPomiaru (12 A; także bez zmiany miesiąca, gdy zmienia się wzrost albo masa; dane jak w ocenWstecznego) →
   // sprawdzRodzaj(…, { pomin, wiekM }) → polaZPodawanej('karta') → punkt = kopia z nowymi polami (id, pozycja i obce pola
@@ -2033,7 +2043,7 @@
     var pm = pomiarOkna(pomiar), wb = wyborOkna(wybor);
     if (bezZmianPol(p, L, pm, wb)) return { ok: true, bezZmian: true, punkt: p, lista: L };
     if (!wb.program || !wb.preparat) return odmowaOkna('program', TEKSTY.programPusty, ['program', 'preparat']);
-    var zlePola = odmowaPol(pm, wb);
+    var zlePola = odmowaPol(pm, wb) || odmowaWiekuKostnego(pm, p.boneAge);
     if (zlePola) return zlePola;
     if (pm.wiekMies !== wiekM(p) && z.Z.zajetyMiesiac(A.usun(L, id), pm.wiekMies)) {
       return odmowaOkna('zajety-miesiac', z.Z.TEKSTY.zajetyMiesiac(pm.wiekMies), ['lata', 'miesiace']);
@@ -2390,6 +2400,9 @@
       api._ensureCurrentMeasurementInHistory(archiwum);
       const wpis = archiwum.advanced.data.measurements[0];
       if (!wpis || wpis.uid !== uid) continue;
+      // P-WIEK-KOSTNY-ODCZYT: czy dawna wartość bez daty jest z tej wizyty, widać tylko w całej jej historii pomiarów.
+      const odczyt = w.VildaTempoWzrastania?.badaniaZapisu?.(p);
+      if (odczyt && odczyt.wizyta?.zrodlo !== 'wizyta') delete wpis.boneAgeYears;
       wynik.push(wpis);
     }
     return wynik;
@@ -2397,7 +2410,7 @@
   // P-WIEK-KOSTNY-ZAPIS: jeden pomiar ma jeden wiek kostny. Punkt GH i jego wiersz historii to jeden pomiar, a liczy się
   // wartość wiersza (zasada 3). Dlatego wiek kostny zmieniony w oknie punktu przechodzi do wiersza, który ma własny.
   // Wiersz bez własnego i tak czyta go z punktu. Gdy punkt i wiersz różniły się już przed zmianą, wiersz zostaje.
-  // przed — lista punktów sprzed zmiany, nowy — punkt po zmianie. Wynik: null albo { indeks, wiekKostny }.
+  // przed — lista punktów sprzed zmiany, nowy — punkt po zmianie. Wynik: null albo { indeks, wiekKostny, pomiar }; pomiar — opis dla P-WIEK-KOSTNY-ODCZYT.
   function kostnyWiersza(przed, nowy, wiersze) {
     const historia = w.VildaGrowthHistory, stare = punktyOId(przed, nowy?.id);
     if (stare.length !== 1 || !w.VildaGrowthMode?.pro() || !historia?.tempoMeasurements) return null;
@@ -2413,7 +2426,8 @@
     const indeks = wiersze.findIndex(pasuje);
     if (indeks < 0 || wiersze.filter(pasuje).length !== 1) return null;
     const wlasny = lata(wiersze[indeks].boneAgeYears);
-    return wlasny === null || wlasny === jest || byl !== null && wlasny !== byl ? null : { indeks, wiekKostny: jest };
+    return wlasny === null || wlasny === jest || byl !== null && wlasny !== byl ? null
+      : { indeks, wiekKostny: jest, pomiar: { years: jest, uid: pomiar.uid || null, atAgeMonths: pomiar.ageMonths } };
   }
   // Kopie pomiaru punktu w ładunku poprawki (decyzja właściciela 2026-12-04, 10 A; kanał „poprawka”, w zbudujPoprawke):
   // payload.intake.history według planKopii — ta sama reguła co kanał „wizyta”
@@ -2507,6 +2521,14 @@
       payload.advanced.data ??= {};
       payload.advanced.data.measurements = [...reczne, ...brakujace].sort((a, b) => a?.ageMonths - b?.ageMonths);
     }
+    // P-WIEK-KOSTNY-ODCZYT: przed zmianą punktu karta spisuje pomiary z dawną wartością bez daty, jak przy „Edytuj” w Historii.
+    const kontekst = w.VildaBoneAge?.correctedPoints?.(row.payload, bazowa, ocena.lista, kostny && kostny.pomiar);
+    if (kontekst) {
+      payload.advanced ??= {};
+      payload.advanced.data ??= {};
+      payload.advanced.boneAgeContext = kontekst;
+      payload.advanced.data.boneAgeContext = kopiaDanych(kontekst);
+    }
     return { ok: true, payload: payload, ocena: ocena };
   }
   // Kontekst danych reguł 10 A i 12 A z zapisanych wizyt pacjenta pid (kanał „poprawka”; kanał „wizyta” — daneKanaluWizyty
@@ -2536,16 +2558,16 @@
     var u = row.payload.user || {};
     return dzien(u.measuredAtISO) || (row.origin === 'explicit' || row.dateSource === 'measuredAt' ? dzien(row.clinicalDateISO) : null);
   }
-  // Wiek kostny pomiaru wizyty w historii — wyłącznie z kontekstu badania (boneAgeContext) z miesiąca wieku pomiaru (P-2,
-  // P-WIEK-KOSTNY-WIZYTA). Wizyta w dawnym formacie (bez kontekstu): advanced.boneAgeYears mogło przejść z badania
-  // wcześniejszej wizyty, więc bez wieku kostnego (pole opcjonalne zostaje puste). Inaczej niż pomiarZSnapshotu otwartej
-  // wizyty (VildaBoneAge.currentYearsFor z zapasem dawnego formatu, jak monitor DocPro).
+  // Wiek kostny pomiaru wizyty — otwartej (pomiarZSnapshotu) i zapisanej — wyłącznie z kontekstu badania (boneAgeContext)
+  // z miesiąca wieku pomiaru i ze znanym czasem oznaczenia (P-2, P-WIEK-KOSTNY-WIZYTA, P-WIEK-KOSTNY-ODCZYT:
+  // VildaBoneAge.visitYearsFor). Dawna wartość bez daty mogła przejść z badania wcześniejszej wizyty, więc nie trafia do
+  // punktu tej wizyty (pole opcjonalne zostaje puste).
   function wiekKostnyWizyty(advanced, wiek) {
     var B = w.VildaBoneAge, a = Object(advanced) === advanced ? advanced : null;
     var ctx = a ? (a.boneAgeContext || (Object(a.data) === a.data ? a.data.boneAgeContext : null)) : null;
-    if (!ctx || !(wiek > 0) || !B || typeof B.currentYearsFor !== 'function') return null;
+    if (!ctx || !(wiek > 0) || !B || typeof B.visitYearsFor !== 'function') return null;
     try {
-      var bk = B.currentYearsFor({ boneAgeContext: ctx }, wiek);
+      var bk = B.visitYearsFor({ boneAgeContext: ctx }, wiek);
       return typeof bk === 'number' && isFinite(bk) ? bk : null;
     } catch (e) { return null; }
   }
@@ -2560,9 +2582,16 @@
   // i zapisanych wierszy karty zastąpionych bieżącą kartą Startu — pominietyWiersz, 5A13 12 — nie może zabrać pomiaru
   // innej wizyty o tych samych wartościach; sama lista do wyboru zostaje bez zmian, 5A13 13). Miesiąc z punktem leczenia
   // na liście (opcje.pomin — String(id) punktu pominiętego) — wiersz nieaktywny z Z.TEKSTY.zajetyMiesiac. Najnowsze (wiek)
-  // na górze. Wiersz:
+  // na górze. P-WIEK-KOSTNY-ODCZYT: pomiar z identyfikatorem, który ma też wiersz karty najnowszej wizyty, bierze wiek
+  // kostny z tego wiersza, także pusty (późniejsza poprawka zastępuje wartość dawnej wizyty; pomiar samej najnowszej wizyty
+  // zostaje przy swoim polu). Kopia dawnej wartości bez daty nie jest badaniem tego pomiaru, więc wiersz jej nie podaje.
+  // Pomiar, którego identyfikator nosi punkt leczenia z listy, jest zajęty także w innym miesiącu
+  // (TEKSTY.zajetyPomiar). Tekst wiersza kończy wiek kostny, gdy wybór go wpisze. Wiersz:
   // { zrodlo, visitId, zrodla, dataISO, wiekMies, wzrost, masa, wiekKostny, zajety, powod, tekst „DD.MM.RRRR · L l. M mies. ·
-  // wzrost cm · masa kg”, pola (napisy do pól okna) }.
+  // wzrost cm · masa kg[ · wiek kostny L l.]”, pola (napisy do pól okna) }.
+  function punktPomiaru(lista, uid) {
+    return pustePole(uid) ? null : obiekty(lista).filter(function (p) { return p.measurementUid === uid; })[0] || null;
+  }
   function wierszeHistorii(wizyty, pid, lista, opcje) {
     var z = zal(), Z = z.Z, o = opcje || {}, wlasne = [], byly = Object.create(null);
     (Array.isArray(wizyty) ? wizyty : []).forEach(function (row) {
@@ -2601,25 +2630,37 @@
     });
     var a = najnowsza && najnowsza.payload.advanced, dane = a && a.data;
     var wiersze = dane && Array.isArray(dane.measurements) ? dane.measurements : (Array.isArray(dane) ? dane : []);
+    var kostneWierszy = new Map(), T = w.VildaTempoWzrastania;
+    var kopie = (najnowsza && T && T.badaniaZapisu ? T.badaniaZapisu(najnowsza.payload).doWskazania : null) || [];
     wiersze.forEach(function (r) {
       if (Object(r) !== r || r.ghSync || !pustePole(r.ghId)) return;
       var am = Z.liczba(r.ageMonths), ay = Z.liczba(r.ageYears), bk = Z.liczba(r.boneAgeYears);
+      bk = bk > 0 && bk <= 20 && !kopie.some(function (k) { return k.pomiar === r || !pustePole(r.uid) && k.uid === r.uid; }) ? bk : null;
+      // Dwa wiersze z jednym identyfikatorem nie wskazują jednego pomiaru.
+      if (!pustePole(r.uid)) kostneWierszy.set(r.uid, kostneWierszy.has(r.uid) ? undefined : bk);
       dodaj({ zrodlo: 'karta', visitId: najnowsza.visitId, dataISO: dzien(r.dateISO), dzien: dzien(r.dateISO), uid: r.uid,
         wiekMies: am != null ? Math.round(am) : (ay != null ? Math.round(ay * 12) : null), wzrost: Z.liczba(r.height),
-        masa: Z.liczba(r.weight), wiekKostny: bk != null && bk > 0 ? bk : null });
+        masa: Z.liczba(r.weight), wiekKostny: bk });
+    });
+    kandydaci.forEach(function (k) {
+      var bk = kostneWierszy.get(k.uid);
+      if (bk !== undefined && !k.zrodla.some(function (x) { return x.zrodlo === 'wizyta' && x.visitId === najnowsza.visitId; })) k.wiekKostny = bk;
     });
     var zajete = obiekty(lista);
     if (Object.prototype.hasOwnProperty.call(o, 'pomin')) zajete = zajete.filter(function (p) { return String(p.id) !== String(o.pomin); });
     return kandydaci.slice().sort(function (x, y) {
       return y.wiekMies - x.wiekMies || (y.dataISO || '').localeCompare(x.dataISO || '') || x.kolejnosc - y.kolejnosc;
     }).map(function (k) {
-      var zajety = Z.zajetyMiesiac(zajete, k.wiekMies);
+      var zPunktem = punktPomiaru(zajete, k.uid);
+      var powod = Z.zajetyMiesiac(zajete, k.wiekMies) ? Z.TEKSTY.zajetyMiesiac(k.wiekMies)
+        : (zPunktem ? TEKSTY.zajetyPomiar(wiekPunktu(zPunktem)) : null);
       var pola = { lata: String(Math.floor(k.wiekMies / 12)), miesiace: String(k.wiekMies % 12), wzrost: miara(k.wzrost),
         masa: miara(k.masa), wiekKostny: tekstPola(k.wiekKostny) };
-      var tekst = [k.dataISO ? dataTekstu(k.dataISO) : null, wiekTekstM(k.wiekMies), pola.wzrost + ' cm', pola.masa + ' kg']
+      var tekst = [k.dataISO ? dataTekstu(k.dataISO) : null, wiekTekstM(k.wiekMies), pola.wzrost + ' cm', pola.masa + ' kg',
+        k.wiekKostny == null ? null : TEKSTY.wiekKostnyPunktu(miara(k.wiekKostny))]
         .filter(function (x) { return x != null; }).join(' · ');
       var wynik = { zrodlo: k.zrodlo, visitId: k.visitId, zrodla: k.zrodla, dataISO: k.dataISO, wiekMies: k.wiekMies, wzrost: k.wzrost, masa: k.masa,
-        wiekKostny: k.wiekKostny, zajety: zajety, powod: zajety ? Z.TEKSTY.zajetyMiesiac(k.wiekMies) : null, tekst: tekst, pola: pola };
+        wiekKostny: k.wiekKostny, zajety: !!powod, powod: powod, tekst: tekst, pola: pola };
       // dataISO na etykiecie może oznaczać wizytę. Do obliczeń służy wyłącznie dzień pomiaru.
       if (k.dzien) wynik.dateISO = k.dzien;
       if (k.uid) wynik.measurementUid = k.uid;
@@ -3688,6 +3729,14 @@
         rozny.dataset.ghPointsMeasureDiffers = '';
         root.appendChild(rozny);
       }
+      // P-WIEK-KOSTNY-ODCZYT: dwa różne wieki kostne jednego pomiaru — nad tabelą, z wartościami i tą, która się liczy; dopisek
+      // także przy punkcie (tabela). To tylko odczyt: niczego nie zmienia i nie zatrzymuje zapisu.
+      var wieki = wiekiListy(we, pid);
+      if (wieki) w.VildaGhPunkty.wiekKostny.rozbieznosci(wieki).forEach(function (k) {
+        var roznyWiek = el('p', 'vpt-ghp-warn', w.VildaGhPunkty.wiekKostny.opis(k));
+        roznyWiek.dataset.ghPointsBoneAgeDiffers = '';
+        root.appendChild(roznyWiek);
+      });
       // Stan „+” (projekt raty 3, sekcja 3): powtórzony identyfikator na liście — ostrzeżenie nad tabelą (M 4: z wiekiem
       // punktów; poza otwartą wizytą — gdzie naprawić), „Napraw identyfikatory” pod nim, „Edytuj” nieaktywne (przy aktywnych
       // zmianach opisane tym ostrzeżeniem), wsteczny aktywny; wiersze tych punktów z dopiskiem „ten sam identyfikator”.
@@ -3706,7 +3755,7 @@
       }
       // WK 4: punkty w jednym wieku — ostrzeżenie (z informacją, gdzie połączyć) i „Połącz punkty z {wiek}” pod nim.
       var tenSamWiek = blokLaczenia(c, root, stan, whyId);
-      if (we.gotowe) root.appendChild(tabela(c, lista, wszystkie, idTej, tableId, titleId, edycja, uniewaznione, powtorzone, tenSamWiek));
+      if (we.gotowe) root.appendChild(tabela(c, lista, wszystkie, idTej, tableId, titleId, edycja, uniewaznione, powtorzone, tenSamWiek, wieki));
     }
 
     // Nowy komunikat czeka, aż blok przestanie się przebudowywać (SPOKOJ_MS bez przebudowy pacjenta) i wyjdzie ze stanu
@@ -3957,10 +4006,22 @@
     return komorki;
   }
 
+  // Wieki kostne pomiarów punktów listy (VildaGhPunkty.wiekKostny): lista robocza — z otwartego formularza, więc ostrzeżenie
+  // znika po poprawce; wersja pokazana — z zapisu, tym samym odczytem co kafel karty GH (VildaKartaGh). Null — tryb Free
+  // albo bez modułu: lista jak dotąd, z wartościami zapisanymi w punktach.
+  function wiekiListy(we, pid) {
+    var A = w.VildaGhPunkty, K = w.VildaKartaGh;
+    try {
+      if (we.zrodlo === 'wizyta') return A.wiekKostny.listy(we.lista);
+      return K && typeof K.wiekiKostne === 'function' ? K.wiekiKostne(pid) : null;
+    } catch (e) { return null; }
+  }
+
   // idTej — String(id) punktu „ta wizyta” (punktDodanyWWizycie; V, decyzje 2026-12-10) albo null: bez odznaki.
   // powtorzone — punkty o powtórzonym identyfikatorze (M 4): dopisek „ten sam identyfikator” pod wiekiem.
   // tenSamWiek — punkty w jednym wieku z innym punktem (WK 4): dopisek „ten sam wiek” pod wiekiem.
-  function tabela(c, lista, wszystkie, idTej, tableId, titleId, edycja, uniewaznione, powtorzone, tenSamWiek) {
+  // wieki — wiekiListy: wiek kostny pomiaru punktu i rozbieżność (P-WIEK-KOSTNY-ODCZYT) albo null.
+  function tabela(c, lista, wszystkie, idTej, tableId, titleId, edycja, uniewaznione, powtorzone, tenSamWiek, wieki) {
     var t = el('table', 'vpt-ghp-table');
     t.id = tableId; t.setAttribute('aria-labelledby', titleId); t.setAttribute('role', 'table');
     var th = el('thead'), tr = el('tr');
@@ -4012,10 +4073,19 @@
         r.dataset.ghPointSameAge = '';
         tw.appendChild(el('span', 'vpt-ghp-dup', TEKSTY.tenSamWiek));
       }
-      // Wiek kostny pod pomiarem, na wąskim ekranie obok preparatu w trzeciej linii.
-      if (wl.wiekKostny) {
-        komorki.pomiar.appendChild(el('span', 'vpt-ghp-dop', wl.wiekKostny));
-        komorki.preparat.appendChild(el('span', 'vpt-ghp-c-dop', wl.wiekKostny));
+      // Wiek kostny pod pomiarem, na wąskim ekranie obok preparatu w trzeciej linii: własny punktu, a bez niego jego
+      // pomiaru, ze źródłem. Różny w dwóch miejscach — także dopisek z drugą wartością.
+      var wk = wieki && wieki.get(p), dopWieku = wl.wiekKostny || (wk && wk.lata != null
+        ? TEKSTY.wiekKostnyPunktu(miara(wk.lata)) + (wk.skad ? ' (' + TEKSTY.zrodloWieku[wk.skad] + ')' : '') : '');
+      var roznyWk = wk ? w.VildaGhPunkty.wiekKostny.dopisek(p, wk) : '';
+      if (dopWieku) {
+        komorki.pomiar.appendChild(el('span', 'vpt-ghp-dop' + (wl.wiekKostny ? '' : ' vpt-ghp-dop-long'), dopWieku));
+        komorki.preparat.appendChild(el('span', 'vpt-ghp-c-dop', dopWieku));
+      }
+      if (roznyWk) {
+        r.dataset.ghPointBoneAgeDiffers = '';
+        komorki.pomiar.appendChild(el('span', 'vpt-ghp-dop vpt-ghp-dop-long vpt-ghp-dop-warn', roznyWk));
+        komorki.preparat.appendChild(el('span', 'vpt-ghp-c-dop vpt-ghp-dop-warn', roznyWk));
       }
       if (zAkcjami) {
         // „Edytuj” (R1:92 — przycisk tekstowy; do 800 px bloku i na telefonie — link na końcu drugiej linii, R7:53). Nazwa
@@ -4775,7 +4845,7 @@
   function wybierzZHistoriiKursu(o, b) {
     var s = o.historia, x = o.historiaWiersze ? o.historiaWiersze[Number(b.dataset.ghHistoryIndex)] : null;
     if (!s || !x || x.zajety || o.zapisywanie || !tozsamoscHistorii(o)) return;
-    if (w.VildaGhPunktZWiersza.zajetyMiesiac(obiekty(o.lista), x.wiekMies)) return;
+    if (w.VildaGhPunktZWiersza.zajetyMiesiac(obiekty(o.lista), x.wiekMies) || punktPomiaru(o.lista, x.measurementUid)) return;
     if (!o.zHistoriiKursu) o.zHistoriiKursu = {};
     o.zHistoriiKursu[s] = x;
     ['lata', 'miesiace', 'wzrost', 'masa'].forEach(function (k) {
@@ -5497,7 +5567,7 @@
   function wybierzZHistorii(o, b) {
     var x = o.historiaWiersze ? o.historiaWiersze[Number(b.dataset.ghHistoryIndex)] : null;
     if (!x || x.zajety || o.zapisywanie || o.potwierdzenie || !tozsamoscHistorii(o)) return;
-    if (w.VildaGhPunktZWiersza.zajetyMiesiac(obiekty(o.lista), x.wiekMies)) return;
+    if (w.VildaGhPunktZWiersza.zajetyMiesiac(obiekty(o.lista), x.wiekMies) || punktPomiaru(o.lista, x.measurementUid)) return;
     o.zHistorii = x;
     o.zWiersza = null;
     POLA_POMIARU_OKNA.forEach(function (k) {
@@ -7655,9 +7725,10 @@
   w.addEventListener('pagehide', function () { if (okno) zamknijWymuszone(okno, false, true); });
   // Pomiar wizyty zmienia się w Analizie bez zdarzenia wizyty — stan bloku przelicza się przy polach pomiaru.
   var POLA_POMIARU = { height: 1, weight: 1, advBoneAge: 1, age: 1, ageMonths: 1 };
+  // Wiersz historii pomiarów — ostrzeżenie o dwóch wiekach kostnych pomiaru punktu (P-WIEK-KOSTNY-ODCZYT).
   function zmianaPomiaru(event) {
     var t = event && event.target;
-    if (t && t.id && POLA_POMIARU[t.id] === 1 && bloki.size) zaplanujRysowanie();
+    if (t && bloki.size && (t.id && POLA_POMIARU[t.id] === 1 || typeof t.closest === 'function' && t.closest('#advMeasurements .measure-row'))) zaplanujRysowanie();
   }
   d.addEventListener('input', zmianaPomiaru, true);
   d.addEventListener('change', zmianaPomiaru, true);

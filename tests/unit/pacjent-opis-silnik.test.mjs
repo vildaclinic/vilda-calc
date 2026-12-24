@@ -428,6 +428,13 @@ describe('Rozjazd prognozy w czasie — etap 4', () => {
     expect(zdanie(wynik, 'prognozaDryf')).not.toMatch(/istotn|znamienn|nieprawidłow/i);
   });
 
+  it('druga ocena sprzed ostatniego pomiaru ma podany wiek, żeby nie wyglądała na dzisiejszą prognozę', () => {
+    const g = srodowisko({ 'HT|132': -0.4, 'HT|144': -0.5 });
+    const { wynik } = opis(g, { measurements: [{ ageMonths: 132, height: 138 }], currentAgeMonths: 144, currentHeight: 141, sex: 'M', source: 'OLAF' },
+      { predictionDrift: { ...DRYF, last: { ageMonths: 114, cm: 168 } } });
+    expect(zdanie(wynik, 'prognozaDryf')).toContain('w porównaniu z oceną w wieku 8 lat (176 cm → 168 cm w wieku 9 lat i 6 miesięcy)');
+  });
+
   it('wzrost prognozy opisany tym samym wzorem, w drugą stronę', () => {
     const g = srodowisko({ 'HT|132': -0.4, 'HT|144': -0.5 });
     const { wynik } = opis(g, {
