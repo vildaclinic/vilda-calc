@@ -61827,6 +61827,63 @@ i zdjęcie blokady), `tests/unit/zmiana-planu-okno.test.mjs` (teksty i przyciski
 decyzja właściciela z 2026-12-22 (wariant „odizolować i zapytać o odrzucenie” oraz pytanie
 od razu po otwarciu strony: „Odrzuć szkic” albo „Zostaw”).
 
+### P-PRO-HISTORY • Karta czytana w chwili ustalenia planu (P-ODCZYT-PLAN, 2026-12-24)
+
+**Problem.** Po otwarciu strony aplikacja równocześnie ustala plan konta (bezpłatny albo
+PRO) i czyta z sejfu kartę wczytanego pacjenta. Od 2026-12-18 (#1362) odczyt, w trakcie
+którego plan się ustalił, kończył się błędem „Wizyta uległa zmianie”, choć karta się nie
+zmieniła. Część miejsc nie czytała karty drugi raz, więc do przeładowania strony albo
+ponownego wczytania pacjenta działała tak, jakby karty nie było. Zależało to od kolejności
+zdarzeń w danej chwili, więc błąd pojawiał się losowo. Tak samo działało odnowienie planu PRO.
+
+**Zasada.** Zmiana planu nie przerywa odczytu karty. Wszystkie wersje karty przechodzą
+przez jeden plan: ten, który obowiązuje na końcu odczytu, już po wczytaniu profilu pacjenta.
+- Konto Free i konto PRO widzą to samo co dotąd. PRO nie dostaje tabeli z kalkulatora
+  podstawowego, także gdy plan zmienił się między odczytem dwóch wersji karty.
+- Zapis zostaje w planie, w którym go zaczęto. Gdy plan zmieni się w trakcie odczytu
+  poprzedzającego zapis, aplikacja nadal odrzuca zapis i poprawkę wizyty, scalanie kart oraz
+  przypięcie i przywrócenie wersji. Dane kartoteki (nazwisko, data urodzenia, płeć, rodzice)
+  są w obu planach takie same, więc ich zapis nie jest już z tego powodu odrzucany.
+- Poprawka zapisana zaraz po odczycie nie gubi tabeli z kalkulatora podstawowego konta Free.
+  Wcześniej, w teście z wymuszoną kolejnością, tabela ginęła, gdy plan ustalił się w chwili
+  czytania profilu pacjenta.
+- Blokada sejfu i zmiana konta nadal przerywają odczyt.
+- Bez zmian zostają oś czasu w Karcie i lista kosza. Po zmianie planu odrzucają odczyt,
+  a ich widoki czytają dane ponownie.
+
+**Wpływ kliniczny: TAK.** Zmienia się to, czy strona ma dane z karty. Wzory, normy, progi,
+jednostki i zaokrąglenia bez zmian. Dotyczy to:
+- „Jednostek laboratoryjnych” (Free i PRO): bez karty wynik był przeliczany bez płci,
+  wieku, wieku ciążowego i stadium pokwitania, więc bez zakresu, oceny, ostrzeżenia
+  o wyniku znacznie powyżej zakresu i wykresu „Hormony w ciągu życia”;
+- Startu na koncie Free: brakowało karty „Porównanie z poprzednim pomiarem” z tempem
+  wzrastania i prognozą, a dane o pokwitaniu z karty były niedostępne;
+- „Klirensu”: mogło brakować daty ostatniej masy z karty i potwierdzenia pacjenta;
+- list zadań: pacjent, którego nazwisko czytano w tej chwili, był pomijany.
+Siatki dla zespołu Downa wracały same, bo ich moduł czyta kartę jeszcze raz po odtworzeniu
+sesji. Centyle bieżącego pomiaru się nie zmieniały.
+
+**Przykład (osoba fikcyjna).** Dziewczynka, 11 l. 1 mies., Tanner 3, konto Free.
+
+| Miejsce | Gdy plan ustalił się w trakcie odczytu, przed zmianą | Po zmianie |
+|---|---|---|
+| „Jednostki laboratoryjne”, LH 3 IU/l | „Płeć niepodana · wiek niepodany”, bez zakresu | zakres do 11,7 IU/l, „Nie przekracza górnej granicy” |
+| „Jednostki laboratoryjne”, estradiol 30 pg/ml | „Brak zakresu referencyjnego estradiolu…” | zakres 0–221 pmol/l, „w zakresie normy” |
+| Start, nowa wizyta 144,5 cm i 36 kg po wizycie 142 cm i 33 kg | brak porównania | +2,5 cm, +3,0 kg, tempo 5,0 cm/rok |
+
+Druga fikcyjna pacjentka, 8 l. 1 mies., LH 3 IU/l w „Jednostkach laboratoryjnych”: przed zmianą
+wynik bez zakresu i bez ostrzeżenia, po zmianie zakres do 0,3 IU/l i „Uwaga — znacznie powyżej
+zakresu referencyjnego”.
+
+**Wcześniejsze zapisy.** Bez zmian. Błąd dotyczył odczytu i nie zapisywał niczego do karty.
+
+Testy: `tests/unit/odczyt-plan-sejf.test.mjs` (odczyt w chwili zmiany planu, zmiana między
+wersjami karty i w trakcie odczytu profilu, poprawka zaraz po odczycie, blokada i zmiana konta,
+odrzucone zapisy), `tests/unit/odczyt-plan-vault-boundary.test.mjs` (warstwa sejfu),
+`tests/e2e/odczyt-karty-ustalenie-planu.spec.mjs` („Jednostki laboratoryjne” Free i PRO,
+Start Free; kolejność wymuszona). Warstwa: `tools/odczyt-plan-vault-delta.mjs`.
+Status: naprawa błędu, bez nowych reguł klinicznych.
+
 ### Ręczne pomiary z różnych dni po korekcie w Karcie pacjenta
 
 „Popraw pomiar” w Karcie pacjenta zapisuje dzień i identyfikator obserwacji.

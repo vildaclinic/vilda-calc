@@ -2,12 +2,25 @@
 
 Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii `vilda-calc` (`audyt`, `main` i 73 gałęzie) oraz prywatnych repozytoriów właściciela dostępnych przez GitHub (P-ZRODLA, polecenie właściciela 2026-09-29).
 
+## P-ODCZYT-PLAN w sejfie (24.12.2026)
+
+Najbardziej zewnętrzna warstwa łańcucha to `tools/odczyt-plan-vault-delta.mjs`.
+Działa po P-LACZENIE-POMIAROW (baza `9972f631…`); nakłada ją i zdejmuje
+`tools/session-restore-vault-delta.mjs`. W odczycie karty (`ct`) przenosi rzut wersji
+na plan konta (`GrowthClinical`) za ostatnie oczekiwanie. Karta czytana razem z profilem
+(`ProfileReadCard` i `ProfilePublicPatient`) robi ten rzut dopiero po odczycie profilu. Odczyty na potrzeby zapisu
+(`Bpz_czytaj`, `Bzw_przypnij`) same sprawdzają, czy plan się nie zmienił.
+Podstawienia są zapisane wprost w narzędziu. Warstwa odtwarza poprzedni obraz bajt
+w bajt. Polecenia zapisu i kontroli są te same co niżej. Blok natywny bez zmian.
+Reguła: P-ODCZYT-PLAN w `docs/clinical/ALGORITHMS.md`. Testy:
+`tests/unit/odczyt-plan-sejf.test.mjs` i `tests/unit/odczyt-plan-vault-boundary.test.mjs`.
+
 ## P-LACZENIE-POMIAROW w sejfie (24.12.2026)
 
-Najbardziej zewnętrzna warstwa łańcucha to `tools/laczenie-pomiarow-vault-delta.mjs`.
-Działa po P-BRAMA-WIEK-DZIEN. Jej baza ma SHA-256
+Warstwa `tools/laczenie-pomiarow-vault-delta.mjs` działa po P-BRAMA-WIEK-DZIEN,
+a nad nią leży tylko P-ODCZYT-PLAN. Jej baza ma SHA-256
 `1d59720cccaa23b32260100bd3d5f601a4411b339f3dc7a3876ea5128486a1c6`.
-`tools/session-restore-vault-delta.mjs` nakłada ją ostatnią i zdejmuje pierwszą.
+Nakłada ją i zdejmuje `tools/session-restore-vault-delta.mjs`.
 Czytelnym źródłem reguły (`GrowthMissingRows` i `GrowthSameRow`) jest
 `tools/laczenie-pomiarow-vault.fragment.txt`. Zastępuje ona w PRO funkcję `GrowthMergeKey`
 w dwóch miejscach: przy łączeniu kart pacjenta (`Bsc2`) i w ochronie wcześniejszych pomiarów
@@ -21,7 +34,7 @@ i `tests/e2e/scalanie-duplikatow.spec.mjs`.
 ## P-BRAMA-WIEK-DZIEN w sejfie (23.12.2026)
 
 Warstwa `tools/measurement-age-day-vault-delta.mjs` działa po P-ZGODNA-KOPIA,
-a nad nią leży tylko P-LACZENIE-POMIAROW. Jej baza ma SHA-256
+a nad nią leżą P-LACZENIE-POMIAROW i P-ODCZYT-PLAN. Jej baza ma SHA-256
 `1477a8f3d50b6040fbd6299dc8cddcaef5750c5f260a4a1b9507667077783cc4`.
 Nakłada ją i zdejmuje `tools/session-restore-vault-delta.mjs`.
 Czytelnym źródłem wszystkich funkcji `Measurement…`, których używa brama zapisu P14
@@ -37,7 +50,8 @@ niżej. Blok natywny bez zmian. Teksty okna są w czytelnym bloku `vilda_auth_ui
 ## P-ZGODNA-KOPIA w sejfie (24.12.2026)
 
 Warstwa `tools/zgodna-kopia-vault-delta.mjs` działa po P-PARA-POMIARU (baza
-`8f3666a0…`), a nad nią leżą P-BRAMA-WIEK-DZIEN i P-LACZENIE-POMIAROW. Nakłada ją i zdejmuje
+`8f3666a0…`), a nad nią leżą P-BRAMA-WIEK-DZIEN, P-LACZENIE-POMIAROW
+i P-ODCZYT-PLAN. Nakłada ją i zdejmuje
 `tools/session-restore-vault-delta.mjs`. Zmienia tylko przegląd „Sprawdź pomiary”
 i identyfikatory rozpoznanych wierszy (`VildaGrowthHistory`: `review` i `clinical`)
 oraz ich rozpoznanie w bramie zapisu (`BbaDawny`).
@@ -49,8 +63,8 @@ same co niżej. Blok natywny bez zmian. Testy: `tests/unit/zgodna-kopia-pomiaru.
 ## P-PARA-POMIARU w sejfie (23.12.2026)
 
 Warstwa `tools/para-pomiaru-vault-delta.mjs` działa po P-WIEK-KOSTNY-ZAPIS
-(baza `c52cbcc9…`), a nad nią leżą P-ZGODNA-KOPIA, P-BRAMA-WIEK-DZIEN
-i P-LACZENIE-POMIAROW.
+(baza `c52cbcc9…`), a nad nią leżą P-ZGODNA-KOPIA, P-BRAMA-WIEK-DZIEN,
+P-LACZENIE-POMIAROW i P-ODCZYT-PLAN.
 Wszystkie nakłada i zdejmuje
 `tools/session-restore-vault-delta.mjs`. W bramie zapisu P14 (`Bb6`) dodaje jedno wywołanie funkcji `BpaKopie`
 i przekazuje jej decyzję formularzowi w polu `kopia` przyjętego pomiaru. O kopii rozstrzyga `MeasurementIntakeCopy`
@@ -64,7 +78,8 @@ i `tests/unit/para-pomiaru-vault-boundary.test.mjs`.
 
 Warstwa `tools/wiek-kostny-zapis-vault-delta.mjs` działa po „Kopii pomiaru w spożyciu
 przy korekcie w Karcie” (baza `61c5fb1c…`), a nad nią leżą P-PARA-POMIARU, P-ZGODNA-KOPIA,
-P-BRAMA-WIEK-DZIEN i P-LACZENIE-POMIAROW. Wszystkie nakłada i zdejmuje `tools/session-restore-vault-delta.mjs`. Zmienia bramę zapisu P14
+P-BRAMA-WIEK-DZIEN, P-LACZENIE-POMIAROW i P-ODCZYT-PLAN. Wszystkie nakłada i zdejmuje
+`tools/session-restore-vault-delta.mjs`. Zmienia bramę zapisu P14
 (`Bb6`), przegląd „Sprawdź pomiary” (`VildaGrowthHistory.review` i `resolve`)
 i dodaje funkcje `BbaLata`, `BbaZ`, `BbaJeden`, `BbaDawny` i `BbaWizyta`,
 których czytelnym źródłem jest `tools/wiek-kostny-zapis-vault.fragment.txt`.
@@ -78,7 +93,7 @@ Czytelnym źródłem aktualnej funkcji `VildaGrowthHistory.tempoMeasurements`
 w `vilda_vault.js` jest `tools/tempo-gh-kopia-vault.fragment.txt`. Narzędzie
 `tools/tempo-gh-kopia-vault-delta.mjs` nakłada warstwę, nad którą leżą kolejno
 „Kopia pomiaru w spożyciu przy korekcie w Karcie”, P-WIEK-KOSTNY-ZAPIS,
-P-PARA-POMIARU, P-ZGODNA-KOPIA, P-BRAMA-WIEK-DZIEN i P-LACZENIE-POMIAROW. Warstwa
+P-PARA-POMIARU, P-ZGODNA-KOPIA, P-BRAMA-WIEK-DZIEN, P-LACZENIE-POMIAROW i P-ODCZYT-PLAN. Warstwa
 działa po warstwie przywracania sesji (baza `aef299c5…`), zastępuje
 fragment z `tools/tempo-vault-history.fragment.txt`, wiersze osi czasu
 Historii (`MeasurementTimeline`, `MeasurementTimelineVelocity`
@@ -106,7 +121,7 @@ Czytelnym źródłem funkcji `MeasurementIntakeCopy` w `vilda_vault.js` jest
 `tools/intake-copy-correction-vault.fragment.txt`. Narzędzie
 `tools/intake-copy-correction-vault-delta.mjs` nakłada się na wynik warstwy P-TEMPO-GH-KOPIA (baza `9130a999…`, wynik
 `61c5fb1c…`), a nad nią leżą P-WIEK-KOSTNY-ZAPIS,
-P-PARA-POMIARU, P-ZGODNA-KOPIA, P-BRAMA-WIEK-DZIEN i P-LACZENIE-POMIAROW. Zmienia też wskazanie kopii
+P-PARA-POMIARU, P-ZGODNA-KOPIA, P-BRAMA-WIEK-DZIEN, P-LACZENIE-POMIAROW i P-ODCZYT-PLAN. Zmienia też wskazanie kopii
 w osi czasu (`intakeCopy`) oraz `MeasurementMutation`, `MeasurementEdit`
 i `MeasurementRemove`. Reguła: „K13 w Karcie pacjenta” w `docs/clinical/ALGORITHMS.md`.
 
@@ -5002,8 +5017,9 @@ kopii pomiaru w spożyciu (`tools/intake-copy-correction-vault-delta.mjs`),
 P-WIEK-KOSTNY-ZAPIS (`tools/wiek-kostny-zapis-vault-delta.mjs`),
 P-PARA-POMIARU (`tools/para-pomiaru-vault-delta.mjs`),
 P-ZGODNA-KOPIA (`tools/zgodna-kopia-vault-delta.mjs`),
-P-BRAMA-WIEK-DZIEN (`tools/measurement-age-day-vault-delta.mjs`)
-i P-LACZENIE-POMIAROW (`tools/laczenie-pomiarow-vault-delta.mjs`).
+P-BRAMA-WIEK-DZIEN (`tools/measurement-age-day-vault-delta.mjs`),
+P-LACZENIE-POMIAROW (`tools/laczenie-pomiarow-vault-delta.mjs`)
+i P-ODCZYT-PLAN (`tools/odczyt-plan-vault-delta.mjs`).
 Sprawdzenie odtwarzalności: `node tools/pro-growth-vault-delta.mjs` oraz
 `node tools/check_clinical_workspace_boundary.mjs`. Blok natywny bez zmian.
 Kontrole FS2–FS2k, `auth-boot-readiness.test.mjs`, `przerwana-praca-adapter.test.mjs`
