@@ -38945,12 +38945,15 @@ do jego decyzji reguła modułu ryzyka zostaje bez zmian.
   pusta (P-PRO-HISTORY), więc wizyta ma swój pomiar, a wynik na ekranie się nie zmienia. Poniżej 19 lat jest jak
   u dziecka. Kobieta, 168 cm, 61 kg w wieku 18 l. 6 mies., po 3 mies. 54 kg → 1263 kcal/d i „Szybki spadek masy”;
   do SW 1.1.856 bez wyniku.
+  [Od P-SPOZYCIE-DOROSLY następna wizyta osoby dorosłej w PRO zachowuje wcześniejsze pomiary, więc wynik i ostrzeżenie
+  mogą się pojawić tak jak u dziecka.]
 - Dotąd zapis zależał od sposobu wpisania. Wzrost, a po nim masa, wpisane cyfra po cyfrze rozwijały kartę i pomiar był
   zapisywany. Masa wpisana przed wzrostem (taka jest kolejność pól na stronie) albo wartości wstawione w całości
   zostawiały `null`. Teraz zapis jest zawsze taki sam.
-- Karta się nie rozwija, a tabela na ekranie zostaje pusta do ponownego wczytania wizyty. Stan „Zapisano” działa jak
-  dotąd. Poprawka i usunięcie pomiaru w Karcie obejmują też ten wiersz (P-PRO-HISTORY, K13). Wyjątek K13 zostaje: gdy
-  tabela ma kilka pomiarów z tego miesiąca wieku, poprawka obejmuje tylko „Wzrastanie”, a okno poprawki o tym pisze.
+- Karta się nie rozwija, a tabela na ekranie zostaje pusta do ponownego wczytania wizyty. Od 18 lat bieżący pomiar jest
+  w tabeli także przy zamkniętej karcie (P-SPOZYCIE-DOROSLY). Stan „Zapisano” działa jak dotąd. Poprawka i usunięcie
+  pomiaru w Karcie obejmują też ten wiersz (P-PRO-HISTORY, K13). Wyjątek K13 zostaje: gdy tabela ma kilka pomiarów
+  z tego miesiąca wieku, poprawka obejmuje tylko „Wzrastanie”, a okno poprawki o tym pisze.
 - Wizyta zapisana wcześniej z `intake.history: null` zostaje bez zmian, dopóki lekarz nie zapisze jej ponownie. Jej
   pomiaru nie ma więc w „Spożyciu” następnej wizyty, jest tylko we „Wzrastaniu”.
 - **Dwie wizyty w tym samym miesiącu wieku, SW 1.1.857–1.1.866.** Tabela drugiej wizyty miała już oba pomiary,
@@ -59828,6 +59831,7 @@ z dniem pomiaru i identyfikatorem wizyty.
   obu formularzy, trwającego odtwarzania i niezakończonego przeliczenia.
 - Zapis z DocPro niczego nie dopisuje do tabeli Startu. Zamknięta, pusta karta zostaje
   pusta, dopóki lekarz nie wróci z DocPro na Start; potem tabela ma bieżący pomiar.
+  Na Starcie od 18 lat bieżący pomiar jest w tabeli od razu (P-SPOZYCIE-DOROSLY).
 - Szkic wizyty dostaje z DocPro także PAL z karty Startu. Dotąd w tych samych
   sytuacjach zostawał w nim PAL sprzed wpisania pomiaru, a Start po powrocie z DocPro
   traktował go jak wybór lekarza.
@@ -59841,9 +59845,9 @@ gdy lekarz dopisze potem wcześniejszy pomiar: w przykładzie niżej PAL 1,4 →
 (2112 → 2400 kcal na dobę).
 Populacja: dzieci i dorośli w PRO.
 
-**Ograniczenie, takie samo jak na Starcie.** Nowa wizyta dorosłego, który ma pomiary
-z dzieciństwa tylko we „Wzrastaniu”, a spożycie w karcie puste, zapisuje się bez tych
-pomiarów. Zostają we wcześniejszej wizycie.
+**Dorosły z pomiarami z dzieciństwa tylko we „Wzrastaniu”, a pustym spożyciem w karcie.**
+Nowa wizyta zapisana z DocPro ma te pomiary we „Wzrastaniu”, a w spożyciu sam bieżący
+pomiar, tak samo jak zapisana na Starcie. Do P-SPOZYCIE-DOROSLY zapisywała się bez nich.
 
 **Przykład (osoba fikcyjna).** Chłopiec 13 l. 5 mies., karta bez pomiarów, nowa wizyta
 18.11.2026, 160,4 cm i 47,6 kg.
@@ -60175,6 +60179,11 @@ i treść nowego raportu.
     wcześniejszych pomiarów „Szacowanego spożycia energii”, u dorosłych i u dzieci,
     jak dotąd. Do „Wzrastania” trafiają pomiar poprzedniej wizyty i jej „Wzrastanie”.
     Pozostałe pomiary są nadal w poprzednich wizytach.
+  - Korekta z „Historii” w Karcie, zrobiona przy otwartej nowej wizycie, nie zmienia
+    wiersza w tej otwartej wizycie. U dziecka jest tak samo. Przykład (K 42 lata, 165 cm):
+    omyłkowe 74 kg (42;3) poprawione w Karcie na 63 kg, a otwarta wizyta 61,5 kg (42;4)
+    ma nadal 74 kg i zapisuje −1298 kcal/d z 3 powodami ostrzeżenia. Poprawka zrobiona
+    przed otwarciem nowej wizyty działa prawidłowo.
   - Gdy kopie nie mają wspólnego identyfikatora, „×” w „Spożyciu” usuwa tylko tę kopię.
     Pomiar zostaje we „Wzrastaniu” zapisu. W „Spożyciu” nie wraca i nie wpływa na kcal/d.
 - Uzupełnienie (22.12.2026). Pozycja wiersza w tabeli nie jest daną pomiaru.
@@ -60717,7 +60726,8 @@ powiązanie z punktem GH, wiek kostny i komentarz.
 - Pomiar, który lekarz dopisze w otwartej wizycie osoby dorosłej po odświeżeniu strony
   albo po „Zapisz”, trafia do obu kopii, tak jak pomiar dopisany wcześniej. Dotąd był
   tylko w „Spożyciu”. Wyjątek: wizyta osoby dorosłej zapisana bez „Wzrastania”. Pomiar
-  dopisany w jej korekcie jest tylko w „Spożyciu”, jak dotąd. Druga kopia dałaby Karcie
+  dopisany w jej korekcie jest tylko w „Spożyciu”, jak dotąd. Tak samo jest w nowej,
+  jeszcze niezapisanej wizycie po F5, gdy jej szkic nie miał wierszy „Wzrastania”. Druga kopia dałaby Karcie
   niepełną listę. Przykład: w „Spożyciu” 62 kg (40;0), 61 kg (42;0) i 57,3 kg (42;7),
   dopisane 60 i 57,5 kg (42;6). „Postępy” liczyłyby zmianę od 60 kg jako pierwszego
   zapisanego pomiaru, choć najstarszy to 62 kg. Wynik spożycia jest w obu wariantach
