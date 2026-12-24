@@ -778,7 +778,7 @@ describe('blokada bez żadnych danych', () => {
     const okna = [{ getClientRects: () => [{}] }];
     const h = await pusta(null, { przed: karta => {
       const szukaj = karta.doc.querySelectorAll;
-      karta.doc.querySelectorAll = selektor => selektor.startsWith('#vilda-auth-ui-root .vilda-auth-patients') ? okna : szukaj(selektor);
+      karta.doc.querySelectorAll = selektor => selektor.startsWith('#vilda-auth-ui-root .vilda-auth-screen') ? okna : szukaj(selektor);
     } });
     for (const typ of ['focusin', 'pointerdown', 'vilda:growth-mode-changed']) {
       zdarzenie(h, typ);
