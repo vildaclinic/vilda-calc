@@ -455,6 +455,15 @@ describe('nowa wizyta po odświeżeniu, gdy jej wersję źródłową poprawiono 
     expect(result.notice).not.toHaveBeenCalled();
   });
 
+  it('chowa pokazaną już informację o niezapisanej wizycie, gdy zapisano ją w DocPro', async () => {
+    const result = await review({});
+    expect(result.notice).toHaveBeenCalledOnce();
+    result.encounter.saved('A', 'nowy', 'inna-wizyta', 0, null);
+    expect(result.hide).not.toHaveBeenCalled();
+    result.encounter.saved('A', 'nowy', 'draft', 0, { ...original.payload, visit: result.form.visit });
+    expect(result.hide).toHaveBeenCalledOnce();
+  });
+
   it('nie mówi o wizycie poprzedniego pacjenta, gdy przed pokazaniem Startu wybrano innego', async () => {
     const result = await review({ proReady: false });
     result.session.set('vildaCurrentPatientId', 'B');

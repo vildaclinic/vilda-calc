@@ -115,10 +115,10 @@ test('korekta wizyty zmienionej w drugim oknie: wpis zostaje na ekranie po każd
     'Nie wznowiono otwartej wizyty.',
   ]) {
     await odswiez(page, id);
-    await expect(page.locator('#vildaDymek')).toHaveText(powod + ' ' + NIE_ZAPISZESZ);
     await expect(page.locator('#weight')).toBeVisible();
     await expect(page.locator('#weight')).toHaveValue('47.6');
     await expect(page.locator('#height')).toHaveValue('160.4');
+    await expect(page.locator('#vildaDymek')).toHaveText(powod + ' ' + NIE_ZAPISZESZ);
     await expect(await przycisk(page)).toBeDisabled();
     expect(await stan(page, id)).toMatchObject({ mode: 'browse', requiresLatest: true });
     expect((await page.evaluate(() => window.VildaDataImportExport.saveUserDataWithReceipt())).saved).toBe(false);
@@ -150,9 +150,9 @@ async function poprawDzienNaKlirensie(page, id, przedKorekta) {
 async function wpisTylkoDoOdczytu(page, id, zapisane) {
   await page.goto('/index.html', { waitUntil: 'load' });
   await readyForPatient(page);
-  await expect(page.locator('#vildaDymek')).toHaveText('Zapis wizyty uległ zmianie. Otwórz aktualną wersję z historii przed edycją. ' + NIE_ZAPISZESZ);
   await expect(page.locator('#weight')).toHaveValue('47.6');
   await expect(page.locator('#height')).toHaveValue('160.4');
+  await expect(page.locator('#vildaDymek')).toHaveText('Zapis wizyty uległ zmianie. Otwórz aktualną wersję z historii przed edycją. ' + NIE_ZAPISZESZ);
   await expect(await przycisk(page)).toBeDisabled();
   expect(await wizyty(page, id)).toEqual(zapisane);
 }

@@ -1005,6 +1005,8 @@
   }
   function saved(patientId, snapshotId, visitId, revision, payload, menuTicket, committedDigest) {
     if (!active(patientId) || !snapshotId || working.visitId !== visitId) return;
+    // DocPro can save the visit while the hidden Start still says that it is unsaved.
+    clearResumeNotice();
     if (payload?.visit?.visitId === visitId && payload.visit.patientId === patientId) {
       working.bisphos = payload.bisphos || null;
       working.archivedIntake = JSON.stringify(payload.intake?.history ?? null);

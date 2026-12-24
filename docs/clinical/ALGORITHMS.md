@@ -19457,6 +19457,7 @@ zapisu nie da się wznowić, po dotychczasowym powodzie: „Formularz w zakładc
 w nim wpisy, których nie ma w historii wizyt, zanotuj je, zanim otworzysz aktualną wersję lub zamkniesz kartę.” Po
 kolejnym odświeżeniu powodem jest „Nie wznowiono otwartej wizyty.” Komunikaty są widoczne 20 s. Muszą być prawdziwe także
 wtedy, gdy lekarz nic nie wpisał albo wizyta jest już zapisana: inaczej lekarz mógłby wpisać tę samą wizytę drugi raz.
+Po zapisie wizyty, także w DocPro przy schowanym Starcie, komunikat znika.
 
 **Przypadki (osoba fikcyjna, ur. 17.06.2013; ostatnia wizyta 158 cm, 46 kg; dawny pomiar 155 cm, 43 kg z 17.12.2025):**
 
