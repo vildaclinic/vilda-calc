@@ -70,10 +70,19 @@ describe('pomiar ostatniej wizyty drugiej karty', () => {
     expect([tempo.gapM, tempo.cmPerYear]).toEqual([12, 3]);
   });
 
+  // Przypadek z ALGORITHMS.md: bez tego pomiaru tempo liczyłoby się z 24 miesięcy (3 cm/rok) i nie miałoby oceny.
+  it('spowolnienie widoczne tylko w ostatnich 12 miesiącach jest ocenione po scaleniu', async () => {
+    const s = await sejf(), z = await s.zapisz({m: 130, rows: [[118]], ctx: kontekst(), user: {height: 133.5}}, 1), c = await s.zapisz({m: 142, ctx: kontekst()}, 2);
+    await s.v.mergePatients(z, c);
+    const historia = s.win.VildaGrowthHistory.tempoMeasurements(await s.glowa(c)), policz = h => s.T.policz(h, {ageMonths: 142, height: 135.5}, 'F', {});
+    expect(policz(historia)).toMatchObject({cmPerYear: 2, gapM: 12, slow: true});
+    expect(policz(historia.filter(r => r.ageMonths !== 130))).toMatchObject({cmPerYear: 3, gapM: 24, slow: false});
+  });
+
   it.each([
     ['bez wieku kostnego', {m: 130, ctx: kontekst()}, [130, 132.5, 29.5, null]],
     ['z dawną liczbą bez kontekstu', {m: 130, skalar: 9}, [130, 132.5, 29.5, 9]],
-    ['bez wzrostu i masy, z wiekiem kostnym', {m: 130, ctx: kontekst(badanie(9, 130)), user: {height: null, weight: null}}, [130, null, null, 9]],
+    ['tylko z masą', {m: 130, ctx: kontekst(badanie(9, 130)), user: {height: null}}, [130, null, 29.5, 9]],
     ['bez wzrostu, masy i wieku kostnego', {m: 130, ctx: kontekst(null, badanie(9, 120)), user: {height: null, weight: null}}, null],
     ['bez wieku dziecka', {m: 130, ctx: kontekst(badanie(9, 130)), user: {age: null, ageMonths: null}}, null],
   ])('%s', async (_nazwa, zrodlo, wynik) => {
@@ -81,6 +90,18 @@ describe('pomiar ostatniej wizyty drugiej karty', () => {
     await s.v.mergePatients(z, c);
     expect((await s.glowa(c)).advanced?.data?.measurements?.map(r => [r.ageMonths, r.height, r.weight, r.boneAgeYears ?? null]) ?? []).toEqual(wynik ? [wynik] : []);
   });
+
+  // Tak samo zamyka taką wizytę Gabinet. Pusty wiersz stawałby się bieżącym pomiarem po „Usuń pomiar”.
+  it.each([['z datą', badanie(9, 130), [9, 130, false]], ['dawny wynik', dawna(9, 130), [9, 130, true]]])(
+    'wizyta bez wzrostu i masy nie zostawia wiersza, a jej wiek kostny (%s) zostaje w karcie', async (_nazwa, current, wynik) => {
+      const s = await sejf(), z = await s.zapisz({m: 130, ctx: kontekst(current), user: {height: null, weight: null}}, 1), c = await s.zapisz({m: 142, rows: [[118]], ctx: kontekst()}, 2);
+      expect((await s.v.mergePatients(z, c)).rowsAdded).toBe(0);
+      expect(await s.badanie(c, 142)).toEqual(wynik);
+      await s.v.deleteMeasurementRow(c, (await s.v.listPatientTimelineEvents(c)).find(e => e.type === 'measurement' && e.ageMonths === 142).rowRef);
+      const {user} = await s.glowa(c);
+      expect([user.age * 12 + user.ageMonths, user.height, user.weight]).toEqual([118, 129.5, 26.5]);
+      await expect(s.usun(c, 118)).rejects.toThrow('To jedyny pomiar pacjenta');
+    });
 
   // Duplikat: ten sam pacjent zapisany dwa razy, z tą samą wizytą. Pomiar, który karta docelowa już ma, nie dostaje drugiego wiersza.
   const DZIEN = {measuredAtISO: '2026-06-17'}, W = (lata, inne) => wiersz(130, lata, {uid: 'w', height: wzrost(130), weight: 29.5, ...inne});
@@ -106,6 +127,71 @@ describe('pomiar ostatniej wizyty drugiej karty', () => {
     expect(await s.badanie(c, cel.m)).toEqual(wynik);
     expect(skrot(wFormularzu(p))).toEqual(skrot(s.T.badaniaZapisu(p)));
     expect(await s.badanie(c, cel.m + 3)).toEqual(wynik);
+  });
+
+  // Drugi wiersz tego samego miesiąca bez dnia wyłączałby tempo wzrastania.
+  it.each([
+    ['masy brakuje w wierszu', {m: 130, ctx: DATA}, W(null, {weight: null})],
+    ['masy brakuje w wierszu, znany ten sam dzień', {m: 130, ctx: DATA, user: DZIEN}, W(null, {weight: null, dateISO: DZIEN.measuredAtISO})],
+    ['masy brakuje w wizycie drugiej karty', {m: 130, ctx: DATA, user: {weight: null}}, W(null)],
+    ['wzrostu brakuje w wierszu', {m: 130, ctx: DATA}, W(null, {height: null})],
+  ])('ten sam pomiar w obu kartach, %s: jeden pełny wiersz i to samo tempo', async (_nazwa, zrodlo, row) => {
+    const s = await sejf(), z = await s.zapisz(zrodlo, 1), c = await s.zapisz({m: 142, rows: [[118], row], ctx: kontekst()}, 2);
+    expect((await s.v.mergePatients(z, c)).rowsAdded).toBe(0);
+    const p = await s.glowa(c);
+    expect(p.advanced.data.measurements.map(r => [r.ageMonths, r.height, r.weight, r.boneAgeYears ?? null])).toEqual([[118, 129.5, 26.5, null], [130, 132.5, 29.5, 9]]);
+    const para = s.T.wybierzPare(s.win.VildaGrowthHistory.tempoMeasurements(p), {ageMonths: 142, height: 135.5});
+    expect([para.gapM, para.punkt.height]).toEqual([12, 132.5]);
+  });
+
+  it('ten sam pomiar w obu kartach: brakującą masę dostaje też wizyta karty docelowej', async () => {
+    const s = await sejf(), z = await s.zapisz({m: 130, ctx: DATA}, 1), c = await s.zapisz({m: 130, ctx: kontekst(), user: {weight: null}}, 2);
+    await s.v.mergePatients(z, c);
+    const p = await s.glowa(c);
+    expect([p.user.weight, p.advanced.data.measurements, await s.badanie(c, 130)]).toEqual([29.5, [], [9, 130, false]]);
+  });
+
+  it('gdy pasują dwa pomiary, wynik dostaje ten z tym samym dniem', async () => {
+    const zDniem = lata => W(lata, {uid: 'd', dateISO: DZIEN.measuredAtISO}), wyniki = p => p.advanced.data.measurements.map(r => [r.uid, r.boneAgeYears ?? null]);
+    for (const [cel, wynik] of [
+      [{m: 142, rows: [W(null), zDniem(null)], ctx: kontekst()}, [['w', null], ['d', 9]]],
+      [{m: 142, rows: [W(null), zDniem(9)], ctx: kontekst()}, [['w', null], ['d', 9]]],
+      [{m: 130, rows: [zDniem(null)], ctx: kontekst()}, [['d', 9]]],
+    ]) {
+      const s = await sejf(), z = await s.zapisz({m: 130, ctx: DATA, user: DZIEN}, 1), c = await s.zapisz(cel, 2);
+      await s.v.mergePatients(z, c);
+      const p = await s.glowa(c);
+      expect([wyniki(p), p.advanced.boneAgeContext.current]).toEqual([wynik, null]);
+      await sprzatnij();
+    }
+  });
+
+  it('wynik i uwaga nie trafiają do dawnego odbicia punktu GH, którego Historia nie czyta', async () => {
+    const gh = punkt('h', 130, null, {height: wzrost(130), weight: 29.5}), odbicie = W(null, {uid: undefined, ghSync: true, ghId: 'h'});
+    for (const [punkty, dodane] of [[[gh], 1], [[], 0]]) {
+      const s = await sejf(), z = await s.zapisz({m: 130, ctx: DATA, data: UWAGA}, 1), c = await s.zapisz({m: 142, rows: [odbicie], ctx: kontekst(), punkty}, 2);
+      expect((await s.v.mergePatients(z, c)).rowsAdded).toBe(dodane);
+      const pomiary = s.win.VildaGrowthHistory.tempoMeasurements(await s.glowa(c));
+      expect(pomiary.map(r => [r.ageMonths, r.height, r.boneAgeYears])).toEqual([[130, 132.5, 9]]);
+      await sprzatnij();
+    }
+  });
+
+  it('ta sama wizyta (ten sam identyfikator) w obu kartach dostaje brakujący wynik, a jej wiersz także uwagę', async () => {
+    const s = await sejf(), z = await s.zapisz({m: 130, ctx: DATA, data: UWAGA}, 1);
+    const c = await s.zapisz({m: 130, ctx: kontekst()}, 1), d = await s.zapisz({m: 142, rows: [W(null, {uid: uidWizyty(1)})], ctx: kontekst()}, 2);
+    await s.v.mergePatients(z, c);
+    expect([(await s.glowa(c)).advanced.boneAgeContext.current?.years, (await s.glowa(c)).advanced.data.measurements]).toEqual([9, []]);
+    await s.v.mergePatients(c, d);
+    expect((await s.glowa(d)).advanced.data.measurements.map(r => [r.boneAgeYears, r.arrowComment])).toEqual([[9, 'start']]);
+  });
+
+  it('wynik zapisany w polu wizyty z innym wiekiem dziecka nie znika, w obu kolejnościach', async () => {
+    const s = await sejf();
+    for (const id of await obie(s, {m: 130, ctx: kontekst(badanie(8.5, 131))}, {m: 130, ctx: DATA})) {
+      const {current, last} = (await s.glowa(id)).advanced.boneAgeContext;
+      expect([current?.years, last?.years, last?.atAgeMonths]).toEqual([9, 8.5, 131]);
+    }
   });
 
   it('ten sam pomiar w obu kartach: uwaga przy strzałce przechodzi do pomiaru karty docelowej', async () => {

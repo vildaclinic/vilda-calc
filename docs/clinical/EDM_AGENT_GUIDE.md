@@ -353,7 +353,8 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     nowym wynikiem jak każda inna wartość pola. Okno „+ Nowy pomiar” i „Scal
     pacjentów” zachowują wiek, przy którym oznaczono wynik, i nie przypisują go
     nowej wizycie. „Scal pacjentów” dopisuje do historii karty docelowej pomiar
-    ostatniej wizyty karty źródłowej; sama wizyta zostaje w karcie bez zmian. Zapis tej wiedzy to pole `undated`
+    ostatniej wizyty karty źródłowej, a pomiar, który ta karta już ma, tylko uzupełnia;
+    różnych wartości nie nadpisuje. Sama wizyta zostaje w karcie bez zmian. Zapis tej wiedzy to pole `undated`
     w `advanced.boneAgeContext` (wartość, miesiąc zapisu, spis pomiarów z tą
     liczbą, pierwszy z nich i pomiary wskazane). Pole jest dodatkowe:
     starsze zapisy go nie mają i nadal się czytają, nowa wersja go nie usuwa. Odczyt

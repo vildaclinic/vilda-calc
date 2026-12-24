@@ -14737,10 +14737,11 @@ function MeasurementStudyKept(context, stored) {
   return context && stored && !MeasurementUseBasic() && rule?.zachowajBezDaty ? rule.zachowajBezDaty(stored, context) : context || stored;
 }
 // „Scal pacjentów”. The measurement of the other record's last visit joins the history, as when a next visit is opened: its
-// height and weight count for growth velocity, and its bone age stays with it. Without height and weight only the bone age
-// does. The same patient is often saved twice, with the same visit: a measurement this record already has (month, height and
-// weight, no other day or bone age) gets no second row, only the bone age and the chart note it lacks. `ours`, `theirs`: the bone age contexts.
-// Returns the identity of the measurement in the joined record and, when it is this record's visit, the bone age for it.
+// height and weight count for growth velocity, and its bone age stays with it. Without height and weight there is no row, and
+// the bone age stays in the context. The same patient is often saved twice, with the same visit: a measurement this record
+// already has (month, height and weight, where both have them, no other day or bone age) gets no second row, only what it lacks.
+// `ours`, `theirs`: the bone age contexts. Returns the identity of the measurement in the joined record and, when it is this
+// record's visit, the bone age for it.
 function MeasurementMergeVisit(payload, own, other, ours, theirs, stats) {
   const size = value => Number.isFinite(value) && value > 0 ? value : null, study = (context, at) => {
     const current = context?.current;
@@ -14748,25 +14749,35 @@ function MeasurementMergeVisit(payload, own, other, ours, theirs, stats) {
   };
   const {user, advanced} = other, month = Bag(user?.age, user?.ageMonths), height = size(user?.height), weight = size(user?.weight);
   const uid = MeasurementCurrentUid(other), ownUid = MeasurementCurrentUid(payload), years = study(theirs, month);
-  if (month === null || height === null && weight === null && years === null || uid && uid === ownUid) return {uid};
-  const day = MeasurementDay(user.measuredAtISO), same = (at, item, itemDay, itemYears) => at === month && (height ?? weight) !== null
-    && size(item.height) === height && size(item.weight) === weight && !(day && itemDay && day !== itemDay)
-    && (years === null || itemYears === null || itemYears === years);
+  if (month === null || height === null && weight === null) return {uid};
+  const day = MeasurementDay(user.measuredAtISO), same = (at, item, itemDay, itemYears) => {
+    const sizes = [[height, size(item.height)], [weight, size(item.weight)]].filter(pair => !pair.includes(null));
+    return at === month && sizes.length > 0 && sizes.every(([first, second]) => first === second) && !(day && itemDay && day !== itemDay)
+      && (years === null || itemYears === null || itemYears === years);
+  };
   const data = (payload.advanced ||= {}).data ||= {}, rows = Array.isArray(data.measurements) ? data.measurements : data.measurements = [];
   const note = advanced?.data?.currentArrowEnabled ? String(advanced.data.currentArrowComment ?? '').trim() : null;
-  const linked = uid && rows.find(item => item?.uid === uid);
-  if (linked) {
-    if (years !== null && tn(linked) === month && (BbaLata(linked) === null || !qe(own?.advanced).some(item => item?.uid === uid))) linked.boneAgeYears = years;
-    return {uid};
-  }
-  const visit = payload.user || {}, visitMonth = Bag(visit.age, visit.ageMonths), visitYears = study(ours, visitMonth);
-  if (same(visitMonth, visit, MeasurementDay(visit.measuredAtISO), visitYears)) {
+  const complete = item => {
+    if (height !== null && size(item.height) === null) item.height = height;
+    if (weight !== null && size(item.weight) === null) item.weight = weight;
+  };
+  // The old copy of a treatment point is not a measurement: the history and growth velocity read the point.
+  const points = new Set((payload.ghTherapyPoints || []).map(point => String(point?.id)));
+  const measured = rows.filter(item => item && !(item.ghSync && points.has(String(item.ghId))));
+  const alike = measured.filter(item => same(tn(item), item, MeasurementDay(item.dateISO), BbaLata(item)));
+  const dated = day && alike.find(item => MeasurementDay(item.dateISO) === day), linked = uid && measured.find(item => item.uid === uid);
+  const visit = payload.user || {}, visitMonth = Bag(visit.age, visit.ageMonths), visitDay = MeasurementDay(visit.measuredAtISO), visitYears = study(ours, visitMonth);
+  if (uid && uid === ownUid || !linked && same(visitMonth, visit, visitDay, visitYears) && (!dated || day === visitDay)) {
+    if (visitMonth === month) complete(visit);
     if (note !== null && !data.currentArrowEnabled) Object.assign(data, {currentArrowEnabled: true, currentArrowComment: note});
-    return {uid: ownUid, current: visitYears === null && years !== null ? theirs.current : null};
+    return {uid: ownUid, current: visitMonth === month && visitYears === null && years !== null ? theirs.current : null};
   }
-  const row = rows.find(item => item && same(tn(item), item, MeasurementDay(item.dateISO), BbaLata(item)));
+  const row = linked || dated || alike[0];
   if (row) {
-    if (years !== null) row.boneAgeYears = years;
+    if (tn(row) === month) {
+      complete(row);
+      if (years !== null && (BbaLata(row) === null || linked && !qe(own?.advanced).some(item => item?.uid === uid))) row.boneAgeYears = years;
+    }
     if (note !== null && !row.arrowEnabled) Object.assign(row, {arrowEnabled: true, arrowComment: note});
     return {uid: row.uid ?? null};
   }
@@ -14784,7 +14795,8 @@ function MeasurementStudyMerge(payload, own, other, stats) {
   const rule = v.VildaTempoWzrastania, saved = record => record?.advanced ? MeasurementStudyCurrent(record, MeasurementStudyCopies(record)) : null;
   let ours = saved(own);
   const theirs = saved(other), {uid, current} = MeasurementMergeVisit(payload, own, other, ours, theirs, stats);
-  if (current) ours = {version: 1, last: null, ...ours, current};
+  // A result this visit's field held from another month stays as the last known one.
+  if (current) ours = {version: 1, ...ours, last: ours?.current || ours?.last || null, current};
   const known = theirs && [theirs.current, theirs.last].some(study => study && study.source !== 'history');
   const undated = context => !!context && ([context.current, context.last].some(study => study?.source === 'legacy') || !!context.undated);
   if (!rule?.scalonyKontekst || !known && !undated(theirs) && !undated(ours)) return;
