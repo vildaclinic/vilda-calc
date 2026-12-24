@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-// P-BRAMA-WIEK-DZIEN. The outermost public vault layer, applied after P-PARA-POMIARU: the
+// P-BRAMA-WIEK-DZIEN. The outermost public vault layer, applied after P-ZGODNA-KOPIA: the
 // question before a save (P14) compares the age and the day of a measurement too, also for
 // the measurement of the latest visit, and recognizes a corrected measurement whose key
 // changed. The copy in the estimated intake history then follows the row the form has.
-const base = '8f3666a0300665151b706bfc0c10313c49a1c04be10896751a42dc0fafd885ce';
-const integrated = '1a49697045f33ad5fcd833ac7ebdac657e1ab6c766f73478ed3c384e61e5ddd0';
+const base = '1477a8f3d50b6040fbd6299dc8cddcaef5750c5f260a4a1b9507667077783cc4';
+const integrated = 'becba74bff0d333595a9315227b5b0a35283d0025deed5c5a469f1bb295ee783';
 const marker = 'P-BRAMA-WIEK-DZIEN';
 const fragment = readFileSync(new URL('./measurement-age-day-vault.fragment.txt', import.meta.url), 'utf8');
 const hash = source => createHash('sha256').update(source).digest('hex');
@@ -20,7 +20,7 @@ const edits = [
   ['qe(a[l]).concat(l==="advanced"&&pewnosc===2?BbaWizyta(a,p,e,n):[]).forEach(function(w){const S=Bb7(w);if(!S)return;const {z,F}=',
     'const since=MeasurementSavedSince(r,n,Bzr),rows=MeasurementHeadRows(a,l,d,p,since,l==="advanced"&&pewnosc===2?BbaWizyta(a,p,e,n):[]);rows.forEach(function(w){const S=Bb7(w);if(!S)return;let {z,F}='],
   ['if(!z&&!F){i.push({gdzie:l,rodzaj:"dodany",pomiar:w,...(l==="advanced"?BbaPunkt(w,e):{})});return}if(!F)return;\nconst hw=!Bb4(w,F)&&!!z&&Bb4(F,z),jeden=BbaJeden(S,[a[l],e[l],n&&n[l]]),ba=jeden&&BbaInny(w,F,z,pewnosc);\n',
-    'if(!z&&!F){const former=MeasurementFormerKey(w,rows,qe(n&&n[l]),qe(e[l]));if(!former){i.push({gdzie:l,rodzaj:"dodany",pomiar:w,...(l==="advanced"?BbaPunkt(w,e):{})});return}z=d[former];F=p[former]}if(!F)return;\nconst jeden=BbaJeden(S,[a[l],e[l],n&&n[l]]),change=z?MeasurementForeignChange(w,z,F,since||!z.uid&&!!w.uid,jeden):null,ba=jeden&&BbaInny(w,F,z,pewnosc);\n'],
+    'if(!z&&!F){const former=MeasurementFormerKey(w,rows,qe(n&&n[l]),qe(e[l]));if(!former){i.push({gdzie:l,rodzaj:"dodany",pomiar:w,...(l==="advanced"?BbaPunkt(w,e):{})});return}z=MeasurementOwnUid(d[former]);F=p[former]}if(!F)return;\nconst jeden=BbaJeden(S,[a[l],e[l],n&&n[l]]),change=z?MeasurementForeignChange(w,z,F,since||!z.uid&&!!w.uid,jeden):null,ba=jeden&&BbaInny(w,F,z,pewnosc);\n'],
   ['(hw||ba)&&i.push({gdzie:l,rodzaj:"zmieniony",pomiar:jeden?BbaZ(hw?w:F,ba?w:F):w,wZapisie:F})})});',
     '(change||ba)&&(change?.ask===false&&!ba?y:i).push({gdzie:l,rodzaj:"zmieniony",pomiar:jeden?BbaZ(change?change.row:F,ba?w:F):w,wZapisie:F})})});'],
   ['if(!i.length&&!y.length)return null;let d="scal";',

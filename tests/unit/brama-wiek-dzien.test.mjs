@@ -537,9 +537,9 @@ describe('P-BRAMA-WIEK-DZIEN • warstwa sejfu', () => {
   it('odtwarza poprzedni obraz bajt w bajt i odrzuca zmienione wejście', () => {
     const base = restoreMeasurementAgeDayVaultBaseline(published);
     expect(digest(published)).toBe(JSON.parse(read('runtime/clinical-workspace-v1/manifest.json')).publicVaultSHA256);
-    expect(digest(base)).toBe('8f3666a0300665151b706bfc0c10313c49a1c04be10896751a42dc0fafd885ce');
+    expect(digest(base)).toBe('1477a8f3d50b6040fbd6299dc8cddcaef5750c5f260a4a1b9507667077783cc4');
     expect(base).not.toContain('P-BRAMA-WIEK-DZIEN');
-    expect(base).toContain('P-PARA-POMIARU');
+    expect(base).toContain('P-ZGODNA-KOPIA');
     expect(native(published)).toBe(native(base));
     expect(native(base).length).toBeGreaterThan(1000);
     expect(applyMeasurementAgeDayVaultDelta(base)).toBe(published);

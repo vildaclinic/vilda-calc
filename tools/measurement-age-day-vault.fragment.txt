@@ -50,13 +50,18 @@ function MeasurementHeadRows(payload, table, base, form, since, bone) {
   return [...rows, {...(bone[0] || listed), ageMonths:age, ageYears:age / 12, height, weight,
     dateISO:MeasurementDay(user.measuredAtISO) || undefined}];
 }
+// P-ZGODNA-KOPIA: an identifier given while a copy was read means as much as none.
+function MeasurementOwnUid(row) {
+  return String(row.uid).startsWith('m-para-') ? {...row, uid:undefined} : row;
+}
 // A correction can also change the key of a row: it gives an older measurement its
 // identifier, and in Free the age is the key. It is the same measurement only if exactly
 // one row the form was opened with is gone from the head, the form still has it once, and
 // only this row of the head can replace it. Otherwise nothing in the form is replaced.
 function MeasurementFormerKey(row, rows, opened, form) {
   const day = MeasurementRowDay, has = (list, item) => list.some(other => Bb7(other) === Bb7(item));
-  function same(now, was) {
+  function same(now, given) {
+    const was = MeasurementOwnUid(given);
     if (now.ghId || was.ghId) return false;
     if (was.uid) return now.uid === was.uid;
     return Bb4(now, was) || tn(now) === tn(was) && (!day(was) || day(now) === day(was));
