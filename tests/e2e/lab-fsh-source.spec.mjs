@@ -2,6 +2,7 @@ import { expect, test } from '../support/test-czas.mjs';
 import { openSavedAssessment } from '../support/lab-saved-assessment.mjs';
 import { quickSelect, quickFill, closePatientEditor } from '../support/lab-puberty-quick.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
+import { odrzucSzkicGoscia } from '../support/zmiana-planu-okno.mjs';
 
 // Fictional patients only. Manufacturer table medians remain separate from
 // clinical Mayo RI, exact-age reference profiles and the daily Stricker curves.
@@ -431,6 +432,13 @@ test('FSH source excludes persisted anonymous current GnRHa without lending that
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaFshSourceRuntime
     && !document.documentElement.classList.contains('vilda-auth-locked'));
+  // The account reads nothing of the guest's form. As in the app, that form is
+  // discarded on Start before a patient of this account can be loaded. The same
+  // fact is then entered on this account with no patient chosen: it stays there.
+  await odrzucSzkicGoscia(page);
+  await editCurrentMain('w-trakcie');
+  await returnToFsh();
+  await expectCleared(page);
   await loadPatient(page);
   await choose(page);
   await phase(page).selectOption('follicular');
