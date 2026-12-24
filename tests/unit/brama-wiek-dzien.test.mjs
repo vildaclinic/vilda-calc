@@ -265,7 +265,7 @@ describe('P-BRAMA-WIEK-DZIEN • najnowszy zapis to wcześniejsza wizyta', () =>
       ageYears: user.age + user.ageMonths / 12, height: user.height, weight: user.weight, dateISO: user.measuredAtISO });
     return payload;
   };
-  async function nowaWizyta({ przed, po, bezChwili, pola }) {
+  async function nowaWizyta({ przed, po, bezChwili, pola, tutaj = () => {} }) {
     const d = await urzadzenie({ krypto: false }), { v } = d, row = wiersz({ uid: UID, dateISO: DZIEN, ...pola });
     d.win.VildaGrowthMode = mode('pro');
     const lipiec = karta([inny, row]);
@@ -294,7 +294,9 @@ describe('P-BRAMA-WIEK-DZIEN • najnowszy zapis to wcześniejsza wizyta', () =>
     if (po) await po({ v, patientId, row, edytujLipiec });
     const pytania = [];
     v.setSaveConflictResolver(async pytanie => { pytania.push(pytanie.foreign); return 'scal'; });
-    await v.savePatient({ ...copy(formularz), visit: { ...wizyta('2026-12-20'), patientId } }, { patientId, baselinePayload: formularz,
+    const zapis = { ...copy(formularz), visit: { ...wizyta('2026-12-20'), patientId } };
+    tutaj(zapis.advanced.data.measurements);
+    await v.savePatient(zapis, { patientId, baselinePayload: formularz,
       zrodloWizyty: { snapshotId: zrodlo.snapshotId, rev: zrodlo.rev || 0, updatedAtISO: zrodlo.updatedAtISO,
         contentDigest: await v.visitContentDigest(zrodlo.payload), ...(bezChwili ? {} : { openedAtISO }) } });
     return { pytania, wiersze: widok((await v.getLatestSnapshot(patientId)).payload.advanced.data.measurements), oczekiwane: widok(formularz.advanced.data.measurements) };
@@ -322,6 +324,14 @@ describe('P-BRAMA-WIEK-DZIEN • najnowszy zapis to wcześniejsza wizyta', () =>
 
   // Wymiary wcześniejszej wizyty są porównywane jak dotąd, a jej dzień nie. Gdy to inny pomiar, nie wolno złożyć jego
   // wymiarów z brakiem dnia z formularza: wiersz przechodzi w całości albo wcale.
+  it('dawny pomiar dostał przed otwarciem formularza własny identyfikator i inny wiek, a tutaj jeszcze inny: okno pyta, zostają oba', async () => {
+    const wiek = months => ({ ageMonths: months, ageYears: months / 12 });
+    const { pytania, wiersze } = await nowaWizyta({ pola: { uid: 'm-para-fikcyjny' }, tutaj: rows => Object.assign(rows[1], wiek(163)),
+      przed: ({ edytujLipiec }) => edytujLipiec(payload => Object.assign(payload.advanced.data.measurements[1], { uid: 'm-tam-fikcyjny', ...wiek(145) })) });
+    expect(pytania.flat().map(({ rodzaj, pomiar }) => [rodzaj, pomiar.ageMonths])).toEqual([['dodany', 145]]);
+    for (const months of [145, 163]) expect(wiersze.filter(([ageMonths]) => ageMonths === months)).toHaveLength(1);
+  });
+
   it('inny pomiar z tego miesiąca we wcześniejszej wizycie przechodzi z własnym dniem', async () => {
     const nowy = { height: 164, weight: 55, dateISO: '2026-06-20' };
     const { pytania, wiersze } = await nowaWizyta({ pola: { uid: undefined, dateISO: undefined }, przed: async ({ edytujLipiec }) => {
@@ -630,6 +640,15 @@ describe('P-BRAMA-WIEK-DZIEN • bez fałszywych pytań', () => {
         expect([tutaj, rows.some(ma(tidy({ ...wTamtym, uid: undefined })))]).toEqual([tutaj, true]);
         if (!pytania.length) expect([tutaj, rows.length, rows.some(ma(wTym))]).toEqual([tutaj, 2, true]);
       }
+    });
+
+  it.each([['pro', undefined], ['pro', 'm-para-fikcyjny'], ['free', undefined]])(
+    '%s (%s): wiek kostny usunięty tam nie jest wartością do zachowania, więc zostaje jeden pomiar', async (plan, uid) => {
+      const { zapisane } = await zapisz({ plan, zapis: karta([inny, wiersz({ uid, dateISO: DZIEN, boneAgeYears: 10 })], [inny]),
+        drugie: wersja(rows => { Object.assign(rows[1], { uid: 'm-tam-fikcyjny', ...pola.wiek[0] }); delete rows[1].boneAgeYears; }),
+        formularz: dane => { dane.advanced.data.measurements[1].boneAgeYears = 11; return dane; } });
+      expect(zapisane.advanced.data.measurements).toHaveLength(2);
+      expect(zapisane.advanced.data.measurements[1]).toMatchObject({ ...pola.wiek[0], boneAgeYears: 11 });
     });
 
   it.each([['przeniesiony tam razem z drugim', 0], ['przeniesiony tam do miesiąca nowego pomiaru', 1]])(
