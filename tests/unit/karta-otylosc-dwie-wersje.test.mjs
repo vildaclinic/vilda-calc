@@ -29,7 +29,7 @@ loadBrowserScript('vilda_cykle_leczenia.js', w);
 const D = w.VildaDziennikOtylosci;
 const K = w.ObesityResponseCriteria;
 const Karta = new Function('i', `${[
-  fragment('function qt(', 'function '), fragment('function Ye(', 'function An('), fragment('function ra(', 'function wl('),
+  fragment('function qt(', 'function '), fragment('function Ye(', 'function Mn('), fragment('function ra(', 'function wl('),
   fragment('function Fe(', 'function ui('), fragment('function Ob_ks(', 'function Ob_css('),
 ].join('\n')}\nreturn { Kr, Ob_cy, Ob_dzk, Ob_dzPoWpisie };`)(w);
 
@@ -74,7 +74,7 @@ function widok(notatki, lista = []) {
   const ocena = (cykl) => {
     const pierwszy = cykl.start || cykl.pts[0];
     const it = K.getCriterion(pierwszy.drug, pierwszy.substance, pierwszy.ageYears);
-    return { od: cykl.start && K.punktOceny(it, cykl.pts.slice(cykl.pts.indexOf(pierwszy))).oknoOdISO, wynik: Karta.Ob_dzk(s, cykl, it) };
+    return { od: cykl.start && K.punktOceny(it, cykl.pts.slice(cykl.pts.indexOf(pierwszy))).schematOdISO, wynik: Karta.Ob_dzk(s, cykl, it) };
   };
   return { s, cykle, ...ocena(cykle[cykle.length - 1]), cykl: (nr) => ocena(cykle[nr]).wynik };
 }
@@ -146,6 +146,58 @@ describe('Karta: niepewna wersja wpisu a ocena wg ChPL (Ob_dzk)', () => {
     expect(k.s.konflikty).toHaveLength(1);
     expect(tytul(k)).toBe(`Ocena wstrzymana — dwie wersje wpisu z ${data}`);
     expect(k.wynik.cls).toBe('wait');
+  });
+
+  // Z32, poprawka z 2026-12-24: pełne 12 tygodni 2,4 mg (od 27.07.2026) minęło 19.10.2026, a 02.11.2026 dawkę zmniejszono. Zdanie
+  // Karty podaje wtedy dzień i wynik tego okresu, więc ocena czeka na każdą wersję, od której one zależą.
+  it('pełny okres sprzed zmniejszenia dawki: ocena czeka, gdy druga wersja zmienia ten okres albo jego wynik', () => {
+    const ZMNIEJSZONA = [dane('start', '2026-04-06', 0, 80, 160, { dose: '0,25 mg' }), dane('continue', '2026-07-27', 3, 79, 161, { dose: '2,4 mg' }),
+      dane('continue', '2026-10-26', 6, 78.5, 161), dane('continue', '2026-11-02', 6, 78.5, 161, { dose: '1,7 mg' }), dane('continue', '2026-11-16', 7, 78, 161, { dose: '' })];
+    const okres = karta(undefined, undefined, undefined, ZMNIEJSZONA);
+    expect(okres.wynik).toBeNull();
+    const O = K.punktOceny(K.getCriterion(WEGOVY, '', 13), okres.s.punkty).okno;
+    expect([O.stan, O.oknoOdISO, O.pelnyOkres.pomiar.dateISO]).toEqual(['nizsza-dawka', '2026-10-19', '2026-11-02']);
+    for (const [ktory, a, b, data] of [
+      [0, { weight: 80.2 }, { weight: 77 }, '06.04.2026'], // masa Włączenia: inny wynik okresu
+      [1, { dose: '2,4 mg' }, { dose: '1,7 mg' }, '27.07.2026'], // inny początek okresu
+      [1, { dose: '2,4 mg' }, { dose: '7,2 mg' }, '27.07.2026'], // ten sam dzień, inna dawka okresu
+      [3, { weight: 78.4 }, { weight: 75 }, '02.11.2026'], // wpis, z którego bierze się wynik
+    ]) {
+      const k = karta(ktory, a, b, ZMNIEJSZONA);
+      expect(tytul(k), JSON.stringify([a, b])).toBe(`Ocena wstrzymana — dwie wersje wpisu z ${data}`);
+      expect(k.wynik.desc, 'o niższej dawce decyduje lekarz').not.toContain('ocena policzy się sama');
+    }
+    // Masa z wpisu sprzed upływu 12 tygodni niczego nie zmienia.
+    expect(karta(1, { weight: 79.4 }, { weight: 78.8 }, ZMNIEJSZONA).wynik).toBeNull();
+  });
+
+  // 2,4 mg od 27.04 do 10.08.2026, czyli pełne 12 tygodni jeszcze przed oknem wg schematu (19.10.2026). Od „0 mg” albo niższej
+  // dawki zależy tytuł i pigułka Karty: „Leczenie przerwano…” albo „Dawkę zmniejszono…”.
+  it('po pełnym okresie jedna wersja mówi o przerwie w leczeniu, druga o niższej dawce — ocena czeka', () => {
+    const PRZED_SCHEMATEM = [dane('start', '2026-04-06', 0, 80, 160, { dose: '0,25 mg' }), dane('continue', '2026-04-27', 0, 79, 161, { dose: '2,4 mg' }),
+      dane('continue', '2026-08-10', 4, 78.5, 161, { dose: '1,7 mg' }), dane('continue', '2026-10-26', 6, 78, 161, { dose: '' })];
+    const bez = karta(undefined, undefined, undefined, PRZED_SCHEMATEM);
+    expect([bez.wynik, bez.od]).toEqual([null, '2026-10-19']);
+    expect(K.punktOceny(K.getCriterion(WEGOVY, '', 13), bez.s.punkty).okno).toMatchObject({ stan: 'nizsza-dawka', oknoOdISO: '2026-07-20' });
+    expect(tytul(karta(2, { dose: '0 mg' }, { dose: '1,7 mg' }, PRZED_SCHEMATEM))).toBe('Ocena wstrzymana — dwie wersje wpisu z 10.08.2026');
+    expect(karta(2, { dose: '1,2 mg' }, { dose: '1,7 mg' }, PRZED_SCHEMATEM).wynik, 'obie niższe').toBeNull();
+    // Z tego wpisu liczy się wynik pełnych 12 tygodni, więc inna masa to inny wynik.
+    expect(tytul(karta(2, { weight: 77 }, { weight: 78.5 }, PRZED_SCHEMATEM)), 'inna masa').toBe('Ocena wstrzymana — dwie wersje wpisu z 10.08.2026');
+  });
+
+  it('Mysimba, wpis bez daty i 4 miesiące różnicy wieku: po wyborze wersji ocena nie policzy się sama, bo brakuje daty', () => {
+    const mysimba = (type, dateISO, ageMonths, weight) => ({ type, dateISO, ageYears: 47, ageMonths, weight, height: 170, drug: 'Mysimba (naltrekson/bupropion) – p.o.', dose: '' });
+    const obietnica = (mies) => {
+      const { dateISO, ...punkt } = mysimba('continue', '', mies, 110);
+      const przeniesiony = zapisz({ ok: true, wersje: D.planMigracji({ niezmigrowane: [{ id: '1713000000000-ab12c', punkt }] }, PID) });
+      const wpisy = [mysimba('start', '2026-01-05', 0, 112)], notatki = [...dziennik(wpisy), ...przeniesiony];
+      const s = D.zloz(notatki, []), ktory = s.wpisy.findIndex((x) => x.punkt.type === 'start');
+      const zmiany = [{ weight: 112.4 }, { weight: 111.6 }].map((z) => zapisz(D.planPoprawki(s, PID, s.wpisy[ktory].entryId, { ...wpisy[0], ...z }, teraz()))).flat();
+      const k = widok([...notatki, ...zmiany]);
+      expect(tytul(k)).toBe('Ocena wstrzymana — dwie wersje wpisu z 05.01.2026');
+      return k.wynik.desc.includes('potem ocena policzy się sama');
+    };
+    expect([obietnica(2), obietnica(4), obietnica(6)], 'za wcześnie; nie wiadomo; ocena').toEqual([true, false, true]);
   });
 
   // DO14 (e): liczy się wersja, która jest na urządzeniu, ale ocena czeka, dopóki zapis wizyty mówi co innego.
@@ -366,6 +418,50 @@ describe('Karta: niepewna wersja wpisu a ocena wg ChPL (Ob_dzk)', () => {
     expect(k.cykle).toHaveLength(2);
     expect(k.cykle[1].start).toBeNull();
     expect(tytul(k)).toBe('Ocena wstrzymana — dwie wersje wpisu z 10.08.2026');
+  });
+
+  // P-OCENA-OD-DAWKI (Z32): okno liczy się od wpisu z dawką podtrzymującą, więc wersje różne samą dawką dają inny termin oceny.
+  // Dotąd dawka wpisu sprzed okna nie zmieniała niczego.
+  describe('wersje różne samą dawką, sprzed okna wg schematu', () => {
+    const leczenie = (...dawki) => LECZENIE.map((d, k) => ({ ...d, dose: dawki[k] }));
+    const zwolna = leczenie('0,25 mg', '1,7 mg', '2,4 mg', '2,4 mg');
+    const obietnica = (k) => k.wynik.desc.includes('potem ocena policzy się sama');
+
+    it('2,4 mg albo 1,7 mg: od tego zależy, czy 12 tygodni już minęło — ocena czeka i policzy się po wyborze', () => {
+      const k = karta(1, { dose: '2,4 mg' }, { dose: '1,7 mg' }, zwolna);
+      expect(k.s.konflikty).toHaveLength(1);
+      expect(tytul(k)).toBe('Ocena wstrzymana — dwie wersje wpisu z 10.08.2026');
+      expect(k.wynik.desc).toContain('(dawka: 2,4 mg i 1,7 mg)');
+      expect(obietnica(k)).toBe(true);
+    });
+    it('1,2 mg albo 1,7 mg przed dawką podtrzymującą: termin ten sam — ocena nie czeka', () => {
+      const k = karta(1, { dose: '1,2 mg' }, { dose: '1,7 mg' }, zwolna);
+      expect(k.s.konflikty).toHaveLength(1);
+      expect(k.wynik).toBeNull();
+    });
+    it('jedna wersja nieczytelna albo z dawką, od której ocenia lekarz: ocena czeka, ale Karta nie obiecuje, że policzy się sama', () => {
+      // Masa 79 kg w ostatnim wpisie: próg nieosiągnięty (przy osiągniętym „kontynuować” nie zależy od dawki).
+      const slaba = (...dawki) => leczenie(...dawki).map((d, k) => (k === 3 ? { ...d, weight: 79 } : d));
+      const nieczytelna = karta(1, { dose: '2,4 mg' }, { dose: 'bez zmian' }, slaba('0,25 mg', '2,4 mg', '', ''));
+      expect([tytul(nieczytelna), obietnica(nieczytelna)]).toEqual(['Ocena wstrzymana — dwie wersje wpisu z 10.08.2026', false]);
+      const niska = karta(1, { dose: '2,4 mg' }, { dose: '1,7 mg' }, slaba('0,25 mg', '1,7 mg', '', ''));
+      expect([tytul(niska), obietnica(niska)]).toEqual(['Ocena wstrzymana — dwie wersje wpisu z 10.08.2026', false]);
+      const przedOknem = karta(1, { dose: '2,4 mg' }, { dose: 'bez zmian' }, zwolna.slice(0, 2));
+      expect([tytul(przedOknem), obietnica(przedOknem)]).toEqual(['Ocena wstrzymana — dwie wersje wpisu z 10.08.2026', false]);
+    });
+    it('w obu wersjach jeszcze za wcześnie, ale z inną datą „oceń od” — ocena czeka', () => {
+      const k = karta(1, { dose: '2,4 mg' }, { dose: '1,7 mg' }, zwolna.slice(0, 3).map((d, n) => (n === 2 ? { ...d, weight: 79 } : d)));
+      expect([tytul(k), obietnica(k)]).toEqual(['Ocena wstrzymana — dwie wersje wpisu z 10.08.2026', true]);
+    });
+    // Decyzja nr 2 („konflikt w oknie oceny wstrzymuje werdykt”) liczy okno wg schematu: data z dawki zależy od wersji do wyboru,
+    // a bez dawki podtrzymującej nie ma jej wcale i czekałby każdy konflikt.
+    it('okno konfliktu liczy się wg schematu, także gdy dawki podtrzymującej nie ma albo zaczęła się później', () => {
+      const niskie = leczenie('0,25 mg', '1 mg', '1,7 mg', '1,7 mg');
+      expect(karta(1, { weight: 77.4 }, { weight: 76.8 }, niskie).od).toBe('2026-10-19');
+      expect(karta(1, { weight: 77.4 }, { weight: 76.8 }, niskie).wynik).toBeNull();
+      const pozno = LECZENIE.map((d, k) => ({ ...d, dose: ['0,25 mg', '1,7 mg', '2,4 mg', '2,4 mg'][k], weight: [80, 79.5, 79.2, 79][k] }));
+      expect(tytul(karta(3, { weight: 79.1 }, { weight: 78.9 }, pozno))).toBe('Ocena wstrzymana — dwie wersje wpisu z 16.11.2026');
+    });
   });
 
   it('ta sama reguła dla wcześniejszego cyklu, oglądanego w „Analizie”', () => {

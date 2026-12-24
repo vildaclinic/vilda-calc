@@ -385,9 +385,10 @@ describe('P-POSTEPY — granice warstw (strażnicy zachowaniowe)', () => {
   });
 
   it('kotwica „dawka podtrzymująca" osadza punkt przez NOMINALNY czas zwiększania dawki', () => {
-    // P-KOTWICA (2026-09-20): rekord nadal nie zapisuje momentu dojścia do dawki podtrzymującej,
-    // ale nominalny czas zwiększania dawki jest faktem z ChPL i mieszka w danych grupy.
-    // Punkt wolno więc osadzić — pod warunkiem, że wynik NAZYWA to założeniem (`nominalna`).
+    // P-KOTWICA (2026-09-20): nominalny czas zwiększania dawki jest faktem z ChPL i mieszka w danych grupy.
+    // Punkt wolno więc osadzić — pod warunkiem, że wynik NAZYWA to założeniem (`nominalna`). Od Z32 dotyczy to tylko
+    // pacjenta, który jest jeszcze w czasie na zwiększanie dawki (tu: samo Włączenie); potem liczy się data wpisu
+    // z dawką podtrzymującą — postepy-ocena-od-dawki.test.mjs.
     //
     // WSAD POPRAWIONY PO AUDYCIE 2026-09-20 (F1), asercje bez zmian. Wcześniej ten przypadek
     // podawał sam `lek:` i ANI JEDNEGO punktu leczenia — czyli sytuację, w której oś nie ma

@@ -1349,7 +1349,8 @@ describe('ocena wg ChPL i cykle: powtórki nie zmieniają wyniku (wejście → o
     return {
       punktow: podzial.cykle.reduce((n, x) => n + x.punkty.length, 0), cykli: podzial.cykle.length, niezgodnosci: podzial.niezgodnosci.length,
       masa: o.punkt.weight, tygodnie: o.tygodnie, bmi: +zmiana.toFixed(1),
-      wynik: K.evaluate(kryterium, { weeks: o.tygodnie, bmiPct: zmiana, massPct: (o.punkt.weight - start.weight) / start.weight * 100 }).status,
+      // `okno` — jak w Karcie od P-OCENA-OD-DAWKI (Z32): „niewystarczająca” wymaga 12 tyg. dawki z wpisów.
+      wynik: K.evaluate(kryterium, { weeks: o.tygodnie, bmiPct: zmiana, massPct: (o.punkt.weight - start.weight) / start.weight * 100, okno: o.okno }).status,
     };
   }
   const urzadzenieZ = (leczenie) => { const U = nowe(); return { U, id: leczenie.map((d) => dodaj(U, d)) }; };
