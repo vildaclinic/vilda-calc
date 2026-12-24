@@ -31,7 +31,8 @@ i wybór wariantu A w DO13 zostają. Opis: „Etap 1” i zapis przy DO14.
 w PR 1 etapu 1, a K4 i K5 w PR 3 (P-OTYLOSC-PRZYWROC).
 
 **2026-12-23 właściciel przyjął makietę etapu 2 z sześcioma odpowiedziami („Przyjmuję całość”).** Zapis i stan prac: „Etap 2”.
-Etapy 1 i 2 są w `audyt` (etap 2: PR #1411). Tego samego dnia właściciel polecił zacząć etap 3; kroki 2a i 2b są gotowe.
+Etapy 1 i 2 są w `audyt` (etap 2: PR #1411). Tego samego dnia właściciel polecił zacząć etap 3; kroki 2a i 2b są gotowe,
+a krok 3 wykonano 2026-12-24.
 
 Analizę i pomiary wykonano na `039e277f` (`audyt` z 2026-12-15, PWA 1.1.765). Późniejsze `c8da23f6` (#1287) i
 `404d8c1d` (#1289) nie zmieniają plików otyłości. #1289 zmienia zapis wizyty (tożsamość wizyty przy zapisie;
@@ -761,9 +762,35 @@ teksty i dawki bez zmian. Plik ładuje tylko `docpro.html`, a offline jest w pac
 `ALGORITHMS.md`, P-OTYLOSC-LEKI-DANE.
 
 Krok 3 — czytelne funkcje w module Karty, każda z testem różnicowym wobec monitora: wiersz tabeli (wiek, BMI, redukcja
-masy i BMI od Włączenia cyklu), sprawdzenie pól wpisu, przydział wpisu do cyklu. Sondy pokazały różnice na brzegach —
-np. wynik dokładnie −0,05% trzy miejsca piszą jako „0,0%”, „−0,1%” i „−0,0 %”, różnie traktowane jest też zapisane BMI
-punktu bez wzrostu. Test różnicowy ma takie różnice nazwać, a nie wygładzić.
+masy i BMI od Włączenia cyklu), sprawdzenie pól wpisu, przydział wpisu do cyklu. Test różnicowy ma różnice na brzegach
+nazwać, a nie wygładzić.
+
+**Krok 3 wykonany 2026-12-24 (P-OTYLOSC-WPISY-FUNKCJE w `ALGORITHMS.md`).** Funkcje `tabela`, `sprawdzWpis`
+i `przydzial` są w nowym, czytelnym `vilda_otylosc_wpisy.js` (`VildaOtyloscWpisy`). Pliku nie ładuje jeszcze żadna
+strona, a istniejące pliki aplikacji się nie zmieniły. Test uruchamia prawdziwy monitor i nie znajduje różnic; różnice
+wobec nagłówka cyklu, „Analizy”, „Postępów” i okna „+ Kontynuacja” są nazwane, z wynikiem obu stron. Sprostowanie
+wcześniejszego zdania tego planu: dokładnie −0,05% (125 → 124,9375 kg) monitor pisze „0,0%”, Karta „−0,1%”, a „Postępy”
+„−0,1 %”; „−0,0 %” w „Postępach” wychodzi przy innym wyniku (200 → 199,9 kg).
+
+Co zostaje na dalsze etapy (propozycje wykonawcy, do makiet):
+
+- **Etap 4:** pierwsze podłączenie pliku (`?v=`, precache, strony) i zmiana testu, który dziś pilnuje, że nikt go nie
+  ładuje. Okno Karty zostaje przy własnym odczycie liczb i granicach 500 kg i 260 cm: monitor przyjmuje „1 234” jako
+  1 kg. Do poprawki w Karcie: „0x50” zapisuje się dziś jako 80 kg, a ma dostać odmowę. Okno podaje funkcji źródło masy
+  („Gabinet” albo „Pacjent”), bo zależy od niego kolejność wpisów z jednego dnia i wynik cyklu, oraz numer nowego wpisu.
+  Strona, która ładuje ten plik, musi mieć też `vilda_cykle_leczenia.js`, `vilda_bmi.js` i `obesity_response_criteria.js`.
+- **Etap 5:** zdanie o przydziale dla wybranego rodzaju wpisu — w dniu Zakończenia monitor wskazuje inny cykl niż ten,
+  który otworzy Włączenie. Zdanie dla Zakończenia wymaga w makiecie osobnego brzmienia, np. „Ta wizyta zakończy
+  cykl 1.”: dzisiejszy wzór daje „trafi do cyklu 1 (zakończony …)”, choć przed zapisem cykl trwa. Pole wieku u pacjenta
+  bez daty urodzenia przyjmuje pełne lata i miesiące: „13,5” monitor pokazuje jako 13 l. 6 mies., a dziennik zapisuje
+  13 l. 0 mies. Odmowa dawki bez leku jak w monitorze, dopiero gdy okno ma wybór leku; w etapie 4
+  zablokowałaby Kontynuację u pacjenta z wpisami bez leku.
+- **Etap 6:** baner porządkowania z naprawami (załącznik A nr 31) i podpowiedź braku Włączenia (nr 30) nie mają jeszcze
+  czytelnej wersji. Monitor działa do 8b, więc test różnicowy będzie wtedy możliwy. Usuwanie nie potrzebuje nowej funkcji:
+  reguły i pytanie daje `VildaCykleLeczenia.sprawdz` z rodzajem 'usun', którego Karta już używa.
+- **Etap 7:** rysowanie tabeli. Karta podaje funkcji płeć, siatkę i populację pokazywanego pacjenta; bez populacji
+  `VildaBmi` weźmie ją od pacjenta wczytanego na stronie. Poprawki M3 i M5 to osobna zmiana kliniczna — funkcja oddaje
+  już potrzebne wartości nieprzybliżone.
 
 ### Etap 4 — Karta pisze lustro; Kontynuacja z pomiarem wizyty
 
@@ -1208,7 +1235,12 @@ Propozycja wykonawcy — inaczej niż w GH (DO9 b–d przyjęte 2026-12-16; DO9 
 Stan sprzed 2026-12-23. Trzy pierwsze grupy z listy niżej (katalog leków, uwagi kwalifikacyjne, teksty zaleceń) są w
 `obesity_therapy.js`, który od tego dnia jest czytelny (krok 2b etapu 3). Nazwy, wiek, częstość i tabele dawek są od
 części drugiej tego kroku w `vilda_otylosc_leki_dane.js`; pominięta dawka, źródła, uwagi i teksty — w
-`obesity_therapy.js`.
+`obesity_therapy.js`. Reguły monitora nr 13–15, 17–22, 25–29 i 32 z załącznika A mają od 2026-12-24 czytelne odpowiedniki
+w `vilda_otylosc_wpisy.js` (krok 3), ale monitor liczy je nadal własnym kodem. Kolejność wpisów (nr 23) i podział na
+cykle (nr 24) moduł bierze z czytelnego `vilda_cykle_leczenia.js`. Nr 33–36 są zrobione częściowo: „– wybierz –” jako brak
+leku (`nazwa`, `listaWpisow`) i lek zapisanego wpisu przy poprawce bez wyboru (`odczytajPola`); lek z ostatniego punktu
+(`Eo`), ustawianie listy leków (`Eg`, `Lk…`) i `AssignDrug` nie mają czytelnej wersji. Nie mają jej też nr 16, 30, 31, 37
+i 38.
 
 Spis modułu DocPro ma 52 pozycje (podział porządkowy, nie mierzy rozmiaru): 41 tylko w zminifikowanym kodzie (w tym 2
 w nieładowanym pliku), 7 w czytelnych częściach tych plików, 4 delegowane. Z delegowanych 3 idą do czytelnych modułów
