@@ -203,6 +203,11 @@ describe('Karta leczenia GH: kafel „Wiek kostny (ost.)”', () => {
     expect(widok(zPrognoza(kontekst(null, dawna(9, 113))))).toEqual(STARE);
     expect(widok(zPrognoza(kontekst(dawna(9, 126)), [wiersz(114, 129, 27, 9), wiersz(122, 133, 30, 9)]))).toEqual([[true, true], []]);
     expect(widok(zPrognoza(kontekst(dawna(9, 126)), [wiersz(113, 129, 27, 9), wiersz(122, 133, 30, 9)]))).toEqual(STARE);
+    // „Konflikt korekt”: sejf nie podaje pomiarów karty, więc nie wiadomo, z którego jest dawna wartość.
+    const wKonflikcie = zPrognoza(kontekst(null, dawna(9, 122)), [wiersz(113, 129, 27, 9), wiersz(122, 133, 30, 9)]);
+    expect(widok(wKonflikcie)).toEqual(STARE);
+    wKonflikcie._visitCorrection = {alternatives:[{}]};
+    expect(widok(wKonflikcie)).toEqual([[false, false], ['Bez prognoz z wieku kostnego: czas oznaczenia wieku kostnego jest nieznany.']]);
     // Karta bez wieku kostnego i tryb Free: jak dotąd.
     expect(widok(zPrognoza(kontekst(null)))[0]).toEqual([true, true]);
     expect(widok(zPrognoza(kontekst(null), [wiersz(113, 129, 27, 9)]), {free:true})).toEqual([[true, true], []]);

@@ -619,6 +619,8 @@
   // miesiącem, na końcu miesiąc wpisu z identyfikatorem, gdy pomiar własnego nie ma albo wpis jest numerem dawnego punktu GH.
   // Wpis dokładniejszy wygrywa: wskazanie znane samym miesiącem nie obejmuje kopii zapisanej identyfikatorem.
   // `r.numery`: numery dawnych punktów GH, które są tym samym pomiarem co wiersz albo wizyta.
+  // `m-para-…` i `m-review-…` to numery, które sejf nadał dawnemu wierszowi (P-ZGODNA-KOPIA, „Sprawdź pomiary”). Ten sam pomiar
+  // z pliku JSON albo z innego urządzenia ma inny numer, więc szukamy go też po miesiącu.
   function listyPomiaru(z, r, miesiac) {
     var znane = [r.uid, numerPunktu(r)].concat(r.numery || []).filter(Boolean), wynik = [], wskazane = z.named || [];
     var listy = { named: wskazane.filter(wskazanyPrzezLekarza), copies: z.copies || [],
@@ -627,7 +629,7 @@
     [
       function (p) { return !!p.uid && znane.indexOf(p.uid) >= 0; },
       function (p) { return !p.uid && wMiesiacu(p); },
-      function (p) { return !!p.uid && (!znane.length || r.ghId == null && p.uid.indexOf('gh-') === 0) && wMiesiacu(p); }
+      function (p) { return !!p.uid && (!znane.length || /^m-(?:para|review)-/.test(r.uid) || r.ghId == null && p.uid.indexOf('gh-') === 0) && wMiesiacu(p); }
     ].some(function (pasuje) {
       wynik = ['named', 'first', 'copies'].filter(function (nazwa) { return listy[nazwa].some(pasuje); });
       return wynik.length > 0;
@@ -814,16 +816,24 @@
       konce.sort(function (a, b) { return b - a; });
       if (!konce.length) return;
       z.atAgeMonths = konce[0];
-      var spis = [], tylkoWizyta = true;
+      // `odrzucony`: najwcześniejszy pomiar, którego nie wolno wziąć za pierwszy. Źródłem liczby może być jeszcze wcześniejsza wizyta bez wiersza.
+      var spis = [], tylkoWizyta = true, odrzucony = null;
       // Kopia ze swojej karty, której pierwszy pomiar po połączeniu nie ma już tej liczby albo według drugiej karty jest kopią.
-      // Badaniem nie zostaje ani ona, ani żadna późniejsza kopia.
+      // Badaniem nie zostaje ani ona, ani żadna późniejsza kopia, chyba że między nią a tamtym pomiarem stoi inny wynik.
       function bezZrodla(k) {
+        var jego = calosc.zLiczba.filter(function (x) { return x.lata === lata && pasuje(k, x); });
+        // W tym samym miesiącu rozstrzyga dzień, a wynik, którego kolejności nie znamy, też oddziela.
+        function miedzy(f, x) {
+          return (x.atAgeMonths > f.atAgeMonths || x.atAgeMonths === f.atAgeMonths && porownaj(f, x) < 0) &&
+            (x.atAgeMonths < k.atAgeMonths || x.atAgeMonths === k.atAgeMonths && !jego.some(function (y) { return porownaj(x, y) > 0; }));
+        }
         return strony.some(function (s) {
           var jej = s.pomiary.filter(function (x) { return x.lata === lata; });
           var zrodla = jej.filter(function (x) { return x.stan === 'pierwszy'; }).map(s.naszPomiar);
           return zrodla.length > 0 && jej.some(function (x) { return x.stan === 'kopia' && pasuje(s.naszPomiar(x), k); }) && zrodla.every(function (f) {
             return (jest(kopieZeSpisow, f) || !calosc.zLiczba.some(function (x) { return x.lata === lata && pasuje(f, x); })) &&
-              !calosc.zLiczba.some(function (x) { return x.lata !== lata && x.atAgeMonths > f.atAgeMonths && x.atAgeMonths < k.atAgeMonths; });
+              !calosc.zLiczba.some(function (x) { return x.lata !== lata && miedzy(f, x); }) &&
+              !inneZData.some(function (m) { return m > f.atAgeMonths && m < k.atAgeMonths; });
           });
         });
       }
@@ -835,7 +845,8 @@
       konce.forEach(function (koniec, i) {
         // Ten koniec leży w ciągu, który już mamy.
         if (i && (spis.some(function (k) { return k.atAgeMonths <= koniec; }) || !spis.length && koniec === konce[0])) return;
-        var ciag = odczyt(null, [{ years: lata, atAgeMonths: koniec, named: z.named }]).wynik.kopie || [];
+        // Pomiar z przyjętą datą nie jest wskazaniem lekarza, więc niczego tu nie rozstrzyga.
+        var ciag = odczyt(null, [{ years: lata, atAgeMonths: koniec, named: z.named.filter(wskazanyPrzezLekarza) }]).wynik.kopie || [];
         ciag = ciag.filter(function (k) { return k.lata === lata && k.atAgeMonths <= koniec; });
         var caly = ciag.length;
         ciag = ciag.filter(function (k) { return !inneZData.some(function (m) { return m > k.atAgeMonths && m < koniec; }); });
@@ -844,7 +855,10 @@
         ciag = ciag.filter(function (k) { return !jest(osobne, k); });
         var mozliwe = maPierwszy ? ciag.filter(function (k) { return !jest(kopieZeSpisow, k); }) : [];
         var od = Math.min.apply(null, mozliwe.map(function (k) { return k.atAgeMonths; }));
-        if (mozliwe.every(function (k) { return k.atAgeMonths !== od || bezZrodla(k); })) mozliwe = [];
+        if (mozliwe.every(function (k) { return k.atAgeMonths !== od || bezZrodla(k); })) {
+          if (!i) odrzucony = mozliwe.filter(function (k) { return k.atAgeMonths === od; })[0] || null;
+          mozliwe = [];
+        }
         ciag.forEach(function (k) {
           // Dni pomiarów tego miesiąca rozstrzygnęła już reguła, o ile spis nie odebrał jej wyboru.
           var pierwsza = mozliwe.some(function (x) { return x.pierwsza; }) ? !!k.pierwsza && mozliwe.indexOf(k) >= 0 : mozliwe.indexOf(k) >= 0 && k.atAgeMonths === od;
@@ -870,14 +884,14 @@
       });
       // Wynik, którego nie ma przy żadnym pomiarze, zna tylko „ostatni znany” jednej z kart. Wcześniejszy niż cały ciąg jest
       // jego źródłem: z datą jest badaniem sam, a bez daty jako pierwszy na liście.
-      var pierwszy = spis.filter(function (k) { return k.pierwsza; })[0];
+      var pierwszy = spis.filter(function (k) { return k.pierwsza; })[0] || odrzucony;
       strony.forEach(function (s) {
         s.zWizyt.map(function (d) { return { years: d.lata, atAgeMonths: d.miesiac, source: 'legacy' }; }).concat(s.znane.filter(datowane)).forEach(function (o) {
           var m = miesiacBadania(o.atAgeMonths);
           if (o.source === 'history' || lataKostne(o.years) !== lata || !pierwszy || !(m < pierwszy.atAgeMonths) || calosc.zLiczba.some(function (x) {
             return x.lata === lata ? x.atAgeMonths === m : x.atAgeMonths > m && x.atAgeMonths < pierwszy.atAgeMonths;
           })) return;
-          spis = spis.filter(function (k) { return k !== pierwszy || k.uid && k.uid !== numerWizyty(k.atAgeMonths) || k.wizyta; });
+          spis = spis.filter(function (k) { return k !== pierwszy || k.uid !== numerWizyty(k.atAgeMonths); });
           spis.forEach(function (k) { k.pierwsza = false; });
           pierwszy = { uid: bezDaty(o) ? numerWizyty(m) : null, atAgeMonths: m, pierwsza: bezDaty(o) };
           if (bezDaty(o)) spis.push(pierwszy);
@@ -1303,9 +1317,9 @@
     };
     // Każdy pomiar z wiekiem kostnym, także tej wizyty.
     var zLiczba = wszystkie.filter(function (x) { return x.wartosc != null; }).map(function (x) {
-      return Object.assign({ lata: x.wartosc, uid: x.r.uid || numerPunktu(x.r), atAgeMonths: x.miesiac, stan: x.stan }, x.r.ghId == null && bezIdentyfikatora(x.punkty));
+      return Object.assign({ lata: x.wartosc, uid: x.r.uid || numerPunktu(x.r), atAgeMonths: x.miesiac, stan: x.stan, dateISO: x.r.dateISO || null }, x.r.ghId == null && bezIdentyfikatora(x.punkty));
     }).concat(rozne(przyWizycie.concat(tejWizyty ? tejWizyty.lata : null)).map(function (v) {
-      return Object.assign({ lata: v, uid: wizyta.uid || null, atAgeMonths: at, stan: stanWizyty[v] || '' }, bezIdentyfikatora(wizytyGh));
+      return Object.assign({ lata: v, uid: wizyta.uid || null, atAgeMonths: at, stan: stanWizyty[v] || '', dateISO: wizyta.dateISO || null }, bezIdentyfikatora(wizytyGh));
     }));
     return { wynik: wynik, pierwsze: pierwsze, zWizyt: zWizyt, punktyWizyty: wizytyGh, zLiczba: zLiczba };
   }
@@ -1364,7 +1378,10 @@
   // `oceniany`: inny pomiar tej karty niż bieżąca wizyta, np. najnowszy pomiar Historii przy wizycie wpisanej z datą
   // wsteczną. Wszystkie pomiary, także pomiar wizyty, są wtedy zwykłymi pomiarami nie późniejszymi niż oceniany.
   function badaniaZapisu(payload, oceniany) {
-    return payload && typeof payload === 'object' ? zbadajZapis(payload, oceniany).wynik : badaniaKostne({});
+    if (!payload || typeof payload !== 'object') return badaniaKostne({});
+    // „Konflikt korekt”: sejf nie podaje wtedy pomiarów karty, więc czytamy ją jak historię do sprawdzenia, a nie jak kartę bez pomiarów.
+    var warianty = payload._visitCorrection && payload._visitCorrection.alternatives;
+    return zbadajZapis(warianty && warianty.length ? Object.assign({}, payload, { growthHistoryReviewRequired: true }) : payload, oceniany).wynik;
   }
 
   function zbadajZapis(payload, oceniany) {

@@ -16256,8 +16256,8 @@ w `vilda_tempo_wzrastania.js`. Otwarty formularz czyta ją przez
    Aplikacja nie sięga wtedy po starsze badanie ani po wartość bez czasu.
 7. *Wartość, której nie da się przypisać.* Zostaje bez czasu, gdy nie wiadomo,
    w której wizycie ją zapisano, i nie ma jej przy żadnym pomiarze, gdy historia
-   czeka na „Sprawdź pomiary”, albo gdy lekarz skasował ją przy pierwszym
-   pomiarze, a przy innych została. Aplikacja pokazuje ją tylko wtedy, gdy nie
+   czeka na „Sprawdź pomiary” albo wizyta ma „Konflikt korekt” (krok 9), albo gdy
+   lekarz skasował ją przy pierwszym pomiarze, a przy innych została. Aplikacja pokazuje ją tylko wtedy, gdy nie
    ma żadnego badania z czasem. Do normy tempa i do prognozy nie wchodzi.
    Skasowana przy wszystkich pomiarach nie wraca, także po „Usuń pomiar” wizyty
    i przy wierszu bez identyfikatora (zapis sprzed 16.12.2026).
@@ -16266,8 +16266,10 @@ w `vilda_tempo_wzrastania.js`. Otwarty formularz czyta ją przez
    tempa. Granicę ma jedno miejsce: `pozaPrognoza` w `vilda_tempo_wzrastania.js`.
    Bez takiego badania metody, które go wymagają, nie dają wyniku, a aplikacja
    mówi dlaczego. Metody bez wieku kostnego (np. Khamis–Roche) liczą się dalej.
-9. *Historia do sprawdzenia („Sprawdź pomiary”).* Do czasu decyzji lekarza liczy
-   się tylko wynik zapamiętany w karcie.
+9. *Historia do sprawdzenia („Sprawdź pomiary”) i „Konflikt korekt”* (dwa
+   urządzenia poprawiły różne pomiary tej samej wizyty). Sejf nie podaje wtedy
+   pewnej listy pomiarów. Do czasu decyzji lekarza liczy się tylko wynik
+   zapamiętany w karcie, a dawna wartość bez daty zostaje bez czasu.
 
 Gdy oceniany jest inny pomiar niż ta wizyta (np. najnowszy wiersz przy wizycie
 z wcześniejszą datą), wizyta staje się jednym z wcześniejszych pomiarów, a pole
@@ -16371,6 +16373,11 @@ pierwszeństwo przed innym pomiarem z tego samego miesiąca.
   z `przyjete: true` nie jest wskazaniem lekarza: to pierwszy pomiar bez
   identyfikatora po poprawce wieku. Jego data nadal jest przyjęta, dopóki lekarz
   go nie wskaże.
+- Dawny wiersz mógł dostać identyfikator od sejfu: `m-para-…` (P-ZGODNA-KOPIA)
+  albo `m-review-…` („Sprawdź pomiary”). Ten sam pomiar z dawnego pliku JSON albo
+  z urządzenia bez aktualizacji ma inny numer. Pomiar z takim numerem, którego
+  spis nie zna, dopasowuje się więc po miesiącu. Pomiar z własnym identyfikatorem,
+  którego spis nie zna, jest osobnym badaniem.
 - Pole `undated` powstaje dopiero, gdy nowe badanie zajmuje miejsce dawnej
   wartości albo ma tę samą liczbę, lekarz wskazuje jej pomiar, zmienia się
   któryś pomiar (także sam pomiar wizyty: „Edytuj”, „Usuń pomiar”) albo otwiera
@@ -16417,8 +16424,10 @@ pierwszeństwo przed innym pomiarem z tego samego miesiąca.
   docelowej liczy się wynik z jej pola, tak jak przed scaleniem. Kopia nie staje
   się badaniem przez samo scalenie: gdy pierwszy pomiar stracił swoją liczbę
   w jednej z kart (lekarz go usunął, skasował wynik albo druga karta ma ten sam
-  pomiar bez wyniku), liczba zostaje bez czasu. Wynik nie zależy od tego, którą
-  kartę wchłania która. Wyjątek: dwa różne wyniki z miesiąca ostatniej wizyty,
+  pomiar bez wyniku), liczba zostaje bez czasu. Dwa wyjątki: między nim a kopią
+  stoi inny wynik, więc późniejsza liczba jest osobnym badaniem, albo druga karta
+  zna tę liczbę z jeszcze wcześniejszej wizyty, więc badanie jest z niej. Wynik
+  nie zależy od tego, którą kartę wchłania która. Wyjątek: dwa różne wyniki z miesiąca ostatniej wizyty,
   gdy nie mają zapisanych dni. W tej wizycie liczy się jej pole, więc spór widać
   dopiero w następnej. „Ostatni znany” ma jedno miejsce: zostaje ten, z którego
   jest nowsze badanie na dzień późniejszej wizyty.
@@ -16718,8 +16727,13 @@ wieku kostnego: woła `badaniaZapisu`. Blok natywny bez zmian.
   wizyta otwiera się z najnowszej wizyty, czyli z zapisu drugiej karty. Gubi
   wtedy pomiar ostatniej wizyty karty docelowej, a „Zapisz wizytę” na ekranie
   głównym także jej wcześniejsze wiersze. Dawna wartość bez daty, która stała
-  przy takim pomiarze, zostaje bez czasu. Tak było też przed zmianą. Dopóki
-  tego nie naprawimy osobno, lepiej scalać do karty z późniejszą ostatnią wizytą;
+  przy takim pomiarze, zostaje bez czasu. „+ Nowy pomiar” bierze z kolei stan
+  karty docelowej, więc nowszy wynik, który druga karta zna tylko jako „ostatni
+  znany”, wtedy ginie. Tak było też przed zmianą. Dopóki tego nie naprawimy
+  osobno, lepiej scalać do karty z późniejszą ostatnią wizytą;
+- nowa wizyta z dawnego pliku JSON (bez identyfikatorów), dopisana do karty
+  z zapisem podstawowym: wskazanie „To badanie jest z tego pomiaru” ginie i liczy
+  się pierwszy pomiar. Wskazanie trzeba powtórzyć;
 - wiersz karty źródłowej równy ostatniej wizycie karty docelowej: Historia
   pokazuje oba, tak jak przed zmianą;
 - ten sam pomiar (ten sam identyfikator) w historii obu scalanych kart, z wiekiem
@@ -16781,7 +16795,11 @@ wieku kostnego: woła `badaniaZapisu`. Blok natywny bez zmian.
   pomiar ostatniej wizyty w historii i w tempie, ten sam pomiar w obu kartach
   (także bez masy, z dwoma pasującymi wpisami i z odbiciem punktu GH), wizyta bez
   wzrostu i masy, formularz otwarty przed scaleniem, wcześniejsza wizyta karty
-  docelowej, pacjent zapisany dwa razy z pomiarem usuniętym w jednej karcie;
+  docelowej, pacjent zapisany dwa razy z pomiarem usuniętym w jednej karcie, ten
+  sam pomiar z wynikiem tylko w jednej karcie;
+- `tests/unit/wiek-kostny-nadane-identyfikatory-i-konflikt.test.mjs`: dawny plik
+  JSON dopisany do karty, identyfikatory nadane przez sejf i „Konflikt korekt”
+  z dwóch urządzeń; ukryta prognoza w `tests/unit/wiek-kostny-karta.test.mjs`;
 - `tests/unit/wiek-kostny-koniec-wizyty.test.mjs`: następna wizyta z Gabinetu
   i z ekranu głównego, wiek poprawiony po wpisaniu wyniku, wizyta bez wzrostu
   i masy, wynik poprawiony w punkcie GH;

@@ -374,6 +374,41 @@ describe('wiek kostny karty po scaleniu', () => {
     for (const c of await obie(s, a, b)) expect((await s.badanie(c, 142)).slice(0, 2)).toEqual([10, 142]);
   });
 
+  // Ten sam pomiar ma wynik tylko w jednej karcie, więc po scaleniu jego dalsza kopia zostaje bez źródła. Badaniem jest jednak
+  // wtedy, gdy oddziela ją inny wynik, a gdy liczba stała już wcześniej, należy do tamtej wizyty. Niezależna kontrola z 24.12.2026.
+  it.each([
+    ['inny wynik z tego samego miesiąca, wcześniejszego dnia', {m: 126, rows: [wiersz(110, 9)], skalar: 9, user: {measuredAtISO: '2026-06-20'}},
+      {m: 130, rows: [wiersz(110), wiersz(126, 8.5, {height: 131, dateISO: '2026-06-05'})], ctx: kontekst()}, 131, [9, 126, true]],
+    ['inny wynik z tego samego miesiąca bez dni', {m: 126, rows: [wiersz(110, 9)], skalar: 9}, {m: 130, rows: [wiersz(110), wiersz(126, 8.5, {height: 131})], ctx: kontekst()}, 131, 'spór'],
+    ['inny wynik z datą znany tylko jako „ostatni znany”', {m: 126, rows: [wiersz(110, 9)], skalar: 9}, {m: 130, rows: [wiersz(110)], ctx: {...kontekst(), last: badanie(8.5, 118)}}, 130, [9, 126, true]],
+    ['ta sama liczba wcześniej, znana tylko jako dawny „ostatni znany”', {m: 132, rows: [wiersz(124, 9)], skalar: 9}, {m: 130, rows: [wiersz(124)], ctx: {...kontekst(), last: dawna(9, 118)}}, 132, [9, 118, true]],
+    ['to samo, a między nimi stoi pomiar bez wieku kostnego', {m: 131, rows: [wiersz(124, 9)], skalar: 9}, {m: 130, rows: [wiersz(108, 8.5), wiersz(122), wiersz(124)], ctx: {...kontekst(), last: dawna(9, 122)}}, 131, [9, 122, true]],
+  ])('ten sam pomiar, wynik tylko w jednej karcie: %s', async (_nazwa, a, b, m, oczekiwane) => {
+    const s = await sejf();
+    for (const c of await obie(s, a, b)) expect(await s.badanie(c, m)).toEqual(oczekiwane);
+  });
+
+  it.each([['dawny', dawna(9, 112)], ['z datą', badanie(9, 112)]])(
+    'pierwszy pomiar bez identyfikatora zostaje kopią, gdy druga karta zna tę liczbę z wcześniejszej wizyty: „ostatni znany” %s', async (_nazwa, last) => {
+      const s = await sejf(), a = {m: 133, rows: [wiersz(130, 9, {uid: undefined})], skalar: 9}, b = {m: 132, ctx: {...kontekst(), last}};
+      for (const c of await obie(s, a, b)) {
+        const r = s.T.badaniaZapisu(await s.glowa(c), {ageMonths: 134, height: wzrost(134), weight: 29.5});
+        expect([r.badanie.lata, r.badanie.atAgeMonths, r.doPrognozy]).toEqual([9, 112, null]);
+      }
+    });
+
+  // 9@130 | 10@132 | 9@133 to trzy badania. Trzecia karta nie ma żadnego wieku kostnego, więc niczego w nich nie zmienia.
+  it.each([['wcześniejsza', 126], ['późniejsza', 136]])('trzy karty jednego dziecka: %s wizyta bez wieku kostnego nie odbiera badania', async (_nazwa, m) => {
+    const s = await sejf(), a = {m: 130, skalar: 9}, b = {m, ctx: kontekst()}, c = {m: 133, rows: [[132, 10]], skalar: 9};
+    for (const kolejnosc of [[c, a, b], [a, c, b], [b, c, a], [c, b, a]]) {
+      const id = [];
+      for (const [i, x] of kolejnosc.entries()) id.push(await s.zapisz(x, i + 1));
+      await s.v.mergePatients(id[0], id[1]);
+      await s.v.mergePatients(id[1], id[2]);
+      expect(await s.badanie(id[2], 137), JSON.stringify(kolejnosc.map(x => x.m))).toEqual([9, 133, true]);
+    }
+  });
+
   it('losowe pary: karta po scaleniu daje to samo badanie co jedna karta ze wszystkimi pomiarami', async () => {
     let ziarno = 20261224;
     const los = n => { ziarno = (ziarno * 1103515245 + 12345) % 2147483648; return Math.floor(ziarno / 2147483648 * n); };
