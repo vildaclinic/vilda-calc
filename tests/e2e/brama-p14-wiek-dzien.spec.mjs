@@ -3,6 +3,7 @@ import {
   createFictionalVault, fictionalPatient, FICTIONAL_VAULT_PASSWORD, readyForPatient, shellFrame, useSavedFixturePlan,
 } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
+import { oknoPomiarow, wiersz, zastosuj } from '../support/gabinet-poprawka-historii.mjs';
 import { showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis, runCardAction } from '../support/gabinet-visit-navigation.mjs';
 import { czekajNaHistorie, wybierzZakladkeKarty } from '../support/karta-czekanie.mjs';
@@ -510,6 +511,36 @@ test('dzień dopisany do pomiaru bez dnia zostaje w wizycie bez pytania', async 
   await expect(okno).toHaveCount(0);
   await expect.poll(async () => historie(await szkic(start))).toEqual(oczekiwane);
   expect(await nastepnyZapis(page, praca)).toEqual(oczekiwane);
+});
+
+// Dawny pomiar bez identyfikatora dostał je w obu oknach, w każdym inne. Po połączeniu bez pytania pomiar i jego kopia
+// w „Spożyciu” mają jeden identyfikator, więc następna poprawka wzrostu obejmuje obie historie.
+test('dawny pomiar z dniem dopisanym tam i masą poprawioną tutaj: następna poprawka obejmuje też „Spożycie”', async ({ page, context }) => {
+  const praca = await otworz(page, context, POMIAR, popraw(POMIAR, { dateISO: '2025-12-17' }));
+  const { start, id, visitId, okno } = praca;
+  const zmien = async (pole, wartosc) => {
+    const dialog = await oknoPomiarow(start);
+    await (await wiersz(dialog, 12, 6)).pole(pole).fill(wartosc);
+    await zastosuj(start, dialog);
+  };
+  const identyfikatory = payload => [payload.advanced.data.measurements, payload.intake.history]
+    .map(rows => rows.filter(row => (row.ageMonths ?? Math.round(row.ageYears * 12)) === 150).map(row => row.uid));
+  await zmien(3, '44');
+  await zapisz(page);
+  const razem = [150, 155, 44, '2025-12-17'];
+  expect(await zapisana(start, id, visitId, 0)).toEqual({ wzrastanie: [razem, Object.values(OSTATNI)], spozycie: [razem] });
+  await expect(okno).toHaveCount(0);
+  const [wzrastanie, spozycie] = identyfikatory(await wizyta(start, id, visitId));
+  expect(wzrastanie).toEqual([expect.stringMatching(/^m-/)]);
+  expect(spozycie).toEqual(wzrastanie);
+  await zmien(2, '157');
+  await zapisz(page);
+  await zapisana(start, id, visitId, 1);
+  await expect(okno).toHaveCount(0);
+  const po = await wizyta(start, id, visitId), wymiary = rows => rows.filter(row => (row.ageMonths ?? Math.round(row.ageYears * 12)) === 150)
+    .map(row => [row.height, row.weight, row.dateISO]);
+  expect([po.advanced.data.measurements, po.intake.history].map(wymiary)).toEqual([[[157, 44, '2025-12-17']], [[157, 44, '2025-12-17']]]);
+  expect(identyfikatory(po)).toEqual([wzrastanie, wzrastanie]);
 });
 
 // Najnowszym zapisem jest wcześniejsza wizyta, bo lekarz dopisał do niej badanie. Jej kopia pomiaru ma dzień sprzed

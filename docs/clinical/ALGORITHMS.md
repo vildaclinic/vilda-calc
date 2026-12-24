@@ -19215,16 +19215,36 @@ nie pytało nigdy. Wiek i dzień wpływają na centyle i tempo wzrastania.
   starsze niż te w wizycie, z której otwarto formularz. Wiek i dzień takiego zapisu liczą się tylko wtedy, gdy zapisano
   go po otwarciu formularza (`zrodloWizyty.openedAtISO`, zachowane też po odświeżeniu strony). Bez tej chwili okno pyta.
 
+**Kiedy to na pewno ten sam pomiar.** Klucz wiersza (identyfikator, a bez niego dzień lub wiek; we Free zawsze wiek) nie
+wystarcza. Gdy pomiar usunięto albo zmieniono mu wiek, jego klucz może przejąć inny. Aplikacja łączy wartości z rekordu
+i z formularza tylko wtedy, gdy w obu miejscach jest to na pewno wczytany pomiar:
+
+- z tym samym identyfikatorem (we Free wiersz dodany ręcznie w miejsce usuniętego nie ma żadnego, więc jest innym
+  pomiarem);
+- bez identyfikatora: z tym samym wzrostem albo tą samą masą, o ile żaden inny wczytany pomiar bez identyfikatora,
+  którego nie ma już na swoim miejscu, nie pasuje równie dobrze. U dorosłego wzrost się powtarza, więc rozstrzyga masa.
+
+Identyfikator nadany przy odczycie zgodnej kopii (P-ZGODNA-KOPIA) wystarcza po stronie formularza, bo formularz go
+zachowuje. Po stronie rekordu znaczy tyle, co jego brak, gdy rekord ma inny: urządzenie bez aktualizacji mogło nadać
+temu wierszowi własny.
+
+W innym razie nic nie jest łączone. Pomiar bez identyfikatora, którego tutaj nie ruszono, dostaje cały wiersz z rekordu,
+a poza tym okno działa jak dotąd: pyta o wzrost i masę, a wiersz o nowym kluczu nazywa dopisanym i po przyjęciu zostają
+oba.
+
 **Ten sam pomiar pod innym kluczem.** „Edytuj” w Karcie nadaje dawnemu pomiarowi identyfikator, a we Free kluczem jest
-wiek. Poprawiony pomiar jest tym samym pomiarem tylko wtedy, gdy dokładnie jednego wczytanego wiersza nie ma już
-w rekordzie, wersja wczytana i formularz mają pod jego kluczem dokładnie po jednym wierszu (bez dwóch różnych
-identyfikatorów) i dokładnie jeden nowy wiersz rekordu może go zastępować: ma ten sam identyfikator, a bez niego ten sam
-wzrost i masę albo ten sam wiek i niesprzeczny dzień. W innym razie pomiar jest opisany jako dopisany i po przyjęciu
-zostają oba, jak dotąd. Przykład: wczytane dwa dawne pomiary z jednego miesiąca, 167 cm i 164 cm. W drugim oknie
-poprawiono wiek drugiego, a tutaj go usunięto. Poprawka nie trafia do pomiaru 167 cm: okno pokazuje pomiar 164 cm
-z poprawionym wiekiem jako dopisany. Przed P-BRAMA-WIEK-DZIEN tak samo opisana była każda poprawka dawnego pomiaru.
-Identyfikator nadany przy odczycie zgodnej kopii (P-ZGODNA-KOPIA) znaczy tu tyle, co jego brak. Dzięki temu poprawka z
-urządzenia bez aktualizacji, które nadało temu wierszowi inny identyfikator, dalej dotyczy jednego pomiaru.
+wiek. Wiersz rekordu zastępuje wtedy wczytany pomiar tylko, gdy dokładnie jednego wczytanego wiersza nie ma już
+w rekordzie, wersja wczytana i formularz mają pod jego kluczem dokładnie po jednym wierszu, a zastąpić go może dokładnie
+jeden nowy wiersz rekordu: z tym samym identyfikatorem, a bez niego z tym samym wzrostem i masą albo w tym samym wieku
+z niesprzecznym dniem. Przed P-BRAMA-WIEK-DZIEN każda poprawka dawnego pomiaru była opisana jako dopisana. Przykłady
+(przyjęta poprawka z drugiego okna):
+
+| Wczytane | Drugie okno | Tutaj | Po przyjęciu |
+|---|---|---|---|
+| 150 mies., 155 cm, 43 kg | wiek 145 mies. | masa 44 kg | 145 mies., 155 cm, 44 kg |
+| 167 cm i 164 cm z jednego miesiąca | wiek drugiego | drugi usunięty | oba: 167 cm bez zmian i 164 cm z nowym wiekiem |
+| 150 mies., 155 cm, 43 kg (Free) | wiek 145 mies. | usunięty, w jego miejsce 161 cm, 52 kg | oba |
+| 150 mies. 155 cm i 163 mies. 162 cm | wiek pierwszego 145 mies. | pierwszy usunięty, drugi na 150 mies. | oba: 145 mies. 155 cm i 150 mies. 162 cm |
 
 **Pomiar z ostatniej wizyty.** Rekord ma go w danych tej wizyty (`user`), a formularz nowej wizyty już w historii, pod
 identyfikatorem `m-visit-…`. W PRO okno porównuje go po tym identyfikatorze: wiek, dzień, wzrost, masę i, jak dotąd,
@@ -19245,7 +19265,9 @@ z dat wychodzi 145). Gdy poprawka dnia w drugim oknie zmieniła też wiek, przyj
 starej daty urodzenia. Okno pokazuje wtedy obie wersje.
 
 Jego pewna kopia w „Szacowanym spożyciu energii” idzie za nim według
-P-PARA-POMIARU, także bez identyfikatora, i zachowuje swój kształt. Niepewna zostaje bez zmian. Wynik kcal/d znika z
+P-PARA-POMIARU, także bez identyfikatora, i zachowuje swój kształt. Gdy pomiar przejmuje identyfikator z rekordu, kopia
+połączona z nim identyfikatorem dostaje ten sam, więc następna poprawka pomiaru obejmuje obie historie. Niepewna zostaje
+bez zmian. Wynik kcal/d znika z
 zapisu tylko wtedy, gdy zmienił się wiek, wzrost albo masa kopii. „Zapisz to, co w formularzu” i „Anuluj zapis”
 działają jak dotąd.
 
@@ -19316,15 +19338,16 @@ w Karcie.
   pokazuje i przyjmuje sam wiek kostny, jak dotąd. Wymiary obejmie osobna poprawka (decyzja wyżej).
 - Wcześniejsza wizyta zapisana po otwarciu formularza może mieć starszą kopię poprawionego pomiaru. Okno wtedy pyta,
   a prawidłową odpowiedzią jest „Zapisz to, co w formularzu”.
-- Dawny pomiar bez identyfikatora (albo z identyfikatorem nadanym przy odczycie zgodnej kopii), w którym zmieniono
-  naraz wymiary i wiek lub dzień (albo wymiary w obu oknach), jest nadal opisany jako dopisany, a po przyjęciu zostają
-  dwa pomiary. Dotyczy to też pomiaru z dniem, ale bez identyfikatora, gdy w formularzu poprawiono jego wzrost lub masę,
-  a w drugim oknie wiek lub dzień. Wyjątek: gdy w drugim oknie dopisano dzień do pomiaru, który go nie miał, a wiek jest
-  ten sam, zostaje jeden pomiar ze wszystkimi zmianami.
+- Dawny pomiar bez identyfikatora, w którym zmieniono naraz wymiary i wiek lub dzień (albo wymiary w obu oknach), jest
+  nadal opisany jako dopisany, a po przyjęciu zostają dwa pomiary. Dotyczy to też pomiaru z dniem, ale bez
+  identyfikatora, gdy w formularzu poprawiono jego wzrost lub masę, a w drugim oknie wiek lub dzień. Identyfikator
+  nadany przy odczycie zgodnej kopii znaczy tyle, co jego brak, gdy rekord ma inny. Wyjątek: pomiar bez dnia, któremu
+  w drugim oknie dopisano dzień, a wieku nie zmieniono. Gdy wzrost lub masa się tam zgadza, zostaje jeden pomiar ze
+  wszystkimi zmianami. Gdy zmieniono tam i wzrost, i masę, a tutaj nic, zostaje cały wiersz z rekordu.
+- Pomiar bez identyfikatora zastąpiony innym, z tego samego miesiąca i o tym samym wzroście albo masie, wygląda tak samo
+  jak pomiar poprawiony. Aplikacja uznaje go za poprawiony.
 - Sam komentarz zmieniony w drugim oknie nie daje pytania. Gdy okno pyta tylko o wiek kostny, przyjęcie nie bierze
   komentarza z rekordu, jak dotąd.
-- Dawny pomiar bez identyfikatora rozpoznaje się po miesiącu. Gdy w drugim oknie zastąpiono go innym pomiarem z tego
-  samego miesiąca, komentarz wpisany tutaj przechodzi po przyjęciu na ten nowy pomiar.
 - Przy dwóch pomiarach o jednym kluczu okno może porównać nie ten z tym i zapytać ponownie przy następnym zapisie, jak
   dotąd.
 - Gdy w drugim oknie usunięto i wzrost, i masę ostatniej wizyty, ta wizyta nie ma już pomiaru, więc okno go nie

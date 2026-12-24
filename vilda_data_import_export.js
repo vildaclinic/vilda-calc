@@ -1521,6 +1521,7 @@ function restoreAcceptedIntakeCopies(view,accepted){
         [Math.floor(age/12),age%12,source.height??"",source.weight??""].forEach((value,index)=>{own[index].value=value});
         if(source.dateISO)row.dataset.measurementDate=source.dateISO;
         else delete row.dataset.measurementDate;
+        if(source.uid)row.dataset.measurementUid=source.uid;
       },
     };
   };

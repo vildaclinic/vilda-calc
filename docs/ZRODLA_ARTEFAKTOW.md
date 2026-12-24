@@ -8,12 +8,11 @@ Najbardziej zewnętrzna warstwa łańcucha to `tools/measurement-age-day-vault-d
 Działa po P-ZGODNA-KOPIA. Jej baza ma SHA-256
 `1477a8f3d50b6040fbd6299dc8cddcaef5750c5f260a4a1b9507667077783cc4`.
 `tools/session-restore-vault-delta.mjs` nakłada ją ostatnią i zdejmuje pierwszą.
-Czytelnym źródłem funkcji `MeasurementRowDay`, `MeasurementSavedSince`,
-`MeasurementForeignChange`, `MeasurementHeadRows`, `MeasurementOwnUid`,
-`MeasurementFormerKey`, `MeasurementSizesApart` i `MeasurementChangedElsewhere`, których
-używa brama zapisu P14 (`Bb6`), jest `tools/measurement-age-day-vault.fragment.txt`.
-Podstawienia w `Bb6` i dwa w `BpaKopie` (dawny wiersz szukany po wersji z formularza)
-są zapisane wprost w narzędziu.
+Czytelnym źródłem wszystkich funkcji `Measurement…`, których używa brama zapisu P14
+(`Bb6`), jest `tools/measurement-age-day-vault.fragment.txt`. O tym, czy dwa wiersze to na
+pewno jeden pomiar, rozstrzygają `MeasurementContinues` i `MeasurementSame`.
+Podstawienia w `Bb6` i trzy w `BpaKopie` (dawny wiersz szukany po wersji z formularza,
+kopia przejmuje identyfikator pomiaru z rekordu) są zapisane wprost w narzędziu.
 Warstwa odtwarza poprzedni obraz bajt w bajt. Polecenia zapisu i kontroli są te same co
 niżej. Blok natywny bez zmian. Teksty okna są w czytelnym bloku `vilda_auth_ui.js` przed
 `Gh4()`. Reguła: P-BRAMA-WIEK-DZIEN w `docs/clinical/ALGORITHMS.md`. Testy:

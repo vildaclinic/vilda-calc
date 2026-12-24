@@ -12,28 +12,54 @@ function MeasurementSavedSince(head, base, source) {
   const visitDay = payload => payload?.visit?.clinicalDateISO || '';
   return visitDay(head.payload) >= visitDay(base) || (head.updatedAtISO || head.savedAtISO || '') > (source.openedAtISO || '');
 }
+// Values of two versions are put together only when both are certainly one measurement. Two rows
+// can share a key and not be one: a deleted or moved measurement leaves its month to another one,
+// and in Free the month is the key. An identifier decides. Without one, `now` must keep the height
+// or the weight of `was`, and no other measurement `opened` had may fit it as well, unless it is
+// still in `rows`, the list `now` comes from.
+function MeasurementContinues(was, now, opened, rows) {
+  if (was.uid && was.uid === now.uid) return true;
+  if (MeasurementOwnUid(was).uid || now.uid && opened.some(row => row.uid === now.uid)) return false;
+  const alike = row => ['height', 'weight'].filter(key => Number.isFinite(row[key]) && row[key] === now[key]).length;
+  const kept = row => rows.some(item => item !== now && tn(item) === tn(row) && Bb4(item, row));
+  return alike(was) > 0 && !opened.some(row => row !== was && !MeasurementOwnUid(row).uid && !kept(row) && alike(row) >= alike(was));
+}
+// The form keeps every identifier it was opened with, also one given while a copy was read.
+function MeasurementSame(was, head, form, opened, rows, submitted) {
+  return (!was.uid || was.uid === form.uid) && MeasurementContinues(was, form, opened, submitted) && MeasurementContinues(was, head, opened, rows);
+}
+// A comment counts only with its arrow on: the form drops the text otherwise.
+function MeasurementComment(row) {
+  return row.arrowEnabled ? '+' + (row.arrowComment || '') : '';
+}
+// A row without its own identifier that the form still shows exactly as opened: nothing here can be lost
+// when the row of the record replaces it, whichever measurement that is.
+function MeasurementUntouched(form, base) {
+  return !MeasurementOwnUid(base).uid && Bb4(form, base) && tn(form) === tn(base) && MeasurementRowDay(form) === MeasurementRowDay(base) &&
+    MeasurementComment(form) === MeasurementComment(base);
+}
 // Null when the save undoes nothing. Otherwise `row` takes from the record only what was
 // changed there and keeps the rest of the form. `ask` is false for a day added to an undated
 // measurement: it replaces nothing. `single` is false when one record lists two measurements
 // under this identity: their ages and days cannot be told apart, so only the size counts.
-function MeasurementForeignChange(head, base, form, since, single) {
-  const day = MeasurementRowDay, age = tn(head), sizes = !Bb4(head, form) && Bb4(form, base);
-  if (!single) return sizes ? {row:head, ask:true} : null;
-  // In Free a new measurement can take the place of another one from the same month.
-  const uid = MeasurementOwnUid(base).uid, same = !uid || uid === head.uid, timed = same && since;
-  const otherAge = timed && age !== null && age !== tn(form) && tn(form) === tn(base);
-  const otherDay = timed && day(head) !== day(form) && day(form) === day(base);
+// `same` is false when it can be another measurement: the row of the record comes whole or not at all.
+function MeasurementForeignChange(head, base, form, since, single, same) {
+  const day = MeasurementRowDay, comment = MeasurementComment, age = tn(head), sizes = !Bb4(head, form) && Bb4(form, base);
+  if (!single || !same && !MeasurementUntouched(form, base)) return sizes ? {row:head, ask:true} : null;
+  const otherAge = since && age !== null && age !== tn(form) && tn(form) === tn(base);
+  const otherDay = since && day(head) !== day(form) && day(form) === day(base);
   if (!sizes && !otherAge && !otherDay) return null;
+  if (!same) return {row:head, ask:true};
   // The age and the day are separate: a day corrected there does not undo an age corrected here, and the reverse.
-  const taken = (now, was) => !same || timed && now !== was ? head : form;
+  const taken = (now, was) => since && now !== was ? head : form;
   const aged = taken(age, tn(base)), dated = taken(day(head), day(base));
-  // So are the height, the weight and the comment. A comment counts only with its arrow on: the form drops the text otherwise.
-  const number = value => Number.isFinite(value) ? value : null, comment = row => row.arrowEnabled ? '+' + (row.arrowComment || '') : '';
-  const size = key => (!same || number(head[key]) !== number(base[key]) ? head : form)[key];
+  // So are the height, the weight and the comment.
+  const number = value => Number.isFinite(value) ? value : null;
+  const size = key => (number(head[key]) !== number(base[key]) ? head : form)[key];
   const row = {...(Bb4(head, base) ? form : head), height:size('height'), weight:size('weight'),
     ageMonths:aged.ageMonths, ageYears:aged.ageYears, dateISO:day(dated) || undefined};
   const noted = comment(form) !== comment(base) ? form : head;
-  if (same && comment(noted) !== comment(row)) Object.assign(row, {arrowEnabled:noted.arrowEnabled, arrowComment:noted.arrowComment});
+  if (comment(noted) !== comment(row)) Object.assign(row, {arrowEnabled:noted.arrowEnabled, arrowComment:noted.arrowComment});
   if (head.uid || form.uid) row.uid = head.uid || form.uid;
   return {row, ask:!(otherDay && !day(form) && age === tn(form) && Bb4(head, base))};
 }
@@ -56,24 +82,24 @@ function MeasurementOwnUid(row) {
   return String(row.uid).startsWith('m-para-') ? {...row, uid:undefined} : row;
 }
 // A correction can also change the key of a row: it gives an older measurement its
-// identifier, and in Free the age is the key. It is the same measurement only if exactly
+// identifier, and in Free the age is the key. It replaces a row of the form only if exactly
 // one row the form was opened with is gone from the head, that copy and the form have it
 // once, and only this row of the head can replace it. Otherwise nothing in the form is replaced.
 function MeasurementFormerKey(row, rows, opened, form) {
   const day = MeasurementRowDay, has = (list, item) => list.some(other => Bb7(other) === Bb7(item));
-  function same(now, given) {
+  function fits(now, given) {
     const was = MeasurementOwnUid(given);
     if (now.ghId || was.ghId) return false;
     if (was.uid) return now.uid === was.uid;
     return Bb4(now, was) || tn(now) === tn(was) && (!day(was) || day(now) === day(was));
   }
-  const gone = opened.filter(was => Bb7(was) && !has(rows, was) && same(row, was));
+  const gone = opened.filter(was => Bb7(was) && !has(rows, was) && fits(row, was));
   if (gone.length !== 1) return null;
   // Two old measurements from one month share the key. With one of them removed here, the key would name the other one.
   const [was, now] = [opened, form].map(list => list.filter(item => Bb7(item) === Bb7(gone[0])));
   if (was.length !== 1 || now.length !== 1) return null;
-  if (MeasurementOwnUid(was[0]).uid && now[0].uid && was[0].uid !== now[0].uid) return null;
-  return rows.filter(item => same(item, gone[0]) && !has(opened, item) && !has(form, item)).length === 1 ? Bb7(gone[0]) : null;
+  if (rows.filter(item => fits(item, gone[0]) && !has(opened, item) && !has(form, item)).length !== 1) return null;
+  return MeasurementUntouched(now[0], was[0]) || MeasurementSame(was[0], row, now[0], opened, rows, form) ? Bb7(gone[0]) : null;
 }
 // A row found by MeasurementFormerKey whose size was corrected both here and there. When nothing
 // else was changed there, both rows stay, as two measurements the window names.

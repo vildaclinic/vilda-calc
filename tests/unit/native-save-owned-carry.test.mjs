@@ -1462,7 +1462,7 @@ describe('immediate native Save uses only the exact accepted main-session restor
       }).sort((a, b) => a.months - b.months);
 
       async function pairedStart({ mounted = true, accepted = { weight: 41.6 }, copy = row => row, copies, growthRows = [measurement],
-        foreign = [{ ...measurement, ...accepted }], edit, failed = false, start = restoredStart, size = {} } = {}) {
+        foreign = [{ ...measurement, ...accepted }], edit, failed = false, start = restoredStart, size = {}, replaced } = {}) {
         const intakes = copies || [other, copy({ months: 144, ...measurement })];
         const h = start({ prepare(value, source) {
           Object.assign(source.user, size);
@@ -1507,9 +1507,9 @@ describe('immediate native Save uses only the exact accepted main-session restor
           // Jak w bramie zapisu: „zmieniony” niesie też wersję z formularza, którą zastępuje.
           const rows = payload.advanced.data.measurements;
           const items = clone(measurements).map(pomiar => ({ gdzie: 'advanced', rodzaj: 'zmieniony', pomiar,
-            wZapisie: clone(rows.find(row => row.uid === pomiar.uid)) }));
+            wZapisie: clone(rows.find(row => row.uid === (replaced || pomiar.uid))) }));
           vaultCopies(payload, items);
-          for (const { pomiar } of items) rows[rows.findIndex(row => row.uid === pomiar.uid)] = clone(pomiar);
+          for (const { pomiar, wZapisie } of items) rows[rows.findIndex(row => row.uid === wZapisie.uid)] = clone(pomiar);
           rows.sort((a, b) => a.ageMonths - b.ageMonths);
           if (failed) throw new Error('Fikcyjny błąd zapisu');
           // Prawdziwy sejf pyta o to tuż przed zapisem: wizyta ta sama, para zgodna (guardFirstVisitGrowth).
@@ -1550,6 +1550,18 @@ describe('immediate native Save uses only the exact accepted main-session restor
           expect(facts(copy.intake.history)).toEqual([expected]);
           expect(facts(copy.advanced.data.measurements)).toEqual([expected]);
         }
+      });
+
+      // P-BRAMA-WIEK-DZIEN: dawny pomiar dostał identyfikator w obu oknach, w każdym inny. Zostaje ten z bazy.
+      it('przyjęty pomiar z innym identyfikatorem: kopia w „Spożyciu” ma ten sam, także w następnym zapisie', async () => {
+        const next = 'fictional-elsewhere', { h, intakeRows } = await pairedStart({ accepted: { uid: next }, replaced: uid });
+        expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true, acceptedHistory: true });
+        expect(intakeRows.map(row => row.dataset.measurementUid)).toEqual([undefined, next]);
+        const paired = payload => [payload.advanced.data.measurements, payload.intake.history.filter(row => row.uid)].map(rows => rows.map(row => row.uid));
+        expect(h.win.intakeHistory.filter(row => row.uid).map(row => row.uid)).toEqual([next]);
+        expect(paired(h.main())).toEqual([[next], [next]]);
+        expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
+        expect(h.snapshots().map(paired)).toEqual([[[next], [next]], [[next], [next]]]);
       });
 
       // K13: Karta na drugim urządzeniu zmieniła pomiar i jego kopię bez identyfikatora.
