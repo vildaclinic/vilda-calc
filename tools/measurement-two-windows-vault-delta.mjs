@@ -1,0 +1,69 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+
+// P-BRAMA-DWA-OKNA. The outermost public vault layer, applied after P-BRAMA-WIEK-DZIEN: the
+// question before a save (P14) also covers a measurement corrected both in the form and
+// elsewhere. Accepting takes from the record only the values changed there.
+const base = '1d59720cccaa23b32260100bd3d5f601a4411b339f3dc7a3876ea5128486a1c6';
+const integrated = 'd93b586fae2acf945163b6db5616e92661db487e01096d7546798317a610b0ff';
+const marker = 'P-BRAMA-DWA-OKNA';
+const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
+const fragment = read('./measurement-two-windows-vault.fragment.txt');
+// The rule for a changed key in the previous layer: from its description to the next one.
+const previous = /\/\/ A correction can also change the key of a row[^]*?(?=\/\/ A row found by MeasurementFormerKey)/
+  .exec(read('./measurement-age-day-vault.fragment.txt'))[0];
+const hash = source => createHash('sha256').update(source).digest('hex');
+const edits = [
+  [previous, fragment],
+  ['// A row found by MeasurementFormerKey is not', '// A row found by MeasurementFormer is not'],
+  // The same rule for a value, also when the form changed it too (`twice`).
+  ['function MeasurementForeignChange(head, base, form, since, single, same) {', 'function MeasurementForeignChange(head, base, form, since, single, same, twice) {'],
+  ['  const otherAge = since && age !== null && age !== tn(form) && tn(form) === tn(base);\n' +
+    '  const otherDay = since && day(head) !== day(form) && day(form) === day(base);\n' +
+    '  if (!sizes && !otherAge && !otherDay) return null;\n',
+    '  // `twice`: a value saved after the form was opened counts also when it was changed here too.\n' +
+    '  const lost = MeasurementDifferences(head, base).filter(key => MeasurementDifferences(head, form).includes(key));\n' +
+    "  const otherSize = twice ? lost.includes('height') || lost.includes('weight') : sizes;\n" +
+    "  const otherAge = since && age !== null && lost.includes('age') && (twice || tn(form) === tn(base));\n" +
+    "  const otherDay = since && lost.includes('day') && (twice || day(form) === day(base));\n" +
+    '  if (!otherSize && !otherAge && !otherDay) return null;\n'],
+  ['  const aged = taken(age, tn(base)), dated = taken(day(head), day(base));\n',
+    '  // The day gives the age: when both versions corrected the day, the one taken brings its age.\n' +
+    '  const aged = otherDay && day(form) !== day(base) ? head : taken(age, tn(base)), dated = taken(day(head), day(base));\n'],
+  ['  const number = value => Number.isFinite(value) ? value : null;\n' +
+    '  const size = key => (number(head[key]) !== number(base[key]) ? head : form)[key];\n',
+    '  const size = key => (MeasurementSize(head[key]) !== MeasurementSize(base[key]) ? head : form)[key];\n'],
+  ['  return {row, ask:!(otherDay && !day(form) && age === tn(form) && Bb4(head, base))};\n',
+    '  return {row, ask:otherSize || otherAge || age === null || !!day(form) || !!day(base)};\n'],
+  ['  const size = key => row => Number.isFinite(row[key]) ? row[key] : null;\n',
+    '  const size = key => row => MeasurementSize(row[key]);\n'],
+  ['opened=qe(n&&n[l]),former=!z&&!F&&MeasurementFormerKey(w,rows,opened,qe(e[l]));if(!z&&!F&&!former)return dodany();if(former){z=d[former];F=p[former]}if(!F)return;\nconst jeden=BbaJeden(S,[a[l],e[l],n&&n[l]]),corrected=',
+    'opened=qe(n&&n[l]),submitted=qe(e[l]),alone=BbaJeden(S,[a[l],e[l],n&&n[l]]),versions=MeasurementVersions(w,z,F,alone,rows,opened,submitted,since);if(!versions)return;if(versions.added)return dodany();({z,F}=versions);\nconst jeden=alone||!!versions.single,same=!!z&&MeasurementCertain(z,w,F,opened,rows,submitted),corrected='],
+  ['jeden,MeasurementSame(z,w,F,opened,rows,qe(e[l]))):null;', 'jeden,same,since):null;'],
+  // Both stay as two measurements. In PRO an identifier given at reading cannot name them both.
+  ['rodzaj:"dodany",pomiar:w,...(l==="advanced"', 'rodzaj:"dodany",pomiar:!MeasurementUseBasic()&&submitted.some(c=>c.uid&&c.uid===w.uid)?MeasurementOwnUid(w):w,...(l==="advanced"'],
+  ['if(former&&MeasurementLost(', 'if(versions.former&&MeasurementLost('],
+  ['rodzaj:"zmieniony",pomiar,wZapisie:F})})});',
+    'rodzaj:"zmieniony",pomiar,wZapisie:F,...(jeden&&same&&MeasurementOwnChange(F,z)&&{wBazie:MeasurementStated(w,a,l)})})})});'],
+  // Two rows can share the key: the question named one of them.
+  ['if(c.rodzaj==="zmieniony"){let p=-1;for(let w=0;w<y.length;w+=1)', 'if(c.rodzaj==="zmieniony"){let p=y.indexOf(c.wZapisie);for(let w=0;p<0&&w<y.length;w+=1)'],
+];
+
+function transform(source, reverse) {
+  if (hash(source) !== (reverse ? integrated : base)) throw new Error('Unexpected two windows vault input ' + hash(source));
+  for (const [before, after] of reverse ? edits.slice().reverse() : edits) {
+    const from = reverse ? after : before, to = reverse ? before : after;
+    if (source.split(from).length !== 2) throw new Error('Unexpected two windows vault hook ' + from.slice(0, 80));
+    source = source.replace(from, () => to);
+  }
+  if (hash(source) !== (reverse ? base : integrated)) throw new Error('Unexpected two windows vault output ' + hash(source));
+  return source;
+}
+
+export function restoreMeasurementTwoWindowsVaultBaseline(source) {
+  return source.includes(marker) ? transform(source, true) : source;
+}
+
+export function applyMeasurementTwoWindowsVaultDelta(source) {
+  return transform(source, false);
+}

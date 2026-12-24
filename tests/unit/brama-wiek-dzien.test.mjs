@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { applyMeasurementAgeDayVaultDelta, restoreMeasurementAgeDayVaultBaseline } from '../../tools/measurement-age-day-vault-delta.mjs';
+import { restoreMeasurementTwoWindowsVaultBaseline } from '../../tools/measurement-two-windows-vault-delta.mjs';
 import { applySessionRestoreVaultDelta, restoreSessionRestoreVaultBaseline } from '../../tools/session-restore-vault-delta.mjs';
 import { sprzatnij, urzadzenie, wytnijFunkcje, zrodlo } from './sesja-zapisu-uprzaz.mjs';
 
@@ -427,21 +428,22 @@ describe('P-BRAMA-WIEK-DZIEN • bez fałszywych pytań', () => {
     expect(zapisane.advanced.data.measurements[1].arrowComment || '').toBe('');
   });
 
-  // Dawny pomiar dostaje identyfikator dopiero przy poprawce. Gdy wzrost lub masę zmieniono w obu oknach, okno nazywa
-  // pomiar z bazy dopisanym i zostają oba, jak przed tą regułą. Poprawka z drugiego okna nie znika bez pytania.
+  // Dawny pomiar dostaje identyfikator dopiero przy poprawce. Gdy wzrost lub masę zmieniono w obu oknach, okno pyta o jeden
+  // pomiar, a przyjęcie bierze z bazy tylko wartość zmienioną tam (P-BRAMA-DWA-OKNA, decyzja właściciela 2026-12-24).
   it.each([
     ['bez dnia, wzrost tam, masa tutaj', undefined, {}, { height: 159 }, { weight: 47 }],
     ['bez dnia, masa w obu oknach', undefined, {}, { weight: 46.5 }, { weight: 47 }],
     ['identyfikator nadany przy odczycie, wzrost tam, masa tutaj', 'm-para-fikcyjny', { dateISO: DZIEN }, { height: 159 }, { weight: 47 }],
     ['identyfikator nadany przy odczycie, bez dnia, wzrost w obu oknach', 'm-para-fikcyjny', {}, { height: 159 }, { height: 158.5 }],
-  ])('dawny pomiar o wymiarach zmienionych w obu oknach: pytanie i oba pomiary (%s)', async (_, uid, pola, tam, tutaj) => {
+  ])('dawny pomiar o wymiarach zmienionych w obu oknach: pytanie i jeden pomiar (%s)', async (_, uid, pola, tam, tutaj) => {
     const row = wiersz({ uid, ...pola }), nowy = { ...row, uid: 'm-gabinet-fikcyjny', ...tam };
     const dane = { zapis: karta([inny, row]), drugie: wersja(rows => { rows.splice(1, 1, nowy); }),
       formularz: wczytane => { Object.assign(wczytane.advanced.data.measurements[1], tutaj); return wczytane; } };
     const { pytania, wiersze } = await zapisz(dane);
-    expect(pytania.flat().map(item => [item.rodzaj, ...widok([item.pomiar])])).toEqual([['dodany', ...widok([nowy])]]);
-    expect(wiersze).toHaveLength(3);
-    expect(wiersze).toEqual(expect.arrayContaining(widok([inny, nowy, { ...row, ...tutaj }])));
+    const razem = { ...row, ...tutaj, ...tam };
+    expect(pytania.flat().map(item => [item.rodzaj, ...widok([item.wBazie, item.wZapisie, item.pomiar])])).toEqual([
+      ['zmieniony', ...widok([nowy, { ...row, ...tutaj }, razem])]]);
+    expect(wiersze).toEqual(widok([inny, razem]));
     expect((await zapisz({ ...dane, decyzja: 'nadpisz' })).wiersze).toEqual(widok([inny, { ...row, ...tutaj }]));
     // Ta sama poprawka w obu oknach to nadal jeden pomiar i nie ma o co pytać.
     const zgodne = await zapisz({ ...dane, formularz: wczytane => { Object.assign(wczytane.advanced.data.measurements[1], tam); return wczytane; } });
@@ -487,12 +489,15 @@ describe('P-BRAMA-WIEK-DZIEN • bez fałszywych pytań', () => {
       expect(pytania.flat().map(item => item.rodzaj)).toEqual(['dodany']);
       expect(wiersze.map(String).sort()).toEqual(widok([inny, poprawiony, nowy]).map(String).sort());
     }
-    // Miesiąc bez zmian: jak dotąd zostaje pomiar z formularza, bez cudzej masy i bez cudzego dnia.
+    // Miesiąc bez zmian: pomiar z formularza zostaje bez cudzej masy i bez cudzego dnia. Wczytany z identyfikatorem na pewno
+    // usunięto tutaj. Bez niego nie da się tego odróżnić od poprawki, więc okno pyta i zostają oba (P-BRAMA-DWA-OKNA).
     for (const tam of [{ dateISO: '2026-06-20' }, { dateISO: '2026-06-20', weight: 46.5 }]) {
       const { pytania, wiersze, zapisane } = await zapisz({ plan: 'free', zapis: karta([inny, row], [inny]), drugie: wersja(rows => { Object.assign(rows[1], { uid: UID }, tam); }),
         formularz: dane => { dane.advanced.data.measurements[1] = nowy; return dane; } });
-      expect([pytania, wiersze]).toEqual([[], widok([inny, nowy])]);
-      expect(zapisane.advanced.data.measurements[1].uid).toBeUndefined();
+      const obok = pola.uid ? [] : [{ ...row, ...tam }];
+      expect(pytania.flat().map(item => item.rodzaj)).toEqual(obok.map(() => 'dodany'));
+      expect(wiersze.map(String).sort()).toEqual(widok([inny, nowy, ...obok]).map(String).sort());
+      expect(zapisane.advanced.data.measurements.find(item => item.height === nowy.height).uid).toBeUndefined();
     }
   });
 
@@ -611,9 +616,13 @@ describe('P-BRAMA-WIEK-DZIEN • bez fałszywych pytań', () => {
   it('Free, dorosły: gdy tam zniknęły dwa dawne pomiary, inny z tego miesiąca nie zmienia masy wpisanej tutaj', async () => {
     const rows = pomiary(dorosly).slice(0, 2).map((row, i) => ({ ...row, uid: 'm-para-fikcyjny-' + i }));
     const nowy = { ...rows[0], uid: 'm-nowy-fikcyjny', weight: 80, dateISO: '2026-06-20' };
-    const { pytania, zapisane } = await zapisz({ plan: 'free', zapis: karta(rows, [inny]), drugie: wersja(list => { list.splice(0, 2, nowy); }),
-      formularz: dane => { dane.advanced.data.measurements[0].weight = 62.5; return dane; } });
-    expect([pytania, widok(zapisane.advanced.data.measurements)]).toEqual([[], widok([{ ...rows[0], weight: 62.5 }, rows[1]])]);
+    const dane = { plan: 'free', zapis: karta(rows, [inny]), drugie: wersja(list => { list.splice(0, 2, nowy); }),
+      formularz: wczytane => { wczytane.advanced.data.measurements[0].weight = 62.5; return wczytane; } };
+    const { pytania, wiersze } = await zapisz(dane), wlasne = [{ ...rows[0], weight: 62.5 }, rows[1]];
+    // Dopisany tam pomiar nie ginie bez pytania (P-BRAMA-DWA-OKNA).
+    expect(pytania.flat().map(item => item.rodzaj)).toEqual(['dodany']);
+    expect(wiersze.map(String).sort()).toEqual(widok([...wlasne, nowy]).map(String).sort());
+    expect((await zapisz({ ...dane, decyzja: 'nadpisz' })).wiersze).toEqual(widok(wlasne));
   });
 
   // Zasada, a nie lista przypadków: gdy klucz poprawionego pomiaru się zmienił, brama nie zgłasza go już jako dopisany.
@@ -709,12 +718,13 @@ describe('P-BRAMA-WIEK-DZIEN • bez fałszywych pytań', () => {
     expect(wiersze).toEqual(widok([inny, { ...row, ...tam, weight: 47 }]));
   });
 
-  // Osobna, następna poprawka (decyzja właściciela 2026-12-23) zmieni ten wynik.
-  it('ten sam identyfikator, wzrost tam, masa tutaj: jak dotąd bez pytania i bez drugiego pomiaru', async () => {
+  // P-BRAMA-DWA-OKNA (decyzja właściciela 2026-12-24): wzrost z drugiego okna nie ginie bez pytania.
+  it('ten sam identyfikator, wzrost tam, masa tutaj: pytanie i jeden pomiar z obiema zmianami', async () => {
     const row = wiersz({ uid: UID });
     const { pytania, wiersze } = await zapisz({ zapis: karta([inny, row]), drugie: wersja(rows => { rows[1].height = 159; }),
       formularz: dane => { dane.advanced.data.measurements[1].weight = 47; return dane; } });
-    expect([pytania, wiersze]).toEqual([[], widok([inny, { ...row, weight: 47 }])]);
+    expect(pytania.flat().map(item => [item.rodzaj, ...widok([item.wBazie])])).toEqual([['zmieniony', ...widok([{ ...row, height: 159 }])]]);
+    expect(wiersze).toEqual(widok([inny, { ...row, height: 159, weight: 47 }]));
   });
 
   it('punkt leczenia z tego samego miesiąca nie zastępuje usuniętego pomiaru', async () => {
@@ -909,12 +919,13 @@ describe('P-BRAMA-WIEK-DZIEN • treść okna', () => {
 describe('P-BRAMA-WIEK-DZIEN • warstwa sejfu', () => {
   const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
   const digest = value => createHash('sha256').update(value).digest('hex');
-  const published = read('vilda_vault.js');
+  // Nad tą warstwą leży późniejsza: P-BRAMA-DWA-OKNA.
+  const current = read('vilda_vault.js'), published = restoreMeasurementTwoWindowsVaultBaseline(current);
   const native = source => source.slice(source.indexOf('BEGIN VILDA CLINICAL WORKSPACE NATIVE V1'),
     source.indexOf('END VILDA CLINICAL WORKSPACE NATIVE V1'));
   it('odtwarza poprzedni obraz bajt w bajt i odrzuca zmienione wejście', () => {
     const base = restoreMeasurementAgeDayVaultBaseline(published);
-    expect(digest(published)).toBe(JSON.parse(read('runtime/clinical-workspace-v1/manifest.json')).publicVaultSHA256);
+    expect(digest(published)).toBe('1d59720cccaa23b32260100bd3d5f601a4411b339f3dc7a3876ea5128486a1c6');
     expect(digest(base)).toBe('1477a8f3d50b6040fbd6299dc8cddcaef5750c5f260a4a1b9507667077783cc4');
     expect(base).not.toContain('P-BRAMA-WIEK-DZIEN');
     expect(base).toContain('P-ZGODNA-KOPIA');
@@ -927,10 +938,10 @@ describe('P-BRAMA-WIEK-DZIEN • warstwa sejfu', () => {
     expect(() => restoreMeasurementAgeDayVaultBaseline(published + '\n')).toThrow();
   });
 
-  it('łańcuch warstw zdejmuje ją pierwszą i nakłada ostatnią', () => {
-    const base = restoreSessionRestoreVaultBaseline(published);
+  it('łańcuch warstw zdejmuje ją po późniejszej i nakłada przed nią', () => {
+    const base = restoreSessionRestoreVaultBaseline(current);
     expect(digest(base)).toBe('bbdd6e0c1e53df91647d7a2bc67ee8978aaa536b1d6404612afc784058191c29');
     expect(restoreSessionRestoreVaultBaseline(restoreMeasurementAgeDayVaultBaseline(published))).toBe(base);
-    expect(applySessionRestoreVaultDelta(base)).toBe(published);
+    expect(applySessionRestoreVaultDelta(base)).toBe(current);
   });
 });
