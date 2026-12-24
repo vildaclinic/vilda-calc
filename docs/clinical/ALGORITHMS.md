@@ -16422,7 +16422,7 @@ Pusta komórka niesie powód **silnika**: model woła `calculateBlumIssPredictio
 **Sejf — `mergePatients(źródło, cel)`** (`vilda_vault.js` 181 → 182):
 
 1. **Wszystkie wersje źródła przechodzą pod cel bez zmiany treści i dat.** Magazyn wersji jest kluczowany po `snapshotId` (indeks `byPatient` jest pomocniczy), więc przepięcie to zmiana pola `patientId` w tym samym wpisie (*od P-SYNC-WLASCICIEL, 2026-10-14, także `rev + 1` — przeniesienie jest nową rewizją rekordu; treść i daty bez zmian*). Numeracja `seq` (P-KOLEJNOSC-WERSJI) jest nadawana od nowa w porządku `savedAtISO`, bez dziur i powtórzeń — historia wersji celu pokazuje potem obie linie chronologicznie.
-2. **Nowa głowa = głowa celu uzupełniona tym, czego w niej nie ma:** data urodzenia, części nazwiska, płeć, tygodnie; wiersze historii wzrastania obu trybów (suma po kluczu wiek|wzrost|masa, wiersze `ghSync` pomijane, sortowanie po wieku); wzrosty rodziców i wiek kostny, gdy cel ich nie ma; punkty terapii GH/otyłość/bisfosfoniany (suma bez duplikatów); sekcje kartoteki (okołoporodowe, pokwitanie, opiekun, lekarz, klirens, dieta) tylko gdy cel ich nie ma (*od P-SCALANIE-SEKCJE, 2026-10-14: także gdy sekcja celu jest bez danych — same wartości domyślne strony; sekcja przechodzi w całości*). **Bieżąca wizyta (wiek, masa, wzrost) zostaje z celu** — to rekord, który lekarz wskazał jako aktualny. Zapis idzie przez `savePatient` z pominięciem anti-clobbera (to świadome scalenie, nie zapis na nieaktualnej kopii); `snapshotCount` główki jest przeliczany z magazynu, bo `savePatient` nie zna przepiętych wersji.
+2. **Nowa głowa = głowa celu uzupełniona tym, czego w niej nie ma:** data urodzenia, części nazwiska, płeć, tygodnie; wiersze historii wzrastania obu trybów (suma po kluczu wiek|wzrost|masa, wiersze `ghSync` pomijane, sortowanie po wieku; *w PRO od 2026-12-24 według P-LACZENIE-POMIAROW*); wzrosty rodziców i wiek kostny, gdy cel ich nie ma; punkty terapii GH/otyłość/bisfosfoniany (suma bez duplikatów); sekcje kartoteki (okołoporodowe, pokwitanie, opiekun, lekarz, klirens, dieta) tylko gdy cel ich nie ma (*od P-SCALANIE-SEKCJE, 2026-10-14: także gdy sekcja celu jest bez danych — same wartości domyślne strony; sekcja przechodzi w całości*). **Bieżąca wizyta (wiek, masa, wzrost) zostaje z celu** — to rekord, który lekarz wskazał jako aktualny. Zapis idzie przez `savePatient` z pominięciem anti-clobbera (to świadome scalenie, nie zapis na nieaktualnej kopii); `snapshotCount` główki jest przeliczany z magazynu, bo `savePatient` nie zna przepiętych wersji.
 3. **Wpisy Terminarza** źródła dostają `patientId` celu tą samą ścieżką, co przy scalaniu osoby spoza bazy (`mergeExternalIntoPatient`); **listy pacjentów** zamieniają źródło na cel w członkach i wykluczeniach.
 4. **Źródło znika jak przy `removePatient`:** nagrobek, więc synchronizacja usunie je także na innych urządzeniach (*od P-ZAPIS-USUNIETEJ, 2026-10-08, zapis do źródła po scaleniu jest odmawiany ze wskazaniem celu — źródło nie wraca*); przepięte wersje idą z deltą celu, bo `buildPatientDelta` niesie pełną listę jego wersji. Powiadomienie `onPatientSaved` odświeża otwarte widoki, a jeżeli cel jest wczytany w formularzu, `vilda_baseline_pacjenta.js` (P-ODSWIEZENIE) podciąga bazę.
 
@@ -60397,6 +60397,84 @@ Testy: `tests/unit/zgodna-kopia-pomiaru.test.mjs`, `tests/unit/zgodna-kopia-dwie
 (poprawka w drugiej karcie), `tests/unit/pro-growth-vault.test.mjs`,
 `tests/e2e/pro-historia-izolacja.spec.mjs`, `tests/e2e/tempo-gh-dawny-punkt-kopia.spec.mjs`.
 Warstwa sejfu: `tools/zgodna-kopia-vault-delta.mjs`.
+
+### P-PRO-HISTORY • Takie same pomiary przy łączeniu kart (P-LACZENIE-POMIAROW, 2026-12-24)
+
+**Problem.** „Zostaw ten, scal pozostałe” podwajało w PRO każdy dawny pomiar bez
+identyfikatora: 80, 104 i 126 mies. w obu kartach dawało 80, 80, 104, 104, 126, 126.
+Dwa pomiary z jednego miesiąca bez dni nie pozwalają policzyć tempa wzrastania, więc
+tempo znikało. To samo działo się z pomiarami, którym „Sprawdź pomiary” nadało
+identyfikatory osobno w każdej karcie.
+
+**Decyzje właściciela z 24.12.2026.** „Sztuka za sztukę”: jeden pomiar z jednej karty
+łączy się z najwyżej jednym takim samym z drugiej, a dwa takie same pomiary w jednej
+karcie zostają dwoma. „Tak, łącz takie same”: identyfikator nadany w „Sprawdź pomiary”
+znaczy tylko, że pomiar jest stary. Pomiary z identyfikatorem nadanym przy wpisaniu
+lub poprawce zostają osobno. Odrzucone warianty: łączenie tylko przy równej liczbie
+takich samych pomiarów, identyfikator dopiero przy korekcie, pytanie przy każdym scaleniu.
+
+**Podstawa.** To reguła łączenia zapisów, a nie wytyczna medyczna. Nie była walidowana
+klinicznie.
+
+**Zakres.** PRO: łączenie dwóch kart jednej osoby oraz ochrona wcześniejszych pomiarów
+przy zapisie mniejszej ich liczby na wersji zmienionej w międzyczasie. Wzrost w cm, masa
+w kg, wiek w pełnych miesiącach, wiek kostny w latach. Porównanie jest ścisłe, bez
+tolerancji. Free bez zmian (wiek, wzrost i masa).
+
+**Reguła.**
+
+1. Ten sam identyfikator w obu kartach to jeden pomiar, jak dotąd. Zostaje wersja
+   z karty, która zostaje.
+2. Dawny pomiar to pomiar bez identyfikatora albo z nadanym później: w „Sprawdź pomiary”
+   (`m-review-`) lub przy odczycie zgodnej kopii (`m-para-`, P-ZGODNA-KOPIA). Taki
+   identyfikator jest w każdej karcie inny. Tylko dawne pomiary łączą się po treści,
+   jeden do jednego.
+3. Treść jest taka sama, gdy zgadzają się miesiąc wieku, wzrost, masa i dzień badania.
+   Brak wartości albo dnia po obu stronach też jest zgodny. Wiek kostny lub komentarz
+   ze strzałką może mieć tylko jeden z pomiarów. Każda inna różnica, także wskazanie
+   punktu leczenia GH w jednym z nich, zostawia oba.
+4. Pary zgodne we wszystkim mają pierwszeństwo przed parami, w których wiek kostny
+   lub komentarz ma jedna strona. Wynik nie zależy więc od kolejności wierszy.
+5. Zostaje pomiar z karty, która zostaje. Uzupełnia się w nim tylko to, czego nie ma:
+   identyfikator, wiek kostny i komentarz.
+6. Pomiar bez pary przechodzi do wspólnej karty, jak dotąd.
+
+| Dawna karta (dane fikcyjne) | Karta, która zostaje | Po połączeniu |
+|---|---|---|
+| 80, 104, 126 mies. | 80, 104, 126 mies. | 80, 104, 126 mies., tempo 3,0 cm/rok |
+| 104 i 104 mies. | 104 mies. | 104 i 104 mies. |
+| 104 i 104 mies. | 104 i 104 mies. | 104 i 104 mies. |
+| 104 mies., 129 cm, 26 kg | 104 mies., 129 cm, 26,1 kg | oba |
+| 104 mies., dzień 3.10.2023 | 104 mies., bez dnia | oba |
+| 104 mies., wiek kostny 8 lat | 104 mies., wiek kostny 8,5 roku | oba |
+| 104 mies., wiek kostny 8 lat | 104 mies., bez wieku kostnego | jeden, wiek kostny 8 lat |
+| 104 mies., identyfikator z poprawki lub wpisania | 104 mies., dawny pomiar albo inny identyfikator | oba |
+
+Pierwszy wiersz: 118 cm i 21 kg, 129 cm i 26 kg, 137 cm i 31 kg, a obecny pomiar
+140 cm w 138. miesiącu. Przed zmianą wynik miał sześć pomiarów i nie było tempa.
+
+**Wpływ kliniczny: TAK.** Po połączeniu kart tempo wzrastania, wykres i oceny, które
+korzystają z historii, liczą się z tych samych pomiarów co przed połączeniem. Wzory,
+progi, jednostki i siatki bez zmian. Populacja: użytkownicy PRO z pomiarami sprzed
+nadawania identyfikatorów.
+
+**Ryzyko i ograniczenia.**
+
+- Dwa różne badania z tego samego miesiąca o tych samych wartościach, po jednym
+  w każdej karcie, będą jednym pomiarem. Obie wersje źródłowe zostają w karcie.
+- Dawny pomiar i jego kopia, która dostała identyfikator przy wpisaniu lub poprawce,
+  nadal zostają jako dwa. Zbędny usuwa lekarz.
+- Karty połączone przed tą zmianą nie poprawiają się same. Zbędne pomiary usuwa lekarz.
+
+**Kiedy działa ochrona zapisu.** Deklarację wersji, na której powstał zapis, przekazuje
+w interfejsie tylko dawny ekran „Edytuj pacjenta”. Wszystkie dokumenty aplikacji włączają
+Gabinet, który zamiast niego zapisuje dane kartoteki osobno. W 95 zapisach ze 179 testów
+przeglądarkowych ta droga nie wystąpiła ani razu. W codziennej pracy pomiary podwajało więc
+łączenie kart, a ochrona zapisu to zabezpieczenie w samym sejfie.
+
+Testy: `tests/unit/laczenie-pomiarow.test.mjs` (wszystkie przykłady na prawdziwym sejfie),
+`tests/unit/laczenie-pomiarow-vault-boundary.test.mjs`, `tests/e2e/scalanie-duplikatow.spec.mjs`
+(„Zostaw ten” w PRO). Warstwa sejfu: `tools/laczenie-pomiarow-vault-delta.mjs`.
 
 ### „Nowy pomiar” i korekta dnia w Karcie pacjenta (2026-12-16)
 

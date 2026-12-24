@@ -1,0 +1,34 @@
+/* P-LACZENIE-POMIAROW (owner's decision of 2026-12-24). PRO: which rows of `source` the list
+   `target` lacks, when two cards of one patient are merged or a save would drop earlier rows.
+   One identifier is one measurement, as before. Older rows never got an identifier when they
+   were entered, so they pair by content, one to one: two equal rows of one list stay two. */
+function GrowthMissingRows(target, source) {
+  // "Sprawdź pomiary" and the reading of a matching copy (P-ZGODNA-KOPIA) number the rows of
+  // each card on their own. Such an identifier only says that the measurement is an older one.
+  const older = row => !row.uid || /^m-(review|para)-/.test(row.uid);
+  const known = new Set(target.map(row => row?.uid).filter(Boolean));
+  const free = target.filter(row => row && row.ghSync !== true && older(row) && !source.some(item => row.uid && item.uid === row.uid));
+  const rows = source.filter(row => !row.uid || !known.has(row.uid));
+  const paired = new Set();
+  // Exact pairs go first, so the result does not depend on the order of the rows.
+  for (const exact of [true, false]) for (const row of rows) {
+    if (paired.has(row) || !older(row)) continue;
+    const at = free.findIndex(item => GrowthSameRow(item, row, exact));
+    if (at < 0) continue;
+    paired.add(row);
+    const [kept] = free.splice(at, 1);
+    if (!kept.uid && row.uid) kept.uid = row.uid;
+    if (BbaLata(kept) === null && BbaLata(row) !== null) kept.boneAgeYears = BbaLata(row);
+    if (!MeasurementComment(kept) && MeasurementComment(row)) Object.assign(kept, {arrowEnabled:row.arrowEnabled, arrowComment:row.arrowComment});
+  }
+  return rows.filter(row => !paired.has(row));
+}
+// The same month, height, weight and day, without any tolerance. A bone age or a comment that only
+// one row has is no difference, unless `exact`. Any other value only one of them has keeps both rows.
+function GrowthSameRow(a, b, exact) {
+  const own = new Set(['uid','domIndex','ageMonths','ageYears','height','weight','dateISO','boneAgeYears','arrowEnabled','arrowComment','ghSync']);
+  const rest = row => JSON.stringify(Object.keys(row).filter(key => !own.has(key) && row[key] != null && row[key] !== '').sort().map(key => [key, row[key]]));
+  const agrees = value => value(a) === value(b) || !exact && (!value(a) || !value(b));
+  return tn(a) !== null && tn(a) === tn(b) && Bb4(a, b) && (a.dateISO || null) === (b.dateISO || null) &&
+    agrees(BbaLata) && agrees(MeasurementComment) && rest(a) === rest(b);
+}
