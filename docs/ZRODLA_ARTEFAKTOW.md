@@ -6364,6 +6364,9 @@ w `energyBuildPlanReductionState`, czy Start miał ten poziom jako rekomendowany
 albo jedyny dostępny. Używa trybu podglądu bez zmian w interfejsie i zapisie.
 Nie zmienia obliczeń ani zaleceń. Przejście przez menu i powrót z tym samym
 identyfikatorem wizyty sprawdza `powloka-powrot-bez-animacji.spec.mjs`.
+Tuż po F5 Start nie ma jeszcze żadnej diety, bo listę wypełnia pierwsze
+przeliczenie planu. `sameKeptVisitForm` pomija wtedy dietę domyślną z sesji,
+ale nie dietę wybraną przez lekarza (P-SPOZYCIE-F5-PAL w `ALGORITHMS.md`).
 Po zmianie tego fragmentu aktualizujemy też wzorzec w
 `tools/apply_restore_result_batching.mjs` i sprawdzamy go z opcją `--check`.
 
@@ -7116,7 +7119,7 @@ Testy: `tests/unit/nowa-wizyta-doroslego-pary.test.mjs`, `tests/unit/intake-pass
 `tests/unit/kolejnosc-pomiarow-doroslego.test.mjs`, `tests/unit/wzrastanie-doroslego-zapis.test.mjs`,
 `tests/unit/wzrastanie-doroslego-sejf.test.mjs` i `tests/e2e/gabinet-kolejne-wizyty-doroslego.spec.mjs`.
 
-## Łatka P-OTYLOSC-OCENA-DAWKA — ocena odpowiedzi od dawki we wpisach (Z32; `obesity_response_criteria.js` 8, `vilda_auth_ui.js` 638, `vilda_cykle_leczenia.js` 23, `vilda_postepy_doroslego.js` 12, `vilda_postepy_doroslego_ui.js` 9, `vilda_postepy_doroslego_wydruk.js` 7, SW 1.1.893, 2026-12-24)
+## Łatka P-OTYLOSC-OCENA-DAWKA — ocena odpowiedzi od dawki we wpisach (Z32; `obesity_response_criteria.js` 8, `vilda_auth_ui.js` 638, `vilda_cykle_leczenia.js` 23, `vilda_postepy_doroslego.js` 12, `vilda_postepy_doroslego_ui.js` 9, `vilda_postepy_doroslego_wydruk.js` 7, SW 1.1.894, 2026-12-24)
 
 Reguły, przypadki i ograniczenia: `docs/clinical/ALGORITHMS.md`, wpis P-OTYLOSC-OCENA-DAWKA. W kodzie zmianę oznaczono
 P-OCENA-OD-DAWKI. `vilda_cykle_leczenia.js` i trzy pliki `vilda_postepy_doroslego*.js` są czytelnymi źródłami. W dwóch plikach
