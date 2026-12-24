@@ -30,7 +30,7 @@ Nie używaj do treści informacyjnych poza kalkulatorem (o aplikacji, kontakt, i
 | `.diet-warning` | tekst 1.5rem, `--danger`, waga 600, interlinia 1.2 |
 | `.centile-warning` / `.centile-monitor-warning` | tekst w rozmiarze karty, waga 600, interlinia 1.3; kolor `--danger` / `--notice-orange`; link dziedziczy kolor |
 | `.gh-test-warning` | blok 1.25rem, `--danger`, waga 600, odstęp górny 1rem |
-| `#intakeResults .intake-alert` (`.warn` / `.danger`) | 1.2rem, waga 600; kolor #c75d00 / `--danger`; lista `.intake-reasons` z wcięciem 1.2rem, do lewej |
+| `#intakeResults .intake-alert` (`.warn` / `.danger` / `.info`) | 1.2rem, waga 600; kolor #c75d00 / `--danger` / kolor karty; lista `.intake-reasons` z wcięciem 1.2rem, do lewej; `.info` w całości do lewej, treść pod nagłówkiem 1rem, waga 400 |
 | `.professional-message` | wyśrodkowany, .98rem, waga 600, Inter, kolor #ce0000 |
 | `.adv-growth-profile-warning` | panel: promień 14 px, obrys 1 px rgba(199,93,0,.22), gradient #fff9f0fa → #fff5e6fa, tekst #6d4a11, wypełnienie .85rem .95rem |
 | `.diet-info-note` | pierwsza definicja (teal na `--card` z 4 px paskiem `--secondary`) jest nadpisana późniejszą regułą i regułą `.liquid-ios26 .diet-info-note`: efektywnie czarny tekst 1rem bez tła i obrysu |

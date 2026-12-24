@@ -1493,6 +1493,15 @@ input[type=submit]:focus-visible {
   color: var(--danger)
 }
 
+#intakeResults .intake-alert.info {
+  text-align: left
+}
+
+#intakeResults .intake-alert.info>div+div {
+  font-size: 1rem;
+  font-weight: 400
+}
+
 #intakeResults .intake-reasons {
   margin: var(--space-0-25) 0 var(--space-0-4) var(--space-1-2);
   padding: 0;
