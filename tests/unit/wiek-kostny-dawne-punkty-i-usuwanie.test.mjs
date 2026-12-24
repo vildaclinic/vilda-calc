@@ -76,15 +76,20 @@ async function karta(rows, zapisany, ghTherapyPoints = []) {
       await d.v.savePatient(p, {patientId, dedup: false});
       return 'm-visit-' + id;
     },
-    // „Usuń punkt” w Karcie pacjenta.
-    odepnij: async id => {
+    // „Usuń punkt” i „Popraw punkt” w Karcie pacjenta. Wiek kostny poprawiony w punkcie okno wpisuje też w wierszu jego pomiaru.
+    odepnij: async id => k.punktKarty(id, () => ({rodzaj: 'usuniecie'})),
+    poprawPunkt: async (id, wiekKostny) => k.punktKarty(id, (M, p, przed) => {
+      const wybor = M.domyslneEdycji(p, przed);
+      return {rodzaj: 'edycja', pomiar: M.pomiarZPol({...wybor, wiekKostny}), wybor};
+    }),
+    punktKarty: async (id, zmiana) => {
       const D = d.win.document;
       for (const nazwa of ['getElementById', 'querySelector']) D[nazwa] ||= () => null;
       D.querySelectorAll ||= () => [];
       ['vilda_bone_age.js', 'vilda_gh_opakowania_dane.js', 'vilda_gh_dawka_dane.js', 'vilda_gh_dawka.js', 'vilda_gh_punkty.js', 'vilda_trajectory_analysis.js', 'vilda_gh_programy_dane.js',
         'vilda_gh_punkt_z_wiersza.js', 'vilda_data_import_export.js', 'vilda_gh_punkty_karta.js'].forEach(plik => loadBrowserScript(plik, d.win));
-      const M = d.win.VildaGhPunktyKarta.model, wizyty = await wiersze(), przed = wizyty[0].payload.ghTherapyPoints;
-      const r = M.zbudujPoprawke(wizyty[0], patientId, {rodzaj: 'usuniecie', id, odcisk: M.odciskPunktu(przed.find(x => x.id === id))}, {przed, wizyty});
+      const M = d.win.VildaGhPunktyKarta.model, wizyty = await wiersze(), przed = wizyty[0].payload.ghTherapyPoints, p = przed.find(x => x.id === id);
+      const r = M.zbudujPoprawke(wizyty[0], patientId, {id, odcisk: M.odciskPunktu(p), ...zmiana(M, p, przed)}, {przed, wizyty});
       expect(r.ok, r.komunikat).toBe(true);
       await zapiszPoprawke(wizyty[0], r.payload);
     }
@@ -183,6 +188,82 @@ describe('dawny punkt leczenia GH bez identyfikatora pomiaru', () => {
     await takzePotem(k, {...NIC, kopie: [132], bezCzasu: 9});
     await k.usun('m-132');
     await takzePotem(k, NIC);
+  });
+});
+
+describe('dawna liczba dopisana w punkcie leczenia wcześniejszego pomiaru', () => {
+  // Kopie: wiersz 132 mies. i pole wizyty. Lekarz wpisuje 9 lat w punkcie GH, który jest pomiarem wiersza 120 mies.
+  it.each([
+    ['bez identyfikatora, wiersz bez wieku kostnego', null, {}],
+    ['z identyfikatorem, wiersz bez wieku kostnego', null, {measurementUid: 'm-120'}],
+    ['bez identyfikatora, wiersz z innym wynikiem', 10, {}],
+    ['z identyfikatorem, wiersz z innym wynikiem', 10, {measurementUid: 'm-120'}],
+  ])('punkt %s: badanie jest z tego pomiaru, dziś i na następnej wizycie', async (_nazwa, lata, inne) => {
+    const k = await karta([wiersz(120, lata), wiersz(132, 9)], {current: dawna(9, 138)}, zPunktem(120, {boneAge: lata, ...inne}));
+    expect((await k.stan()).badanie).toEqual([9, 132, 'data przyjęta']);
+    await k.poprawPunkt('g', '9');
+    for (const kopie of [[132], [132, 138]]) {
+      expect(await k.stan()).toMatchObject({badanie: [9, 120, 'z datą'], bezCzasu: null});
+      expect((await k.odczyt()).doPrognozy).toBe(null);
+      if (kopie.length === 1) await k.nastepna();
+    }
+  });
+});
+
+describe('badanie wskazane przy wizycie, której pomiar pokazuje dawny punkt GH bez identyfikatora', () => {
+  it.each([
+    ['przyciskiem', h => h.kosc.confirmStudy(null)],
+    ['tą samą liczbą wpisaną w polu jeszcze raz', h => { h.wpisz('advBoneAge', ''); h.wpisz('advBoneAge', '9'); }],
+  ])('%s: zostaje badaniem także po skasowaniu następnego wyniku', async (_nazwa, wskaz) => {
+    const k = await karta([wiersz(126, 9)], {current: dawna(9, 138)}, zPunktem(138, {height: 138, weight: 29.5}));
+    expect((await k.stan()).badanie).toEqual([9, 126, 'data przyjęta']);
+    await k.edytujWizyte(wskaz);
+    expect((await k.stan()).badanie).toEqual([9, 138, 'z datą']);
+    const nowa = await k.nastepna(144, '10');
+    expect((await k.stan()).badanie).toEqual([10, 144, 'z datą']);
+    await k.nastepna(147);
+    await k.popraw(nowa, {boneAgeYears: null});
+    expect((await k.stan()).badanie).toEqual([9, 138, 'z datą']);
+  });
+});
+
+describe('dawna wartość wizyty zastąpiona nowym wynikiem w starszej wersji', () => {
+  // Starsza wersja zostawiała ją jako „ostatni znany”, choć nie stoi przy żadnym pomiarze. Po skasowaniu nowego wyniku nie wraca.
+  const PUSTY_SPIS = {undated: [{years: 9, atAgeMonths: 138, named: [], copies: []}]};
+  it.each([
+    ['skasowana liczba w Historii', k => k.popraw(WIZYTA, {boneAgeYears: null})],
+    ['usunięty pomiar', k => k.usun(WIZYTA)],
+    ['skasowana liczba w polu', k => k.edytujWizyte(h => h.wpisz('advBoneAge', ''))],
+    ['poprawiony wiek, potem skasowana liczba', async k => { await k.popraw(WIZYTA, {ageMonths: 139}); await k.popraw(WIZYTA, {boneAgeYears: null}); }],
+  ])('%s: karta nie ma wieku kostnego', async (_nazwa, zmiana) => {
+    for (const spis of [{}, PUSTY_SPIS]) {
+      const k = await karta([wiersz(126)], {current: badanie(10, 138), last: dawna(9, 138), ...spis});
+      expect(await k.stan()).toEqual(zData(10, 138, [], [[138, 10]]));
+      await zmiana(k);
+      await takzePotem(k, NIC);
+    }
+  });
+
+  it('ta sama liczba stoi też przy wcześniejszym pomiarze: wraca z niego', async () => {
+    const k = await karta([wiersz(130, 9)], {current: badanie(10, 138), last: dawna(9, 138)});
+    await k.popraw(WIZYTA, {boneAgeYears: null});
+    await takzePotem(k, przyjete(130, []));
+  });
+});
+
+describe('dawna wartość, której nie ma przy żadnym pomiarze', () => {
+  // 9 lat z wizyty w wieku 132 mies., której pomiaru nie ma w historii. Wcześniejsze 9 lat (120 mies.) oddziela od niej wynik 8,5.
+  it.each([
+    ['usunięty', k => k.usun('m-126')],
+    ['ze skasowaną liczbą', k => k.popraw('m-126', {boneAgeYears: null})],
+    ['z wiekiem sprzed pierwszego pomiaru', k => k.popraw('m-126', {ageMonths: 118})],
+  ])('wynik stojący pośrodku %s: badaniem zostaje tamta wizyta, a nie wcześniejszy pomiar', async (_nazwa, zmiana) => {
+    const k = await karta([wiersz(120, 9), wiersz(126, 8.5)], {last: dawna(9, 132)});
+    expect((await k.stan()).badanie).toEqual([9, 132, 'data przyjęta']);
+    await zmiana(k);
+    expect((await k.stan()).badanie).toEqual([9, 132, 'data przyjęta']);
+    await k.nastepna();
+    expect((await k.stan()).badanie).toEqual([9, 132, 'data przyjęta']);
   });
 });
 

@@ -327,7 +327,8 @@ describe('dawna wartość bez daty badania', () => {
     for (const tekst of ['9', '9.6']) { h.popraw(h.wiersze[3], { '.adv-bone-age': tekst }); h.kosc.study(); }
     zatwierdz(h, 3);
     expect(h.kosc.study().przepisane).toEqual([]);
-    expect(h.win.vildaBoneAgeContext).not.toHaveProperty('undated');
+    // Dawnej liczby nie ma przy żadnym pomiarze, więc jej spis jest pusty: ani 9 z „9,5”, ani 9 z „9,6” do niego nie weszło.
+    expect(h.win.vildaBoneAgeContext.undated).toEqual([{ years: 9, atAgeMonths: 128, named: [], copies: [], first: [] }]);
   });
 
   it('ta liczba wpisana przy złym pomiarze i skasowana nie znika z karty', () => {

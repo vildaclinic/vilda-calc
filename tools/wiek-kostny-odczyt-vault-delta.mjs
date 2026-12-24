@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 // chart, or accepted from the database when a visit is saved, takes its study along.
 // Reviewed in the readable fragment.
 const base = '8f3666a0300665151b706bfc0c10313c49a1c04be10896751a42dc0fafd885ce';
-const integrated = '6168ef619934a1654b185f736b153cf3e25da8801a8ff1c69fec412408eb4188';
+const integrated = '1c40db6e0a16e9bbb7cc0f709cfc2d667082ea4cb4c5cf8e39bcb842aacc3ff1';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./wiek-kostny-odczyt-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'P-WIEK-KOSTNY-ODCZYT';
@@ -43,8 +43,8 @@ const edits = [
 `],
   // The chart dot of the visit, also for a patient without treatment records.
   ['    if (treated && matches.length) {',
-    `    // P-WIEK-KOSTNY-ODCZYT: except the dot of the visit's own measurement and of a row that holds only a copied value
-    // of unknown time. Both take the bone age of their entry.
+    `    // P-WIEK-KOSTNY-ODCZYT: except the dot of the visit's own measurement and of a row that holds only a copy
+    // of an undated value. Both take the bone age of their entry.
     if (matches.length && (treated || !MeasurementUseBasic() &&
       matches.some(row => row.rowRef?.current || row.boneAgeYears === null && dot.boneAgeYears != null))) {`],
   // The automatic observation judges the newest measurement with the study that counts for it.

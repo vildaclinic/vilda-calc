@@ -225,6 +225,8 @@
   // Nowy wynik w polu. Dawna wartość bez daty zostaje w karcie jako „ostatni znany”, gdy stoi też przy innym pomiarze. Ta
   // tylko z tej wizyty była jej wynikiem, więc nowy ją zastępuje. Tak samo działa „Edytuj” w Historii.
   function enter(ba) {
+    var engine = w.VildaTempoWzrastania;
+    if (rule() && engine.bezZastapionej && state.last && state.current) state = engine.bezZastapionej(state, copiesOf(state));
     var replaced = state.current, kept = rule() && ba !== null && replaced && replaced.source === 'legacy' && !state.last;
     var copies = kept && copiesOf(state);
     state.current = ba === null ? null : newObservation(ba);
@@ -496,9 +498,9 @@
     persist();
   }
 
-  // ── Pomiar wartości bez czasu oznaczenia ──
-  // Z którego pomiaru jest taka wartość, wie tylko lekarz. Wskazuje go przyciskiem w „Dane i pomiary” albo wpisując tę liczbę
-  // przy pomiarze, przy którym jej nie było. Pozostałe wiersze z tą samą liczbą zostają jej kopiami bez czasu.
+  // ── Pomiar dawnej wartości bez daty badania ──
+  // Należy do pierwszego pomiaru z tą liczbą. Gdy badanie jest z innego, lekarz wskazuje go przyciskiem w „Dane i pomiary” albo
+  // wpisując tę liczbę przy pomiarze, przy którym jej nie było. Pozostałe wiersze z tą samą liczbą są jej kopiami.
   function rowPoint(study) { return study && { years: study.years, uid: study.uid, atAgeMonths: study.at }; }
 
   // `committed`: lekarz skończył wpisywać (zdarzenie change). Kopie i potwierdzenia porównują wtedy wiersz sprzed poprawki
@@ -823,7 +825,7 @@
   }
 
   // Pomiary do obliczeń i rysowania. Zwraca kopie; tablica do zapisu zostaje bez zmian.
-  // P-WIEK-KOSTNY-ODCZYT: wartość bez czasu oznaczenia, przepisana kiedyś do wierszy historii, nie należy do tych pomiarów.
+  // P-WIEK-KOSTNY-ODCZYT: dawna wartość bez daty, przepisana kiedyś do wierszy historii, należy tylko do pierwszego z nich.
   // Taki wiersz czytamy bez wieku kostnego albo z wartością jego punktu leczenia GH. Zebrane wiersze nie znają swojego
   // węzła tabeli (rowNode ma tylko wejście reguły), więc łączy je treść pomiaru.
   function measurementsForReading(rows) {

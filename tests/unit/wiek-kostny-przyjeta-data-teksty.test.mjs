@@ -288,9 +288,9 @@ describe('miejsca, które podają badanie z otwartego formularza', () => {
 
 describe('zapisana wizyta: „(z wcześniejszego badania)” przy kopii w polu', () => {
   const VID = '11111111-2222-4333-8444-555555555555';
-  const karta = (ctx, wiersze) => ({ visit: { version: 1, visitId: VID, patientId: null, clinicalDateISO: '2026-06-17', createdAtISO: '2026-06-17T08:00:00.000Z', origin: 'explicit' },
+  const karta = (ctx, wiersze, punkty = []) => ({ visit: { version: 1, visitId: VID, patientId: null, clinicalDateISO: '2026-06-17', createdAtISO: '2026-06-17T08:00:00.000Z', origin: 'explicit' },
     user: { sex: 'F', age: 11, ageMonths: 6, height: 138, weight: 29.5, measuredAtISO: '2026-06-17', measurementUid: 'm-wizyta' },
-    advanced: { boneAgeContext: ctx, boneAgeYears: ctx.current.years, data: { measurements: wiersze } }, ghTherapyPoints: [] });
+    advanced: { boneAgeContext: ctx, boneAgeYears: ctx.current.years, data: { measurements: wiersze } }, ghTherapyPoints: punkty });
   const okno = () => {
     const win = loadBrowserScript('vilda_vault.js', { VildaGrowthMode: { pro: () => true, free: () => false, pending: () => false } });
     loadBrowserScript('vilda_tempo_wzrastania.js', win);
@@ -327,6 +327,16 @@ describe('zapisana wizyta: „(z wcześniejszego badania)” przy kopii w polu',
     ['badanie z datą z tej wizyty, a wcześniej ta sama liczba', kontekst(badanie(9, TERAZ)), [wiersz(126, 9)], '9 lat']
   ])('%s', async (_, ctx, wiersze, tekst) => {
     const payload = karta(ctx, wiersze);
+    expect([podglad(payload), await historia(payload)]).toEqual([tekst, tekst]);
+  });
+
+  // Wynik wizyty jest w jej punkcie leczenia. Drugą liczbę, z pola, podgląd podaje tylko wtedy, gdy umie powiedzieć, skąd jest.
+  const gh9 = { id: 'g', type: 'continue', ageYears: 11, ageMonths: 6, height: 138, weight: 29.5, boneAge: 9, measurementUid: 'm-wizyta' };
+  it.each([
+    ['w polu badanie z datą sprzed wizyty', kontekst(badanie(8, 124)), [], '9 lat'],
+    ['w polu kopia z wcześniejszego pomiaru', kontekst(dawna(8, TERAZ)), [wiersz(126, 8)], '9 lat; 8 lat (z wcześniejszego badania)'],
+  ])('punkt leczenia GH z 9 latami, %s', async (_, ctx, wiersze, tekst) => {
+    const payload = karta(ctx, wiersze, [gh9]);
     expect([podglad(payload), await historia(payload)]).toEqual([tekst, tekst]);
   });
 });

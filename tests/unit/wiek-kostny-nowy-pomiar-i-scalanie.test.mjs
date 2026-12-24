@@ -15,9 +15,9 @@ const UID = 'm-visit-' + wizytaId(1);
 const gh = (lata, inne) => punkt('g', 138, lata, {weight: 29.5, measurementUid: UID, ...inne});
 
 // Karta z jedną wizytą w wieku `miesiac`. `skalar`: sama liczba, zapis sprzed boneAgeContext; `ctx`: kontekst wieku kostnego.
-function karta(miesiac, {skalar = null, ctx = null, wiersze = [], punkty = [], nr = 1} = {}) {
+function karta(miesiac, {skalar = null, ctx = null, wiersze = [], punkty = [], nr = 1, user = {}} = {}) {
   const zapisany = skalar ?? (ctx?.current || ctx?.last)?.years, boneAgeContext = ctx && {boneAgeContext: ctx};
-  return kopia({name: 'Testowa Kostka', user: {firstName: 'Kostka', lastName: 'Testowa', sex: 'F', age: Math.floor(miesiac / 12), ageMonths: miesiac % 12, height: 100 + miesiac / 4, weight: 29.5},
+  return kopia({name: 'Testowa Kostka', user: {firstName: 'Kostka', lastName: 'Testowa', sex: 'F', age: Math.floor(miesiac / 12), ageMonths: miesiac % 12, height: 100 + miesiac / 4, weight: 29.5, ...user},
     visit: {version: 1, visitId: wizytaId(nr), patientId: null, clinicalDateISO: '2026-06-17', createdAtISO: '2026-06-17T08:00:00.000Z', origin: 'explicit'},
     advanced: {boneAgeYears: skalar ?? ctx?.current?.years ?? null, ...boneAgeContext, data: {...boneAgeContext, boneAgeMonths: zapisany ? zapisany * 12 : null, measurements: wiersze}},
     ghTherapyPoints: punkty});
@@ -38,6 +38,7 @@ async function sejf(plan = 'pro') {
       const e = (await pomiary(id)).find(x => x.rowRef && x.ageMonths === miesiac);
       await d.v.updateMeasurementRow(id, e.rowRef, {ageMonths: e.ageMonths, height: e.height, weight: e.weight, ...zmiany});
     },
+    usun: async (id, miesiac) => d.v.deleteMeasurementRow(id, (await pomiary(id)).find(x => x.rowRef && x.ageMonths === miesiac).rowRef),
   };
 }
 
@@ -73,11 +74,16 @@ const odczyt = r => ({badanie: krotko(r.badanie), prognoza: krotko(r.doPrognozy)
 const wiersze = p => Object.fromEntries(p.advanced.data.measurements.map(r => [r.ageMonths, r.boneAgeYears ?? null]));
 const zapisany = ({advanced: a}) => [a.boneAgeYears ?? null, a.boneAgeContext?.current ?? null, a.boneAgeContext?.last ?? null];
 // Zapisana wizyta otwarta w formularzu: ten sam odczyt i pole „Wiek kostny” tej wizyty.
-function wFormularzu(p) {
+function otwarta(p) {
   const {age, ageMonths, height, weight, measurementUid} = p.user, h = formularz({pola: {age, ageMonths, height, weight}, punkty: kopia(p.ghTherapyPoints)});
   h.win.VildaDataImportExport.currentMeasurementUid = () => measurementUid || 'm-visit-' + p.visit.visitId;
   h.win.VildaBoneAge.load(kopia(p), {restore: true});
   h.tabela(...p.advanced.data.measurements);
+  return h;
+}
+const wFormularzuStudium = p => otwarta(p).kosc.study();
+function wFormularzu(p) {
+  const h = otwarta(p);
   return {...odczyt(h.kosc.study()), pole: h.pola.get('advBoneAge').value};
 }
 
@@ -157,6 +163,41 @@ describe('„+ Nowy pomiar”', () => {
       expect(wFormularzu(p)).toMatchObject({badanie: wynik, bezCzasu, pole: ''});
       expect(Object.entries(await s.historia(id)).filter(([, lata]) => lata != null)).toEqual(zWiekiemKostnym);
     }
+  });
+
+  // Kończona wizyta bez wzrostu i masy nie zostawia wiersza, a z własnym wierszem nie dostaje drugiego. Wynik jest ten sam co w Gabinecie.
+  const BEZ_WYMIAROW = {height: null, weight: null}, SWOJ = lata => [wiersz(138, lata, {uid: UID, height: 134.5, weight: 29.5})];
+  it.each([
+    ['bez wzrostu i masy, sama liczba', {skalar: 9, user: BEZ_WYMIAROW}, [9, 138, true], {}],
+    ['bez wzrostu i masy, dawna wartość w polu', {ctx: DAWNA, user: BEZ_WYMIAROW}, [9, 138, true], {}],
+    ['bez wzrostu i masy, badanie z datą', {ctx: Z_DATA, user: BEZ_WYMIAROW}, [9, 138, false], {}],
+    ['z własnym wierszem bez wieku kostnego, dawna wartość w polu', {ctx: DAWNA, wiersze: SWOJ(null)}, [9, 138, true], {138: 9}],
+    ['z własnym wierszem bez wieku kostnego, badanie z datą', {ctx: Z_DATA, wiersze: SWOJ(null)}, [9, 138, false], {138: 9}],
+    ['z własnym wierszem z 8,5 roku, poprawiona w polu na 9', {ctx: Z_DATA, wiersze: SWOJ(8.5)}, [9, 138, false], {138: 9}],
+  ])('kończona wizyta %s: badanie zostaje przy niej, tak samo jak w Gabinecie', async (_nazwa, opis, wynik, poNowym) => {
+    const s = await sejf(), id = await s.zapisz(karta(138, opis)), zapis = kopia(await s.glowa(id));
+    for (const [miesiac, prognoza, puste] of [[144, wynik, {}], [151, null, {144: null}]]) {
+      await nowyPomiar(s, id, miesiac);
+      const p = await s.glowa(id), oczekiwany = {badanie: wynik, prognoza, kopie: [], bezCzasu: null};
+      expect(odczyt(s.T.badaniaZapisu(p))).toEqual(oczekiwany);
+      expect(wFormularzu(p)).toEqual({...oczekiwany, pole: ''});
+      expect(wiersze(p)).toEqual({...poNowym, ...puste});
+    }
+    const h = formularz({pola: {age: 12, ageMonths: 0, height: 136, weight: 31}, punkty: []});
+    h.win.VildaDataImportExport.currentMeasurementUid = () => 'm-nowa';
+    h.win.VildaBoneAge.load(zapis);
+    h.win.VildaDataImportExport._ensureCurrentMeasurementInHistory(zapis);
+    h.tabela(...zapis.advanced.data.measurements);
+    expect(odczyt(h.kosc.study())).toEqual({badanie: wynik, prognoza: wynik, kopie: [], bezCzasu: null});
+    expect(wiersze(zapis)).toEqual(poNowym);
+  });
+
+  it('kończona wizyta bez zapisanego wieku dziecka: liczba zostaje bez czasu, nie przechodzi na nową wizytę', async () => {
+    const s = await sejf(), id = await s.zapisz(karta(138, {skalar: 9, user: {age: null, ageMonths: null}}));
+    await nowyPomiar(s, id, 144);
+    const p = await s.glowa(id), oczekiwany = {badanie: null, prognoza: null, kopie: [], bezCzasu: 9};
+    expect(odczyt(s.T.badaniaZapisu(p))).toEqual(oczekiwany);
+    expect(wFormularzu(p)).toEqual({...oczekiwany, pole: ''});
   });
 
   it.each(KARTY)('%s: nowy pomiar z tego samego miesiąca nie przejmuje wieku kostnego', async (_nazwa, opis, wynik, poNowym) => {
@@ -281,6 +322,57 @@ describe('„Scal pacjentów”', () => {
     for (const id of await obieKolejnosci(s, opisZrodla, opisCelu)) {
       expect(odczyt(s.T.badaniaZapisu(await s.glowa(id), {ageMonths: 138, height: 134.5, weight: 29.5}))).toEqual({badanie: wynik, prognoza: wynik, kopie, bezCzasu: null});
       await poNastepnej(s, id, {badanie: wynik, prognoza: wynik[1] < 132 ? null : wynik, kopie, bezCzasu: null});
+    }
+  });
+
+  // Dwie karty: [wiek ostatniej wizyty, opis]. Wynik ma być ten sam w obu kolejnościach, na dzień późniejszej z wizyt i na następnej.
+  async function scalone(s, [mA, a], [mB, b]) {
+    const wynik = [];
+    for (const [z, c] of [[[mA, {...a, nr: 2}], [mB, b]], [[mB, b], [mA, {...a, nr: 2}]]]) {
+      const zrodlowa = await s.zapisz(karta(...z)), docelowa = await s.zapisz(karta(...c));
+      await s.d.v.mergePatients(zrodlowa, docelowa);
+      wynik.push(docelowa);
+    }
+    return wynik;
+  }
+  const kosci = p => [krotko(p.badanie), p.przepisane.map(x => x.ageMonths), p.bezCzasu];
+  const pGh = (miesiac, uid) => punkt('g', miesiac, 9, {weight: 29.5, height: 100 + miesiac / 4, ...(uid && {measurementUid: uid})});
+  const UID2 = 'm-visit-' + wizytaId(2), DWA = [wiersz(120, 9), wiersz(126, 9)];
+  it.each([
+    // Punkt leczenia GH ostatniej wizyty przechodzi do drugiej karty razem z liczbą. Jest tam kopią, a nie nowym badaniem.
+    ['9 lat w dwóch wierszach, w polu i w punkcie GH wizyty', [134, {ctx: kontekst(dawna(9, 134)), wiersze: DWA, punkty: [pGh(134, UID2)]}], [138, {ctx: kontekst()}], [9, 120, true]],
+    ['to samo, punkt GH bez identyfikatora pomiaru', [134, {ctx: kontekst(dawna(9, 134)), wiersze: DWA, punkty: [pGh(134)]}], [138, {ctx: kontekst()}], [9, 120, true]],
+    ['to samo, dawna wartość jako „ostatni znany”', [134, {ctx: kontekst(null, dawna(9, 134)), wiersze: DWA, punkty: [pGh(134, UID2)]}], [138, {ctx: kontekst()}], [9, 120, true]],
+    ['sama liczba w obu kartach i w punkcie GH późniejszej', [134, {skalar: 9, punkty: [pGh(134, UID2)]}], [132, {skalar: 9}], [9, 132, true]],
+    // Między pomiarami z tą samą liczbą stoi inny wynik: to dwa badania, liczy się późniejsze.
+    ['9; 10; 9: dawne wartości w polach obu wizyt', [120, {ctx: kontekst(dawna(9, 120))}], [134, {ctx: kontekst(dawna(9, 134)), wiersze: [wiersz(126, 10)]}], [9, 134, true]],
+    ['9; 10; 9: same liczby', [120, {skalar: 9}], [134, {skalar: 9, wiersze: [wiersz(126, 10)]}], [9, 134, true]],
+    ['9 z datą; 10; dawne 9', [120, {ctx: kontekst(badanie(9, 120))}], [134, {ctx: kontekst(dawna(9, 134)), wiersze: [wiersz(126, 10)]}], [9, 134, true]],
+    ['9; 9; 10; 9; 9: pierwszy pomiar późniejszego badania', [122, {ctx: kontekst(dawna(9, 122)), wiersze: [wiersz(118, 9)]}], [134, {ctx: kontekst(dawna(9, 134)), wiersze: [wiersz(126, 10), wiersz(130, 9)]}], [9, 130, true]],
+    ['9; 8,5; 9 w jednej karcie, druga bez wieku kostnego', [134, {ctx: kontekst(dawna(9, 134)), wiersze: [wiersz(120, 9), wiersz(126, 8.5)]}], [138, {ctx: kontekst()}], [9, 134, true]],
+    // Dawna wartość bez własnego pomiaru: ciąg z drugiej karty mówi, przy którym pomiarze stanęła pierwszy raz.
+    ['„ostatni znany” bez pomiaru, w drugiej karcie 9; 10; 9', [144, {ctx: kontekst(null, dawna(9, 144))}], [134, {ctx: kontekst(), wiersze: [wiersz(117, 9), wiersz(123, 10), wiersz(127, 9)]}], [9, 127, true]],
+  ])('%s: to samo badanie w obu kolejnościach i na następnej wizycie', async (_nazwa, a, b, wynik) => {
+    const s = await sejf(), pozniejsza = Math.max(a[0], b[0]);
+    for (const id of await scalone(s, a, b)) {
+      const p = await s.glowa(id), naDzien = s.T.badaniaZapisu(p, {ageMonths: pozniejsza, height: 100 + pozniejsza / 4, weight: 29.5});
+      expect([krotko(naDzien.badanie), naDzien.bezCzasu]).toEqual([wynik, null]);
+      expect(kosci(wFormularzuStudium(p))).toEqual(kosci(s.T.badaniaZapisu(p)));
+      await nowyPomiar(s, id, 147);
+      const potem = s.T.badaniaZapisu(await s.glowa(id));
+      expect([krotko(potem.badanie), potem.bezCzasu]).toEqual([wynik, null]);
+    }
+  });
+
+  it.each([
+    ['usunięty', (s, id) => s.usun(id, 126)],
+    ['ze skasowaną liczbą', (s, id) => s.popraw(id, 126, {boneAgeYears: null})],
+    ['z wiekiem sprzed pierwszego pomiaru', (s, id) => s.popraw(id, 126, {ageMonths: 118})],
+  ])('po scaleniu wynik stojący między dwoma badaniami, %s: późniejsze nadal jest badaniem', async (_nazwa, zmiana) => {
+    const s = await sejf(), A = [134, {ctx: kontekst(dawna(9, 134)), wiersze: [wiersz(120, 9), wiersz(126, 8.5)]}];
+    for (const id of await scalone(s, A, [138, {ctx: kontekst()}])) {
+      await zmiana(s, id);
+      expect(krotko(s.T.badaniaZapisu(await s.glowa(id), {ageMonths: 138, height: 134.5, weight: 29.5}).badanie)).toEqual([9, 134, true]);
     }
   });
 

@@ -1657,12 +1657,12 @@
     const bone = w.VildaBoneAge, closed = bone.closedVisit(previous);
     w.VildaDataImportExport._ensureCurrentMeasurementInHistory(previous);
     const known = bone.readPayload(previous), enteredBone = bone.readPayload(payload);
-    // P-WIEK-KOSTNY-ODCZYT: which rows only copy a value of unknown time was read before this visit joined them.
+    // P-WIEK-KOSTNY-ODCZYT: which rows only copy an undated value was read before this visit joined them.
     if (closed.undated) known.undated = closed.undated;
     if (payload.advanced && (known.current || known.last || known.undated)) {
       const rule = w.VildaTempoWzrastania;
       let context = {...enteredBone, version:1, current:enteredBone.current, last:enteredBone.last || known.current || known.last};
-      // P-WIEK-KOSTNY-ODCZYT: the marker of a value of unknown time stays with the patient.
+      // P-WIEK-KOSTNY-ODCZYT: the list of rows that hold an undated value stays with the patient.
       context = rule?.zachowajBezDaty?.(known, context) || context;
       payload.advanced.boneAgeContext = context;
       payload.advanced.boneAgeYears = bone.currentYearsFor(payload.advanced, payload.user.age * 12 + (payload.user.ageMonths || 0));

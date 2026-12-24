@@ -77,6 +77,11 @@ function MeasurementStudySaved(payload) {
   return BAK_kontekst(advanced) || {version: 1, last: null,
     current: years === null ? null : {years, atAgeMonths: Bag(user?.age, user?.ageMonths), dateISO: null, source: 'legacy'}};
 }
+// The same without an undated value of this visit that its new result has already replaced (saved by an older version).
+function MeasurementStudyCurrent(payload, copies) {
+  const saved = MeasurementStudySaved(payload);
+  return v.VildaTempoWzrastania?.bezZastapionej?.(saved, copies) || saved;
+}
 // Measurements that hold an undated value, the first of them marked. Null when the record may not be read yet.
 function MeasurementStudyCopies(payload) {
   return MeasurementStudies(payload)?.kopie ?? null;
@@ -95,17 +100,23 @@ function MeasurementStudyKept(context, stored) {
 function MeasurementStudyMerge(payload, own, other) {
   const rule = v.VildaTempoWzrastania;
   if (MeasurementUseBasic() || !rule?.zapamietajKopie || !other.advanced) return;
-  const theirCopies = MeasurementStudyCopies(other), theirRows = theirCopies?.filter(copy => !copy.wizyta) ?? null;
-  // A value held only by this visit is no longer the only one when their rows repeat it.
-  const ourCopies = MeasurementStudyCopies(own || {})?.map(copy => copy.jedyna && theirRows?.some(row => row.lata === copy.lata)
+  // A treatment point of that visit does come over, with the value.
+  const theirCopies = MeasurementStudyCopies(other), theirRows = theirCopies?.filter(copy => !copy.wizyta || copy.zPunktu) ?? null;
+  // A value held only by the last visit of a record is not listed: the joined rows then tell its first measurement. It is,
+  // when the rows of the other record repeat the value.
+  const sole = copies => copies?.map(copy => ({...copy, jedyna: !!copy.wizyta && !copy.zPunktu
+    && !copies.some(same => same !== copy && same.lata === copy.lata)})) ?? null;
+  const ourCopies = sole(MeasurementStudyCopies(own || {}))?.map(copy => copy.jedyna && theirRows?.some(row => row.lata === copy.lata)
     ? {...copy, jedyna: false} : copy) ?? null;
-  const ours = rule.zapamietajKopie(MeasurementStudySaved(own || {}), ourCopies);
-  const theirs = rule.zapamietajKopie(MeasurementStudySaved(other), theirRows);
+  const ours = rule.zapamietajKopie(MeasurementStudyCurrent(own || {}, ourCopies), ourCopies, true);
+  const theirs = rule.zapamietajKopie(MeasurementStudyCurrent(other, theirCopies),
+    sole(theirCopies)?.filter(copy => copy.jedyna || !copy.wizyta || copy.zPunktu) ?? null, true);
   const known = [theirs.current, theirs.last].find(study => study && study.source !== 'history');
-  let context = rule.zachowajBezDaty(theirs, ours);
+  const joined = rule.scaloneSpisy(payload, {kontekst: ours, kopie: ourCopies}, {kontekst: theirs, kopie: theirRows});
+  let context = joined.kontekst;
   if (!known && !context.undated) return;
-  // Both visits hold the same undated value: it stays with the earlier one.
-  const sameUndated = study => known.source === 'legacy' && study?.source === 'legacy' && known.years === study.years;
+  // Both visits hold the same undated value: it stays with the earlier one, unless another result stands between them.
+  const sameUndated = study => known.source === 'legacy' && study?.source === 'legacy' && known.years === study.years && !joined.osobne.includes(known.years);
   if (known && !(sameUndated(ours.current) && known.atAgeMonths >= ours.current.atAgeMonths)) {
     const mine = context.last, visits = [own, other].map(({user} = {}) => Bag(user?.age, user?.ageMonths)).filter(Number.isFinite);
     // The month of the study that counts on the day of the later visit, with this `last`.
@@ -152,7 +163,7 @@ function MeasurementStudyFollow(payload, group) {
   if (MeasurementUseBasic()) return () => {};
   const user = payload.user, row = group.copies[0]?.row, before = row && MeasurementStudyFacts(payload, row);
   const now = () => ({month: Bag(user.age, user.ageMonths), day: user.measuredAtISO || null}), visit = now();
-  const saved = MeasurementStudySaved(payload), copies = MeasurementStudyCopies(payload), uid = MeasurementCurrentUid(payload) || null;
+  const copies = MeasurementStudyCopies(payload), saved = MeasurementStudyCurrent(payload, copies), uid = MeasurementCurrentUid(payload) || null;
   // Height or weight alone says nothing about the studies.
   const place = () => JSON.stringify([now(), row && [tn(row), row.dateISO || null]]), start = place();
   // An undated value held only by the visit is its own result, so it goes with it. A copy stays with the other measurements.

@@ -43,7 +43,8 @@
     var saved = payload && payload.advanced && text(payload.advanced.boneAgeYears);
     saved = saved ? measurement(saved, 'lat') : '';
     var reading = w.VildaGrowthMode?.free?.() ? null : w.VildaTempoWzrastania?.badaniaZapisu?.(payload), own = reading && reading.wizyta;
-    var other = saved && reading ? saved + (reading.kopiaPola?.zPomiaru ? ' (z wcześniejszego badania)' : reading.kopiaPola || reading.bezCzasu !== null ? ' (czas oznaczenia nieznany)' : '') : '';
+    var note = reading?.kopiaPola?.zPomiaru ? ' (z wcześniejszego badania)' : reading && (reading.kopiaPola || reading.bezCzasu !== null) ? ' (czas oznaczenia nieznany)' : '';
+    var other = saved && note && saved + note;
     if (!own) return other || saved;
     return measurement(own.lata, 'lat') + (own.zrodlo === 'gh' && other && saved !== measurement(own.lata, 'lat') ? '; ' + other : '');
   }
