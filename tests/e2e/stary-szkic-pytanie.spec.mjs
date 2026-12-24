@@ -2,7 +2,7 @@ import { expect, test } from '../support/test-czas.mjs';
 import { shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { openAnonymousForm } from '../support/gabinet-visit-navigation.mjs';
-import { bezStarychDanych, gosc, gotowaOdpowiedz, kartoteka, konto, odpowiedz, odrzuc, panel, planPoOdswiezeniu, pytanie, sprawdzOkno, stan, SZKIC, ustawPlanPowloki, wpisz, zaloguj } from '../support/zmiana-planu-okno.mjs';
+import { bezStarychDanych, gosc, gotowaOdpowiedz, kartoteka, konto, lista, odpowiedz, odrzuc, otworzBaze, panel, planPoOdswiezeniu, pytanie, sprawdzOkno, stan, SZKIC, ustawPlanPowloki, wpisz, zaloguj } from '../support/zmiana-planu-okno.mjs';
 
 // P-PRO-HISTORY (decyzja właściciela 2026-12-22): po otwarciu strony niezapisany szkic z innego
 // planu lub sprzed zalogowania pyta sam: „Odrzuć szkic” albo „Zostaw”. Blokada bez żadnych danych
@@ -418,5 +418,30 @@ test('PRO wygasło przy pustych panelach: blokada znika sama, a wpis z Free zapi
   await (await visibleChromeMenu(page)).locator('#saveDataBtnSidebar').click();
   await expect.poll(async () => (await kartoteka(formularz)).map(karta => karta.snapshots[0].payload.user.firstName).sort(), { timeout: 30_000 }).toEqual(['Antoni', 'Beata', 'Zofia']);
   await bezPytania(page, formularz);
+  expect(komunikaty).toEqual([]);
+});
+
+// Zdjęcie pustej blokady odświeża Start. Lekarz ma wtedy na ekranie formularz „Dodaj pacjenta” otwarty z Bazy.
+test('PRO wygasło przy wypełnionym „Dodaj pacjenta”: formularz zostaje, a pacjent zapisuje się w Free', async ({ page }) => {
+  const { strona: start, komunikaty } = await konto(page, 'pro', { powloka: true });
+  await start.evaluate(() => window.vildaPersistFlushNow({ force: true }));
+  expect((await pamiec(page)).join()).toContain('"_vildaGrowthPlan":"pro"');
+  await otworzBaze(page, start);
+  await lista(start).locator('.pt-add').click();
+  const formularz = start.locator('#vilda-auth-ui-root .vilda-edit2');
+  await formularz.getByPlaceholder('Nazwisko', { exact: true }).fill('Fikcyjna');
+  await formularz.getByPlaceholder('Imię', { exact: true }).fill('Zofia');
+  await formularz.getByPlaceholder('DD-MM-RRRR').fill('04-05-2017');
+  // Ostatni krok to kliknięcie, więc kursor nie stoi już w polu tekstowym.
+  await formularz.getByText('dziewczynka', { exact: false }).first().click();
+  await start.evaluate(() => { window.__e2eTenSam = true; });
+  await ustawPlanPowloki(page, 'free');
+  // Po czasie, w którym Start bez tej ochrony wczytywał się od nowa.
+  await start.evaluate(() => new Promise(gotowe => { setTimeout(gotowe, 3000); }));
+  expect(await start.evaluate(() => window.__e2eTenSam)).toBe(true);
+  await expect(formularz.getByPlaceholder('Nazwisko', { exact: true })).toHaveValue('Fikcyjna');
+  await formularz.getByRole('button', { name: 'Dodaj pacjenta' }).click();
+  await expect.poll(async () => (await kartoteka(await shellFrame(page)).catch(() => [])).length, { timeout: 30_000 }).toBe(3);
+  await bezPytania(page, await shellFrame(page));
   expect(komunikaty).toEqual([]);
 });
