@@ -4106,6 +4106,11 @@ function keptVisitFormFacts(payload){
 }
 function sameKeptVisitForm(visible,persisted,shell){
   const current=keptVisitFormFacts(visible),saved=keptVisitFormFacts(persisted);
+  // Right after a reload the plan has not filled its diet list yet, so the form has no diet. A diet
+  // the doctor did not choose follows from the same inputs and is calculated again (P-SPOZYCIE-F5-PAL).
+  if(f("dietLevel")&&current.plan?.dietLevel===null&&current.plan.dietaWybrana===false
+    &&saved.plan?.dietaWybrana===false&&typeof saved.plan.dietLevel==="string")
+    current.plan.dietLevel=saved.plan.dietLevel;
   // Shared startup restores the same form into two different sets of
   // controls. Compare only the known empty/default pairs on the detached
   // copies. Patient identity, measurements, histories and points stay exact.
