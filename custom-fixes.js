@@ -143,17 +143,12 @@ function newVisit(){if(!statusChoiceCurrent()){if(!direct)p();finishLoadChoicePr
 // The classic adult load keeps height. A new consultation starts with all four
 // measurements blank before any current fields are published to other panes.
 if(direct&&visit&&statusChoiceCurrent()){
-  // The archive above has already paired the growth and intake rows. Clearing
-  // the previous height is not an edit by the clinician, so it must not reset
-  // the intake half of those pairs: a visit with a broken pair cannot be saved.
+  // Clearing the previous measurements is not an edit by the clinician, so it
+  // must not empty the intake history of the earlier visits. A row paired with
+  // the growth table would also lose its copy, and such a visit cannot be saved.
   // Only the current intake row goes, because its measurements are gone.
-  // An older save can lack the intake history itself. The table then holds only
-  // rows made by the app. Emptying it here and rebuilding it later would make
-  // the empty visit look edited.
-  var intakeRestore=window.vildaCurrentGrowthHistoryRestore?.(),
-    keepIntakeRows=intakeRestore?.createdPairs.length>0||intakeRestore?.presence?.intake===false,
-    intakeResetGuard=window.__vildaSuspendIntakeUserReset;
-  if(keepIntakeRows)window.__vildaSuspendIntakeUserReset=true;
+  var intakeResetGuard=window.__vildaSuspendIntakeUserReset;
+  window.__vildaSuspendIntakeUserReset=true;
   try{
     ["weight","height","waistCm","hipCm"].forEach(function(id){
       var field=document.getElementById(id);
@@ -161,11 +156,11 @@ if(direct&&visit&&statusChoiceCurrent()){
       field.value="";
       field.dispatchEvent(new Event("input",{bubbles:true}));
       field.dispatchEvent(new Event("change",{bubbles:true}));
-      if(keepIntakeRows&&(id==="weight"||id==="height"))
+      if(id==="weight"||id==="height")
         document.querySelector('#intakeMeasurements .measure-row-intake[data-locked="true"]')?.remove();
     });
   }finally{
-    if(keepIntakeRows)window.__vildaSuspendIntakeUserReset=intakeResetGuard;
+    window.__vildaSuspendIntakeUserReset=intakeResetGuard;
   }
 }
 // P-WIEK-NOWY-POMIAR: pola nowej wizyty od razu w sesji wspólnej (opis przy publishNewVisitFields).
