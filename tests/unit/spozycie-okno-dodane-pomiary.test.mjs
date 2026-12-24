@@ -159,6 +159,14 @@ describe('P-SPOZYCIE-OKNO: pomiary dodane w oknie „Szacowane spożycie energii
     expect(test.wynik()).toEqual(tekst(L10, L11));
   });
 
+  it('odtworzony pomiar jest zgłoszony także wtedy, gdy trafił do pustego wiersza, który był w tabeli', () => {
+    const test = dawnaKopia({ kosc: true });
+    test.win.vildaHandleIntakeHistoryAdd();
+    expect(test.widoczne()).toContain('///');
+    expect(test.zastosuj(rows => nowy(L9)(bez('13')(rows)))).toBe(false);
+    expect(test.widoczne().filter(row => row !== '///').sort()).toEqual(tekst(L10, BIEZACY, L9));
+  });
+
   it('kopia bieżącego pomiaru usunięta obok takiego samego pomiaru z identyfikatorem to nie jest pomiar odtworzony', () => {
     const test = dawnaKopia({ wzrastanie: [L12, BIEZACY] });
     let usunieta = false;
@@ -201,6 +209,43 @@ describe('P-SPOZYCIE-OKNO: pomiary dodane w oknie „Szacowane spożycie energii
     expect(test.zastosuj(rows => nowy(...dodane)(rows.filter(row => row.locked || puste++ > 0)), '1.8')).toBe(true);
     expect(test.wynik()).toEqual(tekst(L10, ...dodane));
     expect(test.pal.value).toBe('1.8');
+  });
+
+  const wPuste = (...pomiary) => rows => rows.map(row => row.locked || row.values.ageYears || !pomiary.length ? row
+    : { ...row, values: nowy(pomiary.shift())([])[0].values });
+  it('wartości wpisane w puste wiersze nie nadpisują pomiarów z „Wzrastania”, których okno nie pokazało', () => {
+    const test = formularz({ wzrastanie: [L10, L12] });
+    test.win.intakeAddRow(undefined, { current: true }); test.win.intakeAddRow(); test.win.intakeAddRow();
+    expect(test.widoczne()).toEqual(['///', '///']);
+    expect(test.zastosuj(wPuste(L11, L9))).toBe(true);
+    expect(test.wynik()).toEqual(tekst(L9, L10, L11, L12));
+  });
+
+  it('pomiar wpisany w pusty wiersz w miejsce usuniętego o tych samych wartościach nie jest powodem do komunikatu', () => {
+    const test = formularz({ wzrastanie: [L10, L12], polaczone: true });
+    test.win.vildaHandleIntakeHistoryAdd();
+    expect(test.widoczne()).toEqual([...tekst(L10, L12), '///']);
+    expect(test.zastosuj(rows => wPuste(L10)(bez('10')(rows)))).toBe(true);
+    expect(test.wynik()).toEqual(tekst(L10, L12));
+  });
+
+  it('wartości wpisane w kilka pustych wierszy zostają, choć łączenie tabel usuwa zbędne puste wiersze', () => {
+    const test = formularz({ wzrastanie: [L10], polaczone: true });
+    for (let i = 0; i < 3; i += 1) test.win.vildaHandleIntakeHistoryAdd();
+    const puste = test.widoczne().filter(row => row === '///').length;
+    expect(puste).toBeGreaterThan(1);
+    expect(test.zastosuj(wPuste(L11, L9))).toBe(true);
+    expect(test.wynik()).toEqual(tekst(L9, L10, L11));
+  });
+
+  it('ten sam pomiar zostaje jeden także wtedy, gdy łączenie tabel wpisało go w pusty wiersz, a jego masa jest nowa', () => {
+    for (const wzrastanie of [L10, ['10', '0', '141', '']]) {
+      const test = formularz({ wzrastanie: [wzrastanie] });
+      test.win.intakeAddRow(undefined, { current: true }); test.win.intakeAddRow();
+      expect(test.widoczne()).toEqual(['///']);
+      expect(test.zastosuj(nowy(L10))).toBe(true);
+      expect(test.wynik()).toEqual(tekst(L10));
+    }
   });
 
   it('sam wzrost z „Wzrastania” w wieku usuwanego pomiaru to inny pomiar, więc nie daje komunikatu', () => {

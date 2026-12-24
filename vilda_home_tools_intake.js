@@ -312,9 +312,14 @@
     if (!pal || !Array.from(pal.options).some(option => option.value === draft.pal)) return false;
     const plan = planRows(draft, nativeRows());
     if (!plan) return false;
-    const seen = new Set(nativeRows());
-    for (const { node, values } of plan.edits) {
-      if (!isCurrent() || !write(node, values)) return false;
+    // Pairing can fill an empty row with a measurement the window did not show.
+    const seen = new Set(nativeRows().filter(row => !blank(copyRow(row).values)));
+    for (const { node, row, values } of plan.edits) {
+      if (!isCurrent()) return false;
+      // An empty row without its own growth row would be paired with such a measurement too.
+      const free = !blank(row.values) || !!row.syncId && blank(copyRow(node).values);
+      if (free ? !write(node, values) : !add(values, seen)) return false;
+      if (free) seen.add(node);
     }
     for (const values of plan.additions) {
       if (!isCurrent() || !add(values, seen)) return false;
