@@ -143,16 +143,16 @@ describe('P-POSTEPY — pasma są danymi, nie założeniem silnika', () => {
     expect(D.ZESTAWY.OGOLNY.progi).toContain(25);
     const wszystkie = Object.keys(D.ZESTAWY).flatMap((k) => D.ZESTAWY[k].progi);
     expect(Math.max(...wszystkie), 'wyżej niż 25 % już nic nie stoi').toBe(25);
-    expect(D.ZESTAWY.OGOLNY.uwaga, 'i wiadomo, że to nie jest cytat z ChPL').toContain('W żadnej z czterech ChPL');
+    expect(D.ZESTAWY.OGOLNY.uwaga, 'i wiadomo, że to nie jest cytat z ChPL').toContain('Żadna z czterech ChPL nie ustala progu 25 %');
   });
 
   it('opis drabinki nie udaje cytatu z ChPL', () => {
     // Rata 1 pisała „Kategorie odpowiedzi raportowane w ChPL Wegovy i Mounjaro, pkt 5.1".
-    // Sprawdzenie źródeł pokazało, że żaden pojedynczy dokument nie zawiera tej drabinki
-    // w całości — ugruntowany jest tylko szczebel 5 %.
+    // Ugruntowany jest tylko szczebel 5 %. Wszystkie pięć podaje np. STEP UP (ChPL Wegovy 26.10.2026, pkt 5.1,
+    // tabela 11 — sprawdzone 2026-12-23), więc „żaden pojedynczy dokument” z raty 1b było nieprawdą.
     const D = loadBrowserScript('vilda_postepy_doroslego_dane.js', {}).VildaPostepyDoroslegoDane;
     expect(D.ZESTAWY.OGOLNY.zrodlo).toContain('Konwencja prezentacyjna aplikacji');
-    expect(D.ZESTAWY.OGOLNY.zrodlo).toContain('ŻADEN pojedynczy dokument');
+    expect(D.ZESTAWY.OGOLNY.zrodlo).toContain('Wszystkie pięć szczebli podaje np. STEP UP');
   });
 
   it('nieznana nazwa zestawu nie podmienia wykresu po cichu', () => {

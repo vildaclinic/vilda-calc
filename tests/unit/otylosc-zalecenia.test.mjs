@@ -128,7 +128,7 @@ describe('Z10 + Z17 — Mysimba: ocena po 16 tygodniach i raz w roku, z modułu 
     expect(zdanie).toBe(
       'Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie. Lek odstawia się, jeśli masa ciała nie zmniejszyła się o co najmniej 5% masy początkowej.',
     );
-    expect(punkty(r)).toContain(`5. ${zdanie}`);
+    expect(punkty(r)).toContain(`6. ${zdanie}`);
     expect(r.plainText).not.toContain('Po około 16 tygodniach');
   });
 
@@ -140,6 +140,7 @@ describe('Z10 + Z17 — Mysimba: ocena po 16 tygodniach i raz w roku, z modułu 
       'Mysimba (naltrekson/bupropion) – lek należy przyjmować:',
       'Dawka początkowa to 1 tabletka rano przez 1 tydzień.',
       'Dawkę należy stopniowo zwiększać w ciągu 4 tygodni do dawki docelowej 2 tabletki rano i 2 tabletki wieczorem (maks. 4 tabletki/dobę) wg następującego schematu:',
+      'O chorobie nerek lub wątroby należy powiedzieć lekarzowi przed rozpoczęciem leczenia. Zależnie od jej nasilenia lekarz może zalecić mniejszą dawkę albo zdecydować, że ten lek nie jest odpowiedni.',
       'Jeśli pominięto dawkę: pominiętej dawki nie przyjmować, a kolejną dawkę przyjąć o zwykłej porze. Nie należy stosować dawki podwójnej w celu uzupełnienia pominiętej dawki.',
       'Terapię należy traktować jako uzupełnienie leczenia choroby otyłościowej obok diety z deficytem kalorycznym oraz zwiększonej aktywności fizycznej.',
     ]);
@@ -152,24 +153,24 @@ describe('Z10 + Z17 — Mysimba: ocena po 16 tygodniach i raz w roku, z modułu 
     const PONIZEJ_18 = 'Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie.';
     for (const nazwa of ['mysimba15', 'mysimba17']) {
       const r = zalecenia(nazwa);
-      expect(punkty(r), nazwa).toContain(`5. ${PONIZEJ_18}`);
+      expect(punkty(r), nazwa).toContain(`6. ${PONIZEJ_18}`);
       expect(r.plainText, nazwa).not.toContain('Lek odstawia się');
       expect(r.plainText, nazwa).not.toContain('5% masy początkowej');
       expect(r.plainText, nazwa).not.toContain('Po około 16 tygodniach');
     }
     for (const nazwa of ['mysimba18', 'mysimbaBezWieku', 'mysimbaDorosly']) {
-      expect(punkty(zalecenia(nazwa)), nazwa).toContain(`5. ${DOROSLY}`);
+      expect(punkty(zalecenia(nazwa)), nazwa).toContain(`6. ${DOROSLY}`);
     }
   });
 
   // W DocPro „Zalecenia” poniżej 18 lat powstają dopiero po potwierdzeniu stosowania poza ChPL — wtedy pkt 1 to zdanie
-  // o stosowaniu poza ChPL, a zdanie o ocenie jest pkt 6 (tak jak w tabeli przypadków w ALGORITHMS).
-  it('poniżej 18 lat po potwierdzeniu stosowania poza ChPL: pkt 1 o stosowaniu poza ChPL, pkt 6 termin oceny bez progu', () => {
+  // o stosowaniu poza ChPL, a zdanie o ocenie jest pkt 7 (tak jak w tabeli przypadków w ALGORITHMS).
+  it('poniżej 18 lat po potwierdzeniu stosowania poza ChPL: pkt 1 o stosowaniu poza ChPL, pkt 7 termin oceny bez progu', () => {
     const PONIZEJ_18 = 'Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie.';
     for (const nazwa of ['mysimba15', 'mysimba17']) {
       const r = zalecenia(nazwa, API, { offLabel: true });
       expect(punkty(r)[0], nazwa).toBe('1. Stosowanie poza wskazaniami rejestracyjnymi ChPL dla wieku pacjenta — decyzja lekarza.');
-      expect(punkty(r), nazwa).toContain(`6. ${PONIZEJ_18}`);
+      expect(punkty(r), nazwa).toContain(`7. ${PONIZEJ_18}`);
       expect(r.plainText, nazwa).not.toContain('Lek odstawia się');
       expect(r.plainText, nazwa).not.toContain('5% masy początkowej');
     }
@@ -335,7 +336,8 @@ const Z_NOWE = {
   Z21_SAX: 'miejsce wstrzyknięcia należy zawsze zmieniać.',
   Z21_MOU: 'miejsce wstrzyknięcia każdej dawki należy zmieniać rotacyjnie; warto wybrać stały dzień tygodnia.',
   Z21_WEG: 'miejsce wstrzyknięcia można zmieniać; warto wybrać stały dzień tygodnia.',
-  Z22: 'Uwaga: BMI <27 kg/m² – poza wskazaniem ChPL.',
+  // Brzmienie z Z31 (2026-12-23) zastąpiło „– poza wskazaniem ChPL.” z Z22.
+  Z22: 'Uwaga: BMI <27 kg/m² – rozpoczęcie leczenia byłoby poza wskazaniem ChPL. U pacjenta już leczonego liczy się BMI na początku leczenia.',
   Z23: 'Jeśli pominięto dawkę: pominiętej dawki nie przyjmować, a kolejną dawkę przyjąć o zwykłej porze. Nie należy stosować dawki podwójnej w celu uzupełnienia pominiętej dawki.',
   Z24_DZ: 'Terapię należy traktować jako uzupełnienie leczenia choroby otyłościowej obok zdrowego sposobu odżywiania oraz zwiększonego wysiłku fizycznego.',
   Z24_DOR: 'Terapię należy traktować jako uzupełnienie leczenia choroby otyłościowej obok diety z deficytem kalorycznym oraz zwiększonej aktywności fizycznej.',
@@ -422,5 +424,68 @@ describe('Z20–Z27 — tabela przypadków', () => {
     for (const [sub, bmi] of [['semaglutide', 28], ['liraglutide', 31], ['naltrexone_bupropion', 28], ['tirzepatide', 31]]) {
       expect(API.OBESITY_THERAPIES[sub].eligibility({ ageYears: 40, bmi }).join('\n'), `${sub} ${bmi}`).not.toContain('BMI <27');
     }
+  });
+});
+
+// P-OTYLOSC-CHPL-3 (Z28, Z31) — propozycje przyjęte przez właściciela 2026-12-23. Źródło: ChPL Mysimba 07.10.2026
+// pkt 4.1–4.3, Saxenda 31.07.2025 pkt 4.2, wskazania dorosłych pkt 4.1 (BMI „wyjściowe”).
+describe('Z28 — Mysimba: nerki, wątroba i wiek; Saxenda od 75 lat', () => {
+  const NOWE = [
+    'Nerki: umiarkowane lub ciężkie zaburzenia czynności – maks. 2 tabl./dobę (ChPL, pkt 4.2); schyłkowa niewydolność – przeciwwskazanie (ChPL, pkt 4.3).',
+    'Wątroba (skala Childa-Pugha): lekkie zaburzenia czynności – maks. 2 tabl./dobę; umiarkowane – stosowanie niezalecane (ChPL, pkt 4.2); ciężkie – przeciwwskazanie (ChPL, pkt 4.3).',
+    'Schemat przy maks. 2 tabl./dobę: 1. tydzień 1 tabl. rano, od 2. tygodnia 1 rano + 1 wieczorem, bez dalszego zwiększania (ChPL, pkt 4.2).',
+    'Wiek powyżej 65 lat: stosować ostrożnie; powyżej 75 lat: stosowanie niezalecane (ChPL, pkt 4.2).',
+    'Pozostałe przeciwwskazania: ChPL, pkt 4.3.',
+  ];
+  const RAMKA = 'Zaburzenia czynności nerek lub wątroby mogą wymagać mniejszej dawki (maks. 2 tabl./dobę) albo wykluczać lek (ChPL, pkt 4.2 i 4.3). „Zalecenia” podają zwykły schemat – wtedy trzeba go zmienić przed wydaniem pacjentowi.';
+  const MYS_75 = 'Uwaga: powyżej 75 lat stosowanie Mysimby jest niezalecane (ChPL, pkt 4.2).';
+  const SAX_75 = 'Uwaga: w wieku 75 lat i powyżej nie zaleca się stosowania Saxendy – ograniczone doświadczenie (ChPL, pkt 4.2).';
+  const uwagi = (sub, ageYears, bmi = 35) => API.OBESITY_THERAPIES[sub].eligibility({ ageYears, bmi, weightKg: 100 });
+
+  it('„Informacje dodatkowe” Mysimby mają pięć nowych zdań, każde raz', () => {
+    const lista = zalecenia('mysimbaDorosly').infoList;
+    for (const zdanie of NOWE) expect(lista.filter((x) => x === zdanie), zdanie).toHaveLength(1);
+  });
+
+  it('ograniczeń Mysimby nie ma przy innych lekach', () => {
+    for (const nazwa of ['wegovyDorosly', 'saxendaDorosly', 'mounjaroDorosly']) {
+      const tekst = zalecenia(nazwa).infoList.join('\n');
+      for (const zdanie of NOWE) expect(tekst, nazwa).not.toContain(zdanie);
+    }
+  });
+
+  it('zdanie dla pacjenta o chorobie nerek lub wątroby jest tylko w „Zaleceniach” Mysimby', () => {
+    const zdanie = 'O chorobie nerek lub wątroby należy powiedzieć lekarzowi przed rozpoczęciem leczenia. Zależnie od jej nasilenia lekarz może zalecić mniejszą dawkę albo zdecydować, że ten lek nie jest odpowiedni.';
+    expect(punkty(zalecenia('mysimbaDorosly'))).toContain(`4. ${zdanie}`);
+    for (const nazwa of ['wegovyDorosly', 'saxendaDorosly', 'mounjaroDorosly']) expect(zalecenia(nazwa).plainText, nazwa).not.toContain(zdanie);
+  });
+
+  it('ramka kwalifikacji Mysimby u dorosłych przypomina o mniejszej dawce; poniżej 18 lat i przy innych lekach nie', () => {
+    for (const wiek of [18, 40, 80]) expect(uwagi('naltrexone_bupropion', wiek).filter((x) => x === RAMKA), String(wiek)).toHaveLength(1);
+    expect(uwagi('naltrexone_bupropion', 17)).not.toContain(RAMKA);
+    for (const sub of ['semaglutide', 'liraglutide', 'tirzepatide']) expect(uwagi(sub, 40), sub).not.toContain(RAMKA);
+  });
+
+  it.each([[74, false], [75, true], [76, true], [80, true]])('wiek %i: uwaga o wieku w kwalifikacji — %s', (wiek, jest) => {
+    expect(uwagi('naltrexone_bupropion', wiek).includes(MYS_75)).toBe(jest);
+    expect(uwagi('liraglutide', wiek).includes(SAX_75)).toBe(jest);
+  });
+
+  it('Wegovy i Mounjaro nie dostają uwagi o wieku (ich ChPL takiego ograniczenia nie mają)', () => {
+    for (const sub of ['semaglutide', 'tirzepatide']) expect(uwagi(sub, 80).join('\n'), sub).not.toMatch(/75 lat|niezalecane|nie zaleca/);
+  });
+});
+
+describe('Z31 — wskazanie dorosłych dotyczy BMI na początku leczenia', () => {
+  const uwagi = (sub, bmi) => API.OBESITY_THERAPIES[sub].eligibility({ ageYears: 40, bmi, weightKg: 80 }).join('\n');
+  const PONIZEJ_30 = 'BMI 27–29,9 kg/m² na początku leczenia: wg ChPL wymagane współistniejące schorzenie związane z masą ciała.';
+  it.each(['semaglutide', 'liraglutide', 'naltrexone_bupropion', 'tirzepatide'])('%s: brzegi BMI 27 i 30', (sub) => {
+    expect(uwagi(sub, 26.99)).toContain(Z_NOWE.Z22);
+    expect(uwagi(sub, 26.99)).not.toContain(PONIZEJ_30);
+    for (const bmi of [27, 29.99]) {
+      expect(uwagi(sub, bmi), String(bmi)).toContain(PONIZEJ_30);
+      expect(uwagi(sub, bmi), String(bmi)).not.toContain(Z_NOWE.Z22);
+    }
+    expect(uwagi(sub, 30)).not.toMatch(/na początku leczenia/);
   });
 });
