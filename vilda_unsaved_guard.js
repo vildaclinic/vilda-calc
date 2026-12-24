@@ -647,6 +647,10 @@ function VildaGuardPageCovered(own) {
     });
   } catch (_) { return true; }
 }
+function VildaGuardDatabaseOpen() {
+  return Array.from(f.document.querySelectorAll("#vilda-auth-ui-root .vilda-auth-patients,#vilda-auth-ui-root .vilda-auth-patient-card"))
+    .some(function (node) { return node.getClientRects().length > 0; });
+}
 function VildaGuardCheckPlanDraft(touched) {
   if (planTimer !== null) { f.clearTimeout(planTimer); planTimer = null; }
   try {
@@ -665,6 +669,8 @@ function VildaGuardCheckPlanDraft(touched) {
     function left() { return kept && !kept.returned && memory.getItem(PLAN_DRAFT_KEPT) === kept.id; }
     if (left()) return;
     var decision = VildaGuardCurrentDecision();
+    // Zdjęcie blokady odświeża pusty Start. Otwarta Baza pacjentów albo Karta zniknęłaby lekarzowi z ekranu.
+    if (decision.planConflict && VildaGuardDatabaseOpen()) return;
     if (decision.planConflict && data.releaseEmptyGrowthConflict(touched === true)) return;
     if (decision.planConflict === "draft" && !kept && data.detachEmptyForms()) { kept = store.keptGrowthDraft(); if (left()) return; }
     // Dane widoczne w formularzu mają pytanie przy czynności, która ich dotyczy.

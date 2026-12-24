@@ -60837,6 +60837,8 @@ powłoki nie jest gotowy albo ma inny plan, a także gdy w narzędziu, na przyk�
 Steroidach, jest wypełnione pole. Pola Ustawień, Terminarza, Notatnika i Subskrypcji nie są
 danymi formularza pacjenta. Nie liczą się też wartości, które panel wpisuje sam: w Cukrzycy
 dwie daty i dwa ustawienia dawki, a w kalkulatorze GH dawka domyślna.
+Dopóki lekarz ma otwartą Bazę pacjentów albo Kartę, blokada czeka. Po jej zdjęciu pusty Start
+się odświeża, więc otwarte okno zniknęłoby z ekranu (uzupełnienie 2026-12-24).
 
 Testy: `tests/unit/zmiana-planu-szkic-po-otwarciu.test.mjs` (pytanie po otwarciu strony
 i blokada bez danych), `tests/e2e/stary-szkic-pytanie.spec.mjs` (to samo na stronach,

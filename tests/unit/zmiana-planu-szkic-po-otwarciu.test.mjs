@@ -774,6 +774,24 @@ describe('blokada bez żadnych danych', () => {
     }
   });
 
+  it('pod otwartą Bazą pacjentów albo Kartą czeka, bo odświeżenie Startu zamknęłoby ją lekarzowi', async () => {
+    const okna = [{ getClientRects: () => [{}] }];
+    const h = await pusta(null, { przed: karta => {
+      const szukaj = karta.doc.querySelectorAll;
+      karta.doc.querySelectorAll = selektor => selektor.startsWith('#vilda-auth-ui-root .vilda-auth-patients') ? okna : szukaj(selektor);
+    } });
+    for (const typ of ['focusin', 'pointerdown', 'vilda:growth-mode-changed']) {
+      zdarzenie(h, typ);
+      await chwila();
+      expect(h.blokada()).toBe(true);
+      expect(h.okno()).toBeNull();
+    }
+    okna.length = 0;
+    zdarzenie(h, 'vilda:auth-hidden');
+    await chwila();
+    expect(h.blokada()).toBe(false);
+  });
+
   it('zostaje, gdy szkicu nie da się odczytać, czeka Szybka ścieżka albo otwarta jest karta', async () => {
     for (const przed of [h => h.szkicWSesji('{uszkodzony'), h => h.session.setItem(WSPOLNY, '[1]'), h => h.session.setItem('vilda:rapidDraft', 'zaszyfrowany'),
       h => h.session.setItem(KARTA, PACJENT), h => { h.win.VildaPersistence.readShared(); h.szkicWSesji('{'); }]) {
