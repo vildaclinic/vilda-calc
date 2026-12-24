@@ -41,7 +41,8 @@ test('okienko pacjenta: dotknięcie treści karty zamyka okienko, a dotknięcie 
   const point = await harmlessCardPoint(page, frame, box.y + box.height);
   await frame.evaluate(() => {
     window.__cardClicks = 0;
-    document.addEventListener('click', () => { window.__cardClicks += 1; });
+    // Kopia automatyczna klika w tym czasie własny odnośnik do pliku, więc liczą się tylko dotknięcia.
+    document.addEventListener('click', event => { if (event.isTrusted) window.__cardClicks += 1; });
   });
   await page.touchscreen.tap(point.x, point.y);
   await expect(popover).toBeHidden();
