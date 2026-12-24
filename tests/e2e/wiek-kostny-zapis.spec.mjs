@@ -196,9 +196,9 @@ async function poprawWiekKostnyPunktu(frame, id, lata) {
 }
 
 test.describe('Wiek kostny pomiaru przy zapisie wizyty (P-WIEK-KOSTNY-ZAPIS)', () => {
-  for (const { nr, opis, lata, wzrost, masa } of [
-    { nr: '1', opis: 'wiersza historii', lata: 13, wzrost: 158, masa: 46 },
-    { nr: '1b', opis: 'dawnego wiersza historii bez identyfikatora', lata: 10, wzrost: 141, masa: 33 },
+  for (const { nr, opis, lata, wzrost, masa, dzien } of [
+    { nr: '1', opis: 'wiersza historii', lata: 13, wzrost: 158, masa: 46, dzien: ', dzień pomiaru 17.06.2026' },
+    { nr: '1b', opis: 'dawnego wiersza historii bez identyfikatora', lata: 10, wzrost: 141, masa: 33, dzien: '' },
   ]) test(`${nr}. sam wiek kostny ${opis} z drugiej karty: okno go nazywa, a „Przyjmij dane z bazy” zapisuje`, async ({ page, context }) => {
     const { frame, ids, a } = await wizytaOtwartaZA(page);
     const wWidoku = kostny => [[String(wzrost), String(masa), kostny]], pomiar = `wiek ${lata} lat, wzrost ${wzrost} cm, masa ${masa} kg`;
@@ -208,7 +208,7 @@ test.describe('Wiek kostny pomiaru przy zapisie wizyty (P-WIEK-KOSTNY-ZAPIS)', (
     await fillMeasurement(frame, { height: '161.2', weight: '48.3' });
     const wynik = await zapiszIZobacz(page, frame, ids.a);
     expect(wynik.okno, 'brama pyta o wiek kostny zapisany w drugiej karcie').toBe(
-      `poprawiony gdzie indziej: ${pomiar}, wiek kostny 9,5 l. (wzrastanie, tryb zaawansowany) — w formularzu: ${pomiar}, bez wieku kostnego`);
+      `poprawiony gdzie indziej: ${pomiar}, wiek kostny 9,5 l.${dzien} (wzrastanie, tryb zaawansowany) — w formularzu: ${pomiar}, bez wieku kostnego${dzien}`);
     await sprawdzOknoNaTelefonie(page, frame);
     await okno(frame).getByRole('button', { name: 'Przyjmij dane z bazy', exact: true }).click();
     await expect(okno(frame)).toHaveCount(0);
@@ -233,7 +233,7 @@ test.describe('Wiek kostny pomiaru przy zapisie wizyty (P-WIEK-KOSTNY-ZAPIS)', (
     await fillMeasurement(frame, { height: '161.2', weight: '48.3' });
     const wynik = await zapiszIZobacz(page, frame, ids.a);
     expect(wynik.okno, 'jedno pytanie: o pomiar wizyty A z wiekiem kostnym').toBe(
-      'dopisany gdzie indziej: wiek 13 lat 5 mies., wzrost 160.4 cm, masa 47.6 kg, wiek kostny 12,5 l. (wzrastanie, tryb zaawansowany)');
+      'dopisany gdzie indziej: wiek 13 lat 5 mies., wzrost 160.4 cm, masa 47.6 kg, wiek kostny 12,5 l., dzień pomiaru 18.11.2026 (wzrastanie, tryb zaawansowany)');
     await okno(frame).getByRole('button', { name: 'Przyjmij dane z bazy', exact: true }).click();
     await expect(okno(frame)).toHaveCount(0);
     const b = await zapisanaWersja(frame, ids.a, wynik.visitId);
@@ -255,8 +255,8 @@ test.describe('Wiek kostny pomiaru przy zapisie wizyty (P-WIEK-KOSTNY-ZAPIS)', (
     await fillMeasurement(frame, { height: '161.2', weight: '48.3' });
     const wynik = await zapiszIZobacz(page, frame, ids.a);
     expect(wynik.okno, 'brama pyta o wiek kostny zmieniony w drugiej karcie').toBe(
-      'poprawiony gdzie indziej: wiek 13 lat 5 mies., wzrost 160.4 cm, masa 47.6 kg, wiek kostny 12,5 l. (wzrastanie, tryb zaawansowany)'
-      + ' — w formularzu: wiek 13 lat 5 mies., wzrost 160.4 cm, masa 47.6 kg, wiek kostny 12 l.');
+      'poprawiony gdzie indziej: wiek 13 lat 5 mies., wzrost 160.4 cm, masa 47.6 kg, wiek kostny 12,5 l., dzień pomiaru 18.11.2026 (wzrastanie, tryb zaawansowany)'
+      + ' — w formularzu: wiek 13 lat 5 mies., wzrost 160.4 cm, masa 47.6 kg, wiek kostny 12 l., dzień pomiaru 18.11.2026');
     await okno(frame).getByRole('button', { name: 'Zapisz to, co w formularzu', exact: true }).click();
     await expect(okno(frame)).toHaveCount(0);
     const b = await zapisanaWersja(frame, ids.a, wynik.visitId);
