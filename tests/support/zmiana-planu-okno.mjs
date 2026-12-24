@@ -75,6 +75,21 @@ export async function odpowiedz(strona, tekst) {
     await expect(pytanie(strona)).toHaveCount(0, { timeout: 300 });
   }).toPass({ timeout: 45_000 });
 }
+// Gość wpisał dane na Starcie, a konto otwarto na stronie bez formularza, np. w „Jednostkach lab.”. Szkic gościa
+// nie wchodzi na konto i blokuje zapis. Lekarz odrzuca go na Starcie, zanim wczyta pacjenta, i wraca na stronę.
+export async function odrzucSzkicGoscia(page, powrot) {
+  const konto = () => page.evaluate(() => ({
+    blokada: window.VildaPersistence.isGrowthSessionBlocked(),
+    dane: [window.VildaPersistence.readMainSession(), window.VildaPersistence.readShared()?.sex ?? null],
+    szkicGoscia: Object.values(sessionStorage).some(wartosc => wartosc.includes('"_vildaGrowthPlan":"guest"')),
+  }));
+  await expect.poll(konto).toEqual({ blokada: true, dane: [null, null], szkicGoscia: true });
+  await page.goto('/index.html', { waitUntil: 'load' });
+  await odpowiedz(page, 'Odrzuć szkic');
+  await page.goto(powrot, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.VildaVault?.isUnlocked() && !document.documentElement.classList.contains('vilda-auth-locked'));
+  await expect.poll(konto).toMatchObject({ blokada: false, szkicGoscia: false });
+}
 // Plan konta dotyczy wszystkich paneli powłoki, także tych, które wczytają się dopiero potem.
 // Panel wczytany w tle bierze go na starcie z `__e2ePlanPowloki` (fixturePreferences).
 export async function ustawPlanPowloki(page, plan) {
