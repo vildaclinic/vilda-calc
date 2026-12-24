@@ -259,49 +259,66 @@
     return draft.palOptions.some(([value]) => value === draft.pal) && !!planRows(draft, nativeRows());
   }
 
+  function sameMeasurement(live, typed) {
+    const age = values => Number(values.ageYears) * 12 + Number(values.ageMonths);
+    return age(live) === age(typed) && Number(live.height) === Number(typed.height)
+      && (live.weight === '' || Number(live.weight) === Number(typed.weight));
+  }
+
+  // The event copies the values to the growth table. Without them the next pairing
+  // of both tables removes the row as an empty one.
+  function write(node, values) {
+    const live = copyRow(node);
+    if (!node.isConnected || live.locked || live.gh) return false;
+    if (!live.uid && w.VildaGrowthMode?.pro()) {
+      const uid = w.VildaDataImportExport.newMeasurementUid?.();
+      if (!uid) return false;
+      node.dataset.measurementUid = uid;
+    }
+    fields.forEach(([key, className]) => { fieldControl(node, className).value = values[key]; });
+    fieldControl(node, 'intake-ageY').dispatchEvent(event('input'));
+    return true;
+  }
+
+  // One Add can create many rows: it first fills an empty table with the current visit
+  // and the growth history. The requested row is always the last one.
+  function add(values, seen) {
+    if (w.vildaHandleIntakeHistoryAdd() !== true) return false;
+    const created = nativeRows().filter(row => !seen.has(row));
+    const node = created.at(-1);
+    if (!node || Object.values(copyRow(node).values).some(Boolean)) return false;
+    // The window did not show these rows, so the doctor could enter the same measurement again.
+    const twin = created.find(row => !copyRow(row).gh && sameMeasurement(copyRow(row).values, values));
+    if (twin && copyRow(twin).locked) return true;
+    seen.add(twin || node);
+    return write(twin || node, twin ? { ...copyRow(twin).values, weight: values.weight } : values);
+  }
+
   function apply(draft, isCurrent) {
     if (!isCurrent() || typeof w.update !== 'function') return false;
     const pal = byId('intakePal');
     if (!pal || !Array.from(pal.options).some(option => option.value === draft.pal)) return false;
     const plan = planRows(draft, nativeRows());
     if (!plan) return false;
-    const pendingFields = plan.edits.slice();
+    const seen = new Set(nativeRows());
+    for (const { node, values } of plan.edits) {
+      if (!isCurrent() || !write(node, values)) return false;
+    }
     for (const values of plan.additions) {
-      if (!isCurrent()) return false;
-      const before = new Set(nativeRows());
-      if (w.vildaHandleIntakeHistoryAdd() !== true || !isCurrent()) return false;
-      const created = nativeRows().filter(row => !before.has(row) && !copyRow(row).locked && !copyRow(row).gh);
-      if (created.length !== 1) return false;
-      pendingFields.push({ node: created[0], values });
+      if (!isCurrent() || !add(values, seen)) return false;
     }
     for (const { node } of plan.remove) {
-      if (!isCurrent() || !node.isConnected || copyRow(node).gh) return false;
-      if (w.vildaHandleIntakeHistoryRowRemove(node) !== true) return false;
-    }
-    for (const { node, values } of pendingFields) {
-      if (!isCurrent() || !node.isConnected) return false;
-      const live = copyRow(node);
-      if (live.locked || live.gh) return false;
-      if (!live.uid && w.VildaGrowthMode?.pro()) {
-        const uid = w.VildaDataImportExport.newMeasurementUid?.();
-        if (!uid) return false;
-        node.dataset.measurementUid = uid;
-      }
-      fields.forEach(([key, className]) => { fieldControl(node, className).value = values[key]; });
+      if (!isCurrent()) return false;
+      if (!node.isConnected) continue;
+      if (copyRow(node).gh || w.vildaHandleIntakeHistoryRowRemove(node) !== true) return false;
     }
     if (!isCurrent()) return false;
-    const palChanged = pal.value !== draft.pal;
-    if (palChanged) {
+    if (pal.value !== draft.pal) {
       pal.value = draft.pal;
       w.__vildaIntakePalTouched = true;
       w.__vildaIntakePalDefault = null;
+      pal.dispatchEvent(event('change'));
     }
-    for (const { node } of pendingFields) {
-      if (!isCurrent() || !node.isConnected) return false;
-      fieldControl(node, 'intake-ageY').dispatchEvent(event('input'));
-    }
-    if (!isCurrent()) return false;
-    if (palChanged) pal.dispatchEvent(event('change'));
     if (!isCurrent()) return false;
     w.calcEstimatedIntake();
     if (!isCurrent()) return false;
