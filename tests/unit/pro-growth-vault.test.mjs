@@ -80,20 +80,24 @@ describe('PRO • sejf i odzyskiwanie historii', () => {
     expect(await review()).toBeNull();
     const active=await read();
     expect(active).not.toHaveProperty('growthHistoryReviewRequired');
-    expect(active.advanced.data.measurements).toEqual([bone]);
+    const rows=[{...bone,uid:expect.stringMatching(/^m-para-/)}];
+    expect(active.advanced.data.measurements).toEqual(rows);
     expect(JSON.stringify(active)).not.toMatch(/growthBasic|basicGrowth/);
     expect(await wire()).toEqual(raw(old,sid));
     await v.updateSnapshotPayload(id,sid,{...active,lab:{TSH:[1,2,3]}});
     expect((await wire())._visitCorrection.growth.originals).toMatchObject([{choices:null,original:raw(old,sid)}]);
-    expect((await read()).advanced.data.measurements).toEqual([bone]);
+    expect((await read()).advanced.data.measurements).toEqual(active.advanced.data.measurements);
     const peer=await shared();
     peer.win.VildaGrowthMode=mode('pro');
     await peer.v.mergeSyncPayload(old);
     expect(await peer.v.getGrowthReview(id,sid,current)).toBeNull();
+    // Drugie urządzenie nadaje temu samemu wierszowi ten sam identyfikator.
+    const other=async () => (await peer.v.getPatient(id)).snapshots[0].payload.advanced.data.measurements;
+    expect(await other()).toEqual(active.advanced.data.measurements);
     await peer.v.mergeSyncPayload(await v.exportSyncPayload());
     await peer.v.mergeSyncPayload(old);
     expect(raw(await peer.v.exportSyncPayload(),sid)).toEqual(await wire());
-    expect((await peer.v.getPatient(id)).snapshots[0].payload.advanced.data.measurements).toEqual([bone]);
+    expect(await other()).toEqual(active.advanced.data.measurements);
   });
 
   it.each(['both','import','archive'])('decyzja %s zachowuje źródło także bez pomiarów PRO',async action => {

@@ -10,10 +10,12 @@ const vault = read('vilda_vault.js');
 const manifest = JSON.parse(read('runtime/clinical-workspace-v1/manifest.json'));
 const native = source => source.slice(source.indexOf('BEGIN VILDA CLINICAL WORKSPACE NATIVE V1'),
   source.indexOf('END VILDA CLINICAL WORKSPACE NATIVE V1'));
-const review = source => source.slice(source.indexOf('  function review(payload) {'), source.indexOf('  function pending(payload) {'));
+// VildaGrowthHistory: od reguły przeglądu do odpowiedzi lekarza, czyli review, pending i clinical.
+const zakres = source => source.slice(source.indexOf('  // Only an unambiguous linked observation'), source.indexOf('  function resolve(payload,choices) {'));
+const pending = source => source.slice(source.indexOf('  function pending(payload) {'), source.indexOf('  function clinical(payload) {'));
 
 describe('P-ZGODNA-KOPIA • warstwa sejfu nad P-PARA-POMIARU', () => {
-  it('odtwarza poprzedni obraz bajt w bajt i zmienia tylko VildaGrowthHistory.review', () => {
+  it('odtwarza poprzedni obraz bajt w bajt i zmienia tylko przegląd i odczyt historii w VildaGrowthHistory', () => {
     const base = restoreMatchingCopyVaultBaseline(vault);
     expect(digest(vault)).toBe(manifest.publicVaultSHA256);
     expect(digest(base)).toBe('8f3666a0300665151b706bfc0c10313c49a1c04be10896751a42dc0fafd885ce');
@@ -21,8 +23,10 @@ describe('P-ZGODNA-KOPIA • warstwa sejfu nad P-PARA-POMIARU', () => {
     expect(base).toContain('P-PARA-POMIARU');
     expect(restoreMatchingCopyVaultBaseline(base)).toBe(base);
     expect(applyMatchingCopyVaultDelta(base)).toBe(vault);
-    expect(review(vault)).not.toBe(review(base));
-    expect(vault.replace(review(vault), () => review(base))).toBe(base);
+    expect(zakres(vault)).not.toBe(zakres(base));
+    expect(vault.replace(zakres(vault), () => zakres(base))).toBe(base);
+    expect(pending(vault)).toBe(pending(base));
+    expect(pending(base).length).toBeGreaterThan(100);
     expect(native(vault)).toBe(native(base));
     expect(native(vault).length).toBeGreaterThan(1000);
   });
@@ -37,7 +41,7 @@ describe('P-ZGODNA-KOPIA • warstwa sejfu nad P-PARA-POMIARU', () => {
     const base = restoreMatchingCopyVaultBaseline(vault);
     expect(() => applyMatchingCopyVaultDelta(base + '\n')).toThrow();
     expect(() => applyMatchingCopyVaultDelta(vault)).toThrow();
-    for (const altered of [vault + '\n', vault.replace('equal(row,twin) && !therapy(row)', '!therapy(row)')]) {
+    for (const altered of [vault + '\n', vault.replace('agrees(row,twin) && !therapy(row)', '!therapy(row)')]) {
       expect(altered).not.toBe(vault);
       expect(() => restoreMatchingCopyVaultBaseline(altered)).toThrow();
     }

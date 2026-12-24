@@ -22,6 +22,8 @@ const karta = (advanced, basic, extra = {}) => ({
 });
 const wiersze = payload => payload.advanced.data.measurements;
 const pytania = (advanced, basic, extra) => historia.review(karta(advanced, basic, extra)).map(item => item.source?.ageMonths ?? null);
+const bezUid = rows => rows.map(({ uid, ...row }) => row);
+const DNI = SERIA.map((_, k) => `20${16 + 2 * k}-06-17`);
 const zmien = (rows, index, change) => rows.map((row, k) => k === index ? { ...row, ...change } : row);
 
 describe('P-ZGODNA-KOPIA: ten sam pomiar w obu tabelach', () => {
@@ -32,7 +34,7 @@ describe('P-ZGODNA-KOPIA: ten sam pomiar w obu tabelach', () => {
     const widok = historia.clinical(dane);
     expect(widok).not.toHaveProperty('growthHistoryReviewRequired');
     expect(widok).not.toHaveProperty('growthBasic');
-    expect(wiersze(widok)).toEqual(pro());
+    expect(bezUid(wiersze(widok))).toEqual(pro());
     expect(JSON.stringify(dane)).toBe(przed);
     // Oryginał nadal ma dane dawnego kalkulatora, więc pierwsza korekta odłoży go do archiwum.
     expect(historia.hasLegacy(dane)).toBe(true);
@@ -79,11 +81,65 @@ describe('P-ZGODNA-KOPIA: ten sam pomiar w obu tabelach', () => {
     expect(pytania(pro(), change(dawne()))).toEqual([126]);
   });
 
-  it('wiek kostny tylko w dawnym zapisie albo dzień badania tylko w jednej wersji nadal wymaga odpowiedzi', () => {
+  it('wiek kostny albo dzień badania tylko w dawnym zapisie i dwa różne dni nadal wymagają odpowiedzi', () => {
     const { boneAgeYears, ...bez } = pro()[2];
     expect(pytania(pro().with(2, bez), zmien(dawne(), 2, { boneAgeYears }))).toEqual([126]);
-    expect(pytania(zmien(pro(), 2, { dateISO: '2020-06-17' }), dawne())).toEqual([126]);
-    expect(pytania(pro().map((r, k) => ({ ...r, dateISO: `20${14 + k}-06-17` })), dawne())).toHaveLength(6);
+    expect(pytania(pro(), dawne().map((r, k) => ({ ...r, dateISO: DNI[k] })))).toHaveLength(6);
+    expect(pytania(zmien(pro(), 2, { dateISO: '2020-06-17' }), zmien(dawne(), 2, { dateISO: '2020-06-18' }))).toEqual([126]);
+    expect(pytania(zmien(pro(), 2, { dateISO: '2020-02-31' }), dawne())).toEqual([126]);
+  });
+
+  // Decyzja właściciela z 24.12.2026: „Łącz także pary z datą badania tylko w PRO”.
+  it('dzień badania tylko w PRO: zero pytań, dzień i wiek kostny zostają, tempo jak po „Zachowaj tę wersję PRO”', () => {
+    const zDniem = pro().map((r, k) => ({ ...r, dateISO: DNI[k] }));
+    for (const brak of [{}, { dateISO: null }, { dateISO: '' }]) expect(pytania(zDniem, dawne().map(r => ({ ...r, ...brak })))).toEqual([]);
+    const widok = historia.clinical(karta(zDniem, dawne()));
+    expect(bezUid(wiersze(widok))).toEqual(zDniem);
+    const biezacy = { ageMonths: 210, height: 169, weight: 58, uid: 'biezacy', dateISO: '2027-06-17' };
+    const tempo = payload => silnik.policz(historia.tempoMeasurements(payload), biezacy, 'M');
+    const sporne = karta(zDniem.map((r, k) => ({ ...r, uid: 'm-pro-' + k })), dawne().map((r, k) => ({ ...r, uid: 'm-dawny-' + k })));
+    const items = historia.review(sporne);
+    expect(items).toHaveLength(6);
+    const po = tempo(historia.resolve(sporne, items.map(item => ({ action: 'keep', target: item.candidates[0].index }))));
+    expect(po.cmPerYear).toBeGreaterThan(0);
+    expect(tempo(widok).cmPerYear).toBe(po.cmPerYear);
+  });
+
+  it('wspólny identyfikator i dzień tylko w PRO: ta sama para także przy drugim wpisie w miesiącu', () => {
+    const zDniem = zmien(pro(), 2, { uid: 'm-a', dateISO: '2020-06-17' }), dawny = zmien(dawne(), 2, { uid: 'm-a' });
+    expect(pytania(zDniem, dawny)).toEqual([]);
+    expect(pytania([...zDniem, { ...pro()[2], uid: 'm-b', height: 135 }], dawny)).toEqual([]);
+    expect(pytania(zmien(zDniem, 2, { weight: 31.1 }), dawny)).toEqual([126]);
+    expect(pytania(zmien(zDniem, 2, { deletedAtISO: '2026-12-17' }), dawny)).toEqual([126]);
+    expect(pytania(zDniem, [...dawny, { ...dawny[2] }])).toEqual([126, 126]);
+    expect(pytania([...zDniem, { ...zDniem[2] }], dawny)).toEqual([126]);
+  });
+
+  it('wiersze dostają identyfikator jak po odpowiedzi, ten sam przy każdym odczycie i na każdym urządzeniu', () => {
+    const wizyta = patientId => ({ visit: { version: 1, visitId: 'wizyta-fikcyjna', patientId, clinicalDateISO: '2026-12-17', origin: 'explicit' } });
+    const dane = [...pro(), { ageMonths: 90, height: 119, weight: 22 }, { ageMonths: 90, height: 119, weight: 22 }, { ...pro()[0], ageMonths: 60, ghId: 'gh-1' }];
+    const odczyt = (rows, id = 'osoba-1') => wiersze(historia.clinical(karta(rows, dawne(), wizyta(id)))).map(r => r.uid);
+    const uid = odczyt(dane);
+    // Także wiersze tylko z PRO, w tym dwa takie same. Wiersz z leczenia GH ma własny identyfikator.
+    expect(uid.slice(0, 8).every(x => /^m-para-[a-f0-9]{16}$/.test(x))).toBe(true);
+    expect(new Set(uid.slice(0, 8)).size).toBe(8);
+    expect(uid[8]).toBeUndefined();
+    expect(odczyt(structuredClone(dane))).toEqual(uid);
+    expect(odczyt(dane, 'osoba-2').some(x => uid.includes(x) && x)).toBe(false);
+    // Własny identyfikator zostaje, a nadany nigdy go nie powtarza.
+    const zajety = odczyt([{ ...pro()[0], ageMonths: 61, uid: uid[0] }, ...pro()]);
+    expect(zajety[0]).toBe(uid[0]);
+    expect(new Set(zajety).size).toBe(7);
+    // Gdy coś jeszcze czeka na odpowiedź, identyfikatory nada dopiero ona.
+    const czeka = historia.clinical(karta(pro(), zmien(dawne(), 2, { weight: 31.1 })));
+    expect(czeka.growthHistoryReviewRequired).toBe(true);
+    expect(wiersze(czeka)).toEqual(pro());
+  });
+
+  it('para z leczenia GH bez numeru punktu i nieczytelny wiek kostny w PRO nadal wymagają odpowiedzi', () => {
+    const gh = { ghSync: true };
+    expect(historia.review(karta(zmien(pro(), 2, gh), zmien(dawne(), 2, gh)))).toMatchObject([{ protected: true, candidates: [] }]);
+    for (const boneAgeYears of ['9', -9]) expect(pytania(zmien(pro(), 2, { boneAgeYears }), dawne())).toEqual([126]);
   });
 
   it('drugi wpis w tym samym miesiącu, także niepełny lub z leczenia, pozostawia pytanie', () => {

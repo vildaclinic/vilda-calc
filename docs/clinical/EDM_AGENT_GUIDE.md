@@ -225,8 +225,8 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     z ikoną kalendarza przy wieku pozwala podać opcjonalny dzień badania.
     Trwały identyfikator pomiaru działa też bez daty. Poprawne wpisy, w tym
     rozpoznane kopie techniczne, nie wymagają potwierdzania przez lekarza.
-    Kopią jest też zgodna para, jedyna w swoim miesiącu wieku w obu tabelach
-    (P-ZGODNA-KOPIA, decyzja z 2026-12-24).
+    Kopią jest też zgodna para, jedyna w swoim miesiącu wieku w obu tabelach,
+    także gdy dzień badania ma tylko PRO (P-ZGODNA-KOPIA, decyzje z 2026-12-24).
     Reguły identyfikacji opisuje P-PRO-HISTORY w ALGORITHMS.md. Dawne zapisy o niepewnym
     powiązaniu wymagają decyzji w otwartej wizycie. Przechowuj zaszyfrowany
     oryginał i zapis decyzji razem z wersją, identyfikatorem konta i czasem

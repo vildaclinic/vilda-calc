@@ -59787,6 +59787,8 @@ bez daty, które w dawnym zapisie podstawowym i w PRO miały ten sam wiek, wzros
 i masę. Właściciel: „w tych pomiarach nie ma żadnej różnicy, to przecież wiadomo,
 że to ten sam pomiar”. Polecenie przygotowania poprawki: 24.12.2026. Zmienia ono
 zasadę z 17.12.2026, według której sama zgodność liczb zawsze wymagała odpowiedzi.
+Tego samego dnia właściciel rozszerzył regułę: „Łącz także pary z datą badania
+tylko w PRO”.
 
 **Podstawa.** Poprzednia wersja aplikacji zapisywała każdy ręczny pomiar w obu
 tabelach. Gdy w danym miesiącu wieku każda tabela ma jeden wiersz i nic się nie
@@ -59801,26 +59803,35 @@ bez tolerancji.
 
 - w tym miesiącu wieku jest dokładnie jeden wiersz w dawnym zapisie i jeden w PRO.
   Liczy się każdy wiersz z podanym wiekiem, także niepełny i skopiowany z leczenia GH.
-  Punkty z modułu leczenia GH mają własną listę i nie są tu liczone,
-- wzrost, masa i dzień badania są takie same. Brak wartości po obu stronach też jest zgodny,
+  Punkty z modułu leczenia GH mają własną listę i nie są tu liczone. Gdy parę wskazuje
+  wspólny, niepowtórzony identyfikator, inne wiersze z tego miesiąca nie przeszkadzają,
+- wzrost i masa są takie same. Brak wartości po obu stronach też jest zgodny,
+- dzień badania jest taki sam, nie ma go w obu wersjach albo jest tylko w PRO,
 - wiek kostny z dawnego zapisu, jeśli jest, równa się wiekowi kostnemu w PRO,
 - identyfikatory nie są sprzeczne, nie powtarzają się i nie wskazują innego wiersza,
 - dawny wiersz nie pochodzi z leczenia GH ani nie wskazuje innej wizyty niż wiersz PRO,
 - wiersz PRO nie jest usunięty ani unieważniony i nie należy do innej osoby.
 
-Zostaje wiersz PRO, razem z wiekiem kostnym. Odczyt nie zmienia kartoteki.
+Zostaje wiersz PRO, razem z wiekiem kostnym i dniem badania. Odczyt nie zmienia kartoteki.
 Pierwsza korekta wizyty odkłada pełny oryginał do zaszyfrowanego archiwum,
 z pustą decyzją lekarza (`choices: null`), jak przy innych rozpoznanych kopiach.
 Plik JSON wczytany wprost do formularza nie ma archiwum. Oryginałem pozostaje wtedy ten plik.
 
-**Nadal pytamy**, gdy różni się choć jedna wartość, dzień badania jest tylko
-w jednej z wersji, wiek kostny jest tylko w dawnym zapisie, w miesiącu jest drugi
-wiersz albo pomiar ma tylko dawny zapis. Pytanie dotyczy wtedy tylko tego pomiaru,
-a nie całej serii.
+**Identyfikatory.** Odpowiedź lekarza nadawała identyfikator każdemu wierszowi PRO,
+który go nie miał. Gdy pytań nie ma dzięki tej regule, wiersze dostają go przy odczycie.
+Wynika on z pacjenta i treści wiersza (wiek, wzrost, masa, wiek kostny, dzień), więc
+każda karta i każde urządzenie nadaje ten sam. Własne identyfikatory się nie zmieniają,
+a wierszy z leczenia GH to nie dotyczy. Bez tego pomiar poprawiony w Historii podczas
+otwartej nowej wizyty zostawał w niej w obu wersjach.
+
+**Nadal pytamy**, gdy różni się choć jedna wartość, dzień badania albo wiek kostny jest
+tylko w dawnym zapisie, w miesiącu jest drugi wiersz albo pomiar ma tylko dawny zapis.
+Pytanie dotyczy wtedy tylko tego pomiaru, a nie całej serii.
 
 **Wpływ kliniczny.** Wzory, progi i siatki bez zmian. Historia i obliczenia, które
 z niej korzystają (tempo wzrastania, wykres, ocena wieku kostnego), działają od razu,
-a nie dopiero po odpowiedzi. Wynik jest taki sam jak po odpowiedzi „To jeden pomiar”.
+a nie dopiero po odpowiedzi. Wynik jest taki sam jak po odpowiedzi „To jeden pomiar”,
+a przy dniu badania tylko w PRO jak po „Zachowaj tę wersję PRO”.
 Ryzyko: dwa różne badania z tego samego miesiąca o identycznych wymiarach, wpisane
 każde do innej tabeli, będą jednym pomiarem. W obliczeniach miałyby ten sam wiek
 i te same wartości, a oba wpisy zostają w archiwum wizyty.
@@ -59839,10 +59850,12 @@ przed odpowiedzią na pytanie.
 | W dawnym zapisie wiek kostny 8,5 zamiast 9 lat | 6 | 1 |
 | Drugi taki sam wiersz PRO w 126. miesiącu | 6 | 1 |
 | Sprzeczne identyfikatory we wszystkich parach | 6 | 6 |
-| Dzień badania tylko w PRO, we wszystkich parach | 6 | 6 |
+| Dzień badania tylko w PRO, we wszystkich parach | 6 | 0, dni zostają |
+| Dzień badania tylko w dawnym zapisie, we wszystkich parach | 6 | 6 |
 | Jeden pomiar tylko w dawnym zapisie | 6 | 1 |
 
-Testy: `tests/unit/zgodna-kopia-pomiaru.test.mjs`, `tests/unit/pro-growth-vault.test.mjs`,
+Testy: `tests/unit/zgodna-kopia-pomiaru.test.mjs`, `tests/unit/zgodna-kopia-dwie-karty.test.mjs`
+(poprawka w drugiej karcie), `tests/unit/pro-growth-vault.test.mjs`,
 `tests/e2e/pro-historia-izolacja.spec.mjs`, `tests/e2e/tempo-gh-dawny-punkt-kopia.spec.mjs`.
 Warstwa sejfu: `tools/zgodna-kopia-vault-delta.mjs`.
 

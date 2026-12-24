@@ -134,10 +134,13 @@ test('Poprawny wpis ze starszej wersji bez daty nie wymaga żadnej decyzji', asy
 // P-ZGODNA-KOPIA. Zgłoszenie właściciela z 24.12.2026: sześć pytań o pomiary, które w obu tabelach są takie same.
 // Układ jak w zgłoszeniu, liczby zmyślone.
 const SERIES = [[80,114,20,5],[104,125,25,7],[126,134,31,9],[150,148,40,11.5],[172,160,48,13.5],[198,167,56,15.5]];
-async function reportedVisit(frame) {
+// Dzień badania zgodny z datą urodzenia 10.06.2009 i wiekiem w pełnych miesiącach.
+const day = ageMonths => `${2009 + Math.floor((ageMonths + 5) / 12)}-${String((ageMonths + 5) % 12 + 1).padStart(2,'0')}-17`;
+async function reportedVisit(frame, dated = false) {
   const old = fictionalPatient({sex:'M',firstName:'Tadeusz',age:17,height:169,weight:58});
   Object.assign(old.user,{dobISO:'2009-06-10',measuredAtISO:'2026-12-17',ageMonths:6});
-  old.advanced.data.measurements = SERIES.map(([ageMonths,height,weight,boneAgeYears]) => ({ageMonths,ageYears:ageMonths/12,height,weight,boneAgeYears}));
+  old.advanced.data.measurements = SERIES.map(([ageMonths,height,weight,boneAgeYears]) => ({ageMonths,ageYears:ageMonths/12,height,weight,boneAgeYears,
+    ...(dated && {dateISO:day(ageMonths)})}));
   old.growthBasic = {data:{measurements:SERIES.map(([ageMonths,height,weight]) => ({ageMonths,ageYears:ageMonths/12,height,weight}))}};
   return frame.evaluate(async payload => {
     const mode = window.VildaGrowthMode;
@@ -152,14 +155,16 @@ const series = payload => rows(payload).map(r => [r.ageMonths,r.height,r.weight,
 const pendingReview = (frame,id) => frame.evaluate(pid => [window.VildaGrowthHistory.pending(),
   window.VildaHomeEncounter.growthReviewPending(pid),window.advancedGrowthData?.growthVelocity ?? null],id);
 
-test('Zgłoszona historia sześciu takich samych pomiarów. Bez pytań, z tempem wzrastania i z kompletem po korekcie', async ({page}) => {
+for (const dated of [false,true]) test(`Zgłoszona historia sześciu takich samych pomiarów${dated ? ', dzień badania tylko w PRO' : ''}. Bez pytań, z tempem wzrastania i z kompletem po korekcie`, async ({page}) => {
   const frame = await account(page);
-  const id = await reportedVisit(frame);
+  const id = await reportedVisit(frame,dated);
+  const days = SERIES.map(([ageMonths]) => dated ? day(ageMonths) : undefined);
   await openPatientOverview(frame,id);
   const before = await stored(frame,id);
   expect(before).not.toHaveProperty('growthHistoryReviewRequired');
   expect(before).not.toHaveProperty('growthBasic');
   expect(series(before)).toEqual(SERIES);
+  expect(rows(before).map(r => r.dateISO)).toEqual(days);
   await expect(frame.locator('#vhomeGabinetHeader [data-review-growth]')).toBeHidden();
   // 167 cm rok przed wizytą, 169 cm na wizycie.
   await expect(velocity(frame)).toContainText('2,0 cm/rok');
@@ -179,7 +184,9 @@ test('Zgłoszona historia sześciu takich samych pomiarów. Bez pytań, z tempem
   await expect.poll(() => frame.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state)).toBe('dirty');
   const corrected = await saveVisit(page,frame,id);
   expect(corrected.payload.user.weight).toBe(58.5);
-  expect(series(await stored(frame,id))).toEqual(SERIES);
+  const after = await stored(frame,id);
+  expect(series(after)).toEqual(SERIES);
+  expect(rows(after).map(r => [r.uid,r.dateISO])).toEqual(rows(before).map((r,k) => [r.uid,days[k]]));
   const archive = await frame.evaluate(async pid => (await window.VildaVault.exportSyncPayload()).patients
     .find(p => p.patientId === pid).snapshots[0].payload._visitCorrection.growth.originals,id);
   expect(archive).toHaveLength(1);
