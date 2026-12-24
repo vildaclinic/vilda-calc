@@ -16413,9 +16413,19 @@ pierwszeństwo przed innym pomiarem z tego samego miesiąca.
   poprawka zrobiona przed otwarciem wizyty, także gdy przyjęty pomiar ma inny
   wiek, dzień albo świeżo nadany identyfikator. Pierwszy pomiar zostaje badaniem,
   a kopia kopią. Liczba wpisana gdzie indziej przy pomiarze jest jego badaniem.
-  Wynik wpisany gdzie indziej w wizycie, z której otwarto formularz, staje się
-  „ostatnim znanym”. Pomiar wskazany gdzie indziej zostaje wskazany także wtedy,
-  gdy formularz otwarty wcześniej zapisze go bez identyfikatora.
+  Wynik wpisany gdzie indziej w ostatniej wizycie karty staje się „ostatnim
+  znanym”, a wpisany w starszej wizycie nie. Wynik usunięty gdzie indziej
+  z ostatniej wizyty nie wraca, także gdy razem z nim zmieniono jej wzrost, masę
+  albo wiek. Okno podaje wtedy „bez wieku kostnego”.
+- Dawny pomiar bez identyfikatora dostaje go przy pierwszej poprawce, więc po
+  poprawce na jednym z dwóch urządzeń te same dane mają dwa numery. Wskazanie
+  lekarza przechodzi przy zapisie na pomiar, który zostaje w karcie: jedyny z tą
+  liczbą w tym miesiącu, a gdy jest ich więcej, ten o tym samym wzroście i masie.
+  Sam odczyt karty tego nie rozstrzyga: obok wskazanego pomiaru może stać dawna
+  kopia z tego samego miesiąca i nie staje się ona badaniem.
+- Zapis wizyty dołącza spisy i wskazania, które ma już karta. Otwarta wizyta
+  przejmuje je po zapisie i od razu z nich liczy, więc jej następny zapis ich nie
+  gubi.
 - „Scal pacjentów” (PRO): pomiar ostatniej wizyty karty źródłowej staje się
   wierszem historii karty docelowej: wzrost, masa, wiek kostny, dzień pomiaru
   i uwaga do strzałki. Przed zmianą zostawał tylko w zapisie swojej wizyty,
@@ -16432,7 +16442,9 @@ pierwszeństwo przed innym pomiarem z tego samego miesiąca.
   czekają na poprawę lekarza. W Free scalanie się nie zmienia.
 - Wiek kostny karty po scaleniu czyta ta sama reguła co w jednej karcie ze
   wszystkimi pomiarami (`scalonyKontekst` w `vilda_tempo_wzrastania.js`). Dawna
-  liczba, którą mają obie karty, należy do najwcześniejszego pomiaru z obu. Gdy
+  liczba, którą mają obie karty, należy do najwcześniejszego pomiaru z obu, także
+  gdy przed scaleniem poprawiono dzień albo wiek pierwszego pomiaru jednej z kart:
+  taka poprawka nie jest wskazaniem lekarza. Gdy
   między pomiarami stoi inny wynik, są to dwa badania i liczy się późniejsze. Tym
   innym wynikiem może być też pole wizyty drugiej karty albo badanie z datą znane
   tylko jako „ostatni znany” (z wizyty bez wzrostu i masy). Na dzień wizyty karty
@@ -16835,6 +16847,9 @@ wieku kostnego: woła `badaniaZapisu`. Blok natywny bez zmian.
   daty we wszystkich miejscach i KOWD w epikryzie;
 - `tests/unit/wiek-kostny-zapis-wizyty.test.mjs`: co trafia do wiersza
   poprzedniej wizyty;
+- `tests/unit/wiek-kostny-odczyt-przyjete.test.mjs`: także usunięty wynik
+  ostatniej wizyty, pomiar wskazany na jednym urządzeniu i poprawiony na drugim
+  oraz wynik wpisany w starszej wizycie;
 - `tests/unit/native-save-owned-carry.test.mjs`: po „Przyjmij dane z bazy”
   formularz i następny zapis mają badanie z zapisanej karty.
 
@@ -16842,7 +16857,8 @@ W przeglądarce: `tests/e2e/wiek-kostny-odczyt.spec.mjs` (te same wartości
 i ostrzeżenia w Analizie, Karcie i Historii, zapis, ponowne otwarcie, F5),
 `tests/e2e/wiek-kostny-odczyt-mobile.spec.mjs` (telefon 390 i 320 px),
 `tests/e2e/wiek-kostny-potwierdzenie.spec.mjs` i jego wersja na telefon
-(granica prognozy, wskazanie pomiaru, zapis, F5)
+(granica prognozy, wskazanie pomiaru, zapis, F5, pomiar wskazany w drugiej
+karcie przeglądarki)
 i zmieniony `tests/e2e/wiek-kostny-kolejne-wizyty.spec.mjs`.
 
 **Decyzje właściciela.** Przyjęte 23.12.2026:
@@ -23794,14 +23810,16 @@ Bez zmian i zielone: e2e monitora (raty 1, 2, 4-moduł), edycji punktu, Karty (r
 kryteriów ChPL; testy jednostkowe monitora (`monitor-otylosci-lek`, `otylosc-edycja-punktu`, strażnik stylów).
 
 **Ograniczenia.** Przycisk „Ustaw” podpowiedzi leku z notatek (`obesity_therapy.js`) ustawia listę bez zdarzenia `change` —
-podgląd odświeży się przy następnym wpisie w formularzu; kliknięcie i tak sprawdza regułę. Ołówek przy wizycie nie
+podgląd odświeży się przy następnym wpisie w formularzu; kliknięcie i tak sprawdza regułę *(od 2026-12-24,
+P-OTYLOSC-MONITOR-LEK: „Ustaw” działa jak wybór z listy, podgląd odświeża się od razu)*. Ołówek przy wizycie nie
 zmienia rodzaju sam — krok 2 poprawki robi lekarz (przypomnienie tylko podpowiada). W trybie wieku (punkt bez daty) daty
 w pozycjach i podpowiedzi to `CyM` („w wieku 40 l. 6 mies.”), więc brzmienia są niezgrabne („(do w wieku …)”, „Dopisz
 Zakończenie przed w wieku …”) — tak samo jak w pozycjach dwóch Włączeń z raty 2; ewentualna zmiana dla wszystkich pozycji
 banera — do decyzji właściciela. Dla punktów z samym kluczem substancji (import bez nazwy preparatu) `nazwaLeku` oddaje
 klucz („liraglutide”) — dotyczy modułu cykli, także komunikatów odmów i Karty. Ołówek przy punkcie z lekiem spoza listy
 (np. Ozempic) albo bez leku nie zmienia wyboru listy (P-LEK, sprzed raty 4): podgląd i zapis biorą lek z listy z
-poprzedniej czynności — podgląd pokazuje to samo, co zrobiłby zapis.
+poprzedniej czynności — podgląd pokazuje to samo, co zrobiłby zapis. *(Zmienione 2026-12-24, P-OTYLOSC-MONITOR-LEK: lista
+pokazuje wtedy „– wybierz –”, a podgląd i zapis biorą lek wpisu.)*
 
 ### Karta pacjenta: nota i wstrzymany werdykt przy zmianie substancji czynnej (`vilda_auth_ui.js`)
 
@@ -49784,12 +49802,123 @@ strona bez kopii roboczej działa jak dotąd).
 
 **Granice.**
 - Dawka po dodaniu punktu zostaje w formularzu na następną wizytę, przed F5 i po nim (jak dotąd).
-- Wartości z „Uzupełnij z formularza” i z „Dodaj ponownie w DocPro →” monitor wpisuje z kodu i kopia robocza ich nie zna: niedodane
-  znikają po F5 (jak dotąd).
+- Wartości z „Uzupełnij z formularza” monitor wpisuje z kodu i kopia robocza ich nie zna: niedodane znikają po F5 (jak dotąd).
+  *Sprostowanie 2026-12-24:* wartości z „Dodaj ponownie w DocPro →” po F5 wracają (zmierzone w Chromium), oprócz leku spoza listy —
+  P-OTYLOSC-MONITOR-LEK (niżej).
 - F5 w trakcie edycji kończy edycję; wracają tylko wartości wpisane ręcznie (jak dotąd).
 - Wartości, które stara wersja zostawiła w kopii roboczej otwartej karty przeglądarki, pojawią się po aktualizacji jeszcze raz — do
   pierwszego dodania punktu, wczytania pacjenta albo zamknięcia karty.
 - Zmierzone w Chromium (komputer i telefon, samodzielna `docpro.html`; w powłoce `app.html` na komputerze). Safari / iOS niezmierzone.
+
+## Leczenie otyłości — lek wpisu zmienia tylko lekarz, dawka bez leku się nie zapisuje (P-OTYLOSC-MONITOR-LEK, SW 1.1.895, `obesity_therapy_monitor.js` 41, 2026-12-24)
+
+**Zmiana kliniczna: TAK.** Do wpisu nie trafia już lek, którego nikt nie wybrał, więc nie włącza się od niego ocena wg ChPL.
+Progi i okna ChPL, podpowiedzi dawek, reguły cykli, BMI, BMI-SDS i format zapisu bez zmian. **Status: zaakceptowana
+klinicznie przez właściciela 2026-12-24 (PR #1434).**
+
+**Podstawa.** Zgoda właściciela 2026-12-23 („Popraw lek w monitorze”) i przyjęta 2026-12-16 zasada M12 z planu
+(`docs/OTYLOSC_DO_KARTY_PLAN.md`). Nowych treści medycznych nie ma. Próg i termin oceny zależą od leku (np. 12–17 lat: Saxenda
+4%, Wegovy 5%; ChPL pkt 4.1), dlatego lek we wpisie musi być tym, który wybrał lekarz. Wersje ChPL: P-OTYLOSC-LEKI-DANE (niżej).
+
+**Dotąd.** P-LEK (2026-09-18) przy edycji wpisu ustawiał listę leków na lek tego wpisu, ale tylko gdy był na liście. Gdy wpis nie
+miał leku albo miał lek spoza czterech z listy (np. Orlistat, Ozempic), na liście zostawał lek z poprzedniej czynności. Poprawka
+samej masy i „Dodaj ponownie w DocPro →” zapisywały go wtedy we wpisie, bez pytania. Gdy inne wizyty cyklu miały inny lek, było
+odwrotnie: samą poprawkę masy odrzucała reguła R6 („zmiana substancji czynnej”). Osobno (M12): wizyta z dawką, ale bez leku,
+zapisywała się.
+
+**Teraz** (tylko monitor w DocPro).
+- *Edycja.* Lista pokazuje lek wpisu albo „– wybierz –”, gdy wpis nie ma leku lub leku nie ma na liście. Zapis bez wyboru z listy
+  zostawia lek i substancję wpisu bez zmian. „Uzupełnij z formularza” w trakcie edycji nie rusza leku; poza edycją podpowiada jak
+  dotąd lek z poprzedniego punktu.
+- *F5 w trakcie edycji.* Wraca niedodana wizyta z lekiem, który wybrał do niej lekarz, a nie z lekiem edytowanego wpisu.
+- *Przejście na Start i powrót w trakcie edycji* (powłoka `app.html`). W polach zostaje edytowany wpis razem z tym, co lekarz już
+  w nim zmienił. Powłoka przy każdym powrocie wpisuje w pola kopię roboczą, czyli niedodaną wizytę; monitor oddaje po tym stan sprzed
+  powrotu: wiek, masę, wzrost, datę, lek i dawkę. Dotąd w formularzu edycji stawała niedodana wizyta, a zapis nadpisywał nią stary
+  wpis, bez pytania. Kopia robocza się nie zmienia: niedodana wizyta wraca po F5.
+- *Koniec edycji.* Po „Anuluj edycję”, ✕ na edytowanym wpisie i po zapisie bez zmiany leku wraca lek, który był na liście przed
+  edycją, także po kilku edycjach z rzędu. Gdy lekarz sam wybrał lek w trakcie edycji i zapisał wpis, ten wybór zostaje. Gdy lista
+  była pusta, zostaje jak dotąd lek wpisu. Zmiana pacjenta kasuje tę pamięć.
+- *„Dodaj ponownie w DocPro →”.* Lista pokazuje lek usuniętego wpisu albo „– wybierz –”. Lek spoza listy przechodzi do nowego wpisu
+  razem z substancją. Przestaje obowiązywać, gdy lekarz wybierze inny z listy, kliknie „Wyczyść pola” albo „Uzupełnij
+  z formularza”, zacznie edycję, zmieni pacjenta albo zapisze wizytę.
+- *Informacja.* Stały wiersz pod listą leków mówi, co się zapisze, zawsze gdy lista stoi na „– wybierz –”, a do wpisu i tak trafi
+  lek: „Lek z wpisu: Orlistat (spoza listy) – zostanie, jeśli nie wybierzesz innego.” Przy leku z listy (lekarz w edycji ustawił
+  „– wybierz –”) bez słów „(spoza listy)”. Odmowa reguły cyklu i anulowane ✕ innego wpisu nie zabierają tego wiersza.
+- *M12.* Nowa wizyta każdego rodzaju z dawką bez leku nie zapisuje się: „Wpisano dawkę, ale nie wybrano leku. Wybierz lek z listy
+  albo usuń dawkę.” Gdy ostatni zapisany lek jest spoza listy, odmowa Kontynuacji kieruje do Karty: „Wpisano dawkę, ale nie wybrano
+  leku. Leku Orlistat nie ma na liście – Kontynuację z tym lekiem dodasz w Karcie pacjenta („+ Kontynuacja”). Możesz też wybrać lek
+  z listy albo usunąć dawkę.” Tak tylko w trwającym cyklu zapisanego pacjenta, bo tylko wtedy Karta przyjmie Kontynuację; w innym
+  razie zwykła odmowa. Lek zapisany samą nazwą z listy (np. „Wegovy”) też daje zwykłą odmowę. Fokus przechodzi na listę leków, a strona przewija się do komunikatu. Przy poprawce starego wpisu
+  odmowa tylko wtedy, gdy dawka jest nowa albo zmieniona. Kontrola stoi po masie, wieku i wzroście, przed regułami cykli.
+  „Przywróć” w Karcie i synchronizacja jej nie mają.
+- *„Ustaw” leku z notatek* działa jak wybór z listy: odświeża podpowiedzi dawek, przydział do cyklu i wiersz o leku.
+
+**Populacja i jednostki.** Każdy pacjent z wpisami leczenia otyłości w monitorze, bez względu na wiek; dotyczy wpisów bez leku
+i z lekiem spoza listy. Jednostki i zaokrąglenia bez zmian; dawka jest dalej wolnym tekstem.
+
+**Przypadki** (dane fikcyjne, prawdziwy `docpro.html`; dziewczynka ur. 11.04.2013: 14.04.2026 80 kg, 160 cm; 14.07.2026 77 kg,
+161,5 cm; 13.10.2026 75,2 kg, 162,9 cm; na liście wybrana Saxenda).
+
+| Przypadek | Oczekiwany wynik | Przed poprawką |
+|---|---|---|
+| ML-1: trzy wpisy bez leku; masa 14.07 → 76,4 kg, potem 13.10 → 75,4 kg | wpisy bez leku w dzienniku i w Karcie, ocena „Brak dopasowania do progów ChPL”; po zapisie na liście znów Saxenda | oba poprawione wpisy z Saxendą, w Karcie „Odpowiedź wystarczająca — kontynuować leczenie” |
+| ML-2: Zakończenie 13.10 bez leku usunięte, „Dodaj ponownie w DocPro →”, zapis | nowe Zakończenie bez leku | nowe Zakończenie z Saxendą |
+| ML-3: wszystkie wpisy z lekiem Orlistat 120 mg 3× dziennie; to samo Zakończenie, potem masa 14.07 → 76,4 kg | w obu wpisach Orlistat, substancja i dawka; pod listą „Lek z wpisu: Orlistat (spoza listy)…” | w obu wpisach Saxenda z dawką „120 mg 3× dziennie”; bez zdania |
+| ML-4: Kontynuacja 17.11.2026 74,3 kg z dawką 3,0 mg / dobę, bez leku | odmowa, fokus na liście leków, dalej trzy wpisy; po usunięciu dawki wizyta się zapisuje | zapis z dawką bez leku, bez pytania |
+| ML-5: Zakończenie z Orlistatem usunięte, „Dodaj ponownie w DocPro →”, „Włączenie leczenia” (odmowa: „Cykl 1 ma już Włączenie”), ✕ przy 14.07 i „Anuluj”, zapis | zdanie „Lek z wpisu…” stoi cały czas; nowe Zakończenie z Orlistatem | na liście Saxenda, zdania nie ma |
+| ML-6: niedodana wizyta 17.11 z Wegovy 0,25 mg / tydz.; ołówek przy wpisie bez leku i F5, ołówek przy wpisie z Saxendą i F5 | za każdym razem wraca cała niedodana wizyta z Wegovy i tak się zapisuje | po ołówku przy wpisie z Saxendą kopia robocza ma Saxendę zamiast Wegovy |
+| ML-7: wpisy z Orlistatem, Kontynuacja 17.11 74,3 kg z dawką 120 mg 3× dziennie | odmowa z radą o Karcie; „+ Kontynuacja” w Karcie zapisuje Orlistat z tą dawką | w DocPro zapis z dawką bez leku |
+| ML-8: jak ML-7, telefon 375 × 667, przycisk rodzaju przy dolnej krawędzi (najpierw Zakończenie, potem Kontynuacja) | po odmowie na ekranie jest lista leków i cały komunikat | zapis z dawką bez leku |
+| OP-6: wpisy z Wegovy, bez leku albo z Orlistatem; niedodana wizyta 14.12.2026 73,1 kg z Saxendą, ołówek przy 10.08.2026 (77 kg), Start i powrót, masa → 76,4 kg, drugi powrót, zapis | w polach cały czas wpis z 10.08; po zapisie zmieniła się tylko jego masa, a na liście znów jest Saxenda | w polach niedodana wizyta: zapis zamienia wpis z 10.08 na wizytę z 14.12 |
+| Zakończenie z Orlistatem, potem Kontynuacja z dawką, bez leku | „Wybierz lek z listy albo usuń dawkę.”, bez rady o Karcie | zapis z dawką bez leku |
+| edycja wpisu z Wegovy 1,7 mg, lekarz ustawia „– wybierz –”, masa → 88 kg | pod listą „Lek z wpisu: Wegovy (semaglutyd) – s.c. 1×/tydz. – zostanie, jeśli nie wybierzesz innego.”; wpis dalej z Wegovy | ten sam zapis, ale bez zdania |
+| edycja wpisu bez leku, na liście Saxenda; lekarz wybiera Wegovy i zapisuje | wpis z Wegovy, na liście zostaje Wegovy; po „Anuluj edycję” wraca Saxenda | na liście Wegovy także po „Anuluj edycję” |
+| cykl bez leku, na liście Saxenda; stary wpis z dawką 1,7 mg, masa → 88 kg | zapis, wpis dalej bez leku | wpis dostaje Saxendę |
+| ten sam wpis, dawka → 2,4 mg | odmowa; po wyborze leku zapis | wpis dostaje Saxendę; przy pustej liście zapis bez leku |
+| cykl z Wegovy, wpis bez leku, masa → 88 kg; na liście Wegovy | zapis, wpis dalej bez leku | wpis dostaje Wegovy |
+| to samo, na liście Saxenda | zapis, wpis dalej bez leku | poprawkę masy odrzuca reguła R6 |
+| Kontynuacja bez leku i bez dawki | zapis | tak samo |
+
+ML-1–ML-8, OP-6 (powłoka `app.html`, inna fikcyjna pacjentka) oraz wiersze o „– wybierz –” i o Saxendzie przy wpisie bez leku zmierzono na stronie, pozostałe wiersze na całym monitorze poza przeglądarką; kolumna „Przed poprawką” to ten sam
+przypadek na pliku sprzed zmiany.
+
+**Wpływ kliniczny.** Karta liczy ocenę wg ChPL z leku wpisu. W ML-1 przed poprawką sama zmiana masy włączała ocenę dla Saxendy, której
+nikt nie wybrał: „Odpowiedź wystarczająca — kontynuować leczenie” (−9,1% BMI przy progu 4%). Teraz ocena pozostaje niedostępna i prosi o sprawdzenie leku.
+Ten sam lek trafiał też do nagłówka cyklu i list pacjentów. Wpisy zapisane wcześniej się nie zmieniają.
+
+**Granice.**
+- „– wybierz –” w edycji nie usuwa leku z wpisu. Żeby wpis był bez leku, trzeba go usunąć (✕) i dodać od nowa bez leku i bez dawki;
+  Włączenie i Zakończenie da się odtworzyć z Karty przyciskiem „Dodaj ponownie w DocPro →”. Usuwanie leku ołówkiem to osobna
+  decyzja właściciela.
+- Lek zapisany dawniej przez pomyłkę zostaje we wpisie; aplikacja nie odróżni go od leku wybranego przez lekarza. Ołówkiem można
+  wybrać inny lek z listy. Leku spoza listy zastąpionego przez pomyłkę nie da się wybrać w DocPro.
+- Zakończenie i Włączenie z lekiem spoza listy zapisują się w DocPro tylko bez dawki i bez leku (nowa wizyta; „Dodaj ponownie”
+  i poprawka wpisu zachowują lek).
+- Po Zakończeniu leczenia lekiem spoza listy nowej wizyty z tym lekiem nie da się dodać ani w DocPro, ani w Karcie (nowy cykl zaczyna
+  się od Włączenia w DocPro). Bez dawki DocPro pyta wtedy o nowy cykl, a wizyta nie ma leku.
+- Stary wpis z samą nazwą „Wegovy”, bez reszty opisu z listy, dostaje w zdaniu pod listą „(spoza listy)”.
+- Gdy strona DocPro zostanie wczytana od nowa (F5), edycja się kończy, a zmiany wpisane w niej, ale niezapisane, przepadają. Tak było dotąd.
+- „Dodaj ponownie” starego wpisu z dawką bez leku to nowa wizyta: trzeba wybrać lek albo usunąć dawkę. Po „Dodaj ponownie” wpisu
+  bez leku lista zostaje na „– wybierz –”, także po „Wyczyść pola”.
+- Po F5 w trakcie „Dodaj ponownie” pola wracają, ale bez leku spoza listy: z dawką zatrzyma zapis M12, bez dawki wpis zapisze się bez
+  leku. To samo sprostowano w Granicach P-OTYLOSC-FORMULARZ-KOPIA (wyżej).
+- Ekran dotykowy: gdy lekarz wpisze ostatnie pole niedodanej wizyty (np. dawkę) i od razu dotknie ołówka, po F5 to pole ma wartość
+  edytowanego wpisu, a lek i reszta pól są z niedodanej wizyty. Może więc wrócić np. Wegovy z dawką „3,0 mg / dobę” z wpisu Saxendy.
+  Dawniej na dotyku wracały i dawka, i lek edytowanego wpisu, a przy myszy sam lek. Mysz tego już nie powoduje. Do decyzji właściciela.
+- Lista i dłuższy komunikat z radą o Karcie mają razem ok. 550 px. W powłoce `app.html` na telefonie 375 × 667 nie mieszczą się nad
+  dolnym paskiem, więc widać cały komunikat, a lista wychodzi ponad ekran. Na najmniejszych telefonach strzałka „w górę” zasłania
+  koniec jednego albo dwóch wierszy komunikatu.
+- Zmierzone w Chromium: komputer, szerokość 390 px, telefon 375 × 667, 360 × 640 i 390 × 844. Safari / iOS niezmierzone.
+
+**Testy.** `tests/e2e/otylosc-monitor-lek.spec.mjs` (ML-1–ML-8, wszystkie czerwone na monitorze sprzed zmiany),
+`tests/e2e/otylosc-docpro-powloka.spec.mjs` (OP-6, trzy leki, prawdziwa powłoka i zegar; czerwone na monitorze sprzed zmiany),
+`tests/unit/monitor-otylosci-lek.test.mjs` (cały monitor, dziennik i moduł cykli; atrapą jest DOM i sejf). Siatki monitora: obraz stanu
+ma też wiersz pod listą leków, 23 nowe przypadki (19 formularza, 4 dziennika). Z dawnych 151 przypadków formularza zmieniły się trzy:
+Kontynuacja z dawką 2,4 mg bez leku (M12), poprawka masy wpisu z Ozempikiem (nowe zdanie pod listą) i Włączenie z Wegovy zapisane
+ołówkiem bez zmiany leku (na liście wraca Saxenda). Dawne 15 przypadków dziennika bez zmian.
+
+**Wdrożenie.** Od razu przy wydaniu, razem: `obesity_therapy_monitor.js`, `obesity_therapy.js` („Ustaw”) i `docpro.html` (wiersz pod
+listą). Sejf i moduł cykli bez zmian. **Cofnięcie** = rewert PR; wpisy zapisane w tym czasie zostają.
 
 ## Dziennik zdarzeń: odsyłanie poprawionych wizyt po zastosowaniu zmiany z innego urządzenia — uśpione (P-ZBIEZNOSC-ZDARZEN, E3-PR0c, SW 1.1.552, `vilda_vault.js` 281, 2026-11-17)
 
@@ -51178,7 +51307,7 @@ kwalifikacyjne, reguły pominiętej dawki i teksty „Zaleceń” zostają w `ob
 i proszą o odświeżenie strony, bez zapasowych dawek. W monitorze zostają wtedy leki ze znaczników strony (nazwa i
 substancja), bez podpowiedzi dawki, więc leczenie da się dalej dokumentować. Tak samo jest z pojedynczym lekiem, którego
 nie ma w tabeli: znika z „Zaleceń”, a na liście monitora zostaje, żeby poprawka jego wpisu nie zapisała leku wybranego
-wcześniej. Oba przypadki dają jeden wpis w dzienniku błędów. Wiek i niektóre dawki stoją też w zdaniach „Zaleceń” i w
+wcześniej *(od P-OTYLOSC-MONITOR-LEK nie zapisuje go także bez tej opcji)*. Oba przypadki dają jeden wpis w dzienniku błędów. Wiek i niektóre dawki stoją też w zdaniach „Zaleceń” i w
 uwagach kwalifikacyjnych, więc zmiana tabeli wymaga ich sprawdzenia; zgodności progu wieku pilnuje test.
 
 **Populacja i jednostki.** Wskazanie „kontrola masy ciała” w Unii Europejskiej: Wegovy od 12 lat, Saxenda od 6 lat,

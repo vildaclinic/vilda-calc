@@ -288,6 +288,26 @@ describe('wiek kostny karty po scaleniu', () => {
     }
   });
 
+  // Poprawka pierwszego pomiaru bez identyfikatora zapisuje go wprost jako badanie z przyjętą datą. To nadal nie jest wskazanie.
+  it.each([
+    ['bez poprawki', null, 132],
+    ['dzień', {dateISO: '2025-12-20'}, 132],
+    ['wzrost', {height: 133.4}, 132],
+    ['wiek i dzień', {ageMonths: 133, dateISO: '2026-01-17'}, 133],
+  ])('pierwszy pomiar poprawiony przed scaleniem (%s): badaniem jest wcześniejszy pomiar drugiej karty z tą liczbą', async (_nazwa, zmiana, m) => {
+    const s = await sejf(), bezUid = m => wiersz(m, 9, {uid: undefined});
+    const jedna = {m: 142, rows: [bezUid(132), bezUid(138)], ctx: kontekst(null, dawna(9, 138))}, druga = {m: 130, rows: [[124, 9]], ctx: kontekst(null, dawna(9, 124))};
+    for (const odwrotnie of [false, true]) {
+      const c = await s.zapisz(jedna, 2), z = await s.zapisz(druga, 1);
+      if (zmiana) await s.popraw(c, 132, zmiana);
+      expect(await s.badanie(c, 142)).toEqual([9, m, true]);
+      const cel = odwrotnie ? z : c;
+      await s.v.mergePatients(odwrotnie ? c : z, cel);
+      expect(await s.badanie(cel, 142)).toEqual([9, 124, true]);
+      expect(s.T.badaniaZapisu(await s.glowa(cel)).kopie.filter(k => !k.pierwsza).map(k => k.atAgeMonths).sort()).toEqual([m, 138]);
+    }
+  });
+
   it('badanie przy pomiarze z poprawionym wiekiem, poza ciągiem swojej liczby, nie wraca pod dawnym wiekiem', async () => {
     const s = await sejf(), a = await s.zapisz({m: 145, rows: [[126, 8.5], [130, 10]], ctx: kontekst(null, dawna(10, 130))}, 1), b = await s.zapisz({m: 136, ctx: kontekst()}, 2);
     await s.popraw(a, 130, {ageMonths: 117});

@@ -87,10 +87,13 @@ function MeasurementStudyCopies(payload) {
   return MeasurementStudies(payload)?.kopie ?? null;
 }
 // A visit opened before another device named a measurement, or saved by an older version of the app, does not hold those
-// markers. They stay with the patient, as the measurements themselves do.
-function MeasurementStudyKept(context, stored) {
-  const rule = v.VildaTempoWzrastania;
-  return context && stored && !MeasurementUseBasic() && rule?.zachowajBezDaty ? rule.zachowajBezDaty(stored, context) : context || stored;
+// markers. They stay with the patient, as the measurements themselves do. `advanced`, `saved`: the form and the record.
+function MeasurementStudyKept(advanced, saved) {
+  const rule = v.VildaTempoWzrastania, context = BAK_kontekst(advanced), stored = BAK_kontekst(saved);
+  const rows = source => qe(source).filter(row => row && row.ghSync !== true).map(row => ({years: BbaLata(row), uid: row.uid || null,
+    atAgeMonths: tn(row), height: row.height ?? null, weight: row.weight ?? null}));
+  return context && stored && !MeasurementUseBasic() && rule?.polaczZZapisanym
+    ? rule.polaczZZapisanym(context, stored, rows(advanced), rows(saved)) : context || stored;
 }
 // „Scal pacjentów”. The measurement of the other record's last visit joins the history, as when a next visit is opened: its
 // height and weight count for growth velocity, and its bone age stays with it. Without height and weight there is no row, and
@@ -221,9 +224,11 @@ function MeasurementStudyFollow(payload, group) {
 }
 // Accepting rows from the database is the same correction, made on another device: the submitted `last` follows the row
 // it repeats. Called before the rows are replaced. `wZapisie` is the row of the form: the accepted one can have another
-// identifier or age (P-BRAMA-WIEK-DZIEN). The bone age entered for the open visit stays.
-function MeasurementStudyAccept(payload, items) {
-  const saved = MeasurementUseBasic() ? null : BAK_kontekst(payload.advanced), {current = null, last = null} = saved || {};
+// identifier or age (P-BRAMA-WIEK-DZIEN). The bone age entered for the open visit stays. The lists of `head`, the record
+// in the database, come first: they can name a measurement that has no identifier in the form.
+function MeasurementStudyAccept(payload, items, head) {
+  const opened = MeasurementUseBasic() ? null : BAK_kontekst(payload.advanced);
+  const saved = opened && MeasurementStudyKept(payload.advanced, head?.advanced), {current = null, last = null} = saved || {};
   if (!last && !saved?.undated) return;
   const changes = [], copies = MeasurementStudyCopies(payload);
   for (const {gdzie, rodzaj, pomiar, wZapisie} of items) {
@@ -238,8 +243,9 @@ function MeasurementStudyAccept(payload, items) {
   const own = changes.find(({before}) => MeasurementStudyDated(last, before.month) && before.years === last.years);
   // A bone age typed elsewhere names its measurement, as one typed here does.
   const named = changes.filter(({before, after}) => after.years !== null && after.years !== before.years).map(({after}) => after);
-  // The result of the visit from which the form was opened: opening it now would make this one the last.
-  const visit = !own && named.find(({uid, month}) => String(uid).startsWith('m-visit-') && !(month < last?.atAgeMonths));
+  // The result of the last visit in the database: opening a new one now would make this result the last known.
+  const latest = head && MeasurementCurrentUid(head);
+  const visit = !own && latest && named.find(({uid, month}) => uid === latest && !(month < last?.atAgeMonths));
   const next = visit ? {years: visit.years, atAgeMonths: visit.month, dateISO: null, source: 'measured'}
     : (own ? [own] : changes).reduce((study, {before, after}) => MeasurementStudyLast(study, before, after), last);
   MeasurementStudyWrite(payload, saved, current, next, changes, copies, named);

@@ -375,7 +375,7 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     formularz nie ma nic niezapisanego.
     Reguła: P-BRAMA-WIEK-DZIEN w ALGORITHMS.md.
 
-42. **Korekta wieku kostnego w Historii (23.12.2026, decyzje właściciela a)–k)
+43. **Korekta wieku kostnego w Historii (23.12.2026, decyzje właściciela a)–k)
     w ALGORITHMS.md; szczegóły l)–u) czekają na akceptację).** W wersji PRO
     „Edytuj” w Historii Karty pacjenta może zmienić albo usunąć także wiek kostny
     pomiaru, na zasadach z pkt 26. Wiek kostny punktu

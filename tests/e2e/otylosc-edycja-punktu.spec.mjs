@@ -18,6 +18,7 @@ async function dwaPunkty(page) {
   return page.evaluate(() => {
     const set = (id, v) => { const e = document.getElementById(id); if (e) e.value = String(v); };
     window.obesityTherapyMonitorSetPoints([]);
+    set('obesityMonDrug', 'wegovy'); // wizyty z dawką bez leku monitor nie zapisuje (M12)
     set('obesityAge', 13); set('obesityAgeMonths', 0);
     set('obesityWeight', 92); set('obesityHeight', 165);
     set('obesityDose', '3,0 mg'); set('obesityDate', '2026-01-10');

@@ -359,6 +359,23 @@ describe('„ostatni znany” wiek kostny po poprawce wiersza, z którego pochod
     expect(ostatni(h)).toEqual(badanie(9, 126));
   });
 
+  it('po zapisie otwarta wizyta bierze z karty pomiar wskazany na innym urządzeniu, a swoich danych nie zmienia', () => {
+    const p = lat => [wiersz(120, lat), wiersz(132, lat)], start = () => { const h = otwarty(kontekst(null, badanie(9, 132, 'legacy')), p(9)); h.licz(); return h; };
+    let h = start();
+    expect(h.kosc.study().badanie).toMatchObject({ lata: 9, atAgeMonths: 120, przyjete: true });
+    const zapisany = h.win.VildaTempoWzrastania.potwierdzBadanie(h.kosc.capture(), { years: 9, uid: h.kosc.study().doWskazania[0].uid, atAgeMonths: 132 }, h.kosc.study().kopie);
+    h.wpisz('advBoneAge', '10');
+    expect(h.kosc.keepSavedLists(kopia(zapisany))).toBe(true);
+    expect(h.kosc.capture()).toMatchObject({ current: { years: 10, atAgeMonths: 138 }, last: { years: 9, atAgeMonths: 132 }, undated: zapisany.undated });
+    h.wpisz('advBoneAge', '');
+    expect(h.kosc.study().badanie).toMatchObject({ lata: 9, atAgeMonths: 132 });
+    expect(h.kosc.study().badanie.przyjete).toBeUndefined();
+    // Drugi raz nie ma czego przejąć, a karta bez spisu niczego nie zabiera.
+    expect(h.kosc.keepSavedLists(kopia(zapisany))).toBe(false);
+    expect(h.kosc.keepSavedLists(kontekst())).toBe(false);
+    expect(h.kosc.capture().undated).toEqual(zapisany.undated);
+  });
+
   it('usunięty wiersz zabiera swoje badanie, inny wiersz nie', () => {
     const h = zWierszem(), [starszy, zrodlo] = h.wiersze;
     h.kosc.rowRemoved(starszy);

@@ -602,6 +602,19 @@
     persist();
   }
 
+  // Zapis wizyty dołącza spisy, które zna tylko karta, np. pomiar wskazany na innym urządzeniu. Otwarta wizyta przejmuje je,
+  // bo jej następny zapis zastępuje poprzedni w całości. Zwraca true, gdy odczyt trzeba przeliczyć.
+  function keepSavedLists(saved) {
+    var after = normaliseContext(saved), engine = w.VildaTempoWzrastania;
+    if (!rule() || !state || !after || !after.undated) return false;
+    function lists(undated) { return { version: 1, current: null, last: null, undated: undated || [] }; }
+    var before = JSON.stringify(state.undated);
+    state.undated = engine.zachowajBezDaty(lists(after.undated), lists(state.undated)).undated;
+    if (JSON.stringify(state.undated) === before) return false;
+    persist();
+    return true;
+  }
+
   // Nowe dane w formularzu. Napis powstaje z samego kontekstu, a tabelę i punkty czyta najbliższe przeliczenie.
   function startForm(next) {
     state = next;
@@ -932,6 +945,7 @@
     pointsChanged: pointsChanged,
     correctedPoints: correctedPoints,
     acceptLast: acceptLast,
+    keepSavedLists: keepSavedLists,
     clear: clear
   };
   boot();

@@ -634,8 +634,6 @@
       wynik = ['named', 'first', 'copies'].filter(function (nazwa) { return listy[nazwa].some(pasuje); });
       return wynik.length > 0;
     });
-    // Lekarz wskazał pomiar na jednym urządzeniu, a formularz otwarty wcześniej na drugim zapisał go bez identyfikatora.
-    if (!znane.length && wynik.length && wynik[0] !== 'named' && listy.named.some(wMiesiacu)) wynik.unshift('named');
     return wynik;
   }
   function dopiszPomiar(lista, p) {
@@ -749,6 +747,30 @@
     return zeZnacznikami(po, lista);
   }
 
+  // Zapis formularza otwartego, zanim inne urządzenie zmieniło kartę: `kontekst` z formularza, `zapisany` z karty. Listy obu się
+  // sumują. Pomiar bez identyfikatora dostaje go przy pierwszej poprawce, więc po poprawce na jednym z urządzeń te same dane
+  // mogą mieć dwa numery. Wskazanie lekarza przechodzi wtedy na pomiar, który zostaje w zapisie. Dopiero tu znamy oba zapisy:
+  // sam miesiąc nie wystarczy, bo może w nim stać też inny pomiar. `nasze`, `ich`: { years, uid, atAgeMonths, height, weight }.
+  function polaczZZapisanym(kontekst, zapisany, nasze, ich) {
+    var wynik = zachowajBezDaty(zapisany, kontekst), lista = znaczniki(wynik), wskazania = znaczniki(zapisany);
+    function bezPary(jedne, drugie) { return jedne.filter(function (p) { return p.years != null && !(p.uid && drugie.some(function (x) { return x.uid === p.uid; })); }); }
+    function rowne(spis, p) {
+      var jego = spis.filter(function (x) { return x.years === p.years && miesiacBadania(x.atAgeMonths) === miesiacBadania(p.atAgeMonths); });
+      var dokladnie = jego.filter(function (x) { return x.height === p.height && x.weight === p.weight; });
+      return jego.length > 1 ? dokladnie : jego;
+    }
+    var wolne = bezPary(nasze, ich), ichWolne = bezPary(ich, nasze), zmiana = false;
+    wolne.forEach(function (p) {
+      var pary = rowne(ichWolne, p), z = lista.filter(function (x) { return x.years === p.years; })[0];
+      if (!z || pary.length !== 1 || pary[0].uid === p.uid || rowne(wolne, pary[0]).length !== 1) return;
+      var jej = wskazania.filter(function (x) { return x.years === p.years; })[0];
+      if (!jej || listyPomiaru(jej, pary[0], miesiacBadania(pary[0].atAgeMonths))[0] !== 'named') return;
+      dopiszPomiar(z.named, p);
+      zmiana = true;
+    });
+    return zmiana ? zeZnacznikami(wynik, lista) : wynik;
+  }
+
   // Dawna wartość tej wizyty, którą lekarz zastąpił jej nowym wynikiem. Starsze wersje zostawiały ją jako „ostatni znany”. Nie
   // stoi przy żadnym pomiarze, więc po usunięciu nowego wyniku nie wraca jako badanie.
   function bezZastapionej(kontekst, kopie) {
@@ -790,21 +812,23 @@
       var z = { years: lata, atAgeMonths: null, named: [] }, konce = [], kopieZeSpisow = [], osobne = [], pierwszeKart = [], zapisane = [], pusty = false;
       strony.forEach(function (s) {
         var jej = s.znaczniki.filter(function (x) { return x.years === lata; })[0];
+        // Pierwszy pomiar po poprawce wieku albo dnia nadal jest tylko pierwszy w swojej karcie, a druga może mieć wcześniejszy.
+        var jejPierwsze = jej ? (jej.first || []).concat(jej.named.filter(function (p) { return p.przyjete; })) : [];
         var miesiace = s.dawne.filter(function (o) { return lataKostne(o.years) === lata; }).map(function (o) { return miesiacBadania(o.atAgeMonths); });
         if (jej) {
           miesiace.push(jej.atAgeMonths);
           (jej.copies || []).forEach(function (p) { miesiace.push(p.atAgeMonths); });
-          jej.named.forEach(function (p) { dopiszPomiar(z.named, s.naszPomiar(p)); });
+          jej.named.filter(wskazanyPrzezLekarza).forEach(function (p) { dopiszPomiar(z.named, s.naszPomiar(p)); });
         }
         if (jej && jej.copies) {
           pusty = pusty || !jej.copies.length;
-          zapisane = zapisane.concat((jej.first || []).concat(jej.copies).map(s.naszPomiar));
+          zapisane = zapisane.concat(jejPierwsze.concat(jej.copies).map(s.naszPomiar));
           // Pomiar, który miał badanie, a nie ma już tej liczby (lekarz go usunął), zostaje na liście, żeby badanie nie wróciło.
           var zyje = function (p) { return s.pomiary.some(function (x) { return x.lata === lata && pasuje(p, x); }); };
           jej.copies.concat(s.pomiary.filter(function (x) { return x.lata === lata && x.stan === 'kopia'; })).forEach(function (p) {
-            if (!jest(jej.named, p) && !(jest(jej.first, p) && zyje(p))) kopieZeSpisow.push(s.naszPomiar(p));
+            if (!jest(jej.named.filter(wskazanyPrzezLekarza), p) && !(jest(jejPierwsze, p) && zyje(p))) kopieZeSpisow.push(s.naszPomiar(p));
           });
-          pierwszeKart.push((jej.first || []).filter(zyje).map(s.naszPomiar));
+          pierwszeKart.push(jejPierwsze.filter(zyje).map(s.naszPomiar));
           osobne = osobne.concat(s.pomiary.filter(function (x) { return x.lata === lata && !x.stan; }).map(s.naszPomiar));
         }
         // Badanie z datą i z tą samą liczbą jest badaniem swojego pomiaru.
@@ -1503,7 +1527,7 @@
     pozaPrognoza: pozaPrognoza,
     znacznikiBezDaty: znaczniki,
     zapamietajKopie: zapamietajKopie,
-    zachowajBezDaty: zachowajBezDaty, bezZastapionej: bezZastapionej, scalonyKontekst: scalonyKontekst,
+    zachowajBezDaty: zachowajBezDaty, polaczZZapisanym: polaczZZapisanym, bezZastapionej: bezZastapionej, scalonyKontekst: scalonyKontekst,
     potwierdzBadanie: potwierdzBadanie,
     poprawionyPomiar: poprawionyPomiar,
     zmienionePunkty: zmienionePunkty,

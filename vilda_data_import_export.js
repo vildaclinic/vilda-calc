@@ -1615,7 +1615,7 @@ function restoreAcceptedMergeHistory(submitted,result,scope,authority){
 // only the accepted lists, never another visit, editor or draft generation.
 function carryAcceptedHistory(draft,authority){
   const pub=committedVisitPublication,accepted=pub?.acceptedHistory;
-  if(!accepted)return true;
+  if(!accepted){carrySavedStudyLists(draft,pub);return true}
   if(accepted.authority!==authority)return false;
   if(pub.scope!==committedSaveWitness?.scope||pub.result.snapshotId!==committedSaveWitness.snapshotId||
      !saveReceiptScopeCurrent(pub.scope,pub.result)||!sameIdentifiedVisit(draft.visit,pub.payload.visit))return false;
@@ -1633,6 +1633,14 @@ function carryAcceptedHistory(draft,authority){
   if(r.VildaGrowthMode?.pro()&&accepted.sections.has("advanced")&&!f("intakeMeasurements")&&Array.isArray(history))
     draft.intake={...draft.intake,history:de(history),estKcalPerDay:pub.payload.intake.estKcalPerDay??null};
   return true;
+}
+// P-WIEK-KOSTNY-ODCZYT: a page without the growth form publishes the visit from its old draft. The lists this save added
+// to the record have to stay in it, or the visit's next save would drop them.
+function carrySavedStudyLists(draft,pub){
+  const saved=pub?.payload.advanced?.boneAgeContext,context=draft.advanced?.boneAgeContext;
+  if(!saved?.undated||context?.version!==1||f("advBoneAge")||freeGrowth()||!sameIdentifiedVisit(draft.visit,pub.payload.visit)||
+     pub.scope!==committedSaveWitness?.scope||!saveReceiptScopeCurrent(pub.scope,pub.result))return;
+  for(const place of [draft.advanced,draft.advanced.data])if(place?.boneAgeContext)place.boneAgeContext={...place.boneAgeContext,undated:de(saved.undated)};
 }
 function carryAcceptedStudy(advanced,saved){
   if(saved?.version!==1||advanced.boneAgeContext?.version!==1)return;
@@ -2611,7 +2619,7 @@ if(homeEncounter&&(typeof sameVisit!=="function"||typeof r.VildaVault.visitConte
   return null;
 }
 const operationSequence=++saveOperationSequence;
-let submittedSaveFailure=null,firstClcrSave=false,clcrRetry=false,acceptedHistory=false;
+let submittedSaveFailure=null,firstClcrSave=false,clcrRetry=false,acceptedHistory=false,savedStudyLists=false;
 let saveReceipt={saved:false,reason:saveReceiptScope?"not-confirmed":"scope-unavailable"};
 const saveOperation=Promise.resolve().then(async function(){
 // A queued save still belongs to its captured owner, panel and patient.
@@ -2697,6 +2705,7 @@ if(s&&s.patientId&&saveReceiptScopeCurrent(saveReceiptScope,s)){
         if(visitGhRecord.saved||visitGhRecord.result)notifyVisitGhCalculation();
       }
       a.visit=visit;
+      if(!freeGrowth())savedStudyLists=r.VildaBoneAge?.keepSavedLists?.(committed.advanced?.boneAgeContext)===true;
       if(homeEncounter){
         const source = committedSaveWitness.committedSource;
         const digest = saveReceiptScope.vault.visitContentDigest?.(source).catch(() => null);
@@ -2776,6 +2785,8 @@ const d=s&&s.header&&s.header.name?s.header.name:a.name,Bz5=s&&s.collision&&s.co
 }else{
   O(o,h,t,{ton:Bs3,success:!!(s&&s.patientId),patientId:s&&s.patientId||null,patientName:d,kiedy:s&&s.savedAtISO?new Date(s.savedAtISO):new Date()});
   if(saveReceipt.referenceVerified){adoptAcceptedPatientLoadAfterOwnSave(saveReceiptScope,s);adoptNativeSaveCarryAfterOwnSave(saveReceiptScope,s);rememberOwnSaveBlankAge(saveBlankAgeStart,saveReceiptScope,s,JSON.parse(committedSaveWitness.payloadJSON));}
+  // P-WIEK-KOSTNY-ODCZYT: the record knew a study pointed out on another device. The open visit now counts it too.
+  if(savedStudyLists&&!acceptedHistory)try{r.calculateGrowthAdvanced?.()}catch(error){l("vilda_data_import_export:saved-study-lists",error)}
   // Publish the new generation immediately, even when the last keystroke's
   // autosave has already run. Hidden menu and Lab sources must never write.
   if(nativeSave&&!acceptedHistory&&(homeEncounter?.draftForSession||firstClcrSave||clcrRetry)&&saveReceipt.referenceVerified&&

@@ -329,6 +329,19 @@ describe('„Usuń pomiar” wizyty z dawną liczbą wskazaną jako jej badanie'
     await takzePotem(zPierwszym, przyjete(132, []));
   });
 
+  // Dawna kopia bez identyfikatora z tego samego miesiąca co wskazany pomiar.
+  it.each([
+    ['wyczyszczeniu jego liczby', k => k.popraw('m-b', {boneAgeYears: null}), przyjete(120, [132])],
+    ['usunięciu pomiaru', k => k.usun('m-b'), przyjete(120, [132])],
+    ['poprawce wieku tamtej kopii', k => k.popraw(133, {ageMonths: 137, dateISO: '2026-05-17'}), zData(9, 132, [137], [[132, 9], [120, 9]])],
+  ])('wskazany pomiar z historii: inny pomiar bez identyfikatora zostaje kopią po %s', async (nazwa, zmiana, wynik) => {
+    const kopia133 = nazwa.startsWith('poprawce'), k = await karta([wiersz(120, 9), wiersz(kopia133 ? 133 : 132, 9, {uid: undefined}), wiersz(132, 9, {uid: 'm-b', height: 134.2})], {last: dawna(9, 133)});
+    await k.popraw('m-b', {boneAgeYears: 9});
+    expect((await k.odczyt()).badanie).toMatchObject({lata: 9, atAgeMonths: 132});
+    await zmiana(k);
+    expect(await k.stan()).toEqual(wynik);
+  });
+
   it('miejsce wizyty zajmuje kopia z dawnym punktem GH: ani wiersz, ani punkt nie są badaniem', async () => {
     const k = await karta([wiersz(120, 9), wiersz(132, 9)], {last: dawna(9, 138)}, zPunktem(132));
     await historia(k);

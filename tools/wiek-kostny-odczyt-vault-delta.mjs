@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 // chart, or accepted from the database when a visit is saved, takes its study along.
 // Reviewed in the readable fragment.
 const base = '1d59720cccaa23b32260100bd3d5f601a4411b339f3dc7a3876ea5128486a1c6';
-const integrated = '576801d894e3a85812ea23a067fd3038c14dcf08091180cd3c5fd726f951959b';
+const integrated = '7f698e5ebdc62f3e6d710c9209e76600f684dbb2b148f416a161874523a5c515';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./wiek-kostny-odczyt-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'P-WIEK-KOSTNY-ODCZYT';
@@ -60,10 +60,14 @@ if(stage?.usableForGrowth===true)Object.assign(ctx,{tannerStage:stage.stage,tann
 `],
   // The patient's lists of measurements with an undated value outlive a visit saved without them, and a merge of two records.
   ['  const kontekst=BAK_kontekst(t)||BAK_kontekst(e),wynik=BAK_legacyNo(t,e,Ba1);\n',
-    '  const kontekst=MeasurementStudyKept(BAK_kontekst(t),BAK_kontekst(e)),wynik=BAK_legacyNo(t,e,Ba1);\n'],
+    '  const kontekst=MeasurementStudyKept(t,e),wynik=BAK_legacyNo(t,e,Ba1);\n'],
   ['(n[c]=JSON.parse(JSON.stringify(r[c])))});return{payload:n,stats:o}}', '(n[c]=JSON.parse(JSON.stringify(r[c])))});MeasurementStudyMerge(n,t,r,o);return{payload:n,stats:o}}'],
   // Rows accepted from the database, then the doctor's own correction and removal of a measurement.
-  ['BpaKopie(e,p,[a,n]);p.forEach(function(c){', 'BpaKopie(e,p,[a,n]);MeasurementStudyAccept(e,p);p.forEach(function(c){'],
+  ['BpaKopie(e,p,[a,n]);p.forEach(function(c){', 'BpaKopie(e,p,[a,n]);MeasurementStudyAccept(e,p,a);p.forEach(function(c){'],
+  // The visit from which the form was opened: a bone age removed there together with a change of its height, weight or
+  // age, or while the form has its own change of them, is still a removed one.
+  ['  if (w) return lata !== null || Me(w) === S ? [{...w, boneAgeYears: lata}] : [];\n',
+    '  if (w) return [{...w, boneAgeYears: lata}];\n'],
   ["  if (day === false) throw new Error('Sprawdź datę pomiaru.');\n",
     `  if (day === false) throw new Error('Sprawdź datę pomiaru.');
   // P-WIEK-KOSTNY-ODCZYT: a number of years, null clears it, undefined leaves it alone.

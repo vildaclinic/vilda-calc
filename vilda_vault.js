@@ -1672,7 +1672,7 @@ function BbaWizyta(a, F, e, n) {
   const u = a.user, m = Bag(u?.age, u?.ageMonths), c = k?.current;
   if (!uid || !k || c && (c.source === 'legacy' || c.atAgeMonths !== m) || qe(a.advanced).some(x => x.uid === uid)) return [];
   const w = F['uid:' + uid], wiek = q => BbaLata({boneAgeYears: q?.boneAge}), lata = BbaLata({boneAgeYears: c?.years});
-  if (w) return lata !== null || Me(w) === S ? [{...w, boneAgeYears: lata}] : [];
+  if (w) return [{...w, boneAgeYears: lata}];
   const blisko = (x, y) => x != null && Math.abs(x - y) <= 0.11, punkty = lata === null || uid === MeasurementCurrentUid(e) ? [] :
     (e.ghTherapyPoints || []).filter(q => q && Bag(q.ageYears, q.ageMonths) === m && blisko(q.height, u.height) &&
       (q.weight == null || u.weight == null || blisko(q.weight, u.weight)));
@@ -1865,7 +1865,7 @@ if(c[l+"|"+S]&&!F){y.push({gdzie:l,rodzaj:"dodany",pomiar:w});return}const dodan
 const jeden=BbaJeden(S,[a[l],e[l],n&&n[l]]),corrected=z&&!MeasurementOwnUid(z).uid&&!!MeasurementOwnUid(w).uid,change=z?MeasurementForeignChange(w,z,F,since||corrected,jeden,MeasurementSame(z,w,F,opened,rows,qe(e[l]))):null;const ba=jeden&&BbaInny(w,F,z,pewnosc),pomiar=jeden?BbaZ(change?change.row:F,ba||change?.whole?w:F):w;if(former&&MeasurementLost(w,z,pomiar,since||corrected))return dodany();
 // Przyjecie bierze z bazy tylko to, co zmieniono gdzie indziej: wlasny wiek kostny albo wymiary lekarza zostaja.
 (change||ba)&&(change?.ask===false&&!ba?y:i).push({gdzie:l,rodzaj:"zmieniony",pomiar,wZapisie:F})})});if(!i.length&&!y.length)return null;if(o?.bezOkna&&!Bdo)throw MeasurementChangedElsewhere();let d="scal";if(i.length&&Bb9&&!Bdo)try{const l=await Bb9({patientId:t,foreign:JSON.parse(JSON.stringify(i)),headSnapshotId:r.snapshotId||null,headSavedAtISO:r.updatedAtISO||r.savedAtISO||null});l==="nadpisz"||l==="anuluj"||l==="scal"?d=l:d="scal"}catch{d="scal"}
-if(d==="anuluj")throw Bb5("Zapis anulowany \u2014 nic nie zmieniono.");const p=d==="nadpisz"?y:y.concat(i);if(!p.length)return{decyzja:"nadpisz",liczba:0,wiersze:[]};BpaKopie(e,p,[a,n]);MeasurementStudyAccept(e,p);p.forEach(function(c){const l=c.gdzie;(!e[l]||typeof e[l]!="object")&&(e[l]={}),(!e[l].data||typeof e[l].data!="object")&&(e[l].data={}),Array.isArray(e[l].data.measurements)||(e[l].data.measurements=[]);const y=e[l].data.measurements,d=JSON.parse(JSON.stringify(c.pomiar));if(c.rodzaj==="zmieniony"){let p=-1;for(let w=0;w<y.length;w+=1)if(y[w]&&y[w].ghSync!==!0&&Bb7(y[w])===Bb7(c.wZapisie)){p=w;break}p>=0?y[p]=d:y.push(d)}else y.push(d)}), GrowthTables().forEach(function(c){try{e[c]&&e[c].data&&Array.isArray(e[c].data.measurements)&&e[c].data.measurements.sort(function(l,y){return(l.ageMonths||0)-(y.ageMonths||0)})}catch{}});try{typeof console<"u"&&console.warn&&console.warn("[vault] zapis na starszej kopii \u2014 przyjeto z bazy:",p.length)}catch{}return{decyzja:d,liczba:d==="scal"?i.length:0,wiersze:p.map(function(c){return{gdzie:c.gdzie,pomiar:c.pomiar,...(c.kopia&&{kopia:c.kopia})}})}}
+if(d==="anuluj")throw Bb5("Zapis anulowany \u2014 nic nie zmieniono.");const p=d==="nadpisz"?y:y.concat(i);if(!p.length)return{decyzja:"nadpisz",liczba:0,wiersze:[]};BpaKopie(e,p,[a,n]);MeasurementStudyAccept(e,p,a);p.forEach(function(c){const l=c.gdzie;(!e[l]||typeof e[l]!="object")&&(e[l]={}),(!e[l].data||typeof e[l].data!="object")&&(e[l].data={}),Array.isArray(e[l].data.measurements)||(e[l].data.measurements=[]);const y=e[l].data.measurements,d=JSON.parse(JSON.stringify(c.pomiar));if(c.rodzaj==="zmieniony"){let p=-1;for(let w=0;w<y.length;w+=1)if(y[w]&&y[w].ghSync!==!0&&Bb7(y[w])===Bb7(c.wZapisie)){p=w;break}p>=0?y[p]=d:y.push(d)}else y.push(d)}), GrowthTables().forEach(function(c){try{e[c]&&e[c].data&&Array.isArray(e[c].data.measurements)&&e[c].data.measurements.sort(function(l,y){return(l.ageMonths||0)-(y.ageMonths||0)})}catch{}});try{typeof console<"u"&&console.warn&&console.warn("[vault] zapis na starszej kopii \u2014 przyjeto z bazy:",p.length)}catch{}return{decyzja:d,liczba:d==="scal"?i.length:0,wiersze:p.map(function(c){return{gdzie:c.gdzie,pomiar:c.pomiar,...(c.kopia&&{kopia:c.kopia})}})}}
 /* P-WIEK-KOSTNY-WIZYTY: kontekst v1 odroznia badanie biezace od ostatniego.
    Anti-clobber nadal chroni legacy oraz pomiary, ale nie zamienia jawnego current:null
    w poprzednia BA. Strona bez obslugi v1 zachowuje zapisany kontekst i jego pochodzenie. */
@@ -1877,7 +1877,7 @@ function BAK_kontekst(t){
 const legacyPatientImportCommit = Symbol('legacy patient import commit');
 const patientRecordMergeBase=Symbol('patient record merge base');
 function no(t,e,Ba1){
-  const kontekst=MeasurementStudyKept(BAK_kontekst(t),BAK_kontekst(e)),wynik=BAK_legacyNo(t,e,Ba1);
+  const kontekst=MeasurementStudyKept(t,e),wynik=BAK_legacyNo(t,e,Ba1);
   if(!kontekst)return wynik;
   const advanced=wynik.advanced&&typeof wynik.advanced==="object"?wynik.advanced:{},przed=JSON.stringify(advanced);
   const current=kontekst.current,last=kontekst.last,efektywne=current||last;
@@ -14909,10 +14909,13 @@ function MeasurementStudyCopies(payload) {
   return MeasurementStudies(payload)?.kopie ?? null;
 }
 // A visit opened before another device named a measurement, or saved by an older version of the app, does not hold those
-// markers. They stay with the patient, as the measurements themselves do.
-function MeasurementStudyKept(context, stored) {
-  const rule = v.VildaTempoWzrastania;
-  return context && stored && !MeasurementUseBasic() && rule?.zachowajBezDaty ? rule.zachowajBezDaty(stored, context) : context || stored;
+// markers. They stay with the patient, as the measurements themselves do. `advanced`, `saved`: the form and the record.
+function MeasurementStudyKept(advanced, saved) {
+  const rule = v.VildaTempoWzrastania, context = BAK_kontekst(advanced), stored = BAK_kontekst(saved);
+  const rows = source => qe(source).filter(row => row && row.ghSync !== true).map(row => ({years: BbaLata(row), uid: row.uid || null,
+    atAgeMonths: tn(row), height: row.height ?? null, weight: row.weight ?? null}));
+  return context && stored && !MeasurementUseBasic() && rule?.polaczZZapisanym
+    ? rule.polaczZZapisanym(context, stored, rows(advanced), rows(saved)) : context || stored;
 }
 // „Scal pacjentów”. The measurement of the other record's last visit joins the history, as when a next visit is opened: its
 // height and weight count for growth velocity, and its bone age stays with it. Without height and weight there is no row, and
@@ -15043,9 +15046,11 @@ function MeasurementStudyFollow(payload, group) {
 }
 // Accepting rows from the database is the same correction, made on another device: the submitted `last` follows the row
 // it repeats. Called before the rows are replaced. `wZapisie` is the row of the form: the accepted one can have another
-// identifier or age (P-BRAMA-WIEK-DZIEN). The bone age entered for the open visit stays.
-function MeasurementStudyAccept(payload, items) {
-  const saved = MeasurementUseBasic() ? null : BAK_kontekst(payload.advanced), {current = null, last = null} = saved || {};
+// identifier or age (P-BRAMA-WIEK-DZIEN). The bone age entered for the open visit stays. The lists of `head`, the record
+// in the database, come first: they can name a measurement that has no identifier in the form.
+function MeasurementStudyAccept(payload, items, head) {
+  const opened = MeasurementUseBasic() ? null : BAK_kontekst(payload.advanced);
+  const saved = opened && MeasurementStudyKept(payload.advanced, head?.advanced), {current = null, last = null} = saved || {};
   if (!last && !saved?.undated) return;
   const changes = [], copies = MeasurementStudyCopies(payload);
   for (const {gdzie, rodzaj, pomiar, wZapisie} of items) {
@@ -15060,8 +15065,9 @@ function MeasurementStudyAccept(payload, items) {
   const own = changes.find(({before}) => MeasurementStudyDated(last, before.month) && before.years === last.years);
   // A bone age typed elsewhere names its measurement, as one typed here does.
   const named = changes.filter(({before, after}) => after.years !== null && after.years !== before.years).map(({after}) => after);
-  // The result of the visit from which the form was opened: opening it now would make this one the last.
-  const visit = !own && named.find(({uid, month}) => String(uid).startsWith('m-visit-') && !(month < last?.atAgeMonths));
+  // The result of the last visit in the database: opening a new one now would make this result the last known.
+  const latest = head && MeasurementCurrentUid(head);
+  const visit = !own && latest && named.find(({uid, month}) => uid === latest && !(month < last?.atAgeMonths));
   const next = visit ? {years: visit.years, atAgeMonths: visit.month, dateISO: null, source: 'measured'}
     : (own ? [own] : changes).reduce((study, {before, after}) => MeasurementStudyLast(study, before, after), last);
   MeasurementStudyWrite(payload, saved, current, next, changes, copies, named);

@@ -1042,8 +1042,8 @@
       // Bez tabeli leków zostaje lista ze znaczników docpro.html, żeby dało się dalej dokumentować leczenie
       if (!monDrugSelect || !HAS_THERAPIES) return;
       const current = monDrugSelect.value;
-      // Pojedynczy lek spoza tabeli też zostaje na liście ze znaczników, bez podpowiedzi dawki: bez jego opcji poprawka
-      // wpisu z tym lekiem zapisałaby lek wybrany wcześniej
+      // Pojedynczy lek spoza tabeli też zostaje na liście ze znaczników, bez podpowiedzi dawki: bez jego opcji
+      // monitor uznałby ten lek we wpisie za lek spoza listy
       const keptOptions = Array.from(monDrugSelect.options).filter((o) => missingDrugs.includes(o.value));
       obesityTherapySetTrustedHtml(monDrugSelect, '<option value="">– wybierz –</option>', 'obesity-therapy:mon-drug-options');
       Object.keys(OBESITY_THERAPIES).forEach((k) => {
@@ -1157,6 +1157,8 @@
 
         setBtn.addEventListener('click', function () {
           monDrugSelect.value = latest.drugKey;
+          // Jak wybór z listy: podpowiedzi dawek, przydział do cyklu, zdanie o leku wpisu i kopia robocza
+          monDrugSelect.dispatchEvent(new Event('change', { bubbles: true }));
           hideDrugSuggestion();
           // Punkty bez leku i substancji: osobne pytanie, czy przypisać im ten lek
           try {
@@ -1191,8 +1193,11 @@
     }
 
     if (monDrugSelect) {
-      monDrugSelect.addEventListener('change', function () {
-        if (monDrugSelect.value) hideDrugSuggestion();
+      // 'obesity-drug-from-entry': monitor ustawił na liście lek edytowanego wpisu
+      ['change', 'obesity-drug-from-entry'].forEach(function (type) {
+        monDrugSelect.addEventListener(type, function () {
+          if (monDrugSelect.value) hideDrugSuggestion();
+        });
       });
     }
 

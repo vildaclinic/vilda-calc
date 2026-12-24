@@ -5,11 +5,11 @@
 // Liczenie: wiek-kostny-prognoza.test.mjs; telefon: wiek-kostny-potwierdzenie-mobile.spec.mjs. Wszystkie osoby i pomiary są
 // fikcyjne; sejf efemeryczny.
 import { expect, test } from '../support/test-czas.mjs';
-import { createFictionalAccount, readyForPatient } from '../support/centile-live-fixture.mjs';
+import { createFictionalAccount, createFictionalVault, FICTIONAL_VAULT_PASSWORD, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { finishVisit, quiet } from '../support/gh-punkty-karta-r3.mjs';
 import { dawnaPacjentka, oknoDanych, PRZEPISANA, zapiszPacjentke } from '../support/wiek-kostny-dawny.mjs';
-import { patientRecord } from '../support/visit-identity-fixture.mjs';
+import { clickSave, fillMeasurement, patientRecord } from '../support/visit-identity-fixture.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', chwila: '2026-06-17T10:00:00Z' });
 test.setTimeout(300_000);
@@ -108,4 +108,46 @@ test('badanie sprzed 18 miesięcy: bez prognozy z wieku kostnego, z wyjaśnienie
   await okno.getByRole('button', { name: 'Zastosuj dane', exact: true }).click();
   await expect(okno).toBeHidden();
   await expect.poll(() => wynik(frame)).toEqual({ prognoza: expect.any(Number), badanie: [10, 138], przepisane: [] });
+});
+
+// Zapis wizyty dołącza wskazanie z karty, a drugi zapis tej samej wizyty zastępuje pierwszy w całości.
+test('pomiar wskazany w drugiej karcie przeglądarki: otwarta wizyta liczy z niego po zapisie i nie gubi go przy następnym', async ({ page, context }) => {
+  const { frame } = await createFictionalVault(page), dane = dawnaPacjentka('Iga');
+  dane.advanced.data.measurements.forEach(r => { delete r.uid; });
+  const id = await zapiszPacjentke(frame, dane), stan = f => f.evaluate(x => window.VildaHomeEncounter.state(x), id);
+  await nowaWizyta(frame, id);
+  expect(await wynik(frame)).toEqual({ prognoza: null, badanie: [9, 120], przepisane: [126, 132] });
+
+  const druga = await context.newPage();
+  await druga.goto('/index.html', { waitUntil: 'load' });
+  await druga.waitForFunction(() => Boolean(window.VildaVault));
+  await druga.evaluate(async haslo => {
+    const [konto] = await window.VildaVault.listUsers();
+    await window.VildaVault.unlockUser(konto.userId, haslo);
+  }, FICTIONAL_VAULT_PASSWORD);
+  await druga.reload({ waitUntil: 'load' }); // sejf otworzył kod testu; ekran logowania znika po odświeżeniu
+  await readyForPatient(druga);
+  await openPatientOverview(druga, id);
+  await openVisitAnalysis(druga, 'restore');
+  await quiet(druga, id);
+  const okno = await oknoDanych(druga);
+  await okno.locator('[data-growth-bone-confirm]:visible').nth(1).getByRole('button').click(); // pierwsze pytanie dotyczy tej wizyty, drugie pomiaru 11 l. 0 mies.
+  await okno.getByRole('button', { name: 'Zastosuj dane', exact: true }).click();
+  await expect(okno).toBeHidden();
+  await clickSave(druga);
+  await expect.poll(() => stan(druga), { timeout: 30_000 }).toMatchObject({ mode: 'edit', revision: 1, busy: false });
+  await druga.close();
+
+  const PO = { prognoza: expect.any(Number), badanie: [9, 132], przepisane: [126] }, { visitId } = await stan(frame);
+  const wSejfie = async () => (await patientRecord(frame, id)).snapshots.find(x => x.payload.visit.visitId === visitId)?.payload;
+  const wskazane = p => p.advanced.boneAgeContext.undated[0].named.map(w => w.atAgeMonths);
+  for (const [revision, pomiar] of [[0, null], [1, { height: '138.1', weight: '29.6' }]]) {
+    if (pomiar) await fillMeasurement(frame, pomiar);
+    await clickSave(page);
+    await expect.poll(() => stan(frame), { timeout: 30_000 }).toMatchObject({ mode: 'new', visitId, revision, busy: false });
+    expect(wskazane(await wSejfie()), `zapis ${revision + 1}`).toEqual([132]);
+    await quiet(frame, id);
+    await expect.poll(() => wynik(frame), { message: `formularz po zapisie ${revision + 1}` }).toEqual(PO);
+  }
+  expect((await wSejfie()).advanced.data.bayleyPinneau.predictedAdultHeightCm).toBeGreaterThan(0);
 });
