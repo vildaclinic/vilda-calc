@@ -15377,7 +15377,7 @@ Otwarte (poza planem): precyzja mediany OLAF BMI do 0,1 kg/m² (audyt, znalezisk
 **Zmiany.**
 - `vilda_auth_ui.js` (?v 437 → 438): **kafelek BMI** — jeden `ocen({bmi, plec, wiekMies: wiek pomiaru, zrodlo: preferowane})` daje centyl i kolor z kategorii silnika (niedowaga < 5 c „improve", < 3 c „alert", nadwaga „improve", otyłość i olbrzymia „alert"); wartość z jednostką „17,0 kg/m²"; **kafelek Cole’a** z `cole()` (ta sama mediana, co karta główna; przy Palczewskiej p50 Palczewskiej) z kolorem z `kategoriaCole`. **Dymek siatki i tryb porównania** (`tabStatsAt`, `statsAt`): statystyka punktu BMI z `policz` na wieku ułamkowym w miesiącach; własny wzór LMS zostaje tylko dla masy; `toneCent("bmi")` koloruje z `kategoriaDziecko` (2 c → „danger", 4 c → „warn"). **Panel otyłości** — `Mn` liczy BMI‑SDS punktu przez `policz` (reguła siatek z łańcuchem: OLAF < 3 lat → Palczewska), wiersz punktu „bmiSDS +2,15 · BMI 33,8 kg/m²" (decyzja 10). **Oś czasu sejfu** — „BMI 17,3 kg/m²" zamiast surowego „BMI 17.3". Dorośli (≥ 18 lat) na kafelkach bez zmian (progi 18,5/25/30 przez dotychczasowe `Y`).
 - `obesity_therapy_monitor.js` (?v 17 → 18): `ut` (BMI‑SDS punktu w monitorze DocPro) przez `policz` — **ta sama droga, co `Mn` w Karcie**; stara droga zostaje jako zapas bez silnika.
-- `obesity_response_criteria.js` (?v 1 → 2) i panel otyłości Karty — **decyzja 9**: ramię z‑score kryterium Saxendy (6–11 i 12–17 lat) przyjmuje **bezwzględną** zmianę `bmiSdsDelta` (ostatni − pierwszy punkt) zamiast względnej zmiany SDS w % (`(k−x)/x·100`), która przy SDS bliskim 0 lub ujemnym nie miała sensu (spadek z +0,20 do +0,10 dawał „−50 %" i automatyczne „pass"). ChPL nie podaje bezwzględnego progu dla z‑score, więc to ramię **nie rozstrzyga automatycznie**: BMI w % ≤ −4 % → „pass" jak dotąd; BMI w % nad progiem, a bmiSDS spada (albo znany jest tylko ΔbmiSDS) → nowy status **`clinical-zscore`** („Próg BMI (%) nieosiągnięty, ale bmiSDS spada — ocena kliniczna", z ΔbmiSDS i BMI %); bmiSDS nie spada → „fail-stop" jak dotąd. Stare pole `bmiZscorePct` nie jest już czytane; wynik niesie `achievedSdsDelta`. Tekst reguły grup Saxendy: „…; ChPL dopuszcza też kryterium BMI z‑score — bez progu bezwzględnego, ΔbmiSDS do oceny klinicznej".
+- `obesity_response_criteria.js` (?v 1 → 2) i panel otyłości Karty — **decyzja 9**: ramię z‑score kryterium Saxendy (6–11 i 12–17 lat) przyjmuje **bezwzględną** zmianę `bmiSdsDelta` (ostatni − pierwszy punkt) zamiast względnej zmiany SDS w % (`(k−x)/x·100`), która przy SDS bliskim 0 lub ujemnym nie miała sensu (spadek z +0,20 do +0,10 dawał „−50 %" i automatyczne „pass"). ChPL nie podaje bezwzględnego progu dla z‑score, więc to ramię **nie rozstrzyga automatycznie**: BMI w % ≤ −4 % → „pass" jak dotąd; BMI w % nad progiem, a bmiSDS spada (albo znany jest tylko ΔbmiSDS) → nowy status **`clinical-zscore`** („Próg BMI (%) nieosiągnięty, ale bmiSDS spada — ocena kliniczna", z ΔbmiSDS i BMI %); bmiSDS nie spada → „fail-stop" jak dotąd. Stare pole `bmiZscorePct` nie jest już czytane; wynik niesie `achievedSdsDelta`. Tekst reguły grup Saxendy: „…; ChPL dopuszcza też kryterium BMI z‑score — bez progu bezwzględnego, ΔbmiSDS do oceny klinicznej". **[Tekst reguły zastąpiony przez P-OTYLOSC-OCENA-DAWKA, SW 1.1.891, 2026-12-24:** ChPL podaje 4% także dla Z-score BMI, więc reguła brzmi „redukcja BMI lub Z-score BMI o ≥4% po 12 tyg. dawki 3,0 mg/d (lub maks. tolerowanej) — inaczej odstawić i ponownie ocenić". Decyzja 9 (procentu Z-score aplikacja nie rozstrzyga sama) zostaje.]
 
 **Poza zakresem (świadomie):** analiza trajektorii na Karcie nadal dostaje `ageMonths` zaokrąglone do miesiąca (kontrakt `VildaTrajectoryAnalysis`; jej BMI‑SDS idzie już przez `advHistoryResolveMetric` → silnik od etapu 1); krzywe siatki BMI rysowane z `getLMS` (deleguje do silnika od etapu 1); wsad XLSX i moduły specjalne — etap 4; usunięcie zapasowych dróg — etap 5.
 
@@ -20085,7 +20085,7 @@ Identyfikacja wersji czterech ChPL: wpis „Kryteria odpowiedzi sprawdzone wobec
 
 ### Czego silnik świadomie nie robi
 
-**[Zastąpione przez P-KOTWICA, SW 1.1.11, 2026-09-20: punkt jest już osadzany przez NOMINALNY czas zwiększania dawki z danych grupy (`titrationWeeksNominal`), z flagą `nominalna: true`. Akapit poniżej opisuje stan z raty 1.]** **Nie osadza na osi punktu decyzyjnego zakotwiczonego w dawce podtrzymującej.** ChPL liraglutydu liczy 12 tygodni **od dawki podtrzymującej 3,0 mg/dobę**, a momentu dojścia do tej dawki rekord pacjenta nie zapisuje. Silnik oddaje więc kotwicę pod nazwą (`kotwica: "dawka-podtrzymujaca"`, `tygodnie: 12`) i zostawia `tydzienOdOdniesienia` pusty. Mysimba kotwiczy w rozpoczęciu leczenia, więc jej punkt (16 tyg.) wolno osadzić. **Otwarte:** czy rekord ma zacząć zapisywać moment osiągnięcia dawki podtrzymującej — to decyzja właściciela.
+**[Zastąpione przez P-KOTWICA, SW 1.1.11, 2026-09-20: punkt jest już osadzany przez NOMINALNY czas zwiększania dawki z danych grupy (`titrationWeeksNominal`), z flagą `nominalna: true`. Akapit poniżej opisuje stan z raty 1. Od P-OTYLOSC-OCENA-DAWKA, SW 1.1.891, punkt stoi w dniu policzonym z dawki we wpisach.]** **Nie osadza na osi punktu decyzyjnego zakotwiczonego w dawce podtrzymującej.** ChPL liraglutydu liczy 12 tygodni **od dawki podtrzymującej 3,0 mg/dobę**, a momentu dojścia do tej dawki rekord pacjenta nie zapisuje. Silnik oddaje więc kotwicę pod nazwą (`kotwica: "dawka-podtrzymujaca"`, `tygodnie: 12`) i zostawia `tydzienOdOdniesienia` pusty. Mysimba kotwiczy w rozpoczęciu leczenia, więc jej punkt (16 tyg.) wolno osadzić. **Otwarte:** czy rekord ma zacząć zapisywać moment osiągnięcia dawki podtrzymującej — to decyzja właściciela.
 
 Dla semaglutydu i tirzepatydu **punktu decyzyjnego nie ma i to jest poprawny wynik**, a nie brak danych (P-CHPL: ChPL nie podaje dla dorosłych ani progu, ani terminu oceny).
 
@@ -20261,6 +20261,8 @@ Sprawdzone na plikach sprzed poprawki: nowy wzorzec wskazał **dokładnie te 9 m
 
 **Zmiana kliniczna. Tak — zmienia się MOMENT, w którym aplikacja orzeka o odstawieniu leku. Akceptacja właściciela: 2026-09-20.**
 
+**[Zastąpione w części przez P-OTYLOSC-OCENA-DAWKA, SW 1.1.891, 2026-12-24.** Dla czterech grup z oceną od dawki podtrzymującej okno liczy się od dawki zapisanej we wpisach, a nie od założonego czasu jej zwiększania. Czas ze schematu ChPL (4 i 16 tygodni) jest już tylko najwcześniejszym terminem. Mysimba dalej liczy się od Włączenia, ale „odstawić” pada dopiero po pełnych 112 dniach (dotąd po zaokrągleniu do 16 tygodni, czyli od 109. dnia). Niżej opisany stan sprzed tej zmiany; liczby z ChPL obowiązują dalej.]
+
 ### Defekt
 
 P-CHPL (SW 1.1.10) wpisał do danych pole `windowAnchor` — informację, **od czego ChPL liczy okno oceny odpowiedzi**. Funkcja `evaluate()` tego pola **nigdy nie czytała**: brała `weeks` od wołającego i porównywała wprost z `windowWeeks`. Jedyny wołający w całym repozytorium — panel „Dane analityczne — otyłość" w Karcie Pacjenta (`vilda_auth_ui.js`, funkcja `Ml()`) — liczy tygodnie **od punktu „Włączenie"** (etykieta w kodzie: „od włączenia (z dat wizyt)”).
@@ -20298,7 +20300,7 @@ Obie wartości są **już zapisane w aplikacji** jako tabele dawkowania w `obesi
 
 Okno liraglutydu 4 + 12 = 16 tygodni zgadza się z odczytem punktu 5.1 zapisanym w P-CHPL („zwiększanie dawki przez 4 tygodnie, a następnie stosowanie dawki terapeutycznej przez 12 tygodni”). Okno semaglutydu u młodzieży 16 + 12 = 28 tygodni wynika z tego samego rozumowania zastosowanego do harmonogramu semaglutydu.
 
-**Ograniczenie nazwane wprost:** ChPL dopuszcza ocenę na dawce „**lub maksymalnej tolerowanej**”. U pacjenta, który przestał zwiększać dawkę wcześniej, kotwica rzeczywista jest **wcześniejsza** niż nominalna — czyli kotwica nominalna myli się w stronę ostrożniejszą (ocenia później, nigdy wcześniej). W drugą stronę, przy titracji opóźnionej lub przerwanej, kotwica nominalna byłaby za wczesna — dlatego rzeczywista data ma pierwszeństwo, a jej brak jest w interfejsie **nazwany**.
+**Ograniczenie nazwane wprost:** ChPL dopuszcza ocenę na dawce „**lub maksymalnej tolerowanej**”. U pacjenta, który przestał zwiększać dawkę wcześniej, kotwica rzeczywista jest **wcześniejsza** niż nominalna — czyli kotwica nominalna myli się w stronę ostrożniejszą (ocenia później, nigdy wcześniej). W drugą stronę, przy titracji opóźnionej lub przerwanej, kotwica nominalna byłaby za wczesna — dlatego rzeczywista data ma pierwszeństwo, a jej brak jest w interfejsie **nazwany**. **[Zastąpione przez P-OTYLOSC-OCENA-DAWKA, SW 1.1.891:** ta druga strona zdarzała się naprawdę, bo aplikacja nie podawała rzeczywistej daty i u pacjenta zwiększającego dawkę wolniej „odstawić” padało za wcześnie.]
 
 ### Co widzi lekarz
 
@@ -20310,9 +20312,11 @@ Karta Pacjenta przestaje pokazywać goły numer tygodnia, bo po tej zmianie `wee
 
 Bez tego ostatniego zdania werdykt wyglądałby na twardy fakt z rekordu pacjenta, a jest odczytem harmonogramu z ChPL.
 
+**[Zastąpione przez P-OTYLOSC-OCENA-DAWKA, SW 1.1.891:** zdania o trwającym zwiększaniu dawki i o czasie nominalnym zniknęły. Karta podaje dawkę i datę z wpisów, a „N tyg. stosowania dawki podtrzymującej” to rzeczywiste tygodnie.]
+
 ### Silnik postępów
 
-`vilda_postepy_doroslego.js` (P-POSTEPY rata 1) deklarował, że punktu decyzyjnego kotwiczonego w dawce podtrzymującej **nie osadza na osi**, bo nie ma z czego. Od tej raty osadza go z sumy `windowWeeks + titrationWeeksNominal` (liraglutyd → 16. tydzień, semaglutyd u młodzieży → 28.) i **znaczy to flagą `nominalna: true`**. Bez nominalnej titracji punkt nadal nie powstaje.
+`vilda_postepy_doroslego.js` (P-POSTEPY rata 1) deklarował, że punktu decyzyjnego kotwiczonego w dawce podtrzymującej **nie osadza na osi**, bo nie ma z czego. Od tej raty osadza go z sumy `windowWeeks + titrationWeeksNominal` (liraglutyd → 16. tydzień, semaglutyd u młodzieży → 28.) i **znaczy to flagą `nominalna: true`**. Bez nominalnej titracji punkt nadal nie powstaje. **[Zastąpione przez P-OTYLOSC-OCENA-DAWKA, SW 1.1.891:** punkt stoi w dniu policzonym z wpisów, a `nominalna: true` znaczy teraz „najwcześniej”.]
 
 ### Przypadki `wejście → oczekiwany wynik` (dane fikcyjne)
 
@@ -20335,6 +20339,8 @@ Ten sam pacjent z redukcją 7 % w 16. tygodniu → `pass`. Ten sam pacjent z pod
 ### Co pozostaje otwarte
 
 Rekord pacjenta nadal **nie zapisuje rzeczywistej daty osiągnięcia dawki podtrzymującej**. Warstwa UI mogłaby ją wypełniać z istniejącej osi zdarzeń dawkowych (`VildaVault.listPatientTreatmentPeriods`, pola `doseNum`/`doseUnit`/`fromISO`) — bez nowego pola i bez migracji. To osobna rata; do jej czasu obowiązuje kotwica nominalna, nazwana w interfejsie.
+
+**[Zamknięte przez P-OTYLOSC-OCENA-DAWKA, SW 1.1.891:** datę podają wpisy leczenia (pole „Dawka”), bez nowego pola i bez migracji.]
 
 ## Korekta pasm i progu odzysku po przeglądzie piśmiennictwa (P-POSTEPY rata 1b, 2026-09-20)
 
@@ -20442,7 +20448,7 @@ Widok **nie zna żadnego progu ani pasma** — wszystko przychodzi z modelu, i t
 
 - pasma z `zestaw.progi`, etykiety na prawym marginesie **poza obszarem rysowania** (w makiecie linia pacjenta przecinała podpisy — pierwsza uwaga właściciela);
 - linia istotnego odzysku **wyłącznie** przy `odzysk.liniaDoPokazania`;
-- punkt oceny ChPL **wyłącznie** przy `punktDecyzyjny.tydzienOdOdniesienia`, a przy kotwicy nominalnej stopka mówi o założeniu wprost;
+- punkt oceny ChPL **wyłącznie** przy `punktDecyzyjny.tydzienOdOdniesienia`, a przy kotwicy nominalnej stopka mówi o założeniu wprost *(od P-OTYLOSC-OCENA-DAWKA, SW 1.1.891: jedno zdanie z datą i dawką z wpisów albo z powodem braku znacznika)*;
 - okres zwiększania dawki jako zacieniony pas;
 - kolor niosą **zdarzenia**, nie pasma: zielony — wyjście z otyłości, czerwony — istotny odzysk, bursztynowy — utrata pasma.
 
@@ -20463,7 +20469,7 @@ SW 1.1.11 → **1.1.12**; trzy nowe pliki na ośmiu stronach i w precache, `vild
 
 ### Czego ta rata NIE robi
 
-Wykres BMI ze strefami klas i kamienie milowe to **rata 3**; dwa warianty wydruku — **rata 4**. Punkt decyzyjny liraglutydu nadal stoi na kotwicy nominalnej, bo rekord nie zapisuje rzeczywistej daty osiągnięcia dawki podtrzymującej (otwarte od P-KOTWICA).
+Wykres BMI ze strefami klas i kamienie milowe to **rata 3**; dwa warianty wydruku — **rata 4**. Punkt decyzyjny liraglutydu nadal stoi na kotwicy nominalnej, bo rekord nie zapisuje rzeczywistej daty osiągnięcia dawki podtrzymującej (otwarte od P-KOTWICA). **[Zamknięte przez P-OTYLOSC-OCENA-DAWKA, SW 1.1.891: datę podają wpisy leczenia.]**
 
 ## Wykres BMI ze strefami klas i kamienie milowe (P-POSTEPY rata 3, SW 1.1.13, 2026-09-20)
 
@@ -20523,7 +20529,7 @@ SW 1.1.12 → **1.1.13**; `vilda_postepy_doroslego.js?v=1→2`, `vilda_postepy_d
 
 ### Co zostaje
 
-Rata 4: dwa warianty wydruku do wyboru. Otwarte od P-KOTWICA: rekord nadal nie zapisuje rzeczywistej daty osiągnięcia dawki podtrzymującej, więc punkt oceny liraglutydu stoi na kotwicy nominalnej — nazwanej w interfejsie.
+Rata 4: dwa warianty wydruku do wyboru. Otwarte od P-KOTWICA: rekord nadal nie zapisuje rzeczywistej daty osiągnięcia dawki podtrzymującej, więc punkt oceny liraglutydu stoi na kotwicy nominalnej — nazwanej w interfejsie. **[Zamknięte przez P-OTYLOSC-OCENA-DAWKA, SW 1.1.891: datę podają wpisy leczenia.]**
 
 ## Dwa warianty wydruku postępów (P-POSTEPY rata 4, SW 1.1.14, 2026-09-20)
 
@@ -20541,7 +20547,7 @@ Rata 4: dwa warianty wydruku do wyboru. Otwarte od P-KOTWICA: rekord nadal nie z
 | tabela pomiarów | nie | tak |
 | kamienie milowe | tak, **bez punktu oceny wg ChPL** | tak, komplet |
 | nazwa leku, wiek | nie | tak |
-| stopka | jedno zdanie, że wykres nie zastępuje porady | pasma i ich źródło, próg odzysku, zastrzeżenie o kotwicy nominalnej, ostrzeżenia modelu |
+| stopka | jedno zdanie, że wykres nie zastępuje porady | pasma i ich źródło, próg odzysku, zastrzeżenie o kotwicy nominalnej *(od P-OTYLOSC-OCENA-DAWKA, SW 1.1.891: zdanie o terminie oceny)*, ostrzeżenia modelu |
 
 **Dlaczego pacjent nie dostaje punktu ChPL.** „Po 12 tygodniach dawki podtrzymującej ocenić, czy ubytek sięgnął 5 % — inaczej odstawić" to reguła decyzji lekarza o leku, nie informacja, z którą pacjent ma wyjść z gabinetu. Kartka dla pacjenta pokazuje jego własne liczby; kartka do dokumentacji pokazuje także, na jakiej podstawie lekarz decyduje.
 
@@ -20575,7 +20581,7 @@ SW 1.1.13 → **1.1.14**; nowy `vilda_postepy_doroslego_wydruk.js?v=1`, `vilda_p
 
 ### Co zostaje decyzją właściciela
 
-- **Rekord nadal nie zapisuje rzeczywistej daty osiągnięcia dawki podtrzymującej.** Punkt oceny liraglutydu stoi na kotwicy nominalnej — nazwanej i w interfejsie, i w stopce wariantu klinicznego. Dopisanie tej daty do monitora otyłości to osobna decyzja.
+- **Rekord nadal nie zapisuje rzeczywistej daty osiągnięcia dawki podtrzymującej.** Punkt oceny liraglutydu stoi na kotwicy nominalnej — nazwanej i w interfejsie, i w stopce wariantu klinicznego. Dopisanie tej daty do monitora otyłości to osobna decyzja. **[Zamknięte przez P-OTYLOSC-OCENA-DAWKA, SW 1.1.891: datę podają wpisy leczenia, bez nowego pola.]**
 - **Akceptacja kliniczna treści obu kartek** — zwłaszcza tego, że wariant dla pacjenta świadomie pomija regułę ChPL.
 - Plan P-POSTEPY po tej racie jest zamknięty.
 ## Kliknięcie ściga się z płynnym przewijaniem i z domykaniem układu (P-BRAMKI-4, 2026-09-20)
@@ -22255,7 +22261,8 @@ podano inaczej).**
   „Saxenda dorośli”), karta „Włączenie: brak punktu” + nota, „Masa w 1. punkcie 100 kg”, „Redukcja masy −2,0 kg −2,0 %
   od 1. punktu”, „Czas od 1. punktu 16 tyg.”. Na bazie: „odstawić”.
 - OB-1K (kontrola): to samo z pierwszym punktem „Włączenie” → „odstawić”, „nominalnego czasu zwiększania dawki”,
-  „Masa przy włączeniu 100 kg”, „Redukcja do oceny” — jak dotąd (przechodzi też na bazie).
+  „Masa przy włączeniu 100 kg”, „Redukcja do oceny” — jak dotąd (przechodzi też na bazie). *(Od P-OTYLOSC-OCENA-DAWKA, SW 1.1.891: zamiast zdania
+  o czasie nominalnym — „po 16 tyg. stosowania dawki podtrzymującej”, bo 3,0 mg jest we wpisie od Włączenia.)*
 - OB-2: Mysimba 104 → 98,5 kg w 17 tyg., bez startu → werdykt wstrzymany (na bazie „kontynuować”).
 - OB-3: Wegovy, 15 lat, 82 → 80 kg w 8 tyg., bez startu → werdykt wstrzymany, bez „Trwa zwiększanie dawki”, ΔBMI-SDS
   „od 1. punktu”.
@@ -22290,8 +22297,8 @@ tego PR); `tests/fixtures/wersje-zasobow.json` odświeżony.
 - Tabela monitora liczy redukcje od pierwszego startu w całej historii — dla wznowionego kursu inaczej niż panel Karty
   (decyzja „bez nowych liczb” w monitorze).
 - Zakładka „Postępy” dorosłego bierze pierwszy start w historii (bez pojęcia kursu).
-- Znane wcześniej: kotwica dawki podtrzymującej zawsze nominalna (`weeksFromAnchor` nie jest przekazywane); werdykt
-  ocenia ostatni punkt, a nie redukcję w chwili okna.
+- Znane wcześniej: kotwica dawki podtrzymującej zawsze nominalna (`weeksFromAnchor` nie jest przekazywane) *(od
+  P-OTYLOSC-OCENA-DAWKA, SW 1.1.891: z dawki we wpisach)*; werdykt ocenia ostatni punkt, a nie redukcję w chwili okna.
 
 ## Cykle leczenia otyłości — rata 1: wspólna funkcja cykli i reguły w monitorze (P-OTYLOSC-CYKLE rata 1, SW 1.1.130, `vilda_cykle_leczenia.js` 1, `obesity_therapy_monitor.js` 23, 2026-09-30)
 
@@ -22476,6 +22483,8 @@ brzmi werdykt.
    „Cykl zakończony DD.MM.RRRR — ocena na dzień Zakończenia, bez zaleceń na dziś.”. Pozostałe tytuły (np. „Ocena kliniczna
    — brak twardego progu SmPC”) zostają, z tym samym początkiem opisu. Dotąd zakończone leczenie dostawało „Odpowiedź
    wystarczająca — kontynuować leczenie” albo „… wg ChPL odstawić i ponownie ocenić” / „Przed oknem oceny — oceń po …”.
+   *(Od P-OTYLOSC-OCENA-DAWKA, SW 1.1.891: gdy z dawek we wpisach nie wynika ocena, tytuł brzmi „Cykl zakończony — bez oceny wg ChPL”,
+   a gdy dawkę zmniejszono po pełnych 12 tygodniach — np. „Cykl zakończony — dawkę 3,0 mg zmniejszono po pełnych 12 tyg.”.)*
 3. **Wykres i kafelki panelu per cykl.** Wykres „Dawka a przebieg leczenia” pokazuje punkty ocenianego cyklu; dotąd —
    wszystkie punkty ze wszystkich kursów. Kafelki i werdykt bieżącego cyklu — liczby jak dotąd (bieżący cykl = dotychczasowy
    bieżący kurs z P-OTYLOSC-BEZ-STARTU: ta sama granica, Zakończenie).
@@ -22505,7 +22514,7 @@ brzmi werdykt.
 | CK-4 | tylko cykl 1 (zakończony) | „Cykl zakończony — odpowiedź była wystarczająca wg ChPL”, bez przełącznika | „Odpowiedź wystarczająca — kontynuować leczenie” |
 | CK-5 | stary zapis: W 12.01.2024 104, K 12.04.2024 99, W 03.05.2024 99, K 01.09.2024 96 (Saxenda) | „Zapis cyklu wymaga uporządkowania — ocena wg ChPL wstrzymana”, bez „Redukcja do oceny”; nota na karcie; kafelki opisowe od 104 kg (−7,7%) | „Odpowiedź wystarczająca — kontynuować leczenie” (−7,7% od 104 kg po 29 tyg. dawki podtrzymującej) |
 | CK-6 | Saxenda: W 12.01.2024 104, K 12.03.2024 102, Z 10.05.2024 101 | „Cykl zakończony — odpowiedź była niewystarczająca wg ChPL” (−2,9%, okno 16 tyg.) | „Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić” |
-| CK-7 | Saxenda: W 12.01.2024 104, Z 23.02.2024 102 | „Cykl zakończony przed oknem oceny”, opis „Cykl zakończony 23.02.2024 — …” | „Przed oknem oceny — oceń po …” |
+| CK-7 | Saxenda: W 12.01.2024 104, Z 23.02.2024 102 | „Cykl zakończony przed oknem oceny”, opis „Cykl zakończony 23.02.2024 — …” *(od P-OTYLOSC-OCENA-DAWKA, SW 1.1.891: najpierw powód z dawki we wpisach)* | „Przed oknem oceny — oceń po …” |
 
 **Testy.** `tests/e2e/karta-otylosc-cykle-rata-3.spec.mjs` 5 (prawdziwa Karta pacjenta z sejfem testowym: CK-1–CK-3,
 CK-5, CK-4, CK-6 i CK-7, telefon 390 px bez poziomego przewijania). Zaktualizowane: `karta-otylosc-bez-punktu-wlaczenia.spec.mjs`
@@ -47872,7 +47881,8 @@ mierzyć dzieci, a dorośli już wcale nie rosną.” Po analizie i makiecie (za
 **Punkt oceny wg ChPL (`ObesityResponseCriteria.punktOceny`, `tygodnieOceny`).** Dla grup ocenianych z BMI (Wegovy
 12–17 l.: redukcja BMI ≥ 5 %; Saxenda 6–11 i 12–17 l.: BMI lub BMI z-score) punkt oceny to:
 - **„ostatni”** — ostatni punkt, jak dotąd, gdy ma BMI albo gdy okno oceny w ostatnim punkcie jeszcze się nie otworzyło
-  (stan „Przed oknem oceny” jak dotąd);
+  (stan „Przed oknem oceny” jak dotąd) *(od P-OTYLOSC-OCENA-DAWKA, SW 1.1.891: „Za wcześnie na ocenę”, a okno — tu i niżej — liczy się od dawki
+  we wpisach)*;
 - **„ostatni-ze-wzrostem”** — ostatni punkt nie ma wzrostu, okno trwa, a ostatni punkt ze wzrostem też leży w oknie:
   ocena (BMI %, ΔbmiSDS, tygodnie) z tego punktu; werdykt dostaje dopisek „Ocena z wpisu DD.MM.RRRR — ostatniego ze
   wzrostem; nowsze wpisy nie mają wzrostu.”;
@@ -47881,7 +47891,8 @@ mierzyć dzieci, a dorośli już wcale nie rosną.” Po analizie i makiecie (za
   że u rosnącego dziecka redukcja masy zaniża redukcję BMI i nie zastępuje kryterium ChPL);
 - **„brak-wzrostu-wlaczenia”** — okno trwa, a Włączenie (stary zapis) nie ma wzrostu: werdykt wstrzymany z prośbą
   o uzupełnienie wzrostu Włączenia.
-Okno ocenia ta sama funkcja kotwicy co `evaluate` (P-KOTWICA; także nominalny czas zwiększania dawki). Tygodnie liczą się
+Okno ocenia ta sama funkcja kotwicy co `evaluate` (P-KOTWICA; także nominalny czas zwiększania dawki) *(od
+P-OTYLOSC-OCENA-DAWKA, SW 1.1.891: `oknoOceny`, z dawki we wpisach)*. Tygodnie liczą się
 jak w Karcie: z dat obu punktów, a bez nich z różnicy wieku × 4,345. BMI punktu jak w Karcie (`An`): z masy i wzrostu,
 a bez nich z zapisanego BMI. Dorośli (ocena z masy — Saxenda, Mysimba — albo kliniczna — Wegovy, Mounjaro) i cykl bez
 Włączenia: bez zmian. **Progi, okna, kotwice i zdania ChPL bez zmian** (P-CHPL, P-KOTWICA).
@@ -47904,6 +47915,9 @@ Włączenia: bez zmian. **Progi, okna, kotwice i zdania ChPL bez zmian** (P-CHPL
 
 **Przypadki syntetyczne** (dane fikcyjne; przykład z makiety: Testowa Zuzanna, 13 l., Wegovy; Włączenie 14.04.2026
 80,0 kg, 160,0 cm; okno Wegovy 12–17 l. od 28. tyg. = 27.10.2026):
+
+*(Od P-OTYLOSC-OCENA-DAWKA, SW 1.1.891, WZ-7 wymaga jeszcze wpisu z 2,4 mg co najmniej 12 tygodni przed oceną, w testach 04.08.2026; bez niego Karta
+pokazuje „Za wcześnie na ocenę”. W WZ-9 bez tego wpisu ocena jest ta sama, ale zdanie liczy tygodnie leczenia.)*
 
 | Przypadek | Wejście | Oczekiwany wynik | Przed zmianą |
 |---|---|---|---|
@@ -48166,7 +48180,8 @@ PO-8), a wpis usunięty na obu urządzeniach zniknie z leczenia i z oceny (PO-7)
      cyklu, także gdy różni się tylko komentarz. Przy konflikcie było tak dotąd.
    - Gdy okno ma datę (dzieci), czeka, gdy dowolna wersja wpisu leży w oknie, a poza oknem — gdy wybór innej wersji by ją zmienił.
      Karta sprawdza to wprost: układa listę z każdą z pozostałych wersji (`zInnaWersja`; także gdy dwie treści mają ten sam
-     numer wersji), dzieli ją na cykle i porównuje to, od czego zależy ocena (kryterium, niezgodności zapisu, Włączenie, Zakończenie, punkt oceny; `Ob_dzOcena`). Czeka więc także przy
+     numer wersji), dzieli ją na cykle i porównuje to, od czego zależy ocena (kryterium, niezgodności zapisu, Włączenie, Zakończenie, punkt oceny; `Ob_dzOcena`)
+     *(od P-OTYLOSC-OCENA-DAWKA, SW 1.1.891: także stan i datę okna, więc mogą ją wstrzymać wersje różniące się samą dawką)*. Czeka więc także przy
      dwóch wersjach Włączenia, przy wersji z innym lekiem i przy wersji Zakończenia. Dwie wersje, przy których ocena jest ta sama
      (Kontynuacja sprzed okna; Włączenie, gdy okno się jeszcze nie zaczęło albo gdy innych wpisów nie ma), niczego nie wstrzymują.
    - U wszystkich czeka też przy konflikcie, który zmienia koniec poprzedniego cyklu (Zakończenie w jednej z wersji usunięte,
@@ -49494,7 +49509,8 @@ wpisów i bez obowiązkowej jednostki.
 
 **Zapis bez zmian.** Dawka zapisuje się tak, jak ją wpisano. Z tekstu dawki liczy tylko wykres dawki w Karcie (pierwsza
 liczba, przecinek albo kropka — `El` w `vilda_auth_ui.js`); ocena wg ChPL dawki nie czyta (kotwica dawki
-podtrzymującej nie jest podawana — okno liczy się od czasu nominalnego). Zmiana dotyczy tylko widoku i wpisywania.
+podtrzymującej nie jest podawana — okno liczy się od czasu nominalnego) *(zastąpione przez P-OTYLOSC-OCENA-DAWKA, SW 1.1.891: ocena
+czterech grup czyta dawkę; tekstu, który nie jest jedną liczbą, nie zgaduje, tylko prosi o poprawę)*. Zmiana dotyczy tylko widoku i wpisywania.
 
 **Widok** — `VildaDziennikOtylosci.dawkaPL`: kropka dziesiętna między cyframi → przecinek („0.25” → „0,25”), reszta
 tekstu bez zmian. Używają jej:
@@ -49759,7 +49775,7 @@ Jak to zrobiono w kodzie:
 | Mounjaro, 15 lat, 80 kg / 170 cm | „Informacje dodatkowe”: „Tirzepatyd (Mounjaro) nie jest zarejestrowany do leczenia otyłości < 18 r.ż. (ChPL, pkt 4.1).” i „Brak wskazania w kontroli masy ciała poniżej 18 lat (ChPL, pkt 4.1).”; w „Zaleceniach” bez zdania o przewodzie pokarmowym |
 
 **Nie sprawdzono / poza zakresem.**
-- Mysimba — werdykt Karty bez zmian (moduł sprzed i po zmianie, 40 lat: 16 tyg./−6% → pass; 20, 30 i 52 tyg./−4% →
+- Mysimba — werdykt Karty bez zmian *(od P-OTYLOSC-OCENA-DAWKA, SW 1.1.891: „odstawić” od 112. dnia, nie od 109.)* (moduł sprzed i po zmianie, 40 lat: 16 tyg./−6% → pass; 20, 30 i 52 tyg./−4% →
   fail-stop; 60 tyg./−6% → pass). Od 16. tygodnia Karta ocenia ostatni pomiar progiem 5% z `hardStop`; po roku to reguła
   z pkt 4.2. Werdykt „wg ChPL odstawić” zapada też między 16. tygodniem a rokiem u pacjenta, który próg po 16 tygodniach
   spełnił, a potem przybrał — ChPL przewiduje w tym okresie weryfikację raz w roku. Stan sprzed tego PR. Decyzja
@@ -50144,6 +50160,268 @@ siatki „Zaleceń” w przeglądarce bez zmian.
 
 **Wpływ kliniczny.** Brak: żadna wartość, tekst ani obliczenie w aplikacji się nie zmienia. Zgodność z ChPL nie oznacza
 walidacji klinicznej.
+
+## Leczenie otyłości — ocena odpowiedzi od dawki we wpisach (P-OTYLOSC-OCENA-DAWKA, Z32, SW 1.1.891, `obesity_response_criteria.js` 8, `vilda_auth_ui.js` 638, `vilda_cykle_leczenia.js` 23, `vilda_postepy_doroslego.js` 12, `vilda_postepy_doroslego_ui.js` 9, `vilda_postepy_doroslego_wydruk.js` 7, 2026-12-24)
+
+**Zmiana kliniczna: TAK.** Zmienia się dzień, od którego aplikacja może napisać „odstawić”, i teksty przed tym dniem. Dotyczy Wegovy
+u osób 12–17 lat, Saxendy w każdym wieku i Mysimby. Progi (5% masy, 5% BMI, 4% BMI lub Z-score BMI), 12 i 16 tygodni oraz populacje się
+nie zmieniają. Kierunek przyjął właściciel 2026-12-23 (Z32 w `docs/OTYLOSC_DO_KARTY_PLAN.md`), a 2026-12-24 rozstrzygnął trzy pytania
+(na końcu wpisu). **Do jego akceptacji klinicznej w PR zostają brzmienia i tabela przypadków.** W kodzie i testach ta zmiana ma nazwę
+P-OCENA-OD-DAWKI.
+
+**Problem.** ChPL Wegovy (12–17 lat) i Saxendy ocenia leczenie po 12 tygodniach stosowania dawki podtrzymującej. Aplikacja nie czytała dawki
+z wpisów. Zakładała, że pacjent zwiększał ją dokładnie wg schematu: Saxenda 4 tygodnie (ocena od 16. tygodnia leczenia), Wegovy 12–17 lat
+16 tygodni (ocena od 28. tygodnia). U pacjenta, który zwiększał dawkę wolniej, zatrzymał się na niższej albo ją zmniejszył, „odstawić” padało
+za wcześnie. Zdanie P-KOTWICY, że założenie „myli się w stronę ostrożniejszą”, było prawdziwe tylko dla szybszego zwiększania dawki.
+Przy Mysimbie okno liczy się od Włączenia, ale tygodnie były zaokrąglane, więc „odstawić” padało już 109. dnia, a nie po pełnych 16 tygodniach.
+
+**Źródła.** ChPL ze stron EMA, wersja polska, pobrane 2026-12-23 (rozmiary i skróty plików: P-OTYLOSC-LEKI-DANE, wyżej).
+
+| Dokument | Miejsce | Treść |
+|---|---|---|
+| Wegovy, 26.10.2026 | 4.1, młodzież od 12 lat | „Leczenie produktem Wegovy należy przerwać i poddać ocenie, jeżeli u nastoletnich pacjentów nie stwierdzono zmniejszenia wartości wskaźnika BMI o co najmniej 5% po 12 tygodniach stosowania produktu w dawce 2,4 mg lub w maksymalnej dawce tolerowanej przez pacjenta.” |
+| Wegovy, 26.10.2026 | 4.2 | dawkę zwiększa się „w czasie 16 tygodni”; przy poważnych objawach ze strony przewodu pokarmowego można opóźnić zwiększenie albo wrócić do poprzedniej dawki; u młodzieży „do 2,4 mg (dawka podtrzymująca) lub do maksymalnej dawki tolerowanej przez pacjenta. Nie jest zalecane stosowanie dawek większych niż 2,4 mg na tydzień.” |
+| Saxenda, 31.07.2025 | 4.1, dorośli | „Należy przerwać leczenie, jeżeli po 12 tygodniach stosowania produktu Saxenda w dawce 3,0 mg na dobę u pacjenta nie stwierdzono zmniejszenia początkowej masy ciała o co najmniej 5%.” (bez słów o dawce tolerowanej) |
+| Saxenda, 31.07.2025 | 4.1, 6–11 i 12–17 lat | przerwać i poddać ocenie, gdy BMI lub Z-score BMI nie zmniejszyły się o co najmniej 4% po 12 tygodniach „w dawce 3,0 mg na dobę lub w maksymalnej dawce tolerowanej przez pacjenta”; dla 12–17 lat polska wersja mówi „BMI z jednym odchyleniem standardowym”, a angielska „BMI z-score” |
+| Saxenda, 31.07.2025 | 4.2 | cztery tygodnie zwiększania dawki; „Jeśli przez kolejne dwa tygodnie po zwiększeniu dawki produkt jest źle tolerowany, należy rozważyć zakończenie leczenia.” |
+| Mysimba, 07.10.2026 | 4.1 | „Produkt leczniczy Mysimba należy odstawić po 16 tygodniach stosowania, jeśli masa ciała pacjenta nie uległa obniżeniu o co najmniej 5% początkowej masy ciała” |
+
+ChPL nie określa, jak rozpoznać maksymalną dawkę tolerowaną, jak liczyć 12 tygodni po przerwie lub powrocie do dawki ani co zrobić, gdy po
+pełnych 12 tygodniach dawkę zmniejszono albo leczenie przerwano. Reguły 1, 2, 4 i 6 niżej są więc decyzją aplikacji, a nie cytatem.
+
+**Populacja i jednostki.** Cztery grupy z oceną od dawki: Wegovy 12–17 lat, Saxenda 6–11 lat, Saxenda 12–17 lat, Saxenda dorośli. Dawki w mg
+(Wegovy raz na tydzień: 2,4 albo 7,2; Saxenda raz na dobę: 3,0). Tydzień to 7 dni, a 12 tygodni to pełne 84 dni liczone z dat wpisów. Mysimba
+u dorosłych: 16 tygodni to pełne 112 dni od Włączenia, dawka nie ma tu znaczenia. **Bez zmian:** Wegovy u dorosłych i Mounjaro (ChPL bez progu).
+
+**Reguły** (`ObesityResponseCriteria.oknoOceny`, dla Mysimby `oknoOdWlaczenia`; wynik jest wspólny dla Karty, okna „+ Kontynuacja” i „Postępów”):
+
+1. 12 tygodni liczy się od pierwszego wpisu z dawką podtrzymującą w ostatnim nieprzerwanym okresie. Niższa dawka przerywa okres. Po powrocie do
+   pełnej dawki 12 tygodni liczy się od nowa, także wtedy, gdy wcześniej minęło już pełne 12 tygodni. Pusta dawka okresu nie przerywa.
+2. Dawka wpisana na wizycie oceny obowiązuje od tego dnia, więc nie kasuje 12 tygodni, które już minęły (także „0 mg” przy Zakończeniu). Gdy na
+   następnych wizytach dawka jest nadal niższa, wynik tamtego okresu nie ginie. Karta podaje, kiedy minęło 12 tygodni, jaka była zmiana masy lub
+   BMI i czy próg był osiągnięty, a o leczeniu decyduje lekarz. Wynik pochodzi z wpisu, na którym dawkę zmniejszono; u dziecka bez wzrostu na
+   tym wpisie — z ostatniego wcześniejszego wpisu ze wzrostem, jeżeli 12 tygodni już wtedy minęło. Tak samo jest, gdy dawkę zmniejszono przed
+   terminem ze schematu (reguła 3): wynik pokazuje się od tego terminu, a „minęło” mówi o 12 tygodniach od wpisu z dawką. Gdy 12 tygodni jeszcze
+   nie minęło, zmniejszenie dawki kończy okres od razu. Ostatnia dawka „0 mg” to przerwa w leczeniu, a nie niższa dawka: liczy się tak samo, ale
+   tytuł, pigułka i zdania mówią o przerwie.
+3. Ocena nie pada wcześniej niż dotąd: najwcześniej w 16. tygodniu leczenia (Saxenda) albo w 28. (Wegovy 12–17 lat).
+4. Dziecko lub nastolatek na tej samej niższej dawce co najmniej 84 dni, po terminie wg schematu: nie „za wcześnie” i nie „odstawić”, tylko
+   „ocenia lekarz”, ze zdaniem ChPL o maksymalnej dawce tolerowanej. Te 84 dni liczą się od pierwszego wpisu z tą dawką do ostatniego wpisu
+   z jakąkolwiek dawką. Gdy minęły, a wpisu z tego czasu nie ma, Karta prosi o wpis z pomiarem; ta prośba ma pierwszeństwo przed prośbą
+   o poprawienie starszego wpisu (reguła 5). Dorosły na Saxendzie poniżej 3,0 mg: „za wcześnie na ocenę”; po czterech tygodniach leczenia także
+   zdanie ChPL o złej tolerancji.
+5. Gdy z wpisów nie wiadomo, od kiedy pacjent stosuje dawkę, Karta prosi o uzupełnienie i nigdy nie pisze wtedy „odstawić”. Dzieje się tak, gdy
+   dawki są puste albo nieczytelne; gdy wpis nie ma daty, a także z wieku nie wynika pełne 12 tygodni; oraz gdy po terminie wg schematu
+   od niższej dawki minęły co najmniej 84 dni i są po niej same puste pola (u dorosłego liczone od ostatniego wpisu z dawką, u dziecka od
+   pierwszego wpisu z tą dawką). Po zmniejszeniu dawki i u dziecka na tej samej niższej dawce tak samo: gdy nieczytelna dawka albo brak daty
+   (także przy Włączeniu) nie pozwala wykluczyć, że pełne 12 tygodni minęło, Karta nie pisze „za wcześnie”, tylko prosi o poprawienie tego wpisu,
+   również na następnych wizytach. Gdy pełnej dawki nie ma w żadnym czytelnym wpisie, a któryś jest nieczytelny (np. „3,0 mg, nudności”), Karta
+   i „Postępy” podają ten wpis zamiast pisać, że dawki nie ma albo jej nie osiągnięto.
+6. Próg osiągnięty daje „kontynuować leczenie” w tych samych przypadkach co dotąd. Jeżeli 12 tygodni pełnej dawki jeszcze nie minęło, zdanie
+   liczy tygodnie leczenia, a nie dawki.
+7. Dawkę czyta się tylko wtedy, gdy cały tekst to jedna liczba, z opcjonalnym „1 x”, „mg”, „s.c.” i częstością (np. „3,0 mg / dobę”,
+   „3,0 mg 1x dz.”, „2,4 mg s.c. 1x/tydz.”). Nieczytelne są m.in. „1,8 → 3,0 mg”, „bez zmian”, „3 tyg.” i „1,7 mg (maks. tolerowana)”.
+   Prośba o poprawienie zapisu nie podaje liczby, bo czytałaby się jak podpowiedź dawki. Liczba większa niż dawka podtrzymująca i spoza ChPL
+   (np. „30 mg”) to pomyłka w liczbie, więc Karta pisze wprost, że takiej dawki nie ma w ChPL. Z kilku dawek z jednego dnia liczy się ostatnia.
+8. O wzrost dziecka Karta prosi dopiero, gdy minęło 12 tygodni pełnej albo tej samej niższej dawki. Gdy na wizycie bez wzrostu dawkę zmniejszono
+   albo leczenie przerwano, Karta nie prosi o późniejszy pomiar: pisze, że wynik da się policzyć tylko ze wzrostu zmierzonego najpóźniej tego dnia.
+9. Nastolatek na Wegovy 7,2 mg: termin i wynik jak przy 2,4 mg (zmiana 2,4 na 7,2 mg nie zaczyna liczenia od nowa). Karta nie nazywa tej dawki
+   podtrzymującą i dopisuje w „Analizie”, że ChPL nie zaleca u młodzieży dawek większych niż 2,4 mg na tydzień. Po zmniejszeniu dawki tytuł nazywa
+   dawkę pełnego okresu: 7,2 mg, gdy była tylko ona, a 2,4 mg, gdy w tym okresie zmieniono 2,4 na 7,2 mg.
+10. Mysimba: „odstawić” najwcześniej 112. dnia od Włączenia. „Kontynuować leczenie” pada w tych samych dniach co dotąd. Gdy 112 dni minęło, a wpisu
+    z tego czasu nie ma, Karta prosi o wpis z pomiarem (tylko w trwającym cyklu). Bez dat liczy się pewny czas z wieku: od 5 miesięcy różnicy
+    ocena jest, przy 4 miesiącach nie wiadomo, czy minęło 16 tygodni, więc Karta prosi o datę, a przy 3 miesiącach pisze „przed oknem oceny”.
+
+**Co widzi lekarz** (Karta pacjenta; pigułka jest na pasku leczenia):
+
+| Sytuacja | Tytuł | Pigułka |
+|---|---|---|
+| dawka podtrzymująca krócej niż 12 tygodni | „Za wcześnie na ocenę — oceń od DD.MM.RRRR” | „⏳ oceń od DD.MM.RRRR” |
+| termin minął, a wpisu z tego czasu nie ma (także Mysimba) | „Czas na ocenę wg ChPL — dodaj wpis z pomiarem” | „⏳ oceń teraz (od DD.MM.RRRR)”; u dziecka na niższej dawce „⏳ oceń teraz” |
+| dawki podtrzymującej nie ma we wpisach albo zmniejszono ją lub przerwano leczenie przed upływem 12 tygodni | „Za wcześnie na ocenę” | „⏳ za wcześnie na ocenę” |
+| dziecko lub nastolatek co najmniej 12 tygodni na niższej dawce | „Dawki 2,4 mg nie osiągnięto — ocenia lekarz” albo „Dawkę 2,4 mg zmniejszono — ocenia lekarz”; gdy pełnej dawki nie ma w czytelnych wpisach, a któryś jest nieczytelny: „Niższa dawka — ocenia lekarz” | „⚖️ niższa dawka — ocenia lekarz” |
+| dawkę zmniejszono po pełnych 12 tygodniach, następne wizyty (każdy wiek), próg nieosiągnięty w dniu wizyty | „Dawkę 3,0 mg zmniejszono — ocenia lekarz” i wynik tamtego okresu | „⚖️ niższa dawka — ocenia lekarz” |
+| leczenie przerwano („0 mg”) po pełnych 12 tygodniach, następne wizyty, próg nieosiągnięty w dniu wizyty | „Leczenie przerwano po pełnych 12 tyg. — ocenia lekarz” i wynik tamtego okresu | „⚖️ przerwa — ocenia lekarz” |
+| dawki puste albo jedna niższa sprzed co najmniej 12 tygodni, a potem puste pola | „Za mało danych do oceny” | „⏳ uzupełnij dawkę” |
+| dawka nieczytelna albo spoza ChPL, także we wcześniejszym wpisie, gdy od niego zależy ocena | „Za mało danych do oceny” | „⏳ popraw dawkę” |
+| wpis bez daty (także Mysimba) / daty dwóch wpisów nie po kolei (zdarza się, gdy inny wpis nie ma daty) | „Za mało danych do oceny” | „⏳ uzupełnij datę” / „⏳ sprawdź daty” |
+| 12 tygodni minęło | „Odpowiedź wystarczająca — …” albo „Odpowiedź niewystarczająca — …”, jak dotąd | jak dotąd |
+| cykl zakończony przed upływem 12 tygodni dawki | „Cykl zakończony przed oknem oceny” | brak |
+| cykl zakończony po zmniejszeniu dawki albo przerwie, gdy pełne 12 tygodni już było | „Cykl zakończony — dawkę 3,0 mg zmniejszono po pełnych 12 tyg.” albo „Cykl zakończony — leczenie przerwano po pełnych 12 tyg.” i wynik tamtego okresu | brak |
+| cykl zakończony, brak podstaw do oceny | „Cykl zakończony — bez oceny wg ChPL” i powód | brak |
+| Mysimba przed 112. dniem | „Przed oknem oceny — oceń po 16 tyg.”; od 109. dnia opis podaje też dzień: „Pełne 16 tyg. od Włączenia: DD.MM.RRRR.” | „⏳ oceń po 16 tyg.” |
+
+Saxenda 6–17 lat, gdy BMI nie spadło o 4%, ale spada bmiSDS: decyzja dalej należy do lekarza, a zdanie brzmi „ChPL: BMI lub Z-score BMI
+o ≥ 4%. Procent Z-score jest mylący przy wartościach bliskich zera, więc aplikacja go nie rozstrzyga — decyzja lekarza.” Dotąd zdanie
+brzmiało „ChPL nie podaje bezwzględnego progu dla z-score” i pomijało te 4%. Gdy dawkę zmniejszono po pełnych 12 tygodniach, a zmiany bmiSDS
+z tego czasu nie policzono (np. po 18. urodzinach), Karta nie pisze, że ChPL każe przerwać leczenie: podaje, że bmiSDS nie policzono, i to samo zdanie. Tak samo zmienił się opis progu obok: „redukcja BMI lub Z-score BMI
+o ≥4% po 12 tyg. dawki 3,0 mg/d (lub maks. tolerowanej) — inaczej odstawić i ponownie ocenić” zamiast „bez progu bezwzględnego”.
+
+**Dwie wersje wpisu.** Ocena czeka na wybór wersji także wtedy, gdy wersje różnią się samą dawką, a zmieniałoby to wynik albo termin oceny.
+Dotyczy to też wyniku pełnego okresu, po którym dawkę zmniejszono, i wersji, z których jedna mówi o przerwie („0 mg”), a druga o niższej dawce.
+**„+ Kontynuacja”.** Podpowiedź o wzroście odświeża się też po zmianie dawki. Przy niższej dawce dziecka mówi, że odpowiedź ocenia lekarz, chyba że próg
+jest osiągnięty. Gdy dawkę zmniejsza się na tej wizycie, a wzrostu z okna oceny nie ma, podpowiedź mówi, że bez niego nie da się policzyć wyniku 12 tygodni.
+
+**„Postępy” dorosłego (Saxenda).** Znacznik oceny stoi w dniu, który podaje Karta; dotąd zawsze w 16. tygodniu. Pas „zwiększanie dawki”
+kończy się na pierwszym wpisie z 3,0 mg. W pierwszych czterech tygodniach leczenia termin jest opisany jako „najwcześniej”. Po zmniejszeniu dawki
+albo przerwie po pełnych 12 tygodniach znacznik zostaje w dniu, w którym one minęły. Gdy terminu nie da się podać, znacznika nie ma, a panel i kartka
+do dokumentacji mówią dlaczego, podając ten sam powód co Karta. Kartka dla pacjenta ma te same teksty co dotąd i nadal nie pokazuje oceny; zmienia się na
+niej tylko szary pas „zwiększanie dawki”. Dotąd miał zawsze 4 tygodnie; teraz kończy się na pierwszym wpisie z 3,0 mg, a nie ma go, gdy
+terminu oceny nie da się podać, gdy pacjent wrócił do 3,0 mg po przerwie lub mniejszej dawce albo gdy 3,0 mg wpisano już przy Włączeniu. Znacznik Mysimby
+stoi, jak dotąd, w 16. tygodniu.
+
+**Przypadki.** Dane fikcyjne; Włączenie zawsze 05.01.2026. Obie kolumny z tekstem wzięto z prawdziwej Karty: „Dotąd” z wersji sprzed zmiany,
+„Teraz” z obecnej, na tych samych wpisach. Podana zmiana masy lub BMI dotyczy ostatniego wpisu, chyba że podano datę.
+„Bez zmian” znaczy: ten sam tytuł, pigułka i liczby; z opisu zniknęło tylko zdanie o założonym czasie zwiększania dawki. „Odstawić” w tabeli to
+tytuł „Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić”.
+
+| Nr | Wpisy | Dotąd | Teraz | Podstawa |
+|---|---|---|---|---|
+| OC-1 | 14 l., Wegovy: 1,7 mg od 11.05, 2,4 mg od 22.06; wizyta 20.07 (28. tydz.), BMI −3,0% | „odstawić i ponownie ocenić”, „po 12 tyg. stosowania dawki podtrzymującej” (naprawdę 4) | „Za wcześnie na ocenę — oceń od 14.09.2026”; „Dawka 2,4 mg we wpisach od 22.06.2026 (4 tyg.).” | 4.1: 12 tyg. w dawce 2,4 mg |
+| OC-2 | jak OC-1, wizyta 13.09 (83 dni na 2,4 mg) | „odstawić” | „Za wcześnie na ocenę — oceń od 14.09.2026” | dzień przed 12 tygodniami |
+| OC-3 | jak OC-1, wizyta 14.09 (84 dni) | „odstawić”, „po 20 tyg.” | „odstawić”, „po 12 tyg.” | 12 tygodni minęło |
+| OC-4 | jak OC-1, dziś jest 14.09, a ostatni wpis z 20.07 | „odstawić” | „Czas na ocenę wg ChPL — dodaj wpis z pomiarem” | termin minął, brak pomiaru |
+| OC-5 | 40 l., Saxenda: 1,2 → 1,8 → 2,4 mg (od 27.04, 16. tydz.), masa −4,0%; 3,0 mg nigdy nie było | „odstawić”, „po 12 tyg. stosowania dawki podtrzymującej” | „Za wcześnie na ocenę”; „We wpisach nie ma dawki 3,0 mg (ostatnia: 2,4 mg).” i zdanie o złej tolerancji | 4.1 dorośli: tylko 3,0 mg; 4.2 |
+| OC-6 | 40 l., Saxenda wg schematu: 3,0 mg od 02.02 (tak samo zapis „3,0 mg 1x dz.”); wizyta 27.04 (84 dni), masa −4,0% | „odstawić” | bez zmian | leczenie wg schematu |
+| OC-7 | jak OC-6, wizyta 26.04 (83 dni) | „odstawić” (111 dni zaokrąglone do 16 tygodni) | „Za wcześnie na ocenę — oceń od 27.04.2026” | pełne 84 dni |
+| OC-8 | 14 l., Wegovy wg schematu: 2,4 mg od 27.04; wizyta 20.07, BMI −3,0% | „odstawić” | bez zmian | leczenie wg schematu |
+| OC-9 | 40 l., Saxenda: 3,0 mg od 30.03; wizyta 27.04, masa −6,0% | „kontynuować leczenie”, „po 12 tyg. stosowania dawki podtrzymującej” | „kontynuować leczenie”, „po 16 tyg. leczenia” | reguła 6 |
+| OC-10 | 40 l., Saxenda: 3,0 mg już przy Włączeniu; masa −3,0%; 30.03 (12. tydz.) i 27.04 (16. tydz.) | „oceń po 12 tyg.”; „odstawić” | „oceń od 27.04.2026”; „odstawić”, „po 16 tyg.” | reguła 3 |
+| OC-11 | 40 l., Saxenda: dawka pusta we wszystkich wpisach; 27.04, masa −4,0% | „odstawić” | „Za mało danych do oceny”, „uzupełnij dawkę” | reguła 5 |
+| OC-12 | 40 l., Saxenda: „1,8 → 3,0 mg” od 02.02 (tak samo „bez zmian” i „0,6–3,0 mg / dobę”); 27.04, masa −4,0% | „odstawić” | „Za mało danych do oceny”, „popraw dawkę”; „Nie odczytano dawki „1,8 → 3,0 mg” z wpisu 27.04.2026. Wpisz samą dawkę z „mg”, bez dopisków; przerwę w leczeniu jako „0 mg”.” | reguły 5 i 7 |
+| OC-13 | 40 l., Saxenda: 3,0 mg od 02.02; ostatni wpis 25.05 z dawką pustą albo „bez zmian”, masa −4,0% | „odstawić” | bez zmian (16 tyg. na 3,0 mg) | 12 tygodni minęło niezależnie od tego wpisu |
+| OC-14 | 14 l., Wegovy: 1,7 mg od 30.03; wizyta 12.10 (28 tyg. na tej dawce), BMI −3,0% | „odstawić”, „po 24 tyg. stosowania dawki podtrzymującej” | „Dawki 2,4 mg nie osiągnięto — ocenia lekarz” i zdanie ChPL o maksymalnej dawce tolerowanej | 4.1: „lub w maksymalnej dawce tolerowanej” |
+| OC-15 | jak OC-14, ale 1,7 mg dopiero od 03.08 (10 tyg.) | „odstawić” | „Za wcześnie na ocenę” | niecałe 12 tygodni także na niższej dawce |
+| OC-16 | jak OC-14, BMI −6,0% | „kontynuować leczenie” | „kontynuować leczenie”, „po 40 tyg. leczenia” | reguła 6 |
+| OC-17 | 14 l., Saxenda: 2,4 mg od 30.03; 12.10, BMI −3,0%, bmiSDS spada | „bmiSDS spada — ocena kliniczna” | „Dawki 3,0 mg nie osiągnięto — ocenia lekarz” | 4.1, 12–17 lat |
+| OC-18 | 14 l., Wegovy: 2,4 mg od 27.04, 1,7 mg od 25.05 (4 tyg. pełnej dawki); wizyta 03.08, BMI −3,0% | „odstawić”, „po 14 tyg.” (naprawdę 4) | „Za wcześnie na ocenę”; „Dawkę 2,4 mg zmniejszono (ostatnia: 1,7 mg).” Od 17.08 (12 tyg. na 1,7 mg): „ocenia lekarz” | reguły 1 i 4 |
+| OC-19 | jak OC-18, powrót do 2,4 mg 22.06 | „odstawić” | „Za wcześnie na ocenę — oceń od 14.09.2026” | reguła 1 |
+| OC-20 | 14 l., Wegovy: 2,4 mg od 27.04; na wizycie 20.07 dawka zmniejszona do 1,7 mg, BMI −3,0% | „odstawić” | bez zmian; następna wizyta: OC-29 | reguła 2 |
+| OC-21 | 40 l., Saxenda: 3,0 mg od 02.02; Zakończenie 22.06 z „0 mg” albo pustą dawką, masa −3,0% | „Cykl zakończony — odpowiedź była niewystarczająca wg ChPL” | bez zmian | reguła 2 |
+| OC-22 | 40 l., Saxenda: puste dawki, Zakończenie 12.10, masa −3,0% | „odpowiedź była niewystarczająca wg ChPL” | „Cykl zakończony — bez oceny wg ChPL” i powód | reguła 5 |
+| OC-23 | 14 l., Wegovy: 2,4 mg od 22.06, Zakończenie 20.07, BMI −3,0% | „odpowiedź była niewystarczająca wg ChPL” | „Cykl zakończony przed oknem oceny” | 4 tygodnie na 2,4 mg |
+| OC-24 | zmiana leku, 14 l.: Saxenda 3,0 mg, Zakończenie 13.04; tego dnia Włączenie Wegovy 0,25 mg; 09.11 1,7 mg, BMI −1,0% | „odstawić” | „Za wcześnie na ocenę”; „We wpisach nie ma dawki 2,4 mg” | nowy cykl liczy się od zera |
+| OC-25 | 8 l., Saxenda: 3,0 mg od 16.03; wizyta 27.04: (a) BMI +2,0%, (b) BMI −3,0% i bmiSDS spada | (a) „odstawić”; (b) „bmiSDS spada — ocena kliniczna” | „Za wcześnie na ocenę — oceń od 08.06.2026”; od tego dnia (b) znów „ocena kliniczna” | 4.1, 6–11 lat |
+| OC-26 | 14 l., Wegovy: 2,4 mg od 22.06; potem sama masa od rodzica: (a) 20.07, (b) 14.09 | (a) i (b) „Potrzebny pomiar wzrostu do oceny ChPL” | (a) „Za wcześnie na ocenę — oceń od 14.09.2026”; (b) „Potrzebny pomiar wzrostu…”, okno od 14.09.2026 | reguła 8 |
+| OC-27 | Mysimba 40 l., wizyta 27.04 (112. dzień), masa −4,0%; Wegovy 40 l. i Mounjaro 40 l., 28. tydz., masa −3,0% | „odstawić”; „Ocena kliniczna” | bez zmian, tekst co do znaku ten sam | reguła 10; Wegovy dorośli i Mounjaro poza zakresem |
+| OC-28 | Mysimba 40 l., wizyta 26.04 (111. dzień), masa −4,0% | „odstawić”, „po 16 tyg.” | „Przed oknem oceny — oceń po 16 tyg.”; „Obecnie 15. tydz. Pełne 16 tyg. od Włączenia: 27.04.2026.” Zakończenie tego dnia: „Cykl zakończony przed oknem oceny” | Mysimba 4.1; reguła 10 |
+| OC-29 | jak OC-20, następna wizyta 17.08 z 1,7 mg, BMI −3,0%; tak samo masa i wzrost wpisane już 21.07, dawka pusta | „odstawić” | „Dawkę 2,4 mg zmniejszono — ocenia lekarz”; „Pełne 12 tyg. dawki 2,4 mg minęło 20.07.2026. BMI −3,0% (wpis z 20.07.2026), próg 5% nieosiągnięty — ChPL każe wtedy przerwać leczenie i poddać je ocenie. Ostatnia dawka: 1,7 mg.” (przy pustej dawce „1,7 mg z 20.07.2026.”) | reguła 2; 4.1 |
+| OC-30 | jak OC-29, a 17.08 to Zakończenie z pustą dawką | „odpowiedź była niewystarczająca wg ChPL” | „Cykl zakończony — dawkę 2,4 mg zmniejszono po pełnych 12 tyg.”; pierwsze dwa zdania jak w OC-29, potem „Cykl zakończony 17.08.2026 — bez zaleceń na dziś.” | reguła 2 |
+| OC-31 | jak OC-20, wizyta 12.10 (12 tyg. na 1,7 mg), BMI −4,0% | „odstawić” | tytuł jak w OC-29; w „Analizie” oba okresy: „Pełne 12 tyg. dawki 2,4 mg minęło 20.07.2026. …” i „Dawka 1,7 mg we wpisach od 20.07.2026 (12 tyg.), BMI −4,0%. Jeśli to maksymalna dawka tolerowana, ChPL każe przerwać leczenie i poddać je ocenie, gdy BMI nie spadło o co najmniej 5%.” | reguły 2 i 4 |
+| OC-32 | jak OC-29, ale 20.07 BMI −6,0%, a 17.08 −4,0% | „odstawić” | „Dawkę 2,4 mg zmniejszono — ocenia lekarz”; „BMI −6,0% (wpis z 20.07.2026), próg 5% osiągnięty. Ostatnia dawka: 1,7 mg.” Gdy 17.08 BMI to nadal −6,0%: „kontynuować leczenie”, jak dotąd | reguły 2 i 6 |
+| OC-33 | jak OC-20, 17.08 powrót do 2,4 mg; wizyta 14.09, BMI −3,0% | „odstawić” | „Za wcześnie na ocenę — oceń od 09.11.2026” | reguła 1 |
+| OC-34 | jak OC-29, ale wpis z 20.07 bez wzrostu | „odstawić” | „Dawkę 2,4 mg zmniejszono — ocenia lekarz”; „Pełne 12 tyg. dawki 2,4 mg minęło 20.07.2026, ale brak pomiaru wzrostu z tego czasu, więc wyniku nie da się policzyć.” | reguła 2 |
+| OC-35 | 40 l., Saxenda: 3,0 mg od 02.02, 2,4 mg od 22.06 (20 tyg. pełnej dawki), masa wtedy −3,0%; wizyta 20.07 albo 09.11, masa −3,0% | „odstawić”, 20.07 „po 24 tyg.” | „Dawkę 3,0 mg zmniejszono — ocenia lekarz”; „Pełne 12 tyg. dawki 3,0 mg minęło 27.04.2026. Masa ciała −3,0% (wpis z 22.06.2026), próg 5% nieosiągnięty — ChPL każe wtedy przerwać leczenie. Ostatnia dawka: 2,4 mg.” | reguła 2; 4.1 dorośli |
+| OC-36 | jak OC-35, Zakończenie 20.07 z „0 mg” albo pustą dawką | „odpowiedź była niewystarczająca wg ChPL” | „Cykl zakończony — dawkę 3,0 mg zmniejszono po pełnych 12 tyg.”; pierwsze dwa zdania jak w OC-35 | reguła 2 |
+| OC-37 | jak OC-35, ale 22.06 masa −6,0%, a 20.07 −4,0% (tak samo, gdy 20.07 to Zakończenie) | „odstawić”; po Zakończeniu „odpowiedź była niewystarczająca wg ChPL” | tytuły jak w OC-35 i OC-36; „Masa ciała −6,0% (wpis z 22.06.2026), próg 5% osiągnięty.” | reguła 2 |
+| OC-38 | 14 l., Saxenda: 3,0 mg od 02.02, 2,4 mg od 25.05, BMI wtedy −3,0%, a bmiSDS niższe niż przy Włączeniu; wizyta 22.06 | „bmiSDS spada — ocena kliniczna” | „Dawkę 3,0 mg zmniejszono — ocenia lekarz”; „próg 4% BMI nieosiągnięty, ale bmiSDS spadł. ChPL: BMI lub Z-score BMI o ≥ 4%. Procent Z-score jest mylący przy wartościach bliskich zera, więc aplikacja go nie rozstrzyga — decyzja lekarza.” | reguła 2; 4.1, 12–17 lat |
+| OC-39 | 14 l., Wegovy: 0,5 mg tylko 02.02, potem puste dawki; wizyta 03.08, BMI −3,0% | „odstawić” | „Za mało danych do oceny”, „uzupełnij dawkę”; „Ostatnia dawka we wpisach: 0,5 mg z 02.02.2026. Uzupełnij dawkę w późniejszych wpisach.” Zakończenie tego dnia: „Cykl zakończony — bez oceny wg ChPL”; „We wpisach nie ma dawki 2,4 mg (ostatnia: 0,5 mg z 02.02.2026).” | reguła 5 |
+| OC-40 | 40 l., Saxenda: 1,2 mg tylko 12.01, potem puste dawki; wizyta 25.05, masa −3,0% | „odstawić” | „Za mało danych do oceny”; „Ostatnia dawka we wpisach: 1,2 mg z 12.01.2026. Uzupełnij dawkę w późniejszych wpisach.” | reguła 5 |
+| OC-41 | 14 l., Wegovy: 1,7 mg od 25.05, ostatni wpis 03.08, BMI −3,0%; dziś 16.08 (83. dzień tej dawki) i 17.08 (84.) | „odstawić” | 16.08 „Za wcześnie na ocenę”; od 17.08 „Czas na ocenę wg ChPL — dodaj wpis z pomiarem”, „oceń teraz”; „Dawka 1,7 mg we wpisach od 25.05.2026, ostatni wpis jest z 03.08.2026. Wpisz masę, wzrost i obecną dawkę.” | reguła 4 |
+| OC-42 | 14 l., Wegovy: 2,4 mg od 27.04, 7,2 mg od 25.05; wizyta 22.06, BMI −3,0% | „Przed oknem oceny — oceń po 12 tyg.” | „Za wcześnie na ocenę — oceń od 20.07.2026”; „Dawka 2,4 mg, potem 7,2 mg, we wpisach od 27.04.2026 (8 tyg.). Ocena po 12 tyg. od tego wpisu.”; „ChPL nie zaleca u młodzieży dawek większych niż 2,4 mg na tydzień.” | reguła 9; 4.2 |
+| OC-43 | jak OC-42, wizyta 20.07 | „odstawić”, „po 12 tyg. stosowania dawki podtrzymującej” | „odstawić”, „po 12 tyg. stosowania dawki co najmniej 2,4 mg”; „ChPL nie zaleca u młodzieży dawek większych niż 2,4 mg na tydzień.” | reguła 9 |
+| OC-44 | 40 l., Saxenda: 3,0 mg już przy Włączeniu, 2,4 mg od 30.03 (pełne 12 tyg., ale przed terminem ze schematu), masa wtedy −3,0%; wizyta (a) 13.04, (b) 27.04, (c) 27.04 jako Zakończenie | (a) „oceń po 12 tyg.”; (b) „odstawić”; (c) „odpowiedź była niewystarczająca wg ChPL” | (a) „Za wcześnie na ocenę”; (b) „Dawkę 3,0 mg zmniejszono — ocenia lekarz”; (b) i (c) „Pełne 12 tyg. dawki 3,0 mg minęło 30.03.2026. Masa ciała −3,0% (wpis z 30.03.2026), próg 5% nieosiągnięty — ChPL każe wtedy przerwać leczenie.”; (c) „Cykl zakończony — dawkę 3,0 mg zmniejszono po pełnych 12 tyg.” | reguły 2 i 3 |
+| OC-45 | 40 l., Saxenda: 3,0 mg od 02.02, „bez zmian” 30.03, 2,4 mg od 22.06; wizyta 22.06 albo 20.07, masa −3,0% | „odstawić”; po Zakończeniu „odpowiedź była niewystarczająca wg ChPL” | „Za mało danych do oceny”, „popraw dawkę”; „Nie odczytano dawki „bez zmian” z wpisu 30.03.2026.” Po poprawieniu na 3,0 mg wynik jak w OC-35. Zakończenie 20.07: „Cykl zakończony — bez oceny wg ChPL” | reguła 5 |
+| OC-46 | 40 l., Saxenda: 3,0 mg od 02.02, „jw.” 25.05, 2,4 mg na wizycie 22.06, masa −3,0% | „odstawić” | „Dawkę 3,0 mg zmniejszono — ocenia lekarz”; „Pełne 12 tyg. dawki 3,0 mg minęło 27.04.2026. Masa ciała −3,0% (wpis z 25.05.2026)” | 12 tygodni minęło przed nieczytelnym wpisem |
+| OC-47 | 40 l., Saxenda: 3,0 mg od 02.02, „bez zmian” 22.06; następna wizyta 20.07 z „bez zmian” albo z 3,0 mg, masa −3,0% | „odstawić”; po Zakończeniu „odpowiedź była niewystarczająca wg ChPL” | „Za mało danych do oceny”, „popraw dawkę”; Zakończenie 20.07: „Cykl zakończony — bez oceny wg ChPL” | reguła 5; ograniczenia |
+| OC-48 | 40 l., Saxenda: 3,0 mg bez daty (z wieku: 2 mies. po Włączeniu), 2,4 mg od 25.05; wizyta 22.06, masa −3,0% | „odstawić” | „Za mało danych do oceny”, „uzupełnij datę”; „Wpis z dawką „3,0 mg” nie ma daty, więc nie wiadomo, od kiedy liczyć ocenę. Uzupełnij ją w monitorze DocPro.” | reguła 5 |
+| OC-49 | 14 l., Wegovy: 2,4 mg od 27.04, „bez zmian” 22.06, 1,7 mg od 20.07, BMI −3,0%; bez następnych wpisów; dziś 11.10 i 12.10 | „odstawić” | 11.10 „Za mało danych do oceny”, „popraw dawkę”; od 12.10 „Czas na ocenę wg ChPL — dodaj wpis z pomiarem”, „oceń teraz”; „Dawka 1,7 mg we wpisach od 20.07.2026, ostatni wpis jest z 20.07.2026. Wpisz masę, wzrost i obecną dawkę.” | reguła 4 |
+| OC-50 | Mysimba 40 l., ostatni wpis (a) 13.04 (98. dzień) albo (b) 26.04 (111. dzień), masa −4,0%; dziś 27.04 | (a) „Przed oknem oceny — oceń po 16 tyg.”; (b) „odstawić” | „Czas na ocenę wg ChPL — dodaj wpis z pomiarem”, „oceń teraz (od 27.04.2026)”; „Pełne 16 tyg. od Włączenia minęło 27.04.2026. Ostatni wpis jest z 13.04.2026. Do oceny potrzebna jest masa ciała.” | Mysimba 4.1; reguła 10 |
+| OC-51 | Mysimba 40 l., ostatni wpis bez daty, z wieku 4 mies. po Włączeniu, masa −3,0%; (a) wizyta, (b) Zakończenie, gdy daty nie ma Włączenie | (a) „odstawić”; (b) „odpowiedź była niewystarczająca wg ChPL” | (a) „Za mało danych do oceny”, „uzupełnij datę”; „Ostatni wpis nie ma daty, a z wieku pacjenta wynika co najmniej 13 tyg. leczenia, więc nie wiadomo, czy minęło pełne 16 tyg.”; (b) „Cykl zakończony — bez oceny wg ChPL” | reguła 10 |
+| OC-52 | 40 l., Saxenda: „30 mg” od 02.02; 27.04, masa −4,0% (tak samo „24 mg” Wegovy u nastolatka) | „odstawić” | „Za mało danych do oceny”, „popraw dawkę”; „Dawki „30 mg” z wpisu 27.04.2026 nie ma w ChPL. Sprawdź liczbę.” | reguła 7 |
+| OC-53 | 14 l., Wegovy: od razu 7,2 mg od 27.04, 1,7 mg od 20.07, BMI wtedy −3,0%; 17.08 (a) wizyta, (b) Zakończenie; (c) jak (a), ale 2,4 mg od 27.04 i 7,2 mg od 25.05 | (a) i (c) „odstawić”; (b) „odpowiedź była niewystarczająca wg ChPL” | (a) „Dawkę 7,2 mg zmniejszono — ocenia lekarz”; „Pełne 12 tyg. dawki 7,2 mg minęło 20.07.2026.”; (b) „Cykl zakończony — dawkę 7,2 mg zmniejszono po pełnych 12 tyg.”; (c) „Dawkę 2,4 mg zmniejszono — ocenia lekarz”; „Pełne 12 tyg. dawki co najmniej 2,4 mg minęło 20.07.2026.” | reguła 9 |
+| OC-54 | 40 l., Saxenda: 3,0 mg od 02.02, „0 mg” od 22.06, masa wtedy −3,0%; 20.07 (a) wizyta z „0 mg”, (b) Zakończenie | (a) „odstawić”; (b) „odpowiedź była niewystarczająca wg ChPL” | (a) „Leczenie przerwano po pełnych 12 tyg. — ocenia lekarz”, „przerwa — ocenia lekarz”; „Pełne 12 tyg. dawki 3,0 mg minęło 27.04.2026. Masa ciała −3,0% (wpis z 22.06.2026), próg 5% nieosiągnięty — ChPL każe wtedy przerwać leczenie. Ostatnia dawka: 0 mg.”; (b) „Cykl zakończony — leczenie przerwano po pełnych 12 tyg.” | reguła 2 |
+| OC-55 | 40 l., Saxenda: 3,0 mg od 02.02, „0 mg” od 30.03 (8 tyg. pełnej dawki); 27.04, masa −2,0% | „odstawić” | „Za wcześnie na ocenę”; „Leczenie przerwano (ostatnia dawka: 0 mg). 12 tyg. liczy się od powrotu do dawki 3,0 mg.” | reguły 1 i 2 |
+| OC-56 | 14 l., Wegovy: 2,4 mg od 27.04; wizyta 20.07 bez wzrostu, a dawkę tego dnia (a) zmniejszono do 1,7 mg albo (b) wpisano „0 mg” | „Potrzebny pomiar wzrostu do oceny ChPL”; „Poproś pacjenta o pomiar wzrostu albo umów wizytę” | tytuł „Potrzebny pomiar wzrostu do oceny ChPL”; (a) „Na wizycie 20.07.2026 zmniejszono dawkę, więc wynik 12 tyg. dawki 2,4 mg da się policzyć tylko ze wzrostu zmierzonego najpóźniej tego dnia. Jeśli był zmierzony na tej wizycie, dopisz go w monitorze DocPro.”; (b) „Na wizycie 20.07.2026 przerwano leczenie” | reguła 8 |
+| OC-57 | 14 l., Wegovy: 1,7 mg od 30.03, na wizycie 20.07 (16 tyg.) dawka zmniejszona do 1,0 mg, BMI −3,0%; następne wizyty 17.08 i 12.10 | „odstawić” | 20.07 „Dawki 2,4 mg nie osiągnięto — ocenia lekarz”; „Dawka 1,7 mg we wpisach od 30.03.2026 (16 tyg.), BMI −3,0%.”; 17.08 „Za wcześnie na ocenę”; od 12.10 znów „ocenia lekarz”; „Dawka 1,0 mg we wpisach od 20.07.2026 (12 tyg.)” | reguła 4; ograniczenia |
+| OC-58 | 40 l., Saxenda: „3,0 mg, nudności” 02.02, 2,4 mg od 30.03; wizyta 27.04, masa −3,0% | „odstawić” | „Za wcześnie na ocenę”; „Nie odczytano dawki „3,0 mg, nudności” z wpisu 02.02.2026. Ostatnia dawka: 2,4 mg. Ocena po 12 tyg. stosowania dawki 3,0 mg.” | reguła 5 |
+| OC-59 | 14 l., Wegovy: „2,4 mg (źle toleruje)” 27.04, 1,7 mg od 27.07; wizyta 19.10, BMI −3,0% | „odstawić” | „Niższa dawka — ocenia lekarz”; zdania jak w OC-14 (1,7 mg od 27.07.2026, 12 tyg.) i „Nie odczytano dawki „2,4 mg (źle toleruje)” z wpisu 27.04.2026.” Po poprawieniu wpisu: „Dawkę 2,4 mg zmniejszono — ocenia lekarz” i wynik pełnego okresu | reguły 4 i 5 |
+| OC-60 | 14 l., Wegovy: 1,7 mg od 30.03, „jw.” 20.07, 1,7 mg 17.08, BMI −3,0% | „odstawić” | „Za mało danych do oceny”, „popraw dawkę”; „Nie odczytano dawki „jw.” z wpisu 20.07.2026. Wpisz samą dawkę z „mg”, bez dopisków; przerwę w leczeniu jako „0 mg”.”; po poprawieniu „Dawki 2,4 mg nie osiągnięto — ocenia lekarz” (20 tyg.) | reguły 4 i 5 |
+| OC-61 | 40 l., Saxenda: Włączenie bez daty, 3,0 mg od 02.02, 2,4 mg od 28.04 (85 dni pełnej dawki); wizyta 26.05, masa −3,0% | „odstawić” | „Za mało danych do oceny”, „uzupełnij datę”; „Włączenie nie ma daty, więc nie wiadomo, od kiedy liczyć ocenę.” | reguła 5 |
+| OC-62 | Saxenda włączona w wieku 17 l. 8 mies.: 3,0 mg od 02.02, 2,4 mg od 20.05 (18 l.), BMI wtedy −3,0%; wizyta 22.06 | „odstawić” | „Dawkę 3,0 mg zmniejszono — ocenia lekarz”; „Pełne 12 tyg. dawki 3,0 mg minęło 27.04.2026. BMI −3,0% (wpis z 20.05.2026), próg 4% BMI nieosiągnięty, a zmiany bmiSDS nie policzono. ChPL: BMI lub Z-score BMI o ≥ 4%. …” | 4.1, 12–17 lat |
+
+„Postępy” (40 l., Saxenda; panel i kartka do dokumentacji, te same dwie wersje kodu):
+
+| Wpisy | Dotąd | Teraz |
+|---|---|---|
+| 3,0 mg od 02.02 | znacznik w 16. tygodniu | bez zmian miejsca; „ocena wg ChPL od 27.04.2026 (16. tydz.)” |
+| 3,0 mg od 30.03 | 16. tydzień | 24. tydzień, 22.06.2026 |
+| 3,0 mg od 02.02, 2,4 mg od 22.06, wizyta 20.07 (także po Zakończeniu) | 16. tydzień | bez zmian miejsca; „Punkt oceny wg ChPL: 27.04.2026, 16. tydzień leczenia — 12 tyg. od wpisu z dawką 3,0 mg (02.02.2026).” |
+| 3,0 mg od Włączenia, 2,4 mg od 30.03, wizyta 27.04 | 16. tydzień | 12. tydzień, bez pasa; „Punkt oceny wg ChPL: 30.03.2026, 12. tydzień leczenia — 12 tyg. od wpisu z dawką 3,0 mg (05.01.2026).” |
+| 3,0 mg od 02.02, „0 mg” od 30.03, wizyta 27.04 | 16. tydzień | bez znacznika: „leczenie przerwano (ostatnia dawka: 0 mg). 12 tyg. liczy się od powrotu do dawki 3,0 mg.” |
+| bez 3,0 mg (ostatnia 2,4 mg) | 16. tydzień | bez znacznika: „we wpisach nie ma dawki 3,0 mg (ostatnia: 2,4 mg)” |
+| Włączenie i wizyta po 2 tygodniach | 16. tydzień | 16. tydzień, „najwcześniej 27.04.2026” |
+| puste dawki | 16. tydzień | bez znacznika: „we wpisach nie ma dawki. Uzupełnij dawkę we wpisach leczenia.” |
+| 1,2 mg tylko 12.01, potem puste dawki; wizyta 25.05 | 16. tydzień | bez znacznika: „ostatnia dawka we wpisach to 1,2 mg z 12.01.2026. Uzupełnij dawkę w późniejszych wpisach.” |
+| „30 mg” od 02.02 | 16. tydzień | bez znacznika: „dawki „30 mg” z wpisu 27.04.2026 nie ma w ChPL. Sprawdź liczbę.” |
+| 3,0 mg od 02.02, „bez zmian” 30.03, 2,4 mg od 22.06 | 16. tydzień | bez znacznika: „nie odczytano dawki „bez zmian” z wpisu 30.03.2026. Wpisz samą dawkę z „mg”, bez dopisków; przerwę w leczeniu jako „0 mg”.” |
+| wpisy bez dat, wiek 40 l., 40 l. 1 mies. (3,0 mg) i 40 l. 7 mies. | 16. tydzień | bez znacznika: „nie każdy wpis leczenia ma datę, więc nie da się wskazać dnia na wykresie. Z wieku pacjenta wynika, że 12 tyg. dawki 3,0 mg już minęło. Uzupełnij datę wpisu.” |
+
+**Wpływ kliniczny.** Przy Wegovy 12–17 lat i Saxendzie „odstawić” pada najwcześniej w dniu, w którym mija 84. dzień dawki podtrzymującej z wpisów,
+a przy Mysimbie 112. dnia od Włączenia (dotąd od 109. dnia). Na losowych cyklach nowa wersja ani razu nie napisała „odstawić” tam, gdzie poprzednia
+tego nie robiła, a „kontynuować leczenie” pada w tych samych przypadkach. Część dotychczasowych „odstawić” zmienia się w „za wcześnie”, „ocenia
+lekarz” albo prośbę o wpis, dawkę lub datę. Gdy po pełnych 12 tygodniach bez efektu dawkę zmniejszono albo leczenie przerwano, Karta nie pisze już
+„odstawić” od następnej wizyty, ale przypomina wynik i zdanie ChPL. **Skutek uboczny:** u pacjenta, u którego nikt nie wpisuje dawek, aplikacja sama
+nie powie, że leczenie jest nieskuteczne. Pokazuje wtedy prośbę o dawkę i zmianę masy lub BMI.
+
+**Ograniczenia.**
+- Data dawki to data wpisu. Gdy pacjent zmienił dawkę między wizytami, a wpis powstał później, termin wypada później niż w rzeczywistości.
+- Aplikacja nie wie, czy niższa dawka jest maksymalną tolerowaną ani dlaczego jej nie zwiększono. Zdanie podaje warunek, a decyduje lekarz.
+- Po powrocie do pełnej dawki Karta nie przypomina wyniku wcześniejszego okresu. Gdy pełnych okresów po kolei było kilka, a dawka jest niższa,
+  podaje tylko ostatni.
+- Gdy pełne 12 tygodni skończyło się zmniejszeniem dawki przed terminem ze schematu, wynik widać dopiero od wizyty po tym terminie. Do tego czasu Karta
+  pisze „Za wcześnie na ocenę”, a po Zakończeniu przed terminem „bez oceny wg ChPL”.
+- Gdy po pełnych 12 tygodniach dawka jest nieczytelna, a potem jest następny wpis, wyniku nie ma, dopóki lekarz nie poprawi tego zapisu. Po
+  Zakończeniu tytuł brzmi „bez oceny wg ChPL”.
+- Dziecko po co najmniej 12 tygodniach tej samej niższej dawki, którą zmniejszono jeszcze raz (np. 1,7 → 1,0 mg): wynik poprzedniej dawki widać tylko na
+  wizycie zmiany, a potem „Za wcześnie na ocenę” do 12 tygodni nowej dawki (OC-57). Karta nie prosi wtedy o brakującą datę ani o poprawienie
+  nieczytelnej dawki z tamtego okresu.
+- Dziecko bez wzrostu na wizycie, na której zmniejszono dawkę, nie ma wyniku pełnego okresu, choć wzrost zmierzono później. Czy wolno użyć
+  pierwszego późniejszego pomiaru, to pytanie do właściciela w PR; aplikacja go nie używa.
+- Gdy próg jest osiągnięty, Karta pisze „kontynuować leczenie” także w czasie przerwy wpisanej jako „0 mg”, tak samo jak przed zmianą. Zmiana tytułu
+  wymaga decyzji właściciela.
+- Wegovy 7,2 mg u osoby 12–17 lat: zdanie o dawkach większych niż 2,4 mg jest tylko w „Analizie” trwającego cyklu, nie w „Przeglądzie” ani po
+  Zakończeniu. Opis progu podaje nadal „dawki 2,4 mg/tydz.”. Gdy 7,2 mg trwało krócej niż 12 tygodni i dawkę zmniejszono, tytuł i zdania
+  mówią o 2,4 mg.
+- Mysimba od 109. do 111. dnia: kafelek „Czas leczenia” pokazuje zaokrąglone 16 tyg., a zdanie oceny „Obecnie 15. tydz.”. Dzień, w którym mija
+  16 tygodni, stoi tylko w „Analizie”. Bez daty i przy 3 miesiącach różnicy wieku Karta pisze „przed oknem oceny”, choć mogło minąć do ok. 121 dni.
+- Bez dat czas liczy się z wieku, ostrożnie: o miesiąc krócej, niż wynika z pełnych miesięcy. Daty „oceń od” wtedy nie ma. Po usunięciu daty
+  jednego wpisu ocena, która już była, może wrócić do „Za mało danych do oceny”.
+- Dwie wersje wpisu różniące się samą liczbą niższej dawki (np. 1,2 i 1,7 mg) nie wstrzymują oceny, jeżeli nie zmieniają wyniku.
+- Monitor DocPro przy usuwaniu daty i dawki ostrzega jeszcze po staremu: nie mówi, że ocena w Karcie może się wstrzymać (plan, Z39). Kilka starszych
+  zdań oceny czeka na osobną poprawkę (plan, Z40).
+- Po 18. urodzinach Karta (wiek przy Włączeniu) i „Postępy” (wiek obecny) mogą dobrać różne kryteria, a na zwykłej wizycie tytuł „odstawić” nie
+  uprzedza, że zmiany bmiSDS już nie policzono (Z37). U dorosłych tytuł mówi „odstawić
+  i ponownie ocenić”, a ChPL tylko „przerwać” albo „odstawić” (Z38). Obie sprawy czekają na decyzję.
+- Wykres „Dawka a przebieg leczenia” w „Analizie” nie rysuje „0 mg”, tak jak dotąd: w czasie przerwy linia dawki się kończy, a po powrocie do tej samej
+  dawki biegnie, jakby przerwy nie było.
+- Na telefonie nowe pigułki są dłuższe, więc z paska może zniknąć ostatnia wartość (np. „BMI −8,6%” albo „masa −4,0%”). Jest w „Przeglądzie”.
+
+**Zapis i dane.** Nic nowego się nie zapisuje: bez pól, migracji oraz zmian sejfu i synchronizacji. Ocena liczy się przy każdym otwarciu Karty.
+
+**Testy** (dane fikcyjne, funkcje i strony produkcyjne):
+- `tests/unit/otylosc-ocena-od-dawki.test.mjs` — czytnik dawki, tabela przypadków przed zmianą i po niej, 83/84 dni, pełny okres i zmniejszenie dawki
+  (także przed terminem ze schematu), niższa dawka i puste pola, prośby o poprawienie wpisu, wzrost, daty, Mysimba 109.–112. dnia (także bez dat),
+  40 000 losowych cykli. Wersja sprzed zmiany: `tests/fixtures/otylosc-kryteria-przed-z32.js.txt`.
+- `tests/unit/karta-ocena-od-dawki.test.mjs` — wpisy → tekst Karty, termin dzień przed, w dniu i po, pełny okres po zmniejszeniu dawki, przerwa „0 mg”,
+  dawka spoza ChPL, 7,2 mg, Mysimba, cykle zakończone, kafelki, okno „+ Kontynuacja”, zgodność tekstów z „Postępami” na 1500 losowych cykli.
+- `tests/unit/karta-otylosc-dwie-wersje.test.mjs` — wersje wpisu różne dawką, także przy wyniku pełnego okresu.
+- `tests/unit/postepy-ocena-od-dawki.test.mjs` — znacznik, powody jego braku i zgodność daty z Kartą na 3000 losowych cykli.
+- `tests/e2e/otylosc-ocena-od-dawki.spec.mjs` i `…-mobile.spec.mjs` (390 px) — OD-1–OD-12 i ODM-1–ODM-11: Karta i „Postępy” na prawdziwej
+  stronie, w tym zmniejszenie dawki po pełnych 12 tygodniach (także przed terminem ze schematu i po Zakończeniu), przerwa „0 mg” oraz Mysimba 111.
+  i 112. dnia. Przypadków z 7,2 mg, z dawką spoza ChPL i „oceń teraz” u dziecka na niższej dawce nie ma w testach w przeglądarce; mają je testy
+  jednostkowe.
+
+Zielone testy pokazują zgodność z opisem wyżej. Nie zastępują oceny klinicznej.
+
+**Decyzje właściciela 2026-12-24** („Przyjmuję 3 rekomendacje”). (1) Po zmniejszeniu dawki i powrocie do pełnej 12 tygodni liczy się od nowa. (2) Dziecko
+lub nastolatek, który od 12 tygodni bierze tę samą niższą dawkę: „ocenia lekarz”. (3) Mysimba czeka na pełne 112 dni, w tym samym PR. Zachowanie na
+następnych wizytach po zmniejszeniu dawki z pełnych 12 tygodni (OC-29–OC-38 i OC-44–OC-62) dodano po kontrolach z tego dnia, więc właściciel widzi je
+pierwszy raz w PR.
+
+**Wdrożenie i cofnięcie.** Zmiana działa od razu, bez przełącznika. Urządzenie ze starszą wersją liczy po staremu do aktualizacji. Cofnięcie to
+wycofanie PR z nowymi numerami wersji; danych nie trzeba poprawiać, bo zmiana niczego nie zapisuje. Po cofnięciu wraca „odstawić” liczone od
+założonego czasu zwiększania dawki, a przy Mysimbie od 109. dnia.
 
 ## Pomiary z dziennika leczenia na siatkach i w analizie trajektorii Karty pacjenta (P-OTYLOSC-SIATKI, SW 1.1.559, `vilda_cykle_leczenia.js` 11, `vilda_trajectory_analysis.js` 46, `vilda_auth_ui.js` 574, `vilda_auth_ui.css` 86, 2026-11-19)
 
@@ -51563,7 +51841,9 @@ nie mieści, pasek przechodzi na dwie linie. Telefon: dwie linie, tekst do 0,8 r
 części — nigdy pigułka. Kliknięcie: zakładka „Leczenie” i przewinięcie (pierwsze leczenie — pasek zakładek u góry
 widoku; kolejne — jego pierwszy blok); położenie paska zakładek w Karcie się nie zmienia.
 
-**Pigułka oceny (D1)** — tylko otyłość, tylko bieżący trwający cykl, tylko trzy stany:
+**Pigułka oceny (D1)** — tylko otyłość, tylko bieżący trwający cykl, tylko trzy stany *(od P-OTYLOSC-OCENA-DAWKA, SW 1.1.891, stan przed oknem
+ma w czterech grupach tytuł i pigułkę z datą, a dochodzą „oceń teraz”, „uzupełnij dawkę”, „popraw dawkę” i „niższa dawka”; wiersz
+`before-window` niżej dotyczy już tylko Mysimby)*:
 
 | Stan oceny (`evaluate`) | Tytuł pola oceny (bez zmian) | Pigułka |
 |---|---|---|
@@ -51594,7 +51874,7 @@ punkt GH” — bez punktu GH otwiera zakładkę „Leczenie” z kartą GH na w
 
 | Przypadek | Wejście | Oczekiwany wynik |
 |---|---|---|
-| O1 | nastolatka 17 l., Wegovy: Włączenie 23.06.2026 91,9 kg / 157 cm, Kontynuacja 10.11.2026 84 kg / 157 cm, 2,4 mg | 7 zakładek, „Status” aktywny; pasek „Leczenie otyłości — Wegovy · aktywne · 2,4 mg · 20 tyg. · BMI −8,6% · ⏳ oceń po 12 tyg.” (komputer 52 px; telefon dwie linie, 13,44 px, nic nie odpada) |
+| O1 | nastolatka 17 l., Wegovy: Włączenie 23.06.2026 91,9 kg / 157 cm, Kontynuacja 10.11.2026 84 kg / 157 cm, 2,4 mg | 7 zakładek, „Status” aktywny; pasek „Leczenie otyłości — Wegovy · aktywne · 2,4 mg · 20 tyg. · BMI −8,6% · ⏳ oceń po 12 tyg.” (komputer 52 px; telefon dwie linie, 13,44 px, nic nie odpada) *(od P-OTYLOSC-OCENA-DAWKA, SW 1.1.891: „⏳ oceń od 02.02.2027”; na telefonie odpada „BMI −8,6%”)* |
 | O1 + wpis | „+ Kontynuacja” 17.11.2026, 82,5 kg / 157 cm | grupa przebudowana w zakładce (3 wpisy); pasek „2,4 mg · 21 tyg. · BMI −10,2%”, pigułka bez zmian |
 | O2 | Włączenie 17.02.2026 91,9 kg, Kontynuacja 10.11.2026 79,4 kg / 157,4 cm (+ 3 wpisy od pacjenta) | „2,4 mg · 38 tyg. · BMI −14,0% · ✓ kontynuować leczenie”; telefon: „2,4 mg · 38 tyg.” + pigułka (BMI odpada) |
 | niewystarczająca | jak O2, 10.11.2026 90,5 kg / 157 cm | pigułka „✗ wg ChPL odstawić i ponownie ocenić” = końcówka tytułu |
@@ -55045,7 +55325,9 @@ analityczne — otyłość” (`Ml`, panel zwinięty).
     Częstość: lek rozpoznany jak w ocenie (`ObesityResponseCriteria.resolveDrug`), wartość jak `products[…].frequency`
     katalogu `obesity_therapy.js` (Wegovy, Mounjaro „1×/tydz.”, Saxenda „1×/dobę”; Mysimba „wg titracji” i lek
     nierozpoznany — bez częstości). „od” — najwcześniejszy punkt bieżącego cyklu z tą samą dawką (tekst jak w podsumowaniu)
-    ciągle do ostatniego punktu; punkt bez dawki albo z inną przerywa ciąg; bez dawki — bez podpisu;
+    ciągle do ostatniego punktu; punkt bez dawki albo z inną przerywa ciąg; bez dawki — bez podpisu
+    *(od P-OTYLOSC-OCENA-DAWKA, SW 1.1.891: w czterech grupach przy każdej czytelnej dawce, także niższej — ta sama data co w zdaniu oceny;
+    pusta dawka nie przerywa)*;
   - Czas leczenia — kafelek „Czas leczenia” panelu (bez Włączenia „Czas od 1. punktu”, wtedy ta etykieta i bez podpisu);
     podpis „od DD.MM.RRRR (wiek)” z punktu Włączenia (bez daty — „w wieku …”);
   - Masa — „Masa ostatnia”; podpis jak „Redukcja masy”: „−X kg (−Y%) od włączenia” (kolor good/bad kafelka; bez
@@ -55088,6 +55370,8 @@ analityczne — otyłość” (`Ml`, panel zwinięty).
   dziennik, progi, zdania oceny, skoki do DocPro. Gdy karta się nie złoży (wyjątek) — grupa jak w etapie 1.
 
 **Przypadki syntetyczne** (dane fikcyjne; chwila 19.11.2026; komputer 1440 px, telefon 393 px):
+*(Od P-OTYLOSC-OCENA-DAWKA, SW 1.1.891, tytuł przed oceną w O1 i „dwa cykle” to „Za wcześnie na ocenę — oceń od 02.02.2027”, a zdanie: „Dawka 2,4 mg we wpisach od
+10.11.2026.”; w „zakończone” opis zaczyna się od dawki z wpisu.)*
 
 | Przypadek | Wejście | Oczekiwany wynik |
 |---|---|---|

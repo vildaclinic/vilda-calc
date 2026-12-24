@@ -7093,3 +7093,50 @@ zmienionym progiem masy) szukają tego samego miejsca w czytelnym zapisie. Spraw
 | `Bot_ostatni` | `suggestionPatientId` |
 | `Bot_zmianaPacjenta` | `handlePatientChange` |
 | `ie` | `maybeSuggestMonitorDrugFromNotes` |
+
+## Łatka P-OTYLOSC-OCENA-DAWKA — ocena odpowiedzi od dawki we wpisach (Z32; `obesity_response_criteria.js` 8, `vilda_auth_ui.js` 638, `vilda_cykle_leczenia.js` 23, `vilda_postepy_doroslego.js` 12, `vilda_postepy_doroslego_ui.js` 9, `vilda_postepy_doroslego_wydruk.js` 7, SW 1.1.891, 2026-12-24)
+
+Reguły, przypadki i ograniczenia: `docs/clinical/ALGORITHMS.md`, wpis P-OTYLOSC-OCENA-DAWKA. W kodzie zmianę oznaczono
+P-OCENA-OD-DAWKI. `vilda_cykle_leczenia.js` i trzy pliki `vilda_postepy_doroslego*.js` są czytelnymi źródłami. W dwóch plikach
+mieszanych nowy kod też jest czytelny, a w częściach zminifikowanych zmieniły się tylko miejsca z tabel.
+
+`obesity_response_criteria.js` — nowy czytelny blok między `Pw_okno` a `punktOceny` (`Od_WZOR`, `jakWpisacDawke`, `czytajDawke`, `Od_mg`,
+`Od_opis`, `Od_okres`, `Od_iso`, `Od_dni`, `Od_pomiar`, `oknoOdWlaczenia`, `Od_tyg`, `Od_poczatek`, `Od_nizsza`, `oknoOceny`, `czasNaOcene`,
+`Od_STATUS`, `Od_BRAK`, `ocenaPrzedOknem`) i `punktOceny` liczone z `oknoOceny`. `oknoOdWlaczenia` dotyczy samej Mysimby: zwraca pełne
+tygodnie od Włączenia (`pelneTygodnie`, dni z dat dzielone przez 7 w dół, bez dat pewny czas z wieku) i dzień, w którym mija 16 tygodni
+(`oknoOdISO`). `czytajDawke` oznacza liczbę spoza ChPL polem `spozaChpl`, a `oknoOceny` podaje w `wpisDoPoprawy` wpis, bez którego poprawienia oceny
+nie da się ustalić, i w `nieodczytana` pierwszy wpis z nieczytelną dawką, gdy pełnej dawki nie ma w żadnym czytelnym. W części zminifikowanej:
+
+| Miejsce | Zmiana |
+|---|---|
+| `CRITERIA`, cztery grupy z `windowAnchor:"dawka-podtrzymujaca"`, przed `metric` | dodane `dawkiPodtrzymujaceMg`, `maksDawkaTolerowana`, `zdanieBezDawki`, u dzieci i młodzieży także `zdanieNizszaDawka`, a w Wegovy 12–17 lat `zdanieWiekszaDawka` |
+| `CRITERIA`, Saxenda 6–11 i 12–17 lat, `rule` | „…; ChPL dopuszcza też kryterium BMI z‑score — bez progu bezwzględnego, ΔbmiSDS do oceny klinicznej” → „redukcja BMI lub Z-score BMI o ≥4% po 12 tyg. dawki 3,0 mg/d (lub maks. tolerowanej) — inaczej odstawić i ponownie ocenić”; `zdanie` bez zmian |
+| `evaluate`, kotwica | `K=ka(a,…)` → `O=e.okno&&a.windowAnchor==="dawka-podtrzymujaca"?e.okno:null,K=O?{tygodnie:O.tygodnieNaDawce,tryb:"rzeczywista",odWlaczenia:O.tygodnieLeczenia}:ka(a,…)`; niżej: wynik niesie `okno` i `powod`, a przy zamkniętym oknie zwraca `ocenaPrzedOknem(t,a,e,O)` |
+| `evaluate`, „odstawić” i ocena z bmiSDS bez okna | nowe `bezDawki` (`powod:"brak-okna"`), gdy znany jest tylko czas nominalny: `return bezDawki\|\|u(t,…)` w dwóch miejscach |
+| `evaluate`, „odstawić” przy oknie od Włączenia (Mysimba) | przed `u(t,{status:a.hardStop?"fail-stop":…})` doszło `(a.windowAnchor==="start"&&m(e.pelneTygodnie)!=null&&e.pelneTygodnie<a.windowWeeks?u(t,{status:"before-window",weeks:e.pelneTygodnie,weeksLeft:…}):null)\|\|`; bez `pelneTygodnie` wynik jak dotąd |
+| `var g={…}` na końcu pliku | eksport `czytajDawke`, `jakWpisacDawke`, `oknoOceny`, `oknoOdWlaczenia`, `czasNaOcene` |
+
+`vilda_auth_ui.js` — nowe czytelne funkcje między `Ob_pkt` a `Ob_css`: `Ob_wzrostZmniejszenia`, `Ob_okno`, `Ob_schemat`, `Ob_poTyg`,
+`Ob_wiekszaDawka`, `Ob_zscore`, `Ob_pelnyOkres`, `Ob_przedOknem`, `Ob_odDawki`. Zmienione czytelne: `Ob_dz` (argument `dzis`), `Ob_dzCzeka`
+(data wg schematu), `Ob_dzOcena` (stan i data okna, wynik pełnego okresu, przerwa albo niższa dawka, `pelneTygodnie` z `oknoOdWlaczenia`),
+`Ob_pkt`, `Kl_leczenie` (`o.dzis`, tylko testy), `Ko_dawkaOd` (argument `okno`), `Ko_werdykt` (`calosc`). W części zminifikowanej:
+
+| Kotwica | Było | Jest | Dlaczego |
+|---|---|---|---|
+| `Cl` | `Kl_wy.dawkaOd=Ko_dawkaOd(Ob_k.pts)` | `…Ko_dawkaOd(Ob_k.pts,typeof Ob_okno=="function"?Ob_okno(Ob_k):null)` | Kafelek „Aktualna dawka” ma tę samą datę co ocena, przy każdej czytelnej dawce. |
+| `Ml` | `function Ml(t,a,n,Ob_dzs,Kl_wy)` | `function Ml(t,a,n,Ob_dzs,Kl_wy,Kl_dzis)` | „Dziś” do „oceń teraz”; aplikacja go nie podaje, więc liczy się bieżąca data. |
+| `Ob_b`, wejście oceny | `$.evaluate({…,bmiSdsDelta:mt})` | `$.evaluate({…,bmiSdsDelta:mt,okno:Ob_po?Ob_po.okno:typeof Ob_okno=="function"?Ob_okno(Ob_m):null})` | Bez okna kryteria nie orzekają o odstawieniu w czterech grupach. |
+| `Ob_b`, wejście oceny, Mysimba | `_=!1,Q=S;` | `_=!1,Q=S,Ob_wl=null;`, a do `evaluate` także `pelneTygodnie:(Ob_wl=typeof $.oknoOdWlaczenia=="function"?$.oknoOdWlaczenia(it,l,c):null)&&Ob_wl.pelneTygodnie` | „Odstawić” dopiero po pełnych 112 dniach od Włączenia. |
+| `Ob_b`, `A` (tygodnie w opisie) | `KT=…windowAnchor==="dawka-podtrzymujaca"` i „N tyg. stosowania dawki podtrzymującej” | `f.okno?Ob_poTyg(f):` i dotychczasowe „N tyg.” | Rzeczywiste tygodnie na dawce albo tygodnie leczenia. `KT` usunięte. |
+| `Ob_b`, `clinical-zscore` | „ChPL nie podaje bezwzględnego progu dla z-score — decyzja należy do lekarza.” | `Ob_zscore(ht)`: „ChPL: BMI lub Z-score BMI o ≥ 4%. … decyzja lekarza.”; przed progiem „Próg (” zamiast „Próg BMI (” | ChPL podaje 4% także dla Z-score, a `rule` mówi teraz o BMI lub Z-score. |
+| `Ob_b`, `before-window` | `gt={cls:"wait",…}` z „Trwa zwiększanie dawki…” albo „Obecnie N. tydz. stosowania dawki podtrzymującej.” | `gt=Ob_przedOknem(f,ht,Ob_m,l,Ob_wl,_,Q,Kl_dzis)` | Została tu sama Mysimba. Od 109. do 111. dnia tekst podaje dzień oceny, po 112 dniach bez wpisu prosi o pomiar, a gdy bez dat nie wiadomo, czy minęło 16 tygodni — o datę. |
+| `Ob_b`, po wyborze werdyktu | — | `var Ob_od=f&&f.okno?Ob_odDawki(f,ht,Ob_m,Kl_dzis,a,n):null;Ob_od&&(gt=Ob_od);` | Tytuł, pigułka i zdania na każdy powód. |
+| `Ob_b`, nota o czasie nominalnym | `try{if(gt&&f&&f.anchorMode==="nominalna"&&…)gt.desc=…}catch{}` | w tym miejscu `gt&&typeof Ob_wiekszaDawka=="function"&&(gt.desc+=Ob_wiekszaDawka(Ob_m,ht))` | Założenia już nie ma. Nastolatek na 7,2 mg: zdanie ChPL o dawkach większych niż 2,4 mg. |
+| `Ob_b`, cykl zakończony | `if(Ob_m.end&&gt)` | `if(Ob_m.end&&gt&&!gt.gotowe)` | `Ob_odDawki` zwraca gotowy tekst dla zakończonego cyklu. |
+| `Ob_b`, linia „Przeglądu” | opis z `gt.desc` | `gt.linia` przed `gt.desc` i `calosc:!Ob_cz&&!!gt.linia` | Dwa zdania tam, gdzie pierwsze nie mówi, co dalej. |
+
+Opis P-OTYLOSC-WZROST wyżej podaje kotwicę „przed notą o kotwicy nominalnej”; tej noty już nie ma.
+
+**Granice.** Bez nowego pliku ładowanego przez strony. Sejf, dziennik, zapis, eksport i synchronizacja bez zmian. Wzorzec sprzed zmiany do
+testów: `tests/fixtures/otylosc-kryteria-przed-z32.js.txt` (kopia modułu, nie jest ładowana). Wersje `?v=`, precache i `SW_VERSION`
+ustawia `npm run podbij-wersje`; po nim `node tools/clinical-audit-auth-delta.mjs --write`, bo zmienił się `vilda_auth_ui.js`.

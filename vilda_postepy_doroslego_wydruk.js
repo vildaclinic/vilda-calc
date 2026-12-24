@@ -447,10 +447,8 @@
         + 'nie kryterium odstawienia leku.');
     }
     var pd = model.punktDecyzyjny;
-    if (pd && pd.jest && pd.nominalna) {
-      cz.push('Punkt oceny wg ChPL postawiony przy nominalnym czasie zwiększania dawki ('
-        + pd.titracjaNominalnaTyg + ' tyg.); rzeczywista data osiągnięcia dawki podtrzymującej '
-        + 'nie jest zapisana w rekordzie.');
+    if (pd && pd.zdanieOceny) {
+      cz.push(pd.zdanieOceny); /* to samo zdanie co w panelu */
     } else if (pd && !pd.jest && pd.zdanie) {
       cz.push(pd.zdanie);
     }

@@ -1,0 +1,88 @@
+import { expect } from '@playwright/test';
+import { kartaOtylosci, opisKarty, opisPaska, paski, tresc, widokKarty, zakladki } from './karta-leczenie.mjs';
+
+/**
+ * P-OCENA-OD-DAWKI (Z32) — wspólne dane i pomocnicy specyfikacji otylosc-ocena-od-dawki.spec.mjs (komputer) i
+ * otylosc-ocena-od-dawki-mobile.spec.mjs (telefon). Pacjenci z tabeli przypadków w docs/clinical/ALGORITHMS.md
+ * (dane wyłącznie FIKCYJNE). Każdy ma już otwarte okno wg schematu ChPL, więc przed Z32 Karta pisała przy nim „odstawić”
+ * (po Zakończeniu: „odpowiedź była niewystarczająca wg ChPL”).
+ */
+const WEGOVY = { drug: 'Wegovy (semaglutyd) – s.c. 1×/tydz.', substance: 'Semaglutyd (agonista receptora GLP‑1)' };
+const MYSIMBA = { drug: 'Mysimba (naltrekson/bupropion) – p.o.', substance: 'Naltrekson + bupropion' };
+const SAXENDA = { drug: 'Saxenda (liraglutyd) – s.c. 1×/dobę', substance: 'Liraglutyd (agonista receptora GLP‑1)' };
+
+/** wpisy: [data, dawka, masa, rodzaj]; bez rodzaju pierwszy wpis to Włączenie, a następne to Kontynuacje. */
+function pacjent({ imie, sex, dob, wzrost, lek, wpisy }) {
+  const punkty = wpisy.map(([dateISO, dose, weight, type], j) => {
+    const [y1, m1, d1] = dob.split('-').map(Number), [y2, m2, d2] = dateISO.split('-').map(Number);
+    const mies = (y2 - y1) * 12 + (m2 - m1) - (d2 < d1 ? 1 : 0);
+    return { id: `od-${j}`, type: type || (j ? 'continue' : 'start'), dateISO, ageYears: Math.floor(mies / 12), ageMonths: mies % 12,
+      weight, height: wzrost, bmi: +(weight / Math.pow(wzrost / 100, 2)).toFixed(1), ...lek, dose };
+  });
+  const z = punkty[punkty.length - 1];
+  return { name: `Fikcyjny ${imie}`, obesityTherapyPoints: punkty,
+    user: { lastName: 'Fikcyjny', firstName: imie, sex, dobISO: dob, age: z.ageYears, ageMonths: z.ageMonths, height: z.height, weight: z.weight } };
+}
+
+/** Z32-A: nastolatek zwiększa dawkę Wegovy wolniej niż w schemacie; 28. tydzień leczenia, ale 4. na dawce 2,4 mg; BMI −3,0%. */
+export const Z32_A = pacjent({ imie: 'Aleks', sex: 'M', dob: '2011-11-20', wzrost: 165, lek: WEGOVY, wpisy: [
+  ['2026-01-05', '0,25 mg', 90], ['2026-05-11', '1,7 mg', 88], ['2026-06-22', '2,4 mg', 87.5], ['2026-07-20', '2,4 mg', 87.3]] });
+/** Z32-B: dorosły na Saxendzie, który nie doszedł do 3,0 mg; 16. tydzień leczenia, masa −4,0%. */
+export const Z32_B = pacjent({ imie: 'Borys', sex: 'M', dob: '1985-06-15', wzrost: 175, lek: SAXENDA, wpisy: [
+  ['2026-01-05', '0,6 mg', 120], ['2026-02-02', '1,2 mg', 118.5], ['2026-03-16', '1,8 mg', 117], ['2026-04-27', '2,4 mg', 115.2]] });
+/** Nastolatka od 28 tygodni na tej samej niższej dawce (1,7 mg), BMI −3,0%: może to być maksymalna dawka tolerowana. */
+export const NIZSZA = pacjent({ imie: 'Celina', sex: 'F', dob: '2011-11-20', wzrost: 165, lek: WEGOVY, wpisy: [
+  ['2026-01-05', '0,25 mg', 90], ['2026-03-30', '1,7 mg', 88.5], ['2026-10-12', '1,7 mg', 87.3]] });
+/** Dorosła na Saxendzie, pole „Dawka” puste we wszystkich wpisach; 16. tydzień leczenia, masa −4,0%. */
+export const PUSTE = pacjent({ imie: 'Dorota', sex: 'F', dob: '1985-06-15', wzrost: 170, lek: SAXENDA, wpisy: [
+  ['2026-01-05', '', 112], ['2026-03-02', '', 109.5], ['2026-04-27', '', 107.5]] });
+
+/**
+ * Dawkę zmniejszono po pełnych 12 tygodniach bez efektu. Nastolatek: 2,4 mg od 27.04.2026, na wizycie oceny 20.07.2026 dawka
+ * zmniejszona do 1,7 mg, BMI −3,0%.
+ */
+const WEGOVY_PO_12_TYG = [['2026-01-05', '0,25 mg', 90], ['2026-04-27', '2,4 mg', 89.1], ['2026-07-20', '1,7 mg', 87.3]];
+export const ZMNIEJSZENIE = pacjent({ imie: 'Edward', sex: 'M', dob: '2011-11-20', wzrost: 165, lek: WEGOVY, wpisy: WEGOVY_PO_12_TYG });
+/** Ten sam przebieg i wizyta po następnych 12 tygodniach na 1,7 mg: „Analiza” podaje wtedy oba okresy (najdłuższy opis). */
+export const ZMNIEJSZENIE_24 = pacjent({ imie: 'Feliks', sex: 'M', dob: '2011-11-20', wzrost: 165, lek: WEGOVY, wpisy: [...WEGOVY_PO_12_TYG, ['2026-10-12', '1,7 mg', 86.4]] });
+/** Dorosły na Saxendzie: 3,0 mg od 02.02.2026 (12 tygodni minęło 27.04.2026), od 22.06.2026 już 2,4 mg, masa −3,0%. */
+const SAXENDA_PO_12_TYG = [['2026-01-05', '0,6 mg', 120], ['2026-02-02', '3,0 mg', 118.8], ['2026-06-22', '2,4 mg', 116.4]];
+export const ZMNIEJSZENIE_DOROSLY = pacjent({ imie: 'Gustaw', sex: 'M', dob: '1985-06-15', wzrost: 175, lek: SAXENDA, wpisy: [...SAXENDA_PO_12_TYG, ['2026-07-20', '2,4 mg', 116.4]] });
+export const ZMNIEJSZENIE_KONIEC = pacjent({ imie: 'Hubert', sex: 'M', dob: '1985-06-15', wzrost: 175, lek: SAXENDA, wpisy: [...SAXENDA_PO_12_TYG, ['2026-07-20', '', 116.4, 'end']] });
+/**
+ * Dorosła na Saxendzie, 3,0 mg już od Włączenia: pełne 12 tygodni minęło 30.03.2026 i tego dnia dawkę zmniejszono, czyli przed terminem
+ * ze schematu ChPL (27.04.2026). ZMNIEJSZENIE_WCZESNE_27 — z wizytą w dniu tego terminu.
+ */
+const SAXENDA_WCZESNIE = [['2026-01-05', '3,0 mg', 120], ['2026-03-30', '2,4 mg', 116.4]];
+export const ZMNIEJSZENIE_WCZESNE = pacjent({ imie: 'Jolanta', sex: 'F', dob: '1985-06-15', wzrost: 170, lek: SAXENDA, wpisy: SAXENDA_WCZESNIE });
+export const ZMNIEJSZENIE_WCZESNE_27 = pacjent({ imie: 'Karolina', sex: 'F', dob: '1985-06-15', wzrost: 170, lek: SAXENDA, wpisy: [...SAXENDA_WCZESNIE, ['2026-04-27', '2,4 mg', 116.4]] });
+/** Przerwa w leczeniu wpisana jako „0 mg”: po pełnych 12 tygodniach dawki 3,0 mg (od 22.06.2026) i przed ich upływem (od 30.03.2026). */
+export const PRZERWA = pacjent({ imie: 'Leon', sex: 'M', dob: '1985-06-15', wzrost: 175, lek: SAXENDA, wpisy: [
+  ['2026-01-05', '0,6 mg', 120], ['2026-02-02', '3,0 mg', 118.8], ['2026-06-22', '0 mg', 116.4], ['2026-07-20', '0 mg', 116.4]] });
+export const PRZERWA_WCZESNA = pacjent({ imie: 'Marta', sex: 'F', dob: '1985-06-15', wzrost: 170, lek: SAXENDA, wpisy: [
+  ['2026-01-05', '0,6 mg', 120], ['2026-02-02', '3,0 mg', 117.6], ['2026-03-30', '0 mg', 117.6], ['2026-04-27', '0 mg', 117.6]] });
+/** Mysimba, wizyta 111. dnia od Włączenia (dotąd zaokrąglane do 16 tygodni), masa −4,0%. */
+export const MYSIMBA_111 = pacjent({ imie: 'Irena', sex: 'F', dob: '1985-06-15', wzrost: 170, lek: MYSIMBA, wpisy: [['2026-01-05', '1 tabl.', 110], ['2026-04-26', '4 tabl.', 105.6]] });
+
+/** Trzy miejsca oceny w Karcie, od pigułki na pasku po „Analizę”. Zostawia Kartę na „Przeglądzie”. */
+export async function ocena(page) {
+  const { pigulka } = await opisPaska(paski(page).first());
+  await zakladki(page).filter({ hasText: 'Leczenie' }).click();
+  await expect(kartaOtylosci(page)).toBeVisible();
+  await widokKarty(page, 'przeglad').click();
+  const { linia, kafelki } = await opisKarty(page);
+  await widokKarty(page, 'analiza').click();
+  const pole = kartaOtylosci(page).locator('.vilda-oba-verdict');
+  await expect(pole).toBeVisible();
+  const [tytul, opis] = [await pole.locator('.vilda-oba-vt').textContent(), await pole.locator('.vilda-oba-vd').textContent()];
+  await widokKarty(page, 'przeglad').click();
+  return { pigulka, linia, dawka: kafelki[0], tytul, opis };
+}
+
+/** Panel „Postępy” dorosłego: ostrzeżenia i legenda widocznego wykresu masy. */
+export async function postepy(page) {
+  await page.locator('.vilda-patient-tab[data-tab="traj"]').click();
+  const panel = tresc(page, 'traj').locator('.vilda-pd-host');
+  await expect(panel).toBeVisible();
+  return (await panel.textContent()) || '';
+}
