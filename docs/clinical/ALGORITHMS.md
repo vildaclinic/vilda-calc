@@ -20325,7 +20325,7 @@ Identyfikacja wersji czterech ChPL: wpis „Kryteria odpowiedzi sprawdzone wobec
 
 **[Zastąpione przez P-KOTWICA, SW 1.1.11, 2026-09-20: punkt jest już osadzany przez NOMINALNY czas zwiększania dawki z danych grupy (`titrationWeeksNominal`), z flagą `nominalna: true`. Akapit poniżej opisuje stan z raty 1. Od P-OTYLOSC-OCENA-DAWKA, SW 1.1.897, punkt stoi w dniu policzonym z dawki we wpisach.]** **Nie osadza na osi punktu decyzyjnego zakotwiczonego w dawce podtrzymującej.** ChPL liraglutydu liczy 12 tygodni **od dawki podtrzymującej 3,0 mg/dobę**, a momentu dojścia do tej dawki rekord pacjenta nie zapisuje. Silnik oddaje więc kotwicę pod nazwą (`kotwica: "dawka-podtrzymujaca"`, `tygodnie: 12`) i zostawia `tydzienOdOdniesienia` pusty. Mysimba kotwiczy w rozpoczęciu leczenia, więc jej punkt (16 tyg.) wolno osadzić. **Otwarte:** czy rekord ma zacząć zapisywać moment osiągnięcia dawki podtrzymującej — to decyzja właściciela.
 
-Dla semaglutydu i tirzepatydu **punktu decyzyjnego nie ma i to jest poprawny wynik**, a nie brak danych (P-CHPL: ChPL nie podaje dla dorosłych ani progu, ani terminu oceny).
+Dla semaglutydu i tirzepatydu **punktu decyzyjnego nie ma i to jest poprawny wynik**, a nie brak danych (P-CHPL: ChPL nie podaje dla dorosłych ani progu, ani terminu oceny). *(Od P-OTYLOSC-WIEK-WLACZENIA: przy Wegovy włączonym przed 18. urodzinami obowiązuje kryterium dla młodzieży i punkt jest.)*
 
 ### Przypadki `wejście → oczekiwany wynik` (dane fikcyjne)
 
@@ -48626,7 +48626,10 @@ PO-8), a wpis usunięty na obu urządzeniach zniknie z leczenia i z oceny (PO-7)
 - Notatka dziennika, której aplikacja nie umie odczytać (`nieczytelne`), jest pomijana bez komunikatu — jak dotąd.
 - Kto zaczął leczenie przed 18. rokiem życia, a dziś jest dorosły, ma w Karcie okno oceny z datą, a w „Postępach” nie. Dwie wersje
   albo brak wersji wpisu sprzed okna nie wstrzymują więc oceny w Karcie, a w „Postępach” zdejmują punkt oceny z wykresu. Zdanie
-  „Postępów” i wydruku mówi dlatego tylko o tym wykresie, bez „jak w Karcie pacjenta”.
+  „Postępów” i wydruku mówi dlatego tylko o tym wykresie, bez „jak w Karcie pacjenta”. *(Od P-OTYLOSC-OCENA-DAWKA
+  i P-OTYLOSC-WIEK-WLACZENIA „Postępy” też podają tę datę. Różnica przy dwóch wersjach zostaje: na wpis sprzed okna Karta czeka u tych
+  osób tylko wtedy, gdy zmienia on ocenę albo nie znamy jego daty lub treści, a w „Postępach” każdy taki wpis bieżącego cyklu zdejmuje
+  punkt oceny.)*
 - U osoby dorosłej konflikt, który zmienia koniec poprzedniego cyklu, wstrzymuje ocenę w Karcie, a „Postępy” liczą bieżący cykl.
   Gdy brak Włączenia zbiega się z niepewną wersją w sąsiednim cyklu, „Postępy” mogą podać inny powód niż Karta; oceny nie ma wtedy
   w żadnym z tych miejsc.
@@ -49734,7 +49737,7 @@ przy konflikcie zostaje dla każdego wpisu — monitor DocPro konfliktu nie rozs
 **Wpływ kliniczny.** Zmienia się źródło danych zakładki „Postępy” (masy od pacjenta wchodzą do wykresu, kafelków
 i punktu oceny wg ChPL — jak w kafelku „Leczenie otyłości” od etapu 3) i dochodzi wstrzymanie punktu oceny przy
 konflikcie wersji. Progi, pasma, okna i kotwice ChPL bez zmian. Wegovy u dorosłego nadal bez punktu oceny (ChPL
-nie podaje reguły odstawienia dla dorosłych). Karta przestaje pozwalać na poprawkę Włączenia i Zakończenia —
+nie podaje reguły odstawienia dla dorosłych) *(od P-OTYLOSC-WIEK-WLACZENIA: chyba że lek włączono przed 18. urodzinami)*. Karta przestaje pozwalać na poprawkę Włączenia i Zakończenia —
 to zawęża edycję, nie zmienia żadnej oceny.
 
 **Ograniczenia (znane).**
@@ -50714,7 +50717,7 @@ stoi, jak dotąd, w 16. tygodniu.
 **Przypadki.** Dane fikcyjne; Włączenie zawsze 05.01.2026. Obie kolumny z tekstem wzięto z prawdziwej Karty: „Dotąd” z wersji sprzed zmiany,
 „Teraz” z obecnej, na tych samych wpisach. Podana zmiana masy lub BMI dotyczy ostatniego wpisu, chyba że podano datę.
 „Bez zmian” znaczy: ten sam tytuł, pigułka i liczby; z opisu zniknęło tylko zdanie o założonym czasie zwiększania dawki. „Odstawić” w tabeli to
-tytuł „Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić”.
+tytuł „Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić”. *(Od P-OTYLOSC-WIEK-WLACZENIA, niżej: u dorosłych „…wg ChPL odstawić”.)*
 
 | Nr | Wpisy | Dotąd | Teraz | Podstawa |
 |---|---|---|---|---|
@@ -50833,7 +50836,9 @@ nie powie, że leczenie jest nieskuteczne. Pokazuje wtedy prośbę o dawkę i zm
   zdań oceny czeka na osobną poprawkę (plan, Z40).
 - Po 18. urodzinach Karta (wiek przy Włączeniu) i „Postępy” (wiek obecny) mogą dobrać różne kryteria, a na zwykłej wizycie tytuł „odstawić” nie
   uprzedza, że zmiany bmiSDS już nie policzono (Z37). U dorosłych tytuł mówi „odstawić
-  i ponownie ocenić”, a ChPL tylko „przerwać” albo „odstawić” (Z38). Obie sprawy czekają na decyzję.
+  i ponownie ocenić”, a ChPL tylko „przerwać” albo „odstawić” (Z38). Obie sprawy czekają na decyzję. *(Zmienione 2026-12-24,
+  P-OTYLOSC-WIEK-WLACZENIA niżej: „Postępy” biorą wiek przy Włączeniu, a u dorosłych tytuł mówi „odstawić”. Otwarte zostaje to, że
+  tytuł nie uprzedza o niepoliczonej zmianie bmiSDS — plan, Z41.)*
 - Wykres „Dawka a przebieg leczenia” w „Analizie” nie rysuje „0 mg”, tak jak dotąd: w czasie przerwy linia dawki się kończy, a po powrocie do tej samej
   dawki biegnie, jakby przerwy nie było. Poprawi to ten sam mały PR co tytuł w czasie przerwy (decyzja właściciela 2026-12-24).
 - Na telefonie nowe pigułki są dłuższe, więc z paska może zniknąć ostatnia wartość (np. „BMI −8,6%” albo „masa −4,0%”). Jest w „Przeglądzie”.
@@ -50863,6 +50868,106 @@ pierwszy raz w PR.
 **Wdrożenie i cofnięcie.** Zmiana działa od razu, bez przełącznika. Urządzenie ze starszą wersją liczy po staremu do aktualizacji. Cofnięcie to
 wycofanie PR z nowymi numerami wersji; danych nie trzeba poprawiać, bo zmiana niczego nie zapisuje. Po cofnięciu wraca „odstawić” liczone od
 założonego czasu zwiększania dawki, a przy Mysimbie od 109. dnia.
+
+## Leczenie otyłości — kryterium ChPL według wieku przy Włączeniu, „odstawić” u dorosłych (P-OTYLOSC-WIEK-WLACZENIA, Z37 i Z38, `obesity_response_criteria.js`, `vilda_auth_ui.js`, `vilda_postepy_doroslego.js`, 2026-12-24)
+
+**Zmiana kliniczna: TAK.** Zmienia się kryterium ChPL w „Postępach” u osób leczonych od wieku poniżej 18 lat i tekst zalecenia w Karcie
+u dorosłych. Progi, 12 i 16 tygodni, dawki, populacje i zapis danych się nie zmieniają. **Status: obie zmiany zaakceptowane klinicznie przez
+właściciela 2026-12-24 („akceptuję to”, z zacytowaniem obu propozycji).** Akceptacja nie obejmuje spraw z końca wpisu.
+
+**Problem.** (1) Karta dobierała kryterium według wieku przy Włączeniu, a „Postępy” według wieku obecnego. Pacjent, który zaczął Saxendę
+w wieku 17 lat, a ma już 18, miał w Karcie próg 4% BMI, a w „Postępach” 5% masy. (2) Karta pisała „odstawić i ponownie ocenić” także
+u dorosłych, a ChPL mówi o ponownej ocenie tylko u dzieci i młodzieży.
+
+**Źródła.** ChPL w wersjach z P-OTYLOSC-OCENA-DAWKA (wyżej): Wegovy 26.10.2026, Saxenda 31.07.2025, Mysimba 07.10.2026; pkt 4.1.
+
+| Lek i grupa | ChPL, pkt 4.1 |
+|---|---|
+| Wegovy, młodzież od 12 lat | „Leczenie produktem Wegovy należy przerwać i poddać ocenie, jeżeli…” |
+| Saxenda, 6–11 lat | „Leczenie produktem Saxenda należy przerwać i poddać ocenie, jeżeli…” |
+| Saxenda, 12–17 lat | „Należy przerwać i poddać ocenie efekty leczenia, jeżeli…” |
+| Saxenda, dorośli | „Należy przerwać leczenie, jeżeli…” |
+| Mysimba, dorośli | „Produkt leczniczy Mysimba należy odstawić po 16 tygodniach stosowania, jeśli…” |
+
+ChPL nie mówi, które kryterium stosować, gdy pacjent w trakcie leczenia kończy 18 lat. Wiek przy Włączeniu jest decyzją właściciela
+(„bo od Włączenia liczy się zmiana”), a nie zapisem ChPL.
+
+**Populacja i jednostki.** Reguła 1: osoby dziś dorosłe, które zaczęły bieżący cykl przed 18. urodzinami (Włączenie poniżej 216 miesięcy).
+Reguła 2: dorośli na Saxendzie i Mysimbie. Wiek w miesiącach, zmiana masy i BMI w %.
+
+**Reguły.**
+
+1. „Postępy” dobierają grupę ChPL według wieku przy Włączeniu bieżącego cyklu, tak jak Karta. Cykl włączony po 18. urodzinach ma kryterium
+   dorosłych, także wtedy, gdy wcześniejszy cykl zaczął się przed nimi. Gdy cykl nie ma Włączenia albo Włączenie nie ma wieku (puste
+   lub 0 l. 0 mies.), „Postępy” biorą wiek obecny, tak jak dotąd. To, czy „Postępy” w ogóle się pokazują, zależy nadal od wieku obecnego.
+2. Gdy odpowiedź jest niewystarczająca, Karta pisze „wg ChPL odstawić i ponownie ocenić” tylko w grupach dzieci i młodzieży (Wegovy 12–17 lat,
+   Saxenda 6–11 i 12–17 lat), a u dorosłych „wg ChPL odstawić”. Rozstrzyga pole `ponownaOcena` grupy; mają je dokładnie te grupy, których
+   zdanie z ChPL mówi „poddać ocenie”. Leczenie włączone przed 18. urodzinami zachowuje tekst dla dzieci i młodzieży.
+
+**Co widać.** Żaden tekst nie jest nowy poza „wg ChPL odstawić”: pozostałe były już w aplikacji, zmienia się to, kto je widzi. „Postępy” pokazują
+termin oceny i zdanie z ChPL, a nie porównują wyniku z progiem, więc próg z BMI nie trafia na oś masy.
+
+**Zmienia się też kartka dla pacjenta.** U osób na Wegovy włączonym przed 18. urodzinami na wykresie przybywa szary pas „zwiększanie dawki”
+(od Włączenia do pierwszego wpisu z dawką 2,4 mg, a gdy pacjent dopiero zwiększa dawkę — do 16. tygodnia), taki sam jak dziś u dorosłych
+na Saxendzie. To skutek reguły 1, choć cytat z decyzji o nim nie mówi. O ocenie leczenia kartka dla pacjenta nadal nic nie mówi. Przy pozostałych
+lekach się nie zmienia.
+
+**Przypadki.** Dane fikcyjne, Włączenie 05.01.2026, jeśli nie podano inaczej. „Dotąd” i „Teraz” zmierzono na prawdziwych funkcjach sprzed zmiany
+i po niej.
+
+| Przypadek | Wejście | Dotąd | Teraz |
+|---|---|---|---|
+| WW-1, OD-15 | Saxenda od 17 l. 11 mies., 3,0 mg od 02.02.2026, dziś 18 l. 3 mies., −4,5% (OD-15: od 17 l. 6 mies., dziś 18 l. 1 mies.) | Karta: ≥4% BMI lub Z-score, „kontynuować”; „Postępy”: „Dorośli: …masy ciała o co najmniej 5%” | Karta bez zmian; „Postępy”: „Młodzież 12–17 lat: …BMI lub Z-score BMI o co najmniej 4%”; termin 27.04.2026 bez zmian |
+| WW-1 | Saxenda od 11 lat, dziś 18+ | „Postępy”: „Dorośli: …” | „Dzieci 6–11 lat: …” |
+| WW-2, OD-14, ODM-13 | Wegovy od 17 l., 2,4 mg od 27.04.2026, dziś 18+ | „Postępy”: „Dorośli: ChPL nie podaje progu skuteczności ani terminu…”, bez znacznika | ≥5% BMI, „Punkt oceny wg ChPL: 20.07.2026, 28. tydzień leczenia — 12 tyg. od wpisu z dawką 2,4 mg (27.04.2026).”, znacznik, „zwiększanie dawki (0–16 tydz.)”; na kartce dla pacjenta sam pas „zwiększanie dawki” |
+| WW-3 | Mysimba od 17 l. (poza ChPL), dziś 18+ | „Postępy”: 5% masy, znacznik w 16. tygodniu | bez kryterium, znacznika i zdania; Karta jak dotąd „Brak dopasowania do progów ChPL” |
+| WW-3 | Mounjaro od 17 l. (poza ChPL), dziś 18+ | „Postępy”: zdanie dorosłych, że ChPL nie podaje progu | bez zdania; Karta jak wyżej |
+| WW-4 | Saxenda, Włączenie w wieku 215 / 216 mies., dziś 18+ | „Postępy”: 5% masy / 5% masy | 4% BMI lub Z-score / 5% masy, jak w Karcie |
+| WW-5 | Saxenda, pierwszy cykl od 17 l., drugi od 11.01.2027 (18 l.) | 5% masy | 5% masy |
+| WW-6 | Włączenie w wieku 17 l., wpisane same lata albo data bez dnia, albo bez daty | „Postępy”: 5% masy | 4% BMI lub Z-score; znacznik jest tylko przy pełnej dacie, jak dotąd |
+| WW-7 | Włączenie bez wieku, z wiekiem 0 l. 0 mies. albo cykl bez Włączenia | „Postępy”: według wieku obecnego | bez zmian |
+| WW-10, OD-9 | Saxenda od 18 l. lub 40 l., Mysimba od 40 l., −3% (OD-9: Mysimba od 40 l., −4,0%) | „Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić”, „✗ wg ChPL odstawić i ponownie ocenić” | „Odpowiedź niewystarczająca — wg ChPL odstawić”, „✗ wg ChPL odstawić” |
+| WW-10 | Saxenda od 10 l. i 14 l., Wegovy od 14 l.; Saxenda i Wegovy od 17 l. 11 mies., dziś 18+; −3% | „…odstawić i ponownie ocenić” | bez zmian |
+
+**Wpływ kliniczny.** Karta i „Postępy” mówią o tym samym kryterium u pacjenta, który w trakcie leczenia skończył 18 lat. Najwięcej zmienia się
+u leczonych Wegovy: „Postępy” podają termin oceny, którego dotąd nie było. U dorosłych zalecenie nie dodaje do ChPL ponownej oceny.
+Żaden pacjent nie dostaje „odstawić” ani „kontynuować” tam, gdzie dotąd miał inny wynik.
+
+**Ograniczenia.**
+
+- „Postępy” podają zmianę masy w %, a zmianę BMI tylko w kg/m². Procent BMI, od którego zależy ocena leczenia włączonego przed
+  18. urodzinami, jest w Karcie. Gdy pacjent jeszcze rośnie, oba procenty się różnią.
+- „Postępy” piszą dorosłemu „Młodzież 12–17 lat: …” bez wyjaśnienia, dlaczego (plan, Z42 a).
+- Niższa dawka przez co najmniej 12 tygodni: Karta i „Postępy” mówią co innego. Wegovy od 17 l., 1,7 mg od 02.03.2026, wizyta 27.07.2026
+  (21 tygodni na tej dawce), dziś 18+. Karta przy BMI −5,0% pisze „Odpowiedź wystarczająca — kontynuować leczenie”, a przy −3,0% „Dawki 2,4 mg
+  nie osiągnięto — ocenia lekarz”. „Postępy” i kartka do dokumentacji w obu przypadkach: „Punktu oceny wg ChPL nie postawiono: we wpisach nie ma
+  dawki 2,4 mg (ostatnia: 1,7 mg). Ocena po 12 tyg. stosowania dawki 2,4 mg.” Nie mówią, że 1,7 mg może być maksymalną dawką tolerowaną. Przy
+  Wegovy ta różnica pojawia się dopiero z tą zmianą: dotąd „Postępy” pisały „o kontynuacji decyduje ocena kliniczna”. Przy Saxendzie była już
+  dotąd (plan, Z42 b).
+- Mysimba i Mounjaro włączone przed 18. urodzinami, bez wskazania w otyłości: „Postępy” przestają podawać kryterium i nie mówią, dlaczego. Objaśnienie
+  wykresu nadal mówi, że kreska oceny „pojawia się tylko dla leków, dla których ChPL taki termin podaje”, a ChPL Mysimby go podaje. Karta pisze
+  „Brak dopasowania do progów ChPL” (plan, Z42 c).
+- Po 18. urodzinach Karta nie liczy zmiany bmiSDS, więc przy Saxendzie włączonej wcześniej ocenia samo BMI i tego nie mówi. Zmierzone przy BMI
+  −3,0%: na wizycie w wieku 17 l. 11 mies. „ocena kliniczna”, a w wieku 18 l. 0 mies. „odstawić i ponownie ocenić”. Tak było też przed tą zmianą.
+- Bez Włączenia Karta bierze wiek z pierwszego wpisu cyklu, a „Postępy” wiek obecny. Bez wieku przy Włączeniu Karta nie dobiera kryterium,
+  a „Postępy” biorą wiek obecny. W obu przypadkach różnica zostaje.
+- Gdy plik modułu cykli się nie wczyta, a cykli jest więcej, „Postępy” opisują pierwszy z nich, także wiek przy Włączeniu.
+- DocPro („Kwalifikacja” i „Zalecenia”) nadal bierze wiek z formularza, bo dotyczy leczenia w dniu wizyty.
+
+**Zapis i dane.** Zmiana dotyczy tylko odczytu i wyświetlania. Sejf, dziennik, eksport i synchronizacja bez zmian.
+
+**Testy.** `tests/unit/otylosc-wiek-wlaczenia.test.mjs` (WW-1–WW-11: prawdziwe `Kl_leczenie`, `analizuj`, `buildHtml` i `buildDokument`; WW-2
+sprawdza też wykres na obu kartkach; WW-9 porównuje Kartę z „Postępami” dla czterech leków i 11 wartości wieku; WW-11 pilnuje, że
+`ponownaOcena` zgadza się ze zdaniem z ChPL),
+`tests/unit/karta-leczenie.test.mjs` i `tests/unit/karta-ocena-od-dawki.test.mjs` (tekst dorosłych; w losowych cyklach „ponownie ocenić” tylko
+u dzieci i młodzieży), `tests/e2e/otylosc-ocena-od-dawki.spec.mjs` (OD-9, OD-14, OD-15) i `tests/e2e/otylosc-ocena-od-dawki-mobile.spec.mjs`
+(ODM-13, 390 px). Zielone testy pokazują zgodność z opisem wyżej. Nie zastępują oceny klinicznej.
+
+**Decyzje właściciela 2026-12-24** („akceptuję to”): (1) „Proponuję w obu miejscach wiek przy Włączeniu, bo od Włączenia liczy się zmiana.”
+(2) „Proponuję u dorosłych pisać „wg ChPL odstawić”, a u dzieci i młodzieży nic nie zmieniać.” Sprawy znalezione przy tej zmianie, których akceptacja nie
+obejmuje, są w planie `docs/OTYLOSC_DO_KARTY_PLAN.md` jako Z41–Z43.
+
+**Wdrożenie i cofnięcie.** Zmiana działa od razu, bez przełącznika. Cofnięcie to wycofanie PR z nowymi numerami wersji; danych nie trzeba poprawiać.
 
 ## Leczenie otyłości — tabela wpisów, sprawdzenie wpisu i przydział do cyklu jako czyste funkcje (P-OTYLOSC-WPISY-FUNKCJE, `vilda_otylosc_wpisy.js`, 2026-12-24)
 
@@ -52344,7 +52449,8 @@ Bez nowego pliku w pamięci offline.
 i pełne zdania bez zmian; pozostałe zmiany to układ karty.** Plan i etapy: `docs/KARTA_LECZENIE_PLAN.md`.
 
 **Decyzje właściciela** (2026-11-19, makieta hybrydy zaakceptowana — komputer i telefon):
-- D1: krótka ocena na pasku: „⏳ oceń po 12 tyg.”, „✓ kontynuować leczenie”, „✗ wg ChPL odstawić i ponownie ocenić”;
+- D1: krótka ocena na pasku: „⏳ oceń po 12 tyg.”, „✓ kontynuować leczenie”, „✗ wg ChPL odstawić i ponownie ocenić”
+  *(od P-OTYLOSC-WIEK-WLACZENIA u dorosłych „✗ wg ChPL odstawić”)*;
 - D2: trwające leczenie na górze, zakończone pod nim;
 - D3: siedem zakładek na telefonie 2 + 2 + 2 + 1 (istniejąca reguła siatki zakładek);
 - D4: pasek zakładek nie skacze przy przełączaniu zakładek — pasek leczenia stoi stale nad zakładkami;
@@ -52396,7 +52502,7 @@ ma w czterech grupach tytuł i pigułkę z datą, a dochodzą „oceń teraz”,
 |---|---|---|
 | `before-window` | „Przed oknem oceny — oceń po {N}” | „⏳ oceń po {N}” (bursztyn, przerywana ramka) |
 | `pass` | „Odpowiedź wystarczająca — kontynuować leczenie” | „✓ kontynuować leczenie” (zieleń) |
-| `fail-stop` | „Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić” | „✗ wg ChPL odstawić i ponownie ocenić” (czerwień) |
+| `fail-stop` | „Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić” | „✗ wg ChPL odstawić i ponownie ocenić” (czerwień) *(od P-OTYLOSC-WIEK-WLACZENIA u dorosłych oba teksty bez „i ponownie ocenić”)* |
 
 Krótka forma jest końcówką tytułu po „ — ” i powstaje w tym samym miejscu, które ustala stan i tytuł (`Ml`, `Ob_b`):
 tytuł składa się z części stałej i krótkiej formy (`krotko`), więc pole oceny i pigułka nie mogą się rozjechać, a N to

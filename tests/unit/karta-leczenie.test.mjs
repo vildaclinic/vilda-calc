@@ -226,6 +226,7 @@ const G_ZAKONCZONE = [GHP('x-w', 'start', 9, 0, 24, 121, 0.025), GHP('x-k1', 'co
 const WAIT = '⏳ oceń od 02.02.2027'; // P-OCENA-OD-DAWKI: data 12 tyg. od wpisu z 2,4 mg (10.11.2026), dotąd „oceń po 12 tyg.”
 const GOOD = '✓ kontynuować leczenie';
 const BAD = '✗ wg ChPL odstawić i ponownie ocenić';
+const BAD_DOROSLY = '✗ wg ChPL odstawić'; // Z38: o ponownej ocenie ChPL mówi tylko u dzieci i młodzieży
 
 describe('P-KARTA-LECZENIE — warunek zakładki (A.2)', () => {
   it('pacjent bez punktów leczenia i bez notatek o leku → brak zakładki „Leczenie” (null)', () => {
@@ -406,7 +407,7 @@ describe('P-KARTA-LECZENIE — pigułka oceny (D1): tylko trzy stany, z tytułu 
     ['odpowiedź niewystarczająca (twardy próg)', O_FAIL, BAD, 'bad', 'Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić'],
     ['dorosły, Saxenda, wystarczająca', A_SAX, GOOD, 'good', 'Odpowiedź wystarczająca — kontynuować leczenie'],
     ['dorosły, Saxenda, dokładnie −5% (112 → 106,4 kg)', A_SAX_5, GOOD, 'good', 'Odpowiedź wystarczająca — kontynuować leczenie'],
-    ['dorosły, Saxenda, −4,9% (112 → 106,5 kg)', A_SAX_49, BAD, 'bad', 'Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić'],
+    ['dorosły, Saxenda, −4,9% (112 → 106,5 kg)', A_SAX_49, BAD_DOROSLY, 'bad', 'Odpowiedź niewystarczająca — wg ChPL odstawić'],
   ];
   for (const [opis, punkty, pigulka, klasa, tytul] of przypadki) {
     it(`${opis} → pigułka „${pigulka}”, a pole oceny „${tytul}”`, () => {
@@ -2916,7 +2917,7 @@ describe('P-OTYLOSC-PORZADEK — dwie wersje wpisu na ekranie Karty', () => {
       expect(okno.textContent).toContain('Różnice są zaznaczone.');
       // wybór zmienia kryterium, więc i ocenę
       expect([{ ageYears: 17, ageMonths: 11 }, {}].map((z) => kartaZ([{ ...L[0], ...z }, L[1], L[2]]).tytul))
-        .toEqual(['Odpowiedź wystarczająca — kontynuować leczenie', 'Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić']);
+        .toEqual(['Odpowiedź wystarczająca — kontynuować leczenie', 'Odpowiedź niewystarczająca — wg ChPL odstawić']);
     });
     it('inna data i inny wiek: zdanie mówi o dacie, okno zaznacza oba; brakująca wersja — z nazwą pola', () => {
       const k = dwie(LECZENIE, 0, { dateISO: '2026-03-02', ageYears: 12, ageMonths: 11 }, {});
@@ -2939,7 +2940,7 @@ describe('P-OTYLOSC-PORZADEK — dwie wersje wpisu na ekranie Karty', () => {
       const S = (type, dateISO, mies, weight) => W(type, dateISO, mies, weight, 170, { ageYears: 40, ...SAXENDA, dose: '3,0 mg' });
       const L = [S('start', '2026-02-02', 1, 100), S('continue', '2026-06-22', 5, 95.4)];
       expect([95.04, 95].map((m) => kartaZ([L[0], { ...L[1], weight: m }]).tytul))
-        .toEqual(['Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić', 'Odpowiedź wystarczająca — kontynuować leczenie']);
+        .toEqual(['Odpowiedź niewystarczająca — wg ChPL odstawić', 'Odpowiedź wystarczająca — kontynuować leczenie']);
       const k = dwie(L, 1, { weight: 95.04 }, { weight: 95 });
       expect(opis(k)).toContain('(95,04 kg i 95 kg)');
       const { wersje } = oknoWyboru(k);
@@ -3451,7 +3452,7 @@ describe('P-OTYLOSC-JEDEN-DZIEN — wpisy z jedną datą: wejście → wynik w K
   }
   const werdykt = (w) => (w.k.karta.linia || '').replace(/Osiągnięto.*$|ChPL ocenia.*$|Cykl zakończony.*$|We wpisach.*$/s, '');
   const pasek = (w) => [w.k.paski[0].odznaka, w.k.paski[0].stan, w.k.paski[0].wartosci].join('; ');
-  const WYSTARCZA = '✓Odpowiedź wystarczająca — kontynuować leczenie', NIE_WYSTARCZA = '✗Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić';
+  const WYSTARCZA = '✓Odpowiedź wystarczająca — kontynuować leczenie', NIE_WYSTARCZA = '✗Odpowiedź niewystarczająca — wg ChPL odstawić';
   const WEG = [p('start', '2025-10-01', 112, WEGOVY), p('continue', '2026-01-07', 106, WEGOVY)], SAX = WEG.map((d) => ({ ...d, ...SAXENDA }));
   const ZMIANA = [p('end', '2026-04-08', 104, WEGOVY), p('start', '2026-04-08', 104, SAXENDA)];
   const LETNI = [p('start', '2026-04-06', 100, SAXENDA), p('continue', '2026-06-08', 97, SAXENDA)];

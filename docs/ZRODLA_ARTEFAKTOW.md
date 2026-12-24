@@ -7230,6 +7230,26 @@ Opis P-OTYLOSC-WZROST wyżej podaje kotwicę „przed notą o kotwicy nominalnej
 testów: `tests/fixtures/otylosc-kryteria-przed-z32.js.txt` (kopia modułu, nie jest ładowana). Wersje `?v=`, precache i `SW_VERSION`
 ustawia `npm run podbij-wersje`; po nim `node tools/clinical-audit-auth-delta.mjs --write`, bo zmienił się `vilda_auth_ui.js`.
 
+## Łatka P-OTYLOSC-WIEK-WLACZENIA — kryterium ChPL według wieku przy Włączeniu, „odstawić” u dorosłych (Z37, Z38; `obesity_response_criteria.js`, `vilda_auth_ui.js`, `vilda_postepy_doroslego.js`, 2026-12-24)
+
+Reguły, przypadki i ograniczenia: `docs/clinical/ALGORITHMS.md`, wpis P-OTYLOSC-WIEK-WLACZENIA. Zmiana wprost w publikowanych plikach, bez
+ponownej minifikacji.
+
+| Plik i miejsce | Było | Jest | Dlaczego |
+|---|---|---|---|
+| `obesity_response_criteria.js`, `CRITERIA` (część zminifikowana), Wegovy 12–17 lat, Saxenda 6–11 i 12–17 lat, przed `zdanie` | — | `ponownaOcena:!0,` | Grupy, których zdanie z ChPL mówi „poddać ocenie”. `evaluate` tego pola nie czyta. |
+| `vilda_auth_ui.js`, `Ob_b` (część zminifikowana), `fail-stop` | `krotko:Kl_k="wg ChPL odstawi\u0107 i ponownie oceni\u0107"` | `krotko:Kl_k="wg ChPL odstawi\u0107"+(ht.ponownaOcena?" i ponownie oceni\u0107":"")` | Z38. Tytuł i pigułka powstają z `Kl_k`. |
+| `vilda_auth_ui.js`, `Ob_pelnyOkres` (czytelna) | `(masa ? "." : " i poddać je ocenie.")` | `(G.ponownaOcena ? " i poddać je ocenie." : ".")` | Ten sam warunek w obu miejscach; tekst bez zmian. |
+| `vilda_postepy_doroslego.js`, `analizuj` (czytelne źródło) | `wiekLat` do `punktDecyzyjny` z wieku obecnego | z wieku przy Włączeniu bieżącego cyklu; bez niego z wieku obecnego | Z37. |
+
+W `vilda_postepy_doroslego.js` poprawiono też trzy komentarze: nagłówek pliku i dwa o różnicach z Kartą. Kod `punktDecyzyjny`, ekranu i kartek
+„Postępów” oraz `vilda_cykle_leczenia.js` bez zmian; co przez zmianę kryterium widać na ekranie i kartkach, mówi `ALGORITHMS.md`.
+Podobny komentarz w nagłówku `vilda_postepy_doroslego_dane.js` („dla semaglutydu i tirzepatydu ChPL nie podaje ani progu, ani terminu”) dotyczy
+dorosłych. Zostaje do najbliższej zmiany tego pliku, bo sam komentarz nie jest wart nowego numeru wersji.
+
+**Granice.** Bez nowego pliku ładowanego przez strony. Sejf, dziennik, zapis, eksport i synchronizacja bez zmian. Wersje `?v=`, precache
+i `SW_VERSION` ustawia `npm run podbij-wersje`; po nim `node tools/clinical-audit-auth-delta.mjs --write`, bo zmienił się `vilda_auth_ui.js`.
+
 ## `vilda_otylosc_wpisy.js` — czytelne odpowiedniki funkcji monitora otyłości (P-OTYLOSC-WPISY-FUNKCJE, 2026-12-24)
 
 Nowy plik jest czytelnym źródłem; żaden artefakt się nie zmienia. Pliku nie ładuje jeszcze żadna strona, więc nie ma

@@ -496,7 +496,7 @@ describe('P-OCENA-OD-DAWKI: grupy bez okna od dawki podtrzymującej — bez zmia
     const przed = karta([M('start', '2026-01-05', '1 tabl.', 112), M('continue', '2026-03-02', '2 tabl.', 110)], '2026-03-03');
     expect([przed.tytul, przed.pigulka, przed.opis]).toEqual(['Przed oknem oceny — oceń po 16 tyg.', '⏳ oceń po 16 tyg.', 'Obecnie 8. tydz.']);
     const po = karta([M('start', '2026-01-05', '1 tabl.', 112), M('continue', '2026-04-27', '2 tabl.', 110)]);
-    expect(po.tytul).toBe('Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić');
+    expect(po.tytul).toBe('Odpowiedź niewystarczająca — wg ChPL odstawić');
     expect(po.opis).toMatch(/^Osiągnięto −1,8% \(masa ciała\) po 16 tyg\. · próg ChPL: /);
     // 111. dzień: kafelek „Czas leczenia” zaokrągla do 16 tyg., więc zdanie podaje dzień, w którym mija pełne 16.
     const brzeg = karta([M('start', '2026-01-05', '1 tabl.', 112), M('continue', '2026-04-26', '2 tabl.', 110)], '2026-04-26');
@@ -519,7 +519,7 @@ describe('P-OCENA-OD-DAWKI: grupy bez okna od dawki podtrzymującej — bez zmia
     const bezDaty = karta([punkty[0], M('continue', '', '2 tabl.', 110, { mies: 3 })], '2026-05-01');
     expect([bezDaty.tytul, bezDaty.opis]).toEqual([CZAS, 'Pełne 16 tyg. od Włączenia minęło 27.04.2026. Ostatni wpis nie ma daty. Do oceny potrzebna jest masa ciała.']);
     // Wpis z tego czasu już jest, próg osiągnięty albo cykl zakończony: bez prośby.
-    expect(karta([...punkty, M('continue', '2026-04-27', '2 tabl.', 110)], '2026-12-23').tytul).toBe('Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić');
+    expect(karta([...punkty, M('continue', '2026-04-27', '2 tabl.', 110)], '2026-12-23').tytul).toBe('Odpowiedź niewystarczająca — wg ChPL odstawić');
     expect(karta([punkty[0], M('end', '2026-03-02', '2 tabl.', 110)], '2026-12-23').tytul).toBe('Cykl zakończony przed oknem oceny');
   });
 
@@ -533,7 +533,7 @@ describe('P-OCENA-OD-DAWKI: grupy bez okna od dawki podtrzymującej — bez zmia
     const koniec = karta([{ ...start, dateISO: '' }, M('end', '2026-05-10', '2 tabl.', 110)], '2026-12-23');
     expect([koniec.tytul, koniec.pigulka, koniec.opis]).toEqual(['Cykl zakończony — bez oceny wg ChPL', null, `Włączenie nie ma daty, ${NIE_WIADOMO} Cykl zakończony 10.05.2026 — bez zaleceń na dziś.`]);
     // 5 miesięcy różnicy to na pewno pełnych 16 tygodni; próg osiągnięty — jak dotąd.
-    expect(karta([start, wpis(5)], '2026-06-10').tytul).toBe('Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić');
+    expect(karta([start, wpis(5)], '2026-06-10').tytul).toBe('Odpowiedź niewystarczająca — wg ChPL odstawić');
     expect(karta([start, { ...wpis(4), weight: 104 }], '2026-05-10').tytul).toBe('Odpowiedź wystarczająca — kontynuować leczenie');
   });
 
@@ -574,7 +574,13 @@ describe('P-OCENA-OD-DAWKI: losowe cykle — Karta mówi to, co policzył silnik
       const bmi = (p) => (p && p.height > 0 ? p.weight / (p.height / 100) ** 2 : null), zm = (a, b) => (a > 0 && b > 0 ? (b / a - 1) * 100 : null);
       const status = r.punkt ? K.evaluate(kryt, { weeks: r.tygodnie, okno: r.okno, massPct: zm(pts[0].weight, r.punkt.weight), bmiPct: zm(bmi(pts[0]), bmi(r.punkt)) }).status : 'wzrost';
       licz[status] = (licz[status] || 0) + 1;
-      expect(/odstawić i ponownie|była niewystarczająca/.test(k.tytul), opis).toBe(status === 'fail-stop');
+      expect(/wg ChPL odstawić|była niewystarczająca/.test(k.tytul), opis).toBe(status === 'fail-stop');
+      // Z38: „i ponownie ocenić” tylko u dzieci i młodzieży.
+      if (status === 'fail-stop' && !zakonczony) {
+        const dorosly = pts[0].ageYears >= 18, co = dorosly ? 'odstawicDorosly' : 'odstawicDziecko';
+        licz[co] = (licz[co] || 0) + 1;
+        expect(k.tytul, opis).toBe(`Odpowiedź niewystarczająca — wg ChPL odstawić${dorosly ? '' : ' i ponownie ocenić'}`);
+      }
       expect(/kontynuować leczenie|była wystarczająca/.test(k.tytul), opis).toBe(status === 'pass');
       if (status === 'fail-stop') expect(r.okno.tygodnieNaDawce, opis).toBeGreaterThanOrEqual(12);
       if (r.okno.pelnyOkres && status === 'lower-dose') {
@@ -592,7 +598,7 @@ describe('P-OCENA-OD-DAWKI: losowe cykle — Karta mówi to, co policzył silnik
       expect(k.calosc, opis).not.toMatch(/undefined|NaN|null|Infinity/);
     }
     // Zestaw musi naprawdę zawierać każdy stan, inaczej ten test nic nie sprawdza.
-    for (const s of ['pass', 'fail-stop', 'before-window', 'insufficient-data', 'lower-dose', 'wzrost', 'pelny', 'przerwa']) expect(licz[s] || 0, s).toBeGreaterThan(10);
+    for (const s of ['pass', 'fail-stop', 'before-window', 'insufficient-data', 'lower-dose', 'wzrost', 'pelny', 'przerwa', 'odstawicDorosly', 'odstawicDziecko']) expect(licz[s] || 0, s).toBeGreaterThan(10);
   }, 60_000);
 });
 
