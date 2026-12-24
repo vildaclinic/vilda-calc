@@ -1243,7 +1243,7 @@
              P-OTYLOSC-FORMULARZ-PACJENT: te same opcje stoją też w znacznikach. Kopia robocza bywa odtwarzana, zanim moduł
              wypełni listę — bez opcji lek wybrany u tego samego pacjenta znikał po F5 i po powrocie do DocPro.
              P-OTYLOSC-LEKI-DANE: bez tabeli leków na liście zostają te opcje, a data-substance trafia do wpisu. -->
-        <label>Lek<select id="obesityMonDrug" autocomplete="off">
+        <label>Lek<select id="obesityMonDrug" autocomplete="off" aria-describedby="obesityMonDrugInfo">
           <option value="">– wybierz –</option>
           <option value="wegovy" data-substance="Semaglutyd (agonista receptora GLP‑1)">Wegovy (semaglutyd) – s.c. 1×/tydz.</option>
           <option value="saxenda" data-substance="Liraglutyd (agonista receptora GLP‑1)">Saxenda (liraglutyd) – s.c. 1×/dobę</option>
@@ -1253,6 +1253,8 @@
         <label>Dawka<input id="obesityDose" autocomplete="off" placeholder="np. 2,4 mg"></label>
         <label><span>Data wizyty <span class="obm-req" aria-hidden="true">*</span></span><input id="obesityDate" type="date" autocomplete="off" aria-required="true"></label>
       </div>
+      <!-- P-OTYLOSC-MONITOR-LEK: lek, który trafi do wpisu, choć lista stoi na „– wybierz –” (treść ustawia obesity_therapy_monitor.js). -->
+      <div id="obesityMonDrugInfo" class="obm-assign" role="status" aria-live="polite" hidden></div>
       <!-- P-OTYLOSC-DAWKA: dawki z tabeli ChPL wybranego leku — kliknięcie wpisuje dawkę w pole „Dawka” (treść ustawia obesity_therapy_monitor.js). -->
       <div id="obesityDoseHints" class="obm-dawki" role="group" aria-label="Podpowiedzi dawki" hidden></div>
       <!-- P-OTYLOSC-CYKLE rata 2: do którego cyklu trafi wizyta (na żywo, z daty i wieku); treść ustawia obesity_therapy_monitor.js. -->
@@ -3125,10 +3127,10 @@
     <script src="flu_therapy.js?v=9" defer></script>
 <!-- P-OTYLOSC-LEKI-DANE: nazwy, wiek, częstość i dawki czterech leków jako dane; czyta je przy starcie obesity_therapy.js, więc musi stać przed nim. -->
 <script src="vilda_otylosc_leki_dane.js?v=1" defer></script>
-<script src="obesity_therapy.js?v=19" defer></script>
+<script src="obesity_therapy.js?v=20" defer></script>
 <!-- P-OTYLOSC-CYKLE rata 1: reguły cykli leczenia (jedno Włączenie, jedno Zakończenie, nowy cykl po Zakończeniu) — czysty moduł, wołany przez monitor otyłości. -->
 <script src="vilda_cykle_leczenia.js?v=22" defer></script>
-<script src="obesity_therapy_monitor.js?v=40" defer></script>
+<script src="obesity_therapy_monitor.js?v=41" defer></script>
 <script src="hypertension_therapy.js?v=11" defer></script>
 <script src="thyroid_cancer_kids.js?v=5" defer></script>
 

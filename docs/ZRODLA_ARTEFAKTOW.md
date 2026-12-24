@@ -7023,6 +7023,34 @@ P-OTYLOSC-FORMULARZ-KOPIA. `vilda_persist_runtime.js` bez zmian.
 
 Test źródła `tests/unit/monitor-otylosci-r6.test.mjs` porównuje dosłowny koniec `vt()`, więc zna nowe wywołanie.
 
+## Łatka P-OTYLOSC-MONITOR-LEK — lek wpisu zmienia tylko lekarz, dawka bez leku się nie zapisuje (`obesity_therapy_monitor.js` 40 → 41)
+
+Zmiana wprost w publikowanym pliku, bez ponownej minifikacji. Opis i przypadki: `docs/clinical/ALGORITHMS.md`,
+P-OTYLOSC-MONITOR-LEK. `vilda_cykle_leczenia.js` i sejf bez zmian. Poza monitorem: `docpro.html` — stały wiersz
+`<div id="obesityMonDrugInfo" class="obm-assign" role="status" aria-live="polite" hidden>` między polami a podpowiedziami dawek
+i `aria-describedby="obesityMonDrugInfo"` na liście leków; `obesity_therapy.js` (czytelne źródło) — „Ustaw” wysyła `change` na liście
+leków, podpowiedź z notatek chowa się także po zdarzeniu `obesity-drug-from-entry` (monitor pokazał lek edytowanego wpisu), poprawiony
+jeden komentarz.
+
+| Miejsce w `obesity_therapy_monitor.js` | Było | Jest |
+|---|---|---|
+| `vt()`, odczyt leku | `var M=ht(),i=L(o,r)` | `var M=Eh();if(Lkbrak(u,M)){Lkodmowa(t);return}var i=L(o,r)` — lek usuniętego wpisu spoza listy i M12 |
+| `vt()`, po dodaniu punktu | `…I().push(Cp),T(),l()` | `…I().push(Cp),Lkzapas=null,T(),l()` |
+| `Eg()` | pętla po opcjach listy | pętla w `Lkopcja()` (numer opcji albo −1), bo pytają o nią też wejście w edycję, zdanie „Lek z wpisu…” i odmowa M12; `Eg()` tylko ustawia listę |
+| `Eh()` | lek z listy, a w edycji zapasowo lek punktu | najpierw lek usuniętego wpisu spoza listy (`Lkzapas`), dalej bez zmian |
+| `Ee()`, początek edycji | `Eg(e.drug,e.substance);Eu()` | `…Es\|\|(Lkprzed=Lkwybor());Lkprzed&&(Lkprzed.zmiana=!1);Lkzapas=null;…Lkwpisu(e);Eu()` — lista bez zdarzenia `change`, więc kopia robocza trzyma lek niedodanej wizyty |
+| `Ec()`, koniec edycji i „Wyczyść pola” | `Es="";Cc();…` | zapamiętany wybór wraca po wyczyszczeniu pól (`Lkustaw`), a `Lkprzed` i `Lkzapas` się kasują |
+| `Eb()`, po `Ed(…)` | `if(!b.ok){…}` | przed tym M12: `Lkbrak(u,h,Es)`; brak masy, wieku albo wzrostu dalej zgłasza `Ed()` |
+| `Eb()`, po zapisie poprawki | `T();Ec()` | `T();Lkprzed&&Lkprzed.zmiana&&(Lkprzed=null);Ec()` — lek wybrany przez lekarza w trakcie edycji zostaje na liście |
+| `Ep()` „Uzupełnij z formularza” | `var h=Eo(I());` | `Lkzapas=null;…var h=Es?null:Eo(I());` — w edycji lek wpisu zostaje |
+| `CyS()` | — | `Edzapamietaj()` zapamiętuje pola edytowanego wpisu, `Lkpokaz()` rysuje wiersz pod listą leków |
+| `j()`, nasłuchy | — | `change` na `#obesityMonDrug` → `Lkzmiana`; `input` na `#obesityWeight` i `#obesityDose` → `Edzapamietaj` (te pola nie wołają `CyS()`) |
+| nasłuch `vilda:persist-restored` | `Dzplan(450)` | `Edoddaj();Dzplan(450)` — w trakcie edycji pola wracają do stanu sprzed odtworzenia kopii roboczej |
+| `Dzzew()`, `obesityTherapyMonitorZakonczEdycje`, `Skwypelnij()`, `obesityTherapyMonitorSkok` (czytelne) | — | kasowanie pamięci przy zmianie pacjenta; „– wybierz –” i `Lkzapas` przy „Dodaj ponownie” |
+| czytelny blok za `Eh()` | — | `Lkprzed`, `Lkzapas`, `Lkmoje`, `Lkwybor`, `Lkustaw`, `Lkzdanie`, `Lkpokaz`, `Lkzmiana` (pomija odtwarzanie, `__vildaPersistRestoring`), `Lkwpisu`, `Edpola`, `Edzapamietaj`, `Edoddaj`, `Lkbrak`, `Lknazwa`, `Lkkarta`, `Lkodmowa` (na telefonie przesuwa okno sama, bo `custom-fixes.js` wyłącza tam `scrollIntoView`) |
+
+Strażnicy źródła w `tests/unit/monitor-otylosci-lek.test.mjs` (P-LEK) znają podział `Eg()` / `Lkopcja()`.
+
 ## `obesity_therapy.js` — czytelne źródło zamiast artefaktu (P-OTYLOSC-DO-KARTY, etap 3, krok 2b; 2026-12-23)
 
 Decyzje właściciela: 2026-12-16 (DO9 b–d: dowód maszynowy wystarcza, czytelny plik jest wdrażany wprost, narzędzie

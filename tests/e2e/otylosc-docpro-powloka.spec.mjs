@@ -12,7 +12,9 @@ import { clickSave } from '../support/visit-identity-fixture.mjs';
 //   • pacjentka zamknięta na Start, a potem inny pacjent — DocPro w tle nie może przywrócić jej punktów ani dopisać ich jemu;
 //   • w nowym zapisie wizyty tej samej pacjentki doszedł dawny punkt — nie może zniknąć z listy, także gdy DocPro stoi w tle;
 //   • wpis zmieniony w Karcie przy otwartym DocPro ma być na liście po powrocie, a lek z przycisku „Ustaw” (jest tylko na liście)
-//     ma zostać po powrocie i po kolejnych zapisach wizyty.
+//     ma zostać po powrocie i po kolejnych zapisach wizyty;
+//   • przejście na Start i powrót w trakcie poprawiania wpisu nie może podmienić pól wpisu na niedodaną wizytę
+//     (P-OTYLOSC-MONITOR-LEK): dotąd zapis nadpisywał wtedy stary wpis masą, wzrostem, datą albo lekiem tej wizyty.
 // Zegar jest PRAWDZIWY: pod zegarem testów (tests/support/test-czas.mjs) odtworzenie pacjenta kończy się w innej kolejności
 // niż u lekarza i obie usterki się nie pokazują. Dane wyłącznie FIKCYJNE; sejf zakładany na potrzeby testu.
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' } });
@@ -268,3 +270,58 @@ test('OP-5: pacjentka otwarta drugi raz z zapisu wizyty, w którym doszedł dawn
   await expect.poll(() => wWizycie(start, id), { timeout: 30_000 }).toEqual([80, 77, 76, 75, 73.4]);
   expect(await wKarcie(start, id)).toEqual([...piec.slice(0, 4), 'continue 2026-11-09 73.4']);
 });
+
+// Kopia robocza trzyma niedodaną wizytę, a powłoka po powrocie do DocPro wpisuje ją w pola formularza.
+for (const [nazwa, drug, naLiscie, info] of [
+  ['z Wegovy', WEGOVY, 'wegovy', null],
+  ['bez leku', '', '', null],
+  ['z Orlistatem', 'Orlistat', '', 'Lek z wpisu: Orlistat (spoza listy) – zostanie, jeśli nie wybierzesz innego.'],
+]) {
+  test(`OP-6: Start i powrót w trakcie poprawiania wpisu ${nazwa} — w polach dalej ten wpis, a po zapisie wraca lek niedodanej wizyty`, async ({ page }) => {
+    test.setTimeout(240_000);
+    page.on('dialog', (okno) => okno.accept());
+    await planPro(page);
+    const { start, id } = await pacjentka(page, { drug });
+    await openPatientOverview(start, id);
+    await openVisitAnalysis(start, 'restore');
+    const docpro = await przejdz(page, 'DocPro');
+    await monitor(docpro);
+    await expect.poll(() => lista(docpro), { timeout: 30_000 }).toEqual(CZTERY);
+    const pole = (nr) => docpro.locator(`#obesity${nr}`);
+    const wPolach = () => docpro.evaluate(() => ['Age', 'AgeMonths', 'Weight', 'Height', 'Date', 'MonDrug', 'Dose']
+      .map((nr) => document.getElementById(`obesity${nr}`).value));
+    // Niedodana wizyta z Saxendą, zapisana już w kopii roboczej.
+    for (const [nr, tekst] of [['Age', '13'], ['AgeMonths', '8'], ['Weight', '73,1'], ['Height', '163,4'], ['Date', '2026-12-14'], ['Dose', '1,8 mg / dobę']]) await pole(nr).fill(tekst);
+    await pole('MonDrug').selectOption('saxenda');
+    const kopia = () => docpro.evaluate(() => {
+      const b = window.VildaPersistence.readSharedPersist({ ensurePersist: false })?.byId || {};
+      return ['obesityMonDrug', 'obesityWeight', 'obesityDate', 'obesityDose'].map((k) => (b[k] && typeof b[k] === 'object' ? b[k].value : b[k]) ?? null);
+    });
+    await expect.poll(kopia, { timeout: 15_000 }).toEqual(['saxenda', '73,1', '2026-12-14', '1,8 mg / dobę']);
+
+    await docpro.locator('#obesityTherapyTableWrap tr', { hasText: '10.08.2026' }).locator('button:not(.obm-del)').first().click();
+    const wpis = ['13', '4', '77', '161', '2026-08-10', naLiscie, '2,4 mg / tydz.'];
+    await expect.poll(wPolach).toEqual(wpis);
+    const powrot = async () => {
+      await docpro.evaluate(() => { window.__odtworzone = 0; document.addEventListener('vilda:persist-restored', () => { window.__odtworzone += 1; }); });
+      await przejdz(page, 'Start');
+      await przejdz(page, 'DocPro');
+      await expect.poll(() => docpro.evaluate(() => window.__odtworzone), { message: 'powłoka wpisała kopię roboczą w pola' }).toBeGreaterThan(0);
+      await page.waitForTimeout(1500);
+    };
+    await powrot();
+    expect(await wPolach(), 'po powrocie w polach dalej stoi poprawiany wpis').toEqual(wpis);
+    await expect(docpro.locator('#obesityEditBar')).toContainText('10.08.2026');
+    if (info) await expect(docpro.locator('#obesityMonDrugInfo')).toHaveText(info);
+    // To, co lekarz wpisał w trakcie poprawiania, też przeżywa powrót.
+    await pole('Weight').fill('76,4');
+    await powrot();
+    expect(await wPolach()).toEqual([...wpis.slice(0, 2), '76,4', ...wpis.slice(3)]);
+    await docpro.locator('#obesityMonitorSection .obm-visit button', { hasText: 'Kontynuacja leczenia' }).click();
+    await expect(docpro.locator('#obesityTherapyActionMsg')).toContainText(ZAPISANO);
+    expect(await wKarcie(start, id)).toEqual([CZTERY[0], 'continue 2026-08-10 76.4', ...CZTERY.slice(2)]);
+    expect(await start.evaluate(async (pid) => (await window.VildaDziennikOtylosci.wczytaj(pid, [])).punkty.map((p) => [p.drug || '', p.dose]), id),
+      'lek i dawka wpisów bez zmian').toEqual(Array(4).fill([drug, '2,4 mg / tydz.']));
+    await expect(pole('MonDrug'), 'lek wybrany do niedodanej wizyty wraca na listę').toHaveValue('saxenda');
+  });
+}
