@@ -39391,8 +39391,9 @@ zmieniony, więc okno uznawało szkic za nieaktualny i zamykało się bez słowa
    usunięcia, PAL, obliczenie.
 3. Okno może nie pokazywać pomiarów, które są już we „Wzrastaniu”, i lekarz może wpisać taki pomiar drugi raz. Ten sam
    wiek w miesiącach, ten sam wzrost i ta sama masa oznaczają wtedy jeden pomiar. Gdy we „Wzrastaniu” jest sam wzrost,
-   wpisana masa go uzupełnia. Gdy jest i sam wzrost, i pełny pomiar, wpisany pomiar to ten pełny. Tak samo wpisany pomiar bieżącej wizyty nie staje się drugim pomiarem. Zasada dotyczy
-   tylko wierszy, które powstały przy tym dodaniu, więc okno ich nie pokazało. Nie dotyczy punktów GH.
+   wpisana masa go uzupełnia. Gdy jest i sam wzrost, i pełny pomiar, wpisany pomiar to ten pełny. Tak samo wpisany
+   pomiar bieżącej wizyty nie staje się drugim pomiarem. Zasada dotyczy tylko wierszy, które powstały przy tym
+   dodaniu, więc okno ich nie pokazało. Nie dotyczy punktów GH.
 4. Inne wartości w tym samym wieku nie nadpisują niczego. Zostają oba pomiary, a lekarz widzi je po ponownym otwarciu
    okna.
 5. Gdy zmian nie da się zastosować w całości, okno pokazuje komunikat: „Nie udało się zastosować wszystkich zmian.
@@ -39444,7 +39445,7 @@ odtworzyć. Źródło medyczne: nie dotyczy.
 - Kontrola negatywna (oba pliki okna sprzed zmiany): czerwone 19 z 21 jednostkowych i oba przeglądarkowe. Dwa
   pozostałe (punkt GH, samo otwarcie okna) opisują zachowanie, które się nie zmienia.
 
-**Wersje.** SW 1.1.895, `vilda_home_tools.js` 12, `vilda_home_tools_intake.js` 7.
+**Wersje.** SW 1.1.898, `vilda_home_tools.js` 12, `vilda_home_tools_intake.js` 7.
 
 **Decyzja właściciela (2026-12-24).** Przyjęte: punkt 3 reguły (ten sam pomiar wpisany drugi raz zostaje jeden, a
 wpisana masa uzupełnia sam wzrost; wyjątek w pkt 38 instrukcji EDM), tekst z punktu 5, klasyfikacja jako zmiana
