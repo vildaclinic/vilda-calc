@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-// P-LACZENIE-POMIAROW (owner's decision of 2026-12-24). The outermost public vault layer,
+// P-LACZENIE-POMIAROW (owner's decision of 2026-12-24). A public vault layer
 // applied after P-BRAMA-WIEK-DZIEN: in PRO, merging two cards of one patient (Bsc2) and the
 // protection of earlier rows at a save (BAK_legacyNo) no longer double older measurements
 // without an identifier of their own. Free keeps its keys. The rule is in the readable fragment.
