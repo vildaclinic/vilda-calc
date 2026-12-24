@@ -97,12 +97,12 @@ test('kopie archiwalne wizyt z UID nie zerują tempa obok dawnych punktów GH', 
 const DAWNE = [{ ageMonths: 114, height: 124.5, weight: 23 }, ...kopie()];
 const PUNKTY = [[114, 124.5], ...GH.map(p => [ageM(p), p.height])];
 
-test('takie same kopie bez UID w obu dawnych tabelach nie wymagają pytania, a tempo jest w Analizie', async ({ page }) => {
+test('takie same kopie bez UID w obu dawnych tabelach nie wymagają pytania, dostają UID, a tempo jest w Analizie', async ({ page }) => {
   const frame = await createFictionalAccount(page);
   const id = await zapisz(frame, ala({ rows: DAWNE, growthBasic: structuredClone(DAWNE) }), { przedRozdzieleniem: true });
   const zapisane = await frame.evaluate(async pid => (await window.VildaVault.getPatient(pid)).snapshots[0].payload, id);
   expect(zapisane).not.toHaveProperty('growthHistoryReviewRequired');
-  expect(zapisane.advanced.data.measurements.map(r => [r.ageMonths, r.uid ?? null])).toEqual(DAWNE.map(r => [r.ageMonths, null]));
+  expect(zapisane.advanced.data.measurements.map(r => [r.ageMonths, r.uid ?? null])).toEqual(DAWNE.map(r => [r.ageMonths, expect.stringMatching(/^m-para-/)]));
   sprawdzTempo(await otworz(frame, id), PUNKTY);
 });
 

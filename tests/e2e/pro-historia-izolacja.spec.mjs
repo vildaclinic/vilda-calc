@@ -169,7 +169,8 @@ for (const dated of [false,true]) test(`Zgłoszona historia sześciu takich samy
   // 167 cm rok przed wizytą, 169 cm na wizycie.
   await expect(velocity(frame)).toContainText('2,0 cm/rok');
   await openVisitAnalysis(frame,'restore');
-  await expect.poll(() => pendingReview(frame,id)).toEqual([false,false,2]);
+  // Z dniami: 2 cm w 365 dni, w przeliczeniu na rok 365,25 dnia.
+  await expect.poll(() => pendingReview(frame,id)).toEqual([false,false,expect.closeTo(dated ? 2 * 365.25 / 365 : 2,8)]);
   await expect(frame.locator('#gbGrowthReview')).toHaveCount(0);
   const table = await otworzPomiaryWzrostu(frame);
   await expect(table.locator('[data-growth-history-field="4"]')).toHaveCount(SERIES.length);
