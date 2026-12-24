@@ -101,6 +101,12 @@
     return isFinite(t) ? t : null;
   }
 
+  /** Data do zdań dla lekarza; zapis inny niż RRRR-MM-DD zostaje, jaki jest. */
+  function dataPl(dateISO) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dateISO == null ? '' : dateISO));
+    return m ? m[3] + '.' + m[2] + '.' + m[1] : String(dateISO || '');
+  }
+
   /** Czy ubytek (w %, przy odzysku: część utrzymana) sięga progu. Zapas na zaokrąglenie dzielenia: dokładne 5 % (112 → 106,4 kg)
       wychodzi w obliczeniu jako 4,999999999999995 (P-OTYLOSC-PROG-DOKLADNY). */
   function siegaProgu(ubytekPct, prog) { return ubytekPct >= prog - 1e-9; }
@@ -307,10 +313,10 @@
     var pd = wynik.punktDecyzyjny;
     if (pd && pd.jest && typeof pd.tydzienOdOdniesienia === 'number') {
       out.push({
-        typ: 'punkt-chpl', tydzien: pd.tydzienOdOdniesienia, dateISO: null,
+        typ: 'punkt-chpl', tydzien: pd.tydzienOdOdniesienia, dateISO: pd.dataISO || null,
         waga: 'neutralnie', nominalna: !!pd.nominalna,
         opis: 'Punkt oceny odpowiedzi wg ChPL'
-          + (pd.nominalna ? ' (kotwica nominalna)' : '') + '.',
+          + (pd.nominalna ? ' (najwcześniej)' : '') + '.',
       });
     }
     out.sort(function (a, b) {
@@ -467,7 +473,7 @@
 
   /* ---------- punkt decyzyjny ChPL (przepuszczony, nie przeliczony) ---------- */
 
-  /* Tydzień punktu decyzyjnego na osi liczonej od punktu odniesienia. Dla kotwicy w starcie to
+  /* Najwcześniejszy tydzień punktu decyzyjnego na osi liczonej od punktu odniesienia. Dla kotwicy w starcie to
      wprost okno ChPL; dla kotwicy w dawce podtrzymującej — okno powiększone o nominalny czas
      zwiększania dawki (liraglutyd 4 tyg. → 16.; semaglutyd 16 tyg. → 28.). */
   function osadzNaOsi(g) {
@@ -481,7 +487,113 @@
     return null;
   }
 
-  function punktDecyzyjny(lek, substancja, wiekLat) {
+  /* Powody, przy których znacznika nie ma na wykresie: zostaje reguła z ChPL (zdanie, próg, okno), znika miejsce na osi
+     i wszystko, co widok od niego uzależnia — pas „zwiększanie dawki”, kamień i zdanie o punkcie oceny. */
+  function zdejmijZOsi(pd, powod) {
+    pd.tydzienOdOdniesienia = null;
+    pd.tydzienDokladny = null;
+    pd.dataISO = null;
+    pd.nominalna = false;
+    pd.zwiekszanieTyg = null;
+    pd.zdanieOceny = '';
+    pd.bezOsi = powod;
+  }
+
+  /* PUNKT OCENY LICZONY OD DAWKI WE WPISACH (P-OCENA-OD-DAWKI, Z32, 2026-12-23). Do Z32 znacznik stał zawsze
+     w 16. tygodniu, także u pacjenta, który nie doszedł jeszcze do 3,0 mg. Stan, powód i datę daje `oknoOceny` z modułu
+     kryteriów — ta sama funkcja, z której korzysta Karta, więc znacznik stoi dokładnie w dniu, od którego Karta ocenia.
+     Tutaj powstaje tylko miejsce na osi, koniec pasa „zwiększanie dawki” i jedno zdanie, wspólne dla panelu i kartki
+     do dokumentacji. `nominalna` znaczy odtąd „najwcześniej”: pacjent jest w czasie na zwiększanie dawki, więc znany jest
+     tylko najwcześniejszy termin wg schematu ChPL. Bez wpisów cyklu (`okno` = null) wiadomo tyle samo. */
+  function osadzOdDawki(pd, okno, punkty, kryt, zakonczony) {
+    var kiedy = function () {
+      return (pd.dataISO ? dataPl(pd.dataISO) + ', ' : '') + pd.tydzienOdOdniesienia + '. tydzień leczenia';
+    };
+    /* 12 tygodni pełnej dawki minęło — także wtedy, gdy potem dawkę zmniejszono (`pelnyOkres`): znacznik zostaje w dniu,
+       w którym minęło. */
+    var minelo = !!okno && (okno.otwarte || !!okno.pelnyOkres);
+    /* Termin jest znany: 12 tygodni minęło albo trwa. Po Zakończeniu przed tą datą znacznik wskazywałby przyszłą ocenę
+       leczenia, którego już nie ma. */
+    var znany = !!okno && okno.oknoOdDnia != null
+      && (minelo || okno.powod === 'samo-wlaczenie' || (okno.powod === 'niepelne-tygodnie' && !zakonczony));
+    pd.nominalna = !okno || (!znany && !zakonczony && okno.zwiekszanieWgSchematu
+      && ['samo-wlaczenie', 'dawka-nieosiagnieta', 'dawka-zmniejszona'].indexOf(okno.powod) >= 0);
+
+    if (znany) {
+      pd.dataISO = okno.oknoOdISO;
+      pd.tydzienDokladny = okno.oknoOdDnia / 7;
+      pd.tydzienOdOdniesienia = zaokraglTydzien(pd.tydzienDokladny);
+      var dawka = okno.dawka || (okno.pelnyOkres && okno.pelnyOkres.dawka); /* null: samo „Włączenie” */
+      pd.zwiekszanieTyg = tygodnieZwiekszania(dawka, punkty, kryt);
+      pd.zdanieOceny = 'Punkt oceny wg ChPL: ' + kiedy() + (okno.czekaNaSchemat
+        ? ' (' + pd.titracjaNominalnaTyg + ' tyg. zwiększania dawki wg ChPL + ' + pd.tygodnie + ' tyg.).'
+        : ' — ' + pd.tygodnie + ' tyg. od wpisu z dawką ' + dawka.mgTekst + ' (' + dataPl(dawka.dateISO) + ').');
+      return;
+    }
+    if (pd.nominalna) {
+      pd.dataISO = okno ? okno.schematOdISO : null; /* tydzień wg schematu wpisał już `punktDecyzyjny` */
+      pd.zwiekszanieTyg = pd.titracjaNominalnaTyg;
+      pd.zdanieOceny = 'Punkt oceny wg ChPL: najwcześniej ' + kiedy() + ' — po ' + pd.tygodnie + ' tyg. stosowania dawki '
+        + (okno ? okno.wymaganaDawka.mgTekst : 'podtrzymującej') + '.';
+      return;
+    }
+    /* 12 tygodni minęło, ale bez dnia: wpisy nie mają dat, a tygodnie policzono z wieku. */
+    zdejmijZOsi(pd, minelo ? 'bez-daty' : (okno.powod === 'niepelne-tygodnie' ? 'zakonczony-przed-oknem' : okno.powod));
+    pd.zdanieOceny = 'Punktu oceny wg ChPL nie postawiono: ' + powodBezPunktu(pd, okno, punkty, zakonczony, kryt.group) + '.';
+  }
+
+  /* Koniec pasa „zwiększanie dawki” w tygodniach od Włączenia — dzień pierwszego wpisu z dawką podtrzymującą. `null` (bez
+     pasa), gdy lek od Włączenia wpisano w pełnej dawce albo gdy pacjent do niej wrócił: okres przed powrotem nie był
+     zwiększaniem dawki. */
+  function tygodnieZwiekszania(dawka, punkty, kryt) {
+    var K = w.ObesityResponseCriteria;
+    var i = dawka ? punkty.indexOf(dawka.punkt) : -1;
+    if (i < 1) return null;
+    for (var j = 0; j < i; j++) if (K.czytajDawke(kryt.group, punkty[j].dose).rodzaj === 'podtrzymujaca') return null;
+    var a = czasMs(punkty[0].dateISO), b = czasMs(dawka.dateISO);
+    return a != null && b != null && b > a ? (b - a) / MS_TYDZIEN : null;
+  }
+
+  /* Dlaczego punktu oceny nie ma — jedno zdanie na każdy powód z `oknoOceny`. Po Zakończeniu bez próśb i rad na przyszłość. */
+  function powodBezPunktu(pd, okno, punkty, zakonczony, grupa) {
+    var mg = okno.wymaganaDawka.mgTekst, ost = okno.ostatniaDawka, wpis = okno.wpisDoPoprawy;
+    /* Z datą, gdy późniejsze wizyty nie mają dawki, czyli nic jej nie potwierdza — jak w Karcie. */
+    var zDnia = ost && ost.mgTekst ? ost.mgTekst + (ost.dateISO && ost.dateISO !== punkty[punkty.length - 1].dateISO ? ' z ' + dataPl(ost.dateISO) : '') : '';
+    var ostatnia = zDnia ? ' (ostatnia: ' + zDnia + ')' : '';
+    var dalej = function (rada) { return zakonczony ? '' : '. ' + rada; };
+    /* Liczba większa niż w ChPL („30 mg”) to pomyłka w liczbie, a nie dopisek — jak w Karcie. */
+    var K = w.ObesityResponseCriteria, spoza = function (p) { return !!K.czytajDawke(grupa, p.dose).spozaChpl; };
+    var nieOdczytano = function (p) {
+      var zapis = 'dawki „' + String(p.dose).trim() + '” z wpisu ' + (p.dateISO ? dataPl(p.dateISO) : 'bez daty');
+      return spoza(p) ? zapis + ' nie ma w ChPL' : 'nie odczytano ' + zapis;
+    };
+    switch (pd.bezOsi) {
+      case 'zakonczony-przed-oknem':
+        return 'leczenie zakończono przed terminem oceny (' + dataPl(okno.oknoOdISO) + ')';
+      case 'dawka-nieosiagnieta':
+        return (okno.nieodczytana ? nieOdczytano(okno.nieodczytana) + '. Ostatnia dawka: ' + zDnia : 'we wpisach nie ma dawki ' + mg + ostatnia) + dalej('Ocena po ' + pd.tygodnie + ' tyg. stosowania dawki ' + mg);
+      case 'dawka-zmniejszona':
+        /* „0 mg” to przerwa, a nie zmniejszenie dawki — jak w Karcie. */
+        return (ost.mg === 0 ? 'leczenie przerwano (ostatnia dawka: ' + zDnia + ')'
+          : 'dawkę ' + mg + ' zmniejszono' + (zakonczony ? ' przed zakończeniem leczenia' : '') + ostatnia)
+          + dalej(pd.tygodnie + ' tyg. liczy się od powrotu do dawki ' + mg);
+      case 'bez-dawek':
+        return 'we wpisach' + (ost ? ' po „Włączeniu”' : '') + ' nie ma dawki' + dalej('Uzupełnij dawkę we wpisach leczenia');
+      case 'dawka-nieaktualna':
+        return 'ostatnia dawka we wpisach to ' + zDnia + dalej('Uzupełnij dawkę w późniejszych wpisach');
+      case 'dawka-nieczytelna':
+        return nieOdczytano(wpis) + dalej(spoza(wpis) ? 'Sprawdź liczbę' : K.jakWpisacDawke.slice(0, -1)); /* kropkę dostawia osadzOdDawki */
+      default: /* bez-daty */
+        return 'nie każdy wpis leczenia ma datę, więc nie ' + (okno.otwarte || okno.pelnyOkres
+          ? 'da się wskazać dnia na wykresie. Z wieku pacjenta wynika, że ' + pd.tygodnie + ' tyg. dawki '
+            + (okno.dawka || okno.pelnyOkres.dawka).okresTekst + ' już minęło'
+          : 'wiadomo, od kiedy liczyć ' + pd.tygodnie + ' tyg. dawki ' + mg) + dalej('Uzupełnij datę wpisu');
+    }
+  }
+
+  /* `punktyCyklu` — surowe wpisy bieżącego cyklu od Włączenia (te same, które ocenia Karta); `zakonczony` — cykl ma
+     Zakończenie. Bez nich punkt stoi w najwcześniejszym terminie wg schematu ChPL (`nominalna`). */
+  function punktDecyzyjny(lek, substancja, wiekLat, punktyCyklu, zakonczony) {
     var K = w && w.ObesityResponseCriteria;
     if (!K || typeof K.getCriterion !== 'function') return null;
     var kryt;
@@ -492,13 +604,8 @@
       /* ChPL nie podaje progu ani terminu — brak punktu jest WYNIKIEM, nie brakiem danych. */
       return { jest: false, lek: kryt.drugKey, metryka: g.metric, zdanie: g.zdanie || '', kotwica: null, tygodnie: null, progPct: null, tydzienOdOdniesienia: null };
     }
-    /* Kotwica „dawka-podtrzymująca” nie jest tym samym co start leczenia. Rekord pacjenta nie
-       zapisuje jeszcze momentu dojścia do dawki podtrzymującej, ale NOMINALNY czas zwiększania
-       dawki jest faktem z ChPL i od P-KOTWICA (2026-09-20) mieszka w danych grupy jako
-       `titrationWeeksNominal`. Punkt na osi osadzamy więc z sumy i ZNACZYMY to flagą
-       `nominalna` — to założenie, nie odczyt z rekordu, i widok musi je nazwać.
-       Bez nominalnego czasu punktu nie stawiamy wcale: zgadywanie dałoby datę z powietrza. */
-    return {
+    var tydzien = osadzNaOsi(g);
+    var pd = {
       jest: true,
       lek: kryt.drugKey,
       metryka: g.metric,
@@ -506,10 +613,21 @@
       kotwica: g.windowAnchor || null,
       tygodnie: g.windowWeeks,
       progPct: g.thresholdPct,
-      tydzienOdOdniesienia: osadzNaOsi(g),
-      nominalna: g.windowAnchor === 'dawka-podtrzymujaca' && osadzNaOsi(g) != null,
+      /* Pełny tydzień do podpisów i — jak w `seria` — dokładne miejsce na osi. */
+      tydzienOdOdniesienia: tydzien,
+      tydzienDokladny: tydzien,
+      dataISO: null,
+      nominalna: false,
       titracjaNominalnaTyg: liczba(g.titrationWeeksNominal),
+      zwiekszanieTyg: null,
+      zdanieOceny: '',
     };
+    /* Bez nominalnego czasu zwiększania dawki punktu nie stawiamy wcale: zgadywanie dałoby datę z powietrza. */
+    if (g.windowAnchor === 'dawka-podtrzymujaca' && tydzien != null) {
+      var punkty = Array.isArray(punktyCyklu) ? punktyCyklu : [];
+      osadzOdDawki(pd, typeof K.oknoOceny === 'function' ? K.oknoOceny(kryt, punkty) : null, punkty, kryt, !!zakonczony);
+    }
+    return pd;
   }
 
   /* ---------- cykle leczenia (P-OTYLOSC-CYKLE rata 4) ---------- */
@@ -618,6 +736,9 @@
     var punkty = normSeria(cyklB ? cyklB.punkty : o.punktyLeczenia).filter(function (p) {
       return p.typ === 'start' || p.typ === 'continue' || p.typ === 'end';
     });
+    /* Ocena wg ChPL liczy się z tych samych wpisów co w Karcie: surowych (z dawką), od Włączenia. Bez modułu cykli nie wiadomo,
+       które wpisy należą do bieżącego leczenia, więc zostaje termin wg schematu. */
+    var odWlaczenia = cyklB && cyklB.wlaczenie ? cyklB.punkty.slice(Math.max(0, cyklB.punkty.indexOf(cyklB.wlaczenie))) : [];
     var niezgodnyZapis = !!(cyklB && Array.isArray(cyklB.niezgodnosci) && cyklB.niezgodnosci.length);
     /* P-POSTEPY-DZIENNIK: wpis bieżącego cyklu z dwiema wersjami w dzienniku leczenia; P-OTYLOSC-PORZADEK: wpis, którego
        jednej wersji nie ma na tym urządzeniu (zna ją tylko zapis wizyty). Przy obu nie stawiamy punktu oceny wg ChPL.
@@ -701,7 +822,7 @@
       strefyBmi: [],
       kamienie: [],
       zdarzenia: [],
-      punktDecyzyjny: punktDecyzyjny(lek, substancja, wiekLat),
+      punktDecyzyjny: punktDecyzyjny(lek, substancja, wiekLat, odWlaczenia, !!cyklB && cyklB.stan === 'zakonczony'),
       /* Bieżący cykl leczenia (rata 4) — `null`, gdy modułu cykli nie ma albo nie ma punktów
          leczenia. Widok mówi o cyklach dopiero wtedy, gdy jest ich więcej niż jeden. */
       cykl: cyklB ? {
@@ -847,8 +968,8 @@
      * klasa usterki, którą kasowała P-KOTWICA; tam chodziło o arytmetykę kotwicy, tu o zero osi.
      *
      * Reguła z ChPL ZOSTAJE w wyniku (zdanie, próg, okno, kotwica) — znika wyłącznie jej
-     * POZYCJA na wykresie. `nominalna` gaśnie razem z nią, więc widok przestaje rysować i
-     * znacznik, i pas „zwiększanie dawki”: jedna flaga w silniku, zero zmian w warstwie widoku.
+     * POZYCJA na wykresie (`zdejmijZOsi`), a z nią pas „zwiększanie dawki” i zdanie o punkcie oceny:
+     * jedno miejsce w silniku, zero gałęzi w warstwie widoku.
      *
      * NIEZGODNY ZAPIS BIEŻĄCEGO CYKLU (P-OTYLOSC-CYKLE rata 4, za D5 z raty 3) — ten sam
      * mechanizm, inna przyczyna. Gdy cykl łamie reguły cykli (np. dwa Włączenia bez
@@ -859,26 +980,18 @@
      * ocenę. Ostrzeżenie o niezgodności zastępuje F1 (jedno zdanie o znaczniku, nie dwa), a
      * pojawia się także przy leku bez punktu oceny — zapis i tak wymaga uporządkowania. */
     if (niezgodnyZapis) {
-      if (wynik.punktDecyzyjny && wynik.punktDecyzyjny.jest) {
-        wynik.punktDecyzyjny.tydzienOdOdniesienia = null;
-        wynik.punktDecyzyjny.nominalna = false;
-        wynik.punktDecyzyjny.bezOsi = 'niezgodny-zapis-cyklu';
-      }
+      if (wynik.punktDecyzyjny && wynik.punktDecyzyjny.jest) zdejmijZOsi(wynik.punktDecyzyjny, 'niezgodny-zapis-cyklu');
       wynik.ostrzezenia.push('Zapis bieżącego cyklu leczenia wymaga uporządkowania w monitorze DocPro — punktu oceny wg ChPL nie postawiono (ocena wg ChPL tego cyklu jest wstrzymana, jak w Karcie pacjenta).');
     } else if (konfliktCyklu.length || brakujeCyklu.length) {
       /* KONFLIKT WERSJI WPISU (P-POSTEPY-DZIENNIK, decyzja właściciela z etapu 3: „werdykt wstrzymany,
          gdy w oknie oceny jest konflikt dwóch wersji”). U dorosłego ocena wg ChPL liczy się z masy i nie
          ma okna z datą, więc — jak w Karcie pacjenta — wstrzymuje ją każdy konflikt bieżącego cyklu.
          Seria i pasma zostają: wykres pokazuje najnowszą nieusuniętą wersję wpisu. */
-      if (wynik.punktDecyzyjny && wynik.punktDecyzyjny.jest) {
-        wynik.punktDecyzyjny.tydzienOdOdniesienia = null;
-        wynik.punktDecyzyjny.nominalna = false;
-        wynik.punktDecyzyjny.bezOsi = 'konflikt-wersji-wpisu';
-      }
+      if (wynik.punktDecyzyjny && wynik.punktDecyzyjny.jest) zdejmijZOsi(wynik.punktDecyzyjny, 'konflikt-wersji-wpisu');
       var zDnia = function (lista, jeden, kilka) {
         var daty = lista.map(function (p, i) {
           if (!p.dateISO) return 'bez daty';
-          return (i && lista[i - 1].dateISO ? '' : 'z ') + p.dateISO.slice(8, 10) + '.' + p.dateISO.slice(5, 7) + '.' + p.dateISO.slice(0, 4);
+          return (i && lista[i - 1].dateISO ? '' : 'z ') + dataPl(p.dateISO);
         });
         return daty.length === 1 ? jeden + ' ' + daty[0] : kilka + ' ' + daty.slice(0, -1).join(', ') + ' i ' + daty[daty.length - 1];
       };
@@ -891,9 +1004,7 @@
           : 'wersje, które na nim są. Brakujące zwykle docierają z synchronizacją. Jeżeli się nie pojawią, otwórz te wpisy w zakładce „Leczenie”, „Wpisy leczenia”, sprawdź je i zapisz') + '.');
     } else if (wynik.punktDecyzyjny && wynik.punktDecyzyjny.jest
         && wynik.punktOdniesienia.zrodlo !== 'start-leczenia') {
-      wynik.punktDecyzyjny.tydzienOdOdniesienia = null;
-      wynik.punktDecyzyjny.nominalna = false;
-      wynik.punktDecyzyjny.bezOsi = 'brak-punktu-wlaczenia';
+      zdejmijZOsi(wynik.punktDecyzyjny, 'brak-punktu-wlaczenia');
       wynik.ostrzezenia.push('Punktu oceny wg ChPL nie postawiono na wykresie: '
         + (wlaczenieBezMasy ? 'bez masy w punkcie „Włączenie”' : 'bez punktu „Włączenie”')
         + ' oś nie ma wspólnego zera z leczeniem, a procenty liczą się od pierwszego pomiaru'
