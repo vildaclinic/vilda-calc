@@ -532,6 +532,8 @@
     dialog = w.VildaHomeWorkspace.createDialog({ id: 'vhomeDietDialog', titleId: 'vhomeDietTitle', title: 'Zalecenia dietetyczne',
       applyLabel: 'Zastosuj założenia', onApply: apply, onClose: function () { close(false); } });
     dialog.classList.add('vhome-diet-workspace');
+    // P-WYLOGUJ-PYTANIE: „Wyloguj się” pyta tylko o niezastosowane założenia, tak samo jak zamknięcie tego okna.
+    dialog.vildaUnsaved = dirty;
     var title = byId('vhomeDietTitle'), header = el('div'), context = el('p', 'vhome-diet-context');
     context.id = 'vhomeDietContext'; title.before(header); header.append(title, context);
     var tabs = el('div', 'vhome-diet-tabs'); tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', 'Zalecenia dietetyczne');

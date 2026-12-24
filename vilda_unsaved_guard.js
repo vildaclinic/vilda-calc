@@ -204,8 +204,6 @@ function VildaGuardDiscardPlanDraft(waiting) {
  * wprost przez sejf, bez pytania. Okno stoi w głównym dokumencie karty, więc widać je nad
  * każdym panelem. Nic nie jest odkładane w pamięci przeglądarki. */
 var VildaGuardSignOutRun = null, VildaGuardSignOutVaults = [], VildaGuardUnsent = false;
-var VildaGuardEditors = 'dialog[open],.vilda-edit2,[data-vhome-screen="registration"],#noteEditorOverlay.is-open,#tzNewTermOverlay,#tzWlOverlay,' +
-  '#tzEpOverlay,#tzWlBatchOverlay,#tzNoteEditorOverlay,#tzNewListOverlay,#vilda-epicrisis-overlay,.vilda-patient-note-editor-overlay,.vilda-kr-nakladka';
 function VildaGuardFormAsks(form, own) {
   try {
     return Array.from(form.querySelectorAll('dialog[open],[aria-modal="true"]')).some(function (layer) {
@@ -216,37 +214,39 @@ function VildaGuardFormAsks(form, own) {
 // Tu lista, data i pole wyboru tylko przełączają widok albo kalkulator. Liczy się wpisany tekst.
 var VildaGuardViews = '[data-vhome-screen],#vhomePatientDialog,#vhomeToolDialog,#vhomeGrowthChartsDialog,#vhomeVisitComparisonDialog,#vhomeCompareMeasurements,' +
   '.vhome-history-detail,.vilda-patient-documents,.vilda-lab-hist,.vilda-centile-live-dialog,[class*="-fullscreen-dialog"]';
-// Zmiana względem chwili otwarcia okna (vildaOpened z VildaHomeWorkspace), a bez niej względem stanu z dokumentu.
+// Zmiana względem stanu sprzed pierwszego ruchu lekarza w oknie (vildaOpened z VildaChrome), a w polu dodanym później względem dokumentu.
 function VildaGuardFieldChanged(field, view) {
-  if (field.disabled || field.readOnly || field.closest("[hidden]")) return false;
-  var tag = field.localName, opened = field.vildaOpened;
-  if (tag === "select") {
+  var type = field.type, opened = field.vildaOpened, added = opened === undefined;
+  if ((added || view) && (field.disabled || field.readOnly || field.closest("[hidden]"))) return false;
+  if (/^(checkbox|radio)$/.test(type)) return !view && field.checked !== (added ? field.defaultChecked : opened);
+  if (field.localName === "select") {
     if (view) return false;
-    if (opened === undefined) {
+    if (added) {
       var options = Array.from(field.options);
       opened = (options.find(function (option) { return option.defaultSelected; }) || options.find(function (option) { return !option.disabled; }) || { value: "" }).value;
     }
     return field.value !== opened;
   }
-  if (tag !== "input" && tag !== "textarea") return !!field.textContent.trim();
-  if (tag === "input" && /^(checkbox|radio)$/.test(field.type)) return !view && field.checked !== (opened === undefined ? field.defaultChecked : opened);
-  if (opened === undefined) opened = field.defaultValue;
-  if (tag === "input" && /^(date|time|month|week|datetime-local)$/.test(field.type)) return !view && field.value !== opened;
-  if (tag === "input" && !/^(text|number|tel|email|url)$/.test(field.type)) return false;
+  if (added) opened = field.defaultValue;
+  if (/^(date|time|month|week|datetime-local)$/.test(type)) return !view && field.value !== opened;
+  if (!/^(textarea|text|number|tel|email|url)$/.test(type)) return false;
   return field.value !== opened && !!(field.value.trim() || !view && String(opened).trim());
 }
-// Otwarte okno edycji (notatka, termin, rozpoznanie) ma własny zapis. Puste okno nie jest pracą.
+// Otwarte okno edycji (notatka, termin, rozpoznanie) ma własny zapis. Okno, w którym lekarz niczego jeszcze
+// nie dotknął, nie jest pracą. Okno, które samo zna swój stan (vildaUnsaved), odpowiada za siebie.
 function VildaGuardOpenEditor() {
   var windows = [f];
   try { f.document.querySelectorAll("#appPanes iframe.app-pane").forEach(function (frame) { windows.push(frame.contentWindow); }); } catch (_) {}
   return windows.some(function (win) {
     try {
       if (win.document.querySelector('[data-pne-dirty="1"]') || win.VildaHomePatientNative?.hasOpenInlineEditor?.()) return true;
-      return Array.from(win.document.querySelectorAll(VildaGuardEditors)).some(function (editor) {
+      var editors = win.VildaChrome.editors;
+      return Array.from(win.document.querySelectorAll(editors)).some(function (editor) {
         if (editor.closest("[hidden],.vug-backdrop")) return false;
+        if (typeof editor.vildaUnsaved === "function") return editor.vildaUnsaved();
         var view = editor.matches(VildaGuardViews);
-        return Array.from(editor.querySelectorAll('textarea,input,select,[contenteditable="true"]')).some(function (field) {
-          return VildaGuardFieldChanged(field, view);
+        return editor.vildaTouched === true && Array.from(editor.querySelectorAll("textarea,input,select")).some(function (field) {
+          return field.closest(editors) === editor && VildaGuardFieldChanged(field, view);
         });
       });
     } catch (_) { return false; }

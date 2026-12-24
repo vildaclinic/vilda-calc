@@ -14,12 +14,12 @@ test.setTimeout(120_000);
 const SAVED = 29.5, TYPED = '31.5';
 const SAVE = 'Zapisz i wyloguj się', DISCARD = 'Odrzuć zmiany i wyloguj się';
 
-async function addPatient(frame) {
+async function addPatient(frame, weight = SAVED) {
   return frame.evaluate(async record => {
     record.visit = window.VildaVisitContext.create({ clinicalDateISO: record.user.measuredAtISO });
     return (await window.VildaVault.savePatient(record, { dedup: false })).patientId;
   }, (() => {
-    const record = fictionalPatient({ firstName: 'Lena', sex: 'F', age: 11, height: 138, weight: SAVED });
+    const record = fictionalPatient({ firstName: 'Lena', sex: 'F', age: 11, height: 138, weight });
     delete record.chartCreator;
     record.advanced.data.measurements = [{ ageMonths: 96, height: 126, weight: 24 }, { ageMonths: 120, height: 134, weight: 27.5 }];
     return record;
@@ -36,11 +36,13 @@ async function openVisit(page) {
   const frame = await createFictionalAccount(page, { shell: true, pro: true });
   return openSavedVisit(frame);
 }
-async function openSavedVisit(frame) {
-  const id = await addPatient(frame);
+async function openSavedVisit(frame, weight = SAVED) {
+  const id = await addPatient(frame, weight);
   await openPatientOverview(frame, id);
   await runCardAction(frame, 'edit');
-  await expect(frame.locator('#weight')).toHaveValue(String(SAVED));
+  // Karta wczytuje korektę w tle. Dopiero potem formularz i znacznik zapisu dotyczą otwartej wizyty.
+  await expect.poll(() => frame.evaluate(patientId => { const now = window.VildaHomeEncounter.state(patientId); return !now.busy && now.mode; }, id)).toBe('edit');
+  await expect(frame.locator('#weight')).toHaveValue(String(weight));
   await expect.poll(() => frame.evaluate(() => { const now = window.VildaSaveStatusIndicator.getCurrentDecision(); return now.ready && now.state; })).toBe('saved');
   return { frame, id };
 }
@@ -218,6 +220,100 @@ test('Okno edycji: wybór z samej listy pyta, a okno otwarte bez zmian nie', asy
   // „Dane okołoporodowe” aplikacja wypełnia sama: dni ciąży i źródła norm. To nie jest wpis lekarza.
   await frame.locator('#vhomePerinatalButton').click();
   await expect(frame.locator('#vhomePerinatalDialog [data-home-birth-field="days"]')).toHaveValue('0');
+  await clickSignOut(page);
+  await expectSignedOut(page);
+});
+
+// Aplikacja wypełnia te okna po otwarciu: samo otwarcie nie jest pracą lekarza, a jego zmiana jest.
+async function expectEditorQuestion(page) {
+  await clickSignOut(page);
+  const question = signOutQuestion(page);
+  await expect(question).toHaveAccessibleName('Wylogować się bez zapisania?');
+  await expect(question).toContainText('zmiany w otwartym oknie edycji');
+  await question.getByRole('button', { name: 'Wróć', exact: true }).click();
+  await expect(question).toBeHidden();
+  expect(await unlocked(page)).toBe(true);
+}
+for (const [name, weight] of [['prawidłowa masa', SAVED], ['nadmiar masy', 52]]) {
+  test(`„Zalecenia dietetyczne” (${name}): zmiana PAL pyta, a okno otwarte bez zmian nie`, async ({ page }) => {
+    page.on('dialog', dialog => dialog.accept().catch(() => {}));
+    const frame = await createFictionalAccount(page, { shell: true, pro: true });
+    await openSavedVisit(frame, weight);
+    const diet = frame.locator('#vhomeDietDialog'), pal = diet.locator('select[data-home-diet-field="palFactor"]');
+    const open = async () => { await frame.locator('#vhomeDietExpand').click(); await expect(pal).not.toHaveValue(''); };
+    await open();
+    const other = await pal.evaluate(select => Array.from(select.options).find(option => option.value && !option.disabled && option.value !== select.value).value);
+    await pal.selectOption(other);
+    await expectEditorQuestion(page);
+    await expect(pal).toHaveValue(other);
+    await diet.locator('.vhome-dialog-close').click();
+    await expect(diet).toBeHidden();
+    await open();
+    await expect(pal).not.toHaveValue(other);
+    await clickSignOut(page);
+    await expectSignedOut(page);
+  });
+}
+
+test('„Zaawansowane obliczenia wzrostowe”: usunięte pomiary pytają, a samo przestawienie widoku nie', async ({ page }) => {
+  page.on('dialog', dialog => dialog.accept().catch(() => {}));
+  const { frame } = await openVisit(page), growth = frame.locator('#vhomeGrowthDialog');
+  const remove = growth.getByRole('button', { name: 'Usuń pomiar', exact: true });
+  const open = async () => {
+    await frame.locator('#vhomeGrowthExpand').click();
+    await growth.getByRole('tab', { name: 'Dane i pomiary', exact: true }).click();
+    await expect(remove).toHaveCount(2);
+  };
+  await open();
+  // Po usunięciu ostatniego wiersza w oknie nie ma już pola, po którym widać by było zmianę.
+  await remove.first().click();
+  await remove.first().click();
+  await expect(remove).toHaveCount(0);
+  await expectEditorQuestion(page);
+  await growth.locator('.vhome-dialog-close').click();
+  await expect(growth).toBeHidden();
+  await open();
+  await growth.locator('[data-growth-history-label-layout]').selectOption('inline');
+  await clickSignOut(page);
+  await expectSignedOut(page);
+});
+
+test('Terminarz, „Dodaj termin”: wpis pyta, a okno otwarte bez zmian nie', async ({ page }) => {
+  page.on('dialog', dialog => dialog.accept().catch(() => {}));
+  await openVisit(page);
+  await page.evaluate(() => window.VildaShell.navigate('terminarz'));
+  const panel = await shellFrame(page, 'Terminarz'), editor = panel.locator('#tzNewTermOverlay');
+  await panel.locator('#tzAddBtn').click();
+  await editor.locator('#tzNtTitle').fill('Termin fikcyjny');
+  await expectEditorQuestion(page);
+  await expect(editor.locator('#tzNtTitle')).toHaveValue('Termin fikcyjny');
+  await editor.locator('#tzNtCancel:visible,#tzNtCancelTop:visible').first().click();
+  await expect(editor).toBeHidden();
+  await panel.locator('#tzAddBtn').click();
+  await expect(editor.locator('#tzNtTitle')).toHaveValue('Wizyta kontrolna');
+  await clickSignOut(page);
+  await expectSignedOut(page);
+});
+
+test('Notatka pacjenta: poprawiona zapisana notatka pyta, a otwarta bez zmian nie', async ({ page }) => {
+  page.on('dialog', dialog => dialog.accept().catch(() => {}));
+  const { frame, id } = await openVisit(page);
+  await frame.evaluate(patientId => window.VildaVault.savePatientNote({ patientId, title: 'Notatka fikcyjna', body: 'Fikcyjna treść', category: 'observation' }), id);
+  const editor = frame.locator('.vilda-patient-note-editor-overlay'), text = editor.locator('textarea').first();
+  const open = async () => {
+    await frame.evaluate(async patientId => {
+      const note = (await window.VildaVault.listPatientNotesForPatient(patientId)).find(row => row.title === 'Notatka fikcyjna');
+      window.VildaAuthUI.showPatientNoteEditor({ patientId, note });
+    }, id);
+    await expect(text).toHaveValue('Fikcyjna treść');
+  };
+  await open();
+  await text.fill('Fikcyjna poprawiona treść');
+  await expectEditorQuestion(page);
+  await expect(text).toHaveValue('Fikcyjna poprawiona treść');
+  await editor.getByRole('button', { name: 'Anuluj', exact: true }).click();
+  await expect(editor).toHaveCount(0);
+  await open();
   await clickSignOut(page);
   await expectSignedOut(page);
 });

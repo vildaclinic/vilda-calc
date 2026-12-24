@@ -16,8 +16,17 @@ function lekkiDokument() {
   return doc;
 }
 
+// Okna edycji: prawdziwa lista okien i prawdziwe zapamiętywanie pól z vilda_chrome.js.
+const CHROME = fs.readFileSync(new URL('../../vilda_chrome.js', import.meta.url), 'utf8');
+const ZRODLO_OKIEN = CHROME.match(/^var Cm_editors=[\s\S]*?^\["pointerdown".*$/m)[0];
+function oknaStrony() {
+  const sluchacze = {};
+  const lista = new Function('r', `${ZRODLO_OKIEN}; return Cm_editors;`)({ addEventListener: (typ, fn) => { sluchacze[typ] = fn; } });
+  return { lista, ruch: (typ, cel) => sluchacze[typ]({ type: typ, target: cel }) };
+}
+
 function srodowisko({ stan = 'dirty', gotowy = true, powloka = null, pamiec = {}, klirens = false, konflikt = null } = {}) {
-  const doc = lekkiDokument(), blokady = [], zapisy = [], magazyn = new Map(Object.entries(pamiec));
+  const doc = lekkiDokument(), strona = oknaStrony(), blokady = [], zapisy = [], magazyn = new Map(Object.entries(pamiec));
   const steruj = { stan, gotowy, trwaZapis: false, konflikt, klirens, zapisz: () => Promise.resolve({ saved: true, patientId: 'fikcyjna', snapshotId: 'fikcyjny-zapis' }) };
   let zakres = {};
   const indicator = {
@@ -35,13 +44,14 @@ function srodowisko({ stan = 'dirty', gotowy = true, powloka = null, pamiec = {}
     VildaPersistence: { readMainSession: () => null },
     ClcrVisitSave: { hasUnsavedMeasurement: () => steruj.klirens },
     sessionStorage: { getItem: key => magazyn.get(key) ?? null, setItem: vi.fn(), removeItem: vi.fn() },
+    VildaChrome: { editors: strona.lista },
   };
   win.parent = win;
   if (powloka) win.VildaShell = { protokolPanelu: 1, isMenuSaving: () => false, getLabClearState: () => 'ready', getSignOutSource: () => powloka(win), ...powloka.dodatki };
   loadBrowserScript('vilda_unsaved_guard.js', win);
   const wynik = { wyloguj: vi.fn(), zostan: vi.fn() };
   return {
-    win, doc, vault, steruj, wynik, zapisy, indicator,
+    win, doc, vault, steruj, wynik, zapisy, indicator, ruch: strona.ruch,
     kliknij: () => win.VildaUnsavedGuard.signOut({ vault, onProceed: wynik.wyloguj, onCancel: wynik.zostan }),
     okno: () => doc.body.querySelector('[role="dialog"]'),
     tresc: () => doc.body.querySelector('[role="dialog"]')?.textContent || '',
@@ -90,20 +100,6 @@ describe('P-WYLOGUJ-PYTANIE — kiedy pyta', () => {
     h.kliknij();
     expect(h.tresc()).toContain('Do zapisania zostało: obliczenie Klirensu.');
     expect(h.przyciski()).toEqual(['Wyloguj się bez zapisu', 'Wróć']);
-  });
-
-  it('otwarte okno edycji z wpisaną treścią pyta, puste nie', () => {
-    const pole = value => ({ localName: 'textarea', value, defaultValue: '', closest: () => null });
-    const edytor = value => ({ closest: () => null, matches: () => false, querySelectorAll: () => [pole(value)] });
-    const puste = srodowisko({ stan: 'saved' });
-    puste.doc.edytory = [edytor('')];
-    puste.kliknij();
-    expect(puste.wynik.wyloguj).toHaveBeenCalledTimes(1);
-    const pelne = srodowisko({ stan: 'saved' });
-    pelne.doc.edytory = [edytor('Fikcyjna notatka')];
-    pelne.kliknij();
-    expect(pelne.tresc()).toContain('zmiany w otwartym oknie edycji');
-    expect(pelne.wynik.wyloguj).not.toHaveBeenCalled();
   });
 
   it('dane z innego planu: jedno pytanie, wyłącznie odrzucenie', () => {
@@ -477,51 +473,102 @@ describe('P-WYLOGUJ-PYTANIE — inne niezapisane rzeczy', () => {
     expect(samo.okno().getAttribute('aria-describedby')).toBe('vugSignOutBody');
   });
 
-  const pyta = (pole, { widok = false, ukryty = null } = {}) => {
-    const h = srodowisko({ stan: 'saved' });
-    h.doc.edytory = [{ closest: () => ukryty, matches: () => widok, querySelectorAll: () => [{ localName: 'input', type: 'text', value: '', defaultValue: '', textContent: '', closest: () => null, ...pole }] }];
-    h.kliknij(); return h.okno() !== null;
+  // Okno edycji z polami; `zmiana` to stan pola po pierwszym ruchu lekarza w tym oknie.
+  function okno(h, pola, { widok = false, ukryte = null } = {}) {
+    const edytor = { otwarte: true, isConnected: true, pola: [], closest: () => ukryte, matches: lista => lista === h.win.VildaChrome.editors ? edytor.otwarte : widok, querySelectorAll: () => edytor.pola,
+      dodaj: pole => { const caly = { localName: 'input', type: 'text', value: '', defaultValue: '', checked: false, defaultChecked: false, ukryte: false, okno: edytor,
+        closest: lista => lista === '[hidden]' ? caly.ukryte ? {} : null : caly.okno, ...pole }; edytor.pola.push(caly); return caly; } };
+    pola.forEach(edytor.dodaj); h.doc.edytory = [edytor];
+    return edytor;
+  }
+  const pytaTeraz = h => { h.kliknij(); const jest = h.okno() !== null; if (jest) h.nacisnij('Wróć'); return jest; };
+  const pyta = (pole, zmiana, opcje) => {
+    const h = srodowisko({ stan: 'saved' }), edytor = okno(h, [pole], opcje);
+    h.ruch('pointerdown', edytor.pola[0]); Object.assign(edytor.pola[0], zmiana);
+    return pytaTeraz(h);
   };
   const lista = (value, dodatki) => ({ localName: 'select', type: 'select-one', value, options: [{ value: '' }, { value: '2' }, { value: '3' }], ...dodatki });
-  it('otwarte okno edycji: liczy się zmiana w widocznym, edytowalnym polu', () => {
-    expect(pyta({ value: 'Fikcyjny wpis' })).toBe(true);
-    expect(pyta({ localName: 'div', textContent: 'Fikcyjna notatka' })).toBe(true);
-    for (const obojetne of [{ value: '  ' }, { defaultValue: 'Fikcyjny wpis' }, { disabled: true }, { readOnly: true }, { type: 'search' }, { closest: () => ({}) }]) expect(pyta({ value: 'Fikcyjny wpis', ...obojetne })).toBe(false);
-    expect(pyta({ value: 'Fikcyjny wpis' }, { ukryty: {} })).toBe(false);
-  });
-
   it.each([
-    ['wybór z listy', lista('3'), lista('')],
-    ['wybór z listy z zaznaczoną wartością', lista('2', { options: [{ value: '2' }, { value: '3', defaultSelected: true }] }), lista('3', { options: [{ value: '2' }, { value: '3', defaultSelected: true }] })],
-    ['wybór z listy z nieaktywną podpowiedzią', lista('3', { options: [{ value: '', disabled: true }, { value: '2' }, { value: '3' }] }), lista('2', { options: [{ value: '', disabled: true }, { value: '2' }, { value: '3' }] })],
-    ['data', { type: 'date', value: '2026-12-23' }, { type: 'date', value: '2026-12-23', defaultValue: '2026-12-23' }],
-    ['godzina', { type: 'time', value: '10:15', defaultValue: '10:00' }, { type: 'time', value: '10:00', defaultValue: '10:00' }],
-    ['zaznaczone pole wyboru', { type: 'checkbox', value: 'on', checked: true, defaultChecked: false }, { type: 'checkbox', value: 'on', checked: false, defaultChecked: false }],
-    ['odznaczone pole wyboru', { type: 'checkbox', value: 'on', checked: false, defaultChecked: true }, { type: 'checkbox', value: 'on', checked: true, defaultChecked: true }],
-    ['skasowany tekst', { value: '', defaultValue: 'Fikcyjny wpis' }, { value: 'Fikcyjny wpis', defaultValue: 'Fikcyjny wpis' }],
-  ])('otwarte okno edycji, sama zmiana: %s', (_, zmienione, bezZmian) => {
-    expect([pyta(zmienione), pyta(bezZmian)]).toEqual([true, false]);
-    expect(pyta({ ...zmienione, disabled: true })).toBe(false);
-    // Karta, kalkulator i wykres: lista albo data przełącza tam tylko widok.
-    expect(pyta(zmienione, { widok: true })).toBe(false);
+    ['wpisany tekst', {}, { value: 'Fikcyjny wpis' }],
+    ['dłuższa treść', { localName: 'textarea', type: 'textarea' }, { value: 'Fikcyjna notatka' }],
+    ['skasowany tekst', { value: 'Fikcyjny wpis' }, { value: '' }],
+    ['wybór z listy', lista('2'), { value: '3' }],
+    ['wyczyszczony wybór z listy', lista('2'), { value: '' }],
+    ['data', { type: 'date', value: '2026-12-23' }, { value: '2026-12-24' }],
+    ['godzina', { type: 'time', value: '10:00' }, { value: '10:15' }],
+    ['zaznaczone pole wyboru', { type: 'checkbox', value: 'on' }, { checked: true }],
+    ['odznaczone pole wyboru', { type: 'checkbox', value: 'on', checked: true }, { checked: false }],
+  ])('okno edycji, %s: pyta po zmianie, a bez niej nie', (_, pole, zmiana) => {
+    expect([pyta(pole, zmiana), pyta(pole, {}), pyta({ ...pole, ...zmiana }, { value: '', checked: false, ...pole })]).toEqual([true, false, true]);
+    // Schowana zakładka i pole zablokowane na czas zapisu nadal trzymają wpis.
+    expect([pyta(pole, { ...zmiana, ukryte: true }), pyta(pole, { ...zmiana, disabled: true })]).toEqual([true, true]);
+    expect(pyta(pole, zmiana, { ukryte: {} })).toBe(false);
   });
 
-  it('pole wypełnione przez aplikację przy otwarciu okna nie jest wpisem lekarza', () => {
-    expect(pyta(lista('2', { vildaOpened: '2' }))).toBe(false);
-    expect(pyta(lista('', { vildaOpened: '2' }))).toBe(true);
-    expect(pyta({ type: 'date', value: '2026-12-23', vildaOpened: '2026-12-23' })).toBe(false);
-    expect(pyta({ type: 'checkbox', value: 'on', checked: true, defaultChecked: false, vildaOpened: true })).toBe(false);
-    expect(pyta({ type: 'checkbox', value: 'on', checked: false, defaultChecked: false, vildaOpened: true })).toBe(true);
-    expect(pyta({ value: '47,5', vildaOpened: '47,5' })).toBe(false);
-    expect(pyta({ value: '', vildaOpened: '47,5' })).toBe(true);
-    // Stan pól zapamiętuje prawdziwe fitDialog z vilda_home_workspace.js, tylko przed otwarciem okna.
-    const zrodlo = fs.readFileSync(new URL('../../vilda_home_workspace.js', import.meta.url), 'utf8').match(/^  function fitDetailDialog\(dialog\) \{[\s\S]*?^  \}/m)[0];
-    const dopasuj = new Function('w', `${zrodlo}; return fitDetailDialog;`)({ innerHeight: 800, parent: null });
-    const pola = [{ type: 'select-one', value: '3' }, { type: 'checkbox', value: 'on', checked: true }], okno = { localName: 'dialog', open: false, style: { setProperty() {} }, querySelectorAll: () => pola };
-    dopasuj(okno);
-    expect(pola.map(pole => pole.vildaOpened)).toEqual(['3', true]);
-    pola[0].value = '4'; okno.open = true; dopasuj(okno);
-    expect(pola[0].vildaOpened).toBe('3');
+  it('w oknie edycji nie liczą się same odstępy, wyszukiwarka i pole bez wartości', () => {
+    expect([pyta({}, { value: '  ' }), pyta({ type: 'search' }, { value: 'Fikcyjny' }), pyta({ type: 'range', value: '1' }, { value: '2' })]).toEqual([false, false, false]);
+  });
+
+  it('Karta, kalkulator i wykres: lista, data i pole wyboru przełączają widok, liczy się wpisany tekst', () => {
+    const widok = { widok: true };
+    expect(pyta({}, { value: 'Fikcyjny wpis' }, widok)).toBe(true);
+    expect([pyta(lista('2'), { value: '3' }, widok), pyta({ type: 'date' }, { value: '2026-12-24' }, widok), pyta({ type: 'checkbox' }, { checked: true }, widok)]).toEqual([false, false, false]);
+    expect([pyta({ value: 'Fikcyjny wpis' }, { value: '' }, widok), pyta({}, { value: 'Fikcyjny wpis', ukryte: true }, widok)]).toEqual([false, false]);
+  });
+
+  // Przykłady: „Zalecenia dietetyczne” (PAL), „Dodaj termin” (daty), edycja zapisanej notatki (treść).
+  const wypelnione = () => [lista('2'), { type: 'date', value: '2026-12-24' }, { type: 'checkbox', checked: true }, { localName: 'textarea', type: 'textarea', value: 'Fikcyjna zapisana notatka' }];
+  it('okno wypełnione przez aplikację i nieruszone przez lekarza nie jest niezapisaną pracą, także gdy wypełniło się z opóźnieniem', () => {
+    const h = srodowisko({ stan: 'saved' }), edytor = okno(h, wypelnione());
+    expect(pytaTeraz(h)).toBe(false);
+    edytor.pola[0].value = '3'; expect(pytaTeraz(h)).toBe(false);
+    // Kliknięcie w oknie bez zmiany też nie, a kliknięcie obok niego niczego nie zapamiętuje.
+    h.ruch('pointerdown', { closest: () => null }); edytor.pola[0].value = '2';
+    h.ruch('pointerdown', edytor.pola[1]); expect(pytaTeraz(h)).toBe(false);
+    edytor.pola[0].value = '3'; expect(pytaTeraz(h)).toBe(true);
+    edytor.pola[0].value = '2'; expect(pytaTeraz(h)).toBe(false);
+  });
+
+  it('kolejny ruch w oknie nie uznaje wcześniejszej zmiany za stan wyjściowy', () => {
+    const h = srodowisko({ stan: 'saved' }), edytor = okno(h, wypelnione());
+    h.ruch('keydown', edytor.pola[3]); edytor.pola[3].value = 'Fikcyjna zmieniona notatka';
+    h.ruch('input', edytor.pola[3]); h.ruch('pointerdown', edytor.pola[0]);
+    expect(pytaTeraz(h)).toBe(true);
+  });
+
+  it.each(['input', 'change'])('zmiana bez wcześniejszego ruchu (dyktowanie, zdarzenie „%s”) też pyta', typ => {
+    const h = srodowisko({ stan: 'saved' }), edytor = okno(h, wypelnione());
+    edytor.pola[3].value = 'Fikcyjna zmieniona notatka'; h.ruch(typ, edytor.pola[3]);
+    expect(pytaTeraz(h)).toBe(true);
+  });
+
+  it('pole dodane po pierwszym ruchu (nowy wiersz, przerysowany formularz) porównuje się ze stanem z dokumentu', () => {
+    const dodane = pole => { const h = srodowisko({ stan: 'saved' }), edytor = okno(h, [{}]); h.ruch('pointerdown', edytor.pola[0]); edytor.dodaj(pole); h.ruch('pointerdown', edytor.pola[0]); return pytaTeraz(h); };
+    const zaznaczona = { options: [{ value: '2' }, { value: '3', defaultSelected: true }] }, podpowiedz = { options: [{ value: '', disabled: true }, { value: '2' }, { value: '3' }] };
+    expect([lista('3'), lista('2', zaznaczona), lista('3', podpowiedz), { value: 'Fikcyjny wpis' }, { type: 'date', value: '2026-12-24' }, { type: 'checkbox', checked: true }].map(dodane)).toEqual([true, true, true, true, true, true]);
+    expect([lista(''), lista('3', zaznaczona), lista('2', podpowiedz), {}, { value: 'Fikcyjny wpis', defaultValue: 'Fikcyjny wpis' }, { type: 'checkbox', checked: true, defaultChecked: true }].map(dodane)).toEqual([false, false, false, false, false, false]);
+    expect([{ disabled: true }, { readOnly: true }, { ukryte: true }].map(stan => dodane({ value: 'Fikcyjny wpis', ...stan }))).toEqual([false, false, false]);
+  });
+
+  it('to samo okno otwarte ponownie z inną treścią zaczyna od nowa', () => {
+    const h = srodowisko({ stan: 'saved' }), edytor = okno(h, wypelnione());
+    h.ruch('pointerdown', edytor.pola[0]); edytor.pola[0].value = '3'; expect(pytaTeraz(h)).toBe(true);
+    edytor.otwarte = false; h.ruch('pointerdown', { closest: () => null }); edytor.otwarte = true;
+    expect(pytaTeraz(h)).toBe(false);
+    h.ruch('pointerdown', edytor.pola[0]); expect(pytaTeraz(h)).toBe(false);
+    edytor.pola[0].value = '2'; expect(pytaTeraz(h)).toBe(true);
+  });
+
+  it('okno, które samo zna swój stan, rozstrzyga o sobie, a pole okna zagnieżdżonego liczy się tylko w nim', () => {
+    let stan = false;
+    const h = srodowisko({ stan: 'saved' }), edytor = okno(h, [{}]);
+    edytor.vildaUnsaved = () => stan;
+    h.ruch('pointerdown', edytor.pola[0]); edytor.pola[0].value = 'Fikcyjny wpis';
+    expect(pytaTeraz(h)).toBe(false);
+    stan = true; expect(pytaTeraz(h)).toBe(true);
+    const karta = srodowisko({ stan: 'saved' }), zewnetrzne = okno(karta, [{}]);
+    karta.ruch('pointerdown', zewnetrzne.pola[0]); zewnetrzne.dodaj({ value: 'Fikcyjna zapisana notatka', okno: {} });
+    expect(pytaTeraz(karta)).toBe(false);
   });
 
   it('notatka pacjenta sama oznacza niezapisaną treść', () => {
@@ -752,6 +799,18 @@ describe('P-WYLOGUJ-PYTANIE — zapis tylko w sesji', () => {
     expect(h.stany()).toEqual([1, 1, 0]);
   });
 
+  // Formularz jest schowany pod innym panelem, więc wizytę zapisuje polecenie „Zapisz zmiany” z menu.
+  it.each(['isCloudOnlyMode', 'isEphemeralMode'])('zapis z innego panelu (%s) też czeka na chmurę, a awarię sieci pokazuje', async tryb => {
+    const menu = vi.fn(async () => true);
+    const h = poZapisie({ powloka: win => ({ win, visible: false, klirens: null, save: menu }) }, vi.fn().mockRejectedValueOnce(new Error('Brak sieci')).mockResolvedValue({ action: 'uploaded' }));
+    h.vault.isCloudOnlyMode = () => false; h.vault[tryb] = () => true;
+    h.kliknij(); h.nacisnij('Zapisz i wyloguj się'); await chwila();
+    expect([menu.mock.calls.length, ...h.stany()]).toEqual([1, 1, 0, 0]);
+    expect(h.tresc()).toContain('Nie udało się wysłać danych do chmury');
+    h.nacisnij('Wyślij ponownie i wyloguj się'); await chwila();
+    expect([menu.mock.calls.length, ...h.stany()]).toEqual([1, 2, 1, 0]);
+  });
+
   it('bez zmian nie wysyła i nie otwiera okna, także gdy formularz chwilę nie był gotowy', async () => {
     const gotowy = poZapisie({ stan: 'saved' }); gotowy.kliknij();
     expect(gotowy.stany()).toEqual([0, 1, 0]);
@@ -795,7 +854,7 @@ describe('P-WYLOGUJ-PYTANIE — zapis tylko w sesji', () => {
 
 describe('P-WYLOGUJ-PYTANIE — strona bez okna strażnika', () => {
   // Prawdziwe Cm_signOut z vilda_chrome.js, wycięte w całości; atrapa wczytywania skryptu.
-  const zrodlo = fs.readFileSync(new URL('../../vilda_chrome.js', import.meta.url), 'utf8').match(/^function Cm_signOut\(vault,load\)\{[\s\S]*?^\}/m)[0];
+  const zrodlo = CHROME.match(/^function Cm_signOut\(vault,load\)\{[\s\S]*?^\}/m)[0];
   function strona({ pamiec = {}, sesja = null, stan = null, wczytaj = () => Promise.reject(new Error('Brak sieci')), zgoda = true } = {}) {
     const magazyn = new Map(Object.entries(pamiec)), vault = { odblokowany: true, isUnlocked: () => vault.odblokowany, lock: vi.fn() };
     const okno = { setTimeout, clearTimeout, confirm: vi.fn(() => zgoda), VildaSaveStatusIndicator: stan && { getCurrentDecision: () => stan }, VildaPersistence: { readMainSession: () => sesja },

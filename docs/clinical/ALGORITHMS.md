@@ -59930,9 +59930,15 @@ bezpośrednio.
   że wylogowanie usunie dane. Po „Wróć” kolejne „Wyloguj się” znowu wysyła je
   i pyta, dopóki nie dotrą do chmury.
 - Otwarte okno edycji liczy się od pierwszej zmiany: wpisanego lub skasowanego
-  tekstu, wyboru z listy, daty, godziny albo pola wyboru. Pola, które aplikacja
-  wypełniła przy otwarciu okna Gabinetu, nie są zmianą. W Karcie, kalkulatorach
-  i na wykresach listy tylko przełączają widok, więc liczy się tam sam tekst.
+  tekstu, wyboru z listy, daty, godziny albo pola wyboru. Okno, w którym lekarz
+  niczego nie dotknął, nie jest pracą, także gdy aplikacja sama wypełniła jego
+  pola (np. „Zalecenia dietetyczne”, „Dodaj termin”, zapisana notatka). Przy
+  pierwszym kliknięciu, klawiszu lub wpisie w oknie strona zapamiętuje stan pól
+  i porównuje z nim późniejsze zmiany. Przywrócona wartość nie jest zmianą.
+  W „Zaleceniach dietetycznych” i „Zaawansowanych obliczeniach wzrostowych”
+  liczą się niezastosowane dane, także usunięty wiersz pomiaru, tak samo jak
+  przy zamykaniu tych okien. W Karcie, kalkulatorach i na wykresach listy tylko
+  przełączają widok, więc liczy się tam sam tekst.
 - Szybka ścieżka w trakcie zapisu albo z niepotwierdzonym zapisem rozpoznania ma
   okno „Nie można jeszcze potwierdzić zapisu”, bo karta pacjenta już powstaje.
 - Blokada sejfu zamyka otwarte pytanie bez wyboru. Pytanie niczego nie zapisuje
@@ -59941,10 +59947,11 @@ bezpośrednio.
   nie usuwa jej niezapisanych zmian, więc okno o nich nie mówi.
 
 **Pliki.** `vilda_unsaved_guard.js` (`signOut`), `vilda_shell.js`
-(`getSignOutSource`), `vilda_chrome.js` (`Cm_signOut`), `vilda_home_workspace.js`
-(`fitDialog` zapamiętuje stan pól z chwili otwarcia okna). Strony bez strażnika
-wczytują go przy kliknięciu; gdy się nie wczyta w 4 s (np. bez internetu),
-o niezapisane albo niepewne dane pyta samo okno przeglądarki.
+(`getSignOutSource`), `vilda_chrome.js` (`Cm_signOut`, a `Cm_touchEditor`
+zapamiętuje stan pól okna edycji), `vilda_home_diet.js` i `vilda_home_growth.js`
+(`vildaUnsaved`). Strony bez strażnika wczytują go przy kliknięciu; gdy się nie
+wczyta w 4 s (np. bez internetu), o niezapisane albo niepewne dane pyta samo
+okno przeglądarki.
 
 **Testy.** `tests/unit/wyloguj-pytanie.test.mjs`,
 `tests/e2e/wyloguj-pytanie.spec.mjs` i, dla telefonu,
