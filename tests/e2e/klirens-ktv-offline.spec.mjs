@@ -11,7 +11,7 @@ import { enterGuest, prepareBrowser, installMemoryVault, saveVisible, memory, PA
 import { showClcrResults, clcrPoint, clcrValue, clcrNorm, expectClcrOutsideNotes, openClcrDetails } from '../support/badania-klirens.mjs';
 
 import { EMPTY, restore, expectResult, expectBlocked, installFictionalPatient } from '../support/klirens-ktv-browser.mjs';
-import { changedResources, NON_PRECACHE_DIAGNOSTICS, precacheUrls, upgradeResourceInventories } from '../support/pwa-changed-resource-inventory.mjs';
+import { changedResources, NON_PRECACHE_DIAGNOSTICS, NOT_LOADED_YET, precacheUrls, upgradeResourceInventories } from '../support/pwa-changed-resource-inventory.mjs';
 
 test.use({ serviceWorkers: 'allow', actionTimeout: 15_000 });
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -69,7 +69,8 @@ function inventoriesFor(baselineTree = null) {
   expect(inventory.oldResources.length + inventory.introducedResources.length).toBe(paths.length);
   expect(inventory.newResources).toHaveLength(paths.length);
   for (const introduced of inventory.introducedResources) {
-    expect(introduced).toMatchObject({ existedInBaseline: false, gitAdded: true, current: { precached: true } });
+    // A file that no page loads yet is hashed but must not be installed; every other addition must be.
+    expect(introduced).toMatchObject({ existedInBaseline: false, gitAdded: true, current: { precached: !NOT_LOADED_YET.includes(introduced.name) } });
   }
   return { current: inventory.newResources, previous: inventory.oldResources, introduced: inventory.introducedResources };
 }

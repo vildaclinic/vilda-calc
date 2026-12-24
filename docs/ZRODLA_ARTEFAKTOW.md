@@ -7283,6 +7283,10 @@ Nowy plik jest czytelnym źródłem; żaden artefakt się nie zmienia. Pliku nie
 `docs/clinical/ALGORITHMS.md`, wpis P-OTYLOSC-WPISY-FUNKCJE. Monitor (`obesity_therapy_monitor.js`) liczy nadal swoim
 kodem i do etapu 8b planu jest wzorcem testu różnicowego: zmiana reguły albo tekstu dotyczy obu miejsc naraz.
 
+Do podłączenia plik stoi na liście `NOT_LOADED_YET` w `tests/support/pwa-changed-resource-inventory.mjs`, bo testy trybu
+offline wymagają precache od każdego nowego pliku. Etap, który go podłączy, dodaje `?v=` i wpis precache, a plik usuwa z tej
+listy; testy same tego pilnują.
+
 | Monitor | `vilda_otylosc_wpisy.js` |
 |---|---|
 | `D`, `ct`, `H`, `K`, `A`, `it`, `at` | `wiekMies`, `wiekTekst`, `dataPL`, `dataISO`, `zeZnakiem`, `zmiana` |
