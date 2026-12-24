@@ -19227,12 +19227,14 @@ identyfikatorem `m-visit-…`. W PRO okno porównuje go po tym identyfikatorze: 
 wiek kostny. To jedno pytanie o jeden pomiar.
 
 **„Przyjmij dane z bazy”** bierze z rekordu tylko to, co zmieniono gdzie indziej: osobno wymiary (wzrost i masę razem),
-osobno wiek z dniem (razem, bo dzień wyznacza wiek), osobno wiek kostny. Reszta wiersza zostaje z formularza. Własna
-poprawka masy nie przepada więc przy przyjęciu cudzego dnia. Gdy to samo zmieniono w obu miejscach, przyjęcie bierze
-wersję z rekordu. Okno pokazuje dokładnie ten pomiar, który zostanie zapisany. Jego pewna kopia w „Szacowanym spożyciu
-energii” idzie za nim według P-PARA-POMIARU, także bez identyfikatora, i zachowuje swój kształt. Niepewna zostaje bez
-zmian. Wynik kcal/d znika z zapisu tylko wtedy, gdy zmienił się wiek, wzrost albo masa kopii. „Zapisz to, co
-w formularzu” i „Anuluj zapis” działają jak dotąd.
+osobno wiek, osobno dzień, osobno wiek kostny. Reszta wiersza zostaje z formularza. Własna poprawka masy nie przepada
+więc przy przyjęciu cudzego dnia, a wiek policzony tutaj z poprawionej daty urodzenia nie wraca do starego. Przykład:
+wczytane 157 mies. i 17.06, tutaj 145 mies. po poprawieniu daty urodzenia, w drugim oknie dzień 20.06; po przyjęciu
+zostaje 145 mies. i 20.06. Gdy to samo zmieniono w obu miejscach, przyjęcie bierze wersję z rekordu. Okno pokazuje
+dokładnie ten pomiar, który zostanie zapisany. Jego pewna kopia w „Szacowanym spożyciu energii” idzie za nim według
+P-PARA-POMIARU, także bez identyfikatora, i zachowuje swój kształt. Niepewna zostaje bez zmian. Wynik kcal/d znika z
+zapisu tylko wtedy, gdy zmienił się wiek, wzrost albo masa kopii. „Zapisz to, co w formularzu” i „Anuluj zapis”
+działają jak dotąd.
 
 **Zapis wyników z „Jednostek lab.”.** Pierwszy wynik zapisuje najpierw szkic otwartej wizyty, a jej formularz jest wtedy
 ukryty. Pytanie otwierało się w tym ukrytym formularzu: nie było go widać, przycisk zostawał na „Zapisuję…”, a wyniki

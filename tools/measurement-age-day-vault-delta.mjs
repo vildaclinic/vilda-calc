@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 // the measurement of the latest visit, and recognizes a corrected measurement whose key
 // changed. The copy in the estimated intake history then follows the row the form has.
 const base = '8f3666a0300665151b706bfc0c10313c49a1c04be10896751a42dc0fafd885ce';
-const integrated = 'c0cbe767e96e700b28bc420faa47f125860e3cad07f8790f1272abfaddbfdd5c';
+const integrated = '4d3c0a9a2db1faab5cffd1ec0dd637e9ae303862adc85f58bbd58a6d66c3c67f';
 const marker = 'P-BRAMA-WIEK-DZIEN';
 const fragment = readFileSync(new URL('./measurement-age-day-vault.fragment.txt', import.meta.url), 'utf8');
 const hash = source => createHash('sha256').update(source).digest('hex');

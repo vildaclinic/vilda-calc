@@ -94,6 +94,8 @@ describe('P-BRAMA-WIEK-DZIEN • poprawka wieku albo dnia w drugim oknie', () =>
     ['masa tutaj, wiek tam', {}, { weight: 47 }, { ageMonths: 156 }],
     ['wiek kostny i komentarz tutaj, dzień tam', { dateISO: DZIEN }, { boneAgeYears: 12.5, arrowComment: 'fikcyjny' }, { dateISO: '2026-06-20' }],
     ['dzień tutaj, masa tam', { dateISO: DZIEN }, { dateISO: '2026-06-22' }, { weight: 46.5 }],
+    ['wiek z poprawionej daty urodzenia tutaj, dzień tam', { dateISO: DZIEN }, { ageMonths: 145, ageYears: 145 / 12 }, { dateISO: '2026-06-20' }],
+    ['wiek tutaj, dzień i masa tam', { dateISO: DZIEN }, { ageMonths: 145, ageYears: 145 / 12 }, { dateISO: '2026-06-20', weight: 46.5 }],
   ])('własna poprawka zostaje po przyjęciu cudzej (%s)', async (_, pola, wlasne, cudze) => {
     const row = wiersz({ uid: UID, ...pola }), razem = { ...row, ...wlasne, ...cudze };
     const { pytania, wiersze, spozycie, zapisane } = await zapisz({ zapis: karta([inny, row]), drugie: popraw(row, cudze),
@@ -101,6 +103,17 @@ describe('P-BRAMA-WIEK-DZIEN • poprawka wieku albo dnia w drugim oknie', () =>
     expect(widok([pytania[0][0].pomiar, pytania[0][0].wZapisie])).toEqual(widok([razem, { ...row, ...wlasne }]));
     expect([wiersze, spozycie]).toEqual([widok([inny, razem]), widok([inny, razem])]);
     if (wlasne.boneAgeYears) expect(zapisane.advanced.data.measurements[1]).toMatchObject(wlasne);
+  });
+
+  // Wiek i dzień to dwie osobne wartości: poprawka daty urodzenia tam nie cofa dnia poprawionego tutaj.
+  it.each(['pro', 'free'])('%s: dzień poprawiony tutaj zostaje, gdy tam zmienił się tylko wiek', async plan => {
+    const row = wiersz({ uid: UID, dateISO: DZIEN }), tutaj = { dateISO: '2026-06-22' }, tam = { ageMonths: 145, ageYears: 145 / 12 };
+    const { pytania, wiersze } = await zapisz({ plan, zapis: karta([inny, row]),
+      drugie: wersja((rows, payload) => { Object.assign(rows[1], tam); Object.assign(payload.intake.history[1], tam); payload.user.dobISO = '2014-05-17'; }),
+      formularz: dane => { for (const rows of [dane.advanced.data.measurements, dane.intake.history]) Object.assign(rows[1], tutaj); return dane; } });
+    const razem = { ...row, ...tutaj, ...tam };
+    expect(widok([pytania[0][0].pomiar, pytania[0][0].wZapisie])).toEqual(widok([razem, { ...row, ...tutaj }]));
+    expect(wiersze).toEqual(widok([inny, razem]));
   });
 
   it('ten sam wymiar zmieniony w obu oknach: okno pokazuje wersję z bazy i ją przyjmuje', async () => {

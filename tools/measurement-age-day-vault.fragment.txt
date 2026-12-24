@@ -24,8 +24,10 @@ function MeasurementForeignChange(head, base, form, since, single) {
   const otherAge = timed && age !== null && age !== tn(form) && tn(form) === tn(base);
   const otherDay = timed && day(head) !== day(form) && day(form) === day(base);
   if (!sizes && !otherAge && !otherDay) return null;
-  const time = !same || timed && (age !== tn(base) || day(head) !== day(base)) ? head : form;
-  const row = {...(Bb4(head, base) ? form : head), ageMonths:time.ageMonths, ageYears:time.ageYears, dateISO:day(time) || undefined};
+  // The age and the day are separate: a day corrected there does not undo an age corrected here, and the reverse.
+  const taken = (now, was) => !same || timed && now !== was ? head : form;
+  const aged = taken(age, tn(base)), dated = taken(day(head), day(base));
+  const row = {...(Bb4(head, base) ? form : head), ageMonths:aged.ageMonths, ageYears:aged.ageYears, dateISO:day(dated) || undefined};
   if (head.uid || form.uid) row.uid = head.uid || form.uid;
   return {row, ask:!(otherDay && !day(form) && age === tn(form) && Bb4(head, base))};
 }
