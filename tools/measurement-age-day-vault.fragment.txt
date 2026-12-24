@@ -20,19 +20,20 @@ function MeasurementForeignChange(head, base, form, since, single) {
   const day = MeasurementRowDay, age = tn(head), sizes = !Bb4(head, form) && Bb4(form, base);
   if (!single) return sizes ? {row:head, ask:true} : null;
   // In Free a new measurement can take the place of another one from the same month.
-  const same = !base.uid || base.uid === head.uid, timed = same && since;
+  const uid = MeasurementOwnUid(base).uid, same = !uid || uid === head.uid, timed = same && since;
   const otherAge = timed && age !== null && age !== tn(form) && tn(form) === tn(base);
   const otherDay = timed && day(head) !== day(form) && day(form) === day(base);
   if (!sizes && !otherAge && !otherDay) return null;
   // The age and the day are separate: a day corrected there does not undo an age corrected here, and the reverse.
   const taken = (now, was) => !same || timed && now !== was ? head : form;
   const aged = taken(age, tn(base)), dated = taken(day(head), day(base));
-  // So are the height and the weight, and a comment typed here stays.
-  const number = value => Number.isFinite(value) ? value : null, comment = row => row.arrowComment || '';
+  // So are the height, the weight and the comment. A comment counts only with its arrow on: the form drops the text otherwise.
+  const number = value => Number.isFinite(value) ? value : null, comment = row => row.arrowEnabled ? '+' + (row.arrowComment || '') : '';
   const size = key => (!same || number(head[key]) !== number(base[key]) ? head : form)[key];
   const row = {...(Bb4(head, base) ? form : head), height:size('height'), weight:size('weight'),
     ageMonths:aged.ageMonths, ageYears:aged.ageYears, dateISO:day(dated) || undefined};
-  if (same && comment(form) !== comment(base)) row.arrowComment = form.arrowComment;
+  const noted = comment(form) !== comment(base) ? form : head;
+  if (same && comment(noted) !== comment(row)) Object.assign(row, {arrowEnabled:noted.arrowEnabled, arrowComment:noted.arrowComment});
   if (head.uid || form.uid) row.uid = head.uid || form.uid;
   return {row, ask:!(otherDay && !day(form) && age === tn(form) && Bb4(head, base))};
 }
@@ -69,6 +70,11 @@ function MeasurementFormerKey(row, rows, opened, form) {
   const gone = opened.filter(was => Bb7(was) && !has(rows, was) && same(row, was));
   if (gone.length !== 1 || form.filter(item => Bb7(item) === Bb7(gone[0])).length !== 1) return null;
   return rows.filter(item => same(item, gone[0]) && !has(opened, item) && !has(form, item)).length === 1 ? Bb7(gone[0]) : null;
+}
+// A row found by MeasurementFormerKey whose size was corrected both here and there. When nothing
+// else was changed there, both rows stay, as two measurements the window names.
+function MeasurementSizesApart(head, base, form) {
+  return !Bb4(head, base) && !Bb4(form, base) && !Bb4(head, form);
 }
 // A save without its form on screen (`bezOkna`, results from Jednostki lab.) cannot ask, and
 // that form would not take over the accepted values: its next save would undo them. Such a

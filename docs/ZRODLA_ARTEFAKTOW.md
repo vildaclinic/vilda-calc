@@ -8,8 +8,9 @@ Najbardziej zewnętrzna warstwa łańcucha to `tools/measurement-age-day-vault-d
 Działa po P-ZGODNA-KOPIA. Jej baza ma SHA-256
 `1477a8f3d50b6040fbd6299dc8cddcaef5750c5f260a4a1b9507667077783cc4`.
 `tools/session-restore-vault-delta.mjs` nakłada ją ostatnią i zdejmuje pierwszą.
-Czytelnym źródłem funkcji `MeasurementSavedSince`, `MeasurementForeignChange`,
-`MeasurementHeadRows`, `MeasurementFormerKey` i `MeasurementChangedElsewhere`, których
+Czytelnym źródłem funkcji `MeasurementRowDay`, `MeasurementSavedSince`,
+`MeasurementForeignChange`, `MeasurementHeadRows`, `MeasurementOwnUid`,
+`MeasurementFormerKey`, `MeasurementSizesApart` i `MeasurementChangedElsewhere`, których
 używa brama zapisu P14 (`Bb6`), jest `tools/measurement-age-day-vault.fragment.txt`.
 Podstawienia w `Bb6` i dwa w `BpaKopie` (dawny wiersz szukany po wersji z formularza)
 są zapisane wprost w narzędziu.
@@ -4980,10 +4981,10 @@ Czytelnym źródłem zmian obsługi sesji w `vilda_vault.js` jest
 `tools/session-restore-vault.fragment.txt`. Narzędzie
 `tools/session-restore-vault-delta.mjs` nakłada tę warstwę po warstwie
 tempa wzrastania i odtwarza poprzedni obraz do kontroli historycznych.
-Po niej działają kolejno warstwy P-TEMPO-GH-KOPIA (`tools/tempo-gh-kopia-vault-delta.mjs`)
+Po niej działają kolejno warstwy P-TEMPO-GH-KOPIA (`tools/tempo-gh-kopia-vault-delta.mjs`),
 kopii pomiaru w spożyciu (`tools/intake-copy-correction-vault-delta.mjs`),
 P-WIEK-KOSTNY-ZAPIS (`tools/wiek-kostny-zapis-vault-delta.mjs`),
-P-PARA-POMIARU (`tools/para-pomiaru-vault-delta.mjs`)
+P-PARA-POMIARU (`tools/para-pomiaru-vault-delta.mjs`),
 P-ZGODNA-KOPIA (`tools/zgodna-kopia-vault-delta.mjs`)
 i P-BRAMA-WIEK-DZIEN (`tools/measurement-age-day-vault-delta.mjs`).
 Sprawdzenie odtwarzalności: `node tools/pro-growth-vault-delta.mjs` oraz

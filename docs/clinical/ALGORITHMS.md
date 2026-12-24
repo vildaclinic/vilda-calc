@@ -19228,12 +19228,13 @@ identyfikatorem `m-visit-…`. W PRO okno porównuje go po tym identyfikatorze: 
 wiek kostny. To jedno pytanie o jeden pomiar.
 
 **„Przyjmij dane z bazy”** bierze z rekordu tylko to, co zmieniono gdzie indziej: osobno wzrost, osobno masę, osobno
-wiek, osobno dzień, osobno wiek kostny. Reszta wiersza zostaje z formularza, także komentarz zmieniony tutaj. Własna
-poprawka masy nie przepada więc przy przyjęciu cudzego dnia ani cudzego wzrostu z dniem. Wiek policzony tutaj z
-poprawionej daty urodzenia też zostaje, jeśli w drugim oknie zmienił się sam dzień. Przykład: wczytane 157 mies. i
-17.06, tutaj 145 mies. po poprawieniu daty urodzenia, w drugim oknie dzień 20.06; po przyjęciu zostaje 145 mies. i
-20.06. Gdy to samo zmieniono w obu miejscach, przyjęcie bierze wersję z rekordu. Okno pokazuje dokładnie ten pomiar,
-który zostanie zapisany.
+wiek, osobno dzień, osobno wiek kostny. Reszta wiersza zostaje z formularza. Komentarz przy pomiarze bierze razem ze
+strzałką: zmieniony tutaj zostaje, a zmieniony tylko gdzie indziej przechodzi z rekordu. Własna poprawka masy nie
+przepada więc przy przyjęciu cudzego dnia ani cudzego wzrostu z dniem. Wiek policzony tutaj z poprawionej daty
+urodzenia też zostaje, jeśli w drugim oknie zmienił się sam dzień. Przykład: wczytane 157 mies. i 17.06, tutaj 145
+mies. po poprawieniu daty urodzenia, w drugim oknie dzień 20.06; po przyjęciu zostaje 145 mies. i 20.06. Gdy to samo
+zmieniono w obu miejscach, przyjęcie bierze wersję z rekordu. Okno pokazuje dokładnie ten pomiar, który zostanie
+zapisany.
 
 Granica: przyjęty wiek i przyjęty dzień nie są przeliczane na nowo z daty urodzenia. Gdy nowy dzień przekracza dzień
 miesiąca daty urodzenia, wiek może różnić się od niej o miesiąc (ur. 18.05.2014, 144 mies., przyjęty dzień 20.06.2026:
@@ -19308,10 +19309,13 @@ w Karcie.
   z poprawką. Nie ma czego cofnąć, więc okno się nie pojawia.
 - Gdy drugie okno poprawiło masę, a pierwsze wzrost tego samego pomiaru, okno nie pyta (osobna poprawka, decyzja wyżej).
 - Wzrost i masa wierszy historii są porównywane jak dotąd, także z wcześniejszą wizytą zapisaną później.
+- Gdy okno pyta tylko o wiek kostny, a w drugim oknie zmieniono też wzrost, tutaj zaś masę (albo odwrotnie), okno
+  pokazuje i przyjmuje sam wiek kostny, jak dotąd. Wymiary obejmie osobna poprawka (decyzja wyżej).
 - Wcześniejsza wizyta zapisana po otwarciu formularza może mieć starszą kopię poprawionego pomiaru. Okno wtedy pyta,
   a prawidłową odpowiedzią jest „Zapisz to, co w formularzu”.
-- Dawny pomiar bez identyfikatora, w którym zmieniono naraz wymiary i wiek lub dzień (albo wymiary w obu oknach), jest
-  nadal opisany jako dopisany, a po przyjęciu zostają dwa pomiary. Dotyczy to też pomiaru z dniem, ale bez
+- Dawny pomiar bez identyfikatora (albo z identyfikatorem nadanym przy odczycie zgodnej kopii), w którym zmieniono
+  naraz wymiary i wiek lub dzień (albo wymiary w obu oknach), jest nadal opisany jako dopisany, a po przyjęciu zostają
+  dwa pomiary. Dotyczy to też pomiaru z dniem, ale bez
   identyfikatora, gdy w formularzu poprawiono jego wzrost lub masę, a w drugim oknie wiek lub dzień.
 - Gdy w drugim oknie usunięto i wzrost, i masę ostatniej wizyty, ta wizyta nie ma już pomiaru, więc okno go nie
   porównuje. Zapis nowej wizyty zostawia w historii pomiar z formularza, jak przed tą zmianą. Usunięcie tylko jednej

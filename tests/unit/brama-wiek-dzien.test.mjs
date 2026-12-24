@@ -22,6 +22,8 @@ const karta = (measurements, history = measurements) => copy({ name: 'Testowy Ja
   user: { firstName: 'Jan', lastName: 'Testowy', sex: 'M', age: 13, ageMonths: 4, height: 160, weight: 48,
     dobISO: '2013-05-17', measuredAtISO: '2026-09-20' },
   advanced: { data: { measurements } }, intake: { pal: '1.6', estKcalPerDay: 2100, history } });
+// Formularz zapisuje komentarz razem ze strzałką. Tekst bez strzałki znika przy następnym zapisie.
+const strzalka = arrowComment => ({ arrowEnabled: true, arrowComment });
 const klucz = row => `${row.ageMonths}|${row.height.toFixed(2)}|${row.weight.toFixed(2)}`;
 const widok = rows => rows.map(({ ageMonths, height, weight, dateISO }) => [ageMonths, height, weight, dateISO ?? null]);
 
@@ -92,13 +94,13 @@ describe('P-BRAMA-WIEK-DZIEN • poprawka wieku albo dnia w drugim oknie', () =>
   it.each([
     ['masa tutaj, dzień tam', { dateISO: DZIEN }, { weight: 47 }, { dateISO: '2026-06-20' }],
     ['masa tutaj, wiek tam', {}, { weight: 47 }, { ageMonths: 156 }],
-    ['wiek kostny i komentarz tutaj, dzień tam', { dateISO: DZIEN }, { boneAgeYears: 12.5, arrowComment: 'fikcyjny' }, { dateISO: '2026-06-20' }],
+    ['wiek kostny i komentarz tutaj, dzień tam', { dateISO: DZIEN }, { boneAgeYears: 12.5, ...strzalka('fikcyjny') }, { dateISO: '2026-06-20' }],
     ['dzień tutaj, masa tam', { dateISO: DZIEN }, { dateISO: '2026-06-22' }, { weight: 46.5 }],
     ['wiek z poprawionej daty urodzenia tutaj, dzień tam', { dateISO: DZIEN }, { ageMonths: 145, ageYears: 145 / 12 }, { dateISO: '2026-06-20' }],
     ['wiek tutaj, dzień i masa tam', { dateISO: DZIEN }, { ageMonths: 145, ageYears: 145 / 12 }, { dateISO: '2026-06-20', weight: 46.5 }],
     ['masa tutaj, dzień i wzrost tam', { dateISO: DZIEN }, { weight: 47 }, { dateISO: '2026-06-20', height: 159 }],
     ['wzrost tutaj, wiek i masa tam', {}, { height: 159 }, { ageMonths: 156, weight: 46.5 }],
-    ['masa i komentarz tutaj, dzień i wzrost tam', { dateISO: DZIEN }, { weight: 47, arrowComment: 'fikcyjny' }, { dateISO: '2026-06-20', height: 159 }],
+    ['masa i komentarz tutaj, dzień i wzrost tam', { dateISO: DZIEN }, { weight: 47, ...strzalka('fikcyjny') }, { dateISO: '2026-06-20', height: 159 }],
   ])('własna poprawka zostaje po przyjęciu cudzej (%s)', async (_, pola, wlasne, cudze) => {
     const row = wiersz({ uid: UID, ...pola }), razem = { ...row, ...wlasne, ...cudze };
     const { pytania, wiersze, spozycie, zapisane } = await zapisz({ zapis: karta([inny, row]), drugie: popraw(row, cudze),
@@ -117,6 +119,28 @@ describe('P-BRAMA-WIEK-DZIEN • poprawka wieku albo dnia w drugim oknie', () =>
     const razem = { ...row, ...tutaj, ...tam };
     expect(widok([pytania[0][0].pomiar, pytania[0][0].wZapisie])).toEqual(widok([razem, { ...row, ...tutaj }]));
     expect(wiersze).toEqual(widok([inny, razem]));
+  });
+
+  // Komentarz ze strzałką idzie za tym, kto go zmienił, i zawsze razem ze strzałką.
+  it.each([
+    ['wpisany tutaj', {}, strzalka('stąd'), {}, strzalka('stąd')],
+    ['sama strzałka tutaj', {}, strzalka(''), {}, strzalka('')],
+    ['zmieniony tutaj', strzalka('dawny'), strzalka('stąd'), {}, strzalka('stąd')],
+    ['usunięty tutaj', strzalka('dawny'), { arrowEnabled: false, arrowComment: '' }, {}, null],
+    ['zmieniony tam', strzalka('dawny'), {}, strzalka('stamtąd'), strzalka('stamtąd')],
+    ['usunięty tam', strzalka('dawny'), {}, { arrowEnabled: false, arrowComment: '' }, null],
+    ['zmieniony w obu oknach', strzalka('dawny'), strzalka('stąd'), strzalka('stamtąd'), strzalka('stąd')],
+    ['bez zmiany', strzalka('dawny'), {}, {}, strzalka('dawny')],
+  ])('komentarz ze strzałką %s', async (_, dawny, tutaj, tam, wynik) => {
+    for (const [wlasne, cudze] of [[{}, { height: 159 }], [{ weight: 47 }, { dateISO: '2026-06-20' }], [{ weight: 47 }, { dateISO: '2026-06-20', height: 159 }]]) {
+      const row = wiersz({ uid: UID, dateISO: DZIEN, ...dawny });
+      const { pytania, zapisane } = await zapisz({ zapis: karta([inny, row]), drugie: wersja(rows => { Object.assign(rows[1], cudze, tam); }),
+        formularz: dane => { Object.assign(dane.advanced.data.measurements[1], wlasne, tutaj); return dane; } });
+      const zapisany = zapisane.advanced.data.measurements[1];
+      expect(pytania.flat().map(item => item.rodzaj)).toEqual(['zmieniony']);
+      expect(widok([zapisany])).toEqual(widok([{ ...row, ...wlasne, ...cudze }]));
+      expect(zapisany.arrowEnabled ? strzalka(zapisany.arrowComment) : zapisany.arrowComment || null).toEqual(wynik);
+    }
   });
 
   it('ten sam wymiar zmieniony w obu oknach: okno pokazuje wersję z bazy i ją przyjmuje', async () => {
@@ -352,6 +376,52 @@ describe('P-BRAMA-WIEK-DZIEN • bez fałszywych pytań', () => {
     const { pytania, wiersze } = await zapisz({ zapis: karta([inny, row]), drugie: wersja(rows => { rows.splice(1, 1, nowy); }) });
     expect(pytania.flat().map(item => item.rodzaj)).toEqual(['dodany']);
     expect(wiersze).toEqual(widok([inny, nowy, row]));
+  });
+
+  it('pomiar usunięty i inny pomiar z tego samego miesiąca dopisany w drugim oknie nie udają poprawki', async () => {
+    const row = wiersz({ uid: UID }), nowy = wiersz({ uid: 'm-nowy', height: 159 });
+    const { pytania, wiersze } = await zapisz({ zapis: karta([inny, row]), drugie: wersja(rows => { rows.splice(1, 1, nowy); }) });
+    expect(pytania.flat().map(item => item.rodzaj)).toEqual(['dodany']);
+    expect(wiersze).toHaveLength(3);
+    expect(wiersze).toEqual(expect.arrayContaining(widok([row, nowy])));
+  });
+
+  it('Free: komentarz wpisany tutaj nie przechodzi na inny pomiar, który tam zajął ten miesiąc', async () => {
+    const row = wiersz({ uid: UID }), nowy = wiersz({ uid: 'm-nowy', height: 150, weight: 40 });
+    const { zapisane, wiersze } = await zapisz({ plan: 'free', zapis: karta([inny, row]), drugie: wersja(rows => { rows.splice(1, 1, nowy); }),
+      formularz: dane => { Object.assign(dane.advanced.data.measurements[1], strzalka('stąd')); return dane; } });
+    expect(wiersze).toEqual(widok([inny, nowy]));
+    expect(zapisane.advanced.data.measurements[1].arrowComment || '').toBe('');
+  });
+
+  // Dawny pomiar dostaje identyfikator dopiero przy poprawce. Gdy wzrost lub masę zmieniono w obu oknach, okno nazywa
+  // pomiar z bazy dopisanym i zostają oba, jak przed tą regułą. Poprawka z drugiego okna nie znika bez pytania.
+  it.each([
+    ['bez dnia, wzrost tam, masa tutaj', undefined, {}, { height: 159 }, { weight: 47 }],
+    ['bez dnia, masa w obu oknach', undefined, {}, { weight: 46.5 }, { weight: 47 }],
+    ['identyfikator nadany przy odczycie, wzrost tam, masa tutaj', 'm-para-fikcyjny', { dateISO: DZIEN }, { height: 159 }, { weight: 47 }],
+    ['identyfikator nadany przy odczycie, bez dnia, wzrost w obu oknach', 'm-para-fikcyjny', {}, { height: 159 }, { height: 158.5 }],
+  ])('dawny pomiar o wymiarach zmienionych w obu oknach: pytanie i oba pomiary (%s)', async (_, uid, pola, tam, tutaj) => {
+    const row = wiersz({ uid, ...pola }), nowy = { ...row, uid: 'm-gabinet-fikcyjny', ...tam };
+    const dane = { zapis: karta([inny, row]), drugie: wersja(rows => { rows.splice(1, 1, nowy); }),
+      formularz: wczytane => { Object.assign(wczytane.advanced.data.measurements[1], tutaj); return wczytane; } };
+    const { pytania, wiersze } = await zapisz(dane);
+    expect(pytania.flat().map(item => [item.rodzaj, ...widok([item.pomiar])])).toEqual([['dodany', ...widok([nowy])]]);
+    expect(wiersze).toHaveLength(3);
+    expect(wiersze).toEqual(expect.arrayContaining(widok([inny, nowy, { ...row, ...tutaj }])));
+    expect((await zapisz({ ...dane, decyzja: 'nadpisz' })).wiersze).toEqual(widok([inny, { ...row, ...tutaj }]));
+    // Ta sama poprawka w obu oknach to nadal jeden pomiar i nie ma o co pytać.
+    const zgodne = await zapisz({ ...dane, formularz: wczytane => { Object.assign(wczytane.advanced.data.measurements[1], tam); return wczytane; } });
+    expect([zgodne.pytania, zgodne.wiersze]).toEqual([[], widok([inny, nowy])]);
+  });
+
+  it('inny pomiar z tego samego miesiąca, obecny w obu kopiach, nie przeszkadza rozpoznać poprawionego', async () => {
+    const row = wiersz(), drugi = wiersz({ uid: 'm-drugi', height: 158.6, weight: 46.8 });
+    const { pytania, wiersze } = await zapisz({ zapis: karta([inny, row, drugi]),
+      drugie: wersja(rows => { Object.assign(rows.find(item => !item.uid && item.ageMonths === 157), { uid: 'm-gabinet-fikcyjny', height: 157 }); }) });
+    expect(pytania.flat().map(item => item.rodzaj)).toEqual(['zmieniony']);
+    expect(wiersze).toHaveLength(3);
+    expect(wiersze).toEqual(expect.arrayContaining(widok([inny, drugi, { ...row, height: 157 }])));
   });
 
   it('dwa możliwe pomiary bez identyfikatora: aplikacja nie zgaduje, który poprawiono', async () => {
