@@ -1,6 +1,7 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaPacjentow, czekajNaZnikniecieRekordu } from '../support/sejf-czekanie.mjs';
 import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
+import { createFictionalAccount } from '../support/centile-live-fixture.mjs';
 
 // P-SCALANIE (zlecenie właściciela 2026-09-15): widok „Duplikaty" w zakładce Pacjenci scala
 // rekordy Z BAZY o tym samym nazwisku — na życzenie lekarza, po potwierdzeniu, nigdy sam.
@@ -146,6 +147,44 @@ test.describe('Duplikaty z bazy — scalanie na życzenie lekarza', () => {
     expect(alerty.some((a) => /Scalono 1 rekord/.test(a))).toBe(true);
     // Po scaleniu lista wraca bez paska duplikatów.
     await expect(page.locator('.pt-dupbar')).toBeHidden();
+  });
+
+  // P-LACZENIE-POMIAROW (decyzja właściciela z 2026-12-24).
+  test('PRO: takie same dawne pomiary w obu kartach nie podwajają się, a tempo wzrastania zostaje', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.addInitScript(() => {
+      window.__alerty = [];
+      window.alert = t => { window.__alerty.push(String(t)); };
+    });
+    await createFictionalAccount(page);
+    const { stary, nowy, pro } = await page.evaluate(async () => {
+      const V = window.VildaVault;
+      const karta = (rows, user) => ({
+        name: 'Fikcyjna Ewa', user: { lastName: 'Fikcyjna', firstName: 'Ewa', sex: 'K', age: 11, ageMonths: 6, height: 140, weight: 34, ...user },
+        advanced: { data: { measurements: rows } },
+      });
+      const seria = [[80, 118, 21], [104, 129, 26], [126, 137, 31]].map(([ageMonths, height, weight]) =>
+        ({ ageMonths, ageYears: ageMonths / 12, height, weight }));
+      const a = await V.savePatient(karta(seria), { dedup: false });
+      // W drugiej karcie „Sprawdź pomiary” nadało dawnym pomiarom własne identyfikatory.
+      const b = await V.savePatient(karta(seria.map((row, k) => ({ ...row, uid: 'm-review-fikcyjny-' + k })), { dobISO: '2015-02-10' }),
+        { dedup: false, forceNew: true });
+      return { stary: a.patientId, nowy: b.patientId, pro: window.VildaGrowthMode.pro() };
+    });
+    expect(pro, 'konto PRO').toBe(true);
+    await otworzDuplikaty(page);
+    await page.locator('.pt-dupgrp .pt-duprow', { hasText: 'ur.' }).locator('.pt-merge-btn--base').click();
+    await page.locator('.vilda-auth-sheet-conflict[aria-label="Scalić w jeden rekord?"] button', { hasText: 'Scal w jeden rekord' }).click();
+    await czekajNaKoniecScalania(page, stary);
+    await czekajNaPacjentow(page, 1);
+    const [p] = await pacjenci(page);
+    expect(p.id).toBe(nowy);
+    expect(p.n, '1 wersja celu + 1 źródła + scalona głowa').toBe(3);
+    expect(p.rows).toEqual([80, 104, 126]);
+    const os = await page.evaluate(async id => (await window.VildaVault.listPatientTimelineEvents(id))
+      .filter(e => e.type === 'measurement').map(e => [e.ageMonths, e.growthVelocity ?? null]), nowy);
+    expect(os.map(([wiek]) => wiek)).toEqual([138, 126, 104, 80]);
+    expect(os[0][1], 'tempo obecnego pomiaru, cm/rok').toBe(3);
   });
 
   test('„Anuluj" w arkuszu niczego nie zmienia', async ({ page }) => {

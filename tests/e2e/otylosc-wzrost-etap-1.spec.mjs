@@ -19,6 +19,8 @@ const P = (id, type, dateISO, lata, mies, weight, height, drug = WEGOVY, dose = 
   bmi: height > 0 ? +(weight / Math.pow(height / 100, 2)).toFixed(1) : null, drug, substance: '', dose,
 });
 const WL = P('w', 'start', '2026-04-14', 13, 0, 80, 160, WEGOVY, '0,25 mg / tydz.');
+// 2,4 mg od 04.08.2026: pełne 12 tyg. mija 27.10.2026, w dniu okna wg schematu (P-OCENA-OD-DAWKI, Z32: bez tego wpisu — „za wcześnie”).
+const SIE4 = P('k5', 'continue', '2026-08-04', 13, 3, 77, 162);
 const PAZ13 = P('k6', 'continue', '2026-10-13', 13, 6, 75.2, 162.9);
 const PAZ27 = P('k6b', 'continue', '2026-10-27', 13, 6, 74.9, 163.0);
 const LIS10 = P('k7', 'continue', '2026-11-10', 13, 7, 74.6, null);
@@ -251,7 +253,7 @@ test.describe('Karta pacjenta — ocena wg ChPL', () => {
     test.setTimeout(120_000);
     await konto(page, '/index.html');
     await page.waitForFunction(() => Boolean(window.VildaAuthUI) && Boolean(window.ObesityResponseCriteria));
-    const pid = await pacjent(page, 'Zuzanna', 'F', [WL, PAZ13, LIS10]);
+    const pid = await pacjent(page, 'Zuzanna', 'F', [WL, SIE4, PAZ13, LIS10]);
     const w = await panel(page, pid);
     expect(w.tytul).toBe('Potrzebny pomiar wzrostu do oceny ChPL');
     expect(w.klasa).not.toMatch(/\b(bad|good)\b/);
@@ -282,11 +284,11 @@ test.describe('Karta pacjenta — ocena wg ChPL', () => {
     test.setTimeout(120_000);
     await konto(page, '/index.html');
     await page.waitForFunction(() => Boolean(window.VildaAuthUI) && Boolean(window.ObesityResponseCriteria));
-    const pid = await pacjent(page, 'Zuzanna-3', 'F', [WL, PAZ13, PAZ27, LIS10]);
+    const pid = await pacjent(page, 'Zuzanna-3', 'F', [WL, SIE4, PAZ13, PAZ27, LIS10]);
     const w = await panel(page, pid);
     expect(w.tytul).toBe('Odpowiedź wystarczająca — kontynuować leczenie');
     expect(w.opis).toContain('Ocena z wpisu 27.10.2026 — ostatniego ze wzrostem; nowsze wpisy nie mają wzrostu.');
-    expect(w.opis, 'tygodnie z wpisu oceny: 28 od włączenia = 12 dawki podtrzymującej').toContain('po 12 tyg. stosowania dawki podtrzymującej');
+    expect(w.opis, 'tygodnie z wpisu oceny (27.10), liczone od 2,4 mg').toContain('po 12 tyg. stosowania dawki podtrzymującej');
     expect(w.kafelki['Wzrost do oceny']).toEqual({ v: '163 cm', sub: 'pomiar z 27.10.2026 · ostatni wpis bez wzrostu' });
     // Redukcja do oceny = BMI z wpisu 27.10 (31,25 → 28,19 kg/m²), nie „—” z ostatniego wpisu.
     expect(w.kafelki['Redukcja do oceny'].v).toBe('−9,8%');

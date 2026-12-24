@@ -516,7 +516,7 @@ describe('Niezgodny zapis bieżącego cyklu — znacznik ChPL wstrzymany jak w K
     const { P, U } = moduly();
     const m = zKarty(P, DWA_W);
     const h = U.buildHtml(m);
-    expect(h).not.toContain('nominalnym czasie zwiększania dawki');
+    expect(h, 'Z32: zdania o terminie oceny też nie ma (dotąd: o nominalnym czasie zwiększania dawki)').not.toContain('Punkt oceny wg ChPL:');
     expect(U.legendaMasy(m).map((l) => l.tekst).join(' ')).not.toMatch(/zwiększanie dawki|ocena wg ChPL/);
     expect(tekstHtml(h)).toContain(OSTRZ);
     expect(tekstHtml(h)).toContain('−5 %');

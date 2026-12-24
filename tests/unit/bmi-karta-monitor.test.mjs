@@ -101,11 +101,28 @@ describe('Kafelki, dymek siatki i oś czasu Karty — strażnicy źródła i kol
     expect(karta).toContain('Y.push("bmiSDS "+be(q,"",2))');
     expect(karta).toContain('Y.push("BMI "+qt(dt,1)+" kg/m\\xB2")');
     // P-OTYLOSC-WZROST (2026-11-18): ΔbmiSDS z ostatniego punktu (k−x), a gdy ocena dziecka liczy się z wcześniejszego
-    // punktu ze wzrostem (Ob_pkt) — z tego punktu, tą samą bezwzględną różnicą SDS (P-BMI-3).
-    expect(karta).toContain('var mt=Ob_po&&Ob_po.inny?Ob_po.bmiSdsDelta:x!=null&&k!=null&&!s?k-x:null,f=Ob_po&&Ob_po.wstrzymaj?null:$.evaluate(it,{weeks:Q,massPct:N,bmiPct:H,bmiSdsDelta:mt})');
+    // punktu ze wzrostem (Ob_pkt) — z tego punktu, tą samą bezwzględną różnicą SDS (P-BMI-3). Od P-OCENA-OD-DAWKI (Z32)
+    // to samo wywołanie dostaje okno oceny z dawki we wpisach, a od decyzji o pełnych 112 dniach Mysimby (2026-12-24) — pełne
+    // tygodnie od Włączenia.
+    expect(karta).toContain('var mt=Ob_po&&Ob_po.inny?Ob_po.bmiSdsDelta:x!=null&&k!=null&&!s?k-x:null,f=Ob_po&&Ob_po.wstrzymaj?null:$.evaluate(it,{weeks:Q,pelneTygodnie:(Ob_wl=typeof $.oknoOdWlaczenia=="function"?$.oknoOdWlaczenia(it,l,c):null)&&Ob_wl.pelneTygodnie,massPct:N,bmiPct:H,bmiSdsDelta:mt,okno:Ob_po?Ob_po.okno:typeof Ob_okno=="function"?Ob_okno(Ob_m):null})');
     expect(karta).toContain('w.bmiSdsDelta = x != null && k != null ? k - x : null;');
     expect(karta).not.toContain('bmiZscorePct');
     expect(karta).toContain('f.status==="clinical-zscore"');
+    // Wynik pełnego okresu sprzed zmniejszenia dawki (Ob_pelnyOkres): ta sama bezwzględna ΔbmiSDS i ta sama funkcja progu.
+    expect(karta).toContain('bmiPct: zmiana(An(start), An(p)), bmiSdsDelta: x != null && k != null ? k - x : null');
+  });
+  it('okno „+ Kontynuacja” liczy zmianę BMI jak Karta: z masy i wzrostu, a bez nich z zapisanego BMI', () => {
+    const win = {};
+    loadBrowserScript('vilda_cykle_leczenia.js', win);
+    const wpis = (type, dateISO, ageMonths, dose, nad) => ({ id: `w-${dateISO}`, type, dateISO, ageYears: 13, ageMonths, drug: 'Wegovy', substance: '', dose, weight: 80, height: 165, ...nad });
+    const podpowiedz = (nad) => win.VildaDziennikOtylosciUI._internal.podpowiedzOkna({ punkty: [wpis('start', '2026-01-05', 0, '0,25 mg'), wpis('continue', '2026-03-30', 2, '1,7 mg'), wpis('continue', '2026-08-17', 7, '1,7 mg', nad)] },
+      wpis('continue', '2026-10-12', 9, '1,7 mg', { height: null, weight: 78 }), null);
+    const NISKA = /^Dawka 1,7 mg we wpisach od 30\.03\.2026 — odpowiedź ocenia lekarz\. Zmiana BMI liczy się z wpisu 17\.08\.2026 /, WG_CHPL = /^Ocena odpowiedzi wg ChPL liczy się z wpisu 17\.08\.2026 /;
+    // 80 kg i 165 cm to BMI 29,38: próg 5% osiągnięty przy 76 kg albo przy zapisanym BMI 27,9; przy 76,5 kg i 28,1 — nie.
+    expect(podpowiedz({ weight: 76 })).toMatch(WG_CHPL);
+    expect(podpowiedz({ weight: 76.5 })).toMatch(NISKA);
+    expect(podpowiedz({ weight: null, height: null, bmi: 27.9 })).toMatch(WG_CHPL);
+    expect(podpowiedz({ weight: null, height: null, bmi: 28.1 })).toMatch(NISKA);
   });
   it('dymek siatki i tryb porównania: BMI z silnika przed własnym wzorem LMS; toneCent BMI z kategorii', () => {
     expect(karta).toContain('i.VildaBmi.policz({bmi:val,plec:sc.sex,wiekMies:age,zrodlo:i.bmiSource})');

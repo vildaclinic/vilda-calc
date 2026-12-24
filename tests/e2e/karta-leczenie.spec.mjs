@@ -5,7 +5,7 @@ import { BEZ, G1, O1, R1, X1, aktywna, bezPrzewijaniaWBok, karta, opisPaska, otw
 // PRAWDZIWEJ stronie (komputer): bloki leczenia w zakładce „Leczenie” (druga, po „Status”), nad paskiem zakładek pasek
 // leczenia — przycisk otwierający zakładkę. Pacjenci jak na zaakceptowanej makiecie: O1 (nastolatka na Wegovy, 2 punkty,
 // przed oknem oceny), G1 (chłopiec na GH, 7 punktów), X1 (GH zakończone + Wegovy trwa) i pacjent bez leczenia.
-// Dane wyłącznie FIKCYJNE; sejf zakładany w teście.
+// Dane wyłącznie FIKCYJNE; sejf zakładany w teście. Pigułka od P-OCENA-OD-DAWKI (Z32) podaje datę: 12 tyg. od wpisu z 2,4 mg (10.11.2026).
 test.use({ serviceWorkers: 'block', chwila: '2026-11-19T11:00:00Z' });
 
 test.describe('Karta pacjenta — zakładka „Leczenie” i pasek leczenia (komputer)', () => {
@@ -30,7 +30,7 @@ test.describe('Karta pacjenta — zakładka „Leczenie” i pasek leczenia (kom
     const pasek = page.getByRole('button', { name: 'Leczenie otyłości — Wegovy: otwórz zakładkę Leczenie' });
     await expect(pasek).toBeVisible();
     expect(await opisPaska(pasek)).toEqual({ odznaka: 'Leczenie otyłości — Wegovy', stan: 'aktywne', wartosci: '2,4 mg · 20 tyg. · BMI −8,6%',
-      pigulka: '⏳ oceń po 12 tyg.', pominiete: '0', wysokosc: expect.any(Number) });
+      pigulka: '⏳ oceń od 02.02.2027', pominiete: '0', wysokosc: expect.any(Number) });
     const opis = await opisPaska(pasek);
     expect(opis.wysokosc, 'komputer: jedna linia, ok. 52 px').toBeLessThanOrEqual(56);
     await expect(pasek.locator('.vilda-kl-pasek-idz')).toHaveText('Leczenie →');
@@ -60,7 +60,7 @@ test.describe('Karta pacjenta — zakładka „Leczenie” i pasek leczenia (kom
     await expect(lecz.locator('.vilda-gh-summary-badge')).toHaveText('Leczenie otyłości — Wegovy');
     await expect(lecz.locator('.vdo-list:not(.vdo-list-deleted) > .vdo-item')).toHaveCount(2);
     await lecz.getByRole('tab', { name: 'Analiza' }).click();
-    await expect(lecz.locator('.vilda-oba-verdict .vilda-oba-vt')).toHaveText('Przed oknem oceny — oceń po 12 tyg.');
+    await expect(lecz.locator('.vilda-oba-verdict .vilda-oba-vt')).toHaveText('Za wcześnie na ocenę — oceń od 02.02.2027');
 
     // „+ Kontynuacja” otwiera okno; zapis wpisu przebudowuje grupę W ZAKŁADCE i odświeża pasek.
     await lecz.getByRole('button', { name: 'Kontynuacja' }).click();
@@ -77,7 +77,7 @@ test.describe('Karta pacjenta — zakładka „Leczenie” i pasek leczenia (kom
     await expect(aktywna(page)).toHaveText('Leczenie');
     await expect(paski(page)).toHaveCount(1);
     await expect(paski(page).locator('.vilda-kl-pasek-t')).toHaveText('2,4 mg · 21 tyg. · BMI −10,2%');
-    await expect(paski(page).locator('.vilda-kl-pigulka')).toHaveText('⏳ oceń po 12 tyg.');
+    await expect(paski(page).locator('.vilda-kl-pigulka')).toHaveText('⏳ oceń od 02.02.2027');
     expect((await polozenieZakladek(page)).wKarcie).toBe(przed.wKarcie);
   });
 
@@ -114,7 +114,7 @@ test.describe('Karta pacjenta — zakładka „Leczenie” i pasek leczenia (kom
     await karta(page, pid);
     await expect(paski(page)).toHaveCount(2);
     const [ob, gh] = [await opisPaska(paski(page).nth(0)), await opisPaska(paski(page).nth(1))];
-    expect(ob).toEqual(expect.objectContaining({ odznaka: 'Leczenie otyłości — Wegovy', stan: 'aktywne', wartosci: '2,4 mg · 20 tyg. · BMI −7,4%', pigulka: '⏳ oceń po 12 tyg.' }));
+    expect(ob).toEqual(expect.objectContaining({ odznaka: 'Leczenie otyłości — Wegovy', stan: 'aktywne', wartosci: '2,4 mg · 20 tyg. · BMI −7,4%', pigulka: '⏳ oceń od 02.02.2027' }));
     expect(gh).toEqual(expect.objectContaining({ odznaka: 'Leczony hormonem wzrostu (rhGH)', stan: 'leczenie zakończone', pigulka: null }));
     expect(gh.wartosci.startsWith('0,025 mg/kg/d · 72 mies. · tempo 6,8 cm/rok')).toBe(true);
     const bloki = tresc(page, 'leczenie').locator('.vilda-gh-summary-badge');

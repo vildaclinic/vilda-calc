@@ -149,8 +149,9 @@ function strona(wizyty = [PUNKTY], formularz = wizyty[0], notatki = [], zMagazyn
     leki: () => window.obesityTherapyPoints.map((p) => p.drug || ''),
     /** „Zapisz dane”: lista z formularza idzie do najnowszego zapisu wizyty. */
     async zapiszDane() { s.wizyty.unshift(kopia(window.obesityTherapyPoints)); await h.wczytaj(null); },
+    /** Bez dawki: atrapa listy leków nie ma opcji, a dawki bez leku monitor nie przyjmuje (M12, monitor-otylosci-lek.test.mjs). */
     async dodaj(typ, data, mies, masa, wzrost) {
-      Object.entries({ obesityAge: 13, obesityAgeMonths: mies, obesityWeight: masa, obesityHeight: wzrost, obesityDate: data, obesityDose: '2,4 mg / tydz.' })
+      Object.entries({ obesityAge: 13, obesityAgeMonths: mies, obesityWeight: masa, obesityHeight: wzrost, obesityDate: data, obesityDose: '' })
         .forEach(([id, v]) => { pole(id).value = String(v); });
       window.obesityAddTherapyPoint(typ);
       await chwila(5);
