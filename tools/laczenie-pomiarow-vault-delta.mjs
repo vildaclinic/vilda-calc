@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 // protection of earlier rows at a save (BAK_legacyNo) no longer double older measurements
 // without an identifier of their own. Free keeps its keys. The rule is in the readable fragment.
 const base = '1d59720cccaa23b32260100bd3d5f601a4411b339f3dc7a3876ea5128486a1c6';
-const integrated = '39d35f7466041c276bab1bcca8fa61b0c9068406e304a6dd5f9b22638a829ece';
+const integrated = '9972f631d43f082f5e9990747043daad2919b8eb372331742ffc0d194dd71968';
 const marker = 'P-LACZENIE-POMIAROW';
 const fragment = readFileSync(new URL('./laczenie-pomiarow-vault.fragment.txt', import.meta.url), 'utf8');
 const hash = source => createHash('sha256').update(source).digest('hex');

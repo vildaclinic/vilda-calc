@@ -7,12 +7,14 @@ function GrowthMissingRows(target, source) {
   // each card on their own. Such an identifier only says that the measurement is an older one.
   const older = row => !row.uid || /^m-(review|para)-/.test(row.uid);
   const known = new Set(target.map(row => row?.uid).filter(Boolean));
-  const free = target.filter(row => row && row.ghSync !== true && older(row) && !source.some(item => row.uid && item.uid === row.uid));
   const rows = source.filter(row => !row.uid || !known.has(row.uid));
-  const paired = new Set();
-  // Exact pairs go first, so the result does not depend on the order of the rows.
-  for (const exact of [true, false]) for (const row of rows) {
-    if (paired.has(row) || !older(row)) continue;
+  // Exact pairs go first, and the rows are taken by their content: their order in a table changes nothing.
+  const content = row => JSON.stringify([BbaLata(row), MeasurementComment(row), row.uid || '']);
+  const sorted = list => list.sort((a, b) => content(a) < content(b) ? -1 : 1);
+  const free = sorted(target.filter(row => row && row.ghSync !== true && older(row) && !source.some(item => row.uid && item.uid === row.uid)));
+  const ordered = sorted(rows.filter(older)), paired = new Set();
+  for (const exact of [true, false]) for (const row of ordered) {
+    if (paired.has(row)) continue;
     const at = free.findIndex(item => GrowthSameRow(item, row, exact));
     if (at < 0) continue;
     paired.add(row);

@@ -137,6 +137,17 @@ describe('P-LACZENIE-POMIAROW • łączenie dwóch kart w PRO', () => {
       .toEqual(['Fikcyjny komentarz B', 'Fikcyjny komentarz A']);
   });
 
+  it('kolejność wierszy w tabelach nie zmienia wyniku, a żaden wiek kostny ani komentarz nie ginie', async () => {
+    const wk = { ...D, boneAgeYears: 8 }, a = { ...D, arrowEnabled: true, arrowComment: 'A' }, b = { ...a, arrowComment: 'B' };
+    const obraz = lista => lista.map(row => `${row.boneAgeYears ?? '-'}/${row.arrowComment || '-'}`).sort();
+    const wynik = obraz(await wiersze([wk], [a, b]));
+    expect(wynik).toEqual(['-/B', '8/A']);
+    expect(obraz(await wiersze([wk], [b, a]))).toEqual(wynik);
+    const odwrotnie = obraz(await wiersze([a, b], [wk]));
+    expect(odwrotnie).toEqual(['-/B', '8/A']);
+    expect(obraz(await wiersze([b, a], [wk]))).toEqual(odwrotnie);
+  });
+
   it('pomiar z identyfikatorem nadanym przy wpisaniu lub poprawce zostaje osobno', async () => {
     const u = uid => ({ ...D, uid });
     for (const wlasny of ['m-11111111-1111-4111-8111-111111111111', 'm-archive-22222222', 'm-visit-33333333']) {

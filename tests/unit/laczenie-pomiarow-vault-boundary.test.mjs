@@ -47,7 +47,7 @@ describe('P-LACZENIE-POMIAROW • warstwa sejfu nad P-BRAMA-WIEK-DZIEN', () => {
     const base = restoreMeasurementMergeVaultBaseline(vault);
     expect(() => applyMeasurementMergeVaultDelta(base + '\n')).toThrow();
     expect(() => applyMeasurementMergeVaultDelta(vault)).toThrow();
-    for (const altered of [vault + '\n', vault.replace('if (paired.has(row) || !older(row)) continue;', 'if (paired.has(row)) continue;')]) {
+    for (const altered of [vault + '\n', vault.replace('sorted(rows.filter(older))', 'sorted(rows)')]) {
       expect(altered).not.toBe(vault);
       expect(() => restoreMeasurementMergeVaultBaseline(altered)).toThrow();
     }
