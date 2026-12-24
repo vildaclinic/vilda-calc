@@ -127,11 +127,11 @@ test('korekta wizyty zmienionej w drugim oknie: wpis zostaje na ekranie po każd
   expect(nowsza).toEqual([expect.objectContaining({ visitId, rev: 1, height: 158, weight: 46.5 })]);
 });
 
-test('dzień poprawiony w Karcie na osobnej stronie „Klirens”: po powrocie na Start zapis nowej wizyty go nie cofa', async ({ page }) => {
-  // Bez powłoki app.html ta strona podmienia dane wczytane do formularza na poprawioną wersję (vilda_baseline_pacjenta.js).
-  const { id } = await wpis(page, 'new');
+// Bez powłoki app.html ta strona podmienia dane wczytane do formularza na najnowszą wizytę (vilda_baseline_pacjenta.js).
+async function poprawDzienNaKlirensie(page, id, przedKorekta) {
   await page.goto('/kalkulator-klirens.html', { waitUntil: 'load' });
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaSaveStatusIndicator?.getCurrentDecision().ready);
+  await przedKorekta?.();
   await page.clock.setSystemTime(new Date(await page.evaluate(() => Date.now()) + 60_000));
   await (await visibleChromeMenu(page)).getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
   await page.locator(`.vilda-patient-database .pt-row[data-patient-id="${id}"] .pt-row-open`).click();
@@ -144,15 +144,40 @@ test('dzień poprawiony w Karcie na osobnej stronie „Klirens”: po powrocie n
   await korekta.locator('input[type=date]').fill('2025-12-20');
   await korekta.getByRole('button', { name: 'Zapisz korektę', exact: true }).click();
   await expect(korekta).toBeHidden();
-  const poprawiona = await wizyty(page, id);
-  expect(poprawiona).toEqual([expect.objectContaining({ rev: 1, height: 158, weight: 46, dawny: '2025-12-20' })]);
   await expect.poll(() => page.evaluate(() => window.lastLoadedData.advanced.data.measurements.find(row => row.height === 155).dateISO)).toBe('2025-12-20');
-
+  return wizyty(page, id);
+}
+async function wpisTylkoDoOdczytu(page, id, zapisane) {
   await page.goto('/index.html', { waitUntil: 'load' });
   await readyForPatient(page);
   await expect(page.locator('#vildaDymek')).toHaveText('Zapis wizyty uległ zmianie. Otwórz aktualną wersję z historii przed edycją. ' + NIE_ZAPISZESZ);
   await expect(page.locator('#weight')).toHaveValue('47.6');
   await expect(page.locator('#height')).toHaveValue('160.4');
   await expect(await przycisk(page)).toBeDisabled();
-  expect(await wizyty(page, id)).toEqual(poprawiona);
+  expect(await wizyty(page, id)).toEqual(zapisane);
+}
+
+test('dzień poprawiony w Karcie na osobnej stronie „Klirens”: po powrocie na Start zapis nowej wizyty go nie cofa', async ({ page }) => {
+  const { id } = await wpis(page, 'new');
+  const poprawiona = await poprawDzienNaKlirensie(page, id);
+  expect(poprawiona).toEqual([expect.objectContaining({ rev: 1, height: 158, weight: 46, dawny: '2025-12-20' })]);
+  await wpisTylkoDoOdczytu(page, id, poprawiona);
+});
+
+test('strona „Klirens” wczytała nowszą wizytę z drugiego okna: zapis nie cofa jej, choć wizyta źródłowa się nie zmieniła', async ({ page, context }) => {
+  const { id } = await wpis(page, 'new');
+  const zapisane = await poprawDzienNaKlirensie(page, id, () => wDrugimOknie(page, context, async okno => {
+    await openPatientOverview(okno, id);
+    await openVisitAnalysis(okno, 'new');
+    await fillMeasurement(okno, { height: '160', weight: '47' });
+    await (await przycisk(okno)).click();
+    await expect.poll(async () => (await wizyty(okno, id)).length, { timeout: 60_000 }).toBe(2);
+  }));
+  // Wizyta źródłowa (158 cm, 46 kg) jest bez zmian, a dane wczytane do formularza należą już do nowszej wizyty.
+  expect(zapisane).toEqual([
+    expect.objectContaining({ rev: 1, height: 160, weight: 47, dawny: '2025-12-20' }),
+    expect.objectContaining({ rev: 0, height: 158, weight: 46, dawny: '2025-12-17' }),
+  ]);
+  expect(await page.evaluate(() => window.lastLoadedData.visit.visitId)).toBe(zapisane[0].visitId);
+  await wpisTylkoDoOdczytu(page, id, zapisane);
 });

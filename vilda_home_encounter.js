@@ -208,13 +208,20 @@
   // as in the vault. The vault also needs the source data the form was opened with. A correction made
   // on another page of this tab can already have replaced them (vilda_baseline_pacjenta.js, for example on
   // the renal calculator page). The vault would then take the old values in the form for the doctor's own
-  // change and undo the correction without a question. Data newer than the opening or equal to the current
-  // version are therefore refused.
-  async function correctedSource(scope, value, source) {
+  // change and undo the correction without a question. Contents of another visit, or written after the source
+  // version last changed, are therefore refused. Both times come from the record itself, so another device's
+  // clock does not matter. Missing data is no proof of a replacement: correctedSource asks for it separately.
+  function openingDataReplaced(value, source) {
     const opened = w.lastLoadedData, visit = opened?.visit;
+    return !!visit && !!source?.visitId && (visit.patientId !== value.patientId || visit.visitId !== source.visitId ||
+      !!value.sourceUpdatedAtISO && opened._contentAtISO > value.sourceUpdatedAtISO);
+  }
+  // The current version itself is refused as well: its values cannot show what was corrected.
+  async function correctedSource(scope, value, source) {
+    const opened = w.lastLoadedData;
     if (!value.sourceUpdatedAtISO || !source?.visitId || source.snapshotId !== value.sourceSnapshotId || hasVisitConflict(source) ||
       (source.rev || 0) === value.sourceRevision && (source.updatedAtISO || source.savedAtISO) === value.sourceUpdatedAtISO ||
-      visit?.patientId !== value.patientId || visit.visitId !== source.visitId || opened._contentAtISO > value.openedAtISO) return null;
+      !opened?.visit || openingDataReplaced(value, source)) return null;
     // Copies: the vault may identify a displayed row by its stored archive instead of the displayed contents.
     const [before, now] = await Promise.all([opened, source.payload].map(item =>
       scope.vault.visitContentDigest(JSON.parse(JSON.stringify(item)))));
@@ -287,7 +294,7 @@
       // that missing proof from today's vault row or the restored form.
       const sameDraft = matchesDraft(value, form);
       const unchanged = available && sameVersion && value.contentDigest && sameDraft &&
-        await sameContent(scope, value.snapshotId ? target : source, value.contentDigest);
+        !(firstWrite && openingDataReplaced(value, source)) && await sameContent(scope, value.snapshotId ? target : source, value.contentDigest);
       if (!ticket.current()) return;
       const opened = !unchanged && firstWrite && available && usableProfile && !target && value.contentDigest && sameDraft &&
         await correctedSource(scope, value, source);

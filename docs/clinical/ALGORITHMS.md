@@ -19424,10 +19424,10 @@ oknie, a nie tylko w drugim. Było tak od włączenia Gabinetu (29.11.2026).
 
 | Co zmieniono po otwarciu wizyty | Nowa, niezapisana wizyta po odświeżeniu | Korekta wizyty po odświeżeniu |
 |---|---|---|
-| nic albo inną wizytę | wraca, jak dotąd | wraca, jak dotąd |
+| nic albo inną wizytę, bez zmiany danych kartoteki | wraca, jak dotąd | wraca, jak dotąd |
 | wizytę, z której otwarto formularz | wraca; o pomiary pyta przy zapisie brama P14 | wpis widoczny, zapis wyłączony |
-| tę samą wizytę, w Karcie na osobnej stronie „Klirens” (bez powłoki) | wpis widoczny, zapis wyłączony | wpis widoczny, zapis wyłączony |
-| dane kartoteki (data urodzenia, imię, nazwisko, płeć) | wpis widoczny, zapis wyłączony | wraca, jak dotąd |
+| tę samą albo nowszą wizytę, w Karcie na osobnej stronie „Klirens” (bez powłoki) | wpis widoczny, zapis wyłączony | wpis widoczny, zapis wyłączony, gdy zmieniono tę wizytę |
+| dane kartoteki (data urodzenia, imię, nazwisko, płeć, a gdy pacjent nie ma osobno zapisanej kartoteki, także wzrost rodziców i pozostałe dane stałe z wizyty) | wpis widoczny, zapis wyłączony | wraca, jak dotąd |
 | tę wizytę usunięto do kosza albo już zapisano | wpis widoczny, zapis wyłączony | wpis widoczny, zapis wyłączony |
 
 - Nowa wizyta wraca z pierwotną podstawą: sejf dostaje numer wersji i chwilę zmiany, z którymi otwarto formularz, nigdy
@@ -19435,8 +19435,11 @@ oknie, a nie tylko w drugim. Było tak od włączenia Gabinetu (29.11.2026).
   z danych wczytanych wtedy do formularza.
 - Te dane muszą naprawdę pochodzić z chwili otwarcia. Pomiar poprawiony w Karcie na osobnej stronie „Klirens” (aplikacja
   bez powłoki `app.html`) podmienia je na nową wersję. Sejf uznałby wtedy stary pomiar z formularza za zmianę lekarza
-  i cofnąłby poprawkę bez pytania. Nowa wizyta nie wraca więc do zapisu, gdy dane są nowsze niż otwarcie formularza albo
-  takie same jak bieżąca wersja. W powłoce Karta otwiera się na Starcie, który swoich danych nie podmienia.
+  i cofnąłby poprawkę bez pytania. Nowa wizyta nie wraca więc do zapisu, gdy wczytane dane należą do innej wizyty, są
+  nowsze niż wersja, z której otwarto formularz, albo takie same jak wersja poprawiona. Dotyczy to także wizyty
+  źródłowej bez zmian: strona „Klirens” wczytuje najnowszą wizytę, również zapisaną w tym czasie w drugim oknie. Chwile
+  porównuje się w obrębie jednego zapisu, więc spieszący się zegar drugiego urządzenia nie blokuje wizyty. W powłoce
+  Karta otwiera się na Starcie, który swoich danych nie podmienia.
 - Nowa wizyta nie wraca do zapisu, gdy nie ma pewnej podstawy: brak chwili zmiany albo skrótu wersji, brak danych,
   z którymi otwarto formularz, inna kopia szkicu, nierozstrzygnięte równoległe korekty albo ten sam numer i ta sama
   chwila zmiany przy innej treści. Nierozstrzygnięte korekty, inną treść tej samej wersji i zmienioną kartotekę
@@ -19461,6 +19464,7 @@ wtedy, gdy lekarz nic nie wpisał albo wizyta jest już zapisana: inaczej lekarz
 | nowa wizyta 160,4 cm, 47,6 kg | dzień dawnego pomiaru 20.12.2025 | wpis ukryty, bez zapisu | wpis wraca; zapis pyta o dzień |
 | nowa wizyta 160,4 cm, 47,6 kg | masa ostatniej wizyty 46,5 kg | wpis ukryty, bez zapisu | wpis wraca; zapis pyta o masę |
 | nowa wizyta 160,4 cm, 47,6 kg | inna nowa wizyta 160 cm, 47 kg | wpis wraca | bez zmian |
+| nowa wizyta 160,4 cm, 47,6 kg | inna nowa wizyta 160 cm, 47 kg, a potem na osobnej stronie „Klirens” dzień dawnego pomiaru 20.12.2025 | zapis bez pytania przywraca 17.12.2025 | wpis widoczny, bez zapisu |
 | korekta ostatniej wizyty: 160,4 cm, 47,6 kg | masa tej wizyty 46,5 kg | wpis ukryty, bez zapisu | wpis widoczny, bez zapisu |
 
 **Granice.**
@@ -19477,6 +19481,8 @@ wtedy, gdy lekarz nic nie wpisał albo wizyta jest już zapisana: inaczej lekarz
 - W DocPro wpis jest widoczny w jego polach. Powód odmowy pokazuje się na Starcie, więc gdy lekarz odświeżył stronę
   w DocPro, nie widzi go od razu. „Zapisz zmiany” jest wtedy wyłączone, jak dotąd.
 - Konto bez PRO nie ma Gabinetu. Po odświeżeniu formularz wraca i zapis działa, jak dotąd.
+- Gdy przeglądarka nie potrafi odczytać zaszyfrowanej informacji o otwartej wizycie, po odświeżeniu nie ma ani wizyty,
+  ani powodu. Zapis jest wtedy wyłączony, jak dotąd.
 
 **Wpływ kliniczny.** Wzory, progi, jednostki, normy i format zapisu się nie zmieniają. Do rekordu trafia pomiar
 z formularza i wersja dawnych pomiarów wybrana przez lekarza w oknie P14.
@@ -19487,7 +19493,7 @@ Przyjęte jako osobna, następna zmiana: zapis nowej wizyty zapyta też o punkty
 
 Strażnicy: `tests/unit/home-encounter-resume.test.mjs` (podstawa wersji, odmowy, teksty) i
 `tests/e2e/f5-wizyta-dwa-okna.spec.mjs` (dwa okna, F5, pytanie i zapis; korekta po dwóch odświeżeniach; pomiar poprawiony
-na stronie „Klirens”).
+na stronie „Klirens”, także gdy w drugim oknie zapisano nowszą wizytę).
 
 ## Masa ciała dostaje silnik; zdanie o rozjeździe masa↔BMI (P-MASA etapy 1–2, SW 1.0.993, 2026-09-18)
 
@@ -36740,7 +36746,7 @@ raporcie dla właściciela (bez zmian w kodzie synchronizacji w tym PR).
 - Zapis: dopóki w karcie jest otwarty pacjent z kartoteki i któryś formularz ma niezapisane zmiany (stan wskaźnika zapisu: niezapisane, nowy pacjent, błąd, zapisywanie), `vilda_przerwana_praca.js` w dokumencie najwyższego poziomu trzyma „kopertę” `vilda-przerwana-praca-v1::<konto>::<karta>` w `localStorage`: stan karty (`VildaPersistence.TAB_WORK_KEYS` i zaszyfrowany zamiar otwarcia wizyty) zaszyfrowany kluczem konta (`VildaVault.encryptPayloadForCurrentUser`). Na zewnątrz koperty są tylko konto, karta, czas zapisu i termin — bez pacjenta i danych. Zapis po zmianie magazynu (zwłoka 1–3 s), przy schowaniu aplikacji, przy `pagehide`/`freeze` i co 5 s, gdy aplikacja jest widoczna; bez zmian treści przesuwa się tylko termin.
 - Termin koperty to chwila, w której sesja zablokowałaby się z bezczynności (`expiresAtISO` rekordu sesji: 20 minut, „zaufane urządzenie” 7 dni; najwyżej 7 dni). Kopertę usuwa: zapis wizyty (gotowa decyzja wskaźnika „zapisane”), zamknięcie karty pacjenta, każda blokada sejfu tej karty (także z bezczynności), „Wyloguj się” (także „Wyloguj się — ustawię hasło później” na ekranie ustawiania hasła) i usunięcie konta (wszystkie koperty konta, którego sesja się kończy), upływ terminu (adapter przy starcie i moduł). Wylogowanie sesji, która kopert nie ma (gość, sesja tylko w chmurze, inne konto po blokadzie poprzedniego), nie usuwa kopert poprzedniego konta. Bez dowodu zapisu (np. wskaźniki tuż po F5) koperta zostaje.
 - Pytanie: po zalogowaniu konta, gdy ekran logowania i inne okna zniknęły, start się zakończył, „Pobierz dane z serwera” nie trwa, a karta nie ma pacjenta i formularzy z danymi — „Przywrócić niezapisane dane pacjenta {imię i nazwisko z kartoteki}?”, z czasem ostatniej zmiany i rodzajem wizyty. Tylko „Przywróć” i „Odrzuć”; Escape i tło nic nie robią. Koperty innych kont są dla zalogowanego nieczytelne i pomijane; koperta pacjenta, którego nie ma już w kartotece, znika bez pytania. Kilka kopert: pytanie o najnowszą, odpowiedź usuwa starsze. Pytanie czeka na te warunki (sprawdzenie co 0,3 s); po 120 s czeka dalej (co 2 s) tylko wtedy, gdy konto ma kopertę innej karty, np. lekarz otworzył w międzyczasie pacjenta — pytanie pojawia się, gdy Start znów jest pusty. Tuż przed pokazaniem koperta jest czytana ponownie; zmieniona — wybór zaczyna się od nowa. Nieudane „Przywróć” (np. pacjenta usunięto w trakcie pytania) zostawia okno z komunikatem „Nie udało się przywrócić danych. Spróbuj ponownie albo wybierz „Odrzuć”.”
-- „Przywróć”: odszyfrowany stan karty trafia do jednorazowego klucza `vilda-przerwana-praca-odtworz-v1` w `sessionStorage`, zamiar otwarcia wizyty jest wystawiany na nowo dla tej karty (`VildaUiIntents.prepare`), aplikacja przeładowuje się raz na Start. Adapter w dokumencie najwyższego poziomu odtwarza klucze przed wszystkimi skryptami — tylko ta sama karta, to samo konto, ważny rekord sesji, najwyżej 120 s, niezmieniona koperta — i usuwa kopertę. Dalej działa zwykła ścieżka F5: sesja formularza, wznowienie wizyty z jej sprawdzeniem podstawy (karta zmieniona w międzyczasie: od 2026-12-23 według P-WIZYTA-F5-DWA-OKNA), status „Niezapisane zmiany”, strażnik niezapisanych zmian.
+- „Przywróć”: odszyfrowany stan karty trafia do jednorazowego klucza `vilda-przerwana-praca-odtworz-v1` w `sessionStorage`, zamiar otwarcia wizyty jest wystawiany na nowo dla tej karty (`VildaUiIntents.prepare`), aplikacja przeładowuje się raz na Start. Adapter w dokumencie najwyższego poziomu odtwarza klucze przed wszystkimi skryptami — tylko ta sama karta, to samo konto, ważny rekord sesji, najwyżej 120 s, niezmieniona koperta — i usuwa kopertę. Dalej działa zwykła ścieżka F5: sesja formularza, wznowienie wizyty z jej sprawdzeniem podstawy (karta zmieniona w międzyczasie: od 2026-12-24 według P-WIZYTA-F5-DWA-OKNA), status „Niezapisane zmiany”, strażnik niezapisanych zmian.
 - „Odrzuć”: koperty konta znikają; Start zostaje pusty.
 - Baner aktualizacji czeka, dopóki pytanie jest otwarte albo trwa przywracanie (`VildaPrzerwanaPraca.czyAktywne()` w bramce `ios26-ui.js`).
 - Bez zmian: `vilda_auth_ui.js`, `vilda_vault.js` (baza sejfu), `vilda_ui_intents.js` (pakiet wizyt), blokada, bezczynność i „Wyloguj się” (P-BEZCZYNNOSC-KARTA), kolejność skryptów. Publiczne API: dochodzą `VildaPersistence.TAB_WORK_KEYS`, `VildaPersistence.DRAFT_KEYS` i `window.VildaPrzerwanaPraca` (`czyAktywne`, `stan` — tylko liczniki i flagi, `zapiszTeraz`).

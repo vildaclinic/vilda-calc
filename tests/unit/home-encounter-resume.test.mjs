@@ -14,7 +14,7 @@ const draft = { ...edit, mode: 'new', visitId: 'draft', snapshotId: null, revisi
 
 async function resume(value, { rows = [original], profile = 'ready', selected = 'A', formVisit = value.visitId,
   afterRead, proReady = true, reviewDate = false, denyFlag = false, profileRevisionId = 'prf-a', trash = [], opened, historical = false,
-  marker = { base: draftId }, visitContentDigest = async () => 'a'.repeat(64) } = {}) {
+  marker = { base: draftId }, visitContentDigest = async () => 'a'.repeat(64), duringDigest } = {}) {
   const listeners = new Map();
   const toast = {dataset:{}};
   const hide = vi.fn(), resumed = [];
@@ -34,7 +34,11 @@ async function resume(value, { rows = [original], profile = 'ready', selected = 
   const refreshedAges = [];
   const win = { document, sessionStorage, crypto: globalThis.crypto, addEventListener() {}, __VILDA_HOME_GABINET_PREVIEW__: true, lastLoadedData: opened,
     CustomEvent: class { constructor(type, init) { Object.assign(this, { type }, init); } },
-    VildaVault: { visitContentDigest, isUnlocked: () => true, getCurrentUser: () => ({ userId: user }),
+    VildaVault: { async visitContentDigest(content) {
+      const digest = await visitContentDigest(content);
+      duringDigest?.({ session, form });
+      return digest;
+    }, isUnlocked: () => true, getCurrentUser: () => ({ userId: user }),
       captureSyncOperationSession: () => user, assertSyncOperationSession(token) { if (token !== user) throw Error(); },
       async getPatientVisits() {
         if (afterRead === 'account') user = 'other';
@@ -401,13 +405,16 @@ describe('reopening an encrypted encounter intent after a native restore', () =>
 
 // P-WIZYTA-F5-DWA-OKNA: w drugim oknie poprawiono wizytę, z której otwarto nową, a potem w pierwszym oknie odświeżono stronę.
 describe('nowa wizyta po odświeżeniu, gdy jej wersję źródłową poprawiono w innym oknie', () => {
-  const updatedAtISO = '2026-11-18T13:00:00.000Z', later = '2026-11-18T13:05:00.000Z', openedAtISO = '2026-11-18T12:59:00.000Z';
+  const updatedAtISO = '2026-11-18T13:00:00.000Z', between = '2026-11-18T13:02:00.000Z', openedAtISO = '2026-11-18T13:03:00.000Z',
+    later = '2026-11-18T13:05:00.000Z';
   const value = { ...draft, sourceUpdatedAtISO: updatedAtISO, openedAtISO };
   const before = [{ ageMonths: 150, height: 155, weight: 43, dateISO: '2025-12-17' }];
   const opened = { visit: original.payload.visit, intake: { history: before }, bisphos: { dawka: 'fikcyjna' }, _contentAtISO: '2026-11-18T12:00:00.000Z' };
   const payload = { ...original.payload, intake: { history: [{ ...before[0], dateISO: '2025-12-20' }] } };
   const source = { ...original, rev: 3, updatedAtISO: later, payload };
   const visitContentDigest = async content => createHash('sha256').update(JSON.stringify(content)).digest('hex');
+  // Skrót z atrapy jest zawsze taki sam, więc wizyta źródłowa nie różni się od tej, z której otwarto formularz.
+  const unchanged = { rows: [{ ...original, updatedAtISO }], visitContentDigest: undefined };
   const review = changes => resume(changes.value || value, { rows: [source], opened, visitContentDigest, ...changes });
 
   it.each([
@@ -448,10 +455,42 @@ describe('nowa wizyta po odświeżeniu, gdy jej wersję źródłową poprawiono 
     expect(result.notice).not.toHaveBeenCalled();
   });
 
+  it('nie mówi o wizycie poprzedniego pacjenta, gdy przed pokazaniem Startu wybrano innego', async () => {
+    const result = await review({ proReady: false });
+    result.session.set('vildaCurrentPatientId', 'B');
+    result.enablePro();
+    expect(result.notice).not.toHaveBeenCalled();
+  });
+
+  it('przywraca wpis, gdy zegar urządzenia, na którym zapisano wizytę źródłową, się spieszy', async () => {
+    const fast = '2026-11-18T13:04:00.000Z';
+    const result = await review({ value: { ...value, sourceUpdatedAtISO: fast }, opened: { ...opened, _contentAtISO: fast } });
+    expect(result.canSave).toBe(true);
+    expect(result.sourceVersion()).toMatchObject({ rev: 2, updatedAtISO: fast });
+  });
+
+  it.each([
+    ['pacjenta', ({ session }) => session.set('vildaCurrentPatientId', 'B')],
+    ['kopię szkicu', ({ form }) => { form._vildaVisitDraft = { base: draftId, copy: '8'.repeat(32) }; }],
+  ])('nie wznawia niczego, gdy w trakcie porównywania wersji zmieniono %s', async (_name, duringDigest) => {
+    const result = await review({ duringDigest });
+    expect(result.canSave).toBe(false);
+    expect(result.encounter.canSave('A')).toBe(false);
+    expect(result.resumed).toEqual([]);
+    expect(result.notice).not.toHaveBeenCalled();
+    expect(result.discardExact).not.toHaveBeenCalled();
+  });
+
   it('nie pokazuje informacji, gdy źródła nikt nie zmienił', async () => {
-    const result = await review({ rows: [{ ...original, updatedAtISO }], visitContentDigest: undefined });
+    const result = await review(unchanged);
     expect(result.canSave).toBe(true);
     expect(result.notice).not.toHaveBeenCalled();
+  });
+
+  it('przywraca wizytę ze źródłem bez zmian także wtedy, gdy nie zachowały się wczytane dane', async () => {
+    const result = await review({ ...unchanged, opened: null });
+    expect(result.canSave).toBe(true);
+    expect(result.resumed).toEqual([{ patientId: 'A' }]);
   });
 
   it.each([
@@ -459,10 +498,16 @@ describe('nowa wizyta po odświeżeniu, gdy jej wersję źródłową poprawiono 
     ['brak chwili zmiany źródła w szkicu', { value: { ...value, sourceUpdatedAtISO: null } }],
     ['brak skrótu pierwotnej wersji', { value: { ...value, contentDigest: undefined } }],
     ['brak danych, z którymi otwarto formularz', { opened: null }],
+    ['dane otwarcia bez wskazania wizyty', { opened: { ...opened, visit: undefined } }],
     ['dane otwarcia innej wizyty', { opened: { ...opened, visit: { patientId: 'A', visitId: 'draft' } } }],
     ['dane otwarcia innego pacjenta', { opened: { ...opened, visit: { ...original.payload.visit, patientId: 'B' } } }],
     ['dane otwarcia podmienione już na poprawioną wersję, na przykład na stronie Klirensu', { opened: JSON.parse(JSON.stringify(payload)) }],
     ['dane otwarcia nowsze niż otwarcie formularza', { opened: { ...opened, _contentAtISO: later } }],
+    ['wersja pośrednia, zapisana gdzie indziej przed otwarciem formularza', { opened: { ...opened, _contentAtISO: between } }],
+    ['wersja pośrednia, gdy szkic nie ma chwili otwarcia', { value: { ...value, openedAtISO: null }, opened: { ...opened, _contentAtISO: between } }],
+    ['źródło bez zmian, ale inna strona wczytała nowszą wizytę', { ...unchanged, opened: { ...opened, visit: { patientId: 'A', visitId: 'visit-9' } } }],
+    ['źródło bez zmian, ale wczytano dane innego pacjenta', { ...unchanged, opened: { ...opened, visit: { ...original.payload.visit, patientId: 'B' } } }],
+    ['źródło bez zmian, ale wczytane dane są od niego nowsze', { ...unchanged, opened: { ...opened, _contentAtISO: between } }],
     ['inna kopia formularza', { marker: { base: 'd'.repeat(32) } }],
     ['źródło w koszu', { rows: [{ ...source, snapshotId: 'snap-2', visitId: 'visit-2' }] }],
     ['nierozstrzygnięte korekty źródła', { rows: [{ ...source, payload: { ...payload, _visitCorrection: { alternatives: [{ payload }] } } }] }],

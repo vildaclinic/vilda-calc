@@ -391,7 +391,8 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     wizytę z pierwotną wersją jako podstawą. O zmienione pomiary zapyta zapis
     (pkt 42). Nigdy nie podstawiaj bieżącej wersji: zapis cofnąłby wtedy cudzą
     zmianę bez pytania. To samo grozi, gdy inna strona podmieniła już wczytane
-    dane na nową wersję: wtedy też nie wznawiaj zapisu. Bez pewnej podstawy oraz
+    dane na nową wersję albo na inną wizytę: wtedy też nie wznawiaj zapisu, nawet
+    gdy sama wizyta źródłowa się nie zmieniła. Bez pewnej podstawy oraz
     przy korekcie zmienionej wizyty, zmianie kartoteki i wizycie już zapisanej lub
     usuniętej do kosza nie wznawiaj zapisu. Pokaż wtedy formularz z wpisem i powód,
     także po kolejnym odświeżeniu. Komunikat nie może twierdzić, że są niezapisane
