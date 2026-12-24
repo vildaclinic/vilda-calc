@@ -16157,11 +16157,11 @@ i `tests/e2e/pro-historia-izolacja.spec.mjs`.
 ### P-WIEK-KOSTNY-ODCZYT — jedna zasada wieku kostnego w całej aplikacji (etap 3, 23.12.2026)
 
 **Status: decyzje a)–j) i k) przyjęte przez właściciela 23.12.2026, szczegóły
-l)–u) czekają na akceptację.** Cztery zasady niżej właściciel przyjął
+l)–u) i nowe teksty przyjęte 24.12.2026.** Cztery zasady niżej właściciel przyjął
 22.12.2026. Dzień później zmienił dwie rzeczy. Wiek kostny użyty do prognozy
 nie może być starszy niż 12 miesięcy (decyzja a). Dawna wartość bez daty
 należy do pierwszego pomiaru z tą liczbą (decyzja k, zasada 4). Szczegóły,
-które z tego wynikają, są wdrożone jako rekomendacja („Decyzje właściciela”).
+które z tego wynikają, są niżej („Decyzje właściciela”).
 Testy techniczne nie są walidacją kliniczną.
 
 **Zasady przyjęte 22.12.2026.**
@@ -16917,7 +16917,8 @@ i zmieniony `tests/e2e/wiek-kostny-kolejne-wizyty.spec.mjs`.
   wchodzi też do normy tempa, więc u części dzieci norma wynosi ≥5 zamiast
   ≥4 cm/rok.
 
-Czekają na akceptację, wdrożone jako rekomendacja:
+Przyjęte 24.12.2026 („Akceptuję szczegóły”), razem z nowymi tekstami
+i dopiskiem „daty badania nie zapisano” także w dokumentach:
 - l) Granica obejmuje wszystkie metody z wieku kostnego, profil KOWD i badanie
   użyte przy menarche. Nie obejmuje pola „Wiek kostny przy menarche”,
   wcześniejszego badania do przyrostu w TW Mark II ani profilu pokwitania.
@@ -16926,8 +16927,10 @@ Czekają na akceptację, wdrożone jako rekomendacja:
 - n) Ta sama granica w kalkulatorze Free.
 - o) Teksty i działanie przycisku „To badanie jest z tego pomiaru”, jak wyżej.
 - p) Przyjęta data jest oznaczona słowami „daty badania nie zapisano” pod polem,
-  na karcie prognozy, na kafelku, w Gabinecie, w panelu trajektorii, w raporcie
-  PDF, epikryzie, opisie pacjenta i ściądze B.64. Epikryza podaje wtedy opóźnienie, ale nie używa go
+  na kafelku, w Gabinecie, w panelu trajektorii, na karcie prognozy (gdy
+  prognozy nie ma, bo badanie jest za stare), w raporcie PDF, epikryzie, opisie
+  pacjenta i ściądze B.64. Nie ma jej na siatkach centylowych, w Historii wizyt,
+  na liście punktów GH ani w podglądzie zapisanej wizyty. Epikryza podaje wtedy opóźnienie, ale nie używa go
   jako argumentu za KOWD.
 - q) Liczba przerwana innym wynikiem (9; 8,5; 9; 9) to dwa badania: pierwsze
   9 lat i dawna wartość od drugiego 9. Tak samo po „Scal pacjentów”. Pomiary

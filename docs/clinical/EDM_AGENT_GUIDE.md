@@ -386,7 +386,7 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     Reguła: P-LACZENIE-POMIAROW w ALGORITHMS.md.
 
 44. **Korekta wieku kostnego w Historii (23.12.2026, decyzje właściciela a)–k)
-    w ALGORITHMS.md; szczegóły l)–u) czekają na akceptację).** W wersji PRO
+    w ALGORITHMS.md; szczegóły l)–u) przyjęte 24.12.2026).** W wersji PRO
     „Edytuj” w Historii Karty pacjenta może zmienić albo usunąć także wiek kostny
     pomiaru, na zasadach z pkt 26. Wiek kostny punktu
     leczenia GH poprawia się przy punkcie (pkt 1 i 2). Wynik „ostatni znany”
