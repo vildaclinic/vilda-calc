@@ -2,11 +2,15 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { applyMatchingCopyVaultDelta, restoreMatchingCopyVaultBaseline } from '../../tools/zgodna-kopia-vault-delta.mjs';
+import { restoreMeasurementAgeDayVaultBaseline } from '../../tools/measurement-age-day-vault-delta.mjs';
+import { restoreMeasurementMergeVaultBaseline } from '../../tools/laczenie-pomiarow-vault-delta.mjs';
 import { applySessionRestoreVaultDelta, restoreSessionRestoreVaultBaseline } from '../../tools/session-restore-vault-delta.mjs';
 
 const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
 const digest = value => createHash('sha256').update(value).digest('hex');
-const vault = read('vilda_vault.js');
+// Nad tą warstwą leżą późniejsze: P-BRAMA-WIEK-DZIEN i P-LACZENIE-POMIAROW.
+const published = read('vilda_vault.js');
+const vault = restoreMeasurementAgeDayVaultBaseline(restoreMeasurementMergeVaultBaseline(published));
 const manifest = JSON.parse(read('runtime/clinical-workspace-v1/manifest.json'));
 const native = source => source.slice(source.indexOf('BEGIN VILDA CLINICAL WORKSPACE NATIVE V1'),
   source.indexOf('END VILDA CLINICAL WORKSPACE NATIVE V1'));
@@ -18,7 +22,7 @@ const pending = source => source.slice(source.indexOf('  function pending(payloa
 describe('P-ZGODNA-KOPIA • warstwa sejfu nad P-PARA-POMIARU', () => {
   it('odtwarza poprzedni obraz bajt w bajt i zmienia tylko przegląd i odczyt historii oraz rozpoznanie dawnego wiersza w bramie zapisu', () => {
     const base = restoreMatchingCopyVaultBaseline(vault);
-    expect(digest(vault)).toBe(manifest.publicVaultSHA256);
+    expect(digest(published)).toBe(manifest.publicVaultSHA256);
     expect(digest(base)).toBe('8f3666a0300665151b706bfc0c10313c49a1c04be10896751a42dc0fafd885ce');
     expect(base).not.toContain('P-ZGODNA-KOPIA');
     expect(base).toContain('P-PARA-POMIARU');
@@ -33,10 +37,10 @@ describe('P-ZGODNA-KOPIA • warstwa sejfu nad P-PARA-POMIARU', () => {
     expect(native(vault).length).toBeGreaterThan(1000);
   });
 
-  it('łańcuch warstw zdejmuje ją pierwszą i nakłada ostatnią', () => {
-    const base = restoreSessionRestoreVaultBaseline(vault);
+  it('łańcuch warstw zdejmuje ją i nakłada w swoim miejscu', () => {
+    const base = restoreSessionRestoreVaultBaseline(published);
     expect(digest(base)).toBe('bbdd6e0c1e53df91647d7a2bc67ee8978aaa536b1d6404612afc784058191c29');
-    expect(applySessionRestoreVaultDelta(base)).toBe(vault);
+    expect(applySessionRestoreVaultDelta(base)).toBe(published);
   });
 
   it('odrzuca zmienione wejście, zmieniony tekst warstwy i podwójne nałożenie', () => {

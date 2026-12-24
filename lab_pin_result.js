@@ -312,7 +312,7 @@ function V(){g();var t=L(),e=E(),n=S();
   g();
   if(OwChoice&&a.VildaLabPendingResult&&typeof a.VildaLabPendingResult.commit=="function")try{await a.VildaLabPendingResult.commit(OwChoice,r)}catch{}
   if (t.isMeasurementCurrent && !t.isMeasurementCurrent()) return;
-  try{var k=u("labToast");k&&(k.textContent="\u2713 Przypi\u0119to do karty: "+t.test+(n?" (wizyta "+z(n)+")":""),k.classList.add("is-visible"),setTimeout(function(){k.classList.remove("is-visible")},2400))}catch{}}catch(b){if(stale())return;h("Nie uda\u0142o si\u0119 zapisa\u0107: "+(b&&b.message?b.message:b))}finally{
+  try{var k=u("labToast");k&&(k.textContent="\u2713 Przypi\u0119to do karty: "+t.test+(n?" (wizyta "+z(n)+")":""),k.classList.add("is-visible"),setTimeout(function(){k.classList.remove("is-visible")},2400))}catch{}}catch(b){if(stale())return;h(b&&b.forUser?b.message:"Nie uda\u0142o si\u0119 zapisa\u0107: "+(b&&b.message?b.message:b))}finally{
     A.inFlight--;
     i&&(i.disabled=!1,i.textContent="Zapisz do karty")}}function I(){["labSubstance","labValue","labUnit","labUnitTarget"].forEach(function(e){var n=u(e);n&&(n.addEventListener("input",c),n.addEventListener("change",c))});var t=u("labResultBig");t&&typeof a.MutationObserver=="function"&&new a.MutationObserver(c).observe(t,{childList:!0,characterData:!0,subtree:!0}),l.addEventListener("vilda:session-changed",c),l.addEventListener("vilda:auth-loaded",c),l.addEventListener("vilda:patient-loaded",c),c(),setTimeout(c,1200)}
 /* Przypięty wynik (P-PRZYPIETY-WYNIK, LAB-HISTORIA 6.38; decyzje właściciela 2026-11-17, makieta

@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
+import { restoreMeasurementAgeDayVaultBaseline } from '../../tools/measurement-age-day-vault-delta.mjs';
+import { restoreMeasurementMergeVaultBaseline } from '../../tools/laczenie-pomiarow-vault-delta.mjs';
 import { restoreMatchingCopyVaultBaseline } from '../../tools/zgodna-kopia-vault-delta.mjs';
 import { sprzatnij, urzadzenie } from './sesja-zapisu-uprzaz.mjs';
 
@@ -50,7 +52,9 @@ const seriaDawna = pro => pro.map(({ boneAgeYears, dateISO, ...row }) => row);
 
 // Dwa urządzenia jednego fikcyjnego konta. `starsze` ma sejf sprzed tej warstwy.
 async function urzadzenieKonta(starsze) {
-  const poprzedni = starsze && restoreMatchingCopyVaultBaseline(readFileSync(new URL('../../vilda_vault.js', import.meta.url), 'utf8'));
+  const poprzedni = starsze && restoreMatchingCopyVaultBaseline(
+    restoreMeasurementAgeDayVaultBaseline(restoreMeasurementMergeVaultBaseline(
+      readFileSync(new URL('../../vilda_vault.js', import.meta.url), 'utf8'))));
   const d = await urzadzenie({ krypto: false, zrodla: starsze && { 'vilda_vault.js': win => {
     for (const plik of ['vilda_init.js', 'vilda_sync_epoch.js', 'vilda_patient_record_crypto.js', 'vilda_patient_record_history.js']) loadBrowserScript(plik, win);
     new Function('window', 'globalThis', poprzedni)(win, win);
@@ -133,6 +137,33 @@ describe('P-ZGODNA-KOPIA: poprawka pomiaru podczas otwartej nowej wizyty', () =>
     expect(wiersze(zapis)).toEqual(historia);
   });
 
+  // P-BRAMA-WIEK-DZIEN na wierszach z identyfikatorem nadanym przy odczycie. Na starszym urządzeniu odpowiedź lekarza
+  // nadaje inny identyfikator, a potem zmienia się sam dzień albo wiek. To nadal jeden pomiar.
+  it.each([
+    ['w drugiej karcie, sam dzień', false, { dateISO: '2026-06-20' }, [198, 167, '2026-06-20']],
+    ['w drugiej karcie, dzień i wiek', false, { dateISO: '2026-05-10', ageMonths: 197 }, [197, 167, '2026-05-10']],
+    ['na starszym urządzeniu, sam dzień', true, { dateISO: '2026-06-20' }, [198, 167, '2026-06-20']],
+    ['na starszym urządzeniu, dzień i wiek', true, { dateISO: '2026-05-10', ageMonths: 197 }, [197, 167, '2026-05-10']],
+  ])('dzień lub wiek poprawiony gdzie indziej (%s): jedno pytanie i jeden pomiar', async (_, starszeUrzadzenie, poprawka, [wiek, wzrost, dzien]) => {
+    const nowe = await urzadzenieKonta(false), drugie = starszeUrzadzenie ? await urzadzenieKonta(true) : nowe, pro = seriaPro(true);
+    const { patientId: id, snapshotId } = await nowe.v.savePatient(kartoteka(pro, seriaDawna(pro)), { dedup: false });
+    if (starszeUrzadzenie) await przeslij(nowe, drugie);
+    tylkoPro(nowe); tylkoPro(drugie);
+    const zapisz = await nowaWizyta(nowe.v, id, rows => { rows[3].weight = 56.5; });
+    if (starszeUrzadzenie) {
+      const pytanie = await drugie.v.getGrowthReview(id, snapshotId, biezaca);
+      await drugie.v.resolveGrowthHistory(id, pytanie.ref, pytanie.items.map(item => ({ action: 'keep', target: item.candidates[0].index })), biezaca);
+    }
+    const wpis = (await drugie.v.listPatientTimelineEvents(id)).find(e => e.type === 'measurement' && e.ageMonths === 198);
+    await drugie.v.updateMeasurementRow(id, wpis.rowRef, poprawka);
+    if (starszeUrzadzenie) await przeslij(drugie, nowe);
+    const { pytania, zapis } = await zapisz();
+    expect(pytania).toEqual([['zmieniony', wiek, wzrost]]);
+    // Masa poprawiona w formularzu zostaje, a dzień i wiek są z drugiej karty.
+    expect(zapis.advanced.data.measurements.map(row => [row.ageMonths, row.height, row.weight, row.dateISO]))
+      .toEqual([...pro.slice(0, 3).map(row => [row.ageMonths, row.height, row.weight, row.dateISO]), [wiek, wzrost, 56.5, dzien]]);
+  });
+
   // Najpóźniejsza wizyta ma tylko tabelę PRO, więc jej wiersze zostają bez identyfikatora. Wizyta z wcześniejszą datą, zapisana po niej,
   // ma obie tabele i dostaje identyfikatory przy odczycie. Brama porównuje formularz właśnie z nią.
   it('zapisana wizyta z nadanymi identyfikatorami nie powiela historii formularza, który ich nie ma', async () => {
@@ -161,7 +192,9 @@ describe('P-ZGODNA-KOPIA: poprawka pomiaru podczas otwartej nowej wizyty', () =>
       rows.push({ ageMonths: 198, ageYears: 16.5, height: 167, weight: 56, uid: 'm-nowy-pomiar' });
     }, '2026-09-20'))();
     const { pytania, zapis } = await zapisz();
-    expect(pytania).toEqual([['dodany', 198, 167]]);
+    // Od P-BRAMA-WIEK-DZIEN okno pyta też o miesiąc zmieniony gdzie indziej.
+    expect(pytania).toEqual([['zmieniony', 197, 167], ['dodany', 198, 167]]);
     expect(zapis.advanced.data.measurements.filter(row => row.uid === 'm-nowy-pomiar')).toHaveLength(1);
+    expect(wiersze(zapis)).toEqual([...SERIA.slice(0, 3), [197, 167, 56, 15.5], [198, 167, 56, undefined]]);
   });
 });

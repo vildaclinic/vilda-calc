@@ -45,7 +45,7 @@ async function nowa({ kopie = HIST.map(plain), wiek = [18, 6], przed = [17, 11] 
     await encounter(n, v, patientId, { source, visitId });
     return n;
   };
-  return { h, f5, stan: () => saved(v, patientId, visitId) };
+  return { h, f5, v, patientId, stan: () => saved(v, patientId, visitId) };
 }
 
 // Zapisana wizyta otwarta przez „Edytuj wizytę”.
@@ -76,6 +76,21 @@ describe.each([['bez wierszy w formularzu', []], ['z wierszami w formularzu', HI
     expect(r.saved).toBe(false); expect(r.alert).toContain(ODMOWA); expect(await w.stan()).toBeUndefined();
   });
   // Wyjątek opisany w ALGORITHMS.md: pusta lista wygląda dla ochrony sejfu jak utrata historii, nie jak jej usunięcie.
+  // P-BRAMA-WIEK-DZIEN: tabela z formularza cofnęłaby poprawkę, więc okno pyta.
+  if (wiersze.length) it('pomiar poprawiony w drugim oknie zostaje w obu historiach', async () => {
+    for (const zmiana of [{ weight: 34 }, { ageMonths: 118, ageYears: 118 / 12 }]) {
+      const w = await nowa(), drugie = clone((await w.v.getLatestSnapshot(w.patientId)).payload), pytania = [];
+      for (const rows of [pomiary(drugie), drugie.intake.history]) Object.assign(rows.find(r => r.uid === 'm-3'), zmiana);
+      await w.v.savePatient(drugie, { patientId: w.patientId, dedup: false });
+      w.v.setSaveConflictResolver(async pytanie => { pytania.push(...pytanie.foreign.map(item => [item.rodzaj, item.pomiar.uid])); return 'scal'; });
+      expect(await save(w.h)).toMatchObject({ saved: true });
+      const po = await w.stan();
+      expect(pytania).toEqual([['zmieniony', 'm-3']]);
+      for (const rows of [pomiary(po), po.intake.history]) expect(rows.find(r => r.uid === 'm-3')).toMatchObject(zmiana);
+      expect(pomiary(po).map(r => r.uid)).toEqual(expect.arrayContaining(CZTERY));
+    }
+  });
+
   it('„×” przy wszystkich pomiarach: „Spożycie” zostaje puste, a „Wzrastanie” z poprzedniej wizyty przywraca sejf', async () => {
     const w = await nowa(); for (const uid of CZTERY) usunWTabelach(w.h, uid);
     expect(await save(w.h)).toMatchObject({ saved: true }); const p = await w.stan();

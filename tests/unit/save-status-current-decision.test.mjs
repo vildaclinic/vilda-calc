@@ -175,6 +175,27 @@ describe('current destructive-action save decision is synchronous and read-only'
       expect(h.api.isCurrentDecision(renewed.scope)).toBe(true);
     } else expect(renewed).toBeNull();
   });
+  // P-BRAMA-WIEK-DZIEN: „Anuluj zapis” in the question about changed measurements is not an error, so no ERROR state follows.
+  it.each(['unchanged','form','account','load','reference','next save'])('a cancelled save can renew only an identical open draft: %s', async change => {
+    const h = environment({loaded:true}), value = patient();
+    value.user.weight = 44; h.setForm(value);
+    const original = h.api.getCurrentDecision();
+    expect(h.api.getUnchangedDecisionAfterSaveError(original.scope)).toBeNull();
+    h.win.VildaVault.savePatient = async () => { throw Object.assign(new Error('Fikcyjne anulowanie zapisu.'), {vildaSaveAborted:true}); };
+    expect(await h.win.VildaDataImportExport.saveUserDataWithReceipt({collectUserData:h.form})).toMatchObject({saved:false,reason:'cancelled'});
+    expect(h.api.getState()).toBe('dirty');
+    expect(h.api.isCurrentDecision(original.scope)).toBe(false);
+    if (change === 'form') { value.user.weight = 45; h.setForm(value); }
+    if (change === 'account') h.account();
+    if (change === 'load') h.sequence();
+    if (change === 'reference') h.storage.delete('vilda-save-ref-v1');
+    if (change === 'next save') h.api._onStateRestored();
+    const renewed = h.api.getUnchangedDecisionAfterSaveError(original.scope);
+    if (change === 'unchanged') {
+      expect(renewed).toMatchObject({ready:true, state:'dirty'});
+      expect(h.api.isCurrentDecision(renewed.scope)).toBe(true);
+    } else expect(renewed).toBeNull();
+  });
   it('stops a real pending main-save operation even before the cached header has entered SAVING', () => {
     const h = environment(); h.setForm(patient()); h.win.VildaDataImportExport.isSaveUserDataPending = () => true;
     expect(h.api.getState()).toBe('hidden'); expect(h.api.getCurrentDecision().ready).toBe(false); expect(h.pure).not.toHaveBeenCalled(); expect(h.writes).not.toHaveBeenCalled();
@@ -215,6 +236,25 @@ describe('current destructive-action save decision is synchronous and read-only'
     expect(receipt.saved).toBe(true);
     expect(h.api.isCurrentDecision(decision.scope)).toBe(false); expect(h.api.isCurrentDecisionAfterSave(decision.scope, receipt)).toBe(true);
     value.user.weight = 42; h.setForm(value); expect(h.api.isCurrentDecisionAfterSave(decision.scope, receipt)).toBe(false);
+  });
+  // P-BRAMA-WIEK-DZIEN: „Przyjmij dane z bazy” writes the accepted day into the record and into the form in the same save.
+  it('after accepted measurements continues only when the whole form equals the record of this very save', async () => {
+    const row = dateISO => ({ageMonths:138,height:146,weight:37,dateISO});
+    const withHistory = (dateISO, weight = 41) => { const value = patient(); value.user.weight = weight; value.advanced = {data:{measurements:[row(dateISO)]}}; return value; };
+    const h = environment({loaded:true, initial:withHistory('2026-04-17', 40)});
+    h.setForm(withHistory('2026-04-17')); const decision = h.api.getCurrentDecision();
+    h.win.VildaVault.savePatient = async () => h.commit(withHistory('2026-04-20'));
+    const saved = await h.win.VildaDataImportExport.saveUserDataWithReceipt({collectUserData:h.form}), receipt = {...saved, acceptedHistory:true};
+    expect(saved).toMatchObject({saved:true, referenceVerified:true});
+    const current = value => h.api.isCurrentDecisionAfterSave(decision.scope, value);
+    expect(current(receipt)).toBe(false);
+    h.setForm(withHistory('2026-04-20'));
+    expect([current(receipt), current(saved)]).toEqual([true, false]);
+    expect(current({...receipt, snapshotId:'fictional-other-snapshot'})).toBe(false);
+    expect(current({...receipt, referenceVerified:false})).toBe(false);
+    h.setForm(withHistory('2026-04-20', 42)); expect(current(receipt)).toBe(false);
+    h.setForm(withHistory('2026-04-20')); expect(current(receipt)).toBe(true);
+    h.account(); expect(current(receipt)).toBe(false);
   });
   it('accepts the actual per-call successful receipt with new PID while its own source-save publication is still queued', async () => {
     const h = environment(); h.setSequence(0); h.setForm(patient());

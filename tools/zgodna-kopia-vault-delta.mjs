@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-// P-ZGODNA-KOPIA (owner's decision of 2026-12-24). The outermost public vault layer,
+// P-ZGODNA-KOPIA (owner's decision of 2026-12-24). A public vault layer
 // applied after P-PARA-POMIARU: "Sprawdź pomiary" no longer asks about an older basic
 // row when it is the only one of its month, the PRO history also has only one row of
 // that month, and both say the same. The PRO row alone may have the day and the bone
