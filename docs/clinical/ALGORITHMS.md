@@ -19224,7 +19224,7 @@ nie pytało nigdy. Wiek i dzień wpływają na centyle i tempo wzrastania.
   są w jednym oknie i mają jedną odpowiedź.
 - Gdy w rekordzie, w formularzu albo w wersji wczytanej dwa pomiary mają jedną tożsamość (powtórzony identyfikator albo
   dawne wiersze z jednego miesiąca), nie wiadomo, którego wiek i dzień porównać. Okno pyta wtedy tylko o wzrost i masę,
-  jak dotąd.
+  a wiersz rekordu o nowym kluczu nazywa dopisanym, jak dotąd.
 - Najnowszym zapisem w rekordzie bywa wcześniejsza wizyta, do której lekarz coś dopisał. Jej kopie pomiarów mogą być
   starsze niż te w wizycie, z której otwarto formularz. Wiek i dzień takiego zapisu liczą się tylko wtedy, gdy zapisano
   go po otwarciu formularza (`zrodloWizyty.openedAtISO`, zachowane też po odświeżeniu strony). Bez tej chwili okno pyta.
@@ -19250,12 +19250,21 @@ pyta o wzrost i masę, a wiersz o nowym kluczu nazywa dopisanym i po przyjęciu 
 wiek. Wiersz rekordu zastępuje wtedy wczytany pomiar tylko, gdy dokładnie jednego wczytanego wiersza nie ma już
 w rekordzie, wersja wczytana i formularz mają pod jego kluczem dokładnie po jednym wierszu, a zastąpić go może dokładnie
 jeden nowy wiersz rekordu: z tym samym identyfikatorem, a bez niego z tym samym wzrostem i masą albo w tym samym wieku
-z niesprzecznym dniem. Przed P-BRAMA-WIEK-DZIEN każda poprawka dawnego pomiaru była opisana jako dopisana. Przykłady
-(przyjęta poprawka z drugiego okna):
+z niesprzecznym dniem. Rekord ma też mieć pod nowym kluczem tylko ten jeden wiersz (we Free w tym miesiącu może stać
+drugi pomiar). Przed P-BRAMA-WIEK-DZIEN każda poprawka dawnego pomiaru była opisana jako dopisana.
+
+**Nic nie ginie po cichu.** Wiersz rozpoznany jako poprawiony nie jest już zgłaszany jako dopisany. Wersja, która
+zostanie po przyjęciu, musi więc zawierać każdą wartość zmienioną w rekordzie: wzrost, masę, wiek, dzień, wiek kostny
+i komentarz. Gdy którejś w niej brakuje, bo tutaj zmieniono to samo na co innego, okno pyta jak przed tą zmianą:
+nazywa wiersz dopisanym, a po przyjęciu zostają oba.
+
+Przykłady (przyjęta poprawka z drugiego okna):
 
 | Wczytane | Drugie okno | Tutaj | Po przyjęciu |
 |---|---|---|---|
 | 150 mies., 155 cm, 43 kg | wiek 145 mies. | masa 44 kg | 145 mies., 155 cm, 44 kg |
+| 150 mies., 155 cm, 43 kg, bez własnego identyfikatora | wiek 145 mies. | wiek 163 mies. | oba |
+| 144 mies. 153 cm i 150 mies. 155 cm (Free) | oba na 145 mies. | bez zmian | cztery: dwa wczytane i dwa z 145 mies. |
 | 167 cm i 164 cm z jednego miesiąca | wiek drugiego | drugi usunięty | oba: 167 cm bez zmian i 164 cm z nowym wiekiem |
 | 150 mies., 155 cm, 43 kg (Free) | wiek 145 mies. | usunięty, w jego miejsce 161 cm, 52 kg | oba |
 | 150 mies. 155 cm i 163 mies. 162 cm | wiek pierwszego 145 mies. | pierwszy usunięty, drugi na 150 mies. | oba: 145 mies. 155 cm i 150 mies. 162 cm |
@@ -19346,8 +19355,8 @@ w Karcie.
 - Free: poprawka pomiaru z ostatniej wizyty nadal nie daje pytania, bo ten pomiar nie ma tam wspólnego identyfikatora
   z wierszem historii. „Nowy pomiar” zastępuje wpis z tego samego miesiąca także w danych porównania. Inny dzień takiego
   wpisu nie jest zmianą zapisaną gdzie indziej, więc nie daje pytania.
-- Osoba dorosła: formularz nie ma tabeli wzrastania, a pierwszy zapis nowej wizyty bierze te pomiary z rekordu razem
-  z poprawką. Nie ma czego cofnąć, więc okno się nie pojawia.
+- Osoba dorosła w PRO: formularz nie pokazuje tabeli wzrastania, ale od SW 1.1.892 nowa wizyta zachowuje wcześniejsze
+  pomiary z formularza. Poprawka jednego z nich w drugim oknie daje więc pytanie, jak u dziecka.
 - Gdy drugie okno poprawiło masę, a pierwsze wzrost tego samego pomiaru, okno nie pyta (osobna poprawka, decyzja wyżej).
 - Wzrost i masa wierszy historii są porównywane jak dotąd, także z wcześniejszą wizytą zapisaną później.
 - Gdy okno pyta tylko o wiek kostny, a w drugim oknie zmieniono też wzrost, tutaj zaś masę (albo odwrotnie), okno
@@ -19362,7 +19371,13 @@ w Karcie.
   wszystkimi zmianami. Gdy zmieniono tam i wzrost, i masę, a tutaj nic, zostaje cały wiersz z rekordu.
 - Pomiar bez identyfikatora zastąpiony innym, z tego samego miesiąca i o tym samym wzroście albo masie, wygląda tak samo
   jak pomiar poprawiony. Aplikacja uznaje go za poprawiony. Dzień dopisany w drugim oknie do pomiaru, który tutaj
-  zastąpiono takim innym, przechodzi więc na ten nowy bez pytania. Przed tą zmianą nie przechodził.
+  zastąpiono takim innym, przechodzi więc na ten nowy bez pytania. Przed tą zmianą nie przechodził. Tak samo pomiar
+  zastąpiony innym w drugim oknie: po przyjęciu nowy może dostać wiek kostny wczytanego. Okno o to pyta i pokazuje ten
+  wiek kostny.
+- Pomiar bez własnego identyfikatora, nieruszony tutaj, któremu w drugim oknie zmieniono naraz wzrost i masę, dostaje
+  cały wiersz z rekordu. Gdy najnowszy zapis nie ma wieku kostnego, bo to na przykład wcześniejsza wizyta poprawiona
+  później, po przyjęciu wiek kostny znika. Okno pokazuje wtedy „bez wieku kostnego”, a „Zapisz to, co w formularzu” go
+  zachowuje.
 - Punkt GH zapisany tutaj z dawnego pomiaru zachowuje identyfikator z formularza. Gdy sam pomiar przejmie identyfikator
   z rekordu, a punkt nie, tempo wzrastania i oś czasu mogą pokazać ten pomiar dwa razy, z równym wzrostem i wiekiem.
 - Sam komentarz zmieniony w drugim oknie nie daje pytania. Gdy okno pyta tylko o wiek kostny, przyjęcie nie bierze
@@ -19374,9 +19389,9 @@ w Karcie.
   z tych wartości daje pytanie.
 - Pomiar usunięty w drugim oknie wraca bez pytania z zapisem otwartego formularza, jak dotąd. Ta reguła dotyczy wartości
   pomiaru, a nie jego usunięcia.
-- Wiek lub dzień poprawiony we wcześniejszej wizycie na drugim urządzeniu przed otwarciem formularza, ale zsynchronizowany
-  dopiero po nim, liczy się jak zmiana sprzed otwarcia i nie daje pytania. Tak samo działa zegar drugiego urządzenia
-  spóźniony względem tego.
+- Wiek lub dzień poprawiony we wcześniejszej wizycie na drugim urządzeniu przed otwarciem formularza,
+  ale zsynchronizowany dopiero po nim, liczy się jak zmiana sprzed otwarcia i nie daje pytania. Tak samo działa zegar
+  drugiego urządzenia spóźniony względem tego.
 - Pomiar poprawiony w Karcie w tym samym oknie, przy otwartej nowej wizycie, daje pytanie: formularz ma starą wersję.
 - Zmiana daty urodzenia w kartotece przy otwartej nowej wizycie zatrzymuje zapis wcześniej, komunikatem „Kartoteka
   zmieniła się. Sprawdź dane pacjenta przed zapisaniem nowej wizyty.” (bez zmian).

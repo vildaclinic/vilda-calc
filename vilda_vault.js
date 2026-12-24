@@ -1833,16 +1833,22 @@ function MeasurementFormerKey(row, rows, opened, form) {
   }
   const gone = opened.filter(was => Bb7(was) && !has(rows, was) && fits(row, was));
   if (gone.length !== 1) return null;
+  // In Free two measurements of the record can share the month a corrected one was moved to.
+  if (rows.filter(item => Bb7(item) === Bb7(row)).length !== 1) return null;
   // Two old measurements from one month share the key. With one of them removed here, the key would name the other one.
   const [was, now] = [opened, form].map(list => list.filter(item => Bb7(item) === Bb7(gone[0])));
   if (was.length !== 1 || now.length !== 1) return null;
   if (rows.filter(item => fits(item, gone[0]) && !has(opened, item) && !has(form, item)).length !== 1) return null;
   return MeasurementUntouched(now[0], was[0]) || MeasurementSame(was[0], row, now[0], opened, rows, form) ? Bb7(gone[0]) : null;
 }
-// A row found by MeasurementFormerKey whose size was corrected both here and there. When nothing
-// else was changed there, both rows stay, as two measurements the window names.
-function MeasurementSizesApart(head, base, form) {
-  return !Bb4(head, base) && !Bb4(form, base) && !Bb4(head, form);
+// A row found by MeasurementFormerKey is not reported as added. So every value changed in the record has
+// to be in the row the window offers (or that is saved without a question). If one is missing, both rows
+// stay, as two measurements the window names.
+function MeasurementLost(head, base, saved, since) {
+  const lost = value => value(head) !== value(base) && value(head) !== value(saved);
+  const size = key => row => Number.isFinite(row[key]) ? row[key] : null;
+  return lost(size('height')) || lost(size('weight')) ||
+    since && (lost(tn) || lost(MeasurementRowDay) || lost(MeasurementComment) || BbaLata(head) !== null && lost(BbaLata));
 }
 // A save without its form on screen (`bezOkna`, results from Jednostki lab.) cannot ask, and
 // that form would not take over the accepted values: its next save would undo them. Such a
@@ -1856,9 +1862,9 @@ async function Bb6(t,e,n,r,o,Bdo,Bzr){const a=r&&r.payload?r.payload:null;if(!a)
 // pokazuje stan sprzed przyjecia — ale to nie znaczy, ze lekarz go skasowal. Wraca
 // do zapisu po cichu, bez ponownego pytania o to samo.
 if(c[l+"|"+S]&&!F){y.push({gdzie:l,rodzaj:"dodany",pomiar:w});return}const dodany=()=>{i.push({gdzie:l,rodzaj:"dodany",pomiar:w,...(l==="advanced"?BbaPunkt(w,e):{})})},opened=qe(n&&n[l]),former=!z&&!F&&MeasurementFormerKey(w,rows,opened,qe(e[l]));if(!z&&!F&&!former)return dodany();if(former){z=d[former];F=p[former]}if(!F)return;
-const jeden=BbaJeden(S,[a[l],e[l],n&&n[l]]),corrected=z&&!MeasurementOwnUid(z).uid&&!!MeasurementOwnUid(w).uid,change=z?MeasurementForeignChange(w,z,F,since||corrected,jeden,MeasurementSame(z,w,F,opened,rows,qe(e[l]))):null;if(former&&!change&&MeasurementSizesApart(w,z,F))return dodany();const ba=jeden&&BbaInny(w,F,z,pewnosc);
+const jeden=BbaJeden(S,[a[l],e[l],n&&n[l]]),corrected=z&&!MeasurementOwnUid(z).uid&&!!MeasurementOwnUid(w).uid,change=z?MeasurementForeignChange(w,z,F,since||corrected,jeden,MeasurementSame(z,w,F,opened,rows,qe(e[l]))):null;const ba=jeden&&BbaInny(w,F,z,pewnosc),pomiar=jeden?BbaZ(change?change.row:F,ba||change?.whole?w:F):w;if(former&&MeasurementLost(w,z,pomiar,since||corrected))return dodany();
 // Przyjecie bierze z bazy tylko to, co zmieniono gdzie indziej: wlasny wiek kostny albo wymiary lekarza zostaja.
-(change||ba)&&(change?.ask===false&&!ba?y:i).push({gdzie:l,rodzaj:"zmieniony",pomiar:jeden?BbaZ(change?change.row:F,ba||change?.whole?w:F):w,wZapisie:F})})});if(!i.length&&!y.length)return null;if(o?.bezOkna&&!Bdo)throw MeasurementChangedElsewhere();let d="scal";if(i.length&&Bb9&&!Bdo)try{const l=await Bb9({patientId:t,foreign:JSON.parse(JSON.stringify(i)),headSnapshotId:r.snapshotId||null,headSavedAtISO:r.updatedAtISO||r.savedAtISO||null});l==="nadpisz"||l==="anuluj"||l==="scal"?d=l:d="scal"}catch{d="scal"}
+(change||ba)&&(change?.ask===false&&!ba?y:i).push({gdzie:l,rodzaj:"zmieniony",pomiar,wZapisie:F})})});if(!i.length&&!y.length)return null;if(o?.bezOkna&&!Bdo)throw MeasurementChangedElsewhere();let d="scal";if(i.length&&Bb9&&!Bdo)try{const l=await Bb9({patientId:t,foreign:JSON.parse(JSON.stringify(i)),headSnapshotId:r.snapshotId||null,headSavedAtISO:r.updatedAtISO||r.savedAtISO||null});l==="nadpisz"||l==="anuluj"||l==="scal"?d=l:d="scal"}catch{d="scal"}
 if(d==="anuluj")throw Bb5("Zapis anulowany \u2014 nic nie zmieniono.");const p=d==="nadpisz"?y:y.concat(i);if(!p.length)return{decyzja:"nadpisz",liczba:0,wiersze:[]};BpaKopie(e,p,[a,n]);p.forEach(function(c){const l=c.gdzie;(!e[l]||typeof e[l]!="object")&&(e[l]={}),(!e[l].data||typeof e[l].data!="object")&&(e[l].data={}),Array.isArray(e[l].data.measurements)||(e[l].data.measurements=[]);const y=e[l].data.measurements,d=JSON.parse(JSON.stringify(c.pomiar));if(c.rodzaj==="zmieniony"){let p=-1;for(let w=0;w<y.length;w+=1)if(y[w]&&y[w].ghSync!==!0&&Bb7(y[w])===Bb7(c.wZapisie)){p=w;break}p>=0?y[p]=d:y.push(d)}else y.push(d)}), GrowthTables().forEach(function(c){try{e[c]&&e[c].data&&Array.isArray(e[c].data.measurements)&&e[c].data.measurements.sort(function(l,y){return(l.ageMonths||0)-(y.ageMonths||0)})}catch{}});try{typeof console<"u"&&console.warn&&console.warn("[vault] zapis na starszej kopii \u2014 przyjeto z bazy:",p.length)}catch{}return{decyzja:d,liczba:d==="scal"?i.length:0,wiersze:p.map(function(c){return{gdzie:c.gdzie,pomiar:c.pomiar,...(c.kopia&&{kopia:c.kopia})}})}}
 /* P-WIEK-KOSTNY-WIZYTY: kontekst v1 odroznia badanie biezace od ostatniego.
    Anti-clobber nadal chroni legacy oraz pomiary, ale nie zamienia jawnego current:null

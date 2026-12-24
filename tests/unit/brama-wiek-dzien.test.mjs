@@ -606,6 +606,46 @@ describe('P-BRAMA-WIEK-DZIEN • bez fałszywych pytań', () => {
     expect([pytania, widok(zapisane.advanced.data.measurements)]).toEqual([[], widok([{ ...rows[0], weight: 62.5 }, rows[1]])]);
   });
 
+  // Zasada, a nie lista przypadków: gdy klucz poprawionego pomiaru się zmienił, brama nie zgłasza go już jako dopisany.
+  // Każda wartość zmieniona w drugim oknie musi więc przetrwać „Przyjmij dane z bazy”, także gdy tutaj zmieniono to samo.
+  // W PRO sam wiek kostny i sam komentarz nie zmieniają klucza (P-WIEK-KOSTNY-ZAPIS), więc działają jak dotąd.
+  const pola = {
+    wiek: [{ ageMonths: 150, ageYears: 12.5 }, { ageMonths: 163, ageYears: 163 / 12 }],
+    dzień: [{ dateISO: '2026-06-20' }, { dateISO: '2026-06-24' }],
+    wzrost: [{ height: 159 }, { height: 157.5 }],
+    masa: [{ weight: 47 }, { weight: 45 }],
+    'wiek kostny': [{ boneAgeYears: 12 }, { boneAgeYears: 11 }],
+    komentarz: [strzalka('tam'), strzalka('tutaj')],
+  };
+  const ma = zmiany => row => Object.entries(zmiany).every(([pole, wartosc]) => row[pole] === wartosc);
+  it.each([['pro', undefined], ['pro', 'm-para-fikcyjny'], ['free', undefined], ['free', UID]]
+    .flatMap(([plan, uid]) => Object.keys(pola).slice(0, plan === 'pro' ? 4 : 6).map(tam => [plan, uid, tam])))(
+    '%s (%s): zmiana z drugiego okna nie ginie po przyjęciu danych z bazy (tam: %s)', async (plan, uid, tam) => {
+      const wTamtym = { ...(plan === 'pro' ? { uid: 'm-tam-fikcyjny' } : pola.wiek[0]), ...pola[tam][0] };
+      for (const [tutaj, [, wTym]] of [['nic', [null, {}]], ...Object.entries(pola)]) {
+        const { pytania, zapisane } = await zapisz({ plan, zapis: karta([inny, wiersz({ uid, dateISO: DZIEN, boneAgeYears: 10 })], [inny]),
+          drugie: wersja(rows => { Object.assign(rows[1], wTamtym); }),
+          formularz: dane => { Object.assign(dane.advanced.data.measurements[1], wTym); return dane; } });
+        const rows = zapisane.advanced.data.measurements;
+        expect([tutaj, rows.some(ma(tidy({ ...wTamtym, uid: undefined })))]).toEqual([tutaj, true]);
+        if (!pytania.length) expect([tutaj, rows.length, rows.some(ma(wTym))]).toEqual([tutaj, 2, true]);
+      }
+    });
+
+  it.each([['przeniesiony tam razem z drugim', 0], ['przeniesiony tam do miesiąca nowego pomiaru', 1]])(
+    'Free: pomiar %s nie ginie, gdy rekord ma w tym miesiącu dwa', async (_, uklad) => {
+      for (const uid of [undefined, 'm-para-fikcyjny', UID]) {
+        const rows = [wiersz({ ageMonths: 144, ageYears: 12, height: 153, weight: 40, boneAgeYears: 11 }), wiersz({ uid, height: 155, weight: 43, boneAgeYears: 12 })];
+        const lipiec = { ageMonths: 145, ageYears: 145 / 12 };
+        const tam = uklad ? [rows[0], { ...rows[1], ...lipiec, boneAgeYears: 11.5 }, wiersz({ ...lipiec, height: 161, weight: 52 })]
+          : [{ ...rows[0], ...lipiec, dateISO: '2025-07-20' }, { ...rows[1], ...lipiec, dateISO: '2025-07-28' }];
+        const { pytania, zapisane } = await zapisz({ plan: 'free', zapis: karta(rows, [inny]), drugie: wersja(list => { list.splice(0, 2, ...copy(tam)); }) });
+        expect(pytania.flat().map(({ rodzaj, pomiar }) => [rodzaj, pomiar.height])).toEqual(tam.filter(row => row.ageMonths === 145).map(row => ['dodany', row.height]));
+        for (const row of tidy(tam)) expect(zapisane.advanced.data.measurements.some(ma(row))).toBe(true);
+        expect(zapisane.advanced.data.measurements).toHaveLength(4);
+      }
+    });
+
   // Para „Wzrastanie” i „Spożycie” trzyma się na wspólnym identyfikatorze. Gdy po połączeniu pomiar ma identyfikator
   // z bazy, jego kopia dostaje ten sam. Bez tego następna poprawka nie dochodziłaby do „Spożycia”.
   it.each([

@@ -353,7 +353,9 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     zostaje przy przyjęciu cudzego dnia, także razem z cudzym wzrostem, a okno
     pokazuje pomiar, który zostanie zapisany. Wartości z dwóch wersji łącz tylko
     wtedy, gdy to na pewno jeden pomiar: ten sam klucz nie wystarcza, bo miesiąc
-    usuniętego albo przesuniętego pomiaru może zająć inny. Kopia w „Szacowanym
+    usuniętego albo przesuniętego pomiaru może zająć inny. Każda wartość zmieniona
+    gdzie indziej ma zostać po przyjęciu: gdy połączony pomiar jej nie zawiera,
+    zostaw oba pomiary i nazwij drugi dopisanym. Kopia w „Szacowanym
     spożyciu energii” idzie za nim według pkt 38, razem z identyfikatorem.
     Wiek i dzień wcześniejszej wizyty zapisanej przed otwarciem formularza nie
     dają pytania. Pomiar, któremu poprawka nadała identyfikator, łącz z dawnym

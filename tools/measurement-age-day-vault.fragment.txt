@@ -96,16 +96,22 @@ function MeasurementFormerKey(row, rows, opened, form) {
   }
   const gone = opened.filter(was => Bb7(was) && !has(rows, was) && fits(row, was));
   if (gone.length !== 1) return null;
+  // In Free two measurements of the record can share the month a corrected one was moved to.
+  if (rows.filter(item => Bb7(item) === Bb7(row)).length !== 1) return null;
   // Two old measurements from one month share the key. With one of them removed here, the key would name the other one.
   const [was, now] = [opened, form].map(list => list.filter(item => Bb7(item) === Bb7(gone[0])));
   if (was.length !== 1 || now.length !== 1) return null;
   if (rows.filter(item => fits(item, gone[0]) && !has(opened, item) && !has(form, item)).length !== 1) return null;
   return MeasurementUntouched(now[0], was[0]) || MeasurementSame(was[0], row, now[0], opened, rows, form) ? Bb7(gone[0]) : null;
 }
-// A row found by MeasurementFormerKey whose size was corrected both here and there. When nothing
-// else was changed there, both rows stay, as two measurements the window names.
-function MeasurementSizesApart(head, base, form) {
-  return !Bb4(head, base) && !Bb4(form, base) && !Bb4(head, form);
+// A row found by MeasurementFormerKey is not reported as added. So every value changed in the record has
+// to be in the row the window offers (or that is saved without a question). If one is missing, both rows
+// stay, as two measurements the window names.
+function MeasurementLost(head, base, saved, since) {
+  const lost = value => value(head) !== value(base) && value(head) !== value(saved);
+  const size = key => row => Number.isFinite(row[key]) ? row[key] : null;
+  return lost(size('height')) || lost(size('weight')) ||
+    since && (lost(tn) || lost(MeasurementRowDay) || lost(MeasurementComment) || BbaLata(head) !== null && lost(BbaLata));
 }
 // A save without its form on screen (`bezOkna`, results from Jednostki lab.) cannot ask, and
 // that form would not take over the accepted values: its next save would undo them. Such a
