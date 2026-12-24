@@ -1,29 +1,84 @@
-/* P-LACZENIE-POMIAROW (owner's decision of 2026-12-24). PRO: which rows of `source` the list
+/* P-LACZENIE-POMIAROW (owner's decisions of 2026-12-24). PRO: which rows of `source` the list
    `target` lacks, when two cards of one patient are merged or a save would drop earlier rows.
    One identifier is one measurement, as before. Older rows never got an identifier when they
-   were entered, so they pair by content, one to one: two equal rows of one list stay two. */
-function GrowthMissingRows(target, source) {
+   were entered, so they pair by content, one to one: two equal rows of one list stay two.
+   At least one row of a pair is an older one: two different identifiers given when a
+   measurement was entered or corrected always mean two measurements.
+   `merge` (two cards only): `links` receives each identifier a pair gives up and the one that
+   stays, `currents` holds the current measurement of the target and of the source. */
+function GrowthMissingRows(target, source, merge) {
   // "Sprawdź pomiary" and the reading of a matching copy (P-ZGODNA-KOPIA) number the rows of
   // each card on their own. Such an identifier only says that the measurement is an older one.
   const older = row => !row.uid || /^m-(review|para)-/.test(row.uid);
   const known = new Set(target.map(row => row?.uid).filter(Boolean));
   const rows = source.filter(row => !row.uid || !known.has(row.uid));
-  // Exact pairs go first, and the rows are taken by their content: their order in a table changes nothing.
+  // Exact pairs go first, then those with an identifier of its own on one side, so that no more
+  // rows stay than needed. The rows are taken by content: their order in a table changes nothing.
   const content = row => JSON.stringify([BbaLata(row), MeasurementComment(row), row.uid || '']);
   const sorted = list => list.sort((a, b) => content(a) < content(b) ? -1 : 1);
-  const free = sorted(target.filter(row => row && row.ghSync !== true && older(row) && !source.some(item => row.uid && item.uid === row.uid)));
-  const ordered = sorted(rows.filter(older)), paired = new Set();
-  for (const exact of [true, false]) for (const row of ordered) {
+  // A row that is the current measurement of the other card already has its pair there.
+  const links = merge?.links, elsewhere = (row, at) => row.uid && row.uid === merge?.currents[at];
+  const free = sorted(target.filter(row => row && row.ghSync !== true && !elsewhere(row, 1) && !source.some(item => row.uid && item.uid === row.uid)));
+  const ordered = sorted(rows.filter(row => !elsewhere(row, 0))), paired = new Set();
+  for (const exact of [true, false]) for (const own of [true, false]) for (const row of ordered) {
     if (paired.has(row)) continue;
-    const at = free.findIndex(item => GrowthSameRow(item, row, exact));
+    const at = free.findIndex(item => (own ? older(item) !== older(row) : older(item) && older(row)) && GrowthSameRow(item, row, exact));
     if (at < 0) continue;
     paired.add(row);
     const [kept] = free.splice(at, 1);
-    if (!kept.uid && row.uid) kept.uid = row.uid;
-    if (BbaLata(kept) === null && BbaLata(row) !== null) kept.boneAgeYears = BbaLata(row);
-    if (!MeasurementComment(kept) && MeasurementComment(row)) Object.assign(kept, {arrowEnabled:row.arrowEnabled, arrowComment:row.arrowComment});
+    if (row.uid && (!kept.uid || links && older(kept) && !older(row))) {
+      if (kept.uid) links.set(kept.uid, row.uid);
+      kept.uid = row.uid;
+    } else if (row.uid && links) links.set(row.uid, kept.uid);
+    GrowthComplete(kept, row);
+    merge?.pairs?.set(kept, row);
   }
   return rows.filter(row => !paired.has(row));
+}
+// A treatment point, the energy intake history and the visit name their measurement by its
+// identifier. After a merge they follow it to the one that stays.
+function GrowthRelinked(payload, links) {
+  const follow = (list, key) => list.map(item => links.has(item?.[key]) ? {...item, [key]: links.get(item[key])} : item);
+  if (!links.size) return payload;
+  if (Array.isArray(payload.ghTherapyPoints)) payload.ghTherapyPoints = follow(payload.ghTherapyPoints, 'measurementUid');
+  if (payload.user) [payload.user] = follow([payload.user], 'measurementUid');
+  if (Array.isArray(payload.intake?.history)) payload.intake = {...payload.intake, history:follow(payload.intake.history, 'uid')};
+  return payload;
+}
+// A form left open on the merged card saves into the target (Bdo_dopisz): `base` is what it loaded,
+// `head` the target. The measurements the merge joined are not added again. In the save each keeps
+// the identifier of the form, or takes the one of the target when the form has none. A row of the
+// target stays when the form changed its pair to another bone age or comment, or the pair is not certain.
+function GrowthRejoin(form, base, head) {
+  if (MeasurementUseBasic()) return head;
+  const rows = payload => qe(payload?.advanced), loaded = rows(base), joined = JSON.parse(JSON.stringify(loaded));
+  const ours = new Set(loaded.map(row => row.uid).filter(Boolean)), links = new Map(), pairs = new Map();
+  const left = new Set(GrowthMissingRows(joined, rows(head), {links, pairs, currents:[MeasurementCurrentUid(base), MeasurementCurrentUid(head)]}));
+  const among = (item, list) => list.some(other => GrowthSameRow(item, other, true));
+  joined.forEach((row, index) => {
+    if (!pairs.has(row)) return;
+    const was = loaded[index], twins = list => list.filter(item => was.uid ? item.uid === was.uid : !item.uid && Bb7(item) === Bb7(was));
+    const mine = twins(rows(form)), theirs = twins(loaded), changed = mine.filter(item => !among(item, theirs));
+    const now = mine.find(item => GrowthSameRow(item, was, true)) ||
+      (changed.length === 1 && theirs.filter(item => !among(item, mine)).length === 1 ? changed[0] : null);
+    const differs = value => value(now) && value(row) && value(now) !== value(row) && value(was) !== value(row);
+    if (now ? differs(BbaLata) || differs(MeasurementComment) : changed.length) {
+      left.add(pairs.get(row)); links.delete(was.uid); links.delete(pairs.get(row).uid);
+    } else if (now) {
+      if (!now.uid && row.uid) now.uid = row.uid;
+      if (BbaLata(was) === null) GrowthComplete(now, {boneAgeYears:row.boneAgeYears});
+      if (!MeasurementComment(was)) GrowthComplete(now, {arrowEnabled:row.arrowEnabled, arrowComment:row.arrowComment});
+    }
+  });
+  const same = new Map([...links].map(([gone, stays]) => ours.has(gone) ? [stays, gone] : [gone, stays]));
+  const result = GrowthRelinked({...head}, same);
+  if (rows(head).length) result.advanced = {...head.advanced, data:{...head.advanced.data,
+    measurements:head.advanced.data.measurements.filter(row => !row || row.ghSync === true || left.has(row) || ours.has(row.uid))}};
+  return result;
+}
+function GrowthComplete(kept, row) {
+  if (BbaLata(kept) === null && BbaLata(row) !== null) kept.boneAgeYears = BbaLata(row);
+  if (!MeasurementComment(kept) && MeasurementComment(row)) Object.assign(kept, {arrowEnabled:row.arrowEnabled, arrowComment:row.arrowComment});
 }
 // The same month, height, weight and day, without any tolerance. A bone age or a comment that only
 // one row has is no difference, unless `exact`. Any other value only one of them has keeps both rows.

@@ -11,8 +11,10 @@ Działa po P-BRAMA-WIEK-DZIEN. Jej baza ma SHA-256
 Czytelnym źródłem reguły (`GrowthMissingRows` i `GrowthSameRow`) jest
 `tools/laczenie-pomiarow-vault.fragment.txt`. Zastępuje ona w PRO funkcję `GrowthMergeKey`
 w dwóch miejscach: przy łączeniu kart pacjenta (`Bsc2`) i w ochronie wcześniejszych pomiarów
-przy zapisie (`BAK_legacyNo`). Klucze Free są bez zmian. Podstawienia w tych dwóch
-funkcjach są zapisane wprost w narzędziu. Warstwa odtwarza poprzedni obraz bajt w bajt.
+przy zapisie (`BAK_legacyNo`). `GrowthRelinked` przenosi wskazania na pomiar, który został
+(`Bsc1`), a `GrowthRejoin` stosuje regułę przy ponowieniu zapisu po scaleniu (`Bb6`, przed
+`Bdo_dopisz`). Klucze Free są bez zmian. Podstawienia w tych funkcjach są zapisane wprost
+w narzędziu. Warstwa odtwarza poprzedni obraz bajt w bajt.
 Polecenia zapisu i kontroli są te same co niżej. Blok natywny bez zmian.
 Reguła: P-LACZENIE-POMIAROW w `docs/clinical/ALGORITHMS.md`. Testy:
 `tests/unit/laczenie-pomiarow.test.mjs`, `tests/unit/laczenie-pomiarow-vault-boundary.test.mjs`

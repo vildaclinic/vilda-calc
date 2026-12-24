@@ -10,8 +10,9 @@ const vault = read('vilda_vault.js');
 const manifest = JSON.parse(read('runtime/clinical-workspace-v1/manifest.json'));
 const native = source => source.slice(source.indexOf('BEGIN VILDA CLINICAL WORKSPACE NATIVE V1'),
   source.indexOf('END VILDA CLINICAL WORKSPACE NATIVE V1'));
-// Warstwa zmienia tylko te trzy miejsca: łączenie kart, zabezpieczenie zapisu i samą regułę.
-const miejsca = source => [['function Bsc2(', 'function Bsc1('], ['function BAK_legacyNo(', 'async function _e('],
+// Warstwa zmienia tylko te miejsca: łączenie kart, zabezpieczenie zapisu, ponowienie zapisu po scaleniu i samą regułę.
+const miejsca = source => [['function Bsc2(', 'function Bsc1('], ['function Bsc1(', '// P-SCALANIE-SEKCJE (przeglad'],
+  ['async function Bb6(', '/* P-WIEK-KOSTNY-WIZYTY: kontekst v1'], ['function BAK_legacyNo(', 'async function _e('],
   [source.includes('P-LACZENIE-POMIAROW') ? '/* P-LACZENIE-POMIAROW' : 'function GrowthMergeKey(', 'function VisitAssertExpected(']]
   .map(([od, przed]) => source.slice(source.indexOf(od), source.indexOf(przed)));
 
@@ -47,7 +48,7 @@ describe('P-LACZENIE-POMIAROW • warstwa sejfu nad P-BRAMA-WIEK-DZIEN', () => {
     const base = restoreMeasurementMergeVaultBaseline(vault);
     expect(() => applyMeasurementMergeVaultDelta(base + '\n')).toThrow();
     expect(() => applyMeasurementMergeVaultDelta(vault)).toThrow();
-    for (const altered of [vault + '\n', vault.replace('sorted(rows.filter(older))', 'sorted(rows)')]) {
+    for (const altered of [vault + '\n', vault.replace('older(item) !== older(row) :', 'true :')]) {
       expect(altered).not.toBe(vault);
       expect(() => restoreMeasurementMergeVaultBaseline(altered)).toThrow();
     }

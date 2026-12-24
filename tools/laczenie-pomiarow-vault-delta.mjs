@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-// P-LACZENIE-POMIAROW (owner's decision of 2026-12-24). The outermost public vault layer,
+// P-LACZENIE-POMIAROW (owner's decisions of 2026-12-24). The outermost public vault layer,
 // applied after P-BRAMA-WIEK-DZIEN: in PRO, merging two cards of one patient (Bsc2) and the
 // protection of earlier rows at a save (BAK_legacyNo) no longer double older measurements
-// without an identifier of their own. Free keeps its keys. The rule is in the readable fragment.
+// without an identifier of their own, and whatever names a merged measurement follows it (Bsc1).
+// Free keeps its keys. The rule is in the readable fragment.
 const base = '1d59720cccaa23b32260100bd3d5f601a4411b339f3dc7a3876ea5128486a1c6';
-const integrated = '9972f631d43f082f5e9990747043daad2919b8eb372331742ffc0d194dd71968';
+const integrated = '55bf16f7f220f51487a09481537681efcefaaafb97b3c3c86257c79743aeec9b';
 const marker = 'P-LACZENIE-POMIAROW';
 const fragment = readFileSync(new URL('./laczenie-pomiarow-vault.fragment.txt', import.meta.url), 'utf8');
 const hash = source => createHash('sha256').update(source).digest('hex');
@@ -15,16 +16,24 @@ const edits = [
    '  // Unlinked observations are not interchangeable, even on the same day.\n' +
    "  return row?.uid ? 'uid:' + row.uid : Symbol();\n" +
    '}\n', fragment],
+  ['function Bsc2(t,e){const n=', 'function Bsc2(t,e,merge){const n='],
+  ['r=e&&typeof e=="object"?e:null,o={rows:0,points:0};if(!r)return{payload:n,stats:o};',
+   'r=e&&typeof e=="object"?{...e}:null,o={rows:0,points:0};if(!r)return{payload:n,stats:o};' +
+   'const links=new Map(),merge={links,currents:[MeasurementCurrentUid(n),MeasurementCurrentUid(r)]};'],
+  ['GrowthTables().forEach(function(c){const l=Bsc2(n[c]&&typeof n[c]=="object"?n[c]:{},r[c]&&typeof r[c]=="object"?r[c]:null);',
+   'GrowthTables().forEach(function(c){const l=Bsc2(n[c]&&typeof n[c]=="object"?n[c]:{},r[c]&&typeof r[c]=="object"?r[c]:null,merge);'],
+  ['o.rows+=l.added}),["ghTherapyPoints",', 'o.rows+=l.added}),GrowthRelinked(n,links),GrowthRelinked(r,links),["ghTherapyPoints",'],
   ['const a={};n.data.measurements.forEach(function(l){l&&(a[MeasurementUseBasic()?String(l.ageMonths)+"|"+String(l.height)+"|"+String(l.weight):GrowthMergeKey(l)]=!0)});let s=0;' +
    'o.forEach(function(l){const y=MeasurementUseBasic()?String(l.ageMonths)+"|"+String(l.height)+"|"+String(l.weight):GrowthMergeKey(l);a[y]||(a[y]=!0,n.data.measurements.push(JSON.parse(JSON.stringify(l))),s+=1)});',
    'const a={};n.data.measurements.forEach(function(l){l&&(a[String(l.ageMonths)+"|"+String(l.height)+"|"+String(l.weight)]=!0)});let s=0;' +
    '(MeasurementUseBasic()?o.filter(function(l){const y=String(l.ageMonths)+"|"+String(l.height)+"|"+String(l.weight);return!a[y]&&(a[y]=!0)}):' +
-   'GrowthMissingRows(n.data.measurements,o.filter(function(l,k){return!l.uid||o.findIndex(function(y){return y.uid===l.uid})===k})))' +
+   'GrowthMissingRows(n.data.measurements,o.filter(function(l,k){return!l.uid||o.findIndex(function(y){return y.uid===l.uid})===k}),merge))' +
    '.forEach(function(l){n.data.measurements.push(JSON.parse(JSON.stringify(l))),s+=1});'],
   ['c&&c.ghSync!==!0&&(a[MeasurementUseBasic()?String(c.ageMonths)+"|"+String(c.height):GrowthMergeKey(c)]=!0)',
    'c&&c.ghSync!==!0&&(a[String(c.ageMonths)+"|"+String(c.height)]=!0)'],
   ['const i=qe(e).filter(function(c){return!a[MeasurementUseBasic()?String(c.ageMonths)+"|"+String(c.height):GrowthMergeKey(c)]});',
    'const i=MeasurementUseBasic()?qe(e).filter(function(c){return!a[String(c.ageMonths)+"|"+String(c.height)]}):GrowthMissingRows(qe(n),qe(e));'],
+  ['if(Bdo)Bdo_dopisz(i,e,n,a),Bdo_sekcje(e,n,a);else ', 'if(Bdo){const h=GrowthRejoin(e,n,a);Bdo_dopisz(i,e,n,h);Bdo_sekcje(e,n,h)}else '],
 ];
 
 function transform(source, reverse) {

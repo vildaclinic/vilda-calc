@@ -1328,13 +1328,13 @@ async function qa(){Bem_krokStart();try{const calendarMigration=Bses_opcje(null)
 // kartoteki „bez danych” (same wartosci domyslne strony) liczy sie jak brak sekcji — P-SCALANIE-SEKCJE pod Bsc1.
 // Zrodlo znika jak przy removePatient (nagrobek, wiec synchronizacja usunie je takze na innych
 // urzadzeniach; przepiete wersje ida z delta celu, bo ta niesie pelna liste jego wersji).
-function Bsc2(t,e){const n=t&&typeof t=="object"?JSON.parse(JSON.stringify(t)):{},r=e&&typeof e=="object"?e:null;if(!r)return{advanced:n,added:0};["motherHeight","fatherHeight","boneAgeYears"].forEach(function(l){!Te(n[l])&&Te(r[l])&&(n[l]=r[l])});const o=qe(r);if(!o.length)return{advanced:n,added:0};(!n.data||typeof n.data!="object")&&(n.data={}),Array.isArray(n.data.measurements)||(n.data.measurements=[]);const a={};n.data.measurements.forEach(function(l){l&&(a[String(l.ageMonths)+"|"+String(l.height)+"|"+String(l.weight)]=!0)});let s=0;(MeasurementUseBasic()?o.filter(function(l){const y=String(l.ageMonths)+"|"+String(l.height)+"|"+String(l.weight);return!a[y]&&(a[y]=!0)}):GrowthMissingRows(n.data.measurements,o.filter(function(l,k){return!l.uid||o.findIndex(function(y){return y.uid===l.uid})===k}))).forEach(function(l){n.data.measurements.push(JSON.parse(JSON.stringify(l))),s+=1});try{n.data.measurements.sort(function(l,y){return(l.ageMonths||0)-(y.ageMonths||0)})}catch{}return{advanced:n,added:s}}
+function Bsc2(t,e,merge){const n=t&&typeof t=="object"?JSON.parse(JSON.stringify(t)):{},r=e&&typeof e=="object"?e:null;if(!r)return{advanced:n,added:0};["motherHeight","fatherHeight","boneAgeYears"].forEach(function(l){!Te(n[l])&&Te(r[l])&&(n[l]=r[l])});const o=qe(r);if(!o.length)return{advanced:n,added:0};(!n.data||typeof n.data!="object")&&(n.data={}),Array.isArray(n.data.measurements)||(n.data.measurements=[]);const a={};n.data.measurements.forEach(function(l){l&&(a[String(l.ageMonths)+"|"+String(l.height)+"|"+String(l.weight)]=!0)});let s=0;(MeasurementUseBasic()?o.filter(function(l){const y=String(l.ageMonths)+"|"+String(l.height)+"|"+String(l.weight);return!a[y]&&(a[y]=!0)}):GrowthMissingRows(n.data.measurements,o.filter(function(l,k){return!l.uid||o.findIndex(function(y){return y.uid===l.uid})===k}),merge)).forEach(function(l){n.data.measurements.push(JSON.parse(JSON.stringify(l))),s+=1});try{n.data.measurements.sort(function(l,y){return(l.ageMonths||0)-(y.ageMonths||0)})}catch{}return{advanced:n,added:s}}
 function Bsc1(t,e){
   if (!MeasurementUseBasic()) {
     t=GrowthClinical(t);e=GrowthClinical(e);
     if (MeasurementIncomplete(t)||MeasurementIncomplete(e)) throw GrowthReviewRequired();
   }
-  const n=t&&typeof t=="object"?JSON.parse(JSON.stringify(t)):{},r=e&&typeof e=="object"?e:null,o={rows:0,points:0};if(!r)return{payload:n,stats:o};n.user=n.user&&typeof n.user=="object"?n.user:{};const a=r.user&&typeof r.user=="object"?r.user:{};["dobISO","firstName","lastName","sex","ageWeeks"].forEach(function(c){(n.user[c]==null||n.user[c]==="")&&a[c]!=null&&a[c]!==""&&(n.user[c]=a[c])}),!n.name&&r.name&&(n.name=r.name), GrowthTables().forEach(function(c){const l=Bsc2(n[c]&&typeof n[c]=="object"?n[c]:{},r[c]&&typeof r[c]=="object"?r[c]:null);(l.added||fr(l.advanced))&&(n[c]=l.advanced),o.rows+=l.added}),["ghTherapyPoints","obesityTherapyPoints","bisphosTherapyPoints"].forEach(function(c){const l=Array.isArray(r[c])?r[c]:[];if(!l.length)return;const y=Array.isArray(n[c])?n[c]:[],d={};y.forEach(function(p){try{d[JSON.stringify(p)]=!0}catch{}}),l.forEach(function(p){let w;try{w=JSON.stringify(p)}catch{return}d[w]||(d[w]=!0,y.push(JSON.parse(w)),o.points+=1)}),n[c]=y}),["birth","perinatal","puberty","guardian","doctor","clcr","intake","foods","plan"].forEach(function(c){((n[c]==null&&r[c]!=null)||(Bsc_bezDanych(c,n[c])&&!Bsc_bezDanych(c,r[c])))&&(n[c]=JSON.parse(JSON.stringify(r[c])))});return{payload:n,stats:o}}
+  const n=t&&typeof t=="object"?JSON.parse(JSON.stringify(t)):{},r=e&&typeof e=="object"?{...e}:null,o={rows:0,points:0};if(!r)return{payload:n,stats:o};const links=new Map(),merge={links,currents:[MeasurementCurrentUid(n),MeasurementCurrentUid(r)]};n.user=n.user&&typeof n.user=="object"?n.user:{};const a=r.user&&typeof r.user=="object"?r.user:{};["dobISO","firstName","lastName","sex","ageWeeks"].forEach(function(c){(n.user[c]==null||n.user[c]==="")&&a[c]!=null&&a[c]!==""&&(n.user[c]=a[c])}),!n.name&&r.name&&(n.name=r.name), GrowthTables().forEach(function(c){const l=Bsc2(n[c]&&typeof n[c]=="object"?n[c]:{},r[c]&&typeof r[c]=="object"?r[c]:null,merge);(l.added||fr(l.advanced))&&(n[c]=l.advanced),o.rows+=l.added}),GrowthRelinked(n,links),GrowthRelinked(r,links),["ghTherapyPoints","obesityTherapyPoints","bisphosTherapyPoints"].forEach(function(c){const l=Array.isArray(r[c])?r[c]:[];if(!l.length)return;const y=Array.isArray(n[c])?n[c]:[],d={};y.forEach(function(p){try{d[JSON.stringify(p)]=!0}catch{}}),l.forEach(function(p){let w;try{w=JSON.stringify(p)}catch{return}d[w]||(d[w]=!0,y.push(JSON.parse(w)),o.points+=1)}),n[c]=y}),["birth","perinatal","puberty","guardian","doctor","clcr","intake","foods","plan"].forEach(function(c){((n[c]==null&&r[c]!=null)||(Bsc_bezDanych(c,n[c])&&!Bsc_bezDanych(c,r[c])))&&(n[c]=JSON.parse(JSON.stringify(r[c])))});return{payload:n,stats:o}}
 // P-SCALANIE-SEKCJE (przeglad „trzy wady”, wada 3 — wariant (c+) krytyka, decyzje koordynatora 2026-10-14). Sekcja
 // kartoteki „bez danych” to sekcja bez wpisu i bez decyzji lekarza — tylko z wartosciami domyslnymi, ktore strona
 // wstawia sama (collectUserData na index, docpro i kalkulatorze klirensu zapisuje niewypelnione sekcje jako obiekty,
@@ -1858,7 +1858,7 @@ function MeasurementChangedElsewhere() {
   error.code = "MEASUREMENTS_CHANGED_ELSEWHERE";
   return error;
 }
-async function Bb6(t,e,n,r,o,Bdo,Bzr){const a=r&&r.payload?r.payload:null;if(!a)return null;const c={};o&&o.patientId===t&&Array.isArray(o.wiersze)&&o.wiersze.forEach(function(l){l&&l.gdzie&&(c[l.gdzie+"|"+Bb7(l.pomiar)]=!0)});const i=[],y=[];if(Bdo)Bdo_dopisz(i,e,n,a),Bdo_sekcje(e,n,a);else GrowthTables().forEach(function(l){const d=Bb3(n?n[l]:null),p=Bb3(e?e[l]:null);const pewnosc=BbaPewnosc(r,n,Bzr);const since=MeasurementSavedSince(r,n,Bzr),rows=MeasurementHeadRows(a,l,d,p,since,l==="advanced"&&pewnosc===2?BbaWizyta(a,p,e,n):[]);rows.forEach(function(w){const S=Bb7(w);if(!S)return;let {z,F}=!d[S]&&!p[S]&&BbaDawny(w,a[l],e[l],n&&n[l])||{z:d[S],F:p[S]};// Wiersz, ktory lekarz JUZ raz przyjal z bazy: nie ma go w formularzu, bo formularz
+async function Bb6(t,e,n,r,o,Bdo,Bzr){const a=r&&r.payload?r.payload:null;if(!a)return null;const c={};o&&o.patientId===t&&Array.isArray(o.wiersze)&&o.wiersze.forEach(function(l){l&&l.gdzie&&(c[l.gdzie+"|"+Bb7(l.pomiar)]=!0)});const i=[],y=[];if(Bdo){const h=GrowthRejoin(e,n,a);Bdo_dopisz(i,e,n,h);Bdo_sekcje(e,n,h)}else GrowthTables().forEach(function(l){const d=Bb3(n?n[l]:null),p=Bb3(e?e[l]:null);const pewnosc=BbaPewnosc(r,n,Bzr);const since=MeasurementSavedSince(r,n,Bzr),rows=MeasurementHeadRows(a,l,d,p,since,l==="advanced"&&pewnosc===2?BbaWizyta(a,p,e,n):[]);rows.forEach(function(w){const S=Bb7(w);if(!S)return;let {z,F}=!d[S]&&!p[S]&&BbaDawny(w,a[l],e[l],n&&n[l])||{z:d[S],F:p[S]};// Wiersz, ktory lekarz JUZ raz przyjal z bazy: nie ma go w formularzu, bo formularz
 // pokazuje stan sprzed przyjecia — ale to nie znaczy, ze lekarz go skasowal. Wraca
 // do zapisu po cichu, bez ponownego pytania o to samo.
 if(c[l+"|"+S]&&!F){y.push({gdzie:l,rodzaj:"dodany",pomiar:w});return}const dodany=()=>{i.push({gdzie:l,rodzaj:"dodany",pomiar:w,...(l==="advanced"?BbaPunkt(w,e):{})})},opened=qe(n&&n[l]),former=!z&&!F&&MeasurementFormerKey(w,rows,opened,qe(e[l]));if(!z&&!F&&!former)return dodany();if(former){z=d[former];F=p[former]}if(!F)return;
@@ -5363,32 +5363,87 @@ async function GrowthResolve(patientId, ref, choices, options) {
       {preserveSavedAt:true,encounterCommitScope:session},{expected,originals});
   },options);
 }
-/* P-LACZENIE-POMIAROW (owner's decision of 2026-12-24). PRO: which rows of `source` the list
+/* P-LACZENIE-POMIAROW (owner's decisions of 2026-12-24). PRO: which rows of `source` the list
    `target` lacks, when two cards of one patient are merged or a save would drop earlier rows.
    One identifier is one measurement, as before. Older rows never got an identifier when they
-   were entered, so they pair by content, one to one: two equal rows of one list stay two. */
-function GrowthMissingRows(target, source) {
+   were entered, so they pair by content, one to one: two equal rows of one list stay two.
+   At least one row of a pair is an older one: two different identifiers given when a
+   measurement was entered or corrected always mean two measurements.
+   `merge` (two cards only): `links` receives each identifier a pair gives up and the one that
+   stays, `currents` holds the current measurement of the target and of the source. */
+function GrowthMissingRows(target, source, merge) {
   // "Sprawdź pomiary" and the reading of a matching copy (P-ZGODNA-KOPIA) number the rows of
   // each card on their own. Such an identifier only says that the measurement is an older one.
   const older = row => !row.uid || /^m-(review|para)-/.test(row.uid);
   const known = new Set(target.map(row => row?.uid).filter(Boolean));
   const rows = source.filter(row => !row.uid || !known.has(row.uid));
-  // Exact pairs go first, and the rows are taken by their content: their order in a table changes nothing.
+  // Exact pairs go first, then those with an identifier of its own on one side, so that no more
+  // rows stay than needed. The rows are taken by content: their order in a table changes nothing.
   const content = row => JSON.stringify([BbaLata(row), MeasurementComment(row), row.uid || '']);
   const sorted = list => list.sort((a, b) => content(a) < content(b) ? -1 : 1);
-  const free = sorted(target.filter(row => row && row.ghSync !== true && older(row) && !source.some(item => row.uid && item.uid === row.uid)));
-  const ordered = sorted(rows.filter(older)), paired = new Set();
-  for (const exact of [true, false]) for (const row of ordered) {
+  // A row that is the current measurement of the other card already has its pair there.
+  const links = merge?.links, elsewhere = (row, at) => row.uid && row.uid === merge?.currents[at];
+  const free = sorted(target.filter(row => row && row.ghSync !== true && !elsewhere(row, 1) && !source.some(item => row.uid && item.uid === row.uid)));
+  const ordered = sorted(rows.filter(row => !elsewhere(row, 0))), paired = new Set();
+  for (const exact of [true, false]) for (const own of [true, false]) for (const row of ordered) {
     if (paired.has(row)) continue;
-    const at = free.findIndex(item => GrowthSameRow(item, row, exact));
+    const at = free.findIndex(item => (own ? older(item) !== older(row) : older(item) && older(row)) && GrowthSameRow(item, row, exact));
     if (at < 0) continue;
     paired.add(row);
     const [kept] = free.splice(at, 1);
-    if (!kept.uid && row.uid) kept.uid = row.uid;
-    if (BbaLata(kept) === null && BbaLata(row) !== null) kept.boneAgeYears = BbaLata(row);
-    if (!MeasurementComment(kept) && MeasurementComment(row)) Object.assign(kept, {arrowEnabled:row.arrowEnabled, arrowComment:row.arrowComment});
+    if (row.uid && (!kept.uid || links && older(kept) && !older(row))) {
+      if (kept.uid) links.set(kept.uid, row.uid);
+      kept.uid = row.uid;
+    } else if (row.uid && links) links.set(row.uid, kept.uid);
+    GrowthComplete(kept, row);
+    merge?.pairs?.set(kept, row);
   }
   return rows.filter(row => !paired.has(row));
+}
+// A treatment point, the energy intake history and the visit name their measurement by its
+// identifier. After a merge they follow it to the one that stays.
+function GrowthRelinked(payload, links) {
+  const follow = (list, key) => list.map(item => links.has(item?.[key]) ? {...item, [key]: links.get(item[key])} : item);
+  if (!links.size) return payload;
+  if (Array.isArray(payload.ghTherapyPoints)) payload.ghTherapyPoints = follow(payload.ghTherapyPoints, 'measurementUid');
+  if (payload.user) [payload.user] = follow([payload.user], 'measurementUid');
+  if (Array.isArray(payload.intake?.history)) payload.intake = {...payload.intake, history:follow(payload.intake.history, 'uid')};
+  return payload;
+}
+// A form left open on the merged card saves into the target (Bdo_dopisz): `base` is what it loaded,
+// `head` the target. The measurements the merge joined are not added again. In the save each keeps
+// the identifier of the form, or takes the one of the target when the form has none. A row of the
+// target stays when the form changed its pair to another bone age or comment, or the pair is not certain.
+function GrowthRejoin(form, base, head) {
+  if (MeasurementUseBasic()) return head;
+  const rows = payload => qe(payload?.advanced), loaded = rows(base), joined = JSON.parse(JSON.stringify(loaded));
+  const ours = new Set(loaded.map(row => row.uid).filter(Boolean)), links = new Map(), pairs = new Map();
+  const left = new Set(GrowthMissingRows(joined, rows(head), {links, pairs, currents:[MeasurementCurrentUid(base), MeasurementCurrentUid(head)]}));
+  const among = (item, list) => list.some(other => GrowthSameRow(item, other, true));
+  joined.forEach((row, index) => {
+    if (!pairs.has(row)) return;
+    const was = loaded[index], twins = list => list.filter(item => was.uid ? item.uid === was.uid : !item.uid && Bb7(item) === Bb7(was));
+    const mine = twins(rows(form)), theirs = twins(loaded), changed = mine.filter(item => !among(item, theirs));
+    const now = mine.find(item => GrowthSameRow(item, was, true)) ||
+      (changed.length === 1 && theirs.filter(item => !among(item, mine)).length === 1 ? changed[0] : null);
+    const differs = value => value(now) && value(row) && value(now) !== value(row) && value(was) !== value(row);
+    if (now ? differs(BbaLata) || differs(MeasurementComment) : changed.length) {
+      left.add(pairs.get(row)); links.delete(was.uid); links.delete(pairs.get(row).uid);
+    } else if (now) {
+      if (!now.uid && row.uid) now.uid = row.uid;
+      if (BbaLata(was) === null) GrowthComplete(now, {boneAgeYears:row.boneAgeYears});
+      if (!MeasurementComment(was)) GrowthComplete(now, {arrowEnabled:row.arrowEnabled, arrowComment:row.arrowComment});
+    }
+  });
+  const same = new Map([...links].map(([gone, stays]) => ours.has(gone) ? [stays, gone] : [gone, stays]));
+  const result = GrowthRelinked({...head}, same);
+  if (rows(head).length) result.advanced = {...head.advanced, data:{...head.advanced.data,
+    measurements:head.advanced.data.measurements.filter(row => !row || row.ghSync === true || left.has(row) || ours.has(row.uid))}};
+  return result;
+}
+function GrowthComplete(kept, row) {
+  if (BbaLata(kept) === null && BbaLata(row) !== null) kept.boneAgeYears = BbaLata(row);
+  if (!MeasurementComment(kept) && MeasurementComment(row)) Object.assign(kept, {arrowEnabled:row.arrowEnabled, arrowComment:row.arrowComment});
 }
 // The same month, height, weight and day, without any tolerance. A bone age or a comment that only
 // one row has is no difference, unless `exact`. Any other value only one of them has keeps both rows.
