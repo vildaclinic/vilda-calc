@@ -136,8 +136,10 @@
 
   function boneAgeItems(advanced, model, plot) {
     var items = [];
+    // Wiek kostny tej wizyty może pochodzić z jej punktu leczenia GH. Moduł poznaje otwarty formularz po jego żywych
+    // danych, a `advanced` jest ich kopią.
     var current = w.VildaBoneAge && typeof w.VildaBoneAge.chartBoneAgeMonths === 'function'
-      ? w.VildaBoneAge.chartBoneAgeMonths(advanced, model.userAgeMonths)
+      ? w.VildaBoneAge.chartBoneAgeMonths(w.advancedGrowthData && w.advancedGrowthData.boneAgeContext ? w.advancedGrowthData : advanced, model.userAgeMonths)
       : advanced.boneAgeContext && advanced.boneAgeContext.version === 1 ? null : advanced.boneAgeMonths;
     var points = advanced.measurements || [];
     var duplicate = advanced.boneAgeContext && advanced.boneAgeContext.version === 1 && points.some(function (point) {

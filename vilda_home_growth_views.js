@@ -96,6 +96,17 @@
   }
   function text(node) { return node?.textContent.replace(/\s+/g, ' ').trim() || ''; }
 
+  // P-WIEK-KOSTNY-ODCZYT: badanie starsze niż wizyta ma podany wiek w dniu oznaczenia, dawna wartość brak czasu.
+  function boneAge(data) {
+    var reader = w.VildaBoneAge, study = reader?.normContextFor ? reader.normContextFor(data, data.currentAgeMonths) : null;
+    if (!study && finite(data.boneAgeMonths)) study = { baMonths: data.boneAgeMonths, atAgeMonths: null };
+    if (!study || !finite(study.baMonths)) return { value: null, note: '' };
+    var at = finite(study.atAgeMonths) ? Math.round(study.atAgeMonths) : null, years = Math.floor(at / 12);
+    var when = at === null ? 'czas oznaczenia nieznany'
+      : finite(data.currentAgeMonths) && Math.round(data.currentAgeMonths) === at ? ''
+        : 'oznaczony w wieku ' + (years === 1 ? '1 roku' : years + ' lat') + (at % 12 ? ' ' + at % 12 + ' mies.' : '');
+    return { value: study.baMonths / 12, note: [when, study.przyjete && 'daty badania nie zapisano'].filter(Boolean).join(', ') };
+  }
   function contextRow(list, label, value, notes) {
     var details = (notes || []).filter(Boolean);
     if (!value && !details.length) return;
@@ -142,8 +153,8 @@
       var mph = options.native.querySelector('.vgcc-mph');
       contextRow(familyRows, 'Potencjał genetyczny (MPH)', text(mph?.querySelector('b')), [text(mph?.querySelector('.vgcc-mph-cent'))]);
       if (delta) contextRow(familyRows, 'hSDS − mpSDS', text(delta).slice(text(delta.querySelector('strong')).length).trim());
-      var boneAge = options.data.boneAgeMonths;
-      contextRow(familyRows, 'Wiek kostny', finite(boneAge) ? fmt(boneAge / 12) + ' lat' : '—');
+      var bone = boneAge(options.data);
+      contextRow(familyRows, 'Wiek kostny', bone.value === null ? '—' : fmt(bone.value) + ' lat', [bone.note]);
       family.append(el('h5', '', 'Potencjał rodzinny i wiek kostny'), familyRows);
       var target = options.native.querySelector('.vgcc-target');
       if (target) family.appendChild(options.copy(target));
@@ -352,8 +363,9 @@
     var target = card.querySelector('.vgcc-target');
     if (target) context.appendChild(target);
     var age = finite(data.currentAgeMonths) ? fmt(data.currentAgeMonths / 12) : '—';
-    var bone = finite(data.boneAgeMonths) ? fmt(data.boneAgeMonths / 12) : '—';
-    context.appendChild(el('p', 'vhome-a2-bone', 'Wiek metrykalny / kostny: ' + age + ' / ' + bone + ' lat'));
+    var bone = boneAge(data);
+    context.appendChild(el('p', 'vhome-a2-bone', 'Wiek metrykalny / kostny: ' + age + ' / ' + fmt(bone.value) + ' lat' +
+      (bone.note ? ' (kostny: ' + bone.note + ')' : '')));
     return context;
   }
   function forecasts(options) {
