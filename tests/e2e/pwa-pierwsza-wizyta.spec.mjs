@@ -85,7 +85,9 @@ test('aktualizacja: strona z kontrolerem po „Aktualizuj” przeładowuje się 
   const aktualizuj = page.locator('#sw-update-banner #sw-refresh');
   await expect(aktualizuj).toBeVisible({ timeout: 60_000 });
 
-  const przeladowanie = page.waitForEvent('load', { timeout: 60_000 });
+  // Nowy dokument przychodzi po ok. 1 s, ale jego zasoby czekają na koniec aktywacji nowego SW (porządkowanie pamięci).
+  // Na wolnej maszynie CI trwało to ponad 50 s, więc limit jest większy; sprawdzany skutek pozostaje ten sam.
+  const przeladowanie = page.waitForEvent('load', { timeout: 120_000 });
   await aktualizuj.click();
   await przeladowanie;
 

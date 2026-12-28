@@ -135,6 +135,14 @@ describe('wczytanie innego pacjenta (applyLoadedData) — kopia robocza karty be
     expect(korzen._vildaPersist.globals).not.toHaveProperty('wybranePal');
   });
 
+  it('ślad diety i strategii wybranych dla poprzedniej osoby znika razem z jej polami (P-SPOZYCIE-F5-DIETA)', () => {
+    const pola = ['dietLevel', 'reduceToggle', 'stabilizationToggle'], korzen = korzenPoPacjencieA(pola);
+    korzen._vildaPersist.globals.wybranaDieta = { dietLevel: 'light', strategia: 'reduction' };
+    expect(oknoFormularza(korzen).applyLoadedData(PACJENT_B)).toBe(true);
+    expect(zostaly(korzen, pola)).toEqual([]);
+    expect(korzen._vildaPersist.globals).not.toHaveProperty('wybranaDieta');
+  });
+
   it.each(Object.entries(POLA_KART))('%s: pola modułu znikają z byId i datasetById', (_modul, ids) => {
     const korzen = korzenPoPacjencieA();
     const win = oknoFormularza(korzen);
