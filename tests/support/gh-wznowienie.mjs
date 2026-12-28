@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { czekajNaPlanKonta } from './sesja-czekanie.mjs';
 
 /**
  * P-GH-WZNOWIENIE, część 2 — wspólne dane i pomocnicy specyfikacji gh-wznowienie-docpro.spec.mjs (komputer)
@@ -29,6 +30,7 @@ export async function zaloguj(page) {
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
 }
 
 // Jak w gh-punkty-charakterystyka: karta GH/IGF-1 z monitorem przeniesiona na wierzch strony DocPro.

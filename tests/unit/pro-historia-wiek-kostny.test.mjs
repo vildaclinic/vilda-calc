@@ -226,8 +226,9 @@ describe('okno „Sprawdź wcześniejsze pomiary”', () => {
   });
 
   it('bez wieku kostnego w dawnym zapisie i dla wpisu z leczenia GH odpowiedzi są jak dotąd', async () => {
-    expect((await otworz(pytania([{...pomiar}], [{...pomiar}]))).opcje).toEqual(['To jeden pomiar', 'To dwa pomiary']);
-    expect((await otworz(pytania([{...pomiar, boneAgeYears:9.5}], [{...pomiar}]))).opcje).toEqual(['To jeden pomiar', 'To dwa pomiary']);
+    const pro = {...pomiar, uid:'m-pro'}, dawny = {...pomiar, uid:'m-dawny'};
+    expect((await otworz(pytania([pro], [dawny]))).opcje).toEqual(['To jeden pomiar', 'To dwa pomiary']);
+    expect((await otworz(pytania([{...pro, boneAgeYears:9.5}], [dawny]))).opcje).toEqual(['To jeden pomiar', 'To dwa pomiary']);
     expect((await otworz(pytania([{...pomiar, height:132}], [{...pomiar}]))).opcje).toEqual(['Zachowaj tę wersję PRO', 'To dwa pomiary']);
     expect((await otworz(pytania([], [{...pomiar, boneAgeYears:9.5}]))).opcje).toEqual(['Przenieś pomiar do PRO', 'Pozostaw tylko w archiwum']);
     expect((await otworz(pytania([{...pomiar}], [{...pomiar, boneAgeYears:9.5, ghSync:true}]))).opcje).toEqual(['Pozostaw tylko w archiwum']);

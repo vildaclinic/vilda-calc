@@ -97,9 +97,10 @@ export const SIATKA_KALKULATORA_GH = Object.freeze({
 //   2026-12-16, z naprawą nocnej regresji jako pilnym zadaniem (jak pominięcie vilda_auth_ui.js niżej).
 // - SCENARIUSZE_OTYLOSCI (trzy siatki i wybrane scenariusze monitora DocPro, „Zaleceń”, Karty otyłości z dziennikiem
 //   i skoku Karta → monitor) idą, gdy PR zmienia kod otyłości (obesity_therapy_monitor.js, obesity_therapy.js,
-//   obesity_response_criteria.js, vilda_cykle_leczenia.js, od 2026-12-22 także odbiornik skoku vilda_skok_docpro.js)
-//   albo docpro.html. Wspólne pliki aplikacji z PLIKI siatek tej grupy nie uruchamiają: sam sejf zmienia się w 14,2%
-//   i 20,8% commitów audyt (od 2026-12-01 i od 2026-11-01), a wspólne pliki sprawdza lista podstawowa i nocna regresja.
+//   obesity_response_criteria.js, vilda_cykle_leczenia.js, od 2026-12-22 także odbiornik skoku vilda_skok_docpro.js,
+//   a od kroku 2b etapu 3 tabela leków vilda_otylosc_leki_dane.js) albo docpro.html. Wspólne pliki aplikacji z PLIKI
+//   siatek tej grupy nie uruchamiają: sam sejf zmienia się w 14,2% i 20,8% commitów audyt (od 2026-12-01 i od
+//   2026-11-01), a wspólne pliki sprawdza lista podstawowa i nocna regresja.
 // Częstość na commitach audyt (pierwszy rodzic, do 404d8c1d; od 2026-12-01: 155 commitów, od 2026-11-01: 371): siatki
 // monitora idą w 30,3% i 39,6% commitów (bez vilda_data_import_export.js i custom-fixes.js byłoby 23,2% i 33,2%), cała
 // grupa w 9,7% i 12,4%, siatka „Zaleceń” w 9,7% i 10,0%.
@@ -187,15 +188,21 @@ export const SCENARIUSZE_OTYLOSCI = Object.freeze({
     'otylosc-dziennik-karta.spec.mjs', 'otylosc-dziennik-karta-mobile.spec.mjs', 'karta-otylosc-cykle-rata-3.spec.mjs',
     'karta-otylosc-cykle-rata-4.spec.mjs', 'karta-leczenie-etap2.spec.mjs', 'status-dziennik.spec.mjs',
     'kotwica-okna-chpl.spec.mjs',
+    // Ocena od dawki we wpisach: ten sam termin w Karcie, w „+ Kontynuacja” i w „Postępach” (P-OTYLOSC-OCENA-DAWKA).
+    'otylosc-ocena-od-dawki.spec.mjs', 'otylosc-ocena-od-dawki-mobile.spec.mjs',
     // Strona główna z pomiarami od pacjenta — konsument dziennika (decyzja właściciela 2026-12-16).
     'otylosc-strona.spec.mjs',
     // Skok Karta → monitor DocPro i monitor w powłoce, gdy pacjent wraca do DocPro inną drogą (P-OTYLOSC-PORZADEK).
     'otylosc-skok-docpro.spec.mjs', 'otylosc-skok-lifetime.spec.mjs', 'otylosc-docpro-powloka.spec.mjs',
     // Formularz punktu po zmianie pacjenta na samodzielnej stronie DocPro (P-OTYLOSC-FORMULARZ-PACJENT).
     'otylosc-formularz-pacjent.spec.mjs', 'otylosc-formularz-pacjent-mobile.spec.mjs',
+    // Lek wpisu w monitorze: poprawka i „Dodaj ponownie” bez leku albo z lekiem spoza listy (P-OTYLOSC-MONITOR-LEK).
+    'otylosc-monitor-lek.spec.mjs',
+    // Zgoda na lek poza ChPL w „Zaleceniach” przy zmianie pacjenta (P-OTYLOSC-ZGODA-CHPL).
+    'otylosc-zgoda-poza-chpl.spec.mjs',
   ]),
   zrodla: zrodlaOtylosci('obesity_therapy_monitor.js', 'obesity_therapy.js', 'obesity_response_criteria.js',
-    'vilda_cykle_leczenia.js', 'vilda_skok_docpro.js', 'docpro.html'),
+    'vilda_otylosc_leki_dane.js', 'vilda_cykle_leczenia.js', 'vilda_skok_docpro.js', 'docpro.html'),
   dokumentyBezWersji: Object.freeze(['docpro.html']),
 });
 

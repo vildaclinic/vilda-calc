@@ -181,7 +181,7 @@ function fullEditorSerializer(hooks, original) {
   Object.assign(fields.A, { value: original.unit || '' });
   fields.A.style.display = '';
   Object.assign(fields.St, { value: original.norm || '' });
-  const initialization = between(auth, 'function Lh3EditorLabState(){', 'try{if(r.medication');
+  const initialization = between(auth, 'function Lh3EditorLabState(){', 'try{if(Gn_kontrola(r)');
   const branch = between(auth, 'else if(ae==="lab"){var ue={}', 'else Vt.medication=null,Vt.labResult=null;').slice(5);
   const runtime = new Function('r', 'fields', 'Lh3LabEditState', 'Lh3PreserveLabAfterEdit', `
     var {ht,P,L,A,St}=fields, st='__other__';
@@ -253,7 +253,7 @@ describe('LH/FSH editor edit-and-revert serialization', () => {
     const labState = hooks.editState('LH', '2', 'IU/L', '');
     const read = () => hooks.contextState(labState, 'lab', visit.checked, date.checked, value.value);
     const serializeDate = new Function('Dt', 'Xt', 'ce', `var Vt={},Et=72;
-      ${between(auth, 'var Ht="general";', 'var Qt=!!(r.medication')};return Vt.clinicalDateISO;`);
+      ${between(auth, 'var Ht="general";', 'var Qt=Gn_kontrola(r)')};return Vt.clinicalDateISO;`);
     const host = hooks.saved(new Element(), original);
     hooks.watch(host, original, [visit, date, value], read);
     visit.checked = false; visit.dispatch('change'); // visit -> general

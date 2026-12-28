@@ -237,20 +237,17 @@ test('pierwszy zapis w DocPro i poprawka na Start zachowują pozostałe pomiary'
   expect(visits[1].growth).toEqual(CHILDHOOD);
 });
 
-test('poprawka dawnego pomiaru przed pierwszym zapisem nowej wizyty: zapis wstrzymany, po cofnięciu przechodzi', async ({ page }) => {
+// P-SPOZYCIE-DOROSLY: nowa wizyta zapisuje wiersze „Wzrastania” z formularza, więc poprawka zmienia obie kopie, tak jak u dziecka.
+test('poprawka dawnego pomiaru przed pierwszym zapisem nowej wizyty trafia do obu kopii', async ({ page }) => {
   const { frame, id } = await open(page, teenager());
   await choosePatient(frame, 'Joanna');
   await startVisit(frame, 'new', { height: 165, weight: 60 });
   await intakeRow(frame, 10, 'height', 142);
   await settled(frame);
-  await runCardAction(frame, 'finish');
-  await expect(page.getByText('Dane tego samego pomiaru różnią się.').filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 });
-  expect(await saved(frame, id)).toHaveLength(1);
-
-  await intakeRow(frame, 10, 'height', 141);
-  await settled(frame);
   await finish(frame, id);
   const visits = await saved(frame, id);
+  const corrected = CHILDHOOD.map(row => row[0] === 120 ? [120, 142, ...row.slice(2)] : row);
   expect(visits).toHaveLength(2);
-  expect(visits[0]).toMatchObject({ weight: 60, growth: CHILDHOOD });
+  expect(visits[0]).toEqual({ weight: 60, growth: corrected, intake: corrected.map(row => row.slice(0, 3)) });
+  expect(visits[1].growth).toEqual(CHILDHOOD);
 });

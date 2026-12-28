@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test } from '../support/test-czas.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // Exercise the main patient form and ordinary AMH chart with fictional records.
 // No Tanner stage, assay, specimen or treatment history is inferred from age.
@@ -41,6 +42,7 @@ async function prepareMainPatient(page, age, width) {
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaDobAge &&
     typeof window.applyLoadedData === 'function' && !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await page.waitForFunction(() => {
     const state = window.vildaGetPersistAutosaveCoalescingSnapshot?.();
     return !window.__vildaPersistRestoring && (!state || !state.hasPendingSaveTimer &&

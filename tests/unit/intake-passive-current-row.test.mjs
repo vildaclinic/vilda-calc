@@ -2,8 +2,9 @@ import vm from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 import { appSrc, funkcjaZ, zrodlo } from '../support/silnik-bmi.mjs';
 
-function harness({ fallback = false, display = 'none', values = [] } = {}) {
-  const inputs = new Map(['age', 'ageMonths', 'weight', 'height', 'sex'].map(id => [id, new EventTarget()]));
+function harness({ fallback = false, display = 'none', values = [], basics = {}, bmiAdultFrom = 216 } = {}) {
+  const inputs = new Map(['age', 'ageMonths', 'weight', 'height', 'sex']
+    .map(id => [id, Object.assign(new EventTarget(), { value: String(basics[id] ?? '') })]));
   const rows = values.map(values => ({ querySelector: selector => ({ value: values[selector] ?? '' }) }));
   const card = { style: { display }, hidden: false };
   const document = {
@@ -17,6 +18,8 @@ function harness({ fallback = false, display = 'none', values = [] } = {}) {
   };
   for (const name of ['_syncAdvRowToIntake', '_syncIntakeRowToAdv', '_pairAdvancedAndIntakeRowsByOrder',
     'handleAdvancedMeasurementAdd', 'handleIntakeHistoryAdd', 'handleAdvancedMeasurementRowRemove', 'handleIntakeHistoryRowRemove']) win[name] = vi.fn();
+  // Granica dorosłego dla samego BMI: 18 lat, a w zespole Downa 20 lat. Historii spożycia nie dotyczy.
+  win.VildaBmi = { doroslyWgPacjenta: months => months >= bmiAdultFrom };
   win.window = win; win.globalThis = win;
   const context = vm.createContext(win);
   vm.runInContext(zrodlo('vilda_advanced_growth.js'), context);
@@ -24,8 +27,8 @@ function harness({ fallback = false, display = 'none', values = [] } = {}) {
     if (fallback && name === 'setupAdvancedIntakeLiveWiring') return otherwise();
     return win.VildaAdvancedGrowth[name](...args);
   };
-  for (const name of ['_intkRows', '_intakeRowHasAnyData', 'vildaUpdateIntakeCurrentRowFromBasicEvent',
-    '_getAdvIntakeLiveWiringOptions', 'setupAdvancedIntakeLiveWiring']) {
+  for (const name of ['_intkRows', '_intakeRowHasAnyData', '_getUserBasics',
+    'vildaUpdateIntakeCurrentRowFromBasicEvent', '_getAdvIntakeLiveWiringOptions', 'setupAdvancedIntakeLiveWiring']) {
     vm.runInContext(funkcjaZ(appSrc, name), context, { filename: `app.js:${name}` });
   }
   win.setupAdvancedIntakeLiveWiring();
@@ -51,6 +54,31 @@ describe.each([false, true])('passive intake current-row creation, fallback=%s',
     h.event();
     expect(h.update).toHaveBeenCalledOnce();
     expect(h.rows[0].querySelector('.intake-ht').value).toBe(height);
+  });
+
+  // P-SPOZYCIE-DOROSLY: pomiar osoby od 18. roku życia zaczyna historię także przy zamkniętej karcie.
+  it.each([
+    ['42 lata', { age: '42', height: '165', weight: '64' }, 1],
+    ['18 lat 0 miesięcy', { age: '18', height: '165', weight: '64' }, 1],
+    ['17 lat 11 miesięcy', { age: '17', ageMonths: '11', height: '165', weight: '64' }, 0],
+    ['14 lat', { age: '14', height: '160', weight: '50' }, 0],
+    ['dorosły bez masy', { age: '42', height: '165' }, 0],
+    ['dorosły bez wzrostu', { age: '42', weight: '64' }, 0],
+    ['dorosły z zerową masą', { age: '42', height: '165', weight: '0' }, 0],
+    ['bez wieku', { height: '165', weight: '64' }, 0],
+  ])('closed empty card, %s', (_, basics, calls) => {
+    const h = harness({ fallback, basics });
+    h.event('input');
+    expect(h.update).toHaveBeenCalledTimes(calls);
+    expect(h.card.style.display).toBe('none');
+  });
+
+  // Do 20 lat osoba z zespołem Downa ma BMI na siatce DS, ale „Wzrastanie” nie trzyma jej pomiarów już od 18 lat.
+  it('zespół Downa, 19 lat: pomiar zapisuje się jak u każdej osoby od 18 lat', () => {
+    const h = harness({ fallback, bmiAdultFrom: 240, basics: { age: '19', height: '150', weight: '55' } });
+    h.event('input');
+    expect(h.update).toHaveBeenCalledOnce();
+    expect(h.card.style.display).toBe('none');
   });
 
   it('updates an explicitly opened card and leaves the direct updater available', () => {

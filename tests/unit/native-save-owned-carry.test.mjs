@@ -1462,7 +1462,7 @@ describe('immediate native Save uses only the exact accepted main-session restor
       }).sort((a, b) => a.months - b.months);
 
       async function pairedStart({ mounted = true, accepted = { weight: 41.6 }, copy = row => row, copies, growthRows = [measurement],
-        foreign = [{ ...measurement, ...accepted }], edit, failed = false, start = restoredStart, size = {} } = {}) {
+        foreign = [{ ...measurement, ...accepted }], edit, failed = false, start = restoredStart, size = {}, replaced } = {}) {
         const intakes = copies || [other, copy({ months: 144, ...measurement })];
         const h = start({ prepare(value, source) {
           Object.assign(source.user, size);
@@ -1504,10 +1504,12 @@ describe('immediate native Save uses only the exact accepted main-session restor
         const save = h.vault.savePatient.getMockImplementation();
         // Lekarz wybiera „Przyjmij dane z bazy” dla tych pomiarów.
         const accept = measurements => h.vault.savePatient.mockImplementationOnce(async (payload, options) => {
-          const items = clone(measurements).map(pomiar => ({ gdzie: 'advanced', rodzaj: 'zmieniony', pomiar }));
-          vaultCopies(payload, items);
+          // Jak w bramie zapisu: „zmieniony” niesie też wersję z formularza, którą zastępuje.
           const rows = payload.advanced.data.measurements;
-          for (const { pomiar } of items) rows[rows.findIndex(row => row.uid === pomiar.uid)] = clone(pomiar);
+          const items = clone(measurements).map(pomiar => ({ gdzie: 'advanced', rodzaj: 'zmieniony', pomiar,
+            wZapisie: clone(rows.find(row => row.uid === (replaced || pomiar.uid))) }));
+          vaultCopies(payload, items);
+          for (const { pomiar, wZapisie } of items) rows[rows.findIndex(row => row.uid === wZapisie.uid)] = clone(pomiar);
           rows.sort((a, b) => a.ageMonths - b.ageMonths);
           if (failed) throw new Error('Fikcyjny błąd zapisu');
           // Prawdziwy sejf pyta o to tuż przed zapisem: wizyta ta sama, para zgodna (guardFirstVisitGrowth).
@@ -1548,6 +1550,18 @@ describe('immediate native Save uses only the exact accepted main-session restor
           expect(facts(copy.intake.history)).toEqual([expected]);
           expect(facts(copy.advanced.data.measurements)).toEqual([expected]);
         }
+      });
+
+      // P-BRAMA-WIEK-DZIEN: dawny pomiar dostał identyfikator w obu oknach, w każdym inny. Zostaje ten z bazy.
+      it('przyjęty pomiar z innym identyfikatorem: kopia w „Spożyciu” ma ten sam, także w następnym zapisie', async () => {
+        const next = 'fictional-elsewhere', { h, intakeRows } = await pairedStart({ accepted: { uid: next }, replaced: uid });
+        expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true, acceptedHistory: true });
+        expect(intakeRows.map(row => row.dataset.measurementUid)).toEqual([undefined, next]);
+        const paired = payload => [payload.advanced.data.measurements, payload.intake.history.filter(row => row.uid)].map(rows => rows.map(row => row.uid));
+        expect(h.win.intakeHistory.filter(row => row.uid).map(row => row.uid)).toEqual([next]);
+        expect(paired(h.main())).toEqual([[next], [next]]);
+        expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
+        expect(h.snapshots().map(paired)).toEqual([[[next], [next]], [[next], [next]]]);
       });
 
       // K13: Karta na drugim urządzeniu zmieniła pomiar i jego kopię bez identyfikatora.
@@ -2755,5 +2769,39 @@ describe('native patient-load menu presentation', () => {
       throw new Error('fictional native callback failure');
     })).toThrow('fictional native callback failure');
     expect(h.view()).toBeNull();
+  });
+});
+
+// P-BRAMA-WIEK-DZIEN: sejf nie otwiera pytania, którego lekarz by nie zobaczył. Zapis kończy się wtedy powodem zamiast czekać.
+describe('zapis, przy którym pytania o zmiany zrobione gdzie indziej nie widać', () => {
+  const warstwa = (css, { widoczna = true, menu = false, karta = false } = {}) => ({ css, id: css.startsWith('#') ? css.slice(1) : '',
+    closest: selector => menu && selector === '[data-vilda-chrome-drawer]' ? {} : null, matches: () => false,
+    querySelector: () => karta ? {} : null, getClientRects: () => widoczna ? [{}] : [] });
+  const ramka = (hidden, ...warstwy) => ({ hidden, matches: () => false, ownerDocument: {
+    querySelectorAll: css => warstwy.filter(item => css.split(', ').includes(item.css)) } });
+  const KONTO = '#vilda-auth-ui-root', OKNO = '[role="dialog"][aria-modal="true"]';
+
+  it.each([
+    ['widoczny formularz', () => ramka(false), false],
+    ['strona bez powłoki', () => null, false],
+    ['ukryty panel', () => ramka(true), true],
+    ['panel pod oknem powłoki', () => ramka(false, warstwa('dialog[open]')), true],
+    ['panel pod Kartą pacjenta otwartą w powłoce', () => ramka(false, warstwa(KONTO, { karta: true })), true],
+    ['zamknięta Karta w powłoce', () => ramka(false, warstwa(KONTO)), false],
+    ['niewidoczne okno w powłoce', () => ramka(false, warstwa(OKNO, { widoczna: false })), false],
+    ['menu powłoki, z którego lekarz właśnie zapisuje', () => ramka(false, warstwa(OKNO, { menu: true })), false],
+  ])('%s', async (_, frameElement, bezOkna) => {
+    const h = environment();
+    h.win.frameElement = frameElement();
+    h.win.VildaStatusBar = { pokaz: vi.fn(() => true), wyczysc() {} };
+    h.vault.savePatient.mockImplementationOnce(async (_, options) => {
+      expect(!!options.przyjeteZBazy.bezOkna).toBe(bezOkna);
+      throw Object.assign(new Error('Fikcyjna odmowa'), { code: 'MEASUREMENTS_CHANGED_ELSEWHERE', vildaSaveAborted: true });
+    });
+    expect(await h.save()).toEqual({ saved: false, reason: 'measurements-changed' });
+    expect(h.vault.savePatient).toHaveBeenCalledOnce();
+    expect(h.win.VildaStatusBar.pokaz.mock.calls.at(-1)[0].tekst).toBe('Nie zapisano wizyty, bo pomiary tego pacjenta zmieniono w innym oknie, ' +
+      'na innym urządzeniu albo przez synchronizację. Kliknij „Wróć do wizyty”, a potem „Zapisz zmiany”.');
+    expect(h.snapshots()).toEqual([]);
   });
 });

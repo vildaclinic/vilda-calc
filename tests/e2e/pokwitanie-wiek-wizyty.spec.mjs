@@ -1,5 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
+import { czekajNaOdtworzenieSesji, czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-POKWITANIE-WIZYTA (decyzja właściciela 2026-10-15): oś oceniona świadomie w tej wizycie
 // niesie wiek i datę wizyty, także gdy lekarz wpisze stadium przed wiekiem albo poprawi wiek
@@ -92,6 +92,7 @@ test('chip pacjenta w nagłówku pokazuje niezapisane zmiany po samym kliknięci
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI
     && window.VildaPubertyAssessmentState && typeof window.collectUserData === 'function'
     && !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await czekajNaOdtworzenieSesji(page);
   const id = await page.evaluate(async () => (await window.VildaVault.savePatient({
     name: 'Fikcyjny Aleksander', user: { lastName: 'Fikcyjny', firstName: 'Aleksander', sex: 'M', age: 12, ageMonths: 0, height: 150, weight: 40 }

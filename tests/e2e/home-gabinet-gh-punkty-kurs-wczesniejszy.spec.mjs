@@ -8,7 +8,7 @@ import { expect, test } from '../support/test-czas.mjs';
 import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import {
   BLOCK, DIALOG, HEADER, NATIVE, point, setup, newVisit, visitRow, finishVisit, openRetro, quiet, measure, showGhBlock, fill,
-  invalidFields
+  invalidFields, openEdit, openTreatment
 } from '../support/gh-punkty-karta-r3.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, viewport: { width: 1440, height: 1000 },
@@ -165,6 +165,153 @@ test('C (KC6 1–2): obecne leczenie bez Włączenia — w „Dodaj punkt wstecz
   expect(errors).toEqual([]);
 });
 
+// 5D 4 (decyzja właściciela 2026-12-23; plansza 5D-3): wcześniejszy kurs dodany pomyłkowo w tej wizycie usuwa się w całości
+// jednym przyciskiem — bez przyczyny i bez notatki. Kurs z punktem z wcześniejszej wizyty — odmowa jak dotąd.
+const USUNIETO = 'Usunięto kurs leczenia 6 l. 0 mies. – 8 l. 0 mies. (2 punkty). Wskaźniki przeliczone.';
+const LISTA_KURSU = ['Włączenie leczenia · 6 l. 0 mies. · 108,0\u00a0cm · 17,5\u00a0kg', 'Zakończenie leczenia · 8 l. 0 mies. · 121,0\u00a0cm · 23,0\u00a0kg'];
+const OBECNY = [['start', 10, 0], ['continue', 11, 0]];
+const Z_KURSEM = [...OBECNY, ['start', 6, 0], ['end', 8, 0]];
+const notatki = (frame, id) => frame.evaluate(async patientId => (await window.VildaVault.listPatientNotesForPatient(patientId)).length, id);
+async function dodajKurs(frame, { telefon = false } = {}) {
+  const dialog = await openCourse(frame, { telefon });
+  await sekcja(dialog, 'w', { lata: '6', miesiace: '0', wzrost: '108', masa: '17,5', dawka: '0,45' });
+  await sekcja(dialog, 'z', { lata: '8', miesiace: '0', wzrost: '121', masa: '23', dawka: '0,65' });
+  await dialog.getByRole('button', { name: 'Zapisz kurs' }).click();
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  await expect(frame.locator(BLOCK).locator('.vpt-ghp-status')).toHaveText(ZAPISANO, { timeout: 20_000 });
+  expect(await working(frame)).toEqual(Z_KURSEM);
+}
+const idWieku = (frame, lata) => frame.evaluate(y => window.VildaGhPunkty.wczytaj().find(p => p.ageYears === y).id, lata);
+// Tekst punktów kursu z twardą spacją przed jednostką — toHaveText nie odróżnia jej od zwykłej.
+const listaKursu = bar => bar.locator('.vpt-ghp-course-points li').evaluateAll(items => items.map(li => li.textContent));
+// Wiersze historii pomiarów z 6 l. i 8 l. (miesiące 72 i 96) w danych formularza Startu i w zapisanej wizycie.
+const pomiaryKursu = (frame, id, visitId) => frame.evaluate(async ({ id, visitId }) => {
+  const kurs = p => [...((p && p.intake && p.intake.history) || []), ...((p && p.advanced?.data?.measurements) || []), ...((p && p.growthBasic?.data?.measurements) || [])]
+    .filter(r => [72, 96].includes(Math.round(Number(r.ageMonths)))).map(r => [Math.round(Number(r.ageMonths)), Number(r.height)]);
+  const row = (await window.VildaVault.getPatientVisits(id)).find(r => r.visitId === visitId);
+  return { formularz: kurs(window.VildaDataImportExport.captureCurrentUserDataReadOnly()), wizyta: kurs(row?.payload) };
+}, { id, visitId });
+async function pasekUsuniecia(frame, lata) {
+  const dialog = await openEdit(frame, await idWieku(frame, lata));
+  await dialog.getByRole('button', { name: 'Usuń punkt' }).click();
+  const bar = dialog.getByRole('alertdialog', { name: 'Potwierdź usunięcie' });
+  await expect(bar).toBeVisible();
+  return { dialog, bar };
+}
+
+test('5D 4: kurs dodany w tej wizycie — „Usuń punkt” na Włączeniu usuwa cały kurs bez przyczyny i notatki; „Nie usuwaj” nic nie zmienia; po „Zakończ wizytę” bez zmian', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Kurs-Pomylkowy' });
+  const visitId = await newVisit(frame, id);
+  await dodajKurs(frame);
+  await expect.poll(async () => (await pomiaryKursu(frame, id, visitId)).wizyta, { timeout: 20_000 }).toEqual(expect.arrayContaining([[72, 108], [96, 121]]));
+  const { dialog, bar } = await pasekUsuniecia(frame, 6);
+  await expect(bar).toHaveAccessibleDescription(/^Usunąć cały kurs leczenia 6 l\. 0 mies\. – 8 l\. 0 mies\.\? Tego punktu nie da się usunąć osobno — kurs zostałby bez „Włączenia leczenia”\. Wszystkie jego punkty dodano w tej wizycie, więc znikną z listy\. Kurs od 10 l\. 0 mies\. zostaje bez zmian\. Pomiary tych punktów znikną z historii pomiarów\.$/);
+  expect(await listaKursu(bar)).toEqual(LISTA_KURSU);
+  await expect(bar.locator('fieldset, input, textarea')).toHaveCount(0);
+  await expect(bar.locator('.vpt-ghp-inv-buttons button')).toHaveText(['Nie usuwaj', 'Usuń cały kurs (2\u00a0punkty)']);
+  const keep = bar.getByRole('button', { name: 'Nie usuwaj' });
+  await expect(keep).toBeFocused();
+  await keep.click();
+  await expect(bar).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  expect(await working(frame)).toEqual(Z_KURSEM);
+
+  await dialog.getByRole('button', { name: 'Usuń punkt' }).click();
+  await bar.getByRole('button', { name: /^Usuń cały kurs/ }).click();
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  await expect(frame.locator(BLOCK).locator('.vpt-ghp-status')).toHaveText(USUNIETO, { timeout: 20_000 });
+  expect(await working(frame)).toEqual(OBECNY);
+  await expect.poll(() => savedPoints(frame, id, visitId), { timeout: 20_000 }).toEqual([['start', 131], ['continue', 137]]);
+  await expect.poll(() => pomiaryKursu(frame, id, visitId), { timeout: 15_000 }).toEqual({ formularz: [], wizyta: [] });
+
+  await finishVisit(frame, id);
+  expect(await savedPoints(frame, id, visitId)).toEqual([['start', 131], ['continue', 137]]);
+  expect((await pomiaryKursu(frame, id, visitId)).wizyta).toEqual([]);
+  await openTreatment(frame);
+  await expect(frame.locator(`${BLOCK} tbody tr[data-gh-point-id]`)).toHaveCount(2);
+  await expect(frame.locator(`${BLOCK} tbody tr.is-invalidated`)).toHaveCount(0);
+  expect(await notatki(frame, id)).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('5D 4: „Usuń punkt” na Zakończeniu — ten sam pasek bez „Połącz kursy”; nieudany zapis listy zostawia oba punkty, ponowna próba usuwa kurs', async ({ page }) => {
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Kurs-Pomylkowy-Zakonczenie' });
+  const visitId = await newVisit(frame, id);
+  await dodajKurs(frame);
+  const { dialog, bar } = await pasekUsuniecia(frame, 8);
+  await expect(bar).toHaveAccessibleDescription(/ — kursy leczenia stałyby się sprzeczne\. Wszystkie punkty tego kursu dodano w tej wizycie, więc znikną z listy\./);
+  expect(await listaKursu(bar)).toEqual(LISTA_KURSU);
+  await expect(bar).not.toContainText('połącz kursy', { ignoreCase: true });
+  // Fikcyjny błąd pamięci przeglądarki — tylko klucze listy GH.
+  await frame.evaluate(() => {
+    const P = window.VildaPersistence, st = P.getStorage(P.patientScopedStorageType ? P.patientScopedStorageType() : 'patient-scoped');
+    const proto = Object.getPrototypeOf(st), orig = proto.setItem;
+    window.__psuj = true;
+    proto.setItem = function (k) {
+      if (window.__psuj && String(k).indexOf('ghTherapyPoints') === 0) throw new Error('fikcyjny błąd zapisu (test)');
+      return orig.apply(this, arguments);
+    };
+  });
+  const confirm = bar.getByRole('button', { name: /^Usuń cały kurs/ });
+  await confirm.click();
+  await expect(dialog.locator('.vpt-ghp-alert')).toHaveText('Nie usunięto: przeglądarka nie zapisała listy punktów. Spróbuj ponownie.');
+  await expect(bar).toBeVisible();
+  await expect(confirm).toBeEnabled();
+  expect(await working(frame)).toEqual(Z_KURSEM);
+  await frame.evaluate(() => { window.__psuj = false; });
+  await confirm.click();
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  await expect(frame.locator(BLOCK).locator('.vpt-ghp-status')).toHaveText(USUNIETO, { timeout: 20_000 });
+  expect(await working(frame)).toEqual(OBECNY);
+  await expect.poll(() => savedPoints(frame, id, visitId), { timeout: 20_000 }).toEqual([['start', 131], ['continue', 137]]);
+  expect(await notatki(frame, id)).toBe(0);
+});
+
+test('5D 4: punkt kursu zmieniony, gdy pasek „Usuń cały kurs” był otwarty — odmowa „Nie usunięto: …”, lista bez zmian', async ({ page }) => {
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Kurs-Zmieniony' });
+  await newVisit(frame, id);
+  await dodajKurs(frame);
+  const { dialog, bar } = await pasekUsuniecia(frame, 6);
+  // Zmiana punktu tego kursu poza oknem (np. druga karta tej samej wizyty) — lista zapisana w tej samej pamięci.
+  await frame.evaluate(() => {
+    const A = window.VildaGhPunkty;
+    A.zapisz(A.wczytaj().map(p => p.ageYears === 8 ? { ...p, weight: 24 } : p));
+  });
+  await bar.getByRole('button', { name: /^Usuń cały kurs/ }).click();
+  await expect(dialog.locator('.vpt-ghp-alert')).toHaveText('Nie usunięto: punkty tego kursu zmieniły się, gdy okno było otwarte. Zamknij okno i otwórz je ponownie.');
+  expect(await working(frame)).toEqual(Z_KURSEM);
+});
+
+test('5D 4: kurs z punktem z wcześniejszej wizyty — „Usuń punkt” na Zakończeniu dodanym w tej wizycie daje odmowę jak dotąd, a „Unieważnij punkt” dalej wymaga przyczyny', async ({ page }) => {
+  // Zapisane wcześniej: Włączenie 6 l. i Kontynuacja 7 l.; w tej wizycie dochodzi Zakończenie 8 l. i nowe Włączenie 10 l.
+  const points = [point('fikc-5d-w6', 'start', 6, 0, 17.5, 108, 0.45), point('fikc-5d-k7', 'continue', 7, 0, 20, 115, 0.55)];
+  const { frame, id } = await setup(page, { points, firstName: 'Kurs-Mieszany' });
+  await newVisit(frame, id);
+  for (const values of [{ lata: '8', miesiace: '0', wzrost: '121', masa: '23', typ: 'end', dawka: '0,65' },
+    { lata: '10', miesiace: '0', wzrost: '141', masa: '33', typ: 'start', dawka: '0,8' }]) {
+    const retro = await openRetro(frame);
+    await fill(retro, values);
+    await retro.getByRole('button', { name: 'Zapisz punkt' }).click();
+    await expect(frame.locator(DIALOG)).toHaveCount(0);
+  }
+  const przed = [['start', 6, 0], ['continue', 7, 0], ['end', 8, 0], ['start', 10, 0]];
+  expect(await working(frame)).toEqual(przed);
+  const dialog = await openEdit(frame, await idWieku(frame, 8));
+  await dialog.getByRole('button', { name: 'Usuń punkt' }).click();
+  await expect(dialog.locator('.vpt-ghp-alert')).toHaveText(/^Nie usunięto: kursy leczenia stałyby się sprzeczne/);
+  await expect(dialog.getByRole('alertdialog')).toHaveCount(0);
+  expect(await working(frame)).toEqual(przed);
+  await dialog.getByRole('button', { name: 'Zamknij', exact: true }).first().click();
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  const wczesniejszy = await openEdit(frame, 'fikc-5d-w6');
+  await wczesniejszy.getByRole('button', { name: 'Unieważnij punkt' }).click();
+  const bar = wczesniejszy.getByRole('alertdialog', { name: 'Potwierdź unieważnienie' });
+  await expect(bar.getByRole('button', { name: 'Unieważnij cały kurs (3 punkty)' })).toBeVisible();
+  await expect(bar.getByRole('group', { name: 'Przyczyna unieważnienia (wymagana)' })).toBeVisible();
+});
+
 const { defaultBrowserType: _browser, ...iphone } = devices['iPhone 15 Pro'] || devices['iPhone 14 Pro'] || devices['iPhone 13'];
 test.describe('telefon', () => {
   test.use({ ...iphone });
@@ -209,5 +356,37 @@ test.describe('telefon', () => {
     await expect(frame.locator(DIALOG)).toHaveCount(0);
     await expect(frame.locator(BLOCK).locator('.vpt-ghp-status')).toHaveText(ZAPISANO, { timeout: 20_000 });
     expect(await working(frame)).toEqual([['start', 10, 0], ['continue', 11, 0], ['start', 6, 0], ['end', 8, 0]]);
+  });
+
+  test('telefon (5D 4): „Usuń cały kurs” — pasek mieści się na ekranach 320–390 px, przyciski ≥ 44 px i widoczne; obrót układu zostawia pasek', async ({ page }) => {
+    const { frame, id } = await setup(page, { points: POINTS, firstName: 'Kurs-Pomylkowy-Telefon', shell: true });
+    await openVisitAnalysis(frame, 'new');
+    await quiet(frame, id);
+    await measure(frame, '160.4', '47.6');
+    await quiet(frame, id);
+    await frame.locator(HEADER).getByRole('tab', { name: 'Przegląd', exact: true }).click();
+    await expect(frame.locator(NATIVE)).toBeVisible();
+    await frame.locator(`${NATIVE} .vhome-b1-mobile-select`).selectOption('treatment');
+    await showGhBlock(frame, 'Punkty leczenia');
+    await dodajKurs(frame, { telefon: true });
+    const { bar } = await pasekUsuniecia(frame, 6);
+    for (const [width, height] of [[320, 568], [360, 640], [390, 844], [667, 375], [390, 844]]) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(() => frame.evaluate(() => window.innerWidth)).toBe(width);
+      await expect(bar).toBeVisible();
+      const uklad = () => bar.evaluate(node => ({
+        przyciski: [...node.querySelectorAll('.vpt-ghp-inv-buttons button')].map(x => {
+          const r = x.getBoundingClientRect(), cel = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return { ok: r.height >= 43.5 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && (cel === x || x.contains(cel)),
+            miesci: x.scrollWidth <= x.clientWidth };
+        }),
+        wBok: document.documentElement.scrollWidth - innerWidth, tresc: node.scrollWidth - node.clientWidth }));
+      await expect.poll(uklad, { message: `${width} × ${height}` })
+        .toEqual({ przyciski: [{ ok: true, miesci: true }, { ok: true, miesci: true }], wBok: 0, tresc: 0 });
+    }
+    await bar.getByRole('button', { name: /^Usuń cały kurs/ }).click();
+    await expect(frame.locator(DIALOG)).toHaveCount(0);
+    await expect(frame.locator(BLOCK).locator('.vpt-ghp-status')).toHaveText(USUNIETO, { timeout: 20_000 });
+    expect(await working(frame)).toEqual(OBECNY);
   });
 });

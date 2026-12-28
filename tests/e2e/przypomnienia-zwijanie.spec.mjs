@@ -1,6 +1,7 @@
 import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 test.beforeEach(prepareFictionalPlan);
 
@@ -27,6 +28,7 @@ async function otworz(page, wpisy, previous = false) {
     HASLO,
   );
   await page.waitForFunction(() => window.VildaVault.isUnlocked());
+  await czekajNaPlanKonta(page);
   await page.evaluate(async (lista) => {
     const V = window.VildaVault;
     const p = (n) => String(n).padStart(2, '0');

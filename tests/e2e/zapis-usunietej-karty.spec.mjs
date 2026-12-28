@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-ZAPIS-USUNIETEJ (decyzja właściciela 2026-10-08, przegląd „co dalej po #518”, punkt A13) — zapis do karty, której
 // już nie ma, na prawdziwej przeglądarce w dwóch kartach.
@@ -35,6 +36,7 @@ async function regulamin(page) {
 async function gotowa(page) {
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await page.waitForFunction(() => typeof window.saveUserData === 'function'
     && typeof window.collectUserData === 'function' && Boolean(window.VildaAuthUI));
   await page.waitForTimeout(1200); // kaskady odtwarzania po starcie strony
@@ -203,15 +205,18 @@ test.describe('P-ZAPIS-USUNIETEJ — karta, która zniknęła przy pełnej synch
       await regulamin(pageB);
       await pageB.goto('/index.html', { waitUntil: 'load' });
       await pageB.waitForFunction(() => Boolean(window.VildaVault));
+      await pageB.evaluate(async (a) => {
+        if (!window.VildaVault.isUnlocked()) await window.VildaVault.unlockUser(a.userId, a.pw);
+      }, { userId, pw: HASLO });
+      await czekajNaPlanKonta(pageB);
       const ladunekB = await pageB.evaluate(async (a) => {
         const V = window.VildaVault;
-        if (!V.isUnlocked()) await V.unlockUser(a.userId, a.pw);
         await V.mergePatients(a.x, a.y);
         await new Promise((r) => { setTimeout(r, 20); });
         const s = (await V.getPatient(a.y)).snapshots.find((q) => q.snapshotId === a.sid);
         await V.updateSnapshotPayload(a.y, a.sid, { ...s.payload, user: { ...s.payload.user, weight: 18.5 } }, { preserveSavedAt: true });
         return JSON.parse(JSON.stringify(await V.exportSyncPayload()));
-      }, { userId, pw: HASLO, x, y, sid });
+      }, { x, y, sid });
       // A: poprawka tej wizyty w starej X (po scaleniu na B), formularz X z nowym pomiarem, pełna kopia B.
       await page.bringToFront();
       await page.evaluate(async (a) => {

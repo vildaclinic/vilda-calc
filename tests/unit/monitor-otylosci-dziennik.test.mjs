@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
+import { preparatyZalecen } from '../support/zalecenia-otylosci.mjs';
 
 // P-OTYLOSC-PORZADEK (decyzja właściciela 2026-12-22: „zrób to automatycznie, bez raportu”) — monitor DocPro i dziennik:
 //   • zmiana, której zapis się nie udał, zostaje na liście punktów i zapisuje się przy następnej okazji; dotąd znikała
@@ -148,8 +149,9 @@ function strona(wizyty = [PUNKTY], formularz = wizyty[0], notatki = [], zMagazyn
     leki: () => window.obesityTherapyPoints.map((p) => p.drug || ''),
     /** „Zapisz dane”: lista z formularza idzie do najnowszego zapisu wizyty. */
     async zapiszDane() { s.wizyty.unshift(kopia(window.obesityTherapyPoints)); await h.wczytaj(null); },
+    /** Bez dawki: atrapa listy leków nie ma opcji, a dawki bez leku monitor nie przyjmuje (M12, monitor-otylosci-lek.test.mjs). */
     async dodaj(typ, data, mies, masa, wzrost) {
-      Object.entries({ obesityAge: 13, obesityAgeMonths: mies, obesityWeight: masa, obesityHeight: wzrost, obesityDate: data, obesityDose: '2,4 mg / tydz.' })
+      Object.entries({ obesityAge: 13, obesityAgeMonths: mies, obesityWeight: masa, obesityHeight: wzrost, obesityDate: data, obesityDose: '' })
         .forEach(([id, v]) => { pole(id).value = String(v); });
       window.obesityAddTherapyPoint(typ);
       await chwila(5);
@@ -1440,11 +1442,9 @@ describe('odczyt, który się nie kończy, i edycja w toku', () => {
   // wśród opcji, więc te same leki muszą stać w znacznikach strony.
   it('lista leków na stronie ma te same pozycje co katalog leków', () => {
     const html = fs.readFileSync(path.join(ROOT, 'docpro.html'), 'utf8').match(/<select id="obesityMonDrug"[^>]*>([\s\S]*?)<\/select>/)[1];
-    const katalog = fs.readFileSync(path.join(ROOT, 'obesity_therapy.js'), 'utf8')
-      .replace(/\\u([0-9a-fA-F]{4})|\\x([0-9a-fA-F]{2})/g, (_, u, x) => String.fromCharCode(parseInt(u || x, 16)));
-    const leki = [...katalog.matchAll(/key:"([^"]+)",label:"([^"]+)"/g)].map((m) => [m[1], m[2]]);
+    const leki = preparatyZalecen().map((p) => [p.key, p.label]);
     expect(leki.length).toBeGreaterThan(0);
-    expect([...html.matchAll(/<option value="([^"]*)">([^<]*)<\/option>/g)].map((m) => [m[1], m[2]])).toEqual([['', '– wybierz –'], ...leki]);
+    expect([...html.matchAll(/<option value="([^"]*)"[^>]*>([^<]*)<\/option>/g)].map((m) => [m[1], m[2]])).toEqual([['', '– wybierz –'], ...leki]);
   });
 
   it('zapis u poprzedniego pacjenta zawiódł już po zmianie pacjenta: komunikat mówi, o kogo chodzi', async () => {

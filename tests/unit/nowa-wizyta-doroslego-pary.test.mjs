@@ -1,12 +1,13 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-// Nowa wizyta czyści masę, wzrost i obwody z poprzedniej wizyty (custom-fixes.js). Gdy archiwizacja pomiaru
-// powiązała już wiersze „Wzrastania” i „Szacowanego spożycia energii”, czyszczenie nie może zerować tej drugiej
-// tabeli: rozerwana para blokuje zapis wizyty. Przepływ w przeglądarce:
+// Nowa wizyta czyści masę, wzrost i obwody z poprzedniej wizyty (custom-fixes.js). To czynność aplikacji, nie edycja
+// lekarza, więc nie zeruje „Szacowanego spożycia energii”: wcześniejsze pomiary zostają, a rozerwana para z tabelą
+// „Wzrastania” nie blokuje zapisu wizyty. Przepływ w przeglądarce:
 // tests/e2e/gabinet-wizyta-doroslego-zapis.spec.mjs. Dane wyłącznie fikcyjne.
 const source = fs.readFileSync(new URL('../../custom-fixes.js', import.meta.url), 'utf8');
-const start = source.indexOf('if(direct&&visit&&statusChoiceCurrent()){\n  // The archive above');
+const start = source.lastIndexOf('if(direct&&visit&&statusChoiceCurrent()){',
+  source.indexOf('["weight","height","waistCm","hipCm"].forEach'));
 const end = source.indexOf('// P-WIEK-NOWY-POMIAR: pola nowej wizyty od razu', start);
 const code = source.slice(start, end);
 
@@ -61,11 +62,12 @@ describe('Nowa wizyta: programowe czyszczenie pomiarów a powiązana historia sp
   });
 
   it.each([['brak par', 0], ['brak potwierdzonego wczytania', null], ['strona bez kalkulatora', undefined]])(
-    'bez powiązanych pomiarów zostaje dotychczasowe działanie: %s', (_name, pairs) => {
+    'historia spożycia zostaje także bez powiązanych pomiarów: %s', (_name, pairs) => {
       const result = run({ fields: ADULT, pairs });
-      expect(result.events.map(event => event[3])).toEqual(Array(6).fill(false));
-      expect(result.removed).toEqual([]);
-      expect(result.window).not.toHaveProperty('__vildaSuspendIntakeUserReset');
+      expect(result.error).toBeNull();
+      expect(result.events.map(event => event[3])).toEqual(Array(6).fill(true));
+      expect(result.removed).toEqual([CURRENT_ROW]);
+      expect(result.window.__vildaSuspendIntakeUserReset).toBeUndefined();
     });
 
   // Starszy zapis bez historii spożycia: w tabeli są tylko wiersze utworzone przez aplikację.
@@ -77,11 +79,13 @@ describe('Nowa wizyta: programowe czyszczenie pomiarów a powiązana historia sp
     expect(result.window.__vildaSuspendIntakeUserReset).toBeUndefined();
   });
 
-  it.each([[false], [true]])('zapis z własną historią spożycia bez par (historia wzrastania: %s) działa jak dotąd', advanced => {
+  // P-SPOZYCIE-DOROSLY, „Zachowuj u dorosłych”: wcześniej taka tabela była opróżniana.
+  it.each([[false], [true]])('zapis z własną historią spożycia bez par (historia wzrastania: %s) zachowuje wcześniejsze pomiary', advanced => {
     const result = run({ fields: ADULT, pairs: 0, presence: { advanced, intake: true } });
-    expect(result.events.map(event => event[3])).toEqual(Array(6).fill(false));
-    expect(result.removed).toEqual([]);
-    expect(result.window).not.toHaveProperty('__vildaSuspendIntakeUserReset');
+    expect(result.error).toBeNull();
+    expect(result.events.map(event => event[3])).toEqual(Array(6).fill(true));
+    expect(result.removed).toEqual([CURRENT_ROW]);
+    expect(result.window.__vildaSuspendIntakeUserReset).toBeUndefined();
   });
 
   it('dziecko ma te pola już puste: nie ma zdarzeń i wiersz bieżący zostaje', () => {

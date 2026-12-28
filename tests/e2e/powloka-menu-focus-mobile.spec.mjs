@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-POWLOKA-MENU: rzeczywiste kliknięcia i klawiatura w hoście oraz standalone.
 // Wyłącznie fikcyjny sejf; bez zmian handlerów, atrap modali i testowania trybu gościa.
@@ -189,6 +190,7 @@ test('standalone 320 px reduced motion: blokada Dokumentów zostawia menu, Karta
   await szerokosc(page);
   await page.getByRole('button', { name: 'Zamknij menu', exact: true }).click();
   await zamkniete(page);
+  await czekajNaPlanKonta(page);
   await page.evaluate(async () => {
     const zapis = await window.VildaVault.savePatient({
       name: 'Fikcyjna Pacjentka Menu', sex: 'K', age: 5.5, height: 110, weight: 19,

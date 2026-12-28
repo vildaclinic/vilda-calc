@@ -1,6 +1,7 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaNotatkiPacjenta } from '../support/sejf-czekanie.mjs';
 import { czekajNaHistorie } from '../support/karta-czekanie.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // Rata C z audytu sekcji „Pacjenci": znaleziska P5 (Notatki) oraz P9/P10 (Historia).
 //
@@ -42,6 +43,7 @@ async function otworzZKontem(page) {
   await page.waitForFunction(
     () => !document.documentElement.classList.contains('vilda-auth-locked'),
   );
+  await czekajNaPlanKonta(page);
   await page.waitForFunction(() => Boolean(window.VildaAuthUI));
 }
 

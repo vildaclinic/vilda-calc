@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // Rata B z audytu sekcji „Pacjenci", znalezisko P3.
 //
@@ -41,6 +42,7 @@ async function otworzZKontem(page) {
   await page.waitForFunction(
     () => !document.documentElement.classList.contains('vilda-auth-locked'),
   );
+  await czekajNaPlanKonta(page);
   await page.waitForFunction(() => Boolean(window.VildaAuthUI) && typeof window.calcPercentileStats === 'function');
 }
 

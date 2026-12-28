@@ -350,23 +350,38 @@ describe('VildaVault.savePatientNote — payload statusu nie cofa danych z synch
 // pomiarowych kontroli (t_k1.mjs, t_k2.mjs, t_d9d.mjs, t_k3.mjs) na PRAWDZIWYCH plikach repo.
 
 /**
- * Wstrzykuje akcję lokalną DOKŁADNIE w okno migawki mergeSyncPayload: pierwsze wywołanie
- * adapter.listPatientNotesForUser zrobione przez merge zwraca listę sprzed akcji, a akcja
- * kończy się, zanim merge zdąży cokolwiek zapisać. Zwraca funkcję zdejmującą hak.
+ * Wstrzykuje akcję lokalną DOKŁADNIE w okno migawki mergeSyncPayload: merge ma już listę notatek i nagrobków
+ * sprzed akcji, a akcja kończy się, zanim merge zdąży cokolwiek zapisać. Zwraca funkcję zdejmującą hak.
+ *
+ * Listę notatek merge czyta dwa razy: najpierw we wstępnej kontroli (PatientPortablePreflightMerge), potem jako
+ * migawkę decyzji, tuż przed listą nagrobków. Hak stoi więc na liście nagrobków. Gdyby merge zaczął czytać notatki
+ * jeszcze raz po akcji, okno byłoby inne niż opisane — zdjęcie haka zgłasza to błędem zamiast po cichu osłabić test.
  */
 function wOknieMigawkiMerge(dev, akcja) {
   const adapter = dev.adapter;
-  const oryginal = adapter.listPatientNotesForUser.bind(adapter);
-  let uzbrojone = true;
-  adapter.listPatientNotesForUser = async function (userId) {
-    const migawka = await oryginal(userId);
-    if (uzbrojone) {
-      uzbrojone = false;
+  const lista = adapter.listPatientNotesForUser, nagrobki = adapter.listPatientNoteTombstonesForUser;
+  let stan = 'przed'; // przed → akcja → po
+  let odczytyPrzed = 0, odczytyPo = 0;
+  adapter.listPatientNotesForUser = function (...args) {
+    if (stan === 'przed') odczytyPrzed += 1;
+    if (stan === 'po') odczytyPo += 1;
+    return lista.apply(this, args);
+  };
+  adapter.listPatientNoteTombstonesForUser = async function (...args) {
+    const migawka = await nagrobki.apply(this, args);
+    if (stan === 'przed') {
+      stan = 'akcja';
       await akcja();
+      stan = 'po';
     }
     return migawka;
   };
-  return () => { adapter.listPatientNotesForUser = oryginal; };
+  return () => {
+    adapter.listPatientNotesForUser = lista;
+    adapter.listPatientNoteTombstonesForUser = nagrobki;
+    expect({ stan, poMigawce: odczytyPrzed > 0, odczytyPo }, 'akcja trafiła w okno migawki merge')
+      .toEqual({ stan: 'po', poMigawce: true, odczytyPo: 0 });
+  };
 }
 
 const maTombstone = (payload, id) =>
@@ -513,12 +528,13 @@ describe('VildaVault.mergeSyncPayload — sekcja krytyczna per notatka (K2, kont
       await B.vault.removePatientNote(created.id); // usunięcie na drugim urządzeniu
       const payload = await B.vault.exportSyncPayload();
 
-      // merge w tle na A + szybka akcja lekarza na tej samej wizycie (nieaktualny widok)
-      const merge = A.vault.mergeSyncPayload(payload);
-      const akcja = A.vault
-        .savePatientNote({ id: created.id, patientId: pid, completedAtISO: new Date().toISOString() })
-        .catch(() => null);
-      await Promise.all([merge, akcja]);
+      // merge w tle na A + szybka akcja lekarza na tej samej wizycie (nieaktualny widok), DOKŁADNIE w oknie migawki.
+      // Samo wystartowanie obu naraz nie gwarantuje okna: zapis zakończony, zanim merge odczyta notatki, jest zwykłą
+      // nowszą edycją i zgodnie z LWW wygrywa z usunięciem (jak w kontroli pozytywnej niżej).
+      const zdejmij = wOknieMigawkiMerge(A, () =>
+        A.vault.savePatientNote({ id: created.id, patientId: pid, completedAtISO: new Date().toISOString() }));
+      await A.vault.mergeSyncPayload(payload);
+      zdejmij();
 
       expect(await A.vault.getPatientNote(created.id), `próba ${proba}: usunięcie nie zostało cofnięte na A`).toBeFalsy();
       expect(maTombstone(await A.vault.exportSyncPayload(), created.id), `próba ${proba}: A niesie tombstone dalej`).toBe(true);

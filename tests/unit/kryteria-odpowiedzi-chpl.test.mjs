@@ -77,7 +77,10 @@ describe('Leki z TWARDYM nakazem odstawienia', () => {
     expect(ocen('Saxenda', 40, { weeksFromAnchor: 11, massPct: -1 }).status).toBe('before-window');
     // Te same 12 tygodni liczone od wlaczenia to jeszcze nie okno (4 tyg. zwiekszania dawki).
     expect(ocen('Saxenda', 40, { weeks: 12, massPct: -4.9 }).status).toBe('before-window');
-    expect(ocen('Saxenda', 40, { weeks: 16, massPct: -4.9 }).status).toBe('fail-stop');
+    // Z32 (2026-12-23): 16 tygodni od wlaczenia bez dawki 3,0 mg we wpisach to juz nie „odstawic”, tylko brak danych —
+    // pacjent mogl dojsc do 3,0 mg pozniej niz w schemacie.
+    expect(ocen('Saxenda', 40, { weeks: 16, weeksFromAnchor: 12, massPct: -4.9 }).status).toBe('fail-stop');
+    expect(ocen('Saxenda', 40, { weeks: 16, massPct: -4.9 }).status).toBe('insufficient-data');
   });
 
   it('naltrekson/bupropion: 16 tyg., ≥5 % początkowej masy, twardy stop', () => {
@@ -96,7 +99,9 @@ describe('Leki z TWARDYM nakazem odstawienia', () => {
     ['Saxenda', 40, 'massPct', 5], ['Mysimba', 40, 'massPct', 5], ['Wegovy', 15, 'bmiPct', 5], ['Saxenda', 15, 'bmiPct', 4], ['Saxenda', 9, 'bmiPct', 4],
   ])('%s, %i lat: redukcja równa progowi jest osiągnięta przy każdej parze mas, a o 0,1 kg mniejsza — nie', (lek, wiek, pole, prog) => {
     expect(grupa(lek, wiek).group.thresholdPct).toBe(prog);
-    const status = (przed, po) => ocen(lek, wiek, { weeks: 60, [pole]: ((po - przed) / przed) * 100 }).status;
+    // Z32 (2026-12-23): „odstawić” wymaga czasu na dawce podtrzymującej, więc podajemy go obok tygodni od włączenia
+    // (Mysimba ma okno od włączenia i tego pola nie czyta).
+    const status = (przed, po) => ocen(lek, wiek, { weeks: 60, weeksFromAnchor: 40, [pole]: ((po - przed) / przed) * 100 }).status;
     const rowne = [], tuzPonizej = [];
     for (let a = 400; a <= 1800; a += 1) if (!((a * (100 - prog)) % 100)) { // masy co 0,1 kg, obie dokładne
       const po = (a * (100 - prog)) / 100;
@@ -128,7 +133,9 @@ describe('Kryteria pediatryczne zostają nietknięte', () => {
     expect(ocen('Wegovy', 15, { weeksFromAnchor: 12, bmiPct: -5 }).status).toBe('pass');
     expect(ocen('Wegovy', 15, { weeksFromAnchor: 12, bmiPct: -4 }).status).toBe('fail-stop');
     expect(ocen('Wegovy', 15, { weeks: 12, bmiPct: -4 }).status).toBe('before-window');
-    expect(ocen('Wegovy', 15, { weeks: 28, bmiPct: -4 }).status).toBe('fail-stop');
+    // Z32 (2026-12-23): 28 tygodni od wlaczenia bez dawki 2,4 mg we wpisach to brak danych, a nie „odstawic”.
+    expect(ocen('Wegovy', 15, { weeks: 28, weeksFromAnchor: 12, bmiPct: -4 }).status).toBe('fail-stop');
+    expect(ocen('Wegovy', 15, { weeks: 28, bmiPct: -4 }).status).toBe('insufficient-data');
   });
 
   it.each([[8, 'saxenda-6-11'], [15, 'saxenda-12-17']])(

@@ -1,7 +1,7 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalAccount } from '../support/centile-live-fixture.mjs';
 import { openAnonymousForm } from '../support/gabinet-visit-navigation.mjs';
-import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
+import { czekajNaOdtworzenieSesji, czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-POKWITANIE-KONSUMENCI (decyzja właściciela 2026-10-15): konsumenci, które do tej pory
 // czytały tylko stary numer `tannerStage`, dostają typowaną oś G/Th ze wspólnej oceny
@@ -120,6 +120,7 @@ test('Karta Pacjenta pokazuje ostatni zapis G/Th/P z datą i wiekiem oceny', asy
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI && typeof window.collectUserData === 'function'
     && !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await czekajNaOdtworzenieSesji(page);
   const id = await page.evaluate(async () => (await window.VildaVault.savePatient({
     name: 'Fikcyjna Karolina', user: { lastName: 'Fikcyjna', firstName: 'Karolina', sex: 'F', age: 12, ageMonths: 0, height: 150, weight: 40,

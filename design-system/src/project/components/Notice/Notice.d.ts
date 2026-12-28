@@ -10,7 +10,7 @@ export interface NoticeProps {
    * - "diet-danger"  → class="diet-warning" (1.5rem, --danger)
    * - "centile"      → class="centile-warning" (--danger) | "centile-monitor-warning" (--notice-orange)
    * - "gh-test"      → class="gh-test-warning" (1.25rem, --danger)
-   * - "intake"       → class="intake-alert warn" | "intake-alert danger" wewnątrz #intakeResults
+   * - "intake"       → class="intake-alert warn" | "intake-alert danger" | "intake-alert info" wewnątrz #intakeResults
    * - "professional" → class="professional-message" (#ce0000)
    * - "growth-panel" → class="adv-growth-profile-warning" (panel bursztynowy, promień 14px)
    * - "diet-info"    → class="diet-info-note" (efektywnie czarny tekst bez tła)

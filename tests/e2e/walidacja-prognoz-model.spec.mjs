@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // Etap 2a „Walidacji prognoz" (decyzja właściciela 2026-09-15). Karta liczyła prognozy czterema
 // surowymi silnikami, omijając kartę zaawansowaną: nie mierzyła konsensusu, nie znała Blum/ISS,
@@ -26,6 +27,7 @@ async function otworzZPacjentem(page) {
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await page.waitForFunction(() => Boolean(window.VildaGrowthPredictionValidationModel)
     && Boolean(window.VildaGrowthCardC) && typeof window.calcPercentileStats === 'function');
 

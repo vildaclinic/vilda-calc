@@ -69,7 +69,14 @@ export async function waitForCalculatorReady(scope) {
     window.clcrIsResetting !== true);
 }
 
-export async function installMemoryVault(scope, { patientId = PATIENT_ID, select = true } = {}) {
+// The facade appears without the sign-in screen. In the app a sign-in first
+// clears what the guest entered (resetAppSessionState); otherwise the guest's
+// draft blocks saving and the question about it covers the page.
+export async function installMemoryVault(scope, { patientId = PATIENT_ID, select = true, clearGuest = false } = {}) {
+  if (clearGuest) {
+    await scope.evaluate(() => window.VildaDataImportExport.clearAllData());
+    await scope.waitForFunction(() => window.clcrIsResetting !== true);
+  }
   await scope.evaluate(zainstalujFasade, { pid: patientId, otherId: OTHER_PATIENT_ID, patient: PATIENT, shouldSelect: select });
 }
 

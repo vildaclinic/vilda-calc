@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 test.beforeEach(prepareFictionalPlan);
 
@@ -41,6 +42,7 @@ async function kontoChmurowe(page, baseURL) {
     return vault.isCloudOnlyMode() && vault.isCloudOnlyAdapterActive();
   }, HASLO);
   expect(chmurowy, 'konto w trybie chmurowym').toBe(true);
+  await czekajNaPlanKonta(page);
 }
 
 test('bez potwierdzenia PRO odmowa założenia konta chmurowego nie pozostawia sesji ani konta', async ({ page, baseURL }) => {

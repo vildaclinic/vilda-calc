@@ -1,0 +1,375 @@
+import { describe, expect, it } from 'vitest';
+import { loadBrowserScript } from '../support/load-browser-script.mjs';
+
+// P-LACZENIE-POMIAROW (decyzje właściciela z 2026-12-24): takie same pomiary przy łączeniu dwóch kart
+// jednej osoby i przy zapisie na zmienionej wersji. Prawdziwy sejf w pamięci, prawdziwa kryptografia
+// i prawdziwe tempo wzrastania. Dane wyłącznie FIKCYJNE.
+
+function pamiec() {
+  const m = Object.create(null);
+  return {
+    getItem: k => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: k => { delete m[k]; },
+    key: i => Object.keys(m)[i] || null, get length() { return Object.keys(m).length; },
+  };
+}
+
+let licznik = 0;
+async function konto(tryb = 'pro') {
+  const win = {
+    crypto: globalThis.crypto, TextEncoder, TextDecoder, btoa: globalThis.btoa, atob: globalThis.atob,
+    localStorage: pamiec(), sessionStorage: pamiec(),
+    setTimeout: setTimeout.bind(globalThis), clearTimeout: clearTimeout.bind(globalThis),
+    addEventListener() {}, removeEventListener() {},
+    document: { addEventListener() {}, removeEventListener() {}, hidden: false },
+  };
+  win.window = win; win.self = win; win.top = win;
+  for (const plik of ['vilda_crypto.js', 'vilda_vault.js', 'vilda_tempo_wzrastania.js']) loadBrowserScript(plik, win);
+  const v = win.VildaVault;
+  v.setStorageAdapter(v.createInMemoryAdapter());
+  licznik += 1;
+  await v.createUser(`Lacz#Pomiary2026!${licznik}`, { label: 'test', iterations: 10000 });
+  win.VildaGrowthMode = { pro: () => tryb === 'pro', free: () => tryb === 'free' };
+  return { v, win };
+}
+
+// Dwie wersje z tej samej milisekundy nie mają ustalonej kolejności (opis w scalanie-duplikatow.test.mjs).
+const odstep = () => new Promise(r => { setTimeout(r, 5); });
+const wiersz = (ageMonths, height, weight, reszta) => ({ ageMonths, ageYears: ageMonths / 12, height, weight, ...reszta });
+const D = wiersz(104, 129, 26);
+const SERIA = [wiersz(80, 118, 21), D, wiersz(126, 137, 31)];
+const zUid = przed => SERIA.map((row, k) => ({ ...row, uid: przed + k }));
+const karta = (measurements, user) => ({
+  name: 'Fikcyjna Ewa',
+  user: { lastName: 'Fikcyjna', firstName: 'Ewa', sex: 'K', age: 11, ageMonths: 6, height: 140, weight: 34, ...user },
+  advanced: { data: { measurements: structuredClone(measurements) } },
+});
+const pomiary = payload => payload.advanced.data.measurements;
+const miesiace = payload => pomiary(payload).map(row => row.ageMonths);
+const glowa = async (v, id) => (await v.getPatient(id)).snapshots[0].payload;
+const tempo = (win, payload) => win.VildaTempoWzrastania.policz(win.VildaGrowthHistory.tempoMeasurements(payload),
+  { ageMonths: 138, height: 140, uid: 'biezacy' }, 'K', {})?.cmPerYear ?? null;
+
+// Łączy dwie zapisane karty tak jak „Zostaw ten, scal pozostałe”: `stara` znika, `zostaje` jest celem.
+async function polacz(stara, zostaje, tryb) {
+  const { v, win } = await konto(tryb);
+  const a = await v.savePatient(karta(stara), { dedup: false });
+  await odstep();
+  const b = await v.savePatient(karta(zostaje, { dobISO: '2015-02-10' }), { dedup: false, forceNew: true });
+  await odstep();
+  expect(b.patientId).not.toBe(a.patientId);
+  const wynik = await v.mergePatients(a.patientId, b.patientId);
+  const osoba = await v.getPatient(b.patientId);
+  return { v, win, wynik, id: b.patientId, wersje: osoba.snapshots.map(s => s.payload), po: osoba.snapshots[0].payload };
+}
+const wiersze = async (stara, zostaje) => pomiary((await polacz(stara, zostaje)).po);
+
+describe('P-LACZENIE-POMIAROW • łączenie dwóch kart w PRO', () => {
+  for (const [opis, stara, zostaje] of [
+    ['bez identyfikatorów', SERIA, SERIA],
+    ['po „Sprawdź pomiary” w obu kartach', zUid('m-review-a'), zUid('m-review-b')],
+    ['z identyfikatorami nadanymi przy odczycie zgodnej kopii', zUid('m-para-a'), zUid('m-para-b')],
+    ['sprawdzona tylko dawna karta', zUid('m-review-a'), SERIA],
+    ['sprawdzona tylko karta, która zostaje', SERIA, zUid('m-review-b')],
+    ['z tymi samymi identyfikatorami', zUid('m-a'), zUid('m-a')],
+    ['w dawnej karcie wpisane ponownie lub poprawione', zUid('m-a'), SERIA],
+    ['w karcie, która zostaje, wpisane ponownie lub poprawione', SERIA, zUid('m-b')],
+    ['sprawdzone w dawnej, wpisane ponownie w tej, która zostaje', zUid('m-review-a'), zUid('m-b')],
+  ]) {
+    it(`80, 104 i 126 mies. w obu kartach, ${opis}: zostają trzy pomiary i tempo 3,0 cm/rok`, async () => {
+      const { v, win, wynik, id, po, wersje } = await polacz(stara, zostaje);
+      expect(miesiace(po)).toEqual([80, 104, 126]);
+      expect(wynik.rowsAdded).toBe(0);
+      expect(tempo(win, po)).toBe(tempo(win, karta(SERIA)));
+      expect(tempo(win, po)).toBeCloseTo(3, 5);
+      // Historia pokazuje każdy pomiar raz, a obie dawne wersje zostają w karcie bez zmian.
+      const os = (await v.listPatientTimelineEvents(id)).filter(e => e.type === 'measurement').map(e => e.ageMonths);
+      expect(os).toEqual([138, 126, 104, 80]);
+      expect(wersje).toHaveLength(3);
+      for (const przed of [stara, zostaje]) {
+        expect(wersje.slice(1).map(p => pomiary(p).map(row => row.uid))).toContainEqual(przed.map(row => row.uid));
+      }
+    });
+  }
+
+  it('pomiary, które są tylko w jednej karcie, przechodzą do wspólnej', async () => {
+    const { po, wynik } = await polacz([...SERIA, wiersz(92, 124, 23)], [D, wiersz(115, 133, 28)]);
+    expect(miesiace(po)).toEqual([80, 92, 104, 115, 126]);
+    expect(wynik.rowsAdded).toBe(3);
+  });
+
+  for (const [ile, jedna, druga] of [[2, 2, 1], [2, 1, 2], [2, 2, 2], [3, 3, 1], [1, 1, 1]]) {
+    it(`takie same pomiary ${jedna} i ${druga}: zostaje ${ile}`, async () => {
+      expect(await wiersze(Array(jedna).fill(D), Array(druga).fill(D))).toEqual(Array(ile).fill(D));
+      const uid = (n, przed) => Array.from({ length: n }, (_, k) => ({ ...D, uid: `m-review-${przed}${k}` }));
+      expect(await wiersze(uid(jedna, 'a'), uid(druga, 'b'))).toHaveLength(ile);
+    });
+  }
+
+  for (const [opis, inny] of [
+    ['masa 26 i 26,1 kg', { weight: 26.1 }], ['wzrost 129 i 129,5 cm', { height: 129.5 }],
+    ['masa tylko w jednej karcie', { weight: null }], ['dzień badania tylko w jednej karcie', { dateISO: '2023-10-03' }],
+    ['inny miesiąc', { ageMonths: 105, ageYears: 105 / 12 }], ['punkt leczenia tylko w jednej karcie', { ghId: 'gh-1' }],
+  ]) {
+    it(`${opis}: zostają oba pomiary`, async () => {
+      expect(await wiersze([{ ...D, ...inny }], [D])).toHaveLength(2);
+      expect(await wiersze([D], [{ ...D, ...inny }])).toHaveLength(2);
+    });
+  }
+
+  it('dwa różne dni o tych samych wartościach zostają, ten sam dzień łączy się w jeden pomiar', async () => {
+    const dnia = dateISO => ({ ...D, dateISO });
+    expect(await wiersze([dnia('2023-10-03')], [dnia('2023-10-17')])).toEqual([dnia('2023-10-17'), dnia('2023-10-03')]);
+    expect(await wiersze([dnia('2023-10-03')], [dnia('2023-10-03')])).toEqual([dnia('2023-10-03')]);
+  });
+
+  it('wiek kostny tylko w jednej karcie uzupełnia pomiar, dwa różne zostawiają oba', async () => {
+    const wk = boneAgeYears => ({ ...D, boneAgeYears });
+    expect(await wiersze([wk(8)], [D])).toEqual([wk(8)]);
+    expect(await wiersze([D], [wk(8)])).toEqual([wk(8)]);
+    expect((await wiersze([wk(8)], [wk(8.5)])).map(row => row.boneAgeYears)).toEqual([8.5, 8]);
+    // Pełna zgodność ma pierwszeństwo, więc kolejność wierszy niczego nie zmienia.
+    for (const stara of [[wk(8), D], [D, wk(8)]]) for (const zostaje of [[D, wk(8)], [wk(8), D]]) {
+      expect((await wiersze(stara, zostaje)).map(row => row.boneAgeYears ?? null).sort()).toEqual([8, null]);
+    }
+  });
+
+  it('komentarz tylko w jednej karcie zostaje przy pomiarze, dwa różne zostawiają oba', async () => {
+    const opis = arrowComment => ({ ...D, arrowEnabled: true, arrowComment });
+    expect(await wiersze([opis('Fikcyjny komentarz A')], [D])).toEqual([opis('Fikcyjny komentarz A')]);
+    expect((await wiersze([opis('Fikcyjny komentarz A')], [opis('Fikcyjny komentarz B')])).map(row => row.arrowComment))
+      .toEqual(['Fikcyjny komentarz B', 'Fikcyjny komentarz A']);
+  });
+
+  it('kolejność wierszy w tabelach nie zmienia wyniku, a żaden wiek kostny ani komentarz nie ginie', async () => {
+    const wk = { ...D, boneAgeYears: 8 }, a = { ...D, arrowEnabled: true, arrowComment: 'A' }, b = { ...a, arrowComment: 'B' };
+    const obraz = lista => lista.map(row => `${row.boneAgeYears ?? '-'}/${row.arrowComment || '-'}`).sort();
+    const wynik = obraz(await wiersze([wk], [a, b]));
+    expect(wynik).toEqual(['-/B', '8/A']);
+    expect(obraz(await wiersze([wk], [b, a]))).toEqual(wynik);
+    const odwrotnie = obraz(await wiersze([a, b], [wk]));
+    expect(odwrotnie).toEqual(['-/B', '8/A']);
+    expect(obraz(await wiersze([b, a], [wk]))).toEqual(odwrotnie);
+  });
+
+  it('dawny pomiar łączy się z taką samą kopią wpisaną ponownie lub poprawioną i przejmuje jej identyfikator', async () => {
+    const u = uid => (uid ? { ...D, uid } : D);
+    for (const wlasny of ['m-11111111-1111-4111-8111-111111111111', 'm-archive-22222222', 'm-visit-33333333']) {
+      for (const dawny of [undefined, 'm-review-b', 'm-para-b']) {
+        expect(await wiersze([u(wlasny)], [u(dawny)])).toEqual([u(wlasny)]);
+        expect(await wiersze([u(dawny)], [u(wlasny)])).toEqual([u(wlasny)]);
+        // Inny dzień, wzrost albo masa: zostają oba.
+        for (const inny of [{ dateISO: '2023-10-03' }, { height: 129.5 }, { weight: 26.1 }]) {
+          expect(await wiersze([{ ...u(wlasny), ...inny }], [u(dawny)])).toHaveLength(2);
+        }
+      }
+    }
+  });
+
+  it('dwa różne identyfikatory nadane przy wpisaniu lub poprawce to nadal dwa pomiary', async () => {
+    const po = await wiersze([{ ...D, uid: 'm-1' }], [{ ...D, uid: 'm-2' }]);
+    expect(po.map(row => row.uid)).toEqual(['m-2', 'm-1']);
+  });
+
+  it('kopia wpisana ponownie też łączy się sztuka za sztukę', async () => {
+    const u = uid => ({ ...D, uid });
+    expect(await wiersze([u('m-1'), u('m-2')], [D])).toHaveLength(2);
+    expect(await wiersze([D, D], [u('m-1')])).toHaveLength(2);
+    // Każda karta ma dwa pomiary, więc zostają dwa, w dowolnej kolejności wierszy.
+    for (const stara of [[D, u('m-1')], [u('m-1'), D]]) for (const zostaje of [[D, u('m-2')], [u('m-2'), D]]) {
+      expect((await wiersze(stara, zostaje)).map(row => row.uid).sort()).toEqual(['m-1', 'm-2']);
+    }
+  });
+
+  it('wiek kostny dopisany przy poprawce zostaje przy połączonym pomiarze', async () => {
+    const poprawiony = { ...D, uid: 'm-1', boneAgeYears: 8 };
+    expect(await wiersze([poprawiony], [D])).toEqual([poprawiony]);
+    expect(await wiersze([D], [poprawiony])).toEqual([poprawiony]);
+  });
+
+  it('pomiar o tym samym identyfikatorze nie zabiera pary innemu', async () => {
+    // „m-review-a” to ten sam pomiar w obu kartach, więc drugi wiersz bez identyfikatora nie ma pary.
+    const u = { ...D, uid: 'm-review-a' };
+    expect((await wiersze([u, D], [u])).map(row => row.uid)).toEqual(['m-review-a', undefined]);
+    expect((await wiersze([D, u], [u, D])).map(row => row.uid)).toEqual(['m-review-a', undefined]);
+  });
+
+  it('w Free reguła się nie zmienia: takie same wiek, wzrost i masa to jeden pomiar', async () => {
+    const { po } = await polacz([D, wiersz(80, 118, 21)], [D, D], 'free');
+    expect(miesiace(po)).toEqual([80, 104, 104]);
+    expect(miesiace((await polacz([D, D], [wiersz(80, 118, 21)], 'free')).po)).toEqual([80, 104]);
+  });
+});
+
+describe('P-LACZENIE-POMIAROW • punkty leczenia, spożycie i bieżący pomiar po połączeniu', () => {
+  const punkt = uid => ({ id: 'gh-fikcyjny-1', ageYears: 8, ageMonths: 8, height: 129, weight: 26, ...(uid && { measurementUid: uid }) });
+  const zPunktem = (uid, punkty, user) => ({
+    ...karta([SERIA[0], { ...D, ...(uid && { uid }) }, SERIA[2]], user), ghTherapyPoints: punkty.map(punkt),
+  });
+  async function para(stara, zostaje) {
+    const { v, win } = await konto();
+    const a = await v.savePatient(stara, { dedup: false });
+    await odstep();
+    const b = await v.savePatient(zostaje, { dedup: false, forceNew: true });
+    await odstep();
+    const wczytana = await glowa(v, a.patientId);
+    await v.mergePatients(a.patientId, b.patientId);
+    await odstep();
+    return { v, win, a: a.patientId, b: b.patientId, wczytana };
+  }
+  // Historia i tempo pokazują każdy pomiar raz, a każdy punkt leczenia wskazuje wiersz tabeli.
+  async function sprawdz(v, win, id) {
+    const po = await glowa(v, id), uidy = pomiary(po).map(row => row.uid);
+    expect(miesiace(po)).toEqual([80, 104, 126]);
+    expect(win.VildaGrowthHistory.tempoMeasurements(po).map(row => row.ageMonths)).toEqual([80, 104, 126]);
+    expect((await v.listPatientTimelineEvents(id)).filter(e => e.type === 'measurement').map(e => e.ageMonths))
+      .toEqual([138, 126, 104, 80]);
+    expect(po.ghTherapyPoints).toHaveLength(1);
+    const [{ measurementUid }] = po.ghTherapyPoints;
+    if (measurementUid) expect(uidy).toContain(measurementUid);
+    return po;
+  }
+
+  const UKLADY = [
+    ['sprawdzone w obu, punkt w dawnej', 'm-review-a', 'm-review-b', ['m-review-a'], []],
+    ['sprawdzone w obu, punkt w tej, która zostaje', 'm-review-a', 'm-review-b', [], ['m-review-b']],
+    ['sprawdzone w obu, ten sam punkt w obu', 'm-review-a', 'm-review-b', ['m-review-a'], ['m-review-b']],
+    ['poprawiony w dawnej, punkt w tej, która zostaje', 'm-1', 'm-review-b', [], ['m-review-b']],
+    ['poprawiony w dawnej, ten sam punkt w obu', 'm-1', 'm-review-b', ['m-1'], ['m-review-b']],
+    ['wpisany ponownie w tej, która zostaje, punkt w dawnej', 'm-review-a', 'm-2', ['m-review-a'], []],
+    ['wpisany ponownie w tej, która zostaje, punkt tamże', undefined, 'm-2', [], ['m-2']],
+  ];
+  for (const [opis, stara, zostaje, wStarej, wZostaje] of UKLADY) {
+    it(`${opis}: punkt wskazuje pomiar, który został`, async () => {
+      const { v, win, b } = await para(zPunktem(stara, wStarej), zPunktem(zostaje, wZostaje, { dobISO: '2015-02-10' }));
+      await sprawdz(v, win, b);
+    });
+
+    // Karta scalona w innym oknie: formularz, który ją trzymał, ponawia zapis do wspólnej karty (P-ZAPIS-USUNIETEJ).
+    it(`${opis}: ponowiony zapis dawnej karty nie dopisuje połączonego pomiaru`, async () => {
+      const dob = { dobISO: '2015-02-10' };
+      const { v, win, a, b, wczytana } = await para(zPunktem(stara, wStarej, dob), zPunktem(zostaje, wZostaje, dob));
+      const form = structuredClone(wczytana);
+      form.user.weight = 34.5;
+      await expect(v.savePatient(structuredClone(form), { patientId: a, dedup: false, baselinePayload: wczytana }))
+        .rejects.toMatchObject({ code: 'PATIENT_DELETED', mergedIntoPatientId: b });
+      const przed = structuredClone(wczytana);
+      await v.savePatient(form, { patientId: b, dedup: false, baselinePayload: wczytana, dolaczPoScaleniu: a });
+      expect(wczytana).toEqual(przed);
+      expect((await sprawdz(v, win, b)).user.weight).toBe(34.5);
+    });
+  }
+
+  async function ponow(stara, zostaje, zmien) {
+    const dob = { dobISO: '2015-02-10' };
+    const { v, a, b, wczytana } = await para(karta(stara, dob), karta(zostaje, dob));
+    const form = structuredClone(wczytana);
+    zmien(pomiary(form));
+    await v.savePatient(form, { patientId: b, dedup: false, baselinePayload: wczytana, dolaczPoScaleniu: a });
+    return pomiary(await glowa(v, b));
+  }
+  const a = { ...D, uid: 'm-review-a' }, b = { ...D, uid: 'm-review-b' };
+
+  it('ponowiony zapis: poprawka i usunięcie z formularza zostają, a wspólna karta oddaje wiek kostny', async () => {
+    for (const [stary, nowy] of [[a, b], [D, { ...D, uid: 'm-2' }], [a, { ...D, uid: 'm-2' }]]) {
+      expect((await ponow([stary], [nowy], rows => { rows[0].height = 130; })).map(row => row.height)).toEqual([130]);
+      expect(miesiace({ advanced: { data: { measurements: await ponow([stary, SERIA[2]], [nowy, SERIA[2]], rows => { rows.shift(); }) } } }))
+        .toEqual([126]);
+      const [zostal, ...wiecej] = await ponow([stary], [{ ...nowy, boneAgeYears: 8 }], () => {});
+      expect([zostal.boneAgeYears, wiecej]).toEqual([8, []]);
+    }
+  });
+
+  it('ponowiony zapis: inny wiek kostny wpisany w formularzu niczego nie nadpisuje', async () => {
+    const po = await ponow([a], [{ ...b, boneAgeYears: 8 }], rows => { rows[0].boneAgeYears = 9; });
+    expect(po.map(row => row.boneAgeYears).sort()).toEqual([8, 9]);
+  });
+
+  it('historia spożycia i bieżący pomiar wskazują pomiar, który został', async () => {
+    const intake = uid => ({ history: [{ months: 104, ageMonths: 104, height: 129, weight: 26, uid }] });
+    const stara = { ...karta([{ ...D, uid: 'm-1' }]), intake: intake('m-1') };
+    const zostaje = { ...karta([b], { dobISO: '2015-02-10' }), intake: intake('m-review-b') };
+    const obie = await para(stara, zostaje);
+    expect((await glowa(obie.v, obie.b)).intake.history.map(row => row.uid)).toEqual(['m-1']);
+    // Historia spożycia przeniesiona z dawnej karty.
+    const przeniesiona = await para({ ...karta([a]), intake: intake('m-review-a') }, karta([b], { dobISO: '2015-02-10' }));
+    expect((await glowa(przeniesiona.v, przeniesiona.b)).intake.history.map(row => row.uid)).toEqual(['m-review-b']);
+  });
+
+  it('pomiar, który w drugiej karcie jest bieżący, nie zabiera pary innemu', async () => {
+    // Karta, która zostaje, ma dwa pomiary: dawny i bieżący „m-1”. Wiersz „m-1” z dawnej karty to ten bieżący.
+    const biezacy = { age: 8, ageMonths: 8, height: 129, weight: 26, dobISO: '2015-02-10', measurementUid: 'm-1' };
+    const { v, b: id } = await para(karta([{ ...D, uid: 'm-1' }]), karta([D], biezacy));
+    expect(pomiary(await glowa(v, id)).map(row => row.uid)).toEqual([undefined, 'm-1']);
+  });
+});
+
+describe('P-LACZENIE-POMIAROW • zapis na zmienionej wersji w PRO', () => {
+  async function zapis(poprzednie, nowe, { baza = true, tryb = 'pro' } = {}) {
+    const { v } = await konto(tryb);
+    const pierwszy = await v.savePatient(karta([]), { dedup: false });
+    await odstep();
+    await v.savePatient(karta(poprzednie), { patientId: pierwszy.patientId, dedup: false });
+    await odstep();
+    await v.savePatient(karta(nowe), { patientId: pierwszy.patientId, dedup: false, ...(baza && { baseSnapshotId: pierwszy.snapshotId }) });
+    return pomiary(await glowa(v, pierwszy.patientId));
+  }
+
+  it('dwa z trzech pomiarów bez identyfikatora: wraca tylko brakujący', async () => {
+    const po = await zapis(SERIA, SERIA.slice(0, 2));
+    expect(po).toEqual(SERIA);
+  });
+
+  it('ten sam pomiar zapisany dwa razy wraca do dwóch, a nie do trzech', async () => {
+    expect(await zapis([D, D], [D])).toEqual([D, D]);
+  });
+
+  it('wiersz z leczenia GH uruchamia tę samą ochronę i nie zastępuje pomiaru', async () => {
+    const gh = { ...D, ghSync: true, ghId: 'gh-1' };
+    const po = await zapis(SERIA, [SERIA[0], gh], { baza: false });
+    expect(po.filter(row => !row.ghSync)).toEqual(SERIA);
+    expect(po.filter(row => row.ghSync)).toEqual([gh]);
+  });
+
+  it('punkt leczenia, historia spożycia i bieżący pomiar wskazują pomiar, który został', async () => {
+    for (const [wBazie, wFormularzu, zostaje] of [['m-review-a', 'm-1', 'm-1'], ['m-1', 'm-review-a', 'm-1'], ['m-review-a', 'm-review-b', 'm-review-b']]) {
+      const { v, win } = await konto();
+      const pierwszy = await v.savePatient(karta([]), { dedup: false });
+      const id = pierwszy.patientId, zapisz = (rows, uid, reszta) => v.savePatient({
+        ...karta(rows), ghTherapyPoints: [{ id: 'gh-fikcyjny-1', ageYears: 8, ageMonths: 8, height: 129, weight: 26, measurementUid: uid }],
+        intake: { history: [{ months: 104, ageMonths: 104, height: 129, weight: 26, uid }] },
+      }, { patientId: id, dedup: false, ...reszta });
+      await odstep();
+      await zapisz([SERIA[0], { ...D, uid: wBazie }, SERIA[2]], wBazie);
+      await odstep();
+      // Formularz ma mniej wierszy i ten sam pomiar pod innym identyfikatorem, a wskazania jeszcze z bazy.
+      await zapisz([{ ...D, uid: wFormularzu }], wBazie, { baseSnapshotId: pierwszy.snapshotId });
+      const po = await glowa(v, id);
+      expect(pomiary(po).map(row => row.uid)).toEqual([undefined, zostaje, undefined]);
+      expect(po.ghTherapyPoints.map(p => p.measurementUid)).toEqual([zostaje]);
+      expect(po.intake.history.map(row => row.uid)).toEqual([zostaje]);
+      expect(win.VildaGrowthHistory.tempoMeasurements(po).map(row => row.ageMonths)).toEqual([80, 104, 126]);
+    }
+  });
+
+  it('pomiar, który w bazie jest bieżący, nie łączy się z dawnym wierszem tej samej karty', async () => {
+    // W bazie są dwa pomiary: dawny wiersz i bieżący „m-1”. Formularz ma „m-1” już w historii.
+    const { v } = await konto();
+    const pierwszy = await v.savePatient(karta([]), { dedup: false }), id = pierwszy.patientId;
+    await odstep();
+    await v.savePatient(karta(SERIA, { age: 8, ageMonths: 8, height: 129, weight: 26, measurementUid: 'm-1' }), { patientId: id, dedup: false });
+    await odstep();
+    await v.savePatient(karta([{ ...D, uid: 'm-1' }]), { patientId: id, dedup: false, baseSnapshotId: pierwszy.snapshotId });
+    const po = pomiary(await glowa(v, id));
+    expect(po.map(row => row.ageMonths)).toEqual([80, 104, 104, 126]);
+    expect(po.filter(row => row.uid).map(row => [row.ageMonths, row.uid])).toEqual([[104, 'm-1']]);
+  });
+
+  it('usunięcie pomiaru na aktualnej wersji dalej działa', async () => {
+    expect(await zapis(SERIA, SERIA.slice(0, 2), { baza: false })).toEqual(SERIA.slice(0, 2));
+  });
+
+  it('w Free bez zmian: decyduje wiek i wzrost', async () => {
+    expect((await zapis([D, { ...D, weight: 27 }, SERIA[2]], [D], { tryb: 'free' })).map(row => [row.ageMonths, row.weight]))
+      .toEqual([[104, 26], [126, 31]]);
+  });
+});

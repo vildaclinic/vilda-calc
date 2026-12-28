@@ -1,5 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
+import { czekajNaOdtworzenieSesji, czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 import { loadPatient } from '../support/centile-live-fixture.mjs';
 
 // Every patient is fictional. The expected 15 pmol/L is the published
@@ -72,6 +72,7 @@ async function prepareMainPatient(page, width = 1440, age = 2, months = 0) {
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() &&
     typeof window.applyLoadedData === 'function' && !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await settledMain(page);
   const id = await page.evaluate(async ({ age, months }) => {
     const user = { name: 'Fikcyjna Pacjentka E2 Th1', lastName: 'Fikcyjna', firstName: 'Pacjentka E2 Th1',

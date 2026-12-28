@@ -108,7 +108,9 @@ function documentationEditor({ host = 'home', note = null, optIn = true, decisio
   const t = { patientId, note, calendarHandoff, ...(!note ? { suggestLinkedAge: 78 } : {}),
     onSaved: saved, onCancel: cancelled, isCurrent: () => state.callerCurrent };
   const deps = { i, a, d, t, calendarGuard, ...controls, Y: () => null, p: null, Qzap: () => true,
-    Qkonflikt: vi.fn(), Gd0: error => error.message, Ot: vi.fn() };
+    Qkonflikt: vi.fn(), Gd0: error => error.message, Ot: vi.fn(),
+    // 5D 1: rozpoznanie notatki z kontroli leczenia GH (dawka tylko do wglądu) — notatki tego pliku nie są kontrolą GH.
+    Gn_kontrola: () => false };
   const body = declarations.get('CareOpenLegacyNoteEditor').body.body;
   const variable = name => body.find(node => node.type === 'VariableDeclaration' && node.declarations.some(item => item.id.name === name));
   const initialization = source.slice(variable('EncounterEditor').range[0], declarations.get('EncounterEditorCurrent').range[1]);

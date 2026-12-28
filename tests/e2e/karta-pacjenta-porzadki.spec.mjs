@@ -1,5 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaHistorie } from '../support/karta-czekanie.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // Rata D z audytu sekcji „Pacjenci" — reszta znalezisk, porządkowa.
 //
@@ -38,6 +39,7 @@ async function otworzZKontem(page) {
   await page.waitForFunction(
     () => !document.documentElement.classList.contains('vilda-auth-locked'),
   );
+  await czekajNaPlanKonta(page);
   await page.waitForFunction(() => Boolean(window.VildaAuthUI));
 }
 

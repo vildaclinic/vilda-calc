@@ -194,8 +194,8 @@ reguła nie wybiera; wykrywa go nocna regresja albo pełna regresja przed scalen
 Wszystkie scenariusze otyłości — trzy siatki oraz wybrane scenariusze
 monitora DocPro, „Zaleceń”, Karty otyłości z dziennikiem i skoku do monitora — idą, gdy
 PR zmienia kod otyłości (`obesity_therapy_monitor.js`, `obesity_therapy.js`,
-`obesity_response_criteria.js`, `vilda_cykle_leczenia.js`, odbiornik skoku
-`vilda_skok_docpro.js`) albo `docpro.html`. W regułach otyłości `docpro.html` liczy się
+`obesity_response_criteria.js`, `vilda_cykle_leczenia.js`, tabela leków
+`vilda_otylosc_leki_dane.js`, odbiornik skoku `vilda_skok_docpro.js`) albo `docpro.html`. W regułach otyłości `docpro.html` liczy się
 tylko przy zmianie poza numerami `?v=` (zniknięcie albo pojawienie się `?v=` przy pliku
 to też zmiana). Na commitach `audyt` od 2026-12-01
 (pierwszy rodzic) siatki monitora szłyby w ok. 30% z nich, a cała grupa w ok. 10%. Reguły

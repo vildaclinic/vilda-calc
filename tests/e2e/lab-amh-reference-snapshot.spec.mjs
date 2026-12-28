@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test } from '../support/test-czas.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // Every vault and patient is fictional and confined to this test's browser.
 // These tests exercise the real converter, pin action, vault and saved UI.
@@ -31,6 +32,7 @@ async function prepare(page, { width = 1440, age = 15, sex = 'F', main = false }
   await page.goto(main ? '/index.html' : '/przelicznik-jednostek.html', { waitUntil: 'load' });
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI &&
     !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   const consent = page.locator('#consent-decline');
   if (await consent.isVisible()) await consent.click();
   // The synthetic record must be loaded after the main form's bootstrap

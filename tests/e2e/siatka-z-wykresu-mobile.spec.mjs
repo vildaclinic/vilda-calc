@@ -8,6 +8,7 @@
 //        pasek nie maleje — siatki pod nim nie skaczą.
 // Dane pacjentów wyłącznie FIKCYJNE; sejf zakładany na potrzeby testu.
 import { expect, test } from '../support/test-czas.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, chwila: '2026-12-08T10:00:00Z' });
 
@@ -71,6 +72,7 @@ async function kartaZSiatkami(page) {
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await page.waitForFunction(() => Boolean(window.VildaAuthUI));
   const pid = await wizytaZSamaMasaPomiedzy(page);
   await page.evaluate((id) => window.VildaAuthUI.showPatientCard(id), pid);

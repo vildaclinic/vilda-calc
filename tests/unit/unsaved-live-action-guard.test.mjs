@@ -289,6 +289,71 @@ describe('Explicit continuations belong to the captured current form', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  // P-BRAMA-WIEK-DZIEN: the save may ask the doctor about measurements changed elsewhere. The
+  // limit measures the save, not the time needed to read the question and decide.
+  describe('a save that waits for the answer of the doctor', () => {
+    const label = 'Zapisz nowego i wyczyść', timeout = 'Nie udało się potwierdzić zapisu';
+    const waiting = () => {
+      const h = environment();
+      h.save.mockImplementation(() => new Promise(done => { h.settle = done; }));
+      h.question = open => h.doc.dispatchEvent({ type: 'vilda:save-question', detail: { open } });
+      h.clickClear(); h.button(label).click();
+      return h;
+    };
+
+    it('pauses the limit while the question is open and proceeds after the answer', async () => {
+      const h = waiting();
+      vi.advanceTimersByTime(7999); h.question(true); vi.advanceTimersByTime(60_000);
+      expect(h.doc.body.textContent).not.toContain(timeout);
+      expect(h.button('Zapisywanie…').disabled).toBe(true);
+      h.question(false); vi.advanceTimersByTime(7999);
+      expect(h.doc.body.textContent).not.toContain(timeout);
+      h.settle({ saved: true, patientId: 'fictional-own-save' }); await microtasks();
+      expect(h.resets).toHaveBeenCalledTimes(1);
+      expect([vi.getTimerCount(), h.listenerCount('vilda:save-question')]).toEqual([0, 0]);
+    });
+
+    it('still limits the write that follows the answer', async () => {
+      const h = waiting();
+      h.question(true); h.question(false); vi.advanceTimersByTime(8000);
+      expect(h.doc.body.textContent).toContain(timeout);
+      expect(h.button(label).disabled).toBe(false);
+      h.question(true); h.question(false);
+      expect([vi.getTimerCount(), h.listenerCount('vilda:save-question')]).toEqual([0, 0]);
+      h.settle({ saved: true, patientId: 'fictional-own-save' }); await microtasks();
+      expect(h.resets).not.toHaveBeenCalled();
+    });
+
+    // Every save, also a cancelled one, publishes a new status generation, so the first decision is no longer current.
+    const cancelledSave = async fresh => {
+      const h = waiting();
+      h.indicator.getUnchangedDecisionAfterSaveError = vi.fn(() => fresh);
+      h.question(true); h.question(false); h.settle({ saved: false, reason: 'cancelled' });
+      h.control.scope = fresh?.scope || {}; await microtasks();
+      expect(h.doc.body.textContent).toContain('Zapis anulowany — nic nie zmieniono.');
+      expect(h.doc.body.textContent).not.toContain('Nie potwierdzono zapisu danych.');
+      expect(h.button(label).disabled).toBe(false);
+      expect(h.resets).not.toHaveBeenCalled();
+      h.button(label).click();
+      return h;
+    };
+
+    it('names a save cancelled in the question and lets the doctor save the same form again', async () => {
+      const h = await cancelledSave({ ready: true, state: 'new_patient', scope: {} });
+      expect(h.save).toHaveBeenCalledTimes(2);
+      h.settle({ saved: true, patientId: 'fictional-own-save' }); await microtasks();
+      expect(h.resets).toHaveBeenCalledTimes(1);
+      expect(h.win.alert).not.toHaveBeenCalled();
+    });
+
+    it('does not save again when the form changed after the cancelled save', async () => {
+      const h = await cancelledSave(null);
+      expect(h.save).toHaveBeenCalledTimes(1);
+      expect(h.resets).not.toHaveBeenCalled();
+      expect(h.win.alert).toHaveBeenCalledWith('Formularz zmienił się. Wykonaj tę czynność ponownie.');
+    });
+  });
+
   it.each(['rejected', 'failed-receipt', 'timeout'])('an old %s callback cannot render private save feedback into the next owner session', async outcome => {
     const h = environment(); let resolve, reject;
     h.save.mockImplementation(() => new Promise((done, failed) => { resolve = done; reject = failed; }));

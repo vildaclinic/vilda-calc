@@ -149,10 +149,10 @@
   }
   function showResumeNotice() {
     if (!pendingResumeNotice || w.VildaHomeGabinet?.isAvailable?.() === false) return;
-    const {valid, message} = pendingResumeNotice;
+    const {valid, message, czas = 9000} = pendingResumeNotice;
     pendingResumeNotice = null;
     if (!valid()) return;
-    const toast = w.VildaDymek?.pokaz(message, {ton: 'info', czas: 9000});
+    const toast = w.VildaDymek?.pokaz(message, {ton: 'info', czas});
     if (toast?.dataset) toast.dataset.visitComparison = '1';
   }
   for (const event of ['vildaProAccessChanged', 'vilda:auth-boot-settled', 'vilda:home-screen-changed']) {
@@ -201,6 +201,46 @@
     }
     return draft.length ? ' W szkicu ' + draft.join(' i ') + ', w historii ' + saved.join(' i ') + '.' : '';
   }
+  // P-WIZYTA-F5-DWA-OKNA: the version a new visit was opened from can be corrected, for example
+  // in another window, before the draft's first save. Without a reload the vault then compares
+  // both records and the doctor decides (VisitFirstHead, Bb6), so a reload must not end the visit
+  // either. The same rev and change time with other contents proves nothing and stays refused,
+  // as in the vault. The vault also needs the source data the form was opened with. A correction made
+  // on another page of this tab can already have replaced them (vilda_baseline_pacjenta.js, for example on
+  // the renal calculator page). The vault would then take the old values in the form for the doctor's own
+  // change and undo the correction without a question. Contents of another visit, or written after the source
+  // version last changed, are therefore refused. Both times come from the record itself, so another device's
+  // clock does not matter. Missing data is no proof of a replacement: correctedSource asks for it separately.
+  function openingDataReplaced(value, source) {
+    const opened = w.lastLoadedData, visit = opened?.visit;
+    return !!visit && !!source?.visitId && (visit.patientId !== value.patientId || visit.visitId !== source.visitId ||
+      !!value.sourceUpdatedAtISO && opened._contentAtISO > value.sourceUpdatedAtISO);
+  }
+  // The current version itself is refused as well: its values cannot show what was corrected.
+  async function correctedSource(scope, value, source) {
+    const opened = w.lastLoadedData;
+    if (!value.sourceUpdatedAtISO || !source?.visitId || source.snapshotId !== value.sourceSnapshotId || hasVisitConflict(source) ||
+      (source.rev || 0) === value.sourceRevision && (source.updatedAtISO || source.savedAtISO) === value.sourceUpdatedAtISO ||
+      !opened?.visit || openingDataReplaced(value, source)) return null;
+    // Copies: the vault may identify a displayed row by its stored archive instead of the displayed contents.
+    const [before, now] = await Promise.all([opened, source.payload].map(item =>
+      scope.vault.visitContentDigest(JSON.parse(JSON.stringify(item)))));
+    return before === now ? null : opened;
+  }
+  // Both notices must also be true when the doctor typed nothing or the visit is already saved.
+  const changedSinceOpened = 'Po otwarciu nowej wizyty zmieniono wcześniejsze dane tego pacjenta, na przykład w innym oknie albo na innym urządzeniu. ' +
+    'Nowa wizyta nie jest jeszcze zapisana. Jeśli jej zapis cofnąłby zmieniony pomiar, aplikacja zapyta, którą wersję zachować. ' +
+    'O inne zmienione dane, na przykład punkty leczenia GH, nie zapyta.';
+  const resumeNoticeTime = 20000;
+  // A refused draft can no longer be saved. Its values stay on screen until the doctor leaves it.
+  let draftRefused = false;
+  function keepRefusedDraft(patientId, valid, warning) {
+    draftRefused = true;
+    pendingResumeNotice = {valid, czas: resumeNoticeTime, message: warning + ' Formularz w zakładce „Analiza” jest tylko do odczytu. ' +
+      'Jeśli są w nim wpisy, których nie ma w historii wizyt, zanotuj je, zanim otworzysz aktualną wersję lub zamkniesz kartę.'};
+    showResumeNotice();
+    d.dispatchEvent(new w.CustomEvent('vilda:home-encounter-resumed', {detail: {patientId, refused: true}}));
+  }
   async function resumeEncounter(event) {
     const intents = w.VildaUiIntents, raw = intents?.peek(resumeKind);
     const pid = selected(), scope = owner(pid);
@@ -216,7 +256,12 @@
       return live?.visit?.patientId === pid && live.visit.visitId === visitId &&
         live._vildaVisitDraft?.base === base && live._vildaVisitDraft?.copy === copy;
     };
-    if (!raw) return checkRestoredDate(scope, form, valid);
+    if (!raw) {
+      // The refusal below ended the intent. The next reload still shows the kept draft.
+      if (w.sessionStorage.getItem(historicalFlag) !== '1') return checkRestoredDate(scope, form, valid);
+      if (!draftRefused) keepRefusedDraft(pid, valid, 'Nie wznowiono otwartej wizyty.');
+      return;
+    }
     restoringIntent = scope;
     try {
       const ticket = await intents.open(resumeKind, raw, valid);
@@ -248,9 +293,13 @@
       // Older versions kept the revision but no archive digest. Never infer
       // that missing proof from today's vault row or the restored form.
       const sameDraft = matchesDraft(value, form);
-      const verified = available && sameVersion && value.contentDigest && sameDraft &&
-        await sameContent(scope, value.snapshotId ? target : source, value.contentDigest);
+      const unchanged = available && sameVersion && value.contentDigest && sameDraft &&
+        !(firstWrite && openingDataReplaced(value, source)) && await sameContent(scope, value.snapshotId ? target : source, value.contentDigest);
       if (!ticket.current()) return;
+      const opened = !unchanged && firstWrite && available && usableProfile && !target && value.contentDigest && sameDraft &&
+        await correctedSource(scope, value, source);
+      if (!ticket.current()) return;
+      const verified = unchanged || !!opened;
       if (!verified) {
         try {
           w.sessionStorage.setItem(historicalFlag, '1');
@@ -265,22 +314,22 @@
           : sameVersion && !sameDraft
             ? 'Nie można potwierdzić wersji kopii roboczej. Porównaj szkic z historią i otwórz aktualną wizytę przed edycją.'
             : 'Zapis wizyty uległ zmianie. Otwórz aktualną wersję z historii przed edycją.';
-        const message = warning + measurementDifference(form, target);
-        pendingResumeNotice = {valid, message};
-        showResumeNotice();
+        keepRefusedDraft(pid, valid, warning + measurementDifference(form, target));
         return;
       }
       // The form data stay as restored. Reopening the canonical snapshot here
       // would silently overwrite the clinician's edits.
       const model = w.VildaHomeVisitComparisonModel, basis = source || target;
+      // A corrected source is not what this form was opened with.
+      const origin = opened || (target || source)?.payload;
       working = Object.assign(scope, {mode: value.mode, resumed: true, draftId:value.draftId, contentDigest:value.contentDigest, openedAtISO: value.openedAtISO || null,
         growthReview: (target || source)?.payload?.growthHistoryReviewRequired === true,
         visitId: value.visitId, date: form.visit.clinicalDateISO, visitConflict:hasVisitConflict(target), profileRevisionId:value.profileRevisionId,
         dateCertain: !editing || !!model.clinicalDate(target), snapshotId: value.snapshotId, revision: value.revision,
         baseSnapshotId: value.sourceSnapshotId, baseRevision: value.sourceRevision, baseUpdatedAtISO: value.sourceUpdatedAtISO || null,
-        bisphos: (target || source)?.payload?.bisphos || null,
-        archivedIntake: JSON.stringify((target || source)?.payload?.intake?.history ?? null),
-        inheritedIntake: editing ? null : inheritedIntakeRows(source?.payload),
+        bisphos: origin?.bisphos || null,
+        archivedIntake: JSON.stringify(origin?.intake?.history ?? null),
+        inheritedIntake: editing ? null : inheritedIntakeRows(opened || source?.payload),
         sourceSnapshotId: basis?.visitId ? basis.snapshotId : null, sourceMeasurementDate: model.measurementDate(basis),
         sourceDownSyndrome: form.clinical?.downSyndrome === true, sourceDiagnosisCode: w.VildaDsSource?.diagnosisCode?.(form),
         savedAtISO: basis?.savedAtISO || null, patientName: [form.user?.firstName, form.user?.lastName].filter(Boolean).join(' ')});
@@ -303,9 +352,21 @@
       if (target) {
         const api = w.VildaDataImportExport;
         const accepted = api?.restoredLabVisitDraft?.(pid, value.visitId)?.();
+        // P-ZGODNA-KOPIA: an updated application can stop asking about the measurements of a visit that
+        // stayed open. Its working copy still holds the calculations back, so the button has to stay.
+        // It then opens the saved visit again (prepareGrowthReview).
+        if (editing && accepted?.growthHistoryReviewRequired === true && !working.growthReview) {
+          working.growthReview = working.growthSettled = true;
+        }
         if (api?.sameVisitArchiveContent?.(accepted, target.payload)) {
           rememberOpenedForm(working);
         }
+      }
+      if (opened) {
+        // Another panel can hide Start until after the first save, and then the notice would be false.
+        pendingResumeNotice = {valid: () => working === scope && active(pid) && !Number.isInteger(scope.revision),
+          czas: resumeNoticeTime, message: changedSinceOpened};
+        showResumeNotice();
       }
       d.dispatchEvent(new w.CustomEvent('vilda:home-encounter-resumed', {detail: {patientId: pid}}));
     } catch (_) { /* Unavailable or changing vault: the form remains read-only. */ }
@@ -418,6 +479,20 @@
     if (!allowed()) throw stale();
     const review = await vault.getGrowthReview(id,snapshotId,{isCurrent:allowed});
     const digest = await contentDigest;
+    if (allowed() && !review && scope.growthSettled) return {items:[], current:allowed, async submit() {
+      const decision = w.VildaSaveStatusIndicator?.getCurrentDecision?.();
+      const live = w.VildaDataImportExport.captureVisitArchiveSubmission(id,visitId);
+      if (!allowed()) throw stale();
+      if (!live || !decision?.ready || decision.state !== 'saved') {
+        throw new Error('Te pomiary nie wymagają już sprawdzenia, ale formularz zawiera zmiany. Porównaj je z zapisaną wizytą i otwórz ją ponownie.');
+      }
+      const exact = () => currentVisit() && live.isCurrent();
+      const saved = (await vault.getPatientVisits(id)).find(item => item.snapshotId === snapshotId &&
+        item.visitId === visitId && item.rev === revision && !item.payload?.growthHistoryReviewRequired);
+      if (!saved || !exact() || hasVisitConflict(saved)) throw stale();
+      if (!await loadVisit(id,'edit',saved,exact,() => current(scope) && selected() === id && w.VildaGrowthMode?.pro())) throw stale();
+      return true;
+    }};
     if (!allowed() || !review?.items?.length || review.ref.snapshotId !== snapshotId ||
         review.ref.revision !== revision || review.ref.visitId !== visitId ||
         !digest || review.ref.contentDigest !== digest) throw stale();
@@ -670,6 +745,8 @@
       }
       discarded = blocked && !planDraft();
       if (!allowed()) return false;
+      // Taken before the versions are read, so that no change saved later counts as already seen.
+      const openedAtISO = new Date().toISOString();
       const rows = await scope.vault.getPatientVisits(patientId);
       if (!allowed() || afterOwnSave && !afterOwnSave()) return false;
       const model = w.VildaHomeVisitComparisonModel;
@@ -784,8 +861,9 @@
       if (choice === 'edit') w.sessionStorage.setItem(historicalFlag, '1');
       else w.sessionStorage.removeItem(historicalFlag);
       working = Object.assign(scope, {mode: choice === 'restore' ? 'browse' : choice, visitConflict,
-        // Display only: when this visit was opened in this tab (decyzja C, 2026-12-07).
-        openedAtISO: choice === 'restore' ? null : new Date().toISOString(),
+        // When this visit was opened in this tab: shown to the doctor (decyzja C, 2026-12-07) and
+        // compared by the vault before the first save (P-BRAMA-WIEK-DZIEN).
+        openedAtISO: choice === 'restore' ? null : openedAtISO,
         visitId: visit?.visitId || null, date: choice === 'new' ? visit.clinicalDateISO : row.clinicalDateISO || null,
         snapshotId: choice === 'new' || empty ? null : row.snapshotId,
         patientName: [payload.user?.firstName, payload.user?.lastName].filter(Boolean).join(' ') || payload.name || '',
@@ -854,7 +932,7 @@
     // P-PRO-HISTORY: data of another plan never become ready. Waiting would not help.
     if (!decision?.ready) return decision?.planConflict && source.VildaDataImportExport?.saveReadinessMessage?.('growth-plan-changed') ||
       'Poczekaj na wczytanie danych wizyty.';
-    return decision.state === 'dirty' ? null : 'Uzupełnij dane nowej wizyty przed zapisem.';
+    return decision.state === 'dirty' || working.refused ? null : 'Uzupełnij dane nowej wizyty przed zapisem.';
   }
 
   // P-PRO-HISTORY: the form of a visit in edit mode keeps data of another plan, so checking it again cannot help.
@@ -918,7 +996,8 @@
     if (typeof scope.baseSnapshotId !== 'string' || !scope.baseSnapshotId || !Number.isInteger(scope.baseRevision) ||
       typeof scope.baseUpdatedAtISO !== 'string' || !scope.baseUpdatedAtISO) return null;
     return {patientId: scope.patientId, snapshotId: scope.baseSnapshotId, rev: scope.baseRevision,
-      updatedAtISO: scope.baseUpdatedAtISO, contentDigest: scope.contentDigest, profileRevisionId:scope.profileRevisionId};
+      updatedAtISO: scope.baseUpdatedAtISO, openedAtISO: scope.openedAtISO || null,
+      contentDigest: scope.contentDigest, profileRevisionId:scope.profileRevisionId};
   }
   function getVisitBisphosBaseline(patientId, visitId) {
     if (!active(patientId) || working.mode === 'browse' || working.visitId !== visitId) return undefined;
@@ -926,6 +1005,8 @@
   }
   function saved(patientId, snapshotId, visitId, revision, payload, menuTicket, committedDigest) {
     if (!active(patientId) || !snapshotId || working.visitId !== visitId) return;
+    // DocPro can save the visit while the hidden Start still says that it is unsaved.
+    clearResumeNotice();
     if (payload?.visit?.visitId === visitId && payload.visit.patientId === patientId) {
       working.bisphos = payload.bisphos || null;
       working.archivedIntake = JSON.stringify(payload.intake?.history ?? null);
@@ -949,6 +1030,9 @@
     // A new native save inserts a fresh snapshot at revision zero. Conditional
     // in-place corrections report the actual incremented revision in the receipt.
     working.revision = Number.isInteger(revision) ? revision : 0;
+    // Results typed in Jednostki lab. wait for this first save of the same draft (saveRefusal).
+    if (working.refused === 'lab' && working.revision === 0) working.firstLabVersion = captureReceipt(patientId, visitId);
+    delete working.refused;
     if (menuTicket && savingRun?.menu?.ticket === menuTicket) savingRun.menu.advance();
     working.pendingIntent = rememberEncounter(working);
     notify();
@@ -1074,12 +1158,28 @@
       receipt.referenceVerified === true && receipt.patientId === scope.patientId && !!receipt.snapshotId &&
       receipt.snapshotId === scope.snapshotId;
   }
+  // P-BRAMA-WIEK-DZIEN: the measurements were changed elsewhere, so this first save needs a
+  // decision in the form of the visit. The typed results or entry stay where they are until then,
+  // and the visit can be saved from its form even if nothing else was entered in it.
+  function saveRefusal(lab) {
+    const why = 'pomiary tego pacjenta zmieniono w innym oknie, na innym urządzeniu albo przez synchronizację. ';
+    const error = new Error(lab
+      ? 'Wyników nie zapisano, bo ' + why + 'Kliknij „Wróć do wizyty”, a potem „Zapisz zmiany”. Następnie wróć tutaj i zapisz wyniki jeszcze raz.'
+      : 'Wpisu nie zapisano, bo ' + why + 'Zapisz najpierw wizytę w jej formularzu, a potem dodaj wpis jeszcze raz.');
+    error.forUser = true;
+    return error;
+  }
   async function ensureRecorded(patientId, visitId, writer, labCurrent) {
     if (!active(patientId) || working.mode === 'browse' || working.visitId !== visitId || loading || saving || trashChange) return false;
     const scope = working;
     const canRecord = () => active(patientId) && working === scope && (!writer || writer.isCurrent()) && (!labCurrent || labCurrent());
     if (!canRecord()) return false;
-    if (recording) return recording.scope === scope && await recording.promise && canRecord();
+    async function outcome(operation) {
+      const recorded = await operation.promise;
+      if (operation.refused && canRecord()) throw saveRefusal(!!labCurrent);
+      return recorded;
+    }
+    if (recording) return recording.scope === scope && await outcome(recording) && canRecord();
     if (scope.snapshotId) {
       const rows = await scope.vault.getPatientVisits(patientId);
       const row = rows.find(item => item.patientId === patientId && item.visitId === visitId &&
@@ -1097,7 +1197,13 @@
       if (!draft) return false;
       options = {collectUserData: draft, documentSubmissionCurrent: () => canRecord() && scope.labDraft === draft};
     }
-    const promise = Promise.resolve().then(() => canRecord() && source.VildaDataImportExport.saveUserDataWithReceipt(options)).then(async receipt => {
+    const operation = {scope};
+    operation.promise = Promise.resolve().then(() => canRecord() && source.VildaDataImportExport.saveUserDataWithReceipt(options)).then(async receipt => {
+      if (receipt?.reason === 'measurements-changed' && canRecord()) {
+        operation.refused = true;
+        scope.refused = labCurrent ? 'lab' : scope.refused || 'entry';
+        notify();
+      }
       if (!canRecord() || !verified(scope, receipt)) return false;
       scope.lastReceipt = receipt;
       scope.lastSubmission = labCurrent ? null : submitted.scope;
@@ -1108,9 +1214,8 @@
       await scope.pendingIntent;
       return canRecord() && currentVersion() && verified(scope, receipt);
     }).catch(() => false);
-    const operation = {scope, promise};
     recording = operation;
-    try { return await promise; }
+    try { return await outcome(operation); }
     finally { if (recording === operation) recording = null; }
   }
   async function showFinishedDocProVisit(scope, writer, receipt, submitted, savedRow, archive, matchesSaved) {

@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-POSTEPY rata 2 na PRAWDZIWEJ stronie: zakładka postępów w Karcie Pacjenta dorosłego.
 //
@@ -24,6 +25,7 @@ async function otworzZKontem(page) {
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await page.waitForFunction(() => Boolean(window.VildaAuthUI)
     && Boolean(window.VildaPostepyDoroslego) && Boolean(window.VildaPostepyDoroslegoUI));
 }
@@ -135,7 +137,9 @@ test.describe('P-POSTEPY — dorosły dostaje wykres zamiast komunikatu o siatka
     expect(tekst, 'masa z punktu włączenia').toContain('120,0');
     expect(tekst, 'ostatnia masa z monitora').toContain('104,0');
     expect(tekst, 'data z punktu leczenia, nie z osi czasu').toContain('05.01.2026');
-    expect(tekst, 'punkt oceny wg ChPL dla liraglutydu').toContain('nominalnym czasie zwiększania dawki');
+    // Z32: termin z dawki we wpisach. Tu 3,0 mg stoi już przy Włączeniu, więc wyznacza go schemat ChPL.
+    expect(tekst, 'punkt oceny wg ChPL dla liraglutydu')
+      .toContain('Punkt oceny wg ChPL: 27.04.2026, 16. tydzień leczenia (4 tyg. zwiększania dawki wg ChPL + 12 tyg.).');
   });
 
   test('POSTEPY-4: dorosły z jednym pomiarem dostaje wyjaśnienie, nie pusty ekran', async ({ page }) => {

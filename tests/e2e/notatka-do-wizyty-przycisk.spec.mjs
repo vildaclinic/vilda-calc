@@ -1,5 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaHistorie } from '../support/karta-czekanie.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-NOTATKI rata 2: po zmianie menu dokumentacja jest dostępna przez Kartę.
 // G8 nadal pilnuje kotwicy 66 mies. i ostrzeżenia bez pasującego pomiaru;
@@ -34,6 +35,7 @@ async function przygotuj(page, strona) {
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady()
     && !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await expect(page.locator('#addVisitNoteBtnSidebar'), 'globalna akcja wizyty nie jest już dostępna w menu').toBeHidden();
 }
 
@@ -137,6 +139,7 @@ for (const strona of ['/index.html', '/docpro.html']) {
     }
     await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady()
       && window.VildaProAccess && !document.documentElement.classList.contains('vilda-auth-locked'));
+    await czekajNaPlanKonta(page);
     await expect(page).toHaveURL(new RegExp(strona.replace('.', '\\.') + '(?:[?#]|$)'));
     const patientId = await wczytajPacjenta(page);
     await dodajPrzyPomiarze(page);

@@ -1,6 +1,6 @@
 import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
-import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
+import { czekajNaOdtworzenieSesji, czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 test.beforeEach(prepareFictionalPlan);
 
@@ -36,6 +36,7 @@ async function ready(page, userId) {
     && (!id || window.VildaVault.getCurrentUser()?.userId === id)
     && window.VildaAuthUI?.isBootReady()
     && !document.documentElement.classList.contains('vilda-auth-locked'), userId);
+  await czekajNaPlanKonta(page);
   await czekajNaOdtworzenieSesji(page);
 }
 

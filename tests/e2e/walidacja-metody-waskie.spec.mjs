@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-WALIDACJA-DECYZJE, decyzja 3 (2026-09-15): metoda wąskiego wskazania stoi w tabeli
 // „Walidacji prognoz", gdy PROFIL pacjenta jej dotyczy — także wtedy, gdy się nie policzyła —
@@ -22,6 +23,7 @@ async function otworzZPacjentka(page) {
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await page.waitForFunction(() => Boolean(window.VildaGrowthPredictionValidationModel) && Boolean(window.VildaAuthUI));
 
   // Dziewczynka po menarche (12,5 r.ż.) z zapisanym wiekiem menarche, ale BEZ wzrostu przy

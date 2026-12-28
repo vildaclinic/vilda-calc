@@ -60,7 +60,7 @@
     program: 'Program',
     preparat: 'Preparat',
     igf: 'IGF-1 (ng/ml, opcjonalnie)',
-    dniIgf: 'Dni od dawki (opcjonalnie)',
+    dniIgf: 'Dni od dawki (Ngenla: puste = 4)',
     info: 'Po zapisaniu ten wiersz stanie się wierszem punktu leczenia GH. Poprawki punktu: DocPro → Monitorowanie leczenia GH.',
     anuluj: 'Anuluj',
     zapisz: 'Zapisz punkt leczenia',

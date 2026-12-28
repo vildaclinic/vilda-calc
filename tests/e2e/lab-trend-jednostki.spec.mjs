@@ -1,5 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaBadania, sekcjaBadan } from '../support/karta-czekanie.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-LAB-TREND-CONVERT: wynik zapisany w innej znanej jednostce trafia na wykres przeliczony tym samym
 // współczynnikiem co przelicznik. Konwerter ładuje się leniwie: Start w czasie bezczynności albo przy
@@ -26,6 +27,7 @@ async function openVault(page, path) {
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && Boolean(window.VildaAuthUI));
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   return page.evaluate(async () => (await window.VildaVault.savePatient({
     name: 'Fikcyjna Trendowa', user: { name: 'Fikcyjna Trendowa', sex: 'F', age: 34, ageMonths: 0, height: 165, weight: 60 },
   }, { dedup: false })).patientId);

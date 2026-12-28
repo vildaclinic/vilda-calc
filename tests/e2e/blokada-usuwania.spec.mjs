@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-BLOKADA-USUWANIE (zlecenie właściciela 2026-10-06, przegląd „co dalej po #518”, punkt 4) — usunięcie pacjenta
 // i scalanie duplikatów pod blokadą pacjenta, na prawdziwych Web Locks w dwóch kartach.
@@ -26,6 +27,7 @@ async function regulamin(page) {
 async function gotowa(page) {
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await page.waitForFunction(() => Boolean(window.VildaAuthUI)
     && typeof window.VildaVault.setSaveConflictResolver === 'function');
   await page.waitForTimeout(1200); // kaskady odtwarzania po starcie strony

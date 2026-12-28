@@ -7,6 +7,7 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { createFictionalVault } from '../support/centile-live-fixture.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, chwila: '2026-12-08T10:00:00Z' });
 
@@ -31,6 +32,7 @@ test.describe('Karta pacjenta bez PDF siatek', () => {
     await page.reload({ waitUntil: 'load' });
     await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
     await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+    await czekajNaPlanKonta(page);
     await page.waitForFunction(() => Boolean(window.VildaAuthUI));
     const pid = await page.evaluate(async (p) => (await window.VildaVault.savePatient(p, { dedup: false })).patientId, PACJENTKA);
     await page.evaluate((id) => window.VildaAuthUI.showPatientCard(id), pid);

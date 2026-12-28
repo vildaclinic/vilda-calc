@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-ZAPISY-DWIE-KARTY (decyzja właściciela 2026-09-30: „czekaj z limitem”) — równoległe zapisy tego samego
 // pacjenta z dwóch kart przeglądarki.
@@ -55,6 +56,7 @@ async function regulamin(page) {
 async function gotowa(page) {
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await page.waitForFunction(() => typeof window.saveUserData === 'function'
     && typeof window.collectUserData === 'function' && Boolean(window.VildaAuthUI)
     && typeof window.VildaVault.setSaveConflictResolver === 'function');

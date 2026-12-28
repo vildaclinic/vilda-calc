@@ -32,7 +32,8 @@ export const ADRES_DOCPRO = 'http://127.0.0.1:4173/docpro.html';
 
 // Skrypty zakładki w kolejności i z atrybutami z docpro.html. Monitor leczenia (obesity_therapy_monitor.js) nie wchodzi:
 // „Zalecenia” liczą bez niego, a siatka zamraża wyłącznie „Zalecenia”.
-export const SKRYPTY = ['vilda_html.js', 'vilda_init.js', 'obesity_response_criteria.js', 'vilda_schowek.js', 'obesity_therapy.js'];
+export const SKRYPTY = ['vilda_html.js', 'vilda_init.js', 'obesity_response_criteria.js', 'vilda_schowek.js', 'vilda_otylosc_leki_dane.js',
+  'obesity_therapy.js'];
 // Pliki repozytorium, od których zależy wynik siatki: skrypty strony testowej i docpro.html, z którego strona jest wycięta.
 export const PLIKI = [...SKRYPTY, 'docpro.html'];
 
@@ -168,6 +169,10 @@ export function przypadkiSekwencji() {
       kroki: [...dane('-1', '20', '110'), ...lek('liraglutide', 'saxenda')], odpowiedzi: ['tak'] },
     { id: 'S10 wiek ułamkowy 17.5 wpisany ręcznie | wegovy | bez okna (zdanie o objawach ze strony przewodu pokarmowego)',
       kroki: [...dane('17.5', '70', '170'), ...lek('semaglutide', 'wegovy')], odpowiedzi: [] },
+    { id: 'S11 wiek 80 l. | mysimba | uwaga o wieku powyżej 75 lat (Z28)',
+      kroki: [...dane('80', '95', '170'), ...lek('naltrexone_bupropion', 'mysimba')], odpowiedzi: [] },
+    { id: 'S12 wiek 75 l. | saxenda | uwaga o wieku od 75 lat (Z28)',
+      kroki: [...dane('75', '95', '170'), ...lek('liraglutide', 'saxenda')], odpowiedzi: [] },
   ];
 }
 

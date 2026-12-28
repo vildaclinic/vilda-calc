@@ -2,7 +2,7 @@ import { expect, test } from '../support/test-czas.mjs';
 import { loadPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { openAnonymousForm, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
-import { anuluj, BEZ_ZAPISU, bezStarychDanych, bezZmian, kafel, kartaOtwarta, kartoteka, konto, lista, odrzuc, otworzBaze, planPrzyStarcie,
+import { anuluj, BEZ_ZAPISU, bezStarychDanych, bezZmian, kafel, kartaOtwarta, kartoteka, konto, lista, odpowiedz, odrzuc, otworzBaze, planPrzyStarcie,
   sprawdzOkno, stan, SZKIC, ustawPlan, wpisz, wybierzZBazy } from '../support/zmiana-planu-okno.mjs';
 
 // P-PRO-HISTORY (decyzja właściciela 2026-12-22): zmiana planu w otwartej karcie przeglądarki.
@@ -82,19 +82,21 @@ test('po odświeżeniu strony w PRO Szybka ścieżka pyta o szkic z Free, a okno
   const przed = await stan(page);
   expect(przed).toMatchObject({ blokada: true, gotowe: false, pola: { lastName: '', weight: '' } });
   expect(przed.szkic).toContain('Testowa');
+  // Najpierw strona sama pyta o szkic (stary-szkic-pytanie.spec.mjs). Po „Zostaw” pytają czynności.
+  await odpowiedz(page, 'Zostaw');
 
   await kafel(page, 'rapid').click();
-  const pytanie = await sprawdzOkno(page, 'dalej');
+  const pytanie = await sprawdzOkno(page, 'dalejSzkic');
   const uklad = await pytanie.evaluate(element => {
     const ramka = element.getBoundingClientRect(), strona = document.scrollingElement;
     return { lewa: ramka.left >= 0, prawa: ramka.right <= innerWidth, gora: ramka.top >= 0, dol: ramka.bottom <= innerHeight,
       poziomo: strona.scrollWidth <= strona.clientWidth && element.scrollWidth <= element.clientWidth };
   });
   expect(uklad).toEqual({ lewa: true, prawa: true, gora: true, dol: true, poziomo: true });
-  await anuluj(page, 'dalej', przed);
+  await anuluj(page, 'dalejSzkic', przed);
 
   await kafel(page, 'rapid').click();
-  await odrzuc(page, 'dalej');
+  await odrzuc(page, 'dalejSzkic');
   await expect(page.locator('#gbRapidTitle')).toBeVisible();
   await bezStarychDanych(page);
   await wpisz(page, { ...SZKIC, lastName: 'Fikcyjna', firstName: 'Zofia', weight: '31' });
@@ -248,7 +250,7 @@ test('pacjent wybrany na innej stronie: Start pyta o dane z Free, a po odrzuceni
   await page.evaluate(async id => { await window.VildaUiIntents.prepare('pending-patient-load', { patientId: id }); }, ids.b);
   await planPrzyStarcie(page, 'pro');
   await page.goto('/index.html', { waitUntil: 'load' });
-  await odrzuc(page, 'dalej');
+  await odrzuc(page, 'dalejSzkic');
   await expect.poll(async () => { const { blokada, pacjent } = await stan(page); return { blokada, pacjent }; }, { timeout: 30_000 })
     .toEqual({ blokada: false, pacjent: ids.b });
   await bezStarychDanych(page);

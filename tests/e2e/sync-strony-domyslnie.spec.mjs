@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { utworzAtrapeWorkera } from '../support/atrapa-workera-sync.mjs';
 import { podlaczAtrapeDoKontekstu } from '../support/atrapa-workera-route.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-SYNC-STRONY-DOMYSLNIE: prywatny profil Chromium z fikcyjnym kontem i 250 notatkami w dzienniku.
 // Pierwszy zapis potwierdza pełną kopię. Wiersz rozruchowy pochodzi z tego samego dziennika co dwie dalsze strony.
@@ -44,6 +45,7 @@ async function przygotuj(page, context, flaga) {
   await page.evaluate(pw => window.VildaVault.createUser(pw, { label: 'Fikcyjny profil', iterations: 10000 }), HASLO);
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaSync?.getDrainStatus);
+  await czekajNaPlanKonta(page);
   const { slotId, wiersze, push } = await page.evaluate(async head => {
     const v = window.VildaVault, log = v._eventLog;
     await v.savePatient({

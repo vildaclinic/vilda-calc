@@ -15,7 +15,7 @@ Nie używaj do tabel z wieloma wierszami (`DataTable`), do zestawień etykieta�
 - `.result-box` — `<div>` z treścią; wartość w `<span class="result-val">`, etykieta w `<strong>`, opis pomocniczy w `<small>` lub `<br>`.
 - `.result-card` — `<section>` z `<h2 class="intake-title">` i `<div class="result-number">1850<small>kcal</small></div>`; opcjonalna klasa `--pulse` uruchamia jednorazowy błysk tła (`::after`, animacja `pulseBG` 1 s).
 - Wariant WHR wewnątrz `.result-box`: `.whr-result` > `.whr-topline` (`.whr-label`, `.whr-number`), `.whr-badges` (`.whr-badge` z opcjonalnym `<small>`), `.whr-status` z klasą `ok` / `warn` / `bad`.
-- Wariant spożycia: `.intake-result-card` z akapitami `<p>` (etykieta w `<strong>`), `#intakeResults .intake-alert.warn|.danger`.
+- Wariant spożycia: `.intake-result-card` z akapitami `<p>` (etykieta w `<strong>`), `#intakeResults .intake-alert.warn|.danger|.info`.
 - Stany PRO (klasy dodawane przez skrypt): `.pro-hidden-border` na `.result-box` / `.result-card` (ramka przezroczysta, bez cienia), `.result-val.pro-warning` / `.pro-danger`.
 - Wymagane `id` ze źródła: `#intakeCard` (nadpisania szkła i wysokiego kontrastu karty), `#bpResult` (modyfikatory `.rr-warning` / `.rr-danger`), `#advResults`, `#intakeResults`, `#idealWeightInfo`, `#adultVitalsResult`. Podgląd używa `#bmiResult`, `#intakeCard` i `#whrInfo`.
 
@@ -38,7 +38,7 @@ Nie używaj do tabel z wieloma wierszami (`DataTable`), do zestawień etykieta�
 | `.result-box.pro-hidden-border` / `.result-card.pro-hidden-border` | ramka 2 px przezroczysta `!important`, bez cienia; `.result-val.pro-warning` `--notice-orange` (#c75d00), `.pro-danger` `--danger` |
 | `.adult-vitals-result-box` | odmiana wyrównana do lewej, 1rem, odstęp .85rem, `overflow:visible` |
 | `.intake-result-card` | ramka 1 px #d0dede, tło #fff, promień `--radius`, wypełnienie .7rem .85rem; `p` 1.05rem; `p strong` `--primary` |
-| `#intakeResults .intake-alert` | 1.2rem, 600; `.warn` #c75d00, `.danger` `--danger` |
+| `#intakeResults .intake-alert` | 1.2rem, 600; `.warn` #c75d00, `.danger` `--danger`, `.info` kolor karty, do lewej, treść 1rem, 400 |
 
 Stany dynamiczne: pierścienie `.pulse-warning-*` / `.pulse-danger-*` na `#bpResult` i `#adultVitalsResult` opisuje karta `Pulse`. Na szkle (`.liquid-ios26`) `.result-box` dostaje tło #ffffff8c, ramkę `--lg-accent` i cień 0 2px 10px #00000014; `.result-card` i `#intakeCard` przechodzą na recepturę szkła (tło `--lg-surface-light`, ramka 1 px `--lg-border`, promień `--lg-radius` 18 px, cień `--lg-shadow`, rozmycie 14 px) — dlatego w trybie jasnym karta traci teal ramkę. `.result-number small` na szkle ma krycie .8.
 

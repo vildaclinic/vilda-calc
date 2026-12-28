@@ -542,7 +542,7 @@
   // All editions use the same boot flags and Vault format. Keep the native
   // calculator in place until the account can actually enter the Gabinet.
   let returningToCalculator = false, originalAccount = null, basicNotice = null;
-  function accountChanged() {
+  function accountChanged(event) {
     const auth = w.VildaAuthUI, vault = w.VildaVault;
     if (w.__VILDA_HOME_GABINET_PREVIEW__ !== true || w.VildaHomeGabinet?.isAvailable?.()) {
       returningToCalculator = false;
@@ -565,7 +565,8 @@
     const idle = decision?.ready && decision.state === 'hidden' && !currentPatientId() &&
       !d.querySelector('dialog[open], .vilda-patient-note-editor-overlay') &&
       !w.VildaDataImportExport?.isSaveUserDataPending?.();
-    if (guest || newAccount || idle) {
+    // The clinician is about to type here: a reload would drop the first characters.
+    if (guest || newAccount || idle && event?.detail?.touched !== true) {
       returningToCalculator = true;
       w.location.reload();
       return;
@@ -727,7 +728,7 @@
   if (w.__VILDA_HOME_GABINET_PREVIEW__ === true) {
     for (const event of ['vilda:auth-boot-settled', 'vilda:auth-hidden', 'vilda:auth-loaded',
       'vilda:guest-mode-changed', 'vilda:session-changed', 'vilda:user-state-cleared', 'vildaProAccessChanged',
-      'vilda:initial-main-session-restore-settled']) d.addEventListener(event, accountChanged);
+      'vilda:initial-main-session-restore-settled', 'vilda:growth-editor-released']) d.addEventListener(event, accountChanged);
   }
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', accountChanged, { once: true });
   else accountChanged();

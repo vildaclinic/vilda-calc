@@ -108,9 +108,10 @@ test('W 1–2: „Wydanie leku” i okno kontroli — całe liczby, cała data, 
       ciasne: await gw.locator('.vpt-gw-input').evaluateAll(pola => pola.filter(p => p.getClientRects().length && p.scrollWidth > p.clientWidth).map(p => p.dataset.gw)),
       // Cała data z rokiem obok ikony kalendarza (obcięcia w polu daty nie widać w scrollWidth).
       data: await luz(gw.locator('[data-gw="data"]'), '28.08.2028', 20) >= 0,
-      napisy: await napisyPoza(frame, GW), wBok: await wBok(frame),
+      napisy: await napisyPoza(frame, GW), ostatniPunkt: await napisyPoza(frame, GW, '.vpt-gw-last-point'), wBok: await wBok(frame),
     }));
-    expect(wyniki).toEqual(kazda({ ciasne: [], data: true, napisy: [], wBok: false }));
+    expect(wyniki).toEqual(kazda({ ciasne: [], data: true, napisy: [], ostatniPunkt: [], wBok: false }));
+    await expect(gw.locator('.vpt-gw-last-point')).toHaveText('Ostatni punkt leczenia (12 l. 10 mies.): 1,1 mg/d · 0,029 mg/kg/d');
   }
   await gw.locator('[data-gw="preparat"]').selectOption('Omnitrope 10 mg');
   await gw.getByRole('button', { name: 'Zaplanuj kontrolę' }).tap();

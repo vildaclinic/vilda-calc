@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-TALIA rata P (2026-09-22): kafelki „Obwód talii” i „Talia / wzrost” w Statusie dorosłego
 // na PRAWDZIWEJ Karcie pacjenta: od 19 lat, tylko gdy rekord ma obwód talii, z werdyktem kolorem
@@ -18,6 +19,7 @@ async function otworzZKontem(page) {
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await page.waitForFunction(() => Boolean(window.VildaAuthUI) && Boolean(window.VildaBmi) && Boolean(window.VildaObwodTalii) && Boolean(window.VildaObwodTaliiDane));
 }
 

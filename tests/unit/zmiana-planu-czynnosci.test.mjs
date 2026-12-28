@@ -9,7 +9,7 @@ import { kartaPoZmianiePlanu, chwila, KARTA, PACJENT, POPRZEDNI, SZKIC } from '.
 // karcie przeglądarki pyta o odrzucenie danych i dochodzi do końca albo mówi, że trzeba ją
 // powtórzyć. Moduły aplikacji są prawdziwe, strona i sejf to atrapy. Dane fikcyjne.
 
-const PRZEJDZ = 'Odrzuć dane i przejdź dalej';
+const PRZEJDZ = 'Odrzuć dane i przejdź dalej', SZKIC_DALEJ = 'Odrzuć szkic i przejdź dalej';
 const PONOW_PACJENTA = 'Dane odrzucono. Wybierz pacjenta ponownie.', PONOW_WIZYTE = 'Dane odrzucono. Wybierz wizytę ponownie.';
 const KONTO = 'fikcyjne-konto', WIZYTA = '11111111-2222-4333-8444-555555555555';
 const komunikaty = h => h.win.alert.mock.calls.flat();
@@ -181,7 +181,7 @@ describe('Gabinet po zmianie planu', () => {
   it('Szybka ścieżka po odświeżeniu strony pyta o stary szkic, a bez szkicu nie pyta', async () => {
     const h = poOdswiezeniu(), g = gabinet(h, { ekran: 'start' });
     let wejscie = g.szybkaSciezka();
-    await vi.waitFor(() => expect(h.przyciski()).toEqual([PRZEJDZ, 'Anuluj']));
+    await vi.waitFor(() => expect(h.przyciski()).toEqual([SZKIC_DALEJ, 'Anuluj']));
     h.nacisnij('Anuluj');
     expect(await wejscie).toBe(false);
     expect(g.resetRapidForm).not.toHaveBeenCalled();
@@ -189,7 +189,7 @@ describe('Gabinet po zmianie planu', () => {
 
     wejscie = g.szybkaSciezka();
     await vi.waitFor(() => expect(h.okno()).not.toBeNull());
-    h.nacisnij(PRZEJDZ);
+    h.nacisnij(SZKIC_DALEJ);
     expect(await wejscie).toBe(true);
     expect(g.resetRapidForm).toHaveBeenCalledTimes(1);
     expect(String(h.session.getItem(SZKIC))).not.toContain('Fikcyjna Ewa');
@@ -216,8 +216,8 @@ describe('Gabinet po zmianie planu', () => {
     expect(komunikaty(h)).toEqual(['Trwa przygotowanie lub zapis danych. Spróbuj ponownie za chwilę.']);
     koniec(h);
     const wejscie = g.szybkaSciezka();
-    await vi.waitFor(() => expect(h.przyciski()).toEqual([PRZEJDZ, 'Anuluj']));
-    h.nacisnij(PRZEJDZ);
+    await vi.waitFor(() => expect(h.przyciski()).toEqual([SZKIC_DALEJ, 'Anuluj']));
+    h.nacisnij(SZKIC_DALEJ);
     expect(await wejscie).toBe(true);
     expect(g.resetRapidForm).toHaveBeenCalledTimes(1);
   });
@@ -357,7 +357,7 @@ describe('podpowiedź po wpisaniu samego nazwiska', () => {
   it('w konflikcie planu pyta o dane z innego planu, a po odrzuceniu wczytuje wybraną osobę', async () => {
     const h = poOdswiezeniu(), wybierz = podpowiedz(h);
     wybierz(PACJENT, 'Fikcyjny Jan');
-    await vi.waitFor(() => expect(h.przyciski()).toEqual([PRZEJDZ, 'Anuluj']));
+    await vi.waitFor(() => expect(h.przyciski()).toEqual([SZKIC_DALEJ, 'Anuluj']));
     h.nacisnij('Anuluj');
     await chwila();
     expect(h.win.applyLoadedData).not.toHaveBeenCalled();
@@ -366,7 +366,7 @@ describe('podpowiedź po wpisaniu samego nazwiska', () => {
 
     wybierz(PACJENT, 'Fikcyjny Jan');
     await vi.waitFor(() => expect(h.okno()).not.toBeNull());
-    h.nacisnij(PRZEJDZ);
+    h.nacisnij(SZKIC_DALEJ);
     await vi.waitFor(() => expect(h.session.getItem(KARTA)).toBe(PACJENT));
     expect(h.win.applyLoadedData).toHaveBeenCalledTimes(1);
     expect(h.blokada()).toBe(false);
@@ -385,7 +385,7 @@ describe('podpowiedź po wpisaniu samego nazwiska', () => {
   it('w konflikcie wybór z listy nie wpisuje nazwiska przed odpowiedzią na pytanie', async () => {
     const h = poOdswiezeniu(), wybierz = podpowiedz(h);
     wybierz.zListy();
-    await vi.waitFor(() => expect(h.przyciski()).toEqual([PRZEJDZ, 'Anuluj']));
+    await vi.waitFor(() => expect(h.przyciski()).toEqual([SZKIC_DALEJ, 'Anuluj']));
     h.nacisnij('Anuluj');
     await chwila();
     expect(h.pola.name.value).toBe('Fikcyjny');
@@ -393,7 +393,7 @@ describe('podpowiedź po wpisaniu samego nazwiska', () => {
 
     wybierz.zListy();
     await vi.waitFor(() => expect(h.okno()).not.toBeNull());
-    h.nacisnij(PRZEJDZ);
+    h.nacisnij(SZKIC_DALEJ);
     await vi.waitFor(() => expect(h.session.getItem(KARTA)).toBe(PACJENT));
     expect(h.win.applyLoadedData.mock.lastCall[0]).toMatchObject({ name: 'Fikcyjny Jan' });
   });

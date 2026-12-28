@@ -85,6 +85,7 @@ test('Pozycja w menu: obliczenie bez danych otwartego pacjenta, zalecenia, nic n
   await expect(linia(panel)).toHaveText('= 0,174 mg/kg/tydz (0,52 IU/kg/tydz) · 7 mg/tydz');
   await expect(panel.locator('#ghKalkulator .vpt-gw-supply')).toHaveText('≈ 90 mg → wkładów: 9; opakowań: 2 (po 5 wkładów)');
   await expect(panel.locator('#ghKalkulator .vpt-gw-control')).toHaveText('Proponowana data kontroli: 22.03.2027');
+  await expect(panel.locator('#ghKalkulator .vpt-gw-last-point'), 'bez pacjenta nie ma ostatniego punktu').toHaveCount(0);
   await expect(panel.getByRole('button', { name: /Zaplanuj/ })).toHaveCount(0);
   await pole(panel, 'kopiuj').click();
   await expect(panel.locator('#ghKalkulator .vpt-gw-status')).toHaveText('Zalecenia zostały skopiowane do schowka.');

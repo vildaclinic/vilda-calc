@@ -9,7 +9,7 @@
  * nie pojawia się na wykresie — i to jest jedyny sposób, w jaki może zniknąć. W szczególności:
  *   - linia istotnego odzysku rysuje się WYŁĄCZNIE przy `odzysk.liniaDoPokazania`;
  *   - punkt decyzyjny ChPL rysuje się WYŁĄCZNIE przy `punktDecyzyjny.tydzienOdOdniesienia`,
- *     a gdy kotwica jest nominalna, podpis mówi o tym wprost;
+ *     a gdy znany jest tylko termin wg schematu ChPL (`nominalna`), podpis mówi „najwcześniej”;
  *   - pasma biorą się z `zestaw.progi`, nazwa i źródło zestawu idą pod wykres.
  *
  * TYPOGRAFIA I KOLOR — z aplikacji, nie z wyobraźni (makieta zaakceptowana 2026-09-19):
@@ -226,7 +226,14 @@
       return typeof p.tydzien === 'number' && isFinite(p.tydzien);
     });
     if (!seria.length) return null;
-    var tyg = seria.map(function (p) { return p.tydzien; });
+    var pd = model.punktDecyzyjny;
+    var zPunktem = !bezChPL && pd && pd.jest && typeof pd.tydzienDokladny === 'number';
+    /* Znacznik z datą stoi w swoim dniu, więc wizyty obok niego też — wizyta z dnia oceny zaokrąglona do pełnego tygodnia
+       wyglądałaby na wcześniejszą niż termin oceny. Bez znacznika (kartka pacjenta) zostają pełne tygodnie. */
+    var tydz = function (p) {
+      return zPunktem && pd.dataISO && typeof p.tydzienDokladny === 'number' ? p.tydzienDokladny : p.tydzien;
+    };
+    var tyg = seria.map(tydz);
     var masy = seria.map(function (p) { return p.masa; });
 
     var tMin = Math.min.apply(null, tyg);
@@ -235,10 +242,7 @@
        znacznik wylądowałby poza obszarem rysowania i zniknąłby bez śladu. */
     /* Oś rozciągamy do znacznika ChPL tylko wtedy, gdy znacznik naprawdę będzie narysowany.
        Na kartce dla pacjenta go nie ma, więc rozciąganie osi zostawiałoby pusty ogon. */
-    var pd = model.punktDecyzyjny;
-    if (!bezChPL && pd && pd.jest && typeof pd.tydzienOdOdniesienia === 'number') {
-      tMax = Math.max(tMax, pd.tydzienOdOdniesienia);
-    }
+    if (zPunktem) tMax = Math.max(tMax, pd.tydzienDokladny);
     if (tMax - tMin < 4) tMax = tMin + 4;
 
     var odn = model.punktOdniesienia ? model.punktOdniesienia.masa : Math.max.apply(null, masy);
@@ -251,7 +255,7 @@
     var wysRys = wys - G.gora - G.dol;
     return {
       seria: seria, tMin: tMin, tMax: tMax, osY: osY, wys: wys, G: G,
-      mMin: osY.od, mMax: osY.do,
+      mMin: osY.od, mMax: osY.do, tydz: tydz,
       x: function (t) { return G.lewy + (t - tMin) / (tMax - tMin) * szerRys; },
       y: function (m) { return G.gora + (osY.do - m) / (osY.do - osY.od) * wysRys; },
       szerRys: szerRys, wysRys: wysRys,
@@ -279,7 +283,7 @@
     var wysRys = wys - G.gora - G.dol;
     return {
       seria: seria, tMin: tMin, tMax: tMax, osY: osY, wys: wys, G: G,
-      mMin: osY.od, mMax: osY.do,
+      mMin: osY.od, mMax: osY.do, tydz: function (p) { return p.tydzien; },
       x: function (t) { return G.lewy + (t - tMin) / (tMax - tMin) * szerRys; },
       y: function (b) { return G.gora + (osY.do - b) / (osY.do - osY.od) * wysRys; },
       szerRys: szerRys, wysRys: wysRys,
@@ -397,9 +401,9 @@
 
   function titracja(model, S, waski) {
     var pd = model.punktDecyzyjny;
-    if (!pd || !pd.jest || !pd.nominalna || typeof pd.titracjaNominalnaTyg !== 'number') return '';
+    if (!pd || !pd.jest || typeof pd.zwiekszanieTyg !== 'number') return '';
     var x0 = S.x(Math.max(S.tMin, 0));
-    var x1 = S.x(Math.min(S.tMax, pd.titracjaNominalnaTyg));
+    var x1 = S.x(Math.min(S.tMax, pd.zwiekszanieTyg));
     if (!(x1 > x0)) return '';
     return '<rect x="' + x0.toFixed(1) + '" y="' + S.G.gora + '" width="' + (x1 - x0).toFixed(1)
       + '" height="' + S.wysRys.toFixed(1) + '" fill="' + C.titracja + '"/>'
@@ -415,8 +419,8 @@
   function punktChPL(model, S, opcje) {
     if (opcje && opcje.bezPunktuChPL) return '';
     var pd = model.punktDecyzyjny;
-    if (!pd || !pd.jest || typeof pd.tydzienOdOdniesienia !== 'number') return '';
-    var x = S.x(pd.tydzienOdOdniesienia);
+    if (!pd || !pd.jest || typeof pd.tydzienDokladny !== 'number') return '';
+    var x = S.x(pd.tydzienDokladny);
     return '<line x1="' + x.toFixed(1) + '" y1="' + S.G.gora + '" x2="' + x.toFixed(1) + '" y2="'
       + (S.wys - S.G.dol).toFixed(1) + '" stroke="' + C.teal
       + '" stroke-width="1.5" stroke-dasharray="2 3"/>'
@@ -433,13 +437,13 @@
 
   function linia(S, pole, kolorKropki, dec, jednostka) {
     var d = S.seria.map(function (p, i) {
-      return (i === 0 ? 'M' : 'L') + S.x(p.tydzien).toFixed(1) + ' ' + S.y(p[pole]).toFixed(1);
+      return (i === 0 ? 'M' : 'L') + S.x(S.tydz(p)).toFixed(1) + ' ' + S.y(p[pole]).toFixed(1);
     }).join(' ');
     var out = ['<path d="' + d + '" fill="none" stroke="' + C.pacjent
       + '" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>'];
     S.seria.forEach(function (p) {
       var kolor = kolorKropki ? kolorKropki(p) : null;
-      out.push('<circle cx="' + S.x(p.tydzien).toFixed(1) + '" cy="' + S.y(p[pole]).toFixed(1)
+      out.push('<circle cx="' + S.x(S.tydz(p)).toFixed(1) + '" cy="' + S.y(p[pole]).toFixed(1)
         + '" r="' + (kolor ? 5.5 : 4) + '" fill="' + (kolor || C.pacjent)
         + '" stroke="#fff" stroke-width="1.5"/>');
     });
@@ -451,7 +455,7 @@
     var przed = S.seria.length > 1 ? S.seria[S.seria.length - 2] : ost;
     var opada = S.y(ost[pole]) > S.y(przed[pole]);
     var napis = liczbaPl(ost[pole], dec) + (jednostka ? ' ' + jednostka : '');
-    var xN = S.x(ost.tydzien) - 8;
+    var xN = S.x(S.tydz(ost)) - 8;
     var yN = S.y(ost[pole]) + (opada ? 17 : -13);
     var szerN = napis.length * S.G.fontOs * 0.55;
     out.push('<rect x="' + (xN - szerN).toFixed(1) + '" y="' + (yN - S.G.fontOs + 1).toFixed(1)
@@ -591,11 +595,13 @@
     if (!S) return [];
     var poz = pasmaIOdzysk(model, S, true).legenda;
     var pd = model.punktDecyzyjny;
-    if (pd && pd.jest && pd.nominalna && typeof pd.titracjaNominalnaTyg === 'number') {
-      poz = poz.concat([{ tekst: 'zwiększanie dawki (0–' + pd.titracjaNominalnaTyg + ' tydz.)', plama: C.titracja }]);
+    if (pd && pd.jest && typeof pd.zwiekszanieTyg === 'number') {
+      poz = poz.concat([{ tekst: 'zwiększanie dawki' + (pd.nominalna ? ' wg ChPL' : '') + ' (0–' + Math.round(pd.zwiekszanieTyg)
+        + ' tydz.)', plama: C.titracja }]);
     }
     if (pd && pd.jest && typeof pd.tydzienOdOdniesienia === 'number') {
-      poz = poz.concat([{ tekst: 'ocena wg ChPL (' + pd.tydzienOdOdniesienia + '. tydz.)', kolor: C.teal, kreska: true }]);
+      poz = poz.concat([{ tekst: 'ocena wg ChPL' + (pd.nominalna ? ' najwcześniej' : (pd.dataISO ? ' od' : ''))
+        + (pd.dataISO ? ' ' + dataPl(pd.dataISO) : '') + ' (' + pd.tydzienOdOdniesienia + '. tydz.)', kolor: C.teal, kreska: true }]);
     }
     return poz;
   }
@@ -787,11 +793,7 @@
   function ostrzezenia(model) {
     var cz = [];
     var pd = model.punktDecyzyjny;
-    if (pd && pd.jest && pd.nominalna) {
-      cz.push('Punkt oceny wg ChPL postawiony przy nominalnym czasie zwiększania dawki ('
-        + pd.titracjaNominalnaTyg + ' tyg.); rzeczywista data osiągnięcia dawki '
-        + 'podtrzymującej nie jest zapisana w rekordzie.');
-    }
+    if (pd && pd.zdanieOceny) cz.push(pd.zdanieOceny); /* skąd termin oceny albo dlaczego go nie ma — zdanie z silnika */
     (model.ostrzezenia || []).forEach(function (o) { cz.push(o); });
     if (model.leczenie && model.leczenie.stan === 'odstawione') {
       cz.push('Leczenie odstawione' + (model.leczenie.odstawienieTydzien != null

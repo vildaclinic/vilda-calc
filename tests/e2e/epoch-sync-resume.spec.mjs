@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // Each case loads the complete application twice and opens its real IndexedDB vault.
 test.describe.configure({ timeout: 120_000 });
@@ -151,6 +152,7 @@ async function checkpoint(page) {
 }
 
 async function saveFictionalPatient(page) {
+  await czekajNaPlanKonta(page);
   await page.evaluate(async () => {
     await window.VildaVault.savePatient({ name: 'Fikcyjna Anna',
       user: { firstName: 'Fikcyjna', lastName: 'Anna', sex: 'F', age: 8 } }, { dedup: false });
@@ -188,6 +190,7 @@ test('urządzenie po przeładowaniu wznawia synchronizację i odrzuca wcześniej
   authority.revoke();
   const denied = await page.evaluate(() => window.VildaSync.syncPull().then(() => 'accepted', err => err.code));
   expect(denied).toBe('REPAIR_REQUIRED');
+  await czekajNaPlanKonta(page);
   expect(await page.evaluate(async () => {
     const vault = window.VildaVault;
     await vault.savePatient({ name: 'Fikcyjny Leon', user: { firstName: 'Fikcyjny', lastName: 'Leon', sex: 'M', age: 9 } }, { dedup: false });

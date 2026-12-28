@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 const PASSWORD = 'Fictional#UiProducer!2026';
@@ -10,6 +11,7 @@ const B = { version: 1, name: 'Fikcyjna Transport B', user: { lastName: 'Fikcyjn
 async function ready(page) {
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady()
     && !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
 }
 async function setup(page) {
   const events = [], errors = [], transitionCancellations = [];

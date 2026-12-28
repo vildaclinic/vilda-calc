@@ -236,6 +236,13 @@ function sourceForCurrentAnchor(source, label) {
     ],
     'Readable narrowly scoped owner/auth restoration barrier': [
       ['    if(vault&&r.VildaGrowthMode?.pending())return { patientId, vault };\n',''],
+      // P-SPOZYCIE-F5-PAL: the plan fills its diet list only after the kept form is compared.
+      [`  // Right after a reload the plan has not filled its diet list yet, so the form has no diet. A diet
+  // the doctor did not choose follows from the same inputs and is calculated again (P-SPOZYCIE-F5-PAL).
+  if(f("dietLevel")&&current.plan?.dietLevel===null&&current.plan.dietaWybrana===false
+    &&saved.plan?.dietaWybrana===false&&typeof saved.plan.dietLevel==="string")
+    current.plan.dietLevel=saved.plan.dietLevel;
+`,''],
       // A clear while the plan is unknown (guest choice, Clear) settles it.
       [`// A clear (e.g. choosing guest mode on the login screen) supersedes the startup
 // restore still waiting for the plan. Once no draft is stored, nothing older is
@@ -257,6 +264,13 @@ function supersedeClearedMainSessionRestore() {
       ['    listen(doc, "vilda:user-state-cleared", cleared);\n    listen(r, "vilda:user-state-cleared", cleared);\n',
         '    listen(doc, "vilda:user-state-cleared", cancel);\n    listen(r, "vilda:user-state-cleared", cancel);\n'],
       ['    i=activeGrowthPayload(n.readMainSession());','    i=n.readMainSession();'],
+      // P-SPOZYCIE-F5-WIERSZ: the copy of a growth row keeps its identifier and day.
+      [`    // The copy of a growth row can carry its identifier and day. The same values
+    // under them are still that one observation (P-SPOZYCIE-F5-WIERSZ).
+    const isMirror=row=>row&&Object.keys(row).length===4+("uid" in row)+("dateISO" in row)
+`,'    const isMirror=row=>row&&Object.keys(row).length===4\n'],
+      [`point.weight===row.weight
+        &&["uid","dateISO"].every(key=>!(key in row)||row[key]===point[key]));`,'point.weight===row.weight);'],
     ],
     'Explicit session clear cancels a deferred startup restore': [
       ['failedMainSessionWrite=null;if(authCancelled)supersedeClearedMainSessionRestore()}','failedMainSessionWrite=null}'],

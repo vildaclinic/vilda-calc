@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -12,13 +13,14 @@ const edit = { patientId: 'A', mode: 'edit', draftId, visitId: 'visit-1', snapsh
 const draft = { ...edit, mode: 'new', visitId: 'draft', snapshotId: null, revision: null, profileRevisionId:'prf-a' };
 
 async function resume(value, { rows = [original], profile = 'ready', selected = 'A', formVisit = value.visitId,
-  afterRead, proReady = true, reviewDate = false, denyFlag = false, profileRevisionId = 'prf-a', trash = [],
-  marker = { base: draftId }, visitContentDigest = async () => 'a'.repeat(64) } = {}) {
+  afterRead, proReady = true, reviewDate = false, denyFlag = false, profileRevisionId = 'prf-a', trash = [], opened, historical = false,
+  marker = { base: draftId }, visitContentDigest = async () => 'a'.repeat(64), duringDigest } = {}) {
   const listeners = new Map();
   const toast = {dataset:{}};
-  const hide = vi.fn();
-  const document = { getElementById: id => id === 'notice' ? toast : null, addEventListener: (name, listener) => listeners.set(name, listener), dispatchEvent() {} };
-  const session = new Map([['vildaCurrentPatientId', selected]]);
+  const hide = vi.fn(), resumed = [];
+  const document = { getElementById: id => id === 'notice' ? toast : null, addEventListener: (name, listener) => listeners.set(name, listener),
+    dispatchEvent: event => { if (event.type === 'vilda:home-encounter-resumed') resumed.push(event.detail); } };
+  const session = new Map([['vildaCurrentPatientId', selected], ...(historical ? [['vildaHomeHistoricalEdit', '1']] : [])]);
   const sessionStorage = { getItem: key => session.get(key) ?? null,
     setItem(key, val) {
       if (denyFlag && key === 'vildaHomeHistoricalEdit') throw Error('QuotaExceededError');
@@ -30,8 +32,13 @@ async function resume(value, { rows = [original], profile = 'ready', selected = 
   const notice = vi.fn(() => toast);
   const discardExact = vi.fn();
   const refreshedAges = [];
-  const win = { document, sessionStorage, crypto: globalThis.crypto, addEventListener() {}, CustomEvent: class {}, __VILDA_HOME_GABINET_PREVIEW__: true,
-    VildaVault: { visitContentDigest, isUnlocked: () => true, getCurrentUser: () => ({ userId: user }),
+  const win = { document, sessionStorage, crypto: globalThis.crypto, addEventListener() {}, __VILDA_HOME_GABINET_PREVIEW__: true, lastLoadedData: opened,
+    CustomEvent: class { constructor(type, init) { Object.assign(this, { type }, init); } },
+    VildaVault: { async visitContentDigest(content) {
+      const digest = await visitContentDigest(content);
+      duringDigest?.({ session, form });
+      return digest;
+    }, isUnlocked: () => true, getCurrentUser: () => ({ userId: user }),
       captureSyncOperationSession: () => user, assertSyncOperationSession(token) { if (token !== user) throw Error(); },
       async getPatientVisits() {
         if (afterRead === 'account') user = 'other';
@@ -41,7 +48,7 @@ async function resume(value, { rows = [original], profile = 'ready', selected = 
       },
       getLatestSnapshot: async () => null, getPatient: async () => ({ profile: { status: profile, revisionId:profileRevisionId } }),
       isVisitIdInTrash: async (id, vid) => trash?.some(row => row.patientId === id && row.visitId === vid) },
-    VildaUiIntents: { clear: vi.fn(), prepare: async () => {}, peek: () => reviewDate ? null : 'cipher', open: async (_kind, _raw, current) => ({ value, current, discardExact }) },
+    VildaUiIntents: { clear: vi.fn(), prepare: async () => {}, peek: () => reviewDate || historical ? null : 'cipher', open: async (_kind, _raw, current) => ({ value, current, discardExact }) },
     VildaHomeGabinet: { isAvailable: () => proReady }, VildaDymek: { ID:'notice', pokaz: notice, schowaj:hide },
     VildaDataImportExport: { getRestoredVisitReference: () => form,
       restoredLabVisitDraft: () => () => ({visit:form.visit, user:form.user}) },
@@ -56,8 +63,9 @@ async function resume(value, { rows = [original], profile = 'ready', selected = 
   win.window = win;
   new Function('window', 'document', encounter)(win, document);
   await listeners.get('vilda:main-session-restored')();
-  if (reviewDate) await listeners.get('vilda:initial-main-session-restore-settled')({ type: 'vilda:initial-main-session-restore-settled' });
-  return { state: win.VildaHomeEncounter.state(selected), canSave: win.VildaHomeEncounter.canSave(selected),
+  const settled = () => listeners.get('vilda:initial-main-session-restore-settled')({ type: 'vilda:initial-main-session-restore-settled' });
+  if (reviewDate || historical) await settled();
+  return { resumed, settled, state: win.VildaHomeEncounter.state(selected), canSave: win.VildaHomeEncounter.canSave(selected),
     win, encounter: win.VildaHomeEncounter, form, notice, hide, listeners, enablePro() { proReady = true; listeners.get('vildaProAccessChanged')?.(); },
     revisionTarget: () => win.VildaHomeEncounter.revisionTarget({ visit }),
     sourceVersion: () => win.VildaHomeEncounter.sourceVersion({ visit }), discardExact, refreshedAges, session };
@@ -143,6 +151,53 @@ describe('reopening an encrypted encounter intent after a native restore', () =>
     api.saved(patientId, 'inny-zapis', visitId, 0, form);
     expect(canReturn()).toBe(false);
     expect(await pack.ensureRecorded()).toBe(false);
+  });
+
+  // P-BRAMA-WIEK-DZIEN: pomiary zmieniono gdzie indziej, więc o pierwszym zapisie wizyty lekarz decyduje w jej formularzu.
+  // Wpisane wyniki czekają na ten zapis, a nietkniętą nową wizytę też da się wtedy zapisać.
+  it('po odmowie zapisu z Lab wyniki czekają na pierwszy zapis wizyty z jej formularza, a nie na późniejsze', async () => {
+    const rows = [original];
+    const {encounter:api, win, form} = await resume(draft, {rows});
+    const {patientId, visitId} = draft;
+    const capture = () => api.captureDocumentationBinding(patientId, {lab:true});
+    const single = capture(), pack = capture(), canReturn = api.captureLabVersion(patientId, visitId);
+    win.VildaSaveStatusIndicator = {getCurrentDecision: () => ({ready:true, state:'saved'})};
+    win.VildaDataImportExport.captureLabVisitDraft = () => () => form;
+    let reason = 'not-confirmed';
+    const save = win.VildaDataImportExport.saveUserDataWithReceipt = vi.fn(async () => ({saved:false, reason}));
+    expect(api.prepareLabDraft(patientId, win)).toBe(true);
+    expect(await pack.ensureRecorded()).toBe(false);
+    expect(api.manualSaveReason(patientId)).toBe('Uzupełnij dane nowej wizyty przed zapisem.');
+    reason = 'measurements-changed';
+    const refusal = {forUser:true, message:'Wyników nie zapisano, bo pomiary tego pacjenta zmieniono w innym oknie, na innym urządzeniu ' +
+      'albo przez synchronizację. Kliknij „Wróć do wizyty”, a potem „Zapisz zmiany”. Następnie wróć tutaj i zapisz wyniki jeszcze raz.'};
+    const both = await Promise.allSettled([pack.ensureRecorded(), single.ensureRecorded()]);
+    expect(both).toEqual([{status:'rejected', reason:expect.objectContaining(refusal)}, {status:'rejected', reason:expect.objectContaining(refusal)}]);
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(api.manualSaveReason(patientId)).toBeNull();
+    expect(canReturn()).toBe(true);
+    const row = {patientId, visitId, snapshotId:'nowy', rev:0, payload:form};
+    rows.push(row);
+    api.saved(patientId, row.snapshotId, visitId, row.rev, form);
+    expect(canReturn()).toBe(true);
+    expect(await pack.ensureRecorded()).toBe(true);
+    row.rev++;
+    api.saved(patientId, row.snapshotId, visitId, row.rev, form);
+    expect(canReturn()).toBe(false);
+    expect(await pack.ensureRecorded()).toBe(false);
+  });
+
+  it('po odmowie zapisu wpisu (notatka, wynik przypomnienia) podaje powód, a wizytę można zapisać z jej formularza', async () => {
+    const {encounter:api, win} = await resume(draft, {rows:[original]});
+    const {patientId} = draft, entry = api.captureDocumentationBinding(patientId);
+    win.VildaSaveStatusIndicator = {getCurrentDecision: () => ({ready:true, state:'saved', scope:{}}), isSubmittedFormCurrent: () => true};
+    win.VildaDataImportExport.saveUserDataWithReceipt = vi.fn(async () => ({saved:false, reason:'not-confirmed'}));
+    expect(await entry.ensureRecorded()).toBe(false);
+    expect(api.manualSaveReason(patientId)).toBe('Uzupełnij dane nowej wizyty przed zapisem.');
+    win.VildaDataImportExport.saveUserDataWithReceipt = vi.fn(async () => ({saved:false, reason:'measurements-changed'}));
+    await expect(entry.ensureRecorded()).rejects.toMatchObject({forUser:true, message:'Wpisu nie zapisano, bo pomiary tego pacjenta ' +
+      'zmieniono w innym oknie, na innym urządzeniu albo przez synchronizację. Zapisz najpierw wizytę w jej formularzu, a potem dodaj wpis jeszcze raz.'});
+    expect(api.manualSaveReason(patientId)).toBeNull();
   });
 
   it('wstrzymuje rozpoczęte badanie po korekcie bez wychodzenia z Lab, a nowe wiąże z bieżącą wersją', async () => {
@@ -333,8 +388,11 @@ describe('reopening an encrypted encounter intent after a native restore', () =>
   it('keeps the exact source version of a resumed new visit for the vault gate', async () => {
     const updatedAtISO = '2026-11-18T13:00:00.000Z';
     expect((await resume({ ...draft, sourceUpdatedAtISO: updatedAtISO })).sourceVersion())
-      .toEqual({ patientId: 'A', snapshotId: 'snap-1', rev: 2, updatedAtISO, contentDigest:draft.contentDigest,
+      .toEqual({ patientId: 'A', snapshotId: 'snap-1', rev: 2, updatedAtISO, openedAtISO: null, contentDigest:draft.contentDigest,
         profileRevisionId:draft.profileRevisionId });
+    // P-BRAMA-WIEK-DZIEN: after F5 the vault still knows when the form was opened.
+    const openedAtISO = '2026-11-18T14:00:00.000Z';
+    expect((await resume({ ...draft, sourceUpdatedAtISO: updatedAtISO, openedAtISO })).sourceVersion()).toMatchObject({ openedAtISO });
     // An intent written before this change has no change time: the gate compares content as before.
     expect((await resume(draft)).sourceVersion()).toBeNull();
     expect((await resume({ ...edit, sourceUpdatedAtISO: updatedAtISO })).sourceVersion()).toBeNull();
@@ -342,6 +400,156 @@ describe('reopening an encrypted encounter intent after a native restore', () =>
     const target = { ...original, visitId: 'draft', snapshotId: 'draft-snapshot', rev: 1,
       payload: { visit: { patientId: 'A', visitId: 'draft' } } };
     expect((await resume(provisional, { rows: [original, target] })).sourceVersion()).toBeNull();
+  });
+});
+
+// P-WIZYTA-F5-DWA-OKNA: w drugim oknie poprawiono wizytę, z której otwarto nową, a potem w pierwszym oknie odświeżono stronę.
+describe('nowa wizyta po odświeżeniu, gdy jej wersję źródłową poprawiono w innym oknie', () => {
+  const updatedAtISO = '2026-11-18T13:00:00.000Z', between = '2026-11-18T13:02:00.000Z', openedAtISO = '2026-11-18T13:03:00.000Z',
+    later = '2026-11-18T13:05:00.000Z';
+  const value = { ...draft, sourceUpdatedAtISO: updatedAtISO, openedAtISO };
+  const before = [{ ageMonths: 150, height: 155, weight: 43, dateISO: '2025-12-17' }];
+  const opened = { visit: original.payload.visit, intake: { history: before }, bisphos: { dawka: 'fikcyjna' }, _contentAtISO: '2026-11-18T12:00:00.000Z' };
+  const payload = { ...original.payload, intake: { history: [{ ...before[0], dateISO: '2025-12-20' }] } };
+  const source = { ...original, rev: 3, updatedAtISO: later, payload };
+  const visitContentDigest = async content => createHash('sha256').update(JSON.stringify(content)).digest('hex');
+  // Skrót z atrapy jest zawsze taki sam, więc wizyta źródłowa nie różni się od tej, z której otwarto formularz.
+  const unchanged = { rows: [{ ...original, updatedAtISO }], visitContentDigest: undefined };
+  const review = changes => resume(changes.value || value, { rows: [source], opened, visitContentDigest, ...changes });
+
+  it.each([
+    ['kolejna wersja', source],
+    ['ten sam numer i inna chwila zmiany, jak po synchronizacji', { ...source, rev: 2 }],
+  ])('przywraca wpis i nadal wskazuje sejfowi pierwotną wersję: %s', async (_name, row) => {
+    const result = await review({ rows: [row] });
+    expect(result.state).toMatchObject({ mode: 'new', visitId: 'draft', snapshotId: null, requiresLatest: false, busy: false });
+    expect(result.canSave).toBe(true);
+    expect(result.form.user.weight).toBe(54);
+    // Z tą podstawą brama P14 porównuje obie wersje przed zapisem; z bieżącą cofnęłaby cudzą zmianę bez pytania.
+    expect(result.sourceVersion()).toEqual({ patientId: 'A', snapshotId: 'snap-1', rev: 2, updatedAtISO, openedAtISO,
+      contentDigest: draft.contentDigest, profileRevisionId: draft.profileRevisionId });
+    expect(result.encounter.archivedIntakeForVisit(result.form.visit, null, null)).toEqual(before);
+    expect(result.encounter.getVisitBisphosBaseline('A', 'draft')).toEqual(opened.bisphos);
+    expect(result.discardExact).not.toHaveBeenCalled();
+    expect(result.resumed).toEqual([{ patientId: 'A' }]);
+    expect(result.notice.mock.calls.map(([text]) => text)).toEqual(['Po otwarciu nowej wizyty zmieniono wcześniejsze dane tego ' +
+      'pacjenta, na przykład w innym oknie albo na innym urządzeniu. Nowa wizyta nie jest jeszcze zapisana. Jeśli jej zapis cofnąłby zmieniony ' +
+      'pomiar, aplikacja zapyta, którą wersję zachować. O inne zmienione dane, na przykład punkty leczenia GH, nie zapyta.']);
+    // Długi komunikat: 20 s zamiast zwykłych 9 s.
+    expect(result.notice.mock.calls[0][1]).toEqual({ ton: 'info', czas: 20000 });
+  });
+
+  it('historię spożycia odziedziczoną z siatek bierze z chwili otwarcia, a nie z poprawionej wizyty', async () => {
+    const growth = height => ({ visit: original.payload.visit, advanced: { data: { measurements: [{ ageMonths: 150, height, weight: 43 }] } } });
+    const result = await review({ opened: growth(155), rows: [{ ...source, payload: growth(156) }] });
+    expect(result.encounter.inheritedIntakeForVisit(result.form.visit).map(row => row.height)).toEqual([155]);
+  });
+
+  it('nie mówi o niezapisanej wizycie, gdy zapisano ją w DocPro, zanim Start był widoczny', async () => {
+    const result = await review({ proReady: false });
+    expect(result.canSave).toBe(true);
+    expect(result.notice).not.toHaveBeenCalled();
+    result.encounter.saved('A', 'nowy', 'draft', 0, { ...original.payload, visit: result.form.visit });
+    expect(result.win.VildaHomeEncounter.state('A')).toMatchObject({ snapshotId: 'nowy' });
+    result.enablePro();
+    expect(result.notice).not.toHaveBeenCalled();
+  });
+
+  it('chowa pokazaną już informację o niezapisanej wizycie, gdy zapisano ją w DocPro', async () => {
+    const result = await review({});
+    expect(result.notice).toHaveBeenCalledOnce();
+    result.encounter.saved('A', 'nowy', 'inna-wizyta', 0, null);
+    expect(result.hide).not.toHaveBeenCalled();
+    result.encounter.saved('A', 'nowy', 'draft', 0, { ...original.payload, visit: result.form.visit });
+    expect(result.hide).toHaveBeenCalledOnce();
+  });
+
+  it('nie mówi o wizycie poprzedniego pacjenta, gdy przed pokazaniem Startu wybrano innego', async () => {
+    const result = await review({ proReady: false });
+    result.session.set('vildaCurrentPatientId', 'B');
+    result.enablePro();
+    expect(result.notice).not.toHaveBeenCalled();
+  });
+
+  it('przywraca wpis, gdy zegar urządzenia, na którym zapisano wizytę źródłową, się spieszy', async () => {
+    const fast = '2026-11-18T13:04:00.000Z';
+    const result = await review({ value: { ...value, sourceUpdatedAtISO: fast }, opened: { ...opened, _contentAtISO: fast } });
+    expect(result.canSave).toBe(true);
+    expect(result.sourceVersion()).toMatchObject({ rev: 2, updatedAtISO: fast });
+  });
+
+  it.each([
+    ['pacjenta', ({ session }) => session.set('vildaCurrentPatientId', 'B')],
+    ['kopię szkicu', ({ form }) => { form._vildaVisitDraft = { base: draftId, copy: '8'.repeat(32) }; }],
+  ])('nie wznawia niczego, gdy w trakcie porównywania wersji zmieniono %s', async (_name, duringDigest) => {
+    const result = await review({ duringDigest });
+    expect(result.canSave).toBe(false);
+    expect(result.encounter.canSave('A')).toBe(false);
+    expect(result.resumed).toEqual([]);
+    expect(result.notice).not.toHaveBeenCalled();
+    expect(result.discardExact).not.toHaveBeenCalled();
+  });
+
+  it('nie pokazuje informacji, gdy źródła nikt nie zmienił', async () => {
+    const result = await review(unchanged);
+    expect(result.canSave).toBe(true);
+    expect(result.notice).not.toHaveBeenCalled();
+  });
+
+  it('przywraca wizytę ze źródłem bez zmian także wtedy, gdy nie zachowały się wczytane dane', async () => {
+    const result = await review({ ...unchanged, opened: null });
+    expect(result.canSave).toBe(true);
+    expect(result.resumed).toEqual([{ patientId: 'A' }]);
+  });
+
+  it.each([
+    ['ta sama wersja i chwila zmiany, inna treść', { rows: [{ ...source, rev: 2, updatedAtISO }] }],
+    ['brak chwili zmiany źródła w szkicu', { value: { ...value, sourceUpdatedAtISO: null } }],
+    ['brak skrótu pierwotnej wersji', { value: { ...value, contentDigest: undefined } }],
+    ['brak danych, z którymi otwarto formularz', { opened: null }],
+    ['dane otwarcia bez wskazania wizyty', { opened: { ...opened, visit: undefined } }],
+    ['dane otwarcia innej wizyty', { opened: { ...opened, visit: { patientId: 'A', visitId: 'draft' } } }],
+    ['dane otwarcia innego pacjenta', { opened: { ...opened, visit: { ...original.payload.visit, patientId: 'B' } } }],
+    ['dane otwarcia podmienione już na poprawioną wersję, na przykład na stronie Klirensu', { opened: JSON.parse(JSON.stringify(payload)) }],
+    ['dane otwarcia nowsze niż otwarcie formularza', { opened: { ...opened, _contentAtISO: later } }],
+    ['wersja pośrednia, zapisana gdzie indziej przed otwarciem formularza', { opened: { ...opened, _contentAtISO: between } }],
+    ['wersja pośrednia, gdy szkic nie ma chwili otwarcia', { value: { ...value, openedAtISO: null }, opened: { ...opened, _contentAtISO: between } }],
+    ['źródło bez zmian, ale inna strona wczytała nowszą wizytę', { ...unchanged, opened: { ...opened, visit: { patientId: 'A', visitId: 'visit-9' } } }],
+    ['źródło bez zmian, ale wczytano dane innego pacjenta', { ...unchanged, opened: { ...opened, visit: { ...original.payload.visit, patientId: 'B' } } }],
+    ['źródło bez zmian, ale wczytane dane są od niego nowsze', { ...unchanged, opened: { ...opened, _contentAtISO: between } }],
+    ['inna kopia formularza', { marker: { base: 'd'.repeat(32) } }],
+    ['źródło w koszu', { rows: [{ ...source, snapshotId: 'snap-2', visitId: 'visit-2' }] }],
+    ['nierozstrzygnięte korekty źródła', { rows: [{ ...source, payload: { ...payload, _visitCorrection: { alternatives: [{ payload }] } } }] }],
+    ['zmieniona kartoteka', { profileRevisionId: 'prf-new' }],
+    ['ta wizyta jest już zapisana', { rows: [source, { ...source, snapshotId: 'inny', visitId: 'draft' }] }],
+    ['ta wizyta była zapisana w tym oknie, a gdzie indziej ją usunięto', { value: { ...value, snapshotId: 'draft-snapshot', revision: 0 } }],
+    ['ta wizyta jest w koszu', { trash: [{ patientId: 'A', visitId: 'draft' }] }],
+    ['korekta wizyty zmienionej gdzie indziej', { value: { ...edit, sourceUpdatedAtISO: updatedAtISO } }],
+  ])('nie wznawia zapisu, ale zostawia wpis na ekranie: %s', async (_name, changes) => {
+    const result = await review(changes);
+    expect(result.canSave).toBe(false);
+    expect(result.state).toMatchObject({ mode: 'browse', requiresLatest: true });
+    expect(result.revisionTarget).toThrow(/ponownie/);
+    expect(result.sourceVersion()).toBeNull();
+    expect(result.discardExact).toHaveBeenCalledOnce();
+    expect(result.form.user.weight).toBe(54);
+    expect(result.resumed).toEqual([{ patientId: 'A', refused: true }]);
+    expect(result.notice.mock.calls[0][0]).toMatch(/ Formularz w zakładce „Analiza” jest tylko do odczytu\. Jeśli są w nim wpisy, których nie ma w historii wizyt, zanotuj je, zanim otworzysz aktualną wersję lub zamkniesz kartę\.$/);
+    expect(result.notice.mock.calls[0][1]).toEqual({ ton: 'info', czas: 20000 });
+    // Koniec odtwarzania tej samej strony nie zastępuje powodu odmowy ogólnym zdaniem.
+    result.win.VildaUiIntents.peek = () => null;
+    await result.settled();
+    expect(result.notice).toHaveBeenCalledOnce();
+    expect(result.resumed).toHaveLength(1);
+  });
+
+  it('po kolejnym odświeżeniu nadal pokazuje wpis, którego nie da się zapisać', async () => {
+    const result = await review({ historical: true });
+    expect(result.canSave).toBe(false);
+    expect(result.resumed).toEqual([{ patientId: 'A', refused: true }]);
+    expect(result.notice.mock.calls.map(([text]) => text)).toEqual(['Nie wznowiono otwartej wizyty. Formularz w zakładce ' +
+      '„Analiza” jest tylko do odczytu. Jeśli są w nim wpisy, których nie ma w historii wizyt, zanotuj je, zanim otworzysz aktualną wersję ' +
+      'lub zamkniesz kartę.']);
   });
 });
 

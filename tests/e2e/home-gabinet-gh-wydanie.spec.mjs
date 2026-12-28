@@ -18,6 +18,8 @@ const GW = `${GH} .vpt-gw`;
 const POINTS_BLOCK = `${GH} .vpt-ghp`;
 // Blok dawki jest w zakładce „Wydanie leku” karty leczenia GH (decyzje właściciela 2026-12-09, makieta Z1–Z6).
 const WYDANIE = { tab: 'Wydanie leku' };
+// 5C 7 (decyzja właściciela 2026-12-23): linia z dawką z ostatniego punktu leczenia nad polami bloku.
+const LAST = `${GW} .vpt-gw-last-point`;
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, viewport: { width: 1440, height: 1000 },
   chwila: '2026-12-03T10:00:00Z' });
@@ -61,6 +63,8 @@ test('E1: nowa wizyta — masa z pomiaru, propozycja programu, mg/kg z zaokrągl
   await expect(gw.locator('.vpt-gw-title')).toHaveClass(/vpt-ghp-sr/);
   await expect(gw.locator('.vpt-gw-meta')).toHaveText('Masa 47,6 kg · pomiar z tej wizyty (03.12.2026)');
   await expect(gw.locator('[data-gw="preparat"]')).toHaveValue('Omnitrope 10 mg');
+  // Dawka z ostatniego punktu tylko do wiadomości — pola zaczynają od propozycji programu (7.12, 5C 7).
+  await expect(frame.locator(LAST)).toHaveText('Ostatni punkt leczenia (12 l. 3 mies.): 1,1 mg/d · 0,029 mg/kg/d');
   await expect(gw.locator('[data-gw="podawana"]')).toHaveValue('1,2');
   await expect(gw.locator('[data-gw="kg"]')).toHaveValue('0,025');
   expect(await text(gw.locator('.vpt-gw-line'))).toBe('= 0,176 mg/kg/tydz (0,53 IU/kg/tydz) · 8,4 mg/tydz');
@@ -140,6 +144,28 @@ test('E3: „Dodaj punkt z tej wizyty” → Kontynuacja bierze dawkę i prepara
   await expect(dialog.getByLabel('Preparat')).toHaveValue('Omnitrope 10 mg');
   await expect(dialog.getByLabel('Dawka podawana (mg/dobę)')).toHaveValue('1,3');
   await expect(dialog.locator('.vpt-ghp-summary')).toContainText('Omnitrope 10 mg 1,3 mg/d');
+  // Punkt dodany w tej wizycie jest od razu „ostatnim punktem” w „Wydaniu leku” (5C 7).
+  await dialog.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
+  await expect(dialog).toBeHidden({ timeout: 30_000 });
+  await chooseGhTab(frame, 'Wydanie leku');
+  await expect(frame.locator(LAST)).toHaveText(/^Ostatni punkt leczenia \(13\sl\.\s\d+\smies\.\): 1,3\smg\/d · 0,027\smg\/kg\/d$/);
+});
+
+test('5C 7: linia z ostatniego punktu — lek tygodniowy i Increlex jak w „Punktach leczenia”, dwa punkty w jednym wieku; punkt bez dawki — bez linii', async ({ page }) => {
+  const NGENLA = { ...point('fikc-gw-n2', 'continue', 12, 3, 38, 149, 0.66 * 38 / 7, 'Ngenla 60 mg'), dose: 0.66, doseUnit: 'mg/kg/tydz' };
+  const INCRELEX = { ...point('fikc-gw-i2', 'continue', 12, 3, 38, 149, 3, 'Increlex 40 mg'), program: 'IGF-1' };
+  const { frame, ids } = await setup(page, { firstName: 'Linia-Ngenla', points: [NGENLA, point('fikc-gw-n1', 'start', 11, 3, 33, 142, 1.0)], others: [
+    { firstName: 'Linia-Increlex', points: [{ ...INCRELEX, id: 'fikc-gw-i1', type: 'start', ageYears: 11 }, INCRELEX] },
+    { firstName: 'Linia-Bez-Dawki', points: [POINTS[0], { ...POINTS[1], dose: null, doseAbs: null }] },
+    // dawny zapis: Włączenie i Kontynuacja w jednym wieku — dawka z Kontynuacji, jak „Aktualna dawka” Karty
+    { firstName: 'Linia-Jeden-Wiek', points: [point('fikc-gw-j1', 'start', 12, 3, 38, 149, 0.5), point('fikc-gw-j2', 'continue', 12, 3, 38, 149, 1.1)] }] });
+  for (const [k, linia] of ['25,08 mg/tydz · 0,660 mg/kg/tydz', '2 × 1,5 mg · 0,039 mg/kg na podanie', null, '1,1 mg/d · 0,029 mg/kg/d'].entries()) {
+    if (k) await openPatientOverview(frame, ids[k]);
+    await openTreatment(frame, WYDANIE);
+    await expect(frame.locator(`${GW} .vpt-gw-meta`)).toContainText('Masa 46 kg');
+    if (linia) await expect(frame.locator(LAST)).toHaveText(`Ostatni punkt leczenia (12 l. 3 mies.): ${linia}`);
+    else await expect(frame.locator(LAST)).toBeHidden();
+  }
 });
 
 test('E5: Ngenla — podział dawki, notka kroku, panel zmiany wstrzykiwacza; „Zmień na Ngenla 60 mg”', async ({ page }) => {
@@ -202,9 +228,11 @@ test('E6: kurs zakończony — blok zwinięty z datą końca; „Rozwiń” poka
   const toggle = gw.locator('[data-gw="rozwin"]');
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await expect(gw.locator('[data-gw="preparat"]')).toHaveCount(0);
+  await expect(frame.locator(LAST)).toHaveCount(0);
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expect(gw.locator('[data-gw="preparat"]')).toBeVisible();
+  await expect(frame.locator(LAST)).toHaveText('Ostatni punkt leczenia (12 l. 9 mies.): 1,1 mg/d · 0,028 mg/kg/d');
   await expect(toggle).toBeFocused();
 });
 
@@ -392,6 +420,7 @@ test('pacjent bez punktów w otwartej wizycie (5a): blok „Dawka i wydanie leku
   await expect(gw.locator('.vpt-gw-title')).toHaveText('Dawka i wydanie leku');
   await expect(gw.locator('.vpt-gw-title')).not.toHaveClass(/vpt-ghp-sr/);
   await expect(gw.locator('.vpt-gw-meta')).toHaveText('Nowe leczenie · masa 47,6 kg · pomiar z tej wizyty (03.12.2026)');
+  await expect(frame.locator(LAST)).toBeHidden();
   await expect(gw.locator('[data-gw="program"]')).toHaveValue('SNP');
   // Blok nad przyciskami pierwszego punktu.
   const wlacz = frame.locator(POINTS_BLOCK).getByRole('button', { name: 'Włącz leczenie z tej wizyty', exact: true });

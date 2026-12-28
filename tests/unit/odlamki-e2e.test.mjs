@@ -611,10 +611,12 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
         'otylosc-cykle-rata-4.spec.mjs', 'otylosc-dawka.spec.mjs', 'otylosc-docpro-powloka.spec.mjs', 'otylosc-dziennik-karta-mobile.spec.mjs',
         'otylosc-dziennik-karta.spec.mjs', 'otylosc-dziennik-monitor.spec.mjs', 'otylosc-edycja-punktu.spec.mjs',
         'otylosc-formularz-pacjent-mobile.spec.mjs', 'otylosc-formularz-pacjent.spec.mjs',
-        'otylosc-kryteria-chpl.spec.mjs', 'otylosc-monitor-dziennik-siatka.spec.mjs', 'otylosc-monitor-siatka.spec.mjs',
+        'otylosc-kryteria-chpl.spec.mjs', 'otylosc-monitor-dziennik-siatka.spec.mjs', 'otylosc-monitor-lek.spec.mjs', 'otylosc-monitor-siatka.spec.mjs',
+        'otylosc-ocena-od-dawki-mobile.spec.mjs', 'otylosc-ocena-od-dawki.spec.mjs',
         'otylosc-skok-docpro.spec.mjs', 'otylosc-skok-lifetime.spec.mjs', 'otylosc-strona.spec.mjs',
         'otylosc-wzrost-etap-1-mobile.spec.mjs',
-        'otylosc-wzrost-etap-1.spec.mjs', 'otylosc-zalecenia-siatka.spec.mjs', 'status-dziennik.spec.mjs',
+        'otylosc-wzrost-etap-1.spec.mjs', 'otylosc-zalecenia-siatka.spec.mjs', 'otylosc-zgoda-poza-chpl.spec.mjs',
+        'status-dziennik.spec.mjs',
         'wyczysc-punkty-terapii.spec.mjs',
       ]);
     });
@@ -632,7 +634,7 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
 
     it('źródła: siatki — pliki stron testowych, pomocnik i wzorce; cała grupa — kod otyłości; bez POZA_ZRODLAMI_OTYLOSCI', () => {
       expect([...POZA_ZRODLAMI_OTYLOSCI].sort()).toEqual(['vilda_auth_ui.js', 'vilda_patient_treatment_ui.js']);
-      for (const plik of ['obesity_therapy.js', 'docpro.html', 'tests/support/otylosc-zalecenia-siatka.mjs',
+      for (const plik of ['obesity_therapy.js', 'vilda_otylosc_leki_dane.js', 'docpro.html', 'tests/support/otylosc-zalecenia-siatka.mjs',
         'tests/fixtures/otylosc-zalecenia-wzorzec.json', ...PLIKI_ZALECEN_OTYLOSCI]) {
         expect(SIATKA_ZALECEN_OTYLOSCI.zrodla).toContain(plik);
       }
@@ -649,11 +651,12 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
         'obesity_response_criteria.js', 'obesity_therapy.js', 'obesity_therapy_monitor.js',
         'tests/fixtures/otylosc-monitor-dziennik-wzorzec.json', 'tests/fixtures/otylosc-monitor-wzorzec.json',
         'tests/support/otylosc-monitor-siatka.mjs', 'vilda_bmi.js', 'vilda_cykle_leczenia.js', 'vilda_data_import_export.js',
-        'vilda_dob_age.js', 'vilda_persistence_adapter.js', 'vilda_vault.js']);
+        'vilda_dob_age.js', 'vilda_otylosc_leki_dane.js', 'vilda_persistence_adapter.js', 'vilda_vault.js']);
       // Całą grupę uruchamia wyłącznie kod otyłości i docpro.html; wspólne pliki aplikacji (sejf, app.js, vilda_bmi.js…)
       // uruchamiają tylko siatki monitora.
       expect([...SCENARIUSZE_OTYLOSCI.zrodla].sort()).toEqual(['docpro.html', 'obesity_response_criteria.js',
-        'obesity_therapy.js', 'obesity_therapy_monitor.js', 'vilda_cykle_leczenia.js', 'vilda_skok_docpro.js']);
+        'obesity_therapy.js', 'obesity_therapy_monitor.js', 'vilda_cykle_leczenia.js', 'vilda_otylosc_leki_dane.js',
+        'vilda_skok_docpro.js']);
       for (const regula of REGULY) {
         expect(regula.zrodla.filter((plik) => POZA_ZRODLAMI_OTYLOSCI.includes(plik))).toEqual([]);
       }
@@ -784,6 +787,7 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
     it.each([
       ['obesity_therapy_monitor.js', 'wszystkie'],
       ['obesity_therapy.js', 'wszystkie'],
+      ['vilda_otylosc_leki_dane.js', 'wszystkie'],
       ['obesity_response_criteria.js', 'wszystkie'],
       ['vilda_cykle_leczenia.js', 'wszystkie'],
       ['vilda_bmi.js', 'siatki monitora'],

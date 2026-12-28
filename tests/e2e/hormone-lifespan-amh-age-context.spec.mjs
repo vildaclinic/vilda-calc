@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { expect, test } from '../support/test-czas.mjs';
 import { kliknij } from '../support/uklad-czekanie.mjs';
 import { loadPatient } from '../support/centile-live-fixture.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // Real form, fictional saved identities and their explicitly supplied gestation.
 // Do not inject neonatal cache, replace the age adapter or infer term birth.
@@ -38,6 +39,7 @@ async function mainForm(page) {
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady() && window.VildaDobAge && window.VildaLabNeonatalContext
     && typeof window.applyLoadedData === 'function' && !document.documentElement.classList.contains('vilda-auth-locked')
     && window.VildaInit?.isInitialized('app:main-session-restore-init'));
+  await czekajNaPlanKonta(page);
   // Main-session restoration starts two animation frames after its initializer.
   // Empty autosave queues before that callback do not mean the form is ready.
   await page.evaluate(() => new Promise(resolve => {

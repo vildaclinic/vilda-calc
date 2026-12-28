@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // Etap 2b „Walidacji prognoz" (decyzja właściciela 2026-09-15). Karta pokazywała jeden zestaw
 // liczb i nie mówiła, czy to wartość z publikacji, czy ta po naszych korektach; na telefonie
@@ -26,6 +27,7 @@ async function otworzPanel(page) {
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await page.waitForFunction(() => Boolean(window.VildaGrowthPredictionValidationModel)
     && Boolean(window.VildaGrowthMethodLedger) && Boolean(window.VildaGrowthCardC));
 

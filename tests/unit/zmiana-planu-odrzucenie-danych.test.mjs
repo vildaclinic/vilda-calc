@@ -195,11 +195,13 @@ describe('czy jest co odrzucać', () => {
     const { start, klirens } = panele(), dalej = vi.fn();
     start.pola.weight.value = '31';
     klirens.straznik.run({ reason: 'load', onProceed: dalej });
-    expect(klirens.przyciski()).toEqual(['Odrzuć dane i przejdź dalej', 'Anuluj']);
+    // Klirens otwarty po zmianie planu nie ma własnych danych: zatrzymuje go sam szkic.
+    expect(klirens.przyciski()).toEqual(['Odrzuć szkic i przejdź dalej', 'Anuluj']);
+    expect(klirens.okno().textContent).toContain('Usunie też dane wpisane w innych kalkulatorach.');
     klirens.nacisnij('Anuluj');
     // O pełne czyszczenie z Klirensu pyta menu boczne, tym samym oknem.
     klirens.straznik.run({ reason: 'clear', onProceed: dalej });
-    expect(klirens.przyciski()).toEqual(['Odrzuć dane i wyczyść', 'Anuluj']);
+    expect(klirens.przyciski()).toEqual(['Odrzuć szkic i wyczyść', 'Anuluj']);
     klirens.nacisnij('Anuluj');
     await chwila();
     expect(dalej).not.toHaveBeenCalled();

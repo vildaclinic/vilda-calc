@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-ZRODLA na PRAWDZIWEJ ścieżce: zaznaczenie „Zespół Downa" w Karcie Pacjenta przestawia
 // siatki strony głównej BEZ przeładowania.
@@ -36,6 +37,7 @@ async function otworz(page) {
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await page.waitForFunction(() => Boolean(window.VildaBmi) && Boolean(window.VildaAuthUI)
     && Boolean(window.VildaDsSource) && Boolean(window.VildaZrodlaPacjenta));
 }

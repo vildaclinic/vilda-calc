@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-PERINATAL (zgłoszenie właściciela 2026-09-14) — „Dane okołoporodowe" z Karty Pacjenta
 // znikały przy pierwszym zapisie z formularza głównego.
@@ -32,6 +33,7 @@ async function otworzZKontem(page) {
   );
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
+  await czekajNaPlanKonta(page);
   await page.waitForFunction(
     () => typeof window.applyLoadedData === 'function'
       && typeof window.saveUserData === 'function'

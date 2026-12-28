@@ -81,3 +81,52 @@ test('IGF-1 z notatki GH na wykresie z datą kontroli i dopiskiem źródła; wpi
   await expect(badania.locator('.vilda-lab-hist-result-row')).toHaveCount(4);
   await expect(badania).not.toContainText('Kontrola leczenia hormonem wzrostu / IGF-1.');
 });
+
+// 5D 1–2 (decyzje właściciela 2026-12-23; plansza 5D-1): notatka z kontroli leczenia lekiem tygodniowym (Ngenla) ma w edytorze pole
+// „IGF-1 (wynik z kontroli)” i przyciski jak przy leku dobowym, a pod polem zdanie o 3.–5. dobie. Notatka ma kształt wpisu
+// z Terminarza (vilda_gh_dawka_dane.js). Zwykła notatka o innym leku podawanym w mg/kg/tydz (jednostkę wpisuje lekarz) — bez zmian.
+const ZDANIE_DOBA = 'Przy leku tygodniowym krew pobiera się w 3.–5. dobie po dawce.';
+const TRESC_NGENLA = 'Kontrola leczenia hormonem wzrostu / IGF-1.\nPreparat: Ngenla 24 mg.\nProgram: SNP.\nDawka: 0,66 mg/kg/tydz.';
+const LEK_NGENLA = { action: 'change', doseNum: 0.66, doseUnit: 'mg/kg/tydz', freq: 'tydzień' };
+const otworzEdytor = (page, patientId, noteId) => page.evaluate(async ({ patientId, noteId }) => {
+  const note = await window.VildaVault.getPatientNote(noteId);
+  window.VildaAuthUI.showPatientNoteEditor({ patientId, note });
+}, { patientId, noteId });
+const zapisz = (page, patientId, dane) => page.evaluate(async d => (await window.VildaVault.savePatientNote(d)).id, { patientId, ...dane });
+
+test('5D 1–2: notatka z kontroli Ngenla — IGF-1 z kontroli, zdanie o 3.–5. dobie i dawka do wglądu; po zapisie i ponownym otwarciu te same dane leku', async ({ page }) => {
+  const patientId = await otworzSejf(page);
+  const zPunktem = await zapisz(page, patientId, { title: 'Kontrola leczenia GH', body: TRESC_NGENLA, category: 'treatment', dueDateISO: '2026-06-10', ghPointId: 'fikc-ngenla-2', medication: LEK_NGENLA });
+  const bezPunktu = await zapisz(page, patientId, { title: 'Kontrola leczenia GH', body: TRESC_NGENLA, category: 'treatment', dueDateISO: '2026-05-10', medication: LEK_NGENLA });
+  const inny = await zapisz(page, patientId, { title: 'Metotreksat', body: 'Dawka raz w tygodniu.', category: 'treatment', medication: { name: 'Metotreksat', action: 'start', doseNum: 0.4, doseUnit: 'mg/kg/tydz' } });
+  const arkusz = page.locator('.vilda-pne'), doba = arkusz.locator('.vilda-pne-igf-doba');
+  const pole = arkusz.locator('div').filter({ has: page.getByText('IGF-1 (wynik z kontroli)', { exact: true }) }).last().locator('input');
+  for (const [noteId, skok, width] of [[zPunktem, '↗ Pokaż punkt leczenia', 1280], [bezPunktu, '↗ Trend dawki / punkt GH', 320]]) {
+    await page.setViewportSize({ width, height: 800 });
+    await otworzEdytor(page, patientId, noteId);
+    await expect(doba).toHaveText(ZDANIE_DOBA);
+    await expect(pole).toHaveValue('');
+    await expect(arkusz.getByRole('button', { name: '↗ Otwórz kartę pacjenta' })).toBeVisible();
+    await expect(arkusz.getByRole('button', { name: skok })).toBeVisible();
+    await expect(arkusz.getByText('Dawka w trakcie leczenia', { exact: true })).toBeVisible();
+    await expect(arkusz.locator('.b3-med-dose-unit')).toBeHidden();
+    const uklad = await doba.evaluate(node => { const r = node.getBoundingClientRect(); return { wEkranie: r.left >= 0 && r.right <= innerWidth, wBok: Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth) }; });
+    expect(uklad, `${width} px`).toEqual({ wEkranie: true, wBok: 0 });
+    await pole.fill('341,5');
+    await page.getByRole('button', { name: 'Zapisz zmiany' }).click();
+    await expect(arkusz).toHaveCount(0);
+    const po = await page.evaluate(id => window.VildaVault.getPatientNote(id), noteId);
+    expect([po.igf1.value, po.igf1.unit, po.body, po.ghPointId || null]).toEqual([341.5, 'ng/ml', TRESC_NGENLA, noteId === zPunktem ? 'fikc-ngenla-2' : null]);
+    expect(po.medication).toMatchObject(LEK_NGENLA);
+    await otworzEdytor(page, patientId, noteId);
+    await expect(pole).toHaveValue('341,5');
+    await page.getByRole('button', { name: 'Anuluj', exact: true }).click();
+    await expect(arkusz).toHaveCount(0);
+  }
+  // Zwykła notatka o leku tygodniowym: bez pola IGF-1, z polami dawki do edycji.
+  await otworzEdytor(page, patientId, inny);
+  await expect(arkusz.locator('.b3-med-dose-unit')).toHaveValue('mg/kg/tydz');
+  await expect(arkusz.locator('.b3-med-dose-unit')).toBeVisible();
+  await expect(arkusz.getByText('IGF-1 (wynik z kontroli)', { exact: true })).toHaveCount(0);
+  await expect(doba).toHaveCount(0);
+});

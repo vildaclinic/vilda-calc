@@ -316,8 +316,8 @@ test.describe('Brama P14 a dwa pomiary w jednym miesiącu wieku (P-BRAMA-MIESIAC
 
     await fillMeasurement(frame, { height: '161.2', weight: '48.3' });
     const wynik = await zapiszIZobacz(page, frame, ids.a);
-    expect(wynik.okno, 'jedno pytanie o jeden pomiar').toBe('poprawiony gdzie indziej: wiek 13 lat, wzrost 158 cm, masa 46.5 kg ' +
-      '(wzrastanie, tryb zaawansowany) — w formularzu: wiek 13 lat, wzrost 158 cm, masa 46 kg');
+    expect(wynik.okno, 'jedno pytanie o jeden pomiar').toBe('poprawiony gdzie indziej: wiek 13 lat, wzrost 158 cm, masa 46.5 kg, dzień pomiaru 17.06.2026 ' +
+      '(wzrastanie, tryb zaawansowany) — w formularzu: wiek 13 lat, wzrost 158 cm, masa 46 kg, dzień pomiaru 17.06.2026');
     await okno(frame).getByRole('button', { name: 'Przyjmij dane z bazy', exact: true }).click();
     await expect(okno(frame)).toHaveCount(0);
     const b = await zapisanaWersja(frame, ids.a, wynik.visitId);

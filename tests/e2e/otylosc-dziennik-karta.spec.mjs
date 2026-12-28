@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-OTYLOSC-DZIENNIK (etapy 3 i 4 projektu „Leczenie otyłości — wpisy poza wizytą”; decyzje właściciela 2026-11-17/18,
 // „Etap 3 + 4 razem” 2026-11-18). Karta pacjenta na PRAWDZIWEJ stronie: sekcja „Wpisy leczenia” z dziennika,
@@ -16,7 +17,8 @@ const P = (id, type, dateISO, mies, weight, height, dose = '2,4 mg / tydz.') => 
   bmi: height > 0 ? +(weight / Math.pow(height / 100, 2)).toFixed(1) : null, drug: WEGOVY, substance: '', dose,
 });
 const MIGAWKA = [
-  P('p-start', 'start', '2026-04-14', 0, 80, 160, '0,25 mg / tydz.'),
+  // 2,4 mg od Włączenia: okno oceny zaczyna się wtedy wg schematu, 27.10.2026 (P-OCENA-OD-DAWKI, Z32: liczy się dawka z wpisów).
+  P('p-start', 'start', '2026-04-14', 0, 80, 160),
   P('p-paz', 'continue', '2026-10-13', 6, 75.2, 162.9),
 ];
 
@@ -32,6 +34,7 @@ async function otworz(page) {
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await page.waitForFunction(() => Boolean(window.VildaAuthUI) && Boolean(window.VildaDziennikOtylosciUI) && Boolean(window.ObesityResponseCriteria));
 }
 

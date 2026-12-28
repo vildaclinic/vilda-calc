@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { atrapaDokumentu } from '../support/atrapa-dom-lekka.mjs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
+import { preparatyZalecen } from '../support/zalecenia-otylosci.mjs';
 
 // P-KARTA-LECZENIE, etap 1 (decyzje właściciela 2026-11-19, D1–D5; docs/KARTA_LECZENIE_PLAN.md). Zakładka „Leczenie”
 // i pasek leczenia nad zakładkami Karty pacjenta. Testy wołają PRAWDZIWE funkcje Karty wycięte z produkcyjnego
@@ -43,6 +44,8 @@ const KOD = [
   fragment('function Pl(', '/* P-GH-DO-KARTY 5a (decyzja E5 9'),
   fragment('function bi(', 'function ro('),
 ].join('\n');
+// Rozpoznanie notatki z kontroli leczenia GH (edytor notatek) z odczytem treści Jr().
+const notatkaKontrolna = () => new Function(`${fragment('function Gn_kontrola(', 'function Xr(')}\nreturn Gn_kontrola;`)();
 // Pas leczenia na siatkach Karty (lokalne Lt w showPatientCard; zależy tylko od wieku bieżącego pomiaru I).
 const pasLeczenia = (I) => new Function('I', `var ${fragment('Lt=function(pe,Ga,Tn){', ',Yt=')};return Lt;`)(I);
 
@@ -95,13 +98,15 @@ afterAll(() => { delete globalThis.calcPercentileStats; });
 const tekst = (el) => (el ? el.textContent : null);
 /** Tekst komórki tabeli wskaźników; twarde spacje w wieku (decyzja W 4 — osobny test niżej) jako zwykłe. */
 const tekstKw = (el) => (el ? el.textContent.replace(/\u00a0/g, ' ').replace(/\u00ad/g, '') : null);
-/** Karta z rekordu (migawka) i notatek; null — brak zakładki. */
+/** Karta z rekordu (migawka) i notatek; null — brak zakładki. „Dziś” jest ustalone (P-OCENA-OD-DAWKI): po dacie okna tytuł
+    brzmi „Czas na ocenę…”, więc bez tego wynik zależałby od dnia uruchomienia testów. */
+const DZIS = '2026-11-18';
 function zbuduj(rekord, notatki = [], opcje, opcjeKarty = {}) {
   const K = (opcje && opcje.K) || karta(opcje);
   bledy.length = 0;
   const r = K.Kl_leczenie({
     patientId: 'pacjent-fikcyjny', rekord, plec: rekord.plec || 'F', zaawansowane: {}, siatka: null, notatki,
-    user: {}, zakladka: '<span class="vilda-patient-tab-lbl">Leczenie</span>', ...opcjeKarty,
+    user: {}, zakladka: '<span class="vilda-patient-tab-lbl">Leczenie</span>', dzis: DZIS, ...opcjeKarty,
   });
   expect(bledy, 'Karta nie zgłasza błędów rysunku').toEqual([]);
   if (!r) return null;
@@ -185,19 +190,22 @@ const WEGOVY = { drug: 'Wegovy (semaglutyd) – s.c. 1×/tydz.', substance: 'Sem
 const SAXENDA = { drug: 'Saxenda (liraglutyd) – s.c. 1×/dobę', substance: 'Liraglutyd (agonista receptora GLP‑1)' };
 const OB = (id, type, dateISO, lata, mies, weight, height, dose, lek = WEGOVY) =>
   ({ id, type, dateISO, ageYears: lata, ageMonths: mies, weight, height, ...lek, dose });
-// O1 (makieta): nastolatka, Wegovy od 23.06.2026, 20 tyg. — przed oknem oceny (16 tyg. zwiększania + 12 tyg.).
+// O1 (makieta): nastolatka, Wegovy od 23.06.2026, 20 tyg., 2,4 mg od ostatniego wpisu — za wcześnie na ocenę (12 tyg. tej dawki).
 const O1 = [OB('o1-w', 'start', '2026-06-23', 17, 6, 91.9, 157, '0,25 mg'), OB('o1-k', 'continue', '2026-11-10', 17, 11, 84, 157, '2,4 mg')];
-// Okno otwarte (38 tyg.): redukcja BMI ≥ 5% — wystarczająca; −1,5% — niewystarczająca (grupa z twardym progiem).
+// 38 tyg. leczenia: redukcja BMI ≥ 5% — wystarczająca, także przed 12 tyg. pełnej dawki; −1,5% po 22 tyg. dawki 2,4 mg —
+// niewystarczająca (grupa z twardym progiem). P-OCENA-OD-DAWKI (Z32): bez wpisu z 09.06.2026 byłoby „za wcześnie na ocenę”.
 const O_PASS = [OB('p-w', 'start', '2026-02-17', 17, 2, 91.9, 157, '0,25 mg'), OB('p-k', 'continue', '2026-11-10', 17, 11, 79.4, 157.4, '2,4 mg')];
-const O_FAIL = [OB('f-w', 'start', '2026-02-17', 17, 2, 91.9, 157, '0,25 mg'), OB('f-k', 'continue', '2026-11-10', 17, 11, 90.5, 157, '2,4 mg')];
+const O_FAIL = [OB('f-w', 'start', '2026-02-17', 17, 2, 91.9, 157, '0,25 mg'), OB('f-k1', 'continue', '2026-06-09', 17, 6, 91, 157, '2,4 mg'),
+  OB('f-k', 'continue', '2026-11-10', 17, 11, 90.5, 157, '2,4 mg')];
 // Okno otwarte, ostatni wpis bez wzrostu, w oknie żadnego wzrostu — „Potrzebny pomiar wzrostu”.
 const O_BEZ_WZROSTU = [OB('b-w', 'start', '2026-02-17', 17, 2, 91.9, 157, '0,25 mg'), OB('b-k1', 'continue', '2026-06-09', 17, 6, 85, 157, '2,4 mg'),
   OB('b-k2', 'continue', '2026-11-10', 17, 11, 80, null, '2,4 mg')];
 // Dorośli: Saxenda (próg z masy, 4 tyg. zwiększania + 12 tyg.) i Wegovy (ocena kliniczna, bez progu).
 const A_SAX = [OB('s-w', 'start', '2026-01-12', 40, 1, 104, 170, '0,6 mg', SAXENDA), OB('s-k', 'continue', '2026-05-12', 40, 5, 97, 170, '3,0 mg', SAXENDA)];
-// P-OTYLOSC-PROG-DOKLADNY: dokładnie −5% (w obliczeniu −4,999999999999995) i o 0,1 kg mniej.
-const A_SAX_5 = [OB('5-w', 'start', '2026-01-12', 40, 1, 112, 170, '0,6 mg', SAXENDA), OB('5-k', 'continue', '2026-05-12', 40, 5, 106.4, 170, '3,0 mg', SAXENDA)];
-const A_SAX_49 = [A_SAX_5[0], { ...A_SAX_5[1], weight: 106.5 }];
+// P-OTYLOSC-PROG-DOKLADNY: dokładnie −5% (w obliczeniu −4,999999999999995) i o 0,1 kg mniej; 3,0 mg od 09.02.2026 (13 tyg.).
+const A_SAX_5 = [OB('5-w', 'start', '2026-01-12', 40, 1, 112, 170, '0,6 mg', SAXENDA), OB('5-k1', 'continue', '2026-02-09', 40, 2, 110, 170, '3,0 mg', SAXENDA),
+  OB('5-k', 'continue', '2026-05-12', 40, 5, 106.4, 170, '3,0 mg', SAXENDA)];
+const A_SAX_49 = [A_SAX_5[0], A_SAX_5[1], { ...A_SAX_5[2], weight: 106.5 }];
 const A_WEG = [OB('a-w', 'start', '2026-01-12', 47, 1, 120, 180, '0,25 mg'), OB('a-k', 'continue', '2026-06-09', 47, 6, 106.2, 180, '2,4 mg')];
 const O_BEZ_STARTU = [OB('n-k1', 'continue', '2026-02-17', 17, 2, 91.9, 157, '1 mg'), OB('n-k2', 'continue', '2026-11-10', 17, 11, 79.4, 157.4, '2,4 mg')];
 const O_DWA_WLACZENIA = [OB('d-w1', 'start', '2026-02-17', 17, 2, 91.9, 157, '0,25 mg'), OB('d-w2', 'start', '2026-06-09', 17, 6, 85, 157, '0,25 mg'),
@@ -215,9 +223,10 @@ const G_INCRELEX = [GHP('gi-w', 'start', 7, 6, 19, 108, 1.6 / 19, { ...INC, dose
 const G_ZAKONCZONE = [GHP('x-w', 'start', 9, 0, 24, 121, 0.025), GHP('x-k1', 'continue', 11, 0, 36, 137.5, 0.03), GHP('x-k2', 'continue', 13, 0, 55, 153, 0.03),
   GHP('x-z', 'end', 15, 0, 78, 166.5, 0.025)];
 
-const WAIT = '⏳ oceń po 12 tyg.';
+const WAIT = '⏳ oceń od 02.02.2027'; // P-OCENA-OD-DAWKI: data 12 tyg. od wpisu z 2,4 mg (10.11.2026), dotąd „oceń po 12 tyg.”
 const GOOD = '✓ kontynuować leczenie';
 const BAD = '✗ wg ChPL odstawić i ponownie ocenić';
+const BAD_DOROSLY = '✗ wg ChPL odstawić'; // Z38: o ponownej ocenie ChPL mówi tylko u dzieci i młodzieży
 
 describe('P-KARTA-LECZENIE — warunek zakładki (A.2)', () => {
   it('pacjent bez punktów leczenia i bez notatek o leku → brak zakładki „Leczenie” (null)', () => {
@@ -393,12 +402,12 @@ describe('P-KARTA-LECZENIE — wartości paska GH z tego samego rysunku co bloki
 
 describe('P-KARTA-LECZENIE — pigułka oceny (D1): tylko trzy stany, z tytułu pola oceny', () => {
   const przypadki = [
-    ['przed oknem oceny (O1)', O1, WAIT, 'wait', 'Przed oknem oceny — oceń po 12 tyg.'],
+    ['przed oknem oceny (O1)', O1, WAIT, 'wait', 'Za wcześnie na ocenę — oceń od 02.02.2027'],
     ['odpowiedź wystarczająca', O_PASS, GOOD, 'good', 'Odpowiedź wystarczająca — kontynuować leczenie'],
     ['odpowiedź niewystarczająca (twardy próg)', O_FAIL, BAD, 'bad', 'Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić'],
     ['dorosły, Saxenda, wystarczająca', A_SAX, GOOD, 'good', 'Odpowiedź wystarczająca — kontynuować leczenie'],
     ['dorosły, Saxenda, dokładnie −5% (112 → 106,4 kg)', A_SAX_5, GOOD, 'good', 'Odpowiedź wystarczająca — kontynuować leczenie'],
-    ['dorosły, Saxenda, −4,9% (112 → 106,5 kg)', A_SAX_49, BAD, 'bad', 'Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić'],
+    ['dorosły, Saxenda, −4,9% (112 → 106,5 kg)', A_SAX_49, BAD_DOROSLY, 'bad', 'Odpowiedź niewystarczająca — wg ChPL odstawić'],
   ];
   for (const [opis, punkty, pigulka, klasa, tytul] of przypadki) {
     it(`${opis} → pigułka „${pigulka}”, a pole oceny „${tytul}”`, () => {
@@ -410,6 +419,18 @@ describe('P-KARTA-LECZENIE — pigułka oceny (D1): tylko trzy stany, z tytułu 
       expect(pigulka.slice(2)).toBe(tytul.slice(tytul.indexOf(' — ') + 3));
     });
   }
+  // P-OCENA-OD-DAWKI, trzecia runda poprawek (2026-12-24): tu pigułka jest krótsza niż tytuł, a kolor ma jak „za wcześnie”.
+  const SAX = (id, type, dateISO, mies, weight, dose) => OB(id, type, dateISO, 40, mies, weight, 170, dose, SAXENDA);
+  const MYSIMBA = { drug: 'Mysimba (naltrekson/bupropion) – p.o.', substance: 'Naltrekson/bupropion' };
+  it.each([
+    ['przerwa w leczeniu po pełnych 12 tyg. dawki', [SAX('q-w', 'start', '2026-01-12', 1, 112, '0,6 mg'), SAX('q-k1', 'continue', '2026-02-09', 2, 110, '3,0 mg'), SAX('q-k2', 'continue', '2026-06-08', 6, 109, '0 mg'), SAX('q-k3', 'continue', '2026-07-06', 7, 110, '0 mg')],
+      '⚖️ przerwa — ocenia lekarz', 'Leczenie przerwano po pełnych 12 tyg. — ocenia lekarz'],
+    ['Mysimba, 112 dni od Włączenia minęło bez wpisu', [OB('m-w', 'start', '2026-01-12', 40, 1, 112, 170, '', MYSIMBA), OB('m-k', 'continue', '2026-03-09', 40, 3, 110, 170, '', MYSIMBA)],
+      '⏳ oceń teraz (od 04.05.2026)', 'Czas na ocenę wg ChPL — dodaj wpis z pomiarem'],
+  ])('%s → pigułka krótsza niż tytuł', (_opis, punkty, pigulka, tytul) => {
+    const k = zbuduj({ obesityTherapyPoints: punkty });
+    expect([k.tytul, k.paski[0].pigulka, k.paski[0].pigulkaKlasa]).toEqual([tytul, pigulka, 'vilda-kl-pigulka vilda-kl-pigulka--wait']);
+  });
 
   const bez = [
     ['ocena kliniczna (dorosły, Wegovy)', A_WEG, 'Ocena kliniczna — brak twardego progu SmPC'],
@@ -793,14 +814,16 @@ describe('P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości: nagłówek, pr
     expect(kafelPanelu(k, 'Próg ChPL')).toEqual({ v: '≥5 %', sub: 'Wegovy 12–17 l.' });
   });
 
-  it('O1 linia oceny: „⏳ Przed oknem oceny — oceń po 12 tyg. Obecnie 4. tydz. stosowania dawki podtrzymującej. Szczegóły oceny” = tytuł i 1. zdanie pola oceny', () => {
+  // P-OCENA-OD-DAWKI: dotąd „Przed oknem oceny — oceń po 12 tyg. Obecnie 4. tydz. stosowania dawki podtrzymującej.” — tygodnie liczone
+  // z założenia, a dawkę 2,4 mg wpisano dopiero 10.11.2026.
+  it('O1 linia oceny: „⏳ Za wcześnie na ocenę — oceń od 02.02.2027 Dawka 2,4 mg we wpisach od 10.11.2026. Szczegóły oceny” = tytuł i 1. zdanie pola oceny', () => {
     const k = zbuduj({ obesityTherapyPoints: O1 });
     const linia = k.karta.el.querySelector('.vilda-ko-werdykt');
     expect(k.karta.liniaKlasa).toBe('vilda-ko-werdykt vilda-ko-werdykt--wait');
     expect([tekst(linia.children[0]), tekst(linia.children[1].children[0]), tekst(linia.children[1].children[1]), tekst(linia.children[2])])
-      .toEqual(['⏳', 'Przed oknem oceny — oceń po 12 tyg.', 'Obecnie 4. tydz. stosowania dawki podtrzymującej.', 'Szczegóły oceny']);
-    expect([ikonaPola(k), tytulPola(k)]).toEqual(['⏳', 'Przed oknem oceny — oceń po 12 tyg.']);
-    expect(opisPola(k).startsWith('Obecnie 4. tydz. stosowania dawki podtrzymującej. Próg (Wegovy 12–17 l.): ')).toBe(true);
+      .toEqual(['⏳', 'Za wcześnie na ocenę — oceń od 02.02.2027', 'Dawka 2,4 mg we wpisach od 10.11.2026.', 'Szczegóły oceny']);
+    expect([ikonaPola(k), tytulPola(k)]).toEqual(['⏳', 'Za wcześnie na ocenę — oceń od 02.02.2027']);
+    expect(opisPola(k).startsWith('Dawka 2,4 mg we wpisach od 10.11.2026. Ocena po 12 tyg. tej dawki. Próg (Wegovy 12–17 l.): ')).toBe(true);
     expect(linia.children[2].tagName).toBe('BUTTON');
   });
 
@@ -852,11 +875,12 @@ describe('P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości: nagłówek, pr
 });
 
 describe('P-KARTA-LECZENIE, etap 2 — przypadki „Przeglądu” (wartości z tych samych obliczeń co panel)', () => {
+  // P-OCENA-OD-DAWKI: dotąd „po 22 tyg. stosowania dawki podtrzymującej”, choć 2,4 mg wpisano dopiero w dniu oceny.
   it('O2 (wystarczająca): linia „✓ Odpowiedź wystarczająca — kontynuować leczenie” + 1. zdanie pola oceny; 38 tyg., BMI −14,0%', () => {
     const k = zbuduj({ obesityTherapyPoints: O_PASS });
     expect(k.karta.liniaKlasa).toBe('vilda-ko-werdykt vilda-ko-werdykt--good');
     expect(k.karta.linia).toBe('✓Odpowiedź wystarczająca — kontynuować leczenie'
-      + 'Osiągnięto −14,0% (BMI) po 22 tyg. stosowania dawki podtrzymującej · próg ChPL: redukcja BMI ≥5% po 12 tyg. dawki 2,4 mg/tydz. (lub maks. tolerowanej) — inaczej odstawić i ponownie ocenić.'
+      + 'Osiągnięto −14,0% (BMI) po 38 tyg. leczenia · próg ChPL: redukcja BMI ≥5% po 12 tyg. dawki 2,4 mg/tydz. (lub maks. tolerowanej) — inaczej odstawić i ponownie ocenić.'
       + 'Szczegóły oceny');
     expect(k.karta.kafelki.map((x) => [x.v, x.sub])).toEqual([['2,4 mg', '1×/tydz. · od 10.11.2026'], ['38 tyg.', 'od 17.02.2026 (17 l. 2 mies.)'],
       ['79,4 kg', '−12,5 kg (−13,6%) od włączenia'], ['32', '−14,0% od włączenia · próg ChPL ≥5%']]);
@@ -865,7 +889,7 @@ describe('P-KARTA-LECZENIE, etap 2 — przypadki „Przeglądu” (wartości z t
   it('niewystarczająca: linia czerwona „✗ Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić”', () => {
     const k = zbuduj({ obesityTherapyPoints: O_FAIL });
     expect(k.karta.liniaKlasa).toBe('vilda-ko-werdykt vilda-ko-werdykt--bad');
-    expect(k.karta.linia.startsWith('✗Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenićOsiągnięto −1,5% (BMI) po 22 tyg.')).toBe(true);
+    expect(k.karta.linia.startsWith('✗Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenićOsiągnięto −1,5% (BMI) po 22 tyg. stosowania dawki podtrzymującej · ')).toBe(true);
   });
 
   it('dorosły, Saxenda (ocena z masy): „próg ChPL ≥5%” w kafelku Masa, nie BMI; 3,0 mg (1×/dobę · od 12.05.2026)', () => {
@@ -984,11 +1008,8 @@ describe('P-KARTA-LECZENIE, etap 2 — przypadki „Przeglądu” (wartości z t
 
   it('częstość podania: lek rozpoznany jak w ocenie ChPL, wartości jak products[…].frequency w katalogu obesity_therapy.js', () => {
     const { Ko_CZESTOSC } = karta();
-    const katalog = fs.readFileSync(path.join(korzen, 'obesity_therapy.js'), 'utf8');
-    const czestosc = (klucz) => {
-      const m = new RegExp(`${klucz}:\\{key:"${klucz}",label:"[^"]*",route:"[^"]*",frequency:("[^"]*")`).exec(katalog);
-      return m ? JSON.parse(m[1].replace(/\\x([0-9A-Fa-f]{2})/g, '\\u00$1')) : null;
-    };
+    const preparaty = preparatyZalecen();
+    const czestosc = (klucz) => preparaty.find((p) => p.key === klucz)?.frequency;
     expect(Object.keys(Ko_CZESTOSC).sort()).toEqual(['mounjaro', 'saxenda', 'wegovy']);
     for (const lek of Object.keys(Ko_CZESTOSC)) expect(Ko_CZESTOSC[lek]).toBe(czestosc(lek));
     expect(czestosc('mysimba')).toBe('wg titracji'); // bez jednej częstości — bez części w podpisie
@@ -1113,10 +1134,10 @@ describe('P-KARTA-LECZENIE, etap 2 — poprawki po przeglądzie', () => {
     cykle()[1].click();
     expect(tytulPola(k)).toMatch(/^Cykl zakończony/);
     c.zakladki[0].click();
-    expect(tekst(c.el.querySelector('.vilda-ko-werdykt-t'))).toBe('Przed oknem oceny — oceń po 12 tyg.');
+    expect(tekst(c.el.querySelector('.vilda-ko-werdykt-t'))).toBe('Za wcześnie na ocenę — oceń od 02.02.2027');
     c.el.querySelector('.vilda-ko-werdykt-link').click();
     expect(kartaOtylosci(k.r.tresc).wybrany).toBe('analiza');
-    expect(tytulPola(k)).toBe('Przed oknem oceny — oceń po 12 tyg.');
+    expect(tytulPola(k)).toBe('Za wcześnie na ocenę — oceń od 02.02.2027');
     expect(cykle().map((b) => b.getAttribute('aria-selected'))).toEqual(['true', 'false']);
     const pole = c.widok('analiza').querySelector('.vilda-oba-verdict');
     expect(pole.ownerDocument.activeElement).toBe(pole);
@@ -1614,7 +1635,7 @@ describe('P-KARTA-LECZENIE, etap 3 — trend rysowany po odczycie notatek (async
     expect(trend.children).toHaveLength(0); // karta nie czeka na trend
     await zakoncz([{ ghPointId: 'g-k2', igf1: { value: 322 } }]);
     expect(zgloszenia).toEqual([4]); // legenda, wykres, tabela … — zgłoszenie raz, po narysowaniu
-    expect(trend.querySelectorAll('tr').map(tekst)[3]).toBe('10 l. 0 mies.0,033 mg/kg/d322 ng/ml');
+    expect(trend.querySelectorAll('tr').map(tekst)[3]).toBe('10 l. 0 mies.0,033 mg/kg/d322 ng/mlz kontroli');
     expect(bledy).toEqual([]);
   });
 
@@ -1640,6 +1661,78 @@ describe('P-KARTA-LECZENIE, etap 3 — trend rysowany po odczycie notatek (async
     expect(b.w.document.activeElement).toBeNull();
     expect(kartaGh(r2.tresc).wybrany).toBe('przeglad');
     expect(bledy).toEqual([]);
+  });
+});
+
+// P-GH-IGF1-W-TRENDZIE (decyzje właściciela 5C 5 i 6, 2026-12-23): komórka IGF-1 w tabeli „Trendu dawki” — doba po dawce,
+// „⚠” przy leku tygodniowym (reguła igf1CellInfo monitora DocPro) i wynik z wizyty kontrolnej osobno, z datą. Dane FIKCYJNE.
+describe('P-GH-IGF1-W-TRENDZIE — wynik IGF-1 z dobą po dawce i z wizytą kontrolną', () => {
+  const NG = { drug: 'Ngenla 24 mg', doseUnit: 'mg/kg/tydz' };
+  const doby = (dni, extra = {}) => GHP(`d-${dni}`, 'continue', 8, 1, 25, 120, 0.66, { igf1: 350, igf1DaysSinceDose: dni, ...extra });
+  const PRZYPIS = '⚠ Przy preparacie tygodniowym IGF-1 pobiera się w 3.–5. dobie po dawce.';
+  /** Komórki IGF-1 (tablice napisów) i przypis po odczycie notatek; blad — odczyt notatek nieudany. */
+  async function trend(punkty, notatki = [], { blad = false, wezszy = false } = {}) {
+    const w = okno(), miary = [];
+    w.ResizeObserver = class { constructor(f) { this.f = f; } observe(el) { miary.push([el, this.f]); } };
+    const K = new Function('i', 'jt', 'Ot', 'oe', `${KOD}\nreturn { Pl };`)(w,
+      () => ({ listPatientNotesForPatient: () => (blad ? Promise.reject(new Error('fikcyjny')) : Promise.resolve(notatki)) }), () => {},
+      (t) => { while (t.firstChild) t.removeChild(t.firstChild); });
+    const el = K.Pl('pacjent-fikcyjny', punkty, { karta: true });
+    await new Promise((r) => { setTimeout(r, 0); });
+    if (wezszy) miary.forEach(([m, f]) => { Object.defineProperty(m, 'clientWidth', { configurable: true, value: 300 }); f(); });
+    const przypisy = el.querySelectorAll('.vilda-kg-trend-przypis').map(tekst);
+    return { el, przypisy, igf: el.querySelectorAll('tr').slice(1).map((tr) => tr.children[2].children.map(tekst)),
+      uwagi: el.querySelectorAll('.vilda-kg-trend-dop--uwaga').map(tekst), wykres: el.querySelectorAll('svg text').map(tekst) };
+  }
+  const kontrola = (ghPointId, value, dueDateISO, extra = {}) => ({ category: 'treatment', ghPointId, dueDateISO, igf1: { value, unit: 'ng/ml' }, ...extra });
+
+  it('5C 5: lek tygodniowy — ostrzeżenie bez doby i poza 3.–5. dobą, jak w monitorze DocPro; lek dobowy — sama doba', async () => {
+    for (const [dni, linia, uwaga] of [[2, '⚠ 2. doba po dawce', true], [3, '3. doba po dawce', false], [4, '4. doba po dawce', false], [5, '5. doba po dawce', false],
+      [6, '⚠ 6. doba po dawce', true], [0, '⚠ 0. doba po dawce', true], [2.6, '3. doba po dawce', false], ['4', '4. doba po dawce', false],
+      [null, '⚠ bez doby po dawce', true], ['', '⚠ bez doby po dawce', true]]) {
+      const t = await trend([doby(dni, NG)]);
+      expect(t.igf, `doba ${dni}`).toEqual([['350 ng/ml', linia]]);
+      expect(t.uwagi, `doba ${dni}`).toEqual(uwaga ? [linia] : []);
+      expect(t.przypisy, `doba ${dni}`).toEqual(uwaga ? [PRZYPIS] : []);
+    }
+    expect((await trend([doby(2), doby(null, { ageMonths: 6 })])).igf).toEqual([['350 ng/ml', '2. doba po dawce'], ['350 ng/ml']]);
+    const bezWyniku = await trend([doby(2, { ...NG, igf1: null })]);
+    expect(bezWyniku.igf).toEqual([['—']]);
+    expect(bezWyniku.przypisy).toEqual([]);
+  });
+
+  it('5C 6: wynik z kontroli pod wynikiem punktu, z datą, kilka — od najstarszego; na wykresie wynik punktu', async () => {
+    const P = [GHP('p-1', 'start', 9, 0, 26, 126, 0.03, { igf1: 118 }), GHP('p-2', 'continue', 10, 0, 29, 133, 0.031, { igf1: 220 })];
+    const t = await trend(P, [kontrola('p-2', 510, '2026-09-17'), kontrola('p-2', 480.5, '2026-06-02'), kontrola('inny', 99, '2026-06-03'),
+      { ghPointId: 'p-1', dueDateISO: '2026-05-01', igf1: null }]);
+    expect(t.igf).toEqual([['118 ng/ml'], ['220 ng/ml', 'kontrola 02.06.2026: 480,5', 'kontrola 17.09.2026: 510']]);
+    expect(t.wykres).toContain('220');
+    expect(t.wykres).not.toContain('510');
+  });
+
+  it('5C 6: punkt bez własnego wyniku — najnowszy wynik z kontroli jako główny (i na wykresie), z datą i bez „⚠”; starsze pod nim', async () => {
+    const P = [GHP('p-1', 'start', 9, 0, 26, 126, 0.66, { ...NG, igf1DaysSinceDose: 1 })];
+    const t = await trend(P, [kontrola('p-1', 510, '2026-09-17'), kontrola('p-1', 300, null, { clinicalDateISO: '2026-03-02' })]);
+    expect(t.igf).toEqual([['510 ng/ml', 'z kontroli 17.09.2026', 'kontrola 02.03.2026: 300']]);
+    expect(t.wykres).toContain('510');
+    expect([t.uwagi, t.przypisy]).toEqual([[], []]);
+  });
+
+  it('5C 6: data badania przed terminem wizyty; termin w przyszłości albo niestawienie — bez daty (jak w „Historii wyników”)', async () => {
+    const P = [GHP('p-1', 'start', 9, 0, 26, 126, 0.03, { igf1: 118 })];
+    const t = await trend(P, [kontrola('p-1', 300, '2999-03-20'), kontrola('p-1', 111, '2026-10-01', { clinicalDateISO: '2026-08-01' }),
+      kontrola('p-1', 510, '2026-09-17', { clinicalDateISO: '2026-09-03' }), kontrola('p-1', 205, '2026-05-04', { noShowAtISO: '2026-05-05T08:00:00Z' })]);
+    expect(t.igf).toEqual([['118 ng/ml', 'kontrola: 205', 'kontrola 01.08.2026: 111', 'kontrola 03.09.2026: 510', 'kontrola: 300']]);
+    const bez = await trend([{ ...P[0], igf1: null }], [kontrola('p-1', 300, '2999-03-20')]);
+    expect(bez.igf).toEqual([['300 ng/ml', 'z kontroli']]);
+  });
+
+  it('wąskie miejsce: te same linie, wartość bez jednostki, jeden przypis; nieudany odczyt notatek — wyniki punktów zostają', async () => {
+    const P = [doby(2, { ...NG, id: 'p-1', type: 'start' })];
+    const t = await trend(P, [kontrola('p-1', 510, '2026-09-17')], { wezszy: true });
+    expect(t.igf).toEqual([['350', '⚠ 2. doba po dawce', 'kontrola 17.09.2026: 510']]);
+    expect(t.przypisy).toEqual([PRZYPIS]);
+    expect((await trend(P, [], { blad: true })).igf).toEqual([['350 ng/ml', '⚠ 2. doba po dawce']]);
   });
 });
 
@@ -2460,10 +2553,12 @@ describe('P-OTYLOSC-PORZADEK — dwie wersje wpisu na ekranie Karty', () => {
       + 'Cykl zakończony 02.09.2026 — ocena na dzień Zakończenia, bez zaleceń na dziś.');
   });
 
-  it('cykl zakończony bez dwóch wersji: tytuły i zdania jak dotąd', () => {
+  it('cykl zakończony bez dwóch wersji: tytuły jak dotąd, a przed oknem najpierw powód', () => {
     const przed = kartaZ([LECZENIE[0], LECZENIE[1], W('end', '2026-09-01', 5, 76.5, 161)]);
     expect(przed.tytul).toBe('Cykl zakończony przed oknem oceny');
-    expect(opis(przed)).toMatch(/^Cykl zakończony 01\.09\.2026 — ocena na dzień Zakończenia, bez zaleceń na dziś\. Obecnie/);
+    // P-OCENA-OD-DAWKI: dotąd „…bez zaleceń na dziś. Obecnie 5. tydz.” — a 2,4 mg stoi we wpisach od Włączenia, czyli 21 tygodni.
+    expect(opis(przed)).toBe('Dawka 2,4 mg we wpisach od 06.04.2026 (21 tyg.), a ChPL ocenia nie wcześniej niż w 28. tydz. leczenia '
+      + '(16 tyg. zwiększania dawki wg ChPL + 12 tyg.). Cykl zakończony 01.09.2026 — bez zaleceń na dziś.');
     expect(kartaZ([...LECZENIE.slice(0, 2), W('end', '2026-11-16', 7, 74, 162)]).tytul).toBe('Cykl zakończony — odpowiedź była wystarczająca wg ChPL');
   });
 
@@ -2822,7 +2917,7 @@ describe('P-OTYLOSC-PORZADEK — dwie wersje wpisu na ekranie Karty', () => {
       expect(okno.textContent).toContain('Różnice są zaznaczone.');
       // wybór zmienia kryterium, więc i ocenę
       expect([{ ageYears: 17, ageMonths: 11 }, {}].map((z) => kartaZ([{ ...L[0], ...z }, L[1], L[2]]).tytul))
-        .toEqual(['Odpowiedź wystarczająca — kontynuować leczenie', 'Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić']);
+        .toEqual(['Odpowiedź wystarczająca — kontynuować leczenie', 'Odpowiedź niewystarczająca — wg ChPL odstawić']);
     });
     it('inna data i inny wiek: zdanie mówi o dacie, okno zaznacza oba; brakująca wersja — z nazwą pola', () => {
       const k = dwie(LECZENIE, 0, { dateISO: '2026-03-02', ageYears: 12, ageMonths: 11 }, {});
@@ -2845,7 +2940,7 @@ describe('P-OTYLOSC-PORZADEK — dwie wersje wpisu na ekranie Karty', () => {
       const S = (type, dateISO, mies, weight) => W(type, dateISO, mies, weight, 170, { ageYears: 40, ...SAXENDA, dose: '3,0 mg' });
       const L = [S('start', '2026-02-02', 1, 100), S('continue', '2026-06-22', 5, 95.4)];
       expect([95.04, 95].map((m) => kartaZ([L[0], { ...L[1], weight: m }]).tytul))
-        .toEqual(['Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić', 'Odpowiedź wystarczająca — kontynuować leczenie']);
+        .toEqual(['Odpowiedź niewystarczająca — wg ChPL odstawić', 'Odpowiedź wystarczająca — kontynuować leczenie']);
       const k = dwie(L, 1, { weight: 95.04 }, { weight: 95 });
       expect(opis(k)).toContain('(95,04 kg i 95 kg)');
       const { wersje } = oknoWyboru(k);
@@ -3355,17 +3450,18 @@ describe('P-OTYLOSC-JEDEN-DZIEN — wpisy z jedną datą: wejście → wynik w K
     const stan = D.zloz(notatki, lista), podzial = K.okno.VildaCykleLeczenia.podziel(stan.punkty);
     return { k, D, stan, notatki, cykle: podzial.cykle.map((c) => c.punkty.map((x) => `${{ start: 'W', continue: 'K', end: 'Z' }[x.type]}${x.weight}`).join(' ')).join(' | '), niezgodne: podzial.niezgodnosci.map((n) => n.kod) };
   }
-  const werdykt = (w) => (w.k.karta.linia || '').replace(/Osiągnięto.*$|ChPL ocenia.*$|Cykl zakończony.*$/s, '');
+  const werdykt = (w) => (w.k.karta.linia || '').replace(/Osiągnięto.*$|ChPL ocenia.*$|Cykl zakończony.*$|We wpisach.*$/s, '');
   const pasek = (w) => [w.k.paski[0].odznaka, w.k.paski[0].stan, w.k.paski[0].wartosci].join('; ');
-  const WYSTARCZA = '✓Odpowiedź wystarczająca — kontynuować leczenie', NIE_WYSTARCZA = '✗Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić';
+  const WYSTARCZA = '✓Odpowiedź wystarczająca — kontynuować leczenie', NIE_WYSTARCZA = '✗Odpowiedź niewystarczająca — wg ChPL odstawić';
   const WEG = [p('start', '2025-10-01', 112, WEGOVY), p('continue', '2026-01-07', 106, WEGOVY)], SAX = WEG.map((d) => ({ ...d, ...SAXENDA }));
   const ZMIANA = [p('end', '2026-04-08', 104, WEGOVY), p('start', '2026-04-08', 104, SAXENDA)];
   const LETNI = [p('start', '2026-04-06', 100, SAXENDA), p('continue', '2026-06-08', 97, SAXENDA)];
   const GABINET = p('continue', '2026-08-10', 94.8, SAXENDA), DOMOWY = p('continue', '2026-08-10', 95.4, SAXENDA, DOM);
 
   it.each([
-    // dotąd: cykl bez Włączenia, ocena niedostępna
-    ['K-1: zmiana leku jednego dnia', [...WEG, ...ZMIANA, p('continue', '2026-08-12', 99, SAXENDA)], 'W112 K106 Z104 | W104 K99', 'Saxenda; aktywne; 18 tyg. · masa −4,8%', NIE_WYSTARCZA],
+    // dotąd: cykl bez Włączenia, ocena niedostępna; od P-OCENA-OD-DAWKI „odstawić” wymaga dawki we wpisach
+    ['K-1: zmiana leku jednego dnia', [...WEG, ZMIANA[0], { ...ZMIANA[1], dose: '3,0 mg' }, p('continue', '2026-08-12', 99, SAXENDA, { dose: '3,0 mg' })], 'W112 K106 Z104 | W104 K99', 'Saxenda; aktywne; 3,0 mg · 18 tyg. · masa −4,8%', NIE_WYSTARCZA],
+    ['K-1 z pustymi dawkami', [...WEG, ...ZMIANA, p('continue', '2026-08-12', 99, SAXENDA)], 'W112 K106 Z104 | W104 K99', 'Saxenda; aktywne; 18 tyg. · masa −4,8%', '⏳Za mało danych do oceny'],
     ['K-2: ten sam lek zakończony i włączony jednego dnia', [...SAX, { ...ZMIANA[0], ...SAXENDA }, ZMIANA[1], p('continue', '2026-08-12', 98.5, SAXENDA)], 'W112 K106 Z104 | W104 K98.5', 'Saxenda; aktywne; 18 tyg. · masa −5,3%', WYSTARCZA],
     // dotąd: „aktywne”, Kontynuacja po Zakończeniu
     ['K-3: Kontynuacja i Zakończenie jednego dnia', [...WEG, p('continue', '2026-04-08', 104.4, WEGOVY), ZMIANA[0]], 'W112 K106 K104.4 Z104', 'Wegovy; leczenie zakończone; 27 tyg. · masa −7,1%', 'ℹ️Ocena kliniczna — brak twardego progu SmPC'],
@@ -3699,5 +3795,39 @@ describe('„Analiza” GH: zapisana prognoza 0 cm i wzrost rodzica 0 cm to brak
       expect(zero.tresc).toContain('Uzupełnij wzrost rodziców (edycja karty)');
       expect(zero.tresc).not.toContain('odniesienie do wzrostu rodziców (MPH');
     }
+  });
+});
+
+// 5D 1–2 (decyzje właściciela 2026-12-23): notatka z kontroli leczenia Ngenla ma pole „IGF-1 (wynik z kontroli)” jak przy leku
+// dobowym. Jednostkę w zwykłej notatce o leku wpisuje się ręcznie, więc sama „mg/kg/tydz” nie wystarcza.
+describe('5D 1 — notatka z kontroli leczenia GH w edytorze notatek', () => {
+  const lek = (doseUnit, extra = {}) => ({ category: 'treatment', medication: { action: 'change', doseNum: 0.66, doseUnit, ...extra } });
+  const TRESC = 'Kontrola leczenia hormonem wzrostu / IGF-1.\nPreparat: Ngenla 24 mg.\nProgram: SNP.\nDawka: 0,66 mg/kg/tydz.';
+  it('Ngenla: z identyfikatorem punktu albo z preparatem w treści; lek dobowy jak dotąd', () => {
+    const f = notatkaKontrolna();
+    expect(f({ ...lek('mg/kg/tydz'), ghPointId: 'fikc-n2', body: '' })).toBe(true);
+    expect(f({ ...lek('mg/kg/tydz'), body: TRESC })).toBe(true);
+    expect(f({ ...lek('mg/kg/d'), body: '' })).toBe(true);
+    expect(f({ ...lek('mg/kg/d', { name: 'Somatropina' }), body: '' })).toBe(true);
+  });
+  it('zwykła notatka o leku tygodniowym, inne jednostki i brak danych o leku — nie', () => {
+    const f = notatkaKontrolna();
+    expect(f({ ...lek('mg/kg/tydz', { name: 'Metotreksat' }), body: 'Dawka raz w tygodniu.' })).toBe(false);
+    expect(f({ ...lek('mg/kg/tydz', { name: 'Metotreksat' }), body: 'Preparat: Metotreksat.' })).toBe(false);
+    expect(f({ ...lek('mg'), ghPointId: 'fikc-n2', body: TRESC })).toBe(false);
+    for (const pusta of [null, undefined, {}, { medication: null, ghPointId: 'fikc-n2' }]) expect(f(pusta)).toBeFalsy();
+  });
+});
+
+// 5D 3 (decyzja właściciela 2026-12-23): etykieta mówi, co znaczy puste pole; reguła zapisu (puste = 4 tylko przy leku
+// tygodniowym) bez zmian.
+describe('5D 3 — „Dni od dawki” przy wyniku IGF-1 w punkcie leczenia', () => {
+  it('etykieta i reguła dniIgf mówią to samo', () => {
+    const w = { document: atrapaDokumentu(), addEventListener() {} };
+    loadBrowserScript('vilda_gh_punkty.js', w);
+    loadBrowserScript('vilda_gh_punkt_z_wiersza.js', w);
+    expect(w.VildaGhPunktZWiersza.TEKSTY.dniIgf).toBe('Dni od dawki (Ngenla: puste = 4)');
+    const { dniIgf } = w.VildaGhPunkty;
+    expect([dniIgf(350, null, 'mg/kg/tydz'), dniIgf(350, 2, 'mg/kg/tydz'), dniIgf(350, null, 'mg/kg/d')]).toEqual([4, 2, null]);
   });
 });

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-KOPIA-POMIJA (decyzja właściciela 2026-10-08, przegląd „co dalej po #518”, punkt A5d) — „Scal kopię konta” na
 // prawdziwej przeglądarce, drogą lekarza: Importuj pacjentów → plik kopii → „Scal z moim kontem →” → podgląd → „Scal
@@ -32,6 +33,7 @@ async function konto(page) {
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await page.waitForFunction(() => Boolean(window.VildaAuthUI)
     && typeof window.VildaAuthUI.showImportPatientsFlow === 'function');
   await page.waitForTimeout(1200); // kaskady odtwarzania po starcie strony

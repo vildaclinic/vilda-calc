@@ -119,10 +119,10 @@ describe('wynik dopisany w poprzedniej wizycie, gdy jej wymiary sa juz rozne', (
       expect(r.pytania).toEqual([[['zmieniony', ...wynik.slice(0, 2), 9.5]]]);
       expect(r.w(138)).toEqual([wynik]);
     });
-  it('A poprawil jej wzrost i dopisal 9,5: wiek kostny nie ginie; sam wzrost jak dotad zostaje z formularza', async () => {
+  it('A poprawil jej wzrost i dopisal 9,5: jedno pytanie o obie zmiany (P-BRAMA-WIEK-DZIEN)', async () => {
     const r = await dwieStrony({naA: p => { p.user.height = 138.6; wynikWizyty(p, 9.5); }});
-    expect(r.pytania).toEqual([[['zmieniony', 138, 138, 9.5]]]);
-    expect(r.w(138)).toEqual([[138, 138, 29.5, 9.5]]);
+    expect(r.pytania).toEqual([[['zmieniony', 138, 138.6, 9.5]]]);
+    expect(r.w(138)).toEqual([[138, 138.6, 29.5, 9.5]]);
   });
 });
 

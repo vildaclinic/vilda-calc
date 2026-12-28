@@ -106,10 +106,13 @@ describe('P-POSTEPY widok — nic nie pojawia się bez pokrycia w modelu', () =>
       .not.toContain('stroke-dasharray="2 3"');
   });
 
-  it('stopka nazywa założenie kotwicy nominalnej', () => {
+  it('stopka mówi, że znany jest tylko najwcześniejszy termin oceny', () => {
+    // Z32 (2026-12-23): zdanie o „nominalnym czasie zwiększania dawki” i „braku daty w rekordzie” było nieprawdą — datę
+    // dojścia do 3,0 mg niosą wpisy. Tu jest samo Włączenie bez dawki, więc zostaje schemat ChPL: 4 + 12 tygodni.
     const h = html({ wiekLat: 47, lek: 'Saxenda', pomiary: SERIA_REDUKCJA, punktyLeczenia: [WLACZENIE(SERIA_REDUKCJA[0])] });
-    expect(h).toContain('nominalnym czasie zwiększania dawki');
-    expect(h).toContain('4 tyg.');
+    expect(h).toContain('Punkt oceny wg ChPL: najwcześniej 30.04.2026, 16. tydzień leczenia — po 12 tyg. stosowania dawki 3,0 mg.');
+    expect(h).toContain('zwiększanie dawki wg ChPL (0–4 tydz.)');
+    expect(h).not.toContain('nominalnym');
   });
 
   it('bez punktu „Włączenie" widok nie rysuje ani znacznika ChPL, ani pasa titracji (audyt F1)', () => {
@@ -616,9 +619,13 @@ describe('P-WIZUAL — kafelki i opis', () => {
     const lira = U.buildHtml(P.analizuj({ wiekLat: 47, lek: 'Saxenda', pomiary: SERIA_REDUKCJA }));
     expect(lira, 'liraglutyd: drabinka 5/10 %').toContain('ChPL liraglutydu');
     expect(lira, 'i nie czyta o progach, których na jego wykresie nie ma')
-      .not.toContain('Progu 25 % nie ma w żadnej ChPL');
+      .not.toContain('ChPL nie ustala progu 25 %');
 
     const ogol = U.buildHtml(P.analizuj({ wiekLat: 47, lek: 'Wegovy', pomiary: SERIA_REDUKCJA }));
-    expect(ogol, 'drabinka ogólna: pełne uzasadnienie szczebli').toContain('Progu 25 % nie ma w żadnej ChPL');
+    expect(ogol, 'drabinka ogólna: pełne uzasadnienie szczebli').toContain('ChPL nie ustala progu 25 %.');
+    // Z29: ChPL Wegovy (pkt 5.1, tabela 11) podaje odsetek pacjentów z ubytkiem ≥25 %, a ChPL Mounjaro tylko przewagę nad semaglutydem, bez liczby.
+    expect(ogol).toContain('ChPL Wegovy podaje, jaki odsetek pacjentów go osiągnął (STEP UP), a ChPL Mounjaro tylko tyle, że był on większy niż przy semaglutydzie (SURMOUNT-5).');
+    expect(ogol).toContain('Wszystkie pięć szczebli podaje np. STEP UP (ChPL Wegovy, pkt 5.1).');
+    expect(ogol).not.toMatch(/nie ma w żadnej ChPL|Żaden pojedynczy dokument/);
   });
 });

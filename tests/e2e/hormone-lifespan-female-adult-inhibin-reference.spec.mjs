@@ -1,5 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { quickFill, closePatientEditor } from '../support/lab-puberty-quick.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // Approximate source medians are separate from the educational curve and
 // laboratory interpretation. All saved main-form patients are fictional.
@@ -34,6 +35,7 @@ async function prepareMainPatient(page, age, width, months = 0) {
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaDobAge &&
     typeof window.applyLoadedData === 'function' && !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await page.waitForFunction(() => {
     const state = window.vildaGetPersistAutosaveCoalescingSnapshot?.();
     return !window.__vildaPersistRestoring && (!state || !state.hasPendingSaveTimer &&

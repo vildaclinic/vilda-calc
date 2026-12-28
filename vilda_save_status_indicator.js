@@ -1,7 +1,7 @@
 (function(n){"use strict";var i={HIDDEN:"hidden",NEW_PATIENT:"new_patient",SAVED:"saved",DIRTY:"dirty",SAVING:"saving",ERROR:"error"},oe=["vilda-save-state--hidden","vilda-save-state--new_patient","vilda-save-state--saved","vilda-save-state--dirty","vilda-save-state--saving","vilda-save-state--error"],s=i.HIDDEN,f=null,p=!1,l=null,d=null,v=null,S=null,h=null,z=null,o=null,D=!1;
 // P-IMPORT-STATUS: a queued notification belongs to one applyLoadedData operation.
 // Confirmed loads and clears invalidate it regardless of renderer speed.
-var confirmedApplySequence=0,statusGeneration=0,statusPublicationScope=null,statusReadOnly=n.__vildaSaveStatusReadOnly===!0;
+var confirmedApplySequence=0,statusGeneration=0,cancelledSaveGeneration=null,statusPublicationScope=null,statusReadOnly=n.__vildaSaveStatusReadOnly===!0;
 // P-KREATOR-ZAPIS-PAUZA: tylko edycja po opublikowaniu bazy może czekać
 // na koniec pauzy. Kolejka nie ustanawia nowej bazy i nie przeżywa operacji.
 var readyStatusScope=null,pausedStatusEdit=null,pausedStatusTimer=null,sharedStatusTimer=null;
@@ -423,10 +423,11 @@ function isCurrentDecision(scope){
   return latest.ready&&sameDecisionOwner(original.owner,current.owner)&&original.generation===current.generation&&
     original.reference===current.reference&&(original.fingerprint===current.fingerprint||decisionOnlyAllocatedVisit(original,current));
 }
-// A failed native write publishes a new status generation. A user can retry
+// A failed native write publishes a new status generation, and so does a save
+// the doctor cancelled in the question about changed measurements. A user can retry
 // the same draft only while its author, visit, reference and payload still match.
 function getUnchangedDecisionAfterSaveError(scope){
-  if(s!==i.ERROR)return null;
+  if(s!==i.ERROR&&cancelledSaveGeneration!==statusGeneration)return null;
   var original=decisionScopes.get(scope);
   if(!original?.ready||!original.fingerprint||![i.DIRTY,i.NEW_PATIENT].includes(original.state))return null;
   var latest=readCurrentDecision(false),current=decisionScopes.get(latest.scope);
@@ -454,19 +455,30 @@ function isSameDecisionContent(scope){
       current.reference===original.reference&&current.fingerprint===original.fingerprint);
   }catch{return false}
 }
+// The committed record this receipt confirms, only while it is also the current saved reference.
+function decisionCommittedProof(current,receipt){
+  if(receipt?.saved!==true||committedStatusSelector?.patientId!==receipt.patientId||
+     committedStatusSelector.snapshotId!==receipt.snapshotId||committedStatusSelector.applySequence!==current.owner.applySequence)return null;
+  try{
+    const proof=n.VildaDataImportExport?.getCommittedSaveWitness?.(committedStatusSelector);
+    return proof?.patientId===receipt.patientId&&proof.snapshotId===receipt.snapshotId?committedStatusFingerprint(proof.payload):null;
+  }catch{return null}
+}
 function decisionContentAfterSave(original,current,receipt){
   if((original.fingerprint===current.fingerprint||decisionOnlyAllocatedVisit(original,current))&&current.reference===current.fingerprint)return true;
   // The live form must still match the exact submission. Only the matching
   // receipt may account for the two redundant rows omitted by this save.
   if(original.fingerprint===current.fingerprint&&receipt?.saved===true&&current.reference&&
-     original.owner.patientId===receipt.patientId&&committedStatusSelector?.patientId===receipt.patientId&&
-     committedStatusSelector.snapshotId===receipt.snapshotId&&committedStatusSelector.applySequence===current.owner.applySequence&&
+     original.owner.patientId===receipt.patientId&&
      withoutCurrentMeasurementMirror(current.fingerprint,current.reference,receipt.patientId)===current.reference){
-    try{
-      const proof=n.VildaDataImportExport?.getCommittedSaveWitness?.(committedStatusSelector);
-      return proof?.patientId===receipt.patientId&&proof.snapshotId===receipt.snapshotId&&
-        committedStatusFingerprint(proof.payload)===current.reference;
-    }catch{return false}
+    return decisionCommittedProof(current,receipt)===current.reference;
+  }
+  // P-BRAMA-WIEK-DZIEN: „Przyjmij dane z bazy” puts the accepted measurements into the form as a part of
+  // this very save, so the form no longer equals the submission. It must equal the whole committed record
+  // instead: anything entered in the meantime still stops the action.
+  if(receipt?.saved===true&&receipt.acceptedHistory===true&&original.owner.patientId===receipt.patientId&&current.state===i.SAVED){
+    const committed=decisionCommittedProof(current,receipt);
+    return committed!==null&&committed===k()?.fp;
   }
   // The actual new-patient save binds this existing examination to its new PID.
   // Only that confirmed handoff may add its owner on detached comparisons.
@@ -1588,6 +1600,7 @@ function G(e){
   if(!decision.ready)return;
   p=decision.state===i.DIRTY;
   if(f!==null)I();
+  cancelledSaveGeneration=statusGeneration;
   markStatusReferenceReady();c(decision.state);
 }
 function F(){

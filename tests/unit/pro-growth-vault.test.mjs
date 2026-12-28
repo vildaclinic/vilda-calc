@@ -8,13 +8,14 @@ const stale = {code:'VISIT_REVISION_CHANGED'};
 const blocked = {code:'GROWTH_REVIEW_REQUIRED'};
 const mode = name => ({pro:() => name === 'pro', free:() => name === 'free', pending:() => name === 'pending'});
 const point = {ageMonths:133,height:146,weight:38};
+// Te same liczby pod sprzecznymi identyfikatorami: aplikacja nadal pyta (P-ZGODNA-KOPIA).
 const mixed = () => ({
   name:'Fikcyjna Karta',
   user:{firstName:'Karta',lastName:'Fikcyjna',sex:'F',age:11,ageMonths:4},
   visit:{version:1,visitId:globalThis.crypto.randomUUID(),clinicalDateISO:'2026-12-17',createdAtISO:new Date().toISOString(),origin:'explicit'},
-  advanced:{data:{measurements:[{...point}]}},
-  growthBasic:{data:{measurements:[{...point}]}},
-  _vildaPersist:{globals:{basicGrowthData:{measurements:[{...point}]},intakeHistory:[]}},
+  advanced:{data:{measurements:[{...point,uid:'m-pro'}]}},
+  growthBasic:{data:{measurements:[{...point,uid:'m-dawny'}]}},
+  _vildaPersist:{globals:{basicGrowthData:{measurements:[{...point,uid:'m-dawny'}]},intakeHistory:[]}},
   lab:{TSH:[1,2],FT3:[3,4],FT4:[5,6]},
 });
 const one = [{action:'one',target:0}];
@@ -55,7 +56,7 @@ describe('PRO • sejf i odzyskiwanie historii', () => {
     const result=await read();
     expect(v.getCommittedSavePayload(receipt)).toEqual(result);
     expect(JSON.stringify(result)).not.toMatch(/growthBasic|basicGrowth|growthHistoryReviewRequired|originals/);
-    expect(result.advanced.data.measurements).toMatchObject([{...point,uid:expect.any(String)}]);
+    expect(result.advanced.data.measurements).toEqual([{...point,uid:'m-pro'}]);
     expect(result.user).toEqual(before.user);
     const log=(await wire())._visitCorrection.growth;
     expect(log).toMatchObject({version:1,originals:[{source:{snapshotId:sid,patientId:id,revision:0,digest:ref.contentDigest},
@@ -68,6 +69,35 @@ describe('PRO • sejf i odzyskiwanie historii', () => {
     expect(await review()).toBeNull();
     expect((await read()).lab.TSH).toEqual([1,2,3]);
     expect((await v.getPatient(id)).snapshots).toHaveLength(1);
+  });
+
+  it('ta sama para bez identyfikatorów i bez daty nie pyta. Zapis jest dostępny od razu, a oryginał trafia do archiwum przy pierwszej korekcie',async () => {
+    const source=mixed(), bone={...point,boneAgeYears:10.5};
+    source.advanced.data.measurements=[{...bone}];
+    source.growthBasic.data.measurements=[{...point}];
+    source._vildaPersist.globals.basicGrowthData.measurements=[{...point}];
+    const {v,id,sid,old,read,review,wire}=await setup(source,true);
+    expect(await review()).toBeNull();
+    const active=await read();
+    expect(active).not.toHaveProperty('growthHistoryReviewRequired');
+    const rows=[{...bone,uid:expect.stringMatching(/^m-para-/)}];
+    expect(active.advanced.data.measurements).toEqual(rows);
+    expect(JSON.stringify(active)).not.toMatch(/growthBasic|basicGrowth/);
+    expect(await wire()).toEqual(raw(old,sid));
+    await v.updateSnapshotPayload(id,sid,{...active,lab:{TSH:[1,2,3]}});
+    expect((await wire())._visitCorrection.growth.originals).toMatchObject([{choices:null,original:raw(old,sid)}]);
+    expect((await read()).advanced.data.measurements).toEqual(active.advanced.data.measurements);
+    const peer=await shared();
+    peer.win.VildaGrowthMode=mode('pro');
+    await peer.v.mergeSyncPayload(old);
+    expect(await peer.v.getGrowthReview(id,sid,current)).toBeNull();
+    // Drugie urządzenie nadaje temu samemu wierszowi ten sam identyfikator.
+    const other=async () => (await peer.v.getPatient(id)).snapshots[0].payload.advanced.data.measurements;
+    expect(await other()).toEqual(active.advanced.data.measurements);
+    await peer.v.mergeSyncPayload(await v.exportSyncPayload());
+    await peer.v.mergeSyncPayload(old);
+    expect(raw(await peer.v.exportSyncPayload(),sid)).toEqual(await wire());
+    expect(await other()).toEqual(active.advanced.data.measurements);
   });
 
   it.each(['both','import','archive'])('decyzja %s zachowuje źródło także bez pomiarów PRO',async action => {

@@ -33,7 +33,7 @@ function harness({ pro = false } = {}) {
     document: { getElementById: id => elements.get(id) || null,
       querySelectorAll: selector => selector === '#intakeMeasurements .measure-row-intake' ? rows.intake :
         selector === '#advMeasurements .measure-row' ? rows.advanced : [] },
-    sessionStorage: { getItem: () => scope.patient }, VildaVault: vault,
+    sessionStorage: { getItem: key => key === 'vildaLoadChoiceV1' ? 'restore' : scope.patient }, VildaVault: vault,
     VildaDataImportExport: { getApplyLoadedDataSequence: () => scope.apply },
     _refreshAdvIntakeRowUi: vi.fn(),
     vildaCancelIntakeRestoreCalculation: vi.fn(),
@@ -280,7 +280,7 @@ describe('the intake history of an open visit after a change of the current data
     Object.assign(win.document, { addEventListener() {}, querySelector: () => null });
     vm.runInContext('let vildaIntakeUserResetBasis=null, intakeAutofilledOnce=false;', win);
     for (const name of ['vildaRememberIntakeUserResetBasis', 'shouldSuspendIntakeUserReset', 'resetIntakeCard',
-      'wireAutosyncIntakeWithUserData']) {
+      'vildaIntakeFormHasChosenVisit', 'wireAutosyncIntakeWithUserData']) {
       vm.runInContext(funkcjaZ(appSrc, name), win, { filename: `app.js:${name}` });
     }
     win.wireAutosyncIntakeWithUserData();
@@ -336,6 +336,19 @@ describe('the intake history of an open visit after a change of the current data
     h.change('weight', '40');
     expect(h.rows.intake).toEqual([]);
     expect(h.rows.advanced).toEqual([h.row]);
+  });
+
+  it.each(fields.slice(3))('Free: stays after a change of %s only while the loaded record is the open one', (field, value) => {
+    for (const stale of [false, true]) {
+      const h = open(browse, { linked: false });
+      h.plan.mode = 'free';
+      if (stale) {
+        h.scope.patient = 'fictional-other';
+        h.win.vildaRememberIntakeUserResetBasis();
+      }
+      h.change(field, value);
+      expect([h.rows.advanced, h.rows.intake]).toEqual([[h.row], stale ? [] : [h.copy]]);
+    }
   });
 
   it('keeps an added blank row in both tables, so it does not block the save', () => {

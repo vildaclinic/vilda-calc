@@ -23,11 +23,11 @@
   // (zasada 7 planu). Moduł z innej wersji (dokument sprzed aktualizacji) nie jest używany — prośba o odświeżenie.
   // Rata 3 (RW-22): moduł w wersji 2 (punkt wsteczny, edycja, usuwanie) — wersja modułu i GH_POINTS_VERSION zmieniają się
   // razem (test krzyżowy w tests/unit/gh-punkty-karta-model.test.mjs); ?v= ustawia skrypt wersji.
-  var GH_POINTS_SRC = 'vilda_gh_punkty_karta.js?v=26', GH_POINTS_VERSION = 2, ghPointsLoading = null;
+  var GH_POINTS_SRC = 'vilda_gh_punkty_karta.js?v=28', GH_POINTS_VERSION = 2, ghPointsLoading = null;
   // P-GH-DO-KARTY etap 3: blok „Dawka i wydanie leku” pod kaflami (model vilda_gh_wydanie.js, widok
   // vilda_gh_wydanie_karta.js) — ładowany po bloku punktów (program i preparat kursu: VildaGhPunktyKarta.model), tylko
   // w Karcie Gabinetu i tylko u pacjenta z punktami leczenia. Wersja modułu i GH_WYDANIE_VERSION zmieniają się razem.
-  var GH_WYDANIE_SRC = 'vilda_gh_wydanie.js?v=1', GH_WYDANIE_UI_SRC = 'vilda_gh_wydanie_karta.js?v=4', GH_WYDANIE_VERSION = 1;
+  var GH_WYDANIE_SRC = 'vilda_gh_wydanie.js?v=1', GH_WYDANIE_UI_SRC = 'vilda_gh_wydanie_karta.js?v=5', GH_WYDANIE_VERSION = 1;
   var ghWydanieLoading = null;
   // Rozstrzygnięcia raty 2 czekające na odpowiedź właściciela (Q3, Q4) — jedna linia na decyzję.
   var GH_STALE_TILES_NOTE = true; // Q3: zdanie nad kaflami, gdy lista robocza nowej wizyty różni się od pokazanej wersji
@@ -176,7 +176,10 @@
     view.status.setAttribute('role', error ? 'alert' : 'status');
     view.status.classList.toggle('is-error', !!error);
   }
+  // The visit was not saved and says why (P-BRAMA-WIEK-DZIEN), so this entry was not written either.
+  function visitRefused(error) { return !!(error && error.forUser && !error.code && error.message); }
   function message(error) {
+    if (visitRefused(error)) return error.message;
     var code = String(error && error.code || '');
     if (code === 'TREATMENT_VISIT_READONLY') return 'Wybierz „Edytuj wizytę” dla daty przypisanej do rozpoznania.';
     if (/CONFLICT|REVISION|CHANGED/.test(code)) return 'Zapis zmienił się w innym miejscu. Zachowaj wpisaną treść, anuluj formularz i otwórz aktualny zapis.';
@@ -1827,7 +1830,7 @@
       if (!editorCurrent(view)) { if (activeEditor === view) closeEditor(view, true, false); return; }
       // A failed post-write reread can leave an unknown outcome. Repeated
       // create would allocate a new note ID; require a fresh explicit editor.
-      view.uncertain = !/INVALID|VALIDATION|TREATMENT_VISIT_READONLY/.test(String(error && error.code || ''));
+      view.uncertain = !visitRefused(error) && !/INVALID|VALIDATION|TREATMENT_VISIT_READONLY/.test(String(error && error.code || ''));
       setWorking(view, false); editorError(view, message(error));
     }
   }

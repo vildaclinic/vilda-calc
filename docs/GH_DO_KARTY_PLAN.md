@@ -729,7 +729,7 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
   1. Kolejność: krok 5-0, potem 5a, potem 5b — każdy osobnym PR.
   2. **Krok 5-0 — operacje na kursach**, przed 5a, z własną makietą przed kodem: unieważnienie całego wcześniejszego
      kursu zamkniętego Zakończeniem (dziś Karta odmawia i Włączenia, i Zakończenia takiego kursu — „Taki kurs usuniesz
-     na razie w DocPro.”), połączenie dwóch kursów przy omyłkowym Zakończeniu (usunięcie Zakończenia i zmiana
+     na razie w DocPro.”; od 2026-12-23 inne zdanie, 5C 4), połączenie dwóch kursów przy omyłkowym Zakończeniu (usunięcie Zakończenia i zmiana
      następnego Włączenia na Kontynuację w jednym kroku) oraz dopisanie wcześniejszego zakończonego kursu (L 9).
   3. **5a, DocPro tylko do odczytu:** belka „Leczenie hormonem wzrostu prowadzisz w Karcie pacjenta…” z przyciskiem
      „Otwórz Kartę pacjenta”; lista punktów i wskaźniki widoczne; Włączenie, Kontynuacja, Zakończenie, Wsteczny
@@ -931,7 +931,41 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
      Dla lekarza nic się nie zmienia.
   3. **Wyłączenie GH w DocPro** (E5 12, 13) — jeszcze bez zgody: najwcześniej 2026-12-28 (2 tygodnie po scaleniu #1276,
      E5 14), bez zgłoszeń braków w Karcie i wyłącznie na osobne słowo właściciela. Razem z monitorem znikają gałęzie
-     punktu GH w odbiorniku.
+     punktu GH w odbiorniku. Wygląd i zakres przyjęte (niżej, 5C 1–8); zgody na samo wyłączenie jeszcze nie ma.
+
+- **Decyzje właściciela 5C 1–8 — wyłączenie GH w DocPro (2026-12-23, „5C według rekomendacji”, makieta etapu 4c, plansze
+  5C-1 – 5C-7):**
+  1. W miejscu modułu jedno zdanie („Leczenie hormonem wzrostu prowadzisz teraz w Karcie pacjenta: dawka, punkty leczenia,
+     wskaźniki i wizyty kontrolne.”) i przyciski „Otwórz Kartę pacjenta” oraz „Kalkulator dawki” (krótka nazwa zamiast tej
+     z E5 12).
+  2. Przycisk „Leczenie hormonem wzrostu / IGF-1” zostaje na liście w DocPro do etapu 6, bez czerwonej liczby.
+  3. Bez wybranego pacjenta tylko „Kalkulator dawki”.
+  4. Teksty z planszy 5C-6 (Instrukcja, plan PRO, opis `docpro.html`) razem z wyłączeniem; zdanie Karty o usuwaniu kursu od
+     razu.
+  5. Przed wyłączeniem: w „Trendzie dawki” doba po dawce i „⚠” przy IGF-1 leku tygodniowego.
+  6. Przed wyłączeniem: wynik IGF-1 z wizyty kontrolnej osobno, z datą, pod wynikiem punktu.
+  7. Przed wyłączeniem: w „Wydaniu leku” linia z dawką z ostatniego punktu; dawka początkowa dalej z programu (7.12).
+  8. Wskaźniki wcześniejszych kursów zostają w „Historii” i „Analizie trajektorii”, bez nowej tabeli.
+
+  **Wykonane 2026-12-23:** punkty 5–7 i zdanie z punktu 4; reguły i testy: P-GH-IGF1-W-TRENDZIE w
+  `docs/clinical/ALGORITHMS.md`. DocPro bez zmian.
+
+  **Decyzje właściciela 5D 1–4 — trzy braki z przeglądu, przed wyłączeniem (2026-12-23, „5D według rekomendacji”, plansze 5D-1 –
+  5D-4):**
+  1. Notatka z kontroli Ngenla ma pole „IGF-1 (wynik z kontroli)” i wygląda jak przy leku dobowym (przyciski do Karty i punktu,
+     dawka tylko do wglądu).
+  2. Pod polem samo zdanie „Przy leku tygodniowym krew pobiera się w 3.–5. dobie po dawce.”, bez osobnego pola na dobę.
+  3. Etykieta „Dni od dawki (Ngenla: puste = 4)”; reguła i zapisane punkty bez zmian.
+  4. Wcześniejszy kurs dodany pomyłkowo w tej wizycie usuwa się w całości jednym przyciskiem, bez przyczyny i notatki. Kurs
+     z punktami z wcześniejszych wizyt bez zmian („Unieważnij cały kurs” z przyczyną i notatką).
+
+  **Wykonane 2026-12-23:** 5D 1–4; reguły i testy: P-GH-NGENLA-KONTROLA w `docs/clinical/ALGORITHMS.md`. To nie jest zgoda na
+  wyłączenie GH w DocPro: ono czeka na osobne słowo właściciela, najwcześniej 28.12.2026.
+
+  **Do zrobienia przy wyłączeniu** (sprawdzone na wersji próbnej): monitor dokłada w DocPro pomiary z punktów GH do obliczeń
+  wzrastania i przelicza je po przywróceniu sesji. Bez tego DocPro liczy i zapisuje inne tempo, więc ta praca przechodzi do
+  `vilda_advanced_growth.js` w tym samym PR, z testem porównującym całą zapisaną wizytę przed i po. Karta-wskazówka zachowuje
+  identyfikator `ghIgfTherapyCard`. Pliki starego modułu zostają w repozytorium.
 
 - **Leczenie GH na wąskich telefonach (właściciel, 2026-12-22, „Wszystkie poprawki GH” — makieta etapu 4c, plansze W1–W7,
   pytania 1–6 według rekomendacji).** Tylko układ; obliczenia, zasady i zapis bez zmian. 1 — „Wydanie leku” na telefonach do

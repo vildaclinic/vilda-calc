@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-BMI-3 — Karta pacjenta na PRAWDZIWEJ stronie: kafelek BMI mówi liczbą silnika (ten sam
 // centyl, co karta główna i schowek), z jednostką „kg/m²", a kolor kafelka idzie z kategorii
@@ -21,6 +22,7 @@ async function otworzZKontem(page) {
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await page.waitForFunction(() => Boolean(window.VildaAuthUI) && Boolean(window.VildaBmi) && typeof window.bmiPercentileChild === 'function');
 }
 

@@ -1559,10 +1559,15 @@ test('Gabinet anonymous UI/F5: first rapid Save retains the PRO and intake histo
   await picker.getByRole('button', {name:'Dodaj do formularza', exact:true}).click();
   await expect(diagnosis).toContainText('R51');
   const draftVisit = await page.evaluate(() => window.VildaVisitContext.capture(null, {patientId:null, readOnly:true}));
-  await page.reload({ waitUntil: 'load' }); await readyForPatient(page);
-  await expect(page.locator('#gbRapidTitle')).toBeVisible();
-  await expect(diagnosis).toContainText('R51');
-  expect(await page.evaluate(() => window.VildaVisitContext.capture(null, {patientId:null, readOnly:true}))).toEqual(draftVisit);
+  // Drugie F5 zaczyna się od sesji, w której „Spożycie” ma już kopię wcześniejszego pomiaru z jego identyfikatorem.
+  for (const earlier of [0, 1]) {
+    await expect.poll(() => page.evaluate(() => window.VildaPersistence.readMainSession()
+      ?.intake?.history?.filter(row => row.ageMonths === 120).length ?? 0)).toBe(earlier);
+    await page.reload({ waitUntil: 'load' }); await readyForPatient(page);
+    await expect(page.locator('#gbRapidTitle')).toBeVisible();
+    await expect(diagnosis).toContainText('R51');
+    expect(await page.evaluate(() => window.VildaVisitContext.capture(null, {patientId:null, readOnly:true}))).toEqual(draftVisit);
+  }
   expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
   const before = await currentHistories(page);
   await expect(page.locator('#height')).toHaveValue('158');

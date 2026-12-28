@@ -15,7 +15,7 @@
 //
 // Funkcje UI są wycinane z prawdziwego vilda_auth_ui.js po kotwicach tekstowych (e, Gr4, Gz0, Gz1, Gz3, Gz2, Gh2,
 // Bsc9, Ga1, Ga2, Gh3, ekrany ss „Dodaj pacjenta”, ds „Dodaj do bazy” i zi „Importuj pacjentów” oraz — gdy jest w pliku
-// — blok Gs_*: deklaracja rejestru, Gs_zwiaz, Gs_przyBlokadzie); Gh1 (opis wiersza okna konfliktu), Ot (dziennik
+// — blok Gs_*: deklaracja rejestru, Gs_zwiaz, Gs_przyBlokadzie); conflictLines (opis pomiarów w oknie), Ot (dziennik
 // błędów) i przejścia między ekranami (montowanie ekranu, otwarcie karty, lista pacjentów, wskaźnik pracy) to atrapy.
 // Dokument z tests/support/atrapa-dom-lekka.mjs. U1–U4 i U6–U9:
 // prawdziwe vilda_crypto.js, vilda_retention.js i vilda_vault.js na wspólnej uprzęży ./sesja-zapisu-uprzaz.mjs (konto
@@ -100,9 +100,10 @@ function oknaUi(win, sejf) {
   const src = zrodlo(PLIK_UI);
   const kod = [blokGs(src), ...KOTWICE.map((k) => wytnijPoKotwicy(src, k))].join('\n');
   const Gh1 = (g) => `pomiar ${(g && g.rodzaj) || 'zmieniony'} gdzie indziej`;
+  const conflictLines = (items) => items.map(Gh1);
   const Ot = () => {};
   const rejestr = "rejestr: () => (typeof Gs_otwarte === 'undefined' ? null : Gs_otwarte.length)";
-  return new Function('i', 'jt', 'Gh1', 'Ot', `${kod}\nreturn { Gz2, Gh2, Ga2, Bsc9, Gh3, ${rejestr} };`)(win, () => sejf, Gh1, Ot);
+  return new Function('i', 'jt', 'conflictLines', 'Ot', `${kod}\nreturn { Gz2, Gh2, Ga2, Bsc9, Gh3, ${rejestr} };`)(win, () => sejf, conflictLines, Ot);
 }
 
 // Dokument z tests/support/atrapa-dom-lekka.mjs, z document.querySelectorAll i rejestrem nasłuchów klawisza.
@@ -423,7 +424,7 @@ function ekranyUi(win, sejf) {
   const powiadom = () => { for (const c of czekajacy.splice(0)) if (!c.sprawdz()) czekajacy.push(c); };
   slad.czekaj = (warunek) => new Promise((r) => { const c = { sprawdz: () => (warunek() ? (r(), true) : false) }; if (!c.sprawdz()) czekajacy.push(c); });
   const atrapy = {
-    Gh1: () => 'pomiar zmieniony gdzie indziej', Ot: () => {}, jn: () => {}, ln: () => {}, $t: () => {}, je: () => {},
+    conflictLines: (items) => items.map(() => 'pomiar zmieniony gdzie indziej'), Ot: () => {}, jn: () => {}, ln: () => {}, $t: () => {}, je: () => {},
     me: () => {}, Be: () => {}, uo: () => {}, na: () => '', Xa: (x) => String(x), wiekLataMianownik: () => 'lat',
     ze: () => { slad.listy += 1; powiadom(); },
     se: (pid) => { slad.otwarte.push(pid); powiadom(); },

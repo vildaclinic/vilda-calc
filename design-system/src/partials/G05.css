@@ -70,6 +70,12 @@
 }
 #intakeResults .intake-alert.danger{
   color:var(--danger)}
+#intakeResults .intake-alert.info{
+  text-align:left}
+#intakeResults .intake-alert.info>div+div{
+  font-size:1rem;
+  font-weight:400;
+}
 /* #bpResult i modyfikatory ciśnienia .rr-warning/.rr-danger (956-961); animacje pierścienia .pulse-* opisuje karta Pulse */
 #bpResult{
   position:relative}

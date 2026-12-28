@@ -18,6 +18,7 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { createFictionalVault } from '../support/centile-live-fixture.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 const HEADER = '#vhomeGabinetHeader';
 const NATIVE = '.vhome-native-patient-card';
@@ -122,6 +123,7 @@ test.describe('Masa bez wzrostu na siatkach Karty pacjenta stoi w wieku swojego 
     await page.reload({ waitUntil: 'load' });
     await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
     await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+    await czekajNaPlanKonta(page);
     await page.waitForFunction(() => Boolean(window.VildaAuthUI));
   }
 

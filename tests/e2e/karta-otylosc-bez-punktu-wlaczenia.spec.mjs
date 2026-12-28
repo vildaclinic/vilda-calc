@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-OTYLOSC-BEZ-STARTU (decyzje właściciela 2026-09-30). Karta „Leczenie otyłości” i panel „Dane analityczne —
 // otyłość” w Karcie pacjenta brały przy braku punktu „Włączenie” pierwszy zapisany punkt kontrolny jako start: pole
@@ -30,6 +31,7 @@ async function otworzZKontem(page) {
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await page.waitForFunction(() => Boolean(window.VildaAuthUI) && Boolean(window.ObesityResponseCriteria));
 }
 
@@ -77,7 +79,7 @@ function bezWerdyktuChpl(w) {
   expect(w.werdykt.tytul).toContain('Brak punktu „Włączenie” — ocena wg ChPL niedostępna');
   // „odstawić” może paść w cytowanej regule ChPL, ale nie jako werdykt.
   for (const zakazane of ['odstawić', 'kontynuować']) expect(w.werdykt.tytul, `tytuł bez „${zakazane}”`).not.toContain(zakazane);
-  for (const zakazane of ['Przed oknem oceny', 'Trwa zwiększanie dawki', 'Za mało danych', 'Osiągnięto']) {
+  for (const zakazane of ['Przed oknem oceny', 'Trwa zwiększanie dawki', 'Za wcześnie na ocenę', 'Czas na ocenę', 'Za mało danych', 'Osiągnięto']) {
     expect(w.werdykt.tytul + ' ' + w.werdykt.opis, `bez „${zakazane}”`).not.toContain(zakazane);
   }
   expect(w.werdykt.opis, 'mówi, od czego ChPL liczy odpowiedź').toContain('od początkowej masy ciała i od włączenia leczenia');
@@ -113,7 +115,7 @@ test.describe('P-OTYLOSC-BEZ-STARTU — Karta pacjenta', () => {
     const w = await karta(page, pid);
     expect(w.werdykt.tytul).toContain('odstawić');
     expect(w.werdykt.klasa).toContain('bad');
-    expect(w.werdykt.opis).toContain('nominalnego czasu zwiększania dawki');
+    expect(w.werdykt.opis).toContain('po 16 tyg. stosowania dawki podtrzymującej'); // P-OCENA-OD-DAWKI: tygodnie dawki z wpisów, dotąd założenie z ChPL
     expect(w.karta).toContain('od 05.01.2026 (40 l. 0 mies.)'); // etap 2: podpis kafelka „Czas leczenia” (dotąd pole „Włączenie”)
     expect(w.karta).not.toContain('Brak punktu');
     expect(w.panel).toContain('Masa przy włączeniu100 kg');

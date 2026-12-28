@@ -553,6 +553,7 @@ test('Karta w oknie: „Wydanie leku” tylko do odczytu — ostatnie obliczenie
   await expect(cgh.getByRole('button', { name: 'Kopiuj zalecenia', exact: true })).toBeVisible();
   await expect(cgh.getByRole('button', { name: 'Zaplanuj kontrolę', exact: true })).toHaveCount(0);
   await expect(cgh.locator('.vpt-gw input, .vpt-gw select')).toHaveCount(0);
+  await expect(cgh.locator('.vpt-gw-last-point'), '5C 7: linia z ostatniego punktu jest tylko w Gabinecie').toHaveCount(0);
   await expect(cgh).toContainText(STOPKA_OKNA);
   await expect(cgh).not.toContainText('Przejdź do DocPro');
 });

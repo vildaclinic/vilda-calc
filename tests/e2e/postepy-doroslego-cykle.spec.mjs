@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 
 // P-OTYLOSC-CYKLE rata 4 (decyzja właściciela 2026-09-30: rekomendacje D1–D8 projektu „Cykle leczenia
 // otyłości” przyjęte; 2026-10-01: „ruszaj z ratą 4”). Zakładka „Postępy” dorosłego w Karcie pacjenta liczy
@@ -26,6 +27,7 @@ async function otworzZKontem(page) {
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await page.waitForFunction(() => Boolean(window.VildaAuthUI) && Boolean(window.VildaPostepyDoroslego)
     && Boolean(window.VildaPostepyDoroslegoUI) && Boolean(window.VildaCykleLeczenia));
 }
@@ -85,7 +87,7 @@ test('CY-10: „Postępy” liczą od Włączenia bieżącego cyklu (Wegovy), be
   expect(t).toContain('Masa ciała na początku98,5 kg12.11.2024');
   expect(t).toContain('Masa ciała dzisiaj93,0 kg10.05.2025');
   // ChPL semaglutydu nie podaje progu ani terminu — żadnego znacznika oceny (dotąd: liraglutyd, 16. tydz.).
-  expect(t).not.toContain('nominalnym czasie zwiększania dawki');
+  expect(t).not.toContain('Punkt oceny wg ChPL:');
 
   const wykres = widoczny(page, '.vilda-pd-host svg.vilda-pd-svg-masa');
   await expect(wykres).toHaveCount(1);

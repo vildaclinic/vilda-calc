@@ -16,7 +16,7 @@ import { expectBell, expectDesktopSearchControl } from '../support/header-layout
 import { RETURN_TO_SEARCH } from '../support/search-return-browser-fixture.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 import { captureColdUpgradeRecords, assertLegacyVisitUpgrade, observeColdUpgradeReceipt } from '../support/cold-upgrade-record-proof.mjs';
-import { changedResources as resourceInventory, NON_PRECACHE_DIAGNOSTICS, upgradeResourceInventories } from '../support/pwa-changed-resource-inventory.mjs';
+import { changedResources as resourceInventory, NON_PRECACHE_DIAGNOSTICS, NOT_LOADED_YET, upgradeResourceInventories } from '../support/pwa-changed-resource-inventory.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const BASE = 'b72dd463';
@@ -67,7 +67,8 @@ async function deployment() {
     for (const asset of introducedResources) {
       expect(asset.existedInBaseline).toBe(false);
       expect(asset.gitAdded).toBe(true);
-      expect(asset.current.precached).toBe(true);
+      // A file that no page loads yet is hashed but must not be installed; every other addition must be.
+      expect(asset.current.precached).toBe(!NOT_LOADED_YET.includes(asset.name));
       expect(asset.current.sha256).toBe(sha256(fs.readFileSync(path.join(ROOT, asset.name))));
     }
     const nativeClearSources = ['vilda_data_import_export.js', 'vilda_persistence_adapter.js'].map(name => {
@@ -101,21 +102,24 @@ async function deployment() {
         // #1362 (P-PRO-HISTORY) dodał w czytnikach blokadę starszych edytorów
         // i projekcję szkicu wzrastania wg planu (blok z 656a9937).
         // #1372: readMainSessionVisit w czytnikach.
-        // #1379: czytnik ownerOnly (sam właściciel szkicu) dla Klirensu. Blok przypięty z 533738b5.
-        expect(sha256(readers)).toBe('aaa325f8990506cb5b92f09260f7b3da4ab91d6944de03665cb2c67bb629bc9a');
+        // #1379: czytnik ownerOnly (sam właściciel szkicu) dla Klirensu.
+        // Pytanie o stary szkic: wspólny odczyt surowego szkicu i opis zapisu Klirensu w blokadzie. Blok przypięty z 4826f9b19.
+        expect(sha256(readers)).toBe('71fd2e4d494dd9e95ccbdbc02140c341ece94d515faf3c4499dbae096fdef172');
         // #1293 added one export next to getTabId.
         const tabExport = 'getTabId:Re,sessionLoadNotice,isIosStandalonePwa:M';
         expect(currentTail.split(tabExport)).toHaveLength(2);
         // #1362: zapis szkicu karty sprawdza plan wzrastania, czyszczenie zamyka
         // edytor wzrastania, a eksport dostał trzy funkcje planu. #1369: eksport
         // refreshSessionModes. #1372: eksport readMainSessionVisit. #1402: eksport
-        // releaseClearedGrowthEditor.
+        // releaseClearedGrowthEditor. Pytanie o stary szkic: eksport detachEmptyGrowthEditor
+        // i keptGrowthDraft, a zapis Klirensu czeka na odrzucenie szkicu z innego planu.
         // Natywne czyszczenie pozostaje bajt w bajt.
         const reviewedChanges = [
           ['function Fe(e){return A()||Gp5()||!growthMayWrite(e)||!e||typeof e!="object"?!1:writeGrowthDraft("session",a.MAIN_SESSION,e)}',
             'function Fe(e){return A()||Gp5()||!e||typeof e!="object"?!1:N("session",a.MAIN_SESSION,e)}'],
           ['function Xe(e){resetGrowthEditor();', 'function Xe(e){'],
-          ['clearLegacyDocproState:Ve,isGrowthSessionBlocked,releaseClearedGrowthEditor,growthGeneration:()=>growthGeneration,readMainSession:ke,writeMainSession:Fe,readMainSessionVisit,blocksLegacyClinicalRoute,clearMainSession:Se',
+          ['function Je(e){return A()||Gp5()||isGrowthSessionBlocked()||!e', 'function Je(e){return A()||Gp5()||!e'],
+          ['clearLegacyDocproState:Ve,isGrowthSessionBlocked,releaseClearedGrowthEditor,detachEmptyGrowthEditor,keptGrowthDraft,growthGeneration:()=>growthGeneration,readMainSession:ke,writeMainSession:Fe,readMainSessionVisit,blocksLegacyClinicalRoute,clearMainSession:Se',
             'clearLegacyDocproState:Ve,readMainSession:ke,writeMainSession:Fe,clearMainSession:Se'],
           ['PERSIST_KEY:_,refreshSessionModes,setEphemeralMode:pe', 'PERSIST_KEY:_,setEphemeralMode:pe'],
         ];
@@ -130,7 +134,8 @@ async function deployment() {
     });
     const changedNonPrecacheResources = names.filter(name => NON_PRECACHE_RESOURCES.includes(name));
     expect(oldResources.filter(item => !item.precached).map(item => item.url)).toEqual(changedNonPrecacheResources.map(name => '/' + name));
-    expect(newResources.filter(item => !item.precached).map(item => item.url)).toEqual(changedNonPrecacheResources.map(name => '/' + name));
+    expect(newResources.filter(item => !item.precached).map(item => item.url))
+      .toEqual(names.filter(name => changedNonPrecacheResources.includes(name) || NOT_LOADED_YET.includes(name)).map(name => '/' + name));
     for (const name of NON_PRECACHE_DOCUMENTS) {
       expect(newResources).toContainEqual({ url: '/' + name, precached: false, sha256: sha256(fs.readFileSync(path.join(ROOT, name))) });
     }

@@ -50,7 +50,7 @@ describe('Jednostki lab. gościa czytają i zapisują szkic Free ze Startu', () 
     expect(start.adapter.writeMainSession(draft())).toBe(true);
     expect(start.adapter.writeShared({ _vildaPersist: { byId: { sex: 'F', age: '12' } } }, { force: true })).toBe(true);
     const main = start.adapter.KEYS.MAIN_SESSION;
-    expect(marker(t, main)).toBe('free');
+    expect(marker(t, main)).toBe('guest');
 
     const lab = page(t);
     expect(lab.win.VildaGrowthMode).toBeUndefined();
@@ -59,13 +59,32 @@ describe('Jednostki lab. gościa czytają i zapisują szkic Free ze Startu', () 
 
     const corrected = draft(); corrected.user.pubertyAssessment.observations.Th.stage = 4;
     expect(lab.adapter.writeMainSession(corrected)).toBe(true);
-    expect(marker(t, main)).toBe('free');
+    expect(marker(t, main)).toBe('guest');
     expect(lab.adapter.updateShared(root => { root._vildaPersist.byId.age = '13'; }, { force: true })).toBeTruthy();
     expect(lab.adapter.readSharedPersist().byId.age).toBe('13');
     // Start w tym samym planie widzi korektę z Lab bez konfliktu planu.
     const again = page(t, { growth: plan('free') });
     expect(again.adapter.readMainSession()).toEqual(corrected);
     expect(again.adapter.isGrowthSessionBlocked()).toBe(false);
+  });
+
+  it('szkic gościa nie jest szkicem konta Free, a gość czyta też swój szkic ze starszej wersji', () => {
+    const t = tab(), start = page(t, { growth: plan('free') });
+    expect(start.adapter.writeMainSession(draft())).toBe(true);
+    const main = start.adapter.KEYS.MAIN_SESSION, raw = t.session.getItem(main);
+    const konto = page(t, { growth: plan('free') });
+    konto.win.VildaVault = { getCurrentUser: () => ({ userId: 'fikcyjne-konto' }) };
+    expect(konto.adapter.readMainSession()).toBeNull();
+    expect(konto.adapter.isGrowthSessionBlocked()).toBe(true);
+    expect(konto.adapter.writeMainSession(draft())).toBe(false);
+    expect(t.session.getItem(main)).toBe(raw);
+    expect(konto.adapter.keptGrowthDraft()).toMatchObject({ from: 'guest', returned: false });
+
+    t.session.setItem(main, raw.replace('"guest"', '"free"'));
+    const dawny = page(t, { growth: plan('free') });
+    expect(dawny.adapter.readMainSession()).toEqual(draft());
+    expect(dawny.adapter.writeMainSession(draft())).toBe(true);
+    expect(marker(t, main)).toBe('guest');
   });
 
   it('szkic PRO i szkic przy sesji konta pozostają niedostępne dla strony bez planu', () => {

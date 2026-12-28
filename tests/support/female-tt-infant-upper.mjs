@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { initializeStorage } from './insl3-age-source.mjs';
 import { loadPatient } from './centile-live-fixture.mjs';
-import { czekajNaOdtworzenieSesji } from './sesja-czekanie.mjs';
+import { czekajNaOdtworzenieSesji, czekajNaPlanKonta } from './sesja-czekanie.mjs';
 
 // Synthetic current-form patients. The visible patient loading and DOB form
 // publish the same identity, age provenance and gestation used in production.
@@ -38,6 +38,7 @@ export async function waitMainReady(page) {
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady()
     && window.VildaDobAge && window.VildaLabNeonatalContext && window.applyLoadedData
     && !document.documentElement.classList.contains('vilda-auth-locked'));
+  await czekajNaPlanKonta(page);
   await czekajNaOdtworzenieSesji(page);
   await page.waitForFunction(() => {
     const pending = window.vildaGetPersistAutosaveCoalescingSnapshot?.();
