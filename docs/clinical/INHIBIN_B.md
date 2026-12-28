@@ -9,7 +9,8 @@ przed scaleniem. Testy techniczne nie nadają statusu walidacji klinicznej.
 Lekarz wybiera inhibinę B i wpisuje stężenie. Formularz wykorzystuje aktualne
 dane pacjenta, w tym płeć, wiek i dostępne dane urodzeniowe. Nie wymaga wyboru
 metody ani profilu. Lokalna korekta nie zmienia karty pacjenta. Porównanie
-odnosi się do bieżącego kontekstu, bez dodatkowej daty dawnego pobrania.
+odnosi się do bieżącego kontekstu. Po wybraniu wcześniejszej daty w oknie
+przypięcia wynik jest oceniany dla wieku w dniu badania (LAB-DATA-BADANIA).
 
 Wynik zawiera duże stężenie, dostępną oś, jedną notkę źródłową i zwinięte
 szczegóły. Dla przedziału z samą górną granicą komunikat brzmi

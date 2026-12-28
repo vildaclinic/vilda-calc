@@ -62,7 +62,7 @@
 <script src="vilda_html.js?v=5"></script>
 <script src="vilda_persistence_adapter.js?v=51"></script>
 <script src="vilda_reminders_privacy.js?v=1"></script>
-<script src="vilda_session_bridge.js?v=382"></script>
+<script src="vilda_session_bridge.js?v=385"></script>
 <script src="vilda_init.js?v=6"></script>
 <script src="vilda_deps.js?v=98"></script>
 <script>
@@ -92,9 +92,9 @@
   })();
 </script>
 
-  <link href="inline_polityka_prywatnosci_00.css?v=1" rel="stylesheet">
+  <link href="inline_polityka_prywatnosci_00.css?v=2" rel="stylesheet">
   <script src="lucide.min.js?v=1" defer></script>
-<script src="vilda_chrome.js?v=479"></script>
+<script src="vilda_chrome.js?v=482"></script>
   <link rel="stylesheet" href="vilda_phone_landscape.css?v=2">
   <script src="vilda_phone_landscape.js?v=3"></script>
 </head>
@@ -134,9 +134,11 @@
           <h2>2. Zakres i cel przetwarzania danych</h2>
           <p>
             Aplikacja wagaiwzrost.pl to narzędzie kalkulacyjne działające przede wszystkim lokalnie
-            w przeglądarce. Dane wpisywane przez użytkownika (wzrost, waga, wiek itp.)
-            <strong>nie są przesyłane na serwery administratora</strong> — obliczenia wykonywane są
-            wyłącznie po stronie urządzenia użytkownika.
+            w przeglądarce. Obliczenia wykonywane są wyłącznie na urządzeniu użytkownika. Bez konta dane wpisywane
+            do kalkulatorów (wzrost, waga, wiek itp.) <strong>nie są przesyłane na serwery
+            administratora</strong>. Jeżeli użytkownik ma konto z włączoną synchronizacją albo korzysta
+            z trybu chmurowego, dane zapisane na koncie są wysyłane na serwer synchronizacji w postaci
+            zaszyfrowanej (zob. pkt 3).
           </p>
           <p>
             Administrator przetwarza dane osobowe w następujących celach:
@@ -144,8 +146,7 @@
           <ul>
             <li><strong>Obsługa konta użytkownika:</strong> rejestracja, logowanie i zarządzanie
               profilem w ramach platformy Vilda Clinic (art. 6 ust. 1 lit. b RODO).</li>
-            <li><strong>Kontakt i korespondencja:</strong> odpowiedź na zapytania kierowane przez
-              formularz kontaktowy lub e-mail (art. 6 ust. 1 lit. f RODO — uzasadniony interes).</li>
+            <li><strong>Kontakt i korespondencja:</strong> odpowiedź na zapytania kierowane e-mailem (art. 6 ust. 1 lit. f RODO — uzasadniony interes).</li>
             <li><strong>Analityka:</strong> anonimowe statystyki korzystania z aplikacji za
               pośrednictwem Google Analytics 4, wyłącznie za zgodą użytkownika
               (art. 6 ust. 1 lit. a RODO).</li>
@@ -153,8 +154,10 @@
 
           <h2>3. Dane przechowywane lokalnie w przeglądarce</h2>
           <p>
-            Aplikacja korzysta z następujących mechanizmów przeglądarki, które nie przekazują
-            danych do administratora:
+            Aplikacja korzysta z następujących mechanizmów przeglądarki. Same nie przekazują one danych do
+            administratora. Zapisane na koncie dane pacjentów wysyła na serwer tylko synchronizacja i tryb
+            chmurowy, w postaci zaszyfrowanej (opis pod tabelą). Z serwerem łączą się także: sprawdzanie i zakup
+            planu PRO, logowanie kodem QR oraz klucz dostępu z telefonu. Te połączenia nie zawierają danych pacjentów:
           </p>
           <table>
             <thead>
@@ -166,24 +169,39 @@
             </thead>
             <tbody>
               <tr>
-                <td><strong>Cache Storage</strong> (Service Worker)</td>
-                <td>Pliki aplikacji (HTML, CSS, JS, grafiki) — umożliwiają działanie offline</td>
-                <td>Po odinstalowaniu PWA lub ręcznym wyczyszczeniu cache</td>
+                <td data-label="Mechanizm"><strong>Cache Storage</strong> (Service Worker)</td>
+                <td data-label="Co przechowuje">Pliki aplikacji (HTML, CSS, JS, grafiki) — umożliwiają działanie offline</td>
+                <td data-label="Kiedy usuwane">Po odinstalowaniu PWA lub ręcznym wyczyszczeniu cache</td>
               </tr>
               <tr>
-                <td><strong>localStorage</strong></td>
-                <td>Preferencje UI (tryb wyników, motyw), numer PWZ (opcjonalnie, za zgodą),
-                  decyzja w sprawie analityki (<code>ANALYTICS_CONSENT</code>)</td>
-                <td>Po ręcznym wyczyszczeniu danych witryny</td>
+                <td data-label="Mechanizm"><strong>localStorage</strong></td>
+                <td data-label="Co przechowuje">Preferencje UI (tryb wyników, motyw), numer PWZ (opcjonalnie, za zgodą),
+                  decyzja w sprawie analityki (<code>analyticsConsent</code>), informacja o akceptacji
+                  regulaminu, informacja o planie PRO</td>
+                <td data-label="Kiedy usuwane">Po ręcznym wyczyszczeniu danych witryny</td>
               </tr>
               <tr>
-                <td><strong>sessionStorage</strong></td>
-                <td>Klucz sesji skarbca danych (Vilda Vault) — umożliwia odczyt zaszyfrowanych
+                <td data-label="Mechanizm"><strong>localStorage</strong> (dane robocze o pacjencie, niezaszyfrowane, jeśli nie zaznaczono inaczej)</td>
+                <td data-label="Co przechowuje">Ocena zakończenia wzrastania z walidacji prognozy wzrostu: wiek w miesiącach albo informacja,
+                  że pacjent jeszcze rośnie, zapisane przy losowym identyfikatorze karty pacjenta, bez imienia
+                  i nazwiska. Na iPhonie i iPadzie, gdy aplikacja jest uruchamiana z ekranu początkowego, także
+                  bieżący stan formularzy. Zaszyfrowana kopia niezapisanej pracy,
+                  na wypadek gdy system zamknie aplikację w tle</td>
+                <td data-label="Kiedy usuwane">Ocena zakończenia wzrastania — po ręcznym wyczyszczeniu danych witryny; zostaje także
+                  po wylogowaniu, po sesji „Zaloguj jednorazowo” i po usunięciu konta. Stan formularzy —
+                  po wyczyszczeniu formularza, wylogowaniu lub ponownym uruchomieniu aplikacji bez aktywnej sesji.
+                  Kopia niezapisanej pracy — po zapisie wizyty, zamknięciu karty, blokadzie konta, wylogowaniu lub upływie
+                  czasu sesji (najwyżej 7 dni)</td>
+              </tr>
+              <tr>
+                <td data-label="Mechanizm"><strong>sessionStorage</strong></td>
+                <td data-label="Co przechowuje">Klucz sesji skarbca danych (Vilda Vault) — umożliwia odczyt zaszyfrowanych
                   danych pacjenta w trakcie bieżącej sesji przeglądarki, także po przejściu na inną
-                  stronę aplikacji lub odświeżeniu, bez ponownego wpisywania hasła. W trybie chmurowym
+                  stronę aplikacji lub odświeżeniu, bez ponownego wpisywania hasła. Bieżący stan formularzy, także z danymi
+                  pacjenta (w postaci niezaszyfrowanej). W trybie chmurowym
                   ponadto dane pacjentów pobrane z chmury na czas sesji (w postaci zaszyfrowanej, zob.
-                  niżej) oraz bieżący stan formularzy (w postaci niezaszyfrowanej)</td>
-                <td>Przy wylogowaniu, a poza tym wraz z zamknięciem karty lub okna przeglądarki;
+                  niżej)</td>
+                <td data-label="Kiedy usuwane">Przy wylogowaniu, a poza tym wraz z zamknięciem karty lub okna przeglądarki;
                   klucz sesji także przy automatycznej blokadzie po bezczynności. Przeglądarka,
                   która przywraca karty (po ponownym uruchomieniu albo poleceniem „Otwórz ponownie
                   zamkniętą kartę”), może odtworzyć te dane razem z kartą — klucz sesji aplikacja
@@ -193,31 +211,51 @@
                   nie przyjmuje — czyści całą pamięć sesji karty i wraca do ekranu logowania</td>
               </tr>
               <tr>
-                <td><strong>IndexedDB</strong></td>
-                <td>Zaszyfrowane dane pacjentów (baza <code>vilda_user_&lt;userId&gt;</code>)
+                <td data-label="Mechanizm"><strong>IndexedDB</strong></td>
+                <td data-label="Co przechowuje">Zaszyfrowane dane pacjentów (baza <code>vilda_user_&lt;userId&gt;</code>)
                   — wyłącznie dla zalogowanych użytkowników (w trybie chmurowym zob. niżej)</td>
-                <td>Po usunięciu konta lub ręcznym wyczyszczeniu danych witryny</td>
+                <td data-label="Kiedy usuwane">Po usunięciu konta lub ręcznym wyczyszczeniu danych witryny</td>
               </tr>
               <tr>
-                <td><strong>IndexedDB</strong> (synchronizacja)</td>
-                <td>Kolejka zmian czekających na wysłanie do Twoich innych urządzeń oraz zmiany z innych
+                <td data-label="Mechanizm"><strong>IndexedDB</strong> (konto)</td>
+                <td data-label="Co przechowuje">Lista kont na urządzeniu (baza <code>vilda_registry</code>: nazwa konta, tryb zapisu, data
+                  założenia i ostatniego logowania — niezaszyfrowane). Dziennik dostępu (baza
+                  <code>vilda_audit_v1_&lt;userId&gt;</code>: treść wpisów zaszyfrowana, ich kolejność i chwila
+                  jawne). Indeks ostatnich wizyt (baza <code>vilda_recent_visits_v1_&lt;userId&gt;</code>,
+                  zaszyfrowany). Ustawienia kopii plikowych (baza <code>vilda_export_settings</code>: wybrany
+                  folder, ustawienia kopii, data i nazwa ostatniego pliku oraz data zmiany klucza odzyskiwania, bez
+                  samego klucza)</td>
+                <td data-label="Kiedy usuwane">Po usunięciu konta z urządzenia lub ręcznym wyczyszczeniu danych witryny. Baza dziennika
+                  dostępu powstaje także w sesji „Zaloguj jednorazowo” i może po niej pozostać</td>
+              </tr>
+              <tr>
+                <td data-label="Mechanizm"><strong>IndexedDB</strong> (szablony i powiązanie urządzenia)</td>
+                <td data-label="Co przechowuje">Biblioteka własnych szablonów planów opieki (baza <code>vilda_template_library_v1_…</code>,
+                  treść zaszyfrowana) i zaszyfrowane uprawnienie tego urządzenia do synchronizacji (baza
+                  <code>vilda-device-sync-v4</code>)</td>
+                <td data-label="Kiedy usuwane">Po ręcznym wyczyszczeniu danych witryny; mogą zostać także po usunięciu konta</td>
+              </tr>
+              <tr>
+                <td data-label="Mechanizm"><strong>IndexedDB</strong> (synchronizacja)</td>
+                <td data-label="Co przechowuje">Kolejka zmian czekających na wysłanie do Twoich innych urządzeń oraz zmiany z innych
                 urządzeń, których to urządzenie nie umie jeszcze odczytać (baza
                 <code>vilda_sync_&lt;userId&gt;</code>) — tylko w trybie „Komputer prywatny” z włączoną
                 synchronizacją. Treść zmian jest zaszyfrowana tak jak dane pacjentów; jawne są tylko losowe
                 identyfikatory rekordów, rodzaj zmiany i jej chwila, potrzebne do porządkowania kolejki</td>
-                <td>Wysłana zmiana znika z kolejki zaraz po przyjęciu przez serwer; cała baza — po usunięciu
+                <td data-label="Kiedy usuwane">Wysłana zmiana znika z kolejki zaraz po przyjęciu przez serwer; cała baza — po usunięciu
                 konta (poza trybem „Zaloguj jednorazowo”, w którym jej nie ma) lub ręcznym wyczyszczeniu danych
                 witryny</td>
               </tr>
               <tr>
-                <td><strong>localStorage</strong> (synchronizacja)</td>
-                <td>Dane techniczne synchronizacji, bez danych pacjentów: losowy identyfikator tego urządzenia
+                <td data-label="Mechanizm"><strong>localStorage</strong> (synchronizacja)</td>
+                <td data-label="Co przechowuje">Dane techniczne synchronizacji, bez danych pacjentów: losowy identyfikator tego urządzenia
                 (osobny dla każdego konta), znacznik dokończenia usuwania konta (sam identyfikator konta, gdy
                 usuwanie nie skończyło się za pierwszym razem), ustawienie „Wysyłaj zmiany pojedynczo” (gdy
                 zostało zmienione na tym urządzeniu), znacznik karty przeglądarki, która wysyła zmiany, numery
                 ostatnich 500 zmian wysłanych z tego urządzenia i numer ostatniej zmiany zastosowanej z innych
-                urządzeń</td>
-                <td>Identyfikator urządzenia — przy usunięciu konta (poza trybem „Zaloguj jednorazowo”);
+                urządzeń, a także godziny i numery zmian potrzebne do ustalenia, kiedy serwer ostatnio potwierdził
+                kopię danych</td>
+                <td data-label="Kiedy usuwane">Identyfikator urządzenia — przy usunięciu konta (poza trybem „Zaloguj jednorazowo”);
                 znacznik usuwania — po dokończeniu usuwania przy następnym odblokowaniu (gdy usunięte konto było
                 ostatnie na urządzeniu, może zostać do najbliższego logowania albo założenia konta); pozostałe —
                 po ręcznym wyczyszczeniu danych witryny</td>
@@ -225,17 +263,49 @@
             </tbody>
           </table>
           <p>
-            Dane pacjentów przechowywane w IndexedDB są szyfrowane algorytmem AES-GCM-256,
-            a klucz szyfrowania wyprowadzany jest z hasła użytkownika metodą PBKDF2-SHA256
-            (600 000 iteracji). Administrator nie ma technicznej możliwości odczytu tych danych.
+            Treść danych pacjentów przechowywanych w IndexedDB jest szyfrowana algorytmem AES-GCM-256 losowym
+            kluczem konta. Na stałe klucz konta jest zapisany na urządzeniu tylko w postaci zaszyfrowanej: osobno
+            hasłem i osobno kluczem odzyskiwania (metoda PBKDF2-SHA256, 600 000 iteracji przy zakładaniu konta;
+            konto może mieć zapisaną inną liczbę iteracji), a po włączeniu logowania biometrycznego także kluczem
+            dostępu urządzenia. Na czas odblokowanej sesji klucz jest też w pamięci karty przeglądarki (zob. tabela
+            wyżej). Administrator nie ma technicznej możliwości odczytu treści tych danych.
+          </p>
+          <p>
+            <strong>Czego szyfrowanie nie obejmuje:</strong> w bazie na urządzeniu jawne są losowe identyfikatory
+            kart, wizyt i notatek, chwile ich zapisu i usunięcia oraz liczba wizyt, a także dane organizacyjne notatek i terminów:
+            kategoria, termin, oznaczenie wykonania lub nieobecności, wiek pacjenta w miesiącach powiązany
+            z notatką oraz powiązanie z serią terminów, punktem leczenia hormonem wzrostu i odstępem kontroli.
+            Są powiązane z losowym identyfikatorem, nie z imieniem i nazwiskiem.
+          </p>
+          <p>
+            <strong>Synchronizacja:</strong> dane konta są szyfrowane na urządzeniu przed wysłaniem, a serwer
+            przechowuje ich zaszyfrowaną kopię. Serwer przetwarza też dane techniczne, które nie są zaszyfrowane,
+            w szczególności: losowe identyfikatory konta, zmian i powiązanych urządzeń, rozmiar i chwilę przesłania
+            danych, informację o planie PRO i identyfikatory płatności Stripe, identyfikator i klucz publiczny klucza
+            dostępu oraz adres IP, używany m.in. do ograniczania liczby żądań. Po dodaniu klucza dostępu z telefonu
+            serwer przechowuje też klucz konta w postaci zaszyfrowanej, której nie może odczytać.
+          </p>
+          <p>
+            <strong>Klucz odzyskiwania i pliki kopii:</strong> klucz odzyskiwania otwiera konto na urządzeniu,
+            na którym to konto jest, oraz plik kopii konta <code>.wiw</code> utworzony, gdy ten klucz
+            obowiązywał. Nie zawiera danych i nie otwiera danych na serwerze. Dane pacjentów w plikach
+            <code>.wiw</code> są zaszyfrowane. Bez hasła widać w pliku kopii konta m.in. nazwę konta, datę utworzenia
+            oraz liczbę pacjentów, wizyt i notatek. Aplikacja może tworzyć kopię konta automatycznie po zapisie
+            pacjenta: w wybranym folderze albo w pobranych plikach przeglądarki. Można to wyłączyć w Ustawieniach.
+            Nie są szyfrowane: wydruki, pliki PDF, arkusze (także CSV) oraz pliki JSON z eksportu danych konta
+            i dziennika dostępu. Eksport danych konta zawiera dane wszystkich pacjentów. O dalszym przechowywaniu
+            plików decyduje użytkownik.
           </p>
           <p>
             <strong>Opcjonalna data urodzenia pacjenta:</strong> użytkownik aplikacji (lekarz) może
             opcjonalnie wprowadzić datę urodzenia pacjenta, aby aplikacja automatycznie obliczała
             jego aktualny wiek przy kolejnych pomiarach. Pole jest dobrowolne — wszystkie funkcje
             aplikacji działają również bez niego (lekarz wpisuje wiek ręcznie przy każdym pomiarze).
-            Data urodzenia jest szyfrowana na równi z pozostałymi danymi pacjenta (AES-GCM-256)
-            i nigdy nie opuszcza urządzenia ani synchronizowanej kopii zaszyfrowanej.
+            Data urodzenia zapisana w karcie pacjenta jest szyfrowana na równi z pozostałymi danymi pacjenta
+            (AES-GCM-256). Poza bazę aplikacji trafia w zaszyfrowanej synchronizacji, w zaszyfrowanych plikach
+            kopii konta <code>.wiw</code> (także tworzonych automatycznie) oraz w plikach i wydrukach, które utworzy
+            użytkownik. Do czasu wyczyszczenia formularza może być też częścią
+            niezaszyfrowanego stanu formularzy (zob. tabela wyżej).
           </p>
           <p>
             <strong>Tryb chmurowy:</strong> jeżeli użytkownik
@@ -244,18 +314,19 @@
             i usuwane przy wylogowaniu („Wyloguj się"). Wyjątek stanowią, w postaci zaszyfrowanej
             (baza <code>vilda_user_&lt;userId&gt;</code>), treść kosza, czyli zapisów usuniętych (także
             na innych urządzeniach), usuwana przy pierwszym logowaniu po upływie 30 dni od usunięcia,
-            oraz dane pacjentów zapisane na urządzeniu przed włączeniem trybu chmurowego. Poza
-            bieżącym stanem formularzy w pamięci sesji karty (zob. tabela wyżej) <strong>dane
-            identyfikujące pacjenta (imię, data urodzenia), wszystkie pomiary oraz treść notatek są
+            oraz dane pacjentów zapisane na urządzeniu przed włączeniem trybu chmurowego. Poza niezaszyfrowanymi danymi roboczymi, w tym
+            bieżącym stanem formularzy (zob. tabela wyżej), <strong>dane identyfikujące pacjenta (imię, data urodzenia), wszystkie pomiary oraz treść notatek są
             zaszyfrowane</strong> algorytmem AES-GCM-256.
-            Metadane organizacyjne notatek i wizyt (kategoria, terminy, nazwa i dawka leku, typ
-            procedury) są przechowywane w postaci <strong>pseudonimizowanej</strong> — powiązane
+            Nazwa i dawka leku oraz typ procedury są zaszyfrowane razem z treścią notatki.
+            Metadane organizacyjne notatek i wizyt (m.in. kategoria i terminy, zob. wyżej) są na urządzeniu
+            przechowywane w postaci <strong>pseudonimizowanej</strong> — powiązane
             wyłącznie z losowym identyfikatorem rekordu, nie z danymi osobowymi pacjenta. <strong>Klucz
             szyfrowania nie jest zapisywany w trwałej pamięci urządzenia</strong> (localStorage,
-            IndexedDB) — jest wyprowadzany z hasła lub Touch-ID (PBKDF2-SHA256, 600 000 iteracji),
-            a na czas odblokowanej sesji przechowywany w pamięci sesji karty przeglądarki
-            (sessionStorage, zob. tabela wyżej). Do serwera synchronizacji dane wysyłane są w postaci <strong>w całości
-            zaszyfrowanej</strong> — administrator nie ma technicznej możliwości ich odczytu. Na sprzęcie
+            IndexedDB) w postaci jawnej — odblokowuje go hasło albo klucz dostępu urządzenia (np. Touch ID),
+            a na czas odblokowanej sesji jest przechowywany w pamięci sesji karty przeglądarki
+            (sessionStorage, zob. tabela wyżej). Do serwera synchronizacji treść danych, także metadane
+            organizacyjne notatek i wizyt, wysyłana jest w postaci <strong>zaszyfrowanej</strong> — administrator
+            nie ma technicznej możliwości jej odczytu. Najważniejsze dane techniczne widoczne dla serwera wymieniono wyżej. Na sprzęcie
             współdzielonym zalecane jest wylogowanie po zakończeniu pracy.
           </p>
 
@@ -300,24 +371,24 @@
             </thead>
             <tbody>
               <tr>
-                <td>Dane konta użytkownika</td>
-                <td>Dane profilu przechowujemy do usunięcia konta, nie dłużej niż 5 lat od ostatniego logowania. Po usunięciu konta rozliczeniowego z serwera od razu kasujemy wpis niewykorzystanej próby PRO. Jeśli próba została wykorzystana, przez 12 miesięcy od usunięcia konta rozliczeniowego zachowujemy jego pseudonimowy identyfikator, informację o wykorzystaniu próby i jej dostępne daty, aby rozpoznać ją przy ponownej rejestracji. Usunięcie profilu z urządzenia lub jednej przestrzeni synchronizacji pozostawia konto rozliczeniowe na serwerze. O jego usunięcie możesz wystąpić do administratora zgodnie z pkt 6.</td>
-                <td>Uzasadniony interes / umowa</td>
+                <td data-label="Kategoria danych">Dane konta użytkownika</td>
+                <td data-label="Okres przechowywania">Dane profilu przechowujemy do usunięcia konta, nie dłużej niż 5 lat od ostatniego logowania. Po usunięciu konta rozliczeniowego z serwera od razu kasujemy wpis niewykorzystanej próby PRO. Jeśli próba została wykorzystana, przez 12 miesięcy od usunięcia konta rozliczeniowego zachowujemy jego pseudonimowy identyfikator, informację o wykorzystaniu próby i jej dostępne daty, aby rozpoznać ją przy ponownej rejestracji. Usunięcie profilu z urządzenia lub jednej przestrzeni synchronizacji pozostawia konto rozliczeniowe na serwerze. O jego usunięcie możesz wystąpić do administratora zgodnie z pkt 6.</td>
+                <td data-label="Podstawa">Uzasadniony interes / umowa</td>
               </tr>
               <tr>
-                <td>Korespondencja (e-mail, formularz kontaktowy)</td>
-                <td><strong>6 lat</strong> od zakończenia sprawy</td>
-                <td>Uzasadniony interes (roszczenia)</td>
+                <td data-label="Kategoria danych">Korespondencja (e-mail)</td>
+                <td data-label="Okres przechowywania"><strong>6 lat</strong> od zakończenia sprawy</td>
+                <td data-label="Podstawa">Uzasadniony interes (roszczenia)</td>
               </tr>
               <tr>
-                <td>Dane analityczne GA4 (surowe)</td>
-                <td><strong>2 miesiące</strong></td>
-                <td>Zgoda użytkownika</td>
+                <td data-label="Kategoria danych">Dane analityczne GA4 (surowe)</td>
+                <td data-label="Okres przechowywania"><strong>2 miesiące</strong></td>
+                <td data-label="Podstawa">Zgoda użytkownika</td>
               </tr>
               <tr>
-                <td>Dane lokalne w przeglądarce użytkownika</td>
-                <td>Do ręcznego usunięcia przez użytkownika</td>
-                <td>—</td>
+                <td data-label="Kategoria danych">Dane lokalne w przeglądarce użytkownika</td>
+                <td data-label="Okres przechowywania">Do ręcznego usunięcia przez użytkownika</td>
+                <td data-label="Podstawa">—</td>
               </tr>
             </tbody>
           </table>

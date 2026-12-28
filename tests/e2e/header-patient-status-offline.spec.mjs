@@ -463,7 +463,12 @@ for (const shell of [true, false]) {
       // P-PRO-HISTORY (#1362): a PRO draft no longer carries the Free growth section.
       const { growthBasic: baselineFreeGrowth, ...baselineProSession } = baselineEmptyMainSession;
       expect(baselineFreeGrowth?.data?.measurements, 'the old build stored an empty Free section').toEqual([]);
+      // P-WIEK-KOSTNY-ODCZYT (#1420): the calculation key ends with the counted bone-age study, here none.
+      const baselineGrowth = baselineProSession.advanced.data;
+      expect(baselineGrowth.calculationFingerprint, 'the old build has no bone-age study in the key').not.toContain('wiek-kostny-odczyt');
       const emptyMainSession = { ...baselineProSession,
+        advanced: { ...baselineProSession.advanced, data: { ...baselineGrowth,
+          calculationFingerprint: `${baselineGrowth.calculationFingerprint}~["wiek-kostny-odczyt-2",null,false,null]` } },
         user: { ...baselineProSession.user, ageMonths: null } };
       await loadPatient(installer, fixture.ids.a, 'restore', { clear: true });
       await settled(installer);
