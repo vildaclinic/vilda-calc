@@ -58,8 +58,13 @@ async function przygotuj(page, { bezKanalu = false, poLimicie = false } = {}) {
 
 const gotowe = page => page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady()
   && !document.documentElement.classList.contains('vilda-auth-locked'));
+// Przejście zleca protokół DevTools, a nie page.evaluate. Po każdym page.evaluate rejestrator śladu (włączony w CI) robi
+// migawkę ramek, także tej, która właśnie znika. W CI przeglądarka podawała „JavaScriptExecution” (skrypt uruchomiony na
+// stronie odłożonej do pamięci) i wczytywała stronę od nowa, więc test nie sprawdzał powrotu z pamięci. Lokalnie tego
+// nie odtworzono; polecenie protokołu nie wywołuje migawki, więc usuwa jedyny skrypt, który test sam tam wysyłał.
 async function przejdz(page, adres) {
-  await page.evaluate(cel => { window.location.href = cel; }, adres);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Runtime.evaluate', { expression: `window.location.href = ${JSON.stringify(adres)}` });
   await page.waitForURL(url => url.pathname === adres.replace(/[?#].*$/, ''));
   await gotowe(page);
 }

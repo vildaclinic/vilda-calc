@@ -225,9 +225,11 @@ test('Podwójne kliknięcie „Wyloguj się” zostawia pytanie na ekranie', asy
   const spot = await page.locator('button.chrome-menu-logout:visible').first().boundingBox();
   const question = signOutQuestion(page);
   const click = () => page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
-  for (const gap of [40, 250]) {
-    // Drugie kliknięcie w to samo miejsce trafia już w przyciemnione tło okna.
-    await click(); await page.waitForTimeout(gap); await click();
+  for (let proba = 0; proba < 2; proba += 1) {
+    // Drugie kliknięcie w to samo miejsce trafia już w przyciemnione tło okna. Oba wysyłamy bez czekania na siebie: na
+    // wolnej maszynie samo czekanie trwało ponad 0,7 s, czyli tyle, po ilu kliknięcie w tło znaczy już „Wróć”.
+    // Odstępy 40, 240 i 540 ms sprawdza test jednostkowy na sztucznym zegarze.
+    await Promise.all([click(), click()]);
     await page.waitForTimeout(800);
     await expect(question).toBeVisible();
     // Późniejsze kliknięcie obok okna to „Wróć”, tak jak w innych oknach strażnika.
