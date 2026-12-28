@@ -17,8 +17,9 @@
  *      klasy są puste, a reszta wyniku liczy się dalej.
  *   2. Nie zna kryteriów odstawienia leku. Punkt decyzyjny ChPL czyta z
  *      `ObesityResponseCriteria` (P-CHPL, SW 1.1.10) i PRZEPUSZCZA DALEJ bez przeliczania.
- *      Dla semaglutydu i tirzepatydu ChPL nie podaje ani progu, ani terminu — wtedy punktu
- *      nie ma i to jest poprawny wynik, nie brak danych.
+ *      Dla semaglutydu i tirzepatydu ChPL nie podaje u dorosłych ani progu, ani terminu — wtedy
+ *      punktu nie ma i to jest poprawny wynik, nie brak danych. Wegovy włączone przed 18. urodzinami
+ *      ma kryterium dla młodzieży, więc punkt jest (P-OTYLOSC-WIEK-WLACZENIA).
  *   3. Nie zna drabinki pasm. Bierze ją z `VildaPostepyDoroslegoDane` jako ARGUMENT i niesie
  *      jej nazwę w wyniku (AGENTS.md §3: normy jako dane, nigdy jako założenie silnika).
  *
@@ -742,8 +743,8 @@
     var niezgodnyZapis = !!(cyklB && Array.isArray(cyklB.niezgodnosci) && cyklB.niezgodnosci.length);
     /* P-POSTEPY-DZIENNIK: wpis bieżącego cyklu z dwiema wersjami w dzienniku leczenia; P-OTYLOSC-PORZADEK: wpis, którego
        jednej wersji nie ma na tym urządzeniu (zna ją tylko zapis wizyty). Przy obu nie stawiamy punktu oceny wg ChPL.
-       Zdanie nie mówi „jak w Karcie pacjenta”: kto zaczął leczenie przed 18. rokiem życia, ma w Karcie okno z datą, więc
-       wpis sprzed okna jej tam nie wstrzymuje. Cykl bez Włączenia mógł powstać właśnie z takiego wpisu (nowsza wersja jest Zakończeniem), więc wtedy
+       Zdanie nie mówi „jak w Karcie pacjenta”: przy kryterium z BMI (leczenie włączone przed 18. urodzinami) wpis sprzed
+       okna wstrzymuje tam ocenę tylko wtedy, gdy ją zmienia (Ob_dzCzeka). Cykl bez Włączenia mógł powstać właśnie z takiego wpisu (nowsza wersja jest Zakończeniem), więc wtedy
        liczy się też ostatni wpis poprzedniego cyklu. Wcześniejsze wpisy nie mają z tym nic wspólnego. */
     var niepewne = cyklB && !cyklB.wlaczenie ? normSeria(podzial.wczesniejsze.slice(-1)).concat(punkty) : punkty;
     var konfliktCyklu = niepewne.filter(function (p) { return p.konflikt; });
@@ -761,7 +762,12 @@
       return punktyWczesniejsze.length > 0 && pomiarZCykli(s, punktyWczesniejsze) && !pomiarZCykli(s, punkty);
     };
 
-    var wiekMies = liczba(o.wiekMies);
+    /* KRYTERIUM ChPL WEDŁUG WIEKU PRZY WŁĄCZENIU (P-OTYLOSC-WIEK-WLACZENIA, decyzja właściciela 2026-12-24): od Włączenia
+       liczy się zmiana. Tak samo dobiera je Karta (Ob_dzKryterium). Bez Włączenia albo bez wieku przy nim (brak, zero)
+       zostaje obecny wiek pacjenta. Dostępność ekranu zależy tylko od obecnego wieku (`dostepne`). */
+    var wlaczenie = cyklB ? cyklB.wlaczenie
+      : (Array.isArray(o.punktyLeczenia) ? o.punktyLeczenia : []).filter(function (p) { return p && p.type === 'start'; })[0];
+    var wiekMies = (wlaczenie && wiekWMiesiacach(wlaczenie)) || liczba(o.wiekMies);
     if (wiekMies == null && liczba(o.wiekLat) != null) wiekMies = liczba(o.wiekLat) * 12;
     var wiekLat = wiekMies != null ? wiekMies / 12 : null;
 
@@ -984,8 +990,8 @@
       wynik.ostrzezenia.push('Zapis bieżącego cyklu leczenia wymaga uporządkowania w monitorze DocPro — punktu oceny wg ChPL nie postawiono (ocena wg ChPL tego cyklu jest wstrzymana, jak w Karcie pacjenta).');
     } else if (konfliktCyklu.length || brakujeCyklu.length) {
       /* KONFLIKT WERSJI WPISU (P-POSTEPY-DZIENNIK, decyzja właściciela z etapu 3: „werdykt wstrzymany,
-         gdy w oknie oceny jest konflikt dwóch wersji”). U dorosłego ocena wg ChPL liczy się z masy i nie
-         ma okna z datą, więc — jak w Karcie pacjenta — wstrzymuje ją każdy konflikt bieżącego cyklu.
+         gdy w oknie oceny jest konflikt dwóch wersji”). Przy kryterium z masy Karta też czeka na każdy konflikt
+         cyklu. Przy kryterium z BMI sprawdza, czy ocena od niego zależy (Ob_dzCzeka); ta zakładka tego nie sprawdza.
          Seria i pasma zostają: wykres pokazuje najnowszą nieusuniętą wersję wpisu. */
       if (wynik.punktDecyzyjny && wynik.punktDecyzyjny.jest) zdejmijZOsi(wynik.punktDecyzyjny, 'konflikt-wersji-wpisu');
       var zDnia = function (lista, jeden, kilka) {

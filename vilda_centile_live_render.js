@@ -134,9 +134,12 @@
     }).filter(Boolean).sort(function (a, b) { return a.ageMonths - b.ageMonths; });
   }
 
-  function boneAgeItems(advanced, model, plot) {
+  function boneAgeItems(snapshot, advanced, model, plot) {
     var items = [];
-    var current = w.VildaBoneAge && typeof w.VildaBoneAge.chartBoneAgeMonths === 'function'
+    // Wiek kostny otwartego formularza liczy vilda_centile_live_data.js przy budowie snapshotu. Tu nie wolno czytać
+    // żywych danych pacjenta.
+    var current = snapshot.boneAgeMonths !== undefined ? snapshot.boneAgeMonths
+      : w.VildaBoneAge && typeof w.VildaBoneAge.chartBoneAgeMonths === 'function'
       ? w.VildaBoneAge.chartBoneAgeMonths(advanced, model.userAgeMonths)
       : advanced.boneAgeContext && advanced.boneAgeContext.version === 1 ? null : advanced.boneAgeMonths;
     var points = advanced.measurements || [];
@@ -372,7 +375,7 @@
       ageMin: geom.ageMin, ageMax: geom.ageMax, minY: geom.minY, maxY: geom.maxY };
     if (metric === 'height' && enabled('boneAge')) {
       var localPlot = Object.assign({}, plot, { x: geom.plotX, y: geom.plotY });
-      drawBoneAge(ctx, boneAgeItems(advanced, model, localPlot));
+      drawBoneAge(ctx, boneAgeItems(snapshot, advanced, model, localPlot));
     }
     pc._drawItems(ctx, items);
     ctx.restore();

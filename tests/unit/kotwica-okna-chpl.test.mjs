@@ -184,9 +184,10 @@ describe('P-KOTWICA — Karta Pacjenta mówi, od czego liczy tygodnie', () => {
 
   it('fraza o tygodniach mówi, że chodzi o dawkę podtrzymującą', () => {
     // Gołe „12 tyg." czytałoby się jak tygodnie od włączenia — czyli dokładnie jak błąd, który usunęła P-KOTWICA.
-    expect(UI).toContain('var A=f&&f.okno?Ob_poTyg(f):');
+    expect(UI).toContain('A=f&&f.okno?Ob_poTyg(f,Ob_ps):');
     // Od 2026-12-24 dawka jest słowem „podtrzymującej” albo liczbą (nastolatek na 7,2 mg), dlatego dwa kawałki zamiast jednego.
-    expect(UI).toContain('(O.otwarte ? "stosowania dawki " + dawki : "leczenia")');
+    // Od P-OTYLOSC-PRZERWA w czasie przerwy („0 mg”) „od Włączenia”: ta liczba obejmuje też tygodnie bez leku.
+    expect(UI).toContain('(O.otwarte ? "stosowania dawki " + dawki : przerwa ? "od Włączenia" : "leczenia")');
     expect(UI).toContain('O.dawka.okresTekst !== O.wymaganaDawka.mgTekst ? O.dawka.okresTekst : "podtrzymującej"');
   });
 

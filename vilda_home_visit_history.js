@@ -91,7 +91,29 @@
     cancel.focus({preventScroll: true});
     return view;
   }
-  function confirmRemoval(capture, isCurrent, opener) {
+  // P-OTYLOSC-DO-KARTY, etap 4: wpisy leczenia otyłości dodane w tej wizycie, które zostaną po przeniesieniu jej do kosza
+  // („Kontynuacja z 24.11.2026”), od najstarszego. null — nie udało się tego sprawdzić, także gdy nieczytelna notatka dziennika jest z tej wizyty
+  // albo nie wiadomo, z której: po nieudanym odszyfrowaniu sejf oddaje ją bez treści i bez visitContext. Przeniesione dawne
+  // punkty (`otylm-…`) nie mają wizyty.
+  async function wpisyDoKosza(patientId, visitId) {
+    try {
+      const D = w.VildaDziennikOtylosci;
+      const notes = (await w.VildaVault.listPatientNotesForPatient(patientId)).filter(note => note?.patientId === patientId);
+      const stan = D.zloz(notes, []);
+      if (stan.nieczytelne.some(note => note.visitContext ? note.visitContext.visitId === visitId : !/^otylm-/.test(note.id))) return null;
+      return D.wpisyWizyty(stan, visitId).map(wpis => wpis.punkt).sort((a, b) => a.dateISO < b.dateISO ? -1 : a.dateISO > b.dateISO ? 1 : 0)
+        .map(punkt => D.TYPY[punkt.type] + ' z ' + D.dataPL(punkt.dateISO));
+    } catch (_) { return null; }
+  }
+  function ostrzezenieOWpisach(wpisy) {
+    if (!wpisy) return 'Nie udało się sprawdzić, czy w tej wizycie dodano wpis leczenia otyłości. Jeśli tak, wpis zostanie i nadal będzie się liczył.';
+    if (wpisy.length === 1) return 'W tej wizycie dodano wpis leczenia otyłości: ' + wpisy[0] +
+      '. Wpis zostanie i nadal będzie się liczył. Jeśli jest błędny, najpierw usuń go w tej wizycie.';
+    return 'W tej wizycie dodano wpisy leczenia otyłości: ' + wpisy.slice(0, -1).join(', ') + ' i ' + wpisy.at(-1) +
+      '. Wpisy zostaną i nadal będą się liczyły. Jeśli któryś jest błędny, najpierw usuń go w tej wizycie.';
+  }
+  // `wpisy` — wynik wpisyDoKosza; bez niego (albo gdy lista jest pusta) okno wygląda jak dotąd.
+  function confirmRemoval(capture, isCurrent, opener, {wpisy = []} = {}) {
     return new Promise(resolve => {
       let confirmed = false;
       const view = openDialog({
@@ -110,6 +132,7 @@
       if (w.VildaSaveStatusIndicator?.getCurrentDecision()?.state === 'dirty') {
         view.body.append(element('p', 'Niezapisane zmiany w tej wizycie zostaną odrzucone.'));
       }
+      if (!wpisy || wpisy.length) view.body.append(element('p', ostrzezenieOWpisach(wpisy)));
     });
   }
   function correctionCopies(row) {
@@ -470,7 +493,8 @@
         const excerpts = new Map();
         for (const note of notes || []) {
           const id = note.visitContext?.visitId;
-          if (!id || excerpts.has(id) || note.treatmentContext || note.careContext || note.reminderContext ||
+          // Wpis leczenia otyłości stoi w szczegółach wizyty; kartka pokazuje notatkę lekarza.
+          if (!id || excerpts.has(id) || note.category === 'leczenie-otylosci' || note.treatmentContext || note.careContext || note.reminderContext ||
               w.VildaLabHistory?.isResultNote(note) || w.VildaLabHistory?.isClcrResultNote(note)) continue;
           const excerpt = typeof note.body === 'string' && note.body.trim() || note.title;
           if (typeof excerpt === 'string' && excerpt.trim()) excerpts.set(id, excerpt.trim().slice(0, 200));
@@ -513,5 +537,5 @@
     read();
     return {destroy};
   }
-  w.VildaHomeVisitHistory = Object.freeze({mount, confirmRemoval, appendCorrections, reviewCorrections});
+  w.VildaHomeVisitHistory = Object.freeze({mount, confirmRemoval, wpisyDoKosza, appendCorrections, reviewCorrections});
 })(window);

@@ -34,7 +34,7 @@ i [zasady interpretacji badań](LAB_INTERPRETATION_AGENT_GUIDE.md).
   odrębnie od normy i oceny laboratoryjnej. Zachowuje statystykę, grupę,
   użyty wiek/kontekst, jednostki, źródło, wersje i ograniczenia albo powód
   braku odniesienia. Odczyt używa zapisu bez przeliczania obecnym modelem;
-  zmiana wyniku, jednostki lub daty unieważnia odniesienie, komentarz
+  zmiana wyniku, jednostki lub daty w zapisanym wpisie unieważnia odniesienie, komentarz
   je zachowuje. Starsze wpisy bez migawki nie otrzymują nowej mediany.
 - **PR #711 — znana ciąża:** jawny trymestr wyłącza pięć pediatrycznych
   żeńskich profili Jopling AMH. Jest to ostrożnościowa reguła aplikacji,

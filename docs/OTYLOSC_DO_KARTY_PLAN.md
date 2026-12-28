@@ -795,7 +795,73 @@ Co zostaje na dalsze etapy (propozycje wykonawcy, do makiet):
 ### Etap 4 — Karta pisze lustro; Kontynuacja z pomiarem wizyty
 
 To pierwszy etap, w którym Karta zmienia listę w wizycie. Celowo zaczyna od najprostszego wpisu, żeby sprawdzić drogę
-lustra w praktyce, zanim pójdą nią zdarzenia przebiegu. Zakres (makieta przed kodem):
+lustra w praktyce, zanim pójdą nią zdarzenia przebiegu. **Makieta przyjęta 2026-12-28** („ok, ale dawne wpisy mieszane zostają ale liczą się jako pomiary od pacjenta. reszta
+ok.”). Tego samego dnia właściciel potwierdził DO11 (a) dla wersji z etapu 1: „Tak, wszystkie aktualne”. Ustalenia z
+makiety; przy różnicy z dalszym opisem etapu obowiązują one:
+
+1. **Jedno źródło na wpis** — wybór na górze okna: „Z tej wizyty”, „Od pacjenta”, „Wcześniejszy z gabinetu” (trzeciego
+   nie ma w starszej edytowanej wizycie). **Dawny wpis mieszany** (inne źródło masy, inne wzrostu) zostaje bez zmian i
+   liczy się jako pomiar od pacjenta: wystarczy, że jedna z wartości jest „pacjent”. „Popraw”, „Usuń”, „Cofnij” i
+   „Przywróć” działają więc przy nim także poza wizytą, a wpis nie dostaje oznaczenia wizyty. Zapisane źródła masy i
+   wzrostu się nie zmieniają, także po „Popraw”, i nadal widać je przy wartościach.
+2. **Drugi wpis z pomiarem tej samej wizyty** jest zablokowany i odsyła do „Popraw”. Nie dotyczy to pomiaru od pacjenta
+   ani wcześniejszego pomiaru z gabinetu.
+3. **Lek i dawka** są podpowiadane z ostatniego wpisu przed datą pomiaru, także w starszej wizycie i przy pomiarze od
+   pacjenta. Doprecyzowuje DO5 (b).
+4. **Żółta linia** ma cztery treści (zapis otwartej wizyty zmieni listy, zapis otwartej ich nie zmieni, żadna wizyta nie
+   jest otwarta, jedyna wizyta w koszu) i dwa rzadkie warianty (zegar innego urządzenia, dwie wizyty z tą samą datą).
+   Stoi pod nagłówkiem karty w każdym widoku.
+5. **„Zakończ wizytę” bez zmian w formularzu** zapisuje wizytę, gdy jej zapis naprawdę zmieni listy pacjentów. Powstaje
+   nowa wersja wizyty z tymi samymi pomiarami. Pusta nowa wizyta nadal się nie zapisuje. To jedyny wyjątek od zdania
+   „samo odświeżenie lustra nigdy nie zapisuje wizyty” („Ochrona decyzji nr 2”).
+6. **Pomiar wizyty zmieniony po dodaniu wpisu:** ostrzeżenie z obiema wartościami, wpis nie zmienia się sam; „Popraw”
+   podstawia nowy pomiar z wizyty.
+7. **Znak przy wpisie** pochodzi od wizyty, w której wpis dodano, nie od wizyty poprawki: „ta wizyta” przy pomiarze z tej
+   wizyty, „dodano w tej wizycie” przy wcześniejszej dacie. Wpisy z DocPro i od pacjenta znaku nie mają.
+8. **Szczegóły wizyty** pokazują wpis w osobnej grupie „Leczenie otyłości”, czytelnie.
+9. **Okno odrzucenia zmian wizyty** dostaje zdanie „Dodany wpis leczenia otyłości zostanie.”
+
+Do projektu kodu właściciel przyjął tego samego dnia („Przyjmuję sześć”):
+
+10. Lek i dawkę podpowiada też Włączenie z tego samego dnia co pomiar (wyjątek od ustalenia 3).
+11. Lek ustawiony tylko przyciskiem „Ustaw” w DocPro nie przechodzi do Kontynuacji dodanej w Karcie, dopóki okno nie ma
+    wyboru leku (etap 5). Pacjent zostaje na liście „aktualnie leczeni”, a po wybraniu leku z niej znika; przed zapisem
+    pokazuje się żółta linia.
+12. Gdy przy otwieraniu wizyty nie da się odczytać dziennika, wizyta otwiera się z dotychczasową listą, a odczyt jest
+    ponawiany przed zapisem.
+13. „Wybierz wersję” użyte w otwartej wizycie nie dostaje jej oznaczenia. Zawęża DO4 („każda wersja zrobiona w wizycie”).
+14. Szczegóły dawnej wizyty pokazują wartość wpisu z tamtej wizyty, bez dopisku o późniejszej poprawce.
+15. Masa skasowana w wizycie po dodaniu wpisu nie daje ostrzeżenia z ustalenia 6.
+
+Kolejność PR: A (oznaczenie wizyty: odczyt i opis), B (listy z dziennika i żółta linia; akceptacja kliniczna na tabeli
+przypadków), C (okno z pomiarem wizyty; akceptacja kliniczna podpowiedzi leku i dawki). Zapis wizyty nie może usunąć z
+listy tego, czego dziennik nie zna: leku z „Ustaw”, wpisu nieprzyjętego jeszcze przez dziennik, treści brakującej wersji
+ani dawnego punktu z wizyty, z której powstaje szkic.
+
+**PR A przygotowany 2026-12-28** (gałąź `agent/otylosc-etap4-a`; czytnik przed pisarzem). Aplikacja nie zapisuje jeszcze żadnego wpisu z
+oznaczeniem wizyty, więc jego skutki lekarz zobaczy dopiero po PR C. Wpisy bez wizyty i przeniesione dawne punkty (`otylm-…`) zapisują się
+bajt w bajt jak dotąd. Gotowe są:
+
+- pole `wizyta` w metadanych wersji i `visitContext` w notatce, z zapisem tylko do istniejącej wizyty (`requireActiveVisit`);
+- znak przy wpisie z gabinetu: „wizyta w koszu”, „wizyta usunięta”, „wizyty nie ma na tym urządzeniu”; gdy stanu wizyty nie da się
+  odczytać, znaku nie ma;
+- grupa „Leczenie otyłości” w szczegółach wizyty (ustalenia 8 i 14), a na kartce historii notatka lekarza zamiast wpisu. Surowa treść
+  notatki dziennika nie wychodzi także bez modułu dziennika i przy uszkodzonej notatce — wpisu wtedy w szczegółach nie widać;
+- ostrzeżenie przed przeniesieniem wizyty do Kosza, gdy dodano w niej wpis, który nadal się liczy. Brzmienie dla jednego wpisu jest z
+  makiety. Dwa teksty spoza makiety właściciel przyjął 2026-12-28 („akceptuję komunikaty”): dla kilku wpisów („W tej wizycie dodano wpisy leczenia
+  otyłości: X i Y. Wpisy zostaną i nadal będą się liczyły. Jeśli któryś jest błędny, najpierw usuń go w tej wizycie.”) i dla nieudanego
+  odczytu („Nie udało się sprawdzić, czy w tej wizycie dodano wpis leczenia otyłości. Jeśli tak, wpis zostanie i nadal będzie się
+  liczył.”). Drugi może się pokazać już po PR A, bo przy nieudanym odczycie nie wiadomo, czy wpis jest. Pokazuje się też, gdy nie da się
+  odczytać jednej z notatek dziennika, która może być z tej wizyty, nawet jeśli inny wpis z niej jest czytelny: lista byłaby niepełna.
+  Przeniesienie wizyty zostaje możliwe.
+
+**Znane ograniczenie, do rozstrzygnięcia przed PR C.** „Scal pacjentów” przenosi wpisy i wizyty, ale wizyta z Kosza zostaje pod dawną
+kartą (tak działa sejf sprzed zmiany). Wpis z takiej wizyty dostanie po scaleniu znak „wizyty nie ma na tym urządzeniu”, choć wizyta
+jest w Koszu tego urządzenia. Dane wpisu i ich liczenie są poprawne.
+
+Wpis przywrócony w wizycie ma w jej szczegółach tytuł „Przywrócono: …” (tekst spoza makiety, przyjęty przez właściciela 2026-12-28).
+
+Zakres:
 
 - **Która wizyta.** Lustro i zdarzenia przebiegu są tylko w nowej (rozpoczętej) wizycie albo w edycji najpóźniej
   zapisanej wizyty. W starszej edytowanej wizycie Karta nie odświeża lustra i nie przyjmuje zdarzeń przebiegu (U3,
@@ -836,12 +902,12 @@ lustra w praktyce, zanim pójdą nią zdarzenia przebiegu. Zakres (makieta przed
   pierwszym wpisie, przed „Zapisz zmiany” i po nim.
 - **Ochrona decyzji nr 2.** Kontynuacja ze źródłem „Pacjent” zostaje poza wizytą. Nie uruchamia zapisu wizyty i nie
   oznacza formularza jako zmienionego, także gdy akurat trwa edycja wizyty. Samo odświeżenie lustra też nigdy nie
-  zapisuje wizyty — lustro jedzie tylko z zapisem, który lekarz i tak wykonuje. Test: wpis od pacjenta przy edytowanej
+  zapisuje wizyty — lustro jedzie tylko z zapisem, który lekarz i tak wykonuje (wyjątek: ustalenie 5 z makiety). Test: wpis od pacjenta przy edytowanej
   wizycie nie podnosi jej rewizji.
 - **Okno „+ Kontynuacja” poza wizytą** (DO2, przyjęta 2026-12-16). Zostaje w nim tylko źródło „Pacjent”. „Popraw”,
   „Usuń”, „Cofnij” i „Przywróć” działają poza wizytą tylko dla Kontynuacji ze źródłem „Pacjent”. Kontynuację ze źródłem
   „Gabinet” (dawną i tę z pomiarem wizyty) poprawia się i usuwa w otwartej wizycie — DO2 (e). „Wybierz wersję” zostaje
-  poza wizytą jak dziś. To wyjątek od zasady 3: wybór wersji Włączenia albo Zakończenia może zmienić rodzaj albo lek
+  poza wizytą jak dziś. Dawny wpis mieszany liczy się tu jako „Pacjent” (ustalenie 1 z makiety). To wyjątek od zasady 3: wybór wersji Włączenia albo Zakończenia może zmienić rodzaj albo lek
   wpisu, usunąć go albo przywrócić — DO2 (f).
 - **Żółta linia.** Gdy fakty list w najpóźniej zapisanej wizycie różnią się od projekcji, Karta pokazuje stałą
   informację „Listy pacjentów zobaczą zmianę po zapisie wizyty.” Obejmuje to nieudany zapis wizyty, Kosz, przywrócenie
@@ -1451,15 +1517,17 @@ Monitor:
 | M14 | dwa Włączenia z nową substancją: brak przycisku naprawy; nagłówek cyklu pokazuje lek pierwszego punktu | poprawić: nagłówek z aktualnego leku, naprawa w Karcie | etap 6 |
 | M15 | `obesityTherapyMonitorAssignDrug` zmienia listę bez oznaczenia wizyty jako zmienionej | nie poprawiać osobno — „Ustaw” nie przechodzi do Karty (DO8 d); od P-OTYLOSC-MONITOR-LEK samo „Ustaw” działa jak wybór z listy leków | 8a–8b |
 
-### Ustalenia z porównania z ChPL (Z28–Z40, 2026-12-23, uzupełnione 2026-12-24)
+### Ustalenia z porównania z ChPL (Z28–Z43, 2026-12-23, uzupełnione 2026-12-24)
 
 Krok 2a etapu 3 porównał z ChPL całą tabelę dawek i zdania aplikacji o czterech lekach (wersje dokumentów:
 `ALGORITHMS.md`, P-OTYLOSC-LEKI-DANE). Dawki się zgadzają. Właściciel przyjął 2026-12-23
 wszystkie siedem propozycji Z28–Z34 zgodnie z rekomendacjami („przyjmuję wszystkie siedem propozycji zgodnie z
 rekomendacjami”), a Z35 osobno tego samego dnia. To zgoda na przygotowanie zmian: dokładne brzmienia i przypadki
 właściciel zatwierdza w PR z daną zmianą. Z28–Z31: P-OTYLOSC-CHPL-3 w `ALGORITHMS.md`. Z32 — osobny PR. Z33 — makieta w
-etapie 7b. Z34 — na razie nie dodawać. **Z37 i Z38 czekają na decyzję właściciela;
-Z39 i Z40 to osobne małe poprawki, których brzmienia właściciel zatwierdza w ich PR.**
+etapie 7b. Z34 — na razie nie dodawać. **Z37 i Z38 właściciel przyjął
+2026-12-24 („akceptuję to”): P-OTYLOSC-WIEK-WLACZENIA w `ALGORITHMS.md`. Z42 i Z43 czekają na decyzję właściciela;
+Z39 przyjęte 2026-12-28 („Przyjmuję wszystkie trzy”): P-OTYLOSC-PRZERWA; tą samą odpowiedzią właściciel przyjął propozycję z Z41: P-OTYLOSC-SAXENDA-18 (bez zdania o Wegovy, które jest teraz w Z45). Z40 to osobna
+mała poprawka, której brzmienia właściciel zatwierdza w jej PR. Z44–Z46 czekają na decyzję.**
 
 | Nr | Ustalenie | Propozycja | Kiedy |
 |---|---|---|---|
@@ -1467,15 +1535,21 @@ Z39 i Z40 to osobne małe poprawki, których brzmienia właściciel zatwierdza w
 | Z29 | „Postępy”, drabinka ogólna: „Progu 25 % nie ma w żadnej ChPL.” ChPL Wegovy i Mounjaro podają odsetek pacjentów z redukcją ≥25% (pkt 5.1, STEP UP i SURMOUNT-5) | „ChPL nie ustala progu 25 %; ChPL Wegovy i Mounjaro podają tylko, jaki odsetek pacjentów go osiągnął w badaniach.” **[Sprostowanie 2026-12-23: ChPL Mounjaro nie podaje liczby, tylko przewagę nad semaglutydem; brzmienie poprawione w PR.]** | PR #1427, akceptacja kliniczna 2026-12-23 |
 | Z30 | Panel badań „Otyłość” u dzieci (`lab_clinical_panels.js`): „przy braku redukcji BMI ≥ 5% rozważyć odstawienie” wspólnie dla Wegovy i Saxendy. ChPL Saxendy podaje 4% (BMI lub Z-score BMI), a obie mówią o przerwaniu leczenia i ponownej ocenie | osobno: Wegovy 5%, Saxenda 4%, w brzmieniu z ChPL pkt 4.1 | PR #1427, akceptacja kliniczna 2026-12-23 |
 | Z31 | Uwaga „BMI <27 kg/m² – poza wskazaniem ChPL” liczy obecne BMI. Wskazanie dotyczy BMI na początku leczenia, więc u pacjenta, który schudł dzięki leczeniu, uwaga może sugerować odstawienie leku | dopisać, że wskazanie dotyczy BMI na początku leczenia | PR #1427, akceptacja kliniczna 2026-12-23 |
-| Z32 | Ocena odpowiedzi liczy 12 tygodni od nominalnego końca zwiększania dawki (P-KOTWICA). Gdy dawkę zwiększano wolniej, wynik „odstawić” może paść za wcześnie: 14 lat, Wegovy, 28. tydzień, BMI −3%, na 2,4 mg od 4 tygodni → dotąd „odstawić”. Podobnie dorosły na Saxendzie, który nie doszedł do 3,0 mg (16. tydzień, masa −4%), choć kryterium ChPL dotyczy dawki 3,0 mg | brać datę pierwszego wpisu z dawką podtrzymującą z dziennika; gdy wpisy z dawkami jej nie zawierają, zamiast „odstawić” pokazać, że za wcześnie na ocenę | kierunek przyjęty 2026-12-23, trzy pytania rozstrzygnięte 2026-12-24 („Przyjmuję 3 rekomendacje”): po powrocie do pełnej dawki 12 tygodni liczy się od nowa; dziecko od 12 tygodni na tej samej niższej dawce — „ocenia lekarz”; Mysimba — „odstawić” dopiero po pełnych 112 dniach, w tym samym PR. **Stan: brzmienia i tabela przypadków zaakceptowane klinicznie 2026-12-24, razem z pięcioma rekomendacjami (PR #1435).** Po kontrolach z 2026-12-24 doszło: po zmniejszeniu dawki z pełnych 12 tygodni Karta podaje ich wynik i pisze „ocenia lekarz” (także gdy zmniejszono ją przed terminem ze schematu); „0 mg” to przerwa w leczeniu, z osobnym tytułem; gdy od nieczytelnej dawki albo brakującej daty zależy ocena, Karta prosi o ich poprawienie zamiast „odstawić” albo „za wcześnie”; dawka spoza ChPL (np. „30 mg”) ma własne zdanie; Mysimba po 112 dniach bez wpisu — „Czas na ocenę”. Pięć rekomendacji: szary pasek „zwiększanie dawki” na kartce dla pacjenta idzie według wpisów; puste pole dawki w „Przeglądzie” zostaje „—”; wyniku nie liczy się ze wzrostu zmierzonego po zmniejszeniu dawki; „0 mg” na wykresie dawki i tytuł w czasie przerwy przy osiągniętym progu — osobny mały PR zaraz po tym. P-OTYLOSC-OCENA-DAWKA w `ALGORITHMS.md` |
+| Z32 | Ocena odpowiedzi liczy 12 tygodni od nominalnego końca zwiększania dawki (P-KOTWICA). Gdy dawkę zwiększano wolniej, wynik „odstawić” może paść za wcześnie: 14 lat, Wegovy, 28. tydzień, BMI −3%, na 2,4 mg od 4 tygodni → dotąd „odstawić”. Podobnie dorosły na Saxendzie, który nie doszedł do 3,0 mg (16. tydzień, masa −4%), choć kryterium ChPL dotyczy dawki 3,0 mg | brać datę pierwszego wpisu z dawką podtrzymującą z dziennika; gdy wpisy z dawkami jej nie zawierają, zamiast „odstawić” pokazać, że za wcześnie na ocenę | kierunek przyjęty 2026-12-23, trzy pytania rozstrzygnięte 2026-12-24 („Przyjmuję 3 rekomendacje”): po powrocie do pełnej dawki 12 tygodni liczy się od nowa; dziecko od 12 tygodni na tej samej niższej dawce — „ocenia lekarz”; Mysimba — „odstawić” dopiero po pełnych 112 dniach, w tym samym PR. **Stan: brzmienia i tabela przypadków zaakceptowane klinicznie 2026-12-24, razem z pięcioma rekomendacjami (PR #1435).** Po kontrolach z 2026-12-24 doszło: po zmniejszeniu dawki z pełnych 12 tygodni Karta podaje ich wynik i pisze „ocenia lekarz” (także gdy zmniejszono ją przed terminem ze schematu); „0 mg” to przerwa w leczeniu, z osobnym tytułem; gdy od nieczytelnej dawki albo brakującej daty zależy ocena, Karta prosi o ich poprawienie zamiast „odstawić” albo „za wcześnie”; dawka spoza ChPL (np. „30 mg”) ma własne zdanie; Mysimba po 112 dniach bez wpisu — „Czas na ocenę”. Pięć rekomendacji: szary pasek „zwiększanie dawki” na kartce dla pacjenta idzie według wpisów; puste pole dawki w „Przeglądzie” zostaje „—”; wyniku nie liczy się ze wzrostu zmierzonego po zmniejszeniu dawki; „0 mg” na wykresie dawki i tytuł w czasie przerwy przy osiągniętym progu — osobny mały PR zaraz po tym (P-OTYLOSC-PRZERWA). P-OTYLOSC-OCENA-DAWKA w `ALGORITHMS.md` |
 | Z33 | Aplikacja nie podaje reguł ChPL o przerwaniu leczenia i ostrożności: zapalenie trzustki (Wegovy, Saxenda, Mounjaro), ciąża i planowanie ciąży, dodatkowa antykoncepcja przez 4 tygodnie po rozpoczęciu i każdym zwiększeniu dawki przy tabletkach antykoncepcyjnych (Mounjaro), eGFR lub klirens <30 (Wegovy, Saxenda — niezalecane), ciężkie zaburzenia czynności wątroby (Saxenda — niezalecana), oznaczenie eGFR przed leczeniem przy zwiększonym ryzyku, zwłaszcza w cukrzycy i podeszłym wieku (Mysimba, pkt 4.2), insulina i pochodne sulfonylomocznika, przeciwwskazania Mysimby (m.in. drgawki, niewyrównane nadciśnienie, bulimia lub jadłowstręt, opioidy, inhibitory MAO) | jeden krótki blok „Przeciwwskazania i ostrożność” dla lekarza i zdania dla pacjenta, najpierw na makiecie | etap 7b, z „Zaleceniami” w Karcie |
 | Z34 | ChPL Wegovy obejmuje też tabletki raz na dobę (tylko dorośli; 1,5 → 4 → 9 → 25 mg). Aplikacja zna tylko wstrzyknięcia, więc „Wegovy” zawsze opisuje „1×/tydz.” | na razie nie dodawać; dodać jako osobny lek, gdy będzie potrzebny w praktyce | na życzenie właściciela |
 | Z35 | (Nie z ChPL; znalezione przy kroku 2b.) Zgoda na lek poza ChPL w „Zaleceniach” DocPro jest pamiętana dla leku, nie dla pacjenta. Po „Wyczyść” albo „Zamknij kartę” i wczytaniu następnego dziecka, też poza wskazaniem, wybór tego samego leku nie pyta o zgodę (zmierzone: 10 lat → 9 lat, Wegovy). Przy przejściu wprost z „Bazy pacjentów” pyta w aplikacji, a na samodzielnej `docpro.html` nie pyta. Ramka „Kwalifikacja / uwagi wg ChPL” i zdanie „Stosowanie poza wskazaniami…” są zawsze. Tak było też przed krokiem 2b | zgoda znika, gdy wybór leku zostaje wyczyszczony, więc przy każdym następnym pacjencie aplikacja pyta od nowa; skutek uboczny: ponowny wybór tego samego leku u tego samego pacjenta też pyta | przyjęte 2026-12-23 („Przygotuj poprawkę zgody”); P-OTYLOSC-ZGODA-CHPL w `ALGORITHMS.md`, PR #1423, akceptacja kliniczna 2026-12-23 („Akceptuję, scal 1423”) |
 | Z36 | (Znalezione przy kontroli PR #1427.) Panel badań „Otyłość” u dzieci podaje dla Saxendy w wieku 12–17 lat „BMI ≥ 95. percentyla, masa > 60 kg” (dwa miejsca). ChPL Saxendy pkt 4.1 i tabela 1 wymagają BMI odpowiadającego 30 kg/m² u dorosłych według IOTF; 95. percentyl dotyczy dzieci 6–11 lat i Wegovy. Karta ma próg IOTF, więc panel jej przeczy. Panel nie wspomina też o Saxendzie u dzieci 6–11 lat | „młodzież ≥ 12 r.ż. z BMI odpowiadającym ≥ 30 kg/m² u dorosłych (punkty odcięcia IOTF, ChPL, pkt 4.1), masa > 60 kg” (w obu miejscach); dzieci 6–11 lat osobno, w razie potrzeby | PR #1427, akceptacja kliniczna 2026-12-23 |
-| Z37 | (Znalezione przy Z32.) Po 18. urodzinach Karta i „Postępy” mogą oceniać to samo leczenie według różnych zasad. Karta dobiera kryterium według wieku przy Włączeniu, „Postępy” według wieku obecnego. Przykład: Saxenda włączona w wieku 17 lat, pacjent ma już 18 → Karta: BMI lub Z-score BMI o ≥4%, „Postępy”: masa o ≥5%. Do tego Karta po 18. urodzinach nie liczy już Z-score BMI, więc na zwykłej wizycie pisze „odstawić” na podstawie samego BMI i nie mówi, że Z-score nie policzono | ChPL tego nie rozstrzyga. Propozycja: w obu miejscach wiek przy Włączeniu, bo od niego liczy się zmiana | do decyzji właściciela; osobny mały PR kliniczny |
-| Z38 | (Znalezione przy Z32.) U dorosłych Karta pisze „wg ChPL odstawić i ponownie ocenić”. ChPL Saxendy mówi u dorosłych tylko „przerwać leczenie”, a Mysimby „odstawić”; o ponownej ocenie mówi tylko przy dzieciach i młodzieży | u dorosłych „wg ChPL odstawić”, bez „ponownie ocenić”; u dzieci i młodzieży bez zmian | do decyzji właściciela; osobny mały PR kliniczny |
-| Z39 | (Znalezione przy kontroli Z32; nie z ChPL.) Monitor DocPro ostrzega przy usuwaniu daty i dawki po staremu. Przy dacie: „okno oceny 12/16 tyg. policzy się w przybliżeniu z wieku”, choć od Z32 Karta może wtedy wstrzymać ocenę i poprosić o datę. Przy dawce mówi tylko o osi czasu Karty, a od dawki zależy teraz termin oceny | data: „Usunięcie daty przestawi sortowanie tabeli z dat na wiek. Czas do oceny wg ChPL policzy się w przybliżeniu z wieku, a gdy to nie wystarczy, Karta wstrzyma ocenę i poprosi o datę.”; dawka, dopisać na końcu: „Wegovy 12–17 l. i Saxenda: termin oceny wg ChPL może się przesunąć albo ocena się wstrzyma.” | osobny mały PR, po scaleniu Z32 i gałęzi `agent/otylosc-monitor-lek` (zmienia ten sam plik); brzmienia do akceptacji właściciela |
+| Z37 | (Znalezione przy Z32.) Po 18. urodzinach Karta i „Postępy” mogą oceniać to samo leczenie według różnych zasad. Karta dobiera kryterium według wieku przy Włączeniu, „Postępy” według wieku obecnego. Przykład: Saxenda włączona w wieku 17 lat, pacjent ma już 18 → Karta: BMI lub Z-score BMI o ≥4%, „Postępy”: masa o ≥5%. Do tego Karta po 18. urodzinach nie liczy już Z-score BMI, więc na zwykłej wizycie pisze „odstawić” na podstawie samego BMI i nie mówi, że Z-score nie policzono | ChPL tego nie rozstrzyga. Propozycja: w obu miejscach wiek przy Włączeniu, bo od niego liczy się zmiana | przyjęte 2026-12-24 („akceptuję to”); P-OTYLOSC-WIEK-WLACZENIA w `ALGORITHMS.md`, ten PR. Akceptacja nie obejmuje niepoliczonego Z-score po 18. urodzinach: Z41 |
+| Z38 | (Znalezione przy Z32.) U dorosłych Karta pisze „wg ChPL odstawić i ponownie ocenić”. ChPL Saxendy mówi u dorosłych tylko „przerwać leczenie”, a Mysimby „odstawić”; o ponownej ocenie mówi tylko przy dzieciach i młodzieży | u dorosłych „wg ChPL odstawić”, bez „ponownie ocenić”; u dzieci i młodzieży bez zmian | przyjęte 2026-12-24 („akceptuję to”); P-OTYLOSC-WIEK-WLACZENIA w `ALGORITHMS.md`, ten PR |
+| Z39 | (Znalezione przy kontroli Z32; nie z ChPL.) Monitor DocPro ostrzega przy usuwaniu daty i dawki po staremu. Przy dacie: „okno oceny 12/16 tyg. policzy się w przybliżeniu z wieku”, choć od Z32 Karta może wtedy wstrzymać ocenę i poprosić o datę. Przy dawce mówi tylko o osi czasu Karty, a od dawki zależy teraz termin oceny | data: „Usunięcie daty przestawi sortowanie tabeli z dat na wiek. Czas do oceny wg ChPL policzy się w przybliżeniu z wieku, a gdy to nie wystarczy, Karta wstrzyma ocenę i poprosi o datę.”; dawka, dopisać na końcu: „Wegovy 12–17 l. i Saxenda: termin oceny wg ChPL może się przesunąć albo ocena się wstrzyma.” | przyjęte 2026-12-28 („Przyjmuję wszystkie trzy”); P-OTYLOSC-PRZERWA w `ALGORITHMS.md`, razem z „0 mg” na wykresie, tytułem w czasie przerwy, „odstawiono” i „0 tabl.” oraz Mysimbą w przerwie. Teksty słowo w słowo jak obok; te same dwa zdania są w `vilda_otylosc_wpisy.js` (`SKUTEK_USUNIECIA`) |
 | Z40 | (Znalezione przy kontroli Z32; nie z ChPL.) Starsze zdania oceny, których Z32 nie zmienia. Gdy przy Włączeniu albo na wizycie brakuje masy, Karta pokazuje nazwę z programu: „brak metryki wiodącej (massPct). Uzupełnij daty wizyt i pomiary w monitorze DocPro.” Po Zakończeniu zostają też rady („Uzupełnij…”, „Sprawdź lek…”), choć zdanie przed nimi mówi „bez zaleceń na dziś”. Gdy w nowszym wpisie jest wzrost, a brakuje masy (dawne punkty albo import), cztery zdania mówią o braku wzrostu: „nowsze wpisy nie mają wzrostu”, „ostatni wpis nie ma wzrostu”, „brak pomiaru wzrostu z tego czasu”, „ostatni wpis bez wzrostu” | „Brakuje masy ciała przy Włączeniu albo na wizycie.” (u dziecka: „Brakuje masy ciała lub wzrostu…”); po Zakończeniu bez rad; „Ocena z wpisu 17.08.2026 — ostatniego z masą i wzrostem; w nowszych brakuje jednego z nich.” | osobny mały PR, poza Z32; brzmienia do akceptacji właściciela |
+| Z41 | (Z wiersza Z37, znalezione przy Z32.) Saxenda włączona przed 18. urodzinami, wizyta po nich: ChPL dopuszcza BMI lub Z-score BMI, a Karta po 18. urodzinach Z-score nie liczy i ocenia samo BMI. Zmierzone przy BMI −3,0%: na wizycie w wieku 17 l. 11 mies. „ocena kliniczna”, a w wieku 18 l. 0 mies. „odstawić i ponownie ocenić” | bez zalecenia odstawienia: „Próg BMI nieosiągnięty, zmiany bmiSDS nie policzono — ocenia lekarz”. Pigułka: „ocenia lekarz” | przyjęte 2026-12-28 („Przyjmuję wszystkie trzy”); P-OTYLOSC-SAXENDA-18 w `ALGORITHMS.md`, osobny mały PR. Zgoda nie obejmuje zdania o dawkach Wegovy, które stało w tym wierszu: Z45 |
+| Z42 | (Znalezione przy Z37.) Gdy leczenie włączono przed 18. urodzinami, „Postępy” nie wyjaśniają, skąd wynika to, co piszą o ocenie. (a) Dorosłemu pokazują „Młodzież 12–17 lat: …” bez słowa dlaczego i nie podają zmiany BMI w %, od której zależy ocena. Przykład: Saxenda, wzrost 172 → 175 cm: w Karcie „BMI −5,2%” i „kontynuować leczenie” (próg 4%), a w „Postępach” masa −1,8%, BMI −1,9 kg/m² i „Do pierwszego progu (−5 % masy, czyli 104,5 kg) brakuje jeszcze 3,5 kg”. Kartka do dokumentacji podaje wiek 18 l. i termin oceny, bez kryterium. (b) Przy niższej dawce branej co najmniej 12 tygodni mówią co innego niż Karta. Wegovy 1,7 mg od 21 tygodni: Karta przy BMI −5,0% pisze „Odpowiedź wystarczająca — kontynuować leczenie”, a przy −3,0% „Dawki 2,4 mg nie osiągnięto — ocenia lekarz”; „Postępy” i kartka do dokumentacji: „Punktu oceny wg ChPL nie postawiono: we wpisach nie ma dawki 2,4 mg (ostatnia: 1,7 mg). Ocena po 12 tyg. stosowania dawki 2,4 mg.” Przy Saxendzie było tak i dotąd, przy Wegovy jest dopiero od P-OTYLOSC-WIEK-WLACZENIA. (c) Mysimba i Mounjaro (poniżej 18 lat bez wskazania w otyłości): „Postępy” przestały podawać kryterium i nie mówią, dlaczego, a objaśnienie wykresu mówi, że kreska oceny „pojawia się tylko dla leków, dla których ChPL taki termin podaje” (przy Mysimbie podaje) | Zawsze tylko przy Włączeniu przed 18. urodzinami. (a) W „Dla tego pacjenta” i na kartce do dokumentacji: „Kryterium według wieku przy Włączeniu (17 l.).”; przy kafelku BMI także zmiana w %. (b) Zamiast „Ocena po 12 tyg. stosowania dawki 2,4 mg.” zdanie z danych Karty (`zdanieBezDawki`): „Jeśli niższa dawka jest maksymalną tolerowaną, ChPL każe ocenić leczenie po 12 tyg. jej stosowania — decyduje lekarz.” (c) „Przy Włączeniu pacjent miał 17 l., poza wskazaniem ChPL w otyłości — kryterium nie podano.” | do decyzji właściciela |
+| Z43 | (Znalezione przy Z37.) Cykl bez Włączenia: Karta bierze wiek z pierwszego wpisu cyklu, a „Postępy” wiek obecny, więc po 18. urodzinach kryteria mogą się różnić. Włączenie bez wieku: Karta nie dobiera kryterium, a „Postępy” biorą wiek obecny | cykl bez Włączenia: w „Postępach” też wiek z pierwszego wpisu. Włączenie bez wieku: na razie zostawić, później liczyć wiek z daty urodzenia i daty Włączenia w obu miejscach | do decyzji właściciela |
+| Z44 | (Znalezione przy P-OTYLOSC-PRZERWA; zgoda z 2026-12-28 tego nie obejmuje.) Przerwa w leczeniu, miejsca bez zmian. (a) Saxenda i Wegovy 12–17 lat: „0 mg” wpisane na wizycie oceny, próg nieosiągnięty → na tej wizycie „wg ChPL odstawić”. (b) Mysimba w przerwie przed upływem 16 tygodni: „Przed oknem oceny — oceń po 16 tyg.”, bez słowa o przerwie. (c) Przy „odstawiono” i „0 tabl.” Karta pisze „Dawka 0 mg we wpisach od …”. (d) Zapis złożony, np. „lek odstawiono” albo „0 mg (przerwa)”, nie jest przerwą, więc może wrócić „kontynuować leczenie”. (e) Kafelek dawki w przerwie podaje częstość: „0 mg · 1×/dobę” | (a) ten sam tytuł co przy Mysimbie: „Próg nieosiągnięty, leczenie przerwane — ocenia lekarz”. (b) dopisać „Dawka 0 mg we wpisach od DD.MM.RRRR.”. (c) dla każdego zapisu przerwy: „Leczenie przerwane we wpisach od DD.MM.RRRR.”. (d) przy „+ Kontynuacja” podpowiedź, że przerwę wpisuje się jako „0 mg” albo „odstawiono”. (e) w przerwie bez częstości | do decyzji właściciela |
+| Z45 | (Wydzielone z Z41; właściciel tego nie zatwierdzał.) Zdanie „ChPL nie zaleca u młodzieży dawek większych niż 2,4 mg na tydzień.” widzi w Karcie też dorosły na 7,2 mg, który zaczął Wegovy przed 18. urodzinami | to zdanie tylko wtedy, gdy przy ostatnim wpisie pacjent miał mniej niż 18 lat | do decyzji właściciela |
+| Z46 | (Znalezione przy P-OTYLOSC-SAXENDA-18; zgoda z 2026-12-28 tego nie obejmuje.) Kryterium „BMI lub Z-score BMI” Saxendy, miejsca bez zmian. (a) Po 18. urodzinach Karta pisze „zmiany bmiSDS nie policzono”, ale nie mówi, dlaczego. (b) Przy niższej dawce („Dawki 3,0 mg nie osiągnięto — ocenia lekarz”) po 18. urodzinach nie mówi, że zmiany bmiSDS nie policzono. (c) Przed 18. urodzinami, gdy bmiSDS brakuje (nie wczytał się silnik BMI albo wpis nie ma wieku), Karta pisze „wg ChPL odstawić i ponownie ocenić” na podstawie samego BMI. (d) Gdy w kartotece nie ma płci, bmiSDS leczenia otyłości liczy się na siatce dziewcząt, bez słowa o tym | (a) dopisać w opisie: „Po 18. urodzinach aplikacja nie liczy bmiSDS.”. (b) w opisie po zmianie BMI: „zmiany bmiSDS nie policzono”. (c) ten sam tytuł co po 18. urodzinach. (d) bez płci nie liczyć bmiSDS i poprosić o jej uzupełnienie; przedtem sprawdzić inne miejsca, które korzystają z tego silnika | do decyzji właściciela |
 
 ### Zadania poza planem (przyjęte 2026-12-16)
 
@@ -1798,7 +1872,8 @@ ChPL (Z10). Na pytanie prawne z DO2 (d) odpowiada prawnik albo właściciel.
   przebiegu, cofnięciu tego usunięcia i unieważnieniu; w etapach 5 i 6 test, że listy pokazują zmianę od razu.
 - **DO17** — werdykt Mysimby w Karcie między 16. tygodniem a rokiem (dopisana 2026-12-16, przegląd PR #1321). Od 16.
   tygodnia Karta ocenia ostatni pomiar względem Włączenia progiem 5% z nakazem odstawienia („Odpowiedź niewystarczająca
-  — wg ChPL odstawić i ponownie ocenić”). Po roku to reguła z ChPL pkt 4.2 w brzmieniu przyjętym w PR #1321 („nie
+  — wg ChPL odstawić i ponownie ocenić”; od P-OTYLOSC-WIEK-WLACZENIA „Odpowiedź niewystarczająca — wg ChPL
+  odstawić”). Po roku to reguła z ChPL pkt 4.2 w brzmieniu przyjętym w PR #1321 („nie
   utrzymano utraty”). Werdykt zapada jednak także między 16. tygodniem a rokiem u pacjenta, który próg po 16 tygodniach
   spełnił, a potem przybrał; ChPL przewiduje w tym okresie weryfikację raz w roku, nie nakaz odstawienia. To działanie
   sprzed PR #1321, przez ten PR niezmienione (sprawdzone na module przed zmianą i po niej: 16 tyg./−6% → pass; 20, 30 i

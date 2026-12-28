@@ -1,18 +1,21 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { karta, kartaOtylosci, otworz, paski, widokKarty, zapisz } from '../support/karta-leczenie.mjs';
-import { MYSIMBA_111, NIZSZA, PRZERWA, PRZERWA_WCZESNA, PUSTE, Z32_A, Z32_B, ZMNIEJSZENIE, ZMNIEJSZENIE_DOROSLY, ZMNIEJSZENIE_KONIEC, ZMNIEJSZENIE_WCZESNE, ocena, postepy } from '../support/otylosc-ocena-od-dawki.mjs';
+import { MYSIMBA_111, NIZSZA, OD_17_SAXENDA, OD_17_SAXENDA_3, OD_17_WEGOVY, PRZERWA, PRZERWA_MYSIMBA, PRZERWA_PO_PROGU, PRZERWA_WCZESNA, PUSTE, Z32_A, Z32_B, ZMNIEJSZENIE, ZMNIEJSZENIE_DOROSLY, ZMNIEJSZENIE_KONIEC, ZMNIEJSZENIE_WCZESNE, ocena, postepy, wykresDawki } from '../support/otylosc-ocena-od-dawki.mjs';
 
 // P-OCENA-OD-DAWKI (Z32, przyjęte przez właściciela 2026-12-23) na PRAWDZIWEJ stronie (komputer). ChPL ocenia odpowiedź po
 // 12 tygodniach dawki podtrzymującej, a Karta liczyła je od końca zwiększania dawki wg schematu. Każdy z tych pacjentów miał
 // więc „odstawić”, choć tych 12 tygodni nie było. OD-6–OD-8: 12 tygodni było, ale dawkę potem zmniejszono — decyduje lekarz,
 // a Karta podaje wynik tamtego okresu. OD-9: Mysimba czeka na pełne 112 dni (decyzja właściciela 2026-12-24). OD-10: tak samo, gdy
 // dawkę zmniejszono przed terminem ze schematu. OD-11 i OD-12: „0 mg” to przerwa w leczeniu, a nie niższa dawka.
+// OD-13 (P-OTYLOSC-PRZERWA): próg osiągnięty, ale trwa przerwa — Karta nie pisze „kontynuować leczenie”, a wykres pokazuje przerwę.
 // Dane wyłącznie FIKCYJNE; sejf zakładany w teście.
 test.use({ serviceWorkers: 'block' });
 test.setTimeout(150_000);
 
 const ZALECENIE = /odstawić|kontynuować/;
 const ODSTAWIC = 'Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić';
+// Od P-OTYLOSC-WIEK-WLACZENIA (Z38) u dorosłych bez „i ponownie ocenić”: ChPL mówi o tym tylko u dzieci i młodzieży.
+const ODSTAWIC_DOROSLY = 'Odpowiedź niewystarczająca — wg ChPL odstawić';
 
 /** Wpis „+ Kontynuacja” z masą i wzrostem; dawka zostaje podpowiedziana z poprzedniego wpisu, chyba że podano inną. */
 async function kontynuacja(page, { data, masa, wzrost, dawka, podpowiedz, razem }) {
@@ -186,8 +189,8 @@ test.describe('Mysimba, 112. dzień od Włączenia (27.04.2026)', () => {
 
     await kontynuacja(page, { data: '2026-04-27', masa: '105,6', wzrost: '170', podpowiedz: '4 tabl.', razem: 3 });
     const po = await ocena(page);
-    expect(po.tytul).toBe(ODSTAWIC);
-    expect(po.pigulka).toBe('✗ wg ChPL odstawić i ponownie ocenić');
+    expect(po.tytul).toBe(ODSTAWIC_DOROSLY);
+    expect(po.pigulka).toBe('✗ wg ChPL odstawić');
     expect(po.opis).toContain('Osiągnięto −4,0% (masa ciała) po 16 tyg.');
   });
 });
@@ -223,6 +226,48 @@ test.describe('przerwa w leczeniu („0 mg”)', () => {
       expect(await postepy(page)).toContain('Punkt oceny wg ChPL: 27.04.2026, 16. tydzień leczenia — 12 tyg. od wpisu z dawką 3,0 mg (02.02.2026).');
     });
   });
+  test.describe('próg osiągnięty, wizyta 17.08.2026', () => {
+    test.use({ chwila: '2026-08-17T12:00:00Z' });
+    test('OD-13: „ocenia lekarz”, a linia dawki schodzi do zera; powrót do 3,0 mg — „kontynuować leczenie” i linia wraca', async ({ page }) => {
+      await otworz(page);
+      await karta(page, await zapisz(page, PRZERWA_PO_PROGU));
+      const o = await ocena(page);
+      const zdanie = 'Osiągnięto −6,0% (masa ciała) po 28 tyg. od Włączenia · próg ChPL: redukcja początkowej masy ciała ≥5% po 12 tyg. stosowania dawki 3,0 mg/dobę — inaczej leczenie należy przerwać.';
+      expect(o.tytul).toBe('Próg osiągnięty, leczenie przerwane — ocenia lekarz');
+      expect(o.pigulka).toBe('⚖️ przerwa — ocenia lekarz');
+      expect(o.opis).toBe(`${zdanie} Dawka 0 mg we wpisach od 22.06.2026.`);
+      expect(o.linia).toBe(`⚖️${o.tytul}${zdanie}Szczegóły oceny`);
+      expect(o.dawka).toEqual(['Aktualna dawka', '0 mg', '1×/dobę · od 22.06.2026']);
+      const w = await wykresDawki(page), os = Math.max(...w.linia.map(([, y]) => y));
+      expect(w.dawki).toEqual(['0,6 mg', '3 mg', '3 mg', '0 mg', '0 mg']);
+      expect(w.linia.slice(-3).map(([, y]) => y), 'zero od pierwszego do ostatniego wpisu „0 mg”').toEqual([os, os, os]);
+      expect(w.zachodza).toEqual([]);
+
+      await kontynuacja(page, { data: '2026-08-17', masa: '112,8', wzrost: '175', dawka: '3,0 mg', podpowiedz: '0 mg', razem: 6 });
+      expect((await ocena(page)).tytul).toBe('Odpowiedź wystarczająca — kontynuować leczenie');
+      const po = await wykresDawki(page), pelna = po.linia[2][1];
+      expect(po.dawki).toEqual(['0,6 mg', '3 mg', '3 mg', '0 mg', '0 mg', '3 mg']);
+      expect(po.linia.slice(-2).map(([, y]) => y), 'powrót do poziomu 3 mg w dniu wpisu').toEqual([Math.max(...po.linia.map(([, y]) => y)), pelna]);
+      expect(po.linia[po.linia.length - 1][0]).toBe(po.linia[po.linia.length - 2][0]);
+    });
+  });
+  test.describe('Mysimba, próg nieosiągnięty, wizyta 14.09.2026', () => {
+    test.use({ chwila: '2026-09-14T12:00:00Z' });
+    test('OD-13, Mysimba: „odstawiono” i „0 tabl.” to przerwa — „ocenia lekarz” zamiast „odstawić”, a linia dawki schodzi do zera', async ({ page }) => {
+      await otworz(page);
+      await karta(page, await zapisz(page, PRZERWA_MYSIMBA));
+      const o = await ocena(page);
+      expect(o.tytul).toBe('Próg nieosiągnięty, leczenie przerwane — ocenia lekarz');
+      expect(o.pigulka).toBe('⚖️ przerwa — ocenia lekarz');
+      expect(o.opis).toMatch(/^Osiągnięto −3,0% \(masa ciała\) po 36 tyg\. · próg ChPL: .*\. Dawka 0 mg we wpisach od 22\.06\.2026\.$/);
+      for (const tekst of [o.tytul, o.pigulka]) expect(tekst).not.toMatch(ZALECENIE);
+      expect(o.dawka.slice(0, 2)).toEqual(['Aktualna dawka', '0 tabl.']);
+      expect(o.dawka[2]).toContain('od 22.06.2026');
+      const w = await wykresDawki(page), os = Math.max(...w.linia.map(([, y]) => y));
+      expect(w.dawki).toEqual(['1 mg', '4 mg', '4 mg', '0 mg', '0 mg']);
+      expect(w.linia.slice(-3).map(([, y]) => y), 'zero od „odstawiono” do „0 tabl.”').toEqual([os, os, os]);
+    });
+  });
   test.describe('przed upływem 12 tygodni, wizyta 27.04.2026', () => {
     test.use({ chwila: '2026-04-27T12:00:00Z' });
     test('OD-12: „za wcześnie”, a Karta i „Postępy” mówią o przerwie tym samym zdaniem', async ({ page }) => {
@@ -234,5 +279,47 @@ test.describe('przerwa w leczeniu („0 mg”)', () => {
       for (const tekst of [o.tytul, o.pigulka, o.linia]) expect(tekst).not.toMatch(ZALECENIE);
       expect(await postepy(page)).toContain('Punktu oceny wg ChPL nie postawiono: leczenie przerwano (ostatnia dawka: 0 mg). 12 tyg. liczy się od powrotu do dawki 3,0 mg.');
     });
+  });
+});
+
+// P-OTYLOSC-WIEK-WLACZENIA (Z37, przyjęte przez właściciela 2026-12-24): leczenie włączone w wieku 17 lat, pacjent jest już dorosły.
+// Karta i „Postępy” pokazują to samo kryterium ChPL i ten sam termin; dotąd „Postępy” brały kryterium dorosłych.
+test.describe('włączone w wieku 17 lat, wizyta po 18. urodzinach (20.07.2026)', () => {
+  test.use({ chwila: '2026-07-20T12:00:00Z' });
+  test('OD-14: Wegovy — „Postępy” podają termin oceny i zdanie dla młodzieży, a Karta ocenę z BMI', async ({ page }) => {
+    await otworz(page);
+    await karta(page, await zapisz(page, OD_17_WEGOVY));
+    const o = await ocena(page);
+    expect(o.tytul).toBe(ODSTAWIC);
+    expect(o.pigulka).toBe('✗ wg ChPL odstawić i ponownie ocenić');
+    expect(o.opis).toContain('Osiągnięto −3,0% (BMI) po 12 tyg. stosowania dawki podtrzymującej');
+
+    const p = await postepy(page);
+    expect(p).toContain('Punkt oceny wg ChPL: 20.07.2026, 28. tydzień leczenia — 12 tyg. od wpisu z dawką 2,4 mg (27.04.2026).');
+    expect(p).toContain('ocena wg ChPL od 20.07.2026 (28. tydz.)');
+    expect(p).toContain('Młodzież: leczenie należy przerwać i poddać ocenie, jeśli nie stwierdzono zmniejszenia BMI o co najmniej 5% po 12 tyg. stosowania dawki 2,4 mg (lub maks. tolerowanej) — ChPL, pkt 4.1.');
+    expect(p).not.toContain('Dorośli: ChPL nie podaje progu skuteczności');
+  });
+  test('OD-15: Saxenda, BMI i masa −4,5% — próg 4% BMI w Karcie i w „Postępach”, a nie 5% masy', async ({ page }) => {
+    await otworz(page);
+    await karta(page, await zapisz(page, OD_17_SAXENDA));
+    const o = await ocena(page);
+    expect(o.tytul).toBe('Odpowiedź wystarczająca — kontynuować leczenie');
+    expect(o.opis).toContain('próg ChPL: redukcja BMI lub Z-score BMI o ≥4% po 12 tyg. dawki 3,0 mg/d');
+
+    const p = await postepy(page);
+    expect(p).toContain('Młodzież 12–17 lat: leczenie należy przerwać i poddać ocenie, jeśli nie stwierdzono zmniejszenia BMI lub Z-score BMI o co najmniej 4% po 12 tyg. stosowania dawki 3,0 mg/dobę');
+    expect(p).toContain('Punkt oceny wg ChPL: 27.04.2026, 16. tydzień leczenia — 12 tyg. od wpisu z dawką 3,0 mg (02.02.2026).');
+    expect(p).not.toContain('Dorośli: leczenie należy przerwać');
+  });
+  // P-OTYLOSC-SAXENDA-18 (Z41, przyjęte przez właściciela 2026-12-28): dotąd „wg ChPL odstawić i ponownie ocenić”.
+  test('OD-16: Saxenda, BMI −3,0% — zmiany bmiSDS nie policzono, więc „ocenia lekarz” zamiast „odstawić”', async ({ page }) => {
+    await otworz(page);
+    await karta(page, await zapisz(page, OD_17_SAXENDA_3));
+    const o = await ocena(page);
+    expect(o.tytul).toBe('Próg BMI nieosiągnięty, zmiany bmiSDS nie policzono — ocenia lekarz');
+    expect(o.pigulka).toBe('⚖️ ocenia lekarz');
+    expect(o.linia).toContain('Próg BMI nieosiągnięty, zmiany bmiSDS nie policzono — ocenia lekarz');
+    expect(o.opis).toContain('BMI: −3,0% po 24 tyg. stosowania dawki podtrzymującej. ChPL: BMI lub Z-score BMI o ≥ 4%.');
   });
 });

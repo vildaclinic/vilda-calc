@@ -293,7 +293,9 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     pomiarami. Nie dotyczy to punktów GH.
     Granica: dotyczy to tylko pomiarów, które pojawiają się w tabeli spożycia przy
     tym dodaniu, czyli nowego pacjenta. Gdy wizyta ma już wczytaną historię
-    spożycia (także pustą), ten sam pomiar zostaje dwa razy. Zmieni to osobna,
+    spożycia (także pustą), ten sam pomiar dodany przyciskiem zostaje dwa razy,
+    a wpisany w pusty wiersz okna nie podwaja się i nie łączy wierszy
+    (P-SPOZYCIE-PUSTY-WIERSZ). Zmieni to osobna,
     przyjęta zmiana: okno od razu pokaże pomiary z „Wzrastania”.
     Szczegóły są w sekcjach „K13” i „K13 w Karcie pacjenta” przy P-PRO-HISTORY
     w ALGORITHMS.md. Różnicę kopii w wizycie osoby dorosłej opisuje
@@ -394,8 +396,10 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     z taką samą kopią wpisaną ponownie lub poprawioną i przejmuje jej identyfikator.
     Dwa różne identyfikatory nadane przy wpisaniu lub poprawce to nadal dwa pomiary.
     Punkt leczenia GH, historia spożycia i bieżący pomiar muszą po połączeniu wskazywać
-    pomiar, który został, także przy zapisie na wersji zmienionej w międzyczasie. Przy różnicy wartości, dnia, wieku kostnego albo komentarza
-    zostaw oba. Dawne wersje obu kart zostają
+    pomiar, który został, także przy zapisie na wersji zmienionej w międzyczasie. Dzień badania, wiek kostny albo komentarz
+    może mieć tylko jedna strona i wtedy zostaje. Przy różnicy wartości, dwóch różnych dniach, wiekach kostnych albo
+    komentarzach zostaw oba. Zapis z formularza otwartego przed scaleniem nie może usunąć wieku kostnego,
+    komentarza ani pomiaru ze wspólnej karty. Dawne wersje obu kart zostają
     bez zmian. Kart połączonych przed tą zmianą nie poprawiaj.
     Reguła: P-LACZENIE-POMIAROW w ALGORITHMS.md.
 
@@ -413,6 +417,36 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     wpisy, gdy tego nie sprawdzono: lekarz mógłby wpisać zapisaną wizytę drugi raz.
     Nadal obowiązują pkt 14, 17, 18 i 19.
     Reguła: P-WIZYTA-F5-DWA-OKNA w ALGORITHMS.md.
+45. **Korekta wieku kostnego w Historii (23.12.2026, decyzje właściciela a)–k)
+    w ALGORITHMS.md; szczegóły l)–u) przyjęte 24.12.2026).** W wersji PRO
+    „Edytuj” w Historii Karty pacjenta może zmienić albo usunąć także wiek kostny
+    pomiaru, na zasadach z pkt 26. Wiek kostny punktu
+    leczenia GH poprawia się przy punkcie (pkt 1 i 2). Wynik „ostatni znany”
+    w karcie jest kopią pomiaru: po korekcie, „Usuń pomiar” albo „Przyjmij dane
+    z bazy” zmienia się albo znika razem z nim. Dawną wartość bez daty badania
+    aplikacja przypisuje przy odczycie do pierwszego pomiaru z tą liczbą, a gdy
+    nie stoi przy żadnym, do wizyty, w której ją zapisano (decyzja k). To
+    założenie, więc oznaczaj je („daty badania nie zapisano”) i nie zapisuj go do
+    karty jako potwierdzonej daty. Kopii tej liczby nie zamieniaj w badania. Inny
+    pomiar wskazuje lekarz przyciskiem „To badanie jest z tego pomiaru” albo
+    wpisując wynik przy pomiarze; poprawka wieku albo daty pomiaru nie jest
+    potwierdzeniem. Dawna liczba, którą ma tylko bieżąca wizyta, jest zastępowana
+    nowym wynikiem jak każda inna wartość pola. Okno „+ Nowy pomiar” i „Scal
+    pacjentów” zachowują wiek, przy którym oznaczono wynik, i nie przypisują go
+    nowej wizycie. „Scal pacjentów” dopisuje do historii karty docelowej pomiar
+    ostatniej wizyty karty źródłowej, a pomiar, który ta karta już ma, tylko uzupełnia;
+    różnych wartości nie nadpisuje. Sama wizyta zostaje w karcie bez zmian. Zapis tej wiedzy to pole `undated`
+    w `advanced.boneAgeContext` (wartość, miesiąc zapisu, spis pomiarów z tą
+    liczbą, pierwszy z nich i pomiary wskazane). Pole jest dodatkowe:
+    starsze zapisy go nie mają i nadal się czytają, nowa wersja go nie usuwa. Odczyt
+    ani ostrzeżenie o dwóch różnych wartościach nie zmieniają zapisu; o wartości
+    rozstrzyga lekarz. Poprzednia treść wizyty nadal nie jest przechowywana (R-14).
+    Reguła: P-WIEK-KOSTNY-ODCZYT w ALGORITHMS.md.
+46. **Poprawka poprzedniej wizyty z innego urządzenia (28.12.2026,
+    P-GH-KOREKTA-WIZYTY).** Poprawka wzrostu, masy albo wieku zapisana w wizycie,
+    z której otwarto następną, nie może zniknąć bez pytania, także gdy pomiar
+    pokazuje tylko punkt leczenia GH. Zapis następnej wizyty podaje obie wartości
+    i wybiera lekarz. Punktu leczenia GH ani poprzedniej wizyty ten wybór nie zmienia.
 
 ## 3. Reguły do brania pod uwagę
 

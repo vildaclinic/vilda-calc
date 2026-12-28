@@ -77,8 +77,8 @@
   <link rel="stylesheet" href="ios26-v2.css?v=27" />
   <link rel="stylesheet" href="style.css?v=102" />
   <link rel="stylesheet" href="sidebar.css" />
-  <link href="vilda_chrome.css?v=75" rel="stylesheet">
-  <link href="vilda_lab_assessment_ui.css?v=13" rel="stylesheet">
+  <link href="vilda_chrome.css?v=76" rel="stylesheet">
+  <link href="vilda_lab_assessment_ui.css?v=14" rel="stylesheet">
   <link href="vilda_lab_puberty_ui.css?v=7" rel="stylesheet">
   <link href="vilda_hormone_lifespan.css?v=7" rel="stylesheet">
   <link href="vilda_amh_age_reference_ui.css?v=1" rel="stylesheet">
@@ -97,7 +97,7 @@
   <script src="vilda_schowek.js?v=5"></script>
   <script src="vilda_persistence_adapter.js?v=51"></script>
 <script src="vilda_reminders_privacy.js?v=1"></script>
-  <script src="vilda_session_bridge.js?v=373"></script>
+  <script src="vilda_session_bridge.js?v=385"></script>
   <script src="vilda_init.js?v=6"></script>
   <script src="vilda_deps.js?v=98"></script>
   <script>
@@ -134,7 +134,7 @@
 
   <link href="inline_przelicznik_jednostek_00.css?v=20" rel="stylesheet">
 
-  <script src="vilda_chrome.js?v=470"></script>
+  <script src="vilda_chrome.js?v=482"></script>
   <script src="lucide.min.js?v=1" defer></script>
   <script defer src="vilda_frame_sync.js?v=6"></script>
   <link rel="stylesheet" href="vilda_phone_landscape.css?v=2">
@@ -551,7 +551,7 @@
   <script src="vilda_female_tt_infant_upper_ui.js?v=1"></script>
   <script src="vilda_male_e2_age.js?v=2"></script>
   <script src="vilda_male_e2_age_ui.js?v=2"></script>
-  <script src="lab_pin_result.js?v=25"></script>
+  <script src="lab_pin_result.js?v=26"></script>
   <script src="vilda_lab_history.js?v=9"></script>
   <script src="lab_history_strip.js?v=7"></script>
   <script src="vilda_lab_packages.js?v=23"></script>
@@ -844,37 +844,38 @@
       }
       return context;
     }
+    function readSingleMeasurementContext(analyte) {
+      if (!['testosterone_total', 'lh'].includes(analyte)) return {};
+      syncPatientIdentity();
+      var known = Object.assign({}, testosteroneMeasurementContext || {});
+      if (analyte === 'lh') {
+        // Reuse positive current-person treatment facts, never another
+        // sample's assay, material, protocol, date or demographic context.
+        var treatment = {}, patient = getEffectivePatient();
+        var currentKnown = !known.sampleDateISO && [undefined, null, '', 'current-patient'].includes(known.contextBasis);
+        [patient && patient.treatment, currentKnown && known.treatment].forEach(function (source) {
+          if (!source || typeof source !== 'object') return;
+          ['gnrha', 'sexSteroids', 'cocp', 'exogenousTestosterone'].forEach(function (key) {
+            if (source[key] === true || source[key] === 'yes') treatment[key] = 'yes';
+          });
+          if (source.context === 'hormonal') treatment.context = 'hormonal';
+        });
+        return { treatment: treatment };
+      }
+      // Reuse an explicit pregnancy selection made for this same patient in
+      // the existing cycle control. Do not turn an unknown history into no.
+      // Preserve a conflicting reported no so the engine can disclose it.
+      if (localOverride && /^pregnancy_t[123]$/.test(localOverride.cycle_phase || '')) {
+        known.reproductiveContext = 'pregnancy';
+        if (![true, false, 'yes', 'no'].includes(known.pregnancy)) known.pregnancy = 'yes';
+      }
+      return known;
+    }
     var pubertyUI = window.VildaLabPubertyUI && window.VildaLabPubertyUI.mount({
       document: document,
       persistence: persistence,
       readPatientContext: readPubertyPatientContext,
-      readMeasurementContext: function (analyte) {
-        if (!['testosterone_total', 'lh'].includes(analyte)) return {};
-        syncPatientIdentity();
-        var known = Object.assign({}, testosteroneMeasurementContext || {});
-        if (analyte === 'lh') {
-          // Reuse positive current-person treatment facts, never another
-          // sample's assay, material, protocol, date or demographic context.
-          var treatment = {}, patient = getEffectivePatient();
-          var currentKnown = !known.sampleDateISO && [undefined, null, '', 'current-patient'].includes(known.contextBasis);
-          [patient && patient.treatment, currentKnown && known.treatment].forEach(function (source) {
-            if (!source || typeof source !== 'object') return;
-            ['gnrha', 'sexSteroids', 'cocp', 'exogenousTestosterone'].forEach(function (key) {
-              if (source[key] === true || source[key] === 'yes') treatment[key] = 'yes';
-            });
-            if (source.context === 'hormonal') treatment.context = 'hormonal';
-          });
-          return { treatment: treatment };
-        }
-        // Reuse an explicit pregnancy selection made for this same patient in
-        // the existing cycle control. Do not turn an unknown history into no.
-        // Preserve a conflicting reported no so the engine can disclose it.
-        if (localOverride && /^pregnancy_t[123]$/.test(localOverride.cycle_phase || '')) {
-          known.reproductiveContext = 'pregnancy';
-          if (![true, false, 'yes', 'no'].includes(known.pregnancy)) known.pregnancy = 'yes';
-        }
-        return known;
-      },
+      readMeasurementContext: readSingleMeasurementContext,
       onPatientChange: function () { if (isPubertySubstance(currentSubstance)) valueEl.value = ''; },
       onAssessmentPreview: function (evaluation) {
         // Reapply only an active infant presentation after the live pin render.
@@ -1179,7 +1180,8 @@
     function ownsMeasurement(sample) {
       return !!sample && sample === singleMeasurement && currentPatientIdentity() === sample.patientId
         && sample.scope !== null && measurementScope() === sample.scope
-        && sample.substance === currentSubstance && sample.raw === valueEl.value;
+        && sample.substance === currentSubstance && sample.raw === valueEl.value
+        && String(substanceEl.value).trim() === currentSubstance.label_pl;
     }
     function discardMeasurement() {
       singleMeasurement = null;
@@ -1188,7 +1190,28 @@
       window.VildaLabPinResult?.clearMeasurement?.();
       if (typeof toastEl !== 'undefined' && toastEl) { toastEl.textContent = ''; toastEl.classList.remove('is-visible'); }
     }
+    // LAB-PAMIEC: ręczna korekta wieku, płci, stadium i cyklu dotyczy wizyty, w której ją wpisano. Zakończenie albo
+    // otwarcie wizyty (także tej samej osoby) ją usuwa; wpisany wynik i jego powiązanie z wizytą zostają bez zmian.
+    function visitEpoch() {
+      try {
+        var shell = window.frameElement?.classList.contains('app-pane') && window.parent.VildaShell;
+        return shell?.getVisitEpoch ? shell.getVisitEpoch() : 0;
+      } catch (_) { return 0; }
+    }
+    var localVisitEpoch = visitEpoch();
+    function dropPatientCorrections() {
+      resetLocalPatientOverride();
+      if (pubertyUI) pubertyUI.reset();
+    }
+    function syncVisitCorrections() {
+      var epoch = visitEpoch();
+      if (epoch === localVisitEpoch) return;
+      localVisitEpoch = epoch;
+      dropPatientCorrections();
+      dropPackageCorrections();
+    }
     function syncPatientIdentity() {
+      if (typeof syncVisitCorrections === 'function') syncVisitCorrections();
       var next = currentPatientIdentity(), scope = measurementScope();
       if (localOverrideIdentity === next && localMeasurementScope === scope) return false;
       localOverrideIdentity = next;
@@ -1200,6 +1223,7 @@
       lifespanCurrentSex = null;
       testosteroneMeasurementContext = {};
       resetLocalPatientOverride();
+      if (typeof dropPackageCorrections === 'function') dropPackageCorrections();
       discardMeasurement();
       if (typeof resetSampleFields === 'function') resetSampleFields();
       if (lifespanUI) lifespanUI.clear();
@@ -1804,18 +1828,30 @@
     // Pin the ordinary patient reference, independent of the chart's selected
     // lines, zoom or sex-comparison mode. Reuse the exact current context; the
     // modal then owns a detached copy and never recalculates a saved reference.
-    function captureHormoneReference(result) {
+    // sample: { state } — odniesienie dla wieku w dniu badania (captureDatedResult). Bez przerysowania strony:
+    // kontekst widoczny w formularzu zostaje, zmienia się wyłącznie wiek w kopii.
+    function captureHormoneReference(result, sample) {
       if (!result || result.testKey !== 'amh') return;
       var snapshot = window.VildaHormoneReferenceSnapshot;
       var engine = window.VildaHormoneLifespanReference;
       var data = window.VildaHormoneLifespanData;
       if (!snapshot || !engine || !data) throw new Error('Hormone reference module unavailable');
-      renderResults(currentSubstance);
+      if (!sample) renderResults(currentSubstance);
       var context = lastLifespanContext;
       if (!context || context.analyte !== 'amh' || !currentSubstance || currentSubstance.id !== 'amh'
         || context.identityKey !== result.patientId || currentPatientIdentity() !== result.patientId
         || String(valueEl.value).trim() !== result.raw || unitEl.value !== result.unit) {
         return snapshot.unavailable('reference_context_changed');
+      }
+      if (sample) {
+        var source = packageSampleAdjust(readPubertyPatientContext(), sample.state);
+        var aged = lifespanAgeFor(source, false), known = aged.resolved && aged.resolved.status === 'known';
+        context = Object.assign({}, context, {
+          ageYears: known ? aged.resolved.lowerYears : null,
+          ageUpperYears: known ? aged.resolved.upperYears : null,
+          ageUpperInclusive: known && aged.resolved.upperInclusive === true,
+          ageLabel: known ? lifespanAgeLabel(aged.resolved, aged.input) : ''
+        });
       }
       var conversions = data.patientPointData.unitConversions.amh;
       var factor = conversions.factors[result.unit];
@@ -1835,14 +1871,14 @@
         capturedAtISO: new Date().toISOString() });
     }
     if (window.VildaLabPinResult && window.VildaLabPinResult.setHormoneReferenceProvider) {
-      window.VildaLabPinResult.setHormoneReferenceProvider(captureHormoneReference);
+      window.VildaLabPinResult.setHormoneReferenceProvider(function (result) { return captureHormoneReference(result); });
     }
 
     // Decyzja 6.3 (LAB-HISTORIA): przypięcie zapisuje zakres, którego ta strona właśnie użyła dla wyniku —
     // te same selectRange i evaluate z tym samym kontekstem pacjenta co pasek normy i status wyniku.
     // LH, FSH, inhibina B i testosteron mają zapis oceny, AMH — odniesienia; dla nich nic się tu nie dokłada.
     // Ten sam warunek nazywa ownAssessmentKind (pakiet badań pyta o niego przez VildaLabConverterRuntime).
-    function captureLabRange(result) {
+    function captureLabRange(result, sample) {
       var snapshot = window.VildaLabRangeSnapshot;
       if (!result || !currentSubstance || result.testKey !== currentSubstance.id) return undefined;
       if (isPubertySubstance(currentSubstance) || currentSubstance.id === 'amh') return undefined;
@@ -1850,7 +1886,7 @@
       if (String(valueEl.value).trim() !== result.raw || unitEl.value !== result.unit) {
         return snapshot.unavailable('range_context_changed');
       }
-      var patient = getEffectivePatient();
+      var patient = getEffectivePatient(sample);
       var range = Conv.selectRange(currentSubstance, patient);
       if (!range) return undefined;
       var unitDef = null, row = null;
@@ -1872,7 +1908,10 @@
       });
     }
     if (window.VildaLabPinResult && window.VildaLabPinResult.setRangeProvider) {
-      window.VildaLabPinResult.setRangeProvider(captureLabRange);
+      window.VildaLabPinResult.setRangeProvider(function (result) { return captureLabRange(result); });
+    }
+    if (window.VildaLabPinResult && window.VildaLabPinResult.setDatedProvider) {
+      window.VildaLabPinResult.setDatedProvider(captureDatedResult);
     }
 
     // ID substancji, dla których proponujemy link do steroidy.html
@@ -2392,7 +2431,9 @@
      * Łączy dane z sharedUserData z lokalnym override. Override ma priorytet
      * dla każdego pola, gdy nie jest puste/null. Dolicza life_stage z wieku.
      */
-    function getEffectivePatient() {
+    // sample: { state, tanner } — ten sam pacjent w wieku z dnia badania (captureDatedResult); tanner null,
+    // gdy stadium nie potwierdzono dla tego dnia. Bez argumentu: pacjent widoczny w formularzu.
+    function getEffectivePatient(sample) {
       syncPatientIdentity();
       var shared = readPatientFromShared() || {};
       var p = {
@@ -2407,6 +2448,10 @@
         test_protocol: measurementCtx.test_protocol || null,
         method: measurementCtx.method || null
       };
+      if (sample) {
+        p.age = sample.state.age.years + sample.state.age.months / 12;
+        p.tanner = sample.tanner;
+      }
       if (typeof p.age === 'number') {
         p.life_stage = p.age >= 18 ? 'adult' : 'pediatric';
       } else if (typeof p.tanner === 'number') {
@@ -2435,7 +2480,7 @@
       // P-WIEK-NOWY-POMIAR: wczytany pacjent bez wieku z żadnego źródła — opis i podpowiedź mówią to wprost.
       p._age_missing = typeof p.age !== 'number' && !!currentPatientIdentity();
       if (typeof currentSubstance !== 'undefined' && currentSubstance && currentSubstance.id === 'estradiol') {
-        var e2Source = readPubertyPatientContext();
+        var e2Source = sample ? packageSampleAdjust(readPubertyPatientContext(), sample.state) : readPubertyPatientContext();
         var e2Age = e2Source.sourceStatus === 'ready' && lifespanLegacyAge(e2Source).resolved;
         // E2 needs the same current-person and complete-age carrier as the
         // educational cards. A year/month is never promoted to an exact day.
@@ -2555,6 +2600,15 @@
     var packageSampleRequestISO = null, packageSampleTodayISO = null, packageSampleEffectiveISO = null;
     var packageSampleCurrent = { mode: 'today', dateISO: null }, packageSampleConfirmed = null;
     var packageSampleStageStatus = 'none', packageSampleCard = null, packageSampleAutoTried = null;
+    // Pakiet ma własny wybór „Cykl / menopauza” i potwierdzenie stadium. Wpisane wyniki pakietu zostają.
+    function dropPackageCorrections() {
+      packagePubertyCycle = 'unknown';
+      packageSampleConfirmed = null;
+      packageSampleAutoTried = null;
+      if (!packagePubertyUI) return;
+      try { packagePubertyUI.reset(); } catch (_) { /* kontekst wczyta się od nowa */ }
+      packagePubertyListeners.slice().forEach(function (listener) { try { listener(); } catch (_) { /* pakiet odświeży się sam */ } });
+    }
     function packageISODate(value) {
       var match = typeof value === 'string' && /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
       if (!match) return null;
@@ -2582,8 +2636,9 @@
     }
     // mode: 'today' (pobranie dziś albo data niepoprawna), 'dated' (ocena w dniu pobrania),
     // 'no-birth-date' (brak daty urodzenia — dotychczasowa zasada), 'before-birth' (data sprzed urodzenia).
-    function packageSampleState(context) {
-      var today = packageISODate(packageSampleTodayISO), date = packageISODate(packageSampleRequestISO);
+    // dateISO, todayISO: dzień badania z okna przypięcia; bez nich — data pobrania pakietu.
+    function packageSampleState(context, dateISO, todayISO) {
+      var today = packageISODate(todayISO || packageSampleTodayISO), date = packageISODate(dateISO || packageSampleRequestISO);
       if (!today || !date || date.time >= today.time) return { mode: 'today', dateISO: null };
       var state = { mode: 'no-birth-date', dateISO: date.iso, daysAgo: Math.round((today.time - date.time) / 86400000),
         today: context && context.sourceStatus === 'ready' ? packageAgeParts(context.ageYears, context.ageMonths) : null };
@@ -2612,29 +2667,37 @@
     }
     // Pacjent „w dniu pobrania” dla niewidocznej instancji formularza. Nie zmienia danych pacjenta ani
     // pojedynczego badania: to kopia kontekstu z wiekiem z dnia pobrania.
-    function packageSampleAdjust(context) {
-      var state = packageSampleState(context);
+    function packageSampleAdjust(context, given) {
+      var state = given || packageSampleState(context);
       if (state.mode !== 'dated' || !state.age) return context;
       var next = Object.assign({}, context);
       next.ageYears = state.age.years;
       next.ageMonths = state.age.months;
-      // Wiek w dniach (noworodek, minipokwitanie) cofa się o liczbę dni od pobrania. Wiek kalendarzowy „na dziś”
+      // Wiek w dniach (noworodek, minipokwitanie) liczy się na dzień pobrania. Wiek kalendarzowy „na dziś”
       // i ogony wykresowe nie mają odpowiednika dla dawnej próbki — silnik pracuje wtedy na latach i miesiącach.
       delete next.infantLhChronologicalAge;
       delete next.infantTtChronologicalAge;
       if (context.neonatalAge) {
         var days = context.neonatalAge.postnatalDays, neonatal = { postnatalDays: null, gestationalDays: context.neonatalAge.gestationalDays || null };
-        // Przedział dni zachowuje szerokość (daty kalendarzowe dają [d−1, d]); dolna granica nie schodzi poniżej dnia urodzenia.
-        if (days && Number.isInteger(days.lower) && Number.isInteger(days.upper) && days.upper - state.daysAgo >= 0) {
-          neonatal.postnatalDays = Object.assign({}, days, { lower: Math.max(0, days.lower - state.daysAgo), upper: days.upper - state.daysAgo });
+        // Dni liczymy z daty urodzenia na dzień badania (daty kalendarzowe dają [d−1, d]). Nie cofamy odczytanego
+        // przedziału: przy otwartej dawnej wizycie dotyczy on dnia tej wizyty, a nie dzisiejszego.
+        var born = packageISODate(context.birthDateISO), sampled = packageISODate(state.dateISO);
+        if (days && Number.isInteger(days.lower) && Number.isInteger(days.upper) && born && sampled) {
+          var lived = Math.round((sampled.time - born.time) / 86400000);
+          neonatal.postnatalDays = Object.assign({}, days, { lower: Math.max(0, lived - 1), upper: lived });
         }
         if (neonatal.postnatalDays || neonatal.gestationalDays) next.neonatalAge = neonatal;
         else delete next.neonatalAge;
       }
+      // Początek pokwitania zapisany w wieku późniejszym niż dzień badania jeszcze wtedy nie nastąpił — to nie sprzeczność.
+      if (context.onset && context.onset.age && context.onset.age.years > state.age.years) {
+        next.onset = null;
+        next.onsetReportedYears = null;
+      }
       // Stadium dzisiejszej wizyty nie jest stadium dawnej próbki. Zostaje widoczne jako obserwacja z innego dnia
       // (tak jak wcześniejsza ocena z karty), a edycja w pakiecie jest lokalna — nie zmienia oceny tej wizyty.
       var active = context.pubertyAssessmentContext, card = packageCardStage(context);
-      if (active && active.available && !(card && card.live && card.observedAtISO === state.dateISO)) {
+      if (active && active.available && !(!state.ignoreCardStage && card && card.live && card.observedAtISO === state.dateISO)) {
         var states = {};
         ['G', 'Th', 'P'].forEach(function (axis) { states[axis] = { current: false, eligible: false, reason: 'earlier-observation' }; });
         next.pubertyAssessmentContext = Object.assign({}, active, { available: false, scope: 'local', canEditVisit: false,
@@ -2675,26 +2738,31 @@
       }
       return result;
     }
+    // Niewyświetlany dokument z punktami zaczepienia formularza pokwitaniowego (pakiet i okno przypięcia).
+    function hiddenPubertyDocument() {
+      var hidden = document.implementation.createHTMLDocument('');
+      ['labResultSection', 'labStep5', 'labStep4'].forEach(function (id) {
+        var node = hidden.createElement(id === 'labResultSection' ? 'section' : 'div');
+        node.id = id;
+        if (id !== 'labResultSection') {
+          var body = hidden.createElement('div');
+          body.className = 'lab-step-body';
+          if (id === 'labStep5') {
+            var label = hidden.createElement('div');
+            label.className = 'lab-step-label';
+            label.textContent = 'Pacjent';
+            body.appendChild(label);
+          }
+          node.appendChild(body);
+        }
+        hidden.body.appendChild(node);
+      });
+      return hidden;
+    }
     function packagePubertyRuntime() {
       if (packagePubertyUI || !window.VildaLabPubertyUI) return packagePubertyUI;
       try {
-        var hidden = document.implementation.createHTMLDocument('');
-        ['labResultSection', 'labStep5', 'labStep4'].forEach(function (id) {
-          var node = hidden.createElement(id === 'labResultSection' ? 'section' : 'div');
-          node.id = id;
-          if (id !== 'labResultSection') {
-            var body = hidden.createElement('div');
-            body.className = 'lab-step-body';
-            if (id === 'labStep5') {
-              var label = hidden.createElement('div');
-              label.className = 'lab-step-label';
-              label.textContent = 'Pacjent';
-              body.appendChild(label);
-            }
-            node.appendChild(body);
-          }
-          hidden.body.appendChild(node);
-        });
+        var hidden = hiddenPubertyDocument();
         packagePubertyUI = window.VildaLabPubertyUI.mount({
           document: hidden, persistence: persistence, sharedEditor: false,
           readPatientContext: function () {
@@ -2899,6 +2967,109 @@
         applyMenarcheAge(p, e2Source, null);
       }
       return { patient: p, description: description };
+    }
+
+    /**
+     * LAB-DATA-BADANIA — pojedyncze badanie ocenione na dzień badania (decyzja właściciela z 2026-12-28).
+     * Okno „Przypnij wynik” pyta o ocenę dla wybranej, wcześniejszej daty badania. Zasady są te same co
+     * w pakiecie (LAB-PAKIETY PR7: packageSampleState, packageSampleAdjust, packageCardStage): wiek z daty
+     * urodzenia na dzień badania, stadium wyłącznie z tego dnia albo po potwierdzeniu w oknie. Silniki, normy
+     * i polityki bez zmian. Nic nie zmienia formularza, danych pacjenta ani pakietu.
+     * Ręcznie poprawionego wieku, płci ani wieku w dniach nie da się przenieść na inny dzień — wtedy
+     * (jak bez daty urodzenia) ocena z chwili otwarcia okna traci ważność, tak jak dotąd.
+     */
+    var datedPubertyUI = null, datedPubertyState = null;
+    function datedPubertyRuntime() {
+      if (datedPubertyUI || !window.VildaLabPubertyUI) return datedPubertyUI;
+      datedPubertyUI = window.VildaLabPubertyUI.mount({
+        document: hiddenPubertyDocument(), persistence: persistence, sharedEditor: false,
+        readPatientContext: function () {
+          var context = readPubertyPatientContext();
+          if (datedPubertyState) context = packageSampleAdjust(context, datedPubertyState);
+          // Potwierdzenie stadium jest zawsze lokalne: ta instancja nie może zmienić oceny otwartej wizyty.
+          return context.pubertyAssessmentContext ? Object.assign({}, context, {
+            pubertyAssessmentContext: Object.assign({}, context.pubertyAssessmentContext, { scope: 'local', canEditVisit: false })
+          }) : context;
+        },
+        readMeasurementContext: readSingleMeasurementContext
+      });
+      return datedPubertyUI;
+    }
+    // Ocena drugą instancją formularza: state null — pacjent z formularza (kontrola zgodności), inaczej z dnia badania.
+    function datedPubertyAssess(result, state, cycle, confirmed) {
+      var ui = datedPubertyRuntime();
+      if (!ui) return null;
+      datedPubertyState = state;
+      ui.reset();
+      ui.setAnalyte(result.testKey);
+      ui.getPresentation();
+      ui.setReproductiveContext(cycle || 'unknown', true);
+      if (confirmed) ui.editObservation(confirmed.kind, confirmed.stage);
+      var measured = { testKey: result.testKey, raw: result.raw, unit: result.unit };
+      return { assessment: ui.getAssessment(measured), stage: ui.getPresentation().stage };
+    }
+    function datedInputKey(input) {
+      var copy = Object.assign({}, input);
+      delete copy.puberty;
+      return JSON.stringify(copy);
+    }
+    function datedPubertyResult(result, state, context) {
+      var captured = result.assessment && result.assessment.status === 'recorded' && result.assessment.evaluation;
+      var input = captured && captured.input;
+      if (!input || input.contextBasis !== 'current-patient' || input.sampleDateISO) return undefined;
+      var now = datedPubertyAssess(result, null, input.reproductiveContext);
+      var base = now && now.assessment && now.assessment.evaluation && now.assessment.evaluation.input;
+      if (!base || datedInputKey(base) !== datedInputKey(input)) return { status: 'unavailable', reason: 'local-correction' };
+      var axis = input.sex === 'M' ? 'G' : input.sex === 'F' ? 'Th' : null, p = input.puberty || {}, b = base.puberty || {};
+      var card = packageCardStage(context), candidate = card;
+      if (p.kind !== b.kind || p.stage !== b.stage || p.appliesToCurrentContext !== b.appliesToCurrentContext) {
+        // Stadium poprawione w przeliczniku tylko dla tego sprawdzenia: pytanie dotyczy jego, nie stadium z karty.
+        candidate = axis && p.kind === axis && Number.isInteger(p.stage) && p.appliesToCurrentContext === true
+          ? { kind: axis, stage: p.stage, observedAtISO: null } : null;
+        state = Object.assign({}, state, { ignoreCardStage: true });
+      }
+      var sameDay = !!candidate && candidate.observedAtISO === state.dateISO;
+      var dated = datedPubertyAssess(result, state, input.reproductiveContext);
+      var uses = !!candidate && !dated.stage.hidden && dated.stage.references !== false;
+      var applied = dated.stage.current === true && dated.stage.kind === (candidate && candidate.kind) && dated.stage.value === (candidate && candidate.stage);
+      if (uses && !applied && (sameDay || result.stageConfirmed)) {
+        dated = datedPubertyAssess(result, state, input.reproductiveContext, candidate);
+      }
+      if (!dated.assessment || dated.assessment.status !== 'recorded') return undefined;
+      return { status: 'dated', assessment: dated.assessment,
+        cycle: !!input.reproductiveContext && input.reproductiveContext !== 'unknown' || input.pregnancy === 'yes',
+        stage: uses && !sameDay ? { label: candidate.kind + candidate.stage, confirmed: result.stageConfirmed === true } : null };
+    }
+    function datedRangeResult(result, state, context) {
+      var today = getEffectivePatient();
+      var patient = getEffectivePatient({ state: state, tanner: null });
+      var card = packageCardStage(context), local = today._tanner_overridden;
+      var tanner = today.tanner, matters = typeof tanner === 'number' && tannerMattersForPatient(currentSubstance, patient);
+      // Także stary zapis karty (Tanner bez osi i daty) wymaga potwierdzenia: nie wiadomo, z którego jest dnia.
+      var known = !local && !!card && card.stage === tanner && card.observedAtISO === state.dateISO;
+      var asks = matters && !known;
+      var range = captureLabRange(result, { state: state, tanner: asks && !result.stageConfirmed ? null : tanner });
+      if (!range || !captureLabRange(result)) return undefined;
+      return { status: 'dated', range: range, cycle: !!getEffectivePatient({ state: state, tanner: null }).cycle_phase,
+        stage: asks ? { label: card && !local && card.stage === tanner ? card.kind + card.stage : 'Tanner ' + RZYMSKIE[tanner - 1], confirmed: result.stageConfirmed === true } : null };
+    }
+    function captureDatedResult(result) {
+      if (!result || !currentSubstance || result.testKey !== currentSubstance.id) return undefined;
+      if (String(valueEl.value).trim() !== result.raw || unitEl.value !== result.unit || currentPatientIdentity() !== result.patientId) return undefined;
+      var context = readPubertyPatientContext();
+      if (context.sourceStatus !== 'ready') return undefined;
+      var date = packageISODate(result.dateISO), today = packageISODate(result.todayISO);
+      if (!date || !today) return undefined;
+      if (date.time > today.time) return { status: 'unavailable', reason: 'future' };
+      var state = packageSampleState(context, result.dateISO, result.todayISO);
+      if (state.mode !== 'dated' || !state.age) return { status: 'unavailable', reason: state.mode === 'before-birth' ? 'before-birth' : 'no-birth-date' };
+      var out;
+      if (isPubertySubstance(currentSubstance)) out = datedPubertyResult(result, state, context);
+      else if (localOverride.age != null || localOverride.sex) return { status: 'unavailable', reason: 'local-correction' };
+      else if (currentSubstance.id === 'amh') out = { status: 'dated', hormoneReference: captureHormoneReference(result, { state: state }), stage: null, cycle: !!localOverride.cycle_phase };
+      else out = datedRangeResult(result, state, context);
+      if (out && out.status === 'dated') out.age = { years: state.age.years, months: state.age.months };
+      return out;
     }
 
     /**
@@ -5826,6 +5997,45 @@
       }
     }
 
+    // LAB-PAMIEC: wyjście z pola nazwy bez wyboru z listy. Nazwa na ekranie i badanie, którego jednostki, norma
+    // i klucz idą do wyniku, muszą być tym samym. Wybieramy tylko badanie, którego pełną nazwę lub skrót wpisano.
+    // Fragment nazwy nie wystarcza, nawet gdy pasuje do jednego badania („11-deoksykortykosteron” to nie
+    // 11-deoksykortyzol) — badanie jest wtedy niewybrane i wyniku nie da się przypiąć.
+    function settleSubstanceText() {
+      var raw = String(substanceEl.value || '').trim();
+      if (currentSubstance ? raw === currentSubstance.label_pl : !raw) return;
+      if (!raw) { applySubstance(null, ''); return; }
+      filterSubstanceDropdown(raw);
+      var count = substanceDropdownVisible.length, wanted = ALIAS_INDEX.normalize(raw);
+      var same = function (name) { return !!wanted && ALIAS_INDEX.normalize(name) === wanted; };
+      var all = Data.list();
+      // „Estradiol (E2)” rozpoznajemy także po samej nazwie, bez dopisku w nawiasie.
+      var named = all.filter(function (item) { return same(item.label_pl) || same(String(item.label_pl).replace(/\s*\([^)]*\)\s*$/, '')); });
+      if (!named.length) named = all.filter(function (item) { return [item.label_en, item.id].concat(item.aliases || []).some(same); });
+      closeSubstanceDropdown();
+      if (named.length === 1) { selectSubstanceFromDropdown(Conv.find(named[0].id) || named[0]); return; }
+      if (!currentSubstance) { showSubstanceChoice(raw, count); return; }
+      singleMeasurement = null;
+      valueEl.value = '';
+      showError('');
+      applySubstance(null, raw);
+      showSubstanceChoice(raw, count);
+    }
+    function showSubstanceChoice(raw, count) {
+      if (count && substanceHintEl) substanceHintEl.textContent = 'Nie wybrano badania dla „' + raw + '”. Wybierz je z listy.';
+    }
+    // Wybór badania zmienia wysokość formularza. W trakcie kliknięcia przesunąłby przycisk spod kursora i zgubił
+    // kliknięcie, więc rozstrzygamy nazwę dopiero po puszczeniu przycisku myszy.
+    var pagePressed = false;
+    document.addEventListener('mousedown', function () { pagePressed = true; }, true);
+    document.addEventListener('mouseup', function () { pagePressed = false; }, true);
+    function settleSubstanceTextSafely() {
+      if (!pagePressed) { settleSubstanceText(); return; }
+      document.addEventListener('mouseup', function () {
+        setTimeout(function () { if (document.activeElement !== substanceEl) settleSubstanceText(); }, 0);
+      }, { capture: true, once: true });
+    }
+
     function onUnitChange() {
       if (currentSubstance) writePref(PREF_UNIT + ':' + currentSubstance.id, unitEl.value);
       renderResults(currentSubstance);
@@ -5973,6 +6183,7 @@
     // viewport pozostaje stabilny, dropdown nie skacze. User wybiera z listy
     // przez scroll + tap. Filtrowanie wciąż możliwe z physical keyboard,
     // paste lub wpisywaniem tekstu (jeśli IME oddzielne).
+    var substanceListPressed = false;
     var _isTouchDevice = false;
     try {
       _isTouchDevice = window.matchMedia
@@ -5980,6 +6191,12 @@
     } catch (_) {}
 
     substanceEl.addEventListener('input', onSubstanceInput);
+    substanceEl.addEventListener('blur', function () {
+      // Przełączenie okna nie kończy wyboru; naciśnięcie paska przewijania listy też nie.
+      if (document.activeElement === substanceEl || substanceListPressed) return;
+      settleSubstanceTextSafely();
+    });
+    valueEl.addEventListener('focus', settleSubstanceText);
     substanceEl.addEventListener('focus', function () {
       if (_isTouchDevice) {
         // Ustaw przed pokazaniem dropdownu, żeby focus event nie zdążył
@@ -6044,6 +6261,8 @@
       // handling", co kompletnie unieruchamia listę.
       // Klawiaturę kontrolujemy przez inputmode="none" (Opcja Y core).
       substanceDropdownEl.addEventListener('mousedown', function (e) {
+        substanceListPressed = true;
+        setTimeout(function () { substanceListPressed = false; }, 0);
         var opt = e.target && e.target.closest ? e.target.closest('.lab-substance-option') : null;
         if (!opt) return;
         e.preventDefault();   // utrzymaj stabilny viewport (no focus shift)
@@ -6083,6 +6302,7 @@
       if (e.target === substanceEl) return;
       if (substanceDropdownEl.contains && substanceDropdownEl.contains(e.target)) return;
       closeSubstanceDropdown();
+      if (document.activeElement !== substanceEl) settleSubstanceTextSafely();
     });
     // Repositioning przy scroll i resize, żeby fixed-dropdown nadal kleił
     // się pod inputem.
@@ -6368,9 +6588,12 @@
       resetFemaleTtAge();
       resetFemaleTtInfantUpper();
       resetMaleE2Age();
-      if (pubertyUI) pubertyUI.reset();
+      dropPatientCorrections();
       if (isLifespanSubstance(currentSubstance)) discardMeasurement();
       refreshPatientContext();
+    });
+    document.addEventListener('vilda:lab-visit-changed', function () {
+      if (visitEpoch() !== localVisitEpoch) refreshPatientContext();
     });
     document.addEventListener('vilda:session-changed', function () {
       resetFshD3Context();

@@ -299,6 +299,23 @@
     return !Object.values(values).some(Boolean);
   }
 
+  // Two saved histories are never paired by position. The first entry in a row that such a visit showed empty
+  // gets its own growth row. It stays alone when the growth table already holds this very measurement, which
+  // the window did not show. Another measurement at this age has to be added, so that both tables keep it.
+  function firstEntry(node, values, removed) {
+    if (!w.vildaCurrentGrowthHistoryRestore?.()?.first?.get(node)) return false;
+    const age = Number(values.ageYears) * 12 + Number(values.ageMonths), measured = w.vildaGrowthRowMeasurement;
+    const same = (row, anyWeight) => {
+      const [, height, weight] = measured(row);
+      return measured(row)[0] === age && height === Number(values.height) && (weight === Number(values.weight) || anyWeight && !weight);
+    };
+    const atAge = w._advRows().filter(row => measured(row)[0] === age);
+    const shown = nativeRows().some(row => row.dataset.locked !== 'true' && !removed.some(item => item.node === row)
+      && !w._findAdvRowBySyncId(row.dataset.advIntakeSyncId) && same(row));
+    return !atAge.length || !shown && atAge.some(row => w.vildaManualGrowthHistoryRow(row)
+      && !w._findIntakeHistoryRowBySyncId(row.dataset.advIntakeSyncId) && same(row, true));
+  }
+
   // Pairing can bring a removed measurement back as a new row, which the doctor must know about.
   function recreated(removed, seen) {
     const rows = nativeRows().filter(row => !seen.has(row)).map(copyRow).filter(row => !row.locked && !row.gh);
@@ -314,12 +331,16 @@
     if (!plan) return false;
     // Pairing can fill an empty row with a measurement the window did not show.
     const seen = new Set(nativeRows().filter(row => !blank(copyRow(row).values)));
-    for (const { node, row, values } of plan.edits) {
+    const empty = plan.edits.filter(({ row }) => blank(row.values));
+    for (const { node, row, values } of plan.edits.filter(edit => !empty.includes(edit)).concat(empty)) {
       if (!isCurrent()) return false;
       // An empty row without its own growth row would be paired with such a measurement too.
-      const free = !blank(row.values) || !!row.syncId && blank(copyRow(node).values);
+      const free = !blank(row.values) || node.isConnected && blank(copyRow(node).values)
+        && (!!row.syncId || firstEntry(node, values, plan.remove));
       if (free ? !write(node, values) : !add(values, seen)) return false;
       if (free) seen.add(node);
+      // The added row took the entry, so its empty row goes with the removed ones.
+      else if (!row.uid) plan.remove.push({ node, row });
     }
     for (const values of plan.additions) {
       if (!isCurrent() || !add(values, seen)) return false;
@@ -333,6 +354,7 @@
       // The table keeps its last empty row, which is not a measurement.
       if (w.vildaHandleIntakeHistoryRowRemove(node) !== true && !empty) return false;
     }
+    w.VildaBoneAge?.rowsEdited?.(true);
     if (!isCurrent()) return false;
     if (pal.value !== draft.pal) {
       pal.value = draft.pal;

@@ -4,6 +4,8 @@
 (function (w) {
   'use strict';
   if (w.VildaVisitHistory) return;
+  // Kategoria dziennika leczenia otyłości wpisana na stałe: treść jego notatek nie może wyjść na ekran także bez modułu dziennika.
+  var OBESITY_JOURNAL = 'leczenie-otylosci';
   var d = w.document, active = null, watchedVaults = new WeakSet(), serial = 0;
 
   function element(tag, className, value) {
@@ -36,6 +38,17 @@
   function measurement(value, unit) {
     var raw = text(value);
     return raw ? raw.replace('.', ',') + ' ' + unit : 'Nie zapisano';
+  }
+  // P-WIEK-KOSTNY-ODCZYT: wiek kostny pomiaru tej wizyty, także z jej punktu leczenia GH. Wartość przepisana z wcześniejszego
+  // pomiaru albo bez daty nie jest badaniem tej wizyty i ma o tym dopisek. W trybie Free zostaje zapisana liczba.
+  function boneAge(payload) {
+    var saved = payload && payload.advanced && text(payload.advanced.boneAgeYears);
+    saved = saved ? measurement(saved, 'lat') : '';
+    var reading = w.VildaGrowthMode?.free?.() ? null : w.VildaTempoWzrastania?.badaniaZapisu?.(payload), own = reading && reading.wizyta;
+    var note = reading?.kopiaPola?.zPomiaru ? ' (z wcześniejszego badania)' : reading && (reading.kopiaPola || reading.bezCzasu !== null) ? ' (czas oznaczenia nieznany)' : '';
+    var other = saved && note && saved + note;
+    if (!own) return other || saved;
+    return measurement(own.lata, 'lat') + (own.zrodlo === 'gh' && other && saved !== measurement(own.lata, 'lat') ? '; ' + other : '');
   }
   function sameOwner(state) {
     try {
@@ -98,6 +111,8 @@
     }
     var documentIds = new Set(), planIds = new Set();
     documents = (documents || []).filter(function (entry) { return entry && entry.patientId === patientId; });
+    var journal = documents.filter(function (entry) { return entry.category === OBESITY_JOURNAL; });
+    documents = documents.filter(function (entry) { return entry.category !== OBESITY_JOURNAL; });
     documents.forEach(function (entry) {
       if (entry.visitContext?.visitId === row.visitId && entry.id && entry.careContext?.role !== 'plan') documentIds.add(entry.id);
     });
@@ -128,6 +143,10 @@
       var category = entry.reminderContext ? 'Przypomnienia' : entry.careContext ? 'Plany opieki' :
         entry.treatmentContext ? 'Leczenie' : lab && (lab.isResultNote(entry) || lab.isClcrResultNote(entry)) ? 'Wyniki badań' : 'Notatki';
       add(category, entry.treatmentContext || entry.careContext?.role === 'plan' ? {title: entry.title} : entry);
+    });
+    // P-OTYLOSC-DO-KARTY, etap 4: wpisy leczenia otyłości dodane, poprawione albo usunięte w tej wizycie, słownie.
+    (w.VildaDziennikOtylosci?.pozycjeWizyty?.(journal, row.visitId) || []).forEach(function (item) {
+      add('Leczenie otyłości', {title: item.tytul, body: item.tresc});
     });
     groups.forEach(function (entries, category) {
       var section = element('section', 'vvisit-documents'), list = element('ul');
@@ -187,7 +206,7 @@
     if (text(user.waist)) field(extras, 'Obwód talii', measurement(user.waist, 'cm'));
     if (text(user.hip)) field(extras, 'Obwód bioder', measurement(user.hip, 'cm'));
     if (text(user.tannerStage)) field(extras, 'Zapisany stopień Tannera', text(user.tannerStage));
-    if (text(advanced.boneAgeYears)) field(extras, 'Zapisany wiek kostny', measurement(advanced.boneAgeYears, 'lat'));
+    if (boneAge(row.payload)) field(extras, 'Zapisany wiek kostny', boneAge(row.payload));
     if (text(advanced.motherHeight)) field(extras, 'Wzrost matki', measurement(advanced.motherHeight, 'cm'));
     if (text(advanced.fatherHeight)) field(extras, 'Wzrost ojca', measurement(advanced.fatherHeight, 'cm'));
     if (extras.children.length) detail.appendChild(extras);
@@ -260,7 +279,8 @@
       var rows = values[0];
       state.plans = Array.isArray(values[2]) ? values[2] : null;
       state.documents = Array.isArray(values[1]) ? values[1].filter(function (entry) {
-        return entry && entry.patientId === state.patientId && (entry.visitContext?.visitId ||
+        // Wpis leczenia otyłości ma wizytę także w treści: starsza wersja aplikacji gubi visitContext.
+        return entry && entry.patientId === state.patientId && (entry.visitContext?.visitId || entry.category === OBESITY_JOURNAL ||
           (Array.isArray(entry.treatmentContext?.followups) && entry.treatmentContext.followups.some(control => control?.visitContext?.visitId)));
       }) : null;
       if (!Array.isArray(rows)) throw new Error('Invalid visit list');

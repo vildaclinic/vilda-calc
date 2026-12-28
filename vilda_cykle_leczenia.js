@@ -921,6 +921,11 @@
  * (po `legacyPointId` albo po id równym `entryId` — monitor zapisuje w migawce lustro dziennika),
  * nie wraca jako drugi wpis.
  *
+ * Wizyta przy wersji (P-OTYLOSC-DO-KARTY, etap 4): wersja z pomiarem z gabinetu, zapisana w otwartej wizycie, niesie pole
+ * `wizyta` ({ visitId, clinicalDateISO, pomiar? }), a jej notatka także `visitContext` — sejf przyjmie ją tylko wtedy, gdy ta
+ * wizyta istnieje i ma tę datę. `pomiar: true` = wartości wzięto z pomiaru tej wizyty. Wersja od pacjenta (wystarczy jedna
+ * taka wartość), z DocPro i przeniesiona (otylm-…) pola nie ma i zapisuje się bajt w bajt jak przed etapem 4.
+ *
  * Moduł niczego nie liczy klinicznie: reguły cykli zna `VildaCykleLeczenia`, ocenę wg ChPL —
  * `ObesityResponseCriteria`. Tu: zapis i odczyt wersji, składanie wpisów, konflikty, migracja,
  * projekcja na punkty w formacie monitora (`obesityTherapyPoints`).
@@ -1136,6 +1141,12 @@
     return czesci.join(' · ');
   }
 
+  /** Lek wpisu bez substancji w nawiasie i opisu podania; bez leku — substancja; '' — nie ma ani jednego. */
+  function krotkiLek(dane) {
+    var lek = function (t) { return t && t !== '– wybierz –' ? String(t).split(' (')[0].split(' –')[0].split(' - ')[0].trim() : ''; };
+    return lek(dane.drug) || lek(dane.substance);
+  }
+
   /**
    * Czym różnią się wersje wpisu, słownie (Karta): „74,1 kg i 73,2 kg”, „jedna usunięta, druga 78,4 kg”, a gdy nie tylko masą —
    * z nazwami pól („masa: 74,6 kg i 76,8 kg; data: 22.10.2026 i 10.08.2026”). Z `pokazana` (dane albo punkt) — czym
@@ -1145,14 +1156,13 @@
     var zywe = wersje.filter(function (v) { return !v.retracted; });
     var wszystkie = zywe.map(function (v) { return v.dane; }).concat(pokazana || []);
     var liczbaPola = function (d, pole) { return liczbaZRoznica(d[pole], wszystkie.map(function (x) { return x[pole]; })); };
-    var lek = function (t) { return t && t !== '– wybierz –' ? String(t).split(' (')[0].split(' –')[0].split(' - ')[0].trim() : ''; };
     var rozne = [
       ['masa', function (d) { return liczbaPola(d, 'weight') + ' kg'; }],
       ['wzrost', function (d) { return d.height > 0 ? liczbaPola(d, 'height') + ' cm' : 'brak'; }],
       ['data', function (d) { return dataPL(d.dateISO) || 'brak'; }],
       ['wiek', function (d) { return d.ageYears + ' l. ' + d.ageMonths + ' mies.'; }],
       ['rodzaj', function (d) { return TYPY[d.type]; }],
-      ['lek', function (d) { return lek(d.drug) || lek(d.substance) || 'brak'; }],
+      ['lek', function (d) { return krotkiLek(d) || 'brak'; }],
       ['dawka', function (d) { return dawkaPL(d.dose) || 'brak'; }]
     ].map(function (pole) {
       var teksty = zywe.map(function (v) { return pole[1](v.dane); }).filter(function (t, k, r) { return r.indexOf(t) === k; });
@@ -1174,9 +1184,20 @@
 
   // ── Zapis i odczyt wersji (notatka pacjenta) ─────────────────────────────────────
 
+  var ID_WIZYTY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i; // jak w sejfie (Bvisit_identityValid)
+
+  /** Oznaczenie wizyty { visitId, clinicalDateISO, pomiar? } albo null, gdy nie jest takie, jakie przyjmuje sejf. */
+  function wizytaMeta(x) {
+    if (!x || typeof x.visitId !== 'string' || !ID_WIZYTY.test(x.visitId) || !dataISO(x.clinicalDateISO)) return null;
+    var wizyta = { visitId: x.visitId, clinicalDateISO: dataISO(x.clinicalDateISO) };
+    if (x.pomiar === true) wizyta.pomiar = true;
+    return wizyta;
+  }
+
   /**
    * Wersja → ładunek `savePatientNoteOnce`. Pola wersji: id, entryId, parents, op, retracted,
-   * dane, createdAtISO, urzadzenie, legacyPointId.
+   * dane, createdAtISO, urzadzenie, legacyPointId, wizyta. `wizyta` jest w treści i w `visitContext` (starszy sejf gubi to
+   * drugie). Przeniesiony punkt (otylm-…) nigdy jej nie ma: każde urządzenie musi zapisać tę samą notatkę.
    */
   function zakoduj(patientId, wersja) {
     var dane = wersja.dane;
@@ -1192,6 +1213,7 @@
     if (wersja.urzadzenie) meta.urzadzenie = wersja.urzadzenie;
     if (wersja.legacyPointId) meta.legacyPointId = wersja.legacyPointId;
     if (wersja.widziane && wersja.widziane.length) meta.widziane = wersja.widziane;
+    if (wersja.wizyta) meta.wizyta = wersja.wizyta;
     var tytul = 'Leczenie otyłości — ' + TYPY[dane.type] + ' ' + dataPL(dane.dateISO) + (wersja.retracted ? ' (usunięty)' : '');
     var tresc = (wersja.retracted ? 'Usunięty z dziennika: ' : '') + opisDanych(dane) +
       (dane.comment ? '\n' + dane.comment.replace(/\n/g, ' ') : '') +
@@ -1207,6 +1229,7 @@
       clinicalDateISO: dane.dateISO
     };
     if (wiekMies > 0) out.linkedAgeMonths = wiekMies;
+    if (wersja.wizyta) out.visitContext = { version: 1, visitId: wersja.wizyta.visitId, clinicalDateISO: wersja.wizyta.clinicalDateISO };
     return out;
   }
 
@@ -1242,7 +1265,8 @@
       createdAtISO: typeof meta.createdAtISO === 'string' ? meta.createdAtISO : null,
       urzadzenie: typeof meta.urzadzenie === 'string' ? meta.urzadzenie : null,
       legacyPointId: typeof meta.legacyPointId === 'string' ? meta.legacyPointId : null,
-      zapisanoISO: notatka.createdAtISO || notatka.updatedAtISO || null
+      zapisanoISO: notatka.createdAtISO || notatka.updatedAtISO || null,
+      wizyta: meta.op === 'migracja' || PRZENIESIONY.test(String(notatka.id)) ? null : wizytaMeta(meta.wizyta) || wizytaMeta(notatka.visitContext)
     };
   }
 
@@ -1994,6 +2018,8 @@
     };
     if (o.zListy) nowa.zListy = o.zListy;
     if (o.widziane) nowa.widziane = o.widziane;
+    // Złego oznaczenia nie pomijamy po cichu: sejf odmówi zapisu takiej wersji.
+    if (o.wizyta) nowa.wizyta = wizytaMeta(o.wizyta) || o.wizyta;
     return nowa;
   }
 
@@ -2111,6 +2137,65 @@
       plan.push(wersja(przeniesiony.entryId, poprzednie, 'wycofanie', kopia(przeniesiony.dane), Object.assign({}, opcje || {}, { retracted: true })));
     }
     return { ok: true, wersje: plan, entryId: przeniesiony.entryId };
+  }
+
+  // ── Wizyta wpisu (P-OTYLOSC-DO-KARTY, etap 4) ─────────────────────────────────────
+
+  /**
+   * Czy wpis liczy się jako pomiar od pacjenta (ustalenie 1 z makiety, 2026-12-28): wystarcza jedna wartość „pacjent”, także
+   * w dawnym wpisie mieszanym. Bez zapisanych źródeł — gabinet. `p` — punkt albo dane wersji.
+   */
+  function odPacjenta(p) {
+    return !!p && (p.weightSource === 'pacjent' || (liczba(p.height) > 0 && p.heightSource === 'pacjent'));
+  }
+
+  /** Wizyta, w której wpis dodano: { visitId, clinicalDateISO, pomiar? } albo null. Późniejsza poprawka jej nie zmienia. */
+  function wizytaWpisu(wpis) {
+    var dodana = wpis && (wpis.wersje || []).filter(function (v) { return v.id === wpis.entryId && v.op === 'zapis'; })[0];
+    return dodana && dodana.wizyta || null;
+  }
+
+  /** Wpisy dodane w tej wizycie, które nadal się liczą (też z dwiema wersjami), bez wpisów od pacjenta — ostrzeżenie przed Koszem. */
+  function wpisyWizyty(stan, visitId) {
+    return (stan && stan.wpisy || []).filter(function (x) {
+      var wizyta = x.stan === 'ok' || x.stan === 'konflikt' ? wizytaWpisu(x) : null;
+      return !!wizyta && wizyta.visitId === visitId && !odPacjenta(x.punkt);
+    });
+  }
+
+  function opisPomiaru(dane) {
+    var masa = liczbaPL(dane.weight, 1) + ' kg', zrodlo = ' (' + dane.weightSource + ')';
+    if (!(dane.height > 0)) return masa + zrodlo;
+    var wzrost = liczbaPL(dane.height, 1) + ' cm (' + dane.heightSource + ')';
+    return masa + (dane.heightSource === dane.weightSource ? '' : zrodlo) + ' · ' + wzrost;
+  }
+
+  /**
+   * Co zrobiono w dzienniku w tej wizycie — do szczegółów wizyty: [{ entryId, rodzaj: 'dodano'|'poprawka'|
+   * 'przywrocono'|'usunieto', tytul, tresc }], jedna pozycja na wpis. Treść z ostatniej wersji z TEJ wizyty; późniejszej poprawki szczegóły nie dopisują
+   * (ustalenie 14). Kolejność notatek nie ma znaczenia, nieczytelne są pomijane.
+   */
+  function pozycjeWizyty(notatki, visitId) {
+    var grupy = Object.create(null), kolejnosc = [];
+    (Array.isArray(notatki) ? notatki : []).map(odkoduj).filter(function (v) {
+      return v && v.wizyta && v.wizyta.visitId === visitId;
+    }).sort(poChwili).forEach(function (v) {
+      if (!grupy[v.entryId]) { grupy[v.entryId] = []; kolejnosc.push(v.entryId); }
+      grupy[v.entryId].push(v);
+    });
+    return kolejnosc.map(function (entryId) {
+      var wersje = grupy[entryId], ostatnia = liscieWersji(entryId, wersje).pop(), dane = ostatnia.dane;
+      var rodzaj = ostatnia.retracted ? 'usunieto' : wersje.some(function (v) { return v.op === 'zapis'; }) ? 'dodano'
+        : wersje.some(function (v) { return v.op === 'przywrocenie'; }) ? 'przywrocono' : 'poprawka';
+      var tytul = TYPY[dane.type] + ' z ' + dataPL(dane.dateISO);
+      var lek = [krotkiLek(dane), dawkaPL(dane.dose).replace(/ /g, '\u00a0')].filter(Boolean).join(' ');
+      return {
+        entryId: entryId,
+        rodzaj: rodzaj,
+        tytul: rodzaj === 'usunieto' ? 'Usunięto: ' + tytul : rodzaj === 'poprawka' ? 'Poprawka: ' + tytul : rodzaj === 'przywrocono' ? 'Przywrócono: ' + tytul : tytul + (lek ? ' · ' + lek : ''),
+        tresc: rodzaj === 'usunieto' ? '' : opisPomiaru(dane) + (dane.comment ? '\n' + dane.comment : '')
+      };
+    });
   }
 
   // ── Pomocnicze reguły formularza ─────────────────────────────────────────────────
@@ -2482,15 +2567,18 @@
    * punktu: gdy jego notatkę wcześniej usunięto (np. „Usuń pacjenta” na drugim urządzeniu) albo ma ona już inną treść,
    * punkt zostaje w zapisie wizyty, a wpis lekarza zapisuje się normalnie (dotąd każdy zapis takiego pacjenta był
    * odrzucany). Ponowienie tego samego planu niczego nie dubluje.
+   * Wersję z wizytą sejf przyjmuje tylko, gdy ta wizyta istnieje i ma tę datę (VISIT_DOCUMENT_STALE), a `isCurrent()` tuż przed
+   * zapisem zwraca true (TREATMENT_STALE). Dawne punkty z tego samego planu mogą być już wtedy przeniesione (`blad.zapisane`).
    */
   function zapisz(patientId, wersje, opcje) {
     var s = sejf(opcje && opcje.vault);
     if (!s) return Promise.reject(new Error('Sejf niedostępny — zaloguj się, aby zapisać wpis leczenia.'));
     var zapisane = [];
     var pominiete = [];
+    var zWizyta = { requireActiveVisit: true, isCurrent: opcje && opcje.isCurrent || function () { return true; } };
     return (wersje || []).reduce(function (p, v) {
       return p.then(function () {
-        return Promise.resolve(s.savePatientNoteOnce(zakoduj(patientId, v))).then(function (r) {
+        return Promise.resolve(v.wizyta ? s.savePatientNoteOnce(zakoduj(patientId, v), zWizyta) : s.savePatientNoteOnce(zakoduj(patientId, v))).then(function (r) {
           if (r && (r.saved || r.reused)) { zapisane.push(v.id); return; }
           if (v.op === 'migracja' && r && (r.reason === 'deleted' || r.reason === 'conflict')) { pominiete.push(v.id); return; }
           var blad = new Error(r && r.reason === 'deleted'
@@ -2508,6 +2596,32 @@
       if (blad && typeof blad === 'object') blad.zapisane = zapisane.concat(pominiete); // tych monitor już nie ponawia
       throw blad;
     });
+  }
+
+  /**
+   * Czy wizyty jeszcze są: Map visitId → 'jest' | 'kosz' | 'usunieta' | 'brak' (nie ma jej na tym urządzeniu). Bez klucza —
+   * nie wiadomo: każdy błąd odczytu; wtedy nie wolno pisać „nie ma”. O usunięcie pytamy dopiero, gdy wizyty nie ma ani w
+   * karcie, ani w koszu, bo sejf rozpoznaje je też po pojedynczych usuniętych zapisach.
+   */
+  function stanyWizyt(patientId, visitIds, opcje) {
+    var s = opcje && opcje.vault || w.VildaVault;
+    var stany = new Map();
+    var ids = identyfikatory(visitIds).filter(function (id, i, r) { return r.indexOf(id) === i; });
+    if (!s || !patientId || !ids.length) return Promise.resolve(stany);
+    var oznacz = function (wizyty, stan) {
+      ids.forEach(function (id) { if (!stany.has(id) && wizyty.some(function (x) { return x.visitId === id; })) stany.set(id, stan); });
+      return ids.some(function (id) { return !stany.has(id); });
+    };
+    return Promise.resolve().then(function () { return s.getPatientVisits(patientId); }).then(function (wizyty) {
+      return oznacz(wizyty, 'jest') ? s.listTrashedVisits(patientId) : null;
+    }).then(function (kosz) {
+      if (!kosz || !oznacz(kosz, 'kosz')) return null;
+      return Promise.all(ids.filter(function (id) { return !stany.has(id); }).map(function (id) {
+        return Promise.resolve().then(function () { return s.isVisitIdInTrash(patientId, id); }).then(function (usunieta) {
+          stany.set(id, usunieta ? 'usunieta' : 'brak');
+        }).catch(function () { /* nie wiadomo */ });
+      }));
+    }).catch(function () { /* nie wiadomo */ }).then(function () { return stany; });
   }
 
   // ── Dziennik pacjenta wczytanego na stronie (P-TRAJEKTORIA-DZIENNIK) ──────────────
@@ -2715,6 +2829,11 @@
     zakoduj: zakoduj,
     odkoduj: odkoduj,
     jestWpisem: jestWpisem,
+    odPacjenta: odPacjenta,
+    wizytaWpisu: wizytaWpisu,
+    wpisyWizyty: wpisyWizyty,
+    pozycjeWizyty: pozycjeWizyty,
+    stanyWizyt: stanyWizyt,
     zloz: zloz,
     wpisPoId: wpisPoId,
     wskazanyWpis: wskazanyWpis,
@@ -2795,6 +2914,8 @@
   var powtorkiRozwiniete = {};
   var jakRozwiniete = {};
   var ostatnieUsuniecie = {};
+  var stanyWizytPacjenta = {}; // ostatni odczyt — kolejne rysowanie od razu ma znaki
+  var ZNAKI_WIZYTY = Object.freeze({ kosz: 'wizyta w koszu', usunieta: 'wizyta usunięta', brak: 'wizyty nie ma na tym urządzeniu' });
 
   function Dz() { return w.VildaDziennikOtylosci; }
   function Cy() { var c = w.VildaCykleLeczenia; return c && typeof c.sprawdz === 'function' ? c : null; }
@@ -3621,6 +3742,20 @@
     }, []);
   }
 
+  /** Znaki przy datach wpisów, których wizyty już nie ma: [{ wezel, visitId }]. Gdy nie wiadomo, co z wizytą — bez znaku. */
+  function pokazZnakiWizyt(ctx, znaki) {
+    if (!znaki.length) return;
+    var pokaz = function (stany) {
+      znaki.forEach(function (z) { z.wezel.textContent = stany && ZNAKI_WIZYTY[stany.get(z.visitId)] || ''; });
+    };
+    pokaz(stanyWizytPacjenta[ctx.patientId]);
+    Dz().stanyWizyt(ctx.patientId, znaki.map(function (z) { return z.visitId; })).then(function (stany) {
+      if (!aktualny(ctx)) return;
+      stanyWizytPacjenta[ctx.patientId] = stany;
+      pokaz(stany);
+    });
+  }
+
   function sekcja(opcje) {
     var o = opcje || {};
     if (!Dz() || !o.stan || !o.patientId) return null;
@@ -3662,6 +3797,7 @@
       return ((b.punkt.ageYears || 0) * 12 + (b.punkt.ageMonths || 0)) - ((a.punkt.ageYears || 0) * 12 + (a.punkt.ageMonths || 0));
     });
     var pokazWszystkie = !!rozwiniete[o.patientId];
+    var znakiWizyt = [];
     var lista = el('ul', { class: 'vdo-list', 'aria-label': 'Wpisy leczenia, od najnowszego' });
     wiersze.forEach(function (x, idx) {
       // Wpis z dwiema wersjami albo z brakującą jest na liście zawsze: ocena wg ChPL i baner odsyłają właśnie do niego.
@@ -3679,9 +3815,13 @@
         akcje.appendChild(el('button', { type: 'button', class: 'vdo-btn', text: 'Usuń', 'aria-label': 'Usuń wpis z ' + (dataPL(p.dateISO) || 'bez daty'), onclick: function () { zBledem(usun(ctx, x)); } }));
       }
       var bmi = p.weight > 0 && p.height > 0 ? p.weight / Math.pow(p.height / 100, 2) : null;
+      // Znak pochodzi od wizyty, w której wpis dodano; wpisy od pacjenta i z DocPro go nie mają.
+      var wizyta = Dz().odPacjenta(p) ? null : Dz().wizytaWpisu(x);
+      var znak = wizyta ? el('span', { class: 'vdo-znak' }) : null;
+      if (znak) znakiWizyt.push({ wezel: znak, visitId: wizyta.visitId });
       lista.appendChild(el('li', { class: 'vdo-item' + (x.stan === 'konflikt' ? ' vdo-item-conflict' : '') + (idx === 0 ? ' vdo-item-last' : ''), 'data-entry': x.entryId || '', 'data-date': p.dateISO || '' }, [
         el('div', { class: 'vdo-item-head' }, [
-          el('span', { class: 'vdo-date', text: dataPL(p.dateISO) || 'bez daty' }),
+          el('span', { class: 'vdo-date', text: dataPL(p.dateISO) || 'bez daty' }, znak ? [' ', znak] : []),
           el('span', { class: 'vdo-type', text: Dz().TYPY[p.type] + (p.dose ? ' · ' + Dz().dawkaPL(p.dose) : '') })
         ]),
         el('div', { class: 'vdo-item-body' }, [
@@ -3699,6 +3839,7 @@
         akcje
       ]));
     });
+    pokazZnakiWizyt(ctx, znakiWizyt);
 
     var dolne = [];
     if (wiersze.length > POKAZ_NA_START) {

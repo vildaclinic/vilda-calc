@@ -1,13 +1,13 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-// P-LACZENIE-POMIAROW (owner's decisions of 2026-12-24). The outermost public vault layer,
+// P-LACZENIE-POMIAROW (owner's decisions of 2026-12-24). A public vault layer
 // applied after P-BRAMA-WIEK-DZIEN: in PRO, merging two cards of one patient (Bsc2) and the
 // protection of earlier rows at a save (BAK_legacyNo) no longer double older measurements
 // without an identifier of their own, and whatever names a merged measurement follows it (Bsc1, Bpz_zapisWSesji).
 // Free keeps its keys. The rule is in the readable fragment.
 const base = '1d59720cccaa23b32260100bd3d5f601a4411b339f3dc7a3876ea5128486a1c6';
-const integrated = 'f55e8a0d5179587bce9abc477761f3ef3db98388f6140f0bb6e25fe7646464d4';
+const integrated = 'e22659f88193729eec7c867d0653868a62b8f125eeb1ec2dd05f0e7f34fd9616';
 const marker = 'P-LACZENIE-POMIAROW';
 const fragment = readFileSync(new URL('./laczenie-pomiarow-vault.fragment.txt', import.meta.url), 'utf8');
 const hash = source => createHash('sha256').update(source).digest('hex');
@@ -36,7 +36,13 @@ const edits = [
   ['_=no(t.advanced,E?E.advanced:null,{force:Ba2,noUnion:!!(Bc1&&Bc1.decyzja==="nadpisz")});if(_.acted){t.advanced=_.advanced;',
    'growthMerge=GrowthMerge(t,E),_=no(t.advanced,E?E.advanced:null,{force:Ba2,noUnion:!!(Bc1&&Bc1.decyzja==="nadpisz"),merge:growthMerge});' +
    'GrowthRelinked(t,growthMerge.links);if(_.acted){t.advanced=_.advanced;'],
-  ['if(Bdo)Bdo_dopisz(i,e,n,a),Bdo_sekcje(e,n,a);else ', 'if(Bdo){const h=GrowthRejoin(e,n,a);Bdo_dopisz(i,e,n,h);Bdo_sekcje(e,n,h)}else '],
+  // In PRO GrowthRejoin has already decided which older rows of the target stay.
+  ['if (wZapisie.some(ten) || wBazie.some(ten)) return;', 'if ((w.uid || MeasurementUseBasic()) && (wZapisie.some(ten) || wBazie.some(ten))) return;'],
+  // A row of the form completed from the target is reported too: the page then shows what was saved.
+  ['const i=[],y=[];if(Bdo)Bdo_dopisz(i,e,n,a),Bdo_sekcje(e,n,a);else ',
+   'const i=[],y=[],completed=[];if(Bdo){const h=GrowthRejoin(e,n,a,completed);Bdo_dopisz(i,e,n,h);Bdo_sekcje(e,n,h)}else '],
+  ['if(!i.length&&!y.length)return null;', 'if(!i.length&&!y.length)return completed.length?{decyzja:"scal",liczba:0,wiersze:completed}:null;'],
+  ['return{gdzie:c.gdzie,pomiar:c.pomiar,...(c.kopia&&{kopia:c.kopia})}})}}', 'return{gdzie:c.gdzie,pomiar:c.pomiar,...(c.kopia&&{kopia:c.kopia})}}).concat(completed)}}'],
 ];
 
 function transform(source, reverse) {

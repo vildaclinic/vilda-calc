@@ -156,7 +156,7 @@ describe('SUMMARY-B: fresh authoritative numeric context', () => {
     const source = zrodlo('vilda_advanced_growth.js');
     const points = [];
     const native = new Function('window', 'document', 'i', 'getAgeDecimal', 'collectAdvancedMeasurements',
-      ['growthObservation', 'tempoFingerprint', 'rowsForReading', 'Fp', 'Ap'].map(name => funkcjaZ(source, name)).join('\n') +
+      ['growthObservation', 'tempoFingerprint', 'boneStudyFingerprint', 'rowsForReading', 'Fp', 'Ap'].map(name => funkcjaZ(source, name)).join('\n') +
       '\nreturn { fingerprint: Fp, fresh: Ap };')(
       win, doc, win, () => 12, () => points,
     );
