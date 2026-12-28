@@ -109,3 +109,23 @@ describe('kontrola nazwy spoza rejestru', () => {
     expect(() => wartosciMarki({ wartosci: { nazwa: ' ' } })).toThrow('nazwa');
   });
 });
+
+describe('testy i podgląd', () => {
+  it('nie mają nazwy produktu wpisanej na stałe', () => {
+    const lista = ['tests/e2e', 'tests/unit', 'tests/support', 'tools/home-preview'].flatMap((k) => fs.readdirSync(k).filter((p) => p.endsWith('.mjs')).map((p) => `${k}/${p}`))
+      .filter((p) => !/\/marka(?:\.test)?\.mjs$/.test(p));
+    expect(lista.length).toBeGreaterThan(1000);
+    // Samo „Vilda” pomijamy: to także przedrostek haseł testowych i nazw technicznych.
+    const bezProgramu = { wartosci: { ...marka.wartosci, program: marka.wartosci.nazwa }, znane: { ...marka.znane, program: [] } };
+    const wpisane = lista.flatMap((p) => { const t = fs.readFileSync(p, 'utf8'); return wystapieniaNazwy(t, bezProgramu, 'test.js').map((w) => `${p}:${t.slice(0, w.a).split('\n').length}: ${w.tekst}`); });
+    expect(wpisane, 'użyj tests/support/nazwa-produktu.mjs').toEqual([]);
+  });
+
+  it('podgląd nazywa link do planu tak jak strona subskrypcji', async () => {
+    const { demoAccessDocument } = await import('../../tools/home-preview/export.mjs');
+    const strona = pliki.get('subskrypcja.html');
+    const linki = (t) => [...t.matchAll(/<a\b[^>]*href="subskrypcja\.html"[^>]*>([^<]*)<\/a>/g)].map((m) => m[1]);
+    expect(linki(strona)).toContain(wartosciMarki(marka).planPro);
+    expect(linki(demoAccessDocument(strona))).toEqual(['Dostęp demonstracyjny']);
+  });
+});
