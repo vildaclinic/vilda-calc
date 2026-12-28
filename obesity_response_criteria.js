@@ -78,6 +78,10 @@ function Pw_okno(grupa, tygodnie) {
    i częstością: „1,8 → 3,0 mg” albo „3,0 mg nietolerowane, 2,4” nie mówią, co pacjent bierze. Sam skrót „tydz.”, „tyg.”
    albo „dz.” jest częstością tylko zaraz po „mg”: „3 tyg.” to czas, a nie dawka. */
 var Od_WZOR = /^(?:1\s*[x×]\s*)?(\d+(?:[.,]\d+)?)\s*(?:mg(?:\s*(?:tydz|tyg|dz)\.?$|\.?(?:\s*s\.?c\.?)?))?(?:\s*(?:\/|na|co|(?:1\s*)?raz(?:\s+(?:na|w))?|1\s*[x×]\s*(?:\/|na|w)?)\s*(?:1\s*)?(?:tydzie[nń]|tygodniowo\.?|tygodniu|tydz\.?|tyg\.?|7\s*dni|dob[eę]|dzie[nń]|dziennie\.?|24\s*h|dz?\.?)|\s*(?:tygodniowo|dziennie)\.?)?$/i;
+/* Zero zapisane słowem albo w tabletkach (P-OTYLOSC-PRZERWA, decyzja właściciela 2026-12-28): „odstawiono” (-y, -a, -e) i „0 tabl.”
+   z częstością jak przy mg czyta się jak „0 mg”. Tylko gdy to cały tekst pola: „nie odstawiono”, „odstawiono 4 tabl., teraz 2”
+   i „0 mg (przerwa)” zostają nieczytelne. */
+var Od_ODSTAWIONO = /^odstawion[oyae]\.?$/i, Od_ZERO_TABL = /^(0(?:[.,]0+)?)\s*(?:tabl?|tabletek|tabletk[aię])(?![a-ząćęłńóśźż])\.?/i;
 /** Jak poprawić nieczytelną dawkę. Bez liczby w przykładzie: czytałaby się jak podpowiedź dawki, której pacjent nie bierze. */
 var jakWpisacDawke = "Wpisz samą dawkę z „mg”, bez dopisków; przerwę w leczeniu jako „0 mg”.";
 /** → { rodzaj: "podtrzymujaca" | "inna" | "nieczytelna" | "pusta", mg, tekst }. Liczba większa niż dawka podtrzymująca i spoza
@@ -85,7 +89,7 @@ var jakWpisacDawke = "Wpisz samą dawkę z „mg”, bez dopisków; przerwę w l
 function czytajDawke(grupa, tekst) {
   var t = String(tekst == null ? "" : tekst).trim(), lista = (grupa && grupa.dawkiPodtrzymujaceMg) || [];
   if (!t) return { rodzaj: "pusta", mg: null, tekst: "" };
-  var m = Od_WZOR.exec(t), mg = m ? parseFloat(m[1].replace(",", ".")) : null;
+  var m = Od_WZOR.exec(t.replace(Od_ZERO_TABL, "$1 mg")), mg = m ? parseFloat(m[1].replace(",", ".")) : Od_ODSTAWIONO.test(t) ? 0 : null;
   if (mg == null) return { rodzaj: "nieczytelna", mg: null, tekst: t };
   if (lista.length && mg > lista[0] && lista.indexOf(mg) < 0) return { rodzaj: "nieczytelna", mg: null, tekst: t, spozaChpl: true };
   return { rodzaj: lista.indexOf(mg) >= 0 ? "podtrzymujaca" : "inna", mg: mg, tekst: t };

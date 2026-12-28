@@ -73,6 +73,9 @@ export const PRZERWA_WCZESNA = pacjent({ imie: 'Marta', sex: 'F', dob: '1985-06-
 /** P-OTYLOSC-PRZERWA: próg jest osiągnięty (masa −6,0%), a od 22.06.2026 trwa przerwa („0 mg”). */
 export const PRZERWA_PO_PROGU = pacjent({ imie: 'Norbert', sex: 'M', dob: '1985-06-15', wzrost: 175, lek: SAXENDA, wpisy: [
   ['2026-01-05', '0,6 mg', 120], ['2026-02-02', '3,0 mg', 118], ['2026-04-27', '3,0 mg', 114], ['2026-06-22', '0 mg', 112.8], ['2026-07-20', '0 mg', 112.8]] });
+/** Mysimba: po 17 tygodniach −6,0%, od 22.06.2026 przerwa zapisana jako „odstawiono” i „0 tabl.”, na wizycie 14.09.2026 masa −3,0%. */
+export const PRZERWA_MYSIMBA = pacjent({ imie: 'Olgierd', sex: 'M', dob: '1985-06-15', wzrost: 175, lek: MYSIMBA, wpisy: [
+  ['2026-01-05', '1 tabl.', 120], ['2026-02-02', '4 tabl.', 118], ['2026-05-04', '4 tabl.', 112.8], ['2026-06-22', 'odstawiono', 114], ['2026-09-14', '0 tabl.', 116.4]] });
 /** Mysimba, wizyta 111. dnia od Włączenia (dotąd zaokrąglane do 16 tygodni), masa −4,0%. */
 export const MYSIMBA_111 = pacjent({ imie: 'Irena', sex: 'F', dob: '1985-06-15', wzrost: 170, lek: MYSIMBA, wpisy: [['2026-01-05', '1 tabl.', 110], ['2026-04-26', '4 tabl.', 105.6]] });
 

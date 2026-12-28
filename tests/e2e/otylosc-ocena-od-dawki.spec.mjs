@@ -1,6 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { karta, kartaOtylosci, otworz, paski, widokKarty, zapisz } from '../support/karta-leczenie.mjs';
-import { MYSIMBA_111, NIZSZA, OD_17_SAXENDA, OD_17_WEGOVY, PRZERWA, PRZERWA_PO_PROGU, PRZERWA_WCZESNA, PUSTE, Z32_A, Z32_B, ZMNIEJSZENIE, ZMNIEJSZENIE_DOROSLY, ZMNIEJSZENIE_KONIEC, ZMNIEJSZENIE_WCZESNE, ocena, postepy, wykresDawki } from '../support/otylosc-ocena-od-dawki.mjs';
+import { MYSIMBA_111, NIZSZA, OD_17_SAXENDA, OD_17_WEGOVY, PRZERWA, PRZERWA_MYSIMBA, PRZERWA_PO_PROGU, PRZERWA_WCZESNA, PUSTE, Z32_A, Z32_B, ZMNIEJSZENIE, ZMNIEJSZENIE_DOROSLY, ZMNIEJSZENIE_KONIEC, ZMNIEJSZENIE_WCZESNE, ocena, postepy, wykresDawki } from '../support/otylosc-ocena-od-dawki.mjs';
 
 // P-OCENA-OD-DAWKI (Z32, przyjęte przez właściciela 2026-12-23) na PRAWDZIWEJ stronie (komputer). ChPL ocenia odpowiedź po
 // 12 tygodniach dawki podtrzymującej, a Karta liczyła je od końca zwiększania dawki wg schematu. Każdy z tych pacjentów miał
@@ -249,6 +249,23 @@ test.describe('przerwa w leczeniu („0 mg”)', () => {
       expect(po.dawki).toEqual(['0,6 mg', '3 mg', '3 mg', '0 mg', '0 mg', '3 mg']);
       expect(po.linia.slice(-2).map(([, y]) => y), 'powrót do poziomu 3 mg w dniu wpisu').toEqual([Math.max(...po.linia.map(([, y]) => y)), pelna]);
       expect(po.linia[po.linia.length - 1][0]).toBe(po.linia[po.linia.length - 2][0]);
+    });
+  });
+  test.describe('Mysimba, próg nieosiągnięty, wizyta 14.09.2026', () => {
+    test.use({ chwila: '2026-09-14T12:00:00Z' });
+    test('OD-13, Mysimba: „odstawiono” i „0 tabl.” to przerwa — „ocenia lekarz” zamiast „odstawić”, a linia dawki schodzi do zera', async ({ page }) => {
+      await otworz(page);
+      await karta(page, await zapisz(page, PRZERWA_MYSIMBA));
+      const o = await ocena(page);
+      expect(o.tytul).toBe('Próg nieosiągnięty, leczenie przerwane — ocenia lekarz');
+      expect(o.pigulka).toBe('⚖️ przerwa — ocenia lekarz');
+      expect(o.opis).toMatch(/^Osiągnięto −3,0% \(masa ciała\) po 36 tyg\. · próg ChPL: .*\. Dawka 0 mg we wpisach od 22\.06\.2026\.$/);
+      for (const tekst of [o.tytul, o.pigulka]) expect(tekst).not.toMatch(ZALECENIE);
+      expect(o.dawka.slice(0, 2)).toEqual(['Aktualna dawka', '0 tabl.']);
+      expect(o.dawka[2]).toContain('od 22.06.2026');
+      const w = await wykresDawki(page), os = Math.max(...w.linia.map(([, y]) => y));
+      expect(w.dawki).toEqual(['1 mg', '4 mg', '4 mg', '0 mg', '0 mg']);
+      expect(w.linia.slice(-3).map(([, y]) => y), 'zero od „odstawiono” do „0 tabl.”').toEqual([os, os, os]);
     });
   });
   test.describe('przed upływem 12 tygodni, wizyta 27.04.2026', () => {

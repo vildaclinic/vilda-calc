@@ -7247,20 +7247,25 @@ W `vilda_postepy_doroslego.js` poprawiono też trzy komentarze: nagłówek pliku
 Podobny komentarz w nagłówku `vilda_postepy_doroslego_dane.js` („dla semaglutydu i tirzepatydu ChPL nie podaje ani progu, ani terminu”) dotyczy
 dorosłych. Zostaje do najbliższej zmiany tego pliku, bo sam komentarz nie jest wart nowego numeru wersji.
 
-## Łatka P-OTYLOSC-PRZERWA — „0 mg” na wykresie dawki, tytuł oceny w przerwie, ostrzeżenia monitora (Z39; `vilda_auth_ui.js`, `obesity_therapy_monitor.js`, 2026-12-24)
+## Łatka P-OTYLOSC-PRZERWA — „0 mg” na wykresie dawki, tytuł oceny w przerwie, ostrzeżenia monitora (Z39; `vilda_auth_ui.js`, `obesity_response_criteria.js`, `obesity_therapy_monitor.js`, 2026-12-24, uzupełnienie 2026-12-28)
 
 Reguły, przypadki i ograniczenia: `docs/clinical/ALGORITHMS.md`, wpis P-OTYLOSC-PRZERWA. Zmiana wprost w publikowanych plikach, bez
-ponownej minifikacji. `obesity_response_criteria.js` bez zmian.
+ponownej minifikacji.
+
+`obesity_response_criteria.js` (część czytelna): wyrażenia `Od_ODSTAWIONO` i `Od_ZERO_TABL` oraz jeden wiersz w `czytajDawke` — „odstawiono” i „0 tabl.”
+czytane jako `{ rodzaj: "inna", mg: 0 }`, tak jak „0 mg”. `Od_WZOR`, progi i `oknoOceny` bez zmian.
 
 `vilda_auth_ui.js` — nowe czytelne funkcje przed `Ob_poTyg`: `Ob_zeroMg` (dawka „0 mg” według `czytajDawke`), `Ob_przerwa` (pierwszy
-z wpisów „0 mg” na końcu trwającego cyklu albo null), `Ob_dawkaWykresu` (dawka wpisu na wykresie). Zmienione czytelne: `Ob_poTyg`
-(argument `przerwa`), `Ob_dzOcena` (przy `pass` podpis wersji wpisu mówi też o przerwie), `Ko_dawkaOd` (trzeci argument `przerwa`: „0 mg” od
+z wpisów „0 mg” na końcu trwającego cyklu albo null), `Ob_przerwaOceny` (przerwa, która zmienia tytuł: przy `pass` zawsze, przy `fail-stop` tylko
+w oknie liczonym od Włączenia, czyli przy Mysimbie), `Ob_dawkaWykresu` (dawka wpisu na wykresie). Zmienione czytelne: `Ob_poTyg`
+(argument `przerwa`), `Ob_dzOcena` (przy `pass`, a przy Mysimbie także `fail-stop`, podpis wersji wpisu mówi też o przerwie), `Ko_dawkaOd` (trzeci argument `przerwa`: „0 mg” od
 tego samego dnia co w zdaniu oceny, także przy leku bez okna od dawki). W części zminifikowanej:
 
 | Kotwica | Było | Jest | Dlaczego |
 |---|---|---|---|
-| `Ob_b`, `A` (tygodnie w opisie) | `var A=f&&f.okno?Ob_poTyg(f):` | `var Ob_ps=f&&f.status==="pass"?Ob_przerwa(Ob_m):null,A=f&&f.okno?Ob_poTyg(f,Ob_ps):` | „od Włączenia” zamiast „leczenia”, gdy liczba obejmuje przerwę. |
-| `Ob_b`, `pass` | `gt={cls:"good",ic:"✓",krotko:Kl_k="kontynuować leczenie",title:"Odpowiedź wystarczająca — …",desc:…}` | każde pole zależy od `Ob_ps`: `wait`, ⚖️, „przerwa — ocenia lekarz”, nowy tytuł; do `desc` dochodzi „Dawka 0 mg we wpisach od …” albo „Ostatnia dawka: 0 mg.” | Karta nie pisze „kontynuować leczenie” przy przerwanym leku. |
+| `Ob_b`, `A` (tygodnie w opisie) | `var A=f&&f.okno?Ob_poTyg(f):` | `var Ob_ps=f?Ob_przerwaOceny(f.status,ht,Ob_m):null,Ob_pz=…,A=f&&f.okno?Ob_poTyg(f,Ob_ps):` | „od Włączenia” zamiast „leczenia”, gdy liczba obejmuje przerwę. `Ob_pz` to zdanie o początku przerwy. |
+| `Ob_b`, `pass` | `gt={cls:"good",ic:"✓",krotko:Kl_k="kontynuować leczenie",title:"Odpowiedź wystarczająca — …",desc:…}` | każde pole zależy od `Ob_ps`: `wait`, ⚖️, „przerwa — ocenia lekarz”, nowy tytuł; do `desc` dochodzi `Ob_pz` („Dawka 0 mg we wpisach od …” albo „Ostatnia dawka: 0 mg.”) | Karta nie pisze „kontynuować leczenie” przy przerwanym leku. |
+| `Ob_b`, `fail-stop` | `gt={cls:"bad",ic:"✗",krotko:Kl_k="wg ChPL odstawić"+…,title:"Odpowiedź niewystarczająca — "+Kl_k,desc:…}` | każde pole zależy od `Ob_ps`: `wait`, ⚖️, „przerwa — ocenia lekarz”, „Próg nieosiągnięty, leczenie przerwane — ocenia lekarz”, `desc` z `Ob_pz` | Mysimba w przerwie (decyzja 2026-12-28). |
 | `Ob_b`, po `Ob_od&&(gt=Ob_od);` | — | `Ob_ps&&!Ob_zeroMg(c)&&(gt.linia=gt.desc);` | Puste pole po „0 mg”: kafelek dawki pokazuje „—”, więc zdanie o „0 mg” stoi też w „Przeglądzie”. |
 | `Cl`, `Kl_wy.dawkaOd` | `Ko_dawkaOd(Ob_k.pts,…Ob_okno(Ob_k):null)` | `Ko_dawkaOd(Ob_k.pts,…Ob_okno(Ob_k):null,typeof Ob_przerwa=="function"?Ob_przerwa(Ob_k):null)` | Kafelek i zdanie oceny podają ten sam początek przerwy. |
 | `Al`, dawka punktu | `t.map(function(y){…dose:El(y.dose)…` | `t.map(function(y,j){…dose:Ob_dawkaWykresu(y,j,t)…` | „0 mg” to zero, a nie brak dawki. |

@@ -1,6 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { bezPrzewijaniaWBok, karta, kartaOtylosci, otworz, paski, widokKarty, zapisz } from '../support/karta-leczenie.mjs';
-import { MYSIMBA_111, NIZSZA, OD_17_WEGOVY, PRZERWA, PRZERWA_PO_PROGU, PUSTE, Z32_A, Z32_B, ZMNIEJSZENIE_24, ZMNIEJSZENIE_DOROSLY, ZMNIEJSZENIE_KONIEC, ZMNIEJSZENIE_WCZESNE_27, ocena, postepy, wykresDawki } from '../support/otylosc-ocena-od-dawki.mjs';
+import { MYSIMBA_111, NIZSZA, OD_17_WEGOVY, PRZERWA, PRZERWA_MYSIMBA, PRZERWA_PO_PROGU, PUSTE, Z32_A, Z32_B, ZMNIEJSZENIE_24, ZMNIEJSZENIE_DOROSLY, ZMNIEJSZENIE_KONIEC, ZMNIEJSZENIE_WCZESNE_27, ocena, postepy, wykresDawki } from '../support/otylosc-ocena-od-dawki.mjs';
 
 // P-OCENA-OD-DAWKI (Z32) na telefonie 390 px (projekt mobile-chromium): te same oceny co na komputerze, a nowe pigułki
 // i dłuższe zdania mieszczą się bez przewijania w bok. Dane wyłącznie FIKCYJNE; sejf zakładany w teście.
@@ -52,6 +52,8 @@ for (const [nazwa, chwila, rekord, tytul, pigulka, zdanie] of [
     'Pełne 12 tyg. dawki 3,0 mg minęło 27.04.2026. Masa ciała −3,0% (wpis z 22.06.2026), próg 5% nieosiągnięty — ChPL każe wtedy przerwać leczenie. Ostatnia dawka: 0 mg.'],
   ['ODM-12 (P-OTYLOSC-PRZERWA): próg osiągnięty, ale trwa przerwa — bez „kontynuować leczenie”; „0 mg” na wykresie', '2026-07-20', PRZERWA_PO_PROGU,
     'Próg osiągnięty, leczenie przerwane — ocenia lekarz', '⚖️ przerwa — ocenia lekarz', 'Osiągnięto −6,0% (masa ciała) po 28 tyg. od Włączenia · próg ChPL: '],
+  ['ODM-12, Mysimba: próg nieosiągnięty, „odstawiono” i „0 tabl.” — „ocenia lekarz” zamiast „odstawić”', '2026-09-14', PRZERWA_MYSIMBA,
+    'Próg nieosiągnięty, leczenie przerwane — ocenia lekarz', '⚖️ przerwa — ocenia lekarz', 'Osiągnięto −3,0% (masa ciała) po 36 tyg. · próg ChPL: '],
 ]) {
   test.describe(nazwa, () => {
     test.use({ chwila: `${chwila}T12:00:00Z` });

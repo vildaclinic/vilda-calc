@@ -199,6 +199,21 @@ describe('Karta: niepewna wersja wpisu a ocena wg ChPL (Ob_dzk)', () => {
     // Obie wersje kończą się przerwą, tylko zaczętą innego dnia: ocena jest ta sama, więc na wybór nie czeka (ograniczenie w ALGORITHMS.md).
     const DO_ZERA = [...WPISY.slice(0, 3), { ...WPISY[3], dose: '0 mg' }];
     expect(karta(2, { dose: '0 mg' }, { dose: '1,7 mg', comment: 'kontrola' }, DO_ZERA).wynik, 'inny początek przerwy').toBeNull();
+    // „odstawiono” i „0 tabl.” to ta sama przerwa co „0 mg” (decyzja właściciela 2026-12-28).
+    for (const zapis of ['odstawiono', '0 tabl.']) {
+      expect(karta(2, { dose: '0 mg' }, { dose: zapis }, WPISY).wynik, zapis).toBeNull();
+      expect(tytul(karta(2, { dose: zapis }, { dose: '1,7 mg', comment: 'kontrola' }, WPISY)), zapis).toBe('Ocena wstrzymana — dwie wersje wpisu z 10.08.2026');
+    }
+  });
+
+  // Mysimba: „Próg nieosiągnięty, leczenie przerwane — ocenia lekarz” albo „wg ChPL odstawić”, zależnie od wybranej wersji. U dorosłego
+  // ocena czeka na każde dwie wersje wpisu cyklu (PO-9), więc także na te.
+  it('Mysimba, próg nieosiągnięty: jedna wersja mówi o przerwie, druga o dawce — ocena czeka', () => {
+    const M = (type, dateISO, mies, weight, dose) => dane(type, dateISO, mies, weight, 170, { ageYears: 40, drug: 'Mysimba (naltrekson/bupropion) – p.o.', substance: 'naltrekson/bupropion', dose });
+    const WPISY = [M('start', '2026-01-05', 1, 120, '1 tabl.'), M('continue', '2026-02-02', 2, 118, '4 tabl.'), M('continue', '2026-06-22', 6, 116.4, '4 tabl.')];
+    expect(karta(undefined, undefined, undefined, WPISY).wynik).toBeNull();
+    for (const zapis of ['0 mg', '0 tabl.', 'odstawiono'])
+      expect(tytul(karta(2, { dose: zapis }, { dose: '4 tabl.' }, WPISY)), zapis).toBe('Ocena wstrzymana — dwie wersje wpisu z 22.06.2026');
   });
 
   it('Mysimba, wpis bez daty i 4 miesiące różnicy wieku: po wyborze wersji ocena nie policzy się sama, bo brakuje daty', () => {

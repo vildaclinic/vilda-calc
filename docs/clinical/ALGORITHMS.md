@@ -50668,6 +50668,7 @@ u dorosłych: 16 tygodni to pełne 112 dni od Włączenia, dawka nie ma tu znacz
    „Próg osiągnięty, leczenie przerwane — ocenia lekarz”, a liczba tygodni jest „od Włączenia”.)*
 7. Dawkę czyta się tylko wtedy, gdy cały tekst to jedna liczba, z opcjonalnym „1 x”, „mg”, „s.c.” i częstością (np. „3,0 mg / dobę”,
    „3,0 mg 1x dz.”, „2,4 mg s.c. 1x/tydz.”). Nieczytelne są m.in. „1,8 → 3,0 mg”, „bez zmian”, „3 tyg.” i „1,7 mg (maks. tolerowana)”.
+   *(Od P-OTYLOSC-PRZERWA, niżej: „odstawiono” i „0 tabl.” czyta się jak „0 mg”.)*
    Prośba o poprawienie zapisu nie podaje liczby, bo czytałaby się jak podpowiedź dawki. Liczba większa niż dawka podtrzymująca i spoza ChPL
    (np. „30 mg”) to pomyłka w liczbie, więc Karta pisze wprost, że takiej dawki nie ma w ChPL. Z kilku dawek z jednego dnia liczy się ostatnia.
 8. O wzrost dziecka Karta prosi dopiero, gdy minęło 12 tygodni pełnej albo tej samej niższej dawki. Gdy na wizycie bez wzrostu dawkę zmniejszono
@@ -50970,34 +50971,45 @@ obejmuje, są w planie `docs/OTYLOSC_DO_KARTY_PLAN.md` jako Z41–Z43.
 
 **Wdrożenie i cofnięcie.** Zmiana działa od razu, bez przełącznika. Cofnięcie to wycofanie PR z nowymi numerami wersji; danych nie trzeba poprawiać.
 
-## Leczenie otyłości — przerwa w leczeniu na wykresie i w tytule oceny, ostrzeżenia monitora (P-OTYLOSC-PRZERWA, Z39, `vilda_auth_ui.js`, `obesity_therapy_monitor.js`, 2026-12-24)
+## Leczenie otyłości — przerwa w leczeniu na wykresie i w tytule oceny, ostrzeżenia monitora (P-OTYLOSC-PRZERWA, Z39, `vilda_auth_ui.js`, `obesity_response_criteria.js`, `obesity_therapy_monitor.js`, 2026-12-24)
 
-**Zmiana kliniczna: TAK.** Zmienia się wniosek, który widzi lekarz, gdy próg ChPL jest osiągnięty, a lek jest przerwany. Progi, okna, terminy,
-stany oceny i wszystkie liczby zostają. Kierunek przyjął właściciel 2026-12-24 (jedna z pięciu rekomendacji do P-OTYLOSC-OCENA-DAWKA, wyżej).
-**Status: czeka na akceptację właściciela** (brzmienia, razem z tytułem, i przypadki niżej).
+**Zmiana kliniczna: TAK.** Zmienia się wniosek, który widzi lekarz, gdy leczenie jest przerwane. Progi, długość okien, dawki
+podtrzymujące i sposób liczenia zmian zostają. Kierunek przyjął właściciel 2026-12-24 (jedna z pięciu rekomendacji do P-OTYLOSC-OCENA-DAWKA, wyżej).
+**Status: zaakceptowane klinicznie przez właściciela 2026-12-28 („Przyjmuję wszystkie trzy”).** Zakres zgody: „Decyzje właściciela” na końcu wpisu.
 
 **Problem.** (1) Karta pisała „Odpowiedź wystarczająca — kontynuować leczenie” także wtedy, gdy ostatni wpis miał dawkę „0 mg”, czyli przy leku,
 którego pacjent nie bierze. (2) Wykres „Dawka a przebieg leczenia” w „Analizie” pomijał „0 mg”: w przerwie linia się urywała, a po powrocie do tej samej
-dawki biegła, jakby przerwy nie było. (3) Monitor DocPro przy usuwaniu daty i dawki nie mówił, że od nich zależy termin oceny w Karcie (Z39).
+dawki biegła, jakby przerwy nie było. (3) Przy Mysimbie Karta pisała „wg ChPL odstawić” także wtedy, gdy lek był
+już przerwany. (4) Przerwę zapisaną jako „odstawiono” albo „0 tabl.” Karta traktowała jak zapis nieczytelny. (5) Monitor DocPro przy usuwaniu daty i dawki nie mówił, że od nich zależy termin oceny w Karcie (Z39).
 
-**Źródło i populacja.** Kryteria ChPL są te same co w P-OTYLOSC-OCENA-DAWKA: Saxenda i Wegovy (pkt 4.1), Mysimba (pkt 4.1). ChPL nie mówi, co zrobić,
-gdy próg jest osiągnięty, a leczenie przerwano. „Ocenia lekarz” jest więc decyzją aplikacji, a nie cytatem. Dotyczy każdej grupy, w której Karta pisze
-„kontynuować leczenie”: Saxenda 6–11 lat, 12–17 lat i dorośli, Wegovy 12–17 lat, Mysimba. Wegovy u dorosłych i Mounjaro nie mają progu ChPL i tak nie
-piszą; u nich zmienia się tylko wykres. Dawki w mg.
+**Źródło i populacja.** Kryteria ChPL są te same co w P-OTYLOSC-OCENA-DAWKA: Saxenda i Wegovy (pkt 4.1), Mysimba (pkt 4.1). ChPL nie mówi, jak
+oceniać odpowiedź w czasie przerwy w leczeniu. „Ocenia lekarz” jest więc decyzją aplikacji, a nie cytatem. Tytuł przy progu osiągniętym dotyczy każdej
+grupy, w której Karta pisze „kontynuować leczenie”: Saxenda 6–11 lat, 12–17 lat i dorośli, Wegovy 12–17 lat, Mysimba. Wegovy u dorosłych i Mounjaro nie mają progu ChPL i tak nie
+piszą; u nich zmienia się tylko wykres. Tytuł przy progu nieosiągniętym dotyczy tylko Mysimby (dorośli). Dawki w mg.
 
 **Reguły.**
 
-1. Przerwa trwa, gdy cykl nie jest zakończony, a ostatnia wpisana dawka to zero („0 mg”, „0”, „0,0 mg”, „0 mg / dobę”). Puste pole w następnym
+1. Przerwa trwa, gdy cykl nie jest zakończony, a ostatnia wpisana dawka to zero (reguła 2). Puste pole w następnym
    wpisie przerwy nie kończy. Dawka zero tylko przy Włączeniu to nie przerwa. Z kilku dawek z jednego dnia liczy się ostatnia.
-2. Puste pole, „odstawiono”, „0 tabl.” i „0 mg (przerwa)” to nie „0 mg”: wykres i ocena zachowują się jak dotąd.
+2. Zero to „0 mg”, „0”, „0,0 mg”, „0 mg / dobę”, a tak samo „0 tabl.” („0 tab.”, „0 tabletek”, z częstością: „0 tabl./dobę”) i „odstawiono”
+   („odstawiony”, „odstawiona”, „odstawione”), bez względu na wielkość liter i z kropką na końcu albo bez. Warunek: to cały tekst pola.
+   Zapis złożony zostaje nieczytelny i działa jak dotąd: „0 mg (przerwa)”, „nie odstawiono”, „odstawiono 4 tabl., teraz 2”, „lek
+   odstawiono”, „odstawiono 22.06”. Nie wiadomo wtedy na pewno, czy i od kiedy pacjent nie bierze leku. Puste pole to też nie zero. Regułę ma
+   `czytajDawke` w `obesity_response_criteria.js`, więc „odstawiono” i „0 tabl.” działają jak „0 mg” wszędzie, gdzie czyta się dawkę do oceny:
+   w tytule, zdaniach, na wykresie, w kafelku, przy dwóch wersjach wpisu, w terminie oceny (Saxenda, Wegovy 12–17 lat) i w „Postępach”.
 3. Gdy próg jest osiągnięty i trwa przerwa, Karta pisze „Próg osiągnięty, leczenie przerwane — ocenia lekarz”, ma pigułkę „przerwa — ocenia lekarz”
    i bursztynowe pole zamiast zielonego. Po powrocie do dawki wraca „kontynuować leczenie”. Próg liczy się jak dotąd: z pomiaru na ocenianej wizycie,
    także gdy ta wizyta wypada w przerwie.
+   Ten sam tytuł jest wtedy, gdy próg osiągnięto dopiero w przerwie.
+   Mysimba, próg nieosiągnięty i trwa przerwa: „Próg nieosiągnięty, leczenie przerwane — ocenia lekarz” zamiast „Odpowiedź niewystarczająca — wg
+   ChPL odstawić”, ta sama pigułka, bursztynowe pole i to samo zdanie z datą przerwy. Dotyczy to tylko okna liczonego od Włączenia, czyli Mysimby.
+   Przy Saxendzie i Wegovy 12–17 lat zostają tytuły z P-OTYLOSC-OCENA-DAWKA.
 4. Cykl zakończony: tytuł bez zmian, także gdy „0 mg” było już przed Zakończeniem.
-5. Na wykresie „0 mg” to zero: linia schodzi do osi w dniu wpisu, a przy powrocie do dawki wraca. „0 mg” przy Zakończeniu nie jest rysowane i linia kończy
+5. Na wykresie „0 mg” to zero: linia schodzi do osi w dniu wpisu, a przy powrocie do dawki wraca. „0 mg” (i „odstawiono”) przy Zakończeniu nie jest rysowane i linia kończy
    się jak dotąd. Wykres powstaje od dwóch dawek, z których co najmniej jedna jest większa od zera (dotąd: dwie większe od zera).
-6. Dwie wersje wpisu: przy osiągniętym progu ocena czeka na wybór także wtedy, gdy jedna wersja mówi o przerwie, a druga nie.
-7. Kafelek „Aktualna dawka” w „Przeglądzie” podaje ten sam początek przerwy co zdanie oceny: puste pole i inny zapis zera („0”) nie zaczynają jej od nowa.
+6. Dwie wersje wpisu: przy osiągniętym progu (a przy Mysimbie także nieosiągniętym) ocena czeka na wybór, gdy jedna wersja mówi o przerwie, a druga nie.
+7. Kafelek „Aktualna dawka” w „Przeglądzie” podaje ten sam początek przerwy co zdanie oceny: puste pole i inny zapis zera („0”, „odstawiono”) nie zaczynają jej od nowa.
+   Kafelek pokazuje dawkę tak, jak ją wpisano, np. „odstawiono · od 22.06.2026”.
    Zmienia to datę przy lekach bez okna liczonego od dawki (Mysimba, Mounjaro, Wegovy u dorosłych); przy Saxendzie i Wegovy 12–17 lat już tak było. Gdy
    ostatni wpis ma puste pole dawki, kafelek dalej pokazuje „—” (decyzja właściciela 2026-12-24), a zdanie o „0 mg” stoi wtedy także w „Przeglądzie”.
 
@@ -51006,8 +51018,9 @@ piszą; u nich zmienia się tylko wykres. Dawki w mg.
 | Miejsce | Tekst |
 |---|---|
 | tytuł („Analiza”, „Przegląd”) | „Próg osiągnięty, leczenie przerwane — ocenia lekarz” |
+| tytuł przy Mysimbie, próg nieosiągnięty | „Próg nieosiągnięty, leczenie przerwane — ocenia lekarz” |
 | pigułka na pasku leczenia | „⚖️ przerwa — ocenia lekarz” (ten sam tekst co przy nieosiągniętym progu) |
-| koniec opisu w „Analizie”; w „Przeglądzie” tylko wtedy, gdy ostatni wpis ma puste pole dawki | „Dawka 0 mg we wpisach od DD.MM.RRRR.”; gdy wpis nie ma daty: „Ostatnia dawka: 0 mg.” |
+| koniec opisu w „Analizie”; w „Przeglądzie” tylko wtedy, gdy ostatni wpis ma puste pole dawki. Także przy „odstawiono” i „0 tabl.” | „Dawka 0 mg we wpisach od DD.MM.RRRR.”; gdy wpis nie ma daty: „Ostatnia dawka: 0 mg.” |
 | liczba tygodni w opisie, gdy 12 tygodni dawki nie jest liczone | „po N tyg. od Włączenia” zamiast „po N tyg. leczenia”, bo ta liczba obejmuje przerwę |
 | podpis na wykresie | „0 mg” |
 | monitor DocPro, usunięcie daty | „Usunięcie daty przestawi sortowanie tabeli z dat na wiek. Czas do oceny wg ChPL policzy się w przybliżeniu z wieku, a gdy to nie wystarczy, Karta wstrzyma ocenę i poprosi o datę.” |
@@ -51015,7 +51028,8 @@ piszą; u nich zmienia się tylko wykres. Dawki w mg.
 
 **Przypadki.** Dane fikcyjne, Włączenie 05.01.2026. Obie kolumny z prawdziwej Karty: „Dotąd” z wersji sprzed zmiany (po dołączeniu
 P-OTYLOSC-WIEK-WLACZENIA, więc u dorosłych „wg ChPL odstawić”), „Teraz” z obecnej. **K** to
-„Odpowiedź wystarczająca — kontynuować leczenie”, **P** to „Próg osiągnięty, leczenie przerwane — ocenia lekarz”.
+„Odpowiedź wystarczająca — kontynuować leczenie”, **P** to „Próg osiągnięty, leczenie przerwane — ocenia lekarz”, **N** to „Próg
+nieosiągnięty, leczenie przerwane — ocenia lekarz”.
 
 | Nr | Wpisy | Dotąd | Teraz |
 |---|---|---|---|
@@ -51024,37 +51038,46 @@ P-OTYLOSC-WIEK-WLACZENIA, więc u dorosłych „wg ChPL odstawić”), „Teraz�
 | PR-3 | jak PR-2, ale 20.07 puste pole dawki | K; kafelek dawki „—” | P, „… od 22.06.2026.”, to zdanie także w „Przeglądzie”; kafelek „—” |
 | PR-4 | jak PR-2, ale 20.07 znów 3,0 mg | K; na wykresie nie widać przerwy | K; linia schodzi do zera 22.06 i wraca 20.07 |
 | PR-5 | jak PR-2, ale 20.07 Zakończenie z „0 mg” | „Cykl zakończony — odpowiedź była wystarczająca wg ChPL” | tytuł bez zmian; wykres pokazuje „0 mg” z 22.06 |
-| PR-6 | Saxenda 40 l.: 3,0 mg od 02.02; 22.06 „odstawiono”, puste pole albo „0 mg (przerwa)”, masa −6,0% | K | bez zmian, także wykres |
-| PR-7 | jak PR-6, ale 22.06 „0” albo „0,0 mg” | K | P; na wykresie podpis „0 mg” |
+| PR-6 | Saxenda 40 l.: 3,0 mg od 02.02; 22.06 puste pole, „0 mg (przerwa)”, „nie odstawiono” albo „odstawiono 3,0 mg, teraz 2,4”, masa −6,0% | K | bez zmian, także wykres przy pustym polu i „0 mg (przerwa)” |
+| PR-7 | jak PR-6, ale 22.06 „0”, „0,0 mg”, „odstawiono” albo „0 tabl.” | K | P; na wykresie podpis „0 mg” |
 | PR-8 | jak PR-2, ale masa −3,0% | „Leczenie przerwano po pełnych 12 tyg. — ocenia lekarz” | tytuł bez zmian; wykres pokazuje przerwę |
 | PR-9 | Wegovy 14 l.: 2,4 mg od 27.04, „0 mg” 20.07 i 17.08, BMI −6,0% | K, „po 32 tyg. leczenia” | P, „po 32 tyg. od Włączenia” |
 | PR-10 | Wegovy 14 l.: 2,4 mg 27.04 i 20.07 (BMI −6,0%), 17.08 „0 mg” bez wzrostu | K, „Ocena z wpisu 20.07.2026 — ostatniego ze wzrostem; nowsze wpisy nie mają wzrostu.” | P, to samo zdanie, a przed nim „Dawka 0 mg we wpisach od 17.08.2026.” |
 | PR-11 | Saxenda 14 l. i 8 l.: 3,0 mg od 02.02, „0 mg” 25.05 i 22.06, BMI −6,0% | K, „po 24 tyg. leczenia” | P, „po 24 tyg. od Włączenia” |
 | PR-12 | Mysimba 40 l.: „4 tabl.” od 02.02, „0 mg” 25.05 i 22.06, masa −6,0% | K, „po 24 tyg.” | P, „po 24 tyg.”, „Dawka 0 mg we wpisach od 25.05.2026.” |
-| PR-13 | jak PR-12, ale „0 tabl.” | K | bez zmian (ograniczenia) |
+| PR-13 | jak PR-12, ale „0 tabl.”, „0 tabl./dobę” albo „odstawiono” | K | jak PR-12: P, „Dawka 0 mg we wpisach od 25.05.2026.” |
 | PR-14 | Mounjaro 40 l. i Wegovy 40 l., ostatnia dawka „0 mg” | „Ocena kliniczna — brak twardego progu SmPC” | tytuł bez zmian; wykres pokazuje przerwę |
 | PR-15 | Saxenda 40 l.: 3,0 mg od 02.02, „0 mg” 27.04 (masa −4,0%) i 22.06 (−5,5%) | 27.04 „Odpowiedź niewystarczająca — wg ChPL odstawić”; 22.06 K | 27.04 bez zmian; 22.06 P, „Osiągnięto −5,5% (masa ciała) po 24 tyg. od Włączenia”, „… od 27.04.2026.” (ograniczenia) |
 | PR-16 | Saxenda 40 l., nigdy 3,0 mg: 1,8 mg od 02.02, „0 mg” 27.04 i 22.06, masa −6,0% | K, „po 24 tyg. leczenia” | P, „po 24 tyg. od Włączenia”, „… od 27.04.2026.” (ograniczenia) |
-| PR-17 | jak PR-2, ale 20.07 „odstawiono” | K | bez zmian: K, choć lek odstawiono (do decyzji właściciela) |
-| PR-18 | Mysimba 40 l.: „4 tabl.” od 02.02, 04.05 masa −6,0%, „0 mg” 22.06 i 14.09, 14.09 masa −3,0% | „Odpowiedź niewystarczająca — wg ChPL odstawić” | tytuł bez zmian (do decyzji właściciela); wykres pokazuje przerwę |
+| PR-17 | jak PR-2, ale 20.07 „odstawiono” | K; kafelek „odstawiono od 20.07.2026” | P, „… od 22.06.2026.”; kafelek „odstawiono od 22.06.2026” |
+| PR-18 | Mysimba 40 l.: „4 tabl.” od 02.02, 04.05 masa −6,0%, „0 mg” 22.06 i 14.09, 14.09 masa −3,0% | „Odpowiedź niewystarczająca — wg ChPL odstawić” | N, „Osiągnięto −3,0% (masa ciała) po 36 tyg.”, „… od 22.06.2026.”; tak samo przy „odstawiono”, „0 tabl.” i gdy 14.09 jest puste pole. Gdy 14.09 jest „4 tabl.”: „wg ChPL odstawić” |
 | PR-19 | Mysimba 40 l.: „4 tabl.” od 02.02, „0 mg” 25.05, „0” 22.06, puste pole 20.07, „0 mg” 17.08, masa −6,0% | K; kafelek „0 mg od 17.08.2026” | P, „… od 25.05.2026.”; kafelek „0 mg od 25.05.2026” |
+| PR-20 | jak PR-17, ale 22.06 „odstawiono”, a 20.07 „odstawiono 3,0 mg, teraz 2,4” | K | bez zmian: ostatni zapis jest złożony, więc nie jest przerwą |
+| PR-21 | Saxenda 40 l.: 3,0 mg od 02.02, „odstawiono” albo „0 tabl.” 22.06 i 20.07, masa −3,0% | „Za mało danych do oceny”, „popraw dawkę”; „Nie odczytano dawki „odstawiono” z wpisu 20.07.2026.” | jak przy „0 mg” (PR-8): „Leczenie przerwano po pełnych 12 tyg. — ocenia lekarz”; tak samo Wegovy 14 l. |
+| PR-22 | Saxenda 40 l.: 3,0 mg od 02.02, „odstawiono” 30.03 i 27.04, masa −2,0% | „Za mało danych do oceny”, „popraw dawkę” | jak przy „0 mg”: „Za wcześnie na ocenę”; „Leczenie przerwano (ostatnia dawka: 0 mg). 12 tyg. liczy się od powrotu do dawki 3,0 mg.” |
 
-**Wpływ kliniczny.** Gdy przerwę wpisano jako „0 mg”, Karta nie zachęca już do kontynuowania leku. Inny zapis („odstawiono”, „0 tabl.”) tego nie
-zmienia (ograniczenia). Pomiar na 3667 losowych cyklach, wersja sprzed zmiany
-i obecna: tytuł zmienił się w 139, zawsze z K na P i zawsze w trwającej przerwie. W 2431 cyklach bez „0 mg” teksty i wykres były identyczne.
+**Wpływ kliniczny.** W czasie przerwy Karta nie zachęca już do kontynuowania leku, a przy Mysimbie nie każe odstawić leku, którego pacjent
+nie bierze. Przy Saxendzie i Wegovy 12–17 lat „odstawiono” i „0 tabl.” nie wstrzymują już oceny prośbą „popraw dawkę”. Pomiar na 3500 losowych
+cyklach siedmiu grup, wersja z P-OTYLOSC-WIEK-WLACZENIA i obecna: tytuł zmienił się w 380. W 243 z K na P, w 25 z „wg ChPL odstawić” na N (tylko
+Mysimba), a w 112 (Saxenda i Wegovy 12–17 lat) z „za mało danych” albo „bez oceny” na tytuł, który dotąd był przy „0 mg”. W 1990 cyklach bez zera
+teksty i linia dawki były identyczne.
 
 **Ograniczenia.**
 - „Próg osiągnięty” mówi o pomiarze z ocenianej wizyty, a nie o wyniku 12 tygodni pełnej dawki. Pada więc także wtedy, gdy po tych 12 tygodniach progu nie
   było, a masa spadła dopiero w przerwie (PR-15), oraz gdy pacjent nigdy nie doszedł do 3,0 mg (PR-16). Wyniku pełnych 12 tygodni Karta wtedy nie
-  przypomina. Dotąd pisała w tych przypadkach „kontynuować leczenie”. Do pokazania właścicielowi razem z tytułem.
-- Próg nieosiągnięty: na Mysimbie w przerwie Karta nadal pisze „wg ChPL odstawić”, także gdy lek zadziałał, a masa wróciła dopiero po
-  odstawieniu (PR-18). Przy Saxendzie i Wegovy 12–17 lat pisze tak tylko na wizycie, na której wpisano „0 mg”; na następnych mówi o przerwie i podaje
-  wynik pełnych 12 tygodni. Do decyzji właściciela.
-- „odstawiono” wpisane po „0 mg” nie jest przerwą, więc wraca „kontynuować leczenie” (PR-17), a kafelek obok pokazuje „odstawiono”. Tak samo przy
-  „0 tabl.” (Mysimba), którego Karta nie odczytuje (PR-13). Do decyzji właściciela.
+  przypomina. Właściciel przyjął ten tytuł także dla progu osiągniętego dopiero w przerwie.
+- Saxenda i Wegovy 12–17 lat: gdy „0 mg” wpisano na wizycie oceny, a próg jest nieosiągnięty, Karta nadal pisze na tej wizycie „wg ChPL odstawić”
+  (u dzieci i młodzieży „i ponownie ocenić”; PR-15). Na następnych mówi o przerwie i podaje wynik pełnych 12 tygodni. Zgoda dotyczy Mysimby;
+  reszta to propozycja (plan, Z44 a).
+- Mysimba w przerwie przed upływem 16 tygodni: Karta nadal pisze „Przed oknem oceny — oceń po 16 tyg.” i nie mówi o przerwie (plan, Z44 b).
+- Przy „odstawiono” i „0 tabl.” Karta pisze „Dawka 0 mg we wpisach od …”, „Ostatnia dawka: 0 mg.” i „0 mg” na wykresie, choć we wpisie jest słowo
+  albo liczba tabletek. Sens jest ten sam, ale nie jest to cytat z wpisu (plan, Z44 c).
+- Zapis złożony („0 mg (przerwa)”, „lek odstawiono”) nie jest przerwą, także po wcześniejszym „0 mg”: przy osiągniętym progu wraca „kontynuować
+  leczenie” (PR-6, PR-20), a przy Mysimbie z nieosiągniętym „wg ChPL odstawić”. Kafelek obok pokazuje ten zapis (plan, Z44 d).
+- Kafelek „Aktualna dawka” dopisuje do przerwy częstość leku, np. „odstawiono · 1×/dobę”, tak jak dotąd (plan, Z44 e).
 - Po powrocie do dawki i po Zakończeniu jest dalej „po N tyg. leczenia”, choć ta liczba też obejmuje przerwę. „Od Włączenia” Karta pisze tylko
   w trakcie przerwy.
-- Dwie wersje wpisu, które różnią się tylko dniem początku przerwy, nie wstrzymują oceny, bo tytuł i pigułka są w obu takie same. Data w zdaniu „Dawka
+- Dwie wersje wpisu, które różnią się tylko dniem początku przerwy, nie wstrzymują oceny (dzieci i młodzież), bo tytuł i pigułka są w obu takie same; u dorosłych ocena czeka na każde dwie wersje. Data w zdaniu „Dawka
   0 mg we wpisach od …” pochodzi wtedy z wersji pokazanej w Karcie.
 - Dwa inne miejsca Karty nie pokazują przerwy, tak jak dotąd. „Historia” pomija wpisy „0 mg”, więc ostatni wpis leczenia to np. „Kontynuacja leczenia,
   dawka 2,4 mg”. „Siatki centylowe” piszą u nastolatka „Wegovy · od 14 lat 1 mies. — nadal” i oceniają odpowiedź na leczenie razem z czasem przerwy.
@@ -51063,15 +51086,25 @@ i obecna: tytuł zmienił się w 139, zawsze z K na P i zawsze w trwającej prze
 - Oś wykresu liczy pełne miesiące wieku. Przerwa krótsza niż miesiąc może być samą pionową kreską, a podpisy wpisów z tego samego miesiąca mogą na siebie
   zachodzić.
 - W czasie przerwy zostają napis „aktywne” i „Czas leczenia” liczony razem z przerwą.
-- „Postępy”, kartka dla pacjenta i wydruk nie piszą „kontynuować leczenie”, więc się nie zmieniają.
+- „Postępy”, kartka dla pacjenta i wydruk nie piszą „kontynuować leczenie”, więc tytuł ich nie dotyczy. Przy „odstawiono” i „0 tabl.” (Saxenda
+  u dorosłego) „Postępy” podają ten sam powód co przy „0 mg”, np. „leczenie przerwano (ostatnia dawka: 0 mg)”, zamiast „nie odczytano dawki”.
 
-**Zapis i dane.** Nic nowego się nie zapisuje. Bez zmian sejfu, synchronizacji i `obesity_response_criteria.js`.
+**Zapis i dane.** Nic nowego się nie zapisuje, a zapisanego tekstu dawki nic nie poprawia. Bez zmian sejfu i synchronizacji. Progi i dane ChPL w
+`obesity_response_criteria.js` bez zmian; zmienia się tylko odczyt dawki.
 
-**Testy** (dane fikcyjne, funkcje i strony produkcyjne): `tests/unit/karta-ocena-od-dawki.test.mjs` (tytuł, pigułka i opis z tabeli, 1500 losowych cykli,
+**Testy** (dane fikcyjne, funkcje i strony produkcyjne): `tests/unit/otylosc-ocena-od-dawki.test.mjs` (które zapisy są zerem, a które nie),
+`tests/unit/karta-ocena-od-dawki.test.mjs` (tytuł, pigułka i opis z tabeli, 1500 losowych cykli; 600 losowych cykli sześciu grup, w których
+„odstawiono” i „0 tabl.” dają te same teksty, wykres i datę w kafelku co „0 mg”;
 kształt linii i podpisy wykresu, wykres bez „0 mg” ze współrzędnymi sprzed zmiany), `tests/unit/karta-otylosc-dwie-wersje.test.mjs` (reguła 6),
-`tests/e2e/otylosc-ocena-od-dawki.spec.mjs` OD-13 i `…-mobile.spec.mjs` ODM-12 (Karta i wykres na komputerze i przy 390 px),
+`tests/e2e/otylosc-ocena-od-dawki.spec.mjs` OD-13 i `…-mobile.spec.mjs` ODM-12 (Karta i wykres na komputerze i przy 390 px, także Mysimba
+z „odstawiono” i „0 tabl.”),
 `tests/e2e/otylosc-edycja-punktu.spec.mjs` i siatka monitora (ostrzeżenia). We wzorcu siatki zmieniły się tylko te dwa teksty. Zielone testy nie
 zastępują oceny klinicznej.
+
+**Decyzje właściciela 2026-12-28** („Przyjmuję wszystkie trzy”; ta sprawa była pierwszą z trzech): (1) tytuł „Próg osiągnięty, leczenie przerwane —
+ocenia lekarz” i pozostałe teksty z tabeli; ten sam tytuł, gdy próg osiągnięto dopiero w przerwie. (2) „odstawiono” i „0 tabl.” liczą się jak „0 mg”.
+(3) Mysimba w przerwie z progiem nieosiągniętym: „Próg nieosiągnięty, leczenie przerwane — ocenia lekarz”. (4) „0 mg” przy Zakończeniu nierysowane,
+jak dotąd. Zgoda nie obejmuje propozycji z ograniczeń (plan, Z44).
 
 ## Leczenie otyłości — tabela wpisów, sprawdzenie wpisu i przydział do cyklu jako czyste funkcje (P-OTYLOSC-WPISY-FUNKCJE, `vilda_otylosc_wpisy.js`, 2026-12-24)
 
@@ -52606,7 +52639,7 @@ ma w czterech grupach tytuł i pigułkę z datą, a dochodzą „oceń teraz”,
 |---|---|---|
 | `before-window` | „Przed oknem oceny — oceń po {N}” | „⏳ oceń po {N}” (bursztyn, przerywana ramka) |
 | `pass` | „Odpowiedź wystarczająca — kontynuować leczenie” *(od P-OTYLOSC-PRZERWA, gdy ostatnia dawka to „0 mg”: „Próg osiągnięty, leczenie przerwane — ocenia lekarz”)* | „✓ kontynuować leczenie” (zieleń) *(w przerwie „⚖️ przerwa — ocenia lekarz”, bursztyn)* |
-| `fail-stop` | „Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić” | „✗ wg ChPL odstawić i ponownie ocenić” (czerwień) *(od P-OTYLOSC-WIEK-WLACZENIA u dorosłych oba teksty bez „i ponownie ocenić”)* |
+| `fail-stop` | „Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić” | „✗ wg ChPL odstawić i ponownie ocenić” (czerwień) *(od P-OTYLOSC-WIEK-WLACZENIA u dorosłych oba teksty bez „i ponownie ocenić”; od P-OTYLOSC-PRZERWA przy Mysimbie w przerwie „Próg nieosiągnięty, leczenie przerwane — ocenia lekarz” i „⚖️ przerwa — ocenia lekarz”, bursztyn)* |
 
 Krótka forma jest końcówką tytułu po „ — ” i powstaje w tym samym miejscu, które ustala stan i tytuł (`Ml`, `Ob_b`):
 tytuł składa się z części stałej i krótkiej formy (`krotko`), więc pole oceny i pigułka nie mogą się rozjechać, a N to
