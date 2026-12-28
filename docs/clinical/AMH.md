@@ -183,7 +183,9 @@ nie uruchamia dzisiejszego modelu ani nie korzysta z aktualnego pacjenta.
 
 To osobny zapis edukacyjnego odniesienia, nie `lab.assessment`, norma Mayo,
 ocena płodności ani kliniczna klasyfikacja. Edycja wyniku, jednostki,
-badania lub daty unieważnia odniesienie, zachowując dawny zapis i przyczynę;
+badania lub daty unieważnia odniesienie, zachowując dawny zapis i przyczynę
+(przy pierwszym przypięciu z wcześniejszą datą powstaje odniesienie dla wieku
+w dniu badania — LAB-DATA-BADANIA);
 komentarz oraz niezależne `lab.norm` nie zmieniają mediany. Starsze wpisy
 bez nowego pola pozostają bez dopisanej mediany. Nie zmieniamy źródeł,
 krzywych, norm, jednostek ani formularza. Kontrakt i przypadki graniczne:

@@ -238,7 +238,8 @@ describe('strona: pakiet pyta o ocenę ten sam formularz co pojedyncze badanie',
     const od = html.indexOf('    function packagePubertyRuntime() {');
     const kontroler = html.slice(od, html.indexOf('    function getPackagePatient(analyteId) {'));
     expect(od).toBeGreaterThan(-1);
-    expect(kontroler).toContain("var hidden = document.implementation.createHTMLDocument('');");
+    expect(kontroler).toContain('var hidden = hiddenPubertyDocument();');
+    expect(html).toContain("var hidden = document.implementation.createHTMLDocument('');");
     expect(kontroler).toContain('packagePubertyUI = window.VildaLabPubertyUI.mount({');
     expect(kontroler).toContain('document: hidden, persistence: persistence, sharedEditor: false,');
     // PR7: ten sam odczyt pacjenta co w pojedynczym badaniu, a przy dawnej próbce — w wieku z dnia pobrania
