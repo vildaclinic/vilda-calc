@@ -439,6 +439,11 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     ani ostrzeżenie o dwóch różnych wartościach nie zmieniają zapisu; o wartości
     rozstrzyga lekarz. Poprzednia treść wizyty nadal nie jest przechowywana (R-14).
     Reguła: P-WIEK-KOSTNY-ODCZYT w ALGORITHMS.md.
+46. **Poprawka poprzedniej wizyty z innego urządzenia (28.12.2026,
+    P-GH-KOREKTA-WIZYTY).** Poprawka wzrostu, masy albo wieku zapisana w wizycie,
+    z której otwarto następną, nie może zniknąć bez pytania, także gdy pomiar
+    pokazuje tylko punkt leczenia GH. Zapis następnej wizyty podaje obie wartości
+    i wybiera lekarz. Punktu leczenia GH ani poprzedniej wizyty ten wybór nie zmienia.
 
 ## 3. Reguły do brania pod uwagę
 

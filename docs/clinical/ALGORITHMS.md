@@ -16154,6 +16154,57 @@ W przeglądarce: `tests/e2e/gh-nowy-pomiar.spec.mjs`,
 `tests/e2e/wiek-kostny-zapis.spec.mjs`
 i `tests/e2e/pro-historia-izolacja.spec.mjs`.
 
+### P-GH-KOREKTA-WIZYTY — poprawka poprzedniej wizyty z innego urządzenia, gdy jej pomiar jest punktem GH (28.12.2026)
+
+**Skąd.** Polecenie właściciela z 28.12.2026: „Przygotuj poprawkę GH”. Następna
+wizyta jest już otwarta na jednym urządzeniu, a na drugim poprawiono wzrost,
+masę albo wiek poprzedniej. Brama zapisu porównuje pomiar tamtej wizyty z jego
+wierszem w historii. Gdy pomiar pokazuje w formularzu tylko punkt leczenia GH,
+wiersza nie ma (P-GH-NOWY-POMIAR), więc poprawka nie trafiała do nowej wizyty
+i nikt o nią nie pytał. Dalsze obliczenia używały starej wartości. Tak samo
+znikały wymiary dopisane później w wizycie, która przy otwarciu ich nie miała.
+
+**Zasada.** Zapis nowej wizyty pyta o taką poprawkę istniejącym oknem „Ktoś
+inny zmienił ten rekord po wczytaniu danych” i podaje obie wartości: z bazy
+i z punktu leczenia GH w formularzu. „Przyjmij dane z bazy” dodaje do historii
+wiersz z identyfikatorem i dniem tamtej wizyty, jej wiekiem kostnym
+i komentarzem do pomiaru. To ten
+sam wiersz, który powstałby, gdyby poprawkę zapisano przed otwarciem nowej
+wizyty. Według P-TEMPO-GH-KOPIA wiersz i powiązany z nim punkt liczą się jako
+jeden pomiar, z wartością wiersza. „Ostatni znany” wiek kostny idzie za
+poprawionym pomiarem, a usunięty w tamtej wizycie znika.
+
+**Kiedy okno nie pyta:**
+- punkt GH w formularzu pokazuje już poprawione wartości (ten sam miesiąc,
+  wzrost i masa do 0,11) albo zmieniono sam dzień pomiaru;
+- lekarz zmienił w tym formularzu wiek, wzrost albo masę tego punktu: to jego
+  własna, późniejsza decyzja;
+- taki sam pomiar jest już w historii w formularzu;
+- ostatni zapis w bazie to inna wizyta niż ta, z której otwarto formularz.
+
+**Granice:**
+- punkt GH zostaje bez zmian, także z dawką. Wzrost w punkcie poprawia się
+  przy punkcie;
+- dawny punkt bez identyfikatora pomiaru zostaje drugim pomiarem obok wiersza,
+  jak na jednym urządzeniu. Do poprawienia punktu tempo może się nie policzyć;
+- „Zapisz to, co w formularzu” zostawia w nowej wizycie wartość z punktu GH.
+  Poprzednia wizyta zachowuje poprawkę;
+- wersja Free bez zmian.
+
+| Dane fikcyjne: wizyta 11 l. 6 mies., 138 cm, 29,5 kg, jej punkt GH; następna wizyta otwarta wcześniej | Dotąd | Teraz, po „Przyjmij dane z bazy” |
+|---|---|---|
+| wzrost poprawiony na 136 cm | bez pytania, liczy się 138 cm | jeden pomiar: 136 cm |
+| wiek poprawiony na 11 l. 5 mies. | bez pytania, 11 l. 6 mies. | jeden pomiar: 11 l. 5 mies. |
+| 136 cm i wiek kostny 10 zamiast 9,5 | bez pytania, 138 cm i 9,5 | 136 cm i 10 lat |
+
+**Wpływ kliniczny.** Tempo wzrastania i siatka nowej wizyty liczą się
+z poprawionego pomiaru, jeśli lekarz go przyjmie. Wzory i progi bez zmian.
+Kod: `tools/gh-korekta-wizyty-vault.fragment.txt`, treść okna w `vilda_auth_ui.js`.
+Testy: `tests/unit/gh-korekta-dwa-urzadzenia.test.mjs`,
+`tests/e2e/gh-korekta-wizyty-dwa-okna.spec.mjs`.
+
+**Akceptacja właściciela:** czeka (treść okna i zasada).
+
 ### P-WIEK-KOSTNY-ODCZYT — jedna zasada wieku kostnego w całej aplikacji (etap 3, 23.12.2026)
 
 **Status: decyzje a)–j) i k) przyjęte przez właściciela 23.12.2026, szczegóły

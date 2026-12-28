@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 // opened is offered also when only a treatment point showed that measurement there.
 // Reviewed in the readable fragment.
 const base = '01ec0471cd2c16c1592ceaaf61071ed6546e5c5caadd85a2566fb77b27531aba';
-const integrated = '5c4707f409c0cd19dfaf3f59393f8bde628482259d79899890b525d217f891db';
+const integrated = '08fab5da9bd5747d56cd42a4df907cc983a6b215d0958ec1190ae8b647a08e0e';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./gh-korekta-wizyty-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'P-GH-KOREKTA-WIZYTY';
@@ -14,6 +14,8 @@ const next = '// P-PARA-POMIARU (K13). When the doctor accepts measurements corr
 const edits = [
   [next, fragment + next],
   ['pewnosc===2?BbaWizyta(a,p,e,n):[]', 'pewnosc===2?MeasurementVisitRows(a,p,e,n):[]'],
+  ['...(l==="advanced"?BbaPunkt(w,e):{})', '...(l==="advanced"?{...BbaPunkt(w,e),...MeasurementVisitShown(w,e,n)}:{})'],
+  ['  if (!last && !saved?.undated) return;\n  const changes = [], copies', '  if (!last && !saved?.undated && !(saved && MeasurementVisitStudied(items, base))) return;\n  const changes = [], copies'],
   // The study of that measurement goes with its correction, as for a row the form lists.
   ['MeasurementStudyAccept(e,p,a);', 'MeasurementStudyAccept(e,p,a,n);'],
   ['function MeasurementStudyAccept(payload, items, head) {', 'function MeasurementStudyAccept(payload, items, head, base) {'],

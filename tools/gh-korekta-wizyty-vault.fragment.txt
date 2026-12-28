@@ -8,21 +8,34 @@ function MeasurementVisitRows(head, form, payload, base) {
   const bone = BbaWizyta(head, form, payload, base), user = head.user, was = base?.user;
   const uid = MeasurementUseBasic() ? null : MeasurementCurrentUid(head), size = value => Number.isFinite(value) && value > 0 ? value : null;
   const facts = u => [Bag(u?.age, u?.ageMonths), size(u?.height), size(u?.weight)], [month, height, weight] = facts(user);
-  if (bone.length || !uid || month == null || height === null && weight === null || uid !== MeasurementCurrentUid(base) ||
-    uid === MeasurementCurrentUid(payload) || String(facts(user)) === String(facts(was)) ||
+  const own = MeasurementCurrentUid(payload);
+  // A form without its history gets it back whole from the record (BAK_legacyNo). One added row would prevent that.
+  if (!Array.isArray(payload.advanced?.data?.measurements) && qe(base?.advanced).length) return bone;
+  if (bone.length || !uid || !own || month == null || height === null && weight === null || uid !== MeasurementCurrentUid(base) ||
+    uid === own || String(facts(user)) === String(facts(was)) ||
     [head, payload, base].some(p => qe(p.advanced).some(row => row.uid === uid))) return bone;
-  const near = (a, b) => Math.abs(a - b) <= 0.11, points = p => (p.ghTherapyPoints || []).filter(Boolean);
+  const near = (a, b) => Math.abs(a - b) <= 0.11, points = MeasurementVisitPointList;
   // The archiver's own test: this point shows a measurement of that month, height and weight.
   const shows = (point, [m, h, w]) => Bag(point.ageYears, point.ageMonths) === m && size(point.height) !== null && h !== null &&
     near(point.height, h) && (size(point.weight) === null || w === null || near(point.weight, w));
   const same = (a, b) => ['ageYears', 'ageMonths', 'height', 'weight'].every(key => (a[key] ?? null) === (b[key] ?? null));
+  // Old points can have no ID: such a point is unchanged when the form still has an equal one.
+  const changed = point => points(payload).some(now => now.id === point.id && !same(now, point)) &&
+    !(point.id == null && points(payload).some(now => now.id == null && same(now, point)));
   // A size or age of that point changed in this form is the doctor's own later decision.
-  if (points(payload).some(point => shows(point, [month, height, weight])) || points(base).some(point => shows(point, facts(was)) &&
-    points(payload).some(now => now.id === point.id && !same(now, point)))) return bone;
+  if (points(payload).some(point => shows(point, [month, height, weight])) || points(base).some(point => shows(point, facts(was)) && changed(point))) return bone;
   // Already typed here by hand.
   if (qe(payload.advanced).some(row => tn(row) === month && size(row.height) === height && size(row.weight) === weight)) return bone;
   const years = MeasurementVisitYears(head) ?? MeasurementStudies(head)?.doWiersza ?? null, day = MeasurementDay(user.measuredAtISO);
-  return [{uid, ageMonths: month, ageYears: month / 12, height, weight, ...(day && {dateISO: day}), ...(years !== null && {boneAgeYears: years})}];
+  const data = head.advanced?.data, comment = data?.currentArrowComment;
+  return [{uid, ageMonths: month, ageYears: month / 12, height, weight, ...(day && {dateISO: day}), ...(years !== null && {boneAgeYears: years}),
+    ...(data?.currentArrowEnabled && {arrowEnabled: true, arrowComment: typeof comment === 'string' ? comment.trim() : ''})}];
+}
+// Treatment points with their sizes as numbers: older records keep them as text, and the archiver reads both.
+function MeasurementVisitPointList(payload) {
+  const size = value => value == null || value === '' || !Number.isFinite(Number(value)) ? null : Number(value);
+  return (Array.isArray(payload?.ghTherapyPoints) ? payload.ghTherapyPoints : []).filter(point => point && typeof point === 'object')
+    .map(point => ({...point, ageYears: size(point.ageYears), ageMonths: size(point.ageMonths), height: size(point.height), weight: size(point.weight)}));
 }
 // The dated bone age entered in the visit for its own measurement.
 function MeasurementVisitYears(payload) {
@@ -35,4 +48,18 @@ function MeasurementVisitFacts(base, row) {
   if (!base?.user || !row.uid || row.uid !== MeasurementCurrentUid(base)) return null;
   return {month: Bag(base.user.age, base.user.ageMonths), day: MeasurementDay(base.user.measuredAtISO) || null, uid: row.uid,
     years: MeasurementVisitYears(base)};
+}
+// What the form still shows for that measurement, at its treatment point: the question names both.
+function MeasurementVisitShown(row, payload, base) {
+  const was = MeasurementVisitFacts(base, row), user = base?.user;
+  const near = (a, b) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= 0.11;
+  if (!was || MeasurementUseBasic() || was.month === tn(row) && near(user.height, row.height) && (user.weight ?? null) === (row.weight ?? null)) return {};
+  const point = MeasurementVisitPointList(payload).find(q => Bag(q.ageYears, q.ageMonths) === was.month && near(q.height, user.height) &&
+    (q.weight == null || user.weight == null || near(q.weight, user.weight)));
+  return point ? {punktWFormularzu: {ageMonths: was.month, height: point.height, weight: point.weight ?? null,
+    boneAgeYears: BbaLata({boneAgeYears: point.boneAge}), ...(was.day && {dateISO: was.day})}} : {};
+}
+// A bone age entered in that visit after the form was opened is the last known one also when the form had none.
+function MeasurementVisitStudied(items, base) {
+  return items.some(({gdzie, pomiar}) => gdzie === 'advanced' && BbaLata(pomiar) !== null && MeasurementVisitFacts(base, pomiar));
 }

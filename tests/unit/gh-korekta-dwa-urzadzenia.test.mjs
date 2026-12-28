@@ -32,7 +32,8 @@ async function przebieg({ v1, naA, wB, odpowiedz, wczesniej = false, zasada = tr
   zegar(4); await nowa.zapisz();
   const glowa = await d.glowa(d.b), punkty = glowa.ghTherapyPoints;
   const wiersze = glowa.advanced.data.measurements.slice(2)
-    .map(({ ageMonths, height, weight, boneAgeYears = null, dateISO = null }) => [ageMonths, height, weight, boneAgeYears, dateISO]);
+    .map(({ ageMonths, height, weight, boneAgeYears = null, dateISO = null, arrowComment }) =>
+      [ageMonths, height, weight, boneAgeYears, dateISO, ...(arrowComment ? [arrowComment] : [])]);
   const tempo = H.tempoMeasurements(glowa).map(p => [p.ageMonths, p.height, p.weight]);
   const ostatni = glowa.advanced.boneAgeContext?.last;
   return { d, nowa, wiersze, tempo, punkty, ostatni: ostatni ? [ostatni.years, ostatni.atAgeMonths] : null,
@@ -50,6 +51,7 @@ describe('P-GH-KOREKTA-WIZYTY • poprawka wizyty, której pomiar jest punktem G
   ])('%s: okno pyta, po przyjęciu liczy się jeden pomiar', async (_, naA, pomiar) => {
     const x = await przebieg({ v1: punkt(), naA });
     expect(x.pytania).toEqual([[['dodany', ...pomiar]]]);
+    expect(x.d.pytania.b[0][0].punktWFormularzu).toEqual({ ageMonths: 138, height: 138, weight: 29.5, boneAgeYears: null, dateISO: DZIEN });
     expect(x.wiersze).toEqual([[...pomiar, null, DZIEN]]);
     expect(x.tempo).toEqual([[126, 131.5, 26.5], [132, 134.9, 28], pomiar]);
     expect(x.punkty.map(p => [p.id, p.height, p.weight])).toEqual([['gh-1', 134.9, 28], ['gh-2', 138, 29.5]]);
@@ -63,6 +65,12 @@ describe('P-GH-KOREKTA-WIZYTY • poprawka wizyty, której pomiar jest punktem G
     ['wiek, pomiar z wiekiem kostnym', zBadaniem, p => { p.user.ageMonths = 5; kostny(p, 9.5, 137); }],
     ['wzrost i wiek kostny', zBadaniem, p => { p.user.height = 136; kostny(p, 10); }],
     ['wzrost i usunięty wiek kostny', zBadaniem, p => { p.user.height = 136; kostny(p, null); }],
+    ['wzrost i dopisany wiek kostny', punkt(), p => { p.user.height = 136; kostny(p, 10); }],
+    ['sam dopisany wiek kostny', punkt(), p => { kostny(p, 10); }],
+    ['wzrost, pomiar z komentarzem', p => { punkt()(p); Object.assign(p.advanced.data, { currentArrowEnabled: true, currentArrowComment: ' fikcyjny ' }); },
+      p => { p.user.height = 136; }],
+    ['wzrost, punkty bez id', p => { punkt()(p); p.ghTherapyPoints.forEach(q => { delete q.id; }); }, p => { p.user.height = 136; }],
+    ['wzrost, punkt z liczbami jako tekst', punkt({ height: '138', weight: '29.5' }), p => { p.user.height = 136; }],
     ['wizyta bez wymiarów, dopisane później', p => { p.user.height = p.user.weight = null; }, p => { Object.assign(p.user, { height: 136, weight: 29 }); }]
   ])('%s: ten sam wynik co na jednym urządzeniu', async (_, v1, naA) => {
     const jedno = await przebieg({ v1, naA, wczesniej: true });
@@ -76,6 +84,12 @@ describe('P-GH-KOREKTA-WIZYTY • poprawka wizyty, której pomiar jest punktem G
   it('wiek kostny idzie za pomiarem także na stronie bez wspólnej zasady', async () => {
     const x = await przebieg({ v1: zBadaniem, naA: p => { p.user.height = 136; kostny(p, 10); }, zasada: false });
     expect([x.wiersze, x.ostatni]).toEqual([[[138, 136, 29.5, 10, DZIEN]], [10, 138]]);
+  });
+
+  it('formularz bez historii pomiarów: wraca cała historia z bazy, bez pytania', async () => {
+    const x = await przebieg({ v1: punkt(), naA: p => { p.user.height = 136; }, wB: f => { delete f.advanced; } });
+    expect(x.pytania).toEqual([]);
+    expect(x.tempo.map(p => p[0])).toEqual([126, 132, 138]);
   });
 
   it('„Zapisz to, co w formularzu”: nic nie dochodzi', async () => {
@@ -99,10 +113,12 @@ describe('P-GH-KOREKTA-WIZYTY • poprawka wizyty, której pomiar jest punktem G
     ['nic nie poprawiono', p => { p.user.notatka = 'fikcyjna'; }],
     ['sam dzień: punkt nadal pokazuje ten pomiar', p => { p.user.measuredAtISO = '2026-06-10'; }],
     ['różnica mniejsza niż próg punktu', p => { p.user.height = 138.05; }],
+    ['różnica mniejsza niż próg punktu z liczbami jako tekst', p => { p.user.height = 138.05; }, undefined, { height: '138', weight: '29.5' }],
+    ['lista punktów w nieznanym kształcie', () => {}, f => { f.ghTherapyPoints = {}; }],
     ['punkt zmieniony w formularzu to własna decyzja lekarza', p => { p.user.height = 136; }, f => { f.ghTherapyPoints.at(-1).height = 137; }],
     ['ten pomiar jest już wpisany ręcznie', p => { p.user.height = 136; }, f => { f.advanced.data.measurements.push({ ageMonths: 138, ageYears: 11.5, height: 136, weight: 29.5 }); }]
-  ])('bez pytania: %s', async (_, naA, wB) => {
-    const x = await przebieg({ v1: punkt(), naA, wB });
+  ])('bez pytania: %s', async (_, naA, wB, zmiany) => {
+    const x = await przebieg({ v1: punkt(zmiany), naA, wB });
     expect(x.pytania).toEqual([]);
     expect(x.wiersze.filter(w => w[4])).toEqual([]);
   });

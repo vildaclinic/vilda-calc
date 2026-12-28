@@ -24,6 +24,11 @@ it('pomiar, ktory w formularzu pokazuje tylko punkt GH z innym wiekiem kostnym: 
     .toBe('poprawiony gdzie indziej: wiek 10 lat 6 mies., wzrost 131.5 cm, masa 26.5 kg, wiek kostny 9,5 l. (wzrastanie, tryb zaawansowany)'
       + ' — w formularzu: punkt leczenia GH, wiek kostny 8,4 l.');
 });
+it('P-GH-KOREKTA-WIZYTY: pomiar poprawiony gdzie indziej, a w formularzu tylko w punkcie GH: obie wartosci', () => {
+  expect(Gh1({gdzie: 'advanced', rodzaj: 'dodany', pomiar: w({height: 130, dateISO: '2026-06-17'}), punktWFormularzu: w({dateISO: '2026-06-17'})}))
+    .toBe('poprawiony gdzie indziej: wiek 10 lat 6 mies., wzrost 130 cm, masa 26.5 kg, dzień pomiaru 17.06.2026 (wzrastanie, tryb zaawansowany)'
+      + ' — w formularzu, w punkcie leczenia GH: wiek 10 lat 6 mies., wzrost 131.5 cm, masa 26.5 kg, dzień pomiaru 17.06.2026');
+});
 it('kontrola: bez wieku kostnego po obu stronach tekst jest dokladnie jak dotad', () => {
   expect(zmieniony(w({height: 131.9, boneAgeYears: 0}), w())).toBe('poprawiony gdzie indziej: wiek 10 lat 6 mies., wzrost 131.9 cm, masa 26.5 kg '
     + '(wzrastanie, tryb zaawansowany) — w formularzu: wiek 10 lat 6 mies., wzrost 131.5 cm, masa 26.5 kg');
