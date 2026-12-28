@@ -5373,12 +5373,12 @@ async function GrowthResolve(patientId, ref, choices, options) {
    measurement was entered or corrected always mean two measurements.
    `merge` (GrowthMerge): `links` receives each identifier a pair gives up and the one that
    stays, `currents` holds the current measurement of the target and of the source, `days` the day
-   a treatment point gives to its measurement, `visits` the dated measurement of each current visit. */
+   a treatment point gives to its measurement, `visits` the measurement of each current visit. */
 function GrowthMerge(target, source) {
   const points = [target, source].flatMap(payload => payload?.ghTherapyPoints || []).filter(point => point?.measurementUid && point.dateISO);
   const visits = [target, source].map(payload => {
     const user = payload?.user, dateISO = MeasurementDay(user?.measuredAtISO);
-    return dateISO ? [{ageMonths:Bag(user.age, user.ageMonths), height:user.height, weight:user.weight, dateISO}] : [];
+    return user ? [{uid:MeasurementCurrentUid(payload), ageMonths:Bag(user.age, user.ageMonths), height:user.height, weight:user.weight, dateISO}] : [];
   });
   return {links:new Map(), visits, days:new Map(points.map(point => [point.measurementUid, point.dateISO])), currents:[MeasurementCurrentUid(target), MeasurementCurrentUid(source)]};
 }
@@ -5397,10 +5397,12 @@ function GrowthMissingRows(target, source, merge) {
   const free = sorted(target.filter(row => row && row.ghSync !== true && !elsewhere(row, 1) && !source.some(item => row.uid && item.uid === row.uid)));
   const ordered = sorted(rows.filter(row => !elsewhere(row, 0))), paired = new Set();
   // Pairs in which only one side has the day go last. Such a day has to be certain: a row that brings anything of its
-  // own does not get one of two different days, and no row gets another day than its treatment point has.
+  // own does not get one of two different days, and no row gets another day than its treatment point has. An equal current
+  // visit without a day may be the measurement the day does not belong to: then nothing is joined by such a day.
   const days = new Map(), certain = (item, row, exact) => {
     const [bare, full] = item.dateISO ? [row, item] : [item, row], point = merge?.days?.get(bare.uid);
     if (point && point !== full.dateISO) return false;
+    if ((merge?.visits || []).flat().some(visit => !visit.dateISO && ![item.uid, row.uid].includes(visit.uid || '') && tn(visit) === tn(bare) && Bb4(visit, bare))) return false;
     return days.get(bare)?.[+exact].size === 1 || !bare.uid && BbaLata(bare) === null && !MeasurementComment(bare);
   };
   const findDays = () => {
@@ -5452,19 +5454,18 @@ function GrowthRejoin(form, base, head) {
   const among = (item, list) => list.some(other => GrowthSameRow(item, other, true));
   // Taken now: below, the rows of the form are completed from the target.
   const entered = rows(form).filter(row => !among(row, loaded)).map(row => ({...row}));
-  // A row without an identifier is found by its month, or by its day and values. Corrected in the form, where it also gets
-  // an identifier, it is looked for among the rows only the form has: the one that still shares the month, the day or the
-  // size. Without any it was deleted.
-  const near = (a, b) => tn(a) === tn(b) || Bb4(a, b) || !!a.dateISO && a.dateISO === b.dateISO;
+  // A row without an identifier is found by its month, or by its day and values. When it is gone from the form and the form
+  // has a new row, nothing tells a correction from another measurement entered after a deletion. No guess is made: what
+  // the target added stays in its own row. Without any new row it was deleted.
   const known = new Set(loaded.concat(rows(head)).map(row => row.uid).filter(Boolean)), named = rows(form).filter(row => row.uid && !known.has(row.uid));
   const kept = rows(form).filter(row => !row.uid), missing = loaded.filter(row => !row.uid && !among(row, kept));
   const fresh = kept.concat(named).filter(row => !among(row, loaded)), taken = new Set();
-  const corrected = was => {
+  const corrected = (was, row) => {
     if (!missing.includes(was)) return [null, false];
-    const same = named.find(item => !taken.has(item) && GrowthSameRow(item, was, true));
+    // Only given an identifier, or completed to what the target says: the same measurement.
+    const same = named.find(item => !taken.has(item) && GrowthSameRow(item, was, true)) || fresh.find(item => !taken.has(item) && GrowthSameRow(item, row));
     if (same) { taken.add(same); return [same, false]; }
-    const found = fresh.filter(item => near(item, was)), sure = found.length === 1 && missing.filter(item => near(item, found[0])).length === 1;
-    return sure ? [found[0], false] : [null, found.length > 0];
+    return [null, fresh.length > 0];
   };
   // Another day or month in the form splits the pair. The bone age and the comment the form had loaded are not left at
   // the measurement of the target: they belong to the one in the form, which may have changed or deleted them.
@@ -5480,12 +5481,12 @@ function GrowthRejoin(form, base, head) {
     const was = loaded[index], twins = list => list.filter(item => was.uid ? item.uid === was.uid : !item.uid && Bb7(item) === Bb7(was));
     const mine = twins(rows(form)), theirs = twins(loaded), changed = mine.filter(item => !among(item, theirs));
     let now = mine.find(item => GrowthSameRow(item, was, true)) ||
-      (changed.length === 1 && theirs.filter(item => !among(item, mine)).length === 1 ? changed[0] : null), unsure = false;
-    if (!now && !changed.length && !was.uid) [now, unsure] = corrected(was);
+      (was.uid && changed.length === 1 && theirs.filter(item => !among(item, mine)).length === 1 ? changed[0] : null), unsure = false;
+    if (!now && !was.uid) [now, unsure] = corrected(was, row);
     // Only what the target adds has to be kept.
     unsure &&= !GrowthSameRow(row, was, true);
     const differs = value => value(now) && value(row) && value(now) !== value(row) && value(was) !== value(row);
-    if (now ? differs(BbaLata) || differs(MeasurementComment) || differs(item => item.dateISO || null) || !was.dateISO && row.dateISO && tn(now) !== tn(was) : changed.length || unsure) {
+    if (now ? differs(BbaLata) || differs(MeasurementComment) || differs(item => item.dateISO || null) || !was.dateISO && row.dateISO && tn(now) !== tn(was) : was.uid && changed.length || unsure) {
       apart.push(split(pairs.get(row), was)); links.delete(was.uid); links.delete(pairs.get(row).uid);
     } else if (now) {
       if (!now.uid && row.uid) { now.uid = row.uid; MeasurementStudyNumbered(form.advanced, now); }

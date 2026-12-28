@@ -62228,7 +62228,9 @@ tolerancji. Free bez zmian (wiek, wzrost i masa).
    lub poprawce, żeby nie zostało więcej pomiarów, niż trzeba. Pary, w których dzień ma
    jedna strona, są ostatnie. Gdy do pomiaru bez dnia pasują tak samo dobrze dwa różne dni, a ma
    on własny wiek kostny, komentarz albo identyfikator, zostaje osobno: aplikacja nie zgaduje,
-   z którego dnia są te dane. Osobno zostaje też pomiar, którego punkt leczenia GH ma inny dzień. Wynik nie zależy od kolejności wierszy.
+   z którego dnia są te dane. Dzień niczego nie łączy także wtedy, gdy ostatnia wizyta jednej
+   z kart nie ma dnia, a ma ten sam miesiąc, wzrost i masę: może być właśnie tym drugim badaniem.
+   Osobno zostaje też pomiar, którego punkt leczenia GH ma inny dzień. Wynik nie zależy od kolejności wierszy.
 5. Zostaje pomiar z karty, która zostaje. Uzupełnia się w nim tylko to, czego nie ma:
    identyfikator, dzień badania, wiek kostny i komentarz. Identyfikator nadany przy wpisaniu lub poprawce
    zastępuje identyfikator dawnego pomiaru.
@@ -62255,10 +62257,10 @@ tolerancji. Free bez zmian (wiek, wzrost i masa).
     miejscach, zostają oba pomiary, a identyfikator zachowuje ten z formularza. Dzień dopisany
     tylko we wspólnej karcie nie jest sprzeczny z poprawką wzrostu lub masy w formularzu, ale przy
     zmianie miesiąca zostają oba pomiary. Wiek kostny i komentarz wczytane do formularza zostają
-    wtedy tylko przy pomiarze z formularza. Dawny pomiar bez identyfikatora, poprawiony
-    w formularzu (okno „Wzrastanie” nadaje mu wtedy identyfikator), rozpoznaje się po miesiącu,
-    dniu albo wzroście i masie. Gdy pasuje więcej niż
-    jeden, niczego się nie usuwa. Brak wieku
+    wtedy tylko przy pomiarze z formularza. Dawnego pomiaru bez identyfikatora, poprawionego
+    w formularzu, nie da się odróżnić od innego pomiaru wpisanego po usunięciu dawnego. Aplikacja
+    nie zgaduje (decyzja właściciela z 28.12.2026): gdy w formularzu jest nowy pomiar, a wspólna
+    karta coś do dawnego dodała, zostają oba. Zbędny usuwa lekarz. Brak wieku
     kostnego lub komentarza we wspólnej karcie niczego nie usuwa. Dawny pomiar wspólnej karty,
     który nie ma pary w formularzu, zostaje, także przy tym samym miesiącu, wzroście i masie.
 
