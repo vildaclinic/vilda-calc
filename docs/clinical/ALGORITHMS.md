@@ -40683,7 +40683,7 @@ bez zmian (P-SPOZYCIE i wpisy powiązane). Akceptacja kliniczna właściciela: 2
 
 **Strażnicy.** `tests/unit/spozycie-okno-dodane-pomiary.test.mjs` (74), `tests/unit/wzrastanie-doroslego-zapis.test.mjs`
 (poprawka przed wycofaniem), `tests/e2e/spozycie-okno-dodane-pomiary.spec.mjs` (9; w regule CI `SCENARIUSZE_OKNA_SPOZYCIA`).
-**Wersje.** SW 1.1.921, `app.js` 263, `vilda_data_import_export.js` 190, `vilda_home_tools.js` 13,
+**Wersje.** SW 1.1.922, `app.js` 263, `vilda_data_import_export.js` 190, `vilda_home_tools.js` 13,
 `vilda_home_tools.css` 8, `vilda_home_tools_intake.js` 10.
 
 ## Gabinet: „Zakończ wizytę” zamyka nową wizytę za pierwszym kliknięciem także na wolnym urządzeniu (P-ZAKONCZ-WIZYTE-ODCISK, SW 1.1.763, `vilda_data_import_export.js` 147, 2026-12-14)
