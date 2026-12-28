@@ -766,7 +766,7 @@
       id: 'wiekKostny',
       tone: 'plain',
       text: kropka('Wiek kostny oceniono na ' + trwanie(baM) + ' przy wieku metrykalnym '
-        + wiekDop(przy) + '; ' + opis)
+        + wiekDop(przy) + (extra.boneAgeDateAssumed ? ' (daty badania nie zapisano)' : '') + '; ' + opis)
     };
   }
 
@@ -864,9 +864,14 @@
   //     tej roznicy. Model liczy vilda_prediction_drift.js; tutaj wylacznie redakcja.
   //     Ton celowo neutralny: modul nie orzeka o istotnosci, wiec opis tez nie moze —
   //     sygnalem jest samo pojawienie sie zdania.
-  function zdaniePrognozaDryf(extra) {
+  //     Druga ocena nie zawsze jest z ostatniego pomiaru: po starszym badaniu prognozy już się nie liczy, więc zdanie podaje
+  //     wtedy jej wiek. Bez niego druga liczba wyglądałaby na dzisiejszą prognozę.
+  function zdaniePrognozaDryf(extra, model) {
     var d = extra && extra.predictionDrift;
     if (!d || !d.exceedsOwnInterval || d.deltaCm == null) return null;
+    var teraz = model && model.points && model.points.length ? num(model.points[model.points.length - 1].ageMonths) : null;
+    var kiedy = num(d.last.ageMonths) != null && teraz != null && Math.round(teraz) !== Math.round(d.last.ageMonths)
+      ? ' w wieku ' + wiekDop(d.last.ageMonths) : '';
     var kierunek = d.deltaCm < 0 ? 'obniżyła się' : 'podwyższyła się';
     var miara = d.yardstickCm != null
       ? ' — więcej niż półszerokość przedziału ' + (Math.round(d.coverage) || 90)
@@ -878,7 +883,7 @@
       text: kropka('Prognoza wzrostu ostatecznego metodą ' + d.method + ' ' + kierunek
         + ' o ' + fmt(Math.abs(d.deltaCm), 1) + ' cm w porównaniu z oceną w wieku '
         + wiekDop(d.first.ageMonths) + ' (' + fmt(d.first.cm, 0) + ' cm → '
-        + fmt(d.last.cm, 0) + ' cm)' + miara)
+        + fmt(d.last.cm, 0) + ' cm' + kiedy + ')' + miara)
     };
   }
 
@@ -922,7 +927,7 @@
       zdanieWiekKostny(model, e),
       zdanieDojrzewanie(model),
       zdaniePrognoza(e),
-      zdaniePrognozaDryf(e),
+      zdaniePrognozaDryf(e, model),
       zdanieZastrzezenia(model, e)
     ].filter(Boolean);
     if (!zdania.length) return null;
