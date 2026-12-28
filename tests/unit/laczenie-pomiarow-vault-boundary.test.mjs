@@ -4,19 +4,20 @@ import { describe, expect, it } from 'vitest';
 import { applyMeasurementMergeVaultDelta, restoreMeasurementMergeVaultBaseline } from '../../tools/laczenie-pomiarow-vault-delta.mjs';
 import { restoreCardReadPlanVaultBaseline } from '../../tools/odczyt-plan-vault-delta.mjs';
 import { applySessionRestoreVaultDelta, restoreSessionRestoreVaultBaseline } from '../../tools/session-restore-vault-delta.mjs';
+import { restoreBoneAgeReadVaultBaseline } from '../../tools/wiek-kostny-odczyt-vault-delta.mjs';
 
 const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
 const digest = value => createHash('sha256').update(value).digest('hex');
 const published = read('vilda_vault.js');
-// Nad tą warstwą leży późniejsza: P-ODCZYT-PLAN.
-const vault = restoreCardReadPlanVaultBaseline(published);
+// Nad tą warstwą leżą późniejsze: P-ODCZYT-PLAN i P-WIEK-KOSTNY-ODCZYT.
+const vault = restoreCardReadPlanVaultBaseline(restoreBoneAgeReadVaultBaseline(published));
 const manifest = JSON.parse(read('runtime/clinical-workspace-v1/manifest.json'));
 const native = source => source.slice(source.indexOf('BEGIN VILDA CLINICAL WORKSPACE NATIVE V1'),
   source.indexOf('END VILDA CLINICAL WORKSPACE NATIVE V1'));
 // Warstwa zmienia tylko te miejsca: łączenie kart, zabezpieczenie zapisu i jego wywołanie,
 // ponowienie zapisu po scaleniu i samą regułę.
 const miejsca = source => [['function Bsc2(', 'function Bsc1('], ['function Bsc1(', '// P-SCALANIE-SEKCJE (przeglad'],
-  ['async function Bb6(', '/* P-WIEK-KOSTNY-WIZYTY: kontekst v1'], ['function BAK_legacyNo(', 'async function _e('],
+  ['async function Bb6(', '/* P-WIEK-KOSTNY-WIZYTY: kontekst v1'], ['function BAK_legacyNo(', 'async function _e('], ['function Bdo_dopisz(', '// P-ZAPIS-USUNIETEJ, poprawka po przegladzie'],
   ['Ba2=!!(m&&typeof n.baseSnapshotId=="string"', 'if(Ba2&&MeasurementUseBasic()){const Ba3=no('],
   [source.includes('P-LACZENIE-POMIAROW') ? '/* P-LACZENIE-POMIAROW' : 'function GrowthMergeKey(', 'function VisitAssertExpected(']]
   .map(([od, przed]) => source.slice(source.indexOf(od), source.indexOf(przed)));

@@ -342,7 +342,10 @@ i „Spróbuj ponownie”; moduł innej wersji — prośbę o odświeżenie apli
   Plakietka „ta wizyta” przy punkcie z miesiąca wieku pomiaru otwartej wizyty.
   Do 800 px szerokości bloku pierwszy wiersz zawiera wiek, rodzaj i dawkę, drugi pomiar
   i dawkę na kg (na telefonie pomijamy dawkę na kg), a trzeci preparat i ewentualny
-  wiek kostny. W szerokiej tabeli wiek kostny jest pod pomiarem.
+  wiek kostny. W szerokiej tabeli wiek kostny jest pod pomiarem. Punkt bez własnego wieku
+  kostnego pokazuje wartość swojego pomiaru ze źródłem („z historii pomiarów”, „z tej wizyty”),
+  a gdy ten sam pomiar ma dwie różne wartości, nad listą i przy punkcie stoi ostrzeżenie
+  (P-WIEK-KOSTNY-ODCZYT w `docs/clinical/ALGORITHMS.md`).
 - **„Dodaj punkt z tej wizyty”** (tylko w Karcie w Gabinecie, w otwartej wizycie
   z kompletnym pomiarem, jeden punkt na miesiąc wieku): okno w dwóch krokach —
   rodzaj (Kontynuacja, Zakończenie, Włączenie wg reguły kursów), potem program,
