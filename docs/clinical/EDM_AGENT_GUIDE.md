@@ -469,7 +469,12 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     usunięciem znika badanie wieku kostnego, które ten pomiar powtarzał, jak po
     „Usuń pomiar”. Gdy nie ma pewności, że to usunięcie,
     a nie poprawka, wcześniejsza wizyta albo pomiar
-    zapisany tam jako punkt leczenia GH, nie pytaj i zostaw pomiar. Usunięty
+    zapisany tam jako punkt leczenia GH, nie pytaj i zostaw pomiar. Brak pomiaru
+    w najnowszej wizycie nie dowodzi usunięcia, gdy formularz otwarto z innej:
+    mogła powstać na urządzeniu, które tego pomiaru nie znało. Usunięcie jest
+    wtedy pewne tylko, gdy wizyta źródłowa też go już nie ma albo najnowsza
+    powstała z wizyt, które miały go od pierwszego zapisu. Koszt przyjęty
+    świadomie: prawdziwe usunięcie może wrócić bez pytania. Usunięty
     pomiar zostaje w historii wersji. Reguła: P-BRAMA-USUNIETY w ALGORITHMS.md.
 
 ## 3. Reguły do brania pod uwagę

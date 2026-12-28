@@ -59,7 +59,8 @@ const seriaDawna = pro => pro.map(({ boneAgeYears, dateISO, ...row }) => row);
 async function urzadzenieKonta(starsze) {
   const poprzedni = starsze && restoreMatchingCopyVaultBaseline(
     restoreMeasurementAgeDayVaultBaseline(restoreMeasurementMergeVaultBaseline(restoreCardReadPlanVaultBaseline(restoreBoneAgeReadVaultBaseline(
-  restoreGhVisitCorrectionVaultBaseline(restoreMeasurementTwoWindowsVaultBaseline(restoreMeasurementRemovedVaultBaseline(readFileSync(new URL('../../vilda_vault.js', import.meta.url), 'utf8')))))))));
+      restoreGhVisitCorrectionVaultBaseline(restoreMeasurementTwoWindowsVaultBaseline(restoreMeasurementRemovedVaultBaseline(
+        readFileSync(new URL('../../vilda_vault.js', import.meta.url), 'utf8')))))))));
   const d = await urzadzenie({ krypto: false, zrodla: starsze && { 'vilda_vault.js': win => {
     for (const plik of ['vilda_init.js', 'vilda_sync_epoch.js', 'vilda_patient_record_crypto.js', 'vilda_patient_record_history.js']) loadBrowserScript(plik, win);
     new Function('window', 'globalThis', poprzedni)(win, win);

@@ -209,7 +209,6 @@ describe('P-BRAMA-USUNIETY • bez fałszywych pytań', () => {
     expect(wiersze).toEqual(widok([inny, row]));
   });
 
-  // Wcześniejsza wizyta zmieniona później jest najnowszym zapisem, ale nie ma późniejszych pomiarów.
   // Starsza wersja aplikacji gubiła u dorosłych całą tabelę pomiarów z dzieciństwa. „Przyjmij dane z bazy” usunęłoby wtedy wszystkie.
   it('najnowszy zapis bez całej tabeli pomiarów niczego nie dowodzi', async () => {
     const zapis = karta([inny, wiersz({ uid: UID, dateISO: DZIEN })]);
@@ -222,6 +221,7 @@ describe('P-BRAMA-USUNIETY • bez fałszywych pytań', () => {
     expect(wiersze).toEqual(widok([inny, wiersz({ uid: UID, dateISO: DZIEN })]));
   });
 
+  // Wcześniejsza wizyta zmieniona później jest najnowszym zapisem, ale nie ma późniejszych pomiarów.
   it('najnowszy zapis to wcześniejsza wizyta: jej brak pomiaru niczego nie dowodzi', async () => {
     const { pytania } = await zapisz({ zapis: karta([inny, row]), drugie: async (v, id) => {
       const wczesniejsza = karta([inny], [inny], '2025-10-01');

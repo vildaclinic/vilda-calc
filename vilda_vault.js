@@ -2085,6 +2085,45 @@ function MeasurementKept(was, opened, submitted) {
   const now = here.length ? here[0] : MeasurementMoved(was, [], opened, submitted);
   return there.length === 1 && here.length < 2 && now && MeasurementContinues(was, now, opened, submitted) ? now : undefined;
 }
+// When the head is another visit, a row missing from it proves no deletion: the visit can come from a device that did not know
+// that row yet. Only then all the visits of the record are read, and only certain deletions stay among `items`.
+async function MeasurementRemovedCertain(patientId, record, base, source, items) {
+  const asked = items.filter(item => item.rodzaj === 'usuniety');
+  const seen = asked.length && BbaPewnosc(record, base, source) !== 2 ? (await ct(patientId, ProfileRawHeaderToken))?.snapshots || [] : null;
+  for (const item of asked) {
+    if (seen && !MeasurementDeleted(item[MeasurementOpened], record, base, source, seen, item.gdzie)) items.splice(items.indexOf(item), 1);
+    delete item[MeasurementOpened];
+  }
+}
+// The certain signs: the visit the form was opened from has lost the row too, or the visit of the head comes from that
+// visit and from one that had the row since its first save. A visit comes from another when it holds the measurement of
+// that other one, and no visit saved before that one could have given it the same measurement.
+function MeasurementDeleted(was, record, base, source, seen, table) {
+  const visit = payload => payload?.visit?.visitId, size = value => MeasurementSize(value) !== null;
+  const own = payload => ({uid:MeasurementCurrentUid(payload), ageMonths:Bag(payload.user?.age, payload.user?.ageMonths),
+    height:payload.user?.height, weight:payload.user?.weight});
+  const rows = payload => GrowthTables().flatMap(table => qe(payload[table]));
+  // In Free, and without an identifier, the month and the sizes name a row.
+  const lists = (payload, item) => rows(payload).some(row => item.uid && row.uid === item.uid ||
+    (MeasurementUseBasic() || !MeasurementOwnUid(row).uid || !item.uid) && tn(row) === tn(item) && Bb4(row, item));
+  const from = seen.find(row => row.payload && (source?.snapshotId ? row.snapshotId === source.snapshotId : visit(row.payload) && visit(row.payload) === visit(base)));
+  if (!from) return false;
+  const now = own(from.payload), there = rows(from.payload).concat(size(now.height) || size(now.weight) ? now : []);
+  // The measurement of that visit itself is kept in its data, not in the table.
+  const opened = own(base), itself = was.uid && was.uid === opened.uid || MeasurementUseBasic() && tn(was) === tn(opened) && Bb4(was, opened);
+  if ((itself || Array.isArray(from.payload[table]?.data?.measurements)) && !there.some(row => MeasurementRemains(was, row, qe(base[table]))) &&
+    !MeasurementPointed(was, from.payload, base)) return true;
+  const near = (a, b) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= 0.11;
+  // The archiver adds no row for a measurement that a treatment point shows.
+  const holds = (payload, item) => lists(payload, item) || MeasurementVisitPointList(payload).some(point => item.uid && point.measurementUid === item.uid ||
+    Bag(point.ageYears, point.ageMonths) === item.ageMonths && near(point.height, item.height) && (point.weight == null || item.weight == null || near(point.weight, item.weight)));
+  const comes = row => (row === from ? [opened, now] : [own(row.payload)]).some(item => (size(item.height) || size(item.weight)) && holds(record.payload, item) &&
+    !seen.some(other => other.payload && other !== row && other.savedAtISO < row.savedAtISO &&
+      (holds(other.payload, item) || lists({advanced:{data:{measurements:[own(other.payload)]}}}, item))));
+  // A correction can have added the row later than the visit of the head was opened.
+  const first = row => Bgw_stan(row, row.payload).cz === row.savedAtISO && row.savedAtISO <= from.savedAtISO;
+  return comes(from) && seen.some(row => row.payload && first(row) && lists(row.payload, was) && comes(row));
+}
 // The measurements to ask about. An earlier visit does not list the later ones. A record without
 // the whole table (an older version dropped it from visits of adults), or the visit left without
 // height and weight, proves nothing either. `items` already name some rows of the form.
@@ -2102,7 +2141,7 @@ function MeasurementRemovedElsewhere(record, table, base, form, source, items) {
     const F = MeasurementKept(was, opened, submitted.filter(row => !named.has(row)));
     if (!F || F.ghId) continue;
     named.add(F);
-    removed.push({gdzie:table, rodzaj:'usuniety', pomiar:F, wZapisie:F});
+    removed.push({gdzie:table, rodzaj:'usuniety', pomiar:F, wZapisie:F, [MeasurementOpened]:was});
   }
   return removed;
 }
@@ -2140,7 +2179,7 @@ async function Bb6(t,e,n,r,o,Bdo,Bzr){const a=r&&r.payload?r.payload:null;if(!a)
 if(c[l+"|"+S]&&!F){y.push({gdzie:l,rodzaj:"dodany",pomiar:w});return}const dodany=()=>{i.push({gdzie:l,rodzaj:"dodany",pomiar:!MeasurementUseBasic()&&submitted.some(c=>c.uid&&c.uid===w.uid)?MeasurementOwnUid(w):w,...(l==="advanced"?{...BbaPunkt(w,e),...MeasurementVisitShown(w,e,n)}:{})})},opened=qe(n&&n[l]),submitted=qe(e[l]),alone=BbaJeden(S,[a[l],e[l],n&&n[l]]),versions=MeasurementVersions(w,z,F,alone,rows,opened,submitted,since);if(!versions)return;if(versions.added)return dodany();({z,F}=versions);
 const jeden=alone||!!versions.single,same=!!z&&MeasurementCertain(z,w,F,opened,rows,submitted),corrected=z&&!MeasurementOwnUid(z).uid&&!!MeasurementOwnUid(w).uid,change=z?MeasurementForeignChange(w,z,F,since||corrected,jeden,same,since):null;const ba=jeden&&BbaInny(w,F,z,pewnosc),pomiar=jeden?BbaZ(change?change.row:F,ba||change?.whole?w:F):w;if(versions.former&&MeasurementLost(w,z,pomiar,since||corrected))return dodany();
 // Przyjecie bierze z bazy tylko to, co zmieniono gdzie indziej: wlasny wiek kostny albo wymiary lekarza zostaja.
-(change||ba)&&(change?.ask===false&&!ba?y:i).push({gdzie:l,rodzaj:"zmieniony",pomiar,wZapisie:F,...(jeden&&same&&MeasurementOwnChange(F,z)&&{wBazie:MeasurementStated(w,a,l),[MeasurementOpened]:z})})});i.push(...MeasurementRemovedElsewhere(r,l,n,e,Bzr,i.concat(y)))});if(!i.length&&!y.length)return completed.length?{decyzja:"scal",liczba:0,wiersze:completed}:null;if(o?.bezOkna&&!Bdo)throw MeasurementChangedElsewhere();let d="scal",answered=!1;if(i.length&&Bb9&&!Bdo)try{const l=await Bb9({patientId:t,foreign:JSON.parse(JSON.stringify(i)),headSnapshotId:r.snapshotId||null,headSavedAtISO:r.updatedAtISO||r.savedAtISO||null});l==="nadpisz"||l==="anuluj"||l==="scal"?(d=l,answered=!0):d="scal"}catch{d="scal"}
+(change||ba)&&(change?.ask===false&&!ba?y:i).push({gdzie:l,rodzaj:"zmieniony",pomiar,wZapisie:F,...(jeden&&same&&MeasurementOwnChange(F,z)&&{wBazie:MeasurementStated(w,a,l),[MeasurementOpened]:z})})});i.push(...MeasurementRemovedElsewhere(r,l,n,e,Bzr,i.concat(y)))});await MeasurementRemovedCertain(t,r,n,Bzr,i);if(!i.length&&!y.length)return completed.length?{decyzja:"scal",liczba:0,wiersze:completed}:null;if(o?.bezOkna&&!Bdo)throw MeasurementChangedElsewhere();let d="scal",answered=!1;if(i.length&&Bb9&&!Bdo)try{const l=await Bb9({patientId:t,foreign:JSON.parse(JSON.stringify(i)),headSnapshotId:r.snapshotId||null,headSavedAtISO:r.updatedAtISO||r.savedAtISO||null});l==="nadpisz"||l==="anuluj"||l==="scal"?(d=l,answered=!0):d="scal"}catch{d="scal"}
 if(!answered){i.splice(0,i.length,...MeasurementUnanswered(i).filter(c=>c.rodzaj!=="usuniety"));if(!i.length&&!y.length)return null}
 if(d==="anuluj")throw Bb5("Zapis anulowany \u2014 nic nie zmieniono.");const p=d==="nadpisz"?y:y.concat(i);if(!p.length)return{decyzja:"nadpisz",liczba:0,wiersze:[]};const removed=p.filter(c=>c.rodzaj==="usuniety"),kept=p.filter(c=>!removed.includes(c));BpaKopie(e,kept,[a,n]);MeasurementStudyAccept(e,p,a,n);MeasurementRemoveAccepted(e,removed,a);kept.forEach(function(c){const l=c.gdzie;(!e[l]||typeof e[l]!="object")&&(e[l]={}),(!e[l].data||typeof e[l].data!="object")&&(e[l].data={}),Array.isArray(e[l].data.measurements)||(e[l].data.measurements=[]);const y=e[l].data.measurements,d=JSON.parse(JSON.stringify(c.pomiar));if(c.rodzaj==="zmieniony"){let p=y.indexOf(c.wZapisie);for(let w=0;p<0&&w<y.length;w+=1)if(y[w]&&y[w].ghSync!==!0&&Bb7(y[w])===Bb7(c.wZapisie)){p=w;break}p>=0?y[p]=d:y.push(d)}else y.push(d)}), GrowthTables().forEach(function(c){try{e[c]&&e[c].data&&Array.isArray(e[c].data.measurements)&&e[c].data.measurements.sort(function(l,y){return(l.ageMonths||0)-(y.ageMonths||0)})}catch{}});try{typeof console<"u"&&console.warn&&console.warn("[vault] zapis na starszej kopii \u2014 przyjeto z bazy:",p.length)}catch{}return{decyzja:d,liczba:d==="scal"?i.length:0,wiersze:p.map(function(c){return{gdzie:c.gdzie,pomiar:c.pomiar,...(c.rodzaj==="usuniety"&&{rodzaj:c.rodzaj}),...(c.kopia&&{kopia:c.kopia})}}).concat(completed)}}
 /* P-WIEK-KOSTNY-WIZYTY: kontekst v1 odroznia badanie biezace od ostatniego.

@@ -277,6 +277,40 @@ test('Gabinet: pomiar usunięty w drugim oknie – pytanie, a po przyjęciu nie 
   await expect(okno).toHaveCount(0);
 });
 
+// Najnowsza wizyta powstała z ostatniej, zanim dopisano do tamtej dawny pomiar (inne urządzenie bez sieci). Brak pomiaru to nie usunięcie:
+// „Przyjmij dane z bazy” skasowałoby prawdziwy pomiar.
+test('Gabinet: następna wizyta z urządzenia, które nie znało dopisanego pomiaru – bez pytania, pomiar zostaje', async ({ page, context }) => {
+  const dane = pacjent(Z_DNIEM);
+  dane.a.advanced.data.measurements.pop();
+  dane.a.intake.history = [];
+  const { frame: start, ids: { a: id } } = await createFictionalVault(page, undefined, dane);
+  const dawna = await start.evaluate(async ({ id, row }) => {
+    const V = window.VildaVault, [wizyta] = await V.getPatientVisits(id), przed = structuredClone(wizyta.payload);
+    delete przed._visitCorrection;
+    const po = structuredClone(przed);
+    po.advanced.data.measurements.push(row);
+    await V.updateSnapshotPayload(id, wizyta.snapshotId, po, { expectedVisit: { patientId: id, snapshotId: wizyta.snapshotId, visitId: wizyta.visitId,
+      revision: wizyta.rev, contentDigest: await V.visitContentDigest(wizyta.payload), isCurrent: () => true } });
+    return przed;
+  }, { id, row: Z_DNIEM });
+  await openPatientOverview(start, id);
+  await openVisitAnalysis(start, 'new');
+  await fillMeasurement(start, { height: '160.4', weight: '47.6' });
+  const { visitId } = await stan(start, id), okno = start.getByRole('alertdialog', { name: TYTUL });
+  await wDrugimOknie(page, context, start, karta => karta.evaluate(async ({ id, dawna }) => {
+    const { user, visit } = dawna;
+    dawna.advanced.data.measurements.push({ uid: 'm-visit-' + visit.visitId, ageMonths: 156, ageYears: 13, height: 158, weight: 46, dateISO: '2026-06-17' });
+    dawna.visit = { version: 1, visitId: crypto.randomUUID(), clinicalDateISO: '2026-10-17', createdAtISO: new Date().toISOString(), origin: 'explicit' };
+    delete user.measurementUid;
+    Object.assign(user, { age: 13, ageMonths: 4, height: 162, weight: 47, measuredAtISO: '2026-10-17' });
+    await window.VildaVault.savePatient(dawna, { patientId: id });
+  }, { id, dawna }));
+  expect((await glowa(start, id)).wzrastanie).toEqual([OSTATNI]);
+  await zapisz(page);
+  expect((await zapisana(start, id, visitId, 0)).wzrastanie).toEqual([[150, 155, 43, '2025-12-17'], OSTATNI]);
+  await expect(okno).toHaveCount(0);
+});
+
 test('DocPro: pomiar usunięty w drugim oknie – po przyjęciu nie wraca także z Gabinetu', async ({ page, context }) => {
   const { start, id, visitId } = await nowaWizyta(page, Z_DNIEM, { shell: true, waitForAccountReadyBeforeReload: true });
   const docpro = await docProWizyta(page);

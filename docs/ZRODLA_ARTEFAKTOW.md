@@ -12,12 +12,14 @@ Czytelnym źródłem funkcji `MeasurementRemovedElsewhere`, `MeasurementRemoveAc
 pomocniczych, których używa brama zapisu P14 (`Bb6`), jest
 `tools/measurement-removed-vault.fragment.txt`. Podstawienia w `Bb6` i w `MeasurementStudyAccept`
 (badanie wieku kostnego znika z usuniętym pomiarem) są zapisane wprost w narzędziu.
-`MeasurementPointed` rozpoznaje pomiar, który w rekordzie pokazuje tylko punkt leczenia GH; punkty
-czyta przez `MeasurementVisitPointList` z P-GH-KOREKTA-WIZYTY. Warstwa odtwarza poprzedni obraz bajt w bajt. Polecenia zapisu i kontroli są te
-same co niżej. Blok natywny bez zmian. Reguła: P-BRAMA-USUNIETY w `docs/clinical/ALGORITHMS.md`.
-Testy: `tests/unit/brama-usuniety-pomiar.test.mjs`, `tests/unit/brama-styk-punkt-gh.test.mjs`,
-`tests/unit/wiek-kostny-odczyt-przyjete.test.mjs`
-i `tests/e2e/brama-p14-dwa-okna.spec.mjs`.
+Gdy najnowszy zapis to inna wizyta niż źródłowa, `MeasurementRemovedCertain`
+i `MeasurementDeleted` zostawiają tylko pewne usunięcia. `MeasurementPointed` rozpoznaje pomiar,
+który w rekordzie pokazuje tylko punkt leczenia GH; punkty czyta przez
+`MeasurementVisitPointList` z P-GH-KOREKTA-WIZYTY. Warstwa odtwarza poprzedni obraz bajt w bajt.
+Polecenia zapisu i kontroli są te same co niżej. Blok natywny bez zmian. Reguła: P-BRAMA-USUNIETY
+w `docs/clinical/ALGORITHMS.md`. Testy: `tests/unit/brama-usuniety-pomiar.test.mjs`,
+`tests/unit/brama-usuniety-inna-wizyta.test.mjs`, `tests/unit/brama-styk-punkt-gh.test.mjs`,
+`tests/unit/wiek-kostny-odczyt-przyjete.test.mjs` i `tests/e2e/brama-p14-dwa-okna.spec.mjs`.
 
 ## P-BRAMA-DWA-OKNA w sejfie (24.12.2026)
 
@@ -30,9 +32,10 @@ wskazuje trzy wersje pomiaru (rekord, wczytana, formularz), a `MeasurementCertai
 pewno jeden pomiar. `MeasurementUnanswered` pilnuje wartości lekarza, gdy okno nie dało odpowiedzi.
 Fragment zastępuje `MeasurementFormerKey` z warstwy P-BRAMA-WIEK-DZIEN i używa
 jej pozostałych funkcji. Podstawienia w `MeasurementForeignChange`, `MeasurementLost`, `Bb6`
-i `MeasurementStudyAccept` (badanie idzie za wierszem, który okno nazwało) są zapisane wprost w narzędziu. Warstwa odtwarza poprzedni obraz bajt w bajt. Polecenia zapisu
-i kontroli są te same co niżej. Blok natywny bez zmian. Tekst okna jest w `conflictDetails()`
-w `vilda_auth_ui.js`. Reguła: P-BRAMA-DWA-OKNA w `docs/clinical/ALGORITHMS.md`. Testy:
+i `MeasurementStudyAccept` (badanie idzie za wierszem, który okno nazwało) są zapisane wprost
+w narzędziu. Warstwa odtwarza poprzedni obraz bajt w bajt. Polecenia zapisu i kontroli są te same
+co niżej. Blok natywny bez zmian. Tekst okna jest w `conflictDetails()` w `vilda_auth_ui.js`.
+Reguła: P-BRAMA-DWA-OKNA w `docs/clinical/ALGORITHMS.md`. Testy:
 `tests/unit/brama-dwa-okna.test.mjs` i `tests/e2e/brama-p14-dwa-okna.spec.mjs`.
 
 ## P-GH-KOREKTA-WIZYTY w sejfie (28.12.2026)

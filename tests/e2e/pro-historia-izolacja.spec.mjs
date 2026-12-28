@@ -209,7 +209,8 @@ test.describe('Aktualizacja aplikacji, gdy wizyta z dawnym pytaniem jest otwarta
     const file = url => url.pathname.endsWith('/vilda_vault.js');
     const previous = restoreMatchingCopyVaultBaseline(
       restoreMeasurementAgeDayVaultBaseline(restoreMeasurementMergeVaultBaseline(restoreCardReadPlanVaultBaseline(restoreBoneAgeReadVaultBaseline(
-  restoreGhVisitCorrectionVaultBaseline(restoreMeasurementTwoWindowsVaultBaseline(restoreMeasurementRemovedVaultBaseline(readFileSync(new URL('../../vilda_vault.js',import.meta.url),'utf8')))))))));
+        restoreGhVisitCorrectionVaultBaseline(restoreMeasurementTwoWindowsVaultBaseline(restoreMeasurementRemovedVaultBaseline(
+          readFileSync(new URL('../../vilda_vault.js',import.meta.url),'utf8')))))))));
     await page.route(file, route => route.fulfill({contentType:'text/javascript; charset=utf-8',body:previous}));
     const frame = await account(page);
     const id = await reportedVisit(frame);

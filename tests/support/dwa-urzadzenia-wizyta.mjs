@@ -47,11 +47,12 @@ export function v1(zmiany) {
   return p;
 }
 
-export async function dwaUrzadzenia(zmianyV1) {
+// `plan`: 'free' działa jak konto Free w dwóch oknach.
+export async function dwaUrzadzenia(zmianyV1, plan = 'pro') {
   vi.useFakeTimers({toFake: ['Date']});
   zegar(0);
   vi.stubGlobal('IDBKeyRange', AtrapaIDBKeyRange);
-  const opcje = {atrapa: utworzAtrapeWorkera({tryb: 'v37a'}), magazynSejfu: 'natywny', dodatki: {crypto: webcrypto, VildaGrowthMode: tryb('pro'), __VILDA_HOME_GABINET_PREVIEW__: true}};
+  const opcje = {atrapa: utworzAtrapeWorkera({tryb: 'v37a'}), magazynSejfu: 'natywny', dodatki: {crypto: webcrypto, VildaGrowthMode: tryb(plan), __VILDA_HOME_GABINET_PREVIEW__: true}};
   const A = await utworzUrzadzenie({...opcje, nazwa: 'A', indexedDB: utworzIndexedDB()});
   const {patientId, snapshotId} = await A.vault.savePatient(v1(zmianyV1), {dedup: false});
   const B = await utworzUrzadzenie({...opcje, nazwa: 'B', zBlizniaka: A});
@@ -68,7 +69,7 @@ export async function dwaUrzadzenia(zmianyV1) {
     return v.updateSnapshotPayload(patientId, row.snapshotId, p, {expectedVisit: await oczekiwana(v, row)});
   };
   // „Nowa wizyta”: formularz otwarty z ostatniej wizyty, jaka urzadzenie teraz zna (custom-fixes.js newVisit).
-  const okno = formularz('pro');
+  const okno = formularz(plan);
   const otworzNowa = async v => {
     const row = await ostatnia(v), wczytane = klon(row.payload);
     delete wczytane._visitCorrection;
