@@ -29,7 +29,7 @@ describe('nazwa produktu na stronach i w manifeście', () => {
     const zostalo = [...nowe].flatMap(([p, t]) => wystapieniaNazwy(t, marka, p).map((w) => `${p}: ${w.tekst}`)).sort();
     const dozwolone = wyjatki.flatMap((w) => Object.entries(w.pliki).flatMap(([p, ile]) => Array(ile).fill(p))).sort();
     expect(zostalo.map((z) => z.split(': ')[0])).toEqual(dozwolone);
-    expect(zostalo.filter((z) => z.includes('.html'))).toEqual(['polityka-prywatnosci.html: Vilda', 'regulamin.html: Vilda', 'regulamin.html: wagaiwzrost.pl']);
+    expect(zostalo.filter((z) => z.includes('.html'))).toEqual(['regulamin.html: wagaiwzrost.pl']);
     expect(nowe.get('vilda_chrome.js')).toContain('<span class="chrome-brand-name">Nazwa Testowa</span>');
     expect(nowe.get('vilda_patient_report.js')).toContain('author:"Nazwa Testowa"');
     expect(nowe.get('notatki.html')).toContain('<title>Notatnik – Nazwa Testowa</title>');
