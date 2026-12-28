@@ -39444,15 +39444,87 @@ przed zmianą PAL 1,6 i ≤ 2350 kcal/d, po zmianie PAL 2,0 i ≤ 3050 kcal/d.
 - Kontrola negatywna (`vilda_persist_runtime.js` i `vilda_data_import_export.js` sprzed zmiany): przeglądarkowe czerwone
   wszystkie, jednostkowe 7 z 20. Pozostałe opisują zachowanie, które się nie zmienia.
 
-**Granice.** Dieta i strategia („Redukcja masy”) wybrane przez lekarza w „Zaleceniach dietetycznych” u pacjenta bez
-karty nadal nie wracają po F5. Przy wybranej diecie nie wraca też wpis. Przy wybranej strategii wpis wraca, ale ze
-strategią domyślną. Tak było przed #1362 i wymaga osobnej zmiany. Szkic zapisany przed tą zmianą nie ma śladu, więc
-jego pierwsze F5 zachowa się jeszcze po staremu. Nowa wizyta zapisanego pacjenta zaczyna się od PAL domyślnego, jak
-dotąd. Wpis „Szybkiej ścieżki” nadal nie wraca po F5, gdy imię lub nazwisko wpisano albo poprawiono po pomiarach, a
-potem nic już nie przeliczyło wyników: kopia nazwiska w wynikach wzrastania jest wtedy starsza niż w formularzu (tak
-samo przed #1362).
+**Granice.** Dieta, strategia i wpis z nazwiskiem wpisanym albo poprawionym po pomiarach: osobna reguła
+P-SPOZYCIE-F5-DIETA (następny wpis). Szkic zapisany przed tą zmianą nie ma śladu, więc jego pierwsze F5 zachowa się
+jeszcze po staremu. Nowa wizyta zapisanego pacjenta zaczyna się od PAL domyślnego, jak dotąd (decyzja właściciela
+z 24.12.2026: tak zostaje).
 
 **Co pozostaje decyzją właściciela.** Klasyfikacja, scalenie i wdrożenie.
+
+## „Szybka ścieżka” i Start: dieta, strategia i nazwisko wpisane po pomiarach wracają po F5 (P-SPOZYCIE-F5-DIETA, 2026-12-24)
+
+**Skąd.** Dwie granice wpisu P-SPOZYCIE-F5-PAL. Decyzja właściciela z 24.12.2026 („Przyjmuję wszystkie”): dieta i strategia
+wybrane przez lekarza wracają po F5 tak jak PAL, a wpis wraca także wtedy, gdy imię lub nazwisko wpisano albo poprawiono
+po pomiarach. Dotyczy tylko pacjenta, który nie ma jeszcze karty w bazie.
+
+**Objaw.**
+- Strategia: 13 lat, 168 cm, 76 kg, „Redukcja masy” w „Zaleceniach dietetycznych”, limit ≤ 2350 kcal/d. Po F5 wpis
+  wraca, ale ze strategią domyślną „Stabilizacja masy” i limitem ≤ 2500 kcal/d, bez komunikatu.
+- Dieta: po F5 nie wraca cały wpis („Rozpocznij pracę” zamiast „Analizy”), a dieta jest domyślna. Na koncie Free i u gościa
+  pomiary zostają, ale dieta i limit z „Drogi do normy” wracają do domyślnych.
+- Nazwisko wpisane albo poprawione po pomiarach: po F5 nie wraca cały wpis, choć wszystkie dane są takie same.
+
+**Przyczyna.**
+1. To, że dietę i strategię wybrał lekarz, było zapamiętane tylko w pamięci strony (`__vildaDietLevelTouched`,
+   `__vildaDietStrategyTouched`). Po F5 plan (`updatePlanFromDiet`) i „Zalecenia dietetyczne” ustawiają więc wartości
+   domyślne. Strategii nie ma w szkicu wizyty, więc porównanie szkicu nie widzi tej różnicy.
+2. Listę diet plan wypełnia dopiero po porównaniu szkicu. Formularz nie ma wtedy diety, a szkic ma dietę wybraną, więc
+   `sameKeptVisitForm` słusznie uznaje je za różne.
+3. Wyniki wzrastania trzymają nazwisko z ostatniego przeliczenia (`advanced.data.name`). Zmiana samego nazwiska niczego nie
+   przelicza, więc w szkicu zostaje stara kopia, a po F5 formularz liczy się już z nową. Ta sama stara kopia trafiała
+   do zapisanej wizyty.
+
+**Reguła** (komentarze `P-SPOZYCIE-F5-DIETA`):
+
+1. Autozapis wspólnych pól zapamiętuje dietę i strategię wybrane przez lekarza (`_vildaPersist.globals.wybranaDieta`;
+   `vilda_persist_runtime.js`) i dopisuje je do kopii pól, także gdy pole zmieniło się bez zdarzenia („Droga do normy”).
+   „Wybrane” znaczy to samo co dotąd (`__vildaDietLevelTouched`, `__vildaDietStrategyTouched`).
+2. Po F5 strategia jest od razu znów „wybrana”, jeśli odtworzony formularz ma tę samą. Dieta czeka na listę diet tak jak dieta
+   wczytanej wizyty (P-DIET-PENDING-RESTORE, `keepChosenDiet`), więc porównanie szkicu widzi ją od razu.
+3. Dieta i strategia domyślne nie zostawiają śladu. Po F5 dalej idą za danymi pacjenta.
+4. Gdy dla obecnych danych wybranej diety nie ma na liście albo stabilizacja nie jest dostępna, zostaje wartość domyślna,
+   tak samo jak bez F5 po zmianie danych. Aplikacja nie podstawia innej diety „najbliższej”.
+5. Pacjent z kartą w bazie: ślad nie powstaje, a dawny znika. „Wyczyść” i wczytanie innej osoby usuwają ślad
+   i zapamiętane przełączniki strategii. Strona bez tych pól (DocPro, Klirens) zostawia ślad bez zmian.
+6. Kopia nazwiska w wynikach wzrastania ma w szkicu i w zapisywanej wizycie zawsze wartość z pola, z którego pochodzi
+   (`advName`). Porównanie szkicu się nie zmienia: inne nazwisko nadal oznacza inny szkic.
+
+**Co się nie zmienia.** Wzory, progi, diety, strategie i wartości domyślne. Format zapisanej wizyty, sejf, synchronizacja
+i wygląd. Strategia nadal nie jest zapisywana z wizytą. Nowa wizyta zapisanego pacjenta zaczyna się od wartości domyślnych.
+
+**Klasyfikacja i wpływ kliniczny.** Zmiana funkcjonalna (integralność sesji roboczej), nie kliniczna w rozumieniu
+AGENTS § 3. Skutek dla lekarza jest widoczny: po F5 limit kcal/d liczy się z diety i strategii, które wybrał. Źródło
+medyczne: nie dotyczy.
+
+**Przypadek `wejście → oczekiwany wynik`** (dane fikcyjne; nowy pacjent).
+
+| Wpis i F5 | Przed zmianą | Po zmianie (jak bez F5) |
+| --- | --- | --- |
+| „Szybka ścieżka”, chłopiec 13 l., 168 cm, 76 kg, „Redukcja masy” | „Stabilizacja masy”, ≤ 2500 kcal/d | „Redukcja masy”, ≤ 2350 kcal/d |
+| „Szybka ścieżka”, chłopiec 13 l., 155 cm, 80 kg, „Stabilizacja masy” | „Redukcja masy”, ≤ 2050 kcal/d | „Stabilizacja masy”, ≤ 2450 kcal/d |
+| „Szybka ścieżka”, chłopiec 13 l., 155 cm, 80 kg, dieta lekka | „Rozpocznij pracę”, dieta umiarkowana | „Analiza”, dieta lekka, ≤ 2200 kcal/d, ta sama wizyta |
+| Konto Free, mężczyzna 35 l., 180 cm, 95 kg, dieta lekka w „Drodze do normy” | umiarkowana, ≤ 2350 kcal/d | lekka, ≤ 2600 kcal/d |
+| „Szybka ścieżka”, pomiary, a potem imię i nazwisko | „Rozpocznij pracę” | „Analiza”, ta sama wizyta |
+
+**Strażnicy.**
+- `tests/unit/spozycie-f5-dieta.test.mjs` (19): strategia w obie strony i po zmianie wyboru, dieta z „Drogi do normy”,
+  wartości domyślne, dieta spoza listy, brak planu diet, strona bez pól, pacjent z kartą (także jego własny wybór), ślad
+  niezgodny z zapisanym polem, nazwisko wpisane, poprawione i skasowane, inne nazwisko.
+- `tests/unit/docpro-karty-reset-tozsamosci.test.mjs`: wczytanie innej osoby w DocPro usuwa ślad i przełączniki strategii.
+- `tests/e2e/spozycie-f5-dieta.spec.mjs` (3): „Redukcja masy” i nazwisko dopisane po pomiarach, dwa F5, zapis i następny
+  pacjent; dieta lekka i nazwisko poprawione, F5 i zapis; konto Free, dieta z „Drogi do normy”.
+- Kontrola negatywna (`vilda_persist_runtime.js` i `vilda_data_import_export.js` sprzed zmiany): padają wszystkie 3 testy E2E,
+  10 z 19 testów jednostkowych i nowy test w `docpro-karty-reset-tozsamosci`.
+
+**Granice.** Szkic zapisany przed tą zmianą nie ma śladu, więc jego pierwsze F5 zachowa się jeszcze po staremu.
+Strategia w otwartej wizycie zapisanego pacjenta po F5 nadal wraca do domyślnej. Nie jest też zapisywana z wizytą:
+zapisana wizyta z „Redukcją masy” (13 l., 168 cm, 76 kg, ≤ 2350 kcal/d) po ponownym otwarciu ma „Stabilizację masy”
+(≤ 2500 kcal/d). Konto Free w powłoce: po wyborze diety innej niż domyślna i F5 w zablokowanym DocPro nie da się
+wrócić na Start. Tak samo było przed tą zmianą.
+
+Wpis „Szybkiej ścieżki” z oceną pokwitania (zmierzone: chłopiec G3, dziewczynka Th1) nadal nie wraca po F5, także gdy
+lekarz nie wybierał diety. W chwili porównania szkicu formularz nie ma jeszcze odtworzonej oceny. Tak samo było przed
+tą zmianą. Wymaga osobnej poprawki.
 
 ## Kalkulator i Gabinet: pomiar zatwierdzony w oknie „Szacowane spożycie energii” nie znika (P-SPOZYCIE-OKNO, 2026-12-24)
 
