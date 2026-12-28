@@ -476,11 +476,18 @@ describe('P-BRAMA-WIEK-DZIEN • bez fałszywych pytań', () => {
       const znane = widok([inny, row, poprawiony, starszy]).map(String);
       expect(wiersze.map(String).filter(item => !znane.includes(item))).toEqual([]);
       expect(wiersze.map(String)).toEqual(expect.arrayContaining(widok([inny, ...tam]).map(String)));
+      if (plan === 'free') {
+        // Free: ta sama poprawka w obu oknach ma jeden klucz, więc nie ma o co pytać. O usunięcie Free nie pyta.
+        expect(wiersze.map(String)).toContain(String(widok([row])[0]));
+        expect(pytania.flat().every(item => item.rodzaj === 'dodany')).toBe(true);
+        expect(pytania.flat().length > 0).toBe(!(tutaj === 'poprawiony tak samo' && tam.length === 1));
+        continue;
+      }
       // Pierwszy pomiar, którego tam już nie ma, usunięto (P-BRAMA-USUNIETY). Poprawiony tam zostaje obok poprawki.
       const usuniete = tam.length === 1 ? widok([row]) : [], [dodane, inne] = [true, false].map(tak => pytania.flat().filter(item => (item.rodzaj === 'dodany') === tak));
       expect(inne.map(item => [item.rodzaj, ...widok([item.pomiar])])).toEqual(usuniete.map(item => ['usuniety', item]));
       expect(wiersze.map(String).includes(String(widok([row])[0]))).toBe(!usuniete.length);
-      // Ta sama poprawka w obu oknach: nie ma o co pytać i pomiar zostaje raz, także w PRO (P-BRAMA-DWA-OKNA).
+      // Ta sama poprawka w obu oknach: nie ma o co pytać i pomiar zostaje raz (P-BRAMA-DWA-OKNA).
       const bezPytania = tutaj === 'poprawiony tak samo' && tam.length === 1;
       expect(dodane.length > 0).toBe(!bezPytania);
       if (bezPytania) expect(wiersze.map(String).filter(item => item === String(widok([poprawiony])[0]))).toHaveLength(1);
@@ -499,15 +506,12 @@ describe('P-BRAMA-WIEK-DZIEN • bez fałszywych pytań', () => {
       expect(pytania.flat().map(item => item.rodzaj)).toEqual(['dodany']);
       expect(wiersze.map(String).sort()).toEqual(widok([inny, poprawiony, nowy]).map(String).sort());
     }
-    // Miesiąc bez zmian: pomiar z formularza zostaje bez cudzej masy i bez cudzego dnia. Wczytany z identyfikatorem na pewno
-    // usunięto tutaj. Bez niego nie da się tego odróżnić od poprawki, więc okno pyta i zostają oba (P-BRAMA-DWA-OKNA).
+    // Miesiąc bez zmian: jak dotąd zostaje pomiar z formularza, bez cudzej masy i bez cudzego dnia.
     for (const tam of [{ dateISO: '2026-06-20' }, { dateISO: '2026-06-20', weight: 46.5 }]) {
       const { pytania, wiersze, zapisane } = await zapisz({ plan: 'free', zapis: karta([inny, row], [inny]), drugie: wersja(rows => { Object.assign(rows[1], { uid: UID }, tam); }),
         formularz: dane => { dane.advanced.data.measurements[1] = nowy; return dane; } });
-      const obok = pola.uid ? [] : [{ ...row, ...tam }];
-      expect(pytania.flat().map(item => item.rodzaj)).toEqual(obok.map(() => 'dodany'));
-      expect(wiersze.map(String).sort()).toEqual(widok([inny, nowy, ...obok]).map(String).sort());
-      expect(zapisane.advanced.data.measurements.find(item => item.height === nowy.height).uid).toBeUndefined();
+      expect([pytania, wiersze]).toEqual([[], widok([inny, nowy])]);
+      expect(zapisane.advanced.data.measurements[1].uid).toBeUndefined();
     }
   });
 
@@ -626,13 +630,9 @@ describe('P-BRAMA-WIEK-DZIEN • bez fałszywych pytań', () => {
   it('Free, dorosły: gdy tam zniknęły dwa dawne pomiary, inny z tego miesiąca nie zmienia masy wpisanej tutaj', async () => {
     const rows = pomiary(dorosly).slice(0, 2).map((row, i) => ({ ...row, uid: 'm-para-fikcyjny-' + i }));
     const nowy = { ...rows[0], uid: 'm-nowy-fikcyjny', weight: 80, dateISO: '2026-06-20' };
-    const dane = { plan: 'free', zapis: karta(rows, [inny]), drugie: wersja(list => { list.splice(0, 2, nowy); }),
-      formularz: wczytane => { wczytane.advanced.data.measurements[0].weight = 62.5; return wczytane; } };
-    const { pytania, wiersze } = await zapisz(dane), wlasne = [{ ...rows[0], weight: 62.5 }, rows[1]];
-    // Dopisany tam pomiar nie ginie bez pytania (P-BRAMA-DWA-OKNA).
-    expect(pytania.flat().map(item => item.rodzaj)).toEqual(['dodany']);
-    expect(wiersze.map(String).sort()).toEqual(widok([...wlasne, nowy]).map(String).sort());
-    expect((await zapisz({ ...dane, decyzja: 'nadpisz' })).wiersze).toEqual(widok(wlasne));
+    const { pytania, zapisane } = await zapisz({ plan: 'free', zapis: karta(rows, [inny]), drugie: wersja(list => { list.splice(0, 2, nowy); }),
+      formularz: dane => { dane.advanced.data.measurements[0].weight = 62.5; return dane; } });
+    expect([pytania, widok(zapisane.advanced.data.measurements)]).toEqual([[], widok([{ ...rows[0], weight: 62.5 }, rows[1]])]);
   });
 
   // Zasada, a nie lista przypadków: gdy klucz poprawionego pomiaru się zmienił, brama nie zgłasza go już jako dopisany.

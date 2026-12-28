@@ -5,17 +5,17 @@ Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii 
 ## P-BRAMA-USUNIETY w sejfie (24.12.2026)
 
 Najbardziej zewnętrzna warstwa łańcucha to `tools/measurement-removed-vault-delta.mjs`.
-Działa po P-BRAMA-DWA-OKNA. Jej baza ma SHA-256
-`7a4060ab3eb566a676e4c4cbd5cdae3a766fdc38de3c9972b8a4279362d1ce57`.
+Działa po P-BRAMA-DWA-OKNA i, jak ona, tylko w PRO. Jej baza ma SHA-256
+`5f5a143066089b0cd34c8e310bf678bb3fef414e0f5768a97ab00bb84c87098a`.
 `tools/session-restore-vault-delta.mjs` nakłada ją ostatnią i zdejmuje pierwszą.
 Czytelnym źródłem funkcji `MeasurementRemovedElsewhere`, `MeasurementRemoveAccepted` i ich
 pomocniczych, których używa brama zapisu P14 (`Bb6`), jest
 `tools/measurement-removed-vault.fragment.txt`. Podstawienia w `Bb6` i w `MeasurementStudyAccept`
 (badanie wieku kostnego znika z usuniętym pomiarem) są zapisane wprost w narzędziu.
 `MeasurementRemovedCertain` i `MeasurementDeleted` zostawiają tylko pewne usunięcia. Gdy najnowszy
-zapis nie jest źródłowym, czytają wszystkie wizyty pacjenta (`Bpz_czytaj`, z kontrolą sesji). `MeasurementPointed` rozpoznaje pomiar,
-który w rekordzie pokazuje tylko punkt leczenia GH; punkty czyta przez
-`MeasurementVisitPointList` z P-GH-KOREKTA-WIZYTY. Warstwa odtwarza poprzedni obraz bajt w bajt.
+zapis nie jest źródłowym, czytają wszystkie wizyty pacjenta (`Bpz_czytaj`, z kontrolą sesji).
+`MeasurementPointed` rozpoznaje pomiar, który w rekordzie pokazuje tylko punkt leczenia GH; punkty
+czyta przez `MeasurementVisitPointList` z P-GH-KOREKTA-WIZYTY. Warstwa odtwarza poprzedni obraz bajt w bajt.
 Polecenia zapisu i kontroli są te same co niżej. Blok natywny bez zmian. Reguła: P-BRAMA-USUNIETY
 w `docs/clinical/ALGORITHMS.md`. Testy: `tests/unit/brama-usuniety-pomiar.test.mjs`,
 `tests/unit/brama-usuniety-inna-wizyta.test.mjs`, `tests/unit/brama-styk-punkt-gh.test.mjs`,
@@ -27,11 +27,13 @@ Warstwa `tools/measurement-two-windows-vault-delta.mjs` działa po P-GH-KOREKTA-
 leży tylko P-BRAMA-USUNIETY. Jej baza ma SHA-256
 `6fad99c20b45844bd5e363eaaaedccce534df1f6869a0be9f574f91ce7ab47d8`.
 Nakłada ją i zdejmuje `tools/session-restore-vault-delta.mjs`.
+Nowe funkcje działają tylko w PRO (decyzja właściciela 2026-12-28). W `Bb6` jest jedno wczesne
+rozgałęzienie `if(pro)`: PRO woła `MeasurementQuestion`, a kod pod nim jest niezmieniony i obsługuje
+Free tak jak przed tą warstwą. Pilnuje tego `tests/unit/brama-free-jak-audyt.test.mjs`.
 Czytelnym źródłem jest `tools/measurement-two-windows-vault.fragment.txt`: `MeasurementVersions`
 wskazuje trzy wersje pomiaru (rekord, wczytana, formularz), a `MeasurementCertain` mówi, czy to na
 pewno jeden pomiar. `MeasurementUnanswered` pilnuje wartości lekarza, gdy okno nie dało odpowiedzi.
-Fragment zastępuje `MeasurementFormerKey` z warstwy P-BRAMA-WIEK-DZIEN i używa
-jej pozostałych funkcji. Podstawienia w `MeasurementForeignChange`, `MeasurementLost`, `Bb6`
+Fragment używa funkcji warstwy P-BRAMA-WIEK-DZIEN i żadnej nie zmienia. Podstawienia w `Bb6`
 i `MeasurementStudyAccept` (badanie idzie za wierszem, który okno nazwało) są zapisane wprost
 w narzędziu. Warstwa odtwarza poprzedni obraz bajt w bajt. Polecenia zapisu i kontroli są te same
 co niżej. Blok natywny bez zmian. Tekst okna jest w `conflictDetails()` w `vilda_auth_ui.js`.

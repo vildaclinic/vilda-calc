@@ -2,10 +2,11 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { applyMeasurementRemovedVaultDelta, restoreMeasurementRemovedVaultBaseline } from '../../tools/measurement-removed-vault-delta.mjs';
+import { freeJakNaAudyt } from '../support/free-jak-audyt.mjs';
 import { sprzatnij, urzadzenie, wytnijFunkcje, zrodlo } from './sesja-zapisu-uprzaz.mjs';
 
 // P-BRAMA-USUNIETY (docs/clinical/ALGORITHMS.md, decyzja właściciela 2026-12-24): pomiar usunięty w drugim oknie po otwarciu formularza wracał po cichu
-// z zapisem. Zapis pyta. Prawdziwy sejf, „Usuń pomiar” z Karty pacjenta (deleteMeasurementRow). Dane fikcyjne.
+// z zapisem. Zapis pyta, tylko w PRO (Free bez zmian, decyzja właściciela 2026-12-28). Prawdziwy sejf, „Usuń pomiar” z Karty pacjenta (deleteMeasurementRow). Dane fikcyjne.
 afterEach(sprzatnij);
 const mode = name => ({ pro: () => name === 'pro', free: () => name === 'free', pending: () => false });
 const copy = value => structuredClone(value), tidy = value => JSON.parse(JSON.stringify(value));
@@ -32,8 +33,8 @@ const wersja = zmien => async (v, id) => {
   zmien(payload.advanced.data.measurements, payload);
   await v.savePatient(payload, { patientId: id });
 };
-async function zapisz({ plan = 'pro', zapis, drugie, formularz = copy, decyzja = 'scal', baza = copy, bezOkna }) {
-  const d = await urzadzenie({ krypto: false }), { v } = d;
+async function zapisz({ plan = 'pro', zapis, drugie, formularz = copy, decyzja = 'scal', baza = copy, bezOkna, sejf }) {
+  const d = await urzadzenie({ krypto: false, ...sejf }), { v } = d;
   d.win.VildaGrowthMode = mode(plan);
   const { patientId } = await v.savePatient(copy(zapis), { dedup: false });
   const wczytane = (await v.getLatestSnapshot(patientId)).payload;
@@ -55,16 +56,16 @@ async function zapisz({ plan = 'pro', zapis, drugie, formularz = copy, decyzja =
 const rodzaje = pytania => pytania.flat().map(item => item.rodzaj);
 
 describe('P-BRAMA-USUNIETY • pomiar usunięty w drugim oknie', () => {
-  it.each(['pro', 'free'].flatMap(plan => [[plan, 'z identyfikatorem', { uid: UID, dateISO: DZIEN }], [plan, 'dawny, bez identyfikatora', {}]]))(
-    '%s, pomiar %s: pytanie, a każdy przycisk robi to, co opisuje', async (plan, _, pola) => {
-      const row = wiersz(pola), dane = { plan, zapis: karta([inny, row]), drugie: usun(row) };
+  it.each([['z identyfikatorem', { uid: UID, dateISO: DZIEN }], ['dawny, bez identyfikatora', {}]])(
+    'pomiar %s: pytanie, a każdy przycisk robi to, co opisuje', async (_, pola) => {
+      const row = wiersz(pola), dane = { zapis: karta([inny, row]), drugie: usun(row) };
       const przyjete = await zapisz(dane);
       expect(przyjete.pytania).toEqual([[expect.objectContaining({ gdzie: 'advanced', rodzaj: 'usuniety' })]]);
       expect(widok([przyjete.pytania[0][0].pomiar])).toEqual(widok([row]));
       expect(przyjete.wiersze).toEqual(widok([inny]));
-      // W PRO pewna kopia znika razem z pomiarem, a wynik policzony z niej jest nieaktualny. Free zostawia ją, jak dotąd.
-      expect([przyjete.spozycie, przyjete.zapisane.intake.estKcalPerDay]).toEqual(plan === 'pro' ? [widok([inny]), null] : [widok([inny, row]), 2100]);
-      if (plan === 'pro') expect(przyjete.wynik.przyjeteZBazy[0].kopia).toMatchObject({ przed: row, po: null });
+      // Pewna kopia znika razem z pomiarem, a wynik policzony z niej jest nieaktualny.
+      expect([przyjete.spozycie, przyjete.zapisane.intake.estKcalPerDay]).toEqual([widok([inny]), null]);
+      expect(przyjete.wynik.przyjeteZBazy[0].kopia).toMatchObject({ przed: row, po: null });
       const wlasne = await zapisz({ ...dane, decyzja: 'nadpisz' });
       expect([wlasne.pytania.length, wlasne.wiersze, wlasne.spozycie]).toEqual([1, widok([inny, row]), widok([inny, row])]);
       const anulowane = await zapisz({ ...dane, decyzja: 'anuluj' });
@@ -154,30 +155,29 @@ describe('P-BRAMA-USUNIETY • który pomiar usunięto', () => {
     expect([spozycie, zapisane.intake.estKcalPerDay]).toEqual([widok([inny, row]), 2100]);
   });
 
-  it.each(['pro', 'free'])('%s, dwa takie same dawne pomiary usunięte tam, a jeden z nich także tutaj: jedna pozycja na jeden wiersz formularza', async plan => {
+  it('dwa takie same dawne pomiary usunięte tam, a jeden z nich także tutaj: jedna pozycja na jeden wiersz formularza', async () => {
     const para = [wiersz(), wiersz()];
-    const { pytania, wiersze } = await zapisz({ plan, zapis: karta([inny, ...para], [inny]), drugie: wersja(rows => { rows.splice(1, 2); }),
+    const { pytania, wiersze } = await zapisz({ zapis: karta([inny, ...para], [inny]), drugie: wersja(rows => { rows.splice(1, 2); }),
       formularz: dane => { dane.advanced.data.measurements.splice(2, 1); return dane; } });
     expect([rodzaje(pytania), wiersze]).toEqual([['usuniety'], widok([inny])]);
   });
 
-  // We Free dwa pomiary z jednego miesiąca mają jeden klucz. Znika ten, który nazwało okno.
-  it.each(['pro', 'free'].flatMap(plan => [[plan, 'z identyfikatorami', ['m-a', 'm-b']], [plan, 'bez identyfikatorów', []]]))(
-    '%s, dwa pomiary z jednego miesiąca %s: usunięty jeden z nich', async (plan, _, [a, b]) => {
+  // Dawne pomiary z jednego miesiąca mają jeden klucz. Znika ten, który nazwało okno.
+  it.each([['z identyfikatorami', ['m-a', 'm-b']], ['bez identyfikatorów', []]])(
+    'dwa pomiary z jednego miesiąca %s: usunięty jeden z nich', async (_, [a, b]) => {
       const pierwszy = wiersz({ uid: a, height: 151, weight: 39 }), drugi = wiersz({ uid: b });
       for (const [i, usuwany, zostaje] of [[1, pierwszy, drugi], [2, drugi, pierwszy]]) {
-        const { pytania, wiersze } = await zapisz({ plan, zapis: karta([inny, pierwszy, drugi], [inny]), drugie: wersja(rows => { rows.splice(i, 1); }) });
+        const { pytania, wiersze } = await zapisz({ zapis: karta([inny, pierwszy, drugi], [inny]), drugie: wersja(rows => { rows.splice(i, 1); }) });
         expect(pytania.flat().map(item => [item.rodzaj, ...widok([item.pomiar])])).toEqual([['usuniety', ...widok([usuwany])]]);
         expect(wiersze).toEqual(widok([inny, zostaje]));
       }
     });
 
   it.each([
-    ['Free: wiek zmieniony tutaj', 'free', { uid: UID }, { ageMonths: 151, ageYears: 151 / 12 }],
-    ['dawny pomiar z identyfikatorem nadanym tutaj', 'pro', {}, { uid: 'm-tutaj', weight: 45 }],
-    ['dawny pomiar z masą zmienioną tutaj', 'pro', {}, { weight: 45 }],
-  ])('poprawiony tutaj także w kluczu: %s', async (_, plan, pola, tutaj) => {
-    const wczytany = wiersz({ dateISO: DZIEN, ...pola }), dane = { plan, zapis: karta([inny, wczytany], [inny]), drugie: wersja(rows => { rows.splice(1, 1); }),
+    ['identyfikator nadany tutaj', { uid: 'm-tutaj', weight: 45 }],
+    ['masa zmieniona tutaj', { weight: 45 }],
+  ])('dawny pomiar poprawiony tutaj także w kluczu: %s', async (_, tutaj) => {
+    const wczytany = wiersz({ dateISO: DZIEN }), dane = { zapis: karta([inny, wczytany], [inny]), drugie: wersja(rows => { rows.splice(1, 1); }),
       formularz: item => { Object.assign(item.advanced.data.measurements[1], tutaj); return item; } };
     const { pytania, wiersze } = await zapisz(dane), wlasny = { ...wczytany, ...tutaj };
     expect(pytania.flat().map(item => [item.rodzaj, ...widok([item.pomiar])])).toEqual([['usuniety', ...widok([wlasny])]]);
@@ -186,10 +186,10 @@ describe('P-BRAMA-USUNIETY • który pomiar usunięto', () => {
   });
 
   // Usunięty tam i zastąpiony tutaj innym: nowy pomiar nie może zniknąć.
-  it.each(['pro', 'free'])('%s: inny pomiar wpisany tutaj w jego miejsce zostaje bez pytania', async plan => {
+  it('inny pomiar wpisany tutaj w jego miejsce zostaje bez pytania', async () => {
     for (const pola of [{ uid: UID }, {}]) {
       const wczytany = wiersz(pola), nowy = wiersz({ height: 161, weight: 52 });
-      const { pytania, wiersze } = await zapisz({ plan, zapis: karta([inny, wczytany], [inny]), drugie: wersja(rows => { rows.splice(1, 1); }),
+      const { pytania, wiersze } = await zapisz({ zapis: karta([inny, wczytany], [inny]), drugie: wersja(rows => { rows.splice(1, 1); }),
         formularz: item => { item.advanced.data.measurements.splice(1, 1, nowy); return item; } });
       expect([pytania, wiersze]).toEqual([[], widok([inny, nowy])]);
     }
@@ -238,7 +238,7 @@ describe('P-BRAMA-USUNIETY • bez fałszywych pytań', () => {
 
   it('poprawiony dawny pomiar bez identyfikatora nie jest usunięty', async () => {
     const dawny = wiersz(), popraw = (v, id) => v.updateMeasurementRow(id, { key: klucz(dawny), dateISO: null }, { ageMonths: 149, height: 155, weight: 43, dateISO: '2025-11-20' });
-    for (const plan of ['pro', 'free']) expect(rodzaje((await zapisz({ plan, zapis: karta([inny, dawny]), drugie: popraw })).pytania)).toEqual(['zmieniony']);
+    expect(rodzaje((await zapisz({ zapis: karta([inny, dawny]), drugie: popraw })).pytania)).toEqual(['zmieniony']);
   });
 
   // „Nowa wizyta” ma pomiar poprzedniej wizyty w historii, a rekord ma go w danych tamtej wizyty. Po usunięciu bieżącego
@@ -277,6 +277,26 @@ describe('P-BRAMA-USUNIETY • bez fałszywych pytań', () => {
       await v.savePatient(wczesniejsza, { patientId: id });
     } });
     expect(rodzaje(pytania)).toEqual([]);
+  });
+});
+
+// Decyzja właściciela 2026-12-28: na koncie Free nie ma tej ochrony. Pomiar usunięty w drugim oknie wraca bez pytania, jak przed tą regułą.
+describe('P-BRAMA-USUNIETY • Free bez zmian', () => {
+  const row = wiersz({ uid: UID, dateISO: DZIEN }), bez = (i, ile = 1) => wersja(rows => { rows.splice(i, ile); });
+  const masa = (i, weight) => dane => { dane.advanced.data.measurements[i].weight = weight; return dane; };
+  it.each([
+    ['usunięty w Karcie', { zapis: karta([inny, row]), drugie: usun(row) }],
+    ['dawny, usunięty w Karcie', { zapis: karta([inny, wiersz()]), drugie: usun(wiersz()) }],
+    ['usunięty tam, a poprawiony tutaj', { zapis: karta([inny, row]), drugie: usun(row), formularz: masa(1, 45) }],
+    ['jedyny pomiar w tabeli', { zapis: karta([row]), drugie: usun(row) }],
+    ['oba pomiary z jednego miesiąca', { zapis: karta([inny, wiersz(), wiersz({ height: 151, weight: 39 })], [inny]), drugie: bez(1, 2) }],
+  ])('%s: pomiar zostaje bez pytania', async (_, dane) => {
+    expect(await freeJakNaAudyt(zapisz, dane)).toEqual([]);
+    const { wiersze } = await zapisz({ ...dane, plan: 'free' });
+    expect(wiersze).toHaveLength(dane.zapis.advanced.data.measurements.length);
+  });
+  it('jeden z dwóch pomiarów z jednego miesiąca: te same pytania i zapis co dotąd', async () => {
+    for (const i of [1, 2]) expect(await freeJakNaAudyt(zapisz, { zapis: karta([inny, wiersz({ height: 151, weight: 39 }), wiersz()], [inny]), drugie: bez(i) })).not.toContain('usuniety');
   });
 });
 

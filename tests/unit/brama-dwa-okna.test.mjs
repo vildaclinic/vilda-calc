@@ -3,10 +3,12 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { applyMeasurementTwoWindowsVaultDelta, restoreMeasurementTwoWindowsVaultBaseline } from '../../tools/measurement-two-windows-vault-delta.mjs';
 import { restoreMeasurementRemovedVaultBaseline } from '../../tools/measurement-removed-vault-delta.mjs';
+import { freeJakNaAudyt } from '../support/free-jak-audyt.mjs';
 import { sprzatnij, urzadzenie, wytnijFunkcje, zrodlo } from './sesja-zapisu-uprzaz.mjs';
 
 // P-BRAMA-DWA-OKNA (docs/clinical/ALGORITHMS.md, decyzja właściciela 2026-12-24): ten sam pomiar poprawiono w formularzu
 // i w drugim oknie, ale inaczej. Zapis pyta, a „Przyjmij dane z bazy” bierze z bazy tylko wartość zmienioną gdzie indziej.
+// Tylko PRO: Free działa jak przed tą regułą (decyzja właściciela 2026-12-28, blok „Free bez zmian” niżej).
 // Prawdziwy sejf, poprawki tą samą funkcją co „Edytuj” w Karcie pacjenta (updateMeasurementRow). Dane fikcyjne.
 afterEach(sprzatnij);
 const mode = name => ({ pro: () => name === 'pro', free: () => name === 'free', pending: () => false });
@@ -46,8 +48,8 @@ const wpisz = (zmiany, uid) => dane => {
   }
   return dane;
 };
-async function zapisz({ plan = 'pro', zapis, drugie, formularz = copy, decyzja = 'scal', baza = copy, bezOkna }) {
-  const d = await urzadzenie({ krypto: false }), { v } = d;
+async function zapisz({ plan = 'pro', zapis, drugie, formularz = copy, decyzja = 'scal', baza = copy, bezOkna, sejf }) {
+  const d = await urzadzenie({ krypto: false, ...sejf }), { v } = d;
   d.win.VildaGrowthMode = mode(plan);
   const { patientId } = await v.savePatient(copy(zapis), { dedup: false });
   const wczytane = (await v.getLatestSnapshot(patientId)).payload;
@@ -76,25 +78,23 @@ const ZMIANY = [
   ['wiek i dzień', { ageMonths: 149, dateISO: '2025-11-20' }, { ageMonths: 151, dateISO: '2026-01-20' }],
 ];
 const POMIARY = [
-  ['pro', 'pomiar z identyfikatorem', { uid: UID, dateISO: DZIEN }],
-  ['pro', 'dawny pomiar, formularz nadał mu identyfikator', { dateISO: DZIEN }, 'm-nadany-w-formularzu'],
-  ['pro', 'dawny pomiar bez identyfikatora', { dateISO: DZIEN }],
-  ['free', 'pomiar z identyfikatorem', { uid: UID, dateISO: DZIEN }],
-  ['free', 'dawny pomiar bez identyfikatora', { dateISO: DZIEN }],
+  ['pomiar z identyfikatorem', { uid: UID, dateISO: DZIEN }],
+  ['dawny pomiar, formularz nadał mu identyfikator', { dateISO: DZIEN }, 'm-nadany-w-formularzu'],
+  ['dawny pomiar bez identyfikatora', { dateISO: DZIEN }],
 ];
-const przypadki = POMIARY.flatMap(([plan, jaki, pola, nadany]) => ZMIANY.map(([nazwa, tam, tu]) => ({ plan, jaki, pola, nadany, nazwa, tam, tu })));
+const przypadki = POMIARY.flatMap(([jaki, pola, nadany]) => ZMIANY.map(([nazwa, tam, tu]) => ({ jaki, pola, nadany, nazwa, tam, tu })));
 
 describe('P-BRAMA-DWA-OKNA • ta sama wartość poprawiona inaczej w dwóch oknach', () => {
-  it.each(przypadki)('$plan, $jaki, $nazwa: jedno pytanie, a każdy przycisk zostawia to, co pokazało okno', async ({ plan, pola, nadany, tam, tu }) => {
+  it.each(przypadki)('$jaki, $nazwa: jedno pytanie, a każdy przycisk zostawia to, co pokazało okno', async ({ pola, nadany, tam, tu }) => {
     const row = wiersz(pola), wBazie = wiersz({ ...pola, ...tam }), wFormularzu = wiersz({ ...pola, ...tu });
-    const dane = { plan, zapis: karta([inny, row]), drugie: popraw(row, tam), formularz: wpisz(tu, nadany) };
+    const dane = { zapis: karta([inny, row]), drugie: popraw(row, tam), formularz: wpisz(tu, nadany) };
     const przyjete = await zapisz(dane);
     expect(przyjete.pytania).toEqual([[expect.objectContaining({ gdzie: 'advanced', rodzaj: 'zmieniony' })]]);
     const [{ wBazie: baza, wZapisie, pomiar }] = przyjete.pytania[0];
     expect(widok([baza, wZapisie, pomiar])).toEqual(widok([wBazie, wFormularzu, wBazie]));
     expect(przyjete.wiersze).toEqual(widok([inny, wBazie]));
-    // Kopia idzie za przyjętym pomiarem w PRO (P-PARA-POMIARU). Free zostawia ją jak w formularzu, jak dotąd.
-    expect(przyjete.spozycie).toEqual(widok([inny, plan === 'pro' ? wBazie : wFormularzu]));
+    // Kopia idzie za przyjętym pomiarem (P-PARA-POMIARU).
+    expect(przyjete.spozycie).toEqual(widok([inny, wBazie]));
     const wlasne = await zapisz({ ...dane, decyzja: 'nadpisz' });
     expect([wlasne.pytania.length, wlasne.wiersze, wlasne.spozycie]).toEqual([1, widok([inny, wFormularzu]), widok([inny, wFormularzu])]);
     const anulowane = await zapisz({ ...dane, decyzja: 'anuluj' });
@@ -132,37 +132,6 @@ describe('P-BRAMA-DWA-OKNA • ta sama wartość poprawiona inaczej w dwóch okn
     expect([wiersze, spozycie]).toEqual([widok([inny, razem]), widok([inny, razem])]);
   });
 
-  it('Free: jeden pomiar po przyjęciu także wtedy, gdy każde okno zmieniło co innego, a wiek jest kluczem', async () => {
-    for (const uid of [undefined, UID]) for (const [tam, tu] of [[{ weight: 44 }, { ageMonths: 151 }], [{ height: 156 }, { ageMonths: 151 }],
-      [{ dateISO: '2025-12-20' }, { ageMonths: 151 }], [{ ageMonths: 149 }, { weight: 45 }]]) {
-      const row = wiersz({ uid, dateISO: DZIEN }), razem = wiersz({ dateISO: DZIEN, ...tam, ...tu });
-      const { pytania, wiersze } = await zapisz({ plan: 'free', zapis: karta([inny, row]), drugie: popraw(row, tam), formularz: wpisz(tu) });
-      expect(pytania.flat().map(item => [item.rodzaj, ...widok([item.wBazie, item.pomiar])])).toEqual([['zmieniony', ...widok([{ ...row, ...tam }, razem])]]);
-      expect(wiersze).toEqual(widok([inny, razem]));
-    }
-  });
-
-  // Dwa pomiary z jednego miesiąca mają we Free jeden klucz. Rozróżnia je identyfikator, a bez niego wzrost i masa.
-  it.each([['z identyfikatorami', ['m-a', 'm-b']], ['bez identyfikatorów', []]])(
-    'Free, dwa pomiary z jednego miesiąca %s: jeden poprawiono tam, drugi tutaj', async (_, [a, b]) => {
-      const pierwszy = wiersz({ uid: a, height: 151, weight: 39 }), drugi = wiersz({ uid: b });
-      const dane = { plan: 'free', zapis: karta([inny, pierwszy, drugi], [inny]) }, masa = (i, weight) => rows => { rows[i].weight = weight; };
-      for (const [tam, tu, pytan] of [[masa(1, 40), masa(2, 45), [40, 39]], [masa(2, 44), masa(1, 41), [44, 43]], [masa(2, 44), masa(2, 45), [44, 45]]]) {
-        const { v, patientId, pytania, zapisane, wiersze } = await zapisz({ ...dane, drugie: wersja(tam),
-          formularz: wczytane => { tu(wczytane.advanced.data.measurements); return wczytane; } });
-        expect(pytania.flat().map(item => [item.rodzaj, item.pomiar.weight, item.wZapisie.weight])).toEqual([['zmieniony', ...pytan]]);
-        const razem = copy([inny, pierwszy, drugi]);
-        tu(razem); tam(razem);
-        expect(wiersze).toEqual(widok(razem));
-        // Następny zapis już nie pyta o pomiar, którego nikt nie zmienił.
-        const dalej = copy(zapisane);
-        dalej.user.weight = 49;
-        await chwila();
-        await v.savePatient(dalej, { patientId, baselinePayload: zapisane });
-        expect(pytania).toHaveLength(1);
-      }
-    });
-
   it('wiek kostny wpisany tam, masa poprawiona tutaj: okno pokazuje obie wersje, a nie wiersz już połączony', async () => {
     const row = wiersz({ uid: UID, dateISO: DZIEN });
     const { pytania, zapisane } = await zapisz({ zapis: karta([inny, row]), drugie: wersja(rows => { rows[1].boneAgeYears = 11; }), formularz: wpisz({ weight: 45 }) });
@@ -197,29 +166,15 @@ describe('P-BRAMA-DWA-OKNA • ta sama wartość poprawiona inaczej w dwóch okn
   });
 
   // „Edytuj” w Karcie wymaga dnia, więc poprawka masy pomiaru bez dnia zawsze go dopisuje.
-  it.each([['pro', 'm-nadany-w-formularzu'], ['pro'], ['free']])('%s, pomiar bez dnia: poprawka z Karty z dopisanym dniem', async (plan, nadany) => {
-    const bezDnia = wiersz(), dane = { plan, zapis: karta([inny, bezDnia]), drugie: popraw(bezDnia, { weight: 44, dateISO: DZIEN }), formularz: wpisz({ weight: 45 }, nadany) };
+  it.each([['m-nadany-w-formularzu'], [undefined]])('pomiar bez dnia: poprawka z Karty z dopisanym dniem (identyfikator nadany w formularzu: %s)', async nadany => {
+    const bezDnia = wiersz(), dane = { zapis: karta([inny, bezDnia]), drugie: popraw(bezDnia, { weight: 44, dateISO: DZIEN }), formularz: wpisz({ weight: 45 }, nadany) };
     const przyjete = await zapisz(dane);
     expect(przyjete.pytania).toHaveLength(1);
     expect(przyjete.pytania[0].map(({ wBazie, wZapisie, pomiar }) => widok([wBazie, wZapisie, pomiar]))).toEqual([
       [[150, 155, 44, DZIEN], [150, 155, 45, null], [150, 155, 44, DZIEN]]]);
     expect(przyjete.wiersze).toEqual(widok([inny, { ...bezDnia, weight: 44, dateISO: DZIEN }]));
-    if (plan === 'pro') expect(przyjete.spozycie.map(([wiek, wzrost, masa]) => [wiek, wzrost, masa])).toEqual([[120, 141, 33], [150, 155, 44]]);
+    expect(przyjete.spozycie.map(([wiek, wzrost, masa]) => [wiek, wzrost, masa])).toEqual([[120, 141, 33], [150, 155, 44]]);
     expect((await zapisz({ ...dane, decyzja: 'nadpisz' })).wiersze).toEqual(widok([inny, { ...bezDnia, weight: 45 }]));
-  });
-
-  // We Free wiek jest kluczem, więc po takiej samej zmianie wieku pomiaru nie ma pod dawnym kluczem w żadnym oknie.
-  it.each([
-    ['masa poprawiona inaczej', { uid: UID }, { weight: 44 }, { weight: 45 }],
-    ['masa poprawiona tylko tam', { uid: UID }, { weight: 44 }, {}],
-    ['dawny pomiar, dzień poprawiony inaczej', {}, { dateISO: '2025-11-21' }, { dateISO: '2025-11-22' }],
-  ])('Free, w obu oknach ten sam nowy wiek: %s', async (_, pola, tam, tu) => {
-    const wiek = { ageMonths: 149, dateISO: '2025-11-20' }, row = wiersz({ dateISO: DZIEN, ...pola });
-    const dane = { plan: 'free', zapis: karta([inny, row]), drugie: popraw(row, { ...wiek, ...tam }), formularz: wpisz({ ...wiek, ...tu }) };
-    const { pytania, wiersze } = await zapisz(dane);
-    expect(pytania.flat().map(item => widok([item.wBazie, item.wZapisie]))).toEqual([widok([{ ...row, ...wiek, ...tam }, { ...row, ...wiek, ...tu }])]);
-    expect(wiersze).toEqual(widok([inny, { ...row, ...wiek, ...tam }]));
-    expect((await zapisz({ ...dane, decyzja: 'nadpisz' })).wiersze).toEqual(widok([inny, { ...row, ...wiek, ...tu }]));
   });
 
   // Komentarz ze strzałką to też wpis lekarza. Zmieniony tylko w drugim oknie przychodzi po przyjęciu, zmieniony tutaj zostaje.
@@ -237,13 +192,11 @@ describe('P-BRAMA-DWA-OKNA • ta sama wartość poprawiona inaczej w dwóch okn
 
   // Dwa dawne pomiary z jednego miesiąca mają wspólny klucz. Tutaj jeden usunięto, więc klucz wskazuje już drugi.
   it.each([
-    ['pro', 'wiek', { ageMonths: 152, ageYears: 152 / 12 }, {}],
-    ['pro', 'wiek, a drugi pomiar poprawiony tutaj', { ageMonths: 152, ageYears: 152 / 12 }, { weight: 40 }],
-    ['free', 'wiek', { ageMonths: 152, ageYears: 152 / 12 }, {}],
-    ['free', 'wiek, a drugi pomiar poprawiony tutaj', { ageMonths: 152, ageYears: 152 / 12 }, { weight: 40 }],
-  ])('%s, dwa dawne pomiary z jednego miesiąca, jeden usunięty tutaj, a poprawiony tam: %s', async (plan, _, tam, tutaj) => {
+    ['wiek', { ageMonths: 152, ageYears: 152 / 12 }, {}],
+    ['wiek, a drugi pomiar poprawiony tutaj', { ageMonths: 152, ageYears: 152 / 12 }, { weight: 40 }],
+  ])('dwa dawne pomiary z jednego miesiąca, jeden usunięty tutaj, a poprawiony tam: %s', async (_, tam, tutaj) => {
     const drugi = wiersz({ height: 151, weight: 39 }), row = wiersz(), poprawiony = { ...row, ...tam, uid: 'm-tam' };
-    const { pytania, wiersze } = await zapisz({ plan, zapis: karta([drugi, row], [inny]), drugie: wersja(rows => { rows.splice(0, 2, poprawiony); }),
+    const { pytania, wiersze } = await zapisz({ zapis: karta([drugi, row], [inny]), drugie: wersja(rows => { rows.splice(0, 2, poprawiony); }),
       formularz: dane => { dane.advanced.data.measurements.splice(0, 2, { ...drugi, ...tutaj }); return dane; } });
     // Drugiego pomiaru w rekordzie już nie ma. Nieruszony tutaj na pewno usunięto (P-BRAMA-USUNIETY).
     const usuniety = !tutaj.weight;
@@ -261,17 +214,16 @@ describe('P-BRAMA-DWA-OKNA • ta sama wartość poprawiona inaczej w dwóch okn
       expect(wiersze.map(String).sort()).toEqual(widok([inny, { ...row, ...tam }, { ...row, ...tutaj }]).map(String).sort());
     });
 
-  // To samo z identyfikatorem nadanym przy odczycie: znaczy tyle, co jego brak, także we Free.
-  it.each(['pro', 'free'])('%s, dawny pomiar bez dnia z identyfikatorem nadanym przy odczycie: dwa różne dni i masy, więc zostają oba', async plan => {
+  // To samo z identyfikatorem nadanym przy odczycie: znaczy tyle, co jego brak.
+  it('dawny pomiar bez dnia z identyfikatorem nadanym przy odczycie: dwa różne dni i masy, więc zostają oba', async () => {
     const row = wiersz({ uid: 'm-para-fikcyjny' }), tam = { weight: 41, dateISO: DZIEN }, tu = { weight: 45, dateISO: '2025-12-19' };
-    const dane = { plan, zapis: karta([inny, row], [inny]), drugie: wersja(rows => { Object.assign(rows[1], tam); }),
+    const dane = { zapis: karta([inny, row], [inny]), drugie: wersja(rows => { Object.assign(rows[1], tam); }),
       formularz: wczytane => { Object.assign(wczytane.advanced.data.measurements[1], tu); return wczytane; } };
     const { v, patientId, pytania, wiersze, zapisane } = await zapisz(dane);
     expect(pytania.flat().map(item => [item.rodzaj, ...widok([item.pomiar])])).toEqual([['dodany', ...widok([{ ...row, ...tam }])]]);
     expect(wiersze.map(String).sort()).toEqual(widok([inny, { ...row, ...tam }, { ...row, ...tu }]).map(String).sort());
     expect((await zapisz({ ...dane, decyzja: 'nadpisz' })).wiersze).toEqual(widok([inny, { ...row, ...tu }]));
-    if (plan === 'free') return;
-    // W PRO identyfikator jest kluczem, więc dwa pomiary nie mogą mieć wspólnego. Karta poprawia potem jeden z nich.
+    // Identyfikator jest kluczem, więc dwa pomiary nie mogą mieć wspólnego. Karta poprawia potem jeden z nich.
     expect(zapisane.advanced.data.measurements.filter(item => item.uid === row.uid)).toHaveLength(1);
     const dopisany = zapisane.advanced.data.measurements.find(item => item.weight === tam.weight);
     await popraw(dopisany, { weight: 42 })(v, patientId);
@@ -279,84 +231,8 @@ describe('P-BRAMA-DWA-OKNA • ta sama wartość poprawiona inaczej w dwóch okn
     expect(poprawione.map(String).sort()).toEqual(widok([inny, { ...row, ...tam, weight: 42 }, { ...row, ...tu }]).map(String).sort());
   });
 
-  // Tam poprawiono wiek pomiaru, a w jego dawnym miesiącu dopisano inny. Okno nazywa każdy z nich tym, czym jest.
-  it.each([['z identyfikatorem', { uid: 'm-nowy-tam' }], ['bez identyfikatora', {}]])(
-    'Free: pomiar przeniesiony tam do innego miesiąca i nowy na jego miejscu, %s: poprawiony i dopisany', async (_, pola) => {
-      const row = wiersz({ uid: UID }), tam = { ageMonths: 149, ageYears: 149 / 12 }, nowy = wiersz({ height: 171, weight: 81, ...pola });
-      const dane = { plan: 'free', zapis: karta([inny, row], [inny]), drugie: wersja(rows => { Object.assign(rows[1], tam); rows.push(nowy); }) };
-      for (const tu of [{}, { weight: 45 }]) {
-        const zmiany = { ...dane, formularz: wczytane => { Object.assign(wczytane.advanced.data.measurements[1], tu); return wczytane; } };
-        const { pytania, wiersze } = await zapisz(zmiany), razem = { ...row, ...tu, ...tam };
-        expect(pytania.flat().map(item => [item.rodzaj, ...widok([item.pomiar])]).sort()).toEqual([['dodany', ...widok([nowy])], ['zmieniony', ...widok([razem])]]);
-        expect(wiersze.map(String).sort()).toEqual(widok([inny, razem, nowy]).map(String).sort());
-        expect((await zapisz({ ...zmiany, decyzja: 'nadpisz' })).wiersze).toEqual(widok([inny, { ...row, ...tu }]));
-      }
-    });
-
-  // W miesiącu, do którego przeniesiono go tam, formularz ma już dwa inne pomiary.
-  it('Free: dawny pomiar z wiekiem poprawionym tam, a masą tutaj, trafia do miesiąca, w którym formularz ma dwa pomiary', async () => {
-    const row = wiersz(), tam = { ageMonths: 149, ageYears: 149 / 12 }, tu = { weight: 45 };
-    const dwa = [wiersz({ ...tam, uid: 'm-a', height: 131, weight: 29 }), wiersz({ ...tam, uid: 'm-b', height: 171, weight: 81 })];
-    const dane = { plan: 'free', zapis: karta([inny, row], [inny]), drugie: wersja(rows => { Object.assign(rows[1], tam); }),
-      formularz: wczytane => { const rows = wczytane.advanced.data.measurements; Object.assign(rows[1], tu); rows.push(...dwa); return wczytane; } };
-    const { pytania, wiersze } = await zapisz(dane), razem = { ...row, ...tam, ...tu };
-    expect(pytania.flat().map(item => [item.rodzaj, ...widok([item.wBazie, item.pomiar])])).toEqual([['zmieniony', ...widok([{ ...row, ...tam }, razem])]]);
-    expect(wiersze.map(String).sort()).toEqual(widok([inny, razem, ...dwa]).map(String).sort());
-    expect((await zapisz({ ...dane, decyzja: 'nadpisz' })).wiersze.map(String).sort()).toEqual(widok([inny, { ...row, ...tu }, ...dwa]).map(String).sort());
-  });
-
-  // Wątpliwość rozstrzyga lekarz: okno nazywa pomiar z bazy dopisanym, zostają oba, a następny zapis już nie pyta.
-  it.each([['wzrost i masa zmienione tutaj', { height: 151, weight: 39 }, { weight: 44 }], ['wzrost i masa zmienione tam', { weight: 45 }, { height: 151, weight: 39 }]])(
-    'Free, dawny pomiar, %s: nie wiadomo, czy to ten sam, więc zostają oba', async (_, tu, tam) => {
-      const row = wiersz(), dane = { plan: 'free', zapis: karta([inny, row], [inny]), drugie: wersja(rows => { Object.assign(rows[1], tam); }),
-        formularz: wczytane => { Object.assign(wczytane.advanced.data.measurements[1], tu); return wczytane; } };
-      const { v, patientId, pytania, zapisane, wiersze } = await zapisz(dane);
-      expect(pytania.flat().map(item => [item.rodzaj, item.wBazie])).toEqual([['dodany', undefined]]);
-      expect(wiersze.map(String).sort()).toEqual(widok([inny, { ...row, ...tu }, { ...row, ...tam }]).map(String).sort());
-      const dalej = copy(zapisane);
-      dalej.user.weight = 49;
-      await chwila();
-      await v.savePatient(dalej, { patientId, baselinePayload: zapisane });
-      expect([pytania.length, widok((await v.getLatestSnapshot(patientId)).payload.advanced.data.measurements)]).toEqual([1, wiersze]);
-      expect((await zapisz({ ...dane, decyzja: 'nadpisz' })).wiersze).toEqual(widok([inny, { ...row, ...tu }]));
-    });
-
-  it('Free: poprawka z drugiego okna nie trafia do innego pomiaru, który stanął tutaj w tym samym miesiącu', async () => {
-    const row = wiersz({ uid: UID }), nowy = wiersz({ uid: 'm-nowy', height: 151, weight: 39 }), poprawiony = { ...row, ageMonths: 152, ageYears: 152 / 12 };
-    const { pytania, wiersze } = await zapisz({ plan: 'free', zapis: karta([inny, row], [inny]), drugie: wersja(rows => { rows[1] = poprawiony; }),
-      formularz: dane => { dane.advanced.data.measurements[1] = nowy; return dane; } });
-    expect(pytania.flat().map(item => item.rodzaj)).toEqual(['dodany']);
-    expect(wiersze).toEqual(widok([inny, nowy, poprawiony]));
-  });
-
-  // Free, wiek jest kluczem: poprawiony tutaj pomiar stanął w miesiącu, w którym formularz ma już inny.
-  it.each([['bez identyfikatora', () => ({})], ['z identyfikatorem', uid => ({ uid })], ['z identyfikatorem nadanym przy odczycie', uid => ({ uid: uid.replace('m-', 'm-para-') })]])(
-    'Free, pomiar %s: wartość zmieniona tam nie ginie, gdy wiek poprawiono tutaj na zajęty miesiąc', async (_, pola) => {
-      const a = wiersz({ ...pola('m-a'), height: 150, weight: 40 }), b = wiersz({ ...pola('m-b'), ageMonths: 152, dateISO: '2026-02-17' });
-      for (const [pole, tam] of [['weight', 44], ['height', 156], ['dateISO', '2026-02-20']]) {
-        const { pytania, zapisane } = await zapisz({ plan: 'free', zapis: karta([a, b], []), drugie: wersja(rows => { rows[1][pole] = tam; }),
-          formularz: dane => { Object.assign(dane.advanced.data.measurements[1], { ageMonths: 150, ageYears: 12.5 }); return dane; } });
-        expect(pytania.flat(), pole).toHaveLength(1);
-        expect((pytania[0][0].wBazie || pytania[0][0].pomiar)[pole]).toBe(tam);
-        expect(zapisane.advanced.data.measurements.map(row => row[pole]), pole).toContain(tam);
-        expect(widok(zapisane.advanced.data.measurements)).toContainEqual(widok([a])[0]);
-      }
-    });
-
-  // Dawny pomiar i miesiąc, z którego i do którego go przeniesiono, zajęty w obu oknach przez inne pomiary.
-  it.each([['taki sam jak wczytany', {}], ['poprawiony tutaj', { weight: 45 }]])(
-    'Free: wiek poprawiony tam nie ginie, gdy w obu miesiącach są inne pomiary (dawny pomiar %s)', async (_, tu) => {
-      const a = wiersz({ height: 141, weight: 33, ageMonths: 152 }), b = wiersz({ height: 149, weight: 39 }), c = wiersz(), nowy = { ageMonths: 151, ageYears: 151 / 12 };
-      const poprawiony = { ...c, ...nowy, uid: 'm-tam', dateISO: '2026-01-20' };
-      const { pytania, wiersze } = await zapisz({ plan: 'free', zapis: karta([b, c, a], []),
-        drugie: wersja(rows => { rows[1] = poprawiony; Object.assign(rows[2], nowy); }),
-        formularz: dane => { const rows = dane.advanced.data.measurements; Object.assign(rows[1], tu); Object.assign(rows[2], nowy); return dane; } });
-      expect(pytania.flat().map(item => [item.rodzaj, ...widok([item.pomiar])])).toEqual([['dodany', ...widok([poprawiony])]]);
-      expect(wiersze.map(String).sort()).toEqual(widok([b, { ...c, ...tu }, { ...a, ...nowy }, poprawiony]).map(String).sort());
-    });
-
   // „Nowa wizyta” przenosi pomiar ostatniej wizyty do historii. W bazie jest on nadal w danych tamtej wizyty.
-  it('PRO: pomiar ostatniej wizyty', async () => {
+  it('pomiar ostatniej wizyty', async () => {
     const zPomiarem = zmiany => dane => {
       dane.advanced.data.measurements.push({ uid: 'm-visit-' + dane.visit.visitId, ageMonths: 159, ageYears: 13.25, height: 160, weight: 48, dateISO: '2026-09-20', ...zmiany });
       return dane;
@@ -392,9 +268,9 @@ describe('P-BRAMA-DWA-OKNA • bez fałszywych pytań', () => {
 
   // Każde okno nadaje dawnemu pomiarowi własny identyfikator, a z dniem masa należy do klucza.
   it('dawny pomiar z tą samą nową masą w obu oknach zostaje raz', async () => {
-    for (const plan of ['pro', 'free']) for (const pola of [{}, { dateISO: DZIEN }]) {
+    for (const pola of [{}, { dateISO: DZIEN }]) {
       const dawny = wiersz(pola);
-      const { pytania, wiersze } = await zapisz({ plan, zapis: karta([inny, dawny]), drugie: popraw(dawny, { weight: 44 }), formularz: wpisz({ weight: 44 }, plan === 'pro' && 'm-tutaj') });
+      const { pytania, wiersze } = await zapisz({ zapis: karta([inny, dawny]), drugie: popraw(dawny, { weight: 44 }), formularz: wpisz({ weight: 44 }, 'm-tutaj') });
       expect(pytania).toEqual([]);
       expect(wiersze).toEqual(widok([inny, { ...dawny, weight: 44 }]));
     }
@@ -416,12 +292,10 @@ describe('P-BRAMA-DWA-OKNA • bez fałszywych pytań', () => {
   it.each([['bez identyfikatora', () => ({})], ['z identyfikatorem', uid => ({ uid })], ['z identyfikatorem nadanym przy odczycie', uid => ({ uid: uid.replace('m-', 'm-para-') })]])(
     'ten sam wiek wpisany w obu oknach, a w tym miesiącu jest już inny pomiar (%s): żaden nie jest podwójny', async (_, pola) => {
       const a = wiersz({ ...pola('m-a'), height: 150, weight: 40 }), b = wiersz({ ...pola('m-b'), ageMonths: 151 }), nowy = { ageMonths: 150, ageYears: 12.5 };
-      for (const plan of ['free', 'pro']) {
-        const { pytania, wiersze } = await zapisz({ plan, zapis: karta([a, b], []), drugie: wersja(rows => { Object.assign(rows[1], nowy); }),
-          formularz: dane => { Object.assign(dane.advanced.data.measurements[1], nowy); return dane; } });
-        expect([plan, pytania]).toEqual([plan, []]);
-        expect(wiersze.map(String).sort()).toEqual(widok([a, { ...b, ...nowy }]).map(String).sort());
-      }
+      const { pytania, wiersze } = await zapisz({ zapis: karta([a, b], []), drugie: wersja(rows => { Object.assign(rows[1], nowy); }),
+        formularz: dane => { Object.assign(dane.advanced.data.measurements[1], nowy); return dane; } });
+      expect(pytania).toEqual([]);
+      expect(wiersze.map(String).sort()).toEqual(widok([a, { ...b, ...nowy }]).map(String).sort());
     });
 
   it('wiek wszystkich pomiarów policzony na nowo z poprawionej daty urodzenia', async () => {
@@ -519,44 +393,12 @@ describe('P-BRAMA-DWA-OKNA • bez fałszywych pytań', () => {
     }
   });
 
-  // Starsza kopia nie dowodzi zmiany także wtedy, gdy nie wiadomo, czy w formularzu jest ten sam pomiar.
-  it('Free, wcześniejsza wizyta ze starszą kopią dawnego pomiaru: bez pytania i bez drugiego pomiaru', async () => {
-    const d = await urzadzenie({ krypto: false }), { v } = d, dawny = wiersz();
-    d.win.VildaGrowthMode = mode('free');
-    const lipiec = karta([inny, dawny], [inny]);
-    lipiec.visit = wizyta('2026-07-01');
-    Object.assign(lipiec.user, { ageMonths: 0, height: 159, weight: 47, measuredAtISO: '2026-07-01' });
-    const { patientId } = await v.savePatient(lipiec, { dedup: false }), [pierwsza] = await v.getPatientVisits(patientId);
-    await chwila();
-    await v.savePatient(karta([inny, { ...dawny, weight: 44 }], [inny]), { patientId, baselinePayload: copy(pierwsza.payload) });
-    await chwila();
-    await v.updateSnapshotPayload(patientId, pierwsza.snapshotId, { ...copy(pierwsza.payload), lab: { TSH: [1, 2] } });
-    await chwila();
-    const zrodlo = (await v.getPatientVisits(patientId))[0], openedAtISO = new Date().toISOString(), pytania = [];
-    expect([zrodlo.payload.visit.clinicalDateISO, (await v.getLatestSnapshot(patientId)).payload.visit.clinicalDateISO]).toEqual(['2026-09-20', '2026-07-01']);
-    v.setSaveConflictResolver(async pytanie => { pytania.push(...pytanie.foreign); return 'scal'; });
-    const baza = copy(zrodlo.payload), formularz = copy(baza);
-    Object.assign(formularz.advanced.data.measurements[1], { height: 151, weight: 39 });
-    await v.savePatient({ ...formularz, visit: { ...wizyta('2026-12-20'), patientId } }, { patientId, baselinePayload: baza,
-      zrodloWizyty: { snapshotId: zrodlo.snapshotId, rev: zrodlo.rev || 0, updatedAtISO: zrodlo.updatedAtISO, contentDigest: await v.visitContentDigest(zrodlo.payload), openedAtISO } });
-    expect(pytania).toEqual([]);
-    expect(widok((await v.getLatestSnapshot(patientId)).payload.advanced.data.measurements)).toEqual(widok([inny, { ...dawny, height: 151, weight: 39 }]));
-  });
-
   it('dwa pomiary o jednym identyfikatorze: okno nie wybiera, który poprawiono, i żaden nie znika', async () => {
     const para = [row, wiersz({ uid: UID, ageMonths: 152, height: 156, weight: 44, dateISO: '2026-02-17' })], tam = zmiany => rows => { Object.assign(rows[2], zmiany); };
     const { pytania, wiersze } = await zapisz({ zapis: karta([inny, ...para], [inny]), drugie: wersja(tam({ weight: 44.5 })),
       formularz: dane => { dane.advanced.data.measurements[2].weight = 46; return dane; } });
     expect(pytania).toEqual([]);
     expect(wiersze).toEqual(widok([inny, row, { ...para[1], weight: 46 }]));
-  });
-
-  it('Free, w obu oknach ten sam nowy wiek, ale dwa możliwe dawne pomiary: bez zgadywania zostają oba', async () => {
-    const zapis = karta([inny, wiersz(), wiersz({ ageMonths: 151 })]), nowy = dateISO => wiersz({ ageMonths: 149, dateISO });
-    const { pytania, wiersze } = await zapisz({ plan: 'free', zapis, drugie: wersja(rows => { rows.splice(1, 2, nowy('2025-11-20')); }),
-      formularz: dane => { dane.advanced.data.measurements.splice(1, 2, nowy('2025-11-22')); return dane; } });
-    expect(pytania.flat().map(item => item.rodzaj)).toEqual(['dodany']);
-    expect(wiersze.map(String).sort()).toEqual(widok([inny, nowy('2025-11-22'), nowy('2025-11-20')]).map(String).sort());
   });
 
   it('w bazie dwa możliwe następniki dawnego pomiaru: oba dochodzą, a poprawka z formularza zostaje', async () => {
@@ -606,6 +448,33 @@ describe('P-BRAMA-DWA-OKNA • bez odpowiedzi lekarza', () => {
     expect(Reflect.ownKeys(pytania[0][0]).sort()).toEqual(['gdzie', 'pomiar', 'rodzaj', 'wBazie', 'wZapisie']);
     const pytaj = Function('i', wytnijFunkcje(zrodlo('vilda_auth_ui.js'), 'Gh2') + '\nreturn Gh2')({ document: {} });
     expect(await pytaj({ foreign: [] })).toBeNull();
+  });
+});
+
+// Decyzja właściciela 2026-12-28: na koncie Free nie ma tej ochrony. Każdy układ działa jak przed tą regułą, z tymi samymi pytaniami i zapisem.
+describe('P-BRAMA-DWA-OKNA • Free bez zmian', () => {
+  const Z = { uid: UID, dateISO: DZIEN }, wiek = { ageMonths: 149, dateISO: '2025-11-20' }, nowyWiek = { ageMonths: 149, ageYears: 149 / 12 };
+  const wTabeli = (i, zmiany) => dane => { Object.assign(dane.advanced.data.measurements[i], zmiany); return dane; };
+  const uklad = (pola, tam, tu) => ({ zapis: karta([inny, wiersz(pola)]), drugie: popraw(wiersz(pola), tam), formularz: wpisz(tu) });
+  const para = ([a, b]) => karta([inny, wiersz({ uid: a, height: 151, weight: 39 }), wiersz({ uid: b })], [inny]);
+  const masa = (i, weight) => wersja(rows => { rows[i].weight = weight; });
+  it.each([
+    ...[['z identyfikatorem', Z], ['dawny', { dateISO: DZIEN }]].flatMap(([jaki, pola]) => [...ZMIANY, ['każde okno zmieniło co innego', { height: 156 }, { ageMonths: 151 }],
+      ['ta sama masa w obu oknach', { weight: 44 }, { weight: 44 }]].map(([nazwa, tam, tu]) => [`${nazwa}, pomiar ${jaki}`, uklad(pola, tam, tu)])),
+    ['pomiar bez dnia: poprawka z dopisanym dniem', uklad({}, { weight: 44, dateISO: DZIEN }, { weight: 45 })],
+    ['w obu oknach ten sam nowy wiek i inna masa', uklad(Z, { ...wiek, weight: 44 }, { ...wiek, weight: 45 })],
+    ['w obu oknach ten sam nowy wiek, dzień poprawiony inaczej', uklad({ dateISO: DZIEN }, wiek, { ...wiek, dateISO: '2025-11-22' })],
+    ...[['m-a', 'm-b'], []].flatMap(uid => [[1, 2], [2, 1], [2, 2]].map(([tam, tu]) => [`dwa pomiary z jednego miesiąca (${uid.length ? 'z identyfikatorami' : 'bez nich'}), tam ${tam}, tutaj ${tu}`,
+      { zapis: para(uid), drugie: masa(tam, 40.5), formularz: wTabeli(tu, { weight: 45 }) }])),
+    ['pomiar przeniesiony tam do innego miesiąca i nowy na jego miejscu', { zapis: karta([inny, wiersz({ uid: UID })], [inny]),
+      drugie: wersja(rows => { Object.assign(rows[1], nowyWiek); rows.push(wiersz({ uid: 'm-nowy-tam', height: 171, weight: 81 })); }), formularz: wTabeli(1, { weight: 45 }) }],
+    ['wiek poprawiony tutaj na zajęty miesiąc, masa zmieniona tam', { zapis: karta([wiersz({ height: 150, weight: 40 }), wiersz({ ageMonths: 152 })], []), drugie: masa(1, 44),
+      formularz: wTabeli(1, { ageMonths: 150, ageYears: 12.5 }) }],
+    ['wzrost i masa zmienione tutaj, masa tam', { zapis: karta([inny, wiersz()], [inny]), drugie: masa(1, 44), formularz: wTabeli(1, { height: 151, weight: 39 }) }],
+    ['masa tam zapisana jako tekst', { zapis: karta([inny, wiersz(Z)]), drugie: masa(1, '43.0'), formularz: wpisz({ weight: 45 }) }],
+    ['zapis bez formularza na ekranie', { ...uklad(Z, { weight: 44 }, { weight: 45 }), bezOkna: true }],
+  ])('%s', async (_, dane) => {
+    expect(await freeJakNaAudyt(zapisz, dane)).not.toContain('usuniety');
   });
 });
 

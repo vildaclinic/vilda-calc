@@ -1,5 +1,5 @@
 /* P-BRAMA-USUNIETY: a measurement deleted elsewhere after the form was opened would come back
-   with this save, so the question before a save covers it too. */
+   with this save, so in PRO the question before a save covers it too. */
 // A row of the head that is `was`, or that nobody can tell from it: then `was` is not deleted.
 function MeasurementRemains(was, row, opened) {
   const own = item => MeasurementOwnUid(item).uid;
@@ -39,33 +39,33 @@ async function MeasurementRemovedCertain(patientId, record, base, form, source, 
   // The window shows data of the patient, so it does not open after the session changed.
   Bpz_pilnuj(session);
   // What the save keeps after „Przyjmij dane z bazy”: the rows the window shows and those of the form it does not take away.
-  const kept = GrowthTables().flatMap(table => qe(form?.[table])).filter(row => !asked.some(item => item.wZapisie === row))
+  const kept = qe(form?.advanced).filter(row => !asked.some(item => item.wZapisie === row))
     .concat(items.filter(item => !asked.includes(item)).map(item => item.pomiar));
   for (const item of asked) {
-    if (!MeasurementDeleted(item[MeasurementOpened], item.gdzie, record, base, source, seen, kept)) items.splice(items.indexOf(item), 1);
+    if (!MeasurementDeleted(item[MeasurementOpened], record, base, source, seen, kept)) items.splice(items.indexOf(item), 1);
     delete item[MeasurementOpened];
   }
 }
 // The certain signs: the visit the form was opened from has lost the row too, or the visit of the head comes from that
 // visit and from one that had the row since its first save. Only the identifier of its measurement proves where a visit
 // comes from: the same month and sizes can be a parallel visit of another device, or a row or a point typed by hand.
-function MeasurementDeleted(was, table, record, base, source, seen, kept) {
+function MeasurementDeleted(was, record, base, source, seen, kept) {
   const visit = payload => payload?.visit?.visitId, size = value => MeasurementSize(value) !== null;
   const own = payload => ({uid:MeasurementCurrentUid(payload), ageMonths:Bag(payload.user?.age, payload.user?.ageMonths),
     height:payload.user?.height, weight:payload.user?.weight});
-  const rows = payload => GrowthTables().flatMap(table => qe(payload[table])), alike = (a, b) => tn(a) === tn(b) && Bb4(a, b);
+  const rows = payload => qe(payload.advanced), alike = (a, b) => tn(a) === tn(b) && Bb4(a, b);
   const sources = !seen ? [record] : seen.filter(row => source?.snapshotId ? row.snapshotId === source.snapshotId : visit(row.payload) && visit(row.payload) === visit(base));
   const from = sources[0];
   if (sources.length !== 1 || !from.payload) return false;
   const now = own(from.payload), measured = size(now.height) || size(now.weight), there = rows(from.payload).concat(measured ? now : []);
-  // The measurement of that visit itself is kept in its data, not in the table. In Free the month and the sizes name a row.
-  const opened = own(base), itself = MeasurementUseBasic() && alike(was, opened);
-  if ((itself || was.uid && was.uid === opened.uid || Array.isArray(from.payload[table]?.data?.measurements)) &&
-    !there.some(row => MeasurementRemains(was, row, qe(base[table]))) && !MeasurementPointed(was, from.payload, base)) {
+  // The measurement of that visit itself is kept in its data, not in the table.
+  const opened = own(base);
+  if ((was.uid && was.uid === opened.uid || Array.isArray(from.payload.advanced?.data?.measurements)) &&
+    !there.some(row => MeasurementRemains(was, row, rows(base))) && !MeasurementPointed(was, from.payload, base)) {
     // Without an identifier a new row there can be `was` corrected. Then `was` may go only when that row stays.
     // The archiver can put the measurement of that visit in the place of an older one of its month, so `base` does not list that one.
-    const named = MeasurementOwnUid(was).uid && !itself, before = rows(base);
-    return !!named || there.every(row => !itself && (row === now || tn(row) === tn(opened)) || before.some(item => item.uid && item.uid === row.uid || alike(item, row)) ||
+    const before = rows(base);
+    return !!MeasurementOwnUid(was).uid || there.every(row => row === now || tn(row) === tn(opened) || before.some(item => item.uid && item.uid === row.uid || alike(item, row)) ||
       kept.some(item => alike(item, row)));
   }
   // A visit that could not be read may be the one the head comes from.
@@ -78,7 +78,7 @@ function MeasurementDeleted(was, table, record, base, source, seen, kept) {
   };
   // Between visits a row without an identifier is named by its month and sizes.
   const lists = payload => rows(payload).some(row => was.uid && row.uid === was.uid ||
-    (MeasurementUseBasic() || !MeasurementOwnUid(row).uid || !was.uid) && alike(row, was));
+    (!MeasurementOwnUid(row).uid || !was.uid) && alike(row, was));
   // A correction can have added the row later than the visit of the head was opened.
   const first = row => Bgw_stan(row, row.payload).cz === row.savedAtISO && row.savedAtISO <= from.savedAtISO;
   return comes(from) && seen.some(row => first(row) && lists(row.payload) && comes(row));
@@ -86,9 +86,9 @@ function MeasurementDeleted(was, table, record, base, source, seen, kept) {
 // The measurements to ask about. An earlier visit does not list the later ones. A record without
 // the whole table (an older version dropped it from visits of adults), or the visit left without
 // height and weight, proves nothing either. `items` already name some rows of the form.
-function MeasurementRemovedElsewhere(record, table, base, form, source, items) {
-  const payload = record.payload, user = payload.user || {}, list = payload[table]?.data?.measurements;
-  const opened = qe(base?.[table]), submitted = qe(form?.[table]), visitDay = item => item?.visit?.clinicalDateISO || '';
+function MeasurementRemovedElsewhere(record, base, form, source, items) {
+  const payload = record.payload, user = payload.user || {}, list = payload.advanced?.data?.measurements;
+  const opened = qe(base?.advanced), submitted = qe(form?.advanced), visitDay = item => item?.visit?.clinicalDateISO || '';
   if (!Array.isArray(list)) return [];
   if (record.snapshotId !== source?.snapshotId && visitDay(payload) < visitDay(base)) return [];
   const uid = MeasurementCurrentUid(payload), current = {uid, ageMonths:Bag(user.age, user.ageMonths), height:user.height, weight:user.weight};
@@ -100,7 +100,7 @@ function MeasurementRemovedElsewhere(record, table, base, form, source, items) {
     const F = MeasurementKept(was, opened, submitted.filter(row => !named.has(row)));
     if (!F || F.ghId) continue;
     named.add(F);
-    removed.push({gdzie:table, rodzaj:'usuniety', pomiar:F, wZapisie:F, [MeasurementOpened]:was});
+    removed.push({gdzie:'advanced', rodzaj:'usuniety', pomiar:F, wZapisie:F, [MeasurementOpened]:was});
   }
   return removed;
 }
@@ -108,11 +108,11 @@ function MeasurementRemovedElsewhere(record, table, base, form, source, items) {
 // in the patient card. A copy that is not certain, or that the record still has, stays.
 function MeasurementRemoveAccepted(payload, items, head) {
   for (const item of items) {
-    const rows = payload[item.gdzie].data.measurements, row = rows.includes(item.wZapisie) ? item.wZapisie :
+    const rows = payload.advanced.data.measurements, row = rows.includes(item.wZapisie) ? item.wZapisie :
       rows.find(other => other && other.ghSync !== true && Bb7(other) === Bb7(item.wZapisie));
     if (!row) continue;
     const history = payload.intake?.history, there = head.intake?.history || [];
-    const group = item.gdzie === 'advanced' && !MeasurementUseBasic() && Array.isArray(history) &&
+    const group = Array.isArray(history) &&
       MeasurementGroups(payload).find(({copies}) => copies.some(copy => copy.row === row));
     const copy = group && !group.ambiguous && !group.current &&
       (group.copies.find(copied => copied.list === history)?.row || MeasurementIntakeCopy(payload, group).row);

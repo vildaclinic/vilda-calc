@@ -1854,28 +1854,25 @@ function MeasurementUntouched(form, base) {
 // under this identity: their ages and days cannot be told apart, so only the size counts.
 // `same` is false when it can be another measurement: the row of the record comes `whole`, with its own bone age
 // or without any, or not at all.
-function MeasurementForeignChange(head, base, form, since, single, same, twice) {
+function MeasurementForeignChange(head, base, form, since, single, same) {
   const day = MeasurementRowDay, comment = MeasurementComment, age = tn(head), sizes = !Bb4(head, form) && Bb4(form, base);
   if (!single || !same && !MeasurementUntouched(form, base)) return sizes ? {row:head, ask:true} : null;
-  // `twice`: a value saved after the form was opened counts also when it was changed here too.
-  const lost = MeasurementDifferences(head, base).filter(key => MeasurementDifferences(head, form).includes(key));
-  const otherSize = twice ? lost.includes('height') || lost.includes('weight') : sizes;
-  const otherAge = since && age !== null && lost.includes('age') && (twice || tn(form) === tn(base));
-  const otherDay = since && lost.includes('day') && (twice || day(form) === day(base));
-  if (!otherSize && !otherAge && !otherDay) return null;
+  const otherAge = since && age !== null && age !== tn(form) && tn(form) === tn(base);
+  const otherDay = since && day(head) !== day(form) && day(form) === day(base);
+  if (!sizes && !otherAge && !otherDay) return null;
   if (!same) return {row:head, ask:true, whole:true};
   // The age and the day are separate: a day corrected there does not undo an age corrected here, and the reverse.
   const taken = (now, was) => since && now !== was ? head : form;
-  // The day gives the age: when both versions corrected the day, the one taken brings its age.
-  const aged = otherDay && day(form) !== day(base) ? head : taken(age, tn(base)), dated = taken(day(head), day(base));
+  const aged = taken(age, tn(base)), dated = taken(day(head), day(base));
   // So are the height, the weight and the comment.
-  const size = key => (MeasurementSize(head[key]) !== MeasurementSize(base[key]) ? head : form)[key];
+  const number = value => Number.isFinite(value) ? value : null;
+  const size = key => (number(head[key]) !== number(base[key]) ? head : form)[key];
   const row = {...(Bb4(head, base) ? form : head), height:size('height'), weight:size('weight'),
     ageMonths:aged.ageMonths, ageYears:aged.ageYears, dateISO:day(dated) || undefined};
   const noted = comment(form) !== comment(base) ? form : head;
   if (comment(noted) !== comment(row)) Object.assign(row, {arrowEnabled:noted.arrowEnabled, arrowComment:noted.arrowComment});
   if (head.uid || form.uid) row.uid = head.uid || form.uid;
-  return {row, ask:otherSize || otherAge || age === null || !!day(form) || !!day(base)};
+  return {row, ask:!(otherDay && !day(form) && age === tn(form) && Bb4(head, base))};
 }
 // The measurement of the latest visit is kept in the data of that visit. A new visit opened
 // from it already lists it among the earlier ones, under the identifier of that visit.
@@ -1895,10 +1892,41 @@ function MeasurementHeadRows(payload, table, base, form, since, bone) {
 function MeasurementOwnUid(row) {
   return String(row.uid).startsWith('m-para-') ? {...row, uid:undefined} : row;
 }
+// A correction can also change the key of a row: it gives an older measurement its
+// identifier, and in Free the age is the key. It replaces a row of the form only if exactly
+// one row the form was opened with is gone from the head, that copy and the form have it
+// once, and only this row of the head can replace it. Otherwise nothing in the form is replaced.
+function MeasurementFormerKey(row, rows, opened, form) {
+  const day = MeasurementRowDay, has = (list, item) => list.some(other => Bb7(other) === Bb7(item));
+  function fits(now, given) {
+    const was = MeasurementOwnUid(given);
+    if (now.ghId || was.ghId) return false;
+    if (was.uid) return now.uid === was.uid;
+    return Bb4(now, was) || tn(now) === tn(was) && (!day(was) || day(now) === day(was));
+  }
+  const gone = opened.filter(was => Bb7(was) && !has(rows, was) && fits(row, was));
+  if (gone.length !== 1) return null;
+  // In Free two measurements of the record can share the month a corrected one was moved to.
+  if (rows.filter(item => Bb7(item) === Bb7(row)).length !== 1) return null;
+  // Two old measurements from one month share the key. With one of them removed here, the key would name the other one.
+  const [was, now] = [opened, form].map(list => list.filter(item => Bb7(item) === Bb7(gone[0])));
+  if (was.length !== 1 || now.length !== 1) return null;
+  if (rows.filter(item => fits(item, gone[0]) && !has(opened, item) && !has(form, item)).length !== 1) return null;
+  return MeasurementUntouched(now[0], was[0]) || MeasurementSame(was[0], row, now[0], opened, rows, form) ? Bb7(gone[0]) : null;
+}
+// A row found by MeasurementFormerKey is not reported as added. So every value changed in the record has
+// to be in the row the window offers (or that is saved without a question). If one is missing, both rows
+// stay, as two measurements the window names.
+function MeasurementLost(head, base, saved, since) {
+  const lost = value => value(head) !== value(base) && value(head) !== value(saved);
+  const size = key => row => Number.isFinite(row[key]) ? row[key] : null;
+  return lost(size('height')) || lost(size('weight')) ||
+    since && (lost(tn) || lost(MeasurementRowDay) || lost(MeasurementComment) || BbaLata(head) !== null && lost(BbaLata));
+}
 /* P-BRAMA-DWA-OKNA: one measurement can be corrected both in this form and elsewhere. The save
    would replace the other correction without a word, so the question covers it too: value by
    value when both are certainly one measurement. When they may be two, both stay, and the
-   window names the one of the record as added. */
+   window names the one of the record as added. Only in PRO: Free keeps the rules above. */
 // Older records keep some sizes as text. A difference below 0.005 is only the notation.
 function MeasurementSize(value) {
   const number = Number(String(value ?? '').replace(',', '.'));
@@ -1911,12 +1939,25 @@ function MeasurementDifferences(a, b) {
   if (MeasurementRowDay(a) !== MeasurementRowDay(b)) differs.push('day');
   return differs;
 }
+// The values changed in the record that `saved` would not have.
+function MeasurementLostValues(head, base, saved) {
+  const other = MeasurementDifferences(head, saved);
+  return MeasurementDifferences(head, base).filter(key => other.includes(key));
+}
+// MeasurementLost for these rules: a different notation of a size is no change.
+function MeasurementLosing(head, base, saved, since) {
+  const lost = value => value(head) !== value(base) && value(head) !== value(saved);
+  return MeasurementLostValues(head, base, saved).some(key => since || key === 'height' || key === 'weight') ||
+    since && (lost(MeasurementComment) || BbaLata(head) !== null && lost(BbaLata));
+}
 // The window shows both versions only of a measurement corrected in the form too.
 function MeasurementOwnChange(form, base) {
   return MeasurementDifferences(form, base).length > 0 || BbaLata(form) !== BbaLata(base);
 }
 // The row the form was opened with, kept beside an item of the question. The window never gets it.
 const MeasurementOpened = Symbol('opened measurement');
+// Two rows of the form can share the key: this is the one the question named.
+const MeasurementReplaced = Symbol('replaced measurement');
 // Without an answer from the doctor a value changed here stays, as before. The others still come from the record.
 function MeasurementUnanswered(items) {
   return items.filter(item => {
@@ -1934,8 +1975,8 @@ function MeasurementUnanswered(items) {
 }
 // What the window names as the record. The measurement of the latest visit is built from the data
 // of that visit (MeasurementHeadRows) and borrows the bone age of the form. The visit may not have it.
-function MeasurementStated(row, payload, table) {
-  if (MeasurementUseBasic() || row.uid !== MeasurementCurrentUid(payload) || qe(payload[table]).some(item => item.uid === row.uid)) return row;
+function MeasurementStated(row, payload) {
+  if (row.uid !== MeasurementCurrentUid(payload) || qe(payload.advanced).some(item => item.uid === row.uid)) return row;
   const context = BAK_kontekst(payload.advanced);
   return BbaZ(row, {boneAgeYears:context ? context.current?.years : payload.advanced?.boneAgeYears});
 }
@@ -1962,9 +2003,9 @@ function MeasurementNear(row, given, opened) {
   if (was.uid || opened.some(item => item !== given && item.uid && item.uid === row.uid)) return row.uid === given.uid;
   return tn(row) === tn(was) || ['height', 'weight'].some(key => size(row, key) !== null && size(row, key) === size(was, key));
 }
-// A correction can also change the key of a row: it gives an older measurement its identifier,
-// and in Free the age is the key. The form then has the opened row `was` under a new key only
-// if exactly one new row of the form can be that correction.
+// A correction can also change the key of a row: it gives an older measurement its identifier.
+// The form then has the opened row `was` under a new key only if exactly one new row of the
+// form can be that correction.
 function MeasurementMoved(was, rows, opened, form) {
   const fresh = form.filter(row => Bb7(row) && !MeasurementAt(opened, row).length && MeasurementFits(row, was));
   return fresh.length === 1 && !MeasurementAt(rows, fresh[0]).length ? fresh[0] : undefined;
@@ -1974,7 +2015,6 @@ function MeasurementMoved(was, rows, opened, form) {
 // and only this row of the head can replace it. Otherwise nothing in the form is replaced.
 function MeasurementFormer(row, rows, opened, form) {
   const at = MeasurementAt, gone = opened.filter(was => Bb7(was) && !at(rows, was).length && MeasurementFits(row, was)), was = gone[0];
-  // In Free two measurements of the record can share the month a corrected one was moved to.
   // Two old measurements from one month share the key. With one of them removed here, the key would name the other one.
   if (gone.length !== 1 || at(rows, row).length !== 1 || at(opened, was).length !== 1 || at(form, was).length > 1) return null;
   if (rows.filter(item => MeasurementFits(item, was) && !at(opened, item).length && (item === row || !at(form, item).length)).length !== 1) return null;
@@ -1993,43 +2033,32 @@ function MeasurementVersions(row, z, F, single, rows, opened, form, since) {
   return found?.added && form.some(listed) ? null : found;
 }
 function MeasurementMatch(row, z, F, single, rows, opened, form, since) {
-  const at = MeasurementAt, free = MeasurementUseBasic();
+  const at = MeasurementAt;
   const certain = (was, now) => MeasurementCertain(was, row, now, opened, rows, form);
-  const safe = (was, now) => certain(was, now) || MeasurementUntouched(now, was) || !MeasurementLost(row, was, now, true);
+  const safe = (was, now) => certain(was, now) || MeasurementUntouched(now, was) || !MeasurementLosing(row, was, now, true);
   // An older record proves no change, unless it gave the measurement its identifier.
   const proves = was => since || !!MeasurementOwnUid(row).uid && !MeasurementOwnUid(was).uid;
-  const equal = was => !MeasurementLost(row, was, was, true);
+  const equal = was => !MeasurementLosing(row, was, was, true);
   // Deleted here and corrected there: the deletion stays, as before. The form keeps every identifier it was opened with.
-  // In Free `z` can stand here in a month another measurement had, so only a row left as opened is not `z`.
+  // Without an identifier `z` can stand here in a month another measurement had, so only a row left as opened is not `z`.
   const known = item => at(opened, item).some(was => !MeasurementDifferences(item, was).length);
   const continued = () => MeasurementContinues(z, row, opened, rows) &&
     !form.some(item => z.uid ? item.uid === z.uid : !known(item) && MeasurementNear(item, z, opened));
-  if (free && row.uid) {
-    // In Free the month is the key, but the identifier still names the measurement.
-    const [was, now, here] = [opened, rows, form].map(list => list.filter(item => item.uid === row.uid));
-    const alone = () => [[opened, was[0]], [rows, row], [form, here[0]]].every(([list, item]) => at(list, item).length === 1);
-    if ([was, now, here].every(list => list.length === 1) && (tn(was[0]) === tn(row) || alone()) && safe(was[0], here[0]))
-      return {z:was[0], F:here[0], single:true, former:tn(was[0]) !== tn(row)};
-  }
   if (z && !single) {
     if (opened.some(equal)) return null;
     // An identifier repeated in one record names no measurement: as before.
-    if (!free && row.uid) return F ? {z, F} : null;
-    const kept = was => rows.some(item => item !== row && !MeasurementLost(item, was, was, true));
+    if (row.uid) return F ? {z, F} : null;
+    const kept = was => rows.some(item => item !== row && !MeasurementLosing(item, was, was, true));
     const was = at(opened, row).filter(item => !kept(item) && MeasurementContinues(item, row, opened, rows));
     const here = was.length === 1 ? at(form, row).filter(item => certain(was[0], item)) : [];
     if (here.length === 1) return {z:was[0], F:here[0], single:true};
     return proves(z) ? {added:true} : F ? {z, F} : null;
   }
-  // In Free: the measurement `z` moved to another month there, and `row` is a new one in its place.
-  if (z?.uid && row.uid !== z.uid && proves(z) && rows.some(item => item.uid === z.uid)) return {added:true};
   if (z && F) {
     // Deleted here and corrected there, and `F` is another measurement of that month.
     const deleted = z.uid && continued();
-    // A measurement with an identifier the form did not change gives way to the one that took its place there.
-    const same = MeasurementOwnUid(z).uid && !MeasurementDifferences(F, z).length;
-    if (certain(z, F) || MeasurementUntouched(F, z) || deleted || same) return {z, F};
-    return proves(z) && MeasurementLost(row, z, F, true) ? {added:true} : {z, F};
+    if (certain(z, F) || MeasurementUntouched(F, z) || deleted) return {z, F};
+    return proves(z) && MeasurementLosing(row, z, F, true) ? {added:true} : {z, F};
   }
   if (z) {
     const now = MeasurementMoved(z, rows, opened, form);
@@ -2038,25 +2067,53 @@ function MeasurementMatch(row, z, F, single, rows, opened, form, since) {
   }
   const former = MeasurementFormer(row, rows, opened, form);
   if (former || !F) return former || {added:true};
-  // In Free both versions can get the same new age, so neither stands under the opened key.
+  // Without an identifier both versions can get the same new age, so neither stands under the opened key.
   const both = opened.filter(was => Bb7(was) && !at(rows, was).length && !at(form, was).length && MeasurementFits(row, was) && MeasurementFits(F, was));
   if (single && both.length === 1 && at(opened, both[0]).length === 1 && certain(both[0], F)) return {z:both[0], F};
   // Another measurement can hold the month the corrected one left, so the opened key alone does not show that it stayed.
-  const stayed = was => rows.some(item => !MeasurementLost(item, was, was, true));
+  const stayed = was => rows.some(item => !MeasurementLosing(item, was, was, true));
   const lost = MeasurementDifferences(row, F).length && opened.some(was => proves(was) && !stayed(was) && MeasurementNear(row, was, opened));
   return lost ? {added:true} : {z, F};
 }
-// A row found by MeasurementFormer is not reported as added. So every value changed in the record has
-// to be in the row the window offers (or that is saved without a question). If one is missing, both rows
-// stay, as two measurements the window names.
-function MeasurementLost(head, base, saved, since) {
-  const lost = value => value(head) !== value(base) && value(head) !== value(saved);
-  const size = key => row => MeasurementSize(row[key]);
-  return lost(size('height')) || lost(size('weight')) ||
-    since && (lost(tn) || lost(MeasurementRowDay) || lost(MeasurementComment) || BbaLata(head) !== null && lost(BbaLata));
+// MeasurementForeignChange for one measurement. `twice`: a value saved after the form was opened
+// counts also when it was changed here too.
+function MeasurementOtherChange(head, base, form, since, single, same, twice) {
+  const day = MeasurementRowDay, comment = MeasurementComment, age = tn(head);
+  const sized = key => key === 'height' || key === 'weight', lost = MeasurementLostValues(head, base, form);
+  if (!lost.length) return null;
+  if (!single || !same) return MeasurementForeignChange(head, base, form, since, single, false);
+  const own = MeasurementDifferences(form, base);
+  const undone = lost.filter(key => sized(key) ? twice || !own.some(sized) : since && (twice || !own.includes(key)) && (key === 'day' || age !== null));
+  if (!undone.length) return null;
+  const taken = (now, was) => since && now !== was ? head : form;
+  // The day gives the age: when both versions corrected the day, the one taken brings its age.
+  const aged = undone.includes('day') && own.includes('day') ? head : taken(age, tn(base)), dated = taken(day(head), day(base));
+  const size = key => (MeasurementSize(head[key]) !== MeasurementSize(base[key]) ? head : form)[key];
+  const row = {...(Bb4(head, base) ? form : head), height:size('height'), weight:size('weight'),
+    ageMonths:aged.ageMonths, ageYears:aged.ageYears, dateISO:day(dated) || undefined};
+  const noted = comment(form) !== comment(base) ? form : head;
+  if (comment(noted) !== comment(row)) Object.assign(row, {arrowEnabled:noted.arrowEnabled, arrowComment:noted.arrowComment});
+  if (head.uid || form.uid) row.uid = head.uid || form.uid;
+  // A day added to an undated measurement replaces nothing.
+  return {row, ask:undone.some(key => key !== 'day') || age === null || !!day(form) || !!day(base)};
+}
+// What the save does with the row `head` of the record: null (nothing), `added` (the row comes as it is)
+// or `item` for the question. A `quiet` one needs no question.
+function MeasurementQuestion(head, z, F, {payload, alone, rows, opened, submitted, since, certainty}) {
+  const versions = MeasurementVersions(head, z, F, alone, rows, opened, submitted, since);
+  if (!versions || versions.added) return versions;
+  ({z, F} = versions);
+  const single = alone || !!versions.single, same = !!z && MeasurementCertain(z, head, F, opened, rows, submitted);
+  const proved = since || !!z && !MeasurementOwnUid(z).uid && !!MeasurementOwnUid(head).uid;
+  const change = z ? MeasurementOtherChange(head, z, F, proved, single, same, since) : null, bone = single && BbaInny(head, F, z, certainty);
+  const pomiar = single ? BbaZ(change ? change.row : F, bone || change?.whole ? head : F) : head;
+  if (versions.former && MeasurementLosing(head, z, pomiar, proved)) return {added:true};
+  if (!change && !bone) return null;
+  return {quiet:change?.ask === false && !bone, item:{gdzie:'advanced', rodzaj:'zmieniony', pomiar, wZapisie:F, [MeasurementReplaced]:F,
+    ...(single && same && MeasurementOwnChange(F, z) && {wBazie:MeasurementStated(head, payload), [MeasurementOpened]:z})}};
 }
 /* P-BRAMA-USUNIETY: a measurement deleted elsewhere after the form was opened would come back
-   with this save, so the question before a save covers it too. */
+   with this save, so in PRO the question before a save covers it too. */
 // A row of the head that is `was`, or that nobody can tell from it: then `was` is not deleted.
 function MeasurementRemains(was, row, opened) {
   const own = item => MeasurementOwnUid(item).uid;
@@ -2096,33 +2153,33 @@ async function MeasurementRemovedCertain(patientId, record, base, form, source, 
   // The window shows data of the patient, so it does not open after the session changed.
   Bpz_pilnuj(session);
   // What the save keeps after „Przyjmij dane z bazy”: the rows the window shows and those of the form it does not take away.
-  const kept = GrowthTables().flatMap(table => qe(form?.[table])).filter(row => !asked.some(item => item.wZapisie === row))
+  const kept = qe(form?.advanced).filter(row => !asked.some(item => item.wZapisie === row))
     .concat(items.filter(item => !asked.includes(item)).map(item => item.pomiar));
   for (const item of asked) {
-    if (!MeasurementDeleted(item[MeasurementOpened], item.gdzie, record, base, source, seen, kept)) items.splice(items.indexOf(item), 1);
+    if (!MeasurementDeleted(item[MeasurementOpened], record, base, source, seen, kept)) items.splice(items.indexOf(item), 1);
     delete item[MeasurementOpened];
   }
 }
 // The certain signs: the visit the form was opened from has lost the row too, or the visit of the head comes from that
 // visit and from one that had the row since its first save. Only the identifier of its measurement proves where a visit
 // comes from: the same month and sizes can be a parallel visit of another device, or a row or a point typed by hand.
-function MeasurementDeleted(was, table, record, base, source, seen, kept) {
+function MeasurementDeleted(was, record, base, source, seen, kept) {
   const visit = payload => payload?.visit?.visitId, size = value => MeasurementSize(value) !== null;
   const own = payload => ({uid:MeasurementCurrentUid(payload), ageMonths:Bag(payload.user?.age, payload.user?.ageMonths),
     height:payload.user?.height, weight:payload.user?.weight});
-  const rows = payload => GrowthTables().flatMap(table => qe(payload[table])), alike = (a, b) => tn(a) === tn(b) && Bb4(a, b);
+  const rows = payload => qe(payload.advanced), alike = (a, b) => tn(a) === tn(b) && Bb4(a, b);
   const sources = !seen ? [record] : seen.filter(row => source?.snapshotId ? row.snapshotId === source.snapshotId : visit(row.payload) && visit(row.payload) === visit(base));
   const from = sources[0];
   if (sources.length !== 1 || !from.payload) return false;
   const now = own(from.payload), measured = size(now.height) || size(now.weight), there = rows(from.payload).concat(measured ? now : []);
-  // The measurement of that visit itself is kept in its data, not in the table. In Free the month and the sizes name a row.
-  const opened = own(base), itself = MeasurementUseBasic() && alike(was, opened);
-  if ((itself || was.uid && was.uid === opened.uid || Array.isArray(from.payload[table]?.data?.measurements)) &&
-    !there.some(row => MeasurementRemains(was, row, qe(base[table]))) && !MeasurementPointed(was, from.payload, base)) {
+  // The measurement of that visit itself is kept in its data, not in the table.
+  const opened = own(base);
+  if ((was.uid && was.uid === opened.uid || Array.isArray(from.payload.advanced?.data?.measurements)) &&
+    !there.some(row => MeasurementRemains(was, row, rows(base))) && !MeasurementPointed(was, from.payload, base)) {
     // Without an identifier a new row there can be `was` corrected. Then `was` may go only when that row stays.
     // The archiver can put the measurement of that visit in the place of an older one of its month, so `base` does not list that one.
-    const named = MeasurementOwnUid(was).uid && !itself, before = rows(base);
-    return !!named || there.every(row => !itself && (row === now || tn(row) === tn(opened)) || before.some(item => item.uid && item.uid === row.uid || alike(item, row)) ||
+    const before = rows(base);
+    return !!MeasurementOwnUid(was).uid || there.every(row => row === now || tn(row) === tn(opened) || before.some(item => item.uid && item.uid === row.uid || alike(item, row)) ||
       kept.some(item => alike(item, row)));
   }
   // A visit that could not be read may be the one the head comes from.
@@ -2135,7 +2192,7 @@ function MeasurementDeleted(was, table, record, base, source, seen, kept) {
   };
   // Between visits a row without an identifier is named by its month and sizes.
   const lists = payload => rows(payload).some(row => was.uid && row.uid === was.uid ||
-    (MeasurementUseBasic() || !MeasurementOwnUid(row).uid || !was.uid) && alike(row, was));
+    (!MeasurementOwnUid(row).uid || !was.uid) && alike(row, was));
   // A correction can have added the row later than the visit of the head was opened.
   const first = row => Bgw_stan(row, row.payload).cz === row.savedAtISO && row.savedAtISO <= from.savedAtISO;
   return comes(from) && seen.some(row => first(row) && lists(row.payload) && comes(row));
@@ -2143,9 +2200,9 @@ function MeasurementDeleted(was, table, record, base, source, seen, kept) {
 // The measurements to ask about. An earlier visit does not list the later ones. A record without
 // the whole table (an older version dropped it from visits of adults), or the visit left without
 // height and weight, proves nothing either. `items` already name some rows of the form.
-function MeasurementRemovedElsewhere(record, table, base, form, source, items) {
-  const payload = record.payload, user = payload.user || {}, list = payload[table]?.data?.measurements;
-  const opened = qe(base?.[table]), submitted = qe(form?.[table]), visitDay = item => item?.visit?.clinicalDateISO || '';
+function MeasurementRemovedElsewhere(record, base, form, source, items) {
+  const payload = record.payload, user = payload.user || {}, list = payload.advanced?.data?.measurements;
+  const opened = qe(base?.advanced), submitted = qe(form?.advanced), visitDay = item => item?.visit?.clinicalDateISO || '';
   if (!Array.isArray(list)) return [];
   if (record.snapshotId !== source?.snapshotId && visitDay(payload) < visitDay(base)) return [];
   const uid = MeasurementCurrentUid(payload), current = {uid, ageMonths:Bag(user.age, user.ageMonths), height:user.height, weight:user.weight};
@@ -2157,7 +2214,7 @@ function MeasurementRemovedElsewhere(record, table, base, form, source, items) {
     const F = MeasurementKept(was, opened, submitted.filter(row => !named.has(row)));
     if (!F || F.ghId) continue;
     named.add(F);
-    removed.push({gdzie:table, rodzaj:'usuniety', pomiar:F, wZapisie:F, [MeasurementOpened]:was});
+    removed.push({gdzie:'advanced', rodzaj:'usuniety', pomiar:F, wZapisie:F, [MeasurementOpened]:was});
   }
   return removed;
 }
@@ -2165,11 +2222,11 @@ function MeasurementRemovedElsewhere(record, table, base, form, source, items) {
 // in the patient card. A copy that is not certain, or that the record still has, stays.
 function MeasurementRemoveAccepted(payload, items, head) {
   for (const item of items) {
-    const rows = payload[item.gdzie].data.measurements, row = rows.includes(item.wZapisie) ? item.wZapisie :
+    const rows = payload.advanced.data.measurements, row = rows.includes(item.wZapisie) ? item.wZapisie :
       rows.find(other => other && other.ghSync !== true && Bb7(other) === Bb7(item.wZapisie));
     if (!row) continue;
     const history = payload.intake?.history, there = head.intake?.history || [];
-    const group = item.gdzie === 'advanced' && !MeasurementUseBasic() && Array.isArray(history) &&
+    const group = Array.isArray(history) &&
       MeasurementGroups(payload).find(({copies}) => copies.some(copy => copy.row === row));
     const copy = group && !group.ambiguous && !group.current &&
       (group.copies.find(copied => copied.list === history)?.row || MeasurementIntakeCopy(payload, group).row);
@@ -2189,15 +2246,17 @@ function MeasurementChangedElsewhere() {
   error.code = "MEASUREMENTS_CHANGED_ELSEWHERE";
   return error;
 }
-async function Bb6(t,e,n,r,o,Bdo,Bzr){const a=r&&r.payload?r.payload:null;if(!a)return null;const c={};o&&o.patientId===t&&Array.isArray(o.wiersze)&&o.wiersze.forEach(function(l){l&&l.gdzie&&l.rodzaj!=="usuniety"&&(c[l.gdzie+"|"+Bb7(l.pomiar)]=!0)});const i=[],y=[],completed=[];if(Bdo){const h=GrowthRejoin(e,n,a,completed);Bdo_dopisz(i,e,n,h);Bdo_sekcje(e,n,h)}else GrowthTables().forEach(function(l){const d=Bb3(n?n[l]:null),p=Bb3(e?e[l]:null);const pewnosc=BbaPewnosc(r,n,Bzr);const since=MeasurementSavedSince(r,n,Bzr),rows=MeasurementHeadRows(a,l,d,p,since,l==="advanced"&&pewnosc===2?MeasurementVisitRows(a,p,e,n):[]);rows.forEach(function(w){const S=Bb7(w);if(!S)return;let {z,F}=!d[S]&&!p[S]&&BbaDawny(w,a[l],e[l],n&&n[l])||{z:d[S],F:p[S]};// Wiersz, ktory lekarz JUZ raz przyjal z bazy: nie ma go w formularzu, bo formularz
+async function Bb6(t,e,n,r,o,Bdo,Bzr){const a=r&&r.payload?r.payload:null;if(!a)return null;const c={};o&&o.patientId===t&&Array.isArray(o.wiersze)&&o.wiersze.forEach(function(l){l&&l.gdzie&&l.rodzaj!=="usuniety"&&(c[l.gdzie+"|"+Bb7(l.pomiar)]=!0)});const i=[],y=[],completed=[],pro=!MeasurementUseBasic();if(Bdo){const h=GrowthRejoin(e,n,a,completed);Bdo_dopisz(i,e,n,h);Bdo_sekcje(e,n,h)}else GrowthTables().forEach(function(l){const d=Bb3(n?n[l]:null),p=Bb3(e?e[l]:null);const pewnosc=BbaPewnosc(r,n,Bzr);const since=MeasurementSavedSince(r,n,Bzr),rows=MeasurementHeadRows(a,l,d,p,since,l==="advanced"&&pewnosc===2?MeasurementVisitRows(a,p,e,n):[]);rows.forEach(function(w){const S=Bb7(w);if(!S)return;let {z,F}=!d[S]&&!p[S]&&BbaDawny(w,a[l],e[l],n&&n[l])||{z:d[S],F:p[S]};// Wiersz, ktory lekarz JUZ raz przyjal z bazy: nie ma go w formularzu, bo formularz
 // pokazuje stan sprzed przyjecia — ale to nie znaczy, ze lekarz go skasowal. Wraca
 // do zapisu po cichu, bez ponownego pytania o to samo.
-if(c[l+"|"+S]&&!F){y.push({gdzie:l,rodzaj:"dodany",pomiar:w});return}const dodany=()=>{i.push({gdzie:l,rodzaj:"dodany",pomiar:!MeasurementUseBasic()&&submitted.some(c=>c.uid&&c.uid===w.uid)?MeasurementOwnUid(w):w,...(l==="advanced"?{...BbaPunkt(w,e),...MeasurementVisitShown(w,e,n)}:{})})},opened=qe(n&&n[l]),submitted=qe(e[l]),alone=BbaJeden(S,[a[l],e[l],n&&n[l]]),versions=MeasurementVersions(w,z,F,alone,rows,opened,submitted,since);if(!versions)return;if(versions.added)return dodany();({z,F}=versions);
-const jeden=alone||!!versions.single,same=!!z&&MeasurementCertain(z,w,F,opened,rows,submitted),corrected=z&&!MeasurementOwnUid(z).uid&&!!MeasurementOwnUid(w).uid,change=z?MeasurementForeignChange(w,z,F,since||corrected,jeden,same,since):null;const ba=jeden&&BbaInny(w,F,z,pewnosc),pomiar=jeden?BbaZ(change?change.row:F,ba||change?.whole?w:F):w;if(versions.former&&MeasurementLost(w,z,pomiar,since||corrected))return dodany();
+if(c[l+"|"+S]&&!F){y.push({gdzie:l,rodzaj:"dodany",pomiar:w});return}const dodany=(pomiar=w)=>{i.push({gdzie:l,rodzaj:"dodany",pomiar,...(l==="advanced"?{...BbaPunkt(w,e),...MeasurementVisitShown(w,e,n)}:{})})},opened=qe(n&&n[l]);
+if(pro){const submitted=qe(e[l]),q=MeasurementQuestion(w,z,F,{payload:a,alone:BbaJeden(S,[a[l],e[l],n&&n[l]]),rows,opened,submitted,since,certainty:pewnosc});if(q?.added)dodany(submitted.some(c=>c.uid&&c.uid===w.uid)?MeasurementOwnUid(w):w);else if(q)(q.quiet?y:i).push(q.item);return}
+const former=!z&&!F&&MeasurementFormerKey(w,rows,opened,qe(e[l]));if(!z&&!F&&!former)return dodany();if(former){z=d[former];F=p[former]}if(!F)return;
+const jeden=BbaJeden(S,[a[l],e[l],n&&n[l]]),corrected=z&&!MeasurementOwnUid(z).uid&&!!MeasurementOwnUid(w).uid,change=z?MeasurementForeignChange(w,z,F,since||corrected,jeden,MeasurementSame(z,w,F,opened,rows,qe(e[l]))):null;const ba=jeden&&BbaInny(w,F,z,pewnosc),pomiar=jeden?BbaZ(change?change.row:F,ba||change?.whole?w:F):w;if(former&&MeasurementLost(w,z,pomiar,since||corrected))return dodany();
 // Przyjecie bierze z bazy tylko to, co zmieniono gdzie indziej: wlasny wiek kostny albo wymiary lekarza zostaja.
-(change||ba)&&(change?.ask===false&&!ba?y:i).push({gdzie:l,rodzaj:"zmieniony",pomiar,wZapisie:F,...(jeden&&same&&MeasurementOwnChange(F,z)&&{wBazie:MeasurementStated(w,a,l),[MeasurementOpened]:z})})});i.push(...MeasurementRemovedElsewhere(r,l,n,e,Bzr,i.concat(y)))});await MeasurementRemovedCertain(t,r,n,e,Bzr,i);if(!i.length&&!y.length)return completed.length?{decyzja:"scal",liczba:0,wiersze:completed}:null;if(o?.bezOkna&&!Bdo)throw MeasurementChangedElsewhere();let d="scal",answered=!1;if(i.length&&Bb9&&!Bdo)try{const l=await Bb9({patientId:t,foreign:JSON.parse(JSON.stringify(i)),headSnapshotId:r.snapshotId||null,headSavedAtISO:r.updatedAtISO||r.savedAtISO||null});l==="nadpisz"||l==="anuluj"||l==="scal"?(d=l,answered=!0):d="scal"}catch{d="scal"}
+(change||ba)&&(change?.ask===false&&!ba?y:i).push({gdzie:l,rodzaj:"zmieniony",pomiar,wZapisie:F})});if(pro)i.push(...MeasurementRemovedElsewhere(r,n,e,Bzr,i.concat(y)))});if(pro)await MeasurementRemovedCertain(t,r,n,e,Bzr,i);if(!i.length&&!y.length)return completed.length?{decyzja:"scal",liczba:0,wiersze:completed}:null;if(o?.bezOkna&&!Bdo)throw MeasurementChangedElsewhere();let d="scal",answered=!1;if(i.length&&Bb9&&!Bdo)try{const l=await Bb9({patientId:t,foreign:JSON.parse(JSON.stringify(i)),headSnapshotId:r.snapshotId||null,headSavedAtISO:r.updatedAtISO||r.savedAtISO||null});l==="nadpisz"||l==="anuluj"||l==="scal"?(d=l,answered=!0):d="scal"}catch{d="scal"}
 if(!answered){i.splice(0,i.length,...MeasurementUnanswered(i).filter(c=>c.rodzaj!=="usuniety"));if(!i.length&&!y.length)return null}
-if(d==="anuluj")throw Bb5("Zapis anulowany \u2014 nic nie zmieniono.");const p=d==="nadpisz"?y:y.concat(i);if(!p.length)return{decyzja:"nadpisz",liczba:0,wiersze:[]};const removed=p.filter(c=>c.rodzaj==="usuniety"),kept=p.filter(c=>!removed.includes(c));BpaKopie(e,kept,[a,n]);MeasurementStudyAccept(e,p,a,n);MeasurementRemoveAccepted(e,removed,a);kept.forEach(function(c){const l=c.gdzie;(!e[l]||typeof e[l]!="object")&&(e[l]={}),(!e[l].data||typeof e[l].data!="object")&&(e[l].data={}),Array.isArray(e[l].data.measurements)||(e[l].data.measurements=[]);const y=e[l].data.measurements,d=JSON.parse(JSON.stringify(c.pomiar));if(c.rodzaj==="zmieniony"){let p=y.indexOf(c.wZapisie);for(let w=0;p<0&&w<y.length;w+=1)if(y[w]&&y[w].ghSync!==!0&&Bb7(y[w])===Bb7(c.wZapisie)){p=w;break}p>=0?y[p]=d:y.push(d)}else y.push(d)}), GrowthTables().forEach(function(c){try{e[c]&&e[c].data&&Array.isArray(e[c].data.measurements)&&e[c].data.measurements.sort(function(l,y){return(l.ageMonths||0)-(y.ageMonths||0)})}catch{}});try{typeof console<"u"&&console.warn&&console.warn("[vault] zapis na starszej kopii \u2014 przyjeto z bazy:",p.length)}catch{}return{decyzja:d,liczba:d==="scal"?i.length:0,wiersze:p.map(function(c){return{gdzie:c.gdzie,pomiar:c.pomiar,...(c.rodzaj==="usuniety"&&{rodzaj:c.rodzaj}),...(c.kopia&&{kopia:c.kopia})}}).concat(completed)}}
+if(d==="anuluj")throw Bb5("Zapis anulowany \u2014 nic nie zmieniono.");const p=d==="nadpisz"?y:y.concat(i);if(!p.length)return{decyzja:"nadpisz",liczba:0,wiersze:[]};const removed=p.filter(c=>c.rodzaj==="usuniety"),kept=p.filter(c=>!removed.includes(c));BpaKopie(e,kept,[a,n]);MeasurementStudyAccept(e,p,a,n);MeasurementRemoveAccepted(e,removed,a);kept.forEach(function(c){const l=c.gdzie;(!e[l]||typeof e[l]!="object")&&(e[l]={}),(!e[l].data||typeof e[l].data!="object")&&(e[l].data={}),Array.isArray(e[l].data.measurements)||(e[l].data.measurements=[]);const y=e[l].data.measurements,d=JSON.parse(JSON.stringify(c.pomiar));if(c.rodzaj==="zmieniony"){let p=y.indexOf(c[MeasurementReplaced]);for(let w=0;p<0&&w<y.length;w+=1)if(y[w]&&y[w].ghSync!==!0&&Bb7(y[w])===Bb7(c.wZapisie)){p=w;break}p>=0?y[p]=d:y.push(d)}else y.push(d)}), GrowthTables().forEach(function(c){try{e[c]&&e[c].data&&Array.isArray(e[c].data.measurements)&&e[c].data.measurements.sort(function(l,y){return(l.ageMonths||0)-(y.ageMonths||0)})}catch{}});try{typeof console<"u"&&console.warn&&console.warn("[vault] zapis na starszej kopii \u2014 przyjeto z bazy:",p.length)}catch{}return{decyzja:d,liczba:d==="scal"?i.length:0,wiersze:p.map(function(c){return{gdzie:c.gdzie,pomiar:c.pomiar,...(c.rodzaj==="usuniety"&&{rodzaj:c.rodzaj}),...(c.kopia&&{kopia:c.kopia})}}).concat(completed)}}
 /* P-WIEK-KOSTNY-WIZYTY: kontekst v1 odroznia badanie biezace od ostatniego.
    Anti-clobber nadal chroni legacy oraz pomiary, ale nie zamienia jawnego current:null
    w poprzednia BA. Strona bez obslugi v1 zachowuje zapisany kontekst i jego pochodzenie. */

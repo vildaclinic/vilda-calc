@@ -47,12 +47,12 @@ export function v1(zmiany) {
   return p;
 }
 
-// `plan`: 'free' działa jak konto Free w dwóch oknach.
-export async function dwaUrzadzenia(zmianyV1, plan = 'pro') {
+// `plan`: 'free' działa jak konto Free w dwóch oknach. `zrodla`: inny kod sejfu (free-jak-audyt.mjs).
+export async function dwaUrzadzenia(zmianyV1, plan = 'pro', zrodla) {
   vi.useFakeTimers({toFake: ['Date']});
   zegar(0);
   vi.stubGlobal('IDBKeyRange', AtrapaIDBKeyRange);
-  const opcje = {atrapa: utworzAtrapeWorkera({tryb: 'v37a'}), magazynSejfu: 'natywny', dodatki: {crypto: webcrypto, VildaGrowthMode: tryb(plan), __VILDA_HOME_GABINET_PREVIEW__: true}};
+  const opcje = {atrapa: utworzAtrapeWorkera({tryb: 'v37a'}), magazynSejfu: 'natywny', zrodla, dodatki: {crypto: webcrypto, VildaGrowthMode: tryb(plan), __VILDA_HOME_GABINET_PREVIEW__: true}};
   const A = await utworzUrzadzenie({...opcje, nazwa: 'A', indexedDB: utworzIndexedDB()});
   const {patientId, snapshotId} = await A.vault.savePatient(v1(zmianyV1), {dedup: false});
   const B = await utworzUrzadzenie({...opcje, nazwa: 'B', zBlizniaka: A});

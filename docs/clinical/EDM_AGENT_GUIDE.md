@@ -447,37 +447,40 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     z której otwarto następną, nie może zniknąć bez pytania, także gdy pomiar
     pokazuje tylko punkt leczenia GH. Zapis następnej wizyty podaje obie wartości
     i wybiera lekarz. Punktu leczenia GH ani poprzedniej wizyty ten wybór nie zmienia.
-47. **Ten sam pomiar poprawiony w dwóch oknach (24.12.2026).** Decyzja
-    właściciela z 2026-12-24. Gdy zapis zastąpiłby wzrost, masę, wiek albo dzień
-    zmieniony gdzie indziej, zapytaj, zanim zapiszesz, także wtedy, gdy ten sam
-    pomiar poprawiono w formularzu. W PRO dotyczy to też pomiaru z ostatniej
-    wizyty. Okno pokazuje wartość z bazy, wartość z formularza i pomiar, który
-    zostanie po każdym przycisku. „Przyjmij dane z bazy” bierze tylko wartość
-    zmienioną gdzie indziej, a pozostałe poprawki lekarza zostają. Bez pewności,
-    że to ten sam pomiar, żadnego nie zastępuj: zostaw oba i nazwij pomiar z bazy
-    dopisanym. Bez odpowiedzi lekarza zostaw wartość, którą wpisał. Nie pytaj
-    o tę samą wartość, o różnicę w zapisie lub zaokrągleniu,
+47. **Tylko PRO: ten sam pomiar poprawiony w dwóch oknach (24.12.2026).**
+    Decyzja właściciela z 2026-12-24. Gdy zapis zastąpiłby wzrost, masę, wiek
+    albo dzień zmieniony gdzie indziej, zapytaj, zanim zapiszesz, także wtedy,
+    gdy ten sam pomiar poprawiono w formularzu. Dotyczy to też pomiaru
+    z ostatniej wizyty. Okno pokazuje wartość z bazy, wartość z formularza
+    i pomiar, który zostanie po każdym przycisku. „Przyjmij dane z bazy” bierze
+    tylko wartość zmienioną gdzie indziej, a pozostałe poprawki lekarza zostają.
+    Bez pewności, że to ten sam pomiar, żadnego nie zastępuj: zostaw oba i nazwij
+    pomiar z bazy dopisanym. Bez odpowiedzi lekarza zostaw wartość, którą wpisał.
+    Nie pytaj o tę samą wartość, o różnicę w zapisie lub zaokrągleniu,
     o wiek policzony na nowo z daty urodzenia, o punkt GH ani o samą kopię
     w „Szacowanym spożyciu energii”. Poprzednia wartość zostaje w historii
     wersji. Zapis bez widocznego formularza działa według pkt 42. Wiek kostny
     poprawiony inaczej w obu oknach to osobna, następna zmiana.
+    **Free bez zmian** (decyzja właściciela z 2026-12-28: „na koncie free nie
+    będzie żadnej synchronizacji ani żadnej ochrony niczego”): nie dokładaj tam
+    pytań z pkt 47 i 48 ani nie usuwaj tego, co Free miało wcześniej.
     Reguła: P-BRAMA-DWA-OKNA w ALGORITHMS.md.
-48. **Pomiar usunięty w drugim oknie (24.12.2026).** Decyzja właściciela
-    z 2026-12-24. Gdy formularz otwarto przed usunięciem i nadal ma ten pomiar,
-    zapytaj, zanim zapis go przywróci. Podaj, co zrobi każdy przycisk. Bez
-    odpowiedzi lekarza niczego nie usuwaj (wyjątek opisuje reguła). Z przyjętym
-    usunięciem znika badanie wieku kostnego, które ten pomiar powtarzał, jak po
-    „Usuń pomiar”. Gdy nie ma pewności, że to usunięcie,
-    a nie poprawka, wcześniejsza wizyta albo pomiar
-    zapisany tam jako punkt leczenia GH, nie pytaj i zostaw pomiar. Brak pomiaru
-    w najnowszym zapisie nie dowodzi usunięcia, gdy formularz otwarto z innego
-    zapisu (inna wizyta albo ta sama po „Scal pacjentów”): mógł powstać na
-    urządzeniu, które tego pomiaru nie znało. Usunięcie jest wtedy pewne tylko,
-    gdy wizyta źródłowa też go już nie ma i nie jest to jej poprawiony pomiar,
-    albo gdy najnowsza powstała z wizyt, które miały go od pierwszego zapisu.
+48. **Tylko PRO: pomiar usunięty w drugim oknie (24.12.2026).** Decyzja
+    właściciela z 2026-12-24. Gdy formularz otwarto przed usunięciem i nadal ma
+    ten pomiar, zapytaj, zanim zapis go przywróci. Podaj, co zrobi każdy
+    przycisk. Bez odpowiedzi lekarza niczego nie usuwaj (wyjątek opisuje
+    reguła). Z przyjętym usunięciem znika badanie wieku kostnego, które ten
+    pomiar powtarzał, jak po „Usuń pomiar”. Gdy nie ma pewności, że to
+    usunięcie, a nie poprawka, wcześniejsza wizyta albo pomiar zapisany tam jako
+    punkt leczenia GH, nie pytaj i zostaw pomiar. Brak pomiaru w najnowszym
+    zapisie nie dowodzi usunięcia, gdy formularz otwarto z innego zapisu (inna
+    wizyta albo ta sama po „Scal pacjentów”): mógł powstać na urządzeniu, które
+    tego pomiaru nie znało. Usunięcie jest wtedy pewne tylko, gdy wizyta
+    źródłowa też go już nie ma i nie jest to jej poprawiony pomiar, albo gdy
+    najnowsza powstała z wizyt, które miały go od pierwszego zapisu.
     Pochodzenia dowodzi tylko identyfikator pomiaru, nigdy ten sam miesiąc
     i wartości. Koszt przyjęty świadomie: prawdziwe usunięcie może wrócić bez
-    pytania, w Free zawsze, gdy usunięto pomiar dopiero w następnej wizycie.
+    pytania. Na koncie Free usunięty pomiar wraca bez pytania zawsze (pkt 47).
     Usunięty pomiar zostaje w historii wersji. Reguła: P-BRAMA-USUNIETY
     w ALGORITHMS.md.
 

@@ -2,9 +2,10 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 // P-BRAMA-USUNIETY. The outermost public vault layer, applied after P-BRAMA-DWA-OKNA: the
-// question before a save (P14) also covers a measurement deleted elsewhere.
-const base = '7a4060ab3eb566a676e4c4cbd5cdae3a766fdc38de3c9972b8a4279362d1ce57';
-const integrated = 'd657eac32551a82310cb408d26facfabf66dbf6d48633109b1ad0b152a2d349a';
+// question before a save (P14) also covers a measurement deleted elsewhere. Only in PRO
+// (`pro` in Bb6, from P-BRAMA-DWA-OKNA).
+const base = '5f5a143066089b0cd34c8e310bf678bb3fef414e0f5768a97ab00bb84c87098a';
+const integrated = 'dd6a8ce9d3ef72745592afcd9bbd2cf348acdec9576e9207aa3040d8da9b5451';
 const marker = 'P-BRAMA-USUNIETY';
 const fragment = readFileSync(new URL('./measurement-removed-vault.fragment.txt', import.meta.url), 'utf8');
 const hash = source => createHash('sha256').update(source).digest('hex');
@@ -12,8 +13,8 @@ const edits = [
   ['// A save without its form on screen', fragment + '// A save without its form on screen'],
   // An accepted removal is not a row the doctor took from the record.
   ['l&&l.gdzie&&(c[l.gdzie+"|"+Bb7(l.pomiar)]=!0)', 'l&&l.gdzie&&l.rodzaj!=="usuniety"&&(c[l.gdzie+"|"+Bb7(l.pomiar)]=!0)'],
-  ['&&{wBazie:MeasurementStated(w,a,l),[MeasurementOpened]:z})})})});if(!i.length&&!y.length)return completed.length?',
-    '&&{wBazie:MeasurementStated(w,a,l),[MeasurementOpened]:z})})});i.push(...MeasurementRemovedElsewhere(r,l,n,e,Bzr,i.concat(y)))});await MeasurementRemovedCertain(t,r,n,e,Bzr,i);if(!i.length&&!y.length)return completed.length?'],
+  ['wZapisie:F})})});if(!i.length&&!y.length)return completed.length?',
+    'wZapisie:F})});if(pro)i.push(...MeasurementRemovedElsewhere(r,n,e,Bzr,i.concat(y)))});if(pro)await MeasurementRemovedCertain(t,r,n,e,Bzr,i);if(!i.length&&!y.length)return completed.length?'],
   // Without an answer from the doctor the deleted measurement stays too.
   ['...MeasurementUnanswered(i))', '...MeasurementUnanswered(i).filter(c=>c.rodzaj!=="usuniety"))'],
   ['BpaKopie(e,p,[a,n]);MeasurementStudyAccept(e,p,a,n);p.forEach(function(c){const l=c.gdzie;',
