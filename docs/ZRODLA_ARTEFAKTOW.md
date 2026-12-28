@@ -5,7 +5,7 @@ Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii 
 ## P-ODCZYT-PLAN w sejfie (24.12.2026)
 
 Najbardziej zewnętrzna warstwa łańcucha to `tools/odczyt-plan-vault-delta.mjs`.
-Działa po P-LACZENIE-POMIAROW (baza `f55e8a0d…`); nakłada ją i zdejmuje
+Działa po P-LACZENIE-POMIAROW (baza `db6a5adc…`); nakłada ją i zdejmuje
 `tools/session-restore-vault-delta.mjs`. W odczycie karty (`ct`) przenosi rzut wersji
 na plan konta (`GrowthClinical`) za ostatnie oczekiwanie. Karta czytana razem z profilem
 (`ProfileReadCard` i `ProfilePublicPatient`) robi ten rzut dopiero po odczycie profilu. Odczyty na potrzeby zapisu
@@ -26,7 +26,8 @@ Czytelnym źródłem reguły (`GrowthMissingRows` i `GrowthSameRow`) jest
 w dwóch miejscach: przy łączeniu kart pacjenta (`Bsc2`) i w ochronie wcześniejszych pomiarów
 przy zapisie (`BAK_legacyNo`). `GrowthRelinked` przenosi wskazania na pomiar, który został
 (`Bsc1` i zapis w `Bpz_zapisWSesji`), a `GrowthRejoin` stosuje regułę przy ponowieniu zapisu po scaleniu (`Bb6`, przed
-`Bdo_dopisz`). Klucze Free są bez zmian. Podstawienia w tych funkcjach są zapisane wprost
+`Bdo_dopisz`, która w PRO nie odrzuca już dawnych wierszy po miesiącu, wzroście i masie).
+`GrowthRejoinRow` godzi wtedy pomiar o tym samym identyfikatorze. Klucze Free są bez zmian. Podstawienia w tych funkcjach są zapisane wprost
 w narzędziu. Warstwa odtwarza poprzedni obraz bajt w bajt.
 Polecenia zapisu i kontroli są te same co niżej. Blok natywny bez zmian.
 Reguła: P-LACZENIE-POMIAROW w `docs/clinical/ALGORITHMS.md`. Testy:
@@ -7288,7 +7289,7 @@ listy; testy same tego pilnują.
 | `vt`, `Ed`, `Eb`, `Cw`, `Hk`, `Lkbrak` | `sprawdzWpis`, `kandydat`, `pytania`, `usuniete`, `odmowaRegul`, `dawkaBezLeku` |
 | `CyS` | `przydzial`, `zdaniePrzydzialu` |
 
-## Łatka P-PDF-TLO-GABINETU — raport z wizyty i dieta powstają z Gabinetu (`vilda_chrome.css` 75 → 76, SW 1.1.903, 2026-12-28)
+## Łatka P-PDF-TLO-GABINETU — raport z wizyty i dieta powstają z Gabinetu (`vilda_chrome.css` 75 → 76, SW 1.1.904, 2026-12-28)
 
 `vilda_chrome.css` jest czytelnym źródłem. Zmienia się jedna wartość: zapas w `--vhome-workspace-background`.
 
