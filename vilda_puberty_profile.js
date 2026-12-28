@@ -19,6 +19,7 @@
  *   gonadalCurrent: true|false,
  *   wiekStartuLat, jadra: 'lt4'|'4to6'|'gt6'|'unknown'|'',
  *   postmenarcheal: true|false|null, wiekMenarcheLat, wiekKostnyLat,
+ *   wiekKostnyMies: wiek (mies.) w dniu badania wieku kostnego; null = nieznany, brak pola = bieżąca wizyta,
  *   historia: [{ ageMonths, boneAgeYears }], gnrha: { status: ''|'brak'|'w-trakcie'|'zakonczone', startLat, stopLat }
  * }) → {
  *   profil: 'po-menarche'|'przedwczesne'|'wczesne'|'standardowy'|'nieznany',
@@ -34,7 +35,7 @@
  *   przedwczesne: dziewczęta start < 8,0 l, chłopcy < 9,0 l; wczesne: 8,0–9,0 l / 9,0–10,5 l
  *     (Latronico 2026, Endocrine Society, DOI 10.1210/clinem/dgag168; Lazar 2001/2002);
  *   tempo szybkie, gdy zachodzi choć jeden warunek:
- *     ΔBA/ΔCA z ostatnich 6–24 mies. > 1,2 (Helvacioglu 2026, DOI 10.1007/s40618-026-02957-6),
+ *     ΔBA/ΔCA między dwoma badaniami w odstępie 6–24 mies. > 1,2 (Helvacioglu 2026, DOI 10.1007/s40618-026-02957-6),
  *     przyspieszenie BA ≥ 24 mies. (Léger 2000), Tanner 2→3 w < 1,3 roku (Lazar 2002);
  *   w trakcie GnRHa tempo nie jest oceniane (leczenie tłumi dojrzewanie kostne; Lazar 2007,
  *     DOI 10.1210/jc.2007-0321 — prognoza rezydualnego wzrostu w trakcie i po leczeniu nierzetelna).
@@ -93,7 +94,8 @@
   }
 
   /* Tempo dojrzewania kostnego z historii pomiarów: najświeższy pomiar z wiekiem kostnym
-   * sprzed 6–24 miesięcy; ΔBA/ΔCA przeliczone na rok. */
+   * 6–24 miesięcy przed liczonym badaniem; ΔBA/ΔCA przeliczone na rok. wiekMies to wiek
+   * w dniu tego badania, więc badanie nie jest porównywane samo ze sobą (P-WIEK-KOSTNY-ODCZYT). */
   function tempoKostne(historia, wiekMies, wiekKostnyLat) {
     if (!Array.isArray(historia) || wiekMies == null || wiekKostnyLat == null) return null;
     var best = null;
@@ -229,11 +231,16 @@
       if (wsk.przyspieszenieMies >= PROGI.przyspieszenieMiesSzybkie) szybkie.push('wiek kostny wyprzedza metrykalny o ' + wsk.przyspieszenieMies + ' mies. (≥ ' + PROGI.przyspieszenieMiesSzybkie + '; Léger 2000)');
       else wolne.push((wsk.przyspieszenieMies < 0 ? 'wiek kostny opóźniony względem metrykalnego o ' + (-wsk.przyspieszenieMies) : 'wiek kostny wyprzedza metrykalny o ' + wsk.przyspieszenieMies) + ' mies. (< ' + PROGI.przyspieszenieMiesSzybkie + ')');
     }
-    var tk = tempoKostne(i.historia, wiekMies, ba);
+    // wiekKostnyMies: wiek w dniu liczonego badania; null = czas nieznany, bez ΔBA/ΔCA; brak pola = badanie z tej wizyty.
+    var badanieMies = i.wiekKostnyMies === undefined ? wiekMies : liczba(i.wiekKostnyMies);
+    var zTejWizyty = badanieMies != null && wiekMies != null && Math.round(badanieMies) === Math.round(wiekMies);
+    var tk = tempoKostne(i.historia, zTejWizyty ? wiekMies : badanieMies, ba);
     if (tk) {
       wsk.dBAdCA = tk.dBAdCA;
-      if (tk.dBAdCA > PROGI.dBAdCASzybkie) szybkie.push('ΔBA/ΔCA ' + f2(tk.dBAdCA) + ' z ostatnich ' + tk.odstepMies + ' mies. (> ' + f1(PROGI.dBAdCASzybkie) + '; Helvacioglu 2026)');
-      else wolne.push('ΔBA/ΔCA ' + f2(tk.dBAdCA) + ' z ostatnich ' + tk.odstepMies + ' mies. (≤ ' + f1(PROGI.dBAdCASzybkie) + ')');
+      var okres = (zTejWizyty ? ' z ostatnich ' + tk.odstepMies + ' mies.'
+        : ' z ' + tk.odstepMies + ' mies. między badaniami, ostatnie w wieku ' + f1(badanieMies / 12) + ' l') + ' (';
+      if (tk.dBAdCA > PROGI.dBAdCASzybkie) szybkie.push('ΔBA/ΔCA ' + f2(tk.dBAdCA) + okres + '> ' + f1(PROGI.dBAdCASzybkie) + '; Helvacioglu 2026)');
+      else wolne.push('ΔBA/ΔCA ' + f2(tk.dBAdCA) + okres + '≤ ' + f1(PROGI.dBAdCASzybkie) + ')');
     }
     if (etap != null && etap >= 3 && startLat != null && zrodloStartu === 'pole' && wiekEtapu != null && wiekEtapu - startLat >= 0) {
       wsk.tanner23Lata = Math.round((wiekEtapu - startLat) * 100) / 100;

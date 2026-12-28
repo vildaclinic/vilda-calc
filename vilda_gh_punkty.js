@@ -25,6 +25,10 @@
  * Funkcje z efektami: wczytaj (pamięć modułu GH_THERAPY_POINTS), zapisz (= L() monitora: moduł → zdarzenie
  * vilda:therapy-points-changed → kanał gh-therapy-sync), gotowe (czy zależności są dostępne).
  *
+ * Odczyt wieku kostnego pomiaru punktu (P-WIEK-KOSTNY-ODCZYT) dla list punktów Karty i DocPro — wiekKostny: listy (otwarty
+ * formularz), zapisu (zapisana karta), rozbieznosci, opis i dopisek (ostrzeżenie). Niczego nie zmieniają ani nie zapisują;
+ * reguły są w VildaTempoWzrastania (badaniaKostne), tu tylko ich wynik przy punktach.
+ *
  * Czego moduł nie robi: przy ładowaniu niczego nie czyta i nie zapisuje (żadnego magazynu, kanału ani słuchacza);
  * nie normalizuje list z rekordu ani z sejfu; nie dopisuje punktu przy edycji (zmienWMiejscu); nie liczy dawki
  * nowego punktu z karty (zostaje w monitorze); nie dotyka mostka, IndexedDB ghTherapyDB ani resetu monitora.
@@ -818,7 +822,8 @@
 
   // = L() monitora, krok po kroku, każdy w osobnym try (nie rzuca):
   //   0. window.ghTherapyPoints = lista (tylko inna referencja; w monitorze to brak operacji),
-  //   1. writeModuleJSON(GH_THERAPY_POINTS, lista, {force:true}) — synchronicznie, przed sygnałami,
+  //   1. writeModuleJSON(GH_THERAPY_POINTS, lista, {force:true}) — synchronicznie, przed sygnałami; po udanym zapisie
+  //      VildaBoneAge spisuje, przy których pomiarach stała dawna wartość bez daty (P-WIEK-KOSTNY-ODCZYT),
   //   2. zdarzenie vilda:therapy-points-changed {source:'gh'},
   //   3. {type:'update'} z tabId: przez opcje.nadaj (monitor podaje własne Y) albo przez własny leniwy kanał.
   // opcje.blad(e): dziennik błędu kroku 1 i 3 (monitor podaje własny, jak dotąd w L()); bez niego błąd jest cichy.
@@ -829,11 +834,17 @@
     function zglos(e) {
       try { if (opcje && typeof opcje.blad === 'function') opcje.blad(e); } catch (e2) { /* dziennik nie zatrzymuje zapisu */ }
     }
+    // Monitor zmienia listę okna w miejscu. Jej stan sprzed zmiany ma wtedy tylko pamięć modułu.
+    var kosc = w.VildaBoneAge && typeof w.VildaBoneAge.pointsChanged === 'function' ? w.VildaBoneAge : null, przed = null;
+    if (kosc) przed = Array.isArray(w.ghTherapyPoints) && w.ghTherapyPoints !== lista ? w.ghTherapyPoints : wczytaj();
     try { if (Array.isArray(lista) && w.ghTherapyPoints !== lista) w.ghTherapyPoints = lista; } catch (e) { /* okno tylko do odczytu */ }
     try {
       var P = persistence();
       if (P && typeof P.writeModuleJSON === 'function') wynik.modul = !!P.writeModuleJSON(KLUCZ_MODULU, L, { force: true });
     } catch (e) { zglos(e); /* jak monitor: wynik zapisu nie zatrzymuje sygnałów */ }
+    try {
+      if (wynik.modul && kosc) kosc.pointsChanged(przed, L);
+    } catch (e) { zglos(e); }
     try {
       w.document.dispatchEvent(new w.CustomEvent('vilda:therapy-points-changed', { detail: { source: 'gh' } }));
       wynik.zdarzenie = true;
@@ -843,6 +854,90 @@
       wynik.kanal = !!(opcje && typeof opcje.nadaj === 'function' ? opcje.nadaj(m) : nadajWlasnym(m));
     } catch (e) { zglos(e); /* brak albo zamknięty kanał */ }
     return wynik;
+  }
+
+  // ---- Wiek kostny pomiaru punktu (P-WIEK-KOSTNY-ODCZYT) ---------------------------------------------------------
+
+  function lataKostne(v) {
+    var n = v == null || String(v).trim() === '' ? NaN : Number(String(v).replace(',', '.'));
+    return n > 0 && n <= 20 ? n : null;
+  }
+  // Punkt → { lata, skad, rozny }. lata — wiek kostny zapisany w punkcie (skad: null), a gdy punkt go nie ma, wartość jego
+  // pomiaru: wiersza historii ('historia') albo badania tej wizyty ('wizyta'). rozny — wpis `konflikty` wspólnego odczytu,
+  // gdy ten sam pomiar ma dwie różne wartości; wtedy o tym, która się liczy, mówi rozny.liczona.
+  // Kopii dawnej wartości ani wartości bez daty (odczyt.bezCzasu) lista nie przypisuje pomiarowi punktu.
+  function wartoscPomiaru(k) { return k.gdzie === 'wizyta' ? k.liczona : k.wiersz; }
+  function wiekiPomiarow(lista, odczyt, latWiersza) {
+    var wynik = new Map(), wizyta = odczyt && odczyt.wizyta, konflikty = odczyt && odczyt.konflikty || [];
+    (Array.isArray(lista) ? lista : []).forEach(function (p) {
+      if (Object(p) !== p) return;
+      var lata = lataKostne(p.boneAge), skad = null;
+      if (lata == null && odczyt) {
+        lata = lataKostne(latWiersza(p));
+        if (lata != null && lata !== odczyt.bezCzasu) skad = 'historia';
+        else if (wizyta && wizyta.uid && p.measurementUid === wizyta.uid) { lata = wizyta.lata; skad = 'wizyta'; }
+        else lata = null;
+      }
+      wynik.set(p, { lata: lata, skad: skad, rozny: konflikty.filter(function (k) {
+        return k.punkty.some(function (id) { return String(id) === String(p.id); }) &&
+          (k.liczona == null || k.wPunktach.some(function (v) { return v !== wartoscPomiaru(k); }));
+      })[0] || null });
+    });
+    return wynik;
+  }
+  // Lista robocza: pomiary czytane z otwartego formularza, więc ostrzeżenie znika zaraz po poprawce.
+  function wiekiKostne(lista) {
+    var B = w.VildaBoneAge, W = w.VildaAdvancedGrowth, odczyt = null, kopie = new Map(), odczyty = new Map();
+    try {
+      odczyt = B && typeof B.study === 'function' ? B.study() : null;
+      if (odczyt && W) {
+        var wiersze = Array.from(w.document.querySelectorAll('#advMeasurements .measure-row'));
+        kopie = B.rowCopies(Array.isArray(lista) ? lista : [], wiersze);
+        odczyty = B.therapyReadings(wiersze);
+      }
+    } catch (e) { /* bez formularza zostają wartości zapisane w punktach */ }
+    return wiekiPomiarow(lista, odczyt, function (p) {
+      var r = kopie.get(p), pole = r && r.querySelector('.adv-bone-age'), wlasny = lataKostne(pole && pole.value);
+      if (r && odczyt && odczyt.wpisyKopii.some(function (k) { return k.rowNode === r; })) return null;
+      return wlasny != null || !r || !odczyty.get(r) ? wlasny : odczyty.get(r).boneAgeYears;
+    });
+  }
+  // Lista z zapisanej karty: pary punkt–wiersz z sejfu, ten sam odczyt co norma tempa i kafel „Wiek kostny (ost.)”.
+  function wiekiKostneZapisu(zapis, odczyt) {
+    var H = w.VildaGrowthHistory, pary = new Map();
+    if (odczyt && H && typeof H.tempoMeasurements === 'function') H.tempoMeasurements(zapis, pary);
+    return wiekiPomiarow(zapis && zapis.ghTherapyPoints, odczyt, function (p) {
+      var r = pary.get(p) && pary.get(p).row;
+      return r && !odczyt.wpisyKopii.some(function (k) {
+        return ['uid', 'ageMonths', 'height', 'weight', 'dateISO'].every(function (nazwa) { return (k[nazwa] || null) === (r[nazwa] || null); });
+      }) ? r.boneAgeYears : null;
+    });
+  }
+  // Rozbieżności pomiarów listy, każda raz, w kolejności wspólnego odczytu.
+  function rozbieznosci(wieki) {
+    return Array.from(new Set(Array.from(wieki ? wieki.values() : []).map(function (x) { return x.rozny; }).filter(Boolean)))
+      .sort(function (a, b) { return a.atAgeMonths - b.atAgeMonths; });
+  }
+  function lataTekst(v) { return (Number(v.toFixed(1)) === v ? v.toFixed(1) : String(v)).replace('.', ',') + ' l.'; }
+  function opisRozbieznosci(k) {
+    function spis(wartosci) {
+      var t = wartosci.map(lataTekst);
+      return t.length < 2 ? t.join('') : t.slice(0, -1).join(', ') + ' i ' + t[t.length - 1];
+    }
+    var wiek = 'Wiek ' + Math.floor(k.atAgeMonths / 12) + ' l. ' + k.atAgeMonths % 12 + ' mies. ';
+    if (k.liczona == null) return wiek + 'Punkty leczenia tego pomiaru mają różny wiek kostny: ' + spis(k.wPunktach) +
+      ' Do czasu poprawy pomiar jest liczony bez wieku kostnego.';
+    var tutaj = wartoscPomiaru(k), inne = k.wPunktach.filter(function (v) { return v !== tutaj; });
+    return wiek + (inne.length === 1 ? 'Punkt leczenia ma' : 'Punkty leczenia mają') + ' wiek kostny ' + spis(inne) +
+      (k.gdzie === 'wizyta' && k.wiersz !== k.liczona ? ', a pole wieku kostnego tej wizyty ' : ', a historia pomiarów ') + lataTekst(tutaj) +
+      ' Obliczenia korzystają z ' + lataTekst(k.liczona) + ' Sprawdź wynik badania i popraw błędną wartość.';
+  }
+  // Dopisek przy samym punkcie: tylko gdy różni się wartość tego punktu.
+  function dopisekRozbieznosci(p, x) {
+    var k = x && x.rozny, tutaj = k && wartoscPomiaru(k), wlasny = lataKostne(p && p.boneAge);
+    if (!k || wlasny == null || k.liczona != null && wlasny === tutaj) return '';
+    return k.liczona == null ? 'inny punkt tego pomiaru ma inny wiek kostny'
+      : (k.gdzie === 'wizyta' && k.wiersz !== k.liczona ? 'w polu tej wizyty ' : 'w historii pomiarów ') + lataTekst(tutaj);
   }
 
   // Czy zależności są dostępne: braki blokują zapis przez API; kanał i tabId tylko informacyjnie. opcje.kursy
@@ -881,6 +976,9 @@
     sprawdzUsuniecie: sprawdzUsuniecie,
     usun: usun,
     podawanaZPunktu: podawanaZPunktu,
+    wiekKostny: Object.freeze({
+      listy: wiekiKostne, zapisu: wiekiKostneZapisu, rozbieznosci: rozbieznosci, opis: opisRozbieznosci, dopisek: dopisekRozbieznosci
+    }),
     wczytaj: wczytaj,
     zapisz: zapisz,
     gotowe: gotowe

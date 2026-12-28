@@ -37,6 +37,17 @@
     var raw = text(value);
     return raw ? raw.replace('.', ',') + ' ' + unit : 'Nie zapisano';
   }
+  // P-WIEK-KOSTNY-ODCZYT: wiek kostny pomiaru tej wizyty, także z jej punktu leczenia GH. Wartość przepisana z wcześniejszego
+  // pomiaru albo bez daty nie jest badaniem tej wizyty i ma o tym dopisek. W trybie Free zostaje zapisana liczba.
+  function boneAge(payload) {
+    var saved = payload && payload.advanced && text(payload.advanced.boneAgeYears);
+    saved = saved ? measurement(saved, 'lat') : '';
+    var reading = w.VildaGrowthMode?.free?.() ? null : w.VildaTempoWzrastania?.badaniaZapisu?.(payload), own = reading && reading.wizyta;
+    var note = reading?.kopiaPola?.zPomiaru ? ' (z wcześniejszego badania)' : reading && (reading.kopiaPola || reading.bezCzasu !== null) ? ' (czas oznaczenia nieznany)' : '';
+    var other = saved && note && saved + note;
+    if (!own) return other || saved;
+    return measurement(own.lata, 'lat') + (own.zrodlo === 'gh' && other && saved !== measurement(own.lata, 'lat') ? '; ' + other : '');
+  }
   function sameOwner(state) {
     try {
       if (!state.vault.isUnlocked() || w.VildaVault !== state.vault) return false;
@@ -187,7 +198,7 @@
     if (text(user.waist)) field(extras, 'Obwód talii', measurement(user.waist, 'cm'));
     if (text(user.hip)) field(extras, 'Obwód bioder', measurement(user.hip, 'cm'));
     if (text(user.tannerStage)) field(extras, 'Zapisany stopień Tannera', text(user.tannerStage));
-    if (text(advanced.boneAgeYears)) field(extras, 'Zapisany wiek kostny', measurement(advanced.boneAgeYears, 'lat'));
+    if (boneAge(row.payload)) field(extras, 'Zapisany wiek kostny', boneAge(row.payload));
     if (text(advanced.motherHeight)) field(extras, 'Wzrost matki', measurement(advanced.motherHeight, 'cm'));
     if (text(advanced.fatherHeight)) field(extras, 'Wzrost ojca', measurement(advanced.fatherHeight, 'cm'));
     if (extras.children.length) detail.appendChild(extras);

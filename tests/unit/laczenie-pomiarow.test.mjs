@@ -343,7 +343,10 @@ describe('P-LACZENIE-POMIAROW • punkty leczenia, spożycie i bieżący pomiar 
     // Karta, która zostaje, ma dwa pomiary: dawny i bieżący „m-1”. Wiersz „m-1” z dawnej karty to ten bieżący.
     const biezacy = { age: 8, ageMonths: 8, height: 129, weight: 26, dobISO: '2015-02-10', measurementUid: 'm-1' };
     const { v, b: id } = await para(karta([{ ...D, uid: 'm-1' }]), karta([D], biezacy));
-    expect(pomiary(await glowa(v, id)).map(row => row.uid)).toEqual([undefined, 'm-1']);
+    // Trzeci wiersz to pomiar ostatniej wizyty karty, która znika (P-WIEK-KOSTNY-ODCZYT, szczegół t).
+    const po = pomiary(await glowa(v, id));
+    expect(po.filter(row => row.ageMonths === 104).map(row => row.uid)).toEqual([undefined, 'm-1']);
+    expect(po.filter(row => row.ageMonths !== 104).map(row => [row.ageMonths, row.height])).toEqual([[138, 140]]);
   });
 });
 

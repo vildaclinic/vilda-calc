@@ -105,8 +105,8 @@ describe('wynik tempa wzrastania w Karcie po odpowiedzi lekarza', () => {
   // To samo wywołanie co patientVelocity() Karty pacjenta (vilda_auth_ui.js).
   const karta = payload => {
     const pomiary = historia.tempoMeasurements(payload), dzis = {ageMonths:138, height:138, weight:30.2, dateISO:'2026-12-17', uid:'biezacy'};
-    const badania = silnik.uporzadkuj(pomiary.filter(r => r.boneAgeYears > 0)), ostatnie = badania.at(-1);
-    return silnik.policz(pomiary, dzis, 'F', ostatnie ? {boneAge:{baMonths:Math.round(ostatnie.boneAgeYears * 12), atAgeMonths:ostatnie.ageMonths}} : {});
+    const boneAge = silnik.badaniaZapisu(payload).norma;
+    return silnik.policz(pomiary, dzis, 'F', boneAge ? {boneAge} : {});
   };
   const dane = () => zapis([{...pomiar, height:133.5}], [{...pomiar, height:133.5, boneAgeYears:9.5}]);
 
