@@ -16154,6 +16154,57 @@ W przeglądarce: `tests/e2e/gh-nowy-pomiar.spec.mjs`,
 `tests/e2e/wiek-kostny-zapis.spec.mjs`
 i `tests/e2e/pro-historia-izolacja.spec.mjs`.
 
+### P-GH-KOREKTA-WIZYTY — poprawka poprzedniej wizyty z innego urządzenia, gdy jej pomiar jest punktem GH (28.12.2026)
+
+**Skąd.** Polecenie właściciela z 28.12.2026: „Przygotuj poprawkę GH”. Następna
+wizyta jest już otwarta na jednym urządzeniu, a na drugim poprawiono wzrost,
+masę albo wiek poprzedniej. Brama zapisu porównuje pomiar tamtej wizyty z jego
+wierszem w historii. Gdy pomiar pokazuje w formularzu tylko punkt leczenia GH,
+wiersza nie ma (P-GH-NOWY-POMIAR), więc poprawka nie trafiała do nowej wizyty
+i nikt o nią nie pytał. Dalsze obliczenia używały starej wartości. Tak samo
+znikały wymiary dopisane później w wizycie, która przy otwarciu ich nie miała.
+
+**Zasada.** Zapis nowej wizyty pyta o taką poprawkę istniejącym oknem „Ktoś
+inny zmienił ten rekord po wczytaniu danych” i podaje obie wartości: z bazy
+i z punktu leczenia GH w formularzu. „Przyjmij dane z bazy” dodaje do historii
+wiersz z identyfikatorem i dniem tamtej wizyty, jej wiekiem kostnym
+i komentarzem do pomiaru. To ten
+sam wiersz, który powstałby, gdyby poprawkę zapisano przed otwarciem nowej
+wizyty. Według P-TEMPO-GH-KOPIA wiersz i powiązany z nim punkt liczą się jako
+jeden pomiar, z wartością wiersza. „Ostatni znany” wiek kostny idzie za
+poprawionym pomiarem, a usunięty w tamtej wizycie znika.
+
+**Kiedy okno nie pyta:**
+- punkt GH w formularzu pokazuje już poprawione wartości (ten sam miesiąc,
+  wzrost i masa do 0,11) albo zmieniono sam dzień pomiaru;
+- lekarz zmienił w tym formularzu wiek, wzrost albo masę tego punktu: to jego
+  własna, późniejsza decyzja;
+- taki sam pomiar jest już w historii w formularzu;
+- ostatni zapis w bazie to inna wizyta niż ta, z której otwarto formularz.
+
+**Granice:**
+- punkt GH zostaje bez zmian, także z dawką. Wzrost w punkcie poprawia się
+  przy punkcie;
+- dawny punkt bez identyfikatora pomiaru zostaje drugim pomiarem obok wiersza,
+  jak na jednym urządzeniu. Do poprawienia punktu tempo może się nie policzyć;
+- „Zapisz to, co w formularzu” zostawia w nowej wizycie wartość z punktu GH.
+  Poprzednia wizyta zachowuje poprawkę;
+- wersja Free bez zmian.
+
+| Dane fikcyjne: wizyta 11 l. 6 mies., 138 cm, 29,5 kg, jej punkt GH; następna wizyta otwarta wcześniej | Dotąd | Teraz, po „Przyjmij dane z bazy” |
+|---|---|---|
+| wzrost poprawiony na 136 cm | bez pytania, liczy się 138 cm | jeden pomiar: 136 cm |
+| wiek poprawiony na 11 l. 5 mies. | bez pytania, 11 l. 6 mies. | jeden pomiar: 11 l. 5 mies. |
+| 136 cm i wiek kostny 10 zamiast 9,5 | bez pytania, 138 cm i 9,5 | 136 cm i 10 lat |
+
+**Wpływ kliniczny.** Tempo wzrastania i siatka nowej wizyty liczą się
+z poprawionego pomiaru, jeśli lekarz go przyjmie. Wzory i progi bez zmian.
+Kod: `tools/gh-korekta-wizyty-vault.fragment.txt`, treść okna w `vilda_auth_ui.js`.
+Testy: `tests/unit/gh-korekta-dwa-urzadzenia.test.mjs`,
+`tests/e2e/gh-korekta-wizyty-dwa-okna.spec.mjs`.
+
+**Akceptacja właściciela:** 28.12.2026, „Akceptuję zasadę i okno”.
+
 ### P-WIEK-KOSTNY-ODCZYT — jedna zasada wieku kostnego w całej aplikacji (etap 3, 23.12.2026)
 
 **Status: decyzje a)–j) i k) przyjęte przez właściciela 23.12.2026, szczegóły
@@ -40333,7 +40384,8 @@ zmieniony, więc okno uznawało szkic za nieaktualny i zamykało się bez słowa
    do komunikatu. Gdy łączenie tabel wpisało w pusty wiersz pomiar z „Wzrastania”, którego okno nie pokazało, wiersz
    zostaje.
 8. Wartości wpisane w pusty wiersz bez pary we „Wzrastaniu” albo w wiersz, który łączenie tabel już wypełniło, okno
-   traktuje jak dodany pomiar. Nie nadpisują więc pomiaru, którego okno nie pokazało.
+   traktuje jak dodany pomiar. Nie nadpisują więc pomiaru, którego okno nie pokazało. Ponownie otwartą wizytę
+   z dwiema zapisanymi historiami opisuje uzupełnienie P-SPOZYCIE-PUSTY-WIERSZ niżej.
 
 **Co się nie zmienia.** Wzory, PAL, progi, jednostki i to, które pomiary liczą się do spożycia. Parowanie obu tabel
 (P-TEMPO-GH-KOPIA, K13, P-PRO-HISTORY) i usuwanie pustych wierszy. Samo otwarcie okna, „Anuluj” i zamknięcie niczego
@@ -40346,9 +40398,10 @@ działa, gdy wizyta ma już wczytaną historię „Spożycia” (także pustą),
 - w nowej wizycie zapisanego pacjenta, gdy wczytana historia „Spożycia” była pusta,
 - u osoby dorosłej, której wizyta zachowuje pomiary tylko we „Wzrastaniu”.
 
-Okno nie pokazuje wtedy tego pomiaru, a ten sam pomiar wpisany w oknie jest potem we „Wzrastaniu” dwa razy i „Tempo
-wzrastania” może przestać się pokazywać (chłopiec 13 l. 6 mies., 158 cm, 10 l. 141 cm: „4,9 cm/rok” → „—”). Tak samo
-było przed tą zmianą. Do osobnej naprawy razem z pokazywaniem w oknie pomiarów z „Wzrastania”.
+Okno nie pokazuje wtedy tego pomiaru, a ten sam pomiar dodany przyciskiem „Dodaj pomiar” jest potem we „Wzrastaniu” dwa
+razy (wpisany w pusty wiersz okna zostaje jeden, P-SPOZYCIE-PUSTY-WIERSZ) i „Tempo wzrastania” może przestać się
+pokazywać (chłopiec 13 l. 6 mies., 158 cm, 10 l. 141 cm: „4,9 cm/rok” → „—”). Tak samo było przed tą zmianą. Do osobnej
+naprawy razem z pokazywaniem w oknie pomiarów z „Wzrastania”.
 
 **Granica punktu 5.** Komunikat dotyczy „Zastosuj dane”. Gdy formularz zmieni się pod otwartym oknem wcześniej (np.
 wczytanie innych danych), okno zamyka się bez komunikatu, jak dotąd.
@@ -40390,6 +40443,38 @@ odtworzyć. Źródło medyczne: nie dotyczy.
 wpisana masa uzupełnia sam wzrost; wyjątek w pkt 38 instrukcji EDM), tekst z punktu 5, klasyfikacja jako zmiana
 funkcjonalna oraz scalenie po testach. Przyjęte jako osobna, następna zmiana: okno od razu pokazuje pomiary, które są
 tylko we „Wzrastaniu”.
+
+### Uzupełnienie: pierwszy wpis w pustym wierszu ponownie otwartej wizyty (P-SPOZYCIE-PUSTY-WIERSZ, 2026-12-28)
+
+**Skąd.** Regresja po #1440 (SW 1.1.898), wykryta 2026-12-28 testami `gabinet-pierwszy-pomiar.spec.mjs`.
+
+**Objaw.** Wizyta z dwiema zapisanymi historiami ma w oknie jeden pusty wiersz. Lekarz wpisuje w nim pomiar.
+- Ten sam pomiar był już tylko we „Wzrastaniu”: po „Zastosuj dane” był tam dwa razy.
+- Pomiaru nie było: trafiał do obu tabel, ale obok niego zostawał dodatkowy pusty wiersz.
+
+**Przyczyna.** Punkt 8 powstał dla tabel, które aplikacja łączy po kolejności. Pusty wiersz bez pary mógł tam dostać
+pomiar, którego okno nie pokazało. Historii ponownie otwartej wizyty aplikacja po kolejności nie łączy, a pierwszy
+wpis w pustym wierszu sam szuka pary (reguła z #1378). Okno pomijało tę regułę i zawsze dodawało nowy wiersz.
+
+**Reguła** (`vilda_home_tools_intake.js`, `firstEntry`):
+1. Pierwszy wpis w pustym wierszu takiej wizyty zostaje w tym wierszu. Gdy we „Wzrastaniu” nie ma pomiaru w tym wieku,
+   dostaje tam jeden wiersz z tym samym identyfikatorem.
+2. Gdy we „Wzrastaniu” jest już ten sam pomiar (wiek w miesiącach, wzrost i masa albo sam wzrost), którego okno nie
+   pokazało, nie dostaje tam drugiego. Wiersze zostają niepołączone, jak przed #1440: późniejsza poprawka w oknie
+   zmienia tylko „Spożycie”, a masa nie uzupełnia samego wzrostu we „Wzrastaniu”.
+3. Inne wartości w tym samym wieku to osobny pomiar. Zostają oba, a wpisany jest w obu tabelach. Tak samo punkt GH
+   i pomiar, który okno pokazało.
+4. Wpisy w puste wiersze są wykonywane po poprawkach, a przed dodanymi pomiarami. Gdy wpis trafił do nowego wiersza,
+   jego pusty wiersz znika, także u nowego pacjenta.
+
+**Klasyfikacja.** Funkcjonalna, przywraca zachowanie sprzed #1440. Wzory, PAL, progi, teksty okna i format wizyty bez
+zmian. Tempo wzrastania nie traci już punktu odniesienia przez drugi taki sam pomiar.
+
+**Strażnicy.** `tests/unit/spozycie-okno-dodane-pomiary.test.mjs` (13 nowych, 48 razem), istniejące
+`tests/e2e/gabinet-pierwszy-pomiar.spec.mjs` (`:94`, `:112`). Kontrola negatywna: bez poprawki czerwone wszystkie 13 i
+oba przeglądarkowe. PR, który zmienia `vilda_home_tools_intake.js` albo `vilda_home_growth.js`, uruchamia je razem
+z innymi testami zapisu pomiaru (`SCENARIUSZE_OKNA_SPOZYCIA` w `tests/support/odlamki-e2e.mjs`).
+**Wersje.** SW 1.1.910, `vilda_home_tools_intake.js` 9.
 
 ## Gabinet: „Zakończ wizytę” zamyka nową wizytę za pierwszym kliknięciem także na wolnym urządzeniu (P-ZAKONCZ-WIZYTE-ODCISK, SW 1.1.763, `vilda_data_import_export.js` 147, 2026-12-14)
 

@@ -8,6 +8,7 @@ import { applyMeasurementAgeDayVaultDelta, restoreMeasurementAgeDayVaultBaseline
 import { applyMatchingCopyVaultDelta, restoreMatchingCopyVaultBaseline } from './zgodna-kopia-vault-delta.mjs';
 import { applyMeasurementMergeVaultDelta, restoreMeasurementMergeVaultBaseline } from './laczenie-pomiarow-vault-delta.mjs';
 import { applyBoneAgeReadVaultDelta, restoreBoneAgeReadVaultBaseline } from './wiek-kostny-odczyt-vault-delta.mjs';
+import { applyGhVisitCorrectionVaultDelta, restoreGhVisitCorrectionVaultBaseline } from './gh-korekta-wizyty-vault-delta.mjs';
 import { applyCardReadPlanVaultDelta, restoreCardReadPlanVaultBaseline } from './odczyt-plan-vault-delta.mjs';
 
 // Keep the pre-fix session functions byte-exact for the historical vault checks.
@@ -30,6 +31,7 @@ const layer = {
 };
 
 export function restoreSessionRestoreVaultBaseline(source) {
+  source = restoreGhVisitCorrectionVaultBaseline(source);
   source = restoreMeasurementMergeVaultBaseline(restoreCardReadPlanVaultBaseline(restoreBoneAgeReadVaultBaseline(source)));
   source = restoreMeasurementAgeDayVaultBaseline(source);
   source = restoreMatchingCopyVaultBaseline(source);
@@ -42,5 +44,6 @@ export function applySessionRestoreVaultDelta(source) {
   source = applyIntakeCopyVaultDelta(applyTempoGhCopyVaultDelta(transformSource(source, false, layer)));
   source = applyMeasurementPairVaultDelta(applyBoneAgeWriteVaultDelta(source));
   source = applyMeasurementAgeDayVaultDelta(applyMatchingCopyVaultDelta(source));
-  return applyBoneAgeReadVaultDelta(applyCardReadPlanVaultDelta(applyMeasurementMergeVaultDelta(source)));
+  source = applyBoneAgeReadVaultDelta(applyCardReadPlanVaultDelta(applyMeasurementMergeVaultDelta(source)));
+  return applyGhVisitCorrectionVaultDelta(source);
 }

@@ -21,10 +21,13 @@ const FUNKCJE = ['getVildaAdvancedGrowthAdapter', '_callAdvIntakeHelper', '_getA
   '_getAdvIntakePairingOptions', '_getAdvIntakeHandlerOptions', '_copyValueIfTargetEmpty', '_syncAdvRowToIntake', '_syncIntakeRowToAdv', '_backfillIntakeRowFromAdv',
   '_backfillAdvRowFromIntake', 'vildaCurrentGrowthHistoryRestore', 'vildaShouldPreserveRestoredGrowthSync', 'vildaFindCreatedGrowthHistoryPair',
   'vildaCanSyncCreatedGrowthHistoryRow', 'vildaCreateOwnedGrowthHistoryPair', '_pairAdvancedAndIntakeRowsByOrder', '_pairAdvancedAndIntakeRowsByOrderUntracked',
-  'handleIntakeHistoryAdd', '_handleIntakeHistoryAddUntracked', 'handleIntakeHistoryRowRemove'];
+  'handleIntakeHistoryAdd', '_handleIntakeHistoryAddUntracked', 'handleIntakeHistoryRowRemove', 'vildaBeginGrowthHistoryRestore',
+  'vildaReadGrowthHistoryOwner', 'vildaCommitGrowthHistoryRestore', 'vildaBindRestoredMeasurementPairs', 'vildaManualGrowthHistoryRow', 'vildaSameGrowthHistoryMeasurement',
+  'vildaGrowthRowMeasurement', 'vildaEmptyGrowthHistoryRow', 'vildaNoteEmptyGrowthHistoryRows', 'vildaPairFirstGrowthHistoryEntry'];
 
-/** Nowy pacjent PRO, 13 lat 0 mies., 158 cm, 46 kg. `wzrastanie`: wcześniejsze pomiary, `polaczone`: tabela spożycia już wypełniona. */
-function formularz({ wzrastanie = [], polaczone = false } = {}) {
+/** Pacjent 13 lat 0 mies., 158 cm, 46 kg. `wzrastanie`: wcześniejsze pomiary, `polaczone`: tabela spożycia już wypełniona.
+ * `wizyta`: zapisana wizyta otwarta ponownie z tymi wierszami „Spożycia” ([wartości, uid]). Bez niej: nowy pacjent. */
+function formularz({ wzrastanie = [], polaczone = false, wizyta = null, pro = true } = {}) {
   const document = atrapaDokumentu(), dodaj = (tag, id) => { const el = document.createElement(tag); el.id = id; el.style = {}; return document.body.appendChild(el); };
   Object.assign(document, { querySelector: () => null, querySelectorAll: selektor => document.documentElement.querySelectorAll(selektor) });
   for (const [id, value] of Object.entries({ age: '13', ageMonths: '0', height: '158', weight: '46' })) dodaj('input', id).value = value;
@@ -34,7 +37,7 @@ function formularz({ wzrastanie = [], polaczone = false } = {}) {
   let adapter = null, uid = 0;
   const win = { document, WeakMap, Event: class { constructor(type) { this.type = type; } }, VildaHomeTools: { register: (_id, wpis) => { adapter = wpis; } },
     VildaAnorexiaRisk: { previewRiskAdjustment() {} }, VildaEstimatedIntakeInputModel: {}, VildaEstimatedIntakeUI: {}, VildaEstimatedIntakeDomMount: {},
-    VildaEstimatedIntakeRuntime: {}, VildaEstimatedIntake: {}, VildaGrowthMode: { pro: () => true },
+    VildaEstimatedIntakeRuntime: {}, VildaEstimatedIntake: {}, VildaGrowthMode: { pro: () => pro },
     VildaDataImportExport: { scheduleMainSessionSave: vi.fn(), newMeasurementUid: () => `fikcyjny-${++uid}` },
     getUserBasics: () => ({}), vildaPersistScheduleSave: vi.fn(), calcEstimatedIntake: vi.fn(), update: vi.fn(), calculateGrowthAdvanced: vi.fn(),
     debouncedIntakeCalc: vi.fn(), updateIntakeRemoveButtons() {}, _lockIntakeFirstRow() {}, _refreshAdvIntakeRowUi() {},
@@ -57,17 +60,29 @@ function formularz({ wzrastanie = [], polaczone = false } = {}) {
   // Moduł wystawia też funkcję, która rysuje wiersz z HTML. Atrapa dokumentu ma własną.
   Object.assign(win, { intakeAddRow: (_dane, opcje) => wiersz('spozycie', undefined, opcje?.current === true), addAdvMeasurementRow: () => wiersz('wzrastanie') });
   // Tak samo jak na stronie: wpis w „Spożyciu” od razu trafia do pary we „Wzrastaniu”.
+  // Pierwszy wpis w pustym wierszu wczytanej wizyty najpierw szuka pary (app.js, nasłuch „capture”).
+  tabele.spozycie.addEventListener('input', zdarzenie => win.vildaPairFirstGrowthHistoryEntry({ type: 'input', isTrusted: false,
+    target: { closest: () => zdarzenie.target.parentNode } }));
   tabele.spozycie.addEventListener('input', zdarzenie => win._syncIntakeRowToAdv(zdarzenie.target.parentNode));
   win.vildaHandleIntakeHistoryAdd = win.handleIntakeHistoryAdd;
   win.vildaHandleIntakeHistoryRowRemove = win.handleIntakeHistoryRowRemove;
   vm.runInContext(zrodlo('vilda_home_tools_intake.js'), context, { filename: 'vilda_home_tools_intake.js' });
-  for (const wartosci of wzrastanie) wiersz('wzrastanie', wartosci).dataset.measurementUid = `wzrastanie-${wartosci.join('-')}`;
+  for (const wartosci of wzrastanie) {
+    const row = wiersz('wzrastanie', wartosci);
+    if (wartosci.some(Boolean) && wartosci[4] !== 'bez uid') row.dataset.measurementUid = `wzrastanie-${wartosci.join('-')}`;
+  }
+  if (wizyta) {
+    Object.assign(win, { vildaCancelIntakeRestoreCalculation() {}, vildaReadIntakeUserResetBasis: () => ({ values: [] }), vildaSameIntakeUserResetBasis: () => true });
+    wiersz('spozycie', ['13', '0', '158', '46'], true);
+    for (const [wartosci, id] of wizyta) { const row = wiersz('spozycie', wartosci); if (id) row.dataset.measurementUid = id; }
+    win.vildaCommitGrowthHistoryRestore(win.vildaBeginGrowthHistoryRestore({ advanced: true, intake: true }));
+  }
   if (polaczone) win._pairAdvancedAndIntakeRowsByOrder();
 
   const stan = tabela => tabele[tabela].children.filter(row => row.dataset.locked !== 'true')
     .map(row => ({ wartosci: POLA[tabela].map(klasa => row.querySelector('.' + klasa).value).join('/'), uid: row.dataset.measurementUid, para: row.dataset.advIntakeSyncId }))
     .filter(row => row.wartosci !== '///').sort((a, b) => parseInt(a.wartosci) - parseInt(b.wartosci));
-  return { win, pal, widoczne: () => adapter.read().rows.filter(row => !row.locked).map(row => Object.values(row.values).join('/')),
+  return { win, pal, stan, wiersze: tabela => tabele[tabela].children.filter(row => row.dataset.locked !== 'true').length, widoczne: () => adapter.read().rows.filter(row => !row.locked).map(row => Object.values(row.values).join('/')),
     /** „Zastosuj dane”: zmiana dostaje wiersze pokazane w oknie i oddaje wiersze po edycji. */
     zastosuj(zmien, wybranyPal) {
       const draft = structuredClone(adapter.read());
@@ -315,6 +330,87 @@ describe('P-SPOZYCIE-OKNO: pomiary dodane w oknie „Szacowane spożycie energii
     const test = formularz();
     expect(test.zastosuj(nowy(L11, L11))).toBe(true);
     expect(test.wynik()).toEqual(tekst(L11, L11));
+  });
+
+  // Zapisana wizyta z dwiema historiami: aplikacja nie łączy jej wierszy po kolejności, a okno ma jeden pusty wiersz.
+  describe('wpis w pustym wierszu ponownie otwartej wizyty', () => {
+    const PUSTY = ['', '', '', ''], pusta = [PUSTY], uidL10 = `wzrastanie-${L10.join('-')}`;
+    const wartosci = (test, tabela) => test.stan(tabela).map(row => row.wartosci);
+
+    it.each([['PRO', true], ['Free', false]])('bez wcześniejszych pomiarów: jeden pomiar w obu tabelach, z jednym identyfikatorem, bez pustego wiersza (%s)', (_opis, pro) => {
+      const test = formularz({ wzrastanie: [PUSTY], wizyta: [pusta], pro });
+      expect(test.widoczne()).toEqual(['///']);
+      expect(test.zastosuj(wPuste(L10))).toBe(true);
+      expect(test.widoczne()).toEqual(tekst(L10));
+      expect(test.wiersze('wzrastanie')).toBe(1);
+      const [spozycie] = test.stan('spozycie'), [wzr] = test.stan('wzrastanie');
+      expect(wzr).toEqual(spozycie);
+      expect(!!spozycie.uid).toBe(pro);
+      // Późniejsza poprawka obejmuje obie tabele.
+      expect(test.zastosuj(rows => rows.map(row => row.locked ? row : { ...row, values: { ...row.values, weight: '34' } }))).toBe(true);
+      for (const tabela of ['spozycie', 'wzrastanie']) expect(wartosci(test, tabela)).toEqual(tekst(['10', '0', '141', '34']));
+    });
+
+    it.each([['bez identyfikatora', [...L10, 'bez uid'], L10], ['z identyfikatorem', L10, L10], ['bez masy', ['10', '0', '141', ''], ['10', '0', '141', '']]])(
+      'ten sam pomiar, który jest tylko we „Wzrastaniu” (%s), nie podwaja się', (_opis, zapisany, zostaje) => {
+        const test = formularz({ wzrastanie: [zapisany], wizyta: [pusta] });
+        expect(test.zastosuj(wPuste(L10))).toBe(true);
+        expect(test.widoczne()).toEqual(tekst(L10));
+        expect(wartosci(test, 'wzrastanie')).toEqual(tekst(zostaje));
+        expect(test.wiersze('wzrastanie')).toBe(1);
+      });
+
+    it('inne wartości w tym samym miesiącu wieku to osobny pomiar: zostają oba, bez pustego wiersza', () => {
+      const inny = ['10', '0', '142', '34'], test = formularz({ wzrastanie: [L10], wizyta: [pusta] });
+      expect(test.zastosuj(wPuste(inny))).toBe(true);
+      expect(test.widoczne()).toEqual(tekst(inny));
+      expect(wartosci(test, 'wzrastanie')).toEqual(tekst(L10, inny));
+    });
+
+    it('dwa takie same wpisy naraz: jeden to pomiar z „Wzrastania”, drugi jest osobny', () => {
+      const test = formularz({ wzrastanie: [L10], wizyta: [pusta] });
+      expect(test.zastosuj(rows => nowy(L10)(wPuste(L10)(rows)))).toBe(true);
+      for (const tabela of ['spozycie', 'wzrastanie']) expect(wartosci(test, tabela)).toEqual(tekst(L10, L10));
+    });
+
+    it('wpis w pustym wierszu i dodany pomiar w tym samym miesiącu wieku: oba w obu tabelach', () => {
+      const inny = ['10', '0', '142', '34'], test = formularz({ wzrastanie: [PUSTY], wizyta: [pusta] });
+      expect(test.zastosuj(rows => nowy(inny, L11)(wPuste(L10)(rows)))).toBe(true);
+      expect(test.wynik()).toEqual(tekst(L10, inny, L11));
+      expect(test.widoczne()).toEqual(tekst(L10, inny, L11));
+    });
+
+    it.each([['te same wartości', L10], ['inne wartości', ['10', '0', '142', '34']]])('usunięcie pomiaru i wpis w tym samym wieku (%s): zostaje wpisany, w obu tabelach', (_opis, wpis) => {
+      const test = formularz({ wzrastanie: [L10], wizyta: [[L10, uidL10], pusta] });
+      expect(test.zastosuj(rows => wPuste(wpis)(bez('10')(rows)))).toBe(true);
+      expect(test.wynik()).toEqual(tekst(wpis));
+      expect(test.widoczne()).toEqual(tekst(wpis));
+    });
+
+    it('wpis w pustym wierszu czeka na poprawki innych wierszy, choć stoi przed nimi', () => {
+      const test = formularz({ wzrastanie: [L10], wizyta: [pusta, [L10, uidL10]] });
+      expect(test.zastosuj(rows => rows.map(row => row.locked ? row
+        : { ...row, values: nowy(row.values.ageYears ? L11 : L10)([])[0].values }))).toBe(true);
+      expect(test.wynik()).toEqual(tekst(L10, L11));
+      expect(test.widoczne()).toEqual(tekst(L10, L11));
+    });
+  });
+
+  it('poprawka dawnej kopii bieżącego pomiaru nie ginie, gdy pusty wiersz z wpisem stoi przed nią', () => {
+    const test = dawnaKopia({ wzrastanie: [L12, L9] }), pusty = test.win.intakeAddRow();
+    pusty.parentNode.insertBefore(pusty, pusty.parentNode.children[1]);
+    expect(test.widoczne()).toEqual(['///', ...tekst(BIEZACY, L9)]);
+    expect(test.zastosuj(rows => wPuste(L10)(rows).map(row => row.locked || row.values.ageYears !== '13' ? row
+      : { ...row, values: { ...row.values, weight: '47' } }))).toBe(true);
+    expect(test.wynik()).toEqual(tekst(L9, L10, ['13', '0', '158', '47']));
+  });
+
+  it('nowy pacjent: wpis w pustym wierszu, który nie ma jeszcze pary, nie zostawia obok drugiego pustego', () => {
+    const test = formularz();
+    test.win.intakeAddRow(undefined, { current: true }); test.win.intakeAddRow();
+    expect(test.zastosuj(wPuste(L10))).toBe(true);
+    expect(test.wynik()).toEqual(tekst(L10));
+    expect(test.widoczne()).toEqual(tekst(L10));
   });
 
   it('samo otwarcie okna niczego nie dopisuje do tabel', () => {
