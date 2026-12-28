@@ -16203,7 +16203,7 @@ Kod: `tools/gh-korekta-wizyty-vault.fragment.txt`, treść okna w `vilda_auth_ui
 Testy: `tests/unit/gh-korekta-dwa-urzadzenia.test.mjs`,
 `tests/e2e/gh-korekta-wizyty-dwa-okna.spec.mjs`.
 
-**Akceptacja właściciela:** czeka (treść okna i zasada).
+**Akceptacja właściciela:** 28.12.2026, „Akceptuję zasadę i okno”.
 
 ### P-WIEK-KOSTNY-ODCZYT — jedna zasada wieku kostnego w całej aplikacji (etap 3, 23.12.2026)
 
