@@ -5419,12 +5419,16 @@ function GrowthRelinked(payload, links) {
 // `head` the target. The measurements the merge joined are not added again. In the save each keeps
 // the identifier of the form, or takes the one of the target when the form has none. A row of the
 // target stays when the form changed its pair to another bone age or comment, or the pair is not certain.
+// A row the target holds under the identifier of the form was changed there or completed by the merge:
+// GrowthRejoinRow brings that change into the form.
 function GrowthRejoin(form, base, head) {
   if (MeasurementUseBasic()) return head;
   const rows = payload => qe(payload?.advanced), loaded = rows(base), joined = JSON.parse(JSON.stringify(loaded));
   const ours = new Set(loaded.map(row => row.uid).filter(Boolean)), merge = GrowthMerge(base, head), {links} = merge, pairs = new Map();
   const left = new Set(GrowthMissingRows(joined, rows(head), {...merge, pairs}));
   const among = (item, list) => list.some(other => GrowthSameRow(item, other, true));
+  // Taken now: below, the rows of the form are completed from the target.
+  const entered = rows(form).filter(row => !among(row, loaded)).map(row => ({...row}));
   joined.forEach((row, index) => {
     if (!pairs.has(row)) return;
     const was = loaded[index], twins = list => list.filter(item => was.uid ? item.uid === was.uid : !item.uid && Bb7(item) === Bb7(was));
@@ -5440,12 +5444,36 @@ function GrowthRejoin(form, base, head) {
       if (!MeasurementComment(was)) GrowthComplete(now, {arrowEnabled:row.arrowEnabled, arrowComment:row.arrowComment});
     }
   });
+  const alone = (list, uid) => { const found = list.filter(row => row.uid === uid); return found.length === 1 ? found[0] : null; };
+  const settled = new Set(), apart = [];
+  for (const row of rows(head)) {
+    const was = row.uid && alone(loaded, row.uid), now = was && alone(rows(form), row.uid);
+    if (!now || !alone(rows(head), row.uid)) continue;
+    settled.add(row);
+    if (!GrowthRejoinRow(now, was, row)) { const {uid, ...copy} = row; apart.push(copy); }
+  }
+  // The form was corrected to what an older row of the target already says: that is one measurement.
+  for (const row of [...left].filter(item => !item.uid)) {
+    const at = entered.findIndex(item => GrowthSameRow(item, row, true));
+    if (at >= 0) { entered.splice(at, 1); left.delete(row); }
+  }
   const same = new Map([...links].map(([gone, stays]) => ours.has(gone) ? [stays, gone] : [gone, stays]));
   MeasurementStudyRejoined(head, same);
   const result = GrowthRelinked({...head}, same);
   if (rows(head).length) result.advanced = {...head.advanced, data:{...head.advanced.data,
-    measurements:head.advanced.data.measurements.filter(row => !row || row.ghSync === true || left.has(row) || ours.has(row.uid))}};
+    measurements:head.advanced.data.measurements.filter(row => !row || row.ghSync === true || left.has(row) || ours.has(row.uid) && !settled.has(row)).concat(apart)}};
   return result;
+}
+// One identifier, three states: `was` loaded by the form, `now` in the form, `row` in the target. What only the
+// target changed goes into the form. False: both changed the same thing differently, so both rows have to stay.
+// A bone age or a comment missing in the target takes nothing away from the form.
+function GrowthRejoinRow(now, was, row) {
+  const size = item => JSON.stringify([tn(item), item.height ?? null, item.weight ?? null, item.dateISO || null]);
+  const parts = [[size, ['ageMonths','ageYears','height','weight','dateISO']], [BbaLata, ['boneAgeYears']], [MeasurementComment, ['arrowEnabled','arrowComment']]]
+    .filter(([value]) => value(row) && value(row) !== value(was) && value(row) !== value(now));
+  if (parts.some(([value]) => value(now) !== value(was))) return false;
+  for (const [, keys] of parts) for (const key of keys) if (key in row) now[key] = row[key]; else delete now[key];
+  return true;
 }
 function GrowthComplete(kept, row) {
   if (BbaLata(kept) === null && BbaLata(row) !== null) kept.boneAgeYears = BbaLata(row);
@@ -7209,7 +7237,7 @@ function Bdo_dopisz(lista, zapis, baza, glowa) {
       const S = Bb7(w);
       if (!S) return;
       const ten = function (x) { return !!x && Bb7(x) === S && Bb4(x, w); };
-      if (wZapisie.some(ten) || wBazie.some(ten)) return;
+      if ((w.uid || MeasurementUseBasic()) && (wZapisie.some(ten) || wBazie.some(ten))) return;
       lista.push({ gdzie: l, rodzaj: 'dodany', pomiar: w });
     });
   });

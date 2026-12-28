@@ -62095,6 +62095,13 @@ tolerancji. Free bez zmian (wiek, wzrost i masa).
    z formularza zostają. Pomiar zachowuje identyfikator z formularza, a gdy go nie ma,
    dostaje identyfikator ze wspólnej karty. Gdy w formularzu wpisano inny wiek kostny lub
    komentarz niż we wspólnej karcie albo pary nie da się wskazać na pewno, zostają oba.
+10. Ponowienie zapisu nie gubi danych wspólnej karty (poprawka z 28.12.2026). Pomiar o tym
+    samym identyfikatorze porównuje się w trzech stanach: wczytany do formularza, obecny
+    w formularzu i we wspólnej karcie. Co zmieniła tylko wspólna karta (wiek kostny, komentarz,
+    miesiąc, wzrost, masa, dzień), przechodzi do zapisu. Gdy to samo zmieniono różnie w obu
+    miejscach, zostają oba pomiary, a identyfikator zachowuje ten z formularza. Brak wieku
+    kostnego lub komentarza we wspólnej karcie niczego nie usuwa. Dawny pomiar wspólnej karty,
+    który nie ma pary w formularzu, zostaje, także przy tym samym miesiącu, wzroście i masie.
 
 | Dawna karta (dane fikcyjne) | Karta, która zostaje | Po połączeniu |
 |---|---|---|
@@ -62125,6 +62132,16 @@ nadawania identyfikatorów.
   identyfikatory, więc zostaje podwójna. Zbędne pomiary usuwa lekarz.
 - Dawny pomiar bez dnia i jego kopia, w której zapisano dzień (np. pomiar z dawnej wizyty),
   zostają jako dwa: dzień jest wtedy tylko po jednej stronie.
+- Pomiar usunięty ze wspólnej karty po scaleniu, a przed ponowieniem zapisu z formularza,
+  który nadal go ma, wraca. Tak było też wcześniej; zmiana wymaga decyzji właściciela.
+
+| Formularz dawnej karty (104 mies., dane fikcyjne) | Wspólna karta | Po ponowieniu zapisu |
+|---|---|---|
+| bez wieku kostnego, własny identyfikator | wiek kostny 9 lat | jeden, 9 lat |
+| wpisano 10 lat | wiek kostny 9 lat | oba: 10 i 9 lat |
+| dawny, 8 lat | dawne, 8 i 8,5 roku | oba |
+| 129 cm, bez zmian | po scaleniu poprawiono na 130 cm | jeden, 130 cm |
+| poprawiono na 131 cm | po scaleniu poprawiono na 130 cm | oba |
 - Karty połączone przed tą zmianą nie poprawiają się same. Zbędne pomiary usuwa lekarz.
 
 **Kiedy działa ochrona zapisu.** Deklarację wersji, na której powstał zapis, przekazuje
