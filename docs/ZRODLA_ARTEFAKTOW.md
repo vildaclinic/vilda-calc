@@ -6484,6 +6484,9 @@ identyfikatorem wizyty sprawdza `powloka-powrot-bez-animacji.spec.mjs`.
 Tuż po F5 Start nie ma jeszcze żadnej diety, bo listę wypełnia pierwsze
 przeliczenie planu. `sameKeptVisitForm` pomija wtedy dietę domyślną z sesji,
 ale nie dietę wybraną przez lekarza (P-SPOZYCIE-F5-PAL w `ALGORITHMS.md`).
+Dietę wybraną przez lekarza oddaje od razu wspólny stan (`keepChosenDiet`),
+a kopia nazwiska w wynikach wzrastania ma w szkicu i w zapisie zawsze wartość
+z pola (P-SPOZYCIE-F5-DIETA).
 Po zmianie tego fragmentu aktualizujemy też wzorzec w
 `tools/apply_restore_result_batching.mjs` i sprawdzamy go z opcją `--check`.
 
