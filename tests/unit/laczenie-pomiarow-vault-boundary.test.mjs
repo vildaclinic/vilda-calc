@@ -13,8 +13,11 @@ const vault = restoreBoneAgeReadVaultBaseline(published);
 const manifest = JSON.parse(read('runtime/clinical-workspace-v1/manifest.json'));
 const native = source => source.slice(source.indexOf('BEGIN VILDA CLINICAL WORKSPACE NATIVE V1'),
   source.indexOf('END VILDA CLINICAL WORKSPACE NATIVE V1'));
-// Warstwa zmienia tylko te trzy miejsca: łączenie kart, zabezpieczenie zapisu i samą regułę.
-const miejsca = source => [['function Bsc2(', 'function Bsc1('], ['function BAK_legacyNo(', 'async function _e('],
+// Warstwa zmienia tylko te miejsca: łączenie kart, zabezpieczenie zapisu i jego wywołanie,
+// ponowienie zapisu po scaleniu i samą regułę.
+const miejsca = source => [['function Bsc2(', 'function Bsc1('], ['function Bsc1(', '// P-SCALANIE-SEKCJE (przeglad'],
+  ['async function Bb6(', '/* P-WIEK-KOSTNY-WIZYTY: kontekst v1'], ['function BAK_legacyNo(', 'async function _e('],
+  ['Ba2=!!(m&&typeof n.baseSnapshotId=="string"', 'if(Ba2&&MeasurementUseBasic()){const Ba3=no('],
   [source.includes('P-LACZENIE-POMIAROW') ? '/* P-LACZENIE-POMIAROW' : 'function GrowthMergeKey(', 'function VisitAssertExpected(']]
   .map(([od, przed]) => source.slice(source.indexOf(od), source.indexOf(przed)));
 
@@ -22,7 +25,7 @@ describe('P-LACZENIE-POMIAROW • warstwa sejfu nad P-BRAMA-WIEK-DZIEN', () => {
   it('odtwarza poprzedni obraz bajt w bajt i zmienia tylko łączenie pomiarów', () => {
     const base = restoreMeasurementMergeVaultBaseline(vault);
     expect(digest(published)).toBe(manifest.publicVaultSHA256);
-    expect(digest(vault)).toBe('9972f631d43f082f5e9990747043daad2919b8eb372331742ffc0d194dd71968');
+    expect(digest(vault)).toBe('f55e8a0d5179587bce9abc477761f3ef3db98388f6140f0bb6e25fe7646464d4');
     expect(digest(base)).toBe('1d59720cccaa23b32260100bd3d5f601a4411b339f3dc7a3876ea5128486a1c6');
     expect(base).not.toContain('P-LACZENIE-POMIAROW');
     expect(base).toContain('P-BRAMA-WIEK-DZIEN');
@@ -51,7 +54,7 @@ describe('P-LACZENIE-POMIAROW • warstwa sejfu nad P-BRAMA-WIEK-DZIEN', () => {
     const base = restoreMeasurementMergeVaultBaseline(vault);
     expect(() => applyMeasurementMergeVaultDelta(base + '\n')).toThrow();
     expect(() => applyMeasurementMergeVaultDelta(vault)).toThrow();
-    for (const altered of [vault + '\n', vault.replace('sorted(rows.filter(older))', 'sorted(rows)')]) {
+    for (const altered of [vault + '\n', vault.replace('older(item) !== older(row) :', 'true :')]) {
       expect(altered).not.toBe(vault);
       expect(() => restoreMeasurementMergeVaultBaseline(altered)).toThrow();
     }

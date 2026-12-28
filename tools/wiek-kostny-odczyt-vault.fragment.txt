@@ -152,8 +152,9 @@ function MeasurementMergeVisit(payload, own, other, ours, theirs, stats) {
 }
 // P-LACZENIE-POMIAROW: a measurement without an identifier of its own. "Sprawdź pomiary" gives it another one in each record.
 function MeasurementOlder(row) { return !row.uid || /^m-(review|para)-/.test(row.uid); }
-// Two equal older measurements are joined into one, with the identifier of either record. Pairs every measurement of `record`
-// with the joined one, by the same rule and in the same order. The joined one holds the bone age and the comment of both.
+// An older measurement is joined with an equal one, and an identifier given when a measurement was entered or corrected
+// replaces its own. Pairs every measurement of `record` with the joined one, by the same rule and in the same order. The
+// joined one holds the bone age and the comment of both.
 function MeasurementJoined(payload, record) {
   const content = row => JSON.stringify([BbaLata(row), MeasurementComment(row), row.uid || '']);
   const sorted = list => list.sort((a, b) => content(a) < content(b) ? -1 : 1), rows = sorted([...qe(record?.advanced)]), pairs = new Map();
@@ -161,10 +162,11 @@ function MeasurementJoined(payload, record) {
     const same = row.uid && qe(payload.advanced).find(item => item.uid === row.uid);
     if (same) pairs.set(row, same);
   }
-  const taken = new Set(pairs.values()), free = sorted(qe(payload.advanced).filter(row => MeasurementOlder(row) && !taken.has(row)));
+  const taken = new Set(pairs.values()), free = sorted(qe(payload.advanced).filter(row => row.ghSync !== true && !taken.has(row)));
   const holds = (item, row) => [BbaLata, MeasurementComment].every(value => !value(row) || value(row) === value(item));
-  for (const exact of [true, false]) for (const row of rows) {
-    const at = pairs.has(row) || !MeasurementOlder(row) ? -1 : free.findIndex(item => GrowthSameRow(item, row, exact) && holds(item, row));
+  for (const exact of [true, false]) for (const ownId of [true, false]) for (const row of rows) {
+    const at = pairs.has(row) || !MeasurementOlder(row) ? -1 :
+      free.findIndex(item => MeasurementOlder(item) !== ownId && GrowthSameRow(item, row, exact) && holds(item, row));
     if (at >= 0) pairs.set(row, free.splice(at, 1)[0]);
   }
   return pairs;
@@ -184,10 +186,11 @@ function MeasurementStudyMerge(payload, own, other, stats) {
   if (MeasurementUseBasic()) return;
   const rule = v.VildaTempoWzrastania, saved = record => record?.advanced ? MeasurementStudyCurrent(record, MeasurementStudyCopies(record)) : null;
   let ours = saved(own);
-  const theirs = saved(other), ownRows = MeasurementJoined(payload, own), theirRows = MeasurementJoined(payload, other), uids = {};
+  const theirs = saved(other), ownRows = MeasurementJoined(payload, own), theirRows = MeasurementJoined(payload, other), uids = {}, ownUids = {};
   const theirUid = MeasurementCurrentUid(other), {uid, current} = MeasurementMergeVisit(payload, own, other, ours, theirs, stats);
   // {the other record's identifier: the kept one}
   for (const [row, kept] of theirRows) if (row.uid) uids[row.uid] = kept.uid;
+  for (const [row, kept] of ownRows) if (row.uid) ownUids[row.uid] = kept.uid;
   if (theirUid) uids[theirUid] = uid;
   // A treatment point and the intake copy of the other record follow their measurement to the kept one. Otherwise the history
   // has it twice, and a later correction leaves the intake copy behind.
@@ -198,7 +201,7 @@ function MeasurementStudyMerge(payload, own, other, stats) {
   const known = theirs && [theirs.current, theirs.last].some(study => study && study.source !== 'history');
   const undated = context => !!context && ([context.current, context.last].some(study => study?.source === 'legacy') || !!context.undated);
   if (!rule?.scalonyKontekst || !known && !undated(theirs) && !undated(ours)) return;
-  MeasurementStudySet(payload, rule.scalonyKontekst(payload, {payload: MeasurementIdentified(own, ownRows), kontekst: ours, uid: MeasurementCurrentUid(own)},
+  MeasurementStudySet(payload, rule.scalonyKontekst(payload, {payload: MeasurementIdentified(own, ownRows), kontekst: ours, uid: MeasurementCurrentUid(payload), numery: ownUids},
     {payload: MeasurementIdentified(other, theirRows), kontekst: theirs, uid, numery: uids}));
 }
 function MeasurementStudySet(payload, context) {

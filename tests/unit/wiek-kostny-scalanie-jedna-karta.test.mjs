@@ -503,6 +503,21 @@ describe('wiek kostny karty po scaleniu', () => {
     }
   });
 
+  it.each([undefined, 'm-review-a-106'].flatMap(uid => [[uid, 'bez zmian', null, [9, 106]], [uid, 'skasowany', {boneAgeYears: null}, uid ? null : [9, 106]], [uid, 'poprawiony na 9,5', {boneAgeYears: 9.5}, 'spór']]))('dawny pomiar (%s) i jego kopia wpisana ponownie w drugiej karcie, wynik w pierwszej %s', async (uid, _co, zmiana, wynik) => {
+    const s = await sejf(), wpisany = 'm-0f0e0d0c-1111-4222-8333-444444444444';
+    for (const odwrotnie of [false, true]) {
+      const a = await s.zapisz({m: 128, ctx: kontekst(dawna(9, 128)), rows: [wiersz(106, 9, {uid})], punkty: [punkt('ga', 106, null, {height: wzrost(106), dose: 0.03, ...(uid && {measurementUid: uid})})]}, 1);
+      const b = await s.zapisz({m: 131, ctx: kontekst(dawna(9, 131)), rows: [wiersz(106, 9, {uid: wpisany})]}, 2), [z, c] = odwrotnie ? [a, b] : [b, a];
+      if (zmiana) await s.popraw(a, 106, zmiana);
+      await s.v.mergePatients(z, c);
+      const w = await s.badanie(c, 137), wiersze = (await s.glowa(c)).advanced.data.measurements.filter(r => r.ageMonths === 106);
+      expect(Array.isArray(w) ? w.slice(0, 2) : w).toEqual(wynik);
+      expect(wiersze.map(r => r.uid)).toContain(wpisany);
+      // Poprawka nadaje własny numer pomiarowi bez numeru. Dwa takie numery to dwa pomiary, każdy ze swoją wartością.
+      if (_co !== 'poprawiony na 9,5') expect(wiersze).toHaveLength(zmiana && !uid ? 2 : 1);
+    }
+  });
+
   it.each([[false], [true]])('dwa takie same pomiary jednego miesiąca: punkt GH idzie do tego, z którym połączył się jego pomiar (odwrotna kolejność: %s)', async odwrotnie => {
     const w = (uid, lata, uwaga) => wiersz(130, lata, {uid, height: 132.5, weight: 28, ...(uwaga && {arrowEnabled: true, arrowComment: 'uwaga'})});
     const s = await sejf(), rows = [w('m-review-a1', null, true), w('m-review-a2', 9, true)], c = await s.zapisz({m: 142, rows: odwrotnie ? rows.reverse() : rows}, 2);

@@ -6,8 +6,8 @@ import { readFileSync } from 'node:fs';
 // the visit's bone age from the one shared rule. A measurement corrected or removed in the
 // chart, or accepted from the database when a visit is saved, takes its study along.
 // Reviewed in the readable fragment.
-const base = '9972f631d43f082f5e9990747043daad2919b8eb372331742ffc0d194dd71968';
-const integrated = '1413b64ae93c9cbc14e7966390fc65b4910d1c0f743e586d92f22de7ea9bdea5';
+const base = 'f55e8a0d5179587bce9abc477761f3ef3db98388f6140f0bb6e25fe7646464d4';
+const integrated = 'f7d459d69ae778b4a1c6a31abc10d9f6e1139297e447bbc6033f7d30740d36aa';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./wiek-kostny-odczyt-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'P-WIEK-KOSTNY-ODCZYT';
@@ -59,9 +59,10 @@ const stage=study&&visit?v.VildaPubertyAssessment?.gonadalContext?.(payload.user
 if(stage?.usableForGrowth===true)Object.assign(ctx,{tannerStage:stage.stage,tannerKind:stage.kind,tannerAtAgeMonths:stage.ageMonths});
 `],
   // The patient's lists of measurements with an undated value outlive a visit saved without them, and a merge of two records.
+  // The merge reads the other record as it was (`e`): there its points and its rows still name each other.
   ['  const kontekst=BAK_kontekst(t)||BAK_kontekst(e),wynik=BAK_legacyNo(t,e,Ba1);\n',
     '  const kontekst=MeasurementStudyKept(t,e),wynik=BAK_legacyNo(t,e,Ba1);\n'],
-  ['(n[c]=JSON.parse(JSON.stringify(r[c])))});return{payload:n,stats:o}}', '(n[c]=JSON.parse(JSON.stringify(r[c])))});MeasurementStudyMerge(n,t,r,o);return{payload:n,stats:o}}'],
+  ['(n[c]=JSON.parse(JSON.stringify(r[c])))});return{payload:n,stats:o}}', '(n[c]=JSON.parse(JSON.stringify(r[c])))});MeasurementStudyMerge(n,t,e,o);return{payload:n,stats:o}}'],
   // Rows accepted from the database, then the doctor's own correction and removal of a measurement.
   ['BpaKopie(e,p,[a,n]);p.forEach(function(c){', 'BpaKopie(e,p,[a,n]);MeasurementStudyAccept(e,p,a);p.forEach(function(c){'],
   // The visit from which the form was opened: a bone age removed there together with a change of its height, weight or
