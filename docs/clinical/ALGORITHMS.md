@@ -51115,8 +51115,8 @@ jak dotąd. Zgoda nie obejmuje propozycji z ograniczeń (plan, Z44).
 ## Leczenie otyłości — Saxenda włączona przed 18. urodzinami, wizyta po nich: zmiany bmiSDS nie policzono (P-OTYLOSC-SAXENDA-18, Z41, `vilda_auth_ui.js`, 2026-12-28)
 
 **Zmiana kliniczna: TAK.** Zmienia się wniosek, który widzi lekarz. Progi, 12 tygodni, dawki, liczenie BMI i bmiSDS oraz zapis danych się nie
-zmieniają. **Status: zaakceptowane klinicznie przez właściciela 2026-12-28 („Przyjmuję wszystkie trzy”).** Zakres zgody i trzy skutki do
-potwierdzenia: „Decyzja właściciela” na końcu wpisu.
+zmieniają. **Status: zaakceptowane klinicznie przez właściciela 2026-12-28 („Przyjmuję wszystkie trzy”).** Dwa szczegóły przyjął
+osobno tego samego dnia („Przyjmuję oba”). Zakres zgody: „Decyzja właściciela” na końcu wpisu.
 
 **Problem.** Przy Saxendzie włączonej w wieku 6–17 lat ChPL ocenia BMI albo Z-score BMI. Karta nie liczy bmiSDS od 18. urodzin, więc na wizycie po
 nich znała tylko BMI, a mimo to pisała „Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić”. Miesiąc wcześniej ten sam wynik
@@ -51196,11 +51196,12 @@ ani „kontynuować” tam, gdzie dotąd go nie było.
 zmiany bmiSDS nie policzono i próg BMI nieosiągnięty — „Próg BMI nieosiągnięty, zmiany bmiSDS nie policzono — ocenia lekarz” zamiast zalecenia
 odstawienia. Zgoda nie obejmuje spraw z planu, Z45 i Z46.
 
-**Do potwierdzenia przez właściciela.** Zgoda mówi „zamiast zalecenia odstawienia”. Trzy skutki nie były w niej nazwane wprost:
+**Uzupełnienie zgody, 2026-12-28 („Przyjmuję oba”).** Pierwsza zgoda mówiła „zamiast zalecenia odstawienia”. Właściciel przyjął osobno:
 - cykl zakończony (reguła 3, S18-10): nowy tytuł zastępuje „Cykl zakończony — odpowiedź była niewystarczająca wg ChPL”, a zakończony cykl
   zalecenia odstawienia nie miał;
-- pigułka „⚖️ ocenia lekarz”;
-- nowy tytuł także wtedy, gdy BMI wzrosło (S18-2).
+- pigułka „⚖️ ocenia lekarz”.
+
+W tym samym pytaniu podano, że nowy tytuł pojawia się także wtedy, gdy BMI wzrosło (S18-2).
 
 **Wdrożenie i cofnięcie.** Zmiana działa od razu, bez przełącznika. Cofnięcie to wycofanie PR z nowymi numerami wersji; danych nie trzeba poprawiać.
 
