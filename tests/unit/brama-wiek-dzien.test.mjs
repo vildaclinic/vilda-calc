@@ -2,9 +2,12 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { applyMeasurementAgeDayVaultDelta, restoreMeasurementAgeDayVaultBaseline } from '../../tools/measurement-age-day-vault-delta.mjs';
+import { restoreCardReadPlanVaultBaseline } from '../../tools/odczyt-plan-vault-delta.mjs';
+import { restoreMeasurementMergeVaultBaseline } from '../../tools/laczenie-pomiarow-vault-delta.mjs';
+import { applySessionRestoreVaultDelta, restoreSessionRestoreVaultBaseline } from '../../tools/session-restore-vault-delta.mjs';
+import { restoreBoneAgeReadVaultBaseline } from '../../tools/wiek-kostny-odczyt-vault-delta.mjs';
 import { restoreMeasurementTwoWindowsVaultBaseline } from '../../tools/measurement-two-windows-vault-delta.mjs';
 import { restoreMeasurementRemovedVaultBaseline } from '../../tools/measurement-removed-vault-delta.mjs';
-import { applySessionRestoreVaultDelta, restoreSessionRestoreVaultBaseline } from '../../tools/session-restore-vault-delta.mjs';
 import { sprzatnij, urzadzenie, wytnijFunkcje, zrodlo } from './sesja-zapisu-uprzaz.mjs';
 
 // P-BRAMA-WIEK-DZIEN (docs/clinical/ALGORITHMS.md, decyzje właściciela 2026-12-22 i 2026-12-23): okno „Ktoś inny zmienił
@@ -925,30 +928,32 @@ describe('P-BRAMA-WIEK-DZIEN • treść okna', () => {
 describe('P-BRAMA-WIEK-DZIEN • warstwa sejfu', () => {
   const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
   const digest = value => createHash('sha256').update(value).digest('hex');
-  // Nad tą warstwą leżą późniejsze: P-BRAMA-DWA-OKNA i P-BRAMA-USUNIETY.
-  const current = read('vilda_vault.js');
-  const published = restoreMeasurementTwoWindowsVaultBaseline(restoreMeasurementRemovedVaultBaseline(current));
+  const published = read('vilda_vault.js');
+  // Nad tą warstwą leżą późniejsze: P-LACZENIE-POMIAROW, P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT,
+  // P-BRAMA-DWA-OKNA i P-BRAMA-USUNIETY.
+  const vault = restoreMeasurementMergeVaultBaseline(restoreCardReadPlanVaultBaseline(restoreBoneAgeReadVaultBaseline(
+    restoreMeasurementTwoWindowsVaultBaseline(restoreMeasurementRemovedVaultBaseline(published)))));
   const native = source => source.slice(source.indexOf('BEGIN VILDA CLINICAL WORKSPACE NATIVE V1'),
     source.indexOf('END VILDA CLINICAL WORKSPACE NATIVE V1'));
   it('odtwarza poprzedni obraz bajt w bajt i odrzuca zmienione wejście', () => {
-    const base = restoreMeasurementAgeDayVaultBaseline(published);
-    expect(digest(published)).toBe('1d59720cccaa23b32260100bd3d5f601a4411b339f3dc7a3876ea5128486a1c6');
+    const base = restoreMeasurementAgeDayVaultBaseline(vault);
+    expect(digest(published)).toBe(JSON.parse(read('runtime/clinical-workspace-v1/manifest.json')).publicVaultSHA256);
     expect(digest(base)).toBe('1477a8f3d50b6040fbd6299dc8cddcaef5750c5f260a4a1b9507667077783cc4');
     expect(base).not.toContain('P-BRAMA-WIEK-DZIEN');
     expect(base).toContain('P-ZGODNA-KOPIA');
-    expect(native(published)).toBe(native(base));
+    expect(native(vault)).toBe(native(base));
     expect(native(base).length).toBeGreaterThan(1000);
-    expect(applyMeasurementAgeDayVaultDelta(base)).toBe(published);
+    expect(applyMeasurementAgeDayVaultDelta(base)).toBe(vault);
     expect(restoreMeasurementAgeDayVaultBaseline(base)).toBe(base);
-    expect(published.split(read('tools/measurement-age-day-vault.fragment.txt'))).toHaveLength(2);
-    expect(() => applyMeasurementAgeDayVaultDelta(published)).toThrow();
-    expect(() => restoreMeasurementAgeDayVaultBaseline(published + '\n')).toThrow();
+    expect(vault.split(read('tools/measurement-age-day-vault.fragment.txt'))).toHaveLength(2);
+    expect(() => applyMeasurementAgeDayVaultDelta(vault)).toThrow();
+    expect(() => restoreMeasurementAgeDayVaultBaseline(vault + '\n')).toThrow();
   });
 
-  it('łańcuch warstw zdejmuje ją po późniejszych i nakłada przed nimi', () => {
-    const base = restoreSessionRestoreVaultBaseline(current);
+  it('łańcuch warstw nakłada ją i zdejmuje', () => {
+    const base = restoreSessionRestoreVaultBaseline(published);
     expect(digest(base)).toBe('bbdd6e0c1e53df91647d7a2bc67ee8978aaa536b1d6404612afc784058191c29');
-    expect(restoreSessionRestoreVaultBaseline(restoreMeasurementAgeDayVaultBaseline(published))).toBe(base);
-    expect(applySessionRestoreVaultDelta(base)).toBe(current);
+    expect(restoreSessionRestoreVaultBaseline(restoreMeasurementAgeDayVaultBaseline(vault))).toBe(base);
+    expect(applySessionRestoreVaultDelta(base)).toBe(published);
   });
 });

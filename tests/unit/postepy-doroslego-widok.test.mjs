@@ -106,10 +106,13 @@ describe('P-POSTEPY widok — nic nie pojawia się bez pokrycia w modelu', () =>
       .not.toContain('stroke-dasharray="2 3"');
   });
 
-  it('stopka nazywa założenie kotwicy nominalnej', () => {
+  it('stopka mówi, że znany jest tylko najwcześniejszy termin oceny', () => {
+    // Z32 (2026-12-23): zdanie o „nominalnym czasie zwiększania dawki” i „braku daty w rekordzie” było nieprawdą — datę
+    // dojścia do 3,0 mg niosą wpisy. Tu jest samo Włączenie bez dawki, więc zostaje schemat ChPL: 4 + 12 tygodni.
     const h = html({ wiekLat: 47, lek: 'Saxenda', pomiary: SERIA_REDUKCJA, punktyLeczenia: [WLACZENIE(SERIA_REDUKCJA[0])] });
-    expect(h).toContain('nominalnym czasie zwiększania dawki');
-    expect(h).toContain('4 tyg.');
+    expect(h).toContain('Punkt oceny wg ChPL: najwcześniej 30.04.2026, 16. tydzień leczenia — po 12 tyg. stosowania dawki 3,0 mg.');
+    expect(h).toContain('zwiększanie dawki wg ChPL (0–4 tydz.)');
+    expect(h).not.toContain('nominalnym');
   });
 
   it('bez punktu „Włączenie" widok nie rysuje ani znacznika ChPL, ani pasa titracji (audyt F1)', () => {

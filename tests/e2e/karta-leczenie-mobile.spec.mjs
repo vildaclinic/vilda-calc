@@ -38,7 +38,8 @@ test.describe('Karta pacjenta — zakładka „Leczenie” i pasek leczenia (tel
     const pasek = page.getByRole('button', { name: 'Leczenie otyłości — Wegovy: otwórz zakładkę Leczenie' });
     await expect.poll(() => geometriaPaska(pasek).then((g) => g.dwieLinie)).toBe(true);
     const g = await geometriaPaska(pasek);
-    expect(g).toEqual(expect.objectContaining({ wartosci: '2,4 mg · 20 tyg. · BMI −8,6%', pominiete: 0, pigulka: '⏳ oceń po 12 tyg.',
+    // P-OCENA-OD-DAWKI (Z32): pigułka podaje datę, jest więc dłuższa i na telefonie odpada ostatnia wartość (BMI −8,6%, jest w „Przeglądzie”).
+    expect(g).toEqual(expect.objectContaining({ wartosci: '2,4 mg · 20 tyg.', pominiete: 1, pigulka: '⏳ oceń od 02.02.2027',
       wylewa: false, strzalka: true, strzalkaWPionie: true, idz: false }));
     expect(g.czcionka).toBeGreaterThanOrEqual(12.8);
     expect(g.wysokosc, 'dwie linie, nie trzy').toBeLessThanOrEqual(82);
@@ -101,7 +102,7 @@ test.describe('Karta pacjenta — zakładka „Leczenie” i pasek leczenia (tel
       expect(g).toEqual(expect.objectContaining({ wylewa: false, strzalka: true, idz: false }));
       expect(g.czcionka).toBeGreaterThanOrEqual(12.8);
     }
-    await expect(paski(page).nth(0).locator('.vilda-kl-pigulka')).toHaveText('⏳ oceń po 12 tyg.');
+    await expect(paski(page).nth(0).locator('.vilda-kl-pigulka')).toHaveText('⏳ oceń od 02.02.2027');
     expect(await bezPrzewijaniaWBok(page)).toBe(true);
 
     const bez = await zapisz(page, BEZ);
@@ -111,6 +112,29 @@ test.describe('Karta pacjenta — zakładka „Leczenie” i pasek leczenia (tel
     await expect(page.locator('.vilda-kl-pasek')).toHaveCount(0);
     await expect(page.locator('.vilda-patient-tab[data-tab="leczenie"]')).toHaveCount(1);
     expect(await bezPrzewijaniaWBok(page)).toBe(true);
+  });
+
+  // P-OCENA-OD-DAWKI (Z32): najdłuższe nowe pigułki. Pigułka nie odpada nigdy, więc musi się zmieścić sama.
+  test('KLM-3a pigułki „oceń teraz (od …)” i „niższa dawka — ocenia lekarz” mieszczą się w pasku, także przy 320 px', async ({ page }) => {
+    test.setTimeout(150_000);
+    await otworz(page);
+    const [w, k] = O1.obesityTherapyPoints, wpis = (id, dateISO, ageMonths, weight, dose) => ({ ...k, id, dateISO, ageYears: 17, ageMonths, weight, dose });
+    for (const [punkty, pigulka] of [
+      [[{ ...w, dateISO: '2026-01-05', ageYears: 17, ageMonths: 0 }, wpis('t-1', '2026-06-09', 6, 90.5, '2,4 mg'), wpis('t-2', '2026-07-20', 7, 90, '2,4 mg')], '⏳ oceń teraz (od 01.09.2026)'],
+      [[{ ...w, dateISO: '2026-01-05', ageYears: 17, ageMonths: 0 }, wpis('n-1', '2026-03-30', 3, 90.5, '1,7 mg'), wpis('n-2', '2026-11-10', 11, 90, '1,7 mg')], '⚖️ niższa dawka — ocenia lekarz'],
+    ]) {
+      const pid = await zapisz(page, { ...O1, obesityTherapyPoints: punkty });
+      for (const width of [393, 320]) {
+        await page.setViewportSize({ width, height: 800 });
+        await karta(page, pid);
+        const pasek = page.getByRole('button', { name: 'Leczenie otyłości — Wegovy: otwórz zakładkę Leczenie' });
+        await expect.poll(() => geometriaPaska(pasek).then((g) => g.wylewa), { message: `${pigulka} przy ${width} px` }).toBe(false);
+        const g = await geometriaPaska(pasek);
+        expect(g).toEqual(expect.objectContaining({ pigulka, wylewa: false, strzalka: true }));
+        expect(g.czcionka).toBeGreaterThanOrEqual(12.8);
+        expect(await bezPrzewijaniaWBok(page)).toBe(true);
+      }
+    }
   });
 
   // P-GH-WZNOWIENIE, część 1: GR1 na telefonie — pasek aktywny w dwóch liniach, „kurs 2 z 2”, dwa pasy GH na siatkach.

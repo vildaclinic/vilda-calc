@@ -149,10 +149,10 @@
   }
   function showResumeNotice() {
     if (!pendingResumeNotice || w.VildaHomeGabinet?.isAvailable?.() === false) return;
-    const {valid, message} = pendingResumeNotice;
+    const {valid, message, czas = 9000} = pendingResumeNotice;
     pendingResumeNotice = null;
     if (!valid()) return;
-    const toast = w.VildaDymek?.pokaz(message, {ton: 'info', czas: 9000});
+    const toast = w.VildaDymek?.pokaz(message, {ton: 'info', czas});
     if (toast?.dataset) toast.dataset.visitComparison = '1';
   }
   for (const event of ['vildaProAccessChanged', 'vilda:auth-boot-settled', 'vilda:home-screen-changed']) {
@@ -201,6 +201,46 @@
     }
     return draft.length ? ' W szkicu ' + draft.join(' i ') + ', w historii ' + saved.join(' i ') + '.' : '';
   }
+  // P-WIZYTA-F5-DWA-OKNA: the version a new visit was opened from can be corrected, for example
+  // in another window, before the draft's first save. Without a reload the vault then compares
+  // both records and the doctor decides (VisitFirstHead, Bb6), so a reload must not end the visit
+  // either. The same rev and change time with other contents proves nothing and stays refused,
+  // as in the vault. The vault also needs the source data the form was opened with. A correction made
+  // on another page of this tab can already have replaced them (vilda_baseline_pacjenta.js, for example on
+  // the renal calculator page). The vault would then take the old values in the form for the doctor's own
+  // change and undo the correction without a question. Contents of another visit, or written after the source
+  // version last changed, are therefore refused. Both times come from the record itself, so another device's
+  // clock does not matter. Missing data is no proof of a replacement: correctedSource asks for it separately.
+  function openingDataReplaced(value, source) {
+    const opened = w.lastLoadedData, visit = opened?.visit;
+    return !!visit && !!source?.visitId && (visit.patientId !== value.patientId || visit.visitId !== source.visitId ||
+      !!value.sourceUpdatedAtISO && opened._contentAtISO > value.sourceUpdatedAtISO);
+  }
+  // The current version itself is refused as well: its values cannot show what was corrected.
+  async function correctedSource(scope, value, source) {
+    const opened = w.lastLoadedData;
+    if (!value.sourceUpdatedAtISO || !source?.visitId || source.snapshotId !== value.sourceSnapshotId || hasVisitConflict(source) ||
+      (source.rev || 0) === value.sourceRevision && (source.updatedAtISO || source.savedAtISO) === value.sourceUpdatedAtISO ||
+      !opened?.visit || openingDataReplaced(value, source)) return null;
+    // Copies: the vault may identify a displayed row by its stored archive instead of the displayed contents.
+    const [before, now] = await Promise.all([opened, source.payload].map(item =>
+      scope.vault.visitContentDigest(JSON.parse(JSON.stringify(item)))));
+    return before === now ? null : opened;
+  }
+  // Both notices must also be true when the doctor typed nothing or the visit is already saved.
+  const changedSinceOpened = 'Po otwarciu nowej wizyty zmieniono wcześniejsze dane tego pacjenta, na przykład w innym oknie albo na innym urządzeniu. ' +
+    'Nowa wizyta nie jest jeszcze zapisana. Jeśli jej zapis cofnąłby zmieniony pomiar, aplikacja zapyta, którą wersję zachować. ' +
+    'O inne zmienione dane, na przykład punkty leczenia GH, nie zapyta.';
+  const resumeNoticeTime = 20000;
+  // A refused draft can no longer be saved. Its values stay on screen until the doctor leaves it.
+  let draftRefused = false;
+  function keepRefusedDraft(patientId, valid, warning) {
+    draftRefused = true;
+    pendingResumeNotice = {valid, czas: resumeNoticeTime, message: warning + ' Formularz w zakładce „Analiza” jest tylko do odczytu. ' +
+      'Jeśli są w nim wpisy, których nie ma w historii wizyt, zanotuj je, zanim otworzysz aktualną wersję lub zamkniesz kartę.'};
+    showResumeNotice();
+    d.dispatchEvent(new w.CustomEvent('vilda:home-encounter-resumed', {detail: {patientId, refused: true}}));
+  }
   async function resumeEncounter(event) {
     const intents = w.VildaUiIntents, raw = intents?.peek(resumeKind);
     const pid = selected(), scope = owner(pid);
@@ -216,7 +256,12 @@
       return live?.visit?.patientId === pid && live.visit.visitId === visitId &&
         live._vildaVisitDraft?.base === base && live._vildaVisitDraft?.copy === copy;
     };
-    if (!raw) return checkRestoredDate(scope, form, valid);
+    if (!raw) {
+      // The refusal below ended the intent. The next reload still shows the kept draft.
+      if (w.sessionStorage.getItem(historicalFlag) !== '1') return checkRestoredDate(scope, form, valid);
+      if (!draftRefused) keepRefusedDraft(pid, valid, 'Nie wznowiono otwartej wizyty.');
+      return;
+    }
     restoringIntent = scope;
     try {
       const ticket = await intents.open(resumeKind, raw, valid);
@@ -248,9 +293,13 @@
       // Older versions kept the revision but no archive digest. Never infer
       // that missing proof from today's vault row or the restored form.
       const sameDraft = matchesDraft(value, form);
-      const verified = available && sameVersion && value.contentDigest && sameDraft &&
-        await sameContent(scope, value.snapshotId ? target : source, value.contentDigest);
+      const unchanged = available && sameVersion && value.contentDigest && sameDraft &&
+        !(firstWrite && openingDataReplaced(value, source)) && await sameContent(scope, value.snapshotId ? target : source, value.contentDigest);
       if (!ticket.current()) return;
+      const opened = !unchanged && firstWrite && available && usableProfile && !target && value.contentDigest && sameDraft &&
+        await correctedSource(scope, value, source);
+      if (!ticket.current()) return;
+      const verified = unchanged || !!opened;
       if (!verified) {
         try {
           w.sessionStorage.setItem(historicalFlag, '1');
@@ -265,22 +314,22 @@
           : sameVersion && !sameDraft
             ? 'Nie można potwierdzić wersji kopii roboczej. Porównaj szkic z historią i otwórz aktualną wizytę przed edycją.'
             : 'Zapis wizyty uległ zmianie. Otwórz aktualną wersję z historii przed edycją.';
-        const message = warning + measurementDifference(form, target);
-        pendingResumeNotice = {valid, message};
-        showResumeNotice();
+        keepRefusedDraft(pid, valid, warning + measurementDifference(form, target));
         return;
       }
       // The form data stay as restored. Reopening the canonical snapshot here
       // would silently overwrite the clinician's edits.
       const model = w.VildaHomeVisitComparisonModel, basis = source || target;
+      // A corrected source is not what this form was opened with.
+      const origin = opened || (target || source)?.payload;
       working = Object.assign(scope, {mode: value.mode, resumed: true, draftId:value.draftId, contentDigest:value.contentDigest, openedAtISO: value.openedAtISO || null,
         growthReview: (target || source)?.payload?.growthHistoryReviewRequired === true,
         visitId: value.visitId, date: form.visit.clinicalDateISO, visitConflict:hasVisitConflict(target), profileRevisionId:value.profileRevisionId,
         dateCertain: !editing || !!model.clinicalDate(target), snapshotId: value.snapshotId, revision: value.revision,
         baseSnapshotId: value.sourceSnapshotId, baseRevision: value.sourceRevision, baseUpdatedAtISO: value.sourceUpdatedAtISO || null,
-        bisphos: (target || source)?.payload?.bisphos || null,
-        archivedIntake: JSON.stringify((target || source)?.payload?.intake?.history ?? null),
-        inheritedIntake: editing ? null : inheritedIntakeRows(source?.payload),
+        bisphos: origin?.bisphos || null,
+        archivedIntake: JSON.stringify(origin?.intake?.history ?? null),
+        inheritedIntake: editing ? null : inheritedIntakeRows(opened || source?.payload),
         sourceSnapshotId: basis?.visitId ? basis.snapshotId : null, sourceMeasurementDate: model.measurementDate(basis),
         sourceDownSyndrome: form.clinical?.downSyndrome === true, sourceDiagnosisCode: w.VildaDsSource?.diagnosisCode?.(form),
         savedAtISO: basis?.savedAtISO || null, patientName: [form.user?.firstName, form.user?.lastName].filter(Boolean).join(' ')});
@@ -312,6 +361,12 @@
         if (api?.sameVisitArchiveContent?.(accepted, target.payload)) {
           rememberOpenedForm(working);
         }
+      }
+      if (opened) {
+        // Another panel can hide Start until after the first save, and then the notice would be false.
+        pendingResumeNotice = {valid: () => working === scope && active(pid) && !Number.isInteger(scope.revision),
+          czas: resumeNoticeTime, message: changedSinceOpened};
+        showResumeNotice();
       }
       d.dispatchEvent(new w.CustomEvent('vilda:home-encounter-resumed', {detail: {patientId: pid}}));
     } catch (_) { /* Unavailable or changing vault: the form remains read-only. */ }
@@ -950,6 +1005,8 @@
   }
   function saved(patientId, snapshotId, visitId, revision, payload, menuTicket, committedDigest) {
     if (!active(patientId) || !snapshotId || working.visitId !== visitId) return;
+    // DocPro can save the visit while the hidden Start still says that it is unsaved.
+    clearResumeNotice();
     if (payload?.visit?.visitId === visitId && payload.visit.patientId === patientId) {
       working.bisphos = payload.bisphos || null;
       working.archivedIntake = JSON.stringify(payload.intake?.history ?? null);
@@ -1702,15 +1759,22 @@
     }
     // Archive the previous visit's current measurement using the same clinical
     // rules as the native new-visit action, including bone age and GH markers.
+    const bone = w.VildaBoneAge, closed = bone.closedVisit(previous);
     w.VildaDataImportExport._ensureCurrentMeasurementInHistory(previous);
-    const bone = w.VildaBoneAge, known = bone.readPayload(previous), enteredBone = bone.readPayload(payload);
-    if (payload.advanced && (known.current || known.last)) {
-      const context = {version:1, current:enteredBone.current, last:enteredBone.last || known.current || known.last};
+    // P-WIEK-KOSTNY-ODCZYT: the same end of the previous visit as in a new visit of the main form. Which rows only copy an
+    // undated value was read before this visit joined them.
+    const known = w.VildaGrowthMode?.free?.() ? bone.readPayload(previous) : closed, enteredBone = bone.readPayload(payload);
+    if (payload.advanced && (known.current || known.last || known.undated)) {
+      const rule = w.VildaTempoWzrastania;
+      let context = {...enteredBone, version:1, current:enteredBone.current, last:enteredBone.last || known.current || known.last};
+      // P-WIEK-KOSTNY-ODCZYT: the list of rows that hold an undated value stays with the patient.
+      context = rule?.zachowajBezDaty?.(known, context) || context;
       payload.advanced.boneAgeContext = context;
       payload.advanced.boneAgeYears = bone.currentYearsFor(payload.advanced, payload.user.age * 12 + (payload.user.ageMonths || 0));
       if (!payload.advanced.data) payload.advanced.data = {};
       payload.advanced.data.boneAgeContext = context;
-      payload.advanced.data.boneAgeMonths = Math.round((context.current || context.last).years * 12);
+      const latest = context.current || context.last;
+      payload.advanced.data.boneAgeMonths = latest ? Math.round(latest.years * 12) : null;
     }
     const prior = previous.advanced?.data?.measurements;
     if (prior?.length) {

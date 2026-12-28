@@ -164,7 +164,8 @@ test('zakończony cykl bez odpowiedzi i przed oknem: tytuł mówi o zakończonym
   ({ panel } = await karta(page, przedOknem));
   w = await werdykt(panel);
   expect(w.tytul).toBe('Cykl zakończony przed oknem oceny');
-  expect(w.opis.startsWith('Cykl zakończony 23.02.2024 — ocena na dzień Zakończenia, bez zaleceń na dziś.')).toBe(true);
+  // P-OCENA-OD-DAWKI (Z32): najpierw powód z dawki we wpisach; oceny na dzień Zakończenia tu nie ma, więc zdanie o niej nie wspomina.
+  expect(w.opis).toMatch(/^Dawka 3,0 mg we wpisach od 12\.01\.2024 \(6 tyg\.\), a ChPL ocenia nie wcześniej niż w 16\. tydz\. leczenia .* Cykl zakończony 23\.02\.2024 — bez zaleceń na dziś\.$/);
 });
 
 test('telefon (390 px): karta z historią cykli i przełącznik bez poziomego przewijania', async ({ page }) => {

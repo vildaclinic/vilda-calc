@@ -1,15 +1,15 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-// P-BRAMA-DWA-OKNA. The outermost public vault layer, applied after P-BRAMA-WIEK-DZIEN: the
-// question before a save (P14) also covers a measurement corrected both in the form and
+// P-BRAMA-DWA-OKNA. A public vault layer applied after P-WIEK-KOSTNY-ODCZYT: the question
+// before a save (P14) also covers a measurement corrected both in the form and
 // elsewhere. Accepting takes from the record only the values changed there.
-const base = '1d59720cccaa23b32260100bd3d5f601a4411b339f3dc7a3876ea5128486a1c6';
-const integrated = '67ccc66084808b0fc09fc98f16a693766e3edf6ef2b82a5e4fa02b2e3070ffdc';
+const base = '01ec0471cd2c16c1592ceaaf61071ed6546e5c5caadd85a2566fb77b27531aba';
+const integrated = '9b72c0831378fbb0b284a1aef2836deffb3b617ba0e978dddc7d169cb3bf038f';
 const marker = 'P-BRAMA-DWA-OKNA';
 const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
 const fragment = read('./measurement-two-windows-vault.fragment.txt');
-// The rule for a changed key in the previous layer: from its description to the next one.
+// The rule for a changed key in P-BRAMA-WIEK-DZIEN: from its description to the next one.
 const previous = /\/\/ A correction can also change the key of a row[^]*?(?=\/\/ A row found by MeasurementFormerKey)/
   .exec(read('./measurement-age-day-vault.fragment.txt'))[0];
 const hash = source => createHash('sha256').update(source).digest('hex');
@@ -51,6 +51,10 @@ const edits = [
     'if(!answered){i.splice(0,i.length,...MeasurementUnanswered(i));if(!i.length&&!y.length)return null}\n'],
   // Two rows can share the key: the question named one of them.
   ['if(c.rodzaj==="zmieniony"){let p=-1;for(let w=0;w<y.length;w+=1)', 'if(c.rodzaj==="zmieniony"){let p=y.indexOf(c.wZapisie);for(let w=0;p<0&&w<y.length;w+=1)'],
+  // The bone age (P-WIEK-KOSTNY-ODCZYT) then follows the same one of them.
+  ['      qe(payload.advanced).find(old => old && old.ghSync !== true && Bb7(old) === Bb7(wZapisie)); // the row replaced below\n',
+    '      qe(payload.advanced).filter(old => old && old.ghSync !== true && Bb7(old) === Bb7(wZapisie))\n' +
+    '        .sort((a, b) => (b === wZapisie) - (a === wZapisie))[0]; // the row replaced below\n'],
 ];
 
 function transform(source, reverse) {

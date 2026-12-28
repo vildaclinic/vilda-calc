@@ -269,7 +269,7 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     Zachowaj dzień oraz pochodzenie obserwacji. Rozbieżne dane tego samego
     pomiaru wymagają sprawdzenia przed zapisem. Nie łącz niezależnych wpisów
     na podstawie ich wartości. Nadal obowiązują pkt 33 i P-PRO-HISTORY.
-    **Jedyny wyjątek (K13, decyzja właściciela z 2026-12-22).** „Zastosuj dane”
+    **Pierwszy wyjątek (K13, decyzja właściciela z 2026-12-22).** „Zastosuj dane”
     w oknie „Zaawansowane obliczenia wzrostowe” Gabinetu łączy poprawiany albo
     usuwany wiersz z jego kopią w „Szacowanym spożyciu energii” bez
     identyfikatora. Warunki obowiązują razem. Lekarz widzi przed kliknięciem,
@@ -285,6 +285,16 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     z nim w tej samej wizycie, a gdy nie jest pewna, zostaje bez zmian. Wcześniej
     zapisanych wizyt nie poprawiaj (P-PARA-POMIARU w ALGORITHMS.md).
     Odczytu, synchronizacji ani otwarcia nowej wizyty wyjątek nie obejmuje.
+    Drugi wyjątek dotyczy okna „Szacowane spożycie energii” (decyzja właściciela
+    z 2026-12-24, P-SPOZYCIE-OKNO w ALGORITHMS.md). Lekarz wpisuje w nim pomiar,
+    którego okno nie pokazało. We „Wzrastaniu” tej samej wizyty jest już pomiar
+    z tym samym wiekiem w miesiącach, wzrostem i masą. Zostaje wtedy jeden.
+    Masa wpisana do samego wzrostu go uzupełnia. Różne wartości zostają osobnymi
+    pomiarami. Nie dotyczy to punktów GH.
+    Granica: dotyczy to tylko pomiarów, które pojawiają się w tabeli spożycia przy
+    tym dodaniu, czyli nowego pacjenta. Gdy wizyta ma już wczytaną historię
+    spożycia (także pustą), ten sam pomiar zostaje dwa razy. Zmieni to osobna,
+    przyjęta zmiana: okno od razu pokaże pomiary z „Wzrastania”.
     Szczegóły są w sekcjach „K13” i „K13 w Karcie pacjenta” przy P-PRO-HISTORY
     w ALGORITHMS.md. Różnicę kopii w wizycie osoby dorosłej opisuje
     pkt 40.
@@ -348,7 +358,7 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     Pokazuje obie wersje z dniem. Wstęp nazywa inne okno, inne urządzenie
     i synchronizację. Pytaj wyłącznie, gdy zapis cofnąłby taką zmianę. Własna
     zmiana lekarza, wiek policzony na nowo z daty urodzenia i punkt GH nie dają
-    pytania (wyjątek: pkt 44). Dzień dopisany do pomiaru bez dnia zachowaj bez pytania. „Przyjmij
+    pytania (wyjątek: pkt 46). Dzień dopisany do pomiaru bez dnia zachowaj bez pytania. „Przyjmij
     dane z bazy” bierze tylko to, co zmieniono gdzie indziej: własna poprawka masy
     zostaje przy przyjęciu cudzego dnia, także razem z cudzym wzrostem, a okno
     pokazuje pomiar, który zostanie zapisany. Wartości z dwóch wersji łącz tylko
@@ -362,7 +372,7 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     dają pytania. Pomiar, któremu poprawka nadała identyfikator, łącz z dawnym
     tylko wtedy, gdy możliwa jest dokładnie jedna para. Przy dwóch pomiarach
     o jednej tożsamości nie porównuj wieku ani dnia i żadnego nie zastępuj. Różne
-    wartości tego samego pomiaru poprawione w dwóch oknach opisuje pkt 44.
+    wartości tego samego pomiaru poprawione w dwóch oknach opisuje pkt 46.
     Zapis wizyty, której formularza nie widać (wyniki z „Jednostek
     lab.”, „Zapisz zmiany” z menu nad innym narzędziem, wpis do wizyty z okna
     przypomnień albo z Karty otwartej lupą), nigdy nie otwiera pytania i niczego nie
@@ -374,7 +384,62 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     odpowiedź. Po niej aplikacja wykonuje wybraną czynność tylko wtedy, gdy
     formularz nie ma nic niezapisanego.
     Reguła: P-BRAMA-WIEK-DZIEN w ALGORITHMS.md.
-44. **Ten sam pomiar poprawiony w dwóch oknach (24.12.2026).** Decyzja
+43. **Takie same pomiary przy łączeniu kart w PRO (24.12.2026).** Decyzje
+    właściciela: „Sztuka za sztukę”, „Tak, łącz takie same” i „Łącz też takie kopie”.
+    To wyjątek od pkt 34 i 38, tylko dla dawnych pomiarów, które nie dostały
+    identyfikatora przy wpisaniu.
+    Przy łączeniu dwóch kart jednej osoby jeden taki pomiar łączy się z najwyżej
+    jednym takim samym z drugiej karty. Identyfikator nadany w „Sprawdź pomiary” albo przy
+    odczycie zgodnej kopii znaczy tyle, co jego brak. Dawny pomiar łączy się też
+    z taką samą kopią wpisaną ponownie lub poprawioną i przejmuje jej identyfikator.
+    Dwa różne identyfikatory nadane przy wpisaniu lub poprawce to nadal dwa pomiary.
+    Punkt leczenia GH, historia spożycia i bieżący pomiar muszą po połączeniu wskazywać
+    pomiar, który został, także przy zapisie na wersji zmienionej w międzyczasie. Przy różnicy wartości, dnia, wieku kostnego albo komentarza
+    zostaw oba. Zapis z formularza otwartego przed scaleniem nie może usunąć wieku kostnego,
+    komentarza ani pomiaru ze wspólnej karty. Dawne wersje obu kart zostają
+    bez zmian. Kart połączonych przed tą zmianą nie poprawiaj.
+    Reguła: P-LACZENIE-POMIAROW w ALGORITHMS.md.
+
+44. **Odświeżenie strony przy niezapisanym wpisie (24.12.2026).** Decyzja
+    właściciela. Odświeżenie niczego nie rozstrzyga i nie ukrywa wpisu.
+    Gdy po otwarciu nowej wizyty poprawiono wizytę źródłową, przywróć nową
+    wizytę z pierwotną wersją jako podstawą. O zmienione pomiary zapyta zapis
+    (pkt 42). Nigdy nie podstawiaj bieżącej wersji: zapis cofnąłby wtedy cudzą
+    zmianę bez pytania. To samo grozi, gdy inna strona podmieniła już wczytane
+    dane na nową wersję albo na inną wizytę: wtedy też nie wznawiaj zapisu, nawet
+    gdy sama wizyta źródłowa się nie zmieniła. Bez pewnej podstawy oraz
+    przy korekcie zmienionej wizyty, zmianie kartoteki i wizycie już zapisanej lub
+    usuniętej do kosza nie wznawiaj zapisu. Pokaż wtedy formularz z wpisem i powód,
+    także po kolejnym odświeżeniu. Komunikat nie może twierdzić, że są niezapisane
+    wpisy, gdy tego nie sprawdzono: lekarz mógłby wpisać zapisaną wizytę drugi raz.
+    Nadal obowiązują pkt 14, 17, 18 i 19.
+    Reguła: P-WIZYTA-F5-DWA-OKNA w ALGORITHMS.md.
+45. **Korekta wieku kostnego w Historii (23.12.2026, decyzje właściciela a)–k)
+    w ALGORITHMS.md; szczegóły l)–u) przyjęte 24.12.2026).** W wersji PRO
+    „Edytuj” w Historii Karty pacjenta może zmienić albo usunąć także wiek kostny
+    pomiaru, na zasadach z pkt 26. Wiek kostny punktu
+    leczenia GH poprawia się przy punkcie (pkt 1 i 2). Wynik „ostatni znany”
+    w karcie jest kopią pomiaru: po korekcie, „Usuń pomiar” albo „Przyjmij dane
+    z bazy” zmienia się albo znika razem z nim. Dawną wartość bez daty badania
+    aplikacja przypisuje przy odczycie do pierwszego pomiaru z tą liczbą, a gdy
+    nie stoi przy żadnym, do wizyty, w której ją zapisano (decyzja k). To
+    założenie, więc oznaczaj je („daty badania nie zapisano”) i nie zapisuj go do
+    karty jako potwierdzonej daty. Kopii tej liczby nie zamieniaj w badania. Inny
+    pomiar wskazuje lekarz przyciskiem „To badanie jest z tego pomiaru” albo
+    wpisując wynik przy pomiarze; poprawka wieku albo daty pomiaru nie jest
+    potwierdzeniem. Dawna liczba, którą ma tylko bieżąca wizyta, jest zastępowana
+    nowym wynikiem jak każda inna wartość pola. Okno „+ Nowy pomiar” i „Scal
+    pacjentów” zachowują wiek, przy którym oznaczono wynik, i nie przypisują go
+    nowej wizycie. „Scal pacjentów” dopisuje do historii karty docelowej pomiar
+    ostatniej wizyty karty źródłowej, a pomiar, który ta karta już ma, tylko uzupełnia;
+    różnych wartości nie nadpisuje. Sama wizyta zostaje w karcie bez zmian. Zapis tej wiedzy to pole `undated`
+    w `advanced.boneAgeContext` (wartość, miesiąc zapisu, spis pomiarów z tą
+    liczbą, pierwszy z nich i pomiary wskazane). Pole jest dodatkowe:
+    starsze zapisy go nie mają i nadal się czytają, nowa wersja go nie usuwa. Odczyt
+    ani ostrzeżenie o dwóch różnych wartościach nie zmieniają zapisu; o wartości
+    rozstrzyga lekarz. Poprzednia treść wizyty nadal nie jest przechowywana (R-14).
+    Reguła: P-WIEK-KOSTNY-ODCZYT w ALGORITHMS.md.
+46. **Ten sam pomiar poprawiony w dwóch oknach (24.12.2026).** Decyzja
     właściciela z 2026-12-24. Gdy zapis zastąpiłby wzrost, masę, wiek albo dzień
     zmieniony gdzie indziej, zapytaj, zanim zapiszesz, także wtedy, gdy ten sam
     pomiar poprawiono w formularzu. W PRO dotyczy to też pomiaru z ostatniej
@@ -389,10 +454,12 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     wersji. Zapis bez widocznego formularza działa według pkt 42. Wiek kostny
     poprawiony inaczej w obu oknach to osobna, następna zmiana.
     Reguła: P-BRAMA-DWA-OKNA w ALGORITHMS.md.
-45. **Pomiar usunięty w drugim oknie (24.12.2026).** Decyzja właściciela
+47. **Pomiar usunięty w drugim oknie (24.12.2026).** Decyzja właściciela
     z 2026-12-24. Gdy formularz otwarto przed usunięciem i nadal ma ten pomiar,
     zapytaj, zanim zapis go przywróci. Podaj, co zrobi każdy przycisk. Bez
-    odpowiedzi lekarza niczego nie usuwaj. Gdy nie ma pewności, że to usunięcie,
+    odpowiedzi lekarza niczego nie usuwaj (wyjątek opisuje reguła). Z przyjętym
+    usunięciem znika badanie wieku kostnego, które ten pomiar powtarzał, jak po
+    „Usuń pomiar”. Gdy nie ma pewności, że to usunięcie,
     a nie poprawka albo wcześniejsza wizyta, nie pytaj i zostaw pomiar. Usunięty
     pomiar zostaje w historii wersji. Reguła: P-BRAMA-USUNIETY w ALGORITHMS.md.
 

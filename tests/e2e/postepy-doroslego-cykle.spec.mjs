@@ -87,7 +87,7 @@ test('CY-10: „Postępy” liczą od Włączenia bieżącego cyklu (Wegovy), be
   expect(t).toContain('Masa ciała na początku98,5 kg12.11.2024');
   expect(t).toContain('Masa ciała dzisiaj93,0 kg10.05.2025');
   // ChPL semaglutydu nie podaje progu ani terminu — żadnego znacznika oceny (dotąd: liraglutyd, 16. tydz.).
-  expect(t).not.toContain('nominalnym czasie zwiększania dawki');
+  expect(t).not.toContain('Punkt oceny wg ChPL:');
 
   const wykres = widoczny(page, '.vilda-pd-host svg.vilda-pd-svg-masa');
   await expect(wykres).toHaveCount(1);

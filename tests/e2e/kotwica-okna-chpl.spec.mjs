@@ -7,6 +7,8 @@ import { czekajNaPlanKonta } from '../support/sesja-czekanie.mjs';
 // OD WŁĄCZENIA liraglutydu, choć ChPL liczy te 12 tygodni od dawki podtrzymującej 3,0 mg/dobę
 // (4 tyg. zwiększania dawki → 16. tydzień od włączenia). Testy jednostkowe pilnują silnika;
 // ten test pilnuje tego, co lekarz naprawdę widzi na ekranie.
+// P-OCENA-OD-DAWKI (Z32): tygodnie liczą się od wpisu z dawką podtrzymującą. Tu 3,0 mg jest od Włączenia, więc termin nadal
+// wyznacza schemat z ChPL (16. tydzień, 27.04.2026); założenia „od nominalnego czasu zwiększania dawki” już nie ma.
 //
 // Dane pacjentów wyłącznie FIKCYJNE; sejf zakładany na potrzeby testu.
 test.use({ serviceWorkers: 'block' });
@@ -84,28 +86,31 @@ async function werdykt(page, patientId) {
 }
 
 test.describe('P-KOTWICA — Karta Pacjenta nie odstawia leku za wcześnie', () => {
-  test('KOTWICA-1: w 12. tygodniu od włączenia liraglutydu panel NIE każe odstawić', async ({ page }) => {
-    // Redukcja 3 % — poniżej progu 5 %. Przed poprawką panel orzekał tu „odstawić".
-    await otworzZKontem(page);
-    const pid = await pacjentNaLiraglutydzie(page, { imie: 'Kotwica-12', dataKontroli: PO_12_TYG, masaKontrolna: 97 });
-    const w = await werdykt(page, pid);
+  test.describe('dzień po wizycie w 12. tygodniu', () => {
+    test.use({ chwila: '2026-03-31T10:00:00Z' }); // po 27.04.2026 tytuł brzmi już „Czas na ocenę wg ChPL…”
+    test('KOTWICA-1: w 12. tygodniu od włączenia liraglutydu panel NIE każe odstawić', async ({ page }) => {
+      // Redukcja 3 % — poniżej progu 5 %. Przed poprawką panel orzekał tu „odstawić".
+      await otworzZKontem(page);
+      const pid = await pacjentNaLiraglutydzie(page, { imie: 'Kotwica-12', dataKontroli: PO_12_TYG, masaKontrolna: 97 });
+      const w = await werdykt(page, pid);
 
-    expect(w.tytul, 'okno oceny jeszcze nie jest otwarte').toContain('Przed oknem oceny');
-    expect(w.tytul, 'żadnego nakazu odstawienia').not.toContain('odstawić');
-    expect(w.klasa, 'nie czerwony').not.toContain('bad');
-    expect(w.opis, 'panel mówi, o jaką dawkę chodzi').toContain('dawki podtrzymującej');
-    expect(w.opis, 'nie pokazuje ujemnego numeru tygodnia').not.toMatch(/-\d+\.\s*tydz/);
+      expect(w.tytul, 'okno oceny jeszcze nie jest otwarte').toBe('Za wcześnie na ocenę — oceń od 27.04.2026');
+      expect(w.tytul, 'żadnego nakazu odstawienia').not.toContain('odstawić');
+      expect(w.klasa, 'nie czerwony').not.toContain('bad');
+      expect(w.opis, 'panel mówi, o jaką dawkę chodzi').toContain('Dawka 3,0 mg we wpisach od 05.01.2026 (12 tyg.).');
+      expect(w.opis, 'nie pokazuje ujemnego numeru tygodnia').not.toMatch(/-\d+\.\s*tydz/);
+    });
   });
 
-  test('KOTWICA-2: w 16. tygodniu okno jest otwarte i werdykt zapada — z nazwanym założeniem', async ({ page }) => {
+  test('KOTWICA-2: w 16. tygodniu okno jest otwarte i werdykt zapada — z liczbą tygodni na dawce z wpisów', async ({ page }) => {
     await otworzZKontem(page);
     const pid = await pacjentNaLiraglutydzie(page, { imie: 'Kotwica-16', dataKontroli: PO_16_TYG, masaKontrolna: 97 });
     const w = await werdykt(page, pid);
 
     expect(w.tytul, 'teraz ChPL rzeczywiście każe odstawić').toContain('odstawić');
     expect(w.klasa).toContain('bad');
-    expect(w.opis, 'lekarz widzi, że kotwicę przyjęto nominalnie').toContain('nominalnego czasu zwiększania dawki');
-    expect(w.opis, 'z podaną liczbą tygodni').toContain('4 tyg.');
+    expect(w.opis, 'lekarz widzi, od czego liczono').toContain('po 16 tyg. stosowania dawki podtrzymującej');
+    expect(w.opis, 'bez założenia, którego już nie ma').not.toContain('nominalnego czasu zwiększania dawki');
   });
 
   test('KOTWICA-3: odpowiedź wystarczająca w 16. tygodniu to „kontynuować"', async ({ page }) => {

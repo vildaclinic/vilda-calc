@@ -396,6 +396,7 @@
     var ba = null;
     if (raw.boneAge && num(raw.boneAge.baMonths) != null && num(raw.boneAge.baMonths) > 0) {
       ba = { baMonths: num(raw.boneAge.baMonths), atAgeMonths: num(raw.boneAge.atAgeMonths) };
+      if (raw.boneAge.przyjete === true) ba.przyjete = true;
     }
     if (mp == null && !gh && !red && ts == null && !ba && !assessmentContext) return null;
     var out = { mpSds: mp, gh: gh, red: red, ghKursy: ghKursy, redKursy: redKursy, tannerStage: ts, tannerAtAgeMonths: tsAt, tannerStale: !!raw.tannerStale, tannerStaleStage: raw.tannerStaleStage || null, assessmentContext: assessmentContext, boneAge: ba };
@@ -1935,7 +1936,7 @@
         + (ctx.tannerAtAgeMonths != null ? ' (z zapisu w wieku ' + fmtAgeM(ctx.tannerAtAgeMonths) + ')' : '')));
       else if (ctx.tannerStale && ctx.tannerStaleStage != null) items.push(mchip(axisName(ctx), (TROMAN[ctx.tannerStaleStage - 1] || String(ctx.tannerStaleStage))
         + ' (z zapisu w wieku ' + fmtAgeM(ctx.tannerAtAgeMonths) + ' — nieaktualny, pominięty w ocenie)'));
-      if (ctx.boneAge) items.push(mchip('wiek kostny', fmtAgeM(ctx.boneAge.baMonths) + (ctx.boneAge.atAgeMonths != null ? ' (oznaczony w wieku ' + fmtAgeM(ctx.boneAge.atAgeMonths) + ')' : '')));
+      if (ctx.boneAge) items.push(mchip('wiek kostny', fmtAgeM(ctx.boneAge.baMonths) + (ctx.boneAge.atAgeMonths != null ? ' (oznaczony w wieku ' + fmtAgeM(ctx.boneAge.atAgeMonths) + (ctx.boneAge.przyjete ? ', daty badania nie zapisano' : '') + ')' : '')));
     }
     return '<div class="vtap-meta">' + items.join('') + '</div>';
   }

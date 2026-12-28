@@ -4,7 +4,8 @@ import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, u
 
 // P-OTYLOSC-FORMULARZ-PACJENT — formularz „Dodaj punkt” monitora leczenia otyłości należy do wczytanego pacjenta.
 // Wspólne scenariusze samodzielnej strony docpro.html: komputer (otylosc-formularz-pacjent.spec.mjs) i telefon
-// (otylosc-formularz-pacjent-mobile.spec.mjs). Wyłącznie fikcyjni pacjenci, sejf w efemerycznym profilu, prawdziwe wpisy.
+// (otylosc-formularz-pacjent-mobile.spec.mjs). Gotowość strony, wczytanie, pola i F5 bierze stąd też
+// otylosc-monitor-lek.spec.mjs. Wyłącznie fikcyjni pacjenci, sejf w efemerycznym profilu, prawdziwe wpisy.
 
 const WEGOVY = 'Wegovy (semaglutyd) – s.c. 1×/tydz.';
 const P = (id, type, dateISO, ageYears, ageMonths, weight, height) => ({
@@ -30,7 +31,7 @@ export const lista = page => page.evaluate(() => window.obesityTherapyPoints.map
 const przycisk = (page, nazwa) => page.locator('#obesityMonitorSection .obm-visit button', { hasText: nazwa });
 
 /** Strona wczytana i spokojna: konto otwarte, plan PRO, pacjent i kopia robocza odtworzone. */
-async function gotowa(page) {
+export async function gotowa(page) {
   await page.waitForLoadState('load');
   await useSavedFixturePlan(page);
   await readyForPatient(page);
@@ -102,7 +103,7 @@ export async function dodaj(page, wartosci = WPIS_A) {
 }
 
 /** Pola tak, jak trzyma je kopia robocza karty przeglądarki (z niej wraca wpis tego samego pacjenta). */
-const kopiaRobocza = page => page.evaluate(ids => {
+export const kopiaRobocza = page => page.evaluate(ids => {
   const byId = window.VildaPersistence.readSharedPersist({ ensurePersist: false })?.byId || {};
   return ids.map(id => byId[id] ?? '');
 }, POLA);
@@ -261,7 +262,7 @@ async function wczytajPonownie(page, id) {
 
 // --- P-OTYLOSC-FORMULARZ-KOPIA: wyczyszczone pola nie wracają po F5 ---------------------------------------------------
 
-async function f5(page) {
+export async function f5(page) {
   await page.reload({ waitUntil: 'load' });
   await gotowa(page);
   await otworzMonitor(page);

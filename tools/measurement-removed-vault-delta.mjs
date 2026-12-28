@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 
 // P-BRAMA-USUNIETY. The outermost public vault layer, applied after P-BRAMA-DWA-OKNA: the
 // question before a save (P14) also covers a measurement deleted elsewhere.
-const base = '67ccc66084808b0fc09fc98f16a693766e3edf6ef2b82a5e4fa02b2e3070ffdc';
-const integrated = '64ac1d3660b8454a1f30f49069eaf3bc24402089a584402571fd19ea43c427f2';
+const base = '9b72c0831378fbb0b284a1aef2836deffb3b617ba0e978dddc7d169cb3bf038f';
+const integrated = '508e7b2a8ab6bc6fd8cdd21ea04edf1047bcc407f3b9eee1d5c3effc09f9d28e';
 const marker = 'P-BRAMA-USUNIETY';
 const fragment = readFileSync(new URL('./measurement-removed-vault.fragment.txt', import.meta.url), 'utf8');
 const hash = source => createHash('sha256').update(source).digest('hex');
@@ -16,8 +16,13 @@ const edits = [
     '&&{wBazie:MeasurementStated(w,a,l),[MeasurementOpened]:z})})});i.push(...MeasurementRemovedElsewhere(r,l,n,e,Bzr,i.concat(y)))});if(!i.length&&!y.length)return null;'],
   // Without an answer from the doctor the deleted measurement stays too.
   ['...MeasurementUnanswered(i))', '...MeasurementUnanswered(i).filter(c=>c.rodzaj!=="usuniety"))'],
-  ['BpaKopie(e,p,[a,n]);p.forEach(function(c){const l=c.gdzie;',
-    'const removed=p.filter(c=>c.rodzaj==="usuniety"),kept=p.filter(c=>!removed.includes(c));BpaKopie(e,kept,[a,n]);MeasurementRemoveAccepted(e,removed,a);kept.forEach(function(c){const l=c.gdzie;'],
+  ['BpaKopie(e,p,[a,n]);MeasurementStudyAccept(e,p,a);p.forEach(function(c){const l=c.gdzie;',
+    'const removed=p.filter(c=>c.rodzaj==="usuniety"),kept=p.filter(c=>!removed.includes(c));BpaKopie(e,kept,[a,n]);MeasurementStudyAccept(e,p,a);MeasurementRemoveAccepted(e,removed,a);kept.forEach(function(c){const l=c.gdzie;'],
+  // Its bone age (P-WIEK-KOSTNY-ODCZYT) goes with it, as after „Usuń pomiar”.
+  ["    const row = gdzie === 'advanced' && rodzaj === 'zmieniony' &&\n", "    const row = gdzie === 'advanced' && rodzaj !== 'dodany' &&\n"],
+  ['changes.push({before, after: {month: tn(pomiar), day: pomiar.dateISO || null, uid: pomiar.uid || null,\n',
+    "changes.push({before, after: rodzaj === 'usuniety' ? null : {month: tn(pomiar), day: pomiar.dateISO || null, uid: pomiar.uid || null,\n"],
+  ['const named = changes.filter(({before, after}) => after.years !== null &&', 'const named = changes.filter(({before, after}) => after && after.years !== null &&'],
   ['return{gdzie:c.gdzie,pomiar:c.pomiar,...(c.kopia', 'return{gdzie:c.gdzie,pomiar:c.pomiar,...(c.rodzaj==="usuniety"&&{rodzaj:c.rodzaj}),...(c.kopia'],
 ];
 

@@ -16,7 +16,7 @@ import { expectBell, expectDesktopSearchControl } from '../support/header-layout
 import { RETURN_TO_SEARCH } from '../support/search-return-browser-fixture.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 import { captureColdUpgradeRecords, assertLegacyVisitUpgrade, observeColdUpgradeReceipt } from '../support/cold-upgrade-record-proof.mjs';
-import { changedResources as resourceInventory, NON_PRECACHE_DIAGNOSTICS, upgradeResourceInventories } from '../support/pwa-changed-resource-inventory.mjs';
+import { changedResources as resourceInventory, NON_PRECACHE_DIAGNOSTICS, NOT_LOADED_YET, upgradeResourceInventories } from '../support/pwa-changed-resource-inventory.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const BASE = 'b72dd463';
@@ -67,7 +67,8 @@ async function deployment() {
     for (const asset of introducedResources) {
       expect(asset.existedInBaseline).toBe(false);
       expect(asset.gitAdded).toBe(true);
-      expect(asset.current.precached).toBe(true);
+      // A file that no page loads yet is hashed but must not be installed; every other addition must be.
+      expect(asset.current.precached).toBe(!NOT_LOADED_YET.includes(asset.name));
       expect(asset.current.sha256).toBe(sha256(fs.readFileSync(path.join(ROOT, asset.name))));
     }
     const nativeClearSources = ['vilda_data_import_export.js', 'vilda_persistence_adapter.js'].map(name => {
@@ -133,7 +134,8 @@ async function deployment() {
     });
     const changedNonPrecacheResources = names.filter(name => NON_PRECACHE_RESOURCES.includes(name));
     expect(oldResources.filter(item => !item.precached).map(item => item.url)).toEqual(changedNonPrecacheResources.map(name => '/' + name));
-    expect(newResources.filter(item => !item.precached).map(item => item.url)).toEqual(changedNonPrecacheResources.map(name => '/' + name));
+    expect(newResources.filter(item => !item.precached).map(item => item.url))
+      .toEqual(names.filter(name => changedNonPrecacheResources.includes(name) || NOT_LOADED_YET.includes(name)).map(name => '/' + name));
     for (const name of NON_PRECACHE_DOCUMENTS) {
       expect(newResources).toContainEqual({ url: '/' + name, precached: false, sha256: sha256(fs.readFileSync(path.join(ROOT, name))) });
     }

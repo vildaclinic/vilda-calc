@@ -33,11 +33,12 @@ async function otworzKarte(page, przygotuj) {
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked() && Boolean(window.VildaDziennikOtylosciUI));
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
   await czekajNaPlanKonta(page);
+  // 2,4 mg od Włączenia: okno oceny zaczyna się wtedy wg schematu, 27.10.2026 (P-OCENA-OD-DAWKI, Z32: liczy się dawka z wpisów).
   const pid = await page.evaluate(async (pts) => (await window.VildaVault.savePatient({
     name: 'Testowa Zuzanna',
     user: { lastName: 'Testowa', firstName: 'Zuzanna', sex: 'F', age: 13, ageMonths: 6, height: 162.9, weight: 75.2, dobISO: '2013-04-11' },
     obesityTherapyPoints: pts,
-  }, { dedup: false })).patientId, [P('a', 'start', '2026-04-14', 0, 80, 160, '0,25 mg / tydz.'), P('b', 'continue', '2026-10-13', 6, 75.2, 162.9)]);
+  }, { dedup: false })).patientId, [P('a', 'start', '2026-04-14', 0, 80, 160), P('b', 'continue', '2026-10-13', 6, 75.2, 162.9)]);
   if (przygotuj) await page.evaluate(przygotuj, pid);
   await page.evaluate((id) => window.VildaAuthUI.showPatientCard(id), pid);
   // P-KARTA-LECZENIE (etap 1): bloki leczenia stoją w zakładce „Leczenie” (druga, po „Status”).

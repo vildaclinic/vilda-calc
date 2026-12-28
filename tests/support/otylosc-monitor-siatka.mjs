@@ -7,9 +7,10 @@
 // a brak któregoś z nich zmieniłby wynik po cichu. Lekarz działa tak jak w aplikacji: pola formularza monitora ze zdarzeniem
 // „input”/„change”, przyciski rodzaju wizyty (onclick → window.obesityAddTherapyPoint), ołówek ✎ i ✕ w tabeli, przyciski
 // banera, komunikatu i podpowiedzi dawek, „Uzupełnij z formularza”. Karta modułu bez dostępu PRO jest ukryta, więc
-// przyciski naciskamy przez element.click() w stronie, a tekst czytamy z textContent. Dwa wywołania globalnego API
-// monitora wchodzą do siatki wprost: obesityTherapyMonitorSetPoints (stan wyjściowy, jak lista z zapisanej wizyty)
-// i obesityTherapyMonitorAssignDrug (przypisanie leku punktom bez leku, jak przycisk „Ustaw” z obesity_therapy.js).
+// przyciski naciskamy przez element.click() w stronie, a tekst czytamy z textContent. Trzy wywołania globalnego API
+// monitora wchodzą do siatki wprost: obesityTherapyMonitorSetPoints (stan wyjściowy, jak lista z zapisanej wizyty),
+// obesityTherapyMonitorAssignDrug (przypisanie leku punktom bez leku, jak przycisk „Ustaw” z obesity_therapy.js)
+// i obesityTherapyMonitorSkok (usunięty wpis z Karty pacjenta: „Dodaj ponownie w DocPro →”).
 // Okna confirm/alert odbiera Playwright: treść i udzielona odpowiedź (z przypadku) trafiają do wyniku.
 //
 // Dwa tryby. „Formularz” — bez pacjenta: lista żyje w formularzu i w VildaPersistence. „Dziennik” — fikcyjne konto
@@ -20,14 +21,15 @@
 // inna ramka tej karty zapisuje pustą listę w sessionStorage (prawdziwe zdarzenie storage), a w sejfie są dwie wizyty.
 //
 // Zrzut po każdej akcji: lista punktów (wszystkie pola) i jej zapis w VildaPersistence, komunikat w miejscu przycisków,
-// pasek edycji, baner porządkowania, podpowiedź braku Włączenia, przydział do cyklu, stan przycisków rodzaju wizyty
+// pasek edycji, baner porządkowania, podpowiedź braku Włączenia, przydział do cyklu, zdanie „Lek z wpisu: …” pod listą
+// leków (lek, który trafi do wpisu, choć lista stoi na „– wybierz –”), stan przycisków rodzaju wizyty
 // z powodami, liczniki, bloki cykli (nagłówek z wynikiem, kolumny, wiersze z redukcjami i klasą wyróżnienia, zwinięcie),
 // przerwy między cyklami, pola formularza monitora i płeć w formularzu głównym, pola oznaczone jako błędne, fokus,
 // „Ostatni wzrost”, podpowiedzi dawek, liczba zdarzeń `vilda:therapy-points-changed` z monitora i powody, z którymi
 // strona oznaczyła wizytę jako zmienioną (VildaSaveStatusIndicator.notifyExternalChange — w siatce jedyna droga, bo
 // wskaźnik zapisu pomija niezaufane zdarzenia pól); w trybie dziennika także tytuły notatek dziennika i projekcja
 // VildaDziennikOtylosci.zloz(notatki, []).punkty. Po wpisaniu pól (bez akcji) — zrzut podglądu: przydział, przyciski,
-// „Ostatni wzrost”, podpowiedzi dawek.
+// „Ostatni wzrost”, podpowiedzi dawek, „Lek z wpisu: …”.
 //
 // Fokus: bez dostępu PRO karta jest ukryta (display:none), więc focus() monitora nic nie robi i pole `fokus` jest null.
 // Dlatego przypadki „karta widoczna (PRO)” zakładają fikcyjne konto sejfu z dostępem PRO (jak tryb dziennika, ale bez
@@ -212,6 +214,10 @@ const S0_DZIECKO = { wiek: 13, mies: 8, masa: '90', wzrost: '167', lek: 'wegovy'
 const S0_DOROSLY = { wiek: 40, mies: 2, masa: '112', wzrost: '170', lek: 'saxenda', dawka: '0,6 mg / dobę', data: '2026-11-10' };
 const S2_PO = { wiek: 41, mies: 11, masa: '95,2', wzrost: '168', lek: 'saxenda', dawka: '3,0 mg / dobę', data: '2025-10-14' };
 
+// S1 z innym lekiem i dawką w Kontynuacji a2 — wpis bez leku, z lekiem spoza listy albo stary wpis z dawką bez leku.
+const ORLISTAT = ['Orlistat', '120 mg 3× dziennie'];
+const s1zLekiem = (lek, dawka) => STANY.S1.punkty().map((p) => (p.id === 'a2' ? { ...p, drug: lek, dose: dawka } : p));
+
 export function przypadkiPol() {
   const A = (stan, opis, kroki, inne) => przypadek('A+', stan, opis, kroki, inne);
   const s1 = (zmiany) => ({ pola: { ...S1_PO, ...zmiany } });
@@ -250,6 +256,13 @@ export function przypadkiPol() {
     A('S1', 'R6: Zakończenie innym lekiem (Saxenda)', [s1({ lek: 'saxenda', dawka: '3,0 mg / dobę' }), { dodaj: 'end' }]),
     A('S2', 'R6: Włączenie nowego cyklu innym lekiem (Wegovy) po Zakończeniu', [{ pola: { ...S2_PO, lek: 'wegovy', dawka: '0,25 mg' } }, { dodaj: 'start' }]),
     A('S1', 'Kontynuacja bez leku (lista „– wybierz –”)', [s1({ lek: '' }), { dodaj: 'continue' }]),
+    // M12 (P-OTYLOSC-MONITOR-LEK): dawka bez leku — odmowa; bez dawki wizyta bez leku zapisuje się jak dotąd.
+    ...[['S0', 'start', 'Włączenie', S0_DZIECKO], ['S1', 'continue', 'Kontynuacja', S1_PO], ['S1', 'end', 'Zakończenie', S1_PO]]
+      .map(([stan, typ, nazwa, pola]) => A(stan, `M12: ${nazwa} z dawką bez leku, potem bez dawki`,
+        [{ pola: { ...pola, lek: '' } }, { dodaj: typ }, { pola: { dawka: '' } }, { dodaj: typ }])),
+    A('S1', 'M12: wszystkie wpisy z lekiem spoza listy (Orlistat), dawka bez leku — pacjent niezapisany, więc odmowa bez rady o Karcie, potem Kontynuacja bez dawki',
+      [s1({ lek: '', dawka: ORLISTAT[1] }), { dodaj: 'continue' }, { dodaj: 'end' }, { pola: { dawka: '' } }, { dodaj: 'continue' }],
+      { punkty: STANY.S1.punkty().map((p) => ({ ...p, drug: ORLISTAT[0], dose: ORLISTAT[1] })) }),
     A('S2', 'R4: Kontynuacja po Zakończeniu → „Zapisz jako Włączenie nowego cyklu”', [{ pola: S2_PO }, { dodaj: 'continue' },
       { komunikat: 'Zapisz jako Włączenie nowego cyklu' }]),
     A('S2', 'R4: Kontynuacja po Zakończeniu → „Cykl bez Włączenia…”', [{ pola: S2_PO }, { dodaj: 'continue' },
@@ -271,6 +284,7 @@ export function przypadkiPol() {
     A('S1', 'karta widoczna (PRO): Kontynuacja bez daty wizyty (R8)', [s1({ data: '' }), { dodaj: 'continue' }], { karta: true }),
     A('S0', 'karta widoczna (PRO): Włączenie chłopca bez wzrostu (R9)', [{ pola: { ...S0_DZIECKO, wzrost: '' } }, { dodaj: 'start' }], { karta: true }),
     A('S1', 'karta widoczna (PRO): wzrost „abc”', [s1({ wzrost: 'abc' }), { dodaj: 'continue' }], { karta: true }),
+    A('S1', 'karta widoczna (PRO): dawka bez leku (M12) — fokus na liście leków', [s1({ lek: '' }), { dodaj: 'continue' }], { karta: true }),
   ];
 }
 
@@ -323,6 +337,28 @@ export function przypadkiPoprawki() {
       punkty: STANY.S1.punkty().map((p) => (p.id === 'a2' ? { ...p, drug: '', substance: SEMAGLUTYD } : p)),
     },
     B('S1', 'karta widoczna (PRO): poprawka ze wzrostem „abc”', [{ olowek: 'a2' }, { pola: { wzrost: 'abc' } }, { zapisz: 'continue' }], { karta: true }),
+    // P-OTYLOSC-MONITOR-LEK: lekarz ma na liście Saxendę z poprzedniej czynności, a poprawia wpis bez leku, z lekiem spoza
+    // listy albo stary wpis z dawką bez leku. Lek wpisu zostaje, a po edycji wraca Saxenda.
+    ...[['wpis bez leku', '', ''], ['lek spoza listy (Orlistat)', ...ORLISTAT]].flatMap(([opis, lek, dawka]) => [
+      B('S1', `${opis} przy wybranej Saxendzie: poprawka masy`, [{ pola: { lek: 'saxenda' } }, { olowek: 'a2' }, { pola: { masa: '88' } },
+        { zapisz: 'continue' }], { punkty: s1zLekiem(lek, dawka) }),
+      B('S1', `${opis} przy wybranej Saxendzie: anulowanie edycji`, [{ pola: { lek: 'saxenda' } }, { olowek: 'a2' }, { anulujEdycje: true }],
+        { punkty: s1zLekiem(lek, dawka) }),
+    ]),
+    B('S1', 'dwie edycje pod rząd (Wegovy, potem Orlistat) przy wybranej Saxendzie', [{ pola: { lek: 'saxenda' } }, { olowek: 'a1' }, { olowek: 'a2' },
+      { anulujEdycje: true }], { punkty: s1zLekiem(...ORLISTAT) }),
+    B('S1', 'stary wpis z dawką bez leku przy wybranej Saxendzie: poprawka masy', [{ pola: { lek: 'saxenda' } }, { olowek: 'a2' }, { pola: { masa: '88' } },
+      { zapisz: 'continue' }], { punkty: s1zLekiem('', '1,7 mg') }),
+    B('S1', 'stary wpis z dawką bez leku: zmiana dawki (M12), potem wybór leku', [{ olowek: 'a2' }, { pola: { dawka: '2,4 mg' } }, { zapisz: 'continue' },
+      { pola: { lek: 'wegovy' } }, { zapisz: 'continue' }], { punkty: s1zLekiem('', '1,7 mg') }),
+    // Lista cofnięta w edycji na „– wybierz –” nie usuwa leku z wpisu; mówi o tym zdanie pod listą.
+    B('S1', '„– wybierz –” w edycji wpisu z lekiem z listy (Wegovy) i poprawka masy', [{ olowek: 'a2' }, { pola: { lek: '' } }, { pola: { masa: '88' } },
+      { zapisz: 'continue' }]),
+    // Lek wybrany przez lekarza w trakcie edycji zostaje na liście po zapisie; po anulowaniu i po przejściu do innego
+    // wpisu wraca Saxenda sprzed edycji.
+    ...[['zapis', { zapisz: 'continue' }], ['anulowanie edycji', { anulujEdycje: true }], ['ołówek przy innym wpisie i anulowanie', { olowek: 'a3' }, { anulujEdycje: true }]]
+      .map(([opis, ...kroki]) => B('S1', `wpis bez leku przy wybranej Saxendzie: lekarz wybiera Wegovy, ${opis}`,
+        [{ pola: { lek: 'saxenda' } }, { olowek: 'a2' }, { pola: { lek: 'wegovy' } }, ...kroki], { punkty: s1zLekiem('', '') })),
   ];
 }
 
@@ -456,6 +492,12 @@ export function przypadkiUzupelnienia() {
     F('S1', 'tylko masa w formularzu głównym, potem Kontynuacja', [{ uzupelnij: true }, { dodaj: 'continue' }], { formularz: { weight: 84 } }),
     F('S0', 'Włączenie z datą z przyszłości po uzupełnieniu: nie', [{ uzupelnij: true }, { pola: { data: '2026-12-01' } }, { dodaj: 'start', potwierdz: [false] }],
       { formularz: { age: 12, ageMonths: 4, weight: 70, height: 155 } }),
+    // P-OTYLOSC-MONITOR-LEK: w trakcie edycji przycisk przepisuje wiek, masę, wzrost i datę, a lek wpisu zostaje („lek
+    // z poprzedniego punktu” dotyczy nowej wizyty). Data z formularza to dziś, więc przed zapisem wraca data wpisu.
+    ...[['wpis bez leku', 'S1', 'a2', '2026-06-09', s1zLekiem('', '')], ['wpis z lekiem spoza listy (Orlistat)', 'S1', 'a2', '2026-06-09', s1zLekiem(...ORLISTAT)],
+      ['wpis z innym lekiem z listy (Saxenda, ostatni wpis ma Wegovy)', 'S3', 'c2', '2024-05-07', STANY.S3.punkty()]]
+      .map(([opis, stan, id, data, punkty]) => F(stan, `w trakcie edycji: ${opis}`, [{ olowek: id }, { uzupelnij: true }, { pola: { data } }, { zapisz: 'continue' }],
+        { punkty, formularz: stan === 'S1' ? { age: 13, ageMonths: 3, weight: 87.5, height: 166.5 } : { age: 45, ageMonths: 3, weight: 112, height: 180 } })),
   ];
 }
 
@@ -478,6 +520,9 @@ export function przypadkiDziennika() {
   const zakonczony = () => [P('p-start', 'start', '2025-09-02', 13, 0, 82, 160, WEGOVY, '0,25 mg'),
     P('p-kont', 'continue', '2026-01-13', 13, 4, 78, 161, WEGOVY, '2,4 mg'), P('p-kon', 'end', '2026-06-02', 13, 9, 76.5, 162, WEGOVY, '2,4 mg')];
   const pola = (z) => ({ pola: { wiek: 13, mies: 7, masa: '74,3', wzrost: '163,4', lek: 'wegovy', dawka: '2,4 mg', data: '2026-11-17', ...z } });
+  // P-OTYLOSC-MONITOR-LEK: Kontynuacja usunięta ✕, lekarz ma na liście Saxendę i wraca z Karty przez „Dodaj ponownie w DocPro →”.
+  const zLekiem = (lek, dawka) => dziewczynka().map((p) => (p.id === 'p-paz' ? { ...p, drug: lek, dose: dawka } : p));
+  const ponownie = [{ usun: '2026-10-13' }, { pola: { lek: 'saxenda' } }, { ponownie: '2026-10-13' }];
   return [
     G('wpis od pacjentki widoczny; Kontynuacja z monitora; drugie Włączenie odrzucone (R1)', 'F', dziewczynka(),
       [pola(), { dodaj: 'continue' }, pola({ masa: '74', data: '2026-11-18' }), { dodaj: 'start' }], { odPacjenta: [WPIS_OD_PACJENTKI] }),
@@ -518,6 +563,13 @@ export function przypadkiDziennika() {
     // w sejfie: O bierze listę z ostatniej (dwa punkty), a nie z wcześniejszej (samo Włączenie).
     G('inna ramka karty zapisuje pustą listę (zdarzenie storage): lista wraca z zapisu ostatniej z dwóch wizyt w sejfie', 'F', dziewczynka(),
       [{ ramka: [] }], { starszaWizyta: { pomiar: '2026-04-14', punkty: [P('p-start', 'start', '2026-04-14', 13, 0, 80, 160, WEGOVY, '0,25 mg')] } }),
+    G('„Dodaj ponownie” wpisu bez leku przy wybranej Saxendzie i zapis', 'F', zLekiem('', ''), [...ponownie, { dodaj: 'continue' }]),
+    G('„Dodaj ponownie” wpisu z lekiem spoza listy (Orlistat) i dawką przy wybranej Saxendzie i zapis', 'F', zLekiem(...ORLISTAT),
+      [...ponownie, { dodaj: 'continue' }]),
+    G('„Dodaj ponownie” wpisu z Orlistatem, „Wyczyść pola”, potem Kontynuacja z dawką bez leku (M12)', 'F', zLekiem(...ORLISTAT),
+      [...ponownie, { komunikat: 'Wyczyść pola' }, pola({ lek: '', dawka: ORLISTAT[1] }), { dodaj: 'continue' }]),
+    G('„Dodaj ponownie” wpisu z Orlistatem: odmowa reguły cyklu (R1) i ✕ innego wpisu z „Anuluj” nie zabierają zdania o leku; potem zapis', 'F',
+      zLekiem(...ORLISTAT), [...ponownie, { dodaj: 'start' }, { usun: '2026-04-14', potwierdz: [false] }, { dodaj: 'continue' }]),
   ];
 }
 
@@ -840,6 +892,9 @@ async function zrzut(page, pid, lekki) {
     const box = el('obesityDoseHints');
     const podglad = {
       przydzial: tekstWidoczny('obesityTherapyAssign'),
+      // „Lek z wpisu: …” pod listą leków (P-OTYLOSC-MONITOR-LEK) — klucz tylko wtedy, gdy wiersz widać, więc przypadki bez
+      // tego zdania mają we wzorcu te same wiersze co dotąd.
+      ...(widoczny(el('obesityMonDrugInfo')) ? { lekWpisu: t(el('obesityMonDrugInfo')) } : {}),
       przyciski: ['start', 'continue', 'end'].map((typ) => {
         const b = document.querySelector(`#obesityMonitorSection .obm-visit button[data-typ="${typ}"]`);
         return typ + ': ' + (b.getAttribute('aria-disabled') === 'true' ? 'wyłączony — ' + tekstWidoczny('obesityWhy-' + typ) : 'aktywny');
@@ -957,6 +1012,20 @@ async function zapiszZRamki(page, lista) {
   await czekaj(page, '700 ms po zapisie listy z ramki', () => performance.now() - window.__siatkaRamka > 700);
 }
 
+// „Dodaj ponownie w DocPro →”: Karta pacjenta wskazuje usunięty wpis (tu po dacie wizyty), a docpro.html przekazuje go
+// monitorowi. Siatka woła tę samą funkcję monitora wprost; dane wpisu monitor czyta z dziennika w sejfie.
+async function dodajPonownie(page, data) {
+  await page.evaluate(async (dateISO) => {
+    const patientId = window._vildaCurrentPatientId;
+    const { wpisy } = await window.VildaDziennikOtylosci.wczytaj(patientId, []);
+    const w = wpisy.find((x) => !x.punkt && x.biezaca && x.biezaca.dane && x.biezaca.dane.dateISO === dateISO);
+    if (!w) throw new Error('Brak usuniętego wpisu ' + dateISO);
+    window.obesityTherapyMonitorSkok({ patientId, tryb: 'ponownie', entryId: w.entryId, poWczytaniu: false });
+  }, data);
+  await czekaj(page, 'komunikat „Uzupełniono z usuniętego wpisu”',
+    () => document.getElementById('obesityTherapyActionMsg').textContent.startsWith('Uzupełniono z usuniętego wpisu'));
+}
+
 // Wykonuje krok; oddaje 'lekki' (same pola), 'pelny' (akcja) albo wynik wywołania API.
 async function krok(page, k) {
   if (k.pola) {
@@ -984,6 +1053,7 @@ async function krok(page, k) {
   else if (k.ustaw) await page.evaluate((pts) => window.obesityTherapyMonitorSetPoints(pts), k.ustaw);
   else if (k.przypisz) return { przypisano: await page.evaluate(([lek, subst]) => window.obesityTherapyMonitorAssignDrug(lek, subst), k.przypisz) };
   else if (k.ramka) await zapiszZRamki(page, k.ramka);
+  else if (k.ponownie) await dodajPonownie(page, k.ponownie);
   // Płeć w formularzu głównym zmieniona po narysowaniu listy (wybór lekarza: input i change na #sex). Pusta płeć ('') —
   // jak applyLoadedData przy zapisie bez płci: pole bez wybranej opcji.
   else if ('plec' in k) await page.evaluate((v) => { const s = document.getElementById('sex'); s.value = v; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); }, k.plec);

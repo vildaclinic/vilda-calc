@@ -7,7 +7,7 @@
   let root, main, header, entryHeader, landing, overview, analysis, picker, historyHost, historyView;
   let account = null, screen = 'start', target = null, section = 'antro';
   let resumeHeader = null, accessStatus;
-  let resumedPatient = null, directoryReturn = null;
+  let resumedPatient = null, resumeRefused = false, directoryReturn = null;
   let sequence = 0, selecting = false, frame = 0, pendingNote = null, pendingOfficeRecord = null;
   let rapid = null, rapidHeader, rapidDiagnosisField, entryView = 'launch';
   let registration = null, registrationHost;
@@ -486,8 +486,10 @@
     if (!rapid && !target && !selecting && !registration && screen === 'start' && entryView === 'launch') resumeRapidDraft();
     if (resumedPatient) {
       if (!selecting && !registration && !isRapidIntake() && (!target || target === resumedPatient) &&
-          selected() === resumedPatient && w.VildaHomeEncounter.canSave(resumedPatient)) {
-        target = resumedPatient; screen = 'overview'; section = 'antro';
+          selected() === resumedPatient && (resumeRefused ? w.VildaHomeEncounter.state(resumedPatient).requiresLatest
+            : w.VildaHomeEncounter.canSave(resumedPatient))) {
+        // P-WIZYTA-F5-DWA-OKNA: values of a refused draft are only in its form, so show that form.
+        target = resumedPatient; screen = resumeRefused ? 'analysis' : 'overview'; section = 'antro';
       }
       resumedPatient = null;
     }
@@ -1798,6 +1800,7 @@
   });
   d.addEventListener('vilda:home-encounter-resumed', event => {
     resumedPatient = event.detail?.patientId || null;
+    resumeRefused = event.detail?.refused === true;
     schedule();
   });
   d.addEventListener('vilda:auth-hidden', () => clearRegistration(true));
