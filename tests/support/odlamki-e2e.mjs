@@ -206,6 +206,22 @@ export const SCENARIUSZE_OTYLOSCI = Object.freeze({
   dokumentyBezWersji: Object.freeze(['docpro.html']),
 });
 
+// Okna „Szacowane spożycie energii” i „Wzrastanie”: PR, który zmienia ich kod, uruchamia scenariusze zapisu pomiaru
+// w obu tabelach. #1440 podwajał we „Wzrastaniu” pomiar wpisany w pusty wiersz okna. Wykrywał to
+// gabinet-pierwszy-pomiar, ale nie było go ani w liście podstawowej, ani wśród plików zmienionych w tamtym PR.
+// Oba źródła zmieniły się w ok. 5% commitów audyt od 2026-12-01 (14 z 305). Poza grupą: przyjety-pomiar-spozycie
+// (zależy głównie od bramy zapisu, a jeden jego test bywa chwiejny pod obciążeniem). Pełny E2E przed scaleniem zostaje.
+export const SCENARIUSZE_OKNA_SPOZYCIA = Object.freeze({
+  pliki: Object.freeze([
+    'gabinet-pierwszy-pomiar.spec.mjs', 'spozycie-okno-dodane-pomiary.spec.mjs', 'spozycie-f5-po-pomiarze.spec.mjs',
+    'spozycie-f5-pal.spec.mjs', 'gabinet-poprawka-historii.spec.mjs', 'gabinet-kolejne-wizyty-doroslego.spec.mjs',
+    'gabinet-wizyta-doroslego-zapis.spec.mjs', 'gabinet-spozycie-zwinieta-karta.spec.mjs',
+    'gabinet-spozycie-male-dziecko.spec.mjs', 'docpro-pierwszy-pomiar.spec.mjs', 'home-workspace-intake.spec.mjs',
+    'home-workspace-growth.spec.mjs',
+  ]),
+  zrodla: Object.freeze(['vilda_home_tools_intake.js', 'vilda_home_growth.js']),
+});
+
 // Zapas na wzrost docpro.html (dziś ok. 236 kB; domyślny limit execFileSync to 1 MiB).
 const BUFOR_TRESCI_PLIKU = 16 * 1024 * 1024;
 
@@ -256,6 +272,7 @@ export function zaleznePlikiE2E(baza, katalogRepozytorium = korzen) {
   if (wyzwala(SIATKA_ZALECEN_OTYLOSCI)) zalezne.push(SIATKA_ZALECEN_OTYLOSCI.plik);
   if (wyzwala(SIATKI_MONITORA_OTYLOSCI)) zalezne.push(...SIATKI_MONITORA_OTYLOSCI.pliki);
   if (wyzwala(SCENARIUSZE_OTYLOSCI)) zalezne.push(...SCENARIUSZE_OTYLOSCI.pliki);
+  if (zmienione.some((plik) => SCENARIUSZE_OKNA_SPOZYCIA.zrodla.includes(plik))) zalezne.push(...SCENARIUSZE_OKNA_SPOZYCIA.pliki);
   return [...new Set(zalezne)];
 }
 
