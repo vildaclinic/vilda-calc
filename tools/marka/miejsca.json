@@ -89,7 +89,7 @@
   {"wzor":"'subskrypcja.html':'{{planPro}}'","pliki":{"vilda_chrome.js":1}},
   {"wzor":"<div class=\"diet-pdf-brand\">{{etykieta}}<","zapis":"jsHtml","pliki":{"vilda_diet_recommendations.js":1}},
   {"wzor":"aria-label=\"{{etykieta}}\">{{etykieta}}</div>","zapis":"jsHtml","pliki":{"vilda_diet_recommendations.js":1}},
-  {"wzor":"'{{program}} dobiera zalecenia","pliki":{"vilda_home_diet.js":1}},
+  {"wzor":"automatycznie w aplikacji {{etykieta}}","pliki":{"vilda_advanced_growth.js":2}},
   {"wzor":"patient-report-brand-kicker\">{{etykieta}}<","zapis":"jsHtml","pliki":{"vilda_patient_report.js":1}},
   {"wzor":"'Wydruk z aplikacji {{program}}.","pliki":{"vilda_postepy_doroslego_wydruk.js":2}},
   {"wzor":"'Stopka „{{etykieta}}”'","pliki":{"vilda_publication_creator.js":1}},
