@@ -1,0 +1,46 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { applyGhVisitCorrectionVaultDelta, restoreGhVisitCorrectionVaultBaseline } from '../../tools/gh-korekta-wizyty-vault-delta.mjs';
+import { applySessionRestoreVaultDelta, restoreSessionRestoreVaultBaseline } from '../../tools/session-restore-vault-delta.mjs';
+
+const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+const digest = value => createHash('sha256').update(value).digest('hex');
+const vault = read('vilda_vault.js');
+const manifest = JSON.parse(read('runtime/clinical-workspace-v1/manifest.json'));
+const between = (source, from, to) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
+
+describe('P-GH-KOREKTA-WIZYTY • warstwa sejfu nad P-WIEK-KOSTNY-ODCZYT', () => {
+  it('odtwarza poprzedni obraz bajt w bajt', () => {
+    const base = restoreGhVisitCorrectionVaultBaseline(vault);
+    expect(digest(vault)).toBe(manifest.publicVaultSHA256);
+    expect(digest(base)).toBe('01ec0471cd2c16c1592ceaaf61071ed6546e5c5caadd85a2566fb77b27531aba');
+    expect(base).not.toContain('P-GH-KOREKTA-WIZYTY');
+    expect(restoreGhVisitCorrectionVaultBaseline(base)).toBe(base);
+    expect(applyGhVisitCorrectionVaultDelta(base)).toBe(vault);
+  });
+
+  it('nie zmienia części natywnej, liczenia pomiarów ani dotychczasowych pytań bramy', () => {
+    const base = restoreGhVisitCorrectionVaultBaseline(vault);
+    for (const [from, to] of [['BEGIN VILDA CLINICAL WORKSPACE NATIVE V1', 'END VILDA CLINICAL WORKSPACE NATIVE V1'],
+      ['  function tempoMeasurements(', '  return Object.freeze('], ['function BbaWizyta(', '\n}\n'],
+      ['function MeasurementForeignChange(', 'async function Bb6(']]) {
+      expect(between(base, from, to).length).toBeGreaterThan(100);
+      expect(between(vault, from, to)).toBe(between(base, from, to));
+    }
+  });
+
+  it('łańcuch warstw zdejmuje ją pierwszą i nakłada ostatnią', () => {
+    const base = restoreSessionRestoreVaultBaseline(vault);
+    expect(digest(base)).toBe('bbdd6e0c1e53df91647d7a2bc67ee8978aaa536b1d6404612afc784058191c29');
+    expect(applySessionRestoreVaultDelta(base)).toBe(vault);
+  });
+
+  it('odrzuca zmienione wejście, zmieniony tekst warstwy i podwójne nałożenie', () => {
+    const base = restoreGhVisitCorrectionVaultBaseline(vault), altered = vault.replace('MeasurementVisitRows(a,p,e,n)', 'MeasurementVisitRows(a,p,e)');
+    expect(altered).not.toBe(vault);
+    expect(() => applyGhVisitCorrectionVaultDelta(base + '\n')).toThrow();
+    expect(() => applyGhVisitCorrectionVaultDelta(vault)).toThrow();
+    expect(() => restoreGhVisitCorrectionVaultBaseline(altered)).toThrow();
+  });
+});
