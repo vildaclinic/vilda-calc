@@ -164,6 +164,15 @@ describe('P-BRAMA-USUNIETY • usunięcie pewne mimo następnej wizyty', () => {
     expect((await przebieg({ plan, naA, odpowiedz: 'nadpisz' })).wiersze).toEqual([...DWA, V1]);
   });
 
+  // Formularz Free pokazuje wtedy z tego miesiąca tylko pomiar ostatniej wizyty.
+  it.each(plany)('%s: dwie wizyty z jednego miesiąca, usunięty w ostatniej, potem następna: pytanie zostaje', async plan => {
+    const x = await przebieg({ plan, v1: p => { p.ghTherapyPoints = []; for (const w of p.advanced.data.measurements) delete w.uid; },
+      przed: async d => { await (await wizyta(d, d.b, { dzien: '2026-06-30', mies: 6, zmien: f => { Object.assign(f.user, { height: 138.4, weight: 29.8 }); } })).zapisz(); await d.sync(d.b, d.a); },
+      naA: async (d, dalej) => { await d.a.deleteMeasurementRow(d.patientId, { key: '132|134.90|28.00', uid: null, dateISO: null }); dalej(); await nastepna(d); } });
+    expect(x.pytania).toEqual([['usuniety', 132, 134.9, 28]]);
+    expect(x.wiersze).not.toContainEqual([132, 134.9, 28]);
+  });
+
   // Granica: Free nie zapisuje, z której wizyty powstała następna. To samo widać, gdy A nie znało pomiaru, a podobny ma z innego źródła.
   it.each(wNastepnej)('Free, usunięty %s: bez pytania, pomiar wraca', async (_, naA) => {
     expect(await przebieg({ plan: 'free', naA })).toEqual({ pytania: [], wiersze: [...DWA, V1] });

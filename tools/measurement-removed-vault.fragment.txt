@@ -63,8 +63,9 @@ function MeasurementDeleted(was, table, record, base, source, seen, kept) {
   if ((itself || was.uid && was.uid === opened.uid || Array.isArray(from.payload[table]?.data?.measurements)) &&
     !there.some(row => MeasurementRemains(was, row, qe(base[table]))) && !MeasurementPointed(was, from.payload, base)) {
     // Without an identifier a new row there can be `was` corrected. Then `was` may go only when that row stays.
+    // The archiver can put the measurement of that visit in the place of an older one of its month, so `base` does not list that one.
     const named = MeasurementOwnUid(was).uid && !itself, before = rows(base);
-    return !!named || there.every(row => row === now && !itself || before.some(item => item.uid && item.uid === row.uid || alike(item, row)) ||
+    return !!named || there.every(row => !itself && (row === now || tn(row) === tn(opened)) || before.some(item => item.uid && item.uid === row.uid || alike(item, row)) ||
       kept.some(item => alike(item, row)));
   }
   // A visit that could not be read may be the one the head comes from.

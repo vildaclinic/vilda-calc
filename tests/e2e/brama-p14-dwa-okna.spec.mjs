@@ -328,6 +328,30 @@ test('DocPro: pomiar usunięty w drugim oknie – po przyjęciu nie wraca także
   expect(await zapisana(start, id, visitId, 1)).toEqual(oczekiwane);
 });
 
+// Free nie zapisuje przy wierszu, że to pomiar poprzedniej wizyty. Nowy dzień wyglądał jak usunięcie i po przyjęciu pomiar ginął.
+test('konto Free: dzień poprzedniej wizyty zmieniony w drugim oknie – bez pytania, a jej pomiar zostaje w nowej wizycie', async ({ page, context }) => {
+  const { start, id, okno, zapiszKarte, migawka } = await kartaFree(page);
+  const zapisana = async przed => {
+    await expect.poll(migawka, { timeout: 60_000 }).not.toBe(przed);
+    return start.evaluate(async patientId => { const { user, advanced, growthBasic } = (await window.VildaVault.getLatestSnapshot(patientId)).payload;
+      return { miesiac: user.age * 12 + user.ageMonths, wzrost: user.height, wzrosty: [advanced, growthBasic].flatMap(t => t?.data?.measurements ?? []).map(r => r.height) }; }, id);
+  };
+  const przedPierwsza = await migawka();
+  await zapiszKarte();
+  const pierwsza = await zapisana(przedPierwsza);
+  expect(pierwsza.wzrost).toBe(160.4);
+  await page.clock.setSystemTime(new Date('2027-02-18T13:00:00Z'));
+  await loadPatient(page, id, 'new', { clear: true });
+  await fillMeasurement(start, { height: '162', weight: '49' });
+  await wDrugimOknie(page, context, start, popraw(id, [pierwsza.miesiac, 160.4, 47.6], { ageMonths: pierwsza.miesiac - 1, dateISO: '2026-10-18' }), false);
+  const przedDruga = await migawka();
+  await zapiszKarte();
+  const druga = await zapisana(przedDruga);
+  await expect(okno).toHaveCount(0);
+  expect(druga.wzrost).toBe(162);
+  expect(druga.wzrosty).toContain(160.4);
+});
+
 test('konto Free: pomiar usunięty w drugim oknie – pytanie, a po przyjęciu nie wraca', async ({ page, context }) => {
   const { start, id, okno, zapiszKarte, migawka } = await kartaFree(page);
   await wDrugimOknie(page, context, start, usun(id, 150), false);

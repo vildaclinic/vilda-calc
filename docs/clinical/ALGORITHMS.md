@@ -20588,6 +20588,9 @@ Ramka „Co robią przyciski” dopowiada przy „Przyjmij dane z bazy”: „us
     Przykład: jedyną wizytę poprawiono w czerwcu. Na drugim urządzeniu zapisano następną i usunięto w niej pomiar
     11 lat, 134,9 cm, 28 kg. Formularz otwarty wcześniej z czerwcowej wizyty przywraca go bez pytania: tak samo
     wyglądałby pomiar, który dopisała dopiero czerwcowa poprawka.
+- Pomiar bez identyfikatora usunięto, a w tym samym zapisie poprawiono inny taki pomiar, który zmieniono także w
+  formularzu. Okno pokazuje wtedy ten drugi z połączonymi wartościami i nie pyta o usunięty: nowy wiersz mógłby być jego
+  poprawką.
 - Free: gdy na drugim urządzeniu zmieniono dzień, wiek lub wzrost poprzedniej wizyty i nie zapisano następnej, okno o to
   nie pyta. W historii nowej wizyty zostaje wersja z formularza, tak jak przed tą zmianą, a poprzednia wizyta ma nową.
 - Usunięty pomiar wraca bez pytania także wtedy, gdy w tym samym miesiącu wieku jest w rekordzie nowy lub zmieniony punkt
