@@ -19,7 +19,8 @@ zakładkami i zakładka „Leczenie”) właściciel wybrał **hybrydę**: góra
 zakładkami + zakładka „Leczenie”), w zakładce karta leczenia z przełącznikiem — dla otyłości „Przegląd | Wpisy |
 Analiza”, dla GH „Przegląd | Trend dawki | Analiza”. Makiety (komputer i telefon) zaakceptowane.
 
-- **D1** — krótka ocena na pasku: „⏳ oceń po 12 tyg.”, „✓ kontynuować leczenie”, „✗ wg ChPL odstawić i ponownie ocenić”.
+- **D1** — krótka ocena na pasku: „⏳ oceń po 12 tyg.”, „✓ kontynuować leczenie”, „✗ wg ChPL odstawić i ponownie ocenić”
+  (od 2026-12-24 u dorosłych „✗ wg ChPL odstawić”: P-OTYLOSC-WIEK-WLACZENIA w `ALGORITHMS.md`).
 - **D2** — trwające leczenie na górze, zakończone pod nim.
 - **D3** — siedem zakładek na telefonie w układzie 2 + 2 + 2 + 1 (ostatnia na całą szerokość — istniejąca reguła).
 - **D4** — pasek zakładek nie może skakać przy przełączaniu zakładek; dlatego pasek leczenia stoi stale nad zakładkami
