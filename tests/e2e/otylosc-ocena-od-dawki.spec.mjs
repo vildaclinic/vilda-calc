@@ -1,6 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { karta, kartaOtylosci, otworz, paski, widokKarty, zapisz } from '../support/karta-leczenie.mjs';
-import { MYSIMBA_111, NIZSZA, PRZERWA, PRZERWA_WCZESNA, PUSTE, Z32_A, Z32_B, ZMNIEJSZENIE, ZMNIEJSZENIE_DOROSLY, ZMNIEJSZENIE_KONIEC, ZMNIEJSZENIE_WCZESNE, ocena, postepy } from '../support/otylosc-ocena-od-dawki.mjs';
+import { MYSIMBA_111, NIZSZA, OD_17_SAXENDA, OD_17_WEGOVY, PRZERWA, PRZERWA_WCZESNA, PUSTE, Z32_A, Z32_B, ZMNIEJSZENIE, ZMNIEJSZENIE_DOROSLY, ZMNIEJSZENIE_KONIEC, ZMNIEJSZENIE_WCZESNE, ocena, postepy } from '../support/otylosc-ocena-od-dawki.mjs';
 
 // P-OCENA-OD-DAWKI (Z32, przyjęte przez właściciela 2026-12-23) na PRAWDZIWEJ stronie (komputer). ChPL ocenia odpowiedź po
 // 12 tygodniach dawki podtrzymującej, a Karta liczyła je od końca zwiększania dawki wg schematu. Każdy z tych pacjentów miał
@@ -13,6 +13,8 @@ test.setTimeout(150_000);
 
 const ZALECENIE = /odstawić|kontynuować/;
 const ODSTAWIC = 'Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić';
+// Od P-OTYLOSC-WIEK-WLACZENIA (Z38) u dorosłych bez „i ponownie ocenić”: ChPL mówi o tym tylko u dzieci i młodzieży.
+const ODSTAWIC_DOROSLY = 'Odpowiedź niewystarczająca — wg ChPL odstawić';
 
 /** Wpis „+ Kontynuacja” z masą i wzrostem; dawka zostaje podpowiedziana z poprzedniego wpisu, chyba że podano inną. */
 async function kontynuacja(page, { data, masa, wzrost, dawka, podpowiedz, razem }) {
@@ -186,8 +188,8 @@ test.describe('Mysimba, 112. dzień od Włączenia (27.04.2026)', () => {
 
     await kontynuacja(page, { data: '2026-04-27', masa: '105,6', wzrost: '170', podpowiedz: '4 tabl.', razem: 3 });
     const po = await ocena(page);
-    expect(po.tytul).toBe(ODSTAWIC);
-    expect(po.pigulka).toBe('✗ wg ChPL odstawić i ponownie ocenić');
+    expect(po.tytul).toBe(ODSTAWIC_DOROSLY);
+    expect(po.pigulka).toBe('✗ wg ChPL odstawić');
     expect(po.opis).toContain('Osiągnięto −4,0% (masa ciała) po 16 tyg.');
   });
 });
@@ -234,5 +236,37 @@ test.describe('przerwa w leczeniu („0 mg”)', () => {
       for (const tekst of [o.tytul, o.pigulka, o.linia]) expect(tekst).not.toMatch(ZALECENIE);
       expect(await postepy(page)).toContain('Punktu oceny wg ChPL nie postawiono: leczenie przerwano (ostatnia dawka: 0 mg). 12 tyg. liczy się od powrotu do dawki 3,0 mg.');
     });
+  });
+});
+
+// P-OTYLOSC-WIEK-WLACZENIA (Z37, przyjęte przez właściciela 2026-12-24): leczenie włączone w wieku 17 lat, pacjent jest już dorosły.
+// Karta i „Postępy” pokazują to samo kryterium ChPL i ten sam termin; dotąd „Postępy” brały kryterium dorosłych.
+test.describe('włączone w wieku 17 lat, wizyta po 18. urodzinach (20.07.2026)', () => {
+  test.use({ chwila: '2026-07-20T12:00:00Z' });
+  test('OD-14: Wegovy — „Postępy” podają termin oceny i zdanie dla młodzieży, a Karta ocenę z BMI', async ({ page }) => {
+    await otworz(page);
+    await karta(page, await zapisz(page, OD_17_WEGOVY));
+    const o = await ocena(page);
+    expect(o.tytul).toBe(ODSTAWIC);
+    expect(o.pigulka).toBe('✗ wg ChPL odstawić i ponownie ocenić');
+    expect(o.opis).toContain('Osiągnięto −3,0% (BMI) po 12 tyg. stosowania dawki podtrzymującej');
+
+    const p = await postepy(page);
+    expect(p).toContain('Punkt oceny wg ChPL: 20.07.2026, 28. tydzień leczenia — 12 tyg. od wpisu z dawką 2,4 mg (27.04.2026).');
+    expect(p).toContain('ocena wg ChPL od 20.07.2026 (28. tydz.)');
+    expect(p).toContain('Młodzież: leczenie należy przerwać i poddać ocenie, jeśli nie stwierdzono zmniejszenia BMI o co najmniej 5% po 12 tyg. stosowania dawki 2,4 mg (lub maks. tolerowanej) — ChPL, pkt 4.1.');
+    expect(p).not.toContain('Dorośli: ChPL nie podaje progu skuteczności');
+  });
+  test('OD-15: Saxenda, BMI i masa −4,5% — próg 4% BMI w Karcie i w „Postępach”, a nie 5% masy', async ({ page }) => {
+    await otworz(page);
+    await karta(page, await zapisz(page, OD_17_SAXENDA));
+    const o = await ocena(page);
+    expect(o.tytul).toBe('Odpowiedź wystarczająca — kontynuować leczenie');
+    expect(o.opis).toContain('próg ChPL: redukcja BMI lub Z-score BMI o ≥4% po 12 tyg. dawki 3,0 mg/d');
+
+    const p = await postepy(page);
+    expect(p).toContain('Młodzież 12–17 lat: leczenie należy przerwać i poddać ocenie, jeśli nie stwierdzono zmniejszenia BMI lub Z-score BMI o co najmniej 4% po 12 tyg. stosowania dawki 3,0 mg/dobę');
+    expect(p).toContain('Punkt oceny wg ChPL: 27.04.2026, 16. tydzień leczenia — 12 tyg. od wpisu z dawką 3,0 mg (02.02.2026).');
+    expect(p).not.toContain('Dorośli: leczenie należy przerwać');
   });
 });
