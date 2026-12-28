@@ -134,11 +134,11 @@ describe('independent visit UI resources in one verified transport', () => {
     expect(urls).toContain('/vilda_home_reminders.css?v=5');
     expect(urls).toContain('/vilda_home_reminders_runtime.js?v=6');
     expect(urls).toContain('/vilda_home_tools.css?v=7');
-    expect(urls).toContain('/vilda_home_tools.js?v=11');
+    expect(urls).toContain('/vilda_home_tools.js?v=12');
     expect(urls).toContain('/vilda_home_tools_vitals.js?v=3');
     expect(urls).toContain('/vilda_home_tools_anthropometry.js?v=3');
     expect(urls).toContain('/vilda_home_tools_nutrition.js?v=2');
-    expect(urls).toContain('/vilda_home_tools_intake.js?v=6');
+    expect(urls).toContain('/vilda_home_tools_intake.js?v=7');
     expect(urls).toContain('/vilda_home_workspace.js?v=18');
     expect(urls).toContain('/vilda_home_workspace.css?v=13');
     expect(w.requests).toHaveLength(1);
