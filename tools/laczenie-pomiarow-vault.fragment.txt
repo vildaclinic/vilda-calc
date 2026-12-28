@@ -1,4 +1,4 @@
-/* P-LACZENIE-POMIAROW (owner's decisions of 2026-12-24). PRO: which rows of `source` the list
+/* P-LACZENIE-POMIAROW (owner's decisions of 2026-12-24 and 2026-12-28). PRO: which rows of `source` the list
    `target` lacks, when two cards of one patient are merged or a save would drop earlier rows.
    One identifier is one measurement, as before. Older rows never got an identifier when they
    were entered, so they pair by content, one to one: two equal rows of one list stay two.
@@ -17,15 +17,29 @@ function GrowthMissingRows(target, source, merge) {
   const rows = source.filter(row => !row.uid || !known.has(row.uid));
   // Exact pairs go first, then those with an identifier of its own on one side, so that no more
   // rows stay than needed. The rows are taken by content: their order in a table changes nothing.
-  const content = row => JSON.stringify([BbaLata(row), MeasurementComment(row), row.uid || '']);
+  const content = row => JSON.stringify([BbaLata(row), MeasurementComment(row), row.uid || '', row.dateISO || '']);
   const sorted = list => list.sort((a, b) => content(a) < content(b) ? -1 : 1);
   // A row that is the current measurement of the other card already has its pair there.
   const links = merge?.links, elsewhere = (row, at) => row.uid && row.uid === merge?.currents[at];
   const free = sorted(target.filter(row => row && row.ghSync !== true && !elsewhere(row, 1) && !source.some(item => row.uid && item.uid === row.uid)));
   const ordered = sorted(rows.filter(row => !elsewhere(row, 0))), paired = new Set();
-  for (const exact of [true, false]) for (const own of [true, false]) for (const row of ordered) {
+  // Pairs in which only one side has the day go last. Such a day has to be certain: a row that brings anything of its
+  // own does not get one of two different days.
+  const days = new Map(), certain = (item, row) => {
+    const bare = item.dateISO ? row : item;
+    return days.get(bare)?.size === 1 || !bare.uid && BbaLata(bare) === null && !MeasurementComment(bare);
+  };
+  const findDays = () => {
+    const rest = ordered.filter(row => !paired.has(row));
+    for (const [list, others] of [[free, rest], [rest, free]]) for (const bare of list) if (!bare.dateISO) {
+      days.set(bare, new Set(others.filter(row => row.dateISO && (older(row) || older(bare)) && GrowthSameRow(bare, row, false, true)).map(row => row.dateISO)));
+    }
+  };
+  for (const oneDay of [false, true]) for (const exact of [true, false]) for (const own of [true, false]) for (const row of ordered) {
+    if (oneDay && !days.size) findDays();
     if (paired.has(row)) continue;
-    const at = free.findIndex(item => (own ? older(item) !== older(row) : older(item) && older(row)) && GrowthSameRow(item, row, exact));
+    const at = free.findIndex(item => (own ? older(item) !== older(row) : older(item) && older(row)) &&
+      GrowthSameRow(item, row, exact, oneDay) && (!oneDay || certain(item, row)));
     if (at < 0) continue;
     paired.add(row);
     const [kept] = free.splice(at, 1);
@@ -68,11 +82,15 @@ function GrowthRejoin(form, base, head) {
     const mine = twins(rows(form)), theirs = twins(loaded), changed = mine.filter(item => !among(item, theirs));
     const now = mine.find(item => GrowthSameRow(item, was, true)) ||
       (changed.length === 1 && theirs.filter(item => !among(item, mine)).length === 1 ? changed[0] : null);
+    // A row without an identifier is found by its day, so one that was given a day in the form is looked for by its content.
+    const redated = !now && !was.uid && !was.dateISO && row.dateISO &&
+      entered.some(item => !item.uid && item.dateISO && item.dateISO !== row.dateISO && GrowthSameRow(item, was, false, true));
     const differs = value => value(now) && value(row) && value(now) !== value(row) && value(was) !== value(row);
-    if (now ? differs(BbaLata) || differs(MeasurementComment) : changed.length) {
+    if (now ? differs(BbaLata) || differs(MeasurementComment) || differs(item => item.dateISO || null) : changed.length || redated) {
       left.add(pairs.get(row)); links.delete(was.uid); links.delete(pairs.get(row).uid);
     } else if (now) {
       if (!now.uid && row.uid) now.uid = row.uid;
+      if (!was.dateISO && tn(now) === tn(was)) GrowthComplete(now, {dateISO:row.dateISO});
       if (BbaLata(was) === null) GrowthComplete(now, {boneAgeYears:row.boneAgeYears});
       if (!MeasurementComment(was)) GrowthComplete(now, {arrowEnabled:row.arrowEnabled, arrowComment:row.arrowComment});
     }
@@ -100,6 +118,9 @@ function GrowthRejoin(form, base, head) {
 // target changed goes into the form. False: both changed the same thing differently, so both rows have to stay.
 // A bone age or a comment missing in the target takes nothing away from the form.
 function GrowthRejoinRow(now, was, row) {
+  // A day only added in the target is no conflict with another height or weight entered in the form.
+  const added = !was.dateISO && row.dateISO && (!now.dateISO || now.dateISO === row.dateISO) && tn(row) === tn(was) && tn(now) === tn(was);
+  if (added) return GrowthRejoinRow(Object.assign(now, {dateISO:row.dateISO}), {...was, dateISO:row.dateISO}, row);
   const size = item => JSON.stringify([tn(item), item.height ?? null, item.weight ?? null, item.dateISO || null]);
   const parts = [[size, ['ageMonths','ageYears','height','weight','dateISO']], [BbaLata, ['boneAgeYears']], [MeasurementComment, ['arrowEnabled','arrowComment']]]
     .filter(([value]) => value(row) && value(row) !== value(was) && value(row) !== value(now));
@@ -108,15 +129,18 @@ function GrowthRejoinRow(now, was, row) {
   return true;
 }
 function GrowthComplete(kept, row) {
+  if (!kept.dateISO && row.dateISO) kept.dateISO = row.dateISO;
   if (BbaLata(kept) === null && BbaLata(row) !== null) kept.boneAgeYears = BbaLata(row);
   if (!MeasurementComment(kept) && MeasurementComment(row)) Object.assign(kept, {arrowEnabled:row.arrowEnabled, arrowComment:row.arrowComment});
 }
 // The same month, height, weight and day, without any tolerance. A bone age or a comment that only
-// one row has is no difference, unless `exact`. Any other value only one of them has keeps both rows.
-function GrowthSameRow(a, b, exact) {
+// one row has is no difference, unless `exact`. With `oneDay` neither is a day that only one row has.
+// Any other value only one of them has keeps both rows.
+function GrowthSameRow(a, b, exact, oneDay) {
   const own = new Set(['uid','domIndex','ageMonths','ageYears','height','weight','dateISO','boneAgeYears','arrowEnabled','arrowComment','ghSync']);
   const rest = row => JSON.stringify(Object.keys(row).filter(key => !own.has(key) && row[key] != null && row[key] !== '').sort().map(key => [key, row[key]]));
   const agrees = value => value(a) === value(b) || !exact && (!value(a) || !value(b));
-  return tn(a) !== null && tn(a) === tn(b) && Bb4(a, b) && (a.dateISO || null) === (b.dateISO || null) &&
+  return tn(a) !== null && tn(a) === tn(b) && Bb4(a, b) &&
+    ((a.dateISO || null) === (b.dateISO || null) || !!oneDay && (!a.dateISO || !b.dateISO)) &&
     agrees(BbaLata) && agrees(MeasurementComment) && rest(a) === rest(b);
 }

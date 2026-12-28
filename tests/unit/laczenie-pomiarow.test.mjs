@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
-// P-LACZENIE-POMIAROW (decyzje właściciela z 2026-12-24): takie same pomiary przy łączeniu dwóch kart
+// P-LACZENIE-POMIAROW (decyzje właściciela z 2026-12-24 i 2026-12-28): takie same pomiary przy łączeniu dwóch kart
 // jednej osoby i przy zapisie na zmienionej wersji. Prawdziwy sejf w pamięci, prawdziwa kryptografia
 // i prawdziwe tempo wzrastania. Dane wyłącznie FIKCYJNE.
 
@@ -107,7 +107,7 @@ describe('P-LACZENIE-POMIAROW • łączenie dwóch kart w PRO', () => {
 
   for (const [opis, inny] of [
     ['masa 26 i 26,1 kg', { weight: 26.1 }], ['wzrost 129 i 129,5 cm', { height: 129.5 }],
-    ['masa tylko w jednej karcie', { weight: null }], ['dzień badania tylko w jednej karcie', { dateISO: '2023-10-03' }],
+    ['masa tylko w jednej karcie', { weight: null }], ['dzień tylko w jednej karcie i inna masa', { dateISO: '2023-10-03', weight: 26.1 }],
     ['inny miesiąc', { ageMonths: 105, ageYears: 105 / 12 }], ['punkt leczenia tylko w jednej karcie', { ghId: 'gh-1' }],
   ]) {
     it(`${opis}: zostają oba pomiary`, async () => {
@@ -120,6 +120,48 @@ describe('P-LACZENIE-POMIAROW • łączenie dwóch kart w PRO', () => {
     const dnia = dateISO => ({ ...D, dateISO });
     expect(await wiersze([dnia('2023-10-03')], [dnia('2023-10-17')])).toEqual([dnia('2023-10-17'), dnia('2023-10-03')]);
     expect(await wiersze([dnia('2023-10-03')], [dnia('2023-10-03')])).toEqual([dnia('2023-10-03')]);
+  });
+
+  describe('dzień badania tylko w jednej karcie (decyzja właściciela z 2026-12-28)', () => {
+    const d = (dateISO, reszta) => ({ ...D, ...(dateISO && { dateISO }), ...reszta });
+    const [D1, D2] = ['2023-10-03', '2023-10-17'];
+    const obraz = lista => lista.map(row => `${row.dateISO || '-'}/${row.boneAgeYears ?? '-'}/${row.uid || '-'}`).sort();
+    const obie = async (jedna, druga, wynik) => {
+      for (const a of [jedna, [...jedna].reverse()]) for (const b of [druga, [...druga].reverse()]) {
+        expect(obraz(await wiersze(a, b))).toEqual(wynik);
+        expect(obraz(await wiersze(b, a))).toEqual(wynik);
+      }
+    };
+
+    it('jeden pomiar z zachowaną datą, a tempo liczy się jak przed połączeniem', async () => {
+      await obie([d(D1)], [D], [`${D1}/-/-`]);
+      const zDniem = SERIA.map((row, k) => ({ ...row, dateISO: ['2021-10-05', D1, '2025-08-12'][k] }));
+      for (const [stara, zostaje] of [[zDniem, SERIA], [SERIA, zDniem]]) {
+        const { win, po, wynik } = await polacz(stara, zostaje);
+        expect(pomiary(po)).toEqual(zDniem);
+        expect(wynik.rowsAdded).toBe(0);
+        expect(tempo(win, po)).not.toBeNull();
+        expect(tempo(win, po)).toBe(tempo(win, karta(zDniem)));
+      }
+    });
+
+    it('dzień z jednej karty i wiek kostny z drugiej trafiają do jednego pomiaru', () =>
+      obie([d(D1)], [d(null, { boneAgeYears: 8 })], [`${D1}/8/-`]));
+
+    it('ten sam dzień po obu stronach ma pierwszeństwo, a liczba pomiarów jest sztuka za sztukę', async () => {
+      await obie([d(D1)], [d(D1), D], ['-/-/-', `${D1}/-/-`]);
+      await obie([d(D1), D], [D, D], ['-/-/-', `${D1}/-/-`]);
+      await obie([d(D1), d(D2)], [D], [`${D1}/-/-`, `${D2}/-/-`]);
+      await obie([d(D1), d(D2)], [D, D], [`${D1}/-/-`, `${D2}/-/-`]);
+    });
+
+    it('wiek kostny nie dostaje jednego z dwóch różnych dni', () =>
+      obie([d(D1), d(D2)], [d(null, { boneAgeYears: 8 })], ['-/8/-', `${D1}/-/-`, `${D2}/-/-`]));
+
+    it('różny wiek kostny i dwa identyfikatory nadane przy wpisaniu nadal zostawiają oba', async () => {
+      await obie([d(D1, { boneAgeYears: 8.5 })], [d(null, { boneAgeYears: 8 })], ['-/8/-', `${D1}/8.5/-`]);
+      await obie([d(D1, { uid: 'm-1' })], [d(null, { uid: 'm-2' })], ['-/-/m-2', `${D1}/-/m-1`]);
+    });
   });
 
   it('wiek kostny tylko w jednej karcie uzupełnia pomiar, dwa różne zostawiają oba', async () => {
@@ -157,8 +199,12 @@ describe('P-LACZENIE-POMIAROW • łączenie dwóch kart w PRO', () => {
       for (const dawny of [undefined, 'm-review-b', 'm-para-b']) {
         expect(await wiersze([u(wlasny)], [u(dawny)])).toEqual([u(wlasny)]);
         expect(await wiersze([u(dawny)], [u(wlasny)])).toEqual([u(wlasny)]);
-        // Inny dzień, wzrost albo masa: zostają oba.
-        for (const inny of [{ dateISO: '2023-10-03' }, { height: 129.5 }, { weight: 26.1 }]) {
+        // Dzień może mieć tylko jedna z kopii.
+        const dzien = { dateISO: '2023-10-03' };
+        expect(await wiersze([{ ...u(wlasny), ...dzien }], [u(dawny)])).toEqual([{ ...u(wlasny), ...dzien }]);
+        expect(await wiersze([u(wlasny)], [{ ...u(dawny), ...dzien }])).toEqual([{ ...u(wlasny), ...dzien }]);
+        // Inny wzrost albo masa: zostają oba.
+        for (const inny of [{ height: 129.5 }, { weight: 26.1 }]) {
           expect(await wiersze([{ ...u(wlasny), ...inny }], [u(dawny)])).toHaveLength(2);
         }
       }
@@ -328,6 +374,23 @@ describe('P-LACZENIE-POMIAROW • punkty leczenia, spożycie i bieżący pomiar 
     expect(tresc(await ponow([M1], [D], wzrost(131), wzrost(130)))).toEqual([[130, null, '', ''], [131, null, '', 'm-1']]);
   });
 
+  it('ponowiony zapis: dzień ze wspólnej karty zostaje, a dzień wpisany inaczej w formularzu zostawia oba', async () => {
+    const d1 = '2023-10-03', d2 = '2023-10-17', dni = rows => rows.map(row => [row.height, row.dateISO || null]).sort();
+    for (const [wczytany, kopia] of [[D, D], [a, b], [M1, D], [D, M1], [M1, M1]]) {
+      const wspolny = { ...kopia, dateISO: d1 };
+      expect(dni(await ponow([wczytany], [wspolny], () => {}))).toEqual([[129, d1]]);
+      expect(dni(await ponow([wczytany], [wspolny], rows => { rows[0].dateISO = d1; }))).toEqual([[129, d1]]);
+      expect(dni(await ponow([wczytany], [wspolny], rows => { rows[0].dateISO = d2; }))).toEqual([[129, d1], [129, d2]]);
+      expect(dni(await ponow([wczytany, SERIA[2]], [wspolny, SERIA[2]], rows => { rows.shift(); }))).toEqual([[137, null]]);
+      // Formularz miał dzień, a wspólna karta nie: zostaje dzień z formularza.
+      expect(dni(await ponow([{ ...wczytany, dateISO: d1 }], [kopia === M1 && wczytany === M1 ? D : kopia], () => {}))).toEqual([[129, d1]]);
+    }
+    // Wzrost poprawiony w formularzu nie jest sprzeczny z dniem dopisanym przez scalenie.
+    for (const kopia of [D, b, M1]) {
+      expect(dni(await ponow([M1], [{ ...kopia, dateISO: d1 }], rows => { rows[0].height = 130; }))).toEqual([[130, d1]]);
+    }
+  });
+
   it('historia spożycia i bieżący pomiar wskazują pomiar, który został', async () => {
     const intake = uid => ({ history: [{ months: 104, ageMonths: 104, height: 129, weight: 26, uid }] });
     const stara = { ...karta([{ ...D, uid: 'm-1' }]), intake: intake('m-1') };
@@ -368,6 +431,11 @@ describe('P-LACZENIE-POMIAROW • zapis na zmienionej wersji w PRO', () => {
 
   it('ten sam pomiar zapisany dwa razy wraca do dwóch, a nie do trzech', async () => {
     expect(await zapis([D, D], [D])).toEqual([D, D]);
+  });
+
+  it('dzień badania znany tylko w bazie zostaje przy pomiarze z formularza', async () => {
+    const zDniem = SERIA.map((row, k) => (k === 1 ? { ...row, dateISO: '2023-10-03' } : row));
+    expect(await zapis(zDniem, SERIA.slice(0, 2))).toEqual(zDniem);
   });
 
   it('wiersz z leczenia GH uruchamia tę samą ochronę i nie zastępuje pomiaru', async () => {
