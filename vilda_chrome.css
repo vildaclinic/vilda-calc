@@ -3065,10 +3065,13 @@ html.vilda-form-layout {
   --chrome-form-gap: 12px
 }
 /* The shell and its active Gabinet pane paint the same workspace, including
- * both gutters and the clearance before the pane's own footer. */
+ * both gutters and the clearance before the pane's own footer.
+ * P-PDF-TLO-GABINETU: #f9fbfb is 40% --bg on --card written out. html2canvas
+ * 1.4.1 reads the computed body background for every report and rejects the
+ * color(srgb …) that color-mix() computes to, so no color-mix() here. */
 html.vilda-form-layout:has(.main-content[data-vhome-screen]) body,
 html.vilda-shell-host.vilda-route-start:not(.vilda-pane-auth-open):has(.app-pane[data-vhome-workspace]:not([hidden])) body {
-  --vhome-workspace-background: var(--appearance-page-background,color-mix(in srgb,var(--bg) 40%,var(--card)));
+  --vhome-workspace-background: var(--appearance-page-background,#f9fbfb);
   background-color: var(--vhome-workspace-background)
 }
 html.vilda-form-layout body.has-sidebar>.desktop-layout {

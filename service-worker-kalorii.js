@@ -3328,6 +3328,7 @@ const CORE_SHELL_URLS = [
   '/vilda_chrome.css?v=73',
   '/vilda_chrome.css?v=74',
   '/vilda_chrome.css?v=75',
+  '/vilda_chrome.css?v=76',
   '/vilda_auth_ui.css',
   '/vilda_auth_ui.css?v=9',
   '/vilda_auth_ui.css?v=10',
