@@ -258,8 +258,13 @@
     if (wait && !await wait) return;
     if (active !== item) return;
     item.busy = false;
-    if (applied || !current(item)) close(true);
-    else {
+    if (applied || !current(item)) {
+      // A refused change of the same visit can be applied in part. The draft no longer
+      // fits the form, so the window closes, but never without a word.
+      const refused = !applied && owned(item);
+      close(true);
+      if (refused) w.alert('Nie udało się zastosować wszystkich zmian. Otwórz to okno ponownie i sprawdź wpisane dane.');
+    } else {
       item.view.error.textContent = 'Nie udało się zastosować danych. Sprawdź formularz.';
       dialog.querySelector('.vhome-dialog-apply').disabled = false;
     }

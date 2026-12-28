@@ -39365,6 +39365,106 @@ samo przed #1362).
 
 **Co pozostaje decyzją właściciela.** Klasyfikacja, scalenie i wdrożenie.
 
+## Kalkulator i Gabinet: pomiar zatwierdzony w oknie „Szacowane spożycie energii” nie znika (P-SPOZYCIE-OKNO, 2026-12-24)
+
+**Skąd.** Błąd znaleziony 2026-12-24 przy kontroli P-SPOZYCIE-F5-WIERSZ. Istnieje od początku tego okna (#1012,
+2026-11-21). Nie wprowadziła go żadna zmiana od #1362: ten sam wynik daje kod sprzed #1362 (`6804f26`).
+
+**Objaw.** `index.html`, konto PRO, nowy pacjent bez wcześniejszych pomiarów albo z jednym we „Wzrastaniu”. Lekarz
+otwiera „Szacowane spożycie energii”, wybiera „Dodaj pomiar”, wpisuje wartości i naciska „Zastosuj dane”. Okno zamyka
+się bez komunikatu, a pomiaru nie ma ani w „Spożyciu”, ani we „Wzrastaniu”, ani w zapisanej wizycie. U pacjenta z
+widoczną historią tak samo ginęły co najmniej trzy pomiary dodane naraz albo dwa dodane razem z usunięciem innego. W
+Gabinecie dotyczyło to wizyt, w których historię ma tylko „Wzrastanie”. Przy korekcie wizyty z zapisaną historią
+„Spożycia” nie ginęły.
+
+**Przyczyna.** Okno nie wpisywało wartości do nowego wiersza, tylko się wycofywało. Dodanie wiersza najpierw wypełnia
+pustą tabelę spożycia bieżącym pomiarem i historią z „Wzrastania”, a dopiero potem dokłada wiersz dla lekarza. Okno
+znajdowało kilka nowych wierszy zamiast jednego i przerywało. Przy większej liczbie dodanych pomiarów wszystkie puste
+wiersze powstawały przed wpisaniem wartości, a parowanie obu tabel zostawia tylko ostatni pusty. Formularz był już
+zmieniony, więc okno uznawało szkic za nieaktualny i zamykało się bez słowa.
+
+**Reguła** (`vilda_home_tools_intake.js`, `vilda_home_tools.js`):
+
+1. Wiersz dodany na żądanie lekarza to zawsze ostatni z nowych wierszy. Musi być pusty. Inaczej okno niczego do niego
+   nie wpisuje.
+2. Każdy pomiar jest wpisany zaraz po dodaniu wiersza, przed dodaniem następnego. Kolejność: poprawki, dodane pomiary,
+   usunięcia, PAL, obliczenie.
+3. Okno może nie pokazywać pomiarów, które są już we „Wzrastaniu”, i lekarz może wpisać taki pomiar drugi raz. Ten sam
+   wiek w miesiącach, ten sam wzrost i ta sama masa oznaczają wtedy jeden pomiar. Gdy we „Wzrastaniu” jest sam wzrost,
+   wpisana masa go uzupełnia. Gdy jest i sam wzrost, i pełny pomiar, wpisany pomiar to ten pełny. Tak samo wpisany
+   pomiar bieżącej wizyty nie staje się drugim pomiarem. Zasada dotyczy tylko wierszy, które powstały albo wypełniły
+   się przy tym zatwierdzeniu, więc okno ich nie pokazało. Nie dotyczy punktów GH.
+4. Inne wartości w tym samym wieku nie nadpisują niczego. Zostają oba pomiary, a lekarz widzi je po ponownym otwarciu
+   okna.
+5. Gdy zmian nie da się zastosować w całości, okno pokazuje komunikat: „Nie udało się zastosować wszystkich zmian.
+   Otwórz to okno ponownie i sprawdź wpisane dane.”
+6. Komunikat pojawia się także wtedy, gdy usuwany pomiar zostaje w tabeli. Dotyczy to dawnej kopii bieżącego pomiaru
+   bez identyfikatora, z wiekiem kostnym, strzałką lub komentarzem we „Wzrastaniu”. Gdy w tym samym zatwierdzeniu
+   lekarz doda pomiar albo usunie inny, łączenie tabel tworzy taką kopię od nowa. Reszta zmian jest wtedy zastosowana,
+   razem z PAL, obliczeniem i zapisem szkicu, a po ponownym otwarciu okna wystarczy usunąć samą kopię. Tak samo jest,
+   gdy we „Wzrastaniu” zostaje inny pomiar o wartościach usuniętego, którego okno nie pokazało.
+7. Usunięcie pustego wiersza nie jest usunięciem pomiaru. Tabela może zostawić jeden pusty wiersz i nie jest to powód
+   do komunikatu. Gdy łączenie tabel wpisało w pusty wiersz pomiar z „Wzrastania”, którego okno nie pokazało, wiersz
+   zostaje.
+8. Wartości wpisane w pusty wiersz bez pary we „Wzrastaniu” albo w wiersz, który łączenie tabel już wypełniło, okno
+   traktuje jak dodany pomiar. Nie nadpisują więc pomiaru, którego okno nie pokazało.
+
+**Co się nie zmienia.** Wzory, PAL, progi, jednostki i to, które pomiary liczą się do spożycia. Parowanie obu tabel
+(P-TEMPO-GH-KOPIA, K13, P-PRO-HISTORY) i usuwanie pustych wierszy. Samo otwarcie okna, „Anuluj” i zamknięcie niczego
+nie zapisują. Format wizyty, sejf i synchronizacja. Okno dalej nie pokazuje od razu pomiaru, który jest tylko we
+„Wzrastaniu”, więc podgląd wyniku przed „Zastosuj dane” może się różnić od wyniku po zatwierdzeniu.
+
+**Granica punktu 3.** Punkt działa, gdy tabela spożycia wypełnia się przy tym dodaniu, czyli u nowego pacjenta. Nie
+działa, gdy wizyta ma już wczytaną historię „Spożycia” (także pustą), a pomiar jest tylko we „Wzrastaniu”:
+- przy korekcie takiej wizyty (prawidłowe BMI, jeden wcześniejszy pomiar, okno spożycia nieużyte),
+- w nowej wizycie zapisanego pacjenta, gdy wczytana historia „Spożycia” była pusta,
+- u osoby dorosłej, której wizyta zachowuje pomiary tylko we „Wzrastaniu”.
+
+Okno nie pokazuje wtedy tego pomiaru, a ten sam pomiar wpisany w oknie jest potem we „Wzrastaniu” dwa razy i „Tempo
+wzrastania” może przestać się pokazywać (chłopiec 13 l. 6 mies., 158 cm, 10 l. 141 cm: „4,9 cm/rok” → „—”). Tak samo
+było przed tą zmianą. Do osobnej naprawy razem z pokazywaniem w oknie pomiarów z „Wzrastania”.
+
+**Granica punktu 5.** Komunikat dotyczy „Zastosuj dane”. Gdy formularz zmieni się pod otwartym oknem wcześniej (np.
+wczytanie innych danych), okno zamyka się bez komunikatu, jak dotąd.
+
+**Granica punktu 6.** Poprawka dawnej kopii bieżącego pomiaru bez identyfikatora może objąć tylko „Spożycie”, a we
+„Wzrastaniu” zostaje stara wartość, bez komunikatu. Tak samo było przed tą zmianą.
+
+**Klasyfikacja i wpływ kliniczny.** Zmiana funkcjonalna (utrata wpisanych danych), nie kliniczna w rozumieniu AGENTS §
+3 (potwierdził właściciel, 2026-12-24). Skutek dla lekarza jest widoczny: kcal/d, ocena ryzyka zaburzeń odżywiania,
+plan diety, tempo wzrastania i wykresy liczą się z pomiaru, który lekarz zatwierdził. Dotąd razem z pomiarem mogło
+zginąć ostrzeżenie o szybkiej utracie masy (ostatni wiersz tabeli). Pomiarów utraconych wcześniej nie da się
+odtworzyć. Źródło medyczne: nie dotyczy.
+
+**Przypadek `wejście → oczekiwany wynik`** (osoba fikcyjna, chłopiec, 13 l. 0 mies., 158 cm, 46 kg, PAL 1,6).
+
+| Pomiary we „Wzrastaniu” | Dodane w oknie | Dotąd | Teraz |
+| --- | --- | --- | --- |
+| brak | 11 l. 147 cm, 36 kg | pomiaru nie ma, brak wyniku | pomiar w obu tabelach i w wizycie; 2278 kcal/d |
+| 10 l. 141 cm, 33 kg | 11 l. 147 cm, 36 kg | tylko 10 l.; 2213 kcal/d | oba; 2278 kcal/d |
+| 10 l. 141 cm, 33 kg | ten sam pomiar | jeden pomiar | jeden pomiar; 2213 kcal/d |
+| 10 l. 141 cm, bez masy | 10 l. 141 cm, 33 kg | masa ginie | jeden pomiar z masą; 2213 kcal/d |
+| 10 l. i 12 l. 153 cm, 40 kg, oba widoczne | usunięty 12 l., dodane 11 l. i 9 l. 135 cm, 30 kg | 12 l. usunięty, dodanych nie ma; 2213 kcal/d | 9, 10 i 11 l.; 2278 kcal/d |
+| brak | 12 l. 6 mies. 156 cm, 59 kg | brak wyniku i ostrzeżenia | 1470 kcal/d i „Szybka utrata masy ≥ 20% w 6 mies.” |
+
+**Strażnicy.**
+- `tests/unit/spozycie-okno-dodane-pomiary.test.mjs` (35): prawdziwe okno i prawdziwe łączenie tabel; dodanie jednego
+  i kilku pomiarów, poprawka z usunięciem i PAL, PAL domyślny bez zmian, ten sam pomiar, uzupełnienie masy, inny
+  wzrost, masa albo miesiąc w tym samym wieku, punkt GH o tych samych wartościach, wiersz z cudzymi danymi, usuwanie
+  dawnej kopii bieżącego pomiaru i pustych wierszy, wartości wpisane w puste wiersze, samo otwarcie okna.
+- `tests/e2e/spozycie-okno-dodane-pomiary.spec.mjs` (2): „Szybka ścieżka”, pomiar w oknie, we „Wzrastaniu” i w
+  zapisanej wizycie z jednym identyfikatorem; komunikat przy niepełnym zastosowaniu zmian.
+- Kontrola negatywna (oba pliki okna sprzed zmiany): czerwone 29 z 35 jednostkowych i oba przeglądarkowe. Sześć
+  pozostałych (punkt GH, samo otwarcie okna, cztery przypadki pustych wierszy) opisuje zachowanie, które się nie
+  zmienia.
+
+**Wersje.** SW 1.1.898, `vilda_home_tools.js` 12, `vilda_home_tools_intake.js` 7.
+
+**Decyzja właściciela (2026-12-24).** Przyjęte: punkt 3 reguły (ten sam pomiar wpisany drugi raz zostaje jeden, a
+wpisana masa uzupełnia sam wzrost; wyjątek w pkt 38 instrukcji EDM), tekst z punktu 5, klasyfikacja jako zmiana
+funkcjonalna oraz scalenie po testach. Przyjęte jako osobna, następna zmiana: okno od razu pokazuje pomiary, które są
+tylko we „Wzrastaniu”.
+
 ## Gabinet: „Zakończ wizytę” zamyka nową wizytę za pierwszym kliknięciem także na wolnym urządzeniu (P-ZAKONCZ-WIZYTE-ODCISK, SW 1.1.763, `vilda_data_import_export.js` 147, 2026-12-14)
 
 **Skąd.** Czerwone CI PR #1276 (etap 5a, odłamek E2E 2/3: `home-gabinet-overview.spec.mjs` „saved Gabinet measurements
@@ -61016,8 +61116,9 @@ i treść nowego raportu.
   identyfikator. Sam odczyt nie nadaje identyfikatora ani nie zmienia wizyty.
 - Przy dwóch zapisanych historiach powiązanie wymaga jednoznacznego wspólnego
   identyfikatora, zgodnego pochodzenia i zgodnych danych. Sama kolejność,
-  zbieżność wieku, dnia i wymiarów nie wystarcza. Jedyny wyjątek opisuje K13
-  niżej. Bieżące wymiary, wpisy GH
+  zbieżność wieku, dnia i wymiarów nie wystarcza. Pierwszy wyjątek opisuje K13
+  niżej, drugi P-SPOZYCIE-OKNO (pomiar wpisany w oknie, które go nie
+  pokazało). Bieżące wymiary, wpisy GH
   i obliczenia Free zachowują własne zasady. Usunięcie powiązanego pomiaru
   z formularza obejmuje jego kopię. Przy sprzecznych danych tego samego pomiaru
   zapis do karty wymaga sprawdzenia i poprawienia wartości.
@@ -61259,8 +61360,9 @@ pozostają bez zmian.
 ### K13 • Poprawka wiersza obejmuje jego kopię w historii pomiarów (2026-12-22)
 
 Decyzje właściciela K13 1–10 (2026-12-21) i K13-5 1–4 (2026-12-22), makieta etapu
-4c, plansze K13-1–K13-5. To jedyny wyjątek od reguły, że zgodne liczby nie
-dowodzą, iż to ten sam pomiar (pkt 38 instrukcji EDM).
+4c, plansze K13-1–K13-5. To pierwszy wyjątek od reguły, że zgodne liczby nie
+dowodzą, iż to ten sam pomiar (pkt 38 instrukcji EDM). Drugi, wąski, opisuje
+P-SPOZYCIE-OKNO.
 
 **Problem.** Zwykła wizyta zapisuje pomiar we „Wzrastaniu” i jego kopię
 w „Szacowanym spożyciu energii”. Starsze kopie i kopia pomiaru poprzedniej wizyty
