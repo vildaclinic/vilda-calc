@@ -980,8 +980,8 @@
   "sha256": "0c3565a2481e018c00de2ffd9e3ed3c1866f692b88d434058447feae4c55a292"
  },
  "inline_ustawienia_04.js": {
-  "v": 27,
-  "sha256": "e3fbcc08d66ffc912e489030d827bfcc126fc5504e5065ef93d09bbbef6a5497"
+  "v": 28,
+  "sha256": "44088422bd3def773d289993c616ec06cec856a291aa59d995c44c485096aba0"
  },
  "inline_ustawienia_05.js": {
   "v": 2,
@@ -1116,8 +1116,8 @@
   "sha256": "f8bfdea911f05d6eb2344fc34048be239b754f819b3a4f88f0ff35fbe3eb9ad4"
  },
  "ustawienia.css": {
-  "v": 21,
-  "sha256": "1b2a9c7a67aa110868d23369e5e2b0b8bd9eb878fac6293f643a44afb790da32"
+  "v": 22,
+  "sha256": "6782a73fcaa9a96449bda480b737228077cf9f66ba0808d548a128fcb4f8b690"
  },
  "vilda_activity_burn.js": {
   "v": 1,
@@ -1172,8 +1172,8 @@
   "sha256": "3dff5721a4ffafd82a5fa941f7cbf64324e66d49731ff28ad1f5d06b0eb889cd"
  },
  "vilda_auth_ui.js": {
-  "v": 643,
-  "sha256": "f64dc9cf0c24c2b96e0e9bdd27e18dd4f2356645c81cfcd448d6b1da5165e17a"
+  "v": 644,
+  "sha256": "b39ef08669cb848a1e325ad7392f476b7dc917b0d4f86cfa8a50d2b2d49fabea"
  },
  "vilda_b64_checklist.js": {
   "v": 4,
@@ -1296,8 +1296,8 @@
   "sha256": "bf3ce92ef1b759432212232f6bf2643b9063ae72de8aff740b37d3627ecc6d09"
  },
  "vilda_chrome.js": {
-  "v": 476,
-  "sha256": "f8f50cb7691a3db6f3ffbea9e105d13943e3ba80b8bba5750dd8bafc6fec0f66"
+  "v": 477,
+  "sha256": "4849eabe56b7eb62ed0c9ef809c37c51020aadbd694d1d4040f5351a1e166000"
  },
  "vilda_clear_recovery.js": {
   "v": 2,
@@ -1456,8 +1456,8 @@
   "sha256": "3f745fa1497d56ed5ec6ebabf22b6244381d54597c588bfe201c1f57c210cb56"
  },
  "vilda_file_export.js": {
-  "v": 13,
-  "sha256": "7534a5765f3806c1a92d97b90f43314ba237ffb1b0ca76d46a96c035b9e82896"
+  "v": 14,
+  "sha256": "ff22c952c8a8e31bee9355d2b5d3442f91b005ad7c632a805c02322fcbc29c0d"
  },
  "vilda_food_data.js": {
   "v": 1,
@@ -2244,8 +2244,8 @@
   "sha256": "61fecedd9b2f6ac3d4ee277679b1e6b15e17abf545196657c628d031253d7431"
  },
  "vilda_session_bridge.js": {
-  "v": 379,
-  "sha256": "aeaa00e7c5f4083d98dc4038001dc02aa7fcd48f6f93af1bd1d129dc4feb68d6"
+  "v": 380,
+  "sha256": "8ba434b0d5fd02603094c34daf02087ab0c47d3ce7ebda698f27846af643eaf9"
  },
  "vilda_sga_birth_results.css": {
   "v": 1,

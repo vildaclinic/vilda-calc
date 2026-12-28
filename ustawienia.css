@@ -591,7 +591,8 @@ html:has(#settings-section-account:target) body {
   min-width: 140px
 }
 
-.settings-backup-note {
+.settings-backup-note,
+.settings-key-gap {
   margin-top: var(--space-0-55)
 }
 

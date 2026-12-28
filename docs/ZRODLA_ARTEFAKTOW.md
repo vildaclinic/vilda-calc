@@ -7456,3 +7456,28 @@ Format klucza i siła hasła są sprawdzane przed odtworzeniem, więc błąd w p
 zmienia wcześniejszych plików kopii. Format pliku i `vilda_vault.js` pozostają bez zmian.
 
 **Testy.** `tests/e2e/odtworzenie-kluczem.spec.mjs`.
+
+## Opisy klucza odzyskiwania i informacja o kopii konta (P-KLUCZ-OPISY, 2026-12-28)
+
+**Po co.** Teksty o kluczu odzyskiwania nie mówiły, że sam klucz nie zawiera danych i że wcześniejszy plik kopii otwiera klucz z dnia jego
+utworzenia. Opis „Wyloguj wszystkie urządzenia” zapowiadał nowy klucz odzyskiwania, a operacja daje kod odzyskiwania synchronizacji.
+
+**Reguła.** Kreator, pobierana kartka, ekrany odzyskiwania i Ustawienia mówią, co klucz otwiera, a czego nie.
+
+- **Sprawdź zapisany klucz.** Ustawienia porównują wpisany klucz z kontem na tym urządzeniu (`confirmCredentialOperation`). Niczego nie
+  zmieniają, nie zachowują wyniku potwierdzenia i czyszczą pole po użyciu oraz po zablokowaniu konta.
+- **Informacja o pliku.** Po udanym eksporcie konta `vilda_file_export.js` zapisuje w ustawieniach kopii datę, nazwę pliku i jawną sól
+  klucza (`accountFileAtISO`, `accountFileName`, `accountFileKeyId`). Eksport pacjenta i przerwany eksport niczego nie zapisują. Nieudany
+  zapis tej informacji nie psuje gotowego pliku. Kopia ręczna nie odsuwa kopii automatycznej.
+- **Zmiana klucza.** `noteRecoveryKeyChanged()` zapamiętuje sól ostatniego pliku. Ostrzeżenie znika po eksporcie z inną solą.
+- **Brak świeżej kopii.** `getAccountFileAdvice()` ostrzega, gdy są pacjenci, a chmura jest wyłączona lub bez potwierdzenia i nie ma
+  informacji o pliku albo plik ma ponad 7 dni i jest starszy niż ostatni zapis pacjenta.
+
+**Granice.** Informacja dotyczy jednego konta w jednej przeglądarce. Aplikacja nie wie, czy plik nadal istnieje. Ostrzeżenia są tylko
+w Ustawieniach; nie ma ich w sesji jednorazowej, na koncie tylko w chmurze ani w kartotece chronionej. Format pliku, `vilda_vault.js`
+i synchronizacja pozostają bez zmian.
+
+**Odtworzenie.** Warstwa `tests/fixtures/recovery-key-source-delta.json` odtwarza poprzednie `vilda_file_export.js`
+i `inline_ustawienia_04.js`.
+
+**Testy.** `tests/unit/klucz-opisy-kopia.test.mjs`, `tests/e2e/klucz-opisy.spec.mjs`.
