@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.907';
+const SW_VERSION = '1.1.908';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -821,6 +821,7 @@ const CORE_SHELL_URLS = [
   '/inline_ustawienia_04.js?v=24',
   '/inline_ustawienia_04.js?v=25',
   '/inline_ustawienia_04.js?v=26',
+  '/inline_ustawienia_04.js?v=27',
   '/jsQR.min.js?v=1',
   '/jszip.min.js?v=1',
   '/xlsx.full.min.js?v=1',
@@ -3436,6 +3437,7 @@ const CORE_SHELL_URLS = [
   '/vilda_file_export.js?v=10',
   '/vilda_file_export.js?v=11',
   '/vilda_file_export.js?v=12',
+  '/vilda_file_export.js?v=13',
   '/vilda_deps.js',
   '/vilda_deps.js?v=87',
   '/vilda_deps.js?v=89',
@@ -6967,6 +6969,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_sync_integration.js?v=64',
   '/vilda_sync_integration.js?v=65',
   '/vilda_sync_integration.js?v=66',
+  '/vilda_sync_integration.js?v=67',
   '/vilda_nowe_urzadzenie.js?v=1',
   '/vilda_nowe_urzadzenie.js?v=2',
   '/vilda_nowe_urzadzenie.js?v=3',

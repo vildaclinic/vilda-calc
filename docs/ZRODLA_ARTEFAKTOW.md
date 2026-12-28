@@ -7407,3 +7407,36 @@ po zaokrągleniu `#f9fbfb`. „Ciemne tło” (`--appearance-page-background`) b
 **Zasada.** W dokumentach, z których powstaje PDF, tło `html` i `body` ma zapis zrozumiały dla `html2canvas` (hex, `rgb()`, `rgba()`,
 `hsl()`). `tests/e2e/pdf-tlo-gabinetu.spec.mjs` pilnuje zapisu tła `body` i tego, że raport z wizyty i dieta powstają z treścią na
 odblokowanym koncie. Zgodności `#f9fbfb` z `--bg` i `--card` test nie sprawdza: po zmianie któregoś z nich przelicz tę wartość ręcznie.
+
+## Kopia plikowa do potwierdzenia wysłania (P-KOPIA-DO-POTWIERDZENIA, 2026-12-28)
+
+**Po co.** Przy włączonej synchronizacji i bez wybranego folderu automatyczna kopia `.wiw` powstawała najwyżej raz na 7 dni, także
+wtedy, gdy serwer niczego nie przyjmował. Świeżość oceniano po `lastSyncAt`, który zmienia też samo pobranie danych.
+
+**Reguła.** Plik zastępuje tylko wysłanie potwierdzone przez serwer.
+
+| Stan (`getCloudCopyStatus().state`) | Kiedy | Kopia plikowa po zapisie |
+|---|---|---|
+| `missing` | brak potwierdzenia, odmowa (HTTP 402) albo zmiana czeka ponad 15 minut | powstaje, ze zwykłym minimalnym odstępem |
+| `waiting` | zmiana czeka krócej niż 15 minut | jak przy `confirmed`; sprawdzenie ponawia się po upływie 15 minut |
+| `confirmed` | nic nie czeka | jak dotąd: bez pliku, z zabezpieczeniem raz na 7 dni bez świeżego `lastSyncAt` (V4 zawsze) |
+
+**Zapis.** `localStorage`, klucz `vilda-cloud-copy-v1:<userId>`: czasy i numery zmian, bez danych pacjentów. Nie powstaje w sesji
+jednorazowej ani w trybie „tylko chmura”. Wyłączenie synchronizacji kasuje zapisy
+wszystkich kont w przeglądarce, a reset jej stanu i usunięcie danych z serwera — zapis bieżącego konta. Po
+usunięciu konta z urządzenia zostaje, tak jak inne znaczniki synchronizacji konta. Numer zmiany zawsze rośnie, więc wysłania
+nakładające się w czasie nie potwierdzają zmian, których nie objęły. Potwierdzenia zgłaszają obie drogi wysyłki (starsza i V4)
+istniejącym wywołaniem `beginCloudPublication()`; `vilda_sync.js` i `vilda_epoch_sync.js` bez zmian.
+
+**Ponowne sprawdzenie.** Tworzy plik tylko wtedy, gdy najnowszej zmiany nie ma ani serwer, ani wcześniejszy plik, więc kilka otwartych
+okien nie powiela kopii. Po odblokowaniu konta albo ponownym wczytaniu strony rusza po dwóch minutach, żeby synchronizacja mogła
+najpierw potwierdzić zmianę.
+
+**Granice.** Zamknięta aplikacja nie tworzy pliku; sprawdzenie wraca po jej otwarciu. Import karty z pliku i scalenie kopii konta nie są
+liczone jako zmiana czekająca na wysłanie: jak dotąd wysyła je dopiero następna zmiana. Kopia do wybranego folderu, wyłączona synchronizacja, kopia na
+żądanie, format pliku, szyfrowanie, sejf i obliczenia bez zmian. Po aktualizacji pierwszy zapis może dać jeden plik, zanim serwer
+pierwszy raz potwierdzi wysłanie.
+
+**Odtworzenie.** Warstwa `tests/fixtures/cloud-copy-source-delta.json` (`transformSource` z `tools/source-byte-delta.mjs`) odtwarza
+`vilda_sync_integration.js`, `vilda_file_export.js` i `inline_ustawienia_04.js` w obu kierunkach. Sprawdzają to
+`tests/unit/kopia-do-potwierdzenia.test.mjs` i `tests/e2e/kopia-do-potwierdzenia.spec.mjs`.
