@@ -269,7 +269,7 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     Zachowaj dzień oraz pochodzenie obserwacji. Rozbieżne dane tego samego
     pomiaru wymagają sprawdzenia przed zapisem. Nie łącz niezależnych wpisów
     na podstawie ich wartości. Nadal obowiązują pkt 33 i P-PRO-HISTORY.
-    **Jedyny wyjątek (K13, decyzja właściciela z 2026-12-22).** „Zastosuj dane”
+    **Pierwszy wyjątek (K13, decyzja właściciela z 2026-12-22).** „Zastosuj dane”
     w oknie „Zaawansowane obliczenia wzrostowe” Gabinetu łączy poprawiany albo
     usuwany wiersz z jego kopią w „Szacowanym spożyciu energii” bez
     identyfikatora. Warunki obowiązują razem. Lekarz widzi przed kliknięciem,
@@ -285,6 +285,16 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     z nim w tej samej wizycie, a gdy nie jest pewna, zostaje bez zmian. Wcześniej
     zapisanych wizyt nie poprawiaj (P-PARA-POMIARU w ALGORITHMS.md).
     Odczytu, synchronizacji ani otwarcia nowej wizyty wyjątek nie obejmuje.
+    Drugi wyjątek dotyczy okna „Szacowane spożycie energii” (decyzja właściciela
+    z 2026-12-24, P-SPOZYCIE-OKNO w ALGORITHMS.md). Lekarz wpisuje w nim pomiar,
+    którego okno nie pokazało. We „Wzrastaniu” tej samej wizyty jest już pomiar
+    z tym samym wiekiem w miesiącach, wzrostem i masą. Zostaje wtedy jeden.
+    Masa wpisana do samego wzrostu go uzupełnia. Różne wartości zostają osobnymi
+    pomiarami. Nie dotyczy to punktów GH.
+    Granica: dotyczy to tylko pomiarów, które pojawiają się w tabeli spożycia przy
+    tym dodaniu, czyli nowego pacjenta. Gdy wizyta ma już wczytaną historię
+    spożycia (także pustą), ten sam pomiar zostaje dwa razy. Zmieni to osobna,
+    przyjęta zmiana: okno od razu pokaże pomiary z „Wzrastania”.
     Szczegóły są w sekcjach „K13” i „K13 w Karcie pacjenta” przy P-PRO-HISTORY
     w ALGORITHMS.md. Różnicę kopii w wizycie osoby dorosłej opisuje
     pkt 40.
@@ -375,15 +385,34 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     formularz nie ma nic niezapisanego.
     Reguła: P-BRAMA-WIEK-DZIEN w ALGORITHMS.md.
 43. **Takie same pomiary przy łączeniu kart w PRO (24.12.2026).** Decyzje
-    właściciela: „Sztuka za sztukę” i „Tak, łącz takie same”. To wyjątek od pkt 34
-    i 38, tylko dla dawnych pomiarów, które nie dostały identyfikatora przy wpisaniu.
+    właściciela: „Sztuka za sztukę”, „Tak, łącz takie same” i „Łącz też takie kopie”.
+    To wyjątek od pkt 34 i 38, tylko dla dawnych pomiarów, które nie dostały
+    identyfikatora przy wpisaniu.
     Przy łączeniu dwóch kart jednej osoby jeden taki pomiar łączy się z najwyżej
     jednym takim samym z drugiej karty. Identyfikator nadany w „Sprawdź pomiary” albo przy
-    odczycie zgodnej kopii znaczy tyle, co jego brak. Pomiary z identyfikatorem nadanym
-    przy wpisaniu lub poprawce zostają osobno. Przy różnicy wartości, dnia,
-    wieku kostnego albo komentarza zostaw oba. Dawne wersje obu kart zostają
+    odczycie zgodnej kopii znaczy tyle, co jego brak. Dawny pomiar łączy się też
+    z taką samą kopią wpisaną ponownie lub poprawioną i przejmuje jej identyfikator.
+    Dwa różne identyfikatory nadane przy wpisaniu lub poprawce to nadal dwa pomiary.
+    Punkt leczenia GH, historia spożycia i bieżący pomiar muszą po połączeniu wskazywać
+    pomiar, który został, także przy zapisie na wersji zmienionej w międzyczasie. Przy różnicy wartości, dnia, wieku kostnego albo komentarza
+    zostaw oba. Dawne wersje obu kart zostają
     bez zmian. Kart połączonych przed tą zmianą nie poprawiaj.
     Reguła: P-LACZENIE-POMIAROW w ALGORITHMS.md.
+
+44. **Odświeżenie strony przy niezapisanym wpisie (24.12.2026).** Decyzja
+    właściciela. Odświeżenie niczego nie rozstrzyga i nie ukrywa wpisu.
+    Gdy po otwarciu nowej wizyty poprawiono wizytę źródłową, przywróć nową
+    wizytę z pierwotną wersją jako podstawą. O zmienione pomiary zapyta zapis
+    (pkt 42). Nigdy nie podstawiaj bieżącej wersji: zapis cofnąłby wtedy cudzą
+    zmianę bez pytania. To samo grozi, gdy inna strona podmieniła już wczytane
+    dane na nową wersję albo na inną wizytę: wtedy też nie wznawiaj zapisu, nawet
+    gdy sama wizyta źródłowa się nie zmieniła. Bez pewnej podstawy oraz
+    przy korekcie zmienionej wizyty, zmianie kartoteki i wizycie już zapisanej lub
+    usuniętej do kosza nie wznawiaj zapisu. Pokaż wtedy formularz z wpisem i powód,
+    także po kolejnym odświeżeniu. Komunikat nie może twierdzić, że są niezapisane
+    wpisy, gdy tego nie sprawdzono: lekarz mógłby wpisać zapisaną wizytę drugi raz.
+    Nadal obowiązują pkt 14, 17, 18 i 19.
+    Reguła: P-WIZYTA-F5-DWA-OKNA w ALGORITHMS.md.
 
 ## 3. Reguły do brania pod uwagę
 
