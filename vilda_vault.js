@@ -1743,9 +1743,17 @@ function MeasurementVisitShown(row, payload, base) {
   return point ? {punktWFormularzu: {ageMonths: was.month, height: point.height, weight: point.weight ?? null,
     boneAgeYears: BbaLata({boneAgeYears: point.boneAge}), ...(was.day && {dateISO: was.day})}} : {};
 }
+// The same for an accepted row, only when it is the visit of the record itself: a row of another card being merged is not a
+// correction. An undated value is not a new study: the same one goes with its measurement, another one confirms nothing.
+function MeasurementVisitCorrected(base, row, head) {
+  if (!head?.user || row.uid !== MeasurementCurrentUid(head)) return null;
+  const facts = MeasurementVisitFacts(base, row), years = BbaLata(row);
+  if (!facts || years === null || MeasurementVisitYears(head) !== null) return facts;
+  return BbaLata({boneAgeYears: BAK_kontekst(base.advanced)?.current?.years}) === years ? {...facts, years} : null;
+}
 // A bone age entered in that visit after the form was opened is the last known one also when the form had none.
-function MeasurementVisitStudied(items, base) {
-  return items.some(({gdzie, pomiar}) => gdzie === 'advanced' && BbaLata(pomiar) !== null && MeasurementVisitFacts(base, pomiar));
+function MeasurementVisitStudied(items, base, head) {
+  return items.some(({gdzie, pomiar}) => gdzie === 'advanced' && BbaLata(pomiar) !== null && MeasurementVisitCorrected(base, pomiar, head));
 }
 // P-PARA-POMIARU (K13). When the doctor accepts measurements corrected elsewhere, the certain copy of each one in the
 // estimated intake history follows. The patient chart's own rule names that copy (MeasurementIntakeCopy), asked about
@@ -15307,12 +15315,12 @@ function MeasurementStudyFollow(payload, group) {
 function MeasurementStudyAccept(payload, items, head, base) {
   const opened = MeasurementUseBasic() ? null : BAK_kontekst(payload.advanced);
   const saved = opened && MeasurementStudyKept(payload.advanced, head?.advanced), {current = null, last = null} = saved || {};
-  if (!last && !saved?.undated && !(saved && MeasurementVisitStudied(items, base))) return;
+  if (!last && !saved?.undated && !(saved && MeasurementVisitStudied(items, base, head))) return;
   const changes = [], copies = MeasurementStudyCopies(payload);
   for (const {gdzie, rodzaj, pomiar, wZapisie} of items) {
     const row = gdzie === 'advanced' && rodzaj === 'zmieniony' &&
       qe(payload.advanced).find(old => old && old.ghSync !== true && Bb7(old) === Bb7(wZapisie)); // the row replaced below
-    const before = row ? MeasurementStudyFacts(payload, row) : gdzie === 'advanced' && rodzaj === 'dodany' && MeasurementVisitFacts(base, pomiar);
+    const before = row ? MeasurementStudyFacts(payload, row) : gdzie === 'advanced' && rodzaj === 'dodany' && MeasurementVisitCorrected(base, pomiar, head);
     if (!before) continue;
     changes.push({before, after: {month: tn(pomiar), day: pomiar.dateISO || null, uid: pomiar.uid || null,
       years: BbaLata(pomiar) ?? (row && BbaLata(row) === null ? before.years : null)}});

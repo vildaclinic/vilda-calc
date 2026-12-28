@@ -18,11 +18,17 @@ const kostny = (p, lata, miesiac = 138) => {
   Object.assign(p.advanced, { boneAgeYears: lata, boneAgeContext: kontekst });
   Object.assign(p.advanced.data, { boneAgeContext: klon(kontekst), boneAgeMonths: lata ? lata * 12 : null });
 };
+// Dawna wartość bez daty badania: poprawka pomiaru niczego nie potwierdza.
+const bezDaty = (p, miesiac) => {
+  kostny(p, 9.5, miesiac);
+  p.advanced.boneAgeContext.current.source = p.advanced.data.boneAgeContext.current.source = 'legacy';
+};
+const dawny = p => { punkt()(p); bezDaty(p, 138); };
 const zBadaniem = p => { punkt({ boneAge: 9.5 })(p); kostny(p, 9.5); };
 
 async function przebieg({ v1, naA, wB, odpowiedz, wczesniej = false, zasada = true }) {
   const d = await dwaUrzadzenia(v1);
-  if (zasada) for (const { win } of [d.A, d.B]) loadBrowserScript('vilda_tempo_wzrastania.js', win);
+  if (zasada) for (const win of [d.A.win, d.B.win, d.okno]) loadBrowserScript('vilda_tempo_wzrastania.js', win);
   if (odpowiedz) d.odpowiadaj(odpowiedz);
   const popraw = async () => { await d.popraw(d.a, naA); await d.sync(d.a, d.b); };
   zegar(1); if (wczesniej) await popraw();
@@ -36,10 +42,13 @@ async function przebieg({ v1, naA, wB, odpowiedz, wczesniej = false, zasada = tr
       [ageMonths, height, weight, boneAgeYears, dateISO, ...(arrowComment ? [arrowComment] : [])]);
   const tempo = H.tempoMeasurements(glowa).map(p => [p.ageMonths, p.height, p.weight]);
   const ostatni = glowa.advanced.boneAgeContext?.last;
-  return { d, nowa, wiersze, tempo, punkty, ostatni: ostatni ? [ostatni.years, ostatni.atAgeMonths] : null,
+  const b = zasada && d.B.win.VildaTempoWzrastania.badaniaZapisu(glowa)?.badanie;
+  const badanie = b ? [b.lata, b.atAgeMonths, !!b.przyjete] : null;
+  return { d, nowa, badanie, wiersze, tempo, punkty, // Wartość bez daty zostaje w `last` bez zmian. O jej pomiarze mówi spis, więc porównuje ją `badanie`.
+    ostatni: ostatni ? [ostatni.years, ostatni.source === 'legacy' ? 'bez daty' : ostatni.atAgeMonths] : null,
     pytania: d.pytania.b.map(p => p.map(({ rodzaj, pomiar }) => [rodzaj, pomiar.ageMonths, pomiar.height, pomiar.weight])) };
 }
-const wynik = ({ wiersze, tempo, ostatni }) => ({ wiersze, tempo, ostatni });
+const wynik = ({ wiersze, tempo, ostatni, badanie }) => ({ wiersze, tempo, ostatni, badanie });
 const DZIEN = '2026-06-17';
 
 describe('P-GH-KOREKTA-WIZYTY • poprawka wizyty, której pomiar jest punktem GH', () => {
@@ -65,6 +74,8 @@ describe('P-GH-KOREKTA-WIZYTY • poprawka wizyty, której pomiar jest punktem G
     ['wiek, pomiar z wiekiem kostnym', zBadaniem, p => { p.user.ageMonths = 5; kostny(p, 9.5, 137); }],
     ['wzrost i wiek kostny', zBadaniem, p => { p.user.height = 136; kostny(p, 10); }],
     ['wzrost i usunięty wiek kostny', zBadaniem, p => { p.user.height = 136; kostny(p, null); }],
+    ['wzrost, dawny wiek kostny bez daty', dawny, p => { p.user.height = 136; }],
+    ['wiek, dawny wiek kostny bez daty', dawny, p => { p.user.ageMonths = 5; bezDaty(p, 137); }],
     ['wzrost i dopisany wiek kostny', punkt(), p => { p.user.height = 136; kostny(p, 10); }],
     ['sam dopisany wiek kostny', punkt(), p => { kostny(p, 10); }],
     ['wzrost, pomiar z komentarzem', p => { punkt()(p); Object.assign(p.advanced.data, { currentArrowEnabled: true, currentArrowComment: ' fikcyjny ' }); },

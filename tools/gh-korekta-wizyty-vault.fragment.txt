@@ -59,7 +59,15 @@ function MeasurementVisitShown(row, payload, base) {
   return point ? {punktWFormularzu: {ageMonths: was.month, height: point.height, weight: point.weight ?? null,
     boneAgeYears: BbaLata({boneAgeYears: point.boneAge}), ...(was.day && {dateISO: was.day})}} : {};
 }
+// The same for an accepted row, only when it is the visit of the record itself: a row of another card being merged is not a
+// correction. An undated value is not a new study: the same one goes with its measurement, another one confirms nothing.
+function MeasurementVisitCorrected(base, row, head) {
+  if (!head?.user || row.uid !== MeasurementCurrentUid(head)) return null;
+  const facts = MeasurementVisitFacts(base, row), years = BbaLata(row);
+  if (!facts || years === null || MeasurementVisitYears(head) !== null) return facts;
+  return BbaLata({boneAgeYears: BAK_kontekst(base.advanced)?.current?.years}) === years ? {...facts, years} : null;
+}
 // A bone age entered in that visit after the form was opened is the last known one also when the form had none.
-function MeasurementVisitStudied(items, base) {
-  return items.some(({gdzie, pomiar}) => gdzie === 'advanced' && BbaLata(pomiar) !== null && MeasurementVisitFacts(base, pomiar));
+function MeasurementVisitStudied(items, base, head) {
+  return items.some(({gdzie, pomiar}) => gdzie === 'advanced' && BbaLata(pomiar) !== null && MeasurementVisitCorrected(base, pomiar, head));
 }

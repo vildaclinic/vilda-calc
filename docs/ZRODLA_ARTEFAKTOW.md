@@ -8,7 +8,8 @@ Najbardziej zewnętrzna warstwa łańcucha to `tools/gh-korekta-wizyty-vault-del
 Działa po P-WIEK-KOSTNY-ODCZYT (baza `01ec0471…`); nakłada ją i zdejmuje
 `tools/session-restore-vault-delta.mjs`. Czytelnym źródłem jej funkcji
 (`MeasurementVisitRows`, `MeasurementVisitPointList`, `MeasurementVisitYears`,
-`MeasurementVisitFacts`, `MeasurementVisitShown`, `MeasurementVisitStudied`) jest `tools/gh-korekta-wizyty-vault.fragment.txt`. Podstawienia
+`MeasurementVisitFacts`, `MeasurementVisitShown`,
+`MeasurementVisitCorrected`, `MeasurementVisitStudied`) jest `tools/gh-korekta-wizyty-vault.fragment.txt`. Podstawienia
 w narzędziu zmieniają bramę zapisu (`Bb6`) i `MeasurementStudyAccept`. Po zmianie policz
 na nowo `integrated` i uruchom te same polecenia co przy P-WIEK-KOSTNY-ODCZYT niżej.
 Blok natywny bez zmian. Testy: `tests/unit/gh-korekta-wizyty-vault-boundary.test.mjs`
