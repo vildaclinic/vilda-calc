@@ -1,0 +1,140 @@
+{
+  "vilda_sync_integration.js": {
+    "baseSHA256": "de6e37df50f1ad78a29b3f83ecd6d4cd45dcc53be3e62a384d1209d56f6dc9c2",
+    "integratedSHA256": "7418b16d0ad3f2c7c2715d428817212ee229537bf68323d4426e3a217446e13b",
+    "changes": [
+      {
+        "offset": 5200,
+        "before": "  if (personalEpochVault()) I(2000);\n",
+        "after": "  if (personalEpochVault()) { noteUnsentChange(); I(2000); }\n"
+      },
+      {
+        "offset": 17997,
+        "before": "function mt(t){if(!t)backgroundPullGeneration++;",
+        "after": "function mt(t){if(!t){backgroundPullGeneration++;forgetAllCloudCopies();}"
+      },
+      {
+        "offset": 21516,
+        "before": "function m(t){if(t=t||{},_t())",
+        "after": "function m(t){noteUnsentChange();if(t=t||{},_t())"
+      },
+      {
+        "offset": 49350,
+        "before": "typeof t.onUnlock==\"function\"&",
+        "after": "watchSuspendedChanges(t);typeof t.onUnlock==\"function\"&"
+      },
+      {
+        "offset": 61527,
+        "before": "// A declined publication may lea",
+        "after": "// P-KOPIA-DO-POTWIERDZENIA. What the server has acknowledged for this account in\n// this browser: c - last confirmed upload, d - oldest change not confirmed yet,\n// l - number of the newest change, s - newest change number covered by a confirmed\n// upload, k - the same for a backup file, r - upload refused (no PRO). Only times and numbers are stored. A read\n// never counts as a confirmation. One-time and cloud-only sessions store nothing.\nconst cloudCopyGraceMs = 15 * 60000;\nfunction cloudCopyKey() {\n  const vault = n.VildaVault;\n  if (!vault?.isUnlocked?.() || vault.isEphemeralMode?.() === true || vault.isCloudOnlyMode?.() === true) return null;\n  const userId = vault.getCurrentUser?.()?.userId;\n  return userId ? 'vilda-cloud-copy-v1:' + userId : null;\n}\nfunction readCloudCopy(key) {\n  try {\n    const saved = JSON.parse(n.localStorage.getItem(key)), copy = {};\n    for (const field of ['c','d','l','s','k','r']) if (Number.isSafeInteger(saved?.[field]) && saved[field] > 0) copy[field] = saved[field];\n    return copy;\n  } catch { return {}; }\n}\nfunction writeCloudCopy(key, copy) {\n  try { n.localStorage.setItem(key, JSON.stringify(copy)); return; } catch { /* Fall through: an old confirmation must not outlive a change we could not record. */ }\n  try { n.localStorage.removeItem(key); } catch { /* No storage: the state stays unconfirmed. */ }\n}\nfunction noteUnsentChange() {\n  // The protected workspace has its own transport and no .wiw copies.\n  if (!f() || WorkspaceIntegrationProtected() || PatientClinicalRouteFailure('sync-push')) return;\n  const key = cloudCopyKey();\n  if (!key) return;\n  const copy = readCloudCopy(key);\n  // Always grows, also within one millisecond, after a clock change or a reset.\n  copy.l = Math.max(Date.now(), (copy.l || 0) + 1);\n  if (!copy.d) copy.d = Date.now();\n  writeCloudCopy(key, copy);\n}\n// Local changes are noted in m() and planClinicalSave(); a repeated upload is not a\n// change. While sending is suspended (rate limit, rejected credentials) neither\n// function runs, so note the change here.\nfunction watchSuspendedChanges(vault) {\n  const changed = event => {\n    if (c && !String(event?.action || '').startsWith('merge')) noteUnsentChange();\n  };\n  for (const name of ['onPatientSaved','onPatientDeleted','onPatientNoteChanged','onNoteChanged','onPatientListChanged']) vault[name]?.(changed);\n}\nfunction noteCloudRefusal() {\n  const key = cloudCopyKey();\n  if (key) writeCloudCopy(key, Object.assign(readCloudCopy(key), {r:Date.now()}));\n}\nfunction forgetCloudCopy() {\n  const key = cloudCopyKey();\n  try { if (key) n.localStorage.removeItem(key); } catch { /* No storage. */ }\n}\n// The switch is shared by every account in this browser, and changes made while it\n// is off are not noted, so no account may keep an old confirmation.\nfunction forgetAllCloudCopies() {\n  try {\n    const keys = [];\n    for (let i = 0; i < n.localStorage.length; i++) keys.push(n.localStorage.key(i));\n    for (const key of keys) if (String(key).startsWith('vilda-cloud-copy-v1:')) n.localStorage.removeItem(key);\n  } catch { /* No storage. */ }\n}\n// Like an upload, a backup file covers only the changes noted before it started.\nfunction beginFileCopy() {\n  const key = cloudCopyKey(), covered = key ? readCloudCopy(key).l || 0 : 0;\n  return () => {\n    if (!covered || cloudCopyKey() !== key) return;\n    const copy = readCloudCopy(key);\n    if (!copy.l) return;\n    copy.k = Math.max(copy.k || 0, covered);\n    writeCloudCopy(key, copy);\n  };\n}\n// The upload reads the account after this call, so it covers every change noted\n// before it. A change made during the upload stays unconfirmed.\nfunction beginCloudCopy() {\n  const key = cloudCopyKey(), started = Date.now(), covered = key ? readCloudCopy(key).l || 0 : 0;\n  return () => {\n    if (!key || !f() || cloudCopyKey() !== key) return;\n    const copy = readCloudCopy(key);\n    copy.c = Date.now(); delete copy.r;\n    // Uploads can overlap: an older one finishing late must not undo a newer one.\n    copy.s = Math.max(copy.s || 0, covered);\n    if ((copy.l || 0) <= copy.s) delete copy.d; else copy.d = Math.max(copy.d || started, started);\n    writeCloudCopy(key, copy);\n  };\n}\n// confirmed: nothing waits; waiting: a change is younger than the grace period;\n// missing: no confirmation, a refusal, or a change waiting too long.\nfunction cloudCopyStatus() {\n  const key = f() ? cloudCopyKey() : null;\n  if (!key) return null;\n  const copy = readCloudCopy(key), age = Date.now() - copy.d;\n  const refused = !!copy.r || billingWritesPaused();\n  const status = {state:'confirmed', refused, retryInMs:null, uncopied:(copy.l || 0) > Math.max(copy.s || 0, copy.k || 0),\n    confirmedAtISO:copy.c ? new Date(copy.c).toISOString() : null, unsentSinceISO:copy.d ? new Date(copy.d).toISOString() : null};\n  if (!copy.c || refused || (copy.d && !(age >= 0 && age < cloudCopyGraceMs))) status.state = 'missing';\n  else if (copy.d) { status.state = 'waiting'; status.retryInMs = cloudCopyGraceMs - age; }\n  return status;\n}\n// A declined publication may lea"
+      },
+      {
+        "offset": 62586,
+        "before": "  const state = cloudWarning;\n  if (!currentCloudWarning(state)) return null;\n  const revision = state.revision;\n  return () => { if (currentCloudWarning(state) && state.revision === revision) clearCloudWarning(); };\n",
+        "after": "  const confirmCloudCopy = beginCloudCopy(), state = cloudWarning;\n  if (!currentCloudWarning(state)) return confirmCloudCopy;\n  const revision = state.revision;\n  return () => {\n    confirmCloudCopy();\n    if (currentCloudWarning(state) && state.revision === revision) clearCloudWarning();\n  };\n"
+      },
+      {
+        "offset": 63306,
+        "before": "rnCloudPublicationRefused() {\n",
+        "after": "rnCloudPublicationRefused() {\n  noteCloudRefusal();\n"
+      },
+      {
+        "offset": 66160,
+        "before": "Refused,beginCloudPublication,",
+        "after": "Refused,beginCloudPublication,getCloudCopyStatus:cloudCopyStatus,beginFileCopy,forgetCloudCopy,"
+      }
+    ]
+  },
+  "vilda_file_export.js": {
+    "baseSHA256": "f534717a77fe9457b68056d232078da1a32f7d664d11bd22d0864fa807419d01",
+    "integratedSHA256": "7534a5765f3806c1a92d97b90f43314ba237ffb1b0ca76d46a96c035b9e82896",
+    "changes": [
+      {
+        "offset": 14698,
+        "before": "async function de(){try{if(o.V",
+        "after": "function cloudCopy(){\n  // null: a one-time session, which keeps no record and cannot export the account.\n  try{return o.VildaSyncIntegration.getCloudCopyStatus();}catch{return {state:'missing'};}\n}\nasync function de(){try{if(o.V"
+      },
+      {
+        "offset": 15291,
+        "before": "  let safeguard=false;\n  if(!hasFolder && !options.force && le()){\n    const lastSync",
+        "after": "  let safeguard=false, cloudMissing=false;\n  // P-KOPIA-DO-POTWIERDZENIA: only an upload confirmed by the server replaces\n  // the file. The switch alone, a refused upload or a mere download does not.\n  const cloud=!hasFolder && !options.force && le() ? cloudCopy()||{state:'confirmed'} : null;\n  // A repeated check makes a file only for a change neither the server nor a file has.\n  if(options.recheck && !(cloud && cloud.uncopied))return {skipped:true,reason:'already-copied'};\n  if(cloud && cloud.state==='missing')cloudMissing=true;\n  else if(cloud){\n    const lastSync"
+      },
+      {
+        "offset": 15613,
+        "before": "return {skipped:true,reason:'sync-cov",
+        "after": "return cloud.state==='waiting' ?\n      {skipped:true,reason:'cloud-pending',retryInMs:cloud.retryInMs} : {skipped:true,reason:'sync-cov"
+      },
+      {
+        "offset": 15845,
+        "before": "if(remainingMs>0)return {skipped:true,reason:'throttled',remainingMs};",
+        "after": "if(remainingMs>0)return Object.assign({skipped:true,reason:'throttled',remainingMs},cloudMissing?{retryInMs:remainingMs}:{});"
+      },
+      {
+        "offset": 15920,
+        "before": "  const result=await authorizedAccountExport({filename:_(account.label)},job);\n  job.check();\n  const now=",
+        "after": "  let fileCovers=null;\n  try{fileCovers=o.VildaSyncIntegration.beginFileCopy();}catch{/* No synchronisation module. */}\n  const result=await authorizedAccountExport({filename:_(account.label)},job);\n  job.check();\n  fileCovers?.();\n  const now="
+      },
+      {
+        "offset": 17554,
+        "before": "  let pending;\n  vault.onPatientSaved(funct",
+        "after": "  let pending, recheck;\n  function sessionCheck() {\n    const account = vault.getCurrentUser()?.userId, session = vault.captureSyncOperationSession?.();\n    return function () {\n      if (!account || !vault.isUnlocked() || vault.getCurrentUser()?.userId !== account) return false;\n      try { if (session !== undefined) vault.assertSyncOperationSession(session); } catch { return false; }\n      return true;\n    };\n  }\n  // A skipped copy is tried again when the upload is still unconfirmed at the\n  // end of its grace period, or when the minimum interval has passed.\n  function runBackup(isCurrent, options) {\n    if (!isCurrent()) return;\n    return K(options).then(function (result) {\n      o.clearTimeout(recheck);\n      if (!(result?.retryInMs >= 0)) return;\n      scheduleRecheck(isCurrent, result.retryInMs + 1000);\n    });\n  }\n  function scheduleRecheck(isCurrent, delay) {\n    o.clearTimeout(recheck);\n    recheck = o.setTimeout(function () {\n      Promise.resolve().then(function () { return runBackup(isCurrent, { recheck: true }); })\n        .catch(function (error) { P('auto-vault-backup failed', error); });\n    }, delay);\n  }\n  // Locking or reloading drops the timer above. Two minutes let the first\n  // synchronisation confirm the change before a file is made.\n  function resumeRecheck() {\n    if (!vault.isUnlocked?.() || !le() || !cloudCopy()?.uncopied) return;\n    scheduleRecheck(sessionCheck(), 2 * 60000);\n  }\n  // The vault moves to a new session while it announces the unlock, so capture the\n  // session only after all its listeners have run.\n  vault.onUnlock?.(function () { o.setTimeout(resumeRecheck, 0); });\n  resumeRecheck();\n  vault.onPatientSaved(funct"
+      },
+      {
+        "offset": 19241,
+        "before": ".resolve().then(function () { if (isCurrent()) return K(); })",
+        "after": ".resolve().then(function () { return runBackup(isCurrent); })"
+      },
+      {
+        "offset": 23098,
+        "before": "lt.isUnlocked()) return null;\n",
+        "after": "lt.isUnlocked()) return null;\n  // The cloud line in Settings: null when sync is off or the session keeps no record.\n  var cloud = null;\n"
+      },
+      {
+        "offset": 23278,
+        "before": "    availability = await ClinicalBackupAvailability();\n    if (availability.supported) return legacyStatus;",
+        "after": "    if (legacyStatus && !legacyStatus.cloudOnly && le()) {\n      var folder = null;\n      try { folder = y && await f().getFolderHandle(vault.getCurrentUser().userId); } catch { /* Downloads are used. */ }\n      cloud = cloudCopy();\n      if (cloud) cloud = Object.assign({}, cloud, { hasFolder: !!folder });\n    }\n    availability = await ClinicalBackupAvailability();\n    if (availability.supported) return legacyStatus && Object.assign({}, legacyStatus, { cloud: cloud });"
+      }
+    ]
+  },
+  "inline_ustawienia_04.js": {
+    "baseSHA256": "33f09e4292564cd6093461dcf88a06feacb834eeb5f9f20e651c24abe6c123e7",
+    "integratedSHA256": "e3fbcc08d66ffc912e489030d827bfcc126fc5504e5065ef93d09bbbef6a5497",
+    "changes": [
+      {
+        "offset": 5984,
+        "before": ");return d<24?d+\" godz. temu\":Math.round(d/24)",
+        "after": ");return d<24?d+\" godz. temu\":d<36?\"1 dzie\\u0144 temu\":Math.round(d/24)"
+      },
+      {
+        "offset": 6059,
+        "before": "async function re(){const t=wi",
+        "after": "// P-KOPIA-DO-POTWIERDZENIA: whether the server confirmed the data, and what that means for the file.\nfunction cloudBackupText(cloud){\n  if(!cloud)return\"\";\n  const when=cloud.confirmedAtISO?\"ostatnie potwierdzone wys\\u0142anie \"+zt(cloud.confirmedAtISO):\"brak potwierdzonego wys\\u0142ania\";\n  const file=cloud.hasFolder?\"\":cloud.state===\"missing\"?\" Dlatego po zapisie pacjenta powstaje kopia plikowa.\":\" Dop\\u00F3ki chmura potwierdza zapis, kopia plikowa po zapisie pacjenta jest zwykle pomijana.\";\n  const reason=cloud.refused?\"serwer nie przyj\\u0105\\u0142 zmian (sprawd\\u017A plan PRO), \":cloud.state===\"waiting\"?\"ostatnie zmiany czekaj\\u0105 na potwierdzenie, \":cloud.state===\"missing\"&&cloud.unsentSinceISO?\"cz\\u0119\\u015B\\u0107 zmian nie zosta\\u0142a potwierdzona, \":\"\";\n  return\" \\u00B7 Chmura: \"+reason+when+\".\"+file;\n}\nasync function re(){const t=wi"
+      },
+      {
+        "offset": 6968,
+        "before": "u=i.enabled&&i.nextDueMs>0?",
+        "after": "cloudSkips=i.cloud&&!i.cloud.hasFolder&&i.cloud.state!==\"missing\",u=cloudSkips||!i.enabled?\"\":i.nextDueMs>0?"
+      },
+      {
+        "offset": 7060,
+        "before": "+\" min\":i.enabled?\" \\xB7 gotowy do wykonania przy najbli\\u017Cszym zapisie pacjenta\":\"\";",
+        "after": "+\" min\":\" \\xB7 gotowy do wykonania przy najbli\\u017Cszym zapisie pacjenta\";"
+      },
+      {
+        "offset": 7148,
+        "before": "e(J,d+u)}catch(i)",
+        "after": "e(J,d+u+(i.enabled?cloudBackupText(i.cloud):\"\"))}catch(i)"
+      },
+      {
+        "offset": 27422,
+        "before": "try{a.clearSyncState(),",
+        "after": "try{a.clearSyncState(),window.VildaSyncIntegration?.forgetCloudCopy?.(),"
+      },
+      {
+        "offset": 28050,
+        "before": "try{await a.deleteSyncSlot(),",
+        "after": "try{await a.deleteSyncSlot(),window.VildaSyncIntegration?.forgetCloudCopy?.(),"
+      }
+    ]
+  }
+}
