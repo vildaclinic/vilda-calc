@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 // without an identifier of their own, and whatever names a merged measurement follows it (Bsc1, Bpz_zapisWSesji).
 // Free keeps its keys. The rule is in the readable fragment.
 const base = '1d59720cccaa23b32260100bd3d5f601a4411b339f3dc7a3876ea5128486a1c6';
-const integrated = 'db6a5adc292b1dbfd3bf1609fafa2087b5d26f05a41a257bd6e74c519f714108';
+const integrated = 'e22659f88193729eec7c867d0653868a62b8f125eeb1ec2dd05f0e7f34fd9616';
 const marker = 'P-LACZENIE-POMIAROW';
 const fragment = readFileSync(new URL('./laczenie-pomiarow-vault.fragment.txt', import.meta.url), 'utf8');
 const hash = source => createHash('sha256').update(source).digest('hex');
@@ -38,7 +38,11 @@ const edits = [
    'GrowthRelinked(t,growthMerge.links);if(_.acted){t.advanced=_.advanced;'],
   // In PRO GrowthRejoin has already decided which older rows of the target stay.
   ['if (wZapisie.some(ten) || wBazie.some(ten)) return;', 'if ((w.uid || MeasurementUseBasic()) && (wZapisie.some(ten) || wBazie.some(ten))) return;'],
-  ['if(Bdo)Bdo_dopisz(i,e,n,a),Bdo_sekcje(e,n,a);else ', 'if(Bdo){const h=GrowthRejoin(e,n,a);Bdo_dopisz(i,e,n,h);Bdo_sekcje(e,n,h)}else '],
+  // A row of the form completed from the target is reported too: the page then shows what was saved.
+  ['const i=[],y=[];if(Bdo)Bdo_dopisz(i,e,n,a),Bdo_sekcje(e,n,a);else ',
+   'const i=[],y=[],completed=[];if(Bdo){const h=GrowthRejoin(e,n,a,completed);Bdo_dopisz(i,e,n,h);Bdo_sekcje(e,n,h)}else '],
+  ['if(!i.length&&!y.length)return null;', 'if(!i.length&&!y.length)return completed.length?{decyzja:"scal",liczba:0,wiersze:completed}:null;'],
+  ['return{gdzie:c.gdzie,pomiar:c.pomiar,...(c.kopia&&{kopia:c.kopia})}})}}', 'return{gdzie:c.gdzie,pomiar:c.pomiar,...(c.kopia&&{kopia:c.kopia})}}).concat(completed)}}'],
 ];
 
 function transform(source, reverse) {

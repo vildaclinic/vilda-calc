@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs';
 // A height, weight or age corrected on another device in the visit from which the form was
 // opened is offered also when only a treatment point showed that measurement there.
 // Reviewed in the readable fragment.
-const base = '01ec0471cd2c16c1592ceaaf61071ed6546e5c5caadd85a2566fb77b27531aba';
-const integrated = '431a6264e27e15c07654293da01196d2c3dfbc19c23a53d2cf256c6de83e4249';
+const base = '21260adf0960f1bce22580aa0e1f212d5a312e6df21b87ce996c278d3608db08';
+const integrated = '6fad99c20b45844bd5e363eaaaedccce534df1f6869a0be9f574f91ce7ab47d8';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./gh-korekta-wizyty-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'P-GH-KOREKTA-WIZYTY';
