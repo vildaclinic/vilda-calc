@@ -9,6 +9,7 @@ import { openMenuPatient, visibleChromeMenu } from '../support/chrome-menu-fixtu
 import { startAnonymousMeasurement } from '../support/gabinet-patient-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { blokujSiec, czysty, linia, pole, wpisz } from '../support/kalkulator-gh.mjs';
+import { planPro } from '../support/nazwa-produktu.mjs';
 
 // Krok, który nie może się wykonać, pada po 30 s w swoim miejscu, a nie po limicie całego testu.
 test.use({ serviceWorkers: 'block', actionTimeout: 30_000, contextOptions: { reducedMotion: 'reduce' }, chwila: '2026-12-22T10:00:00Z' });
@@ -160,9 +161,9 @@ test('Plan PRO: konto bez planu widzi kartę planu bez pól; potwierdzenie, odno
   const panel = await zMenu(page);
   const karta = panel.locator('#ghKalkPlan');
   await expect(karta).toBeVisible();
-  await expect(panel.locator('h1:visible')).toHaveText('Kalkulator dawki GH / IGF-1 wymaga planu Vilda PRO');
-  await expect(karta).toContainText('Dawka hormonu wzrostu i IGF-1, liczba wkładów i opakowań oraz zalecenia do skopiowania dostępne są w planie Vilda PRO.');
-  await expect(karta.getByRole('link', { name: 'Odblokuj Vilda PRO' })).toHaveAttribute('href', 'subskrypcja.html');
+  await expect(panel.locator('h1:visible')).toHaveText(`Kalkulator dawki GH / IGF-1 wymaga planu ${planPro}`);
+  await expect(karta).toContainText(`Dawka hormonu wzrostu i IGF-1, liczba wkładów i opakowań oraz zalecenia do skopiowania dostępne są w planie ${planPro}.`);
+  await expect(karta.getByRole('link', { name: `Odblokuj ${planPro}` })).toHaveAttribute('href', 'subskrypcja.html');
   await expect(karta).toContainText('Pierwszy miesiąc bezpłatnie — bez karty kredytowej');
   await expect(panel.locator('#ghKalkKarta')).toBeHidden();
   await expect(panel.locator('#ghKalkulator [data-gw]')).toHaveCount(0);
@@ -194,7 +195,7 @@ test('Plan PRO: konto bez planu widzi kartę planu bez pól; potwierdzenie, odno
   await czysty(panel);
   // Plany otwierają się w całym oknie, nie w panelu.
   await stan(false, false, 'vildaProAccessChanged');
-  await karta.getByRole('link', { name: 'Odblokuj Vilda PRO' }).click();
+  await karta.getByRole('link', { name: `Odblokuj ${planPro}` }).click();
   await page.waitForURL(/\/subskrypcja\.html$/);
 });
 
