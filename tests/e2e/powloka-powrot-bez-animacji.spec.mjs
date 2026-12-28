@@ -380,7 +380,10 @@ for (const { typ, age, height, weight, przezDocpro, przezLab, powrotPrzezDocpro,
     await klirens.locator('#formulaPicker').selectOption('egfr_cr_cys');
     await klirens.locator('#Scr').fill('1');
     await klirens.locator('#Scr').blur();
-    await expect.poll(() => klirens.evaluate(() => window.VildaPersistence.readClcrSession()?.inputs?.Scr)).toBe('1');
+    // Autozapis Klirensu czeka 300 ms od ostatniej zmiany. Przy 4 razy wolniejszym procesorze jeden odczyt trwa
+    // 1–2 s, więc domyślne 5 s mijało tuż przed zapisem, choć kreatynina była w polu i zapis następował.
+    await expect.poll(() => klirens.evaluate(() => window.VildaPersistence.readClcrSession()?.inputs?.Scr),
+      { timeout: wolnyProcesor ? 20_000 : 5_000 }).toBe('1');
   }
   if (powrotPrzezDocpro) {
     await page.locator('a.sidebar-link[href="docpro.html"]').click();
