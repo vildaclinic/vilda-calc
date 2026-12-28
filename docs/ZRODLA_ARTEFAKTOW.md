@@ -5,7 +5,7 @@ Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii 
 ## P-WIEK-KOSTNY-ODCZYT w sejfie (23.12.2026)
 
 Najbardziej zewnętrzna warstwa łańcucha to `tools/wiek-kostny-odczyt-vault-delta.mjs`.
-Działa po P-ODCZYT-PLAN (baza `e889106d…`); nakłada ją i zdejmuje
+Działa po P-ODCZYT-PLAN (baza `cc2f56e8…`); nakłada ją i zdejmuje
 `tools/session-restore-vault-delta.mjs`. Czytelnym źródłem jej funkcji (`MeasurementStudies`,
 `MeasurementStudyNotes`, `MeasurementStudyFollow`, `MeasurementStudyAccept` i pomocnicze)
 jest `tools/wiek-kostny-odczyt-vault.fragment.txt`. Pozostałe podstawienia są zapisane
@@ -46,7 +46,7 @@ w `docs/clinical/ALGORITHMS.md`.
 ## P-ODCZYT-PLAN w sejfie (24.12.2026)
 
 Warstwa `tools/odczyt-plan-vault-delta.mjs` leży tuż pod P-WIEK-KOSTNY-ODCZYT.
-Działa po P-LACZENIE-POMIAROW (baza `bfc01009…`); nakłada ją i zdejmuje
+Działa po P-LACZENIE-POMIAROW (baza `e22659f8…`); nakłada ją i zdejmuje
 `tools/session-restore-vault-delta.mjs`. W odczycie karty (`ct`) przenosi rzut wersji
 na plan konta (`GrowthClinical`) za ostatnie oczekiwanie. Karta czytana razem z profilem
 (`ProfileReadCard` i `ProfilePublicPatient`) robi ten rzut dopiero po odczycie profilu. Odczyty na potrzeby zapisu

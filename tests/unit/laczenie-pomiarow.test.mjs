@@ -452,6 +452,29 @@ describe('P-LACZENIE-POMIAROW • punkty leczenia, spożycie i bieżący pomiar 
     }
   });
 
+  it('ponowiony zapis: po poprawce dawnego pomiaru punkt leczenia i spożycie wspólnej karty wskazują istniejący pomiar', async () => {
+    const punkt = { ghTherapyPoints: [{ id: 'gh-fikcyjny-9', ageYears: 8, ageMonths: 8, height: 129, weight: 26, measurementUid: 'm-review-b' }] };
+    const spozycie = { intake: { history: [{ months: 104, ageMonths: 104, height: 129, weight: 26, uid: 'm-review-b' }] } };
+    for (const dane of [punkt, spozycie, { ...punkt, ...spozycie }]) {
+      const { v, a: idA, b: idB, wczytana } = await para(karta([D]), { ...karta([{ ...D, uid: 'm-review-b' }]), ...structuredClone(dane) });
+      const formularz = structuredClone(wczytana);
+      pomiary(formularz).find(row => row.ageMonths === 104).height = 129.5;
+      await v.savePatient(formularz, { patientId: idB, dedup: false, baselinePayload: wczytana, dolaczPoScaleniu: idA });
+      const po = await glowa(v, idB), wiersze104 = pomiary(po).filter(row => row.ageMonths === 104);
+      expect(wiersze104.map(row => `${row.height}/${row.uid || '-'}`).sort()).toEqual(['129.5/-', '129/m-review-b']);
+      for (const wpis of [...(po.ghTherapyPoints || []).map(p => p.measurementUid), ...(po.intake?.history || []).map(p => p.uid)]) {
+        expect(pomiary(po).some(row => row.uid === wpis)).toBe(true);
+      }
+    }
+  });
+
+  it('ponowiony zapis: komentarz z formularza nie trafia do pomiaru z innego dnia dopisanego po scaleniu', async () => {
+    const po = await ponow([{ ...D, arrowEnabled: true, arrowComment: K }], [{ ...D, dateISO: D1, boneAgeYears: 9 }], () => {},
+      rows => { rows.push({ ...D, dateISO: D2, boneAgeYears: 8 }); });
+    expect(po.find(row => row.dateISO === D1)).toMatchObject({ boneAgeYears: 9, arrowComment: K });
+    expect(po.find(row => row.dateISO === D2).arrowComment || '').toBe('');
+  });
+
   it('ponowiony zapis: strona dostaje każdy pomiar uzupełniony ze wspólnej karty, żeby następny zapis go nie skasował', async () => {
     const dob = { dobISO: '2015-02-10' }, d1 = { ...D, dateISO: D1 };
     for (const [wczytany, kopia, wynik] of [
@@ -600,6 +623,16 @@ describe('P-LACZENIE-POMIAROW • punkty leczenia, spożycie i bieżący pomiar 
       expect((await polaczW(stara, karta([{ ...W, boneAgeYears: 9 }], { measuredAtISO: W1 }))).rows).toContain('-/9');
       const { po, rows } = await polaczW(stara, karta([{ ...W, arrowEnabled: true, arrowComment: 'Y' }]));
       expect([po.user.measuredAtISO, rows]).toEqual([undefined, ['-/-']]);
+    });
+
+    it('wizyta nie dostaje dnia ani nie oddaje wieku kostnego innemu badaniu', async () => {
+      const D13 = '2026-08-13', D20 = '2026-08-20';
+      // Ten sam identyfikator, a inny dzień zna tylko wiersz dawnej karty.
+      expect((await polaczW(karta([{ ...W, uid: 'm-x', dateISO: D20 }], { measuredAtISO: D13 }), karta([{ ...W, uid: 'm-x' }], pozniej))).rows).not.toContain(`${D13}/-`);
+      // Dwa pomiary z dniami: wizyta bez dnia zostaje osobno, także gdy jeden nie ma masy albo ma inny wiek kostny.
+      const { weight, ...bezMasy } = W;
+      expect((await polaczW(zAdv(karta([]), zWiekiem), karta([{ ...bezMasy, dateISO: D13 }, { ...W, dateISO: D20 }], pozniej))).rows).toEqual(['-/8', `${D13}/-`, `${D20}/-`]);
+      expect((await polaczW(zAdv(karta([]), zWiekiem), karta([{ ...W, dateISO: D13, boneAgeYears: 9 }, { ...W, dateISO: D20 }], pozniej))).rows).toEqual(['-/8', `${D13}/9`, `${D20}/-`]);
     });
 
     it('trzy karty: komentarz, wiek kostny i punkt leczenia wizyty bez dnia nie trafiają do pomiaru z innego badania', async () => {

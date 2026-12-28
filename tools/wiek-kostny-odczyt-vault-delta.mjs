@@ -6,8 +6,8 @@ import { readFileSync } from 'node:fs';
 // the visit's bone age from the one shared rule. A measurement corrected or removed in the
 // chart, or accepted from the database when a visit is saved, takes its study along.
 // Reviewed in the readable fragment.
-const base = 'e889106debe91e5b2756b76bc57846cc2aadbdabe8799cf73b4751805560488b';
-const integrated = 'b6598f57880bc2249372c6e33e17b8523e9f8fa482fef53997b2554ebc78917f';
+const base = 'cc2f56e8f4e0afbe4076f61c4f3f7a9c16637cad252701301d30d79276a68e57';
+const integrated = '21260adf0960f1bce22580aa0e1f212d5a312e6df21b87ce996c278d3608db08';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./wiek-kostny-odczyt-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'P-WIEK-KOSTNY-ODCZYT';

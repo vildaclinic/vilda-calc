@@ -62295,7 +62295,7 @@ tolerancji. Free bez zmian (wiek, wzrost i masa).
     wtedy tylko przy pomiarze z formularza. Dawnego pomiaru bez identyfikatora, poprawionego
     w formularzu, nie da się odróżnić od innego pomiaru wpisanego po usunięciu dawnego. Aplikacja
     nie zgaduje (decyzja właściciela z 28.12.2026): gdy w formularzu jest nowy pomiar, a wspólna
-    karta coś do dawnego dodała, zostają oba. Zbędny usuwa lekarz. Usunięcie pomiaru
+    karta coś do dawnego dodała (także punkt leczenia GH lub wpis spożycia), zostają oba. Zbędny usuwa lekarz. Usunięcie pomiaru
     z identyfikatorem jest pewne i obejmuje to, co dołączyło do niego scalenie. Pomiary uzupełnione
     ze wspólnej karty wracają do formularza, żeby następny zapis ich nie skasował. Brak wieku
     kostnego lub komentarza we wspólnej karcie niczego nie usuwa. Dawny pomiar wspólnej karty,

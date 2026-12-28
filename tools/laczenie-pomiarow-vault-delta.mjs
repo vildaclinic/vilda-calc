@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 // without an identifier of their own, and whatever names a merged measurement follows it (Bsc1, Bpz_zapisWSesji).
 // Free keeps its keys. The rule is in the readable fragment.
 const base = '1d59720cccaa23b32260100bd3d5f601a4411b339f3dc7a3876ea5128486a1c6';
-const integrated = 'bfc01009b672548132d3629bd14a37b2d25f67b5ab739990ca2c3bccaedc7e04';
+const integrated = 'e22659f88193729eec7c867d0653868a62b8f125eeb1ec2dd05f0e7f34fd9616';
 const marker = 'P-LACZENIE-POMIAROW';
 const fragment = readFileSync(new URL('./laczenie-pomiarow-vault.fragment.txt', import.meta.url), 'utf8');
 const hash = source => createHash('sha256').update(source).digest('hex');

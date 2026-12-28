@@ -110,6 +110,7 @@ function GrowthRejoin(form, base, head, completed = []) {
     return copy;
   };
   const apart = [], renamed = new Map();
+  const pointed = new Set([...(Array.isArray(head?.ghTherapyPoints) ? head.ghTherapyPoints : []).map(point => point?.measurementUid), ...(Array.isArray(head?.intake?.history) ? head.intake.history : []).map(row => row?.uid)].filter(Boolean));
   joined.forEach((row, index) => {
     if (!pairs.has(row)) return;
     const was = loaded[index], twins = list => list.filter(item => was.uid ? item.uid === was.uid : !item.uid && Bb7(item) === Bb7(was));
@@ -117,8 +118,8 @@ function GrowthRejoin(form, base, head, completed = []) {
     let now = unchanged.get(was) ||
       (was.uid && changed.length === 1 && theirs.filter(item => !among(item, mine)).length === 1 ? changed[0] : null), unsure = false;
     if (!now && !was.uid) [now, unsure] = corrected(was, row);
-    // Only what the target adds has to be kept.
-    unsure &&= !GrowthSameRow(row, was, true);
+    // Only what the target adds has to be kept, also a treatment point or an intake entry of this measurement.
+    unsure &&= !GrowthSameRow(row, was, true) || pointed.has(row.uid);
     const differs = value => value(now) && value(row) && value(now) !== value(row) && value(was) !== value(row);
     if (now ? differs(BbaLata) || differs(MeasurementComment) || differs(item => item.dateISO || null) || !was.dateISO && row.dateISO && tn(now) !== tn(was) : was.uid && changed.length || unsure) {
       apart.push(split(pairs.get(row), was)); links.delete(was.uid); links.delete(pairs.get(row).uid);
