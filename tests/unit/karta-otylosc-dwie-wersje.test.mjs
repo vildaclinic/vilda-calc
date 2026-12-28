@@ -216,6 +216,16 @@ describe('Karta: niepewna wersja wpisu a ocena wg ChPL (Ob_dzk)', () => {
       expect(tytul(karta(2, { dose: zapis }, { dose: '4 tabl.' }, WPISY)), zapis).toBe('Ocena wstrzymana — dwie wersje wpisu z 22.06.2026');
   });
 
+  // P-OTYLOSC-SAXENDA-18: wersja sprzed 18. urodzin ma zmianę bmiSDS, wersja z dnia urodzin już nie, więc ocena bywa inna.
+  it('Saxenda od 17 lat: wersje wizyty sprzed i po 18. urodzinach — ocena czeka na wybór, bez „odstawić”', () => {
+    const X = (type, dateISO, mies, weight, dose) => dane(type, dateISO, mies, weight, 165, { ageYears: 17, drug: SAXENDA, dose });
+    const WPISY = [X('start', '2026-01-05', 7, 100, '0,6 mg'), X('continue', '2026-02-02', 8, 99, '3,0 mg'), X('continue', '2026-05-04', 11, 97, '3,0 mg')];
+    expect(karta(undefined, undefined, undefined, WPISY).wynik).toBeNull();
+    const k = karta(2, { dose: '3 mg' }, { dateISO: '2026-05-11', ageYears: 18, ageMonths: 0 }, WPISY);
+    expect(tytul(k)).toMatch(/^Ocena wstrzymana — dwie wersje wpisu z \d\d\.05\.2026$/);
+    expect(k.wynik.desc).not.toMatch(/odstawić|niewystarczając/);
+  });
+
   it('Mysimba, wpis bez daty i 4 miesiące różnicy wieku: po wyborze wersji ocena nie policzy się sama, bo brakuje daty', () => {
     const mysimba = (type, dateISO, ageMonths, weight) => ({ type, dateISO, ageYears: 47, ageMonths, weight, height: 170, drug: 'Mysimba (naltrekson/bupropion) – p.o.', dose: '' });
     const obietnica = (mies) => {

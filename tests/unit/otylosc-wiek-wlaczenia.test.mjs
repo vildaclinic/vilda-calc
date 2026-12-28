@@ -207,12 +207,19 @@ describe('Z38: „ponownie ocenić” tylko tam, gdzie mówi o tym ChPL', () => 
     ['Saxenda od 10 l.', 'saxenda', 120, OCENIC],
     ['Saxenda od 14 l.', 'saxenda', 168, OCENIC],
     ['Wegovy od 14 l.', 'wegovy', 168, OCENIC],
-    ['Saxenda od 17 l. 11 mies., przy ocenie dorosły', 'saxenda', L17_11, OCENIC],
     ['Wegovy od 17 l. 11 mies., przy ocenie dorosły', 'wegovy', L17_11, OCENIC],
   ])('WW-10: %s, −3% — tytuł, „Przegląd” i pigułka', (_opis, lek, wiek, zalecenie) => {
     const k = karta(cykl(lek, wiek, PELNY[lek](97)));
     expect([k.tytul, k.pigulka]).toEqual([`Odpowiedź niewystarczająca — ${zalecenie}`, `✗ ${zalecenie}`]);
     expect(k.linia.startsWith(`✗Odpowiedź niewystarczająca — ${zalecenie}Osiągnięto −3,0% `), k.linia).toBe(true);
+  });
+
+  // Do P-OTYLOSC-SAXENDA-18 (Z41, zgoda właściciela 2026-12-28) było tu „odstawić i ponownie ocenić”. ChPL dopuszcza też Z-score BMI, a po
+  // 18. urodzinach jego zmiany Karta nie liczy. Przypadki: otylosc-saxenda-po-18.test.mjs.
+  it('WW-10: Saxenda od 17 l. 11 mies., przy ocenie dorosły, −3% — „ocenia lekarz” zamiast zalecenia', () => {
+    const k = karta(cykl('saxenda', L17_11, PELNY.saxenda(97)));
+    expect([k.tytul, k.pigulka]).toEqual(['Próg BMI nieosiągnięty, zmiany bmiSDS nie policzono — ocenia lekarz', '⚖️ ocenia lekarz']);
+    expect(k.linia.startsWith('⚖️Próg BMI nieosiągnięty, zmiany bmiSDS nie policzono — ocenia lekarzBMI: −3,0% '), k.linia).toBe(true);
   });
 
   it('WW-11: znacznik `ponownaOcena` mają dokładnie grupy, których zdanie z ChPL mówi „poddać ocenie”', () => {
