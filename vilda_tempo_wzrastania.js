@@ -810,7 +810,7 @@
       return zbadajZapis(Object.assign({}, payload, { advanced: zKontekstem({ advanced: dane }, { current: biezacy, last: last, undated: undated }), _visitCorrection: null }), oceniany);
     }
     function pasuje(p, k) {
-      if (p.stracony) return !!k.uid && k.uid === p.stracony.uid || p.atAgeMonths === k.atAgeMonths && dawnyPomiar(k) && p.stracony.inne.indexOf(k.uid) < 0;
+      if (p.stracony) return !!k.uid && p.stracony.jego.indexOf(k.uid) >= 0 || p.atAgeMonths === k.atAgeMonths && dawnyPomiar(k) && p.stracony.inne.indexOf(k.uid) < 0;
       return p.uid ? p.uid === k.uid || (k.punkty || []).indexOf(p.uid) >= 0 : p.atAgeMonths != null && p.atAgeMonths === k.atAgeMonths;
     }
     function jest(spis, k) { return (spis || []).some(function (p) { return pasuje(p, k); }); }
@@ -820,18 +820,19 @@
     // staremu, a `inne` to pozostałe wiersze tej karty, którymi na pewno nie jest.
     function zeStraconymi(z, pomiary, naszPomiar, numery) {
       var stoi = pomiary.filter(function (x) { return x.lata === z.years; }), listy = [z.named, z.first || [], z.copies || []];
-      var znane = [].concat.apply([], listy).map(function (p) { return p.uid; }).filter(Boolean), stracone = [];
+      var znane = [].concat.apply([], listy).map(function (p) { return p.uid; }).filter(Boolean);
       function wpisy(lista) {
         return [].concat.apply([], lista.map(function (p) {
-          if (!dawnyPomiar(p)) return [p];
+          // Numer dawnego punktu GH zostaje: po usunięciu punktu liczba może nadal stać w wierszu tego pomiaru.
+          if (!dawnyPomiar(p) || p.uid && p.uid.indexOf('gh-') === 0) return [p];
           var te = stoi.filter(function (x) { return p.uid ? pasuje(p, x) : x.atAgeMonths === p.atAgeMonths && znane.indexOf(x.uid) < 0; });
+          // Ten sam pomiar ma już w spisie także swój numer: wpis z miesiącem zostaje dla kart, które go nie znają.
+          if (!te.length && !p.uid && stoi.some(function (x) { return dawnyPomiar(x) && x.atAgeMonths === p.atAgeMonths; })) return [p];
           if (!te.length) {
-            var uid = p.uid ? naszPomiar(p).uid : null;
-            p = Object.assign({}, p, { uid: null, stracony: { uid: uid, inne: numery.filter(function (x) {
-              // Wpis z samym miesiącem może dotyczyć wiersza, który numer dostał później.
-              return p.uid ? x.nasz !== uid : !dawnyPomiar(x) || x.atAgeMonths !== p.atAgeMonths || znane.indexOf(x.uid) >= 0;
-            }).map(function (x) { return x.nasz; }) } });
-            stracone.push(p);
+            // `jego`: numer tego pomiaru. Wpis z samym miesiącem może dotyczyć wiersza, który numer dostał dopiero przy połączeniu.
+            var jego = numery.filter(function (x) { return p.uid ? x.uid === p.uid : x.atAgeMonths === p.atAgeMonths && znane.indexOf(x.uid) < 0; });
+            p = Object.assign({}, p, { uid: null, stracony: { jego: jego.map(function (x) { return x.nasz; }).concat(p.uid ? naszPomiar(p).uid : []),
+              inne: numery.filter(function (x) { return jego.indexOf(x) < 0; }).map(function (x) { return x.nasz; }) } });
             return [p];
           }
           if (p.uid) return [p];
@@ -999,8 +1000,10 @@
         if (!p.stracony) { dopiszPomiar(z.copies, p); return; }
         var tuStoi = calosc.zLiczba.filter(function (x) { return x.lata === lata && x.atAgeMonths === p.atAgeMonths; }), te = tuStoi.filter(function (x) { return pasuje(p, x); });
         // Sam miesiąc objąłby też osobny pomiar z własnym identyfikatorem, który ma tę liczbę jako badanie.
-        if (te.length && te.every(function (x) { return x.uid; })) te.forEach(function (x) { dopiszPomiar(z.copies, x); });
-        else if (te.length || !tuStoi.length) dopiszPomiar(z.copies, p);
+        var zNumerem = te.length > 0 && te.every(function (x) { return x.uid; });
+        if (zNumerem) te.forEach(function (x) { dopiszPomiar(z.copies, x); });
+        // Miesiąc zostaje dla następnej karty: może mieć ten pomiar bez numeru albo z innym.
+        if (te.length === tuStoi.length || te.length && !zNumerem) dopiszPomiar(z.copies, p);
       });
       if (z.named.length || z.copies.length && !(tylkoWizyta && !kopieZeSpisow.length) || pusty) lista.push(z);
     });

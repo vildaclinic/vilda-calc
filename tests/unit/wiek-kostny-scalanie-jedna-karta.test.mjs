@@ -465,6 +465,31 @@ describe('wiek kostny karty po scaleniu', () => {
     }
   });
 
+  it.each(['usunięty', 'unieważniony'].flatMap(co => [[co, false], [co, true]]))('dawny punkt GH %s przed scaleniem: liczba w jego wierszu nadal jest badaniem (odwrotnie: %s)', async (co, odwrotnie) => {
+    const s = await sejf(), {T} = s, p = kopia({m: 128, ctx: kontekst(dawna(9, 128)), rows: [106, 122].map(m => wiersz(m, 9, {uid: undefined})), punkty: [punkt('g1', 106, 9, {height: wzrost(106), dose: 0.03})]});
+    const a = await s.zapisz(p, 1), zapis = kopia(await s.glowa(a)), przed = kopia(zapis.ghTherapyPoints), {kopie} = T.badaniaZapisu(zapis);
+    zapis.ghTherapyPoints = co === 'usunięty' ? [] : przed.map(x => ({...x, invalidatedAtISO: '2026-06-18T08:00:00.000Z'}));
+    zapis.advanced.boneAgeContext = kopia(T.zmienionePunkty(zapis.advanced.boneAgeContext, przed, zapis.ghTherapyPoints, kopie));
+    zapis.advanced.data.boneAgeContext = kopia(zapis.advanced.boneAgeContext);
+    await s.v.savePatient(zapis, {patientId: a, dedup: false});
+    expect(await s.badanie(a, 133)).toEqual([9, 106, true]);
+    const b = await s.zapisz({m: 130, rows: [wiersz(100, null, {uid: undefined})]}, 2), [z, c] = odwrotnie ? [a, b] : [b, a];
+    await s.v.mergePatients(z, c);
+    expect(await s.badanie(c, 133)).toEqual([9, 106, true]);
+  });
+
+  it.each([[false, 'acb'], [false, 'abc'], [false, 'cab'], [false, 'bca'], [true, 'acb'], [true, 'abc'], [true, 'bca'], [true, 'cba']])('dawna liczba skasowana w jednej z trzech kart nie wraca z żadnej (dwa punkty GH: %s, kolejność: %s)', async (dwa, kolejnosc) => {
+    const s = await sejf(), karty = {
+      a: {m: 128, ctx: kontekst(dawna(9, 128)), rows: [wiersz(104, 9, {uid: undefined})]},
+      b: {m: 131, ctx: kontekst(dawna(9, 131)), rows: [wiersz(104, 9, {uid: undefined})], punkty: [punkt('gb', 104, 9, {height: wzrost(104), dose: 0.03})]},
+      c: {m: 135, ctx: kontekst(dawna(9, 135)), rows: [wiersz(104, 9, {uid: 'm-review-c-104'})], punkty: dwa ? [punkt('gc', 104, 9, {height: wzrost(104), dose: 0.03, measurementUid: 'm-review-c-104'})] : []}};
+    const id = {};
+    for (const [nr, k] of ['a', 'b', 'c'].entries()) id[k] = await s.zapisz(karty[k], nr + 1);
+    await s.popraw(id.a, 104, {boneAgeYears: null});
+    for (const k of kolejnosc.slice(1)) await s.v.mergePatients(id[k], id[kolejnosc[0]]);
+    expect(await s.badanie(id[kolejnosc[0]], 137)).toBeNull();
+  });
+
   it.each([[false], [true]])('dwa takie same pomiary jednego miesiąca: punkt GH idzie do tego, z którym połączył się jego pomiar (odwrotna kolejność: %s)', async odwrotnie => {
     const w = (uid, lata, uwaga) => wiersz(130, lata, {uid, height: 132.5, weight: 28, ...(uwaga && {arrowEnabled: true, arrowComment: 'uwaga'})});
     const s = await sejf(), rows = [w('m-review-a1', null, true), w('m-review-a2', 9, true)], c = await s.zapisz({m: 142, rows: odwrotnie ? rows.reverse() : rows}, 2);

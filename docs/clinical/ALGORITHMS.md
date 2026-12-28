@@ -16812,8 +16812,12 @@ wieku kostnego: woła `badaniaZapisu`. Blok natywny bez zmian.
   docelowej ma inną liczbę niż pole tej wizyty, a druga karta ma tę liczbę
   z późniejszej wizyty. Pomiar wskazany przez lekarza, a potem usunięty w jednej
   karcie: badanie jest to samo, ale może wrócić dopisek o przyjętej dacie. To
-  samo dotyczy części scaleń trzech kart. Po scaleniu warto spojrzeć, z którego pomiaru aplikacja bierze
-  wiek kostny;
+  samo dotyczy części scaleń trzech kart. Wynik skasowany w jednej z trzech kart
+  może też wrócić, gdy trzecia karta ma przy tym pomiarze dawny punkt GH bez
+  identyfikatora i dołącza jako ostatnia. Wiek pierwszego pomiaru poprawiony tylko
+  w jednej karcie: przyjęta data jest z wieku przed poprawką albo po niej, zależnie
+  od tego, czy w karcie użyto „Sprawdź pomiary”. Po scaleniu warto spojrzeć,
+  z którego pomiaru aplikacja bierze wiek kostny;
 - wizyta, która po „Usuń pomiar” omyłkowej następnej wizyty ma w historii własny
   wiersz: gdy lekarz poprawi potem w formularzu jej wiek na inny miesiąc,
   otwarcie następnej wizyty zostawia w historii wiersz z dawnym wiekiem, a nowy
@@ -16876,8 +16880,8 @@ wieku kostnego: woła `badaniaZapisu`. Blok natywny bez zmian.
   (także bez masy, z dwoma pasującymi wpisami i z odbiciem punktu GH), wspólne
   dawne pomiary z identyfikatorem w obu kartach, w jednej albo w żadnej, także
   nadanym po zapisaniu spisu, wynik skasowany, poprawiony albo usunięty w jednej
-  karcie, dwa takie same pomiary jednego miesiąca, pomiar wskazany przez
-  lekarza, punkt GH i kopia w „Spożyciu” przy takim pomiarze, wizyta bez wzrostu
+  karcie (także w jednej z trzech), usunięty dawny punkt GH, dwa takie same
+  pomiary jednego miesiąca, pomiar wskazany przez lekarza, punkt GH i kopia w „Spożyciu” przy takim pomiarze, wizyta bez wzrostu
   i masy, inny wynik z miesiąca ostatniej wizyty, formularz otwarty przed scaleniem, wcześniejsza wizyta karty
   docelowej, pacjent zapisany dwa razy z pomiarem usuniętym w jednej karcie, ten
   sam pomiar z wynikiem tylko w jednej karcie;
