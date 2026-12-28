@@ -7391,7 +7391,7 @@ listy; testy same tego pilnują.
 | `vt`, `Ed`, `Eb`, `Cw`, `Hk`, `Lkbrak` | `sprawdzWpis`, `kandydat`, `pytania`, `usuniete`, `odmowaRegul`, `dawkaBezLeku` |
 | `CyS` | `przydzial`, `zdaniePrzydzialu` |
 
-## Łatka P-PDF-TLO-GABINETU — raport z wizyty i dieta powstają z Gabinetu (`vilda_chrome.css` 75 → 76, SW 1.1.906, 2026-12-28)
+## Łatka P-PDF-TLO-GABINETU — raport z wizyty i dieta powstają z Gabinetu (`vilda_chrome.css` 75 → 76, SW 1.1.907, 2026-12-28)
 
 `vilda_chrome.css` jest czytelnym źródłem. Zmienia się jedna wartość: zapas w `--vhome-workspace-background`.
 
