@@ -264,7 +264,7 @@ describe('funkcje czyste', () => {
       expect(D.pozycjeWizyty(kolejnosc, V1)).toEqual([{ entryId: id, rodzaj: 'dodano',
         tytul: 'Kontynuacja z 24.11.2026 · Wegovy 2,4\u00a0mg\u00a0/\u00a0tydz.', tresc: '68,5 kg · 151 cm (gabinet)\nRecepta wysłana.' }]);
       expect(D.pozycjeWizyty(kolejnosc, V2)).toEqual([{ entryId: id, rodzaj: 'poprawka', tytul: 'Poprawka: Kontynuacja z 24.11.2026', tresc: '69 kg · 151 cm (gabinet)\nRecepta wysłana.' }]);
-      expect(D.pozycjeWizyty(kolejnosc, V3).map((p) => p.rodzaj)).toEqual(['poprawka']);
+      expect(D.pozycjeWizyty(kolejnosc, V3)).toEqual([{ entryId: id, rodzaj: 'przywrocono', tytul: 'Przywrócono: Kontynuacja z 24.11.2026', tresc: '69 kg · 151 cm (gabinet)\nRecepta wysłana.' }]);
       expect(D.pozycjeWizyty(kolejnosc, V4)).toEqual([{ entryId: id, rodzaj: 'usunieto', tytul: 'Usunięto: Kontynuacja z 24.11.2026', tresc: '' }]);
     }
     expect(D.pozycjeWizyty(poPoprawce, V1)).toEqual(D.pozycjeWizyty(n, V1));

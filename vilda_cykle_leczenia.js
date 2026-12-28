@@ -2171,8 +2171,8 @@
   }
 
   /**
-   * Co zrobiono w dzienniku w tej wizycie — do szczegółów wizyty: [{ entryId, rodzaj: 'dodano'|'poprawka'|'usunieto', tytul,
-   * tresc }], jedna pozycja na wpis. Treść z ostatniej wersji z TEJ wizyty; późniejszej poprawki szczegóły nie dopisują
+   * Co zrobiono w dzienniku w tej wizycie — do szczegółów wizyty: [{ entryId, rodzaj: 'dodano'|'poprawka'|
+   * 'przywrocono'|'usunieto', tytul, tresc }], jedna pozycja na wpis. Treść z ostatniej wersji z TEJ wizyty; późniejszej poprawki szczegóły nie dopisują
    * (ustalenie 14). Kolejność notatek nie ma znaczenia, nieczytelne są pomijane.
    */
   function pozycjeWizyty(notatki, visitId) {
@@ -2185,13 +2185,14 @@
     });
     return kolejnosc.map(function (entryId) {
       var wersje = grupy[entryId], ostatnia = liscieWersji(entryId, wersje).pop(), dane = ostatnia.dane;
-      var rodzaj = ostatnia.retracted ? 'usunieto' : wersje.some(function (v) { return v.op === 'zapis'; }) ? 'dodano' : 'poprawka';
+      var rodzaj = ostatnia.retracted ? 'usunieto' : wersje.some(function (v) { return v.op === 'zapis'; }) ? 'dodano'
+        : wersje.some(function (v) { return v.op === 'przywrocenie'; }) ? 'przywrocono' : 'poprawka';
       var tytul = TYPY[dane.type] + ' z ' + dataPL(dane.dateISO);
       var lek = [krotkiLek(dane), dawkaPL(dane.dose).replace(/ /g, '\u00a0')].filter(Boolean).join(' ');
       return {
         entryId: entryId,
         rodzaj: rodzaj,
-        tytul: rodzaj === 'usunieto' ? 'Usunięto: ' + tytul : rodzaj === 'poprawka' ? 'Poprawka: ' + tytul : tytul + (lek ? ' · ' + lek : ''),
+        tytul: rodzaj === 'usunieto' ? 'Usunięto: ' + tytul : rodzaj === 'poprawka' ? 'Poprawka: ' + tytul : rodzaj === 'przywrocono' ? 'Przywrócono: ' + tytul : tytul + (lek ? ' · ' + lek : ''),
         tresc: rodzaj === 'usunieto' ? '' : opisPomiaru(dane) + (dane.comment ? '\n' + dane.comment : '')
       };
     });

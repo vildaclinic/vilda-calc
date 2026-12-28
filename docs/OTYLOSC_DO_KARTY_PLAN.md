@@ -859,7 +859,7 @@ bajt w bajt jak dotąd. Gotowe są:
 kartą (tak działa sejf sprzed zmiany). Wpis z takiej wizyty dostanie po scaleniu znak „wizyty nie ma na tym urządzeniu”, choć wizyta
 jest w Koszu tego urządzenia. Dane wpisu i ich liczenie są poprawne.
 
-Wpis przywrócony w innej wizycie ma w jej szczegółach tytuł „Poprawka: …”; osobnego „Przywrócono: …” właściciel jeszcze nie rozstrzygnął.
+Wpis przywrócony w wizycie ma w jej szczegółach tytuł „Przywrócono: …” (tekst spoza makiety, do przyjęcia przez właściciela przy PR).
 
 Zakres:
 
