@@ -7390,3 +7390,20 @@ listy; testy same tego pilnują.
 | `x`, `f`, `R`, `Hw`, `Eh` | `liczbaZPola`, `nazwa`, `listaWpisow`, `odczytajPola` |
 | `vt`, `Ed`, `Eb`, `Cw`, `Hk`, `Lkbrak` | `sprawdzWpis`, `kandydat`, `pytania`, `usuniete`, `odmowaRegul`, `dawkaBezLeku` |
 | `CyS` | `przydzial`, `zdaniePrzydzialu` |
+
+## Łatka P-PDF-TLO-GABINETU — raport z wizyty i dieta powstają z Gabinetu (`vilda_chrome.css` 75 → 76, SW 1.1.907, 2026-12-28)
+
+`vilda_chrome.css` jest czytelnym źródłem. Zmienia się jedna wartość: zapas w `--vhome-workspace-background`.
+
+| Miejsce | Było | Jest |
+|---|---|---|
+| tło `body` powierzchni roboczej Gabinetu | `color-mix(in srgb,var(--bg) 40%,var(--card))` | `#f9fbfb` |
+
+**Dlaczego.** `html2canvas` 1.4.1 przy każdym rysowaniu czyta obliczone tło `<html>` i `<body>`. Przeglądarka oblicza `color-mix()`
+do zapisu `color(srgb …)`, którego biblioteka nie zna, więc „Dokumenty” kończyły się komunikatem „Attempting to parse an unsupported
+color function "color"” zamiast pliku. Kolor jest wynikiem tego samego działania na `#ffffff` i `#f5f9f9`: (249; 251,4; 251,4),
+po zaokrągleniu `#f9fbfb`. „Ciemne tło” (`--appearance-page-background`) bez zmian.
+
+**Zasada.** W dokumentach, z których powstaje PDF, tło `html` i `body` ma zapis zrozumiały dla `html2canvas` (hex, `rgb()`, `rgba()`,
+`hsl()`). `tests/e2e/pdf-tlo-gabinetu.spec.mjs` pilnuje zapisu tła `body` i tego, że raport z wizyty i dieta powstają z treścią na
+odblokowanym koncie. Zgodności `#f9fbfb` z `--bg` i `--card` test nie sprawdza: po zmianie któregoś z nich przelicz tę wartość ręcznie.
