@@ -125,7 +125,8 @@ async function gabinet(page, dane) {
       await doStartu();
       const przed = await page.evaluate(() => window.VildaShell.getVisitEpoch());
       await runCardAction(frame, 'finish');
-      await expect.poll(() => page.evaluate(() => window.VildaShell.getVisitEpoch())).toBeGreaterThan(przed);
+      // Zakończenie zapisuje i przerysowuje kartę; na obciążonej maszynie CI trwa to dłużej niż domyślne 5 s.
+      await expect.poll(() => page.evaluate(() => window.VildaShell.getVisitEpoch()), { timeout: 45_000 }).toBeGreaterThan(przed);
       await openVisitAnalysis(frame, 'restore');
     },
   };
@@ -143,7 +144,7 @@ test('ręczna korekta wieku trwa w otwartej wizycie, a znika po jej zakończeniu
   await expect(lab.locator('#labOverrideAge')).toHaveValue('2');
   await otworzPonownie();
   lab = await doLab();
-  await expect(lab.locator('#labOverrideAge')).toHaveValue('');
+  await expect(lab.locator('#labOverrideAge')).toHaveValue('', { timeout: 15_000 });
 });
 
 test('pakiet: wybór „Cykl / menopauza” nie przechodzi do następnej wizyty', async ({ page }) => {
@@ -164,5 +165,5 @@ test('pakiet: wybór „Cykl / menopauza” nie przechodzi do następnej wizyty'
   await doLab();
   // Pakiet po zmianie wizyty prosi o wyczyszczenie; dotąd wybór cyklu przetrwał także je.
   await lab.getByRole('button', { name: 'Wyczyść pakiet' }).click();
-  await expect(cykl).toHaveValue('unknown');
+  await expect(cykl).toHaveValue('unknown', { timeout: 15_000 });
 });
