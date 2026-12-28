@@ -8,7 +8,7 @@
   {"tekst": "leczenia otyłości (Vilda) — nie edytuj tej notatki", "pliki": {"vilda_cykle_leczenia.js": 1}, "powod": "Część treści notatek zapisanych w sejfie: inna treść pod tym samym identyfikatorem jest odrzucana."},
   {"tekst": "mineralnych dla wagaiwzrost.pl", "pliki": {"nutrition_micros.js": 1}, "powod": "Informacja o pochodzeniu danych, nie nazwa na ekranie."},
   {"tekst": "rp:{name:\"wagaiwzrost.pl\"", "pliki": {"vilda_crypto.js": 2}, "powod": "Podpis klucza dostępu; plik szyfrowania zmienia się tylko osobną, przypiętą warstwą."},
-  {"tekst": "pacjenta z aplikacji wagaiwzrost.pl.", "pliki": {"vilda_vault.js": 1}, "powod": "Plik sejfu jest przypięty skrótem; tekst podmieni ekran importu."},
+  {"tekst": "pacjenta z aplikacji wagaiwzrost.pl.", "pliki": {"vilda_vault.js": 1}, "powod": "Plik sejfu jest przypięty skrótem; ekran importu pokazuje własne zdanie."},
   {"tekst": "[Vilda passkey]", "pliki": {"vilda_vault.js": 1}, "powod": "Komunikat techniczny w konsoli, niewidoczny dla użytkownika."},
   {"tekst": "Vilda fetch error", "pliki": {"vilda_app_helpers.js": 1}, "powod": "Komunikat techniczny w konsoli, niewidoczny dla użytkownika."},
   {"tekst": "look like Vilda export", "pliki": {"vilda_data_import_export.js": 1}, "powod": "Komunikat techniczny w konsoli, niewidoczny dla użytkownika."},
