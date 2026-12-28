@@ -63519,6 +63519,10 @@ bezpośrednio.
   i widocznym formularzu, także w panelu Klirensu. Pusty formularz nie jest
   odpowiedzią, dopóki panel otwiera konto i odtwarza pracę. Gdy odtwarzanie się
   nie kończy, „Wyloguj się mimo to” działa.
+- Granica: wpis na Starcie, od razu odświeżenie strony i zaraz potem przejście do
+  panelu bez formularza pacjenta (np. Terminarza), zanim Start się wczyta.
+  „Wyloguj się” może wtedy nie zapytać, bo nie ma jeszcze formularza, z którym
+  można porównać wpis.
 - Poza tymi oknami zmiana zrobiona samym przyciskiem, bez pola, nie jest
   wykrywana. Wartości wpisane tylko do kalkulatora, który nie należy do karty
   pacjenta (np. dawkowanie antybiotyku), nie są niezapisaną zmianą.
