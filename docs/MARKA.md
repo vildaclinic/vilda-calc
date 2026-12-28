@@ -1,0 +1,36 @@
+# Nazwa produktu w jednym miejscu
+
+Nazwa produktu na stronach HTML i w `manifest.json` pochodzi z `tools/marka/marka.json`. Narzędzie wpisuje ją do plików na stałe, więc aplikacja nie ładuje żadnego dodatkowego skryptu, a tytuł, opis i stopka są poprawne także bez JavaScriptu.
+
+| Plik | Po co |
+|---|---|
+| `tools/marka/marka.json` | wartości nazwy oraz lista `znane` z każdą nazwą, jakiej używaliśmy |
+| `tools/marka/miejsca.json` | gdzie nazwa występuje: fragment z otoczeniem i liczba wystąpień w pliku |
+| `tools/marka/wyjatki.json` | gdzie nazwa ma zostać bez zmian i dlaczego |
+
+## Polecenia
+
+- `npm run marka -- --sprawdz` niczego nie zapisuje. Należy do `npm run test:repo`.
+- `npm run marka` wpisuje nazwę z `marka.json`. Przy choć jednym błędzie nie zapisuje niczego. Potem trzeba wykonać kroki wersji z `AGENTS.md` § 6.
+
+## Dopisujesz albo zmieniasz zdanie z nazwą
+
+Kontrola pokaże plik, linię i otoczenie. Dodaj wpis do `miejsca.json`, np.:
+
+```json
+{"wzor":"<title>Notatnik – {{nazwa}}<","pliki":{"notatki.html":1}}
+```
+
+- Pola: `nazwa`, `krotka` (pod ikoną telefonu), `etykieta` (stopki i część tytułów), `program`, `planPro`.
+- Otoczenie ma odróżniać miejsce także wtedy, gdy wszystkie pola mają tę samą wartość. Pilnuje tego test.
+- W JSON-LD i w manifeście dodaj `"zapis":"json"`.
+- Zwykła spacja we wzorcu pasuje też do twardej spacji i do złamania wiersza.
+- Nazwy operatora (Vilda Clinic), pełne adresy, identyfikatory w kodzie i komentarze HTML są pomijane.
+
+## Zmiana wartości
+
+Dopisz nową wartość do `wartosci` i do `znane`. Starych wpisów w `znane` nie usuwaj: po nich kontrola rozpoznaje dawną nazwę dopisaną przez inną gałąź. Puste pola biorą wartość z `nazwa`, a `planPro` — `nazwa` z dopiskiem PRO.
+
+## Czego to nie obejmuje
+
+Napisów w plikach JS, wydruków PDF, ikon, nazw plików kopii i `README.md`.
