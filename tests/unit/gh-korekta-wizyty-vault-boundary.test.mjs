@@ -14,7 +14,7 @@ describe('P-GH-KOREKTA-WIZYTY • warstwa sejfu nad P-WIEK-KOSTNY-ODCZYT', () =>
   it('odtwarza poprzedni obraz bajt w bajt', () => {
     const base = restoreGhVisitCorrectionVaultBaseline(vault);
     expect(digest(vault)).toBe(manifest.publicVaultSHA256);
-    expect(digest(base)).toBe('01ec0471cd2c16c1592ceaaf61071ed6546e5c5caadd85a2566fb77b27531aba');
+    expect(digest(base)).toBe('21260adf0960f1bce22580aa0e1f212d5a312e6df21b87ce996c278d3608db08');
     expect(base).not.toContain('P-GH-KOREKTA-WIZYTY');
     expect(restoreGhVisitCorrectionVaultBaseline(base)).toBe(base);
     expect(applyGhVisitCorrectionVaultDelta(base)).toBe(vault);
