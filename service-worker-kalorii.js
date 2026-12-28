@@ -5796,6 +5796,7 @@ const OPTIONAL_ASSETS = [
   '/obesity_therapy_monitor.js?v=40',
   '/obesity_therapy_monitor.js?v=41',
   '/obesity_therapy_monitor.js?v=42',
+  '/obesity_therapy_monitor.js?v=43',
   '/vilda_cykle_leczenia.js?v=1',
   '/vilda_cykle_leczenia.js?v=2',
   '/vilda_cykle_leczenia.js?v=3',

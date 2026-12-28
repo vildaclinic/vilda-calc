@@ -50049,6 +50049,8 @@ i formularz wyglądał jak niedodana wizyta; ponowne kliknięcie dodawało ją d
 - Autozapis bywa wstrzymany przez kilka sekund po starcie strony i po wczytaniu pacjenta, a zdarzenie z kodu wtedy przepada. Monitor
   czeka na koniec przerwy (sprawdza co sekundę, najwyżej 8 razy) i zgłasza czyszczenie jeszcze raz — tylko dla pól pustych na ekranie.
   Pól znowu wypełnionych nie rusza: mogą to być dane edytowanego punktu, które po F5 wyglądałyby jak nowa wizyta.
+  *Zmiana 2026-12-24 (P-OTYLOSC-MONITOR-LEK, „Uzupełnienie”; przyjęte przez właściciela 2026-12-28):* monitor zgłasza teraz wszystkie siedem pól,
+  ale w trakcie edycji podaje wartości niedodanej wizyty, a nie edytowanego punktu.
 - Wartości wpisane, a jeszcze niedodane, wracają po F5 jak dotąd.
 - Czyszczenie nie oznacza wizyty jako zmienionej: wskaźnik niezapisanych zmian pomija zdarzenia wysłane z kodu.
 
@@ -50072,7 +50074,10 @@ strona bez kopii roboczej działa jak dotąd).
 - Wartości z „Uzupełnij z formularza” monitor wpisuje z kodu i kopia robocza ich nie zna: niedodane znikają po F5 (jak dotąd).
   *Sprostowanie 2026-12-24:* wartości z „Dodaj ponownie w DocPro →” po F5 wracają (zmierzone w Chromium), oprócz leku spoza listy —
   P-OTYLOSC-MONITOR-LEK (niżej).
+  *Zmiana 2026-12-24 (tamże, „Uzupełnienie”; przyjęte przez właściciela 2026-12-28):* wartości z „Uzupełnij z formularza” też wracają po F5.
 - F5 w trakcie edycji kończy edycję; wracają tylko wartości wpisane ręcznie (jak dotąd).
+  *Sprostowanie 2026-12-24:* „wpisane ręcznie” obejmowało też niezapisaną poprawkę wpisu, która wracała jako niedodana wizyta. Po
+  zmianie z 2026-12-24 (tamże) poprawka przepada, a wraca niedodana wizyta sprzed edycji.
 - Wartości, które stara wersja zostawiła w kopii roboczej otwartej karty przeglądarki, pojawią się po aktualizacji jeszcze raz — do
   pierwszego dodania punktu, wczytania pacjenta albo zamknięcia karty.
 - Zmierzone w Chromium (komputer i telefon, samodzielna `docpro.html`; w powłoce `app.html` na komputerze). Safari / iOS niezmierzone.
@@ -50136,6 +50141,10 @@ i z lekiem spoza listy. Jednostki i zaokrąglenia bez zmian; dawka jest dalej wo
 | ML-6: niedodana wizyta 17.11 z Wegovy 0,25 mg / tydz.; ołówek przy wpisie bez leku i F5, ołówek przy wpisie z Saxendą i F5 | za każdym razem wraca cała niedodana wizyta z Wegovy i tak się zapisuje | po ołówku przy wpisie z Saxendą kopia robocza ma Saxendę zamiast Wegovy |
 | ML-7: wpisy z Orlistatem, Kontynuacja 17.11 74,3 kg z dawką 120 mg 3× dziennie | odmowa z radą o Karcie; „+ Kontynuacja” w Karcie zapisuje Orlistat z tą dawką | w DocPro zapis z dawką bez leku |
 | ML-8: jak ML-7, telefon 375 × 667, przycisk rodzaju przy dolnej krawędzi (najpierw Zakończenie, potem Kontynuacja) | po odmowie na ekranie jest lista leków i cały komunikat | zapis z dawką bez leku |
+| ML-9: ta sama niedodana wizyta, obok wpisy z Saxendą 3,0 mg / dobę; dawka i ołówek przy 13.10 w tej samej chwili, F5 | Wegovy 0,25 mg / tydz. | Wegovy z dawką „3,0 mg / dobę” |
+| ML-10: jak ML-9, ale w trakcie edycji lekarz zmienia masę, wzrost, datę, dawkę i lek (75,9 kg, 163,1 cm, 14.10.2026, 2,4 mg / dobę, „– wybierz –”) i odświeża stronę | cała niedodana wizyta z Wegovy; po „Włączenie leczenia” ma w dzienniku swoje dane, a wpis z 13.10 dawne | w polach wszystkie pięć wartości z niezapisanej poprawki, jako nowa wizyta |
+| ML-11: jak ML-9, dawka 0,5 mg / tydz.; ołówek nie zabiera fokusu z pola „Dawka”, lekarz przechodzi do pola „Masa”, F5 | Wegovy 0,5 mg / tydz. | Wegovy z dawką „3,0 mg / dobę” |
+| ML-12: niedodana wizyta, masa 73,8 kg i wzrost 163,6 cm w formularzu głównym, „Uzupełnij z formularza”, F5 | dokładnie to, co było na ekranie: 73,8 kg, 163,6 cm, 18.11.2026, Saxenda | 74,3 kg, 163,4 cm, 17.11.2026 z Saxendą |
 | OP-6: wpisy z Wegovy, bez leku albo z Orlistatem; niedodana wizyta 14.12.2026 73,1 kg z Saxendą, ołówek przy 10.08.2026 (77 kg), Start i powrót, masa → 76,4 kg, drugi powrót, zapis | w polach cały czas wpis z 10.08; po zapisie zmieniła się tylko jego masa, a na liście znów jest Saxenda | w polach niedodana wizyta: zapis zamienia wpis z 10.08 na wizytę z 14.12 |
 | Zakończenie z Orlistatem, potem Kontynuacja z dawką, bez leku | „Wybierz lek z listy albo usuń dawkę.”, bez rady o Karcie | zapis z dawką bez leku |
 | edycja wpisu z Wegovy 1,7 mg, lekarz ustawia „– wybierz –”, masa → 88 kg | pod listą „Lek z wpisu: Wegovy (semaglutyd) – s.c. 1×/tydz. – zostanie, jeśli nie wybierzesz innego.”; wpis dalej z Wegovy | ten sam zapis, ale bez zdania |
@@ -50146,12 +50155,28 @@ i z lekiem spoza listy. Jednostki i zaokrąglenia bez zmian; dawka jest dalej wo
 | to samo, na liście Saxenda | zapis, wpis dalej bez leku | poprawkę masy odrzuca reguła R6 |
 | Kontynuacja bez leku i bez dawki | zapis | tak samo |
 
-ML-1–ML-8, OP-6 (powłoka `app.html`, inna fikcyjna pacjentka) oraz wiersze o „– wybierz –” i o Saxendzie przy wpisie bez leku zmierzono na stronie, pozostałe wiersze na całym monitorze poza przeglądarką; kolumna „Przed poprawką” to ten sam
+ML-1–ML-12, OP-6 (powłoka `app.html`, inna fikcyjna pacjentka) oraz wiersze o „– wybierz –” i o Saxendzie przy wpisie bez leku zmierzono na stronie, pozostałe wiersze na całym monitorze poza przeglądarką; kolumna „Przed poprawką” to ten sam
 przypadek na pliku sprzed zmiany.
 
 **Wpływ kliniczny.** Karta liczy ocenę wg ChPL z leku wpisu. W ML-1 przed poprawką sama zmiana masy włączała ocenę dla Saxendy, której
 nikt nie wybrał: „Odpowiedź wystarczająca — kontynuować leczenie” (−9,1% BMI przy progu 4%). Teraz ocena pozostaje niedostępna i prosi o sprawdzenie leku.
 Ten sam lek trafiał też do nagłówka cyklu i list pacjentów. Wpisy zapisane wcześniej się nie zmieniają.
+
+**Uzupełnienie: niedodana wizyta po F5 (2026-12-24). Status: przyjęte przez właściciela 2026-12-28
+(„Przyjmuję wszystkie trzy”).** Progi, ocena wg ChPL, teksty, zapis
+wpisów, sejf i synchronizacja bez zmian. Zmienia się tylko to, co po odświeżeniu strony stoi w polach niedodanej wizyty.
+- *Przyczyna.* Kopia robocza karty przeglądarki pamięta wartości według pola, a te same siedem pól służy niedodanej wizycie
+  i edytowanemu wpisowi. Dane wpisu trafiały do niej trzema drogami. (1) Kopia zapisuje pole od razu i czyta je drugi raz chwilę
+  później; ołówek bywał szybszy niż drugi odczyt (ML-9). (2) Każda zmiana pola w trakcie edycji zapisywała się jako niedodana wizyta
+  (ML-10). (3) Pole, które nie straciło fokusu, zgłaszało zmianę dopiero po wejściu w edycję, już z wartością wpisu (ML-11). Osobno:
+  „Uzupełnij z formularza” wpisywał wartości z kodu i kopia ich nie znała (ML-12).
+- *Skutek.* Lekarz mógł po F5 zobaczyć nową wizytę z dawką innego leku, np. Wegovy z „3,0 mg / dobę” z wpisu Saxendy, i ją dodać.
+- *Teraz.* Kopia robocza trzyma zawsze niedodaną wizytę. W chwili kliknięcia ołówka monitor zapamiętuje siedem pól i w trakcie edycji
+  zgłasza kopii te wartości, a nie to, co stoi w polach. Po F5 niedodana wizyta wygląda tak jak przed kliknięciem ołówka, a niezapisana
+  poprawka wpisu przepada. Po „Uzupełnij z formularza” poza edycją wraca to, co było na ekranie; w trakcie edycji przycisk zmienia tylko
+  poprawiany wpis.
+- *Bez zmian.* Zapis poprawki, „Anuluj edycję”, ✕ na edytowanym wpisie, „Wyczyść”, zmiana pacjenta, powrót do DocPro w powłoce, skoki
+  z Karty i wskaźnik niezapisanych zmian. Po zakończeniu edycji kopia ma to, co zostało na ekranie.
 
 **Granice.**
 - „– wybierz –” w edycji nie usuwa leku z wpisu. Żeby wpis był bez leku, trzeba go usunąć (✕) i dodać od nowa bez leku i bez dawki;
@@ -50164,20 +50189,29 @@ Ten sam lek trafiał też do nagłówka cyklu i list pacjentów. Wpisy zapisane 
 - Po Zakończeniu leczenia lekiem spoza listy nowej wizyty z tym lekiem nie da się dodać ani w DocPro, ani w Karcie (nowy cykl zaczyna
   się od Włączenia w DocPro). Bez dawki DocPro pyta wtedy o nowy cykl, a wizyta nie ma leku.
 - Stary wpis z samą nazwą „Wegovy”, bez reszty opisu z listy, dostaje w zdaniu pod listą „(spoza listy)”.
-- Gdy strona DocPro zostanie wczytana od nowa (F5), edycja się kończy, a zmiany wpisane w niej, ale niezapisane, przepadają. Tak było dotąd.
+- Gdy strona DocPro zostanie wczytana od nowa (F5), edycja się kończy, a zmiany wpisane w niej, ale niezapisane, przepadają. *Sprostowanie
+  2026-12-24:* do uzupełnienia z tego dnia nie przepadały, tylko wracały jako niedodana wizyta (ML-10).
+- Przez pierwsze sekundy po starcie strony i po wczytaniu pacjenta kopia robocza nie przyjmuje zgłoszeń monitora, a zmiany wpisane przez
+  lekarza przyjmuje. Gdy lekarz w tym czasie zmieni pole edytowanego wpisu i od razu odświeży stronę, ta wartość może wrócić
+  w niedodanej wizycie. Najdalej sekundę po końcu przerwy monitor sam poprawia kopię.
+- „Uzupełnij z formularza” poza edycją ustawia lek z ostatniego wpisu, ale wpisanej wcześniej dawki nie rusza (jak dotąd). Na ekranie
+  może więc stać np. Saxenda z „0,25 mg / tydz.” i takie same wartości wrócą po F5.
 - „Dodaj ponownie” starego wpisu z dawką bez leku to nowa wizyta: trzeba wybrać lek albo usunąć dawkę. Po „Dodaj ponownie” wpisu
   bez leku lista zostaje na „– wybierz –”, także po „Wyczyść pola”.
 - Po F5 w trakcie „Dodaj ponownie” pola wracają, ale bez leku spoza listy: z dawką zatrzyma zapis M12, bez dawki wpis zapisze się bez
   leku. To samo sprostowano w Granicach P-OTYLOSC-FORMULARZ-KOPIA (wyżej).
-- Ekran dotykowy: gdy lekarz wpisze ostatnie pole niedodanej wizyty (np. dawkę) i od razu dotknie ołówka, po F5 to pole ma wartość
-  edytowanego wpisu, a lek i reszta pól są z niedodanej wizyty. Może więc wrócić np. Wegovy z dawką „3,0 mg / dobę” z wpisu Saxendy.
-  Dawniej na dotyku wracały i dawka, i lek edytowanego wpisu, a przy myszy sam lek. Mysz tego już nie powoduje. Do decyzji właściciela.
+- Dawka edytowanego wpisu w niedodanej wizycie po szybkim ołówku (ML-9): wcześniejszy opis wiązał ten błąd tylko z ekranem dotykowym.
+  *Sprostowanie 2026-12-24:* zdarzał się też przy myszy na obciążonym komputerze; wykrył go test ML-6 w CI. Usuwa go uzupełnienie
+  z 2026-12-24 (wyżej).
 - Lista i dłuższy komunikat z radą o Karcie mają razem ok. 550 px. W powłoce `app.html` na telefonie 375 × 667 nie mieszczą się nad
   dolnym paskiem, więc widać cały komunikat, a lista wychodzi ponad ekran. Na najmniejszych telefonach strzałka „w górę” zasłania
   koniec jednego albo dwóch wierszy komunikatu.
 - Zmierzone w Chromium: komputer, szerokość 390 px, telefon 375 × 667, 360 × 640 i 390 × 844. Safari / iOS niezmierzone.
 
-**Testy.** `tests/e2e/otylosc-monitor-lek.spec.mjs` (ML-1–ML-8, wszystkie czerwone na monitorze sprzed zmiany),
+**Testy.** `tests/e2e/otylosc-monitor-lek.spec.mjs` (ML-1–ML-8 czerwone na monitorze sprzed zmiany, ML-9–ML-12 czerwone na monitorze
+sprzed uzupełnienia, każdy także bez swojej części kodu), `tests/unit/otylosc-formularz-kopia.test.mjs` (prawdziwy monitor i prawdziwa
+kopia robocza; 15 nowych przypadków uzupełnienia: każde pole, drugi ołówek, koniec edycji na trzy sposoby, przerwa autozapisu, skok
+z Karty przed odtworzeniem pól, pacjent bez numeru, zmiana pacjenta),
 `tests/e2e/otylosc-docpro-powloka.spec.mjs` (OP-6, trzy leki, prawdziwa powłoka i zegar; czerwone na monitorze sprzed zmiany),
 `tests/unit/monitor-otylosci-lek.test.mjs` (cały monitor, dziennik i moduł cykli; atrapą jest DOM i sejf). Siatki monitora: obraz stanu
 ma też wiersz pod listą leków, 23 nowe przypadki (19 formularza, 4 dziennika). Z dawnych 151 przypadków formularza zmieniły się trzy:
