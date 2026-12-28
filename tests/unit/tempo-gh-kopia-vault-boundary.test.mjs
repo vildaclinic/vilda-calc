@@ -7,6 +7,7 @@ import { restoreBoneAgeWriteVaultBaseline } from '../../tools/wiek-kostny-zapis-
 import { restoreMeasurementPairVaultBaseline } from '../../tools/para-pomiaru-vault-delta.mjs';
 import { restoreBoneAgeReadVaultBaseline } from '../../tools/wiek-kostny-odczyt-vault-delta.mjs';
 import { restoreMeasurementAgeDayVaultBaseline } from '../../tools/measurement-age-day-vault-delta.mjs';
+import { restoreCardReadPlanVaultBaseline } from '../../tools/odczyt-plan-vault-delta.mjs';
 import { restoreMeasurementMergeVaultBaseline } from '../../tools/laczenie-pomiarow-vault-delta.mjs';
 import { restoreMatchingCopyVaultBaseline } from '../../tools/zgodna-kopia-vault-delta.mjs';
 import { restoreSessionRestoreVaultBaseline } from '../../tools/session-restore-vault-delta.mjs';
@@ -14,10 +15,11 @@ import { restoreSessionRestoreVaultBaseline } from '../../tools/session-restore-
 const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
 const digest = value => createHash('sha256').update(value).digest('hex');
 const published = read('vilda_vault.js');
-// Nad tą warstwą leżą późniejsze: poprawka pomiaru w Karcie i jego kopia w historii spożycia, a potem P-WIEK-KOSTNY-ZAPIS,
-// P-PARA-POMIARU, P-ZGODNA-KOPIA, P-BRAMA-WIEK-DZIEN, P-LACZENIE-POMIAROW i P-WIEK-KOSTNY-ODCZYT.
+// Nad tą warstwą leżą późniejsze: poprawka pomiaru w Karcie i jego kopia w historii spożycia, a potem
+// P-WIEK-KOSTNY-ZAPIS, P-PARA-POMIARU, P-ZGODNA-KOPIA, P-BRAMA-WIEK-DZIEN, P-LACZENIE-POMIAROW
+// P-ODCZYT-PLAN i P-WIEK-KOSTNY-ODCZYT.
 const vault = restoreIntakeCopyVaultBaseline(restoreBoneAgeWriteVaultBaseline(restoreMeasurementPairVaultBaseline(
-  restoreMatchingCopyVaultBaseline(restoreMeasurementAgeDayVaultBaseline(restoreMeasurementMergeVaultBaseline(restoreBoneAgeReadVaultBaseline(published)))))));
+  restoreMatchingCopyVaultBaseline(restoreMeasurementAgeDayVaultBaseline(restoreMeasurementMergeVaultBaseline(restoreCardReadPlanVaultBaseline(restoreBoneAgeReadVaultBaseline(published))))))));
 const previous = read('tools/tempo-vault-history.fragment.txt');
 const current = read('tools/tempo-gh-kopia-vault.fragment.txt');
 const manifest = JSON.parse(read('runtime/clinical-workspace-v1/manifest.json'));
