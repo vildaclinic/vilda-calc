@@ -1,7 +1,7 @@
 // Nazwa produktu na stronach HTML i w manifest.json: czyste funkcje bez zapisu na dysk (zasady: docs/MARKA.md).
 // Rejestr (tools/marka/miejsca.json) wskazuje miejsca po otoczeniu, np. „<title>Notatnik – {{nazwa}}</title>”, nigdy po
 // numerze linii. Zwykła spacja we wzorcu pasuje też do twardej spacji, &nbsp; i złamania wiersza.
-const ODSTEP = '(?:\\s|&nbsp;|\\\\u00a0)+';
+const ODSTEP = '(?:\\s|&nbsp;|&#160;|&#[xX][aA]0;|\\\\u00[aA]0)+';
 const doRegex = (tekst) => tekst.split(/\s+/).map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join(ODSTEP);
 const ZAPIS = {
   html: (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
@@ -60,7 +60,7 @@ export function wystapieniaNazwy(tresc, marka) {
   const czysta = tresc.replace(/<!--[\s\S]*?-->/g, (m) => ' '.repeat(m.length));
   const nazwy = [...new Set(Object.values(znaneNazwy(marka)).flat().flatMap((n) => [n, ZAPIS.html(n), ZAPIS.json(n)]))].sort((a, b) => b.length - a.length);
   const odmiana = nazwy.includes('Vilda') ? '|Vild(?:y|zie|ę|ą|o)' : '';
-  const re = new RegExp(`(?<![\\p{L}\\p{N}_$.@/-])(?:${nazwy.map(doRegex).join('|')}${odmiana})(?![\\p{L}\\p{N}_-])(?!${ODSTEP}Clinic)`, 'gu');
+  const re = new RegExp(`(?:(?<=\\\\[nrt])|(?<![\\p{L}\\p{N}_$.@/-]))(?:${nazwy.map(doRegex).join('|')}${odmiana})(?![\\p{L}\\p{N}_-])(?!${ODSTEP}Clinic)`, 'gu');
   return [...czysta.matchAll(re)].map((m) => ({ a: m.index, b: m.index + m[0].length, tekst: m[0] }));
 }
 

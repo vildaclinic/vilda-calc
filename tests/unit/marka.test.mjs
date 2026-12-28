@@ -66,7 +66,7 @@ describe('nazwa produktu na stronach i w manifeście', () => {
 describe('kontrola nazwy spoza rejestru', () => {
   const sprawdz = (tresc, reszta = {}) => wpiszMarke({ plik: 'x.html', tresc, marka, miejsca: [], wyjatki: [], ...reszta }).bledy;
 
-  it.each(['<p>Waga i wzrost</p>', '<p>Waga&nbsp;i\n wzrost</p>', '<p>kup Vilda PRO.</p>', '<p>okna Vildy</p>', '<p>www.x i wagaiwzrost.pl</p>'])('zgłasza %j', (tresc) => {
+  it.each(['<p>Waga i wzrost</p>', '<p>Waga&nbsp;i\n wzrost</p>', '<p>kup Vilda PRO.</p>', '<p>okna Vildy</p>', '<p>Waga&#160;i&#xa0;wzrost</p>', "<script>alert('Błąd.\\nWaga i wzrost')</script>", '<p>www.x i wagaiwzrost.pl</p>'])('zgłasza %j', (tresc) => {
     expect(sprawdz(tresc)).toHaveLength(1);
   });
 

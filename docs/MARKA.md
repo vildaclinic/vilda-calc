@@ -25,7 +25,8 @@ Kontrola pokaże plik, linię i otoczenie. Dodaj wpis do `miejsca.json`, np.:
 - Otoczenie ma odróżniać miejsce także wtedy, gdy wszystkie pola mają tę samą wartość. Pilnuje tego test.
 - W JSON-LD i w manifeście dodaj `"zapis":"json"`.
 - Zwykła spacja we wzorcu pasuje też do twardej spacji i do złamania wiersza.
-- Nazwy operatora (Vilda Clinic), pełne adresy, identyfikatory w kodzie i komentarze HTML są pomijane.
+- Nazwy operatora (Vilda Clinic), pełne adresy, identyfikatory w kodzie i komentarze HTML są pomijane. Kontrola nie widzi też nazwy przyklejonej do ukośnika, kropki albo łącznika (np. „DocPro/Nazwa”).
+- Gdy wartość jest zwykłym słowem ze stron (np. „Waga”), kontrola wskaże też jego inne użycia; trzeba je dopisać do `wyjatki.json`.
 
 ## Zmiana wartości
 
