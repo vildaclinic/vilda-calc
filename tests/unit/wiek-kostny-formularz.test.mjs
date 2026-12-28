@@ -636,17 +636,23 @@ describe('znacznik wieku kostnego bieżącego pomiaru na siatce', () => {
     expect(formularz({ free: true }).kosc.chartBoneAgeMonths({ boneAgeMonths: 108 }, 138)).toBe(108);
   });
 
-  it('siatka na żywo dostaje kopię danych, a znacznik czyta z otwartego formularza', () => {
-    const zrodlo = readFileSync(new URL('../../vilda_centile_live_render.js', import.meta.url), 'utf8');
+  it('migawka siatki bierze wiek kostny z otwartego formularza, a rysowanie czyta tylko migawkę', () => {
+    const kod = plik => readFileSync(new URL(`../../vilda_centile_live_${plik}.js`, import.meta.url), 'utf8');
     const h = otwarty(kontekst(), [wiersz(126, 8)], { punkty: [tejWizyty('g', 9.5)] });
-    const boneAgeItems = new Function('w', 'finite', 'positive', 'mappedPoint', `return ${funkcjaZ(zrodlo, 'boneAgeItems')}`)(
-      h.win, Number.isFinite, n => n > 0, (_wykres, x, y) => [x, y]);
+    const boneAgeForChart = new Function('w', `return ${funkcjaZ(kod('data'), 'boneAgeForChart')}`)(h.win);
+    // Okno rysowania: moduł wieku kostnego jest, a odczyt żywych danych pacjenta przerywa test.
+    const w = { VildaBoneAge: h.win.VildaBoneAge, get advancedGrowthData() { throw new Error('odczyt żywych danych'); } };
+    const boneAgeItems = new Function('w', 'finite', 'positive', 'mappedPoint', `return ${funkcjaZ(kod('render'), 'boneAgeItems')}`)(
+      w, Number.isFinite, n => n > 0, (_wykres, x, y) => [x, y]);
     h.licz();
-    const znaczniki = () => boneAgeItems(kopia(h.win.advancedGrowthData), { userAgeMonths: 138, userVal: 138 }, { ageMin: 0, ageMax: 216, minY: 0, maxY: 200 })
+    const migawka = () => ({ boneAgeMonths: boneAgeForChart(138), advanced: kopia(h.win.advancedGrowthData) });
+    const znaczniki = (m = migawka()) => boneAgeItems(m, m.advanced, { userAgeMonths: 138, userVal: 138 }, { ageMin: 0, ageMax: 216, minY: 0, maxY: 200 })
       .map(z => [z.bone, z.calendar]);
     expect(znaczniki()).toEqual([[[114, 138], [138, 138]], [[96, 131.5], [126, 131.5]]]);
+    const wczesniejsza = migawka();
     h.win.ghTherapyPoints = [];
     h.licz();
+    expect(znaczniki(wczesniejsza), 'późniejsza zmiana formularza nie zmienia gotowej migawki').toHaveLength(2);
     expect(znaczniki()).toEqual([[[96, 131.5], [126, 131.5]]]);
   });
 });

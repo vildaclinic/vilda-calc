@@ -1039,7 +1039,8 @@ dobie życia) zapisuje się jako brak oceny z opisem przelicznika.
 
 - Zakres dobrano do danych pacjenta widocznych w przeliczniku w chwili
   przypięcia (wiek z formularza), nie do wieku w dniu badania. Gdy data
-  badania w oknie przypięcia jest inna niż dzisiejsza, okno mówi o tym
+  badania w oknie przypięcia jest inna niż dzisiejsza, okno (od
+  LAB-DATA-BADANIA tylko, gdy nie może przeliczyć zakresu na ten dzień) mówi o tym
   wprost; kontekst („dobrano dla: dziewczynka, 12 l 3 m”) jest częścią zapisu
   i podpowiedzi w historii.
 - Bez wieku w przeliczniku przelicznik przyjmuje dorosłego (dotychczasowa
@@ -2650,7 +2651,8 @@ i jego wartość zapisują się bez zmian. Nie przypisujemy dzisiejszego wieku
 ani stadium dawnej próbce (`LAB_INTERPRETATION_AGENT_GUIDE.md` § 4).
 *Zmienione w PR7 (wpis niżej): gdy dane pacjenta mają datę urodzenia,
 pakiet ocenia wynik dla wieku w dniu pobrania i zapisuje ocenę jako aktualną
-dla tego dnia. Opisana tu zasada zostaje dla pacjenta bez daty urodzenia.*
+dla tego dnia. Opisana tu zasada zostaje dla pacjenta bez daty urodzenia.
+Od LAB-DATA-BADANIA (2026-12-28) tak samo działa pojedyncze badanie.*
 
 **Gdy ocena jest niedostępna** (brak modułu, błąd, koperta innego wyniku)
 pakiet zachowuje się jak w PR4: zapisuje wartość, pokazuje „bez oceny
@@ -2814,7 +2816,8 @@ z ograniczeniem polityki.
 6. Pojedyncze badanie zostaje bez zmian: bez daty pobrania i bez
    „Wcześniejszego badania” (decyzja właściciela opisana wyżej w tym
    rejestrze; formularz dostał tylko pole `stage.references` w opisie dla
-   pakietu).
+   pakietu). *Zmienione decyzją właściciela z 2026-12-28 (LAB-DATA-BADANIA):
+   okno przypięcia ocenia wynik na wybrany dzień badania.*
 
 Ocena jest orientacyjnym porównaniem ze źródłem, tak jak w pojedynczym
 badaniu; zielone testy nie nadają jej statusu walidacji klinicznej.
@@ -2834,6 +2837,89 @@ w tym wieku dziś; liczenie wieku z dat),
 (telefon), `lab-pakiet-dzien-pobrania-powloka.spec.mjs` (powłoka `app.html`:
 potwierdzenie i zmiana stadium nie zmieniają oceny dzisiejszej wizyty),
 `lab-pakiet-pokwitanie.spec.mjs` (pacjent bez daty urodzenia — zasada z PR6).
+
+### LAB-DATA-BADANIA — pojedyncze badanie oceniane na dzień badania (`przelicznik-jednostek.html`, `lab_pin_result.js`, 2026-12-28)
+
+**Klasyfikacja: zmiana kliniczna.** Gdy w oknie „Przypnij wynik” wybrano datę
+badania wcześniejszą niż dziś, wynik jest oceniany dla wieku pacjenta
+**w dniu badania** i ocena zapisuje się jako aktualna dla tego dnia. Dotąd
+zmiana daty unieważniała ocenę pokwitaniową i odniesienie AMH, a zakres
+katalogu (np. TSH) zapisywał się dla wieku z dnia wpisu. Decyzja właściciela
+z 2026-12-28: „Oceniaj na dzień badania”; zmienia ona wcześniejszą zasadę,
+że pojedyncze badanie nie zna daty pobrania. **Nie ma nowych norm, progów,
+współczynników, jednostek ani źródeł;** silniki i ich dane bez zmian.
+Akceptacja kliniczna wdrożenia: właściciel, przy przeglądzie PR.
+
+**Zasady** (te same co w pakiecie, LAB-PAKIETY PR7 — wspólne funkcje
+`packageSampleState`, `packageSampleAdjust`, `packageCardStage`):
+
+1. Wiek w ukończonych latach i miesiącach liczymy z daty urodzenia na dzień
+   badania. Okno pokazuje: „Oceniono dla wieku w dniu badania: 13 lat
+   i 5 mies.”.
+2. Stadium pokwitania (LH, FSH, testosteron całkowity oraz badania, w których
+   stadium zmienia zakres katalogu; także stary zapis Tannera bez daty) liczy
+   się bez pytania tylko wtedy, gdy oceniono je w dniu badania. W innym razie okno pyta: „Czy w dniu badania,
+   …, stadium też było G3?”. Bez odpowiedzi ocena jest bez stadium.
+   Potwierdzenie dotyczy jednej daty i nie zmienia oceny wizyty.
+3. Inhibina B: wyłącznie wiek, bez pytania. AMH: nowe odniesienie dla wieku
+   w dniu badania (bez zakresu normy, jak dotąd).
+4. Data dzisiejsza: bez zmian.
+
+**Kiedy ocena nadal traci ważność** (a okno podaje powód): brak daty
+urodzenia, data badania wcześniejsza niż urodzenie albo późniejsza niż dziś,
+wiek lub płeć poprawione ręcznie w przeliczniku. Zakres katalogu zapisuje się
+wtedy jak dotąd, z uwagą o danych widocznych teraz.
+
+**Zmiany wspólne z pakietem** (`packageSampleAdjust`): wiek w dniach
+(noworodek, minipokwitanie) liczymy wprost z daty urodzenia na dzień badania —
+dotąd cofaliśmy odczytany przedział od dziś, co przy otwartej dawnej wizycie
+zaniżało wiek; początek pokwitania zapisany w wieku późniejszym niż dzień
+badania nie wchodzi do oceny, zamiast dawać komunikat o sprzecznych danych.
+
+**Ograniczenia:** pozostały kontekst (faza cyklu, ciąża, leczenie, wiek
+menarche) pochodzi z chwili wpisu, jak w pakiecie; przy fazie cyklu, ciąży
+i menopauzie okno prosi o sprawdzenie, czy pasuje do dnia badania. Zapisane wcześniej wyniki nie są
+przeliczane.
+
+**Przypadki syntetyczne** (chłopiec ur. 20.06.2013, zegar 17.06.2026):
+
+| Wejście | Oczekiwany wynik |
+|---|---|
+| inhibina B 150 pg/mL, badanie 10.01.2024 | ocena identyczna jak dziś u chłopca w wieku 10 lat i 6 mies. |
+| AMH 40 pmol/L, ta sama data | odniesienie identyczne jak u chłopca w wieku 10 lat i 6 mies. |
+| TSH 2,5 mIU/L, ta sama data | zakres dla 10 lat i 6 mies. |
+| LH 2,5 IU/L, G3 ocenione dziś | najpierw tylko wiek; stadium po „Tak, G3” |
+| brak daty urodzenia | ocena nieaktualna, powód w oknie |
+
+Test: `tests/e2e/lab-data-badania.spec.mjs` (prawdziwa strona, silniki i sejf).
+
+### LAB-PAMIEC — dane, które nie przechodzą do następnego wyniku (`przelicznik-jednostek.html`, `lab_pin_result.js`, `vilda_shell.js`, 2026-12-28)
+
+**Klasyfikacja: możliwy wpływ kliniczny** (dobór zakresu i jednostek
+zapisywanego wyniku). Normy, progi, przeliczniki i silniki bez zmian.
+Zlecenie właściciela z 2026-12-28.
+
+1. **Ręczna korekta** wieku, płci, stadium, cyklu i wieku menarche
+   w pojedynczym badaniu oraz wybór „Cykl / menopauza” i potwierdzenie
+   stadium w pakiecie dotyczą otwartej wizyty. Zakończenie albo otwarcie
+   wizyty, także tej samej osoby, je usuwa (`VildaShell.getVisitEpoch`).
+   Wpisany wynik i jego powiązanie z wizytą się nie zmieniają.
+2. **Nazwa badania** na ekranie i badanie, którego jednostki, zakres i klucz
+   idą do karty, są zawsze tym samym. Po wyjściu z pola wybieramy badanie
+   tylko dla pełnej nazwy lub skrótu; fragment nazwy niczego nie wybiera, nawet
+   gdy pasuje do jednego badania. Zmiana badania czyści wartość. Bez wybranego
+   badania wyniku nie da się przypiąć.
+3. **Data badania** w oknie przypięcia jest wymagana. Pusta nie zapisuje się
+   już jako dzisiejsza.
+
+| Wejście | Oczekiwany wynik |
+|---|---|
+| wybrane AMH, wpisane „inhibina b”, od razu wartość 60 pg/mL | zapis: Inhibina B, `inhibin_b`, pg/mL |
+| wybrane AMH, wpisane „11-deoksykortykosteron” | badanie niewybrane (nie 11-deoksykortyzol) |
+| wiek poprawiony na 2 lata, koniec wizyty, ponowne otwarcie | wiek z danych pacjenta |
+| pusta data badania | „Podaj datę badania.”, brak zapisu |
+
+Test: `tests/e2e/lab-pamiec.spec.mjs`.
 
 ### LAB-PAKIETY PR8 — stadium w pakiecie, w którym dobiera ono tylko normy katalogu (`vilda_lab_packages.js` 1.7.0, 2026-11-14)
 
@@ -20479,9 +20565,11 @@ Ramka „Co robią przyciski” dopowiada przy „Przyjmij dane z bazy”: „us
 - Bez odpowiedzi lekarza (okno zgłosiło błąd lub nie mogło się pokazać) pomiar nieruszony w formularzu może w takim
   układzie zostać zastąpiony tym nowym z rekordu. Wartości wpisane przez lekarza zostają.
 - Free: gdy w miejsce usuniętego pomiaru wpisano tam inny z tego samego miesiąca, bez wieku kostnego, po przyjęciu nowy
-  pomiar dostaje wiek kostny wpisany przy usuniętym. Dzieje się tak, gdy wiek kostny wpisano w tym formularzu, a także
-  gdy oba pomiary mają identyfikatory, a podmianę zapisano w drugim oknie w nowej wizycie. Okno pokazuje ten wiek kostny
-  w opisie pomiaru. Zmieni to następna zmiana, o wieku kostnym poprawionym w dwóch oknach.
+  pomiar dostaje wiek kostny wpisany przy usuniętym. Dzieje się tak, gdy usunięty miał identyfikator, a wiek kostny
+  wpisano w tym formularzu, a także gdy oba pomiary mają identyfikatory, a podmianę zapisano w drugim oknie w nowej
+  wizycie. Okno pokazuje ten wiek kostny w opisie pomiaru. Gdy żaden nie ma identyfikatora, a wiek kostny wpisano w tym
+  formularzu, okno pokazuje nowy pomiar jako dodany, a po przyjęciu zostają oba. Zmieni to następna zmiana, o wieku
+  kostnym poprawionym w dwóch oknach.
 - Punkt leczenia GH dodany w drugim oknie nie przechodzi do zapisywanego formularza, jak dotąd. Gdy pomiar poprzedniej
   wizyty jest tam już tylko punktem GH, a przy okazji poprawiono jego wartość i zapisano następną wizytę, zostaje wartość
   z formularza bez pytania. Bez zmian. Poprawkę samej poprzedniej wizyty obejmuje P-GH-KOREKTA-WIZYTY.
@@ -20498,7 +20586,8 @@ wszystkie pozycje. Bez odpowiedzi lekarza ta poprawka dochodzi do zapisu, a nicz
 
 Strażnicy: `tests/unit/brama-usuniety-pomiar.test.mjs`, `tests/unit/brama-styk-punkt-gh.test.mjs` (punkty leczenia GH),
 `tests/e2e/brama-p14-dwa-okna.spec.mjs` („usunięty w drugim oknie”), `tests/e2e/gh-korekta-wizyty-dwa-okna.spec.mjs`
-(oba przypadki w jednym oknie) i `tests/unit/wiek-kostny-odczyt-przyjete.test.mjs` (badanie usuniętego pomiaru). Warstwa sejfu: `docs/ZRODLA_ARTEFAKTOW.md`.
+(oba przypadki w jednym oknie) i `tests/unit/wiek-kostny-odczyt-przyjete.test.mjs` (badanie usuniętego pomiaru).
+Warstwa sejfu: `docs/ZRODLA_ARTEFAKTOW.md`.
 
 **Aktualizacja 2026-12-24 — odświeżenie strony nie kończy niezapisanej wizyty, gdy dane pacjenta zmieniono w innym oknie
 (P-WIZYTA-F5-DWA-OKNA).**
