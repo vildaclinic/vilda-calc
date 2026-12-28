@@ -2888,6 +2888,23 @@ body.vilda-modal-alert-open #scrollTopBtn {
   color: var(--text-strong);
 }
 
+/* P-OTYLOSC-DO-KARTY, etap 4: znak przy wpisie, którego wizyty już nie ma („wizyta w koszu”) */
+.vdo-znak {
+  display: inline-block;
+  margin-left: var(--space-4px);
+  padding: 1px var(--space-6px);
+  border-radius: var(--radius-6);
+  background: #eceff0;
+  color: #46585c;
+  font-size: .75rem;
+  font-weight: 700;
+  vertical-align: 1px;
+}
+
+.vdo-znak:empty {
+  display: none;
+}
+
 .vdo-type,
 .vdo-bmi {
   font-size: .82rem;

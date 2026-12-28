@@ -7456,3 +7456,17 @@ Format klucza i siła hasła są sprawdzane przed odtworzeniem, więc błąd w p
 zmienia wcześniejszych plików kopii. Format pliku i `vilda_vault.js` pozostają bez zmian.
 
 **Testy.** `tests/e2e/odtworzenie-kluczem.spec.mjs`.
+
+## Wizyta przy wpisie leczenia otyłości — odczyt (P-OTYLOSC-DO-KARTY, etap 4, PR A, 2026-12-28)
+
+Zakres i teksty: `docs/OTYLOSC_DO_KARTY_PLAN.md`, „Etap 4”. Zmiana wprost w czytelnych źródłach: `vilda_cykle_leczenia.js` (oznaczenie wizyty
+przy wersji wpisu, znaki przy wpisie), `vilda_visit_history_ui.js` (grupa „Leczenie otyłości”), `vilda_home_visit_history.js` (opis kartki,
+`wpisyDoKosza`, `confirmRemoval`), `vilda_home_gabinet.js` (odczyt wpisów przed oknem Kosza) i `vilda_auth_ui.css` (`.vdo-znak`).
+
+**Granice.** Bez nowego pliku ładowanego przez strony. Sejf, manifest natywny, eksport, import i monitor DocPro bez zmian; obliczenia i
+interpretacje kliniczne też. Wzorzec sprzed zmiany do testów: `tests/fixtures/otylosc-dziennik-przed-wizyta.js.txt` (kopia modułu
+`vilda_cykle_leczenia.js` z `3dae35b2e`, nie jest ładowana) — tak czyta i poprawia wpisy urządzenie bez tej zmiany. Takie urządzenie pokaże
+oznaczony wpis w szczegółach wizyty na surowo; danych nie zmienia.
+
+**Testy.** `tests/unit/dziennik-otylosci-wizyta.test.mjs`, `tests/unit/visit-history-ui.test.mjs`, `tests/unit/whole-visit-trash.test.mjs` i
+`tests/e2e/home-gabinet-visit-trash.spec.mjs`.
