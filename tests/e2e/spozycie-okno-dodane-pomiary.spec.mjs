@@ -218,6 +218,16 @@ test('„Usuń z obliczenia”: pomiar z datą i wiekiem kostnym zostaje we „W
   await wroc.click();
   await expect(okno.wynik).toContainText(Z_POMIAREM);
   await expect(przycisk(okno.okno, 'Zastosuj dane')).toBeDisabled();
+  // Poprawka tego wiersza przepada przy wycofaniu także wtedy, gdy lista narysowała się w międzyczasie od nowa.
+  await okno.wiersze.nth(1).getByLabel('Masa · kg', { exact: true }).fill('58');
+  await okno.dodaj(['11', '0', '147', '36']);
+  await przycisk(okno.wiersze.last(), 'Usuń pomiar').click();
+  await expect(okno.wynik).not.toContainText(Z_POMIAREM);
+  await wycofaj();
+  await wroc.click();
+  expect(await okno.widoczne()).toEqual([L12.join('/'), '12/6/156/59']);
+  await expect(okno.wynik).toContainText(Z_POMIAREM);
+  await expect(przycisk(okno.okno, 'Zastosuj dane')).toBeDisabled();
   await wycofaj();
   await okno.zastosuj();
   const poza = async () => {

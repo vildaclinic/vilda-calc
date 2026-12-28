@@ -40660,6 +40660,12 @@ obejmą też „Wzrastanie”.”. To także akceptacja kliniczna przykładu 236
   „Spożycia”, więc działa jak wycofanie; osobnego przycisku ani dopisku tam nie ma. Tak samo jest z takim pomiarem
   dziecka dodanym przez „Dodaj do obliczenia”: do zapisu okno łączy oba miejsca, po ponownym otwarciu już nie. Zmieni to
   osobna zmiana (decyzja 2B).
+- To nie tylko dawne dane. Własny pomiar każdej poprzedniej wizyty ma w „Spożyciu” kopię bez identyfikatora, więc
+  w następnej wizycie ma tylko „Usuń pomiar”, bez „Usuń z obliczenia” i bez dopisku. „Usuń pomiar” zostawia go we
+  „Wzrastaniu” i w ramce, tak jak przed tą zmianą. To też obejmie zmiana 2B.
+- Osoba dorosła, korekta: niezapisana poprawka jednego pomiaru, F5, a potem korekta innego pomiaru tej wizyty w Karcie
+  przywraca we „Wzrastaniu” wartość z sejfu. Było tak przed tą zmianą, ale kopia w „Spożyciu” zachowywała poprawkę.
+  Po „Usuń z obliczenia” tej kopii nie ma, więc poprawkę trzeba wpisać ponownie. Do osobnej naprawy.
 - Kopia punktu GH ma w „Spożyciu” własne wartości. Karta poprawia ją razem z punktem.
 
 **Klasyfikacja i wpływ kliniczny.** Zmiana kliniczna: lekarz może włączyć pomiar do obliczenia i go z niego wycofać,

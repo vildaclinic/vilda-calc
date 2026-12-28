@@ -301,7 +301,8 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     „Wzrastaniu”, a punkt w leczeniu GH. Nie traktuj tego jak usunięcia pomiaru.
     „Usuń pomiar” dalej usuwa potwierdzoną parę z obu miejsc.
     Granica: poprawka dawnego pomiaru bez identyfikatora po ponownym otwarciu wizyty
-    obejmuje tylko „Spożycie”. Zmieni to osobna, przyjęta zmiana.
+    obejmuje tylko „Spożycie”. Dotyczy to też własnego pomiaru każdej poprzedniej
+    wizyty, bo jego kopia nie ma identyfikatora. Zmieni to osobna, przyjęta zmiana.
     Szczegóły są w sekcjach „K13” i „K13 w Karcie pacjenta” przy P-PRO-HISTORY
     w ALGORITHMS.md. Różnicę kopii w wizycie osoby dorosłej opisuje
     pkt 40.

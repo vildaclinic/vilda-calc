@@ -170,6 +170,8 @@
 
     let rows = draft.rows.slice();
     const opening = new Map(rows.filter(row => row.source).map(row => [row.source, row.values]));
+    // The draft follows what the doctor types, so the stored values are kept from the moment the window opened.
+    const saved = new Map(rows.filter(row => row.id !== null).map(row => [row.id, row.values]));
     function updateRows() {
       edit('rows', rows);
     }
@@ -248,7 +250,7 @@
         // The growth history or the treatment point keeps the measurement, so a correction typed here is dropped too.
         if (row.kept) {
           const withdraw = element(doc, 'button', 'vhome-tool-action', 'Usuń z obliczenia');
-          const { values } = draft.rows.find(({ id }) => id === row.id);
+          const values = saved.get(row.id);
           withdraw.type = 'button';
           withdraw.setAttribute('aria-label', withdraw.textContent + ': ' + describe(values));
           withdraw.addEventListener('click', () => {
