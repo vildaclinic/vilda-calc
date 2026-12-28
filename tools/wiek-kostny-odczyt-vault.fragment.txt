@@ -144,7 +144,9 @@ function MeasurementMergeVisit(payload, own, other, ours, theirs, stats) {
   // The old copy of a treatment point is not a measurement: the history and growth velocity read the point.
   const points = new Set((payload.ghTherapyPoints || []).map(point => String(point?.id)));
   const measured = rows.filter(item => item && !(item.ghSync && points.has(String(item.ghId))));
-  const alike = measured.filter(item => same(tn(item), item, MeasurementDay(item.dateISO), BbaLata(item)));
+  // Two different comments are two measurements: neither is dropped.
+  const alike = measured.filter(item => same(tn(item), item, MeasurementDay(item.dateISO), BbaLata(item)) &&
+    !(note && item.arrowEnabled && String(item.arrowComment ?? '').trim() !== note));
   const dated = day && alike.find(item => MeasurementDay(item.dateISO) === day), linked = uid && measured.find(item => item.uid === uid);
   const visit = payload.user || {}, visitMonth = Bag(visit.age, visit.ageMonths), visitDay = MeasurementDay(visit.measuredAtISO);
   if (day) {
@@ -165,7 +167,10 @@ function MeasurementMergeVisit(payload, own, other, ours, theirs, stats) {
     if (note !== null && !data.currentArrowEnabled) Object.assign(data, {currentArrowEnabled: true, currentArrowComment: note});
     return {uid: ownUid, current: visitMonth === month && visitYears === null && years !== null ? theirs.current : null};
   }
-  const row = linked || dated || alike[0];
+  // A visit without a day joins a measurement with one only when nothing else can be meant.
+  const bare = alike.find(item => !MeasurementDay(item.dateISO)), named = (other.ghTherapyPoints || []).find(point => uid && point?.measurementUid === uid && point.dateISO);
+  const only = alike.length === 1 && measured.filter(item => tn(item) === month && Bb4(item, {height, weight})).length < 2 && !(named && named.dateISO !== alike[0].dateISO);
+  const row = linked || dated || (day ? alike[0] : bare || (only ? alike[0] : null));
   if (row) {
     if (tn(row) === month) {
       complete(row, 'dateISO');

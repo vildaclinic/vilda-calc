@@ -29,27 +29,23 @@ function GrowthMissingRows(target, source, merge) {
   const links = merge?.links, elsewhere = (row, at) => row.uid && row.uid === merge?.currents[at];
   const free = sorted(target.filter(row => row && row.ghSync !== true && !elsewhere(row, 1) && !source.some(item => row.uid && item.uid === row.uid)));
   const ordered = sorted(rows.filter(row => !elsewhere(row, 0))), paired = new Set();
-  // Pairs in which only one side has the day go last. Such a day has to be certain: a row that brings anything of its
-  // own does not get one of two different days, and no row gets another day than its treatment point has. An equal current
-  // visit of either card is one more measurement the day may belong to: then nothing is joined by such a day.
-  const days = new Map(), certain = (item, row, exact) => {
-    const [bare, full] = item.dateISO ? [row, item] : [item, row], point = merge?.days?.get(bare.uid);
+  // Pairs in which only one side has the day go last, and only when nothing else can be meant: each card has one measurement
+  // of that month, height and weight, no current visit equals it, and its treatment point does not name another day.
+  const equal = (a, b) => tn(a) === tn(b) && Bb4(a, b);
+  const certain = (item, row) => {
+    const [bare, full] = item.dateISO ? [row, item] : [item, row], point = merge?.days.get(bare.uid);
     if (point && point !== full.dateISO) return false;
-    if (merge?.visits.some(visit => ![item.uid, row.uid].includes(visit.uid || '') && tn(visit) === tn(bare) && Bb4(visit, bare))) return false;
-    return days.get(bare)?.[+exact].size === 1 || !bare.uid && BbaLata(bare) === null && !MeasurementComment(bare);
-  };
-  const findDays = () => {
-    const rest = ordered.filter(row => !paired.has(row));
-    for (const [list, others] of [[free, rest], [rest, free]]) for (const bare of list) if (!bare.dateISO) {
-      days.set(bare, [false, true].map(exact => new Set(others.filter(row => row.dateISO && (older(row) || older(bare)) &&
-        GrowthSameRow(bare, row, exact, true)).map(row => row.dateISO))));
-    }
+    // After a merge the row of the target holds all that the one of the form has. Another one was entered later.
+    const holds = other => !merge?.joined || [BbaLata, MeasurementComment, value => value.dateISO].every(value => !value(item) || value(item) === value(other));
+    if (!holds(row)) return false;
+    if (merge?.visits.some(visit => ![item.uid, row.uid].includes(visit.uid || '') && equal(visit, bare))) return false;
+    const one = list => list.filter(other => other && other.ghSync !== true && equal(other, bare)).length === 1;
+    return one(target) && one(source.filter(holds));
   };
   for (const oneDay of [false, true]) for (const exact of [true, false]) for (const own of [true, false]) for (const row of ordered) {
-    if (oneDay && !days.size) findDays();
     if (paired.has(row)) continue;
     const at = free.findIndex(item => (own ? older(item) !== older(row) : older(item) && older(row)) &&
-      GrowthSameRow(item, row, exact, oneDay) && (!oneDay || certain(item, row, exact)));
+      GrowthSameRow(item, row, exact, oneDay) && (!oneDay || certain(item, row)));
     if (at < 0) continue;
     paired.add(row);
     const [kept] = free.splice(at, 1);
@@ -78,20 +74,26 @@ function GrowthRelinked(payload, links) {
 // target stays when the form changed its pair to another bone age or comment, or the pair is not certain.
 // A row the target holds under the identifier of the form was changed there or completed by the merge:
 // GrowthRejoinRow brings that change into the form.
-function GrowthRejoin(form, base, head) {
+function GrowthRejoin(form, base, head, completed = []) {
   if (MeasurementUseBasic()) return head;
   const rows = payload => qe(payload?.advanced), loaded = rows(base), joined = JSON.parse(JSON.stringify(loaded));
   const ours = new Set(loaded.map(row => row.uid).filter(Boolean)), merge = GrowthMerge(base, head), {links} = merge, pairs = new Map();
-  const left = new Set(GrowthMissingRows(joined, rows(head), {...merge, pairs}));
+  const left = new Set(GrowthMissingRows(joined, rows(head), {...merge, pairs, joined:true}));
   const among = (item, list) => list.some(other => GrowthSameRow(item, other, true));
   // Taken now: below, the rows of the form are completed from the target.
+  const before = new Map(rows(form).map(row => [row, JSON.stringify(row)]));
   const entered = rows(form).filter(row => !among(row, loaded)).map(row => ({...row}));
   // A row without an identifier is found by its month, or by its day and values. When it is gone from the form and the form
   // has a new row, nothing tells a correction from another measurement entered after a deletion. No guess is made: what
   // the target added stays in its own row. Without any new row it was deleted.
   const known = new Set(loaded.concat(rows(head)).map(row => row.uid).filter(Boolean)), named = rows(form).filter(row => row.uid && !known.has(row.uid));
-  const kept = rows(form).filter(row => !row.uid), missing = loaded.filter(row => !row.uid && !among(row, kept));
-  const fresh = kept.concat(named).filter(row => !among(row, loaded)), taken = new Set();
+  // One to one: of two equal rows only one can be the row left unchanged.
+  const unchanged = new Map(), free = new Set(rows(form)), taken = new Set();
+  for (const row of loaded) {
+    const item = [...free].find(other => (row.uid ? other.uid === row.uid : !other.uid) && GrowthSameRow(other, row, true));
+    if (item) { unchanged.set(row, item); free.delete(item); }
+  }
+  const missing = loaded.filter(row => !row.uid && !unchanged.has(row)), fresh = [...free].filter(row => !row.uid || named.includes(row));
   const corrected = (was, row) => {
     if (!missing.includes(was)) return [null, false];
     // Only given an identifier, or completed to what the target says: the same measurement.
@@ -112,7 +114,7 @@ function GrowthRejoin(form, base, head) {
     if (!pairs.has(row)) return;
     const was = loaded[index], twins = list => list.filter(item => was.uid ? item.uid === was.uid : !item.uid && Bb7(item) === Bb7(was));
     const mine = twins(rows(form)), theirs = twins(loaded), changed = mine.filter(item => !among(item, theirs));
-    let now = mine.find(item => GrowthSameRow(item, was, true)) ||
+    let now = unchanged.get(was) ||
       (was.uid && changed.length === 1 && theirs.filter(item => !among(item, mine)).length === 1 ? changed[0] : null), unsure = false;
     if (!now && !was.uid) [now, unsure] = corrected(was, row);
     // Only what the target adds has to be kept.
@@ -143,6 +145,7 @@ function GrowthRejoin(form, base, head) {
     entered.splice(at, 1); left.delete(row);
     if (apart.includes(row)) apart.splice(apart.indexOf(row), 1);
   }
+  for (const [row, was] of before) if (JSON.stringify(row) !== was) completed.push({gdzie:'advanced', pomiar:{...row}});
   const same = new Map([...links].map(([gone, stays]) => ours.has(gone) ? [stays, gone] : [gone, stays]).concat([...renamed]));
   const result = GrowthRelinked({...head}, same);
   if (rows(head).length) result.advanced = {...head.advanced, data:{...head.advanced.data,
