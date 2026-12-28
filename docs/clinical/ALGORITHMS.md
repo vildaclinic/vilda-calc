@@ -19413,6 +19413,95 @@ Strażnicy: `tests/unit/brama-wiek-dzien.test.mjs` (prawdziwy sejf, PRO i Free, 
 zmian) i `tests/e2e/brama-p14-wiek-dzien.spec.mjs` (dwa okna, DocPro, „Jednostki lab.”, Karta w powłoce, zmiana
 pacjenta). Warstwa sejfu: `docs/ZRODLA_ARTEFAKTOW.md`.
 
+**Aktualizacja 2026-12-24 — odświeżenie strony nie kończy niezapisanej wizyty, gdy dane pacjenta zmieniono w innym oknie
+(P-WIZYTA-F5-DWA-OKNA).**
+
+Lekarz miał w jednym oknie niezapisaną nową wizytę, a w drugim oknie ktoś poprawił poprzednią wizytę tego pacjenta, na
+przykład dzień pomiaru. Bez odświeżenia zapis działał i w razie potrzeby pytał oknem „Ktoś inny zmienił ten rekord…”. Po
+odświeżeniu pierwszego okna zamiast wizyty był ekran „Rozpocznij pracę” i komunikat „Zapis wizyty uległ zmianie…”. Wpis
+zostawał w ukrytym formularzu, ale nie dało się go już zapisać. Tak samo działo się po poprawce zrobionej w tym samym
+oknie, a nie tylko w drugim. Było tak od włączenia Gabinetu (29.11.2026).
+
+**Reguła.** Odświeżenie strony niczego nie rozstrzyga. Decyzja zapada przy zapisie, tak jak bez odświeżenia.
+
+| Co zmieniono po otwarciu wizyty | Nowa, niezapisana wizyta po odświeżeniu | Korekta wizyty po odświeżeniu |
+|---|---|---|
+| nic albo inną wizytę, bez zmiany danych kartoteki i poza przypadkiem z trzeciego wiersza | wraca, jak dotąd | wraca, jak dotąd |
+| wizytę, z której otwarto formularz | wraca; o pomiary pyta przy zapisie brama P14 | wpis widoczny, zapis wyłączony |
+| tę samą albo ostatnio zapisaną wizytę, w Karcie na osobnej stronie „Klirens” lub DocPro (bez powłoki) | wpis widoczny, zapis wyłączony | wpis widoczny, zapis wyłączony, gdy zmieniono tę wizytę |
+| dane kartoteki (data urodzenia, imię, nazwisko, płeć, a gdy pacjent nie ma osobno zapisanej kartoteki, także wzrost rodziców i pozostałe dane stałe z wizyty) | wpis widoczny, zapis wyłączony | wraca, jak dotąd |
+| tę wizytę usunięto do kosza albo już zapisano | wpis widoczny, zapis wyłączony | wpis widoczny, zapis wyłączony |
+
+- Nowa wizyta wraca z pierwotną podstawą: sejf dostaje numer wersji i chwilę zmiany, z którymi otwarto formularz, nigdy
+  bieżące. Dlatego porównuje obie wersje, a cudza zmiana nie znika bez pytania. Historie z chwili otwarcia pochodzą
+  z danych wczytanych wtedy do formularza.
+- Te dane muszą naprawdę pochodzić z chwili otwarcia. Pomiar poprawiony w Karcie na osobnej stronie „Klirens” lub
+  DocPro (aplikacja bez powłoki `app.html`) podmienia je na nową wersję. Sejf uznałby wtedy stary pomiar z formularza
+  za zmianę lekarza i cofnąłby poprawkę bez pytania. Nowa wizyta nie wraca więc do zapisu, gdy wczytane dane należą do
+  innej wizyty, są nowsze niż wersja, z której otwarto formularz, albo takie same jak wersja poprawiona. Dotyczy to
+  także wizyty źródłowej bez zmian: taka strona wczytuje ostatnio zapisaną wizytę, również zapisaną w tym czasie w
+  drugim oknie albo wizytę z wcześniejszą datą. Komunikat mówi wtedy ogólnie, że zapis wizyty uległ zmianie. Chwile
+  porównuje się w obrębie jednego zapisu, więc spieszący się zegar drugiego urządzenia nie blokuje wizyty. W powłoce
+  Karta otwiera się na Starcie, który swoich danych nie podmienia.
+- Nowa wizyta nie wraca do zapisu, gdy nie ma pewnej podstawy: brak chwili zmiany albo skrótu wersji, brak danych,
+  z którymi otwarto formularz, inna kopia szkicu, nierozstrzygnięte równoległe korekty albo ten sam numer i ta sama
+  chwila zmiany przy innej treści. Nierozstrzygnięte korekty, inną treść tej samej wersji i zmienioną kartotekę
+  zatrzymuje przy zapisie także sejf (`VisitFirstHead`).
+- Konto, pacjent, wizyta i kopia szkicu są sprawdzane jak dotąd. Korekta nadal wymaga dokładnie tej wersji, którą
+  otwarto. Nic nie zapisuje się samo.
+- Gdy zapis jest niemożliwy, aplikacja otwiera formularz z wpisem w zakładce „Analiza”, a nie ekran „Rozpocznij pracę”.
+  Tak samo po kolejnych odświeżeniach, aż lekarz zamknie kartę albo wczyta inną wersję i wybierze „Odrzuć zmiany”.
+
+**Teksty.** Po powrocie nowej wizyty: „Po otwarciu nowej wizyty zmieniono wcześniejsze dane tego pacjenta, na przykład
+w innym oknie albo na innym urządzeniu. Nowa wizyta nie jest jeszcze zapisana. Jeśli jej zapis cofnąłby zmieniony
+pomiar, aplikacja zapyta, którą wersję zachować. O inne zmienione dane, na przykład punkty leczenia GH, nie zapyta.” Gdy
+zapisu nie da się wznowić, po dotychczasowym powodzie: „Formularz w zakładce „Analiza” jest tylko do odczytu. Jeśli są
+w nim wpisy, których nie ma w historii wizyt, zanotuj je, zanim otworzysz aktualną wersję lub zamkniesz kartę.” Po
+kolejnym odświeżeniu powodem jest „Nie wznowiono otwartej wizyty.” Komunikaty są widoczne 20 s. Muszą być prawdziwe także
+wtedy, gdy lekarz nic nie wpisał albo wizyta jest już zapisana: inaczej lekarz mógłby wpisać tę samą wizytę drugi raz.
+Po zapisie wizyty, także w DocPro przy schowanym Starcie, komunikat znika.
+
+**Przypadki (osoba fikcyjna, ur. 17.06.2013; ostatnia wizyta 158 cm, 46 kg; dawny pomiar 155 cm, 43 kg z 17.12.2025):**
+
+| Niezapisany wpis | Zmiana w drugim oknie, potem F5 | Dotąd | Teraz |
+|---|---|---|---|
+| nowa wizyta 160,4 cm, 47,6 kg | dzień dawnego pomiaru 20.12.2025 | wpis ukryty, bez zapisu | wpis wraca; zapis pyta o dzień |
+| nowa wizyta 160,4 cm, 47,6 kg | masa ostatniej wizyty 46,5 kg | wpis ukryty, bez zapisu | wpis wraca; zapis pyta o masę |
+| nowa wizyta 160,4 cm, 47,6 kg | inna nowa wizyta 160 cm, 47 kg | wpis wraca | bez zmian |
+| nowa wizyta 160,4 cm, 47,6 kg | inna nowa wizyta 160 cm, 47 kg, a potem na osobnej stronie „Klirens” dzień dawnego pomiaru 20.12.2025 | zapis bez pytania przywraca 17.12.2025 | wpis widoczny, bez zapisu |
+| korekta ostatniej wizyty: 160,4 cm, 47,6 kg | masa tej wizyty 46,5 kg | wpis ukryty, bez zapisu | wpis widoczny, bez zapisu |
+
+**Granice.**
+
+- Brama P14 pyta o pomiary i wiek kostny. O zmianę innych danych poprzedniej wizyty, na przykład rozpoznania albo punktów
+  leczenia GH, nie pyta ani bez odświeżenia, ani po nim. Nowa wizyta zapisuje dane z formularza, a poprawiona wizyta
+  zostaje w historii. Przykład: punkt GH z 17.06.2026 dopisany w drugim oknie do poprzedniej wizyty nie trafia do nowej.
+- Gdy nie wznowiono korekty, wiek, centyle i SDS obok formularza liczone są na dziś, a nie na dzień tej wizyty. Do
+  przepisania służą same pomiary.
+- Po zmianie kartoteki nowej wizyty nie da się zapisać także bez odświeżenia („Kartoteka zmieniła się…”). Wpis trzeba
+  przenieść ręcznie do wizyty rozpoczętej od nowa.
+- Zamknięcie karty przeglądarki nadal kończy niezapisaną pracę. Wyjątkiem jest aplikacja z ekranu początkowego iPhone'a
+  (P-PRZERWANA-PRACA): „Przywróć” działa tą samą drogą co odświeżenie, więc obejmuje je ta sama reguła.
+- W DocPro wpis jest widoczny w jego polach. Powód odmowy pokazuje się na Starcie, więc gdy lekarz odświeżył stronę
+  w DocPro, nie widzi go od razu. „Zapisz zmiany” jest wtedy wyłączone, jak dotąd.
+- Konto bez PRO nie ma Gabinetu. Po odświeżeniu formularz wraca i zapis działa, jak dotąd.
+- Chwila zmiany wersji źródłowej obejmuje także przypięcie gwiazdką. Gdy gwiazdka jest późniejsza niż poprawka z
+  drugiego urządzenia, a osobna strona „Klirens” lub DocPro wczytała wersję między nimi, wizyta może wrócić do zapisu z
+  tą wersją jako podstawą. Potrzeba kilku rzadkich zdarzeń naraz; przed tą zmianą nie było tu żadnej ochrony.
+- Gdy przeglądarka nie potrafi odczytać zaszyfrowanej informacji o otwartej wizycie, po odświeżeniu nie ma ani wizyty,
+  ani powodu. Zapis jest wtedy wyłączony, jak dotąd.
+
+**Wpływ kliniczny.** Wzory, progi, jednostki, normy i format zapisu się nie zmieniają. Do rekordu trafia pomiar
+z formularza i wersja dawnych pomiarów wybrana przez lekarza w oknie P14.
+
+**Decyzja właściciela (2026-12-24).** Przyjęte: reguła i teksty powyżej, korekta zmieniona gdzie indziej tylko do
+przepisania (okno wyboru wersji można dodać później), zatrzymanie zapisu po zmianie kartoteki oraz scalenie po testach.
+Przyjęte jako osobna, następna zmiana: zapis nowej wizyty zapyta też o punkty leczenia GH dopisane gdzie indziej.
+
+Strażnicy: `tests/unit/home-encounter-resume.test.mjs` (podstawa wersji, odmowy, teksty) i
+`tests/e2e/f5-wizyta-dwa-okna.spec.mjs` (dwa okna, F5, pytanie i zapis; korekta po dwóch odświeżeniach; pomiar poprawiony
+na stronie „Klirens”, także gdy w drugim oknie zapisano nowszą wizytę).
+
 ## Masa ciała dostaje silnik; zdanie o rozjeździe masa↔BMI (P-MASA etapy 1–2, SW 1.0.993, 2026-09-18)
 
 **Skąd to się wzięło.** Audyt spójności werdyktów (zakres wybrany przez właściciela: „Narracja i karty podsumowania" × „Spójność między miejscami") rozłożył wyniki aplikacji na rodziny pytań klinicznych. Właściciel zauważył brak: *„a dlaczego w tych rodzinach nie ma wymienionej wagi? werdykt wagi często jest w konflikcie z werdyktem BMI"*. To trafiło w sedno — **masa była jedyną z czterech miar antropometrycznych bez silnika.** Wzrost ma `vilda_sds_wzrostu.js`, BMI ma `vilda_bmi.js`, tempo ma `vilda_tempo_wzrastania.js`; masa liczyła się w pięciu miejscach, każde ze swoim pasmem normy.
@@ -36664,7 +36753,7 @@ raporcie dla właściciela (bez zmian w kodzie synchronizacji w tym PR).
 - Zapis: dopóki w karcie jest otwarty pacjent z kartoteki i któryś formularz ma niezapisane zmiany (stan wskaźnika zapisu: niezapisane, nowy pacjent, błąd, zapisywanie), `vilda_przerwana_praca.js` w dokumencie najwyższego poziomu trzyma „kopertę” `vilda-przerwana-praca-v1::<konto>::<karta>` w `localStorage`: stan karty (`VildaPersistence.TAB_WORK_KEYS` i zaszyfrowany zamiar otwarcia wizyty) zaszyfrowany kluczem konta (`VildaVault.encryptPayloadForCurrentUser`). Na zewnątrz koperty są tylko konto, karta, czas zapisu i termin — bez pacjenta i danych. Zapis po zmianie magazynu (zwłoka 1–3 s), przy schowaniu aplikacji, przy `pagehide`/`freeze` i co 5 s, gdy aplikacja jest widoczna; bez zmian treści przesuwa się tylko termin.
 - Termin koperty to chwila, w której sesja zablokowałaby się z bezczynności (`expiresAtISO` rekordu sesji: 20 minut, „zaufane urządzenie” 7 dni; najwyżej 7 dni). Kopertę usuwa: zapis wizyty (gotowa decyzja wskaźnika „zapisane”), zamknięcie karty pacjenta, każda blokada sejfu tej karty (także z bezczynności), „Wyloguj się” (także „Wyloguj się — ustawię hasło później” na ekranie ustawiania hasła) i usunięcie konta (wszystkie koperty konta, którego sesja się kończy), upływ terminu (adapter przy starcie i moduł). Wylogowanie sesji, która kopert nie ma (gość, sesja tylko w chmurze, inne konto po blokadzie poprzedniego), nie usuwa kopert poprzedniego konta. Bez dowodu zapisu (np. wskaźniki tuż po F5) koperta zostaje.
 - Pytanie: po zalogowaniu konta, gdy ekran logowania i inne okna zniknęły, start się zakończył, „Pobierz dane z serwera” nie trwa, a karta nie ma pacjenta i formularzy z danymi — „Przywrócić niezapisane dane pacjenta {imię i nazwisko z kartoteki}?”, z czasem ostatniej zmiany i rodzajem wizyty. Tylko „Przywróć” i „Odrzuć”; Escape i tło nic nie robią. Koperty innych kont są dla zalogowanego nieczytelne i pomijane; koperta pacjenta, którego nie ma już w kartotece, znika bez pytania. Kilka kopert: pytanie o najnowszą, odpowiedź usuwa starsze. Pytanie czeka na te warunki (sprawdzenie co 0,3 s); po 120 s czeka dalej (co 2 s) tylko wtedy, gdy konto ma kopertę innej karty, np. lekarz otworzył w międzyczasie pacjenta — pytanie pojawia się, gdy Start znów jest pusty. Tuż przed pokazaniem koperta jest czytana ponownie; zmieniona — wybór zaczyna się od nowa. Nieudane „Przywróć” (np. pacjenta usunięto w trakcie pytania) zostawia okno z komunikatem „Nie udało się przywrócić danych. Spróbuj ponownie albo wybierz „Odrzuć”.”
-- „Przywróć”: odszyfrowany stan karty trafia do jednorazowego klucza `vilda-przerwana-praca-odtworz-v1` w `sessionStorage`, zamiar otwarcia wizyty jest wystawiany na nowo dla tej karty (`VildaUiIntents.prepare`), aplikacja przeładowuje się raz na Start. Adapter w dokumencie najwyższego poziomu odtwarza klucze przed wszystkimi skryptami — tylko ta sama karta, to samo konto, ważny rekord sesji, najwyżej 120 s, niezmieniona koperta — i usuwa kopertę. Dalej działa zwykła ścieżka F5: sesja formularza, wznowienie wizyty z jej sprawdzeniem podstawy (zmieniona w międzyczasie karta: formularz tylko do wglądu i dotychczasowy komunikat „Zapis wizyty uległ zmianie…”), status „Niezapisane zmiany”, strażnik niezapisanych zmian.
+- „Przywróć”: odszyfrowany stan karty trafia do jednorazowego klucza `vilda-przerwana-praca-odtworz-v1` w `sessionStorage`, zamiar otwarcia wizyty jest wystawiany na nowo dla tej karty (`VildaUiIntents.prepare`), aplikacja przeładowuje się raz na Start. Adapter w dokumencie najwyższego poziomu odtwarza klucze przed wszystkimi skryptami — tylko ta sama karta, to samo konto, ważny rekord sesji, najwyżej 120 s, niezmieniona koperta — i usuwa kopertę. Dalej działa zwykła ścieżka F5: sesja formularza, wznowienie wizyty z jej sprawdzeniem podstawy (karta zmieniona w międzyczasie: od 2026-12-24 według P-WIZYTA-F5-DWA-OKNA), status „Niezapisane zmiany”, strażnik niezapisanych zmian.
 - „Odrzuć”: koperty konta znikają; Start zostaje pusty.
 - Baner aktualizacji czeka, dopóki pytanie jest otwarte albo trwa przywracanie (`VildaPrzerwanaPraca.czyAktywne()` w bramce `ios26-ui.js`).
 - Bez zmian: `vilda_auth_ui.js`, `vilda_vault.js` (baza sejfu), `vilda_ui_intents.js` (pakiet wizyt), blokada, bezczynność i „Wyloguj się” (P-BEZCZYNNOSC-KARTA), kolejność skryptów. Publiczne API: dochodzą `VildaPersistence.TAB_WORK_KEYS`, `VildaPersistence.DRAFT_KEYS` i `window.VildaPrzerwanaPraca` (`czyAktywne`, `stan` — tylko liczniki i flagi, `zapiszTeraz`).
@@ -39366,6 +39455,106 @@ potem nic już nie przeliczyło wyników: kopia nazwiska w wynikach wzrastania j
 samo przed #1362).
 
 **Co pozostaje decyzją właściciela.** Klasyfikacja, scalenie i wdrożenie.
+
+## Kalkulator i Gabinet: pomiar zatwierdzony w oknie „Szacowane spożycie energii” nie znika (P-SPOZYCIE-OKNO, 2026-12-24)
+
+**Skąd.** Błąd znaleziony 2026-12-24 przy kontroli P-SPOZYCIE-F5-WIERSZ. Istnieje od początku tego okna (#1012,
+2026-11-21). Nie wprowadziła go żadna zmiana od #1362: ten sam wynik daje kod sprzed #1362 (`6804f26`).
+
+**Objaw.** `index.html`, konto PRO, nowy pacjent bez wcześniejszych pomiarów albo z jednym we „Wzrastaniu”. Lekarz
+otwiera „Szacowane spożycie energii”, wybiera „Dodaj pomiar”, wpisuje wartości i naciska „Zastosuj dane”. Okno zamyka
+się bez komunikatu, a pomiaru nie ma ani w „Spożyciu”, ani we „Wzrastaniu”, ani w zapisanej wizycie. U pacjenta z
+widoczną historią tak samo ginęły co najmniej trzy pomiary dodane naraz albo dwa dodane razem z usunięciem innego. W
+Gabinecie dotyczyło to wizyt, w których historię ma tylko „Wzrastanie”. Przy korekcie wizyty z zapisaną historią
+„Spożycia” nie ginęły.
+
+**Przyczyna.** Okno nie wpisywało wartości do nowego wiersza, tylko się wycofywało. Dodanie wiersza najpierw wypełnia
+pustą tabelę spożycia bieżącym pomiarem i historią z „Wzrastania”, a dopiero potem dokłada wiersz dla lekarza. Okno
+znajdowało kilka nowych wierszy zamiast jednego i przerywało. Przy większej liczbie dodanych pomiarów wszystkie puste
+wiersze powstawały przed wpisaniem wartości, a parowanie obu tabel zostawia tylko ostatni pusty. Formularz był już
+zmieniony, więc okno uznawało szkic za nieaktualny i zamykało się bez słowa.
+
+**Reguła** (`vilda_home_tools_intake.js`, `vilda_home_tools.js`):
+
+1. Wiersz dodany na żądanie lekarza to zawsze ostatni z nowych wierszy. Musi być pusty. Inaczej okno niczego do niego
+   nie wpisuje.
+2. Każdy pomiar jest wpisany zaraz po dodaniu wiersza, przed dodaniem następnego. Kolejność: poprawki, dodane pomiary,
+   usunięcia, PAL, obliczenie.
+3. Okno może nie pokazywać pomiarów, które są już we „Wzrastaniu”, i lekarz może wpisać taki pomiar drugi raz. Ten sam
+   wiek w miesiącach, ten sam wzrost i ta sama masa oznaczają wtedy jeden pomiar. Gdy we „Wzrastaniu” jest sam wzrost,
+   wpisana masa go uzupełnia. Gdy jest i sam wzrost, i pełny pomiar, wpisany pomiar to ten pełny. Tak samo wpisany
+   pomiar bieżącej wizyty nie staje się drugim pomiarem. Zasada dotyczy tylko wierszy, które powstały albo wypełniły
+   się przy tym zatwierdzeniu, więc okno ich nie pokazało. Nie dotyczy punktów GH.
+4. Inne wartości w tym samym wieku nie nadpisują niczego. Zostają oba pomiary, a lekarz widzi je po ponownym otwarciu
+   okna.
+5. Gdy zmian nie da się zastosować w całości, okno pokazuje komunikat: „Nie udało się zastosować wszystkich zmian.
+   Otwórz to okno ponownie i sprawdź wpisane dane.”
+6. Komunikat pojawia się także wtedy, gdy usuwany pomiar zostaje w tabeli. Dotyczy to dawnej kopii bieżącego pomiaru
+   bez identyfikatora, z wiekiem kostnym, strzałką lub komentarzem we „Wzrastaniu”. Gdy w tym samym zatwierdzeniu
+   lekarz doda pomiar albo usunie inny, łączenie tabel tworzy taką kopię od nowa. Reszta zmian jest wtedy zastosowana,
+   razem z PAL, obliczeniem i zapisem szkicu, a po ponownym otwarciu okna wystarczy usunąć samą kopię. Tak samo jest,
+   gdy we „Wzrastaniu” zostaje inny pomiar o wartościach usuniętego, którego okno nie pokazało.
+7. Usunięcie pustego wiersza nie jest usunięciem pomiaru. Tabela może zostawić jeden pusty wiersz i nie jest to powód
+   do komunikatu. Gdy łączenie tabel wpisało w pusty wiersz pomiar z „Wzrastania”, którego okno nie pokazało, wiersz
+   zostaje.
+8. Wartości wpisane w pusty wiersz bez pary we „Wzrastaniu” albo w wiersz, który łączenie tabel już wypełniło, okno
+   traktuje jak dodany pomiar. Nie nadpisują więc pomiaru, którego okno nie pokazało.
+
+**Co się nie zmienia.** Wzory, PAL, progi, jednostki i to, które pomiary liczą się do spożycia. Parowanie obu tabel
+(P-TEMPO-GH-KOPIA, K13, P-PRO-HISTORY) i usuwanie pustych wierszy. Samo otwarcie okna, „Anuluj” i zamknięcie niczego
+nie zapisują. Format wizyty, sejf i synchronizacja. Okno dalej nie pokazuje od razu pomiaru, który jest tylko we
+„Wzrastaniu”, więc podgląd wyniku przed „Zastosuj dane” może się różnić od wyniku po zatwierdzeniu.
+
+**Granica punktu 3.** Punkt działa, gdy tabela spożycia wypełnia się przy tym dodaniu, czyli u nowego pacjenta. Nie
+działa, gdy wizyta ma już wczytaną historię „Spożycia” (także pustą), a pomiar jest tylko we „Wzrastaniu”:
+- przy korekcie takiej wizyty (prawidłowe BMI, jeden wcześniejszy pomiar, okno spożycia nieużyte),
+- w nowej wizycie zapisanego pacjenta, gdy wczytana historia „Spożycia” była pusta,
+- u osoby dorosłej, której wizyta zachowuje pomiary tylko we „Wzrastaniu”.
+
+Okno nie pokazuje wtedy tego pomiaru, a ten sam pomiar wpisany w oknie jest potem we „Wzrastaniu” dwa razy i „Tempo
+wzrastania” może przestać się pokazywać (chłopiec 13 l. 6 mies., 158 cm, 10 l. 141 cm: „4,9 cm/rok” → „—”). Tak samo
+było przed tą zmianą. Do osobnej naprawy razem z pokazywaniem w oknie pomiarów z „Wzrastania”.
+
+**Granica punktu 5.** Komunikat dotyczy „Zastosuj dane”. Gdy formularz zmieni się pod otwartym oknem wcześniej (np.
+wczytanie innych danych), okno zamyka się bez komunikatu, jak dotąd.
+
+**Granica punktu 6.** Poprawka dawnej kopii bieżącego pomiaru bez identyfikatora może objąć tylko „Spożycie”, a we
+„Wzrastaniu” zostaje stara wartość, bez komunikatu. Tak samo było przed tą zmianą.
+
+**Klasyfikacja i wpływ kliniczny.** Zmiana funkcjonalna (utrata wpisanych danych), nie kliniczna w rozumieniu AGENTS §
+3 (potwierdził właściciel, 2026-12-24). Skutek dla lekarza jest widoczny: kcal/d, ocena ryzyka zaburzeń odżywiania,
+plan diety, tempo wzrastania i wykresy liczą się z pomiaru, który lekarz zatwierdził. Dotąd razem z pomiarem mogło
+zginąć ostrzeżenie o szybkiej utracie masy (ostatni wiersz tabeli). Pomiarów utraconych wcześniej nie da się
+odtworzyć. Źródło medyczne: nie dotyczy.
+
+**Przypadek `wejście → oczekiwany wynik`** (osoba fikcyjna, chłopiec, 13 l. 0 mies., 158 cm, 46 kg, PAL 1,6).
+
+| Pomiary we „Wzrastaniu” | Dodane w oknie | Dotąd | Teraz |
+| --- | --- | --- | --- |
+| brak | 11 l. 147 cm, 36 kg | pomiaru nie ma, brak wyniku | pomiar w obu tabelach i w wizycie; 2278 kcal/d |
+| 10 l. 141 cm, 33 kg | 11 l. 147 cm, 36 kg | tylko 10 l.; 2213 kcal/d | oba; 2278 kcal/d |
+| 10 l. 141 cm, 33 kg | ten sam pomiar | jeden pomiar | jeden pomiar; 2213 kcal/d |
+| 10 l. 141 cm, bez masy | 10 l. 141 cm, 33 kg | masa ginie | jeden pomiar z masą; 2213 kcal/d |
+| 10 l. i 12 l. 153 cm, 40 kg, oba widoczne | usunięty 12 l., dodane 11 l. i 9 l. 135 cm, 30 kg | 12 l. usunięty, dodanych nie ma; 2213 kcal/d | 9, 10 i 11 l.; 2278 kcal/d |
+| brak | 12 l. 6 mies. 156 cm, 59 kg | brak wyniku i ostrzeżenia | 1470 kcal/d i „Szybka utrata masy ≥ 20% w 6 mies.” |
+
+**Strażnicy.**
+- `tests/unit/spozycie-okno-dodane-pomiary.test.mjs` (35): prawdziwe okno i prawdziwe łączenie tabel; dodanie jednego
+  i kilku pomiarów, poprawka z usunięciem i PAL, PAL domyślny bez zmian, ten sam pomiar, uzupełnienie masy, inny
+  wzrost, masa albo miesiąc w tym samym wieku, punkt GH o tych samych wartościach, wiersz z cudzymi danymi, usuwanie
+  dawnej kopii bieżącego pomiaru i pustych wierszy, wartości wpisane w puste wiersze, samo otwarcie okna.
+- `tests/e2e/spozycie-okno-dodane-pomiary.spec.mjs` (2): „Szybka ścieżka”, pomiar w oknie, we „Wzrastaniu” i w
+  zapisanej wizycie z jednym identyfikatorem; komunikat przy niepełnym zastosowaniu zmian.
+- Kontrola negatywna (oba pliki okna sprzed zmiany): czerwone 29 z 35 jednostkowych i oba przeglądarkowe. Sześć
+  pozostałych (punkt GH, samo otwarcie okna, cztery przypadki pustych wierszy) opisuje zachowanie, które się nie
+  zmienia.
+
+**Wersje.** SW 1.1.898, `vilda_home_tools.js` 12, `vilda_home_tools_intake.js` 7.
+
+**Decyzja właściciela (2026-12-24).** Przyjęte: punkt 3 reguły (ten sam pomiar wpisany drugi raz zostaje jeden, a
+wpisana masa uzupełnia sam wzrost; wyjątek w pkt 38 instrukcji EDM), tekst z punktu 5, klasyfikacja jako zmiana
+funkcjonalna oraz scalenie po testach. Przyjęte jako osobna, następna zmiana: okno od razu pokazuje pomiary, które są
+tylko we „Wzrastaniu”.
 
 ## Gabinet: „Zakończ wizytę” zamyka nową wizytę za pierwszym kliknięciem także na wolnym urządzeniu (P-ZAKONCZ-WIZYTE-ODCISK, SW 1.1.763, `vilda_data_import_export.js` 147, 2026-12-14)
 
@@ -61160,14 +61349,17 @@ identyfikatory osobno w każdej karcie.
 **Decyzje właściciela z 24.12.2026.** „Sztuka za sztukę”: jeden pomiar z jednej karty
 łączy się z najwyżej jednym takim samym z drugiej, a dwa takie same pomiary w jednej
 karcie zostają dwoma. „Tak, łącz takie same”: identyfikator nadany w „Sprawdź pomiary”
-znaczy tylko, że pomiar jest stary. Pomiary z identyfikatorem nadanym przy wpisaniu
-lub poprawce zostają osobno. Odrzucone warianty: łączenie tylko przy równej liczbie
+znaczy tylko, że pomiar jest stary. „Łącz też takie kopie”: dawny pomiar łączy się także
+z taką samą kopią, która dostała identyfikator przy ponownym wpisaniu lub poprawce
+(rozszerza wcześniejszą decyzję z tego samego dnia, że takie pomiary zostają osobno).
+Odrzucone warianty: łączenie tylko przy równej liczbie
 takich samych pomiarów, identyfikator dopiero przy korekcie, pytanie przy każdym scaleniu.
 
 **Podstawa.** To reguła łączenia zapisów, a nie wytyczna medyczna. Nie była walidowana
 klinicznie.
 
-**Zakres.** PRO: łączenie dwóch kart jednej osoby oraz ochrona wcześniejszych pomiarów
+**Zakres.** PRO: łączenie dwóch kart jednej osoby, ponowienie zapisu z formularza, który
+trzymał kartę scaloną w innym oknie (P-ZAPIS-USUNIETEJ), oraz ochrona wcześniejszych pomiarów
 przy zapisie mniejszej ich liczby na wersji zmienionej w międzyczasie. Wzrost w cm, masa
 w kg, wiek w pełnych miesiącach, wiek kostny w latach. Porównanie jest ścisłe, bez
 tolerancji. Free bez zmian (wiek, wzrost i masa).
@@ -61178,17 +61370,31 @@ tolerancji. Free bez zmian (wiek, wzrost i masa).
    z karty, która zostaje.
 2. Dawny pomiar to pomiar bez identyfikatora albo z nadanym później: w „Sprawdź pomiary”
    (`m-review-`) lub przy odczycie zgodnej kopii (`m-para-`, P-ZGODNA-KOPIA). Taki
-   identyfikator jest w każdej karcie inny. Tylko dawne pomiary łączą się po treści,
-   jeden do jednego.
+   identyfikator jest w każdej karcie inny. Po treści, jeden do jednego, łączą się dwa
+   dawne pomiary albo dawny pomiar i kopia z identyfikatorem nadanym przy wpisaniu lub
+   poprawce. Dwa różne identyfikatory nadane przy wpisaniu lub poprawce to zawsze dwa pomiary.
 3. Treść jest taka sama, gdy zgadzają się miesiąc wieku, wzrost, masa i dzień badania.
    Brak wartości albo dnia po obu stronach też jest zgodny. Wiek kostny lub komentarz
    ze strzałką może mieć tylko jeden z pomiarów. Każda inna różnica, także wskazanie
    punktu leczenia GH w jednym z nich, zostawia oba.
 4. Pary zgodne we wszystkim mają pierwszeństwo przed parami, w których wiek kostny
-   lub komentarz ma jedna strona. Wynik nie zależy więc od kolejności wierszy.
+   lub komentarz ma jedna strona. Potem idą pary z identyfikatorem nadanym przy wpisaniu
+   lub poprawce, żeby nie zostało więcej pomiarów, niż trzeba. Wynik nie zależy od
+   kolejności wierszy.
 5. Zostaje pomiar z karty, która zostaje. Uzupełnia się w nim tylko to, czego nie ma:
-   identyfikator, wiek kostny i komentarz.
-6. Pomiar bez pary przechodzi do wspólnej karty, jak dotąd.
+   identyfikator, wiek kostny i komentarz. Identyfikator nadany przy wpisaniu lub poprawce
+   zastępuje identyfikator dawnego pomiaru.
+6. Punkt leczenia GH, wiersz historii spożycia i bieżący pomiar, które wskazywały jeden
+   z połączonych pomiarów, wskazują ten, który został. Bez tego punkt leczenia byłby
+   w Historii i w tempie drugim pomiarem z tego samego miesiąca. Dotyczy to łączenia kart,
+   ponowienia zapisu i ochrony wcześniejszych pomiarów przy zapisie.
+7. Pomiar, który w drugiej karcie (przy zapisie: w drugiej wersji karty) jest bieżącym
+   pomiarem wizyty, ma tam już swoją parę i nie łączy się z innym.
+8. Pomiar bez pary przechodzi do wspólnej karty, jak dotąd.
+9. Ponowienie zapisu nie dopisuje pomiarów, które połączyło scalenie. Poprawka i usunięcie
+   z formularza zostają. Pomiar zachowuje identyfikator z formularza, a gdy go nie ma,
+   dostaje identyfikator ze wspólnej karty. Gdy w formularzu wpisano inny wiek kostny lub
+   komentarz niż we wspólnej karcie albo pary nie da się wskazać na pewno, zostają oba.
 
 | Dawna karta (dane fikcyjne) | Karta, która zostaje | Po połączeniu |
 |---|---|---|
@@ -61199,7 +61405,9 @@ tolerancji. Free bez zmian (wiek, wzrost i masa).
 | 104 mies., dzień 3.10.2023 | 104 mies., bez dnia | oba |
 | 104 mies., wiek kostny 8 lat | 104 mies., wiek kostny 8,5 roku | oba |
 | 104 mies., wiek kostny 8 lat | 104 mies., bez wieku kostnego | jeden, wiek kostny 8 lat |
-| 104 mies., identyfikator z poprawki lub wpisania | 104 mies., dawny pomiar albo inny identyfikator | oba |
+| 104 mies., identyfikator z poprawki lub wpisania | 104 mies., dawny pomiar | jeden, z tym identyfikatorem |
+| 104 mies., identyfikator z poprawki lub wpisania | 104 mies., inny taki identyfikator | oba |
+| 104 mies., sprawdzony, z punktem leczenia GH | 104 mies., sprawdzony osobno | jeden, punkt leczenia wskazuje właśnie jego |
 
 Pierwszy wiersz: 118 cm i 21 kg, 129 cm i 26 kg, 137 cm i 31 kg, a obecny pomiar
 140 cm w 138. miesiącu. Przed zmianą wynik miał sześć pomiarów i nie było tempa.
@@ -61213,8 +61421,10 @@ nadawania identyfikatorów.
 
 - Dwa różne badania z tego samego miesiąca o tych samych wartościach, po jednym
   w każdej karcie, będą jednym pomiarem. Obie wersje źródłowe zostają w karcie.
-- Dawny pomiar i jego kopia, która dostała identyfikator przy wpisaniu lub poprawce,
-  nadal zostają jako dwa. Zbędny usuwa lekarz.
+- Ta sama historia wpisana ręcznie po 17.12.2026 w obu kartach ma w każdej własne
+  identyfikatory, więc zostaje podwójna. Zbędne pomiary usuwa lekarz.
+- Dawny pomiar bez dnia i jego kopia, w której zapisano dzień (np. pomiar z dawnej wizyty),
+  zostają jako dwa: dzień jest wtedy tylko po jednej stronie.
 - Karty połączone przed tą zmianą nie poprawiają się same. Zbędne pomiary usuwa lekarz.
 
 **Kiedy działa ochrona zapisu.** Deklarację wersji, na której powstał zapis, przekazuje
@@ -61263,8 +61473,9 @@ i treść nowego raportu.
   identyfikator. Sam odczyt nie nadaje identyfikatora ani nie zmienia wizyty.
 - Przy dwóch zapisanych historiach powiązanie wymaga jednoznacznego wspólnego
   identyfikatora, zgodnego pochodzenia i zgodnych danych. Sama kolejność,
-  zbieżność wieku, dnia i wymiarów nie wystarcza. Jedyny wyjątek opisuje K13
-  niżej. Bieżące wymiary, wpisy GH
+  zbieżność wieku, dnia i wymiarów nie wystarcza. Pierwszy wyjątek opisuje K13
+  niżej, drugi P-SPOZYCIE-OKNO (pomiar wpisany w oknie, które go nie
+  pokazało). Bieżące wymiary, wpisy GH
   i obliczenia Free zachowują własne zasady. Usunięcie powiązanego pomiaru
   z formularza obejmuje jego kopię. Przy sprzecznych danych tego samego pomiaru
   zapis do karty wymaga sprawdzenia i poprawienia wartości.
@@ -61506,8 +61717,9 @@ pozostają bez zmian.
 ### K13 • Poprawka wiersza obejmuje jego kopię w historii pomiarów (2026-12-22)
 
 Decyzje właściciela K13 1–10 (2026-12-21) i K13-5 1–4 (2026-12-22), makieta etapu
-4c, plansze K13-1–K13-5. To jedyny wyjątek od reguły, że zgodne liczby nie
-dowodzą, iż to ten sam pomiar (pkt 38 instrukcji EDM).
+4c, plansze K13-1–K13-5. To pierwszy wyjątek od reguły, że zgodne liczby nie
+dowodzą, iż to ten sam pomiar (pkt 38 instrukcji EDM). Drugi, wąski, opisuje
+P-SPOZYCIE-OKNO.
 
 **Problem.** Zwykła wizyta zapisuje pomiar we „Wzrastaniu” i jego kopię
 w „Szacowanym spożyciu energii”. Starsze kopie i kopia pomiaru poprzedniej wizyty
