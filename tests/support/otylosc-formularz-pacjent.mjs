@@ -301,7 +301,8 @@ export async function f5PoZapisieEdycji(page) {
   await edytujMaj(page);
   const zmiana = { obesityWeight: '75,5', obesityHeight: '157,5', obesityDate: '2026-05-15', obesityDose: '1,7 mg / tydz.' };
   for (const [id, wartosc] of Object.entries(zmiana)) await page.locator(`#${id}`).fill(wartosc);
-  await expect.poll(async () => (await kopiaRobocza(page)).slice(2, 6), { timeout: 10_000 }).toEqual(Object.values(zmiana));
+  await page.waitForTimeout(1500); // kopia robocza zapisuje się z opóźnieniem
+  expect(await kopiaRobocza(page), 'niezapisana poprawka nie trafia do kopii (P-OTYLOSC-MONITOR-LEK)').toEqual(PUSTE);
   await przycisk(page, 'Kontynuacja leczenia').click();
   await expect(page.locator('#obesityEditBar')).toBeHidden();
   await expect(page.locator('#obesityTherapyActionMsg')).toContainText('Zapisano w dzienniku leczenia', { timeout: 20_000 });
