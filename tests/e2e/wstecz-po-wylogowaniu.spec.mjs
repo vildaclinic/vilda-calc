@@ -74,14 +74,20 @@ async function wyloguj(page, { szkic = false } = {}) {
   await pytanieOKonto(page);
 }
 const dokument = page => page.evaluate(() => window.__e2eDokument);
-// Powroty z pamięci albo, gdy ich nie było, powód podany przez przeglądarkę.
-const powroty = page => page.evaluate(klucz => JSON.parse(sessionStorage.getItem(klucz))
-  || performance.getEntriesByType('navigation')[0]?.notRestoredReasons, PAMIEC);
+// Powroty z pamięci albo, gdy ich nie było, powód podany przez przeglądarkę. Strona widzi często tylko „masked”,
+// a dokładną nazwę i adres ramki podaje protokół DevTools.
+const powroty = (page, powody) => page.evaluate(klucz => JSON.parse(sessionStorage.getItem(klucz)), PAMIEC)
+  .then(dziennik => dziennik || { brakPowrotuZPamieci: powody });
 // Powrót: strona wróciła z pamięci z otwartym sejfem (punkt wyjścia testu), a potem wczytała się od nowa.
 async function wstecz(page, strona, poprzedni) {
+  const powody = [], cdp = await page.context().newCDPSession(page);
+  const zbierz = wezel => wezel && [...wezel.explanations.map(({ type, reason, context }) => ({ adres: wezel.url, type, reason, context })),
+    ...wezel.children.flatMap(zbierz)];
+  cdp.on('Page.backForwardCacheNotUsed', event => powody.push(...(zbierz(event.notRestoredExplanationsTree) || event.notRestoredExplanations)));
+  await cdp.send('Page.enable');
   await page.goBack({ waitUntil: 'commit' });
   await page.waitForURL(url => url.pathname === strona, { waitUntil: 'commit' });
-  await expect.poll(() => powroty(page).catch(() => null), { timeout: 20_000 }).toEqual([{ strona, dokument: poprzedni, otwarty: true }]);
+  await expect.poll(() => powroty(page, powody).catch(() => null), { timeout: 20_000 }).toEqual([{ strona, dokument: poprzedni, otwarty: true }]);
   await expect.poll(() => dokument(page).catch(() => poprzedni), { timeout: 20_000 }).not.toBe(poprzedni);
 }
 async function ekranLogowania(page) {
