@@ -1,13 +1,22 @@
-// Nazwa produktu na stronach HTML i w manifest.json: czyste funkcje bez zapisu na dysk (zasady: docs/MARKA.md).
+// Nazwa produktu na stronach HTML, w manifest.json i w napisach plików JS: czyste funkcje bez zapisu na dysk (zasady: docs/MARKA.md).
 // Rejestr (tools/marka/miejsca.json) wskazuje miejsca po otoczeniu, np. „<title>Notatnik – {{nazwa}}</title>”, nigdy po
 // numerze linii. Zwykła spacja we wzorcu pasuje też do twardej spacji, &nbsp; i złamania wiersza.
+import { createRequire } from 'node:module';
+
+const { tokenize } = createRequire(createRequire(import.meta.url).resolve('eslint'))('espree');
 const ODSTEP = '(?:\\s|&nbsp;|&#160;|&#[xX][aA]0;|\\\\u00[aA]0)+';
 const doRegex = (tekst) => tekst.split(/\s+/).map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join(ODSTEP);
 const ZAPIS = {
   html: (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
   json: (t) => JSON.stringify(t).slice(1, -1).replace(/</g, '\\u003c'),
+  // Napis JS w dowolnym cudzysłowie i w szablonie. Znaki spoza ASCII jako \\uXXXX, bo część plików jest czystym ASCII.
+  js: (t) => t.replace(/[\\'"`$]/g, '\\$&').replace(/\n/g, '\\n').replace(/</g, '\\u003c').replace(/[^\x20-\x7e]/g, (z) => `\\u${z.charCodeAt(0).toString(16).padStart(4, '0')}`),
+  jsHtml: (t) => ZAPIS.js(ZAPIS.html(t)),
 };
 const POLA = ['nazwa', 'krotka', 'etykieta', 'program', 'planPro'];
+const domyslnyZapis = (plik) => (plik.endsWith('.js') ? 'js' : 'html');
+const PRZED = /(?:^|\\[nrt]|(?:^|[^/\w])www\.|[^\p{L}\p{N}_$.@/-])$/u;
+const PO = new RegExp(`^(?![\\p{L}\\p{N}_-])(?!:[a-z])(?!${ODSTEP}Clinic)`, 'u');
 const linia = (tresc, i) => tresc.slice(0, i).split('\n').length;
 
 /** Wartości wszystkich pól. Wystarczy podać „nazwa”: puste pola biorą nazwę, a plan — nazwę z dopiskiem PRO. */
@@ -33,7 +42,7 @@ function znajdzMiejsca(tresc, plik, miejsca, znane, bledy) {
   for (const wpis of miejsca) {
     const ile = razPlik(wpis, plik);
     if (!ile) continue;
-    const zapis = ZAPIS[wpis.zapis || 'html'];
+    const zapis = ZAPIS[wpis.zapis || domyslnyZapis(plik)];
     const pola = [];
     const wzor = wpis.wzor.split(/(\{\{\w+\}\})/).map((c) => {
       const pole = c.match(/^\{\{(\w+)\}\}$/)?.[1];
@@ -55,13 +64,27 @@ function znajdzMiejsca(tresc, plik, miejsca, znane, bledy) {
   return [...znalezione.values()].sort((x, y) => x.a - y.a);
 }
 
-/** Wystąpienia nazwy widoczne dla czytelnika: bez komentarzy HTML, adresów, identyfikatorów i nazwy operatora (Vilda Clinic). */
-export function wystapieniaNazwy(tresc, marka) {
-  const czysta = tresc.replace(/<!--[\s\S]*?-->/g, (m) => ' '.repeat(m.length));
-  const nazwy = [...new Set(Object.values(znaneNazwy(marka)).flat().flatMap((n) => [n, ZAPIS.html(n), ZAPIS.json(n)]))].sort((a, b) => b.length - a.length);
-  const odmiana = nazwy.includes('Vilda') ? '|Vild(?:y|zie|ę|ą|o)' : '';
-  const re = new RegExp(`(?:(?<=\\\\[nrt])|(?<![\\p{L}\\p{N}_$.@/-]))(?:${nazwy.map(doRegex).join('|')}${odmiana})(?![\\p{L}\\p{N}_-])(?!${ODSTEP}Clinic)`, 'gu');
-  return [...czysta.matchAll(re)].map((m) => ({ a: m.index, b: m.index + m[0].length, tekst: m[0] }));
+/** Położenie napisów i szablonów w pliku JS: poza nimi nazwa jest komentarzem albo kodem, którego nikt nie widzi. */
+export function napisyJs(tresc) {
+  const opcje = { ecmaVersion: 'latest', range: true };
+  let tokeny;
+  try { tokeny = tokenize(tresc, opcje); } catch { tokeny = tokenize(tresc, { ...opcje, sourceType: 'module' }); }
+  return tokeny.filter((t) => t.type === 'String' || t.type === 'Template').map((t) => t.range);
+}
+
+/** Wystąpienia nazwy widoczne dla czytelnika: bez komentarzy, adresów, identyfikatorów, stałych „nazwa:cel” i nazwy operatora (Vilda Clinic). */
+export function wystapieniaNazwy(tresc, marka, plik = 'x.html') {
+  const js = plik.endsWith('.js');
+  const czysta = js ? tresc : tresc.replace(/<!--[\s\S]*?-->/g, (m) => ' '.repeat(m.length));
+  const nazwy = [...new Set(Object.values(znaneNazwy(marka)).flat().flatMap((n) => [n, ...Object.values(ZAPIS).map((z) => z(n))]))].sort((a, b) => b.length - a.length);
+  const odmiana = nazwy.includes('Vilda') ? '|Vild(?:y|zie|ę|ą|o|\\\\u01(?:19|05))' : '';
+  // Najpierw sama nazwa, potem jej otoczenie: przy ponad 500 plikach jest to wyraźnie szybsze niż jeden wzorzec.
+  const re = new RegExp(`(?:${nazwy.map(doRegex).join('|')}${odmiana})`, 'g');
+  const wynik = [...czysta.matchAll(re)].map((m) => ({ a: m.index, b: m.index + m[0].length, tekst: m[0] }))
+    .filter(({ a, b }) => PRZED.test(czysta.slice(Math.max(0, a - 5), a)) && PO.test(czysta.slice(b, b + 40)));
+  if (!js || !wynik.length) return wynik;
+  const napisy = napisyJs(tresc);
+  return wynik.filter((w) => napisy.some(([a, b]) => a < w.a && w.b < b));
 }
 
 /** Wpisuje nazwę do treści jednego pliku. Zwraca { tresc, bledy }; przy błędach treść jest oryginalna. */
@@ -78,7 +101,7 @@ export function wpiszMarke({ plik, tresc, marka, miejsca, wyjatki }) {
     chronione.push(...t.map((m) => ({ a: m.index, b: m.index + m[0].length })));
   }
   for (const t of trafienia) if (chronione.some((c) => t.a < c.b && c.a < t.b)) bledy.push(`${plik}:${linia(tresc, t.a)}: miejsce jest naraz w rejestrze i w wyjątkach.`);
-  for (const w of wystapieniaNazwy(tresc, marka)) {
+  for (const w of wystapieniaNazwy(tresc, marka, plik)) {
     if ([...trafienia, ...chronione].some((z) => z.a <= w.a && w.b <= z.b)) continue;
     bledy.push(`${plik}:${linia(tresc, w.a)}: nazwa „${w.tekst}” spoza rejestru. Dopisz ją do tools/marka/miejsca.json z otoczeniem, np. ${JSON.stringify(tresc.slice(Math.max(0, w.a - 25), w.b + 10))}, albo do wyjatki.json z powodem.`);
   }
