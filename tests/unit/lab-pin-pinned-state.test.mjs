@@ -736,6 +736,7 @@ describe('VildaLabClearState: ochrona wyniku w obu zakładkach przy czyszczeniu 
     await vi.advanceTimersByTimeAsync(400);
     vault.savePatientNote.mockRejectedValueOnce(new Error('nieudany zapis'));
     el('labPinResultBtn').click();
+    el('labPinDate').value = DZIS; // atrapa nie czyta value z HTML; prawdziwe okno zawsze proponuje datę
     el('labPinSave').click();
     await vi.advanceTimersByTimeAsync(400);
     expect(el('labPinErr').textContent).toContain('nieudany zapis');
@@ -755,6 +756,7 @@ describe('VildaLabClearState: ochrona wyniku w obu zakładkach przy czyszczeniu 
     const { promise, resolve } = Promise.withResolvers();
     const save = vault.savePatientNote.getMockImplementation();
     vault.savePatientNote.mockImplementationOnce((note) => promise.then(() => save(note)));
+    el('labPinDate').value = DZIS; // atrapa nie czyta value z HTML; prawdziwe okno zawsze proponuje datę
     el('labPinSave').click();
     await vi.advanceTimersByTimeAsync(100);
     expect(vault.savePatientNote).toHaveBeenCalledOnce();
