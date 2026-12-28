@@ -3,6 +3,7 @@
 import { devices } from '@playwright/test';
 import { expect, test } from '../support/test-czas.mjs';
 import { ostrzezenia, otworzStrone, pole, wpisz } from '../support/kalkulator-gh.mjs';
+import { planPro } from '../support/nazwa-produktu.mjs';
 
 const { defaultBrowserType: _browser, ...iphone } = devices['iPhone 15 Pro'] || devices['iPhone 14 Pro'] || devices['iPhone 13'];
 test.use({ ...iphone, serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, chwila: '2026-12-22T10:00:00Z' });
@@ -55,7 +56,7 @@ test('Pola jedno pod drugim, wartości mieszczą się w polach, bez przewijania 
 
 test('Karta planu PRO mieści się na ekranie', async ({ page }) => {
   await otworzStrone(page, { pro: false });
-  const przycisk = page.getByRole('link', { name: 'Odblokuj Vilda PRO' });
+  const przycisk = page.getByRole('link', { name: `Odblokuj ${planPro}` });
   await expect(przycisk).toBeVisible();
   await expect(page.locator('#ghKalkulator [data-gw]')).toHaveCount(0);
   const { wysokosc, wBok } = await przycisk.evaluate(e => ({ wysokosc: e.getBoundingClientRect().height,

@@ -500,9 +500,9 @@ async function readUpdateVersions(prompt) {
 }
 
 function updateFailureMessage(reason) {
-  if (reason === 'limit-czasu') return 'Nie udało się potwierdzić gotowości wszystkich okien na czas. Spróbuj ponownie. Jeśli problem wraca, zapisz pracę i zamknij pozostałe okna Vildy.';
-  if (reason === 'inne-okno') return 'Nie udało się potwierdzić gotowości wszystkich okien. Zapisz pracę i zamknij pozostałe karty oraz okna Vildy.';
-  if (reason === 'brak-odpowiedzi') return 'Aplikacja nie potwierdziła aktualizacji. Zapisz pracę, zamknij wszystkie okna Vildy i otwórz ją ponownie.';
+  if (reason === 'limit-czasu') return 'Nie udało się potwierdzić gotowości wszystkich okien na czas. Spróbuj ponownie. Jeśli problem wraca, zapisz pracę i zamknij pozostałe okna aplikacji.';
+  if (reason === 'inne-okno') return 'Nie udało się potwierdzić gotowości wszystkich okien. Zapisz pracę i zamknij pozostałe karty oraz okna aplikacji.';
+  if (reason === 'brak-odpowiedzi') return 'Aplikacja nie potwierdziła aktualizacji. Zapisz pracę, zamknij wszystkie okna aplikacji i otwórz ją ponownie.';
   if (reason === 'start-synchronizacji') return 'W chwili aktualizacji trwała synchronizacja. Poczekaj na jej zakończenie.';
   if (reason === 'zapis' || reason === 'blad-zapisu') return 'Zapis danych nie był potwierdzony. Sprawdź, czy zmiany zostały zapisane.';
   if (reason === 'praca') return 'Karta pacjenta była otwarta. Przed ponowieniem zapisz pracę i zamknij kartę pacjenta.';
