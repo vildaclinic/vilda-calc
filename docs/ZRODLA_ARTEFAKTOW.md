@@ -7517,6 +7517,25 @@ i `inline_ustawienia_04.js`.
 
 **Testy.** `tests/unit/klucz-opisy-kopia.test.mjs`, `tests/e2e/klucz-opisy.spec.mjs`.
 
+## Fakty techniczne w regulaminie i polityce prywatności (P-DOKUMENTY-FAKTY, 2026-12-28)
+
+**Po co.** Część zdań o działaniu aplikacji nie zgadzała się z kodem albo z innym miejscem tego samego dokumentu.
+
+**Reguła.** `regulamin.html` i `polityka-prywatnosci.html` opisują stan faktyczny:
+
+- dane konta szyfruje losowy klucz, a hasło, klucz odzyskiwania i klucz dostępu urządzenia tylko go zabezpieczają;
+- bez konta dane kalkulatorów nie są wysyłane, a synchronizacja i tryb chmurowy wysyłają zaszyfrowaną treść oraz jawne dane techniczne;
+- polityka wymienia zapisy niezaszyfrowane, bazy pomocnicze konta i pliki tworzone przez użytkownika;
+- klucz odzyskiwania nie zawiera danych i nie otwiera danych na serwerze.
+
+**Telefon.** Na wąskim ekranie komórki tabel polityki układają się jedna pod drugą. Wcześniej prawa część tabeli była ucięta.
+
+**Granice.** Podstawy prawne, okresy przechowywania, odpowiedzialność, ceny, żółte miejsca do uzupełnienia i ostrzeżenie o wersji roboczej
+pozostają bez zmian. Wersja akceptacji regulaminu w `vilda_terms_gate.js` też się nie zmienia. Zmiana magazynu danych lub sposobu
+szyfrowania wymaga sprawdzenia obu dokumentów.
+
+**Testy.** `tests/unit/dokumenty-fakty.test.mjs`.
+
 ## Poprawka po #1420 — wiek kostny na siatce tylko z migawki (`vilda_centile_live_data.js`, `vilda_centile_live_render.js`)
 
 Od #1420 `boneAgeItems` w `vilda_centile_live_render.js` czytało żywe `advancedGrowthData`, choć rysowanie ma korzystać
