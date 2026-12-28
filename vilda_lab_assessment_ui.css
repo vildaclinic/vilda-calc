@@ -907,6 +907,19 @@
   font-size: .8rem;
 }
 
+.vilda-lab-pin-dated > p {
+  margin: 0 0 var(--space-12px);
+  font-size: .8rem;
+  color: #5b6672;
+}
+
+.vilda-lab-pin-dated .vilda-lab-pin-dated-yes {
+  padding: var(--space-8px) var(--space-12px);
+  margin: 0 0 var(--space-12px);
+  min-height: 44px;
+  font-size: .85rem;
+}
+
 /* Frozen educational references share the readback surface, not norm colors. */
 .vilda-hormone-reference {
   margin: var(--space-8px) 0 0;
