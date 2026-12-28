@@ -1737,13 +1737,20 @@
     visitActions.addEventListener('focusout', event => {
       if (event.relatedTarget && !visitActions.contains(event.relatedTarget)) setVisitMenu(false);
     });
+    let trashRead = null;
     header.querySelector('[data-trash-visit]').onclick = async () => {
       const id = target, capture = owns(id) && w.VildaHomeEncounter.captureVisitTrash(id);
       setVisitMenu(false, true);
       if (!capture) return;
+      // A second click while the journal of this visit is still being read opens nothing more.
+      if (trashRead?.()) return;
       historyView?.back();
       const current = () => target === id && !header.hidden && owns(id) && capture.isCurrent();
-      const confirmed = await w.VildaHomeVisitHistory.confirmRemoval(capture, current, toggle);
+      trashRead = current;
+      const wpisy = await w.VildaHomeVisitHistory.wpisyDoKosza(id, capture.visitId);
+      if (trashRead === current) trashRead = null;
+      if (!current()) return;
+      const confirmed = await w.VildaHomeVisitHistory.confirmRemoval(capture, current, toggle, {wpisy});
       if (!confirmed || !current()) return;
       try {
         if (await capture.moveToTrash()) return;
