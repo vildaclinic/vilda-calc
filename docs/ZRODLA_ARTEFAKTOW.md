@@ -7428,6 +7428,20 @@ Testy ze źródłem: `tests/unit/kotwica-okna-chpl.test.mjs` zna nowe wywołanie
 **Granice.** Bez nowego pliku ładowanego przez strony. Sejf, dziennik, zapis, eksport i synchronizacja bez zmian. Wersje `?v=`, precache
 i `SW_VERSION` ustawia `npm run podbij-wersje`; po nim `node tools/clinical-audit-auth-delta.mjs --write`, bo zmienił się `vilda_auth_ui.js`.
 
+## Łatka P-OTYLOSC-SAXENDA-18 — Saxenda włączona przed 18. urodzinami, wizyta po nich, bez zmiany bmiSDS (Z41; `vilda_auth_ui.js`, 2026-12-28)
+
+Reguły, przypadki i ograniczenia: `docs/clinical/ALGORITHMS.md`, wpis P-OTYLOSC-SAXENDA-18. Zmiana wprost w publikowanym pliku, bez
+ponownej minifikacji. `obesity_response_criteria.js` bez zmian: `evaluate` nie zna wieku na wizycie i oddaje dalej `fail-stop`.
+
+Nowa czytelna funkcja przed `Ob_pelnyOkres`: `Ob_bezSdsPo18(f, G, p)` — prawda, gdy ocena to `fail-stop` w grupie z miarą `bmiPctOrZscore`, wynik nie ma
+`achievedSdsDelta`, a wiek w ocenianym wpisie `p` to co najmniej 216 miesięcy (ta sama granica, od której `Mn` nie liczy bmiSDS). W części zminifikowanej:
+
+| Kotwica | Było | Jest | Dlaczego |
+|---|---|---|---|
+| `Ob_b`, przed gałęzią `fail-stop` | `…:f.status==="fail-stop"?gt={cls:Ob_ps?…` | `…:Ob_bezSdsPo18(f,ht,Ob_po&&Ob_po.inny?Ob_po.punkt:c)?gt={cls:"wait",ic:"⚖️",krotko:Kl_k="ocenia lekarz",title:"Próg BMI nieosiągnięty, zmiany bmiSDS nie policzono — "+Kl_k,desc:…}:f.status==="fail-stop"?gt={cls:Ob_ps?…` | Tytuł i pigułka z `Kl_k`. `desc` ma układ i zdania z gałęzi `clinical-zscore`, bez ΔbmiSDS. |
+
+Zakończony cykl nie wymagał zmiany: „odpowiedź była niewystarczająca” wymaga `cls` równego `bad`, a tu jest `wait`.
+
 ## `vilda_otylosc_wpisy.js` — czytelne odpowiedniki funkcji monitora otyłości (P-OTYLOSC-WPISY-FUNKCJE, 2026-12-24)
 
 Nowy plik jest czytelnym źródłem; żaden artefakt się nie zmienia. Pliku nie ładuje jeszcze żadna strona, więc nie ma
@@ -7513,6 +7527,56 @@ Format klucza i siła hasła są sprawdzane przed odtworzeniem, więc błąd w p
 zmienia wcześniejszych plików kopii. Format pliku i `vilda_vault.js` pozostają bez zmian.
 
 **Testy.** `tests/e2e/odtworzenie-kluczem.spec.mjs`.
+
+## Opisy klucza odzyskiwania i informacja o kopii konta (P-KLUCZ-OPISY, 2026-12-28)
+
+**Po co.** Teksty o kluczu odzyskiwania nie mówiły, że sam klucz nie zawiera danych i że wcześniejszy plik kopii otwiera klucz z dnia jego
+utworzenia. Opis „Wyloguj wszystkie urządzenia” zapowiadał nowy klucz odzyskiwania, a operacja daje kod odzyskiwania synchronizacji.
+
+**Reguła.** Kreator, pobierana kartka, ekrany odzyskiwania i Ustawienia mówią, co klucz otwiera, a czego nie.
+
+- **Sprawdź zapisany klucz.** Ustawienia porównują wpisany klucz z kontem na tym urządzeniu (`confirmCredentialOperation`). Niczego nie
+  zmieniają, nie zachowują wyniku potwierdzenia i czyszczą pole po użyciu oraz po zablokowaniu konta.
+- **Informacja o pliku.** Po udanym eksporcie konta `vilda_file_export.js` zapisuje w ustawieniach kopii datę i nazwę pliku
+  (`accountFileAtISO`, `accountFileName`). Eksport pacjenta i przerwany eksport niczego nie zapisują. Nieudany
+  zapis tej informacji nie psuje gotowego pliku. Kopia ręczna nie odsuwa kopii automatycznej.
+- **Zmiana klucza.** `changeRecoveryKey()` wykonuje zmianę w kolejce eksportów, więc nie nakłada się na zapis kopii. Datę
+  (`recoveryKeyChangedAtISO`) zapisuje przed zmianą, żeby blokada konta jej nie zgubiła, a po nieudanej zmianie cofa. Każdy następny
+  eksport konta ją czyści. Awaria tego zapisu nie zatrzymuje zmiany klucza. Blokada konta w trakcie zmiany zachowuje błąd
+  „klucz mógł zostać zmieniony”. Bez znanego pliku kopii nie ma ostrzeżenia o kluczu,
+  tylko o braku kopii.
+- **Brak świeżej kopii.** `getAccountFileAdvice()` ostrzega, gdy są pacjenci lub osoby spoza bazy, a chmura jest wyłączona lub bez potwierdzenia i nie ma
+  informacji o pliku albo plik ma ponad 7 dni i jest starszy niż ostatni zapis pacjenta. Ustawienia sprawdzają to
+  ponownie po powrocie do karty lub panelu powłoki.
+
+**Granice.** Informacja dotyczy jednego konta w jednej przeglądarce. Aplikacja nie wie, czy plik nadal istnieje ani czy pobieranie
+anulowano w przeglądarce. Przeglądarka bez Web Locks nie wyklucza zmiany klucza i eksportu w dwóch kartach naraz. Ostrzeżenia są tylko
+w Ustawieniach; nie ma ich w sesji jednorazowej, na koncie tylko w chmurze ani w kartotece chronionej. Format pliku, `vilda_vault.js`
+i synchronizacja pozostają bez zmian.
+
+**Odtworzenie.** Warstwa `tests/fixtures/recovery-key-source-delta.json` odtwarza poprzednie `vilda_file_export.js`
+i `inline_ustawienia_04.js`.
+
+**Testy.** `tests/unit/klucz-opisy-kopia.test.mjs`, `tests/e2e/klucz-opisy.spec.mjs`.
+
+## Fakty techniczne w regulaminie i polityce prywatności (P-DOKUMENTY-FAKTY, 2026-12-28)
+
+**Po co.** Część zdań o działaniu aplikacji nie zgadzała się z kodem albo z innym miejscem tego samego dokumentu.
+
+**Reguła.** `regulamin.html` i `polityka-prywatnosci.html` opisują stan faktyczny:
+
+- dane konta szyfruje losowy klucz, a hasło, klucz odzyskiwania i klucz dostępu urządzenia tylko go zabezpieczają;
+- bez konta dane kalkulatorów nie są wysyłane, a synchronizacja i tryb chmurowy wysyłają zaszyfrowaną treść oraz jawne dane techniczne;
+- polityka wymienia zapisy niezaszyfrowane, bazy pomocnicze konta i pliki tworzone przez użytkownika;
+- klucz odzyskiwania nie zawiera danych i nie otwiera danych na serwerze.
+
+**Telefon.** Na wąskim ekranie komórki tabel polityki układają się jedna pod drugą. Wcześniej prawa część tabeli była ucięta.
+
+**Granice.** Podstawy prawne, okresy przechowywania, odpowiedzialność, ceny, żółte miejsca do uzupełnienia i ostrzeżenie o wersji roboczej
+pozostają bez zmian. Wersja akceptacji regulaminu w `vilda_terms_gate.js` też się nie zmienia. Zmiana magazynu danych lub sposobu
+szyfrowania wymaga sprawdzenia obu dokumentów.
+
+**Testy.** `tests/unit/dokumenty-fakty.test.mjs`.
 
 ## Poprawka po #1420 — wiek kostny na siatce tylko z migawki (`vilda_centile_live_data.js`, `vilda_centile_live_render.js`)
 

@@ -62,13 +62,13 @@
 <script src="vilda_html.js?v=5"></script>
 <script src="vilda_persistence_adapter.js?v=51"></script>
 <script src="vilda_reminders_privacy.js?v=1"></script>
-<script src="vilda_session_bridge.js?v=383"></script>
+<script src="vilda_session_bridge.js?v=384"></script>
 <script src="vilda_init.js?v=6"></script>
 <script src="vilda_deps.js?v=98"></script>
 
   <link href="inline_regulamin_00.css?v=1" rel="stylesheet">
   <script src="lucide.min.js?v=1" defer></script>
-<script src="vilda_chrome.js?v=480"></script>
+<script src="vilda_chrome.js?v=481"></script>
   <link rel="stylesheet" href="vilda_phone_landscape.css?v=2">
   <script src="vilda_phone_landscape.js?v=3"></script>
 </head>
@@ -135,15 +135,24 @@
 
           <h2>4. Rejestracja, Konto i bezpieczeństwo danych</h2>
           <p>
-            Korzystanie z części funkcji wymaga założenia Konta. Dane pacjentów wprowadzane w Aplikacji
-            są szyfrowane po stronie Użytkownika (AES-GCM-256, klucz wyprowadzany z hasła metodą
-            PBKDF2-SHA256) i przechowywane lokalnie; do chmury trafia wyłącznie zaszyfrowana kopia.
+            Korzystanie z części funkcji wymaga założenia Konta. Dane pacjentów zapisane na Koncie
+            są szyfrowane po stronie Użytkownika (AES-GCM-256, losowym kluczem Konta zabezpieczonym hasłem
+            metodą PBKDF2-SHA256). Są przechowywane na urządzeniu, a po włączeniu synchronizacji ich
+            zaszyfrowana kopia trafia na serwer. W trybie chmurowym dane pacjentów są przechowywane na
+            serwerze w postaci zaszyfrowanej, a na urządzenie pobierane na czas sesji. Wyjątki oraz dane techniczne
+            i robocze, których szyfrowanie nie obejmuje, wymienia
+            <a href="polityka-prywatnosci.html">Polityka prywatności</a> (pkt 3).
             Usługodawca nie ma technicznej możliwości odczytu treści danych pacjentów (zero-knowledge).
           </p>
           <p>
-            Użytkownik odpowiada za zachowanie poufności hasła i klucza odzyskiwania. Ze względu na
-            architekturę zero-knowledge <strong>utrata hasła i klucza odzyskiwania oznacza nieodwracalną
-            utratę dostępu do zaszyfrowanych danych</strong>.
+            Użytkownik odpowiada za zachowanie poufności hasła i klucza odzyskiwania. Klucz odzyskiwania
+            otwiera Konto na urządzeniu, na którym to Konto jest, oraz plik kopii Konta utworzony, gdy ten klucz
+            obowiązywał. Nie zawiera danych i nie otwiera danych na serwerze: po utracie wszystkich urządzeń
+            sam klucz odzyskiwania, bez pliku kopii, nie wystarczy do ich odzyskania. Ze względu na
+            architekturę zero-knowledge Usługodawca nie może odtworzyć hasła ani kluczy. <strong>Utrata hasła
+            i klucza odzyskiwania, gdy Użytkownik nie ma innego działającego sposobu dostępu (np. zalogowanego
+            urządzenia, klucza dostępu lub kodu odzyskiwania synchronizacji), oznacza nieodwracalną utratę
+            dostępu do zaszyfrowanych danych</strong>.
             <span class="legal-todo">[Potwierdzić brzmienie klauzuli o utracie dostępu i zakresie odpowiedzialności Usługodawcy.]</span>
           </p>
 
