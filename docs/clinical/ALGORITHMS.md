@@ -16473,10 +16473,13 @@ pierwszeństwo przed innym pomiarem z tego samego miesiąca.
   pomiary” nadaje im w każdej karcie inny identyfikator, a po scaleniu zostaje
   jeden: z karty docelowej, a gdy ona go nie ma, z drugiej. Spis kopii
   i wskazanie lekarza z obu kart przechodzą na ten identyfikator, także gdy karta
-  zapisała je samym miesiącem. Dotyczy to pomiaru, przy którym liczba nadal stoi.
-  Gdy lekarz w jednej z kart skasował ją, poprawił albo usunął pomiar, wpis
-  zostaje przy miesiącu, więc ta sama liczba z drugiej karty nie wraca jako
-  badanie. Wynik nie zależy od tego, w której karcie i kiedy użyto „Sprawdź
+  zapisała je samym miesiącem. Dotyczy to pomiaru, przy którym liczba nadal stoi,
+  także tylko w jego punkcie GH. Gdy lekarz w jednej z kart skasował ją, poprawił
+  albo usunął pomiar, wpis zostaje przy miesiącu, więc ta sama liczba przy tym
+  dawnym pomiarze z drugiej karty nie wraca jako badanie, nawet gdy lekarz
+  wcześniej wskazał ten pomiar. Inny pomiar drugiej karty z tego miesiąca,
+  z własnym identyfikatorem, zostaje osobnym badaniem.
+  Wynik nie zależy od tego, w której karcie i kiedy użyto „Sprawdź
   pomiary”. Za pomiarem idą też punkt GH drugiej karty i kopia
   w „Szacowanym spożyciu energii”, tak samo przy pomiarze jej ostatniej wizyty.
   Inaczej punkt GH i jego pomiar byłyby dwoma pomiarami z jednego miesiąca i tempa

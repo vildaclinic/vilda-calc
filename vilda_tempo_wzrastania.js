@@ -636,6 +636,7 @@
     });
     return wynik;
   }
+  function dawnyPomiar(p) { return !p.uid || /^(?:m-(?:para|review)|gh)-/.test(p.uid); }
   function dopiszPomiar(lista, p) {
     var nowy = pomiarZListy(p);
     var jest = lista.filter(function (x) { return x.uid === nowy.uid && (nowy.uid || x.atAgeMonths === nowy.atAgeMonths); })[0];
@@ -792,8 +793,13 @@
   function scalonyKontekst(payload, nasza, ich) {
     var strony = [nasza, ich].map(function (s) {
       var k = s.kontekst || {}, znane = [k.current, k.last].filter(Boolean), jej = zbadajZapis(Object.assign({}, s.payload, { advanced: zKontekstem(s.payload, k), _visitCorrection: null }));
-      return { znane: znane, dawne: znane.filter(bezDaty), znaczniki: znaczniki(k), uid: s.uid, current: k.current, pomiary: jej.zLiczba, zWizyt: jej.zWizyt,
-        naszPomiar: function (p) { return p.uid && s.numery && s.numery[p.uid] !== undefined ? Object.assign({}, p, { uid: s.numery[p.uid] }) : p; } };
+      function naszPomiar(p) { return p.uid && s.numery && s.numery[p.uid] !== undefined ? Object.assign({}, p, { uid: s.numery[p.uid] }) : p; }
+      var wiersze = s.payload && s.payload.advanced && s.payload.advanced.data && s.payload.advanced.data.measurements;
+      var numery = (Array.isArray(wiersze) ? wiersze : []).filter(function (r) { return r && r.uid; }).map(function (r) {
+        return { uid: r.uid, nasz: naszPomiar(r).uid, atAgeMonths: miesiacBadania(r.ageMonths) };
+      });
+      return { znane: znane, dawne: znane.filter(bezDaty), znaczniki: znaczniki(k).map(function (z) { return zeStraconymi(z, jej.zLiczba, naszPomiar, numery); }),
+        uid: s.uid, current: k.current, pomiary: jej.zLiczba, zWizyt: jej.zWizyt, naszPomiar: naszPomiar };
     });
     var biezacy = strony[0].current || null, dane = payload.advanced || {}, lista = [], calosc = odczyt(null, []);
     function zKontekstem(karta, kontekst) {
@@ -804,9 +810,40 @@
       return zbadajZapis(Object.assign({}, payload, { advanced: zKontekstem({ advanced: dane }, { current: biezacy, last: last, undated: undated }), _visitCorrection: null }), oceniany);
     }
     function pasuje(p, k) {
+      if (p.stracony) return !!k.uid && k.uid === p.stracony.uid || p.atAgeMonths === k.atAgeMonths && dawnyPomiar(k) && p.stracony.inne.indexOf(k.uid) < 0;
       return p.uid ? p.uid === k.uid || (k.punkty || []).indexOf(p.uid) >= 0 : p.atAgeMonths != null && p.atAgeMonths === k.atAgeMonths;
     }
     function jest(spis, k) { return (spis || []).some(function (p) { return pasuje(p, k); }); }
+    // Listy karty przed połączeniem. Dawny pomiar ma w drugiej karcie inny numer, więc wpis z samym miesiącem dostaje numer
+    // pomiaru, przy którym ta liczba stoi. Wpis dawnego pomiaru, przy którym już nie stoi (lekarz ją skasował, poprawił albo
+    // usunął pomiar), jest `stracony`: także wskazany przez lekarza staje się kopią. Druga karta może mieć ten pomiar po
+    // staremu, a `inne` to pozostałe wiersze tej karty, którymi na pewno nie jest.
+    function zeStraconymi(z, pomiary, naszPomiar, numery) {
+      var stoi = pomiary.filter(function (x) { return x.lata === z.years; }), listy = [z.named, z.first || [], z.copies || []];
+      var znane = [].concat.apply([], listy).map(function (p) { return p.uid; }).filter(Boolean), stracone = [];
+      function wpisy(lista) {
+        return [].concat.apply([], lista.map(function (p) {
+          if (!dawnyPomiar(p)) return [p];
+          var te = stoi.filter(function (x) { return p.uid ? pasuje(p, x) : x.atAgeMonths === p.atAgeMonths && znane.indexOf(x.uid) < 0; });
+          if (!te.length) {
+            var uid = p.uid ? naszPomiar(p).uid : null;
+            p = Object.assign({}, p, { uid: null, stracony: { uid: uid, inne: numery.filter(function (x) {
+              // Wpis z samym miesiącem może dotyczyć wiersza, który numer dostał później.
+              return p.uid ? x.nasz !== uid : !dawnyPomiar(x) || x.atAgeMonths !== p.atAgeMonths || znane.indexOf(x.uid) >= 0;
+            }).map(function (x) { return x.nasz; }) } });
+            stracone.push(p);
+            return [p];
+          }
+          if (p.uid) return [p];
+          te = te.filter(dawnyPomiar);
+          return te.length && te.every(function (x) { return x.uid; }) ? te.map(function (x) { return Object.assign({}, p, { uid: x.uid }); }) : [p];
+        }));
+      }
+      var named = wpisy(z.named), wynik = Object.assign({}, z, { named: named.filter(function (p) { return !p.stracony || !wskazanyPrzezLekarza(p); }) });
+      if (z.first) wynik.first = wpisy(z.first);
+      if (z.copies) wynik.copies = wpisy(z.copies).concat(named.filter(function (p) { return p.stracony && wskazanyPrzezLekarza(p); }));
+      return wynik;
+    }
     // Kopia według karty `s`, którą druga karta ma jako badanie: zna inny wynik sprzed tego pomiaru, a po jego źródle w karcie `s`.
     // Karta `s` o nim nie wiedziała, więc jej spis tego nie rozstrzyga.
     function badanieDrugiejKarty(s, lata, kopia) {
@@ -837,7 +874,7 @@
           pusty = pusty || !jej.copies.length;
           zapisane = zapisane.concat(jejPierwsze.concat(jej.copies).map(s.naszPomiar));
           // Pomiar, który miał badanie, a nie ma już tej liczby (lekarz go usunął), zostaje na liście, żeby badanie nie wróciło.
-          var zyje = function (p) { return s.pomiary.some(function (x) { return x.lata === lata && pasuje(p, x); }); };
+          var zyje = function (p) { return !p.stracony && s.pomiary.some(function (x) { return x.lata === lata && pasuje(p, x); }); };
           jej.copies.concat(s.pomiary.filter(function (x) { return x.lata === lata && x.stan === 'kopia'; })).forEach(function (p) {
             if (!jest(jej.named.filter(wskazanyPrzezLekarza), p) && !(jest(jejPierwsze, p) && zyje(p)) && !badanieDrugiejKarty(s, lata, s.naszPomiar(p))) kopieZeSpisow.push(s.naszPomiar(p));
           });
@@ -958,7 +995,13 @@
         var p = zapisane.filter(function (x) { return x.uid && pasuje(x, k); })[0];
         return p ? Object.assign({}, k, { atAgeMonths: p.atAgeMonths }) : k;
       }));
-      kopieZeSpisow.forEach(function (p) { dopiszPomiar(z.copies, p); });
+      kopieZeSpisow.forEach(function (p) {
+        if (!p.stracony) { dopiszPomiar(z.copies, p); return; }
+        var tuStoi = calosc.zLiczba.filter(function (x) { return x.lata === lata && x.atAgeMonths === p.atAgeMonths; }), te = tuStoi.filter(function (x) { return pasuje(p, x); });
+        // Sam miesiąc objąłby też osobny pomiar z własnym identyfikatorem, który ma tę liczbę jako badanie.
+        if (te.length && te.every(function (x) { return x.uid; })) te.forEach(function (x) { dopiszPomiar(z.copies, x); });
+        else if (te.length || !tuStoi.length) dopiszPomiar(z.copies, p);
+      });
       if (z.named.length || z.copies.length && !(tylkoWizyta && !kopieZeSpisow.length) || pusty) lista.push(z);
     });
     lista = znaczniki({ undated: lista });

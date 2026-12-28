@@ -169,27 +169,15 @@ function MeasurementJoined(payload, record) {
   }
   return pairs;
 }
-// The record as the joined history knows it: a measurement that gained an identifier has it, and the lists name it by it.
-// An entry with a month alone stands for the older measurements of that month which hold the number and which the lists do not
-// name by an identifier. An entry of a measurement that lost the number here (corrected, cleared or gone) keeps the month
-// alone: the other record may still have that measurement as it was, under another identifier.
-function MeasurementIdentified(record, context, pairs) {
-  const payload = JSON.parse(JSON.stringify(record || {})), rows = qe(payload.advanced);
-  rows.forEach((row, i) => {
+// The record as the joined history knows it: a measurement that gained an identifier has it. The rule finds the entries of
+// its lists by it.
+function MeasurementIdentified(record, pairs) {
+  const payload = JSON.parse(JSON.stringify(record || {}));
+  qe(payload.advanced).forEach((row, i) => {
     const kept = pairs.get(qe(record.advanced)[i]);
     if (!row.uid && kept?.uid) row.uid = kept.uid;
   });
-  const undated = (context?.undated || []).map(item => {
-    const named = new Set(['copies', 'first', 'named'].flatMap(key => item[key] || []).map(entry => entry.uid).filter(Boolean));
-    const holding = rows.filter(row => MeasurementOlder(row) && BbaLata(row) === item.years);
-    const follow = entry => {
-      if (entry.uid) return [MeasurementOlder(entry) && !holding.some(row => row.uid === entry.uid) ? {...entry, uid: null} : entry];
-      const here = holding.filter(row => tn(row) === entry.atAgeMonths && !named.has(row.uid));
-      return here.length && here.every(row => row.uid) ? here.map(({uid}) => ({...entry, uid})) : [entry];
-    };
-    return Object.fromEntries(Object.entries(item).map(([key, value]) => [key, Array.isArray(value) ? value.flatMap(follow) : value]));
-  });
-  return {payload, kontekst: context?.undated ? {...context, undated} : context};
+  return payload;
 }
 // Its bone age is then read by the same rule as in one record. The lists each record already has stay in force.
 function MeasurementStudyMerge(payload, own, other, stats) {
@@ -210,8 +198,8 @@ function MeasurementStudyMerge(payload, own, other, stats) {
   const known = theirs && [theirs.current, theirs.last].some(study => study && study.source !== 'history');
   const undated = context => !!context && ([context.current, context.last].some(study => study?.source === 'legacy') || !!context.undated);
   if (!rule?.scalonyKontekst || !known && !undated(theirs) && !undated(ours)) return;
-  MeasurementStudySet(payload, rule.scalonyKontekst(payload, {...MeasurementIdentified(own, ours, ownRows), uid: MeasurementCurrentUid(own)},
-    {...MeasurementIdentified(other, theirs, theirRows), uid, numery: uids}));
+  MeasurementStudySet(payload, rule.scalonyKontekst(payload, {payload: MeasurementIdentified(own, ownRows), kontekst: ours, uid: MeasurementCurrentUid(own)},
+    {payload: MeasurementIdentified(other, theirRows), kontekst: theirs, uid, numery: uids}));
 }
 function MeasurementStudySet(payload, context) {
   const advanced = payload.advanced ||= {}, data = advanced.data ||= {}, latest = context.current || context.last;

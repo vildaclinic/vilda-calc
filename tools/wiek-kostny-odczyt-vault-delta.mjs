@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 // chart, or accepted from the database when a visit is saved, takes its study along.
 // Reviewed in the readable fragment.
 const base = '9972f631d43f082f5e9990747043daad2919b8eb372331742ffc0d194dd71968';
-const integrated = '4b0e2f4728be27e09b465f35e0a0c0559a0246378bec8a2522503cfab08ff2ad';
+const integrated = '1413b64ae93c9cbc14e7966390fc65b4910d1c0f743e586d92f22de7ea9bdea5';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./wiek-kostny-odczyt-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'P-WIEK-KOSTNY-ODCZYT';

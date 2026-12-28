@@ -2631,15 +2631,21 @@
     var a = najnowsza && najnowsza.payload.advanced, dane = a && a.data;
     var wiersze = dane && Array.isArray(dane.measurements) ? dane.measurements : (Array.isArray(dane) ? dane : []);
     var kostneWierszy = new Map(), T = w.VildaTempoWzrastania;
-    var kopie = (najnowsza && T && T.badaniaZapisu ? T.badaniaZapisu(najnowsza.payload).doWskazania : null) || [];
+    // Przy „Konflikcie korekt” lista bierze wiersze głównej wersji, więc kopie też z niej.
+    var kopie = (najnowsza && T && T.badaniaZapisu ? T.badaniaZapisu(Object.assign({}, najnowsza.payload, { _visitCorrection: null })).kopie : null) || [];
+    function kopia(uid, miesiac, lata) {
+      var te = kopie.filter(function (k) { return k.lata === lata && (pustePole(uid) ? !k.uid && k.atAgeMonths === miesiac : k.uid === uid); });
+      return te.length > 0 && !te.some(function (k) { return k.pierwsza; });
+    }
     wiersze.forEach(function (r) {
       if (Object(r) !== r || r.ghSync || !pustePole(r.ghId)) return;
       var am = Z.liczba(r.ageMonths), ay = Z.liczba(r.ageYears), bk = Z.liczba(r.boneAgeYears);
-      bk = bk > 0 && bk <= 20 && !kopie.some(function (k) { return k.pomiar === r || !pustePole(r.uid) && k.uid === r.uid; }) ? bk : null;
+      var wiek = am != null ? Math.round(am) : (ay != null ? Math.round(ay * 12) : null);
+      bk = bk > 0 && bk <= 20 && !kopia(r.uid, wiek, bk) ? bk : null;
       // Dwa wiersze z jednym identyfikatorem nie wskazują jednego pomiaru.
       if (!pustePole(r.uid)) kostneWierszy.set(r.uid, kostneWierszy.has(r.uid) ? undefined : bk);
       dodaj({ zrodlo: 'karta', visitId: najnowsza.visitId, dataISO: dzien(r.dateISO), dzien: dzien(r.dateISO), uid: r.uid,
-        wiekMies: am != null ? Math.round(am) : (ay != null ? Math.round(ay * 12) : null), wzrost: Z.liczba(r.height),
+        wiekMies: wiek, wzrost: Z.liczba(r.height),
         masa: Z.liczba(r.weight), wiekKostny: bk });
     });
     kandydaci.forEach(function (k) {
