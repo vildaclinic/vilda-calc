@@ -5,7 +5,7 @@ Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii 
 ## P-ODCZYT-PLAN w sejfie (24.12.2026)
 
 Najbardziej zewnętrzna warstwa łańcucha to `tools/odczyt-plan-vault-delta.mjs`.
-Działa po P-LACZENIE-POMIAROW (baza `9972f631…`); nakłada ją i zdejmuje
+Działa po P-LACZENIE-POMIAROW (baza `f55e8a0d…`); nakłada ją i zdejmuje
 `tools/session-restore-vault-delta.mjs`. W odczycie karty (`ct`) przenosi rzut wersji
 na plan konta (`GrowthClinical`) za ostatnie oczekiwanie. Karta czytana razem z profilem
 (`ProfileReadCard` i `ProfilePublicPatient`) robi ten rzut dopiero po odczycie profilu. Odczyty na potrzeby zapisu
@@ -24,8 +24,10 @@ Nakłada ją i zdejmuje `tools/session-restore-vault-delta.mjs`.
 Czytelnym źródłem reguły (`GrowthMissingRows` i `GrowthSameRow`) jest
 `tools/laczenie-pomiarow-vault.fragment.txt`. Zastępuje ona w PRO funkcję `GrowthMergeKey`
 w dwóch miejscach: przy łączeniu kart pacjenta (`Bsc2`) i w ochronie wcześniejszych pomiarów
-przy zapisie (`BAK_legacyNo`). Klucze Free są bez zmian. Podstawienia w tych dwóch
-funkcjach są zapisane wprost w narzędziu. Warstwa odtwarza poprzedni obraz bajt w bajt.
+przy zapisie (`BAK_legacyNo`). `GrowthRelinked` przenosi wskazania na pomiar, który został
+(`Bsc1` i zapis w `Bpz_zapisWSesji`), a `GrowthRejoin` stosuje regułę przy ponowieniu zapisu po scaleniu (`Bb6`, przed
+`Bdo_dopisz`). Klucze Free są bez zmian. Podstawienia w tych funkcjach są zapisane wprost
+w narzędziu. Warstwa odtwarza poprzedni obraz bajt w bajt.
 Polecenia zapisu i kontroli są te same co niżej. Blok natywny bez zmian.
 Reguła: P-LACZENIE-POMIAROW w `docs/clinical/ALGORITHMS.md`. Testy:
 `tests/unit/laczenie-pomiarow.test.mjs`, `tests/unit/laczenie-pomiarow-vault-boundary.test.mjs`
