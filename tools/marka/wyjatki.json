@@ -1,4 +1,22 @@
 [
   { "tekst": "dostępna pod adresem wagaiwzrost.pl", "pliki": { "regulamin.html": 1 }, "powod": "Adres strony, nie nazwa produktu." },
-  { "tekst": "(Vilda Vault)", "pliki": { "polityka-prywatnosci.html": 1, "regulamin.html": 1 }, "powod": "Nazwa techniczna sejfu danych w dokumentach prawnych; zmiana zdania to osobna decyzja właściciela." }
+  { "tekst": "raport wzrastania - www.wagaiwzrost.pl", "pliki": { "vilda_advanced_growth.js": 2 }, "powod": "Stopka z adresem strony; zdanie zostanie zapisane bez „www.”, do tego czasu bez zmian." },
+  { "tekst": "(Vilda Vault)", "pliki": { "polityka-prywatnosci.html": 1, "regulamin.html": 1 }, "powod": "Nazwa techniczna sejfu danych w dokumentach prawnych; zmiana zdania to osobna decyzja właściciela." },
+  {"tekst": "okna Vildy", "pliki": {"inline_ustawienia_07.js": 4, "ios26-ui.js": 3}, "powod": "Zdanie zostanie zapisane bez nazwy produktu; do tego czasu bez zmian."},
+  {"tekst": "Silnik Vildy", "pliki": {"vilda_growth_method_ledger.js": 2}, "powod": "Zdanie zostanie zapisane bez nazwy produktu; do tego czasu bez zmian."},
+  {"tekst": "Vild\\u0119 w Safari", "pliki": {"vilda_postepy_doroslego_ui.js": 1}, "powod": "Zdanie zostanie zapisane bez nazwy produktu; do tego czasu bez zmian."},
+  {"tekst": "producenta Vilda 30", "pliki": {"clcr_po4_dzm_reference_data.js": 1}, "powod": "Nazwa źródła polityki klinicznej zapisywana z wynikiem; zmiana to osobna decyzja."},
+  {"tekst": "\"Vilda · limit przyjęty", "pliki": {"clcr_protein_dzm_data.js": 1}, "powod": "Nazwa źródła polityki klinicznej zapisywana z wynikiem; zmiana to osobna decyzja."},
+  {"tekst": "przyjętym w Vilda\"", "pliki": {"clcr_protein_dzm_data.js": 1}, "powod": "Nazwa źródła polityki klinicznej zapisywana z wynikiem; zmiana to osobna decyzja."},
+  {"tekst": "limit Vilda 150 mg/24 h", "pliki": {"clcr_protein_dzm_data.js": 1}, "powod": "Nazwa źródła polityki klinicznej zapisywana z wynikiem; zmiana to osobna decyzja."},
+  {"tekst": "Vilda · polityka kliniczna", "pliki": {"vilda_lab_puberty_data.js": 1}, "powod": "Nazwa źródła polityki klinicznej zapisywana z wynikiem; zmiana to osobna decyzja."},
+  {"tekst": "leczenia otyłości (Vilda) — nie edytuj tej notatki", "pliki": {"vilda_cykle_leczenia.js": 1}, "powod": "Część treści notatek zapisanych w sejfie: inna treść pod tym samym identyfikatorem jest odrzucana."},
+  {"tekst": "mineralnych dla wagaiwzrost.pl", "pliki": {"nutrition_micros.js": 1}, "powod": "Informacja o pochodzeniu danych, nie nazwa na ekranie."},
+  {"tekst": "rp:{name:\"wagaiwzrost.pl\"", "pliki": {"vilda_crypto.js": 2}, "powod": "Podpis klucza dostępu; plik szyfrowania zmienia się tylko osobną, przypiętą warstwą."},
+  {"tekst": "pacjenta z aplikacji wagaiwzrost.pl.", "pliki": {"vilda_vault.js": 1}, "powod": "Plik sejfu jest przypięty skrótem; tekst podmieni ekran importu."},
+  {"tekst": "[Vilda passkey]", "pliki": {"vilda_vault.js": 1}, "powod": "Komunikat techniczny w konsoli, niewidoczny dla użytkownika."},
+  {"tekst": "Vilda fetch error", "pliki": {"vilda_app_helpers.js": 1}, "powod": "Komunikat techniczny w konsoli, niewidoczny dla użytkownika."},
+  {"tekst": "look like Vilda export", "pliki": {"vilda_data_import_export.js": 1}, "powod": "Komunikat techniczny w konsoli, niewidoczny dla użytkownika."},
+  {"tekst": "\"Vilda 8M data", "pliki": {"vilda_update_prep.js": 1}, "powod": "Komunikat techniczny w konsoli, niewidoczny dla użytkownika."},
+  {"tekst": "\"Vilda 8N advanced", "pliki": {"vilda_update_prep.js": 1}, "powod": "Komunikat techniczny w konsoli, niewidoczny dla użytkownika."}
 ]

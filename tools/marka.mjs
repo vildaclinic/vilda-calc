@@ -1,4 +1,4 @@
-// Nazwa produktu na stronach HTML i w manifest.json z jednego miejsca (zasady: docs/MARKA.md).
+// Nazwa produktu na stronach HTML, w manifest.json i w napisach JS z jednego miejsca (zasady: docs/MARKA.md).
 //   npm run marka -- --sprawdz   # nic nie zapisuje; kod 1, gdy nazwa na stronie nie zgadza się z tools/marka/marka.json
 //   npm run marka                # wpisuje nazwę z marka.json; przy jakimkolwiek błędzie nie zapisuje niczego
 import { execFileSync } from 'node:child_process';
@@ -13,7 +13,7 @@ const dane = (p) => JSON.parse(czytaj(`tools/marka/${p}.json`));
 const sprawdz = process.argv.includes('--sprawdz');
 const koniec = (tekst) => { console.error(tekst); process.exit(1); };
 
-const nazwy = [...fs.readdirSync(korzen).filter((p) => p.endsWith('.html')).sort(), 'manifest.json'];
+const nazwy = [...fs.readdirSync(korzen).filter((p) => p.endsWith('.html') || (p.endsWith('.js') && !p.endsWith('.min.js') && !p.startsWith('service-worker'))).sort(), 'manifest.json'];
 const { zmiany, bledy } = wpiszMarkeWszedzie({ pliki: new Map(nazwy.map((p) => [p, czytaj(p)])), marka: dane('marka'), miejsca: dane('miejsca'), wyjatki: dane('wyjatki') });
 if (bledy.length) koniec(`Nazwa produktu: ${bledy.length} niezgodności${sprawdz ? '' : ', nic nie zapisano'}.\n  ${bledy.join('\n  ')}`);
 if (sprawdz) {

@@ -1,6 +1,6 @@
 # Nazwa produktu w jednym miejscu
 
-Nazwa produktu na stronach HTML i w `manifest.json` pochodzi z `tools/marka/marka.json`. Narzędzie wpisuje ją do plików na stałe, więc aplikacja nie ładuje żadnego dodatkowego skryptu, a tytuł, opis i stopka są poprawne także bez JavaScriptu.
+Nazwa produktu na stronach HTML, w `manifest.json` i w napisach plików JS (także na wydrukach PDF) pochodzi z `tools/marka/marka.json`. Narzędzie wpisuje ją do plików na stałe, więc aplikacja nie ładuje żadnego dodatkowego skryptu, a tytuł, opis i stopka są poprawne także bez JavaScriptu.
 
 | Plik | Po co |
 |---|---|
@@ -23,7 +23,8 @@ Kontrola pokaże plik, linię i otoczenie. Dodaj wpis do `miejsca.json`, np.:
 
 - Pola: `nazwa`, `krotka` (pod ikoną telefonu), `etykieta` (stopki i część tytułów), `program`, `planPro`.
 - Otoczenie ma odróżniać miejsce także wtedy, gdy wszystkie pola mają tę samą wartość. Pilnuje tego test.
-- W JSON-LD i w manifeście dodaj `"zapis":"json"`.
+- W JSON-LD i w manifeście dodaj `"zapis":"json"`. W pliku JS napis z HTML oznacz `"zapis":"jsHtml"`; zwykły napis (np. `textContent`, tekst na wykresie, pole PDF) nie wymaga niczego.
+- W plikach JS kontrola patrzy tylko na napisy i szablony. Komentarze, kod i stałe typu `nazwa:cel` są pomijane. Nie wykryje nazwy sklejonej z kawałków.
 - Zwykła spacja we wzorcu pasuje też do twardej spacji i do złamania wiersza.
 - Nazwy operatora (Vilda Clinic), pełne adresy, identyfikatory w kodzie i komentarze HTML są pomijane. Kontrola nie widzi też nazwy przyklejonej do ukośnika, kropki albo łącznika (np. „DocPro/Nazwa”).
 - Gdy wartość jest zwykłym słowem ze stron (np. „Waga”), kontrola wskaże też jego inne użycia; trzeba je dopisać do `wyjatki.json`.
@@ -34,4 +35,6 @@ Dopisz nową wartość do `wartosci` i do `znane`. Starych wpisów w `znane` nie
 
 ## Czego to nie obejmuje
 
-Napisów w plikach JS, wydruków PDF, ikon, nazw plików kopii i `README.md`.
+Ikon, nazw plików kopii i eksportów, service workera, plików `*.min.js`, testów, systemu projektowego i `README.md`.
+
+Miejsca, które mają zostać mimo zmiany nazwy, są w `wyjatki.json`. Najważniejsze: stałe szyfrowania, treść notatek zapisywanych w sejfie i etykiety źródeł klinicznych.
