@@ -2,10 +2,24 @@
 
 Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii `vilda-calc` (`audyt`, `main` i 73 gałęzie) oraz prywatnych repozytoriów właściciela dostępnych przez GitHub (P-ZRODLA, polecenie właściciela 2026-09-29).
 
+## P-GH-KOREKTA-WIZYTY w sejfie (28.12.2026)
+
+Najbardziej zewnętrzna warstwa łańcucha to `tools/gh-korekta-wizyty-vault-delta.mjs`.
+Działa po P-WIEK-KOSTNY-ODCZYT (baza `21260adf…`); nakłada ją i zdejmuje
+`tools/session-restore-vault-delta.mjs`. Czytelnym źródłem jej funkcji
+(`MeasurementVisitRows`, `MeasurementVisitPointList`, `MeasurementVisitYears`,
+`MeasurementVisitFacts`, `MeasurementVisitShown`,
+`MeasurementVisitCorrected`, `MeasurementVisitStudied`) jest `tools/gh-korekta-wizyty-vault.fragment.txt`. Podstawienia
+w narzędziu zmieniają bramę zapisu (`Bb6`) i `MeasurementStudyAccept`. Po zmianie policz
+na nowo `integrated` i uruchom te same polecenia co przy P-WIEK-KOSTNY-ODCZYT niżej.
+Blok natywny bez zmian. Testy: `tests/unit/gh-korekta-wizyty-vault-boundary.test.mjs`
+i `tests/unit/gh-korekta-dwa-urzadzenia.test.mjs`. Reguła: P-GH-KOREKTA-WIZYTY
+w `docs/clinical/ALGORITHMS.md`.
+
 ## P-WIEK-KOSTNY-ODCZYT w sejfie (23.12.2026)
 
-Najbardziej zewnętrzna warstwa łańcucha to `tools/wiek-kostny-odczyt-vault-delta.mjs`.
-Działa po P-ODCZYT-PLAN (baza `ba7caaaa…`); nakłada ją i zdejmuje
+Warstwa `tools/wiek-kostny-odczyt-vault-delta.mjs` leży tuż pod P-GH-KOREKTA-WIZYTY.
+Działa po P-ODCZYT-PLAN (baza `cc2f56e8…`); nakłada ją i zdejmuje
 `tools/session-restore-vault-delta.mjs`. Czytelnym źródłem jej funkcji (`MeasurementStudies`,
 `MeasurementStudyNotes`, `MeasurementStudyFollow`, `MeasurementStudyAccept` i pomocnicze)
 jest `tools/wiek-kostny-odczyt-vault.fragment.txt`. Pozostałe podstawienia są zapisane
@@ -46,7 +60,7 @@ w `docs/clinical/ALGORITHMS.md`.
 ## P-ODCZYT-PLAN w sejfie (24.12.2026)
 
 Warstwa `tools/odczyt-plan-vault-delta.mjs` leży tuż pod P-WIEK-KOSTNY-ODCZYT.
-Działa po P-LACZENIE-POMIAROW (baza `db6a5adc…`); nakłada ją i zdejmuje
+Działa po P-LACZENIE-POMIAROW (baza `e22659f8…`); nakłada ją i zdejmuje
 `tools/session-restore-vault-delta.mjs`. W odczycie karty (`ct`) przenosi rzut wersji
 na plan konta (`GrowthClinical`) za ostatnie oczekiwanie. Karta czytana razem z profilem
 (`ProfileReadCard` i `ProfilePublicPatient`) robi ten rzut dopiero po odczycie profilu. Odczyty na potrzeby zapisu
@@ -59,7 +73,7 @@ Reguła: P-ODCZYT-PLAN w `docs/clinical/ALGORITHMS.md`. Testy:
 ## P-LACZENIE-POMIAROW w sejfie (24.12.2026)
 
 Warstwa `tools/laczenie-pomiarow-vault-delta.mjs` działa po P-BRAMA-WIEK-DZIEN,
-a nad nią leżą P-ODCZYT-PLAN i P-WIEK-KOSTNY-ODCZYT. Jej baza ma SHA-256
+a nad nią leżą P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT i P-GH-KOREKTA-WIZYTY. Jej baza ma SHA-256
 `1d59720cccaa23b32260100bd3d5f601a4411b339f3dc7a3876ea5128486a1c6`.
 Nakłada ją i zdejmuje `tools/session-restore-vault-delta.mjs`.
 Czytelnym źródłem reguły (`GrowthMissingRows` i `GrowthSameRow`) jest
@@ -79,7 +93,7 @@ i `tests/e2e/scalanie-duplikatow.spec.mjs`.
 
 Warstwa `tools/measurement-age-day-vault-delta.mjs` działa po P-ZGODNA-KOPIA,
 a nad nią leżą P-LACZENIE-POMIAROW,
-P-ODCZYT-PLAN i P-WIEK-KOSTNY-ODCZYT. Jej baza ma SHA-256
+P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT i P-GH-KOREKTA-WIZYTY. Jej baza ma SHA-256
 `1477a8f3d50b6040fbd6299dc8cddcaef5750c5f260a4a1b9507667077783cc4`.
 Nakłada ją i zdejmuje `tools/session-restore-vault-delta.mjs`.
 Czytelnym źródłem wszystkich funkcji `Measurement…`, których używa brama zapisu P14
@@ -96,7 +110,7 @@ niżej. Blok natywny bez zmian. Teksty okna są w czytelnym bloku `vilda_auth_ui
 
 Warstwa `tools/zgodna-kopia-vault-delta.mjs` działa po P-PARA-POMIARU (baza
 `8f3666a0…`), a nad nią leżą P-BRAMA-WIEK-DZIEN, P-LACZENIE-POMIAROW,
-P-ODCZYT-PLAN i P-WIEK-KOSTNY-ODCZYT. Nakłada ją i zdejmuje
+P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT i P-GH-KOREKTA-WIZYTY. Nakłada ją i zdejmuje
 `tools/session-restore-vault-delta.mjs`. Zmienia tylko przegląd „Sprawdź pomiary”
 i identyfikatory rozpoznanych wierszy (`VildaGrowthHistory`: `review` i `clinical`)
 oraz ich rozpoznanie w bramie zapisu (`BbaDawny`).
@@ -110,7 +124,7 @@ same co niżej. Blok natywny bez zmian. Testy: `tests/unit/zgodna-kopia-pomiaru.
 Warstwa `tools/para-pomiaru-vault-delta.mjs` działa po P-WIEK-KOSTNY-ZAPIS
 (baza `c52cbcc9…`), a nad nią leżą P-ZGODNA-KOPIA, P-BRAMA-WIEK-DZIEN,
 P-LACZENIE-POMIAROW,
-P-ODCZYT-PLAN i P-WIEK-KOSTNY-ODCZYT.
+P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT i P-GH-KOREKTA-WIZYTY.
 Wszystkie nakłada i zdejmuje
 `tools/session-restore-vault-delta.mjs`. W bramie zapisu P14 (`Bb6`) dodaje jedno wywołanie funkcji `BpaKopie`
 i przekazuje jej decyzję formularzowi w polu `kopia` przyjętego pomiaru. O kopii rozstrzyga `MeasurementIntakeCopy`
@@ -125,7 +139,7 @@ i `tests/unit/para-pomiaru-vault-boundary.test.mjs`.
 Warstwa `tools/wiek-kostny-zapis-vault-delta.mjs` działa po „Kopii pomiaru w spożyciu
 przy korekcie w Karcie” (baza `61c5fb1c…`), a nad nią leżą P-PARA-POMIARU, P-ZGODNA-KOPIA,
 P-BRAMA-WIEK-DZIEN, P-LACZENIE-POMIAROW,
-P-ODCZYT-PLAN i P-WIEK-KOSTNY-ODCZYT. Wszystkie nakłada i zdejmuje
+P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT i P-GH-KOREKTA-WIZYTY. Wszystkie nakłada i zdejmuje
 `tools/session-restore-vault-delta.mjs`. Zmienia bramę zapisu P14
 (`Bb6`), przegląd „Sprawdź pomiary” (`VildaGrowthHistory.review` i `resolve`)
 i dodaje funkcje `BbaLata`, `BbaZ`, `BbaJeden`, `BbaDawny` i `BbaWizyta`,
@@ -141,7 +155,7 @@ w `vilda_vault.js` jest `tools/tempo-gh-kopia-vault.fragment.txt`. Narzędzie
 `tools/tempo-gh-kopia-vault-delta.mjs` nakłada warstwę, nad którą leżą kolejno
 „Kopia pomiaru w spożyciu przy korekcie w Karcie”, P-WIEK-KOSTNY-ZAPIS,
 P-PARA-POMIARU, P-ZGODNA-KOPIA, P-BRAMA-WIEK-DZIEN, P-LACZENIE-POMIAROW,
-P-ODCZYT-PLAN i P-WIEK-KOSTNY-ODCZYT. Warstwa
+P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT i P-GH-KOREKTA-WIZYTY. Warstwa
 działa po warstwie przywracania sesji (baza `aef299c5…`), zastępuje
 fragment z `tools/tempo-vault-history.fragment.txt`, wiersze osi czasu
 Historii (`MeasurementTimeline`, `MeasurementTimelineVelocity`
@@ -170,7 +184,7 @@ Czytelnym źródłem funkcji `MeasurementIntakeCopy` w `vilda_vault.js` jest
 `tools/intake-copy-correction-vault-delta.mjs` nakłada się na wynik warstwy P-TEMPO-GH-KOPIA (baza `9130a999…`, wynik
 `61c5fb1c…`), a nad nią leżą P-WIEK-KOSTNY-ZAPIS,
 P-PARA-POMIARU, P-ZGODNA-KOPIA, P-BRAMA-WIEK-DZIEN, P-LACZENIE-POMIAROW,
-P-ODCZYT-PLAN i P-WIEK-KOSTNY-ODCZYT. Zmienia też wskazanie kopii
+P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT i P-GH-KOREKTA-WIZYTY. Zmienia też wskazanie kopii
 w osi czasu (`intakeCopy`) oraz `MeasurementMutation`, `MeasurementEdit`
 i `MeasurementRemove`. Reguła: „K13 w Karcie pacjenta” w `docs/clinical/ALGORITHMS.md`.
 
@@ -5069,7 +5083,8 @@ P-ZGODNA-KOPIA (`tools/zgodna-kopia-vault-delta.mjs`),
 P-BRAMA-WIEK-DZIEN (`tools/measurement-age-day-vault-delta.mjs`),
 P-LACZENIE-POMIAROW (`tools/laczenie-pomiarow-vault-delta.mjs`),
 P-ODCZYT-PLAN (`tools/odczyt-plan-vault-delta.mjs`)
-i P-WIEK-KOSTNY-ODCZYT (`tools/wiek-kostny-odczyt-vault-delta.mjs`).
+P-WIEK-KOSTNY-ODCZYT (`tools/wiek-kostny-odczyt-vault-delta.mjs`)
+i P-GH-KOREKTA-WIZYTY (`tools/gh-korekta-wizyty-vault-delta.mjs`).
 Sprawdzenie odtwarzalności: `node tools/pro-growth-vault-delta.mjs` oraz
 `node tools/check_clinical_workspace_boundary.mjs`. Blok natywny bez zmian.
 Kontrole FS2–FS2k, `auth-boot-readiness.test.mjs`, `przerwana-praca-adapter.test.mjs`
@@ -7440,3 +7455,19 @@ pierwszy raz potwierdzi wysłanie.
 **Odtworzenie.** Warstwa `tests/fixtures/cloud-copy-source-delta.json` (`transformSource` z `tools/source-byte-delta.mjs`) odtwarza
 `vilda_sync_integration.js`, `vilda_file_export.js` i `inline_ustawienia_04.js` w obu kierunkach. Sprawdzają to
 `tests/unit/kopia-do-potwierdzenia.test.mjs` i `tests/e2e/kopia-do-potwierdzenia.spec.mjs`.
+
+## Odtworzenie konta z pliku kluczem odzyskiwania (P-ODTWORZENIE-KLUCZEM, 2026-12-28)
+
+**Po co.** Plik kopii konta `.wiw` zawiera dane potrzebne do otwarcia go kluczem odzyskiwania, a sejf od dawna to obsługuje
+(`restoreVaultBackup(plik, klucz, {useRecoveryKey: true})`). Ekran „Odtwórz konto z kopii” pytał jednak tylko o hasło.
+
+**Reguła.** Na ekranie można przełączyć się na klucz odzyskiwania. Trzeba wtedy podać także nowe hasło. Po odtworzeniu ekran od razu
+ustawia je tą samą drogą co „Zapomniałem hasła” (`confirmCredentialOperation` i `resetPasswordWhileUnlocked`). Klucz się nie zmienia.
+Format klucza i siła hasła są sprawdzane przed odtworzeniem, więc błąd w polu nie zakłada konta.
+
+**Gdy samo hasło się nie ustawi.** Konto jest już odtworzone. Ekran mówi o tym wprost i pozwala ponowić tylko ustawienie hasła.
+
+**Granice.** Działa klucz, który obowiązywał w chwili tworzenia pliku. Plik bez danych klucza można otworzyć tylko hasłem. Zmiana hasła nie
+zmienia wcześniejszych plików kopii. Format pliku i `vilda_vault.js` pozostają bez zmian.
+
+**Testy.** `tests/e2e/odtworzenie-kluczem.spec.mjs`.

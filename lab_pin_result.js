@@ -57,6 +57,12 @@ function HrCaptureReference(result, patientId) {
 function HrReferenceLab(result, dateISO) {
   var core = a.VildaHormoneReferenceSnapshot;
   if (!core) throw new Error('Moduł odniesienia jest niedostępny — odśwież stronę.');
+  var dated = RdLab(result, dateISO, 'hormoneReference');
+  if (dated) {
+    var own = { test: result.test, testKey: result.testKey, value: result.raw,
+      valueNum: result.valueNum, unit: result.unitSym, hormoneReference: core.normalize(dated) };
+    return core.reconcile(own, own, dateISO, dateISO);
+  }
   var lab = { test: result.test, testKey: result.testKey, value: result.raw,
     valueNum: result.valueNum, unit: result.unitSym, hormoneReference: core.normalize(result.hormoneReference) };
   return core.reconcile(lab, lab, result.sampleDateISO, dateISO);
@@ -72,6 +78,88 @@ function HrPinReference(result, host) {
     } else preview.textContent = 'Podgląd odniesienia jest niedostępny.';
   }
   if (date) { date.addEventListener('input', refresh); date.addEventListener('change', refresh); }
+  refresh();
+}
+/* LAB-DATA-BADANIA (decyzja właściciela z 2026-12-28): po wybraniu wcześniejszej daty badania okno pokazuje
+ * i zapisuje ocenę dla wieku z tego dnia. Liczy ją przelicznik (setDatedProvider) tymi samymi zasadami co pakiet
+ * badań; okno trzyma jeden wynik na datę, więc podgląd i zapis są identyczne. Gdy przeliczyć się nie da
+ * (brak daty urodzenia, ręczna korekta wieku), obowiązuje dotychczasowa reguła: ocena traci ważność. */
+var RdProvider = null;
+a.VildaLabPinResult.setDatedProvider = function (provider) {
+  if (provider != null && typeof provider !== 'function') throw new TypeError('Dated provider must be a function or null');
+  RdProvider = provider || null;
+};
+var RdReason = {
+  'no-birth-date': 'Brak daty urodzenia w danych pacjenta. Uzupełnij ją, aby ocenić wynik dla wieku w dniu badania.',
+  'before-birth': 'Data badania jest wcześniejsza niż data urodzenia pacjenta. Sprawdź datę.',
+  'future': 'Data badania jest późniejsza niż dzisiejsza. Sprawdź datę.',
+  'local-correction': 'Dane pacjenta poprawiono ręcznie w przeliczniku, więc nie da się wyliczyć wieku w dniu badania. Cofnij poprawkę i przypnij wynik ponownie.'
+};
+function RdFor(result, dateISO, patientId) {
+  if (!RdProvider || !/^\d{4}-\d{2}-\d{2}$/.test(dateISO || '') || dateISO === result.sampleDateISO || result.sampleDateISO !== D()) return null;
+  var confirmed = result.stageConfirmedISO === dateISO, key = dateISO + '|' + confirmed;
+  if (result.dated && result.dated.key === key) return result.dated.value;
+  var value;
+  try {
+    value = RdProvider({ test: result.test, testKey: result.testKey, raw: result.raw, unit: result.unitSym, valueNum: result.valueNum,
+      patientId: patientId || result.patientId, assessment: result.assessment, dateISO: dateISO, todayISO: D(), stageConfirmed: confirmed }) || null;
+  } catch (_) { value = null; }
+  result.dated = { key: key, value: value };
+  return value;
+}
+function RdLab(result, dateISO, field) {
+  var dated = RdFor(result, dateISO);
+  return dated && dated.status === 'dated' && dated[field] ? dated[field] : null;
+}
+function RdAge(age) {
+  if (!age.years) return age.months ? age.months + ' mies.' : 'poniżej miesiąca';
+  var tens = age.years % 100, ones = age.years % 10;
+  var word = age.years === 1 ? 'rok' : ones >= 2 && ones <= 4 && !(tens >= 12 && tens <= 14) ? 'lata' : 'lat';
+  return age.years + ' ' + word + (age.months ? ' i ' + age.months + ' mies.' : '');
+}
+function RdPin(result, host) {
+  var date = u('labPinDate');
+  if (!RdProvider || !date) return;
+  // Zapis (A) bierze ocenę dla wybranej daty z tego samego miejsca co podgląd.
+  result.datedField = function (dateISO, field) { return RdLab(result, dateISO, field); };
+  var box = l.createElement('div'), line = l.createElement('p'), ask = l.createElement('div');
+  var question = l.createElement('p'), yes = l.createElement('button');
+  box.id = 'labPinDated';
+  box.className = 'vilda-lab-pin-dated';
+  box.setAttribute('role', 'status');
+  ask.id = 'labPinDatedStage';
+  question.className = 'vilda-lab-pin-range-note';
+  yes.type = 'button';
+  yes.id = 'labPinDatedStageYes';
+  yes.className = 'vilda-lab-pin-dated-yes';
+  ask.appendChild(question);
+  ask.appendChild(yes);
+  box.appendChild(line);
+  box.appendChild(ask);
+  host.insertBefore(box, date.parentNode);
+  function refresh() {
+    var dated = RdFor(result, date.value), stage = dated && dated.stage;
+    // Zakres katalogu przy braku przeliczenia zapisuje się jak dotąd, z własną uwagą (RrPinRange).
+    var reason = dated && dated.status === 'unavailable' ? RdReason[dated.reason] || '' : '';
+    line.textContent = !date.value ? 'Podaj datę badania.' : dated && dated.status === 'dated' ? 'Oceniono dla wieku w dniu badania: ' + RdAge(dated.age).replace(/\.$/, '') + '.'
+      + (dated.cycle ? ' Faza cyklu, ciąża lub menopauza pochodzi z dzisiejszych danych w przeliczniku — sprawdź, czy pasuje do dnia badania.' : '') : reason;
+    line.hidden = !line.textContent;
+    ask.hidden = !stage;
+    yes.hidden = !stage || stage.confirmed;
+    if (stage) {
+      question.textContent = stage.confirmed ? 'Potwierdzono dla dnia badania: ' + stage.label + '.'
+        : 'Czy w dniu badania, ' + PpShort(date.value) + ', stadium też było ' + stage.label + '? Bez potwierdzenia wynik oceniamy bez stadium.';
+      yes.textContent = 'Tak, ' + stage.label;
+    }
+    box.hidden = line.hidden && ask.hidden;
+  }
+  yes.addEventListener('click', function () {
+    result.stageConfirmedISO = date.value;
+    date.dispatchEvent(new a.Event('change', { bubbles: true }));
+    date.focus();
+  });
+  date.addEventListener('input', refresh);
+  date.addEventListener('change', refresh);
   refresh();
 }
 /* Decyzja 6.3 (LAB-HISTORIA): zakres referencyjny, którego przelicznik użył dla bieżącego wyniku, kopiowany
@@ -108,40 +196,46 @@ function RrFormat(testKey) {
 function RrPinRange(result, host) {
   if (!Object.prototype.hasOwnProperty.call(result, 'range')) return;
   var core = a.VildaLabRangeSnapshot;
-  var info = core && typeof core.describe === 'function' ? core.describe(result.range, { formatNumber: RrFormat(result.testKey) }) : null;
-  if (!info) return;
+  if (!core || typeof core.describe !== 'function') return;
   var date = u('labPinDate'), before = date && date.parentNode || host.firstChild;
-  var box = l.createElement('div');
+  var box = l.createElement('div'), note = l.createElement('p');
   box.id = 'labPinRange';
   box.className = 'vilda-lab-pin-range';
-  var line = l.createElement('div');
-  line.textContent = 'Zapisze się z wynikiem: ';
-  var strong = l.createElement('strong');
-  // Decyzja 6.30: zakres ogólny (wiersz domyślny przelicznika) u dziecka — okno mówi to samo co historia: bez kategorii.
-  var general = info.status === 'general';
-  strong.textContent = general ? 'zakres ogólny ' + info.bounds + ' — bez oceny dla dziecka'
-    : info.classification ? RrPinText[info.classification] + ' ' + info.bounds
-    : result.testKey === 'estradiol' ? 'bez jednej oceny względem zakresu'
-    : 'bez oceny względem zakresu (pomiar nieinterpretowalny w tych warunkach)';
-  line.appendChild(strong);
-  box.appendChild(line);
-  var who = info.subject ? (general ? 'bez zakresu dla: ' : 'dobrano dla: ') + info.subject : '';
-  var context = [info.population, who, info.sources.join(', ')].filter(Boolean);
-  if (context.length) {
-    var small = l.createElement('div');
-    small.className = 'vilda-lab-pin-range-context';
-    small.textContent = context.join(' \u00b7 ');
-    box.appendChild(small);
-  }
-  var note = l.createElement('p');
   note.id = 'labPinRangeDateNote';
   note.setAttribute('role', 'status');
   note.className = 'vilda-lab-pin-range-note';
   host.insertBefore(box, before);
   host.insertBefore(note, before);
+  function draw(range) {
+    var info = core.describe(range, { formatNumber: RrFormat(result.testKey) });
+    box.replaceChildren();
+    box.hidden = !info;
+    if (!info) return false;
+    var line = l.createElement('div');
+    line.textContent = 'Zapisze się z wynikiem: ';
+    var strong = l.createElement('strong');
+    // Decyzja 6.30: zakres ogólny (wiersz domyślny przelicznika) u dziecka — okno mówi to samo co historia: bez kategorii.
+    var general = info.status === 'general';
+    strong.textContent = general ? 'zakres ogólny ' + info.bounds + ' — bez oceny dla dziecka'
+      : info.classification ? RrPinText[info.classification] + ' ' + info.bounds
+      : result.testKey === 'estradiol' ? 'bez jednej oceny względem zakresu'
+      : 'bez oceny względem zakresu (pomiar nieinterpretowalny w tych warunkach)';
+    line.appendChild(strong);
+    box.appendChild(line);
+    var who = info.subject ? (general ? 'bez zakresu dla: ' : 'dobrano dla: ') + info.subject : '';
+    var context = [info.population, who, info.sources.join(', ')].filter(Boolean);
+    if (context.length) {
+      var small = l.createElement('div');
+      small.className = 'vilda-lab-pin-range-context';
+      small.textContent = context.join(' \u00b7 ');
+      box.appendChild(small);
+    }
+    return true;
+  }
   function refresh() {
-    // Zakres dobrano do danych pacjenta widocznych teraz; przy innej dacie badania lekarz sprawdza, czy pasuje.
-    var other = !!date && /^\d{4}-\d{2}-\d{2}$/.test(date.value) && date.value !== D();
+    var dated = date ? RdLab(result, date.value, 'range') : null, shown = draw(dated || result.range);
+    // Bez przeliczenia na dzień badania zakres dotyczy danych pacjenta widocznych teraz: lekarz sprawdza, czy pasuje.
+    var other = shown && !dated && !!date && /^\d{4}-\d{2}-\d{2}$/.test(date.value) && date.value !== D();
     note.hidden = !other;
     note.textContent = other ? 'Zakres dobrano do danych pacjenta widocznych teraz w przeliczniku. Badanie było w innym dniu \u2014 sprawdź, czy ten przedział pasuje do wieku w dniu badania.' : '';
   }
@@ -165,7 +259,15 @@ function OwPinChoice(result, host) {
   } catch (_) { return null; }
 }
 /* PR3: modal shows the same detached assessment that will be persisted.
- * Changing its date never silently reassesses the captured result. */
+ * Another date gets its own assessment for the age on that day (RdFor); the captured
+ * one is never relabelled and loses validity when no dated assessment is available. */
+function Lh3DatedLab(result, dateISO) {
+  var dated = RdLab(result, dateISO, 'assessment');
+  if (!dated || !a.VildaLabSnapshot) return null;
+  var lab = { test: result.test, testKey: result.testKey, value: result.raw, unit: result.unitSym, assessment: dated };
+  var bound = a.VildaLabSnapshot.reconcile(lab, lab, dateISO, dateISO);
+  return bound.assessment && bound.assessment.status === 'recorded' ? bound : null;
+}
 function Lh3ConvertedText(host) {
   var value = host.querySelector && host.querySelector('.lab-result-big-value');
   var unit = host.querySelector && host.querySelector('.lab-result-big-unit');
@@ -187,7 +289,9 @@ function Lh3PinAssessment(result, host) {
   function refresh() {
     var assessment = result.assessment;
     var changed = !!date && date.value !== result.sampleDateISO;
-    if (changed && a.VildaLabSnapshot) {
+    var dated = changed && Lh3DatedLab(result, date.value);
+    if (dated) assessment = dated.assessment;
+    else if (changed && a.VildaLabSnapshot) {
       var lab = { test: result.test, testKey: result.testKey, value: result.raw,
         unit: result.unitSym, assessment: assessment };
       assessment = a.VildaLabSnapshot.reconcile(lab, lab, result.sampleDateISO, date.value).assessment;
@@ -195,8 +299,9 @@ function Lh3PinAssessment(result, host) {
     if (a.VildaLabAssessmentUI) a.VildaLabAssessmentUI.renderAssessment(preview, assessment, { compact: true });
     else preview.textContent = 'Podgląd zapisanej oceny jest niedostępny.';
     var input = result.assessment && result.assessment.evaluation && result.assessment.evaluation.input;
-    dateNote.textContent = changed
-      ? 'Zmiana daty unieważnia tę ocenę. Wynik zostanie zachowany; aby uzyskać ocenę dla innej daty, przelicz go ponownie z właściwym kontekstem.'
+    dateNote.hidden = !!dated;
+    dateNote.textContent = dated ? '' : changed
+      ? 'Zmiana daty unieważnia tę ocenę. Wynik zapisze się bez aktualnej oceny.'
       : input && input.sampleDateISO
         ? 'Przypinasz wynik z kontekstem widocznym w chwili otwarcia okna.'
         : 'Ocena nie zawiera daty pobrania. Sprawdź proponowaną datę badania przed zapisaniem; nie uzupełnia ona kontekstu utrwalonej oceny.';
@@ -291,7 +396,7 @@ function V(){g();var t=L(),e=E(),n=S();
   // z kartą otwartą w chwili kliknięcia „Przypnij” nie wystarcza.
   var measurement = a.VildaLabConverterRuntime?.captureMeasurement?.(e);
   if (!measurement || a.frameElement?.hidden || visitChanged(measurement)) { PpRefresh(); return; }
-  if(!(!t||!e||!n)){Lh2CaptureAssessment(t),HrCaptureReference(t,e),RrCaptureRange(t),t.sampleDateISO=Lh2SampleDate(t);try{a.VildaSession&&typeof a.VildaSession.ensureAuthLoaded=="function"&&a.VildaSession.ensureAuthLoaded()}catch{}var i=R(),r=j();s=l.createElement("div"),s.id="labPinOverlay",s.style.cssText="position:fixed;left:0;right:0;top:0;bottom:"+r+"px;background:rgba(8,30,35,0.42);z-index:2000020;display:flex;align-items:center;justify-content:center;padding:16px;";var o=l.createElement("div");o.style.cssText="background:#fff;border-radius:14px;max-width:420px;width:100%;max-height:100%;overflow-y:auto;padding:16px;box-sizing:border-box;font-family:inherit;",o.innerHTML='<div style="font-size:1rem;font-weight:600;color:#0f2b33;margin:0 0 12px;">Przypnij wynik \xB7 '+m(n.name)+'</div><div style="background:#EEEDFE;border-left:3px solid #5856D6;border-radius:0 9px 9px 0;padding:9px 12px;margin:0 0 12px;"><div style="font-size:0.92rem;font-weight:600;color:#26215C;">'+m(t.test)+": "+m(t.raw)+" "+m(t.unitFrom)+" = "+m(t.converted)+'</div><div style="font-size:0.74rem;color:#534AB7;margin-top:2px;">kategoria: Badanie'+(i?" \xB7 kotwica: wizyta "+m(z(i)):" \xB7 bez kotwicy wieku (uzupe\u0142nij wiek w danych pacjenta)")+'</div></div><div style="margin:0 0 10px;"><label style="display:block;font-size:0.76rem;color:#5b6672;margin-bottom:4px;" for="labPinDate">Data badania</label><input type="date" id="labPinDate" value="'+t.sampleDateISO+'" style="width:100%;box-sizing:border-box;border:1px solid #cfe3e6;border-radius:9px;padding:8px 10px;font-size:16px;font-family:inherit;color:#0f2b33;background:#fff;" /></div><div style="margin:0 0 14px;"><label style="display:block;font-size:0.76rem;color:#5b6672;margin-bottom:4px;" for="labPinComment">Komentarz (opcjonalnie)</label><input type="text" id="labPinComment" maxlength="300" placeholder="np. kontrola po zmianie dawki" style="width:100%;box-sizing:border-box;border:1px solid #cfe3e6;border-radius:9px;padding:8px 10px;font-size:16px;font-family:inherit;color:#0f2b33;background:#fff;" /></div><p id="labPinErr" style="display:none;color:#C2271D;font-size:0.78rem;margin:0 0 10px;"></p><div style="display:flex;justify-content:flex-end;gap:8px;"><button type="button" id="labPinCancel" style="background:#fff;border:1px solid #d7e9ec;color:#5b6672;border-radius:9px;padding:8px 14px;font-size:0.85rem;cursor:pointer;font-family:inherit;">Anuluj</button><button type="button" id="labPinSave" style="background:#00838d;border:0;color:#fff;border-radius:9px;padding:8px 16px;font-size:0.85rem;font-weight:600;cursor:pointer;font-family:inherit;">Zapisz do karty</button></div>',s.appendChild(o),l.body.appendChild(s),Lh3PinAssessment(t,o),HrPinReference(t,o),RrPinRange(t,o);var OwChoice=OwPinChoice(t,o);PpDialog(t,e,o);
+  if(!(!t||!e||!n)){t.patientId=e,Lh2CaptureAssessment(t),HrCaptureReference(t,e),RrCaptureRange(t),t.sampleDateISO=Lh2SampleDate(t);try{a.VildaSession&&typeof a.VildaSession.ensureAuthLoaded=="function"&&a.VildaSession.ensureAuthLoaded()}catch{}var i=R(),r=j();s=l.createElement("div"),s.id="labPinOverlay",s.style.cssText="position:fixed;left:0;right:0;top:0;bottom:"+r+"px;background:rgba(8,30,35,0.42);z-index:2000020;display:flex;align-items:center;justify-content:center;padding:16px;";var o=l.createElement("div");o.style.cssText="background:#fff;border-radius:14px;max-width:420px;width:100%;max-height:100%;overflow-y:auto;padding:16px;box-sizing:border-box;font-family:inherit;",o.innerHTML='<div style="font-size:1rem;font-weight:600;color:#0f2b33;margin:0 0 12px;">Przypnij wynik \xB7 '+m(n.name)+'</div><div style="background:#EEEDFE;border-left:3px solid #5856D6;border-radius:0 9px 9px 0;padding:9px 12px;margin:0 0 12px;"><div style="font-size:0.92rem;font-weight:600;color:#26215C;">'+m(t.test)+": "+m(t.raw)+" "+m(t.unitFrom)+" = "+m(t.converted)+'</div><div style="font-size:0.74rem;color:#534AB7;margin-top:2px;">kategoria: Badanie'+(i?" \xB7 kotwica: wizyta "+m(z(i)):" \xB7 bez kotwicy wieku (uzupe\u0142nij wiek w danych pacjenta)")+'</div></div><div style="margin:0 0 10px;"><label style="display:block;font-size:0.76rem;color:#5b6672;margin-bottom:4px;" for="labPinDate">Data badania</label><input type="date" id="labPinDate" value="'+t.sampleDateISO+'" style="width:100%;box-sizing:border-box;border:1px solid #cfe3e6;border-radius:9px;padding:8px 10px;font-size:16px;font-family:inherit;color:#0f2b33;background:#fff;" /></div><div style="margin:0 0 14px;"><label style="display:block;font-size:0.76rem;color:#5b6672;margin-bottom:4px;" for="labPinComment">Komentarz (opcjonalnie)</label><input type="text" id="labPinComment" maxlength="300" placeholder="np. kontrola po zmianie dawki" style="width:100%;box-sizing:border-box;border:1px solid #cfe3e6;border-radius:9px;padding:8px 10px;font-size:16px;font-family:inherit;color:#0f2b33;background:#fff;" /></div><p id="labPinErr" style="display:none;color:#C2271D;font-size:0.78rem;margin:0 0 10px;"></p><div style="display:flex;justify-content:flex-end;gap:8px;"><button type="button" id="labPinCancel" style="background:#fff;border:1px solid #d7e9ec;color:#5b6672;border-radius:9px;padding:8px 14px;font-size:0.85rem;cursor:pointer;font-family:inherit;">Anuluj</button><button type="button" id="labPinSave" style="background:#00838d;border:0;color:#fff;border-radius:9px;padding:8px 16px;font-size:0.85rem;font-weight:600;cursor:pointer;font-family:inherit;">Zapisz do karty</button></div>',s.appendChild(o),l.body.appendChild(s),Lh3PinAssessment(t,o),HrPinReference(t,o),RdPin(t,o),RrPinRange(t,o);var OwChoice=OwPinChoice(t,o);PpDialog(t,e,o);
   const opened = s;
   t.isMeasurementCurrent = measurement;
   t.isCurrent = () => s === opened && opened.isConnected && measurement();
@@ -303,8 +408,8 @@ function V(){g();var t=L(),e=E(),n=S();
   var visitBinding=a.__VILDA_HOME_GABINET_PREVIEW__===true&&homeVisitByPin.get(t);var i=u("labPinSave");i&&(i.disabled=!0,i.textContent="Zapisuj\u0119\u2026");
   // Okno można zamknąć przed zakończeniem zapisu lub obsługi oczekującego badania.
   A.inFlight = (A.inFlight || 0) + 1;
-  try{try{a.VildaSession&&typeof a.VildaSession.ensureAuthLoaded=="function"&&a.VildaSession.ensureAuthLoaded()}catch{}var r=await T(5e3);if(stale())return;if(!r){h("Modu\u0142 danych nie za\u0142adowa\u0142 si\u0119 \u2014 od\u015Bwie\u017C stron\u0119.");return}if(typeof r.isUnlocked!="function"||!r.isUnlocked()){h("Zaloguj si\u0119, aby przypi\u0105\u0107 wynik do karty pacjenta.");return}var o=null;try{o=await r.getPatient(e)}catch{o=null}if(stale())return;if(!o){h('Nie znalaz\u0142em pacjenta w bazie \u2014 wczytaj go ponownie z listy \u201EPacjenci".');return}var d=u("labPinDate"),y=u("labPinComment"),w=d&&/^\d{4}-\d{2}-\d{2}$/.test(d.value)?d.value:D(),P=y?String(y.value||"").trim():"",C=t.raw+" "+t.unitFrom+" = "+t.converted,p={patientId:e,title:t.test+": "+t.raw+" "+t.unitFrom,body:"= "+t.converted+(P?`
-`+P:""),category:"wynik-badania",clinicalDateISO:w,labResult:{test:t.test,value:Object.prototype.hasOwnProperty.call(t,"assessment")||Object.prototype.hasOwnProperty.call(t,"hormoneReference")?t.raw:C}};Object.prototype.hasOwnProperty.call(t,"assessment")&&(p.labResult.assessment=a.VildaLabSnapshot&&typeof a.VildaLabSnapshot.normalize==="function"?a.VildaLabSnapshot.normalize(t.assessment):{schemaVersion:1,status:"unavailable",reasonCodes:["snapshot_helper_unavailable"],evaluation:null}),t.testKey&&(p.labResult.testKey=t.testKey),t.valueNum!=null&&(p.labResult.valueNum=t.valueNum),t.unitSym&&(p.labResult.unit=t.unitSym),Object.prototype.hasOwnProperty.call(t,"assessment")&&a.VildaLabSnapshot&&typeof a.VildaLabSnapshot.reconcile==="function"&&(p.labResult=a.VildaLabSnapshot.reconcile(p.labResult,p.labResult,t.sampleDateISO,w)),Object.prototype.hasOwnProperty.call(t,"hormoneReference")&&(p.labResult.hormoneReference=HrReferenceLab(t,w).hormoneReference),Object.prototype.hasOwnProperty.call(t,"range")&&a.VildaLabRangeSnapshot&&(p.labResult.range=a.VildaLabRangeSnapshot.normalize(t.range)),n&&(p.linkedAgeMonths=n);var Pb=typeof PpBlocked=="function"?await PpBlocked(r,p):null;if(stale())return;if(Pb){h(Pb);return}
+  try{try{a.VildaSession&&typeof a.VildaSession.ensureAuthLoaded=="function"&&a.VildaSession.ensureAuthLoaded()}catch{}var r=await T(5e3);if(stale())return;if(!r){h("Modu\u0142 danych nie za\u0142adowa\u0142 si\u0119 \u2014 od\u015Bwie\u017C stron\u0119.");return}if(typeof r.isUnlocked!="function"||!r.isUnlocked()){h("Zaloguj si\u0119, aby przypi\u0105\u0107 wynik do karty pacjenta.");return}var o=null;try{o=await r.getPatient(e)}catch{o=null}if(stale())return;if(!o){h('Nie znalaz\u0142em pacjenta w bazie \u2014 wczytaj go ponownie z listy \u201EPacjenci".');return}var RdOwn=null,d=u("labPinDate");if(!d||!/^\d{4}-\d{2}-\d{2}$/.test(d.value)){h(PP_DATE_TEXT);if(d)d.focus();return}var y=u("labPinComment"),w=d?d.value:"",P=y?String(y.value||"").trim():"",C=t.raw+" "+t.unitFrom+" = "+t.converted,p={patientId:e,title:t.test+": "+t.raw+" "+t.unitFrom,body:"= "+t.converted+(P?`
+`+P:""),category:"wynik-badania",clinicalDateISO:w,labResult:{test:t.test,value:Object.prototype.hasOwnProperty.call(t,"assessment")||Object.prototype.hasOwnProperty.call(t,"hormoneReference")?t.raw:C}};Object.prototype.hasOwnProperty.call(t,"assessment")&&(p.labResult.assessment=a.VildaLabSnapshot&&typeof a.VildaLabSnapshot.normalize==="function"?a.VildaLabSnapshot.normalize(t.assessment):{schemaVersion:1,status:"unavailable",reasonCodes:["snapshot_helper_unavailable"],evaluation:null}),t.testKey&&(p.labResult.testKey=t.testKey),t.valueNum!=null&&(p.labResult.valueNum=t.valueNum),t.unitSym&&(p.labResult.unit=t.unitSym),Object.prototype.hasOwnProperty.call(t,"assessment")&&a.VildaLabSnapshot&&typeof a.VildaLabSnapshot.reconcile==="function"&&(RdOwn=t.datedField&&t.datedField(w,"assessment"),RdOwn&&(p.labResult.assessment=RdOwn),p.labResult=a.VildaLabSnapshot.reconcile(p.labResult,p.labResult,RdOwn?w:t.sampleDateISO,w)),Object.prototype.hasOwnProperty.call(t,"hormoneReference")&&(p.labResult.hormoneReference=HrReferenceLab(t,w).hormoneReference),Object.prototype.hasOwnProperty.call(t,"range")&&a.VildaLabRangeSnapshot&&(p.labResult.range=a.VildaLabRangeSnapshot.normalize(t.datedField&&t.datedField(w,"range")||t.range)),n&&(p.linkedAgeMonths=n);var Pb=typeof PpBlocked=="function"?await PpBlocked(r,p):null;if(stale())return;if(Pb){h(Pb);return}
   if (visitBinding) await visitBinding.save(r,p,t.isCurrent);
   else await r.savePatientNote(p);
   // Zapis, który już się zakończył u A, nie może zamknąć okna B.
@@ -340,7 +445,8 @@ var PP_PIN_TEXT = "\u{1F4CC} Przypnij do wizyty",
   PP_SAVING_TEXT = "Zapisuję…",
   PP_EVENT = "vilda:lab-pin-state-changed",
   PP_PING_KEY = "vilda-note-changed-ping-v1",
-  PP_BLOCK_TEXT = "Ten sam wynik z tą datą badania jest już w karcie. Zmień datę badania albo anuluj.";
+  PP_BLOCK_TEXT = "Ten sam wynik z tą datą badania jest już w karcie. Zmień datę badania albo anuluj.",
+  PP_DATE_TEXT = "Podaj datę badania.";
 var PpState = { timer: 0, gen: 0, readGen: 0, ownerGen: 0, pid: null, vault: null, notes: null, notesGen: -1, watched: [], last: null, expect: null, current: null, key: "", dialog: null };
 function PpFinite(n) { return typeof n === "number" && isFinite(n); }
 function PpNormUnit(unit) { return String(unit == null ? "" : unit).trim().replace(/\s+/g, " ").replace(/µ/g, "μ"); }
@@ -611,8 +717,9 @@ function PpDialogSync() {
   if (!st) return;
   if (u("labPinSave") !== st.save) { PpState.dialog = null; return; }
   if (st.save.textContent === PP_SAVING_TEXT) return;
-  var dateISO = /^\d{4}-\d{2}-\d{2}$/.test(st.date.value) ? st.date.value : D();
-  var same = st.notes ? PpDuplicates(st.notes, st.key, dateISO) : [], pinNote = null;
+  // Pusta lub niepełna data: nie wiadomo, z którym dniem porównać; zapis poprosi o datę.
+  var dateISO = /^\d{4}-\d{2}-\d{2}$/.test(st.date.value) ? st.date.value : null;
+  var same = st.notes && dateISO ? PpDuplicates(st.notes, st.key, dateISO) : [], pinNote = null;
   if (st.pinned && st.notes) {
     var form = { testKey: st.key.testKey, unit: st.key.unit, raw: st.t.raw, nums: PpNums(st.t.raw, st.key.testKey, st.t.unitSym) };
     for (var i = 0; i < st.notes.length; i++) {
@@ -637,7 +744,7 @@ function PpDialogSync() {
   else { st.date.removeAttribute("aria-invalid"); st.date.removeAttribute("aria-describedby"); }
   // Komunikat zapisu przy wyścigu z odczytem karty (PpBlocked) zastępuje komunikat pod datą badania.
   var msg = u("labPinErr");
-  if (msg && msg.textContent === PP_BLOCK_TEXT) msg.textContent = "";
+  if (msg && (msg.textContent === PP_BLOCK_TEXT || dateISO && msg.textContent === PP_DATE_TEXT)) msg.textContent = "";
   var label = show ? "Zapisz jako osobne badanie" : PP_SAVE_TEXT;
   if (st.save.textContent !== label) st.save.textContent = label;
   if (visitChanged(st.t.isMeasurementCurrent)) {

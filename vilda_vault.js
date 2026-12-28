@@ -1682,6 +1682,79 @@ function BbaWizyta(a, F, e, n) {
     ...(MeasurementDay(u.measuredAtISO) ? {dateISO: u.measuredAtISO} : {}), boneAgeYears: lata});
   return zapis ? [zapis.row] : [];
 }
+// P-GH-KOREKTA-WIZYTY. The measurement of the visit from which the form was opened, corrected elsewhere since, when
+// the form lists no row for it: a treatment point showed it (P-GH-NOWY-POMIAR), or the visit had no height and weight
+// yet. MeasurementHeadRows compares listed rows only, so the correction disappeared on saving the next visit. Offered
+// is the row that opening the next visit now would add, with the bone age of the visit. The point itself stays: a row
+// with the visit's identifier counts before it (P-TEMPO-GH-KOPIA).
+// `base` is the visit as opened: its `user` still has the former values. BbaWizyta answers for a bone age alone.
+function MeasurementVisitRows(head, form, payload, base) {
+  const bone = BbaWizyta(head, form, payload, base), user = head.user, was = base?.user;
+  const uid = MeasurementUseBasic() ? null : MeasurementCurrentUid(head), size = value => Number.isFinite(value) && value > 0 ? value : null;
+  const facts = u => [Bag(u?.age, u?.ageMonths), size(u?.height), size(u?.weight)], [month, height, weight] = facts(user);
+  const own = MeasurementCurrentUid(payload);
+  // A form without its history gets it back whole from the record (BAK_legacyNo). One added row would prevent that.
+  if (!Array.isArray(payload.advanced?.data?.measurements) && qe(base?.advanced).length) return bone;
+  if (bone.length || !uid || !own || month == null || height === null && weight === null || uid !== MeasurementCurrentUid(base) ||
+    uid === own || String(facts(user)) === String(facts(was)) ||
+    [head, payload, base].some(p => qe(p.advanced).some(row => row.uid === uid))) return bone;
+  const near = (a, b) => Math.abs(a - b) <= 0.11, points = MeasurementVisitPointList;
+  // The archiver's own test: this point shows a measurement of that month, height and weight.
+  const shows = (point, [m, h, w]) => Bag(point.ageYears, point.ageMonths) === m && size(point.height) !== null && h !== null &&
+    near(point.height, h) && (size(point.weight) === null || w === null || near(point.weight, w));
+  const same = (a, b) => ['ageYears', 'ageMonths', 'height', 'weight'].every(key => (a[key] ?? null) === (b[key] ?? null));
+  // Old points can have no ID: such a point is unchanged when the form still has an equal one.
+  const changed = point => points(payload).some(now => now.id === point.id && !same(now, point)) &&
+    !(point.id == null && points(payload).some(now => now.id == null && same(now, point)));
+  // A size or age of that point changed in this form is the doctor's own later decision.
+  if (points(payload).some(point => shows(point, [month, height, weight])) || points(base).some(point => shows(point, facts(was)) && changed(point))) return bone;
+  // Already typed here by hand.
+  if (qe(payload.advanced).some(row => tn(row) === month && size(row.height) === height && size(row.weight) === weight)) return bone;
+  const years = MeasurementVisitYears(head) ?? MeasurementStudies(head)?.doWiersza ?? null, day = MeasurementDay(user.measuredAtISO);
+  const data = head.advanced?.data, comment = data?.currentArrowComment;
+  return [{uid, ageMonths: month, ageYears: month / 12, height, weight, ...(day && {dateISO: day}), ...(years !== null && {boneAgeYears: years}),
+    ...(data?.currentArrowEnabled && {arrowEnabled: true, arrowComment: typeof comment === 'string' ? comment.trim() : ''})}];
+}
+// Treatment points with their sizes as numbers: older records keep them as text, and the archiver reads both.
+function MeasurementVisitPointList(payload) {
+  const size = value => value == null || value === '' || !Number.isFinite(Number(value)) ? null : Number(value);
+  return (Array.isArray(payload?.ghTherapyPoints) ? payload.ghTherapyPoints : []).filter(point => point && typeof point === 'object')
+    .map(point => ({...point, ageYears: size(point.ageYears), ageMonths: size(point.ageMonths), height: size(point.height), weight: size(point.weight)}));
+}
+// The dated bone age entered in the visit for its own measurement.
+function MeasurementVisitYears(payload) {
+  const study = BAK_kontekst(payload.advanced)?.current;
+  return study && study.source !== 'legacy' && study.atAgeMonths === Bag(payload.user?.age, payload.user?.ageMonths) ?
+    BbaLata({boneAgeYears: study.years}) : null;
+}
+// The same measurement as opened, for the last known study of the form that came from it.
+function MeasurementVisitFacts(base, row) {
+  if (!base?.user || !row.uid || row.uid !== MeasurementCurrentUid(base)) return null;
+  return {month: Bag(base.user.age, base.user.ageMonths), day: MeasurementDay(base.user.measuredAtISO) || null, uid: row.uid,
+    years: MeasurementVisitYears(base)};
+}
+// What the form still shows for that measurement, at its treatment point: the question names both.
+function MeasurementVisitShown(row, payload, base) {
+  const was = MeasurementVisitFacts(base, row), user = base?.user;
+  const near = (a, b) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= 0.11;
+  if (!was || MeasurementUseBasic() || was.month === tn(row) && near(user.height, row.height) && (user.weight ?? null) === (row.weight ?? null)) return {};
+  const point = MeasurementVisitPointList(payload).find(q => Bag(q.ageYears, q.ageMonths) === was.month && near(q.height, user.height) &&
+    (q.weight == null || user.weight == null || near(q.weight, user.weight)));
+  return point ? {punktWFormularzu: {ageMonths: was.month, height: point.height, weight: point.weight ?? null,
+    boneAgeYears: BbaLata({boneAgeYears: point.boneAge}), ...(was.day && {dateISO: was.day})}} : {};
+}
+// The same for an accepted row, only when it is the visit of the record itself: a row of another card being merged is not a
+// correction. An undated value is not a new study: the same one goes with its measurement, another one confirms nothing.
+function MeasurementVisitCorrected(base, row, head) {
+  if (!head?.user || row.uid !== MeasurementCurrentUid(head)) return null;
+  const facts = MeasurementVisitFacts(base, row), years = BbaLata(row);
+  if (!facts || years === null || MeasurementVisitYears(head) !== null) return facts;
+  return BbaLata({boneAgeYears: BAK_kontekst(base.advanced)?.current?.years}) === years ? {...facts, years} : null;
+}
+// A bone age entered in that visit after the form was opened is the last known one also when the form had none.
+function MeasurementVisitStudied(items, base, head) {
+  return items.some(({gdzie, pomiar}) => gdzie === 'advanced' && BbaLata(pomiar) !== null && MeasurementVisitCorrected(base, pomiar, head));
+}
 // P-PARA-POMIARU (K13). When the doctor accepts measurements corrected elsewhere, the certain copy of each one in the
 // estimated intake history follows. The patient chart's own rule names that copy (MeasurementIntakeCopy), asked about
 // the submitted record before any row is replaced. The copy keeps its shape, as after a correction in the chart.
@@ -1858,14 +1931,14 @@ function MeasurementChangedElsewhere() {
   error.code = "MEASUREMENTS_CHANGED_ELSEWHERE";
   return error;
 }
-async function Bb6(t,e,n,r,o,Bdo,Bzr){const a=r&&r.payload?r.payload:null;if(!a)return null;const c={};o&&o.patientId===t&&Array.isArray(o.wiersze)&&o.wiersze.forEach(function(l){l&&l.gdzie&&(c[l.gdzie+"|"+Bb7(l.pomiar)]=!0)});const i=[],y=[];if(Bdo){const h=GrowthRejoin(e,n,a);Bdo_dopisz(i,e,n,h);Bdo_sekcje(e,n,h)}else GrowthTables().forEach(function(l){const d=Bb3(n?n[l]:null),p=Bb3(e?e[l]:null);const pewnosc=BbaPewnosc(r,n,Bzr);const since=MeasurementSavedSince(r,n,Bzr),rows=MeasurementHeadRows(a,l,d,p,since,l==="advanced"&&pewnosc===2?BbaWizyta(a,p,e,n):[]);rows.forEach(function(w){const S=Bb7(w);if(!S)return;let {z,F}=!d[S]&&!p[S]&&BbaDawny(w,a[l],e[l],n&&n[l])||{z:d[S],F:p[S]};// Wiersz, ktory lekarz JUZ raz przyjal z bazy: nie ma go w formularzu, bo formularz
+async function Bb6(t,e,n,r,o,Bdo,Bzr){const a=r&&r.payload?r.payload:null;if(!a)return null;const c={};o&&o.patientId===t&&Array.isArray(o.wiersze)&&o.wiersze.forEach(function(l){l&&l.gdzie&&(c[l.gdzie+"|"+Bb7(l.pomiar)]=!0)});const i=[],y=[],completed=[];if(Bdo){const h=GrowthRejoin(e,n,a,completed);Bdo_dopisz(i,e,n,h);Bdo_sekcje(e,n,h)}else GrowthTables().forEach(function(l){const d=Bb3(n?n[l]:null),p=Bb3(e?e[l]:null);const pewnosc=BbaPewnosc(r,n,Bzr);const since=MeasurementSavedSince(r,n,Bzr),rows=MeasurementHeadRows(a,l,d,p,since,l==="advanced"&&pewnosc===2?MeasurementVisitRows(a,p,e,n):[]);rows.forEach(function(w){const S=Bb7(w);if(!S)return;let {z,F}=!d[S]&&!p[S]&&BbaDawny(w,a[l],e[l],n&&n[l])||{z:d[S],F:p[S]};// Wiersz, ktory lekarz JUZ raz przyjal z bazy: nie ma go w formularzu, bo formularz
 // pokazuje stan sprzed przyjecia — ale to nie znaczy, ze lekarz go skasowal. Wraca
 // do zapisu po cichu, bez ponownego pytania o to samo.
-if(c[l+"|"+S]&&!F){y.push({gdzie:l,rodzaj:"dodany",pomiar:w});return}const dodany=()=>{i.push({gdzie:l,rodzaj:"dodany",pomiar:w,...(l==="advanced"?BbaPunkt(w,e):{})})},opened=qe(n&&n[l]),former=!z&&!F&&MeasurementFormerKey(w,rows,opened,qe(e[l]));if(!z&&!F&&!former)return dodany();if(former){z=d[former];F=p[former]}if(!F)return;
+if(c[l+"|"+S]&&!F){y.push({gdzie:l,rodzaj:"dodany",pomiar:w});return}const dodany=()=>{i.push({gdzie:l,rodzaj:"dodany",pomiar:w,...(l==="advanced"?{...BbaPunkt(w,e),...MeasurementVisitShown(w,e,n)}:{})})},opened=qe(n&&n[l]),former=!z&&!F&&MeasurementFormerKey(w,rows,opened,qe(e[l]));if(!z&&!F&&!former)return dodany();if(former){z=d[former];F=p[former]}if(!F)return;
 const jeden=BbaJeden(S,[a[l],e[l],n&&n[l]]),corrected=z&&!MeasurementOwnUid(z).uid&&!!MeasurementOwnUid(w).uid,change=z?MeasurementForeignChange(w,z,F,since||corrected,jeden,MeasurementSame(z,w,F,opened,rows,qe(e[l]))):null;const ba=jeden&&BbaInny(w,F,z,pewnosc),pomiar=jeden?BbaZ(change?change.row:F,ba||change?.whole?w:F):w;if(former&&MeasurementLost(w,z,pomiar,since||corrected))return dodany();
 // Przyjecie bierze z bazy tylko to, co zmieniono gdzie indziej: wlasny wiek kostny albo wymiary lekarza zostaja.
-(change||ba)&&(change?.ask===false&&!ba?y:i).push({gdzie:l,rodzaj:"zmieniony",pomiar,wZapisie:F})})});if(!i.length&&!y.length)return null;if(o?.bezOkna&&!Bdo)throw MeasurementChangedElsewhere();let d="scal";if(i.length&&Bb9&&!Bdo)try{const l=await Bb9({patientId:t,foreign:JSON.parse(JSON.stringify(i)),headSnapshotId:r.snapshotId||null,headSavedAtISO:r.updatedAtISO||r.savedAtISO||null});l==="nadpisz"||l==="anuluj"||l==="scal"?d=l:d="scal"}catch{d="scal"}
-if(d==="anuluj")throw Bb5("Zapis anulowany \u2014 nic nie zmieniono.");const p=d==="nadpisz"?y:y.concat(i);if(!p.length)return{decyzja:"nadpisz",liczba:0,wiersze:[]};BpaKopie(e,p,[a,n]);MeasurementStudyAccept(e,p,a);p.forEach(function(c){const l=c.gdzie;(!e[l]||typeof e[l]!="object")&&(e[l]={}),(!e[l].data||typeof e[l].data!="object")&&(e[l].data={}),Array.isArray(e[l].data.measurements)||(e[l].data.measurements=[]);const y=e[l].data.measurements,d=JSON.parse(JSON.stringify(c.pomiar));if(c.rodzaj==="zmieniony"){let p=-1;for(let w=0;w<y.length;w+=1)if(y[w]&&y[w].ghSync!==!0&&Bb7(y[w])===Bb7(c.wZapisie)){p=w;break}p>=0?y[p]=d:y.push(d)}else y.push(d)}), GrowthTables().forEach(function(c){try{e[c]&&e[c].data&&Array.isArray(e[c].data.measurements)&&e[c].data.measurements.sort(function(l,y){return(l.ageMonths||0)-(y.ageMonths||0)})}catch{}});try{typeof console<"u"&&console.warn&&console.warn("[vault] zapis na starszej kopii \u2014 przyjeto z bazy:",p.length)}catch{}return{decyzja:d,liczba:d==="scal"?i.length:0,wiersze:p.map(function(c){return{gdzie:c.gdzie,pomiar:c.pomiar,...(c.kopia&&{kopia:c.kopia})}})}}
+(change||ba)&&(change?.ask===false&&!ba?y:i).push({gdzie:l,rodzaj:"zmieniony",pomiar,wZapisie:F})})});if(!i.length&&!y.length)return completed.length?{decyzja:"scal",liczba:0,wiersze:completed}:null;if(o?.bezOkna&&!Bdo)throw MeasurementChangedElsewhere();let d="scal";if(i.length&&Bb9&&!Bdo)try{const l=await Bb9({patientId:t,foreign:JSON.parse(JSON.stringify(i)),headSnapshotId:r.snapshotId||null,headSavedAtISO:r.updatedAtISO||r.savedAtISO||null});l==="nadpisz"||l==="anuluj"||l==="scal"?d=l:d="scal"}catch{d="scal"}
+if(d==="anuluj")throw Bb5("Zapis anulowany \u2014 nic nie zmieniono.");const p=d==="nadpisz"?y:y.concat(i);if(!p.length)return{decyzja:"nadpisz",liczba:0,wiersze:[]};BpaKopie(e,p,[a,n]);MeasurementStudyAccept(e,p,a,n);p.forEach(function(c){const l=c.gdzie;(!e[l]||typeof e[l]!="object")&&(e[l]={}),(!e[l].data||typeof e[l].data!="object")&&(e[l].data={}),Array.isArray(e[l].data.measurements)||(e[l].data.measurements=[]);const y=e[l].data.measurements,d=JSON.parse(JSON.stringify(c.pomiar));if(c.rodzaj==="zmieniony"){let p=-1;for(let w=0;w<y.length;w+=1)if(y[w]&&y[w].ghSync!==!0&&Bb7(y[w])===Bb7(c.wZapisie)){p=w;break}p>=0?y[p]=d:y.push(d)}else y.push(d)}), GrowthTables().forEach(function(c){try{e[c]&&e[c].data&&Array.isArray(e[c].data.measurements)&&e[c].data.measurements.sort(function(l,y){return(l.ageMonths||0)-(y.ageMonths||0)})}catch{}});try{typeof console<"u"&&console.warn&&console.warn("[vault] zapis na starszej kopii \u2014 przyjeto z bazy:",p.length)}catch{}return{decyzja:d,liczba:d==="scal"?i.length:0,wiersze:p.map(function(c){return{gdzie:c.gdzie,pomiar:c.pomiar,...(c.kopia&&{kopia:c.kopia})}}).concat(completed)}}
 /* P-WIEK-KOSTNY-WIZYTY: kontekst v1 odroznia badanie biezace od ostatniego.
    Anti-clobber nadal chroni legacy oraz pomiary, ale nie zamienia jawnego current:null
    w poprzednia BA. Strona bez obslugi v1 zachowuje zapisany kontekst i jego pochodzenie. */
@@ -5365,16 +5438,22 @@ async function GrowthResolve(patientId, ref, choices, options) {
       {preserveSavedAt:true,encounterCommitScope:session},{expected,originals});
   },options);
 }
-/* P-LACZENIE-POMIAROW (owner's decisions of 2026-12-24). PRO: which rows of `source` the list
+/* P-LACZENIE-POMIAROW (owner's decisions of 2026-12-24 and 2026-12-28). PRO: which rows of `source` the list
    `target` lacks, when two cards of one patient are merged or a save would drop earlier rows.
    One identifier is one measurement, as before. Older rows never got an identifier when they
    were entered, so they pair by content, one to one: two equal rows of one list stay two.
    At least one row of a pair is an older one: two different identifiers given when a
    measurement was entered or corrected always mean two measurements.
    `merge` (GrowthMerge): `links` receives each identifier a pair gives up and the one that
-   stays, `currents` holds the current measurement of the target and of the source. */
+   stays, `currents` holds the current measurement of the target and of the source, `days` the day
+   a treatment point gives to its measurement, `visits` the measurement of each current visit. */
 function GrowthMerge(target, source) {
-  return {links:new Map(), currents:[MeasurementCurrentUid(target), MeasurementCurrentUid(source)]};
+  const points = [target, source].flatMap(payload => payload?.ghTherapyPoints || []).filter(point => point?.measurementUid && point.dateISO);
+  const visits = [target, source].map(payload => {
+    const user = payload?.user;
+    return {uid:MeasurementCurrentUid(payload), ageMonths:Bag(user?.age, user?.ageMonths), height:user?.height, weight:user?.weight};
+  });
+  return {links:new Map(), visits, days:new Map(points.map(point => [point.measurementUid, point.dateISO])), currents:[MeasurementCurrentUid(target), MeasurementCurrentUid(source)]};
 }
 function GrowthMissingRows(target, source, merge) {
   // "Sprawdź pomiary" and the reading of a matching copy (P-ZGODNA-KOPIA) number the rows of
@@ -5384,15 +5463,29 @@ function GrowthMissingRows(target, source, merge) {
   const rows = source.filter(row => !row.uid || !known.has(row.uid));
   // Exact pairs go first, then those with an identifier of its own on one side, so that no more
   // rows stay than needed. The rows are taken by content: their order in a table changes nothing.
-  const content = row => JSON.stringify([BbaLata(row), MeasurementComment(row), row.uid || '']);
+  const content = row => JSON.stringify([BbaLata(row), MeasurementComment(row), row.uid || '', row.dateISO || '']);
   const sorted = list => list.sort((a, b) => content(a) < content(b) ? -1 : 1);
   // A row that is the current measurement of the other card already has its pair there.
   const links = merge?.links, elsewhere = (row, at) => row.uid && row.uid === merge?.currents[at];
   const free = sorted(target.filter(row => row && row.ghSync !== true && !elsewhere(row, 1) && !source.some(item => row.uid && item.uid === row.uid)));
   const ordered = sorted(rows.filter(row => !elsewhere(row, 0))), paired = new Set();
-  for (const exact of [true, false]) for (const own of [true, false]) for (const row of ordered) {
+  // Pairs in which only one side has the day go last, and only when nothing else can be meant: each card has one measurement
+  // of that month, height and weight, no current visit equals it, and its treatment point does not name another day.
+  const equal = (a, b) => tn(a) === tn(b) && Bb4(a, b);
+  const certain = (item, row) => {
+    const [bare, full] = item.dateISO ? [row, item] : [item, row], point = merge?.days.get(bare.uid);
+    if (point && point !== full.dateISO) return false;
+    // After a merge the row of the target holds all that the one of the form has. Another one was entered later.
+    const holds = other => !merge?.joined || [BbaLata, MeasurementComment, value => value.dateISO].every(value => !value(item) || value(item) === value(other));
+    if (!holds(row)) return false;
+    if (merge?.visits.some(visit => ![item.uid, row.uid].includes(visit.uid || '') && equal(visit, bare))) return false;
+    const one = list => list.filter(other => other && other.ghSync !== true && equal(other, bare)).length === 1;
+    return one(target) && one(source.filter(holds));
+  };
+  for (const oneDay of [false, true]) for (const exact of [true, false]) for (const own of [true, false]) for (const row of ordered) {
     if (paired.has(row)) continue;
-    const at = free.findIndex(item => (own ? older(item) !== older(row) : older(item) && older(row)) && GrowthSameRow(item, row, exact));
+    const at = free.findIndex(item => (own ? older(item) !== older(row) : older(item) && older(row)) &&
+      GrowthSameRow(item, row, exact, oneDay) && (!oneDay || certain(item, row)));
     if (at < 0) continue;
     paired.add(row);
     const [kept] = free.splice(at, 1);
@@ -5421,43 +5514,80 @@ function GrowthRelinked(payload, links) {
 // target stays when the form changed its pair to another bone age or comment, or the pair is not certain.
 // A row the target holds under the identifier of the form was changed there or completed by the merge:
 // GrowthRejoinRow brings that change into the form.
-function GrowthRejoin(form, base, head) {
+function GrowthRejoin(form, base, head, completed = []) {
   if (MeasurementUseBasic()) return head;
   const rows = payload => qe(payload?.advanced), loaded = rows(base), joined = JSON.parse(JSON.stringify(loaded));
   const ours = new Set(loaded.map(row => row.uid).filter(Boolean)), merge = GrowthMerge(base, head), {links} = merge, pairs = new Map();
-  const left = new Set(GrowthMissingRows(joined, rows(head), {...merge, pairs}));
+  const left = new Set(GrowthMissingRows(joined, rows(head), {...merge, pairs, joined:true}));
   const among = (item, list) => list.some(other => GrowthSameRow(item, other, true));
   // Taken now: below, the rows of the form are completed from the target.
+  const before = new Map(rows(form).map(row => [row, JSON.stringify(row)]));
   const entered = rows(form).filter(row => !among(row, loaded)).map(row => ({...row}));
+  // A row without an identifier is found by its month, or by its day and values. When it is gone from the form and the form
+  // has a new row, nothing tells a correction from another measurement entered after a deletion. No guess is made: what
+  // the target added stays in its own row. Without any new row it was deleted.
+  const known = new Set(loaded.concat(rows(head)).map(row => row.uid).filter(Boolean)), named = rows(form).filter(row => row.uid && !known.has(row.uid));
+  // One to one: of two equal rows only one can be the row left unchanged.
+  const unchanged = new Map(), free = new Set(rows(form)), taken = new Set();
+  for (const row of loaded) {
+    const item = [...free].find(other => (row.uid ? other.uid === row.uid : !other.uid) && GrowthSameRow(other, row, true));
+    if (item) { unchanged.set(row, item); free.delete(item); }
+  }
+  const missing = loaded.filter(row => !row.uid && !unchanged.has(row)), fresh = [...free].filter(row => !row.uid || named.includes(row));
+  const corrected = (was, row) => {
+    if (!missing.includes(was)) return [null, false];
+    // Only given an identifier, or completed to what the target says: the same measurement.
+    const same = named.find(item => !taken.has(item) && GrowthSameRow(item, was, true)) || fresh.find(item => !taken.has(item) && GrowthSameRow(item, row));
+    if (same) { taken.add(same); return [same, false]; }
+    return [null, fresh.length > 0];
+  };
+  // Another day or month in the form splits the pair. The bone age and the comment the form had loaded are not left at
+  // the measurement of the target: they belong to the one in the form, which may have changed or deleted them.
+  const split = (row, was) => {
+    const copy = {...row}, own = value => !was.dateISO && row.dateISO && value(was) && value(was) === value(row);
+    if (own(BbaLata)) delete copy.boneAgeYears;
+    if (own(MeasurementComment)) { delete copy.arrowEnabled; delete copy.arrowComment; }
+    return copy;
+  };
+  const apart = [], renamed = new Map();
+  const pointed = new Set([...(Array.isArray(head?.ghTherapyPoints) ? head.ghTherapyPoints : []).map(point => point?.measurementUid), ...(Array.isArray(head?.intake?.history) ? head.intake.history : []).map(row => row?.uid)].filter(Boolean));
   joined.forEach((row, index) => {
     if (!pairs.has(row)) return;
     const was = loaded[index], twins = list => list.filter(item => was.uid ? item.uid === was.uid : !item.uid && Bb7(item) === Bb7(was));
     const mine = twins(rows(form)), theirs = twins(loaded), changed = mine.filter(item => !among(item, theirs));
-    const now = mine.find(item => GrowthSameRow(item, was, true)) ||
-      (changed.length === 1 && theirs.filter(item => !among(item, mine)).length === 1 ? changed[0] : null);
+    let now = unchanged.get(was) ||
+      (was.uid && changed.length === 1 && theirs.filter(item => !among(item, mine)).length === 1 ? changed[0] : null), unsure = false;
+    if (!now && !was.uid) [now, unsure] = corrected(was, row);
+    // Only what the target adds has to be kept, also a treatment point or an intake entry of this measurement.
+    unsure &&= !GrowthSameRow(row, was, true) || pointed.has(row.uid);
     const differs = value => value(now) && value(row) && value(now) !== value(row) && value(was) !== value(row);
-    if (now ? differs(BbaLata) || differs(MeasurementComment) : changed.length) {
-      left.add(pairs.get(row)); links.delete(was.uid); links.delete(pairs.get(row).uid);
+    if (now ? differs(BbaLata) || differs(MeasurementComment) || differs(item => item.dateISO || null) || !was.dateISO && row.dateISO && tn(now) !== tn(was) : was.uid && changed.length || unsure) {
+      apart.push(split(pairs.get(row), was)); links.delete(was.uid); links.delete(pairs.get(row).uid);
     } else if (now) {
       if (!now.uid && row.uid) { now.uid = row.uid; MeasurementStudyNumbered(form.advanced, now); }
+      else if (row.uid && row.uid !== now.uid && !was.uid) renamed.set(row.uid, now.uid);
+      if (!was.dateISO && tn(now) === tn(was)) GrowthComplete(now, {dateISO:row.dateISO});
       if (BbaLata(was) === null) GrowthComplete(now, {boneAgeYears:row.boneAgeYears});
       if (!MeasurementComment(was)) GrowthComplete(now, {arrowEnabled:row.arrowEnabled, arrowComment:row.arrowComment});
     }
   });
   const alone = (list, uid) => { const found = list.filter(row => row.uid === uid); return found.length === 1 ? found[0] : null; };
-  const settled = new Set(), apart = [];
+  const settled = new Set();
   for (const row of rows(head)) {
     const was = row.uid && alone(loaded, row.uid), now = was && alone(rows(form), row.uid);
     if (!now || !alone(rows(head), row.uid)) continue;
     settled.add(row);
-    if (!GrowthRejoinRow(now, was, row)) { const {uid, ...copy} = row; apart.push(copy); }
+    if (!GrowthRejoinRow(now, was, row)) { const {uid, ...copy} = split(row, was); apart.push(copy); }
   }
   // The form was corrected to what an older row of the target already says: that is one measurement.
-  for (const row of [...left].filter(item => !item.uid)) {
+  for (const row of [...left, ...apart].filter(item => !item.uid)) {
     const at = entered.findIndex(item => GrowthSameRow(item, row, true));
-    if (at >= 0) { entered.splice(at, 1); left.delete(row); }
+    if (at < 0) continue;
+    entered.splice(at, 1); left.delete(row);
+    if (apart.includes(row)) apart.splice(apart.indexOf(row), 1);
   }
-  const same = new Map([...links].map(([gone, stays]) => ours.has(gone) ? [stays, gone] : [gone, stays]));
+  for (const [row, was] of before) if (JSON.stringify(row) !== was) completed.push({gdzie:'advanced', pomiar:{...row}});
+  const same = new Map([...links].map(([gone, stays]) => ours.has(gone) ? [stays, gone] : [gone, stays]).concat([...renamed]));
   MeasurementStudyRejoined(head, same);
   const result = GrowthRelinked({...head}, same);
   if (rows(head).length) result.advanced = {...head.advanced, data:{...head.advanced.data,
@@ -5468,6 +5598,9 @@ function GrowthRejoin(form, base, head) {
 // target changed goes into the form. False: both changed the same thing differently, so both rows have to stay.
 // A bone age or a comment missing in the target takes nothing away from the form.
 function GrowthRejoinRow(now, was, row) {
+  // A day only added in the target is no conflict with another height or weight entered in the form.
+  const added = !was.dateISO && row.dateISO && (!now.dateISO || now.dateISO === row.dateISO) && tn(row) === tn(was) && tn(now) === tn(was);
+  if (added) return GrowthRejoinRow(Object.assign(now, {dateISO:row.dateISO}), {...was, dateISO:row.dateISO}, row);
   const size = item => JSON.stringify([tn(item), item.height ?? null, item.weight ?? null, item.dateISO || null]);
   const parts = [[size, ['ageMonths','ageYears','height','weight','dateISO']], [BbaLata, ['boneAgeYears']], [MeasurementComment, ['arrowEnabled','arrowComment']]]
     .filter(([value]) => value(row) && value(row) !== value(was) && value(row) !== value(now));
@@ -5476,16 +5609,19 @@ function GrowthRejoinRow(now, was, row) {
   return true;
 }
 function GrowthComplete(kept, row) {
+  if (!kept.dateISO && row.dateISO) kept.dateISO = row.dateISO;
   if (BbaLata(kept) === null && BbaLata(row) !== null) kept.boneAgeYears = BbaLata(row);
   if (!MeasurementComment(kept) && MeasurementComment(row)) Object.assign(kept, {arrowEnabled:row.arrowEnabled, arrowComment:row.arrowComment});
 }
 // The same month, height, weight and day, without any tolerance. A bone age or a comment that only
-// one row has is no difference, unless `exact`. Any other value only one of them has keeps both rows.
-function GrowthSameRow(a, b, exact) {
+// one row has is no difference, unless `exact`. With `oneDay` neither is a day that only one row has.
+// Any other value only one of them has keeps both rows.
+function GrowthSameRow(a, b, exact, oneDay) {
   const own = new Set(['uid','domIndex','ageMonths','ageYears','height','weight','dateISO','boneAgeYears','arrowEnabled','arrowComment','ghSync']);
   const rest = row => JSON.stringify(Object.keys(row).filter(key => !own.has(key) && row[key] != null && row[key] !== '').sort().map(key => [key, row[key]]));
   const agrees = value => value(a) === value(b) || !exact && (!value(a) || !value(b));
-  return tn(a) !== null && tn(a) === tn(b) && Bb4(a, b) && (a.dateISO || null) === (b.dateISO || null) &&
+  return tn(a) !== null && tn(a) === tn(b) && Bb4(a, b) &&
+    ((a.dateISO || null) === (b.dateISO || null) || !!oneDay && (!a.dateISO || !b.dateISO)) &&
     agrees(BbaLata) && agrees(MeasurementComment) && rest(a) === rest(b);
 }
 
@@ -15085,25 +15221,46 @@ function MeasurementMergeVisit(payload, own, other, ours, theirs, stats) {
   };
   const data = (payload.advanced ||= {}).data ||= {}, rows = Array.isArray(data.measurements) ? data.measurements : data.measurements = [];
   const note = advanced?.data?.currentArrowEnabled ? String(advanced.data.currentArrowComment ?? '').trim() : null;
-  const complete = item => {
+  // P-LACZENIE-POMIAROW: the day only this visit has stays, when it is certain. Another day of the same measurement, at its
+  // treatment point, at the kept visit or in either record, leaves it without one.
+  const days = new Set(), complete = (item, key) => {
+    if (day && !MeasurementDay(item[key]) && days.size === 0) item[key] = day;
     if (height !== null && size(item.height) === null) item.height = height;
     if (weight !== null && size(item.weight) === null) item.weight = weight;
   };
   // The old copy of a treatment point is not a measurement: the history and growth velocity read the point.
   const points = new Set((payload.ghTherapyPoints || []).map(point => String(point?.id)));
   const measured = rows.filter(item => item && !(item.ghSync && points.has(String(item.ghId))));
-  const alike = measured.filter(item => same(tn(item), item, MeasurementDay(item.dateISO), BbaLata(item)));
+  // Two different comments are two measurements: neither is dropped.
+  const alike = measured.filter(item => same(tn(item), item, MeasurementDay(item.dateISO), BbaLata(item)) &&
+    !(note && item.arrowEnabled && String(item.arrowComment ?? '').trim() !== note));
   const dated = day && alike.find(item => MeasurementDay(item.dateISO) === day), linked = uid && measured.find(item => item.uid === uid);
-  const visit = payload.user || {}, visitMonth = Bag(visit.age, visit.ageMonths), visitDay = MeasurementDay(visit.measuredAtISO), visitYears = study(ours, visitMonth);
+  const visit = payload.user || {}, visitMonth = Bag(visit.age, visit.ageMonths), visitDay = MeasurementDay(visit.measuredAtISO);
+  if (day) {
+    const equal = item => tn(item) === month && Bb4(item, {height, weight}), uids = new Set(alike.map(item => item.uid).filter(Boolean));
+    for (const item of [...qe(payload.advanced), ...qe(other.advanced)].filter(equal)) days.add(MeasurementDay(item.dateISO));
+    for (const point of payload.ghTherapyPoints || []) if (uids.has(point?.measurementUid) || ownUid && point?.measurementUid === ownUid) days.add(MeasurementDay(point.dateISO));
+    const undated = alike.filter(item => !MeasurementDay(item.dateISO));
+    if (visitMonth === month && Bb4(visit, {height, weight})) {
+      const known = visitDay || payload.visit?.origin === 'explicit' && MeasurementDay(payload.visit.clinicalDateISO);
+      if (known) days.add(known); else undated.push(visit);
+    }
+    if (undated.length > 1) days.add('unsure');
+    days.delete(null); days.delete(day);
+  }
+  const visitYears = study(ours, visitMonth);
   if (uid && uid === ownUid || !linked && same(visitMonth, visit, visitDay, visitYears) && (!dated || day === visitDay)) {
-    if (visitMonth === month) complete(visit);
+    if (visitMonth === month) complete(visit, 'measuredAtISO');
     if (note !== null && !data.currentArrowEnabled) Object.assign(data, {currentArrowEnabled: true, currentArrowComment: note});
     return {uid: ownUid, current: visitMonth === month && visitYears === null && years !== null ? theirs.current : null};
   }
-  const row = linked || dated || alike[0];
+  // A visit without a day joins a measurement with one only when nothing else can be meant.
+  const bare = alike.find(item => !MeasurementDay(item.dateISO)), named = (other.ghTherapyPoints || []).find(point => uid && point?.measurementUid === uid && point.dateISO);
+  const only = alike.length === 1 && measured.filter(item => tn(item) === month && Bb4(item, {height, weight})).length < 2 && !(named && named.dateISO !== alike[0].dateISO);
+  const row = linked || dated || (day ? alike[0] : bare || (only ? alike[0] : null));
   if (row) {
     if (tn(row) === month) {
-      complete(row);
+      complete(row, 'dateISO');
       if (years !== null && (BbaLata(row) === null || linked && !qe(own?.advanced).some(item => item?.uid === uid))) row.boneAgeYears = years;
     }
     if (note !== null && !row.arrowEnabled) Object.assign(row, {arrowEnabled: true, arrowComment: note});
@@ -15123,9 +15280,9 @@ function MeasurementMergeVisit(payload, own, other, ours, theirs, stats) {
 function MeasurementOlder(row) { return !row.uid || /^m-(review|para)-/.test(row.uid); }
 // An older measurement is joined with an equal one, and an identifier given when a measurement was entered or corrected
 // replaces its own. Pairs every measurement of `record` with the joined one, by the same rule and in the same order. The
-// joined one holds the bone age and the comment of both.
+// joined one holds the day, the bone age and the comment of both.
 function MeasurementJoined(payload, record) {
-  const content = row => JSON.stringify([BbaLata(row), MeasurementComment(row), row.uid || '']);
+  const day = row => row.dateISO || null, content = row => JSON.stringify([BbaLata(row), MeasurementComment(row), row.uid || '', day(row) || '']);
   const sorted = list => list.sort((a, b) => content(a) < content(b) ? -1 : 1), rows = sorted([...qe(record?.advanced)]), pairs = new Map();
   for (const row of rows) {
     const same = row.uid && qe(payload.advanced).find(item => item.uid === row.uid);
@@ -15134,10 +15291,10 @@ function MeasurementJoined(payload, record) {
   const taken = new Set(pairs.values()), visit = MeasurementCurrentUid(record);
   // The row of this record's own visit already has its pair there.
   const free = sorted(qe(payload.advanced).filter(row => row.ghSync !== true && !taken.has(row) && !(row.uid && row.uid === visit)));
-  const holds = (item, row) => [BbaLata, MeasurementComment].every(value => !value(row) || value(row) === value(item));
-  for (const exact of [true, false]) for (const ownId of [true, false]) for (const row of rows) {
+  const holds = (item, row) => [BbaLata, MeasurementComment, day].every(value => !value(row) || value(row) === value(item));
+  for (const oneDay of [false, true]) for (const exact of [true, false]) for (const ownId of [true, false]) for (const row of rows) {
     const at = pairs.has(row) || !MeasurementOlder(row) ? -1 :
-      free.findIndex(item => MeasurementOlder(item) !== ownId && GrowthSameRow(item, row, exact) && holds(item, row));
+      free.findIndex(item => MeasurementOlder(item) !== ownId && GrowthSameRow(item, row, exact, oneDay) && holds(item, row));
     if (at >= 0) pairs.set(row, free.splice(at, 1)[0]);
   }
   return pairs;
@@ -15239,18 +15396,18 @@ function MeasurementStudyFollow(payload, group) {
 // it repeats. Called before the rows are replaced. `wZapisie` is the row of the form: the accepted one can have another
 // identifier or age (P-BRAMA-WIEK-DZIEN). The bone age entered for the open visit stays. The lists of `head`, the record
 // in the database, come first: they can name a measurement that has no identifier in the form.
-function MeasurementStudyAccept(payload, items, head) {
+function MeasurementStudyAccept(payload, items, head, base) {
   const opened = MeasurementUseBasic() ? null : BAK_kontekst(payload.advanced);
   const saved = opened && MeasurementStudyKept(payload.advanced, head?.advanced), {current = null, last = null} = saved || {};
-  if (!last && !saved?.undated) return;
+  if (!last && !saved?.undated && !(saved && MeasurementVisitStudied(items, base, head))) return;
   const changes = [], copies = MeasurementStudyCopies(payload);
   for (const {gdzie, rodzaj, pomiar, wZapisie} of items) {
     const row = gdzie === 'advanced' && rodzaj === 'zmieniony' &&
       qe(payload.advanced).find(old => old && old.ghSync !== true && Bb7(old) === Bb7(wZapisie)); // the row replaced below
-    if (!row) continue;
-    const before = MeasurementStudyFacts(payload, row);
+    const before = row ? MeasurementStudyFacts(payload, row) : gdzie === 'advanced' && rodzaj === 'dodany' && MeasurementVisitCorrected(base, pomiar, head);
+    if (!before) continue;
     changes.push({before, after: {month: tn(pomiar), day: pomiar.dateISO || null, uid: pomiar.uid || null,
-      years: BbaLata(pomiar) ?? (BbaLata(row) === null ? before.years : null)}});
+      years: BbaLata(pomiar) ?? (row && BbaLata(row) === null ? before.years : null)}});
   }
   // Two measurements of one month: the one with the same bone age.
   const own = changes.find(({before}) => MeasurementStudyDated(last, before.month) && before.years === last.years);

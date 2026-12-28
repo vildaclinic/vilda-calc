@@ -43,7 +43,7 @@ describe('które badania pojedyncze badanie ocenia po swojemu (strona przeliczni
   });
 
   it('to ten sam warunek, którym przypięcie wyniku pomija zrzut zakresu katalogu (captureLabRange)', () => {
-    const od = html.indexOf('    function captureLabRange(result) {');
+    const od = html.indexOf('    function captureLabRange(result, sample) {');
     const przypiecie = html.slice(od, html.indexOf('\n    }\n', od));
     expect(przypiecie).toContain("if (isPubertySubstance(currentSubstance) || currentSubstance.id === 'amh') return undefined;");
     const rodzaj = html.slice(html.indexOf('    function ownAssessmentKind(substance) {'), html.indexOf('    function readPubertyPatientContext() {'));
@@ -63,7 +63,7 @@ describe('które badania pojedyncze badanie ocenia po swojemu (strona przeliczni
 describe('pacjent dla badania w pakiecie (getPackagePatient strony)', () => {
   // Prawdziwe funkcje strony: getEffectivePatient (pojedyncze badanie) i getPackagePatient (pakiet) oraz
   // rozdzielczość wieku lifespanLegacyAge/lifespanAgeFor z prawdziwym silnikiem VildaLabPuberty.
-  const adapter = html.slice(html.indexOf('    function getEffectivePatient()'), html.indexOf('    var RZYMSKIE'));
+  const adapter = html.slice(html.indexOf('    function getEffectivePatient(sample)'), html.indexOf('    var RZYMSKIE'));
   const wiek = html.slice(html.indexOf('    function lifespanLegacyAge(source)'), html.indexOf('    function lifespanContraindicated(source'));
   const odMetod = html.indexOf('    var METHOD_OPTIONS = {');
   const metody = html.slice(odMetod, html.indexOf('    // ─', odMetod));

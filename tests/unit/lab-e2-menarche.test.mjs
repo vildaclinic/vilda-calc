@@ -620,7 +620,7 @@ function wytnij(od, dokad) {
 }
 
 describe('strona: wiek menarche dociera do silnika (dane pacjenta i pole lokalne)', () => {
-  const adapter = wytnij('    function getEffectivePatient()', '    var RZYMSKIE');
+  const adapter = wytnij('    function getEffectivePatient(sample)', '    var RZYMSKIE');
   const wiek = wytnij('    function lifespanLegacyAge(source)', '    function lifespanContraindicated(source');
   const metody = wytnij('    var METHOD_OPTIONS = {', '    // ─');
   const silnikWieku = loadBrowserScript('vilda_lab_puberty.js');
@@ -797,7 +797,7 @@ describe('strona: krok „Pacjent” — opis, selektor fazy, pole „Wiek menar
     wytnij('    function isPubertySubstance(substance) {', '    function readPubertyPatientContext() {'),
     wytnij('    function stageLabel(stage, kind, current) {', '\n    }\n') + '\n    }\n',
     wytnij('    function lifespanLegacyAge(source)', '    function lifespanContraindicated(source'),
-    wytnij('    function getEffectivePatient()', '    var RZYMSKIE'),
+    wytnij('    function getEffectivePatient(sample)', '    var RZYMSKIE'),
     wytnij('    var RZYMSKIE', '    /**\n     * Renderuje sekcję "Źródła"'),
     wytnij('    function onOverrideChange(event) {', "    if (overrideSexEl) overrideSexEl.addEventListener('change', onOverrideChange);"),
     wytnij('    function resetLocalPatientOverride() {', '\n    }\n') + '\n    }\n',
