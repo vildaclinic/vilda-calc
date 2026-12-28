@@ -3,8 +3,8 @@ import { createHash } from 'node:crypto';
 // P-ODCZYT-PLAN. The outermost public vault layer, applied after P-LACZENIE-POMIAROW: a card read
 // during which the account plan was settled gives the card in the current plan. It used to be
 // refused, and most readers never asked again. A read that serves a write is still refused.
-const base = '07e8584df220535064b60a11a5137de2ebfb55c60b686150fb1c93689a62a2ab';
-const integrated = '41e0386764cab15c3c01f48c2d8fe897267f4e1c1a9ab83b5116bd8249c7d173';
+const base = 'dd9cf1123facc3fdbd299cbbcae9813810780d0d50409249c63ae7c896c99dcb';
+const integrated = 'afb4fd5254d6588db7cd28b490fe371ccf8803e28ec1940bd9ab2d4329872512';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const marker = 'P-ODCZYT-PLAN';
 const edits = [

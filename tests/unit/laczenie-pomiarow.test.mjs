@@ -519,6 +519,8 @@ describe('P-LACZENIE-POMIAROW • punkty leczenia, spożycie i bieżący pomiar 
       const { rows } = await polaczW(zDniami(), karta([{ ...W, boneAgeYears: 8 }], pozniej));
       expect(rows).toContain('-/8');
       expect((await polaczW(karta([{ ...W, boneAgeYears: 8 }], pozniej), zDniami({ dobISO: '2015-02-10' }))).rows).toContain('-/8');
+      // Także wtedy, gdy ma własny identyfikator.
+      expect((await polaczW(zDniami(), karta([{ ...W, uid: 'm-00', boneAgeYears: 8 }], pozniej))).rows).toContain('-/8');
     });
 
     const zWiekiem = { boneAgeYears: 8, boneAgeContext: { version: 1, current: { years: 8, atAgeMonths: 138, dateISO: null, source: 'measured', id: 'b1' }, last: null } };
