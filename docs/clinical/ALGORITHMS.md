@@ -62094,10 +62094,23 @@ bezpośrednio.
   pola (np. „Zalecenia dietetyczne”, „Dodaj termin”, zapisana notatka). Przy
   pierwszym kliknięciu, klawiszu lub wpisie w oknie strona zapamiętuje stan pól
   i porównuje z nim późniejsze zmiany. Przywrócona wartość nie jest zmianą.
-  W „Zaleceniach dietetycznych” i „Zaawansowanych obliczeniach wzrostowych”
-  liczą się niezastosowane dane, także usunięty wiersz pomiaru, tak samo jak
-  przy zamykaniu tych okien. W Karcie, kalkulatorach i na wykresach listy tylko
-  przełączają widok, więc liczy się tam sam tekst.
+  W Karcie i na wykresach listy tylko przełączają widok, więc liczy się tam sam
+  tekst.
+- Okno, które przy zamykaniu samo pyta o niezapisane zmiany, stosuje przy
+  wylogowaniu ten sam warunek. Tak działają: narzędzia Gabinetu (ciśnienie,
+  oddechy, obwody, posiłki, „Pomiary” w Spożyciu i pozostałe), „Zalecenia
+  dietetyczne”, „Zaawansowane obliczenia wzrostowe” (także usunięty wiersz
+  pomiaru), „Siatki centylowe”, dane okołoporodowe i pokwitaniowe, punkty GH,
+  rozpoznania i terapie w „Leczeniu” oraz „Moje szablony” w każdym kroku
+  kreatora.
+- Własny warunek mają też: epikryza (wpis z dowolnego kroku), kreator pakietu
+  badań, edytor adnotacji siatek i nazwa grupy pacjentów. W DocPro liczy się
+  wpisany, ale niedodany punkt leczenia GH, otyłości lub bisfosfonianem.
+- Korekta pomiaru w historii Karty i wpis w dzienniku leczenia otyłości
+  zamykają się bez pytania, ale przy wylogowaniu zmiana w nich pyta.
+- Poza tymi oknami zmiana zrobiona samym przyciskiem, bez pola, nie jest
+  wykrywana. Wartości wpisane tylko do kalkulatora, który nie należy do karty
+  pacjenta (np. dawkowanie antybiotyku), nie są niezapisaną zmianą.
 - Szybka ścieżka w trakcie zapisu albo z niepotwierdzonym zapisem rozpoznania ma
   okno „Nie można jeszcze potwierdzić zapisu”, bo karta pacjenta już powstaje.
 - Blokada sejfu zamyka otwarte pytanie bez wyboru. Pytanie niczego nie zapisuje
@@ -62107,13 +62120,19 @@ bezpośrednio.
 
 **Pliki.** `vilda_unsaved_guard.js` (`signOut`), `vilda_shell.js`
 (`getSignOutSource`), `vilda_chrome.js` (`Cm_signOut`, a `Cm_touchEditor`
-zapamiętuje stan pól okna edycji), `vilda_home_diet.js` i `vilda_home_growth.js`
-(`vildaUnsaved`). Strony bez strażnika wczytują go przy kliknięciu; gdy się nie
+zapamiętuje stan pól okna edycji). Funkcję `vildaUnsaved` podają na swoim
+elemencie: `vilda_home_tools.js`, `vilda_home_diet.js`, `vilda_home_growth.js`,
+`vilda_home_growth_charts.js`, `vilda_home_perinatal.js`, `vilda_home_workspace.js`,
+`vilda_patient_treatment_ui.js`, `vilda_gh_punkty_karta.js`, `vilda_auth_ui.js`,
+`vilda_care_templates.js`, `vilda_publication_creator.js`, `vilda_patients_list.js`,
+`vilda_epicrisis_ui.js`, `vilda_lab_packages.js`, `gh_therapy_monitor.js`,
+`obesity_therapy_monitor.js` i `bisphos_therapy_monitor.js`. Strony bez strażnika wczytują go przy kliknięciu; gdy się nie
 wczyta w 4 s (np. bez internetu), o niezapisane albo niepewne dane pyta samo
 okno przeglądarki.
 
 **Testy.** `tests/unit/wyloguj-pytanie.test.mjs`,
-`tests/e2e/wyloguj-pytanie.spec.mjs` i, dla telefonu,
+`tests/e2e/wyloguj-pytanie.spec.mjs`, `tests/e2e/wyloguj-pytanie-okna.spec.mjs`
+(okna edycji: po zmianie i otwarte bez zmian) i, dla telefonu,
 `tests/e2e/wyloguj-pytanie-mobile.spec.mjs`. Przypadek: fikcyjna Lena, zapisana masa
 29,5 kg, wpisana 31,5 kg. Zapis daje w kartotece 31,5 kg, odrzucenie i blokada po
 bezczynności 29,5 kg. W „Komputer w pracy” 31,5 kg jest po ponownym zalogowaniu

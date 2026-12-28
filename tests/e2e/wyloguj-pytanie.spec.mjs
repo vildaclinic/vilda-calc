@@ -1,30 +1,19 @@
 import { expect, test } from '@playwright/test';
 import { utworzAtrapeWorkera } from '../support/atrapa-workera-sync.mjs';
 import { podlaczAtrapeDoKontekstu } from '../support/atrapa-workera-route.mjs';
-import { createFictionalAccount, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalAccount, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { signIn } from '../support/bezczynnosc-karta.mjs';
-import { openAnonymousForm, openPatientOverview, runCardAction } from '../support/gabinet-visit-navigation.mjs';
-import { clickSignOut, signOutQuestion } from '../support/wylogowanie.mjs';
+import { openAnonymousForm } from '../support/gabinet-visit-navigation.mjs';
+import { SAVED, addPatient, clickSignOut, expectEditorQuestion, expectSignedOut, openSavedVisit, signOutQuestion, unlocked } from '../support/wylogowanie.mjs';
 
 // P-WYLOGUJ-PYTANIE (decyzja właściciela 2026-12-23): „Wyloguj się” pyta o niezapisane zmiany,
 // a automatyczna blokada po bezczynności nie pyta. Wyłącznie fikcyjne konto i fikcyjna pacjentka.
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', actionTimeout: 20_000 });
 test.setTimeout(120_000);
 
-const SAVED = 29.5, TYPED = '31.5';
+const TYPED = '31.5';
 const SAVE = 'Zapisz i wyloguj się', DISCARD = 'Odrzuć zmiany i wyloguj się';
 
-async function addPatient(frame, weight = SAVED) {
-  return frame.evaluate(async record => {
-    record.visit = window.VildaVisitContext.create({ clinicalDateISO: record.user.measuredAtISO });
-    return (await window.VildaVault.savePatient(record, { dedup: false })).patientId;
-  }, (() => {
-    const record = fictionalPatient({ firstName: 'Lena', sex: 'F', age: 11, height: 138, weight });
-    delete record.chartCreator;
-    record.advanced.data.measurements = [{ ageMonths: 96, height: 126, weight: 24 }, { ageMonths: 120, height: 134, weight: 27.5 }];
-    return record;
-  })());
-}
 async function typeWeight(page, frame, value = TYPED) {
   await frame.locator('#weight').click({ clickCount: 3 });
   await page.keyboard.type(value);
@@ -35,25 +24,6 @@ async function typeWeight(page, frame, value = TYPED) {
 async function openVisit(page) {
   const frame = await createFictionalAccount(page, { shell: true, pro: true });
   return openSavedVisit(frame);
-}
-async function openSavedVisit(frame, weight = SAVED) {
-  const id = await addPatient(frame, weight);
-  await openPatientOverview(frame, id);
-  await runCardAction(frame, 'edit');
-  // Karta wczytuje korektę w tle. Dopiero potem formularz i znacznik zapisu dotyczą otwartej wizyty.
-  await expect.poll(() => frame.evaluate(patientId => { const now = window.VildaHomeEncounter.state(patientId); return !now.busy && now.mode; }, id)).toBe('edit');
-  await expect(frame.locator('#weight')).toHaveValue(String(weight));
-  await expect.poll(() => frame.evaluate(() => { const now = window.VildaSaveStatusIndicator.getCurrentDecision(); return now.ready && now.state; })).toBe('saved');
-  return { frame, id };
-}
-const unlocked = page => page.evaluate(() => window.VildaVault?.isUnlocked() === true);
-async function expectSignedOut(page) {
-  await expect(page.locator('.vilda-auth-login:visible, .vilda-auth-screen:visible').first()).toBeVisible({ timeout: 20_000 });
-  await expect.poll(() => unlocked(page).catch(() => null)).toBe(false);
-  // Żadnych danych pacjentki w pamięci przeglądarki: ani jawnych, ani odłożonych na później.
-  // Dwukropek przed „31.5” to sekundy w znaczniku czasu, a nie masa.
-  expect(await page.evaluate(() => [sessionStorage, localStorage].flatMap(store => Object.keys(store)
-    .filter(key => /Fikcyjny|Lena|(?<![\d:])31[.,]5(?!\d)/.test(store.getItem(key)) || /vildaCurrentPatientId|vildaMainSessionV1|vilda-save-ref-v1/.test(key) && store.getItem(key))))).toEqual([]);
 }
 async function savedWeights(page) {
   await signIn(page);
@@ -225,15 +195,6 @@ test('Okno edycji: wybór z samej listy pyta, a okno otwarte bez zmian nie', asy
 });
 
 // Aplikacja wypełnia te okna po otwarciu: samo otwarcie nie jest pracą lekarza, a jego zmiana jest.
-async function expectEditorQuestion(page) {
-  await clickSignOut(page);
-  const question = signOutQuestion(page);
-  await expect(question).toHaveAccessibleName('Wylogować się bez zapisania?');
-  await expect(question).toContainText('zmiany w otwartym oknie edycji');
-  await question.getByRole('button', { name: 'Wróć', exact: true }).click();
-  await expect(question).toBeHidden();
-  expect(await unlocked(page)).toBe(true);
-}
 for (const [name, weight] of [['prawidłowa masa', SAVED], ['nadmiar masy', 52]]) {
   test(`„Zalecenia dietetyczne” (${name}): zmiana PAL pyta, a okno otwarte bez zmian nie`, async ({ page }) => {
     page.on('dialog', dialog => dialog.accept().catch(() => {}));

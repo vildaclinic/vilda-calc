@@ -4148,6 +4148,7 @@
     dialog.id = 'vhomeGhPointDialog';
     dialog.setAttribute('aria-modal', 'true');
     o.dialog = dialog;
+    dialog.vildaUnsaved = function () { return niezapisane(o); };
     zbudujOkno(o);
     var sygnal = { signal: o.abort.signal };
     dialog.addEventListener('cancel', function (event) { event.preventDefault(); prosbaZamkniecia(o); }, sygnal);
@@ -4246,6 +4247,7 @@
     dialog.id = 'vhomeGhPointDialog';
     dialog.setAttribute('aria-modal', 'true');
     o.dialog = dialog;
+    dialog.vildaUnsaved = function () { return niezapisane(o); };
     zbudujOknoZmiany(o);
     var sygnal = { signal: o.abort.signal };
     dialog.addEventListener('cancel', function (event) { event.preventDefault(); prosbaZamkniecia(o); }, sygnal);
@@ -4307,6 +4309,7 @@
     dialog.id = 'vhomeGhPointDialog';
     dialog.setAttribute('aria-modal', 'true');
     o.dialog = dialog;
+    dialog.vildaUnsaved = function () { return niezapisane(o); };
     zbudujOknoLaczenia(o);
     var sygnal = { signal: o.abort.signal };
     dialog.addEventListener('cancel', function (event) { event.preventDefault(); prosbaZamkniecia(o); }, sygnal);
@@ -4579,6 +4582,7 @@
     dialog.id = 'vhomeGhPointDialog';
     dialog.setAttribute('aria-modal', 'true');
     o.dialog = dialog;
+    dialog.vildaUnsaved = function () { return niezapisane(o); };
     zbudujOknoKursu(o);
     var sygnal = { signal: o.abort.signal };
     dialog.addEventListener('cancel', function (event) { event.preventDefault(); prosbaZamkniecia(o); }, sygnal);
@@ -7240,6 +7244,10 @@
   w.addEventListener('input', przechwytPol, true);
   w.addEventListener('change', przechwytPol, true);
 
+  // P-WYLOGUJ-PYTANIE: „Wyloguj się” pyta jak prosbaZamkniecia. Zmiany czekające na zapis wizyty też jeszcze nie są w karcie.
+  function niezapisane(o) {
+    return !o.zamkniete && !!(o.dirty || o.zapisywanie && !o.czekaNaDane || o.K.kanal === 'wizyta' && o.zmiany && o.zmiany.length);
+  }
   function prosbaZamkniecia(o) {
     if (!o || o.zamkniete) return true;
     // W czasie zapisu — nie; w czasie samego odczytu danych okna (poDanychOkna, o.czekaNaDane) — tak.

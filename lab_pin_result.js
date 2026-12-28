@@ -705,8 +705,8 @@ function PpStart() {
 // Stan przycisku „Przypięto” ma opóźnienie. Sprawdzamy bieżący wpis i ostatni
 // potwierdzony odczyt karty tego pacjenta, bez wywoływania sejfu ani zmiany pól.
 a.VildaLabPinResult.isSaving = function () { return !!A.inFlight; };
-a.VildaLabPinResult.readClearState = function () {
-  if (!PpState.clearReady || A.inFlight || u("labPinOverlay")) return "busy";
+a.VildaLabPinResult.readClearState = function (signOut) {
+  if (!PpState.clearReady || A.inFlight || signOut !== true && u("labPinOverlay")) return "busy";
   var field = u("labValue");
   if (!field || typeof a.VildaLabConverterRuntime?.captureMeasurement !== "function") return "busy";
   if (!field.value.trim()) return "ready";

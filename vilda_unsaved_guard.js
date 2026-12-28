@@ -283,13 +283,14 @@ function VildaGuardFieldChanged(field, view) {
   return field.value !== opened && !!(field.value.trim() || !view && String(opened).trim());
 }
 // Otwarte okno edycji (notatka, termin, rozpoznanie) ma własny zapis. Okno, w którym lekarz niczego jeszcze
-// nie dotknął, nie jest pracą. Okno, które samo zna swój stan (vildaUnsaved), odpowiada za siebie.
+// nie dotknął, nie jest pracą. Okno, które samo zna swój stan (vildaUnsaved), odpowiada za siebie: tak samo jak
+// przy własnym zamykaniu. Dotyczy to zwłaszcza pól w ramce okna i kroków rysowanych od nowa.
 function VildaGuardOpenEditor() {
   var windows = [f];
   try { f.document.querySelectorAll("#appPanes iframe.app-pane").forEach(function (frame) { windows.push(frame.contentWindow); }); } catch (_) {}
   return windows.some(function (win) {
     try {
-      if (win.document.querySelector('[data-pne-dirty="1"]') || win.VildaHomePatientNative?.hasOpenInlineEditor?.()) return true;
+      if (win.document.querySelector('[data-pne-dirty="1"]')) return true;
       var editors = win.VildaChrome.editors;
       return Array.from(win.document.querySelectorAll(editors)).some(function (editor) {
         if (editor.closest("[hidden],.vug-backdrop")) return false;
@@ -367,7 +368,7 @@ function VildaGuardSignOutWork() {
   work.editor = VildaGuardOpenEditor();
   try {
     // Sam przelicznik jednostek bez pacjenta nie jest niezapisaną pracą.
-    var lab = !f.sessionStorage.getItem("vildaCurrentPatientId") ? "ready" : shell ? shell.getLabClearState() : f.VildaLabClearState?.read?.();
+    var lab = !f.sessionStorage.getItem("vildaCurrentPatientId") ? "ready" : shell ? shell.getLabClearState(true) : f.VildaLabClearState?.read?.(true);
     work.lab = lab === "pending";
     if (lab === "busy") { pending = true; if (!k(work.state) && !work.plan) work.uncertain = true; }
   } catch (_) { work.uncertain = !k(work.state) && !work.plan; }

@@ -1322,10 +1322,10 @@ function Sm_labVisitRenewing(win){
 }
 // Start may load Lab speculatively. Its initialization cannot represent an
 // unfinished measurement until the user has actually opened this pane.
-function Sm_labClearState(){
+function Sm_labClearState(signOut){
   const entry=l.lab;
   if(!entry?.wasActive)return "ready";
-  return Gp_w("lab")?.VildaLabClearState?.read()||"busy";
+  return Gp_w("lab")?.VildaLabClearState?.read(signOut)||"busy";
 }
 // Tylko rzeczywisty zapis musi zatrzymać nawigację. Szkic i otwarty
 // formularz przypięcia wolno zostawić w tle, ale nie porzucić przy zmianie karty.

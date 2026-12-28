@@ -8,6 +8,10 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 function lekkiDokument() {
   const doc = atrapaDokumentu();
   doc.head = doc.documentElement.insertBefore(doc.createElement('head'), doc.body);
+  // Atrapa nie zdejmuje słuchaczy, więc zdjęty słuchacz przestaje tu odpowiadać.
+  const zdjete = new Set(), dodaj = doc.addEventListener;
+  doc.addEventListener = (typ, fn) => dodaj(typ, event => { if (!zdjete.has(fn)) fn(event); });
+  doc.removeEventListener = (typ, fn) => { zdjete.add(fn); };
   doc.createTextNode = value => { const span = doc.createElement('span'); span.textContent = value; return span; };
   // Dokument atrapy nie zna list selektorów: ramki powłoki i otwarte edytory test podaje wprost.
   doc.edytory = [];
@@ -569,6 +573,28 @@ describe('P-WYLOGUJ-PYTANIE — inne niezapisane rzeczy', () => {
     const karta = srodowisko({ stan: 'saved' }), zewnetrzne = okno(karta, [{}]);
     karta.ruch('pointerdown', zewnetrzne.pola[0]); zewnetrzne.dodaj({ value: 'Fikcyjna zapisana notatka', okno: {} });
     expect(pytaTeraz(karta)).toBe(false);
+  });
+
+  // Okno bez elementu <dialog> strażnik zna tylko z listy, więc nazwa z listy musi istnieć w kodzie okna.
+  it.each([
+    ['vilda_auth_ui.js', '.vilda-quick-measure-overlay'], ['vilda_auth_ui.js', '.vilda-kr-nakladka'], ['vilda_auth_ui.js', '.vb22-reminder-form'],
+    ['vilda_auth_ui.js', '.vilda-patient-note-editor-overlay'], ['vilda_auth_ui.js', '.vilda-pl-overlay'], ['vilda_cykle_leczenia.js', '.vdo-dialog'],
+    ['vilda_patients_list.js', '.pt-group-form'], ['vilda_publication_creator.js', '.pubc-edytor'], ['vilda_epicrisis_ui.js', '#vilda-epicrisis-overlay'],
+    ['gh_igf_therapy.js', '#tzGhVisitOverlay'], ['vilda_gh_punkt_z_wiersza.js', '#ghZWierszaPanel'], ['lab_pin_result.js', '#labPinOverlay'], ['vilda_lab_packages.js', '#labPkgCreator'], ['vilda_terminarz.js', '#tzSchedOverlay'],
+    ['obesity_therapy_monitor.js', '#obesityMonitorSection'], ['bisphos_therapy_monitor.js', '#bisphosMonitorSection'],
+  ])('%s: okno %s jest na liście okien edycji', (plik, okno) => {
+    expect(oknaStrony().lista.split(',')).toContain(okno);
+    expect(fs.readFileSync(new URL(`../../${plik}`, import.meta.url), 'utf8')).toMatch(new RegExp(`(?<![\\w-])${okno.slice(1)}(?![\\w-])`));
+  });
+
+  it('samo otwarte okno Karty nie jest niezapisaną pracą, a o wyniki pyta tak samo przy otwartym kreatorze pakietu', () => {
+    const h = srodowisko({ stan: 'saved', pamiec: pacjent, powloka: win => ({ win, visible: true, klirens: null, save: null }) });
+    const lab = h.win.VildaShell.getLabClearState = vi.fn(() => 'ready');
+    h.win.VildaHomePatientNative = { hasOpenInlineEditor: () => true };
+    expect(pytaTeraz(h)).toBe(false);
+    expect(h.wynik.wyloguj).toHaveBeenCalledTimes(1);
+    expect(lab.mock.calls.length).toBeGreaterThan(0);
+    expect(lab.mock.calls.every(([wylogowanie]) => wylogowanie === true)).toBe(true);
   });
 
   it('notatka pacjenta sama oznacza niezapisaną treść', () => {

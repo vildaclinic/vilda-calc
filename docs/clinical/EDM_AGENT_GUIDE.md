@@ -423,6 +423,11 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     czekało. Pytanie nie może zablokować wylogowania ani zostawić danych pacjenta
     w pamięci przeglądarki. Nową drogę wylogowania wybieraną przez lekarza prowadź
     przez `VildaUnsavedGuard.signOut`, a wymuszoną wprost przez sejf.
+    Zasada dla okien jest jedna: wylogowanie pyta wtedy, gdy zamknięcie okna
+    pytałoby o niezapisane zmiany, a otwarcie bez zmian nie pyta. Nowe okno
+    z własnym pytaniem daje na swoim elemencie funkcję `vildaUnsaved` z tych
+    samych warunków. Okno bez niej musi być elementem `<dialog>` albo stać na
+    liście `VildaChrome.editors`. Dodaj test w obu kierunkach.
     Szczegóły: P-WYLOGUJ-PYTANIE.
 
 ## 3. Reguły do brania pod uwagę
