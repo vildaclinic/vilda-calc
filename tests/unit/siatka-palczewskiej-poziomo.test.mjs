@@ -201,7 +201,7 @@ describe('P-PAL-POZIOM: składanie strony A4 poziomo', () => {
     expect(rodzice.every((c) => c[3] === 240)).toBe(true);
     expect(rodzice[2][2], 'MPH zaczyna się nad lewą kolumną').toBeLessThan(L.GEOMETRY.weightX);
     // Jedna stopka (dwa fragmenty: tekst i pogrubiona domena).
-    expect(teksty.filter((c) => c[1] === 'Siatkę centylową wygenerowano ze strony')).toHaveLength(1);
+    expect(teksty.filter((c) => c[1] === 'Siatkę centylową wygenerowano w aplikacji')).toHaveLength(1);
     expect(teksty.filter((c) => c[1] === ` ${etykieta}`)).toHaveLength(1);
     // Nagłówek po wykresach: białe tło wykresów nie przykrywa liter nagłówka.
     const ostatniObraz = calls.map((c) => c[0]).lastIndexOf('drawImage');

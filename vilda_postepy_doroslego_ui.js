@@ -891,7 +891,7 @@
         + 'wy\u015blesz mailem albo wydrukujesz. Okna druku przegl\u0105darki nie ma w trybie aplikacji.';
     } else if (m.drogaZapisu === 'brak') {
       podpowiedz = 'Ta przegl\u0105darka nie pozwala zapisa\u0107 pliku z poziomu aplikacji. '
-        + 'Otw\u00f3rz Vild\u0119 w Safari albo Chrome, tam wydruk zadzia\u0142a.';
+        + 'Otw\u00f3rz aplikacj\u0119 w Safari albo Chrome, tam wydruk zadzia\u0142a.';
     } else {
       podpowiedz = 'PDF zapisze si\u0119 jako plik. \u201eDrukuj\u201d otwiera okno druku przegl\u0105darki, '
         + 'w kt\u00f3rym mo\u017cesz te\u017c wybra\u0107 \u201eZapisz jako PDF\u201d.';
