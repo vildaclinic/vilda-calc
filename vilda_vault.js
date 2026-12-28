@@ -5433,12 +5433,13 @@ function GrowthRejoin(form, base, head) {
     if (now ? differs(BbaLata) || differs(MeasurementComment) : changed.length) {
       left.add(pairs.get(row)); links.delete(was.uid); links.delete(pairs.get(row).uid);
     } else if (now) {
-      if (!now.uid && row.uid) now.uid = row.uid;
+      if (!now.uid && row.uid) { now.uid = row.uid; MeasurementStudyNumbered(form.advanced, now); }
       if (BbaLata(was) === null) GrowthComplete(now, {boneAgeYears:row.boneAgeYears});
       if (!MeasurementComment(was)) GrowthComplete(now, {arrowEnabled:row.arrowEnabled, arrowComment:row.arrowComment});
     }
   });
   const same = new Map([...links].map(([gone, stays]) => ours.has(gone) ? [stays, gone] : [gone, stays]));
+  MeasurementStudyRejoined(head, same);
   const result = GrowthRelinked({...head}, same);
   if (rows(head).length) result.advanced = {...head.advanced, data:{...head.advanced.data,
     measurements:head.advanced.data.measurements.filter(row => !row || row.ghSync === true || left.has(row) || ours.has(row.uid))}};
@@ -14998,9 +14999,27 @@ function MeasurementStudyCurrent(payload, copies) {
 function MeasurementStudyCopies(payload) {
   return MeasurementStudies(payload)?.kopie ?? null;
 }
+// A form left open on a merged card (P-LACZENIE-POMIAROW, GrowthRejoin): a measurement of one of them takes the identifier of
+// the other. An entry of the form with the month alone gets it too, and the entries of the record follow `same` ([old, new]).
+const MeasurementRejoined = new WeakMap();
+const MeasurementStudyLists = advanced => [...new Set([advanced?.boneAgeContext, advanced?.data?.boneAgeContext])]
+  .flatMap(context => context?.undated || []).flatMap(study => ['named', 'first', 'copies'].map(name => ({years: study.years, list: study[name] || []})));
+function MeasurementStudyNumbered(advanced, row) {
+  for (const {years, list} of MeasurementStudyLists(advanced)) {
+    const own = years === BbaLata(row) && !list.some(item => item.uid === row.uid) && list.find(item => !item.uid && item.atAgeMonths === tn(row));
+    if (own) list.push({...own, uid: row.uid});
+  }
+}
+function MeasurementStudyRejoined(head, same) {
+  if (!same.size || !head.advanced) return;
+  const advanced = JSON.parse(JSON.stringify(head.advanced));
+  for (const {list} of MeasurementStudyLists(advanced)) for (const item of list) if (same.has(item.uid)) item.uid = same.get(item.uid);
+  MeasurementRejoined.set(head.advanced, advanced);
+}
 // A visit opened before another device named a measurement, or saved by an older version of the app, does not hold those
 // markers. They stay with the patient, as the measurements themselves do. `advanced`, `saved`: the form and the record.
 function MeasurementStudyKept(advanced, saved) {
+  saved = MeasurementRejoined.get(saved) || saved;
   const rule = v.VildaTempoWzrastania, context = BAK_kontekst(advanced), stored = BAK_kontekst(saved);
   const rows = source => qe(source).filter(row => row && row.ghSync !== true).map(row => ({years: BbaLata(row), uid: row.uid || null,
     atAgeMonths: tn(row), height: row.height ?? null, weight: row.weight ?? null}));
@@ -15074,7 +15093,9 @@ function MeasurementJoined(payload, record) {
     const same = row.uid && qe(payload.advanced).find(item => item.uid === row.uid);
     if (same) pairs.set(row, same);
   }
-  const taken = new Set(pairs.values()), free = sorted(qe(payload.advanced).filter(row => row.ghSync !== true && !taken.has(row)));
+  const taken = new Set(pairs.values()), visit = MeasurementCurrentUid(record);
+  // The row of this record's own visit already has its pair there.
+  const free = sorted(qe(payload.advanced).filter(row => row.ghSync !== true && !taken.has(row) && !(row.uid && row.uid === visit)));
   const holds = (item, row) => [BbaLata, MeasurementComment].every(value => !value(row) || value(row) === value(item));
   for (const exact of [true, false]) for (const ownId of [true, false]) for (const row of rows) {
     const at = pairs.has(row) || !MeasurementOlder(row) ? -1 :

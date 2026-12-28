@@ -11,10 +11,11 @@ const manifest = JSON.parse(read('runtime/clinical-workspace-v1/manifest.json'))
 const native = source => source.slice(source.indexOf('BEGIN VILDA CLINICAL WORKSPACE NATIVE V1'),
   source.indexOf('END VILDA CLINICAL WORKSPACE NATIVE V1'));
 // Miejsca, których ta warstwa nie zmienia: pary punkt–wiersz, wiersz dla wieku kostnego, bramka zapisu, kontekst
-// i łączenie takich samych pomiarów. W `BbaWizyta` zmienia jeden wiersz: wynik usunięty z wizyty zostaje usunięty.
+// i łączenie takich samych pomiarów (w `GrowthRejoin` dochodzą dwa wywołania). W `BbaWizyta` zmienia jeden wiersz: wynik usunięty z wizyty zostaje usunięty.
 const between = (source, from, to) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
 const untouched = source => [['  function tempoMeasurements(', '  function boneAgeRow('], ['  function boneAgeRow(', '\n  }\n'],
-  ['function BbaLata(', 'function BbaWizyta('], ['function BAK_kontekst(', '\n}\n'], ['/* P-LACZENIE-POMIAROW', 'function VisitAssertExpected(']]
+  ['function BbaLata(', 'function BbaWizyta('], ['function BAK_kontekst(', '\n}\n'], ['/* P-LACZENIE-POMIAROW', 'function GrowthRejoin('],
+  ['function GrowthComplete(', 'function VisitAssertExpected(']]
   .map(([from, to]) => between(source, from, to));
 
 describe('P-WIEK-KOSTNY-ODCZYT • warstwa sejfu nad P-LACZENIE-POMIAROW', () => {
@@ -34,6 +35,9 @@ describe('P-WIEK-KOSTNY-ODCZYT • warstwa sejfu nad P-LACZENIE-POMIAROW', () =>
     const parts = untouched(vault);
     for (const part of parts) expect(part.length).toBeGreaterThan(100);
     expect(parts).toEqual(untouched(restoreBoneAgeReadVaultBaseline(vault)));
+    const rejoin = source => between(source, 'function GrowthRejoin(', 'function GrowthComplete(');
+    expect(rejoin(vault).replace('{ now.uid = row.uid; MeasurementStudyNumbered(form.advanced, now); }', 'now.uid = row.uid;')
+      .replace('  MeasurementStudyRejoined(head, same);\n', '')).toBe(rejoin(restoreBoneAgeReadVaultBaseline(vault)));
   });
 
   it('łańcuch warstw zdejmuje ją pierwszą i nakłada ostatnią', () => {

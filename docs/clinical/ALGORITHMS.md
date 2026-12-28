@@ -16473,7 +16473,9 @@ pierwszeństwo przed innym pomiarem z tego samego miesiąca.
   pomiary” nadaje im w każdej karcie inny identyfikator, a po scaleniu zostaje
   jeden: z karty docelowej, a gdy ona go nie ma, z drugiej. Dawny pomiar łączy się
   też z taką samą kopią, która dostała numer przy wpisaniu lub poprawce, i zostaje
-  z jej numerem. Dwa takie numery to dwa pomiary, każdy ze swoją wartością. Spis kopii
+  z jej numerem. Dwa takie numery to dwa pomiary, każdy ze swoją wartością. Spisy
+  i wskazanie idą za numerem także wtedy, gdy zapisuje się formularz otwarty przed
+  scaleniem (P-ZAPIS-USUNIETEJ). Spis kopii
   i wskazanie lekarza z obu kart przechodzą na ten identyfikator, także gdy karta
   zapisała je samym miesiącem. Dotyczy to pomiaru, przy którym liczba nadal stoi,
   także tylko w jego punkcie GH. Gdy lekarz w jednej z kart skasował ją, poprawił

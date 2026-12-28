@@ -650,7 +650,7 @@
   // może być jedynym śladem tego pomiaru, więc wskazanie obejmuje też jego.
   function wskaz(z, p) {
     dopiszPomiar(z.named, p);
-    if (p.uid) (z.copies || []).forEach(function (k) {
+    (z.copies || []).forEach(function (k) {
       if (k.uid && k.uid.indexOf('gh-') === 0 && k.atAgeMonths != null && k.atAgeMonths === miesiacBadania(p.atAgeMonths)) dopiszPomiar(z.named, k);
     });
   }
@@ -811,14 +811,17 @@
     }
     function pasuje(p, k) {
       if (p.stracony) return !!k.uid && p.stracony.jego.indexOf(k.uid) >= 0 || p.atAgeMonths === k.atAgeMonths && dawnyPomiar(k) && p.stracony.inne.indexOf(k.uid) < 0;
-      return p.uid ? p.uid === k.uid || (k.punkty || []).indexOf(p.uid) >= 0 : p.atAgeMonths != null && p.atAgeMonths === k.atAgeMonths && (p.oprocz || []).indexOf(k.uid || null) < 0;
+      return p.uid ? p.uid === k.uid || (k.punkty || []).indexOf(p.uid) >= 0 : p.atAgeMonths != null && p.atAgeMonths === k.atAgeMonths && (p.oprocz || []).indexOf(k.uid || null) < 0 &&
+        (!p.nasze || dawnyPomiar(k) || p.nasze.indexOf(k.uid) >= 0);
     }
     function jest(spis, k) { return (spis || []).some(function (p) { return pasuje(p, k); }); }
     // Listy karty przed połączeniem. Dawny pomiar ma w drugiej karcie inny numer, więc wpis z samym miesiącem dostaje numer
     // pomiaru, przy którym ta liczba stoi. Wpis dawnego pomiaru, przy którym już nie stoi (lekarz ją skasował, poprawił albo
     // usunął pomiar), jest `stracony`: także wskazany przez lekarza staje się kopią. Druga karta może mieć ten pomiar po
     // staremu, a `inne` to pozostałe wiersze tej karty, którymi na pewno nie jest.
+    // Sam miesiąc nie obejmuje pomiaru, który ma własny numer z wpisania lub poprawki, a karta z tym wpisem go nie zna (`nasze`).
     function zeStraconymi(z, pomiary, naszPomiar, numery) {
+      var nasze = numery.map(function (x) { return x.nasz; });
       var stoi = pomiary.filter(function (x) { return x.lata === z.years; }), listy = [z.named, z.first || [], z.copies || []];
       var znane = [].concat.apply([], listy).map(function (p) { return p.uid; }).filter(Boolean);
       function wpisy(lista) {
@@ -845,6 +848,9 @@
       var named = wpisy(z.named), wynik = Object.assign({}, z, { named: named.filter(function (p) { return !p.stracony || !wskazanyPrzezLekarza(p); }) });
       if (z.first) wynik.first = wpisy(z.first);
       if (z.copies) wynik.copies = wpisy(z.copies).concat(named.filter(function (p) { return p.stracony && wskazanyPrzezLekarza(p); }));
+      ['named', 'first', 'copies'].forEach(function (nazwa) {
+        if (wynik[nazwa]) wynik[nazwa] = wynik[nazwa].map(function (p) { return p.uid || p.stracony ? p : Object.assign({}, p, { nasze: nasze }); });
+      });
       return wynik;
     }
     // Kopia według karty `s`, którą druga karta ma jako badanie: zna inny wynik sprzed tego pomiaru, a po jego źródle w karcie `s`.

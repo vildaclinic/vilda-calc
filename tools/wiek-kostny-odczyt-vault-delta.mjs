@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 // chart, or accepted from the database when a visit is saved, takes its study along.
 // Reviewed in the readable fragment.
 const base = 'f55e8a0d5179587bce9abc477761f3ef3db98388f6140f0bb6e25fe7646464d4';
-const integrated = 'f7d459d69ae778b4a1c6a31abc10d9f6e1139297e447bbc6033f7d30740d36aa';
+const integrated = '085483d2b71791b4fd96baeca69efa722d60193bbd68ab69bce3228e452260b7';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const fragment = readFileSync(new URL('./wiek-kostny-odczyt-vault.fragment.txt', import.meta.url), 'utf8');
 const marker = 'P-WIEK-KOSTNY-ODCZYT';
@@ -63,6 +63,9 @@ if(stage?.usableForGrowth===true)Object.assign(ctx,{tannerStage:stage.stage,tann
   ['  const kontekst=BAK_kontekst(t)||BAK_kontekst(e),wynik=BAK_legacyNo(t,e,Ba1);\n',
     '  const kontekst=MeasurementStudyKept(t,e),wynik=BAK_legacyNo(t,e,Ba1);\n'],
   ['(n[c]=JSON.parse(JSON.stringify(r[c])))});return{payload:n,stats:o}}', '(n[c]=JSON.parse(JSON.stringify(r[c])))});MeasurementStudyMerge(n,t,e,o);return{payload:n,stats:o}}'],
+  // A save from a form left open on a card merged meanwhile: the lists follow the identifiers it exchanges.
+  ['      if (!now.uid && row.uid) now.uid = row.uid;\n', '      if (!now.uid && row.uid) { now.uid = row.uid; MeasurementStudyNumbered(form.advanced, now); }\n'],
+  ['  const result = GrowthRelinked({...head}, same);\n', '  MeasurementStudyRejoined(head, same);\n  const result = GrowthRelinked({...head}, same);\n'],
   // Rows accepted from the database, then the doctor's own correction and removal of a measurement.
   ['BpaKopie(e,p,[a,n]);p.forEach(function(c){', 'BpaKopie(e,p,[a,n]);MeasurementStudyAccept(e,p,a);p.forEach(function(c){'],
   // The visit from which the form was opened: a bone age removed there together with a change of its height, weight or
