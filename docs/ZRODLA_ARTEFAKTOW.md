@@ -11,8 +11,10 @@ Działa po P-BRAMA-WIEK-DZIEN. Jej baza ma SHA-256
 Czytelnym źródłem reguły (`GrowthMissingRows` i `GrowthSameRow`) jest
 `tools/laczenie-pomiarow-vault.fragment.txt`. Zastępuje ona w PRO funkcję `GrowthMergeKey`
 w dwóch miejscach: przy łączeniu kart pacjenta (`Bsc2`) i w ochronie wcześniejszych pomiarów
-przy zapisie (`BAK_legacyNo`). Klucze Free są bez zmian. Podstawienia w tych dwóch
-funkcjach są zapisane wprost w narzędziu. Warstwa odtwarza poprzedni obraz bajt w bajt.
+przy zapisie (`BAK_legacyNo`). `GrowthRelinked` przenosi wskazania na pomiar, który został
+(`Bsc1` i zapis w `Bpz_zapisWSesji`), a `GrowthRejoin` stosuje regułę przy ponowieniu zapisu po scaleniu (`Bb6`, przed
+`Bdo_dopisz`). Klucze Free są bez zmian. Podstawienia w tych funkcjach są zapisane wprost
+w narzędziu. Warstwa odtwarza poprzedni obraz bajt w bajt.
 Polecenia zapisu i kontroli są te same co niżej. Blok natywny bez zmian.
 Reguła: P-LACZENIE-POMIAROW w `docs/clinical/ALGORITHMS.md`. Testy:
 `tests/unit/laczenie-pomiarow.test.mjs`, `tests/unit/laczenie-pomiarow-vault-boundary.test.mjs`
@@ -7308,6 +7310,10 @@ Nowy plik jest czytelnym źródłem; żaden artefakt się nie zmienia. Pliku nie
 `?v=`, wpisu precache ani zmiany `SW_VERSION` — dojdą w etapie, który go podłączy. Opis i nazwane różnice:
 `docs/clinical/ALGORITHMS.md`, wpis P-OTYLOSC-WPISY-FUNKCJE. Monitor (`obesity_therapy_monitor.js`) liczy nadal swoim
 kodem i do etapu 8b planu jest wzorcem testu różnicowego: zmiana reguły albo tekstu dotyczy obu miejsc naraz.
+
+Do podłączenia plik stoi na liście `NOT_LOADED_YET` w `tests/support/pwa-changed-resource-inventory.mjs`, bo testy trybu
+offline wymagają precache od każdego nowego pliku. Etap, który go podłączy, dodaje `?v=` i wpis precache, a plik usuwa z tej
+listy; testy same tego pilnują.
 
 | Monitor | `vilda_otylosc_wpisy.js` |
 |---|---|
