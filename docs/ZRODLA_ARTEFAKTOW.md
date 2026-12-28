@@ -7440,3 +7440,19 @@ pierwszy raz potwierdzi wysłanie.
 **Odtworzenie.** Warstwa `tests/fixtures/cloud-copy-source-delta.json` (`transformSource` z `tools/source-byte-delta.mjs`) odtwarza
 `vilda_sync_integration.js`, `vilda_file_export.js` i `inline_ustawienia_04.js` w obu kierunkach. Sprawdzają to
 `tests/unit/kopia-do-potwierdzenia.test.mjs` i `tests/e2e/kopia-do-potwierdzenia.spec.mjs`.
+
+## Odtworzenie konta z pliku kluczem odzyskiwania (P-ODTWORZENIE-KLUCZEM, 2026-12-28)
+
+**Po co.** Plik kopii konta `.wiw` zawiera dane potrzebne do otwarcia go kluczem odzyskiwania, a sejf od dawna to obsługuje
+(`restoreVaultBackup(plik, klucz, {useRecoveryKey: true})`). Ekran „Odtwórz konto z kopii” pytał jednak tylko o hasło.
+
+**Reguła.** Na ekranie można przełączyć się na klucz odzyskiwania. Trzeba wtedy podać także nowe hasło. Po odtworzeniu ekran od razu
+ustawia je tą samą drogą co „Zapomniałem hasła” (`confirmCredentialOperation` i `resetPasswordWhileUnlocked`). Klucz się nie zmienia.
+Format klucza i siła hasła są sprawdzane przed odtworzeniem, więc błąd w polu nie zakłada konta.
+
+**Gdy samo hasło się nie ustawi.** Konto jest już odtworzone. Ekran mówi o tym wprost i pozwala ponowić tylko ustawienie hasła.
+
+**Granice.** Działa klucz, który obowiązywał w chwili tworzenia pliku. Plik bez danych klucza można otworzyć tylko hasłem. Zmiana hasła nie
+zmienia wcześniejszych plików kopii. Format pliku i `vilda_vault.js` pozostają bez zmian.
+
+**Testy.** `tests/e2e/odtworzenie-kluczem.spec.mjs`.
