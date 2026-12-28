@@ -6,6 +6,7 @@ import { restoreIntakeCopyVaultBaseline } from '../../tools/intake-copy-correcti
 import { restoreBoneAgeWriteVaultBaseline } from '../../tools/wiek-kostny-zapis-vault-delta.mjs';
 import { restoreMeasurementPairVaultBaseline } from '../../tools/para-pomiaru-vault-delta.mjs';
 import { restoreBoneAgeReadVaultBaseline } from '../../tools/wiek-kostny-odczyt-vault-delta.mjs';
+import { restoreGhVisitCorrectionVaultBaseline } from '../../tools/gh-korekta-wizyty-vault-delta.mjs';
 import { restoreMeasurementTwoWindowsVaultBaseline } from '../../tools/measurement-two-windows-vault-delta.mjs';
 import { restoreMeasurementRemovedVaultBaseline } from '../../tools/measurement-removed-vault-delta.mjs';
 import { restoreMeasurementAgeDayVaultBaseline } from '../../tools/measurement-age-day-vault-delta.mjs';
@@ -19,10 +20,10 @@ const digest = value => createHash('sha256').update(value).digest('hex');
 const published = read('vilda_vault.js');
 // Nad tą warstwą leżą późniejsze: poprawka pomiaru w Karcie i jego kopia w historii spożycia, a potem
 // P-WIEK-KOSTNY-ZAPIS, P-PARA-POMIARU, P-ZGODNA-KOPIA, P-BRAMA-WIEK-DZIEN, P-LACZENIE-POMIAROW,
-// P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT, P-BRAMA-DWA-OKNA i P-BRAMA-USUNIETY.
+// P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT, P-GH-KOREKTA-WIZYTY, P-BRAMA-DWA-OKNA i P-BRAMA-USUNIETY.
 const vault = restoreIntakeCopyVaultBaseline(restoreBoneAgeWriteVaultBaseline(restoreMeasurementPairVaultBaseline(
   restoreMatchingCopyVaultBaseline(restoreMeasurementAgeDayVaultBaseline(restoreMeasurementMergeVaultBaseline(restoreCardReadPlanVaultBaseline(restoreBoneAgeReadVaultBaseline(
-  restoreMeasurementTwoWindowsVaultBaseline(restoreMeasurementRemovedVaultBaseline(published))))))))));
+  restoreGhVisitCorrectionVaultBaseline(restoreMeasurementTwoWindowsVaultBaseline(restoreMeasurementRemovedVaultBaseline(published)))))))))));
 const previous = read('tools/tempo-vault-history.fragment.txt');
 const current = read('tools/tempo-gh-kopia-vault.fragment.txt');
 const manifest = JSON.parse(read('runtime/clinical-workspace-v1/manifest.json'));

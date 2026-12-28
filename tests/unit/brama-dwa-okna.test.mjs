@@ -678,9 +678,9 @@ describe('P-BRAMA-DWA-OKNA • warstwa sejfu', () => {
   const digest = value => createHash('sha256').update(value).digest('hex');
   // Nad tą warstwą leży późniejsza: P-BRAMA-USUNIETY.
   const published = restoreMeasurementRemovedVaultBaseline(read('vilda_vault.js'));
-  it('leży pod P-BRAMA-USUNIETY i cofa się do wersji z P-WIEK-KOSTNY-ODCZYT', () => {
+  it('leży pod P-BRAMA-USUNIETY i cofa się do wersji z P-GH-KOREKTA-WIZYTY', () => {
     const before = restoreMeasurementTwoWindowsVaultBaseline(published);
-    expect(digest(before)).toBe('01ec0471cd2c16c1592ceaaf61071ed6546e5c5caadd85a2566fb77b27531aba');
+    expect(digest(before)).toBe('6fad99c20b45844bd5e363eaaaedccce534df1f6869a0be9f574f91ce7ab47d8');
     expect(applyMeasurementTwoWindowsVaultDelta(before)).toBe(published);
     expect(restoreMeasurementTwoWindowsVaultBaseline(before)).toBe(before);
     expect(() => applyMeasurementTwoWindowsVaultDelta(published)).toThrow('Unexpected two windows vault input');

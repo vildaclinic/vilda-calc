@@ -5,15 +5,16 @@ import { applyMeasurementMergeVaultDelta, restoreMeasurementMergeVaultBaseline }
 import { restoreCardReadPlanVaultBaseline } from '../../tools/odczyt-plan-vault-delta.mjs';
 import { applySessionRestoreVaultDelta, restoreSessionRestoreVaultBaseline } from '../../tools/session-restore-vault-delta.mjs';
 import { restoreBoneAgeReadVaultBaseline } from '../../tools/wiek-kostny-odczyt-vault-delta.mjs';
+import { restoreGhVisitCorrectionVaultBaseline } from '../../tools/gh-korekta-wizyty-vault-delta.mjs';
 import { restoreMeasurementTwoWindowsVaultBaseline } from '../../tools/measurement-two-windows-vault-delta.mjs';
 import { restoreMeasurementRemovedVaultBaseline } from '../../tools/measurement-removed-vault-delta.mjs';
 
 const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
 const digest = value => createHash('sha256').update(value).digest('hex');
 const published = read('vilda_vault.js');
-// Nad tą warstwą leżą późniejsze: P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT, P-BRAMA-DWA-OKNA i P-BRAMA-USUNIETY.
+// Nad tą warstwą leżą późniejsze: P-ODCZYT-PLAN, P-WIEK-KOSTNY-ODCZYT, P-GH-KOREKTA-WIZYTY, P-BRAMA-DWA-OKNA i P-BRAMA-USUNIETY.
 const vault = restoreCardReadPlanVaultBaseline(restoreBoneAgeReadVaultBaseline(
-  restoreMeasurementTwoWindowsVaultBaseline(restoreMeasurementRemovedVaultBaseline(published))));
+  restoreGhVisitCorrectionVaultBaseline(restoreMeasurementTwoWindowsVaultBaseline(restoreMeasurementRemovedVaultBaseline(published)))));
 const manifest = JSON.parse(read('runtime/clinical-workspace-v1/manifest.json'));
 const native = source => source.slice(source.indexOf('BEGIN VILDA CLINICAL WORKSPACE NATIVE V1'),
   source.indexOf('END VILDA CLINICAL WORKSPACE NATIVE V1'));

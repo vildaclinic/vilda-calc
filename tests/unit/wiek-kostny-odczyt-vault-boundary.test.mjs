@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { applyBoneAgeReadVaultDelta, restoreBoneAgeReadVaultBaseline } from '../../tools/wiek-kostny-odczyt-vault-delta.mjs';
+import { restoreGhVisitCorrectionVaultBaseline } from '../../tools/gh-korekta-wizyty-vault-delta.mjs';
 import { applySessionRestoreVaultDelta, restoreSessionRestoreVaultBaseline } from '../../tools/session-restore-vault-delta.mjs';
 import { restoreMeasurementTwoWindowsVaultBaseline } from '../../tools/measurement-two-windows-vault-delta.mjs';
 import { restoreMeasurementRemovedVaultBaseline } from '../../tools/measurement-removed-vault-delta.mjs';
@@ -9,8 +10,8 @@ import { restoreMeasurementRemovedVaultBaseline } from '../../tools/measurement-
 const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
 const digest = value => createHash('sha256').update(value).digest('hex');
 const published = read('vilda_vault.js');
-// Nad tą warstwą leżą późniejsze: P-BRAMA-DWA-OKNA i P-BRAMA-USUNIETY.
-const vault = restoreMeasurementTwoWindowsVaultBaseline(restoreMeasurementRemovedVaultBaseline(published));
+// Nad tą warstwą leżą późniejsze: P-GH-KOREKTA-WIZYTY, P-BRAMA-DWA-OKNA i P-BRAMA-USUNIETY.
+const vault = restoreGhVisitCorrectionVaultBaseline(restoreMeasurementTwoWindowsVaultBaseline(restoreMeasurementRemovedVaultBaseline(published)));
 const manifest = JSON.parse(read('runtime/clinical-workspace-v1/manifest.json'));
 const native = source => source.slice(source.indexOf('BEGIN VILDA CLINICAL WORKSPACE NATIVE V1'),
   source.indexOf('END VILDA CLINICAL WORKSPACE NATIVE V1'));
@@ -26,7 +27,7 @@ describe('P-WIEK-KOSTNY-ODCZYT • warstwa sejfu nad P-ODCZYT-PLAN', () => {
   it('odtwarza poprzedni obraz bajt w bajt i nie zmienia fragmentu natywnego', () => {
     const base = restoreBoneAgeReadVaultBaseline(vault);
     expect(digest(published)).toBe(manifest.publicVaultSHA256);
-    expect(digest(base)).toBe('ba7caaaaf9687be3857d955bb0c22ec197c908e52b51d5f89bc6a0105f30f6c8');
+    expect(digest(base)).toBe('cc2f56e8f4e0afbe4076f61c4f3f7a9c16637cad252701301d30d79276a68e57');
     expect(base).not.toContain('P-WIEK-KOSTNY-ODCZYT');
     expect(base).toContain('P-ODCZYT-PLAN');
     expect(restoreBoneAgeReadVaultBaseline(base)).toBe(base);

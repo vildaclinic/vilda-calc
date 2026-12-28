@@ -10,6 +10,7 @@ import { restoreCardReadPlanVaultBaseline } from '../../tools/odczyt-plan-vault-
 import { restoreMeasurementMergeVaultBaseline } from '../../tools/laczenie-pomiarow-vault-delta.mjs';
 import { restoreMatchingCopyVaultBaseline } from '../../tools/zgodna-kopia-vault-delta.mjs';
 import { restoreBoneAgeReadVaultBaseline } from '../../tools/wiek-kostny-odczyt-vault-delta.mjs';
+import { restoreGhVisitCorrectionVaultBaseline } from '../../tools/gh-korekta-wizyty-vault-delta.mjs';
 import { restoreMeasurementTwoWindowsVaultBaseline } from '../../tools/measurement-two-windows-vault-delta.mjs';
 import { restoreMeasurementRemovedVaultBaseline } from '../../tools/measurement-removed-vault-delta.mjs';
 
@@ -208,7 +209,7 @@ test.describe('Aktualizacja aplikacji, gdy wizyta z dawnym pytaniem jest otwarta
     const file = url => url.pathname.endsWith('/vilda_vault.js');
     const previous = restoreMatchingCopyVaultBaseline(
       restoreMeasurementAgeDayVaultBaseline(restoreMeasurementMergeVaultBaseline(restoreCardReadPlanVaultBaseline(restoreBoneAgeReadVaultBaseline(
-  restoreMeasurementTwoWindowsVaultBaseline(restoreMeasurementRemovedVaultBaseline(readFileSync(new URL('../../vilda_vault.js',import.meta.url),'utf8'))))))));
+  restoreGhVisitCorrectionVaultBaseline(restoreMeasurementTwoWindowsVaultBaseline(restoreMeasurementRemovedVaultBaseline(readFileSync(new URL('../../vilda_vault.js',import.meta.url),'utf8')))))))));
     await page.route(file, route => route.fulfill({contentType:'text/javascript; charset=utf-8',body:previous}));
     const frame = await account(page);
     const id = await reportedVisit(frame);

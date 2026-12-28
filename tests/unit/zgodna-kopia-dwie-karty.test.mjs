@@ -7,6 +7,7 @@ import { restoreCardReadPlanVaultBaseline } from '../../tools/odczyt-plan-vault-
 import { restoreMeasurementMergeVaultBaseline } from '../../tools/laczenie-pomiarow-vault-delta.mjs';
 import { restoreMatchingCopyVaultBaseline } from '../../tools/zgodna-kopia-vault-delta.mjs';
 import { restoreBoneAgeReadVaultBaseline } from '../../tools/wiek-kostny-odczyt-vault-delta.mjs';
+import { restoreGhVisitCorrectionVaultBaseline } from '../../tools/gh-korekta-wizyty-vault-delta.mjs';
 import { restoreMeasurementTwoWindowsVaultBaseline } from '../../tools/measurement-two-windows-vault-delta.mjs';
 import { restoreMeasurementRemovedVaultBaseline } from '../../tools/measurement-removed-vault-delta.mjs';
 import { sprzatnij, urzadzenie } from './sesja-zapisu-uprzaz.mjs';
@@ -58,7 +59,7 @@ const seriaDawna = pro => pro.map(({ boneAgeYears, dateISO, ...row }) => row);
 async function urzadzenieKonta(starsze) {
   const poprzedni = starsze && restoreMatchingCopyVaultBaseline(
     restoreMeasurementAgeDayVaultBaseline(restoreMeasurementMergeVaultBaseline(restoreCardReadPlanVaultBaseline(restoreBoneAgeReadVaultBaseline(
-  restoreMeasurementTwoWindowsVaultBaseline(restoreMeasurementRemovedVaultBaseline(readFileSync(new URL('../../vilda_vault.js', import.meta.url), 'utf8'))))))));
+  restoreGhVisitCorrectionVaultBaseline(restoreMeasurementTwoWindowsVaultBaseline(restoreMeasurementRemovedVaultBaseline(readFileSync(new URL('../../vilda_vault.js', import.meta.url), 'utf8')))))))));
   const d = await urzadzenie({ krypto: false, zrodla: starsze && { 'vilda_vault.js': win => {
     for (const plik of ['vilda_init.js', 'vilda_sync_epoch.js', 'vilda_patient_record_crypto.js', 'vilda_patient_record_history.js']) loadBrowserScript(plik, win);
     new Function('window', 'globalThis', poprzedni)(win, win);

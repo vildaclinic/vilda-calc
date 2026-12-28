@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 
 // P-BRAMA-USUNIETY. The outermost public vault layer, applied after P-BRAMA-DWA-OKNA: the
 // question before a save (P14) also covers a measurement deleted elsewhere.
-const base = '9b72c0831378fbb0b284a1aef2836deffb3b617ba0e978dddc7d169cb3bf038f';
-const integrated = '508e7b2a8ab6bc6fd8cdd21ea04edf1047bcc407f3b9eee1d5c3effc09f9d28e';
+const base = '7a4060ab3eb566a676e4c4cbd5cdae3a766fdc38de3c9972b8a4279362d1ce57';
+const integrated = 'eb661031843689557a3288938acae7638163159e6e74835fe295042c7903ce9a';
 const marker = 'P-BRAMA-USUNIETY';
 const fragment = readFileSync(new URL('./measurement-removed-vault.fragment.txt', import.meta.url), 'utf8');
 const hash = source => createHash('sha256').update(source).digest('hex');
@@ -12,12 +12,12 @@ const edits = [
   ['// A save without its form on screen', fragment + '// A save without its form on screen'],
   // An accepted removal is not a row the doctor took from the record.
   ['l&&l.gdzie&&(c[l.gdzie+"|"+Bb7(l.pomiar)]=!0)', 'l&&l.gdzie&&l.rodzaj!=="usuniety"&&(c[l.gdzie+"|"+Bb7(l.pomiar)]=!0)'],
-  ['&&{wBazie:MeasurementStated(w,a,l),[MeasurementOpened]:z})})})});if(!i.length&&!y.length)return null;',
-    '&&{wBazie:MeasurementStated(w,a,l),[MeasurementOpened]:z})})});i.push(...MeasurementRemovedElsewhere(r,l,n,e,Bzr,i.concat(y)))});if(!i.length&&!y.length)return null;'],
+  ['&&{wBazie:MeasurementStated(w,a,l),[MeasurementOpened]:z})})})});if(!i.length&&!y.length)return completed.length?',
+    '&&{wBazie:MeasurementStated(w,a,l),[MeasurementOpened]:z})})});i.push(...MeasurementRemovedElsewhere(r,l,n,e,Bzr,i.concat(y)))});if(!i.length&&!y.length)return completed.length?'],
   // Without an answer from the doctor the deleted measurement stays too.
   ['...MeasurementUnanswered(i))', '...MeasurementUnanswered(i).filter(c=>c.rodzaj!=="usuniety"))'],
-  ['BpaKopie(e,p,[a,n]);MeasurementStudyAccept(e,p,a);p.forEach(function(c){const l=c.gdzie;',
-    'const removed=p.filter(c=>c.rodzaj==="usuniety"),kept=p.filter(c=>!removed.includes(c));BpaKopie(e,kept,[a,n]);MeasurementStudyAccept(e,p,a);MeasurementRemoveAccepted(e,removed,a);kept.forEach(function(c){const l=c.gdzie;'],
+  ['BpaKopie(e,p,[a,n]);MeasurementStudyAccept(e,p,a,n);p.forEach(function(c){const l=c.gdzie;',
+    'const removed=p.filter(c=>c.rodzaj==="usuniety"),kept=p.filter(c=>!removed.includes(c));BpaKopie(e,kept,[a,n]);MeasurementStudyAccept(e,p,a,n);MeasurementRemoveAccepted(e,removed,a);kept.forEach(function(c){const l=c.gdzie;'],
   // Its bone age (P-WIEK-KOSTNY-ODCZYT) goes with it, as after „Usuń pomiar”.
   ["    const row = gdzie === 'advanced' && rodzaj === 'zmieniony' &&\n", "    const row = gdzie === 'advanced' && rodzaj !== 'dodany' &&\n"],
   ['changes.push({before, after: {month: tn(pomiar), day: pomiar.dateISO || null, uid: pomiar.uid || null,\n',

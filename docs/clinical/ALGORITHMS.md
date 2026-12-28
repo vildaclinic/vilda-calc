@@ -16154,6 +16154,57 @@ W przeglądarce: `tests/e2e/gh-nowy-pomiar.spec.mjs`,
 `tests/e2e/wiek-kostny-zapis.spec.mjs`
 i `tests/e2e/pro-historia-izolacja.spec.mjs`.
 
+### P-GH-KOREKTA-WIZYTY — poprawka poprzedniej wizyty z innego urządzenia, gdy jej pomiar jest punktem GH (28.12.2026)
+
+**Skąd.** Polecenie właściciela z 28.12.2026: „Przygotuj poprawkę GH”. Następna
+wizyta jest już otwarta na jednym urządzeniu, a na drugim poprawiono wzrost,
+masę albo wiek poprzedniej. Brama zapisu porównuje pomiar tamtej wizyty z jego
+wierszem w historii. Gdy pomiar pokazuje w formularzu tylko punkt leczenia GH,
+wiersza nie ma (P-GH-NOWY-POMIAR), więc poprawka nie trafiała do nowej wizyty
+i nikt o nią nie pytał. Dalsze obliczenia używały starej wartości. Tak samo
+znikały wymiary dopisane później w wizycie, która przy otwarciu ich nie miała.
+
+**Zasada.** Zapis nowej wizyty pyta o taką poprawkę istniejącym oknem „Ktoś
+inny zmienił ten rekord po wczytaniu danych” i podaje obie wartości: z bazy
+i z punktu leczenia GH w formularzu. „Przyjmij dane z bazy” dodaje do historii
+wiersz z identyfikatorem i dniem tamtej wizyty, jej wiekiem kostnym
+i komentarzem do pomiaru. To ten
+sam wiersz, który powstałby, gdyby poprawkę zapisano przed otwarciem nowej
+wizyty. Według P-TEMPO-GH-KOPIA wiersz i powiązany z nim punkt liczą się jako
+jeden pomiar, z wartością wiersza. „Ostatni znany” wiek kostny idzie za
+poprawionym pomiarem, a usunięty w tamtej wizycie znika.
+
+**Kiedy okno nie pyta:**
+- punkt GH w formularzu pokazuje już poprawione wartości (ten sam miesiąc,
+  wzrost i masa do 0,11) albo zmieniono sam dzień pomiaru;
+- lekarz zmienił w tym formularzu wiek, wzrost albo masę tego punktu: to jego
+  własna, późniejsza decyzja;
+- taki sam pomiar jest już w historii w formularzu;
+- ostatni zapis w bazie to inna wizyta niż ta, z której otwarto formularz.
+
+**Granice:**
+- punkt GH zostaje bez zmian, także z dawką. Wzrost w punkcie poprawia się
+  przy punkcie;
+- dawny punkt bez identyfikatora pomiaru zostaje drugim pomiarem obok wiersza,
+  jak na jednym urządzeniu. Do poprawienia punktu tempo może się nie policzyć;
+- „Zapisz to, co w formularzu” zostawia w nowej wizycie wartość z punktu GH.
+  Poprzednia wizyta zachowuje poprawkę;
+- wersja Free bez zmian.
+
+| Dane fikcyjne: wizyta 11 l. 6 mies., 138 cm, 29,5 kg, jej punkt GH; następna wizyta otwarta wcześniej | Dotąd | Teraz, po „Przyjmij dane z bazy” |
+|---|---|---|
+| wzrost poprawiony na 136 cm | bez pytania, liczy się 138 cm | jeden pomiar: 136 cm |
+| wiek poprawiony na 11 l. 5 mies. | bez pytania, 11 l. 6 mies. | jeden pomiar: 11 l. 5 mies. |
+| 136 cm i wiek kostny 10 zamiast 9,5 | bez pytania, 138 cm i 9,5 | 136 cm i 10 lat |
+
+**Wpływ kliniczny.** Tempo wzrastania i siatka nowej wizyty liczą się
+z poprawionego pomiaru, jeśli lekarz go przyjmie. Wzory i progi bez zmian.
+Kod: `tools/gh-korekta-wizyty-vault.fragment.txt`, treść okna w `vilda_auth_ui.js`.
+Testy: `tests/unit/gh-korekta-dwa-urzadzenia.test.mjs`,
+`tests/e2e/gh-korekta-wizyty-dwa-okna.spec.mjs`.
+
+**Akceptacja właściciela:** 28.12.2026, „Akceptuję zasadę i okno”.
+
 ### P-WIEK-KOSTNY-ODCZYT — jedna zasada wieku kostnego w całej aplikacji (etap 3, 23.12.2026)
 
 **Status: decyzje a)–j) i k) przyjęte przez właściciela 23.12.2026, szczegóły
@@ -18696,6 +18747,8 @@ Przy wprowadzaniu edycji punktów wypisaliśmy dwa ciche skutki uboczne; właśc
 | dawka | wpis o leku **znika z osi czasu Karty Pacjenta** — tamten kod pomija punkty bez czytelnej dawki |
 | data | sortowanie **całej** tabeli przestawia się z dat na wiek, a okno oceny 12/16 tyg. liczy się w przybliżeniu z wieku (dokładność ~miesiąc) |
 
+*(Od P-OTYLOSC-PRZERWA (Z39) oba ostrzeżenia mówią też, co się stanie z terminem oceny wg ChPL w Karcie.)*
+
 Gdy zniknęły obie, komunikat wymienia oba skutki naraz. Odmowa zostawia punkt nietknięty.
 
 *Strażnicy:* `tests/unit/otylosc-edycja-punktu.test.mjs` (8 nowych: pusta lista bez podpowiedzi, lek z ostatniego punktu wg dat, kolejność po wieku przy niekompletnych datach, pominięcie ogonów bez leku, „– wybierz –" nie jest lekiem, sama substancja wystarcza; data lokalna o 23:30 ostatniego dnia roku i dopełnianie zerem). `tests/e2e/otylosc-edycja-punktu.spec.mjs` (4 nowe, prawdziwy DocPro: przepisanie wieku, masy, wzrostu i dzisiejszej daty z nietkniętą dawką; lek z poprzedniego punktu przy kontynuacji i wolny wybór przy włączeniu; ostrzeżenie o obu skutkach z odmową zostawiającą dane; kontrola negatywna — edycja bez ruszania dawki i daty nie zadaje dodatkowych pytań). **Zmierzone czerwone:** e2e **3 z 4** (czwarty to kontrola negatywna, zielona także przed zmianą — i taka ma być), plik jednostkowy przeciwko wersji sprzed zmiany **nie startuje**, bo mierzonych funkcji nie ma w module.
@@ -20406,6 +20459,11 @@ Ramka „Co robią przyciski” dopowiada przy „Przyjmij dane z bazy”: „us
 
 - Najnowszy zapis to wizyta wcześniejsza niż ta, z której otwarto formularz. Nie musi mieć późniejszych pomiarów.
 - Pomiar jest w rekordzie: poprawiony, jako punkt GH albo jako pomiar tamtej wizyty.
+- W rekordzie pokazuje go tylko punkt leczenia GH. Dotyczy to pomiaru wizyty, z której otwarto formularz. Gdy w drugim
+  oknie dodano do niej punkt GH i zapisano następną wizytę, jej historia nie ma dla tego pomiaru osobnego wiersza
+  (P-GH-NOWY-POMIAR). To nie jest usunięcie, więc okno nie pyta, a wiersz w formularzu zostaje. Innego pomiaru dotyczy
+  to tylko wtedy, gdy punkt dodano albo zmieniono po otwarciu formularza: punkt z tym samym identyfikatorem pomiaru,
+  z tego samego miesiąca albo o tym samym wzroście i masie (do 0,11).
 - W rekordzie jest wiersz, który może być tym samym pomiarem: punkt GH albo pomiar bez identyfikatora z tego samego
   miesiąca, a gdy usunięty nie miał identyfikatora, także pomiar z tego miesiąca, o tym samym wzroście albo o tej samej
   masie. Wyjątkiem jest inny pomiar, który formularz już zna.
@@ -20420,14 +20478,27 @@ Ramka „Co robią przyciski” dopowiada przy „Przyjmij dane z bazy”: „us
   indziej” z obiema wersjami. Po przyjęciu zostaje nowy pomiar. Tak samo jest w PRO, gdy oba nie mają identyfikatora.
 - Bez odpowiedzi lekarza (okno zgłosiło błąd lub nie mogło się pokazać) pomiar nieruszony w formularzu może w takim
   układzie zostać zastąpiony tym nowym z rekordu. Wartości wpisane przez lekarza zostają.
+- Free: gdy w miejsce usuniętego pomiaru wpisano tam inny z tego samego miesiąca, bez wieku kostnego, po przyjęciu nowy
+  pomiar dostaje wiek kostny wpisany przy usuniętym. Dzieje się tak, gdy wiek kostny wpisano w tym formularzu, a także
+  gdy oba pomiary mają identyfikatory, a podmianę zapisano w drugim oknie w nowej wizycie. Okno pokazuje ten wiek kostny
+  w opisie pomiaru. Zmieni to następna zmiana, o wieku kostnym poprawionym w dwóch oknach.
+- Punkt leczenia GH dodany w drugim oknie nie przechodzi do zapisywanego formularza, jak dotąd. Gdy pomiar poprzedniej
+  wizyty jest tam już tylko punktem GH, a przy okazji poprawiono jego wartość i zapisano następną wizytę, zostaje wartość
+  z formularza bez pytania. Bez zmian. Poprawkę samej poprzedniej wizyty obejmuje P-GH-KOREKTA-WIZYTY.
 - Gdy po przyjęciu w formularzu nie zostałby żaden pomiar, a w rekordzie jakiś jest, sejf zostawia tabelę z rekordu.
   To dawna ochrona przed skasowaniem całej historii. Może wtedy wrócić pomiar usunięty także tutaj.
 
 **Wpływ kliniczny.** Wzory, progi i normy się nie zmieniają. Pomiar uznany za pomyłkę nie wraca do centyli, tempa ani
 spożycia bez zgody lekarza.
 
-Strażnicy: `tests/unit/brama-usuniety-pomiar.test.mjs`, `tests/e2e/brama-p14-dwa-okna.spec.mjs` („usunięty w drugim
-oknie”) i `tests/unit/wiek-kostny-odczyt-przyjete.test.mjs` (badanie usuniętego pomiaru). Warstwa sejfu: `docs/ZRODLA_ARTEFAKTOW.md`.
+**Razem z P-GH-KOREKTA-WIZYTY.** Poprawiony pomiar poprzedniej wizyty, który formularz zna tylko z punktu GH, ma w oknie
+opis „poprawiony gdzie indziej … — w formularzu, w punkcie leczenia GH: …”. Nigdy nie jest nazwany usuniętym. Może stać
+obok pozycji „poprawiony w obu miejscach” i „usunięty gdzie indziej” o innych pomiarach, a każdy przycisk obejmuje
+wszystkie pozycje. Bez odpowiedzi lekarza ta poprawka dochodzi do zapisu, a niczego się nie usuwa.
+
+Strażnicy: `tests/unit/brama-usuniety-pomiar.test.mjs`, `tests/unit/brama-styk-punkt-gh.test.mjs` (punkty leczenia GH),
+`tests/e2e/brama-p14-dwa-okna.spec.mjs` („usunięty w drugim oknie”), `tests/e2e/gh-korekta-wizyty-dwa-okna.spec.mjs`
+(oba przypadki w jednym oknie) i `tests/unit/wiek-kostny-odczyt-przyjete.test.mjs` (badanie usuniętego pomiaru). Warstwa sejfu: `docs/ZRODLA_ARTEFAKTOW.md`.
 
 **Aktualizacja 2026-12-24 — odświeżenie strony nie kończy niezapisanej wizyty, gdy dane pacjenta zmieniono w innym oknie
 (P-WIZYTA-F5-DWA-OKNA).**
@@ -40515,7 +40586,8 @@ zmieniony, więc okno uznawało szkic za nieaktualny i zamykało się bez słowa
    do komunikatu. Gdy łączenie tabel wpisało w pusty wiersz pomiar z „Wzrastania”, którego okno nie pokazało, wiersz
    zostaje.
 8. Wartości wpisane w pusty wiersz bez pary we „Wzrastaniu” albo w wiersz, który łączenie tabel już wypełniło, okno
-   traktuje jak dodany pomiar. Nie nadpisują więc pomiaru, którego okno nie pokazało.
+   traktuje jak dodany pomiar. Nie nadpisują więc pomiaru, którego okno nie pokazało. Ponownie otwartą wizytę
+   z dwiema zapisanymi historiami opisuje uzupełnienie P-SPOZYCIE-PUSTY-WIERSZ niżej.
 
 **Co się nie zmienia.** Wzory, PAL, progi, jednostki i to, które pomiary liczą się do spożycia. Parowanie obu tabel
 (P-TEMPO-GH-KOPIA, K13, P-PRO-HISTORY) i usuwanie pustych wierszy. Samo otwarcie okna, „Anuluj” i zamknięcie niczego
@@ -40528,9 +40600,10 @@ działa, gdy wizyta ma już wczytaną historię „Spożycia” (także pustą),
 - w nowej wizycie zapisanego pacjenta, gdy wczytana historia „Spożycia” była pusta,
 - u osoby dorosłej, której wizyta zachowuje pomiary tylko we „Wzrastaniu”.
 
-Okno nie pokazuje wtedy tego pomiaru, a ten sam pomiar wpisany w oknie jest potem we „Wzrastaniu” dwa razy i „Tempo
-wzrastania” może przestać się pokazywać (chłopiec 13 l. 6 mies., 158 cm, 10 l. 141 cm: „4,9 cm/rok” → „—”). Tak samo
-było przed tą zmianą. Do osobnej naprawy razem z pokazywaniem w oknie pomiarów z „Wzrastania”.
+Okno nie pokazuje wtedy tego pomiaru, a ten sam pomiar dodany przyciskiem „Dodaj pomiar” jest potem we „Wzrastaniu” dwa
+razy (wpisany w pusty wiersz okna zostaje jeden, P-SPOZYCIE-PUSTY-WIERSZ) i „Tempo wzrastania” może przestać się
+pokazywać (chłopiec 13 l. 6 mies., 158 cm, 10 l. 141 cm: „4,9 cm/rok” → „—”). Tak samo było przed tą zmianą. Do osobnej
+naprawy razem z pokazywaniem w oknie pomiarów z „Wzrastania”.
 
 **Granica punktu 5.** Komunikat dotyczy „Zastosuj dane”. Gdy formularz zmieni się pod otwartym oknem wcześniej (np.
 wczytanie innych danych), okno zamyka się bez komunikatu, jak dotąd.
@@ -40572,6 +40645,38 @@ odtworzyć. Źródło medyczne: nie dotyczy.
 wpisana masa uzupełnia sam wzrost; wyjątek w pkt 38 instrukcji EDM), tekst z punktu 5, klasyfikacja jako zmiana
 funkcjonalna oraz scalenie po testach. Przyjęte jako osobna, następna zmiana: okno od razu pokazuje pomiary, które są
 tylko we „Wzrastaniu”.
+
+### Uzupełnienie: pierwszy wpis w pustym wierszu ponownie otwartej wizyty (P-SPOZYCIE-PUSTY-WIERSZ, 2026-12-28)
+
+**Skąd.** Regresja po #1440 (SW 1.1.898), wykryta 2026-12-28 testami `gabinet-pierwszy-pomiar.spec.mjs`.
+
+**Objaw.** Wizyta z dwiema zapisanymi historiami ma w oknie jeden pusty wiersz. Lekarz wpisuje w nim pomiar.
+- Ten sam pomiar był już tylko we „Wzrastaniu”: po „Zastosuj dane” był tam dwa razy.
+- Pomiaru nie było: trafiał do obu tabel, ale obok niego zostawał dodatkowy pusty wiersz.
+
+**Przyczyna.** Punkt 8 powstał dla tabel, które aplikacja łączy po kolejności. Pusty wiersz bez pary mógł tam dostać
+pomiar, którego okno nie pokazało. Historii ponownie otwartej wizyty aplikacja po kolejności nie łączy, a pierwszy
+wpis w pustym wierszu sam szuka pary (reguła z #1378). Okno pomijało tę regułę i zawsze dodawało nowy wiersz.
+
+**Reguła** (`vilda_home_tools_intake.js`, `firstEntry`):
+1. Pierwszy wpis w pustym wierszu takiej wizyty zostaje w tym wierszu. Gdy we „Wzrastaniu” nie ma pomiaru w tym wieku,
+   dostaje tam jeden wiersz z tym samym identyfikatorem.
+2. Gdy we „Wzrastaniu” jest już ten sam pomiar (wiek w miesiącach, wzrost i masa albo sam wzrost), którego okno nie
+   pokazało, nie dostaje tam drugiego. Wiersze zostają niepołączone, jak przed #1440: późniejsza poprawka w oknie
+   zmienia tylko „Spożycie”, a masa nie uzupełnia samego wzrostu we „Wzrastaniu”.
+3. Inne wartości w tym samym wieku to osobny pomiar. Zostają oba, a wpisany jest w obu tabelach. Tak samo punkt GH
+   i pomiar, który okno pokazało.
+4. Wpisy w puste wiersze są wykonywane po poprawkach, a przed dodanymi pomiarami. Gdy wpis trafił do nowego wiersza,
+   jego pusty wiersz znika, także u nowego pacjenta.
+
+**Klasyfikacja.** Funkcjonalna, przywraca zachowanie sprzed #1440. Wzory, PAL, progi, teksty okna i format wizyty bez
+zmian. Tempo wzrastania nie traci już punktu odniesienia przez drugi taki sam pomiar.
+
+**Strażnicy.** `tests/unit/spozycie-okno-dodane-pomiary.test.mjs` (13 nowych, 48 razem), istniejące
+`tests/e2e/gabinet-pierwszy-pomiar.spec.mjs` (`:94`, `:112`). Kontrola negatywna: bez poprawki czerwone wszystkie 13 i
+oba przeglądarkowe. PR, który zmienia `vilda_home_tools_intake.js` albo `vilda_home_growth.js`, uruchamia je razem
+z innymi testami zapisu pomiaru (`SCENARIUSZE_OKNA_SPOZYCIA` w `tests/support/odlamki-e2e.mjs`).
+**Wersje.** SW 1.1.910, `vilda_home_tools_intake.js` 9.
 
 ## Gabinet: „Zakończ wizytę” zamyka nową wizytę za pierwszym kliknięciem także na wolnym urządzeniu (P-ZAKONCZ-WIZYTE-ODCISK, SW 1.1.763, `vilda_data_import_export.js` 147, 2026-12-14)
 
@@ -50231,6 +50336,8 @@ i formularz wyglądał jak niedodana wizyta; ponowne kliknięcie dodawało ją d
 - Autozapis bywa wstrzymany przez kilka sekund po starcie strony i po wczytaniu pacjenta, a zdarzenie z kodu wtedy przepada. Monitor
   czeka na koniec przerwy (sprawdza co sekundę, najwyżej 8 razy) i zgłasza czyszczenie jeszcze raz — tylko dla pól pustych na ekranie.
   Pól znowu wypełnionych nie rusza: mogą to być dane edytowanego punktu, które po F5 wyglądałyby jak nowa wizyta.
+  *Zmiana 2026-12-24 (P-OTYLOSC-MONITOR-LEK, „Uzupełnienie”; przyjęte przez właściciela 2026-12-28):* monitor zgłasza teraz wszystkie siedem pól,
+  ale w trakcie edycji podaje wartości niedodanej wizyty, a nie edytowanego punktu.
 - Wartości wpisane, a jeszcze niedodane, wracają po F5 jak dotąd.
 - Czyszczenie nie oznacza wizyty jako zmienionej: wskaźnik niezapisanych zmian pomija zdarzenia wysłane z kodu.
 
@@ -50254,7 +50361,10 @@ strona bez kopii roboczej działa jak dotąd).
 - Wartości z „Uzupełnij z formularza” monitor wpisuje z kodu i kopia robocza ich nie zna: niedodane znikają po F5 (jak dotąd).
   *Sprostowanie 2026-12-24:* wartości z „Dodaj ponownie w DocPro →” po F5 wracają (zmierzone w Chromium), oprócz leku spoza listy —
   P-OTYLOSC-MONITOR-LEK (niżej).
+  *Zmiana 2026-12-24 (tamże, „Uzupełnienie”; przyjęte przez właściciela 2026-12-28):* wartości z „Uzupełnij z formularza” też wracają po F5.
 - F5 w trakcie edycji kończy edycję; wracają tylko wartości wpisane ręcznie (jak dotąd).
+  *Sprostowanie 2026-12-24:* „wpisane ręcznie” obejmowało też niezapisaną poprawkę wpisu, która wracała jako niedodana wizyta. Po
+  zmianie z 2026-12-24 (tamże) poprawka przepada, a wraca niedodana wizyta sprzed edycji.
 - Wartości, które stara wersja zostawiła w kopii roboczej otwartej karty przeglądarki, pojawią się po aktualizacji jeszcze raz — do
   pierwszego dodania punktu, wczytania pacjenta albo zamknięcia karty.
 - Zmierzone w Chromium (komputer i telefon, samodzielna `docpro.html`; w powłoce `app.html` na komputerze). Safari / iOS niezmierzone.
@@ -50318,6 +50428,10 @@ i z lekiem spoza listy. Jednostki i zaokrąglenia bez zmian; dawka jest dalej wo
 | ML-6: niedodana wizyta 17.11 z Wegovy 0,25 mg / tydz.; ołówek przy wpisie bez leku i F5, ołówek przy wpisie z Saxendą i F5 | za każdym razem wraca cała niedodana wizyta z Wegovy i tak się zapisuje | po ołówku przy wpisie z Saxendą kopia robocza ma Saxendę zamiast Wegovy |
 | ML-7: wpisy z Orlistatem, Kontynuacja 17.11 74,3 kg z dawką 120 mg 3× dziennie | odmowa z radą o Karcie; „+ Kontynuacja” w Karcie zapisuje Orlistat z tą dawką | w DocPro zapis z dawką bez leku |
 | ML-8: jak ML-7, telefon 375 × 667, przycisk rodzaju przy dolnej krawędzi (najpierw Zakończenie, potem Kontynuacja) | po odmowie na ekranie jest lista leków i cały komunikat | zapis z dawką bez leku |
+| ML-9: ta sama niedodana wizyta, obok wpisy z Saxendą 3,0 mg / dobę; dawka i ołówek przy 13.10 w tej samej chwili, F5 | Wegovy 0,25 mg / tydz. | Wegovy z dawką „3,0 mg / dobę” |
+| ML-10: jak ML-9, ale w trakcie edycji lekarz zmienia masę, wzrost, datę, dawkę i lek (75,9 kg, 163,1 cm, 14.10.2026, 2,4 mg / dobę, „– wybierz –”) i odświeża stronę | cała niedodana wizyta z Wegovy; po „Włączenie leczenia” ma w dzienniku swoje dane, a wpis z 13.10 dawne | w polach wszystkie pięć wartości z niezapisanej poprawki, jako nowa wizyta |
+| ML-11: jak ML-9, dawka 0,5 mg / tydz.; ołówek nie zabiera fokusu z pola „Dawka”, lekarz przechodzi do pola „Masa”, F5 | Wegovy 0,5 mg / tydz. | Wegovy z dawką „3,0 mg / dobę” |
+| ML-12: niedodana wizyta, masa 73,8 kg i wzrost 163,6 cm w formularzu głównym, „Uzupełnij z formularza”, F5 | dokładnie to, co było na ekranie: 73,8 kg, 163,6 cm, 18.11.2026, Saxenda | 74,3 kg, 163,4 cm, 17.11.2026 z Saxendą |
 | OP-6: wpisy z Wegovy, bez leku albo z Orlistatem; niedodana wizyta 14.12.2026 73,1 kg z Saxendą, ołówek przy 10.08.2026 (77 kg), Start i powrót, masa → 76,4 kg, drugi powrót, zapis | w polach cały czas wpis z 10.08; po zapisie zmieniła się tylko jego masa, a na liście znów jest Saxenda | w polach niedodana wizyta: zapis zamienia wpis z 10.08 na wizytę z 14.12 |
 | Zakończenie z Orlistatem, potem Kontynuacja z dawką, bez leku | „Wybierz lek z listy albo usuń dawkę.”, bez rady o Karcie | zapis z dawką bez leku |
 | edycja wpisu z Wegovy 1,7 mg, lekarz ustawia „– wybierz –”, masa → 88 kg | pod listą „Lek z wpisu: Wegovy (semaglutyd) – s.c. 1×/tydz. – zostanie, jeśli nie wybierzesz innego.”; wpis dalej z Wegovy | ten sam zapis, ale bez zdania |
@@ -50328,12 +50442,28 @@ i z lekiem spoza listy. Jednostki i zaokrąglenia bez zmian; dawka jest dalej wo
 | to samo, na liście Saxenda | zapis, wpis dalej bez leku | poprawkę masy odrzuca reguła R6 |
 | Kontynuacja bez leku i bez dawki | zapis | tak samo |
 
-ML-1–ML-8, OP-6 (powłoka `app.html`, inna fikcyjna pacjentka) oraz wiersze o „– wybierz –” i o Saxendzie przy wpisie bez leku zmierzono na stronie, pozostałe wiersze na całym monitorze poza przeglądarką; kolumna „Przed poprawką” to ten sam
+ML-1–ML-12, OP-6 (powłoka `app.html`, inna fikcyjna pacjentka) oraz wiersze o „– wybierz –” i o Saxendzie przy wpisie bez leku zmierzono na stronie, pozostałe wiersze na całym monitorze poza przeglądarką; kolumna „Przed poprawką” to ten sam
 przypadek na pliku sprzed zmiany.
 
 **Wpływ kliniczny.** Karta liczy ocenę wg ChPL z leku wpisu. W ML-1 przed poprawką sama zmiana masy włączała ocenę dla Saxendy, której
 nikt nie wybrał: „Odpowiedź wystarczająca — kontynuować leczenie” (−9,1% BMI przy progu 4%). Teraz ocena pozostaje niedostępna i prosi o sprawdzenie leku.
 Ten sam lek trafiał też do nagłówka cyklu i list pacjentów. Wpisy zapisane wcześniej się nie zmieniają.
+
+**Uzupełnienie: niedodana wizyta po F5 (2026-12-24). Status: przyjęte przez właściciela 2026-12-28
+(„Przyjmuję wszystkie trzy”).** Progi, ocena wg ChPL, teksty, zapis
+wpisów, sejf i synchronizacja bez zmian. Zmienia się tylko to, co po odświeżeniu strony stoi w polach niedodanej wizyty.
+- *Przyczyna.* Kopia robocza karty przeglądarki pamięta wartości według pola, a te same siedem pól służy niedodanej wizycie
+  i edytowanemu wpisowi. Dane wpisu trafiały do niej trzema drogami. (1) Kopia zapisuje pole od razu i czyta je drugi raz chwilę
+  później; ołówek bywał szybszy niż drugi odczyt (ML-9). (2) Każda zmiana pola w trakcie edycji zapisywała się jako niedodana wizyta
+  (ML-10). (3) Pole, które nie straciło fokusu, zgłaszało zmianę dopiero po wejściu w edycję, już z wartością wpisu (ML-11). Osobno:
+  „Uzupełnij z formularza” wpisywał wartości z kodu i kopia ich nie znała (ML-12).
+- *Skutek.* Lekarz mógł po F5 zobaczyć nową wizytę z dawką innego leku, np. Wegovy z „3,0 mg / dobę” z wpisu Saxendy, i ją dodać.
+- *Teraz.* Kopia robocza trzyma zawsze niedodaną wizytę. W chwili kliknięcia ołówka monitor zapamiętuje siedem pól i w trakcie edycji
+  zgłasza kopii te wartości, a nie to, co stoi w polach. Po F5 niedodana wizyta wygląda tak jak przed kliknięciem ołówka, a niezapisana
+  poprawka wpisu przepada. Po „Uzupełnij z formularza” poza edycją wraca to, co było na ekranie; w trakcie edycji przycisk zmienia tylko
+  poprawiany wpis.
+- *Bez zmian.* Zapis poprawki, „Anuluj edycję”, ✕ na edytowanym wpisie, „Wyczyść”, zmiana pacjenta, powrót do DocPro w powłoce, skoki
+  z Karty i wskaźnik niezapisanych zmian. Po zakończeniu edycji kopia ma to, co zostało na ekranie.
 
 **Granice.**
 - „– wybierz –” w edycji nie usuwa leku z wpisu. Żeby wpis był bez leku, trzeba go usunąć (✕) i dodać od nowa bez leku i bez dawki;
@@ -50346,20 +50476,29 @@ Ten sam lek trafiał też do nagłówka cyklu i list pacjentów. Wpisy zapisane 
 - Po Zakończeniu leczenia lekiem spoza listy nowej wizyty z tym lekiem nie da się dodać ani w DocPro, ani w Karcie (nowy cykl zaczyna
   się od Włączenia w DocPro). Bez dawki DocPro pyta wtedy o nowy cykl, a wizyta nie ma leku.
 - Stary wpis z samą nazwą „Wegovy”, bez reszty opisu z listy, dostaje w zdaniu pod listą „(spoza listy)”.
-- Gdy strona DocPro zostanie wczytana od nowa (F5), edycja się kończy, a zmiany wpisane w niej, ale niezapisane, przepadają. Tak było dotąd.
+- Gdy strona DocPro zostanie wczytana od nowa (F5), edycja się kończy, a zmiany wpisane w niej, ale niezapisane, przepadają. *Sprostowanie
+  2026-12-24:* do uzupełnienia z tego dnia nie przepadały, tylko wracały jako niedodana wizyta (ML-10).
+- Przez pierwsze sekundy po starcie strony i po wczytaniu pacjenta kopia robocza nie przyjmuje zgłoszeń monitora, a zmiany wpisane przez
+  lekarza przyjmuje. Gdy lekarz w tym czasie zmieni pole edytowanego wpisu i od razu odświeży stronę, ta wartość może wrócić
+  w niedodanej wizycie. Najdalej sekundę po końcu przerwy monitor sam poprawia kopię.
+- „Uzupełnij z formularza” poza edycją ustawia lek z ostatniego wpisu, ale wpisanej wcześniej dawki nie rusza (jak dotąd). Na ekranie
+  może więc stać np. Saxenda z „0,25 mg / tydz.” i takie same wartości wrócą po F5.
 - „Dodaj ponownie” starego wpisu z dawką bez leku to nowa wizyta: trzeba wybrać lek albo usunąć dawkę. Po „Dodaj ponownie” wpisu
   bez leku lista zostaje na „– wybierz –”, także po „Wyczyść pola”.
 - Po F5 w trakcie „Dodaj ponownie” pola wracają, ale bez leku spoza listy: z dawką zatrzyma zapis M12, bez dawki wpis zapisze się bez
   leku. To samo sprostowano w Granicach P-OTYLOSC-FORMULARZ-KOPIA (wyżej).
-- Ekran dotykowy: gdy lekarz wpisze ostatnie pole niedodanej wizyty (np. dawkę) i od razu dotknie ołówka, po F5 to pole ma wartość
-  edytowanego wpisu, a lek i reszta pól są z niedodanej wizyty. Może więc wrócić np. Wegovy z dawką „3,0 mg / dobę” z wpisu Saxendy.
-  Dawniej na dotyku wracały i dawka, i lek edytowanego wpisu, a przy myszy sam lek. Mysz tego już nie powoduje. Do decyzji właściciela.
+- Dawka edytowanego wpisu w niedodanej wizycie po szybkim ołówku (ML-9): wcześniejszy opis wiązał ten błąd tylko z ekranem dotykowym.
+  *Sprostowanie 2026-12-24:* zdarzał się też przy myszy na obciążonym komputerze; wykrył go test ML-6 w CI. Usuwa go uzupełnienie
+  z 2026-12-24 (wyżej).
 - Lista i dłuższy komunikat z radą o Karcie mają razem ok. 550 px. W powłoce `app.html` na telefonie 375 × 667 nie mieszczą się nad
   dolnym paskiem, więc widać cały komunikat, a lista wychodzi ponad ekran. Na najmniejszych telefonach strzałka „w górę” zasłania
   koniec jednego albo dwóch wierszy komunikatu.
 - Zmierzone w Chromium: komputer, szerokość 390 px, telefon 375 × 667, 360 × 640 i 390 × 844. Safari / iOS niezmierzone.
 
-**Testy.** `tests/e2e/otylosc-monitor-lek.spec.mjs` (ML-1–ML-8, wszystkie czerwone na monitorze sprzed zmiany),
+**Testy.** `tests/e2e/otylosc-monitor-lek.spec.mjs` (ML-1–ML-8 czerwone na monitorze sprzed zmiany, ML-9–ML-12 czerwone na monitorze
+sprzed uzupełnienia, każdy także bez swojej części kodu), `tests/unit/otylosc-formularz-kopia.test.mjs` (prawdziwy monitor i prawdziwa
+kopia robocza; 15 nowych przypadków uzupełnienia: każde pole, drugi ołówek, koniec edycji na trzy sposoby, przerwa autozapisu, skok
+z Karty przed odtworzeniem pól, pacjent bez numeru, zmiana pacjenta),
 `tests/e2e/otylosc-docpro-powloka.spec.mjs` (OP-6, trzy leki, prawdziwa powłoka i zegar; czerwone na monitorze sprzed zmiany),
 `tests/unit/monitor-otylosci-lek.test.mjs` (cały monitor, dziennik i moduł cykli; atrapą jest DOM i sejf). Siatki monitora: obraz stanu
 ma też wiersz pod listą leków, 23 nowe przypadki (19 formularza, 4 dziennika). Z dawnych 151 przypadków formularza zmieniły się trzy:
@@ -51870,9 +52009,11 @@ u dorosłych: 16 tygodni to pełne 112 dni od Włączenia, dawka nie ma tu znacz
    również na następnych wizytach. Gdy pełnej dawki nie ma w żadnym czytelnym wpisie, a któryś jest nieczytelny (np. „3,0 mg, nudności”), Karta
    i „Postępy” podają ten wpis zamiast pisać, że dawki nie ma albo jej nie osiągnięto.
 6. Próg osiągnięty daje „kontynuować leczenie” w tych samych przypadkach co dotąd. Jeżeli 12 tygodni pełnej dawki jeszcze nie minęło, zdanie
-   liczy tygodnie leczenia, a nie dawki.
+   liczy tygodnie leczenia, a nie dawki. *(Od P-OTYLOSC-PRZERWA, niżej: gdy ostatnia dawka to „0 mg”, zamiast „kontynuować leczenie” jest
+   „Próg osiągnięty, leczenie przerwane — ocenia lekarz”, a liczba tygodni jest „od Włączenia”.)*
 7. Dawkę czyta się tylko wtedy, gdy cały tekst to jedna liczba, z opcjonalnym „1 x”, „mg”, „s.c.” i częstością (np. „3,0 mg / dobę”,
    „3,0 mg 1x dz.”, „2,4 mg s.c. 1x/tydz.”). Nieczytelne są m.in. „1,8 → 3,0 mg”, „bez zmian”, „3 tyg.” i „1,7 mg (maks. tolerowana)”.
+   *(Od P-OTYLOSC-PRZERWA, niżej: „odstawiono” i „0 tabl.” czyta się jak „0 mg”.)*
    Prośba o poprawienie zapisu nie podaje liczby, bo czytałaby się jak podpowiedź dawki. Liczba większa niż dawka podtrzymująca i spoza ChPL
    (np. „30 mg”) to pomyłka w liczbie, więc Karta pisze wprost, że takiej dawki nie ma w ChPL. Z kilku dawek z jednego dnia liczy się ostatnia.
 8. O wzrost dziecka Karta prosi dopiero, gdy minęło 12 tygodni pełnej albo tej samej niższej dawki. Gdy na wizycie bez wzrostu dawkę zmniejszono
@@ -52030,8 +52171,7 @@ nie powie, że leczenie jest nieskuteczne. Pokazuje wtedy prośbę o dawkę i zm
   nieczytelnej dawki z tamtego okresu.
 - Dziecko bez wzrostu na wizycie, na której zmniejszono dawkę, nie ma wyniku pełnego okresu, choć wzrost zmierzono później. Późniejszego
   pomiaru aplikacja nie używa (decyzja właściciela 2026-12-24).
-- Gdy próg jest osiągnięty, Karta pisze „kontynuować leczenie” także w czasie przerwy wpisanej jako „0 mg”, tak samo jak przed zmianą. Tytuł poprawi
-  osobny mały PR zaraz po tym (decyzja właściciela 2026-12-24).
+- *(Poprawione w P-OTYLOSC-PRZERWA, niżej:)* gdy próg jest osiągnięty, a lek przerwany („0 mg”), Karta nie pisze już „kontynuować leczenie”.
 - Wegovy 7,2 mg u osoby 12–17 lat: zdanie o dawkach większych niż 2,4 mg jest tylko w „Analizie” trwającego cyklu, nie w „Przeglądzie” ani po
   Zakończeniu. Opis progu podaje nadal „dawki 2,4 mg/tydz.”. Gdy 7,2 mg trwało krócej niż 12 tygodni i dawkę zmniejszono, tytuł i zdania
   mówią o 2,4 mg.
@@ -52040,15 +52180,14 @@ nie powie, że leczenie jest nieskuteczne. Pokazuje wtedy prośbę o dawkę i zm
 - Bez dat czas liczy się z wieku, ostrożnie: o miesiąc krócej, niż wynika z pełnych miesięcy. Daty „oceń od” wtedy nie ma. Po usunięciu daty
   jednego wpisu ocena, która już była, może wrócić do „Za mało danych do oceny”.
 - Dwie wersje wpisu różniące się samą liczbą niższej dawki (np. 1,2 i 1,7 mg) nie wstrzymują oceny, jeżeli nie zmieniają wyniku.
-- Monitor DocPro przy usuwaniu daty i dawki ostrzega jeszcze po staremu: nie mówi, że ocena w Karcie może się wstrzymać (plan, Z39). Kilka starszych
-  zdań oceny czeka na osobną poprawkę (plan, Z40).
+- Kilka starszych zdań oceny czeka na osobną poprawkę (plan, Z40). *(Ostrzeżenia monitora DocPro przy usuwaniu daty i dawki, Z39: poprawione
+  w P-OTYLOSC-PRZERWA, niżej.)*
 - Po 18. urodzinach Karta (wiek przy Włączeniu) i „Postępy” (wiek obecny) mogą dobrać różne kryteria, a na zwykłej wizycie tytuł „odstawić” nie
   uprzedza, że zmiany bmiSDS już nie policzono (Z37). U dorosłych tytuł mówi „odstawić
   i ponownie ocenić”, a ChPL tylko „przerwać” albo „odstawić” (Z38). Obie sprawy czekają na decyzję. *(Zmienione 2026-12-24,
   P-OTYLOSC-WIEK-WLACZENIA niżej: „Postępy” biorą wiek przy Włączeniu, a u dorosłych tytuł mówi „odstawić”. Otwarte zostaje to, że
   tytuł nie uprzedza o niepoliczonej zmianie bmiSDS — plan, Z41.)*
-- Wykres „Dawka a przebieg leczenia” w „Analizie” nie rysuje „0 mg”, tak jak dotąd: w czasie przerwy linia dawki się kończy, a po powrocie do tej samej
-  dawki biegnie, jakby przerwy nie było. Poprawi to ten sam mały PR co tytuł w czasie przerwy (decyzja właściciela 2026-12-24).
+- *(Poprawione w P-OTYLOSC-PRZERWA, niżej:)* wykres „Dawka a przebieg leczenia” w „Analizie” pokazuje „0 mg” jako zero, więc przerwę widać.
 - Na telefonie nowe pigułki są dłuższe, więc z paska może zniknąć ostatnia wartość (np. „BMI −8,6%” albo „masa −4,0%”). Jest w „Przeglądzie”.
 
 **Zapis i dane.** Nic nowego się nie zapisuje: bez pól, migracji oraz zmian sejfu i synchronizacji. Ocena liczy się przy każdym otwarciu Karty.
@@ -52176,6 +52315,145 @@ u dzieci i młodzieży), `tests/e2e/otylosc-ocena-od-dawki.spec.mjs` (OD-9, OD-1
 obejmuje, są w planie `docs/OTYLOSC_DO_KARTY_PLAN.md` jako Z41–Z43.
 
 **Wdrożenie i cofnięcie.** Zmiana działa od razu, bez przełącznika. Cofnięcie to wycofanie PR z nowymi numerami wersji; danych nie trzeba poprawiać.
+
+## Leczenie otyłości — przerwa w leczeniu na wykresie i w tytule oceny, ostrzeżenia monitora (P-OTYLOSC-PRZERWA, Z39, `vilda_auth_ui.js`, `obesity_response_criteria.js`, `obesity_therapy_monitor.js`, 2026-12-24)
+
+**Zmiana kliniczna: TAK.** Zmienia się wniosek, który widzi lekarz, gdy leczenie jest przerwane. Progi, długość okien, dawki
+podtrzymujące i sposób liczenia zmian zostają. Kierunek przyjął właściciel 2026-12-24 (jedna z pięciu rekomendacji do P-OTYLOSC-OCENA-DAWKA, wyżej).
+**Status: zaakceptowane klinicznie przez właściciela 2026-12-28 („Przyjmuję wszystkie trzy”).** Zakres zgody: „Decyzje właściciela” na końcu wpisu.
+
+**Problem.** (1) Karta pisała „Odpowiedź wystarczająca — kontynuować leczenie” także wtedy, gdy ostatni wpis miał dawkę „0 mg”, czyli przy leku,
+którego pacjent nie bierze. (2) Wykres „Dawka a przebieg leczenia” w „Analizie” pomijał „0 mg”: w przerwie linia się urywała, a po powrocie do tej samej
+dawki biegła, jakby przerwy nie było. (3) Przy Mysimbie Karta pisała „wg ChPL odstawić” także wtedy, gdy lek był
+już przerwany. (4) Przerwę zapisaną jako „odstawiono” albo „0 tabl.” Karta traktowała jak zapis nieczytelny. (5) Monitor DocPro przy usuwaniu daty i dawki nie mówił, że od nich zależy termin oceny w Karcie (Z39).
+
+**Źródło i populacja.** Kryteria ChPL są te same co w P-OTYLOSC-OCENA-DAWKA: Saxenda i Wegovy (pkt 4.1), Mysimba (pkt 4.1). ChPL nie mówi, jak
+oceniać odpowiedź w czasie przerwy w leczeniu. „Ocenia lekarz” jest więc decyzją aplikacji, a nie cytatem. Tytuł przy progu osiągniętym dotyczy każdej
+grupy, w której Karta pisze „kontynuować leczenie”: Saxenda 6–11 lat, 12–17 lat i dorośli, Wegovy 12–17 lat, Mysimba. Wegovy u dorosłych i Mounjaro nie mają progu ChPL i tak nie
+piszą; u nich zmienia się tylko wykres. Tytuł przy progu nieosiągniętym dotyczy tylko Mysimby (dorośli). Dawki w mg.
+
+**Reguły.**
+
+1. Przerwa trwa, gdy cykl nie jest zakończony, a ostatnia wpisana dawka to zero (reguła 2). Puste pole w następnym
+   wpisie przerwy nie kończy. Dawka zero tylko przy Włączeniu to nie przerwa. Z kilku dawek z jednego dnia liczy się ostatnia, więc
+   dawka poprawiona tego samego dnia na „0 mg” nie zaczyna przerwy od nowa (PR-23).
+2. Zero to „0 mg”, „0”, „0,0 mg”, „0 mg / dobę”, a tak samo „0 tabl.” („0 tab.”, „0 tabletek”, z częstością: „0 tabl./dobę”) i „odstawiono”
+   („odstawiony”, „odstawiona”, „odstawione”), bez względu na wielkość liter i z kropką na końcu albo bez. Warunek: to cały tekst pola.
+   Zapis złożony zostaje nieczytelny i działa jak dotąd: „0 mg (przerwa)”, „nie odstawiono”, „odstawiono 4 tabl., teraz 2”, „lek
+   odstawiono”, „odstawiono 22.06”. Nie wiadomo wtedy na pewno, czy i od kiedy pacjent nie bierze leku. Puste pole to też nie zero. Regułę ma
+   `czytajDawke` w `obesity_response_criteria.js`, więc „odstawiono” i „0 tabl.” działają jak „0 mg” wszędzie, gdzie czyta się dawkę do oceny:
+   w tytule, zdaniach, na wykresie, w kafelku, przy dwóch wersjach wpisu, w terminie oceny (Saxenda, Wegovy 12–17 lat) i w „Postępach”.
+3. Gdy próg jest osiągnięty i trwa przerwa, Karta pisze „Próg osiągnięty, leczenie przerwane — ocenia lekarz”, ma pigułkę „przerwa — ocenia lekarz”
+   i bursztynowe pole zamiast zielonego. Po powrocie do dawki wraca „kontynuować leczenie”. Próg liczy się jak dotąd: z pomiaru na ocenianej wizycie,
+   także gdy ta wizyta wypada w przerwie.
+   Ten sam tytuł jest wtedy, gdy próg osiągnięto dopiero w przerwie.
+   Mysimba, próg nieosiągnięty i trwa przerwa: „Próg nieosiągnięty, leczenie przerwane — ocenia lekarz” zamiast „Odpowiedź niewystarczająca — wg
+   ChPL odstawić”, ta sama pigułka, bursztynowe pole i to samo zdanie z datą przerwy. Dotyczy to tylko okna liczonego od Włączenia, czyli Mysimby.
+   Przy Saxendzie i Wegovy 12–17 lat zostają tytuły z P-OTYLOSC-OCENA-DAWKA.
+4. Cykl zakończony: tytuł bez zmian, także gdy „0 mg” było już przed Zakończeniem.
+5. Na wykresie „0 mg” to zero: linia schodzi do osi w dniu wpisu, a przy powrocie do dawki wraca. „0 mg” (i „odstawiono”) przy Zakończeniu nie jest rysowane i linia kończy
+   się jak dotąd. Wykres powstaje od dwóch dawek, z których co najmniej jedna jest większa od zera (dotąd: dwie większe od zera).
+6. Dwie wersje wpisu: przy osiągniętym progu (a przy Mysimbie także nieosiągniętym) ocena czeka na wybór, gdy jedna wersja mówi o przerwie, a druga nie.
+7. Kafelek „Aktualna dawka” w „Przeglądzie” podaje ten sam początek przerwy co zdanie oceny: puste pole i inny zapis zera („0”, „odstawiono”) nie zaczynają jej od nowa.
+   Kafelek pokazuje dawkę tak, jak ją wpisano, np. „odstawiono · od 22.06.2026”.
+   Zmienia to datę przy lekach bez okna liczonego od dawki (Mysimba, Mounjaro, Wegovy u dorosłych); przy Saxendzie i Wegovy 12–17 lat już tak było. Gdy
+   ostatni wpis ma puste pole dawki, kafelek dalej pokazuje „—” (decyzja właściciela 2026-12-24), a zdanie o „0 mg” stoi wtedy także w „Przeglądzie”.
+
+**Nowe teksty.**
+
+| Miejsce | Tekst |
+|---|---|
+| tytuł („Analiza”, „Przegląd”) | „Próg osiągnięty, leczenie przerwane — ocenia lekarz” |
+| tytuł przy Mysimbie, próg nieosiągnięty | „Próg nieosiągnięty, leczenie przerwane — ocenia lekarz” |
+| pigułka na pasku leczenia | „⚖️ przerwa — ocenia lekarz” (ten sam tekst co przy nieosiągniętym progu) |
+| koniec opisu w „Analizie”; w „Przeglądzie” tylko wtedy, gdy ostatni wpis ma puste pole dawki. Także przy „odstawiono” i „0 tabl.” | „Dawka 0 mg we wpisach od DD.MM.RRRR.”; gdy wpis nie ma daty: „Ostatnia dawka: 0 mg.” |
+| liczba tygodni w opisie, gdy 12 tygodni dawki nie jest liczone | „po N tyg. od Włączenia” zamiast „po N tyg. leczenia”, bo ta liczba obejmuje przerwę |
+| podpis na wykresie | „0 mg” |
+| monitor DocPro, usunięcie daty | „Usunięcie daty przestawi sortowanie tabeli z dat na wiek. Czas do oceny wg ChPL policzy się w przybliżeniu z wieku, a gdy to nie wystarczy, Karta wstrzyma ocenę i poprosi o datę.” |
+| monitor DocPro, usunięcie dawki, dopisane na końcu | „Wegovy 12–17 l. i Saxenda: termin oceny wg ChPL może się przesunąć albo ocena się wstrzyma.” |
+
+**Przypadki.** Dane fikcyjne, Włączenie 05.01.2026. Obie kolumny z prawdziwej Karty: „Dotąd” z wersji sprzed zmiany (po dołączeniu
+P-OTYLOSC-WIEK-WLACZENIA, więc u dorosłych „wg ChPL odstawić”), „Teraz” z obecnej. **K** to
+„Odpowiedź wystarczająca — kontynuować leczenie”, **P** to „Próg osiągnięty, leczenie przerwane — ocenia lekarz”, **N** to „Próg
+nieosiągnięty, leczenie przerwane — ocenia lekarz”.
+
+| Nr | Wpisy | Dotąd | Teraz |
+|---|---|---|---|
+| PR-1 | Saxenda 40 l.: 3,0 mg od 02.02; wizyta 27.04 z „0 mg”, masa −6,0% | K, „po 12 tyg. stosowania dawki podtrzymującej” | P, to samo zdanie i „Dawka 0 mg we wpisach od 27.04.2026.” |
+| PR-2 | Saxenda 40 l.: 3,0 mg od 02.02, „0 mg” 22.06 i 20.07, masa −6,0% | K, „po 28 tyg. leczenia”; linia dawki urywa się 27.04 | P, „po 28 tyg. od Włączenia”, „Dawka 0 mg we wpisach od 22.06.2026.”; linia schodzi do zera 22.06 |
+| PR-3 | jak PR-2, ale 20.07 puste pole dawki | K; kafelek dawki „—” | P, „… od 22.06.2026.”, to zdanie także w „Przeglądzie”; kafelek „—” |
+| PR-4 | jak PR-2, ale 20.07 znów 3,0 mg | K; na wykresie nie widać przerwy | K; linia schodzi do zera 22.06 i wraca 20.07 |
+| PR-5 | jak PR-2, ale 20.07 Zakończenie z „0 mg” | „Cykl zakończony — odpowiedź była wystarczająca wg ChPL” | tytuł bez zmian; wykres pokazuje „0 mg” z 22.06 |
+| PR-6 | Saxenda 40 l.: 3,0 mg od 02.02; 22.06 puste pole, „0 mg (przerwa)”, „nie odstawiono” albo „odstawiono 3,0 mg, teraz 2,4”, masa −6,0% | K | bez zmian, także wykres przy pustym polu i „0 mg (przerwa)” |
+| PR-7 | jak PR-6, ale 22.06 „0”, „0,0 mg”, „odstawiono” albo „0 tabl.” | K | P; na wykresie podpis „0 mg” |
+| PR-8 | jak PR-2, ale masa −3,0% | „Leczenie przerwano po pełnych 12 tyg. — ocenia lekarz” | tytuł bez zmian; wykres pokazuje przerwę |
+| PR-9 | Wegovy 14 l.: 2,4 mg od 27.04, „0 mg” 20.07 i 17.08, BMI −6,0% | K, „po 32 tyg. leczenia” | P, „po 32 tyg. od Włączenia” |
+| PR-10 | Wegovy 14 l.: 2,4 mg 27.04 i 20.07 (BMI −6,0%), 17.08 „0 mg” bez wzrostu | K, „Ocena z wpisu 20.07.2026 — ostatniego ze wzrostem; nowsze wpisy nie mają wzrostu.” | P, to samo zdanie, a przed nim „Dawka 0 mg we wpisach od 17.08.2026.” |
+| PR-11 | Saxenda 14 l. i 8 l.: 3,0 mg od 02.02, „0 mg” 25.05 i 22.06, BMI −6,0% | K, „po 24 tyg. leczenia” | P, „po 24 tyg. od Włączenia” |
+| PR-12 | Mysimba 40 l.: „4 tabl.” od 02.02, „0 mg” 25.05 i 22.06, masa −6,0% | K, „po 24 tyg.” | P, „po 24 tyg.”, „Dawka 0 mg we wpisach od 25.05.2026.” |
+| PR-13 | jak PR-12, ale „0 tabl.”, „0 tabl./dobę” albo „odstawiono” | K | jak PR-12: P, „Dawka 0 mg we wpisach od 25.05.2026.” |
+| PR-14 | Mounjaro 40 l. i Wegovy 40 l., ostatnia dawka „0 mg” | „Ocena kliniczna — brak twardego progu SmPC” | tytuł bez zmian; wykres pokazuje przerwę |
+| PR-15 | Saxenda 40 l.: 3,0 mg od 02.02, „0 mg” 27.04 (masa −4,0%) i 22.06 (−5,5%) | 27.04 „Odpowiedź niewystarczająca — wg ChPL odstawić”; 22.06 K | 27.04 bez zmian; 22.06 P, „Osiągnięto −5,5% (masa ciała) po 24 tyg. od Włączenia”, „… od 27.04.2026.” (ograniczenia) |
+| PR-16 | Saxenda 40 l., nigdy 3,0 mg: 1,8 mg od 02.02, „0 mg” 27.04 i 22.06, masa −6,0% | K, „po 24 tyg. leczenia” | P, „po 24 tyg. od Włączenia”, „… od 27.04.2026.” (ograniczenia) |
+| PR-17 | jak PR-2, ale 20.07 „odstawiono” | K; kafelek „odstawiono od 20.07.2026” | P, „… od 22.06.2026.”; kafelek „odstawiono od 22.06.2026” |
+| PR-18 | Mysimba 40 l.: „4 tabl.” od 02.02, 04.05 masa −6,0%, „0 mg” 22.06 i 14.09, 14.09 masa −3,0% | „Odpowiedź niewystarczająca — wg ChPL odstawić” | N, „Osiągnięto −3,0% (masa ciała) po 36 tyg.”, „… od 22.06.2026.”; tak samo przy „odstawiono”, „0 tabl.” i gdy 14.09 jest puste pole. Gdy 14.09 jest „4 tabl.”: „wg ChPL odstawić” |
+| PR-19 | Mysimba 40 l.: „4 tabl.” od 02.02, „0 mg” 25.05, „0” 22.06, puste pole 20.07, „0 mg” 17.08, masa −6,0% | K; kafelek „0 mg od 17.08.2026” | P, „… od 25.05.2026.”; kafelek „0 mg od 25.05.2026” |
+| PR-20 | jak PR-17, ale 22.06 „odstawiono”, a 20.07 „odstawiono 3,0 mg, teraz 2,4” | K | bez zmian: ostatni zapis jest złożony, więc nie jest przerwą |
+| PR-21 | Saxenda 40 l.: 3,0 mg od 02.02, „odstawiono” albo „0 tabl.” 22.06 i 20.07, masa −3,0% | „Za mało danych do oceny”, „popraw dawkę”; „Nie odczytano dawki „odstawiono” z wpisu 20.07.2026.” | jak przy „0 mg” (PR-8): „Leczenie przerwano po pełnych 12 tyg. — ocenia lekarz”; tak samo Wegovy 14 l. |
+| PR-22 | Saxenda 40 l.: 3,0 mg od 02.02, „odstawiono” 30.03 i 27.04, masa −2,0% | „Za mało danych do oceny”, „popraw dawkę” | jak przy „0 mg”: „Za wcześnie na ocenę”; „Leczenie przerwano (ostatnia dawka: 0 mg). 12 tyg. liczy się od powrotu do dawki 3,0 mg.” |
+| PR-23 | Saxenda 40 l.: 3,0 mg od 02.02, „0 mg” 22.06, a 20.07 dwa wpisy: „3,0 mg” i po nim „0 mg”, masa −6,7% | K; kafelek „0 mg od 22.06.2026” | P, „… od 22.06.2026.”; kafelek bez zmian. Mysimba („4 tabl.”) tak samo, a jej kafelek podawał dotąd „od 20.07.2026” |
+
+**Wpływ kliniczny.** W czasie przerwy Karta nie zachęca już do kontynuowania leku, a przy Mysimbie nie każe odstawić leku, którego pacjent
+nie bierze. Przy Saxendzie i Wegovy 12–17 lat „odstawiono” i „0 tabl.” nie wstrzymują już oceny prośbą „popraw dawkę”. Pomiar na 3500 losowych
+cyklach siedmiu grup, wersja z P-OTYLOSC-WIEK-WLACZENIA i obecna: tytuł zmienił się w 380. W 243 z K na P, w 25 z „wg ChPL odstawić” na N (tylko
+Mysimba), a w 112 (Saxenda i Wegovy 12–17 lat) z „za mało danych” albo „bez oceny” na tytuł, który dotąd był przy „0 mg”. W 1990 cyklach bez zera
+teksty i linia dawki były identyczne.
+
+**Ograniczenia.**
+- „Próg osiągnięty” mówi o pomiarze z ocenianej wizyty, a nie o wyniku 12 tygodni pełnej dawki. Pada więc także wtedy, gdy po tych 12 tygodniach progu nie
+  było, a masa spadła dopiero w przerwie (PR-15), oraz gdy pacjent nigdy nie doszedł do 3,0 mg (PR-16). Wyniku pełnych 12 tygodni Karta wtedy nie
+  przypomina. Właściciel przyjął ten tytuł także dla progu osiągniętego dopiero w przerwie.
+- Saxenda i Wegovy 12–17 lat: gdy „0 mg” wpisano na wizycie oceny, a próg jest nieosiągnięty, Karta nadal pisze na tej wizycie „wg ChPL odstawić”
+  (u dzieci i młodzieży „i ponownie ocenić”; PR-15). Na następnych mówi o przerwie i podaje wynik pełnych 12 tygodni. Zgoda dotyczy Mysimby;
+  reszta to propozycja (plan, Z44 a).
+- Mysimba w przerwie przed upływem 16 tygodni: Karta nadal pisze „Przed oknem oceny — oceń po 16 tyg.” i nie mówi o przerwie (plan, Z44 b).
+- Przy „odstawiono” i „0 tabl.” Karta pisze „Dawka 0 mg we wpisach od …”, „Ostatnia dawka: 0 mg.” i „0 mg” na wykresie, choć we wpisie jest słowo
+  albo liczba tabletek. Sens jest ten sam, ale nie jest to cytat z wpisu (plan, Z44 c).
+- Zapis złożony („0 mg (przerwa)”, „lek odstawiono”) nie jest przerwą, także po wcześniejszym „0 mg”: przy osiągniętym progu wraca „kontynuować
+  leczenie” (PR-6, PR-20), a przy Mysimbie z nieosiągniętym „wg ChPL odstawić”. Kafelek obok pokazuje ten zapis (plan, Z44 d).
+- Kafelek „Aktualna dawka” dopisuje do przerwy częstość leku, np. „odstawiono · 1×/dobę”, tak jak dotąd (plan, Z44 e).
+- Po powrocie do dawki i po Zakończeniu jest dalej „po N tyg. leczenia”, choć ta liczba też obejmuje przerwę. „Od Włączenia” Karta pisze tylko
+  w trakcie przerwy.
+- Dwie wersje wpisu, które różnią się tylko dniem początku przerwy, nie wstrzymują oceny (dzieci i młodzież), bo tytuł i pigułka są w obu takie same; u dorosłych ocena czeka na każde dwie wersje. Data w zdaniu „Dawka
+  0 mg we wpisach od …” pochodzi wtedy z wersji pokazanej w Karcie.
+- Dwa inne miejsca Karty nie pokazują przerwy, tak jak dotąd. „Historia” pomija wpisy „0 mg”, więc ostatni wpis leczenia to np. „Kontynuacja leczenia,
+  dawka 2,4 mg”. „Siatki centylowe” piszą u nastolatka „Wegovy · od 14 lat 1 mies. — nadal” i oceniają odpowiedź na leczenie razem z czasem przerwy.
+- Wykres podpisuje tabletki jako „mg” (Mysimba „4 tabl.” to „4 mg”), tak jak dotąd. Wykres pojawia się teraz także przy jednej dawce i „0 mg”,
+  więc ten błąd będzie widać częściej.
+- Oś wykresu liczy pełne miesiące wieku. Przerwa krótsza niż miesiąc może być samą pionową kreską, a podpisy wpisów z tego samego miesiąca mogą na siebie
+  zachodzić.
+- Dawka poprawiona tego samego dnia na „0 mg” zostaje na wykresie: linia dochodzi do niej i w tym samym miejscu schodzi do zera, tak jak dotąd
+  wykres rysuje każdą z dwóch dawek jednego dnia. W tytule, zdaniu i kafelku liczy się tylko „0 mg”.
+- W czasie przerwy zostają napis „aktywne” i „Czas leczenia” liczony razem z przerwą.
+- „Postępy”, kartka dla pacjenta i wydruk nie piszą „kontynuować leczenie”, więc tytuł ich nie dotyczy. Przy „odstawiono” i „0 tabl.” (Saxenda
+  u dorosłego) „Postępy” podają ten sam powód co przy „0 mg”, np. „leczenie przerwano (ostatnia dawka: 0 mg)”, zamiast „nie odczytano dawki”.
+
+**Zapis i dane.** Nic nowego się nie zapisuje, a zapisanego tekstu dawki nic nie poprawia. Bez zmian sejfu i synchronizacji. Progi i dane ChPL w
+`obesity_response_criteria.js` bez zmian; zmienia się tylko odczyt dawki.
+
+**Testy** (dane fikcyjne, funkcje i strony produkcyjne): `tests/unit/otylosc-ocena-od-dawki.test.mjs` (które zapisy są zerem, a które nie),
+`tests/unit/karta-ocena-od-dawki.test.mjs` (tytuł, pigułka i opis z tabeli, 1500 losowych cykli; 600 losowych cykli sześciu grup, w których
+„odstawiono” i „0 tabl.” dają te same teksty, wykres i datę w kafelku co „0 mg”;
+kształt linii i podpisy wykresu, wykres bez „0 mg” ze współrzędnymi sprzed zmiany), `tests/unit/karta-otylosc-dwie-wersje.test.mjs` (reguła 6),
+`tests/e2e/otylosc-ocena-od-dawki.spec.mjs` OD-13 i `…-mobile.spec.mjs` ODM-12 (Karta i wykres na komputerze i przy 390 px, także Mysimba
+z „odstawiono” i „0 tabl.”),
+`tests/e2e/otylosc-edycja-punktu.spec.mjs` i siatka monitora (ostrzeżenia). We wzorcu siatki zmieniły się tylko te dwa teksty. Zielone testy nie
+zastępują oceny klinicznej.
+
+**Decyzje właściciela 2026-12-28** („Przyjmuję wszystkie trzy”; ta sprawa była pierwszą z trzech): (1) tytuł „Próg osiągnięty, leczenie przerwane —
+ocenia lekarz” i pozostałe teksty z tabeli; ten sam tytuł, gdy próg osiągnięto dopiero w przerwie. (2) „odstawiono” i „0 tabl.” liczą się jak „0 mg”.
+(3) Mysimba w przerwie z progiem nieosiągniętym: „Próg nieosiągnięty, leczenie przerwane — ocenia lekarz”. (4) „0 mg” przy Zakończeniu nierysowane,
+jak dotąd. Zgoda nie obejmuje propozycji z ograniczeń (plan, Z44).
 
 ## Leczenie otyłości — tabela wpisów, sprawdzenie wpisu i przydział do cyklu jako czyste funkcje (P-OTYLOSC-WPISY-FUNKCJE, `vilda_otylosc_wpisy.js`, 2026-12-24)
 
@@ -53709,8 +53987,8 @@ ma w czterech grupach tytuł i pigułkę z datą, a dochodzą „oceń teraz”,
 | Stan oceny (`evaluate`) | Tytuł pola oceny (bez zmian) | Pigułka |
 |---|---|---|
 | `before-window` | „Przed oknem oceny — oceń po {N}” | „⏳ oceń po {N}” (bursztyn, przerywana ramka) |
-| `pass` | „Odpowiedź wystarczająca — kontynuować leczenie” | „✓ kontynuować leczenie” (zieleń) |
-| `fail-stop` | „Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić” | „✗ wg ChPL odstawić i ponownie ocenić” (czerwień) *(od P-OTYLOSC-WIEK-WLACZENIA u dorosłych oba teksty bez „i ponownie ocenić”)* |
+| `pass` | „Odpowiedź wystarczająca — kontynuować leczenie” *(od P-OTYLOSC-PRZERWA, gdy ostatnia dawka to „0 mg”: „Próg osiągnięty, leczenie przerwane — ocenia lekarz”)* | „✓ kontynuować leczenie” (zieleń) *(w przerwie „⚖️ przerwa — ocenia lekarz”, bursztyn)* |
+| `fail-stop` | „Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić” | „✗ wg ChPL odstawić i ponownie ocenić” (czerwień) *(od P-OTYLOSC-WIEK-WLACZENIA u dorosłych oba teksty bez „i ponownie ocenić”; od P-OTYLOSC-PRZERWA przy Mysimbie w przerwie „Próg nieosiągnięty, leczenie przerwane — ocenia lekarz” i „⚖️ przerwa — ocenia lekarz”, bursztyn)* |
 
 Krótka forma jest końcówką tytułu po „ — ” i powstaje w tym samym miejscu, które ustala stan i tytuł (`Ml`, `Ob_b`):
 tytuł składa się z części stałej i krótkiej formy (`krotko`), więc pole oceny i pigułka nie mogą się rozjechać, a N to
@@ -62239,6 +62517,10 @@ z taką samą kopią, która dostała identyfikator przy ponownym wpisaniu lub p
 Odrzucone warianty: łączenie tylko przy równej liczbie
 takich samych pomiarów, identyfikator dopiero przy korekcie, pytanie przy każdym scaleniu.
 
+**Decyzja właściciela z 28.12.2026.** „Łącz i zachowaj datę”: takie same pomiary łączą się
+także wtedy, gdy dzień badania zna tylko jedna z kart. Wcześniej zostawały oba. To ta sama
+zasada, co przy parach z dniem tylko w PRO (P-ZGODNA-KOPIA).
+
 **Podstawa.** To reguła łączenia zapisów, a nie wytyczna medyczna. Nie była walidowana
 klinicznie.
 
@@ -62257,16 +62539,20 @@ tolerancji. Free bez zmian (wiek, wzrost i masa).
    identyfikator jest w każdej karcie inny. Po treści, jeden do jednego, łączą się dwa
    dawne pomiary albo dawny pomiar i kopia z identyfikatorem nadanym przy wpisaniu lub
    poprawce. Dwa różne identyfikatory nadane przy wpisaniu lub poprawce to zawsze dwa pomiary.
-3. Treść jest taka sama, gdy zgadzają się miesiąc wieku, wzrost, masa i dzień badania.
-   Brak wartości albo dnia po obu stronach też jest zgodny. Wiek kostny lub komentarz
-   ze strzałką może mieć tylko jeden z pomiarów. Każda inna różnica, także wskazanie
+3. Treść jest taka sama, gdy zgadzają się miesiąc wieku, wzrost i masa, a dni badania się
+   nie różnią. Brak wartości po obu stronach też jest zgodny. Dzień badania, wiek kostny lub
+   komentarz ze strzałką może mieć tylko jeden z pomiarów. Dwa różne dni to dwa pomiary.
+   Każda inna różnica, także wskazanie
    punktu leczenia GH w jednym z nich, zostawia oba.
 4. Pary zgodne we wszystkim mają pierwszeństwo przed parami, w których wiek kostny
    lub komentarz ma jedna strona. Potem idą pary z identyfikatorem nadanym przy wpisaniu
-   lub poprawce, żeby nie zostało więcej pomiarów, niż trzeba. Wynik nie zależy od
-   kolejności wierszy.
+   lub poprawce, żeby nie zostało więcej pomiarów, niż trzeba. Pary, w których dzień ma
+   jedna strona, są ostatnie i powstają tylko wtedy, gdy nie ma wątpliwości: w każdej karcie jest
+   dokładnie jeden pomiar z tym miesiącem, wzrostem i masą, a ostatnia wizyta żadnej z kart nie
+   jest mu równa. W przeciwnym razie aplikacja nie zgaduje i zostają oba (decyzja właściciela z 28.12.2026).
+   Osobno zostaje też pomiar, którego punkt leczenia GH ma inny dzień. Wynik nie zależy od kolejności wierszy.
 5. Zostaje pomiar z karty, która zostaje. Uzupełnia się w nim tylko to, czego nie ma:
-   identyfikator, wiek kostny i komentarz. Identyfikator nadany przy wpisaniu lub poprawce
+   identyfikator, dzień badania, wiek kostny i komentarz. Identyfikator nadany przy wpisaniu lub poprawce
    zastępuje identyfikator dawnego pomiaru.
 6. Punkt leczenia GH, wiersz historii spożycia i bieżący pomiar, które wskazywały jeden
    z połączonych pomiarów, wskazują ten, który został. Bez tego punkt leczenia byłby
@@ -62274,16 +62560,31 @@ tolerancji. Free bez zmian (wiek, wzrost i masa).
    ponowienia zapisu i ochrony wcześniejszych pomiarów przy zapisie.
 7. Pomiar, który w drugiej karcie (przy zapisie: w drugiej wersji karty) jest bieżącym
    pomiarem wizyty, ma tam już swoją parę i nie łączy się z innym.
-8. Pomiar bez pary przechodzi do wspólnej karty, jak dotąd.
+8. Pomiar bez pary przechodzi do wspólnej karty, jak dotąd. Gdy wspólna karta ma już pomiar
+   ostatniej wizyty dawnej karty, ale bez dnia, dostaje ten dzień. Nie dostaje go, gdy inny
+   dzień tego samego pomiaru jest w punkcie leczenia GH, w wierszu jednej z kart albo jako
+   dzień wizyty, która zostaje, ani gdy pasują dwa pomiary bez dnia
+   (liczy się też wizyta, która zostaje). Ostatnia wizyta bez dnia dołącza do pomiaru z dniem tylko
+   wtedy, gdy jest on jedyny i jej punkt leczenia nie ma innego dnia, a wizyta z innym komentarzem
+   zostaje osobnym pomiarem. Wiek kostny przypisany przez
+   lekarza zostaje przy swoim pomiarze także wtedy, gdy dzień zna tylko druga karta.
 9. Ponowienie zapisu nie dopisuje pomiarów, które połączyło scalenie. Poprawka i usunięcie
    z formularza zostają. Pomiar zachowuje identyfikator z formularza, a gdy go nie ma,
-   dostaje identyfikator ze wspólnej karty. Gdy w formularzu wpisano inny wiek kostny lub
+   dostaje identyfikator ze wspólnej karty. Gdy w formularzu wpisano inny dzień, wiek kostny lub
    komentarz niż we wspólnej karcie albo pary nie da się wskazać na pewno, zostają oba.
 10. Ponowienie zapisu nie gubi danych wspólnej karty (poprawka z 28.12.2026). Pomiar o tym
     samym identyfikatorze porównuje się w trzech stanach: wczytany do formularza, obecny
     w formularzu i we wspólnej karcie. Co zmieniła tylko wspólna karta (wiek kostny, komentarz,
     miesiąc, wzrost, masa, dzień), przechodzi do zapisu. Gdy to samo zmieniono różnie w obu
-    miejscach, zostają oba pomiary, a identyfikator zachowuje ten z formularza. Brak wieku
+    miejscach, zostają oba pomiary, a identyfikator zachowuje ten z formularza. Dzień dopisany
+    tylko we wspólnej karcie nie jest sprzeczny z poprawką wzrostu lub masy w formularzu, ale przy
+    zmianie miesiąca zostają oba pomiary. Wiek kostny i komentarz wczytane do formularza zostają
+    wtedy tylko przy pomiarze z formularza. Dawnego pomiaru bez identyfikatora, poprawionego
+    w formularzu, nie da się odróżnić od innego pomiaru wpisanego po usunięciu dawnego. Aplikacja
+    nie zgaduje (decyzja właściciela z 28.12.2026): gdy w formularzu jest nowy pomiar, a wspólna
+    karta coś do dawnego dodała (także punkt leczenia GH lub wpis spożycia), zostają oba. Zbędny usuwa lekarz. Usunięcie pomiaru
+    z identyfikatorem jest pewne i obejmuje to, co dołączyło do niego scalenie. Pomiary uzupełnione
+    ze wspólnej karty wracają do formularza, żeby następny zapis ich nie skasował. Brak wieku
     kostnego lub komentarza we wspólnej karcie niczego nie usuwa. Dawny pomiar wspólnej karty,
     który nie ma pary w formularzu, zostaje, także przy tym samym miesiącu, wzroście i masie.
 
@@ -62293,7 +62594,10 @@ tolerancji. Free bez zmian (wiek, wzrost i masa).
 | 104 i 104 mies. | 104 mies. | 104 i 104 mies. |
 | 104 i 104 mies. | 104 i 104 mies. | 104 i 104 mies. |
 | 104 mies., 129 cm, 26 kg | 104 mies., 129 cm, 26,1 kg | oba |
-| 104 mies., dzień 3.10.2023 | 104 mies., bez dnia | oba |
+| 104 mies., dzień 3.10.2023 | 104 mies., bez dnia | jeden, dzień 3.10.2023 |
+| 104 mies., dzień 3.10.2023 | 104 mies., dzień 17.10.2023 | oba |
+| 104 mies., dzień 3.10.2023 | 104 mies., bez dnia, wiek kostny 8 lat | jeden, dzień 3.10.2023 i wiek kostny 8 lat |
+| 104 mies., dni 3.10.2023 i 17.10.2023 | 104 mies., bez dnia, wiek kostny 8 lat | trzy |
 | 104 mies., wiek kostny 8 lat | 104 mies., wiek kostny 8,5 roku | oba |
 | 104 mies., wiek kostny 8 lat | 104 mies., bez wieku kostnego | jeden, wiek kostny 8 lat |
 | 104 mies., identyfikator z poprawki lub wpisania | 104 mies., dawny pomiar | jeden, z tym identyfikatorem |
@@ -62314,8 +62618,10 @@ nadawania identyfikatorów.
   w każdej karcie, będą jednym pomiarem. Obie wersje źródłowe zostają w karcie.
 - Ta sama historia wpisana ręcznie po 17.12.2026 w obu kartach ma w każdej własne
   identyfikatory, więc zostaje podwójna. Zbędne pomiary usuwa lekarz.
-- Dawny pomiar bez dnia i jego kopia, w której zapisano dzień (np. pomiar z dawnej wizyty),
-  zostają jako dwa: dzień jest wtedy tylko po jednej stronie.
+- Pomiar, który ma w obu kartach ten sam identyfikator, zostaje w wersji z karty, która
+  zostaje (pkt 1), także bez dnia zapisanego tylko w drugiej karcie. Dzień jest w jej dawnej wersji.
+- Dawny pomiar bez dnia, który w karcie, która zostaje, jest bieżącym pomiarem wizyty, nadal
+  pojawia się osobno (pkt 7).
 - Pomiar usunięty ze wspólnej karty po scaleniu, a przed ponowieniem zapisu z formularza,
   który nadal go ma, wraca. Tak było też wcześniej; zmiana wymaga decyzji właściciela.
 

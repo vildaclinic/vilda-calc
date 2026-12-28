@@ -10,6 +10,16 @@ function MeasurementRemains(was, row, opened) {
   if (tn(row) === tn(was) && (row.ghId || row.ghSync || !own(row) || !own(was) || Bb4(row, was))) return true;
   return !own(was) && MeasurementNear(row, was, opened);
 }
+// A treatment point can hold the measurement instead of a row: opening the next visit then adds none (P-GH-NOWY-POMIAR).
+// The row of the visit the form was opened from can be missing for that reason. Another row only when the point is new or changed.
+function MeasurementPointed(was, record, base) {
+  const own = !!was.uid && was.uid === MeasurementCurrentUid(base), before = MeasurementVisitPointList(base);
+  const near = (a, b) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= 0.11;
+  const month = point => Bag(point.ageYears, point.ageMonths);
+  const same = (a, b) => month(a) === month(b) && (a.height ?? null) === (b.height ?? null) && (a.weight ?? null) === (b.weight ?? null);
+  return MeasurementVisitPointList(record).some(point => (own || !before.some(old => same(old, point))) &&
+    (was.uid && point.measurementUid === was.uid || month(point) === tn(was) || near(point.height, was.height) && near(point.weight, was.weight)));
+}
 // What the form has now of the opened row `was`. A row that only took its key is another measurement.
 function MeasurementKept(was, opened, submitted) {
   const [F, ...more] = submitted.filter(row => was.uid ? row.uid === was.uid : !row.uid && !MeasurementDifferences(row, was).length);
@@ -30,7 +40,8 @@ function MeasurementRemovedElsewhere(record, table, base, form, source, items) {
   const measured = [user.height, user.weight].some(value => MeasurementSize(value) !== null);
   const rows = list.filter(Boolean).concat(measured ? current : []), named = new Set(items.map(item => item.wZapisie)), removed = [];
   for (const was of opened) {
-    if (!Bb7(was) || was.ghId || !measured && was.uid && was.uid === uid || rows.some(row => MeasurementRemains(was, row, opened))) continue;
+    if (!Bb7(was) || was.ghId || !measured && was.uid && was.uid === uid || rows.some(row => MeasurementRemains(was, row, opened)) ||
+      MeasurementPointed(was, payload, base)) continue;
     const F = MeasurementKept(was, opened, submitted.filter(row => !named.has(row)));
     if (!F || F.ghId) continue;
     named.add(F);

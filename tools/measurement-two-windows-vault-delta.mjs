@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-// P-BRAMA-DWA-OKNA. A public vault layer applied after P-WIEK-KOSTNY-ODCZYT: the question
+// P-BRAMA-DWA-OKNA. A public vault layer applied after P-GH-KOREKTA-WIZYTY: the question
 // before a save (P14) also covers a measurement corrected both in the form and
 // elsewhere. Accepting takes from the record only the values changed there.
-const base = '01ec0471cd2c16c1592ceaaf61071ed6546e5c5caadd85a2566fb77b27531aba';
-const integrated = '9b72c0831378fbb0b284a1aef2836deffb3b617ba0e978dddc7d169cb3bf038f';
+const base = '6fad99c20b45844bd5e363eaaaedccce534df1f6869a0be9f574f91ce7ab47d8';
+const integrated = '7a4060ab3eb566a676e4c4cbd5cdae3a766fdc38de3c9972b8a4279362d1ce57';
 const marker = 'P-BRAMA-DWA-OKNA';
 const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
 const fragment = read('./measurement-two-windows-vault.fragment.txt');
