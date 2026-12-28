@@ -29,12 +29,16 @@ Kontrola pokaże plik, linię i otoczenie. Dodaj wpis do `miejsca.json`, np.:
 - Nazwy operatora (Vilda Clinic), pełne adresy, identyfikatory w kodzie i komentarze HTML są pomijane. Kontrola nie widzi też nazwy przyklejonej do ukośnika, kropki albo łącznika (np. „DocPro/Nazwa”).
 - Gdy wartość jest zwykłym słowem ze stron (np. „Waga”), kontrola wskaże też jego inne użycia; trzeba je dopisać do `wyjatki.json`.
 
+## Testy
+
+Test nie wpisuje nazwy na stałe, tylko bierze ją z `tests/support/nazwa-produktu.mjs`, np. `` `Odblokuj ${planPro}` ``. Inaczej asercja „tego napisu nie ma” po zmianie nazwy przechodziłaby zawsze. Pilnuje tego `tests/unit/marka.test.mjs`; samej nazwy programu („Vilda”) nie wykrywa, bo to także przedrostek haseł testowych i nazw technicznych.
+
 ## Zmiana wartości
 
-Dopisz nową wartość do `wartosci` i do `znane`. Starych wpisów w `znane` nie usuwaj: po nich kontrola rozpoznaje dawną nazwę dopisaną przez inną gałąź. Puste pola biorą wartość z `nazwa`, a `planPro` — `nazwa` z dopiskiem PRO.
+Dopisz nową wartość do `wartosci` i do `znane`. Starych wpisów w `znane` nie usuwaj: po nich kontrola rozpoznaje dawną nazwę dopisaną przez inną gałąź. Pola pominięte w `wartosci` biorą wartość z `nazwa`, a `planPro` — `nazwa` z dopiskiem PRO.
 
 ## Czego to nie obejmuje
 
-Ikon, nazw plików kopii i eksportów, service workera, plików `*.min.js`, testów, systemu projektowego i `README.md`.
+Ikon, nazw plików kopii i eksportów, service workera, plików `*.min.js`, `README.md` ani opisu systemu projektowego (`design-system/src`), który dokumentuje obecny wygląd.
 
 Miejsca, które mają zostać mimo zmiany nazwy, są w `wyjatki.json`. Najważniejsze: stałe szyfrowania, treść notatek zapisywanych w sejfie i etykiety źródeł klinicznych.

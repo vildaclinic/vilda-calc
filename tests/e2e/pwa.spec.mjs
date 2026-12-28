@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { doslownie, etykieta } from '../support/nazwa-produktu.mjs';
 
 // Projekt desktop-chromium domyślnie blokuje SW (playwright.config.mjs); ten plik sprawdza SW, więc go włącza.
 test.use({ serviceWorkers: 'allow' });
@@ -46,7 +47,7 @@ test('produkcyjna logika service workera uruchamia stronę główną offline', a
   await context.setOffline(true);
   await page.reload({ waitUntil: 'domcontentloaded' });
 
-  await expect(page).toHaveTitle(/wagaiwzrost\.pl/i);
+  await expect(page).toHaveTitle(new RegExp(doslownie(etykieta), 'i'));
   await expect(page.locator('body')).toBeVisible();
   // Nowy protokół musi być dostępny z produkcyjnego cache także po przeładowaniu offline.
   await expect.poll(() => page.evaluate(() => Boolean(

@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { etykieta, nazwa } from '../support/nazwa-produktu.mjs';
 
 const pages = [
-  { path: '/index.html', title: 'wagaiwzrost.pl' },
-  { path: '/app.html', title: 'Waga i wzrost' },
+  { path: '/index.html', title: etykieta },
+  { path: '/app.html', title: nazwa },
   { path: '/homa-ir.html', title: 'Kalkulator HOMA' },
   { path: '/kalkulator-gh.html', title: 'Kalkulator dawki GH' },
   { path: '/kalkulator-klirens.html', title: 'Kalkulator klirensu' }
