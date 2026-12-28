@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 // P-BRAMA-USUNIETY. The outermost public vault layer, applied after P-BRAMA-DWA-OKNA: the
 // question before a save (P14) also covers a measurement deleted elsewhere.
 const base = '7a4060ab3eb566a676e4c4cbd5cdae3a766fdc38de3c9972b8a4279362d1ce57';
-const integrated = '7495e1af6954cc9d89ebca1caad70bc375ed33aa4aa6f0ef4cfbf8f454b81c50';
+const integrated = '56548c894e1372635f10a0ef5ade44fc1fe6f92cd85b2b1b81d3f8eb33dbe486';
 const marker = 'P-BRAMA-USUNIETY';
 const fragment = readFileSync(new URL('./measurement-removed-vault.fragment.txt', import.meta.url), 'utf8');
 const hash = source => createHash('sha256').update(source).digest('hex');
@@ -13,7 +13,7 @@ const edits = [
   // An accepted removal is not a row the doctor took from the record.
   ['l&&l.gdzie&&(c[l.gdzie+"|"+Bb7(l.pomiar)]=!0)', 'l&&l.gdzie&&l.rodzaj!=="usuniety"&&(c[l.gdzie+"|"+Bb7(l.pomiar)]=!0)'],
   ['&&{wBazie:MeasurementStated(w,a,l),[MeasurementOpened]:z})})})});if(!i.length&&!y.length)return completed.length?',
-    '&&{wBazie:MeasurementStated(w,a,l),[MeasurementOpened]:z})})});i.push(...MeasurementRemovedElsewhere(r,l,n,e,Bzr,i.concat(y)))});await MeasurementRemovedCertain(t,r,n,Bzr,i);if(!i.length&&!y.length)return completed.length?'],
+    '&&{wBazie:MeasurementStated(w,a,l),[MeasurementOpened]:z})})});i.push(...MeasurementRemovedElsewhere(r,l,n,e,Bzr,i.concat(y)))});await MeasurementRemovedCertain(t,r,n,e,Bzr,i);if(!i.length&&!y.length)return completed.length?'],
   // Without an answer from the doctor the deleted measurement stays too.
   ['...MeasurementUnanswered(i))', '...MeasurementUnanswered(i).filter(c=>c.rodzaj!=="usuniety"))'],
   ['BpaKopie(e,p,[a,n]);MeasurementStudyAccept(e,p,a,n);p.forEach(function(c){const l=c.gdzie;',

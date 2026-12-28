@@ -96,6 +96,55 @@ describe('P-BRAMA-USUNIETY • pomiar usunięty w drugim oknie', () => {
   });
 });
 
+// Najnowszy zapis to inna wizyta, więc przed pytaniem sejf czyta wszystkie wizyty pacjenta.
+describe('P-BRAMA-USUNIETY • odczyt wizyt przed pytaniem', () => {
+  async function wNastepnej(przedZapisem) {
+    const d = await urzadzenie(), { v } = d, row = wiersz({ uid: UID, dateISO: DZIEN }), pytania = [];
+    d.win.VildaGrowthMode = mode('pro');
+    const { patientId } = await v.savePatient(copy(karta([inny, row])), { dedup: false });
+    const pierwsza = await v.getLatestSnapshot(patientId), wczytane = pierwsza.payload;
+    const wlasny = { ageMonths: 159, ageYears: 13.25, height: 160, weight: 48, uid: 'm-visit-' + wczytane.visit.visitId };
+    await chwila();
+    // Następna wizyta powstała z pierwszej (ma jej pomiar), a pomiar usunięto w jej formularzu.
+    const nastepna = copy(wczytane);
+    Object.assign(nastepna, { visit: wizyta('2026-11-20') }); Object.assign(nastepna.user, { ageMonths: 5, height: 161, weight: 49, measuredAtISO: '2026-11-20' });
+    nastepna.advanced.data.measurements = [inny, wlasny];
+    await v.savePatient(nastepna, { patientId, dedup: false, skipAdvancedAntiClobber: true });
+    await chwila();
+    v.setSaveConflictResolver(async pytanie => { pytania.push(pytanie.foreign); return 'scal'; });
+    const zrodloWizyty = { snapshotId: pierwsza.snapshotId, rev: pierwsza.rev, updatedAtISO: pierwsza.updatedAtISO || pierwsza.savedAtISO,
+      contentDigest: await v.visitContentDigest(wczytane), profileRevisionId: (await v.getPatient(patientId)).profile?.revisionId };
+    const formularz = copy(wczytane), hak = przedZapisem?.(d);
+    formularz.visit = { ...wizyta('2026-12-20'), patientId }; formularz.advanced.data.measurements.push(copy(wlasny));
+    const wynik = await v.savePatient(formularz, { patientId, dedup: false, baselinePayload: wczytane,
+      firstVisit: { patientId, visitId: formularz.visit.visitId, isCurrent: () => true }, zrodloWizyty }).catch(error => error);
+    return { d, patientId, pytania: rodzaje(pytania), wynik, hak };
+  }
+
+  it('wszystkie wizyty odczytane: okno pyta', async () => {
+    expect((await wNastepnej()).pytania).toEqual(['usuniety']);
+  });
+
+  it('blokada sejfu w czasie odczytu, także po ostatniej wizycie: okno z danymi pacjenta się nie otwiera, a zapisu nie ma', async () => {
+    const odczyt = { metoda: 'decrypt', wStosie: 'MeasurementRemovedCertain' };
+    let ile = 0;
+    await wNastepnej(d => { d.krypto.obserwuj((metoda, _, stos) => { if (metoda === 'decrypt' && stos.includes('MeasurementRemovedCertain')) ile += 1; }); });
+    expect(ile).toBeGreaterThan(1);
+    for (const ktory of [1, ile]) {
+      const { d, patientId, pytania, wynik, hak } = await wNastepnej(d => d.przelaczWKrypto({ ...odczyt, ktory }, 'blokada'));
+      expect(hak.zrobione).toBe(true);
+      expect([pytania, wynik.code]).toEqual([[], 'SESSION_CHANGED']);
+      expect((await d.kartaTrwala('A', patientId)).wersje).toBe(2);
+    }
+  });
+
+  it('jednej z wizyt nie da się odczytać: zapis odmawia, bez pytania i bez zmian', async () => {
+    const { d, patientId, pytania, wynik, hak } = await wNastepnej(d => d.krypto.blad({ metoda: 'decrypt', ktory: 2, wStosie: 'MeasurementRemovedCertain' }, { komunikat: 'fikcyjny błąd odczytu' }));
+    expect([hak.zrobione, pytania, wynik instanceof Error]).toEqual([true, [], true]);
+    expect((await d.kartaTrwala('A', patientId)).wersje).toBe(2);
+  });
+});
+
 describe('P-BRAMA-USUNIETY • który pomiar usunięto', () => {
   const row = wiersz({ uid: UID, dateISO: DZIEN });
 

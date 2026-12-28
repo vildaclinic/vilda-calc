@@ -82,16 +82,91 @@ describe.each(plany)('P-BRAMA-USUNIETY • pozorny dowód usunięcia, %s: pomiar
   });
 });
 
+describe.each(plany)('P-BRAMA-USUNIETY • podobny pomiar nie dowodzi, z której wizyty powstała najnowsza, %s: pomiar zostaje', plan => {
+  const X = [120, 127, 24], V2B = { dzien: '2026-08-01', mies: 7 };
+  const punktV2 = f => { f.ghTherapyPoints.push({ ...f.ghTherapyPoints[0], id: 'gh-2', type: 'cont', ageMonths: 7, height: 139.6, weight: 30.2 }); };
+  const bezUsunietego = x => { expect(x.pytania.map(p => p[0])).not.toContain('usuniety'); expect(x.wiersze).toContainEqual(X); };
+  const zB = async d => (await wizyta(d, d.b, { ...V2B, zmien: dopisz(UID) })).zapisz(), zA = zmien => async d => (await wizyta(d, d.a, { ...V2B, zmien })).zapisz();
+  const nastepna = async (d, zmien) => (await wizyta(d, d.a, { zmien })).zapisz();
+
+  // Oba urządzenia bez sieci zapisały własną wizytę z tego samego dnia i o tych samych wartościach.
+  it.each([['najpierw B', false], ['najpierw B', true], ['najpierw A', false], ['najpierw A', true]])('równoległe wizyty, %s, punkt leczenia GH na A: %s', async (kolejnosc, zPunktem) => {
+    const a = zA(zPunktem ? punktV2 : undefined);
+    bezUsunietego(await przebieg({ plan, naA: d => nastepna(d), przed: async (d, dalej) => {
+      for (const zapis of kolejnosc === 'najpierw B' ? [zB, a] : [a, zB]) { await zapis(d); dalej(); }
+    } }));
+  });
+
+  it('równoległa wizyta z A jest już w Koszu', async () => {
+    bezUsunietego(await przebieg({ plan, przed: async (d, dalej) => { await zB(d); dalej(); await zA(punktV2)(d); }, naA: async (d, dalej) => {
+      const [rowna] = await d.wiersze(d.a);
+      await nastepna(d); dalej();
+      await d.a.moveVisitToTrash(d.patientId, rowna.visitId, { snapshotId: rowna.snapshotId, revision: rowna.rev, contentDigest: await d.a.visitContentDigest(rowna.payload), isCurrent: () => true });
+      expect((await d.wiersze(d.a)).map(w => w.visitId)).not.toContain(rowna.visitId);
+    } }));
+  });
+
+  it.each([['punkt leczenia GH', punktV2], ['wiersz', f => { f.advanced.data.measurements.push({ ageMonths: 139, ageYears: 139 / 12, height: 139.6, weight: 30.2, ...(plan === 'pro' && { uid: 'm-reczny' }) }); }]])(
+    '%s z wartościami tamtej wizyty wpisano na A ręcznie', async (_, zmien) => {
+      bezUsunietego(await przebieg({ plan, przed: zB, naA: d => nastepna(d, zmien) }));
+    });
+
+  // „Scal pacjentów” zapisuje nową wersję z tą samą wizytą, z której otwarto formularz na B.
+  it.each(pola)('na A scalono z pacjentem jego drugą kartę, a pomiar %s dopisano na B', async (_, uid) => {
+    const x = await przebieg({ plan, przed: d => d.popraw(d.b, dopisz(uid)), naA: async (d, dalej) => {
+      const druga = klon((await d.ostatnia(d.a)).payload);
+      delete druga._visitCorrection; delete druga.user.measurementUid; delete druga.patientId; delete druga.visit.patientId; delete druga.growthBasic;
+      druga.visit.visitId = crypto.randomUUID(); druga.visit.clinicalDateISO = druga.user.measuredAtISO = '2026-02-17';
+      Object.assign(druga.user, { ageMonths: 2, height: 136.1, weight: 28.7 }); druga.advanced.data.measurements = []; druga.ghTherapyPoints = [];
+      const { patientId } = await d.a.savePatient(druga, { dedup: false, forceNew: true }); dalej();
+      await d.a.mergePatients(patientId, d.patientId);
+    } });
+    bezUsunietego(x);
+  });
+});
+
+// Free nie zapisuje przy wierszu, że to pomiar poprzedniej wizyty. Zmieniony dzień lub wzrost wyglądał jak usunięcie bez nowej wersji w oknie.
+describe('P-BRAMA-USUNIETY • Free: własny pomiar poprzedniej wizyty zmieniony na drugim urządzeniu', () => {
+  const druga = async d => { await (await wizyta(d, d.b, { dzien: '2026-08-17', mies: 8 })).zapisz(); await d.sync(d.b, d.a); };
+  const wiek = o => p => { p.user.ageMonths += o; p.visit.clinicalDateISO = p.user.measuredAtISO = `2026-0${8 + o}-17`; }, bezPunktow = p => { p.ghTherapyPoints = []; };
+  const V2F = [140, 139.6, 30.2];
+
+  it.each([['wiek o miesiąc w dół', wiek(-1)], ['wiek o miesiąc w górę', wiek(1)], ['wiek i wzrost', p => { wiek(1)(p); p.user.height = 140.1; }]])('%s: bez pytania, pomiar zostaje', async (_, zmien) => {
+    expect(await przebieg({ plan: 'free', v1: bezPunktow, przed: druga, naA: d => d.popraw(d.a, zmien) })).toEqual({ pytania: [], wiersze: [...DWA, V1, V2F] });
+  });
+
+  // Najnowszą wizytę zapisano z formularza otwartego na A, zanim dotarła tam druga wizyta z B.
+  it('najnowsza wizyta nigdy nie miała tego pomiaru: bez pytania, pomiar zostaje', async () => {
+    let offline;
+    const x = await przebieg({ plan: 'free', v1: bezPunktow, przed: async d => { offline = await wizyta(d, d.a); await druga(d); }, naA: async (d, dalej) => {
+      const row = await d.ostatnia(d.a);
+      await offline.zapisz(); dalej();
+      await d.popraw(d.a, wiek(1), row);
+    } });
+    expect(x).toEqual({ pytania: [], wiersze: [...DWA, V1, V2F] });
+  });
+
+  it('skasowany wzrost i masa tej wizyty, a potem następna wizyta: to usunięcie, więc okno pyta', async () => {
+    const x = await przebieg({ plan: 'free', v1: bezPunktow, przed: druga, naA: async (d, dalej) => { await d.popraw(d.a, p => { p.user.height = p.user.weight = null; }); dalej(); await (await wizyta(d, d.a)).zapisz(); } });
+    expect(x).toEqual({ pytania: [['usuniety', ...V2F]], wiersze: [...DWA, V1] });
+  });
+});
+
 describe('P-BRAMA-USUNIETY • usunięcie pewne mimo następnej wizyty', () => {
   const nastepna = async (d, zmien) => (await wizyta(d, d.a, { zmien })).zapisz();
-  it.each(plany.flatMap(plan => [
-    [plan, 'w poprzedniej wizycie, potem następna', async (d, dalej) => { await wKarcie(d); dalej(); await nastepna(d); }],
-    [plan, 'w formularzu następnej wizyty', d => nastepna(d, usun132)],
-    [plan, 'w Karcie po zapisie następnej wizyty', async (d, dalej) => { await nastepna(d); dalej(); await wKarcie(d); }]
-  ]))('%s, usunięty %s: pytanie, a każdy przycisk robi to, co opisuje', async (plan, _, naA) => {
+  const wNastepnej = [['w formularzu następnej wizyty', d => nastepna(d, usun132)], ['w Karcie po zapisie następnej wizyty', async (d, dalej) => { await nastepna(d); dalej(); await wKarcie(d); }]];
+  it.each([
+    ...plany.map(plan => [plan, 'w poprzedniej wizycie, potem następna', async (d, dalej) => { await wKarcie(d); dalej(); await nastepna(d); }]),
+    ...wNastepnej.map(uklad => ['pro', ...uklad])
+  ])('%s, usunięty %s: pytanie, a każdy przycisk robi to, co opisuje', async (plan, _, naA) => {
     expect(await przebieg({ plan, naA })).toEqual({ pytania: [['usuniety', 132, 134.9, 28]], wiersze: [DWA[0], V1] });
     await koniec();
     expect((await przebieg({ plan, naA, odpowiedz: 'nadpisz' })).wiersze).toEqual([...DWA, V1]);
+  });
+
+  // Granica: Free nie zapisuje, z której wizyty powstała następna. To samo widać, gdy A nie znało pomiaru, a podobny ma z innego źródła.
+  it.each(wNastepnej)('Free, usunięty %s: bez pytania, pomiar wraca', async (_, naA) => {
+    expect(await przebieg({ plan: 'free', naA })).toEqual({ pytania: [], wiersze: [...DWA, V1] });
   });
 
   const poprawV = async d => { await d.popraw(d.b, p => { p.user.notatka = 'fikcyjna'; }); await d.sync(d.b, d.a); };
@@ -112,9 +187,11 @@ describe('P-BRAMA-USUNIETY • usunięcie pewne mimo następnej wizyty', () => {
     expect(x.wiersze).toEqual([...DWA, [137, 138, 29.5]]);
   });
 
-  it('pomiar poprzedniej wizyty jest tylko punktem leczenia GH: usunięcie innego pomiaru nadal jest pewne', async () => {
-    const x = await przebieg({ v1: p => { p.ghTherapyPoints.push({ ...p.ghTherapyPoints[0], id: 'gh-2', type: 'cont', ageMonths: 6, height: 138, weight: 29.5 }); }, naA: d => nastepna(d, usun132) });
-    expect(x).toEqual({ pytania: [['usuniety', 132, 134.9, 28]], wiersze: [DWA[0]] });
+  it('pomiar poprzedniej wizyty jest tylko punktem leczenia GH: pytanie, gdy punkt ma jego identyfikator, bez niego pomiar wraca', async () => {
+    const punkt = zUid => p => { p.ghTherapyPoints.push({ ...p.ghTherapyPoints[0], id: 'gh-2', type: 'cont', ageMonths: 6, height: 138, weight: 29.5, ...(zUid && { measurementUid: 'm-visit-' + p.visit.visitId }) }); };
+    expect(await przebieg({ v1: punkt(true), naA: d => nastepna(d, usun132) })).toEqual({ pytania: [['usuniety', 132, 134.9, 28]], wiersze: [DWA[0]] });
+    await koniec();
+    expect(await przebieg({ v1: punkt(false), naA: d => nastepna(d, usun132) })).toEqual({ pytania: [], wiersze: DWA });
   });
 });
 

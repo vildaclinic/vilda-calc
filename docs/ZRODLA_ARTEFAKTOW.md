@@ -12,8 +12,8 @@ Czytelnym źródłem funkcji `MeasurementRemovedElsewhere`, `MeasurementRemoveAc
 pomocniczych, których używa brama zapisu P14 (`Bb6`), jest
 `tools/measurement-removed-vault.fragment.txt`. Podstawienia w `Bb6` i w `MeasurementStudyAccept`
 (badanie wieku kostnego znika z usuniętym pomiarem) są zapisane wprost w narzędziu.
-Gdy najnowszy zapis to inna wizyta niż źródłowa, `MeasurementRemovedCertain`
-i `MeasurementDeleted` zostawiają tylko pewne usunięcia. `MeasurementPointed` rozpoznaje pomiar,
+`MeasurementRemovedCertain` i `MeasurementDeleted` zostawiają tylko pewne usunięcia. Gdy najnowszy
+zapis nie jest źródłowym, czytają wszystkie wizyty pacjenta (`Bpz_czytaj`, z kontrolą sesji). `MeasurementPointed` rozpoznaje pomiar,
 który w rekordzie pokazuje tylko punkt leczenia GH; punkty czyta przez
 `MeasurementVisitPointList` z P-GH-KOREKTA-WIZYTY. Warstwa odtwarza poprzedni obraz bajt w bajt.
 Polecenia zapisu i kontroli są te same co niżej. Blok natywny bez zmian. Reguła: P-BRAMA-USUNIETY

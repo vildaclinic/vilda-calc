@@ -20557,24 +20557,39 @@ Ramka „Co robią przyciski” dopowiada przy „Przyjmij dane z bazy”: „us
   masie. Wyjątkiem jest inny pomiar, który formularz już zna.
 - W ostatniej wizycie skasowano wzrost i masę, ale wizyta została (P-BRAMA-WIEK-DZIEN).
 - Najnowszy zapis nie ma całej tabeli pomiarów. Starsza wersja aplikacji gubiła ją u dorosłych.
-- Najnowszy zapis to inna wizyta niż ta, z której otwarto formularz, a usunięcie nie jest pewne. Taka wizyta mogła powstać
-  na urządzeniu, które tego pomiaru jeszcze nie znało, na przykład bez sieci. Usunięcie jest pewne w dwóch przypadkach:
-  - pomiaru nie ma już także w wizycie, z której otwarto formularz, albo ta wizyta ma dziś inny własny pomiar;
+- Najnowszy zapis nie jest wizytą, z której otwarto formularz, a usunięcie nie jest pewne. Taki zapis mógł powstać na
+  urządzeniu, które tego pomiaru jeszcze nie znało, na przykład bez sieci. Dotyczy to także zapisu po „Scal pacjentów”:
+  ma tę samą wizytę, ale to osobny zapis. Usunięcie jest pewne w dwóch przypadkach:
+  - pomiaru nie ma już także w wizycie, z której otwarto formularz;
   - najnowsza wizyta powstała z tamtej, a pomiar ma wizyta niepoprawiana od pierwszego zapisu: tamta albo wcześniejsza,
-    z której najnowsza też powstała. Wizyta powstała z innej, gdy ma jej pomiar w historii albo jako punkt leczenia GH.
-    Nie liczy się pomiar, który mogła dostać z jeszcze wcześniejszej wizyty, na przykład z tego samego miesiąca
-    i o tych samych wartościach.
+    z której najnowsza też powstała. Dowodem pochodzenia jest tylko identyfikator pomiaru tamtej wizyty: w historii
+    najnowszej albo w jej punkcie leczenia GH. Ten sam miesiąc i te same wartości nie wystarczą. Mogła je dać
+    równoległa wizyta z drugiego urządzenia (zapisana wcześniej lub później, także ta w Koszu) albo wiersz lub punkt
+    GH wpisany ręcznie. Free nie zapisuje tego identyfikatora przy wierszu, więc tego dowodu zwykle nie ma.
+- Wizyta, z której otwarto formularz, ma w miejscu pomiaru bez identyfikatora nową wersję, której po przyjęciu nie byłoby
+  w zapisie. Free: tak wygląda zmieniony dzień, wiek lub wzrost własnego pomiaru poprzedniej wizyty. To poprawka, nie
+  usunięcie. Okno mówi „usunięty” tylko wtedy, gdy nową wersję pokazuje jako „dopisany” albo formularz już ją ma.
+- Gdy w czasie odczytu wizyt przed pytaniem zablokowano sejf albo którejś nie da się odczytać, okno się nie otwiera,
+  a zapis jest przerwany.
 - Pomiar dopisano tylko w formularzu, usunięto go także w nim albo w jego miejsce wpisano tutaj inny.
 
 **Granice.**
 
 - Pomiar usunięty w formularzu, a poprawiony gdzie indziej, znika bez pytania. Bez zmian.
-- Świadomy koszt pewnego dowodu: pomiar usunięty dopiero w następnej wizycie wraca bez pytania, tak jak przed tą zmianą,
-  gdy usunięcia nie da się potwierdzić. Dzieje się tak, gdy każdą wizytę z tym pomiarem poprawiano, gdy był to pomiar
-  samej poprzedniej wizyty, która nadal go ma, albo gdy nie widać, z której wizyty powstała najnowsza. Przykład: jedyną
-  wizytę poprawiono w czerwcu. Na drugim urządzeniu zapisano następną i usunięto w niej pomiar 11 lat, 134,9 cm, 28 kg.
-  Formularz otwarty wcześniej z czerwcowej wizyty przywraca go bez pytania: tak samo wyglądałby pomiar, który dopisała
-  dopiero czerwcowa poprawka. Lekarz może go usunąć jeszcze raz. W drugą stronę zginąłby prawdziwy pomiar.
+- Świadomy koszt pewnego dowodu: pomiar usunięty dopiero w następnej wizycie (w jej formularzu albo w Karcie po jej
+  zapisie) wraca bez pytania, tak jak przed tą zmianą, gdy usunięcia nie da się potwierdzić. Lekarz może go usunąć jeszcze
+  raz. W drugą stronę zginąłby prawdziwy pomiar. Usunięcie w wizycie, z której otwarto formularz, daje pytanie także
+  wtedy, gdy zapisano potem następną.
+  - Free: dzieje się tak zawsze, gdy wiersz poprzedniej wizyty nie ma identyfikatora.
+  - PRO i Free: gdy tam najpierw scalono karty, a dopiero potem usunięto pomiar w scalonym zapisie.
+  - PRO: gdy żadna wizyta niepoprawiana od pierwszego zapisu nie ma tego pomiaru w obecnej postaci (identyfikator, a bez
+    niego wiek, wzrost i masa), gdy był to pomiar samej poprzedniej wizyty, która nadal go ma, gdy najnowsza wizyta
+    pokazuje pomiar poprzedniej tylko punktem GH bez identyfikatora albo gdy w historii najnowszej w ogóle go nie ma.
+    Przykład: jedyną wizytę poprawiono w czerwcu. Na drugim urządzeniu zapisano następną i usunięto w niej pomiar
+    11 lat, 134,9 cm, 28 kg. Formularz otwarty wcześniej z czerwcowej wizyty przywraca go bez pytania: tak samo
+    wyglądałby pomiar, który dopisała dopiero czerwcowa poprawka.
+- Free: gdy na drugim urządzeniu zmieniono dzień, wiek lub wzrost poprzedniej wizyty i nie zapisano następnej, okno o to
+  nie pyta. W historii nowej wizyty zostaje wersja z formularza, tak jak przed tą zmianą, a poprzednia wizyta ma nową.
 - Usunięty pomiar wraca bez pytania także wtedy, gdy w tym samym miesiącu wieku jest w rekordzie nowy lub zmieniony punkt
   leczenia GH, a dla pomiaru wizyty, z której otwarto formularz, także dawny, nawet o innych wartościach.
 - Po „Przyjmij dane z bazy” pomiar znika z tabeli, ale jego wartości zapisane w punkcie leczenia GH nadal liczą się do
@@ -20613,7 +20628,7 @@ obok pozycji „poprawiony w obu miejscach” i „usunięty gdzie indziej” o 
 wszystkie pozycje. Bez odpowiedzi lekarza ta poprawka dochodzi do zapisu, a niczego się nie usuwa.
 
 Strażnicy: `tests/unit/brama-usuniety-pomiar.test.mjs`, `tests/unit/brama-usuniety-inna-wizyta.test.mjs` (dwa urządzenia,
-następna wizyta i opisane granice), `tests/unit/brama-styk-punkt-gh.test.mjs` (punkty leczenia GH),
+następna wizyta, scalone karty, równoległe wizyty i opisane granice), `tests/unit/brama-styk-punkt-gh.test.mjs` (punkty leczenia GH),
 `tests/e2e/brama-p14-dwa-okna.spec.mjs` („usunięty w drugim oknie”), `tests/e2e/gh-korekta-wizyty-dwa-okna.spec.mjs`
 (oba przypadki w jednym oknie) i `tests/unit/wiek-kostny-odczyt-przyjete.test.mjs` (badanie usuniętego pomiaru).
 Warstwa sejfu: `docs/ZRODLA_ARTEFAKTOW.md`.
