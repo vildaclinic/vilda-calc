@@ -1033,7 +1033,7 @@
  },
  "lab_pin_result.js": {
   "v": 26,
-  "sha256": "954c99fda3309c87703bef7c1f135b4ab1853f53b000a7f1415bdb21283b0e8d"
+  "sha256": "2ca803d4d901ced31debf548d7f4c0377dd9f60e53181167b440fc3211048c6b"
  },
  "lab_unit_converter.js": {
   "v": 11,
@@ -2260,8 +2260,8 @@
   "sha256": "acb4370512f753de7a6fed1b98422a18b346d003e0e6490b8a02616245710771"
  },
  "vilda_shell.js": {
-  "v": 131,
-  "sha256": "4a57beb4707cd504d221762f1f9ed52f87902a306b0ee13a2989f2c413b570be"
+  "v": 132,
+  "sha256": "2b44afee4fd148ad671c2b6b252e769e7630f405bc2ff79f4eb3043a20fc80eb"
  },
  "vilda_skok_docpro.js": {
   "v": 2,
