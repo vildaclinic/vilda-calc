@@ -54,6 +54,10 @@ const po = (lek, lat, wpisy) => ocen(N, lek, lat, wpisy, true);
 
 const ODSTAWIC = 'fail-stop', KONTYNUOWAC = 'pass', ZA_WCZESNIE = 'before-window', BRAK = 'insufficient-data', NIZSZA = 'lower-dose';
 
+const ZERA = ['odstawiono', 'Odstawiono', 'ODSTAWIONO.', ' odstawiony ', 'odstawiona', 'odstawione', '0 tabl.', '0 tabl', '0 TABL.', '0tabl.', '0,0 tabl.', '0 tab.', '0 tabletek',
+  '0 tabl./dobę', '0 tabl. / dobę', '0 tabl. dziennie', '0 tabl. 1x/dobę', '0 tabl./d'];
+const NIE_ZERA = ['0 mg (przerwa)', '0 tabl. (przerwa)', 'nie odstawiono', 'odstawiono 4 tabl., teraz 2', 'odstawiono?', 'odstawiono 22.06', 'odstawić', 'do odstawienia', 'przerwa', '4 tabl.', '10 tabl.',
+  '0,5 tabl.', '4 tabl. → 0 tabl.', '0 tablica', '-0 tabl.'];
 describe('czytnik dawki: cały tekst to jedna liczba z „1 x”, „mg” i częstością', () => {
   const grupa = { saxenda: N.getCriterion('Saxenda', '', 40).group, wegovy: N.getCriterion('Wegovy', '', 14).group };
   it.each([
@@ -62,8 +66,13 @@ describe('czytnik dawki: cały tekst to jedna liczba z „1 x”, „mg” i cz�
     // Zwykłe skróty po „mg” (poprawka po kontroli Z32, 2026-12-24).
     ['saxenda', 'podtrzymujaca', ['3,0 mg 1x dz.', '3,0 mg/dz.', '3,0 mg dz.', '3,0 mg dz', '3,0 mg.', '3,0 mg 1x dziennie.', '3,0 mg s.c.', '3,0 mg s.c. 1x/d', '1 x 3,0 mg dz.']],
     ['saxenda', 'inna', ['0,6 mg / dobę', '1,8 mg', '2.4', 2.4, '0 mg', '0', '0,3 mg']],
+    // Przerwa zapisana inaczej niż „0 mg” (P-OTYLOSC-PRZERWA, decyzja właściciela 2026-12-28); liczba 0 — w teście niżej.
+    ['saxenda', 'inna', ZERA],
+    ['wegovy', 'inna', ZERA],
+    ['saxenda', 'nieczytelna', NIE_ZERA],
+    ['wegovy', 'nieczytelna', NIE_ZERA],
     ['saxenda', 'nieczytelna', ['bez zmian', 'jw.', '3,0 mg (6 mg/ml)', '3,0 mg (dawka docelowa)', 'docelowo 3,0 mg', '1,8 → 3,0 mg', '0,6–3,0 mg / dobę', 'za 4 tyg. 3,0 mg',
-      '1,8 (3,0 mg nie toleruje)', 'zwiększać do 3,0 mg', '3,0 mg nietolerowane, 2,4', 'odstawiono', '2 x 1,5 mg', '3000 µg', '3,0 ml', '3,0 mg co drugi dzień', '3,0 mg co 2 dni', '-3,0 mg', '—']],
+      '1,8 (3,0 mg nie toleruje)', 'zwiększać do 3,0 mg', '3,0 mg nietolerowane, 2,4', 'odstawiono 3,0 mg', '2 x 1,5 mg', '3000 µg', '3,0 ml', '3,0 mg co drugi dzień', '3,0 mg co 2 dni', '-3,0 mg', '—']],
     // Zgubiony przecinek to pomyłka w zapisie, a nie dawka zmniejszona.
     ['saxenda', 'nieczytelna', ['30 mg', '18 mg', '3,6 mg']],
     ['wegovy', 'podtrzymujaca', ['2,4 mg / tydz.', '7,2 mg / tydz.', '2.4', '2,40 mg', '2,4 mg / tydzień', '2,4 mg co tydzień', '2,4 mg raz w tygodniu', '2,4 mg 1x/tydz.', '2,4 mg co 7 dni', '2,4 mg/tyg.', '2.4 MG', '2,4 mg tygodniowo']],
@@ -76,6 +85,13 @@ describe('czytnik dawki: cały tekst to jedna liczba z „1 x”, „mg” i cz�
     ['saxenda', 'pusta', ['', '   ', null, undefined]],
   ])('%s: „%s”', (lek, rodzaj, teksty) => {
     for (const t of teksty) expect(N.czytajDawke(grupa[lek], t).rodzaj, JSON.stringify(t)).toBe(rodzaj);
+  });
+
+  it('przerwa zapisana jako „odstawiono” albo „0 tabl.” to zero, z tekstem z wpisu; bez grupy (Mysimba) tak samo', () => {
+    for (const g of [grupa.saxenda, grupa.wegovy, null]) {
+      for (const t of ZERA) expect(N.czytajDawke(g, t), t).toEqual({ rodzaj: 'inna', mg: 0, tekst: t.trim() });
+      for (const t of NIE_ZERA) expect(N.czytajDawke(g, t), t).toEqual({ rodzaj: 'nieczytelna', mg: null, tekst: t });
+    }
   });
 
   it('liczba i tekst dawki do zdań', () => {
