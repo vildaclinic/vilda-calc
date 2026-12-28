@@ -861,6 +861,34 @@ jest w Koszu tego urządzenia. Dane wpisu i ich liczenie są poprawne.
 
 Wpis przywrócony w wizycie ma w jej szczegółach tytuł „Przywrócono: …” (tekst spoza makiety, przyjęty przez właściciela 2026-12-28).
 
+**Warunek przed PR C spełniony.** Właściciel potwierdził 2026-12-28, że wszystkie urządzenia mają wersję z PR A: „wszyscy mają najnowszą
+wersję”. Pytanie wraca tylko wtedy, gdy dojdzie nowe urządzenie.
+
+**PR B przygotowany 2026-12-28** (gałąź `agent/otylosc-etap4-b`), czeka na akceptację kliniczną tabeli przypadków
+(`docs/clinical/ALGORITHMS.md`, P-OTYLOSC-LISTY). Gotowe są:
+
+- lista leczenia z dziennika w nowej i w najpóźniej zapisanej wizycie, przy zapisie i w szybkiej ścieżce, z regułami L1–L4: zostaje dawny
+  punkt bez notatki, wpis nieprzyjęty przez dziennik, treść brakującej wersji i lek z „Ustaw” (także z formularza i z wizyty źródłowej);
+- „Zakończ wizytę” bez zmian w formularzu (ustalenie 5) i wznowienie wizyty po odświeżeniu strony;
+- żółta linia (ustalenie 4) w nowym pliku `vilda_otylosc_karta_ui.js`. Karta odświeża ją po zmianie wizyty, wpisów i zapisu;
+- karta otyłości w Gabinecie zostaje na wybranym widoku po „Zapisz zmiany”. Otwarcie i zakończenie wizyty wczytuje pacjenta od nowa, więc
+  karta zaczyna wtedy od „Przeglądu”, tak jak karta GH;
+- wyłącznik `LISTA_WIZYTY_Z_DZIENNIKA`.
+
+Okno „+ Kontynuacja” i „Popraw” działają jak dotąd (PR C). Do potwierdzenia przez właściciela: dwa warianty żółtej linii spoza makiety —
+wizyta bez pewnej daty („…po zapisie wizyty zapisanej 24.11.2026 o 14:32 albo nowej wizyty.”) i zapis bez czytelnej chwili („…po zapisie
+ostatnio zapisanej wizyty albo nowej wizyty.”).
+
+**Znane ograniczenie.** Monitor DocPro nadal pisze listę po swojemu (do 8b): punkt o nieznanym rodzaju i treść brakującej wersji giną przy
+zapisie wizyty z DocPro tak samo jak przed PR B.
+
+**Znane ograniczenie L2.** Usunięcie wpisu w DocPro, którego dziennik jeszcze nie przyjął, cofa się przy zapisie wizyty na Start: wpis zostaje
+na liście, zgodnie z Kartą, dopóki DocPro nie ponowi zapisu usunięcia. Lista nie odróżnia usunięcia od starszego formularza, więc aplikacja nie
+zgaduje.
+
+**Znane ograniczenie linii o Koszu.** Sejf nie podaje, co było na liście leczenia wizyty z Kosza. „Wróci na nie po … przywróceniu wizyty z kosza”
+jest więc nieprawdą, gdy leczenie zna tylko dziennik: po przywróceniu wizyty linia prosi o jej zapis. Dokładny tekst wymagałby zmiany sejfu.
+
 Zakres:
 
 - **Która wizyta.** Lustro i zdarzenia przebiegu są tylko w nowej (rozpoczętej) wizycie albo w edycji najpóźniej

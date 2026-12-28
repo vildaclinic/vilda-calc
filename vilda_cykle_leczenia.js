@@ -1779,8 +1779,8 @@
     var nieznane = []; // wersje z listy, o których notatki tego wpisu nie mówią
     // Punkty listy, których wersję tu znamy. Czy lista ma przy nich inny pomiar, wiadomo dopiero po złożeniu wszystkich wersji (niżej).
     var naLiscie = [];
-    var innyPomiar = function (entryId, idWersji, dane) {
-      if (dane.weight != null) naLiscie.push({ id: null, entryId: entryId, parents: [], retracted: false, dane: dane, zLustra: true, zamiast: idWersji });
+    var innyPomiar = function (entryId, idWersji, dane, punkt) {
+      if (dane.weight != null) naLiscie.push({ id: null, entryId: entryId, parents: [], retracted: false, dane: dane, zLustra: true, zamiast: idWersji, punktListy: punkt });
     };
     // Pozostałe wersje, jakie wpis miał przy zapisie wizyty, a których tu nie ma — bez treści, bo lista jej nie podaje.
     var bezTresci = function (lustro) {
@@ -1796,11 +1796,14 @@
       if (!lustro) {
         var d = daneZPunktuMigawki(p);
         lista.push({ punkt: { id: idPunktuMigawki(p, i), punkt: p }, dane: d.dane, tresc: trescPomiaru(d) });
-      } else if (opisujacy(lustro.entryId, lustro)) { // są notatki wpisu — decydują one
+        return;
+      }
+      lustro.punktListy = p; // tylko w pamięci: lista do zapisu wizyty oddaje go bez zmian (lustro)
+      if (opisujacy(lustro.entryId, lustro)) { // są notatki wpisu — decydują one
         if (!lustro.numer) return;
         nieznane.push.apply(nieznane, bezTresci(lustro));
         if (!znane[lustro.id]) nieznane.push(lustro);
-        else innyPomiar(lustro.entryId, lustro.id, lustro.dane);
+        else innyPomiar(lustro.entryId, lustro.id, lustro.dane, p);
       } else lista.push({ lustro: lustro });
     });
     lista.forEach(function (x) {
@@ -1840,7 +1843,7 @@
         return;
       }
       var wpis = opisujacy(x.punkt.id, { dane: x.dane });
-      if (wpis) innyPomiar(wpis, wpis, x.dane);
+      if (wpis) innyPomiar(wpis, wpis, x.dane, x.punkt.punkt);
       else { niezmigrowane.push(x.punkt); miejsca.push(x.punkt); }
     });
     // Pomiaru z listy szukamy w tym wpisie i jego powtórkach. Taki sam pomiar innego wpisu z tego dnia nie znaczy, że poprawka dotarła.
@@ -2512,13 +2515,18 @@
     return s;
   }
 
+  function idWpisuZListy(p) {
+    var v = p && typeof p === 'object' ? wersjaZLustra(p) : null;
+    return v && v.entryId;
+  }
+
   /**
    * Lista wizyty wczytanej do formularza, uzupełniona o wpisy dziennika z najnowszego zapisu wizyty — tak samo widzi je
    * Karta. Gdy wpis nie ma tu notatek, wersja z najnowszego zapisu zastępuje tę ze starszej wizyty (to nie są dwie wersje
    * do wyboru). Dawnych punktów, spoza dziennika, nie dokładamy: o nich decyduje wczytana wizyta.
    */
   function zNajnowszejWizyty(lista, najnowsza, notatki) {
-    var idWpisu = function (p) { var v = p && typeof p === 'object' ? wersjaZLustra(p) : null; return v && v.entryId; };
+    var idWpisu = idWpisuZListy;
     var maNotatki = Object.create(null), nowsze = Object.create(null), wynik = [];
     notatki.forEach(function (n) { var v = odkoduj(n); if (v) maNotatki[v.entryId] = true; });
     najnowsza.forEach(function (p) { var id = idWpisu(p); if (id) (nowsze[id] = nowsze[id] || []).push(p); });
@@ -2622,6 +2630,308 @@
         }).catch(function () { /* nie wiadomo */ });
       }));
     }).catch(function () { /* nie wiadomo */ }).then(function () { return stany; });
+  }
+
+  // ── Lista leczenia w zapisie wizyty z dziennika (P-OTYLOSC-DO-KARTY, etap 4, PR B) ─────────────
+  //
+  // Zapis wizyty odświeża jej listę leczenia z dziennika, bo z tej listy sejf liczy listy pacjentów. Niczego, co zna tylko
+  // lista, nie usuwa przy tym po cichu:
+  //   L1 — dawny punkt i wpis z wizyty, z której powstaje nowa, dołączają bez zmian; tego, co dziennik zna albo wycofał, nie;
+  //   L2 — zmiana z DocPro, której dziennik jeszcze nie przyjął, zostaje z listy formularza;
+  //   L3 — treść wersji, której notatek tu nie ma, zostaje punktem z listy bez zmian, dopóki nie rozstrzygnie jej dziennik;
+  //   L4 — lek z przycisku „Ustaw” zostaje przy tej samej wersji wpisu, także z listy wizyty, z której powstaje nowa, i z formularza.
+  // Listą bazową jest zawsze lista najpóźniej zapisanej wizyty.
+
+  // Przełącznik: false przywraca zapis listy sprzed etapu 4 (listaDoZapisu daje wtedy lustro = null, żółtej linii nie ma).
+  var LISTA_WIZYTY_Z_DZIENNIKA = true;
+
+  var LISTA_OKNA = 'OBESITY_THERAPY_POINTS';
+
+  function idZRodziny(wpis) {
+    return [wpis.entryId].concat((wpis.powtorki || []).map(function (c) { return c.entryId; }));
+  }
+
+  /** Czy któryś z wpisów powstał z przeniesienia dawnego punktu o tym identyfikatorze. */
+  function zPunktu(id, wpisy) {
+    return id != null && wpisy.some(function (wpisId) { return PRZENIESIONY.test(wpisId) && wpisId.replace(/^(?:otylm-[0-9a-z]{7}-)+/, '') === czysteId(id); });
+  }
+
+  function zywaWersja(wpis) {
+    return wpis.liscie.filter(function (v) { return !v.retracted; }).pop() || null;
+  }
+
+  /**
+   * Punkty listy z treścią tego wpisu, której nie ma w notatkach (L3), w postaci z listy: brakujące wersje, wersja z listy
+   * przy wpisie usuniętym albo znanym tylko z listy, a także wersja różniąca się samym komentarzem lub źródłem pomiaru.
+   */
+  function trescZListy(wpis, lista) {
+    var out = [];
+    var dodaj = function (p) { if (p && out.indexOf(p) < 0) out.push(p); };
+    (wpis.brakuje || []).concat(wpis.liscie).forEach(function (v) { if (v.zLustra && !v.nieznana && !v.retracted) dodaj(v.punktListy); });
+    var rodzina = idZRodziny(wpis), zywe = wpis.liscie.filter(function (v) { return !v.retracted; }).map(trescWersji);
+    (lista || []).forEach(function (p) {
+      var v = p && typeof p === 'object' ? wersjaZLustra(p) : null;
+      if (v && zywe.length && rodzina.indexOf(v.entryId) >= 0 && (wpis.zListy || []).indexOf(v.id) >= 0 && zywe.indexOf(trescWersji(v)) < 0) dodaj(p);
+    });
+    return out;
+  }
+
+  /** Chwila powstania najpóźniejszej wersji wśród punktów listy; null — któryś identyfikator jej nie ma. */
+  function chwilaListy(punkty) {
+    var chwile = punkty.map(function (p) { var v = wersjaZLustra(p); return v ? w.VildaCykleLeczenia.chwilaZId(v.id) : null; });
+    return chwile.length && chwile.every(function (t) { return t != null; }) ? Math.max.apply(null, chwile) : null;
+  }
+
+  /**
+   * Lista, z której powstanie lista do zapisu: `baza` (najpóźniej zapisana wizyta) i to, czego nie zna ani ona, ani dziennik.
+   * `inne.szkic` — lista wizyty, z której powstaje nowa (L1); `inne.formularz` — lista w otwartej wizycie (L2). Punkty są te
+   * same, co na listach wejściowych; żadna z nich się nie zmienia.
+   */
+  function listaWyjsciowa(notatki, baza, inne) {
+    var out = (Array.isArray(baza) ? baza : []).slice();
+    var idy = function (id) { return function (p) { return id.indexOf(idWpisuZListy(p)) >= 0; }; };
+    var dolacz = function (lista, formularz) {
+      if (!Array.isArray(lista) || !lista.length) return;
+      // L4: przy punkcie bez leku w bazie lek zna czasem tylko wizyta, z której powstaje nowa.
+      if (!formularz) out = lekZListy(out, zPrzeniesionymi(zloz(notatki, out), lista).filter(function (p) { return p && p.id != null; }));
+      var zrodlo = zloz(notatki, lista), jest = zloz(notatki, out);
+      zrodlo.niezmigrowane.forEach(function (m) {
+        if (jest.niezmigrowane.some(function (y) { return y.id === m.id; })) return;
+        // Punkt bez identyfikatora dostaje go z miejsca na liście, a na dwóch listach stoi w różnych miejscach: poznajemy go po treści.
+        var bezId = m.punkt.id == null || /^bez-id-/.test(String(m.punkt.id));
+        var tresc = trescPomiaru(daneZPunktuMigawki(m.punkt)), taSama = function (v) { return trescPomiaru(v) === tresc; };
+        if (bezId && (jest.niezmigrowane.some(function (y) { return taSama(daneZPunktuMigawki(y.punkt)); }) ||
+          zrodlo.wpisy.some(function (x) { return x.wersje.some(taSama); }))) return;
+        var razem = zloz(notatki, out.concat([m.punkt])).niezmigrowane; // lista bazowa może mieć już wpis z tego punktu
+        if (razem.some(function (y) { return y.punkt === m.punkt; })) out.push(m.punkt);
+      });
+      zrodlo.wpisy.forEach(function (x) {
+        if (x.stan === 'migawka') return;
+        var zNotatek = wszystkieWersje(x).some(function (v) { return !v.zLustra; });
+        var rodzina = idZRodziny(x), jego = out.filter(idy(rodzina));
+        var nowe = trescZListy(x, lista);
+        if (!zNotatek && !jego.length) {
+          // Baza może mieć ten sam pomiar jeszcze jako dawny punkt: wtedy ją zna i tylko formularz ma tu coś nowszego.
+          if (formularz || !out.some(function (p) { return p && typeof p === 'object' && !idWpisuZListy(p) && zPunktu(p.id, rodzina); })) out.push.apply(out, nowe);
+          return;
+        }
+        var stary = jest.wpisy.filter(function (y) { return y.entryId && rodzina.indexOf(y.entryId) >= 0; })[0];
+        var nieznane = stary ? trescZListy(stary, out) : [];
+        if (!formularz) {
+          // Wersja, której numeru dziennik nie zna. Wpisu wycofanego ani dawnej treści znanej wersji nowa wizyta nie przywraca.
+          nowe = zNotatek && !nieznane.length && x.liscie.every(function (v) { return !v.retracted; })
+            ? x.brakuje.filter(function (v) { return v.id && !v.nieznana; }).map(function (v) { return v.punktListy; }) : [];
+        }
+        if (!nowe.length) return;
+        nowe = lekZListy(nowe, jego);
+        // Zwykle formularz ma późniejszą wersję (poprawka w DocPro). Gdy ma wcześniejszą, obie są nieznane i zostają obie.
+        var tuT = chwilaListy(nowe), tamT = chwilaListy(nieznane);
+        if (tuT != null && tamT != null && tuT < tamT) {
+          var tresci = nieznane.map(function (p) { return trescWersji(wersjaZLustra(p)); });
+          out = out.concat(nowe.filter(function (p) { return tresci.indexOf(trescWersji(wersjaZLustra(p))) < 0; }));
+        } else {
+          out = out.filter(function (p) { return jego.indexOf(p) < 0; }).concat(nowe);
+        }
+      });
+      // Punkt o nieznanym rodzaju nie wchodzi do dziennika, więc zna go tylko lista.
+      lista.filter(nieznanyRodzaj).forEach(function (p) {
+        var ten = function (q) { return p.id != null ? q.id === p.id : JSON.stringify(q) === JSON.stringify(p); };
+        if (!out.filter(nieznanyRodzaj).some(ten)) out.push(p);
+      });
+    };
+    dolacz(inne && inne.szkic, false);
+    dolacz(inne && inne.formularz, true);
+    return out;
+  }
+
+  function nieznanyRodzaj(p) {
+    return !!p && typeof p === 'object' && !(typeof p.type === 'string' && Object.prototype.hasOwnProperty.call(TYPY, p.type));
+  }
+
+  /** L4: lek z „Ustaw” jest tylko na liście. Zostaje przy tej samej wersji wpisu, gdy nie ma w niej ani leku, ani substancji — jak Dzlek w monitorze. */
+  function lekZListy(punkty, lista) {
+    var wersja = function (p) { return p.id + ' ' + (p.dziennik && p.dziennik.versionId || ''); };
+    var leki = Object.create(null);
+    (lista || []).forEach(function (p) { if (p && (p.drug || p.substance)) leki[wersja(p)] = p; });
+    return punkty.map(function (p) {
+      var z = !p.drug && !p.substance && leki[wersja(p)];
+      return z ? Object.assign({}, p, { drug: z.drug || '', substance: z.substance || '' }) : p;
+    });
+  }
+
+  /** Dawne punkty listy z lekiem, które przeniesiono do dziennika bez leku i których nikt tam nie zmienił → pod numerem wpisu (L4). */
+  function lekiPrzeniesionych(stan, lista) {
+    var out = [];
+    (lista || []).forEach(function (p, i) {
+      if (!p || typeof p !== 'object' || !(p.drug || p.substance) || wersjaZLustra(p)) return;
+      stan.wpisy.forEach(function (x) {
+        var v = x.punkt && x.entryId ? zywaWersja(x) : null;
+        if (v && v.op === 'migracja' && v.legacyPointId === idPunktuMigawki(p, i)) out.push(Object.assign({}, p, { id: x.punkt.id, dziennik: { versionId: v.id } }));
+      });
+    });
+    return out;
+  }
+
+  /** Lista jako źródło leku (L4): także jej dawne punkty, które dziennik zna już pod numerem wpisu. */
+  function zPrzeniesionymi(stan, lista) {
+    return (lista || []).concat(lekiPrzeniesionych(stan, lista));
+  }
+
+  /**
+   * Lista leczenia do zapisu wizyty: projekcja dziennika z regułami L3 i L4 i punktami o nieznanym rodzaju. `lista` — wynik
+   * listaWyjsciowa, z której złożono `stan`. null — pacjent bez dziennika (lista zostaje, jaka jest); [] jest poprawnym
+   * wynikiem: wszystkie wpisy wycofano. Złożona ponownie daje to samo.
+   */
+  function lustro(stan, lista, formularz) {
+    if (!stan || !stan.maDziennik) return null;
+    var przestaw = false, out = [];
+    stan.punkty.forEach(function (p) {
+      var x = stan.wpisy.filter(function (y) { return y.punkt === p; })[0];
+      var zListy = x && x.entryId ? trescZListy(x, lista) : [];
+      // Jedyna wersja znana tylko z listy jest już w projekcji, z informacją o pozostałych wersjach.
+      if (!zListy.length || (zListy.length === 1 && zywaWersja(x).punktListy === zListy[0])) { out.push(p); return; }
+      if (zListy.some(function (q) { return q.dateISO !== p.dateISO || q.type !== p.type; })) przestaw = true;
+      out.push.apply(out, zListy);
+    });
+    // Dawne punkty formularza dziennik mógł przyjąć już po „Ustaw”, bez leku (np. przy pierwszym wpisie dodanym w Karcie).
+    out = lekZListy(lekZListy(out, zPrzeniesionymi(stan, lista)), zPrzeniesionymi(stan, formularz));
+    if (przestaw) out = w.VildaCykleLeczenia.ulozListe(out, null);
+    return out.concat((lista || []).filter(nieznanyRodzaj)).map(kopia);
+  }
+
+  /** Lek punktu tak, jak rozpoznają go listy pacjentów w sejfie (drugKey), z tym samym zapasem bez modułu kryteriów. */
+  function lekListPacjentow(lek, sub) {
+    try {
+      var K = w.ObesityResponseCriteria;
+      if (K && typeof K.resolveDrug === 'function') {
+        var r = K.resolveDrug(lek, sub);
+        if (r && r.drugKey) return r.drugKey;
+        if (r === null) return '';
+      }
+    } catch (_e) { /* niżej zapas */ }
+    var t = (lek + ' ' + sub).toLowerCase();
+    return /wegovy|semaglutyd|semaglutide/.test(t) ? 'wegovy' : /saxenda|liraglutyd|liraglutide/.test(t) ? 'saxenda'
+      : /mysimba|naltrekson|naltrexone|bupropion/.test(t) ? 'mysimba' : /mounjaro|tirzepatyd|tirzepatide/.test(t) ? 'mounjaro' : '';
+  }
+
+  /**
+   * Fakty, z których sejf liczy listy pacjentów „Leczenie otyłości” i „Lek”: czy leczenie jest, jakie leki kiedykolwiek
+   * i — gdy ostatni punkt nie jest Zakończeniem — jaki lek teraz. Równe fakty dają te same listy, choć punkty są inne.
+   */
+  function faktyList(punkty) {
+    var bezZnakow = function (t) {
+      return t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/\s+/g, ' ').trim();
+    };
+    var zbior = function (l) { return l.filter(function (t, i) { return t && l.indexOf(t) === i; }).sort(); };
+    var fakty = w.VildaCykleLeczenia.uporzadkuj(punkty).punkty.map(function (p) {
+      var lek = typeof p.drug === 'string' ? p.drug : '', sub = typeof p.substance === 'string' ? p.substance : '';
+      return { koniec: p.type === 'end', lek: lekListPacjentow(lek, sub), teksty: [bezZnakow(lek), bezZnakow(sub)] };
+    });
+    var ostatni = fakty[fakty.length - 1];
+    return JSON.stringify({
+      jest: fakty.length > 0,
+      leki: zbior(fakty.map(function (f) { return f.lek; })),
+      teksty: zbior(fakty.reduce(function (r, f) { return r.concat(f.teksty); }, [])),
+      teraz: ostatni && !ostatni.koniec ? [ostatni.lek].concat(ostatni.teksty) : null
+    });
+  }
+
+  function zgodneListy(a, b) {
+    return faktyList(a) === faktyList(b);
+  }
+
+  /**
+   * Świeży odczyt do zapisu wizyty i do żółtej linii: { najnowsza: { snapshotId, visitId, rev, savedAtISO } | null, stan,
+   * lustro: lista | null, zapisane: lista najpóźniej zapisanej wizyty }. Opcje: vault, isCurrent, szkic i formularz
+   * (listaWyjsciowa). Błąd odczytu i zmiana pacjenta w trakcie (`kod` 'nieaktualne') odrzucają obietnicę: nieodczytany zapis
+   * nie może udawać pustej listy. Po przeniesieniu jedynej wizyty do Kosza zostaje zapis z samą tożsamością — to nie wizyta.
+   */
+  function listaDoZapisu(patientId, opcje) {
+    var o = opcje || {};
+    var s = sejf(o.vault);
+    var sprawdz = function () {
+      if (!o.isCurrent || o.isCurrent()) return;
+      var blad = new Error('Zmienił się pacjent albo wizyta — listy leczenia nie odczytano.');
+      blad.kod = 'nieaktualne';
+      throw blad;
+    };
+    return Promise.resolve().then(function () {
+      if (!s || !patientId || typeof s.getNewestSnapshot !== 'function') throw new Error('Nie można odczytać dziennika leczenia.');
+      return s.getNewestSnapshot(patientId);
+    }).then(function (snap) {
+      sprawdz();
+      if (snap && !snap.payload) throw new Error('Nie można odczytać ostatniego zapisu wizyty.');
+      return Promise.resolve(s.listPatientNotesForPatient(patientId)).then(function (notatki) {
+        sprawdz();
+        if (!Array.isArray(notatki)) throw new Error('Nie można odczytać dziennika leczenia.');
+        var wizyta = snap && snap.payload._visitPatientIdentityOnly !== true ? snap : null;
+        var zapisane = wizyta && Array.isArray(wizyta.payload.obesityTherapyPoints) ? wizyta.payload.obesityTherapyPoints : [];
+        var lista = listaWyjsciowa(notatki, zapisane, { szkic: o.szkic, formularz: o.formularz });
+        var stan = zloz(notatki, lista);
+        return {
+          najnowsza: wizyta && {
+            snapshotId: wizyta.snapshotId, visitId: wizyta.payload.visit && wizyta.payload.visit.visitId || null,
+            rev: wizyta.rev, savedAtISO: wizyta.savedAtISO
+          },
+          stan: stan,
+          lustro: LISTA_WIZYTY_Z_DZIENNIKA ? lustro(stan, lista, o.formularz) : null,
+          zapisane: zapisane
+        };
+      });
+    });
+  }
+
+  // Zegar innego urządzenia może się spieszyć: nowa wizyta byłaby wtedy starsza od zapisanej i nie zmieniłaby list.
+  function nowaBedzieOstatnia(najnowsza, teraz) {
+    var t = teraz == null ? Date.now() : teraz instanceof Date ? teraz.getTime() : typeof teraz === 'string' ? Date.parse(teraz) : teraz;
+    return !(Date.parse(najnowsza.savedAtISO || '') >= t);
+  }
+
+  /** Czy zapis otwartej wizyty { mode, snapshotId } zmieni listy pacjentów: edycja najpóźniej zapisanej albo nowa wizyta. */
+  function wlasciwa(otwarta, najnowsza, teraz) {
+    if (!otwarta || !otwarta.mode || otwarta.mode === 'browse') return false;
+    if (!najnowsza) return true;
+    if (otwarta.snapshotId) return otwarta.snapshotId === najnowsza.snapshotId;
+    return otwarta.mode === 'new' && nowaBedzieOstatnia(najnowsza, teraz);
+  }
+
+  /**
+   * Żółta linia o nieaktualnych listach pacjentów: { kod: 'a'|'b'|'c'|'d', tekst } albo null. Teksty z makiety przyjętej
+   * 2026-12-28. `dane`: fakty { zapisane, lustro } — wyniki faktyList (lustro null, gdy listaDoZapisu nie dała listy);
+   * najnowsza { snapshotId, savedAtISO, data } — data wizyty RRRR-MM-DD albo null, gdy nie jest pewna; taSamaData — inna wizyta
+   * ma tę samą datę; otwarta { mode, snapshotId } albo null; wKoszu — jest wizyta w Koszu; teraz.
+   */
+  function trescLinii(dane) {
+    var f = dane && dane.fakty;
+    if (!f || f.lustro == null || f.zapisane == null || f.lustro === f.zapisane) return null;
+    var otwarta = dane.otwarta && dane.otwarta.mode && dane.otwarta.mode !== 'browse' ? dane.otwarta : null;
+    var najnowsza = dane.najnowsza || null;
+    if (wlasciwa(otwarta, najnowsza, dane.teraz)) return { kod: 'a', tekst: 'Listy pacjentów zobaczą zmianę po zapisie tej wizyty.' };
+    if (!najnowsza) {
+      return { kod: 'd', tekst: 'Bez zapisanej wizyty pacjenta nie ma na listach leczenia otyłości. Wróci na nie po zapisie nowej wizyty' +
+        (dane.wKoszu ? ' albo przywróceniu wizyty z kosza.' : '.') };
+    }
+    var z = new Date(najnowsza.savedAtISO || ''), znana = isFinite(z.getTime());
+    var godzina = znana ? dwieCyfry(z.getHours()) + ':' + dwieCyfry(z.getMinutes()) : '';
+    var data = dataPL(najnowsza.data);
+    var ktora = data ? 'wizyty z ' + data + (dane.taSamaData && znana ? ', zapisanej o ' + godzina : '')
+      : znana ? 'wizyty zapisanej ' + dwieCyfry(z.getDate()) + '.' + dwieCyfry(z.getMonth() + 1) + '.' + z.getFullYear() + ' o ' + godzina
+        : 'ostatnio zapisanej wizyty';
+    var koniec = ktora + (nowaBedzieOstatnia(najnowsza, dane.teraz) ? ' albo nowej wizyty.' : '.');
+    return otwarta ? { kod: 'b', tekst: 'Zapis tej wizyty nie zmieni list pacjentów. Zmieni je zapis ' + koniec }
+      : { kod: 'c', tekst: 'Listy pacjentów zobaczą zmianę po zapisie ' + koniec };
+  }
+
+  /**
+   * Podmienia listę leczenia w otwartej wizycie: w oknie i w module zapisu naraz, także na pustą. Sama lista okna nie
+   * wystarcza, bo pustą dopełniłby przy zapisie moduł. Niczego nie ogłasza — wskaźnik zapisu widzi zmianę listy sam.
+   */
+  function ustawListe(okno, lista) {
+    if (!okno || !Array.isArray(lista)) return false;
+    var P = okno.VildaPersistence;
+    if (!P || typeof P.writeModuleJSON !== 'function') return false;
+    okno.obesityTherapyPoints = kopia(lista);
+    return P.writeModuleJSON(LISTA_OKNA, okno.obesityTherapyPoints, { force: true }) !== false;
   }
 
   // ── Dziennik pacjenta wczytanego na stronie (P-TRAJEKTORIA-DZIENNIK) ──────────────
@@ -2834,6 +3144,16 @@
     wpisyWizyty: wpisyWizyty,
     pozycjeWizyty: pozycjeWizyty,
     stanyWizyt: stanyWizyt,
+    LISTA_WIZYTY_Z_DZIENNIKA: LISTA_WIZYTY_Z_DZIENNIKA,
+    listaWyjsciowa: listaWyjsciowa,
+    lekZListy: lekZListy,
+    lustro: lustro,
+    faktyList: faktyList,
+    zgodneListy: zgodneListy,
+    listaDoZapisu: listaDoZapisu,
+    wlasciwa: wlasciwa,
+    trescLinii: trescLinii,
+    ustawListe: ustawListe,
     zloz: zloz,
     wpisPoId: wpisPoId,
     wskazanyWpis: wskazanyWpis,

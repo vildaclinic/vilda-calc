@@ -3694,8 +3694,11 @@ function kl(t,a,n,r,o,Kl_wy){if(!Array.isArray(t))return null;var l=t.filter(fun
    (VildaDziennikOtylosci w vilda_cykle_leczenia.js: wpisy poza wizytą + dawne punkty migawki, jeszcze nieprzeniesione), a nie z samej migawki
    ostatniej wizyty. Między kafelkiem a panelem stoi sekcja „Wpisy leczenia” (VildaDziennikOtylosciUI) z oknem
    „+ Kontynuacja”. Notatki pacjenta Karta ma już wczytane (GdNotatki), więc pierwszy rysunek nie czeka na sejf; po zapisie
-   wpisu sekcja woła odswiez() — ponowny odczyt notatek i nowy rysunek. Bez modułu dziennika — jak dotąd z migawki. */
-function Ob_dz(t, s, S, h, notatki, m, homeContext, notificationIsCurrent, captureNavigation, Kl_po, dzis) {
+   wpisu sekcja woła odswiez() — ponowny odczyt notatek i nowy rysunek. Bez modułu dziennika — jak dotąd z migawki.
+   P-OTYLOSC-DO-KARTY, etap 4: pod nagłówkiem karty stoi żółta linia o nieaktualnych listach pacjentów
+   (vilda_otylosc_karta_ui.js); sekcja leczenia Karty odświeża kartę po zmianie wizyty i danych (VildaKartaOtylosci).
+   karta: { prezentacja: 'gabinet' | 'okno', captureVisitBinding, snapshotId } — brak prezentacji to 'okno'. */
+function Ob_dz(t, s, S, h, notatki, m, homeContext, notificationIsCurrent, captureNavigation, Kl_po, dzis, karta) {
   var migawka = s && Array.isArray(s.obesityTherapyPoints) ? s.obesityTherapyPoints : [];
   var Dz = i.VildaDziennikOtylosci, Ui = i.VildaDziennikOtylosciUI;
   // P-KARTA-LECZENIE: notatki do karty „wg notatek” (jl) — te, które Karta już ma; po zapisie wpisu — świeżo przeczytane.
@@ -3716,7 +3719,7 @@ function Ob_dz(t, s, S, h, notatki, m, homeContext, notificationIsCurrent, captu
     if (ko) {
       if (!pods) return null;
       try {
-        out.push(Ko_karta({ podsumowanie: pods, sekcja: sekcja, panel: panel, wy: wy, patientId: t }));
+        out.push(Ko_karta({ podsumowanie: pods, sekcja: sekcja, panel: panel, wy: wy, patientId: t, gabinet: !!karta && karta.prezentacja === "gabinet" }));
       } catch (x) { Ot("karta leczenie karta", x); return null; }
     } else {
       out.push(pods, sekcja, panel);
@@ -3737,9 +3740,18 @@ function Ob_dz(t, s, S, h, notatki, m, homeContext, notificationIsCurrent, captu
     return stare.length ? e("div", { class: "vilda-ob-dz" }, stare) : null;
   }
   var box = e("div", { class: "vilda-ob-dz" });
-  var biezacy = null;
+  var biezacy = null, zolta = null, odczyt = 0, wymuszony = false;
+  if (i.VildaOtyloscKartaUI) {
+    try {
+      zolta = i.VildaOtyloscKartaUI.linia({ patientId: t, prezentacja: karta && karta.prezentacja === "gabinet" ? "gabinet" : "okno", vault: jt });
+    } catch (x) { Ot("karta otylosc linia", x); }
+  }
+  // Wszystko, z czego powstaje rysunek: takie same dane nie przebudowują karty (zapis wpisu sam wywołuje kilka zdarzeń).
+  function dane() { return JSON.stringify([migawka, Kl_n]); }
+  var narysowane;
   function rysuj(stan) {
     biezacy = stan;
+    narysowane = dane();
     while (box.firstChild) box.removeChild(box.firstChild);
     var wy = { podsumowanie: {}, panel: {}, notatki: {}, sekcja: {} }, ko = Ko_jest(stan.punkty);
     var sekcja = null;
@@ -3747,31 +3759,59 @@ function Ob_dz(t, s, S, h, notatki, m, homeContext, notificationIsCurrent, captu
       try {
         sekcja = Ui.sekcja({
           patientId: t, stan: stan, urodzenieISO: (m && m.dobISO) || "", nazwa: (s && s.name) || "", migawka: migawka, homeContext: homeContext, captureNavigation: captureNavigation,
-          onZmiana: odswiez, onRysuj: function () { rysuj(biezacy); },
+          onZmiana: function () { odswiez(true); }, onRysuj: function () { rysuj(biezacy); },
           uklad: ko ? "karta" : void 0, wyjscie: ko ? wy.sekcja : void 0, ocenaPoWpisie: function (x) { return Ob_dzPoWpisie(stan, x); }
         });
       } catch (x) { Ot("karta dziennik sekcja", x); }
+    }
+    // W karcie linię wstawia Ko_karta pod jej nagłówkiem; bez karty (same usunięte wpisy) stoi na górze sekcji.
+    if (zolta && sekcja) {
+      if (ko) wy.sekcja.linia = zolta.wezel;
+      else sekcja.insertBefore(zolta.wezel, sekcja.firstChild);
     }
     var cz = czesci(stan.punkty, stan, sekcja, wy);
     if (!cz) { Ko_uklad = false; rysuj(stan); return; }
     cz.forEach(function (c) { box.appendChild(c); });
     Kl_zglos(wy, !!box.firstChild);
   }
-  function odswiez() {
-    if (homeContext && !homeContext.isCurrent()) return;
-    var o = jt();
-    if (!o || typeof o.listPatientNotesForPatient != "function") return;
-    Promise.resolve(o.listPatientNotesForPatient(t)).then(function (n) {
-      if (homeContext && !homeContext.isCurrent()) return;
+  // zawsze — po działaniu w karcie rysunek także wtedy, gdy zdarzenie z sejfu już pokazało te dane: zmienił się komunikat
+  // („Cofnij”). wRysunku(rysunek) — gospodarz wykonuje rysunek u siebie (miejsce i fokus) albo go odkłada (false).
+  function odswiez(zawsze, wRysunku) {
+    if (homeContext && !homeContext.isCurrent()) return Promise.resolve(false);
+    var o = jt(), ten = ++odczyt;
+    if (zawsze) wymuszony = true;
+    if (!o || typeof o.listPatientNotesForPatient != "function") return Promise.resolve(false);
+    return Promise.all([o.listPatientNotesForPatient(t), zolta ? zolta.odczytaj() : null]).then(function (r) {
+      if (ten !== odczyt || homeContext && !homeContext.isCurrent()) return false;
+      var n = r[0], poprzednie = [migawka, Kl_n];
       Kl_n = Array.isArray(n) ? n : [];
+      // Lista tej samej wizyty po jej zapisie; karta starszej wizyty zostaje przy swojej liście.
+      if (r[1] && r[1].najnowsza && karta && r[1].najnowsza.snapshotId === karta.snapshotId) migawka = r[1].zapisane;
+      if (!wymuszony && dane() === narysowane) return false;
       var nowy = Dz.zloz(n, migawka);
-      rysuj(nowy);
+      var rysunek = function () { wymuszony = false; rysuj(nowy); };
+      if (typeof wRysunku != "function") rysunek();
+      else if (wRysunku(rysunek) === false) { migawka = poprzednie[0]; Kl_n = poprzednie[1]; return false; }
       Ob_dzPowiadom(t, nowy, notificationIsCurrent);
-    }).catch(function (x) { Ot("karta dziennik odswiez", x); });
+      return true;
+    }).catch(function (x) { Ot("karta dziennik odswiez", x); return false; });
   }
   rysuj(Dz.zloz(Array.isArray(notatki) ? notatki : [], migawka));
-  return box.firstChild ? box : null;
+  if (!box.firstChild) return null;
+  box.vildaOtylosc = { // dla VildaKartaOtylosci
+    przerysuj: function () { if (zolta) zolta.pokaz(); },
+    odswiez: function (wRysunku) { return odswiez(false, wRysunku); }
+  };
+  if (zolta) zolta.odczytaj();
+  return box;
 }
+/** Dla sekcji leczenia Karty (vilda_patient_treatment_ui.js); box — element .vilda-ob-dz. przerysuj — zmienił się tylko stan
+    wizyty (bez czytania sejfu); odswiez — mogły się zmienić wpisy albo zapis wizyty: bez zmiany danych nic nie rysuje. */
+i.VildaKartaOtylosci = Object.freeze({
+  wersja: 1,
+  przerysuj: function (box) { var k = box && box.vildaOtylosc; if (k) k.przerysuj(); return !!k; },
+  odswiez: function (box, wRysunku) { var k = box && box.vildaOtylosc; return k ? k.odswiez(wRysunku) : Promise.resolve(false); }
+});
 /* P-POSTEPY-DZIENNIK (decyzja właściciela 2026-11-19: „Postępy i lista pacjentów z dziennika”): zakładka „Postępy”
    dorosłego liczy z tych samych punktów co kafelek „Leczenie otyłości” — z projekcji dziennika leczenia (wpisy poza
    wizytą + dawne punkty migawki, jeszcze nieprzeniesione), a nie z samej migawki ostatniej wizyty. Ob_dzPunkty daje te
@@ -5464,7 +5504,8 @@ function Kl_leczenie(o) {
   // etap 3 — także widok karty leczenia GH (osobna pamięć).
   // Gabinet przebudowuje Kartę (bez tlo) także po zapisie wizyty — tam pamięć widoku karty GH kończy nowe wczytanie
   // pacjenta albo wyczyszczenie danych (Kg_nowePrzyjecie), żeby lekarz nie tracił zakładki „Punkty leczenia” po zapisie.
-  if (o && !o.tlo) { Ko_zapomnij(o.patientId); if (!o.homeContext) Kg_zapomnij(o.patientId); }
+  // Karta otyłości w Gabinecie tak samo (P-OTYLOSC-DO-KARTY, etap 4); Karta w oknie też ma homeContext, a zaczyna od „Przeglądu”.
+  if (o && !o.tlo) { if (o.prezentacja !== "gabinet") Ko_zapomnij(o.patientId); if (!o.homeContext) Kg_zapomnij(o.patientId); }
   // P-KARTA-LECZENIE, etap 3: grupa GH to karta leczenia GH z przełącznikiem (Kg_grupa; bez karty — bloki jak w etapie 1).
   // Etap 4c-3: kontekst budowy karty GH w Gabinecie — sekcja GH Karty przebudowuje z niego kartę z listy roboczej wizyty.
   if (o && o.homeContext) Kg_zapiszKontekst(o, s);
@@ -5476,7 +5517,7 @@ function Kl_leczenie(o) {
       obDane = d;
       if (obWpis) obWpis.dane = d;
       if (gotowe) uloz();
-    }, o.dzis); // data do „oceń teraz” (Ob_odDawki); poza testami — bieżąca
+    }, o.dzis, o); // o.dzis — data do „oceń teraz” (Ob_odDawki); poza testami — bieżąca
   } catch (x) {
     Ot("karta dziennik otylosci", x);
     obBox = null;
@@ -5555,9 +5596,11 @@ function Kl_leczenie(o) {
    Wartości kafelków i linii pochodzą z obiektów wyjściowych Cl i Ml/Ob_b — z tych samych obliczeń, które rysują
    podsumowanie i panel — nigdy z tekstu DOM; brak wartości — „—” jak w kafelkach panelu. Bieżący (ostatni) cykl.
    Wybrany widok przetrwa przebudowę grupy (zapis wpisu, „Pokaż wszystkie”, „Usunięte wpisy”, odświeżenie po
-   synchronizacji): pamięć Ko_widoki per pacjent; nowe otwarcie Karty (Kl_leczenie bez „tlo”) zaczyna od „Przeglądu”. */
+   synchronizacji): pamięć Ko_widoki per pacjent; nowe otwarcie Karty (Kl_leczenie bez „tlo”) zaczyna od „Przeglądu”.
+   W Gabinecie osobna pamięć (Ko_widokiGabinetu) kończy się dopiero z nowym wczytaniem pacjenta (Kg_nowePrzyjecie), więc
+   zapis wpisu i wizyty zostawia lekarza na jego widoku, a Karta w oknie jej nie zmienia. */
 var Ko_licznik = 0;
-var Ko_widoki = {};
+var Ko_widoki = {}, Ko_widokiGabinetu = {};
 /* Częstość podania leku w podpisie „Aktualnej dawki”: lek rozpoznany tak jak w ocenie wg ChPL
    (ObesityResponseCriteria.resolveDrug), częstość jak products[…].frequency w katalogu leków obesity_therapy.js
    (moduł ładowany tylko w DocPro). Mysimba („wg titracji”) i lek nierozpoznany — bez częstości. */
@@ -5686,15 +5729,17 @@ function Ko_werdykt(w, naSzczegoly) {
     wyjściowe: podsumowanie, panel, sekcja), patientId. Zwraca kontener podsumowania jako kartę. */
 function Ko_karta(o) {
   var karta = o.podsumowanie, wy = o.wy || {}, pods = wy.podsumowanie || {}, pan = wy.panel || {}, sek = wy.sekcja || {};
-  var pid = o.patientId, prz = o.panel ? pan.przeglad || null : null;
+  var pid = o.patientId, prz = o.panel ? pan.przeglad || null : null, wybrane = o.gabinet ? Ko_widokiGabinetu : Ko_widoki;
   Sl(); // wygląd przełącznika (.vilda-oba-seg) wstrzykuje panel otyłości — tu na wypadek panelu, który się nie narysował
   Ko_licznik += 1;
   var id = "vilda-ko-" + Ko_licznik;
   karta.classList.add("vilda-ko-karta");
   // Nagłówek: akcje nagłówka sekcji („+ Kontynuacja”; bez aktywnego cyklu także „Włączenie w DocPro →” i wyjaśnienie),
-  // pod nim komunikat tego przycisku i pasek „Wpis z … ma dwie różne wersje” z wyborem — widoczne w każdym widoku.
+  // pod nim komunikat tego przycisku, żółta linia o listach pacjentów i pasek „Wpis z … ma dwie różne wersje” z wyborem —
+  // widoczne w każdym widoku.
   if (pods.glowa && sek.akcje) pods.glowa.appendChild(sek.akcje);
   if (pods.glowa && sek.pasek) karta.insertBefore(sek.pasek, pods.glowa.nextSibling);
+  if (pods.glowa && sek.linia) karta.insertBefore(sek.linia, pods.glowa.nextSibling);
   if (pods.glowa && sek.komunikat) karta.insertBefore(sek.komunikat, pods.glowa.nextSibling);
 
   var widoki = [], tabs = [], ro = null, szer = null;
@@ -5723,7 +5768,7 @@ function Ko_karta(o) {
       tabs[j].setAttribute("aria-selected", x.id === w ? "true" : "false");
       panele[j].hidden = x.id !== w;
     });
-    if (pamietaj) Ko_widoki[pid] = w;
+    if (pamietaj) wybrane[pid] = w;
     if (w === "przeglad") Ko_podpisy(przeglad);
   }
   function naSzczegoly() {
@@ -5741,7 +5786,7 @@ function Ko_karta(o) {
   if (linia) przeglad.appendChild(linia);
   karta.appendChild(seg);
   panele.forEach(function (p) { karta.appendChild(p); });
-  wybierz(Ko_widoki[pid] || "przeglad", false);
+  wybierz(wybrane[pid] || "przeglad", false);
   // Podpisy kafelków: przeliczenie przy zmianie szerokości (także pierwsze pokazanie zakładki i widoku).
   try {
     if (typeof i.ResizeObserver == "function") {
@@ -5789,6 +5834,7 @@ function Kg_nowePrzyjecie(ev) {
   if (ev && ev.type === "vilda:patient-loaded" && d && d.source === "save") return;
   Kg_widoki = {};
   Kw_widoki = {};
+  Ko_widokiGabinetu = {};
   // Kontekst budowy karty GH zastępuje każda budowa Karty; nowe wczytanie pacjenta może przyjść po niej — tylko
   // wyczyszczenie danych go usuwa.
   if (ev && ev.type === "vilda:user-state-cleared") Kg_konteksty = {};
@@ -6986,7 +7032,7 @@ var SDc=null,SDsiatka=null;try{if(tt&&D!=null&&i.VildaSdsWzrostu&&typeof i.Vilda
 /* Masa docelowa i prog posredni licza sie w silniku (VildaBmi.celMasyDorosly) — Karta nie
    zna progow BMI doroslego. */
 var SMc=null;try{if(tt&&Tb&&typeof Tb.celMasyDorosly=="function"&&D!=null&&M!=null)SMc=Tb.celMasyDorosly({wzrostCm:D,masaKg:M})}catch{SMc=null}
-var X=h,lt=X==="PALCZEWSKA"?"Palczewska":X==="WHO"?"WHO":X==="OLAF"?"OLAF":null,ft=y.motherHeight?parseFloat(y.motherHeight):null,st=y.fatherHeight?parseFloat(y.fatherHeight):null,rt=null,vt=null;if(ft>0&&st>0&&isFinite(ft)&&isFinite(st)){var dt=S.toLowerCase();dt==="m"||dt==="ch"||dt==="ch\u0142opiec"||dt==="male"?rt=(ft+st+13)/2:(dt==="k"||dt==="dz"||dt==="dziewczynka"||dt==="female"||dt==="f")&&(rt=(ft+st-13)/2)}if(rt!=null)try{/* P-WIEK-POMIARU-2: wzrost rodzicow na 18 lat — wiek odniesienia, nie pomiar z formularza. */var q=En(rt,S,18,"HT",h,{wiekMies:null});q&&q.percentile!=null&&(vt=q.percentile)}catch{}function Y(ct,Lt,Yt){/* P-BMI-5: kolory BMI i Cole'a wylacznie z kategorii silnika (Bk/Ck, kategoriaDorosly); tu zostaja masa i wzrost. *//* P-STATUS-DOROSLY (decyzja wlasciciela 2026-09-20). Do tej wersji `Y` zwracalo doroslemu null dla wzrostu i wagi, a `xt` przy braku koloru doklada klase --ok (turkus). Karta mowila wiec „ok" do wagi 138 kg. Teraz: WAGA DZIELI KOLOR Z BMI, bo masa doroslego nie ma wlasnej normy i jedyne, co o niej wiadomo, przechodzi przez BMI; WZROST jest jawnie NEUTRALNY, nie „ok" — patrz komentarz przy centylu 18-latkow nizej. */if(tt){if(ct==="bmi"||ct==="weight"){var kA=$!=null&&Tb?Tb.kategoriaDorosly($).kolor:null;return kA==="alert"?"alert":kA==="improve"?"improve":null}if(ct==="height")return"neutral";return null}if(ct==="height"||ct==="weight")return Yt==null?null:Yt<3||Yt>97?"alert":Yt<10||Yt>90?"improve":null;return null}/* ADV-REPORT-5 (2026-09-13): prog liczony na wartosci SUROWEJ, nie po zaokragleniu — centyl 0,8 to „<1. centyl", nie „1. centyl". Jedna regula z app.js, epikryza i analiza trajektorii. */function et(ct){if(ct==null||!isFinite(ct))return"";return ct<1?"<1. centyl":ct>99?">99. centyl":Math.round(ct)+". centyl"}function xt(ct,Lt,Yt,ke,Ne){var ea="vilda-patient-stat";/* Klucz "neutral" = kafelek bez werdyktu: ani alarm, ani „ok". Bez niego kazda wartosc bez koloru dostawala turkus, czyli aplikacja chwalila liczbe, ktorej wcale nie ocenia. */ke==="alert"?ea+=" vilda-patient-stat--alert":ke==="improve"?ea+=" vilda-patient-stat--improve":ke!=="neutral"&&Lt&&Lt!=="\u2014"&&(ea+=" vilda-patient-stat--ok");var pa=[e("div",{class:"vilda-patient-stat-label",text:ct}),e("div",{class:"vilda-patient-stat-value",text:Lt||"\u2014"})];if(Yt){var On=ke==="alert"||ke==="improve"?"vilda-patient-stat-extra":"vilda-patient-stat-sub";pa.push(e("div",{class:On,text:Yt}))}return Ne&&pa.push(e("div",{class:"vilda-patient-stat-sub-alt",style:"font-size:0.72rem; color:#7a8788; font-style:italic; margin-top:2px;",text:Ne})),e("div",{class:ea},pa)}function St(ct,Lt){return ct==null||!isFinite(ct)?null:ct.toFixed(Lt??1).replace(".",",")}var Wt="";typeof I=="number"&&isFinite(I)&&I>=0?Wt=Le(I):W!=null&&(Wt=W+" "+wiekLataMianownik(W),F!=null&&F>0&&(Wt+=" i "+F+(F===1?" miesi\u0105c":F<5?" miesi\u0105ce":" miesi\u0119cy")));var G=[Wt,S].filter(Boolean).join(" \xB7 "),nt=c?.savedAtISO||c?.lastSavedAtISO?na(c?.savedAtISO||c?.lastSavedAtISO):"",j="";m.dobISO&&typeof o.formatDobForDisplay=="function"&&(j=o.formatDobForDisplay(m.dobISO));var E=[e("div",{class:"vilda-patient-hero-name",text:w})];if(G&&E.push(e("div",{class:"vilda-patient-hero-meta",text:G})),j&&E.push(e("div",{class:"vilda-patient-hero-meta vilda-patient-hero-meta--small",text:"ur. "+j})),_i()){var g=e("div",{class:"vilda-pl-chips"});E.push(g);try{$l(g,t,w)}catch{}}var B=e("button",{class:"vilda-auth-btn vilda-auth-btn-small vilda-patient-hero-edit-pill",type:"button",title:"Edytuj dane pacjenta","aria-label":"Edytuj dane pacjenta",onclick:function(){if(HomeInline)HomeInline.openedEdit=true;fi(t,a,n)}},[e("span",{class:"vilda-pill-ico","aria-hidden":"true",text:"\u270F"}),e("span",{class:"vilda-pill-label",text:"Edytuj"})]),U=e("button",{class:"vilda-auth-btn vilda-auth-btn-small vilda-patient-hero-new-measure-pill",type:"button",title:homePatientRoute()?"Rozpocznij nową wizytę":"Dodaj nowy pomiar (waga, wzrost)","aria-label":homePatientRoute()?"Rozpocznij nową wizytę":"Dodaj nowy pomiar",onclick:function(){hi(t,{onSaved:function(){se(t,a,n)}})}},[e("span",{class:"vilda-pill-ico","aria-hidden":"true",text:"+"}),e("span",{class:"vilda-pill-label",text:homePatientRoute()?"Rozpocznij nową wizytę":"Nowy pomiar"})]),O=e("div",{class:"vilda-patient-hero"},[e("div",{class:"vilda-patient-hero-info"},E),e("div",{class:"vilda-patient-hero-actions"},[B,U])]);if(HomeIdentity){B.disabled=true;B.title="Edycja danych będzie dostępna po zapisaniu wizyty."}function J(ct){return'<svg class="vilda-patient-tab-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ct+"</svg>"}function at(ct,Lt){return J(ct)+'<span class="vilda-patient-tab-lbl">'+Lt+"</span>"}var _t='<path d="M3 12h4l2 6 4-12 2 6h6"/>',It='<path d="M4 4v16h16"/><path d="M7 15l4-4 3 2 5-6"/>',Pt='<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>',Mt='<path d="M3 4v5h5"/><path d="M3.5 9a9 9 0 1 1-1 4"/><path d="M12 8v4l3 2"/>',GdIkonaKolby='<path d="M9 3h6"/><path d="M10 3v6.5L4.6 18.4A1.75 1.75 0 0 0 6.1 21h11.8a1.75 1.75 0 0 0 1.5-2.6L14 9.5V3"/><path d="M7.2 15h9.6"/>',Et=e("button",{class:"vilda-patient-tab vilda-patient-tab--active",type:"button",html:at(_t,"Status"),"data-tab":"antro"}),Bt=e("button",{class:"vilda-patient-tab",type:"button",html:at(It,tt?"Post\u0119py":"Siatki centylowe"),"data-tab":"traj"}),pt=e("button",{class:"vilda-patient-tab",type:"button",html:at(Pt,"Notatki"),"data-tab":"notes"}),kt=e("button",{class:"vilda-patient-tab",type:"button",html:at(Mt,"Historia"),"data-tab":"timeline"}),GdLabTab=e("button",{class:"vilda-patient-tab",type:"button",html:at(GdIkonaKolby,"Badania"),"data-tab":"lab"}),CarePatientTab=e("button",{class:"vilda-patient-tab",type:"button",html:'<span class="vilda-patient-tab-lbl">Plany opieki</span>',"data-tab":"care"}),KlL=Kl_leczenie({patientId:t,rekord:s,plec:S,zaawansowane:y,siatka:h,badania:boneStudies,notatki:GdNotatki,user:m,widokGh:r&&r.widokGh,homeContext:HomePatientRequested?{actorLifetimeVersion:1,isCurrent:HomePatientIsCurrent,onDialog:HomePatientDialog}:null,notificationIsCurrent:function(){return remReadCurrent(CareReadOwner)&&Eo&&Eo.isConnected&&(!HomePatientRequested||HomePatientIsCurrent())},captureNavigation:function(){var NavigationCard=Eo,NavigationOwner=CareReadOwner;return UiIntentCardNavigation(NavigationCard,function(){return Eo===NavigationCard&&CareReadOwner===NavigationOwner&&remReadCurrent(NavigationOwner)&&NavigationCard&&NavigationCard.isConnected&&(!HomePatientRequested||HomePatientIsCurrent())},HomeInline&&HomeInline.shell)},zakladka:at(Kl_IKONA,"Leczenie"),tlo:GdTlo}),Kg_opcje=r=Kg_opcjeKarty(r,KlL),Ft=e("div",{class:"vilda-patient-tabs",role:"tablist"},[Et,KlL&&!HomePatientRequested?KlL.zakladka:null,Bt,pt,kt,GdLabTab,CarePatientTab]),Nt=e("div",{class:"vilda-patient-tab-content","data-tab":"antro"}),zt=null;var At=[],HomePatientMetrics={},HomePatientAssessments={bmi:Bo&&Bo.kategoria&&Bo.kategoria.etykieta||"",cole:Co&&Co.kategoria&&Co.kategoria.etykieta||""};
+var X=h,lt=X==="PALCZEWSKA"?"Palczewska":X==="WHO"?"WHO":X==="OLAF"?"OLAF":null,ft=y.motherHeight?parseFloat(y.motherHeight):null,st=y.fatherHeight?parseFloat(y.fatherHeight):null,rt=null,vt=null;if(ft>0&&st>0&&isFinite(ft)&&isFinite(st)){var dt=S.toLowerCase();dt==="m"||dt==="ch"||dt==="ch\u0142opiec"||dt==="male"?rt=(ft+st+13)/2:(dt==="k"||dt==="dz"||dt==="dziewczynka"||dt==="female"||dt==="f")&&(rt=(ft+st-13)/2)}if(rt!=null)try{/* P-WIEK-POMIARU-2: wzrost rodzicow na 18 lat — wiek odniesienia, nie pomiar z formularza. */var q=En(rt,S,18,"HT",h,{wiekMies:null});q&&q.percentile!=null&&(vt=q.percentile)}catch{}function Y(ct,Lt,Yt){/* P-BMI-5: kolory BMI i Cole'a wylacznie z kategorii silnika (Bk/Ck, kategoriaDorosly); tu zostaja masa i wzrost. *//* P-STATUS-DOROSLY (decyzja wlasciciela 2026-09-20). Do tej wersji `Y` zwracalo doroslemu null dla wzrostu i wagi, a `xt` przy braku koloru doklada klase --ok (turkus). Karta mowila wiec „ok" do wagi 138 kg. Teraz: WAGA DZIELI KOLOR Z BMI, bo masa doroslego nie ma wlasnej normy i jedyne, co o niej wiadomo, przechodzi przez BMI; WZROST jest jawnie NEUTRALNY, nie „ok" — patrz komentarz przy centylu 18-latkow nizej. */if(tt){if(ct==="bmi"||ct==="weight"){var kA=$!=null&&Tb?Tb.kategoriaDorosly($).kolor:null;return kA==="alert"?"alert":kA==="improve"?"improve":null}if(ct==="height")return"neutral";return null}if(ct==="height"||ct==="weight")return Yt==null?null:Yt<3||Yt>97?"alert":Yt<10||Yt>90?"improve":null;return null}/* ADV-REPORT-5 (2026-09-13): prog liczony na wartosci SUROWEJ, nie po zaokragleniu — centyl 0,8 to „<1. centyl", nie „1. centyl". Jedna regula z app.js, epikryza i analiza trajektorii. */function et(ct){if(ct==null||!isFinite(ct))return"";return ct<1?"<1. centyl":ct>99?">99. centyl":Math.round(ct)+". centyl"}function xt(ct,Lt,Yt,ke,Ne){var ea="vilda-patient-stat";/* Klucz "neutral" = kafelek bez werdyktu: ani alarm, ani „ok". Bez niego kazda wartosc bez koloru dostawala turkus, czyli aplikacja chwalila liczbe, ktorej wcale nie ocenia. */ke==="alert"?ea+=" vilda-patient-stat--alert":ke==="improve"?ea+=" vilda-patient-stat--improve":ke!=="neutral"&&Lt&&Lt!=="\u2014"&&(ea+=" vilda-patient-stat--ok");var pa=[e("div",{class:"vilda-patient-stat-label",text:ct}),e("div",{class:"vilda-patient-stat-value",text:Lt||"\u2014"})];if(Yt){var On=ke==="alert"||ke==="improve"?"vilda-patient-stat-extra":"vilda-patient-stat-sub";pa.push(e("div",{class:On,text:Yt}))}return Ne&&pa.push(e("div",{class:"vilda-patient-stat-sub-alt",style:"font-size:0.72rem; color:#7a8788; font-style:italic; margin-top:2px;",text:Ne})),e("div",{class:ea},pa)}function St(ct,Lt){return ct==null||!isFinite(ct)?null:ct.toFixed(Lt??1).replace(".",",")}var Wt="";typeof I=="number"&&isFinite(I)&&I>=0?Wt=Le(I):W!=null&&(Wt=W+" "+wiekLataMianownik(W),F!=null&&F>0&&(Wt+=" i "+F+(F===1?" miesi\u0105c":F<5?" miesi\u0105ce":" miesi\u0119cy")));var G=[Wt,S].filter(Boolean).join(" \xB7 "),nt=c?.savedAtISO||c?.lastSavedAtISO?na(c?.savedAtISO||c?.lastSavedAtISO):"",j="";m.dobISO&&typeof o.formatDobForDisplay=="function"&&(j=o.formatDobForDisplay(m.dobISO));var E=[e("div",{class:"vilda-patient-hero-name",text:w})];if(G&&E.push(e("div",{class:"vilda-patient-hero-meta",text:G})),j&&E.push(e("div",{class:"vilda-patient-hero-meta vilda-patient-hero-meta--small",text:"ur. "+j})),_i()){var g=e("div",{class:"vilda-pl-chips"});E.push(g);try{$l(g,t,w)}catch{}}var B=e("button",{class:"vilda-auth-btn vilda-auth-btn-small vilda-patient-hero-edit-pill",type:"button",title:"Edytuj dane pacjenta","aria-label":"Edytuj dane pacjenta",onclick:function(){if(HomeInline)HomeInline.openedEdit=true;fi(t,a,n)}},[e("span",{class:"vilda-pill-ico","aria-hidden":"true",text:"\u270F"}),e("span",{class:"vilda-pill-label",text:"Edytuj"})]),U=e("button",{class:"vilda-auth-btn vilda-auth-btn-small vilda-patient-hero-new-measure-pill",type:"button",title:homePatientRoute()?"Rozpocznij nową wizytę":"Dodaj nowy pomiar (waga, wzrost)","aria-label":homePatientRoute()?"Rozpocznij nową wizytę":"Dodaj nowy pomiar",onclick:function(){hi(t,{onSaved:function(){se(t,a,n)}})}},[e("span",{class:"vilda-pill-ico","aria-hidden":"true",text:"+"}),e("span",{class:"vilda-pill-label",text:homePatientRoute()?"Rozpocznij nową wizytę":"Nowy pomiar"})]),O=e("div",{class:"vilda-patient-hero"},[e("div",{class:"vilda-patient-hero-info"},E),e("div",{class:"vilda-patient-hero-actions"},[B,U])]);if(HomeIdentity){B.disabled=true;B.title="Edycja danych będzie dostępna po zapisaniu wizyty."}function J(ct){return'<svg class="vilda-patient-tab-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ct+"</svg>"}function at(ct,Lt){return J(ct)+'<span class="vilda-patient-tab-lbl">'+Lt+"</span>"}var _t='<path d="M3 12h4l2 6 4-12 2 6h6"/>',It='<path d="M4 4v16h16"/><path d="M7 15l4-4 3 2 5-6"/>',Pt='<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>',Mt='<path d="M3 4v5h5"/><path d="M3.5 9a9 9 0 1 1-1 4"/><path d="M12 8v4l3 2"/>',GdIkonaKolby='<path d="M9 3h6"/><path d="M10 3v6.5L4.6 18.4A1.75 1.75 0 0 0 6.1 21h11.8a1.75 1.75 0 0 0 1.5-2.6L14 9.5V3"/><path d="M7.2 15h9.6"/>',Et=e("button",{class:"vilda-patient-tab vilda-patient-tab--active",type:"button",html:at(_t,"Status"),"data-tab":"antro"}),Bt=e("button",{class:"vilda-patient-tab",type:"button",html:at(It,tt?"Post\u0119py":"Siatki centylowe"),"data-tab":"traj"}),pt=e("button",{class:"vilda-patient-tab",type:"button",html:at(Pt,"Notatki"),"data-tab":"notes"}),kt=e("button",{class:"vilda-patient-tab",type:"button",html:at(Mt,"Historia"),"data-tab":"timeline"}),GdLabTab=e("button",{class:"vilda-patient-tab",type:"button",html:at(GdIkonaKolby,"Badania"),"data-tab":"lab"}),CarePatientTab=e("button",{class:"vilda-patient-tab",type:"button",html:'<span class="vilda-patient-tab-lbl">Plany opieki</span>',"data-tab":"care"}),KlL=Kl_leczenie({patientId:t,rekord:s,plec:S,zaawansowane:y,siatka:h,badania:boneStudies,notatki:GdNotatki,user:m,widokGh:r&&r.widokGh,prezentacja:HomeInline?"gabinet":"okno",captureVisitBinding:HomeInline&&HomeInline.captureVisitBinding||null,snapshotId:c&&c.snapshotId||null,homeContext:HomePatientRequested?{actorLifetimeVersion:1,isCurrent:HomePatientIsCurrent,onDialog:HomePatientDialog}:null,notificationIsCurrent:function(){return remReadCurrent(CareReadOwner)&&Eo&&Eo.isConnected&&(!HomePatientRequested||HomePatientIsCurrent())},captureNavigation:function(){var NavigationCard=Eo,NavigationOwner=CareReadOwner;return UiIntentCardNavigation(NavigationCard,function(){return Eo===NavigationCard&&CareReadOwner===NavigationOwner&&remReadCurrent(NavigationOwner)&&NavigationCard&&NavigationCard.isConnected&&(!HomePatientRequested||HomePatientIsCurrent())},HomeInline&&HomeInline.shell)},zakladka:at(Kl_IKONA,"Leczenie"),tlo:GdTlo}),Kg_opcje=r=Kg_opcjeKarty(r,KlL),Ft=e("div",{class:"vilda-patient-tabs",role:"tablist"},[Et,KlL&&!HomePatientRequested?KlL.zakladka:null,Bt,pt,kt,GdLabTab,CarePatientTab]),Nt=e("div",{class:"vilda-patient-tab-content","data-tab":"antro"}),zt=null;var At=[],HomePatientMetrics={},HomePatientAssessments={bmi:Bo&&Bo.kategoria&&Bo.kategoria.etykieta||"",cole:Co&&Co.kategoria&&Co.kategoria.etykieta||""};
 /* P-STATUS-DOROSLY (decyzja wlasciciela 2026-09-20): u doroslego te same kafelki znacza
    co innego niz u dziecka, wiec i podpisy sa inne. U dziecka podpisem jest centyl;
    u doroslego wzrost dostaje centyl BEZ koloru i z nazwa siatki, waga — ocene wg BMI,

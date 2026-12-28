@@ -7485,3 +7485,24 @@ oznaczony wpis w szczegółach wizyty na surowo; danych nie zmienia.
 
 **Testy.** `tests/unit/dziennik-otylosci-wizyta.test.mjs`, `tests/unit/visit-history-ui.test.mjs`, `tests/unit/whole-visit-trash.test.mjs` i
 `tests/e2e/home-gabinet-visit-trash.spec.mjs`.
+
+## Listy pacjentów z dziennika leczenia i żółta linia (P-OTYLOSC-LISTY, etap 4, PR B, 2026-12-28)
+
+Opis działania i przypadki: `docs/clinical/ALGORITHMS.md`, P-OTYLOSC-LISTY. Czytelne źródła:
+
+- `vilda_otylosc_karta_ui.js` (nowy, `window.VildaOtyloscKartaUI`) — `linia` (odczyt zapisów i tekst linii w karcie), `stanWizyty` (czy karta
+  działa w otwartej wizycie; użyje go PR C), `dataWizyty`. Ładuje go osiem stron zaraz po `vilda_cykle_leczenia.js`; w service workerze ma wpis precache
+  i jedzie w paczce wizyt (`tools/build-visit-ui-precache.mjs`);
+- `vilda_cykle_leczenia.js` — `listaDoZapisu`, `listaWyjsciowa`, `lustro`, `lekZListy`, `faktyList`, `zgodneListy`, `wlasciwa`, `trescLinii`,
+  `ustawListe` i przełącznik `LISTA_WIZYTY_Z_DZIENNIKA`;
+- `vilda_home_encounter.js` — lista przy otwarciu, F5 i zapisie wizyty, szybka ścieżka, `applyObesityEntry` (użyje go PR C);
+- `vilda_patient_treatment_ui.js` — odświeżanie karty otyłości i ogłoszenie linii czytnikowi ekranu
+  (stały, pusty element `role="status"` w sekcji; zmienia się w nim tylko tekst).
+
+**`vilda_auth_ui.js`, zmiany w miejscu.** `Ob_dz` dostaje ostatni argument z opcjami Karty (`prezentacja`, `captureVisitBinding`, `snapshotId`), a
+jej odświeżenie rysuje kartę tylko przy innych danych. `Ko_karta` wstawia linię pod nagłówkiem. Widok karty w Gabinecie ma własną pamięć
+(`Ko_widokiGabinetu`), którą czyści `Kg_nowePrzyjecie`. Nowe API: `window.VildaKartaOtylosci` — `przerysuj(box)` po zmianie wizyty,
+`odswiez(box)` po zmianie danych. `vilda_auth_ui.css`: `.vdo-listy` (tło `#fff7e4`, ramka `#e3bd6d`).
+
+**Granice.** Sejf, manifest natywny, eksport, import i monitor DocPro bez zmian. Wersje ustawia `npm run podbij-wersje`; po nim
+`node tools/build-visit-ui-precache.mjs --write` i `node tools/clinical-audit-auth-delta.mjs --write`.
