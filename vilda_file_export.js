@@ -391,6 +391,7 @@ K = async function (options) {
 // saved before the change, so a lock or a closed page cannot lose it. The export
 // queue keeps files made with the old key from clearing it.
 function changeRecoveryKey(change) {
+  let failure=null;
   return runFileExport(async job=>{
     const userId=job.account.userId;
     let previous=null;
@@ -401,11 +402,12 @@ function changeRecoveryKey(change) {
     job.check();
     try{return await change();}
     catch(error) {
+      failure=error;
       // SESSION_CHANGED can follow a completed change, so the note stays.
       if(error?.code!=='SESSION_CHANGED')try{await A(userId,{recoveryKeyChangedAtISO:previous},job);}catch{/* The next export clears it. */}
       throw error;
     }
-  });
+  }).catch(error=>{throw failure||error;}); // A lock must not turn "maybe changed" into "not changed".
 }
 // 'key-changed', 'no-file', 'old-file', 'cloud-only-copy' or null. Decrypts the
 // patient headers, so only Settings asks for it.

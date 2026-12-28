@@ -37,7 +37,7 @@ function fixture({ prefs = {}, cloud = null, mode = 'local', route = 'legacy', u
   loadBrowserScript('vilda_file_export.js', win);
   win.VildaFileExport.setStorageAdapter({ getPrefs: async () => state.prefs, getFolderHandle: async () => null,
     putPrefs: async (_, value) => { if (putFails) throw Error('dysk'); state.writes++; state.prefs = value; } });
-  return { state, api: win.VildaFileExport };
+  return { state, on, api: win.VildaFileExport };
 }
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(T0); });
@@ -109,6 +109,15 @@ describe('zmiana klucza', () => {
       throw Object.assign(Error('sesja'), { code: 'SESSION_CHANGED' });
     })).rejects.toMatchObject({ code: 'SESSION_CHANGED' });
     expect(await api.getAccountFileAdvice()).toBe('key-changed');
+  });
+  it('blokada konta w trakcie zmiany nie zamienia niepewnego wyniku w „nie zmieniono”', async () => {
+    const { state, on, api } = fixture();
+    await api.exportVaultBackupToFile();
+    await expect(api.changeRecoveryKey(async () => {
+      state.user = null; state.generation++; on.lock();
+      throw Object.assign(Error('sesja'), { code: 'SESSION_CHANGED' });
+    })).rejects.toMatchObject({ code: 'SESSION_CHANGED' });
+    expect(state.prefs.recoveryKeyChangedAtISO).toBeTruthy();
   });
   it('nieudana zmiana przywraca poprzedni stan', async () => {
     const { api } = fixture(), fail = () => api.changeRecoveryKey(async () => { throw Error('złe hasło'); });

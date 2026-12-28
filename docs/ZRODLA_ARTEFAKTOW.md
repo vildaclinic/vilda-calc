@@ -7500,7 +7500,8 @@ utworzenia. Opis „Wyloguj wszystkie urządzenia” zapowiadał nowy klucz odzy
   zapis tej informacji nie psuje gotowego pliku. Kopia ręczna nie odsuwa kopii automatycznej.
 - **Zmiana klucza.** `changeRecoveryKey()` wykonuje zmianę w kolejce eksportów, więc nie nakłada się na zapis kopii. Datę
   (`recoveryKeyChangedAtISO`) zapisuje przed zmianą, żeby blokada konta jej nie zgubiła, a po nieudanej zmianie cofa. Każdy następny
-  eksport konta ją czyści. Awaria tego zapisu nie zatrzymuje zmiany klucza. Bez znanego pliku kopii nie ma ostrzeżenia o kluczu,
+  eksport konta ją czyści. Awaria tego zapisu nie zatrzymuje zmiany klucza. Blokada konta w trakcie zmiany zachowuje błąd
+  „klucz mógł zostać zmieniony”. Bez znanego pliku kopii nie ma ostrzeżenia o kluczu,
   tylko o braku kopii.
 - **Brak świeżej kopii.** `getAccountFileAdvice()` ostrzega, gdy są pacjenci lub osoby spoza bazy, a chmura jest wyłączona lub bez potwierdzenia i nie ma
   informacji o pliku albo plik ma ponad 7 dni i jest starszy niż ostatni zapis pacjenta. Ustawienia sprawdzają to
