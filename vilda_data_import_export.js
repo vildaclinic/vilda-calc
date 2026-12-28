@@ -1596,8 +1596,10 @@ function restoreAcceptedMergeHistory(submitted,result,scope,authority){
       if(table){
         if(basic)r.vildaRehydrateBasicGrowthFromState({data,skipRecalc:true});
         else Ne({advancedGrowthData:data,skipRecalc:true,skipPairing:true});
-        const manual=table.querySelectorAll('.measure-row:not([data-gh-sync="true"])');
-        if(!rows.length||manual.length!==rows.filter(row=>!row.ghSync).length)return false;
+        const manual=[...table.querySelectorAll('.measure-row:not([data-gh-sync="true"])')],count=rows.filter(row=>!row.ghSync).length;
+        // P-BRAMA-USUNIETY: an accepted removal can leave no measurement. The table then shows only a blank row.
+        if(count?manual.length!==count:manual.some(row=>row.querySelector(basic?".bg-height":".adv-height")?.value||
+           row.querySelector(basic?".bg-weight":".adv-weight")?.value))return false;
       }
       if(!current()||JSON.stringify(r[name]?.measurements)!==JSON.stringify(rows))return false;
     }

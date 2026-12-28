@@ -24,7 +24,7 @@ function MeasurementKept(was, opened, submitted) {
 function MeasurementRemovedElsewhere(record, table, base, form, source, items) {
   const payload = record.payload, user = payload.user || {}, list = payload[table]?.data?.measurements;
   const opened = qe(base?.[table]), submitted = qe(form?.[table]), visitDay = item => item?.visit?.clinicalDateISO || '';
-  if (!Array.isArray(list) || !MeasurementSavedSince(record, base, source)) return [];
+  if (!Array.isArray(list)) return [];
   if (record.snapshotId !== source?.snapshotId && visitDay(payload) < visitDay(base)) return [];
   const uid = MeasurementCurrentUid(payload), current = {uid, ageMonths:Bag(user.age, user.ageMonths), height:user.height, weight:user.weight};
   const measured = [user.height, user.weight].some(value => MeasurementSize(value) !== null);

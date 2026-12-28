@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 // question before a save (P14) also covers a measurement corrected both in the form and
 // elsewhere. Accepting takes from the record only the values changed there.
 const base = '1d59720cccaa23b32260100bd3d5f601a4411b339f3dc7a3876ea5128486a1c6';
-const integrated = 'd93b586fae2acf945163b6db5616e92661db487e01096d7546798317a610b0ff';
+const integrated = '67ccc66084808b0fc09fc98f16a693766e3edf6ef2b82a5e4fa02b2e3070ffdc';
 const marker = 'P-BRAMA-DWA-OKNA';
 const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
 const fragment = read('./measurement-two-windows-vault.fragment.txt');
@@ -44,7 +44,11 @@ const edits = [
   ['rodzaj:"dodany",pomiar:w,...(l==="advanced"', 'rodzaj:"dodany",pomiar:!MeasurementUseBasic()&&submitted.some(c=>c.uid&&c.uid===w.uid)?MeasurementOwnUid(w):w,...(l==="advanced"'],
   ['if(former&&MeasurementLost(', 'if(versions.former&&MeasurementLost('],
   ['rodzaj:"zmieniony",pomiar,wZapisie:F})})});',
-    'rodzaj:"zmieniony",pomiar,wZapisie:F,...(jeden&&same&&MeasurementOwnChange(F,z)&&{wBazie:MeasurementStated(w,a,l)})})})});'],
+    'rodzaj:"zmieniony",pomiar,wZapisie:F,...(jeden&&same&&MeasurementOwnChange(F,z)&&{wBazie:MeasurementStated(w,a,l),[MeasurementOpened]:z})})})});'],
+  ['let d="scal";if(i.length&&Bb9&&!Bdo)', 'let d="scal",answered=!1;if(i.length&&Bb9&&!Bdo)'],
+  ['l==="nadpisz"||l==="anuluj"||l==="scal"?d=l:d="scal"}catch{d="scal"}\n',
+    'l==="nadpisz"||l==="anuluj"||l==="scal"?(d=l,answered=!0):d="scal"}catch{d="scal"}\n' +
+    'if(!answered){i.splice(0,i.length,...MeasurementUnanswered(i));if(!i.length&&!y.length)return null}\n'],
   // Two rows can share the key: the question named one of them.
   ['if(c.rodzaj==="zmieniony"){let p=-1;for(let w=0;w<y.length;w+=1)', 'if(c.rodzaj==="zmieniony"){let p=y.indexOf(c.wZapisie);for(let w=0;p<0&&w<y.length;w+=1)'],
 ];

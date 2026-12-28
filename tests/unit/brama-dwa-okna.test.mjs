@@ -55,7 +55,11 @@ async function zapisz({ plan = 'pro', zapis, drugie, formularz = copy, decyzja =
   // Dwa zapisy z tej samej milisekundy nie mają kolejności.
   await chwila();
   const pytania = [];
-  v.setSaveConflictResolver(async pytanie => { pytania.push(pytanie.foreign); return [decyzja].flat()[pytania.length - 1] ?? 'scal'; });
+  v.setSaveConflictResolver(decyzja === 'bez okna' ? null : async pytanie => {
+    pytania.push(pytanie.foreign);
+    if (decyzja === 'błąd okna') throw new Error('fikcyjny błąd okna');
+    return decyzja === null ? null : [decyzja].flat()[pytania.length - 1] ?? 'scal';
+  });
   const payload = formularz(copy(wczytane));
   payload.visit = wizyta('2026-12-20');
   const zapiszPonownie = dane => v.savePatient(copy(dane), { patientId, baselinePayload: baza(wczytane),
@@ -325,6 +329,32 @@ describe('P-BRAMA-DWA-OKNA • ta sama wartość poprawiona inaczej w dwóch okn
     expect(wiersze).toEqual(widok([inny, nowy, poprawiony]));
   });
 
+  // Free, wiek jest kluczem: poprawiony tutaj pomiar stanął w miesiącu, w którym formularz ma już inny.
+  it.each([['bez identyfikatora', () => ({})], ['z identyfikatorem', uid => ({ uid })], ['z identyfikatorem nadanym przy odczycie', uid => ({ uid: uid.replace('m-', 'm-para-') })]])(
+    'Free, pomiar %s: wartość zmieniona tam nie ginie, gdy wiek poprawiono tutaj na zajęty miesiąc', async (_, pola) => {
+      const a = wiersz({ ...pola('m-a'), height: 150, weight: 40 }), b = wiersz({ ...pola('m-b'), ageMonths: 152, dateISO: '2026-02-17' });
+      for (const [pole, tam] of [['weight', 44], ['height', 156], ['dateISO', '2026-02-20']]) {
+        const { pytania, zapisane } = await zapisz({ plan: 'free', zapis: karta([a, b], []), drugie: wersja(rows => { rows[1][pole] = tam; }),
+          formularz: dane => { Object.assign(dane.advanced.data.measurements[1], { ageMonths: 150, ageYears: 12.5 }); return dane; } });
+        expect(pytania.flat(), pole).toHaveLength(1);
+        expect((pytania[0][0].wBazie || pytania[0][0].pomiar)[pole]).toBe(tam);
+        expect(zapisane.advanced.data.measurements.map(row => row[pole]), pole).toContain(tam);
+        expect(widok(zapisane.advanced.data.measurements)).toContainEqual(widok([a])[0]);
+      }
+    });
+
+  // Dawny pomiar i miesiąc, z którego i do którego go przeniesiono, zajęty w obu oknach przez inne pomiary.
+  it.each([['taki sam jak wczytany', {}], ['poprawiony tutaj', { weight: 45 }]])(
+    'Free: wiek poprawiony tam nie ginie, gdy w obu miesiącach są inne pomiary (dawny pomiar %s)', async (_, tu) => {
+      const a = wiersz({ height: 141, weight: 33, ageMonths: 152 }), b = wiersz({ height: 149, weight: 39 }), c = wiersz(), nowy = { ageMonths: 151, ageYears: 151 / 12 };
+      const poprawiony = { ...c, ...nowy, uid: 'm-tam', dateISO: '2026-01-20' };
+      const { pytania, wiersze } = await zapisz({ plan: 'free', zapis: karta([b, c, a], []),
+        drugie: wersja(rows => { rows[1] = poprawiony; Object.assign(rows[2], nowy); }),
+        formularz: dane => { const rows = dane.advanced.data.measurements; Object.assign(rows[1], tu); Object.assign(rows[2], nowy); return dane; } });
+      expect(pytania.flat().map(item => [item.rodzaj, ...widok([item.pomiar])])).toEqual([['dodany', ...widok([poprawiony])]]);
+      expect(wiersze.map(String).sort()).toEqual(widok([b, { ...c, ...tu }, { ...a, ...nowy }, poprawiony]).map(String).sort());
+    });
+
   // „Nowa wizyta” przenosi pomiar ostatniej wizyty do historii. W bazie jest on nadal w danych tamtej wizyty.
   it('PRO: pomiar ostatniej wizyty', async () => {
     const zPomiarem = zmiany => dane => {
@@ -382,6 +412,17 @@ describe('P-BRAMA-DWA-OKNA • bez fałszywych pytań', () => {
       expect(wiersze).toEqual(widok([inny, { ...row, ...tu }]));
     }
   });
+
+  it.each([['bez identyfikatora', () => ({})], ['z identyfikatorem', uid => ({ uid })], ['z identyfikatorem nadanym przy odczycie', uid => ({ uid: uid.replace('m-', 'm-para-') })]])(
+    'ten sam wiek wpisany w obu oknach, a w tym miesiącu jest już inny pomiar (%s): żaden nie jest podwójny', async (_, pola) => {
+      const a = wiersz({ ...pola('m-a'), height: 150, weight: 40 }), b = wiersz({ ...pola('m-b'), ageMonths: 151 }), nowy = { ageMonths: 150, ageYears: 12.5 };
+      for (const plan of ['free', 'pro']) {
+        const { pytania, wiersze } = await zapisz({ plan, zapis: karta([a, b], []), drugie: wersja(rows => { Object.assign(rows[1], nowy); }),
+          formularz: dane => { Object.assign(dane.advanced.data.measurements[1], nowy); return dane; } });
+        expect([plan, pytania]).toEqual([plan, []]);
+        expect(wiersze.map(String).sort()).toEqual(widok([a, { ...b, ...nowy }]).map(String).sort());
+      }
+    });
 
   it('wiek wszystkich pomiarów policzony na nowo z poprawionej daty urodzenia', async () => {
     const wiek = rows => { for (const item of rows) { item.ageMonths -= 1; item.ageYears = item.ageMonths / 12; } };
@@ -478,6 +519,30 @@ describe('P-BRAMA-DWA-OKNA • bez fałszywych pytań', () => {
     }
   });
 
+  // Starsza kopia nie dowodzi zmiany także wtedy, gdy nie wiadomo, czy w formularzu jest ten sam pomiar.
+  it('Free, wcześniejsza wizyta ze starszą kopią dawnego pomiaru: bez pytania i bez drugiego pomiaru', async () => {
+    const d = await urzadzenie({ krypto: false }), { v } = d, dawny = wiersz();
+    d.win.VildaGrowthMode = mode('free');
+    const lipiec = karta([inny, dawny], [inny]);
+    lipiec.visit = wizyta('2026-07-01');
+    Object.assign(lipiec.user, { ageMonths: 0, height: 159, weight: 47, measuredAtISO: '2026-07-01' });
+    const { patientId } = await v.savePatient(lipiec, { dedup: false }), [pierwsza] = await v.getPatientVisits(patientId);
+    await chwila();
+    await v.savePatient(karta([inny, { ...dawny, weight: 44 }], [inny]), { patientId, baselinePayload: copy(pierwsza.payload) });
+    await chwila();
+    await v.updateSnapshotPayload(patientId, pierwsza.snapshotId, { ...copy(pierwsza.payload), lab: { TSH: [1, 2] } });
+    await chwila();
+    const zrodlo = (await v.getPatientVisits(patientId))[0], openedAtISO = new Date().toISOString(), pytania = [];
+    expect([zrodlo.payload.visit.clinicalDateISO, (await v.getLatestSnapshot(patientId)).payload.visit.clinicalDateISO]).toEqual(['2026-09-20', '2026-07-01']);
+    v.setSaveConflictResolver(async pytanie => { pytania.push(...pytanie.foreign); return 'scal'; });
+    const baza = copy(zrodlo.payload), formularz = copy(baza);
+    Object.assign(formularz.advanced.data.measurements[1], { height: 151, weight: 39 });
+    await v.savePatient({ ...formularz, visit: { ...wizyta('2026-12-20'), patientId } }, { patientId, baselinePayload: baza,
+      zrodloWizyty: { snapshotId: zrodlo.snapshotId, rev: zrodlo.rev || 0, updatedAtISO: zrodlo.updatedAtISO, contentDigest: await v.visitContentDigest(zrodlo.payload), openedAtISO } });
+    expect(pytania).toEqual([]);
+    expect(widok((await v.getLatestSnapshot(patientId)).payload.advanced.data.measurements)).toEqual(widok([inny, { ...dawny, height: 151, weight: 39 }]));
+  });
+
   it('dwa pomiary o jednym identyfikatorze: okno nie wybiera, który poprawiono, i żaden nie znika', async () => {
     const para = [row, wiersz({ uid: UID, ageMonths: 152, height: 156, weight: 44, dateISO: '2026-02-17' })], tam = zmiany => rows => { Object.assign(rows[2], zmiany); };
     const { pytania, wiersze } = await zapisz({ zapis: karta([inny, ...para], [inny]), drugie: wersja(tam({ weight: 44.5 })),
@@ -519,6 +584,31 @@ describe('P-BRAMA-DWA-OKNA • bez fałszywych pytań', () => {
   });
 });
 
+// Sejf przyjmuje dane z bazy także wtedy, gdy nie mógł zapytać. Wartość wpisana przez lekarza zostaje wtedy jak dotąd.
+describe('P-BRAMA-DWA-OKNA • bez odpowiedzi lekarza', () => {
+  const row = wiersz({ uid: UID, dateISO: DZIEN });
+  it.each([
+    ['masa w obu miejscach', { weight: 44 }, { weight: 45 }, { weight: 45 }],
+    ['masa w obu miejscach, wzrost tam', { weight: 44, height: 156 }, { weight: 45 }, { weight: 45, height: 156 }],
+    ['wzrost tam, masa tutaj', { height: 156 }, { weight: 45 }, { weight: 45, height: 156 }],
+    ['dzień z wiekiem w obu miejscach', { ageMonths: 149, dateISO: '2025-11-20' }, { ageMonths: 151, dateISO: '2026-01-20' }, { ageMonths: 151, dateISO: '2026-01-20' }],
+    ['dzień w obu miejscach, wiek tylko tam', { ageMonths: 149, dateISO: '2025-11-20' }, { dateISO: '2025-12-22' }, { dateISO: '2025-12-22' }],
+    ['tylko tam', { weight: 44 }, {}, { weight: 44 }],
+  ])('%s', async (_, tam, tu, zostanie) => {
+    for (const decyzja of ['bez okna', 'błąd okna', null]) {
+      const { wiersze, spozycie } = await zapisz({ zapis: karta([inny, row]), drugie: popraw(row, tam), formularz: wpisz(tu), decyzja });
+      expect([decyzja, wiersze, spozycie]).toEqual([decyzja, widok([inny, { ...row, ...zostanie }]), widok([inny, { ...row, ...zostanie }])]);
+    }
+  });
+
+  it('okno nie dostaje wersji, z której otwarto formularz, a strona bez dokumentu nie odpowiada za lekarza', async () => {
+    const { pytania } = await zapisz({ zapis: karta([inny, row]), drugie: popraw(row, { weight: 44 }), formularz: wpisz({ weight: 45 }) });
+    expect(Reflect.ownKeys(pytania[0][0]).sort()).toEqual(['gdzie', 'pomiar', 'rodzaj', 'wBazie', 'wZapisie']);
+    const pytaj = Function('i', wytnijFunkcje(zrodlo('vilda_auth_ui.js'), 'Gh2') + '\nreturn Gh2')({ document: {} });
+    expect(await pytaj({ foreign: [] })).toBeNull();
+  });
+});
+
 describe('P-BRAMA-DWA-OKNA • treść okna', () => {
   const src = zrodlo('vilda_auth_ui.js');
   const linie = Function(['conflictDay', 'conflictMonths', 'conflictMeasurement', 'conflictDetails', 'conflictLines', 'Gh4', 'Gh1', 'Le', 'GhBa', 'GhL']
@@ -533,6 +623,18 @@ describe('P-BRAMA-DWA-OKNA • treść okna', () => {
       'Po „Przyjmij dane z bazy” zostanie: wiek 12 lat 6 mies., wzrost 156 cm, masa 44 kg, dzień pomiaru 17.12.2025',
       'Po „Zapisz to, co w formularzu” zostanie: wiek 12 lat 6 mies., wzrost 156 cm, masa 45 kg, dzień pomiaru 17.12.2025',
     ].join('\n')]);
+  });
+
+  it('więcej niż trzy pomiary z innym wiekiem w obu miejscach: jeden wpis z całym przykładem, a inne zmiany osobno', () => {
+    const pary = [100, 110, 120, 130, 140].map(ageMonths => [wiersz({ ageMonths: ageMonths - 1 }), wiersz({ ageMonths: ageMonths + 2 })]);
+    const wszystkie = linie([...pary.map(([baza, form]) => obie(baza, form, baza)), obie(wiersz({ weight: 44 }), wiersz({ weight: 45 }), wiersz({ weight: 44 }))]);
+    expect(wszystkie).toHaveLength(2);
+    expect(wszystkie[0]).toContain('masa 45 kg');
+    expect(wszystkie[1].split('\n')).toEqual(['w 5 pomiarach poprawionych w obu miejscach różni się wiek. Przykład:', '(wzrastanie, tryb zaawansowany)',
+      'W bazie: wiek 8 lat 3 mies., wzrost 155 cm, masa 43 kg', 'W formularzu: wiek 8 lat 6 mies., wzrost 155 cm, masa 43 kg',
+      'Po „Przyjmij dane z bazy” zostanie: wiek 8 lat 3 mies., wzrost 155 cm, masa 43 kg', 'Po „Zapisz to, co w formularzu” zostanie: wiek 8 lat 6 mies., wzrost 155 cm, masa 43 kg']);
+    const tylkoTam = pary.slice(0, 4).map(([pomiar, wZapisie]) => ({ gdzie: 'advanced', rodzaj: 'zmieniony', pomiar, wZapisie }));
+    expect(linie([...tylkoTam, obie(...pary[4], pary[4][0])])).toEqual([expect.stringContaining('poprawiony w obu miejscach'), expect.stringContaining('w 4 pomiarach poprawiono gdzie indziej wiek. Przykład: wiek 8 lat 3 mies.')]);
   });
 
   it('nazywa brak dnia i wieku kostnego tylko wtedy, gdy ma je druga wersja', () => {

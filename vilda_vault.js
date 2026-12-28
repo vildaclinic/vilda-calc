@@ -1842,6 +1842,23 @@ function MeasurementDifferences(a, b) {
 function MeasurementOwnChange(form, base) {
   return MeasurementDifferences(form, base).length > 0 || BbaLata(form) !== BbaLata(base);
 }
+// The row the form was opened with, kept beside an item of the question. The window never gets it.
+const MeasurementOpened = Symbol('opened measurement');
+// Without an answer from the doctor a value changed here stays, as before. The others still come from the record.
+function MeasurementUnanswered(items) {
+  return items.filter(item => {
+    const was = item[MeasurementOpened], form = item.wZapisie;
+    if (!was) return true;
+    const own = MeasurementDifferences(form, was), row = {...item.pomiar};
+    for (const key of ['height', 'weight']) if (own.includes(key)) row[key] = form[key];
+    // The day from the record came with its age.
+    const dated = own.includes('day') && MeasurementRowDay(row) !== MeasurementRowDay(form);
+    if (dated) row.dateISO = form.dateISO;
+    if (dated || own.includes('age')) Object.assign(row, {ageMonths:form.ageMonths, ageYears:form.ageYears});
+    item.pomiar = row;
+    return MeasurementDifferences(row, form).length > 0 || BbaLata(row) !== BbaLata(form) || MeasurementComment(row) !== MeasurementComment(form);
+  });
+}
 // What the window names as the record. The measurement of the latest visit is built from the data
 // of that visit (MeasurementHeadRows) and borrows the bone age of the form. The visit may not have it.
 function MeasurementStated(row, payload, table) {
@@ -1894,8 +1911,15 @@ function MeasurementFormer(row, rows, opened, form) {
 // The three versions of the measurement `row` of the head: `z` the form was opened with and `F`
 // it has now. The caller found them by the key; `single` is false when the key names two. Null
 // when the head has nothing new. `added` when a value changed in the record would be lost and
-// nobody can say which measurement of the form it belongs to: both stay.
+// nobody can say which measurement of the form it belongs to: both stay. Unless the form already
+// has the same measurement, corrected in the same way: then nothing would be lost.
 function MeasurementVersions(row, z, F, single, rows, opened, form, since) {
+  const found = MeasurementMatch(row, z, F, single, rows, opened, form, since), uid = item => MeasurementOwnUid(item).uid;
+  const listed = item => !item.ghId && (!uid(item) || !uid(row) || uid(item) === uid(row)) && !MeasurementDifferences(row, item).length &&
+    BbaLata(row) === BbaLata(item) && MeasurementComment(row) === MeasurementComment(item);
+  return found?.added && form.some(listed) ? null : found;
+}
+function MeasurementMatch(row, z, F, single, rows, opened, form, since) {
   const at = MeasurementAt, free = MeasurementUseBasic();
   const certain = (was, now) => MeasurementCertain(was, row, now, opened, rows, form);
   const safe = (was, now) => certain(was, now) || MeasurementUntouched(now, was) || !MeasurementLost(row, was, now, true);
@@ -1903,8 +1927,10 @@ function MeasurementVersions(row, z, F, single, rows, opened, form, since) {
   const proves = was => since || !!MeasurementOwnUid(row).uid && !MeasurementOwnUid(was).uid;
   const equal = was => !MeasurementLost(row, was, was, true);
   // Deleted here and corrected there: the deletion stays, as before. The form keeps every identifier it was opened with.
+  // In Free `z` can stand here in a month another measurement had, so only a row left as opened is not `z`.
+  const known = item => at(opened, item).some(was => !MeasurementDifferences(item, was).length);
   const continued = () => MeasurementContinues(z, row, opened, rows) &&
-    !form.some(item => z.uid ? item.uid === z.uid : !at(opened, item).length && MeasurementNear(item, z, opened));
+    !form.some(item => z.uid ? item.uid === z.uid : !known(item) && MeasurementNear(item, z, opened));
   if (free && row.uid) {
     // In Free the month is the key, but the identifier still names the measurement.
     const [was, now, here] = [opened, rows, form].map(list => list.filter(item => item.uid === row.uid));
@@ -1942,7 +1968,9 @@ function MeasurementVersions(row, z, F, single, rows, opened, form, since) {
   // In Free both versions can get the same new age, so neither stands under the opened key.
   const both = opened.filter(was => Bb7(was) && !at(rows, was).length && !at(form, was).length && MeasurementFits(row, was) && MeasurementFits(F, was));
   if (single && both.length === 1 && at(opened, both[0]).length === 1 && certain(both[0], F)) return {z:both[0], F};
-  const lost = MeasurementDifferences(row, F).length && opened.some(was => proves(was) && !at(rows, was).length && MeasurementNear(row, was, opened));
+  // Another measurement can hold the month the corrected one left, so the opened key alone does not show that it stayed.
+  const stayed = was => rows.some(item => !MeasurementLost(item, was, was, true));
+  const lost = MeasurementDifferences(row, F).length && opened.some(was => proves(was) && !stayed(was) && MeasurementNear(row, was, opened));
   return lost ? {added:true} : {z, F};
 }
 // A row found by MeasurementFormer is not reported as added. So every value changed in the record has
@@ -1980,7 +2008,7 @@ function MeasurementKept(was, opened, submitted) {
 function MeasurementRemovedElsewhere(record, table, base, form, source, items) {
   const payload = record.payload, user = payload.user || {}, list = payload[table]?.data?.measurements;
   const opened = qe(base?.[table]), submitted = qe(form?.[table]), visitDay = item => item?.visit?.clinicalDateISO || '';
-  if (!Array.isArray(list) || !MeasurementSavedSince(record, base, source)) return [];
+  if (!Array.isArray(list)) return [];
   if (record.snapshotId !== source?.snapshotId && visitDay(payload) < visitDay(base)) return [];
   const uid = MeasurementCurrentUid(payload), current = {uid, ageMonths:Bag(user.age, user.ageMonths), height:user.height, weight:user.weight};
   const measured = [user.height, user.weight].some(value => MeasurementSize(value) !== null);
@@ -2028,9 +2056,8 @@ async function Bb6(t,e,n,r,o,Bdo,Bzr){const a=r&&r.payload?r.payload:null;if(!a)
 if(c[l+"|"+S]&&!F){y.push({gdzie:l,rodzaj:"dodany",pomiar:w});return}const dodany=()=>{i.push({gdzie:l,rodzaj:"dodany",pomiar:!MeasurementUseBasic()&&submitted.some(c=>c.uid&&c.uid===w.uid)?MeasurementOwnUid(w):w,...(l==="advanced"?BbaPunkt(w,e):{})})},opened=qe(n&&n[l]),submitted=qe(e[l]),alone=BbaJeden(S,[a[l],e[l],n&&n[l]]),versions=MeasurementVersions(w,z,F,alone,rows,opened,submitted,since);if(!versions)return;if(versions.added)return dodany();({z,F}=versions);
 const jeden=alone||!!versions.single,same=!!z&&MeasurementCertain(z,w,F,opened,rows,submitted),corrected=z&&!MeasurementOwnUid(z).uid&&!!MeasurementOwnUid(w).uid,change=z?MeasurementForeignChange(w,z,F,since||corrected,jeden,same,since):null;const ba=jeden&&BbaInny(w,F,z,pewnosc),pomiar=jeden?BbaZ(change?change.row:F,ba||change?.whole?w:F):w;if(versions.former&&MeasurementLost(w,z,pomiar,since||corrected))return dodany();
 // Przyjecie bierze z bazy tylko to, co zmieniono gdzie indziej: wlasny wiek kostny albo wymiary lekarza zostaja.
-(change||ba)&&(change?.ask===false&&!ba?y:i).push({gdzie:l,rodzaj:"zmieniony",pomiar,wZapisie:F,...(jeden&&same&&MeasurementOwnChange(F,z)&&{wBazie:MeasurementStated(w,a,l)})})});i.push(...MeasurementRemovedElsewhere(r,l,n,e,Bzr,i.concat(y)))});if(!i.length&&!y.length)return null;if(o?.bezOkna&&!Bdo)throw MeasurementChangedElsewhere();let d="scal",removal=!1;if(i.length&&Bb9&&!Bdo)try{const l=await Bb9({patientId:t,foreign:JSON.parse(JSON.stringify(i)),headSnapshotId:r.snapshotId||null,headSavedAtISO:r.updatedAtISO||r.savedAtISO||null});l==="nadpisz"||l==="anuluj"||l==="scal"?(d=l,removal=l==="scal"):d="scal"}catch{d="scal"}
-// Without an answer from the doctor the measurement stays, as before.
-if(!removal&&d==="scal"){i.splice(0,i.length,...i.filter(c=>c.rodzaj!=="usuniety"));if(!i.length&&!y.length)return null}
+(change||ba)&&(change?.ask===false&&!ba?y:i).push({gdzie:l,rodzaj:"zmieniony",pomiar,wZapisie:F,...(jeden&&same&&MeasurementOwnChange(F,z)&&{wBazie:MeasurementStated(w,a,l),[MeasurementOpened]:z})})});i.push(...MeasurementRemovedElsewhere(r,l,n,e,Bzr,i.concat(y)))});if(!i.length&&!y.length)return null;if(o?.bezOkna&&!Bdo)throw MeasurementChangedElsewhere();let d="scal",answered=!1;if(i.length&&Bb9&&!Bdo)try{const l=await Bb9({patientId:t,foreign:JSON.parse(JSON.stringify(i)),headSnapshotId:r.snapshotId||null,headSavedAtISO:r.updatedAtISO||r.savedAtISO||null});l==="nadpisz"||l==="anuluj"||l==="scal"?(d=l,answered=!0):d="scal"}catch{d="scal"}
+if(!answered){i.splice(0,i.length,...MeasurementUnanswered(i).filter(c=>c.rodzaj!=="usuniety"));if(!i.length&&!y.length)return null}
 if(d==="anuluj")throw Bb5("Zapis anulowany \u2014 nic nie zmieniono.");const p=d==="nadpisz"?y:y.concat(i);if(!p.length)return{decyzja:"nadpisz",liczba:0,wiersze:[]};const removed=p.filter(c=>c.rodzaj==="usuniety"),kept=p.filter(c=>!removed.includes(c));BpaKopie(e,kept,[a,n]);MeasurementRemoveAccepted(e,removed,a);kept.forEach(function(c){const l=c.gdzie;(!e[l]||typeof e[l]!="object")&&(e[l]={}),(!e[l].data||typeof e[l].data!="object")&&(e[l].data={}),Array.isArray(e[l].data.measurements)||(e[l].data.measurements=[]);const y=e[l].data.measurements,d=JSON.parse(JSON.stringify(c.pomiar));if(c.rodzaj==="zmieniony"){let p=y.indexOf(c.wZapisie);for(let w=0;p<0&&w<y.length;w+=1)if(y[w]&&y[w].ghSync!==!0&&Bb7(y[w])===Bb7(c.wZapisie)){p=w;break}p>=0?y[p]=d:y.push(d)}else y.push(d)}), GrowthTables().forEach(function(c){try{e[c]&&e[c].data&&Array.isArray(e[c].data.measurements)&&e[c].data.measurements.sort(function(l,y){return(l.ageMonths||0)-(y.ageMonths||0)})}catch{}});try{typeof console<"u"&&console.warn&&console.warn("[vault] zapis na starszej kopii \u2014 przyjeto z bazy:",p.length)}catch{}return{decyzja:d,liczba:d==="scal"?i.length:0,wiersze:p.map(function(c){return{gdzie:c.gdzie,pomiar:c.pomiar,...(c.rodzaj==="usuniety"&&{rodzaj:c.rodzaj}),...(c.kopia&&{kopia:c.kopia})}})}}
 /* P-WIEK-KOSTNY-WIZYTY: kontekst v1 odroznia badanie biezace od ostatniego.
    Anti-clobber nadal chroni legacy oraz pomiary, ale nie zamienia jawnego current:null

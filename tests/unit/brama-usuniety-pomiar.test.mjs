@@ -105,6 +105,13 @@ describe('P-BRAMA-USUNIETY • który pomiar usunięto', () => {
     expect([spozycie, zapisane.intake.estKcalPerDay]).toEqual([widok([inny, row]), 2100]);
   });
 
+  it.each(['pro', 'free'])('%s, dwa takie same dawne pomiary usunięte tam, a jeden z nich także tutaj: jedna pozycja na jeden wiersz formularza', async plan => {
+    const para = [wiersz(), wiersz()];
+    const { pytania, wiersze } = await zapisz({ plan, zapis: karta([inny, ...para], [inny]), drugie: wersja(rows => { rows.splice(1, 2); }),
+      formularz: dane => { dane.advanced.data.measurements.splice(2, 1); return dane; } });
+    expect([rodzaje(pytania), wiersze]).toEqual([['usuniety'], widok([inny])]);
+  });
+
   // We Free dwa pomiary z jednego miesiąca mają jeden klucz. Znika ten, który nazwało okno.
   it.each(['pro', 'free'].flatMap(plan => [[plan, 'z identyfikatorami', ['m-a', 'm-b']], [plan, 'bez identyfikatorów', []]]))(
     '%s, dwa pomiary z jednego miesiąca %s: usunięty jeden z nich', async (plan, _, [a, b]) => {

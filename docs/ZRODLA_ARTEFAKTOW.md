@@ -6,7 +6,7 @@ Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii 
 
 Najbardziej zewnętrzna warstwa łańcucha to `tools/measurement-removed-vault-delta.mjs`.
 Działa po P-BRAMA-DWA-OKNA. Jej baza ma SHA-256
-`d93b586fae2acf945163b6db5616e92661db487e01096d7546798317a610b0ff`.
+`67ccc66084808b0fc09fc98f16a693766e3edf6ef2b82a5e4fa02b2e3070ffdc`.
 `tools/session-restore-vault-delta.mjs` nakłada ją ostatnią i zdejmuje pierwszą.
 Czytelnym źródłem funkcji `MeasurementRemovedElsewhere`, `MeasurementRemoveAccepted` i ich
 pomocniczych, których używa brama zapisu P14 (`Bb6`), jest
@@ -23,7 +23,8 @@ leży tylko P-BRAMA-USUNIETY. Jej baza ma SHA-256
 Nakłada ją i zdejmuje `tools/session-restore-vault-delta.mjs`.
 Czytelnym źródłem jest `tools/measurement-two-windows-vault.fragment.txt`: `MeasurementVersions`
 wskazuje trzy wersje pomiaru (rekord, wczytana, formularz), a `MeasurementCertain` mówi, czy to na
-pewno jeden pomiar. Fragment zastępuje `MeasurementFormerKey` z warstwy P-BRAMA-WIEK-DZIEN i używa
+pewno jeden pomiar. `MeasurementUnanswered` pilnuje wartości lekarza, gdy okno nie dało odpowiedzi.
+Fragment zastępuje `MeasurementFormerKey` z warstwy P-BRAMA-WIEK-DZIEN i używa
 jej pozostałych funkcji. Podstawienia w `MeasurementForeignChange`, `MeasurementLost` i `Bb6` są
 zapisane wprost w narzędziu. Warstwa odtwarza poprzedni obraz bajt w bajt. Polecenia zapisu
 i kontroli są te same co niżej. Blok natywny bez zmian. Tekst okna jest w `conflictDetails()`

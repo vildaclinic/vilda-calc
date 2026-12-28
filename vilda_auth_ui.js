@@ -6971,10 +6971,16 @@ function conflictLines(items) {
     conflictDay(item.pomiar) === conflictDay(item.wZapisie) &&
     ["height", "weight"].every(key => size(item.pomiar, key) === size(item.wZapisie, key)) && GhBa(item.pomiar) === GhBa(item.wZapisie);
   for (const table of new Set(items.map(item => item?.gdzie))) {
-    const own = items.filter(item => item?.gdzie === table), moved = own.filter(aged), shifts = moved.map(shift);
-    const grouped = moved.length > 3 && Math.max(...shifts) - Math.min(...shifts) < 1.5;
-    lines.push(...own.filter(item => !grouped || !moved.includes(item)).map(Gh1));
-    if (grouped) lines.push("w " + moved.length + " pomiarach poprawiono gdzie indziej wiek. Przykład: " + conflictDetails(moved[0]));
+    const own = items.filter(item => item?.gdzie === table), moved = own.filter(aged), examples = [];
+    // Measurements corrected here too have their own line: each button leaves another value.
+    for (const both of [false, true]) {
+      const group = moved.filter(item => !!item.wBazie === both), shifts = group.map(shift);
+      if (group.length <= 3 || Math.max(...shifts) - Math.min(...shifts) >= 1.5) continue;
+      own.splice(0, own.length, ...own.filter(item => !group.includes(item)));
+      examples.push("w " + group.length + (both ? " pomiarach poprawionych w obu miejscach różni się wiek. Przykład:\n" :
+        " pomiarach poprawiono gdzie indziej wiek. Przykład: ") + conflictDetails(group[0]));
+    }
+    lines.push(...own.map(Gh1), ...examples);
   }
   return lines;
 }
@@ -6991,7 +6997,7 @@ function Gh1(t){return t?.wBazie?"poprawiony w obu miejscach "+conflictDetails(t
    karty). Pytanie dolaczone do strony lezaloby pod takim oknem, wiec staje nad nim jako okno modalne (Gh_nad). Klawisze
    zostaja wtedy w pytaniu, bo edytor notatki sam lapie Tab i Escape; Escape znaczy tu „Anuluj zapis”. Zdarzenie
    vilda:save-question mowi oknu, ktore ruszylo zapis, ze zapis czeka na lekarza (Gh_czeka). */
-function Gh2(t){return new Promise(function(a){var n=i.document&&i.document.body;if(!n){a("scal");return}var r=t&&Array.isArray(t.foreign)?t.foreign:[],o=t&&t.headSavedAtISO?Gr4(t.headSavedAtISO):"",l=null,Gs_x=null;
+function Gh2(t){return new Promise(function(a){var n=i.document&&i.document.body;if(!n){a(null);return}var r=t&&Array.isArray(t.foreign)?t.foreign:[],o=t&&t.headSavedAtISO?Gr4(t.headSavedAtISO):"",l=null,Gs_x=null;
 function Gh_klawisz(g){l&&l.contains(g.target)&&g.stopPropagation()}
 function Gh_czeka(g){try{i.document.dispatchEvent(new i.CustomEvent("vilda:save-question",{detail:{open:g}}))}catch{}}
 function Gh_zasloniete(){

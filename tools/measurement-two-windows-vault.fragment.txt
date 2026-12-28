@@ -18,6 +18,23 @@ function MeasurementDifferences(a, b) {
 function MeasurementOwnChange(form, base) {
   return MeasurementDifferences(form, base).length > 0 || BbaLata(form) !== BbaLata(base);
 }
+// The row the form was opened with, kept beside an item of the question. The window never gets it.
+const MeasurementOpened = Symbol('opened measurement');
+// Without an answer from the doctor a value changed here stays, as before. The others still come from the record.
+function MeasurementUnanswered(items) {
+  return items.filter(item => {
+    const was = item[MeasurementOpened], form = item.wZapisie;
+    if (!was) return true;
+    const own = MeasurementDifferences(form, was), row = {...item.pomiar};
+    for (const key of ['height', 'weight']) if (own.includes(key)) row[key] = form[key];
+    // The day from the record came with its age.
+    const dated = own.includes('day') && MeasurementRowDay(row) !== MeasurementRowDay(form);
+    if (dated) row.dateISO = form.dateISO;
+    if (dated || own.includes('age')) Object.assign(row, {ageMonths:form.ageMonths, ageYears:form.ageYears});
+    item.pomiar = row;
+    return MeasurementDifferences(row, form).length > 0 || BbaLata(row) !== BbaLata(form) || MeasurementComment(row) !== MeasurementComment(form);
+  });
+}
 // What the window names as the record. The measurement of the latest visit is built from the data
 // of that visit (MeasurementHeadRows) and borrows the bone age of the form. The visit may not have it.
 function MeasurementStated(row, payload, table) {
@@ -70,8 +87,15 @@ function MeasurementFormer(row, rows, opened, form) {
 // The three versions of the measurement `row` of the head: `z` the form was opened with and `F`
 // it has now. The caller found them by the key; `single` is false when the key names two. Null
 // when the head has nothing new. `added` when a value changed in the record would be lost and
-// nobody can say which measurement of the form it belongs to: both stay.
+// nobody can say which measurement of the form it belongs to: both stay. Unless the form already
+// has the same measurement, corrected in the same way: then nothing would be lost.
 function MeasurementVersions(row, z, F, single, rows, opened, form, since) {
+  const found = MeasurementMatch(row, z, F, single, rows, opened, form, since), uid = item => MeasurementOwnUid(item).uid;
+  const listed = item => !item.ghId && (!uid(item) || !uid(row) || uid(item) === uid(row)) && !MeasurementDifferences(row, item).length &&
+    BbaLata(row) === BbaLata(item) && MeasurementComment(row) === MeasurementComment(item);
+  return found?.added && form.some(listed) ? null : found;
+}
+function MeasurementMatch(row, z, F, single, rows, opened, form, since) {
   const at = MeasurementAt, free = MeasurementUseBasic();
   const certain = (was, now) => MeasurementCertain(was, row, now, opened, rows, form);
   const safe = (was, now) => certain(was, now) || MeasurementUntouched(now, was) || !MeasurementLost(row, was, now, true);
@@ -79,8 +103,10 @@ function MeasurementVersions(row, z, F, single, rows, opened, form, since) {
   const proves = was => since || !!MeasurementOwnUid(row).uid && !MeasurementOwnUid(was).uid;
   const equal = was => !MeasurementLost(row, was, was, true);
   // Deleted here and corrected there: the deletion stays, as before. The form keeps every identifier it was opened with.
+  // In Free `z` can stand here in a month another measurement had, so only a row left as opened is not `z`.
+  const known = item => at(opened, item).some(was => !MeasurementDifferences(item, was).length);
   const continued = () => MeasurementContinues(z, row, opened, rows) &&
-    !form.some(item => z.uid ? item.uid === z.uid : !at(opened, item).length && MeasurementNear(item, z, opened));
+    !form.some(item => z.uid ? item.uid === z.uid : !known(item) && MeasurementNear(item, z, opened));
   if (free && row.uid) {
     // In Free the month is the key, but the identifier still names the measurement.
     const [was, now, here] = [opened, rows, form].map(list => list.filter(item => item.uid === row.uid));
@@ -118,6 +144,8 @@ function MeasurementVersions(row, z, F, single, rows, opened, form, since) {
   // In Free both versions can get the same new age, so neither stands under the opened key.
   const both = opened.filter(was => Bb7(was) && !at(rows, was).length && !at(form, was).length && MeasurementFits(row, was) && MeasurementFits(F, was));
   if (single && both.length === 1 && at(opened, both[0]).length === 1 && certain(both[0], F)) return {z:both[0], F};
-  const lost = MeasurementDifferences(row, F).length && opened.some(was => proves(was) && !at(rows, was).length && MeasurementNear(row, was, opened));
+  // Another measurement can hold the month the corrected one left, so the opened key alone does not show that it stayed.
+  const stayed = was => rows.some(item => !MeasurementLost(item, was, was, true));
+  const lost = MeasurementDifferences(row, F).length && opened.some(was => proves(was) && !stayed(was) && MeasurementNear(row, was, opened));
   return lost ? {added:true} : {z, F};
 }

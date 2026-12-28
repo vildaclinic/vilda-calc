@@ -19442,11 +19442,17 @@ W razie wątpliwości nic nie jest łączone: okno nazywa pomiar z bazy dopisany
 między innymi pomiaru bez identyfikatora i bez dnia, któremu w obu oknach zmieniono wymiary i wpisano dwa różne dni,
 oraz pomiaru bez identyfikatora, któremu w jednym z okien zmieniono naraz wzrost i masę, a w drugim choć jedną z tych
 wartości: mógł to być inny pomiar z tego samego miesiąca. Identyfikator nadany przy odczycie znaczy tu tyle, co jego
-brak. W PRO nie zostaje on wspólny dla dwóch pomiarów.
+brak. W PRO nie zostaje on wspólny dla dwóch pomiarów. Tak samo jest we Free, gdy pomiar bez identyfikatora poprawiono
+tutaj na miesiąc, w którym formularz ma już inny pomiar, a gdzie indziej zmieniono jego masę, wzrost lub dzień, oraz gdy
+gdzie indziej poprawiono jego wiek, a w obu miesiącach formularz i rekord mają inne pomiary.
+
+**Bez odpowiedzi lekarza.** Gdy okno nie mogło się pokazać albo zgłosiło błąd, wzrost, masa, wiek i dzień zmienione
+w formularzu zostają. Z rekordu przychodzą tylko te wartości, których formularz nie zmienił, i pomiary dopisane.
 
 **Kiedy nie ma pytania.**
 
-- W obu oknach wpisano to samo, także w dawnym pomiarze bez identyfikatora.
+- W obu oknach wpisano to samo, także w dawnym pomiarze bez identyfikatora i także wtedy, gdy nowy wiek przeniósł pomiar
+  do miesiąca, w którym jest już inny. Pomiar zostaje raz.
 - Różnica jest tylko w zapisie albo zaokrągleniu: 43 i 43,0 to ta sama masa, tak jak każda różnica mniejsza niż 0,005
   cm lub kg. Wieku nie różni mniej niż pełny miesiąc.
 - Wiek policzono na nowo z daty urodzenia, a gdzie indziej nikt go nie zmienił.
@@ -19465,6 +19471,9 @@ W formularzu: wiek 12 lat 6 mies., wzrost 156 cm, masa 45 kg, dzień pomiaru 17.
 Po „Przyjmij dane z bazy” zostanie: wiek 12 lat 6 mies., wzrost 156 cm, masa 44 kg, dzień pomiaru 17.12.2025
 Po „Zapisz to, co w formularzu” zostanie: wiek 12 lat 6 mies., wzrost 156 cm, masa 45 kg, dzień pomiaru 17.12.2025
 ```
+
+Więcej niż trzy pomiary, w których wersja z bazy różni się tylko wiekiem, przesuniętym o tyle samo miesięcy, to jeden wpis:
+„w 5 pomiarach poprawionych w obu miejscach różni się wiek. Przykład:”, a pod nim cały opis pierwszego z nich.
 
 Masa lub wzrost skasowane w jednej wersji są nazwane („bez masy”, „bez wzrostu”). Pomiar nieruszony w formularzu ma
 dawny opis „poprawiony gdzie indziej … — w formularzu: …”. Ramka „Co robią przyciski” ma jedno zdanie więcej:
@@ -19503,7 +19512,7 @@ z formularza.”
   wygląda jak poprawiony. Okno pokazuje wtedy jeden pomiar z wartościami obu, a prawidłową odpowiedzią jest „Zapisz to,
   co w formularzu”.
 - Free: dwa nowe pomiary z tego samego miesiąca, dopisane po jednym w każdym oknie, zostawiają ten z formularza bez
-  pytania. Bez zmian.
+  pytania. Bez zmian. W PRO nowy pomiar dostaje w formularzu identyfikator, więc zostają oba.
 - Kolejne zapisy i korekty wizyty, która jest już zapisana, mają własną kontrolę wersji i tej reguły nie używają.
 
 **Wpływ kliniczny.** Wzory, progi, jednostki i normy się nie zmieniają. Centyle, tempo i spożycie liczą się z wartości,
@@ -19527,6 +19536,8 @@ z formularza.
 - „Przyjmij dane z bazy”: pomiar znika ze „Wzrastania”. W PRO znika też jego pewna kopia w „Szacowanym spożyciu
   energii”, tak jak po „Usuń pomiar” w Karcie, a wynik policzony z tej kopii wymaga ponownego policzenia. Kopia, która
   w rekordzie została, zostaje. Free zostawia kopię, jak dotąd.
+- Usunięty mógł być jedyny pomiar w tabeli. Tabela jest wtedy pusta, następny zapis działa, a po odświeżeniu strony
+  pomiar nie wraca.
 - „Zapisz to, co w formularzu”: pomiar zostaje, z wartościami z formularza.
 - „Anuluj zapis”: nic się nie zmienia, a następny zapis pyta ponownie.
 - Gdy okno nie mogło się pokazać albo zgłosiło błąd, pomiar zostaje: bez odpowiedzi lekarza niczego nie usuwaj.
@@ -19557,7 +19568,7 @@ Ramka „Co robią przyciski” dopowiada przy „Przyjmij dane z bazy”: „us
 
 - Pomiar usunięty w formularzu, a poprawiony gdzie indziej, znika bez pytania. Bez zmian.
 - Free: gdy w miejsce usuniętego pomiaru wpisano tam inny z tego samego miesiąca, okno ma jedną pozycję „poprawiony gdzie
-  indziej” z obiema wersjami. Po przyjęciu zostaje nowy pomiar.
+  indziej” z obiema wersjami. Po przyjęciu zostaje nowy pomiar. Tak samo jest w PRO, gdy oba nie mają identyfikatora.
 - Gdy po przyjęciu w formularzu nie zostałby żaden pomiar, a w rekordzie jakiś jest, sejf zostawia tabelę z rekordu.
   To dawna ochrona przed skasowaniem całej historii. Może wtedy wrócić pomiar usunięty także tutaj.
 

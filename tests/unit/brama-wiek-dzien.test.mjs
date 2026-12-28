@@ -476,9 +476,10 @@ describe('P-BRAMA-WIEK-DZIEN • bez fałszywych pytań', () => {
       const usuniete = tam.length === 1 ? widok([row]) : [], [dodane, inne] = [true, false].map(tak => pytania.flat().filter(item => (item.rodzaj === 'dodany') === tak));
       expect(inne.map(item => [item.rodzaj, ...widok([item.pomiar])])).toEqual(usuniete.map(item => ['usuniety', item]));
       expect(wiersze.map(String).includes(String(widok([row])[0]))).toBe(!usuniete.length);
-      // We Free ta sama poprawka w obu oknach ma jeden klucz, więc nie ma o co pytać.
-      const bezPytania = tutaj === 'poprawiony tak samo' && plan === 'free' && tam.length === 1;
+      // Ta sama poprawka w obu oknach: nie ma o co pytać i pomiar zostaje raz, także w PRO (P-BRAMA-DWA-OKNA).
+      const bezPytania = tutaj === 'poprawiony tak samo' && tam.length === 1;
       expect(dodane.length > 0).toBe(!bezPytania);
+      if (bezPytania) expect(wiersze.map(String).filter(item => item === String(widok([poprawiony])[0]))).toHaveLength(1);
     }
   });
 
