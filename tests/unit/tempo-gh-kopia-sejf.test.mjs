@@ -183,11 +183,11 @@ describe('P-TEMPO-GH-KOPIA • granice reguły w sejfie', () => {
   });
 
   it('norma tempa w Karcie korzysta z wieku kostnego punktu GH, jak przy wartości wpisanej w wierszu', () => {
-    // Ten sam wybór najnowszego badania co w patientVelocity() (vilda_auth_ui.js), gdy brak „ostatniego znanego”.
+    // Ten sam odczyt badania co w patientVelocity() (vilda_auth_ui.js): VildaTempoWzrastania.badaniaZapisu.
     const wynik = payload => {
-      const pomiary = tempoMeasurements(payload), badanie = pomiary.filter(p => p.boneAgeYears > 0).at(-1);
-      return win.VildaTempoWzrastania.policz(pomiary, {ageMonths:138, height:138.0, weight:29.5, dateISO:'2026-06-17',
-        uid:'m-visit-' + payload.visit.visitId}, 'F', badanie ? {boneAge:{baMonths:Math.round(badanie.boneAgeYears * 12), atAgeMonths:badanie.ageMonths}} : {});
+      const boneAge = win.VildaTempoWzrastania.badaniaZapisu(payload).norma;
+      return win.VildaTempoWzrastania.policz(tempoMeasurements(payload), {ageMonths:138, height:138.0, weight:29.5, dateISO:'2026-06-17',
+        uid:'m-visit-' + payload.visit.visitId}, 'F', boneAge ? {boneAge} : {});
     };
     const rows = kopie(p => ({uid:'m-visit-fikc-' + p.id}));
     const zPunktu = wynik(ala(rows, GH.map(p => p.id === 'fikc-3' ? {...p, boneAge:9.5} : p)));

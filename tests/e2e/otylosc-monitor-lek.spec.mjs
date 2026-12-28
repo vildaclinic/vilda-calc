@@ -12,6 +12,9 @@ import { f5, gotowa, kopiaRobocza, pola, wczytaj, wpisz } from '../support/otylo
 //   ML-4 M12: dawka bez leku — odmowa i fokus na liście leków; u pacjentki z Orlistatem odmowa kieruje do Karty, a „+
 //        Kontynuacja” w Karcie naprawdę zapisuje Orlistat z dawką (ML-7); na telefonie widać listę i całą odmowę (ML-8),
 //   ML-6 F5 w trakcie edycji: niedodana wizyta wraca z lekiem, który wybrał lekarz, a nie z lekiem edytowanego wpisu.
+// Kopia robocza niedodanej wizyty (część z 2026-12-24) — po F5 wraca dokładnie to, co stało w polach:
+//   ML-9 ołówek tuż po ostatnim wpisanym polu, ML-10 wartości zmienione w trakcie edycji i niezapisane (przepadają),
+//   ML-11 ołówek, gdy pole „Dawka” dalej ma fokus, ML-12 „Uzupełnij z formularza”.
 // Konto ma zapisany plan PRO jak u lekarza: plan włączany dopiero po starcie strony zafałszowywał odtworzenie pól po F5.
 // Reguły bez przeglądarki: tests/unit/monitor-otylosci-lek.test.mjs. Dane wyłącznie FIKCYJNE.
 test.use({ serviceWorkers: 'block', chwila: '2026-11-18T12:00:00Z' });
@@ -146,6 +149,9 @@ test('ML-2: „Dodaj ponownie w DocPro →” dla usuniętego Zakończenia bez l
   await usunIDodajPonownie(page, pid);
   expect(await lekNaLiscie(page)).toBe('– wybierz –');
   await expect(lekWpisu(page)).toBeHidden();
+  const uzupelnione = await pola(page);
+  expect(uzupelnione.slice(2, 5)).toEqual(['75.2', '162.9', '2026-10-13']);
+  await expect.poll(() => kopiaRobocza(page), 'te same wartości wrócą po F5').toEqual(uzupelnione);
   await przycisk(page, 'Zakończenie leczenia').click();
   await expect(komunikat(page)).toContainText(ZAPISANO);
   expect((await dziennik(page, pid)).at(-1)).toEqual(['end', '2026-10-13', 75.2, '', '', '']);
@@ -256,6 +262,100 @@ test('ML-7: pacjentka z Orlistatem — odmowa kieruje do Karty, a „+ Kontynuac
   await formularz.locator('button[type="submit"]').click();
   await expect(page.locator('.vdo-item[data-date="2026-11-17"]')).toContainText('74,3 kg');
   await expect.poll(async () => (await dziennik(page, pid)).at(-1)).toEqual(['continue', '2026-11-17', 74.3, drug, substance, dose]);
+});
+
+test('ML-9: ostatnie wpisane pole i ołówek w tej samej chwili (dotyk, wolny komputer) — po F5 wraca dawka niedodanej wizyty', async ({ page }) => {
+  const saxenda = { drug: SAXENDA, substance: 'Liraglutyd (agonista receptora GLP‑1)', dose: '3,0 mg / dobę' };
+  await wczytana(page, punkty('end', saxenda));
+  const wizyta = listopad('0,25 mg / tydz.', 'wegovy');
+  await wpisz(page, wizyta);
+  await expect.poll(() => kopiaRobocza(page), { timeout: 10_000 }).toEqual(wizyta);
+  // Bez przerwy między zdarzeniami: kopia robocza czyta pole jeszcze raz dopiero po nich, gdy stoi w nim już dawka wpisu.
+  const olowekWpisu = await wWierszu(page, 'obm-edit', '2026-10-13');
+  await olowekWpisu.evaluate((przyciskWpisu) => {
+    document.getElementById('obesityDose').dispatchEvent(new Event('change', { bubbles: true }));
+    przyciskWpisu.click();
+  });
+  await expect(pole(page, 'obesityEditBar')).toContainText('Edytujesz punkt:');
+  await expect(pole(page, 'obesityDose')).toHaveValue(saxenda.dose);
+  await page.waitForTimeout(1500); // kopia robocza zapisuje się z opóźnieniem
+  expect(await kopiaRobocza(page)).toEqual(wizyta);
+  await f5(page);
+  await expect(pole(page, 'obesityEditBar')).toBeHidden();
+  expect(await pola(page)).toEqual(wizyta);
+});
+
+/** Niedodana wizyta z Wegovy w polach i w kopii roboczej; obok wpisy z Saxendą, ostatni z dawką 3,0 mg / dobę. */
+async function niedodanaWizyta(page) {
+  const saxenda = { drug: SAXENDA, substance: 'Liraglutyd (agonista receptora GLP‑1)', dose: '3,0 mg / dobę' };
+  const pid = await wczytana(page, punkty('end', saxenda));
+  const wizyta = listopad('0,25 mg / tydz.', 'wegovy');
+  await wpisz(page, wizyta);
+  await expect.poll(() => kopiaRobocza(page), { timeout: 10_000 }).toEqual(wizyta);
+  return { pid, saxenda, wizyta };
+}
+
+/** Po ołówku monitor sprawdza kopię co sekundę, aż będzie zgodna, i sam ją poprawia. Lekarz poprawia wpis dłużej, więc zmiany
+    robimy już po tym sprawdzaniu: niedodaną wizytę ma chronić samo zgłoszenie przy zmianie pola. */
+const poSprawdzeniuKopii = (page) => page.waitForTimeout(3000);
+
+test('ML-10: niezapisana poprawka wpisu i F5 — wraca niedodana wizyta, a poprawka przepada', async ({ page }) => {
+  const { pid, saxenda, wizyta } = await niedodanaWizyta(page);
+  await olowek(page, '2026-10-13');
+  await poSprawdzeniuKopii(page);
+  await pole(page, 'obesityWeight').fill('75,9');
+  await pole(page, 'obesityHeight').fill('163,1');
+  await pole(page, 'obesityDate').fill('2026-10-14');
+  await pole(page, 'obesityDose').fill('2,4 mg / dobę');
+  await pole(page, 'obesityMonDrug').selectOption('');
+  await page.waitForTimeout(1500); // kopia robocza zapisuje się z opóźnieniem
+  expect(await pola(page), 'w polach stoi poprawiany wpis').toEqual(['13', '6', '75,9', '163,1', '2026-10-14', '2,4 mg / dobę', '']);
+  expect(await kopiaRobocza(page)).toEqual(wizyta);
+  await f5(page);
+  await expect(pole(page, 'obesityEditBar')).toBeHidden();
+  expect(await pola(page)).toEqual(wizyta);
+  // Dziennik w sejfie powstaje przy pierwszym zapisie: dodana teraz wizyta ma swoje dane, a poprawiany wpis – dawne.
+  await przycisk(page, 'Włączenie leczenia').click();
+  await expect(komunikat(page)).toContainText(ZAPISANO);
+  expect((await dziennik(page, pid)).slice(-2)).toEqual([
+    ['end', '2026-10-13', 75.2, saxenda.drug, saxenda.substance, saxenda.dose],
+    ['start', '2026-11-17', 74.3, WEGOVY, 'Semaglutyd (agonista receptora GLP‑1)', '0,25 mg / tydz.'],
+  ]);
+});
+
+test('ML-11: ołówek, gdy pole „Dawka” dalej ma fokus — zejście z pola nie wpisuje dawki wpisu do niedodanej wizyty', async ({ page }) => {
+  const { saxenda, wizyta } = await niedodanaWizyta(page);
+  const wpisana = wizyta.with(5, '0,5 mg / tydz.');
+  await pole(page, 'obesityDose').click();
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type(wpisana[5]);
+  // Przycisk naciśnięty bez zabrania fokusu, jak na iPadzie. „Zmiana” dawki przychodzi dopiero po zejściu z pola.
+  await (await wWierszu(page, 'obm-edit', '2026-10-13')).evaluate((przyciskWpisu) => przyciskWpisu.click());
+  await expect(pole(page, 'obesityEditBar')).toContainText('Edytujesz punkt:');
+  await expect(pole(page, 'obesityDose')).toBeFocused();
+  await poSprawdzeniuKopii(page);
+  const zmiana = page.evaluate(() => new Promise((gotowe) => {
+    document.getElementById('obesityDose').addEventListener('change', (e) => gotowe(e.target.value), { once: true });
+  }));
+  await pole(page, 'obesityWeight').click();
+  expect(await zmiana, 'przeglądarka zgłosiła dawkę edytowanego wpisu').toBe(saxenda.dose);
+  await page.waitForTimeout(1500); // kopia robocza zapisuje się z opóźnieniem
+  expect(await kopiaRobocza(page)).toEqual(wpisana);
+  await f5(page);
+  expect(await pola(page)).toEqual(wpisana);
+});
+
+test('ML-12: „Uzupełnij z formularza” i F5 — wraca to, co stało na ekranie', async ({ page }) => {
+  const { wizyta } = await niedodanaWizyta(page);
+  await page.locator('#weight').fill('73.8');
+  await page.locator('#height').fill('163.6');
+  await pole(page, 'obesityPrefillBtn').click();
+  const uzupelniona = await pola(page);
+  expect(uzupelniona.slice(2)).toEqual(['73.8', '163.6', '2026-11-18', wizyta[5], 'saxenda']);
+  await page.waitForTimeout(1500); // kopia robocza zapisuje się z opóźnieniem
+  expect(await kopiaRobocza(page)).toEqual(uzupelniona);
+  await f5(page);
+  expect(await pola(page)).toEqual(uzupelniona);
 });
 
 test.describe('telefon 375×667', () => {

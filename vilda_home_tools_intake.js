@@ -333,6 +333,7 @@
       // The table keeps its last empty row, which is not a measurement.
       if (w.vildaHandleIntakeHistoryRowRemove(node) !== true && !empty) return false;
     }
+    w.VildaBoneAge?.rowsEdited?.(true);
     if (!isCurrent()) return false;
     if (pal.value !== draft.pal) {
       pal.value = draft.pal;

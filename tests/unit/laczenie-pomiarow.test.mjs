@@ -259,9 +259,15 @@ describe('P-LACZENIE-POMIAROW • punkty leczenia, spożycie i bieżący pomiar 
     });
   }
 
-  async function ponow(stara, zostaje, zmien) {
+  async function ponow(stara, zostaje, zmien, wspolna) {
     const dob = { dobISO: '2015-02-10' };
     const { v, a, b, wczytana } = await para(karta(stara, dob), karta(zostaje, dob));
+    if (wspolna) {
+      const nowa = structuredClone(await glowa(v, b));
+      wspolna(pomiary(nowa));
+      await v.savePatient(nowa, { patientId: b, dedup: false });
+      await odstep();
+    }
     const form = structuredClone(wczytana);
     zmien(pomiary(form));
     await v.savePatient(form, { patientId: b, dedup: false, baselinePayload: wczytana, dolaczPoScaleniu: a });
@@ -284,6 +290,44 @@ describe('P-LACZENIE-POMIAROW • punkty leczenia, spożycie i bieżący pomiar 
     expect(po.map(row => row.boneAgeYears).sort()).toEqual([8, 9]);
   });
 
+  const M1 = { ...D, uid: 'm-1' }, WK9 = { boneAgeYears: 9, arrowEnabled: true, arrowComment: 'Fikcyjny komentarz' };
+  const tresc = rows => rows.map(row => [row.height, row.boneAgeYears ?? null, row.arrowComment || '', row.uid || '']).sort();
+
+  it('ponowiony zapis: wiek kostny i komentarz ze wspólnej karty zostają także przy tym samym identyfikatorze', async () => {
+    for (const kopia of [D, b, M1]) {
+      expect(tresc(await ponow([M1], [{ ...kopia, ...WK9 }], () => {}))).toEqual([[129, 9, 'Fikcyjny komentarz', 'm-1']]);
+      // Poprawiony w formularzu wzrost nie usuwa wieku kostnego.
+      expect(tresc(await ponow([M1], [{ ...kopia, ...WK9 }], rows => { rows[0].height = 130; })))
+        .toEqual([[130, 9, 'Fikcyjny komentarz', 'm-1']]);
+      // Inny wiek kostny wpisany w formularzu: zostają oba, a identyfikator ma tylko pomiar z formularza.
+      expect(tresc(await ponow([M1], [{ ...kopia, ...WK9 }], rows => { rows[0].boneAgeYears = 10; })))
+        .toEqual([[129, 10, '', 'm-1'], [129, 9, 'Fikcyjny komentarz', '']]);
+      expect(tresc(await ponow([M1, SERIA[2]], [{ ...kopia, ...WK9 }, SERIA[2]], rows => { rows.shift(); }))).toEqual([[137, null, '', '']]);
+    }
+  });
+
+  it('ponowiony zapis: różne dawne pomiary bez identyfikatora zostają oba', async () => {
+    const wk = boneAgeYears => ({ ...D, boneAgeYears });
+    expect(tresc(await ponow([wk(8)], [wk(8.5)], () => {}))).toEqual([[129, 8, '', ''], [129, 8.5, '', '']]);
+    expect(tresc(await ponow([D], [D, D], () => {}))).toEqual([[129, null, '', ''], [129, null, '', '']]);
+    // Uzupełniony ze wspólnej karty nie zabiera drugiego takiego samego.
+    expect(tresc(await ponow([D], [{ ...wk(9), uid: 'm-2' }, wk(9)], () => {}))).toEqual([[129, 9, '', ''], [129, 9, '', 'm-2']]);
+    // Usunięty w formularzu znika tylko swój pomiar.
+    expect(tresc(await ponow([wk(8)], [wk(8.5)], rows => { rows.pop(); }))).toEqual([[129, 8.5, '', '']]);
+    // Formularz poprawiony na to samo, co jest we wspólnej karcie: jeden pomiar.
+    expect(tresc(await ponow([wk(8)], [wk(8.5)], rows => { rows[0].boneAgeYears = 8.5; }))).toEqual([[129, 8.5, '', '']]);
+    expect(tresc(await ponow([D], [wk(8)], rows => { rows[0].boneAgeYears = 9; }))).toEqual([[129, 8, '', ''], [129, 9, '', '']]);
+  });
+
+  it('ponowiony zapis: poprawka na wspólnej karcie po scaleniu nie daje dwóch pomiarów z jednym identyfikatorem', async () => {
+    const wzrost = height => rows => { rows[0].height = height; };
+    expect(tresc(await ponow([M1], [D], () => {}, wzrost(130)))).toEqual([[130, null, '', 'm-1']]);
+    expect(tresc(await ponow([M1], [D], wzrost(130), wzrost(130)))).toEqual([[130, null, '', 'm-1']]);
+    expect(tresc(await ponow([M1], [D], rows => { rows[0].boneAgeYears = 8; }, wzrost(130)))).toEqual([[130, 8, '', 'm-1']]);
+    // Poprawiony różnie w obu miejscach: zostają oba.
+    expect(tresc(await ponow([M1], [D], wzrost(131), wzrost(130)))).toEqual([[130, null, '', ''], [131, null, '', 'm-1']]);
+  });
+
   it('historia spożycia i bieżący pomiar wskazują pomiar, który został', async () => {
     const intake = uid => ({ history: [{ months: 104, ageMonths: 104, height: 129, weight: 26, uid }] });
     const stara = { ...karta([{ ...D, uid: 'm-1' }]), intake: intake('m-1') };
@@ -299,7 +343,10 @@ describe('P-LACZENIE-POMIAROW • punkty leczenia, spożycie i bieżący pomiar 
     // Karta, która zostaje, ma dwa pomiary: dawny i bieżący „m-1”. Wiersz „m-1” z dawnej karty to ten bieżący.
     const biezacy = { age: 8, ageMonths: 8, height: 129, weight: 26, dobISO: '2015-02-10', measurementUid: 'm-1' };
     const { v, b: id } = await para(karta([{ ...D, uid: 'm-1' }]), karta([D], biezacy));
-    expect(pomiary(await glowa(v, id)).map(row => row.uid)).toEqual([undefined, 'm-1']);
+    // Trzeci wiersz to pomiar ostatniej wizyty karty, która znika (P-WIEK-KOSTNY-ODCZYT, szczegół t).
+    const po = pomiary(await glowa(v, id));
+    expect(po.filter(row => row.ageMonths === 104).map(row => row.uid)).toEqual([undefined, 'm-1']);
+    expect(po.filter(row => row.ageMonths !== 104).map(row => [row.ageMonths, row.height])).toEqual([[138, 140]]);
   });
 });
 

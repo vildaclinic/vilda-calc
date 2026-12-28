@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-// P-BRAMA-WIEK-DZIEN. The outermost public vault layer, applied after P-ZGODNA-KOPIA: the
+// P-BRAMA-WIEK-DZIEN. A public vault layer, applied after P-ZGODNA-KOPIA: the
 // question before a save (P14) compares the age and the day of a measurement too, also for
 // the measurement of the latest visit, and recognizes a corrected measurement whose key
 // changed. The copy in the estimated intake history then follows the row the form has.

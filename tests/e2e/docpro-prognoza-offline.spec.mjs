@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, fictionalPatient, fixturePreferences, loadPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { captureColdUpgradeRecords, assertLegacyVisitUpgrade, observeColdUpgradeReceipt } from '../support/cold-upgrade-record-proof.mjs';
+import { badanieTejWizyty } from '../support/wiek-kostny-wizyty.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const BASE = 'e6d91d2e7401f6ca16c29971d6aebb99ac331aa2';
@@ -101,8 +102,7 @@ test('DocPro keeps Start forecast after a real PWA upgrade, cold offline restart
     context = await launch(false);
     let page = await context.newPage();
     const fixture = await createFictionalVault(page);
-    const input = fictionalPatient({ firstName: 'PrognozaOffline' });
-    input.advanced.boneAgeYears = 12;
+    const input = badanieTejWizyty(fictionalPatient({ firstName: 'PrognozaOffline' }), 12);
     const id = await page.evaluate(async payload => (await window.VildaVault.savePatient(payload, { dedup: false })).patientId, input);
     await loadPatient(page, id, 'restore', { clear: true });
     await settled(page);
