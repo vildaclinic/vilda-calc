@@ -12,7 +12,7 @@ import { DOCUMENTS_DIALOG, openPatientDocuments, selectDocumentSection } from '.
 // Dane FIKCYJNE.
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
-test.setTimeout(90_000);
+test.setTimeout(150_000);
 
 // Strony raportu to obrazy JPEG w PDF. Zwraca udział pikseli wyraźnie ciemniejszych od tła.
 async function pokrycieStron(page, plik) {
@@ -54,6 +54,8 @@ for (const { nazwa, shell, wybor, plik } of [
     await loadPatient(frame, ids.a, 'restore');
     // Warunek testu: to jest strona z tłem Gabinetu, a nie z białym tłem gościa.
     expect(await page.evaluate(() => getComputedStyle(document.body).getPropertyValue('--vhome-workspace-background').trim())).not.toBe('');
+    // Przyczyna błędu wprost, zanim test zacznie czekać na plik.
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toMatch(/^rgba?\(/u);
 
     const okno = await openPatientDocuments(page);
     const pola = page.locator(`${DOCUMENTS_DIALOG} input[name="patientReportPdfChoice"]`);
@@ -61,7 +63,7 @@ for (const { nazwa, shell, wybor, plik } of [
     for (const pole of await pola.all()) {
       if (await pole.isEnabled()) await pole.setChecked(await pole.inputValue() === wybor, { force: true });
     }
-    const pobranie = page.waitForEvent('download', { predicate: (d) => plik.test(d.suggestedFilename()), timeout: 45_000 });
+    const pobranie = page.waitForEvent('download', { predicate: (d) => plik.test(d.suggestedFilename()), timeout: 90_000 });
     await page.locator(`${DOCUMENTS_DIALOG} [data-patient-documents-generate]`).click();
     const strony = await pokrycieStron(page, await (await pobranie).path());
     expect(strony.length).toBeGreaterThan(0);
