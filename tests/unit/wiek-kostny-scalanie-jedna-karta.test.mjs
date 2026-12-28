@@ -25,12 +25,12 @@ async function sejf(plan = 'pro') {
   d.win.VildaGrowthMode = {pro: () => plan === 'pro', free: () => plan === 'free', pending: () => false};
   loadBrowserScript('vilda_tempo_wzrastania.js', d.win);
   const T = d.win.VildaTempoWzrastania, glowa = async id => (await d.v.getPatient(id)).snapshots[0].payload;
-  const wpis = async (id, miesiac) => (await d.v.listPatientTimelineEvents(id)).find(e => e.type === 'measurement' && e.rowRef && e.ageMonths === miesiac);
+  const wpis = async (id, miesiac, wysokosc) => (await d.v.listPatientTimelineEvents(id)).find(e => e.type === 'measurement' && e.rowRef && e.ageMonths === miesiac && (!wysokosc || e.height === wysokosc));
   return {
     v: d.v, win: d.win, T, glowa,
     zapisz: async (opis, nr) => (await d.v.savePatient(karta(opis, nr), {dedup: false, forceNew: true})).patientId,
-    usun: async (id, miesiac) => d.v.deleteMeasurementRow(id, (await wpis(id, miesiac)).rowRef),
-    popraw: async (id, miesiac, zmiany) => { const e = await wpis(id, miesiac); await d.v.updateMeasurementRow(id, e.rowRef, {ageMonths: e.ageMonths, height: e.height, weight: e.weight, ...zmiany}); },
+    usun: async (id, miesiac, wysokosc) => d.v.deleteMeasurementRow(id, (await wpis(id, miesiac, wysokosc)).rowRef),
+    popraw: async (id, miesiac, zmiany, wysokosc) => { const e = await wpis(id, miesiac, wysokosc); await d.v.updateMeasurementRow(id, e.rowRef, {ageMonths: e.ageMonths, height: e.height, weight: e.weight, ...zmiany}); },
     // Lekarz wskazuje w Karcie pomiar, z którego jest dawna liczba.
     wskaz: async (id, lata, gdy) => {
       const p = kopia(await glowa(id)), r = T.badaniaZapisu(p), cel = r.doWskazania.find(x => x.lata === lata && gdy(x));
@@ -488,6 +488,19 @@ describe('wiek kostny karty po scaleniu', () => {
     await s.popraw(id.a, 104, {boneAgeYears: null});
     for (const k of kolejnosc.slice(1)) await s.v.mergePatients(id[k], id[kolejnosc[0]]);
     expect(await s.badanie(id[kolejnosc[0]], 137)).toBeNull();
+  });
+
+  it.each(['usunięty', 'poprawiony na 9,5'].flatMap(co => ['abc', 'cba', 'bca'].map(kolejnosc => [co, kolejnosc])))('dwa dawne pomiary jednego miesiąca, jeden %s w karcie z numerami, trzy karty (%s)', async (co, kolejnosc) => {
+    const s = await sejf(), id = {};
+    for (const [nr, k] of ['a', 'b', 'c'].entries()) {
+      const uid = x => k === 'b' ? 'm-review-b-' + x : undefined, m = 128 + nr * 3;
+      id[k] = await s.zapisz({m, ctx: kontekst(dawna(9, m)), rows: [wiersz(104, 9, {uid: uid('104')}), wiersz(104, 9, {uid: uid('104x'), height: 126.7}), wiersz(113, 9, {uid: uid('113')})]}, nr + 1);
+    }
+    await (co === 'usunięty' ? s.usun(id.b, 104, wzrost(104)) : s.popraw(id.b, 104, {boneAgeYears: 9.5}, wzrost(104)));
+    for (const k of kolejnosc.slice(1)) {
+      await s.v.mergePatients(id[k], id[kolejnosc[0]]);
+      expect(await s.badanie(id[kolejnosc[0]], 137)).toEqual(co === 'usunięty' ? [9, 104, true] : 'spór');
+    }
   });
 
   it.each([[false], [true]])('dwa takie same pomiary jednego miesiąca: punkt GH idzie do tego, z którym połączył się jego pomiar (odwrotna kolejność: %s)', async odwrotnie => {

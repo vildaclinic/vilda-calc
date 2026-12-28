@@ -811,7 +811,7 @@
     }
     function pasuje(p, k) {
       if (p.stracony) return !!k.uid && p.stracony.jego.indexOf(k.uid) >= 0 || p.atAgeMonths === k.atAgeMonths && dawnyPomiar(k) && p.stracony.inne.indexOf(k.uid) < 0;
-      return p.uid ? p.uid === k.uid || (k.punkty || []).indexOf(p.uid) >= 0 : p.atAgeMonths != null && p.atAgeMonths === k.atAgeMonths;
+      return p.uid ? p.uid === k.uid || (k.punkty || []).indexOf(p.uid) >= 0 : p.atAgeMonths != null && p.atAgeMonths === k.atAgeMonths && (p.oprocz || []).indexOf(k.uid || null) < 0;
     }
     function jest(spis, k) { return (spis || []).some(function (p) { return pasuje(p, k); }); }
     // Listy karty przed połączeniem. Dawny pomiar ma w drugiej karcie inny numer, więc wpis z samym miesiącem dostaje numer
@@ -837,7 +837,9 @@
           }
           if (p.uid) return [p];
           te = te.filter(dawnyPomiar);
-          return te.length && te.every(function (x) { return x.uid; }) ? te.map(function (x) { return Object.assign({}, p, { uid: x.uid }); }) : [p];
+          return te.length && te.every(function (x) { return x.uid; }) ? te.map(function (x) { return Object.assign({}, p, { uid: x.uid }); }) :
+            // Drugi pomiar tego miesiąca, który spis zna z numeru, ma własny wpis.
+            [Object.assign({}, p, { oprocz: stoi.filter(function (x) { return x.uid && x.atAgeMonths === p.atAgeMonths && znane.indexOf(x.uid) >= 0; }).map(function (x) { return naszPomiar(x).uid; }) })];
         }));
       }
       var named = wpisy(z.named), wynik = Object.assign({}, z, { named: named.filter(function (p) { return !p.stracony || !wskazanyPrzezLekarza(p); }) });
@@ -876,7 +878,9 @@
           zapisane = zapisane.concat(jejPierwsze.concat(jej.copies).map(s.naszPomiar));
           // Pomiar, który miał badanie, a nie ma już tej liczby (lekarz go usunął), zostaje na liście, żeby badanie nie wróciło.
           var zyje = function (p) { return !p.stracony && s.pomiary.some(function (x) { return x.lata === lata && pasuje(p, x); }); };
-          jej.copies.concat(s.pomiary.filter(function (x) { return x.lata === lata && x.stan === 'kopia'; })).forEach(function (p) {
+          jej.copies.concat(s.pomiary.filter(function (x) { return x.lata === lata && x.stan === 'kopia'; }).map(function (x) {
+            return x.uid ? x : Object.assign({}, x, { oprocz: s.pomiary.filter(function (y) { return y.uid && y.lata === lata && y.atAgeMonths === x.atAgeMonths; }).map(function (y) { return s.naszPomiar(y).uid; }) });
+          })).forEach(function (p) {
             if (!jest(jej.named.filter(wskazanyPrzezLekarza), p) && !(jest(jejPierwsze, p) && zyje(p)) && !badanieDrugiejKarty(s, lata, s.naszPomiar(p))) kopieZeSpisow.push(s.naszPomiar(p));
           });
           pierwszeKart.push(jejPierwsze.filter(zyje).map(s.naszPomiar));
