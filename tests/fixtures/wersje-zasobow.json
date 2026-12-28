@@ -1056,8 +1056,8 @@
   "sha256": "4510b8d08138d9790e9d7634e8d50bff0aeb5fd56c06001b406b6505ebe78f71"
  },
  "obesity_response_criteria.js": {
-  "v": 8,
-  "sha256": "629d3b4c7ac3a655c84eced12e6664136cbf4c083e188f99b4abd78adf388c6d"
+  "v": 9,
+  "sha256": "88b71f9bd96eb8ea43b65b489afaa23213a6298ac8175df626c6a2960dc96d72"
  },
  "obesity_therapy.js": {
   "v": 20,
@@ -1172,8 +1172,8 @@
   "sha256": "3dff5721a4ffafd82a5fa941f7cbf64324e66d49731ff28ad1f5d06b0eb889cd"
  },
  "vilda_auth_ui.js": {
-  "v": 640,
-  "sha256": "a575c4f0f30778e388597d12d2a5abcec81573c756fbd50dd53a2b773941594b"
+  "v": 641,
+  "sha256": "448fa5d3ab4c66d73f3a52214741bea2f209cbbeae79e752e37f6a3741f8a453"
  },
  "vilda_b64_checklist.js": {
   "v": 4,
@@ -1296,8 +1296,8 @@
   "sha256": "9ac6d28b26b80f703bc7783fa56d18fe2b6c87aae71d62748152968d9a4462a1"
  },
  "vilda_chrome.js": {
-  "v": 471,
-  "sha256": "5922da1a44ad469aaaa00516073d54aa00aae45d70b4aa2c6b03d195e2b4eee0"
+  "v": 472,
+  "sha256": "a716ff32f6efeba4da275c175fbca782aea1a6ac418ab03e628407bc1d205451"
  },
  "vilda_clear_recovery.js": {
   "v": 2,
@@ -2100,8 +2100,8 @@
   "sha256": "8028885547ac1910fb9609f34fafdfed69efd4e23e2a2cd8f8c30039e5810543"
  },
  "vilda_postepy_doroslego.js": {
-  "v": 12,
-  "sha256": "7c82096fbedce91e9f1ac6adee183207cb81abecb4d1bb7cff2a7e67cc3b2de6"
+  "v": 13,
+  "sha256": "f4b3c9e083131e1ce06475f0660a63f3ef269a809a08d806e16ee16f2b763a8a"
  },
  "vilda_postepy_doroslego_dane.js": {
   "v": 5,
@@ -2244,8 +2244,8 @@
   "sha256": "61fecedd9b2f6ac3d4ee277679b1e6b15e17abf545196657c628d031253d7431"
  },
  "vilda_session_bridge.js": {
-  "v": 374,
-  "sha256": "f45385febae8252a4ebd644a71b85787328ed26af84b2c4fb1b939758f5951aa"
+  "v": 375,
+  "sha256": "1d37f040b874308e67928a183bc1ac812d2d18ebbf866f7cd7dcf684e1c3c0ff"
  },
  "vilda_sga_birth_results.css": {
   "v": 1,
@@ -2313,7 +2313,7 @@
  },
  "vilda_tempo_wzrastania.js": {
   "v": 5,
-  "sha256": "91a12bd65cbd30c3350d117f1b13a0d242a20ffa4320a6b1aa339ae37090272d"
+  "sha256": "c2e9083af6d5af6b6e942f160bdf24785c11448c05bba661fec53962957230d1"
  },
  "vilda_terminarz.js": {
   "v": 208,

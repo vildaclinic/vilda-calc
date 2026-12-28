@@ -1,6 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { bezPrzewijaniaWBok, karta, kartaOtylosci, otworz, paski, widokKarty, zapisz } from '../support/karta-leczenie.mjs';
-import { MYSIMBA_111, NIZSZA, PRZERWA, PUSTE, Z32_A, Z32_B, ZMNIEJSZENIE_24, ZMNIEJSZENIE_DOROSLY, ZMNIEJSZENIE_KONIEC, ZMNIEJSZENIE_WCZESNE_27, ocena, postepy } from '../support/otylosc-ocena-od-dawki.mjs';
+import { MYSIMBA_111, NIZSZA, OD_17_WEGOVY, PRZERWA, PUSTE, Z32_A, Z32_B, ZMNIEJSZENIE_24, ZMNIEJSZENIE_DOROSLY, ZMNIEJSZENIE_KONIEC, ZMNIEJSZENIE_WCZESNE_27, ocena, postepy } from '../support/otylosc-ocena-od-dawki.mjs';
 
 // P-OCENA-OD-DAWKI (Z32) na telefonie 390 px (projekt mobile-chromium): te same oceny co na komputerze, a nowe pigułki
 // i dłuższe zdania mieszczą się bez przewijania w bok. Dane wyłącznie FIKCYJNE; sejf zakładany w teście.
@@ -72,3 +72,20 @@ for (const [nazwa, chwila, rekord, tytul, pigulka, zdanie] of [
     });
   });
 }
+
+// P-OTYLOSC-WIEK-WLACZENIA (Z37): u tej pacjentki w „Postępach” przybywa najwięcej — znacznik, pas zwiększania dawki i dwa zdania.
+test.describe('ODM-13: Wegovy włączone w wieku 17 lat, wizyta po 18. urodzinach', () => {
+  test.use({ chwila: '2026-07-20T12:00:00Z' });
+  test('tekst i układ przy 390 px', async ({ page }) => {
+    await otworz(page);
+    await karta(page, await zapisz(page, OD_17_WEGOVY));
+    const o = await ocena(page);
+    expect(o.tytul).toBe('Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić');
+    expect(o.pigulka).toBe('✗ wg ChPL odstawić i ponownie ocenić');
+    await sprawdzUklad(page);
+    const p = await postepy(page);
+    expect(p).toContain('Punkt oceny wg ChPL: 20.07.2026, 28. tydzień leczenia — 12 tyg. od wpisu z dawką 2,4 mg (27.04.2026).');
+    expect(p).toContain('Młodzież: leczenie należy przerwać i poddać ocenie, jeśli nie stwierdzono zmniejszenia BMI o co najmniej 5%');
+    expect(await bezPrzewijaniaWBok(page), '„Postępy”').toBe(true);
+  });
+});
