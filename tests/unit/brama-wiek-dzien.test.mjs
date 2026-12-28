@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { applyMeasurementAgeDayVaultDelta, restoreMeasurementAgeDayVaultBaseline } from '../../tools/measurement-age-day-vault-delta.mjs';
+import { restoreCardReadPlanVaultBaseline } from '../../tools/odczyt-plan-vault-delta.mjs';
 import { restoreMeasurementMergeVaultBaseline } from '../../tools/laczenie-pomiarow-vault-delta.mjs';
 import { applySessionRestoreVaultDelta, restoreSessionRestoreVaultBaseline } from '../../tools/session-restore-vault-delta.mjs';
 import { sprzatnij, urzadzenie, wytnijFunkcje, zrodlo } from './sesja-zapisu-uprzaz.mjs';
@@ -911,8 +912,8 @@ describe('P-BRAMA-WIEK-DZIEN • warstwa sejfu', () => {
   const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
   const digest = value => createHash('sha256').update(value).digest('hex');
   const published = read('vilda_vault.js');
-  // Nad tą warstwą leży późniejsza: P-LACZENIE-POMIAROW.
-  const vault = restoreMeasurementMergeVaultBaseline(published);
+  // Nad tą warstwą leżą późniejsze: P-LACZENIE-POMIAROW i P-ODCZYT-PLAN.
+  const vault = restoreMeasurementMergeVaultBaseline(restoreCardReadPlanVaultBaseline(published));
   const native = source => source.slice(source.indexOf('BEGIN VILDA CLINICAL WORKSPACE NATIVE V1'),
     source.indexOf('END VILDA CLINICAL WORKSPACE NATIVE V1'));
   it('odtwarza poprzedni obraz bajt w bajt i odrzuca zmienione wejście', () => {
