@@ -90,7 +90,8 @@ Wyniki z oceną i normą można też od razu skopiować do dokumentacji przycisk
     - zapis bez odpowiedzi na pytanie nie jest wstrzymany: wyniki zapisują się z oceną według wieku;
     - potwierdzenie dotyczy konkretnego dnia: po zmianie daty pytanie wraca;
     - pojedyncze badanie zostaje bez daty pobrania (wcześniejsza decyzja o usunięciu „Wcześniejszego
-      badania” obowiązuje).
+      badania” obowiązuje); zmienione 2026-12-28 — okno przypięcia ocenia wynik na wybrany dzień
+      badania (`docs/clinical/ALGORITHMS.md`, LAB-DATA-BADANIA).
 
 13. Stadium w pakiecie, w którym dobiera ono tylko normy katalogu (propozycja po scaleniu PR7, przyjęta
     2026-11-14: „ok, zgadzam się, koduj”; bez osobnej makiety — wygląd z punktów 11 i 12): każdy pakiet,

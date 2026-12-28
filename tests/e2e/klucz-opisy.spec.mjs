@@ -151,10 +151,12 @@ test('ostrzeżenie odświeża się po powrocie do ukrytego panelu', async ({ pag
   });
   const panel = page.frameLocator('#panel').locator('#accountFileAdvice');
   await expect(panel).toContainText('nie ma informacji o zapisanej kopii konta');
-  await page.evaluate(() => { document.getElementById('panel').hidden = true; document.getElementById('panel').style.display = 'none'; });
+  // Odświeżenia po wczytaniu strony (do 1,6 s) nie mogą zastąpić odświeżenia po powrocie.
+  await page.waitForTimeout(2000);
+  await page.evaluate(() => { document.getElementById('panel').hidden = true; });
   await Promise.all([page.waitForEvent('download'), page.evaluate(() => window.VildaFileExport.exportVaultBackupToFile())]);
   await expect(panel).not.toHaveAttribute('hidden', '');
-  await page.evaluate(() => { document.getElementById('panel').style.display = ''; });
+  await page.evaluate(() => { document.getElementById('panel').hidden = false; });
   await expect(panel).toHaveAttribute('hidden', '');
 });
 
