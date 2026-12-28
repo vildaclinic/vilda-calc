@@ -1056,16 +1056,16 @@
   "sha256": "4510b8d08138d9790e9d7634e8d50bff0aeb5fd56c06001b406b6505ebe78f71"
  },
  "obesity_response_criteria.js": {
-  "v": 9,
-  "sha256": "88b71f9bd96eb8ea43b65b489afaa23213a6298ac8175df626c6a2960dc96d72"
+  "v": 10,
+  "sha256": "9c587621d2f72d554b01d7e7aebc0567510f81cd6ec30f0e2b67c745cdf49c62"
  },
  "obesity_therapy.js": {
   "v": 20,
   "sha256": "ecb8232508b04000c1510b801e8441fbb71b8640f7818de9b86249a0746f604f"
  },
  "obesity_therapy_monitor.js": {
-  "v": 41,
-  "sha256": "0be77078c299f63d2fc71725a5af3a2cb15b13758e83fb95cf3edc364da77ce9"
+  "v": 42,
+  "sha256": "695984c697f61a053b3dc9c465b407d6d8c50b6701cefa5d4b50dd7f3a1627f3"
  },
  "pdfmake.min.js": {
   "v": 1,
@@ -1172,8 +1172,8 @@
   "sha256": "3dff5721a4ffafd82a5fa941f7cbf64324e66d49731ff28ad1f5d06b0eb889cd"
  },
  "vilda_auth_ui.js": {
-  "v": 642,
-  "sha256": "b889a47a2ade62d262ea37bd4f9bbfed1bfbac9c24a69bc1dd91f799aef6ed5d"
+  "v": 643,
+  "sha256": "a023a9bfb93ff043896427c1215be05832975e1abde5b706fb568527a53b823a"
  },
  "vilda_b64_checklist.js": {
   "v": 4,
@@ -1296,8 +1296,8 @@
   "sha256": "9ac6d28b26b80f703bc7783fa56d18fe2b6c87aae71d62748152968d9a4462a1"
  },
  "vilda_chrome.js": {
-  "v": 475,
-  "sha256": "0633f625112650422e169ee3cefcd35f3c48d1bdeed5755f5bf611ca04513a48"
+  "v": 476,
+  "sha256": "e80a966c1ce42a888475c63112ad6cb5cd06161cc822107c87ff62ac196b07eb"
  },
  "vilda_clear_recovery.js": {
   "v": 2,
@@ -2244,8 +2244,8 @@
   "sha256": "61fecedd9b2f6ac3d4ee277679b1e6b15e17abf545196657c628d031253d7431"
  },
  "vilda_session_bridge.js": {
-  "v": 378,
-  "sha256": "3988418690560eaf2f821b6f4cbd19f0f723b27ce051bacc9ddcc0092af16f92"
+  "v": 379,
+  "sha256": "d5d76dbf70a7ac3da4977f811dd46066bbceedc1a07201da97592ee9e5d2bcc7"
  },
  "vilda_sga_birth_results.css": {
   "v": 1,
@@ -2357,7 +2357,7 @@
  },
  "vilda_vault.js": {
   "v": 339,
-  "sha256": "08fab5da9bd5747d56cd42a4df907cc983a6b215d0958ec1190ae8b647a08e0e"
+  "sha256": "431a6264e27e15c07654293da01196d2c3dfbc19c23a53d2cf256c6de83e4249"
  },
  "vilda_vault_protocol.js": {
   "v": 1,
