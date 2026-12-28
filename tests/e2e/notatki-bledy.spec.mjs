@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { planPro } from '../support/nazwa-produktu.mjs';
 
 // Audyt sekcji „Notatki" 2026-09-04, znaleziska N1 i N2.
 //
@@ -236,10 +237,10 @@ test('N4 — „+ Nowa notatka" znika tam, gdzie i tak nic by nie zrobił', asyn
     HASLO,
   );
   await page.waitForFunction(() => window.VildaVault.isUnlocked());
-  await page.waitForFunction(() => /funkcja Vilda PRO/.test(document.body.textContent),
-    null, { timeout: 20000 });
+  await page.waitForFunction((plan) => document.body.textContent.includes(`funkcja ${plan}`),
+    planPro, { timeout: 20000 });
   expect(await przycisk(), 'bez PRO').toMatchObject({
-    widoczny: false, tytulPustego: 'Notatki to funkcja Vilda PRO',
+    widoczny: false, tytulPustego: `Notatki to funkcja ${planPro}`,
   });
 
   // Stan 3: PRO włączone — przycisk wraca i NAPRAWDĘ otwiera edytor.
@@ -371,7 +372,7 @@ test('R2 — baner o danych osobowych jest funkcją stanu bramek', async ({ page
     HASLO,
   );
   await page.waitForFunction(() => window.VildaVault.isUnlocked());
-  await page.waitForFunction(() => /funkcja Vilda PRO/.test(document.body.textContent), null, { timeout: 20000 });
+  await page.waitForFunction((plan) => document.body.textContent.includes(`funkcja ${plan}`), planPro, { timeout: 20000 });
   expect(await baner(), 'bez PRO również nie').toMatchObject({ widoczny: false });
 
   // Stan 3: PRO włączone w trakcie sesji — baner wraca sam, bez przeładowania strony.
@@ -569,7 +570,7 @@ test('R6 — pasek komunikatów znika razem z biblioteką w stanach bramkowanych
     window.VildaProAccess.hasAccess = () => false;
     document.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'free' } }));
   });
-  await page.waitForFunction(() => /funkcja Vilda PRO/.test(document.body.textContent),
-    null, { timeout: 20000 });
+  await page.waitForFunction((plan) => document.body.textContent.includes(`funkcja ${plan}`),
+    planPro, { timeout: 20000 });
   expect((await stan(page)).alertWidoczny, 'pasek nie wisi nad panelem bramki').toBe(false);
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
+import { etykieta } from '../support/nazwa-produktu.mjs';
 
 // P-PAL-POZIOM (decyzja właściciela 2026-10-16): siatka Palczewskiej 1–18 lat może trafić do PDF
 // na jednej stronie A4 w poziomie — wzrost po lewej, waga po prawej, wspólny nagłówek i jedna
@@ -201,7 +202,7 @@ describe('P-PAL-POZIOM: składanie strony A4 poziomo', () => {
     expect(rodzice[2][2], 'MPH zaczyna się nad lewą kolumną').toBeLessThan(L.GEOMETRY.weightX);
     // Jedna stopka (dwa fragmenty: tekst i pogrubiona domena).
     expect(teksty.filter((c) => c[1] === 'Siatkę centylową wygenerowano ze strony')).toHaveLength(1);
-    expect(teksty.filter((c) => c[1] === ' wagaiwzrost.pl')).toHaveLength(1);
+    expect(teksty.filter((c) => c[1] === ` ${etykieta}`)).toHaveLength(1);
     // Nagłówek po wykresach: białe tło wykresów nie przykrywa liter nagłówka.
     const ostatniObraz = calls.map((c) => c[0]).lastIndexOf('drawImage');
     expect(calls.findIndex((c) => c[0] === 'fillText')).toBeGreaterThan(ostatniObraz);
@@ -225,7 +226,7 @@ describe('P-PAL-POZIOM: składanie strony A4 poziomo', () => {
     const teksty = calls.filter((c) => c[0] === 'fillText').map((c) => c[1]);
     expect(teksty).toContain('Imię i nazwisko: Pacjent Testowy');
     expect(teksty.some((s) => s.startsWith('wzrost Mamy') || s.startsWith('MPH:'))).toBe(false);
-    expect(teksty).not.toContain(' wagaiwzrost.pl');
+    expect(teksty).not.toContain(` ${etykieta}`);
     expect(konteksty, 'kontekst ustawiony i zdjęty').toEqual([true, false]);
   });
 
