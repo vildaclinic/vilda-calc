@@ -134,12 +134,13 @@
     }).filter(Boolean).sort(function (a, b) { return a.ageMonths - b.ageMonths; });
   }
 
-  function boneAgeItems(advanced, model, plot) {
+  function boneAgeItems(snapshot, advanced, model, plot) {
     var items = [];
-    // Wiek kostny tej wizyty może pochodzić z jej punktu leczenia GH. Moduł poznaje otwarty formularz po jego żywych
-    // danych, a `advanced` jest ich kopią.
-    var current = w.VildaBoneAge && typeof w.VildaBoneAge.chartBoneAgeMonths === 'function'
-      ? w.VildaBoneAge.chartBoneAgeMonths(w.advancedGrowthData && w.advancedGrowthData.boneAgeContext ? w.advancedGrowthData : advanced, model.userAgeMonths)
+    // Wiek kostny otwartego formularza liczy vilda_centile_live_data.js przy budowie snapshotu. Tu nie wolno czytać
+    // żywych danych pacjenta.
+    var current = snapshot.boneAgeMonths !== undefined ? snapshot.boneAgeMonths
+      : w.VildaBoneAge && typeof w.VildaBoneAge.chartBoneAgeMonths === 'function'
+      ? w.VildaBoneAge.chartBoneAgeMonths(advanced, model.userAgeMonths)
       : advanced.boneAgeContext && advanced.boneAgeContext.version === 1 ? null : advanced.boneAgeMonths;
     var points = advanced.measurements || [];
     var duplicate = advanced.boneAgeContext && advanced.boneAgeContext.version === 1 && points.some(function (point) {
@@ -374,7 +375,7 @@
       ageMin: geom.ageMin, ageMax: geom.ageMax, minY: geom.minY, maxY: geom.maxY };
     if (metric === 'height' && enabled('boneAge')) {
       var localPlot = Object.assign({}, plot, { x: geom.plotX, y: geom.plotY });
-      drawBoneAge(ctx, boneAgeItems(advanced, model, localPlot));
+      drawBoneAge(ctx, boneAgeItems(snapshot, advanced, model, localPlot));
     }
     pc._drawItems(ctx, items);
     ctx.restore();

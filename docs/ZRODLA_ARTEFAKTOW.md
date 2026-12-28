@@ -7386,6 +7386,20 @@ Testy ze źródłem: `tests/unit/kotwica-okna-chpl.test.mjs` zna nowe wywołanie
 **Granice.** Bez nowego pliku ładowanego przez strony. Sejf, dziennik, zapis, eksport i synchronizacja bez zmian. Wersje `?v=`, precache
 i `SW_VERSION` ustawia `npm run podbij-wersje`; po nim `node tools/clinical-audit-auth-delta.mjs --write`, bo zmienił się `vilda_auth_ui.js`.
 
+## Łatka P-OTYLOSC-SAXENDA-18 — Saxenda włączona przed 18. urodzinami, wizyta po nich, bez zmiany bmiSDS (Z41; `vilda_auth_ui.js`, 2026-12-28)
+
+Reguły, przypadki i ograniczenia: `docs/clinical/ALGORITHMS.md`, wpis P-OTYLOSC-SAXENDA-18. Zmiana wprost w publikowanym pliku, bez
+ponownej minifikacji. `obesity_response_criteria.js` bez zmian: `evaluate` nie zna wieku na wizycie i oddaje dalej `fail-stop`.
+
+Nowa czytelna funkcja przed `Ob_pelnyOkres`: `Ob_bezSdsPo18(f, G, p)` — prawda, gdy ocena to `fail-stop` w grupie z miarą `bmiPctOrZscore`, wynik nie ma
+`achievedSdsDelta`, a wiek w ocenianym wpisie `p` to co najmniej 216 miesięcy (ta sama granica, od której `Mn` nie liczy bmiSDS). W części zminifikowanej:
+
+| Kotwica | Było | Jest | Dlaczego |
+|---|---|---|---|
+| `Ob_b`, przed gałęzią `fail-stop` | `…:f.status==="fail-stop"?gt={cls:Ob_ps?…` | `…:Ob_bezSdsPo18(f,ht,Ob_po&&Ob_po.inny?Ob_po.punkt:c)?gt={cls:"wait",ic:"⚖️",krotko:Kl_k="ocenia lekarz",title:"Próg BMI nieosiągnięty, zmiany bmiSDS nie policzono — "+Kl_k,desc:…}:f.status==="fail-stop"?gt={cls:Ob_ps?…` | Tytuł i pigułka z `Kl_k`. `desc` ma układ i zdania z gałęzi `clinical-zscore`, bez ΔbmiSDS. |
+
+Zakończony cykl nie wymagał zmiany: „odpowiedź była niewystarczająca” wymaga `cls` równego `bad`, a tu jest `wait`.
+
 ## `vilda_otylosc_wpisy.js` — czytelne odpowiedniki funkcji monitora otyłości (P-OTYLOSC-WPISY-FUNKCJE, 2026-12-24)
 
 Nowy plik jest czytelnym źródłem; żaden artefakt się nie zmienia. Pliku nie ładuje jeszcze żadna strona, więc nie ma
@@ -7471,3 +7485,11 @@ Format klucza i siła hasła są sprawdzane przed odtworzeniem, więc błąd w p
 zmienia wcześniejszych plików kopii. Format pliku i `vilda_vault.js` pozostają bez zmian.
 
 **Testy.** `tests/e2e/odtworzenie-kluczem.spec.mjs`.
+
+## Poprawka po #1420 — wiek kostny na siatce tylko z migawki (`vilda_centile_live_data.js`, `vilda_centile_live_render.js`)
+
+Od #1420 `boneAgeItems` w `vilda_centile_live_render.js` czytało żywe `advancedGrowthData`, choć rysowanie ma korzystać
+wyłącznie z migawki. Wiek kostny tej wizyty liczy teraz `boneAgeForChart` w `vilda_centile_live_data.js` w chwili budowy
+migawki (pole `boneAgeMonths`), z tej samej reguły P-WIEK-KOSTNY-ODCZYT. Reguła, wartości i zapis bez zmian.
+Test granicy: `centile-live-render-adapter.spec.mjs`; pole migawki: `centile-live-data.test.mjs`.
+`header-patient-status-offline.spec.mjs` porównuje sesję ze starszym wydaniem i zna teraz końcówkę klucza obliczeń z #1420.
