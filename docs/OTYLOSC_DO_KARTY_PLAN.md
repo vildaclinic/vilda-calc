@@ -821,6 +821,23 @@ makiety; przy różnicy z dalszym opisem etapu obowiązują one:
 8. **Szczegóły wizyty** pokazują wpis w osobnej grupie „Leczenie otyłości”, czytelnie.
 9. **Okno odrzucenia zmian wizyty** dostaje zdanie „Dodany wpis leczenia otyłości zostanie.”
 
+Do projektu kodu właściciel przyjął tego samego dnia („Przyjmuję sześć”):
+
+10. Lek i dawkę podpowiada też Włączenie z tego samego dnia co pomiar (wyjątek od ustalenia 3).
+11. Lek ustawiony tylko przyciskiem „Ustaw” w DocPro nie przechodzi do Kontynuacji dodanej w Karcie, dopóki okno nie ma
+    wyboru leku (etap 5). Pacjent zostaje na liście „aktualnie leczeni”, a po wybraniu leku z niej znika; przed zapisem
+    pokazuje się żółta linia.
+12. Gdy przy otwieraniu wizyty nie da się odczytać dziennika, wizyta otwiera się z dotychczasową listą, a odczyt jest
+    ponawiany przed zapisem.
+13. „Wybierz wersję” użyte w otwartej wizycie nie dostaje jej oznaczenia. Zawęża DO4 („każda wersja zrobiona w wizycie”).
+14. Szczegóły dawnej wizyty pokazują wartość wpisu z tamtej wizyty, bez dopisku o późniejszej poprawce.
+15. Masa skasowana w wizycie po dodaniu wpisu nie daje ostrzeżenia z ustalenia 6.
+
+Kolejność PR: A (oznaczenie wizyty: odczyt i opis), B (listy z dziennika i żółta linia; akceptacja kliniczna na tabeli
+przypadków), C (okno z pomiarem wizyty; akceptacja kliniczna podpowiedzi leku i dawki). Zapis wizyty nie może usunąć z
+listy tego, czego dziennik nie zna: leku z „Ustaw”, wpisu nieprzyjętego jeszcze przez dziennik, treści brakującej wersji
+ani dawnego punktu z wizyty, z której powstaje szkic.
+
 Zakres:
 
 - **Która wizyta.** Lustro i zdarzenia przebiegu są tylko w nowej (rozpoczętej) wizycie albo w edycji najpóźniej
