@@ -45,6 +45,9 @@ export const OD_17_WEGOVY = pacjent({ imie: 'Olga', sex: 'F', dob: '2008-06-15',
   ['2026-01-05', '0,25 mg', 100], ['2026-04-27', '2,4 mg', 98], ['2026-07-20', '2,4 mg', 97]] });
 export const OD_17_SAXENDA = pacjent({ imie: 'Paweł', sex: 'M', dob: '2008-06-15', wzrost: 175, lek: SAXENDA, wpisy: [
   ['2026-01-05', '0,6 mg', 110], ['2026-02-02', '3,0 mg', 108], ['2026-07-20', '3,0 mg', 105]] });
+/** P-OTYLOSC-SAXENDA-18 (Z41): ten sam przebieg co wyżej, ale BMI −3,0% — próg 4% BMI nieosiągnięty, a zmiany bmiSDS po 18. urodzinach nie policzono. */
+export const OD_17_SAXENDA_3 = pacjent({ imie: 'Roman', sex: 'M', dob: '2008-06-15', wzrost: 175, lek: SAXENDA, wpisy: [
+  ['2026-01-05', '0,6 mg', 110], ['2026-02-02', '3,0 mg', 108], ['2026-07-20', '3,0 mg', 106.7]] });
 
 /**
  * Dawkę zmniejszono po pełnych 12 tygodniach bez efektu. Nastolatek: 2,4 mg od 27.04.2026, na wizycie oceny 20.07.2026 dawka

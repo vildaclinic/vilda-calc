@@ -1,6 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { karta, kartaOtylosci, otworz, paski, widokKarty, zapisz } from '../support/karta-leczenie.mjs';
-import { MYSIMBA_111, NIZSZA, OD_17_SAXENDA, OD_17_WEGOVY, PRZERWA, PRZERWA_MYSIMBA, PRZERWA_PO_PROGU, PRZERWA_WCZESNA, PUSTE, Z32_A, Z32_B, ZMNIEJSZENIE, ZMNIEJSZENIE_DOROSLY, ZMNIEJSZENIE_KONIEC, ZMNIEJSZENIE_WCZESNE, ocena, postepy, wykresDawki } from '../support/otylosc-ocena-od-dawki.mjs';
+import { MYSIMBA_111, NIZSZA, OD_17_SAXENDA, OD_17_SAXENDA_3, OD_17_WEGOVY, PRZERWA, PRZERWA_MYSIMBA, PRZERWA_PO_PROGU, PRZERWA_WCZESNA, PUSTE, Z32_A, Z32_B, ZMNIEJSZENIE, ZMNIEJSZENIE_DOROSLY, ZMNIEJSZENIE_KONIEC, ZMNIEJSZENIE_WCZESNE, ocena, postepy, wykresDawki } from '../support/otylosc-ocena-od-dawki.mjs';
 
 // P-OCENA-OD-DAWKI (Z32, przyjęte przez właściciela 2026-12-23) na PRAWDZIWEJ stronie (komputer). ChPL ocenia odpowiedź po
 // 12 tygodniach dawki podtrzymującej, a Karta liczyła je od końca zwiększania dawki wg schematu. Każdy z tych pacjentów miał
@@ -311,5 +311,15 @@ test.describe('włączone w wieku 17 lat, wizyta po 18. urodzinach (20.07.2026)'
     expect(p).toContain('Młodzież 12–17 lat: leczenie należy przerwać i poddać ocenie, jeśli nie stwierdzono zmniejszenia BMI lub Z-score BMI o co najmniej 4% po 12 tyg. stosowania dawki 3,0 mg/dobę');
     expect(p).toContain('Punkt oceny wg ChPL: 27.04.2026, 16. tydzień leczenia — 12 tyg. od wpisu z dawką 3,0 mg (02.02.2026).');
     expect(p).not.toContain('Dorośli: leczenie należy przerwać');
+  });
+  // P-OTYLOSC-SAXENDA-18 (Z41, przyjęte przez właściciela 2026-12-28): dotąd „wg ChPL odstawić i ponownie ocenić”.
+  test('OD-16: Saxenda, BMI −3,0% — zmiany bmiSDS nie policzono, więc „ocenia lekarz” zamiast „odstawić”', async ({ page }) => {
+    await otworz(page);
+    await karta(page, await zapisz(page, OD_17_SAXENDA_3));
+    const o = await ocena(page);
+    expect(o.tytul).toBe('Próg BMI nieosiągnięty, zmiany bmiSDS nie policzono — ocenia lekarz');
+    expect(o.pigulka).toBe('⚖️ ocenia lekarz');
+    expect(o.linia).toContain('Próg BMI nieosiągnięty, zmiany bmiSDS nie policzono — ocenia lekarz');
+    expect(o.opis).toContain('BMI: −3,0% po 24 tyg. stosowania dawki podtrzymującej. ChPL: BMI lub Z-score BMI o ≥ 4%.');
   });
 });
