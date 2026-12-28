@@ -160,7 +160,7 @@ describe('kontrakt strony i pakietu', () => {
   it('niewidoczna instancja formularza czyta pacjenta „w dniu pobrania”, a pojedyncze badanie — jak dotąd', () => {
     expect(html).toContain('return packageSampleAdjust(readPubertyPatientContextFor(packagePubertyAnalyte ? Conv.find(packagePubertyAnalyte) : null));');
     expect(html).toContain('readPatientContext: readPubertyPatientContext,');
-    expect(html.match(/packageSampleAdjust\(/g)).toHaveLength(3); // definicja, formularz pakietu, nośnik wieku estradiolu w pakiecie
+    expect(html.match(/packageSampleAdjust\(/g)).toHaveLength(6); // definicja, formularz pakietu, nośnik wieku estradiolu w pakiecie; LAB-DATA-BADANIA (okno przypięcia): AMH, estradiol, druga instancja formularza
     expect(html).toContain("setSampleDate: function (dateISO, todayISO) { return packageSampleView(packageSampleSet(dateISO, todayISO)); },");
     expect(html).toContain('confirmStage: function () { return packagePubertyConfirmStage(false); },');
   });

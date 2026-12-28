@@ -465,6 +465,14 @@
     return copy(growth && read ? Object.assign({}, growth, { measurements: read(growth.measurements) }) : growth);
   }
 
+  // P-WIEK-KOSTNY-ODCZYT: wiek kostny tej wizyty może pochodzić z jej punktu leczenia GH. VildaBoneAge poznaje otwarty
+  // formularz po jego żywych danych, więc liczymy go przed kopią. undefined = formularz bez kontekstu, liczy render z kopii.
+  function boneAgeForChart(age) {
+    var live = w.advancedGrowthData, bone = w.VildaBoneAge;
+    return live && live.boneAgeContext && bone && typeof bone.chartBoneAgeMonths === 'function'
+      ? bone.chartBoneAgeMonths(live, age) : undefined;
+  }
+
   function readTimeline(scope) {
     if (!timelineRequest) {
       var request = Promise.resolve().then(function () {
@@ -516,7 +524,7 @@
     return { age: age, exactAge: exactAge, source: source, requestedSource: requestedSource, population: population,
       sex: sexInput && sexInput.value, height: height, weight: weight,
       mother: capturedField('advMotherHeight'), father: capturedField('advFatherHeight'),
-      advanced: copy(w.advancedGrowthData) || {}, growth: growth,
+      advanced: copy(w.advancedGrowthData) || {}, growth: growth, boneAgeMonths: boneAgeForChart(age),
       loaded: loaded ? { advanced: copy(loaded.advanced), user: { sex: loaded.user.sex } } : null,
       chartCreatorData: copy(w.chartCreatorData) || {}, professionalMode: professionalMode,
       standardChartStyle: !!w.forceStandardCentileChartStyle || !professionalMode,
@@ -575,7 +583,7 @@
     return freeze({ patientId: scope.patientId, patientToken: scope, sex: sex, ageMonths: age,
       exactAgeMonths: exactAge, currentHeight: height, currentWeight: weight,
       source: source, requestedSource: input.requestedSource, population: population, effectiveSourceByMetric: effectiveSource,
-      measurements: copy(measurements) || [], reportedMeasurements: copy(reported) || [], advanced: advanced, parents: parents,
+      measurements: copy(measurements) || [], reportedMeasurements: copy(reported) || [], advanced: advanced, boneAgeMonths: input.boneAgeMonths, parents: parents,
       chartCreatorData: copy(input.chartCreatorData) || {},
       professionalMode: input.professionalMode,
       standardChartStyle: input.standardChartStyle,

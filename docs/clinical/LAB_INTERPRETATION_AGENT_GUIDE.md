@@ -122,11 +122,12 @@ Nie odtwarzaj usuniętych elementów jako domyślnej części nowego modułu:
 - „Wcześniejsze badanie”, „Wynik z innej daty” i dodatkową datę pobrania;
 - „Zakres z wydruku” i przepisywanie norm laboratoryjnych.
 
-Wyjątek zatwierdzony przez właściciela 2026-11-14 dotyczy wyłącznie **pakietu badań**, który od początku
+Wyjątek zatwierdzony przez właściciela 2026-11-14 dotyczy **pakietu badań**, który od początku
 ma pole „Data pobrania” (LAB-PAKIETY PR7): przy dacie wcześniejszej niż dziś pakiet ocenia wyniki dla
-wieku z dnia pobrania i zadaje jedno pytanie, czy stadium z karty obowiązywało tego dnia. Pojedyncze
-badanie zostaje bez daty pobrania i bez takiego potwierdzenia. Nie przenoś tego pytania do pojedynczego
-badania i nie dodawaj w pakiecie kolejnych pytań o dzień pobrania (leczenie, wywiad) bez osobnej decyzji.
+wieku z dnia pobrania i zadaje jedno pytanie, czy stadium z karty obowiązywało tego dnia. Decyzją
+właściciela z 2026-12-28 (LAB-DATA-BADANIA) te same zasady obowiązują w oknie przypięcia **pojedynczego
+badania**, które ma pole „Data badania”; sam formularz przelicznika nadal nie ma daty pobrania. Nie dodawaj
+kolejnych pytań o dzień badania (leczenie, wywiad) bez osobnej decyzji.
 
 Nową potrzebę kliniczną rozwiąż najpierw odczytem istniejących danych lub
 ograniczeniem zakresu działania. Jeśli dodatkowa informacja jest konieczna,

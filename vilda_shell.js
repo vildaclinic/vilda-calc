@@ -517,6 +517,25 @@ function Sc_sync(reset,source){
   return Sw_hostNonce+":patient:"+Sc_generation;
 }
 function Sc_token(){return Sc_sync(false,null)}
+// LAB-PAMIEC: otwarcie lub zamknięcie wizyty tego samego pacjenta. Nie zmienia
+// uprawnień do zapisu (Sc_generation); Jednostki lab. czytają ten licznik, żeby
+// ręczna korekta danych pacjenta nie przeszła do następnej wizyty.
+var Sc_visitKey=null,Sc_visitEpoch=0;
+function Sc_visitPhase(entry){
+  if(entry!==l.start)return;
+  try{
+    var patient=Ss_patientId(),api=entry.frame.contentWindow?.VildaHomeEncounter,state=patient&&api?.state?.(patient);
+    if(!state||state.busy)return;
+    var open=state.mode==="new"||state.mode==="edit";
+    var key=JSON.stringify([patient,open?state.visitId||state.openedAtISO||"open":null]);
+    if(key===Sc_visitKey)return;
+    var first=Sc_visitKey===null;
+    Sc_visitKey=key;
+    if(first)return;
+    ++Sc_visitEpoch;
+    l.lab?.frame.contentDocument?.dispatchEvent(new a.CustomEvent("vilda:lab-visit-changed"));
+  }catch{ /* Start może się właśnie przeładowywać. */ }
+}
 function Sc_watch(entry,doc){
   function observe(){if(entry===l[c]&&entry.frame.contentDocument===doc)Sc_sync(false,entry)}
   function reset(){
@@ -1732,6 +1751,7 @@ function Sm_bind(entry){
     }
   }
   doc.addEventListener("vilda:home-encounter-changed",refreshLabVisit);
+  doc.addEventListener("vilda:home-encounter-changed",function(){if(entry.frame.contentDocument===doc)Sc_visitPhase(entry)});
   // Zmiana podpisu w storage może chwilowo zablokować wynik. Po PRO → PRO
   // nie ma zmiany planu, a lokalna kontrola w Lab może skończyć się wcześniej.
   doc.addEventListener("vildaProRenewalChanged",function(){
@@ -2645,4 +2665,4 @@ function Ut(){
     b=null;Sn_homeReturn=null;Sn_forgetDirectory();
   }
   return b||null;
-}a.VildaShell={discardSavedPaneForUpdate:Su_discardSavedPane,getPatientContextToken:Sc_token,afterRapidClear:Ss_afterRapidClear,captureVisitReturn:Sn_captureVisitReturn,captureCardReturn:Sn_captureCardReturn,getLabClearState:Sm_labClearState,isLabVisitRenewing:Sm_labVisitRenewing,canReplaceLabOwner:Sm_canReplaceLabOwner,captureLabReturn:Sm_captureLabReturn,getHeaderPatient:Sn_headerPatient,captureHomeVisitWriter:Sm_captureVisitWriter,parkMenuVisit:Sm_parkMenuVisit,getMenuVisitState:Sm_menuVisitState,isMenuReceiptCurrent:Sm_receiptCurrent,isMenuSaveCurrent:function(ticket){return Sm_saving?.ticket===ticket&&Sm_visitCurrent(ticket)},isMenuSaving:Sm_isMenuSaving,canSaveMenuVisit:function(){return !!Sm_availableVisit()},captureDocumentationBinding:Sm_captureDocumentationBinding,captureActiveHomeDocumentationBinding:Sm_captureActiveHomeDocumentationBinding,getSidebarPresentation:Sm_presentation,isStartUnavailable:Sm_startUnavailable,canClearLockedSessionIdentity:Sw_identityCleanup,captureSessionWriter:Sw_capture,isSessionWriterCurrent:Sw_current,confirmsStartDraft:Sw_confirmsStartDraft,confirmsRenalDraft:Sw_confirmsRenalDraft,confirmsDocproDraft:Sw_confirmsDocproDraft,captureSessionWriterMessage:Sw_message,isSessionWriterMessageCurrent:Sw_messageCurrent,navigate:P,openStart:Sn_openStart,getCurrentRoute:function(){return c},returnFromSearchCalendar:Sn_returnFromSearchCalendar,reloadForAppUpdate:Su_reloadForAppUpdate,isAppUpdateReloadPending:Su_isAppUpdateReloadPending,isPatientDocumentsSourceCurrent:Dpd_isSourceCurrent,protokolPanelu:1,removeUserWaiting:Bkr_czekanieUsuwania,cancelPendingPaneFocus:Sn_cancelPaneFocus,show:w,reload:B,routes:d,claimHomeDirectory:Sn_claimHomeDirectory,hasHomePatientNavigation:Sn_hasHomeNavigation,hasOpenStartForm:Sn_startFormOpen,openHomePatient:function(id,options){return Sn_homePatient("card",id,options)},openPatientsInStart:xt,openPatientCardInStart:Ht,keyForHref:O,returnFromPatientCard:Ft,deferPatientCardReturn:Sn_deferPatientCardReturn,peekPatientReturnRoute:Ut,ensureAuthHistory:Sn_ensureAuthHistory,releaseAuthHistory:Sn_releaseAuthHistory,isAuthHistoryCurrent:Sn_isAuthHistoryCurrent}})(window);
+}a.VildaShell={discardSavedPaneForUpdate:Su_discardSavedPane,getPatientContextToken:Sc_token,getVisitEpoch:function(){return Sc_visitEpoch},afterRapidClear:Ss_afterRapidClear,captureVisitReturn:Sn_captureVisitReturn,captureCardReturn:Sn_captureCardReturn,getLabClearState:Sm_labClearState,isLabVisitRenewing:Sm_labVisitRenewing,canReplaceLabOwner:Sm_canReplaceLabOwner,captureLabReturn:Sm_captureLabReturn,getHeaderPatient:Sn_headerPatient,captureHomeVisitWriter:Sm_captureVisitWriter,parkMenuVisit:Sm_parkMenuVisit,getMenuVisitState:Sm_menuVisitState,isMenuReceiptCurrent:Sm_receiptCurrent,isMenuSaveCurrent:function(ticket){return Sm_saving?.ticket===ticket&&Sm_visitCurrent(ticket)},isMenuSaving:Sm_isMenuSaving,canSaveMenuVisit:function(){return !!Sm_availableVisit()},captureDocumentationBinding:Sm_captureDocumentationBinding,captureActiveHomeDocumentationBinding:Sm_captureActiveHomeDocumentationBinding,getSidebarPresentation:Sm_presentation,isStartUnavailable:Sm_startUnavailable,canClearLockedSessionIdentity:Sw_identityCleanup,captureSessionWriter:Sw_capture,isSessionWriterCurrent:Sw_current,confirmsStartDraft:Sw_confirmsStartDraft,confirmsRenalDraft:Sw_confirmsRenalDraft,confirmsDocproDraft:Sw_confirmsDocproDraft,captureSessionWriterMessage:Sw_message,isSessionWriterMessageCurrent:Sw_messageCurrent,navigate:P,openStart:Sn_openStart,getCurrentRoute:function(){return c},returnFromSearchCalendar:Sn_returnFromSearchCalendar,reloadForAppUpdate:Su_reloadForAppUpdate,isAppUpdateReloadPending:Su_isAppUpdateReloadPending,isPatientDocumentsSourceCurrent:Dpd_isSourceCurrent,protokolPanelu:1,removeUserWaiting:Bkr_czekanieUsuwania,cancelPendingPaneFocus:Sn_cancelPaneFocus,show:w,reload:B,routes:d,claimHomeDirectory:Sn_claimHomeDirectory,hasHomePatientNavigation:Sn_hasHomeNavigation,hasOpenStartForm:Sn_startFormOpen,openHomePatient:function(id,options){return Sn_homePatient("card",id,options)},openPatientsInStart:xt,openPatientCardInStart:Ht,keyForHref:O,returnFromPatientCard:Ft,deferPatientCardReturn:Sn_deferPatientCardReturn,peekPatientReturnRoute:Ut,ensureAuthHistory:Sn_ensureAuthHistory,releaseAuthHistory:Sn_releaseAuthHistory,isAuthHistoryCurrent:Sn_isAuthHistoryCurrent}})(window);

@@ -80,7 +80,7 @@ describe('E2 — chronological age qualifies the existing source, independent of
 
 describe('E2 — actual form adapter reuses existing age precision', () => {
   const html = readFileSync(new URL('../../przelicznik-jednostek.html', import.meta.url), 'utf8');
-  const adapter = html.slice(html.indexOf('    function getEffectivePatient()'), html.indexOf('    var RZYMSKIE'));
+  const adapter = html.slice(html.indexOf('    function getEffectivePatient(sample)'), html.indexOf('    var RZYMSKIE'));
   function read(source, shared = {}, resolved = null) {
     const context = { syncPatientIdentity() {}, readPatientFromShared: () => shared,
       localOverride: {}, measurementCtx: {}, currentSubstance: { id: 'estradiol' },

@@ -145,7 +145,11 @@ describe('actual integration direct-delta routing', () => {
     expect(JSON.parse(body)).toEqual({ token: MATERIAL.authToken, events: [h.payloads[lane.builder]] });
     expect(h.win.fetch).not.toHaveBeenCalled();
     expect(h.events('vilda:sync-merged')).toEqual([]);
-    expect(h.win.localStorage.setItem).not.toHaveBeenCalled();
+    // P-KOPIA-DO-POTWIERDZENIA: jedyny zapis to czas i numer niepotwierdzonej zmiany, bez danych karty.
+    const writes = h.win.localStorage.setItem.mock.calls;
+    expect(writes).toHaveLength(1);
+    expect(writes[0][0]).toBe('vilda-cloud-copy-v1:' + h.state.owner);
+    expect(JSON.parse(writes[0][1])).toEqual({ l: Date.now(), d: Date.now() });
   });
 
   it.each(LANES)('protected $name stops before material, encryption and transport', async (lane) => {

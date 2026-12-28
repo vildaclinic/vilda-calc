@@ -143,7 +143,11 @@ async function F(e){const n=await f().getPrefs(e)||{};return{enabled:n.autoBacku
   await f().putPrefs(userId,next,()=>job?job.current():Bkr_tenSam(userId));
   job?.check();return next;
 }
-function Bkr_tenSam(e){try{const n=u();return!!(n&&n.isUnlocked()&&n.getCurrentUser()&&n.getCurrentUser().userId===e)}catch{return!1}}async function se(e){const n=u();if(!n||!n.isUnlocked())throw new Error("VildaFileExport: zaloguj si\u0119 przed zmian\u0105 ustawie\u0144 auto-backupu.");const t=n.getCurrentUser();return await A(t.userId,{autoBackupEnabled:!!e}),F(t.userId)}async function ie(e){const n=u();if(!n||!n.isUnlocked())throw new Error("VildaFileExport: zaloguj si\u0119 przed zmian\u0105 ustawie\u0144 auto-backupu.");if(typeof e!="number"||e<1||e>120)throw new Error("VildaFileExport: interwa\u0142 musi by\u0107 liczb\u0105 minut (1\u2013120).");const t=n.getCurrentUser();return await A(t.userId,{autoBackupIntervalMin:e}),F(t.userId)}async function ue(){const e=u();if(!e||!e.isUnlocked())return null;const n=e.getCurrentUser(),t=await F(n.userId),a=t.lastBackupAtISO?new Date(t.lastBackupAtISO).getTime():0,r=Date.now(),c=t.intervalMin*60*1e3,s=a?r-a:null,p=a?Math.max(0,a+c-r):0,l=E();return{enabled:t.enabled,effectivelyEnabled:t.enabled&&!l,cloudOnly:l,intervalMin:t.intervalMin,lastBackupAtISO:t.lastBackupAtISO,lastBackupFilename:t.lastBackupFilename,lastBackupMethod:t.lastBackupMethod,sinceLastMs:s,nextDueMs:p,throttled:s!=null&&s<c}}function le(){try{return!!(o.VildaSyncIntegration&&typeof o.VildaSyncIntegration.isSyncEnabled=="function"&&o.VildaSyncIntegration.isSyncEnabled())}catch{return!1}}async function de(){try{if(o.VildaSync&&typeof o.VildaSync.getSyncStatus=="function"){const e=await o.VildaSync.getSyncStatus();return e&&e.lastSyncAt||null}}catch{}return null}const R=10080*60*1e3;async function K(options,job) {
+function Bkr_tenSam(e){try{const n=u();return!!(n&&n.isUnlocked()&&n.getCurrentUser()&&n.getCurrentUser().userId===e)}catch{return!1}}async function se(e){const n=u();if(!n||!n.isUnlocked())throw new Error("VildaFileExport: zaloguj si\u0119 przed zmian\u0105 ustawie\u0144 auto-backupu.");const t=n.getCurrentUser();return await A(t.userId,{autoBackupEnabled:!!e}),F(t.userId)}async function ie(e){const n=u();if(!n||!n.isUnlocked())throw new Error("VildaFileExport: zaloguj si\u0119 przed zmian\u0105 ustawie\u0144 auto-backupu.");if(typeof e!="number"||e<1||e>120)throw new Error("VildaFileExport: interwa\u0142 musi by\u0107 liczb\u0105 minut (1\u2013120).");const t=n.getCurrentUser();return await A(t.userId,{autoBackupIntervalMin:e}),F(t.userId)}async function ue(){const e=u();if(!e||!e.isUnlocked())return null;const n=e.getCurrentUser(),t=await F(n.userId),a=t.lastBackupAtISO?new Date(t.lastBackupAtISO).getTime():0,r=Date.now(),c=t.intervalMin*60*1e3,s=a?r-a:null,p=a?Math.max(0,a+c-r):0,l=E();return{enabled:t.enabled,effectivelyEnabled:t.enabled&&!l,cloudOnly:l,intervalMin:t.intervalMin,lastBackupAtISO:t.lastBackupAtISO,lastBackupFilename:t.lastBackupFilename,lastBackupMethod:t.lastBackupMethod,sinceLastMs:s,nextDueMs:p,throttled:s!=null&&s<c}}function le(){try{return!!(o.VildaSyncIntegration&&typeof o.VildaSyncIntegration.isSyncEnabled=="function"&&o.VildaSyncIntegration.isSyncEnabled())}catch{return!1}}function cloudCopy(){
+  // null: a one-time session, which keeps no record and cannot export the account.
+  try{return o.VildaSyncIntegration.getCloudCopyStatus();}catch{return {state:'missing'};}
+}
+async function de(){try{if(o.VildaSync&&typeof o.VildaSync.getSyncStatus=="function"){const e=await o.VildaSync.getSyncStatus();return e&&e.lastSyncAt||null}}catch{}return null}const R=10080*60*1e3;async function K(options,job) {
   if(E())return {skipped:true,reason:'cloud-only'};
   const account=job.account,prefs=await job.wait(F(account.userId));
   job.check();
@@ -151,20 +155,30 @@ function Bkr_tenSam(e){try{const n=u();return!!(n&&n.isUnlocked()&&n.getCurrentU
   let hasFolder=false;
   try{hasFolder=!!(y && await job.wait(f().getFolderHandle(account.userId)));}catch{/* Download fallback. */}
   job.check();
-  let safeguard=false;
-  if(!hasFolder && !options.force && le()){
+  let safeguard=false, cloudMissing=false;
+  // P-KOPIA-DO-POTWIERDZENIA: only an upload confirmed by the server replaces
+  // the file. The switch alone, a refused upload or a mere download does not.
+  const cloud=!hasFolder && !options.force && le() ? cloudCopy()||{state:'confirmed'} : null;
+  // A repeated check makes a file only for a change neither the server nor a file has.
+  if(options.recheck && !(cloud && cloud.uncopied))return {skipped:true,reason:'already-copied'};
+  if(cloud && cloud.state==='missing')cloudMissing=true;
+  else if(cloud){
     const lastSync=await job.wait(de());job.check();
     const previous=Date.parse(prefs.lastSafeguardBackupAtISO)||0;
     const needsSafeguard=!lastSync || Date.now()-Date.parse(lastSync)>R;
-    if(!needsSafeguard || (previous && Date.now()-previous<=R))return {skipped:true,reason:'sync-covers-backup'};
+    if(!needsSafeguard || (previous && Date.now()-previous<=R))return cloud.state==='waiting' ?
+      {skipped:true,reason:'cloud-pending',retryInMs:cloud.retryInMs} : {skipped:true,reason:'sync-covers-backup'};
     safeguard=true;
   }
   if(!safeguard && !options.force && prefs.lastBackupAtISO){
     const remainingMs=Date.parse(prefs.lastBackupAtISO)+prefs.intervalMin*60000-Date.now();
-    if(remainingMs>0)return {skipped:true,reason:'throttled',remainingMs};
+    if(remainingMs>0)return Object.assign({skipped:true,reason:'throttled',remainingMs},cloudMissing?{retryInMs:remainingMs}:{});
   }
+  let fileCovers=null;
+  try{fileCovers=o.VildaSyncIntegration.beginFileCopy();}catch{/* No synchronisation module. */}
   const result=await authorizedAccountExport({filename:_(account.label)},job);
   job.check();
+  fileCovers?.();
   const now=new Date().toISOString();
   const prefsUpdate={lastVaultBackupAtISO:now,lastVaultBackupFilename:result.filename,lastVaultBackupMethod:result.method};
   if(safeguard)prefsUpdate.lastSafeguardBackupAtISO=now;
@@ -195,7 +209,42 @@ function O() {
   if (!vault || typeof vault.onPatientSaved !== 'function') { B('VildaVault niedostępny — pomijam wpięcie auto-eksportu.'); return; }
   const now = () => o.performance?.now() ?? Date.now();
   const navigationGraceMs = 4000, settledViewMs = 1500, maxWaitMs = 12000;
-  let pending;
+  let pending, recheck;
+  function sessionCheck() {
+    const account = vault.getCurrentUser()?.userId, session = vault.captureSyncOperationSession?.();
+    return function () {
+      if (!account || !vault.isUnlocked() || vault.getCurrentUser()?.userId !== account) return false;
+      try { if (session !== undefined) vault.assertSyncOperationSession(session); } catch { return false; }
+      return true;
+    };
+  }
+  // A skipped copy is tried again when the upload is still unconfirmed at the
+  // end of its grace period, or when the minimum interval has passed.
+  function runBackup(isCurrent, options) {
+    if (!isCurrent()) return;
+    return K(options).then(function (result) {
+      o.clearTimeout(recheck);
+      if (!(result?.retryInMs >= 0)) return;
+      scheduleRecheck(isCurrent, result.retryInMs + 1000);
+    });
+  }
+  function scheduleRecheck(isCurrent, delay) {
+    o.clearTimeout(recheck);
+    recheck = o.setTimeout(function () {
+      Promise.resolve().then(function () { return runBackup(isCurrent, { recheck: true }); })
+        .catch(function (error) { P('auto-vault-backup failed', error); });
+    }, delay);
+  }
+  // Locking or reloading drops the timer above. Two minutes let the first
+  // synchronisation confirm the change before a file is made.
+  function resumeRecheck() {
+    if (!vault.isUnlocked?.() || !le() || !cloudCopy()?.uncopied) return;
+    scheduleRecheck(sessionCheck(), 2 * 60000);
+  }
+  // The vault moves to a new session while it announces the unlock, so capture the
+  // session only after all its listeners have run.
+  vault.onUnlock?.(function () { o.setTimeout(resumeRecheck, 0); });
+  resumeRecheck();
   vault.onPatientSaved(function (event) {
     if (!event?.patientId) return;
     const savedAt = now(), host = AutoBackupShell();
@@ -233,7 +282,7 @@ function O() {
     function flush() {
       if (pending !== job) return;
       cancel();
-      Promise.resolve().then(function () { if (isCurrent()) return K(); })
+      Promise.resolve().then(function () { return runBackup(isCurrent); })
         .catch(function (error) { P('auto-vault-backup failed', error); });
     }
     function onVisibility() { if (o.document.hidden) flush(); }
@@ -302,11 +351,19 @@ const ClinicalBackupOriginalAccount = I, ClinicalBackupOriginalPatient = ce;
 const ClinicalBackupOriginalEnabled = se, ClinicalBackupOriginalInterval = ie;
 ue = async function () {
   var vault = u(); if (!vault || !vault.isUnlocked()) return null;
+  // The cloud line in Settings: null when sync is off or the session keeps no record.
+  var cloud = null;
   var availability = await ClinicalBackupAvailability();
   if (availability.supported) {
     var legacyStatus = await ClinicalBackupOriginalStatus();
+    if (legacyStatus && !legacyStatus.cloudOnly && le()) {
+      var folder = null;
+      try { folder = y && await f().getFolderHandle(vault.getCurrentUser().userId); } catch { /* Downloads are used. */ }
+      cloud = cloudCopy();
+      if (cloud) cloud = Object.assign({}, cloud, { hasFolder: !!folder });
+    }
     availability = await ClinicalBackupAvailability();
-    if (availability.supported) return legacyStatus;
+    if (availability.supported) return legacyStatus && Object.assign({}, legacyStatus, { cloud: cloud });
   }
   return Object.assign({}, availability, { enabled: false, effectivelyEnabled: false,
     cloudOnly: E(), intervalMin: null, lastBackupAtISO: null, lastBackupFilename: null,
