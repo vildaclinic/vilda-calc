@@ -848,7 +848,7 @@ bajt w bajt jak dotąd. Gotowe są:
 - grupa „Leczenie otyłości” w szczegółach wizyty (ustalenia 8 i 14), a na kartce historii notatka lekarza zamiast wpisu. Surowa treść
   notatki dziennika nie wychodzi także bez modułu dziennika i przy uszkodzonej notatce — wpisu wtedy w szczegółach nie widać;
 - ostrzeżenie przed przeniesieniem wizyty do Kosza, gdy dodano w niej wpis, który nadal się liczy. Brzmienie dla jednego wpisu jest z
-  makiety. **Do przyjęcia przez właściciela przy PR** są dwa teksty spoza makiety: dla kilku wpisów („W tej wizycie dodano wpisy leczenia
+  makiety. Dwa teksty spoza makiety właściciel przyjął 2026-12-28 („akceptuję komunikaty”): dla kilku wpisów („W tej wizycie dodano wpisy leczenia
   otyłości: X i Y. Wpisy zostaną i nadal będą się liczyły. Jeśli któryś jest błędny, najpierw usuń go w tej wizycie.”) i dla nieudanego
   odczytu („Nie udało się sprawdzić, czy w tej wizycie dodano wpis leczenia otyłości. Jeśli tak, wpis zostanie i nadal będzie się
   liczył.”). Drugi może się pokazać już po PR A, bo przy nieudanym odczycie nie wiadomo, czy wpis jest. Pokazuje się też, gdy nie da się
@@ -859,7 +859,7 @@ bajt w bajt jak dotąd. Gotowe są:
 kartą (tak działa sejf sprzed zmiany). Wpis z takiej wizyty dostanie po scaleniu znak „wizyty nie ma na tym urządzeniu”, choć wizyta
 jest w Koszu tego urządzenia. Dane wpisu i ich liczenie są poprawne.
 
-Wpis przywrócony w wizycie ma w jej szczegółach tytuł „Przywrócono: …” (tekst spoza makiety, do przyjęcia przez właściciela przy PR).
+Wpis przywrócony w wizycie ma w jej szczegółach tytuł „Przywrócono: …” (tekst spoza makiety, przyjęty przez właściciela 2026-12-28).
 
 Zakres:
 
