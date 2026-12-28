@@ -50,6 +50,12 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 393, height: 873
     await expect(field).toHaveValue('');
     expect(await meta(page)).toBe(before);
 
+    // Znany plik kopii, który po zmianie klucza otworzy tylko poprzedni klucz.
+    await page.locator('#settings-section-backup > summary').click();
+    await Promise.all([page.waitForEvent('download'), page.locator('#accountFileAdviceBtn').click()]);
+    await expect(advice).toHaveAttribute('hidden', '');
+    await expect(page.locator('#vaultBackupStatus')).toContainText('Sprawdź, czy plik został zapisany');
+
     await page.getByLabel('Potwierdź aktualnym hasłem konta').fill(HASLO);
     let question; page.once('dialog', dialog => { question = dialog.message(); dialog.accept(); });
     await page.locator('#regenRecoveryBtn').click();
@@ -62,9 +68,11 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 393, height: 873
     await check(page, old); await expect(status).toContainText('nie pasuje do konta na tym urządzeniu');
     await expect(status).toContainText('nie wyrzucaj');
     await check(page, fresh); await expect(status).toContainText('Klucz pasuje do konta');
+    await field.fill(fresh);
+    expect(await field.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight + 1), 'cały klucz widoczny').toBe(true);
 
     const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Zapisz nową kopię konta' }).click()]);
-    await expect(page.locator('#regenRecoveryStatus')).toContainText('Zapisano kopię');
+    await expect(page.locator('#regenRecoveryStatus')).toContainText('Przekazano kopię do pobrania');
     await expect(shown).toHaveText(fresh);
     await expect(advice).toHaveAttribute('hidden', '');
     await expect(page.locator('#autoBackupStatus')).toContainText('Ostatni backup: przed chwilą');
@@ -87,12 +95,67 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 393, height: 873
 
 test('nieudany zapis informacji o kopii nie zasłania nowego klucza', async ({ page }) => {
   await settings(page);
-  await page.evaluate(() => { window.VildaFileExport.noteRecoveryKeyChanged = async () => { throw new Error('Fikcyjna awaria'); }; });
+  await page.evaluate(() => { window.VildaFileExport.changeRecoveryKey = async () => { throw new Error('Fikcyjna awaria'); }; });
   await page.getByLabel('Potwierdź aktualnym hasłem konta').fill(HASLO);
   page.once('dialog', dialog => dialog.accept());
   await page.locator('#regenRecoveryBtn').click();
   await expect(page.locator('#regenRecoveryResult')).toHaveText(/^[A-Z0-9]{4}(-[A-Z0-9]{4}){5}$/);
   await expect(page.locator('#regenRecoveryStatus')).toContainText('zapisz nową kopię konta');
+});
+
+test('sprawdzenie klucza: awaria, spóźniony wynik i brak śladu po potwierdzeniu', async ({ page }) => {
+  const key = await settings(page), status = page.locator('#checkRecoveryKeyStatus'), button = page.getByRole('button', { name: 'Sprawdź klucz', exact: true });
+  await page.evaluate(() => {
+    window.__names = new Set(Object.getOwnPropertyNames(window));
+    window.VildaVault.confirmCredentialOperation = () => new Promise((ok, no) => { window.__check = { ok, no }; });
+  });
+  await check(page, key); await expect(button).toBeDisabled();
+  await page.evaluate(() => window.__check.no(new Error('Fikcyjna awaria')));
+  await expect(status).toContainText('Nie udało się sprawdzić klucza');
+  await expect(status).not.toContainText('nie pasuje');
+  await expect(button).toBeFocused();
+
+  await check(page, key);
+  expect(await page.evaluate(async () => {
+    const proof = {}; window.__check.ok(proof); await new Promise(done => { setTimeout(done, 50); });
+    return Object.getOwnPropertyNames(window).filter(name => !window.__names.has(name) && window[name] === proof);
+  })).toEqual([]);
+  await expect(status).toContainText('Klucz pasuje');
+
+  // Wynik dla starego klucza, który przychodzi po wygenerowaniu nowego, nie może zostać na ekranie.
+  await page.evaluate(() => {
+    const vault = window.VildaVault, real = vault.regenerateRecoveryKey;
+    vault.regenerateRecoveryKey = async password => { await new Promise(done => { window.__go = done; }); return real.call(vault, password); };
+  });
+  await page.getByLabel('Potwierdź aktualnym hasłem konta').fill(HASLO);
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#regenRecoveryBtn').click();
+  await page.waitForFunction(() => window.__go);
+  await check(page, key);
+  await page.evaluate(() => window.__go());
+  await expect(page.locator('#regenRecoveryResult')).toHaveText(/^[A-Z0-9]{4}(-[A-Z0-9]{4}){5}$/);
+  await page.evaluate(() => window.__check.ok({}));
+  await expect(button).toBeEnabled();
+  await expect(status).toHaveText('Sprawdzenie niczego nie zmienia i nie wysyła klucza.');
+});
+
+test('ostrzeżenie odświeża się po powrocie do ukrytego panelu', async ({ page }) => {
+  await settings(page);
+  const advice = page.locator('#accountFileAdvice');
+  await expect(advice).toContainText('nie ma informacji o zapisanej kopii konta');
+  // Powłoka chowa panel, a kopię zapisuje w tym czasie inna strona.
+  await page.goto('/index.html', { waitUntil: 'load' });
+  await page.evaluate(() => {
+    const frame = document.createElement('iframe'); frame.id = 'panel'; frame.src = '/ustawienia.html'; frame.width = 1000; frame.height = 700;
+    frame.style.cssText = 'position:fixed;inset:0;z-index:99999'; document.body.append(frame);
+  });
+  const panel = page.frameLocator('#panel').locator('#accountFileAdvice');
+  await expect(panel).toContainText('nie ma informacji o zapisanej kopii konta');
+  await page.evaluate(() => { document.getElementById('panel').hidden = true; document.getElementById('panel').style.display = 'none'; });
+  await Promise.all([page.waitForEvent('download'), page.evaluate(() => window.VildaFileExport.exportVaultBackupToFile())]);
+  await expect(panel).not.toHaveAttribute('hidden', '');
+  await page.evaluate(() => { document.getElementById('panel').style.display = ''; });
+  await expect(panel).toHaveAttribute('hidden', '');
 });
 
 test('klucz z pierwszego urządzenia nie pasuje do profilu dodanego kodem', async ({ page }) => {

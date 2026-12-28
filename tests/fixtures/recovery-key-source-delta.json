@@ -1,78 +1,78 @@
 {
   "vilda_file_export.js": {
     "baseSHA256": "7534a5765f3806c1a92d97b90f43314ba237ffb1b0ca76d46a96c035b9e82896",
-    "integratedSHA256": "ff22c952c8a8e31bee9355d2b5d3442f91b005ad7c632a805c02322fcbc29c0d",
+    "integratedSHA256": "754f77762a3fc3be39c726816cef21ff8f004d9f85ba349f7edd77cc05d7a19e",
     "changes": [
       {
         "offset": 12126,
-        "before": "async function I(options, job) {",
-        "after": "// P-KLUCZ-OPISY: what this browser knows about the last account file. The salt is\n// written openly in every file; it only tells which recovery key opens that file.\nfunction accountFileRecord(envelope,filename) {\n  return {accountFileAtISO:new Date().toISOString(),accountFileName:filename||null,\n    accountFileKeyId:typeof envelope?.recoverySalt==='string' && envelope.recoverySalt || null};\n}\nasync function I(options, job) {"
+        "before": "",
+        "after": "// P-KLUCZ-OPISY: what this browser knows about the last account file. A key change and\n// an export never overlap, so every finished export opens with the current key.\nfunction accountFileRecord(filename) {\n  return {accountFileAtISO:new Date().toISOString(),accountFileName:filename||null,recoveryKeyChangedAtISO:null};\n}\n"
       },
       {
-        "offset": 12422,
-        "before": "const result=await deliverFile(job,options,filename,envelope,options.preferFolder!==false);\n  job.check();",
-        "after": "const result=await deliverFile(job,options,filename,envelope,options.preferFolder!==false);\n  const record=accountFileRecord(envelope,result.filename);\n  // The automatic copy saves this together with its own date, in one write.\n  if(options.record)Object.assign(options.record,record);\n  else try{await job.wait(A(job.account.userId,record,job));}\n  catch(error){B('Nie zapisano informacji o kopii: '+(error?.message||error));} // The file itself is complete.\n  job.check();"
+        "offset": 12514,
+        "before": "",
+        "after": "  const record=accountFileRecord(result.filename);\n  // The automatic copy saves this together with its own date, in one write.\n  if(options.record)Object.assign(options.record,record);\n  else try{await job.wait(A(job.account.userId,record,job));}\n  catch(error){B('Nie zapisano informacji o kopii: '+(error?.message||error));} // The file itself is complete.\n"
       },
       {
-        "offset": 12961,
-        "before": "lastSafeguardBackupAtISO:n.lastSafeguardBackupAtISO||null}}",
-        "after": "lastSafeguardBackupAtISO:n.lastSafeguardBackupAtISO||null,accountFileAtISO:n.accountFileAtISO||null,accountFileName:n.accountFileName||null,keyChanged:!!n.supersededKeyId&&(!n.accountFileKeyId||n.accountFileKeyId===n.supersededKeyId)}}"
+        "offset": 12679,
+        "before": "enabled:n.autoBackupEnabled!==!1,intervalMin:typeof n.autoBackupIntervalMin==\"number\"&&n.autoBackupIntervalMin>0?n.autoBackupIntervalMin:v,lastBackupAtISO:n.lastVaultBackupAtISO||null,lastBackupFilename:n.lastVaultBackupFilename||null,lastBackupMethod:n.lastVaultBackupMethod||null,lastSafeguardBackupAtISO:n.lastSafeguardBackupAtISO||null}",
+        "after": "enabled:n.autoBackupEnabled!==!1,intervalMin:typeof n.autoBackupIntervalMin==\"number\"&&n.autoBackupIntervalMin>0?n.autoBackupIntervalMin:v,lastBackupAtISO:n.lastVaultBackupAtISO||null,lastBackupFilename:n.lastVaultBackupFilename||null,lastBackupMethod:n.lastVaultBackupMethod||null,lastSafeguardBackupAtISO:n.lastSafeguardBackupAtISO||null,accountFileAtISO:n.accountFileAtISO||null,accountFileName:n.accountFileName||null,keyChanged:!!n.recoveryKeyChangedAtISO}"
       },
       {
-        "offset": 14448,
-        "before": "lastBackupMethod:t.lastBackupMethod,sinceLastMs:s",
-        "after": "lastBackupMethod:t.lastBackupMethod,accountFileAtISO:t.accountFileAtISO,accountFileName:t.accountFileName,keyChanged:t.keyChanged,sinceLastMs:s"
+        "offset": 14285,
+        "before": "enabled:t.enabled,effectivelyEnabled:t.enabled&&!l,cloudOnly:l,intervalMin:t.intervalMin,lastBackupAtISO:t.lastBackupAtISO,lastBackupFilename:t.lastBackupFilename,lastBackupMethod:t.lastBackupMethod,sinceLastMs:s,nextDueMs:p,throttled:s!=null&&s<c}",
+        "after": "enabled:t.enabled,effectivelyEnabled:t.enabled&&!l,cloudOnly:l,intervalMin:t.intervalMin,lastBackupAtISO:t.lastBackupAtISO,lastBackupFilename:t.lastBackupFilename,lastBackupMethod:t.lastBackupMethod,accountFileAtISO:t.accountFileAtISO,accountFileName:t.accountFileName,keyChanged:t.keyChanged,sinceLastMs:s,nextDueMs:p,throttled:s!=null&&s<c}"
       },
       {
-        "offset": 16883,
-        "before": "const result=await authorizedAccountExport({filename:_(account.label)},job);",
-        "after": "const record={}, result=await authorizedAccountExport({filename:_(account.label),record},job);"
+        "offset": 16881,
+        "before": "  const result=await authorizedAccountExport({filename:_(account.label)}",
+        "after": "  const record={}, result=await authorizedAccountExport({filename:_(account.label),record}"
       },
       {
-        "offset": 17033,
-        "before": "const prefsUpdate={lastVaultBackupAtISO:now,",
-        "after": "const prefsUpdate={...record,lastVaultBackupAtISO:now,"
+        "offset": 17052,
+        "before": "lastVaultBackupAtISO:now,lastVaultBackupFilename:result.filename,lastVaultBackupMethod:result.method}",
+        "after": "...record,lastVaultBackupAtISO:now,lastVaultBackupFilename:result.filename,lastVaultBackupMethod:result.method}"
       },
       {
         "offset": 27155,
-        "before": "async function authorizedAccountExport(options,job){",
-        "after": "// After a new recovery key the last file still needs the previous one. The queue\n// makes the note wait for an export already in progress.\nfunction noteRecoveryKeyChanged() {\n  return runFileExport(async job=>{\n    const prefs=await job.wait(f().getPrefs(job.account.userId))||{};\n    await job.wait(A(job.account.userId,{supersededKeyId:prefs.accountFileKeyId||'unknown'},job));\n  });\n}\n// 'key-changed', 'no-file', 'old-file', 'cloud-only-copy' or null. Decrypts the\n// patient headers, so only Settings asks for it.\nasync function getAccountFileAdvice() {\n  const vault=u(), userId=vault?.isUnlocked() && vault.getCurrentUser()?.userId;\n  if(!userId || /^eph[:-]/.test(userId))return null;\n  const status=await ue();\n  if(!status || status.supported===false || status.cloudOnly)return null;\n  const patients=await vault.listPatients();\n  if(!Bkr_tenSam(userId) || !patients.length)return null;\n  if(status.keyChanged)return 'key-changed';\n  const time=value=>Date.parse(value)||0;\n  const last=Math.max(time(status.accountFileAtISO),time(status.lastBackupAtISO));\n  if(status.cloud && status.cloud.state!=='missing')return last ? null : 'cloud-only-copy';\n  if(!last)return 'no-file';\n  const changed=patients.reduce((newest,patient)=>Math.max(newest,time(patient.lastSavedAtISO)),0);\n  return Date.now()-last>R && changed>last ? 'old-file' : null;\n}\nasync function authorizedAccountExport(options,job){"
+        "before": "",
+        "after": "// After a new recovery key the last file still needs the previous one. The note is\n// saved before the change, so a lock or a closed page cannot lose it. The export\n// queue keeps files made with the old key from clearing it.\nfunction changeRecoveryKey(change) {\n  return runFileExport(async job=>{\n    const userId=job.account.userId;\n    let previous=null;\n    try {\n      previous=(await job.wait(f().getPrefs(userId)))?.recoveryKeyChangedAtISO||null;\n      await job.wait(A(userId,{recoveryKeyChangedAtISO:new Date().toISOString()},job));\n    } catch(error) {job.check();B('Nie zapisano informacji o zmianie klucza: '+(error?.message||error));}\n    job.check();\n    try{return await change();}\n    catch(error) {\n      // SESSION_CHANGED can follow a completed change, so the note stays.\n      if(error?.code!=='SESSION_CHANGED')try{await A(userId,{recoveryKeyChangedAtISO:previous},job);}catch{/* The next export clears it. */}\n      throw error;\n    }\n  });\n}\n// 'key-changed', 'no-file', 'old-file', 'cloud-only-copy' or null. Decrypts the\n// patient headers, so only Settings asks for it.\nasync function getAccountFileAdvice() {\n  const vault=u(), userId=vault?.isUnlocked() && vault.getCurrentUser()?.userId;\n  if(!userId || /^eph[:-]/.test(userId))return null;\n  const status=await ue();\n  if(!status || status.supported===false || status.cloudOnly)return null;\n  const patients=[...await vault.listPatients(),...await vault.listExternalPatients()];\n  if(!Bkr_tenSam(userId) || !patients.length)return null;\n  const time=value=>Date.parse(value)||0;\n  const last=Math.max(time(status.accountFileAtISO),time(status.lastBackupAtISO));\n  if(status.keyChanged && last)return 'key-changed';\n  if(status.cloud && status.cloud.state!=='missing')return last ? null : 'cloud-only-copy';\n  if(!last)return 'no-file';\n  const changed=patients.reduce((newest,patient)=>Math.max(newest,time(patient.lastSavedAtISO)),0);\n  return Date.now()-last>R && changed>last ? 'old-file' : null;\n}\n"
       },
       {
-        "offset": 28542,
-        "before": "getAutoBackupStatus:ue,",
-        "after": "getAutoBackupStatus:ue,getAccountFileAdvice,noteRecoveryKeyChanged,"
+        "offset": 28135,
+        "before": "__vildaFileExport:!0,VERSION:q,STEP:X,SUPPORTS_FSA:y,DB_NAME:U,setStorageAdapter:te,requestFolderHandle:T,setFolderForCurrentUser:ne,clearFolderForCurrentUser:re,getFolderInfoForCurrentUser:ae,exportPatient:ce,exportVaultBackupToFile:I,buildFilename:L,buildVaultBackupFilename:C,buildVaultBackupFilenameStable:_,onExport:$,bindToVault:O,tryAutoVaultBackup:K,setAutoBackupEnabled:se,setAutoBackupInterval:ie,getAutoBackupStatus:ue,AUTO_VAULT_BACKUP_DEFAULT_INTERVAL_MIN:v}",
+        "after": "__vildaFileExport:!0,VERSION:q,STEP:X,SUPPORTS_FSA:y,DB_NAME:U,setStorageAdapter:te,requestFolderHandle:T,setFolderForCurrentUser:ne,clearFolderForCurrentUser:re,getFolderInfoForCurrentUser:ae,exportPatient:ce,exportVaultBackupToFile:I,buildFilename:L,buildVaultBackupFilename:C,buildVaultBackupFilenameStable:_,onExport:$,bindToVault:O,tryAutoVaultBackup:K,setAutoBackupEnabled:se,setAutoBackupInterval:ie,getAutoBackupStatus:ue,getAccountFileAdvice,changeRecoveryKey,AUTO_VAULT_BACKUP_DEFAULT_INTERVAL_MIN:v}"
       }
     ]
   },
   "inline_ustawienia_04.js": {
     "baseSHA256": "e3fbcc08d66ffc912e489030d827bfcc126fc5504e5065ef93d09bbbef6a5497",
-    "integratedSHA256": "44088422bd3def773d289993c616ec06cec856a291aa59d995c44c485096aba0",
+    "integratedSHA256": "59fe83a7342fb3ecf806e832e7a9c39b0b67f0ab4eacab1e4a3d74a241cc1e96",
     "changes": [
       {
         "offset": 6912,
-        "before": "async function re(){const t=window.VildaFileExport",
-        "after": "// P-KLUCZ-OPISY: a missing or outdated account file, and a file that needs the previous key.\nconst accountFileAdvice=n(\"accountFileAdvice\"),accountFileAdviceText=n(\"accountFileAdviceText\"),accountFileAdviceBtn=n(\"accountFileAdviceBtn\");\nconst accountFileAdviceTexts={\n  \"key-changed\":\"\\u26A0\\uFE0F Ostatnia zapisana tu kopia mog\\u0142a powsta\\u0107 przed zmian\\u0105 klucza odzyskiwania. Zapisz now\\u0105 kopi\\u0119. Poprzedni klucz zachowaj do starszych plik\\u00F3w.\",\n  \"no-file\":\"\\u26A0\\uFE0F Na tym urz\\u0105dzeniu nie ma informacji o zapisanej kopii konta. Zapisz kopi\\u0119 i trzymaj j\\u0105 poza tym urz\\u0105dzeniem.\",\n  \"old-file\":\"\\u26A0\\uFE0F Ostatnia kopia konta ma ponad 7 dni, a od tego czasu zapisano zmiany u pacjent\\u00F3w. Zapisz now\\u0105 kopi\\u0119.\",\n  \"cloud-only-copy\":\"Dane s\\u0105 w chmurze, ale na tym urz\\u0105dzeniu nie ma informacji o pliku kopii konta. Klucz odzyskiwania nie otworzy danych z chmury. Otworzy plik kopii, je\\u015Bli go zapiszesz.\",\n};\nlet accountFileAdviceRun=0;\nasync function refreshAccountFileAdvice(){\n  const run=++accountFileAdviceRun,vault=window.VildaVault,api=window.VildaFileExport;\n  if(!accountFileAdvice)return;\n  if(!vault?.isUnlocked?.()||typeof api?.getAccountFileAdvice!=\"function\"){accountFileAdvice.hidden=true;return;}\n  let kind,text;\n  try{kind=await api.getAccountFileAdvice();text=accountFileAdviceTexts[kind];}\n  catch{text=\"Nie uda\\u0142o si\\u0119 sprawdzi\\u0107, czy na tym urz\\u0105dzeniu jest \\u015Bwie\\u017Ca kopia konta.\";}\n  if(run!==accountFileAdviceRun)return;\n  accountFileAdvice.hidden=!text||!vault.isUnlocked();\n  e(accountFileAdviceText,text||\"\");\n}\nasync function saveAccountFile(button,status){\n  const label=button.textContent;button.disabled=true;button.textContent=\"Zapisuj\\u0119...\";\n  try{const saved=await window.VildaFileExport.exportVaultBackupToFile();e(status,\"\\u2713 Zapisano kopi\\u0119: \"+(saved.filename||\"plik\")+(saved.method===\"fsa\"?\" w wybranym folderze.\":\" w folderze Pobrane.\"));}\n  catch(error){e(status,\"Nie uda\\u0142o si\\u0119 zapisa\\u0107 kopii: \"+(error?.message||error));}\n  finally{button.disabled=false;button.textContent=label;void refreshAccountFileAdvice();void re();}\n}\naccountFileAdviceBtn?.addEventListener(\"click\",()=>saveAccountFile(accountFileAdviceBtn,n(\"vaultBackupStatus\")));\nwindow.VildaVault?.onUnlock?.(refreshAccountFileAdvice);window.VildaVault?.onLock?.(refreshAccountFileAdvice);\nwindow.VildaFileExport?.onExport?.(()=>setTimeout(refreshAccountFileAdvice,300)); // After the date is saved.\nn(\"settings-section-backup\")?.addEventListener(\"toggle\",refreshAccountFileAdvice);\nsetTimeout(refreshAccountFileAdvice,300);setTimeout(refreshAccountFileAdvice,1600);\nasync function re(){const t=window.VildaFileExport"
+        "before": "",
+        "after": "// P-KLUCZ-OPISY: a missing or outdated account file, and a file that needs the previous key.\nconst accountFileAdvice=n(\"accountFileAdvice\"),accountFileAdviceText=n(\"accountFileAdviceText\"),accountFileAdviceBtn=n(\"accountFileAdviceBtn\");\nconst accountFileAdviceTexts={\n  \"key-changed\":\"\\u26A0\\uFE0F Ostatnia zapisana tu kopia mog\\u0142a powsta\\u0107 przed zmian\\u0105 klucza odzyskiwania. Zapisz now\\u0105 kopi\\u0119. Poprzedni klucz zachowaj do starszych plik\\u00F3w.\",\n  \"no-file\":\"\\u26A0\\uFE0F Na tym urz\\u0105dzeniu nie ma informacji o zapisanej kopii konta. Zapisz kopi\\u0119 i trzymaj j\\u0105 poza tym urz\\u0105dzeniem.\",\n  \"old-file\":\"\\u26A0\\uFE0F Ostatnia kopia konta ma ponad 7 dni, a od tego czasu zapisano zmiany u pacjent\\u00F3w. Zapisz now\\u0105 kopi\\u0119.\",\n  \"cloud-only-copy\":\"Dane s\\u0105 w chmurze, ale na tym urz\\u0105dzeniu nie ma informacji o pliku kopii konta. Klucz odzyskiwania nie otworzy danych z chmury. Otworzy plik kopii, je\\u015Bli go zapiszesz.\",\n};\nlet accountFileAdviceRun=0;\nasync function refreshAccountFileAdvice(){\n  const run=++accountFileAdviceRun,vault=window.VildaVault,api=window.VildaFileExport;\n  if(!accountFileAdvice)return;\n  if(!vault?.isUnlocked?.()||typeof api?.getAccountFileAdvice!=\"function\"){accountFileAdvice.hidden=true;return;}\n  let kind,text;\n  try{kind=await api.getAccountFileAdvice();text=accountFileAdviceTexts[kind];}\n  catch{text=\"Nie uda\\u0142o si\\u0119 sprawdzi\\u0107, czy na tym urz\\u0105dzeniu jest \\u015Bwie\\u017Ca kopia konta.\";}\n  if(run!==accountFileAdviceRun)return;\n  accountFileAdvice.hidden=!text||!vault.isUnlocked();\n  e(accountFileAdviceText,text||\"\");\n}\nasync function saveAccountFile(button,status){\n  const label=button.textContent;button.disabled=true;button.textContent=\"Zapisuj\\u0119...\";\n  try{const saved=await window.VildaFileExport.exportVaultBackupToFile();const file=saved.filename||\"plik\";e(status,saved.method===\"fsa\"?\"\\u2713 Zapisano kopi\\u0119: \"+file+\" w wybranym folderze.\":\"Przekazano kopi\\u0119 do pobrania: \"+file+\". Sprawd\\u017A, czy plik zosta\\u0142 zapisany.\");}\n  catch(error){e(status,\"Nie uda\\u0142o si\\u0119 zapisa\\u0107 kopii: \"+(error?.message||error));}\n  finally{button.disabled=false;button.textContent=label;void refreshAccountFileAdvice();void re();}\n}\naccountFileAdviceBtn?.addEventListener(\"click\",()=>saveAccountFile(accountFileAdviceBtn,n(\"vaultBackupStatus\")));\nwindow.VildaVault?.onUnlock?.(refreshAccountFileAdvice);window.VildaVault?.onLock?.(refreshAccountFileAdvice);\nwindow.VildaFileExport?.onExport?.(()=>setTimeout(refreshAccountFileAdvice,300)); // After the date is saved.\nn(\"settings-section-backup\")?.addEventListener(\"toggle\",refreshAccountFileAdvice);\nsetTimeout(refreshAccountFileAdvice,300);setTimeout(refreshAccountFileAdvice,1600);\n// The app shell keeps this page alive while hidden, and other pages also save copies.\nfunction refreshOnReturn(){void refreshAccountFileAdvice();void re();}\nif(typeof IntersectionObserver===\"function\")new IntersectionObserver(entries=>{if(entries.at(-1).isIntersecting)refreshOnReturn();}).observe(document.body);\ndocument.addEventListener(\"visibilitychange\",()=>{if(!document.hidden)refreshOnReturn();});\n"
       },
       {
         "offset": 7668,
-        "before": "const d=i.lastBackupAtISO?\"Ostatni backup: \"+zt(i.lastBackupAtISO)+(i.lastBackupFilename?\" \\xB7 plik: \"+i.lastBackupFilename:\"\"):\"Ostatni backup: nigdy\"",
-        "after": "const manual=Date.parse(i.accountFileAtISO)>(Date.parse(i.lastBackupAtISO)||0),lastFile=manual?i.accountFileAtISO:i.lastBackupAtISO,lastName=manual?i.accountFileName:i.lastBackupFilename,d=lastFile?\"Ostatni backup: \"+zt(lastFile)+(lastName?\" \\xB7 plik: \"+lastName:\"\"):\"Ostatni backup: brak informacji na tym urz\\u0105dzeniu\""
+        "before": "const d=i.lastBackupAtISO?\"Ostatni backup: \"+zt(i.lastBackupAtISO)+(i.lastBackupFilename?\" \\xB7 plik: \"+i.lastBackupFilename:\"\"):\"Ostatni backup: nigdy\",cloudSkips=i.cloud&&!i.cloud.hasFolder&&i.cloud.state!==\"missing\",u=cloudSkips||!i.enabled?\"\":i.nextDueMs>0?\" \\xB7 nast\\u0119pny mo\\u017Cliwy za \"+Math.ceil(i.nextDueMs/6e4)+\" min\":\" \\xB7 gotowy do wykonania przy najbli\\u017Cszym zapisie pacjenta\";",
+        "after": "const manual=Date.parse(i.accountFileAtISO)>(Date.parse(i.lastBackupAtISO)||0),lastFile=manual?i.accountFileAtISO:i.lastBackupAtISO,lastName=manual?i.accountFileName:i.lastBackupFilename,d=lastFile?\"Ostatni backup: \"+zt(lastFile)+(lastName?\" \\xB7 plik: \"+lastName:\"\"):\"Ostatni backup: brak informacji na tym urz\\u0105dzeniu\",cloudSkips=i.cloud&&!i.cloud.hasFolder&&i.cloud.state!==\"missing\",u=cloudSkips||!i.enabled?\"\":i.nextDueMs>0?\" \\xB7 nast\\u0119pny mo\\u017Cliwy za \"+Math.ceil(i.nextDueMs/6e4)+\" min\":\" \\xB7 gotowy do wykonania przy najbli\\u017Cszym zapisie pacjenta\";"
       },
       {
-        "offset": 43058,
-        "before": "hideRecoveryResult();if(De)e(De,\"\");}\nwindow.VildaVault?.onLock",
-        "after": "hideRecoveryResult();if(De)e(De,\"\");clearKeyCheck();}\n// P-KLUCZ-OPISY: compares a written key with this device without logging in or changing anything.\nconst checkKeyInput=n(\"checkRecoveryKeyInput\"),checkKeyBtn=n(\"checkRecoveryKeyBtn\"),checkKeyStatus=n(\"checkRecoveryKeyStatus\"),newKeyBackupBtn=n(\"regenRecoveryBackupBtn\"),newKeyBackup=n(\"regenRecoveryBackup\");\nconst checkKeyHint=checkKeyStatus?.textContent;\nlet keyCheckRun=0;\nfunction clearKeyCheck(){keyCheckRun++;if(checkKeyInput)checkKeyInput.value=\"\";if(checkKeyStatus)e(checkKeyStatus,checkKeyHint);if(newKeyBackup)newKeyBackup.hidden=true;}\ncheckKeyBtn?.addEventListener(\"click\",async()=>{\n  const vault=window.VildaVault,key=checkKeyInput.value.trim();\n  if(!vault?.isUnlocked()){e(checkKeyStatus,\"Zaloguj si\\u0119, aby sprawdzi\\u0107 klucz.\");return;}\n  if(!window.VildaCrypto?.isValidRecoveryKeyShape(key)){e(checkKeyStatus,\"Klucz ma nieprawid\\u0142owy format. Powinien mie\\u0107 24 znaki w 6 grupach po 4.\");checkKeyInput.focus();return;}\n  const run=++keyCheckRun;checkKeyInput.value=\"\";checkKeyBtn.disabled=true;e(checkKeyStatus,\"Sprawdzam...\");\n  let text;\n  try{\n    // The confirmation this returns could authorise a password reset, so it is not kept.\n    await vault.confirmCredentialOperation(\"reset-password\",{recoveryKey:key});\n    text=\"\\u2713 Klucz pasuje do konta na tym urz\\u0105dzeniu.\";\n  }catch(error){\n    text=error?.code===\"ACCOUNT_RECOVERY_INVALID\"?\"Ten klucz nie pasuje do konta na tym urz\\u0105dzeniu. Mo\\u017Ce otwiera\\u0107 starsze pliki kopii albo konto na innym urz\\u0105dzeniu, wi\\u0119c go nie wyrzucaj. Je\\u015Bli nie masz pasuj\\u0105cego klucza, wygeneruj tu nowy i zapisz now\\u0105 kopi\\u0119 konta.\"\n      :\"Nie uda\\u0142o si\\u0119 sprawdzi\\u0107 klucza: \"+(error?.message||error);\n  }finally{checkKeyBtn.disabled=false;}\n  if(run===keyCheckRun)e(checkKeyStatus,text);\n});\nnewKeyBackupBtn?.addEventListener(\"click\",()=>saveAccountFile(newKeyBackupBtn,De));\n// Runs after the new key is on the screen. A failure here must never hide that key.\nasync function afterNewRecoveryKey(){\n  const api=window.VildaFileExport;\n  try{await api.noteRecoveryKeyChanged();}catch{/* The key check still detects the difference. */}\n  try{\n    const status=await api.getAutoBackupStatus();\n    if($e?.textContent&&status&&status.supported!==false&&!status.cloudOnly){\n      e(De,\"\\u2713 Nowy klucz jest powy\\u017Cej. Zapisz go, a potem zapisz now\\u0105 kopi\\u0119 konta. Wcze\\u015Bniejsze pliki otwiera tylko poprzedni klucz albo has\\u0142o z dnia ich utworzenia.\");\n      if(newKeyBackup)newKeyBackup.hidden=false;\n    }\n  }catch{/* The basic message stays. */}\n  void refreshAccountFileAdvice();\n}\nwindow.VildaVault?.onLock"
+        "offset": 43094,
+        "before": "",
+        "after": "clearKeyCheck();}\n// P-KLUCZ-OPISY: compares a written key with this device without logging in or changing anything.\nconst checkKeyInput=n(\"checkRecoveryKeyInput\"),checkKeyBtn=n(\"checkRecoveryKeyBtn\"),checkKeyStatus=n(\"checkRecoveryKeyStatus\"),newKeyBackupBtn=n(\"regenRecoveryBackupBtn\"),newKeyBackup=n(\"regenRecoveryBackup\");\nconst checkKeyHint=checkKeyStatus?.textContent;\nlet keyCheckRun=0;\nfunction clearKeyCheck(){keyCheckRun++;if(checkKeyInput)checkKeyInput.value=\"\";if(checkKeyStatus)e(checkKeyStatus,checkKeyHint);if(newKeyBackup)newKeyBackup.hidden=true;}\ncheckKeyBtn?.addEventListener(\"click\",async()=>{\n  const vault=window.VildaVault,key=checkKeyInput.value.trim();\n  if(!vault?.isUnlocked()){e(checkKeyStatus,\"Zaloguj si\\u0119, aby sprawdzi\\u0107 klucz.\");return;}\n  if(!window.VildaCrypto?.isValidRecoveryKeyShape(key)){e(checkKeyStatus,\"Klucz ma nieprawid\\u0142owy format. Powinien mie\\u0107 24 znaki w 6 grupach po 4.\");checkKeyInput.focus();return;}\n  const run=++keyCheckRun;checkKeyInput.value=\"\";checkKeyBtn.disabled=true;e(checkKeyStatus,\"Sprawdzam...\");\n  let text;\n  try{\n    // The confirmation this returns could authorise a password reset, so it is not kept.\n    await vault.confirmCredentialOperation(\"reset-password\",{recoveryKey:key});\n    text=\"\\u2713 Klucz pasuje do konta na tym urz\\u0105dzeniu.\";\n  }catch(error){\n    text=error?.code===\"ACCOUNT_RECOVERY_INVALID\"?\"Ten klucz nie pasuje do konta na tym urz\\u0105dzeniu. Mo\\u017Ce otwiera\\u0107 starsze pliki kopii albo konto na innym urz\\u0105dzeniu, wi\\u0119c go nie wyrzucaj. Je\\u015Bli nie masz pasuj\\u0105cego klucza, wygeneruj tu nowy. Je\\u015Bli zapisujesz pliki kopii konta, zapisz potem now\\u0105 kopi\\u0119.\"\n      :\"Nie uda\\u0142o si\\u0119 sprawdzi\\u0107 klucza: \"+(error?.message||error);\n  }finally{checkKeyBtn.disabled=false;}\n  if(run!==keyCheckRun)return;\n  e(checkKeyStatus,text);\n  if(document.activeElement===document.body)checkKeyBtn.focus(); // A disabled button loses focus.\n});\nnewKeyBackupBtn?.addEventListener(\"click\",()=>saveAccountFile(newKeyBackupBtn,De));\n// A problem with the backup note must not stop the key change or hide the new key.\nasync function changeKeyWithNote(change){\n  let started=false;\n  const run=()=>{started=true;return change();};\n  try{return await window.VildaFileExport.changeRecoveryKey(run);}\n  catch(error){if(started||error?.code===\"FILE_EXPORT_SESSION_CHANGED\")throw error;return run();}\n}\n// Runs after the new key is on the screen.\nasync function afterNewRecoveryKey(){\n  const api=window.VildaFileExport;\n  try{\n    const status=await api.getAutoBackupStatus();\n    if($e?.textContent&&status&&status.supported!==false&&!status.cloudOnly){\n      e(De,\"\\u2713 Nowy klucz jest powy\\u017Cej. Zapisz go, a potem zapisz now\\u0105 kopi\\u0119 konta. Wcze\\u015Bniejsze pliki otwiera tylko poprzedni klucz albo has\\u0142o z dnia ich utworzenia.\");\n      if(newKeyBackup)newKeyBackup.hidden=false;\n    }\n  }catch{/* The basic message stays. */}\n  void refreshAccountFileAdvice();\n"
       },
       {
-        "offset": 43913,
-        "before": "[ke,le,Ae,Oe,recoveryPassword].forEach(function(i){i&&(i.disabled=!0)});return}",
-        "after": "[ke,le,Ae,Oe,recoveryPassword,checkKeyInput,checkKeyBtn].forEach(function(i){i&&(i.disabled=!0)});return}"
+        "offset": 43911,
+        "before": "),[ke,le,Ae,Oe,recoveryPassword].forEach(function(i){",
+        "after": "),[ke,le,Ae,Oe,recoveryPassword,checkKeyInput,checkKeyBtn].forEach(function(i){"
       },
       {
-        "offset": 44126,
-        "before": "[ke,le,Ae,Oe,recoveryPassword].forEach(function(i){i&&(i.disabled=!1)});",
-        "after": "[ke,le,Ae,Oe,recoveryPassword,checkKeyInput,checkKeyBtn].forEach(function(i){i&&(i.disabled=!1)});"
+        "offset": 44124,
+        "before": "),[ke,le,Ae,Oe,recoveryPassword].forEach(function(i){",
+        "after": "),[ke,le,Ae,Oe,recoveryPassword,checkKeyInput,checkKeyBtn].forEach(function(i){"
       },
       {
         "offset": 44231,
@@ -80,24 +80,24 @@
         "after": "for(const field of [$,ze,ke,le,Ae,recoveryPassword,checkKeyInput,checkKeyBtn])if(field)field.disabled=true;"
       },
       {
-        "offset": 45967,
-        "before": "Stary klucz przestanie otwiera\\u0107 ten profil.\"",
-        "after": "Stary klucz przestanie otwiera\\u0107 konto na tym urz\\u0105dzeniu, ale nadal b\\u0119dzie potrzebny do wcze\\u015Bniejszych plik\\u00F3w kopii.\""
+        "offset": 44924,
+        "before": "await t.changePassword(ke.value,le.value),e(oe,\"\\u2713 Has\\u0142o zmienione dla ca\\u0142ego konta. Na pozosta\\u0142ych urz\\u0105dzeniach zacznie obowi\\u0105zywa\\u0107 po ich najbli\\u017Cszej synchronizacji \\u2014 urz\\u0105dzenie bez sieci do tego czasu otworzy si\\u0119 starym has\\u0142em. Uwaga: urz\\u0105dzenie z zapami\\u0119tan\\u0105 sesj\\u0105 lub logowaniem biometrycznym nie potrzebuje has\\u0142a \\u2014 aby odci\\u0105\\u0107 dost\\u0119p, u\\u017Cyj \\u201EWyloguj wszystkie urz\\u0105dzenia\\u201D.\"),ke.value=le.value=Ae.value=\"\"}",
+        "after": "await t.changePassword(ke.value,le.value),e(oe,\"\\u2713 Has\\u0142o zmienione dla ca\\u0142ego konta. Na pozosta\\u0142ych urz\\u0105dzeniach zacznie obowi\\u0105zywa\\u0107 po ich najbli\\u017Cszej synchronizacji \\u2014 urz\\u0105dzenie bez sieci do tego czasu otworzy si\\u0119 starym has\\u0142em. Uwaga: urz\\u0105dzenie z zapami\\u0119tan\\u0105 sesj\\u0105 lub logowaniem biometrycznym nie potrzebuje has\\u0142a. \\u201EWyloguj wszystkie urz\\u0105dzenia\\u201D od\\u0142\\u0105czy je od synchronizacji, ale nie usunie danych, kt\\u00F3re ju\\u017C ma.\"),ke.value=le.value=Ae.value=\"\"}"
       },
       {
-        "offset": 46059,
-        "before": "hideRecoveryResult();try{const o=await t.regenerateRecoveryKey",
-        "after": "hideRecoveryResult(),clearKeyCheck();try{const o=await t.regenerateRecoveryKey"
+        "offset": 45896,
+        "before": "if(confirm(\"Wygenerowa\\u0107 nowy klucz odzyskiwania dla tego profilu? Stary klucz przestanie otwiera\\u0107 ten profil.\")){ze.disabled=!0,e(De,\"Generuj\\u0119...\"),hideRecoveryResult();",
+        "after": "if(confirm(\"Wygenerowa\\u0107 nowy klucz odzyskiwania dla tego profilu? Stary klucz przestanie otwiera\\u0107 konto na tym urz\\u0105dzeniu, ale nadal b\\u0119dzie potrzebny do wcze\\u015Bniejszych plik\\u00F3w kopii.\")){ze.disabled=!0,e(De,\"Generuj\\u0119...\"),hideRecoveryResult(),clearKeyCheck();"
       },
       {
-        "offset": 46200,
-        "before": "e(De,\"\\u2713 Nowy klucz odzyskiwania wygenerowany. Zapisz go w bezpiecznym miejscu \\u2014 kopia powy\\u017Cej.\")",
-        "after": "e(De,\"\\u2713 Nowy klucz jest powy\\u017Cej. Zapisz go w bezpiecznym miejscu.\"),void afterNewRecoveryKey()"
+        "offset": 46084,
+        "before": "const o=await t.regenerateRecoveryKey(recoveryPassword.value);$e.textContent=o.recoveryKey,$e.style.display=\"block\",e(De,\"\\u2713 Nowy klucz odzyskiwania wygenerowany. Zapisz go w bezpiecznym miejscu \\u2014 kopia powy\\u017Cej.\")}",
+        "after": "const password=recoveryPassword.value,o=await changeKeyWithNote(()=>t.regenerateRecoveryKey(password));clearKeyCheck();$e.textContent=o.recoveryKey,$e.style.display=\"block\",e(De,\"\\u2713 Nowy klucz jest powy\\u017Cej. Zapisz go w bezpiecznym miejscu.\"),void afterNewRecoveryKey()}"
       },
       {
         "offset": 46321,
-        "before": "e(De,\"Nie uda\\u0142o si\\u0119 wygenerowa\\u0107 klucza: \"",
-        "after": "e(De,o?.code===\"SESSION_CHANGED\"?\"Klucz m\\u00F3g\\u0142 zosta\\u0107 zmieniony. Zaloguj si\\u0119 has\\u0142em i wygeneruj go ponownie.\":\"Nie uda\\u0142o si\\u0119 wygenerowa\\u0107 klucza: \""
+        "before": "e(De,\"Nie uda\\u0142o si\\u0119 wygenerowa\\u0107 klucza: \"+(o&&o.message?o.message:o))}",
+        "after": "e(De,o?.code===\"SESSION_CHANGED\"?\"Klucz m\\u00F3g\\u0142 zosta\\u0107 zmieniony. Zaloguj si\\u0119 has\\u0142em i wygeneruj go ponownie.\":o?.code===\"FILE_EXPORT_SESSION_CHANGED\"?\"Klucz nie zosta\\u0142 zmieniony, bo sesja konta si\\u0119 zako\\u0144czy\\u0142a. Zaloguj si\\u0119 i spr\\u00F3buj ponownie.\":\"Nie uda\\u0142o si\\u0119 wygenerowa\\u0107 klucza: \"+(o&&o.message?o.message:o))}"
       },
       {
         "offset": 46764,

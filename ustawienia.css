@@ -596,6 +596,12 @@ html:has(#settings-section-account:target) body {
   margin-top: var(--space-0-55)
 }
 
+.settings-key-input {
+  width: 100%;
+  box-sizing: border-box;
+  resize: none;
+}
+
 .settings-spojnosc-lista {
   margin: 0 0 var(--space-1);
   padding-left: var(--space-1-25);

@@ -127,11 +127,10 @@ function E(){const e=u();try{return!!(e&&typeof e.isCloudOnlyMode=="function"&&e
   const result=await deliverFile(job,options,filename,envelope);
   job.check();S(Object.assign({patientId},result));return result;
 }
-// P-KLUCZ-OPISY: what this browser knows about the last account file. The salt is
-// written openly in every file; it only tells which recovery key opens that file.
-function accountFileRecord(envelope,filename) {
-  return {accountFileAtISO:new Date().toISOString(),accountFileName:filename||null,
-    accountFileKeyId:typeof envelope?.recoverySalt==='string' && envelope.recoverySalt || null};
+// P-KLUCZ-OPISY: what this browser knows about the last account file. A key change and
+// an export never overlap, so every finished export opens with the current key.
+function accountFileRecord(filename) {
+  return {accountFileAtISO:new Date().toISOString(),accountFileName:filename||null,recoveryKeyChangedAtISO:null};
 }
 async function I(options, job) {
   if(E())throw H();
@@ -140,14 +139,14 @@ async function I(options, job) {
   const label=options.labelOverride?.trim() || job.account.label || 'konto';
   const filename=typeof options.filename==='string' && options.filename || C(label);
   const result=await deliverFile(job,options,filename,envelope,options.preferFolder!==false);
-  const record=accountFileRecord(envelope,result.filename);
+  const record=accountFileRecord(result.filename);
   // The automatic copy saves this together with its own date, in one write.
   if(options.record)Object.assign(options.record,record);
   else try{await job.wait(A(job.account.userId,record,job));}
   catch(error){B('Nie zapisano informacji o kopii: '+(error?.message||error));} // The file itself is complete.
   job.check();S(Object.assign({kind:'vault-backup',userId:job.account.userId},result));return result;
 }
-async function F(e){const n=await f().getPrefs(e)||{};return{enabled:n.autoBackupEnabled!==!1,intervalMin:typeof n.autoBackupIntervalMin=="number"&&n.autoBackupIntervalMin>0?n.autoBackupIntervalMin:v,lastBackupAtISO:n.lastVaultBackupAtISO||null,lastBackupFilename:n.lastVaultBackupFilename||null,lastBackupMethod:n.lastVaultBackupMethod||null,lastSafeguardBackupAtISO:n.lastSafeguardBackupAtISO||null,accountFileAtISO:n.accountFileAtISO||null,accountFileName:n.accountFileName||null,keyChanged:!!n.supersededKeyId&&(!n.accountFileKeyId||n.accountFileKeyId===n.supersededKeyId)}}async function A(userId,changes,job) {
+async function F(e){const n=await f().getPrefs(e)||{};return{enabled:n.autoBackupEnabled!==!1,intervalMin:typeof n.autoBackupIntervalMin=="number"&&n.autoBackupIntervalMin>0?n.autoBackupIntervalMin:v,lastBackupAtISO:n.lastVaultBackupAtISO||null,lastBackupFilename:n.lastVaultBackupFilename||null,lastBackupMethod:n.lastVaultBackupMethod||null,lastSafeguardBackupAtISO:n.lastSafeguardBackupAtISO||null,accountFileAtISO:n.accountFileAtISO||null,accountFileName:n.accountFileName||null,keyChanged:!!n.recoveryKeyChangedAtISO}}async function A(userId,changes,job) {
   const prefs=await f().getPrefs(userId)||{};
   job?.check();
   const next=Object.assign({},prefs,changes);
@@ -388,12 +387,24 @@ K = async function (options) {
     job.check();return ClinicalBackupOriginalAuto(options||{},job);
   });
 };
-// After a new recovery key the last file still needs the previous one. The queue
-// makes the note wait for an export already in progress.
-function noteRecoveryKeyChanged() {
+// After a new recovery key the last file still needs the previous one. The note is
+// saved before the change, so a lock or a closed page cannot lose it. The export
+// queue keeps files made with the old key from clearing it.
+function changeRecoveryKey(change) {
   return runFileExport(async job=>{
-    const prefs=await job.wait(f().getPrefs(job.account.userId))||{};
-    await job.wait(A(job.account.userId,{supersededKeyId:prefs.accountFileKeyId||'unknown'},job));
+    const userId=job.account.userId;
+    let previous=null;
+    try {
+      previous=(await job.wait(f().getPrefs(userId)))?.recoveryKeyChangedAtISO||null;
+      await job.wait(A(userId,{recoveryKeyChangedAtISO:new Date().toISOString()},job));
+    } catch(error) {job.check();B('Nie zapisano informacji o zmianie klucza: '+(error?.message||error));}
+    job.check();
+    try{return await change();}
+    catch(error) {
+      // SESSION_CHANGED can follow a completed change, so the note stays.
+      if(error?.code!=='SESSION_CHANGED')try{await A(userId,{recoveryKeyChangedAtISO:previous},job);}catch{/* The next export clears it. */}
+      throw error;
+    }
   });
 }
 // 'key-changed', 'no-file', 'old-file', 'cloud-only-copy' or null. Decrypts the
@@ -403,11 +414,11 @@ async function getAccountFileAdvice() {
   if(!userId || /^eph[:-]/.test(userId))return null;
   const status=await ue();
   if(!status || status.supported===false || status.cloudOnly)return null;
-  const patients=await vault.listPatients();
+  const patients=[...await vault.listPatients(),...await vault.listExternalPatients()];
   if(!Bkr_tenSam(userId) || !patients.length)return null;
-  if(status.keyChanged)return 'key-changed';
   const time=value=>Date.parse(value)||0;
   const last=Math.max(time(status.accountFileAtISO),time(status.lastBackupAtISO));
+  if(status.keyChanged && last)return 'key-changed';
   if(status.cloud && status.cloud.state!=='missing')return last ? null : 'cloud-only-copy';
   if(!last)return 'no-file';
   const changed=patients.reduce((newest,patient)=>Math.max(newest,time(patient.lastSavedAtISO)),0);
@@ -434,4 +445,4 @@ ce = (patientId,options)=>runFileExport(async job=>{
 se = ClinicalBackupLegacyOnly(ClinicalBackupOriginalEnabled);
 ie = ClinicalBackupLegacyOnly(ClinicalBackupOriginalInterval);
 /* eslint-enable no-func-assign */
-const pe={__vildaFileExport:!0,VERSION:q,STEP:X,SUPPORTS_FSA:y,DB_NAME:U,setStorageAdapter:te,requestFolderHandle:T,setFolderForCurrentUser:ne,clearFolderForCurrentUser:re,getFolderInfoForCurrentUser:ae,exportPatient:ce,exportVaultBackupToFile:I,buildFilename:L,buildVaultBackupFilename:C,buildVaultBackupFilenameStable:_,onExport:$,bindToVault:O,tryAutoVaultBackup:K,setAutoBackupEnabled:se,setAutoBackupInterval:ie,getAutoBackupStatus:ue,getAccountFileAdvice,noteRecoveryKeyChanged,AUTO_VAULT_BACKUP_DEFAULT_INTERVAL_MIN:v};if(o.VildaFileExport=pe,o.document)if(o.document.readyState==="loading")o.document.addEventListener("DOMContentLoaded",function(){O()},{once:!0});else try{O()}catch(e){P("autostart bindToVault",e)}})(typeof window<"u"?window:typeof globalThis<"u"?globalThis:null);
+const pe={__vildaFileExport:!0,VERSION:q,STEP:X,SUPPORTS_FSA:y,DB_NAME:U,setStorageAdapter:te,requestFolderHandle:T,setFolderForCurrentUser:ne,clearFolderForCurrentUser:re,getFolderInfoForCurrentUser:ae,exportPatient:ce,exportVaultBackupToFile:I,buildFilename:L,buildVaultBackupFilename:C,buildVaultBackupFilenameStable:_,onExport:$,bindToVault:O,tryAutoVaultBackup:K,setAutoBackupEnabled:se,setAutoBackupInterval:ie,getAutoBackupStatus:ue,getAccountFileAdvice,changeRecoveryKey,AUTO_VAULT_BACKUP_DEFAULT_INTERVAL_MIN:v};if(o.VildaFileExport=pe,o.document)if(o.document.readyState==="loading")o.document.addEventListener("DOMContentLoaded",function(){O()},{once:!0});else try{O()}catch(e){P("autostart bindToVault",e)}})(typeof window<"u"?window:typeof globalThis<"u"?globalThis:null);

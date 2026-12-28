@@ -7466,14 +7466,19 @@ utworzenia. Opis „Wyloguj wszystkie urządzenia” zapowiadał nowy klucz odzy
 
 - **Sprawdź zapisany klucz.** Ustawienia porównują wpisany klucz z kontem na tym urządzeniu (`confirmCredentialOperation`). Niczego nie
   zmieniają, nie zachowują wyniku potwierdzenia i czyszczą pole po użyciu oraz po zablokowaniu konta.
-- **Informacja o pliku.** Po udanym eksporcie konta `vilda_file_export.js` zapisuje w ustawieniach kopii datę, nazwę pliku i jawną sól
-  klucza (`accountFileAtISO`, `accountFileName`, `accountFileKeyId`). Eksport pacjenta i przerwany eksport niczego nie zapisują. Nieudany
+- **Informacja o pliku.** Po udanym eksporcie konta `vilda_file_export.js` zapisuje w ustawieniach kopii datę i nazwę pliku
+  (`accountFileAtISO`, `accountFileName`). Eksport pacjenta i przerwany eksport niczego nie zapisują. Nieudany
   zapis tej informacji nie psuje gotowego pliku. Kopia ręczna nie odsuwa kopii automatycznej.
-- **Zmiana klucza.** `noteRecoveryKeyChanged()` zapamiętuje sól ostatniego pliku. Ostrzeżenie znika po eksporcie z inną solą.
-- **Brak świeżej kopii.** `getAccountFileAdvice()` ostrzega, gdy są pacjenci, a chmura jest wyłączona lub bez potwierdzenia i nie ma
-  informacji o pliku albo plik ma ponad 7 dni i jest starszy niż ostatni zapis pacjenta.
+- **Zmiana klucza.** `changeRecoveryKey()` wykonuje zmianę w kolejce eksportów, więc nie nakłada się na zapis kopii. Datę
+  (`recoveryKeyChangedAtISO`) zapisuje przed zmianą, żeby blokada konta jej nie zgubiła, a po nieudanej zmianie cofa. Każdy następny
+  eksport konta ją czyści. Awaria tego zapisu nie zatrzymuje zmiany klucza. Bez znanego pliku kopii nie ma ostrzeżenia o kluczu,
+  tylko o braku kopii.
+- **Brak świeżej kopii.** `getAccountFileAdvice()` ostrzega, gdy są pacjenci lub osoby spoza bazy, a chmura jest wyłączona lub bez potwierdzenia i nie ma
+  informacji o pliku albo plik ma ponad 7 dni i jest starszy niż ostatni zapis pacjenta. Ustawienia sprawdzają to
+  ponownie po powrocie do karty lub panelu powłoki.
 
-**Granice.** Informacja dotyczy jednego konta w jednej przeglądarce. Aplikacja nie wie, czy plik nadal istnieje. Ostrzeżenia są tylko
+**Granice.** Informacja dotyczy jednego konta w jednej przeglądarce. Aplikacja nie wie, czy plik nadal istnieje ani czy pobieranie
+anulowano w przeglądarce. Przeglądarka bez Web Locks nie wyklucza zmiany klucza i eksportu w dwóch kartach naraz. Ostrzeżenia są tylko
 w Ustawieniach; nie ma ich w sesji jednorazowej, na koncie tylko w chmurze ani w kartotece chronionej. Format pliku, `vilda_vault.js`
 i synchronizacja pozostają bez zmian.
 

@@ -981,7 +981,7 @@
  },
  "inline_ustawienia_04.js": {
   "v": 28,
-  "sha256": "44088422bd3def773d289993c616ec06cec856a291aa59d995c44c485096aba0"
+  "sha256": "59fe83a7342fb3ecf806e832e7a9c39b0b67f0ab4eacab1e4a3d74a241cc1e96"
  },
  "inline_ustawienia_05.js": {
   "v": 2,
@@ -1117,7 +1117,7 @@
  },
  "ustawienia.css": {
   "v": 22,
-  "sha256": "6782a73fcaa9a96449bda480b737228077cf9f66ba0808d548a128fcb4f8b690"
+  "sha256": "80339e35c67720f98dbcfef7f3ec0f434bb6af05ed6e2b89b642aa5817576cc6"
  },
  "vilda_activity_burn.js": {
   "v": 1,
@@ -1173,7 +1173,7 @@
  },
  "vilda_auth_ui.js": {
   "v": 644,
-  "sha256": "b39ef08669cb848a1e325ad7392f476b7dc917b0d4f86cfa8a50d2b2d49fabea"
+  "sha256": "76e9a62baee51aeb8968409000365800b2ef9ac27e6ca2fe945cc3c170e7643e"
  },
  "vilda_b64_checklist.js": {
   "v": 4,
@@ -1457,7 +1457,7 @@
  },
  "vilda_file_export.js": {
   "v": 14,
-  "sha256": "ff22c952c8a8e31bee9355d2b5d3442f91b005ad7c632a805c02322fcbc29c0d"
+  "sha256": "754f77762a3fc3be39c726816cef21ff8f004d9f85ba349f7edd77cc05d7a19e"
  },
  "vilda_food_data.js": {
   "v": 1,

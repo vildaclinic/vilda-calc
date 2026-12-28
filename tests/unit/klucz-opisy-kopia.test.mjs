@@ -10,12 +10,12 @@ import { priorSyncImportSource } from '../../tools/sync-import-source-delta.mjs'
 const DAY = 86400000, T0 = Date.parse('2026-12-28T10:00:00Z');
 const ago = ms => new Date(Date.now() - ms).toISOString();
 
-function fixture({ prefs = {}, cloud = null, mode = 'local', route = 'legacy', userId = 'konto-A', patients = [{ lastSavedAtISO: ago(60000) }], putFails = false, cancel = false } = {}) {
-  const state = { user: userId, generation: 1, salt: 'sol-1', files: 0, writes: 0, prefs, gate: null };
+function fixture({ prefs = {}, cloud = null, mode = 'local', route = 'legacy', userId = 'konto-A', patients = [{ lastSavedAtISO: ago(60000) }], external = [], putFails = false, cancel = false } = {}) {
+  const state = { user: userId, generation: 1, files: 0, writes: 0, prefs, gate: null };
   const on = {}, doc = new EventTarget();
   doc.readyState = 'loading'; doc.body = { appendChild() {} };
   doc.createElement = () => ({ click() { state.files++; } });
-  const envelope = kind => ({ kind, ...(state.salt ? { recoverySalt: state.salt } : {}) });
+  const envelope = kind => ({ kind });
   const vault = {
     getCurrentUser: () => state.user ? { userId: state.user, label: 'Fikcyjne konto' } : null, isUnlocked: () => !!state.user,
     isCloudOnlyMode: () => mode === 'cloud-only', preparePatientClinicalRoute: async () => ({ mode: route }),
@@ -28,7 +28,7 @@ function fixture({ prefs = {}, cloud = null, mode = 'local', route = 'legacy', u
       return file;
     },
     exportPatientEnvelope: async () => envelope('patient'),
-    listPatients: async () => patients, onUnlock: cb => { on.unlock = cb; }, onLock: cb => { on.lock = cb; },
+    listPatients: async () => patients, listExternalPatients: async () => external, onUnlock: cb => { on.unlock = cb; }, onLock: cb => { on.lock = cb; },
   };
   const win = { VildaVault: vault, document: doc, Blob, setTimeout, clearTimeout, navigator: {},
     URL: { createObjectURL: () => 'blob:x', revokeObjectURL() {} }, console: { warn() {}, error() {} },
@@ -44,10 +44,10 @@ beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(T0);
 afterEach(() => vi.useRealTimers());
 
 describe('zapis informacji o pliku kopii konta', () => {
-  it('kopia ręczna zapisuje datę i znacznik klucza, ale nie odsuwa kopii automatycznej', async () => {
+  it('kopia ręczna zapisuje datę i nazwę, ale nie odsuwa kopii automatycznej', async () => {
     const { state, api } = fixture();
     await api.exportVaultBackupToFile();
-    expect(state.prefs).toMatchObject({ accountFileAtISO: new Date(T0).toISOString(), accountFileKeyId: 'sol-1' });
+    expect(state.prefs).toMatchObject({ accountFileAtISO: new Date(T0).toISOString() });
     expect(state.prefs.accountFileName).toMatch(/\.wiw$/);
     expect(state.prefs.lastVaultBackupAtISO).toBeUndefined();
     expect(await api.tryAutoVaultBackup()).toMatchObject({ skipped: false });
@@ -72,34 +72,61 @@ describe('zapis informacji o pliku kopii konta', () => {
 });
 
 describe('zmiana klucza', () => {
+  const flush = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); };
   it('ostrzega do czasu nowej kopii, a kolejna zmiana ostrzega ponownie', async () => {
-    const { state, api } = fixture();
+    const { api } = fixture();
     await api.exportVaultBackupToFile();
     expect(await api.getAccountFileAdvice()).toBeNull();
-    for (const salt of ['sol-2', 'sol-3']) {
-      state.salt = salt; await api.noteRecoveryKeyChanged();
+    for (const key of ['klucz-2', 'klucz-3']) {
+      expect(await api.changeRecoveryKey(async () => key)).toBe(key);
       expect(await api.getAccountFileAdvice()).toBe('key-changed');
       await api.exportVaultBackupToFile();
       expect(await api.getAccountFileAdvice()).toBeNull();
     }
   });
-  it('bez wcześniejszej informacji o pliku ostrzega ostrożnie, a nowa kopia to kończy', async () => {
-    const { state, api } = fixture({ prefs: { lastVaultBackupAtISO: ago(1000) } });
-    state.salt = 'sol-2'; await api.noteRecoveryKeyChanged();
+  it('kopia automatyczna też kończy ostrzeżenie', async () => {
+    const { api } = fixture({ prefs: { lastVaultBackupAtISO: ago(1000) } });
+    await api.changeRecoveryKey(async () => 'klucz-2');
     expect(await api.getAccountFileAdvice()).toBe('key-changed');
     await api.tryAutoVaultBackup({ force: true });
     expect(await api.getAccountFileAdvice()).toBeNull();
   });
-  it('zmiana klucza w trakcie eksportu: plik ze starym kluczem nie uspokaja', async () => {
-    const { state, api } = fixture();
+  it('zmiana czeka na trwający eksport, a plik ze starym kluczem nie uspokaja', async () => {
+    const { state, api } = fixture(), order = [];
     let open; state.gate = new Promise(resolve => { open = resolve; });
-    const saving = api.exportVaultBackupToFile();
-    await vi.waitFor(() => expect(state.gate).toBeTruthy());
-    for (let i = 0; i < 20; i++) await Promise.resolve();
-    state.salt = 'sol-2'; const noted = api.noteRecoveryKeyChanged();
-    open(); await saving; await noted;
-    expect(state.prefs).toMatchObject({ accountFileKeyId: 'sol-1', supersededKeyId: 'sol-1' });
+    const saving = api.exportVaultBackupToFile().then(() => order.push('plik'));
+    const changing = api.changeRecoveryKey(async () => { order.push('klucz'); });
+    await flush(); expect(order).toEqual([]);
+    open(); await saving; await changing;
+    expect(order).toEqual(['plik', 'klucz']);
     expect(await api.getAccountFileAdvice()).toBe('key-changed');
+  });
+  it('informacja istnieje już w chwili zmiany i zostaje, gdy sesja kończy się tuż po niej', async () => {
+    const { state, api } = fixture();
+    await api.exportVaultBackupToFile();
+    await expect(api.changeRecoveryKey(async () => {
+      expect(state.prefs.recoveryKeyChangedAtISO).toBeTruthy();
+      throw Object.assign(Error('sesja'), { code: 'SESSION_CHANGED' });
+    })).rejects.toMatchObject({ code: 'SESSION_CHANGED' });
+    expect(await api.getAccountFileAdvice()).toBe('key-changed');
+  });
+  it('nieudana zmiana przywraca poprzedni stan', async () => {
+    const { api } = fixture(), fail = () => api.changeRecoveryKey(async () => { throw Error('złe hasło'); });
+    await api.exportVaultBackupToFile();
+    await expect(fail()).rejects.toThrow('złe hasło');
+    expect(await api.getAccountFileAdvice()).toBeNull();
+    await api.changeRecoveryKey(async () => 'klucz-2');
+    await expect(fail()).rejects.toThrow('złe hasło');
+    expect(await api.getAccountFileAdvice()).toBe('key-changed');
+  });
+  it('awaria zapisu informacji nie zatrzymuje zmiany, a koniec sesji w kolejce tak', async () => {
+    expect(await fixture({ putFails: true }).api.changeRecoveryKey(async () => 'klucz-2')).toBe('klucz-2');
+    const { state, api } = fixture(), change = vi.fn();
+    let open; state.gate = new Promise(resolve => { open = resolve; });
+    const saving = api.exportVaultBackupToFile().catch(() => {}), changing = api.changeRecoveryKey(change);
+    state.generation++; open(); await saving;
+    await expect(changing).rejects.toMatchObject({ code: 'FILE_EXPORT_SESSION_CHANGED' });
+    expect(change).not.toHaveBeenCalled();
   });
 });
 
@@ -117,6 +144,9 @@ describe('ostrzeżenie o braku świeżej kopii', () => {
     ['świeży plik i nowsze zmiany', { prefs: fresh, patients: saved(0) }, null],
     ['stary plik ręczny, świeży automatyczny', { prefs: { ...old, lastVaultBackupAtISO: new Date(T0 - DAY).toISOString() }, patients: saved(0) }, null],
     ['brak pacjentów', { patients: [] }, null],
+    ['tylko osoba spoza bazy, brak pliku', { patients: [], external: saved(1) }, 'no-file'],
+    ['zmiana klucza bez żadnego pliku', { prefs: { recoveryKeyChangedAtISO: ago(1000) } }, 'no-file'],
+    ['zmiana klucza bez pliku, chmura potwierdzona', { cloud: { state: 'confirmed' }, prefs: { recoveryKeyChangedAtISO: ago(1000) } }, 'cloud-only-copy'],
     ['konto tylko w chmurze', { mode: 'cloud-only' }, null],
     ['kartoteka chroniona', { route: 'protected-workspace' }, null],
     ['sesja jednorazowa', { userId: 'eph-1' }, null],

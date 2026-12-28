@@ -756,6 +756,7 @@
                       <p class="settings-control-desc">
                         Zapisz pacjentów, dokumentację, Notatki i listy konta wraz z danymi potrzebnymi do ich odtworzenia do jednego pliku <code>.wiw</code>.
                         Do otwarcia potrzebne jest hasło albo klucz odzyskiwania z dnia utworzenia pliku. Późniejsza zmiana hasła lub klucza nie zmienia tego pliku.
+                        Klucz zadziała tylko na ekranie logowania, w opcji „Odtwórz konto z pliku kopii”. Import w Ustawieniach wymaga hasła.
                         Plik obejmuje aktywne wizyty. Aby zachować w nim wizytę przeniesioną do kosza, przywróć ją przed pobraniem kopii.
                         Do odtworzenia nowej kopii użyj aktualnej wersji aplikacji. Przed przywróceniem aplikacja sprawdzi całą kopię wraz z datą zapisaną przez urządzenie. Przy starszej kopii poprosi Cię o potwierdzenie, że rozpoznajesz plik.
                       </p>
@@ -1479,17 +1480,17 @@
                       <h3 class="settings-control-title">Klucz odzyskiwania</h3>
                       <span class="settings-tag">Klucz</span>
                     </div>
-                    <p class="settings-control-desc">Gdy zapomnisz hasła, klucz otworzy konto na tym urządzeniu albo plik kopii konta. Nie otwiera danych z chmury. Do tego służy powiązanie QR albo kod synchronizacji.</p>
+                    <p class="settings-control-desc">Gdy zapomnisz hasła, klucz otworzy konto na tym urządzeniu albo plik kopii konta. Nie otwiera danych z chmury. Do tego służy powiązanie QR albo zapasowy kod dostępu.</p>
                     <p class="settings-control-desc">Klucz z innego urządzenia może tu nie działać, zwłaszcza gdy to urządzenie dodano przez QR lub kodem.</p>
                     <label for="checkRecoveryKeyInput">Sprawdź zapisany klucz</label>
-                    <input type="text" id="checkRecoveryKeyInput" class="vilda-auth-input" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false">
+                    <textarea id="checkRecoveryKeyInput" class="vilda-auth-input settings-key-input" rows="2" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false"></textarea>
                     <div class="settings-card-toggle-row settings-backup-btn-row settings-key-gap">
                       <button type="button" id="checkRecoveryKeyBtn" class="vilda-auth-btn vilda-auth-btn-ghost vilda-auth-btn-small settings-backup-btn">
                         Sprawdź klucz
                       </button>
                     </div>
                     <p class="settings-inline-note settings-key-gap" id="checkRecoveryKeyStatus" role="status">Sprawdzenie niczego nie zmienia i nie wysyła klucza.</p>
-                    <p class="settings-control-desc"><strong>Nowy klucz.</strong> Zastąpi dotychczasowy na tym urządzeniu. Wcześniejsze pliki kopii otworzy tylko poprzedni klucz albo hasło z dnia ich utworzenia. Zachowaj stary klucz i zapisz nową kopię konta.</p>
+                    <p class="settings-control-desc"><strong>Nowy klucz.</strong> Zastąpi dotychczasowy na tym urządzeniu. Wcześniejsze pliki kopii otworzy tylko poprzedni klucz albo hasło z dnia ich utworzenia. Jeśli masz pliki kopii konta, zachowaj stary klucz i zapisz nową kopię.</p>
                     <label for="regenRecoveryPassword">Potwierdź aktualnym hasłem konta</label>
                     <input type="password" id="regenRecoveryPassword" class="vilda-auth-input" autocomplete="current-password">
                     <div class="settings-card-toggle-row" style="gap:10px; flex-wrap:wrap;">
