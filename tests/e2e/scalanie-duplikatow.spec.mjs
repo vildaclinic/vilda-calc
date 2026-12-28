@@ -149,7 +149,7 @@ test.describe('Duplikaty z bazy — scalanie na życzenie lekarza', () => {
     await expect(page.locator('.pt-dupbar')).toBeHidden();
   });
 
-  // P-LACZENIE-POMIAROW (decyzja właściciela z 2026-12-24).
+  // P-LACZENIE-POMIAROW (decyzje właściciela z 2026-12-24).
   test('PRO: takie same dawne pomiary w obu kartach nie podwajają się, a tempo wzrastania zostaje', async ({ page }) => {
     test.setTimeout(120_000);
     await page.addInitScript(() => {
@@ -166,8 +166,8 @@ test.describe('Duplikaty z bazy — scalanie na życzenie lekarza', () => {
       const seria = [[80, 118, 21], [104, 129, 26], [126, 137, 31]].map(([ageMonths, height, weight]) =>
         ({ ageMonths, ageYears: ageMonths / 12, height, weight }));
       const a = await V.savePatient(karta(seria), { dedup: false });
-      // W drugiej karcie „Sprawdź pomiary” nadało dawnym pomiarom własne identyfikatory.
-      const b = await V.savePatient(karta(seria.map((row, k) => ({ ...row, uid: 'm-review-fikcyjny-' + k })), { dobISO: '2015-02-10' }),
+      // W drugiej karcie „Sprawdź pomiary” nadało dawnym pomiarom identyfikatory, a środkowy wpisano ponownie.
+      const b = await V.savePatient(karta(seria.map((row, k) => ({ ...row, uid: (k === 1 ? 'm-fikcyjny-' : 'm-review-fikcyjny-') + k })), { dobISO: '2015-02-10' }),
         { dedup: false, forceNew: true });
       return { stary: a.patientId, nowy: b.patientId, pro: window.VildaGrowthMode.pro() };
     });
