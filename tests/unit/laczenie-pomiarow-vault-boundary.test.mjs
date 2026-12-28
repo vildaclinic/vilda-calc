@@ -13,7 +13,7 @@ const native = source => source.slice(source.indexOf('BEGIN VILDA CLINICAL WORKS
 // Warstwa zmienia tylko te miejsca: łączenie kart, zabezpieczenie zapisu i jego wywołanie,
 // ponowienie zapisu po scaleniu i samą regułę.
 const miejsca = source => [['function Bsc2(', 'function Bsc1('], ['function Bsc1(', '// P-SCALANIE-SEKCJE (przeglad'],
-  ['async function Bb6(', '/* P-WIEK-KOSTNY-WIZYTY: kontekst v1'], ['function BAK_legacyNo(', 'async function _e('],
+  ['async function Bb6(', '/* P-WIEK-KOSTNY-WIZYTY: kontekst v1'], ['function BAK_legacyNo(', 'async function _e('], ['function Bdo_dopisz(', '// P-ZAPIS-USUNIETEJ, poprawka po przegladzie'],
   ['Ba2=!!(m&&typeof n.baseSnapshotId=="string"', 'if(Ba2&&MeasurementUseBasic()){const Ba3=no('],
   [source.includes('P-LACZENIE-POMIAROW') ? '/* P-LACZENIE-POMIAROW' : 'function GrowthMergeKey(', 'function VisitAssertExpected(']]
   .map(([od, przed]) => source.slice(source.indexOf(od), source.indexOf(przed)));
