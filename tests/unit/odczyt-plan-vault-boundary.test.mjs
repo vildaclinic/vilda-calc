@@ -24,7 +24,7 @@ describe('P-ODCZYT-PLAN • warstwa sejfu nad P-LACZENIE-POMIAROW', () => {
   it('odtwarza poprzedni obraz bajt w bajt i zmienia tylko odczyt karty', () => {
     const base = restoreCardReadPlanVaultBaseline(vault);
     expect(digest(published)).toBe(manifest.publicVaultSHA256);
-    expect(digest(base)).toBe('53ec898b754f9333fbe44ef8255c2452ad53f16a682c1b4da053ba9b38e2755c');
+    expect(digest(base)).toBe('057d814e50b4b4251748773a2a5ac4ab119092844f129077649255cece11f22a');
     expect(base).not.toContain('P-ODCZYT-PLAN');
     expect(base).toContain('P-LACZENIE-POMIAROW');
     expect(restoreCardReadPlanVaultBaseline(base)).toBe(base);

@@ -62239,7 +62239,10 @@ tolerancji. Free bez zmian (wiek, wzrost i masa).
 7. Pomiar, który w drugiej karcie (przy zapisie: w drugiej wersji karty) jest bieżącym
    pomiarem wizyty, ma tam już swoją parę i nie łączy się z innym.
 8. Pomiar bez pary przechodzi do wspólnej karty, jak dotąd. Gdy wspólna karta ma już pomiar
-   ostatniej wizyty dawnej karty, ale bez dnia, dostaje ten dzień. Wiek kostny przypisany przez
+   ostatniej wizyty dawnej karty, ale bez dnia, dostaje ten dzień. Nie dostaje go, gdy inny
+   dzień tego samego pomiaru jest w punkcie leczenia GH, w wierszu jednej z kart albo jako
+   dzień wizyty, która zostaje, ani gdy pasują dwa pomiary bez dnia. Dzień wizyty liczy się też
+   jako drugi możliwy dzień w pkt 4. Wiek kostny przypisany przez
    lekarza zostaje przy swoim pomiarze także wtedy, gdy dzień zna tylko druga karta.
 9. Ponowienie zapisu nie dopisuje pomiarów, które połączyło scalenie. Poprawka i usunięcie
    z formularza zostają. Pomiar zachowuje identyfikator z formularza, a gdy go nie ma,
@@ -62251,8 +62254,10 @@ tolerancji. Free bez zmian (wiek, wzrost i masa).
     miesiąc, wzrost, masa, dzień), przechodzi do zapisu. Gdy to samo zmieniono różnie w obu
     miejscach, zostają oba pomiary, a identyfikator zachowuje ten z formularza. Dzień dopisany
     tylko we wspólnej karcie nie jest sprzeczny z poprawką wzrostu lub masy w formularzu, ale przy
-    zmianie miesiąca zostają oba pomiary. Dawny pomiar bez identyfikatora, poprawiony
-    w formularzu, rozpoznaje się po miesiącu, dniu albo wzroście i masie. Gdy pasuje więcej niż
+    zmianie miesiąca zostają oba pomiary. Wiek kostny i komentarz wczytane do formularza zostają
+    wtedy tylko przy pomiarze z formularza. Dawny pomiar bez identyfikatora, poprawiony
+    w formularzu (okno „Wzrastanie” nadaje mu wtedy identyfikator), rozpoznaje się po miesiącu,
+    dniu albo wzroście i masie. Gdy pasuje więcej niż
     jeden, niczego się nie usuwa. Brak wieku
     kostnego lub komentarza we wspólnej karcie niczego nie usuwa. Dawny pomiar wspólnej karty,
     który nie ma pary w formularzu, zostaje, także przy tym samym miesiącu, wzroście i masie.

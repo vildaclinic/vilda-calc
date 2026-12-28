@@ -134,8 +134,10 @@ function MeasurementMergeVisit(payload, own, other, ours, theirs, stats) {
   };
   const data = (payload.advanced ||= {}).data ||= {}, rows = Array.isArray(data.measurements) ? data.measurements : data.measurements = [];
   const note = advanced?.data?.currentArrowEnabled ? String(advanced.data.currentArrowComment ?? '').trim() : null;
-  const complete = (item, key) => {
-    if (day && !MeasurementDay(item[key])) item[key] = day;
+  // P-LACZENIE-POMIAROW: the day only this visit has stays, when it is certain. Another day of the same measurement, at its
+  // treatment point, at the kept visit or in either record, leaves it without one.
+  const days = new Set(), complete = (item, key) => {
+    if (day && !MeasurementDay(item[key]) && days.size === 0) item[key] = day;
     if (height !== null && size(item.height) === null) item.height = height;
     if (weight !== null && size(item.weight) === null) item.weight = weight;
   };
@@ -144,8 +146,17 @@ function MeasurementMergeVisit(payload, own, other, ours, theirs, stats) {
   const measured = rows.filter(item => item && !(item.ghSync && points.has(String(item.ghId))));
   const alike = measured.filter(item => same(tn(item), item, MeasurementDay(item.dateISO), BbaLata(item)));
   const dated = day && alike.find(item => MeasurementDay(item.dateISO) === day), linked = uid && measured.find(item => item.uid === uid);
+  if (day) {
+    const equal = item => tn(item) === month && Bb4(item, {height, weight}), uids = new Set(alike.map(item => item.uid).filter(Boolean));
+    for (const item of [...qe(payload.advanced), ...qe(other.advanced)].filter(equal)) days.add(MeasurementDay(item.dateISO));
+    for (const point of payload.ghTherapyPoints || []) if (uids.has(point?.measurementUid) || ownUid && point?.measurementUid === ownUid) days.add(MeasurementDay(point.dateISO));
+    if (alike.filter(item => !MeasurementDay(item.dateISO)).length > 1) days.add('unsure');
+    days.delete(null); days.delete(day);
+  }
   const visit = payload.user || {}, visitMonth = Bag(visit.age, visit.ageMonths), visitDay = MeasurementDay(visit.measuredAtISO), visitYears = study(ours, visitMonth);
   if (uid && uid === ownUid || !linked && same(visitMonth, visit, visitDay, visitYears) && (!dated || day === visitDay)) {
+    if (payload.visit?.origin === 'explicit' && MeasurementDay(payload.visit.clinicalDateISO)) days.add(payload.visit.clinicalDateISO);
+    days.delete(day);
     if (visitMonth === month) complete(visit, 'measuredAtISO');
     if (note !== null && !data.currentArrowEnabled) Object.assign(data, {currentArrowEnabled: true, currentArrowComment: note});
     return {uid: ownUid, current: visitMonth === month && visitYears === null && years !== null ? theirs.current : null};
