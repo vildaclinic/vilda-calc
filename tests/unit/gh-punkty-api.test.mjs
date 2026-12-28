@@ -141,11 +141,13 @@ describe('Moduł i dane zamrożone', () => {
     }
   });
 
-  it('dokładny zbiór kluczy API w kolejności (wersja 5 dopisuje sprawdzZmiane, sprawdzUsuniecie, usun, podawanaZPunktu)', () => {
+  it('dokładny zbiór kluczy API w kolejności (wersja 5 dopisuje sprawdzZmiane, sprawdzUsuniecie, usun, podawanaZPunktu; P-WIEK-KOSTNY-ODCZYT — wiekKostny)', () => {
     expect(Object.keys(A)).toEqual(['wersja', 'KLUCZE', 'RODZAJE', 'KOMUNIKATY', 'normalizujWiek', 'wiekLacznieMies',
       'wiekMiesZPol', 'sprawdzRodzaj', 'dostepneRodzaje', 'sprawdzWartosci', 'jednostkaDawki', 'dniIgf', 'polaZPodawanej',
       'noweId', 'punkt', 'zmienWMiejscu', 'uszkodzone', 'bezUszkodzonych', 'komunikatyUszkodzonych', 'sprawdzZmiane',
-      'sprawdzUsuniecie', 'usun', 'podawanaZPunktu', 'wczytaj', 'zapisz', 'gotowe']);
+      'sprawdzUsuniecie', 'usun', 'podawanaZPunktu', 'wiekKostny', 'wczytaj', 'zapisz', 'gotowe']);
+    expect(Object.keys(A.wiekKostny)).toEqual(['listy', 'zapisu', 'rozbieznosci', 'opis', 'dopisek']);
+    expect(Object.isFrozen(A.wiekKostny)).toBe(true);
   });
 
   it('obiekt API i stałe są zamrożone; przypisanie w trybie ścisłym rzuca TypeError', () => {

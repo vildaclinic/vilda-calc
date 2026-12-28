@@ -1,6 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { bezPrzewijaniaWBok, karta, kartaOtylosci, otworz, paski, widokKarty, zapisz } from '../support/karta-leczenie.mjs';
-import { MYSIMBA_111, NIZSZA, PRZERWA, PUSTE, Z32_A, Z32_B, ZMNIEJSZENIE_24, ZMNIEJSZENIE_DOROSLY, ZMNIEJSZENIE_KONIEC, ZMNIEJSZENIE_WCZESNE_27, ocena, postepy } from '../support/otylosc-ocena-od-dawki.mjs';
+import { MYSIMBA_111, NIZSZA, OD_17_WEGOVY, PRZERWA, PRZERWA_MYSIMBA, PRZERWA_PO_PROGU, PUSTE, Z32_A, Z32_B, ZMNIEJSZENIE_24, ZMNIEJSZENIE_DOROSLY, ZMNIEJSZENIE_KONIEC, ZMNIEJSZENIE_WCZESNE_27, ocena, postepy, wykresDawki } from '../support/otylosc-ocena-od-dawki.mjs';
 
 // P-OCENA-OD-DAWKI (Z32) na telefonie 390 px (projekt mobile-chromium): te same oceny co na komputerze, a nowe pigułki
 // i dłuższe zdania mieszczą się bez przewijania w bok. Dane wyłącznie FIKCYJNE; sejf zakładany w teście.
@@ -50,6 +50,10 @@ for (const [nazwa, chwila, rekord, tytul, pigulka, zdanie] of [
   ['ODM-11: przerwa („0 mg”) po pełnych 12 tygodniach', '2026-07-20', PRZERWA,
     'Leczenie przerwano po pełnych 12 tyg. — ocenia lekarz', '⚖️ przerwa — ocenia lekarz',
     'Pełne 12 tyg. dawki 3,0 mg minęło 27.04.2026. Masa ciała −3,0% (wpis z 22.06.2026), próg 5% nieosiągnięty — ChPL każe wtedy przerwać leczenie. Ostatnia dawka: 0 mg.'],
+  ['ODM-12 (P-OTYLOSC-PRZERWA): próg osiągnięty, ale trwa przerwa — bez „kontynuować leczenie”; „0 mg” na wykresie', '2026-07-20', PRZERWA_PO_PROGU,
+    'Próg osiągnięty, leczenie przerwane — ocenia lekarz', '⚖️ przerwa — ocenia lekarz', 'Osiągnięto −6,0% (masa ciała) po 28 tyg. od Włączenia · próg ChPL: '],
+  ['ODM-12, Mysimba: próg nieosiągnięty, „odstawiono” i „0 tabl.” — „ocenia lekarz” zamiast „odstawić”', '2026-09-14', PRZERWA_MYSIMBA,
+    'Próg nieosiągnięty, leczenie przerwane — ocenia lekarz', '⚖️ przerwa — ocenia lekarz', 'Osiągnięto −3,0% (masa ciała) po 36 tyg. · próg ChPL: '],
 ]) {
   test.describe(nazwa, () => {
     test.use({ chwila: `${chwila}T12:00:00Z` });
@@ -64,6 +68,11 @@ for (const [nazwa, chwila, rekord, tytul, pigulka, zdanie] of [
       expect(o.tytul + o.pigulka).not.toMatch(/odstawić|kontynuować/);
       await sprawdzUklad(page);
       if (rekord === ZMNIEJSZENIE_24) expect(o.opis).toContain('poddać je ocenie. Dawka 1,7 mg we wpisach od 20.07.2026 (12 tyg.), BMI −4,0%. Jeśli to maksymalna dawka tolerowana,');
+      if (rekord === PRZERWA_PO_PROGU) {
+        expect(o.opis).toContain('leczenie należy przerwać. Dawka 0 mg we wpisach od 22.06.2026.');
+        expect(await wykresDawki(page)).toMatchObject({ dawki: ['0,6 mg', '3 mg', '3 mg', '0 mg', '0 mg'], zachodza: [], naEkranie: true });
+        expect(await bezPrzewijaniaWBok(page), 'wykres').toBe(true);
+      }
       if (rekord === MYSIMBA_111) expect(o.opis).toContain(chwila === '2026-04-26' ? 'Pełne 16 tyg. od Włączenia: 27.04.2026.' : 'Ostatni wpis jest z 26.04.2026. Do oceny potrzebna jest masa ciała.');
       if (rekord === Z32_B) {
         expect(await postepy(page)).toContain('Punktu oceny wg ChPL nie postawiono: we wpisach nie ma dawki 3,0 mg (ostatnia: 2,4 mg).');
@@ -72,3 +81,20 @@ for (const [nazwa, chwila, rekord, tytul, pigulka, zdanie] of [
     });
   });
 }
+
+// P-OTYLOSC-WIEK-WLACZENIA (Z37): u tej pacjentki w „Postępach” przybywa najwięcej — znacznik, pas zwiększania dawki i dwa zdania.
+test.describe('ODM-13: Wegovy włączone w wieku 17 lat, wizyta po 18. urodzinach', () => {
+  test.use({ chwila: '2026-07-20T12:00:00Z' });
+  test('tekst i układ przy 390 px', async ({ page }) => {
+    await otworz(page);
+    await karta(page, await zapisz(page, OD_17_WEGOVY));
+    const o = await ocena(page);
+    expect(o.tytul).toBe('Odpowiedź niewystarczająca — wg ChPL odstawić i ponownie ocenić');
+    expect(o.pigulka).toBe('✗ wg ChPL odstawić i ponownie ocenić');
+    await sprawdzUklad(page);
+    const p = await postepy(page);
+    expect(p).toContain('Punkt oceny wg ChPL: 20.07.2026, 28. tydzień leczenia — 12 tyg. od wpisu z dawką 2,4 mg (27.04.2026).');
+    expect(p).toContain('Młodzież: leczenie należy przerwać i poddać ocenie, jeśli nie stwierdzono zmniejszenia BMI o co najmniej 5%');
+    expect(await bezPrzewijaniaWBok(page), '„Postępy”').toBe(true);
+  });
+});

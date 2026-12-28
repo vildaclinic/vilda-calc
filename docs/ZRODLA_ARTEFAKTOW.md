@@ -2,20 +2,75 @@
 
 Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii `vilda-calc` (`audyt`, `main` i 73 gałęzie) oraz prywatnych repozytoriów właściciela dostępnych przez GitHub (P-ZRODLA, polecenie właściciela 2026-09-29).
 
+## P-WIEK-KOSTNY-ODCZYT w sejfie (23.12.2026)
+
+Najbardziej zewnętrzna warstwa łańcucha to `tools/wiek-kostny-odczyt-vault-delta.mjs`.
+Działa po P-ODCZYT-PLAN (baza `ba7caaaa…`); nakłada ją i zdejmuje
+`tools/session-restore-vault-delta.mjs`. Czytelnym źródłem jej funkcji (`MeasurementStudies`,
+`MeasurementStudyNotes`, `MeasurementStudyFollow`, `MeasurementStudyAccept` i pomocnicze)
+jest `tools/wiek-kostny-odczyt-vault.fragment.txt`. Pozostałe podstawienia są zapisane
+wprost w narzędziu. Zmieniają one:
+- wiersze osi czasu Historii (`MeasurementTimeline` i `listPatientTimelineEvents`)
+  i kropkę wykresu;
+- obserwację „Spowolnienie wzrastania” (`Vr`);
+- „Edytuj” i „Usuń pomiar” (`MeasurementEdit`, `MeasurementRemove`);
+- przyjęcie danych z bazy w bramie zapisu P14, także wyniku usuniętego z wizyty,
+  z której otwarto formularz (`BbaWizyta`);
+- „Scal pacjentów” w PRO (`MeasurementStudyMerge`), po połączeniu wierszy przez P-LACZENIE-POMIAROW.
+
+Sejf nie ma własnej reguły wieku kostnego. Woła `badaniaZapisu`
+z `vilda_tempo_wzrastania.js`, wykonywanego bezpośrednio. Ten sam moduł prowadzi pole
+`undated` w `boneAgeContext` (`zachowajBezDaty`, `zapamietajKopie`, `poprawionyPomiar`,
+`potwierdzBadanie`, `zeWszystkimi`); sejf tylko je zapisuje i łączy.
+
+Po zmianie fragmentu albo podstawienia policz na nowo `integrated` w narzędziu, a potem uruchom:
+
+```sh
+node tools/pro-measurement-history-vault-delta.mjs --write
+node tools/update-clinical-workspace-base.mjs --write
+```
+
+Kontrola bez zapisu:
+
+```sh
+node tools/pro-measurement-history-vault-delta.mjs
+node tools/update-clinical-workspace-base.mjs
+node tools/check_clinical_workspace_boundary.mjs
+```
+
+Warstwa odtwarza poprzedni obraz bajt w bajt. Blok natywny bez zmian. Testy:
+`tests/unit/wiek-kostny-odczyt-vault-boundary.test.mjs`, `tests/unit/wiek-kostny-odczyt-sejf.test.mjs`
+i `tests/unit/wiek-kostny-odczyt-przyjete.test.mjs`. Reguła: P-WIEK-KOSTNY-ODCZYT
+w `docs/clinical/ALGORITHMS.md`.
+
+## P-ODCZYT-PLAN w sejfie (24.12.2026)
+
+Warstwa `tools/odczyt-plan-vault-delta.mjs` leży tuż pod P-WIEK-KOSTNY-ODCZYT.
+Działa po P-LACZENIE-POMIAROW (baza `db6a5adc…`); nakłada ją i zdejmuje
+`tools/session-restore-vault-delta.mjs`. W odczycie karty (`ct`) przenosi rzut wersji
+na plan konta (`GrowthClinical`) za ostatnie oczekiwanie. Karta czytana razem z profilem
+(`ProfileReadCard` i `ProfilePublicPatient`) robi ten rzut dopiero po odczycie profilu. Odczyty na potrzeby zapisu
+(`Bpz_czytaj`, `Bzw_przypnij`) same sprawdzają, czy plan się nie zmienił.
+Podstawienia są zapisane wprost w narzędziu. Warstwa odtwarza poprzedni obraz bajt
+w bajt. Polecenia zapisu i kontroli są te same co niżej. Blok natywny bez zmian.
+Reguła: P-ODCZYT-PLAN w `docs/clinical/ALGORITHMS.md`. Testy:
+`tests/unit/odczyt-plan-sejf.test.mjs` i `tests/unit/odczyt-plan-vault-boundary.test.mjs`.
+
 ## P-LACZENIE-POMIAROW w sejfie (24.12.2026)
 
-Najbardziej zewnętrzna warstwa łańcucha to `tools/laczenie-pomiarow-vault-delta.mjs`.
-Działa po P-BRAMA-WIEK-DZIEN. Jej baza ma SHA-256
+Warstwa `tools/laczenie-pomiarow-vault-delta.mjs` działa po P-BRAMA-WIEK-DZIEN,
+a nad nią leżą P-ODCZYT-PLAN i P-WIEK-KOSTNY-ODCZYT. Jej baza ma SHA-256
 `1d59720cccaa23b32260100bd3d5f601a4411b339f3dc7a3876ea5128486a1c6`.
-`tools/session-restore-vault-delta.mjs` nakłada ją ostatnią i zdejmuje pierwszą.
+Nakłada ją i zdejmuje `tools/session-restore-vault-delta.mjs`.
 Czytelnym źródłem reguły (`GrowthMissingRows` i `GrowthSameRow`) jest
 `tools/laczenie-pomiarow-vault.fragment.txt`. Zastępuje ona w PRO funkcję `GrowthMergeKey`
 w dwóch miejscach: przy łączeniu kart pacjenta (`Bsc2`) i w ochronie wcześniejszych pomiarów
 przy zapisie (`BAK_legacyNo`). `GrowthRelinked` przenosi wskazania na pomiar, który został
 (`Bsc1` i zapis w `Bpz_zapisWSesji`), a `GrowthRejoin` stosuje regułę przy ponowieniu zapisu po scaleniu (`Bb6`, przed
-`Bdo_dopisz`). Klucze Free są bez zmian. Podstawienia w tych funkcjach są zapisane wprost
+`Bdo_dopisz`, która w PRO nie odrzuca już dawnych wierszy po miesiącu, wzroście i masie).
+`GrowthRejoinRow` godzi wtedy pomiar o tym samym identyfikatorze. Klucze Free są bez zmian. Podstawienia w tych funkcjach są zapisane wprost
 w narzędziu. Warstwa odtwarza poprzedni obraz bajt w bajt.
-Polecenia zapisu i kontroli są te same co niżej. Blok natywny bez zmian.
+Polecenia zapisu i kontroli są te same co wyżej. Blok natywny bez zmian.
 Reguła: P-LACZENIE-POMIAROW w `docs/clinical/ALGORITHMS.md`. Testy:
 `tests/unit/laczenie-pomiarow.test.mjs`, `tests/unit/laczenie-pomiarow-vault-boundary.test.mjs`
 i `tests/e2e/scalanie-duplikatow.spec.mjs`.
@@ -23,7 +78,8 @@ i `tests/e2e/scalanie-duplikatow.spec.mjs`.
 ## P-BRAMA-WIEK-DZIEN w sejfie (23.12.2026)
 
 Warstwa `tools/measurement-age-day-vault-delta.mjs` działa po P-ZGODNA-KOPIA,
-a nad nią leży tylko P-LACZENIE-POMIAROW. Jej baza ma SHA-256
+a nad nią leżą P-LACZENIE-POMIAROW,
+P-ODCZYT-PLAN i P-WIEK-KOSTNY-ODCZYT. Jej baza ma SHA-256
 `1477a8f3d50b6040fbd6299dc8cddcaef5750c5f260a4a1b9507667077783cc4`.
 Nakłada ją i zdejmuje `tools/session-restore-vault-delta.mjs`.
 Czytelnym źródłem wszystkich funkcji `Measurement…`, których używa brama zapisu P14
@@ -39,7 +95,8 @@ niżej. Blok natywny bez zmian. Teksty okna są w czytelnym bloku `vilda_auth_ui
 ## P-ZGODNA-KOPIA w sejfie (24.12.2026)
 
 Warstwa `tools/zgodna-kopia-vault-delta.mjs` działa po P-PARA-POMIARU (baza
-`8f3666a0…`), a nad nią leżą P-BRAMA-WIEK-DZIEN i P-LACZENIE-POMIAROW. Nakłada ją i zdejmuje
+`8f3666a0…`), a nad nią leżą P-BRAMA-WIEK-DZIEN, P-LACZENIE-POMIAROW,
+P-ODCZYT-PLAN i P-WIEK-KOSTNY-ODCZYT. Nakłada ją i zdejmuje
 `tools/session-restore-vault-delta.mjs`. Zmienia tylko przegląd „Sprawdź pomiary”
 i identyfikatory rozpoznanych wierszy (`VildaGrowthHistory`: `review` i `clinical`)
 oraz ich rozpoznanie w bramie zapisu (`BbaDawny`).
@@ -51,8 +108,9 @@ same co niżej. Blok natywny bez zmian. Testy: `tests/unit/zgodna-kopia-pomiaru.
 ## P-PARA-POMIARU w sejfie (23.12.2026)
 
 Warstwa `tools/para-pomiaru-vault-delta.mjs` działa po P-WIEK-KOSTNY-ZAPIS
-(baza `c52cbcc9…`), a nad nią leżą P-ZGODNA-KOPIA, P-BRAMA-WIEK-DZIEN
-i P-LACZENIE-POMIAROW.
+(baza `c52cbcc9…`), a nad nią leżą P-ZGODNA-KOPIA, P-BRAMA-WIEK-DZIEN,
+P-LACZENIE-POMIAROW,
+P-ODCZYT-PLAN i P-WIEK-KOSTNY-ODCZYT.
 Wszystkie nakłada i zdejmuje
 `tools/session-restore-vault-delta.mjs`. W bramie zapisu P14 (`Bb6`) dodaje jedno wywołanie funkcji `BpaKopie`
 i przekazuje jej decyzję formularzowi w polu `kopia` przyjętego pomiaru. O kopii rozstrzyga `MeasurementIntakeCopy`
@@ -66,7 +124,9 @@ i `tests/unit/para-pomiaru-vault-boundary.test.mjs`.
 
 Warstwa `tools/wiek-kostny-zapis-vault-delta.mjs` działa po „Kopii pomiaru w spożyciu
 przy korekcie w Karcie” (baza `61c5fb1c…`), a nad nią leżą P-PARA-POMIARU, P-ZGODNA-KOPIA,
-P-BRAMA-WIEK-DZIEN i P-LACZENIE-POMIAROW. Wszystkie nakłada i zdejmuje `tools/session-restore-vault-delta.mjs`. Zmienia bramę zapisu P14
+P-BRAMA-WIEK-DZIEN, P-LACZENIE-POMIAROW,
+P-ODCZYT-PLAN i P-WIEK-KOSTNY-ODCZYT. Wszystkie nakłada i zdejmuje
+`tools/session-restore-vault-delta.mjs`. Zmienia bramę zapisu P14
 (`Bb6`), przegląd „Sprawdź pomiary” (`VildaGrowthHistory.review` i `resolve`)
 i dodaje funkcje `BbaLata`, `BbaZ`, `BbaJeden`, `BbaDawny` i `BbaWizyta`,
 których czytelnym źródłem jest `tools/wiek-kostny-zapis-vault.fragment.txt`.
@@ -80,7 +140,8 @@ Czytelnym źródłem aktualnej funkcji `VildaGrowthHistory.tempoMeasurements`
 w `vilda_vault.js` jest `tools/tempo-gh-kopia-vault.fragment.txt`. Narzędzie
 `tools/tempo-gh-kopia-vault-delta.mjs` nakłada warstwę, nad którą leżą kolejno
 „Kopia pomiaru w spożyciu przy korekcie w Karcie”, P-WIEK-KOSTNY-ZAPIS,
-P-PARA-POMIARU, P-ZGODNA-KOPIA, P-BRAMA-WIEK-DZIEN i P-LACZENIE-POMIAROW. Warstwa
+P-PARA-POMIARU, P-ZGODNA-KOPIA, P-BRAMA-WIEK-DZIEN, P-LACZENIE-POMIAROW,
+P-ODCZYT-PLAN i P-WIEK-KOSTNY-ODCZYT. Warstwa
 działa po warstwie przywracania sesji (baza `aef299c5…`), zastępuje
 fragment z `tools/tempo-vault-history.fragment.txt`, wiersze osi czasu
 Historii (`MeasurementTimeline`, `MeasurementTimelineVelocity`
@@ -108,7 +169,8 @@ Czytelnym źródłem funkcji `MeasurementIntakeCopy` w `vilda_vault.js` jest
 `tools/intake-copy-correction-vault.fragment.txt`. Narzędzie
 `tools/intake-copy-correction-vault-delta.mjs` nakłada się na wynik warstwy P-TEMPO-GH-KOPIA (baza `9130a999…`, wynik
 `61c5fb1c…`), a nad nią leżą P-WIEK-KOSTNY-ZAPIS,
-P-PARA-POMIARU, P-ZGODNA-KOPIA, P-BRAMA-WIEK-DZIEN i P-LACZENIE-POMIAROW. Zmienia też wskazanie kopii
+P-PARA-POMIARU, P-ZGODNA-KOPIA, P-BRAMA-WIEK-DZIEN, P-LACZENIE-POMIAROW,
+P-ODCZYT-PLAN i P-WIEK-KOSTNY-ODCZYT. Zmienia też wskazanie kopii
 w osi czasu (`intakeCopy`) oraz `MeasurementMutation`, `MeasurementEdit`
 i `MeasurementRemove`. Reguła: „K13 w Karcie pacjenta” w `docs/clinical/ALGORITHMS.md`.
 
@@ -5004,8 +5066,10 @@ kopii pomiaru w spożyciu (`tools/intake-copy-correction-vault-delta.mjs`),
 P-WIEK-KOSTNY-ZAPIS (`tools/wiek-kostny-zapis-vault-delta.mjs`),
 P-PARA-POMIARU (`tools/para-pomiaru-vault-delta.mjs`),
 P-ZGODNA-KOPIA (`tools/zgodna-kopia-vault-delta.mjs`),
-P-BRAMA-WIEK-DZIEN (`tools/measurement-age-day-vault-delta.mjs`)
-i P-LACZENIE-POMIAROW (`tools/laczenie-pomiarow-vault-delta.mjs`).
+P-BRAMA-WIEK-DZIEN (`tools/measurement-age-day-vault-delta.mjs`),
+P-LACZENIE-POMIAROW (`tools/laczenie-pomiarow-vault-delta.mjs`),
+P-ODCZYT-PLAN (`tools/odczyt-plan-vault-delta.mjs`)
+i P-WIEK-KOSTNY-ODCZYT (`tools/wiek-kostny-odczyt-vault-delta.mjs`).
 Sprawdzenie odtwarzalności: `node tools/pro-growth-vault-delta.mjs` oraz
 `node tools/check_clinical_workspace_boundary.mjs`. Blok natywny bez zmian.
 Kontrole FS2–FS2k, `auth-boot-readiness.test.mjs`, `przerwana-praca-adapter.test.mjs`
@@ -7248,6 +7312,64 @@ Opis P-OTYLOSC-WZROST wyżej podaje kotwicę „przed notą o kotwicy nominalnej
 **Granice.** Bez nowego pliku ładowanego przez strony. Sejf, dziennik, zapis, eksport i synchronizacja bez zmian. Wzorzec sprzed zmiany do
 testów: `tests/fixtures/otylosc-kryteria-przed-z32.js.txt` (kopia modułu, nie jest ładowana). Wersje `?v=`, precache i `SW_VERSION`
 ustawia `npm run podbij-wersje`; po nim `node tools/clinical-audit-auth-delta.mjs --write`, bo zmienił się `vilda_auth_ui.js`.
+
+## Łatka P-OTYLOSC-WIEK-WLACZENIA — kryterium ChPL według wieku przy Włączeniu, „odstawić” u dorosłych (Z37, Z38; `obesity_response_criteria.js`, `vilda_auth_ui.js`, `vilda_postepy_doroslego.js`, 2026-12-24)
+
+Reguły, przypadki i ograniczenia: `docs/clinical/ALGORITHMS.md`, wpis P-OTYLOSC-WIEK-WLACZENIA. Zmiana wprost w publikowanych plikach, bez
+ponownej minifikacji.
+
+| Plik i miejsce | Było | Jest | Dlaczego |
+|---|---|---|---|
+| `obesity_response_criteria.js`, `CRITERIA` (część zminifikowana), Wegovy 12–17 lat, Saxenda 6–11 i 12–17 lat, przed `zdanie` | — | `ponownaOcena:!0,` | Grupy, których zdanie z ChPL mówi „poddać ocenie”. `evaluate` tego pola nie czyta. |
+| `vilda_auth_ui.js`, `Ob_b` (część zminifikowana), `fail-stop` | `krotko:Kl_k="wg ChPL odstawi\u0107 i ponownie oceni\u0107"` | `krotko:Kl_k="wg ChPL odstawi\u0107"+(ht.ponownaOcena?" i ponownie oceni\u0107":"")` | Z38. Tytuł i pigułka powstają z `Kl_k`. |
+| `vilda_auth_ui.js`, `Ob_pelnyOkres` (czytelna) | `(masa ? "." : " i poddać je ocenie.")` | `(G.ponownaOcena ? " i poddać je ocenie." : ".")` | Ten sam warunek w obu miejscach; tekst bez zmian. |
+| `vilda_postepy_doroslego.js`, `analizuj` (czytelne źródło) | `wiekLat` do `punktDecyzyjny` z wieku obecnego | z wieku przy Włączeniu bieżącego cyklu; bez niego z wieku obecnego | Z37. |
+
+W `vilda_postepy_doroslego.js` poprawiono też trzy komentarze: nagłówek pliku i dwa o różnicach z Kartą. Kod `punktDecyzyjny`, ekranu i kartek
+„Postępów” oraz `vilda_cykle_leczenia.js` bez zmian; co przez zmianę kryterium widać na ekranie i kartkach, mówi `ALGORITHMS.md`.
+Podobny komentarz w nagłówku `vilda_postepy_doroslego_dane.js` („dla semaglutydu i tirzepatydu ChPL nie podaje ani progu, ani terminu”) dotyczy
+dorosłych. Zostaje do najbliższej zmiany tego pliku, bo sam komentarz nie jest wart nowego numeru wersji.
+
+## Łatka P-OTYLOSC-PRZERWA — „0 mg” na wykresie dawki, tytuł oceny w przerwie, ostrzeżenia monitora (Z39; `vilda_auth_ui.js`, `obesity_response_criteria.js`, `obesity_therapy_monitor.js`, 2026-12-24, uzupełnienie 2026-12-28)
+
+Reguły, przypadki i ograniczenia: `docs/clinical/ALGORITHMS.md`, wpis P-OTYLOSC-PRZERWA. Zmiana wprost w publikowanych plikach, bez
+ponownej minifikacji.
+
+`obesity_response_criteria.js` (część czytelna): wyrażenia `Od_ODSTAWIONO` i `Od_ZERO_TABL` oraz jeden wiersz w `czytajDawke` — „odstawiono” i „0 tabl.”
+czytane jako `{ rodzaj: "inna", mg: 0 }`, tak jak „0 mg”. `Od_WZOR`, progi i `oknoOceny` bez zmian.
+
+`vilda_auth_ui.js` — nowe czytelne funkcje przed `Ob_poTyg`: `Ob_zeroMg` (dawka „0 mg” według `czytajDawke`), `Ob_przerwa` (pierwszy
+z wpisów „0 mg” na końcu trwającego cyklu albo null; dawkę, po której tego samego dnia jest wpis z inną, pomija jak `oknoOceny`), `Ob_przerwaOceny` (przerwa, która zmienia tytuł: przy `pass` zawsze, przy `fail-stop` tylko
+w oknie liczonym od Włączenia, czyli przy Mysimbie), `Ob_dawkaWykresu` (dawka wpisu na wykresie). Zmienione czytelne: `Ob_poTyg`
+(argument `przerwa`), `Ob_dzOcena` (przy `pass`, a przy Mysimbie także `fail-stop`, podpis wersji wpisu mówi też o przerwie), `Ko_dawkaOd` (trzeci argument `przerwa`: „0 mg” od
+tego samego dnia co w zdaniu oceny, także przy leku bez okna od dawki). W części zminifikowanej:
+
+| Kotwica | Było | Jest | Dlaczego |
+|---|---|---|---|
+| `Ob_b`, `A` (tygodnie w opisie) | `var A=f&&f.okno?Ob_poTyg(f):` | `var Ob_ps=f?Ob_przerwaOceny(f.status,ht,Ob_m):null,Ob_pz=…,A=f&&f.okno?Ob_poTyg(f,Ob_ps):` | „od Włączenia” zamiast „leczenia”, gdy liczba obejmuje przerwę. `Ob_pz` to zdanie o początku przerwy. |
+| `Ob_b`, `pass` | `gt={cls:"good",ic:"✓",krotko:Kl_k="kontynuować leczenie",title:"Odpowiedź wystarczająca — …",desc:…}` | każde pole zależy od `Ob_ps`: `wait`, ⚖️, „przerwa — ocenia lekarz”, nowy tytuł; do `desc` dochodzi `Ob_pz` („Dawka 0 mg we wpisach od …” albo „Ostatnia dawka: 0 mg.”) | Karta nie pisze „kontynuować leczenie” przy przerwanym leku. |
+| `Ob_b`, `fail-stop` | `gt={cls:"bad",ic:"✗",krotko:Kl_k="wg ChPL odstawić"+…,title:"Odpowiedź niewystarczająca — "+Kl_k,desc:…}` | każde pole zależy od `Ob_ps`: `wait`, ⚖️, „przerwa — ocenia lekarz”, „Próg nieosiągnięty, leczenie przerwane — ocenia lekarz”, `desc` z `Ob_pz` | Mysimba w przerwie (decyzja 2026-12-28). |
+| `Ob_b`, po `Ob_od&&(gt=Ob_od);` | — | `Ob_ps&&!Ob_zeroMg(c)&&(gt.linia=gt.desc);` | Puste pole po „0 mg”: kafelek dawki pokazuje „—”, więc zdanie o „0 mg” stoi też w „Przeglądzie”. |
+| `Cl`, `Kl_wy.dawkaOd` | `Ko_dawkaOd(Ob_k.pts,…Ob_okno(Ob_k):null)` | `Ko_dawkaOd(Ob_k.pts,…Ob_okno(Ob_k):null,typeof Ob_przerwa=="function"?Ob_przerwa(Ob_k):null)` | Kafelek i zdanie oceny podają ten sam początek przerwy. |
+| `Al`, dawka punktu | `t.map(function(y){…dose:El(y.dose)…` | `t.map(function(y,j){…dose:Ob_dawkaWykresu(y,j,t)…` | „0 mg” to zero, a nie brak dawki. |
+| `Al`, warunek wykresu | `…length<2)return null` | `…length<2\|\|!o.some(function(y){return y.dose>0}))return null` | Samych zer wykres nie rysuje. |
+| `_l`, przed `_=[]` | — | `Ob_ze=R.indexOf(0)>=0,Ob_np=[]` i funkcja `Ob_ty(A,X)` | Tylko gdy na wykresie jest zero: podpis masy przechodzi na drugą stronę punktu, jeżeli trafiłby na podpis dawki. |
+| `_l`, wysokość podpisu masy (dwa miejsca) | `yt(st)+(X%2?F+14:-(F+7))` i `ft+(…)` | `Ob_ty(A,X)` | Bez zera wartość jest taka jak dotąd. |
+| `_l`, podpis masy | `tt.appendChild(st)` w pętli | przy zerze biała obwódka i `Ob_np.push(st)`, a dopisanie po linii dawki | Pion przerwy przechodzi przez punkt masy. |
+| `_l`, podpis dawki | `x:X.toFixed(1)…"text-anchor":"middle"` | `x:(Ob_z?X-F-4:X).toFixed(1)…"text-anchor":Ob_z?"end":"middle"` | „0 mg” stoi po lewej stronie pionu, a nie na nim. |
+
+`obesity_therapy_monitor.js` — dwa teksty w pytaniu o potwierdzenie przy poprawianiu wpisu, brzmienia z planu (Z39):
+
+| Usuwane pole | Było | Jest |
+|---|---|---|
+| data | „…z dat na wiek, a okno oceny 12/16 tyg. policzy się w przybliżeniu z wieku (dokładność ~miesiąc).” | „…z dat na wiek. Czas do oceny wg ChPL policzy się w przybliżeniu z wieku, a gdy to nie wystarczy, Karta wstrzyma ocenę i poprosi o datę.” |
+| dawka | „…oś czasu bierze tylko punkty z czytelną dawką.” | to samo zdanie i „Wegovy 12–17 l. i Saxenda: termin oceny wg ChPL może się przesunąć albo ocena się wstrzyma.” |
+
+Testy ze źródłem: `tests/unit/kotwica-okna-chpl.test.mjs` zna nowe wywołanie `Ob_poTyg(f,Ob_ps)`; wzorzec
+`tests/fixtures/otylosc-monitor-wzorzec.json` odtworzono przez `OTYLOSC_MONITOR_ZAPISZ=1` (zmieniły się tylko te dwa teksty).
+
+**Granice.** Bez nowego pliku ładowanego przez strony. Sejf, dziennik, zapis, eksport i synchronizacja bez zmian. Wersje `?v=`, precache
+i `SW_VERSION` ustawia `npm run podbij-wersje`; po nim `node tools/clinical-audit-auth-delta.mjs --write`, bo zmienił się `vilda_auth_ui.js`.
 
 ## `vilda_otylosc_wpisy.js` — czytelne odpowiedniki funkcji monitora otyłości (P-OTYLOSC-WPISY-FUNKCJE, 2026-12-24)
 

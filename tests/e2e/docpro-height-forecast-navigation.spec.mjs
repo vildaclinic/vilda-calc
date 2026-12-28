@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { reference } from '../support/save-commit-reference-fixture.mjs';
+import { badanieTejWizyty } from '../support/wiek-kostny-wizyty.mjs';
 
 // Real encrypted fictional records, the native Restore/Save/Clear paths and the
 // visible summary. No calculation or summary refresh is invoked after routing.
@@ -13,7 +14,7 @@ const PREDICTION = `${CARD} .professional-summary-main [data-summary-key="predic
 function forecastPatient(kind) {
   const patient = fictionalPatient({ firstName: `Prognoza ${kind}`, sex: kind === 'BP' ? 'F' : 'M',
     age: kind === 'CDGP' ? 14 : 13, height: kind === 'CDGP' ? 148 : 158, weight: kind === 'CDGP' ? 38 : 46 });
-  patient.advanced.boneAgeYears = kind === 'BP' ? 10.5 : kind === 'CDGP' ? 11.5 : 12;
+  badanieTejWizyty(patient, kind === 'BP' ? 10.5 : kind === 'CDGP' ? 11.5 : 12);
   if (kind === 'BP') {
     patient.advanced.motherHeight = patient.advanced.fatherHeight = null;
     Object.assign(patient.advanced.data, { motherHeight: null, fatherHeight: null, measurements: [] });
@@ -160,7 +161,8 @@ test('native Clear and another patient without forecast inputs never reuse the p
   const next = forecastPatient('BP');
   next.name = next.advanced.name = next.advanced.data.name = 'Fikcyjny Bez prognozy';
   next.user.firstName = 'Bez prognozy';
-  next.advanced.boneAgeYears = null;
+  next.advanced.boneAgeYears = next.advanced.data.boneAgeMonths = null;
+  next.advanced.boneAgeContext = next.advanced.data.boneAgeContext = { version: 1, current: null, last: null };
   // A newly registered patient has no previous measurement to compare with.
   // Native New therefore displays the ordinary summary after real inputs.
   next.user.height = next.user.weight = null;
