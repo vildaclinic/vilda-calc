@@ -40621,6 +40621,7 @@ z innymi testami zapisu pomiaru (`SCENARIUSZE_OKNA_SPOZYCIA` w `tests/support/od
 obliczenia dopiero po „Dodaj do obliczenia”. (2B) Poprawianie obu miejsc dla dawnego pomiaru bez identyfikatora to
 osobna, następna zmiana. (3B) „Usuń z obliczenia” wycofuje pomiar tylko z obliczenia. (4) Dopisek „Poprawka i usunięcie
 obejmą też „Wzrastanie”.”. To także akceptacja kliniczna przykładu 2362 → 1470 kcal/d.
+Pozostałe teksty okna właściciel przyjął 2026-12-28 po obejrzeniu obrazów.
 
 **Reguła** (konto PRO, okno „Szacowane spożycie energii”):
 1. Nowy pacjent i dawna wizyta zapisana bez historii „Spożycia” (tabele łączy sama aplikacja): pomiary z „Wzrastania”
