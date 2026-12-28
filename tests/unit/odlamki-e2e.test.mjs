@@ -22,6 +22,7 @@ import {
   PLIKI_CIEZKIE,
   POZA_ZRODLAMI_OTYLOSCI,
   SCENARIUSZE_OTYLOSCI,
+  SCENARIUSZE_OKNA_SPOZYCIA,
   SIATKA_KALKULATORA_GH,
   SIATKA_ZALECEN_OTYLOSCI,
   SIATKI_MONITORA_OTYLOSCI
@@ -540,6 +541,17 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
       }
     });
 
+  // Oczekiwania niżej liczą się z tej samej stałej, a brakujący plik wybór pomija po cichu.
+  it('scenariusze okna „Szacowane spożycie energii”: skład grupy i istniejące pliki', () => {
+    expect([...SCENARIUSZE_OKNA_SPOZYCIA.pliki].sort()).toEqual([
+      'docpro-pierwszy-pomiar.spec.mjs', 'gabinet-kolejne-wizyty-doroslego.spec.mjs', 'gabinet-pierwszy-pomiar.spec.mjs',
+      'gabinet-poprawka-historii.spec.mjs', 'gabinet-spozycie-male-dziecko.spec.mjs', 'gabinet-spozycie-zwinieta-karta.spec.mjs',
+      'gabinet-wizyta-doroslego-zapis.spec.mjs', 'home-workspace-growth.spec.mjs', 'home-workspace-intake.spec.mjs',
+      'spozycie-f5-pal.spec.mjs', 'spozycie-f5-po-pomiarze.spec.mjs', 'spozycie-okno-dodane-pomiary.spec.mjs']);
+    for (const plik of SCENARIUSZE_OKNA_SPOZYCIA.pliki) expect(naDysku).toContain(plik);
+    for (const plik of SCENARIUSZE_OKNA_SPOZYCIA.zrodla) expect(fs.existsSync(path.join(korzen, plik))).toBe(true);
+  });
+
   const migracje = ['docpro-prognoza-offline.spec.mjs', 'header-patient-status-offline.spec.mjs', 'navigation-performance-offline.spec.mjs'];
   it.each([
     [['vilda_patient_record_history.js'], migracje],
@@ -555,6 +567,9 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
     [['vilda_data_import_export.js'], ['otylosc-monitor-siatka.spec.mjs', 'otylosc-monitor-dziennik-siatka.spec.mjs']],
     [['custom-fixes.js'], ['otylosc-monitor-siatka.spec.mjs', 'otylosc-monitor-dziennik-siatka.spec.mjs']],
     [['vilda_auth_ui.js'], []],
+    [['vilda_home_tools_intake.js'], SCENARIUSZE_OKNA_SPOZYCIA.pliki],
+    [['vilda_home_growth.js'], SCENARIUSZE_OKNA_SPOZYCIA.pliki],
+    [['vilda_home_growth_views.js'], []],
   ])('wybiera dokładne dodatkowe scenariusze dla %j', (zmiany, oczekiwane) => {
     const repo = repoZeZmiana(...zmiany);
     try {

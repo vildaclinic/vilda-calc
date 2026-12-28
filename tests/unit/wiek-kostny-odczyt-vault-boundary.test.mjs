@@ -2,11 +2,14 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { applyBoneAgeReadVaultDelta, restoreBoneAgeReadVaultBaseline } from '../../tools/wiek-kostny-odczyt-vault-delta.mjs';
+import { restoreGhVisitCorrectionVaultBaseline } from '../../tools/gh-korekta-wizyty-vault-delta.mjs';
 import { applySessionRestoreVaultDelta, restoreSessionRestoreVaultBaseline } from '../../tools/session-restore-vault-delta.mjs';
 
 const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
 const digest = value => createHash('sha256').update(value).digest('hex');
-const vault = read('vilda_vault.js');
+const published = read('vilda_vault.js');
+// Nad tą warstwą leży późniejsza: P-GH-KOREKTA-WIZYTY.
+const vault = restoreGhVisitCorrectionVaultBaseline(published);
 const manifest = JSON.parse(read('runtime/clinical-workspace-v1/manifest.json'));
 const native = source => source.slice(source.indexOf('BEGIN VILDA CLINICAL WORKSPACE NATIVE V1'),
   source.indexOf('END VILDA CLINICAL WORKSPACE NATIVE V1'));
@@ -21,7 +24,7 @@ const untouched = source => [['  function tempoMeasurements(', '  function boneA
 describe('P-WIEK-KOSTNY-ODCZYT • warstwa sejfu nad P-ODCZYT-PLAN', () => {
   it('odtwarza poprzedni obraz bajt w bajt i nie zmienia fragmentu natywnego', () => {
     const base = restoreBoneAgeReadVaultBaseline(vault);
-    expect(digest(vault)).toBe(manifest.publicVaultSHA256);
+    expect(digest(published)).toBe(manifest.publicVaultSHA256);
     expect(digest(base)).toBe('ba7caaaaf9687be3857d955bb0c22ec197c908e52b51d5f89bc6a0105f30f6c8');
     expect(base).not.toContain('P-WIEK-KOSTNY-ODCZYT');
     expect(base).toContain('P-ODCZYT-PLAN');
@@ -40,10 +43,10 @@ describe('P-WIEK-KOSTNY-ODCZYT • warstwa sejfu nad P-ODCZYT-PLAN', () => {
       .replace('  MeasurementStudyRejoined(head, same);\n', '')).toBe(rejoin(restoreBoneAgeReadVaultBaseline(vault)));
   });
 
-  it('łańcuch warstw zdejmuje ją pierwszą i nakłada ostatnią', () => {
-    const base = restoreSessionRestoreVaultBaseline(vault);
+  it('łańcuch warstw zdejmuje ją i nakłada w swoim miejscu', () => {
+    const base = restoreSessionRestoreVaultBaseline(published);
     expect(digest(base)).toBe('bbdd6e0c1e53df91647d7a2bc67ee8978aaa536b1d6404612afc784058191c29');
-    expect(applySessionRestoreVaultDelta(base)).toBe(vault);
+    expect(applySessionRestoreVaultDelta(base)).toBe(published);
   });
 
   it('odrzuca zmienione wejście, zmieniony tekst warstwy i podwójne nałożenie', () => {
