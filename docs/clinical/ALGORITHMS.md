@@ -40423,7 +40423,7 @@ zmian. Tempo wzrastania nie traci już punktu odniesienia przez drugi taki sam p
 `tests/e2e/gabinet-pierwszy-pomiar.spec.mjs` (`:94`, `:112`). Kontrola negatywna: bez poprawki czerwone wszystkie 13 i
 oba przeglądarkowe. PR, który zmienia `vilda_home_tools_intake.js` albo `vilda_home_growth.js`, uruchamia je razem
 z innymi testami zapisu pomiaru (`SCENARIUSZE_OKNA_SPOZYCIA` w `tests/support/odlamki-e2e.mjs`).
-**Wersje.** SW 1.1.909, `vilda_home_tools_intake.js` 9.
+**Wersje.** SW 1.1.910, `vilda_home_tools_intake.js` 9.
 
 ## Gabinet: „Zakończ wizytę” zamyka nową wizytę za pierwszym kliknięciem także na wolnym urządzeniu (P-ZAKONCZ-WIZYTE-ODCISK, SW 1.1.763, `vilda_data_import_export.js` 147, 2026-12-14)
 
