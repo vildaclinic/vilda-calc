@@ -116,16 +116,20 @@ describe('P-BRAMA-USUNIETY • podobny pomiar nie dowodzi, z której wizyty pows
     });
 
   // „Scal pacjentów” zapisuje nową wersję z tą samą wizytą, z której otwarto formularz na B.
+  const scalDruga = async (d, v, dalej, wiersze = []) => {
+    const druga = klon((await d.ostatnia(v)).payload);
+    delete druga._visitCorrection; delete druga.user.measurementUid; delete druga.patientId; delete druga.visit.patientId; delete druga.growthBasic;
+    druga.visit.visitId = crypto.randomUUID(); druga.visit.clinicalDateISO = druga.user.measuredAtISO = '2026-02-17';
+    Object.assign(druga.user, { ageMonths: 2, height: 136.1, weight: 28.7 }); druga.advanced.data.measurements = wiersze; druga.ghTherapyPoints = [];
+    const { patientId } = await v.savePatient(druga, { dedup: false, forceNew: true }); dalej();
+    await v.mergePatients(patientId, d.patientId);
+  };
   it.each(pola)('na A scalono z pacjentem jego drugą kartę, a pomiar %s dopisano na B', async (_, uid) => {
-    const x = await przebieg({ przed: d => d.popraw(d.b, dopisz(uid)), naA: async (d, dalej) => {
-      const druga = klon((await d.ostatnia(d.a)).payload);
-      delete druga._visitCorrection; delete druga.user.measurementUid; delete druga.patientId; delete druga.visit.patientId; delete druga.growthBasic;
-      druga.visit.visitId = crypto.randomUUID(); druga.visit.clinicalDateISO = druga.user.measuredAtISO = '2026-02-17';
-      Object.assign(druga.user, { ageMonths: 2, height: 136.1, weight: 28.7 }); druga.advanced.data.measurements = []; druga.ghTherapyPoints = [];
-      const { patientId } = await d.a.savePatient(druga, { dedup: false, forceNew: true }); dalej();
-      await d.a.mergePatients(patientId, d.patientId);
-    } });
-    bezUsunietego(x);
+    bezUsunietego(await przebieg({ przed: d => d.popraw(d.b, dopisz(uid)), naA: (d, dalej) => scalDruga(d, d.a, dalej) }));
+  });
+  // Scalony zapis ma pomiar od początku i tę samą wizytę, co zapis, z którego powstała wizyta na A. Identyfikator nie mówi wtedy, z którego z nich.
+  it.each(pola)('pomiar %s przyniosła druga karta scalona na B, a A zapisało następną wizytę bez niej', async (_, uid) => {
+    bezUsunietego(await przebieg({ przed: (d, dalej) => scalDruga(d, d.b, dalej, [{ ...NOWY, ...uid }]), naA: d => nastepna(d) }));
   });
 });
 
