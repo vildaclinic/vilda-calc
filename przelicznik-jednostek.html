@@ -1210,15 +1210,6 @@
       dropPatientCorrections();
       dropPackageCorrections();
     }
-    // Pakiet ma własny wybór „Cykl / menopauza” i potwierdzenie stadium. Wpisane wyniki pakietu zostają.
-    function dropPackageCorrections() {
-      packagePubertyCycle = 'unknown';
-      packageSampleConfirmed = null;
-      packageSampleAutoTried = null;
-      if (!packagePubertyUI) return;
-      try { packagePubertyUI.reset(); } catch (_) { /* kontekst wczyta się od nowa */ }
-      packagePubertyListeners.slice().forEach(function (listener) { try { listener(); } catch (_) { /* pakiet odświeży się sam */ } });
-    }
     function syncPatientIdentity() {
       if (typeof syncVisitCorrections === 'function') syncVisitCorrections();
       var next = currentPatientIdentity(), scope = measurementScope();
@@ -2609,6 +2600,15 @@
     var packageSampleRequestISO = null, packageSampleTodayISO = null, packageSampleEffectiveISO = null;
     var packageSampleCurrent = { mode: 'today', dateISO: null }, packageSampleConfirmed = null;
     var packageSampleStageStatus = 'none', packageSampleCard = null, packageSampleAutoTried = null;
+    // Pakiet ma własny wybór „Cykl / menopauza” i potwierdzenie stadium. Wpisane wyniki pakietu zostają.
+    function dropPackageCorrections() {
+      packagePubertyCycle = 'unknown';
+      packageSampleConfirmed = null;
+      packageSampleAutoTried = null;
+      if (!packagePubertyUI) return;
+      try { packagePubertyUI.reset(); } catch (_) { /* kontekst wczyta się od nowa */ }
+      packagePubertyListeners.slice().forEach(function (listener) { try { listener(); } catch (_) { /* pakiet odświeży się sam */ } });
+    }
     function packageISODate(value) {
       var match = typeof value === 'string' && /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
       if (!match) return null;
