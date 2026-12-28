@@ -436,6 +436,24 @@ describe('Panel nowego pomiaru — zatwierdzenie pola po blur lub Enter', () => 
 });
 
 describe('Panel nowego pomiaru — odczytowa migawka pacjenta', () => {
+  it('wiek kostny wizyty liczy z żywych danych formularza i przekazuje go w migawce', async () => {
+    const { api, win } = setup();
+    const live = win.advancedGrowthData;
+    live.boneAgeContext = { version: 1, current: null, last: null };
+    const chartBoneAgeMonths = vi.fn((data, age) => data === live && age === 158 ? 150 : null);
+    win.VildaBoneAge = { chartBoneAgeMonths };
+    const snapshot = await api.getSnapshot();
+    expect(snapshot.boneAgeMonths).toBe(150);
+    expect(snapshot.advanced).not.toBe(live);
+  });
+
+  it('bez kontekstu wieku kostnego migawka zostawia liczenie wykresowi', async () => {
+    const { api, win } = setup();
+    win.VildaBoneAge = { chartBoneAgeMonths: vi.fn(() => 150) };
+    expect((await api.getSnapshot()).boneAgeMonths).toBeUndefined();
+    expect(win.VildaBoneAge.chartBoneAgeMonths).not.toHaveBeenCalled();
+  });
+
   it('czyta aktywną wizytę, jawne źródło, rodziców i kopię adnotacji bez zapisu', async () => {
     const { api, win, fields, state, writes, vault, values } = setup();
     const before = JSON.stringify({ fields, advanced: win.advancedGrowthData, creator: win.chartCreatorData, session: [...values] });
