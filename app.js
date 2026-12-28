@@ -542,6 +542,61 @@ function vildaPairFirstGrowthHistoryEntry(event){
   state.createdPairs.push({id,[source]:row,[target]:copy});
   _refreshAdvIntakeRowUi();
 }
+// P-SPOZYCIE-WZRASTANIE: in the intake window the doctor adds a measurement that a reopened visit has
+// only in its growth history. The intake row takes its values, day and identifier. With a growth row on
+// the screen it becomes one pair, so later corrections reach both tables. An adult's saved rows are not
+// on the screen: source is then the stored row, and the save joins both copies by the identifier.
+function vildaAddGrowthMeasurementToIntake(source){
+  const state=vildaCurrentGrowthHistoryRestore();
+  if(!state||state.loading||!state.presence.advanced||!state.presence.intake)return null;
+  const advanced=typeof source.querySelector==="function"?source:null;
+  if(advanced&&(!_advRows().includes(advanced)||state.createdPairs.some(pair=>pair.advanced===advanced)))return null;
+  let record=source;
+  if(advanced){
+    const manual=vildaManualGrowthHistoryRow(advanced),d=advanced.dataset,[ageMonths,height,weight]=vildaGrowthRowMeasurement(advanced);
+    if(!manual&&!d.ghId)return null;
+    if(manual&&!d.measurementUid){
+      const uid=window.VildaDataImportExport?.newMeasurementUid?.();
+      if(!uid)return null;
+      d.measurementUid=uid;
+    }
+    record={ageMonths,height:height||null,weight:weight||null,uid:d.measurementUid,dateISO:d.measurementDate,
+      visitId:d.visitId,snapshotId:d.snapshotId,ghId:d.ghId,ghSync:d.ghSync==="true"};
+  }
+  const empty=_getIntakeHistoryRows().find(row=>state.first.get(row)&&vildaEmptyGrowthHistoryRow(row));
+  let intake=null;
+  _runWithAdvIntakeSyncSuspended(()=>{intake=intakeAddRow(record);if(intake&&empty)empty.remove()});
+  if(!intake)return null;
+  state.first.set(intake,false);
+  if(advanced&&vildaManualGrowthHistoryRow(advanced)){
+    const id=_nextAdvIntakeSyncId();
+    _setAdvIntakeSyncId(advanced,id);_setAdvIntakeSyncId(intake,id);
+    state.createdPairs.push({id,advanced,intake,uid:record.uid});
+  }
+  _refreshAdvIntakeRowUi();
+  return intake;
+}
+// The reverse of the function above: the measurement leaves the calculation and stays in the growth history (or the
+// treatment point in the GH list). Removing a row would remove its pair too, so the two rows are separated first.
+// Only two saved histories stay apart. In other visits the next pairing would bring the row back.
+function vildaWithdrawMeasurementFromIntake(intake){
+  const state=vildaCurrentGrowthHistoryRestore();
+  if(!state||state.loading||!state.presence.advanced||!state.presence.intake||!window.VildaGrowthMode?.pro()||
+    !_getIntakeHistoryRows().includes(intake))return false;
+  for(const pair of state.createdPairs.filter(item=>item.intake===intake)){
+    state.createdPairs.splice(state.createdPairs.indexOf(pair),1);
+    _setAdvIntakeSyncId(pair.advanced,"");
+  }
+  _runWithAdvIntakeSyncSuspended(()=>intake.remove());
+  window.VildaDataImportExport?.keepVisitGrowthRow?.(intake.dataset.measurementUid);
+  _pairAdvancedAndIntakeRowsByOrder();
+  // An empty table keeps one row for the next entry.
+  _ensureAtLeastOneIntakeHistoryRow();
+  vildaNoteEmptyGrowthHistoryRows();
+  _refreshAdvIntakeRowUi();
+  _notifyAdvIntakeHistoryMutated("intake-row-withdrawn");
+  return true;
+}
 function vildaCopyVerifiedSaveReceipt(detail){
   if(!detail||detail.source!=="save"||detail.referenceVerified!==true||typeof detail.patientId!=="string"||!detail.patientId)return null;
   return Object.freeze({source:"save",referenceVerified:true,patientId:detail.patientId,applySequence:detail.applySequence});

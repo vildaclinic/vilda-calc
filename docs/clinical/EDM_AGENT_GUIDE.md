@@ -291,12 +291,17 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     z tym samym wiekiem w miesiącach, wzrostem i masą. Zostaje wtedy jeden.
     Masa wpisana do samego wzrostu go uzupełnia. Różne wartości zostają osobnymi
     pomiarami. Nie dotyczy to punktów GH.
-    Granica: dotyczy to tylko pomiarów, które pojawiają się w tabeli spożycia przy
-    tym dodaniu, czyli nowego pacjenta. Gdy wizyta ma już wczytaną historię
-    spożycia (także pustą), ten sam pomiar dodany przyciskiem zostaje dwa razy,
-    a wpisany w pusty wiersz okna nie podwaja się i nie łączy wierszy
-    (P-SPOZYCIE-PUSTY-WIERSZ). Zmieni to osobna,
-    przyjęta zmiana: okno od razu pokaże pomiary z „Wzrastania”.
+    Tak samo jest w ponownie otwartej wizycie: okno pokazuje pomiar, który jest tylko
+    we „Wzrastaniu”, a równy mu wpis ręczny się z nim łączy.
+    Trzeci wyjątek (decyzje właściciela z 2026-12-28, P-SPOZYCIE-WZRASTANIE).
+    „Dodaj do obliczenia” w tym oknie dołącza pokazany pomiar do „Spożycia” na żądanie
+    lekarza. Oba miejsca mają wtedy jeden identyfikator (dawny pomiar go dostaje),
+    a dzień i pochodzenie zostają. Punkt GH dostaje kopię i sam się nie zmienia.
+    „Usuń z obliczenia” usuwa tylko kopię ze „Spożycia”. Pomiar zostaje bez zmian we
+    „Wzrastaniu”, a punkt w leczeniu GH. Nie traktuj tego jak usunięcia pomiaru.
+    „Usuń pomiar” dalej usuwa potwierdzoną parę z obu miejsc.
+    Granica: poprawka dawnego pomiaru bez identyfikatora po ponownym otwarciu wizyty
+    obejmuje tylko „Spożycie”. Zmieni to osobna, przyjęta zmiana.
     Szczegóły są w sekcjach „K13” i „K13 w Karcie pacjenta” przy P-PRO-HISTORY
     w ALGORITHMS.md. Różnicę kopii w wizycie osoby dorosłej opisuje
     pkt 40.

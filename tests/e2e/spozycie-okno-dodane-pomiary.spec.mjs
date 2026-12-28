@@ -2,8 +2,10 @@
 // zostaje w formularzu i w zapisanej wizycie. U nowego pacjenta tabela spożycia jest jeszcze pusta, więc pierwsze
 // dodanie najpierw ją wypełnia. Dane wyłącznie fikcyjne.
 import { expect, test } from '@playwright/test';
-import { createFictionalAccount } from '../support/centile-live-fixture.mjs';
-import { openAnonymousForm } from '../support/gabinet-visit-navigation.mjs';
+import { createFictionalAccount, createFictionalVault, fictionalPatient } from '../support/centile-live-fixture.mjs';
+import { openAnonymousForm, openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { analiza, zakoncz } from '../support/gabinet-poprawka-historii.mjs';
+import { measure, point, quiet } from '../support/gh-punkty-karta-r3.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', actionTimeout: 15_000 });
 test.setTimeout(180_000);
@@ -40,7 +42,7 @@ async function spozycie(frame) {
   const okno = frame.locator('#vhomeToolDialog'), tresc = okno.frameLocator('iframe[data-home-tool-draft]');
   await expect(okno).toBeVisible();
   const wiersze = tresc.getByRole('group', { name: 'Pomiar historyczny', exact: true });
-  return { okno, wiersze,
+  return { okno, tresc, wynik: tresc.locator('.vhome-tool-intake-kpis'), wiersze,
     async dodaj(...pomiary) {
       for (const pomiar of pomiary) {
         await przycisk(tresc, 'Dodaj pomiar').click();
@@ -115,4 +117,191 @@ test('jeden pomiar we „Wzrastaniu” i trzy dodane, w tym ten sam: każdy zost
   const { wzrastanie: historia, spozycie: wSpozyciu } = await zapisanaWizyta(frame);
   expect(historia).toEqual([L10, L11, poprawiony].map(zapis));
   expect(wSpozyciu).toEqual([...historia, BIEZACY]);
+});
+
+// P-SPOZYCIE-WZRASTANIE
+test('nowy pacjent: pomiar z „Wzrastania” jest w oknie od razu, a podgląd i formularz mają ten sam wynik', async ({ page }) => {
+  const frame = await nowyPacjent(page);
+  await wzrastanie(frame, L10);
+  const okno = await spozycie(frame);
+  expect(await okno.widoczne()).toEqual([L10.join('/')]);
+  await okno.dodaj(L11);
+  await expect(okno.wynik).toContainText('2278 kcal/d');
+  await okno.zastosuj();
+  expect(await frame.evaluate(() => window.intakeEstimatedKcalPerDay)).toBe(2278);
+});
+
+test('ponownie otwarta wizyta: okno pokazuje pomiar, który jest tylko we „Wzrastaniu”, a „Dodaj do obliczenia” go dolicza', async ({ page }) => {
+  const m = (lata, mies, height, weight) => ({ ageYears: lata, ageMonths: lata * 12 + mies, height, weight });
+  const { frame } = await createFictionalVault(page, { waitForAccountReadyBeforeReload: true });
+  const pacjent = fictionalPatient({ firstName: 'Kontrolny', sex: 'M', age: 13, height: 158, weight: 46 });
+  pacjent.advanced.data.measurements = [m(12, 0, 153, 40), m(12, 6, 156, 59)];
+  pacjent.intake = { pal: '1.6', estKcalPerDay: null, history: [m(12, 0, 153, 40), m(13, 0, 158, 46)] };
+  const id = await frame.evaluate(async dane => (await window.VildaVault.savePatient(dane, { dedup: false })).patientId, pacjent);
+  await openPatientOverview(frame, id);
+  await openVisitAnalysis(frame, 'restore');
+  await analiza(frame);
+  await expect(frame.locator('[data-home-tool="intake"]')).toContainText('1 tylko we „Wzrastaniu”');
+  let okno = await spozycie(frame);
+  await expect(okno.wynik).toContainText('2362 kcal/d');
+  const uwaga = okno.tresc.getByRole('region', { name: 'Pomiary tylko we „Wzrastaniu”', exact: true });
+  await expect(uwaga).toContainText('12 lat 6 mies. · 156 cm · 59 kg');
+  await uwaga.getByRole('button', { name: /^Dodaj do obliczenia/ }).click();
+  await expect(uwaga).toBeHidden();
+  await expect(okno.wynik).toContainText('1470 kcal/d');
+  await okno.zastosuj();
+  okno = await spozycie(frame);
+  expect(await okno.widoczne()).toEqual([L12.join('/'), '12/6/156/59']);
+  // Lekarz wie przed kliknięciem „Usuń pomiar”, że pomiar zniknie też ze „Wzrastania”. 12 lat nie ma pary.
+  await expect(okno.wiersze.nth(1)).toContainText('Poprawka i usunięcie obejmą też „Wzrastanie”.');
+  await expect(okno.wiersze.first()).not.toContainText('obejmą');
+  expect(await frame.locator('#advMeasurements .measure-row').count()).toBe(2);
+});
+
+// Decyzja 3B właściciela (28.12.2026): „Usuń z obliczenia” zostawia pomiar we „Wzrastaniu”, a punkt w leczeniu GH.
+const pomiar = (lata, mies, height, weight, reszta = {}) => ({ ageYears: lata, ageMonths: lata * 12 + mies, height, weight, ...reszta });
+async function otworzWizyte(page, frame, id, tryb = 'restore') {
+  await openPatientOverview(frame, id);
+  await openVisitAnalysis(frame, tryb);
+  await quiet(frame, id);
+}
+async function otwarta(page, { user, wzrastanie: wzr, spozycie: spoz, punkty = [] }) {
+  const { frame } = await createFictionalVault(page, { waitForAccountReadyBeforeReload: true });
+  const pacjent = fictionalPatient({ firstName: 'Kontrolny', ...user });
+  pacjent.advanced.data.measurements = wzr;
+  pacjent.ghTherapyPoints = punkty;
+  pacjent.intake = { pal: '1.6', estKcalPerDay: null, history: spoz };
+  const id = await frame.evaluate(async dane => (await window.VildaVault.savePatient(dane, { dedup: false })).patientId, pacjent);
+  await otworzWizyte(page, frame, id);
+  await analiza(frame);
+  return { frame, id };
+}
+/** Najnowsza zapisana wizyta: oba wykazy bez pól pochodnych, punkty GH i kcal/d. */
+const wSejfie = (frame, id) => frame.evaluate(async patientId => {
+  const row = window.VildaHomeVisitComparisonModel.latest(patientId, await window.VildaVault.getPatientVisits(patientId)), p = row.payload;
+  const opis = lista => (lista || []).map(w => [w.ageMonths, w.height, w.weight, w.uid || w.ghId || '', w.dateISO || '', w.boneAgeYears ?? ''].join('/'));
+  return { wzrastanie: opis(p.advanced?.data?.measurements).sort(), spozycie: opis(p.intake?.history), punkty: (p.ghTherapyPoints || []).map(x => [x.id, x.height, x.weight].join('/')),
+    kcal: p.intake?.estKcalPerDay ?? null };
+}, id);
+const ramka = okno => okno.tresc.getByRole('region', { name: 'Pomiary tylko we „Wzrastaniu”', exact: true });
+const BEZ_POMIARU = '2362 kcal/d', Z_POMIAREM = '1470 kcal/d';
+
+test('„Usuń z obliczenia”: pomiar z datą i wiekiem kostnym zostaje we „Wzrastaniu” po cofnięciu, F5, zapisie i w następnej wizycie', async ({ page }) => {
+  const dawny = pomiar(12, 6, 156, 59, { uid: 'fikc-wycofany', dateISO: '2025-06-03' }), L12z = pomiar(12, 0, 153, 40, { uid: 'fikc-12' });
+  let { frame, id } = await otwarta(page, { user: { sex: 'M', age: 13, height: 158, weight: 46 },
+    wzrastanie: [L12z, { ...dawny, boneAgeYears: 11.5 }], spozycie: [L12z, dawny, pomiar(13, 0, 158, 46)] });
+  let okno = await spozycie(frame);
+  await expect(okno.wynik).toContainText(Z_POMIAREM);
+  await expect(okno.tresc.getByRole('group', { name: 'Bieżąca wizyta', exact: true }).getByRole('button')).toHaveCount(0);
+  // Przed „Zastosuj dane” wycofanie da się cofnąć w ramce. Szkic jest wtedy bez zmian.
+  const wycofaj = () => przycisk(okno.wiersze.nth(1), 'Usuń z obliczenia').click();
+  await wycofaj();
+  await expect(ramka(okno)).toContainText('12 lat 6 mies. · 156 cm · 59 kg');
+  await expect(okno.wynik).toContainText(BEZ_POMIARU);
+  const wroc = ramka(okno).getByRole('button', { name: /^Dodaj do obliczenia/ });
+  await expect(wroc).toBeFocused();
+  await wroc.click();
+  await expect(okno.wynik).toContainText(Z_POMIAREM);
+  await expect(przycisk(okno.okno, 'Zastosuj dane')).toBeDisabled();
+  await wycofaj();
+  await okno.zastosuj();
+  const poza = async () => {
+    okno = await spozycie(frame);
+    await expect(frame.locator('[data-home-tool="intake"]')).toContainText('1 tylko we „Wzrastaniu”');
+    expect(await okno.widoczne()).not.toContain('12/6/156/59');
+    await expect(ramka(okno)).toContainText('12 lat 6 mies. · 156 cm · 59 kg');
+  };
+  await poza();
+  await expect(okno.wynik).toContainText(BEZ_POMIARU);
+  await przycisk(okno.okno, 'Anuluj').click();
+  await frame.waitForFunction(() => !window.VildaDataImportExport.isMainSessionRestorePending() && window.intakeEstimatedKcalPerDay === 2362);
+  await page.waitForTimeout(1500); // szkic sesji zapisuje się z opóźnieniem
+  await page.reload();
+  frame = page.mainFrame();
+  await quiet(frame, id);
+  await analiza(frame);
+  await poza();
+  await przycisk(okno.okno, 'Anuluj').click();
+  await zakoncz(frame, id);
+  const zostaje = '150/156/59/fikc-wycofany/2025-06-03/11.5';
+  let zapisana = await wSejfie(frame, id);
+  expect(zapisana.wzrastanie).toEqual(['144/153/40/fikc-12//', zostaje]);
+  expect(zapisana.spozycie.map(w => w.split('/')[0])).toEqual(['144', '156']);
+  expect(zapisana.kcal).toBe(2362);
+  await otworzWizyte(page, frame, id);
+  await analiza(frame);
+  await poza();
+  await przycisk(okno.okno, 'Anuluj').click();
+  await zakoncz(frame, id);
+  await otworzWizyte(page, frame, id, 'new');
+  await measure(frame, '160', '48');
+  await analiza(frame);
+  await poza();
+  await przycisk(okno.okno, 'Anuluj').click();
+  await zakoncz(frame, id);
+  zapisana = await wSejfie(frame, id);
+  expect(zapisana.wzrastanie).toContain(zostaje);
+  expect(zapisana.spozycie.some(w => w.startsWith('150/'))).toBe(false);
+});
+
+test('„Usuń z obliczenia”: punkt leczenia GH znika z obliczenia, a zostaje w leczeniu i nie wraca po zapisie', async ({ page }) => {
+  const L12z = pomiar(12, 0, 153, 40, { uid: 'fikc-12' });
+  const { frame, id } = await otwarta(page, { user: { sex: 'M', age: 13, height: 158, weight: 46 }, wzrastanie: [L12z],
+    spozycie: [L12z, pomiar(13, 0, 158, 46)], punkty: [point('fikc-gh-1', 'start', 12, 6, 59, 156, 0.8)] });
+  let okno = await spozycie(frame);
+  await ramka(okno).getByRole('button', { name: /^Dodaj do obliczenia/ }).click();
+  await okno.zastosuj();
+  await zakoncz(frame, id);
+  expect((await wSejfie(frame, id)).spozycie.some(w => w.startsWith('150/156/59/fikc-gh-1'))).toBe(true);
+  await otworzWizyte(page, frame, id);
+  await analiza(frame);
+  okno = await spozycie(frame);
+  const punkt = okno.tresc.getByRole('group', { name: 'Pomiar z leczenia GH', exact: true });
+  await expect(okno.wynik).toContainText(Z_POMIAREM);
+  await expect(punkt.getByRole('button')).toHaveText(['Usuń z obliczenia']);
+  await przycisk(punkt, 'Usuń z obliczenia').click();
+  await okno.zastosuj();
+  await zakoncz(frame, id);
+  const zapisana = await wSejfie(frame, id);
+  expect(zapisana.punkty).toEqual(['fikc-gh-1/156/59']);
+  expect(zapisana.spozycie.map(w => w.split('/')[0])).toEqual(['144', '156']);
+  expect(zapisana.kcal).toBe(2362);
+  await otworzWizyte(page, frame, id);
+  await analiza(frame);
+  okno = await spozycie(frame);
+  await expect(punkt).toHaveCount(0);
+  await expect(ramka(okno)).toContainText('12 lat 6 mies. · 156 cm · 59 kg · leczenie GH');
+  await expect(okno.wynik).toContainText(BEZ_POMIARU);
+});
+
+test('„Usuń z obliczenia” u osoby dorosłej w korekcie: zapisany pomiar i pomiar dodany przed chwilą zostają we „Wzrastaniu”', async ({ page }) => {
+  const P39 = pomiar(39, 6, 170, 70, { uid: 'fikc-39' });
+  const { frame, id } = await otwarta(page, { user: { sex: 'F', age: 40, height: 170, weight: 58 }, wzrastanie: [P39], spozycie: [P39, pomiar(40, 0, 170, 58)] });
+  let okno = await spozycie(frame);
+  await expect(okno.wynik).toContainText('1351 kcal/d');
+  await expect(okno.wiersze.first()).toContainText('Poprawka i usunięcie obejmą też „Wzrastanie”.');
+  await okno.dodaj(['39', '0', '170', '66']);
+  await okno.zastosuj();
+  okno = await spozycie(frame);
+  await przycisk(okno.wiersze, 'Usuń z obliczenia').first().click();
+  await przycisk(okno.wiersze, 'Usuń z obliczenia').first().click();
+  await okno.zastosuj();
+  await zakoncz(frame, id);
+  const zapisana = await wSejfie(frame, id);
+  expect(zapisana.wzrastanie).toEqual([expect.stringMatching(/^468\/170\/66\/\S+\/\/$/), '474/170/70/fikc-39//']);
+  expect(zapisana.spozycie.map(w => w.split('/')[0])).toEqual(['480']);
+  expect(zapisana.kcal).toBeNull();
+  await otworzWizyte(page, frame, id);
+  await analiza(frame);
+  okno = await spozycie(frame);
+  await expect(ramka(okno).getByRole('button', { name: /^Dodaj do obliczenia/ })).toHaveCount(2);
+  await ramka(okno).getByRole('button', { name: 'Dodaj wszystkie (2)', exact: true }).click();
+  await okno.zastosuj();
+  okno = await spozycie(frame);
+  expect(await okno.widoczne()).toEqual(['39/0/170/66', '39/6/170/70']);
+  // „Usuń pomiar” dalej usuwa pomiar z obu miejsc.
+  await przycisk(okno.wiersze.filter({ has: okno.tresc.locator('.intake-ageM') }).first(), 'Usuń pomiar').click();
+  await okno.zastosuj();
+  await zakoncz(frame, id);
+  expect((await wSejfie(frame, id)).wzrastanie).toHaveLength(1);
 });

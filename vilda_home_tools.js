@@ -94,6 +94,8 @@
     } catch (_) { return false; }
   }
   function dirty(item) { return serialize(item.values) !== item.original; }
+  // A tool can show data that the form gets only with Apply. Closing it then loses nothing, so it needs no question.
+  function applicable(item) { return dirty(item) || !!item.adapter.pending?.(item.values); }
   function close(force) {
     const item = active;
     if (!item) return true;
@@ -217,7 +219,7 @@
       });
       view.actions.appendChild(control);
     });
-    dialog.querySelector('.vhome-dialog-apply').disabled = item.mode !== 'visit' || item.busy || !dirty(item) || !item.adapter.apply;
+    dialog.querySelector('.vhome-dialog-apply').disabled = item.mode !== 'visit' || item.busy || !applicable(item) || !item.adapter.apply;
   }
   function valid(item) {
     const fields = focusable(item.view.input).filter(node => node.matches('input,select,textarea'));
@@ -247,7 +249,7 @@
     const item = active;
     if (!item || item.guard?.pending()) return;
     if (!current(item)) { close(true); return; }
-    if (item.mode !== 'visit' || item.busy || !dirty(item)) return;
+    if (item.mode !== 'visit' || item.busy || !applicable(item)) return;
     if (!valid(item)) { item.view.error.textContent = 'Sprawdź dane pomiaru.'; return; }
     item.busy = true;
     dialog.querySelector('.vhome-dialog-apply').disabled = true;

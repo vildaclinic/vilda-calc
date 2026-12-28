@@ -21,16 +21,17 @@ const FUNKCJE = ['getVildaAdvancedGrowthAdapter', '_callAdvIntakeHelper', '_getA
   '_getAdvIntakePairingOptions', '_getAdvIntakeHandlerOptions', '_copyValueIfTargetEmpty', '_syncAdvRowToIntake', '_syncIntakeRowToAdv', '_backfillIntakeRowFromAdv',
   '_backfillAdvRowFromIntake', 'vildaCurrentGrowthHistoryRestore', 'vildaShouldPreserveRestoredGrowthSync', 'vildaFindCreatedGrowthHistoryPair',
   'vildaCanSyncCreatedGrowthHistoryRow', 'vildaCreateOwnedGrowthHistoryPair', '_pairAdvancedAndIntakeRowsByOrder', '_pairAdvancedAndIntakeRowsByOrderUntracked',
-  'handleIntakeHistoryAdd', '_handleIntakeHistoryAddUntracked', 'handleIntakeHistoryRowRemove', 'vildaBeginGrowthHistoryRestore',
+  'handleIntakeHistoryAdd', '_handleIntakeHistoryAddUntracked', 'handleIntakeHistoryRowRemove', 'handleAdvancedMeasurementRowRemove', 'vildaBeginGrowthHistoryRestore',
   'vildaReadGrowthHistoryOwner', 'vildaCommitGrowthHistoryRestore', 'vildaBindRestoredMeasurementPairs', 'vildaManualGrowthHistoryRow', 'vildaSameGrowthHistoryMeasurement',
-  'vildaGrowthRowMeasurement', 'vildaEmptyGrowthHistoryRow', 'vildaNoteEmptyGrowthHistoryRows', 'vildaPairFirstGrowthHistoryEntry'];
+  'vildaGrowthRowMeasurement', 'vildaEmptyGrowthHistoryRow', 'vildaNoteEmptyGrowthHistoryRows', 'vildaPairFirstGrowthHistoryEntry', 'vildaAddGrowthMeasurementToIntake', 'vildaWithdrawMeasurementFromIntake'];
 
 /** Pacjent 13 lat 0 mies., 158 cm, 46 kg. `wzrastanie`: wcześniejsze pomiary, `polaczone`: tabela spożycia już wypełniona.
+ * `zapisane`: pomiary wizyty osoby dorosłej, których formularz nie pokazuje.
  * `wizyta`: zapisana wizyta otwarta ponownie z tymi wierszami „Spożycia” ([wartości, uid]). Bez niej: nowy pacjent. */
-function formularz({ wzrastanie = [], polaczone = false, wizyta = null, pro = true } = {}) {
+function formularz({ wzrastanie = [], polaczone = false, wizyta = null, pro = true, wiek = [13, 158, 46], zapisane = null } = {}) {
   const document = atrapaDokumentu(), dodaj = (tag, id) => { const el = document.createElement(tag); el.id = id; el.style = {}; return document.body.appendChild(el); };
   Object.assign(document, { querySelector: () => null, querySelectorAll: selektor => document.documentElement.querySelectorAll(selektor) });
-  for (const [id, value] of Object.entries({ age: '13', ageMonths: '0', height: '158', weight: '46' })) dodaj('input', id).value = value;
+  for (const [id, value] of Object.entries({ age: String(wiek[0]), ageMonths: '0', height: String(wiek[1]), weight: String(wiek[2]) })) dodaj('input', id).value = value;
   const pal = dodaj('select', 'intakePal');
   Object.assign(pal, { value: '1.6', options: [{ value: '1.6', text: '1,6' }, { value: '1.8', text: '1,8' }], dispatchEvent: vi.fn() });
   const tabele = { wzrastanie: dodaj('div', 'advMeasurements'), spozycie: dodaj('div', 'intakeMeasurements') };
@@ -38,8 +39,8 @@ function formularz({ wzrastanie = [], polaczone = false, wizyta = null, pro = tr
   const win = { document, WeakMap, Event: class { constructor(type) { this.type = type; } }, VildaHomeTools: { register: (_id, wpis) => { adapter = wpis; } },
     VildaAnorexiaRisk: { previewRiskAdjustment() {} }, VildaEstimatedIntakeInputModel: {}, VildaEstimatedIntakeUI: {}, VildaEstimatedIntakeDomMount: {},
     VildaEstimatedIntakeRuntime: {}, VildaEstimatedIntake: {}, VildaGrowthMode: { pro: () => pro },
-    VildaDataImportExport: { scheduleMainSessionSave: vi.fn(), newMeasurementUid: () => `fikcyjny-${++uid}` },
-    getUserBasics: () => ({}), vildaPersistScheduleSave: vi.fn(), calcEstimatedIntake: vi.fn(), update: vi.fn(), calculateGrowthAdvanced: vi.fn(),
+    VildaDataImportExport: { scheduleMainSessionSave: vi.fn(), visitGrowthRows: () => zapisane, newMeasurementUid: () => `fikcyjny-${++uid}` },
+    getUserBasics: () => ({ ageYears: wiek[0], ageMonths: wiek[0] * 12, height: wiek[1], weight: wiek[2] }), vildaPersistScheduleSave: vi.fn(), calcEstimatedIntake: vi.fn(), update: vi.fn(), calculateGrowthAdvanced: vi.fn(),
     debouncedIntakeCalc: vi.fn(), updateIntakeRemoveButtons() {}, _lockIntakeFirstRow() {}, _refreshAdvIntakeRowUi() {},
     _syncAdvancedGrowthMeasurementsFromDom() {}, _notifyAdvIntakeHistoryMutated() {} };
   win.window = win; win.globalThis = win;
@@ -58,7 +59,12 @@ function formularz({ wzrastanie = [], polaczone = false, wizyta = null, pro = tr
   vm.runInContext(zrodlo('vilda_advanced_growth.js'), context, { filename: 'vilda_advanced_growth.js' });
   for (const nazwa of FUNKCJE) vm.runInContext(funkcjaZ(appSrc, nazwa), context, { filename: `app.js:${nazwa}` });
   // Moduł wystawia też funkcję, która rysuje wiersz z HTML. Atrapa dokumentu ma własną.
-  Object.assign(win, { intakeAddRow: (_dane, opcje) => wiersz('spozycie', undefined, opcje?.current === true), addAdvMeasurementRow: () => wiersz('wzrastanie') });
+  Object.assign(win, { intakeAddRow: (dane, opcje) => {
+    const row = wiersz('spozycie', dane && [Math.floor(dane.ageMonths / 12), dane.ageMonths % 12, dane.height ?? '', dane.weight ?? ''].map(String), opcje?.current === true);
+    for (const [pole, wartosc] of Object.entries({ measurementUid: dane?.uid, measurementDate: dane?.dateISO, ghId: dane?.ghId, ghSync: dane?.ghSync && 'true' })) if (wartosc) row.dataset[pole] = wartosc;
+    if (dane?.ghId) row.setAttribute('data-gh-id', dane.ghId);
+    return row;
+  }, addAdvMeasurementRow: () => wiersz('wzrastanie') });
   // Tak samo jak na stronie: wpis w „Spożyciu” od razu trafia do pary we „Wzrastaniu”.
   // Pierwszy wpis w pustym wierszu wczytanej wizyty najpierw szuka pary (app.js, nasłuch „capture”).
   tabele.spozycie.addEventListener('input', zdarzenie => win.vildaPairFirstGrowthHistoryEntry({ type: 'input', isTrusted: false,
@@ -66,6 +72,7 @@ function formularz({ wzrastanie = [], polaczone = false, wizyta = null, pro = tr
   tabele.spozycie.addEventListener('input', zdarzenie => win._syncIntakeRowToAdv(zdarzenie.target.parentNode));
   win.vildaHandleIntakeHistoryAdd = win.handleIntakeHistoryAdd;
   win.vildaHandleIntakeHistoryRowRemove = win.handleIntakeHistoryRowRemove;
+  win.vildaHandleAdvancedMeasurementRowRemove = win.handleAdvancedMeasurementRowRemove;
   vm.runInContext(zrodlo('vilda_home_tools_intake.js'), context, { filename: 'vilda_home_tools_intake.js' });
   for (const wartosci of wzrastanie) {
     const row = wiersz('wzrastanie', wartosci);
@@ -73,7 +80,7 @@ function formularz({ wzrastanie = [], polaczone = false, wizyta = null, pro = tr
   }
   if (wizyta) {
     Object.assign(win, { vildaCancelIntakeRestoreCalculation() {}, vildaReadIntakeUserResetBasis: () => ({ values: [] }), vildaSameIntakeUserResetBasis: () => true });
-    wiersz('spozycie', ['13', '0', '158', '46'], true);
+    wiersz('spozycie', [wiek[0], 0, wiek[1], wiek[2]].map(String), true);
     for (const [wartosci, id] of wizyta) { const row = wiersz('spozycie', wartosci); if (id) row.dataset.measurementUid = id; }
     win.vildaCommitGrowthHistoryRestore(win.vildaBeginGrowthHistoryRestore({ advanced: true, intake: true }));
   }
@@ -82,7 +89,8 @@ function formularz({ wzrastanie = [], polaczone = false, wizyta = null, pro = tr
   const stan = tabela => tabele[tabela].children.filter(row => row.dataset.locked !== 'true')
     .map(row => ({ wartosci: POLA[tabela].map(klasa => row.querySelector('.' + klasa).value).join('/'), uid: row.dataset.measurementUid, para: row.dataset.advIntakeSyncId }))
     .filter(row => row.wartosci !== '///').sort((a, b) => parseInt(a.wartosci) - parseInt(b.wartosci));
-  return { win, pal, stan, wiersze: tabela => tabele[tabela].children.filter(row => row.dataset.locked !== 'true').length, widoczne: () => adapter.read().rows.filter(row => !row.locked).map(row => Object.values(row.values).join('/')),
+  return { win, pal, stan, polaczone: () => adapter.read().rows.filter(row => row.linked).map(row => Object.values(row.values).join('/')), wiersze: tabela => tabele[tabela].children.filter(row => row.dataset.locked !== 'true').length, odczyt: () => adapter.read().rows, tylkoWzrastanie: () => adapter.read().rows.filter(row => row.source && !row.included).map(row => Object.values(row.values).join('/')), czeka: () => adapter.pending(adapter.read()), status: () => adapter.status(adapter.read()),
+    widoczne: () => adapter.read().rows.filter(row => !row.locked && (!row.source || row.included)).map(row => Object.values(row.values).join('/')),
     /** „Zastosuj dane”: zmiana dostaje wiersze pokazane w oknie i oddaje wiersze po edycji. */
     zastosuj(zmien, wybranyPal) {
       const draft = structuredClone(adapter.read());
@@ -105,13 +113,13 @@ const tekst = (...pomiary) => pomiary.map(p => p.join('/'));
 describe('P-SPOZYCIE-OKNO: pomiary dodane w oknie „Szacowane spożycie energii”', () => {
   it.each([
     ['bez wcześniejszych pomiarów', [], [L11], [L11]],
-    ['z jednym wcześniejszym, którego okno jeszcze nie pokazuje', [L10], [L11], [L10, L11]],
+    ['z jednym wcześniejszym, który jest tylko we „Wzrastaniu”', [L10], [L11], [L10, L11]],
     ['z późniejszym od dodanego', [L12], [L11], [L11, L12]],
     ['trzy naraz', [], [L11, L10, L12], [L10, L11, L12]],
     ['jeden wcześniejszy i dwa dodane', [L10], [L11, L12], [L10, L11, L12]],
   ])('u nowego pacjenta zostają: %s', (_opis, wzrastanie, dodane, oczekiwane) => {
     const test = formularz({ wzrastanie });
-    expect(test.widoczne()).toEqual([]);
+    expect(test.widoczne()).toEqual(tekst(...wzrastanie));
     expect(test.zastosuj(nowy(...dodane))).toBe(true);
     expect(test.wynik()).toEqual(tekst(...oczekiwane));
     expect(test.win.calcEstimatedIntake).toHaveBeenCalledOnce();
@@ -163,23 +171,26 @@ describe('P-SPOZYCIE-OKNO: pomiary dodane w oknie „Szacowane spożycie energii
     expect(test.wynik()).toEqual(tekst(L10, L11));
   });
 
-  it.each(['46', '46.0'])('usuwany pomiar z wiekiem kostnym, który łączenie tabel odtworzyło: reszta zmian jest zastosowana, a okno mówi o pomiarze (masa %s)', masa => {
+  it('usunięte razem: kopia bieżącego pomiaru z wiekiem kostnym i wszystkie inne pomiary nie wracają', () => {
+    const test = dawnaKopia({ kosc: true });
+    expect(test.zastosuj(rows => rows.filter(row => row.locked))).toBe(true);
+    expect(test.wynik()).toEqual([]);
+  });
+
+  it.each(['46', '46.0'])('usuwana kopia bieżącego pomiaru z wiekiem kostnym nie wraca, a reszta zmian jest zastosowana (masa %s)', masa => {
     const test = dawnaKopia({ kosc: true, wzrastanie: [L12, L9, L10] });
     test.win.document.getElementById('intakeMeasurements').children[1].querySelector('.intake-wt').value = masa;
-    expect(test.zastosuj(rows => nowy(L11)(bez('13', '9')(rows)), '1.8')).toBe(false);
-    expect(test.widoczne().filter(row => row !== '///').sort()).toEqual(tekst(L10, L11, BIEZACY));
+    expect(test.zastosuj(rows => nowy(L11)(bez('13', '9')(rows)), '1.8')).toBe(true);
     expect(zastosowano(test)).toEqual(['1.8', 1, 1, 1, 1]);
-    // Po ponownym otwarciu okna usunięcie samej kopii wystarcza.
-    expect(test.zastosuj(bez('13'))).toBe(true);
     expect(test.wynik()).toEqual(tekst(L10, L11));
   });
 
-  it('odtworzony pomiar jest zgłoszony także wtedy, gdy trafił do pustego wiersza, który był w tabeli', () => {
+  it('usuwana kopia nie wraca także wtedy, gdy w tabeli był pusty wiersz', () => {
     const test = dawnaKopia({ kosc: true });
     test.win.vildaHandleIntakeHistoryAdd();
     expect(test.widoczne()).toContain('///');
-    expect(test.zastosuj(rows => nowy(L9)(bez('13')(rows)))).toBe(false);
-    expect(test.widoczne().filter(row => row !== '///').sort()).toEqual(tekst(L10, BIEZACY, L9));
+    expect(test.zastosuj(rows => nowy(L9)(bez('13')(rows)))).toBe(true);
+    expect(test.wynik()).toEqual(tekst(L9, L10));
   });
 
   it('kopia bieżącego pomiaru usunięta obok takiego samego pomiaru z identyfikatorem to nie jest pomiar odtworzony', () => {
@@ -216,22 +227,22 @@ describe('P-SPOZYCIE-OKNO: pomiary dodane w oknie „Szacowane spożycie energii
     expect(zastosowano(test)).toEqual(['1.8', 1, 1, 1, 1]);
   });
 
-  it.each([['z dodanym pomiarem', [L11]], ['bez dodanego', []]])('usunięcie pustego wiersza nie usuwa pomiaru z „Wzrastania”, którego okno nie pokazało: %s', (_opis, dodane) => {
+  it.each([['z dodanym pomiarem', [L11]], ['bez dodanego', []]])('usunięcie pustego wiersza nie usuwa pomiaru z „Wzrastania”: %s', (_opis, dodane) => {
     const test = formularz({ wzrastanie: [L10] });
     test.win.intakeAddRow(undefined, { current: true }); test.win.intakeAddRow(); test.win.intakeAddRow();
-    expect(test.widoczne()).toEqual(['///', '///']);
+    expect(test.widoczne()).toEqual(['///', '///', L10.join('/')]);
     let puste = 0;
-    expect(test.zastosuj(rows => nowy(...dodane)(rows.filter(row => row.locked || puste++ > 0)), '1.8')).toBe(true);
+    expect(test.zastosuj(rows => nowy(...dodane)(rows.filter(row => row.locked || row.values.ageYears || puste++ > 0)), '1.8')).toBe(true);
     expect(test.wynik()).toEqual(tekst(L10, ...dodane));
     expect(test.pal.value).toBe('1.8');
   });
 
   const wPuste = (...pomiary) => rows => rows.map(row => row.locked || row.values.ageYears || !pomiary.length ? row
     : { ...row, values: nowy(pomiary.shift())([])[0].values });
-  it('wartości wpisane w puste wiersze nie nadpisują pomiarów z „Wzrastania”, których okno nie pokazało', () => {
+  it('wartości wpisane w puste wiersze nie nadpisują pomiarów z „Wzrastania”', () => {
     const test = formularz({ wzrastanie: [L10, L12] });
     test.win.intakeAddRow(undefined, { current: true }); test.win.intakeAddRow(); test.win.intakeAddRow();
-    expect(test.widoczne()).toEqual(['///', '///']);
+    expect(test.widoczne()).toEqual(['///', '///', ...tekst(L10, L12)]);
     expect(test.zastosuj(wPuste(L11, L9))).toBe(true);
     expect(test.wynik()).toEqual(tekst(L9, L10, L11, L12));
   });
@@ -257,7 +268,7 @@ describe('P-SPOZYCIE-OKNO: pomiary dodane w oknie „Szacowane spożycie energii
     for (const wzrastanie of [L10, ['10', '0', '141', '']]) {
       const test = formularz({ wzrastanie: [wzrastanie] });
       test.win.intakeAddRow(undefined, { current: true }); test.win.intakeAddRow();
-      expect(test.widoczne()).toEqual(['///']);
+      expect(test.widoczne()).toEqual(['///', wzrastanie.join('/')]);
       expect(test.zastosuj(nowy(L10))).toBe(true);
       expect(test.wynik()).toEqual(tekst(L10));
     }
@@ -268,12 +279,12 @@ describe('P-SPOZYCIE-OKNO: pomiary dodane w oknie „Szacowane spożycie energii
     const row = test.win.addAdvMeasurementRow();
     row.dataset.measurementUid = 'wzrastanie-sam-wzrost';
     POLA.wzrastanie.forEach((klasa, i) => { row.querySelector('.' + klasa).value = wzrost[i]; });
-    expect(test.widoczne()).toEqual(tekst(L10));
-    expect(test.zastosuj(rows => nowy(L11)(bez('10')(rows)))).toBe(true);
+    expect(test.widoczne()).toEqual(tekst(L10, wzrost));
+    expect(test.zastosuj(rows => nowy(L11)(rows.filter(r => r.values.weight !== '33')))).toBe(true);
     expect(test.wynik()).toEqual(tekst(wzrost, L11));
   });
 
-  it('ten sam pomiar, który jest już we „Wzrastaniu”, a okno go nie pokazało, zostaje jeden', () => {
+  it('ten sam pomiar, który jest już we „Wzrastaniu”, wpisany drugi raz zostaje jeden', () => {
     const test = formularz({ wzrastanie: [L10] });
     expect(test.zastosuj(nowy(L10, L11))).toBe(true);
     expect(test.wynik()).toEqual(tekst(L10, L11));
@@ -351,13 +362,16 @@ describe('P-SPOZYCIE-OKNO: pomiary dodane w oknie „Szacowane spożycie energii
       for (const tabela of ['spozycie', 'wzrastanie']) expect(wartosci(test, tabela)).toEqual(tekst(['10', '0', '141', '34']));
     });
 
-    it.each([['bez identyfikatora', [...L10, 'bez uid'], L10], ['z identyfikatorem', L10, L10], ['bez masy', ['10', '0', '141', ''], ['10', '0', '141', '']]])(
+    it.each([['bez identyfikatora', [...L10, 'bez uid'], L10], ['z identyfikatorem', L10, L10], ['bez masy', ['10', '0', '141', ''], L10]])(
       'ten sam pomiar, który jest tylko we „Wzrastaniu” (%s), nie podwaja się', (_opis, zapisany, zostaje) => {
         const test = formularz({ wzrastanie: [zapisany], wizyta: [pusta] });
         expect(test.zastosuj(wPuste(L10))).toBe(true);
         expect(test.widoczne()).toEqual(tekst(L10));
         expect(wartosci(test, 'wzrastanie')).toEqual(tekst(zostaje));
         expect(test.wiersze('wzrastanie')).toBe(1);
+        // Późniejsza poprawka obejmuje obie tabele.
+        expect(test.zastosuj(rows => rows.map(row => row.locked ? row : { ...row, values: { ...row.values, weight: '34' } }))).toBe(true);
+        expect(test.wynik()).toEqual(tekst(['10', '0', '141', '34']));
       });
 
     it('inne wartości w tym samym miesiącu wieku to osobny pomiar: zostają oba, bez pustego wiersza', () => {
@@ -393,6 +407,213 @@ describe('P-SPOZYCIE-OKNO: pomiary dodane w oknie „Szacowane spożycie energii
         : { ...row, values: nowy(row.values.ageYears ? L11 : L10)([])[0].values }))).toBe(true);
       expect(test.wynik()).toEqual(tekst(L10, L11));
       expect(test.widoczne()).toEqual(tekst(L10, L11));
+    });
+  });
+
+  // P-SPOZYCIE-WZRASTANIE: pomiary, które ma tylko „Wzrastanie”, są w oknie od razu.
+  describe('pomiar tylko we „Wzrastaniu”', () => {
+    const PUSTY = ['', '', '', ''], uid = p => `wzrastanie-${p.join('-')}`;
+    const dodaj = (...lata) => rows => rows.map(row => row.source && lata.includes(row.values.ageYears) ? { ...row, included: true } : row);
+    const zmien = (lata, zmiana) => rows => rows.map(row => row.values.ageYears === lata ? { ...row, values: { ...row.values, ...zmiana } } : row);
+    const poprawka = test => {
+      expect(test.zastosuj(zmien('10', { weight: '34' }))).toBe(true);
+      expect(test.wynik().filter(w => w.startsWith('10/'))).toEqual(['10/0/141/34']);
+    };
+
+    it('nowy pacjent: liczy się od razu, „Zastosuj dane” działa bez innej zmiany, a bieżąca wizyta jest w oknie', () => {
+      const test = formularz({ wzrastanie: [L10] });
+      expect(test.widoczne()).toEqual(tekst(L10));
+      expect(test.czeka()).toBe(true);
+      expect(test.status()).toBe('Historia · 1 tylko we „Wzrastaniu”');
+      expect(test.zastosuj(rows => (expect(rows.map(row => row.locked)).toEqual([true, false]), rows))).toBe(true);
+      expect(test.wynik()).toEqual(tekst(L10));
+      expect(test.czeka()).toBe(false);
+      expect(test.status()).toBe('Historia · 1 wcześniejszy pomiar');
+    });
+
+    it('nowy pacjent: poprawka i usunięcie w oknie obejmują obie tabele', () => {
+      const test = formularz({ wzrastanie: [L10, L11, L12] });
+      expect(test.zastosuj(rows => zmien('12', { weight: '41' })(bez('11')(rows)))).toBe(true);
+      expect(test.wynik()).toEqual(tekst(L10, ['12', '0', '153', '41']));
+    });
+
+    it('ponownie otwarta wizyta: bez decyzji lekarza pomiar nie wchodzi do obliczenia, a zmiana PAL go nie dodaje', () => {
+      const test = formularz({ wzrastanie: [L10, L12], wizyta: [[L12, uid(L12)]] });
+      expect([test.widoczne(), test.tylkoWzrastanie(), test.czeka()]).toEqual([tekst(L12), tekst(L10), false]);
+      expect(test.status()).toBe('Historia · 1 wcześniejszy pomiar · 1 tylko we „Wzrastaniu”');
+      expect(test.zastosuj(rows => rows, '1.8')).toBe(true);
+      expect([test.widoczne(), test.tylkoWzrastanie()]).toEqual([tekst(L12), tekst(L10)]);
+    });
+
+    it.each([['z identyfikatorem', L10], ['bez identyfikatora', [...L10, 'bez uid']]])('dodany jednym kliknięciem jest w obu tabelach raz, a poprawka i usunięcie obejmują obie (%s)', (_opis, zapisany) => {
+      const test = formularz({ wzrastanie: [zapisany, L12], wizyta: [[L12, uid(L12)], [PUSTY]] });
+      expect(test.zastosuj(dodaj('10'))).toBe(true);
+      expect(test.wynik()).toEqual(tekst(L10, L12));
+      expect([test.widoczne().sort(), test.tylkoWzrastanie()]).toEqual([tekst(L10, L12), []]);
+      poprawka(test);
+      expect(test.zastosuj(bez('10'))).toBe(true);
+      expect(test.wynik()).toEqual(tekst(L12));
+    });
+
+    it('ten sam pomiar wpisany przyciskiem „Dodaj pomiar” nie podwaja się i łączy się z tym z „Wzrastania”', () => {
+      const test = formularz({ wzrastanie: [L10], wizyta: [[PUSTY]] });
+      expect(test.zastosuj(nowy(L10))).toBe(true);
+      expect(test.wynik()).toEqual(tekst(L10));
+      poprawka(test);
+    });
+
+    it('sam wzrost wchodzi dopiero z masą, a masa uzupełnia też „Wzrastanie”', () => {
+      const wzrost = ['10', '0', '141', ''], test = formularz({ wzrastanie: [wzrost], wizyta: [[PUSTY]] });
+      expect(test.tylkoWzrastanie()).toEqual(tekst(wzrost));
+      expect(() => test.zastosuj(dodaj('10'))).toThrow();
+      expect(test.zastosuj(rows => zmien('10', { weight: '33' })(dodaj('10')(rows)))).toBe(true);
+      expect(test.wynik()).toEqual(tekst(L10));
+    });
+
+    it('dawna kopia bez identyfikatora i kopia z samym wzrostem to ten sam pomiar, więc okno nie pokazuje go drugi raz', () => {
+      const test = formularz({ wzrastanie: [L10, ['11', '0', '147', '']], wizyta: [[L10], [L11]] });
+      expect(test.tylkoWzrastanie()).toEqual([]);
+      const dwa = formularz({ wzrastanie: [L10, [...L10, 'bez uid']], wizyta: [[L10]] });
+      expect(dwa.tylkoWzrastanie()).toEqual(tekst(L10));
+    });
+
+    it('punkt leczenia GH: dodany jako kopia punktu, bez zmiany wartości; ten sam pomiar i punkt nie są pokazane dwa razy', () => {
+      const test = formularz({ wzrastanie: [L10, L12], wizyta: [[L12, uid(L12)]] }), [punkt, wiersz] = test.win.document.getElementById('advMeasurements').children;
+      delete punkt.dataset.measurementUid;
+      for (const row of [punkt, wiersz]) Object.assign(row.dataset, row === punkt ? { ghId: 'gh-fikcyjny', ghSync: 'true' } : {});
+      punkt.setAttribute('data-gh-id', 'gh-fikcyjny');
+      expect(test.tylkoWzrastanie()).toEqual(tekst(L10));
+      expect(() => test.zastosuj(rows => zmien('10', { weight: '34' })(dodaj('10')(rows)))).toThrow();
+      expect(test.zastosuj(dodaj('10'))).toBe(true);
+      const kopie = test.win.document.getElementById('intakeMeasurements').children.filter(row => row.dataset.ghId === 'gh-fikcyjny');
+      expect(kopie).toHaveLength(1);
+      expect(kopie[0].dataset.measurementUid).toBeUndefined();
+      expect([test.widoczne().sort(), test.tylkoWzrastanie()]).toEqual([tekst(L10, L12), []]);
+      expect(test.win.document.getElementById('advMeasurements').children).toHaveLength(2);
+    });
+
+    it('osoba dorosła: pomiar zapisanej wizyty, którego formularz nie pokazuje, dostaje kopię z tym samym identyfikatorem', () => {
+      const P39 = ['39', '6', '170', '70'], zapisane = [{ ageMonths: 474, height: 170, weight: 70, uid: 'fikcyjny-dorosly' }];
+      for (const zmiana of [rows => rows.map(row => row.source ? { ...row, included: true } : row), nowy(P39)]) {
+        const test = formularz({ wzrastanie: [PUSTY], wizyta: [[PUSTY]], wiek: [40, 170, 58], zapisane });
+        expect(test.tylkoWzrastanie()).toEqual(tekst(P39));
+        expect(test.zastosuj(zmiana)).toBe(true);
+        expect(test.stan('spozycie')).toMatchObject([{ wartosci: P39.join('/'), uid: 'fikcyjny-dorosly' }]);
+        expect(test.stan('wzrastanie'), 'zapisany pomiar zostaje w module zapisu, bez drugiego wiersza').toEqual([]);
+        expect(test.tylkoWzrastanie()).toEqual([]);
+      }
+    });
+
+    it('nowy pacjent: poprawka pomiaru bez identyfikatora obejmuje obie tabele i nadaje jeden identyfikator', () => {
+      const test = formularz({ wzrastanie: [[...L10, 'bez uid']] });
+      expect(test.zastosuj(rows => rows)).toBe(true);
+      expect(test.zastosuj(zmien('10', { weight: '34' }))).toBe(true);
+      expect(test.wynik()).toEqual(tekst(['10', '0', '141', '34']));
+    });
+
+    it('wpis równy pokazanemu pomiarowi łączy się z nim, a drugi taki wpis jest osobnym pomiarem', () => {
+      const test = formularz({ wzrastanie: [L10, L11], wizyta: [[PUSTY]] });
+      expect(test.zastosuj(nowy(L10, L10))).toBe(true);
+      expect(test.widoczne()).toEqual(tekst(L10, L10));
+      expect(test.tylkoWzrastanie()).toEqual(tekst(L11));
+    });
+
+    it('oznacza pomiar, którego poprawka i usunięcie obejmą też „Wzrastanie”, także po dodaniu z ramki', () => {
+      const test = formularz({ wzrastanie: [L10, L11], wizyta: [[L10, `wzrastanie-${L10.join('-')}`], [L12]] });
+      expect(test.polaczone(), 'wiersz bez pary (12 lat) nie obiecuje zmiany obu miejsc').toEqual(tekst(L10));
+      expect(test.zastosuj(rows => rows.map(row => row.source ? { ...row, included: true } : row))).toBe(true);
+      expect(test.polaczone()).toEqual(tekst(L10, L11));
+      expect(test.zastosuj(rows => rows.filter(row => row.values.ageYears !== '11'))).toBe(true);
+      expect(test.stan('wzrastanie').map(row => row.wartosci)).toEqual(tekst(L10));
+    });
+
+    // Decyzja 3B właściciela (28.12.2026): „Usuń z obliczenia” zostawia pomiar we „Wzrastaniu”.
+    describe('„Usuń z obliczenia”', () => {
+      const wycofaj = (...lata) => rows => rows.map(row => lata.includes(row.values.ageYears) ? { ...row, withdrawn: true } : row);
+      const moznaWycofac = test => test.odczyt().filter(row => row.kept).map(row => Object.values(row.values).join('/'));
+      const wartosci = (test, tabela) => test.stan(tabela).map(row => row.wartosci);
+
+      it('pomiar połączony znika tylko ze „Spożycia”, wraca do ramki i nie zostawia śladu po parze', () => {
+        const test = formularz({ wzrastanie: [L10, L12], wizyta: [[L10, uid(L10)], [L12, uid(L12)]] });
+        const wiersz = test.win.document.getElementById('advMeasurements').children[0];
+        wiersz.dataset.measurementDate = '2020-02-03';
+        test.win.document.getElementById('intakeMeasurements').children[1].dataset.measurementDate = '2020-02-03';
+        expect(moznaWycofac(test)).toEqual(tekst(L10, L12));
+        expect(test.zastosuj(wycofaj('10'))).toBe(true);
+        expect([test.widoczne(), test.tylkoWzrastanie()]).toEqual([tekst(L12), tekst(L10)]);
+        expect(test.win.document.getElementById('advMeasurements').children[0]).toBe(wiersz);
+        expect({ ...wiersz.dataset }).toEqual({ measurementUid: uid(L10), measurementDate: '2020-02-03' });
+        expect(test.win.vildaCurrentGrowthHistoryRestore().createdPairs.map(para => para.uid)).toEqual([uid(L12)]);
+        expect(test.win.calcEstimatedIntake).toHaveBeenCalledOnce();
+        // Zmiana PAL niczego nie przywraca, a kliknięcie w ramce znowu łączy oba miejsca.
+        expect(test.zastosuj(rows => rows, '1.8')).toBe(true);
+        expect(test.tylkoWzrastanie()).toEqual(tekst(L10));
+        expect(test.zastosuj(dodaj('10'))).toBe(true);
+        expect(test.wynik()).toEqual(tekst(L10, L12));
+        poprawka(test);
+      });
+
+      it('jedyny pomiar: zostaje pusty wiersz do wpisania, a nowy wpis jest osobnym pomiarem w obu tabelach', () => {
+        const test = formularz({ wzrastanie: [L10], wizyta: [[L10, uid(L10)]] });
+        expect(test.zastosuj(wycofaj('10'))).toBe(true);
+        expect([test.widoczne(), test.tylkoWzrastanie()]).toEqual([['///'], tekst(L10)]);
+        expect(test.zastosuj(wPuste(L11))).toBe(true);
+        expect([wartosci(test, 'spozycie'), wartosci(test, 'wzrastanie')]).toEqual([tekst(L11), tekst(L10, L11)]);
+      });
+
+      it('razem z poprawką, dodaniem i usunięciem innych pomiarów: każda zmiana działa na swój pomiar', () => {
+        const test = formularz({ wzrastanie: [L9, L10, L12], wizyta: [[L9, uid(L9)], [L10, uid(L10)], [L12, uid(L12)]] });
+        expect(test.zastosuj(rows => nowy(L11)(wycofaj('10')(zmien('12', { weight: '41' })(bez('9')(rows)))))).toBe(true);
+        const L12b = ['12', '0', '153', '41'];
+        expect([wartosci(test, 'spozycie'), wartosci(test, 'wzrastanie')]).toEqual([tekst(L11, L12b), tekst(L10, L11, L12b)]);
+        expect(test.tylkoWzrastanie()).toEqual(tekst(L10));
+      });
+
+      it('pomiar wycofany i wpisany od nowa zostaje jeden, w obu tabelach', () => {
+        const test = formularz({ wzrastanie: [L10], wizyta: [[L10, uid(L10)]] });
+        expect(test.zastosuj(rows => nowy(L10)(wycofaj('10')(rows)))).toBe(true);
+        expect(test.wynik()).toEqual(tekst(L10));
+      });
+
+      it('punkt leczenia GH: znika kopia, punkt we „Wzrastaniu” zostaje', () => {
+        const test = formularz({ wzrastanie: [L10, L12], wizyta: [[L12, uid(L12)]] }), punkt = test.win.document.getElementById('advMeasurements').children[0];
+        delete punkt.dataset.measurementUid;
+        Object.assign(punkt.dataset, { ghId: 'gh-fikcyjny', ghSync: 'true' }); punkt.setAttribute('data-gh-id', 'gh-fikcyjny');
+        expect(test.zastosuj(dodaj('10'))).toBe(true);
+        expect(moznaWycofac(test).sort()).toEqual(tekst(L10, L12));
+        expect(test.zastosuj(wycofaj('10'))).toBe(true);
+        expect([test.widoczne(), test.tylkoWzrastanie()]).toEqual([tekst(L12), tekst(L10)]);
+        expect(wartosci(test, 'wzrastanie')).toEqual(tekst(L10, L12));
+        expect(punkt.getAttribute('data-gh-id')).toBe('gh-fikcyjny');
+      });
+
+      it('osoba dorosła: kopia znika, zapisany pomiar zostaje, a moduł zapisu nie dostaje polecenia usunięcia', () => {
+        const P39 = ['39', '6', '170', '70'], zapisane = [{ ageMonths: 474, height: 170, weight: 70, uid: 'fikcyjny-dorosly' }];
+        const test = formularz({ wzrastanie: [PUSTY], wizyta: [[P39, 'fikcyjny-dorosly']], wiek: [40, 170, 58], zapisane });
+        const zapomnij = test.win.VildaDataImportExport.forgetVisitGrowthRow = vi.fn(), zachowaj = test.win.VildaDataImportExport.keepVisitGrowthRow = vi.fn();
+        expect(test.polaczone()).toEqual(tekst(P39));
+        expect(test.zastosuj(wycofaj('39'))).toBe(true);
+        expect(test.tylkoWzrastanie()).toEqual(tekst(P39));
+        expect(test.stan('spozycie')).toEqual([]);
+        expect(zapomnij).not.toHaveBeenCalled();
+        expect(zachowaj).toHaveBeenCalledWith('fikcyjny-dorosly');
+      });
+
+      it.each([
+        ['nowy pacjent: aplikacja sama łączy obie tabele', { wzrastanie: [L10], polaczone: true }],
+        ['bieżąca wizyta i jej kopia', { wzrastanie: [['13', '0', '158', '46']], wizyta: [[['13', '0', '158', '46'], uid(['13', '0', '158', '46'])]] }],
+        ['pomiar tylko w „Spożyciu”', { wzrastanie: [L10], wizyta: [[L12]] }],
+        ['„Wzrastanie” nie ma masy, którą ma „Spożycie”', { wzrastanie: [['10', '0', '141', '']], wizyta: [[L10, uid(['10', '0', '141', ''])]] }],
+        ['konto Free', { wzrastanie: [L10], wizyta: [[L10, uid(L10)]], pro: false }],
+      ])('nie ma go tam, gdzie pomiar wróciłby sam albo by zginął: %s', (_opis, opcje) => {
+        const test = formularz(opcje), lata = opcje.wizyta?.[0][0][0] || '10';
+        expect(moznaWycofac(test)).toEqual([]);
+        expect(() => test.zastosuj(wycofaj(lata))).toThrow();
+      });
+    });
+
+    it('konto Free nie ma pomiarów „Wzrastania” w tym oknie', () => {
+      expect(formularz({ wzrastanie: [L10], wizyta: [[PUSTY]], pro: false }).tylkoWzrastanie()).toEqual([]);
     });
   });
 

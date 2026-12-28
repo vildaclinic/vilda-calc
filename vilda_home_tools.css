@@ -348,6 +348,18 @@ html.vilda-home-workspace .vhome-tools-grid[data-columns='4'] .vhome-tool-tile {
   border-radius: var(--radius-12);
 }
 .vhome-tool-intake-row > :is(h4, button) { grid-column: 1 / -1; margin: 0; }
+.vhome-tool-intake-row > p { grid-column: 1 / -1; margin: 0; }
+.vhome-tool-intake-outside {
+  display: grid;
+  gap: var(--space-8px);
+  padding: var(--space-12px);
+  border: var(--border-hairline) solid var(--line);
+  border-inline-start: 4px solid var(--warning);
+  border-radius: var(--radius-12);
+}
+.vhome-tool-intake-outside[hidden] { display: none; }
+.vhome-tool-intake-outside :is(h4, p) { margin: 0; }
+.vhome-tool-intake-outside-row { display: grid; gap: var(--space-6px); }
 .vhome-tool-intake-kpis {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
