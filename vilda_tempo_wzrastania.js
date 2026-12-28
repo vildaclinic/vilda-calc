@@ -648,9 +648,12 @@
 
   // Lekarz wskazał pomiar. Jego dawny punkt GH bez identyfikatora stoi w spisie kopii pod własnym numerem. Po następnej wizycie
   // może być jedynym śladem tego pomiaru, więc wskazanie obejmuje też jego.
-  function wskaz(z, p) {
+  // `kopie` (jak w zeWszystkimi): punkt GH bez numeru pomiaru może należeć do innego pomiaru tego miesiąca. Jego nie wskazujemy.
+  function wskaz(z, p, kopie) {
+    var jego = (kopie || []).filter(function (x) { return x.lata === z.years && x.atAgeMonths === miesiacBadania(p.atAgeMonths); });
     dopiszPomiar(z.named, p);
     (z.copies || []).forEach(function (k) {
+      if (jego.length && !jego.some(function (x) { return (x.uid || null) === (p.uid || null) && (x.punkty || []).indexOf(k.uid) >= 0; })) return;
       if (k.uid && k.uid.indexOf('gh-') === 0 && k.atAgeMonths != null && k.atAgeMonths === miesiacBadania(p.atAgeMonths)) dopiszPomiar(z.named, k);
     });
   }
@@ -1039,7 +1042,7 @@
   function potwierdzBadanie(kontekst, badanie, kopie) {
     var lista = zeWszystkimi(kontekst, kopie), z = lista.filter(function (x) { return x.years === lataKostne(badanie.years); })[0];
     if (!z || miesiacBadania(badanie.atAgeMonths) == null) return kontekst;
-    wskaz(z, badanie);
+    wskaz(z, badanie, kopie);
     return zeZnacznikami(kontekst, lista);
   }
 

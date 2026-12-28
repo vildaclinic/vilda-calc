@@ -542,6 +542,16 @@ describe('wiek kostny karty po scaleniu', () => {
     expect((await s.badanie(b, 137)).slice(0, 2)).toEqual([9, 107]);
   });
 
+  it.each([[undefined, 'm-2'], [undefined, 'm-review-2'], ['m-1', 'm-2']])('wskazanie nie obejmuje drugiego pomiaru tego miesiąca, do którego należy dawny punkt GH (%s i %s)', async (pierwszy, drugi) => {
+    const s = await sejf(), wyzszy = {height: wzrost(119) + 0.7, dateISO: '2026-05-17'};
+    const id = await s.zapisz({m: 131, ctx: kontekst(dawna(9, 131)), rows: [wiersz(110, 9, {uid: undefined}), wiersz(119, 9, {uid: pierwszy, dateISO: '2026-05-03'}), wiersz(119, 9, {uid: drugi, ...wyzszy})],
+      punkty: [punkt('g', 119, 9, {weight: 26.5, dose: 0.03, ...wyzszy})]}, 1);
+    expect(await s.wskaz(id, 9, x => x.atAgeMonths === 119 && x.pomiar.height === wzrost(119))).toBe(true);
+    expect(s.T.badaniaZapisu(await s.glowa(id)).doWskazania.map(x => x.uid)).toContain(drugi);
+    await s.popraw(id, 119, {boneAgeYears: null, dateISO: '2026-05-03'}, wzrost(119));
+    expect((await s.badanie(id, 137)).slice(0, 2)).toEqual([9, 110]);
+  });
+
   it.each([['bez wieku kostnego', null], ['z wiekiem kostnym', 9]])('wskazanie działa przy dawnym wierszu z dawnym punktem GH %s', async (_opis, lata) => {
     const s = await sejf();
     const id = await s.zapisz({m: 131, ctx: kontekst(dawna(9, 131)), rows: [wiersz(110, 9, {uid: undefined}), wiersz(119, 9, {uid: undefined})], punkty: [punkt('g', 119, lata, {height: wzrost(119), weight: 26.5, dose: 0.03})]}, 1);
