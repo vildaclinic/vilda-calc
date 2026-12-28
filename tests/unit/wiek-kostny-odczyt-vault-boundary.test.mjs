@@ -22,7 +22,7 @@ describe('P-WIEK-KOSTNY-ODCZYT • warstwa sejfu nad P-ODCZYT-PLAN', () => {
   it('odtwarza poprzedni obraz bajt w bajt i nie zmienia fragmentu natywnego', () => {
     const base = restoreBoneAgeReadVaultBaseline(vault);
     expect(digest(vault)).toBe(manifest.publicVaultSHA256);
-    expect(digest(base)).toBe('afb4fd5254d6588db7cd28b490fe371ccf8803e28ec1940bd9ab2d4329872512');
+    expect(digest(base)).toBe('60a294fe04aec34b90fd78172b42f3141cdac030b376442c9f066697ed89e4df');
     expect(base).not.toContain('P-WIEK-KOSTNY-ODCZYT');
     expect(base).toContain('P-ODCZYT-PLAN');
     expect(restoreBoneAgeReadVaultBaseline(base)).toBe(base);

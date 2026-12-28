@@ -62262,8 +62262,8 @@ tolerancji. Free bez zmian (wiek, wzrost i masa).
    lub poprawce, żeby nie zostało więcej pomiarów, niż trzeba. Pary, w których dzień ma
    jedna strona, są ostatnie. Gdy do pomiaru bez dnia pasują tak samo dobrze dwa różne dni, a ma
    on własny wiek kostny, komentarz albo identyfikator, zostaje osobno: aplikacja nie zgaduje,
-   z którego dnia są te dane. Dzień niczego nie łączy także wtedy, gdy ostatnia wizyta jednej
-   z kart nie ma dnia, a ma ten sam miesiąc, wzrost i masę: może być właśnie tym drugim badaniem.
+   z którego dnia są te dane. Dzień po jednej stronie niczego nie łączy także wtedy, gdy ostatnia
+   wizyta którejś karty ma ten sam miesiąc, wzrost i masę: dzień może należeć do niej.
    Osobno zostaje też pomiar, którego punkt leczenia GH ma inny dzień. Wynik nie zależy od kolejności wierszy.
 5. Zostaje pomiar z karty, która zostaje. Uzupełnia się w nim tylko to, czego nie ma:
    identyfikator, dzień badania, wiek kostny i komentarz. Identyfikator nadany przy wpisaniu lub poprawce
@@ -62277,8 +62277,8 @@ tolerancji. Free bez zmian (wiek, wzrost i masa).
 8. Pomiar bez pary przechodzi do wspólnej karty, jak dotąd. Gdy wspólna karta ma już pomiar
    ostatniej wizyty dawnej karty, ale bez dnia, dostaje ten dzień. Nie dostaje go, gdy inny
    dzień tego samego pomiaru jest w punkcie leczenia GH, w wierszu jednej z kart albo jako
-   dzień wizyty, która zostaje, ani gdy pasują dwa pomiary bez dnia. Dzień wizyty liczy się też
-   jako drugi możliwy dzień w pkt 4. Wiek kostny przypisany przez
+   dzień wizyty, która zostaje, ani gdy pasują dwa pomiary bez dnia
+   (liczy się też wizyta, która zostaje). Wiek kostny przypisany przez
    lekarza zostaje przy swoim pomiarze także wtedy, gdy dzień zna tylko druga karta.
 9. Ponowienie zapisu nie dopisuje pomiarów, które połączyło scalenie. Poprawka i usunięcie
    z formularza zostają. Pomiar zachowuje identyfikator z formularza, a gdy go nie ma,

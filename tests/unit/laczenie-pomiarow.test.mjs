@@ -549,6 +549,21 @@ describe('P-LACZENIE-POMIAROW • punkty leczenia, spożycie i bieżący pomiar 
       expect((await polaczW(karta([{ ...W, boneAgeYears: 8 }], pozniej), { ...karta([zDniem]), ...jawna(W1) })).rows).toEqual(['-/8', `${W2}/-`]);
     });
 
+    it('ostatnia wizyta z dniem równa dawnemu pomiarowi bez dnia: zostają oba, ze swoimi danymi', async () => {
+      const zDniem = { ...W, dateISO: W2 };
+      const komentarze = pomiary((await polaczW(zAdv(karta([{ ...W, arrowEnabled: true, arrowComment: 'Y' }], { measuredAtISO: W2 }), {}, 'X'), karta([zDniem], pozniej))).po);
+      expect(komentarze.filter(row => row.ageMonths === 138).map(row => `${row.dateISO || '-'}/${row.arrowComment || ''}`).sort()).toEqual(['-/Y', `${W2}/X`]);
+      const { rows } = await polaczW(zAdv(karta([{ ...W, boneAgeYears: 9 }], { measuredAtISO: W2 }), zWiekiem), karta([zDniem], pozniej));
+      expect(rows).toEqual(['-/9', `${W2}/8`]);
+    });
+
+    it('wizyta, która zostaje, pasuje tak samo: dzień z dawnej karty nie trafia ani do niej, ani do pomiaru', async () => {
+      const stara = karta([], { measuredAtISO: W2 });
+      expect((await polaczW(stara, karta([{ ...W, boneAgeYears: 9 }], { measuredAtISO: W1 }))).rows).toContain('-/9');
+      const { po, rows } = await polaczW(stara, karta([{ ...W, arrowEnabled: true, arrowComment: 'Y' }]));
+      expect([po.user.measuredAtISO, rows]).toEqual([undefined, ['-/-']]);
+    });
+
     it('inny dzień w wierszu albo w wizycie, która zostaje: wizyta nie dostaje dnia z dawnej karty', async () => {
       const stara = karta([], { measuredAtISO: W2 });
       expect((await polaczW(stara, { ...karta([]), ...jawna(W1) })).po.user.measuredAtISO).toBeUndefined();

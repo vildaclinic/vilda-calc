@@ -5377,8 +5377,8 @@ async function GrowthResolve(patientId, ref, choices, options) {
 function GrowthMerge(target, source) {
   const points = [target, source].flatMap(payload => payload?.ghTherapyPoints || []).filter(point => point?.measurementUid && point.dateISO);
   const visits = [target, source].map(payload => {
-    const user = payload?.user, dateISO = MeasurementDay(user?.measuredAtISO);
-    return user ? [{uid:MeasurementCurrentUid(payload), row:{ageMonths:Bag(user.age, user.ageMonths), height:user.height, weight:user.weight, dateISO}}] : [];
+    const user = payload?.user;
+    return {uid:MeasurementCurrentUid(payload), ageMonths:Bag(user?.age, user?.ageMonths), height:user?.height, weight:user?.weight};
   });
   return {links:new Map(), visits, days:new Map(points.map(point => [point.measurementUid, point.dateISO])), currents:[MeasurementCurrentUid(target), MeasurementCurrentUid(source)]};
 }
@@ -5398,17 +5398,16 @@ function GrowthMissingRows(target, source, merge) {
   const ordered = sorted(rows.filter(row => !elsewhere(row, 0))), paired = new Set();
   // Pairs in which only one side has the day go last. Such a day has to be certain: a row that brings anything of its
   // own does not get one of two different days, and no row gets another day than its treatment point has. An equal current
-  // visit without a day may be the measurement the day does not belong to: then nothing is joined by such a day.
+  // visit of either card is one more measurement the day may belong to: then nothing is joined by such a day.
   const days = new Map(), certain = (item, row, exact) => {
     const [bare, full] = item.dateISO ? [row, item] : [item, row], point = merge?.days?.get(bare.uid);
     if (point && point !== full.dateISO) return false;
-    if ((merge?.visits || []).flat().some(visit => !visit.row.dateISO && ![item.uid, row.uid].includes(visit.uid || '') && tn(visit.row) === tn(bare) && Bb4(visit.row, bare))) return false;
+    if (merge?.visits.some(visit => ![item.uid, row.uid].includes(visit.uid || '') && tn(visit) === tn(bare) && Bb4(visit, bare))) return false;
     return days.get(bare)?.[+exact].size === 1 || !bare.uid && BbaLata(bare) === null && !MeasurementComment(bare);
   };
   const findDays = () => {
     const rest = ordered.filter(row => !paired.has(row));
-    const [ours, theirs] = (merge?.visits || [[], []]).map(list => list.map(visit => visit.row));
-    for (const [list, others] of [[free, rest.concat(theirs)], [rest, free.concat(ours)]]) for (const bare of list) if (!bare.dateISO) {
+    for (const [list, others] of [[free, rest], [rest, free]]) for (const bare of list) if (!bare.dateISO) {
       days.set(bare, [false, true].map(exact => new Set(others.filter(row => row.dateISO && (older(row) || older(bare)) &&
         GrowthSameRow(bare, row, exact, true)).map(row => row.dateISO))));
     }
@@ -15157,17 +15156,21 @@ function MeasurementMergeVisit(payload, own, other, ours, theirs, stats) {
   const measured = rows.filter(item => item && !(item.ghSync && points.has(String(item.ghId))));
   const alike = measured.filter(item => same(tn(item), item, MeasurementDay(item.dateISO), BbaLata(item)));
   const dated = day && alike.find(item => MeasurementDay(item.dateISO) === day), linked = uid && measured.find(item => item.uid === uid);
+  const visit = payload.user || {}, visitMonth = Bag(visit.age, visit.ageMonths), visitDay = MeasurementDay(visit.measuredAtISO);
   if (day) {
     const equal = item => tn(item) === month && Bb4(item, {height, weight}), uids = new Set(alike.map(item => item.uid).filter(Boolean));
     for (const item of [...qe(payload.advanced), ...qe(other.advanced)].filter(equal)) days.add(MeasurementDay(item.dateISO));
     for (const point of payload.ghTherapyPoints || []) if (uids.has(point?.measurementUid) || ownUid && point?.measurementUid === ownUid) days.add(MeasurementDay(point.dateISO));
-    if (alike.filter(item => !MeasurementDay(item.dateISO)).length > 1) days.add('unsure');
+    const undated = alike.filter(item => !MeasurementDay(item.dateISO));
+    if (visitMonth === month && Bb4(visit, {height, weight})) {
+      const known = visitDay || payload.visit?.origin === 'explicit' && MeasurementDay(payload.visit.clinicalDateISO);
+      if (known) days.add(known); else undated.push(visit);
+    }
+    if (undated.length > 1) days.add('unsure');
     days.delete(null); days.delete(day);
   }
-  const visit = payload.user || {}, visitMonth = Bag(visit.age, visit.ageMonths), visitDay = MeasurementDay(visit.measuredAtISO), visitYears = study(ours, visitMonth);
+  const visitYears = study(ours, visitMonth);
   if (uid && uid === ownUid || !linked && same(visitMonth, visit, visitDay, visitYears) && (!dated || day === visitDay)) {
-    if (payload.visit?.origin === 'explicit' && MeasurementDay(payload.visit.clinicalDateISO)) days.add(payload.visit.clinicalDateISO);
-    days.delete(day);
     if (visitMonth === month) complete(visit, 'measuredAtISO');
     if (note !== null && !data.currentArrowEnabled) Object.assign(data, {currentArrowEnabled: true, currentArrowComment: note});
     return {uid: ownUid, current: visitMonth === month && visitYears === null && years !== null ? theirs.current : null};
