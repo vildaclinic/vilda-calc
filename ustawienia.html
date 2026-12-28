@@ -87,7 +87,7 @@
 <link href="vilda_patient_sga_ui.css?v=1" rel="stylesheet">
   <link href="vilda_patients_list.css?v=17" rel="stylesheet">
 <link href="vilda_urodzeniowe_rozbieznosc.css?v=1" rel="stylesheet" />
-  <link href="ustawienia.css?v=21" rel="stylesheet">
+  <link href="ustawienia.css?v=22" rel="stylesheet">
 
 <!-- PRO-gate bootstrap — synchroniczny, bez migania.
      Ustawia klasę vilda-pro-active / vilda-pro-inactive na <html>
@@ -110,7 +110,7 @@
 <script defer src="vilda_html.js?v=5"></script>
 <script defer src="vilda_persistence_adapter.js?v=51"></script>
 <script src="vilda_reminders_privacy.js?v=1"></script>
-<script defer src="vilda_session_bridge.js?v=383"></script>
+<script defer src="vilda_session_bridge.js?v=384"></script>
 <script defer src="vilda_init.js?v=6"></script>
 <script defer src="vilda_crypto.js?v=20"></script>
 <script defer src="vilda_retention.js?v=3"></script>
@@ -171,7 +171,7 @@
 <script defer src="vilda_ui_intents.js?v=9"></script>
 <script defer src="vilda_patients_list.js?v=23"></script>
 <script defer src="vilda_visit_context.js?v=7"></script>
-<script defer src="vilda_auth_ui.js?v=645"></script>
+<script defer src="vilda_auth_ui.js?v=646"></script>
 <script defer src="vilda_przerwana_praca.js?v=1"></script>
 <script defer src="vilda_urodzeniowe_rozbieznosc.js?v=1"></script>
 <script defer src="vilda_cykle_leczenia.js?v=23"></script>
@@ -185,7 +185,7 @@
 <script defer src="vilda_crypto_strength_explainer.js?v=6"></script>
 <script defer src="vilda_pro_access.js?v=19"></script>
 <script defer src="vilda_pro_ui.js?v=5"></script>
-<script defer src="vilda_file_export.js?v=13"></script>
+<script defer src="vilda_file_export.js?v=14"></script>
 <script defer src="vilda_deps.js?v=98"></script>
   
 <script defer src="inline_ustawienia_00.js?v=1"></script>
@@ -193,7 +193,7 @@
   <!-- Ładujemy bibliotekę ikon Lucide do wyświetlania ikon w menu bocznym -->
   <script src="lucide.min.js?v=1" defer></script>
   <script src="ios26-ui.js?v=54" defer></script>
-<script defer src="vilda_chrome.js?v=480"></script>
+<script defer src="vilda_chrome.js?v=481"></script>
 <link href="vilda_lab_assessment_ui.css?v=14" rel="stylesheet">
 <link href="vilda_lab_history_tab.css?v=14" rel="stylesheet">
   <link rel="stylesheet" href="vilda_phone_landscape.css?v=2">
@@ -652,7 +652,7 @@
             <div class="settings-accordion-panel">
               <div class="settings-panel-inner">
                 <p class="settings-section-note" id="backupSectionNote">
-                  Kopie zapasowe są szyfrowane Twoim hasłem — bez niego ani Ty, ani nikt inny ich nie odczyta.
+                  Kopie zapasowe są zaszyfrowane. Kopię konta otworzy hasło albo klucz odzyskiwania, które obowiązywały, gdy powstał plik.
                   Wybierz folder w lokalnym systemie plików (np. w OneDrive, Dysku Google, iCloud Drive lub na Pulpicie),
                   aby aplikacja automatycznie nadpisywała ten sam plik <code>.wiw</code> po każdej wizycie.
                 </p>
@@ -755,6 +755,8 @@
                       </div>
                       <p class="settings-control-desc">
                         Zapisz pacjentów, dokumentację, Notatki i listy konta wraz z danymi potrzebnymi do ich odtworzenia do jednego pliku <code>.wiw</code>.
+                        Do otwarcia potrzebne jest hasło albo klucz odzyskiwania z dnia utworzenia pliku. Późniejsza zmiana hasła lub klucza nie zmienia tego pliku.
+                        Klucz zadziała tylko na ekranie logowania, w opcji „Odtwórz konto z pliku kopii”. Import w Ustawieniach wymaga hasła.
                         Plik obejmuje aktywne wizyty. Aby zachować w nim wizytę przeniesioną do kosza, przywróć ją przed pobraniem kopii.
                         Do odtworzenia nowej kopii użyj aktualnej wersji aplikacji. Przed przywróceniem aplikacja sprawdzi całą kopię wraz z datą zapisaną przez urządzenie. Przy starszej kopii poprosi Cię o potwierdzenie, że rozpoznajesz plik.
                       </p>
@@ -873,6 +875,10 @@
                       <p class="settings-inline-note settings-backup-note" id="autoBackupStatus">
                         Status: ładowanie…
                       </p>
+                      <div id="accountFileAdvice" role="status" hidden>
+                        <p class="settings-inline-note settings-backup-note" id="accountFileAdviceText"></p>
+                        <button type="button" id="accountFileAdviceBtn" class="vilda-auth-btn vilda-auth-btn-primary vilda-auth-btn-small settings-backup-btn settings-key-gap">Zapisz kopię konta</button>
+                      </div>
                       <p class="settings-inline-note settings-backup-note" id="clinicalWorkspaceBackupLink" hidden>
                         <a href="#clinicalWorkspaceRecoveryCard">Przejdź do pełnej kopii dokumentacji →</a>
                       </p>
@@ -1457,7 +1463,7 @@
                       <h3 class="settings-control-title">Zmień hasło</h3>
                       <span class="settings-tag">Hasło</span>
                     </div>
-                    <p class="settings-control-desc">Klucz odzyskiwania pozostaje bez zmian. Nowe hasło będzie wymagane przy następnym logowaniu.</p>
+                    <p class="settings-control-desc">Klucz odzyskiwania pozostaje bez zmian. Nowe hasło będzie wymagane przy następnym logowaniu. Wcześniejsze pliki kopii nadal otwiera stare hasło albo klucz odzyskiwania z dnia ich utworzenia.</p>
                     <input type="password" id="cpOldInput" class="vilda-auth-input" placeholder="Stare hasło" autocomplete="current-password" style="margin-bottom:8px;">
                     <input type="password" id="cpNew1Input" class="vilda-auth-input" placeholder="Nowe hasło (min. 12 znaków, 3 z 4 typów)" autocomplete="new-password" style="margin-bottom:8px;">
                     <input type="password" id="cpNew2Input" class="vilda-auth-input" placeholder="Powtórz nowe hasło" autocomplete="new-password" style="margin-bottom:8px;">
@@ -1471,10 +1477,20 @@
 
                   <div class="settings-control-card" id="regenerateRecoveryCard">
                     <div class="settings-control-header">
-                      <h3 class="settings-control-title">Wygeneruj nowy klucz odzyskiwania</h3>
+                      <h3 class="settings-control-title">Klucz odzyskiwania</h3>
                       <span class="settings-tag">Klucz</span>
                     </div>
-                    <p class="settings-control-desc">Nowy klucz zastąpi dotychczasowy klucz odzyskiwania tego profilu. Zapisz go w bezpiecznym miejscu. Wcześniejsze kopie plikowe zachowują klucz, którym je zabezpieczono.</p>
+                    <p class="settings-control-desc">Gdy zapomnisz hasła, klucz otworzy konto na tym urządzeniu albo plik kopii konta. Nie otwiera danych z chmury. Do tego służy powiązanie QR albo zapasowy kod dostępu.</p>
+                    <p class="settings-control-desc">Klucz z innego urządzenia może tu nie działać, zwłaszcza gdy to urządzenie dodano przez QR lub kodem.</p>
+                    <label for="checkRecoveryKeyInput">Sprawdź zapisany klucz</label>
+                    <textarea id="checkRecoveryKeyInput" class="vilda-auth-input settings-key-input" rows="2" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false"></textarea>
+                    <div class="settings-card-toggle-row settings-backup-btn-row settings-key-gap">
+                      <button type="button" id="checkRecoveryKeyBtn" class="vilda-auth-btn vilda-auth-btn-ghost vilda-auth-btn-small settings-backup-btn">
+                        Sprawdź klucz
+                      </button>
+                    </div>
+                    <p class="settings-inline-note settings-key-gap" id="checkRecoveryKeyStatus" role="status">Sprawdzenie niczego nie zmienia i nie wysyła klucza.</p>
+                    <p class="settings-control-desc"><strong>Nowy klucz.</strong> Zastąpi dotychczasowy na tym urządzeniu. Wcześniejsze pliki kopii otworzy tylko poprzedni klucz albo hasło z dnia ich utworzenia. Jeśli masz pliki kopii konta, zachowaj stary klucz i zapisz nową kopię.</p>
                     <label for="regenRecoveryPassword">Potwierdź aktualnym hasłem konta</label>
                     <input type="password" id="regenRecoveryPassword" class="vilda-auth-input" autocomplete="current-password">
                     <div class="settings-card-toggle-row" style="gap:10px; flex-wrap:wrap;">
@@ -1484,6 +1500,9 @@
                     </div>
                     <div id="regenRecoveryResult" style="display:none; margin-top:10px; padding:14px; background:#f5fafb; border:2px dashed #b0d4d8; border-radius:12px; font-family:'SF Mono',Menlo,Consolas,monospace; font-size:16px; letter-spacing:0.08em; color:#00838d; font-weight:600; text-align:center; user-select:all; word-break:break-all;"></div>
                     <p class="settings-inline-note" id="regenRecoveryStatus" style="margin-top:10px;">&nbsp;</p>
+                    <div id="regenRecoveryBackup" class="settings-key-gap" hidden>
+                      <button type="button" id="regenRecoveryBackupBtn" class="vilda-auth-btn vilda-auth-btn-primary vilda-auth-btn-small">Zapisz nową kopię konta</button>
+                    </div>
                   </div>
 
                   <div class="settings-control-card" id="revokeDevicesCard">
@@ -1492,8 +1511,8 @@
                       <span class="settings-tag">Bezpieczeństwo</span>
                     </div>
                     <p class="settings-control-desc">
-                      Rotuje tożsamość synchronizacji: inne urządzenia tracą dostęp do synchronizacji, a stary klucz odzyskiwania
-                      przestaje działać. Twoje dane i hasło pozostają bez zmian. Otrzymasz NOWY klucz odzyskiwania — zapisz go.
+                      Odłącza pozostałe urządzenia od synchronizacji. Dane, hasło i klucz odzyskiwania na tym urządzeniu pozostaną bez zmian.
+                      Otrzymasz nowy kod odzyskiwania synchronizacji. To nie jest klucz odzyskiwania. Pozostałe urządzenia trzeba będzie powiązać ponownie.
                     </p>
                     <input type="password" id="revokeDevicesPwInput" class="vilda-auth-input" placeholder="Hasło do konta" autocomplete="current-password" style="margin-bottom:8px;">
                     <div class="settings-card-toggle-row" style="gap:10px; flex-wrap:wrap;">
@@ -2628,7 +2647,7 @@
   </script>
 
   <script defer src="jsQR.min.js?v=1"></script>
-  <script defer src="inline_ustawienia_04.js?v=27"></script>
+  <script defer src="inline_ustawienia_04.js?v=28"></script>
 
   <script defer src="inline_ustawienia_05.js?v=2"></script>
 
