@@ -1180,7 +1180,8 @@
     function ownsMeasurement(sample) {
       return !!sample && sample === singleMeasurement && currentPatientIdentity() === sample.patientId
         && sample.scope !== null && measurementScope() === sample.scope
-        && sample.substance === currentSubstance && sample.raw === valueEl.value;
+        && sample.substance === currentSubstance && sample.raw === valueEl.value
+        && String(substanceEl.value).trim() === currentSubstance.label_pl;
     }
     function discardMeasurement() {
       singleMeasurement = null;
@@ -1189,7 +1190,37 @@
       window.VildaLabPinResult?.clearMeasurement?.();
       if (typeof toastEl !== 'undefined' && toastEl) { toastEl.textContent = ''; toastEl.classList.remove('is-visible'); }
     }
+    // LAB-PAMIEC: ręczna korekta wieku, płci, stadium i cyklu dotyczy wizyty, w której ją wpisano. Zakończenie albo
+    // otwarcie wizyty (także tej samej osoby) ją usuwa; wpisany wynik i jego powiązanie z wizytą zostają bez zmian.
+    function visitEpoch() {
+      try {
+        var shell = window.frameElement?.classList.contains('app-pane') && window.parent.VildaShell;
+        return shell?.getVisitEpoch ? shell.getVisitEpoch() : 0;
+      } catch (_) { return 0; }
+    }
+    var localVisitEpoch = visitEpoch();
+    function dropPatientCorrections() {
+      resetLocalPatientOverride();
+      if (pubertyUI) pubertyUI.reset();
+    }
+    function syncVisitCorrections() {
+      var epoch = visitEpoch();
+      if (epoch === localVisitEpoch) return;
+      localVisitEpoch = epoch;
+      dropPatientCorrections();
+      dropPackageCorrections();
+    }
+    // Pakiet ma własny wybór „Cykl / menopauza” i potwierdzenie stadium. Wpisane wyniki pakietu zostają.
+    function dropPackageCorrections() {
+      packagePubertyCycle = 'unknown';
+      packageSampleConfirmed = null;
+      packageSampleAutoTried = null;
+      if (!packagePubertyUI) return;
+      try { packagePubertyUI.reset(); } catch (_) { /* kontekst wczyta się od nowa */ }
+      packagePubertyListeners.slice().forEach(function (listener) { try { listener(); } catch (_) { /* pakiet odświeży się sam */ } });
+    }
     function syncPatientIdentity() {
+      if (typeof syncVisitCorrections === 'function') syncVisitCorrections();
       var next = currentPatientIdentity(), scope = measurementScope();
       if (localOverrideIdentity === next && localMeasurementScope === scope) return false;
       localOverrideIdentity = next;
@@ -1201,6 +1232,7 @@
       lifespanCurrentSex = null;
       testosteroneMeasurementContext = {};
       resetLocalPatientOverride();
+      if (typeof dropPackageCorrections === 'function') dropPackageCorrections();
       discardMeasurement();
       if (typeof resetSampleFields === 'function') resetSampleFields();
       if (lifespanUI) lifespanUI.clear();
@@ -5965,6 +5997,45 @@
       }
     }
 
+    // LAB-PAMIEC: wyjście z pola nazwy bez wyboru z listy. Nazwa na ekranie i badanie, którego jednostki, norma
+    // i klucz idą do wyniku, muszą być tym samym. Wybieramy tylko badanie, którego pełną nazwę lub skrót wpisano.
+    // Fragment nazwy nie wystarcza, nawet gdy pasuje do jednego badania („11-deoksykortykosteron” to nie
+    // 11-deoksykortyzol) — badanie jest wtedy niewybrane i wyniku nie da się przypiąć.
+    function settleSubstanceText() {
+      var raw = String(substanceEl.value || '').trim();
+      if (currentSubstance ? raw === currentSubstance.label_pl : !raw) return;
+      if (!raw) { applySubstance(null, ''); return; }
+      filterSubstanceDropdown(raw);
+      var count = substanceDropdownVisible.length, wanted = ALIAS_INDEX.normalize(raw);
+      var same = function (name) { return !!wanted && ALIAS_INDEX.normalize(name) === wanted; };
+      var all = Data.list();
+      // „Estradiol (E2)” rozpoznajemy także po samej nazwie, bez dopisku w nawiasie.
+      var named = all.filter(function (item) { return same(item.label_pl) || same(String(item.label_pl).replace(/\s*\([^)]*\)\s*$/, '')); });
+      if (!named.length) named = all.filter(function (item) { return [item.label_en, item.id].concat(item.aliases || []).some(same); });
+      closeSubstanceDropdown();
+      if (named.length === 1) { selectSubstanceFromDropdown(Conv.find(named[0].id) || named[0]); return; }
+      if (!currentSubstance) { showSubstanceChoice(raw, count); return; }
+      singleMeasurement = null;
+      valueEl.value = '';
+      showError('');
+      applySubstance(null, raw);
+      showSubstanceChoice(raw, count);
+    }
+    function showSubstanceChoice(raw, count) {
+      if (count && substanceHintEl) substanceHintEl.textContent = 'Nie wybrano badania dla „' + raw + '”. Wybierz je z listy.';
+    }
+    // Wybór badania zmienia wysokość formularza. W trakcie kliknięcia przesunąłby przycisk spod kursora i zgubił
+    // kliknięcie, więc rozstrzygamy nazwę dopiero po puszczeniu przycisku myszy.
+    var pagePressed = false;
+    document.addEventListener('mousedown', function () { pagePressed = true; }, true);
+    document.addEventListener('mouseup', function () { pagePressed = false; }, true);
+    function settleSubstanceTextSafely() {
+      if (!pagePressed) { settleSubstanceText(); return; }
+      document.addEventListener('mouseup', function () {
+        setTimeout(function () { if (document.activeElement !== substanceEl) settleSubstanceText(); }, 0);
+      }, { capture: true, once: true });
+    }
+
     function onUnitChange() {
       if (currentSubstance) writePref(PREF_UNIT + ':' + currentSubstance.id, unitEl.value);
       renderResults(currentSubstance);
@@ -6112,6 +6183,7 @@
     // viewport pozostaje stabilny, dropdown nie skacze. User wybiera z listy
     // przez scroll + tap. Filtrowanie wciąż możliwe z physical keyboard,
     // paste lub wpisywaniem tekstu (jeśli IME oddzielne).
+    var substanceListPressed = false;
     var _isTouchDevice = false;
     try {
       _isTouchDevice = window.matchMedia
@@ -6119,6 +6191,12 @@
     } catch (_) {}
 
     substanceEl.addEventListener('input', onSubstanceInput);
+    substanceEl.addEventListener('blur', function () {
+      // Przełączenie okna nie kończy wyboru; naciśnięcie paska przewijania listy też nie.
+      if (document.activeElement === substanceEl || substanceListPressed) return;
+      settleSubstanceTextSafely();
+    });
+    valueEl.addEventListener('focus', settleSubstanceText);
     substanceEl.addEventListener('focus', function () {
       if (_isTouchDevice) {
         // Ustaw przed pokazaniem dropdownu, żeby focus event nie zdążył
@@ -6183,6 +6261,8 @@
       // handling", co kompletnie unieruchamia listę.
       // Klawiaturę kontrolujemy przez inputmode="none" (Opcja Y core).
       substanceDropdownEl.addEventListener('mousedown', function (e) {
+        substanceListPressed = true;
+        setTimeout(function () { substanceListPressed = false; }, 0);
         var opt = e.target && e.target.closest ? e.target.closest('.lab-substance-option') : null;
         if (!opt) return;
         e.preventDefault();   // utrzymaj stabilny viewport (no focus shift)
@@ -6222,6 +6302,7 @@
       if (e.target === substanceEl) return;
       if (substanceDropdownEl.contains && substanceDropdownEl.contains(e.target)) return;
       closeSubstanceDropdown();
+      if (document.activeElement !== substanceEl) settleSubstanceTextSafely();
     });
     // Repositioning przy scroll i resize, żeby fixed-dropdown nadal kleił
     // się pod inputem.
@@ -6507,9 +6588,12 @@
       resetFemaleTtAge();
       resetFemaleTtInfantUpper();
       resetMaleE2Age();
-      if (pubertyUI) pubertyUI.reset();
+      dropPatientCorrections();
       if (isLifespanSubstance(currentSubstance)) discardMeasurement();
       refreshPatientContext();
+    });
+    document.addEventListener('vilda:lab-visit-changed', function () {
+      if (visitEpoch() !== localVisitEpoch) refreshPatientContext();
     });
     document.addEventListener('vilda:session-changed', function () {
       resetFshD3Context();

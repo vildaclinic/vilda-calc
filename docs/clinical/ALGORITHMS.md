@@ -2893,6 +2893,34 @@ przeliczane.
 
 Test: `tests/e2e/lab-data-badania.spec.mjs` (prawdziwa strona, silniki i sejf).
 
+### LAB-PAMIEC — dane, które nie przechodzą do następnego wyniku (`przelicznik-jednostek.html`, `lab_pin_result.js`, `vilda_shell.js`, 2026-12-28)
+
+**Klasyfikacja: możliwy wpływ kliniczny** (dobór zakresu i jednostek
+zapisywanego wyniku). Normy, progi, przeliczniki i silniki bez zmian.
+Zlecenie właściciela z 2026-12-28.
+
+1. **Ręczna korekta** wieku, płci, stadium, cyklu i wieku menarche
+   w pojedynczym badaniu oraz wybór „Cykl / menopauza” i potwierdzenie
+   stadium w pakiecie dotyczą otwartej wizyty. Zakończenie albo otwarcie
+   wizyty, także tej samej osoby, je usuwa (`VildaShell.getVisitEpoch`).
+   Wpisany wynik i jego powiązanie z wizytą się nie zmieniają.
+2. **Nazwa badania** na ekranie i badanie, którego jednostki, zakres i klucz
+   idą do karty, są zawsze tym samym. Po wyjściu z pola wybieramy badanie
+   tylko dla pełnej nazwy lub skrótu; fragment nazwy niczego nie wybiera, nawet
+   gdy pasuje do jednego badania. Zmiana badania czyści wartość. Bez wybranego
+   badania wyniku nie da się przypiąć.
+3. **Data badania** w oknie przypięcia jest wymagana. Pusta nie zapisuje się
+   już jako dzisiejsza.
+
+| Wejście | Oczekiwany wynik |
+|---|---|
+| wybrane AMH, wpisane „inhibina b”, od razu wartość 60 pg/mL | zapis: Inhibina B, `inhibin_b`, pg/mL |
+| wybrane AMH, wpisane „11-deoksykortykosteron” | badanie niewybrane (nie 11-deoksykortyzol) |
+| wiek poprawiony na 2 lata, koniec wizyty, ponowne otwarcie | wiek z danych pacjenta |
+| pusta data badania | „Podaj datę badania.”, brak zapisu |
+
+Test: `tests/e2e/lab-pamiec.spec.mjs`.
+
 ### LAB-PAKIETY PR8 — stadium w pakiecie, w którym dobiera ono tylko normy katalogu (`vilda_lab_packages.js` 1.7.0, 2026-11-14)
 
 **Klasyfikacja: zmiana kliniczna.** Zmienia się to, które stadium dobiera

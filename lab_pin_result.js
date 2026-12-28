@@ -141,7 +141,7 @@ function RdPin(result, host) {
     var dated = RdFor(result, date.value), stage = dated && dated.stage;
     // Zakres katalogu przy braku przeliczenia zapisuje się jak dotąd, z własną uwagą (RrPinRange).
     var reason = dated && dated.status === 'unavailable' ? RdReason[dated.reason] || '' : '';
-    line.textContent = dated && dated.status === 'dated' ? 'Oceniono dla wieku w dniu badania: ' + RdAge(dated.age).replace(/\.$/, '') + '.'
+    line.textContent = !date.value ? 'Podaj datę badania.' : dated && dated.status === 'dated' ? 'Oceniono dla wieku w dniu badania: ' + RdAge(dated.age).replace(/\.$/, '') + '.'
       + (dated.cycle ? ' Faza cyklu, ciąża lub menopauza pochodzi z dzisiejszych danych w przeliczniku — sprawdź, czy pasuje do dnia badania.' : '') : reason;
     line.hidden = !line.textContent;
     ask.hidden = !stage;
@@ -408,7 +408,7 @@ function V(){g();var t=L(),e=E(),n=S();
   var visitBinding=a.__VILDA_HOME_GABINET_PREVIEW__===true&&homeVisitByPin.get(t);var i=u("labPinSave");i&&(i.disabled=!0,i.textContent="Zapisuj\u0119\u2026");
   // Okno można zamknąć przed zakończeniem zapisu lub obsługi oczekującego badania.
   A.inFlight = (A.inFlight || 0) + 1;
-  try{try{a.VildaSession&&typeof a.VildaSession.ensureAuthLoaded=="function"&&a.VildaSession.ensureAuthLoaded()}catch{}var r=await T(5e3);if(stale())return;if(!r){h("Modu\u0142 danych nie za\u0142adowa\u0142 si\u0119 \u2014 od\u015Bwie\u017C stron\u0119.");return}if(typeof r.isUnlocked!="function"||!r.isUnlocked()){h("Zaloguj si\u0119, aby przypi\u0105\u0107 wynik do karty pacjenta.");return}var o=null;try{o=await r.getPatient(e)}catch{o=null}if(stale())return;if(!o){h('Nie znalaz\u0142em pacjenta w bazie \u2014 wczytaj go ponownie z listy \u201EPacjenci".');return}var RdOwn=null,d=u("labPinDate"),y=u("labPinComment"),w=d&&/^\d{4}-\d{2}-\d{2}$/.test(d.value)?d.value:D(),P=y?String(y.value||"").trim():"",C=t.raw+" "+t.unitFrom+" = "+t.converted,p={patientId:e,title:t.test+": "+t.raw+" "+t.unitFrom,body:"= "+t.converted+(P?`
+  try{try{a.VildaSession&&typeof a.VildaSession.ensureAuthLoaded=="function"&&a.VildaSession.ensureAuthLoaded()}catch{}var r=await T(5e3);if(stale())return;if(!r){h("Modu\u0142 danych nie za\u0142adowa\u0142 si\u0119 \u2014 od\u015Bwie\u017C stron\u0119.");return}if(typeof r.isUnlocked!="function"||!r.isUnlocked()){h("Zaloguj si\u0119, aby przypi\u0105\u0107 wynik do karty pacjenta.");return}var o=null;try{o=await r.getPatient(e)}catch{o=null}if(stale())return;if(!o){h('Nie znalaz\u0142em pacjenta w bazie \u2014 wczytaj go ponownie z listy \u201EPacjenci".');return}var RdOwn=null,d=u("labPinDate");if(!d||!/^\d{4}-\d{2}-\d{2}$/.test(d.value)){h(PP_DATE_TEXT);if(d)d.focus();return}var y=u("labPinComment"),w=d?d.value:"",P=y?String(y.value||"").trim():"",C=t.raw+" "+t.unitFrom+" = "+t.converted,p={patientId:e,title:t.test+": "+t.raw+" "+t.unitFrom,body:"= "+t.converted+(P?`
 `+P:""),category:"wynik-badania",clinicalDateISO:w,labResult:{test:t.test,value:Object.prototype.hasOwnProperty.call(t,"assessment")||Object.prototype.hasOwnProperty.call(t,"hormoneReference")?t.raw:C}};Object.prototype.hasOwnProperty.call(t,"assessment")&&(p.labResult.assessment=a.VildaLabSnapshot&&typeof a.VildaLabSnapshot.normalize==="function"?a.VildaLabSnapshot.normalize(t.assessment):{schemaVersion:1,status:"unavailable",reasonCodes:["snapshot_helper_unavailable"],evaluation:null}),t.testKey&&(p.labResult.testKey=t.testKey),t.valueNum!=null&&(p.labResult.valueNum=t.valueNum),t.unitSym&&(p.labResult.unit=t.unitSym),Object.prototype.hasOwnProperty.call(t,"assessment")&&a.VildaLabSnapshot&&typeof a.VildaLabSnapshot.reconcile==="function"&&(RdOwn=t.datedField&&t.datedField(w,"assessment"),RdOwn&&(p.labResult.assessment=RdOwn),p.labResult=a.VildaLabSnapshot.reconcile(p.labResult,p.labResult,RdOwn?w:t.sampleDateISO,w)),Object.prototype.hasOwnProperty.call(t,"hormoneReference")&&(p.labResult.hormoneReference=HrReferenceLab(t,w).hormoneReference),Object.prototype.hasOwnProperty.call(t,"range")&&a.VildaLabRangeSnapshot&&(p.labResult.range=a.VildaLabRangeSnapshot.normalize(t.datedField&&t.datedField(w,"range")||t.range)),n&&(p.linkedAgeMonths=n);var Pb=typeof PpBlocked=="function"?await PpBlocked(r,p):null;if(stale())return;if(Pb){h(Pb);return}
   if (visitBinding) await visitBinding.save(r,p,t.isCurrent);
   else await r.savePatientNote(p);
@@ -445,7 +445,8 @@ var PP_PIN_TEXT = "\u{1F4CC} Przypnij do wizyty",
   PP_SAVING_TEXT = "Zapisuję…",
   PP_EVENT = "vilda:lab-pin-state-changed",
   PP_PING_KEY = "vilda-note-changed-ping-v1",
-  PP_BLOCK_TEXT = "Ten sam wynik z tą datą badania jest już w karcie. Zmień datę badania albo anuluj.";
+  PP_BLOCK_TEXT = "Ten sam wynik z tą datą badania jest już w karcie. Zmień datę badania albo anuluj.",
+  PP_DATE_TEXT = "Podaj datę badania.";
 var PpState = { timer: 0, gen: 0, readGen: 0, ownerGen: 0, pid: null, vault: null, notes: null, notesGen: -1, watched: [], last: null, expect: null, current: null, key: "", dialog: null };
 function PpFinite(n) { return typeof n === "number" && isFinite(n); }
 function PpNormUnit(unit) { return String(unit == null ? "" : unit).trim().replace(/\s+/g, " ").replace(/µ/g, "μ"); }
@@ -716,8 +717,9 @@ function PpDialogSync() {
   if (!st) return;
   if (u("labPinSave") !== st.save) { PpState.dialog = null; return; }
   if (st.save.textContent === PP_SAVING_TEXT) return;
-  var dateISO = /^\d{4}-\d{2}-\d{2}$/.test(st.date.value) ? st.date.value : D();
-  var same = st.notes ? PpDuplicates(st.notes, st.key, dateISO) : [], pinNote = null;
+  // Pusta lub niepełna data: nie wiadomo, z którym dniem porównać; zapis poprosi o datę.
+  var dateISO = /^\d{4}-\d{2}-\d{2}$/.test(st.date.value) ? st.date.value : null;
+  var same = st.notes && dateISO ? PpDuplicates(st.notes, st.key, dateISO) : [], pinNote = null;
   if (st.pinned && st.notes) {
     var form = { testKey: st.key.testKey, unit: st.key.unit, raw: st.t.raw, nums: PpNums(st.t.raw, st.key.testKey, st.t.unitSym) };
     for (var i = 0; i < st.notes.length; i++) {
@@ -742,7 +744,7 @@ function PpDialogSync() {
   else { st.date.removeAttribute("aria-invalid"); st.date.removeAttribute("aria-describedby"); }
   // Komunikat zapisu przy wyścigu z odczytem karty (PpBlocked) zastępuje komunikat pod datą badania.
   var msg = u("labPinErr");
-  if (msg && msg.textContent === PP_BLOCK_TEXT) msg.textContent = "";
+  if (msg && (msg.textContent === PP_BLOCK_TEXT || dateISO && msg.textContent === PP_DATE_TEXT)) msg.textContent = "";
   var label = show ? "Zapisz jako osobne badanie" : PP_SAVE_TEXT;
   if (st.save.textContent !== label) st.save.textContent = label;
   if (visitChanged(st.t.isMeasurementCurrent)) {
