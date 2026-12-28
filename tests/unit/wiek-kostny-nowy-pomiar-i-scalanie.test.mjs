@@ -23,6 +23,9 @@ function karta(miesiac, {skalar = null, ctx = null, wiersze = [], punkty = [], n
     ghTherapyPoints: punkty});
 }
 
+// Najnowszą wersję karty wskazuje chwila zapisu. Dwa zapisy w tej samej milisekundzie dawały losowo wersję sprzed scalenia.
+const odstep = () => new Promise(r => { setTimeout(r, 5); });
+
 async function sejf(plan = 'pro') {
   const d = await urzadzenie({krypto: false});
   d.win.VildaGrowthMode = tryb(plan);
@@ -31,7 +34,8 @@ async function sejf(plan = 'pro') {
   const pomiary = async id => (await d.v.listPatientTimelineEvents(id)).filter(e => e.type === 'measurement');
   return {
     d, T: d.win.VildaTempoWzrastania,
-    zapisz: async p => (await d.v.savePatient(p, {dedup: false, forceNew: true})).patientId,
+    zapisz: async p => { await odstep(); return (await d.v.savePatient(p, {dedup: false, forceNew: true})).patientId; },
+    scal: async (zrodlowa, docelowa) => { await odstep(); await d.v.mergePatients(zrodlowa, docelowa); await odstep(); },
     glowa: async id => (await d.v.getPatient(id)).snapshots[0].payload,
     historia: async id => Object.fromEntries((await pomiary(id)).map(e => [e.ageMonths, e.boneAgeYears ?? null])),
     popraw: async (id, miesiac, zmiany) => {
@@ -288,7 +292,7 @@ describe('„Scal pacjentów”', () => {
     for (const odwrotnie of [false, true]) {
       const zrodlowa = await s.zapisz(karta(130, {...opisZrodla, nr: 2})), docelowa = await s.zapisz(karta(138, opisCelu));
       const [z, c] = odwrotnie ? [docelowa, zrodlowa] : [zrodlowa, docelowa];
-      await s.d.v.mergePatients(z, c);
+      await s.scal(z, c);
       wynik.push(c);
     }
     return wynik;
@@ -360,7 +364,7 @@ describe('„Scal pacjentów”', () => {
     const wynik = [];
     for (const [z, c] of [[[mA, {...a, nr: 2}], [mB, b]], [[mB, b], [mA, {...a, nr: 2}]]]) {
       const zrodlowa = await s.zapisz(karta(...z)), docelowa = await s.zapisz(karta(...c));
-      await s.d.v.mergePatients(zrodlowa, docelowa);
+      await s.scal(zrodlowa, docelowa);
       wynik.push(docelowa);
     }
     return wynik;

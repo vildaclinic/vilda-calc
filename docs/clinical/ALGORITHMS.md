@@ -16154,6 +16154,57 @@ W przeglądarce: `tests/e2e/gh-nowy-pomiar.spec.mjs`,
 `tests/e2e/wiek-kostny-zapis.spec.mjs`
 i `tests/e2e/pro-historia-izolacja.spec.mjs`.
 
+### P-GH-KOREKTA-WIZYTY — poprawka poprzedniej wizyty z innego urządzenia, gdy jej pomiar jest punktem GH (28.12.2026)
+
+**Skąd.** Polecenie właściciela z 28.12.2026: „Przygotuj poprawkę GH”. Następna
+wizyta jest już otwarta na jednym urządzeniu, a na drugim poprawiono wzrost,
+masę albo wiek poprzedniej. Brama zapisu porównuje pomiar tamtej wizyty z jego
+wierszem w historii. Gdy pomiar pokazuje w formularzu tylko punkt leczenia GH,
+wiersza nie ma (P-GH-NOWY-POMIAR), więc poprawka nie trafiała do nowej wizyty
+i nikt o nią nie pytał. Dalsze obliczenia używały starej wartości. Tak samo
+znikały wymiary dopisane później w wizycie, która przy otwarciu ich nie miała.
+
+**Zasada.** Zapis nowej wizyty pyta o taką poprawkę istniejącym oknem „Ktoś
+inny zmienił ten rekord po wczytaniu danych” i podaje obie wartości: z bazy
+i z punktu leczenia GH w formularzu. „Przyjmij dane z bazy” dodaje do historii
+wiersz z identyfikatorem i dniem tamtej wizyty, jej wiekiem kostnym
+i komentarzem do pomiaru. To ten
+sam wiersz, który powstałby, gdyby poprawkę zapisano przed otwarciem nowej
+wizyty. Według P-TEMPO-GH-KOPIA wiersz i powiązany z nim punkt liczą się jako
+jeden pomiar, z wartością wiersza. „Ostatni znany” wiek kostny idzie za
+poprawionym pomiarem, a usunięty w tamtej wizycie znika.
+
+**Kiedy okno nie pyta:**
+- punkt GH w formularzu pokazuje już poprawione wartości (ten sam miesiąc,
+  wzrost i masa do 0,11) albo zmieniono sam dzień pomiaru;
+- lekarz zmienił w tym formularzu wiek, wzrost albo masę tego punktu: to jego
+  własna, późniejsza decyzja;
+- taki sam pomiar jest już w historii w formularzu;
+- ostatni zapis w bazie to inna wizyta niż ta, z której otwarto formularz.
+
+**Granice:**
+- punkt GH zostaje bez zmian, także z dawką. Wzrost w punkcie poprawia się
+  przy punkcie;
+- dawny punkt bez identyfikatora pomiaru zostaje drugim pomiarem obok wiersza,
+  jak na jednym urządzeniu. Do poprawienia punktu tempo może się nie policzyć;
+- „Zapisz to, co w formularzu” zostawia w nowej wizycie wartość z punktu GH.
+  Poprzednia wizyta zachowuje poprawkę;
+- wersja Free bez zmian.
+
+| Dane fikcyjne: wizyta 11 l. 6 mies., 138 cm, 29,5 kg, jej punkt GH; następna wizyta otwarta wcześniej | Dotąd | Teraz, po „Przyjmij dane z bazy” |
+|---|---|---|
+| wzrost poprawiony na 136 cm | bez pytania, liczy się 138 cm | jeden pomiar: 136 cm |
+| wiek poprawiony na 11 l. 5 mies. | bez pytania, 11 l. 6 mies. | jeden pomiar: 11 l. 5 mies. |
+| 136 cm i wiek kostny 10 zamiast 9,5 | bez pytania, 138 cm i 9,5 | 136 cm i 10 lat |
+
+**Wpływ kliniczny.** Tempo wzrastania i siatka nowej wizyty liczą się
+z poprawionego pomiaru, jeśli lekarz go przyjmie. Wzory i progi bez zmian.
+Kod: `tools/gh-korekta-wizyty-vault.fragment.txt`, treść okna w `vilda_auth_ui.js`.
+Testy: `tests/unit/gh-korekta-dwa-urzadzenia.test.mjs`,
+`tests/e2e/gh-korekta-wizyty-dwa-okna.spec.mjs`.
+
+**Akceptacja właściciela:** 28.12.2026, „Akceptuję zasadę i okno”.
+
 ### P-WIEK-KOSTNY-ODCZYT — jedna zasada wieku kostnego w całej aplikacji (etap 3, 23.12.2026)
 
 **Status: decyzje a)–j) i k) przyjęte przez właściciela 23.12.2026, szczegóły
@@ -62264,6 +62315,10 @@ z taką samą kopią, która dostała identyfikator przy ponownym wpisaniu lub p
 Odrzucone warianty: łączenie tylko przy równej liczbie
 takich samych pomiarów, identyfikator dopiero przy korekcie, pytanie przy każdym scaleniu.
 
+**Decyzja właściciela z 28.12.2026.** „Łącz i zachowaj datę”: takie same pomiary łączą się
+także wtedy, gdy dzień badania zna tylko jedna z kart. Wcześniej zostawały oba. To ta sama
+zasada, co przy parach z dniem tylko w PRO (P-ZGODNA-KOPIA).
+
 **Podstawa.** To reguła łączenia zapisów, a nie wytyczna medyczna. Nie była walidowana
 klinicznie.
 
@@ -62282,16 +62337,20 @@ tolerancji. Free bez zmian (wiek, wzrost i masa).
    identyfikator jest w każdej karcie inny. Po treści, jeden do jednego, łączą się dwa
    dawne pomiary albo dawny pomiar i kopia z identyfikatorem nadanym przy wpisaniu lub
    poprawce. Dwa różne identyfikatory nadane przy wpisaniu lub poprawce to zawsze dwa pomiary.
-3. Treść jest taka sama, gdy zgadzają się miesiąc wieku, wzrost, masa i dzień badania.
-   Brak wartości albo dnia po obu stronach też jest zgodny. Wiek kostny lub komentarz
-   ze strzałką może mieć tylko jeden z pomiarów. Każda inna różnica, także wskazanie
+3. Treść jest taka sama, gdy zgadzają się miesiąc wieku, wzrost i masa, a dni badania się
+   nie różnią. Brak wartości po obu stronach też jest zgodny. Dzień badania, wiek kostny lub
+   komentarz ze strzałką może mieć tylko jeden z pomiarów. Dwa różne dni to dwa pomiary.
+   Każda inna różnica, także wskazanie
    punktu leczenia GH w jednym z nich, zostawia oba.
 4. Pary zgodne we wszystkim mają pierwszeństwo przed parami, w których wiek kostny
    lub komentarz ma jedna strona. Potem idą pary z identyfikatorem nadanym przy wpisaniu
-   lub poprawce, żeby nie zostało więcej pomiarów, niż trzeba. Wynik nie zależy od
-   kolejności wierszy.
+   lub poprawce, żeby nie zostało więcej pomiarów, niż trzeba. Pary, w których dzień ma
+   jedna strona, są ostatnie i powstają tylko wtedy, gdy nie ma wątpliwości: w każdej karcie jest
+   dokładnie jeden pomiar z tym miesiącem, wzrostem i masą, a ostatnia wizyta żadnej z kart nie
+   jest mu równa. W przeciwnym razie aplikacja nie zgaduje i zostają oba (decyzja właściciela z 28.12.2026).
+   Osobno zostaje też pomiar, którego punkt leczenia GH ma inny dzień. Wynik nie zależy od kolejności wierszy.
 5. Zostaje pomiar z karty, która zostaje. Uzupełnia się w nim tylko to, czego nie ma:
-   identyfikator, wiek kostny i komentarz. Identyfikator nadany przy wpisaniu lub poprawce
+   identyfikator, dzień badania, wiek kostny i komentarz. Identyfikator nadany przy wpisaniu lub poprawce
    zastępuje identyfikator dawnego pomiaru.
 6. Punkt leczenia GH, wiersz historii spożycia i bieżący pomiar, które wskazywały jeden
    z połączonych pomiarów, wskazują ten, który został. Bez tego punkt leczenia byłby
@@ -62299,16 +62358,31 @@ tolerancji. Free bez zmian (wiek, wzrost i masa).
    ponowienia zapisu i ochrony wcześniejszych pomiarów przy zapisie.
 7. Pomiar, który w drugiej karcie (przy zapisie: w drugiej wersji karty) jest bieżącym
    pomiarem wizyty, ma tam już swoją parę i nie łączy się z innym.
-8. Pomiar bez pary przechodzi do wspólnej karty, jak dotąd.
+8. Pomiar bez pary przechodzi do wspólnej karty, jak dotąd. Gdy wspólna karta ma już pomiar
+   ostatniej wizyty dawnej karty, ale bez dnia, dostaje ten dzień. Nie dostaje go, gdy inny
+   dzień tego samego pomiaru jest w punkcie leczenia GH, w wierszu jednej z kart albo jako
+   dzień wizyty, która zostaje, ani gdy pasują dwa pomiary bez dnia
+   (liczy się też wizyta, która zostaje). Ostatnia wizyta bez dnia dołącza do pomiaru z dniem tylko
+   wtedy, gdy jest on jedyny i jej punkt leczenia nie ma innego dnia, a wizyta z innym komentarzem
+   zostaje osobnym pomiarem. Wiek kostny przypisany przez
+   lekarza zostaje przy swoim pomiarze także wtedy, gdy dzień zna tylko druga karta.
 9. Ponowienie zapisu nie dopisuje pomiarów, które połączyło scalenie. Poprawka i usunięcie
    z formularza zostają. Pomiar zachowuje identyfikator z formularza, a gdy go nie ma,
-   dostaje identyfikator ze wspólnej karty. Gdy w formularzu wpisano inny wiek kostny lub
+   dostaje identyfikator ze wspólnej karty. Gdy w formularzu wpisano inny dzień, wiek kostny lub
    komentarz niż we wspólnej karcie albo pary nie da się wskazać na pewno, zostają oba.
 10. Ponowienie zapisu nie gubi danych wspólnej karty (poprawka z 28.12.2026). Pomiar o tym
     samym identyfikatorze porównuje się w trzech stanach: wczytany do formularza, obecny
     w formularzu i we wspólnej karcie. Co zmieniła tylko wspólna karta (wiek kostny, komentarz,
     miesiąc, wzrost, masa, dzień), przechodzi do zapisu. Gdy to samo zmieniono różnie w obu
-    miejscach, zostają oba pomiary, a identyfikator zachowuje ten z formularza. Brak wieku
+    miejscach, zostają oba pomiary, a identyfikator zachowuje ten z formularza. Dzień dopisany
+    tylko we wspólnej karcie nie jest sprzeczny z poprawką wzrostu lub masy w formularzu, ale przy
+    zmianie miesiąca zostają oba pomiary. Wiek kostny i komentarz wczytane do formularza zostają
+    wtedy tylko przy pomiarze z formularza. Dawnego pomiaru bez identyfikatora, poprawionego
+    w formularzu, nie da się odróżnić od innego pomiaru wpisanego po usunięciu dawnego. Aplikacja
+    nie zgaduje (decyzja właściciela z 28.12.2026): gdy w formularzu jest nowy pomiar, a wspólna
+    karta coś do dawnego dodała (także punkt leczenia GH lub wpis spożycia), zostają oba. Zbędny usuwa lekarz. Usunięcie pomiaru
+    z identyfikatorem jest pewne i obejmuje to, co dołączyło do niego scalenie. Pomiary uzupełnione
+    ze wspólnej karty wracają do formularza, żeby następny zapis ich nie skasował. Brak wieku
     kostnego lub komentarza we wspólnej karcie niczego nie usuwa. Dawny pomiar wspólnej karty,
     który nie ma pary w formularzu, zostaje, także przy tym samym miesiącu, wzroście i masie.
 
@@ -62318,7 +62392,10 @@ tolerancji. Free bez zmian (wiek, wzrost i masa).
 | 104 i 104 mies. | 104 mies. | 104 i 104 mies. |
 | 104 i 104 mies. | 104 i 104 mies. | 104 i 104 mies. |
 | 104 mies., 129 cm, 26 kg | 104 mies., 129 cm, 26,1 kg | oba |
-| 104 mies., dzień 3.10.2023 | 104 mies., bez dnia | oba |
+| 104 mies., dzień 3.10.2023 | 104 mies., bez dnia | jeden, dzień 3.10.2023 |
+| 104 mies., dzień 3.10.2023 | 104 mies., dzień 17.10.2023 | oba |
+| 104 mies., dzień 3.10.2023 | 104 mies., bez dnia, wiek kostny 8 lat | jeden, dzień 3.10.2023 i wiek kostny 8 lat |
+| 104 mies., dni 3.10.2023 i 17.10.2023 | 104 mies., bez dnia, wiek kostny 8 lat | trzy |
 | 104 mies., wiek kostny 8 lat | 104 mies., wiek kostny 8,5 roku | oba |
 | 104 mies., wiek kostny 8 lat | 104 mies., bez wieku kostnego | jeden, wiek kostny 8 lat |
 | 104 mies., identyfikator z poprawki lub wpisania | 104 mies., dawny pomiar | jeden, z tym identyfikatorem |
@@ -62339,8 +62416,10 @@ nadawania identyfikatorów.
   w każdej karcie, będą jednym pomiarem. Obie wersje źródłowe zostają w karcie.
 - Ta sama historia wpisana ręcznie po 17.12.2026 w obu kartach ma w każdej własne
   identyfikatory, więc zostaje podwójna. Zbędne pomiary usuwa lekarz.
-- Dawny pomiar bez dnia i jego kopia, w której zapisano dzień (np. pomiar z dawnej wizyty),
-  zostają jako dwa: dzień jest wtedy tylko po jednej stronie.
+- Pomiar, który ma w obu kartach ten sam identyfikator, zostaje w wersji z karty, która
+  zostaje (pkt 1), także bez dnia zapisanego tylko w drugiej karcie. Dzień jest w jej dawnej wersji.
+- Dawny pomiar bez dnia, który w karcie, która zostaje, jest bieżącym pomiarem wizyty, nadal
+  pojawia się osobno (pkt 7).
 - Pomiar usunięty ze wspólnej karty po scaleniu, a przed ponowieniem zapisu z formularza,
   który nadal go ma, wraca. Tak było też wcześniej; zmiana wymaga decyzji właściciela.
 

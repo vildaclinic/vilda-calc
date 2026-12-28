@@ -396,8 +396,9 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     z taką samą kopią wpisaną ponownie lub poprawioną i przejmuje jej identyfikator.
     Dwa różne identyfikatory nadane przy wpisaniu lub poprawce to nadal dwa pomiary.
     Punkt leczenia GH, historia spożycia i bieżący pomiar muszą po połączeniu wskazywać
-    pomiar, który został, także przy zapisie na wersji zmienionej w międzyczasie. Przy różnicy wartości, dnia, wieku kostnego albo komentarza
-    zostaw oba. Zapis z formularza otwartego przed scaleniem nie może usunąć wieku kostnego,
+    pomiar, który został, także przy zapisie na wersji zmienionej w międzyczasie. Dzień badania, wiek kostny albo komentarz
+    może mieć tylko jedna strona i wtedy zostaje. Przy różnicy wartości, dwóch różnych dniach, wiekach kostnych albo
+    komentarzach zostaw oba. Zapis z formularza otwartego przed scaleniem nie może usunąć wieku kostnego,
     komentarza ani pomiaru ze wspólnej karty. Dawne wersje obu kart zostają
     bez zmian. Kart połączonych przed tą zmianą nie poprawiaj.
     Reguła: P-LACZENIE-POMIAROW w ALGORITHMS.md.
@@ -441,6 +442,11 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     ani ostrzeżenie o dwóch różnych wartościach nie zmieniają zapisu; o wartości
     rozstrzyga lekarz. Poprzednia treść wizyty nadal nie jest przechowywana (R-14).
     Reguła: P-WIEK-KOSTNY-ODCZYT w ALGORITHMS.md.
+46. **Poprawka poprzedniej wizyty z innego urządzenia (28.12.2026,
+    P-GH-KOREKTA-WIZYTY).** Poprawka wzrostu, masy albo wieku zapisana w wizycie,
+    z której otwarto następną, nie może zniknąć bez pytania, także gdy pomiar
+    pokazuje tylko punkt leczenia GH. Zapis następnej wizyty podaje obie wartości
+    i wybiera lekarz. Punktu leczenia GH ani poprzedniej wizyty ten wybór nie zmienia.
 
 ## 3. Reguły do brania pod uwagę
 

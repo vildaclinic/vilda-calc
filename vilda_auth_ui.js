@@ -7310,6 +7310,8 @@ function conflictDetails(item) {
   const table = item?.gdzie === "growthBasic" ? " (wzrastanie, tryb podstawowy)" : " (wzrastanie, tryb zaawansowany)";
   const text = conflictMeasurement(item?.pomiar, item?.wZapisie) + table;
   if (item?.rodzaj === "zmieniony") return text + " — w formularzu: " + conflictMeasurement(item.wZapisie, item.pomiar);
+  // P-GH-KOREKTA-WIZYTY: pomiar wizyty poprawiony gdzie indziej, który w formularzu pokazuje tylko punkt leczenia GH.
+  if (item?.punktWFormularzu) return text + " — w formularzu, w punkcie leczenia GH: " + conflictMeasurement(item.punktWFormularzu, item.pomiar);
   const point = GhBa(item?.wPunkcie);
   return point === null ? text : text + " — w formularzu: punkt leczenia GH, wiek kostny " + GhL(point) + " l.";
 }
@@ -7346,7 +7348,7 @@ function Gh4(t,drugi){var a=t&&typeof t=="object"?t:{},n=[],r=Le(conflictMonths(
 // dochodzi, a pomiar POPRAWIONY gdzie indziej zastapi wersje z formularza — wiec przy
 // nim pokazujemy obie wartosci, zeby lekarz wiedzial, co komu ustepuje. Tak samo, gdy pomiar
 // pokazuje w formularzu tylko punkt GH z innym wiekiem kostnym (wPunkcie).
-function Gh1(t){return(t&&(t.rodzaj==="zmieniony"||GhBa(t.wPunkcie)!==null)?"poprawiony":"dopisany")+" gdzie indziej: "+conflictDetails(t)}
+function Gh1(t){return(t&&(t.rodzaj==="zmieniony"||t.punktWFormularzu||GhBa(t.wPunkcie)!==null)?"poprawiony":"dopisany")+" gdzie indziej: "+conflictDetails(t)}
 /* P-BRAMA-WIEK-DZIEN: zapis wizyty rusza tez z okna nad formularzem (notatka, wynik, leczenie, zmiana pacjenta, zamykanie
    karty). Pytanie dolaczone do strony lezaloby pod takim oknem, wiec staje nad nim jako okno modalne (Gh_nad). Klawisze
    zostaja wtedy w pytaniu, bo edytor notatki sam lapie Tab i Escape; Escape znaczy tu „Anuluj zapis”. Zdarzenie
