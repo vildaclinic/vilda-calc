@@ -7471,3 +7471,11 @@ Format klucza i siła hasła są sprawdzane przed odtworzeniem, więc błąd w p
 zmienia wcześniejszych plików kopii. Format pliku i `vilda_vault.js` pozostają bez zmian.
 
 **Testy.** `tests/e2e/odtworzenie-kluczem.spec.mjs`.
+
+## Poprawka po #1420 — wiek kostny na siatce tylko z migawki (`vilda_centile_live_data.js`, `vilda_centile_live_render.js`)
+
+Od #1420 `boneAgeItems` w `vilda_centile_live_render.js` czytało żywe `advancedGrowthData`, choć rysowanie ma korzystać
+wyłącznie z migawki. Wiek kostny tej wizyty liczy teraz `boneAgeForChart` w `vilda_centile_live_data.js` w chwili budowy
+migawki (pole `boneAgeMonths`), z tej samej reguły P-WIEK-KOSTNY-ODCZYT. Reguła, wartości i zapis bez zmian.
+Test granicy: `centile-live-render-adapter.spec.mjs`; pole migawki: `centile-live-data.test.mjs`.
+`header-patient-status-offline.spec.mjs` porównuje sesję ze starszym wydaniem i zna teraz końcówkę klucza obliczeń z #1420.
