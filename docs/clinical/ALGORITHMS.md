@@ -50992,7 +50992,8 @@ piszą; u nich zmienia się tylko wykres. Tytuł przy progu nieosiągniętym dot
 **Reguły.**
 
 1. Przerwa trwa, gdy cykl nie jest zakończony, a ostatnia wpisana dawka to zero (reguła 2). Puste pole w następnym
-   wpisie przerwy nie kończy. Dawka zero tylko przy Włączeniu to nie przerwa. Z kilku dawek z jednego dnia liczy się ostatnia.
+   wpisie przerwy nie kończy. Dawka zero tylko przy Włączeniu to nie przerwa. Z kilku dawek z jednego dnia liczy się ostatnia, więc
+   dawka poprawiona tego samego dnia na „0 mg” nie zaczyna przerwy od nowa (PR-23).
 2. Zero to „0 mg”, „0”, „0,0 mg”, „0 mg / dobę”, a tak samo „0 tabl.” („0 tab.”, „0 tabletek”, z częstością: „0 tabl./dobę”) i „odstawiono”
    („odstawiony”, „odstawiona”, „odstawione”), bez względu na wielkość liter i z kropką na końcu albo bez. Warunek: to cały tekst pola.
    Zapis złożony zostaje nieczytelny i działa jak dotąd: „0 mg (przerwa)”, „nie odstawiono”, „odstawiono 4 tabl., teraz 2”, „lek
@@ -51057,6 +51058,7 @@ nieosiągnięty, leczenie przerwane — ocenia lekarz”.
 | PR-20 | jak PR-17, ale 22.06 „odstawiono”, a 20.07 „odstawiono 3,0 mg, teraz 2,4” | K | bez zmian: ostatni zapis jest złożony, więc nie jest przerwą |
 | PR-21 | Saxenda 40 l.: 3,0 mg od 02.02, „odstawiono” albo „0 tabl.” 22.06 i 20.07, masa −3,0% | „Za mało danych do oceny”, „popraw dawkę”; „Nie odczytano dawki „odstawiono” z wpisu 20.07.2026.” | jak przy „0 mg” (PR-8): „Leczenie przerwano po pełnych 12 tyg. — ocenia lekarz”; tak samo Wegovy 14 l. |
 | PR-22 | Saxenda 40 l.: 3,0 mg od 02.02, „odstawiono” 30.03 i 27.04, masa −2,0% | „Za mało danych do oceny”, „popraw dawkę” | jak przy „0 mg”: „Za wcześnie na ocenę”; „Leczenie przerwano (ostatnia dawka: 0 mg). 12 tyg. liczy się od powrotu do dawki 3,0 mg.” |
+| PR-23 | Saxenda 40 l.: 3,0 mg od 02.02, „0 mg” 22.06, a 20.07 dwa wpisy: „3,0 mg” i po nim „0 mg”, masa −6,7% | K; kafelek „0 mg od 22.06.2026” | P, „… od 22.06.2026.”; kafelek bez zmian. Mysimba („4 tabl.”) tak samo, a jej kafelek podawał dotąd „od 20.07.2026” |
 
 **Wpływ kliniczny.** W czasie przerwy Karta nie zachęca już do kontynuowania leku, a przy Mysimbie nie każe odstawić leku, którego pacjent
 nie bierze. Przy Saxendzie i Wegovy 12–17 lat „odstawiono” i „0 tabl.” nie wstrzymują już oceny prośbą „popraw dawkę”. Pomiar na 3500 losowych
@@ -51087,6 +51089,8 @@ teksty i linia dawki były identyczne.
   więc ten błąd będzie widać częściej.
 - Oś wykresu liczy pełne miesiące wieku. Przerwa krótsza niż miesiąc może być samą pionową kreską, a podpisy wpisów z tego samego miesiąca mogą na siebie
   zachodzić.
+- Dawka poprawiona tego samego dnia na „0 mg” zostaje na wykresie: linia dochodzi do niej i w tym samym miejscu schodzi do zera, tak jak dotąd
+  wykres rysuje każdą z dwóch dawek jednego dnia. W tytule, zdaniu i kafelku liczy się tylko „0 mg”.
 - W czasie przerwy zostają napis „aktywne” i „Czas leczenia” liczony razem z przerwą.
 - „Postępy”, kartka dla pacjenta i wydruk nie piszą „kontynuować leczenie”, więc tytuł ich nie dotyczy. Przy „odstawiono” i „0 tabl.” (Saxenda
   u dorosłego) „Postępy” podają ten sam powód co przy „0 mg”, np. „leczenie przerwano (ostatnia dawka: 0 mg)”, zamiast „nie odczytano dawki”.

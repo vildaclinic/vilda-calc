@@ -4434,11 +4434,13 @@ function Ob_zeroMg(p) {
   return !!K && typeof K.czytajDawke == "function" && K.czytajDawke(null, p.dose).mg === 0;
 }
 /** Trwająca przerwa w leczeniu: pierwszy z wpisów „0 mg” na końcu cyklu albo null. Puste pole „Dawka” nie kończy przerwy (jak
-    w oknoOceny). Dawka z samego Włączenia i cykl zakończony to nie przerwa. */
+    w oknoOceny), a dawka poprawiona tego samego dnia następnym wpisem się nie liczy. Dawka z samego Włączenia i cykl zakończony to nie przerwa. */
 function Ob_przerwa(c) {
+  var wpisana = function (p) { return !!String(p.dose || "").trim(); };
+  var poprawiona = function (p, j) { return !!p.dateISO && c.pts.some(function (q, n) { return n > j && q.dateISO === p.dateISO && wpisana(q); }); };
   for (var od = null, j = c.end ? -1 : c.pts.length - 1; j >= 0 && c.pts[j] !== c.start; j--) {
     if (Ob_zeroMg(c.pts[j])) od = c.pts[j];
-    else if (String(c.pts[j].dose || "").trim()) break;
+    else if (wpisana(c.pts[j]) && !poprawiona(c.pts[j], j)) break;
   }
   return od;
 }

@@ -376,7 +376,7 @@ describe('P-OCENA-OD-DAWKI: ocena zapada', () => {
 // B (2026-12-24): Zakończenie z pustą dawką nie mówi, co pacjent wtedy brał. „(ostatnia: …)” dostaje więc datę, a niższa dawka
 // dziecka, której nic później nie potwierdza, nie jest już opisywana jako „28 tyg.”.
 // P-OTYLOSC-PRZERWA: „kontynuować leczenie” przy leku, którego pacjent nie bierze. Zmienia się tylko to, co Karta pisze; próg, okno
-// i liczby są te same. Tabela PR-1–PR-22: docs/clinical/ALGORITHMS.md.
+// i liczby są te same. Tabela PR-1–PR-23: docs/clinical/ALGORITHMS.md.
 describe('P-OTYLOSC-PRZERWA: próg osiągnięty, a ostatnia dawka to „0 mg”', () => {
   const D8 = punkt('saxenda', 8), KONTYNUOWAC = 'Odpowiedź wystarczająca — kontynuować leczenie', KON_PIGULKA = '✓ kontynuować leczenie';
   const SAX = [S('start', '2026-01-05', '0,6 mg', 120), S('continue', '2026-02-02', '3,0 mg', 118)], CIAG = [...SAX, S('continue', '2026-04-27', '3,0 mg', 112.8)];
@@ -441,6 +441,30 @@ describe('P-OTYLOSC-PRZERWA: próg osiągnięty, a ostatnia dawka to „0 mg”'
     // Inna dawka przerywa ciąg jak dotąd, a ostatni wpis z pustym polem to dalej „—”.
     expect(karta([...przerwa(M, '4 tabl.'), M('continue', '2026-09-14', '4 tabl.', 103.4)], '2026-09-14').dawka).toBe('4 tabl.od 14.09.2026');
     expect(karta(przerwa(M, '4 tabl.').slice(0, 5), '2026-07-20').dawka).toBe('—');
+  });
+
+  // Kontrola 2026-12-28: na ostatniej wizycie najpierw dawka, potem „0 mg” (poprawka). Dotąd zdanie podawało dzień poprawki.
+  it('PR-23: dawka poprawiona tego samego dnia na „0 mg” nie zaczyna przerwy od nowa — zdanie i kafelek podają tę samą datę', () => {
+    const cykl = (P, d1, d2, ostatnie, kg = 112) => [P('start', '2026-01-05', d1, 120), P('continue', '2026-02-02', d2, 118), P('continue', '2026-06-22', '0 mg', kg), ...ostatnie.map(([data, d]) => P('continue', data, d, kg))];
+    for (const [P, d1, d2, czestosc] of [[S, '0,6 mg', '3,0 mg', '1×/dobę · '], [D, '0,6 mg', '3,0 mg', '1×/dobę · '], [W, '0,25 mg', '2,4 mg', '1×/tydz. · '], [M, '1 tabl.', '4 tabl.', '']]) {
+      for (const dawka of [d2, d1, '0 mg (przerwa)']) {
+        const k = karta(cykl(P, d1, d2, [['2026-07-20', dawka], ['2026-07-20', '0 mg']]), '2026-07-20'), opis = `${d2}, ${dawka}`;
+        expect([k.tytul, k.pigulka], opis).toEqual([PROG_PRZERWA, PRZERWA_PIGULKA]);
+        expect(k.opis.endsWith(od('22.06.2026')), k.opis).toBe(true);
+        expect(k.dawka, opis).toBe(`0 mg${czestosc}od 22.06.2026`);
+      }
+      // Dawka z innego dnia kończy przerwę, a poprawka w drugą stronę (najpierw „0 mg”, potem dawka) — też.
+      const inny = karta(cykl(P, d1, d2, [['2026-07-19', d2], ['2026-07-20', '0 mg']]), '2026-07-20');
+      expect(inny.opis.endsWith(od('20.07.2026')), inny.opis).toBe(true);
+      expect(inny.dawka).toBe(`0 mg${czestosc}od 20.07.2026`);
+      expect(karta(cykl(P, d1, d2, [['2026-07-20', '0 mg'], ['2026-07-20', d2]]), '2026-07-20').tytul).toBe(KONTYNUOWAC);
+      // Puste pole tego samego dnia dawki nie poprawia.
+      expect(karta(cykl(P, d1, d2, [['2026-07-20', d2], ['2026-07-20', '']]), '2026-07-20').tytul).toBe(KONTYNUOWAC);
+    }
+    // Mysimba z progiem nieosiągniętym: ten sam początek przerwy.
+    const nie = karta(cykl(M, '1 tabl.', '4 tabl.', [['2026-07-20', '4 tabl.'], ['2026-07-20', '0 mg']], 117), '2026-07-20');
+    expect(nie.tytul).toBe('Próg nieosiągnięty, leczenie przerwane — ocenia lekarz');
+    expect(nie.opis.endsWith(od('22.06.2026')), nie.opis).toBe(true);
   });
 
   it('PR-5: po Zakończeniu tytuł zostaje, także gdy „0 mg” było już wcześniej', () => {

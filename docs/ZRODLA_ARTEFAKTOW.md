@@ -7256,7 +7256,7 @@ ponownej minifikacji.
 czytane jako `{ rodzaj: "inna", mg: 0 }`, tak jak „0 mg”. `Od_WZOR`, progi i `oknoOceny` bez zmian.
 
 `vilda_auth_ui.js` — nowe czytelne funkcje przed `Ob_poTyg`: `Ob_zeroMg` (dawka „0 mg” według `czytajDawke`), `Ob_przerwa` (pierwszy
-z wpisów „0 mg” na końcu trwającego cyklu albo null), `Ob_przerwaOceny` (przerwa, która zmienia tytuł: przy `pass` zawsze, przy `fail-stop` tylko
+z wpisów „0 mg” na końcu trwającego cyklu albo null; dawkę, po której tego samego dnia jest wpis z inną, pomija jak `oknoOceny`), `Ob_przerwaOceny` (przerwa, która zmienia tytuł: przy `pass` zawsze, przy `fail-stop` tylko
 w oknie liczonym od Włączenia, czyli przy Mysimbie), `Ob_dawkaWykresu` (dawka wpisu na wykresie). Zmienione czytelne: `Ob_poTyg`
 (argument `przerwa`), `Ob_dzOcena` (przy `pass`, a przy Mysimbie także `fail-stop`, podpis wersji wpisu mówi też o przerwie), `Ko_dawkaOd` (trzeci argument `przerwa`: „0 mg” od
 tego samego dnia co w zdaniu oceny, także przy leku bez okna od dawki). W części zminifikowanej:
